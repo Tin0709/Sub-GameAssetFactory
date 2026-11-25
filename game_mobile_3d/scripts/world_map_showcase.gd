@@ -297,6 +297,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"mist_rear_chroma": ["Cân sắc lam của sương xa", 1.],
 	&"mist_rear_ambient": ["Độ trong của sương xa", 1.],
 	&"mist_sky_scatter": ["Ánh trời trong sương rìa tán", 1.],
+	&"mist_canopy_ambient": ["Bóng tán trong sương", 1.],
 	&"mist_dusk_sky_scatter": ["Ánh trời trong sương chạng vạng", 1.],
 	&"twilight_ground_haze": ["Ánh sương thấp lúc chạng vạng", 1.],
 	&"forest_dusk_backdrop": ["Dịu màu nền xa lúc chạng vạng", 1.],
@@ -1367,6 +1368,8 @@ func _update_mist()->void:
 			sample.sky_scatter_source = _biome_profile.sample_mist_sky_scatter(
 				hour / 24., env, _lighting_scale(&"mist_sky_scatter") * scatter_strength,
 				_lighting_scale(&"mist_dusk_sky_scatter") * scatter_strength)
+			var canopy_ambient := DayNight.sample_curve(_biome_profile.mist_canopy_ambient_by_hour, hour / 24., 0.)
+			sample.canopy_scatter_occlusion = Vector2(canopy_ambient * _lighting_scale(&"mist_canopy_ambient"), subject_depth)
 		sample.entry_scatter_gain = (_biome_profile.sample_mist_entry_scatter(hour / 24.)
 			* _lighting_scale(&"mist_entry_scatter"))
 		if sample.entry_scatter_gain > 0. and _mist_entry_depth_available():
@@ -3713,6 +3716,9 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and _biome_profile != null and _biome_profile.ground_haze != null
 		if effect == &"mist_sky_scatter":
 			slider.editable = slider.editable and _has_mist_sky_scatter()
+		if effect == &"mist_canopy_ambient":
+			slider.editable = slider.editable and mist != null and mist.has_sky_field() \
+				and _biome_profile != null and _biome_profile.mist_canopy_ambient_by_hour != null
 		if effect == &"mist_dusk_sky_scatter":
 			slider.editable = slider.editable and _has_mist_sky_scatter(true)
 		if effect == &"overcast_mist_phase_color":

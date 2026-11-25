@@ -65,9 +65,14 @@ func _sky_parameters() -> PackedFloat32Array:
  if not has_sky_field():
   return PackedFloat32Array()
  var source: Vector4 = _profile.get("sky_scatter_source", Vector4.ZERO)
- if source.w > 0. and _sky_current.is_valid() and not _sky_current.call():
+ var ambient: Vector2 = _profile.get("canopy_scatter_occlusion", Vector2.ZERO)
+ if not ambient.is_finite() or ambient.y <= 0.:
+  ambient = Vector2.ZERO
+ ambient.x = clampf(ambient.x, 0., .8)
+ if (source.w > 0. or ambient.x > 0.) and _sky_current.is_valid() and not _sky_current.call():
   source = Vector4.ZERO
- return _sky_field.parameters(source)
+  ambient = Vector2.ZERO
+ return _sky_field.parameters(source, ambient)
 
 func publish(p:Dictionary,actor:Vector3,base:float,time:float,_ortho:bool,radius:float)->void:
  _profile=p;_actor=actor;_base=base;_clock=time;_radius=radius

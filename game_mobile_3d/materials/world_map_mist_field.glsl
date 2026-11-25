@@ -60,8 +60,8 @@ layout(std140,set=0,binding=2) uniform Parameters{
  vec4 rear_ambient_depth; // amount, player depth, relative ramp start and end
 #ifdef GAF_SKY_AIR
  vec4 sky_air_source;
- vec4 sky_air_origin;
- vec4 sky_air_spacing;
+ vec4 sky_air_origin; // XYZ lattice origin, W blocked diffuse sky strength
+ vec4 sky_air_spacing; // XYZ lattice spacing, W focus depth
 #endif
  vec4 near_clearance; // Reduction of the base layer's accumulated extinction.
 } p;
@@ -77,17 +77,19 @@ float scatter_visibility(vec3 point){
  return p.light_step.w+(1.-p.light_step.w)*v*v;
 }
 #ifdef GAF_SKY_AIR
-vec3 sky_air(vec3 point) {
- if(p.sky_air_source.w<=0.)return vec3(0.);
+vec4 sky_air(vec3 point, float view_depth) {
+ if(p.sky_air_source.w<=0.&&p.sky_air_origin.w<=0.)return vec4(0.,0.,0.,1.);
  vec3 cell=(point-p.sky_air_origin.xyz)/p.sky_air_spacing.xyz;
  vec3 dims=vec3(textureSize(sky_air_field,0));
- if(any(lessThanEqual(cell,vec3(0.)))||any(greaterThanEqual(cell,dims-1.)))return vec3(0.);
+ if(any(lessThanEqual(cell,vec3(0.)))||any(greaterThanEqual(cell,dims-1.)))return vec4(0.,0.,0.,1.);
  float cover=textureLod(sky_air_field,(cell+.5)/dims,0.).r;
  float canopy_edge=smoothstep(.035,.14,cover)*(1.-smoothstep(.48,.75,cover));
  vec3 rim=min(cell,dims-1.-cell)*p.sky_air_spacing.xyz;
  float feather=smoothstep(0.,1.,min(rim.x,min(rim.y,rim.z)));
  float height=1.-smoothstep(p.origin_dy.w+2.,p.origin_dy.w+7.,point.y);
- return p.sky_air_source.rgb*(p.sky_air_source.w*canopy_edge*feather*height);
+ float front_weight=mix(.25,1.,smoothstep(0.,6.,view_depth-p.sky_air_spacing.w));
+ float ambient_visibility=1.-p.sky_air_origin.w*cover*feather*front_weight;
+ return vec4(p.sky_air_source.rgb*(p.sky_air_source.w*canopy_edge*feather*height),ambient_visibility);
 }
 #endif
 // Independently authored radial source. Source proof establishes exponent2;
@@ -292,7 +294,12 @@ void main(){
    if(p.near_clearance.x>0.0)near_base_optical+=nearby;
    vec3 point=origin+ray*middle;
    float warmth=p.subject.w*local_point_weight(point-(p.subject.xyz+vec3(0.0,1.4,0.0)),p.warm.w,p.integration.w>.5);
-   vec3 light=ambient_depth_source(middle*ray_length,middle,point)+p.warm.rgb*(warmth*.25);
+   vec3 light=ambient_depth_source(middle*ray_length,middle,point);
+#ifdef GAF_SKY_AIR
+   vec4 canopy=sky_air(point,middle);
+   light*=canopy.w;
+#endif
+   light+=p.warm.rgb*(warmth*.25);
    if(p.ray.w>0.0){
     vec2 delta=point.xz-vec2(p.ray_dx.w,p.ray_dy.w);
     float region=1.0-smoothstep(FOREST_SCATTER_FULL_RADIUS_M*FOREST_SCATTER_FULL_RADIUS_M,
@@ -301,7 +308,7 @@ void main(){
    }
    light=light*scatter_visibility(point)+path_light(point);
 #ifdef GAF_SKY_AIR
-   light+=sky_air(point);
+   light+=canopy.rgb;
 #endif
 #ifdef GAF_DIRECTIONAL_AIR
    light+=directional_air(point);
@@ -322,10 +329,16 @@ void main(){
    float bank=smoothstep(.30,.68,n);float variation=mix(1.0,bank*bank*1.8,p.integration.z);
    float tau=p.medium.x*height*variation*(d-start)*ray_length*distant_optical_gain((start+d)*.5*ray_length);
    float warmth=p.subject.w*local_point_weight(point-(p.subject.xyz+vec3(0.0,1.4,0.0)),p.warm.w,p.integration.w>.5);
-   vec3 light=ambient_depth_source((start+d)*.5*ray_length,(start+d)*.5,point)+p.warm.rgb*(warmth*.25);
+   float middle=(start+d)*.5;
+   vec3 light=ambient_depth_source(middle*ray_length,middle,point);
+#ifdef GAF_SKY_AIR
+   vec4 canopy=sky_air(point,middle);
+   light*=canopy.w;
+#endif
+   light+=p.warm.rgb*(warmth*.25);
    light=light*scatter_visibility(point)+path_light(point);
 #ifdef GAF_SKY_AIR
-   light+=sky_air(point);
+   light+=canopy.rgb;
 #endif
 #ifdef GAF_DIRECTIONAL_AIR
    light+=directional_air(point);

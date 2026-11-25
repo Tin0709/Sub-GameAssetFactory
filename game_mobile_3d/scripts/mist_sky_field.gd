@@ -11,6 +11,6 @@ func is_valid() -> bool:
 	return minf(spacing.x, minf(spacing.y, spacing.z)) >= .01 and (
 		mini(texture.get_width(), mini(texture.get_height(), texture.get_depth())) >= 2)
 
-func parameters(source: Vector4) -> PackedFloat32Array:
+func parameters(source: Vector4, shaded_ambient := Vector2.ZERO) -> PackedFloat32Array:
 	return PackedFloat32Array([source.x, source.y, source.z, source.w,
-		origin.x, origin.y, origin.z, 0., spacing.x, spacing.y, spacing.z, 0.])
+		origin.x, origin.y, origin.z, shaded_ambient.x, spacing.x, spacing.y, spacing.z, shaded_ambient.y])

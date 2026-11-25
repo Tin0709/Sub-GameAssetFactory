@@ -170,6 +170,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var mist_rear_ambient_by_hour: Curve
 ## Adds ambient sky color to the existing mist in partially occluded air.
 @export var mist_sky_scatter_by_hour: Curve
+## Canopy attenuation of the base ambient in-scattering, by normalized hour.
+@export var mist_canopy_ambient_by_hour: Curve
 ## Independent twilight gain, sharing the same map provider and tint as daytime.
 @export var mist_dusk_sky_scatter_by_hour: Curve
 @export var mist_sky_scatter_tint := Vector3.ONE

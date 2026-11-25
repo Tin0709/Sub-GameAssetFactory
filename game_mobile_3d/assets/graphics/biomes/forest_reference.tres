@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=41 format=3]
+[gd_resource type="Resource" load_steps=42 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -121,6 +121,10 @@ point_count = 6
 [sub_resource type="Curve" id="ForestBarkIrradiance"]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.6), 0.0, 0.0, 0, 0, Vector2(0.777777778, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 5
+
+[sub_resource type="Curve" id="ForestMistCanopyAmbient"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.64), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.52), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 8
 
 [sub_resource type="Curve" id="ForestMistSky"]
 max_value = 1.25
@@ -281,6 +285,7 @@ mist_front_scatter_by_hour = SubResource("ForestMistFrontScatter")
 mist_rear_chroma = 0.58
 mist_rear_ambient_by_hour = SubResource("ForestMistRearAmbient")
 mist_sky_scatter_by_hour = SubResource("ForestMistSky")
+mist_canopy_ambient_by_hour = SubResource("ForestMistCanopyAmbient")
 mist_dusk_sky_scatter_by_hour = SubResource("ForestDuskMistSky")
 mist_sky_scatter_tint = Vector3(0.72, 1, 1.26)
 mist_day_sky_scatter_chroma = 0.5
