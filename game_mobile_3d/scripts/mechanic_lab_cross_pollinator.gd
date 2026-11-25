@@ -276,7 +276,7 @@ func present_projectiles(display_time: float) -> void:
 	var shown_tick := float(Engine.get_physics_frames()) - 1.0 + Engine.get_physics_interpolation_fraction()
 	_present_impacts(display_time, shown_tick)
 	if impact_sparks != null:
-		impact_sparks.present()
+		impact_sparks.present(shown_tick)
 	if not _embedded_arrows.is_empty() and _embedded_arrows.any(func(arrow: Dictionary): return arrow.start_tick >= 0.0):
 		_update_embedded_arrows(0.0, -1, shown_tick)
 	if not _trails.is_empty():
@@ -427,7 +427,7 @@ func _present_impacts(display_time: float, shown_tick: float) -> void:
 				_embed_on_terrain(hit, impact.direction, -1, shown_tick)
 		if impact_sparks != null:
 			impact_sparks.burst(hit.position, impact.direction, hit.normal, age, impact.terrain, impact.charged,
-				impact.cover, true)
+				impact.cover, true, shown_tick)
 		if not impact.terrain:
 			target_impact_presented.emit(hit, impact.direction, impact.serial)
 		_pending_impacts.remove_at(index)

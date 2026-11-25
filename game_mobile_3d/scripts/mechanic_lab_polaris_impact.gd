@@ -27,6 +27,10 @@ class Spark:
 	var age := 0.0
 	var first_step := 0.0
 	var birth_frame := -1
+	var sample_tick := -1.0
+	var previous_point: Vector3
+	var previous_velocity: Vector3
+	var previous_age := 0.0
 	var lifetime: float
 	var drag: float
 	var colors: PackedFloat32Array
@@ -45,6 +49,7 @@ var _impact_id := 0
 var _active_count := 0
 var _draw_count := 0
 var _draw_pending := false
+var _interpolate_draw := false
 var duration_scale := 1.0
 var spawn_count_scale := 1.0
 
@@ -97,7 +102,8 @@ func set_opacity(opacity: float) -> void:
 	material.set_shader_parameter("opacity_scale", opacity)
 
 func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: float,
-		on_terrain := false, charged := false, cover_boxes := PackedVector4Array(), presenting := false) -> void:
+		on_terrain := false, charged := false, cover_boxes := PackedVector4Array(), presenting := false,
+		shown_tick := -1.0) -> void:
 	# The engine-side impact rotation is approximated from the surface normal.
 	# Native local X points out of the surface and local Z points up.
 	var axis := normal.normalized() if not normal.is_zero_approx() else -direction.normalized()
@@ -122,7 +128,7 @@ func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: floa
 	for i in forward_count:
 		var velocity := _cone_direction(axis, 0.2) * _random.randf_range(11.0, 20.0)
 		_spawn(outside, velocity, -axis * 1.5, Vector2(_random.randf_range(0.08, 0.13), 0.08),
-			_random.randf_range(0.2, 0.4), 9.0, forward_colors, first_step, birth_frame, surface, cover)
+			_random.randf_range(0.2, 0.4), 9.0, forward_colors, first_step, birth_frame, surface, cover, shown_tick)
 	var sphere_count := int(_random.randi_range(4, 5) * spawn_count_scale)
 	for i in sphere_count:
 		var offset := _cone_direction(Vector3.UP, 1.0) * (0.30 * pow(_random.randf(), 1.0 / 3.0))
@@ -132,7 +138,7 @@ func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: floa
 			offset -= 2.0 * minf(0.0, offset.dot(axis)) * axis
 			velocity -= 2.0 * minf(0.0, velocity.dot(axis)) * axis
 		_spawn(outside + offset, velocity, Vector3.DOWN * 1.5, Vector2(_random.randf_range(0.09, 0.13), 0.07),
-			_random.randf_range(0.2, 0.3), 4.0, _sphere_colors, first_step, birth_frame, surface, cover)
+			_random.randf_range(0.2, 0.3), 4.0, _sphere_colors, first_step, birth_frame, surface, cover, shown_tick)
 
 func _cone_direction(axis: Vector3, spread: float) -> Vector3:
 	var minimum := cos(PI * _random.randf() * spread) if spread < 1.0 else -1.0
@@ -144,7 +150,7 @@ func _cone_direction(axis: Vector3, spread: float) -> Vector3:
 
 func _spawn(point: Vector3, velocity: Vector3, acceleration: Vector3, size: Vector2,
 		lifetime: float, drag: float, colors: PackedFloat32Array, first_step: float, birth_frame: int,
-		surface: Plane, cover: Dictionary) -> void:
+		surface: Plane, cover: Dictionary, shown_tick: float) -> void:
 	var spark := _particles[_slot]
 	_slot = (_slot + 1) % CAPACITY
 	spark.point = point
@@ -154,6 +160,10 @@ func _spawn(point: Vector3, velocity: Vector3, acceleration: Vector3, size: Vect
 	spark.age = 0.0
 	spark.first_step = first_step
 	spark.birth_frame = birth_frame
+	spark.sample_tick = shown_tick
+	spark.previous_point = point
+	spark.previous_velocity = velocity
+	spark.previous_age = 0.0
 	spark.lifetime = lifetime
 	spark.drag = drag
 	spark.colors = colors
@@ -161,47 +171,60 @@ func _spawn(point: Vector3, velocity: Vector3, acceleration: Vector3, size: Vect
 	spark.cover = cover
 	_active_count = mini(CAPACITY, _active_count + 1)
 
+static func _step_velocity(spark: Spark, step: float) -> Vector3:
+	# The cooked Niagara update divides the updated velocity by 1 + drag * dt.
+	return (spark.velocity + spark.acceleration * step) / (1.0 + spark.drag * step)
+
 func advance(delta: float, defer_timed_draw := false) -> bool:
 	if _active_count == 0:
 		return false
 	var render_frame := Engine.get_process_frames()
+	var earliest_shown_tick := float(Engine.get_physics_frames()) - 1.0
 	var draw_now := not defer_timed_draw
-	var count := 0
+	_active_count = 0
+	_draw_count = 0
+	_interpolate_draw = false
 	for spark in _particles:
-		if spark.age >= spark.lifetime:
+		var timed := spark.sample_tick >= 0.0
+		if spark.age < spark.lifetime:
+			# Direct callers can inspect their particles immediately after a tick.
+			draw_now = draw_now or spark.birth_frame >= 0
+			# Use the real partial collision tick, then retain that sample across
+			# any other physics steps preceding the first rendered impact.
+			var first_sample := spark.first_step < INF
+			var step := 0.0
+			if first_sample or spark.birth_frame != render_frame:
+				step = (spark.first_step if first_sample else delta) / duration_scale
+			spark.first_step = INF
+			if timed and not first_sample and step > 0.0:
+				spark.previous_point = spark.point
+				spark.previous_velocity = spark.velocity
+				spark.previous_age = spark.age
+				spark.sample_tick += 1.0
+			spark.age += step
+			if spark.age < spark.lifetime:
+				_active_count += 1
+			elif not timed:
+				continue
+			if step > 0.0:
+				spark.velocity = _step_velocity(spark, step)
+				spark.point += spark.velocity * step
+				var penetration := spark.surface.distance_to(spark.point)
+				if penetration < 0.0:
+					spark.point -= spark.surface.normal * penetration
+					spark.velocity -= spark.surface.normal * minf(0.0, spark.velocity.dot(spark.surface.normal))
+		elif not timed or spark.sample_tick < earliest_shown_tick or spark.previous_age >= spark.lifetime:
 			continue
-		# Direct callers can inspect their particles immediately after a tick.
-		draw_now = draw_now or spark.birth_frame >= 0
-		# Use the real partial collision tick, then retain that sample across
-		# any other physics steps preceding the first rendered impact.
-		var step := 0.0
-		if spark.first_step < INF or spark.birth_frame != render_frame:
-			step = (spark.first_step if spark.first_step < INF else delta) / duration_scale
-		spark.first_step = INF
-		spark.age += step
-		if spark.age >= spark.lifetime:
-			continue
-		# The cooked Niagara update divides the updated velocity by 1 + drag * dt.
-		if step > 0.0:
-			spark.velocity = (spark.velocity + spark.acceleration * step) / (1.0 + spark.drag * step)
-			spark.point += spark.velocity * step
-			# Each terrain spark reuses the projectile's contact plane.
-			# Sliding along it avoids separate physics queries for each sprite.
-			var penetration := spark.surface.distance_to(spark.point)
-			if penetration < 0.0:
-				spark.point -= spark.surface.normal * penetration
-				spark.velocity -= spark.surface.normal * minf(0.0, spark.velocity.dot(spark.surface.normal))
-		_draw_sparks[count] = spark
-		count += 1
-	_active_count = count
-	_draw_count = count
+		_draw_sparks[_draw_count] = spark
+		_draw_count += 1
+		_interpolate_draw = _interpolate_draw or timed
 	_draw_pending = true
 	if draw_now:
 		present()
-	return count > 0
+	return _active_count > 0
 
-func present() -> void:
-	if not _draw_pending:
+func present(shown_tick := -1.0) -> void:
+	if not _draw_pending and not (_interpolate_draw and shown_tick >= 0.0):
 		return
 	_draw_pending = false
 	if _draw_count == 0:
@@ -213,9 +236,34 @@ func present() -> void:
 	var cover_slots: Dictionary[int, int] = {}
 	var cover_emitters := PackedVector4Array()
 	var cover_axes := PackedVector4Array()
+	var next_step := get_physics_process_delta_time() / duration_scale
+	var visible_count := 0
 	for index in _draw_count:
 		var spark := _draw_sparks[index]
-		var life_fraction := spark.age / spark.lifetime
+		var age := spark.age
+		var point := spark.point
+		var velocity := spark.velocity
+		if shown_tick >= 0.0 and spark.sample_tick >= 0.0:
+			# The first impact draw anchors the fixed solver samples. A draw
+			# can fall on either side of the latest completed sample.
+			var offset := clampf(shown_tick - spark.sample_tick, -1.0, 1.0)
+			if offset < -0.000001:
+				age = lerpf(spark.previous_age, age, 1.0 + offset)
+				point = spark.previous_point.lerp(point, 1.0 + offset)
+				velocity = spark.previous_velocity.lerp(velocity, 1.0 + offset)
+			elif offset > 0.000001:
+				age += offset * next_step
+				var next_velocity := _step_velocity(spark, next_step)
+				var next_point := point + next_velocity * next_step
+				var penetration := spark.surface.distance_to(next_point)
+				if penetration < 0.0:
+					next_point -= spark.surface.normal * penetration
+					next_velocity -= spark.surface.normal * minf(0.0, next_velocity.dot(spark.surface.normal))
+				point = point.lerp(next_point, offset)
+				velocity = velocity.lerp(next_velocity, offset)
+		if age >= spark.lifetime:
+			continue
+		var life_fraction := age / spark.lifetime
 		# All channels in a curve share the two sample indices and the interpolation weight.
 		var size_cursor := life_fraction * (SIZE_CURVE_SAMPLES - 1)
 		var size_index := int(size_cursor)
@@ -236,7 +284,7 @@ func present() -> void:
 			lerpf(colors[color_a + 1], colors[color_b + 1], color_weight) / COLOR_DIVISOR,
 			lerpf(colors[color_a + 2], colors[color_b + 2], color_weight) / COLOR_DIVISOR,
 			lerpf(colors[color_a + 3], colors[color_b + 3], color_weight))
-		var length_axis := spark.velocity.slide(view.z).normalized()
+		var length_axis := velocity.slide(view.z).normalized()
 		if length_axis.is_zero_approx():
 			length_axis = view.y
 		var width_axis := length_axis.cross(view.z)
@@ -246,7 +294,7 @@ func present() -> void:
 			var normal := spark.surface.normal
 			var slope := Vector2(sprite.x.dot(normal), sprite.y.dot(normal))
 			var span := absf(slope.x) + absf(slope.y)
-			var clearance := maxf(0.0, spark.surface.distance_to(spark.point))
+			var clearance := maxf(0.0, spark.surface.distance_to(point))
 			if clearance < span * 0.5:
 				# COLOR carries the normalized plane in the unit quad's XY.
 				# Keep the Niagara palette in INSTANCE_CUSTOM.
@@ -262,16 +310,20 @@ func present() -> void:
 				cover_axes.append_array(axes)
 				cover_axes.resize(cover_emitters.size() * COVER_BOXES_PER_IMPACT * 3)
 			plane_data.a = float(cover_slots.get(id, NO_COVER_SLOT)) / NO_COVER_SLOT
-		multimesh.set_instance_transform(index, inverse * Transform3D(sprite, spark.point))
-		multimesh.set_instance_color(index, plane_data)
-		multimesh.set_instance_custom_data(index, color)
+		multimesh.set_instance_transform(visible_count, inverse * Transform3D(sprite, point))
+		multimesh.set_instance_color(visible_count, plane_data)
+		multimesh.set_instance_custom_data(visible_count, color)
+		visible_count += 1
 	if not cover_emitters.is_empty():
 		cover_emitters.resize(COVER_IMPACT_LIMIT)
 		cover_axes.resize(COVER_IMPACT_LIMIT * COVER_BOXES_PER_IMPACT * 3)
 		var material := multimesh.mesh.material as ShaderMaterial
 		material.set_shader_parameter(&"cover_emitters", cover_emitters)
 		material.set_shader_parameter(&"cover_axes", cover_axes)
-	multimesh.visible_instance_count = _draw_count
+	multimesh.visible_instance_count = visible_count
+	if shown_tick >= 0.0 and _active_count == 0 and visible_count == 0:
+		_draw_count = 0
+		_interpolate_draw = false
 
 func clear() -> void:
 	for spark in _particles:
@@ -281,4 +333,5 @@ func clear() -> void:
 	_active_count = 0
 	_draw_count = 0
 	_draw_pending = false
+	_interpolate_draw = false
 	multimesh.visible_instance_count = 0
