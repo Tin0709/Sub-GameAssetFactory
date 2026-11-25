@@ -280,7 +280,7 @@ func present_projectiles(display_time: float) -> void:
 	if not _embedded_arrows.is_empty() and _embedded_arrows.any(func(arrow: Dictionary): return arrow.start_tick >= 0.0):
 		_update_embedded_arrows(0.0, -1, shown_tick)
 	if not _trails.is_empty():
-		_update_trails()
+		_update_trails(shown_tick)
 
 func reset() -> void:
 	for bolt: Dictionary in _bolts:
@@ -315,7 +315,7 @@ func _physics_process(delta: float) -> void:
 	var space := get_world_3d().direct_space_state
 	var render_frame := Engine.get_process_frames()
 	for trail in _trails:
-		if trail.stopped and trail.stop_frame != render_frame:
+		if trail.stopped and not trail.has("stop_tick") and trail.stop_frame != render_frame:
 			trail.tail_age += delta
 	for index in range(_bolts.size() - 1, -1, -1):
 		var bolt := _bolts[index]
@@ -420,9 +420,9 @@ func _present_impacts(display_time: float, shown_tick: float) -> void:
 		var age := clampf((shown_tick - float(impact.tick)) / Engine.physics_ticks_per_second, 0.0, impact.remainder)
 		if impact.has("node"):
 			_remove_bolt(impact.node, false)
-			# We are already building the first image. The next physics
-			# batch must advance these effects even at a low render rate.
 			_stop_trail(impact.trail, impact.distance, hit, impact.terrain, age, -1)
+			impact.trail.stop_tick = shown_tick
+			impact.trail.age_at_stop = age
 			if impact.terrain:
 				_embed_on_terrain(hit, impact.direction, -1, shown_tick)
 		if impact_sparks != null:
@@ -456,13 +456,17 @@ func set_trail_opacity(opacity: float) -> void:
 	elif was_hidden and not _trails.is_empty():
 		_update_trails()
 
-func _update_trails() -> void:
+func _update_trails(shown_tick := -1.0) -> void:
 	_trail_mesh.clear_surfaces()
 	var camera := get_viewport().get_camera_3d()
 	var to_local_space := global_transform.affine_inverse()
 	var has_surface := false
 	for index in range(_trails.size() - 1, -1, -1):
 		var trail := _trails[index]
+		if shown_tick >= 0.0 and trail.has("stop_tick"):
+			# Preserve the first impact sample, then fade on the same
+			# fractional clock that presented the projectile in flight.
+			trail.tail_age = float(trail.age_at_stop) + (shown_tick - float(trail.stop_tick)) / Engine.physics_ticks_per_second
 		var age: float = trail.tail_age
 		if age >= TRAIL_LIFETIME:
 			_trails.remove_at(index)

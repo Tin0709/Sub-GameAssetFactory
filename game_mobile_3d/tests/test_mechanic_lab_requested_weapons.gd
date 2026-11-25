@@ -1262,14 +1262,20 @@ func check_presented_terrain_impacts(lab: Node3D, menu: OptionButton) -> void:
 				if obstructed:
 					await check_presented_spark_draw(weapon)
 				else:
-					await check_presented_prop_age(weapon)
+					await check_presented_impact_ages(weapon)
 	wall.free()
 	lab.reset_player()
 	await ticks(12)
 
-func check_presented_prop_age(weapon: CrossPollinator) -> void:
+func check_presented_impact_ages(weapon: CrossPollinator) -> void:
+	check(weapon._trails.size() == 1 and weapon._trails[0].stopped,
+		"%s presents its stopped trail with the embedded prop" % weapon.name)
+	if weapon._trails.size() != 1:
+		return
 	var first_tick := float(Engine.get_physics_frames()) + Engine.get_physics_interpolation_fraction()
-	var max_error: float = absf(weapon._embedded_arrows[0].age)
+	var first_tail_age: float = weapon._trails[0].tail_age
+	var max_prop_error: float = absf(weapon._embedded_arrows[0].age)
+	var max_tail_error := 0.0
 	for i in 6:
 		await RenderingServer.frame_post_draw
 		if weapon._embedded_arrows.size() != 1:
@@ -1277,8 +1283,17 @@ func check_presented_prop_age(weapon: CrossPollinator) -> void:
 			return
 		var shown_tick := float(Engine.get_physics_frames()) + Engine.get_physics_interpolation_fraction()
 		var elapsed := (shown_tick - first_tick) / Engine.physics_ticks_per_second
-		max_error = maxf(max_error, absf(weapon._embedded_arrows[0].age - elapsed))
-	check(max_error < 0.000001, "%s advances the embedded prop from its first draw with fractional ticks" % weapon.name)
+		max_prop_error = maxf(max_prop_error, absf(weapon._embedded_arrows[0].age - elapsed))
+		var expected_tail_age := first_tail_age + elapsed
+		if expected_tail_age < weapon.TRAIL_LIFETIME - 0.000001:
+			if weapon._trails.size() != 1:
+				max_tail_error = INF
+			else:
+				max_tail_error = maxf(max_tail_error, absf(weapon._trails[0].tail_age - expected_tail_age))
+		elif expected_tail_age > weapon.TRAIL_LIFETIME + 0.000001 and not weapon._trails.is_empty():
+			max_tail_error = INF
+	check(max_prop_error < 0.000001, "%s advances the embedded prop from its first draw with fractional ticks" % weapon.name)
+	check(max_tail_error < 0.000001, "%s fades and removes its stopped trail on the fractional draw clock" % weapon.name)
 
 func check_presented_spark_draw(weapon: CrossPollinator) -> void:
 	var batch: MultiMesh = weapon.impact_sparks.multimesh
