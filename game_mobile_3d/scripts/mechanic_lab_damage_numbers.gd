@@ -9,6 +9,10 @@ const NUMBER_PIXEL_SIZE := 0.0144
 const NUMBER_DURATION := 0.68
 const POP_DURATION := 0.11
 const FADE_DURATION := 0.28
+const DIRECT_DURATION := 1.48
+const DIRECT_RISE_DURATION := 1.15
+const DIRECT_RISE_HEIGHT := 2.65
+const DIRECT_FADE_DURATION := 0.30
 const INITIAL_CAPACITY := 64
 const DIGIT_CACHE_CAPACITY := 64
 # A full buffer upload is cheaper for bursts. Sparse hits can write just the live slots.
@@ -22,6 +26,7 @@ const DENSE_LAYOUT_MAX_CELLS := 2048
 const BAR_LAYOUT_CELL := 1.2
 const LAYOUT_POP_SCALE := 1.16
 const POP_TRAVEL := 1.0 - (1.0 - POP_DURATION / NUMBER_DURATION) ** 2
+const DIRECT_POP_TRAVEL := 1.0 - (1.0 - POP_DURATION / DIRECT_RISE_DURATION) ** 3
 # Bound the work on a simultaneous burst. All glyphs still draw.
 const LAYOUT_LIMIT := 48
 const LAYOUT_STEPS := [
@@ -34,6 +39,7 @@ class DamageNumber:
 	var origin: Vector3
 	var travel: Vector3
 	var age := 0.0
+	var splash := false
 	var pending := true
 	var centre: Vector3
 	var depth: float
@@ -68,9 +74,10 @@ func setup(glyphs: Array[Texture2D]) -> void:
 	multimesh.instance_count = INITIAL_CAPACITY
 	multimesh.visible_instance_count = 0
 
-func add_number(amount: int, origin: Vector3, lateral: Vector3) -> void:
+func add_number(amount: int, origin: Vector3, lateral: Vector3, splash := false) -> void:
 	var number: DamageNumber = DamageNumber.new() if _available_numbers.is_empty() else _available_numbers.pop_back()
 	number.age = 0.0
+	number.splash = splash
 	number.pending = true
 	number.layout_pending = true
 	number.layout_offset = Vector2.ZERO
@@ -83,7 +90,7 @@ func add_number(amount: int, origin: Vector3, lateral: Vector3) -> void:
 			_amount_digits[amount] = digits
 	number.ascii_digits = digits
 	number.origin = origin + lateral * 0.12
-	number.travel = Vector3.UP * 0.74 + lateral * 0.32
+	number.travel = Vector3.UP * (0.74 if splash else DIRECT_RISE_HEIGHT) + lateral * 0.32
 	_numbers.append(number)
 
 func present(delta: float) -> void:
@@ -99,7 +106,8 @@ func present(delta: float) -> void:
 			has_new_numbers = true
 		else:
 			number.age += delta
-		if number.age >= NUMBER_DURATION:
+		var duration := NUMBER_DURATION if number.splash else DIRECT_DURATION
+		if number.age >= duration:
 			_numbers.remove_at(i)
 			if _available_numbers.size() < INITIAL_CAPACITY:
 				_available_numbers.append(number)
@@ -121,8 +129,11 @@ func present(delta: float) -> void:
 	var previous_hit_order := -1
 	var needs_sort := false
 	for number in _numbers:
+		# Let direct hits settle near the top of their arc before fading.
+		var rise_duration := NUMBER_DURATION if number.splash else DIRECT_RISE_DURATION
+		var transition := Tween.TRANS_QUAD if number.splash else Tween.TRANS_CUBIC
 		var offset: Vector3 = Tween.interpolate_value(Vector3.ZERO, number.travel,
-			number.age, NUMBER_DURATION, Tween.TRANS_QUAD, Tween.EASE_OUT)
+			minf(number.age, rise_duration), rise_duration, transition, Tween.EASE_OUT)
 		number.centre = number.origin + offset
 		number.depth = number.centre.dot(camera_back)
 		needs_sort = needs_sort or number.depth < previous_depth \
@@ -144,7 +155,9 @@ func present(delta: float) -> void:
 	for number in _numbers:
 		var scale: float = Tween.interpolate_value(0.85, 0.28, minf(number.age, POP_DURATION),
 			POP_DURATION, Tween.TRANS_BACK, Tween.EASE_OUT)
-		var alpha := minf(1.0, (NUMBER_DURATION - number.age) / FADE_DURATION)
+		var duration := NUMBER_DURATION if number.splash else DIRECT_DURATION
+		var fade_duration := FADE_DURATION if number.splash else DIRECT_FADE_DURATION
+		var alpha := minf(1.0, (duration - number.age) / fade_duration)
 		var centre := number.centre + camera_side * number.layout_offset.x + camera_up * number.layout_offset.y
 		var spacing := camera_side * (DIGIT_ADVANCE * NUMBER_PIXEL_SIZE * scale)
 		var digits := number.ascii_digits
@@ -206,7 +219,8 @@ func _place_new_numbers(side: Vector3, up: Vector3) -> void:
 		var centre := Vector2(number.centre.dot(side), number.centre.dot(up))
 		var extent := _label_extent(number)
 		var reach := Vector2(minf(extent.x * 2.0, 1.0), extent.y * 2.0)
-		var travel := Vector2(number.travel.dot(side), number.travel.dot(up)) * POP_TRAVEL
+		var pop_travel := POP_TRAVEL if number.splash else DIRECT_POP_TRAVEL
+		var travel := Vector2(number.travel.dot(side), number.travel.dot(up)) * pop_travel
 		var best_blocked := true
 		var best := 0x7fffffff
 		for step: Vector2 in steps:

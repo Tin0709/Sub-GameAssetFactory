@@ -573,11 +573,11 @@ func check_damage_numbers_during_render_hitch() -> void:
 	await ticks(12)
 	var numbers = lab.get_node("CombatEffects/ZombieDamageNumbers")
 	var origin: Vector3 = lab.player.global_position + Vector3.UP * 2.4
-	numbers.add_number(8, origin, Vector3.ZERO)
+	numbers.add_number(8, origin, Vector3.ZERO, true)
 	numbers.present(0.0)
 	numbers.present(0.50)
 	for i in 100:
-		numbers.add_number(100, origin + Vector3.RIGHT * i * 0.05, Vector3.ZERO)
+		numbers.add_number(100, origin + Vector3.RIGHT * i * 0.05, Vector3.ZERO, true)
 	numbers.present(0.22)
 	check(numbers.multimesh.visible_instance_count == 300 and numbers._numbers.size() == 100,
 		"A long frame expires the earlier number while displaying all 300 new digits")
@@ -599,7 +599,7 @@ func check_damage_numbers_during_render_hitch() -> void:
 		"The last numbers expire and stop updating")
 	lab.camera.rotation = Vector3.ZERO
 	for i in 64:
-		numbers.add_number(i + 10, origin + Vector3.RIGHT * (i % 4) * 0.08, Vector3.ZERO)
+		numbers.add_number(i + 10, origin + Vector3.RIGHT * (i % 4) * 0.08, Vector3.ZERO, true)
 	var queued: Array = numbers._numbers.duplicate()
 	numbers.present(0.0)
 	check(numbers._numbers == queued,
@@ -627,6 +627,18 @@ func check_damage_numbers_during_render_hitch() -> void:
 	numbers.present(0.24)
 	check(reused.age == 0.0 and reused.centre == next_origin and numbers.multimesh.visible_instance_count == 3,
 		"A reused number starts at the new hit anchor on its first frame even after a hitch")
+	numbers.add_number(9, origin, Vector3.ZERO, true)
+	numbers.present(0.0)
+	numbers.present(0.8)
+	var rise: float = reused.centre.y - next_origin.y
+	check(numbers._numbers.size() == 1 and numbers._numbers.front() == reused and rise > 2.3,
+		"A direct hit stays readable high in its arc while a splash number has cleared")
+	numbers.present(0.27)
+	check(float(reused.centre.y - next_origin.y) - rise < 0.17,
+		"The direct number settles near the top before it fades")
+	numbers.present(0.5)
+	check(numbers.multimesh.visible_instance_count == 0 and numbers._numbers.is_empty(),
+		"The direct number expires after the held portion")
 	lab.free()
 
 func check_overlapping_damage_number_positions() -> void:
