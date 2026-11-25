@@ -763,6 +763,10 @@ func _update_spatial_mist() -> void:
 			* _world.showcase._lighting_scale(&"mist_midground_clearance")
 		_mist_sample.rear_ambient = _profile.sample_mist_rear_ambient(time,
 			_world.mist_rear_ambient_region, subject_depth, _world.showcase._lighting_scale(&"mist_rear_ambient"))
+		if _mist.has_sky_field():
+			var canopy_ambient := DayNight.sample_curve(_profile.mist_canopy_ambient_by_hour, time, 0.)
+			_mist_sample.canopy_scatter_occlusion = Vector2(
+				canopy_ambient * _world.showcase._lighting_scale(&"mist_canopy_ambient"), subject_depth)
 		_mist.publish(_mist_sample, position, near_layer.z, _world.look.elapsed, true, 0.)
 	if _mist_front_slider != null:
 		_mist_front_slider.editable = _mist.visible and _has_mist_front(_profile)

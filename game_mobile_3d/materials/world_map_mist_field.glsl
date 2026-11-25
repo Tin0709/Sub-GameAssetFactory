@@ -87,8 +87,11 @@ vec4 sky_air(vec3 point, float view_depth) {
  vec3 rim=min(cell,dims-1.-cell)*p.sky_air_spacing.xyz;
  float feather=smoothstep(0.,1.,min(rim.x,min(rim.y,rim.z)));
  float height=1.-smoothstep(p.origin_dy.w+2.,p.origin_dy.w+7.,point.y);
- float front_weight=mix(.25,1.,smoothstep(0.,6.,view_depth-p.sky_air_spacing.w));
- float ambient_visibility=1.-p.sky_air_origin.w*cover*feather*front_weight;
+ float ambient_visibility=1.;
+ if(p.sky_air_origin.w>0.){
+  float front_weight=mix(.25,1.,smoothstep(0.,6.,view_depth-p.sky_air_spacing.w));
+  ambient_visibility-=p.sky_air_origin.w*cover*feather*front_weight;
+ }
  return vec4(p.sky_air_source.rgb*(p.sky_air_source.w*canopy_edge*feather*height),ambient_visibility);
 }
 #endif

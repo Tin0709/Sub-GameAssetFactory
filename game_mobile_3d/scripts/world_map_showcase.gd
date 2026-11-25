@@ -3991,6 +3991,11 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect == &"mist_rear_ambient" and level.biome_controller != null:
 		level.biome_controller._update_spatial_mist()
 		return
+	if changed_effect == &"mist_canopy_ambient":
+		_update_mist()
+		if level != null and level.biome_controller != null:
+			level.biome_controller._update_spatial_mist()
+		return
 	if changed_effect in [&"ground_haze", &"twilight_ground_haze", &"mist_rear_chroma", &"mist_rear_ambient", &"mist_entry_scatter", &"mist_entry_depth_balance", &"mist_front_transfer", &"mist_sky_scatter", &"mist_dusk_sky_scatter", &"scatter_chroma", &"morning_depth_scatter", &"morning_depth_optical", &"noon_depth_haze", &"grove_mist_coherence"]:
 		_update_mist()
 		return

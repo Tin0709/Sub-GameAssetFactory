@@ -66,7 +66,7 @@ func _sky_parameters() -> PackedFloat32Array:
   return PackedFloat32Array()
  var source: Vector4 = _profile.get("sky_scatter_source", Vector4.ZERO)
  var ambient: Vector2 = _profile.get("canopy_scatter_occlusion", Vector2.ZERO)
- if not ambient.is_finite() or ambient.y <= 0.:
+ if not ambient.is_finite() or ambient.x <= 0. or ambient.y <= 0.:
   ambient = Vector2.ZERO
  ambient.x = clampf(ambient.x, 0., .8)
  if (source.w > 0. or ambient.x > 0.) and _sky_current.is_valid() and not _sky_current.call():
