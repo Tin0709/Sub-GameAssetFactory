@@ -275,6 +275,8 @@ func present_projectiles(display_time: float) -> void:
 		_pending_launches.remove_at(index)
 	var shown_tick := float(Engine.get_physics_frames()) - 1.0 + Engine.get_physics_interpolation_fraction()
 	_present_impacts(display_time, shown_tick)
+	if impact_sparks != null:
+		impact_sparks.present()
 	if not _embedded_arrows.is_empty() and _embedded_arrows.any(func(arrow: Dictionary): return arrow.start_tick >= 0.0):
 		_update_embedded_arrows(0.0, -1, shown_tick)
 	if not _trails.is_empty():
@@ -366,7 +368,7 @@ func _physics_process(delta: float) -> void:
 	# Player shots only upload the mesh when the next frame is presented.
 	if _trails.any(func(trail: Dictionary): return not trail.timed):
 		_update_trails()
-	var sparks_active := impact_sparks != null and impact_sparks.advance(delta)
+	var sparks_active := impact_sparks != null and impact_sparks.advance(delta, true)
 	if ammo == capacity and _bolts.is_empty() and _pending_impacts.is_empty() \
 			and _embedded_arrows.is_empty() and _trails.is_empty() and not sparks_active:
 		set_physics_process(false)
@@ -431,7 +433,7 @@ func _present_impacts(display_time: float, shown_tick: float) -> void:
 		_pending_impacts.remove_at(index)
 		finished += 1
 	if finished > 0 and impact_sparks != null:
-		impact_sparks.advance(0.0)
+		impact_sparks.advance(0.0, true)
 
 func _stop_trail(trail: Dictionary, distance: float, hit: Dictionary, terrain: bool, age: float, render_frame: int) -> void:
 	trail.distance = distance

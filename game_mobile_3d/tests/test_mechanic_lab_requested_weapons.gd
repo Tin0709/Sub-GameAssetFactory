@@ -1258,8 +1258,11 @@ func check_presented_terrain_impacts(lab: Node3D, menu: OptionButton) -> void:
 				"%s presents terrain impact at the first eligible draw (obstructed: %s)" % [weapon.name, obstructed])
 			print("PROJECTILE_TERRAIN_PRESENT weapon=", weapon.name, " obstruction=", obstructed,
 				" hits=", hits, " display=", first_image, " early=", shown_early, " missed=", missed_frame)
-			if not obstructed and is_finite(first_image) and not missed_frame:
-				await check_presented_prop_age(weapon)
+			if is_finite(first_image) and not missed_frame:
+				if obstructed:
+					await check_presented_spark_draw(weapon)
+				else:
+					await check_presented_prop_age(weapon)
 	wall.free()
 	lab.reset_player()
 	await ticks(12)
@@ -1276,6 +1279,26 @@ func check_presented_prop_age(weapon: CrossPollinator) -> void:
 		var elapsed := (shown_tick - first_tick) / Engine.physics_ticks_per_second
 		max_error = maxf(max_error, absf(weapon._embedded_arrows[0].age - elapsed))
 	check(max_error < 0.000001, "%s advances the embedded prop from its first draw with fractional ticks" % weapon.name)
+
+func check_presented_spark_draw(weapon: CrossPollinator) -> void:
+	var batch: MultiMesh = weapon.impact_sparks.multimesh
+	var last_frame := -1
+	var last_point := Vector3.ZERO
+	var stable := true
+	var advanced := false
+	for i in 12:
+		await physics_frame
+		if batch.visible_instance_count == 0:
+			break
+		var frame := Engine.get_process_frames()
+		var point := batch.get_instance_transform(0).origin
+		if frame == last_frame:
+			stable = stable and point.is_equal_approx(last_point)
+		elif last_frame >= 0:
+			advanced = advanced or not point.is_equal_approx(last_point)
+		last_frame = frame
+		last_point = point
+	check(stable and advanced, "%s advances timed spark geometry only on rendered frames" % weapon.name)
 
 func check_presented_flight_trails(lab: Node3D, menu: OptionButton) -> void:
 	for fixture: int in [0, 1, 2]:

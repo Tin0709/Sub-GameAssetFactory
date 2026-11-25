@@ -34,6 +34,7 @@ class Spark:
 	var cover: Dictionary
 
 var _particles: Array[Spark] = []
+var _draw_sparks: Array[Spark] = []
 var _forward_colors: PackedFloat32Array
 var _charged_forward_colors: PackedFloat32Array
 var _sphere_colors: PackedFloat32Array
@@ -42,6 +43,8 @@ var _random := RandomNumberGenerator.new()
 var _slot := 0
 var _impact_id := 0
 var _active_count := 0
+var _draw_count := 0
+var _draw_pending := false
 var duration_scale := 1.0
 var spawn_count_scale := 1.0
 
@@ -80,6 +83,7 @@ func setup(research_root: String) -> bool:
 	multimesh.instance_count = CAPACITY
 	multimesh.visible_instance_count = 0
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_draw_sparks.resize(CAPACITY)
 	for i in CAPACITY:
 		var spark := Spark.new()
 		spark.lifetime = 0.0
@@ -157,20 +161,17 @@ func _spawn(point: Vector3, velocity: Vector3, acceleration: Vector3, size: Vect
 	spark.cover = cover
 	_active_count = mini(CAPACITY, _active_count + 1)
 
-func advance(delta: float) -> bool:
+func advance(delta: float, defer_timed_draw := false) -> bool:
 	if _active_count == 0:
 		return false
-	var camera := get_viewport().get_camera_3d()
-	var view := camera.global_basis if camera != null else Basis.IDENTITY
-	var inverse := global_transform.affine_inverse()
 	var render_frame := Engine.get_process_frames()
+	var draw_now := not defer_timed_draw
 	var count := 0
-	var cover_slots: Dictionary[int, int] = {}
-	var cover_emitters := PackedVector4Array()
-	var cover_axes := PackedVector4Array()
 	for spark in _particles:
 		if spark.age >= spark.lifetime:
 			continue
+		# Direct callers can inspect their particles immediately after a tick.
+		draw_now = draw_now or spark.birth_frame >= 0
 		# Use the real partial collision tick, then retain that sample across
 		# any other physics steps preceding the first rendered impact.
 		var step := 0.0
@@ -190,6 +191,30 @@ func advance(delta: float) -> bool:
 			if penetration < 0.0:
 				spark.point -= spark.surface.normal * penetration
 				spark.velocity -= spark.surface.normal * minf(0.0, spark.velocity.dot(spark.surface.normal))
+		_draw_sparks[count] = spark
+		count += 1
+	_active_count = count
+	_draw_count = count
+	_draw_pending = true
+	if draw_now:
+		present()
+	return count > 0
+
+func present() -> void:
+	if not _draw_pending:
+		return
+	_draw_pending = false
+	if _draw_count == 0:
+		multimesh.visible_instance_count = 0
+		return
+	var camera := get_viewport().get_camera_3d()
+	var view := camera.global_basis if camera != null else Basis.IDENTITY
+	var inverse := global_transform.affine_inverse()
+	var cover_slots: Dictionary[int, int] = {}
+	var cover_emitters := PackedVector4Array()
+	var cover_axes := PackedVector4Array()
+	for index in _draw_count:
+		var spark := _draw_sparks[index]
 		var life_fraction := spark.age / spark.lifetime
 		# All channels in a curve share the two sample indices and the interpolation weight.
 		var size_cursor := life_fraction * (SIZE_CURVE_SAMPLES - 1)
@@ -237,19 +262,16 @@ func advance(delta: float) -> bool:
 				cover_axes.append_array(axes)
 				cover_axes.resize(cover_emitters.size() * COVER_BOXES_PER_IMPACT * 3)
 			plane_data.a = float(cover_slots.get(id, NO_COVER_SLOT)) / NO_COVER_SLOT
-		multimesh.set_instance_transform(count, inverse * Transform3D(sprite, spark.point))
-		multimesh.set_instance_color(count, plane_data)
-		multimesh.set_instance_custom_data(count, color)
-		count += 1
+		multimesh.set_instance_transform(index, inverse * Transform3D(sprite, spark.point))
+		multimesh.set_instance_color(index, plane_data)
+		multimesh.set_instance_custom_data(index, color)
 	if not cover_emitters.is_empty():
 		cover_emitters.resize(COVER_IMPACT_LIMIT)
 		cover_axes.resize(COVER_IMPACT_LIMIT * COVER_BOXES_PER_IMPACT * 3)
 		var material := multimesh.mesh.material as ShaderMaterial
 		material.set_shader_parameter(&"cover_emitters", cover_emitters)
 		material.set_shader_parameter(&"cover_axes", cover_axes)
-	_active_count = count
-	multimesh.visible_instance_count = count
-	return count > 0
+	multimesh.visible_instance_count = _draw_count
 
 func clear() -> void:
 	for spark in _particles:
@@ -257,4 +279,6 @@ func clear() -> void:
 		spark.cover.clear()
 	_slot = 0
 	_active_count = 0
+	_draw_count = 0
+	_draw_pending = false
 	multimesh.visible_instance_count = 0
