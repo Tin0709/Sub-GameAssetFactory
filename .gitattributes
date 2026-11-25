@@ -1,0 +1,3 @@
+# Store source directly in Git, including when a global LFS rule exists.
+* text=auto -filter
+/.githooks/* text eol=lf

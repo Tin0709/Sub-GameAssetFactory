@@ -1,0 +1,6 @@
+#!/bin/sh
+root=$(git rev-parse --show-toplevel) || exit 2
+if command -v py >/dev/null 2>&1; then
+    exec py -3 "$root/scripts/check_source_policy.py" push
+fi
+exec python3 "$root/scripts/check_source_policy.py" push
