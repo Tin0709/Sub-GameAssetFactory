@@ -273,7 +273,10 @@ func present_projectiles(display_time: float) -> void:
 			launch.node.layers = 1
 		launch.trail.launch_pending = false
 		_pending_launches.remove_at(index)
-	_present_impacts(display_time)
+	var shown_tick := float(Engine.get_physics_frames()) - 1.0 + Engine.get_physics_interpolation_fraction()
+	_present_impacts(display_time, shown_tick)
+	if not _embedded_arrows.is_empty() and _embedded_arrows.any(func(arrow: Dictionary): return arrow.start_tick >= 0.0):
+		_update_embedded_arrows(0.0, -1, shown_tick)
 	if not _trails.is_empty():
 		_update_trails()
 
@@ -357,7 +360,7 @@ func _physics_process(delta: float) -> void:
 			node.global_position = end
 			trail.distance += start.distance_to(end)
 			_clip_flying_nose(node, direction, space)
-	if not _embedded_arrows.is_empty():
+	if not _embedded_arrows.is_empty() and _embedded_arrows.any(func(arrow: Dictionary): return arrow.start_tick < 0.0):
 		_update_embedded_arrows(delta, render_frame)
 	# Untimed callers can inspect a trail directly after a physics step.
 	# Player shots only upload the mesh when the next frame is presented.
@@ -392,12 +395,11 @@ func _queue_impact(hit: Dictionary, direction: Vector3, charged: bool, terrain: 
 	_pending_impacts.append(impact)
 	return impact
 
-func _present_impacts(display_time: float) -> void:
+func _present_impacts(display_time: float, shown_tick: float) -> void:
 	if _pending_impacts.is_empty():
 		return
 	# Like the player pose, the projectile image interpolates the last
 	# completed physics interval. The clock also survives a weapon switch.
-	var shown_tick := float(Engine.get_physics_frames()) - 1.0 + Engine.get_physics_interpolation_fraction()
 	var finished := 0
 	var index := 0
 	while index < _pending_impacts.size():
@@ -420,7 +422,7 @@ func _present_impacts(display_time: float) -> void:
 			# batch must advance these effects even at a low render rate.
 			_stop_trail(impact.trail, impact.distance, hit, impact.terrain, age, -1)
 			if impact.terrain:
-				_embed_on_terrain(hit, impact.direction, -1)
+				_embed_on_terrain(hit, impact.direction, -1, shown_tick)
 		if impact_sparks != null:
 			impact_sparks.burst(hit.position, impact.direction, hit.normal, age, impact.terrain, impact.charged,
 				impact.cover, true)
@@ -428,11 +430,8 @@ func _present_impacts(display_time: float) -> void:
 			target_impact_presented.emit(hit, impact.direction, impact.serial)
 		_pending_impacts.remove_at(index)
 		finished += 1
-	if finished > 0:
-		if not _embedded_arrows.is_empty():
-			_update_embedded_arrows(0.0, Engine.get_process_frames())
-		if impact_sparks != null:
-			impact_sparks.advance(0.0)
+	if finished > 0 and impact_sparks != null:
+		impact_sparks.advance(0.0)
 
 func _stop_trail(trail: Dictionary, distance: float, hit: Dictionary, terrain: bool, age: float, render_frame: int) -> void:
 	trail.distance = distance
@@ -595,7 +594,7 @@ func _mask_flying_nose(bolt: MeshInstance3D, point: Vector3, normal: Vector3) ->
 	if bolt.material_override != _flight_cover_material:
 		bolt.material_override = _flight_cover_material
 
-func _embed_on_terrain(hit: Dictionary, direction: Vector3, render_frame: int) -> void:
+func _embed_on_terrain(hit: Dictionary, direction: Vector3, render_frame: int, start_tick := -1.0) -> void:
 	if _embedded == null:
 		return
 	if _embedded_arrows.size() == EMBEDDED_CAPACITY:
@@ -609,15 +608,19 @@ func _embed_on_terrain(hit: Dictionary, direction: Vector3, render_frame: int) -
 		"surface_normal": hit.normal,
 		"age": 0.0,
 		"contact_frame": render_frame,
+		"start_tick": start_tick,
 	})
 
-func _update_embedded_arrows(delta: float, render_frame: int) -> void:
-	# A render frame can contain several physics ticks. Keep the prop at the
-	# start of its wobble until the first frame that can show the impact.
+func _update_embedded_arrows(delta: float, render_frame: int, shown_tick := -1.0) -> void:
 	var index := 0
 	while index < _embedded_arrows.size():
 		var arrow := _embedded_arrows[index]
-		if arrow.contact_frame != render_frame:
+		if arrow.start_tick >= 0.0:
+			# Start at rest on the first displayed impact and use the same
+			# fractional physics tick as the flying arrow on subsequent draws.
+			if shown_tick >= 0.0:
+				arrow.age = (shown_tick - float(arrow.start_tick)) / Engine.physics_ticks_per_second
+		elif arrow.contact_frame != render_frame:
 			arrow.age += delta
 		if arrow.age >= EMBEDDED_WOBBLE_SECONDS:
 			_embedded_arrows.remove_at(index)

@@ -1258,9 +1258,24 @@ func check_presented_terrain_impacts(lab: Node3D, menu: OptionButton) -> void:
 				"%s presents terrain impact at the first eligible draw (obstructed: %s)" % [weapon.name, obstructed])
 			print("PROJECTILE_TERRAIN_PRESENT weapon=", weapon.name, " obstruction=", obstructed,
 				" hits=", hits, " display=", first_image, " early=", shown_early, " missed=", missed_frame)
+			if not obstructed and is_finite(first_image) and not missed_frame:
+				await check_presented_prop_age(weapon)
 	wall.free()
 	lab.reset_player()
 	await ticks(12)
+
+func check_presented_prop_age(weapon: CrossPollinator) -> void:
+	var first_tick := float(Engine.get_physics_frames()) + Engine.get_physics_interpolation_fraction()
+	var max_error: float = absf(weapon._embedded_arrows[0].age)
+	for i in 6:
+		await RenderingServer.frame_post_draw
+		if weapon._embedded_arrows.size() != 1:
+			check(false, "%s keeps one visible prop through the first six draws" % weapon.name)
+			return
+		var shown_tick := float(Engine.get_physics_frames()) + Engine.get_physics_interpolation_fraction()
+		var elapsed := (shown_tick - first_tick) / Engine.physics_ticks_per_second
+		max_error = maxf(max_error, absf(weapon._embedded_arrows[0].age - elapsed))
+	check(max_error < 0.000001, "%s advances the embedded prop from its first draw with fractional ticks" % weapon.name)
 
 func check_presented_flight_trails(lab: Node3D, menu: OptionButton) -> void:
 	for fixture: int in [0, 1, 2]:
