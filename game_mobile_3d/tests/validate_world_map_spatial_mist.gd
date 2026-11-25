@@ -3,6 +3,33 @@ var failures=[]
 func check(ok:bool,message:String):
 	if not ok:failures.append(message)
 func _initialize():call_deferred("run")
+
+func check_canopy_mist(s: Node) -> void:
+	const CONTROL := &"mist_canopy_ambient"
+	if not s.mist.has_sky_field() or s._biome_profile.mist_canopy_ambient_by_hour == null:
+		return
+	var first: PackedByteArray = s.mist.effect._sky_parameters.duplicate()
+	var generation: int = s.mist.effect.snapshot().rebuilds
+	check(first.size() == 48 and is_equal_approx(first.decode_float(28), .64),
+		"F5 dawn enables mist shading through the existing sky field")
+	check(first.decode_float(44) > 0., "Canopy mist protects the player's foreground depth")
+	s.set_lighting_scale(CONTROL, 0.)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var disabled: PackedByteArray = s.mist.effect._sky_parameters
+	check(disabled.decode_float(28) == 0. and disabled.decode_float(44) == 0.,
+		"The canopy mist setting turns off both new parameters")
+	check(first.slice(0,28) == disabled.slice(0,28), "Canopy shading preserves the existing sky source")
+	check(generation == s.mist.effect.snapshot().rebuilds, "Canopy shading reuses the volume allocation")
+	s.set_lighting_scale(CONTROL, 1.)
+	for hour: float in [12., 19.5, 22., 7.]:
+		s.set_hour(hour)
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var current: PackedByteArray = s.mist.effect._sky_parameters
+		check(is_equal_approx(current.decode_float(28), .64 if hour == 7. else 0.),
+			"Canopy mist follows the biome's hours at %f" % hour)
+
 func run():
 	var w=load("res://scenes/WorldMap.tscn").instantiate();root.add_child(w)
 	await create_timer(.4).timeout
@@ -15,6 +42,7 @@ func run():
 	if native:
 		check(s.mist.effect.snapshot().ready and s.mist.failure().is_empty(),"Shared medium generated before shading")
 		check(s.mist.visible and env.fog_density==0.,"World-volume integration replaces global ramp")
+		await check_canopy_mist(s)
 		var original_tile: int = s.mist.screen_tile_pixels
 		var original_bytes: int = s.mist.effect.snapshot().bytes
 		for tile in [original_tile * 2, original_tile]:
