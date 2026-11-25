@@ -555,7 +555,7 @@ class CheckpointApp:
 
 def default_configs(repository, desktop):
     return [
-        RepoConfig('GameAssetFactory', repository.parent / 'Sub-GameAssetFactory',
+        RepoConfig('GameAssetFactory', repository,
                    'https://github.com/Tin0709/Sub-GameAssetFactory.git', skip_lfs_in_auto=True),
         RepoConfig('MD2 Research', desktop / 'MD2 Research', 'https://github.com/Tin0709/MD2-Research.git', require_private=True),
         RepoConfig('TaCZ Research', repository.parent / 'TaCZ-Research', 'https://github.com/Tin0709/TaCZ-Research.git', require_private=True),

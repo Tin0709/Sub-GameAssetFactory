@@ -11,6 +11,7 @@ global uniform sampler2D gaf_grass_terrace_shadow_field : filter_nearest, repeat
 global uniform vec4 gaf_near_wall_fill;
 global uniform sampler2D gaf_near_wall_field : filter_linear, repeat_disable;
 global uniform vec4 gaf_turf_sun_chroma;
+global uniform vec2 gaf_turf_sun_blue;
 global uniform vec4 gaf_projected_sun_contrast;
 
 float gaf_projected_patch_scale(bool directional, vec3 view_light, mat4 inverse_view,

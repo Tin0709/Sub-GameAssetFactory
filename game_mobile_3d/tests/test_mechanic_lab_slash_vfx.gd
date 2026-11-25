@@ -176,6 +176,12 @@ func check_tool_slash_cues(lab, selector: OptionButton) -> void:
 		lab.Weapon.PICKAXE: Vector2(1.12, 1.28),
 		lab.Weapon.SHOVEL: Vector2(1.25, 1.36),
 	}
+	# Source notify RGB ratios, tested after vertex color quantization.
+	var source_tints := {
+		lab.Weapon.CLEAVER: Vector3(0.561880, 0.868534, 1.0),
+		lab.Weapon.PICKAXE: Vector3(1.0, 0.0, 0.316387),
+		lab.Weapon.SHOVEL: Vector3(0.664293, 1.0, 0.129164),
+	}
 	for slot: int in cues:
 		lab.reset_player()
 		for i in 12:
@@ -206,6 +212,9 @@ func check_tool_slash_cues(lab, selector: OptionButton) -> void:
 			var mesh: Mesh = effects.ribbon.mesh
 			if mesh.get_surface_count() > 0:
 				var colors: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+				var tint := Vector3(colors[0].r, colors[0].g, colors[0].b)
+				check(tint.distance_to(source_tints[slot]) < 0.008,
+					"%s combo %d submits the source slash RGB ratios" % [weapon, index + 1])
 				var age: float = (effects.clock - first) / effects.samples[0].lifetime
 				strengths.append(colors[0].a / ((1.0 - age) * effects.intensity * 0.58))
 			if recorded.size() == 3:

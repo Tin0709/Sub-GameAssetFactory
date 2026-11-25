@@ -181,7 +181,9 @@ func _process(_delta:float)->void:
  else:
   effect.configure(data.to_byte_array(),size,noise.get_rid(),light_rid)
  var state:Dictionary=effect.snapshot()
- var ready:bool=state.ready and state.error.is_empty()
+ # An active receiver can use the replacement texture once it has storage.
+ # The pre-opaque pass writes it before the material samples it.
+ var ready: bool = (state.ready or (_gate and state.bytes > 0)) and state.error.is_empty()
  if medium_state.is_valid():medium_state.call(ready,str(state.error))
  if ready:
   if _bound_generation!=int(state.rebuilds):

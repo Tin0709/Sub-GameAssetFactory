@@ -87,6 +87,20 @@ func run():
   if f.DepthDiffusion.supported(root):
    check(is_equal_approx(air.daylight_haze_weight,.65),"Daylight haze works without Bloom")
    check(is_equal_approx(air.daylight_air_chroma,.36),"Forest submits its authored air color without Bloom")
+   var mist: Node = w.showcase.mist
+   var original_tile: int = mist.screen_tile_pixels
+   var previous_volume: RID = mist.effect.texture.texture_rd_rid
+   mist.screen_tile_pixels = original_tile * 2
+   for frame in 8:
+    await RenderingServer.frame_post_draw
+    if mist.effect.texture.texture_rd_rid != previous_volume:
+     break
+   air = effect.snapshot()
+   check(mist.effect.texture.texture_rd_rid != previous_volume, "Mist grid replacement exercises a finish rebuild")
+   check(is_equal_approx(air.humid_light_weight,.4) and is_equal_approx(air.daylight_air_chroma,.36)
+    and is_equal_approx(air.daylight_haze_weight,.65) and is_equal_approx(air.daylight_shadow_luminance,.30),
+    "The first rendered frame with the new mist grid uses the full finish payload")
+   mist.screen_tile_pixels = original_tile
    root.msaa_3d=Viewport.MSAA_4X;await settle()
    air=w.look._exposure_effect.snapshot()
    check(f.DepthDiffusion.supported(root) and is_equal_approx(air.daylight_haze_weight,.65),"4× MSAA preserves daylight haze")

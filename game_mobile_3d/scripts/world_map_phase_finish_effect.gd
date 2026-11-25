@@ -26,6 +26,7 @@ var _baseline_texture:Texture3D
 var _palette_generation:=0
 var _render_palette_generation:=-1
 var _last_baseline:=PackedByteArray()
+var _frame_baseline := PackedByteArray()
 var _humid_weight := 0.
 var _daylight_haze_weight := 0.
 var _daylight_haze_spill := 0.
@@ -167,6 +168,8 @@ func _render_callback(kind:int,data:RenderData)->void:
   _release(rd);_render_finish=wanted;_render_palette_generation=generation;_render_edge=edge
  _render_humid_spread = humid_weight > 0.0 or (maxf(daylight_haze, air_chroma) > 0.0 and _depth_diffusion.depth.is_valid()
   and _depth_diffusion.volume.is_valid() and depth_data.size() == DepthDiffusion.SETTINGS_SIZE)
+ # The parent can rebuild its passes below. Seed any new buffer with this frame's controls.
+ _frame_baseline = baseline
  _depth_diffusion.write(rd, depth_data)
  if _baseline_buffer.is_valid()and baseline!=_last_baseline:
   if rd.buffer_update(_baseline_buffer, 0, baseline.size(), baseline) == OK:
@@ -199,7 +202,8 @@ func _release(rd:RenderingDevice)->void:
  super(rd)
 func _finish_fragment(fragment:String,rd:RenderingDevice,uniforms:Array[RDUniform])->String:
  if not _render_finish or not fragment.contains("inverse_display(clamp(display,0.,1.))"):return fragment
- _guard.lock();var slices:=_baseline_slices.duplicate();var baseline:=_baseline.duplicate();_guard.unlock()
+ _guard.lock();var slices:=_baseline_slices.duplicate();_guard.unlock()
+ var baseline := _frame_baseline
  if slices.size()!=32 or baseline.size()!=BASELINE_BYTES:return fragment
  var format:=RDTextureFormat.new();format.texture_type=RenderingDevice.TEXTURE_TYPE_3D;format.width=32;format.height=32;format.depth=32;format.format=RenderingDevice.DATA_FORMAT_R8G8B8A8_SRGB;format.usage_bits=RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
  if not rd.texture_is_format_supported_for_usage(format.format,format.usage_bits):

@@ -10,7 +10,7 @@ class TaCZIntegrationTests(unittest.TestCase):
   self.assertIsNotNone(default_configs,'repository extension not implemented')
   root=pathlib.Path('C:/example/Dev/GameAssetFactory');configs=default_configs(root,pathlib.Path('C:/example'))
   self.assertEqual([c.name for c in configs],['GameAssetFactory','MD2 Research','TaCZ Research'])
-  self.assertEqual(configs[0].path,root.parent/'Sub-GameAssetFactory')
+  self.assertEqual(configs[0].path,root)
   self.assertEqual(configs[0].expected_remote,'https://github.com/Tin0709/Sub-GameAssetFactory.git')
   self.assertEqual(configs[-1].path,root.parent/'TaCZ-Research');self.assertTrue(configs[-1].require_private)
   self.assertEqual(configs[-1].expected_remote,'https://github.com/Tin0709/TaCZ-Research.git')

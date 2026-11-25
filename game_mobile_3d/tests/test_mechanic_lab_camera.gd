@@ -194,27 +194,42 @@ func check_contact_shadow_lifetime(lab) -> void:
 func check_ground_spark_render_hitch(lab) -> void:
 	lab.reset_player()
 	var effects = lab.player.effects
+	var presenter = lab.player.render_presenter
 	var step := 1.0 / Engine.physics_ticks_per_second
 	effects.sample(step, false, Vector3.ZERO, Vector3.ZERO, -1)
 	var cue_time: float = effects.clock
-	lab._show_landing_burst(Vector3(0, 0, 1.5), 1, cue_time)
+	var contact := Vector3(0.0, 0.0, 1.5)
+	lab._show_landing_burst(contact, 1, cue_time)
+	lab._show_tool_slam_ring(contact, "grass", cue_time)
 	var emitted: int = effects.bursts
-	effects.present(cue_time - step / 2.0)
-	check(range(8).all(func(i): return effects.particle_at(i, cue_time - step / 2.0).life == 0.0),
-		"Floor sparks wait for the landing cue")
+	var before_cue := cue_time - step / 2.0
+	presenter.display_clock = before_cue
+	effects.present(before_cue)
+	lab._process(0.0)
+	check(not lab._tool_slam_ring.visible and not lab._impact_light.visible
+		and range(8).all(func(i): return effects.particle_at(i, before_cue).life == 0.0),
+		"The wave, sparks and light wait for the landing cue")
 	for i in ceili(0.43 / step):
 		effects.sample(step, false, Vector3.ZERO, Vector3.ZERO, -1)
 	var first_frame: float = effects.clock
+	presenter.display_clock = first_frame
 	effects.present(first_frame)
+	lab._process(first_frame - before_cue)
 	check(range(8).all(func(i):
 		return effects.particle_at(i, first_frame).life >= effects.particles[i].duration - step - 0.000001),
 		"The first late draw shows all eight floor sparks near their launch age")
+	check(lab._tool_slam_ring.visible and lab._impact_light.visible
+		and range(8).all(func(i): return is_equal_approx(effects.particles[i].born, lab._tool_slam_time)),
+		"The first late draw starts the wave and sparks at the same age with the light")
 	check(effects.bursts == emitted, "A late draw does not trigger another floor burst")
 	for i in ceili(0.43 / step):
 		effects.sample(step, false, Vector3.ZERO, Vector3.ZERO, -1)
+	presenter.display_clock = effects.clock
 	effects.present(effects.clock)
-	check(range(8).all(func(i): return effects.particle_at(i, effects.clock).life == 0.0),
-		"Floor sparks expire normally after they have been shown")
+	lab._process(effects.clock - first_frame)
+	check(not lab._tool_slam_ring.visible and not lab._impact_light.visible
+		and range(8).all(func(i): return effects.particle_at(i, effects.clock).life == 0.0),
+		"The displayed wave, sparks and light expire on a later slow frame")
 	lab._show_landing_burst(Vector3(0, 0, 1.5), 2, effects.clock)
 	lab.reset_player()
 	effects.present(effects.clock)
@@ -340,15 +355,27 @@ func check_sabre_dive(lab) -> void:
 	var landings: Array[int] = []
 	var actor = lab.player
 	var ground_layers: Array[Dictionary] = []
+	var impact_at_sample := {}
 	var record_ground_layer := func(_cue: Dictionary, _serial: int, sample: float):
 		var source: float = actor.combo.time - (actor.effects.clock - sample) * actor.combo.playback_rate()
 		ground_layers.append({"sample": sample, "source": source})
 	actor.tool_ground_cue.connect(record_ground_layer)
+	var record_impact_sample := func():
+		if ground_layers.size() != 3 or not impact_at_sample.is_empty():
+			return
+		# Lab's earlier signal handler submitted the burst on this physics
+		# update. A later presentation can rebase its displayed age.
+		var cue: float = ground_layers.back().sample
+		impact_at_sample.ring_time = lab._tool_slam_time
+		impact_at_sample.sparks = actor.effects.particles.filter(func(p):
+			return p.life > 0.0 and is_equal_approx(float(p.born), cue)).size()
+	actor.physics_pose_ready.connect(record_impact_sample)
 	lab.player.heavy_jump_landed.connect(func(_point, _forward, _serial, _height):
 		landings.append(Engine.get_physics_frames()))
 	for attempt in 4:
 		lab.reset_player()
 		ground_layers.clear()
+		impact_at_sample.clear()
 		for i in 8:
 			await physics_frame
 		var target: CharacterBody3D
@@ -405,11 +432,12 @@ func check_sabre_dive(lab) -> void:
 				check(absf(float(ground_layers[i].source) - float(authored_keys[i])) < 0.00001,
 					"Sabre landing layer %d retains its montage time" % i)
 			var impact: float = ground_layers.back().sample
-			var sparks: int = actor.effects.particles.filter(func(p): return absf(float(p.born) - impact) < 0.00001).size()
 			var forward: Vector3 = actor.visual.global_basis.z.slide(Vector3.UP).normalized()
 			var reach: float = (lab._tool_slam_ring.global_position - actor.global_position).dot(forward)
-			check(is_equal_approx(lab._tool_slam_time, impact) and sparks == 8 and absf(reach - 1.75) < 0.02,
-				"The ring uses its 175 cm reach and shares an exact birth time with floor sparks")
+			check(absf(reach - 1.75) < 0.02, "The ring uses its 175 cm reach")
+			check(is_equal_approx(float(impact_at_sample.get("ring_time", -1.0)), impact)
+				and impact_at_sample.get("sparks", 0) == 8,
+				"The ring and all eight floor sparks share the montage time when sampled")
 		var flash_delay := ceili(0.056890413 * Engine.physics_ticks_per_second)
 		check(flash_frame == landings[attempt] + flash_delay and burst_frame == flash_frame,
 			"The aerial light and sparks are sampled at the authored one-shot VFX key")
@@ -424,6 +452,7 @@ func check_sabre_dive(lab) -> void:
 			target.free()
 		print("SABRE_DIVE_SHAKE touchdown=", landings[attempt], " onset=", onset, " flash=", flash_frame, " burst=", burst_frame)
 	actor.tool_ground_cue.disconnect(record_ground_layer)
+	actor.physics_pose_ready.disconnect(record_impact_sample)
 
 func check_aerial_impact_support(lab) -> void:
 	for slot: int in [lab.Weapon.SABRE, lab.Weapon.SWORD, lab.Weapon.GAUNTLETS, lab.Weapon.BASIC_GAUNTLETS,

@@ -309,6 +309,9 @@ var _terrain_rest_strict := false
 var _terrain_rest_poses: Dictionary[String, Transform3D]
 var _ragdoll_layout: Dictionary
 var _corpse_floor: CollisionShape3D
+var _actions_has_move := false
+var _actions_has_pursuit := false
+var _actions_has_fall := false
 static var _flash_material: ShaderMaterial
 static var _death_profile: DeathProfile
 static var _baby_death_profile: DeathProfile
@@ -372,6 +375,9 @@ func configure(model: Node, player: CharacterBody3D, effects: Node3D, digits: Ar
 	add_child(model)
 	animation = model.get_node("AnimationPlayer")
 	animation.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	# Keep gait and air clip checks out of the per-tick path.
+	animation.animation_list_changed.connect(_refresh_actions_clips)
+	_refresh_actions_clips()
 	_mesh = model.find_child("SK_BabyZombie" if is_baby else "SK_Zombie", true, false)
 	var skin := _mesh.material_override as ShaderMaterial if _mesh != null else null
 	if skin != null and skin.has_meta(LAB_FADE_SKIN_META) and is_instance_valid(_corpse_floor):
@@ -404,6 +410,11 @@ func configure(model: Node, player: CharacterBody3D, effects: Node3D, digits: Ar
 	add_child(collision)
 	collision_layer = LIVING_ZOMBIE_LAYER
 	collision_mask = LEVEL_COLLISION_MASK | 2 | LIVING_ZOMBIE_LAYER
+
+func _refresh_actions_clips() -> void:
+	_actions_has_move = animation.has_animation(ActionsStuff.MOVE)
+	_actions_has_pursuit = animation.has_animation(ActionsStuff.PURSUIT)
+	_actions_has_fall = animation.has_animation(ActionsStuff.FALL)
 
 func combat_center() -> Vector3:
 	return global_position + Vector3.UP * (_body_height * 0.5)
@@ -1315,9 +1326,9 @@ func _play_loop(clip: StringName) -> void:
 
 func _play_gait() -> void:
 	var clip := _walk_clip
-	if actions_stuff_animation and animation.has_animation(ActionsStuff.MOVE):
+	if actions_stuff_animation and _actions_has_move:
 		clip = ActionsStuff.MOVE
-		if _target_aggressive and animation.has_animation(ActionsStuff.PURSUIT):
+		if _target_aggressive and _actions_has_pursuit:
 			clip = ActionsStuff.PURSUIT
 	elif expressive_gait:
 		clip = Gait.RUN if _target_aggressive else Gait.WALK
@@ -1345,7 +1356,7 @@ func _is_air_clip(clip: StringName) -> bool:
 	return clip == ActionsStuff.JUMP or clip == ActionsStuff.FALL
 
 func _update_air_animation(travel: Vector3) -> void:
-	if not actions_stuff_animation or not animation.has_animation(ActionsStuff.FALL):
+	if not actions_stuff_animation or not _actions_has_fall:
 		return
 	# The assigned clip still identifies the held pose after a long fall.
 	var current := animation.assigned_animation

@@ -214,6 +214,10 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Remove a fraction of the luminance added by the stone warmth tint.
 @export_range(0., 1., .01) var stone_warmth_luma_trim := 0.
 @export_range(0., 1., .01) var turf_sun_chroma := 0.
+## Warm the existing direct-light tint on turf and grass around sunrise.
+@export_range(0., 1., .01) var turf_morning_sun_warmth := 0.
+## Warm the existing direct-light tint on turf and grass as the afternoon progresses.
+@export_range(0., 1., .01) var turf_afternoon_sun_warmth := 0.
 ## Strength of the wider direct diffuse response on flower heads near midday.
 @export_range(0., 1., .01) var flower_sun_softness := 0.
 ## Rebalances the softened noon key toward sky and ground return on open flower heads.

@@ -113,6 +113,8 @@ var _stone_sunset_beam := Vector4.ZERO
 var _stone_sun_warmth := Vector4.ZERO
 var _stone_warmth_luma_trim := 0.
 var _turf_sun_chroma := Vector4.ZERO
+const TURF_SUN_BLUE := Vector2(1.75, 1.40)
+var _turf_sun_blue := TURF_SUN_BLUE
 var _stone_sunset_region := Vector4.ZERO
 var _local_diffuse_source := Vector4.ZERO
 var _additional_diffuse_source := Vector4.ZERO
@@ -567,6 +569,7 @@ func setup(world:Node3D)->void:
 	RenderingServer.global_shader_parameter_set("gaf_stone_sun_warmth", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set("gaf_stone_warmth_luma_trim", 0.)
 	RenderingServer.global_shader_parameter_set("gaf_turf_sun_chroma", Vector4.ZERO)
+	RenderingServer.global_shader_parameter_set("gaf_turf_sun_blue", TURF_SUN_BLUE)
 	if not _flat_lab:
 		DiffuseRegion.claim(self)
 	RenderingServer.global_shader_parameter_set("gaf_replay_bounce", Vector4.ZERO)
@@ -1136,6 +1139,7 @@ func _exit_tree()->void:
 			RenderingServer.global_shader_parameter_set("gaf_stone_sun_warmth", Vector4.ZERO)
 			RenderingServer.global_shader_parameter_set("gaf_stone_warmth_luma_trim", 0.)
 			RenderingServer.global_shader_parameter_set("gaf_turf_sun_chroma", Vector4.ZERO)
+			RenderingServer.global_shader_parameter_set("gaf_turf_sun_blue", TURF_SUN_BLUE)
 			forest_replay.publish_bounce(0.0)
 			forest_replay.release_surface()
 		RenderingServer.global_shader_parameter_set("gaf_point_kernel",Vector4.ZERO);_point_kernel_owner=null
@@ -1596,6 +1600,7 @@ func _sync_turf_sun_chroma() -> void:
 	if _point_kernel_owner == null or _point_kernel_owner.get_ref() != self:
 		return
 	var state := Vector4.ZERO
+	var blue := TURF_SUN_BLUE
 	if _turf_sun_chroma_available() and not _balanced_preview and level.view_mode == "gameplay" \
 			and atmosphere_review == "combined" and level.look.terrain_review == "combined":
 		var phase := PHASE_FINISH.phase_weight(hour) * smoothstep(5.4, 7., hour) * (1. - smoothstep(16.5, 18.7, hour))
@@ -1604,9 +1609,22 @@ func _sync_turf_sun_chroma() -> void:
 		if gain > 0. and sun.is_visible_in_tree() and sun.light_energy > 0.:
 			var direction := sun.global_basis.z.normalized()
 			state = Vector4(direction.x, direction.y, direction.z, gain)
+			var warmth := 0.
+			var dawn: float = _biome_profile.turf_morning_sun_warmth
+			if is_finite(dawn) and dawn > 0. and hour < 10.5:
+				var morning_weight := smoothstep(6., 7., hour) * (1. - smoothstep(7., 10.5, hour))
+				warmth = clampf(dawn, 0., 1.) * morning_weight
+			var afternoon: float = _biome_profile.turf_afternoon_sun_warmth
+			if is_finite(afternoon) and afternoon > 0. and hour > 13.75:
+				# The direct-light gain already fades before dusk.
+				warmth = clampf(afternoon, 0., 1.) * smoothstep(13.75, 16.5, hour)
+			blue = TURF_SUN_BLUE.lerp(Vector2(.80, .84), warmth)
 	if state != _turf_sun_chroma:
 		_turf_sun_chroma = state
 		RenderingServer.global_shader_parameter_set("gaf_turf_sun_chroma", state)
+	if blue != _turf_sun_blue:
+		_turf_sun_blue = blue
+		RenderingServer.global_shader_parameter_set("gaf_turf_sun_blue", blue)
 
 func _stone_sun_warmth_available() -> bool:
 	return not _flat_lab and _biome_profile != null and _biome_profile.stone_sun_warmth > 0. \

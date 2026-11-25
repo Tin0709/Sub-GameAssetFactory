@@ -142,8 +142,13 @@ const GROUND_SLASHES := [
 # The Axe montage's notify data is unavailable. These bounds follow the
 # committed blade sweeps in the equipped Lab poses at 120 Hz.
 const AXE_SWEEP_WINDOWS := [[0.083333, 0.175000], [0.141667, 0.266667], [0.150000, 0.333333]]
-# Hue of each montage's color override, fitted to the Lab's SDR ribbon.
-const GROUND_SLASH_TINTS := [Color(0.64, 0.90, 1.0), Color(1.0, 0.28, 0.64), Color(0.78, 1.0, 0.35)]
+# Each tool's three slash notifies share their linear RGB ratios.
+# Normalize by the largest channel as with the aerial slash tints.
+const GROUND_SLASH_TINTS := [
+	Color(0.561880, 0.868534, 1.0),
+	Color(1.0, 0.0, 0.316387),
+	Color(0.664293, 1.0, 0.129164),
+]
 # Relative peak linear RGB in each montage's three slash notify exports.
 const GROUND_SLASH_POWER := [
 	Vector3(1.0, 1.0, 0.30),

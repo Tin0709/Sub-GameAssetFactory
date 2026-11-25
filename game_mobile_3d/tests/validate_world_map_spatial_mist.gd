@@ -15,6 +15,17 @@ func run():
 	if native:
 		check(s.mist.effect.snapshot().ready and s.mist.failure().is_empty(),"Shared medium generated before shading")
 		check(s.mist.visible and env.fog_density==0.,"World-volume integration replaces global ramp")
+		var original_tile: int = s.mist.screen_tile_pixels
+		var original_bytes: int = s.mist.effect.snapshot().bytes
+		for tile in [original_tile * 2, original_tile]:
+			s.mist.screen_tile_pixels = tile
+			for frame in 3:
+				await RenderingServer.frame_post_draw
+				check(s.mist._gate, "Active mist remains bound while changing the grid")
+			var field: Dictionary = s.mist.effect.snapshot()
+			check(field.ready and field.error.is_empty(), "Resized mist continues to integrate")
+			check(field.bytes < original_bytes if tile != original_tile else field.bytes == original_bytes,
+				"Mist allocates the requested grid and restores the original storage")
 		env.fog_enabled=false;await process_frame;await process_frame
 		check(not s.mist.visible,"H also disables volume")
 		env.fog_enabled=true;await process_frame;await process_frame

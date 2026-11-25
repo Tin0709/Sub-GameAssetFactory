@@ -1960,19 +1960,35 @@ func _queue_melee_pipeline_samples() -> void:
 	if _movement_dust != null:
 		_pending_melee_pipeline_samples.append(_movement_dust.make_ground_sprite_pipeline_sample)
 	_pending_melee_pipeline_samples.append(player.effects.make_ribbon_pipeline_sample)
+	_pending_melee_pipeline_samples.append(_make_contact_light_pipeline_sample)
 
 func _prepare_next_melee_pipeline() -> void:
 	var make_sample: Callable = _pending_melee_pipeline_samples.pop_front()
-	var sample := make_sample.call() as GeometryInstance3D
+	var sample := make_sample.call() as Node3D
 	if sample == null:
 		return
-	# Submit real draw formats for one idle frame. The sample materials and
-	# sprite colors are transparent and the live effects stay untouched.
-	sample.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var offset := Vector3(1.5, GROUND_SLAM_HEIGHT, 1.5)
+	if sample is GeometryInstance3D:
+		sample.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	elif sample is OmniLight3D:
+		var forward: Vector3 = player.visual.global_basis.z.slide(Vector3.UP).normalized()
+		offset = Vector3.UP * 0.60 + forward * 1.50
+	# Draw the sample for one idle frame without touching the live effect.
 	sample.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	$CombatEffects.add_child(sample)
-	sample.global_position = player.global_position + Vector3(1.5, GROUND_SLAM_HEIGHT, 1.5)
+	sample.global_position = player.global_position + offset
 	RenderingServer.frame_post_draw.connect(sample.queue_free, CONNECT_ONE_SHOT)
+
+func _make_contact_light_pipeline_sample() -> OmniLight3D:
+	if _light_pending or _impact_light.visible:
+		return null
+	# Forward Mobile specializes visible local lights even at zero energy.
+	var sample := _impact_light.duplicate(0) as OmniLight3D
+	sample.name = "ContactLightPipelineSample"
+	sample.light_energy = 0.0
+	sample.shadow_enabled = false
+	sample.show()
+	return sample
 
 func _make_ground_slam_pipeline_sample() -> MeshInstance3D:
 	var sample := MeshInstance3D.new()

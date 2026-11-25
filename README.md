@@ -8,4 +8,4 @@ Source repository for Cyan Sanctum, the GameAssetFactory mobile game project.
 
 After cloning, enable the source policy hooks with `git config core.hooksPath .githooks`. The hooks check both staged files and outgoing commits.
 
-Use this checkout for source publishing. Run and test asset-dependent scenes from the local GameAssetFactory workspace. Models, textures, audio, Blender projects, and private research bundles are supplied by that workspace.
+The local GameAssetFactory workspace can run the game and commit or push source directly to this repository. Godot scenes use local models, textures, audio, and research bundles. These assets and Blender projects stay in the workspace, and a fresh clone needs local assets to run those scenes.

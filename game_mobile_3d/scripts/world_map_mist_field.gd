@@ -126,9 +126,14 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 	_near_clearance_parameters = PackedFloat32Array([clearance, 0., 0., 0.]).to_byte_array()
 	if _parameters.size()==176:_parameters.resize(224) # Legacy fixtures: neutral new-light branch.
 	_state.point_kernel=_parameters.size()==224 and _parameters.decode_float(172)>.5
+	var needs_allocation: bool = _state.error.is_empty() and (size != _allocated or light != _allocated_light)
 	_size=size;_noise=noise;_light=light
-	if size!=_allocated or light!=_allocated_light:_state.ready=false
+	if needs_allocation:
+		_state.ready = false
 	_mutex.unlock()
+	if needs_allocation:
+		# Rebind the volume before the frame records draw commands using it.
+		RenderingServer.call_on_render_thread(_prepare_allocation)
 func snapshot()->Dictionary:
 	_mutex.lock();var copy:=_state.duplicate();_mutex.unlock()
 	if not enabled:
@@ -228,6 +233,21 @@ func _build(rd:RenderingDevice,size:Vector2i,noise:RID,light:RID)->bool:
 	texture.texture_rd_rid=volume
 	_mutex.lock();_allocated=size;_allocated_light=light;_state.bytes=size.x*size.y*32*8;_state.rebuilds+=1;_mutex.unlock()
 	return true
+
+func _prepare_allocation() -> void:
+	_mutex.lock()
+	var size := _size
+	var noise := _noise
+	var light := _light
+	var failed: bool = not _state.error.is_empty()
+	_mutex.unlock()
+	var rd := RenderingServer.get_rendering_device()
+	if rd == null or size.x <= 0 or failed or (size == _allocated and light == _allocated_light):
+		return
+	_release(rd)
+	if not _build(rd, size, noise, light) and snapshot().error.is_empty():
+		_report("error", "Could not create mist field")
+
 func _render_callback(kind:int,data:RenderData)->void:
 	if kind!=effect_callback_type:return
 	_mutex.lock()
@@ -242,18 +262,14 @@ func _render_callback(kind:int,data:RenderData)->void:
 	var sky_parameters := _sky_parameters
 	var near_clearance_parameters := _near_clearance_parameters
 	var size := _size
-	var noise := _noise
 	var light := _light
 	var error: String = _state.error
 	_mutex.unlock()
 	if parameters.size()!=224 or size.x<=0 or not error.is_empty():return
 	var rd:=RenderingServer.get_rendering_device();var buffers:=data.get_render_scene_buffers() as RenderSceneBuffersRD
 	if rd==null or buffers==null or buffers.get_view_count()!=1:return
-	if size!=_allocated or light!=_allocated_light:
-		_release(rd)
-		if not _build(rd,size,noise,light):
-			if snapshot().error.is_empty():_report("error","Could not create mist field")
-			return
+	if size != _allocated or light != _allocated_light:
+		return
 	parameters.append_array(path_parameters)
 	parameters.append_array(directional_parameters)
 	parameters.append_array(local_parameters)

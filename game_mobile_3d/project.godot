@@ -215,6 +215,10 @@ gaf_turf_sun_chroma={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+gaf_turf_sun_blue={
+"type": "vec2",
+"value": Vector2(1.75, 1.4)
+}
 gaf_stone_sun_warmth={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
