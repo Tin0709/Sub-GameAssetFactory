@@ -42,6 +42,7 @@ uniform float dawn_stone_sky_color = 0.0;
 uniform float stone_day_sky = 0.0;
 uniform vec2 stone_top_sky_gain = vec2(0.0);
 uniform float stone_wall_sky = 0.0;
+uniform float stone_wall_sky_balance = 0.0;
 uniform float stone_bounce_focus = 0.0;
 
 float gaf_stone_diffuse_sample(int receiver, vec3 world_normal) {
@@ -80,9 +81,19 @@ global uniform vec2 gaf_directional_ground_height;
 vec3 terrain_indirect(vec3 color,float metallic,float visibility,float cloud,vec3 receiver_visibility,float face_y,vec3 camera_position,vec3 world_position,float receiver_contact,out vec3 path_sky_excess,out vec2 path_sky_chroma_delta){
 	vec3 sky = terrain_sky_light;
 #ifdef GAF_TERRAIN_NIGHT_SKY
+	float sky_balance = 0.0;
+	if (stone_wall_sky_balance > 0.0 && use_source_terrain && ground_grade == 3 && abs(face_y) < .1) {
+		// Taper the authored lifts where the baked wall already sees a lot of sky.
+		float received_sky = dot(sky, vec3(.2126, .7152, .0722));
+		sky_balance = stone_wall_sky_balance * smoothstep(.105, .145, received_sky);
+	}
 	if (night_sky_state.x > 0.0) sky = terrain_night_sky_light;
 	else if (stone_twilight_strength > 0.0) sky *= stone_twilight_factor;
-	if (ground_grade == 3 && stone_diffuse_strength > 0.0) sky *= exp2(stone_diffuse_log * stone_diffuse_strength);
+	if (ground_grade == 3 && stone_diffuse_strength > 0.0) {
+		float face_gain = stone_diffuse_log;
+		if (sky_balance > 0.0) face_gain -= sky_balance * max(face_gain, 0.0);
+		sky *= exp2(face_gain * stone_diffuse_strength);
+	}
 #endif
 	vec3 sky_fill = sky * terrain_ambient_scale * terrain_ambient_tint * visibility;
 	vec3 sky_before_canopy_color = sky_fill;
@@ -140,7 +151,9 @@ vec3 terrain_indirect(vec3 color,float metallic,float visibility,float cloud,vec
 		float diffuse_y = dot(diffuse_sky, vec3(.2126, .7152, .0722));
 		float weak_sky = 1.0 - smoothstep(.045, .14, diffuse_y);
 		float side = 1.0 - smoothstep(.2, .85, abs(face_y));
-		diffuse_sky += mix(vec3(diffuse_y), diffuse_sky, .37) * (stone_wall_sky * side * weak_sky);
+		float wall_gain = stone_wall_sky * side * weak_sky;
+		if (sky_balance > 0.0) wall_gain *= 1.0 - sky_balance;
+		diffuse_sky += mix(vec3(diffuse_y), diffuse_sky, .37) * wall_gain;
 	}
 	if (stone_top_sky_gain.x > 0.0 && ground_grade == 3 && use_source_terrain && face_y > .998) {
 		// Match sky luminance after the receiver's albedo and colored visibility.

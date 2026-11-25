@@ -218,6 +218,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"dawn_stone_sky_color": ["Sắc ánh trời trên đá rạng sáng", 1.],
 	&"stone_day_sky": ["Sắc xanh của đá ban ngày", 1.],
 	&"stone_wall_sky": ["Ánh khuếch tán trên mặt đứng đá", 1.],
+	&"stone_wall_sky_balance": ["Cân bằng ánh trời trên vách đá", 1.],
 	&"stone_top_sky_color": ["Sắc ánh trời trên mặt đá", 1.],
 	&"night_stone_fill_balance": ["Cân bằng sắc đá ban đêm", 1.],
 	&"night_stone_top_cool": ["Sắc xanh trên mặt đá", 1.],
@@ -2794,6 +2795,13 @@ func stone_wall_sky_weight() -> float:
 	var gain := DayNight.sample_curve(_biome_profile.stone_wall_sky_by_hour, hour / 24., 0.)
 	return clampf(gain, 0., 1.) * _lighting_scale(&"stone_wall_sky")
 
+func stone_wall_sky_balance_weight() -> float:
+	if (atmosphere_review != "combined" or not _stone_day_sky_editable()
+			or level.view_mode != "gameplay" or level.look.terrain_review != "combined" or _biome_profile == null):
+		return 0.
+	var gain := DayNight.sample_curve(_biome_profile.stone_wall_sky_balance_by_hour, hour / 24., 0.)
+	return clampf(gain, 0., 1.) * _lighting_scale(&"stone_wall_sky_balance")
+
 func stone_top_sky_gain() -> Vector2:
 	if (_biome_profile == null or _biome_profile.stone_top_sky_by_hour == null
 			or atmosphere_review != "combined" or not _stone_day_sky_editable()
@@ -3892,6 +3900,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = _stone_day_sky_editable()
 		if effect == &"stone_wall_sky":
 			slider.editable = _stone_day_sky_editable() and _biome_profile != null and _biome_profile.stone_wall_sky_by_hour != null
+		if effect == &"stone_wall_sky_balance":
+			slider.editable = _stone_day_sky_editable() and _biome_profile != null and _biome_profile.stone_wall_sky_balance_by_hour != null
 		if effect == &"stone_top_sky_color":
 			slider.editable = _stone_day_sky_editable() and _biome_profile != null and _biome_profile.stone_top_sky_by_hour != null
 		if effect in [&"night_spatial_sky", &"night_stone_fill_balance", &"night_stone_top_cool"]:
@@ -3934,7 +3944,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		return
 	if changed_effect in [&"diffuse_openings", &"stone_shade_fill", &"stone_shade_reach", &"stone_wall_return", &"sheltered_stone_return", &"local_diffuse_return", &"basin_diffuse_return"]:
 		return # Published with the final camera and sun before drawing.
-	if changed_effect in [&"night_stone_blue_softness", &"dawn_stone_sky_color", &"stone_day_sky", &"stone_wall_sky", &"stone_top_sky_color"]:
+	if changed_effect in [&"night_stone_blue_softness", &"dawn_stone_sky_color", &"stone_day_sky", &"stone_wall_sky",
+			&"stone_wall_sky_balance", &"stone_top_sky_color"]:
 		level.terrain_light.bind()
 		return
 	if changed_effect in [&"", &"stone_twilight_sky", &"stone_dusk_sky_chroma"]:

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=40 format=3]
+[gd_resource type="Resource" load_steps=41 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -101,6 +101,10 @@ point_count = 8
 [sub_resource type="Curve" id="ForestWallSky"]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.75), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.75), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 8
+
+[sub_resource type="Curve" id="ForestWallSkyBalance"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 1), 0.0, 0.0, 0, 0, Vector2(0.354166667, 0.65), -9.0, -9.0, 0, 0, Vector2(0.416666667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 6
 
 [sub_resource type="Curve" id="ForestStoneTopSky"]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.3125, 0), 0.0, 0.0, 0, 0, Vector2(0.375, 1), 0.0, 0.0, 0, 0, Vector2(0.447916667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
@@ -233,6 +237,7 @@ night_zoom_exposure_blur_by_hour = SubResource("NightExposureZoom")
 shadowed_wall_return_scale = 1.5
 sheltered_stone_return_scale = 1.6
 stone_wall_sky_by_hour = SubResource("ForestWallSky")
+stone_wall_sky_balance_by_hour = SubResource("ForestWallSkyBalance")
 stone_top_sky_chroma_ev = Vector2(0.23, -0.253)
 stone_top_sky_by_hour = SubResource("ForestStoneTopSky")
 shadow_diffuse_by_hour = SubResource("ForestShadowDiffuse")

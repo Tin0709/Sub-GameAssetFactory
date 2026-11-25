@@ -108,6 +108,7 @@ func run()->void:
 		await check_stone_top_sky_color(w)
 		await check_stone_tread_overcast_balance(w)
 		await check_stone_tread_sky_headroom(w)
+		await check_stone_wall_sky_balance(w)
 		await check_noon_bounce(w)
 		await check_caster_matched_bounce(w)
 		for energy in [0.,NAN,INF]:
@@ -234,6 +235,41 @@ func check_stone_tread_overcast_balance(w: Node) -> void:
 	w.showcase.set_weather(0., 0.)
 	w.showcase.set_hour(12.)
 	await process_frame
+
+func check_stone_wall_sky_balance(w: Node) -> void:
+	const CONTROL := &"stone_wall_sky_balance"
+	var stone: ShaderMaterial
+	for row in w.look.terrain_materials:
+		if row[3].get_shader_parameter("ground_grade") == 3:
+			stone = row[3]
+			break
+	check(stone != null and w.showcase._lighting_sliders.has(CONTROL), "Forest exposes wall skylight balance")
+	if stone == null:
+		return
+	w.showcase.set_hour(7.)
+	await process_frame
+	check(is_equal_approx(w.showcase.stone_wall_sky_balance_weight(), 1.), "Forest peaks at dawn")
+	check(is_equal_approx(float(stone.get_shader_parameter(CONTROL)), 1.), "Default wall balance reaches the material")
+	w.showcase.set_lighting_scale(CONTROL, .4)
+	await process_frame
+	check(is_equal_approx(float(stone.get_shader_parameter(CONTROL)), .4), "Wall setting updates the material")
+	var path := "user://stone_wall_balance_%d.cfg" % OS.get_process_id()
+	check(w.showcase.save_lighting_mix(path) == OK, "Save the wall balance preset")
+	w.showcase.set_lighting_scale(CONTROL, 0.)
+	check(w.showcase.load_lighting_mix(path) == OK, "Load the wall balance preset")
+	await process_frame
+	check(is_equal_approx(float(stone.get_shader_parameter(CONTROL)), .4), "Preset restores the wall balance strength")
+	DirAccess.remove_absolute(path)
+	w.showcase.reset_lighting_mix()
+	for hour: float in [5.5, 6.25, 8.5, 9.25, 10., 12., 16.5, 19.5, 22.]:
+		w.showcase.set_hour(hour)
+		await process_frame
+		var strength: float = stone.get_shader_parameter(CONTROL)
+		if hour in [6.25, 8.5, 9.25]:
+			check(strength > 0. and strength < 1., "Wall balance fades near dawn: " + str(hour))
+		else:
+			check(is_zero_approx(strength), "Wall balance is off outside dawn: " + str(hour))
+	w.showcase.set_hour(12.)
 
 func check_stone_tread_sky_headroom(w: Node) -> void:
 	const CONTROL := &"stone_tread_sky_headroom"

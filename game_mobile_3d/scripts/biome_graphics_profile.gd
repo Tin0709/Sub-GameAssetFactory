@@ -59,6 +59,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Additional diffuse sky on dark stone sides using the map's existing transport.
 ## Curve X is normalized hour and Y is a gain from 0 to 1.
 @export var stone_wall_sky_by_hour: Curve
+## Normalized-hour reduction of authored fill where the diffuse cache is already bright.
+@export var stone_wall_sky_balance_by_hour: Curve
 ## Red/green and blue/green shifts in stops for diffuse sky on the upper faces of stone.
 @export var stone_top_sky_chroma_ev := Vector2.ZERO
 @export var stone_top_sky_by_hour: Curve

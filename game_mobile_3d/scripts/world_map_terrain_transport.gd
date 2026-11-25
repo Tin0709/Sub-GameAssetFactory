@@ -17,7 +17,7 @@ var _last_turf_color := Vector3.INF
 var _last_stone_softness := -1.0
 var _last_dawn_stone_color := -1.0
 var _last_stone_day_sky := -1.0
-var _last_stone_wall_sky := -1.0
+var _last_stone_wall_sky := Vector2(-1., -1.)
 var _last_stone_top_sky := Vector2(-1., -1.)
 var _last_response:Variant=null
 var _last_dielectric:Variant=null
@@ -446,7 +446,7 @@ func bind(force:bool=false)->void:
 	var stone_softness: float = level.showcase.night_stone_blue_softness()
 	var dawn_stone_color: float = level.showcase.dawn_stone_sky_color()
 	var stone_day_sky: float = level.showcase.stone_day_sky_weight()
-	var stone_wall_sky: float = level.showcase.stone_wall_sky_weight()
+	var stone_wall_sky := Vector2(level.showcase.stone_wall_sky_weight(), level.showcase.stone_wall_sky_balance_weight())
 	var stone_top_sky: Vector2 = level.showcase.stone_top_sky_gain()
 	var response:bool=level.look.terrain_visibility_response
 	var dielectric:bool=level.look.terrain_dielectric_response and level.look.terrain_review=="combined"
@@ -473,7 +473,8 @@ func bind(force:bool=false)->void:
 	for m:ShaderMaterial in materials:
 		if (wall_sky_changed or top_sky_changed) and m.get_shader_parameter("ground_grade") == 3:
 			if wall_sky_changed:
-				m.set_shader_parameter("stone_wall_sky", stone_wall_sky)
+				m.set_shader_parameter("stone_wall_sky", stone_wall_sky.x)
+				m.set_shader_parameter("stone_wall_sky_balance", stone_wall_sky.y)
 			if top_sky_changed:
 				m.set_shader_parameter("stone_top_sky_gain", stone_top_sky)
 		if not force and transport_unchanged:
