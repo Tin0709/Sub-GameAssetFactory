@@ -1,0 +1,679 @@
+extends SceneTree
+
+const BladeEffects := preload("res://scenes/dev/actions_stuff_research/md2_sabre_prototype_v001/effects.gd")
+
+var failures: Array[String] = []
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(condition: bool, message: String) -> void:
+	if not condition:
+		failures.append(message)
+		push_error(message)
+
+func attack(pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_E
+	event.pressed = pressed
+	root.push_input(event, true)
+
+func run() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	var effects = lab.player.effects
+	var material := effects.ribbon.material_override as ShaderMaterial
+	var source := material.get_shader_parameter(&"source_slash") as Texture2D
+	check(source != null and source.get_size() == Vector2(128, 128)
+		and material.get_shader_parameter(&"use_source_slash") == true,
+		"MechanicLab loads the verified native slash texture into the ribbon material")
+	var selector := lab.get_node("HUD/Weapon") as OptionButton
+	for slot in [0, 1, 2, 5, 8, 9, 10]:
+		lab.reset_player()
+		for i in 8:
+			await physics_frame
+		selector.select(slot)
+		selector.item_selected.emit(slot)
+		var weapon := selector.get_item_text(slot)
+		check(selector.selected == slot, "The ground fixture equips %s" % weapon)
+		check((material.get_shader_parameter(&"sword_ribbon_head") == true) == (slot == lab.Weapon.SWORD),
+			"%s uses the Sword ribbon head only when Sword is equipped" % weapon)
+		for i in 20:
+			await physics_frame
+		attack(true)
+		var found := false
+		var age_span := 0.0
+		for i in 75:
+			await process_frame
+			if effects.ribbon.mesh.get_surface_count() == 0:
+				continue
+			found = true
+			var arrays: Array = effects.ribbon.mesh.surface_get_arrays(0)
+			if arrays.size() > Mesh.ARRAY_TEX_UV and arrays[Mesh.ARRAY_TEX_UV] is PackedVector2Array:
+				for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
+					age_span = maxf(age_span, uv.y)
+			if age_span > 0.03:
+				break
+		attack(false)
+		check(found and age_span > 0.03, "A real %s swing carries temporal UVs in its ribbon" % weapon)
+		check(not lab.get_node("CombatImpactLight").visible, "A missed %s swing has no hit light" % weapon)
+		var sparks := lab.get_node_or_null("ContactSparks/Streaks") as MultiMeshInstance3D
+		check(sparks != null and sparks.multimesh.visible_instance_count == 0,
+			"A missed %s swing has no contact streaks" % weapon)
+	for slot in [3, 4, 7]:
+		lab.reset_player()
+		for i in 12:
+			await physics_frame
+		selector.select(slot)
+		selector.item_selected.emit(slot)
+		var weapon := selector.get_item_text(slot)
+		check(selector.selected == slot, "The non-blade fixture equips %s" % weapon)
+		var accepted: int = lab.player.accepted_count
+		var bursts: int = effects.bursts
+		attack(true)
+		for i in 45:
+			await physics_frame
+		attack(false)
+		check(lab.player.accepted_count > accepted, "%s accepted real attack input" % weapon)
+		check(effects.bursts == bursts and effects.samples.is_empty(),
+			"%s does not emit legacy blade sparks at the start of an attack" % weapon)
+	lab.reset_player()
+	await physics_frame
+	check(effects.ribbon.mesh.get_surface_count() == 0, "Reset clears the textured slash geometry")
+	check_ribbon_opacity(lab.player.effects.smooth_ribbon_opacity)
+	await check_ground_ribbon_edges(lab, selector)
+	await check_sword_thrust_glint(lab, selector)
+	await check_tool_slash_cues(lab, selector)
+	await check_axe_sweep_windows(lab, selector)
+	await check_aerial_tool_effects(lab, selector)
+	await check_curved_finisher_ribbon(lab, selector)
+	await check_sabre_dive(lab, selector)
+	await check_wall_ribbons(lab, selector)
+	lab.free()
+	await check_world_map_slash()
+	print("SABRE_SLASH_VFX failures=", failures)
+	quit(0 if failures.is_empty() else 1)
+
+func check_ribbon_opacity(lab_uses_smooth_opacity: bool) -> void:
+	check(lab_uses_smooth_opacity, "MechanicLab uses continuous ribbon opacity")
+	var effect := BladeEffects.new()
+	root.add_child(effect)
+	for i in 3:
+		var base := Vector3(i * 0.25, 0, 0)
+		effect.sample(1.0 / 60.0, true, base, base + Vector3.FORWARD, 1)
+	effect.present(effect.clock)
+	var colors: PackedColorArray = effect.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	check(colors[0].a == colors[2].a, "Shared ribbon keeps its default opacity outside MechanicLab")
+	effect.smooth_ribbon_opacity = lab_uses_smooth_opacity
+	effect.present(effect.clock)
+	colors = effect.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	# The first quad's young tip is shared with the second quad's old tip.
+	check(colors[2].a == colors[13].a and colors[8].a == colors[19].a,
+		"The ribbon body and rim have matching opacity at their shared edge")
+	check(colors[0].a < colors[2].a and colors[13].a < colors[14].a,
+		"Each part of the ribbon fades toward the older end")
+	effect.free()
+
+func check_ground_ribbon_edges(lab, selector: OptionButton) -> void:
+	for slot in [0, 1, 2, 5, 8, 9, 10]:
+		lab.reset_player()
+		for i in 12:
+			await physics_frame
+		selector.select(slot)
+		selector.item_selected.emit(slot)
+		var actor = lab.player
+		var effects = actor.effects
+		var weapon := selector.get_item_text(slot)
+		var step := 1.0 / Engine.physics_ticks_per_second
+		var seen := false
+		var ended := false
+		var start_delay := 0.0
+		var end_shortfall := 0.0
+		attack(true)
+		for i in 80:
+			await physics_frame
+			if actor.combo.phase != &"attack":
+				continue
+			var window: Array = actor.combo.native_windows[actor.combo.index].trail_window
+			var clip_time: float = actor.combo.time
+			var rate: float = actor.combo.playback_rate()
+			if not seen and effects._was_active:
+				seen = true
+				attack(false)
+				var start: float = effects.clock - (clip_time - float(window[0])) / rate
+				start_delay = float(effects.samples[0].time) - start
+				check(absf(start_delay) < 0.00001, "%s begins the ribbon at the cue inside the physics tick" % weapon)
+				check(effects.samples_at(start - 0.00001).is_empty(), "%s has no ribbon before the cue" % weapon)
+				if effects.clock - start > 0.00002:
+					effects.present((start + effects.clock) * 0.5)
+					check(effects.ribbon.mesh.get_surface_count() == 1,
+						"%s already draws a ribbon between the cue and first physics sample" % weapon)
+			elif seen and not effects._was_active:
+				ended = true
+				var end_age := (clip_time - float(window[1])) / rate
+				if end_age < step:
+					var end: float = effects.clock - end_age
+					end_shortfall = end - float(effects.samples[-1].time)
+					check(absf(end_shortfall) < 0.00001, "%s stops sampling at the end of the trail window" % weapon)
+				break
+		attack(false)
+		check(seen and ended, "%s passes both edges of its real ground trail" % weapon)
+		print("GROUND_RIBBON_EDGES weapon=", weapon, " start_delay_ms=", start_delay * 1000.0,
+			" end_shortfall_ms=", end_shortfall * 1000.0)
+	lab.reset_player()
+
+func check_tool_slash_cues(lab, selector: OptionButton) -> void:
+	# Sound and melee notifies have separate clocks. Compare the first sample
+	# to the resolved slash notify of each montage segment, not the hit frame.
+	var cues := {
+		lab.Weapon.CLEAVER: [0.099451, 0.143989, 0.268076],
+		lab.Weapon.PICKAXE: [0.121726, 0.175193, 0.243789],
+		lab.Weapon.SHOVEL: [0.143855, 0.395919, 0.265945],
+	}
+	var finisher_strength := {
+		lab.Weapon.CLEAVER: Vector2(0.75, 0.90),
+		lab.Weapon.PICKAXE: Vector2(1.12, 1.28),
+		lab.Weapon.SHOVEL: Vector2(1.25, 1.36),
+	}
+	for slot: int in cues:
+		lab.reset_player()
+		for i in 12:
+			await physics_frame
+		selector.select(slot)
+		selector.item_selected.emit(slot)
+		var actor = lab.player
+		var effects = actor.effects
+		var weapon := selector.get_item_text(slot)
+		var recorded: Array[float] = []
+		var strengths: Array[float] = []
+		attack(true)
+		for i in Engine.physics_ticks_per_second * 5:
+			await physics_frame
+			if actor.combo.phase != &"attack" or effects.serial != actor.combo.serial:
+				continue
+			var index: int = actor.combo.index
+			if index != recorded.size() or effects.samples.size() < 2:
+				continue
+			var first: float = effects.samples[0].time
+			var cue: float = actor.combo.time - (effects.clock - first) * actor.combo.playback_rate()
+			recorded.append(cue)
+			check(absf(cue - float(cues[slot][index])) < 0.00001,
+				"%s combo %d emits at the source slash cue (%.6f)" % [weapon, index + 1, cue])
+			# Read the mesh submitted to the ribbon shader. Divide out the
+			# known linear age decay and global Lab intensity.
+			effects.present()
+			var mesh: Mesh = effects.ribbon.mesh
+			if mesh.get_surface_count() > 0:
+				var colors: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+				var age: float = (effects.clock - first) / effects.samples[0].lifetime
+				strengths.append(colors[0].a / ((1.0 - age) * effects.intensity * 0.58))
+			if recorded.size() == 3:
+				break
+		attack(false)
+		check(recorded.size() == 3, "%s reaches all three slash cues during held attack input" % weapon)
+		check(strengths.size() == 3, "%s submits one ribbon for each combo link" % weapon)
+		if strengths.size() == 3:
+			check(absf(strengths[0] - 1.0) < 0.025 and absf(strengths[1] - 1.0) < 0.025,
+				"%s retains the regular strength for its two opening links" % weapon)
+			var allowed: Vector2 = finisher_strength[slot]
+			check(strengths[2] >= allowed.x and strengths[2] <= allowed.y,
+				"%s finisher renders its authored relative strength" % weapon)
+		print("TOOL_SLASH_STRENGTH weapon=", weapon, " submitted=", strengths)
+		print("TOOL_SLASH_CUES weapon=", weapon, " source_seconds=", recorded)
+	lab.reset_player()
+
+func check_axe_sweep_windows(lab, selector: OptionButton) -> void:
+	var actor = lab.player
+	var effects = actor.effects
+	var expected := [Vector2(0.083333, 0.175), Vector2(0.141667, 0.266667),
+		Vector2(0.150, 0.333333), Vector2(0.622641, 0.675)]
+	for aerial in [false, true]:
+		lab.reset_player()
+		for i in 12:
+			await physics_frame
+		selector.select(lab.Weapon.AXE)
+		selector.item_selected.emit(lab.Weapon.AXE)
+		if aerial:
+			lab._drop_player(5.0)
+			for i in 2:
+				await physics_frame
+		attack(true)
+		var recorded := {}
+		for i in Engine.physics_ticks_per_second * 4:
+			await physics_frame
+			if aerial:
+				attack(false)
+				if actor.combo.phase != &"air_attack" or not actor.combo.air_landing_started:
+					continue
+			elif actor.combo.phase != &"attack":
+				continue
+			var index: int = 3 if aerial else actor.combo.index
+			if effects.serial == actor.combo.serial:
+				var range_seen: Vector2 = recorded.get(index, Vector2(INF, -INF))
+				for point: Dictionary in effects.samples:
+					var time: float = actor.combo.time - (effects.clock - float(point.time)) * actor.combo.playback_rate()
+					range_seen.x = minf(range_seen.x, time)
+					range_seen.y = maxf(range_seen.y, time)
+				recorded[index] = range_seen
+			if index == (3 if aerial else 2) and actor.combo.time > float(expected[index].y) + 0.08:
+				break
+		attack(false)
+		var indices := [3] if aerial else [0, 1, 2]
+		for index: int in indices:
+			var range_seen: Vector2 = recorded.get(index, Vector2.ZERO)
+			check(range_seen.distance_to(expected[index]) < 0.00002,
+				"Axe swing %d samples its full measured sweep and stops before recovery" % (index + 1))
+		print("AXE_SWEEP_WINDOWS aerial=", aerial, " ranges=", recorded)
+	lab.reset_player()
+
+func check_aerial_tool_effects(lab, selector: OptionButton) -> void:
+	var actor = lab.player
+	var effects = actor.effects
+	var cue_times: Array[float] = []
+	var early_ground_cue: Array[bool] = []
+	var record := func(_cue: Dictionary, _serial: int, at: float):
+		cue_times.append(actor.combo.time - (effects.clock - at) * actor.combo.playback_rate())
+		early_ground_cue.append(not actor.combo.air_landing_started)
+	actor.tool_ground_cue.connect(record)
+	var expected := {
+		lab.Weapon.CLEAVER: [0.258916, 0.262468, 0.262824, 0.264515, 0.271219],
+		lab.Weapon.PICKAXE: [0.619433, 0.623386, 0.626369, 0.633079],
+		lab.Weapon.SHOVEL: [0.454490, 0.460621, 0.463408, 0.467310],
+	}
+	for fixture: Vector3i in [Vector3i(lab.Weapon.CLEAVER, 5, 0), Vector3i(lab.Weapon.PICKAXE, 5, 0),
+			Vector3i(lab.Weapon.PICKAXE, 70, 0), Vector3i(lab.Weapon.SHOVEL, 5, 0), Vector3i(lab.Weapon.PICKAXE, 5, 1)]:
+		lab.reset_player()
+		for i in 8:
+			await physics_frame
+		var slot := fixture.x
+		var wall: StaticBody3D
+		if fixture.z == 1:
+			wall = StaticBody3D.new()
+			var collision := CollisionShape3D.new()
+			var wall_shape := BoxShape3D.new()
+			wall_shape.size = Vector3(2.0, 3.0, 0.2)
+			collision.shape = wall_shape
+			wall.add_child(collision)
+			var facing: Vector3 = actor.visual.global_basis.z.slide(Vector3.UP).normalized()
+			wall.transform = Transform3D(Basis.looking_at(facing, Vector3.UP, true), facing + Vector3.UP)
+			lab.add_child(wall)
+		selector.select(slot)
+		selector.item_selected.emit(slot)
+		cue_times.clear()
+		early_ground_cue.clear()
+		lab._drop_player(fixture.y)
+		for i in 2:
+			await physics_frame
+		attack(true)
+		await physics_frame
+		attack(false)
+		var sections := {}
+		var flight_count := 0
+		var landing_count := 0
+		var ring_seen := false
+		var mixed_palette_seen := false
+		for i in Engine.physics_ticks_per_second * 3:
+			await physics_frame
+			for point: Dictionary in effects.samples:
+				if sections.has(point.section):
+					continue
+				var start_time: float = actor.combo.time - (effects.clock - float(point.time)) * actor.combo.playback_rate()
+				sections[point.section] = start_time
+				if actor.combo.air_landing_started:
+					landing_count += 1
+					var start := 0.257850 if slot == lab.Weapon.CLEAVER else 0.622641
+					check(absf(start_time - start) < 0.00001, "The landing trail starts at the montage cue")
+					check(is_equal_approx(point.lifetime, 0.15), "The landing trail keeps its own shorter fade")
+					var landing_opacity := 1.313846 if slot == lab.Weapon.CLEAVER else 1.287692
+					check(absf(point.opacity_scale - landing_opacity) < 0.00001,
+						"The landing trail uses the SDR contrast derived from its emissive notify")
+					var landing_tint := Color(0.0, 0.540785, 1.0) if slot == lab.Weapon.CLEAVER else Color(1.0, 0.0, 0.036710)
+					check(Color(point.tint).is_equal_approx(landing_tint),
+						"The landing trail keeps the authored RGB proportions")
+				else:
+					flight_count += 1
+					check(slot == lab.Weapon.PICKAXE and absf(start_time - 0.091948) < 0.00001,
+						"Only Pickaxe draws a falling trail, at its own montage cue")
+					check(is_equal_approx(point.lifetime, 0.30), "The falling trail keeps its longer fade")
+					check(absf(point.opacity_scale - 0.886667) < 0.00001,
+						"Pickaxe preserves the lower emissive strength on its falling trail")
+					check(Color(point.tint).is_equal_approx(Color(0.107990, 0.366171, 1.0)),
+						"Pickaxe keeps the authored blue RGB proportions while falling")
+			if not mixed_palette_seen and slot == lab.Weapon.PICKAXE and actor.combo.air_landing_started:
+				effects.present(effects.clock)
+				var mesh: Mesh = effects.ribbon.mesh
+				if mesh.get_surface_count() > 0:
+					var colors: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+					var blue := false
+					var red := false
+					for color in colors:
+						blue = blue or color.b > color.r
+						red = red or color.r > 4.0 * color.b and color.r > 4.0 * color.g
+					mixed_palette_seen = blue and red
+			ring_seen = ring_seen or lab._tool_slam_ring.visible
+			if actor.combo.air_landing_started and actor.combo.phase != &"air_attack":
+				break
+		var context := "%s from %.0f m" % [selector.get_item_text(slot), fixture.y]
+		if wall != null:
+			context += " in front of a wall"
+		check(cue_times.size() == expected[slot].size() and not early_ground_cue.has(true),
+			"%s plays each ground layer once after landing" % context)
+		for index in mini(cue_times.size(), expected[slot].size()):
+			check(absf(cue_times[index] - float(expected[slot][index])) < 0.00001,
+				"%s layer %d uses the authored source timestamp" % [context, index + 1])
+		check(ring_seen == (wall == null), "%s shows the shockwave only on unobstructed ground" % context)
+		check(landing_count == (0 if slot == lab.Weapon.SHOVEL else 1),
+			"%s has the correct number of landing strips" % context)
+		check(flight_count >= (2 if fixture.y > 5 else 1) if slot == lab.Weapon.PICKAXE else flight_count == 0,
+			"%s uses the appropriate falling slash on each loop" % context)
+		if slot == lab.Weapon.PICKAXE and fixture.y == 5 and wall == null:
+			check(mixed_palette_seen, "The blue falling strip and red landing strip stay distinct when they overlap")
+		print("TOOL_AERIAL_FX ", context, " ground=", cue_times, " flight=", flight_count, " landing=", landing_count)
+		if wall != null:
+			wall.free()
+	actor.tool_ground_cue.disconnect(record)
+	lab.reset_player()
+
+func check_curved_finisher_ribbon(lab, selector: OptionButton) -> void:
+	lab.reset_player()
+	for i in 12:
+		await physics_frame
+	selector.select(lab.Weapon.CURVED_GREATSWORD)
+	selector.item_selected.emit(lab.Weapon.CURVED_GREATSWORD)
+	var actor = lab.player
+	var effects = actor.effects
+	var sample_frames: Dictionary = {}
+	var bridged := false
+	var interpolated_in_gap := false
+	var observed_changeover := false
+	var burst_count := -1
+	attack(true)
+	for i in Engine.physics_ticks_per_second * 5:
+		await physics_frame
+		if actor.combo.phase != &"attack" or actor.combo.index != 2:
+			continue
+		var frame: float = actor.combo.time * 30.0
+		if frame < 4.0:
+			burst_count = effects.bursts
+		if effects.serial != actor.combo.serial:
+			continue
+		var rate: float = actor.combo.playback_rate()
+		var start: float = effects.clock - actor.combo.time / rate
+		for sample in effects.samples:
+			var source_frame: float = (float(sample.time) - start) * rate * 30.0
+			sample_frames[snappedf(source_frame, 0.0001)] = true
+		var shown: Array = effects.samples_at(effects.clock)
+		var gap_start := start + 10.001 / (rate * 30.0)
+		var gap_end := start + 14.001 / (rate * 30.0)
+		if shown.size() > 2 and shown[0].time < gap_start and shown[-1].time > gap_end:
+			observed_changeover = true
+			var during_gap: Array = effects.samples_at(start + 13.99 / (rate * 30.0))
+			interpolated_in_gap = interpolated_in_gap or during_gap.any(func(sample): return sample.time > gap_start)
+			var mesh: Mesh = effects.ribbon.mesh
+			effects.present(effects.clock)
+			var vertex_count := 0
+			if mesh.get_surface_count() > 0:
+				var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				vertex_count = vertices.size()
+			# Two strips (body and bright edge) per span on the clear floor.
+			# One adjacent pair straddles the gap and must contribute no vertices.
+			bridged = bridged or vertex_count != (shown.size() - 2) * 12
+		if frame >= 23.0:
+			break
+	attack(false)
+	var frames := sample_frames.keys()
+	frames.sort()
+	check(frames.has(5.0) and frames.has(10.0) and frames.has(14.0) and frames.has(21.0),
+		"The two Curved Greatsword arcs sample their four authored edges")
+	check(not frames.any(func(frame: float): return frame > 10.001 and frame < 13.999),
+		"The blade does not paint a ribbon during the rear turn")
+	check(observed_changeover and not bridged, "Visible pieces of the two arcs have no connecting triangle strip")
+	check(not interpolated_in_gap, "Interpolation cannot draw a bridge before the second arc")
+	check(burst_count >= 0 and effects.bursts - burst_count == 1,
+		"The dual arc keeps one legacy blade burst per swing")
+	print("CURVED_FINISHER_TRAIL gap_samples=", frames.filter(func(frame: float): return frame > 10.001 and frame < 13.999).size(),
+		" overlap=", observed_changeover, " bridge=", bridged)
+	lab.reset_player()
+
+func check_sabre_dive(lab, selector: OptionButton) -> void:
+	for i in 8:
+		await physics_frame
+	selector.select(0)
+	selector.item_selected.emit(0)
+	check(selector.selected == 0, "The aerial fixture equips Sabre")
+	var actor: CharacterBody3D = lab.player
+	var landings: Array[int] = []
+	actor.heavy_jump_landed.connect(func(_point, _facing, _serial, _height):
+		landings.append(Engine.get_physics_frames()))
+	for height in [5, 7, 16]:
+		lab.reset_player()
+		for i in 8:
+			await physics_frame
+		landings.clear()
+		if height == 16:
+			check(actor.drop_for_lab(height), "The extended drop starts on the flat floor")
+		else:
+			lab.get_node("HUD/DropMedium" if height == 5 else "HUD/DropHigh").pressed.emit()
+		for i in 2:
+			await physics_frame
+		attack(true)
+		await physics_frame
+		attack(false)
+		var slash_frame := -1
+		var slash_source_time := -1.0
+		var last_air_time := 0.0
+		var air_loops := 0
+		var ribbon_rendered := false
+		var landing_pose_time := -1.0
+		for i in Engine.physics_ticks_per_second:
+			await physics_frame
+			if landings.is_empty() and actor.combo.phase == &"air_attack":
+				if actor.combo.time < last_air_time:
+					air_loops += 1
+				last_air_time = actor.combo.time
+			if landings.size() == 1 and landing_pose_time < 0.0:
+				landing_pose_time = actor.animation_player.current_animation_position
+			if not actor.effects.samples.is_empty() and slash_frame < 0:
+				slash_frame = Engine.get_physics_frames() - 1
+				var first: float = actor.effects.samples[0].time
+				slash_source_time = actor.combo.time - (actor.effects.clock - first) * actor.combo.playback_rate()
+			if slash_frame >= 0 and actor.effects.ribbon.mesh.get_surface_count() > 0:
+				ribbon_rendered = true
+		check(landings.size() == 1 and air_loops >= 1,
+			"%d m drop remains in the authored airborne loop until real floor contact" % height)
+		check(landing_pose_time >= 0.233467355 and landing_pose_time <= 0.233467355 + 1.0 / Engine.physics_ticks_per_second + 0.0001,
+			"%d m drop enters the landing section on touchdown" % height)
+		check(not landings.is_empty() and slash_frame == landings[0] + ceili(0.055629984 * Engine.physics_ticks_per_second),
+			"%d m drop creates the first blade ribbon sample at the montage slash cue" % height)
+		check(absf(slash_source_time - 0.289097339) < 0.00001,
+			"%d m drop interpolates the blade ribbon to the exact slash cue inside the tick" % height)
+		check(ribbon_rendered, "The samples produce blade ribbon geometry during the landing slash")
+		print("SABRE_DIVE_SLASH height=", height, " loops=", air_loops,
+			" landing=", landings, " pose=", landing_pose_time, " slash=", slash_frame, " source=", slash_source_time)
+
+
+func check_sword_thrust_glint(lab, selector: OptionButton) -> void:
+	for wall_face: float in [INF, 1.65]:
+		lab.reset_player()
+		for i in 12:
+			await physics_frame
+		selector.select(lab.Weapon.SWORD)
+		selector.item_selected.emit(lab.Weapon.SWORD)
+		var actor = lab.player
+		var material := actor.effects.ribbon.material_override as ShaderMaterial
+		var stab := material.get_shader_parameter(&"source_stab") as Texture2D
+		check(stab != null and stab.get_size() == Vector2(128, 128)
+			and material.get_shader_parameter(&"use_source_stab") == true,
+			"Sword loads the verified MD2 stab mask into the ribbon material")
+		var forward: Vector3 = actor.visual.global_basis.z.slide(Vector3.UP).normalized()
+		var wall: StaticBody3D
+		if is_finite(wall_face):
+			wall = StaticBody3D.new()
+			wall.transform = Transform3D(Basis.looking_at(forward, Vector3.UP, true),
+				forward * (wall_face + 0.1) + Vector3.UP * 2.5)
+			var shape := BoxShape3D.new()
+			shape.size = Vector3(4.0, 5.0, 0.2)
+			var collider := CollisionShape3D.new()
+			collider.shape = shape
+			wall.add_child(collider)
+			lab.add_child(wall)
+		attack(true)
+		var seen := false
+		var scope_correct := true
+		var furthest := -INF
+		var first_time := INF
+		var last_time := -INF
+		var mesh: Mesh = actor.effects.ribbon.mesh
+		for i in int(5.0 * Engine.physics_ticks_per_second):
+			await physics_frame
+			if actor.combo.phase == &"attack" and actor.combo.index == 2 and actor.combo.time > 0.65:
+				break
+			if mesh.get_surface_count() == 0:
+				continue
+			var arrays := mesh.surface_get_arrays(0)
+			var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for j in uvs.size():
+				if uvs[j].y >= 0.0:
+					continue
+				seen = true
+				scope_correct = scope_correct and actor.combo.phase == &"attack" and actor.combo.index == 2
+				# These vertices belong to the presented pose, not the latest physics pose.
+				var displayed_time: float = actor.combo.time - (actor.effects.clock
+					- actor.render_presenter.display_clock) * actor.combo.playback_rate()
+				first_time = minf(first_time, displayed_time)
+				last_time = maxf(last_time, displayed_time)
+				furthest = maxf(furthest, vertices[j].dot(forward))
+		attack(false)
+		check(scope_correct, "The directional glint belongs to the Sword thrust")
+		if wall == null:
+			check(seen and first_time >= 11.0 / 30.0 and first_time < 0.45 and furthest > 2.2,
+				"A real Sword finisher shows its directional glint just before and during full extension")
+			check(last_time < 0.58, "The Sword glint fades before the thrust recovers")
+		else:
+			check(furthest <= wall_face + 0.0001, "The Sword glint cannot extend through the wall")
+			wall.free()
+		check(not lab.get_node("CombatImpactLight").visible and lab._contact_sparks._streaks.visible_instance_count == 0,
+			"The whiffed Sword thrust does not display enemy contact feedback")
+		print("SWORD_THRUST wall=", wall_face, " seen=", seen, " first=", first_time, " last=", last_time, " furthest=", furthest)
+
+func check_wall_ribbons(lab, selector: OptionButton) -> void:
+	for slot in [0, 1, 2, 5, 8, 9, 10]:
+		for airborne in ([false, true] if slot in [0, 10] else [false]):
+			var wall_faces := [INF, 0.52, 0.9, 1.35] if airborne and slot == 10 else [INF, 0.9]
+			for wall_face: float in wall_faces:
+				lab.reset_player()
+				for i in 8:
+					await physics_frame
+				selector.select(slot)
+				selector.item_selected.emit(slot)
+				var held_blade: MeshInstance3D = lab._weapon_mesh
+				var equipped_override := held_blade.material_override
+				if slot in [1, 2]:
+					check(equipped_override == held_blade.mesh.surface_get_material(0),
+						"The sword keeps its own material on the shared Sabre mount")
+				var actor: CharacterBody3D = lab.player
+				var forward: Vector3 = actor.visual.global_basis.z.slide(Vector3.UP).normalized()
+				var wall: StaticBody3D
+				if is_finite(wall_face):
+					wall = StaticBody3D.new()
+					wall.transform = Transform3D(Basis.looking_at(forward, Vector3.UP, true),
+						forward * (wall_face + 0.1) + Vector3.UP * 2.5)
+					var shape := BoxShape3D.new()
+					shape.size = Vector3(4.0, 5.0, 0.2)
+					var collider := CollisionShape3D.new()
+					collider.shape = shape
+					wall.add_child(collider)
+					lab.add_child(wall)
+					await physics_frame
+				if airborne:
+					check(actor.drop_for_lab(5.0), "The wall ribbon fixture starts a drop")
+					for i in 2:
+						await physics_frame
+				attack(true)
+				await physics_frame
+				attack(false)
+				var mesh: Mesh = actor.effects.ribbon.mesh
+				var ribbon_material := actor.effects.ribbon.material_override as ShaderMaterial
+				var blade_wall_material: ShaderMaterial = lab._blade_wall_material
+				var boxes_seen := 0
+				var ribbon_boxes_seen := 0
+				var used_during_swing := false
+				check(blade_wall_material != null, "The blade draw supports a terrain mask")
+				var frames := 0
+				var furthest := -INF
+				var nearest := INF
+				var until := Engine.get_physics_frames() + Engine.physics_ticks_per_second
+				while Engine.get_physics_frames() < until:
+					await process_frame
+					if blade_wall_material != null:
+						var count := int(blade_wall_material.get_shader_parameter("blade_blocker_count"))
+						boxes_seen = maxi(boxes_seen, count)
+						ribbon_boxes_seen = maxi(ribbon_boxes_seen, int(ribbon_material.get_shader_parameter("blade_blocker_count")))
+						used_during_swing = used_during_swing or (count > 0 and lab._weapon_mesh.material_override == blade_wall_material)
+					if mesh.get_surface_count() == 0:
+						continue
+					frames += 1
+					for point: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+						furthest = maxf(furthest, point.dot(forward))
+						nearest = minf(nearest, point.dot(forward))
+				var context := "%s air=%s wall=%s" % [selector.get_item_text(slot), airborne, wall_face]
+				check(boxes_seen == int(wall != null) and used_during_swing == (wall != null),
+					"The weapon mesh uses the mask when a wall overlaps its swing in %s" % context)
+				check(ribbon_boxes_seen == boxes_seen,
+					"The ribbon masks fragments with the same cover as the weapon mesh in %s" % context)
+				if slot == 10 and airborne and wall_face == 0.52:
+					check(frames == 0, "A wall entirely in front of the Axe dive's ribbon hides it")
+				elif slot in [0, 10] or wall == null:
+					check(frames > 0, "The unobstructed portion of the ribbon still draws for %s" % context)
+				if wall != null:
+					check(furthest <= wall_face + 0.0001, "The ribbon ends on the player's side of the wall for %s" % context)
+					wall.free()
+				elif airborne and slot == 10:
+					check(nearest > 0.52 and nearest < 0.9 and furthest > 1.35,
+						"The Axe dive is beyond the closest wall and straddles the middle and distant walls")
+				print("RIBBON_WALL ", context, " frames=", frames, " nearest=", nearest, " furthest=", furthest)
+				if blade_wall_material != null:
+					lab.reset_player()
+					check(blade_wall_material.get_shader_parameter("blade_blocker_count") == 0,
+						"Reset immediately removes any stale wall mask from the displayed blade")
+					check(int(ribbon_material.get_shader_parameter("blade_blocker_count")) == 0,
+						"Reset immediately removes any stale wall mask from the ribbon")
+					check(held_blade.material_override == equipped_override,
+						"Ending the wall mask restores the equipped material")
+
+func check_world_map_slash() -> void:
+	var world := (load("res://scenes/WorldMap.tscn") as PackedScene).instantiate()
+	root.add_child(world)
+	current_scene = world
+	var ribbon: MeshInstance3D = world.player.effects.ribbon
+	var material := ribbon.material_override as ShaderMaterial
+	check(material != null and not material.get_shader_parameter(&"sword_ribbon_head"),
+		"WorldMap leaves the MechanicLab Sword ribbon head disabled")
+	check(material != null and not material.get_shader_parameter(&"use_source_stab"),
+		"WorldMap leaves the MechanicLab Sword stab mask disabled")
+	var source: Texture2D
+	if material != null:
+		source = material.get_shader_parameter(&"source_slash") as Texture2D
+	check(source != null and source.get_size() == Vector2(128, 128)
+		and material.get_shader_parameter(&"use_source_slash") == true,
+		"WorldMap equips the verified MD2 mask on the live Sabre ribbon")
+	for i in 20:
+		await physics_frame
+	attack(true)
+	var animated_uv := false
+	for i in 90:
+		await process_frame
+		if ribbon.mesh.get_surface_count() > 0:
+			var uvs: PackedVector2Array = ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+			for uv in uvs:
+				animated_uv = animated_uv or uv.y > 0.03
+		if animated_uv:
+			break
+	attack(false)
+	check(animated_uv, "WorldMap E input animates the mask on the live blade ribbon")
+	world.reset_player()
+	await physics_frame
+	check(ribbon.mesh.get_surface_count() == 0, "WorldMap reset clears the blade ribbon")
+	world.free()

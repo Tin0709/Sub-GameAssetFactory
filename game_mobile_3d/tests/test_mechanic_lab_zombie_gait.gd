@@ -1,0 +1,371 @@
+extends SceneTree
+
+const Lab := preload("res://scenes/dev/MechanicLab.tscn")
+const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
+const STYLED_IDLE := &"Zombie_AS_Idle"
+const STYLED_WALK := &"Zombie_AS_Move"
+const STYLED_RUN := &"Zombie_AS_Pursuit"
+const STYLED_JUMP := &"Zombie_AS_Jump"
+const STYLED_FALL := &"Zombie_AS_Fall"
+const STYLED_ALERT := &"Zombie_AS_Alert"
+const STYLED_ALERT_ENTER := &"Zombie_AS_AlertEnter"
+const STYLED_ALERT_EXIT := &"Zombie_AS_AlertExit"
+const STYLED_ATTACK := &"Zombie_AS_Attack"
+const STYLED_SPAWN := &"Zombie_AS_Spawn"
+const STYLED_STAGGER := &"Zombie_AS_Stagger"
+
+var failures := 0
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(condition: bool, message: String) -> void:
+	if not condition:
+		failures += 1
+		printerr("FAIL ", message)
+
+func await_clip(actor: Zombie, clips: Array, timeout := 300) -> bool:
+	for tick in timeout:
+		await physics_frame
+		if actor.animation.current_animation in clips:
+			return true
+	return false
+
+func select(mode: OptionButton, index: int) -> void:
+	var menu := mode.get_popup()
+	var key := KEY_F7 + index
+	menu.set_item_accelerator(index, key)
+	var input := InputEventKey.new()
+	input.keycode = key
+	input.pressed = true
+	check(menu.activate_item_by_event(input) and mode.selected == index,
+		"The zombie style can be activated through the menu")
+
+func idle_audio_ticks(mode: OptionButton, actors: Array[Zombie], style: int,
+		switch_mid_idle := false) -> Array[Array]:
+	var ticks: Array[Array] = [[], []]
+	select(mode, style)
+	for actor in actors:
+		actor.set_physics_process(false)
+		actor._play_gait()
+		actor._advance_animation(1.0 / 60.0, Vector3.ZERO)
+		actor._play_loop(Zombie.IDLE)
+	for tick in 450:
+		if switch_mid_idle and tick in [23, 260]:
+			select(mode, 1 - mode.selected)
+			for actor in actors:
+				actor._play_loop(Zombie.IDLE)
+		for i in actors.size():
+			var actor := actors[i]
+			var before := actor._idle_audio_index
+			actor._advance_animation(1.0 / 60.0, Vector3.ZERO)
+			if actor._idle_audio_index != before:
+				ticks[i].append(tick + 1)
+	return ticks
+
+func check_stationary_run(actor: Zombie) -> void:
+	var samples: Array[int] = [0]
+	var count_sample := func(): samples[0] += 1
+	actor._skipped_blocked_step = true
+	actor._play_gait()
+	actor.animation.seek(0.16)
+	actor.animation.mixer_applied.connect(count_sample)
+	actor._advance_animation(1.0 / 60.0, Vector3.ZERO)
+	var after_first := samples[0]
+	for tick in 4:
+		actor._advance_animation(1.0 / 60.0, Vector3.ZERO)
+	check(actor.animation.current_animation in [STYLED_WALK, STYLED_RUN]
+		and after_first > 0 and samples[0] == after_first,
+		"A blocked A&S stride publishes its pose once and reuses it while the phase holds")
+	var before_seek := samples[0]
+	actor.animation.seek(0.24)
+	actor._advance_animation(1.0 / 60.0, Vector3.ZERO)
+	check(samples[0] == before_seek + 1, "Seeking the held clip publishes the newly requested pose")
+	actor.animation.stop(true)
+	actor._play_gait()
+	actor.animation.seek(0.24)
+	var after_restart := samples[0]
+	actor._advance_animation(1.0 / 60.0, Vector3.ZERO)
+	check(samples[0] > after_restart, "Replaying the held clip refreshes its pose even at the same phase")
+	actor.animation.mixer_applied.disconnect(count_sample)
+
+func check_stagger_stance(actor: Zombie, resting_clip: StringName) -> void:
+	var skeleton := actor.ragdoll.skeleton
+	var arm := skeleton.find_bone(&"J_R_Arm")
+	var spawn_pose := skeleton.get_bone_pose(arm)
+	var playback := actor.animation
+	playback.play(STYLED_IDLE, 0.0)
+	playback.advance(0.0)
+	check(spawn_pose.is_equal_approx(skeleton.get_bone_pose(arm)),
+		"Spawn starts in the 1.13 breathing pose for both ages")
+	playback.play(resting_clip, 0.0)
+	playback.advance(0.0)
+	var resting_pose := skeleton.get_bone_pose(arm)
+	if actor.is_baby:
+		var rest_rotation := resting_pose.basis.get_rotation_quaternion()
+		playback.play(STYLED_SPAWN, 0.0)
+		playback.advance(0.0)
+		playback.advance(playback.current_animation_length + 0.001)
+		check(skeleton.get_bone_pose_rotation(arm).angle_to(rest_rotation) > 0.9,
+			"Baby spawn retains the source anticipation during its brief spawn window")
+		actor._play_loop(Zombie.IDLE)
+		check(playback.current_animation == STYLED_ALERT_ENTER, "Baby continues the A&S arm raise from spawn")
+		for frame in 88:
+			actor._play_loop(Zombie.IDLE)
+			actor._advance_animation(1.0 / 60.0, Vector3.ZERO)
+		check(playback.current_animation == STYLED_ALERT
+			and skeleton.get_bone_pose_rotation(arm).angle_to(rest_rotation) < 0.3,
+			"Baby settles in its A&S resting stance at the source cadence")
+	playback.play(STYLED_STAGGER, 0.0)
+	playback.advance(0.0)
+	check(resting_pose.is_equal_approx(skeleton.get_bone_pose(arm)),
+		"A&S stagger preserves this age's resting stance (baby=%s)" % actor.is_baby)
+	playback.play(STYLED_SPAWN, 0.0)
+	playback.advance(0.0)
+
+func check_adult_alert(actor: Zombie) -> void:
+	var playback := actor.animation
+	var skeleton := actor.ragdoll.skeleton
+	var arm := skeleton.find_bone(&"J_R_Arm")
+	playback.play(STYLED_IDLE, 0.0)
+	playback.advance(0.0)
+	var resting := skeleton.get_bone_pose_rotation(arm)
+	actor._target_aggressive = true
+	actor._play_loop(Zombie.IDLE)
+	check(playback.current_animation == STYLED_ALERT_ENTER, "Stationary aggro uses the authored A&S raise")
+	for frame in 66:
+		actor._play_loop(Zombie.IDLE)
+		actor._advance_animation(1.0 / 60.0, Vector3.ZERO)
+	var raised := skeleton.get_bone_pose_rotation(arm)
+	check(raised.angle_to(resting) > 0.9, "The arms lift during the A&S alert transition")
+	for frame in 28:
+		actor._play_loop(Zombie.IDLE)
+		actor._advance_animation(1.0 / 60.0, Vector3.ZERO)
+	check(playback.current_animation == STYLED_ALERT, "The sourced raise rolls into its A&S breathing loop")
+	actor._target_aggressive = false
+	actor._play_loop(Zombie.IDLE)
+	check(playback.current_animation == STYLED_ALERT_EXIT, "Losing aggro uses the authored A&S arm lower")
+	for frame in 94:
+		actor._play_loop(Zombie.IDLE)
+		actor._advance_animation(1.0 / 60.0, Vector3.ZERO)
+	check(playback.current_animation == STYLED_IDLE
+		and skeleton.get_bone_pose_rotation(arm).angle_to(resting) < 0.25,
+		"The sourced arm lower finishes in the unalerted A&S stance")
+	playback.play(STYLED_SPAWN, 0.0)
+	playback.advance(0.0)
+
+func check_fall_root(actor: Zombie) -> void:
+	var skeleton := actor.ragdoll.skeleton
+	var hips := skeleton.find_bone(&"J_Hip")
+	var fall := actor.animation.get_animation(STYLED_FALL)
+	var path := NodePath("%s:J_Hip" % actor.animation.get_parent().get_path_to(skeleton))
+	var track := fall.find_track(path, Animation.TYPE_POSITION_3D)
+	var local_offset := fall.position_track_interpolate(track, 0.5) - skeleton.get_bone_rest(hips).origin
+	var parent := skeleton.get_bone_global_rest(skeleton.get_bone_parent(hips))
+	var offset_in_leg_lengths := (parent.basis * local_offset).y / skeleton.get_bone_global_rest(hips).origin.y
+	# At 0.5 s the source fall lowers the whole pose by 3 pixels on a 12-pixel leg.
+	# The adult and baby idle breath contribute different additional offsets.
+	var breathing_pixels := -0.9211832 if actor.is_baby else -1.0897114
+	check(is_equal_approx(offset_in_leg_lengths, (breathing_pixels - 3.0) / 12.0),
+		"The A&S fall retains its source whole-body drop (baby=%s, offset=%f)" % [actor.is_baby, offset_in_leg_lengths])
+
+func lowest_sole(skeleton: Skeleton3D) -> float:
+	var length := skeleton.get_bone_global_rest(skeleton.find_bone(&"J_Hip")).origin.y
+	var lowest := INF
+	for name: StringName in [&"J_L_Leg", &"J_R_Leg"]:
+		var leg := skeleton.find_bone(name)
+		var rest := skeleton.get_bone_global_rest(leg)
+		var pose := skeleton.global_transform * skeleton.get_bone_global_pose(leg)
+		for x: int in [-1, 1]:
+			for z: int in [-1, 1]:
+				var corner := rest.origin + Vector3(x * length / 6.0, -length, z * length / 6.0)
+				lowest = minf(lowest, (pose * (rest.affine_inverse() * corner)).y)
+	return lowest
+
+func check_airborne(lab: Node, group: Node) -> void:
+	for baby: bool in [false, true]:
+		var count := group.get_child_count()
+		group._spawn_at(Vector3(33.0, 3.0, 25.0), Vector3(33.0, 3.0, 29.0),
+			lab.player, lab.get_node("CombatEffects"), true, baby)
+		var actor := group.get_child(count) as Zombie
+		check_fall_root(actor)
+		actor.animation.play(STYLED_IDLE)
+		actor.velocity.y = 3.0
+		check(await await_clip(actor, [STYLED_JUMP], 12), "Each age uses source jump during upward travel")
+		check(await await_clip(actor, [STYLED_FALL], 45), "Each age uses source fall during downward travel")
+		var onset := actor.animation.current_animation_position
+		for tick in 5:
+			await physics_frame
+		check(actor.animation.current_animation == STYLED_FALL
+			and actor.animation.current_animation_position > onset, "The fall plays continuously while airborne")
+		check(await await_clip(actor, [STYLED_IDLE, STYLED_ALERT, STYLED_WALK], 90),
+			"The zombie recovers its A&S ground animation after landing")
+		var lowest := INF
+		for tick in 8:
+			lowest = minf(lowest, lowest_sole(actor.ragdoll.skeleton))
+			await physics_frame
+		check(lowest >= -0.012, "The A&S landing blend keeps both soles above ground (baby=%s, lowest=%f)" % [actor.is_baby, lowest])
+		for tick in 15:
+			await physics_frame
+		var skeleton := actor.ragdoll.skeleton
+		var spine := skeleton.find_bone(&"J_Spine")
+		var leg := skeleton.find_bone(&"J_L_Leg")
+		var compressed := skeleton.get_bone_pose_position(spine)
+		var planted := skeleton.get_bone_global_pose(leg)
+		actor.animation.advance(0.0)
+		check(compressed.distance_to(skeleton.get_bone_pose_position(spine)) > 0.02,
+			"Each age carries the source landing compression over its ground animation")
+		check(planted.is_equal_approx(skeleton.get_bone_global_pose(leg)),
+			"Landing compression leaves the ground gait's leg pose intact")
+		for tick in 50:
+			await physics_frame
+		var settled := skeleton.get_bone_pose_position(spine)
+		actor.animation.advance(0.0)
+		check(settled.is_equal_approx(skeleton.get_bone_pose_position(spine)),
+			"The landing pose settles without residual compression")
+		actor.free()
+
+func run() -> void:
+	var lab := Lab.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	var mode := lab.get_node_or_null("HUD/ZombieGait") as OptionButton
+	check(mode != null and mode.item_count == 2 and not mode.disabled
+		and not mode.is_item_disabled(1),
+		"The Lab offers MD2 and Actions & Stuff for both zombie types")
+	if failures > 0:
+		quit(1)
+		return
+	var group := lab.get_node("Zombies")
+	lab.player.set_physics_process(false)
+	lab.get_node("HUD/SpawnZombie").pressed.emit()
+	lab.get_node("HUD/SpawnBabyZombie").pressed.emit()
+	check(group.get_child_count() == 2, "Adult and baby spawn through their normal buttons")
+	if failures > 0:
+		quit(1)
+		return
+	var adult := group.get_child(0) as Zombie
+	var baby := group.get_child(1) as Zombie
+	var full: bool = group.full_actions_stuff_available
+	if "--require-baby-source" in OS.get_cmdline_user_args():
+		check(full, "The verified source pack is available for both ages")
+	if full:
+		check(mode.selected == 1, "Full A&S is selected when the verified pack is available")
+		check(adult.animation.current_animation == STYLED_SPAWN
+			and baby.animation.current_animation == STYLED_SPAWN, "Both ages spawn in the selected A&S style")
+		for actor: Zombie in [adult, baby]:
+			check(actor.animation.has_animation(STYLED_ALERT) and actor.animation.has_animation(STYLED_FALL),
+				"Each age has source alert and airborne poses")
+		check(adult.animation.has_animation(STYLED_RUN), "The adult has a distinct sourced pursuit gait")
+		check(is_equal_approx(adult.animation.get_animation(STYLED_WALK).length, Zombie.ActionsStuff.STRIDE_SECONDS),
+			"Full A&S uses the adult 1.13 patrol cycle")
+		check_stagger_stance(adult, STYLED_IDLE)
+		check_stagger_stance(baby, STYLED_ALERT)
+		check_adult_alert(adult)
+	select(mode, 0)
+	adult.position = Vector3.ZERO
+	baby.position = Vector3(-32.0, 0.0, 0.0)
+	lab.player.position = Vector3(26.0, 0.0, 0.0)
+	check(await await_clip(adult, Zombie.WALK_CLIPS), "The default adult patrol uses its previous clip")
+	var before := adult.position
+	select(mode, 1)
+	check(await await_clip(adult, [STYLED_WALK], 5), "An adult already on patrol switches to the source move clip")
+	check(adult.position.distance_to(before) < 0.3 and group.get_child(0) == adult and adult.health == adult.max_health,
+		"Changing style keeps the same living actor, position and health")
+	check(absf(adult.get_real_velocity().slide(Vector3.UP).length() - Zombie.LAB_ROAM_SPEED) < 0.05,
+		"The expressive walk keeps the patrol speed")
+	check(await await_clip(baby, [STYLED_WALK], 90), "The Baby Zombie also switches to the source move clip")
+	check(baby.animation.get_animation(STYLED_WALK) != adult.animation.get_animation(STYLED_WALK),
+		"Both rigs use their own retargeted poses")
+	if full:
+		check(is_equal_approx(baby.animation.get_animation(STYLED_WALK).length, Zombie.ActionsStuff.BABY_STRIDE_SECONDS),
+			"The source Baby Zombie uses its own 0.4375-second stride")
+	lab.player.position = adult.position + Vector3(7.0, 0.0, 0.0)
+	var steps: Array[Vector3] = []
+	var pursuit := STYLED_RUN if full else STYLED_WALK
+	adult.step_audio.connect(func(point: Vector3):
+		if adult.animation.current_animation == pursuit:
+			steps.append(adult.to_local(point)))
+	for tick in 40:
+		await physics_frame
+	check(adult.animation.current_animation == pursuit, "An adult uses the source pursuit animation")
+	check(absf(adult.get_real_velocity().slide(Vector3.UP).length() - Zombie.CHASE_SPEED) < 0.05,
+		"The expressive run keeps the pursuit speed")
+	for tick in 43:
+		await physics_frame
+	check(steps.size() >= 2, "Expressive pursuit emits foot contacts")
+	for i in range(1, steps.size()):
+		check(steps[i - 1].x * steps[i].x < 0.0, "Run contacts alternate between left and right feet")
+	select(mode, 0)
+	check(await await_clip(adult, Zombie.WALK_CLIPS, 5), "An adult in pursuit switches back to the previous clip")
+
+	check(await await_clip(adult, [Zombie.ATTACK]), "The adult can still enter its original attack clip")
+	var attack_position := adult.animation.current_animation_position
+	select(mode, 1)
+	for tick in 3:
+		await physics_frame
+	check(adult.animation.current_animation == Zombie.ATTACK
+		and adult.animation.current_animation_position > attack_position,
+		"Changing the gait during a swing does not interrupt or restart the attack")
+	if full:
+		check(await await_clip(adult, [STYLED_ATTACK]),
+			"The next adult swing uses the A&S attack after a live style switch")
+
+	lab.get_node("HUD/SpawnZombie").pressed.emit()
+	check(group.get_child_count() == 3, "A second adult spawns with the new style selected")
+	if group.get_child_count() == 3:
+		var next_adult := group.get_child(2) as Zombie
+		next_adult.position = Vector3(32.0, 0.0, 0.0)
+		check(await await_clip(next_adult, [STYLED_WALK]), "New adults inherit the selection")
+		next_adult.take_hit(next_adult.health, Vector3.BACK)
+		for tick in 3:
+			await physics_frame
+		check(next_adult.health == 0 and next_adult.ragdoll.running,
+			"The A&S walking pose hands off to the same MD2 death rig")
+		select(mode, 0)
+		for tick in 3:
+			await physics_frame
+		check(next_adult.health == 0 and next_adult.ragdoll.running,
+			"Changing the review style leaves an existing ragdoll in simulation")
+	select(mode, 1)
+	lab.get_node("HUD/SpawnBabyZombie").pressed.emit()
+	check(group.get_child_count() == 4, "A new Baby Zombie spawns with A&S selected")
+	if group.get_child_count() == 4:
+		var next_baby := group.get_child(3) as Zombie
+		check(next_baby.animation.current_animation == STYLED_SPAWN, "Baby spawn uses the A&S idle pose")
+		var hits := [0]
+		next_baby.melee_hit.connect(func(_damage: int): hits[0] += 1)
+		next_baby.position = Vector3(34.0, 0.0, 0.0)
+		lab.player.position = Vector3(34.0, 0.0, 5.5)
+		check(await await_clip(next_baby, [STYLED_ATTACK]), "The Baby Zombie can attack with the A&S clip")
+		for tick in 100:
+			await physics_frame
+			if next_baby.animation.current_animation != STYLED_ATTACK:
+				break
+		check(hits[0] == 1, "One A&S Baby Zombie swing applies damage exactly once")
+		# End the encounter so the next swing cannot preempt the idle pose.
+		lab.player.position = Vector3(5.0, 0.0, 5.5)
+		check(await await_clip(next_baby, [STYLED_ALERT if full else STYLED_IDLE]),
+			"The attack returns to the Baby Zombie's sourced resting pose")
+		next_baby.take_hit(1, Vector3.BACK, Zombie.DEFAULT_DEATH_IMPULSE, Zombie.BABY_MAX_POISE)
+		check(next_baby.animation.current_animation == STYLED_STAGGER, "The A&S mode does not play a native living stagger montage")
+		next_baby.take_hit(next_baby.health, Vector3.BACK)
+		for tick in 3:
+			await physics_frame
+		check(next_baby.ragdoll.running, "The Baby Zombie still uses its MD2 death ragdoll")
+	var actors: Array[Zombie] = [adult, baby]
+	var md2_cues := idle_audio_ticks(mode, actors, 0)
+	var styled_cues := idle_audio_ticks(mode, actors, 1)
+	var switched_cues := idle_audio_ticks(mode, actors, 1, true)
+	check(md2_cues == [[5, 205, 405], [5, 49, 93, 137, 181, 225, 269, 313, 357, 401, 445]],
+		"The authored-length MD2 idle clips provide the existing audio cadence for both ages")
+	check(styled_cues == md2_cues and switched_cues == md2_cues,
+		"A&S idle and live style changes retain the MD2 audio cadence for both ages")
+	print("MECHANIC_LAB_IDLE_CLOCK md2=", md2_cues, " as=", styled_cues, " switched=", switched_cues)
+	check_stationary_run(adult)
+	check_stationary_run(baby)
+	if full:
+		lab.player.position = Vector3(-25.0, 0.0, -25.0)
+		await check_airborne(lab, group)
+	print("MECHANIC_LAB_ZOMBIE_GAIT failures=", failures, " footsteps=", steps.size())
+	quit(0 if failures == 0 else 1)

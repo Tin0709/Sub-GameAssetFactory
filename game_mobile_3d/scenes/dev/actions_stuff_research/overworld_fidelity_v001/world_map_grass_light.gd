@@ -1,0 +1,293 @@
+extends RefCounted
+## Captured parameter stays external; lighting response is independently authored.
+const FarShadowReceivers := preload("res://scripts/world_map_far_shadow_receivers.gd")
+const GROUND_SKY_PATH = "res://assets/graphics/world_map_terrain_transport_v001/grass_sky.res"
+var world:Node3D
+var configured:=false
+var active:=false
+var edge_sampling_active:=false
+var error:=""
+var weight:=0.
+var _records:Array[Dictionary]=[]
+var _variants:Dictionary={}
+var _edge_mipmaps: Dictionary[Texture2D, Texture2D] = {}
+var _ground_sky:Texture2D
+var _ground_sky_checked:=false
+var _ground_sky_state:=Vector4.INF
+var _grass_shade_color := Vector3.INF
+var _turf_ambient_color := Vector3.INF
+var _grass_root_tone := -1.
+var _grass_ground_tone := Vector2.INF
+var _sky_height := -1.
+var _night_albedo := -1.
+var _twilight_ambient := -1.
+var _shadow_height_scale := -1.
+var _shadow_tip_taper := -1.
+var _shadow_footprint_scale := -1.
+var _shadow_wind_scale := -1.
+var _sunlight_stability := -1.
+var _step_coverage := -1.
+var _flower_materials: Array[ShaderMaterial] = []
+var _petal_sun := Vector4.INF
+var _petal_shadow_return := -1.
+var _petal_open_return := -1.
+var _petal_overcast_return := -1.
+
+func setup(level:Node3D,reader:RefCounted)->void:
+	world=level
+	var research:=OS.get_environment("MD2_RESEARCH_ROOT")
+	if research.is_empty():research="C:/Users/ADMIN/Desktop/MD2 Research"
+	var path:=research.path_join("godot_lab/grass_normal_response_v001/profile.private.json")
+	if not OS.has_feature("editor") or not reader.permitted(path) or not FileAccess.file_exists(path):
+		error="Private captured grass-normal parameter unavailable";return
+	var p:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not p is Dictionary or p.get("schema","")!="private_grass_normal_parameter_v1":error="Invalid grass normal profile";return
+	var file:Variant=p.get("parameter_path")
+	var offset:Variant=p.get("byte_offset")
+	if not file is String or typeof(offset) not in [TYPE_INT,TYPE_FLOAT]:error="Invalid parameter reference";return
+	if not is_finite(float(offset)) or float(offset)<0. or float(offset)!=floor(float(offset)):error="Invalid parameter offset";return
+	if not reader.permitted(file) or not FileAccess.file_exists(file) or FileAccess.get_sha256(file)!=p.get("parameter_sha256",""):
+		error="Captured grass parameter missing or changed";return
+	var bytes:=FileAccess.get_file_as_bytes(file)
+	if float(offset)>float(bytes.size()-4):error="Grass parameter outside payload";return
+	weight=bytes.decode_float(int(offset))
+	if not is_finite(weight) or weight<0. or weight>1.:error="Invalid captured normal weight";return
+	configured=true
+
+func supported()->bool:
+	return configured and RenderingServer.get_current_rendering_method()=="mobile" and RenderingServer.get_rendering_device()!=null and not ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading")
+
+func restore()->void:
+	for row:Dictionary in _records:
+		if FarShadowReceivers.authored_shader(row.material.shader) == row.variant:
+			row.material.shader = row.original
+	_records.clear();active=false;edge_sampling_active=false
+	_ground_sky_state=Vector4.INF
+	_grass_shade_color = Vector3.INF
+	_turf_ambient_color = Vector3.INF
+	_grass_root_tone = -1.
+	_grass_ground_tone = Vector2.INF
+	_sky_height = -1.
+	_night_albedo = -1.
+	_twilight_ambient = -1.
+	_shadow_height_scale = -1.
+	_shadow_tip_taper = -1.
+	_shadow_footprint_scale = -1.
+	_shadow_wind_scale = -1.
+	_sunlight_stability = -1.
+	_step_coverage = -1.
+	_flower_materials.clear()
+	_petal_sun = Vector4.INF
+	_petal_shadow_return = -1.
+	_petal_open_return = -1.
+	_petal_overcast_return = -1.
+
+func _coverage_texture(atlas: Texture2D) -> Texture2D:
+	if atlas == null:
+		return null
+	if _edge_mipmaps.has(atlas):
+		return _edge_mipmaps[atlas]
+	var source := atlas.get_image()
+	if source == null or source.is_empty():
+		return null
+	if source.is_compressed() and source.decompress() != OK:
+		return null
+	source.clear_mipmaps()
+	source.convert(Image.FORMAT_RGBA8)
+	var pixels := source.get_data()
+	var alpha := PackedByteArray()
+	alpha.resize(source.get_width() * source.get_height())
+	for i in alpha.size():
+		alpha[i] = pixels[4 * i + 3]
+	var coverage := Image.create_from_data(source.get_width(), source.get_height(), false, Image.FORMAT_R8, alpha)
+	if coverage.generate_mipmaps() != OK:
+		return null
+	var texture := ImageTexture.create_from_image(coverage)
+	_edge_mipmaps[atlas] = texture
+	return texture
+
+func apply(materials:Array[ShaderMaterial],enabled:bool,edge_sampling:bool)->void:
+	restore()
+	if not enabled or not supported():return
+	for material:ShaderMaterial in materials:
+		var turf: bool = material.get_shader_parameter("tinted_grass") == true
+		if not turf and not material.has_meta("plains_foliage_transmission"):
+			continue
+		var source := FarShadowReceivers.authored_shader(material.shader)
+		var edge_atlas: Texture2D
+		var coverage: Texture2D
+		if edge_sampling:
+			edge_atlas = material.get_shader_parameter("atlas")
+			coverage = _coverage_texture(edge_atlas)
+		var color_mips: Texture2D
+		if edge_sampling and material.has_meta("plains_foliage_color_mips"):
+			color_mips = material.get_meta("plains_foliage_color_mips")
+		var flower: bool = material.has_meta("plains_flower")
+		var features := Vector4i(int(edge_sampling), int(color_mips != null), int(flower), int(coverage != null))
+		var variants:Dictionary=_variants.get_or_add(source,{})
+		if not variants.has(features):
+			var variant:=Shader.new();variant.resource_name="Grass lighting · captured world normal"
+			var header:="shader_type spatial;\n#define GAF_REFERENCE_GRASS_LIGHTING"
+			if edge_sampling:header+="\n#define GAF_GRASS_EDGE_SAMPLING"
+			if coverage != null:
+				header += "\n#define GAF_GRASS_COVERAGE_MIPS"
+			if color_mips != null:
+				header += "\n#define GAF_FOLIAGE_COLOR_MIPS"
+			if flower:
+				header += "\n#define GAF_FLOWER_LANTERN_LAMBERT\n#define GAF_FLOWER_DAYLIGHT_RESPONSE"
+			if ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_lambert_over_burley"):header+="\n#define GAF_GRASS_FORCE_LAMBERT"
+			variant.code=source.code.replace("shader_type spatial;",header)
+			variants[features]=variant
+		var shader:Shader=variants[features]
+		_records.append({"material":material,"original":source,"variant":shader,
+			"night_turf_weight":material.get_meta("night_turf_weight",1.)})
+		material.shader=shader
+		if edge_sampling:
+			material.set_shader_parameter("edge_atlas", coverage if coverage != null else edge_atlas)
+		if color_mips != null:
+			material.set_shader_parameter("foliage_color_mips",color_mips)
+		material.set_shader_parameter("study_grass_up_weight",weight if turf else 0.)
+		material.set_shader_parameter("study_transmission",material.get_meta("plains_foliage_transmission",.1248))
+		if flower:
+			_flower_materials.append(material)
+	active=not _records.is_empty()
+	edge_sampling_active=active and edge_sampling
+	if world.terrain_light != null:
+		bind_regional_sky(world.terrain_light)
+	sync()
+
+func bind_regional_sky(transport: Node) -> void:
+	for row in _records:
+		transport.bind_regional_sky(row.material)
+
+func sync()->void:
+	if not active:return
+	var look=world.look
+	var ground:ShaderMaterial=look.terrain_materials[0][3]
+	for row:Dictionary in _records:
+		var m:ShaderMaterial=row.material
+		m.set_shader_parameter("clouds_enabled",look.direct_clouds_active())
+		m.set_shader_parameter("cloud_field",ground.get_shader_parameter("cloud_field"))
+		m.set_shader_parameter("cloud_shape",ground.get_shader_parameter("cloud_shape"))
+		m.set_shader_parameter("cloud_time",look.cloud_clock)
+	_sync_ground_sky()
+	if not _flower_materials.is_empty():
+		var sunlight: Vector4 = world.showcase.flower_sun_response()
+		if sunlight != _petal_sun:
+			_petal_sun = sunlight
+			for material: ShaderMaterial in _flower_materials:
+				material.set_shader_parameter("petal_sun", sunlight)
+		var shadow_return: float = world.showcase.flower_shadow_return_strength() if sunlight != Vector4.ZERO else 0.
+		if shadow_return != _petal_shadow_return:
+			_petal_shadow_return = shadow_return
+			for material: ShaderMaterial in _flower_materials:
+				material.set_shader_parameter("petal_shadow_return", shadow_return)
+		var open_return: float = world.showcase.flower_open_return_strength() if sunlight.w > 0. else 0.
+		if open_return != _petal_open_return:
+			_petal_open_return = open_return
+			for material: ShaderMaterial in _flower_materials:
+				material.set_shader_parameter("petal_open_return", open_return)
+		var overcast_return: float = open_return * world.showcase.flower_overcast_weight()
+		if overcast_return != _petal_overcast_return:
+			_petal_overcast_return = overcast_return
+			for material: ShaderMaterial in _flower_materials:
+				material.set_shader_parameter("petal_overcast_return", overcast_return)
+	var step_coverage: float = world.showcase._lighting_scale(&"grass_step_coverage")
+	if step_coverage != _step_coverage:
+		_step_coverage = step_coverage
+		for row: Dictionary in _records:
+			row.material.set_shader_parameter("grass_step_coverage", step_coverage)
+	var twilight_ambient: float = world.showcase.twilight_ground_ambient_scale()
+	if twilight_ambient != _twilight_ambient:
+		_twilight_ambient = twilight_ambient
+		for row: Dictionary in _records:
+			row.material.set_shader_parameter("study_twilight_ground_ambient", twilight_ambient)
+	var night_albedo: float = world.showcase.grass_night_albedo_mix()
+	if night_albedo != _night_albedo:
+		_night_albedo = night_albedo
+		for row: Dictionary in _records:
+			row.material.set_shader_parameter("study_grass_night_albedo", night_albedo * float(row.night_turf_weight))
+	var shadow_scale: float = world.showcase.grass_shadow_height_scale()
+	if shadow_scale != _shadow_height_scale:
+		_shadow_height_scale = shadow_scale
+		for row: Dictionary in _records:
+			row.material.set_shader_parameter("study_grass_shadow_height",shadow_scale)
+
+	var tip_taper: float = world.showcase.grass_shadow_tip_taper()
+	if tip_taper != _shadow_tip_taper:
+		_shadow_tip_taper = tip_taper
+		for row: Dictionary in _records:
+			row.material.set_shader_parameter("study_grass_shadow_tip_taper", tip_taper)
+
+	var footprint_scale: float = world.showcase.grass_shadow_footprint_scale()
+	if footprint_scale != _shadow_footprint_scale:
+		_shadow_footprint_scale = footprint_scale
+		for row: Dictionary in _records:
+			row.material.set_shader_parameter("study_grass_shadow_footprint",footprint_scale)
+	var wind_scale: float = world.showcase.grass_shadow_wind_scale()
+	if wind_scale != _shadow_wind_scale:
+		_shadow_wind_scale = wind_scale
+		for row: Dictionary in _records:
+			row.material.set_shader_parameter("study_grass_shadow_wind", wind_scale)
+	var sunlight_stability: float = world.showcase.grass_sunlight_stability()
+	if sunlight_stability != _sunlight_stability:
+		_sunlight_stability = sunlight_stability
+		for row: Dictionary in _records:
+			row.material.set_shader_parameter("study_grass_sunlight_stability", sunlight_stability)
+
+func _sync_ground_sky()->void:
+	var terrain=world.terrain_light
+	var blend:float=world.showcase.grass_sky_fill_mix_scale()
+	var state:=Vector4.ZERO
+	if blend>0. and terrain!=null and terrain.is_active():
+		if not _ground_sky_checked:
+			_ground_sky_checked=true
+			if ResourceLoader.exists(GROUND_SKY_PATH):
+				var field:=load(GROUND_SKY_PATH) as Texture2D
+				if field!=null and field.get_meta("origin",null) is Vector2 and field.get_meta("terrain_sha256","")==FileAccess.get_sha256(terrain.PATH):
+					_ground_sky=field
+		if _ground_sky!=null:
+			var env:Environment=world.get_node("WorldEnvironment").environment
+			var rgb:Vector3=terrain.ambient_tint(env)*terrain.ambient_scale(env)
+			state=Vector4(rgb.x,rgb.y,rgb.z,blend)
+	var shade_color: Vector3 = world.showcase.grass_shade_color_mix() if state.w > 0. else Vector3.ZERO
+	var turf_color: Vector3 = world.showcase.turf_ambient_color() if state.w > 0. else Vector3.ONE
+	var turf_changed := turf_color != _turf_ambient_color
+	var sky_changed := state != _ground_sky_state
+	var color_changed := shade_color != _grass_shade_color
+	var root_tone: float = world.showcase.grass_root_tone_mix()
+	var root_changed := root_tone != _grass_root_tone
+	var ground_tone: Vector2 = world.showcase.day_grass_ground_tone()
+	var ground_tone_changed := ground_tone != _grass_ground_tone
+	var sky_height: float = world.showcase.grass_sky_height_mix() if state.w > 0. else 0.
+	var sky_height_changed := sky_height != _sky_height
+	if not sky_changed and not color_changed and not root_changed and not turf_changed \
+			and not sky_height_changed and not ground_tone_changed:
+		return
+	_ground_sky_state=state
+	_grass_shade_color = shade_color
+	_turf_ambient_color = turf_color
+	_grass_root_tone = root_tone
+	_grass_ground_tone = ground_tone
+	_sky_height = sky_height
+	for row:Dictionary in _records:
+		var material:ShaderMaterial=row.material
+		if sky_changed:
+			if state.w>0.:
+				material.set_shader_parameter("study_ground_sky",_ground_sky)
+				material.set_shader_parameter("study_ground_sky_origin",_ground_sky.get_meta("origin"))
+				material.set_shader_parameter("study_ground_sky_scale",Vector3(state.x,state.y,state.z))
+			material.set_shader_parameter("study_ground_sky_mix",state.w)
+		if color_changed:
+			material.set_shader_parameter("study_grass_shade_color", shade_color)
+		if turf_changed:
+			material.set_shader_parameter("turf_ambient_color", turf_color)
+		if root_changed:
+			material.set_shader_parameter("study_grass_root_tone", root_tone)
+		if ground_tone_changed:
+			material.set_shader_parameter("study_grass_ground_tone", ground_tone)
+		if sky_height_changed:
+			material.set_shader_parameter("study_grass_sky_height", sky_height)
+
+func snapshot()->Dictionary:
+	return {"configured":configured,"active":active,"normal_weight":weight,"materials":_records.size(),"error":error,"normal_scope":"Captured Day grass world-normal consumer; other biome weights unverified","lighting_scope":"Original mobile transmission and alpha shadows, not native Lumen"}

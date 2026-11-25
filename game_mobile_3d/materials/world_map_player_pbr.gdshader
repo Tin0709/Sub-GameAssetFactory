@@ -1,0 +1,180 @@
+shader_type spatial;
+#ifdef GAF_SHARED_MIST
+#include "res://materials/world_map_mist.gdshaderinc"
+#endif
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://materials/world_map_clouds.gdshaderinc"
+#include "res://materials/world_map_player_transport.gdshaderinc"
+#include "res://materials/world_map_spruce_sky.gdshaderinc"
+#include "res://materials/world_map_local_diffuse.gdshaderinc"
+#ifdef GAF_PLAYER_SKY
+#include "res://materials/world_map_actor_sky.gdshaderinc"
+#endif
+uniform sampler2D atlas : source_color, hint_default_white, filter_nearest, repeat_disable;
+uniform sampler2D metal_map : hint_default_white, filter_nearest, repeat_disable;
+uniform sampler2D rough_map : hint_default_white, filter_nearest, repeat_disable;
+uniform sampler2D glow_map : source_color, hint_default_black, filter_nearest, repeat_disable;
+uniform vec4 albedo_tint : source_color = vec4(1.0);
+uniform vec4 glow_tint : source_color = vec4(1.0);
+uniform vec4 metal_channel = vec4(0.0,0.0,1.0,0.0);
+uniform vec4 rough_channel = vec4(0.0,1.0,0.0,0.0);
+uniform float native_metallic = 0.0;
+uniform float native_roughness = 1.0;
+uniform float native_specular = 0.5;
+uniform float cutout = 0.5;
+uniform bool glow_enabled = false;
+uniform bool glow_add = false;
+uniform float glow_energy = 1.0;
+uniform bool recovered_roughness = false;
+uniform bool recovered_self_light = false;
+uniform bool gaf_matte_opening = false;
+uniform vec4 kai_ground_bounce = vec4(0.0);
+// Values supplied only by the validated external reference profile.
+uniform vec3 roughness_transform = vec3(1.0,0.0,1.0);
+uniform float self_light_scale = 0.0;
+uniform float actor_view_fill_chroma = 0.0;
+uniform float actor_twilight_view_fill = 0.0;
+uniform float actor_shade_sky = 0.0;
+uniform float actor_side_sky = 0.0;
+global uniform float gaf_actor_diffuse_field_delta;
+varying vec3 actor_world;
+varying float actor_canopy_sky;
+#ifdef GAF_PLAYER_DIRECT
+#include "res://materials/world_map_player_light.gdshaderinc"
+#endif
+void vertex(){
+	actor_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	actor_canopy_sky = gaf_spruce_sky(actor_world, INV_VIEW_MATRIX[3].xyz);
+}
+void fragment(){
+	vec4 base=texture(atlas,UV);
+	ALBEDO=albedo_tint.rgb*base.rgb;
+	METALLIC=dot(texture(metal_map,UV),metal_channel)*native_metallic;
+	float rough=dot(texture(rough_map,UV),rough_channel);
+	ROUGHNESS=rough*native_roughness;
+	SPECULAR=native_specular;
+	player_skin_weight=skin_wrap_enabled?step(.10000000149,texture(skin_profile_mask,UV).r):0.;
+	if(recovered_roughness){
+		float decoded=rough<=0.04045?rough/12.92:pow((rough+0.055)/1.055,2.4);
+		ROUGHNESS=clamp(decoded*roughness_transform.x,roughness_transform.y,roughness_transform.z);
+	}
+	if(glow_enabled){
+		vec3 glow=texture(glow_map,UV).rgb;
+		EMISSION=(glow_add?glow_tint.rgb+glow:glow_tint.rgb*glow)*glow_energy;
+	}
+	if(recovered_self_light){
+		float facing=max(dot(normalize(NORMAL),normalize(VIEW))*self_light_scale,0.0);
+		vec3 view_fill = ALBEDO*facing*facing*facing;
+		if (player_local_light && max(actor_view_fill_chroma, actor_twilight_view_fill) > 0.0 && METALLIC < 1.0) {
+			vec3 normal_world = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+			vec3 sky = player_cube_sky(normal_world, actor_world.y - player_probe_base, actor_canopy_sky);
+			const vec3 luma = vec3(.2126, .7152, .0722);
+			float sky_luma = dot(sky, luma);
+			float sky_shade = 1.0 - smoothstep(.018, .075, sky_luma);
+			float top = smoothstep(.15, .95, normal_world.y);
+			view_fill *= 1.0 - .48 * actor_twilight_view_fill * (1.0 - .65 * top) * sky_shade;
+			if (sky_luma > .0001) {
+				// Adapt the view-facing fill to the local sky without adding a light.
+				vec3 tint = clamp(sky / sky_luma, vec3(.60), vec3(1.55));
+				tint /= dot(tint, luma);
+				float weight = actor_view_fill_chroma * (1.0 - METALLIC) * (.40 + .45 * max(normal_world.y, 0.0));
+				view_fill *= mix(vec3(1.0), tint, weight);
+			}
+		}
+		EMISSION += view_fill;
+	}
+#ifdef GAF_PLAYER_CUTOUT
+	ALPHA*=albedo_tint.a*base.a;
+	ALPHA_SCISSOR_THRESHOLD=cutout;
+#endif
+#ifdef GAF_PLAYER_SKY
+	AO=actor_sky_visibility(actor_world,normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.0)).xyz));
+	AO_LIGHT_AFFECT=0.0;
+#endif
+	if (max(kai_ground_bounce.r, max(kai_ground_bounce.g, kai_ground_bounce.b)) > 0.0) {
+		// Give the vertical faces a broader view of the lit ground so the return
+		// reaches the torso and face. Upward faces still receive very little.
+		vec3 ground_normal = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+		float hemisphere = .06 + .74 * (1.0 - smoothstep(-.76, .78, ground_normal.y));
+		float side = 1.0 - smoothstep(.08, .72, abs(ground_normal.y));
+		float height = max(actor_world.y - kai_ground_bounce.w, 0.0);
+		float falloff = 1.0 / (1.0 + mix(.32, .13, side) * height * height);
+		EMISSION += ALBEDO * (1.0 - METALLIC) * kai_ground_bounce.rgb * ((hemisphere + .42 * side) * falloff);
+	}
+	if(player_local_light || player_rough_reflection){
+		vec3 wn=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz);
+		vec3 wv=normalize((INV_VIEW_MATRIX*vec4(VIEW,0.)).xyz);
+		float cloud=world_cloud_shade(actor_world);
+		float height=actor_world.y-player_probe_base;
+		float visible_sky=1.;
+#ifdef GAF_PLAYER_SKY
+		visible_sky=AO;
+#endif
+		if(player_local_light){
+			vec3 incident = player_cube_light(wn,height,cloud,actor_canopy_sky);
+			bool color_sky = (actor_canopy_color_mix > 0.0 && actor_canopy_sky < 0.96) || gaf_pre_twilight_receiver > 0.0;
+			float shade_weight = 0.0;
+			if (actor_shade_sky > 0.0 && (recovered_roughness || gaf_matte_opening) && actor_canopy_sky < .955) {
+				float covered = smoothstep(.045, .36, 1.0 - actor_canopy_sky);
+				float side = 1.0 - .82 * smoothstep(.13, .87, wn.y);
+				shade_weight = actor_shade_sky * covered * side;
+			}
+			float side_weight = 0.0;
+			if (actor_side_sky > 0.0 && recovered_roughness && actor_canopy_sky < .97) {
+				float sides = 1.0 - smoothstep(.05, .60, abs(wn.y));
+				float covered = smoothstep(.03, .24, 1.0 - actor_canopy_sky);
+				side_weight = actor_side_sky * sides * covered;
+			}
+			if (color_sky || shade_weight > 0.0 || side_weight > 0.0) {
+				vec3 uncovered_sky = player_cube_sky(wn, height, 1.0);
+				// Retint only the diffuse sky contribution. The probe's sun bounce and reflection are separate.
+				if (color_sky) {
+					vec3 sky = uncovered_sky * actor_canopy_sky;
+					vec3 diffuse_sky = gaf_canopy_diffuse_color(sky, actor_canopy_sky, actor_canopy_color_mix);
+					incident += gaf_pre_twilight_diffuse(diffuse_sky, CAMERA_POSITION_WORLD) - sky;
+				}
+				if (shade_weight > 0.0) {
+					// Return soft sky to covered sides using the local directional probes.
+					float sky_y = dot(uncovered_sky, vec3(.2126, .7152, .0722));
+					incident += mix(vec3(sky_y), uncovered_sky, .59) * shade_weight;
+				}
+				if (side_weight > 0.0) {
+					const vec3 luma = vec3(.2126, .7152, .0722);
+					vec3 upper = player_cube_sky(vec3(0.0, 1.0, 0.0), height, actor_canopy_sky);
+					float ceiling = dot(upper, luma);
+					float gap = clamp(.72 * ceiling - dot(uncovered_sky * actor_canopy_sky, luma), 0.0, .035);
+					vec3 hue = mix(vec3(1.0), upper / max(ceiling, .000001), .40);
+					incident += hue * (side_weight * gap);
+				}
+			}
+			if (recovered_roughness || gaf_matte_opening) incident = gaf_local_diffuse(incident, actor_world, wn);
+			if (gaf_actor_diffuse_field_delta != 0.0 && (recovered_roughness || gaf_matte_opening)
+					&& distance(CAMERA_POSITION_WORLD, gaf_spruce_sky_camera) <= .01) {
+				// Only the local diffuse light changes. The ground-facing side receives most of the return.
+				float lower = .08 + .78 * (1. - smoothstep(-.43, .85, wn.y));
+				vec3 ground_sky = player_cube_sky(vec3(0., -1., 0.), height, actor_canopy_sky);
+				vec3 local_sky = player_cube_sky(wn, height, actor_canopy_sky);
+				incident += mix(ground_sky, local_sky, .72) * (lower * gaf_actor_diffuse_field_delta);
+			}
+			EMISSION+=ALBEDO*(1.-METALLIC)*incident*visible_sky;
+			AO=0.; // Replace engine diffuse sky instead of stacking two ambient terms.
+			AO_LIGHT_AFFECT=0.;
+		}
+		if(player_rough_reflection){
+			vec3 reflected=reflect(-wv,wn);
+			vec3 radiance=player_cube_light(reflected,height,cloud,actor_canopy_sky);
+			vec3 average=(player_axis_light(0,height,cloud,actor_canopy_sky)+player_axis_light(1,height,cloud,actor_canopy_sky)
+				+player_axis_light(2,height,cloud,actor_canopy_sky)+player_axis_light(3,height,cloud,actor_canopy_sky)
+				+player_axis_light(4,height,cloud,actor_canopy_sky)+player_axis_light(5,height,cloud,actor_canopy_sky))/6.;
+			radiance=mix(radiance,average,ROUGHNESS*ROUGHNESS);
+			vec3 f0=mix(vec3(.16*native_specular*native_specular),ALBEDO,METALLIC);
+			EMISSION+=radiance*f0*visible_sky;
+		}
+	}
+#ifdef GAF_PLAYER_DIRECT
+	player_cloud=world_cloud_shade(actor_world);
+#endif
+#ifdef GAF_SHARED_MIST
+	FOG=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
+#endif
+}

@@ -1,0 +1,533 @@
+extends "res://scenes/dev/actions_stuff_research/md2_sabre_prototype_v001/world_map_actor.gd"
+## MechanicLab-only weapon input, locomotion and attachments.
+
+const CrossPollinator := preload("res://scripts/mechanic_lab_cross_pollinator.gd")
+const Gauntlets := preload("res://scripts/mechanic_lab_gauntlets.gd")
+const LabLocomotion := preload("res://scripts/mechanic_lab_locomotion.gd")
+const Bow := preload("res://scripts/mechanic_lab_bow.gd")
+const LabCombo := preload("res://scripts/mechanic_lab_combo.gd")
+
+signal bow_drawn
+signal bow_released(serial: int, charged: bool, target: Variant)
+signal tool_ground_cue(cue: Dictionary, serial: int, sample_time: float)
+signal tool_audio_cue(index: int, landing: bool, serial: int)
+signal tool_landing_accent_cue(serial: int)
+signal tool_recovery_landing_cue(serial: int)
+
+const BOW_MIN_DRAW_SECONDS := 0.10
+const BOW_DRAW_BLEND_SECONDS := 0.12
+const IDLE_GESTURE_BLEND_SECONDS := 0.18
+const MIN_WALL_STEP_PROGRESS := 0.10
+const POST_LANDING_STEP_INTERVAL := 0.10
+const BLADE_TRAIL_WALL_GAP := 0.012
+
+var crossbow_equipped := false
+var crossbow_release_pose_time := 0.0
+var gauntlets_equipped := false
+var basic_gauntlets_equipped := false
+var _crossbow_pose_serial := -1
+var _crossbow_mount: MeshInstance3D
+var _crossbow_carry_mesh: Mesh
+var _crossbow_recoil_mesh: Mesh
+var _crossbow_socket: BoneAttachment3D
+var _crossbow_carry_bone := -1
+var _crossbow_recoil_bone := -1
+var tool_air_hold := -1.0
+var tool_air_loop := -1.0
+var tool_air_landing := -1.0
+var sabre_landing_cues: Array = []
+var bow_equipped := false
+var bow_release_pose_time := INF
+var bow_target: Callable
+var bow_can_draw: Callable
+var _bow_mount: MeshInstance3D
+var _bow_socket: BoneAttachment3D
+var _bow_meshes: Array[Mesh]
+var _bow_grip_from := Transform3D.IDENTITY
+var _bow_down := false
+var _bow_drawing := false
+var _bow_held_seconds := 0.0
+var _bow_charge_ready_time := INF
+var _bow_draw_seconds := 0.0
+var _bow_recovery := 0.0
+var _bow_action_time := 0.0
+var _bow_aim_tick := -1
+var _bow_aim: Variant
+var _share_ranged_clip_import := false
+var _ranged_clip_copy: Node3D
+var _prepared_crossbow_clips: Dictionary[String, Node3D] = {}
+var hitstop_seconds := 0.0:
+	set(value):
+		hitstop_seconds = value
+		if value <= 0.0:
+			_pending_hitstop_serial = -1
+			combo.impact_pause_left = 0.0
+var _pending_hitstop_serial := -1
+
+func _init() -> void:
+	combo = LabCombo.new()
+
+func _ready() -> void:
+	super._ready()
+	effects.trail_end_fraction = _blade_trail_end_fraction
+
+func _blade_trail_end_fraction(base: Vector3, tip: Vector3) -> float:
+	var span := base.distance_to(tip)
+	if span <= 0.000001:
+		return 1.0
+	var space := get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(base, tip, 1, [get_rid()])
+	var wall_normal_limit := cos(floor_max_angle)
+	var wall := space.intersect_ray(ray)
+	var blade_fraction := 1.0
+	if not wall.is_empty() and absf(wall.normal.y) < wall_normal_limit:
+		blade_fraction = maxf(0.0, (base.distance_to(wall.position) - BLADE_TRAIL_WALL_GAP) / span)
+	# An exaggerated swing can carry both blade markers through a wall in
+	# one pose. Keep that disconnected segment out of the ribbon.
+	ray.from = Vector3(global_position.x, base.y, global_position.z)
+	ray.to = base
+	if not ray.from.is_equal_approx(ray.to):
+		wall = space.intersect_ray(ray)
+		if not wall.is_empty() and absf(wall.normal.y) < wall_normal_limit:
+			return 0.0
+	return blade_fraction
+
+func confirm_melee_hitstop(serial: int) -> void:
+	if hitstop_seconds > 0.0 and _grounded and review_clip.is_empty():
+		_pending_hitstop_serial = serial
+
+func source_step_dust_size() -> float:
+	# Shot and recovery replace the upper body clip while crossbow steps
+	# still use the audio-only locomotion effects.
+	if crossbow_equipped and active_clip in [CrossPollinator.SHOT, CrossPollinator.RECOVERY]:
+		return 0.0
+	# The A&S Shovel run takes the verified MD2 Master Run dust profile.
+	# Emit it from the supported sole already sampled by the Lab.
+	if hybrid_motion != null and hybrid_motion.uses_shovel_run(self, active_clip):
+		return 1.0
+	var step_clip := active_clip
+	# During a moving attack, the leg pose can advance a separate gait.
+	if step_clip not in GAITS and _gait_cycles_this_tick > 0.0 and source_gait != null:
+		if bow_equipped and step_clip == Bow.ACTION and hybrid_motion != null:
+			step_clip = "Run" if hybrid_motion.run_weight > 0.5 else "Walk"
+		else:
+			var gait: Dictionary = source_gait.state(_animation_motion_speed)
+			step_clip = gait.right if float(gait.weight) > 0.5 else gait.left
+	var source: String = clips.get(step_clip, {}).get("source_name", "")
+	# Use the verified Master effects as the Curved Greatsword fallback.
+	match source:
+		"Player_Master_Run", "Player_2H_Medium_Run":
+			return 1.0
+		"Player_Master_Walk", "Player_2H_Medium_Walk", "Player_Crossbow_Walk", "Player_Crossbow_Run":
+			return 0.0
+	return -1.0
+
+func configure_crossbow_mount(mount: MeshInstance3D, carry_mesh: Mesh, recoil_mesh: Mesh) -> void:
+	_crossbow_mount = mount
+	_crossbow_carry_mesh = carry_mesh
+	_crossbow_recoil_mesh = recoil_mesh
+	_crossbow_socket = mount.get_parent() as BoneAttachment3D
+	_crossbow_carry_bone = skeleton.find_bone(&"J_L_Weapon")
+	_crossbow_recoil_bone = skeleton.find_bone(&"J_L_Weapon1")
+
+func configure_bow_mount(mount: MeshInstance3D, meshes: Array[Mesh]) -> void:
+	_bow_mount = mount
+	_bow_socket = mount.get_parent() as BoneAttachment3D
+	_bow_meshes = meshes
+
+func bow_busy() -> bool:
+	return _bow_down or _bow_drawing or _bow_recovery > 0.0
+
+func bow_charge_cue_age(display_time: float) -> float:
+	if not bow_equipped or is_dead or not review_clip.is_empty():
+		return -1.0
+	if not _bow_drawing and _bow_recovery <= 0.0:
+		return -1.0
+	# Input and physics may have released the bow while the old draw pose is still on screen.
+	if display_time + 0.000001 >= bow_release_pose_time:
+		return -1.0
+	var age := display_time - _bow_charge_ready_time
+	return maxf(0.0, age) if age >= -0.000001 else -1.0
+
+func _refresh_markers() -> void:
+	super._refresh_markers()
+	if bow_equipped and _bow_mount != null:
+		var in_action := active_clip == Bow.ACTION
+		var state := Bow.mesh_state(_bow_action_time) if in_action else 0
+		var hand := skeleton.get_bone_global_pose(_bow_socket.bone_idx)
+		_bow_socket.transform = hand
+		var grip := Bow.ACTION_GRIP if in_action else Transform3D.IDENTITY
+		_bow_mount.transform = _bow_grip_from.interpolate_with(grip, source_transition.incoming_weight)
+		if _bow_mount.mesh != _bow_meshes[state]:
+			_bow_mount.mesh = _bow_meshes[state]
+	if not crossbow_equipped or _crossbow_mount == null:
+		return
+	var hand := skeleton.get_bone_global_pose(_crossbow_socket.bone_idx)
+	var carry := skeleton.get_bone_global_pose(_crossbow_carry_bone)
+	var recoil := skeleton.get_bone_global_pose(_crossbow_recoil_bone)
+	var recoiling := recoil.basis.x.length_squared() > carry.basis.x.length_squared()
+	var weapon := recoil if recoiling else carry
+	# The source switches models by collapsing one weapon branch. Use a
+	# single full-size instance so transitions never interpolate that scale.
+	var relative := (hand.affine_inverse() * weapon).orthonormalized()
+	_crossbow_socket.transform = hand
+	_crossbow_mount.transform = relative * Transform3D(Basis.IDENTITY, CrossPollinator.MESH_OFFSET)
+	var mesh := _crossbow_recoil_mesh if recoiling else _crossbow_carry_mesh
+	if _crossbow_mount.mesh != mesh:
+		_crossbow_mount.mesh = mesh
+
+func _create_hybrid_motion() -> RefCounted:
+	return LabLocomotion.new()
+
+func prepare_crossbow_clip(entry: Dictionary) -> void:
+	var path: String = entry.path
+	if path.is_empty() or _prepared_crossbow_clips.has(path) or FileAccess.get_sha256(path) != entry.sha256:
+		return
+	var scene := load_private_model(path, GLTFDocument.IMPORT_FLAG_DISCARD_MESHES_AND_MATERIALS)
+	if scene != null:
+		_prepared_crossbow_clips[path] = scene
+
+func clear_prepared_crossbow_clips() -> void:
+	for scene: Node3D in _prepared_crossbow_clips.values():
+		scene.free()
+	_prepared_crossbow_clips.clear()
+
+func _exit_tree() -> void:
+	clear_prepared_crossbow_clips()
+
+func _load_private_clip_library(entries: Array, library_name: StringName, combat_config: Variant = null) -> bool:
+	# Both ranged weapons give the same source clip separate shot and recovery entries.
+	# The inherited loader validates both, retargets them, and owns each scene.
+	_share_ranged_clip_import = library_name in [Bow.BOW_LIBRARY, CrossPollinator.LIBRARY] and entries.size() == 2 \
+		and entries[0] is Dictionary and entries[1] is Dictionary and entries[0].get("path") == entries[1].get("path")
+	var loaded := super._load_private_clip_library(entries, library_name, combat_config)
+	_share_ranged_clip_import = false
+	if _ranged_clip_copy != null:
+		_ranged_clip_copy.free()
+		_ranged_clip_copy = null
+	return loaded
+
+func _import_private_clip_scene(path: String) -> Node3D:
+	if _ranged_clip_copy != null:
+		var copy := _ranged_clip_copy
+		_ranged_clip_copy = null
+		return copy
+	# The calling loader rechecks the source checksum before reaching here.
+	if _prepared_crossbow_clips.has(path):
+		var prepared: Node3D = _prepared_crossbow_clips[path]
+		_prepared_crossbow_clips.erase(path)
+		return prepared
+	var scene := load_private_model(path, GLTFDocument.IMPORT_FLAG_DISCARD_MESHES_AND_MATERIALS)
+	if _share_ranged_clip_import and scene != null:
+		_ranged_clip_copy = scene.duplicate(0) as Node3D
+	return scene
+
+func _post_landing_step_interval() -> float:
+	# Absorb the touchdown settling pose and admit the first running stride.
+	return POST_LANDING_STEP_INTERVAL
+
+func _physics_process(delta: float) -> void:
+	var planted_bow := _bow_locks_ground_movement()
+	var direction_before := requested_direction
+	var jump_before := requested_jump
+	if planted_bow:
+		requested_direction = Vector2.ZERO
+		requested_jump = false
+		velocity.x = 0.0
+		velocity.z = 0.0
+	super._physics_process(delta)
+	if _pending_hitstop_serial >= 0:
+		# Movement was already forecast for the contact tick. Start the hold
+		# on the next tick so capsule, montage and buffered input stay in sync.
+		if not is_dead and _grounded:
+			combo.pause_after_contact(_pending_hitstop_serial, hitstop_seconds)
+		_pending_hitstop_serial = -1
+	if planted_bow:
+		requested_direction = direction_before
+		requested_jump = jump_before
+	if crossbow_equipped and not is_dead and (_left or _e) and not combo.held:
+		# The shared jump cancels melee. Keep a physically held ranged trigger.
+		attack(true)
+
+func _bow_locks_ground_movement() -> bool:
+	# The MD2 controller input tree runs ranged aim instead of PlayerMove
+	# while the ranged input is held. Release hands control back to movement.
+	return bow_equipped and _bow_down and _bow_drawing and is_on_floor()
+
+func _live_movement_input_enabled() -> bool:
+	return not _bow_locks_ground_movement() and super._live_movement_input_enabled()
+
+func accepts_step_during_wall_contact() -> bool:
+	if not is_on_wall() or not _move_requested:
+		return true
+	var direction := requested_direction
+	if not scripted_input:
+		var stick := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+		direction = _movement_right * stick.x + _movement_back * stick.y
+	direction = direction.limit_length()
+	var strength := direction.length()
+	if is_zero_approx(strength):
+		return true
+	var motion := get_real_velocity()
+	var forward_speed := Vector2(motion.x, motion.z).dot(direction / strength)
+	var requested_speed := (run_speed if _run_requested else walk_speed) * strength
+	return forward_speed >= requested_speed * MIN_WALL_STEP_PROGRESS
+
+func attack(value: bool) -> void:
+	if bow_equipped:
+		if value and not bow_busy() and not is_dead and bow_can_draw.is_valid() and bow_can_draw.call():
+			resume_gameplay()
+			_bow_drawing = true
+			_bow_held_seconds = 0.0
+			_bow_charge_ready_time = INF
+			bow_release_pose_time = INF
+			_bow_draw_seconds = 0.0
+			_bow_action_time = Bow.DRAW_START
+			if novelty_jump != null:
+				novelty_jump.cancel()
+			bow_drawn.emit()
+		_bow_down = value
+		return
+	if crossbow_equipped:
+		if value:
+			resume_gameplay()
+		# The crossbow uses the same action in the air and on the ground.
+		# Using the aerial melee phase would start the heavy-slam gravity path.
+		combo.attack(value, false)
+		if novelty_jump != null and combo.active():
+			novelty_jump.cancel()
+		return
+	super.attack(value)
+
+func release_inputs() -> void:
+	_bow_down = false
+	_bow_drawing = false
+	_bow_recovery = 0.0
+	_bow_charge_ready_time = INF
+	bow_release_pose_time = INF
+	super.release_inputs()
+
+func _play(key: String, blend: float = 0.04) -> void:
+	if bow_equipped and _bow_mount != null and active_clip != key:
+		_bow_grip_from = _bow_mount.transform if not active_clip.is_empty() else Transform3D.IDENTITY
+	if key == Bow.ACTION and review_clip.is_empty():
+		super._play(key, blend)
+		animation_player.seek(_bow_action_time)
+		return
+	if crossbow_equipped and combo.active() and review_clip.is_empty():
+		if key == CrossPollinator.SHOT and _crossbow_pose_serial != combo.serial:
+			_crossbow_pose_serial = combo.serial
+			if active_clip == key:
+				animation_player.seek(0.0, true)
+		elif key == CrossPollinator.RECOVERY and active_clip != key:
+			super._play(key, blend)
+			animation_player.seek(CrossPollinator.ATTACK_PERIOD, true)
+			return
+	super._play(key, blend)
+
+func _combat_entry(key: String) -> bool:
+	return (bow_equipped and key == Bow.ACTION) or super._combat_entry(key)
+
+func _combat_entry_blend(key: String) -> float:
+	if key == Bow.ACTION:
+		return BOW_DRAW_BLEND_SECONDS
+	var seconds := super._combat_entry_blend(key)
+	if key == CrossPollinator.SHOT and active_clip in GAITS:
+		# Blend the running stride into the authored shot within one shot period.
+		return maxf(seconds, 0.10)
+	return seconds
+
+func _combat_stride_pose(phase: float, speed: float) -> Array[Transform3D]:
+	if crossbow_equipped and hybrid_motion != null:
+		return hybrid_motion.run_pose(phase) if _run_requested else source_gait.sample("Walk", phase)
+	return super._combat_stride_pose(phase, speed)
+
+func _combat_stride_period(speed: float, state: Dictionary) -> float:
+	if crossbow_equipped and hybrid_motion != null:
+		if not _run_requested:
+			return float(clips.Walk.duration) * walk_stride_speed / maxf(speed, 0.001)
+		return hybrid_motion.period(speed, 1.0)
+	return super._combat_stride_period(speed, state)
+
+func _restart_combat_stride() -> bool:
+	return not crossbow_equipped and super._restart_combat_stride()
+
+func _use_composed_gait(key: String) -> bool:
+	return key not in LabLocomotion.WALKS and super._use_composed_gait(key)
+
+func _composed_gait_period(key: String, speed: float, state: Dictionary) -> float:
+	if crossbow_equipped and key in LabLocomotion.RUNS and hybrid_motion != null:
+		return hybrid_motion.period(speed, 1.0)
+	if hybrid_motion != null and hybrid_motion.uses_shovel_run(self, key):
+		return hybrid_motion.period(speed, 1.0)
+	return super._composed_gait_period(key, speed, state)
+
+func _select_clip() -> String:
+	if bow_equipped and (_bow_drawing or _bow_recovery > 0.0) and review_clip.is_empty():
+		_idle_wait = 0.0
+		_inspect_age = 0.0
+		_inspecting = false
+		return Bow.ACTION
+	var key := super._select_clip()
+	if key in LabLocomotion.WALKS and weapon_source_locomotion and review_clip.is_empty():
+		# These profiles have a dedicated armed Walk, shared across directions.
+		return "Walk"
+	return key
+
+func _outgoing_locomotion_sampler(key: String, phase: float) -> Callable:
+	if key in LabLocomotion.WALKS:
+		# SourceTransition already holds the exact outgoing pose. The shared
+		# speed blend would reintroduce Idle or Run while fading out a Walk.
+		_outgoing_locomotion_state.clear()
+		return Callable()
+	if key not in GAITS or not weapon_source_locomotion:
+		var outgoing := super._outgoing_locomotion_sampler(key, phase)
+		if basic_gauntlets_equipped and key in LabLocomotion.RUNS and hybrid_motion != null:
+			_outgoing_locomotion_state.balance_gauntlet_arms = true
+		return outgoing
+	var crossbow_run := crossbow_equipped and key in LabLocomotion.RUNS
+	var shovel_run: bool = hybrid_motion != null and hybrid_motion.uses_shovel_run(self, key)
+	var cursor := {"clip": key, "phase": phase}
+	_outgoing_locomotion_state = cursor
+	return func(delta: float) -> Array[Transform3D]:
+		var speed := _animation_motion_speed if _combat_plan_active else current_speed
+		var gait_state: Dictionary = source_gait.state(speed)
+		cursor.phase = fposmod(float(cursor.phase) + delta / _composed_gait_period(key, speed, gait_state), 1.0)
+		if shovel_run:
+			return hybrid_motion.source_run_pose(float(cursor.phase))
+		if crossbow_run:
+			return hybrid_motion.crossbow_run_pose(float(cursor.phase))
+		return source_gait.compose(float(cursor.phase), speed)
+
+func _begin_pose_transition(key: String, seconds: float) -> void:
+	if bow_equipped and active_clip == Bow.ACTION:
+		source_transition.begin_evaluated(0.25, Callable(), &"smoothstep")
+		return
+	if key == "InspectWeapon" or (active_clip == "InspectWeapon" and key == "Idle"):
+		source_transition.begin_evaluated(IDLE_GESTURE_BLEND_SECONDS, Callable(), &"smoothstep")
+		return
+	if hybrid_motion != null and (hybrid_motion.uses_shovel_run(self, key) or hybrid_motion.uses_shovel_run(self, active_clip)):
+		source_transition.begin_evaluated(maxf(seconds, 0.11), Callable(), &"smoothstep")
+		return
+	if crossbow_equipped and active_clip in [CrossPollinator.SHOT, CrossPollinator.RECOVERY]:
+		if key in GAITS or key in ["Idle", "CombatReady", "InspectWeapon"]:
+			source_transition.begin_evaluated(CrossPollinator.BLEND_OUT_SECONDS, Callable(), &"smoothstep")
+			return
+	super._begin_pose_transition(key, seconds)
+
+func begin_gauntlet_landing() -> void:
+	combo.air_landing_started = true
+	combo.time = Gauntlets.AIR_CONTACT
+	if active_clip == "AirAttack":
+		animation_player.seek(combo.time, true)
+
+func _animate(delta: float) -> void:
+	if combo.impact_pause_left > 0.0:
+		simulation_clock += delta
+		combo.advance(delta)
+		_refresh_markers()
+		if effects != null:
+			effects.sample(delta, effects._was_active,
+				marker_base.global_position, marker_tip.global_position, combo.serial)
+		return
+	var release_bow := false
+	var target: Variant = null
+	if bow_equipped and review_clip.is_empty():
+		if _bow_recovery > 0.0:
+			_bow_recovery = maxf(0.0, _bow_recovery - delta)
+			_bow_action_time = minf(Bow.RELEASE_END, _bow_action_time + delta)
+		if _bow_drawing:
+			_bow_draw_seconds += delta
+			if _bow_down:
+				_bow_held_seconds += delta
+				if _bow_charge_ready_time == INF and Bow.is_fully_drawn(_bow_held_seconds):
+					_bow_charge_ready_time = effects.clock + delta - maxf(0.0, _bow_held_seconds - Bow.CHARGE_TIME)
+			_bow_action_time = lerpf(Bow.DRAW_START, Bow.DRAW_HOLD, clampf(_bow_draw_seconds / Bow.CHARGE_TIME, 0.0, 1.0))
+			if not _bow_down and _bow_draw_seconds >= BOW_MIN_DRAW_SECONDS:
+				_bow_drawing = false
+				_bow_recovery = Bow.ATTACK_PERIOD_SECONDS
+				_bow_action_time = Bow.RELEASE_START
+				release_bow = true
+		if _bow_drawing or release_bow:
+			if combat_requested and has_aim_point:
+				target = aim_point
+			elif not combat_requested and bow_target.is_valid():
+				var frame := Engine.get_physics_frames()
+				if _bow_aim_tick != frame:
+					_bow_aim_tick = frame
+					_bow_aim = bow_target.call(Bow.AIM_RANGE, Vector3(velocity.x, 0.0, velocity.z))
+				target = _bow_aim
+			if target is Vector3:
+				var aim: Vector3 = target - global_position
+				if Vector2(aim.x, aim.z).length_squared() > 0.01:
+					var heading := atan2(aim.x, aim.z)
+					visual.rotation.y = heading if release_bow else rotate_toward(visual.rotation.y, heading, ground_turn_rate * delta)
+					if hybrid_motion != null:
+						hybrid_motion.facing.reset(visual.rotation.y)
+	if gauntlets_equipped and combo.phase == &"air_attack" and active_clip == "AirAttack":
+		if not combo.air_landing_started and combo.time >= 18.0 / 30.0:
+			# Hold the airborne pose until physics reports support.
+			combo.time = 18.0 / 30.0 - delta * combo.playback_rate()
+			animation_player.seek(combo.time, true)
+		elif combo.air_landing_started and combo.time >= 31.0 / 30.0 and combo.time < 71.0 / 30.0:
+			# The export contains a long static segment between impact and recovery.
+			combo.time = 71.0 / 30.0
+			animation_player.seek(combo.time, true)
+	elif tool_air_hold >= 0.0 and combo.phase == &"air_attack" and active_clip == "AirAttack" \
+			and not combo.air_landing_started and combo.time >= tool_air_hold:
+		combo.time = tool_air_loop if tool_air_hold - tool_air_loop > 1.0 / 30.0 \
+			else tool_air_hold - delta * combo.playback_rate()
+		animation_player.seek(combo.time, true)
+	var previous_time: float = combo.time
+	var previous_serial: int = combo.serial
+	if crossbow_equipped:
+		# The base actor emits the shot after posing the mount but before
+		# advancing the effect clock to the end of this animation sample.
+		crossbow_release_pose_time = effects.clock + delta
+	super._animate(delta)
+	if review_clip.is_empty() and not _grounded and combo.phase == &"air_attack":
+		var cue_start := previous_time if combo.serial == previous_serial else 0.0
+		var flight_time: float = clips.AirAttack.get("flight_audio_time", 0.0)
+		if cue_start < flight_time and flight_time <= combo.time:
+			tool_audio_cue.emit(combo.index, false, combo.serial)
+	if _grounded and review_clip.is_empty():
+		var same_attack: bool = combo.serial == previous_serial
+		var cue_start := previous_time if same_attack else 0.0
+		if combo.phase == &"attack" and combo.native_enabled:
+			var window: Dictionary = combo.native_windows[combo.index]
+			var swing_time: float = window.get("swing_audio_time", 0.0)
+			if cue_start < swing_time and swing_time <= combo.time:
+				tool_audio_cue.emit(combo.index, false, combo.serial)
+			if same_attack:
+				_emit_tool_ground_cues(window.get("ground_effects", []), previous_time)
+		elif combo.phase == &"air_attack" and combo.air_landing_started:
+			var landing_time: float = clips.AirAttack.get("landing_audio_time", 0.0)
+			if cue_start < landing_time and landing_time <= combo.time:
+				tool_audio_cue.emit(combo.index, true, combo.serial)
+			var accent_time: float = clips.AirAttack.get("landing_accent_time", 0.0)
+			if cue_start < accent_time and accent_time <= combo.time:
+				tool_landing_accent_cue.emit(combo.serial)
+			var recovery_time: float = clips.AirAttack.get("recovery_landing_time", 0.0)
+			if cue_start < recovery_time and recovery_time <= combo.time:
+				tool_recovery_landing_cue.emit(combo.serial)
+			if same_attack:
+				var cues: Array = sabre_landing_cues if combo.use_sabre_air_sections else clips.AirAttack.get("ground_effects", [])
+				_emit_tool_ground_cues(cues, previous_time)
+	if release_bow:
+		combo.serial += 1
+		bow_release_pose_time = effects.clock
+		bow_released.emit(combo.serial, Bow.is_fully_drawn(_bow_held_seconds), target)
+
+func _emit_tool_ground_cues(cues: Array, previous_time: float) -> void:
+	for cue: Dictionary in cues:
+		if previous_time < cue.time and cue.time <= combo.time:
+			var sample_time: float = effects.clock - (combo.time - float(cue.time)) / combo.playback_rate()
+			tool_ground_cue.emit(cue, combo.serial, sample_time)
+
+func begin_tool_landing() -> void:
+	if tool_air_landing < 0.0 or combo.phase != &"air_attack":
+		return
+	combo.air_landing_started = true
+	combo.time = tool_air_landing
+	if active_clip == "AirAttack":
+		animation_player.seek(combo.time, true)

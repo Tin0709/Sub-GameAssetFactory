@@ -1,0 +1,544 @@
+"""Run the desktop controller against two disposable repositories."""
+from dataclasses import replace
+from pathlib import Path
+import gc
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import tkinter as tk
+import unittest
+import uuid
+import weakref
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from checkpoint_manager.core import GitRepository, RepoConfig
+from checkpoint_manager.blender_bridge import BlenderBridge, BridgeConfig
+try:
+    from checkpoint_manager.desktop import CheckpointApp, SingleInstance, default_configs
+except ImportError:
+    CheckpointApp = None
+
+
+class DesktopTests(unittest.TestCase):
+    def setUp(self):
+        self.assertIsNotNone(CheckpointApp, 'Desktop app is not implemented')
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.configs = []
+        for name in ['One', 'Two']:
+            path = self.base / name
+            path.mkdir()
+            for args in [('init', '-q', '-b', 'test'), ('config', 'user.name', 'UI Test'), ('config', 'user.email', 'ui@example.invalid'), ('config', 'commit.gpgsign', 'false'), ('config', 'core.hooksPath', str(self.base / 'no-hooks'))]:
+                subprocess.run(['git', '-C', str(path), *args], check=True, capture_output=True)
+            (path / 'work.txt').write_text('initial')
+            for args in [('add', 'work.txt'), ('commit', '-qm', 'initial')]:
+                subprocess.run(['git', '-C', str(path), *args], check=True, capture_output=True)
+            self.configs.append(RepoConfig(name, path, ''))
+        self.now = 0.0
+        self.open_app()
+        self.addCleanup(self.cleanup_root)
+        self.wait_idle()
+
+    def open_app(self, start_auto=False):
+        try:
+            self.root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(str(error))
+        self.root.withdraw()
+        bridge = BlenderBridge(self.base / 'state', BridgeConfig(http_port=0, addon_port=0, timeout=.03))
+        self.app = CheckpointApp(self.root, self.configs, self.base / 'state', clock=lambda: self.now, bridge=bridge, start_auto=start_auto)
+
+    def cleanup_root(self):
+        if not self.app.closed:
+            self.app.pause_all()
+            self.wait_idle()
+            self.app.close()
+        # The injected clock closes over this unittest case. Break that cycle
+        # and collect destroyed Tk objects here on the main thread, rather than
+        # letting a later Git worker trigger their Tcl destructors.
+        self.app.clock = time.monotonic
+        self.app = None
+        self.root = None
+        gc.collect()
+
+    def wait_idle(self):
+        deadline = time.monotonic() + 20
+        while self.app.busy and time.monotonic() < deadline:
+            self.root.update()
+            time.sleep(0.01)
+        self.root.update()
+        self.assertFalse(self.app.busy, 'Desktop worker did not finish')
+
+    def count(self, index):
+        return int(subprocess.check_output(['git', '-C', str(self.configs[index].path), 'rev-list', '--count', 'HEAD']))
+
+    def test_startup_and_passive_scan_never_commit(self):
+        (self.configs[0].path / 'work.txt').write_text('pending')
+        self.now = 10
+        self.app.tick()
+        self.wait_idle()
+        self.assertEqual(self.count(0), 1)
+        self.assertTrue(all(not var.get() for var in self.app.auto_vars))
+        self.assertEqual(self.app.uncommitted_vars[0].get(), 'Chưa commit: 1 file')
+
+    def test_enabled_timer_commits_on_next_ten_second_tick(self):
+        self.app.resume_all()
+        (self.configs[0].path / 'work.txt').write_text('checkpoint')
+        self.now = 9.99
+        self.app.tick()
+        self.wait_idle()
+        self.assertEqual(self.count(0), 1)
+        self.now = 10
+        self.app.tick()
+        self.wait_idle()
+        self.assertEqual(self.count(0), 2)
+        self.assertEqual(self.count(1), 1)
+        self.app.pause_all()
+        (self.configs[0].path / 'work.txt').write_text('after pause')
+        self.now = 20
+        self.app.tick()
+        self.wait_idle()
+        self.assertEqual(self.count(0), 2)
+
+    def test_explicit_auto_launch_waits_for_scan_then_uses_ten_second_timer(self):
+        self.cleanup_root()
+        self.open_app(start_auto=True)
+        self.assertTrue(all(not value.get() for value in self.app.auto_vars))
+        self.wait_idle()
+        self.assertTrue(all(value.get() for value in self.app.auto_vars))
+        (self.configs[0].path / 'work.txt').write_text('new automatic checkpoint')
+        self.assertEqual(self.count(0), 1)
+        self.now = 10
+        self.app.tick()
+        self.wait_idle()
+        self.assertEqual(self.count(0), 2)
+
+    def test_gameassetfactory_timer_leaves_lfs_assets_and_imports_for_manual_commit(self):
+        self.cleanup_root()
+        repo = self.configs[0].path
+        self.configs[0] = replace(default_configs(repo, self.base)[0], path=repo)
+        for args in [
+            ('config', 'filter.lfs.process', ''),
+            ('config', 'filter.lfs.clean', 'cat'),
+            ('config', 'filter.lfs.required', 'false'),
+        ]:
+            subprocess.run(['git', '-C', str(repo), *args], check=True, capture_output=True)
+        assets = repo / 'assets'
+        assets.mkdir()
+        attributes = assets / '.gitattributes'
+        attributes.write_text('*.custom filter=lfs diff=lfs merge=lfs -text\n')
+        subprocess.run(['git', '-C', str(repo), 'add', 'assets/.gitattributes'], check=True, capture_output=True)
+        subprocess.run(['git', '-C', str(repo), 'commit', '-qm', 'track custom assets'], check=True, capture_output=True)
+        self.open_app(start_auto=('GameAssetFactory',))
+        self.wait_idle()
+        pointer = 'version https://git-lfs.github.com/spec/v1\noid sha256:' + 'a' * 64 + '\nsize 2000000\n'
+        asset = assets / 'sound one.custom'
+        companion = assets / 'sound one.custom.import'
+        asset.write_text(pointer, newline='\n')
+        companion.write_text('[remap]\n')
+        (repo / 'work.txt').write_text('source change\n')
+
+        self.now = 10
+        self.app.tick()
+        self.wait_idle()
+        self.assertEqual(self.count(0), 3)
+        committed = subprocess.check_output(
+            ['git', '-C', str(repo), 'diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD'],
+            text=True,
+        ).splitlines()
+        self.assertEqual(committed, ['work.txt'])
+        self.assertTrue(asset.exists())
+        self.assertTrue(companion.exists())
+        self.assertEqual(len(self.app.snapshots[0].eligible), 0)
+        self.assertIn('Git LFS', self.app.repositories[0].details())
+
+        self.now = 20
+        self.app.tick()
+        self.wait_idle()
+        self.assertEqual(self.count(0), 3)
+
+        self.app.commit_now(0)
+        self.app.dialog.confirm_button.invoke()
+        self.wait_idle()
+        self.assertEqual(self.count(0), 4)
+
+        attributes.write_text('# pending tracking change\n')
+        asset.unlink()
+        companion.unlink()
+        (repo / 'work.txt').write_text('another source change\n')
+        self.now = 30
+        self.app.tick()
+        self.wait_idle()
+        self.assertEqual(self.count(0), 5)
+        self.assertEqual(
+            {change.path for change in self.app.snapshots[0].changes if change.reason},
+            {'assets/.gitattributes', 'assets/sound one.custom', 'assets/sound one.custom.import'},
+        )
+
+    def test_named_auto_launch_only_enables_requested_repository(self):
+        self.cleanup_root()
+        self.open_app(start_auto=('Two',))
+        self.wait_idle()
+        self.assertEqual([v.get() for v in self.app.auto_vars], [False, True])
+        for config in self.configs:
+            (config.path / 'work.txt').write_text('selected startup checkpoint')
+        self.now = 10
+        self.app.tick()
+        self.wait_idle()
+        self.assertEqual([self.count(0), self.count(1)], [1, 2])
+
+    def test_pause_before_scan_cancels_explicit_auto_launch(self):
+        self.cleanup_root()
+        self.open_app(start_auto=True)
+        self.app.pause_all()
+        self.wait_idle()
+        self.assertTrue(all(not value.get() for value in self.app.auto_vars))
+        self.assertEqual(self.count(1), 1)
+        self.app.pause_all()
+        (self.configs[0].path / 'work.txt').write_text('after pause')
+        self.now = 20
+        self.app.tick()
+        self.wait_idle()
+        self.assertEqual(self.count(0), 1)
+
+    def test_closing_stops_future_work(self):
+        self.app.resume_all()
+        self.app.close()
+        self.assertTrue(all(not var.get() for var in self.app.auto_vars))
+        self.assertFalse(self.app.busy)
+        self.assertTrue(self.app.closed)
+
+    def test_second_instance_is_blocked_until_first_releases(self):
+        path = self.base / 'singleton.lock'
+        first = SingleInstance(path)
+        self.addCleanup(first.close)
+        with self.assertRaises(RuntimeError):
+            SingleInstance(path)
+        first.close()
+        second = SingleInstance(path)
+        second.close()
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows named application mutex')
+    def test_same_app_identity_blocks_different_state_directories(self):
+        identity = 'Local\\CheckpointManagerTest_' + uuid.uuid4().hex
+        first = SingleInstance(self.base / 'state-a' / 'lock', identity=identity)
+        self.addCleanup(first.close)
+        with self.assertRaises(RuntimeError):
+            SingleInstance(self.base / 'state-b' / 'lock', identity=identity)
+        first.close()
+        second = SingleInstance(self.base / 'state-b' / 'lock', identity=identity)
+        second.close()
+
+    def test_pending_push_counts_two_local_commits_then_zero_after_push(self):
+        config = self.configs[0]
+        remote = self.base / 'counter-remote.git'
+        subprocess.run(['git', 'init', '-q', '--bare', str(remote)], check=True, capture_output=True)
+        for args in [('remote', 'add', 'origin', str(remote)), ('push', '-qu', 'origin', 'test')]:
+            subprocess.run(['git', '-C', str(config.path), *args], check=True, capture_output=True)
+        for value in ['first local commit', 'second local commit']:
+            (config.path / 'work.txt').write_text(value)
+            for args in [('add', 'work.txt'), ('commit', '-qm', value)]:
+                subprocess.run(['git', '-C', str(config.path), *args], check=True, capture_output=True)
+        self.app.refresh()
+        self.wait_idle()
+        self.assertEqual(self.app.pending_push_vars[0].get(), 'Chưa push: 2 commit')
+        self.assertEqual(self.app.uncommitted_vars[0].get(), 'Chưa commit: 0 file')
+        subprocess.run(['git', '-C', str(config.path), 'push', '-q'], check=True, capture_output=True)
+        self.app.refresh()
+        self.wait_idle()
+        self.assertEqual(self.app.pending_push_vars[0].get(), 'Chưa push: 0 commit')
+
+    def test_push_click_pushes_immediately_without_confirmation(self):
+        config = self.configs[0]
+        remote = self.base / 'one-click-remote.git'
+        subprocess.run(['git', 'init', '-q', '--bare', str(remote)], check=True, capture_output=True)
+        for args in [('remote', 'add', 'origin', str(remote)), ('push', '-qu', 'origin', 'test')]:
+            subprocess.run(['git', '-C', str(config.path), *args], check=True, capture_output=True)
+        (config.path / 'work.txt').write_text('ready to push')
+        for args in [('add', 'work.txt'), ('commit', '-qm', 'local checkpoint')]:
+            subprocess.run(['git', '-C', str(config.path), *args], check=True, capture_output=True)
+        self.app.repositories[0] = GitRepository(RepoConfig(config.name, config.path, str(remote)))
+        self.app.refresh()
+        self.wait_idle()
+        with patch('tkinter.messagebox.askyesno', side_effect=AssertionError('Push must not open a confirmation dialog')):
+            self.app.push_now(0)
+            self.wait_idle()
+        actual = subprocess.check_output(['git', '--git-dir', str(remote), 'rev-parse', 'refs/heads/test'], text=True).strip()
+        expected = subprocess.check_output(['git', '-C', str(config.path), 'rev-parse', 'HEAD'], text=True).strip()
+        self.assertEqual(actual, expected)
+        self.assertEqual(self.app.pending_push_vars[0].get(), 'Chưa push: 0 commit')
+
+    def test_repository_details_can_expand_and_collapse(self):
+        section = self.app.repo_sections[0]
+        self.assertFalse(section.expanded)
+        section.toggle()
+        self.root.update_idletasks()
+        self.assertTrue(section.expanded)
+        self.assertEqual(section.content.winfo_manager(), 'pack')
+        section.toggle()
+        self.root.update_idletasks()
+        self.assertFalse(section.expanded)
+        self.assertEqual(section.content.winfo_manager(), '')
+
+    def test_rounded_cards_allocate_height_before_their_body_is_mapped(self):
+        self.root.deiconify()
+        self.root.update_idletasks()
+        section = self.app.repo_sections[0]
+        card = section.frame.master.master
+        self.assertGreater(card.winfo_height(), 70)
+        self.assertTrue(section.frame.winfo_ismapped())
+        self.root.withdraw()
+
+    def test_interval_error_is_displayed_inside_app(self):
+        self.app.interval_var.set('not-a-number')
+        with patch('tkinter.messagebox.showerror', side_effect=AssertionError('No OS dialog')):
+            self.app.apply_interval()
+        self.assertEqual(self.app.schedule.interval, 10)
+        self.assertEqual(self.app.notifications.kind, 'error')
+        self.assertIn('10', self.app.notifications.message)
+
+    def test_rounded_interval_controls_and_switch_preserve_behavior(self):
+        field = self.app.interval_input
+        field.minus.invoke()
+        self.assertEqual(self.app.interval_var.get(), '10')
+        self.app.interval_var.set('3599')
+        field.plus.invoke()
+        field.plus.invoke()
+        self.assertEqual(self.app.interval_var.get(), '3600')
+        self.app.interval_var.set('invalid')
+        field.plus.invoke()
+        self.assertEqual(self.app.interval_var.get(), '10')
+        self.assertEqual(self.app.schedule.interval, 10)
+        self.app.auto_toggles[0].invoke()
+        self.assertTrue(self.app.auto_vars[0].get())
+        self.assertTrue(self.app.auto_permits[0].is_set())
+        self.app.auto_toggles[0].invoke()
+        self.assertFalse(self.app.auto_vars[0].get())
+        self.assertFalse(self.app.auto_permits[0].is_set())
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Window-only blur uses Windows capture')
+    def test_modal_blurs_only_its_own_client_and_releases_snapshot(self):
+        from checkpoint_manager import ui_widgets
+        if ui_widgets.Image is None:
+            self.skipTest('Pillow unavailable')
+        self.root.deiconify()
+        self.root.update()
+        size = (self.root.winfo_width(), self.root.winfo_height())
+        source = ui_widgets.Image.new('RGB', size, '#222222')
+        with patch.object(ui_widgets.ImageGrab, 'grab', return_value=source) as capture:
+            self.app.dialog.show_details('Changes', 'Details')
+            self.root.update_idletasks()
+        capture.assert_called_once_with(window=self.root.winfo_id())
+        self.assertIsNotNone(self.app.dialog.backdrop_photo)
+        self.assertIsNotNone(self.app.dialog.card.backdrop)
+        snapshot_ref = weakref.ref(self.app.dialog._blurred_source)
+        self.app.dialog.close()
+        gc.collect()
+        self.assertIsNone(self.app.dialog.backdrop_photo)
+        self.assertIsNone(self.app.dialog._blurred_source)
+        self.assertIsNone(snapshot_ref(), 'Destroyed modal must release its full snapshot')
+        self.root.withdraw()
+
+    def test_notification_inside_modal_stays_in_its_grab_and_cleans_up(self):
+        self.app.dialog.show_details('Changes', 'Details')
+        self.app.notifications.show('Đang xử lý', 'Đợi thao tác Git hiện tại.')
+        self.root.update_idletasks()
+        self.assertIs(self.app.notifications.card.master, self.app.dialog.frame)
+        self.assertIsNotNone(self.app.notifications.timer)
+        self.app.dialog.close()
+        self.assertIsNone(self.app.notifications.card)
+        self.assertIsNone(self.app.notifications.timer)
+
+    def test_changes_view_opens_inside_app_without_another_window(self):
+        (self.configs[0].path / 'work.txt').write_text('new content')
+        with patch('tkinter.Toplevel', side_effect=AssertionError('No secondary window')):
+            self.app.show_changes(0)
+            self.wait_idle()
+        self.assertTrue(self.app.dialog.active)
+        self.assertEqual(self.app.dialog.kind, 'details')
+        self.assertIn('work.txt', self.app.dialog.text_widget.get('1.0', 'end'))
+        self.app.dialog.close()
+        self.assertFalse(self.app.dialog.active)
+
+    def test_commit_now_confirmation_and_cancel_stay_inside_app(self):
+        (self.configs[0].path / 'work.txt').write_text('new commit content')
+        self.app.refresh()
+        self.wait_idle()
+        with patch('tkinter.messagebox.askyesno', side_effect=AssertionError('No OS dialog')):
+            self.app.commit_now(0)
+            self.assertTrue(self.app.dialog.active)
+            self.assertEqual(self.app.dialog.kind, 'confirm')
+            self.assertEqual(self.count(0), 1)
+            self.app.dialog.cancel_button.invoke()
+            self.assertFalse(self.app.dialog.active)
+            self.assertEqual(self.count(0), 1)
+            self.app.commit_now(0)
+            self.app.dialog.confirm_button.invoke()
+            self.wait_idle()
+        self.assertEqual(self.count(0), 2)
+        self.assertFalse(self.app.dialog.active)
+
+    def test_pause_while_busy_skips_the_next_repository(self):
+        self.app.resume_all()
+        for config in self.configs:
+            (config.path / 'work.txt').write_text('new pending work')
+        entered, release = threading.Event(), threading.Event()
+        original = self.app.repositories[0].checkpoint
+        def slow_checkpoint(*args, **kwargs):
+            entered.set()
+            release.wait(10)
+            return original(*args, **kwargs)
+        with patch.object(self.app.repositories[0], 'checkpoint', side_effect=slow_checkpoint):
+            self.now = 10
+            self.app.tick()
+            self.assertTrue(entered.wait(5))
+            # Refresh must not queue a second concurrent writer.
+            self.app.refresh()
+            self.app.pause_all()
+            release.set()
+            self.wait_idle()
+        self.assertEqual(self.count(0), 2)
+        self.assertEqual(self.count(1), 1, 'Pause must stop future repository transactions')
+
+    def test_buttons_stay_visually_steady_during_scan(self):
+        entered, release = threading.Event(), threading.Event()
+        def slow_job():
+            entered.set()
+            release.wait(5)
+            return []
+        self.assertTrue(self.app._submit(slow_job))
+        self.assertTrue(entered.wait(2))
+        try:
+            self.assertTrue(all(not button.instate(['disabled']) for button in self.app.action_buttons))
+            self.assertFalse(self.app._submit(lambda: []), 'Clicks must still be serialized')
+        finally:
+            release.set()
+            self.wait_idle()
+
+    def test_main_gameplay_button_uses_the_project_default_and_allows_relaunch(self):
+        godot = self.base / 'Godot with spaces.exe'
+        godot.touch()
+        running = Mock(pid=1234)
+        running.poll.return_value = None
+        self.assertTrue(hasattr(self.app, 'gameplay_button'), 'Missing main gameplay shortcut')
+        with patch.dict(os.environ, {'GODOT_BIN': str(godot)}), patch('checkpoint_manager.desktop.Popen', return_value=running) as launch:
+            self.app.gameplay_button.invoke()
+            self.app.gameplay_button.invoke()
+            launch.assert_called_once()
+            command = launch.call_args.args[0]
+            self.assertEqual(Path(command[0]), godot)
+            self.assertTrue((Path(command[command.index('--path') + 1]) / 'project.godot').is_file())
+            self.assertFalse(any(arg.startswith('res://') for arg in command))
+            self.assertNotIn('--editor', command)
+            self.assertNotIn('--headless', command)
+            self.assertNotIn('--audio-driver', command)
+            running.poll.return_value = 0
+            self.app.gameplay_button.invoke()
+            self.assertEqual(launch.call_count, 2)
+
+    def test_mechanic_lab_launches_its_scene_even_with_gameplay_running(self):
+        godot = self.base / 'Godot with spaces.exe'
+        godot.touch()
+        gameplay = Mock(pid=1234)
+        lab = Mock(pid=2345)
+        gameplay.poll.return_value = lab.poll.return_value = None
+        with patch.dict(os.environ, {'GODOT_BIN': str(godot)}), patch(
+            'checkpoint_manager.desktop.Popen', side_effect=[gameplay, lab]
+        ) as launch:
+            self.app.gameplay_button.invoke()
+            self.assertTrue(hasattr(self.app, 'mechanic_lab_button'), 'Missing MechanicLab shortcut')
+            self.app.mechanic_lab_button.invoke()
+            self.app.mechanic_lab_button.invoke()
+            self.assertEqual(launch.call_count, 2)
+            command = launch.call_args.args[0]
+            self.assertEqual(command[-1], 'res://scenes/dev/MechanicLab.tscn')
+            self.assertNotIn('--headless', command)
+            self.assertNotIn('--audio-driver', command)
+
+    def test_blender_view_buttons_open_the_requested_views(self):
+        def open_view(key):
+            return {'animation': 1111, 'sabre': 2222, 'showcase': 3333, 'actions_stuff': 4444, 'grass': 5555}[key]
+        with patch.object(self.app.view_launcher, 'open', side_effect=open_view):
+            self.app.view_buttons['animation'].invoke()
+            self.app.view_buttons['sabre'].invoke()
+            self.app.view_buttons['showcase'].invoke()
+            self.app.view_buttons['actions_stuff'].invoke()
+            self.app.view_buttons['grass'].invoke()
+        log = self.app.log_widget.get('1.0', 'end')
+        self.assertIn('Animation MD2 (PID 1111)', log)
+        self.assertIn('Valorie + Sabre (PID 2222)', log)
+        self.assertIn('Animation Showcase (PID 3333)', log)
+        self.assertIn('Actions & Stuff (PID 4444)', log)
+        self.assertIn('Cỏ MD2 (PID 5555)', log)
+
+    def test_copy_godot_buttons_use_configured_scenes_without_launching(self):
+        project = Path(__file__).resolve().parents[2] / 'game_mobile_3d'
+        expected = {
+            'godot': project / 'scenes/WorldMap.tscn',
+            'mechanic-lab': project / 'scenes/dev/MechanicLab.tscn',
+        }
+        with patch.object(self.root, 'clipboard_clear'), patch.object(
+            self.root, 'clipboard_append'
+        ) as clipboard, patch('checkpoint_manager.desktop.Popen') as launch:
+            for key, path in expected.items():
+                self.app.godot_copy_buttons[key].invoke()
+                clipboard.assert_called_with(str(path))
+            launch.assert_not_called()
+        with patch.object(self.root, 'clipboard_append') as clipboard, patch.object(
+            self.app.notifications, 'show'
+        ) as notice:
+            self.app.copy_godot_scene_path('mechanic-lab', browser=True)
+            clipboard.assert_not_called()
+            notice.assert_called_once_with('Đường dẫn Godot', str(expected['mechanic-lab']), kind='copy')
+
+    def test_copy_path_buttons_copy_each_blend_path_without_opening_blender(self):
+        clipboard = {'text': ''}
+        expected = {
+            'animation': Path.home() / 'Desktop/MD2 Research/blender/MD2_Animation_Library_BrowserFixed.blend',
+            'sabre': Path.home() / 'Desktop/MD2 Research/blender/prototype_sabre/MD2_Valorie_Sabre_Source_Showcase.blend',
+            'grass': Path.home() / 'Desktop/MD2 Research/graphics_vfx/depth/environment/MD2_Environment_Depth_Reference.blend',
+            'showcase': Path(__file__).resolve().parents[2] / 'blender/animation/showcase/Animation_Showcase.blend',
+            'actions_stuff': Path(__file__).resolve().parents[2].parent / 'ACT-Research/blender/Actions_Stuff_Animation_Library.blend',
+        }
+        def append(text):
+            clipboard['text'] += text
+        # Do not overwrite the user's actual Windows clipboard during tests.
+        with patch.object(self.root, 'clipboard_clear', side_effect=lambda: clipboard.update(text='')):
+            with patch.object(self.root, 'clipboard_append', side_effect=append):
+                with patch.object(self.app.view_launcher, 'open', side_effect=AssertionError('Copy must not launch Blender')):
+                    for key, path in expected.items():
+                        self.app.view_copy_buttons[key].invoke()
+                        self.assertEqual(clipboard['text'], str(path))
+
+    def test_close_while_busy_cannot_be_resumed(self):
+        self.app.resume_all()
+        for config in self.configs:
+            (config.path / 'work.txt').write_text('new work')
+        entered, release = threading.Event(), threading.Event()
+        original = self.app.repositories[0].checkpoint
+        def slow_checkpoint(*args, **kwargs):
+            entered.set()
+            release.wait(10)
+            return original(*args, **kwargs)
+        with patch.object(self.app.repositories[0], 'checkpoint', side_effect=slow_checkpoint):
+            self.now = 10
+            self.app.tick()
+            self.assertTrue(entered.wait(5))
+            self.app.close()
+            self.app.resume_all()
+            self.app.auto_vars[1].set(True)
+            self.app.toggle_auto(1)
+            release.set()
+            self.wait_idle()
+        self.assertTrue(self.app.closed)
+        self.assertEqual(self.count(0), 2)
+        self.assertEqual(self.count(1), 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

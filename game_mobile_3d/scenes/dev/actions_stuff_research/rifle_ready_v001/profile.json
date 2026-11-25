@@ -1,0 +1,150 @@
+{
+	"bones": [
+		"Root",
+		"Hips",
+		"Spine",
+		"Chest",
+		"Neck",
+		"Head",
+		"Arm.L",
+		"ForeArm.L",
+		"Arm.R",
+		"ForeArm.R",
+		"WeaponCarrier",
+		"Leg.L",
+		"Leg.R"
+	],
+	"carrier_in_right_arm": [
+		[
+			-1.00000011920929,
+			0.00000014901161193,
+			-0.00000008195638656,
+			-0.0000000896397978
+		],
+		[
+			0.00000017881393432,
+			1.0,
+			0.00000034272670745,
+			0.539200127124786
+		],
+		[
+			-0.00000005215406417,
+			0.00000035762786865,
+			-1.0,
+			0.0163896139711142
+		],
+		[
+			0.0,
+			0.0,
+			0.0,
+			1.0
+		]
+	],
+	"clips": {
+		"Idle": {
+			"action": "Rifle_Ready_Idle_ActionsStyle_v004",
+			"action_sha256": "88b1ce9fe830f3377a58b8bf1cf04f1f602372f287b559aae8ee28e576d8409b",
+			"duration": 10.8,
+			"loop": true,
+			"phase_origin": 0.0,
+			"phase_rate": 0.0,
+			"row_floats": 134.0,
+			"samples": 2593.0,
+			"source": "blender/animation/reviews/player_animation_library_v1/rifle_ready_idle_actionsstyle_v004/rifle_ready_idle_actionsstyle_v004.blend",
+			"source_sha256": "b1990be707b1928c027d2b4172c13812b4fb217385969e4fedf1f5823a163d5b"
+		},
+		"Run": {
+			"action": "Rifle_Ready_Run_ActionsStyle_v002",
+			"action_sha256": "433d33c3b73c9f5aedd0420b2ab27123521270d22373c83fedae464717d9e76b",
+			"duration": 90.0,
+			"loop": true,
+			"phase_origin": 0.962871843296135,
+			"phase_rate": 1.6,
+			"row_floats": 134.0,
+			"samples": 24193.0,
+			"source": "blender/animation/reviews/player_animation_library_v1/rifle_ready_locomotion_sway_v002/walk_matched_shoulders/run_walk_matched_shoulders.blend",
+			"source_sha256": "8a0d6e6a71811378582d9ce9b2d806320831ac1193a161f789283a2e814ac735"
+		},
+		"Walk": {
+			"action": "Rifle_Ready_Walk_ActionsStyle_v0012",
+			"action_sha256": "e5592898f9ddb8c4b1f010107c288b19cf6c64131bfef88631f6e7a127c71bb6",
+			"duration": 7.2,
+			"loop": true,
+			"phase_origin": 0.939743627575226,
+			"phase_rate": 1.25,
+			"row_floats": 134.0,
+			"samples": 1891.0,
+			"source": "blender/animation/reviews/player_animation_library_v1/rifle_ready_locomotion_sway_v002/rifle_ready_locomotion_sway_v002.blend",
+			"source_sha256": "f554501f3ad0a839bf7068bcbd09f26b80f2dc19813488bdb7bf214784b5693e"
+		}
+	},
+	"forearm_left_rest": [
+		[
+			1.0,
+			0.0,
+			-0.00000000000001421,
+			0.0
+		],
+		[
+			0.0,
+			0.999999940395355,
+			0.0,
+			0.337499976158142
+		],
+		[
+			0.00000000000001421,
+			0.0,
+			1.0,
+			0.0
+		],
+		[
+			0.0,
+			0.0,
+			0.0,
+			1.0
+		]
+	],
+	"palm_forearm_local": [
+		0.0,
+		0.263249933719635,
+		0.0
+	],
+	"production_eligible": false,
+	"research_only": true,
+	"rifle_asset": "res://assets/weapons/rifle_stylized_v2_test/Rifle_Stylized_V2.glb",
+	"schema": 1.0,
+	"shoulder_left_chest_local": [
+		0.337499976158142,
+		0.28124988079071,
+		0.0
+	],
+	"shoulder_outset_m": 0.004,
+	"source_pack_sha256": "9d23264d8fde67a4611f73ecbe044ae1c5cbb4759994a5bef670f7b3fb779e5d",
+	"weapon_mount": [
+		[
+			1.0,
+			0.00000002235174001,
+			-0.00000002980232238,
+			0.00000002165324985
+		],
+		[
+			-0.00000002980232238,
+			-0.00000003626080768,
+			-1.0,
+			0.00000003003515303
+		],
+		[
+			0.00000000745058059,
+			1.0,
+			-0.00000005116196888,
+			0.00000005384208634
+		],
+		[
+			0.0,
+			0.0,
+			0.0,
+			1.0
+		]
+	],
+	"weapon_source_sha256": "0d8c2d0fb05e8be82d5c2a3485eb3cd1a40acdc70c1e656ed2f4322e17bad03f"
+}

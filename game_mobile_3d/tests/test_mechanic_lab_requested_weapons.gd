@@ -1,0 +1,2119 @@
+extends SceneTree
+
+const CrossPollinator := preload("res://scripts/mechanic_lab_cross_pollinator.gd")
+const WALK_SOURCES := [
+	"Player_Master_Walk", "Player_Master_Walk", "Player_2H_Medium_Walk",
+	"Player_Crossbow_Walk", "Player_Master_Walk",
+]
+const NEW_WEAPON_NAMES := ["Meat Cleaver", "Bow", "Gauntlets", "Pickaxe", "Shovel", "Axe"]
+
+var failures := 0
+var contacts: Array[String] = []
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(condition: bool, message: String) -> void:
+	if not condition:
+		failures += 1
+		printerr("FAIL ", message)
+
+func ticks(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+func attack(pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_E
+	event.pressed = pressed
+	root.push_input(event, true)
+
+func tap_attack() -> void:
+	attack(true)
+	await ticks(2)
+	attack(false)
+
+func equip(menu: OptionButton, index: int) -> void:
+	menu.select(index)
+	menu.item_selected.emit(index)
+
+func check_new_weapons(lab: Node3D, menu: OptionButton, target: Node3D) -> void:
+	var weapon_mesh := lab._weapon_mesh as MeshInstance3D
+	for sample: Array in [[5, 13, "NativeCleaverAttack1", 20, 0.0], [7, 9, "NativeGauntletAttack1", 22, 1.25],
+			[8, 16, "NativePickaxeAttack1", 28, 1.5], [9, 15, "NativeShovelAttack1", 30, 0.25],
+			[10, 14, "NativeAxeAttack1", 21, 1.6]]:
+		var index: int = sample[0]
+		equip(menu, index)
+		await ticks(10)
+		var label := menu.get_item_text(index)
+		var visible: bool = weapon_mesh.visible if index != 7 else lab._basic_gauntlet_mounts.size() == 2
+		check(menu.selected == index and visible, "%s equips its MD2 mesh" % label)
+		if menu.selected != index:
+			continue
+		if index != 7:
+			check(weapon_mesh.get_active_material(0) == weapon_mesh.mesh.surface_get_material(0),
+				"%s renders its own texture on the shared socket" % label)
+		if index == 7:
+			check(lab._basic_gauntlet_mounts.all(func(mount): return mount.visible and mount.mesh.get_surface_count() == 1),
+				"Both fists wear the regular Gauntlets model")
+		if index == 9:
+			check(lab.player.clips.Walk.source_name == "Player_Shovel_Walk", "Shovel uses the native walking clip")
+		target.health = 100
+		target.global_position = lab.player.global_position + Vector3(0.0, 0.0, 1.6)
+		await tap_attack()
+		await ticks(100)
+		check(target.health == 100 - sample[1] and contacts.has(sample[2]),
+			"%s makes one grounded contact with its own source damage" % label)
+		lab.reset_player()
+		await ticks(12)
+		var player = lab.player
+		target.health = 100
+		target.global_position = player.global_position + Vector3(0.0, 0.0, float(sample[4]) + 0.8)
+		check(player.drop_for_lab(3.0), "%s can enter the air attack fixture" % label)
+		await ticks(5)
+		await tap_attack()
+		check(target.health == 100, "%s waits for the landing before applying damage" % label)
+		await ticks(115)
+		check(target.health == 100 - sample[3], "%s applies its source jump-attack damage on landing (%d HP)" % [label, target.health])
+	equip(menu, 6)
+	await ticks(10)
+	check(menu.selected == 6 and is_instance_valid(lab._bow) and lab._bow_mount.visible, "Bow equips its MD2 model")
+	if menu.selected == 6:
+		var bow = lab._bow
+		var mounted := lab._bow_mount as MeshInstance3D
+		var arrow_offset: Vector3 = bow.ARROW_OFFSET
+		var relaxed := mounted.mesh
+		var charge_cue := bow.get_node_or_null("BowChargeCue") as MeshInstance3D
+		check(charge_cue != null and not charge_cue.visible, "Idle Bow hides the full-draw cue")
+		target.global_position = lab.player.global_position + Vector3(0.0, 0.0, 4.0)
+		target.health = 100
+		attack(true)
+		await ticks(12)
+		check(charge_cue != null and not charge_cue.visible, "Partial draw does not show the full-draw cue")
+		await ticks(30)
+		check(charge_cue != null and charge_cue.visible, "Full draw shows a cue before ammunition is spent")
+		if charge_cue != null:
+			var presenter = lab.player.render_presenter
+			var pose: Transform3D = presenter.display_meshes[presenter.meshes.find(mounted)]
+			var nose := pose * arrow_offset
+			check(charge_cue.global_position.distance_to(nose) < 0.002,
+				"The ready cue follows the interpolated Bow muzzle")
+		check(bow.ammo == 15 and target.health == 100 and mounted.mesh != relaxed,
+			"Holding Bow draws its mesh and spends no ammo")
+		var launch_errors: Array[float] = []
+		var launch_visibility: Array[bool] = []
+		var record_launch := func(projectile: Node3D, _charged: bool) -> void:
+			var muzzle := mounted.to_global(arrow_offset)
+			launch_errors.append(projectile.global_position.distance_to(muzzle))
+			launch_visibility.append(projectile.visible and projectile.layers != 0)
+		bow.bolt_launched.connect(record_launch)
+		var draw_display_time: float = lab.player.render_presenter.display_clock
+		attack(false)
+		check(lab.player.bow_charge_cue_age(draw_display_time) >= 0.0,
+			"Letting go of E keeps the cue on the last displayed draw pose")
+		await ticks(5)
+		bow.bolt_launched.disconnect(record_launch)
+		check(charge_cue != null and not charge_cue.visible, "Releasing Bow removes the full-draw cue")
+		check(launch_errors.size() == 1 and launch_errors[0] < 0.002,
+			"Bow launches from the same bow-local spot as the ready cue")
+		check(launch_visibility == [false] and bow._trails.size() == 1 and not bow._trails[0].launch_pending,
+			"Bow reveals the arrow after the displayed draw reaches release")
+		check(bow._trails.size() == 1 and bow._trails[0].get("charged", false),
+			"Release through normal input marks a fully drawn Bow trail as charged")
+		await ticks(17)
+		check(bow.ammo == 14 and target.health == 46 and mounted.mesh == relaxed,
+			"Releasing a fully drawn Bow fires one charged arrow for 54 damage")
+		await ticks(12)
+		await tap_attack()
+		await ticks(7)
+		check(bow._trails.size() == 1 and not bow._trails[0].get("charged", true),
+			"A short tap keeps the normal visual trail")
+		await ticks(21)
+		check(bow.ammo == 13 and target.health == 28, "A short Bow tap fires one regular arrow for 18 damage")
+		await ticks(12)
+		attack(true)
+		await ticks(34)
+		check(charge_cue != null and charge_cue.visible, "A second full draw renews the ready cue")
+		lab.reset_player()
+		attack(false)
+		await ticks(25)
+		check(charge_cue != null and not charge_cue.visible, "Retry clears the full-draw cue")
+		check(bow.ammo == 15 and target.health == 28, "Reset cancels a draw before it fires")
+		await check_bow_wall_impact_frame(lab, bow)
+	target.health = 100
+	target.position = Vector3(0.0, 0.0, 5.0)
+
+func check_projectile_shader_preparation(lab: Node3D) -> void:
+	lab.set_process(false)
+	await ticks(4)
+	var actor: CharacterBody3D = lab.get("player")
+	check(lab.get("_next_projectile_shader") == 0, "Ranged shader preparation starts on idle frames")
+	actor.set("combat_requested", true)
+	lab._process(0.0)
+	check(lab.get("_next_projectile_shader") == 0, "Shader preparation yields to combat input")
+	actor.set("combat_requested", false)
+	lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec() - 1000000)
+	lab._process(0.0)
+	check(lab.get("_next_projectile_shader") == 0, "Shader preparation yields after a slow frame")
+
+	var shaders: Array[int] = []
+	var clips: Array[int] = []
+	for i in 11:
+		lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
+		lab._process(0.0)
+		shaders.append(lab.get("_next_projectile_shader"))
+		var staged: Variant = actor.get("_prepared_crossbow_clips")
+		clips.append(staged.size() if staged is Dictionary else -1)
+	check(shaders == [1, 2, 3, 4, 4, 4, 4, 4, 4, 4, 4],
+		"The Lab prepares one ranged shader per idle update, including the embedded surface mask")
+	check(clips == [0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 6],
+		"After the shaders, the Lab stages one verified Crossbow gait scene per idle update")
+	check(not actor.get("animation_player").has_animation_library(CrossPollinator.LOCOMOTION_LIBRARY)
+		and lab.get("_bow") == null and lab.get("_crossbow") == null and lab.get("_equipped_weapon") == 0,
+		"Preparation leaves the live rig and equipped weapon untouched")
+	lab.set_process(true)
+
+func run() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await check_projectile_shader_preparation(lab)
+	await ticks(12)
+	var menu := lab.get_node("HUD/Weapon") as OptionButton
+	var original_air: Dictionary = lab.player.clips.AirAttack
+	check(not menu.disabled and menu.item_count == 11, "All eleven weapons appear in the live selector")
+	if menu.item_count != 11:
+		quit(1)
+		return
+	check(menu.get_item_text(3) == "The Cross Pollinator", "The Cross Pollinator is named correctly")
+	check(menu.get_item_text(4) == "Prime Enchanter's Gauntlets", "Prime Enchanter's Gauntlets are named correctly")
+	for i in NEW_WEAPON_NAMES.size():
+		check(menu.get_item_text(5 + i) == NEW_WEAPON_NAMES[i] and menu.get_item_icon(5 + i) != null,
+			"%s has its own selector entry and MD2 icon" % NEW_WEAPON_NAMES[i])
+	var staged: Variant = lab.player.get("_prepared_crossbow_clips")
+	var detached: Array = staged.values() if staged is Dictionary else []
+	await check_weapon_movement(lab, menu)
+	check(detached.size() == 6 and detached.all(func(scene): return not is_instance_valid(scene))
+		and lab.player.get("_prepared_crossbow_clips") is Dictionary
+		and lab.player.get("_prepared_crossbow_clips").is_empty(),
+		"Equipping Crossbow consumes and frees every detached gait scene")
+	await check_weapon_idle(lab, menu)
+	await check_shovel_run(lab, menu)
+	await check_basic_gauntlets_run(lab, menu)
+	await check_bow_movement(lab, menu)
+	await check_crossbow_settle(lab, menu)
+	check_crossbow_equip_audio(lab, menu)
+	await check_melee_equip_audio(lab, menu)
+	var group := lab.get_node("Zombies")
+	group.sabre_contact.connect(func(_p, _d, clip, _i, _s, _k): contacts.append(clip))
+	lab.get_node("HUD/SpawnZombie").pressed.emit()
+	if group.get_child_count() != 1:
+		check(false, "Verified zombie loads")
+		quit(1)
+		return
+	var target = group.get_child(0)
+	target.set_physics_process(false)
+	target.health = 100
+	target.position = Vector3(0.0, 0.0, 5.0)
+	await check_new_weapons(lab, menu, target)
+	contacts.clear()
+
+	equip(menu, 3)
+	var ammo := lab.get_node("HUD/CrossbowAmmo") as Label
+	var sound := lab.get_node("HUD/CombatAudioToggle") as CheckButton
+	sound.button_pressed = true
+	var combat_audio = lab.get_node("CombatAudio")
+	var fire_samples: Array = combat_audio._groups.get(&"crossbow_fire", [])
+	var embedded := lab._crossbow.get_node_or_null("EmbeddedArrows") as MultiMeshInstance3D
+	var sparks := lab._crossbow.get_node_or_null("ArrowImpactSparks") as MultiMeshInstance3D
+	check(sparks != null, "Polaris loads its two source impact emitters")
+	var impacts: Array[int] = []
+	var target_burst_sizes: Array[int] = []
+	lab._crossbow.bolt_impact.connect(func(_hit: Dictionary, _direction: Vector3, _serial: int) -> void:
+		impacts.append(_serial))
+	lab._crossbow.target_impact_presented.connect(func(_hit: Dictionary, _direction: Vector3, _serial: int) -> void:
+		target_burst_sizes.append(sparks._active_count if sparks != null else 0))
+	var muzzle_errors: Array[float] = []
+	var visible_at_launch: Array[bool] = []
+	lab._crossbow.bolt_launched.connect(func(projectile: Node3D, _charged: bool) -> void:
+		visible_at_launch.append(projectile.visible and projectile.layers != 0)
+		muzzle_errors.append(projectile.global_position.distance_to(lab._crossbow_mount.to_global(CrossPollinator.MUZZLE))))
+	check(fire_samples.size() == 3, "Enabling audio prepares every verified crossbow firing sample")
+	check(menu.selected == 3 and ammo.visible and ammo.text.contains("25 / 25"), "Crossbow equips with full ammo")
+	attack(true)
+	await ticks(2)
+	attack(false)
+	await ticks(3)
+	var flight_samples: Array = combat_audio._groups.get(&"crossbow_flight", [])
+	check(flight_samples.size() == 4, "Launching the bolt prepares all verified flight samples")
+	var flight_voices: Array = combat_audio._voices.filter(func(voice): return voice.stream in flight_samples)
+	var active_bolts: Array = lab._crossbow._bolts
+	var bolt := active_bolts[0].node as MeshInstance3D if not active_bolts.is_empty() else null
+	check(flight_voices.size() == 1 and bolt != null and
+		flight_voices[0].global_position.distance_to(bolt.global_position) < 0.01,
+		"One spatial flight voice follows the moving bolt")
+	check(bolt != null and bolt.scale.is_equal_approx(Vector3.ONE * 0.7),
+		"The displayed arrow uses the scale of the live Polaris mesh")
+	check(visible_at_launch == [false] and bolt != null and bolt.visible and bolt.layers != 0,
+		"The fired bolt starts hidden until the displayed animation reaches its release pose")
+	await ticks(21)
+	check(muzzle_errors.size() == 1 and muzzle_errors[0] < 0.0001, "A bolt launches from the fitted muzzle")
+	check(not flight_voices.any(func(voice): return voice.playing), "Flight audio stops after the bolt hits")
+	check(target.health == 92 and contacts.size() == 1, "A tap shoots one 8-damage bolt at a ranged target")
+	check(impacts.size() == 1 and target_burst_sizes.size() == 1 and target_burst_sizes[0] in [8, 9, 10],
+		"A living hit spawns a single pair of Polaris spark bursts")
+	check(lab._contact_sparks == null or lab._contact_sparks._streaks.visible_instance_count == 0,
+		"Polaris does not double up with the generic melee sparks")
+	check(embedded != null and embedded.multimesh.visible_instance_count == 0,
+		"A living hit does not leave a terrain prop")
+	check(combat_audio._groups.get(&"crossbow_hit", []).size() == 3,
+		"The first contact prepares all verified crossbow impact samples")
+	check(combat_audio._next_choice.get(&"crossbow_hit", 0) == 1, "A living hit plays exactly one arrow impact")
+	check(ammo.text.contains("24 / 25"), "One projectile consumes one arrow")
+	await ticks(115)
+	check(ammo.text.contains("25 / 25"), "Ammo refills")
+
+	var barrier := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.0, 2.6, 0.15)
+	collider.shape = box
+	barrier.add_child(collider)
+	barrier.position = Vector3(0.0, 1.3, 2.5)
+	lab.add_child(barrier)
+	await ticks(2)
+	attack(true)
+	await ticks(2)
+	attack(false)
+	await ticks(10)
+	check(embedded != null and embedded.multimesh.visible_instance_count == 1,
+		"A travelling arrow leaves one embedded prop when it hits a wall")
+	check(impacts.size() == 2 and sparks != null and sparks.multimesh.visible_instance_count in [8, 9, 10],
+		"A wall hit presents the same two source emitters")
+	if embedded != null and DisplayServer.get_name() != "headless":
+		var first_pose := embedded.multimesh.get_instance_transform(0)
+		await ticks(5)
+		var second_pose := embedded.multimesh.get_instance_transform(0)
+		check(first_pose.basis.get_scale().is_equal_approx(Vector3.ONE * 0.6)
+			and absf(first_pose.origin.z - 2.365) < 0.06,
+			"The wall prop uses the source mesh scale and impact offset")
+		var shaft_pivot := Vector3.RIGHT * CrossPollinator.EMBEDDED_OFFSET / CrossPollinator.EMBEDDED_SCALE
+		check(first_pose.basis != second_pose.basis
+			and (first_pose * shaft_pivot).is_equal_approx(second_pose * shaft_pivot),
+			"The embedded arrow rotates around a fixed contact")
+	# Count the one-second prop display from its first visible sample, which
+	# may be later than the collision tick when one draw contains many ticks.
+	if not lab._crossbow._embedded_arrows.is_empty():
+		var age: float = lab._crossbow._embedded_arrows[0].age
+		var remaining := CrossPollinator.EMBEDDED_WOBBLE_SECONDS - age
+		await ticks(ceili(remaining * Engine.physics_ticks_per_second) + 1)
+	check(embedded != null and embedded.multimesh.visible_instance_count == 0,
+		"The embedded arrow expires at the end of the short Lab display window")
+	check(sparks != null and sparks.multimesh.visible_instance_count == 0,
+		"Both impact emitters finish within the source lifetime")
+	check(target.health == 92 and contacts.size() == 1, "A wall blocks the bolt from hitting the zombie")
+	check(combat_audio._next_choice.get(&"crossbow_hit", 0) == 2, "A wall hit plays the next arrow impact")
+	check(combat_audio._next_choice.get(&"crossbow_fire", 0) == 2, "Two shots use two different firing samples")
+	barrier.position.z = 0.50
+	await ticks(2)
+	var firing_choices_at_impact: Array[int] = []
+	var flight_counts_at_impact: Array[int] = []
+	var record_impact := func(_hit: Dictionary, _direction: Vector3, _serial: int) -> void:
+		firing_choices_at_impact.append(combat_audio._next_choice.get(&"crossbow_fire", 0))
+		flight_counts_at_impact.append(combat_audio._flight_targets.size())
+	lab._crossbow.bolt_impact.connect(record_impact)
+	attack(true)
+	await ticks(2)
+	attack(false)
+	await ticks(36)
+	check(target.health == 92 and muzzle_errors.size() == 2 and ammo.text.contains("23 / 25"),
+		"A wall inside muzzle reach stops the bolt and still spends the shot")
+	check(firing_choices_at_impact == [0] and flight_counts_at_impact == [0],
+		"A muzzle obstruction plays the third firing cue before impact and starts no flight cue")
+	check(embedded != null and embedded.multimesh.visible_instance_count == 0,
+		"A muzzle clearance block does not leave an embedded arrow")
+	barrier.position.z = 2.5
+	await ticks(2)
+	attack(true)
+	await ticks(2)
+	attack(false)
+	await ticks(36)
+	check(firing_choices_at_impact == [0, 1] and flight_counts_at_impact == [0, 0],
+		"A travelling bolt stops its flight cue before the impact callback")
+	lab._crossbow.bolt_impact.disconnect(record_impact)
+	sound.button_pressed = false
+	barrier.queue_free()
+	check(embedded != null and embedded.multimesh.visible_instance_count == 1,
+		"A second wall hit leaves a prop for the reset check")
+	lab.reset_player()
+	check(embedded != null and embedded.multimesh.visible_instance_count == 0,
+		"Reset clears an embedded arrow immediately")
+	await check_crossbow_collision_radius(lab)
+	await check_crossbow_trail(lab)
+	await check_crossbow_impact_burst(lab, sparks)
+	await check_projectile_birth_frame(lab)
+	await check_projectile_surface_bounds(lab)
+	if DisplayServer.get_name() != "headless":
+		await check_projectile_spark_wall_fragments(lab)
+		await check_projectile_sparks_at_adjacent_cover(lab)
+	await check_projectile_contact_anchor(lab)
+	await check_living_projectile_anchor(lab)
+	await check_embedded_surface_batch(lab)
+	await check_bow_impact_charge_tint(lab)
+	await ticks(12)
+	target.position = Vector3(2.5, 0.0, 3.0)
+	lab.player._q = true
+	attack(true)
+	await ticks(2)
+	attack(false)
+	lab.player._q = false
+	await ticks(66)
+	check(target.health == 92, "Manual facing does not redirect the bolt to an off-axis zombie")
+
+	lab.reset_player()
+	await ticks(12)
+	target.position = Vector3(0.0, 0.0, 4.0)
+	lab.get_node("HUD/DropMedium").pressed.emit()
+	await ticks(5)
+	attack(true)
+	await ticks(2)
+	attack(false)
+	await ticks(4)
+	check(ammo.text.contains("24 / 25"), "Crossbow can fire during a fall")
+	await ticks(90)
+	check(target.health == 84, "A bolt fired above the melee height limit can hit a zombie on the ground")
+
+	lab.reset_player()
+	await ticks(12)
+	attack(true)
+	await ticks(3)
+	Input.action_press("jump")
+	await ticks(10)
+	Input.action_release("jump")
+	attack(false)
+	check(not lab.player.is_on_floor() and lab._crossbow.ammo < 24,
+		"Holding fire continues after an accepted jump")
+
+	lab.reset_player()
+	await ticks(12)
+	target.position = Vector3(12.0, 0.0, 5.0)
+	attack(true)
+	await ticks(250)
+	check(ammo.text.contains("0 / 25"), "Holding fire consumes the full magazine")
+	check(lab._crossbow._bolts.size() <= 25, "An empty magazine cannot emit extra bolts")
+	attack(false)
+	await ticks(120)
+	check(not ammo.text.contains("0 / 25"), "An empty magazine can recharge")
+
+	equip(menu, 4)
+	check(menu.selected == 4 and not ammo.visible, "Gauntlets equip and hide the ranged ammo")
+	var punch_hits: Array = combat_audio._groups.get(&"gauntlet_hit", [])
+	check(punch_hits.size() == 3 and punch_hits[0] != punch_hits[1] and punch_hits[1] != punch_hits[2],
+		"All three distinct MD2 gauntlet hitmarker variants load")
+	for i in 3:
+		var group_name := StringName("gauntlet_swing_%d" % i)
+		var samples: Array = combat_audio._groups.get(group_name, [])
+		check(samples.size() == [3, 4, 3][i], "Each gauntlet strike loads its own MD2 sample variants")
+		check(combat_audio._next_stream(group_name) != combat_audio._next_stream(group_name),
+			"Repeated strikes rotate through different samples")
+	check(combat_audio._groups.get(&"gauntlet_jump", []).size() == 3, "The gauntlet dive starts with the source jump variants")
+	target.position = Vector3(0.0, 0.0, 1.65)
+	target.health = 100
+	contacts.clear()
+	sound.button_pressed = true
+	var hit_choices: Array[int] = []
+	var record_punch := func(_p, _d, clip: String, _i, _s, _k) -> void:
+		if clip.begins_with("NativeGauntlet"):
+			hit_choices.append(combat_audio._next_choice.get(&"gauntlet_hit", -1))
+	group.sabre_contact.connect(record_punch)
+	attack(true)
+	await ticks(68)
+	attack(false)
+	await ticks(100)
+	check(contacts.size() >= 3 and contacts.slice(0, 3) == [
+		"NativeGauntletAttack1", "NativeGauntletAttack2", "NativeGauntletAttack3",
+	], "Held input plays all three gauntlet strikes in order")
+	check(target.health <= 65, "Gauntlet combo applies its own 10/11/14 damage")
+	check(hit_choices.slice(0, 3) == [1, 2, 0], "Three consecutive punches cycle through the source hit cues")
+	group.sabre_contact.disconnect(record_punch)
+	var punch_choice_before_slam: int = combat_audio._next_choice.get(&"gauntlet_hit", -1)
+	lab.reset_player()
+	await ticks(12)
+	sound.button_pressed = true
+	var mauler_samples: Array = combat_audio._groups.get(&"mauler_dive", [])
+	check(mauler_samples.size() == 3, "All three verified MD2 Mauler Dive samples load")
+	check(combat_audio._groups.get(&"gauntlet_slam", []).size() == 4, "The four source gauntlet slam samples load")
+	lab.get_node("HUD/DropMedium").pressed.emit()
+	await ticks(65)
+	check(not combat_audio._next_choice.has(&"mauler_dive"), "An ordinary landing does not play Mauler Dive")
+	lab.reset_player()
+	await ticks(12)
+	target.position = Vector3(0.0, 0.0, 1.6)
+	target.health = 100
+	lab.get_node("HUD/DropMedium").pressed.emit()
+	await ticks(5)
+	attack(true)
+	await ticks(2)
+	attack(false)
+	check(not combat_audio._next_choice.has(&"mauler_dive"), "Mauler Dive audio waits for contact")
+	check(not combat_audio._next_choice.has(&"gauntlet_slam"), "The gauntlet impact cue waits for contact")
+	await ticks(95)
+	check(target.health < 100 and contacts.has("AirAttack"), "Gauntlets can hit with their jump slam")
+	check(combat_audio._next_choice.get(&"mauler_dive", 0) == 1, "The first slam plays one Mauler Dive cue")
+	check(combat_audio._next_choice.get(&"gauntlet_slam", 0) == 1 and
+		combat_audio._next_choice.get(&"gauntlet_hit", -1) == punch_choice_before_slam,
+		"A jump hit uses the slam cue without doubling it with a punch hit")
+	check(lab.player.clips.AirAttack.source_name == "Player_Jump_Gauntlet-Attack_Heavy", "The slam uses the source gauntlet pose")
+	target.position = Vector3(12.0, 0.0, 0.0)
+	lab.get_node("HUD/DropMedium").pressed.emit()
+	await ticks(5)
+	attack(true)
+	await ticks(2)
+	attack(false)
+	await ticks(95)
+	check(combat_audio._next_choice.get(&"mauler_dive", 0) == 2, "A missed slam advances to the next sample")
+	check(combat_audio._next_choice.get(&"gauntlet_slam", 0) == 2, "An empty landing still plays the slam impact")
+	sound.button_pressed = false
+	lab.get_node("HUD/DropMedium").pressed.emit()
+	await ticks(5)
+	attack(true)
+	await ticks(2)
+	attack(false)
+	await ticks(95)
+	check(combat_audio._next_choice.get(&"mauler_dive", 0) == 2, "The combat mute suppresses Mauler Dive")
+	check(combat_audio._next_choice.get(&"gauntlet_slam", 0) == 2, "The combat mute suppresses the slam impact")
+	equip(menu, 0)
+	check(menu.selected == 0 and lab.player.clips.AirAttack == original_air,
+		"Switching back restores the original Sabre")
+	await check_crossbow_flight_on_switch(lab, menu)
+	await check_bow_flight(lab, menu)
+	await check_flying_projectile_cover(lab)
+	if DisplayServer.get_name() != "headless":
+		await check_presented_terrain_impacts(lab, menu)
+		await check_presented_flight_trails(lab, menu)
+	equip(menu, 10)
+	var tool_mount := lab._weapon_mesh as MeshInstance3D
+	check(menu.selected == 10 and tool_mount.material_override != null,
+		"The teardown fixture has an equipped Axe material")
+	lab.tree_exiting.connect(func():
+		check(is_instance_valid(tool_mount) and tool_mount.material_override == null,
+			"Leaving the Lab detaches the equipped tool material before the mount is freed"))
+	lab.queue_free()
+	# Let the audio server release stopped voices before a fixed-FPS test exits.
+	var audio_end := Time.get_ticks_msec() + 100
+	while Time.get_ticks_msec() < audio_end:
+		await process_frame
+	print("MECHANIC_LAB_REQUESTED_WEAPONS failures=", failures)
+	quit(1 if failures else 0)
+
+func check_flying_projectile_cover(lab: Node3D) -> void:
+	var wall := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.012, 2.2, 1.4)
+	collision.shape = box
+	wall.add_child(collision)
+	var face := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = box.size
+	face.mesh = mesh
+	wall.add_child(face)
+	lab.add_child(wall)
+	var origin := Vector3(15.0, 1.1, 5.0)
+	var step := 1.0 / Engine.physics_ticks_per_second
+	for weapon in [lab._crossbow, lab._bow]:
+		weapon.reset()
+		var bow: bool = weapon == lab._bow
+		var speed: float = 90.0 if bow else CrossPollinator.BOLT_SPEED
+		var hit_point := origin + Vector3.RIGHT * (speed * step * 3.0 + 0.15)
+		wall.position = hit_point + Vector3.RIGHT * box.size.x * 0.5
+		await ticks(2)
+		if bow:
+			weapon.fire_arrow(origin, Vector3.RIGHT, 808, origin, true)
+		else:
+			weapon.fire(origin, Vector3.RIGHT, 807, origin)
+		await ticks(3)
+		check(weapon._bolts.size() == 1 and weapon._embedded_arrows.is_empty(),
+			"A projectile close enough for nose clipping is still in flight")
+		if weapon._bolts.size() != 1:
+			continue
+		var bolt: MeshInstance3D = weapon._bolts[0].node
+		var plane: Variant = bolt.get_instance_shader_parameter(&"flight_receiver_plane")
+		check(bolt.material_override != null and plane is Vector4
+			and Vector3(plane.x, plane.y, plane.z).is_equal_approx(Vector3.LEFT)
+			and absf(plane.w + hit_point.x) < 0.005,
+			"The flying nose is clipped on the same terrain face the bolt approaches")
+		if DisplayServer.get_name() != "headless":
+			paused = true
+			var camera: Camera3D = lab.camera
+			var original_pose := camera.global_transform
+			var original_size := camera.size
+			camera.size = 1.15
+			camera.global_position = hit_point + Vector3(1.35, 0.90, 2.50)
+			camera.look_at(hit_point)
+			var tip := bolt.to_global(Vector3.RIGHT * bolt.mesh.get_aabb().end.x)
+			var screen_tip := Vector2i(camera.unproject_position(tip))
+			var area := Rect2i(screen_tip - Vector2i(16, 16), Vector2i(32, 32))
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			var clipped := root.get_texture().get_image().get_region(area).get_data()
+			bolt.hide()
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			var hidden := root.get_texture().get_image().get_region(area).get_data()
+			check(clipped == hidden, "No piece of the arrow tip is visible through the back of the wall")
+			bolt.show()
+			camera.global_transform = original_pose
+			camera.size = original_size
+			paused = false
+		await ticks(2)
+		check(weapon._bolts.is_empty() and weapon._embedded_arrows.size() == 1,
+			"The next physics step still makes one real terrain impact")
+		weapon.reset()
+	wall.free()
+
+func check_crossbow_impact_burst(lab: Node3D, sparks: MultiMeshInstance3D) -> void:
+	if sparks == null:
+		return
+	var crossbow = lab._crossbow
+	var wall := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(8.0, 2.0, 0.1)
+	collider.shape = box
+	wall.add_child(collider)
+	lab.add_child(wall)
+	wall.position = Vector3(18.0, 1.25, 3.0)
+	await ticks(2)
+	for index in 25:
+		var origin := Vector3(15.0 + index * 0.25, 1.25, 0.0)
+		crossbow.fire(origin, Vector3.BACK, -300 - index, origin)
+	var elapsed := 0.0
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	for i in 8:
+		await physics_frame
+		elapsed += delta
+		if crossbow._bolts.is_empty():
+			break
+	check(crossbow._bolts.is_empty() and sparks.multimesh.visible_instance_count in range(200, 251),
+		"One batch can draw both emitters for all 25 simultaneous arrow impacts")
+	check(crossbow._embedded.visible_instance_count == crossbow.EMBEDDED_CAPACITY,
+		"The first frame after mass impact draws all 24 retained wall props")
+	var contact_distance := wall.position.z - box.size.z * 0.5 - CrossPollinator.BOLT_RADIUS
+	var expected_age := elapsed - contact_distance / CrossPollinator.BOLT_SPEED
+	var particles: Array = sparks._particles.filter(func(spark): return spark.age < spark.lifetime)
+	check(not particles.is_empty() and expected_age > 0.0 and expected_age < delta * 0.5
+		and particles.all(func(spark): return absf(spark.age - expected_age) < 0.0003)
+		and crossbow._trails.size() == 25
+		and crossbow._trails.all(func(trail): return trail.stopped and absf(trail.tail_age - expected_age) < 0.0003),
+		"A late wall collision gives Polaris sparks and trails the same partial tick")
+	if not particles.is_empty():
+		var spark = particles[0]
+		var before_age: float = spark.age
+		var next_velocity: Vector3 = (spark.velocity + spark.acceleration * delta) / (1.0 + spark.drag * delta)
+		var next_point: Vector3 = spark.point + next_velocity * delta
+		for i in 8:
+			await physics_frame
+			if spark.age > before_age:
+				break
+		check(is_equal_approx(spark.age - before_age, delta) and spark.point.is_equal_approx(next_point),
+			"Existing Polaris sparks use a full source integration step after their first render")
+		print("MECHANIC_LAB_POLARIS_WALL_AGE expected=", expected_age, " actual=", before_age)
+	crossbow.reset()
+	check(sparks.multimesh.visible_instance_count == 0,
+		"Reset clears the whole batch immediately")
+	crossbow.fire(Vector3(18.0, 1.25, 3.4), Vector3.BACK, -399, Vector3(18.0, 1.25, 2.6))
+	await ticks(1)
+	var muzzle_particles: Array = sparks._particles.filter(func(spark): return spark.age < spark.lifetime)
+	check(crossbow._bolts.is_empty() and not muzzle_particles.is_empty()
+		and muzzle_particles.all(func(spark): return is_zero_approx(spark.age)),
+		"An obstructed muzzle presents a new spark burst at birth age")
+	crossbow.reset()
+	var impact_rows := lab.get_node("HUD/ImpactFxPanel/Rows")
+	var quality := impact_rows.get_node("ContactSparkQuality") as OptionButton
+	var opacity := impact_rows.get_node("Opacity/Slider") as HSlider
+	var duration := impact_rows.get_node("Duration/Slider") as HSlider
+	for budget_id in [1, 2]:
+		# IDs are the saved preset values, independent of menu order.
+		var item := quality.get_item_index(budget_id)
+		check(item >= 0, "Projectile impacts offer source budget %d" % budget_id)
+		if item < 0:
+			continue
+		crossbow.reset()
+		quality.select(item)
+		quality.item_selected.emit(item)
+		opacity.value = 0.0
+		duration.value = 200.0
+		for index in 25:
+			var origin := Vector3(15.0 + index * 0.25, 1.25, 0.0)
+			crossbow.fire(origin, Vector3.BACK, -500 - index, origin)
+		for i in 8:
+			await physics_frame
+			if crossbow._bolts.is_empty():
+				break
+		var remaining: Array = sparks._particles.filter(func(spark): return spark.age < spark.lifetime)
+		var forward_count := remaining.filter(func(spark): return spark.drag == 9.0).size()
+		var sphere_count := remaining.size() - forward_count
+		var minimum := 50 if budget_id == 1 else 75
+		check(forward_count > minimum and forward_count < minimum + 25
+			and sphere_count > minimum and sphere_count < minimum + 25,
+			"Each emitter varies its 25 counts within the source-scaled range")
+		check(sparks.multimesh.visible_instance_count == remaining.size() and not sparks.visible,
+			"Zero opacity hides all retained sparks without changing the budget")
+		check(remaining.all(func(spark): return absf(spark.age - expected_age * 0.5) < 0.0003),
+			"Double duration scales even the first partial step of an impact")
+		print("PROJECTILE_SPARK_BUDGET id=", budget_id, " forward=", forward_count, " sphere=", sphere_count)
+	opacity.value = 100.0
+	check(sparks.visible and lab._bow.impact_sparks.visible
+		and is_equal_approx(lab._bow.impact_sparks.spawn_count_scale, 0.8)
+		and lab._bow.impact_sparks.duration_scale == 2.0,
+		"Revealing sparks immediately updates the flying weapon batches together")
+	duration.value = 100.0
+	quality.select(0)
+	quality.item_selected.emit(0)
+	crossbow.reset()
+	wall.queue_free()
+
+func check_bow_wall_impact_frame(lab: Node3D, bow: Node3D) -> void:
+	var wall := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 2.0, 0.1)
+	collision.shape = box
+	wall.add_child(collision)
+	wall.position = Vector3(18.0, 1.25, 3.0)
+	lab.add_child(wall)
+	await ticks(2)
+	var hits: Array[Dictionary] = []
+	var record := func(hit: Dictionary, _direction: Vector3, _serial: int, _strike: Dictionary):
+		hits.append(hit)
+	bow.arrow_impact.connect(record)
+	var origin := Vector3(18.0, 1.25, 0.0)
+	var fired: bool = bow.fire_arrow(origin, Vector3.BACK, -400, origin, true)
+	var elapsed := 0.0
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	for i in 10:
+		await physics_frame
+		elapsed += delta
+		if not hits.is_empty():
+			break
+	check(fired and hits.size() == 1 and hits[0].collider == wall, "A charged Bow arrow hits the wall once")
+	var props_on_contact: int = bow._embedded.visible_instance_count
+	check(props_on_contact == 1 and bow._embedded_arrows.size() == 1
+		and is_zero_approx(bow._embedded_arrows[0].age),
+		"The Bow wall prop appears on impact at the start of its wobble")
+	check_arrow_ribbon_sections(bow, 1, "charged Bow at a close wall", true)
+	var contact_distance := wall.position.z - box.size.z * 0.5 - CrossPollinator.BOLT_RADIUS
+	var expected_age := elapsed - contact_distance / 90.0
+	if bow.impact_sparks != null:
+		var particles: Array = bow.impact_sparks._particles.filter(func(spark): return spark.age < spark.lifetime)
+		check(not particles.is_empty() and expected_age > 0.0 and expected_age < delta * 0.5
+			and particles.all(func(spark): return absf(spark.age - expected_age) < 0.0003),
+			"A charged Bow wall collision uses its own collision time for the sparks")
+		if not particles.is_empty():
+			print("MECHANIC_LAB_BOW_WALL_AGE expected=", expected_age, " actual=", particles[0].age)
+	for i in 8:
+		await physics_frame
+		if not bow._embedded_arrows.is_empty() and bow._embedded_arrows[0].age > 0.0:
+			break
+	if not bow._embedded_arrows.is_empty():
+		check(is_equal_approx(bow._embedded_arrows[0].age, delta),
+			"The Bow wall prop advances by one physics step after its first render")
+	print("MECHANIC_LAB_BOW_WALL_CONTACT hits=", hits.size(), " props_on_contact=", props_on_contact)
+	bow.arrow_impact.disconnect(record)
+	bow.reset()
+	wall.queue_free()
+
+
+func check_projectile_surface_bounds(lab: Node3D) -> void:
+	var wall := StaticBody3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(3.0, 3.0, 0.14)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	wall.position = Vector3(16.0, 1.5, 3.0)
+	wall.rotation.y = deg_to_rad(24.0)
+	lab.add_child(wall)
+	var arena := lab.get_node("Ground") as StaticBody3D
+	await ticks(2)
+	for weapon: Node3D in [lab._crossbow, lab._bow]:
+		if weapon.impact_sparks == null:
+			check(false, "The surface bounds fixture has the verified projectile emitters")
+			continue
+		for surface_slot: int in [-1, 0, 1, 2]:
+			var on_wall := surface_slot == -1
+			if not on_wall:
+				lab._select_floor_surface(surface_slot)
+			weapon.reset()
+			var hits: Array[Dictionary] = []
+			weapon.bolt_impact.connect(func(hit: Dictionary, _direction: Vector3, _serial: int):
+				hits.append(hit), CONNECT_ONE_SHOT)
+			var origin := Vector3(16.0, 1.25, 0.0) if on_wall else Vector3(20.0, 1.7, 0.0)
+			var direction := Vector3.BACK if on_wall else Vector3(0.45, -0.7, 0.4).normalized()
+			if weapon == lab._crossbow:
+				weapon.fire(origin, direction, 1970, origin)
+			else:
+				weapon.fire_arrow(origin, direction, 1971, origin, true)
+			var minimum := INF
+			var appeared := false
+			for i in 40:
+				await physics_frame
+				if hits.is_empty():
+					continue
+				var hit := hits[0]
+				for spark in weapon.impact_sparks._particles:
+					if spark.age >= spark.lifetime:
+						continue
+					appeared = true
+					var signed_distance: float = (spark.point - hit.position).dot(hit.normal)
+					minimum = minf(minimum, signed_distance)
+			check(hits.size() == 1 and hits[0].collider == (wall if on_wall else arena) and appeared,
+				"The projectile fixture records one solid contact and visible sparks")
+			check(minimum >= -0.0001, "All projectile sparks stay outside the impact plane")
+			print("PROJECTILE_SURFACE_BOUNDS bow=", weapon == lab._bow, " surface=", surface_slot, " minimum=", minimum)
+		weapon.reset()
+	lab._select_floor_surface(0)
+	wall.queue_free()
+
+
+func add_spark_fixture_wall(lab: Node3D, position: Vector3, size: Vector3) -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	var collider := CollisionShape3D.new()
+	collider.shape = box
+	wall.add_child(collider)
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var face := MeshInstance3D.new()
+	face.mesh = mesh
+	wall.add_child(face)
+	lab.add_child(wall)
+	wall.global_position = position
+	return wall
+
+func check_projectile_spark_wall_fragments(lab: Node3D) -> void:
+	var camera: Camera3D = lab.camera
+	var saved_transform := camera.global_transform
+	var saved_size := camera.size
+	var processing := lab.is_processing()
+	lab.set_process(false)
+	var size := Vector3(3.0, 2.8, 0.006)
+	var wall := add_spark_fixture_wall(lab, Vector3(20.0, 1.4, 2.5), size)
+	var target := Vector3(20.0, 1.3, 2.5)
+	camera.size = 1.95
+	camera.global_position = target + Vector3(1.7, 0.35, 0.8)
+	camera.look_at(target)
+	await ticks(2)
+	for weapon: Node3D in [lab._crossbow, lab._bow]:
+		weapon.reset()
+		var sparks: MultiMeshInstance3D = weapon.impact_sparks
+		var saved_seed: int = sparks._random.seed
+		var saved_state: int = sparks._random.state
+		sparks._random.seed = 84713
+		var hits: Array[Dictionary] = []
+		var record := func(hit: Dictionary, _direction: Vector3, _serial: int):
+			hits.append(hit)
+		weapon.bolt_impact.connect(record)
+		var origin := Vector3(20.0, 1.3, 1.7)
+		if weapon == lab._crossbow:
+			weapon.fire(origin, Vector3.BACK, 1974, origin)
+		else:
+			weapon.fire_arrow(origin, Vector3.BACK, 1974, origin, true)
+		var crossing := false
+		for i in 35:
+			await RenderingServer.frame_post_draw
+			if hits.size() != 1:
+				continue
+			var point: Vector3 = hits[0].position
+			var normal: Vector3 = hits[0].normal
+			for index in sparks.multimesh.visible_instance_count:
+				var quad := sparks.global_transform * sparks.multimesh.get_instance_transform(index)
+				var extent := (absf(quad.basis.x.dot(normal)) + absf(quad.basis.y.dot(normal))) * 0.5
+				var clearance := (quad.origin - point).dot(normal)
+				crossing = crossing or (clearance > 0.0 and clearance - extent < -size.z)
+			if crossing:
+				break
+		check(crossing and hits[0].collider == wall, "A projectile quad crosses the thin wall before fragment clipping")
+		if crossing:
+			paused = true
+			for i in 4:
+				await RenderingServer.frame_post_draw
+			var shown := root.get_texture().get_image().get_data()
+			sparks.hide()
+			for i in 4:
+				await RenderingServer.frame_post_draw
+			check(root.get_texture().get_image().get_data() == shown, "The far side of the wall shows no spark fragments")
+			sparks.show()
+			paused = false
+		weapon.bolt_impact.disconnect(record)
+		weapon.reset()
+		sparks._random.seed = saved_seed
+		sparks._random.state = saved_state
+	wall.free()
+	camera.global_transform = saved_transform
+	camera.size = saved_size
+	lab.set_process(processing)
+
+func check_projectile_sparks_at_adjacent_cover(lab: Node3D) -> void:
+	var camera: Camera3D = lab.camera
+	var saved_transform := camera.global_transform
+	var saved_size := camera.size
+	var processing := lab.is_processing()
+	lab.set_process(false)
+	var cover_position := Vector3(20.46, 1.4, 2.65)
+	var cover := add_spark_fixture_wall(lab, cover_position, Vector3(0.008, 2.8, 4.2))
+	var group = lab.get_node("Zombies")
+	for weapon: Node3D in [lab._crossbow, lab._bow]:
+		weapon.reset()
+		var receiver: Node3D
+		if weapon == lab._bow:
+			var count: int = group.get_child_count()
+			if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, false):
+				check(false, "The adjacent-cover fixture spawns the Bow target")
+				break
+			receiver = group.get_child(count)
+			receiver.set_physics_process(false)
+			receiver.global_position = Vector3(20.0, 0.0, 3.0)
+			receiver.health = 100
+		else:
+			receiver = add_spark_fixture_wall(lab, Vector3(20.0, 1.4, 3.05), Vector3(4.0, 2.8, 0.10))
+		var sparks: MultiMeshInstance3D = weapon.impact_sparks
+		var saved_seed: int = sparks._random.seed
+		var saved_state: int = sparks._random.state
+		sparks._random.seed = 73240
+		var hits: Array[Dictionary] = []
+		var record := func(hit: Dictionary, _direction: Vector3, _serial: int): hits.append(hit)
+		weapon.bolt_impact.connect(record)
+		var focus := Vector3(20.42, 1.35, 2.7)
+		camera.size = 2.4
+		camera.global_position = focus + Vector3(3.0, 0.2, -0.30)
+		camera.look_at(focus)
+		await ticks(3)
+		var origin := Vector3(20.0, 1.2, 1.70)
+		if weapon == lab._bow:
+			weapon.fire_arrow(origin, Vector3.BACK, 9101, origin, true)
+		else:
+			weapon.fire(origin, Vector3.BACK, 9101, origin)
+		var crossing := false
+		for frame in 40:
+			await RenderingServer.frame_post_draw
+			for index in sparks.multimesh.visible_instance_count:
+				var quad := sparks.global_transform * sparks.multimesh.get_instance_transform(index)
+				var extent := (absf(quad.basis.x.x) + absf(quad.basis.y.x)) * 0.5
+				crossing = crossing or quad.origin.x + extent > cover_position.x + 0.004
+			if crossing:
+				break
+		check(crossing and hits.size() == 1 and hits[0].collider == receiver,
+			"%s hits its receiver and emits quads that can reach the adjacent wall" % weapon.name)
+		if crossing:
+			paused = true
+			var far := await read_spark_fixture_pixels()
+			sparks.hide()
+			check((await read_spark_fixture_pixels()) == far, "Adjacent cover hides the far-side %s spark pixels" % weapon.name)
+			camera.global_position = focus + Vector3(-3.0, 0.55, -0.80)
+			camera.look_at(focus)
+			sparks.show()
+			sparks.advance(0.0)
+			var near := await read_spark_fixture_pixels()
+			sparks.hide()
+			check((await read_spark_fixture_pixels()) != near, "The %s hit still shows sparks on the shot side" % weapon.name)
+			sparks.show()
+			paused = false
+		weapon.bolt_impact.disconnect(record)
+		weapon.reset()
+		sparks._random.seed = saved_seed
+		sparks._random.state = saved_state
+		receiver.free()
+	cover.free()
+	camera.global_transform = saved_transform
+	camera.size = saved_size
+	lab.set_process(processing)
+
+func read_spark_fixture_pixels() -> PackedByteArray:
+	for frame in 4:
+		await RenderingServer.frame_post_draw
+	return root.get_texture().get_image().get_data()
+
+
+func check_projectile_contact_anchor(lab: Node3D) -> void:
+	var wall := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(10.0, 3.0, 0.18)
+	collider.shape = box
+	wall.add_child(collider)
+	wall.position = Vector3(19.0, 1.5, 3.3)
+	lab.add_child(wall)
+	await ticks(2)
+	for weapon: Node3D in [lab._crossbow, lab._bow]:
+		for onto_floor: bool in [false, true]:
+			weapon.reset()
+			var hits: Array[Dictionary] = []
+			weapon.bolt_impact.connect(func(hit: Dictionary, _direction: Vector3, _serial: int):
+				hits.append(hit), CONNECT_ONE_SHOT)
+			var origin := Vector3(16.0, 1.22, 2.74)
+			var direction := Vector3(0.94, -0.03, 0.10).normalized()
+			var expected: StaticBody3D = wall
+			if onto_floor:
+				origin = Vector3(27.0, 0.7, 0.0)
+				direction = Vector3(0.86, -0.24, 0.4).normalized()
+				expected = lab.get_node("Ground") as StaticBody3D
+			if weapon == lab._crossbow:
+				weapon.fire(origin, direction, 1973, origin)
+			else:
+				weapon.fire_arrow(origin, direction, 1974, origin, true)
+			for i in 60:
+				await physics_frame
+				if not hits.is_empty():
+					break
+			check(hits.size() == 1 and hits[0].collider == expected,
+				"The glancing fixture resolves a real terrain hit")
+			var trail := weapon.get_node("ArrowTrail") as MeshInstance3D
+			if hits.is_empty() or trail.mesh.get_surface_count() == 0:
+				check(false, "The glancing hit has a stopped ribbon at contact")
+				continue
+			var hit: Dictionary = hits[0]
+			var vertices: PackedVector3Array = trail.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var ribbon_head := trail.to_global((vertices[0] + vertices[1]) * 0.5)
+			var head_gap: float = ribbon_head.distance_to(hit.position)
+			check(head_gap < 0.005, "The ribbon reaches the actual off-axis contact")
+			var minimum_distance := INF
+			for vertex in vertices:
+				minimum_distance = minf(minimum_distance, (trail.to_global(vertex) - Vector3(hit.position)).dot(hit.normal))
+			check(minimum_distance >= -0.0001, "A terrain impact keeps the ribbon on the near side")
+			check(weapon._embedded_arrows.size() == 1, "One projectile prop is retained at the contact")
+			if weapon._embedded_arrows.is_empty():
+				continue
+			var pose: Transform3D = weapon._embedded_arrows[0].pose
+			var storage_gap: float = weapon.to_global(pose.origin).distance_to(hit.position)
+			check(storage_gap < 0.0001, "The stored pivot is the swept terrain contact")
+			print("PROJECTILE_ANCHOR bow=", weapon == lab._bow, " floor=", onto_floor,
+				" head_gap=", head_gap, " pivot_gap=", storage_gap, " minimum=", minimum_distance)
+			if DisplayServer.get_name() != "headless":
+				var turning := false
+				var worst_gap := 0.0
+				var minimum_entry := INF
+				var first: Transform3D = weapon._embedded.get_instance_transform(0)
+				for i in 24:
+					var visible_pose: Transform3D = weapon._embedded.get_instance_transform(0)
+					var pivot: Vector3 = visible_pose * (Vector3.RIGHT * weapon.EMBEDDED_OFFSET / weapon.EMBEDDED_SCALE)
+					worst_gap = maxf(worst_gap, weapon.to_global(pivot).distance_to(hit.position))
+					minimum_entry = minf(minimum_entry, -visible_pose.basis.x.normalized().dot(hit.normal))
+					turning = turning or not visible_pose.basis.is_equal_approx(first.basis)
+					await physics_frame
+				check(turning and worst_gap < 0.0001 and minimum_entry >= -0.0001,
+					"The prop wobbles without its pivot sliding or the shaft turning into the terrain")
+				print("PROJECTILE_PROP_PIVOT worst_gap=", worst_gap, " minimum_entry=", minimum_entry)
+		weapon.reset()
+	wall.free()
+
+func check_living_projectile_anchor(lab: Node3D) -> void:
+	var group = lab.get_node("Zombies")
+	for weapon: Node3D in [lab._crossbow, lab._bow]:
+		weapon.reset()
+		var baby: bool = weapon == lab._bow
+		var count: int = group.get_child_count()
+		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, baby):
+			check(false, "The glancing projectile fixture spawns its target")
+			continue
+		var target = group.get_child(count)
+		target.set_physics_process(false)
+		target.global_position = Vector3(18.0, 0.0, 3.6)
+		target.health = 100
+		target.max_health = 100
+		await ticks(2)
+		var capsule: Vector2 = target.contact_capsule_dimensions()
+		var centre: Vector3 = target.combat_center()
+		var origin := centre + Vector3(capsule.x + 0.05, 0.0, -3.0)
+		var hits: Array[Dictionary] = []
+		var record := func(hit: Dictionary, _direction: Vector3, _serial: int): hits.append(hit)
+		weapon.bolt_impact.connect(record)
+		if baby:
+			weapon.fire_arrow(origin, Vector3.BACK, 1977, origin, true)
+		else:
+			weapon.fire(origin, Vector3.BACK, 1976, origin)
+		for i in 22:
+			await physics_frame
+			if not hits.is_empty():
+				break
+		weapon.bolt_impact.disconnect(record)
+		var trail := weapon.get_node("ArrowTrail") as MeshInstance3D
+		check(hits.size() == 1 and hits[0].collider == target and trail.mesh.get_surface_count() == 1,
+			"A real glancing hit has one detached ribbon on its living target (baby: %s)" % baby)
+		if hits.size() == 1 and trail.mesh.get_surface_count() == 1:
+			var points: PackedVector3Array = trail.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var head := trail.to_global((points[0] + points[1]) * 0.5)
+			var gap := head.distance_to(hits[0].position)
+			var expected_health := 46 if baby else 92
+			check(gap < 0.005, "The ribbon reaches the living impact and its sparks (baby: %s)" % baby)
+			check(target.health == expected_health and weapon._embedded_arrows.is_empty(),
+				"The living impact keeps damage and leaves no terrain prop")
+			print("PROJECTILE_LIVING_ANCHOR baby=", baby, " gap_m=", gap, " health=", target.health)
+		weapon.reset()
+		target.free()
+
+
+func check_embedded_surface_batch(lab: Node3D) -> void:
+	var wall := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 2.0, 0.04)
+	collider.shape = box
+	wall.add_child(collider)
+	wall.position = Vector3(18.0, 1.5, 2.5)
+	lab.add_child(wall)
+	await ticks(2)
+	for projectile: Node3D in [lab._crossbow, lab._bow]:
+		projectile.reset()
+		var normals: Array[Vector3] = []
+		var on_impact := func(hit: Dictionary, _direction: Vector3, _serial: int):
+			normals.append(hit.normal)
+		projectile.bolt_impact.connect(on_impact)
+		for shot: Array in [[Vector3(18.0, 1.4, 0.25), Vector3.BACK], [Vector3(25.0, 1.3, 0.0), Vector3.DOWN]]:
+			if projectile == lab._crossbow:
+				projectile.fire(shot[0], shot[1], 1982, shot[0])
+			else:
+				projectile.fire_arrow(shot[0], shot[1], 1983, shot[0], true)
+		for i in 35:
+			await physics_frame
+			if normals.size() == 2:
+				break
+		var renderer := projectile.get_node("EmbeddedArrows") as MultiMeshInstance3D
+		var batch := renderer.multimesh
+		check(normals.size() == 2 and normals.any(func(n): return n.dot(Vector3.UP) > 0.99)
+			and normals.any(func(n): return n.dot(Vector3.FORWARD) > 0.99)
+			and batch.visible_instance_count == 2 and batch.use_custom_data and renderer.material_override is ShaderMaterial,
+			"One embedded batch retains independently masked wall and floor props")
+		if normals.size() == 2 and batch.use_custom_data and DisplayServer.get_name() != "headless":
+			for i in normals.size():
+				var clipping := batch.get_instance_custom_data(i)
+				var normal := Vector3(clipping.r, clipping.g, clipping.b)
+				check(normal.is_equal_approx(normals[i]), "Each embedded instance carries its own actual contact normal")
+		projectile.bolt_impact.disconnect(on_impact)
+		projectile.reset()
+	wall.free()
+
+func check_bow_impact_charge_tint(lab: Node3D) -> void:
+	var bow = lab._bow
+	var sparks = bow.impact_sparks
+	if sparks == null:
+		check(false, "The charge tint fixture has its impact emitters")
+		return
+	var wall := StaticBody3D.new()
+	wall.position = Vector3(17.0, 1.5, 3.0)
+	var box := BoxShape3D.new()
+	box.size = Vector3(7.0, 3.0, 0.14)
+	var collider := CollisionShape3D.new()
+	collider.shape = box
+	wall.add_child(collider)
+	lab.add_child(wall)
+	await ticks(2)
+	for obstructed in [false, true]:
+		bow.reset()
+		var contact_serials: Array[int] = []
+		var record := func(hit: Dictionary, _direction: Vector3, serial: int):
+			if hit.collider == wall:
+				contact_serials.append(serial)
+		bow.bolt_impact.connect(record)
+		for charged in [false, true]:
+			var origin := Vector3(18.5, 1.15, -0.32) if charged else Vector3(15.5, 1.15, 1.25)
+			var clearance := origin
+			if obstructed:
+				clearance.z = 2.0
+				origin.z = 3.3
+			check(bow.fire_arrow(origin, Vector3.BACK, 2000 + int(charged), clearance, charged),
+				"The mixed impact fixture accepts both shots")
+		for i in 10:
+			await physics_frame
+			if contact_serials.size() == 2 and sparks.multimesh.visible_instance_count > 0:
+				break
+		var core_counts := [0, 0]
+		var sphere_count := 0
+		var colors_match := true
+		for spark in sparks._particles:
+			if spark.age >= spark.lifetime:
+				continue
+			var colors: PackedFloat32Array = spark.colors
+			if spark.drag == 9.0:
+				var charged: bool = spark.point.x > 17.0
+				core_counts[int(charged)] += 1
+				colors_match = colors_match and ((colors[2] > colors[0]) if charged else (colors[0] > colors[2]))
+				colors_match = colors_match and colors[128] > colors[130] and colors[3] == 1.0
+			else:
+				sphere_count += 1
+				colors_match = colors_match and colors[0] > colors[2]
+		check(2000 in contact_serials and 2001 in contact_serials and core_counts.min() >= 4 and sphere_count >= 8,
+			"The normal and charged impact retain both emitters in the same pool")
+		check(colors_match, "Only the charged forward sparks begin blue, including an obstructed muzzle")
+		print("BOW_IMPACT_CHARGE obstructed=", obstructed, " forward=", core_counts, " scatter=", sphere_count)
+		bow.bolt_impact.disconnect(record)
+	bow.reset()
+	wall.queue_free()
+
+func check_projectile_birth_frame(lab: Node3D) -> void:
+	var wall := StaticBody3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 2.0, 0.1)
+	var collision := CollisionShape3D.new()
+	collision.shape = box
+	wall.add_child(collision)
+	wall.position = Vector3(18.0, 1.25, 0.54)
+	lab.add_child(wall)
+	await ticks(2)
+	for weapon: Node3D in [lab._crossbow, lab._bow]:
+		var sparks = weapon.impact_sparks
+		if sparks == null:
+			check(false, "The first-render fixture needs the verified projectile emitters")
+			continue
+		weapon.reset()
+		var impacts: Array[Dictionary] = []
+		var record := func(hit: Dictionary, _direction: Vector3, _serial: int):
+			impacts.append(hit)
+		weapon.bolt_impact.connect(record)
+		# Launch just after the preceding physics batch. The whole 15 or
+		# 30 FPS physics batch can run before the first displayed impact.
+		await process_frame
+		var origin := Vector3(18.0, 1.25, 0.0)
+		var fired: bool = (weapon.fire(origin, Vector3.BACK, 1900, origin) if weapon == lab._crossbow
+			else weapon.fire_arrow(origin, Vector3.BACK, 1901, origin, true))
+		for i in 6:
+			await process_frame
+			if not impacts.is_empty():
+				break
+		weapon.bolt_impact.disconnect(record)
+		check(fired and impacts.size() == 1 and impacts[0].collider == wall,
+			"%s reaches the wall once on its first flight step" % weapon.name)
+		if impacts.size() == 1:
+			var birth_age := (1.0 - float(impacts[0].motion_fraction)) / Engine.physics_ticks_per_second
+			var live: Array = sparks._particles.filter(func(spark): return spark.age < spark.lifetime)
+			check(not live.is_empty() and live.all(func(spark): return absf(spark.age - birth_age) < 0.0001)
+				and weapon._trails.size() == 1 and is_equal_approx(weapon._trails[0].tail_age, birth_age)
+				and weapon._embedded_arrows.size() == 1 and is_zero_approx(weapon._embedded_arrows[0].age),
+				"%s presents sparks, the trail and prop at their birth sample on the first render" % weapon.name)
+			if not live.is_empty():
+				print("PROJECTILE_BIRTH_FRAME weapon=", weapon.name, " expected=", birth_age, " spark=", live[0].age,
+					" ribbon=", weapon._trails[0].tail_age, " prop=", weapon._embedded_arrows[0].age)
+		weapon.reset()
+	wall.queue_free()
+
+func check_presented_terrain_impacts(lab: Node3D, menu: OptionButton) -> void:
+	var wall := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(4.0, 2.4, 0.08)
+	collision.shape = shape
+	wall.add_child(collision)
+	lab.add_child(wall)
+	for slot: int in [lab.Weapon.CROSS_POLLINATOR, lab.Weapon.BOW]:
+		for distance: float in [0.55, 2.5]:
+			lab.reset_player()
+			await ticks(12)
+			equip(menu, slot)
+			var is_bow: bool = slot == lab.Weapon.BOW
+			var weapon: CrossPollinator = lab._bow if is_bow else lab._crossbow
+			var actor = lab.player
+			wall.global_position = actor.global_position + Vector3(0.0, 1.2, distance)
+			var releases: Array[float] = []
+			var hits: Array[float] = []
+			var obstructed := distance < 1.0
+			var record_shot := func(_origin: Vector3):
+				releases.append(actor.bow_release_pose_time if is_bow else actor.crossbow_release_pose_time)
+			var record_hit := func(hit: Dictionary, _direction: Vector3, _serial: int):
+				if obstructed:
+					hits.append(releases[0])
+				else:
+					var step := 1.0 / Engine.physics_ticks_per_second
+					hits.append(actor.effects.clock - step + float(hit.motion_fraction) * step)
+			weapon.shot_fired.connect(record_shot)
+			weapon.bolt_impact.connect(record_hit)
+			await ticks(12)
+			attack(true)
+			if is_bow:
+				await ticks(26)
+				attack(false)
+			var shown_early := false
+			var missed_frame := false
+			var first_image := INF
+			for frame in 120:
+				await RenderingServer.frame_post_draw
+				if not releases.is_empty():
+					attack(false)
+				if hits.is_empty():
+					continue
+				var shown: float = actor.render_presenter.display_clock
+				var spark_count: int = weapon.impact_sparks.multimesh.visible_instance_count
+				var prop_count: int = weapon._embedded.visible_instance_count
+				if shown + 0.000001 < hits[0]:
+					shown_early = shown_early or spark_count > 0 or prop_count > 0
+					continue
+				first_image = shown
+				missed_frame = spark_count == 0 or prop_count != (0 if obstructed else 1)
+				break
+			attack(false)
+			weapon.shot_fired.disconnect(record_shot)
+			weapon.bolt_impact.disconnect(record_hit)
+			check(hits.size() == 1 and is_finite(first_image) and not shown_early and not missed_frame,
+				"%s presents terrain impact at the first eligible draw (obstructed: %s)" % [weapon.name, obstructed])
+			print("PROJECTILE_TERRAIN_PRESENT weapon=", weapon.name, " obstruction=", obstructed,
+				" hits=", hits, " display=", first_image, " early=", shown_early, " missed=", missed_frame)
+	wall.free()
+	lab.reset_player()
+	await ticks(12)
+
+func check_presented_flight_trails(lab: Node3D, menu: OptionButton) -> void:
+	for fixture: int in [0, 1, 2]:
+		lab.reset_player()
+		await ticks(12)
+		var bow := fixture != 0
+		equip(menu, lab.Weapon.BOW if bow else lab.Weapon.CROSS_POLLINATOR)
+		var weapon: CrossPollinator = lab._bow if bow else lab._crossbow
+		var ribbon := weapon.get_node("ArrowTrail") as MeshInstance3D
+		var samples := 0
+		var greatest_mesh_error := 0.0
+		var greatest_head_error := 0.0
+		await ticks(14)
+		attack(true)
+		if bow:
+			await ticks(26 if fixture == 2 else 10)
+			attack(false)
+		for frame in 150:
+			await RenderingServer.frame_post_draw
+			if weapon._bolts.is_empty():
+				continue
+			attack(false)
+			var flight: Dictionary = weapon._bolts[0]
+			var mesh: MeshInstance3D = flight.node
+			var step_distance: float = flight.speed / Engine.physics_ticks_per_second
+			if (not mesh.visible or mesh.layers == 0 or flight.trail.distance <= step_distance
+					or ribbon.mesh.get_surface_count() == 0):
+				continue
+			var alpha := Engine.get_physics_interpolation_fraction()
+			var expected := mesh.global_position - Vector3(flight.direction) * step_distance * (1.0 - alpha)
+			var shown := mesh.get_global_transform_interpolated().origin
+			var vertices: PackedVector3Array = ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var head := ribbon.to_global((vertices[0] + vertices[1]) * 0.5)
+			greatest_mesh_error = maxf(greatest_mesh_error, shown.distance_to(expected))
+			greatest_head_error = maxf(greatest_head_error, head.distance_to(shown))
+			samples += 1
+			if samples >= 8:
+				break
+		attack(false)
+		check(samples == 8 and greatest_mesh_error < 0.001 and greatest_head_error < 0.001,
+			"%s shot %d interpolates the arrow and anchors the ribbon to its displayed position" % [weapon.name, fixture])
+		print("PROJECTILE_PRESENTED_FLIGHT weapon=", weapon.name, " charge=", fixture == 2,
+			" samples=", samples, " pose_error_m=", greatest_mesh_error, " head_error_m=", greatest_head_error)
+	lab.reset_player()
+	await ticks(12)
+
+func check_crossbow_trail(lab: Node3D) -> void:
+	var crossbow = lab._crossbow
+	var ribbon := crossbow.get_node_or_null("ArrowTrail") as MeshInstance3D
+	check(ribbon != null, "Polaris has a shared ribbon renderer")
+	if ribbon == null:
+		return
+	check(is_equal_approx(CrossPollinator._trail_opacity(0.2), 0.2099290788)
+		and is_equal_approx(CrossPollinator._trail_opacity(0.5), 0.05)
+		and is_zero_approx(CrossPollinator._trail_opacity(0.6)),
+		"Polaris opacity follows the cooked LUT between the two transition samples")
+	var wall := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 2.0, 0.1)
+	collider.shape = box
+	wall.add_child(collider)
+	lab.add_child(wall)
+	wall.position = Vector3(18.0, 1.25, 4.0)
+	await ticks(2)
+	var origin := Vector3(18.0, 1.25, 0.0)
+	crossbow.fire(origin, Vector3.BACK, -201, origin)
+	await ticks(4)
+	check(ribbon.visible and crossbow._trails.size() == 1 and crossbow._bolts.size() == 1,
+		"A travelling bolt draws a ribbon in the shared renderer")
+	check_arrow_ribbon_sections(crossbow, 3, "travelling Polaris")
+	await ticks(8)
+	check(ribbon.visible and ribbon.mesh.get_surface_count() == 1
+		and crossbow._bolts.is_empty() and crossbow._trails.size() == 1,
+		"The already-laid ribbon decays after impact")
+	if crossbow._trails.size() == 1:
+		check(absf(float(crossbow._trails[0].distance) - 3.95) < 0.03,
+			"The ribbon stops at the wall surface")
+		var final_transition := CrossPollinator.TRAIL_ALPHA_BLEND_END * CrossPollinator.TRAIL_LIFETIME
+		for i in 8:
+			if crossbow._trails.size() != 1 or crossbow._trails[0].tail_age >= final_transition:
+				break
+			await physics_frame
+	check_arrow_ribbon_sections(crossbow, 1, "Polaris tail after the opacity transition")
+	await ticks(18)
+	check(not ribbon.visible and crossbow._trails.is_empty(), "The last ribbon sample expires after 0.30 seconds")
+	crossbow.fire(origin, Vector3.BACK, -202, origin)
+	crossbow.fire(origin + Vector3.RIGHT * 0.3, Vector3.BACK, -203, origin + Vector3.RIGHT * 0.3)
+	await ticks(3)
+	check(crossbow._trails.size() == 2 and ribbon.mesh.get_surface_count() == 1,
+		"Two arrows share one ribbon draw surface")
+	crossbow.reset()
+	check(not ribbon.visible and crossbow._trails.is_empty(), "Reset clears the flying ribbon immediately")
+	wall.queue_free()
+
+func check_arrow_ribbon_sections(projectile: Node3D, spans: int, fixture: String, charged := false) -> void:
+	var ribbon := projectile.get_node("ArrowTrail") as MeshInstance3D
+	if projectile._trails.size() != 1 or ribbon.mesh.get_surface_count() != 1:
+		check(false, "%s provides one ribbon for source-curve inspection" % fixture)
+		return
+	var arrays := ribbon.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var trail: Dictionary = projectile._trails[0]
+	var direction: Vector3 = trail.direction
+	var age: float = trail.tail_age
+	var speed: float = trail.speed
+	var head := Vector3(trail.origin) + direction * float(trail.distance)
+	var ages := [age, minf(age + float(trail.distance) / speed, 0.18)]
+	if spans == 3:
+		ages.insert(1, 0.18 * 15.0 / 47.0)
+		ages.insert(2, 0.18 * 16.0 / 47.0)
+	var section_counts := PackedInt32Array()
+	section_counts.resize(ages.size())
+	var geometry_matches := vertices.size() == spans * 6 and vertices.size() == colors.size()
+	for i in mini(vertices.size(), colors.size()):
+		var offset := ribbon.to_global(vertices[i]) - head
+		var sample_age := age - offset.dot(direction) / speed
+		for section in ages.size():
+			var expected_age: float = ages[section]
+			if absf(sample_age - expected_age) > 0.00001:
+				continue
+			section_counts[section] += 1
+			var t := expected_age / 0.3
+			var expected_alpha := maxf(0.0, 1.0 - 4.0 * t if t <= 0.2 else 0.3 - 0.5 * t)
+			var half_width := (0.08 if charged else 0.04) * (1.0 - 0.5 * t)
+			geometry_matches = geometry_matches and colors[i].g == (0.0 if charged else 1.0)
+			geometry_matches = geometry_matches and absf(colors[i].a - expected_alpha) < 0.004
+			geometry_matches = geometry_matches and absf(offset.slide(direction).length() - half_width) < 0.00005
+			break
+	var expected_counts := PackedInt32Array([3, 6, 6, 3]) if spans == 3 else PackedInt32Array([3, 3])
+	check(geometry_matches and section_counts == expected_counts,
+		"%s uses exactly the source opacity spans and taper" % fixture)
+
+func check_crossbow_collision_radius(lab: Node3D) -> void:
+	var crossbow = lab._crossbow
+	var target := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.04, 0.8, 0.02)
+	collider.shape = box
+	target.add_child(collider)
+	lab.add_child(target)
+	var origin := Vector3(15.0, 2.0, 0.0)
+	target.position = origin + Vector3(0.09, 0.0, 2.2)
+	var hits: Array[Dictionary] = []
+	var record_hit := func(hit: Dictionary, _direction: Vector3, _serial: int) -> void:
+		hits.append(hit)
+	crossbow.bolt_impact.connect(record_hit)
+	await ticks(2)
+	crossbow.fire(origin, Vector3.BACK, -101, origin - Vector3.BACK * 0.3)
+	await ticks(8)
+	check(hits.size() == 1 and hits[0].collider == target and absf(hits[0].position.z - 2.19) < 0.03,
+		"The source-size arrow hits a thin obstacle 7 cm from its centre line")
+	target.position.x += 0.05
+	await ticks(2)
+	crossbow.fire(origin, Vector3.BACK, -102, origin - Vector3.BACK * 0.3)
+	await ticks(8)
+	check(hits.size() == 1, "The arrow misses a thin obstacle 12 cm from its centre line")
+	target.position = origin + Vector3(0.09, 0.0, -0.30)
+	await ticks(2)
+	var active_bolts: int = crossbow._bolts.size()
+	crossbow.fire(origin, Vector3.BACK, -103, origin - Vector3.BACK * 0.3)
+	check(hits.size() == 2 and hits[1].collider == target and crossbow._bolts.size() == active_bolts,
+		"An obstacle already overlapping the clearance sphere blocks the shot before launch")
+	crossbow.bolt_impact.disconnect(record_hit)
+	crossbow.reset()
+	target.queue_free()
+
+func check_weapon_movement(lab: Node3D, menu: OptionButton) -> void:
+	var player = lab.player
+	player.scripted_input = true
+	for index in WALK_SOURCES.size():
+		equip(menu, index)
+		await ticks(4)
+		check(lab._equipped_weapon == index, "Equips weapon %d for movement" % index)
+		player.requested_direction = Vector2(0.0, 1.0)
+		await ticks(25)
+		check(player.active_clip == "Walk" and player.clips.Walk.source_name == WALK_SOURCES[index]
+			and not player._use_composed_gait(player.active_clip) and not player.hybrid_motion.owns_pose,
+			"Shift walk uses the MD2 source for weapon %d" % index)
+		if index == 3:
+			check(player.clips.has("NativeLabCrossbowLook") and not player.clips.has("NativeLabBowLook")
+				and not player.clips.has("NativeLabFistsInspect"),
+				"Crossbow loads its idle gesture independently of other weapons")
+			player.requested_run = true
+			await ticks(25)
+			check(player.active_clip == "Run" and player.hybrid_motion.last_kind == "CrossbowRun"
+				and player.hybrid_motion.owns_pose, "Crossbow run uses Actions & Stuff")
+			var grip := lab._crossbow_mount as MeshInstance3D
+			var support_hand: int = player.skeleton.find_bone("J_R_Hand")
+			var initial_palm := grip.to_local(player.skeleton.to_global(player.skeleton.get_bone_global_pose(support_hand).origin))
+			var support_drift := 0.0
+			var lowest_pitch := INF
+			var highest_pitch := -INF
+			var highest_muzzle := -INF
+			var lowest_muzzle := INF
+			for frame in 36:
+				await physics_frame
+				var rail: Vector3 = player.visual.global_basis.inverse() * grip.global_basis.z.normalized()
+				var pitch := asin(clampf(rail.y, -1.0, 1.0))
+				lowest_pitch = minf(lowest_pitch, pitch)
+				highest_pitch = maxf(highest_pitch, pitch)
+				var muzzle_height: float = player.visual.to_local(grip.to_global(CrossPollinator.MUZZLE)).y
+				highest_muzzle = maxf(highest_muzzle, muzzle_height)
+				lowest_muzzle = minf(lowest_muzzle, muzzle_height)
+				var palm: Vector3 = player.skeleton.to_global(player.skeleton.get_bone_global_pose(support_hand).origin)
+				support_drift = maxf(support_drift, grip.to_local(palm).distance_to(initial_palm))
+			check(highest_pitch - lowest_pitch > deg_to_rad(23.0),
+				"The crossbow follows the Actions & Stuff run sway")
+			check(lowest_muzzle > 0.28 and highest_muzzle < 0.90,
+				"The running grip stays in a low carry while swaying (%.3f–%.3f m)" % [lowest_muzzle, highest_muzzle])
+			check(support_drift < 0.015,
+				"The support hand stays seated on the crossbow throughout the running sway")
+			var motion = player.hybrid_motion
+			var walk_pose: Array[Transform3D] = player.source_gait.sample("Walk", 0.0)
+			var left_shoulder: Vector3 = walk_pose[motion._left_arm].origin
+			var right_shoulder: Vector3 = walk_pose[motion._right_arm].origin
+			var carry_pose: Array[Transform3D] = motion.crossbow_run_pose(0.66)
+			var source_run: Array[Transform3D] = motion.run_pose(0.66)
+			for name: String in ["J_Hip", "J_Spine", "J_Shoulders", "J_Head", "J_L_Leg", "J_R_Leg"]:
+				var run_bone: int = player.skeleton.find_bone(name)
+				check(carry_pose[run_bone].is_equal_approx(source_run[run_bone]),
+					"Crossbow run uses the full Actions & Stuff %s motion" % name)
+			check(carry_pose[motion._left_arm].origin.is_equal_approx(left_shoulder)
+				and carry_pose[motion._right_arm].origin.is_equal_approx(right_shoulder),
+				"The paired crossbow sway rotates at the two source shoulder anchors")
+			var presenter = player.render_presenter
+			presenter.prepare(0.5)
+			var mesh_index: int = presenter.meshes.find(grip)
+			var bone: int = player.skeleton.find_bone("J_L_Hand")
+			var socket := grip.get_parent() as BoneAttachment3D
+			check(socket.bone_idx == bone and mesh_index >= 0 and
+				Vector3(presenter.display_meshes[mesh_index].origin).distance_to(
+					Vector3(presenter.display_world[bone].origin)) < 0.20,
+				"Crossbow follows the left-hand socket between physics ticks")
+			player.requested_run = false
+			await ticks(12)
+			check(player.active_clip == "Walk" and not player.hybrid_motion.owns_pose,
+				"Crossbow returns to MD2 Walk when slowing down")
+		player.requested_direction = Vector2.ZERO
+		await ticks(26)
+	check(lab._left_gauntlet.get_parent().bone_name == "J_L_Arm"
+		and lab._right_gauntlet.get_parent().bone_name == "J_R_Arm", "Gauntlets follow both rendered fists")
+	equip(menu, 0)
+	player.scripted_input = false
+	lab.reset_player()
+	await ticks(12)
+
+func check_shovel_run(lab: Node3D, menu: OptionButton) -> void:
+	equip(menu, 9)
+	lab.reset_player()
+	await ticks(10)
+	var player = lab.player
+	var rig: Skeleton3D = player.skeleton
+	var hip := rig.find_bone("J_Hip")
+	var pose_bones := ["J_Hip", "J_Shoulders", "J_Head", "J_L_Arm", "J_R_Arm"]
+	var low := INF
+	var high := -INF
+	var minimum_sole := INF
+	var reference_grip_sample: Transform3D = lab._weapon_mesh.transform
+	var max_source_angle_error := 0.0
+	var contacts: Array[Vector3] = []
+	var dust := lab.get_node("MovementDust")
+	var run_dust_matches: Array[bool] = []
+	var walk_puff_counts: Array[int] = []
+	var trace := func(point: Vector3, landed: bool):
+		if landed:
+			return
+		var support: Dictionary = lab._player_foot_contact_at(point)
+		if support.is_empty():
+			return
+		var tick := Engine.get_physics_frames()
+		var puffs: Array = dust._particles.filter(func(p): return p.sprite.visible and p.contact_tick == tick)
+		if player.active_clip == "Run":
+			contacts.append(point)
+			run_dust_matches.append(puffs.size() == 1 and puffs[0].run_drag > 0.0
+				and puffs[0].origin.is_equal_approx(Vector3(support.position) + Vector3.UP * 0.20)
+				and is_equal_approx(puffs[0].sprite.pixel_size * 16.0, 1.0))
+		elif player.active_clip == "Walk" and player.current_speed <= player.walk_speed + 0.01:
+			walk_puff_counts.append(puffs.size())
+	player.surface_contact.connect(trace)
+	player.scripted_input = true
+	player.requested_direction = Vector2.DOWN
+	await ticks(70)
+	check(player.active_clip == "Walk" and player.clips.Walk.source_name == "Player_Shovel_Walk"
+		and player.hybrid_motion.last_kind == "MD2Walk", "Shovel's walk remains its MD2 source")
+	player.requested_run = true
+	await ticks(32)
+	var start: Vector3 = player.global_position
+	player.foot_placement.reset_metrics()
+	for i in 82:
+		await physics_frame
+		var y := rig.get_bone_global_pose(hip).origin.y
+		low = minf(low, y)
+		high = maxf(high, y)
+		var phase: float = player._gait_resume_phase
+		var pose: Array[Transform3D] = player.hybrid_motion.source_run_pose(phase)
+		for name: String in pose_bones:
+			var bone := rig.find_bone(name)
+			var expected := pose[bone].basis.get_rotation_quaternion()
+			max_source_angle_error = maxf(max_source_angle_error, rig.get_bone_pose_rotation(bone).angle_to(expected))
+		for sole: Dictionary in player.direction_adapter.observe_soles(player.global_position.y, true):
+			minimum_sole = minf(minimum_sole, sole.height)
+	var movement: Dictionary = player.foot_placement.snapshot()
+	check(player.active_clip == "Run" and player.hybrid_motion.last_kind == "ShovelActionsStuffRun"
+		and is_equal_approx(player.current_speed, player.run_speed) and player.global_position.distance_to(start) > 9.0,
+		"Shovel uses the full Actions & Stuff run at the original controller speed")
+	check(high - low > 0.18 and max_source_angle_error < 0.015,
+		"Shovel uses the source compression and the source upper-body angles, including both arms")
+	check(lab._weapon_mesh.get_parent() is BoneAttachment3D
+		and lab._weapon_mesh.transform.is_equal_approx(reference_grip_sample),
+		"Shovel stays at its existing hand attachment during the full-body run")
+	check(contacts.size() >= 4 and minimum_sole > -0.035,
+		"Shovel's Actions & Stuff run still produces repeated grass contacts")
+	check(run_dust_matches.size() >= 4 and not run_dust_matches.has(false),
+		"Each supported Shovel run contact uses one MD2 Master Run puff")
+	check(walk_puff_counts.size() >= 2 and walk_puff_counts.all(func(count: int): return count == 2),
+		"Shovel's native walking clip keeps its existing dust profile")
+	player.requested_run = false
+	await ticks(23)
+	check(player.active_clip == "Walk" and player.source_transition.incoming_weight >= 0.99,
+		"Shovel blends from the run into its original walk")
+	player.requested_direction = Vector2.ZERO
+	await ticks(45)
+	check(player.active_clip == "Idle" and player.source_transition.incoming_weight >= 0.99,
+		"Shovel returns to its original idle after stopping")
+	print("MECHANIC_LAB_SHOVEL_RUN hip=[", low, ",", high, "] source_angle_error_rad=", max_source_angle_error,
+		" contacts=", contacts.size(), " minimum_sole=", minimum_sole,
+		" near_ground_rms_m_s=", movement.near_ground_travel_rms_m_s)
+	player.surface_contact.disconnect(trace)
+	player.scripted_input = false
+	lab.reset_player()
+	equip(menu, 0)
+	await ticks(3)
+
+func check_basic_gauntlets_run(lab: Node3D, menu: OptionButton) -> void:
+	var player = lab.player
+	var rig: Skeleton3D = player.skeleton
+	var left := rig.find_bone("J_L_Arm")
+	var right := rig.find_bone("J_R_Arm")
+	var reflection := Basis(Vector3.LEFT, Vector3.UP, Vector3.BACK)
+	for weapon: int in [7, 4]:
+		equip(menu, weapon)
+		lab.reset_player()
+		await ticks(10)
+		var basic := weapon == 7
+		check(player.basic_gauntlets_equipped == basic, "The balanced run is scoped to regular Gauntlets")
+		if basic:
+			for side in 2:
+				var mount: MeshInstance3D = lab._basic_gauntlet_mounts[side]
+				var arm_bounds_center := 0.06634 if side == 0 else -0.06634
+				var fitted := mount.transform * mount.mesh.get_aabb()
+				check(absf(fitted.get_center().x - arm_bounds_center) < 0.004
+					and fitted.end.z > 0.69 and fitted.end.z < 0.83,
+					"The regular cuff sits over the outboard fist and covers its tip")
+		player.scripted_input = true
+		player.requested_direction = Vector2.DOWN
+		player.requested_run = true
+		await ticks(42)
+		var maximum_error := 0.0
+		for i in 60:
+			await physics_frame
+			var phase: float = player._gait_resume_phase
+			var reference: Array[Transform3D] = player.hybrid_motion.source_run_pose(phase + (0.5 if basic else 0.0))
+			var target := reflection * reference[left].basis.orthonormalized() * reflection if basic else reference[right].basis
+			maximum_error = maxf(maximum_error,
+				rig.get_bone_pose_rotation(right).angle_to(target.get_rotation_quaternion()))
+		check(maximum_error < 0.02, "Regular Gauntlets mirror the left arm and Prime retains its source run")
+		print("MECHANIC_LAB_GAUNTLETS_RUN basic=", basic, " right_angle_error_rad=", maximum_error)
+	player.scripted_input = false
+	lab.reset_player()
+	equip(menu, 0)
+	await ticks(3)
+
+func check_bow_movement(lab: Node3D, menu: OptionButton) -> void:
+	equip(menu, 6)
+	await ticks(12)
+	if menu.selected != 6:
+		check(false, "Bow equips for moving draw")
+		return
+	var player = lab.player
+	var bow = lab._bow
+	var rig: Skeleton3D = player.skeleton
+	var left_leg := rig.find_bone("J_L_Leg")
+	var left_arm := rig.find_bone("J_L_Arm")
+	player.scripted_input = true
+	player.requested_run = true
+	player.requested_direction = Vector2(0, 1)
+	await ticks(24)
+	var draw_start: Vector3 = player.global_position
+	attack(true)
+	await ticks(25)
+	check(player.global_position.distance_to(draw_start) < 0.02,
+		"Starting a Bow draw stops the running player at once")
+	for running in [false, true]:
+		player.requested_run = running
+		player.requested_direction = Vector2(0, 1)
+		await ticks(18)
+		var start_leg := rig.get_bone_pose_rotation(left_leg)
+		var start_arm := rig.get_bone_pose_rotation(left_arm)
+		var start_position: Vector3 = player.global_position
+		var leg_swing := 0.0
+		var arm_drift := 0.0
+		for i in 32:
+			await physics_frame
+			leg_swing = maxf(leg_swing, start_leg.angle_to(rig.get_bone_pose_rotation(left_leg)))
+			arm_drift = maxf(arm_drift, start_arm.angle_to(rig.get_bone_pose_rotation(left_arm)))
+		check(player.global_position.distance_to(start_position) < 0.02 and leg_swing < 0.01,
+			"Holding a charged Bow stays planted with %s input" % ["run" if running else "walk"])
+		check(arm_drift < 0.03 and bow.ammo == 15,
+			"The full draw holds the arms and ammo despite movement input")
+	player.requested_direction = Vector2.ZERO
+	await ticks(20)
+	var stopped_leg := rig.get_bone_pose_rotation(left_leg)
+	await ticks(12)
+	check(stopped_leg.angle_to(rig.get_bone_pose_rotation(left_leg)) < 0.01,
+		"Stopping while drawing returns to a stationary Bow pose")
+	player.requested_direction = Vector2(0, 1)
+	await ticks(18)
+	var release_leg := rig.get_bone_pose_rotation(left_leg)
+	var release_position: Vector3 = player.global_position
+	attack(false)
+	var release_swing := 0.0
+	for i in 20:
+		await physics_frame
+		release_swing = maxf(release_swing, release_leg.angle_to(rig.get_bone_pose_rotation(left_leg)))
+	check(release_swing > 0.25 and bow.ammo == 14 and player.global_position.distance_to(release_position) > 0.5,
+		"Releasing while running advances the stride and fires one arrow")
+	await ticks(15)
+	bow.ammo = 0
+	var empty_position: Vector3 = player.global_position
+	attack(true)
+	await ticks(10)
+	check(player.global_position.distance_to(empty_position) > 0.3,
+		"A failed draw with no arrows leaves movement available")
+	attack(false)
+	lab.reset_player()
+	player.scripted_input = false
+	await ticks(12)
+	Input.action_press("move_backward")
+	await ticks(20)
+	var live_position: Vector3 = player.global_position
+	attack(true)
+	await ticks(28)
+	check(player.global_position.distance_to(live_position) < 0.02,
+		"Live movement input cannot move a grounded Bow draw")
+	attack(false)
+	await ticks(12)
+	Input.action_release("move_backward")
+	check(player.global_position.distance_to(live_position) > 0.3 and bow.ammo == 14,
+		"Still-held live movement resumes after the shot")
+	lab.reset_player()
+	await ticks(12)
+	equip(menu, 0)
+	await ticks(3)
+
+func check_weapon_idle(lab: Node3D, menu: OptionButton) -> void:
+	var idle_sources := [
+		"Player_Master_Idle", "Player_Master_Idle", "Player_2H_Medium_Idle",
+		"Player_Crossbow_Idle", "Player_Master_Idle", "Player_Master_Idle",
+		"Player_Master_Idle", "Player_Master_Idle", "Player_Master_Idle", "Player_Shovel_Idle",
+	]
+	var expected := [
+		"Player_Idle_Novelty_ExamineWeapon", "Player_Idle_Novelty_ExamineWeapon",
+		"Player_Idle_Novelty_ExamineWeapon_2HMedium", "Player_Idle_Novelty_LookAround_Crossbow",
+		"Player_Idle_Novelty_ExamineWeapon_Fists", "Player_Idle_Novelty_ExamineWeapon",
+		"Player_Idle_Novelty_LookAround", "Player_Idle_Novelty_ExamineWeapon_Fists",
+		"Player_Idle_Novelty_ExamineWeapon", "Player_Idle_Novelty_ExamineWeapon_Shovel",
+	]
+	for index in expected.size():
+		equip(menu, index)
+		await ticks(3)
+		var player = lab.player
+		check(player.active_clip == "Idle" and player.clips.Idle.source_name == idle_sources[index]
+			and player.animation_player.get_animation(player.clips.Idle.action).loop_mode == Animation.LOOP_LINEAR,
+			"%s starts in its looping source idle" % menu.get_item_text(index))
+		check(player.clips.InspectWeapon.source_name == expected[index],
+			"%s uses the right source idle variant" % menu.get_item_text(index))
+		for i in 373:
+			await physics_frame
+			if player.active_clip == "InspectWeapon":
+				break
+		check(player.active_clip == "InspectWeapon" and player.source_transition.incoming_weight < 0.05
+			and player.source_transition.duration >= 0.16,
+			"%s eases into the idle gesture" % menu.get_item_text(index))
+		await ticks(12)
+		check(player.active_clip == "InspectWeapon" and player.animation_player.current_animation_position > 0.05
+			and is_equal_approx(player.source_transition.incoming_weight, 1.0),
+			"%s actually plays its idle variant" % menu.get_item_text(index))
+		if index == 6:
+			await check_bow_idle_recovery(lab)
+			await ticks(373)
+			check(player.active_clip == "InspectWeapon", "Bow can play the idle gesture again after shooting")
+		for i in 170:
+			await physics_frame
+			if player.active_clip == "Idle":
+				break
+		check(player.active_clip == "Idle" and player.source_transition.incoming_weight < 0.05
+			and player.source_transition.duration >= 0.16,
+			"%s eases back to the idle loop after the gesture" % menu.get_item_text(index))
+		await ticks(24)
+		check(player.active_clip == "Idle" and player._idle_wait < 0.0,
+			"The idle gesture resumes the loop with a cooldown")
+		player._idle_wait = 6.1
+		await ticks(2)
+		check(player.active_clip == "InspectWeapon", "The weapon is mid-gesture before movement")
+		player.scripted_input = true
+		player.requested_direction = Vector2(0, 1)
+		await ticks(8)
+		check(player.active_clip in ["Walk", "Run"], "Movement interrupts the idle variant")
+		player.scripted_input = false
+		lab.reset_player()
+		await ticks(12)
+	equip(menu, 0)
+	await ticks(3)
+
+func check_bow_idle_recovery(lab: Node3D) -> void:
+	var player = lab.player
+	var handoffs: Dictionary = player.combat_handoffs
+	player.combat_handoffs = {}
+	var mount := lab._bow_mount as MeshInstance3D
+	var idle_grip := mount.transform
+	var ammo: int = lab._bow.ammo
+	attack(true)
+	await ticks(2)
+	check(player.active_clip == "NativeBowAction" and not player._inspecting,
+		"Drawing interrupts Bow's idle gesture")
+	check(mount.position.distance_to(idle_grip.origin) < 0.025 and player.source_transition.duration >= 0.12,
+		"The Bow grip blends from idle even without the optional combat handoff profile")
+	await ticks(49)
+	attack(false)
+	var last_grip := mount.transform
+	var max_drop := 0.0
+	var recovered := false
+	for i in 55:
+		await physics_frame
+		max_drop = maxf(max_drop, mount.position.distance_to(last_grip.origin))
+		last_grip = mount.transform
+		recovered = recovered or player.active_clip == "Idle"
+	check(recovered and player.active_clip == "Idle" and player._idle_wait < 1.0 and lab._bow.ammo == ammo - 1,
+		"Shooting from an idle gesture returns to ordinary idle and restarts the wait")
+	check(max_drop < 0.025 and mount.transform.is_equal_approx(idle_grip),
+		"The Bow grip returns smoothly to its relaxed position (%.3f m)" % max_drop)
+	player.combat_handoffs = handoffs
+
+func check_crossbow_settle(lab: Node3D, menu: OptionButton) -> void:
+	equip(menu, 3)
+	await ticks(14)
+	var player = lab.player
+	var mount := lab._crossbow_mount as MeshInstance3D
+	var rail: Vector3 = player.visual.global_basis.inverse() * mount.global_basis.z.normalized()
+	check(rail.y < -0.40, "MD2's source wrist carries the idle crossbow diagonally down")
+	attack(true)
+	await ticks(2)
+	attack(false)
+	var idle_mesh := mount.mesh
+	var seen_recoil_mesh := false
+	var previous := mount.to_global(CrossPollinator.MUZZLE)
+	var largest_step := 0.0
+	var idle_frames := 0
+	var idle_start := -1
+	var max_recovery_step := 0.0
+	var previous_mesh := mount.mesh
+	for frame in 90:
+		await physics_frame
+		var grip := mount.to_global(CrossPollinator.MUZZLE)
+		var scale := mount.global_basis.get_scale()
+		check(scale.distance_to(Vector3.ONE) < 0.01, "Crossbow stays full size during recoil and blend-out")
+		seen_recoil_mesh = seen_recoil_mesh or mount.mesh != idle_mesh
+		if player.active_clip == CrossPollinator.RECOVERY and mount.mesh == previous_mesh:
+			max_recovery_step = maxf(max_recovery_step, previous.distance_to(grip))
+		if player.active_clip == "Idle":
+			if idle_start < 0:
+				idle_start = frame
+				check(player.source_transition.duration >= 0.25
+					and player.source_transition.incoming_weight < 0.05,
+					"Crossbow eases into the lowering pose")
+			largest_step = maxf(largest_step, previous.distance_to(grip))
+			idle_frames += 1
+			if idle_frames == 20:
+				break
+		previous = grip
+		previous_mesh = mount.mesh
+	check(max_recovery_step < 0.080, "The source recoil lowers smoothly between its authored frames")
+	check(idle_start >= 0 and idle_start < 40 and idle_frames == 20
+		and largest_step < 0.09 and player.source_transition.incoming_weight == 1.0,
+		"The crossbow settles back to idle without snapping the muzzle (%.3f m)" % largest_step)
+	check(seen_recoil_mesh and mount.mesh == idle_mesh, "The source recoil mesh swaps back to the carry mesh")
+	var weapon_bone: int = player.skeleton.find_bone("J_L_Weapon")
+	var weapon_pose: Transform3D = player.skeleton.global_transform * player.skeleton.get_bone_global_pose(weapon_bone)
+	check(mount.global_position.distance_to(weapon_pose * Vector3(0, 0.16, 0)) < 0.001
+		and mount.global_basis.z.normalized().dot(weapon_pose.basis.z.normalized()) > 0.9999,
+		"Idle uses the MD2 weapon socket and its 16 cm offset")
+	player.scripted_input = true
+	player.attack(true)
+	await ticks(3)
+	player.attack(false)
+	player.requested_direction = Vector2(0, 1)
+	player.requested_run = true
+	for frame in 45:
+		await physics_frame
+		if player.active_clip == "Run":
+			break
+	check(player.active_clip == "Run" and player.source_transition.duration >= 0.16
+		and player.source_transition.incoming_weight < 0.05,
+		"Releasing a shot while moving blends into the running pose")
+	var last_muzzle: Vector3 = player.visual.to_local(mount.to_global(CrossPollinator.MUZZLE))
+	var peak_moving_step := 0.0
+	for frame in 15:
+		await physics_frame
+		var muzzle: Vector3 = player.visual.to_local(mount.to_global(CrossPollinator.MUZZLE))
+		peak_moving_step = maxf(peak_moving_step, last_muzzle.distance_to(muzzle))
+		last_muzzle = muzzle
+	check(peak_moving_step < 0.19,
+		"The crossbow lowers into the run without a muzzle jump (%.3f m)" % peak_moving_step)
+	check(player.hybrid_motion.last_kind == "CrossbowRun" and mount.mesh == idle_mesh,
+		"Running after a shot restores the Actions & Stuff carry")
+	player.scripted_input = false
+	player.requested_direction = Vector2.ZERO
+	player.requested_run = false
+	equip(menu, 0)
+	lab.reset_player()
+	await ticks(12)
+
+func check_crossbow_equip_audio(lab: Node3D, menu: OptionButton) -> void:
+	var audio = lab.get_node("CombatAudio")
+	var sound := lab.get_node("HUD/CombatAudioToggle") as CheckButton
+	sound.button_pressed = true
+	equip(menu, 3)
+	var equip_samples: Array = audio._groups.get(&"crossbow_equip", [])
+	check(equip_samples.size() == 1 and audio._voices.any(func(voice): return voice.playing and voice.stream in equip_samples),
+		"Equipping the crossbow loads and plays its source cue")
+	equip(menu, 0)
+	var unequip_samples: Array = audio._groups.get(&"crossbow_unequip", [])
+	check(unequip_samples.size() == 1 and audio._voices.any(func(voice): return voice.playing and voice.stream in unequip_samples),
+		"Switching away from the crossbow plays its source cue")
+	sound.button_pressed = false
+	equip(menu, 3)
+	equip(menu, 0)
+	check(not audio._voices.any(func(voice): return voice.playing), "Combat mute suppresses weapon switch cues")
+
+func check_crossbow_flight_on_switch(lab: Node3D, menu: OptionButton) -> void:
+	var audio = lab.get_node("CombatAudio")
+	var sound := lab.get_node("HUD/CombatAudioToggle") as CheckButton
+	lab.reset_player()
+	await ticks(12)
+	sound.button_pressed = true
+	equip(menu, 3)
+	check(menu.selected == 3, "The flight fixture equips the Cross Pollinator")
+	var crossbow = lab._crossbow
+	var wall := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.0, 2.0, 0.2)
+	collider.shape = box
+	wall.add_child(collider)
+	lab.add_child(wall)
+	var origin := Vector3(24.0, 1.0, 0.0)
+	wall.position = origin + Vector3.BACK * 8.0
+	await ticks(2)
+	check(crossbow.fire(origin, Vector3.BACK, -401, origin), "The switch fixture launches a real Cross Pollinator bolt")
+	var voices: Dictionary = audio._flight_targets
+	var voice := voices.keys().front() as AudioStreamPlayer3D if voices.size() == 1 else null
+	check(voice != null and voice.playing, "The bolt already owns an active flight voice")
+	if voice != null:
+		var stream := voice.stream
+		var bolt := voices[voice] as Node3D
+		await ticks(2)
+		equip(menu, 0)
+		check(menu.selected == 0 and is_instance_valid(bolt), "The accepted switch leaves the projectile in flight")
+		check(voice.playing and voice.stream == stream and voices.get(voice) == bolt,
+			"Equipping another weapon keeps the existing projectile's flight voice")
+		await ticks(2)
+		check(voice.playing and is_instance_valid(bolt) and voice.global_position.distance_to(bolt.global_position) < 0.01,
+			"The retained voice still tracks the projectile after the switch")
+		var impact_choice: int = audio._next_choice.get(&"crossbow_hit", 0)
+		await ticks(16)
+		check(voices.is_empty() and not voice.playing and crossbow._bolts.is_empty()
+			and audio._next_choice.get(&"crossbow_hit", 0) != impact_choice,
+			"The crossbow impact plays and stops the surviving flight voice at the wall")
+	wall.queue_free()
+	sound.button_pressed = false
+	lab.reset_player()
+	await ticks(12)
+
+func check_bow_flight(lab: Node3D, menu: OptionButton) -> void:
+	var audio = lab.get_node("CombatAudio")
+	var sound := lab.get_node("HUD/CombatAudioToggle") as CheckButton
+	var group := &"bow_charged_flight"
+	var normal_group := &"bow_flight"
+	lab.reset_player()
+	await ticks(12)
+	equip(menu, 6)
+	sound.button_pressed = true
+	var bow = lab._bow
+	var origin := Vector3(18.0, 1.0, 0.0)
+	var wall := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.0, 2.0, 0.2)
+	collider.shape = box
+	wall.add_child(collider)
+	lab.add_child(wall)
+	wall.position = origin + Vector3.BACK * 8.0
+	await ticks(2)
+	var impacts: Array[Object] = []
+	var observe := func(hit: Dictionary, _direction: Vector3, serial: int, _strike: Dictionary):
+		if serial == -412:
+			impacts.append(hit.collider)
+	bow.arrow_impact.connect(observe)
+
+	var before: int = audio._next_choice.get(group, 0)
+	var normal_before: int = audio._next_choice.get(normal_group, 0)
+	var voices: Dictionary = audio._flight_targets
+	check(bow.fire_arrow(origin, Vector3.BACK, -411, origin, false)
+		and bow._bolts.size() == 1 and voices.size() == 1,
+		"A normal Bow shot gets its own spatial whoosh at launch")
+	var normal_bolt := bow._bolts[0].node as Node3D
+	var normal_voice := voices.find_key(normal_bolt) as AudioStreamPlayer3D
+	var normal_samples: Array = audio._groups.get(normal_group, [])
+	check(normal_samples.size() == 2 and normal_voice != null and normal_voice.stream in normal_samples
+		and audio._next_choice.get(normal_group, 0) == (normal_before + 1) % 2
+		and audio._next_choice.get(group, 0) == before,
+		"The regular shot selects its own variation and leaves the charged bank untouched")
+	check(bow.fire_arrow(origin + Vector3.RIGHT, Vector3.BACK, -412, origin, true),
+		"The flight fixture also launches a charged Bow arrow")
+	var samples: Array = audio._groups.get(group, [])
+	var voice := voices.find_key(bow._bolts.back().node) as AudioStreamPlayer3D
+	check(samples.size() == 4 and voice != null and voice.playing and voice.stream in samples
+		and voice != normal_voice and voices.size() == 2 and audio._next_choice.get(group, 0) == (before + 1) % 4,
+		"The charged arrow starts its own verified spatial whoosh in the shared flight pool")
+	if voice != null:
+		var stream := voice.stream
+		var bolt := voices[voice] as Node3D
+		check(bolt == bow._bolts.back().node and voice.global_position.distance_to(bolt.global_position) < 0.01,
+			"The audio source starts on the actual charged arrow")
+		await ticks(2)
+		equip(menu, 0)
+		await ticks(2)
+		check(menu.selected == 0 and voice.playing and voice.stream == stream
+			and is_instance_valid(bolt) and voices.get(voice) == bolt
+			and voice.global_position.distance_to(bolt.global_position) < 0.01,
+			"A weapon switch leaves the charged whoosh following its arrow")
+		check(normal_voice != null and normal_voice.playing and voices.get(normal_voice) == normal_bolt
+			and normal_voice.global_position.distance_to(normal_bolt.global_position) < 0.01,
+			"The same switch leaves the regular whoosh following its own arrow")
+		for i in 10:
+			if not impacts.is_empty():
+				break
+			await ticks(1)
+		check(impacts == [wall] and not voice.playing and not voices.has(voice) and bow._bolts.size() == 1
+			and normal_voice != null and normal_voice.playing and voices.get(normal_voice) == normal_bolt,
+			"The charged whoosh stops at its wall contact while the regular whoosh remains")
+	await ticks(16)
+	check(voices.is_empty() and bow._bolts.is_empty(),
+		"The regular whoosh ends when its own arrow reaches the wall")
+
+	for charged in [false, true]:
+		var flight_group := group if charged else normal_group
+		before = audio._next_choice.get(flight_group, 0)
+		check(bow.fire_arrow(origin + Vector3.BACK * 8.5, Vector3.BACK, -413, origin, charged)
+			and bow._bolts.is_empty() and voices.is_empty() and audio._next_choice.get(flight_group, 0) == before,
+			"A shot blocked inside muzzle clearance starts no flight voice")
+
+	for i in 3:
+		check(bow.fire_arrow(origin + Vector3.RIGHT * i * 0.2, Vector3.BACK, -420 - i, origin, false),
+			"The regular flight saturation fixture launches a bolt")
+	check(voices.size() == audio.VOICES_PER_POOL, "Regular shots can use the three shared flight voices")
+	var voice_count: int = audio._voices.size()
+	check(bow.fire_arrow(origin, Vector3.BACK, -414, origin, true)
+		and voices.size() == 3 and audio._voices.size() == voice_count and bow._bolts.size() == 4
+		and voices.find_key(bow._bolts.back().node) != null,
+		"A charged shot can replace a regular whoosh at the existing voice cap without losing an arrow")
+	var charged_bolt := bow._bolts.back().node as Node3D
+	check(bow.fire_arrow(origin, Vector3.BACK, -424, origin, false)
+		and voices.size() == 3 and voices.find_key(charged_bolt) != null
+		and voices.find_key(bow._bolts.back().node) == null,
+		"Another regular shot can fly through a full pool without cutting off the charge")
+	lab.reset_player()
+	check(voices.is_empty() and not audio.is_physics_processing() and bow._bolts.is_empty(),
+		"Reset releases both groups of arrows and voices")
+	check(bow.fire_arrow(origin, Vector3.BACK, -415, origin, true) and voices.size() == 1,
+		"The mute fixture starts one charged flight voice")
+	sound.button_pressed = false
+	check(voices.is_empty() and not audio.is_physics_processing(),
+		"Combat mute stops tracking the charged voice immediately")
+	before = audio._next_choice.get(group, 0)
+	check(bow.fire_arrow(origin, Vector3.BACK, -416, origin, true)
+		and voices.is_empty() and audio._next_choice.get(group, 0) == before,
+		"A charge fired while muted does not consume a whoosh sample")
+	normal_before = audio._next_choice.get(normal_group, 0)
+	check(bow.fire_arrow(origin, Vector3.BACK, -417, origin, false)
+		and voices.is_empty() and audio._next_choice.get(normal_group, 0) == normal_before,
+		"A regular shot fired while muted does not consume a whoosh sample")
+	bow.arrow_impact.disconnect(observe)
+	lab.reset_player()
+	wall.queue_free()
+	await ticks(12)
+
+func switch_cue_is_playing(audio: Node, group: StringName, count: int) -> bool:
+	var samples: Array = audio._groups.get(group, [])
+	return samples.size() == count and (count == 0 or audio._voices.any(
+		func(voice): return voice.playing and voice.stream in samples))
+
+func check_melee_equip_audio(lab: Node3D, menu: OptionButton) -> void:
+	var audio := lab.get_node("CombatAudio")
+	var sound := lab.get_node("HUD/CombatAudioToggle") as CheckButton
+	lab.reset_player()
+	await ticks(12)
+	equip(menu, 8)
+	check(menu.selected == 8 and not audio._groups.has(&"pickaxe_equip")
+		and not audio._voices.any(func(voice): return voice.playing),
+		"Changing melee tools while muted does not decode or play switch audio")
+	for preview: Array in [[8, &"tool_pickaxe_5", 3], [10, &"tool_axe_0", 1]]:
+		equip(menu, preview[0])
+		check(not audio._groups.has(preview[1]), "%s leaves its combat bank unloaded while muted" % menu.get_item_text(preview[0]))
+		var sabre_choice: int = audio._next_choice.get(&"hit", -1)
+		sound.button_pressed = true
+		check(menu.selected == preview[0] and switch_cue_is_playing(audio, preview[1], preview[2])
+			and audio._next_choice.get(&"hit", -1) == sabre_choice,
+			"%s previews its own verified sample when combat audio is enabled" % menu.get_item_text(preview[0]))
+		var samples: Array = audio._groups.get(preview[1], []).duplicate()
+		sound.button_pressed = false
+		sound.button_pressed = true
+		check(audio._groups.get(preview[1], []) == samples,
+			"%s reuses the verified bank on the next audio toggle" % menu.get_item_text(preview[0]))
+		sound.button_pressed = false
+	equip(menu, 0)
+	sound.button_pressed = true
+	var fixtures := [[1, &"sword", 1, 1], [2, &"curved_greatsword", 1, 1],
+		[4, &"prime_gauntlet", 3, 4], [5, &"cleaver", 1, 1],
+		[7, &"gauntlet", 0, 1], [8, &"pickaxe", 3, 3], [9, &"shovel", 1, 1], [10, &"axe", 1, 1]]
+	for spec: Array in fixtures:
+		var tool: StringName = spec[1]
+		equip(menu, spec[0])
+		var first_swing := StringName("tool_%s_0" % tool)
+		if spec[0] in [5, 7, 8, 9, 10]:
+			check(audio._groups.has(first_swing),
+				"%s has its verified swing ready on the first audible equip" % tool)
+		check(menu.selected == spec[0] and switch_cue_is_playing(audio, &"sabre_unequip", 1)
+			and switch_cue_is_playing(audio, StringName(tool + "_equip"), spec[2]),
+			"%s commits its verified equip family beside the outgoing Sabre cue" % tool)
+		equip(menu, 0)
+		check(menu.selected == 0 and switch_cue_is_playing(audio, StringName(tool + "_unequip"), spec[3])
+			and switch_cue_is_playing(audio, &"sabre_equip", 1),
+			"%s commits its verified unequip family beside the incoming Sabre cue" % tool)
+	check(lab.player.drop_for_lab(3.0), "Can enter the rejected weapon switch fixture")
+	await ticks(5)
+	var choice: Dictionary = audio._next_choice.duplicate()
+	equip(menu, 8)
+	check(menu.selected == 0 and audio._next_choice == choice,
+		"Rejecting a weapon switch while airborne never consumes a sample")
+	sound.button_pressed = false
+	lab.reset_player()
+	await ticks(12)

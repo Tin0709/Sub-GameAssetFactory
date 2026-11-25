@@ -1,0 +1,669 @@
+extends SceneTree
+
+var failures: Array[String] = []
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty():
+		Engine.physics_ticks_per_second = int(args[0])
+	call_deferred("run")
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures.append(message)
+		printerr("FAIL ", message)
+
+func contact(lab, delta: Vector3, serial: int, clip: String = "NativeFinisher", index: int = 2) -> float:
+	var body := lab.player.get_node("BodyCollision") as CollisionShape3D
+	lab._on_sabre_contact(body.global_position + delta, Vector3.RIGHT, clip, index, serial, false)
+	lab._process(1.0 / 60.0)
+	return lab.camera.h_offset / lab.camera.size
+
+func run() -> void:
+	var lab = load("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.set_process(false)
+	await physics_frame
+	if lab.get_node_or_null("CombatAudio") == null:
+		check(false, "Private MD2 player is available in MechanicLab")
+		lab.free()
+		quit(1)
+		return
+	check(is_zero_approx(contact(lab, Vector3(2.4, 1.9, 0), 100)), "Raised contact outside the three-dimensional outer radius does not shake")
+	check(lab._impact_light.visible, "An out-of-range shake does not suppress local contact light")
+	lab.reset_player()
+	var half := contact(lab, Vector3(1.8, 1.35, 0), 101)
+	check(is_equal_approx(half, 0.004), "Offset along two axes measures a 2.25 m distance with half strength")
+	lab.reset_player()
+	check(is_equal_approx(contact(lab, Vector3(0.9, 1.2, 0), 102), 0.008), "Three-dimensional inner radius applies the full kick")
+	lab.reset_player()
+	lab.camera.size = 6.0
+	check(is_equal_approx(contact(lab, Vector3(1.8, -1.35, 0), 103, "Attack3"), half), "Sword finisher is symmetric about the pawn and independent of zoom")
+	var age: float = lab._shake_age
+	contact(lab, Vector3(1.0, 0.0, 0.0), 103, "Attack3")
+	check(lab._shake_age > age, "A second target in the same swing does not restart the camera pulse")
+	lab.reset_player()
+	check(is_zero_approx(contact(lab, Vector3(1, 0, 0), 104, "Attack2", 1)), "Sword ordinary strike has zero shake")
+	check_shake_slider(lab)
+	check_contact_render_hitch(lab)
+	await check_sword_finisher_pulse(lab)
+	await check_contact_shadow_lifetime(lab)
+	check_shockwave_render_hitch(lab)
+	check_ground_spark_render_hitch(lab)
+	await check_melee_combo_shakes(lab)
+	await check_sabre_dive(lab)
+	await check_aerial_impact_support(lab)
+	if DisplayServer.get_name() != "headless":
+		await check_sabre_dive_presentation(lab)
+	await check_aerial_contact_pose(lab)
+	lab.free()
+	print("PAWN_SHAKE_RANGE failures=", failures)
+	quit(0 if failures.is_empty() else 1)
+
+func check_sword_finisher_pulse(lab) -> void:
+	lab.reset_player()
+	for i in 8:
+		await physics_frame
+	lab._select_weapon(lab.Weapon.SWORD)
+	check(lab._equipped_weapon == lab.Weapon.SWORD, "The camera fixture equips Sword")
+	var kick := contact(lab, Vector3.RIGHT, 109, "Attack3")
+	check(is_equal_approx(kick, 0.008), "Sword keeps its full first-frame kick")
+	lab._process(1.0 / 15.0)
+	var reversal: float = lab.camera.h_offset / lab.camera.size
+	check(absf(reversal + 0.005962) < 0.0001, "Sword shows its first reversal at low display cadence")
+	lab._process(1.0 / 15.0)
+	check(lab.camera.h_offset > 0.0, "Sword reverses back during the same pulse")
+	lab._process(0.13)
+	check(lab.camera.h_offset > 0.0, "Sword holds the last small wave until the measured fade")
+	lab._process(0.02)
+	check(is_zero_approx(lab.camera.h_offset), "Sword settles by the end of the measured pulse")
+	lab.reset_player()
+	for i in 8:
+		await physics_frame
+	lab._select_weapon(lab.Weapon.SABRE)
+	check(lab._equipped_weapon == lab.Weapon.SABRE, "The fixture restores Sabre")
+
+func check_shake_slider(lab) -> void:
+	var slider := lab.get_node_or_null("HUD/CameraShake/Slider") as HSlider
+	check(slider != null and slider.is_visible_in_tree(), "Camera shake has a visible live control")
+	if slider == null:
+		return
+	check(slider.value == 100.0, "Camera shake starts at the reference strength")
+	lab.reset_player()
+	slider.value = 50.0
+	check(is_equal_approx(contact(lab, Vector3.RIGHT, 106, "NativeCurvedAttack3"), 0.004),
+		"The 50 percent setting halves the first displayed kick")
+	slider.value = 0.0
+	check(is_zero_approx(lab.camera.h_offset), "Turning shake off immediately clears an active kick")
+	lab.reset_player()
+	check(is_zero_approx(contact(lab, Vector3.RIGHT, 107, "NativeCurvedAttack3"))
+		and lab._impact_light.visible and is_equal_approx(lab._impact_light.light_energy, 2.3),
+		"The zero setting keeps the camera steady and still shows the contact light")
+	slider.value = 100.0
+	lab.reset_player()
+	check(is_equal_approx(contact(lab, Vector3.RIGHT, 108, "NativeCurvedAttack3"), 0.008),
+		"Returning to full strength restores the reference kick")
+	lab.reset_player()
+
+func check_contact_render_hitch(lab) -> void:
+	var offsets: Array[float] = []
+	var energies: Array[float] = []
+	var body := lab.player.get_node("BodyCollision") as CollisionShape3D
+	for first_delta in [1.0 / 60.0, 0.22]:
+		lab.reset_player()
+		lab._on_sabre_contact(body.global_position + Vector3.RIGHT, Vector3.RIGHT, "Attack3", 2, 105, false)
+		lab._process(first_delta)
+		check(is_equal_approx(lab._impact_light.light_energy, 2.3)
+			and is_equal_approx(lab.camera.h_offset / lab.camera.size, 0.008),
+			"The first frame shows the full contact light and shake")
+		lab._process(1.0 / 30.0)
+		offsets.append(lab.camera.h_offset / lab.camera.size)
+		energies.append(lab._impact_light.light_energy)
+		lab._process(0.28)
+		check(not lab._impact_light.visible and is_zero_approx(lab.camera.h_offset),
+			"A later hitch clears both contact effects")
+	check(is_equal_approx(offsets[0], offsets[1]) and offsets[1] < 0.0
+		and is_equal_approx(energies[0], energies[1]) and energies[1] > 0.0 and energies[1] < 2.3,
+		"Light decay and camera reversal follow elapsed time after the first displayed frame")
+	var presenter = lab.player.render_presenter
+	var original_clock: float = presenter.display_clock
+	for age in [0.0, 1.0 / 30.0, 0.22]:
+		lab.reset_player()
+		var contact_time: float = presenter.display_clock + 0.05
+		lab._start_contact_light(body.global_position + Vector3.RIGHT, 106, 2.3, contact_time)
+		lab._process(0.0)
+		check(not lab._impact_light.visible, "The sampled light waits for the contact pose")
+		presenter.display_clock = contact_time + age
+		lab._process(age)
+		var initial_energy: float = lab._impact_light.light_energy
+		check(lab._impact_light.visible and is_equal_approx(initial_energy, 2.3),
+			"The sampled light starts at full energy on the first frame after a %.3f s delay" % age)
+		presenter.display_clock += 1.0 / 30.0
+		lab._process(1.0 / 30.0)
+		check(lab._impact_light.visible and is_equal_approx(lab._impact_light.light_energy, energies[0]),
+			"The sampled flash decays from its visible onset")
+		presenter.display_clock += 0.22
+		lab._process(0.22)
+		check(not lab._impact_light.visible, "An already displayed flash expires after a slow frame")
+		print("SAMPLED_LIGHT_HITCH delay=", age, " first_energy=", initial_energy)
+	lab.reset_player()
+	presenter.display_clock = original_clock
+
+func check_contact_shadow_lifetime(lab) -> void:
+	lab.reset_player()
+	var point: Vector3 = lab.player.global_position + Vector3.UP
+	var wall := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.012, 2.4, 3.0)
+	collision.shape = box
+	collision.position = Vector3(0.07, 0, -0.11)
+	wall.add_child(collision)
+	lab.add_child(wall)
+	wall.global_position = point + Vector3.RIGHT * 0.55
+	wall.rotate_y(0.45)
+	await physics_frame
+	await physics_frame
+	var light: OmniLight3D = lab._impact_light
+	lab._start_contact_light(point, 901, 1.8)
+	check(light.visible and light.shadow_enabled and lab._contact_shadow_casters.size() == 1,
+		"A nearby wall adds only its box to the impact light's own shadow pass")
+	if not lab._contact_shadow_casters.is_empty():
+		var caster: MeshInstance3D = lab._contact_shadow_casters[0]
+		var expected := collision.global_transform.scaled_local(box.size)
+		check(caster.global_transform.is_equal_approx(expected) and caster.visible
+			and light.shadow_caster_mask == caster.layers
+			and caster.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,
+			"The occluder follows the offset and rotation of the actual wall shape")
+		lab._process(0.0)
+		lab._process(0.18)
+		check(not light.visible and not light.shadow_enabled and not caster.visible,
+			"The light and its shadow caster retire together")
+		lab._start_contact_light(point + Vector3.LEFT * 6.0, 902, 1.8)
+		check(light.visible and not light.shadow_enabled and not caster.visible,
+			"An open-floor strike uses the unshadowed light")
+		lab._start_contact_light(point, 903, 1.8)
+		check(light.shadow_enabled and lab._contact_shadow_casters == [caster] and caster.visible,
+			"A later wall strike reuses the same shadow caster")
+		lab.reset_player()
+		check(not light.shadow_enabled and not caster.visible, "Reset clears the pending contact shadow")
+	lab.reset_player()
+	wall.free()
+
+func check_ground_spark_render_hitch(lab) -> void:
+	lab.reset_player()
+	var effects = lab.player.effects
+	var step := 1.0 / Engine.physics_ticks_per_second
+	effects.sample(step, false, Vector3.ZERO, Vector3.ZERO, -1)
+	var cue_time: float = effects.clock
+	lab._show_landing_burst(Vector3(0, 0, 1.5), 1, cue_time)
+	var emitted: int = effects.bursts
+	effects.present(cue_time - step / 2.0)
+	check(range(8).all(func(i): return effects.particle_at(i, cue_time - step / 2.0).life == 0.0),
+		"Floor sparks wait for the landing cue")
+	for i in ceili(0.43 / step):
+		effects.sample(step, false, Vector3.ZERO, Vector3.ZERO, -1)
+	var first_frame: float = effects.clock
+	effects.present(first_frame)
+	check(range(8).all(func(i):
+		return effects.particle_at(i, first_frame).life >= effects.particles[i].duration - step - 0.000001),
+		"The first late draw shows all eight floor sparks near their launch age")
+	check(effects.bursts == emitted, "A late draw does not trigger another floor burst")
+	for i in ceili(0.43 / step):
+		effects.sample(step, false, Vector3.ZERO, Vector3.ZERO, -1)
+	effects.present(effects.clock)
+	check(range(8).all(func(i): return effects.particle_at(i, effects.clock).life == 0.0),
+		"Floor sparks expire normally after they have been shown")
+	lab._show_landing_burst(Vector3(0, 0, 1.5), 2, effects.clock)
+	lab.reset_player()
+	effects.present(effects.clock)
+	check(range(8).all(func(i): return effects.particle_at(i, effects.clock).life == 0.0),
+		"Reset drops an unpublished floor burst")
+
+
+func check_shockwave_render_hitch(lab) -> void:
+	var presenter = lab.player.render_presenter
+	var original_clock: float = presenter.display_clock
+	var step: float = lab.get_physics_process_delta_time()
+	var ring: MeshInstance3D = lab._tool_slam_ring
+	var material := ring.material_override as ShaderMaterial
+	var duration := lab.get_node("HUD/ImpactFxPanel/Rows/SlamDuration/Slider") as Slider
+	for preset in [50.0, 100.0]:
+		lab.reset_player()
+		duration.value = preset
+		var seconds: float = lab.GROUND_SLAM_DURATION * preset / 100.0
+		for delay in [step * 0.5, 0.25]:
+			var cue: float = presenter.display_clock + step
+			lab._show_tool_slam_ring(Vector3.ZERO, "grass", cue)
+			lab._process(0.0)
+			check(not ring.visible, "The shockwave waits for its montage pose")
+			presenter.display_clock = cue + delay
+			lab._process(delay)
+			var progress: float = material.get_shader_parameter(&"progress")
+			var visible_age := minf(delay, step)
+			check(ring.visible and is_equal_approx(progress, visible_age / seconds),
+				"The %d percent shockwave starts near its inner radius at a %.3f s delay" % [preset, delay])
+			presenter.display_clock += step
+			lab._process(step)
+			check(ring.visible and is_equal_approx(float(material.get_shader_parameter(&"progress")),
+				(visible_age + step) / seconds), "A displayed wave keeps expanding at its normal rate")
+			presenter.display_clock += seconds + step
+			lab._process(seconds + step)
+			check(not ring.visible and lab._tool_slam_time < 0.0, "A displayed shockwave expires after a later skipped frame")
+			print("SHOCKWAVE_HITCH preset=", preset, " delay=", delay, " first_progress=", progress)
+		var cue: float = presenter.display_clock + step
+		var opacity := lab.get_node("HUD/ImpactFxPanel/Rows/SlamOpacity/Slider") as Slider
+		opacity.value = 0.0
+		lab._show_tool_slam_ring(Vector3.ZERO, "grass", cue)
+		presenter.display_clock = cue + 0.25
+		lab._process(0.25)
+		presenter.display_clock += seconds + step
+		lab._process(seconds + step)
+		opacity.value = 100.0
+		lab._process(0.0)
+		check(not ring.visible, "Restoring opacity cannot resurrect an expired wave")
+	duration.value = 100.0
+	lab.reset_player()
+	presenter.display_clock = original_clock
+
+func check_melee_combo_shakes(lab) -> void:
+	var group := lab.get_node("Zombies") as Node3D
+	var actor: CharacterBody3D = lab.player
+	if not group.spawn(actor, Basis.IDENTITY, lab.get_node("CombatEffects")):
+		check(false, "A stationary target is available for melee camera checks")
+		return
+	var target := group.get_child(0) as CharacterBody3D
+	target.set_physics_process(false)
+	var contacts: Array[int] = []
+	var record_contact := func(_point, _direction, _clip, _index, serial: int, _lethal):
+		contacts.append(serial)
+	group.sabre_contact.connect(record_contact)
+	var menu := lab.get_node("HUD/Weapon") as OptionButton
+	var expected := {0: 0.008, 1: 0.008, 2: 0.008, 4: 0.004, 5: 0.008,
+		7: 0.004, 8: 0.0, 9: 0.0, 10: 0.008}
+	for weapon: int in expected:
+		lab.reset_player()
+		lab._select_weapon(weapon)
+		for i in 8:
+			await physics_frame
+		check(lab._equipped_weapon == weapon, "The camera fixture equips %s" % menu.get_item_text(weapon))
+		target.health = 100
+		target.global_position = actor.global_position + actor.visual.global_basis.z * 1.3
+		contacts.clear()
+		var kicks: Array[float] = []
+		var lights: Array[float] = []
+		var key := InputEventKey.new()
+		key.physical_keycode = KEY_E
+		key.pressed = true
+		root.push_input(key, true)
+		for i in Engine.physics_ticks_per_second * 5:
+			await physics_frame
+			if contacts.size() <= kicks.size():
+				continue
+			actor.render_presenter.prepare(1.0)
+			lab._process(0.0)
+			kicks.append(lab.camera.h_offset / lab.camera.size if lab._shake_serial == contacts.back() else 0.0)
+			lights.append(lab._impact_light.light_energy if lab._impact_light.visible else 0.0)
+			if kicks.size() == 3:
+				break
+		key = InputEventKey.new()
+		key.physical_keycode = KEY_E
+		root.push_input(key, true)
+		check(kicks.size() == 3, "Held E lands three real %s hits" % menu.get_item_text(weapon))
+		if kicks.size() == 3:
+			check(is_zero_approx(kicks[0]) and is_zero_approx(kicks[1]),
+				"The %s combo has no camera pulse on the first two hits" % menu.get_item_text(weapon))
+			# Shovel's separate cue can share the last hit's display frame
+			# without sharing its source timestamp.
+			if weapon != lab.Weapon.SHOVEL:
+				check(is_equal_approx(kicks[2], expected[weapon]),
+					"The %s combo uses the correct finisher camera response" % menu.get_item_text(weapon))
+			if expected[weapon] > 0.0:
+				var gauntlets: bool = weapon == lab.Weapon.GAUNTLETS or weapon == lab.Weapon.BASIC_GAUNTLETS
+				var duration := 0.20 if gauntlets else 0.28
+				check(is_equal_approx(lab._shake_duration, duration),
+					"The %s combo uses its source class's calibrated pulse duration" % menu.get_item_text(weapon))
+			check(lights.all(func(energy: float): return energy >= 1.79)
+				and (expected[weapon] == 0.0 or is_equal_approx(lights[2], 2.3)),
+				"The %s combo keeps bright contact feedback at the impact pose" % menu.get_item_text(weapon))
+		print("MELEE_COMBO_SHAKE ", menu.get_item_text(weapon), " kicks=", kicks, " contact_lights=", lights)
+	group.sabre_contact.disconnect(record_contact)
+	target.free()
+	lab.reset_player()
+	for i in 8:
+		await physics_frame
+	lab._select_weapon(lab.Weapon.SABRE)
+	check(lab._equipped_weapon == lab.Weapon.SABRE, "The combo matrix restores Sabre for the aerial checks")
+
+func check_sabre_dive(lab) -> void:
+	var landings: Array[int] = []
+	var actor = lab.player
+	var ground_layers: Array[Dictionary] = []
+	var record_ground_layer := func(_cue: Dictionary, _serial: int, sample: float):
+		var source: float = actor.combo.time - (actor.effects.clock - sample) * actor.combo.playback_rate()
+		ground_layers.append({"sample": sample, "source": source})
+	actor.tool_ground_cue.connect(record_ground_layer)
+	lab.player.heavy_jump_landed.connect(func(_point, _forward, _serial, _height):
+		landings.append(Engine.get_physics_frames()))
+	for attempt in 4:
+		lab.reset_player()
+		ground_layers.clear()
+		for i in 8:
+			await physics_frame
+		var target: CharacterBody3D
+		var target_hits: Array[int] = []
+		if attempt == 3:
+			lab.get_node("HUD/SpawnZombie").pressed.emit()
+			target = lab.get_node("Zombies").get_child(0)
+			target.set_physics_process(false)
+			target.collision_layer = 0
+			target.global_position = lab.player.global_position + lab.player.visual.global_basis.z * 1.5
+			lab.get_node("Zombies").sabre_contact.connect(func(_point, _direction, _clip, _index, _serial, _lethal):
+				target_hits.append(Engine.get_physics_frames()))
+		await start_sabre_dive(lab)
+		for i in Engine.physics_ticks_per_second:
+			await physics_frame
+			if landings.size() > attempt:
+				break
+		check(landings.size() == attempt + 1, "A real Sabre dive lands on the empty floor")
+		if landings.size() != attempt + 1:
+			return
+		check(lab._shake_duration == 0.0, "Touchdown leaves the camera stable until the montage cue")
+		check(not lab._impact_light.visible and not lab.player.effects.particles.any(func(particle): return particle.life > 0.0),
+			"Sabre touchdown waits for the montage before showing the impact burst")
+		if attempt == 1:
+			lab.reset_player()
+		elif attempt == 2:
+			lab._on_player_hit(100)
+		var onset := -1
+		var flash_frame := -1
+		var burst_frame := -1
+		var sampled_kick := 0.0
+		for i in 16:
+			await physics_frame
+			var frame := Engine.get_physics_frames() - 1
+			if lab._shake_duration > 0.0 and onset < 0:
+				onset = frame
+				lab.player.render_presenter.prepare(1.0)
+				lab._process(0.0)
+				sampled_kick = lab.camera.h_offset / lab.camera.size
+			if lab._light_sample_time >= 0.0 and flash_frame < 0:
+				flash_frame = frame
+			if burst_frame < 0 and lab.player.effects.particles.any(func(particle): return particle.life > 0.0):
+				burst_frame = frame
+		if attempt in [1, 2]:
+			check(onset < 0 and flash_frame < 0 and burst_frame < 0 and is_zero_approx(lab.camera.h_offset),
+				"Reset and defeat discard the queued aerial shake, flash and burst")
+			check(ground_layers.is_empty() and not lab._tool_slam_ring.visible,
+				"Reset and defeat discard the matching dust and shockwave")
+			continue
+		var authored_keys := [0.281534761, 0.285736203, 0.290357769]
+		check(ground_layers.size() == authored_keys.size(), "Sabre plays its three separately authored landing layers")
+		if ground_layers.size() == authored_keys.size():
+			for i in authored_keys.size():
+				check(absf(float(ground_layers[i].source) - float(authored_keys[i])) < 0.00001,
+					"Sabre landing layer %d retains its montage time" % i)
+			var impact: float = ground_layers.back().sample
+			var sparks: int = actor.effects.particles.filter(func(p): return absf(float(p.born) - impact) < 0.00001).size()
+			var forward: Vector3 = actor.visual.global_basis.z.slide(Vector3.UP).normalized()
+			var reach: float = (lab._tool_slam_ring.global_position - actor.global_position).dot(forward)
+			check(is_equal_approx(lab._tool_slam_time, impact) and sparks == 8 and absf(reach - 1.75) < 0.02,
+				"The ring uses its 175 cm reach and shares an exact birth time with floor sparks")
+		var flash_delay := ceili(0.056890413 * Engine.physics_ticks_per_second)
+		check(flash_frame == landings[attempt] + flash_delay and burst_frame == flash_frame,
+			"The aerial light and sparks are sampled at the authored one-shot VFX key")
+		var delay := ceili(0.052268848 * Engine.physics_ticks_per_second)
+		check(onset == landings[attempt] + delay and is_equal_approx(sampled_kick, 0.008),
+			"The Sabre camera pulse reaches its full kick at the sampled montage cue")
+		if target != null:
+			var damage_delay := ceili(0.054369554 * Engine.physics_ticks_per_second)
+			check(target_hits == [landings[attempt] + damage_delay] and target.health == 8
+				and is_equal_approx(lab._light_peak, 2.3),
+				"Target damage keeps its own key and cannot replace the landing flash")
+			target.free()
+		print("SABRE_DIVE_SHAKE touchdown=", landings[attempt], " onset=", onset, " flash=", flash_frame, " burst=", burst_frame)
+	actor.tool_ground_cue.disconnect(record_ground_layer)
+
+func check_aerial_impact_support(lab) -> void:
+	for slot: int in [lab.Weapon.SABRE, lab.Weapon.SWORD, lab.Weapon.GAUNTLETS, lab.Weapon.BASIC_GAUNTLETS,
+			lab.Weapon.CLEAVER, lab.Weapon.PICKAXE, lab.Weapon.SHOVEL, lab.Weapon.AXE]:
+		await check_weapon_impact_support(lab, slot)
+	lab._select_weapon(lab.Weapon.SABRE)
+
+func check_weapon_impact_support(lab, slot: int) -> void:
+	var group: Node = lab.get_node("Zombies")
+	for fixture in ["flat", "ledge", "wall"]:
+		lab.reset_player()
+		for i in 2:
+			await physics_frame
+		lab._select_weapon(slot)
+		check(lab._equipped_weapon == slot, "The floor contact test equips slot %d" % slot)
+		var strike_reach: float = group.air_centre_offset()
+		var forward: Vector3 = lab.player.visual.global_basis.z.slide(Vector3.UP).normalized()
+		var floor_height := 0.4 if fixture == "ledge" else 0.0
+		var blocker: StaticBody3D
+		if fixture != "flat":
+			blocker = StaticBody3D.new()
+			var shape := BoxShape3D.new()
+			var collision := CollisionShape3D.new()
+			collision.shape = shape
+			blocker.add_child(collision)
+			if fixture == "ledge":
+				shape.size = Vector3(1.0, floor_height, 1.0)
+				blocker.position.y = floor_height * 0.5
+				lab.player.position.y += floor_height
+			else:
+				shape.size = Vector3(2.0, 2.0, 0.2)
+				blocker.basis = Basis.looking_at(forward, Vector3.UP, true)
+				blocker.position = forward + Vector3.UP
+			lab.add_child(blocker)
+		for i in 8:
+			await physics_frame
+		var damage_centres: Array[Vector3] = []
+		var remember_centre := func(point: Vector3, _serial: int): damage_centres.append(point)
+		group.sabre_landing.connect(remember_centre)
+		await start_sabre_dive(lab)
+		for i in Engine.physics_ticks_per_second:
+			await physics_frame
+			if lab._light_sample_time >= 0.0:
+				break
+		group.sabre_landing.disconnect(remember_centre)
+		var context := "slot %d on %s" % [slot, fixture]
+		check(damage_centres.size() == 1 and lab._light_sample_time >= 0.0,
+			"An aerial attack emits both combat and presentation cues for %s" % context)
+		if slot == lab.Weapon.SABRE:
+			check((lab._tool_slam_time >= 0.0) == (fixture == "flat"),
+				"The Sabre shockwave appears only when the full ring is supported for %s" % context)
+		if not damage_centres.is_empty():
+			var light: Vector3 = lab._impact_light.global_position
+			var origin: Vector3 = lab.player.global_position
+			var reach := (light - origin).dot(forward)
+			check(absf((damage_centres[0] - origin).dot(forward) - strike_reach) < 0.02,
+				"The damage centre keeps its weapon offset for %s" % context)
+			check(absf(light.y - floor_height - 0.60) < 0.02, "The flash uses the touchdown height for %s" % context)
+			var particle_origin := light - Vector3.UP * 0.48
+			var floor_sparks: int = lab.player.effects.particles.filter(func(particle):
+				return particle.life > 0.0 and not particle.history.is_empty() \
+					and particle.history[0].position.is_equal_approx(particle_origin)).size()
+			check(floor_sparks == 8, "The flash and the eight floor sparks share an origin for %s" % context)
+			match fixture:
+				"flat":
+					check(absf(reach - strike_reach) < 0.02, "On flat ground the flash keeps its original reach for %s" % context)
+				"ledge":
+					check(absf(light.x) < 0.5 and absf(light.z) < 0.5, "The flash stays on the raised ledge for %s" % context)
+				"wall":
+					check(absf(reach - minf(strike_reach, 0.82)) < 0.02, "The flash stays in front of the wall for %s" % context)
+			print("AERIAL_IMPACT_SUPPORT ", context, " reach=", reach, " light=", light, " damage=", damage_centres[0])
+		if blocker != null:
+			blocker.free()
+	lab.reset_player()
+	for i in 2:
+		await physics_frame
+
+func start_sabre_dive(lab) -> void:
+	lab.get_node("HUD/DropMedium").pressed.emit()
+	for i in 2:
+		await physics_frame
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_E
+	event.pressed = true
+	root.push_input(event, true)
+	for i in 2:
+		await physics_frame
+	event = InputEventKey.new()
+	event.physical_keycode = KEY_E
+	root.push_input(event, true)
+
+func check_aerial_contact_pose(lab) -> void:
+	lab.set_process(false)
+	var group: Node = lab.get_node("Zombies")
+	var sparks = lab.get_node("ContactSparks")
+	sparks.process_mode = Node.PROCESS_MODE_DISABLED
+	for sample: Array in [[lab.Weapon.SABRE, false], [lab.Weapon.SWORD, false],
+			[lab.Weapon.CURVED_GREATSWORD, false], [lab.Weapon.AXE, false], [lab.Weapon.CURVED_GREATSWORD, true]]:
+		var slot: int = sample[0]
+		var splash: bool = sample[1]
+		lab.reset_player()
+		for i in 8:
+			await physics_frame
+		lab._select_weapon(slot)
+		check(lab._equipped_weapon == slot, "The aerial contact test equips slot %d" % slot)
+		lab.get_node("HUD/SpawnZombie").pressed.emit()
+		var forward: Vector3 = lab.player.visual.global_basis.z
+		var target = group.get_child(0)
+		target.set_physics_process(false)
+		target.collision_layer = 0
+		target.global_position = lab.player.global_position + forward * (3.55 if splash else 1.5)
+		var contacts: Array[Vector3] = []
+		group.sabre_contact.connect(func(point, _direction, _clip, _index, _serial, _lethal):
+			contacts.append(point), CONNECT_ONE_SHOT)
+		var landings: Array[Vector3] = []
+		group.sabre_landing.connect(func(point, _serial): landings.append(point), CONNECT_ONE_SHOT)
+		await start_sabre_dive(lab)
+		for i in Engine.physics_ticks_per_second:
+			await physics_frame
+			if not contacts.is_empty():
+				break
+		check(contacts.size() == 1, "The aerial attack hits one target in slot %d" % slot)
+		if not contacts.is_empty():
+			var clock: float = lab.player.effects.clock
+			lab.player.render_presenter.prepare(0.0)
+			sparks._process(0.0)
+			lab._process(0.0)
+			var early_count: int = sparks._streaks.visible_instance_count
+			check(early_count == 0, "Aerial body sparks wait for the contact pose in slot %d" % slot)
+			var early_flash: Variant = target._mesh.get_instance_shader_parameter(&"hit_flash")
+			check(early_flash in [null, 0.0] and target.health < target.max_health,
+				"Aerial body flash waits for the contact pose after damage in slot %d" % slot)
+			if slot != lab.Weapon.SABRE:
+				check(not lab._impact_light.visible, "The landing light waits for the contact pose in slot %d" % slot)
+				check(is_equal_approx(lab._light_sample_time, clock),
+					"The landing light uses the current physics pose in slot %d" % slot)
+				check(landings.size() == 1, "The weapon reports one floor contact in slot %d" % slot)
+				if landings.size() == 1:
+					var floor_count := 0
+					var floor_point := Vector3(landings[0].x, 0.12, landings[0].z)
+					for i in lab.player.effects.particles.size():
+						var particle: Dictionary = lab.player.effects.particles[i]
+						if is_equal_approx(particle.born, clock) and floor_point.is_equal_approx(particle.position):
+							floor_count += 1
+							check(lab.player.effects.particle_at(i, lab.player.render_presenter.display_clock).life == 0.0
+								and lab.player.effects.particle_at(i, clock).life > 0.0,
+								"A floor particle appears first on the contact pose")
+					check(floor_count == 8, "One floor burst starts on the contact pose in slot %d" % slot)
+			lab.player.render_presenter.prepare(1.0)
+			sparks._process(0.0)
+			lab._process(0.0)
+			check(sparks._streaks.visible_instance_count == 9, "One body burst starts on the contact pose in slot %d" % slot)
+			var flash: Variant = target._mesh.get_instance_shader_parameter(&"hit_flash")
+			check(is_equal_approx(float(flash), 0.3 if splash else 1.0),
+				"Aerial body flash starts with the body sparks in slot %d" % slot)
+			var center: Vector3 = target.combat_center()
+			var capsule: Vector2 = target.contact_capsule_dimensions()
+			var axis := Vector3.UP * capsule.y
+			var birth := Vector3.ZERO
+			var points := 0
+			for spark in sparks._particles:
+				if spark.age < spark.lifetime:
+					birth += spark.origin - spark.velocity.normalized() * 0.21
+					points += 1
+			if points > 0:
+				birth /= points
+			if splash:
+				check(points == 9 and birth.distance_to(contacts[0]) < 0.001,
+					"Splash sparks keep their impact origin even outside the blade path")
+			elif points > 0:
+				var body_point := Geometry3D.get_closest_point_to_segment(birth, center - axis, center + axis)
+				check(absf(birth.distance_to(body_point) - capsule.x) < 0.001,
+					"The direct aerial blade sparks start on the target capsule in slot %d" % slot)
+				var blade_base: Vector3 = lab.player.marker_base.global_position
+				var blade_tip: Vector3 = lab.player.marker_tip.global_position
+				var pair := Geometry3D.get_closest_points_between_segments(center - axis, center + axis, blade_base, blade_tip)
+				var expected_normal := (pair[1] - pair[0]).normalized()
+				var expected := pair[0] + expected_normal * capsule.x
+				if not expected_normal.is_zero_approx():
+					check(expected.distance_to(birth) < 0.001,
+						"The spark position uses the real blade contact pose in slot %d" % slot)
+				var lower_body: float = center.y - capsule.y - capsule.x
+				if birth.y <= lower_body + 0.11:
+					var rising: bool = sparks._particles.all(func(spark): return spark.age >= spark.lifetime or spark.velocity.y >= 0.0)
+					check(rising, "A lower-body blade contact keeps its sparks above the floor in slot %d" % slot)
+				print("AIR_SPARK_SURFACE slot=", slot, " shift=", birth.distance_to(contacts[0]), " origin=", birth)
+			if slot != lab.Weapon.SABRE:
+				check(lab._impact_light.visible and is_equal_approx(lab._impact_light.light_energy, 2.3),
+					"The floor flash keeps priority over the body flash at full intensity in slot %d" % slot)
+			print("AERIAL_CONTACT_POSE slot=", slot, " splash=", splash, " early_streaks=", early_count,
+				" on_pose_streaks=", sparks._streaks.visible_instance_count)
+		target.free()
+		if contacts.is_empty():
+			break
+
+func check_sabre_dive_presentation(lab) -> void:
+	lab.reset_player()
+	lab.set_process(true)
+	var landing: Array[int] = []
+	var first_draw := {}
+	lab.player.heavy_jump_landed.connect(func(_point, _forward, _serial, _height):
+		landing.append(Engine.get_physics_frames()), CONNECT_ONE_SHOT)
+	var sample := func():
+		if landing.is_empty():
+			return
+		var render_tick := Engine.get_physics_frames() + Engine.get_physics_interpolation_fraction() - 1.0
+		var elapsed := render_tick - landing[0]
+		if not first_draw.has("camera") and not is_zero_approx(lab.camera.h_offset):
+			first_draw.camera = elapsed
+			first_draw.kick = lab.camera.h_offset / lab.camera.size
+		var light: OmniLight3D = lab._impact_light
+		if not first_draw.has("light") and light.is_visible_in_tree() and light.light_energy > 0.0:
+			first_draw.light = elapsed
+		if not first_draw.has("ring") and lab._tool_slam_ring.visible:
+			first_draw.ring = elapsed
+		if first_draw.has("sparks"):
+			return
+		var sparks: MultiMesh = lab.player.effects.sparks.multimesh
+		for i in sparks.instance_count:
+			if sparks.get_instance_color(i).a > 0.001 and sparks.get_instance_transform(i).origin.y < 0.45:
+				first_draw.sparks = elapsed
+				break
+	RenderingServer.frame_pre_draw.connect(sample)
+	for i in 8:
+		await physics_frame
+	await start_sabre_dive(lab)
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+		if first_draw.size() == 5:
+			break
+	RenderingServer.frame_pre_draw.disconnect(sample)
+	var cue := 0.056890413 * Engine.physics_ticks_per_second
+	check(first_draw.get("light", -1.0) >= cue - 0.000001
+		and is_equal_approx(first_draw.get("light", -1.0), first_draw.get("sparks", -2.0))
+		and is_equal_approx(first_draw.get("light", -1.0), first_draw.get("ring", -2.0)),
+		"The rendered floor flash, ring and sparks start together on or after the authored pose")
+	var shake_cue := 0.052268848 * Engine.physics_ticks_per_second
+	check(first_draw.get("camera", -1.0) >= shake_cue - 0.000001
+		and is_equal_approx(first_draw.get("kick", 0.0), 0.008),
+		"The displayed camera waits for its authored pose and begins at full strength")
+	await create_timer(0.25).timeout
+	check(is_zero_approx(lab.camera.h_offset), "The displayed pulse settles back to the original camera offset")
+	print("SABRE_DIVE_FIRST_DRAW cue=", cue, " draw=", first_draw)

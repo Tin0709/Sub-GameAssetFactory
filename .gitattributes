@@ -1,3 +1,6 @@
 # Store source directly in Git, including when a global LFS rule exists.
 * text=auto -filter
 /.githooks/* text eol=lf
+
+# Keep the exact source bytes used by the terrain irradiance cache.
+/game_mobile_3d/materials/world_map_surface_v5.gdshaderinc -text whitespace=cr-at-eol

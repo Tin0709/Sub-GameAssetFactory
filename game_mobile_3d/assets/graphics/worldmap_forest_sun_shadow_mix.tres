@@ -1,0 +1,29 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/scene_lighting_mix.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Rừng ẩm · Nắng và bóng"
+description = "Viền nắng mềm, sắc đá trong bóng xanh và mảng Sculk phát sáng dọc lối rừng."
+review_tip = "Xem lối rừng lúc 16:30 và 22:00. Chỉnh Sculk phát sáng để so riêng lớp nền xanh. Dùng Hoàn tác để về phối trước."
+strengths = Dictionary[StringName, float]({
+&"projected_sun_position": 1.0,
+&"projected_sun_softness": 0.75,
+&"cool_shadow_detail": 0.70,
+&"diffuse_openings": 0.45,
+&"sunlit_mist": 0.36,
+&"daylight_haze": 0.85,
+&"local_mist": 0.18,
+&"daylight_bounce": 0.65,
+&"cliff_mist": 0.65,
+&"night_cliff_mist": 1.0,
+&"night_spatial_sky": 0.65,
+&"night_stone_fill_balance": 0.72,
+&"bloom_diffusion": 0.60,
+&"sculk_surface": 0.65,
+&"forest_path_placement": 1.0,
+&"forest_path_air_beam": 0.65,
+&"night_depth_scatter": 1.0,
+&"night_stone_top_cool": 0.12
+})

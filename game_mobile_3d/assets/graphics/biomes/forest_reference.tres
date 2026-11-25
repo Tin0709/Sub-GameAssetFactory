@@ -1,0 +1,290 @@
+[gd_resource type="Resource" load_steps=40 format=3]
+
+[ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
+
+[ext_resource type="Resource" path="res://assets/graphics/biomes/forest_overcast.tres" id="weather"]
+
+[ext_resource type="Script" path="res://scripts/ground_haze_profile.gd" id="haze"]
+
+[sub_resource type="Resource" id="ForestGroundHaze"]
+script = ExtResource("haze")
+depth_behind_subject_m = Vector2(1.5, 6.5)
+height_above_map_base_m = Vector2(1.5, 7)
+max_gain = 2.0
+
+[sub_resource type="Resource" id="ForestTwilightGroundHaze"]
+script = ExtResource("haze")
+depth_behind_subject_m = Vector2(1.5, 6.5)
+height_above_map_base_m = Vector2(1.5, 14)
+max_gain = 7.0
+morning_hours = Vector4(0, 0, 0, 0)
+evening_hours = Vector4(19, 19.5, 20, 21)
+
+[sub_resource type="Curve" id="PathLampPhase"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.145833333, 1), 0.0, 0.0, 0, 0, Vector2(0.208333333, 0), 0.0, 0.0, 0, 0, Vector2(0.783333333, 0), 0.0, 0.0, 0, 0, Vector2(0.8125, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="NightExposureZoom"]
+_data = [Vector2(0, 0.5), 0.0, 0.0, 0, 0, Vector2(0.145833333, 0.5), 0.0, 0.0, 0, 0, Vector2(0.1875, 0), 0.0, 0.0, 0, 0, Vector2(0.791666667, 0), 0.0, 0.0, 0, 0, Vector2(0.8125, 0.5), 0.0, 0.0, 0, 0, Vector2(1, 0.5), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="GroveMistPhase"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.452083333, 1), 0.0, 0.0, 0, 0, Vector2(0.4925, 0), 0.0, 0.0, 0, 0, Vector2(0.5075, 0), 0.0, 0.0, 0, 0, Vector2(0.547916667, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="ProjectedOpeningRecovery"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0), 0.0, 0.0, 0, 0, Vector2(0.395833333, 1), 0.0, 0.0, 0, 0, Vector2(0.447916667, 0), 0.0, 0.0, 0, 0, Vector2(0.552083333, 0), 0.0, 0.0, 0, 0, Vector2(0.59375, 1), 0.0, 0.0, 0, 0, Vector2(0.6875, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 8
+
+[sub_resource type="Curve" id="LowForestMistPhase"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.8125, 0), 0.0, 0.0, 0, 0, Vector2(0.833333333, 1), 0.0, 0.0, 0, 0, Vector2(0.854166667, 1), 0.0, 0.0, 0, 0, Vector2(0.885416667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="DirectionalGroundSky"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.65625, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.6), 0.0, 0.0, 0, 0, Vector2(0.729166667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Curve" id="LocalDiffuseFieldHours"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 1), 0.0, 0.0, 0, 0, Vector2(0.364583333, 0), 0.0, 0.0, 0, 0, Vector2(0.625, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.78), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 8
+
+[sub_resource type="Curve" id="AfternoonKey"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.65), 0.0, 0.0, 0, 0, Vector2(0.772916667, 0.65), 0.0, 0.0, 0, 0, Vector2(0.8125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="ShadowGradeRecovery"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 1), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.5625, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 8
+
+[sub_resource type="Curve" id="ForestAmbientHours"]
+max_value = 1.35
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.229166667, 1), 0.0, 0.0, 0, 0, Vector2(0.354166667, 1.35), 0.0, 0.0, 0, 0, Vector2(0.4375, 1), 0.0, 0.0, 0, 0, Vector2(0.583333333, 1), 0.0, 0.0, 0, 0, Vector2(0.6875, 1.35), 0.0, 0.0, 0, 0, Vector2(0.78125, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 8
+
+[sub_resource type="Curve" id="ForestAmbientTintHours"]
+min_value = -1.0
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.2125, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.5), 0.0, 0.0, 0, 0, Vector2(0.333333333, 0), 0.0, 0.0, 0, 0, Vector2(0.375, -0.5), 0.0, 0.0, 0, 0, Vector2(0.416666667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 7
+
+[sub_resource type="Curve" id="ForestDayPathChroma"]
+_data = [Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.32), 0.0, 0.0, 0, 0, Vector2(0.395833333, 0.32), 0.0, 0.0, 0, 0, Vector2(0.46875, 0), 0.0, 0.0, 0, 0, Vector2(0.552083333, 0), 0.0, 0.0, 0, 0, Vector2(0.635416667, 0.32), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.32), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0]
+point_count = 8
+
+[sub_resource type="Curve" id="ForestEntryScatter"]
+max_value = 4.0
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 3.8), 0.0, 0.0, 0, 0, Vector2(0.333333333, 3.8), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.645833333, 3.8), 0.0, 0.0, 0, 0, Vector2(0.6875, 3.8), 0.0, 0.0, 0, 0, Vector2(0.791666667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 10
+
+[sub_resource type="Curve" id="ForestMistRearAmbient"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.55), 0.0, 0.0, 0, 0, Vector2(0.375, 0), 0.0, 0.0, 0, 0, Vector2(0.625, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.55), 0.0, 0.0, 0, 0, Vector2(0.770833333, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 8
+
+[sub_resource type="Curve" id="ForestCliffAirEntrySoftness"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.82), 0.0, 0.0, 0, 0, Vector2(0.427083333, 0), 0.0, 0.0, 0, 0, Vector2(0.625, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.82), 0.0, 0.0, 0, 0, Vector2(0.791666667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 8
+
+[sub_resource type="Curve" id="ForestMistFrontTransfer"]
+max_value = 2.1
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 1.4), 0.0, 0.0, 0, 0, Vector2(0.333333333, 1.037037), -14.933333, -14.933333, 0, 0, Vector2(0.375, 0.78), -8.0, -8.0, 0, 0, Vector2(0.416666667, 0), 0.0, 0.0, 0, 0, Vector2(0.625, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1.4), 0.0, 0.0, 0, 0, Vector2(0.791666667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 10
+
+[sub_resource type="Curve" id="ForestMistFrontScatter"]
+max_value = 1.2
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.333333333, 0), 0.0, 0.0, 0, 0, Vector2(0.375, 1.2), 0.0, 0.0, 0, 0, Vector2(0.416666667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Curve" id="ForestShadowDiffuse"]
+max_value = 0.1
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.06), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.06), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 8
+
+[sub_resource type="Curve" id="ForestWallSky"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.75), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.75), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 8
+
+[sub_resource type="Curve" id="ForestStoneTopSky"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.3125, 0), 0.0, 0.0, 0, 0, Vector2(0.375, 1), 0.0, 0.0, 0, 0, Vector2(0.447916667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Curve" id="ForestActorShadeSky"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.68), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.68), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 8
+
+[sub_resource type="Curve" id="ForestLanternGroundReturn"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.766666667, 0), 0.0, 0.0, 0, 0, Vector2(0.808333333, 0.75), 0.0, 0.0, 0, 0, Vector2(0.875, 0.75), 0.0, 0.0, 0, 0, Vector2(0.895833333, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="ForestBarkIrradiance"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.6), 0.0, 0.0, 0, 0, Vector2(0.777777778, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Curve" id="ForestMistSky"]
+max_value = 1.25
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 1.25), 0.0, 0.0, 0, 0, Vector2(0.333333333, 1.25), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1.25), 0.0, 0.0, 0, 0, Vector2(0.770833333, 1.25), 0.0, 0.0, 0, 0, Vector2(0.8125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 10
+
+[sub_resource type="Curve" id="ForestDuskMistSky"]
+max_value = 1.8
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.783333333, 0), 0.0, 0.0, 0, 0, Vector2(0.8125, 1.8), 0.0, 0.0, 0, 0, Vector2(0.833333333, 1.8), 0.0, 0.0, 0, 0, Vector2(0.875, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="ForestBarkDiffuseReturn"]
+max_value = 0.22
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.22), 0.0, 0.0, 0, 0, Vector2(0.333333333, 0.22), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.22), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 9
+
+[sub_resource type="Curve" id="ForestActorSideSky"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 1), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 8
+
+[sub_resource type="Curve" id="ForestActorSunsetSunShoulder"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.7458333333, 0), 0.0, 0.0, 0, 0, Vector2(0.75625, 0.35), 0.0, 0.0, 0, 0, Vector2(0.7666666667, 0.35), 0.0, 0.0, 0, 0, Vector2(0.7854166667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="SpruceLeafMinificationPhase"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 1), 0.0, 0.0, 0, 0, Vector2(0.416666667, 0), 0.0, 0.0, 0, 0, Vector2(0.604166667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(0.770833333, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 8
+
+[sub_resource type="Curve" id="SpruceGapCoveragePhase"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.791666667, 1), 0.0, 0.0, 0, 0, Vector2(0.807291667, 0), 0.0, 0.0, 0, 0, Vector2(0.84375, 0), 0.0, 0.0, 0, 0, Vector2(0.864583333, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="DawnCanopyPhase"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 1), 0.0, 0.0, 0, 0, Vector2(0.322916667, 1), 0.0, 0.0, 0, 0, Vector2(0.489583333, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="ProjectedPathRecovery"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.604166667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.5), 0.0, 0.0, 0, 0, Vector2(0.729166667, 0.5), 0.0, 0.0, 0, 0, Vector2(0.791666667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="GrassShadowTipTaper"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.31), 0.0, 0.0, 0, 0, Vector2(0.40625, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 5
+
+[sub_resource type="Curve" id="StoneTextureStability"]
+_data = [Vector2(0, 0.5), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.5), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.5), 0.0, 0.0, 0, 0, Vector2(1, 0.5), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[resource]
+script = ExtResource("profile")
+display_name = "Forest · Private reference"
+use_forest_reference = true
+twilight_ground_shade_strength = 0.35
+day_grass_shadow_compactness = 2.0
+source_path_edge_filter = 1.0
+stone_texture_stability_by_hour = SubResource("StoneTextureStability")
+day_grass_shadow_footprint_reduction = 0.65
+grass_shadow_tip_taper_by_hour = SubResource("GrassShadowTipTaper")
+day_grass_shadow_wind_reduction = 0.5
+day_grass_sunlight_stability = 0.5
+daylight_canopy_cue_opacity = 0.75
+projected_opening_recovery_by_hour = SubResource("ProjectedOpeningRecovery")
+projected_sun_patch_contrast = 0.43
+projected_sun_patch_overcast_scale = 0.57
+projected_path_recovery_by_hour = SubResource("ProjectedPathRecovery")
+projected_path_recovery_overcast_scale = 0.7
+afternoon_key_by_hour = SubResource("AfternoonKey")
+dusk_key_fade_hours = Vector2(18.9, 19.5)
+dusk_key_fade_strength = 0.7
+dusk_shadow_handoff_hours = Vector3(19.2, 19.392, 19.412)
+moon_shadow_handoff_strength = 1.0
+ambient_energy_by_hour = SubResource("ForestAmbientHours")
+ambient_tint_by_hour = SubResource("ForestAmbientTintHours")
+ambient_tint_ratio = Vector3(0.79, 1, 1.34)
+ambient_tint_negative_ratio = Vector3(1.63, 1, 0.734)
+day_path_chroma_by_hour = SubResource("ForestDayPathChroma")
+shadow_grade_recovery_by_hour = SubResource("ShadowGradeRecovery")
+daylight_shadow_luminance_scale = 0.3
+daylight_shadow_edge_contrast = 0.7
+display_edge_strength = 1.0
+daylight_shade_retention = 0.55
+daylight_air_chroma = 0.36
+green_shadow_exposure_trim = 0.16
+exposure_neighborhood_limit = 0.2
+lantern_exposure = 0.32
+stone_sun_warmth = 0.38
+stone_warmth_luma_trim = 0.60
+turf_sun_chroma = 0.60
+flower_sun_softness = 0.86
+flower_open_return = 0.55
+flower_shadow_return = 0.0516
+stone_bounce_focus = 1.25
+grass_sky_height = 0.16
+grass_ground_tone = Vector2(0.46, 0.19)
+grass_terrace_shadow_fill = Vector2(1.15, 0.9)
+canopy_ground_fill = Vector2(0.75, 1.1)
+canopy_ground_fill_overcast = 0.78
+canopy_terrain_contrast = 1.9
+canopy_shadow_fill_redistribution = 1.0
+canopy_turf_reflection_color = 0.82
+directional_ground_sky_by_hour = SubResource("DirectionalGroundSky")
+local_diffuse_field_by_hour = SubResource("LocalDiffuseFieldHours")
+local_diffuse_field_strength = Vector2(0.68, 0.60)
+local_diffuse_field_overcast = 0.65
+near_wall_fill = Vector2(0.22, 0.66)
+near_wall_fill_overcast = 0.82
+near_wall_coplanar_relief = 0.60
+near_wall_coplanar_feather = true
+daylight_green_grade_scale = 1.0
+zoom_exposure_blur_strength = 1.0
+night_zoom_exposure_blur_by_hour = SubResource("NightExposureZoom")
+shadowed_wall_return_scale = 1.5
+sheltered_stone_return_scale = 1.6
+stone_wall_sky_by_hour = SubResource("ForestWallSky")
+stone_top_sky_chroma_ev = Vector2(0.23, -0.253)
+stone_top_sky_by_hour = SubResource("ForestStoneTopSky")
+shadow_diffuse_by_hour = SubResource("ForestShadowDiffuse")
+ground_shadow_fill_reduction = Vector2(0.25, 0.45)
+stone_wall_shadow_fill = 0.42
+stone_foot_fill = 0.50
+stone_top_shadow_fill_pivot = Vector2(0.119, 0.139)
+stone_tread_overcast_balance = 0.82
+stone_tread_sky_headroom = 0.85
+stone_shelf_redistribution = 0.78
+path_sun_response = Vector2(0.30, 0.24)
+path_sun_core = Vector2(0.24, 0.65)
+path_penumbra_response = 0.82
+path_projector_lift = 0.58
+path_shade_sky = 1.0
+path_sky_chroma = 1.0
+stone_projector_lift = 0.15
+stone_top_sun_gain = 0.28
+bark_irradiance_by_hour = SubResource("ForestBarkIrradiance")
+spruce_leaf_filter = 1.0
+spruce_leaf_minification_by_hour = SubResource("SpruceLeafMinificationPhase")
+spruce_bark_minification = 0.55
+spruce_gap_coverage_by_hour = SubResource("SpruceGapCoveragePhase")
+bark_irradiance_tint = Vector3(0.50, 1.16, 1.79)
+bark_diffuse_return_by_hour = SubResource("ForestBarkDiffuseReturn")
+bark_diffuse_return_tint = Vector3(0.57, 1, 1.39)
+dawn_canopy_response = Vector2(0.18, 0.24)
+dawn_canopy_by_hour = SubResource("DawnCanopyPhase")
+twilight_leaf_lamp_shoulder_strength = 0.4
+night_leaf_lamp_shoulder_strength = 0.3
+actor_shade_sky_by_hour = SubResource("ForestActorShadeSky")
+actor_sunset_sun_shoulder_by_hour = SubResource("ForestActorSunsetSunShoulder")
+lantern_ground_return_by_hour = SubResource("ForestLanternGroundReturn")
+actor_side_sky_by_hour = SubResource("ForestActorSideSky")
+alternate_mist_by_hour = SubResource("LowForestMistPhase")
+mist_entry_scatter_by_hour = SubResource("ForestEntryScatter")
+mist_entry_depth_balance = 0.55
+mist_front_transfer_by_hour = SubResource("ForestMistFrontTransfer")
+cliff_air_entry_softness_by_hour = SubResource("ForestCliffAirEntrySoftness")
+mist_front_scatter_by_hour = SubResource("ForestMistFrontScatter")
+mist_rear_chroma = 0.58
+mist_rear_ambient_by_hour = SubResource("ForestMistRearAmbient")
+mist_sky_scatter_by_hour = SubResource("ForestMistSky")
+mist_dusk_sky_scatter_by_hour = SubResource("ForestDuskMistSky")
+mist_sky_scatter_tint = Vector3(0.72, 1, 1.26)
+mist_day_sky_scatter_chroma = 0.5
+ground_haze = SubResource("ForestGroundHaze")
+ground_haze_strength = 1.0
+grove_mist_by_hour = SubResource("GroveMistPhase")
+twilight_ground_haze = SubResource("ForestTwilightGroundHaze")
+twilight_ground_haze_strength = 1.0
+overcast = ExtResource("weather")
+path_fixture_by_hour = SubResource("PathLampPhase")
+atmosphere_reference_path = "godot_lab/world_map_unified_showcase_v001/deepdark_entrance_v001/appearance.private.json"
+atmosphere_reference_sha256 = "741d37edf0740caac71bae975cc715b6e42d2a0a074f4dfda54a91eb211abb5c"
+finish_reference_path = "godot_lab/world_map_unified_showcase_v001/native_exposure_transfer_v001/parameters_v002.private.json"
+finish_reference_sha256 = "c82d5489028813cdd1a2061d845fabca43789112e2a96e67dfe8eba80f8c71a3"

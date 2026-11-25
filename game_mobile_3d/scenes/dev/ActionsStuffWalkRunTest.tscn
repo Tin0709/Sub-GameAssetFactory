@@ -1,0 +1,17 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/dev/actions_stuff_research/walk_run_test.gd" id="test"]
+
+[node name="ActionsStuffWalkRunTest" type="Node3D"]
+script = ExtResource("test")
+md2_sabre_prototype_enabled = true
+sword_combat_enabled = true
+sword_private_reference_enabled = true
+grass_field_enabled = true
+grass_vegetation_enabled = true
+grass_field_blocks = 100
+md2_lighting_enabled = true
+performance_test_enabled = true
+movement_speed_multiplier = 1.2
+locomotion_animation_multiplier = 1.2
+camera_size = 14.5

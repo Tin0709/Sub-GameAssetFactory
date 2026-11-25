@@ -1,0 +1,34 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/regional_sky_region.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+center_xz = Vector2(-42, -29.5)
+inner_radius_m = 9.0
+outer_radius_m = 18.0
+extent = Vector3i(256, 271, 8)
+terrain_receivers = 56993
+grass_origin = Vector2(-54, -55)
+grass_extent = Vector2i(112, 109)
+transport_sha256 = "817cd24b0ec52a74ebc45a71a8161173095c86147b93aec6dfad2a269037ceda"
+indices_path = "godot_lab/world_map_unified_showcase_v001/terrain_sky_basis_v001/receiver_ids.private.f32"
+indices_sha256 = "2bd8eb450b8fd3ef54bdcf6905f8abeb68367c47507265ca512494f7c40442d1"
+field_path = "godot_lab/world_map_unified_showcase_v001/terrain_sky_luma_v001/sky_phase.private.rgb9e5"
+field_sha256 = "f571a629dd9a5a4e34eb6601759ef2b13ff1288343a23ef0540c8fb5bf04dcd3"
+night_field_path = "godot_lab/world_map_unified_showcase_v001/terrain_night_spatial_fill_v001/night_sky_combined.private.rgb9e5"
+night_field_sha256 = "3753b445cec6bfc7c73bd460a778bba45a8c7c95cedae8baf2efbdf8f4f55243"
+sun_bounce_path = "godot_lab/world_map_unified_showcase_v001/daylight_receiver_bounce_v002/daylight_bounce.private.rgb9e5"
+sun_bounce_sha256 = "01e04ff8d3767afafaf97cd404b24f5c5fb83307c139506a5e9c9570361e3bcc"
+sun_bounce_matched_path = "godot_lab/world_map_unified_showcase_v001/daylight_receiver_bounce_v003/daylight_bounce.private.rgb9e5"
+sun_bounce_matched_sha256 = "452f6920cb4f10c15ac9185bacf0b01e70969b3aa626f39b987c4ed8ea5b2ed5"
+sun_bounce_matched_layout_sha256 = "cda92ba1376a5dcd8d1bae4eb2c4ca3ea1f5cb04c6b77e498ef0a27302432ccf"
+sun_bounce_matched_base_sha256 = "01e04ff8d3767afafaf97cd404b24f5c5fb83307c139506a5e9c9570361e3bcc"
+sun_bounce_hours = PackedFloat32Array(5.5, 7, 9.5, 14.5, 16.5, 18.5)
+sun_bounce_directions = PackedVector3Array(-0.6103695, 0.13083187, 0.78123754, -0.58540434, 0.3096388, 0.74928343, -0.515683, 0.54627162, 0.66004419, -0.515683, 0.54627162, 0.66004419, -0.57135493, 0.37249461, 0.73130113, -0.6103695, 0.13083187, 0.78123754)
+sun_bounce_slices = PackedInt32Array(0, 1, 2, 2, 3, 4)
+sun_bounce_layer_count = 5
+stone_diffuse_path = "godot_lab/world_map_unified_showcase_v001/stone_face_transition_v002/diffuse_contrast.private.r8"
+stone_diffuse_sha256 = "980aa2c65c3e3fdf494e80f5659ef66853eb6440d6c3838a198a8cce180be813"
+stone_twilight_sky_path = "graphics_vfx/forest_pix_capture_20261112/forest_morning_depth/pre_twilight/face_depth/stone_twilight_sky.private.r8"
+stone_twilight_sky_sha256 = "4b3733491c08b5eb063e6654e06edd08a9ce1f5a9b3a3e64789769ef3279d9ba"

@@ -1,0 +1,481 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[animation]
+
+compatibility/default_parent_skeleton_in_mesh_instance_3d=true
+
+[application]
+
+config/name="Cyan Sanctum | Mobile 3D"
+run/main_scene="res://scenes/WorldMap.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/actions_stuff_research_guard/plugin.cfg")
+
+[input]
+
+jump={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":32,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+move_left={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":65,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+move_right={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":68,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+move_forward={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":87,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+move_backward={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":83,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+sprint={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":4194325,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+reset_test={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":16,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":82,"key_label":0,"unicode":0,"location":0,"echo":false,"script":null)
+]
+}
+
+[rendering]
+
+renderer/rendering_method="mobile"
+lights_and_shadows/directional_shadow/size=1024
+lights_and_shadows/directional_shadow/size.mobile=1024
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=1
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
+environment/defaults/default_clear_color=Color(0.075, 0.13, 0.17, 1)
+
+[shader_globals]
+
+gaf_replay_bounce={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_replay_surface={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_replay_surface_field={
+"type": "sampler3D",
+"value": ""
+}
+gaf_sun_opening_gain={
+"type": "float",
+"value": 0.0
+}
+gaf_diffuse_opening={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_stone_shade_fill={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_shadow_diffuse_sun={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_shadow_diffuse_tint={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+gaf_path_sun_response={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+gaf_stone_foot_fill={
+"type": "float",
+"value": 0.0
+}
+gaf_stone_top_shadow_fill={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+gaf_stone_tread_overcast_mix={
+"type": "float",
+"value": 0.0
+}
+gaf_stone_tread_sky_headroom={
+"type": "float",
+"value": 0.0
+}
+gaf_stone_shelf_state={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+gaf_stone_shelf_field={
+"type": "sampler2D",
+"value": ""
+}
+gaf_stone_wall_shadow_fill={
+"type": "float",
+"value": 0.0
+}
+gaf_path_sun_core={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+gaf_path_sun_core_direction={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_path_projector_lift={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_path_shade_sky={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_stone_projector_lift={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_stone_top_sun_gain={
+"type": "float",
+"value": 0.0
+}
+gaf_path_sky_chroma={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_grass_terrace_shadow_state={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_grass_terrace_shadow_field={
+"type": "sampler2D",
+"value": ""
+}
+gaf_near_wall_fill={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_near_wall_field={
+"type": "sampler2D",
+"value": ""
+}
+gaf_ground_shadow_fill_reduction={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+gaf_stone_shade_reach={
+"type": "float",
+"value": 0.0
+}
+gaf_stone_wall_return={
+"type": "float",
+"value": 0.0
+}
+gaf_sheltered_stone_return={
+"type": "float",
+"value": 0.0
+}
+gaf_stone_sunset_region={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}
+gaf_stone_sunset_beam={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_turf_sun_chroma={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_stone_sun_warmth={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_stone_warmth_luma_trim={
+"type": "float",
+"value": 0.0
+}
+gaf_local_diffuse_region={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}
+gaf_local_diffuse_source={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_local_diffuse_additional_region={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}
+gaf_local_diffuse_additional_source={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_local_diffuse_ambient={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+gaf_portable_ledge_occlusion={
+"type": "float",
+"value": 0.0
+}
+gaf_projected_sun_strength={
+"type": "float",
+"value": 0.0
+}
+gaf_projected_sun_shift={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+gaf_projected_sun_local_region={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_projected_sun_local_shift={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+gaf_projected_path_recovery_region={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_projected_path_recovery_amount={
+"type": "float",
+"value": 0.0
+}
+gaf_projected_sun_softness={
+"type": "float",
+"value": 0.0
+}
+gaf_projected_sun_mip_bias={
+"type": "float",
+"value": 0.0
+}
+gaf_projected_sun_openings={
+"type": "float",
+"value": 0.0
+}
+gaf_projected_sun_contrast={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_projected_sun_mask={
+"type": "sampler2D",
+"value": ""
+}
+gaf_player_sole_left={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_player_sole_right={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_player_sole_camera={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+gaf_grove_sky_strength={
+"type": "float",
+"value": 0.0
+}
+gaf_canopy_edge_fill={
+"type": "float",
+"value": 0.0
+}
+gaf_canopy_sky_color={
+"type": "float",
+"value": 0.0
+}
+gaf_canopy_edge_return={
+"type": "float",
+"value": 0.0
+}
+gaf_pre_twilight_receiver={
+"type": "float",
+"value": 0.0
+}
+gaf_spruce_sky_region={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_shrub_sky_strength={
+"type": "float",
+"value": 0.0
+}
+gaf_spruce_sky_extent={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+gaf_canopy_ground_fill={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+gaf_canopy_terrain_contrast={
+"type": "float",
+"value": 1.0
+}
+gaf_canopy_shadow_fill_redistribution={
+"type": "float",
+"value": 0.0
+}
+gaf_canopy_turf_reflection_color={
+"type": "float",
+"value": 0.0
+}
+gaf_directional_ground_sky={
+"type": "sampler2D",
+"value": ""
+}
+gaf_directional_ground_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_directional_ground_height={
+"type": "vec2",
+"value": Vector2(0, 1)
+}
+gaf_local_diffuse_field={
+"type": "sampler2D",
+"value": ""
+}
+gaf_local_diffuse_field_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 0)
+}
+gaf_local_diffuse_field_strength={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+gaf_actor_diffuse_field_delta={
+"type": "float",
+"value": 0.0
+}
+gaf_spruce_sky_camera={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+gaf_spruce_sky_volume={
+"type": "sampler3D",
+"value": ""
+}
+gaf_point_kernel={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_point_kernel_camera={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+gaf_point_mixed={
+"type": "bool",
+"value": false
+}
+gaf_path_beam={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_dawn_turf_color={
+"type": "float",
+"value": 0.0
+}
+gaf_lantern_grass_tone={
+"type": "float",
+"value": 0.0
+}
+gaf_point_soft={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+gaf_mist_enabled={
+"type": "bool",
+"value": false
+}
+gaf_mist_far={
+"type": "float",
+"value": 72.0
+}
+gaf_mist_near_entry={
+"type": "float",
+"value": 0.0
+}
+gaf_mist_front_transfer={
+"type": "float",
+"value": 0.0
+}
+gaf_mist_front_scatter_advance={
+"type": "float",
+"value": 0.0
+}
+gaf_mist_volume={
+"type": "sampler3D",
+"value": ""
+}
+gaf_mist_camera_position={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+gaf_mist_camera_direction={
+"type": "vec3",
+"value": Vector3(0, 0, -1)
+}
+gaf_mist_projection_scale={
+"type": "vec2",
+"value": Vector2(1, 1)
+}
+gaf_local_mist_center={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_local_mist_radii={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+gaf_additional_mist_center={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gaf_additional_mist_radii={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+gaf_local_mist_origin={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+gaf_local_mist_dx={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+gaf_local_mist_dy={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}

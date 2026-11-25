@@ -13,7 +13,7 @@ SOURCE_SUFFIXES = {
     ".py", ".rs", ".sh", ".sln", ".toml", ".tres", ".ts", ".tscn", ".txt",
     ".uid", ".wgsl", ".xml", ".yaml", ".yml",
 }
-SOURCE_NAMES = {".gitattributes", ".gitignore", "LICENSE", "Makefile"}
+SOURCE_NAMES = {".gitattributes", ".gdignore", ".gitignore", "LICENSE", "Makefile"}
 HOOK_PATHS = {".githooks/pre-commit", ".githooks/pre-push"}
 BLENDER = re.compile(r"\.blend(?:[0-9].*|@.*|~|\.(?:bak|backup|old).*|)$", re.IGNORECASE)
 POINTER_HEADERS = (

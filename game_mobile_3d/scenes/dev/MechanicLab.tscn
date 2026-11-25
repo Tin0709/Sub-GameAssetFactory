@@ -1,0 +1,631 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/mechanic_lab.gd" id="lab"]
+[ext_resource type="Script" path="res://scripts/mechanic_lab_zombies.gd" id="zombies"]
+
+[sub_resource type="BoxMesh" id="ground_mesh"]
+size = Vector3(100, 1, 100)
+
+[sub_resource type="BoxShape3D" id="ground_collision"]
+size = Vector3(100, 1, 100)
+
+[sub_resource type="StyleBoxFlat" id="defeat_card"]
+content_margin_left = 20.0
+content_margin_top = 12.0
+content_margin_right = 20.0
+content_margin_bottom = 12.0
+bg_color = Color(0.07, 0.10, 0.09, 0.95)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_left = 10
+corner_radius_bottom_right = 10
+
+[sub_resource type="ButtonGroup" id="tuning_panels"]
+allow_unpress = true
+
+[node name="MechanicLab" type="Node3D"]
+script = ExtResource("lab")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+
+[node name="Ground" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("ground_mesh")
+
+[node name="Collision" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("ground_collision")
+
+[node name="Actors" type="Node3D" parent="."]
+
+[node name="Zombies" type="Node3D" parent="."]
+script = ExtResource("zombies")
+corpse_lifetime = 1.2
+
+[node name="CombatEffects" type="Node3D" parent="."]
+
+[node name="CombatImpactLight" type="OmniLight3D" parent="."]
+visible = false
+light_color = Color(1, 0.49, 0.19, 1)
+light_energy = 0.0
+light_specular = 0.0
+omni_range = 2.4
+omni_attenuation = 1.55
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(12, 15, 16)
+projection = 1
+current = true
+size = 14.5
+far = 160.0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Title" type="Label" parent="HUD"]
+offset_left = 18.0
+offset_top = 12.0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 20
+text = "MechanicLab · 100 × 100 block"
+
+[node name="PlayerHealth" type="Label" parent="HUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -225.0
+offset_top = 12.0
+offset_right = -18.0
+offset_bottom = 38.0
+mouse_filter = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 18
+text = "100 / 100 HP"
+horizontal_alignment = 2
+
+[node name="TimeOfDay" type="Label" parent="HUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -225.0
+offset_top = 43.0
+offset_right = -18.0
+offset_bottom = 65.0
+mouse_filter = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 2
+
+[node name="Controls" type="Label" parent="HUD"]
+offset_left = 18.0
+offset_top = 43.0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="SpawnZombie" type="Button" parent="HUD"]
+offset_left = 18.0
+offset_top = 69.0
+offset_right = 146.0
+offset_bottom = 103.0
+focus_mode = 0
+text = "Spawn Zombie"
+tooltip_text = "Tạo một zombie để thử Sabre"
+
+[node name="SpawnCrowd" type="Button" parent="HUD"]
+offset_left = 990.0
+offset_top = 69.0
+offset_right = 1140.0
+offset_bottom = 103.0
+focus_mode = 0
+text = "Spawn 100 zombie"
+tooltip_text = "Tạo thêm zombie theo từng đợt ngắn để thử hiệu năng."
+
+[node name="CrowdSpawnCount" type="OptionButton" parent="HUD"]
+offset_left = 1152.0
+offset_top = 69.0
+offset_right = 1238.0
+offset_bottom = 103.0
+focus_mode = 0
+tooltip_text = "Số zombie cho lần spawn theo đợt."
+
+[node name="SpawnStatus" type="Label" parent="HUD"]
+offset_left = 18.0
+offset_top = 184.0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="SpawnBabyZombie" type="Button" parent="HUD"]
+offset_left = 18.0
+offset_top = 145.0
+offset_right = 182.0
+offset_bottom = 179.0
+focus_mode = 0
+text = "Spawn Baby Zombie"
+tooltip_text = "Tạo một Baby Zombie · 8 HP"
+
+[node name="ZombieGait" type="OptionButton" parent="HUD"]
+offset_left = 194.0
+offset_top = 145.0
+offset_right = 435.0
+offset_bottom = 179.0
+focus_mode = 0
+tooltip_text = "Đổi animation khi còn sống cho Zombie và Baby Zombie. Ragdoll khi chết dùng MD2."
+
+[node name="FloorSurface" type="OptionButton" parent="HUD"]
+offset_left = 18.0
+offset_top = 184.0
+offset_right = 182.0
+offset_bottom = 218.0
+focus_mode = 0
+tooltip_text = "Đổi bề mặt để thử bụi, mảnh văng và tiếng chạm đất của đòn bổ."
+
+[node name="CombatAudioToggle" type="CheckButton" parent="HUD"]
+offset_left = 158.0
+offset_top = 69.0
+offset_right = 338.0
+offset_bottom = 103.0
+focus_mode = 0
+text = "Âm thanh"
+tooltip_text = "Bật tiếng chiến đấu, bước chân và tiếp đất. Âm thanh mặc định tắt."
+
+[node name="BaseZombieToggle" type="CheckButton" parent="HUD"]
+offset_left = 350.0
+offset_top = 69.0
+offset_right = 535.0
+offset_bottom = 103.0
+focus_mode = 0
+text = "Zombie MD2 · 8 HP"
+tooltip_text = "Áp dụng cho zombie mới. Khi tắt, zombie luyện combo có 48 HP."
+
+[node name="DropMedium" type="Button" parent="HUD"]
+offset_left = 546.0
+offset_top = 69.0
+offset_right = 657.0
+offset_bottom = 103.0
+focus_mode = 0
+text = "Thả rơi 5 m"
+tooltip_text = "Bấm E hoặc chuột trái khi đang rơi để thử đòn bổ."
+
+[node name="DropHigh" type="Button" parent="HUD"]
+offset_left = 668.0
+offset_top = 69.0
+offset_right = 779.0
+offset_bottom = 103.0
+focus_mode = 0
+text = "Thả rơi 7 m"
+tooltip_text = "Bấm E hoặc chuột trái khi đang rơi để thử đòn bổ."
+
+[node name="Weapon" type="OptionButton" parent="HUD"]
+offset_left = 678.0
+offset_top = 108.0
+offset_right = 977.0
+offset_bottom = 139.0
+focus_mode = 0
+fit_to_longest_item = false
+text_overrun_behavior = 3
+tooltip_text = "Chọn vũ khí để thử trong MechanicLab."
+
+[node name="PlayerSkin" type="OptionButton" parent="HUD"]
+offset_left = 990.0
+offset_top = 108.0
+offset_right = 1238.0
+offset_bottom = 139.0
+focus_mode = 0
+fit_to_longest_item = false
+text_overrun_behavior = 3
+tooltip_text = "Đổi ngoại hình giữa MD2 và Kai ngay trong MechanicLab."
+
+[node name="RenderScale" type="OptionButton" parent="HUD"]
+offset_left = 990.0
+offset_top = 145.0
+offset_right = 1238.0
+offset_bottom = 179.0
+focus_mode = 0
+tooltip_text = "Giảm độ phân giải cảnh 3D để thử hiệu năng. Chữ và nút HUD giữ độ phân giải gốc."
+
+[node name="FrameRate" type="OptionButton" parent="HUD"]
+offset_left = 990.0
+offset_top = 184.0
+offset_right = 1238.0
+offset_bottom = 218.0
+focus_mode = 0
+tooltip_text = "Giới hạn tốc độ vẽ ở 30 hoặc 60 FPS. Vật lý và nhịp chiến đấu giữ nguyên."
+
+[node name="TuningPresets" type="MenuButton" parent="HUD"]
+offset_left = 990.0
+offset_top = 222.0
+offset_right = 1238.0
+offset_bottom = 256.0
+focus_mode = 0
+text = "Preset Lab ▾"
+flat = false
+alignment = 0
+tooltip_text = "Lưu hoặc nạp cấu hình thử A và B."
+
+[node name="ImpactFxButton" type="Button" parent="HUD"]
+offset_left = 762.0
+offset_top = 184.0
+offset_right = 978.0
+offset_bottom = 218.0
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("tuning_panels")
+text = "Hiệu ứng va chạm ▾"
+alignment = 0
+tooltip_text = "Chỉnh tia trúng đòn, mảnh văng, vệt vũ khí và vòng xung kích."
+
+[node name="ImpactFxPanel" type="PanelContainer" parent="HUD"]
+visible = false
+offset_left = 866.0
+offset_top = 298.0
+offset_right = 1238.0
+offset_bottom = 420.0
+theme_override_styles/panel = SubResource("defeat_card")
+
+[node name="Rows" type="VBoxContainer" parent="HUD/ImpactFxPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ContactSparkQuality" type="OptionButton" parent="HUD/ImpactFxPanel/Rows"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Mức nhẹ giữ tối đa 3 điểm cận chiến gần nhất và 6 tia cho mỗi lần va chạm."
+
+[node name="DebrisQuality" type="OptionButton" parent="HUD/ImpactFxPanel/Rows"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Mức có va chạm cho mảnh văng nảy trên mặt sàn và tường. Áp dụng từ lần va chạm tiếp theo."
+
+[node name="Opacity" type="HBoxContainer" parent="HUD/ImpactFxPanel/Rows"]
+layout_mode = 2
+
+[node name="Value" type="Label" parent="HUD/ImpactFxPanel/Rows/Opacity"]
+custom_minimum_size = Vector2(145, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Độ rõ tia · 100%"
+
+[node name="Slider" type="HSlider" parent="HUD/ImpactFxPanel/Rows/Opacity"]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+step = 5.0
+value = 100.0
+scrollable = false
+tooltip_text = "0% ẩn tia. Đèn va chạm và hiệu ứng sáng trên zombie hoạt động riêng."
+
+[node name="Duration" type="HBoxContainer" parent="HUD/ImpactFxPanel/Rows"]
+layout_mode = 2
+
+[node name="Value" type="Label" parent="HUD/ImpactFxPanel/Rows/Duration"]
+custom_minimum_size = Vector2(145, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Thời gian tia · 100%"
+
+[node name="Slider" type="HSlider" parent="HUD/ImpactFxPanel/Rows/Duration"]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+min_value = 50.0
+max_value = 200.0
+step = 5.0
+value = 100.0
+scrollable = false
+tooltip_text = "200% cho tia chuyển động và mờ đi trong thời gian gấp đôi."
+
+[node name="RibbonOpacity" type="HBoxContainer" parent="HUD/ImpactFxPanel/Rows"]
+layout_mode = 2
+
+[node name="Value" type="Label" parent="HUD/ImpactFxPanel/Rows/RibbonOpacity"]
+custom_minimum_size = Vector2(145, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Vệt vũ khí · 100%"
+
+[node name="Slider" type="HSlider" parent="HUD/ImpactFxPanel/Rows/RibbonOpacity"]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+min_value = 0.0
+max_value = 100.0
+step = 5.0
+value = 100.0
+scrollable = false
+tooltip_text = "Chỉnh độ rõ của vệt chém và vệt tên đang hiển thị."
+
+[node name="SlamOpacity" type="HBoxContainer" parent="HUD/ImpactFxPanel/Rows"]
+layout_mode = 2
+
+[node name="Value" type="Label" parent="HUD/ImpactFxPanel/Rows/SlamOpacity"]
+custom_minimum_size = Vector2(145, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Vòng xung kích · 100%"
+
+[node name="Slider" type="HSlider" parent="HUD/ImpactFxPanel/Rows/SlamOpacity"]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+min_value = 0.0
+max_value = 100.0
+step = 5.0
+value = 100.0
+scrollable = false
+tooltip_text = "Chỉnh độ rõ của vòng khi nện xuống đất."
+
+[node name="SlamDuration" type="HBoxContainer" parent="HUD/ImpactFxPanel/Rows"]
+layout_mode = 2
+
+[node name="Value" type="Label" parent="HUD/ImpactFxPanel/Rows/SlamDuration"]
+custom_minimum_size = Vector2(145, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Thời gian vòng · 100%"
+
+[node name="Slider" type="HSlider" parent="HUD/ImpactFxPanel/Rows/SlamDuration"]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+min_value = 50.0
+max_value = 200.0
+step = 5.0
+value = 100.0
+scrollable = false
+tooltip_text = "Áp dụng từ vòng xung kích tiếp theo."
+
+[node name="RagdollPhysicsButton" type="Button" parent="HUD"]
+offset_left = 762.0
+offset_top = 260.0
+offset_right = 978.0
+offset_bottom = 294.0
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("tuning_panels")
+text = "Vật lý ragdoll ▾"
+alignment = 0
+tooltip_text = "Chỉnh khối lượng, độ hãm và biên độ khớp từ cú kết liễu tiếp theo."
+
+[node name="RagdollPhysicsPanel" type="PanelContainer" parent="HUD"]
+visible = false
+offset_left = 508.0
+offset_top = 298.0
+offset_right = 858.0
+offset_bottom = 424.0
+theme_override_styles/panel = SubResource("defeat_card")
+
+[node name="Rows" type="VBoxContainer" parent="HUD/RagdollPhysicsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AudioMixButton" type="Button" parent="HUD"]
+offset_left = 990.0
+offset_top = 260.0
+offset_right = 1238.0
+offset_bottom = 294.0
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("tuning_panels")
+text = "Mix âm thanh ▾"
+alignment = 0
+tooltip_text = "Chỉnh âm lượng tổng và từng lớp âm thanh trong Lab."
+
+[node name="AudioMixPanel" type="PanelContainer" parent="HUD"]
+visible = false
+offset_left = 866.0
+offset_top = 298.0
+offset_right = 1238.0
+offset_bottom = 468.0
+theme_override_styles/panel = SubResource("defeat_card")
+
+[node name="Rows" type="VBoxContainer" parent="HUD/AudioMixPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CrossbowAmmo" type="Label" parent="HUD"]
+visible = false
+offset_left = 794.0
+offset_top = 69.0
+offset_right = 970.0
+offset_bottom = 103.0
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 16
+vertical_alignment = 1
+
+[node name="RagdollTuning" type="HBoxContainer" parent="HUD"]
+offset_left = 18.0
+offset_top = 108.0
+offset_right = 640.0
+offset_bottom = 140.0
+mouse_filter = 2
+theme_override_constants/separation = 20
+
+[node name="Launch" type="HBoxContainer" parent="HUD/RagdollTuning"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Value" type="Label" parent="HUD/RagdollTuning/Launch"]
+custom_minimum_size = Vector2(168, 0)
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 14
+text = "Lực văng ragdoll · 100%"
+
+[node name="Slider" type="HSlider" parent="HUD/RagdollTuning/Launch"]
+custom_minimum_size = Vector2(130, 30)
+layout_mode = 2
+focus_mode = 0
+min_value = 25.0
+max_value = 1000.0
+step = 5.0
+value = 100.0
+scrollable = false
+tooltip_text = "Chỉnh lực văng của zombie khi chết. Áp dụng từ cú kết liễu tiếp theo."
+
+[node name="Gravity" type="HBoxContainer" parent="HUD/RagdollTuning"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Value" type="Label" parent="HUD/RagdollTuning/Gravity"]
+custom_minimum_size = Vector2(178, 0)
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 14
+text = "Trọng lực ragdoll · 100%"
+
+[node name="Slider" type="HSlider" parent="HUD/RagdollTuning/Gravity"]
+custom_minimum_size = Vector2(130, 30)
+layout_mode = 2
+focus_mode = 0
+min_value = 25.0
+max_value = 1000.0
+step = 5.0
+value = 100.0
+scrollable = false
+tooltip_text = "Chỉnh trọng lực của zombie khi chết. Áp dụng từ cú kết liễu tiếp theo."
+
+[node name="RagdollLifetime" type="HBoxContainer" parent="HUD"]
+offset_left = 447.0
+offset_top = 145.0
+offset_right = 750.0
+offset_bottom = 179.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Value" type="Label" parent="HUD/RagdollLifetime"]
+custom_minimum_size = Vector2(132, 0)
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 14
+text = "Xác biến mất"
+
+[node name="Slider" type="HSlider" parent="HUD/RagdollLifetime"]
+custom_minimum_size = Vector2(162, 30)
+layout_mode = 2
+focus_mode = 0
+min_value = 1.1
+max_value = 5.0
+step = 0.1
+scrollable = false
+tooltip_text = "Mốc thử mobile là 1,2 giây. Kéo tới 5 giây để xem hết pha ngã dài. Áp dụng từ cú kết liễu tiếp theo."
+
+[node name="CameraShake" type="HBoxContainer" parent="HUD"]
+offset_left = 762.0
+offset_top = 145.0
+offset_right = 978.0
+offset_bottom = 179.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Value" type="Label" parent="HUD/CameraShake"]
+custom_minimum_size = Vector2(124, 0)
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 14
+text = "Rung camera · 100%"
+
+[node name="Slider" type="HSlider" parent="HUD/CameraShake"]
+custom_minimum_size = Vector2(84, 30)
+layout_mode = 2
+focus_mode = 0
+max_value = 100.0
+step = 5.0
+value = 100.0
+scrollable = false
+tooltip_text = "Chỉnh độ rung của đòn kết thúc và cú bổ Sabre. 0% tắt rung."
+
+[node name="Hitstop" type="HBoxContainer" parent="HUD"]
+offset_left = 762.0
+offset_top = 222.0
+offset_right = 978.0
+offset_bottom = 256.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Value" type="Label" parent="HUD/Hitstop"]
+custom_minimum_size = Vector2(124, 0)
+layout_mode = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 14
+text = "Hitstop thử · 0 ms"
+
+[node name="Slider" type="HSlider" parent="HUD/Hitstop"]
+custom_minimum_size = Vector2(84, 30)
+layout_mode = 2
+focus_mode = 0
+max_value = 60.0
+step = 5.0
+scrollable = false
+tooltip_text = "Giữ nhịp đòn cận chiến khi trúng trên mặt đất. 0 ms tắt thử nghiệm."
+
+[node name="Defeat" type="CenterContainer" parent="HUD"]
+visible = false
+anchor_top = 0.72
+anchor_right = 1.0
+anchor_bottom = 0.72
+offset_bottom = 96.0
+mouse_filter = 2
+
+[node name="Card" type="PanelContainer" parent="HUD/Defeat"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("defeat_card")
+
+[node name="Content" type="VBoxContainer" parent="HUD/Defeat/Card"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="HUD/Defeat/Card/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Đã gục"
+horizontal_alignment = 1
+
+[node name="Respawn" type="Button" parent="HUD/Defeat/Card/Content"]
+custom_minimum_size = Vector2(140, 36)
+layout_mode = 2
+focus_mode = 0
+text = "Thử lại (R)"
+
+[connection signal="pressed" from="HUD/SpawnZombie" to="." method="_spawn_zombie"]
+[connection signal="pressed" from="HUD/SpawnBabyZombie" to="." method="_spawn_baby_zombie"]
+[connection signal="pressed" from="HUD/SpawnCrowd" to="." method="_start_crowd_spawn"]
+[connection signal="toggled" from="HUD/CombatAudioToggle" to="." method="_set_combat_audio"]
+[connection signal="value_changed" from="HUD/RagdollTuning/Launch/Slider" to="." method="_set_ragdoll_launch"]
+[connection signal="value_changed" from="HUD/RagdollTuning/Gravity/Slider" to="." method="_set_ragdoll_gravity"]
+[connection signal="value_changed" from="HUD/RagdollLifetime/Slider" to="." method="_set_ragdoll_lifetime"]
+[connection signal="value_changed" from="HUD/CameraShake/Slider" to="." method="_set_camera_shake_intensity"]
+[connection signal="value_changed" from="HUD/Hitstop/Slider" to="." method="_set_hitstop"]
+[connection signal="pressed" from="HUD/Defeat/Card/Content/Respawn" to="." method="reset_player"]

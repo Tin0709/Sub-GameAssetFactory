@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/dev/ExpressiveJumpPlayer.tscn" id="base"]
+[ext_resource type="Script" path="res://scenes/dev/expressive_directional_visual.gd" id="visual"]
+
+[node name="ExpressiveDirectionalPlayer" instance=ExtResource("base")]
+jump_height = 2.0
+jump_flight_speed = 2.15
+running_air_speed_scale = 1.15
+walk_motion_speed_scale = 1.5
+run_motion_speed_scale = 1.15
+
+[node name="Visual" parent="."]
+script = ExtResource("visual")
