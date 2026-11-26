@@ -1367,14 +1367,14 @@ func _process(delta: float) -> void:
 	if _crossbow != null:
 		var display_time: float = player.render_presenter.display_clock if player.crossbow_equipped and not player.is_dead else INF
 		_crossbow.present_projectiles(display_time)
+	var focus: Vector3 = presentation.player_position()
 	if _bow != null:
 		# The player presenter has already sampled the interpolated grip.
 		var presenter = player.render_presenter
 		var display_time: float = presenter.display_clock if player.bow_equipped and not player.is_dead else INF
 		_bow.present_projectiles(display_time)
 		var charge_age: float = player.bow_charge_cue_age(display_time) if _bow_mount.is_visible_in_tree() else -1.0
-		_bow.present_charge_cue(charge_age, presenter.display_meshes[_bow_display_mesh_index])
-	var focus: Vector3 = presentation.player_position()
+		_bow.present_charge_cue(charge_age, presenter.display_meshes[_bow_display_mesh_index], focus)
 	if _blade_blocker_count > 0:
 		_set_weapon_wall_parameter(&"actor_xz", Vector2(focus.x, focus.z))
 	camera.position = CAMERA_OFFSET + Vector3(focus.x, 0.0, focus.z)

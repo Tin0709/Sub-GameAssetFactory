@@ -79,9 +79,11 @@ const CHARGED_STRIKE := {"damage": 54, "strength": 500.0, "angle": 25.0, "stagge
 
 var _combat_audio: Node
 var _charge_cue: MeshInstance3D
+var _charge_cue_cover := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WORLD_MASK)
 
 func _ready() -> void:
 	super._ready()
+	_charge_cue_cover.hit_from_inside = true
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.34, 0.34)
 	var material := ShaderMaterial.new()
@@ -98,11 +100,19 @@ func _ready() -> void:
 static func is_fully_drawn(held_time: float) -> bool:
 	return held_time >= CHARGE_TIME - 0.00001
 
-func present_charge_cue(age: float, display_pose: Transform3D) -> void:
-	_charge_cue.visible = age >= 0.0
+func present_charge_cue(age: float, display_pose: Transform3D, actor_position: Vector3) -> void:
+	if age < 0.0:
+		_charge_cue.hide()
+		return
+	var muzzle := display_pose * ARROW_OFFSET
+	# A billboard can pass the camera depth test after its anchor crosses a thin wall.
+	# Check the interpolated actor-to-muzzle path before drawing the glint.
+	_charge_cue_cover.from = Vector3(actor_position.x, muzzle.y, actor_position.z)
+	_charge_cue_cover.to = muzzle
+	_charge_cue.visible = get_world_3d().direct_space_state.intersect_ray(_charge_cue_cover).is_empty()
 	if not _charge_cue.visible:
 		return
-	_charge_cue.global_position = display_pose * ARROW_OFFSET
+	_charge_cue.global_position = muzzle
 	_charge_cue.set_instance_shader_parameter(&"charge_age", minf(age, 0.18))
 
 func reset() -> void:

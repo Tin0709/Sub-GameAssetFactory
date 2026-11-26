@@ -134,6 +134,8 @@ func check_new_weapons(lab: Node3D, menu: OptionButton, target: Node3D) -> void:
 		attack(true)
 		await ticks(34)
 		check(charge_cue != null and charge_cue.visible, "A second full draw renews the ready cue")
+		if charge_cue != null:
+			await check_bow_ready_cover(lab, charge_cue)
 		lab.reset_player()
 		attack(false)
 		await ticks(25)
@@ -673,6 +675,28 @@ func check_crossbow_impact_burst(lab: Node3D, sparks: MultiMeshInstance3D) -> vo
 	quality.item_selected.emit(0)
 	crossbow.reset()
 	wall.queue_free()
+
+func check_bow_ready_cover(lab: Node3D, cue: MeshInstance3D) -> void:
+	var muzzle := cue.global_position
+	var actor_position: Vector3 = lab.player.global_position
+	var reach := muzzle - actor_position
+	reach.y = 0.0
+	var toward_muzzle := reach.normalized()
+	var wall := StaticBody3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 2.0, 0.08)
+	var collision := CollisionShape3D.new()
+	collision.shape = box
+	wall.add_child(collision)
+	wall.transform = Transform3D(Basis.looking_at(toward_muzzle, Vector3.UP, true), muzzle - toward_muzzle * 0.16)
+	lab.add_child(wall)
+	await ticks(8)
+	check(not cue.visible, "The held Bow cue disappears when the muzzle reaches through a wall")
+	wall.position += toward_muzzle * 0.24
+	await ticks(8)
+	check(cue.visible, "The held Bow cue returns with the muzzle in front of the wall")
+	wall.queue_free()
+
 
 func check_bow_wall_impact_frame(lab: Node3D, bow: Node3D) -> void:
 	var wall := StaticBody3D.new()
