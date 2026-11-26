@@ -52,6 +52,7 @@ var _sample_names: Array[String]
 var _sample_bone_ids: Array[int]
 var _sample_body_offsets: Array[Transform3D]
 var _sampled_skeleton_transform: Transform3D
+var _same_pose_history := false
 var _source_joint_biases: Dictionary[RID, float]
 var _prepared_source_joints: Array[PhysicalPart]
 var _wall_handoff_frame := -1
@@ -310,13 +311,24 @@ func _attach_source_joint(projection: PhysicalPart) -> void:
 		projection.twist_span = minf(projection.twist_span * joint_span_multiplier, PI)
 	super._attach_source_joint(projection)
 
-func sample(delta: float) -> void:
+func sample(delta: float, held_pose := false) -> void:
+	var world_pose := skeleton.global_transform
+	sample_delta = delta
+	if held_pose and sample_count > 0 and _sampled_skeleton_transform == world_pose:
+		# A held pose still advances the history clock. Keep the buffers distinct
+		# so the first moving sample can produce the correct inherited velocity.
+		if not _same_pose_history:
+			for name in _sample_names:
+				previous[name] = current[name]
+			_same_pose_history = true
+		sample_count += 1
+		return
+	_same_pose_history = false
 	# Both dictionaries keep the same body keys, so the older buffer can be overwritten.
 	var next := previous
 	previous = current
 	current = next
-	sample_delta = delta
-	_sampled_skeleton_transform = skeleton.global_transform
+	_sampled_skeleton_transform = world_pose
 	for i in _sample_names.size():
 		current[_sample_names[i]] = (_sampled_skeleton_transform * skeleton.get_bone_global_pose(_sample_bone_ids[i])
 			* _sample_body_offsets[i])

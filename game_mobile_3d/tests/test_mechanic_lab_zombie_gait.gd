@@ -64,23 +64,45 @@ func idle_audio_ticks(mode: OptionButton, actors: Array[Zombie], style: int,
 	return ticks
 
 func check_stationary_run(actor: Zombie) -> void:
+	const STEP := 1.0 / 60.0
 	var samples: Array[int] = [0]
 	var count_sample := func(): samples[0] += 1
+	var ragdoll := actor.ragdoll
 	actor._skipped_blocked_step = true
 	actor._play_gait()
 	actor.animation.seek(0.16)
 	actor.animation.mixer_applied.connect(count_sample)
-	actor._advance_animation(1.0 / 60.0, Vector3.ZERO)
+	var held := actor._advance_animation(STEP, Vector3.ZERO)
+	check(not held, "The first stationary tick evaluates a fresh pose")
+	ragdoll.sample(STEP, held)
+	var first_pose := ragdoll.current.duplicate()
+	var first_sample := ragdoll.sample_count
 	var after_first := samples[0]
 	for tick in 4:
-		actor._advance_animation(1.0 / 60.0, Vector3.ZERO)
+		held = actor._advance_animation(STEP, Vector3.ZERO)
+		check(held, "A stationary stride can reuse the pose for ragdoll sampling")
+		ragdoll.sample(STEP, held)
 	check(actor.animation.current_animation in [STYLED_WALK, STYLED_RUN]
 		and after_first > 0 and samples[0] == after_first,
 		"A blocked A&S stride publishes its pose once and reuses it while the phase holds")
+	check(ragdoll.sample_count == first_sample + 4 and ragdoll.current == first_pose
+		and ragdoll.previous == first_pose and ragdoll.sample_delta == STEP,
+		"Held samples advance the death clock without inheriting velocity from a stale stance")
+	var before_move := actor.global_position
+	var offset := Vector3(0.125, 0.0, 0.0)
+	actor.global_position += offset
+	ragdoll.sample(STEP, held)
+	for name in first_pose:
+		var moved: Transform3D = ragdoll.current[name]
+		var original: Transform3D = first_pose[name]
+		check(moved.is_equal_approx(original.translated(offset)) and ragdoll.previous[name] == original,
+			"Root displacement updates the current body pose and leaves a distinct previous sample")
+	actor.global_position = before_move
 	var before_seek := samples[0]
 	actor.animation.seek(0.24)
-	actor._advance_animation(1.0 / 60.0, Vector3.ZERO)
-	check(samples[0] == before_seek + 1, "Seeking the held clip publishes the newly requested pose")
+	held = actor._advance_animation(STEP, Vector3.ZERO)
+	ragdoll.sample(STEP, held)
+	check(not held and samples[0] == before_seek + 1, "Seeking the held clip publishes the newly requested pose")
 	actor.animation.stop(true)
 	actor._play_gait()
 	actor.animation.seek(0.24)

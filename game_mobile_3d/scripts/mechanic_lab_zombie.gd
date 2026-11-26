@@ -585,10 +585,10 @@ func _physics_process(delta: float) -> void:
 			and get_real_velocity().slide(Vector3.UP).length_squared() < BLOCKED_WALK_MAX_SPEED_SQUARED
 		_update_walk_blocker(destination)
 	_update_air_animation(travel)
-	_advance_animation(delta, travel)
+	var held_pose := _advance_animation(delta, travel)
 	if _actions_landing_time >= 0.0:
 		_advance_landing(delta)
-	ragdoll.sample(delta)
+	ragdoll.sample(delta, crowd and held_pose)
 
 func _recover_crowd_floor() -> void:
 	if _corpse_floor.disabled or not is_on_wall() or get_slide_collision_count() < max_slides \
@@ -688,7 +688,7 @@ func _integrate_knockback(delta: float) -> Vector3:
 	# the moving part of the step so the push distance is independent of tick rate.
 	return direction * ((speed + end_speed) * 0.5 * moving_time / delta)
 
-func _advance_animation(delta: float, travel: Vector3) -> void:
+func _advance_animation(delta: float, travel: Vector3) -> bool:
 	var clip := animation.current_animation
 	var state := _living_state(clip)
 	if state != IDLE:
@@ -719,12 +719,15 @@ func _advance_animation(delta: float, travel: Vector3) -> void:
 		var play_idle := state == IDLE and idle_audio.has_connections()
 		var clip_drives_audio := play_steps or (play_idle and _idle_audio_period <= 0.0)
 		var previous_phase := animation.current_animation_position if clip_drives_audio else 0.0
+		var held_pose := false
 		if source_stride and delta == 0.0:
 			# The first stationary tick can still apply a new pose or blend weight.
 			# The authored A&S move clip only writes transforms.
 			if _actions_landing_time >= 0.0 or _stationary_gait_phase != animation.current_animation_position:
 				animation.advance(0.0)
 				_stationary_gait_phase = animation.current_animation_position
+			else:
+				held_pose = true
 		else:
 			_stationary_gait_phase = -1.0
 			animation.advance(delta)
@@ -738,7 +741,7 @@ func _advance_animation(delta: float, travel: Vector3) -> void:
 				_emit_idle_audio(previous_phase, _idle_audio_phase)
 			else:
 				_emit_idle_audio(previous_phase, animation.current_animation_position)
-		return
+		return held_pose
 	_stationary_gait_phase = -1.0
 	var before := animation.current_animation_position
 	var lab := is_instance_valid(_corpse_floor)
@@ -757,6 +760,7 @@ func _advance_animation(delta: float, travel: Vector3) -> void:
 		swing_audio.emit(combat_center())
 	if before < _attack_contact and after >= _attack_contact:
 		_check_melee_contact()
+	return false
 
 func _invalidate_stationary_gait(_clip := &"") -> void:
 	_stationary_gait_phase = -1.0
