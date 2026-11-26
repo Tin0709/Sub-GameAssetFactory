@@ -56,6 +56,8 @@ var _mist_front_slider: HSlider
 var _mist_front_drag_before := 1.
 var _mist_clearance_slider: HSlider
 var _mist_clearance_drag_before := 1.
+var _mist_depth_slider: HSlider
+var _mist_depth_drag_before := 1.
 var _allow_spatial_mist := true
 var _path_fixture := PathFixture.new()
 var _path_lamppost := PathLamppost.new()
@@ -239,6 +241,21 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 					&"mist_midground_clearance", _mist_clearance_drag_before)))
 		parent.add_child(_mist_clearance_slider)
 
+	if _choices.any(func(profile: Profile) -> bool: return profile.mist_depth_sampling_by_hour != null):
+		_mist_depth_slider = HSlider.new()
+		_mist_depth_slider.name = "PortableMistDepthSampling"
+		_mist_depth_slider.max_value = 1.
+		_mist_depth_slider.step = .05
+		_mist_depth_slider.value_changed.connect(func(value: float):
+			_world.showcase.set_lighting_scale(&"mist_depth_sampling", value))
+		_mist_depth_slider.drag_started.connect(func():
+			_mist_depth_drag_before = _world.showcase._lighting_scale(&"mist_depth_sampling"))
+		_mist_depth_slider.drag_ended.connect(func(changed: bool):
+			if changed:
+				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
+					&"mist_depth_sampling", _mist_depth_drag_before)))
+		parent.add_child(_mist_depth_slider)
+
 	_settings_status = Label.new()
 	parent.add_child(_settings_status)
 	_refresh_settings()
@@ -291,10 +308,18 @@ func _refresh_settings() -> void:
 		_mist_clearance_slider.set_value_no_signal(_world.showcase._lighting_scale(&"mist_midground_clearance"))
 		_mist_clearance_slider.editable = is_instance_valid(_mist) and _mist.visible and _profile.mist_midground_clearance_by_hour != null
 
+	if _mist_depth_slider != null:
+		_mist_depth_slider.set_value_no_signal(_world.showcase._lighting_scale(&"mist_depth_sampling"))
+		_mist_depth_slider.editable = _mist_depth_available()
+
+func _mist_depth_available() -> bool:
+	return is_instance_valid(_mist) and _mist.visible and _profile.mist_depth_sampling_by_hour != null \
+		and not _world.showcase._balanced_preview
+
 func _has_mist_front(profile: Profile) -> bool:
 	return profile.mist_front_transfer_by_hour != null or profile.mist_front_scatter_by_hour != null
 
-func refresh_mist_front() -> void:
+func refresh_mist_settings() -> void:
 	_update_spatial_mist()
 	_refresh_settings()
 
@@ -774,6 +799,8 @@ func _update_spatial_mist() -> void:
 		_mist_front_slider.editable = _mist.visible and _has_mist_front(_profile)
 	if _mist_clearance_slider != null:
 		_mist_clearance_slider.editable = _mist.visible and _profile.mist_midground_clearance_by_hour != null
+	if _mist_depth_slider != null:
+		_mist_depth_slider.editable = _mist_depth_available()
 
 func handle_key(event: InputEventKey) -> bool:
 	match event.physical_keycode:

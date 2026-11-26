@@ -417,6 +417,24 @@ func run() -> void:
 					"The map settings slider scales the submitted lookup")
 				front_slider.value = 1.
 			var clearance_slider := map.find_child("PortableMistMidgroundClearance", true, false) as HSlider
+			var depth_slider := map.find_child("PortableMistDepthSampling", true, false) as HSlider
+			check(depth_slider != null and depth_slider.editable and depth_slider.value == 1.
+				and graphics._mist._profile.depth_sampling_weight == 1.,
+				"Woodland enables depth sampling and exposes it on the imported map")
+			if depth_slider != null:
+				map.showcase._settings.set_open(true)
+				check(depth_slider.is_visible_in_tree()
+					and map.find_child("Info_mist_depth_sampling", true, false) != null,
+					"The portable menu displays the control with its explanation")
+				depth_slider.drag_started.emit()
+				depth_slider.value = .5
+				depth_slider.drag_ended.emit(true)
+				check(is_equal_approx(graphics._mist._profile.depth_sampling_weight, .5),
+					"The depth control scales the active biome weight")
+				map.showcase._settings._undo_last()
+				check(depth_slider.value == 1. and graphics._mist._profile.depth_sampling_weight == 1.,
+					"Undo restores both the control and the mist weight")
+				map.showcase._settings.set_open(false)
 			check(clearance_slider != null and clearance_slider.editable and clearance_slider.value == 1.,
 				"The imported map exposes the independent midground extinction control")
 			check(is_equal_approx(graphics._mist.effect._near_clearance_parameters.decode_float(0), .55),
@@ -433,12 +451,14 @@ func run() -> void:
 			await process_frame
 			await RenderingServer.frame_post_draw
 			check(graphics._mist._profile.front_scatter_advance_m == 0.
-				and graphics._mist.effect._near_clearance_parameters.decode_float(0) == 0.,
+				and graphics._mist.effect._near_clearance_parameters.decode_float(0) == 0.
+				and graphics._mist._profile.depth_sampling_weight == 0.,
 				"The noon lookups stay neutral")
 			map.showcase.set_hour(7.)
 			var inherited_profile = selected_profile.duplicate()
 			inherited_profile.set("mist_front_scatter_by_hour", null)
 			inherited_profile.set("mist_midground_clearance_by_hour", null)
+			inherited_profile.set("mist_depth_sampling_by_hour", null)
 			inherited_profile.set("mist_scatter_color_by_hour", null)
 			inherited_profile.set("mist_scatter_energy_by_hour", null)
 			graphics.set_profile(inherited_profile)
@@ -449,6 +469,9 @@ func run() -> void:
 			check(graphics._mist.effect._near_clearance_parameters.decode_float(0) == 0.
 				and (clearance_slider == null or not clearance_slider.editable),
 				"A different preset without clearance restores the original extinction")
+			check(graphics._mist._profile.depth_sampling_weight == 0.
+				and (depth_slider == null or not depth_slider.editable),
+				"A different preset without a depth schedule restores the original sampling")
 			await process_frame
 			await RenderingServer.frame_post_draw
 			var chromatic_profile = inherited_profile.duplicate()

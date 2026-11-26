@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=20 format=3]
+[gd_resource type="Resource" load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -78,6 +78,10 @@ point_count = 9
 _data = [Vector2(0, 0.54), 0.0, 0.0, 0, 0, Vector2(0.14583333, 0.54), 0.0, 0.0, 0, 0, Vector2(0.21875, 0), 0.0, 0.0, 0, 0, Vector2(0.8125, 0), 0.0, 0.0, 0, 0, Vector2(0.91666667, 0.54), 0.0, 0.0, 0, 0, Vector2(1, 0.54), 0.0, 0.0, 0, 0]
 point_count = 6
 
+[sub_resource type="Curve" id="WoodlandMistDepthSampling"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 1), 0.0, 0.0, 0, 0, Vector2(0.375, 1), 0.0, 0.0, 0, 0, Vector2(0.479166667, 0), 0.0, 0.0, 0, 0, Vector2(0.541666667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(0.8125, 1), 0.0, 0.0, 0, 0, Vector2(0.875, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 10
+
 [resource]
 script = ExtResource("profile")
 display_name = "Rìa rừng ẩm"
@@ -106,6 +110,7 @@ mist_height_falloff = 0.25
 mist_scatter = 0.42
 terrain_mist_visibility_by_hour = SubResource("TerrainMistVisibilityHours")
 mist_front_scatter_by_hour = SubResource("WoodlandMistFrontScatter")
+mist_depth_sampling_by_hour = SubResource("WoodlandMistDepthSampling")
 mist_midground_clearance_by_hour = SubResource("WoodlandMistMidgroundClearance")
 mist_scatter_color_by_hour = SubResource("WoodlandScatterTint")
 mist_scatter_energy_by_hour = SubResource("WoodlandScatterEnergy")
