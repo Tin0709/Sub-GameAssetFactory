@@ -1490,6 +1490,24 @@ func check_crossbow_collision_radius(lab: Node3D) -> void:
 	crossbow.fire(origin, Vector3.BACK, -103, origin - Vector3.BACK * 0.3)
 	check(hits.size() == 2 and hits[1].collider == target and crossbow._bolts.size() == active_bolts,
 		"An obstacle already overlapping the clearance sphere blocks the shot before launch")
+	crossbow.reset()
+	hits.clear()
+	box.size = Vector3(0.32, 1.0, 0.012)
+	target.position = Vector3(11.0, 2.0, 12.0)
+	var glancing_origin := Vector3(11.2597, 2.0, 11.92)
+	await ticks(2)
+	crossbow.fire(glancing_origin, Vector3.BACK, -104, glancing_origin)
+	await ticks(5)
+	check(hits.size() == 1 and hits[0].collider == target and crossbow._embedded_arrows.size() == 1
+		and absf(float(hits[0].position.x) - 11.16) < 0.001,
+		"A glancing shot embeds once at the thin wall's edge")
+	crossbow.reset()
+	hits.clear()
+	var near_miss := glancing_origin + Vector3.RIGHT * 0.001
+	crossbow.fire(near_miss, Vector3.BACK, -105, near_miss)
+	await ticks(5)
+	check(hits.is_empty() and crossbow._bolts.size() == 1,
+		"A glancing shot outside the collision radius continues through the gap")
 	crossbow.bolt_impact.disconnect(record_hit)
 	crossbow.reset()
 	target.queue_free()

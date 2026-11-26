@@ -49,6 +49,7 @@ const EMBEDDED_WOBBLE_SECONDS := 1.0
 const EMBEDDED_WOBBLE_SCALE := 10.0
 const EMBEDDED_CAPACITY := 24
 const CONTACT_PROBE_DISTANCE := 0.0001
+const EDGE_CONTACT_REFINEMENT_STEPS := 9
 const BOLT_LIFETIME := 5.0
 const WORLD_MASK := 1
 const BOLT_MASK := WORLD_MASK | 4
@@ -83,6 +84,8 @@ var _trail_alpha_scale := 1.0
 var impact_sparks: ImpactSparks
 var spark_cover: Callable
 var _sweep_query := PhysicsShapeQueryParameters3D.new()
+var _edge_contact_shape := CapsuleShape3D.new()
+var _edge_contact_query := PhysicsShapeQueryParameters3D.new()
 var _flight_cover_query := PhysicsRayQueryParameters3D.new()
 var _flight_cover_material: ShaderMaterial
 var _flight_nose_reach := 0.0
@@ -173,6 +176,8 @@ func _ready() -> void:
 	var sphere := SphereShape3D.new()
 	sphere.radius = BOLT_RADIUS
 	_sweep_query.shape = sphere
+	_edge_contact_shape.radius = BOLT_RADIUS
+	_edge_contact_query.shape = _edge_contact_shape
 	_flight_cover_query.collision_mask = WORLD_MASK
 	var trail_material := ShaderMaterial.new()
 	trail_material.shader = TRAIL_SHADER
@@ -657,17 +662,53 @@ func _sweep_bolt(space: PhysicsDirectSpaceState3D, start: Vector3, end: Vector3,
 		var travel := end - start
 		_sweep_query.motion = travel
 		motion_fraction = space.cast_motion(_sweep_query)[1]
-		# Probe just inside contact to obtain its collider and surface point.
 		_sweep_query.motion = Vector3.ZERO
-		var distance := travel.length()
-		var contact_distance := minf(distance, distance * motion_fraction + CONTACT_PROBE_DISTANCE)
-		_sweep_query.transform.origin = start + travel.normalized() * contact_distance
-		hit = space.get_rest_info(_sweep_query)
+		if motion_fraction < 1.0:
+			# Probe just inside contact to obtain its collider and surface point.
+			var distance := travel.length()
+			var contact_distance := minf(distance, distance * motion_fraction + CONTACT_PROBE_DISTANCE)
+			_sweep_query.transform.origin = start + travel.normalized() * contact_distance
+			hit = space.get_rest_info(_sweep_query)
+		if hit.is_empty():
+			hit = _swept_edge_contact(space, start, travel, mask)
+			motion_fraction = hit.get("motion_fraction", 1.0)
 	if not hit.is_empty():
 		hit.collider = instance_from_id(hit.collider_id)
 		hit.position = hit.point
 		hit.motion_fraction = motion_fraction
 	return hit
+
+func _swept_edge_contact(space: PhysicsDirectSpaceState3D, start: Vector3, travel: Vector3, mask: int) -> Dictionary:
+	var distance := travel.length()
+	if distance <= 0.000001:
+		return {}
+	# The capsule is the volume covered by the same sphere over the step.
+	# A sphere overlap at just one position can miss a short grazing contact.
+	_edge_contact_query.collision_mask = mask
+	_edge_contact_query.transform.basis = Basis(Quaternion(Vector3.UP, travel / distance))
+	var hit := _edge_contact_at(space, start, travel, distance, 1.0)
+	if hit.is_empty():
+		return hit
+	var low := 0.0
+	var high := 1.0
+	for i in EDGE_CONTACT_REFINEMENT_STEPS:
+		var fraction := (low + high) * 0.5
+		var contact := _edge_contact_at(space, start, travel, distance, fraction)
+		if contact.is_empty():
+			low = fraction
+		else:
+			high = fraction
+			hit = contact
+	hit.motion_fraction = high
+	return hit
+
+func _edge_contact_at(space: PhysicsDirectSpaceState3D, start: Vector3, travel: Vector3,
+		distance: float, fraction: float) -> Dictionary:
+	var height := BOLT_RADIUS * 2.0 + distance * fraction
+	if not is_equal_approx(_edge_contact_shape.height, height):
+		_edge_contact_shape.height = height
+	_edge_contact_query.transform.origin = start + travel * (fraction * 0.5)
+	return space.get_rest_info(_edge_contact_query)
 
 func _remove_bolt(bolt: MeshInstance3D, end_audio := true) -> void:
 	bolt.hide()
