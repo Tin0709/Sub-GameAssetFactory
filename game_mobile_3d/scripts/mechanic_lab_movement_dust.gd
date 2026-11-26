@@ -495,9 +495,13 @@ func _advance_colliding_debris(particle: Particle, age: float) -> void:
 	_debris_query.transform.origin = particle.debris_previous + motion * probe
 	_debris_query.motion = Vector3.ZERO
 	var contact := space.get_rest_info(_debris_query)
+	if contact.is_empty() and fractions[0] < 1.0:
+		# A grazing sweep may enter too shallowly for the overlap probe.
+		_debris_query.margin = DEBRIS_CONTACT_SKIN
+		contact = space.get_rest_info(_debris_query)
+		_debris_query.margin = 0.0
 	if contact.is_empty():
-		# Some edge contacts return no stable normal. Keep the last safe point.
-		particle.debris_resting = fractions[0] < 1.0
+		# Stay at the safe point for this step. Only a support contact can settle the fragment.
 		return
 	var normal: Vector3 = contact.normal
 	particle.debris_position += _debris_contact_offset(particle.debris_position, contact, particle.debris_radius)

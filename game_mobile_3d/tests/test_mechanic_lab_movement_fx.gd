@@ -580,12 +580,13 @@ func check_colliding_debris(lab, dust: Node3D) -> void:
 	check(detail.selected == 0, "MechanicLab starts with the existing light debris")
 	detail.select(1)
 	detail.item_selected.emit(1)
-	for fixture in ["flat", "wall", "spawn_wall", "cramped", "ledge"]:
+	for fixture in ["flat", "wall", "spawn_wall", "cramped", "ledge", "grazing_edge"]:
 		lab.reset_player()
 		for i in 12:
 			await physics_frame
 		var spawn_wall: bool = fixture in ["spawn_wall", "cramped"]
-		lab._select_weapon(lab.Weapon.PICKAXE if spawn_wall else lab.Weapon.BASIC_GAUNTLETS)
+		var grazing_edge: bool = fixture == "grazing_edge"
+		lab._select_weapon(lab.Weapon.PICKAXE if spawn_wall or grazing_edge else lab.Weapon.BASIC_GAUNTLETS)
 		if fixture == "ledge":
 			actor._reset_map_actor_at(Vector3(48.05, 0.015, 0), PI * 0.5)
 		var forward: Vector3 = actor.visual.global_basis.z.slide(Vector3.UP).normalized()
@@ -594,14 +595,18 @@ func check_colliding_debris(lab, dust: Node3D) -> void:
 		var opposite_wall: StaticBody3D
 		# Leave room for the 1.10 m mark so the debris launches near the wall.
 		var wall_face := 2.40
-		if fixture == "wall" or spawn_wall:
+		if fixture == "wall" or spawn_wall or grazing_edge:
 			wall = StaticBody3D.new()
 			var collision := CollisionShape3D.new()
 			var shape := BoxShape3D.new()
 			shape.size = Vector3(0.012, 2.8, 2.15) if spawn_wall else Vector3(8.0, 4.0, 0.18)
 			collision.shape = shape
 			wall.add_child(collision)
-			if spawn_wall:
+			if grazing_edge:
+				# The first Pickaxe chip grazes this floating box's lower edge at 60 Hz.
+				shape.size = Vector3(0.012, 1.0, 0.38)
+				wall.position = Vector3(-0.10681343, 0.95592785, 1.58219934)
+			elif spawn_wall:
 				wall.transform = Transform3D(Basis(side, Vector3.UP, forward),
 					forward * 1.98 + side * 0.012 + Vector3.UP * 1.4)
 			else:
@@ -663,6 +668,9 @@ func check_colliding_debris(lab, dust: Node3D) -> void:
 				"The swept fragments reach the wall without crossing it")
 		if spawn_wall:
 			check(launch_edge <= 0.0062, "A close wall leaves the full launch sphere on the impact side")
+		if grazing_edge:
+			check(fragments.all(func(p): return p.debris_contacts > 0 and p.debris_position.y < p.debris_radius + 0.10),
+				"Pickaxe fragments reach the floor after grazing the floating box")
 		print("DEBRIS_CONTACT fixture=", fixture, " count=", fragments.size(), " floor_m=", closest_floor,
 			" furthest_m=", furthest, " bounce=", rebounded, " fall=", fell_beyond_edge)
 		if wall != null:
