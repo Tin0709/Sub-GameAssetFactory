@@ -14,11 +14,15 @@ uniform vec4 cover_axes[6];
 varying vec3 world_point;
 
 void vertex() {
-	vec3 centre = MODEL_MATRIX[3].xyz;
-	vec3 offset = INV_VIEW_MATRIX[0].xyz * VERTEX.x * length(MODEL_MATRIX[0].xyz)
-		+ INV_VIEW_MATRIX[1].xyz * VERTEX.y * length(MODEL_MATRIX[1].xyz);
-	world_point = centre + offset;
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world_point, 1.0);
+	// Match Sprite3D's billboard transform to keep nearest-filtered texels aligned.
+	mat4 billboard = mat4(MAIN_CAM_INV_VIEW_MATRIX[0], MAIN_CAM_INV_VIEW_MATRIX[1],
+		MAIN_CAM_INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz),
+		length(MODEL_MATRIX[2].xyz));
+	mat4 scale_matrix = mat4(vec4(scale.x, 0.0, 0.0, 0.0), vec4(0.0, scale.y, 0.0, 0.0),
+		vec4(0.0, 0.0, scale.z, 0.0), vec4(0.0, 0.0, 0.0, 1.0));
+	MODELVIEW_MATRIX = (VIEW_MATRIX * billboard) * scale_matrix;
+	world_point = (billboard * vec4(VERTEX * scale, 1.0)).xyz;
 }
 
 void fragment() {
