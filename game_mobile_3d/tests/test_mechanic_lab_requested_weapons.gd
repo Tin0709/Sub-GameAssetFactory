@@ -1276,6 +1276,10 @@ func check_presented_impact_ages(weapon: CrossPollinator) -> void:
 	var first_tail_age: float = weapon._trails[0].tail_age
 	var max_prop_error: float = absf(weapon._embedded_arrows[0].age)
 	var max_tail_error := 0.0
+	var sparks: MultiMesh = weapon.impact_sparks.multimesh
+	var previous_physics_frame := Engine.get_physics_frames()
+	var previous_spark := sparks.get_instance_transform(0).origin
+	var spark_held := false
 	for i in 6:
 		await RenderingServer.frame_post_draw
 		if weapon._embedded_arrows.size() != 1:
@@ -1292,8 +1296,15 @@ func check_presented_impact_ages(weapon: CrossPollinator) -> void:
 				max_tail_error = maxf(max_tail_error, absf(weapon._trails[0].tail_age - expected_tail_age))
 		elif expected_tail_age > weapon.TRAIL_LIFETIME + 0.000001 and not weapon._trails.is_empty():
 			max_tail_error = INF
+		if sparks.visible_instance_count > 0:
+			var physics_frame := Engine.get_physics_frames()
+			var spark := sparks.get_instance_transform(0).origin
+			spark_held = spark_held or (physics_frame == previous_physics_frame and spark.is_equal_approx(previous_spark))
+			previous_physics_frame = physics_frame
+			previous_spark = spark
 	check(max_prop_error < 0.000001, "%s advances the embedded prop from its first draw with fractional ticks" % weapon.name)
 	check(max_tail_error < 0.000001, "%s fades and removes its stopped trail on the fractional draw clock" % weapon.name)
+	check(not spark_held, "%s presents spark motion on draws between physics ticks" % weapon.name)
 
 func check_presented_spark_draw(weapon: CrossPollinator) -> void:
 	var batch: MultiMesh = weapon.impact_sparks.multimesh

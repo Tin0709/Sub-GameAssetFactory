@@ -47,6 +47,8 @@ var _random := RandomNumberGenerator.new()
 var _slot := 0
 var _impact_id := 0
 var _active_count := 0
+var _first_slot := CAPACITY
+var _last_slot := -1
 var _draw_count := 0
 var _draw_pending := false
 var _interpolate_draw := false
@@ -152,6 +154,8 @@ func _spawn(point: Vector3, velocity: Vector3, acceleration: Vector3, size: Vect
 		lifetime: float, drag: float, colors: PackedFloat32Array, first_step: float, birth_frame: int,
 		surface: Plane, cover: Dictionary, shown_tick: float) -> void:
 	var spark := _particles[_slot]
+	_first_slot = mini(_first_slot, _slot)
+	_last_slot = maxi(_last_slot, _slot)
 	_slot = (_slot + 1) % CAPACITY
 	spark.point = point
 	spark.velocity = velocity
@@ -181,10 +185,15 @@ func advance(delta: float, defer_timed_draw := false) -> bool:
 	var render_frame := Engine.get_process_frames()
 	var earliest_shown_tick := float(Engine.get_physics_frames()) - 1.0
 	var draw_now := not defer_timed_draw
-	_active_count = 0
-	_draw_count = 0
-	_interpolate_draw = false
-	for spark in _particles:
+	var active_count := 0
+	var draw_count := 0
+	var interpolate_draw := false
+	var first_slot := CAPACITY
+	var last_slot := -1
+	var regular_step := delta / duration_scale
+	# Keep the pool's draw order while skipping the unused ends of the pool.
+	for index in range(_first_slot, _last_slot + 1):
+		var spark := _particles[index]
 		var timed := spark.sample_tick >= 0.0
 		if spark.age < spark.lifetime:
 			# Direct callers can inspect their particles immediately after a tick.
@@ -193,8 +202,10 @@ func advance(delta: float, defer_timed_draw := false) -> bool:
 			# any other physics steps preceding the first rendered impact.
 			var first_sample := spark.first_step < INF
 			var step := 0.0
-			if first_sample or spark.birth_frame != render_frame:
-				step = (spark.first_step if first_sample else delta) / duration_scale
+			if first_sample:
+				step = spark.first_step / duration_scale
+			elif spark.birth_frame != render_frame:
+				step = regular_step
 			spark.first_step = INF
 			if timed and not first_sample and step > 0.0:
 				spark.previous_point = spark.point
@@ -203,7 +214,7 @@ func advance(delta: float, defer_timed_draw := false) -> bool:
 				spark.sample_tick += 1.0
 			spark.age += step
 			if spark.age < spark.lifetime:
-				_active_count += 1
+				active_count += 1
 			elif not timed:
 				continue
 			if step > 0.0:
@@ -215,9 +226,16 @@ func advance(delta: float, defer_timed_draw := false) -> bool:
 					spark.velocity -= spark.surface.normal * minf(0.0, spark.velocity.dot(spark.surface.normal))
 		elif not timed or spark.sample_tick < earliest_shown_tick or spark.previous_age >= spark.lifetime:
 			continue
-		_draw_sparks[_draw_count] = spark
-		_draw_count += 1
-		_interpolate_draw = _interpolate_draw or timed
+		first_slot = mini(first_slot, index)
+		last_slot = index
+		_draw_sparks[draw_count] = spark
+		draw_count += 1
+		interpolate_draw = interpolate_draw or timed
+	_active_count = active_count
+	_draw_count = draw_count
+	_interpolate_draw = interpolate_draw
+	_first_slot = first_slot
+	_last_slot = last_slot
 	_draw_pending = true
 	if draw_now:
 		present()
@@ -324,6 +342,8 @@ func present(shown_tick := -1.0) -> void:
 	if shown_tick >= 0.0 and _active_count == 0 and visible_count == 0:
 		_draw_count = 0
 		_interpolate_draw = false
+		_first_slot = CAPACITY
+		_last_slot = -1
 
 func clear() -> void:
 	for spark in _particles:
@@ -331,6 +351,8 @@ func clear() -> void:
 		spark.cover.clear()
 	_slot = 0
 	_active_count = 0
+	_first_slot = CAPACITY
+	_last_slot = -1
 	_draw_count = 0
 	_draw_pending = false
 	_interpolate_draw = false
