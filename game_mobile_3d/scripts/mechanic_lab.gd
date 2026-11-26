@@ -531,7 +531,7 @@ func _ready() -> void:
 		_setup_tool_slam_ring()
 		_ground_spark_material = ShaderMaterial.new()
 		_ground_spark_material.shader = GROUND_SPARK_SHADER
-		player.effects.use_spark_cover(_ground_spark_material)
+		player.effects.use_spark_cover(_ground_spark_material, true)
 		player.tool_ground_cue.connect(_queue_tool_ground_cue)
 		player.tool_audio_cue.connect(_on_tool_audio_cue)
 		player.tool_landing_accent_cue.connect(_on_tool_landing_accent_cue)

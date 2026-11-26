@@ -194,6 +194,9 @@ func check_contact_shadow_lifetime(lab) -> void:
 func check_ground_spark_render_hitch(lab) -> void:
 	lab.reset_player()
 	var effects = lab.player.effects
+	var batch: MultiMesh = effects.sparks.multimesh
+	check(batch.instance_count == effects.PARTICLE_CAPACITY and batch.visible_instance_count == 0,
+		"The blade spark pool retains capacity without submitting its empty slots")
 	var presenter = lab.player.render_presenter
 	var step := 1.0 / Engine.physics_ticks_per_second
 	effects.sample(step, false, Vector3.ZERO, Vector3.ZERO, -1)
@@ -206,7 +209,7 @@ func check_ground_spark_render_hitch(lab) -> void:
 	presenter.display_clock = before_cue
 	effects.present(before_cue)
 	lab._process(0.0)
-	check(not lab._tool_slam_ring.visible and not lab._impact_light.visible
+	check(not lab._tool_slam_ring.visible and not lab._impact_light.visible and batch.visible_instance_count == 0
 		and range(8).all(func(i): return effects.particle_at(i, before_cue).life == 0.0),
 		"The wave, sparks and light wait for the landing cue")
 	for i in ceili(0.43 / step):
@@ -215,7 +218,7 @@ func check_ground_spark_render_hitch(lab) -> void:
 	presenter.display_clock = first_frame
 	effects.present(first_frame)
 	lab._process(first_frame - before_cue)
-	check(range(8).all(func(i):
+	check(batch.visible_instance_count == 8 and range(8).all(func(i):
 		return effects.particle_at(i, first_frame).life >= effects.particles[i].duration - step - 0.000001),
 		"The first late draw shows all eight floor sparks near their launch age")
 	check(lab._tool_slam_ring.visible and lab._impact_light.visible
@@ -227,13 +230,18 @@ func check_ground_spark_render_hitch(lab) -> void:
 	presenter.display_clock = effects.clock
 	effects.present(effects.clock)
 	lab._process(effects.clock - first_frame)
-	check(not lab._tool_slam_ring.visible and not lab._impact_light.visible
+	check(not lab._tool_slam_ring.visible and not lab._impact_light.visible and batch.visible_instance_count == 0
 		and range(8).all(func(i): return effects.particle_at(i, effects.clock).life == 0.0),
 		"The displayed wave, sparks and light expire on a later slow frame")
+	effects.contact(Vector3.UP, Vector3.RIGHT, true, effects.clock)
+	effects.present(effects.clock)
+	check(batch.visible_instance_count == 8, "A fresh blade burst wakes an expired spark batch")
+	lab.reset_player()
 	lab._show_landing_burst(Vector3(0, 0, 1.5), 2, effects.clock)
 	lab.reset_player()
 	effects.present(effects.clock)
-	check(range(8).all(func(i): return effects.particle_at(i, effects.clock).life == 0.0),
+	check(batch.visible_instance_count == 0
+		and range(8).all(func(i): return effects.particle_at(i, effects.clock).life == 0.0),
 		"Reset drops an unpublished floor burst")
 
 

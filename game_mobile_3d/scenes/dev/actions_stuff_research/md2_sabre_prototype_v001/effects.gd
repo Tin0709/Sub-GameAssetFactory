@@ -31,6 +31,9 @@ var intensity:=.75
 var _mesh:=ImmediateMesh.new()
 var _rng:=RandomNumberGenerator.new()
 var _undrawn_landing_sparks: Dictionary[int, Vector3] = {}
+var _trim_spark_draw_range := false
+var _spark_empty_since := INF
+var _spark_draw_layers := 1
 var _was_active:=false
 var _ribbon_section := 0
 var _ribbon_lifetime := RIBBON_LIFETIME
@@ -85,12 +88,21 @@ func make_ribbon_pipeline_sample() -> MeshInstance3D:
 	sample.material_override = material
 	return sample
 
-func use_spark_cover(material: ShaderMaterial) -> void:
+func use_spark_cover(material: ShaderMaterial, trim_draw_range := false) -> void:
 	var batch := sparks.multimesh
+	if not _trim_spark_draw_range:
+		_spark_draw_layers = sparks.layers
 	batch.instance_count = 0
 	batch.use_custom_data = true
 	batch.instance_count = PARTICLE_CAPACITY
+	batch.visible_instance_count = -1
 	sparks.material_override = material
+	_trim_spark_draw_range = trim_draw_range
+	if _trim_spark_draw_range:
+		_spark_empty_since = INF
+		_present_sparks(clock, true)
+	else:
+		sparks.layers = _spark_draw_layers
 
 func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,edge_age:float=-1.0,style:Dictionary={})->void:
 	clock+=delta
@@ -174,6 +186,8 @@ func _burst(point: Vector3, direction: Vector3, publish_sample := false, sample_
 			if publish_sample:
 				particle.history.append({"time":clock,"position":particle.position,"life":particle.life})
 		if added>=8:break
+	if added > 0:
+		_spark_empty_since = INF
 func contact(point: Vector3, direction: Vector3, publish_sample := false, sample_time := -1.0) -> void:
 	if enabled:
 		_burst(point, direction, publish_sample, sample_time)
@@ -282,20 +296,51 @@ func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=nu
 				_add_thrust_glint(latest, opacity)
 		_mesh.surface_end()
 	_present_landing_sparks(time)
+	_present_sparks(time, display_time < 0.0)
+
+func _present_sparks(time: float, use_current_state: bool) -> void:
 	var spark_batch := sparks.multimesh
+	var previous_slots := spark_batch.visible_instance_count
+	if _trim_spark_draw_range and time >= _spark_empty_since and previous_slots == 0:
+		return
 	var cover_enabled := spark_batch.use_custom_data
+	var visible_slots := 0
 	for i in particles.size():
 		var particle:Dictionary=particles[i]
-		var shown_particle:Dictionary=particle if display_time<0. else particle_at(i,time)
+		var shown_particle:Dictionary=particle if use_current_state else particle_at(i,time)
 		var fade:=float(shown_particle.life)/float(particle.duration)
+		var opacity := fade * intensity if enabled else 0.0
+		if _trim_spark_draw_range and previous_slots >= 0 and i >= previous_slots and opacity <= 0.0:
+			# Slots outside the previous draw range already have zero alpha.
+			continue
 		var scale:=Vector3.ONE*(maxf(.001,fade) if enabled else .001)
 		var position:Vector3=shown_particle.position
 		spark_batch.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(scale),position))
-		spark_batch.set_instance_color(i,Color(1.,.87,.4,fade*intensity if enabled else 0.))
+		spark_batch.set_instance_color(i,Color(1.,.87,.4,opacity))
 		if cover_enabled and fade > 0.0:
 			# Use the shown position so cover follows the interpolated particle.
 			var offset := sparks.global_basis * (position - Vector3(particle.origin))
 			spark_batch.set_instance_custom_data(i, Color(offset.x, offset.y, offset.z, 0.0))
+		if opacity > 0.0:
+			visible_slots = i + 1
+	if _trim_spark_draw_range:
+		# Keep pool indices stable and submit only through the last visible slot.
+		if previous_slots != visible_slots:
+			spark_batch.visible_instance_count = visible_slots
+		var layers := _spark_draw_layers if visible_slots > 0 else 0
+		if sparks.layers != layers:
+			sparks.layers = layers
+		if visible_slots == 0 and not _has_more_spark_samples():
+			_spark_empty_since = time
+
+func _has_more_spark_samples() -> bool:
+	if not _undrawn_landing_sparks.is_empty():
+		return true
+	for particle: Dictionary in particles:
+		var history: Array = particle.history
+		if particle.life > 0.0 or (not history.is_empty() and history.back().life > 0.0):
+			return true
+	return false
 
 func _add_ribbon_strip(a: Dictionary, b: Dictionary, inner_u: float, ages: Vector2, tint: Color,
 		opacity: Vector2) -> void:
@@ -326,6 +371,7 @@ func _add_thrust_glint(point: Dictionary, opacity: float) -> void:
 
 func reset()->void:
 	_undrawn_landing_sparks.clear()
+	_spark_empty_since = INF
 	samples.clear();_was_active=false;_ribbon_section=0;serial=-1;clock=0.;_mesh.clear_surfaces()
 	for particle:Dictionary in particles:particle.life=0.;particle.born=-INF;particle.history.clear()
 	if sparks!=null:present()
