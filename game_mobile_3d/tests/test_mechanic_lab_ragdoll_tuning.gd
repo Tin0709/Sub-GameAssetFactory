@@ -207,7 +207,8 @@ func check_corpse_lifetime(lab, slider: HSlider) -> void:
 		if is_instance_valid(adult):
 			var progress: Variant = adult._mesh.get_instance_shader_parameter(&"corpse_fade")
 			adult_mid_fade = adult_mid_fade or (progress is float and progress > 0.3 and progress < 0.7)
-			early_fade = early_fade or (progress is float and progress > 0.0 and adult._corpse_age < 1.02 - 0.00001)
+			# The last render sample may be ahead of the completed physics age.
+			early_fade = early_fade or (progress is float and progress > 0.0 and adult._corpse_age + tick < 1.02 - 0.00001)
 	check(not is_instance_valid(adult) and is_instance_valid(baby),
 		"Changing the control applies to the next lethal hit, including on a zombie already alive")
 	check(ages[0] >= 1.2 - 0.00001 and ages[0] <= 1.2 + tick, "The short corpse releases on its lifetime tick")
@@ -217,7 +218,7 @@ func check_corpse_lifetime(lab, slider: HSlider) -> void:
 			break
 		var progress: Variant = baby._mesh.get_instance_shader_parameter(&"corpse_fade")
 		baby_mid_fade = baby_mid_fade or (progress is float and progress > 0.3 and progress < 0.7)
-		early_fade = early_fade or (progress is float and progress > 0.0 and baby._corpse_age < 4.82 - 0.00001)
+		early_fade = early_fade or (progress is float and progress > 0.0 and baby._corpse_age + tick < 4.82 - 0.00001)
 		await physics_frame
 	check(not is_instance_valid(baby) and ages[1] >= 5.0 - 0.00001 and ages[1] <= 5.0 + tick,
 		"The same release path supports the five-second reference")

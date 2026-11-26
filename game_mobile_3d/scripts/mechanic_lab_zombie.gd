@@ -284,6 +284,7 @@ var _lab_skin: ShaderMaterial
 var _lab_flash_skin: ShaderMaterial
 var _lab_fade_skin: ShaderMaterial
 var _corpse_age := 0.0
+var _corpse_fade_active := false
 var _corpse_landed := false
 var _limb_support_age := 0.0
 var _corpse_parked := false
@@ -513,6 +514,11 @@ static func source_ragdoll_layout(skeleton: Skeleton3D, profile: Dictionary) -> 
 	return {"parts": parts, "bones": bones, "offsets": offsets, "joints": joints}
 
 func _process(delta: float) -> void:
+	if _corpse_fade_active:
+		_present_corpse_fade()
+	if _flash_left <= 0.0:
+		set_process(_corpse_fade_active)
+		return
 	# The first render delta includes time before the hit. Start the fade
 	# after the peak that take_hit has already submitted.
 	if _flash_pending:
@@ -532,7 +538,21 @@ func _process(delta: float) -> void:
 				_mesh.material_override = _lab_skin
 		else:
 			_mesh.material_overlay = null
-		set_process(false)
+		set_process(_corpse_fade_active)
+
+func _present_corpse_fade() -> void:
+	# Advance coverage within the current tick so it reaches zero at the
+	# physics removal deadline, even when multiple frames share that tick.
+	var remaining := corpse_lifetime - _corpse_age
+	if get_tree().physics_interpolation:
+		remaining -= Engine.get_physics_interpolation_fraction() * get_physics_process_delta_time()
+	if remaining >= LAB_CORPSE_FADE_SECONDS:
+		return
+	if _mesh.material_override != _lab_fade_skin:
+		_mesh.material_override = _lab_fade_skin
+		_mesh.material_overlay = null
+	_mesh.set_instance_shader_parameter(&"corpse_fade",
+		1.0 - smoothstep(0.0, LAB_CORPSE_FADE_SECONDS, remaining))
 
 func _physics_process(delta: float) -> void:
 	if health <= 0:
@@ -1507,12 +1527,9 @@ func _update_death(delta: float) -> void:
 		if _corpse_age >= fade_start - 0.00001:
 			_update_corpse_material(fade_start)
 	var remaining := corpse_lifetime - _corpse_age
-	if _lab_fade_skin != null and remaining < LAB_CORPSE_FADE_SECONDS:
-		if _mesh.material_override != _lab_fade_skin:
-			_mesh.material_override = _lab_fade_skin
-			_mesh.material_overlay = null
-		_mesh.set_instance_shader_parameter(&"corpse_fade",
-			1.0 - smoothstep(0.0, LAB_CORPSE_FADE_SECONDS, remaining))
+	if not _corpse_fade_active and _lab_fade_skin != null and remaining < LAB_CORPSE_FADE_SECONDS + delta:
+		_corpse_fade_active = true
+		set_process(true)
 	if _corpse_parked:
 		return
 	var sabre_finisher := _death_strike == DeathStrike.SABRE_FINISHER

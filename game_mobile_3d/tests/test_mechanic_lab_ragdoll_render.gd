@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
+
 # Run in a renderer with 60 Hz physics and --fixed-fps 240.
 var failures: Array[String] = []
 
@@ -57,24 +59,40 @@ func check_interpolated_death(baby: bool) -> void:
 	var last_position := Vector3.ZERO
 	var moving_subframes := 0
 	var pose_error := 0.0
-	for frame in 240:
+	var fade_error := 0.0
+	var fade_subframes := 0
+	var last_fade := 0.0
+	var release_age := [0.0]
+	zombie.tree_exiting.connect(func(): release_age[0] = zombie._corpse_age)
+	for frame in 440:
 		await RenderingServer.frame_post_draw
-		if not is_instance_valid(zombie) or zombie._corpse_age > 0.22:
+		if not is_instance_valid(zombie):
 			break
-		if zombie._corpse_age < 0.05:
-			continue
-		var rendered := RenderingServer.skeleton_bone_get_transform(reference.get_skeleton(), bind)
-		var position := (skeleton.global_transform * rendered * bind_inverse).origin
-		var expected := (head.get_global_transform_interpolated() * offset_inverse).origin
-		pose_error = maxf(pose_error, position.distance_to(expected))
 		var tick := Engine.get_physics_frames()
-		if tick == last_tick and position.distance_to(last_position) > 0.001:
-			moving_subframes += 1
+		if zombie._corpse_age >= 0.05 and zombie._corpse_age <= 0.22:
+			var rendered := RenderingServer.skeleton_bone_get_transform(reference.get_skeleton(), bind)
+			var position := (skeleton.global_transform * rendered * bind_inverse).origin
+			var expected := (head.get_global_transform_interpolated() * offset_inverse).origin
+			pose_error = maxf(pose_error, position.distance_to(expected))
+			if tick == last_tick and position.distance_to(last_position) > 0.001:
+				moving_subframes += 1
+			last_position = position
+		if zombie._corpse_age >= zombie.corpse_lifetime - Zombie.LAB_CORPSE_FADE_SECONDS - 0.04:
+			var age: float = zombie._corpse_age + Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second
+			var expected := 1.0 - smoothstep(0.0, Zombie.LAB_CORPSE_FADE_SECONDS, zombie.corpse_lifetime - age)
+			var parameter: Variant = mesh.get_instance_shader_parameter(&"corpse_fade")
+			var fade := float(parameter) if parameter != null else 0.0
+			fade_error = maxf(fade_error, absf(fade - expected))
+			if tick == last_tick and fade > last_fade + 0.00001:
+				fade_subframes += 1
+			last_fade = fade
 		last_tick = tick
-		last_position = position
 	if moving_subframes < 5 or pose_error > 0.001:
 		failures.append("The lethal Sabre strike interpolates the rendered head between solver ticks (baby: %s)" % baby)
-	print("RAGDOLL_RENDER baby=", baby, " subframes=", moving_subframes, " pose_error_m=", pose_error)
+	if fade_subframes < 15 or fade_error > 0.00001 or not is_equal_approx(release_age[0], 1.2):
+		failures.append("Corpse fade advances between solver ticks and finishes at the release deadline (baby: %s)" % baby)
+	print("RAGDOLL_RENDER baby=", baby, " subframes=", moving_subframes, " pose_error_m=", pose_error,
+		" fade_subframes=", fade_subframes, " fade_error=", fade_error, " release_age=", release_age[0])
 	lab.free()
 	await ticks(2)
 
