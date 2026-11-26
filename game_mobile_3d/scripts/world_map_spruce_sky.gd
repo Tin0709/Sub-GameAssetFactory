@@ -20,6 +20,7 @@ var applied_ground_fill := Vector2.ZERO
 var applied_terrain_contrast := 1.0
 var applied_shadow_fill_redistribution := 0.0
 var applied_turf_reflection_color := 0.0
+var applied_turf_diffuse_warmth := 0.0
 var applied_directional_ground := 0.0
 var applied_diffuse_field := Vector2.ZERO
 var applied_actor_diffuse_delta := 0.
@@ -105,6 +106,7 @@ func setup(level: Node3D) -> void:
 	RenderingServer.global_shader_parameter_set("gaf_canopy_terrain_contrast", 1.)
 	RenderingServer.global_shader_parameter_set("gaf_canopy_shadow_fill_redistribution", 0.)
 	RenderingServer.global_shader_parameter_set("gaf_canopy_turf_reflection_color", 0.)
+	RenderingServer.global_shader_parameter_set("gaf_canopy_turf_diffuse_warmth", 0.)
 	RenderingServer.global_shader_parameter_set("gaf_pre_twilight_receiver", 0.)
 	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_extent", Vector3(_dimensions))
 	RenderingServer.global_shader_parameter_set("gaf_spruce_sky_volume", _texture)
@@ -466,6 +468,7 @@ func refresh() -> void:
 		applied_terrain_contrast = 1.0
 		applied_shadow_fill_redistribution = 0.0
 		applied_turf_reflection_color = 0.0
+		applied_turf_diffuse_warmth = 0.0
 		applied_directional_ground = 0.0
 		applied_diffuse_field = Vector2.ZERO
 		applied_actor_diffuse_delta = 0.
@@ -542,6 +545,16 @@ func refresh() -> void:
 	if turf_reflection_color != applied_turf_reflection_color:
 		applied_turf_reflection_color = turf_reflection_color
 		RenderingServer.global_shader_parameter_set("gaf_canopy_turf_reflection_color", turf_reflection_color)
+	var turf_diffuse_warmth := 0.0
+	if ground_fill.x > 0.0 and review._biome_profile != null:
+		var warmth: Vector2 = review._biome_profile.canopy_turf_diffuse_warmth
+		if warmth.is_finite():
+			var cloudy := lerpf(1.0, clampf(warmth.y, 0.0, 1.0), float(review._weather.weight))
+			turf_diffuse_warmth = clampf(warmth.x, 0.0, 1.0) * cloudy * review._day_grass_shadow_weight()
+			turf_diffuse_warmth *= clampf(review._lighting_scale(&"canopy_ground_fill"), 0.0, 1.0)
+	if turf_diffuse_warmth != applied_turf_diffuse_warmth:
+		applied_turf_diffuse_warmth = turf_diffuse_warmth
+		RenderingServer.global_shader_parameter_set("gaf_canopy_turf_diffuse_warmth", turf_diffuse_warmth)
 	var directional_ground := 0.0
 	if ground_fill.x > 0.0 and _directional_ground_rect.z > 0.0 and review._biome_profile != null:
 		var profile: Resource = review._biome_profile
@@ -589,6 +602,7 @@ func _exit_tree() -> void:
 		RenderingServer.global_shader_parameter_set("gaf_canopy_terrain_contrast", 1.)
 		RenderingServer.global_shader_parameter_set("gaf_canopy_shadow_fill_redistribution", 0.)
 		RenderingServer.global_shader_parameter_set("gaf_canopy_turf_reflection_color", 0.)
+		RenderingServer.global_shader_parameter_set("gaf_canopy_turf_diffuse_warmth", 0.)
 		RenderingServer.global_shader_parameter_set("gaf_pre_twilight_receiver", 0.)
 		RenderingServer.global_shader_parameter_set("gaf_spruce_sky_volume", null)
 		RenderingServer.global_shader_parameter_set("gaf_directional_ground_rect", Vector4.ZERO)

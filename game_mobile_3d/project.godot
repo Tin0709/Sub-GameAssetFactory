@@ -355,6 +355,10 @@ gaf_canopy_turf_reflection_color={
 "type": "float",
 "value": 0.0
 }
+gaf_canopy_turf_diffuse_warmth={
+"type": "float",
+"value": 0.0
+}
 gaf_directional_ground_sky={
 "type": "sampler2D",
 "value": ""

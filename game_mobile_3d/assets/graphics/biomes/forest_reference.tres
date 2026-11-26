@@ -227,6 +227,7 @@ canopy_ground_fill_overcast = 0.78
 canopy_terrain_contrast = 1.9
 canopy_shadow_fill_redistribution = 1.0
 canopy_turf_reflection_color = 0.82
+canopy_turf_diffuse_warmth = Vector2(0.85, 0.6)
 directional_ground_sky_by_hour = SubResource("DirectionalGroundSky")
 local_diffuse_field_by_hour = SubResource("LocalDiffuseFieldHours")
 local_diffuse_field_strength = Vector2(0.68, 0.60)

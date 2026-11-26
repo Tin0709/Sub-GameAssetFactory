@@ -245,6 +245,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0.0, 1.0, 0.01) var canopy_shadow_fill_redistribution := 0.0
 ## Blend the rough reflection toward the grass-top diffuse chroma while preserving luminance.
 @export_range(0.0, 1.0, 0.01) var canopy_turf_reflection_color := 0.0
+## Red recovery in diffuse light on shaded turf. X is strength, Y is the fraction retained in full cloud.
+@export var canopy_turf_diffuse_warmth := Vector2.ZERO
 ## Relative sky response on a terrain surface below a verified canopy field.
 @export var directional_ground_sky_by_hour: Curve
 @export var local_diffuse_field_by_hour: Curve

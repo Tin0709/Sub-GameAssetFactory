@@ -173,7 +173,8 @@ void fragment() {
 		}
 	}
 #endif
-	EMISSION += gaf_dawn_turf_chroma(local_diffuse, vec3(1.42, 1.0, .65), .55 * dawn_turf);
+	vec3 turf_diffuse = gaf_canopy_turf_diffuse(local_diffuse, ALBEDO, surface_top);
+	EMISSION += gaf_dawn_turf_chroma(turf_diffuse, vec3(1.42, 1.0, .65), .55 * dawn_turf);
 	EMISSION+=ALBEDO*(1.0-METALLIC)*gaf_replay_incident(cutaway_world,surface_normal)*receiver_contact*sole;
 	if (terrain_rough_reflection) {
 		vec3 reflected = terrain_reflected(normalize(NORMAL), normalize(VIEW), ROUGHNESS, AO, cloud_transmission, receiver_contact, native_specular);

@@ -77,6 +77,16 @@ vec3 terrain_contact_response(vec3 albedo,float contact){
 global uniform sampler2D gaf_directional_ground_sky : filter_linear, repeat_disable;
 global uniform vec4 gaf_directional_ground_rect;
 global uniform vec2 gaf_directional_ground_height;
+global uniform float gaf_canopy_turf_diffuse_warmth;
+
+vec3 gaf_canopy_turf_diffuse(vec3 diffuse_light, vec3 albedo, float face_y) {
+	if (gaf_canopy_turf_diffuse_warmth <= 0.0 || !use_source_terrain || face_y <= .998 ||
+			(ground_grade != 1 && ground_grade != 2) || terrain_canopy_sky >= .96) return diffuse_light;
+	float canopy = 1.0 - smoothstep(.77, .96, terrain_canopy_sky);
+	float turf = gaf_dawn_turf_coverage(albedo);
+	// Keep the ground's local diffuse luminance and its blue/green ratio.
+	return gaf_dawn_turf_chroma(diffuse_light, vec3(1.68, 1.0, 1.0), gaf_canopy_turf_diffuse_warmth * canopy * turf);
+}
 
 vec3 terrain_indirect(vec3 color,float metallic,float visibility,float cloud,vec3 receiver_visibility,float face_y,vec3 camera_position,vec3 world_position,float receiver_contact,out vec3 path_sky_excess,out vec2 path_sky_chroma_delta){
 	vec3 sky = terrain_sky_light;
