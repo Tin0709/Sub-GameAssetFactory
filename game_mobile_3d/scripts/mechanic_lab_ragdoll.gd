@@ -582,11 +582,12 @@ func _blend_wall_handoff(space: PhysicsDirectSpaceState3D, collision_mask: int,
 		# A blend can produce the same collider poses, especially from Idle.
 		if idle_weight != 0.25 and current == previous and (idle_weight < 1.0 or shift_known):
 			continue
-		if idle_weight < 1.0 and axis_aligned \
-				and _wall_blocks_every_handoff_shift(space, collision_mask, wall, wall_bounds, region, floor_bounds):
+		# Reject a trapped collider before looking for rays blocked at every shift.
+		if idle_weight < 1.0 and _wall_handoff_part_cannot_clear(region, local_wall_bounds, floor_bounds, wall_from_world):
 			shift_known = false
 			continue
-		if idle_weight < 1.0 and _wall_handoff_part_cannot_clear(region, local_wall_bounds, floor_bounds, wall_from_world):
+		if idle_weight < 1.0 and axis_aligned \
+				and _wall_blocks_every_handoff_shift(space, collision_mask, wall, wall_bounds, region, floor_bounds):
 			shift_known = false
 			continue
 		var clear_parts := _find_clear_handoff_parts(region, floor_bounds, wall_bounds)
