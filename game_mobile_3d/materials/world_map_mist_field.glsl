@@ -1,5 +1,11 @@
 #[compute]
 #version 450
+// GAF_MIST_DEPTH_MAPPING
+#ifndef GAF_RUNTIME_MIST_DEPTH
+float gaf_mist_depth_at_slice(float index, float far_m, vec3 schedule) {
+ return far_m * pow(index / 31.0, 2.0);
+}
+#endif
 layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
 layout(rgba16f,set=0,binding=0) uniform writeonly image3D volume;
 layout(set=0,binding=1) uniform sampler2D noise_field;
@@ -63,7 +69,7 @@ layout(std140,set=0,binding=2) uniform Parameters{
  vec4 sky_air_origin; // XYZ lattice origin, W blocked diffuse sky strength
  vec4 sky_air_spacing; // XYZ lattice spacing, W focus depth
 #endif
- vec4 near_clearance; // Reduction of the base layer's accumulated extinction.
+ vec4 near_clearance; // Base-layer extinction reduction in x, depth schedule in yzw.
 } p;
 const float FOREST_SCATTER_FULL_RADIUS_M = 6.0;
 const float FOREST_SCATTER_END_RADIUS_M = 15.0;
@@ -265,7 +271,9 @@ void main(){
  bool additional_in_far=additional_chord.z>0. && additional_chord.x+additional_chord.w>near_z;
  vec3 local_light=p.scatter.rgb*p.scatter.w*p.local_scatter_multiplier.xyz;
  vec3 additional_light=p.scatter.rgb*p.scatter.w*p.additional_scatter_multiplier.xyz;
- vec3 scattered=vec3(0.0);float optical=0.0;float previous=0.0;
+ vec3 scattered=vec3(0.0);float optical=0.0;
+ vec3 schedule=p.near_clearance.yzw;
+ float previous=schedule.x*schedule.z;
  float near_base_optical=0.0;
  // Nothing contributes before the earliest possible medium interval.
  float empty_until=min(entry,near_z);
@@ -273,7 +281,7 @@ void main(){
  if(additional_chord.z>0.)empty_until=min(empty_until,additional_chord.x-additional_chord.w);
  imageStore(volume,ivec3(pixel,0),vec4(0.0,0.0,0.0,1.0));
  for(int i=1;i<32;i++){
-  float d=pow(float(i)/31.0,2.0)*p.integration.y;
+  float d=gaf_mist_depth_at_slice(float(i),p.integration.y,schedule);
   if(d<empty_until){
    imageStore(volume,ivec3(pixel,i),vec4(0.0,0.0,0.0,1.0));
    previous=d;

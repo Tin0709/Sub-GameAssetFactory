@@ -1,5 +1,6 @@
 extends RefCounted
 ## Borrows the existing scene depth and integrated mist in the finish pass.
+const DepthMapping := preload("res://materials/world_map_mist_depth.gdshaderinc")
 const SETTINGS_SIZE := 32
 const GPU_SETTINGS_SIZE := 48
 const SHADER := """
@@ -28,9 +29,10 @@ vec2 gaf_diffusion_depth_sample(vec2 uv, out vec3 incident_air, out float subjec
 	float entry_m = diffusion_depth.layer.z;
 	float opacity = 0.0;
 	if (depth_m > entry_m) {
-		float slice = sqrt(clamp(depth_m / far_m, 0.0, 1.0)) * 31.0;
-		float previous = floor(sqrt(entry_m / far_m) * 31.0);
-		float next_m = far_m * pow((previous + 1.0) / 31.0, 2.0);
+		vec3 schedule = diffusion_depth.samples.yzw;
+		float slice = gaf_mist_slice_at_depth(depth_m, far_m, schedule);
+		float previous = floor(gaf_mist_slice_at_depth(entry_m, far_m, schedule));
+		float next_m = gaf_mist_depth_at_slice(previous + 1.0, far_m, schedule);
 		if (entry_m > 0.0 && depth_m < next_m) {
 			slice = previous + (depth_m - entry_m) / max(next_m - entry_m, 0.00001);
 		}
@@ -51,6 +53,11 @@ var uniform_set := RID()
 var settings_buffer := RID()
 var sample_count := 0
 var applied := PackedByteArray()
+var _schedule := Vector3.ZERO
+var _uploaded_schedule := Vector3.ZERO
+
+static func shader_source() -> String:
+	return DepthMapping.code + SHADER
 
 static func supported(viewport: Viewport) -> bool:
 	# The render callback still checks that the actual attachment can be sampled.
@@ -68,6 +75,7 @@ func refresh_sources(rd: RenderingDevice, buffers: RenderSceneBuffersRD, mist: C
 	var new_depth := RID()
 	var new_volume := RID()
 	var new_sample_count := 0
+	_schedule = Vector3.ZERO
 	if mist != null and buffers != null and buffers.get_view_count() == 1 and buffers.get_msaa_3d() in [RenderingServer.VIEWPORT_MSAA_2X, RenderingServer.VIEWPORT_MSAA_4X]:
 		var state: Dictionary = mist.snapshot()
 		var source := buffers.get_depth_texture(true)
@@ -76,6 +84,7 @@ func refresh_sources(rd: RenderingDevice, buffers: RenderSceneBuffersRD, mist: C
 			if format.samples in [RenderingDevice.TEXTURE_SAMPLES_2, RenderingDevice.TEXTURE_SAMPLES_4] and (format.usage_bits & RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT) != 0:
 				new_volume = mist.texture.texture_rd_rid
 				if new_volume.is_valid():
+					_schedule = state.get("depth_schedule", Vector3.ZERO)
 					new_depth = source
 					new_sample_count = 4 if format.samples == RenderingDevice.TEXTURE_SAMPLES_4 else 2
 	var changed := new_depth != depth or new_volume != volume or new_sample_count != sample_count
@@ -85,13 +94,14 @@ func refresh_sources(rd: RenderingDevice, buffers: RenderSceneBuffersRD, mist: C
 	return changed
 
 func gpu_parameters(data: PackedByteArray) -> PackedByteArray:
-	return data + PackedFloat32Array([float(sample_count), 0., 0., 0.]).to_byte_array()
+	return data + PackedFloat32Array([float(sample_count), _schedule.x, _schedule.y, _schedule.z]).to_byte_array()
 
 func write(rd: RenderingDevice, data: PackedByteArray) -> void:
-	if settings_buffer.is_valid() and data.size() == SETTINGS_SIZE and data != applied:
+	if settings_buffer.is_valid() and data.size() == SETTINGS_SIZE and (data != applied or _schedule != _uploaded_schedule):
 		var packed := gpu_parameters(data)
 		if rd.buffer_update(settings_buffer, 0, packed.size(), packed) == OK:
 			applied = data
+			_uploaded_schedule = _schedule
 
 func release(rd: RenderingDevice, resources: Array[RID]) -> void:
 	# Reconfiguration can remove the engine-owned attachment and its binding.
@@ -100,3 +110,4 @@ func release(rd: RenderingDevice, resources: Array[RID]) -> void:
 	uniform_set = RID()
 	settings_buffer = RID()
 	applied = PackedByteArray()
+	_uploaded_schedule = Vector3.ZERO

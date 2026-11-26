@@ -293,6 +293,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"mist_entry_scatter": ["Ánh tán xạ đầu lớp sương", 1.],
 	&"mist_entry_depth_balance": ["Chiều sâu ánh sương gần", 1.],
 	&"mist_front_transfer": ["Sương nhẹ trung cảnh", 1.],
+	&"mist_depth_sampling": ["Độ mịn sương theo chiều sâu", 1.],
 	&"mist_midground_clearance": ["Độ trong sương trung cảnh", 1.],
 	&"mist_rear_chroma": ["Cân sắc lam của sương xa", 1.],
 	&"mist_rear_ambient": ["Độ trong của sương xa", 1.],
@@ -1228,6 +1229,11 @@ func _mist_front_transfer_available() -> bool:
 		and RenderingServer.get_current_rendering_method() == &"mobile" \
 		and RenderingServer.get_rendering_device() != null
 
+func _mist_depth_sampling_available() -> bool:
+	return not _flat_lab and not _balanced_preview and _biome_profile != null \
+		and _biome_profile.mist_depth_sampling_by_hour != null \
+		and RenderingServer.get_current_rendering_method() == &"mobile"
+
 func _has_mist_sky_scatter(dusk := false) -> bool:
 	if mist == null or not mist.has_sky_field() or _biome_profile == null:
 		return false
@@ -1349,6 +1355,8 @@ func _update_mist()->void:
 	if not _flat_lab and not _balanced_preview and atmosphere_review == "combined" \
 			and _biome_profile != null and level.view_mode == "gameplay" and sample.has("near_layer"):
 		var subject_depth: float = -camera.global_basis.z.dot(emitter - camera.global_position)
+		sample.depth_sampling_weight = DayNight.sample_curve(_biome_profile.mist_depth_sampling_by_hour, hour / 24., 0.) \
+			* _lighting_scale(&"mist_depth_sampling")
 		var ground_haze := _biome_profile.sample_ground_haze(hour, subject_depth, level.spawn_position.y,
 			_lighting_scale(&"ground_haze"), _lighting_scale(&"twilight_ground_haze"))
 		sample.rear_ambient = _biome_profile.sample_mist_rear_ambient(hour / 24.,
@@ -3729,6 +3737,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and _mist_entry_depth_available()
 		if effect == &"mist_front_transfer":
 			slider.editable = _mist_front_transfer_available()
+		if effect == &"mist_depth_sampling":
+			slider.editable = _mist_depth_sampling_available()
 		if effect == &"grove_mist_coherence":
 			slider.editable = slider.editable and _biome_profile != null and _biome_profile.grove_mist_by_hour != null \
 				and is_instance_valid(level.grove)
@@ -3994,6 +4004,11 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect == &"mist_canopy_ambient":
 		_update_mist()
 		if level != null and level.biome_controller != null:
+			level.biome_controller._update_spatial_mist()
+		return
+	if changed_effect == &"mist_depth_sampling":
+		_update_mist()
+		if level.biome_controller != null:
 			level.biome_controller._update_spatial_mist()
 		return
 	if changed_effect in [&"ground_haze", &"twilight_ground_haze", &"mist_rear_chroma", &"mist_rear_ambient", &"mist_entry_scatter", &"mist_entry_depth_balance", &"mist_front_transfer", &"mist_sky_scatter", &"mist_dusk_sky_scatter", &"scatter_chroma", &"morning_depth_scatter", &"morning_depth_optical", &"noon_depth_haze", &"grove_mist_coherence"]:
@@ -5005,6 +5020,8 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 			slider.editable = _mist_rear_ambient_available()
 		if effect == &"mist_front_transfer":
 			slider.editable = _mist_front_transfer_available()
+		if effect == &"mist_depth_sampling":
+			slider.editable = _mist_depth_sampling_available()
 		if effect == &"daylight_shadow_edge_contrast":
 			slider.editable = _shadow_edge_contrast_editable()
 		if effect == &"display_edge_strength":

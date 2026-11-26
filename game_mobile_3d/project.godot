@@ -431,6 +431,10 @@ gaf_mist_far={
 "type": "float",
 "value": 72.0
 }
+gaf_mist_depth_schedule={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 gaf_mist_near_entry={
 "type": "float",
 "value": 0.0

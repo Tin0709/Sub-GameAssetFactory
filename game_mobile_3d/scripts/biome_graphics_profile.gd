@@ -159,6 +159,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Fraction of entry lighting shifted deeper into the same medium.
 @export_range(0., 1., .01) var mist_entry_depth_balance := 0.
 @export var mist_front_transfer_by_hour: Curve
+## Redistributes the existing fog layers over occupied view depth.
+@export var mist_depth_sampling_by_hour: Curve
 @export var cliff_air_entry_softness_by_hour: Curve
 ## Additional in-scattering lookup distance in metres at the start of the mist.
 @export var mist_front_scatter_by_hour: Curve

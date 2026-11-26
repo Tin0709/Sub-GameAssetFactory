@@ -384,7 +384,7 @@ func _append_diffusion_depth(rd: RenderingDevice, uniforms: Array[RDUniform]) ->
  settings.binding = 9
  settings.add_id(storage)
  uniforms.append(settings)
- return DepthDiffusion.SHADER
+ return DepthDiffusion.shader_source()
 
 func _prepare_pass(rd: RenderingDevice, fragment: String, framebuffer: RID, uniforms: Array[RDUniform]) -> bool:
  var first := _passes.size()

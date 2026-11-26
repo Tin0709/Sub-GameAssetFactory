@@ -2,6 +2,7 @@ extends CompositorEffect
 ## Integrates one original participating medium before any surface is shaded.
 var texture:=Texture3DRD.new()
 var _mutex:=Mutex.new()
+const DepthMapping := preload("res://materials/world_map_mist_depth.gdshaderinc")
 const LEGACY_PATH_SOURCE_BYTES := 32
 const PATH_SOURCE_BYTES := 48
 const GPU_PARAMETER_BYTES := 224 + PATH_SOURCE_BYTES
@@ -65,7 +66,7 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 		depth_scatter_offset: float = DEPTH_SCATTER_START_M, morning_optical: float = 0.0,
 		depth_scatter_ramp: float = DEPTH_SCATTER_RAMP_M, ground_haze := PackedFloat32Array(),
 		entry_scatter_gain: float = 0., sky_air := PackedFloat32Array(), entry_depth_balance := 0.,
-		rear_ambient := PackedFloat32Array(), near_clearance := 0.) -> void:
+		rear_ambient := PackedFloat32Array(), near_clearance := 0., depth_schedule := Vector3.ZERO) -> void:
 	var path_bytes := path_light.to_byte_array()
 	if path_bytes.size() == LEGACY_PATH_SOURCE_BYTES:
 		path_bytes.resize(PATH_SOURCE_BYTES)
@@ -123,7 +124,7 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 	_rear_ambient_parameters = rear_ambient_bytes
 	_sky_parameters = sky_bytes
 	var clearance := clampf(near_clearance, 0., MAX_NEAR_CLEARANCE) if entry > 0. and is_finite(near_clearance) else 0.
-	_near_clearance_parameters = PackedFloat32Array([clearance, 0., 0., 0.]).to_byte_array()
+	_near_clearance_parameters = PackedFloat32Array([clearance, depth_schedule.x, depth_schedule.y, depth_schedule.z]).to_byte_array()
 	if _parameters.size()==176:_parameters.resize(224) # Legacy fixtures: neutral new-light branch.
 	_state.point_kernel=_parameters.size()==224 and _parameters.decode_float(172)>.5
 	var needs_allocation: bool = _state.error.is_empty() and (size != _allocated or light != _allocated_light)
@@ -169,7 +170,8 @@ func _build(rd:RenderingDevice,size:Vector2i,noise:RID,light:RID)->bool:
 	if not rd.texture_is_format_supported_for_usage(shape.format,shape.usage_bits):_report("error","RGBA16F volume storage unavailable");return false
 	var volume:=_keep(rd.texture_create(shape,RDTextureView.new()))
 	var source := RDShaderSource.new()
-	source.source_compute = kernel.replace("#[compute]", "")
+	source.source_compute = kernel.replace("#[compute]", "").replace("// GAF_MIST_DEPTH_MAPPING",
+		"#define GAF_RUNTIME_MIST_DEPTH\n" + DepthMapping.code)
 	if directional_grid != null:
 		source.source_compute = source.source_compute.replace("#version 450", "#version 450\n#define GAF_DIRECTIONAL_AIR")
 		if directional_region:
@@ -285,6 +287,8 @@ func _render_callback(kind:int,data:RenderData)->void:
 	_mutex.lock()
 	_state.ready=true
 	_state.frames+=1
+	_state.depth_schedule = Vector3(near_clearance_parameters.decode_float(4),
+		near_clearance_parameters.decode_float(8), near_clearance_parameters.decode_float(12))
 	_state.local_mist_gain=local_parameters.decode_float(12)
 	_state.additional_mist_gain=additional_parameters.decode_float(12)
 	_state.sky_air_gain=sky_parameters.decode_float(12) if not sky_parameters.is_empty() else 0.

@@ -31,6 +31,7 @@ var _bound_materials:Dictionary={}
 var _owned_compositor:Compositor
 var _previous_compositor:Compositor
 var _local_region:LocalMistRegion
+var _other_local_region: LocalMistRegion
 var _local_gain:=0.
 var _additional_region:LocalMistRegion
 var _additional_gain:=0.
@@ -77,17 +78,43 @@ func _sky_parameters() -> PackedFloat32Array:
 func publish(p:Dictionary,actor:Vector3,base:float,time:float,_ortho:bool,radius:float)->void:
  _profile=p;_actor=actor;_base=base;_clock=time;_radius=radius
 func set_local_region(region:LocalMistRegion,gain:float)->void:
- _local_region=region;_local_gain=gain
+ _local_region=region;_local_gain=gain;_other_local_region=null
 func set_local_region_for_phase(region:LocalMistRegion,gain:float,alternate:LocalMistRegion,alternate_gain:float)->void:
  if alternate!=null and alternate_gain>0. and (region==null or gain<=0.):
   set_local_region(alternate,alternate_gain)
+  _other_local_region=region
  else:
   set_local_region(region,gain)
+  _other_local_region=alternate
 func set_additional_local_region(region:LocalMistRegion,gain:float)->void:
  _additional_region=region;_additional_gain=gain
 func set_warm_emitter(point:Vector3)->void:
  if point.is_finite():_actor=point-Vector3.UP*1.4
 func _append(v:Vector3,values:PackedFloat32Array,w:float=0.)->void:values.append_array(PackedFloat32Array([v.x,v.y,v.z,w]))
+func _depth_schedule(origin: Vector3, ray: Vector3, overcast_weight: float) -> Vector3:
+ var weight: float = _profile.get("depth_sampling_weight", 0.)
+ var start: float = _profile.fog_begin
+ if weight <= 0. or not is_finite(weight) or _camera.projection != Camera3D.PROJECTION_ORTHOGONAL \
+   or not is_finite(start) or start <= 1. or start >= _camera.far - 1.:
+  return Vector3.ZERO
+ var layer: Vector3 = _profile.get("near_layer", Vector3.ZERO)
+ var first := minf(layer.x, start)
+ # Include inactive pockets so their fade doesn't move the grid's origin.
+ for region: LocalMistRegion in [_local_region, _other_local_region, _additional_region]:
+  if region == null:
+   continue
+  var shape := region.render_parameters(1., overcast_weight)
+  if shape.size() != 12:
+   continue
+  var center := Vector3(shape[0], shape[1], shape[2])
+  var radii := Vector3(shape[4], shape[5], shape[6])
+  # Closest depth of the ellipsoid across the orthographic image plane.
+  first = minf(first, ray.dot(center - origin) - (ray * radii).length())
+ first = clampf(first - .005, 0., start - .5)
+ # A pocket near the camera leaves too little empty depth to redistribute.
+ weight *= smoothstep(.23, .34, first / start)
+ return Vector3(first, start, clampf(weight, 0., 1.)) if weight > 0. else Vector3.ZERO
+
 func _process(_delta:float)->void:
  if effect==null:return
  if _owner==null or _owner.get_ref()!=self:effect.enabled=false;_gate=false;_sync_materials(false);return
@@ -155,6 +182,7 @@ func _process(_delta:float)->void:
  else:
   for i in 2:_append(Vector3.ZERO,data)
   _append(Vector3.ZERO,data,near_fade_start)
+ var schedule := Vector3.ZERO
  var local:=PackedFloat32Array()
  var additional:=PackedFloat32Array()
  var overcast_weight: float = _profile.get("region_overcast_weight", 0.)
@@ -166,6 +194,7 @@ func _process(_delta:float)->void:
    if near_layer.y>0. and _additional_region!=null and _additional_gain>0.:
     additional=_additional_region.render_parameters(_additional_gain, overcast_weight)
    if effect.has_method("configure_with_depth_scatter"):
+    schedule = _depth_schedule(origin, ray, overcast_weight)
     var depth_scatter := float(_profile.get("depth_scatter",0.)) if near_layer.y>0. else 0.
     var depth_color: Vector3 = _profile.get("depth_scatter_color",Vector3.ZERO)
     var depth_optical := float(_profile.get("depth_optical",0.)) if near_layer.y>0. else 0.
@@ -176,7 +205,7 @@ func _process(_delta:float)->void:
      _profile.get("ground_haze", PackedFloat32Array()) if near_layer.y > 0. else PackedFloat32Array(),
      _profile.get("entry_scatter_gain", 0.) if near_layer.y > 0. else 0.,
      _sky_parameters(), _profile.get("entry_depth_balance", 0.), _profile.get("rear_ambient", PackedFloat32Array()),
-     _profile.get("near_clearance", 0.))
+     _profile.get("near_clearance", 0.), schedule)
    else:
     effect.configure_with_mist_regions(data.to_byte_array(),size,noise.get_rid(),light_rid,path,local,additional)
   else:
@@ -195,6 +224,7 @@ func _process(_delta:float)->void:
    RenderingServer.global_shader_parameter_set("gaf_mist_volume",effect.texture);_bound_generation=state.rebuilds
   RenderingServer.global_shader_parameter_set("gaf_mist_far",_camera.far)
   RenderingServer.global_shader_parameter_set("gaf_mist_near_entry",near_layer.x)
+  RenderingServer.global_shader_parameter_set("gaf_mist_depth_schedule",schedule)
   var shift: float = _profile.get("front_transfer_m", 0.)
   shift = clampf(shift, 0., MAX_FRONT_TRANSFER_M) if near_layer.y > 0. and is_finite(shift) else 0.
   RenderingServer.global_shader_parameter_set("gaf_mist_front_transfer",shift)

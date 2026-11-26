@@ -756,6 +756,8 @@ func _update_spatial_mist() -> void:
 		var near_layer: Vector3 = _mist_sample.near_layer
 		_mist_sample.ground_haze = _profile.sample_ground_haze(_world.showcase.hour, subject_depth, near_layer.z)
 		var time: float = _world.showcase.hour / 24.
+		_mist_sample.depth_sampling_weight = DayNight.sample_curve(_profile.mist_depth_sampling_by_hour, time, 0.) \
+			* _world.showcase._lighting_scale(&"mist_depth_sampling") if not _world.showcase._balanced_preview else 0.
 		var front := _profile.sample_mist_front(time, _world.showcase._lighting_scale(&"mist_front_transfer"))
 		_mist_sample.front_transfer_m = front.x
 		_mist_sample.front_scatter_advance_m = front.y
