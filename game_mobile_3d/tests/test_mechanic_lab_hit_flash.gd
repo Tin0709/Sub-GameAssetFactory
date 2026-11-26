@@ -145,6 +145,7 @@ func run() -> void:
 	await check_crowd_splash_visibility()
 	await check_damage_numbers_during_render_hitch()
 	await check_overlapping_damage_number_positions()
+	await check_direct_damage_number_pop_clearance()
 	await check_damage_number_bar_clearance()
 	if DisplayServer.get_name() != "headless":
 		await check_health_bar_visibility()
@@ -676,6 +677,39 @@ func check_overlapping_damage_number_positions() -> void:
 		if assigned.has(number.hit_order):
 			check(number.layout_offset == assigned[number.hit_order], "A later hit does not move earlier numbers")
 	check_dense_damage_number_layout(numbers, camera, origin)
+	lab.free()
+
+func check_direct_damage_number_pop_clearance() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(12)
+	var numbers = lab.get_node("CombatEffects/ZombieDamageNumbers")
+	var camera: Camera3D = lab.camera
+	camera.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 2.5, 7.0))
+	for lane in range(-3, 4):
+		numbers.add_number(10, Vector3(lane * 2.0, 2.27, 0.2), Vector3.ZERO, true)
+	numbers.present(0.0)
+	var splash = numbers._numbers[3]
+	numbers.present(0.49)
+	var splash_offset: Vector2 = splash.layout_offset
+	numbers.add_number(30, Vector3(0.0, 2.33, -0.2), Vector3.ZERO)
+	var direct = numbers._numbers.back()
+	numbers.present(0.0)
+	var direct_offset: Vector2 = direct.layout_offset
+	numbers.present(0.10)
+	# Both labels use two digits. Their actual glyph bounds overlap only if
+	# their center separation is smaller than their summed half extents.
+	var difference := Vector2(direct.centre.x - splash.centre.x, direct.centre.y - splash.centre.y)
+	difference += direct.layout_offset - splash.layout_offset
+	var direct_scale: float = Tween.interpolate_value(0.85, 0.28, 0.10, 0.11, Tween.TRANS_BACK, Tween.EASE_OUT)
+	var extent := Vector2(56.5, 32.0) * 0.0144 * (direct_scale + 0.28) * 0.5
+	check(absf(difference.x) >= extent.x or absf(difference.y) >= extent.y,
+		"The direct popup avoids an older splash in its path through the pop")
+	check(direct.layout_offset == direct_offset and splash.layout_offset == splash_offset,
+		"Both damage numbers retain their birth placement through the pop")
+	check(numbers.multimesh.visible_instance_count == 16,
+		"The crowded pop still draws every digit")
 	lab.free()
 
 func check_dense_damage_number_layout(numbers, camera: Camera3D, origin: Vector3) -> void:

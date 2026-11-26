@@ -29,6 +29,10 @@ const POP_TRAVEL := 1.0 - (1.0 - POP_DURATION / NUMBER_DURATION) ** 2
 const DIRECT_POP_TRAVEL := 1.0 - (1.0 - POP_DURATION / DIRECT_RISE_DURATION) ** 3
 # Bound the work on a simultaneous burst. All glyphs still draw.
 const LAYOUT_LIMIT := 48
+const DIRECT_POP_MIN_LABELS := 8
+const DIRECT_POP_MAX_LABELS := 2
+const POP_LAYOUT_TIMES := [0.0, 1.0 / 30.0, 2.0 / 30.0, 0.1]
+const EXTRA_DIRECT_LANES := [Vector2(-0.55, 1.65), Vector2(0.55, 1.65), Vector2(0.0, 1.65)]
 const LAYOUT_STEPS := [
 	Vector2.ZERO, Vector2(0, 1.15), Vector2(-1.15, 0), Vector2(1.15, 0),
 	Vector2(-0.85, 1.15), Vector2(0.85, 1.15), Vector2(0, 2.05),
@@ -130,11 +134,7 @@ func present(delta: float) -> void:
 	var needs_sort := false
 	for number in _numbers:
 		# Let direct hits settle near the top of their arc before fading.
-		var rise_duration := NUMBER_DURATION if number.splash else DIRECT_RISE_DURATION
-		var transition := Tween.TRANS_QUAD if number.splash else Tween.TRANS_CUBIC
-		var offset: Vector3 = Tween.interpolate_value(Vector3.ZERO, number.travel,
-			minf(number.age, rise_duration), rise_duration, transition, Tween.EASE_OUT)
-		number.centre = number.origin + offset
+		number.centre = _number_position(number, number.age)
 		number.depth = number.centre.dot(camera_back)
 		needs_sort = needs_sort or number.depth < previous_depth \
 			or (number.depth == previous_depth and number.hit_order < previous_hit_order)
@@ -153,8 +153,7 @@ func present(delta: float) -> void:
 	var slot := 0
 	var local_from_world := global_transform.affine_inverse()
 	for number in _numbers:
-		var scale: float = Tween.interpolate_value(0.85, 0.28, minf(number.age, POP_DURATION),
-			POP_DURATION, Tween.TRANS_BACK, Tween.EASE_OUT)
+		var scale := _number_scale(number.age)
 		var duration := NUMBER_DURATION if number.splash else DIRECT_DURATION
 		var fade_duration := FADE_DURATION if number.splash else DIRECT_FADE_DURATION
 		var alpha := minf(1.0, (duration - number.age) / fade_duration)
@@ -195,6 +194,7 @@ func _place_new_numbers(side: Vector3, up: Vector3) -> void:
 		steps = LAYOUT_STEPS.duplicate()
 		steps.insert(1, Vector2(0.0, 0.52))
 	var occupied := {}
+	var new_direct: Array[DamageNumber] = []
 	var dense_bounds := _dense_layout_bounds(side, up, steps)
 	var dense_counts := PackedInt32Array()
 	if dense_bounds.has_area():
@@ -245,6 +245,99 @@ func _place_new_numbers(side: Vector3, up: Vector3) -> void:
 				break
 		_measure_cells(occupied, centre + number.layout_offset, extent, true, dense_counts, dense_bounds)
 		placed += 1
+		if not number.splash and _numbers.size() >= DIRECT_POP_MIN_LABELS and new_direct.size() < DIRECT_POP_MAX_LABELS:
+			new_direct.append(number)
+	# Refine only numbers born in this frame, after the surrounding labels have their lanes.
+	for number in new_direct:
+		_refine_direct_pop(number, side, up, steps, bar_cells)
+
+func _refine_direct_pop(number: DamageNumber, side: Vector3, up: Vector3, steps: Array, bar_cells: Dictionary) -> void:
+	# Price the actual labels during the pop. A fast-rising direct number
+	# can enter an occupied spot even when its birth position is clear.
+	var extent := _label_extent(number)
+	var reach := Vector2(minf(extent.x * 2.0, 1.0), extent.y * 2.0)
+	var offsets := PackedVector2Array()
+	var offset_bounds := Rect2(number.layout_offset, Vector2.ZERO)
+	for step: Vector2 in steps + EXTRA_DIRECT_LANES:
+		var offset := step * reach
+		offsets.append(offset)
+		offset_bounds = offset_bounds.expand(offset)
+	var samples: Array[Rect2] = []
+	var occupied: Array[Array] = []
+	for time: float in POP_LAYOUT_TIMES:
+		var bounds := _pop_footprint(number, side, up, time)
+		samples.append(bounds)
+		var search := Rect2(bounds.position + offset_bounds.position, bounds.size + offset_bounds.size)
+		var others: Array[Rect2] = []
+		for peer in _numbers:
+			var end := NUMBER_DURATION - 0.25 * FADE_DURATION if peer.splash else DIRECT_DURATION - 0.25 * DIRECT_FADE_DURATION
+			if peer == number or peer.age + time >= end:
+				continue
+			var projected := _pop_footprint(peer, side, up, time)
+			projected.position += peer.layout_offset
+			if search.intersects(projected):
+				others.append(projected)
+		occupied.append(others)
+	var best_offset := number.layout_offset
+	var best := _pop_cost(samples, occupied, bar_cells, best_offset)
+	if best < 0.15:
+		return
+	for offset in offsets:
+		var cost := _pop_cost(samples, occupied, bar_cells, offset, best)
+		if cost + 0.01 < best:
+			best = cost
+			best_offset = offset
+	number.layout_offset = best_offset
+
+static func _number_scale(age: float) -> float:
+	return Tween.interpolate_value(0.85, 0.28, minf(age, POP_DURATION), POP_DURATION, Tween.TRANS_BACK, Tween.EASE_OUT)
+
+static func _number_position(number: DamageNumber, age: float) -> Vector3:
+	var rise_duration := NUMBER_DURATION if number.splash else DIRECT_RISE_DURATION
+	var transition := Tween.TRANS_QUAD if number.splash else Tween.TRANS_CUBIC
+	var motion: Vector3 = Tween.interpolate_value(Vector3.ZERO, number.travel,
+		minf(age, rise_duration), rise_duration, transition, Tween.EASE_OUT)
+	return number.origin + motion
+
+func _pop_footprint(number: DamageNumber, side: Vector3, up: Vector3, elapsed: float) -> Rect2:
+	var age := number.age + elapsed
+	var point := _number_position(number, age)
+	var centre := Vector2(point.dot(side), point.dot(up))
+	var size := Vector2(DIGIT_SIZE + DIGIT_ADVANCE * (number.ascii_digits.size() - 1), DIGIT_SIZE) * NUMBER_PIXEL_SIZE * _number_scale(age)
+	return Rect2(centre - 0.5 * size, size)
+
+func _pop_cost(samples: Array[Rect2], occupied: Array[Array], bar_cells: Dictionary, offset: Vector2, limit := INF) -> float:
+	# Favor nearby lanes and penalize overlap between numbers more than overlap with a bar.
+	var result := offset.length_squared() * 0.035
+	for i in samples.size():
+		var bounds := samples[i]
+		bounds.position += offset
+		var area := bounds.get_area()
+		if area <= 0.0:
+			continue
+		var overlap := 0.0
+		for rect: Rect2 in occupied[i]:
+			overlap += rect.intersection(bounds).get_area()
+		result += (overlap * 3.0 + _bar_overlap(bar_cells, bounds)) / area
+		if result >= limit:
+			break
+	return result
+
+static func _bar_overlap(cells: Dictionary, bounds: Rect2) -> float:
+	var overlap := 0.0
+	var first := Vector2i((bounds.position / BAR_LAYOUT_CELL).floor())
+	var last := Vector2i((bounds.end / BAR_LAYOUT_CELL).floor())
+	for y in range(first.y, last.y + 1):
+		var row := y << 16
+		for x in range(first.x, last.x + 1):
+			var cell := row + x
+			if not cells.has(cell):
+				continue
+			for bar: Rect2 in cells[cell]:
+				var shared := bar.intersection(bounds)
+				if shared.has_area() and Vector2i((shared.position / BAR_LAYOUT_CELL).floor()) == Vector2i(x, y):
+					overlap += shared.get_area()
+	return overlap
 
 func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array) -> Rect2i:
 	if _numbers.size() < DENSE_LAYOUT_MIN_LABELS:
