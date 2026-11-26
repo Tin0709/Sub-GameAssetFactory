@@ -1575,6 +1575,8 @@ func _update_death(delta: float) -> void:
 		if ragdoll.begin(profile, direction, "Chest", 0.0, flight_gravity,
 				_corpse_floor, floor_impact_limb_share, sabre_finisher, cos(angle) * launch_impulse, sin(angle) * launch_impulse):
 			_apply_death_tumble(_death_spin(direction), mass)
+			if lab_floor:
+				ragdoll.start_skin_interpolation()
 		return
 	var contact := ragdoll.contact_motion(not _corpse_landed and is_instance_valid(_corpse_floor))
 	if contact.is_empty():
@@ -2021,6 +2023,8 @@ func _queue_corpse_pose_capture() -> void:
 	if not skeleton.skeleton_updated.is_connected(_capture_corpse_pose):
 		skeleton.skeleton_updated.connect(_capture_corpse_pose, CONNECT_ONE_SHOT)
 		if is_instance_valid(_corpse_floor):
+			# Park at the solver's final pose instead of an in-between render sample.
+			ragdoll.stop_skin_interpolation()
 			# Queue the final Lab pose from this physics tick, even when the
 			# renderer processes several physics ticks in one frame.
 			skeleton.advance(0.0)

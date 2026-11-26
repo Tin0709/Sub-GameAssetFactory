@@ -1,5 +1,19 @@
 extends "res://scenes/dev/zombie_death_physics/ragdoll.gd"
 
+class CorpseSkinInterpolation extends SkeletonModifier3D:
+	var bodies: Array[PhysicalBone3D] = []
+	var bone_ids := PackedInt32Array()
+	var body_to_bone: Array[Transform3D] = []
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		if Engine.is_in_physics_frame():
+			return
+		var skeleton := get_skeleton()
+		var local_from_world := skeleton.global_transform.affine_inverse()
+		for i in bodies.size():
+			var pose := local_from_world * bodies[i].get_global_transform_interpolated() * body_to_bone[i]
+			skeleton.set_bone_global_pose(bone_ids[i], pose)
+
 const DEEP_CONTACT_LIFT_START := 0.10
 const DEEP_CONTACT_LIFT_FULL := 0.112
 const DEEP_CONTACT_SHARED_LIFT := 0.065
@@ -71,6 +85,8 @@ var _baby_waiting_for_wall_contact := false
 var wall_handoff_animation: AnimationPlayer
 var wall_handoff_idle: StringName
 var wall_handoff_idle_pose: Array[Transform3D]
+var _skin_interpolation: CorpseSkinInterpolation
+var _previous_modifier_mode: Skeleton3D.ModifierCallbackModeProcess
 
 static var _handoff_bounds_shape: BoxShape3D
 static var _handoff_bounds_query: PhysicsShapeQueryParameters3D
@@ -2502,7 +2518,34 @@ func _set_source_joint_bias(joint: RID, bias: float) -> void:
 	super._set_source_joint_bias(joint, bias)
 	_source_joint_biases[joint] = bias
 
+func start_skin_interpolation() -> void:
+	if _skin_interpolation != null or not get_tree().physics_interpolation:
+		return
+	# Run after the physical-bone simulator. Skeleton3D restores its original
+	# poses after uploading this render-only result to the skin.
+	_skin_interpolation = CorpseSkinInterpolation.new()
+	_skin_interpolation.bodies.assign(bodies.values())
+	_skin_interpolation.bodies.sort_custom(func(a: PhysicalBone3D, b: PhysicalBone3D):
+		return a.get_bone_id() < b.get_bone_id())
+	for body in _skin_interpolation.bodies:
+		body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+		body.reset_physics_interpolation()
+		_skin_interpolation.bone_ids.append(body.get_bone_id())
+		_skin_interpolation.body_to_bone.append(body.body_offset.affine_inverse())
+	_previous_modifier_mode = skeleton.modifier_callback_mode_process
+	skeleton.add_child(_skin_interpolation)
+	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+
+func stop_skin_interpolation() -> void:
+	if _skin_interpolation == null:
+		return
+	_skin_interpolation.active = false
+	_skin_interpolation.queue_free()
+	_skin_interpolation = null
+	skeleton.modifier_callback_mode_process = _previous_modifier_mode
+
 func release(visible_world_pose: Array[Transform3D] = []) -> void:
+	stop_skin_interpolation()
 	_prepared_source_joints.clear()
 	_baby_handoff_wall_entries.clear()
 	super.release(visible_world_pose)
