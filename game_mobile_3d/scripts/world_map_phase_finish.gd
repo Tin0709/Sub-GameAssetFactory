@@ -150,7 +150,7 @@ func refresh()->void:
  if camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
   blur_scale = lerpf(1., 18. / clampf(camera.size, 18., 26.), showcase.zoom_exposure_blur_weight(camera.size))
  _native.set_blur_scale(blur_scale)
- _native.set_neighborhood_limit(_exposure_neighborhood(camera))
+ _apply_exposure_neighborhood(camera)
  # The optional raw-bloom comparison needs the same exposure math on both inputs.
  var lantern_amount: float = 0. if source_order else showcase.lantern_exposure_amount()
  var feet: Vector3 = level.presentation.player_position() if lantern_amount > 0. else Vector3.ZERO
@@ -174,17 +174,24 @@ func refresh()->void:
   if showcase._forest_expected.has(key):showcase._forest_expected[key]=env.get(key)
  active=true
 
-func _exposure_neighborhood(camera: Camera3D) -> Vector4:
- var limit: float = showcase.daylight_exposure_neighborhood()
+func _apply_exposure_neighborhood(camera: Camera3D) -> void:
+ var weight: float = showcase.daylight_exposure_neighborhood_weight()
  var level: Node = showcase.level
- if limit <= 0. or level.view_mode != "gameplay" or camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
-  return Vector4.ZERO
+ if weight <= 0. or level.view_mode != "gameplay" or camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+  _native.set_neighborhood_limit(Vector4.ZERO)
+  return
+ var limit: float = showcase._biome_profile.exposure_neighborhood_limit * weight
+ var retention: float = showcase._biome_profile.exposure_sun_shadow_retention * weight
+ if maxf(limit, retention) <= 0.:
+  _native.set_neighborhood_limit(Vector4.ZERO)
+  return
  var extent := camera.get_viewport().get_visible_rect().size
  var actor: Vector3 = level.presentation.player_position() + Vector3.UP
  if extent.x <= 0. or extent.y <= 0. or camera.is_position_behind(actor):
-  return Vector4.ZERO
+  _native.set_neighborhood_limit(Vector4.ZERO)
+  return
  var position := camera.unproject_position(actor) / extent
- return Vector4(position.x, position.y, limit, camera.size)
+ _native.set_neighborhood_limit(Vector4(position.x, position.y, limit, camera.size), retention)
 
 func _publish_humid_light(effect: CompositorEffect) -> void:
  var level: Node = showcase.level

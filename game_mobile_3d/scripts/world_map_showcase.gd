@@ -4346,14 +4346,13 @@ func green_shadow_exposure_trim() -> float:
 	var phase := DayNight.sample_curve(_biome_profile.shadow_grade_recovery_by_hour, hour / 24., 0.)
 	return clampf(phase, 0., 1.) * _biome_profile.green_shadow_exposure_trim * _lighting_scale(&"green_shadow_exposure_trim")
 
-func daylight_exposure_neighborhood() -> float:
+func daylight_exposure_neighborhood_weight() -> float:
 	if _biome_profile == null or _balanced_preview:
 		return 0.
 	var time := fposmod(hour, 24.)
 	var daylight := smoothstep(5.5, 7., time) * (1. - smoothstep(17.5, 19.5, time))
 	var away_from_noon := smoothstep(.25, 3.4, absf(time - 12.))
-	return _biome_profile.exposure_neighborhood_limit * _lighting_scale(&"exposure_neighborhood_limit") \
-		* daylight * away_from_noon
+	return _lighting_scale(&"exposure_neighborhood_limit") * daylight * away_from_noon
 
 func lantern_exposure_amount() -> float:
 	if _biome_profile == null or _balanced_preview or _flat_lab or not lantern_overhead:
@@ -4369,7 +4368,8 @@ func _lantern_exposure_editable() -> bool:
 		and phase_finish != null and phase_finish.available()
 
 func _exposure_neighborhood_editable() -> bool:
-	return _biome_profile != null and _biome_profile.exposure_neighborhood_limit > 0. \
+	return _biome_profile != null and maxf(_biome_profile.exposure_neighborhood_limit, \
+		_biome_profile.exposure_sun_shadow_retention) > 0. \
 		and phase_finish != null and phase_finish.available()
 
 func _green_shadow_exposure_editable() -> bool:

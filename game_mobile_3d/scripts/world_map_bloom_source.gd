@@ -2,7 +2,7 @@ extends "res://scripts/world_map_multiscale_bloom.gd"
 ## Original source-order experiment. Native clock/radiometry are not established.
 const GREEN_SHADOW_TRIM = preload("res://scripts/world_map_green_shadow_trim.gd")
 const Neighborhood := preload("res://scripts/world_map_exposure_neighborhood.gd")
-const SOURCE_PARAMETER_BYTES := 96
+const SOURCE_PARAMETER_BYTES := 112
 var _source_reference:WeakRef
 var _source_requested:=false
 var _source_weight:=0.
@@ -50,8 +50,9 @@ func _candidate(data:RenderData)->Dictionary:
 	if not is_finite(green_shadow_trim) or green_shadow_trim < 0. or green_shadow_trim > .40001:
 		return {}
 	var neighborhood: Vector4 = state.get("neighborhood", Vector4.ZERO)
+	var retention: float = state.get("sun_shadow_retention", 0.)
 	bytes.append_array(PackedFloat32Array([strength, strength, shadow_lift, green_shadow_trim,
-		neighborhood.x, neighborhood.y, neighborhood.z, neighborhood.w]).to_byte_array())
+		neighborhood.x, neighborhood.y, neighborhood.z, neighborhood.w, retention, 0., 0., 0.]).to_byte_array())
 	return {"raw":raw,"grid":grid,"blur":blur,"parameters":bytes}
 
 func _render_callback(kind:int,data:RenderData)->void:
@@ -119,7 +120,7 @@ float source_gain(vec3 rgb,vec2 uv,vec2 extent){
  float strength=delta>0.?s[4].x:s[4].x*s[4].z;
  if (delta < 0.0) strength *= gaf_green_shadow_lift(rgb,s[3].xyz,s[4].w);
  float contrast=mix(1.,delta>0.?s[0].z:s[0].w,strength);
- return exp2(gaf_limit_neighborhood_gain((contrast-1.)*delta,luminance,broad-local,uv,extent,s[5]));
+ return exp2(gaf_limit_neighborhood_gain((contrast-1.)*delta,luminance,broad-local,uv,extent,s[5],broad,s[6].x));
 }
 """
 	source=source.replace("void main(){",helpers+"void main(){")
