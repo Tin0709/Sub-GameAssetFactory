@@ -334,6 +334,7 @@ var _light_remaining := 0.0
 var _light_peak := 0.0
 var _light_pending := false
 var _light_sample_time := -1.0
+var _contact_light_cues: Array[Dictionary] = []
 var _player_flash_remaining := 0.0
 var _player_flash_pending := false
 var _player_flash_material: ShaderMaterial
@@ -1470,20 +1471,7 @@ func _process(delta: float) -> void:
 		camera.h_offset = camera.size * _shake_strength * pulse * _shake_intensity
 		if _shake_age >= _shake_duration:
 			_shake_duration = 0.0
-	if _light_pending:
-		# Wait for the same pose as the spark burst. Start fading only after
-		# the light has had its first visible frame, even after a hitch.
-		if _light_sample_time <= player.render_presenter.display_clock + ContactSparks.CONTACT_TIME_EPSILON:
-			_light_pending = false
-			_impact_light.show()
-	elif _impact_light.visible:
-		_light_remaining = maxf(0.0, _light_remaining - delta)
-		var decay := _light_remaining / CONTACT_LIGHT_DURATION
-		_impact_light.light_energy = _light_peak * decay * decay
-		_impact_light.visible = _light_remaining > 0.0
-		if not _impact_light.visible:
-			_light_sample_time = -1.0
-			_clear_contact_shadows()
+	_present_contact_light(delta)
 
 func _prepare_combat_resource() -> void:
 	var has_shader := _next_projectile_shader < PROJECTILE_SHADERS.size()
@@ -2039,7 +2027,7 @@ func _prepare_next_melee_pipeline() -> void:
 	RenderingServer.frame_post_draw.connect(sample.queue_free, CONNECT_ONE_SHOT)
 
 func _make_contact_light_pipeline_sample() -> OmniLight3D:
-	if _light_pending or _impact_light.visible:
+	if _light_pending or _impact_light.visible or not _contact_light_cues.is_empty():
 		return null
 	# Forward Mobile specializes visible local lights even at zero energy.
 	var sample := _impact_light.duplicate(0) as OmniLight3D
@@ -2456,14 +2444,58 @@ func _start_contact_light(point: Vector3, serial: int, energy: float, sample_tim
 	if _light_serial == serial:
 		return
 	_light_serial = serial
+	var idle := not _light_pending and not _impact_light.visible
+	var immediate := sample_time < 0.0 and (not _light_pending or _light_sample_time < 0.0)
+	if _contact_light_cues.is_empty() and (idle or immediate):
+		_set_contact_light(point, energy, sample_time)
+		_light_pending = true
+		_impact_light.visible = sample_time < 0.0
+		return
+	_contact_light_cues.append({"point": point, "energy": energy, "time": sample_time})
+
+func _set_contact_light(point: Vector3, energy: float, sample_time: float) -> void:
 	_light_peak = energy
 	_light_remaining = CONTACT_LIGHT_DURATION
-	_light_pending = true
 	_light_sample_time = sample_time
 	_impact_light.global_position = point
 	_sample_contact_shadows(point)
 	_impact_light.light_energy = _light_peak
-	_impact_light.visible = sample_time < 0.0
+
+func _present_contact_light(delta: float) -> void:
+	if not _light_pending and not _impact_light.visible and _contact_light_cues.is_empty():
+		return
+	var ready_time: float = player.render_presenter.display_clock + ContactSparks.CONTACT_TIME_EPSILON
+	var ready: Dictionary = {}
+	# Keep the active light until its replacement can draw. If several
+	# impacts share a frame, only the most recently requested ready cue needs the light.
+	for index in range(_contact_light_cues.size() - 1, -1, -1):
+		var cue := _contact_light_cues[index]
+		if cue.time > ready_time:
+			continue
+		if ready.is_empty():
+			ready = cue
+		_contact_light_cues.remove_at(index)
+	if not ready.is_empty():
+		if _light_pending and _light_sample_time > ready_time:
+			_contact_light_cues.push_front({
+				"point": _impact_light.global_position, "energy": _light_peak, "time": _light_sample_time,
+			})
+		_set_contact_light(ready.point, ready.energy, ready.time)
+		_light_pending = false
+		_impact_light.show()
+	elif _light_pending:
+		# The first cue can prepare its shadows while the lamp is still hidden.
+		if _light_sample_time <= ready_time:
+			_light_pending = false
+			_impact_light.show()
+	elif _impact_light.visible:
+		_light_remaining = maxf(0.0, _light_remaining - delta)
+		var decay := _light_remaining / CONTACT_LIGHT_DURATION
+		_impact_light.light_energy = _light_peak * decay * decay
+		_impact_light.visible = _light_remaining > 0.0
+		if not _impact_light.visible:
+			_light_sample_time = -1.0
+			_clear_contact_shadows()
 
 func _sample_contact_shadows(point: Vector3) -> void:
 	if _contact_shadow_probe == null:
@@ -2535,6 +2567,7 @@ func _clear_contact_light() -> void:
 	_light_serial = -1
 	_light_remaining = 0.0
 	_light_pending = false
+	_contact_light_cues.clear()
 	_light_sample_time = -1.0
 	_impact_light.light_energy = 0.0
 	_impact_light.hide()

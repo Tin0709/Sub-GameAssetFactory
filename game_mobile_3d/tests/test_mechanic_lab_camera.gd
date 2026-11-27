@@ -47,6 +47,7 @@ func run() -> void:
 	check(is_zero_approx(contact(lab, Vector3(1, 0, 0), 104, "Attack2", 1)), "Sword ordinary strike has zero shake")
 	check_shake_slider(lab)
 	check_contact_render_hitch(lab)
+	check_contact_light_handoff(lab)
 	check_aerial_shake_low_cadence(lab)
 	await check_sword_finisher_pulse(lab)
 	await check_contact_shadow_lifetime(lab)
@@ -61,6 +62,45 @@ func run() -> void:
 	lab.free()
 	print("PAWN_SHAKE_RANGE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_contact_light_handoff(lab) -> void:
+	lab.reset_player()
+	var presenter = lab.player.render_presenter
+	var light: OmniLight3D = lab._impact_light
+	var first := Vector3(-1.5, 0.7, 1.0)
+	var second := Vector3(1.5, 0.7, 1.0)
+	var start: float = presenter.display_clock
+	lab._start_contact_light(first, 190, 1.8, start)
+	lab._process(0.0)
+	lab._start_contact_light(second, 191, 2.3, start + 0.10)
+	presenter.display_clock = start + 0.06
+	lab._process(0.06)
+	check(light.visible and light.global_position == first and light.light_energy < 1.8,
+		"The active light fades at the previous hit while the newer hit waits")
+	presenter.display_clock = start + 0.12
+	lab._process(0.06)
+	check(light.visible and light.global_position == second and is_equal_approx(light.light_energy, 2.3),
+		"The newer hit uses the existing lamp at full strength on its first drawn frame")
+	lab.reset_player()
+	start = presenter.display_clock
+	lab._start_contact_light(first, 192, 1.8, start + 0.04)
+	lab._start_contact_light(second, 193, 2.3, start + 0.08)
+	presenter.display_clock = start + 0.06
+	lab._process(0.06)
+	check(light.visible and light.global_position == first, "A ready hit can draw while a later cue remains queued")
+	lab.reset_player()
+	presenter.display_clock += 0.10
+	lab._process(0.10)
+	check(not light.visible, "Reset clears the pending light")
+	start = presenter.display_clock
+	lab._start_contact_light(first, 194, 1.8, start + 0.12)
+	lab._start_contact_light(second, 195, 2.3)
+	lab._process(0.0)
+	check(light.visible and light.global_position == second, "An immediate hit can draw before a delayed hit")
+	presenter.display_clock = start + 0.13
+	lab._process(0.13)
+	check(light.visible and light.global_position == first, "An immediate hit does not discard the delayed hit")
+	lab.reset_player()
 
 func check_aerial_shake_low_cadence(lab) -> void:
 	lab.reset_player()
