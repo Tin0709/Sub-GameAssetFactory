@@ -327,7 +327,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"pre_twilight_midair": ["Sương trung cảnh chiều muộn", 1.],
 	&"evening_key_response": ["Ánh trực tiếp lúc chạng vạng", 1.],
 	&"dusk_key_fade": ["Tắt nắng dần lúc chạng vạng", 1.],
-	&"moon_shadow_handoff": ["Chuyển hướng bóng dịu lúc lên trăng", 1.],
+	&"moon_shadow_handoff": ["Chuyển bóng dịu khi trăng lên và lặn", 1.],
 	&"afternoon_key_response": ["Nắng cuối chiều", 1.],
 	&"sun_course_adjustment": ["Hướng nắng sáng và chiều", 1.],
 	&"day_shadow_shape": ["Độ sâu và mép bóng ban ngày", 1.],
@@ -400,6 +400,7 @@ const DAYLIGHT_SHADOW_SOFTNESS := 1.15
 const NEAR_HAZE_FADE_START := .86
 const KEY_LUMA := Vector3(.2126, .7152, .0722)
 const MOON_TINT := Color("#b6cdf5")
+const DAWN_MOON_HOURS := Vector2(3.5, 4.5)
 const EVENING_MOON_HOURS := Vector2(19.5, 21.)
 var moonlight_enabled := true
 var night_reference_atmosphere := true
@@ -947,7 +948,7 @@ func set_moonlight_enabled(value:bool)->void:
 static func moonlight_weight(time:float)->float:
 	if not is_finite(time):return 0.
 	var h:=fposmod(time,24.)
-	return 1.-smoothstep(3.5,4.5,h) if h<12. else smoothstep(EVENING_MOON_HOURS.x,EVENING_MOON_HOURS.y,h)
+	return 1.-smoothstep(DAWN_MOON_HOURS.x,DAWN_MOON_HOURS.y,h) if h<12. else smoothstep(EVENING_MOON_HOURS.x,EVENING_MOON_HOURS.y,h)
 
 func reference_hour() -> float:
 	if not night_reference_atmosphere or phase_air.anchors.is_empty() or not sky_response.available():
@@ -988,12 +989,22 @@ func _moon_shadow_progress(weight: float) -> float:
 	return progress if phase <= .5 else 1. - progress
 
 
-func _apply_key_mix(sun:DirectionalLight3D)->void:
+func _dawn_shadow_window() -> Vector4:
+	if not _moon_shadow_handoff_available():
+		return Vector4.ZERO
+	var window: Vector4 = _biome_profile.dawn_shadow_handoff_hours
+	if not window.is_finite() or window.x < DAWN_MOON_HOURS.x or window.w > DAWN_MOON_HOURS.y \
+			or window.x >= window.y or window.y >= window.z or window.z >= window.w:
+		return Vector4.ZERO
+	return window if hour > window.x and hour < window.w else Vector4.ZERO
+
+
+func _apply_key_mix(sun: DirectionalLight3D) -> float:
 	var weight:=moonlight_weight(hour) if moonlight_enabled else 0.
 	var sunlight:=_lighting_scale(&"sun")
 	if weight<=0.:
 		sun.light_energy*=sunlight
-		return
+		return 1.0
 	var source:=sun.light_color.srgb_to_linear()
 	var solar:=Vector3(source.r,source.g,source.b)*sun.light_energy*sunlight
 	var tint:=MOON_TINT.srgb_to_linear()
@@ -1019,9 +1030,24 @@ func _apply_key_mix(sun:DirectionalLight3D)->void:
 	if hour > 12. and weight < 1. and _moon_shadow_handoff_available():
 		var amount := _biome_profile.moon_shadow_handoff_strength * _lighting_scale(&"moon_shadow_handoff")
 		direction_mix = lerpf(direction_mix, _moon_shadow_progress(weight), clampf(amount, 0., 1.))
+	var dawn := _dawn_shadow_window()
+	var dawn_mix := clampf(_lighting_scale(&"moon_shadow_handoff"), 0.0, 1.0) if dawn != Vector4.ZERO else 0.0
+	if dawn_mix > 0.0:
+		var solar_direction := sun.basis.z.normalized()
+		var stock_direction := solar_direction.slerp(direction, direction_mix).normalized()
+		var turn := smoothstep(dawn.y, dawn.z, hour)
+		var azimuth := lerp_angle(atan2(direction.x, direction.z), atan2(solar_direction.x, solar_direction.z), turn)
+		var elevation := lerpf(asin(direction.y), asin(solar_direction.y), turn)
+		var dawn_direction := Vector3(sin(azimuth) * cos(elevation), sin(elevation), cos(azimuth) * cos(elevation))
+		var heading := stock_direction.slerp(dawn_direction, dawn_mix).normalized()
+		sun.rotation = Basis.looking_at(-heading, Vector3.UP).get_euler(sun.rotation_order)
+		# Fade the direct beam before moving its shadow to the morning direction.
+		var beam := 1.0 - smoothstep(dawn.x, dawn.y, hour) + smoothstep(dawn.z, dawn.w, hour)
+		return lerpf(1.0, beam, dawn_mix)
 	if direction_mix>0.:
 		direction=sun.basis.z.normalized().slerp(direction,direction_mix).normalized()
 		sun.rotation=Basis.looking_at(-direction,Vector3.UP).get_euler(sun.rotation_order)
+	return 1.0
 
 func _apply_sunrise_key(sun: DirectionalLight3D) -> void:
 	if _balanced_preview or atmosphere_review != "combined" or not captured_key_response or not key_response.sunrise_available():
@@ -4155,7 +4181,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		_publish_dawn_turf_color()
 		return
 	if changed_effect == &"moon_shadow_handoff":
-		if hour > EVENING_MOON_HOURS.x and hour < EVENING_MOON_HOURS.y and moonlight_enabled and _moon_shadow_handoff_available():
+		var evening_turn := hour > EVENING_MOON_HOURS.x and hour < EVENING_MOON_HOURS.y
+		if moonlight_enabled and _moon_shadow_handoff_available() and (evening_turn or _dawn_shadow_window() != Vector4.ZERO):
 			_forest_hour = INF
 			set_hour(hour)
 		return
@@ -4342,8 +4369,10 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 			env.ambient_light_energy *= _biome_profile.ambient_hour_scale(hour, _lighting_scale(&"ambient_by_hour"))
 		if sky_response_active:
 			env.ambient_light_energy *= lerpf(1.0, .75, _lighting_scale(&"twilight_ambient") * twilight_finish_weight())
-		_apply_key_mix(sun)
+		var dawn_beam := _apply_key_mix(sun)
 		_apply_sunrise_key(sun)
+		if dawn_beam < 1.0:
+			sun.light_energy *= dawn_beam
 		_apply_sunrise_elevation(sun)
 		afternoon_lighting.apply(sun)
 		# In full shade, block the direct beam and leave ambient fill to its own path.

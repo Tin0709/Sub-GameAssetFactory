@@ -202,6 +202,7 @@ dusk_shadow_handoff_hours = Vector3(19.2, 19.392, 19.412)
 dusk_key_recovery_strength = 1.0
 moon_shadow_handoff_strength = 1.0
 moon_shadow_turn_ramp = 0.12
+dawn_shadow_handoff_hours = Vector4(3.5, 3.75, 4, 4.5)
 ambient_energy_by_hour = SubResource("ForestAmbientHours")
 ambient_tint_by_hour = SubResource("ForestAmbientTintHours")
 ambient_tint_ratio = Vector3(0.79, 1, 1.34)

@@ -320,6 +320,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var moon_shadow_handoff_strength := 0.
 ## Fraction of the turn spent easing at each end. Zero uses the moonlight blend.
 @export_range(0., .40, .01) var moon_shadow_turn_ramp := 0.
+## Dawn hours for fading the moon, turning the key, then bringing sunlight in.
+## An empty interval leaves the regular moonlight blend in place.
+@export var dawn_shadow_handoff_hours := Vector4.ZERO
 ## Ambient multiplier before weather, in normalized hours. An empty track uses 1.
 @export var ambient_energy_by_hour: Curve
 ## Signed ambient color weight in normalized hours.
