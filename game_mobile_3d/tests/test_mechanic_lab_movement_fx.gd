@@ -1955,7 +1955,10 @@ func check_axe_ground_contact_dust(lab, dust: Node3D) -> void:
 	var audio: Node = lab.get_node("CombatAudio")
 	var toggle := lab.get_node("HUD/CombatAudioToggle") as CheckButton
 	toggle.button_pressed = true
-	for data: Array in [[0, "grass", "flat"], [1, "dirt", "flat"], [2, "stone", "wall"], [2, "stone", "ledge"]]:
+	var ground := lab.get_node("Ground") as StaticBody3D
+	var original_ground := ground.global_transform
+	for data: Array in [[0, "grass", "flat"], [1, "dirt", "flat"], [2, "stone", "wall"], [2, "stone", "ledge"],
+			[2, "stone", "uphill"], [2, "stone", "downhill_wall"]]:
 		var surface: String = data[1]
 		var fixture: String = data[2]
 		lab.reset_player()
@@ -1966,17 +1969,25 @@ func check_axe_ground_contact_dust(lab, dust: Node3D) -> void:
 		check(lab._equipped_weapon == lab.Weapon.AXE, "The ground contact test equips the Axe")
 		var forward: Vector3 = actor.visual.global_basis.z.slide(Vector3.UP).normalized()
 		var stage_origin := actor.global_position
+		var has_wall := fixture in ["wall", "downhill_wall"]
+		var normal := Vector3.UP
+		if fixture in ["uphill", "downhill_wall"]:
+			var angle := 25.0 if fixture == "uphill" else -12.0
+			var slope := Basis(forward.cross(Vector3.UP), deg_to_rad(angle))
+			normal = slope.y
+			ground.global_transform = Transform3D(slope, stage_origin - normal * 0.5)
 		var obstacle: StaticBody3D
-		if fixture != "flat":
+		if has_wall or fixture == "ledge":
 			obstacle = StaticBody3D.new()
 			var collision := CollisionShape3D.new()
 			var box := BoxShape3D.new()
 			collision.shape = box
 			obstacle.add_child(collision)
-			if fixture == "wall":
+			if has_wall:
 				box.size = Vector3(3.0, 0.25, 0.20)
+				var wall_base := stage_origin + forward - Vector3.UP * (normal.dot(forward) / normal.y)
 				obstacle.transform = Transform3D(Basis.looking_at(forward, Vector3.UP, true),
-					stage_origin + forward + Vector3.UP * 0.11)
+					wall_base + Vector3.UP * 0.11)
 			else:
 				box.size = Vector3(1.0, 0.4, 1.0)
 				obstacle.position = Vector3(stage_origin.x, 0.20, stage_origin.z)
@@ -2011,12 +2022,13 @@ func check_axe_ground_contact_dust(lab, dust: Node3D) -> void:
 				"The %s/%s Axe dust and surface audio share the contact tick while retaining the ten particles" % [surface, fixture])
 			var tint: Color = dust.SURFACE_DUST[surface]
 			check(not first_particles.is_empty() and first_particles.all(func(p):
-				var offset: Vector3 = (p.origin - point).slide(Vector3.UP)
-				return offset.length() <= 0.42 + tolerance and Color(p.sprite.modulate, 1.0).is_equal_approx(tint)),
-				"The %s Axe dust is placed around the supported blade impact" % fixture)
+				var offset: Vector3 = p.origin - point
+				return absf(offset.dot(normal) - 0.05) < 0.002 and offset.slide(normal).length() <= 0.42 + tolerance \
+					and Color(p.sprite.modulate, 1.0).is_equal_approx(tint)),
+				"The %s Axe dust is distributed 5 cm above the blade's contact plane" % fixture)
 			check(audio._next_choice.get(cue, 0) == (before + 1) % 6,
 				"The %s Axe plays one surface voice" % fixture)
-			if fixture == "wall":
+			if has_wall:
 				check(first_particles.all(func(p):
 					var endpoint: Vector3 = p.origin + p.velocity * p.duration * 0.6
 					return (endpoint - stage_origin).dot(forward) < 0.9),
@@ -2025,6 +2037,7 @@ func check_axe_ground_contact_dust(lab, dust: Node3D) -> void:
 			" sound=", sound_tick, " anchor=", point)
 		if obstacle != null:
 			obstacle.free()
+		ground.global_transform = original_ground
 	toggle.button_pressed = false
 	lab.reset_player()
 	await physics_frame

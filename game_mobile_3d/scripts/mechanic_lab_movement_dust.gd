@@ -29,6 +29,7 @@ const COMBAT_PARTICLE_COVER_BOXES := 2
 # Camera distance in NS_Step_Dust, NS_PlayerLanding_Medium_Dust and NS_Debris_Generic_Small.
 const SOURCE_CAMERA_RANGE := 100.0
 const HEAVY_PARTICLE_COUNT := 10
+const DUST_BIRTH_HEIGHT := 0.05
 const STEP_ALPHA_PATH := "reports/depth/vfx/step-dust-alpha.private.json"
 const STEP_ALPHA_HASH := "c2dae47cc6feaad21508e960739ab5451fcdd691bb194b70ffd85380285579ff"
 const LANDING_CURVES_PATH := "reports/depth/vfx/landing-dust-curves.private.json"
@@ -551,13 +552,14 @@ func _apply_particle_cover(particle: Particle, cover: PackedVector4Array, debris
 	material.set_shader_parameter(&"cover_axes", shader_axes)
 	particle.sprite.material_override = material
 
-func emit_heavy_ground_contact(point: Vector3, surface: String) -> void:
-	var start := point + Vector3.UP * 0.065
+func emit_heavy_ground_contact(point: Vector3, surface: String, normal: Vector3) -> void:
+	var ground_basis := Basis(Quaternion(Vector3.UP, normal))
+	var start := point + normal * DUST_BIRTH_HEIGHT + Vector3.UP * 0.015
 	var wall_ray := PhysicsRayQueryParameters3D.create(start, start, 1)
-	_emit_dust(point, surface, true, true, wall_ray)
+	_emit_dust(point, surface, true, true, wall_ray, ground_basis)
 
 func _emit_dust(ground_point: Vector3, surface: String, landed: bool, heavy: bool,
-		wall_ray: PhysicsRayQueryParameters3D = null) -> void:
+		wall_ray: PhysicsRayQueryParameters3D = null, ground_basis := Basis.IDENTITY) -> void:
 	var tint: Color = SURFACE_DUST.get(surface, SURFACE_DUST.grass)
 	var motion := _actor.get_real_velocity()
 	motion.y = 0.0
@@ -572,8 +574,8 @@ func _emit_dust(ground_point: Vector3, surface: String, landed: bool, heavy: boo
 	for i in count:
 		var particle := _next_particle(_smoke_texture)
 		var angle := _random.randf_range(0.0, TAU)
-		var radial := Vector3(cos(angle), 0.0, sin(angle))
-		particle.origin = ground_point + radial * _random.randf_range(0.02, spread) + Vector3.UP * 0.05
+		var radial := ground_basis * Vector3(cos(angle), 0.0, sin(angle))
+		particle.origin = ground_point + radial * _random.randf_range(0.02, spread) + ground_basis.y * DUST_BIRTH_HEIGHT
 		particle.velocity = radial * _random.randf_range(0.18, 0.62) - motion * 0.065 + Vector3.UP * 0.25
 		particle.age = 0.0
 		particle.contact_tick = Engine.get_physics_frames()
@@ -585,31 +587,33 @@ func _emit_dust(ground_point: Vector3, surface: String, landed: bool, heavy: boo
 		particle.sprite.pixel_size = _random.randf_range(0.010, 0.016) if landed else _random.randf_range(0.007, 0.013)
 		if heavy:
 			particle.awaiting_ground_draw = _contact_clock
-			particle.velocity = radial * _random.randf_range(0.65, 1.45) + Vector3.UP * _random.randf_range(0.45, 0.85)
+			var tangent_speed := radial * _random.randf_range(0.65, 1.45)
+			particle.velocity = tangent_speed + Vector3.UP * _random.randf_range(0.45, 0.85)
 			particle.duration = _random.randf_range(0.28, 0.40)
 			particle.opacity = 0.72
 			particle.sprite.pixel_size *= 1.45
 			if wall_ray != null:
-				_limit_heavy_dust_travel(particle, ground_point, wall_ray)
+				_limit_heavy_dust_travel(particle, ground_point, wall_ray, ground_basis.y, tangent_speed)
 		particle.sprite.scale = Vector3.ONE
 		particle.sprite.global_position = particle.origin
 		particle.sprite.modulate = Color(tint, particle.opacity)
 		particle.sprite.show()
 	set_process(true)
 
-func _limit_heavy_dust_travel(particle: Particle, ground_point: Vector3, ray: PhysicsRayQueryParameters3D) -> void:
-	var offset := (particle.origin - ground_point).slide(Vector3.UP)
-	var horizontal_speed := particle.velocity.slide(Vector3.UP)
-	# The render curve's horizontal travel is monotonic and ends at
-	# 60% of the constant-speed displacement.
-	var reach := offset + horizontal_speed * particle.duration * 0.60
+func _limit_heavy_dust_travel(particle: Particle, ground_point: Vector3, ray: PhysicsRayQueryParameters3D,
+		normal: Vector3, tangent_speed: Vector3) -> void:
+	# Keep the wall ray parallel to the ground so a slope cannot be its own blocker.
+	var offset := (particle.origin - ground_point).slide(normal)
+	# The render curve's planar travel is monotonic and ends at 60% of
+	# the constant-speed displacement.
+	var reach := offset + tangent_speed * particle.duration * 0.60
 	ray.to = ray.from + reach
 	var wall := get_world_3d().direct_space_state.intersect_ray(ray)
 	if wall.is_empty():
 		return
 	var fraction := clampf((ray.from.distance_to(wall.position) - DEBRIS_CONTACT_SKIN) / reach.length(), 0.0, 1.0)
 	particle.origin += offset * (fraction - 1.0)
-	particle.velocity += horizontal_speed * (fraction - 1.0)
+	particle.velocity += tangent_speed * (fraction - 1.0)
 
 func _emit_run_dust(ground_point: Vector3, surface: String, size: float) -> void:
 	# NS_Step_Dust spawns one sprite 20 cm above the supported foot, with

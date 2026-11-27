@@ -2033,7 +2033,7 @@ func _show_landing_burst(point: Vector3, serial: int, sample_time: float) -> voi
 		var contact := _floor_contact_at(point)
 		if not contact.is_empty() and absf(contact.position.y - point.y) <= 0.06:
 			if _movement_dust != null:
-				_movement_dust.emit_heavy_ground_contact(contact.position, contact.surface)
+				_movement_dust.emit_heavy_ground_contact(contact.position, contact.surface, contact.normal)
 			_combat_audio.slam_landed(contact.position, contact.surface)
 
 func _setup_tool_slam_ring() -> void:
