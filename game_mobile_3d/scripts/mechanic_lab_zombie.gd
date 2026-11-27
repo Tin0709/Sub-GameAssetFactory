@@ -322,7 +322,8 @@ static var _adult_capsule: CapsuleShape3D
 static var _baby_capsule: CapsuleShape3D
 # These main-thread queries run synchronously and store no results.
 static var _sight_ray: PhysicsRayQueryParameters3D
-static var _lab_path_sweep: PhysicsShapeQueryParameters3D
+var _lab_path_sweep: PhysicsShapeQueryParameters3D
+var _path_floor_body := RID()
 
 static func prepare_lab_skin(model: Node, mesh_name := "SK_Zombie") -> void:
 	var mesh := model.find_child(mesh_name, true, false) as MeshInstance3D
@@ -402,9 +403,8 @@ func configure(model: Node, player: CharacterBody3D, effects: Node3D, digits: Ar
 		_adult_capsule.radius = 0.43
 		_adult_capsule.height = HEIGHT
 	_live_capsule = _baby_capsule if is_baby else _adult_capsule
-	if _lab_path_sweep == null:
-		_lab_path_sweep = PhysicsShapeQueryParameters3D.new()
-		_lab_path_sweep.collision_mask = LEVEL_COLLISION_MASK
+	if _lab_path_sweep != null:
+		_lab_path_sweep.shape = _live_capsule
 	var collision := CollisionShape3D.new()
 	collision.position.y = _body_height * 0.5
 	collision.shape = _live_capsule
@@ -947,19 +947,18 @@ func _pick_roam_destination() -> Vector3:
 	return Vector3.INF
 
 func _prepare_lab_path_sweep(include_zombies := false) -> void:
-	if _lab_path_sweep.shape != _live_capsule:
+	var floor := _corpse_floor.get_parent() as StaticBody3D
+	var floor_body := floor.get_rid() if floor != null else RID()
+	if _lab_path_sweep == null:
+		_lab_path_sweep = PhysicsShapeQueryParameters3D.new()
 		_lab_path_sweep.shape = _live_capsule
+		_lab_path_sweep.exclude = [get_rid()]
+	# Each chaser excludes itself and its supporting floor across route checks.
+	if floor_body != _path_floor_body:
+		_path_floor_body = floor_body
+		_lab_path_sweep.exclude = [floor_body, get_rid()] if floor_body.is_valid() else [get_rid()]
 	_lab_path_sweep.transform = Transform3D(Basis.IDENTITY, combat_center())
-	# Keep terrain in the query and exclude the flat floor supporting the capsule.
-	var floor_body := _corpse_floor.get_parent() as StaticBody3D
-	var exclude: Array[RID] = []
-	if floor_body != null:
-		exclude.append(floor_body.get_rid())
-	_lab_path_sweep.collision_mask = LEVEL_COLLISION_MASK
-	if include_zombies:
-		_lab_path_sweep.collision_mask |= LIVING_ZOMBIE_LAYER
-		exclude.append(get_rid())
-	_lab_path_sweep.exclude = exclude
+	_lab_path_sweep.collision_mask = LEVEL_COLLISION_MASK | (LIVING_ZOMBIE_LAYER if include_zombies else 0)
 
 func _lab_path_fraction(space: PhysicsDirectSpaceState3D, travel: Vector3) -> float:
 	_lab_path_sweep.motion = travel
