@@ -225,7 +225,7 @@ const ITEMS := {
 		"Dàn chuyển động của bóng cây và đá trong lúc ánh trăng lên.",
 		"So 0% với 100% từ 19:30 đến 21:00. Hiệu ứng đi cùng đèn Mặt trăng."],
 	"dusk_key_fade": ["Tắt nắng dần lúc chạng vạng", "Gradual sunset fade",
-		"Hạ ánh nắng trực tiếp khi trời tối dần. Preset Forest cũng dùng mức này để làm dịu ánh sáng trở lại trên tán sau khi đổi hướng chiếu.",
+		"Hạ ánh nắng trực tiếp khi trời tối dần. Preset Forest dùng cùng mức này để hướng ánh sáng trở lại về cường độ lúc 19:30 sau khi bóng xoay.",
 		"Ở lối rừng hoặc bậc đá, so 0% với 100%. Bật đồng hồ và quan sát tán cây từ 19:12 đến 19:30."],
 	"evening_key_response": ["Ánh trực tiếp lúc chạng vạng", "Twilight direct light", "Giảm phần ánh sáng định hướng còn sót lại khi chuyển sang đêm, theo các khung GPU Forest.", "Chọn Chạng vạng · 19:30. Kéo về 0% để xem ánh sáng trước khi chỉnh."],
 	"twilight_sky_chroma": ["Sắc ánh sáng hắt chạng vạng", "Twilight indirect tint", "Chuyển ánh sáng hắt sang tím dịu khi mặt trời vừa lặn, giữ độ sáng của nguồn.", "Chọn Chạng vạng · 19:30. So mặc định 50% với 0%."],

@@ -306,6 +306,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Optional clock hours for fading the key, starting its turn and finishing the turn.
 ## The verified afternoon track supplies the defaults when this is zero.
 @export var dusk_shadow_handoff_hours := Vector3.ZERO
+## Blend the return of the direct light towards the dusk endpoint luminance.
+@export_range(0., 1., .01) var dusk_key_recovery_strength := 0.
 ## Blend the evening shadow direction with the continuous moon phase.
 @export_range(0., 1., .01) var moon_shadow_handoff_strength := 0.
 ## Fraction of the turn spent easing at each end. Zero uses the moonlight blend.

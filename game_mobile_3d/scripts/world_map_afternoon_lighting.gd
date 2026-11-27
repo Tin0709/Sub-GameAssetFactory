@@ -153,7 +153,7 @@ func apply(sun: DirectionalLight3D) -> void:
 	var frame := Basis(_right, direction.cross(_right).normalized(), direction)
 	var handoff := sunset_handoff_hours()
 	if hour > handoff.x:
-		var restart := smoothstep(handoff.z, LAST_HOUR, hour)
+		var restart := _sunlight_recovery(sun, hour, handoff.z)
 		sun.light_energy *= _sunlight_fade(sun, hour, Vector2(handoff.x, handoff.y)) + restart
 	if hour > handoff.y:
 		var blend := smoothstep(handoff.y, handoff.z, hour)
@@ -173,6 +173,27 @@ func sunset_handoff_hours() -> Vector3:
 	if not hours.is_finite() or hours.x <= 12. or hours.x >= hours.y or hours.y >= hours.z or hours.z >= LAST_HOUR:
 		return _sunset
 	return _sunset.lerp(hours, clampf(_review._lighting_scale(&"dusk_key_fade"), 0., 1.))
+
+
+func _sunlight_recovery(sun: DirectionalLight3D, hour: float, start: float) -> float:
+	var restart := smoothstep(start, LAST_HOUR, hour)
+	var profile: Resource = _review._biome_profile
+	if restart <= 0. or not _review.key_response_active or profile == null:
+		return restart
+	var strength: float = profile.dusk_key_recovery_strength * _review._lighting_scale(&"dusk_key_fade")
+	if not is_finite(strength) or strength <= 0.:
+		return restart
+	var tint := sun.light_color.srgb_to_linear()
+	var incoming := Vector3(tint.r, tint.g, tint.b).dot(LUMA) * sun.light_energy
+	var endpoint: Vector3 = _review._captured_key_rgb(LAST_HOUR)
+	var limit: float = endpoint.dot(LUMA) * _review._lighting_scale(&"sun")
+	if _review.gentle_noon:
+		limit *= _review.noon_direct_scale(LAST_HOUR)
+	# Recover into the dusk key's level instead of letting the brighter
+	# preceding hours overshoot it after the shadow has finished turning.
+	if is_finite(limit) and limit >= 0. and incoming > limit:
+		restart *= lerpf(1., limit / incoming, minf(strength, 1.))
+	return restart
 
 
 func _sunlight_fade(sun: DirectionalLight3D, hour: float, window: Vector2) -> float:

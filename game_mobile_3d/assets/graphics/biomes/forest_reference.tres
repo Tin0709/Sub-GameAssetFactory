@@ -199,6 +199,7 @@ afternoon_key_by_hour = SubResource("AfternoonKey")
 dusk_key_fade_hours = Vector2(18.9, 19.5)
 dusk_key_fade_strength = 0.7
 dusk_shadow_handoff_hours = Vector3(19.2, 19.392, 19.412)
+dusk_key_recovery_strength = 1.0
 moon_shadow_handoff_strength = 1.0
 moon_shadow_turn_ramp = 0.12
 ambient_energy_by_hour = SubResource("ForestAmbientHours")
