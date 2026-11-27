@@ -133,6 +133,14 @@ func check_hit(fatal: bool) -> void:
 	lab.free()
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--landing-slope"):
+		await check_landing_spark_support(18.0, false)
+		await check_landing_spark_support(-18.0, false)
+		await check_landing_spark_support(18.0, true)
+		await check_landing_spark_support(0.0, false)
+		print("LAB_LANDING_SPARK_SUPPORT failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	await check_hit(false)
 	await check_hit(true)
 	await check_melee_feedback_order()
@@ -144,6 +152,9 @@ func run() -> void:
 	await check_splash_flash_strength()
 	await check_crowd_splash_visibility()
 	await check_landing_spark_focus()
+	await check_landing_spark_support(18.0, false)
+	await check_landing_spark_support(-18.0, false)
+	await check_landing_spark_support(18.0, true)
 	await check_damage_numbers_during_render_hitch()
 	await check_overlapping_damage_number_positions()
 	await check_direct_damage_number_pop_clearance()
@@ -1350,6 +1361,55 @@ func check_landing_spark_focus() -> void:
 		"The landing keeps all six full hits and both splash hits")
 	check(centre_streaks == 6 and sparks._streaks.visible_instance_count == 18,
 		"The light spark budget keeps a burst at the centre of the landing rather than the closest feet")
+	lab.free()
+
+func check_landing_spark_support(tilt_degrees: float, curved: bool) -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(18)
+	if curved:
+		lab._select_weapon(lab.Weapon.CURVED_GREATSWORD)
+		check(lab._equipped_weapon == lab.Weapon.CURVED_GREATSWORD, "The slope fixture equips Curved Greatsword")
+	var player: CharacterBody3D = lab.player
+	var visual := player.get_node("Visual") as Node3D
+	var stage := lab.get_node("Ground") as StaticBody3D
+	var slope := Basis(Vector3.UP.cross(visual.global_basis.z).normalized(), deg_to_rad(tilt_degrees))
+	var normal := slope.y
+	stage.global_transform = Transform3D(slope, -normal * 0.5)
+	await ticks(6)
+	var landings: Array[Vector3] = []
+	player.heavy_jump_landed.connect(func(point: Vector3, facing: Vector3, _serial: int, _height: float):
+		landings.assign([point, facing]), CONNECT_ONE_SHOT)
+	check(player.drop_for_lab(5.0), "The slope fixture starts a heavy drop")
+	await ticks(3)
+	attack(true)
+	await ticks(2)
+	attack(false)
+	var effects = player.effects
+	var active: Array = []
+	for i in 90:
+		await physics_frame
+		if landings.is_empty():
+			continue
+		var anchor: Vector3 = lab._slam_burst_point
+		active = effects.particles.filter(func(spark: Dictionary):
+			return spark.life > 0.0 and is_equal_approx(anchor.distance_to(spark.origin), 0.12))
+		if not active.is_empty():
+			break
+	if landings.size() != 2:
+		check(false, "The heavy attack lands on the sloped floor")
+		lab.free()
+		return
+	var reach: float = lab.get_node("Zombies").air_centre_offset() if curved else lab.SABRE_LANDING_BURST_REACH
+	var intended := landings[0] + landings[1].slide(Vector3.UP).normalized() * reach
+	var expected := intended - Vector3.UP * (normal.dot(intended) / normal.y) + normal * 0.12
+	var error := 0.0
+	for spark in active:
+		error = maxf(error, expected.distance_to(spark.origin))
+	check(active.size() == 8 and error < 0.004, "Eight landing sparks originate over the supported strike point")
+	print("LAB_LANDING_SPARK_SLOPE tilt=", tilt_degrees, " curved=", curved,
+		" sparks=", active.size(), " error_m=", error, " emitter=", lab._slam_burst_point)
 	lab.free()
 
 func check_body_flash_release() -> void:

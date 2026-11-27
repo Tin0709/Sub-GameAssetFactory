@@ -331,6 +331,7 @@ var _shake_pending := false
 var _shake_sample_time := -1.0
 var _slam_burst_frame := -1
 var _slam_burst_point: Vector3
+var _slam_burst_normal := Vector3.UP
 var _slam_burst_serial := -1
 var _light_serial := -1
 var _light_remaining := 0.0
@@ -1925,7 +1926,9 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 	var burst_reach: float = SABRE_LANDING_BURST_REACH if _equipped_weapon == Weapon.SABRE else $Zombies.air_centre_offset()
 	# Tools can contact several frames later, when this touchdown's slide
 	# contacts may already be gone.
-	_slam_burst_point = _landing_impact_anchor(point, facing, floor_height, burst_reach)
+	var burst := _landing_impact_anchor(point, facing, floor_height, burst_reach)
+	_slam_burst_point = burst.position
+	_slam_burst_normal = burst.normal
 	_slam_burst_serial = serial
 	$Zombies.land_sabre(point, facing, serial, fall_height)
 	if player.gauntlets_equipped:
@@ -1969,29 +1972,34 @@ func _show_gauntlet_ground_impact(touchdown: Vector3, facing: Vector3, surface: 
 		_movement_dust.emit_gauntlet_impact(anchor, puff, surface, _combat_puff_cover(puff), _combat_debris_cover(anchor))
 	_combat_audio.slam_landed(anchor, surface)
 
-func _landing_impact_anchor(point: Vector3, facing: Vector3, floor_height: float, reach: float) -> Vector3:
+func _landing_impact_anchor(point: Vector3, facing: Vector3, floor_height: float, reach: float) -> Dictionary:
 	var origin := Vector3(point.x, floor_height, point.z)
+	var support := _actor_floor_support(player, point)
+	var normal: Vector3 = support.get("normal", Vector3.UP)
+	if normal != Vector3.UP:
+		origin.y -= normal.dot(origin - Vector3(support.position)) / normal.y
 	var forward := facing.slide(Vector3.UP).normalized()
+	# Preserve the strike's horizontal reach while following the support plane.
+	var along_surface := forward - Vector3.UP * (normal.dot(forward) / normal.y)
 	var probe := Vector3.UP * 0.12
 	var space := get_world_3d().direct_space_state
 	var distance := reach
 	var ray := PhysicsRayQueryParameters3D.create(origin + probe, origin - probe, 1, [player.get_rid()])
 	if distance > 0.0 and not forward.is_zero_approx():
-		ray.to = ray.from + forward * distance
+		ray.to = ray.from + along_surface * distance
 		var obstruction := space.intersect_ray(ray)
 		if not obstruction.is_empty():
 			distance = maxf(0.0, (Vector3(obstruction.position) - origin).dot(forward) - 0.08)
-	var candidate := origin + forward * distance
+	var candidate := origin + along_surface * distance
 	ray.from = candidate + probe
 	ray.to = candidate - probe
 	var floor_contact := space.intersect_ray(ray)
 	if not floor_contact.is_empty() and floor_contact.normal.y >= cos(player.floor_max_angle):
-		return floor_contact.position
+		return {"position": floor_contact.position, "normal": floor_contact.normal}
 
 	# At a ledge, use the sole's actual touchdown support even if the
 	# projected burst would reach the lower floor or empty space.
-	var support := _actor_floor_support(player, point)
-	return support.get("position", origin)
+	return {"position": support.get("position", origin), "normal": normal}
 
 func _on_sabre_landing(point: Vector3, serial: int) -> void:
 	if _equipped_weapon == Weapon.SABRE:
@@ -2002,6 +2010,7 @@ func _on_sabre_landing(point: Vector3, serial: int) -> void:
 		_combat_audio.tool_landed(MELEE_AUDIO_NAMES[_equipped_weapon], point)
 	if _slam_burst_serial != serial:
 		_slam_burst_point = point
+		_slam_burst_normal = Vector3.UP
 		_slam_burst_serial = serial
 	var frame := Engine.get_physics_frames()
 	if _combat_pose_frame == frame:
@@ -2010,14 +2019,14 @@ func _on_sabre_landing(point: Vector3, serial: int) -> void:
 	_slam_burst_frame = frame
 
 func _show_landing_burst(point: Vector3, serial: int, sample_time: float) -> void:
-	var spark_origin := point + Vector3.UP * 0.12
+	var spark_origin := point + _slam_burst_normal * 0.12
 	# The longest legacy spark lives for 0.3 s and travels under half a metre.
 	var axes := _closest_effect_cover(spark_origin, 0.50, MovementDust.COMBAT_PARTICLE_COVER_BOXES)
 	_ground_spark_material.set_shader_parameter(&"cover_count", axes.size() / 3)
 	if not axes.is_empty():
 		axes.resize(MovementDust.COMBAT_PARTICLE_COVER_BOXES * 3)
 		_ground_spark_material.set_shader_parameter(&"cover_axes", axes)
-	player.effects.landing_contact(spark_origin, sample_time)
+	player.effects.landing_contact(spark_origin, sample_time, _slam_burst_normal)
 	_start_contact_light(point + Vector3.UP * 0.60, serial, 2.3, sample_time)
 	if _equipped_weapon == Weapon.AXE:
 		var contact := _floor_contact_at(point)

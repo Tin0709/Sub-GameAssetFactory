@@ -165,7 +165,7 @@ func _trail_sample(base: Vector3, tip: Vector3, time: float) -> Dictionary:
 		"thrust_glint_started": _thrust_glint_started}
 
 func _burst(point: Vector3, direction: Vector3, publish_sample := false, sample_time := -1.0,
-		landing := false) -> void:
+		landing := false, launch_basis := Basis.IDENTITY) -> void:
 	bursts+=1;var added:=0
 	var born := clock if sample_time < 0.0 else minf(sample_time, clock)
 	var age := clock - born
@@ -178,6 +178,7 @@ func _burst(point: Vector3, direction: Vector3, publish_sample := false, sample_
 		particle.position=point;particle.velocity=direction.normalized()*_rng.randf_range(.2,.8)+Vector3(_rng.randf_range(-.7,.7),_rng.randf_range(.1,.7),_rng.randf_range(-.7,.7))
 		particle.origin = point
 		if landing:
+			particle.velocity = launch_basis * Vector3(particle.velocity)
 			_undrawn_landing_sparks[index] = particle.velocity
 		particle.duration=duration;particle.life=duration;particle.born=born;particle.history.clear();added+=1
 		if publish_sample:
@@ -192,9 +193,9 @@ func _burst(point: Vector3, direction: Vector3, publish_sample := false, sample_
 func contact(point: Vector3, direction: Vector3, publish_sample := false, sample_time := -1.0) -> void:
 	if enabled:
 		_burst(point, direction, publish_sample, sample_time)
-func landing_contact(point: Vector3, sample_time: float) -> void:
+func landing_contact(point: Vector3, sample_time: float, normal := Vector3.UP) -> void:
 	if enabled:
-		_burst(point, Vector3.UP, true, sample_time, true)
+		_burst(point, Vector3.UP, true, sample_time, true, Basis(Quaternion(Vector3.UP, normal)))
 
 func _advance_spark(particle: Dictionary, delta: float) -> void:
 	particle.life = maxf(0.0, float(particle.life) - delta)
