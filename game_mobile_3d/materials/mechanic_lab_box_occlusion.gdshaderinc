@@ -19,10 +19,3 @@ bool lab_unit_box_occludes(vec3 origin, vec3 point, vec4 x, vec4 y, vec4 z) {
 bool lab_box_occludes_melee(vec2 actor_xz, vec3 point, vec4 x, vec4 y, vec4 z) {
 	return lab_unit_box_occludes(vec3(actor_xz.x, point.y, actor_xz.y), point, x, y, z);
 }
-
-bool lab_box_occludes_in_world(vec3 origin, vec3 point, vec4 x, vec4 z, vec4 y) {
-	vec3 offset = point - origin;
-	vec3 start = vec3(dot(origin.xz, x.xy) + x.z, dot(origin.xz, z.xy) + z.z, origin.y * y.x + y.z);
-	vec3 path = vec3(dot(offset.xz, x.xy), dot(offset.xz, z.xy), offset.y * y.x);
-	return lab_box_occludes_segment(start, path, vec3(x.w, z.w, y.w));
-}

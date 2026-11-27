@@ -34,10 +34,10 @@ void fragment() {
 	vec3 leg_start = debris_arc ? arc_midpoint : effect_origin;
 	for (int box = 0; box < cover_count; box++) {
 		vec4 x = cover_axes[box * 3];
-		vec4 z = cover_axes[box * 3 + 1];
-		vec4 y = cover_axes[box * 3 + 2];
-		if (lab_box_occludes_in_world(leg_start, world_point, x, z, y)
-				|| (debris_arc && lab_box_occludes_in_world(effect_origin, arc_midpoint, x, z, y))) {
+		vec4 y = cover_axes[box * 3 + 1];
+		vec4 z = cover_axes[box * 3 + 2];
+		if (lab_unit_box_occludes(leg_start, world_point, x, y, z)
+				|| (debris_arc && lab_unit_box_occludes(effect_origin, arc_midpoint, x, y, z))) {
 			discard;
 		}
 	}

@@ -2196,26 +2196,23 @@ func _closest_effect_cover(point: Vector3, radius: float, limit: int, receiver :
 	var hits := get_world_3d().direct_space_state.intersect_shape(_effect_cover_probe, ContactSparks.MAX_WALL_BOXES)
 	if hits.is_empty():
 		return PackedVector4Array()
-	var horizontal := Vector2(point.x, point.z)
 	var candidates: Array[Dictionary] = []
 	for hit in hits:
 		# The receiving surface already has its own contact plane.
 		if not hit.collider is StaticBody3D or (hit.rid == receiver and hit.shape == receiver_shape):
 			continue
-		var axes := _upright_box_axes(hit)
-		if axes.is_empty():
+		var box := _box_blocker(hit)
+		if box.is_empty():
 			continue
-		var x := Vector2(axes[0].x, axes[0].y)
-		var z := Vector2(axes[1].x, axes[1].y)
-		var distance := Vector3(
-			maxf(0.0, absf(horizontal.dot(x) + axes[0].z) - axes[0].w) / x.length(),
-			maxf(0.0, absf(point.y * axes[2].x + axes[2].z) - axes[2].w) / absf(axes[2].x),
-			maxf(0.0, absf(horizontal.dot(z) + axes[1].z) - axes[1].w) / z.length())
-		candidates.append({"axes": axes, "distance_squared": distance.length_squared()})
+		var pose: Transform3D = box.transform
+		var half: Vector3 = box.size * 0.5
+		var local_point := pose.affine_inverse() * point
+		var nearest := pose * local_point.clamp(-half, half)
+		candidates.append({"box": box, "distance_squared": point.distance_squared_to(nearest)})
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance_squared < b.distance_squared)
 	var cover := PackedVector4Array()
 	for index in mini(candidates.size(), limit):
-		cover.append_array(candidates[index].axes)
+		cover.append_array(_unit_box_axes(candidates[index].box))
 	return cover
 
 func _box_blocker(blocker: Dictionary) -> Dictionary:
@@ -2245,20 +2242,6 @@ func _unit_box_axes(box: Dictionary, reference := Vector3.ZERO) -> PackedVector4
 		Vector4(rows.x.x, rows.x.y, rows.x.z, offset.x) / half.x,
 		Vector4(rows.y.x, rows.y.y, rows.y.z, offset.y) / half.y,
 		Vector4(rows.z.x, rows.z.y, rows.z.z, offset.z) / half.z,
-	])
-
-func _upright_box_axes(blocker: Dictionary) -> PackedVector4Array:
-	var sample := _box_blocker(blocker)
-	if sample.is_empty():
-		return PackedVector4Array()
-	var to_shape: Transform3D = sample.transform.affine_inverse()
-	if not is_zero_approx(to_shape.basis.x.y) or not is_zero_approx(to_shape.basis.z.y):
-		return PackedVector4Array()
-	var half_size: Vector3 = sample.size * 0.5
-	return PackedVector4Array([
-		Vector4(to_shape.basis.x.x, to_shape.basis.z.x, to_shape.origin.x, half_size.x),
-		Vector4(to_shape.basis.x.z, to_shape.basis.z.z, to_shape.origin.z, half_size.z),
-		Vector4(to_shape.basis.y.y, 0.0, to_shape.origin.y, half_size.y),
 	])
 
 func _show_tool_ground_cues() -> void:

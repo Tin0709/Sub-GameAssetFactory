@@ -27,7 +27,7 @@ void fragment() {
 		vec4 emitter = cover_emitters[cover_slot];
 		for (int i = 0; i < int(emitter.w); i++) {
 			int axis_offset = 6 * cover_slot + 3 * i;
-			if (lab_box_occludes_in_world(emitter.xyz, spark_world, cover_axes[axis_offset], cover_axes[axis_offset + 1], cover_axes[axis_offset + 2])) {
+			if (lab_unit_box_occludes(emitter.xyz, spark_world, cover_axes[axis_offset], cover_axes[axis_offset + 1], cover_axes[axis_offset + 2])) {
 				discard;
 			}
 		}

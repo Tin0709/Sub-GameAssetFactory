@@ -155,6 +155,7 @@ func run() -> void:
 		await check_melee_spark_wall_fragments(-12.0)
 		await check_landing_spark_wall_fragments()
 		await check_combat_puff_wall_fragments()
+		await check_combat_puff_wall_fragments(12.0)
 	print("MECHANIC_LAB_HIT_FLASH failures=", failures)
 	quit(0 if failures.is_empty() else 1)
 
@@ -472,7 +473,7 @@ func check_landing_spark_wall_fragments() -> void:
 		paused = false
 	lab.free()
 
-func check_combat_puff_wall_fragments() -> void:
+func check_combat_puff_wall_fragments(tilt_degrees := 0.0) -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -494,8 +495,9 @@ func check_combat_puff_wall_fragments() -> void:
 	face.mesh = mesh
 	wall.add_child(face)
 	lab.add_child(wall)
-	wall.global_transform = Transform3D(Basis(side, Vector3.UP, forward),
-		forward * 1.02 + side * 0.065 + Vector3.UP * 1.4)
+	var basis := Basis(side, Vector3.UP, forward).rotated(forward, deg_to_rad(tilt_degrees))
+	wall.global_transform = Transform3D(basis,
+		forward * 1.02 + side * 0.065 + Vector3.UP * 0.16 + basis.y * 1.24)
 	var dust := lab.get_node("MovementDust") as MovementDust
 	lab._drop_player(5.0)
 	await ticks(3)
@@ -559,7 +561,8 @@ func check_puff_clipped_pixels(camera: Camera3D, wall: StaticBody3D, box: BoxSha
 	var image_to_viewport := root.get_visible_rect().size / Vector2(width, height)
 	var plane := Plane(camera.global_basis.z, puff.sprite.global_position)
 	var to_wall := wall.global_transform.affine_inverse()
-	var bounds := AABB(-box.size * 0.5, box.size)
+	# Camera unprojection and the shader can round opposite ways on a box face.
+	var bounds := AABB(-box.size * 0.5, box.size).grow(0.000001)
 	var emitter := to_wall * puff.origin
 	var changed := 0
 	var outside_wall := 0

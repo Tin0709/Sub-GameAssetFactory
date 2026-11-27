@@ -25,7 +25,7 @@ void fragment() {
 		discard;
 	}
 	for (int i = 0; i < cover_count; i++) {
-		if (lab_box_occludes_in_world(emitter_world, spark_world,
+		if (lab_unit_box_occludes(emitter_world, spark_world,
 				cover_axes[3 * i], cover_axes[3 * i + 1], cover_axes[3 * i + 2])) {
 			discard;
 		}
