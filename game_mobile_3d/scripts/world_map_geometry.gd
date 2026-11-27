@@ -1,6 +1,7 @@
 extends Node3D
 ## Reconstructs authored meshes on the schematic grid, without scattering or grading.
 const CHUNK_SIZE := 10
+const LANTERN_TERRAIN_LAYER := 1 << 17
 const ASSET_DIRECTORY := "res://assets/environment/world_map_v1/"
 const LOOK_PRESET = preload("res://assets/graphics/meadow_daylight_v5/preset.tres")
 const EPSILON := 0.00001
@@ -472,6 +473,7 @@ func _finish_terrain(chunk: Vector2i, origin: Vector3, builders: Dictionary) -> 
 	visual.name = "Terrain_%d_%d" % [chunk.x, chunk.y]
 	visual.mesh = mesh
 	visual.position = origin
+	visual.layers |= LANTERN_TERRAIN_LAYER
 	add_child(visual)
 	terrain_chunks.append(visual)
 	var body := StaticBody3D.new()
@@ -485,6 +487,7 @@ func _finish_terrain(chunk: Vector2i, origin: Vector3, builders: Dictionary) -> 
 	var caster := MeshInstance3D.new()
 	caster.name = "NativeShadowCaster"
 	caster.mesh = mesh
+	caster.layers |= LANTERN_TERRAIN_LAYER
 	caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	caster.visible = false
 	visual.add_child(caster)

@@ -218,6 +218,7 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Retains a fraction of shadow contrast where the local meter is darker than the sunlit surroundings.
 @export_range(0., 1., .01) var exposure_sun_shadow_retention := 0.
 @export_range(0., .32, .01) var lantern_exposure := 0.
+@export_range(0., 1., .01) var lantern_terrain_shadow := 0.
 @export_range(0., .65, .01) var stone_sun_warmth := 0.
 ## Remove a fraction of the luminance added by the stone warmth tint.
 @export_range(0., 1., .01) var stone_warmth_luma_trim := 0.

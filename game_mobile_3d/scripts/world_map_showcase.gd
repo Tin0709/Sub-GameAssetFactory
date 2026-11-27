@@ -27,6 +27,8 @@ const AfternoonLighting := preload("res://scripts/world_map_afternoon_lighting.g
 const PlayerContact := preload("res://scripts/world_map_player_contact.gd")
 const ProjectedSun := preload("res://scripts/world_map_projected_sun.gd")
 const DepthDiffusion := preload("res://scripts/world_map_depth_diffusion.gd")
+const TerrainGeometry := preload("res://scripts/world_map_geometry.gd")
+const LANTERN_SHADOW_ATLAS_SIZE := 1024
 const LOCAL_EXPOSURE_STRENGTH:=.12
 # User-directed art adjustment; recovered Forest profiles stay untouched.
 const GENTLE_NOON_DIRECT_SCALE:=.82
@@ -269,6 +271,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"evening_lantern": ["Đèn hông chạng vạng", 1.],
 	&"afternoon_lantern": ["Đèn hông bật muộn", 1.],
 	&"lantern_lift": ["Lantern height", 1.5],
+	&"lantern_terrain_shadow": ["Địa hình chắn đèn hông", 1.],
 	&"lantern_air": ["Lantern in mist", 2.],
 	&"lantern_glow": ["Lantern glow", 2.],
 	&"night_glare_control": ["Giảm chói đèn đêm", 1.],
@@ -388,7 +391,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 240
+const LIGHTING_MIX_VERSION := 241
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -468,6 +471,8 @@ var _warm_kernel_toggle:CheckButton
 var noninverse_player_light:=true
 var _point_response_toggle:CheckButton
 var _player_light:OmniLight3D
+var _lantern_shadow_viewport: Viewport
+var _lantern_shadow_original_size := 0
 var _kai_skin: KaiSkin
 var _skin_picker: OptionButton
 var _md2_skin_visibility: Dictionary[MeshInstance3D, bool] = {}
@@ -708,6 +713,9 @@ func _setup_atmosphere() -> void:
 		_evening_lantern_bounds = Vector2(forest.sample(point_response.EVENING_START).player_light_weight,
 			forest.sample(point_response.EVENING_END).player_light_weight)
 		_player_light=OmniLight3D.new();_player_light.name="AtmospherePlayerLight";_player_light.shadow_enabled=false
+		_player_light.shadow_caster_mask = TerrainGeometry.LANTERN_TERRAIN_LAYER
+		_player_light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+		_player_light.shadow_blur = 1.55
 		_player_light.omni_range=forest.player_range;_player_light.omni_attenuation=2.;_player_light.position.y=1.4
 		level.player.add_child(_player_light);_player_light.hide()
 		mist=preload("res://scripts/world_map_atmosphere_volume.gd").new();level.get_node("Camera3D").add_child(mist);mist.setup();mist.material_provider=_mist_materials;mist.medium_state=_mist_state;mist.path_light_provider=_path_air_source;mist.compositor_owned=func(c):return c==level.look._exposure_compositor
@@ -1109,6 +1117,7 @@ func _update_hdr_air()->void:
 
 func _exit_tree()->void:
 	DiffuseRegion.release(self)
+	_release_lantern_shadow_atlas()
 	if RenderingServer.frame_pre_draw.is_connected(_sync_point_camera):
 		RenderingServer.frame_pre_draw.disconnect(_sync_point_camera)
 	if _point_kernel_owner!=null and _point_kernel_owner.get_ref()==self:
@@ -1598,6 +1607,7 @@ func _sync_point_camera() -> void:
 	if camera_position != _point_kernel_camera:
 		_point_kernel_camera = camera_position
 		RenderingServer.global_shader_parameter_set("gaf_point_kernel_camera", camera_position)
+	_sync_lantern_terrain_shadow()
 	if not _flat_lab:
 		_sync_diffuse_opening()
 		_sync_stone_shade_fill()
@@ -1606,6 +1616,52 @@ func _sync_point_camera() -> void:
 		_sync_turf_sun_chroma()
 		_sync_local_diffuse_return()
 		_sync_shadow_diffuse()
+
+
+func _lantern_terrain_shadow_available() -> bool:
+	return not _flat_lab and is_instance_valid(_player_light) and _biome_profile != null \
+		and is_finite(_biome_profile.lantern_terrain_shadow) and _biome_profile.lantern_terrain_shadow > 0. \
+		and RenderingServer.get_current_rendering_method() == "mobile"
+
+
+func _sync_lantern_terrain_shadow() -> void:
+	if not is_instance_valid(_player_light):
+		_release_lantern_shadow_atlas()
+		return
+	var weight := 0.
+	var view: Viewport = level.get_viewport()
+	if view != null and _lantern_terrain_shadow_available() and forest_active() and not _balanced_preview \
+			and atmosphere_review == "combined" and level.view_mode == "gameplay" \
+			and level.get_node("Camera3D").is_current() and view.positional_shadow_atlas_size > 0 \
+			and _player_light.visible and _player_light.light_energy > 0.:
+		weight = clampf(_biome_profile.lantern_terrain_shadow, 0., 1.) * _lighting_scale(&"lantern_terrain_shadow")
+		if weight > 0.:
+			for weak_light: WeakRef in _point_lights.values():
+				var other: Light3D = weak_light.get_ref()
+				if is_instance_valid(other) and other != _player_light and other.is_inside_tree() \
+						and other.get_world_3d() == level.get_world_3d() and other.is_visible_in_tree() \
+						and other.light_energy > 0. and other.shadow_enabled:
+					weight = 0.
+					break
+	var enabled := weight > 0.
+	if _player_light.shadow_enabled != enabled:
+		_player_light.shadow_enabled = enabled
+	if weight <= 0.:
+		_release_lantern_shadow_atlas()
+		return
+	if not is_equal_approx(_player_light.shadow_opacity, weight):
+		_player_light.shadow_opacity = weight
+	if _lantern_shadow_viewport == null and view.positional_shadow_atlas_size > LANTERN_SHADOW_ATLAS_SIZE:
+		_lantern_shadow_viewport = view
+		_lantern_shadow_original_size = view.positional_shadow_atlas_size
+		view.positional_shadow_atlas_size = LANTERN_SHADOW_ATLAS_SIZE
+
+
+func _release_lantern_shadow_atlas() -> void:
+	if is_instance_valid(_lantern_shadow_viewport) \
+			and _lantern_shadow_viewport.positional_shadow_atlas_size == LANTERN_SHADOW_ATLAS_SIZE:
+		_lantern_shadow_viewport.positional_shadow_atlas_size = _lantern_shadow_original_size
+	_lantern_shadow_viewport = null
 
 func _turf_sun_chroma_available() -> bool:
 	return not _flat_lab and _biome_profile != null and is_finite(_biome_profile.turf_sun_chroma) \
@@ -3660,6 +3716,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 239 and effect == &"stone_tread_sky_headroom":
 			missing_value = 0.
+		if version < 241 and effect == &"lantern_terrain_shadow":
+			missing_value = 0.
 		var value: Variant = config.get_value("strengths", String(effect), missing_value)
 		var maximum: float = LIGHTING_MIX_CONTROLS[effect][1]
 		if not (value is int or value is float) or not is_finite(value) or value < 0. or value > maximum:
@@ -3852,6 +3910,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and sky_response.twilight_available() and plants != null and plants.grass_light.active
 		if effect == &"lantern_exposure":
 			slider.editable = slider.editable and _lantern_exposure_editable()
+		if effect == &"lantern_terrain_shadow":
+			slider.editable = slider.editable and _lantern_terrain_shadow_available()
 		if effect == &"exposure_neighborhood_limit":
 			slider.editable = slider.editable and _exposure_neighborhood_editable()
 		if effect == &"green_shadow_exposure_trim":
@@ -4121,6 +4181,9 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		return
 	if changed_effect == &"lantern_lift":
 		_refresh_lantern_position()
+		return
+	if changed_effect == &"lantern_terrain_shadow":
+		_sync_lantern_terrain_shadow()
 		return
 	if changed_effect == &"overcast_mist_phase_color":
 		_update_mist()
