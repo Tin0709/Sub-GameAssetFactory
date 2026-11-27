@@ -260,6 +260,8 @@ var _review_strength := float(REVIEW_PARAMETERS[0])
 var _state := {"frames": 0, "rebuilds": 0, "error": "", "bytes": 0, "first_build_us": 0, "air_bloom_spread": 1.}
 var _color := RID()
 var _resources: Array[RID] = []
+# Pass bindings follow scene buffers. The same programs can survive a phase change or resize.
+var _programs: Dictionary[String, Dictionary] = {}
 var _passes: Array[Array] = []
 var _scene_framebuffer := RID()
 var _scene_input := RID()
@@ -351,26 +353,35 @@ func _prepare_pass(rd: RenderingDevice, fragment: String, framebuffer: RID, unif
 		fragment = fragment.replace(METER_AREA, FILTERED_METER_AREA)
 		uniforms = uniforms.duplicate()
 		uniforms[1] = _sample(1, uniforms[1].get_ids()[0], _meter_lattice)
-	var source := RDShaderSource.new()
-	source.source_vertex = VERTEX
-	source.source_fragment = fragment
-	var spirv := rd.shader_compile_spirv_from_source(source)
-	if spirv == null: return false
-	for stage in [RenderingDevice.SHADER_STAGE_VERTEX, RenderingDevice.SHADER_STAGE_FRAGMENT]:
-		var error := spirv.get_stage_compile_error(stage)
-		if not error.is_empty():
-			_report("error", error)
-			return false
-	var shader := _keep(rd.shader_create_from_spirv(spirv))
-	if not shader.is_valid(): return false
-	var raster := RDPipelineRasterizationState.new()
-	raster.cull_mode = RenderingDevice.POLYGON_CULL_DISABLED
-	var colors := RDPipelineColorBlendState.new()
-	colors.attachments = [RDPipelineColorBlendStateAttachment.new()]
-	var pipeline := _keep(rd.render_pipeline_create(shader, rd.framebuffer_get_format(framebuffer), -1,
-		RenderingDevice.RENDER_PRIMITIVE_TRIANGLES, raster, RDPipelineMultisampleState.new(),
-		RDPipelineDepthStencilState.new(), colors))
-	if not rd.render_pipeline_is_valid(pipeline): return false
+	var program: Dictionary = _programs.get(fragment, {})
+	if program.is_empty():
+		var source := RDShaderSource.new()
+		source.source_vertex = VERTEX
+		source.source_fragment = fragment
+		var spirv := rd.shader_compile_spirv_from_source(source)
+		if spirv == null: return false
+		for stage in [RenderingDevice.SHADER_STAGE_VERTEX, RenderingDevice.SHADER_STAGE_FRAGMENT]:
+			var error := spirv.get_stage_compile_error(stage)
+			if not error.is_empty():
+				_report("error", error)
+				return false
+		var compiled := rd.shader_create_from_spirv(spirv)
+		if not compiled.is_valid(): return false
+		program = {"shader": compiled, "pipelines": {}}
+		_programs[fragment] = program
+	var shader: RID = program.shader
+	var framebuffer_format := rd.framebuffer_get_format(framebuffer)
+	var pipeline: RID = program.pipelines.get(framebuffer_format, RID())
+	if not pipeline.is_valid():
+		var raster := RDPipelineRasterizationState.new()
+		raster.cull_mode = RenderingDevice.POLYGON_CULL_DISABLED
+		var colors := RDPipelineColorBlendState.new()
+		colors.attachments = [RDPipelineColorBlendStateAttachment.new()]
+		pipeline = rd.render_pipeline_create(shader, framebuffer_format, -1,
+			RenderingDevice.RENDER_PRIMITIVE_TRIANGLES, raster, RDPipelineMultisampleState.new(),
+			RDPipelineDepthStencilState.new(), colors)
+		if not rd.render_pipeline_is_valid(pipeline): return false
+		program.pipelines[framebuffer_format] = pipeline
 	var binding := _keep(rd.uniform_set_create(uniforms, shader, 0))
 	if not binding.is_valid(): return false
 	for uniform in uniforms:
@@ -553,7 +564,13 @@ func _render_callback(kind: int, data: RenderData) -> void:
 
 func release_on_render_thread() -> void:
 	var rd := RenderingServer.get_rendering_device()
-	if rd != null: _release(rd)
+	if rd == null: return
+	_release(rd)
+	for program: Dictionary in _programs.values():
+		for pipeline: RID in program.pipelines.values():
+			rd.free_rid(pipeline)
+		rd.free_rid(program.shader)
+	_programs.clear()
 
 func _release(rd: RenderingDevice) -> void:
 	_resources.reverse()
