@@ -570,8 +570,12 @@ func check_sword_thrust_glint(lab, selector: OptionButton) -> void:
 func check_wall_ribbons(lab, selector: OptionButton) -> void:
 	for slot in [0, 1, 2, 5, 8, 9, 10]:
 		for airborne in ([false, true] if slot in [0, 10] else [false]):
-			var wall_faces := [INF, 0.52, 0.9, 1.35] if airborne and slot == 10 else [INF, 0.9]
-			for wall_face: float in wall_faces:
+			var wall_cases := [Vector2(INF, 0.0), Vector2(0.9, 0.0)]
+			if airborne and slot == 10:
+				wall_cases.append_array([Vector2(0.52, 0.0), Vector2(1.35, 0.0), Vector2(0.9, -12.0)])
+			for wall_case: Vector2 in wall_cases:
+				var wall_face := wall_case.x
+				var tilt := wall_case.y
 				lab.reset_player()
 				for i in 8:
 					await physics_frame
@@ -587,7 +591,8 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 				var wall: StaticBody3D
 				if is_finite(wall_face):
 					wall = StaticBody3D.new()
-					wall.transform = Transform3D(Basis.looking_at(forward, Vector3.UP, true),
+					var basis := Basis(Vector3.RIGHT, deg_to_rad(tilt)) * Basis.looking_at(forward, Vector3.UP, true)
+					wall.transform = Transform3D(basis,
 						forward * (wall_face + 0.1) + Vector3.UP * 2.5)
 					var shape := BoxShape3D.new()
 					shape.size = Vector3(4.0, 5.0, 0.2)
@@ -627,17 +632,18 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 					for point: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 						furthest = maxf(furthest, point.dot(forward))
 						nearest = minf(nearest, point.dot(forward))
-				var context := "%s air=%s wall=%s" % [selector.get_item_text(slot), airborne, wall_face]
+				var context := "%s air=%s wall=%s tilt=%s" % [selector.get_item_text(slot), airborne, wall_face, tilt]
 				check(boxes_seen == int(wall != null) and used_during_swing == (wall != null),
 					"The weapon mesh uses the mask when a wall overlaps its swing in %s" % context)
 				check(ribbon_boxes_seen == boxes_seen,
 					"The ribbon masks fragments with the same cover as the weapon mesh in %s" % context)
-				if slot == 10 and airborne and wall_face == 0.52:
+				if slot == 10 and airborne and is_equal_approx(wall_face, 0.52):
 					check(frames == 0, "A wall entirely in front of the Axe dive's ribbon hides it")
-				elif slot in [0, 10] or wall == null:
+				elif (slot in [0, 10] or wall == null) and is_zero_approx(tilt):
 					check(frames > 0, "The unobstructed portion of the ribbon still draws for %s" % context)
 				if wall != null:
-					check(furthest <= wall_face + 0.0001, "The ribbon ends on the player's side of the wall for %s" % context)
+					if is_zero_approx(tilt):
+						check(furthest <= wall_face + 0.0001, "The ribbon ends on the player's side of the wall for %s" % context)
 					wall.free()
 				elif airborne and slot == 10:
 					check(nearest > 0.52 and nearest < 0.9 and furthest > 1.35,

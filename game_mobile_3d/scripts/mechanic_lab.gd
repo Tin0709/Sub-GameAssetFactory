@@ -1085,7 +1085,7 @@ func _sample_weapon_wall_boxes() -> void:
 	var hits := get_world_3d().direct_space_state.intersect_shape(_blade_wall_probe, BLADE_WALL_LIMIT)
 	var axes := PackedVector4Array()
 	for hit in hits:
-		axes.append_array(_upright_box_axes(hit))
+		axes.append_array(_unit_box_axes(hit))
 	if axes.is_empty():
 		_clear_weapon_wall_mask()
 		return
@@ -2134,18 +2134,8 @@ func _sample_spark_walls() -> void:
 	var hits := get_world_3d().direct_space_state.intersect_shape(_spark_wall_probe, ContactSparks.MAX_WALL_BOXES)
 	var axes := PackedVector4Array()
 	for hit in hits:
-		if not hit.collider is StaticBody3D:
-			continue
-		var box := _box_blocker(hit)
-		if box.is_empty():
-			continue
-		# Map world points to [-1, 1] on each axis of the actual box.
-		var inverse: Transform3D = box.transform.affine_inverse()
-		var rows := inverse.basis.transposed()
-		var half: Vector3 = box.size * 0.5
-		axes.append(Vector4(rows.x.x, rows.x.y, rows.x.z, inverse.origin.x) / half.x)
-		axes.append(Vector4(rows.y.x, rows.y.y, rows.y.z, inverse.origin.y) / half.y)
-		axes.append(Vector4(rows.z.x, rows.z.y, rows.z.z, inverse.origin.z) / half.z)
+		if hit.collider is StaticBody3D:
+			axes.append_array(_unit_box_axes(hit))
 	_contact_sparks.set_wall_boxes(axes)
 
 func _arrow_spark_cover(impact: Dictionary) -> PackedVector4Array:
@@ -2211,6 +2201,20 @@ func _box_blocker(blocker: Dictionary) -> Dictionary:
 			return {}
 		return {"transform": body.global_transform * body.shape_owner_get_transform(owner), "size": box.size}
 	return {}
+
+func _unit_box_axes(blocker: Dictionary) -> PackedVector4Array:
+	var box := _box_blocker(blocker)
+	if box.is_empty():
+		return PackedVector4Array()
+	# Map world points to [-1, 1] on each axis of the actual box.
+	var inverse: Transform3D = box.transform.affine_inverse()
+	var rows := inverse.basis.transposed()
+	var half: Vector3 = box.size * 0.5
+	return PackedVector4Array([
+		Vector4(rows.x.x, rows.x.y, rows.x.z, inverse.origin.x) / half.x,
+		Vector4(rows.y.x, rows.y.y, rows.y.z, inverse.origin.y) / half.y,
+		Vector4(rows.z.x, rows.z.y, rows.z.z, inverse.origin.z) / half.z,
+	])
 
 func _upright_box_axes(blocker: Dictionary) -> PackedVector4Array:
 	var sample := _box_blocker(blocker)

@@ -17,14 +17,11 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 offset = spark_world - emitter_world;
 	for (int index = 0; index < wall_box_count; index++) {
 		vec4 x = wall_box_axes[3 * index];
 		vec4 y = wall_box_axes[3 * index + 1];
 		vec4 z = wall_box_axes[3 * index + 2];
-		vec3 start = vec3(dot(emitter_world, x.xyz) + x.w, dot(emitter_world, y.xyz) + y.w, dot(emitter_world, z.xyz) + z.w);
-		vec3 path = vec3(dot(offset, x.xyz), dot(offset, y.xyz), dot(offset, z.xyz));
-		if (lab_box_occludes_segment(start, path, vec3(1.0))) {
+		if (lab_unit_box_occludes(emitter_world, spark_world, x, y, z)) {
 			discard;
 		}
 	}
