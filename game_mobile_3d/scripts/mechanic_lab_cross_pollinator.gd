@@ -4,6 +4,7 @@ extends Node3D
 signal ammo_changed(amount: int)
 signal bolt_impact(hit: Dictionary, direction: Vector3, serial: int)
 signal target_impact_presented(hit: Dictionary, direction: Vector3, serial: int)
+signal impact_presented(hit: Dictionary)
 signal shot_fired(origin: Vector3)
 signal bolt_launched(bolt: Node3D, charged: bool)
 signal bolt_ended(bolt: Node3D)
@@ -298,7 +299,7 @@ func reset() -> void:
 		_remove_bolt(bolt.node)
 	for impact in _pending_impacts:
 		if is_instance_valid(impact.get("node")):
-			_remove_bolt(impact.node, false)
+			_remove_bolt(impact.node)
 	_bolts.clear()
 	_trails.clear()
 	_pending_launches.clear()
@@ -359,7 +360,6 @@ func _physics_process(delta: float) -> void:
 					_mask_flying_nose(node, hit.position, hit.normal)
 				else:
 					hit.defer_feedback = true
-				bolt_ended.emit(node)
 			else:
 				_stop_trail(trail, distance, hit, terrain, impact_step, render_frame)
 				_remove_bolt(node)
@@ -405,6 +405,7 @@ func _queue_impact(hit: Dictionary, direction: Vector3, charged: bool, terrain: 
 		cover = spark_cover.call(hit)
 	var impact := {"hit": hit, "direction": direction, "charged": charged, "terrain": terrain, "tick": tick,
 		"remainder": remainder, "cover": cover}
+	hit.presentation_pending = true
 	_pending_impacts.append(impact)
 	return impact
 
@@ -430,7 +431,7 @@ func _present_impacts(display_time: float, shown_tick: float) -> void:
 		var hit: Dictionary = impact.hit
 		var age := clampf((shown_tick - float(impact.tick)) / Engine.physics_ticks_per_second, 0.0, impact.remainder)
 		if impact.has("node"):
-			_remove_bolt(impact.node, false)
+			_remove_bolt(impact.node)
 			_stop_trail(impact.trail, impact.distance, hit, impact.terrain, age, -1)
 			impact.trail.stop_tick = shown_tick
 			impact.trail.age_at_stop = age
@@ -441,6 +442,7 @@ func _present_impacts(display_time: float, shown_tick: float) -> void:
 				impact.cover, true, shown_tick)
 		if not impact.terrain:
 			target_impact_presented.emit(hit, impact.direction, impact.serial)
+		impact_presented.emit(hit)
 		_pending_impacts.remove_at(index)
 		finished += 1
 	if finished > 0 and impact_sparks != null:
@@ -722,8 +724,7 @@ func _edge_contact_at(space: PhysicsDirectSpaceState3D, start: Vector3, travel: 
 	_edge_contact_query.transform.origin = start + travel * (fraction * 0.5)
 	return space.get_rest_info(_edge_contact_query)
 
-func _remove_bolt(bolt: MeshInstance3D, end_audio := true) -> void:
+func _remove_bolt(bolt: MeshInstance3D) -> void:
 	bolt.hide()
 	bolt.queue_free()
-	if end_audio:
-		bolt_ended.emit(bolt)
+	bolt_ended.emit(bolt)

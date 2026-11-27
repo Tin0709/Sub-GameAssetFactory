@@ -2374,7 +2374,100 @@ func check_local_melee_hit_audio(bus: int, capture: AudioEffectCapture) -> void:
 		lab._set_combat_audio(false)
 		lab.free()
 
+func check_timed_projectile_impact_audio() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	for tick in 14:
+		await physics_frame
+	# Hold only the render callback. Collisions and damage must still run.
+	lab.set_process(false)
+	var wall := StaticBody3D.new()
+	wall.position = Vector3(0.0, 1.2, 2.8)
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.6, 2.4, 0.12)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	lab.add_child(wall)
+	var pack := lab.get_node("Zombies")
+	var spawned: bool = pack.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, false)
+	check(spawned, "The projectile audio fixture spawns its target")
+	if not spawned:
+		lab.free()
+		return
+	var target := pack.get_child(0) as CharacterBody3D
+	target.set_physics_process(false)
+	target.position = Vector3(3.0, 0.0, 0.0)
+	var audio = lab._combat_audio
+	for is_bow in [false, true]:
+		for fixture: String in ["target", "wall", "muzzle", "mute"]:
+			lab._select_weapon(lab.Weapon.BOW if is_bow else lab.Weapon.CROSS_POLLINATOR)
+			lab._set_combat_audio(true)
+			audio.reset()
+			target.set("health", 100)
+			var hits: Array[Dictionary] = []
+			var ended: Array[Node3D] = []
+			var weapon = lab._bow if is_bow else lab._crossbow
+			var record_hit := func(hit: Dictionary, _direction: Vector3, _serial: int): hits.append(hit)
+			var record_end := func(bolt: Node3D): ended.append(bolt)
+			weapon.bolt_impact.connect(record_hit)
+			weapon.bolt_ended.connect(record_end)
+			for tick in 3:
+				await physics_frame
+			var hits_target := fixture == "target"
+			var blocked_at_launch := fixture == "muzzle"
+			var cue: StringName = (&"bow_hit_target" if hits_target else &"bow_hit_stone") if is_bow else &"crossbow_hit"
+			audio._next_choice[cue] = 0
+			var clearance := Vector3(0.0, 1.1, 2.4 if blocked_at_launch else 0.0)
+			var origin := clearance + Vector3.BACK * 0.6 if blocked_at_launch else clearance
+			var direction := Vector3.RIGHT if hits_target else Vector3.BACK
+			var sample_time: float = lab.player.effects.clock
+			var fired: bool = weapon.fire_arrow(origin, direction, 1500, clearance, true, sample_time) if is_bow \
+				else weapon.fire(origin, direction, 1500, clearance, sample_time)
+			for tick in 18:
+				if not hits.is_empty():
+					break
+				await physics_frame
+			var label := "%s %s" % [weapon.name, fixture]
+			var expected: Node3D = target if hits_target else wall
+			check(fired and hits.size() == 1 and hits[0].collider == expected
+				and weapon._pending_impacts.size() == 1, "The %s impact is simulated before it is shown" % label)
+			if hits_target:
+				check(target.get("health") < 100, "The %s impact already applies damage" % label)
+			var before: int = audio._next_choice.get(cue, 0)
+			check(before == 0 and ended.is_empty() and audio._reaction_hurts.points.is_empty(),
+				"The %s impact cue, reaction and flight end await presentation" % label)
+			if fixture == "wall":
+				lab._select_weapon(lab.Weapon.SABRE)
+			elif fixture == "mute":
+				lab._set_combat_audio(false)
+				lab._set_combat_audio(true)
+			# Let the interpolation clock cross the contact before presenting it.
+			await physics_frame
+			weapon.present_projectiles(INF)
+			var expected_choice := int(fixture != "mute")
+			var after: int = audio._next_choice.get(cue, 0)
+			weapon.present_projectiles(INF)
+			check(after == expected_choice and audio._next_choice.get(cue, 0) == after
+				and ended.size() == int(not blocked_at_launch)
+				and audio._reaction_hurts.points.size() == int(hits_target)
+				and weapon._pending_impacts.is_empty(),
+				"The %s presentation submits each live cue once and ends the flight" % label)
+			print("TIMED_PROJECTILE_AUDIO ", label, " before=", before, " shown=", after,
+				" reactions=", audio._reaction_hurts.points.size(), " flight_ends=", ended.size())
+			weapon.bolt_impact.disconnect(record_hit)
+			weapon.bolt_ended.disconnect(record_end)
+			weapon.reset()
+	lab.free()
+	await create_timer(0.14).timeout
+
 func run() -> void:
+	if "--timed-projectile-impact" in OS.get_cmdline_user_args():
+		await check_timed_projectile_impact_audio()
+		print("TIMED_PROJECTILE_AUDIO_TEST failures=", failures)
+		quit(int(not failures.is_empty()))
+		return
 	if "--local-melee-hits" in OS.get_cmdline_user_args():
 		AudioServer.add_bus()
 		var index := AudioServer.bus_count - 1
@@ -2502,6 +2595,7 @@ func run() -> void:
 	await create_timer(0.08).timeout
 	await check_bow_fire_during_crossbow_impacts(bus, capture)
 	await check_bow_impact_audio(bus, capture)
+	await check_timed_projectile_impact_audio()
 	await check_local_melee_hit_audio(bus, capture)
 	await check_equipped_weapon_previews(bus, capture)
 	await check_local_hurt(bus, capture)

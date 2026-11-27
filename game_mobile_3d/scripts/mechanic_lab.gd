@@ -255,6 +255,7 @@ var _tool_slam_duration_scale := 1.0
 var _tool_slam_opacity := 1.0
 var _pending_tool_ground_cues: Array[Dictionary] = []
 var _projectile_contact: Dictionary = {}
+var _projectile_audio_generation := 0
 var _tool_touchdown: Dictionary = {}
 var _floor_tiles: Dictionary[String, Texture2DArray] = {}
 var _slam_swing_frame := -1
@@ -558,7 +559,7 @@ func _ready() -> void:
 		$Zombies.zombie_attack_audio.connect(_combat_audio.zombie_attack)
 		$Zombies.baby_attack_audio.connect(_combat_audio.zombie_attack.bind(true))
 		$Zombies.zombie_swing_audio.connect(_combat_audio.baby_swing)
-		$Zombies.zombie_reaction_audio.connect(_combat_audio.zombie_reaction)
+		$Zombies.zombie_reaction_audio.connect(_on_zombie_reaction_audio)
 		$Zombies.zombie_step_audio.connect(_on_zombie_step)
 		$Zombies.zombie_idle_audio.connect(_combat_audio.queue_zombie_idle)
 		_setup_weapon_selector()
@@ -968,6 +969,7 @@ func _load_crossbow(root: String) -> bool:
 	_crossbow.ammo_changed.connect(_set_crossbow_ammo)
 	_crossbow.shot_fired.connect(_combat_audio.crossbow_fired)
 	_crossbow.bolt_impact.connect(_on_crossbow_impact)
+	_crossbow.impact_presented.connect(_play_projectile_impact_audio)
 	_crossbow.target_impact_presented.connect(_present_projectile_contact.bind(CrossPollinator.SHOT))
 	_crossbow.bolt_launched.connect(func(bolt: Node3D, _charged: bool) -> void:
 		_combat_audio.start_projectile_flight(bolt, &"crossbow_flight"))
@@ -979,7 +981,7 @@ func _load_crossbow(root: String) -> bool:
 	return true
 
 func _on_crossbow_impact(hit: Dictionary, direction: Vector3, serial: int) -> void:
-	_combat_audio.crossbow_impact(hit.position)
+	_queue_projectile_impact_audio(hit)
 	_strike_projectile(hit, direction, serial, CrossPollinator.STRIKE, CrossPollinator.SHOT)
 
 func _load_gauntlets(root: String, basic := false) -> bool:
@@ -1201,6 +1203,7 @@ func _load_bow(root: String) -> bool:
 	_bow.charge_wall_cover = _closest_effect_cover
 	_bow.ammo_changed.connect(_set_bow_ammo)
 	_bow.arrow_impact.connect(_on_bow_impact)
+	_bow.impact_presented.connect(_play_projectile_impact_audio)
 	_bow.target_impact_presented.connect(_present_projectile_contact.bind(Bow.ACTION))
 	$CombatEffects.add_child(_bow)
 	_apply_impact_fx_settings()
@@ -1233,8 +1236,37 @@ func _on_bow_impact(hit: Dictionary, direction: Vector3, serial: int, strike: Di
 	var surface := "target"
 	if hit.collider is StaticBody3D:
 		surface = _floor_surface if hit.collider == $Ground else "stone"
-	_bow.play_impact(hit.position, surface)
+	hit.impact_surface = surface
+	_queue_projectile_impact_audio(hit)
 	_strike_projectile(hit, direction, serial, strike, Bow.ACTION)
+
+func _queue_projectile_impact_audio(hit: Dictionary) -> void:
+	if not _combat_audio.enabled:
+		return
+	hit.audio_generation = _projectile_audio_generation
+	if not hit.get("presentation_pending", false):
+		_play_projectile_impact_audio(hit)
+
+func _play_projectile_impact_audio(hit: Dictionary) -> void:
+	if hit.get("audio_generation", -1) != _projectile_audio_generation:
+		return
+	hit.erase("audio_generation")
+	if hit.has("impact_surface"):
+		_bow.play_impact(hit.position, hit.impact_surface)
+	else:
+		_combat_audio.crossbow_impact(hit.position)
+	var reaction: Array = hit.get("reaction_audio", [])
+	if not reaction.is_empty():
+		_combat_audio.zombie_reaction(hit.position, reaction[0], reaction[1])
+		hit.erase("reaction_audio")
+
+func _on_zombie_reaction_audio(point: Vector3, lethal: bool, baby: bool) -> void:
+	if not _combat_audio.enabled:
+		return
+	if _projectile_contact.is_empty():
+		_combat_audio.zombie_reaction(point, lethal, baby)
+	else:
+		_projectile_contact.reaction_audio = [lethal, baby]
 
 func _strike_projectile(hit: Dictionary, direction: Vector3, serial: int, strike: Dictionary, clip: String) -> void:
 	# The damage signals are synchronous. Keep their display sample with
@@ -1412,7 +1444,6 @@ func _update_time_label() -> void:
 func _process(delta: float) -> void:
 	_flush_player_damage()
 	if _combat_audio != null:
-		_combat_audio.flush_zombie_combat_cues()
 		_combat_audio.flush_zombie_steps()
 		_combat_audio.flush_zombie_idle()
 	if _crowd_spawns_left > 0:
@@ -1431,6 +1462,8 @@ func _process(delta: float) -> void:
 		_bow.present_projectiles(display_time)
 		var charge_age: float = player.bow_charge_cue_age(display_time) if _bow_mount.is_visible_in_tree() else -1.0
 		_bow.present_charge_cue(charge_age, presenter.display_meshes[_bow_display_mesh_index], focus)
+	if _combat_audio != null:
+		_combat_audio.flush_zombie_combat_cues()
 	if _blade_blocker_count > 0:
 		_set_weapon_wall_parameter(&"actor_xz", Vector2(focus.x, focus.z))
 	camera.position = CAMERA_OFFSET + Vector3(focus.x, 0.0, focus.z)
@@ -1733,6 +1766,7 @@ func _set_combat_audio(enabled: bool) -> void:
 			_combat_audio.register_tool_hit_fallback(tool, MELEE_HIT_FALLBACKS[tool])
 	elif not enabled:
 		_cancel_slam_audio()
+		_projectile_audio_generation += 1
 	if player.reference_audio != null:
 		player.reference_audio.enabled = enabled
 	if _movement_audio != null:
