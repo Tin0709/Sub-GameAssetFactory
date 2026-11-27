@@ -142,12 +142,13 @@ void fragment() {
 #endif
 	// WorldMap uses an orthographic camera. Centre the opening on the actor
 	// even while the camera holds its elevation during a jump.
-	float distance_to_player = 0.80;
+	float distance_to_player = 1.10;
 	if (reveal_player && VERTEX.z - player_view.z > 0.01) {
 		vec2 extent = abs(VERTEX.xy - player_view.xy) / vec2(0.70, 1.16);
 		distance_to_player = length(max(extent - 0.48, vec2(0.0)));
 	}
 	vec3 albedo = crown_detail ? crown_color(COLOR.rgb) : COLOR.rgb;
+	float leaf_cutoff = 0.3333;
 	vec2 atlas_uv = UV;
 	if (use_source_atlas) {
 		// Compressed boundary UVs can select a texel in the adjacent atlas half.
@@ -181,8 +182,13 @@ void fragment() {
 			float weight = spruce_leaf_filter * smoothstep(0.48, 1.16, footprint);
 			if (weight > 0.0) {
 				vec4 filtered = textureGrad(spruce_leaf_mips, leaf_uv, dx, dy);
-				// Retain more of the original holes as the crown gets smaller.
 				float alpha_weight = weight * mix(0.70, 0.46, smoothstep(1.15, 2.0, footprint));
+				// Prefer the averaged leaf coverage where multiple texels fall in a pixel.
+				// A higher cutoff keeps small crowns porous and the actor opening keeps its old mask.
+				float outside_opening = smoothstep(0.80, 1.10, distance_to_player);
+				float minified_edge = smoothstep(0.75, 1.70, footprint) * outside_opening;
+				alpha_weight = mix(alpha_weight, 0.83 * spruce_leaf_filter, minified_edge);
+				leaf_cutoff += 0.13 * weight * smoothstep(1.0, 2.0, footprint) * outside_opening;
 				float rgb_weight = 0.65 * weight;
 				if (spruce_leaf_minification > 0.0 && distance_to_player >= 0.80) {
 					rgb_weight = mix(rgb_weight, smoothstep(0.41, 1.12, footprint), spruce_leaf_minification);
@@ -191,7 +197,7 @@ void fragment() {
 				texel.a = mix(texel.a, filtered.a, alpha_weight);
 			}
 		}
-		if (texel.a < 0.3333) {
+		if (texel.a < leaf_cutoff) {
 #ifdef GAF_GROVE_REVEAL_COVERAGE
 			// Never fill gaps inside the existing player opening.
 			if (!spruce_gap_coverage || spruce_gap_coverage_weight <= 0.0
