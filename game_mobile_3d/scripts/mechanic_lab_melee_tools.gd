@@ -155,6 +155,12 @@ const GROUND_SLASH_POWER := [
 	Vector3(1.0, 1.0, 4.0),
 	Vector3(1.0, 1.0, 15.0),
 ]
+# The notify exports use AnimNS_SpinSlash for Cleaver 3 and Shovel 1–2.
+const GROUND_SPIN_SLASHES := [
+	[false, false, true],
+	[false, false, false],
+	[true, true, false],
+]
 enum GroundEffect { SHOCKWAVE, DEBRIS, DUST, SHAKE }
 # Times use the same clip clock as WINDOWS. Offsets are expressed in metres
 # relative to the actor's lateral and forward axes.
@@ -332,7 +338,7 @@ static func combat_profile(root: String, tool: int) -> Dictionary:
 			window.trail_window = [slash.x, slash.y]
 			var power: float = GROUND_SLASH_POWER[tool][i]
 			window.trail_style = {"tint": GROUND_SLASH_TINTS[tool], "lifetime": slash.z,
-				"opacity_scale": _slash_opacity_scale(power)}
+				"opacity_scale": _slash_opacity_scale(power), "tool_spin_head": GROUND_SPIN_SLASHES[tool][i]}
 		else:
 			window.trail_window = AXE_SWEEP_WINDOWS[i]
 		if GROUND_EFFECTS.has(tool) and GROUND_EFFECTS[tool].has(i):

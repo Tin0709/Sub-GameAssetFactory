@@ -206,6 +206,11 @@ func check_tool_slash_cues(lab, selector: OptionButton) -> void:
 		lab.Weapon.PICKAXE: Vector3(1.0, 0.0, 0.316387),
 		lab.Weapon.SHOVEL: Vector3(0.664293, 1.0, 0.129164),
 	}
+	var source_spin_links := {
+		lab.Weapon.CLEAVER: [false, false, true],
+		lab.Weapon.PICKAXE: [false, false, false],
+		lab.Weapon.SHOVEL: [true, true, false],
+	}
 	for slot: int in cues:
 		lab.reset_player()
 		for i in 12:
@@ -214,6 +219,7 @@ func check_tool_slash_cues(lab, selector: OptionButton) -> void:
 		selector.item_selected.emit(slot)
 		var actor = lab.player
 		var effects = actor.effects
+		var material := effects.ribbon.material_override as ShaderMaterial
 		var weapon := selector.get_item_text(slot)
 		var recorded: Array[float] = []
 		var strengths: Array[float] = []
@@ -230,6 +236,9 @@ func check_tool_slash_cues(lab, selector: OptionButton) -> void:
 			recorded.append(cue)
 			check(absf(cue - float(cues[slot][index])) < 0.00001,
 				"%s combo %d emits at the source slash cue (%.6f)" % [weapon, index + 1, cue])
+			check((material.get_shader_parameter(&"tool_spin_head") == true) == source_spin_links[slot][index]
+				and material.get_shader_parameter(&"sabre_spin_head") != true,
+				"%s combo %d selects the spinning profile only for a source spin slash" % [weapon, index + 1])
 			# Read the mesh submitted to the ribbon shader. Divide out the
 			# known linear age decay and global Lab intensity.
 			effects.present()
