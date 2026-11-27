@@ -311,9 +311,11 @@ void fragment() {
 	ROUGHNESS = 0.95;
 	SPECULAR = native_specular;
 #ifdef GAF_SHARED_MIST
-	vec4 mist = gaf_surface_mist(SCREEN_UV, -VERTEX.z, INV_VIEW_MATRIX[3].xyz, -INV_VIEW_MATRIX[2].xyz,
-		vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]));
-	FOG = vec4(mist.rgb, mist.a * grove_mist_strength);
+	if (grove_mist_strength > 0.0) {
+		vec4 mist = gaf_surface_mist(SCREEN_UV, -VERTEX.z, INV_VIEW_MATRIX[3].xyz, -INV_VIEW_MATRIX[2].xyz,
+			vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]));
+		FOG = vec4(mist.rgb, mist.a * grove_mist_strength);
+	}
 #endif
 #ifdef GAF_WORLD_DIRECT_CLOUD
 	cloud_transmission = world_cloud_shade(grove_world);

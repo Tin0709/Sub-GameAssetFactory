@@ -5,6 +5,7 @@ const CuePass := preload("res://materials/world_map_canopy_player_cue.gdshader")
 
 var meshes: Array[MeshInstance3D] = []
 var weight := 0.0
+var tree_stencil_enabled := false
 var opacity_weight := 0.0
 var day_tone_weight := 0.0
 var clarity_weight := 0.0
@@ -27,7 +28,12 @@ func available(level: Node) -> bool:
 
 func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity_scale: float) -> void:
 	var target := 0.0
-	if available(level) and level.showcase.forest_active() and not level.player.is_dead \
+	# Keep the tree writer bound while the cue is configured, even when its Noon weight is zero.
+	var configured: bool = strength > 0.0 and available(level) and level.showcase.forest_active()
+	if configured != tree_stencil_enabled:
+		tree_stencil_enabled = configured
+		level.look.refresh_grove_lighting()
+	if configured and not level.player.is_dead \
 			and level.player.is_visible_in_tree() and (level.grove.visible or level.grove.spruce_visible()):
 		var noon_distance: float = absf(level.showcase.hour - 12.0)
 		target = strength * smoothstep(0.0, 0.5, noon_distance)
@@ -54,11 +60,8 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 	if target == weight and tone == day_tone_weight and clarity_target == clarity_weight and opacity == opacity_weight:
 		return
 	if target != weight:
-		var stencil_changed := (target > 0.0) != (weight > 0.0)
 		weight = target
 		level.grove.set_player_cue_weight(target)
-		if stencil_changed:
-			level.look.refresh_grove_lighting()
 		for proxy in meshes:
 			proxy.visible = target > 0.0
 	if opacity != opacity_weight:

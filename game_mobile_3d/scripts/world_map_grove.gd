@@ -705,7 +705,7 @@ func _apply_lighting(material: ShaderMaterial, shader: Shader, field: Texture2D,
 			material.set_shader_parameter("bark_irradiance_tint", _bark_irradiance_tint)
 			material.set_shader_parameter("bark_diffuse_return", _bark_diffuse_return)
 			material.set_shader_parameter("twilight_leaf_lamp_shoulder", _twilight_leaf_lamp_shoulder)
-	if player_cue_weight > 0.0:
+	if material.shader != null:
 		material.set_shader_parameter("player_cue_weight", player_cue_weight)
 	if field != null:
 		material.set_shader_parameter("clouds_enabled", true)
@@ -722,8 +722,7 @@ func visible_shading_materials() -> Array[ShaderMaterial]:
 	return receivers
 
 func mist_receivers(strength: float) -> Array[ShaderMaterial]:
-	if strength <= 0.0:
-		return []
+	# Zero fog strength leaves the receiver program ready for the next hour.
 	if _mist_strength != strength:
 		_mist_strength = strength
 		for material in [_appearance, _canopy_appearance, _spruce_appearance]:
@@ -745,8 +744,6 @@ func publish_cloud_shape(shape: Vector4) -> void:
 
 func set_player_cue_weight(value: float) -> void:
 	player_cue_weight = value
-	if value <= 0.0:
-		return
 	for material: ShaderMaterial in [_appearance, _canopy_appearance, _spruce_appearance]:
 		material.set_shader_parameter("player_cue_weight", value)
 

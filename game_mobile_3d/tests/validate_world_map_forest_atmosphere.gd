@@ -40,7 +40,11 @@ func run():
 	s.set_atmosphere_review("previous");await process_frame;await process_frame
 	check(not w.terrain_light.is_active(),"Previous Night still rejects unadapted Day transport")
 	s.set_atmosphere_review("combined");await process_frame;await process_frame
-	if native:check(s._player_light.is_visible_in_tree() and s._player_light.omni_range==8. and not s._player_light.shadow_enabled,"Native-range warm night light without shadows")
+	if native:
+		check(s._player_light.is_visible_in_tree() and s._player_light.omni_range == 8.,
+			"Native-range warm night light")
+		var terrain_shadow: bool = s._lighting_scale(&"lantern_terrain_shadow") > 0.0 and s._lantern_terrain_shadow_available()
+		check(s._player_light.shadow_enabled == terrain_shadow, "Night light follows the terrain shadow setting")
 	s.set_hour(12.);await process_frame;await process_frame
 	check(w.terrain_light.is_active()==native,"Day restores guarded spatial lighting")
 	if native:check(not s._player_light.is_visible_in_tree(),"Player light off at verified Day")
@@ -81,7 +85,14 @@ func run():
 		check(is_equal_approx(w.grove._mist_strength, legacy), "Zero restores the old phase envelope")
 		s.set_lighting_scale(&"grove_mist_coherence", 1.)
 		s.set_hour(12.)
-		check(not s._mist_materials().has(w.grove._appearance), "Noon keeps the approved tree fog path")
+		await RenderingServer.frame_post_draw
+		var noon_shader: Shader = w.grove._canopy_appearance.shader
+		check(s._mist_materials().has(w.grove._appearance) and w.grove._mist_strength == 0.0,
+			"Noon keeps a neutral fog receiver on trees")
+		s.set_hour(12.01)
+		await RenderingServer.frame_post_draw
+		check(w.grove._mist_strength > 0.0 and w.grove._canopy_appearance.shader == noon_shader,
+			"Leaving Noon changes the canopy uniforms with the same shader")
 		s.set_hour(11.)
 		s.set_grove_mist(false)
 		check(not s._mist_materials().has(w.grove._appearance), "Grove mist master switch still overrides the slider")
