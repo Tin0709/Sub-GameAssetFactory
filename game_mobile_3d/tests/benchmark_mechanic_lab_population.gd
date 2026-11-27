@@ -218,6 +218,7 @@ func run_population() -> void:
 	group._spawn_serial = 0
 	await measure("empty", 60)
 	var baby_count := 0
+	start_phase("spawn")
 	var spawn_started := Time.get_ticks_usec()
 	for i in population:
 		var baby := (i + 1) % 5 == 0
@@ -230,7 +231,8 @@ func run_population() -> void:
 		"adults": population - baby_count, "babies": baby_count,
 		"spawn_dispatch_ms": (Time.get_ticks_usec() - spawn_started) / 1000.0,
 	}))
-	await measure("spawn", 70)
+	await wait_ticks(70)
+	finish_phase()
 	Input.action_press("move_backward")
 	await measure("chase", 120)
 	Input.action_release("move_backward")
@@ -241,9 +243,17 @@ func run_population() -> void:
 		return
 	if not combo_weapon.is_empty():
 		await run_held_combo()
-		for zombie in group.get_children():
+		start_phase("cleanup")
+		var remaining := group.get_children()
+		var release_started := Time.get_ticks_usec()
+		for zombie in remaining:
 			zombie.free()
-		await measure("cleanup", 120)
+		print("POPULATION_RELEASE ", JSON.stringify({
+			"population": population, "cycle": cycle, "released": remaining.size(),
+			"dispatch_ms": (Time.get_ticks_usec() - release_started) / 1000.0,
+		}))
+		await wait_ticks(120)
+		finish_phase()
 		return
 
 	# Inject a simultaneous burst at the Lab's confirmed-contact entry point.
@@ -400,13 +410,16 @@ func sample_physics_start() -> void:
 
 func sample_frame() -> void:
 	var us := Time.get_ticks_usec()
+	# A phase can start partway through a frame. Exclude work done before that
+	# boundary, including synchronous fixture setup or writing a previous trace.
+	var frame_start_us := maxi(last_frame_us, phase_started_us)
 	if not phase.is_empty() and last_frame_us > 0:
-		frame_ms.append((us - last_frame_us) / 1000.0)
+		frame_ms.append((us - frame_start_us) / 1000.0)
 		if ticks_in_frame > 0:
-			physics_window_ms.append((us - first_physics_us) / 1000.0)
+			physics_window_ms.append((us - maxi(first_physics_us, frame_start_us)) / 1000.0)
 			max_physics_ticks_per_frame = maxi(max_physics_ticks_per_frame, ticks_in_frame)
 	if not frame_trace_path.is_empty():
-		record_frame_trace(us)
+		record_frame_trace(us, frame_start_us)
 	last_frame_us = us
 	ticks_in_frame = 0
 	if phase.is_empty():
@@ -433,14 +446,14 @@ func mark_pre_draw() -> void:
 func mark_post_draw() -> void:
 	post_draw_us = Time.get_ticks_usec()
 
-func record_frame_trace(now_us: int) -> void:
-	if not phase.is_empty() and last_frame_us >= phase_started_us:
+func record_frame_trace(now_us: int, frame_start_us: int) -> void:
+	if not phase.is_empty() and last_frame_us > 0:
 		# This interval includes the previous draw, then the current physics steps.
 		# The rendering server measurements elsewhere can describe an earlier frame.
-		var physics_start := first_physics_us if ticks_in_frame > 0 else now_us
-		var draw_measured := last_frame_us <= pre_draw_us and pre_draw_us <= post_draw_us and post_draw_us <= physics_start
+		var physics_start := maxi(first_physics_us, frame_start_us) if ticks_in_frame > 0 else now_us
+		var draw_measured := frame_start_us <= pre_draw_us and pre_draw_us <= post_draw_us and post_draw_us <= physics_start
 		frame_trace_rows.append([cycle, population, phase, Engine.get_physics_frames() - phase_started_tick,
-			now_us - last_frame_us, pre_draw_us - last_frame_us if draw_measured else -1,
+			now_us - frame_start_us, pre_draw_us - frame_start_us if draw_measured else -1,
 			post_draw_us - pre_draw_us if draw_measured else -1,
 			physics_start - post_draw_us if draw_measured else -1, now_us - physics_start, ticks_in_frame,
 			refill_us, refills, contacts_this_frame, deaths_this_frame])
