@@ -101,6 +101,69 @@ func run_case(wall_case: bool) -> void:
 		" landing=", first_landing, " side_gravity=", side_gravity)
 	lab.free()
 
+
+func check_sloped_arena_landing(baby: bool) -> void:
+	var lab := preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	await ticks(10)
+	lab.player.set_physics_process(false)
+	lab.player.position = Vector3(-8.0, 0.0, -8.0)
+	var group := lab.get_node("Zombies")
+	var stage := lab.get_node("Ground") as StaticBody3D
+	var slope := Basis(Vector3.RIGHT, deg_to_rad(12.0 if baby else -12.0))
+	stage.transform = Transform3D(slope, -slope.y * 0.5)
+	if baby:
+		terrain(lab, slope * Vector3(0.0, 0.0, 3.1) + Vector3.UP, Vector3(7.0, 3.0, 0.16), 0.0)
+	await ticks(4)
+	var seed := 3 if baby else 1
+	group._spawn_serial = 6800 + seed
+	var spawned: bool = group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, baby)
+	check(spawned, "The sloped arena spawns its source zombie")
+	if not spawned:
+		lab.free()
+		return
+	var zombie := group.get_child(0) as Zombie
+	zombie.set_physics_process(false)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31048 + seed * 67
+	zombie.global_position = slope * Vector3(rng.randf_range(-0.3, 0.3), 0.01, rng.randf_range(-0.55, 0.05))
+	zombie.rotation.y = rng.randf_range(-PI, PI)
+	zombie.reset_physics_interpolation()
+	await ticks(2)
+	var move_clip: StringName = Zombie.ActionsStuff.MOVE if zombie.animation.has_animation(Zombie.ActionsStuff.MOVE) else zombie._walk_clip
+	zombie.animation.stop()
+	zombie.ragdoll.skeleton.reset_bone_poses()
+	zombie.animation.play(move_clip, 0.0)
+	zombie.animation.advance(0.0)
+	zombie.animation.seek(rng.randf() * zombie.animation.get_animation(move_clip).length, true)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	var direction := Vector3.BACK.rotated(Vector3.UP, rng.randf_range(-0.22, 0.22))
+	zombie.take_hit(100, direction, Vector2.ZERO, 0.0, 800.0, Zombie.DeathStrike.SABRE_FINISHER)
+	zombie.set_physics_process(true)
+	var depth := 0.0
+	var landed := false
+	for frame in 80:
+		await process_frame
+		if not is_instance_valid(zombie):
+			break
+		if not zombie.ragdoll.running or zombie._corpse_age <= 0.05:
+			continue
+		landed = landed or zombie._corpse_landed
+		for part in zombie.ragdoll.bodies.values():
+			var collider := part.get_child(0) as CollisionShape3D
+			var box := collider.shape as BoxShape3D
+			var lowest := collider.global_position.dot(slope.y) \
+				- (collider.global_basis.transposed() * slope.y).abs().dot(box.size * 0.5)
+			depth = maxf(depth, -lowest)
+	check(landed and depth <= 0.12, "Sabre avoids deep penetration into the sloped arena (baby: %s)" % baby)
+	print("LAB_SLOPED_ARENA baby=", baby, " landed=", landed, " overlap_m=", depth)
+	lab.free()
+	await ticks(2)
+
+
 func check_wall_handoff(repositioned: bool = false, overlaps_floor: bool = false) -> void:
 	var lab = reference_lab()
 	root.add_child(lab)
@@ -862,6 +925,8 @@ func run() -> void:
 	await check_wall_entry_rays()
 	await run_case(true)
 	await run_case(false)
+	await check_sloped_arena_landing(false)
+	await check_sloped_arena_landing(true)
 	await check_wall_handoff()
 	await check_wall_handoff(true)
 	await check_wall_handoff(false, true)

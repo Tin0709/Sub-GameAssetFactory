@@ -1052,57 +1052,63 @@ func _limit_floor_anchor_stretch(lifts: Dictionary[PhysicalBone3D, float], depth
 			else:
 				lifts[parent] = parent_lift + extra_lift
 
-func _preempt_floor_penetration(floor_half: Vector3, floor_inverse: Transform3D, floor_y: float) -> void:
-	# During the Sabre roll, a rotating box can dig in again before the next
-	# contact solve. Predict its lowest corner and oppose only the closing speed.
+func _preempt_floor_penetration(floor_half: Vector3, floor_inverse: Transform3D, floor_height: float,
+		normal := Vector3.UP, passes := 1) -> void:
+	# A rotating box can dig in before the next contact solve. Oppose only
+	# the closing speed at the corner predicted to cross the floor plane.
 	for part in _physical_parts:
 		var body := part.body
 		var state := PhysicsServer3D.body_get_direct_state(part.rid)
 		if state == null or state.sleeping:
 			continue
-		var half := part.half_size
-		var radius := part.radius
 		var pose := state.transform
-		if pose.origin.y + radius < floor_y:
+		if pose.origin.dot(normal) + part.radius < floor_height:
 			continue
 		var dt := state.step
-		var angular := state.angular_velocity.limit_length(body.get("maximum_angular_speed"))
-		var angle := angular.length() * dt
-		var rotation := Basis(angular.normalized(), angle) if angle > 0.00001 else Basis.IDENTITY
-		var linear := state.linear_velocity.limit_length(body.get("maximum_linear_speed"))
-		var vertical := linear.y * maxf(0.0, 1.0 - dt * state.total_linear_damp) + state.total_gravity.y * dt
 		var centre := pose.origin + state.center_of_mass
-		var rotated := rotation * pose.basis
-		var predicted_centre := centre + Vector3(linear.x, vertical, linear.z) * dt
-		var centre_in_floor := floor_inverse * predicted_centre
-		if absf(centre_in_floor.x) + radius >= floor_half.x or absf(centre_in_floor.z) + radius >= floor_half.z:
-			continue
-		var corner := half * Vector3(-signf(rotated.x.y), -signf(rotated.y.y), -signf(rotated.z.y))
-		var offset := pose.basis * corner
-		var lever := offset - state.center_of_mass
-		var predicted_y := predicted_centre.y + (rotation * lever).y
-		var current_y := centre.y + lever.y
-		var overrun := minf(current_y, floor_y) - predicted_y - FLOOR_PREDICTION_SLOP
-		var point_velocity := linear + angular.cross(lever)
-		var closing := -point_velocity.y
-		if overrun <= 0.0 or closing < FLOOR_PREDICTION_MIN_CLOSING_SPEED:
-			continue
-		var moment := lever.cross(Vector3.UP)
-		var inverse_mass := state.inverse_mass + moment.dot(state.inverse_inertia_tensor * moment)
-		if inverse_mass <= 0.0:
-			continue
-		var normal_impulse := minf(overrun / dt, closing) / inverse_mass
-		var impulse := Vector3.UP * normal_impulse
-		var tangent := Vector3(point_velocity.x, 0.0, point_velocity.z)
-		var tangent_speed := tangent.length()
-		if tangent_speed > 0.001:
-			# Bound the extra traction so the existing floor solver carries most of the slide.
-			var unit := tangent / tangent_speed
-			var tangent_moment := lever.cross(unit)
-			var tangent_inverse_mass := state.inverse_mass + tangent_moment.dot(state.inverse_inertia_tensor * tangent_moment)
-			if tangent_inverse_mass > 0.0:
-				impulse -= unit * minf(tangent_speed / tangent_inverse_mass, normal_impulse * FLOOR_PREDICTION_FRICTION)
-		state.apply_impulse(impulse, lever + state.center_of_mass)
+		var angular_limit: float = body.get("maximum_angular_speed")
+		var linear_limit: float = body.get("maximum_linear_speed")
+		for _pass_index in passes:
+			var linear := state.linear_velocity.limit_length(linear_limit)
+			var normal_speed := linear.dot(normal)
+			var fall_speed := normal_speed * maxf(0.0, 1.0 - dt * state.total_linear_damp) + state.total_gravity.dot(normal) * dt
+			if centre.dot(normal) + fall_speed * dt - part.radius - state.center_of_mass.length() >= floor_height:
+				break
+			var angular := state.angular_velocity.limit_length(angular_limit)
+			var angle := angular.length() * dt
+			var rotation := Basis(angular.normalized(), angle) if angle > 0.00001 else Basis.IDENTITY
+			var rotated := rotation * pose.basis
+			var predicted_centre := centre + (linear.slide(normal) + normal * fall_speed) * dt
+			var centre_in_floor := floor_inverse * predicted_centre
+			if absf(centre_in_floor.x) + part.radius >= floor_half.x or absf(centre_in_floor.z) + part.radius >= floor_half.z:
+				break
+			var down := -(rotated.transposed() * normal)
+			var corner := part.half_size * down.sign()
+			var offset := pose.basis * corner
+			var lever := offset - state.center_of_mass
+			var predicted_y := predicted_centre.dot(normal) + (rotation * lever).dot(normal)
+			var current_y := centre.dot(normal) + lever.dot(normal)
+			var overrun := minf(current_y, floor_height) - predicted_y - FLOOR_PREDICTION_SLOP
+			var point_velocity := linear + angular.cross(lever)
+			var closing := -point_velocity.dot(normal)
+			if overrun <= 0.0 or closing < FLOOR_PREDICTION_MIN_CLOSING_SPEED:
+				break
+			var moment := lever.cross(normal)
+			var inverse_mass := state.inverse_mass + moment.dot(state.inverse_inertia_tensor * moment)
+			if inverse_mass <= 0.0:
+				break
+			var normal_impulse := minf(overrun / dt, closing) / inverse_mass
+			var impulse := normal * normal_impulse
+			var tangent := point_velocity.slide(normal)
+			var tangent_speed := tangent.length()
+			if tangent_speed > 0.001:
+				# Keep most of the slide resistance with the contact solver.
+				var unit := tangent / tangent_speed
+				var tangent_moment := lever.cross(unit)
+				var tangent_inverse_mass := state.inverse_mass + tangent_moment.dot(state.inverse_inertia_tensor * tangent_moment)
+				if tangent_inverse_mass > 0.0:
+					impulse -= unit * minf(tangent_speed / tangent_inverse_mass, normal_impulse * FLOOR_PREDICTION_FRICTION)
+			state.apply_impulse(impulse, lever + state.center_of_mass)
 
 func contact_motion(require_support := false) -> Dictionary:
 	var contacts := 0

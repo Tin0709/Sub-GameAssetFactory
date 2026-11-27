@@ -1175,11 +1175,19 @@ func _limit_floor_anchor_stretch(lifts: Dictionary[PhysicalBone3D, float], depth
 		_distribute_floor_lift(lifts, depths, shared_lift, slop, reduced_lift, anchor_limit)
 
 func _project_floor_contact() -> void:
+	var floor_pose := _flat_floor.global_transform
+	if not floor_pose.basis.y.is_equal_approx(Vector3.UP):
+		var floor_box := _flat_floor.shape as BoxShape3D
+		var normal := floor_pose.basis.y
+		if floor_box != null and normal.y >= MIN_SUPPORT_NORMAL_Y \
+				and floor_pose.basis.get_scale().is_equal_approx(Vector3.ONE):
+			_project_sloped_floor_contact(floor_pose, floor_box.size * 0.5)
+		return
 	super._project_floor_contact()
 	if not use_tuned_floor_support or not floor_landing_blended:
 		return
 	var floor_body := _flat_floor.get_parent() as StaticBody3D
-	if floor_body == null or not _flat_floor.global_basis.y.is_equal_approx(Vector3.UP):
+	if floor_body == null:
 		return
 	var default_gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
 	# Once the landing blend has finished, carry the added gravity through
@@ -1192,6 +1200,47 @@ func _project_floor_contact() -> void:
 		var added_acceleration := -state.total_gravity.y - default_gravity
 		if added_acceleration > 0.0:
 			PhysicsServer3D.body_apply_central_force(part.rid, Vector3.UP * added_acceleration * part.body.mass)
+
+
+func _project_sloped_floor_contact(floor_pose: Transform3D, floor_half: Vector3) -> void:
+	var floor_inverse := floor_pose.affine_inverse()
+	var normal := floor_pose.basis.y
+	var floor_height := floor_pose.origin.dot(normal) + floor_half.y
+	var depth := 0.0
+	for part in _physical_parts:
+		var state := PhysicsServer3D.body_get_direct_state(part.rid)
+		if state == null:
+			return
+		var pose := floor_inverse * state.transform
+		var bounds := pose * AABB(-part.half_size, part.half_size * 2.0)
+		if bounds.position.x >= -floor_half.x and bounds.end.x <= floor_half.x \
+				and bounds.position.z >= -floor_half.z and bounds.end.z <= floor_half.z \
+				and bounds.end.y >= -floor_half.y:
+			depth = maxf(depth, floor_half.y - bounds.position.y)
+	# Bound the position recovery and leave a contact for the next solve.
+	var recovery_limit := FLOOR_ROLL_SHARED_LIFT
+	if depth > TERRAIN_DEEP_OVERLAP and floor_impact_blend <= 0.0 and not floor_landing_blended:
+		var chest := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
+		# Recover the incoming travel on a hard impact within the same lift allowance.
+		var descent := maxf(-chest.linear_velocity.dot(normal), 0.0) * chest.step
+		recovery_limit = minf(recovery_limit + descent, TERRAIN_DEEP_OVERLAP)
+	var lift := clampf(depth - TERRAIN_RESIDUAL_OVERLAP, 0.0, recovery_limit)
+	if lift > FLOOR_CONTACT_SLOP:
+		# Travel vertically to avoid pushing a grounded limb sideways into a wall.
+		var motion := Vector3.UP * (lift / normal.y)
+		var fraction := 1.0
+		var floor_rid: RID = _flat_floor.get_parent().get_rid()
+		for part in _physical_parts:
+			var state := PhysicsServer3D.body_get_direct_state(part.rid)
+			if _test_projection_motion(part.body, state.transform, motion, floor_rid) \
+					and motion.dot(_projection_hit.get_collision_normal()) < 0.0:
+				fraction = minf(fraction, _projection_hit.get_collision_safe_fraction())
+		for part in _physical_parts:
+			var state := PhysicsServer3D.body_get_direct_state(part.rid)
+			state.transform = state.transform.translated(motion * fraction)
+	# An impulse on one corner can expose the opposite corner during the roll.
+	_preempt_floor_penetration(floor_half, floor_inverse, floor_height, normal, 2)
+
 
 func _resolve_floor_anchor_lifts(lifts: Dictionary[PhysicalBone3D, float], depths: Dictionary[PhysicalBone3D, float],
 		shared_lift: float, slop: float, landing_blended: bool) -> void:
