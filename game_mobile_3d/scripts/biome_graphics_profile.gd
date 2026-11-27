@@ -200,6 +200,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Used when the earlier low-air layer is outside its phase or disabled.
 @export var twilight_ground_haze: GroundHazeProfile
 @export_range(0., 1., .01) var twilight_ground_haze_strength := 0.
+## Normalized-hour transition where a level imported ground plane meets the lower exterior.
+@export var exterior_mist_edge_by_hour: Curve
 
 @export_group("Color grading")
 @export var tonemap := Environment.TONE_MAPPER_FILMIC

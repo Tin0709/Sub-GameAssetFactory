@@ -10,6 +10,11 @@ render_mode diffuse_lambert, specular_disabled;
 #ifdef GAF_PORTABLE_FOOTHILLS
 uniform sampler2D portable_stone : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec4 portable_stone_tint : source_color = vec4(1.0);
+#ifdef GAF_PORTABLE_MIST_EDGE
+uniform vec4 portable_mist_edge_xz;
+uniform float portable_mist_edge_height;
+uniform float portable_mist_edge_weight = 0.0;
+#endif
 #else
 uniform sampler2DArray source_terrain_tiles : source_color, filter_linear_mipmap, repeat_enable;
 #endif
@@ -37,7 +42,18 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 #ifdef GAF_SHARED_MIST
-	FOG = gaf_surface_mist(SCREEN_UV, -VERTEX.z, INV_VIEW_MATRIX[3].xyz, -INV_VIEW_MATRIX[2].xyz,
+	float mist_depth = -VERTEX.z;
+#ifdef GAF_PORTABLE_MIST_EDGE
+	if (portable_mist_edge_weight > 0.0) {
+		// Meet the level imported surface at the join, then return to the real depth of the skirt.
+		vec2 edge = clamp(foothill_world.xz, portable_mist_edge_xz.xy, portable_mist_edge_xz.zw);
+		float blend = 1.0 - smoothstep(2.5, 15.0, length(foothill_world.xz - edge));
+		float drop = clamp(portable_mist_edge_height - foothill_world.y, 0.0, 8.0);
+		float ray_rise = max(INV_VIEW_MATRIX[2].y, 0.38);
+		mist_depth = max(0.01, mist_depth - blend * portable_mist_edge_weight * drop / ray_rise);
+	}
+#endif
+	FOG = gaf_surface_mist(SCREEN_UV, mist_depth, INV_VIEW_MATRIX[3].xyz, -INV_VIEW_MATRIX[2].xyz,
 		vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]));
 #endif
 }

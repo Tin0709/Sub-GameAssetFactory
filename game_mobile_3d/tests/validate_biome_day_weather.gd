@@ -195,6 +195,7 @@ func verify() -> void:
 	verify_portable_sun_course(world, light, env)
 	verify_portable_day_shadows(world, profile, light, env)
 	verify_portable_twilight_haze(world)
+	verify_perimeter_mist(world)
 	world.showcase.set_hour(7.)
 	var morning := light.light_color
 	var morning_fog := env.fog_light_color
@@ -515,6 +516,22 @@ func verify_portable_twilight_haze(world: Node) -> void:
 		"The restored amount reaches the mist renderer")
 	DirAccess.remove_absolute(file)
 	world.showcase.reset_lighting_mix()
+
+
+func verify_perimeter_mist(world: Node) -> void:
+	var exterior: Node = world.biome_controller._exterior_ground
+	check(is_instance_valid(exterior), "The imported Meadow has exterior terrain")
+	if not is_instance_valid(exterior):
+		return
+	var material: ShaderMaterial = exterior.material
+	var plane: Variant = material.get_shader_parameter("portable_mist_edge_height")
+	check(plane is float and is_equal_approx(plane, world.look.path_map_image.get_pixel(0, 0).g),
+		"The flat perimeter supplies its own ground height to the exterior mist")
+	for hour: float in [7., 12., 16.5, 19.5, 22.]:
+		world.showcase.set_hour(hour)
+		var weight: Variant = material.get_shader_parameter("portable_mist_edge_weight")
+		check(weight is float and is_equal_approx(weight, 1. if hour == 19.5 else 0.),
+			"Meadow exterior mist transition samples its biome phase at %s" % hour)
 
 
 func finish(world: Node = null) -> void:

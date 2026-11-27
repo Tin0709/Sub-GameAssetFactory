@@ -587,6 +587,7 @@ func refresh() -> void:
 	if is_instance_valid(_exterior_ground):
 		_exterior_ground.visible = (quality != Quality.ESSENTIAL and _world.look.stage == 2
 			and _world.view_mode == "gameplay")
+		_exterior_ground.set_mist_edge_weight(DayNight.sample_curve(_profile.exterior_mist_edge_by_hour, hour / 24., 0.))
 	if _world.look.stage != 2:
 		_world.showcase.sync_cliff_vista(false)
 		_update_local_diffuse()

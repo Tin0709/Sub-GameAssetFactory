@@ -8,6 +8,8 @@ const PORTABLE_MATERIAL_KEY := "exterior-ground:portable-stone"
 const SHADER := preload("res://materials/world_map_exterior_ground.gdshader")
 
 var material: ShaderMaterial
+var _mist_edge_available := false
+var _mist_edge_weight := 0.
 
 func build(world: Node3D, reach: int) -> bool:
 	var bounds: Dictionary = world.runtime.border
@@ -100,11 +102,21 @@ func build_portable(world: Node3D, reach: int) -> bool:
 			var fall := 3. * smoothstep(0., 28., outside)
 			heights[Vector2i(x, z)] = floor_y + mini(0, roundi(relief - fall))
 	var shader := Shader.new()
-	shader.code = SHADER.code.replace("shader_type spatial;", "shader_type spatial;\n#define GAF_PORTABLE_FOOTHILLS")
+	var defines := "shader_type spatial;\n#define GAF_PORTABLE_FOOTHILLS"
+	var edge_height := _flat_ground_perimeter_height(world.look.path_map_image)
+	_mist_edge_available = is_finite(edge_height)
+	if _mist_edge_available:
+		defines += "\n#define GAF_PORTABLE_MIST_EDGE"
+	shader.code = SHADER.code.replace("shader_type spatial;", defines)
 	material = ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("portable_stone", stone.albedo_texture)
 	material.set_shader_parameter("portable_stone_tint", stone.albedo_color)
+	if _mist_edge_available:
+		var edge_min: Vector2 = world.look.path_map_origin + Vector2.ONE * .5
+		var edge_max: Vector2 = world.look.path_map_origin + world.look.path_map_size - Vector2.ONE * .5
+		material.set_shader_parameter("portable_mist_edge_xz", Vector4(edge_min.x, edge_min.y, edge_max.x, edge_max.y))
+		material.set_shader_parameter("portable_mist_edge_height", edge_height)
 	material.set_shader_parameter("cloud_field", world.look.cloud_texture)
 	material.set_shader_parameter("cloud_shape", world.look._cloud_shape)
 	material.set_shader_parameter("clouds_enabled", true)
@@ -128,6 +140,34 @@ func build_portable(world: Node3D, reach: int) -> bool:
 	_finish_strip(strip, &"Foothills")
 	world.look.materials[PORTABLE_MATERIAL_KEY] = material
 	return true
+
+func set_mist_edge_weight(value: float) -> void:
+	if not _mist_edge_available:
+		return
+	var weight := clampf(value, 0., 1.)
+	if is_equal_approx(weight, _mist_edge_weight):
+		return
+	_mist_edge_weight = weight
+	material.set_shader_parameter("portable_mist_edge_weight", weight)
+
+func _flat_ground_perimeter_height(field: Image) -> float:
+	if field == null or field.get_width() < 2 or field.get_height() < 2:
+		return INF
+	var size := field.get_size()
+	var height := field.get_pixel(0, 0).g
+	# A shared plane is valid on closed grass/soil borders. Cliff and sparse edges use real depth.
+	for x in size.x:
+		for z: int in [0, size.y - 1]:
+			if not _matches_edge_plane(field.get_pixel(x, z), height):
+				return INF
+	for z in range(1, size.y - 1):
+		for x: int in [0, size.x - 1]:
+			if not _matches_edge_plane(field.get_pixel(x, z), height):
+				return INF
+	return height
+
+func _matches_edge_plane(sample: Color, height: float) -> bool:
+	return sample.a > .5 and sample.b > .5 and is_equal_approx(sample.g, height)
 
 func _merge_top(heights: Dictionary, merged: Dictionary, cell: Vector2i, height: int, end_z: int) -> Vector2i:
 	var span := Vector2i.ONE

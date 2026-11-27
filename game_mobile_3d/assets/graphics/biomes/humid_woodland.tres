@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=23 format=3]
+[gd_resource type="Resource" load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -19,6 +19,10 @@ evening_hours = Vector4(18.75, 19.5, 20, 21.15)
 [sub_resource type="Curve" id="WoodlandKey"]
 _data = [Vector2(0, 0.78), 0.0, 0.0, 0, 0, Vector2(0.29166666, 0.92), 0.0, 0.0, 0, 0, Vector2(0.5, 1), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.95), 0.0, 0.0, 0, 0, Vector2(1, 0.78), 0.0, 0.0, 0, 0]
 point_count = 5
+
+[sub_resource type="Curve" id="LevelExteriorMistEdge"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(0.8125, 1), 0.0, 0.0, 0, 0, Vector2(0.84375, 1), 0.0, 0.0, 0, 0, Vector2(0.88125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 6
 
 [sub_resource type="Curve" id="WoodlandFog"]
 max_value = 1.5
@@ -129,6 +133,7 @@ local_mist_strength = 0.58
 additional_mist_by_hour = SubResource("SecondaryMistHours")
 twilight_ground_haze = SubResource("WoodlandTwilightHaze")
 twilight_ground_haze_strength = 1.0
+exterior_mist_edge_by_hour = SubResource("LevelExteriorMistEdge")
 exposure = 0.96
 saturation = 0.95
 contrast = 1.06
