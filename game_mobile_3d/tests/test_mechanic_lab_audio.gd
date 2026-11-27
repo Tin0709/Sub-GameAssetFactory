@@ -809,10 +809,10 @@ func check_sabre_crowd_audio(bus: int, capture: AudioEffectCapture) -> void:
 		and deaths.size() == 4 and group.get_children().map(func(zombie): return zombie.health)
 			== [60, 0, 0, 0, 60, 60, 0],
 		"A real Sabre dive applies all seven hits on the same physics frame")
+	await process_frame
+	await process_frame
 	check(audio._next_choice.get(&"hit", 0) == (hit_choice + 1) % 5,
-		"A crowd dive still plays one weapon hit")
-	await process_frame
-	await process_frame
+		"A crowd dive presents one weapon hit after its contact")
 	var listener := lab.player.get_node("CombatAudioListener") as AudioListener3D
 	var ear := listener.global_position
 	deaths.sort_custom(func(a: Vector3, b: Vector3): return a.distance_squared_to(ear) < b.distance_squared_to(ear))
@@ -2334,25 +2334,34 @@ func check_local_melee_hit_audio(bus: int, capture: AudioEffectCapture) -> void:
 		pack.sabre_contact.connect(func(point: Vector3, _direction, _clip, index: int, serial: int, _lethal):
 			if not strikes.has(serial):
 				capture.clear_buffer()
-				strikes[serial] = {"index": index, "count": 0, "voices": 0, "stream": null}
-			var row: Dictionary = strikes[serial]
-			row.count += 1
-			var tick := Engine.get_physics_frames()
-			var started := 0
-			for i in audio._voices.size():
-				if audio._voice_groups[i] == bank and audio._started_frames[i] == tick:
-					var voice := audio._voices[i] as AudioStreamPlayer3D
-					started += 1
-					row.stream = voice.stream
-					if row.count == 1:
-						check(voice.global_position.distance_to(point) < 0.001 and voice.playing,
-							"The hit cue starts at the primary contact in the same tick")
-					voice.bus = AudioServer.get_bus_name(bus)
-			row.voices = maxi(row.voices, started))
+				strikes[serial] = {"index": index, "count": 0, "voices": 0, "stream": null, "point": point}
+			strikes[serial].count += 1)
 		capture.clear_buffer()
+		var last_choice: int = audio._next_choice.get(bank, 0)
 		push_melee_attack(true)
 		for i in 155:
 			await physics_frame
+			var choice: int = audio._next_choice.get(bank, 0)
+			if choice == last_choice or strikes.is_empty():
+				continue
+			last_choice = choice
+			var row: Dictionary = strikes.values().back()
+			var newest := -1
+			var voice: AudioStreamPlayer3D
+			for slot in audio._voices.size():
+				var started: int = audio._started_frames[slot]
+				if audio._voice_groups[slot] != bank or started < newest:
+					continue
+				if started > newest:
+					newest = started
+					row.voices = 0
+				row.voices += 1
+				voice = audio._voices[slot]
+			if voice != null:
+				row.stream = voice.stream
+				check(voice.global_position.distance_to(row.point) < 0.001 and voice.playing,
+					"The displayed hit plays at the original primary contact")
+				voice.bus = AudioServer.get_bus_name(bus)
 			if strikes.size() == 3:
 				break
 		push_melee_attack(false)
@@ -2462,7 +2471,82 @@ func check_timed_projectile_impact_audio() -> void:
 	lab.free()
 	await create_timer(0.14).timeout
 
+func check_timed_melee_contact_audio() -> void:
+	for fixture: String in ["normal", "switch", "mute", "reset"]:
+		var lab := preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+		root.add_child(lab)
+		current_scene = lab
+		for i in 14:
+			await physics_frame
+		lab._select_weapon(lab.Weapon.SWORD)
+		lab._set_combat_audio(true)
+		var audio = lab._combat_audio
+		audio.reset()
+		var zombies := lab.get_node("Zombies")
+		for i in 4:
+			assert(zombies.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, i % 2 == 1))
+			var zombie = zombies.get_child(i)
+			zombie.set_physics_process(false)
+			zombie.global_position = Vector3(0.0 if i == 0 else float(i - 2) * 0.55, 0.0, 1.2 + i * 0.27)
+			zombie.health = 8 if i == 0 else 100
+		for i in 8:
+			await physics_frame
+		lab.set_process(false)
+		push_melee_attack(true)
+		for i in 2:
+			await physics_frame
+		push_melee_attack(false)
+		for i in 48:
+			await physics_frame
+			if not lab._pending_melee_feedback.is_empty():
+				break
+		var pending: Array = lab._pending_melee_feedback
+		check(pending.size() == 4, fixture + " waits for the four visuals")
+		if pending.is_empty():
+			lab.free()
+			continue
+		var ready: float = pending[0].time
+		var committed: Array = []
+		for zombie in zombies.get_children():
+			committed.append(zombie.health)
+		var before := [int(audio._next_choice.get(&"sword_hit", 0)),
+			audio._reaction_hurts.points.size(), audio._reaction_deaths.points.size()]
+		check(before == [0, 0, 0], fixture + " waits for weapon audio and both reaction layers")
+		check(committed == [0, 96, 96, 96], fixture + " applies the direct hit and three splash hits in physics")
+		lab._present_melee_feedback(ready - 0.0001)
+		check(lab._pending_melee_feedback.size() == 4, fixture + " presents no cue before its timestamp")
+		if fixture == "switch":
+			for i in 60:
+				if not lab.player.combo.active():
+					break
+				await physics_frame
+			lab._select_weapon(lab.Weapon.SABRE)
+			check(lab._equipped_weapon == lab.Weapon.SABRE, "The real picker switches weapons during the delayed presentation")
+		elif fixture == "mute":
+			lab._set_combat_audio(false)
+			lab._set_combat_audio(true)
+		elif fixture == "reset":
+			lab.reset_player()
+		lab._present_melee_feedback(ready)
+		var after := [int(audio._next_choice.get(&"sword_hit", 0)),
+			audio._reaction_hurts.points.size(), audio._reaction_deaths.points.size()]
+		var expected: Array = [0, 0, 0] if fixture in ["mute", "reset"] else [1, 3, 1]
+		check(after == expected and audio._next_choice.get(&"hit", 0) == 0,
+			fixture + " routes audio exactly once with the original weapon")
+		lab._present_melee_feedback(ready + 1.0)
+		check(audio._next_choice.get(&"sword_hit", 0) == expected[0] and audio._reaction_hurts.points.size() == expected[1],
+			fixture + " cannot submit the same contact again")
+		print("MELEE_PRESENT_TEST ", fixture, " damage=", committed, " before=", before, " shown=", after)
+		lab.free()
+		await process_frame
+	await create_timer(0.14).timeout
+
 func run() -> void:
+	if "--timed-melee-contact" in OS.get_cmdline_user_args():
+		await check_timed_melee_contact_audio()
+		print("TIMED_MELEE_AUDIO_TEST failures=", failures)
+		quit(int(not failures.is_empty()))
+		return
 	if "--timed-projectile-impact" in OS.get_cmdline_user_args():
 		await check_timed_projectile_impact_audio()
 		print("TIMED_PROJECTILE_AUDIO_TEST failures=", failures)
@@ -2596,6 +2680,7 @@ func run() -> void:
 	await check_bow_fire_during_crossbow_impacts(bus, capture)
 	await check_bow_impact_audio(bus, capture)
 	await check_timed_projectile_impact_audio()
+	await check_timed_melee_contact_audio()
 	await check_local_melee_hit_audio(bus, capture)
 	await check_equipped_weapon_previews(bus, capture)
 	await check_local_hurt(bus, capture)

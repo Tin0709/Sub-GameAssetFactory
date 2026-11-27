@@ -527,21 +527,26 @@ static func _tool_hit_fallback_group(tool: StringName) -> StringName:
 	return StringName("lab_hit_" + String(tool))
 
 func weapon_contact(point: Vector3, serial: int, clip := "", tool := &"") -> void:
-	if not enabled:
-		return
-	# Projectiles and the gauntlet slam play their impact at the collision itself.
-	var uses_collision_cue := clip in [CrossPollinator.SHOT, "NativeBowAction"] \
-		or (clip == "AirAttack" and (gauntlets_equipped or tool != &""))
-	if serial != _last_weapon_serial and not uses_collision_cue:
-		_last_weapon_serial = serial
-		var group := _weapon_hit_group()
-		if tool != &"":
-			group = _tool_group(tool, 5)
-			_finish_weapon_samples(group)
-			if not _groups.has(group):
-				group = _tool_hit_fallback_group(tool)
-		elif clip.begins_with("NativeGauntlet"):
-			group = &"gauntlet_hit"
+	play_weapon_contact(point, take_weapon_contact_group(serial, clip, tool))
+
+func take_weapon_contact_group(serial: int, clip: String, tool: StringName) -> StringName:
+	if not enabled or serial == _last_weapon_serial:
+		return &""
+	# Projectile and tool landing cues have their own triggers.
+	if clip in [CrossPollinator.SHOT, "NativeBowAction"] \
+			or (clip == "AirAttack" and (gauntlets_equipped or tool != &"")):
+		return &""
+	_last_weapon_serial = serial
+	if tool != &"":
+		var group := _tool_group(tool, 5)
+		_finish_weapon_samples(group)
+		return group if _groups.has(group) else _tool_hit_fallback_group(tool)
+	if clip.begins_with("NativeGauntlet"):
+		return &"gauntlet_hit"
+	return _weapon_hit_group()
+
+func play_weapon_contact(point: Vector3, group: StringName) -> void:
+	if enabled and group != &"":
 		_play_weapon_cue(group, point, HIT_GAIN_DB, true)
 
 func zombie_reaction(point: Vector3, lethal: bool, baby := false) -> void:

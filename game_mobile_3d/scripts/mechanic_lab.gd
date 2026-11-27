@@ -255,7 +255,7 @@ var _tool_slam_duration_scale := 1.0
 var _tool_slam_opacity := 1.0
 var _pending_tool_ground_cues: Array[Dictionary] = []
 var _projectile_contact: Dictionary = {}
-var _projectile_audio_generation := 0
+var _impact_audio_generation := 0
 var _tool_touchdown: Dictionary = {}
 var _floor_tiles: Dictionary[String, Texture2DArray] = {}
 var _slam_swing_frame := -1
@@ -1245,12 +1245,12 @@ func _on_bow_impact(hit: Dictionary, direction: Vector3, serial: int, strike: Di
 func _queue_projectile_impact_audio(hit: Dictionary) -> void:
 	if not _combat_audio.enabled:
 		return
-	hit.audio_generation = _projectile_audio_generation
+	hit.audio_generation = _impact_audio_generation
 	if not hit.get("presentation_pending", false):
 		_play_projectile_impact_audio(hit)
 
 func _play_projectile_impact_audio(hit: Dictionary) -> void:
-	if hit.get("audio_generation", -1) != _projectile_audio_generation:
+	if hit.get("audio_generation", -1) != _impact_audio_generation:
 		return
 	hit.erase("audio_generation")
 	if hit.has("impact_surface"):
@@ -1464,13 +1464,13 @@ func _process(delta: float) -> void:
 		_bow.present_projectiles(display_time)
 		var charge_age: float = player.bow_charge_cue_age(display_time) if _bow_mount.is_visible_in_tree() else -1.0
 		_bow.present_charge_cue(charge_age, presenter.display_meshes[_bow_display_mesh_index], focus)
-	if _combat_audio != null:
-		_combat_audio.flush_zombie_combat_cues()
 	if _blade_blocker_count > 0:
 		_set_weapon_wall_parameter(&"actor_xz", Vector2(focus.x, focus.z))
 	camera.position = CAMERA_OFFSET + Vector3(focus.x, 0.0, focus.z)
 	if not _pending_melee_feedback.is_empty():
 		_present_melee_feedback(player.render_presenter.display_clock)
+	if _combat_audio != null:
+		_combat_audio.flush_zombie_combat_cues()
 	if _tool_slam_time >= 0.0:
 		var display_time: float = player.render_presenter.display_clock
 		var age := display_time - _tool_slam_time
@@ -1768,7 +1768,7 @@ func _set_combat_audio(enabled: bool) -> void:
 			_combat_audio.register_tool_hit_fallback(tool, MELEE_HIT_FALLBACKS[tool])
 	elif not enabled:
 		_cancel_slam_audio()
-		_projectile_audio_generation += 1
+		_impact_audio_generation += 1
 	if player.reference_audio != null:
 		player.reference_audio.enabled = enabled
 	if _movement_audio != null:
@@ -1783,13 +1783,15 @@ func _on_sabre_contact(point: Vector3, direction: Vector3, clip: String, index: 
 	if _grounded_impact_clock >= 0.0:
 		player.confirm_melee_hitstop(serial)
 	var tool_hit: StringName = MELEE_AUDIO_NAMES.get(_equipped_weapon, &"") if clip != Bow.ACTION and clip != CrossPollinator.SHOT else &""
-	_combat_audio.weapon_contact(point, serial, clip, tool_hit)
 	if not _projectile_contact.is_empty():
 		return
 	if _grounded_impact_clock >= 0.0 or clip == "AirAttack":
+		# Keep the weapon family that produced the hit through a delayed display or switch.
+		var weapon_audio := _combat_audio.take_weapon_contact_group(serial, clip, tool_hit)
 		_pending_melee_contact_fx.append({"point": point, "direction": direction, "clip": clip, "serial": serial,
-			"index": index, "sample_time": _grounded_impact_clock})
+			"index": index, "sample_time": _grounded_impact_clock, "weapon_audio": weapon_audio})
 		return
+	_combat_audio.weapon_contact(point, serial, clip, tool_hit)
 	_show_contact_fx(point, direction, clip, serial)
 
 func _on_melee_contact_visual(zombie: CharacterBody3D, point: Vector3, serial: int, visual: Dictionary) -> void:
@@ -1798,6 +1800,10 @@ func _on_melee_contact_visual(zombie: CharacterBody3D, point: Vector3, serial: i
 	if not _projectile_contact.is_empty():
 		_projectile_contact.feedback = visual
 		return
+	if _combat_audio.enabled:
+		visual.audio_generation = _impact_audio_generation
+		visual.audio_point = point
+		visual.audio_baby = zombie.is_baby
 	var pose_ready := _combat_pose_frame == Engine.get_physics_frames()
 	if not _pending_melee_contact_fx.is_empty():
 		var contact: Dictionary = _pending_melee_contact_fx.back()
@@ -1817,6 +1823,8 @@ func _on_melee_contact_visual(zombie: CharacterBody3D, point: Vector3, serial: i
 	if pose_ready:
 		visual.time = player.effects.clock
 		_pending_melee_feedback.append(visual)
+	else:
+		_combat_audio.zombie_reaction(point, visual.remaining <= 0, zombie.is_baby)
 
 func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: int, sample_time := -1.0,
 		capsule := Vector2.ZERO, weapon_points := PackedVector3Array(), punch_axis := Vector3.ZERO,
@@ -2500,7 +2508,10 @@ func _publish_melee_contact(contact: Dictionary, sample_time: float, weapon_poin
 	var visual: Dictionary = contact.get("feedback", {})
 	if not visual.is_empty():
 		visual.time = sample_time
+		visual.weapon_audio = contact.weapon_audio
 		_pending_melee_feedback.append(visual)
+	else:
+		_combat_audio.play_weapon_contact(contact.point, contact.weapon_audio)
 	var spark_center: Vector3 = contact.get("spark_center", contact.point)
 	var capsule: Vector2 = contact.get("capsule", Vector2.ZERO)
 	var splash: bool = visual.get("splash", false)
@@ -2538,6 +2549,9 @@ func _present_melee_feedback(display_time: float) -> void:
 	for visual in _pending_melee_feedback:
 		if visual.time > ready_time:
 			break
+		if visual.get("audio_generation", -1) == _impact_audio_generation:
+			_combat_audio.play_weapon_contact(visual.audio_point, visual.get("weapon_audio", &""))
+			_combat_audio.zombie_reaction(visual.audio_point, visual.remaining <= 0, visual.audio_baby)
 		if is_instance_valid(visual.zombie) and not visual.zombie.is_queued_for_deletion():
 			if visual.splash:
 				var count: int = splashes_by_strike.get(visual.serial, 0)

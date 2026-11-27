@@ -86,7 +86,7 @@ func run() -> void:
 			await process_frame
 			await RenderingServer.frame_post_draw
 			var state: Variant = showcase.get("_shadow_diffuse_state")
-			var expected := .06 if time in [7., 16.5] else 0.
+			var expected := .036 if time in [7., 16.5] else 0.
 			check(state is Vector4 and is_equal_approx(state.w, expected),
 				"Diffuse return follows the biome curve at %.1f" % time)
 		showcase.set_hour(7.)

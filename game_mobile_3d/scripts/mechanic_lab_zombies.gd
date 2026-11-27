@@ -641,7 +641,9 @@ func _apply_contact(zombie: Zombie, point: Vector3, clip: String, index: int, se
 		if spark_priority_distance_squared >= 0.0:
 			visual.spark_priority_distance_squared = spark_priority_distance_squared
 		melee_contact_visual.emit(zombie, point, serial, visual)
-	zombie_reaction_audio.emit(point, lethal, zombie.is_baby)
+	# Deferred melee feedback carries the reaction with its display sample.
+	if projectile or visual.is_empty():
+		zombie_reaction_audio.emit(point, lethal, zombie.is_baby)
 
 func _private_research_root() -> String:
 	if not OS.has_feature("editor"):

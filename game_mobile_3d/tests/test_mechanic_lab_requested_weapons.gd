@@ -429,20 +429,20 @@ func run() -> void:
 	contacts.clear()
 	sound.button_pressed = true
 	var hit_choices: Array[int] = []
-	var record_punch := func(_p, _d, clip: String, _i, _s, _k) -> void:
-		if clip.begins_with("NativeGauntlet"):
-			hit_choices.append(combat_audio._next_choice.get(&"gauntlet_hit", -1))
-	group.sabre_contact.connect(record_punch)
-	attack(true)
-	await ticks(68)
-	attack(false)
-	await ticks(100)
+	var last_hit_choice: int = combat_audio._next_choice.get(&"gauntlet_hit", -1)
+	for held in [true, false]:
+		attack(held)
+		for i in (68 if held else 100):
+			await physics_frame
+			var choice: int = combat_audio._next_choice.get(&"gauntlet_hit", -1)
+			if choice != last_hit_choice:
+				hit_choices.append(choice)
+				last_hit_choice = choice
 	check(contacts.size() >= 3 and contacts.slice(0, 3) == [
 		"NativeGauntletAttack1", "NativeGauntletAttack2", "NativeGauntletAttack3",
 	], "Held input plays all three gauntlet strikes in order")
 	check(target.health <= 65, "Gauntlet combo applies its own 10/11/14 damage")
 	check(hit_choices.slice(0, 3) == [1, 2, 0], "Three consecutive punches cycle through the source hit cues")
-	group.sabre_contact.disconnect(record_punch)
 	var punch_choice_before_slam: int = combat_audio._next_choice.get(&"gauntlet_hit", -1)
 	lab.reset_player()
 	await ticks(12)
