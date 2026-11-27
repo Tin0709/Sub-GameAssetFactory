@@ -771,8 +771,8 @@ func _preserve_wall_handoff_branches(space: PhysicsDirectSpaceState3D, collision
 			if check_single_part:
 				var pose := skeleton_transform * skeleton.get_bone_global_pose(bone) \
 					* _sample_body_offsets[sample_index]
-				clear = not _wall_ray_crosses(space, origin, pose.origin, shift, 0.0, wall_crossings) \
-					and _wall_handoff_part_is_clear(space, body, pose.translated(shift))
+				clear = _wall_handoff_part_is_clear(space, body, pose.translated(shift)) \
+					and not _wall_ray_crosses(space, origin, pose.origin, shift, 0.0, wall_crossings)
 			else:
 				sample(sample_delta)
 				clear = _wall_handoff_is_clear(space, collision_mask, shift, name, wall_crossings)
@@ -798,11 +798,11 @@ func _preserve_wall_handoff_branches(space: PhysicsDirectSpaceState3D, collision
 func _wall_handoff_is_clear(space: PhysicsDirectSpaceState3D, collision_mask: int,
 		shift: Vector3, changed_part: String, wall_crossings: Dictionary[Vector3, bool],
 		clear_parts: Dictionary[String, bool] = {}) -> bool:
-	if _handoff_straddles_wall(space, collision_mask, shift, 0.0, wall_crossings):
-		return false
+	# Reject embedded parts before checking rays across the rig.
 	if not changed_part.is_empty():
 		var pose: Transform3D = current[changed_part]
-		return _wall_handoff_part_is_clear(space, bodies[changed_part], pose.translated(shift))
+		return _wall_handoff_part_is_clear(space, bodies[changed_part], pose.translated(shift)) \
+			and not _handoff_straddles_wall(space, collision_mask, shift, 0.0, wall_crossings)
 	for name: String in current:
 		# These parts clear terrain throughout the allowed horizontal shift.
 		if clear_parts.has(name):
@@ -810,7 +810,7 @@ func _wall_handoff_is_clear(space: PhysicsDirectSpaceState3D, collision_mask: in
 		var pose: Transform3D = current[name]
 		if not _wall_handoff_part_is_clear(space, bodies[name], pose.translated(shift)):
 			return false
-	return true
+	return not _handoff_straddles_wall(space, collision_mask, shift, 0.0, wall_crossings)
 
 func _handoff_straddles_wall(space: PhysicsDirectSpaceState3D, collision_mask: int,
 		shift: Vector3, tolerance: float, wall_crossings: Dictionary[Vector3, bool]) -> bool:
