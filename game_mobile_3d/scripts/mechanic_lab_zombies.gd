@@ -641,10 +641,7 @@ func _load_assets() -> void:
 					var skeleton := model.find_child("Skeleton3D", true, false) as Skeleton3D
 					_ragdoll_layout = Zombie.source_ragdoll_layout(skeleton, decoded)
 					if not _ragdoll_layout.is_empty() and in_lab:
-						var builder := Ragdoll.new()
-						_ragdoll_layout.simulator_template = builder.pack_dormant_simulator(skeleton,
-							_ragdoll_layout.parts, _ragdoll_layout.bones, _ragdoll_layout.offsets)
-						builder.free()
+						_pack_simulator_template(skeleton, _ragdoll_layout)
 						# The scene is already packed. Capture the authored Idle pose once
 						# on the disposable source rig for lethal wall handoffs.
 						_ragdoll_layout.wall_handoff_idle_pose = Ragdoll.capture_wall_handoff_idle(skeleton, player, Zombie.IDLE)
@@ -788,12 +785,19 @@ func _finish_baby_build() -> void:
 	model.set_meta(Zombie.PREPARED_SPAWN_POSE, true)
 	var packed := PackedScene.new()
 	if packed.pack(model) == OK:
+		if get_node_or_null("../Ground/Collision") is CollisionShape3D:
+			_pack_simulator_template(skeleton, _baby_build_layout)
 		_baby_build_layout.wall_handoff_idle_pose = Ragdoll.capture_wall_handoff_idle(skeleton, player, Zombie.IDLE)
 		_baby_ragdoll_layout = _baby_build_layout
 		_baby_visual = packed
 		if _prepare_corpse_fade_pipeline(model, "SK_BabyZombie"):
 			_baby_build_model = null
 	_clear_baby_build()
+
+func _pack_simulator_template(skeleton: Skeleton3D, layout: Dictionary) -> void:
+	var builder := Ragdoll.new()
+	layout.simulator_template = builder.pack_dormant_simulator(skeleton, layout.parts, layout.bones, layout.offsets)
+	builder.free()
 
 func _clear_baby_build() -> void:
 	_baby_bake_steps.clear()

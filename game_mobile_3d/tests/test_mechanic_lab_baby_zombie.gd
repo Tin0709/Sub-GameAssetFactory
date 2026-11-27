@@ -270,6 +270,9 @@ func check_prewarmed_spawn() -> void:
 	check(partial_frames > 1, "Baby prewarm spreads the animation bake over multiple render frames")
 	check(group.get_child_count() == 0 and group.get("_baby_visual") is PackedScene,
 		"The idle Lab prepares the Baby Zombie without spawning one")
+	var layout: Dictionary = group.get("_baby_ragdoll_layout")
+	check(layout.get("simulator_template") is PackedScene,
+		"The idle Lab also packs the Baby Zombie's dormant physics rig")
 	var button := lab.get_node("HUD/SpawnBabyZombie") as Button
 	button.pressed.emit()
 	button.pressed.emit()
@@ -300,6 +303,9 @@ func check_spawn_during_prewarm() -> void:
 	var packed := group.get("_baby_visual") as PackedScene
 	check(group.get_child_count() == 1 and packed != null and not is_instance_valid(staged),
 		"An early press completes the in-progress rig and spawns exactly one Baby Zombie")
+	var layout: Dictionary = group.get("_baby_ragdoll_layout")
+	check(layout.get("simulator_template") is PackedScene,
+		"An early press completes the same dormant physics rig as idle prewarm")
 	await process_frame
 	await process_frame
 	check(group.get_child_count() == 1 and group.get("_baby_visual") == packed,
