@@ -838,13 +838,17 @@ func _check_melee_contact() -> void:
 		melee_hit.emit(_melee_damage)
 
 func _clear_sight_to(point: Vector3) -> bool:
-	var height := Vector3.UP * (HEIGHT * 0.5)
+	var origin := combat_center()
+	var end := point + Vector3.UP * (HEIGHT * 0.5)
+	if is_instance_valid(_corpse_floor) and get_parent().has_living_crowd \
+			and get_parent().clear_sight_above_open_floor(minf(origin.y, end.y)):
+		return true
 	if _sight_ray == null:
 		_sight_ray = PhysicsRayQueryParameters3D.new()
 		_sight_ray.collision_mask = LEVEL_COLLISION_MASK
 		_sight_ray.hit_from_inside = true
-	_sight_ray.from = combat_center()
-	_sight_ray.to = point + height
+	_sight_ray.from = origin
+	_sight_ray.to = end
 	return get_world_3d().direct_space_state.intersect_ray(_sight_ray).is_empty()
 
 func _update_target_sight(delta: float, sample_ai: bool) -> void:

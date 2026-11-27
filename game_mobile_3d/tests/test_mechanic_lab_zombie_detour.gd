@@ -8,7 +8,8 @@ var failures: Array[String] = []
 func _initialize() -> void:
 	run.call_deferred()
 
-func add_wall(lab: Node3D, point: Vector3, size: Vector3, yaw: float, frozen := false) -> PhysicsBody3D:
+func add_wall(lab: Node3D, point: Vector3, size: Vector3, yaw: float,
+		frozen := false, collision_layer := ZOMBIE.LEVEL_COLLISION_MASK) -> PhysicsBody3D:
 	var wall: PhysicsBody3D
 	if frozen:
 		var body := RigidBody3D.new()
@@ -16,6 +17,7 @@ func add_wall(lab: Node3D, point: Vector3, size: Vector3, yaw: float, frozen := 
 		wall = body
 	else:
 		wall = StaticBody3D.new()
+	wall.collision_layer = collision_layer
 	var collider := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size
@@ -101,6 +103,43 @@ func check_sight_after_crowd_dies() -> void:
 	print("LAB_CROWD_AFTER_DEATH children=", group.get_child_count(),
 		" immediate=", chaser._last_seen_position == lab.player.global_position)
 	lab.free()
+
+func check_sight_with_new_wall() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	lab.player.position = Vector3(0.0, 0.02, 0.0)
+	var group := spawn_detour_group(lab, ZOMBIE.CROWD_RETRY_MIN_ZOMBIES)
+	if group == null:
+		lab.free()
+		return
+	var chaser := group.get_child(0) as ZOMBIE
+	chaser.set_physics_process(false)
+	chaser.position = Vector3(0.0, 0.02, -4.0)
+	var target: Vector3 = lab.player.global_position
+	await physics_frame
+	var open := group.clear_sight_above_open_floor(0.5) as bool
+	if not group.has_living_crowd or not open or group.clear_sight_above_open_floor(-0.1) \
+			or not chaser._clear_sight_to(target):
+		failures.append("Only rays above the open arena floor qualify for the shortcut")
+
+	var wall := add_wall(lab, Vector3(0.0, 0.9, -2.0), Vector3(2.0, 2.0, 0.3), 0.0, false, 0)
+	if group.clear_sight_above_open_floor(0.5):
+		failures.append("A new body must disable the shortcut even before it joins the level layer")
+	wall.collision_layer = ZOMBIE.LEVEL_COLLISION_MASK
+	await physics_frame
+	await physics_frame
+	var blocked := not chaser._clear_sight_to(target)
+	wall.position.x = 4.0
+	await physics_frame
+	await physics_frame
+	var reopened := chaser._clear_sight_to(target)
+	if not blocked or not reopened:
+		failures.append("Sight should follow the active wall after it blocks and then clears the path")
+	print("LAB_OPEN_SIGHT clear=", open, " blocked=", blocked, " reopened=", reopened)
+	lab.free()
+	await physics_frame
 
 func check_detour(member_count: int, yaw: float, block_right: bool,
 		block_with_zombie := false, brief_occlusion := false, frozen_wall := false) -> void:
@@ -756,6 +795,7 @@ func run() -> void:
 	await check_active_crowd_at_floor_edge()
 	await check_paired_blocker_release()
 	await check_sight_after_crowd_dies()
+	await check_sight_with_new_wall()
 	await check_last_sighting_at_two_faces(1)
 	print("LAB_ZOMBIE_DETOUR failures=", failures)
 	quit(0 if failures.is_empty() else 1)

@@ -174,6 +174,7 @@ var _attacker: CharacterBody3D
 var _attacker_visual: Node3D
 var _living_count := 0
 var has_living_crowd := false
+var _open_sight_floor: CollisionShape3D
 
 func _init() -> void:
 	child_entered_tree.connect(_track_living_zombie)
@@ -210,9 +211,48 @@ func _exit_tree() -> void:
 func setup_combat(attacker: CharacterBody3D) -> void:
 	_attacker = attacker
 	_attacker_visual = attacker.get("visual") as Node3D
+	_watch_lab_sight_geometry()
 	if _visual == null:
 		_load_assets()
 	_prewarm_baby_assets()
+
+func _watch_lab_sight_geometry() -> void:
+	_open_sight_floor = get_node_or_null("../Ground/Collision") as CollisionShape3D
+	if _open_sight_floor == null:
+		return
+	var scene_root := get_tree().root
+	for type: String in ["PhysicsBody3D", "GridMap", "SoftBody3D"]:
+		for node in scene_root.find_children("*", type, true, false):
+			_note_sight_geometry(node)
+	for node in get_node("../Ground").get_children():
+		_note_sight_geometry(node)
+	if _open_sight_floor != null and not get_tree().node_added.is_connected(_note_sight_geometry):
+		get_tree().node_added.connect(_note_sight_geometry)
+
+func _note_sight_geometry(node: Node) -> void:
+	if not is_instance_valid(_open_sight_floor):
+		return
+	var floor_body := _open_sight_floor.get_parent()
+	if node == floor_body or node == _attacker:
+		return
+	if (node is Zombie and node.get_parent() == self) or (node is PhysicalBone3D and is_ancestor_of(node)):
+		# Lab zombies and their ragdolls use layers outside the level mask.
+		return
+	if node is PhysicsBody3D or node is GridMap or node is SoftBody3D \
+			or (node != _open_sight_floor and node.get_parent() == floor_body \
+				and (node is CollisionShape3D or node is CollisionPolygon3D)):
+		# Any extra body may become an obstacle, even if it is disabled now.
+		_open_sight_floor = null
+
+func clear_sight_above_open_floor(ray_bottom: float) -> bool:
+	if not is_instance_valid(_open_sight_floor) or not _open_sight_floor.is_inside_tree() \
+			or _open_sight_floor.disabled or (_attacker.collision_layer & Zombie.LEVEL_COLLISION_MASK) != 0:
+		return false
+	var shape := _open_sight_floor.shape as BoxShape3D
+	if shape == null:
+		return false
+	var pose := _open_sight_floor.global_transform
+	return pose.basis == Basis.IDENTITY and ray_bottom > pose.origin.y + shape.size.y * 0.5 + 0.01
 
 func spawn(player: CharacterBody3D, facing: Basis, effects: Node3D, base_zombie := false, baby := false) -> bool:
 	if baby:
