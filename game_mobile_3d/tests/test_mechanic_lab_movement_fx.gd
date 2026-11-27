@@ -115,6 +115,7 @@ func run() -> void:
 	await check_axe_ground_contact_dust(lab, dust)
 	await check_selected_floor_steps(lab)
 	await check_delayed_gauntlet_impact(lab, dust)
+	await check_ground_cue_weapon_switch(lab)
 	print("MECHANIC_LAB_MOVEMENT_FX walk=", walking_peak, " wind=", running_wind, " landing=", landed_particles,
 		" contacts=", contacts.size(), " failures=", failures)
 	lab.free()
@@ -1215,6 +1216,39 @@ func check_ground_cue_render_hitch(lab, dust: Node3D) -> void:
 			"After their first image, the dust, ring and kick expire during a later hitch")
 		dust.process_mode = dust_mode
 		lab.set_process(true)
+	lab.reset_player()
+
+func check_ground_cue_weapon_switch(lab) -> void:
+	lab.reset_player()
+	for i in 12:
+		await physics_frame
+	lab._select_weapon(lab.Weapon.CURVED_GREATSWORD)
+	for i in 12:
+		await physics_frame
+	check(lab._equipped_weapon == lab.Weapon.CURVED_GREATSWORD and lab.player.drop_for_lab(5.0),
+		"The switch fixture starts a Curved Greatsword dive")
+	lab.set_process(false)
+	await press_heavy_attack()
+	for i in Engine.physics_ticks_per_second * 2:
+		await physics_frame
+		if lab._tool_slam_pending and not lab.player.combo.active() and lab.player.is_on_floor():
+			break
+	check(lab._tool_slam_pending and not lab._tool_slam_ring.visible,
+		"The outgoing shockwave is waiting for its first frame after the attack")
+	var sample_clock: float = lab.player.effects.clock
+	var selector := lab.get_node("HUD/Weapon") as OptionButton
+	selector.select(lab.Weapon.BOW)
+	selector.item_selected.emit(lab.Weapon.BOW)
+	check(lab._equipped_weapon == lab.Weapon.BOW and is_equal_approx(lab.player.effects.clock, sample_clock),
+		"Switching to Bow keeps the combat presentation clock")
+	lab.set_process(true)
+	for i in 5:
+		await physics_frame
+	check(lab._tool_slam_ring.visible, "The outgoing shockwave appears when rendering resumes after the weapon switch")
+	for i in ceili(0.50 * Engine.physics_ticks_per_second):
+		await physics_frame
+	check(lab._tool_slam_time < 0.0 and not lab._tool_slam_ring.visible,
+		"The outgoing shockwave finishes on its original display clock")
 	lab.reset_player()
 
 func gauntlet_debris_position(origin: Vector3, velocity: Vector3, drag: float, age: float) -> Vector3:

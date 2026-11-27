@@ -734,7 +734,9 @@ func _select_weapon(index: int) -> void:
 	player.reference_audio.reset()
 	player.reference_audio.clip_aliases = aliases
 	player.reference_audio.clip_play_rates = rates
-	player.effects.reset()
+	# The new blade needs a fresh trail. Emitted particles and queued impact
+	# cues still use the outgoing attack's presentation clock.
+	player.effects.clear_blade_trail()
 	_cancel_slam_audio()
 	# Projectiles and enemy cues keep their own lifetimes through a weapon switch.
 	_combat_audio.clear_weapon_cues()

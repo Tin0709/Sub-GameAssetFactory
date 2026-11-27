@@ -375,10 +375,18 @@ func _set_spin_ribbon_head(use_spin_head: bool) -> void:
 	if material != null:
 		material.set_shader_parameter(&"sabre_spin_head", use_spin_head)
 
-func reset()->void:
+func clear_blade_trail() -> void:
 	_set_spin_ribbon_head(false)
+	samples.clear()
+	_was_active = false
+	_ribbon_section = 0
+	serial = -1
+	_mesh.clear_surfaces()
+
+func reset()->void:
+	clear_blade_trail()
 	_undrawn_landing_sparks.clear()
 	_spark_empty_since = INF
-	samples.clear();_was_active=false;_ribbon_section=0;serial=-1;clock=0.;_mesh.clear_surfaces()
+	clock = 0.0
 	for particle:Dictionary in particles:particle.life=0.;particle.born=-INF;particle.history.clear()
 	if sparks!=null:present()
