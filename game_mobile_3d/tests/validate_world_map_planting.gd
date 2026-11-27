@@ -20,6 +20,41 @@ func check_shrub_atlas(plants: Node) -> void:
 			return
 	check(false, "Default Plains planting has a shrub atlas")
 
+func check_flower_atlas(plants: Node) -> void:
+	var root_path: String = plants.bundle.root
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(root_path.path_join(PlainsPlanting.MANIFEST)))
+	var source_path := root_path.path_join(manifest.source_directory).path_join(manifest.atlases.flowers.relative)
+	var source := Image.load_from_file(source_path)
+	source.convert(Image.FORMAT_RGBA8)
+	var expected := source.duplicate() as Image
+	expected.fix_alpha_edges()
+	for material: ShaderMaterial in plants.materials:
+		if not material.has_meta("plains_flower"):
+			continue
+		var atlas: Texture2D = material.get_shader_parameter("atlas")
+		var actual := atlas.get_image()
+		actual.convert(Image.FORMAT_RGBA8)
+		var authored := source.get_data()
+		var padded := expected.get_data()
+		var runtime := actual.get_data()
+		check(runtime.size() == authored.size(), "Flower atlas retains its original extent")
+		if runtime.size() != authored.size():
+			return
+		var preserved_alpha := true
+		var correct_rgb := true
+		var changed_padding := false
+		for i in range(0, authored.size(), 4):
+			var transparent := authored[i + 3] == 0
+			var expected_rgb := padded if transparent else authored
+			preserved_alpha = preserved_alpha and runtime[i + 3] == authored[i + 3]
+			for channel in 3:
+				correct_rgb = correct_rgb and runtime[i + channel] == expected_rgb[i + channel]
+				changed_padding = changed_padding or (transparent and runtime[i + channel] != authored[i + channel])
+		check(preserved_alpha, "Flower edge padding keeps all source alpha values")
+		check(correct_rgb and changed_padding, "Flower edge sampling pads transparent RGB and keeps visible texels")
+		return
+	check(false, "Default Plains planting has a flower atlas")
+
 func _initialize()->void:call_deferred("run")
 func run()->void:
 	var w=load("res://scenes/WorldMap.tscn").instantiate();root.add_child(w)
@@ -63,6 +98,7 @@ func run()->void:
 		check(plains_count == 455 and plains_species.size() == 22 and shrub_count == 14,
 			"All authored Plains variants are planted on the current layout")
 		check_shrub_atlas(plants)
+		check_flower_atlas(plants)
 		for cell: Vector2i in shrub_support:
 			check(not plants.fern_reserved_cells.has(cell),"Ferns and shrubs reserve different support cells")
 		check(full_scale,"Source-scale patches preserve upright height or its pitched projection")

@@ -53,6 +53,16 @@ func _load_variant(bundle: RefCounted, directory: String, row: Dictionary, atlas
 			# Fill that padding from the nearby leaves without changing alpha.
 			image.convert(Image.FORMAT_RGBA8)
 			image.fix_alpha_edges()
+		if kind == "flowers":
+			image.convert(Image.FORMAT_RGBA8)
+			var authored := image.duplicate() as Image
+			image.fix_alpha_edges()
+			# The atlas also has translucent color. Only replace fully transparent RGB.
+			for y in image.get_height():
+				for x in image.get_width():
+					var texel := authored.get_pixel(x, y)
+					if texel.a > 0. and texel.a < 1.:
+						image.set_pixel(x, y, texel)
 		var material := NativePlant.plant_material(bundle, image)
 		material.set_shader_parameter("tinted_grass", kind in ["cover", "straw"])
 		if kind == "flowers" or kind == "shrub":
