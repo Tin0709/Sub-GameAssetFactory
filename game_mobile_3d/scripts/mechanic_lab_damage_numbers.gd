@@ -21,9 +21,11 @@ const INSTANCE_FLOATS := 16
 const LAYOUT_CELL := 0.24
 const DENSE_LAYOUT_MIN_LABELS := 24
 const DENSE_LAYOUT_MAX_CELLS := 2048
-# A coarser grid puts each wide bar in fewer buckets. Bar clearance still
-# tests its exact rectangle, while label spacing uses the finer grid.
+# Index each bar by its centre. Expand the query to find neighbouring bars
+# that can reach into the number, then test the actual rectangles.
 const BAR_LAYOUT_CELL := 1.2
+# Cover rounding at cell boundaries before the exact rectangle test.
+const BAR_QUERY_PADDING := HealthBars.BAR_SIZE * 0.5 + Vector2(0.0001, 0.0001)
 const LAYOUT_POP_SCALE := 1.16
 const POP_TRAVEL := 1.0 - (1.0 - POP_DURATION / NUMBER_DURATION) ** 2
 const DIRECT_POP_TRAVEL := 1.0 - (1.0 - POP_DURATION / DIRECT_RISE_DURATION) ** 3
@@ -325,18 +327,16 @@ func _pop_cost(samples: Array[Rect2], occupied: Array[Array], bar_cells: Diction
 
 static func _bar_overlap(cells: Dictionary, bounds: Rect2) -> float:
 	var overlap := 0.0
-	var first := Vector2i((bounds.position / BAR_LAYOUT_CELL).floor())
-	var last := Vector2i((bounds.end / BAR_LAYOUT_CELL).floor())
+	var first := Vector2i(((bounds.position - BAR_QUERY_PADDING) / BAR_LAYOUT_CELL).floor())
+	var last := Vector2i(((bounds.end + BAR_QUERY_PADDING) / BAR_LAYOUT_CELL).floor())
 	for y in range(first.y, last.y + 1):
 		var row := y << 16
 		for x in range(first.x, last.x + 1):
-			var cell := row + x
-			if not cells.has(cell):
+			var bars: Variant = cells.get(row + x)
+			if bars == null:
 				continue
-			for bar: Rect2 in cells[cell]:
-				var shared := bar.intersection(bounds)
-				if shared.has_area() and Vector2i((shared.position / BAR_LAYOUT_CELL).floor()) == Vector2i(x, y):
-					overlap += shared.get_area()
+			for bar: Rect2 in bars:
+				overlap += bar.intersection(bounds).get_area()
 	return overlap
 
 func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array) -> Rect2i:
@@ -383,28 +383,23 @@ func _damage_bar_cells(side: Vector3, up: Vector3) -> Dictionary:
 	var size := HealthBars.BAR_SIZE
 	for point in health_bars.positions_for_damage_layout():
 		var centre := Vector2(point.dot(side), point.dot(up))
-		var bounds := Rect2(centre - size * 0.5, size)
-		var first := Vector2i((bounds.position / BAR_LAYOUT_CELL).floor())
-		var last := Vector2i((bounds.end / BAR_LAYOUT_CELL).floor())
-		for y in range(first.y, last.y + 1):
-			var row := y << 16
-			for x in range(first.x, last.x + 1):
-				var cell := row + x
-				if not cells.has(cell):
-					cells[cell] = []
-				cells[cell].append(bounds)
+		var coordinate := Vector2i((centre / BAR_LAYOUT_CELL).floor())
+		var cell := (coordinate.y << 16) + coordinate.x
+		if not cells.has(cell):
+			cells[cell] = []
+		cells[cell].append(Rect2(centre - size * 0.5, size))
 	return cells
 
 static func _hits_bar(cells: Dictionary, bounds: Rect2) -> bool:
-	var first := Vector2i((bounds.position / BAR_LAYOUT_CELL).floor())
-	var last := Vector2i((bounds.end / BAR_LAYOUT_CELL).floor())
+	var first := Vector2i(((bounds.position - BAR_QUERY_PADDING) / BAR_LAYOUT_CELL).floor())
+	var last := Vector2i(((bounds.end + BAR_QUERY_PADDING) / BAR_LAYOUT_CELL).floor())
 	for y in range(first.y, last.y + 1):
 		var row := y << 16
 		for x in range(first.x, last.x + 1):
-			var cell := row + x
-			if not cells.has(cell):
+			var bars: Variant = cells.get(row + x)
+			if bars == null:
 				continue
-			for bar: Rect2 in cells[cell]:
+			for bar: Rect2 in bars:
 				if bar.intersects(bounds):
 					return true
 	return false
