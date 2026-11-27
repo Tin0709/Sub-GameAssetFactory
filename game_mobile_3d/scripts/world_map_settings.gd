@@ -29,6 +29,7 @@ const NAMED := {
 	"ForestWeather": "biome-weather",
 	"BiomePreset": "biome-preset",
 	"BiomeQuality": "biome-quality",
+	"PortableAmbientTint": "ambient_tint_by_hour",
 	"ActorGroundLightScale": "actor-ground-light",
 	"DisplayEdgeStrength": "display_edge_strength",
 	"PortableNightBloom": "night_soft_bloom",
@@ -416,6 +417,7 @@ func _rebuild(_text: String = "") -> void:
 			var biome := _section("Đồ họa bản đồ")
 			_add_row(biome, "biome-preset")
 			_add_row(biome, "biome-quality")
+			_add_row(biome, "ambient_tint_by_hour")
 			_add_row(biome, "actor-ground-light")
 			_add_row(biome, "display_edge_strength")
 			_add_row(biome, "night_soft_bloom")

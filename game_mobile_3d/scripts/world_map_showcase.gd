@@ -3747,6 +3747,10 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 	return OK
 
 func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
+	if changed_effect in [&"", &"ambient_tint_by_hour"] and level.biome_controller != null:
+		level.biome_controller.refresh()
+		if changed_effect == &"ambient_tint_by_hour":
+			return
 	if changed_effect in [&"", &"mist_front_transfer", &"mist_midground_clearance", &"mist_depth_sampling"] and level.biome_controller != null:
 		level.biome_controller.refresh_mist_settings()
 		if changed_effect != &"":

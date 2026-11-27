@@ -184,6 +184,7 @@ func verify() -> void:
 	check(is_equal_approx(light.shadow_blur, 2.1), "Shadow refresh retains the active biome radius")
 	check(light.light_color.is_equal_approx(profile.noon_sun_color), "Authored Noon remains unchanged")
 	check(env.fog_light_color.is_equal_approx(profile.noon_fog_color), "Noon fog retains its anchor")
+	verify_portable_ambient_tint(world, profile, light, env)
 	world.showcase.set_hour(7.)
 	var morning := light.light_color
 	var morning_fog := env.fog_light_color
@@ -307,6 +308,50 @@ func verify() -> void:
 	check(is_equal_approx(light.shadow_opacity, shadow_profile.shadow_opacity),
 		"Returning to clear weather restores the imported map's shadow opacity")
 	finish(world)
+
+func verify_portable_ambient_tint(world: Node, profile: Resource, light: DirectionalLight3D, env: Environment) -> void:
+	const EFFECT := &"ambient_tint_by_hour"
+	const LUMA := Vector3(.2126, .7152, .0722)
+	world.showcase.set_hour(19.5)
+	var dusk: Color = env.ambient_light_color
+	var base: Color = profile.day_night.ambient_color.sample(19.5 / 24.)
+	var dusk_linear := dusk.srgb_to_linear()
+	var base_linear := base.srgb_to_linear()
+	check(dusk.r > base.r and dusk.b > base.b, "Woodland accents the diffuse sky at dusk")
+	check(is_equal_approx(Vector3(dusk_linear.r,dusk_linear.g,dusk_linear.b).dot(LUMA),
+		Vector3(base_linear.r,base_linear.g,base_linear.b).dot(LUMA)), "Dusk tint preserves the diffuse source luminance")
+	var slider := world.showcase._settings._widgets.get(String(EFFECT)) as HSlider
+	check(slider != null and slider.editable and slider.value == 1., "The imported biome exposes the active tint control")
+	var sky_field: Node = world.ambient
+	if sky_field.is_active():
+		var center := Vector3(dusk_linear.r,dusk_linear.g,dusk_linear.b) * env.ambient_light_energy
+		check(sky_field._material.get_shader_parameter("center").is_equal_approx(center),
+			"Changing the hour immediately publishes the new ambient color to the sky")
+	if slider != null:
+		var key_energy := light.light_energy
+		var fog := env.fog_light_color
+		slider.drag_started.emit()
+		slider.value = 0.
+		slider.drag_ended.emit(true)
+		check(env.ambient_light_color.is_equal_approx(base), "The portable tint control updates lighting immediately")
+		check(light.light_energy == key_energy and env.fog_light_color == fog,
+			"The ambient control preserves the directional source and fog color")
+		world.showcase._settings._undo_button.pressed.emit()
+		check(slider.value == 1. and env.ambient_light_color.is_equal_approx(dusk), "Undo restores the tint and slider")
+		var file := "user://woodland_sky_validation_%d.cfg" % OS.get_process_id()
+		slider.value = .35
+		check(world.showcase.save_lighting_mix(file) == OK, "The existing lighting recipe can save the tint")
+		slider.value = 0.
+		check(world.showcase.load_lighting_mix(file) == OK
+			and is_equal_approx(slider.value,.35) and env.ambient_light_color.r > base.r,
+			"Loading the shared recipe republishes the portable tint")
+		DirAccess.remove_absolute(file)
+		world.showcase.reset_lighting_mix()
+	for hour: float in [7.,12.,16.5,22.]:
+		world.showcase.set_hour(hour)
+		check(env.ambient_light_color.is_equal_approx(profile.day_night.ambient_color.sample(hour / 24.)),
+			"Outside dusk the authored ambient color stays neutral at %s" % hour)
+
 
 func finish(world: Node = null) -> void:
 	if world != null:

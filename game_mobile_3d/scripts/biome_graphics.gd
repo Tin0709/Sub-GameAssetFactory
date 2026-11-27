@@ -35,6 +35,8 @@ var _settings_status: Label
 var _settings_preset: OptionButton
 var _settings_quality: OptionButton
 var _actor_ground_light: ActorGroundLight
+var _ambient_tint_slider: HSlider
+var _ambient_tint_drag_before := 1.
 var _actor_ground_slider: HSlider
 var _actor_ground_drag_before := 1.
 var _display_edge_slider: HSlider
@@ -120,6 +122,21 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 		_settings_quality.add_item(label)
 	_settings_quality.item_selected.connect(func(index: int) -> void: set_quality(index as Quality))
 	parent.add_child(_settings_quality)
+
+	if _choices.any(func(profile: Profile) -> bool: return profile.ambient_tint_by_hour != null):
+		_ambient_tint_slider = HSlider.new()
+		_ambient_tint_slider.name = "PortableAmbientTint"
+		_ambient_tint_slider.max_value = 1.
+		_ambient_tint_slider.step = .05
+		_ambient_tint_slider.value_changed.connect(func(value: float):
+			_world.showcase.set_lighting_scale(&"ambient_tint_by_hour", value))
+		_ambient_tint_slider.drag_started.connect(func():
+			_ambient_tint_drag_before = _world.showcase._lighting_scale(&"ambient_tint_by_hour"))
+		_ambient_tint_slider.drag_ended.connect(func(changed: bool):
+			if changed:
+				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
+					&"ambient_tint_by_hour", _ambient_tint_drag_before)))
+		parent.add_child(_ambient_tint_slider)
 
 	if _has_actor_ground_settings():
 		_actor_ground_slider = HSlider.new()
@@ -272,6 +289,9 @@ func _refresh_settings() -> void:
 		_settings_preset.select(index)
 	if _settings_quality.selected != quality:
 		_settings_quality.select(quality)
+	if _ambient_tint_slider != null:
+		_ambient_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
+		_ambient_tint_slider.editable = _profile.ambient_tint_by_hour != null and _world.look.stage == 2
 	if _actor_ground_slider != null:
 		_actor_ground_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_ground_light"))
 		_actor_ground_slider.editable = quality != Quality.ESSENTIAL and _profile.actor_ground_light_by_hour != null \
@@ -553,7 +573,10 @@ func refresh() -> void:
 	RenderSettings.apply_bloom(env, _profile.glow_intensity > 0.,
 		_profile.glow_intensity, _profile.glow_bloom, _profile.glow_hdr_threshold)
 	_weather.apply_lighting(_profile.overcast, sun, env, hour)
-	env.ambient_light_color = _profile.tint_ambient(hour, env.ambient_light_color)
+	env.ambient_light_color = _profile.tint_ambient(hour, env.ambient_light_color,
+		_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
+	if _world.ambient != null:
+		_world.ambient.refresh()
 	# Scale the authored depth fog only after applying the weather response.
 	var fog_gain := _profile.essential_fog_scale if quality == Quality.ESSENTIAL and _profile.spatial_mist else 1.
 	env.fog_density *= fog_gain
