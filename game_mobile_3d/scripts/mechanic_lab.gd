@@ -535,7 +535,7 @@ func _ready() -> void:
 			$CombatEffects.add_child(_zombie_damage_numbers)
 			$Zombies.damage_numbers = _zombie_damage_numbers
 		player.grounded_melee_aim = $Zombies.aim_sabre
-		player.bow_target = $Zombies.bow_aim_point
+		player.bow_target = $Zombies.track_bow_aim
 		player.bow_drawn.connect(_on_bow_drawn)
 		player.bow_released.connect(_on_bow_released)
 		player.connect("grounded_sabre_impact", _on_grounded_attack)
@@ -1213,6 +1213,7 @@ func _load_bow(root: String) -> bool:
 	return true
 
 func _on_bow_drawn() -> void:
+	$Zombies.begin_bow_aim()
 	if _bow.ammo > 0:
 		_bow.play_charge(player.global_position + Vector3.UP)
 

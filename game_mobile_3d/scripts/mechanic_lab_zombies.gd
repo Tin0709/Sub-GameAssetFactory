@@ -170,6 +170,7 @@ var _landing_serial := -1
 var _pending_landings: Array[Dictionary] = []
 var _aim_serial := -1
 var _aim_target: Zombie
+var _bow_aim_target: Zombie
 var _attacker: CharacterBody3D
 var _attacker_visual: Node3D
 var _living_count := 0
@@ -458,6 +459,18 @@ func bolt_direction(muzzle: Vector3, forward: Vector3, serial: int, clear_launch
 	if target == null:
 		return forward
 	return (target.combat_center() - muzzle).normalized()
+
+func begin_bow_aim() -> void:
+	_bow_aim_target = null
+
+func track_bow_aim(reach: float, movement: Vector3) -> Variant:
+	var preferred: Zombie
+	if is_instance_valid(_bow_aim_target) and _bow_aim_target.health > 0 and not _bow_aim_target.is_queued_for_deletion():
+		preferred = _bow_aim_target
+	# Track the live pose through this draw. Prefer a new target when the
+	# current one leaves range or moves behind cover.
+	_bow_aim_target = _find_attack_target(reach, movement, true, preferred)
+	return _bow_aim_target.combat_center() if _bow_aim_target != null else null
 
 func bow_aim_point(reach: float, movement: Vector3, clear_launch := Callable()) -> Variant:
 	var target := _find_attack_target(reach, movement, true, null, clear_launch)

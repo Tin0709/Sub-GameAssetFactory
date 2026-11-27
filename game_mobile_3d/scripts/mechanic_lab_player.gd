@@ -278,6 +278,7 @@ func attack(value: bool) -> void:
 		if value and not bow_busy() and not is_dead and bow_can_draw.is_valid() and bow_can_draw.call():
 			resume_gameplay()
 			_bow_drawing = true
+			_bow_aim_tick = -1
 			_bow_held_seconds = 0.0
 			_bow_charge_ready_time = INF
 			bow_release_pose_time = INF

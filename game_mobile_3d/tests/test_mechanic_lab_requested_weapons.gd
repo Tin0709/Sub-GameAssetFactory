@@ -494,6 +494,7 @@ func run() -> void:
 		"Switching back restores the original Sabre")
 	await check_crossbow_flight_on_switch(lab, menu)
 	await check_bow_flight(lab, menu)
+	await check_bow_target_tracking(lab, menu, target)
 	await check_flying_projectile_cover(lab)
 	if DisplayServer.get_name() != "headless":
 		await check_presented_terrain_impacts(lab, menu)
@@ -512,6 +513,45 @@ func run() -> void:
 		await process_frame
 	print("MECHANIC_LAB_REQUESTED_WEAPONS failures=", failures)
 	quit(1 if failures else 0)
+
+func check_bow_target_tracking(lab: Node3D, menu: OptionButton, adult: CharacterBody3D) -> void:
+	lab.reset_player()
+	equip(menu, 6)
+	await ticks(12)
+	var group := lab.get_node("Zombies")
+	var previous_position := adult.global_position
+	var previous_health: int = adult.health
+	if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, true):
+		check(false, "Bow tracking fixture spawns a baby zombie")
+		return
+	var baby: Node3D = group.get_child(group.get_child_count() - 1)
+	baby.set_physics_process(false)
+	baby.health = 100
+	adult.health = 100
+	var origin: Vector3 = lab.player.global_position
+	adult.global_position = origin + Vector3(-2.0, 0.0, 4.8)
+	baby.global_position = origin + Vector3(2.8, 0.0, 8.4)
+	await ticks(9)
+	attack(true)
+	await ticks(16)
+	adult.global_position = origin + Vector3(-2.9, 0.0, 6.2)
+	baby.global_position = origin + Vector3(1.7, 0.0, 3.3)
+	await ticks(30)
+	var current_target: Vector3 = (adult.global_position - origin).normalized()
+	check(lab.player.visual.global_basis.z.dot(current_target) >= 0.995,
+		"Bow follows the initial moving target while a second eligible zombie moves closer")
+	attack(false)
+	await ticks(32)
+	check(adult.health == 46 and baby.health == 100, "Releasing a charged shot hits the tracked zombie")
+	await ticks(15)
+	await tap_attack()
+	await ticks(20)
+	check(adult.health == 46 and baby.health == 82, "The next Bow draw can select the closer zombie")
+	baby.free()
+	adult.global_position = previous_position
+	adult.health = previous_health
+	lab.reset_player()
+	equip(menu, 0)
 
 func check_flying_projectile_cover(lab: Node3D) -> void:
 	var wall := StaticBody3D.new()
