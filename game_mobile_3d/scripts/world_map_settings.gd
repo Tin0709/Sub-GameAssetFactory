@@ -40,6 +40,7 @@ const NAMED := {
 	"TerrainMistVisibility": "terrain_mist_visibility",
 	"PortableMistFrontTransfer": "mist_front_transfer",
 	"PortableMistDepthSampling": "mist_depth_sampling",
+	"PortableTwilightHaze": "twilight_ground_haze",
 	"PortableMistMidgroundClearance": "mist_midground_clearance",
 	"SettingsPresetMessage": "preset-message",
 }
@@ -428,6 +429,7 @@ func _rebuild(_text: String = "") -> void:
 			_add_row(biome, "stone_foot_fill")
 			_add_row(biome, "terrain_mist_visibility")
 			_add_row(biome, "mist_depth_sampling")
+			_add_row(biome, "twilight_ground_haze")
 			var mix := _section("Preset ánh sáng")
 			_add_row_buttons(mix, ["preset"] + PRESETS)
 			_add_row(mix, "preset-message")

@@ -11,8 +11,8 @@
 [sub_resource type="Resource" id="WoodlandTwilightHaze"]
 script = ExtResource("haze")
 depth_behind_subject_m = Vector2(2.5, 7.5)
-height_above_map_base_m = Vector2(0.4, 4.8)
-max_gain = 2.0
+height_above_map_base_m = Vector2(0.4, 9.0)
+max_gain = 3.0
 morning_hours = Vector4(0, 0, 0, 0)
 evening_hours = Vector4(18.75, 19.5, 20, 21.15)
 

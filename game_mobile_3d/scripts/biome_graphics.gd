@@ -64,6 +64,8 @@ var _mist_clearance_slider: HSlider
 var _mist_clearance_drag_before := 1.
 var _mist_depth_slider: HSlider
 var _mist_depth_drag_before := 1.
+var _twilight_haze_slider: HSlider
+var _twilight_haze_drag_before := 1.
 var _allow_spatial_mist := true
 var _path_fixture := PathFixture.new()
 var _path_lamppost := PathLamppost.new()
@@ -307,6 +309,21 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 					&"mist_depth_sampling", _mist_depth_drag_before)))
 		parent.add_child(_mist_depth_slider)
 
+	if _choices.any(func(profile: Profile) -> bool: return profile.twilight_ground_haze != null):
+		_twilight_haze_slider = HSlider.new()
+		_twilight_haze_slider.name = "PortableTwilightHaze"
+		_twilight_haze_slider.max_value = 1.
+		_twilight_haze_slider.step = .05
+		_twilight_haze_slider.value_changed.connect(func(value: float):
+			_world.showcase.set_lighting_scale(&"twilight_ground_haze", value))
+		_twilight_haze_slider.drag_started.connect(func():
+			_twilight_haze_drag_before = _world.showcase._lighting_scale(&"twilight_ground_haze"))
+		_twilight_haze_slider.drag_ended.connect(func(changed: bool):
+			if changed:
+				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
+					&"twilight_ground_haze", _twilight_haze_drag_before)))
+		parent.add_child(_twilight_haze_slider)
+
 	_settings_status = Label.new()
 	parent.add_child(_settings_status)
 	_refresh_settings()
@@ -371,6 +388,12 @@ func _refresh_settings() -> void:
 	if _mist_depth_slider != null:
 		_mist_depth_slider.set_value_no_signal(_world.showcase._lighting_scale(&"mist_depth_sampling"))
 		_mist_depth_slider.editable = _mist_depth_available()
+	if _twilight_haze_slider != null:
+		_twilight_haze_slider.set_value_no_signal(_world.showcase._lighting_scale(&"twilight_ground_haze"))
+		_twilight_haze_slider.editable = _twilight_haze_available()
+
+func _twilight_haze_available() -> bool:
+	return is_instance_valid(_mist) and _mist.visible and _profile.twilight_ground_haze != null
 
 func _mist_depth_available() -> bool:
 	return is_instance_valid(_mist) and _mist.visible and _profile.mist_depth_sampling_by_hour != null \
@@ -848,7 +871,8 @@ func _update_spatial_mist() -> void:
 		var position: Vector3 = _world.presentation.player_position()
 		var subject_depth := -camera.global_basis.z.dot(position - camera.global_position)
 		var near_layer: Vector3 = _mist_sample.near_layer
-		_mist_sample.ground_haze = _profile.sample_ground_haze(_world.showcase.hour, subject_depth, near_layer.z)
+		_mist_sample.ground_haze = _profile.sample_ground_haze(_world.showcase.hour, subject_depth, near_layer.z,
+			1., _world.showcase._lighting_scale(&"twilight_ground_haze"))
 		var time: float = _world.showcase.hour / 24.
 		_mist_sample.depth_sampling_weight = DayNight.sample_curve(_profile.mist_depth_sampling_by_hour, time, 0.) \
 			* _world.showcase._lighting_scale(&"mist_depth_sampling") if not _world.showcase._balanced_preview else 0.
@@ -870,6 +894,8 @@ func _update_spatial_mist() -> void:
 		_mist_clearance_slider.editable = _mist.visible and _profile.mist_midground_clearance_by_hour != null
 	if _mist_depth_slider != null:
 		_mist_depth_slider.editable = _mist_depth_available()
+	if _twilight_haze_slider != null:
+		_twilight_haze_slider.editable = _twilight_haze_available()
 
 func handle_key(event: InputEventKey) -> bool:
 	match event.physical_keycode:

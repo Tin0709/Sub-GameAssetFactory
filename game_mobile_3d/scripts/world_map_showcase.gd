@@ -3758,7 +3758,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		level.biome_controller.refresh()
 		if changed_effect != &"":
 			return
-	if changed_effect in [&"", &"mist_front_transfer", &"mist_midground_clearance", &"mist_depth_sampling"] and level.biome_controller != null:
+	if changed_effect in [&"", &"mist_front_transfer", &"mist_midground_clearance", &"mist_depth_sampling",
+			&"twilight_ground_haze"] and level.biome_controller != null:
 		level.biome_controller.refresh_mist_settings()
 		if changed_effect != &"":
 			return

@@ -84,6 +84,8 @@ func verify() -> void:
 			"Layer controls and Meadow leave the shared payload neutral")
 		if twilight_haze.size() == 8:
 			var moved: PackedFloat32Array = profile.sample_ground_haze(19.5, 24., 10.)
+			check(is_equal_approx(twilight_haze[3], 12.) and is_equal_approx(twilight_haze[4], 3.),
+				"Woodland supports a broader softly lit twilight layer over the same base height")
 			check(is_equal_approx(moved[0] - twilight_haze[0], 4.) and is_equal_approx(moved[2] - twilight_haze[2], 7.),
 				"Moving the subject or changing map elevation moves the depth or height envelope")
 	else:
@@ -192,6 +194,7 @@ func verify() -> void:
 	verify_portable_ambient_tint(world, profile, light, env)
 	verify_portable_sun_course(world, light, env)
 	verify_portable_day_shadows(world, profile, light, env)
+	verify_portable_twilight_haze(world)
 	world.showcase.set_hour(7.)
 	var morning := light.light_color
 	var morning_fog := env.fog_light_color
@@ -471,6 +474,46 @@ func verify_portable_day_shadows(world: Node, profile: Resource, light: Directio
 		check(old.save(path) == OK and world.showcase.load_lighting_mix(path) == OK and slider.value == 0.,
 			"Existing recipes retain their earlier shadow shape")
 	DirAccess.remove_absolute(path)
+	world.showcase.reset_lighting_mix()
+
+
+func verify_portable_twilight_haze(world: Node) -> void:
+	const EFFECT := &"twilight_ground_haze"
+	var graphics: Node = world.biome_controller
+	world.showcase.set_hour(19.5)
+	var slider := world.showcase._settings._widgets.get(String(EFFECT)) as HSlider
+	check(slider != null and slider.value == 1., "Woodland exposes the shared twilight haze control")
+	if slider == null:
+		return
+	var mist: Node = graphics._mist
+	var available: bool = is_instance_valid(mist) and mist.visible
+	check(slider.editable == available, "The twilight control reflects Mobile mist availability")
+	if not available:
+		return
+	mist._process(0.)
+	var optics: PackedByteArray = mist.effect._parameters.duplicate()
+	var haze: PackedByteArray = mist.effect._ground_haze_parameters.duplicate()
+	check(is_equal_approx(haze.decode_float(16), 3.), "The widened twilight layer reaches the mist renderer")
+	slider.drag_started.emit()
+	slider.value = 0.
+	slider.drag_ended.emit(true)
+	mist._process(0.)
+	check(mist.effect._ground_haze_parameters.decode_float(16) == 0.
+		and optics == mist.effect._parameters, "Removing twilight haze preserves the optical payload")
+	world.showcase._settings._undo_button.pressed.emit()
+	mist._process(0.)
+	check(slider.value == 1. and haze == mist.effect._ground_haze_parameters,
+		"Undo restores the twilight haze payload")
+	var file := "user://woodland_twilight_validation_%d.cfg" % OS.get_process_id()
+	slider.value = .35
+	check(world.showcase.save_lighting_mix(file) == OK, "The lighting preset saves the twilight haze setting")
+	slider.value = 0.
+	check(world.showcase.load_lighting_mix(file) == OK and is_equal_approx(slider.value, .35),
+		"Loading a lighting preset republishes the twilight haze setting")
+	mist._process(0.)
+	check(is_equal_approx(mist.effect._ground_haze_parameters.decode_float(16), 1.05),
+		"The restored amount reaches the mist renderer")
+	DirAccess.remove_absolute(file)
 	world.showcase.reset_lighting_mix()
 
 
