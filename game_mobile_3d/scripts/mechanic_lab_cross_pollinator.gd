@@ -222,6 +222,12 @@ func _ready() -> void:
 func fire(origin: Vector3, direction: Vector3, serial: int, clearance_start: Vector3, launch_sample := -1.0) -> bool:
 	return _fire_projectile(origin, direction, serial, clearance_start, BOLT_SPEED, STRIKE, false, launch_sample)
 
+func has_clear_aim_path(point: Vector3, muzzle: Vector3) -> bool:
+	var hit := _sweep_bolt(get_world_3d().direct_space_state, muzzle, point, BOLT_MASK)
+	# A living target can intercept the bolt before a wall behind it.
+	var collider := hit.get("collider") as CollisionObject3D
+	return hit.is_empty() or (collider != null and (collider.collision_layer & WORLD_MASK) == 0)
+
 func _fire_projectile(origin: Vector3, direction: Vector3, serial: int, clearance_start: Vector3,
 		speed: float, strike: Dictionary = STRIKE, charged := false, launch_sample := -1.0) -> bool:
 	if ammo == 0:

@@ -1265,7 +1265,7 @@ func _on_grounded_attack(index: int, clip: String, serial: int, sample_time: flo
 			if not aim.is_zero_approx():
 				direction = aim.normalized()
 	else:
-		direction = $Zombies.bolt_direction(muzzle, forward, serial)
+		direction = $Zombies.bolt_direction(muzzle, forward, serial, _crossbow.has_clear_aim_path.bind(muzzle))
 	var clearance_start := Vector3(player.global_position.x, muzzle.y, player.global_position.z)
 	_crossbow.fire(muzzle, direction, serial, clearance_start, player.crossbow_release_pose_time)
 

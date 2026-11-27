@@ -360,18 +360,22 @@ func aim_sabre(index: int, serial: int, movement: Vector3) -> Vector3:
 	direction.y = 0.0
 	return direction
 
-func _find_attack_target(reach: float, movement: Vector3, ranged := false, preferred: Zombie = null) -> Zombie:
+func _find_attack_target(reach: float, movement: Vector3, ranged := false, preferred: Zombie = null,
+		clear_launch := Callable()) -> Zombie:
 	var origin := _attacker.global_position
 	var space := get_world_3d().direct_space_state
 	var ray := _melee_ray(origin)
 	var reach_squared := reach * reach
+	var check_launch := clear_launch.is_valid()
 	# Hold a valid melee lock through the windup to avoid switching when
 	# two zombies cross. Reacquire if the locked target can no longer be hit.
 	if preferred != null:
 		var offset := preferred.global_position - origin
-		if absf(offset.y) <= GROUND_HEIGHT_LIMIT and Vector2(offset.x, offset.z).length_squared() <= reach_squared:
+		var distance_squared := offset.length_squared() if ranged else Vector2(offset.x, offset.z).length_squared()
+		if (ranged or absf(offset.y) <= GROUND_HEIGHT_LIMIT) and distance_squared <= reach_squared:
 			ray.to = preferred.combat_center()
-			if space.intersect_ray(ray).is_empty():
+			var visible: bool = clear_launch.call(ray.to) if check_launch else space.intersect_ray(ray).is_empty()
+			if visible:
 				return preferred
 	var nearest: Zombie
 	var nearest_squared := INF
@@ -386,7 +390,7 @@ func _find_attack_target(reach: float, movement: Vector3, ranged := false, prefe
 		if distance_squared > reach_squared or distance_squared >= nearest_squared or offset.dot(movement) < 0.0:
 			continue
 		ray.to = zombie.combat_center()
-		if space.intersect_ray(ray).is_empty():
+		if space.intersect_ray(ray).is_empty() and (not check_launch or clear_launch.call(ray.to)):
 			nearest = zombie
 			nearest_squared = distance_squared
 	return nearest
@@ -405,12 +409,12 @@ func _strikes() -> Array:
 		return CURVED_STRIKES
 	return SWORD_STRIKES if sword_equipped else SABRE_STRIKES
 
-func bolt_direction(muzzle: Vector3, forward: Vector3, serial: int) -> Vector3:
-	var target: Zombie
-	if serial == _aim_serial and is_instance_valid(_aim_target) and _aim_target.health > 0:
-		target = _aim_target
-	else:
-		target = _find_attack_target(CrossPollinator.AIM_RANGE, forward, true)
+func bolt_direction(muzzle: Vector3, forward: Vector3, serial: int, clear_launch: Callable) -> Vector3:
+	var locked: Zombie
+	if serial == _aim_serial and is_instance_valid(_aim_target) and _aim_target.health > 0 \
+			and not _aim_target.is_queued_for_deletion():
+		locked = _aim_target
+	var target := _find_attack_target(CrossPollinator.AIM_RANGE, forward, true, locked, clear_launch)
 	if target == null:
 		return forward
 	return (target.combat_center() - muzzle).normalized()
