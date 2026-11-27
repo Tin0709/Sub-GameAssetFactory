@@ -185,6 +185,7 @@ func verify() -> void:
 	check(light.light_color.is_equal_approx(profile.noon_sun_color), "Authored Noon remains unchanged")
 	check(env.fog_light_color.is_equal_approx(profile.noon_fog_color), "Noon fog retains its anchor")
 	verify_portable_ambient_tint(world, profile, light, env)
+	verify_portable_sun_course(world, light, env)
 	world.showcase.set_hour(7.)
 	var morning := light.light_color
 	var morning_fog := env.fog_light_color
@@ -351,6 +352,54 @@ func verify_portable_ambient_tint(world: Node, profile: Resource, light: Directi
 		world.showcase.set_hour(hour)
 		check(env.ambient_light_color.is_equal_approx(profile.day_night.ambient_color.sample(hour / 24.)),
 			"Outside dusk the authored ambient color stays neutral at %s" % hour)
+
+
+func verify_portable_sun_course(world: Node, light: DirectionalLight3D, env: Environment) -> void:
+	const EFFECT := &"sun_course_adjustment"
+	world.showcase.set_hour(16.5)
+	var new_direction := light.rotation_degrees
+	var energy := light.light_energy
+	var color := light.light_color
+	var fog := env.fog_light_color
+	var slider := world.showcase._settings._widgets.get(String(EFFECT)) as HSlider
+	check(slider != null and slider.value == 1. and slider.editable,
+		"Woodland exposes its active afternoon direction control")
+	check(is_equal_approx(new_direction.y, 88.5) and absf(new_direction.x + 20.11383) < .001,
+		"Woodland starts with the calibrated afternoon direction")
+	if slider == null:
+		return
+	slider.drag_started.emit()
+	slider.value = 0.
+	slider.drag_ended.emit(true)
+	check(light.rotation_degrees.is_equal_approx(Vector3(-16., 35., 0.)),
+		"The direction control restores the authored base without delay")
+	check(light.light_energy == energy and light.light_color == color and env.fog_light_color == fog,
+		"Changing directions leaves the color and power of the light and fog intact")
+	world.showcase._settings._undo_button.pressed.emit()
+	check(slider.value == 1. and light.rotation_degrees.is_equal_approx(new_direction),
+		"Undo restores the current afternoon direction")
+	for hour: float in [7., 12., 19.5, 22.]:
+		world.showcase.set_hour(hour)
+		var active_angle := light.rotation_degrees
+		slider.value = 0.
+		check(light.rotation_degrees.is_equal_approx(active_angle), "Direction curve is neutral at %s" % hour)
+		slider.value = 1.
+	world.showcase.set_hour(16.5)
+	var file := "user://woodland_course_validation_%d.cfg" % OS.get_process_id()
+	slider.value = .35
+	var saved := light.rotation_degrees
+	check(world.showcase.save_lighting_mix(file) == OK, "The shared recipe saves the afternoon direction control")
+	slider.value = 0.
+	check(world.showcase.load_lighting_mix(file) == OK and is_equal_approx(slider.value,.35)
+		and light.rotation_degrees.is_equal_approx(saved), "Loading a recipe restores the portable direction")
+	var old := ConfigFile.new()
+	if old.load(file) == OK:
+		old.set_value("recipe", "version", 241)
+		old.erase_section_key("strengths", String(EFFECT))
+		check(old.save(file) == OK and world.showcase.load_lighting_mix(file) == OK and slider.value == 0.,
+			"Older recipes keep their previous direction")
+	DirAccess.remove_absolute(file)
+	world.showcase.reset_lighting_mix()
 
 
 func finish(world: Node = null) -> void:

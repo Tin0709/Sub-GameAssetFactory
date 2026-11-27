@@ -329,6 +329,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"dusk_key_fade": ["Tắt nắng dần lúc chạng vạng", 1.],
 	&"moon_shadow_handoff": ["Chuyển hướng bóng dịu lúc lên trăng", 1.],
 	&"afternoon_key_response": ["Nắng cuối chiều", 1.],
+	&"sun_course_adjustment": ["Hướng nắng chiều", 1.],
 	&"sunrise_key_response": ["Nắng chuyển lúc bình minh", 1.],
 	&"sunrise_elevation": ["Góc nắng rạng sáng", 1.],
 	&"forest_accents": ["Forest glow accents", 1.375],
@@ -391,7 +392,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 241
+const LIGHTING_MIX_VERSION := 242
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -3732,6 +3733,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 241 and effect == &"lantern_terrain_shadow":
 			missing_value = 0.
+		if version < 242 and effect == &"sun_course_adjustment":
+			missing_value = 0.
 		var value: Variant = config.get_value("strengths", String(effect), missing_value)
 		var maximum: float = LIGHTING_MIX_CONTROLS[effect][1]
 		if not (value is int or value is float) or not is_finite(value) or value < 0. or value > maximum:
@@ -3747,9 +3750,9 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 	return OK
 
 func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
-	if changed_effect in [&"", &"ambient_tint_by_hour"] and level.biome_controller != null:
+	if changed_effect in [&"", &"ambient_tint_by_hour", &"sun_course_adjustment"] and level.biome_controller != null:
 		level.biome_controller.refresh()
-		if changed_effect == &"ambient_tint_by_hour":
+		if changed_effect != &"":
 			return
 	if changed_effect in [&"", &"mist_front_transfer", &"mist_midground_clearance", &"mist_depth_sampling"] and level.biome_controller != null:
 		level.biome_controller.refresh_mist_settings()
@@ -4995,7 +4998,7 @@ func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) ->
 func _build_lighting_mix(box: VBoxContainer) -> void:
 	_build_lighting_presets(box, true)
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
-		if effect in [&"actor_ground_light", &"mist_midground_clearance"]:
+		if effect in [&"actor_ground_light", &"mist_midground_clearance", &"sun_course_adjustment"]:
 			continue
 		var spec: Array = LIGHTING_MIX_CONTROLS[effect]
 		var row := HBoxContainer.new()

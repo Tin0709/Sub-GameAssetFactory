@@ -35,6 +35,8 @@ var _settings_status: Label
 var _settings_preset: OptionButton
 var _settings_quality: OptionButton
 var _actor_ground_light: ActorGroundLight
+var _sun_course_slider: HSlider
+var _sun_course_drag_before := 1.
 var _ambient_tint_slider: HSlider
 var _ambient_tint_drag_before := 1.
 var _actor_ground_slider: HSlider
@@ -122,6 +124,21 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 		_settings_quality.add_item(label)
 	_settings_quality.item_selected.connect(func(index: int) -> void: set_quality(index as Quality))
 	parent.add_child(_settings_quality)
+
+	if _choices.any(func(profile: Profile) -> bool: return _has_sun_course(profile)):
+		_sun_course_slider = HSlider.new()
+		_sun_course_slider.name = "PortableSunCourse"
+		_sun_course_slider.max_value = 1.
+		_sun_course_slider.step = .05
+		_sun_course_slider.value_changed.connect(func(value: float):
+			_world.showcase.set_lighting_scale(&"sun_course_adjustment", value))
+		_sun_course_slider.drag_started.connect(func():
+			_sun_course_drag_before = _world.showcase._lighting_scale(&"sun_course_adjustment"))
+		_sun_course_slider.drag_ended.connect(func(changed: bool):
+			if changed:
+				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
+					&"sun_course_adjustment", _sun_course_drag_before)))
+		parent.add_child(_sun_course_slider)
 
 	if _choices.any(func(profile: Profile) -> bool: return profile.ambient_tint_by_hour != null):
 		_ambient_tint_slider = HSlider.new()
@@ -289,6 +306,9 @@ func _refresh_settings() -> void:
 		_settings_preset.select(index)
 	if _settings_quality.selected != quality:
 		_settings_quality.select(quality)
+	if _sun_course_slider != null:
+		_sun_course_slider.set_value_no_signal(_world.showcase._lighting_scale(&"sun_course_adjustment"))
+		_sun_course_slider.editable = _has_sun_course(_profile) and _world.look.stage == 2
 	if _ambient_tint_slider != null:
 		_ambient_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 		_ambient_tint_slider.editable = _profile.ambient_tint_by_hour != null and _world.look.stage == 2
@@ -476,6 +496,9 @@ func _process(delta: float) -> void:
 	_update_finish()
 	_update_spatial_mist()
 
+func _has_sun_course(profile: Profile) -> bool:
+	return profile.day_night != null and profile.day_night.has_sun_course_offsets()
+
 func _has_actor_ground_settings() -> bool:
 	if not ActorGroundLight.available() or _world.player.get("using_original_source") == true:
 		return false
@@ -545,10 +568,9 @@ func refresh() -> void:
 		env.ambient_light_color = day_night.sample_color(day_night.ambient_color, time, env.ambient_light_color)
 		sky = day_night.sample_color(day_night.sky_color, time, sky)
 		fog_color = day_night.sample_color(day_night.fog_color, time, fog_color)
-		var rotation := sun.rotation_degrees
-		rotation.x = day_night.sample_curve(day_night.sun_pitch_degrees, time, rotation.x)
-		rotation.y = day_night.sample_curve(day_night.sun_yaw_degrees, time, rotation.y)
-		if day_night.sun_pitch_degrees != null or day_night.sun_yaw_degrees != null:
+		var rotation := day_night.sample_sun_rotation(sun.rotation_degrees, time,
+			_world.showcase._lighting_scale(&"sun_course_adjustment"))
+		if rotation != sun.rotation_degrees:
 			sun.rotation_degrees = rotation
 		exposure = day_night.sample_curve(day_night.exposure, time, exposure)
 	var key_scale := DayNight.sample_curve(_profile.key_energy_by_hour, time, 1.)
