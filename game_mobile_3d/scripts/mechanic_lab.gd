@@ -1752,7 +1752,7 @@ func _on_melee_contact_visual(zombie: CharacterBody3D, point: Vector3, serial: i
 
 func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: int, sample_time := -1.0,
 		capsule := Vector2.ZERO, weapon_points := PackedVector3Array(), punch_axis := Vector3.ZERO,
-		splash := false, sweep_axis := Vector3.ZERO) -> void:
+		splash := false, sweep_axis := Vector3.ZERO, spark_priority_distance_squared := -1.0) -> void:
 	var has_surface := capsule.x > 0.0 and not weapon_points.is_empty()
 	var effect_point := ContactSparks.contact_surface_point(point, capsule, weapon_points, direction) if has_surface else point
 	var punch := not punch_axis.is_zero_approx()
@@ -1761,8 +1761,12 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 	if not has_arrow_sparks:
 		if _contact_sparks != null:
 			_sample_spark_walls()
-			var priority_point := effect_point if punch else point
-			var distance := priority_point.distance_squared_to(player.global_position + Vector3.UP)
+			# Dive attacks can land ahead of the player. The crowd budget
+			# uses their damage centre even when the sparks use the blade pose.
+			var distance := spark_priority_distance_squared
+			if distance < 0.0:
+				var priority_point := effect_point if punch else point
+				distance = priority_point.distance_squared_to(player.global_position + Vector3.UP)
 			if has_surface and _contact_sparks.has_wall_cover():
 				# When the swept blade selects the hidden side of a capsule,
 				# keep the spark and flash at the first blocking surface.
@@ -2396,7 +2400,8 @@ func _publish_melee_contact(contact: Dictionary, sample_time: float, weapon_poin
 			if travel.length_squared() >= 0.000025:
 				sweep_axis = travel.normalized()
 	_show_contact_fx(spark_center, contact.direction, contact.clip, contact.serial,
-		sample_time, capsule, weapon_points, punch_axis, splash, sweep_axis)
+		sample_time, capsule, weapon_points, punch_axis, splash, sweep_axis,
+		visual.get("spark_priority_distance_squared", -1.0))
 
 func _present_melee_feedback(display_time: float) -> void:
 	# Tone down overlapping splash highlights by attack. A separate strike

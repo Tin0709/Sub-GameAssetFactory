@@ -143,6 +143,7 @@ func run() -> void:
 	await check_body_flash_release()
 	await check_splash_flash_strength()
 	await check_crowd_splash_visibility()
+	await check_landing_spark_focus()
 	await check_damage_numbers_during_render_hitch()
 	await check_overlapping_damage_number_positions()
 	await check_direct_damage_number_pop_clearance()
@@ -1298,6 +1299,58 @@ func check_crowd_splash_visibility() -> void:
 			print("CROWD_FLASH_PEAK actors=", size, " direct=", peaks.max(), " splash=", peaks.min())
 		lab.free()
 
+
+func check_landing_spark_focus() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(18)
+	lab._select_weapon(lab.Weapon.CURVED_GREATSWORD)
+	var quality := lab.get_node("HUD/ImpactFxPanel/Rows/ContactSparkQuality") as OptionButton
+	quality.select(quality.get_item_index(lab.SparkBudget.LOW))
+	quality.item_selected.emit(quality.selected)
+	await ticks(18)
+	var player: CharacterBody3D = lab.player
+	var group = lab.get_node("Zombies")
+	var basis: Basis = player.visual.global_basis
+	var origin := player.global_position
+	var targets: Array[Vector3] = [Vector3(0, 0, 1.75), Vector3(-0.34, 0, 0.30), Vector3(0.38, 0, 0.27),
+		Vector3(-0.73, 0, 0.48), Vector3(0.74, 0, 0.50), Vector3(0, 0, 0.55),
+		Vector3(1.38, 0, 2.80), Vector3(-1.42, 0, 2.75)]
+	var zombies: Array[CharacterBody3D] = []
+	for i in targets.size():
+		if not group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, i % 2 == 1):
+			break
+		var zombie := group.get_child(i) as CharacterBody3D
+		zombie.set_physics_process(false)
+		zombie.collision_layer = 0
+		zombie.collision_mask = 0
+		zombie.global_position = origin + basis * targets[i]
+		zombie.health = 100
+		zombie.max_health = 100
+		zombies.append(zombie)
+	check(zombies.size() == targets.size() and player.drop_for_lab(5.0),
+		"The landing fixture starts a Curved Greatsword drop into eight mixed zombies")
+	await ticks(3)
+	attack(true)
+	await ticks(2)
+	attack(false)
+	var sparks := lab.get_node("ContactSparks") as ContactSparks
+	for i in 90:
+		await process_frame
+		if sparks._streaks.visible_instance_count > 0:
+			break
+	var centre_target := origin + basis * targets[0]
+	var centre_streaks := 0
+	for spark in sparks._particles:
+		var offset: Vector3 = spark.contact_point - centre_target
+		if spark.age < spark.lifetime and Vector2(offset.x, offset.z).length_squared() < 0.25:
+			centre_streaks += 1
+	check(zombies.map(func(zombie): return zombie.health) == [60, 60, 60, 60, 60, 60, 88, 88],
+		"The landing keeps all six full hits and both splash hits")
+	check(centre_streaks == 6 and sparks._streaks.visible_instance_count == 18,
+		"The light spark budget keeps a burst at the centre of the landing rather than the closest feet")
+	lab.free()
 
 func check_body_flash_release() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
