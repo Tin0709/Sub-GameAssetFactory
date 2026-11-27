@@ -874,10 +874,10 @@ func _terrain_contacts_at(body: PhysicalBone3D, space: PhysicsDirectSpaceState3D
 	return super._terrain_contacts_at(body, space, pose)
 
 
-func is_near_flat_floor(tolerance: float) -> bool:
+func is_near_lab_floor(tolerance: float) -> bool:
 	var floor_box := _flat_floor.shape as BoxShape3D
 	var floor_pose := _flat_floor.global_transform
-	if floor_box == null or not floor_pose.basis.y.is_equal_approx(Vector3.UP) \
+	if floor_box == null or floor_pose.basis.y.y < MIN_SUPPORT_NORMAL_Y \
 			or not floor_pose.basis.get_scale().is_equal_approx(Vector3.ONE):
 		return false
 	var floor_half := floor_box.size * 0.5
