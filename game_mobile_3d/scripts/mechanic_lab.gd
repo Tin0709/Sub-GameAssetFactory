@@ -1180,6 +1180,7 @@ func _load_bow(root: String) -> bool:
 	_bow.name = "Bow"
 	_bow.bolt_mesh = arrow
 	_bow.spark_cover = _arrow_spark_cover
+	_bow.charge_wall_cover = _closest_effect_cover
 	_bow.ammo_changed.connect(_set_bow_ammo)
 	_bow.arrow_impact.connect(_on_bow_impact)
 	_bow.target_impact_presented.connect(_present_projectile_contact.bind(Bow.ACTION))
@@ -2217,7 +2218,7 @@ func _combat_debris_cover(point: Vector3) -> PackedVector4Array:
 	return _closest_effect_cover(point, MovementDust.COMBAT_DEBRIS_COVER_RADIUS, MovementDust.COMBAT_PARTICLE_COVER_BOXES)
 
 func _closest_effect_cover(point: Vector3, radius: float, limit: int, receiver := RID(),
-		receiver_shape := -1) -> PackedVector4Array:
+		receiver_shape := -1, reference := Vector3.ZERO) -> PackedVector4Array:
 	if _effect_cover_probe == null:
 		_effect_cover_probe = PhysicsShapeQueryParameters3D.new()
 		_effect_cover_probe.shape = SphereShape3D.new()
@@ -2246,7 +2247,7 @@ func _closest_effect_cover(point: Vector3, radius: float, limit: int, receiver :
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance_squared < b.distance_squared)
 	var cover := PackedVector4Array()
 	for index in mini(candidates.size(), limit):
-		cover.append_array(_unit_box_axes(candidates[index].box))
+		cover.append_array(_unit_box_axes(candidates[index].box, reference))
 	return cover
 
 func _box_blocker(blocker: Dictionary) -> Dictionary:

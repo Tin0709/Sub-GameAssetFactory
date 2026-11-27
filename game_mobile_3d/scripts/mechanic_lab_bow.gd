@@ -12,6 +12,9 @@ const AMMO_LIMIT := 15
 const ATTACK_PERIOD_SECONDS := 0.4
 const CHARGE_TIME := 0.35
 const CHARGE_CUE_SHADER := preload("res://materials/mechanic_lab_bow_charge_cue.gdshader")
+const CHARGE_CUE_SIZE := 0.34
+const CHARGE_CUE_COVER_RADIUS := 0.241 # Half-diagonal of the largest billboard.
+const CHARGE_CUE_COVER_BOXES := 2
 const DRAW_START := 19.0 / 30.0
 const DRAW_HOLD := 35.0 / 30.0
 const RELEASE_START := 40.0 / 30.0
@@ -78,17 +81,20 @@ const NORMAL_STRIKE := {"damage": 18, "strength": 500.0, "angle": 25.0, "stagger
 const CHARGED_STRIKE := {"damage": 54, "strength": 500.0, "angle": 25.0, "stagger": 22.5}
 
 var _combat_audio: Node
+var charge_wall_cover: Callable
 var _charge_cue: MeshInstance3D
+var _charge_cue_material: ShaderMaterial
+var _charge_cover_count := 0
 var _charge_cue_cover := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, WORLD_MASK)
 
 func _ready() -> void:
 	super._ready()
 	_charge_cue_cover.hit_from_inside = true
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.34, 0.34)
-	var material := ShaderMaterial.new()
-	material.shader = CHARGE_CUE_SHADER
-	quad.material = material
+	quad.size = Vector2.ONE * CHARGE_CUE_SIZE
+	_charge_cue_material = ShaderMaterial.new()
+	_charge_cue_material.shader = CHARGE_CUE_SHADER
+	quad.material = _charge_cue_material
 	_charge_cue = MeshInstance3D.new()
 	_charge_cue.name = "BowChargeCue"
 	_charge_cue.mesh = quad
@@ -114,6 +120,16 @@ func present_charge_cue(age: float, display_pose: Transform3D, actor_position: V
 		return
 	_charge_cue.global_position = muzzle
 	_charge_cue.set_instance_shader_parameter(&"charge_age", minf(age, 0.18))
+	if charge_wall_cover.is_valid():
+		var axes: PackedVector4Array = charge_wall_cover.call(
+			muzzle, CHARGE_CUE_COVER_RADIUS, CHARGE_CUE_COVER_BOXES, RID(), -1, muzzle)
+		var count := floori(axes.size() / 3.0)
+		if count != _charge_cover_count:
+			_charge_cover_count = count
+			_charge_cue_material.set_shader_parameter(&"cover_count", count)
+		if count > 0:
+			axes.resize(CHARGE_CUE_COVER_BOXES * 3)
+			_charge_cue_material.set_shader_parameter(&"cover_axes", axes)
 
 func reset() -> void:
 	super.reset()

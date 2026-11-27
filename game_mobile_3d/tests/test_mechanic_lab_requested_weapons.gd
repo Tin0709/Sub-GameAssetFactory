@@ -695,6 +695,13 @@ func check_bow_ready_cover(lab: Node3D, cue: MeshInstance3D) -> void:
 	wall.position += toward_muzzle * 0.24
 	await ticks(8)
 	check(cue.visible, "The held Bow cue returns with the muzzle in front of the wall")
+	var material := cue.mesh.surface_get_material(0) as ShaderMaterial
+	check(material.get_shader_parameter(&"cover_count") == 1,
+		"The exposed glint still clips its billboard against the nearby wall")
+	wall.position += toward_muzzle * 0.32
+	await ticks(8)
+	check(cue.visible and material.get_shader_parameter(&"cover_count") == 0,
+		"The held glint clears its cover data when the wall leaves its footprint")
 	wall.queue_free()
 
 
