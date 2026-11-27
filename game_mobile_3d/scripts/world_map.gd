@@ -143,6 +143,9 @@ var biome_controller: BiomeGraphics
 ## Optional calibration for the west directional-air atlas in the verified lighting profile.
 @export var afternoon_west_air_payload := ""
 @export var afternoon_west_air_sha256 := ""
+## Optional additional actor ground-return field for the same afternoon directions and layout.
+@export var afternoon_east_actor_profile := ""
+@export var afternoon_east_actor_sha256 := ""
 @export var forest_road_layout_profile := ""
 @export var forest_road_layout_sha256 := ""
 @export var terrain_canopy_sky_profile := ""

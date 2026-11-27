@@ -19,6 +19,7 @@ var _terrain_hours: Array[float] = []
 var _terrain_directions: Array[Vector3] = []
 var _terrain_layers: Array[int] = []
 var _actor_fields: Array[ActorBounce] = []
+var _east_actor_field: ActorBounce
 var _noon_axis: Vector3
 var _right: Vector3
 var _sunset: Vector3
@@ -87,11 +88,28 @@ func setup(level: Node3D, sky: Node) -> void:
 	terrain_texture = terrain
 	_review = review
 	_casters_current = Callable(sky, "east_casters_current")
+	_east_actor_field = _load_east_actor(level, air.research_root, proof)
 	air.texture = west
 	air.east_texture = east
 	review.mist.effect.directional_grid = west
 	review.mist.effect.east_directional_grid = east
 	ready = true
+
+
+func _load_east_actor(level: Node3D, root: String, proof: Dictionary) -> ActorBounce:
+	var path := _under_root(root, level.afternoon_east_actor_profile)
+	if path.is_empty() or not FileAccess.file_exists(path) \
+			or FileAccess.get_sha256(path) != level.afternoon_east_actor_sha256:
+		return null
+	var descriptor: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not descriptor is Dictionary or descriptor.get("schema") != "gaf_afternoon_actor_field/1" \
+			or descriptor.get("map") != proof.map or descriptor.get("canopy_layout") != proof.canopy_layout \
+			or descriptor.get("directions") != _air_slots.size() \
+			or PackedInt32Array(descriptor.get("slots", [])) != PackedInt32Array(_air_slots):
+		return null
+	var candidate := ActorBounce.new()
+	candidate._configure(descriptor, path.get_base_dir(), true)
+	return candidate if candidate.available() else null
 
 
 func _air_atlas(air, stock: ImageTexture3D, descriptor: Dictionary) -> ImageTexture3D:
@@ -219,7 +237,13 @@ func _direction_weight(a: Vector3, b: Vector3, direction: Vector3) -> float:
 
 
 func actor_field(point: Vector3) -> ActorBounce:
-	return _actor_fields[1] if _actor_fields[1].fade(point) > 0. else _actor_fields[0]
+	if _actor_fields[1].fade(point) > 0.:
+		return _actor_fields[1]
+	if _actor_fields[0].fade(point) > 0.:
+		return _actor_fields[0]
+	if _east_actor_field != null and _east_actor_field.fade(point) > 0. and _casters_current.call():
+		return _east_actor_field
+	return _actor_fields[0]
 
 
 func actor_slots(slots: Vector4) -> Vector4:
