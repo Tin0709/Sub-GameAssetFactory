@@ -316,6 +316,7 @@ var _sabre_audio_aliases: Dictionary
 var _sabre_audio_rates: Dictionary
 var _shake_serial := -1
 var _shake_age := 0.0
+var _shake_phase_delay := 0.0
 var _shake_duration := 0.0
 var _shake_strength := 0.0
 var _shake_small_mild := false
@@ -1415,6 +1416,7 @@ func _process(delta: float) -> void:
 					mesh.set_instance_shader_parameter(&"player_hit_flash", weight)
 	if _shake_duration > 0.0:
 		# Start the pulse at its full kick on the first eligible display frame.
+		var previous_age := maxf(_shake_age, 0.0)
 		if _shake_sample_time >= 0.0:
 			var display_time: float = player.render_presenter.display_clock
 			_shake_age = minf(display_time - _shake_sample_time, _shake_duration)
@@ -1429,7 +1431,14 @@ func _process(delta: float) -> void:
 		var decay := 1.0 - _shake_age / _shake_duration
 		var frequency := SMALL_MILD_SHAKE_HZ if _shake_small_mild else HEAVY_SHAKE_HZ
 		var envelope := decay if _shake_small_mild else decay * decay
-		var pulse := cos(TAU * frequency * _shake_age) * envelope if _shake_age >= 0.0 else 0.0
+		if not _shake_small_mild:
+			# An entire cycle between draws looks like a sideways shove.
+			# Limit the phase step while fading on the original display clock.
+			var cycles := (_shake_age - previous_age) * frequency
+			if cycles > 0.500001:
+				_shake_phase_delay += cycles - 0.5
+		var angle := TAU * frequency * _shake_age - TAU * _shake_phase_delay
+		var pulse := cos(angle) * envelope if _shake_age >= 0.0 else 0.0
 		camera.h_offset = camera.size * _shake_strength * pulse * _shake_intensity
 		if _shake_age >= _shake_duration:
 			_shake_duration = 0.0
@@ -1781,6 +1790,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 func _start_camera_shake(strength: float, sample_time := -1.0, small_mild := false) -> void:
 	_shake_strength = strength
 	_shake_age = 0.0
+	_shake_phase_delay = 0.0
 	_shake_small_mild = small_mild
 	_shake_duration = SMALL_MILD_SHAKE_DURATION if small_mild else HEAVY_SHAKE_DURATION
 	_shake_pending = true

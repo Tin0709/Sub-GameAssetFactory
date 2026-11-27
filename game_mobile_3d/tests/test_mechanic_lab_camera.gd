@@ -47,6 +47,7 @@ func run() -> void:
 	check(is_zero_approx(contact(lab, Vector3(1, 0, 0), 104, "Attack2", 1)), "Sword ordinary strike has zero shake")
 	check_shake_slider(lab)
 	check_contact_render_hitch(lab)
+	check_aerial_shake_low_cadence(lab)
 	await check_sword_finisher_pulse(lab)
 	await check_contact_shadow_lifetime(lab)
 	check_shockwave_render_hitch(lab)
@@ -60,6 +61,29 @@ func run() -> void:
 	lab.free()
 	print("PAWN_SHAKE_RANGE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_aerial_shake_low_cadence(lab) -> void:
+	lab.reset_player()
+	var presenter = lab.player.render_presenter
+	var step := 1.0 / 15.0
+	var start: float = presenter.display_clock
+	var cue := start + step
+	lab._start_camera_shake(0.008, cue)
+	lab._process(step)
+	check(is_zero_approx(lab.camera.h_offset), "A late display still waits for the aerial shake cue")
+	presenter.display_clock = cue
+	lab._process(step)
+	check(is_equal_approx(lab.camera.h_offset / lab.camera.size, 0.008), "The aerial shake starts at full strength at 15 FPS")
+	presenter.display_clock = cue + step
+	lab._process(step)
+	check(lab.camera.h_offset < 0.0, "The aerial shake reverses on its second frame at 15 FPS")
+	presenter.display_clock = cue + 2.0 * step
+	lab._process(step)
+	check(lab.camera.h_offset > 0.0, "The aerial shake returns with a weaker pulse at 15 FPS")
+	presenter.display_clock = cue + 3.0 * step
+	lab._process(step)
+	check(is_zero_approx(lab.camera.h_offset), "The display cadence does not stretch the aerial shake envelope")
+	lab.reset_player()
 
 func check_sword_finisher_pulse(lab) -> void:
 	lab.reset_player()
