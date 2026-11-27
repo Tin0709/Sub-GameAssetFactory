@@ -200,6 +200,7 @@ func check_corpse_lifetime(lab, slider: HSlider) -> void:
 	var baby_chest: WeakRef = weakref(baby.ragdoll.bodies.get("Chest"))
 	var tick := 1.0 / Engine.physics_ticks_per_second
 	var adult_mid_fade := false
+	var baby_first_fade := INF
 	var baby_mid_fade := false
 	var early_fade := false
 	for i in ceili(1.3 / tick):
@@ -217,15 +218,18 @@ func check_corpse_lifetime(lab, slider: HSlider) -> void:
 		if not is_instance_valid(baby):
 			break
 		var progress: Variant = baby._mesh.get_instance_shader_parameter(&"corpse_fade")
-		baby_mid_fade = baby_mid_fade or (progress is float and progress > 0.3 and progress < 0.7)
-		early_fade = early_fade or (progress is float and progress > 0.0 and baby._corpse_age + tick < 4.82 - 0.00001)
+		if progress is float and progress > 0.0:
+			baby_first_fade = minf(baby_first_fade, baby._corpse_age)
+		if absf(baby._corpse_age - 4.5) < tick * 0.5:
+			baby_mid_fade = progress is float and absf(progress - 0.5) < 0.08
 		await physics_frame
 	check(not is_instance_valid(baby) and ages[1] >= 5.0 - 0.00001 and ages[1] <= 5.0 + tick,
 		"The same release path supports the five-second reference")
 	check(baby_chest.get_ref() == null, "The long deadline frees the baby ragdoll bodies")
-	check(adult_mid_fade and baby_mid_fade and not early_fade,
-		"Both intact corpses fade only at the end of their selected lifetime")
-	print("RAGDOLL_CORPSE_LIFETIMES ", ages)
+	check(adult_mid_fade and not early_fade, "The short lifetime keeps its last 180 ms fade")
+	check(baby_first_fade >= 4.0 - tick and baby_first_fade <= 4.0 + 3.0 * tick and baby_mid_fade,
+		"The five-second reference starts dissolving at four seconds and reaches half coverage at 4.5 seconds")
+	print("RAGDOLL_CORPSE_LIFETIMES ", ages, " reference_fade_first_sample_s=", baby_first_fade)
 	lab.player.set_physics_process(true)
 
 func click_slider(slider: HSlider, high: bool) -> void:

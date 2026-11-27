@@ -165,7 +165,9 @@ const CORPSE_COLLISION_LAYER := 8
 const CORPSE_LIFETIME := 5.0
 const CORPSE_DESATURATION_START := 2.3
 const LAB_CORPSE_DESATURATION_START := 0.1 # DefaultHostile GA_Dissolve DesaturateDelay.
+const LAB_SHORT_CORPSE_LIFETIME := 1.2
 const LAB_CORPSE_FADE_SECONDS := 0.18
+const MD2_CORPSE_DISSOLVE_SECONDS := 1.0 # DefaultHostile GA_Dissolve DissolveDuration.
 const CORPSE_DESATURATION_END := 3.6
 const CORPSE_SETTLE_TIME := 0.10
 const CORPSE_SETTLE_SPEED := 0.34
@@ -233,7 +235,13 @@ var ragdoll_launch_multiplier := 1.0
 var ragdoll_gravity_multiplier := 1.0
 var _death_reference_mass := 0.0
 var _death_damping_multiplier := 1.0
-var corpse_lifetime := CORPSE_LIFETIME
+var _corpse_fade_duration := MD2_CORPSE_DISSOLVE_SECONDS
+var corpse_lifetime := CORPSE_LIFETIME:
+	set(seconds):
+		corpse_lifetime = seconds
+		# Blend the short mobile fade into the reference window from 4s to 5s.
+		var weight := clampf(inverse_lerp(LAB_SHORT_CORPSE_LIFETIME, CORPSE_LIFETIME, seconds), 0.0, 1.0)
+		_corpse_fade_duration = lerpf(LAB_CORPSE_FADE_SECONDS, MD2_CORPSE_DISSOLVE_SECONDS, weight)
 var _feedback: Feedback
 var _mesh: MeshInstance3D
 var _walk_clip: StringName
@@ -546,13 +554,13 @@ func _present_corpse_fade() -> void:
 	var remaining := corpse_lifetime - _corpse_age
 	if get_tree().physics_interpolation:
 		remaining -= Engine.get_physics_interpolation_fraction() * get_physics_process_delta_time()
-	if remaining >= LAB_CORPSE_FADE_SECONDS:
+	if remaining >= _corpse_fade_duration:
 		return
 	if _mesh.material_override != _lab_fade_skin:
 		_mesh.material_override = _lab_fade_skin
 		_mesh.material_overlay = null
 	_mesh.set_instance_shader_parameter(&"corpse_fade",
-		1.0 - smoothstep(0.0, LAB_CORPSE_FADE_SECONDS, remaining))
+		1.0 - smoothstep(0.0, _corpse_fade_duration, remaining))
 
 func _physics_process(delta: float) -> void:
 	if health <= 0:
@@ -1530,7 +1538,7 @@ func _update_death(delta: float) -> void:
 		if _corpse_age >= fade_start - 0.00001:
 			_update_corpse_material(fade_start)
 	var remaining := corpse_lifetime - _corpse_age
-	if not _corpse_fade_active and _lab_fade_skin != null and remaining < LAB_CORPSE_FADE_SECONDS + delta:
+	if not _corpse_fade_active and _lab_fade_skin != null and remaining < _corpse_fade_duration + delta:
 		_corpse_fade_active = true
 		set_process(true)
 	if _corpse_parked:
