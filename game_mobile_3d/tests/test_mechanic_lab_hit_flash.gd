@@ -1216,6 +1216,8 @@ func check_crowd_splash_visibility() -> void:
 			continue
 		var peaks: Array[float] = []
 		var streak_points := PackedVector3Array()
+		var streak_opacities := PackedFloat32Array()
+		var headless := DisplayServer.get_name() == "headless"
 		var capture := func():
 			if not peaks.is_empty():
 				return
@@ -1228,6 +1230,8 @@ func check_crowd_splash_visibility() -> void:
 				peaks.assign(shown)
 				for spark in sparks._particles:
 					if spark.age < spark.lifetime:
+						var opacity: float = spark.peak_opacity if headless else sparks._streaks.get_instance_color(streak_points.size()).a
+						streak_opacities.append(opacity)
 						streak_points.append(spark.origin - spark.velocity.normalized() * 0.21)
 		process_frame.connect(capture)
 		attack(true)
@@ -1249,11 +1253,17 @@ func check_crowd_splash_visibility() -> void:
 			var capsule: Vector2 = primary.contact_capsule_dimensions()
 			var axis := Vector3.UP * capsule.y
 			var at_primary := 0
-			for point in streak_points:
+			var correct_opacity := true
+			for i in streak_points.size():
+				var point := streak_points[i]
 				var axis_point := Geometry3D.get_closest_point_to_segment(point, centre - axis, centre + axis)
-				at_primary += int(absf(point.distance_to(axis_point) - capsule.x) < 0.001)
+				var primary_spark := absf(point.distance_to(axis_point) - capsule.x) < 0.001
+				at_primary += int(primary_spark)
+				var expected_opacity := 1.0 if primary_spark else 0.68
+				correct_opacity = correct_opacity and absf(streak_opacities[i] - expected_opacity) < 0.005
 			check(streak_points.size() == 18 and at_primary == 6,
 				"The light preset gives its locked target a full burst before nearer splash contacts")
+			check(correct_opacity, "The direct streak keeps its peak while secondary streaks are softer")
 			print("CROWD_PRIMARY_SPARKS streaks=", streak_points.size(), " direct=", at_primary)
 		check(peaks.size() == size, "All %d zombies show first contact feedback" % size)
 		if peaks.size() == size:

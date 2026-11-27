@@ -11,6 +11,7 @@ const CAPACITY := CONTACTS_PER_FRAME * SPARKS_PER_CONTACT
 const MAX_WALL_BOXES := 8
 const CONTACT_TIME_EPSILON := 0.000000001
 const DEFAULT_TRAVEL_DAMPING := 0.42
+const SPLASH_PEAK_OPACITY := 0.68
 const HOT := Color(1.0, 0.89, 0.54)
 const COOL := Color(1.0, 0.44, 0.10)
 
@@ -20,6 +21,7 @@ class Spark:
 	var velocity: Vector3
 	var age := 0.0
 	var lifetime := 0.0
+	var peak_opacity := 1.0
 	var travel_damping := DEFAULT_TRAVEL_DAMPING
 	var length := 0.0
 	var width := 0.0
@@ -137,7 +139,7 @@ static func contact_surface_point(centre: Vector3, capsule: Vector2, weapon_poin
 	return body_point + normal * capsule.x
 
 func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3, near_feet: bool,
-		sweep_axis: Vector3, travel_damping: float) -> void:
+		sweep_axis: Vector3, travel_damping: float, peak_opacity: float) -> void:
 	var angle := _random.randf_range(0.0, TAU)
 	var bias := attack_direction.normalized() * 0.24 + sweep_axis * 0.82
 	var speed := Vector2(2.0, 4.4)
@@ -163,6 +165,7 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 		spark.velocity = outward * _random.randf_range(speed.x, speed.y)
 		spark.age = 0.0
 		spark.lifetime = _random.randf_range(lifetime.x, lifetime.y)
+		spark.peak_opacity = peak_opacity
 		spark.travel_damping = travel_damping
 		spark.length = _random.randf_range(length.x, length.y)
 		spark.width = _random.randf_range(width.x, width.y)
@@ -180,8 +183,9 @@ func _process(delta: float) -> void:
 		if contact.sample_time > display_time + CONTACT_TIME_EPSILON:
 			pending_index += 1
 			continue
+		var peak_opacity := SPLASH_PEAK_OPACITY if contact.splash else 1.0
 		_spawn_burst(contact.point, contact.direction, contact.punch_axis, contact.near_feet, contact.sweep_axis,
-			contact.travel_damping)
+			contact.travel_damping, peak_opacity)
 		_pending.remove_at(pending_index)
 	var camera := get_viewport().get_camera_3d()
 	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
@@ -204,7 +208,7 @@ func _process(delta: float) -> void:
 			var offset := point - spark.contact_point
 			_streaks.set_instance_custom_data(count, Color(offset.x, offset.y, offset.z, 0.0))
 		var color := HOT.lerp(COOL, smoothstep(0.22, 1.0, progress))
-		color.a = 1.0 - smoothstep(0.18, 1.0, progress)
+		color.a = spark.peak_opacity * (1.0 - smoothstep(0.18, 1.0, progress))
 		_streaks.set_instance_color(count, color)
 		count += 1
 	_streaks.visible_instance_count = count
