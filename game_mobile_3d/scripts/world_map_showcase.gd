@@ -329,7 +329,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"dusk_key_fade": ["Tắt nắng dần lúc chạng vạng", 1.],
 	&"moon_shadow_handoff": ["Chuyển hướng bóng dịu lúc lên trăng", 1.],
 	&"afternoon_key_response": ["Nắng cuối chiều", 1.],
-	&"sun_course_adjustment": ["Hướng nắng chiều", 1.],
+	&"sun_course_adjustment": ["Hướng nắng sáng và chiều", 1.],
 	&"day_shadow_shape": ["Độ sâu và mép bóng ban ngày", 1.],
 	&"sunrise_key_response": ["Nắng chuyển lúc bình minh", 1.],
 	&"sunrise_elevation": ["Góc nắng rạng sáng", 1.],

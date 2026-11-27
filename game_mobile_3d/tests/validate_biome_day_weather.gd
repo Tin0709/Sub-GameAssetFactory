@@ -219,8 +219,11 @@ func verify() -> void:
 	exposure_track.add_point(Vector2(7. / 24., .88))
 	profile.day_night.set("sun_pitch_degrees", angle_track)
 	profile.day_night.set("exposure", exposure_track)
-	graphics.refresh()
+	world.showcase.set_lighting_scale(&"sun_course_adjustment", 0.)
 	check(is_equal_approx(light.rotation_degrees.x, -24.), "Biome can override the phase sun elevation")
+	world.showcase.set_lighting_scale(&"sun_course_adjustment", 1.)
+	check(is_equal_approx(light.rotation_degrees.x, -29.5),
+		"The portable morning offset composes with an authored elevation")
 	check(is_equal_approx(env.tonemap_exposure, .88), "Biome can override the phase exposure")
 	world.showcase.set_hour(9.5)
 	check(light.light_color.is_equal_approx(morning.lerp(profile.noon_sun_color, .5)),
@@ -385,7 +388,19 @@ func verify_portable_sun_course(world: Node, light: DirectionalLight3D, env: Env
 	world.showcase._settings._undo_button.pressed.emit()
 	check(slider.value == 1. and light.rotation_degrees.is_equal_approx(new_direction),
 		"Undo restores the current afternoon direction")
-	for hour: float in [7., 12., 19.5, 22.]:
+	for sample: Vector3 in [Vector3(7., -16.5, -54.), Vector3(8.5, -27., -46.)]:
+		world.showcase.set_hour(sample.x)
+		check(light.rotation_degrees.is_equal_approx(Vector3(sample.y, sample.z, 0.)),
+			"Woodland starts with the calibrated morning direction at %s" % sample.x)
+		var base_energy := light.light_energy
+		var base_fog := env.fog_light_color
+		var base_color := light.light_color
+		slider.value = 0.
+		check(light.rotation_degrees.y < sample.z
+			and light.light_energy == base_energy and env.fog_light_color == base_fog and light.light_color == base_color,
+			"Morning direction toggles independently of fog and light power at %s" % sample.x)
+		slider.value = 1.
+	for hour: float in [5.25, 12., 19.5, 22.]:
 		world.showcase.set_hour(hour)
 		var active_angle := light.rotation_degrees
 		slider.value = 0.
