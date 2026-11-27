@@ -24,6 +24,12 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 2.) var noon_ambient_energy := .32
 @export_range(0., 4., .05) var shadow_blur := 1.25
 @export_range(0., 1., .01) var shadow_opacity := .782
+## Normalized-hour strength of the optional daylight shadow adjustment.
+@export var day_shadow_shape_by_hour: Curve
+## Fraction of the remaining direct light to remove in fully covered regions.
+@export_range(0., 1., .01) var day_shadow_opacity_mix := 0.
+## Fractional increase to the directional shadow filter radius at full strength.
+@export_range(0., 1., .01) var day_shadow_blur_gain := 0.
 ## Default strength of twilight diffuse attenuation on terrain and grass receivers that support it.
 @export_range(0., 1., .01) var twilight_ground_shade_strength := 1.
 ## Daylight caster adjustment for maps with the grass lighting adapter.

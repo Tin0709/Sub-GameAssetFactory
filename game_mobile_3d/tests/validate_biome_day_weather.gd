@@ -153,8 +153,13 @@ func verify() -> void:
 	profile.overcast = FOREST.overcast
 	graphics.set_weather(1., 0.)
 	world.showcase.set_hour(16.5)
+	world.showcase.set_lighting_scale(&"day_shadow_shape", 0.)
 	check(is_equal_approx(light.shadow_blur, 2.1 * 1.6) and is_equal_approx(light.shadow_opacity, .66),
 		"The imported map can opt into the shared cloudy blur independently of opacity")
+	world.showcase.set_lighting_scale(&"day_shadow_shape", 1.)
+	check(is_equal_approx(light.shadow_blur, 2.1 * 1.6 * 1.35)
+		and is_equal_approx(light.shadow_opacity, lerpf(.66, 1., .4)),
+		"Optional daytime shadows compose with the weather profile")
 	profile.overcast = original_weather
 	graphics.set_weather(0., 0.)
 	world.showcase.set_hour(12.)
@@ -186,6 +191,7 @@ func verify() -> void:
 	check(env.fog_light_color.is_equal_approx(profile.noon_fog_color), "Noon fog retains its anchor")
 	verify_portable_ambient_tint(world, profile, light, env)
 	verify_portable_sun_course(world, light, env)
+	verify_portable_day_shadows(world, profile, light, env)
 	world.showcase.set_hour(7.)
 	var morning := light.light_color
 	var morning_fog := env.fog_light_color
@@ -244,7 +250,8 @@ func verify() -> void:
 	check(env.fog_light_color.is_equal_approx(morning_fog), "Mobile quality fallback retains biome tint")
 	check(is_equal_approx(env.fog_depth_curve, 2.2) and is_equal_approx(env.fog_light_energy, .81),
 		"Essential fallback keeps authored fog shape and lighting")
-	check(is_equal_approx(light.shadow_blur, 2.1) and is_equal_approx(light.shadow_opacity, .66),
+	check(is_equal_approx(light.shadow_blur, 2.1 * (1. + .35 * .35))
+		and is_equal_approx(light.shadow_opacity, lerpf(.66, 1., .4 * .35)),
 		"Baseline restore reapplies the same biome shadows")
 	check(world.map_ready and world.player.is_physics_processing(), "Gameplay controller remains active")
 	world.free()
@@ -399,6 +406,56 @@ func verify_portable_sun_course(world: Node, light: DirectionalLight3D, env: Env
 		check(old.save(file) == OK and world.showcase.load_lighting_mix(file) == OK and slider.value == 0.,
 			"Older recipes keep their previous direction")
 	DirAccess.remove_absolute(file)
+	world.showcase.reset_lighting_mix()
+
+
+func verify_portable_day_shadows(world: Node, profile: Resource, light: DirectionalLight3D,
+		env: Environment) -> void:
+	const EFFECT := &"day_shadow_shape"
+	world.showcase.set_hour(16.5)
+	var slider := world.showcase._settings._widgets.get(String(EFFECT)) as HSlider
+	check(slider != null and slider.value == 1. and slider.editable,
+		"Woodland exposes its daytime shadow control")
+	var expected := Vector2(lerpf(profile.shadow_opacity, 1., .4), profile.shadow_blur * 1.35)
+	check(Vector2(light.shadow_opacity, light.shadow_blur).is_equal_approx(expected),
+		"Woodland defaults to less direct light in shadow and a softer afternoon penumbra")
+	if slider == null:
+		return
+	var source := [light.rotation_degrees, light.light_energy, light.light_color,
+		env.ambient_light_color, env.ambient_light_energy, env.fog_light_color, env.fog_density]
+	slider.drag_started.emit()
+	slider.value = 0.
+	slider.drag_ended.emit(true)
+	check(is_equal_approx(light.shadow_opacity, profile.shadow_opacity)
+		and is_equal_approx(light.shadow_blur, profile.shadow_blur), "Zero restores both authored shadow parameters")
+	check(source == [light.rotation_degrees, light.light_energy, light.light_color,
+		env.ambient_light_color, env.ambient_light_energy, env.fog_light_color, env.fog_density],
+		"The daytime shadow control preserves directional, ambient and fog settings")
+	world.showcase._settings._undo_button.pressed.emit()
+	check(slider.value == 1. and Vector2(light.shadow_opacity, light.shadow_blur).is_equal_approx(expected),
+		"Undo restores afternoon shadow shape")
+	world.showcase.set_hour(7.)
+	check(light.shadow_opacity > profile.shadow_opacity and light.shadow_opacity < expected.x
+		and light.shadow_blur > profile.shadow_blur and light.shadow_blur < expected.y,
+		"Dawn uses a gentler adjustment than afternoon")
+	for hour: float in [12., 19.5, 22.]:
+		world.showcase.set_hour(hour)
+		check(is_equal_approx(light.shadow_opacity, profile.shadow_opacity)
+			and is_equal_approx(light.shadow_blur, profile.shadow_blur),
+			"The daytime shadow adjustment preserves the protected hour %s" % hour)
+	var path := "user://woodland_shadow_validation_%d.cfg" % OS.get_process_id()
+	slider.value = .35
+	check(world.showcase.save_lighting_mix(path) == OK, "The shared recipe saves daytime shadows")
+	slider.value = 0.
+	check(world.showcase.load_lighting_mix(path) == OK and is_equal_approx(slider.value, .35),
+		"Loading restores the saved daytime shadows")
+	var old := ConfigFile.new()
+	if old.load(path) == OK:
+		old.set_value("recipe", "version", 242)
+		old.erase_section_key("strengths", String(EFFECT))
+		check(old.save(path) == OK and world.showcase.load_lighting_mix(path) == OK and slider.value == 0.,
+			"Existing recipes retain their earlier shadow shape")
+	DirAccess.remove_absolute(path)
 	world.showcase.reset_lighting_mix()
 
 
