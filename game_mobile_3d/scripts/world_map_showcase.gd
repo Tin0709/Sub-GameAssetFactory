@@ -112,6 +112,9 @@ var _sheltered_stone_return := 0.
 var _stone_sunset_beam := Vector4.ZERO
 var _stone_sun_warmth := Vector4.ZERO
 var _stone_warmth_luma_trim := 0.
+const STONE_SUN_SPECTRUM := Vector3(1.15, .72, .08)
+const STONE_SUN_SPECTRUM_DEFAULT := Vector4(1.15, .72, .08, 0.)
+var _stone_sun_spectrum := STONE_SUN_SPECTRUM
 var _turf_sun_chroma := Vector4.ZERO
 const TURF_SUN_BLUE := Vector2(1.75, 1.40)
 var _turf_sun_blue := TURF_SUN_BLUE
@@ -210,6 +213,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"stone_sunset_beam": ["Dịu nắng chiều trên đá", 1.],
 	&"stone_sun_warmth": ["Nắng ấm trên mặt đá", 1.],
 	&"stone_warmth_luma_trim": ["Giảm chói của nắng ấm trên đá", 1.],
+	&"stone_afternoon_spectrum": ["Cân sắc nắng chiều trên đá", 1.],
 	&"stone_detail_softness": ["Stone texture softness", 1.],
 	&"stone_texture_stability": ["Ổn định vân đá", 1.],
 	&"source_path_edge_filter": ["Ổn định mép lối đất", 1.],
@@ -384,7 +388,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 239
+const LIGHTING_MIX_VERSION := 240
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -570,7 +574,7 @@ func setup(world:Node3D)->void:
 	RenderingServer.global_shader_parameter_set("gaf_sheltered_stone_return", 0.)
 	RenderingServer.global_shader_parameter_set("gaf_stone_sunset_beam", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set("gaf_stone_sun_warmth", Vector4.ZERO)
-	RenderingServer.global_shader_parameter_set("gaf_stone_warmth_luma_trim", 0.)
+	RenderingServer.global_shader_parameter_set("gaf_stone_sun_spectrum", STONE_SUN_SPECTRUM_DEFAULT)
 	RenderingServer.global_shader_parameter_set("gaf_turf_sun_chroma", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set("gaf_turf_sun_blue", TURF_SUN_BLUE)
 	if not _flat_lab:
@@ -1140,7 +1144,7 @@ func _exit_tree()->void:
 			RenderingServer.global_shader_parameter_set("gaf_sheltered_stone_return", 0.)
 			RenderingServer.global_shader_parameter_set("gaf_stone_sunset_beam", Vector4.ZERO)
 			RenderingServer.global_shader_parameter_set("gaf_stone_sun_warmth", Vector4.ZERO)
-			RenderingServer.global_shader_parameter_set("gaf_stone_warmth_luma_trim", 0.)
+			RenderingServer.global_shader_parameter_set("gaf_stone_sun_spectrum", STONE_SUN_SPECTRUM_DEFAULT)
 			RenderingServer.global_shader_parameter_set("gaf_turf_sun_chroma", Vector4.ZERO)
 			RenderingServer.global_shader_parameter_set("gaf_turf_sun_blue", TURF_SUN_BLUE)
 			forest_replay.publish_bounce(0.0)
@@ -1643,6 +1647,10 @@ func _stone_sun_warmth_available() -> bool:
 		and level != null and RenderingServer.get_current_rendering_method() == &"mobile" \
 		and level.look.direct_clouds_active()
 
+func _stone_afternoon_spectrum_available() -> bool:
+	return _stone_sun_warmth_available() and _biome_profile.stone_afternoon_sun_response.is_finite() \
+		and _biome_profile.stone_afternoon_sun_response != Vector4.ZERO
+
 func _sync_stone_sun_warmth() -> void:
 	if _point_kernel_owner == null or _point_kernel_owner.get_ref() != self:
 		return
@@ -1661,11 +1669,20 @@ func _sync_stone_sun_warmth() -> void:
 		_stone_sun_warmth = state
 		RenderingServer.global_shader_parameter_set("gaf_stone_sun_warmth", state)
 	var trim := 0.
+	var spectrum := STONE_SUN_SPECTRUM
 	if state.w > 0. and is_finite(_biome_profile.stone_warmth_luma_trim):
-		trim = clampf(_biome_profile.stone_warmth_luma_trim * _lighting_scale(&"stone_warmth_luma_trim"), 0., 1.)
-	if trim != _stone_warmth_luma_trim:
+		trim = _biome_profile.stone_warmth_luma_trim
+		var afternoon := _biome_profile.stone_afternoon_sun_response
+		if hour > 13.75 and afternoon.is_finite() and afternoon != Vector4.ZERO:
+			var weight := smoothstep(13.75, 16.5, hour) * _lighting_scale(&"stone_afternoon_spectrum")
+			var tint := Vector3(afternoon.x, afternoon.y, afternoon.z).clamp(Vector3.ZERO, Vector3.ONE * 2.)
+			spectrum = spectrum.lerp(tint, weight)
+			trim = lerpf(trim, clampf(afternoon.w, 0., 1.), weight)
+		trim = clampf(trim * _lighting_scale(&"stone_warmth_luma_trim"), 0., 1.)
+	if spectrum != _stone_sun_spectrum or trim != _stone_warmth_luma_trim:
+		_stone_sun_spectrum = spectrum
 		_stone_warmth_luma_trim = trim
-		RenderingServer.global_shader_parameter_set("gaf_stone_warmth_luma_trim", trim)
+		RenderingServer.global_shader_parameter_set("gaf_stone_sun_spectrum", Vector4(spectrum.x, spectrum.y, spectrum.z, trim))
 
 func _stone_sunset_available() -> bool:
 	if _flat_lab or level == null:
@@ -3217,6 +3234,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			or (version < 10 and effect == &"shadow_softness") \
 			or (version < 11 and effect == &"sun_pockets")
 		var missing_value := _lighting_scale_default(effect) if from_older_recipe else -1.
+		if version < 240 and effect == &"stone_afternoon_spectrum":
+			missing_value = 0.
 		if version < 12 and effect == &"daylight_balance":
 			missing_value = 0. # Keep saved looks as they were before this calibration.
 		if version < 6 and effect == &"grass_sky":
@@ -3900,6 +3919,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and _stone_sun_warmth_available() and _biome_profile.stone_warmth_luma_trim > 0.
 		if effect == &"stone_sun_warmth":
 			slider.editable = slider.editable and _stone_sun_warmth_available()
+		if effect == &"stone_afternoon_spectrum":
+			slider.editable = slider.editable and _stone_afternoon_spectrum_available()
 		if effect == &"stone_sunset_beam":
 			slider.editable = slider.editable and _stone_sunset_available()
 		if effect == &"stone_diffuse_contrast":
@@ -4074,7 +4095,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect == &"turf_sun_chroma":
 		_sync_turf_sun_chroma()
 		return
-	if changed_effect in [&"stone_sun_warmth", &"stone_warmth_luma_trim"]:
+	if changed_effect in [&"stone_sun_warmth", &"stone_warmth_luma_trim", &"stone_afternoon_spectrum"]:
 		_sync_stone_sun_warmth()
 		return
 	if changed_effect == &"stone_sunset_beam":
@@ -4603,6 +4624,9 @@ func _update_shape_control()->void:
 	var stone_warmth: HSlider = _lighting_sliders.get(&"stone_sun_warmth")
 	if stone_warmth != null:
 		stone_warmth.editable = not _balanced_preview and _stone_sun_warmth_available()
+	var stone_spectrum: HSlider = _lighting_sliders.get(&"stone_afternoon_spectrum")
+	if stone_spectrum != null:
+		stone_spectrum.editable = not _balanced_preview and _stone_afternoon_spectrum_available()
 	var lantern_exposure_slider: HSlider = _lighting_sliders.get(&"lantern_exposure")
 	if lantern_exposure_slider != null:
 		lantern_exposure_slider.editable = not _balanced_preview and _lantern_exposure_editable()

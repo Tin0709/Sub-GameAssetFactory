@@ -217,6 +217,7 @@ exposure_sun_shadow_retention = 0.48
 lantern_exposure = 0.32
 stone_sun_warmth = 0.38
 stone_warmth_luma_trim = 0.60
+stone_afternoon_sun_response = Vector4(1.47, 0.72, 0.53, 1)
 turf_sun_chroma = 0.60
 turf_morning_sun_warmth = 0.72
 turf_afternoon_sun_warmth = 0.48

@@ -223,9 +223,9 @@ gaf_stone_sun_warmth={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
-gaf_stone_warmth_luma_trim={
-"type": "float",
-"value": 0.0
+gaf_stone_sun_spectrum={
+"type": "vec4",
+"value": Vector4(1.15, 0.72, 0.08, 0)
 }
 gaf_local_diffuse_region={
 "type": "vec4",

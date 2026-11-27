@@ -221,6 +221,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., .65, .01) var stone_sun_warmth := 0.
 ## Remove a fraction of the luminance added by the stone warmth tint.
 @export_range(0., 1., .01) var stone_warmth_luma_trim := 0.
+## Afternoon override for the stone sun tint in RGB and its luminance trim in W.
+## All zero uses the regular daylight response throughout the day.
+@export var stone_afternoon_sun_response := Vector4.ZERO
 @export_range(0., 1., .01) var turf_sun_chroma := 0.
 ## Warm the existing direct-light tint on turf and grass around sunrise.
 @export_range(0., 1., .01) var turf_morning_sun_warmth := 0.
