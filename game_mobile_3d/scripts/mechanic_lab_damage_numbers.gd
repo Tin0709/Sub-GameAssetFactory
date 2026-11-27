@@ -35,6 +35,7 @@ const DIRECT_POP_MIN_LABELS := 8
 const DIRECT_POP_MAX_LABELS := 2
 const POP_LAYOUT_TIMES := [0.0, 1.0 / 30.0, 2.0 / 30.0, 0.1]
 const EXTRA_DIRECT_LANES := [Vector2(-0.55, 1.65), Vector2(0.55, 1.65), Vector2(0.0, 1.65)]
+const OVERFLOW_DIRECT_LANES := [Vector2(-1.70, 0.75), Vector2(1.70, 0.75)]
 const LAYOUT_STEPS := [
 	Vector2.ZERO, Vector2(0, 1.15), Vector2(-1.15, 0), Vector2(1.15, 0),
 	Vector2(-0.85, 1.15), Vector2(0.85, 1.15), Vector2(0, 2.05),
@@ -197,27 +198,23 @@ func _place_new_numbers(side: Vector3, up: Vector3) -> void:
 		steps.insert(1, Vector2(0.0, 0.52))
 	var occupied := {}
 	var new_direct: Array[DamageNumber] = []
-	var dense_bounds := _dense_layout_bounds(side, up, steps)
+	var indices := _layout_indices()
+	var dense_bounds := _dense_layout_bounds(side, up, steps, indices)
 	var dense_counts := PackedInt32Array()
 	if dense_bounds.has_area():
 		dense_counts.resize(dense_bounds.size.x * dense_bounds.size.y)
 	# Reserve the numbers already on screen. Layout happens at birth so
 	# an older number continues to float without snapping to a new lane.
+	var pending_count := 0
 	for number in _numbers:
 		if number.layout_pending:
+			pending_count += 1
+			number.layout_pending = false
 			continue
 		var centre := Vector2(number.centre.dot(side), number.centre.dot(up))
 		_measure_cells(occupied, centre + number.layout_offset, _label_extent(number), true, dense_counts, dense_bounds)
-	# The vertex buffer is sorted far to near. Give the nearest new
-	# numbers first choice so their hit anchors stay easy to associate.
-	var placed := 0
-	for index in range(_numbers.size() - 1, -1, -1):
+	for index in indices:
 		var number := _numbers[index]
-		if not number.layout_pending:
-			continue
-		number.layout_pending = false
-		if placed >= LAYOUT_LIMIT:
-			continue
 		var centre := Vector2(number.centre.dot(side), number.centre.dot(up))
 		var extent := _label_extent(number)
 		var reach := Vector2(minf(extent.x * 2.0, 1.0), extent.y * 2.0)
@@ -246,21 +243,46 @@ func _place_new_numbers(side: Vector3, up: Vector3) -> void:
 			if not blocked and score == 0:
 				break
 		_measure_cells(occupied, centre + number.layout_offset, extent, true, dense_counts, dense_bounds)
-		placed += 1
 		if not number.splash and _numbers.size() >= DIRECT_POP_MIN_LABELS and new_direct.size() < DIRECT_POP_MAX_LABELS:
 			new_direct.append(number)
 	# Refine only numbers born in this frame, after the surrounding labels have their lanes.
 	for number in new_direct:
-		_refine_direct_pop(number, side, up, steps, bar_cells)
+		_refine_direct_pop(number, side, up, steps, bar_cells, pending_count > LAYOUT_LIMIT)
 
-func _refine_direct_pop(number: DamageNumber, side: Vector3, up: Vector3, steps: Array, bar_cells: Dictionary) -> void:
+func _layout_indices() -> PackedInt32Array:
+	# Keep near-to-far placement order. Reserve room for the same direct
+	# numbers that can receive pop refinement when a burst exceeds the cap.
+	var indices := PackedInt32Array()
+	var direct_count := 0
+	for index in range(_numbers.size() - 1, -1, -1):
+		var number := _numbers[index]
+		if not number.layout_pending:
+			continue
+		if indices.size() == LAYOUT_LIMIT:
+			if number.splash:
+				continue
+			for selected in range(indices.size() - 1, -1, -1):
+				if _numbers[indices[selected]].splash:
+					indices.remove_at(selected)
+					break
+		indices.append(index)
+		direct_count += int(not number.splash)
+		if indices.size() == LAYOUT_LIMIT and direct_count >= DIRECT_POP_MAX_LABELS:
+			break
+	return indices
+
+func _refine_direct_pop(number: DamageNumber, side: Vector3, up: Vector3,
+		steps: Array, bar_cells: Dictionary, overflow: bool) -> void:
 	# Price the actual labels during the pop. A fast-rising direct number
 	# can enter an occupied spot even when its birth position is clear.
 	var extent := _label_extent(number)
 	var reach := Vector2(minf(extent.x * 2.0, 1.0), extent.y * 2.0)
 	var offsets := PackedVector2Array()
 	var offset_bounds := Rect2(number.layout_offset, Vector2.ZERO)
-	for step: Vector2 in steps + EXTRA_DIRECT_LANES:
+	var lanes := steps + EXTRA_DIRECT_LANES
+	if overflow:
+		_append_visible_outer_lanes(lanes, number, side, up, extent, reach)
+	for step: Vector2 in lanes:
 		var offset := step * reach
 		offsets.append(offset)
 		offset_bounds = offset_bounds.expand(offset)
@@ -290,6 +312,24 @@ func _refine_direct_pop(number: DamageNumber, side: Vector3, up: Vector3, steps:
 			best = cost
 			best_offset = offset
 	number.layout_offset = best_offset
+
+func _append_visible_outer_lanes(lanes: Array, number: DamageNumber, side: Vector3, up: Vector3,
+		extent: Vector2, reach: Vector2) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var viewport := get_viewport().get_visible_rect()
+	var finish := _number_position(number, number.age + POP_LAYOUT_TIMES.back())
+	# Use the maximum pop extent along the sweep to keep wider lanes on screen.
+	var corner := side * extent.x - up * extent.y
+	for lane: Vector2 in OVERFLOW_DIRECT_LANES:
+		var shift := side * lane.x * reach.x + up * lane.y * reach.y
+		var first := Rect2(camera.unproject_position(number.centre + shift - corner), Vector2.ZERO)
+		first = first.expand(camera.unproject_position(number.centre + shift + corner))
+		first = first.expand(camera.unproject_position(finish + shift - corner))
+		first = first.expand(camera.unproject_position(finish + shift + corner))
+		if viewport.encloses(first):
+			lanes.append(lane)
 
 static func _number_scale(age: float) -> float:
 	return Tween.interpolate_value(0.85, 0.28, minf(age, POP_DURATION), POP_DURATION, Tween.TRANS_BACK, Tween.EASE_OUT)
@@ -339,17 +379,14 @@ static func _bar_overlap(cells: Dictionary, bounds: Rect2) -> float:
 				overlap += bar.intersection(bounds).get_area()
 	return overlap
 
-func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array) -> Rect2i:
-	if _numbers.size() < DENSE_LAYOUT_MIN_LABELS:
+func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array, indices: PackedInt32Array) -> Rect2i:
+	if indices.size() < DENSE_LAYOUT_MIN_LABELS:
 		return Rect2i()
 	var lower := Vector2(INF, INF)
 	var upper := -lower
 	var widest: DamageNumber
-	var pending := 0
-	for i in range(_numbers.size() - 1, -1, -1):
+	for i in indices:
 		var number := _numbers[i]
-		if not number.layout_pending:
-			continue
 		var point := Vector2(number.centre.dot(side), number.centre.dot(up))
 		lower = lower.min(point)
 		upper = upper.max(point)
@@ -358,11 +395,6 @@ func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array) -> Rect2i:
 			return Rect2i()
 		if widest == null or number.ascii_digits.size() > widest.ascii_digits.size():
 			widest = number
-		pending += 1
-		if pending == LAYOUT_LIMIT:
-			break
-	if pending < DENSE_LAYOUT_MIN_LABELS:
-		return Rect2i()
 	var extent := _label_extent(widest)
 	var reach := Vector2(minf(extent.x * 2.0, 1.0), extent.y * 2.0)
 	var min_step := Vector2.ZERO

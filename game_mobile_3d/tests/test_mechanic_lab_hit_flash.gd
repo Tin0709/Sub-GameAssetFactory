@@ -723,6 +723,30 @@ func check_direct_damage_number_pop_clearance() -> void:
 		"Both damage numbers retain their birth placement through the pop")
 	check(numbers.multimesh.visible_instance_count == 16,
 		"The crowded pop still draws every digit")
+	numbers.present(2.0)
+	# More than 48 closer splash hits must not take all the placement slots
+	# from the direct hit behind them at the same point on screen.
+	numbers.add_number(30, Vector3(0.0, 2.4, -0.2), Vector3.ZERO)
+	direct = numbers._numbers.back()
+	for i in 60:
+		numbers.add_number(10, Vector3(0.0, 2.4, 0.2 + i * 0.01), Vector3.ZERO, true)
+	numbers.present(0.0)
+	check(not direct.layout_offset.is_zero_approx() and numbers._numbers.front() == direct,
+		"A direct number beyond the placement cap gets a lane at its original draw depth")
+	check(numbers.multimesh.visible_instance_count == 122 and numbers._numbers.filter(
+		func(number): return not number.layout_offset.is_zero_approx()).size() <= numbers.LAYOUT_LIMIT,
+		"The packed crowd displays every digit within the same placement budget")
+	numbers.present(2.0)
+	var viewport := root.get_visible_rect()
+	var edge := camera.project_position(Vector2(viewport.end.x - 8.0, viewport.get_center().y), 5.0)
+	numbers.add_number(30, edge, Vector3.ZERO)
+	direct = numbers._numbers.back()
+	direct.centre = direct.origin
+	var outer_lanes: Array = []
+	numbers._append_visible_outer_lanes(outer_lanes, direct, camera.global_basis.x,
+		camera.global_basis.y, Vector2(0.5, 0.3), Vector2(1.0, 0.6))
+	check(outer_lanes.size() == 1 and outer_lanes[0].x < 0.0,
+		"Only the inward outer lane is offered at the right viewport edge")
 	lab.free()
 
 func check_dense_damage_number_layout(numbers, camera: Camera3D, origin: Vector3) -> void:
@@ -747,7 +771,7 @@ func check_dense_damage_number_layout(numbers, camera: Camera3D, origin: Vector3
 			numbers.add_number(100, origin + side * 60.0 + up * 60.0, Vector3.ZERO)
 		for number in numbers._numbers:
 			number.centre = number.origin
-		var bounds: Rect2i = numbers._dense_layout_bounds(side, up, numbers.LAYOUT_STEPS)
+		var bounds: Rect2i = numbers._dense_layout_bounds(side, up, numbers.LAYOUT_STEPS, numbers._layout_indices())
 		check(bounds.has_area() != use_sparse, "The fixture exercises both the compact and wide damage layouts")
 		numbers._place_new_numbers(side, up)
 		var positions := PackedVector2Array()
