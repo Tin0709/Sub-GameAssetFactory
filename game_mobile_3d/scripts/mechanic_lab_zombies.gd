@@ -419,8 +419,8 @@ func bolt_direction(muzzle: Vector3, forward: Vector3, serial: int, clear_launch
 		return forward
 	return (target.combat_center() - muzzle).normalized()
 
-func bow_aim_point(reach: float, movement: Vector3) -> Variant:
-	var target := _find_attack_target(reach, movement, true)
+func bow_aim_point(reach: float, movement: Vector3, clear_launch := Callable()) -> Variant:
+	var target := _find_attack_target(reach, movement, true, null, clear_launch)
 	return target.combat_center() if target != null else null
 
 func strike_bolt(hit: Dictionary, direction: Vector3, serial: int,

@@ -1199,6 +1199,10 @@ func _on_bow_drawn() -> void:
 func _on_bow_released(serial: int, charged: bool, target: Variant) -> void:
 	var forward: Vector3 = player.visual.global_basis.z.normalized()
 	var origin := _bow_mount.to_global(Bow.ARROW_OFFSET)
+	# The draw selects from the actor's sight line. At release the arrow
+	# leaves from the posed bow and needs room for its swept radius.
+	if not player.combat_requested and target is Vector3 and not _bow.has_clear_aim_path(target, origin):
+		target = $Zombies.bow_aim_point(Bow.AIM_RANGE, forward, _bow.has_clear_aim_path.bind(origin))
 	var direction := forward
 	if target is Vector3:
 		var aim: Vector3 = target - origin
