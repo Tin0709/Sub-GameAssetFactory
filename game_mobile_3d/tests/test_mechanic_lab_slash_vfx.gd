@@ -83,6 +83,7 @@ func run() -> void:
 	check(effects.ribbon.mesh.get_surface_count() == 0, "Reset clears the textured slash geometry")
 	check_ribbon_opacity(lab.player.effects.smooth_ribbon_opacity)
 	await check_ground_ribbon_edges(lab, selector)
+	await check_sabre_spin_head(lab, selector)
 	await check_sword_thrust_glint(lab, selector)
 	await check_tool_slash_cues(lab, selector)
 	await check_axe_sweep_windows(lab, selector)
@@ -94,6 +95,29 @@ func run() -> void:
 	await check_world_map_slash()
 	print("SABRE_SLASH_VFX failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_sabre_spin_head(lab, selector: OptionButton) -> void:
+	lab.reset_player()
+	for i in 12:
+		await physics_frame
+	selector.select(lab.Weapon.SABRE)
+	selector.item_selected.emit(lab.Weapon.SABRE)
+	var combo = lab.player.combo
+	var effects = lab.player.effects
+	var material := effects.ribbon.material_override as ShaderMaterial
+	var styles := {}
+	attack(true)
+	for i in 160:
+		await physics_frame
+		if combo.phase != &"attack" or effects.serial != combo.serial or not effects._was_active:
+			continue
+		styles[combo.index] = material.get_shader_parameter(&"sabre_spin_head") == true
+		if styles.size() == 3:
+			break
+	attack(false)
+	check(styles == {0: false, 1: false, 2: true}, "Only the grounded Sabre finisher uses the spinning ribbon head")
+	lab.reset_player()
+	check(material.get_shader_parameter(&"sabre_spin_head") != true, "Reset clears the spinning ribbon head")
 
 func check_ribbon_opacity(lab_uses_smooth_opacity: bool) -> void:
 	check(lab_uses_smooth_opacity, "MechanicLab uses continuous ribbon opacity")

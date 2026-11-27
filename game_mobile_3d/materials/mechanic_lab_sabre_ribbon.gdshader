@@ -8,6 +8,7 @@ uniform sampler2D source_stab : filter_linear, repeat_disable;
 uniform bool use_source_slash = false;
 uniform bool use_source_stab = false;
 uniform bool sword_ribbon_head = false;
+uniform bool sabre_spin_head = false;
 uniform float opacity_scale = 1.0;
 uniform int blade_blocker_count = 0;
 uniform vec4 blocker_axes[12];
@@ -58,6 +59,16 @@ void fragment() {
 		}
 		ALBEDO = COLOR.rgb * (1.0 + hot * edge * 5.0);
 		ALPHA = COLOR.a * opacity;
+		if (sabre_spin_head) {
+			// Keep the flare near the moving tip and taper the older gold sweep.
+			float leading = 1.0 - smoothstep(0.08, 0.34, UV.y);
+			float outer = smoothstep(0.46, 0.83, UV.x);
+			float head = leading * outer * smoothstep(0.05, 0.58, edge);
+			vec3 aged_gold = COLOR.rgb * vec3(1.58, 0.98, 0.44);
+			ALBEDO = mix(aged_gold, ALBEDO, leading) + vec3(1.8, 1.25, 0.42) * head;
+			float tail_edge = smoothstep(mix(0.64, 0.30, leading), mix(0.92, 0.58, leading), UV.x);
+			ALPHA = min(0.95, ALPHA * mix(0.60, 1.16, leading) * mix(0.32, 1.0, tail_edge));
+		}
 		if (sword_ribbon_head) {
 			// UV.y is sample age; keep the brightest part on the moving edge.
 			float fresh = 1.0 - smoothstep(0.025, 0.26, UV.y);

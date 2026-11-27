@@ -626,7 +626,12 @@ func _setup_weapon_selector() -> void:
 	# The light rig stores surface overrides for the original Sabre mesh.
 	_sabre_blade_base = player.marker_base.position
 	_sabre_blade_tip = player.marker_tip.position
-	_sabre_profile = player.runtime_locomotion_profile.combat
+	_sabre_profile = player.runtime_locomotion_profile.combat.duplicate(true)
+	var finisher: Dictionary = _sabre_profile.windows[2]
+	var finisher_trail: Dictionary = finisher.get("trail_style", {})
+	finisher_trail["sabre_spin_head"] = true
+	finisher["trail_style"] = finisher_trail
+	player.combo.native_windows[2]["trail_style"] = finisher_trail.duplicate()
 	_sabre_air_clip = player.clips.AirAttack
 	player.sabre_landing_cues = SABRE_LANDING_CUES
 	_default_idle_novelty = player.clips.InspectWeapon
