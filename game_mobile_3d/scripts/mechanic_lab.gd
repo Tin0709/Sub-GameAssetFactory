@@ -275,6 +275,7 @@ var _blade_wall_materials: Dictionary[Mesh, ShaderMaterial] = {}
 var _gauntlet_wall_surfaces: Dictionary[MeshInstance3D, Array] = {}
 var _blade_wall_probe: PhysicsShapeQueryParameters3D
 var _spark_wall_probe: PhysicsShapeQueryParameters3D
+var _spark_origin_probe: PhysicsRayQueryParameters3D
 var _spark_wall_frame := -1
 var _effect_cover_probe: PhysicsShapeQueryParameters3D
 var _blade_base_override: Material
@@ -486,6 +487,8 @@ func _ready() -> void:
 			_spark_wall_probe.shape = bounds
 			_spark_wall_probe.collision_mask = 1
 			_spark_wall_probe.exclude = [$Ground.get_rid(), player.get_rid()]
+			_spark_origin_probe = PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, 1,
+				_spark_wall_probe.exclude)
 		else:
 			contact_sparks.free()
 		_player_flash_material = ShaderMaterial.new()
@@ -1730,32 +1733,38 @@ func _on_melee_contact_visual(zombie: CharacterBody3D, point: Vector3, serial: i
 func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: int, sample_time := -1.0,
 		capsule := Vector2.ZERO, weapon_points := PackedVector3Array(), punch_axis := Vector3.ZERO,
 		splash := false, sweep_axis := Vector3.ZERO) -> void:
-	var effect_point := point
-	if not punch_axis.is_zero_approx():
-		# Light the same point on the target as the punch streaks.
-		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction)
-		capsule = Vector2.ZERO
+	var has_surface := capsule.x > 0.0 and not weapon_points.is_empty()
+	var effect_point := ContactSparks.contact_surface_point(point, capsule, weapon_points, direction) if has_surface else point
+	var punch := not punch_axis.is_zero_approx()
 	var has_arrow_sparks := clip == CrossPollinator.SHOT and _crossbow != null and _crossbow.impact_sparks != null
 	has_arrow_sparks = has_arrow_sparks or (clip == Bow.ACTION and _bow != null and _bow.impact_sparks != null)
 	if not has_arrow_sparks:
 		if _contact_sparks != null:
 			_sample_spark_walls()
+			var priority_point := effect_point if punch else point
+			var distance := priority_point.distance_squared_to(player.global_position + Vector3.UP)
+			if has_surface and _contact_sparks.has_wall_cover():
+				# When the swept blade selects the hidden side of a capsule,
+				# keep the spark and flash at the first blocking surface.
+				_spark_origin_probe.from = point
+				_spark_origin_probe.to = effect_point
+				var blocker := get_world_3d().direct_space_state.intersect_ray(_spark_origin_probe)
+				if not blocker.is_empty():
+					effect_point = blocker.position + Vector3(blocker.normal) * 0.006
+			var near_feet := clip == "AirAttack" and has_surface and not punch \
+				and effect_point.y - (point.y - capsule.y - capsule.x) <= 0.10
 			var sabre_direct := _equipped_weapon == Weapon.SABRE and clip != "AirAttack" \
-				and not splash and capsule.x > 0.0 and weapon_points.size() == 2
+				and not splash and has_surface and weapon_points.size() == 2
 			# The two longest grounded Sabre streaks retain more speed in the reference recording.
 			var travel_damping := 0.30 if sabre_direct else ContactSparks.DEFAULT_TRAVEL_DAMPING
-			_contact_sparks.queue_contact(effect_point, direction, player.global_position + Vector3.UP,
-				sample_time, capsule, weapon_points, punch_axis, clip == "AirAttack" and capsule.x > 0.0, splash,
-				sweep_axis, travel_damping)
+			_contact_sparks.queue_contact(effect_point, direction, distance, sample_time, punch_axis,
+				near_feet, splash, sweep_axis, travel_damping)
 		else:
-			player.effects.contact(effect_point, direction, sample_time >= 0.0)
+			player.effects.contact(effect_point if punch else point, direction, sample_time >= 0.0)
 	var finisher := clip in ["Attack3", "NativeFinisher", "NativeCurvedAttack3", "NativeGauntletAttack3",
 		"NativeCleaverAttack3", "NativeAxeAttack3"]
 	if _light_serial != serial and (clip != "AirAttack" or _equipped_weapon != Weapon.SABRE):
-		var light_point := effect_point
-		if capsule.x > 0.0 and not weapon_points.is_empty():
-			light_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction)
-		_start_contact_light(light_point, serial, 2.3 if finisher else 1.8, sample_time)
+		_start_contact_light(effect_point, serial, 2.3 if finisher else 1.8, sample_time)
 	# These finishers share the source radii and non-oriented shake.
 	# Approximate StartMatineeCameraShakeAtPawn using the capsule center.
 	if not finisher or _shake_serial == serial or _player_body == null:
@@ -2125,8 +2134,18 @@ func _sample_spark_walls() -> void:
 	var hits := get_world_3d().direct_space_state.intersect_shape(_spark_wall_probe, ContactSparks.MAX_WALL_BOXES)
 	var axes := PackedVector4Array()
 	for hit in hits:
-		if hit.collider is StaticBody3D:
-			axes.append_array(_upright_box_axes(hit))
+		if not hit.collider is StaticBody3D:
+			continue
+		var box := _box_blocker(hit)
+		if box.is_empty():
+			continue
+		# Map world points to [-1, 1] on each axis of the actual box.
+		var inverse: Transform3D = box.transform.affine_inverse()
+		var rows := inverse.basis.transposed()
+		var half: Vector3 = box.size * 0.5
+		axes.append(Vector4(rows.x.x, rows.x.y, rows.x.z, inverse.origin.x) / half.x)
+		axes.append(Vector4(rows.y.x, rows.y.y, rows.y.z, inverse.origin.y) / half.y)
+		axes.append(Vector4(rows.z.x, rows.z.y, rows.z.z, inverse.origin.z) / half.z)
 	_contact_sparks.set_wall_boxes(axes)
 
 func _arrow_spark_cover(impact: Dictionary) -> PackedVector4Array:

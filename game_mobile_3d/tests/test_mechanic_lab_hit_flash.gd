@@ -151,6 +151,8 @@ func run() -> void:
 		await check_health_bar_visibility()
 		await check_projectile_feedback_presentation()
 		await check_melee_spark_wall_fragments()
+		await check_melee_spark_wall_fragments(12.0)
+		await check_melee_spark_wall_fragments(-12.0)
 		await check_landing_spark_wall_fragments()
 		await check_combat_puff_wall_fragments()
 	print("MECHANIC_LAB_HIT_FLASH failures=", failures)
@@ -320,7 +322,7 @@ func check_projectile_feedback_presentation() -> void:
 			" hp=", zombie.health, " early=", early, " aligned=", aligned)
 		lab.free()
 
-func check_melee_spark_wall_fragments() -> void:
+func check_melee_spark_wall_fragments(tilt_degrees := 0.0) -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -353,7 +355,8 @@ func check_melee_spark_wall_fragments() -> void:
 	face.mesh = mesh
 	wall.add_child(face)
 	lab.add_child(wall)
-	wall.global_transform = Transform3D(Basis(far_side, Vector3.UP, far_side.cross(Vector3.UP)),
+	var basis := Basis(forward, deg_to_rad(tilt_degrees)) * Basis(far_side, Vector3.UP, far_side.cross(Vector3.UP))
+	wall.global_transform = Transform3D(basis,
 		target + Vector3.UP * 1.75 + far_side * 0.46)
 	var camera: Camera3D = lab.camera
 	var focus := target + Vector3.UP * 1.1
@@ -371,16 +374,23 @@ func check_melee_spark_wall_fragments() -> void:
 		await RenderingServer.frame_post_draw
 		for index in sparks._streaks.visible_instance_count:
 			var quad := sparks.global_transform * sparks._streaks.get_instance_transform(index)
-			var extent := (absf(quad.basis.x.dot(far_side)) + absf(quad.basis.y.dot(far_side))) * 0.5
-			crosses_wall = crosses_wall or (quad.origin - wall.global_position).dot(far_side) + extent > size.x * 0.5
+			var normal := basis.x
+			var extent := (absf(quad.basis.x.dot(normal)) + absf(quad.basis.y.dot(normal))) * 0.5
+			crosses_wall = crosses_wall or (quad.origin - wall.global_position).dot(normal) + extent > size.x * 0.5
 		if crosses_wall:
 			break
 	check(crosses_wall and zombie.health == 34, "A real Sword contact sends streak geometry through the thin wall")
 	if crosses_wall:
 		paused = true
+		var light_point: Vector3 = lab._impact_light.global_position
+		var same_origin := sparks._particles.all(func(spark):
+			return spark.age >= spark.lifetime or spark.contact_point.is_equal_approx(light_point))
+		check(same_origin and (light_point - wall.global_position).dot(basis.x) < -size.x * 0.5,
+			"The sparks and light begin together on the exposed side of the wall")
 		var far_shown := (await read_viewport(root)).get_data()
 		sparks.hide()
-		check((await read_viewport(root)).get_data() == far_shown, "The thin wall hides all far-side melee spark pixels")
+		check((await read_viewport(root)).get_data() == far_shown,
+			"The thin wall at %.0f degrees hides all far-side melee spark pixels" % tilt_degrees)
 		sparks.show()
 		# Look in from the front so the target itself does not hide the near-side sparks.
 		camera.global_position = target + Vector3.UP * 1.85 - far_side * 0.32 - forward * 3.5
@@ -859,7 +869,7 @@ func check_crowd_sparks() -> void:
 	check(renderer.multimesh.visible_instance_count == 9,
 		"A hitch expires the previous burst while showing the new contact")
 	lab.reset_player()
-	sparks.queue_contact(origin, Vector3.RIGHT, origin, lab.player.render_presenter.display_clock + 1.0)
+	sparks.queue_contact(origin, Vector3.RIGHT, 0.0, lab.player.render_presenter.display_clock + 1.0)
 	sparks._process(0.0)
 	check(renderer.multimesh.visible_instance_count == 0 and sparks.is_processing(),
 		"A future contact stays queued while the renderer catches up")
@@ -892,7 +902,7 @@ func check_crowd_sparks() -> void:
 		quality.item_selected.emit(0)
 		var future: float = lab.player.render_presenter.display_clock + 1.0
 		for point in nearest:
-			sparks.queue_contact(point, Vector3.RIGHT, origin, future)
+			sparks.queue_contact(point, Vector3.RIGHT, point.distance_squared_to(origin), future)
 		quality.select(low)
 		quality.item_selected.emit(low)
 		sparks._process(0.0)

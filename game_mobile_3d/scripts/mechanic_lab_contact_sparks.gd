@@ -96,11 +96,12 @@ func set_wall_boxes(axes: PackedVector4Array) -> void:
 		axes.resize(MAX_WALL_BOXES * 3)
 		material.set_shader_parameter(&"wall_box_axes", axes)
 
-func queue_contact(point: Vector3, attack_direction: Vector3, viewer: Vector3, sample_time := -1.0,
-		capsule := Vector2.ZERO, weapon_points := PackedVector3Array(), punch_axis := Vector3.ZERO,
-		aerial_blade := false, splash := false, sweep_axis := Vector3.ZERO,
+func has_wall_cover() -> bool:
+	return _wall_box_count > 0
+
+func queue_contact(point: Vector3, attack_direction: Vector3, distance: float, sample_time := -1.0,
+		punch_axis := Vector3.ZERO, near_feet := false, splash := false, sweep_axis := Vector3.ZERO,
 		travel_damping := DEFAULT_TRAVEL_DAMPING) -> void:
-	var distance := point.distance_squared_to(viewer)
 	var index := _pending.size()
 	while index > 0:
 		var previous := _pending[index - 1]
@@ -111,8 +112,8 @@ func queue_contact(point: Vector3, attack_direction: Vector3, viewer: Vector3, s
 	if index == _contact_budget:
 		return
 	_pending.insert(index, {"point": point, "direction": attack_direction, "distance": distance,
-		"sample_time": sample_time, "capsule": capsule, "weapon_points": weapon_points,
-		"punch_axis": punch_axis, "aerial_blade": aerial_blade, "splash": splash, "sweep_axis": sweep_axis,
+		"sample_time": sample_time, "punch_axis": punch_axis, "near_feet": near_feet,
+		"splash": splash, "sweep_axis": sweep_axis,
 		"travel_damping": travel_damping})
 	if _pending.size() > _contact_budget:
 		_pending.pop_back()
@@ -179,15 +180,7 @@ func _process(delta: float) -> void:
 		if contact.sample_time > display_time + CONTACT_TIME_EPSILON:
 			pending_index += 1
 			continue
-		var point: Vector3 = contact.point
-		var near_feet := false
-		if contact.capsule.x > 0.0 and not contact.weapon_points.is_empty():
-			point = contact_surface_point(point, contact.capsule, contact.weapon_points, contact.direction)
-			# Low blade contacts remain on the capsule. Send any streaks
-			# pointing below the feet upward so the floor does not hide them.
-			var foot_height: float = contact.point.y - contact.capsule.y - contact.capsule.x
-			near_feet = contact.aerial_blade and point.y - foot_height <= 0.10
-		_spawn_burst(point, contact.direction, contact.punch_axis, near_feet, contact.sweep_axis,
+		_spawn_burst(contact.point, contact.direction, contact.punch_axis, contact.near_feet, contact.sweep_axis,
 			contact.travel_damping)
 		_pending.remove_at(pending_index)
 	var camera := get_viewport().get_camera_3d()

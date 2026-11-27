@@ -19,16 +19,19 @@ bool lab_box_occludes_melee(vec2 actor_xz, vec3 point, vec4 x, vec4 z, vec4 y) {
 	return lab_box_occludes(centre, path, vec2(x.w, z.w));
 }
 
-// Test the finite segment from the effect origin to a sprite pixel.
-bool lab_box_occludes_in_world(vec3 origin, vec3 point, vec4 x, vec4 z, vec4 y) {
-	vec3 offset = point - origin;
-	vec3 start = vec3(dot(origin.xz, x.xy) + x.z, dot(origin.xz, z.xy) + z.z, origin.y * y.x + y.z);
-	vec3 path = vec3(dot(offset.xz, x.xy), dot(offset.xz, z.xy), offset.y * y.x);
-	vec3 extent = vec3(x.w, z.w, y.w);
+// Test the finite segment from the effect origin to a sprite pixel in box space.
+bool lab_box_occludes_segment(vec3 start, vec3 path, vec3 extent) {
 	vec3 inverse_path = (step(vec3(0.0), path) * 2.0 - 1.0) / max(abs(path), vec3(0.000001));
 	vec3 lower = (-extent - start) * inverse_path;
 	vec3 upper = (extent - start) * inverse_path;
 	vec3 entry = min(lower, upper);
 	vec3 exit = max(lower, upper);
 	return max(0.0, max(entry.x, max(entry.y, entry.z))) <= min(1.0, min(exit.x, min(exit.y, exit.z)));
+}
+
+bool lab_box_occludes_in_world(vec3 origin, vec3 point, vec4 x, vec4 z, vec4 y) {
+	vec3 offset = point - origin;
+	vec3 start = vec3(dot(origin.xz, x.xy) + x.z, dot(origin.xz, z.xy) + z.z, origin.y * y.x + y.z);
+	vec3 path = vec3(dot(offset.xz, x.xy), dot(offset.xz, z.xy), offset.y * y.x);
+	return lab_box_occludes_segment(start, path, vec3(x.w, z.w, y.w));
 }
