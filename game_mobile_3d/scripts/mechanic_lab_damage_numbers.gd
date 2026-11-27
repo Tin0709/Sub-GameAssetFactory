@@ -197,7 +197,7 @@ func _place_new_numbers(side: Vector3, up: Vector3) -> void:
 		steps = LAYOUT_STEPS.duplicate()
 		steps.insert(1, Vector2(0.0, 0.52))
 	var occupied := {}
-	var new_direct: Array[DamageNumber] = []
+	var new_direct := PackedInt32Array()
 	var indices := _layout_indices()
 	var dense_bounds := _dense_layout_bounds(side, up, steps, indices)
 	var dense_counts := PackedInt32Array()
@@ -244,10 +244,27 @@ func _place_new_numbers(side: Vector3, up: Vector3) -> void:
 				break
 		_measure_cells(occupied, centre + number.layout_offset, extent, true, dense_counts, dense_bounds)
 		if not number.splash and _numbers.size() >= DIRECT_POP_MIN_LABELS and new_direct.size() < DIRECT_POP_MAX_LABELS:
-			new_direct.append(number)
-	# Refine only numbers born in this frame, after the surrounding labels have their lanes.
-	for number in new_direct:
-		_refine_direct_pop(number, side, up, steps, bar_cells, pending_count > LAYOUT_LIMIT)
+			new_direct.append(index)
+	var pop_frames: Array[Array] = []
+	if new_direct.size() > 1:
+		pop_frames = _project_pop_frames(side, up, new_direct)
+	for index in new_direct:
+		_refine_direct_pop(_numbers[index], index, side, up, steps, bar_cells, pending_count > LAYOUT_LIMIT, pop_frames)
+
+func _project_pop_frames(side: Vector3, up: Vector3, direct_indices: PackedInt32Array) -> Array[Array]:
+	# Project the shared flight paths once. Apply each peer's latest lane
+	# afterwards so the second direct hit avoids the first refined lane.
+	var pop_frames: Array[Array] = []
+	for time: float in POP_LAYOUT_TIMES:
+		var footprints: Array[Rect2] = []
+		footprints.resize(_numbers.size())
+		for i in _numbers.size():
+			var peer := _numbers[i]
+			var end := NUMBER_DURATION - 0.25 * FADE_DURATION if peer.splash else DIRECT_DURATION - 0.25 * DIRECT_FADE_DURATION
+			if peer.age + time < end or i in direct_indices:
+				footprints[i] = _pop_footprint(peer, side, up, time)
+		pop_frames.append(footprints)
+	return pop_frames
 
 func _layout_indices() -> PackedInt32Array:
 	# Keep near-to-far placement order. Reserve room for the same direct
@@ -271,8 +288,8 @@ func _layout_indices() -> PackedInt32Array:
 			break
 	return indices
 
-func _refine_direct_pop(number: DamageNumber, side: Vector3, up: Vector3,
-		steps: Array, bar_cells: Dictionary, overflow: bool) -> void:
+func _refine_direct_pop(number: DamageNumber, index: int, side: Vector3, up: Vector3,
+		steps: Array, bar_cells: Dictionary, overflow: bool, pop_frames: Array[Array]) -> void:
 	# Price the actual labels during the pop. A fast-rising direct number
 	# can enter an occupied spot even when its birth position is clear.
 	var extent := _label_extent(number)
@@ -288,16 +305,21 @@ func _refine_direct_pop(number: DamageNumber, side: Vector3, up: Vector3,
 		offset_bounds = offset_bounds.expand(offset)
 	var samples: Array[Rect2] = []
 	var occupied: Array[Array] = []
-	for time: float in POP_LAYOUT_TIMES:
-		var bounds := _pop_footprint(number, side, up, time)
+	for frame in POP_LAYOUT_TIMES.size():
+		var time: float = POP_LAYOUT_TIMES[frame]
+		var footprints: Array = [] if pop_frames.is_empty() else pop_frames[frame]
+		var bounds: Rect2 = _pop_footprint(number, side, up, time) if footprints.is_empty() else footprints[index]
 		samples.append(bounds)
 		var search := Rect2(bounds.position + offset_bounds.position, bounds.size + offset_bounds.size)
 		var others: Array[Rect2] = []
-		for peer in _numbers:
-			var end := NUMBER_DURATION - 0.25 * FADE_DURATION if peer.splash else DIRECT_DURATION - 0.25 * DIRECT_FADE_DURATION
-			if peer == number or peer.age + time >= end:
+		for i in _numbers.size():
+			if i == index:
 				continue
-			var projected := _pop_footprint(peer, side, up, time)
+			var peer := _numbers[i]
+			var end := NUMBER_DURATION - 0.25 * FADE_DURATION if peer.splash else DIRECT_DURATION - 0.25 * DIRECT_FADE_DURATION
+			if peer.age + time >= end:
+				continue
+			var projected: Rect2 = _pop_footprint(peer, side, up, time) if footprints.is_empty() else footprints[i]
 			projected.position += peer.layout_offset
 			if search.intersects(projected):
 				others.append(projected)
