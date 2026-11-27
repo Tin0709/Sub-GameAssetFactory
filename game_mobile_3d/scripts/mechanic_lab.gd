@@ -1976,6 +1976,8 @@ func _queue_melee_pipeline_samples() -> void:
 	if _zombie_damage_numbers != null:
 		_pending_melee_pipeline_samples.append(_make_contact_batch_pipeline_sample.bind(
 			_zombie_damage_numbers, &"DamageNumbersPipelineSample"))
+	_pending_melee_pipeline_samples.append(_make_contact_batch_pipeline_sample.bind(
+		player.effects.sparks, &"GroundSparksPipelineSample"))
 
 func _prepare_next_melee_pipeline() -> void:
 	var make_sample: Callable = _pending_melee_pipeline_samples.pop_front()
@@ -2029,7 +2031,7 @@ func _make_contact_batch_pipeline_sample(source: MultiMeshInstance3D, sample_nam
 	batch.instance_count = 1
 	batch.set_instance_transform(0, Transform3D.IDENTITY)
 	if batch.use_colors:
-		# Contact sparks read alpha from the per-instance color.
+		# Spark shaders read alpha from the per-instance color.
 		batch.set_instance_color(0, Color(1.0, 1.0, 1.0, 0.0))
 	if batch.use_custom_data:
 		# Damage numbers read glyph opacity from the custom data.
