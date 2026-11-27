@@ -846,8 +846,8 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 		cues.append(actor.combo.time - (actor.effects.clock - sample) * actor.combo.playback_rate())
 		cue_clocks.append(sample)
 	actor.connect(&"tool_ground_cue", record)
-	for fixture in ["grass", "dirt", "stone", "wall", "near_wall", "post", "arena_edge",
-			"overhang", "outside_disc", "ledge", "shovel", "reset_during_windup"]:
+	for fixture in ["grass", "dirt", "stone", "wall", "near_wall", "post", "leaning_post",
+			"radial_leaning_post", "arena_edge", "overhang", "outside_disc", "ledge", "shovel", "reset_during_windup"]:
 		lab.reset_player()
 		lab._select_floor_surface(maxi(lab.FLOOR_SURFACES.find(fixture), 0))
 		lab._select_weapon(lab.Weapon.SHOVEL if fixture == "shovel" else lab.Weapon.PICKAXE)
@@ -888,7 +888,7 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 					overhang.add_child(post)
 		if fixture == "arena_edge":
 			actor._reset_map_actor_at(Vector3(48.18, 0.015, 0), PI * 0.5)
-		if fixture in ["wall", "near_wall", "post", "ledge"]:
+		if fixture in ["wall", "near_wall", "post", "leaning_post", "radial_leaning_post", "ledge"]:
 			obstacle = StaticBody3D.new()
 			var shape := CollisionShape3D.new()
 			var box := BoxShape3D.new()
@@ -899,10 +899,14 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 				var wall_normal := forward.rotated(Vector3.UP, deg_to_rad(25.0)) if fixture == "near_wall" else forward
 				var front := forward * 1.99 + wall_normal * 0.1 if fixture == "near_wall" else forward
 				obstacle.transform = Transform3D(Basis.looking_at(wall_normal, Vector3.UP, true), front + Vector3.UP)
-			elif fixture == "post":
+			elif fixture.ends_with("post"):
 				box.size = Vector3(0.12, 0.14, 0.12)
 				obstacle.rotation.y = deg_to_rad(23.0)
 				obstacle.position = forward * 1.93 + Vector3.UP.cross(forward) * 0.23 + Vector3.UP * 0.07
+				if fixture == "radial_leaning_post":
+					obstacle.position = forward * 1.5 + Vector3.UP.cross(forward) * 0.42 + Vector3.UP * 0.07
+				if fixture != "post":
+					obstacle.rotate_object_local(Vector3.RIGHT, deg_to_rad(18.0))
 			else:
 				box.size = Vector3(1.1, 0.4, 1.1)
 				obstacle.position.y = 0.2
@@ -961,7 +965,7 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 				return absf((p.origin - actor.global_position).dot(forward) - 1.8) < 0.02 \
 					and Color(p.sprite.modulate, 1.0) == dust.SURFACE_DUST[fixture]),
 				"The Pickaxe debris uses the 180 cm cue and samples the selected surface tint")
-		elif fixture in ["near_wall", "post", "arena_edge"]:
+		elif fixture in ["near_wall", "post", "leaning_post", "radial_leaning_post", "arena_edge"]:
 			check(ring_seen, "The %s keeps the supported part of the Pickaxe shockwave" % fixture)
 			if ring_seen:
 				var material := ring.material_override as ShaderMaterial
@@ -980,13 +984,14 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 						and material.get_shader_parameter("blocker_count") == 1,
 						"The %s uses the finite box instead of a plane across the ring" % fixture)
 					var axes: PackedVector4Array = material.get_shader_parameter("blocker_axes")
-					var box_shape := (obstacle.get_child(0) as CollisionShape3D).shape as BoxShape3D
-					var local := obstacle.to_local(ring.global_position)
-					check(axes.size() >= 2 and absf(axes[0].z - local.x) < 0.001
-						and absf(axes[1].z - local.z) < 0.001
-						and is_equal_approx(axes[0].w * 2.0, box_shape.size.x)
-						and is_equal_approx(axes[1].w * 2.0, box_shape.size.z),
-						"The %s projection uses the actual collider size and position" % fixture)
+					var collision := obstacle.get_child(0) as CollisionShape3D
+					var box_shape := collision.shape as BoxShape3D
+					for offset in [Vector3.ZERO, Vector3(0.31, 0, -0.21), Vector3(-0.12, 0, 0.29)]:
+						var sample := Vector4(offset.x, offset.y, offset.z, 1.0)
+						var projected := Vector3(axes[0].dot(sample), axes[1].dot(sample), axes[2].dot(sample))
+						var local := collision.to_local(ring.global_position + offset) / (box_shape.size * 0.5)
+						check(projected.distance_to(local) < 0.001,
+							"The %s projection uses the actual collider pose and extent" % fixture)
 		elif fixture == "overhang":
 			check(ring_seen and peak >= 4, "Ten boxes above the reaction plane leave the Pickaxe ring visible")
 			var material := ring.material_override as ShaderMaterial

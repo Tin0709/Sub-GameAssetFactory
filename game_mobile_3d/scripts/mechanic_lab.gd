@@ -1085,7 +1085,7 @@ func _sample_weapon_wall_boxes() -> void:
 	var hits := get_world_3d().direct_space_state.intersect_shape(_blade_wall_probe, BLADE_WALL_LIMIT)
 	var axes := PackedVector4Array()
 	for hit in hits:
-		axes.append_array(_unit_box_axes(hit))
+		axes.append_array(_unit_box_axes(_box_blocker(hit)))
 	if axes.is_empty():
 		_clear_weapon_wall_mask()
 		return
@@ -2034,9 +2034,9 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float) -
 	var blocker_axes := PackedVector4Array()
 	if not _clip_slam_to_stage(point, planes) or not _clip_slam_at_walls(point, planes, blocker_axes):
 		return
-	_tool_slam_material.set_shader_parameter(&"blocker_count", blocker_axes.size() / 2)
+	_tool_slam_material.set_shader_parameter(&"blocker_count", blocker_axes.size() / 3)
 	if not blocker_axes.is_empty():
-		blocker_axes.resize(2 * GROUND_SLAM_MAX_CLIPS)
+		blocker_axes.resize(3 * GROUND_SLAM_MAX_CLIPS)
 		_tool_slam_material.set_shader_parameter(&"blocker_axes", blocker_axes)
 	_tool_slam_material.set_shader_parameter(&"clip_count", planes.size())
 	if not planes.is_empty():
@@ -2111,18 +2111,15 @@ func _clip_slam_at_walls(point: Vector3, planes: PackedVector3Array, blocker_axe
 	return false
 
 func _append_slam_box(blocker: Dictionary, origin: Vector3, axes: PackedVector4Array) -> bool:
-	var box := _upright_box_axes(blocker)
+	var box := _box_blocker(blocker)
 	if box.is_empty():
 		return false
-	var height := box[2]
-	# A box above or below the ring does not cross its render plane.
-	if absf(origin.y * height.x + height.z) <= height.w:
-		var x := box[0]
-		var z := box[1]
-		x.z += origin.x * x.x + origin.z * x.y
-		z.z += origin.x * z.x + origin.z * z.y
-		axes.append(x)
-		axes.append(z)
+	var pose: Transform3D = box.transform
+	var half: Vector3 = box.size * 0.5
+	var vertical_extent := Vector3(pose.basis.x.y, pose.basis.y.y, pose.basis.z.y).abs().dot(half)
+	# The thin query volume can still touch a box just above the render plane.
+	if absf(origin.y - pose.origin.y) <= vertical_extent:
+		axes.append_array(_unit_box_axes(box, origin))
 	return true
 
 func _sample_spark_walls() -> void:
@@ -2135,7 +2132,7 @@ func _sample_spark_walls() -> void:
 	var axes := PackedVector4Array()
 	for hit in hits:
 		if hit.collider is StaticBody3D:
-			axes.append_array(_unit_box_axes(hit))
+			axes.append_array(_unit_box_axes(_box_blocker(hit)))
 	_contact_sparks.set_wall_boxes(axes)
 
 func _arrow_spark_cover(impact: Dictionary) -> PackedVector4Array:
@@ -2202,18 +2199,18 @@ func _box_blocker(blocker: Dictionary) -> Dictionary:
 		return {"transform": body.global_transform * body.shape_owner_get_transform(owner), "size": box.size}
 	return {}
 
-func _unit_box_axes(blocker: Dictionary) -> PackedVector4Array:
-	var box := _box_blocker(blocker)
+func _unit_box_axes(box: Dictionary, reference := Vector3.ZERO) -> PackedVector4Array:
 	if box.is_empty():
 		return PackedVector4Array()
 	# Map world points to [-1, 1] on each axis of the actual box.
 	var inverse: Transform3D = box.transform.affine_inverse()
 	var rows := inverse.basis.transposed()
 	var half: Vector3 = box.size * 0.5
+	var offset := inverse * reference
 	return PackedVector4Array([
-		Vector4(rows.x.x, rows.x.y, rows.x.z, inverse.origin.x) / half.x,
-		Vector4(rows.y.x, rows.y.y, rows.y.z, inverse.origin.y) / half.y,
-		Vector4(rows.z.x, rows.z.y, rows.z.z, inverse.origin.z) / half.z,
+		Vector4(rows.x.x, rows.x.y, rows.x.z, offset.x) / half.x,
+		Vector4(rows.y.x, rows.y.y, rows.y.z, offset.y) / half.y,
+		Vector4(rows.z.x, rows.z.y, rows.z.z, offset.z) / half.z,
 	])
 
 func _upright_box_axes(blocker: Dictionary) -> PackedVector4Array:

@@ -9,7 +9,7 @@ uniform float opacity_scale = 1.0;
 uniform int clip_count = 0;
 uniform vec3 clip_planes[8];
 uniform int blocker_count = 0;
-uniform vec4 blocker_axes[16];
+uniform vec4 blocker_axes[24];
 
 varying vec2 floor_position;
 
@@ -23,13 +23,11 @@ void fragment() {
 			discard;
 		}
 	}
-	// In each box's local XZ plane, intersect the segment from the
-	// impact centre to this fragment with the two intervals of the box.
+	// Box transforms are relative to the wave's centre to keep the math local.
+	vec3 point = vec3(floor_position.x, 0.0, floor_position.y);
 	for (int unit = 0; unit < blocker_count; unit++) {
-		vec4 x = blocker_axes[2 * unit];
-		vec4 z = blocker_axes[2 * unit + 1];
-		vec2 direction = vec2(dot(floor_position, x.xy), dot(floor_position, z.xy));
-		if (lab_box_occludes(vec2(x.z, z.z), direction, vec2(x.w, z.w))) {
+		if (lab_unit_box_occludes(vec3(0.0), point, blocker_axes[3 * unit],
+				blocker_axes[3 * unit + 1], blocker_axes[3 * unit + 2])) {
 			discard;
 		}
 	}
