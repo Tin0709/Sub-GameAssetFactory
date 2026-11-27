@@ -398,6 +398,7 @@ const DAYLIGHT_SHADOW_SOFTNESS := 1.15
 const NEAR_HAZE_FADE_START := .86
 const KEY_LUMA := Vector3(.2126, .7152, .0722)
 const MOON_TINT := Color("#b6cdf5")
+const EVENING_MOON_HOURS := Vector2(19.5, 21.)
 var moonlight_enabled := true
 var night_reference_atmosphere := true
 var _night_reference_toggle: CheckButton
@@ -944,7 +945,7 @@ func set_moonlight_enabled(value:bool)->void:
 static func moonlight_weight(time:float)->float:
 	if not is_finite(time):return 0.
 	var h:=fposmod(time,24.)
-	return 1.-smoothstep(3.5,4.5,h) if h<12. else smoothstep(19.5,21.,h)
+	return 1.-smoothstep(3.5,4.5,h) if h<12. else smoothstep(EVENING_MOON_HOURS.x,EVENING_MOON_HOURS.y,h)
 
 func reference_hour() -> float:
 	if not night_reference_atmosphere or phase_air.anchors.is_empty() or not sky_response.available():
@@ -969,6 +970,20 @@ func _moon_shadow_handoff_available() -> bool:
 	return not _balanced_preview and atmosphere_review == "combined" and forest_active() \
 		and _biome_profile != null and is_finite(_biome_profile.moon_shadow_handoff_strength) \
 		and _biome_profile.moon_shadow_handoff_strength > 0.
+
+
+func _moon_shadow_progress(weight: float) -> float:
+	var ramp := _biome_profile.moon_shadow_turn_ramp
+	if not is_finite(ramp) or ramp <= 0.:
+		return weight
+	ramp = minf(ramp, .40)
+	var phase := inverse_lerp(EVENING_MOON_HOURS.x, EVENING_MOON_HOURS.y, hour)
+	# Integrate a smoothly rising speed, a steady turn, and a mirrored slowdown.
+	var half_phase := minf(phase, 1. - phase)
+	var ease := minf(half_phase / ramp, 1.)
+	var ease_progress := ramp * ease * ease * ease * (1. - .5 * ease)
+	var progress := (ease_progress + maxf(half_phase - ramp, 0.)) / (1. - ramp)
+	return progress if phase <= .5 else 1. - progress
 
 
 func _apply_key_mix(sun:DirectionalLight3D)->void:
@@ -1000,9 +1015,8 @@ func _apply_key_mix(sun:DirectionalLight3D)->void:
 		direction=Basis.from_euler(rotation,sun.rotation_order).z
 	var direction_mix := smoothstep(.65, 1., weight)
 	if hour > 12. and weight < 1. and _moon_shadow_handoff_available():
-		# The moon phase is already eased. Sharing its curve avoids a late, fast shadow sweep.
 		var amount := _biome_profile.moon_shadow_handoff_strength * _lighting_scale(&"moon_shadow_handoff")
-		direction_mix = lerpf(direction_mix, weight, clampf(amount, 0., 1.))
+		direction_mix = lerpf(direction_mix, _moon_shadow_progress(weight), clampf(amount, 0., 1.))
 	if direction_mix>0.:
 		direction=sun.basis.z.normalized().slerp(direction,direction_mix).normalized()
 		sun.rotation=Basis.looking_at(-direction,Vector3.UP).get_euler(sun.rotation_order)
@@ -4129,7 +4143,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		_publish_dawn_turf_color()
 		return
 	if changed_effect == &"moon_shadow_handoff":
-		if hour > 19.5 and hour < 21. and moonlight_enabled and _moon_shadow_handoff_available():
+		if hour > EVENING_MOON_HOURS.x and hour < EVENING_MOON_HOURS.y and moonlight_enabled and _moon_shadow_handoff_available():
 			_forest_hour = INF
 			set_hour(hour)
 		return

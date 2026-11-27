@@ -308,6 +308,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var dusk_shadow_handoff_hours := Vector3.ZERO
 ## Blend the evening shadow direction with the continuous moon phase.
 @export_range(0., 1., .01) var moon_shadow_handoff_strength := 0.
+## Fraction of the turn spent easing at each end. Zero uses the moonlight blend.
+@export_range(0., .40, .01) var moon_shadow_turn_ramp := 0.
 ## Ambient multiplier before weather, in normalized hours. An empty track uses 1.
 @export var ambient_energy_by_hour: Curve
 ## Signed ambient color weight in normalized hours.
