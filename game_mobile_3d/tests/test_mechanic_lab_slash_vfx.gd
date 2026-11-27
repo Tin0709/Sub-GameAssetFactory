@@ -91,6 +91,7 @@ func run() -> void:
 	await check_curved_finisher_ribbon(lab, selector)
 	await check_sabre_dive(lab, selector)
 	await check_wall_ribbons(lab, selector)
+	await check_extended_blade_cover(lab, selector)
 	lab.free()
 	await check_world_map_slash()
 	print("SABRE_SLASH_VFX failures=", failures)
@@ -690,6 +691,59 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 						"Reset immediately removes any stale wall mask from the ribbon")
 					check(held_blade.material_override == equipped_override,
 						"Ending the wall mask restores the equipped material")
+
+func check_extended_blade_cover(lab, selector: OptionButton) -> void:
+	var fixtures := {lab.Weapon.SWORD: 2.47, lab.Weapon.CURVED_GREATSWORD: 2.57}
+	for slot: int in fixtures:
+		lab.reset_player()
+		for i in 12:
+			await physics_frame
+		selector.select(slot)
+		selector.item_selected.emit(slot)
+		var player: CharacterBody3D = lab.player
+		var forward: Vector3 = player.visual.global_basis.z.normalized()
+		var face: float = fixtures[slot]
+		var wall := StaticBody3D.new()
+		var collider := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(2.60, 1.54, 0.06)
+		collider.shape = shape
+		wall.add_child(collider)
+		wall.transform = Transform3D(Basis.looking_at(forward, Vector3.UP, true),
+			player.global_position + forward * (face + shape.size.z * 0.5) + Vector3.UP * (shape.size.y * 0.5))
+		lab.add_child(wall)
+		var to_wall := wall.global_transform.affine_inverse()
+		var blade: MeshInstance3D = lab._weapon_mesh
+		var source: PackedVector3Array = blade.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var ribbon: MeshInstance3D = player.effects.ribbon
+		var ribbon_material := ribbon.material_override as ShaderMaterial
+		for i in 12:
+			await physics_frame
+		var reached := 0
+		var covered := 0
+		attack(true)
+		for i in 160:
+			await physics_frame
+			if player.combo.index == 2:
+				attack(false)
+			if player.combo.phase != &"attack":
+				continue
+			var pose := to_wall * blade.global_transform
+			for vertex in source:
+				var point := pose * vertex
+				if point.z <= shape.size.z * 0.5 or absf(point.x) > 1.15 or absf(point.y) > 0.76:
+					continue
+				reached += 1
+				if blade.material_override == lab._blade_wall_material \
+						and ribbon_material.get_shader_parameter(&"blade_blocker_count") == 1:
+					covered += 1
+				break
+		attack(false)
+		wall.free()
+		check(reached > 0 and covered == reached,
+			"%s masks blade and ribbon when the blade reaches a wall beyond the normal cover probe" % selector.get_item_text(slot))
+		print("OUTER_BLADE_COVER weapon=", slot, " poses=", reached, " covered=", covered)
+	lab.reset_player()
 
 func check_world_map_slash() -> void:
 	var world := (load("res://scenes/WorldMap.tscn") as PackedScene).instantiate()

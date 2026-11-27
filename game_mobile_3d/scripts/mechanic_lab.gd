@@ -43,6 +43,8 @@ const GROUND_SPARK_SHADER := preload("res://materials/mechanic_lab_ground_sparks
 const BLADE_WALL_SHADER := preload("res://materials/mechanic_lab_axe_wall.gdshader")
 const SABRE_WALL_SHADER := preload("res://materials/mechanic_lab_sabre_wall.gdshader")
 const BLADE_WALL_LIMIT := 4
+const BLADE_WALL_PROBE_SIZE := Vector3(4.8, 5.0, 4.8)
+const BLADE_WALL_POSE_MARGIN := 0.06
 const SPLASH_FLASH_UNDIMMED_COUNT := 6
 const SPLASH_FLASH_MIN_SCALE := 0.45
 const GROUND_SLAM_RADIUS := 0.68
@@ -274,6 +276,7 @@ var _blade_wall_material: ShaderMaterial
 var _blade_wall_materials: Dictionary[Mesh, ShaderMaterial] = {}
 var _gauntlet_wall_surfaces: Dictionary[MeshInstance3D, Array] = {}
 var _blade_wall_probe: PhysicsShapeQueryParameters3D
+var _blade_display_mesh_index := -1
 var _spark_wall_probe: PhysicsShapeQueryParameters3D
 var _spark_origin_probe: PhysicsRayQueryParameters3D
 var _spark_wall_frame := -1
@@ -1051,11 +1054,12 @@ func _load_tool(index: int, root: String) -> bool:
 
 func _setup_blade_wall_probe() -> void:
 	var bounds := BoxShape3D.new()
-	bounds.size = Vector3(4.8, 5.0, 4.8)
+	bounds.size = BLADE_WALL_PROBE_SIZE
 	_blade_wall_probe = PhysicsShapeQueryParameters3D.new()
 	_blade_wall_probe.shape = bounds
 	_blade_wall_probe.collision_mask = 1
 	_blade_wall_probe.exclude = [$Ground.get_rid(), player.get_rid()]
+	_blade_display_mesh_index = player.render_presenter.meshes.find(_weapon_mesh)
 
 func _blade_mask_for(mesh: Mesh) -> ShaderMaterial:
 	if _blade_wall_materials.has(mesh):
@@ -1089,7 +1093,24 @@ func _sample_weapon_wall_boxes() -> void:
 	if not player.combo.active() or not player.review_clip.is_empty():
 		_clear_weapon_wall_mask()
 		return
-	_blade_wall_probe.transform = Transform3D(Basis.IDENTITY, player.global_position + Vector3.UP)
+	var centre: Vector3 = player.global_position + Vector3.UP
+	var footprint := AABB(centre - BLADE_WALL_PROBE_SIZE * 0.5, BLADE_WALL_PROBE_SIZE)
+	if _blade_wall_material != null:
+		# A long thrust can leave the near-player box. Include both poses
+		# used for interpolation and the surviving ribbon from earlier ticks.
+		var local_bounds := _weapon_mesh.get_aabb()
+		var sweep := _weapon_mesh.global_transform * local_bounds
+		var previous: Dictionary = player.render_presenter.previous
+		if _blade_display_mesh_index >= 0 and not previous.is_empty():
+			var pose: Transform3D = previous.meshes[_blade_display_mesh_index]
+			sweep = sweep.merge(pose * local_bounds)
+		for sample: Dictionary in player.effects.samples:
+			sweep = sweep.expand(sample.base).expand(sample.tip)
+		footprint = footprint.merge(sweep.grow(BLADE_WALL_POSE_MARGIN))
+	var bounds := _blade_wall_probe.shape as BoxShape3D
+	if not bounds.size.is_equal_approx(footprint.size):
+		bounds.size = footprint.size
+	_blade_wall_probe.transform = Transform3D(Basis.IDENTITY, footprint.get_center())
 	var hits := get_world_3d().direct_space_state.intersect_shape(_blade_wall_probe, BLADE_WALL_LIMIT)
 	var axes := PackedVector4Array()
 	for hit in hits:
