@@ -67,7 +67,7 @@ func test_gameplay(world: Node, toggle: CheckButton) -> void:
 			if rank > 0:
 				values[rank] = true
 		check(values.size() == count and values.has(255), "Coverage can fade across individual source texels")
-	check(not shadow.code.contains("#define GAF_GROVE_REVEAL_COVERAGE"), "Shadows retain the original alpha test")
+	check(not shadow.code.contains("#define GAF_GROVE_REVEAL_COVERAGE"), "Caster coverage stays independent of the player reveal")
 	toggle.button_pressed = false
 	check(material.get_shader_parameter("spruce_gap_coverage") == false, "The checkbox restores the original spruce coverage")
 	toggle.button_pressed = true
@@ -85,3 +85,26 @@ func test_gameplay(world: Node, toggle: CheckButton) -> void:
 		world.showcase.set_hour(hour)
 		var weight: Variant = material.get_shader_parameter("spruce_gap_coverage_weight")
 		check(weight is float and weight > 0. and weight < 1., "Coverage transitions gradually around dusk")
+	test_spruce_shadow_filter(world)
+
+func test_spruce_shadow_filter(world: Node) -> void:
+	var grove: Node = world.grove
+	var visible_material: ShaderMaterial = grove._spruce_appearance
+	var caster: ShaderMaterial = grove._spruce_shadow
+	check(caster.get_shader_parameter("spruce_leaf_mips") == visible_material.get_shader_parameter("spruce_leaf_mips"),
+		"Spruce shadows reuse the mipmapped leaf half of the visible atlas")
+	for phase: Vector2 in [Vector2(7., 1.), Vector2(12., 0.), Vector2(16.5, 1.), Vector2(19.5, 0.), Vector2(22., 0.)]:
+		world.showcase.set_hour(phase.x)
+		var amount: Variant = caster.get_shader_parameter("spruce_shadow_minification")
+		check(amount is float and is_equal_approx(amount, phase.y), "Spruce shadow minification follows the biome at %s" % phase.x)
+		var visible_amount: Variant = visible_material.get_shader_parameter("spruce_shadow_minification")
+		check(visible_amount == null or (visible_amount is float and is_zero_approx(visible_amount)),
+			"Shadow minification stays outside the visible material")
+	world.showcase.set_hour(16.5)
+	world.showcase.set_lighting_scale(&"spruce_leaf_filter", 0.)
+	var disabled: Variant = caster.get_shader_parameter("spruce_shadow_minification")
+	check(disabled is float and is_zero_approx(disabled), "The spruce filter slider can restore the original caster")
+	world.showcase.set_lighting_scale(&"spruce_leaf_filter", .5)
+	var half: Variant = caster.get_shader_parameter("spruce_shadow_minification")
+	check(half is float and is_equal_approx(half, .5), "The spruce filter slider blends the caster coverage")
+	world.showcase.set_lighting_scale(&"spruce_leaf_filter", 1.)

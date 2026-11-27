@@ -308,8 +308,9 @@ func _place_source_spruce(level: Node3D, assets: Array[Node3D], rows: Array, ima
 func _bind_spruce_atlas(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("use_source_atlas", true)
 	material.set_shader_parameter("source_atlas", _spruce_atlas)
-	if material == _spruce_appearance and _spruce_leaf_mips != null:
+	if _spruce_leaf_mips != null:
 		material.set_shader_parameter("spruce_leaf_mips", _spruce_leaf_mips)
+	if material == _spruce_appearance and _spruce_leaf_mips != null:
 		material.set_shader_parameter("spruce_leaf_filter", _spruce_leaf_filter)
 		material.set_shader_parameter("spruce_leaf_minification", _spruce_leaf_minification)
 		material.set_shader_parameter("spruce_bark_color", _spruce_atlas)
@@ -390,6 +391,7 @@ func set_spruce_leaf_filter(strength: float, minification: float, bark_minificat
 	if minification != _spruce_leaf_minification:
 		_spruce_leaf_minification = minification
 		_spruce_appearance.set_shader_parameter("spruce_leaf_minification", minification)
+		_spruce_shadow.set_shader_parameter("spruce_shadow_minification", minification)
 	if bark_minification != _spruce_bark_minification:
 		_spruce_bark_minification = bark_minification
 		_spruce_appearance.set_shader_parameter("spruce_bark_minification", bark_minification)

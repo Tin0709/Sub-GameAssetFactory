@@ -39,6 +39,7 @@ uniform sampler2D source_atlas : source_color, filter_nearest, repeat_disable;
 uniform sampler2D spruce_leaf_mips : source_color, filter_linear_mipmap, repeat_disable;
 uniform float spruce_leaf_filter = 0.0;
 uniform float spruce_leaf_minification = 0.0;
+uniform float spruce_shadow_minification = 0.0;
 uniform sampler2D source_leaf_weights : filter_nearest, repeat_disable;
 uniform float source_leaf_hue = 0.0;
 uniform float source_leaf_tint_mix = 0.0;
@@ -159,6 +160,20 @@ void fragment() {
 			atlas_uv.x = max(atlas_uv.x, 0.5 + inset);
 		}
 		vec4 texel = texture(source_atlas, atlas_uv);
+		if (spruce_shadow_minification > 0.0 && atlas_leaf > 0.5) {
+			// Filter coverage only when a shadow texel spans several source samples.
+			vec2 leaf_uv = vec2(atlas_uv.x * 2.0, atlas_uv.y);
+			vec2 dx = dFdx(vec2(UV.x * 2.0, UV.y));
+			vec2 dy = dFdy(vec2(UV.x * 2.0, UV.y));
+			vec2 leaf_size = vec2(textureSize(spruce_leaf_mips, 0));
+			float footprint = max(length(dx * leaf_size), length(dy * leaf_size));
+			float weight = spruce_shadow_minification * smoothstep(.70, 1.55, footprint);
+			if (weight > 0.0) {
+				texel.a = mix(texel.a, textureGrad(spruce_leaf_mips, leaf_uv, dx, dy).a, weight);
+				// Compensate for averaged alpha filling thin gaps in the original leaves.
+				leaf_cutoff += .18 * weight;
+			}
+		}
 #ifdef GAF_WORLD_TREE_IRRADIANCE
 		if (spruce_bark_minification > 0.0 && atlas_leaf >= 0.0 && atlas_leaf < .5 && atlas_uv.x >= .5) {
 			// Smooth subpixel bark color without changing coverage or the original texels up close.
