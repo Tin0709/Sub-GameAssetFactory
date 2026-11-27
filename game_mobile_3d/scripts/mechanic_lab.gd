@@ -50,6 +50,8 @@ const SPLASH_FLASH_MIN_SCALE := 0.45
 const GROUND_SLAM_RADIUS := 0.68
 const GROUND_SLAM_DURATION := 0.23
 const GROUND_SLAM_MAX_CLIPS := 8
+const GROUND_SLAM_MAX_CANDIDATES := 32
+const GROUND_SLAM_SEAM_EPSILON := 0.00001
 const GROUND_SLAM_HEIGHT := 0.025
 const GROUND_SLAM_CORNERS := [Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, -1)]
 const GROUND_SLAM_SIDES := [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]
@@ -2148,13 +2150,32 @@ func _clip_slam_at_walls(wave: Transform3D, planes: PackedVector3Array, blocker_
 	var available := GROUND_SLAM_MAX_CLIPS - planes.size()
 	var blockers := space.intersect_shape(_tool_slam_footprint, available + 1)
 	if blockers.size() > available:
-		return false
+		# A segmented wall can use one shader slot. Count its actual
+		# coverage after filtering and merging the overlapping shapes.
+		blockers = space.intersect_shape(_tool_slam_footprint, GROUND_SLAM_MAX_CANDIDATES + 1)
+		if blockers.size() > GROUND_SLAM_MAX_CANDIDATES:
+			return false
 	if blockers.is_empty():
 		return true
 	var to_wave := wave.affine_inverse()
+	var boxes: Array[Dictionary] = []
 	for i in range(blockers.size() - 1, -1, -1):
-		if _append_slam_box(blockers[i], to_wave, blocker_axes):
-			blockers.remove_at(i)
+		var box := _box_blocker(blockers[i])
+		if box.is_empty():
+			continue
+		blockers.remove_at(i)
+		var pose := to_wave * Transform3D(box.transform)
+		var vertical_extent := Vector3(pose.basis.x.y, pose.basis.y.y, pose.basis.z.y).abs().dot(Vector3(box.size) * 0.5)
+		# Ignore boxes caught by the thin query that miss the render plane.
+		if absf(pose.origin.y) <= vertical_extent:
+			box.transform = pose
+			boxes.append(box)
+	if boxes.size() + blockers.size() > available:
+		_merge_slam_boxes(boxes)
+		if boxes.size() + blockers.size() > available:
+			return false
+	for box in boxes:
+		blocker_axes.append_array(_unit_box_axes(box))
 	if blockers.is_empty():
 		return true
 	var ray := PhysicsRayQueryParameters3D.create(start, start, 1)
@@ -2178,17 +2199,42 @@ func _clip_slam_at_walls(wave: Transform3D, planes: PackedVector3Array, blocker_
 	# face at the ring height.
 	return false
 
-func _append_slam_box(blocker: Dictionary, to_wave: Transform3D, axes: PackedVector4Array) -> bool:
-	var box := _box_blocker(blocker)
-	if box.is_empty():
+static func _merge_slam_boxes(boxes: Array[Dictionary]) -> void:
+	var index := 0
+	while index < boxes.size():
+		var merged := false
+		for other in range(index + 1, boxes.size()):
+			if _join_slam_boxes(boxes[index], boxes[other]):
+				boxes.remove_at(other)
+				merged = true
+				break
+		# A larger box can now line up with one that was already checked.
+		index = 0 if merged else index + 1
+
+static func _join_slam_boxes(first: Dictionary, second: Dictionary) -> bool:
+	var pose: Transform3D = first.transform
+	var other: Transform3D = second.transform
+	if pose.basis != other.basis:
 		return false
-	var pose := to_wave * Transform3D(box.transform)
-	var half: Vector3 = box.size * 0.5
-	var vertical_extent := Vector3(pose.basis.x.y, pose.basis.y.y, pose.basis.z.y).abs().dot(half)
-	# The thin query volume can still touch a box just above the render plane.
-	if absf(pose.origin.y) <= vertical_extent:
-		box.transform = pose
-		axes.append_array(_unit_box_axes(box))
+	var a_size: Vector3 = first.size
+	var b_size: Vector3 = second.size
+	var offset := pose.basis.inverse() * (other.origin - pose.origin)
+	var a := AABB(-a_size * 0.5, a_size)
+	var b := AABB(offset - b_size * 0.5, b_size)
+	# A box union remains a box only when the cross sections match and
+	# the remaining intervals touch or overlap. Leave real seams open.
+	var joining_axis := -1
+	for axis in 3:
+		if absf(a.position[axis] - b.position[axis]) <= GROUND_SLAM_SEAM_EPSILON \
+				and absf(a.end[axis] - b.end[axis]) <= GROUND_SLAM_SEAM_EPSILON:
+			continue
+		if joining_axis >= 0 or maxf(a.position[axis], b.position[axis]) \
+				> minf(a.end[axis], b.end[axis]) + GROUND_SLAM_SEAM_EPSILON:
+			return false
+		joining_axis = axis
+	var joined := a.merge(b)
+	first.transform = pose.translated_local(joined.get_center())
+	first.size = joined.size
 	return true
 
 func _sample_spark_walls() -> void:

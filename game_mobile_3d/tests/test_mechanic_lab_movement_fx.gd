@@ -850,7 +850,8 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 	var ground := lab.get_node("Ground") as StaticBody3D
 	var original_ground := ground.global_transform
 	for fixture in ["grass", "dirt", "stone", "wall", "near_wall", "post", "leaning_post",
-			"radial_leaning_post", "sloped_post", "arena_edge", "overhang", "outside_disc", "ledge", "shovel", "reset_during_windup"]:
+			"radial_leaning_post", "sloped_post", "arena_edge", "overhang", "near_overhang",
+			"segmented_wall", "segmented_gap", "outside_disc", "ledge", "shovel", "reset_during_windup"]:
 		lab.reset_player()
 		lab._select_floor_surface(maxi(lab.FLOOR_SURFACES.find(fixture), 0))
 		lab._select_weapon(lab.Weapon.SHOVEL if fixture == "shovel" else lab.Weapon.PICKAXE)
@@ -860,7 +861,7 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 			ground.global_transform = Transform3D(slope, -slope.y * 0.5)
 		var obstacle: StaticBody3D
 		var overhang: Node3D
-		if fixture == "overhang":
+		if fixture in ["overhang", "near_overhang"]:
 			overhang = Node3D.new()
 			lab.add_child(overhang)
 			var side := Vector3.UP.cross(forward)
@@ -875,8 +876,24 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 				shelf.add_child(collision)
 				var forward_offset := 1.24 + (i % 5) * 0.12
 				var side_offset := 0.26 if i < 5 else -0.26
-				shelf.position = forward * forward_offset + side * side_offset + Vector3.UP * 0.069
+				var height := 0.0405 if fixture == "near_overhang" else 0.069
+				shelf.position = forward * forward_offset + side * side_offset + Vector3.UP * height
 				overhang.add_child(shelf)
+		elif fixture in ["segmented_wall", "segmented_gap"]:
+			obstacle = StaticBody3D.new()
+			obstacle.transform = Transform3D(Basis.looking_at(forward, Vector3.UP, true)
+				* Basis(Vector3.UP, deg_to_rad(14.0)), forward * 1.96)
+			var box := BoxShape3D.new()
+			box.size = Vector3(0.072, 0.11, 0.062)
+			for i in 12:
+				var collision := CollisionShape3D.new()
+				collision.shape = box
+				var gap_offset := 0.0
+				if fixture == "segmented_gap":
+					gap_offset = -0.064 if i < 6 else 0.064
+				collision.position = Vector3((i - 5.5) * box.size.x + gap_offset, box.size.y * 0.5, 0)
+				obstacle.add_child(collision)
+			lab.add_child(obstacle)
 		elif fixture == "outside_disc":
 			overhang = Node3D.new()
 			lab.add_child(overhang)
@@ -1004,13 +1021,20 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 						var local := collision.to_local(ring.to_global(offset)) / (box_shape.size * 0.5)
 						check(projected.distance_to(local) < 0.001,
 							"The %s projection uses the actual collider pose and extent" % fixture)
-		elif fixture == "overhang":
+		elif fixture in ["overhang", "near_overhang"]:
 			check(ring_seen and peak >= 4, "Ten boxes above the reaction plane leave the Pickaxe ring visible")
 			var material := ring.material_override as ShaderMaterial
 			check(material.get_shader_parameter("clip_count") == 0
 				and material.get_shader_parameter("blocker_count") == 0,
 				"Overhanging boxes contribute no clipping planes")
 			print("TOOL_RING_OVERHANG visible=", ring_seen, " peak=", peak)
+		elif fixture in ["segmented_wall", "segmented_gap"]:
+			check(ring_seen, "A segmented wall leaves the exposed part of the Pickaxe shockwave visible")
+			var material := ring.material_override as ShaderMaterial
+			var expected_boxes := 1 if fixture == "segmented_wall" else 2
+			check(material.get_shader_parameter("clip_count") == 0
+				and material.get_shader_parameter("blocker_count") == expected_boxes,
+				"Contiguous wall segments fit the clip budget and leave real gaps open")
 		elif fixture == "outside_disc":
 			check(ring_seen and peak >= 4, "Posts outside the maximum ring radius leave the shockwave visible")
 			var material := ring.material_override as ShaderMaterial
