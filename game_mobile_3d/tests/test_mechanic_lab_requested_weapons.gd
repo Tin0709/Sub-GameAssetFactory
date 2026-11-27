@@ -1532,8 +1532,25 @@ func check_crossbow_collision_radius(lab: Node3D) -> void:
 	await ticks(5)
 	check(hits.is_empty() and crossbow._bolts.size() == 1,
 		"A glancing shot outside the collision radius continues through the gap")
+	crossbow.reset()
+	var rear_position := glancing_origin + Vector3.BACK * CrossPollinator.BOLT_SPEED / 60.0 * 0.85
+	var rear := add_spark_fixture_wall(lab, rear_position, Vector3(1.0, 1.0, 0.20))
+	await ticks(2)
+	crossbow.fire(glancing_origin, Vector3.BACK, -106, glancing_origin)
+	await ticks(5)
+	check(hits.size() == 1 and hits[0].collider == target and crossbow._embedded_arrows.size() == 1
+		and crossbow.to_global(crossbow._embedded_arrows[0].pose.origin).is_equal_approx(hits[0].position)
+		and crossbow._trails.size() == 1 and crossbow._trails[0].contact.is_equal_approx(hits[0].position),
+		"The ribbon and embedded arrow stop at the thin edge before a second wall in the same step")
+	crossbow.reset()
+	hits.clear()
+	crossbow.fire(near_miss, Vector3.BACK, -107, near_miss)
+	await ticks(5)
+	check(hits.size() == 1 and hits[0].collider == rear and crossbow._embedded_arrows.size() == 1,
+		"A shot outside the thin edge still lands on the wall behind it")
 	crossbow.bolt_impact.disconnect(record_hit)
 	crossbow.reset()
+	rear.queue_free()
 	target.queue_free()
 
 func check_weapon_movement(lab: Node3D, menu: OptionButton) -> void:

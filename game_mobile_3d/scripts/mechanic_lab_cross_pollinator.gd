@@ -661,7 +661,8 @@ func _sweep_bolt(space: PhysicsDirectSpaceState3D, start: Vector3, end: Vector3,
 	if hit.is_empty():
 		var travel := end - start
 		_sweep_query.motion = travel
-		motion_fraction = space.cast_motion(_sweep_query)[1]
+		var motion := space.cast_motion(_sweep_query)
+		motion_fraction = motion[1]
 		_sweep_query.motion = Vector3.ZERO
 		if motion_fraction < 1.0:
 			# Probe just inside contact to obtain its collider and surface point.
@@ -669,28 +670,33 @@ func _sweep_bolt(space: PhysicsDirectSpaceState3D, start: Vector3, end: Vector3,
 			var contact_distance := minf(distance, distance * motion_fraction + CONTACT_PROBE_DISTANCE)
 			_sweep_query.transform.origin = start + travel.normalized() * contact_distance
 			hit = space.get_rest_info(_sweep_query)
-		if hit.is_empty():
-			hit = _swept_edge_contact(space, start, travel, mask)
-			motion_fraction = hit.get("motion_fraction", 1.0)
+		# A valid point from the cast can still belong to an obstacle behind
+		# a short grazing contact. Check the interval the cast called clear.
+		var edge_limit := 1.0 if hit.is_empty() else motion[0]
+		var edge_hit := _swept_edge_contact(space, start, travel, mask, edge_limit)
+		if not edge_hit.is_empty():
+			hit = edge_hit
+			motion_fraction = edge_hit.motion_fraction
 	if not hit.is_empty():
 		hit.collider = instance_from_id(hit.collider_id)
 		hit.position = hit.point
 		hit.motion_fraction = motion_fraction
 	return hit
 
-func _swept_edge_contact(space: PhysicsDirectSpaceState3D, start: Vector3, travel: Vector3, mask: int) -> Dictionary:
+func _swept_edge_contact(space: PhysicsDirectSpaceState3D, start: Vector3, travel: Vector3, mask: int,
+		end_fraction: float) -> Dictionary:
 	var distance := travel.length()
-	if distance <= 0.000001:
+	if distance * end_fraction <= 0.000001:
 		return {}
 	# The capsule is the volume covered by the same sphere over the step.
 	# A sphere overlap at just one position can miss a short grazing contact.
 	_edge_contact_query.collision_mask = mask
 	_edge_contact_query.transform.basis = Basis(Quaternion(Vector3.UP, travel / distance))
-	var hit := _edge_contact_at(space, start, travel, distance, 1.0)
+	var hit := _edge_contact_at(space, start, travel, distance, end_fraction)
 	if hit.is_empty():
 		return hit
 	var low := 0.0
-	var high := 1.0
+	var high := end_fraction
 	for i in EDGE_CONTACT_REFINEMENT_STEPS:
 		var fraction := (low + high) * 0.5
 		var contact := _edge_contact_at(space, start, travel, distance, fraction)
