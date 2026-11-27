@@ -1098,6 +1098,7 @@ func _sample_weapon_wall_boxes() -> void:
 		return
 	var centre: Vector3 = player.global_position + Vector3.UP
 	var footprint := AABB(centre - BLADE_WALL_PROBE_SIZE * 0.5, BLADE_WALL_PROBE_SIZE)
+	var blade_reach := AABB()
 	if _blade_wall_material != null:
 		# A long thrust can leave the near-player box. Include both poses
 		# used for interpolation and the surviving ribbon from earlier ticks.
@@ -1109,12 +1110,27 @@ func _sample_weapon_wall_boxes() -> void:
 			sweep = sweep.merge(pose * local_bounds)
 		for sample: Dictionary in player.effects.samples:
 			sweep = sweep.expand(sample.base).expand(sample.tip)
-		footprint = footprint.merge(sweep.grow(BLADE_WALL_POSE_MARGIN))
+		# The fragment mask tests horizontal rays from the presented player
+		# position at the height of the blade or trail.
+		var mid_y := sweep.get_center().y
+		sweep = sweep.expand(Vector3(centre.x, mid_y, centre.z))
+		if not previous.is_empty():
+			var previous_actor: Vector3 = previous.actor
+			sweep = sweep.expand(Vector3(previous_actor.x, mid_y, previous_actor.z))
+		blade_reach = sweep.grow(BLADE_WALL_POSE_MARGIN)
+		footprint = footprint.merge(blade_reach)
 	var bounds := _blade_wall_probe.shape as BoxShape3D
 	if not bounds.size.is_equal_approx(footprint.size):
 		bounds.size = footprint.size
 	_blade_wall_probe.transform = Transform3D(Basis.IDENTITY, footprint.get_center())
-	var hits := get_world_3d().direct_space_state.intersect_shape(_blade_wall_probe, BLADE_WALL_LIMIT)
+	var space := get_world_3d().direct_space_state
+	var hits := space.intersect_shape(_blade_wall_probe, BLADE_WALL_LIMIT)
+	if hits.size() == BLADE_WALL_LIMIT and _blade_wall_material != null:
+		# In clutter, low or off-axis boxes can reserve every shader slot.
+		# Use the actual blade and ribbon height and reach before spending them.
+		bounds.size = blade_reach.size
+		_blade_wall_probe.transform.origin = blade_reach.get_center()
+		hits = space.intersect_shape(_blade_wall_probe, BLADE_WALL_LIMIT)
 	var axes := PackedVector4Array()
 	for hit in hits:
 		axes.append_array(_unit_box_axes(_box_blocker(hit)))

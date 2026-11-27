@@ -93,6 +93,7 @@ func run() -> void:
 	await check_wall_ribbons(lab, selector)
 	await check_extended_blade_cover(lab, selector)
 	lab.free()
+	await check_cluttered_blade_cover()
 	await check_world_map_slash()
 	print("SABRE_SLASH_VFX failures=", failures)
 	quit(0 if failures.is_empty() else 1)
@@ -744,6 +745,77 @@ func check_extended_blade_cover(lab, selector: OptionButton) -> void:
 			"%s masks blade and ribbon when the blade reaches a wall beyond the normal cover probe" % selector.get_item_text(slot))
 		print("OUTER_BLADE_COVER weapon=", slot, " poses=", reached, " covered=", covered)
 	lab.reset_player()
+
+func check_cluttered_blade_cover() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	for tick in 20:
+		await physics_frame
+	lab._select_weapon(lab.Weapon.SABRE)
+	var cover: Array[StaticBody3D] = []
+	for point: Vector3 in [Vector3(-1.8, 0.09, -1.4), Vector3(1.5, 0.12, -1.7),
+			Vector3(-1.95, 0.15, 0.45), Vector3(1.9, 0.10, 0.47),
+			Vector3(1.65, 0.09, -0.5), Vector3(-1.45, 0.1, -0.72), Vector3(0.2, 0.75, 1.14)]:
+		var post := cover.size() == 6
+		var obstacle := StaticBody3D.new()
+		obstacle.position = point
+		obstacle.rotation.x = deg_to_rad(8.0) if post else 0.0
+		var collider := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(0.12, 1.50, 0.12) if post else Vector3(0.36, point.y * 2.0, 0.40)
+		collider.shape = shape
+		obstacle.add_child(collider)
+		lab.add_child(obstacle)
+		cover.append(obstacle)
+	var blocker: Dictionary = lab._box_blocker({"collider": cover.back(), "shape": 0})
+	var post_axes: PackedVector4Array = lab._unit_box_axes(blocker)
+	var inverse: Transform3D = blocker.transform.affine_inverse()
+	var half: Vector3 = blocker.size * 0.5
+	var box := AABB(-half, blocker.size)
+	for tick in 20:
+		await physics_frame
+	var player = lab.player
+	var ribbon: MeshInstance3D = player.effects.ribbon
+	var material := ribbon.material_override as ShaderMaterial
+	var crossings := 0
+	var missed := 0
+	var timeout := Engine.get_physics_frames() + 150
+	attack(true)
+	while Engine.get_physics_frames() < timeout:
+		await process_frame
+		if player.combo.index != 2 or ribbon.mesh.get_surface_count() == 0:
+			continue
+		if not ribbon_crosses_post(ribbon, player.render_presenter.display_actor, inverse, box):
+			continue
+		crossings += 1
+		var count: int = material.get_shader_parameter(&"blade_blocker_count")
+		var axes: PackedVector4Array = material.get_shader_parameter(&"blocker_axes")
+		var post_in_mask := false
+		for shape_index in count:
+			post_in_mask = post_in_mask or axes.slice(3 * shape_index, 3 * shape_index + 3) == post_axes
+		missed += int(not post_in_mask)
+	attack(false)
+	print("CLUTTERED_BLADE_COVER crossings=", crossings, " missed=", missed)
+	check(crossings > 0 and missed == 0, "Nearby low obstacles cannot displace a post that covers the Sabre ribbon")
+	lab.free()
+	await process_frame
+
+
+func ribbon_crosses_post(ribbon: MeshInstance3D, actor: Vector3, inverse: Transform3D, box: AABB) -> bool:
+	var vertices: PackedVector3Array = ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for index in range(0, vertices.size(), 3):
+		for u in range(1, 12):
+			for v in range(1, 12 - u):
+				var x := u / 12.0
+				var y := v / 12.0
+				var fragment := ribbon.to_global(
+					x * vertices[index] + y * vertices[index + 1] + (1.0 - x - y) * vertices[index + 2])
+				var origin := Vector3(actor.x, fragment.y, actor.z)
+				if box.intersects_segment(inverse * origin, inverse * fragment) != null:
+					return true
+	return false
+
 
 func check_world_map_slash() -> void:
 	var world := (load("res://scenes/WorldMap.tscn") as PackedScene).instantiate()
