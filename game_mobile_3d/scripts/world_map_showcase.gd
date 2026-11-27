@@ -3784,6 +3784,9 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		level.biome_controller.refresh()
 		if changed_effect != &"":
 			return
+	if changed_effect == &"sun_course_adjustment" and (not afternoon_lighting.active \
+			or _biome_profile == null or _biome_profile.afternoon_direction_hour(hour, 1.0) == hour):
+		return
 	if changed_effect in [&"", &"mist_front_transfer", &"mist_midground_clearance", &"mist_depth_sampling",
 			&"twilight_ground_haze"] and level.biome_controller != null:
 		level.biome_controller.refresh_mist_settings()
@@ -4733,6 +4736,10 @@ func _restore_comparison_stage(previous: int) -> void:
 		level.look.set_stage(previous)
 
 func _update_shape_control()->void:
+	var sun_course: HSlider = _lighting_sliders.get(&"sun_course_adjustment")
+	if sun_course != null:
+		sun_course.editable = not _balanced_preview and level.look.stage == 2 and captured_key_direction \
+			and atmosphere_review == "combined" and afternoon_lighting.ready
 	var turf_sun: HSlider = _lighting_sliders.get(&"turf_sun_chroma")
 	if turf_sun != null:
 		turf_sun.editable = not _balanced_preview and _turf_sun_chroma_available()
@@ -5032,7 +5039,9 @@ func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) ->
 func _build_lighting_mix(box: VBoxContainer) -> void:
 	_build_lighting_presets(box, true)
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
-		if effect in [&"actor_ground_light", &"mist_midground_clearance", &"sun_course_adjustment", &"day_shadow_shape"]:
+		if effect in [&"actor_ground_light", &"mist_midground_clearance", &"day_shadow_shape"]:
+			continue
+		if effect == &"sun_course_adjustment" and (_biome_profile == null or not _biome_profile.has_afternoon_zenith_pacing()):
 			continue
 		var spec: Array = LIGHTING_MIX_CONTROLS[effect]
 		var row := HBoxContainer.new()

@@ -140,6 +140,13 @@ func _vector(values: Array) -> Vector3:
 	return Vector3(values[0], values[1], values[2])
 
 
+func _direction_hour(hour: float) -> float:
+	var profile: Resource = _review._biome_profile
+	if profile == null:
+		return hour
+	return profile.afternoon_direction_hour(hour, _review._lighting_scale(&"sun_course_adjustment"))
+
+
 func apply(sun: DirectionalLight3D) -> void:
 	active = ready and _review.captured_key_direction and not _review._balanced_preview \
 		and _review.atmosphere_review == "combined" and _review.hour > 12. and _review.hour < LAST_HOUR
@@ -147,7 +154,7 @@ func apply(sun: DirectionalLight3D) -> void:
 	if not active:
 		return
 	var hour: float = _review.hour
-	var tilt := _tilt(hour)
+	var tilt := _tilt(_direction_hour(hour))
 	var stock := sun.global_basis.z.normalized()
 	var direction := sin(tilt) * _noon_axis + cos(tilt) * Vector3.UP
 	var frame := Basis(_right, direction.cross(_right).normalized(), direction)
@@ -230,7 +237,7 @@ func air_slots(hour: float, direction: Vector3, gain: float) -> Vector4:
 	gain *= smoothstep(13., 15.1, hour) * (1. - smoothstep(19.05, 19.38, hour))
 	if gain <= 0.:
 		return Vector4.ZERO
-	var high := clampi(_air_hours.bsearch(hour), 1, _air_hours.size() - 1)
+	var high := clampi(_air_hours.bsearch(_direction_hour(hour)), 1, _air_hours.size() - 1)
 	var low := high - 1
 	var a := _air_directions[low]
 	var b := _air_directions[high]
@@ -243,7 +250,7 @@ func terrain_sample(hour: float, direction: Vector3) -> Vector2:
 	var gain := smoothstep(12.5, 13.25, hour) * (1. - smoothstep(19.05, 19.38, hour))
 	if gain <= 0. or not _review.level.grove.spruce_shadows or not _casters_current.call():
 		return Vector2.ZERO
-	var high := clampi(_terrain_hours.bsearch(hour), 1, _terrain_hours.size() - 1)
+	var high := clampi(_terrain_hours.bsearch(_direction_hour(hour)), 1, _terrain_hours.size() - 1)
 	var low := high - 1
 	var a := _terrain_directions[low]
 	var b := _terrain_directions[high]

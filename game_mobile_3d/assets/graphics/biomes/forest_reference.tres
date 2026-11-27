@@ -196,6 +196,7 @@ projected_sun_patch_overcast_scale = 0.57
 projected_path_recovery_by_hour = SubResource("ProjectedPathRecovery")
 projected_path_recovery_overcast_scale = 0.7
 afternoon_key_by_hour = SubResource("AfternoonKey")
+afternoon_zenith_pacing = Vector4(13.3166667, 14.0333333, 14.8, 0.35)
 dusk_key_fade_hours = Vector2(18.9, 19.5)
 dusk_key_fade_strength = 0.7
 dusk_shadow_handoff_hours = Vector3(19.2, 19.392, 19.412)

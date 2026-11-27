@@ -308,6 +308,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var key_energy_by_hour: Curve
 ## Optional weight of the verified Forest direct-key sequence, in normalized hours.
 @export var afternoon_key_by_hour: Curve
+## Start, centre and end in clock hours, followed by the slowdown at the centre.
+## Applies to the matched directional shadows and the fields baked along that arc.
+@export var afternoon_zenith_pacing := Vector4.ZERO
 ## Game clock window for the final sunset fade. An empty interval disables it.
 @export var dusk_key_fade_hours := Vector2.ZERO
 @export_range(0., 1., .01) var dusk_key_fade_strength := 0.
@@ -343,6 +346,24 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_group("Weather")
 @export var overcast: Weather
 @export_range(0., 1., .01) var start_overcast := 0.
+
+func has_afternoon_zenith_pacing() -> bool:
+	var window := afternoon_zenith_pacing
+	return window.is_finite() and window.x >= 12.0 and window.x < window.y and window.y < window.z \
+		and window.z <= 19.5 and window.w > 0.0 and window.w <= 1.0
+
+
+func afternoon_direction_hour(hour: float, strength: float) -> float:
+	var window := afternoon_zenith_pacing
+	if not has_afternoon_zenith_pacing() or hour <= window.x or hour >= window.z or strength <= 0.0:
+		return hour
+	var offset := hour - window.y
+	var span := window.y - window.x if offset < 0.0 else window.z - window.y
+	var position := offset / span
+	# The offset and its derivative vanish at both ends of the transition.
+	var influence := 1.0 - position * position
+	return hour - offset * window.w * clampf(strength, 0.0, 1.0) * influence * influence
+
 
 func ambient_hour_scale(hour: float, strength: float = 1.) -> float:
 	var time := fposmod(hour, 24.) / 24.
