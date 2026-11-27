@@ -1970,6 +1970,12 @@ func _queue_melee_pipeline_samples() -> void:
 		_pending_melee_pipeline_samples.append(_movement_dust.make_ground_sprite_pipeline_sample)
 	_pending_melee_pipeline_samples.append(player.effects.make_ribbon_pipeline_sample)
 	_pending_melee_pipeline_samples.append(_make_contact_light_pipeline_sample)
+	if _contact_sparks != null:
+		_pending_melee_pipeline_samples.append(_make_contact_batch_pipeline_sample.bind(
+			_contact_sparks.get_node("Streaks"), &"ContactSparksPipelineSample"))
+	if _zombie_damage_numbers != null:
+		_pending_melee_pipeline_samples.append(_make_contact_batch_pipeline_sample.bind(
+			_zombie_damage_numbers, &"DamageNumbersPipelineSample"))
 
 func _prepare_next_melee_pipeline() -> void:
 	var make_sample: Callable = _pending_melee_pipeline_samples.pop_front()
@@ -1979,6 +1985,8 @@ func _prepare_next_melee_pipeline() -> void:
 	var offset := Vector3(1.5, GROUND_SLAM_HEIGHT, 1.5)
 	if sample is GeometryInstance3D:
 		sample.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if sample is MultiMeshInstance3D:
+			offset.y = 1.0
 	elif sample is OmniLight3D:
 		var forward: Vector3 = player.visual.global_basis.z.slide(Vector3.UP).normalized()
 		offset = Vector3.UP * 0.60 + forward * 1.50
@@ -2006,6 +2014,30 @@ func _make_ground_slam_pipeline_sample() -> MeshInstance3D:
 	var material := _tool_slam_material.duplicate() as ShaderMaterial
 	material.set_shader_parameter(&"opacity_scale", 0.0)
 	sample.material_override = material
+	return sample
+
+func _make_contact_batch_pipeline_sample(source: MultiMeshInstance3D, sample_name: StringName) -> MultiMeshInstance3D:
+	var original := source.multimesh
+	if original.visible_instance_count != 0:
+		return null
+	# Preserve the input layout without consuming a slot in the live batch.
+	var batch := MultiMesh.new()
+	batch.transform_format = original.transform_format
+	batch.use_colors = original.use_colors
+	batch.use_custom_data = original.use_custom_data
+	batch.mesh = original.mesh
+	batch.instance_count = 1
+	batch.set_instance_transform(0, Transform3D.IDENTITY)
+	if batch.use_colors:
+		# Contact sparks read alpha from the per-instance color.
+		batch.set_instance_color(0, Color(1.0, 1.0, 1.0, 0.0))
+	if batch.use_custom_data:
+		# Damage numbers read glyph opacity from the custom data.
+		batch.set_instance_custom_data(0, Color(0.0, 0.0, 0.0, 0.0))
+	var sample := MultiMeshInstance3D.new()
+	sample.name = sample_name
+	sample.multimesh = batch
+	sample.material_override = source.material_override
 	return sample
 
 func _queue_tool_ground_cue(cue: Dictionary, serial: int, sample_time: float) -> void:
