@@ -846,12 +846,17 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 		cues.append(actor.combo.time - (actor.effects.clock - sample) * actor.combo.playback_rate())
 		cue_clocks.append(sample)
 	actor.connect(&"tool_ground_cue", record)
+	var ground := lab.get_node("Ground") as StaticBody3D
+	var original_ground := ground.global_transform
 	for fixture in ["grass", "dirt", "stone", "wall", "near_wall", "post", "leaning_post",
-			"radial_leaning_post", "arena_edge", "overhang", "outside_disc", "ledge", "shovel", "reset_during_windup"]:
+			"radial_leaning_post", "sloped_post", "arena_edge", "overhang", "outside_disc", "ledge", "shovel", "reset_during_windup"]:
 		lab.reset_player()
 		lab._select_floor_surface(maxi(lab.FLOOR_SURFACES.find(fixture), 0))
 		lab._select_weapon(lab.Weapon.SHOVEL if fixture == "shovel" else lab.Weapon.PICKAXE)
 		var forward: Vector3 = actor.visual.global_basis.z.slide(Vector3.UP).normalized()
+		if fixture == "sloped_post":
+			var slope := Basis(Vector3.UP.cross(forward), deg_to_rad(12.0))
+			ground.global_transform = Transform3D(slope, -slope.y * 0.5)
 		var obstacle: StaticBody3D
 		var overhang: Node3D
 		if fixture == "overhang":
@@ -888,7 +893,7 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 					overhang.add_child(post)
 		if fixture == "arena_edge":
 			actor._reset_map_actor_at(Vector3(48.18, 0.015, 0), PI * 0.5)
-		if fixture in ["wall", "near_wall", "post", "leaning_post", "radial_leaning_post", "ledge"]:
+		if fixture in ["wall", "near_wall", "post", "leaning_post", "radial_leaning_post", "sloped_post", "ledge"]:
 			obstacle = StaticBody3D.new()
 			var shape := CollisionShape3D.new()
 			var box := BoxShape3D.new()
@@ -903,8 +908,10 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 				box.size = Vector3(0.12, 0.14, 0.12)
 				obstacle.rotation.y = deg_to_rad(23.0)
 				obstacle.position = forward * 1.93 + Vector3.UP.cross(forward) * 0.23 + Vector3.UP * 0.07
-				if fixture == "radial_leaning_post":
+				if fixture in ["radial_leaning_post", "sloped_post"]:
 					obstacle.position = forward * 1.5 + Vector3.UP.cross(forward) * 0.42 + Vector3.UP * 0.07
+					if fixture == "sloped_post":
+						obstacle.position = ground.global_basis * obstacle.position
 				if fixture != "post":
 					obstacle.rotate_object_local(Vector3.RIGHT, deg_to_rad(18.0))
 			else:
@@ -965,10 +972,14 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 				return absf((p.origin - actor.global_position).dot(forward) - 1.8) < 0.02 \
 					and Color(p.sprite.modulate, 1.0) == dust.SURFACE_DUST[fixture]),
 				"The Pickaxe debris uses the 180 cm cue and samples the selected surface tint")
-		elif fixture in ["near_wall", "post", "leaning_post", "radial_leaning_post", "arena_edge"]:
+		elif fixture in ["near_wall", "post", "leaning_post", "radial_leaning_post", "sloped_post", "arena_edge"]:
 			check(ring_seen, "The %s keeps the supported part of the Pickaxe shockwave" % fixture)
 			if ring_seen:
 				var material := ring.material_override as ShaderMaterial
+				if fixture == "sloped_post":
+					var normal := ground.global_basis.y
+					check(ring.global_basis.y.dot(normal) > 0.999 and absf(ring.global_position.dot(normal) - 0.025) < 0.003,
+						"The Pickaxe shockwave lies just above the sloped arena")
 				if fixture == "arena_edge":
 					check(material.get_shader_parameter("clip_count") == 1
 						and material.get_shader_parameter("blocker_count") == 0,
@@ -989,7 +1000,7 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 					for offset in [Vector3.ZERO, Vector3(0.31, 0, -0.21), Vector3(-0.12, 0, 0.29)]:
 						var sample := Vector4(offset.x, offset.y, offset.z, 1.0)
 						var projected := Vector3(axes[0].dot(sample), axes[1].dot(sample), axes[2].dot(sample))
-						var local := collision.to_local(ring.global_position + offset) / (box_shape.size * 0.5)
+						var local := collision.to_local(ring.to_global(offset)) / (box_shape.size * 0.5)
 						check(projected.distance_to(local) < 0.001,
 							"The %s projection uses the actual collider pose and extent" % fixture)
 		elif fixture == "overhang":
@@ -1019,6 +1030,8 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 			obstacle.free()
 		if overhang != null:
 			overhang.free()
+		if fixture == "sloped_post":
+			ground.global_transform = original_ground
 		lab.reset_player()
 		check(not ring.visible and visible_particles(dust) == 0, "Reset clears the tool ring and particles")
 	actor.disconnect(&"tool_ground_cue", record)

@@ -29,11 +29,11 @@ func setup(terrain: MeshInstance3D) -> void:
 	volume.size = PROJECTION_SIZE
 	_footprint.shape = volume
 	_footprint.collision_mask = 1
+	_terrain = terrain
 	set_process(false)
 	var atlas := EffectSource.load_image(ATLAS, ATLAS_HASH, Vector2i(32, 32))
 	if atlas == null:
 		return
-	_terrain = terrain
 	if RenderingServer.get_current_rendering_method() == &"gl_compatibility":
 		_flat_mesh = PlaneMesh.new()
 		_flat_mesh.size = Vector2(PROJECTION_SIZE.x, PROJECTION_SIZE.z)
@@ -84,9 +84,10 @@ func _create_mark(texture: ImageTexture) -> Node3D:
 
 
 func clear_position_along(start: Vector3, end: Vector3) -> Vector3:
-	var lift := Vector3.UP * (PROJECTION_SIZE.y + 0.01)
+	var basis := _terrain.global_basis.orthonormalized()
+	var lift := basis.y * (PROJECTION_SIZE.y + 0.01)
 	var path := end - start
-	_footprint.transform = Transform3D(Basis.IDENTITY, start + lift)
+	_footprint.transform = Transform3D(basis, start + lift)
 	_footprint.motion = path
 	var safe_fraction := get_world_3d().direct_space_state.cast_motion(_footprint)[0]
 	_footprint.motion = Vector3.ZERO
@@ -102,18 +103,18 @@ func clear_position_along(start: Vector3, end: Vector3) -> Vector3:
 func stamp(point: Vector3, surface: String, elapsed_ticks := 0.0) -> bool:
 	# Check the whole footprint before the caller emits its debris and sound.
 	# The placement also applies when the current renderer has no decals.
-	var lift := Vector3.UP * (PROJECTION_SIZE.y + 0.01)
-	_footprint.transform = Transform3D(Basis.IDENTITY, point + lift)
+	var basis := _terrain.global_basis.orthonormalized()
+	var lift := basis.y * (PROJECTION_SIZE.y + 0.01)
+	_footprint.transform = Transform3D(basis, point + lift)
 	if not get_world_3d().direct_space_state.intersect_shape(_footprint, 1).is_empty():
 		return false
 	if _marks.is_empty():
 		return true
 	var mark := _marks[_next]
 	mark.hide()
-	mark.global_position = point
+	mark.global_transform = Transform3D(basis, point)
 	if mark is MeshInstance3D:
-		var basis := _terrain.global_basis.orthonormalized()
-		mark.global_transform = Transform3D(basis, point + basis.y * FLAT_MARK_LIFT)
+		mark.global_position += basis.y * FLAT_MARK_LIFT
 		mark.material_override.set_shader_parameter(&"world_to_floor", _terrain.global_transform.affine_inverse())
 	_ticks[_next] = Engine.get_physics_frames() - elapsed_ticks
 	_tints[_next] = SURFACE_TINT[surface]

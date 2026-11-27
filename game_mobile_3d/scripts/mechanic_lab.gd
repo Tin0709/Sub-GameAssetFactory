@@ -1573,7 +1573,7 @@ func _floor_contact_at(sole: Vector3) -> Dictionary:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty() or hit.collider != $Ground or hit.normal.y < cos(player.floor_max_angle):
 		return {}
-	return {"position": hit.position, "surface": _floor_surface}
+	return {"position": hit.position, "normal": hit.normal, "surface": _floor_surface}
 
 func _floor_landing_contact_at(point: Vector3) -> Dictionary:
 	var tick := Engine.get_physics_frames()
@@ -1584,7 +1584,8 @@ func _floor_landing_contact_at(point: Vector3) -> Dictionary:
 		if support.is_empty():
 			_landing_contact = _floor_contact_at(point)
 		else:
-			_landing_contact = {"position": support.position, "surface": _floor_surface} if support.body == $Ground else {}
+			_landing_contact = {"position": support.position, "normal": support.normal,
+				"surface": _floor_surface} if support.body == $Ground else {}
 	return _landing_contact
 
 func _actor_floor_support(actor: CharacterBody3D, point: Vector3, verify_snap := false) -> Dictionary:
@@ -1593,6 +1594,7 @@ func _actor_floor_support(actor: CharacterBody3D, point: Vector3, verify_snap :=
 	var min_normal_y := cos(actor.floor_max_angle)
 	var closest := INF
 	var nearest := Vector3.ZERO
+	var nearest_normal := Vector3.UP
 	var floor_body: CollisionObject3D
 	var slide_count := actor.get_slide_collision_count()
 	for i in slide_count + int(verify_snap):
@@ -1606,7 +1608,8 @@ func _actor_floor_support(actor: CharacterBody3D, point: Vector3, verify_snap :=
 				break
 			collision = _floor_snap_contact
 		for index in collision.get_collision_count():
-			if collision.get_normal(index).y < min_normal_y:
+			var normal := collision.get_normal(index)
+			if normal.y < min_normal_y:
 				continue
 			var collider := collision.get_collider(index) as CollisionObject3D
 			if collider == null or (collider.collision_layer & 1) == 0:
@@ -1616,8 +1619,9 @@ func _actor_floor_support(actor: CharacterBody3D, point: Vector3, verify_snap :=
 			if distance < closest:
 				closest = distance
 				nearest = position
+				nearest_normal = normal
 				floor_body = collider
-	return {"position": nearest, "body": floor_body} if floor_body != null else {}
+	return {"position": nearest, "normal": nearest_normal, "body": floor_body} if floor_body != null else {}
 
 func _on_zombie_step(sole: Vector3, actor: CharacterBody3D = null) -> void:
 	if _zombie_step_dust == null and not _combat_audio.enabled:
@@ -1850,7 +1854,7 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 	if player.gauntlets_equipped:
 		var support := _floor_landing_contact_at(point)
 		if not support.is_empty():
-			_show_gauntlet_ground_impact(support.position, facing, support.surface)
+			_show_gauntlet_ground_impact(support.position, facing, support.surface, support.normal)
 		return
 	if not _combat_audio.enabled or debris_delay < 0.0:
 		return
@@ -1874,25 +1878,19 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 	else:
 		_combat_audio.slam_landed(contact.position, contact.surface)
 
-func _show_gauntlet_ground_impact(touchdown: Vector3, facing: Vector3, surface: String) -> void:
+func _show_gauntlet_ground_impact(touchdown: Vector3, facing: Vector3, surface: String, normal := Vector3.UP) -> void:
 	# The source debris notify owns the crack and the surface sound as well.
-	var anchor := _gauntlet_impact_anchor(touchdown, facing, MovementDust.GAUNTLET_DEBRIS_FORWARD)
+	var support := {"position": touchdown, "normal": normal}
+	var debris_contact := _tool_ground_contact(Vector2(0.0, MovementDust.GAUNTLET_DEBRIS_FORWARD), facing, touchdown, support)
+	var anchor: Vector3 = debris_contact.get("position", touchdown)
 	if not _gauntlet_impact_marks.stamp(anchor, surface) and anchor != touchdown:
 		anchor = touchdown
 		_gauntlet_impact_marks.stamp(anchor, surface)
 	if _movement_dust != null:
-		var puff := _gauntlet_impact_anchor(touchdown, facing, MovementDust.GAUNTLET_IMPACT_DUST_FORWARD)
+		var puff_contact := _tool_ground_contact(Vector2(0.0, MovementDust.GAUNTLET_IMPACT_DUST_FORWARD), facing, touchdown, support)
+		var puff: Vector3 = puff_contact.get("position", touchdown)
 		_movement_dust.emit_gauntlet_impact(anchor, puff, surface, _combat_puff_cover(puff), _combat_debris_cover(anchor))
 	_combat_audio.slam_landed(anchor, surface)
-
-func _gauntlet_impact_anchor(touchdown: Vector3, facing: Vector3, reach: float) -> Vector3:
-	var forward := facing.slide(Vector3.UP).normalized()
-	var start := touchdown + Vector3.UP * 0.12
-	var ray := PhysicsRayQueryParameters3D.create(start, start + forward * (reach + 0.08), 1)
-	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
-		return touchdown
-	var contact := _floor_contact_at(touchdown + forward * reach)
-	return contact.get("position", touchdown)
 
 func _landing_impact_anchor(point: Vector3, facing: Vector3, floor_height: float, reach: float) -> Vector3:
 	var origin := Vector3(point.x, floor_height, point.z)
@@ -2059,24 +2057,28 @@ func _queue_tool_ground_cue(cue: Dictionary, serial: int, sample_time: float) ->
 func _tool_ground_contact(offset: Vector2, forward: Vector3, origin: Vector3, support: Dictionary) -> Dictionary:
 	if support.is_empty():
 		return {}
-	origin.y = support.position.y
-	var lateral := Vector3.UP.cross(forward)
-	var path := lateral * offset.x + forward * offset.y
-	# The offset must be supported at the same height and on this side of
-	# the wall. An interrupted swing cannot stamp a lower floor or a wall.
-	var start := origin + Vector3.UP * 0.12
+	var normal: Vector3 = support.normal
+	var foot: Vector3 = support.position
+	origin.y = foot.y
+	origin.y -= normal.dot(origin - foot) / normal.y
+	var tangent := forward.slide(normal).normalized()
+	var path := normal.cross(tangent) * offset.x + tangent * offset.y
+	# Follow the contacted surface and stop at a wall or a change of floor.
+	var start := origin + normal * 0.12
 	var ray := PhysicsRayQueryParameters3D.create(start, start + path + path.normalized() * 0.08, 1)
 	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 		return {}
 	var contact := _floor_contact_at(origin + path)
-	if contact.is_empty() or absf(contact.position.y - origin.y) > 0.06:
+	if contact.is_empty() or absf(normal.dot(Vector3(contact.position) - origin)) > 0.06:
 		return {}
 	return contact
 
-func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float) -> void:
+func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, normal := Vector3.UP) -> void:
+	var basis := Basis.looking_at(Vector3.BACK.slide(normal), normal, true)
+	var wave := Transform3D(basis, point + normal * GROUND_SLAM_HEIGHT)
 	var planes := PackedVector3Array()
 	var blocker_axes := PackedVector4Array()
-	if not _clip_slam_to_stage(point, planes) or not _clip_slam_at_walls(point, planes, blocker_axes):
+	if not _clip_slam_to_stage(point, basis, planes) or not _clip_slam_at_walls(wave, planes, blocker_axes):
 		return
 	_tool_slam_material.set_shader_parameter(&"blocker_count", blocker_axes.size() / 3)
 	if not blocker_axes.is_empty():
@@ -2086,7 +2088,7 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float) -
 	if not planes.is_empty():
 		planes.resize(GROUND_SLAM_MAX_CLIPS)
 		_tool_slam_material.set_shader_parameter(&"clip_planes", planes)
-	_tool_slam_ring.global_position = point + Vector3.UP * GROUND_SLAM_HEIGHT
+	_tool_slam_ring.global_transform = wave
 	_tool_slam_ring.hide()
 	_tool_slam_material.set_shader_parameter(&"tint", MovementDust.SURFACE_DUST[surface].lightened(0.36))
 	_tool_slam_duration = GROUND_SLAM_DURATION * _tool_slam_duration_scale
@@ -2095,21 +2097,21 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float) -
 	if _tool_slam_opacity > 0.0:
 		_pending_melee_pipeline_samples.erase(_make_ground_slam_pipeline_sample)
 
-func _clip_slam_to_stage(point: Vector3, planes: PackedVector3Array) -> bool:
+func _clip_slam_to_stage(point: Vector3, basis: Basis, planes: PackedVector3Array) -> bool:
 	var floor: CollisionShape3D = $Ground/Collision
 	var box := floor.shape as BoxShape3D
-	if box == null or not floor.global_basis.y.normalized().is_equal_approx(Vector3.UP):
+	if box == null or not floor.global_basis.y.normalized().is_equal_approx(basis.y):
 		for corner: Vector3 in GROUND_SLAM_CORNERS:
-			if _floor_contact_at(point + corner * GROUND_SLAM_RADIUS).is_empty():
+			if _floor_contact_at(point + basis * corner * GROUND_SLAM_RADIUS).is_empty():
 				return false
 		return true
 	var to_floor := floor.global_transform.affine_inverse()
 	var centre := to_floor * point
 	var half := box.size * 0.5
-	# Express the inside of the receiver box in coordinates relative to
-	# the ring, so the shader can cut the same plane on a rotated stage.
-	var floor_x := Vector2(to_floor.basis.x.x, to_floor.basis.z.x)
-	var floor_z := Vector2(to_floor.basis.x.z, to_floor.basis.z.z)
+	# Express the sides of the receiver box in the wave's plane.
+	var wave_to_floor := to_floor.basis * basis
+	var floor_x := Vector2(wave_to_floor.x.x, wave_to_floor.z.x)
+	var floor_z := Vector2(wave_to_floor.x.z, wave_to_floor.z.z)
 	for plane in [Vector3(floor_x.x, floor_x.y, half.x + centre.x),
 			Vector3(-floor_x.x, -floor_x.y, half.x - centre.x),
 			Vector3(floor_z.x, floor_z.y, half.z + centre.z),
@@ -2118,34 +2120,35 @@ func _clip_slam_to_stage(point: Vector3, planes: PackedVector3Array) -> bool:
 			planes.append(plane)
 	return true
 
-func _clip_slam_at_walls(point: Vector3, planes: PackedVector3Array, blocker_axes: PackedVector4Array) -> bool:
+func _clip_slam_at_walls(wave: Transform3D, planes: PackedVector3Array, blocker_axes: PackedVector4Array) -> bool:
 	var space := get_world_3d().direct_space_state
-	var start := point + Vector3.UP * GROUND_SLAM_HEIGHT
-	_tool_slam_footprint.transform = Transform3D(Basis.IDENTITY, start)
+	var start := wave.origin
+	_tool_slam_footprint.transform = wave
 	var available := GROUND_SLAM_MAX_CLIPS - planes.size()
 	var blockers := space.intersect_shape(_tool_slam_footprint, available + 1)
 	if blockers.size() > available:
 		return false
 	if blockers.is_empty():
 		return true
+	var to_wave := wave.affine_inverse()
 	for i in range(blockers.size() - 1, -1, -1):
-		if _append_slam_box(blockers[i], start, blocker_axes):
+		if _append_slam_box(blockers[i], to_wave, blocker_axes):
 			blockers.remove_at(i)
 	if blockers.is_empty():
 		return true
 	var ray := PhysicsRayQueryParameters3D.create(start, start, 1)
 	for direction: Vector3 in GROUND_SLAM_SIDES + GROUND_SLAM_CORNERS:
-		ray.to = start + direction * GROUND_SLAM_RADIUS
+		ray.to = start + wave.basis * direction * GROUND_SLAM_RADIUS
 		var hit := space.intersect_ray(ray)
 		if hit.is_empty():
 			continue
 		var index := blockers.find_custom(func(blocker): return blocker.rid == hit.rid and blocker.shape == hit.shape)
 		if index < 0:
 			continue
-		var normal: Vector3 = Vector3(hit.normal).slide(Vector3.UP).normalized()
+		var normal := (to_wave.basis * Vector3(hit.normal)).slide(Vector3.UP).normalized()
 		if normal.is_zero_approx():
 			continue
-		var distance := (start - Vector3(hit.position)).dot(normal)
+		var distance := -(to_wave * Vector3(hit.position)).dot(normal)
 		planes.append(Vector3(normal.x, normal.z, distance - 0.004))
 		blockers.remove_at(index)
 		if blockers.is_empty():
@@ -2154,16 +2157,17 @@ func _clip_slam_at_walls(point: Vector3, planes: PackedVector3Array, blocker_axe
 	# face at the ring height.
 	return false
 
-func _append_slam_box(blocker: Dictionary, origin: Vector3, axes: PackedVector4Array) -> bool:
+func _append_slam_box(blocker: Dictionary, to_wave: Transform3D, axes: PackedVector4Array) -> bool:
 	var box := _box_blocker(blocker)
 	if box.is_empty():
 		return false
-	var pose: Transform3D = box.transform
+	var pose := to_wave * Transform3D(box.transform)
 	var half: Vector3 = box.size * 0.5
 	var vertical_extent := Vector3(pose.basis.x.y, pose.basis.y.y, pose.basis.z.y).abs().dot(half)
 	# The thin query volume can still touch a box just above the render plane.
-	if absf(origin.y - pose.origin.y) <= vertical_extent:
-		axes.append_array(_unit_box_axes(box, origin))
+	if absf(pose.origin.y) <= vertical_extent:
+		box.transform = pose
+		axes.append_array(_unit_box_axes(box))
 	return true
 
 func _sample_spark_walls() -> void:
@@ -2277,7 +2281,7 @@ func _show_tool_ground_cues() -> void:
 		var tick := Engine.get_physics_frames() - elapsed_ticks
 		match cue.effect:
 			MeleeTools.GroundEffect.SHOCKWAVE:
-				_show_tool_slam_ring(contact.position, contact.surface, sample_time)
+				_show_tool_slam_ring(contact.position, contact.surface, sample_time, contact.normal)
 			MeleeTools.GroundEffect.DEBRIS:
 				# Pickaxe and Cleaver author the crack and debris in the same notify.
 				# Pull the whole cue back just enough for the crack to fit.
@@ -2285,7 +2289,7 @@ func _show_tool_ground_cues() -> void:
 						and not _gauntlet_impact_marks.stamp(contact.position, contact.surface, elapsed_ticks):
 					var clear_point := _gauntlet_impact_marks.clear_position_along(support.position, contact.position)
 					var candidate := _floor_contact_at(clear_point) if clear_point != contact.position else {}
-					if not candidate.is_empty() and absf(candidate.position.y - contact.position.y) <= 0.06 \
+					if not candidate.is_empty() and absf(Vector3(contact.normal).dot(candidate.position - contact.position)) <= 0.06 \
 							and _gauntlet_impact_marks.stamp(candidate.position, candidate.surface, elapsed_ticks):
 						contact = candidate
 				if _movement_dust != null:
