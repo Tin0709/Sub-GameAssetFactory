@@ -1173,8 +1173,8 @@ func check_local_hurt_onset(lab, audio, voice: AudioStreamPlayer, capture: Audio
 	await physics_frame
 	var onset := voice.get_playback_position()
 	lab._on_player_hit(5)
-	var held: bool = voice.stream == stream and audio._next_choice[&"player_hurt"] == choice \
-		and (not voice.playing or voice.get_stream_playback() == playback)
+	var held: bool = (voice.stream == stream and audio._next_choice[&"player_hurt"] == choice
+		and (not voice.playing or voice.get_stream_playback() == playback))
 	check(Engine.get_physics_frames() > frame and held and lab.player_health == health - 5,
 		"A hit on the next physics tick preserves the local hurt cue and still applies damage")
 	await create_timer(0.10).timeout
