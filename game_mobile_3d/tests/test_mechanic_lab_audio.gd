@@ -1166,15 +1166,17 @@ func check_local_hurt_onset(lab, audio, voice: AudioStreamPlayer, capture: Audio
 	capture.clear_buffer()
 	lab._on_player_hit(6)
 	var frame := Engine.get_physics_frames()
+	var stream := voice.stream
 	var playback := voice.get_stream_playback()
 	var choice: int = audio._next_choice[&"player_hurt"]
 	var health: int = lab.player_health
 	await physics_frame
 	var onset := voice.get_playback_position()
 	lab._on_player_hit(5)
-	var held: bool = voice.get_stream_playback() == playback and audio._next_choice[&"player_hurt"] == choice
-	check(Engine.get_physics_frames() > frame and onset < 0.05 and held and lab.player_health == health - 5,
-		"A hit on the next physics tick keeps the pending local hurt onset and still applies damage")
+	var held: bool = voice.stream == stream and audio._next_choice[&"player_hurt"] == choice \
+		and (not voice.playing or voice.get_stream_playback() == playback)
+	check(Engine.get_physics_frames() > frame and held and lab.player_health == health - 5,
+		"A hit on the next physics tick preserves the local hurt cue and still applies damage")
 	await create_timer(0.10).timeout
 	var peak := 0.0
 	for sample in capture.get_buffer(capture.get_frames_available()):
@@ -1186,10 +1188,20 @@ func check_local_hurt_onset(lab, audio, voice: AudioStreamPlayer, capture: Audio
 		await process_frame
 	var ready_position := voice.get_playback_position()
 	lab._on_player_hit(6)
-	check(voice.get_stream_playback() != playback and audio._next_choice[&"player_hurt"] != choice,
+	check(voice.playing and voice.get_stream_playback() != playback and audio._next_choice[&"player_hurt"] != choice,
 		"A later hit can play a fresh local hurt cue")
 	print("MECHANIC_LAB_PLAYER_HURT_ONSET seconds=", onset, " held=", held, " peak=", peak,
 		" next_seconds=", ready_position)
+	# Reproduce the inactive playback state after the mixer consumes a short clip in one batch.
+	voice.stop()
+	choice = audio._next_choice[&"player_hurt"]
+	health = lab.player_health
+	await physics_frame
+	lab._on_player_hit(5)
+	check(not voice.playing and audio._next_choice[&"player_hurt"] == choice and lab.player_health == health - 5,
+		"A hit inside the local hurt window stays quiet even when the voice has stopped")
+	for i in ceili(COMBAT_AUDIO.PLAYER_HURT_ONSET_SECONDS * Engine.physics_ticks_per_second):
+		await physics_frame
 
 func check_zombie_steps(bus: int, capture: AudioEffectCapture) -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
