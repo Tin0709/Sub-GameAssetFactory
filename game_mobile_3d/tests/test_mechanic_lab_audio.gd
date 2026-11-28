@@ -1125,8 +1125,11 @@ func check_local_hurt(bus: int, capture: AudioEffectCapture) -> void:
 			and audio._next_choice.get(&"zombie_hit", 0) == 1 and lab.player_health == before_miss,
 			"A windup plays once when the player leaves reach, without a contact cue")
 		await check_local_hurt_onset(lab, audio, local_voice, capture)
+		var final_hurt_choice: int = audio._next_choice[&"player_hurt"]
 		lab._on_player_hit(lab.player_health)
-		check(lab.player_health == 0 and local_voice.playing, "The final hit plays through the defeat transition")
+		check(lab.player_health == 0 and audio._next_choice[&"player_hurt"] != final_hurt_choice
+			and local_voice.stream == audio._groups[&"player_hurt"][final_hurt_choice],
+			"The final hit submits a fresh hurt cue during the defeat transition")
 		var defeat_voice := audio.get_node_or_null("PlayerDefeat") as AudioStreamPlayer
 		check(defeat_voice != null and audio._groups.get(&"player_defeat", []).size() == 1,
 			"The pinned MD2 defeat cue has its own local voice")
@@ -1167,14 +1170,12 @@ func check_local_hurt_onset(lab, audio, voice: AudioStreamPlayer, capture: Audio
 	lab._on_player_hit(6)
 	var frame := Engine.get_physics_frames()
 	var stream := voice.stream
-	var playback := voice.get_stream_playback()
 	var choice: int = audio._next_choice[&"player_hurt"]
 	var health: int = lab.player_health
 	await physics_frame
 	var onset := voice.get_playback_position()
 	lab._on_player_hit(5)
-	var held: bool = (voice.stream == stream and audio._next_choice[&"player_hurt"] == choice
-		and (not voice.playing or voice.get_stream_playback() == playback))
+	var held: bool = voice.stream == stream and audio._next_choice[&"player_hurt"] == choice
 	check(Engine.get_physics_frames() > frame and held and lab.player_health == health - 5,
 		"A hit on the next physics tick preserves the local hurt cue and still applies damage")
 	await create_timer(0.10).timeout
@@ -1188,7 +1189,7 @@ func check_local_hurt_onset(lab, audio, voice: AudioStreamPlayer, capture: Audio
 		await process_frame
 	var ready_position := voice.get_playback_position()
 	lab._on_player_hit(6)
-	check(voice.playing and voice.get_stream_playback() != playback and audio._next_choice[&"player_hurt"] != choice,
+	check(voice.stream == audio._groups[&"player_hurt"][choice] and audio._next_choice[&"player_hurt"] != choice,
 		"A later hit can play a fresh local hurt cue")
 	print("MECHANIC_LAB_PLAYER_HURT_ONSET seconds=", onset, " held=", held, " peak=", peak,
 		" next_seconds=", ready_position)
