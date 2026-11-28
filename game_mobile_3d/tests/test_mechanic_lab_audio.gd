@@ -1987,6 +1987,7 @@ func check_tool_montage_audio() -> void:
 	var player: CharacterBody3D = lab.player
 	var menu := lab.get_node("HUD/Weapon") as OptionButton
 	var audio := lab.get_node("CombatAudio") as COMBAT_AUDIO
+	var dust = lab.get_node("MovementDust")
 	var toggle := lab.get_node("HUD/CombatAudioToggle") as CheckButton
 	toggle.button_pressed = true
 	# Clip clocks read from the three source combo and landing montages.
@@ -2028,6 +2029,18 @@ func check_tool_montage_audio() -> void:
 		lab.reset_player()
 		for i in 8:
 			await physics_frame
+		var surface_group := &"slam_grass"
+		var surface_choice: int = audio._next_choice.get(surface_group, 0)
+		var debris_contact := {}
+		var record_debris := func() -> void:
+			if not debris_contact.is_empty():
+				return
+			for particle in dust._particles:
+				if particle.sprite.visible and particle.debris_drag > 0.0:
+					debris_contact.point = particle.origin
+					debris_contact.played_in_physics = audio._next_choice.get(surface_group, 0) != surface_choice
+					break
+		player.physics_pose_ready.connect(record_debris)
 		check(player.drop_for_lab(3.0), "%s can enter the aerial montage audio fixture" % name)
 		for i in 8:
 			await physics_frame
@@ -2063,6 +2076,15 @@ func check_tool_montage_audio() -> void:
 		check(heard_landing, "%s plays its own landing sample" % name)
 		for i in 10:
 			await physics_frame
+		player.physics_pose_ready.disconnect(record_debris)
+		check(not debris_contact.is_empty() and not debris_contact.played_in_physics,
+			"%s keeps the surface sample pending when physics spawns the debris" % name)
+		var surface_takes: Array = audio._groups.get(surface_group, [])
+		check(surface_choice < surface_takes.size() and audio._next_choice.get(surface_group, 0) != surface_choice
+			and audio._surface_landing_voices.any(func(voice):
+				return voice.stream == surface_takes[surface_choice] and voice.global_position.is_equal_approx(
+					debris_contact.get("point", Vector3.INF))),
+			"%s plays the surface sample at the debris contact after presentation" % name)
 		check(audio._voice_groups.count(landing_group) == 1, "%s landing plays once even after the damage gate" % name)
 		if expects_accent:
 			check(heard_accent and audio._voice_groups.count(accent_group) == 1,
