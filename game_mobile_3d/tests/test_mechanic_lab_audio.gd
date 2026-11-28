@@ -1178,7 +1178,8 @@ func check_local_hurt_onset(lab, audio, voice: AudioStreamPlayer, capture: Audio
 	var held: bool = voice.stream == stream and audio._next_choice[&"player_hurt"] == choice
 	check(Engine.get_physics_frames() > frame and held and lab.player_health == health - 5,
 		"A hit on the next physics tick preserves the local hurt cue and still applies damage")
-	await create_timer(0.10).timeout
+	# Dummy can wait almost 93 ms between batches at 44.1 kHz.
+	await create_timer(0.24).timeout
 	var peak := 0.0
 	for sample in capture.get_buffer(capture.get_frames_available()):
 		peak = maxf(peak, maxf(absf(sample.x), absf(sample.y)))
