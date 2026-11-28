@@ -18,6 +18,7 @@ var applied_sky_color := 0.
 var applied_edge_return := 0.
 var applied_ground_fill := Vector2.ZERO
 var applied_terrain_contrast := 1.0
+var applied_opening_trim := 0.0
 var applied_shadow_fill_redistribution := 0.0
 var applied_turf_reflection_color := 0.0
 var applied_turf_diffuse_warmth := 0.0
@@ -104,6 +105,7 @@ func setup(level: Node3D) -> void:
 	RenderingServer.global_shader_parameter_set("gaf_canopy_edge_return", 0.)
 	RenderingServer.global_shader_parameter_set("gaf_canopy_ground_fill", Vector2.ZERO)
 	RenderingServer.global_shader_parameter_set("gaf_canopy_terrain_contrast", 1.)
+	RenderingServer.global_shader_parameter_set("gaf_canopy_opening_trim", 0.)
 	RenderingServer.global_shader_parameter_set("gaf_canopy_shadow_fill_redistribution", 0.)
 	RenderingServer.global_shader_parameter_set("gaf_canopy_turf_reflection_color", 0.)
 	RenderingServer.global_shader_parameter_set("gaf_canopy_turf_diffuse_warmth", 0.)
@@ -466,6 +468,7 @@ func refresh() -> void:
 		applied_edge_return = 0.
 		applied_ground_fill = Vector2.ZERO
 		applied_terrain_contrast = 1.0
+		applied_opening_trim = 0.0
 		applied_shadow_fill_redistribution = 0.0
 		applied_turf_reflection_color = 0.0
 		applied_turf_diffuse_warmth = 0.0
@@ -527,6 +530,14 @@ func refresh() -> void:
 	if contrast != applied_terrain_contrast:
 		applied_terrain_contrast = contrast
 		RenderingServer.global_shader_parameter_set("gaf_canopy_terrain_contrast", contrast)
+	var opening_trim := 0.0
+	if ground_fill.x > 0.0 and review._biome_profile != null:
+		var profile_trim: float = review._biome_profile.canopy_opening_trim
+		if is_finite(profile_trim):
+			opening_trim = clampf(profile_trim, 0., 1.)
+	if opening_trim != applied_opening_trim:
+		applied_opening_trim = opening_trim
+		RenderingServer.global_shader_parameter_set("gaf_canopy_opening_trim", opening_trim)
 	var redistribution := 0.0
 	if ground_fill.x > 0.0 and review._biome_profile != null:
 		var profile_gain: float = review._biome_profile.canopy_shadow_fill_redistribution
@@ -600,6 +611,7 @@ func _exit_tree() -> void:
 		RenderingServer.global_shader_parameter_set("gaf_canopy_edge_return", 0.)
 		RenderingServer.global_shader_parameter_set("gaf_canopy_ground_fill", Vector2.ZERO)
 		RenderingServer.global_shader_parameter_set("gaf_canopy_terrain_contrast", 1.)
+		RenderingServer.global_shader_parameter_set("gaf_canopy_opening_trim", 0.)
 		RenderingServer.global_shader_parameter_set("gaf_canopy_shadow_fill_redistribution", 0.)
 		RenderingServer.global_shader_parameter_set("gaf_canopy_turf_reflection_color", 0.)
 		RenderingServer.global_shader_parameter_set("gaf_canopy_turf_diffuse_warmth", 0.)

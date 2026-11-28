@@ -351,6 +351,10 @@ gaf_canopy_shadow_fill_redistribution={
 "type": "float",
 "value": 0.0
 }
+gaf_canopy_opening_trim={
+"type": "float",
+"value": 0.0
+}
 gaf_canopy_turf_reflection_color={
 "type": "float",
 "value": 0.0

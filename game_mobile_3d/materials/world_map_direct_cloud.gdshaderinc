@@ -28,6 +28,7 @@ global uniform float gaf_stone_top_sun_gain;
 varying vec2 stone_sunset_position;
 varying float terrain_canopy_ground_ev;
 global uniform float gaf_canopy_terrain_contrast;
+global uniform float gaf_canopy_opening_trim;
 global uniform float gaf_canopy_shadow_fill_redistribution;
 // Turf uses the fourth component for near-wall coverage.
 // Warm paths set it to -1 minus the red chroma delta and store blue in terrain_canopy_ground_ev.
@@ -176,6 +177,11 @@ void light() {
 				float cast_shade = 1.0 - smoothstep(.065, .47, shadow_attenuation);
 				float phase = min(gaf_canopy_ground_fill.x / .75, 1.0);
 				canopy_delta.x -= .12 * coverage * cast_shade * phase;
+			}
+			if (opening && canopy_delta.x > 0.0 && gaf_canopy_opening_trim > 0.0) {
+				// Limit the extra edge return in cast shade while keeping the canopy's dark interior.
+				float cast_shade = 1.0 - smoothstep(.045, .42, shadow_attenuation);
+				canopy_delta.x *= 1.0 - gaf_canopy_opening_trim * cast_shade;
 			}
 		}
 	}

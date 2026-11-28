@@ -257,6 +257,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0.0, 1.0) var canopy_ground_fill_overcast := 1.0
 ## Contrast of the existing shade response on the terrain surface.
 @export_range(1.0, 2.0, 0.01) var canopy_terrain_contrast := 1.0
+## Fraction of positive canopy-edge fill to trim inside strong cast shadow.
+@export_range(0.0, 1.0, 0.01) var canopy_opening_trim := 0.0
 ## Let the common shadow fill follow the verified canopy's sky visibility.
 @export_range(0.0, 1.0, 0.01) var canopy_shadow_fill_redistribution := 0.0
 ## Blend the rough reflection toward the grass-top diffuse chroma while preserving luminance.
