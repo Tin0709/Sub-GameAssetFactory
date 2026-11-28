@@ -254,6 +254,7 @@ var _tool_slam_duration := GROUND_SLAM_DURATION
 var _tool_slam_duration_scale := 1.0
 var _tool_slam_opacity := 1.0
 var _pending_tool_ground_cues: Array[Dictionary] = []
+var _pending_tool_surface_audio: Array[Dictionary] = []
 var _projectile_contact: Dictionary = {}
 var _impact_audio_generation := 0
 var _tool_touchdown: Dictionary = {}
@@ -1469,6 +1470,8 @@ func _process(delta: float) -> void:
 	camera.position = CAMERA_OFFSET + Vector3(focus.x, 0.0, focus.z)
 	if not _pending_melee_feedback.is_empty():
 		_present_melee_feedback(player.render_presenter.display_clock)
+	if not _pending_tool_surface_audio.is_empty():
+		_present_tool_surface_audio()
 	if _combat_audio != null:
 		_combat_audio.flush_zombie_combat_cues()
 	if _tool_slam_time >= 0.0:
@@ -1768,6 +1771,7 @@ func _set_combat_audio(enabled: bool) -> void:
 			_combat_audio.register_tool_hit_fallback(tool, MELEE_HIT_FALLBACKS[tool])
 	elif not enabled:
 		_cancel_slam_audio()
+		_pending_tool_surface_audio.clear()
 		_impact_audio_generation += 1
 	if player.reference_audio != null:
 		player.reference_audio.enabled = enabled
@@ -2437,13 +2441,20 @@ func _show_tool_ground_cues() -> void:
 						* Basis(Vector3.RIGHT, deg_to_rad(cue.get("roll", 0.0)))
 					_movement_dust.emit_combat_debris(contact.position, contact.surface, tick, cue.get("medium", false),
 						basis, _combat_debris_cover(contact.position))
-				if cue.get("play_surface_audio", true):
-					_combat_audio.slam_landed(contact.position, contact.surface)
+				if _combat_audio.enabled and cue.get("play_surface_audio", true):
+					_pending_tool_surface_audio.append({"tick": tick, "point": contact.position, "surface": contact.surface})
 			MeleeTools.GroundEffect.DUST:
 				if _movement_dust != null:
 					_movement_dust.emit_combat_puff(contact.position, contact.surface, tick,
 						_combat_puff_cover(contact.position))
 	_pending_tool_ground_cues.clear()
+
+func _present_tool_surface_audio() -> void:
+	# Use the same presentation tick as the fragments spawned by the notify.
+	var tick := MovementDust.contact_render_tick()
+	while not _pending_tool_surface_audio.is_empty() and _pending_tool_surface_audio.front().tick <= tick:
+		var cue: Dictionary = _pending_tool_surface_audio.pop_front()
+		_combat_audio.surface_impact(cue.point, cue.surface)
 
 func _sample_combat_fx() -> void:
 	# Immediate melee can be dispatched before this sample. Delayed air contacts
@@ -2680,6 +2691,7 @@ func _clear_contact_light() -> void:
 	_pending_melee_contact_fx.clear()
 	_pending_melee_feedback.clear()
 	_pending_tool_ground_cues.clear()
+	_pending_tool_surface_audio.clear()
 	_tool_touchdown.clear()
 	_tool_slam_time = -1.0
 	_tool_slam_pending = false

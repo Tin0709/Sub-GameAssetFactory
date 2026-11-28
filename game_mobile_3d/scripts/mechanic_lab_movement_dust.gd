@@ -693,15 +693,17 @@ func _update_source_landing(particle: Particle) -> void:
 	particle.sprite.global_position = particle.landing_position + next_velocity * remainder
 	particle.sprite.modulate.a = _sample_curve(_landing_alpha, particle.age / (particle.duration * _landing_alpha_duration))
 
-func _process(delta: float) -> void:
-	var active := false
+static func contact_render_tick() -> float:
 	# Match the player presenter: interpolate the previous completed physics
 	# interval, with the new particle at its origin for its contact tick.
-	var render_tick := 0.0
-	if _contact_clock:
-		render_tick = float(Engine.get_physics_frames())
-		if not Engine.is_in_physics_frame():
-			render_tick += Engine.get_physics_interpolation_fraction() - 1.0
+	var tick := float(Engine.get_physics_frames())
+	if not Engine.is_in_physics_frame():
+		tick += Engine.get_physics_interpolation_fraction() - 1.0
+	return tick
+
+func _process(delta: float) -> void:
+	var active := false
+	var render_tick := contact_render_tick() if _contact_clock else 0.0
 	var step := get_physics_process_delta_time() if _contact_clock else 0.0
 	for particle in _particles:
 		if not particle.sprite.visible:
