@@ -3,6 +3,8 @@ extends "res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/graphic
 const Neighborhood := preload("res://scripts/world_map_exposure_neighborhood.gd")
 const NEIGHBORHOOD_OFFSET := 64
 const LanternExposure := preload("res://scripts/world_map_lantern_exposure.gd")
+enum Preparation { COPY, STATISTICS, COMPOSITE }
+var _preparation := Preparation.COPY
 var _lantern_settings := PackedByteArray()
 var _lantern_uploaded := PackedByteArray()
 var _lantern_submitted_amount := 0.
@@ -207,7 +209,22 @@ func _release_lantern_binding(rd: RenderingDevice) -> void:
   rd.free_rid(_lantern_set)
  _lantern_set = RID()
 
+func _prepare_live(rd: RenderingDevice, color: RID, format: RDTextureFormat) -> bool:
+ # Spread pipeline creation across frames. The phase bridge waits for the
+ # first complete exposure result before it takes over tonemapping.
+ match _preparation:
+  Preparation.COPY:
+   if _initialize_pipeline(rd,color,format):
+    _preparation = Preparation.STATISTICS
+  Preparation.STATISTICS:
+   if _initialize_statistics(rd):
+    _preparation = Preparation.COMPOSITE
+  Preparation.COMPOSITE:
+   return _initialize_composite(rd)
+ return false
+
 func _release_resources()->void:
+ _preparation = Preparation.COPY
  var rd:=RenderingServer.get_rendering_device()
  if rd != null:
   _release_lantern_binding(rd)

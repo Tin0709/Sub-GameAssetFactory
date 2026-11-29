@@ -84,11 +84,13 @@ func _neighborhood_shader() -> String:
 func _neighborhood_gain() -> String:
  return ""
 
-func _initialize_live(rd:RenderingDevice)->bool:
+func _initialize_statistics(rd:RenderingDevice)->bool:
  var f:=RDTextureFormat.new();f.width=1024;f.height=576;f.format=RenderingDevice.DATA_FORMAT_B10G11R11_UFLOAT_PACK32;f.usage_bits=RenderingDevice.TEXTURE_USAGE_COLOR_ATTACHMENT_BIT|RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
  if not rd.texture_is_format_supported_for_usage(f.format,f.usage_bits):_error="R11 reference work target unsupported";return false
  _half=rd.texture_create(f,RDTextureView.new(),[]);_half_fb=rd.framebuffer_create([_half]);_owned.append_array([_half,_half_fb])
  if not _graph.initialize(rd,_half,_parameters,_kernel_folder):_error=_graph.error;return false
+ return true
+func _initialize_composite(rd:RenderingDevice)->bool:
  var state:=RDSamplerState.new();state.min_filter=RenderingDevice.SAMPLER_FILTER_LINEAR;state.mag_filter=RenderingDevice.SAMPLER_FILTER_LINEAR;state.repeat_u=RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE;state.repeat_v=RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE;state.repeat_w=RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE;state.min_lod=0.;state.max_lod=0.;var sampler:=rd.sampler_create(state);_owned.append(sampler)
  var first_fragment:="""#version 450
 layout(set=0,binding=0)uniform sampler2D source_color;
@@ -143,6 +145,8 @@ func _render_callback(kind:int,data:RenderData)->void:
  _render_frame(kind,data);_publish_snapshot()
 func _statistics_blur_scale() -> float:
  return 1.
+func _prepare_live(rd: RenderingDevice, color: RID, format: RDTextureFormat) -> bool:
+ return _initialize_pipeline(rd,color,format) and _initialize_statistics(rd) and _initialize_composite(rd)
 func _render_frame(kind:int,data:RenderData)->void:
  if kind!=CompositorEffect.EFFECT_CALLBACK_TYPE_POST_TRANSPARENT or not _error.is_empty():return
  var buffers:RenderSceneBuffersRD=data.get_render_scene_buffers();var rd:=RenderingServer.get_rendering_device()
@@ -151,11 +155,11 @@ func _render_frame(kind:int,data:RenderData)->void:
  if not color.is_valid():return
  var format:=rd.texture_get_format(color)
  if format.format!=RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT or buffers.get_view_count()!=1 or format.samples!=RenderingDevice.TEXTURE_SAMPLES_1:_error="Live LE requires single-view/single-sample physical HDR2D";return
- if _ready_live and (color!=_color or Vector2i(format.width,format.height)!=_size):
-  _release_resources();_graph=Pipeline.new();_ready_live=false;_rebuilds+=1
+ if _color.is_valid() and (color!=_color or Vector2i(format.width,format.height)!=_size):
+  _release_resources();_graph=Pipeline.new();_rebuilds+=1
  if not _ready_live:
   if _parameters.is_empty():_error="Configure external parameters first";return
-  if not _initialize_pipeline(rd,color,format)or not _initialize_live(rd):return
+  if not _prepare_live(rd,color,format):return
   _ready_live=true
  _draw(rd,_copy_fb,_source_set,1.);_render_pass(rd,_half_fb,_first_pipeline,_first_set)
  if not _graph.execute(_statistics_blur_scale()):_error=_graph.error;return
@@ -176,4 +180,4 @@ func _release_resources()->void:
  if _final_set.is_valid():
   _owned.erase(_final_set)
   rd.free_rid(_final_set);_final_set=RID()
- _graph.release();super.release_on_render_thread()
+ _graph.release();super.release_on_render_thread();_color=RID();_ready_live=false
