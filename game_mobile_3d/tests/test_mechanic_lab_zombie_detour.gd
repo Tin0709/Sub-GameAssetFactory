@@ -755,6 +755,12 @@ func check_last_sighting_at_two_faces(member_count: int) -> void:
 
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--two-live-blockers"):
+		await check_detour_between_live_blockers(3)
+		await check_detour_between_live_blockers(100)
+		print("LAB_TWO_LIVE_BLOCKERS failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--last-sighting-two-faces"):
 		await check_last_sighting_at_two_faces(1)
 		await check_last_sighting_at_two_faces(100)
@@ -790,6 +796,8 @@ func run() -> void:
 	await check_living_blocker(2, 0.0)
 	await check_living_blocker(100, deg_to_rad(38.0))
 	await check_living_blocker(100, deg_to_rad(-27.0), true)
+	await check_detour_between_live_blockers(3)
+	await check_detour_between_live_blockers(100)
 	await check_floor_edge_pursuit(1, 0.0, false)
 	await check_floor_edge_pursuit(100, deg_to_rad(27.0), true)
 	await check_active_crowd_at_floor_edge()
@@ -845,6 +853,67 @@ func check_living_blocker(member_count: int, yaw: float, opens := false) -> void
 	print("LAB_LIVING_DETOUR members=", member_count, " yaw=", rad_to_deg(yaw), " waypoint_x=", first_waypoint,
 		" crossing_x=", crossing_x, " rejoin_ticks=", rejoin_ticks, " hits=", hits,
 		" final=", heading.inverse() * chaser.global_position)
+	lab.free()
+	await physics_frame
+
+func check_detour_between_live_blockers(member_count: int) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	lab.player.position = Vector3(0.0, 0.02, 0.0)
+	var group := spawn_detour_group(lab, member_count)
+	if group == null:
+		lab.free()
+		return
+	add_wall(lab, Vector3(0.85, 0.35, -2.95), Vector3(0.18, 0.7, 1.4), 0.0)
+	add_wall(lab, Vector3(-0.8, 0.35, -3.6), Vector3(1.1, 0.7, 0.18), 0.0)
+	var left := group.get_child(1) as ZOMBIE
+	var right := group.get_child(2) as ZOMBIE
+	left.position = Vector3(-0.44, 0.02, -2.0)
+	right.position = Vector3(0.44, 0.02, -2.12)
+	var chaser := group.get_child(0) as ZOMBIE
+	chaser.set_physics_process(false)
+	chaser.position = Vector3(0.0, 0.02, -4.25)
+	chaser.rotation.y = 0.0
+	chaser.animation.play(ZOMBIE.IDLE, 0.0)
+	chaser.animation.advance(0.0)
+	var damage: Array[int] = []
+	chaser.melee_hit.connect(func(amount: int): damage.append(amount))
+	await physics_frame
+	await physics_frame
+	# Start from a confirmed sighting so the two cases exercise route selection
+	# from the same approach, including the staggered crowd schedule.
+	var target: Vector3 = lab.player.global_position
+	if not chaser._clear_sight_to(target):
+		failures.append("The flank fixture must start with the player in sight")
+	chaser._last_seen_position = target
+	chaser._target_aggressive = true
+	chaser._target_visible = true
+	while Engine.get_physics_frames() % 8 != 0:
+		await physics_frame
+	chaser.set_physics_process(true)
+	var pair_seen := false
+	var detour_seen := false
+	var hit_tick := -1
+	for tick in 300:
+		await physics_frame
+		if not pair_seen:
+			var touched_left := false
+			var touched_right := false
+			for index in chaser.get_slide_collision_count():
+				var other := chaser.get_slide_collision(index).get_collider()
+				touched_left = touched_left or other == left
+				touched_right = touched_right or other == right
+			pair_seen = touched_left and touched_right
+		detour_seen = detour_seen or (pair_seen and chaser._chase_detour.is_finite())
+		if not damage.is_empty():
+			hit_tick = tick
+			break
+	if not pair_seen or not detour_seen or damage != [ZOMBIE.MELEE_DAMAGE]:
+		failures.append("A chaser should find another flank when two living zombies block the first one")
+	print("LAB_TWO_PEER_DETOUR members=", member_count,
+		" pair=", pair_seen, " detour=", detour_seen, " hit_tick=", hit_tick, " damage=", damage)
 	lab.free()
 	await physics_frame
 

@@ -1034,7 +1034,8 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 	var bounds := _corpse_floor.shape as BoxShape3D
 	if bounds == null:
 		return Vector3.ZERO
-	var first_wall_normal := Vector3.ZERO
+	var first_blocker: CollisionObject3D
+	var first_normal := Vector3.ZERO
 	for i in get_slide_collision_count():
 		var collision := get_slide_collision(i)
 		var obstacle := collision.get_collider() as CollisionObject3D
@@ -1045,9 +1046,12 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 		if (not fixed_blocker and not living_blocker) \
 				or obstacle == _corpse_floor.get_parent() or normal.dot(offset) >= -0.1:
 			continue
-		var alternate_face := not first_wall_normal.is_zero_approx()
-		if alternate_face and (not fixed_blocker or normal.normalized().dot(first_wall_normal) > 0.98):
-			continue
+		var trying_second := first_blocker != null
+		if trying_second:
+			var same_kind := living_blocker == (first_blocker is CharacterBody3D)
+			if not same_kind or (living_blocker and obstacle == first_blocker) \
+					or normal.normalized().dot(first_normal) > 0.98:
+				continue
 		var space := get_world_3d().direct_space_state
 		var packed_blocker: bool = living_blocker and get_parent().has_living_crowd
 		_chase_detour = _choose_detour_waypoint(space, bounds, normal, offset, stop_distance, packed_blocker, fixed_blocker)
@@ -1065,11 +1069,13 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 		if _chase_detour.is_finite():
 			_chase_detour_time = LAB_DETOUR_TIMEOUT
 			return (_chase_detour - global_position).slide(Vector3.UP).normalized() * _chase_speed
-		# The second face of a corner can expose a connected route to the last
-		# sighting. Try at most one other fixed face before the next retry.
-		if _target_visible or not fixed_blocker or alternate_face:
+		# A second live contact can expose a flank when both peers block the
+		# approach. For a remembered target, keep checking fixed corner faces.
+		var can_try_second := living_blocker if _target_visible else fixed_blocker
+		if trying_second or not can_try_second:
 			break
-		first_wall_normal = normal.normalized()
+		first_blocker = obstacle
+		first_normal = normal.normalized()
 	return Vector3.ZERO
 
 func _choose_detour_waypoint(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal: Vector3,
