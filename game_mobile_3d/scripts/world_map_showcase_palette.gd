@@ -24,7 +24,7 @@ func _init()->void:
 		for i in FLOAT_FIELDS.size():key[FLOAT_FIELDS[i]]=float(row[COLOR_FIELDS.size()+i])
 		keys.append(key)
 
-func sample(hour:float,into:Dictionary={})->Dictionary:
+func sample(hour:float,into:Dictionary={},shortest_yaw_arc:=false)->Dictionary:
 	var t:=fposmod(hour,24.) if is_finite(hour) else 12.
 	var index:=0
 	while index<HOURS.size()-2 and t>HOURS[index+1]:index+=1
@@ -32,4 +32,7 @@ func sample(hour:float,into:Dictionary={})->Dictionary:
 	var a:=keys[index];var b:=keys[index+1]
 	for field:String in COLOR_FIELDS:into[field]=Color(a[field]).lerp(b[field],weight)
 	for field:String in FLOAT_FIELDS:into[field]=lerpf(a[field],b[field],weight)
+	# The fallback keys may straddle the azimuth seam. Keep authored phase endpoints.
+	if shortest_yaw_arc and weight > 0. and weight < 1. and absf(b.yaw - a.yaw) > 180.:
+		into.yaw = a.yaw + wrapf(b.yaw - a.yaw, -180., 180.) * weight
 	return into

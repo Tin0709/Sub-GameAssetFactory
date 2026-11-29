@@ -597,7 +597,7 @@ func refresh() -> void:
 		return
 	var env: Environment = _world.get_node("WorldEnvironment").environment
 	var sun: DirectionalLight3D = _world.get_node("Sun")
-	var p := _palette.sample(hour)
+	var p := _palette.sample(hour, {}, true)
 	RenderSettings.apply_lighting(sun, env, p, _noon, _profile.noon_sun_rotation, _profile.noon_sun_color,
 		_profile.noon_sun_energy, _profile.noon_ambient_color, _profile.noon_ambient_energy)
 	var time := hour / 24.
