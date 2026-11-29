@@ -209,13 +209,13 @@ func set_actions_stuff_animation(enabled: bool) -> void:
 func _exit_tree() -> void:
 	_clear_baby_build()
 
-func setup_combat(attacker: CharacterBody3D) -> void:
+func setup_combat(attacker: CharacterBody3D, may_prewarm_baby: Callable) -> void:
 	_attacker = attacker
 	_attacker_visual = attacker.get("visual") as Node3D
 	_watch_lab_sight_geometry()
 	if _visual == null:
 		_load_assets()
-	_prewarm_baby_assets()
+	_prewarm_baby_assets(may_prewarm_baby)
 
 func _watch_lab_sight_geometry() -> void:
 	_open_sight_floor = get_node_or_null("../Ground/Collision") as CollisionShape3D
@@ -755,7 +755,7 @@ func _prepare_hit_flash_pipeline(mesh: MeshInstance3D, skin: ShaderMaterial) -> 
 	sample.global_transform = mesh.global_transform.scaled_local(Vector3.ONE * 0.12)
 	sample.global_position = floor.to_global(floor_point)
 
-func _prewarm_baby_assets() -> void:
+func _prewarm_baby_assets(may_prewarm_baby: Callable) -> void:
 	var root := _private_research_root()
 	if root.is_empty() or _baby_visual != null:
 		return
@@ -766,8 +766,7 @@ func _prewarm_baby_assets() -> void:
 	for name: StringName in BABY_CLIPS:
 		if name == Zombie.IDLE:
 			continue
-		await tree.process_frame
-		if not is_inside_tree() or _baby_visual != null:
+		if not await _wait_for_baby_preparation(tree, may_prewarm_baby):
 			return
 		var path := _clip_path(directory, BABY_CLIPS[name][0])
 		var clip := _load_baby_clip(path, name)
@@ -775,8 +774,7 @@ func _prewarm_baby_assets() -> void:
 			_baby_prepared_clips.clear()
 			return
 		_baby_prepared_clips[path] = clip
-	await tree.process_frame
-	if not is_inside_tree() or _baby_visual != null:
+	if not await _wait_for_baby_preparation(tree, may_prewarm_baby):
 		return
 	if not _begin_baby_build():
 		_clear_baby_build()
@@ -784,12 +782,22 @@ func _prewarm_baby_assets() -> void:
 	var building := _baby_build_model
 	# Yield before each stage so the deferred bake never consumes one frame.
 	while not _baby_bake_steps.is_empty():
-		await tree.process_frame
+		if not await _wait_for_baby_preparation(tree, may_prewarm_baby):
+			return
 		if not is_instance_valid(building) or _baby_build_model != building:
 			return
 		var step: Callable = _baby_bake_steps.pop_front()
 		step.call()
 	_finish_baby_build()
+
+func _wait_for_baby_preparation(tree: SceneTree, may_prewarm_baby: Callable) -> bool:
+	while is_inside_tree() and _baby_visual == null:
+		await tree.process_frame
+		if not is_inside_tree() or _baby_visual != null:
+			return false
+		if may_prewarm_baby.call():
+			return true
+	return false
 
 func _load_baby_assets() -> void:
 	if not _begin_baby_build():

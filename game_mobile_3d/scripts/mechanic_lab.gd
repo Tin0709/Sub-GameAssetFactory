@@ -94,6 +94,7 @@ const CROWD_SPAWN_COUNTS := [1, 10, 25, 50, 100, 150, 200]
 const DEFAULT_CROWD_SPAWN_COUNT := 100
 const CROWD_SPAWN_LIMIT_PER_FRAME := 5
 const CROWD_SPAWN_BUDGET_USEC := 2500
+const CROWD_PREWARM_PAUSE_COUNT := 50
 const PLAYER_HIT_FLASH_DURATION := 0.10
 const PLAYER_DAMAGE_TINT := Color(1.0, 0.18, 0.22)
 const CONTACT_LIGHT_DURATION := 0.17
@@ -519,7 +520,7 @@ func _ready() -> void:
 		bars.name = "ZombieHealthBars"
 		add_child(bars)
 		$Zombies.health_bars = bars
-		$Zombies.setup_combat(player)
+		$Zombies.setup_combat(player, _can_prewarm_baby_zombie)
 		gait_picker.set_item_disabled(1, not $Zombies.actions_stuff_available)
 		if $Zombies.full_actions_stuff_available:
 			gait_picker.select(1)
@@ -3022,6 +3023,10 @@ func _spawn_zombie() -> void:
 			$HUD/SpawnStatus.text = ""
 	else:
 		$HUD/SpawnStatus.text = "Không thể tạo zombie. Kiểm tra dữ liệu MD2 Research và chỗ trống."
+
+func _can_prewarm_baby_zombie() -> bool:
+	# Count corpses as well: the last hit can start a full crowd of ragdolls.
+	return _crowd_spawns_left == 0 and $Zombies.get_child_count() < CROWD_PREWARM_PAUSE_COUNT
 
 func _spawn_baby_zombie() -> void:
 	if $HUD/SpawnBabyZombie.disabled or player_health == 0:

@@ -21,6 +21,12 @@ func check(condition: bool, message: String) -> void:
 		printerr("FAIL ", message)
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--paced-baby-prewarm"):
+		await check_prewarm_under_crowd_load(false)
+		await check_prewarm_under_crowd_load(true)
+		print("LAB_BABY_PACED_PREWARM failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--wall-rebound"):
 		# Use a fresh physics space so earlier runs cannot change joint solve order.
 		await check_tuned_contact(9, 0.0, 0.30, Strike.AIR, -90.0, Vector2(1000.0, 100.0), true)
@@ -248,6 +254,48 @@ func start_source_attack_death(group: Node, serial: int, start: Vector3, yaw: fl
 	baby.take_hit(100, direction.normalized(), Vector2.ZERO, 0.0, 1150.0, Zombie.DeathStrike.SABRE_FINISHER)
 	baby.set_physics_process(true)
 	return baby
+
+func check_prewarm_under_crowd_load(spawn_baby: bool) -> void:
+	var lab := reference_lab()
+	root.add_child(lab)
+	current_scene = lab
+	var group := lab.get_node("Zombies")
+	var picker := lab.get_node("HUD/CrowdSpawnCount") as OptionButton
+	picker.select(picker.get_item_index(50))
+	lab.get_node("HUD/SpawnCrowd").pressed.emit()
+	for frame in 4:
+		await process_frame
+	check(lab.get("_crowd_spawns_left") > 0 and group.get_child_count() > 0,
+		"The Spawn button spreads the crowd across frames")
+	var prepared: Dictionary = group.get("_baby_prepared_clips")
+	check(prepared.is_empty() and group.get("_baby_visual") == null,
+		"Background Baby Zombie preparation waits during a paced spawn")
+	var packed: PackedScene
+	if spawn_baby:
+		var previous_count := group.get_child_count()
+		lab.get_node("HUD/SpawnBabyZombie").pressed.emit()
+		packed = group.get("_baby_visual") as PackedScene
+		check(group.get_child_count() == previous_count + 1 and packed != null
+			and (group.get_child(-1) as Zombie).is_baby,
+			"The Baby Zombie button still spawns one immediately during a paced spawn")
+	for frame in 36:
+		await process_frame
+	check(group.get_child_count() == (51 if spawn_baby else 50),
+		"The crowd finishes spawning with the requested population")
+	if spawn_baby:
+		check(group.get("_baby_visual") == packed,
+			"The suspended preparation keeps the rig built by the Baby Zombie button")
+	else:
+		check(group.get("_baby_visual") == null,
+			"Background preparation remains suspended with a large crowd present")
+		if group.get_child_count() >= 50:
+			group.get_child(0).free()
+		for frame in 24:
+			await process_frame
+		check(group.get("_baby_visual") is PackedScene and group.get_child_count() == 49,
+			"Background preparation resumes at lower population without spawning another zombie")
+	lab.free()
+	await process_frame
 
 func check_prewarmed_spawn() -> void:
 	var lab = reference_lab()
