@@ -2177,9 +2177,13 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 	var basis := Basis.looking_at(Vector3.BACK.slide(normal), normal, true)
 	var wave := Transform3D(basis, point + normal * GROUND_SLAM_HEIGHT)
 	var planes := PackedVector3Array()
-	var blocker_axes := PackedVector4Array()
-	if not _clip_slam_to_stage(point, basis, planes) or not _clip_slam_at_walls(wave, planes, blocker_axes):
+	var box_axes := PackedVector4Array()
+	var cylinder_axes := PackedVector4Array()
+	if not _clip_slam_to_stage(point, basis, planes) or not _clip_slam_at_walls(wave, planes, box_axes, cylinder_axes):
 		return
+	var blocker_axes := cylinder_axes.duplicate()
+	blocker_axes.append_array(box_axes)
+	_tool_slam_material.set_shader_parameter(&"cylinder_count", cylinder_axes.size() / 3)
 	_tool_slam_material.set_shader_parameter(&"blocker_count", blocker_axes.size() / 3)
 	if not blocker_axes.is_empty():
 		blocker_axes.resize(3 * GROUND_SLAM_MAX_CLIPS)
@@ -2220,7 +2224,8 @@ func _clip_slam_to_stage(point: Vector3, basis: Basis, planes: PackedVector3Arra
 			planes.append(plane)
 	return true
 
-func _clip_slam_at_walls(wave: Transform3D, planes: PackedVector3Array, blocker_axes: PackedVector4Array) -> bool:
+func _clip_slam_at_walls(wave: Transform3D, planes: PackedVector3Array, box_axes: PackedVector4Array,
+		cylinder_axes := PackedVector4Array()) -> bool:
 	var space := get_world_3d().direct_space_state
 	var start := wave.origin
 	_tool_slam_footprint.transform = wave
@@ -2237,22 +2242,30 @@ func _clip_slam_at_walls(wave: Transform3D, planes: PackedVector3Array, blocker_
 	var to_wave := wave.affine_inverse()
 	var boxes: Array[Dictionary] = []
 	for i in range(blockers.size() - 1, -1, -1):
-		var box := _box_blocker(blockers[i])
-		if box.is_empty():
+		var solid := _solid_blocker(blockers[i], true)
+		if solid.is_empty():
 			continue
 		blockers.remove_at(i)
-		var pose := to_wave * Transform3D(box.transform)
-		var vertical_extent := Vector3(pose.basis.x.y, pose.basis.y.y, pose.basis.z.y).abs().dot(Vector3(box.size) * 0.5)
-		# Ignore boxes caught by the thin query that miss the render plane.
+		var pose := to_wave * Transform3D(solid.transform)
+		var height := Vector3(pose.basis.x.y, pose.basis.y.y, pose.basis.z.y).abs()
+		var half := Vector3(solid.size) * 0.5
+		var cylinder: bool = solid.get("cylinder", false)
+		var vertical_extent := height.y * half.y
+		vertical_extent += Vector2(height.x, height.z).length() * half.x if cylinder else height.x * half.x + height.z * half.z
+		# Ignore shapes caught by the thin query that miss the render plane.
 		if absf(pose.origin.y) <= vertical_extent:
-			box.transform = pose
-			boxes.append(box)
-	if boxes.size() + blockers.size() > available:
+			solid.transform = pose
+			if cylinder:
+				cylinder_axes.append_array(_unit_box_axes(solid))
+			else:
+				boxes.append(solid)
+	var remaining := available - cylinder_axes.size() / 3 - blockers.size()
+	if boxes.size() > remaining:
 		_merge_slam_boxes(boxes)
-		if boxes.size() + blockers.size() > available:
+		if boxes.size() > remaining:
 			return false
 	for box in boxes:
-		blocker_axes.append_array(_unit_box_axes(box))
+		box_axes.append_array(_unit_box_axes(box))
 	if blockers.is_empty():
 		return true
 	var ray := PhysicsRayQueryParameters3D.create(start, start, 1)
@@ -2374,6 +2387,9 @@ func _closest_effect_cover(point: Vector3, radius: float, limit: int, receiver :
 	return cover
 
 func _box_blocker(blocker: Dictionary) -> Dictionary:
+	return _solid_blocker(blocker)
+
+func _solid_blocker(blocker: Dictionary, include_cylinders := false) -> Dictionary:
 	var body := blocker.collider as CollisionObject3D
 	if body == null:
 		return {}
@@ -2382,10 +2398,14 @@ func _box_blocker(blocker: Dictionary) -> Dictionary:
 	for local_index in body.shape_owner_get_shape_count(owner):
 		if body.shape_owner_get_shape_index(owner, local_index) != shape_index:
 			continue
-		var box := body.shape_owner_get_shape(owner, local_index) as BoxShape3D
-		if box == null:
-			return {}
-		return {"transform": body.global_transform * body.shape_owner_get_transform(owner), "size": box.size}
+		var shape := body.shape_owner_get_shape(owner, local_index)
+		if shape is BoxShape3D:
+			return {"transform": body.global_transform * body.shape_owner_get_transform(owner), "size": shape.size}
+		if include_cylinders and shape is CylinderShape3D:
+			var diameter: float = shape.radius * 2.0
+			return {"transform": body.global_transform * body.shape_owner_get_transform(owner),
+				"size": Vector3(diameter, shape.height, diameter), "cylinder": true}
+		return {}
 	return {}
 
 func _unit_box_axes(box: Dictionary, reference := Vector3.ZERO) -> PackedVector4Array:
