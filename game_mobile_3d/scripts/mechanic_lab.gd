@@ -1451,7 +1451,13 @@ func _process(delta: float) -> void:
 		_combat_audio.flush_zombie_steps()
 		_combat_audio.flush_zombie_idle()
 	if _crowd_spawns_left > 0:
-		_spawn_crowd_frame()
+		# Warm the ranged shaders between early batches, after the first spawn
+		# and while physics is still cheap. Never add a batch to a shader frame.
+		var can_prepare_shader := _crowd_spawn_total >= CROWD_PREWARM_PAUSE_COUNT \
+			and _crowd_spawns_left < _crowd_spawn_total \
+			and $Zombies.get_child_count() < CROWD_PREWARM_PAUSE_COUNT
+		if not can_prepare_shader or not _prepare_combat_resource(true):
+			_spawn_crowd_frame()
 	elif _combat_audio != null:
 		_combat_audio.prepare_queued_samples()
 		_prepare_combat_resource()
@@ -1535,19 +1541,20 @@ func _process(delta: float) -> void:
 			_shake_duration = 0.0
 	_present_contact_light(delta)
 
-func _prepare_combat_resource() -> void:
+func _prepare_combat_resource(shader_only := false) -> bool:
 	var has_shader := _next_projectile_shader < PROJECTILE_SHADERS.size()
-	if not has_shader and _pending_crossbow_clips.is_empty() and _pending_melee_pipeline_samples.is_empty():
-		return
+	if not has_shader and (shader_only or (_pending_crossbow_clips.is_empty()
+		and _pending_melee_pipeline_samples.is_empty())):
+		return false
 	var now := Time.get_ticks_usec()
 	var previous := _last_combat_preparation_frame_us
 	_last_combat_preparation_frame_us = now
 	var frame_rate := Engine.max_fps if Engine.max_fps > 0 else Engine.physics_ticks_per_second
 	# Let the first rendered frame and any already-slow frame finish
-	# before adding optional renderer work to the next idle update.
+	# before adding optional renderer work to the next eligible update.
 	if previous == 0 or now - previous > 1500000.0 / frame_rate or not player.is_on_floor() \
 			or player.combat_requested or player.combo.active() or player.bow_busy():
-		return
+		return false
 	if has_shader:
 		# The preloaded resources submit their code on first RID access.
 		PROJECTILE_SHADERS[_next_projectile_shader].get_rid()
@@ -1556,6 +1563,7 @@ func _prepare_combat_resource() -> void:
 		player.prepare_crossbow_clip(_pending_crossbow_clips.pop_front())
 	else:
 		_prepare_next_melee_pipeline()
+	return true
 
 func _setup_movement_audio() -> void:
 	var configured_manifest := OS.get_environment("MD2_OVERWORLD_BUNDLE")

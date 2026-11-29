@@ -175,10 +175,59 @@ func check_projectile_shader_preparation(lab: Node3D) -> void:
 		"Preparation leaves the live rig and equipped weapon untouched")
 	lab.set_process(true)
 
+func check_shader_slots_during_crowd_spawn(lab: Node3D) -> void:
+	lab.set_process(false)
+	await ticks(4)
+	var group := lab.get_node("Zombies")
+	var actor: CharacterBody3D = lab.get("player")
+	var picker := lab.get_node("HUD/CrowdSpawnCount") as OptionButton
+	picker.select(picker.get_item_index(50))
+	lab.get_node("HUD/SpawnCrowd").pressed.emit()
+	lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
+	lab._process(0.0)
+	check(group.get_child_count() > 0 and lab.get("_next_projectile_shader") == 0,
+		"The first slot creates zombies immediately")
+
+	actor.set("combat_requested", true)
+	lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
+	lab._process(0.0)
+	actor.set("combat_requested", false)
+	check(lab.get("_next_projectile_shader") == 0,
+		"A queued crowd still yields shader work to combat input")
+
+	var shader_slots := 0
+	for frame in 40:
+		if lab.get("_crowd_spawns_left") == 0:
+			break
+		var previous_shader: int = lab.get("_next_projectile_shader")
+		var previous_count := group.get_child_count()
+		lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
+		lab._process(0.0)
+		if lab.get("_next_projectile_shader") != previous_shader:
+			shader_slots += 1
+			check(lab.get("_next_projectile_shader") == previous_shader + 1
+				and group.get_child_count() == previous_count,
+				"A shader slot compiles one shader and skips the spawn batch")
+		await process_frame
+
+	check(shader_slots == 4 and group.get_child_count() == 50,
+		"All four projectile shaders are ready before the crowd finishes spawning")
+	var clips: Dictionary = actor.get("_prepared_crossbow_clips")
+	check(clips.is_empty(), "Spawn slots are reserved for shader preparation")
+	for frame in 6:
+		lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
+		lab._process(0.0)
+	check(clips.size() == 6, "Crossbow clips still prepare after the crowd finishes")
+
 func run() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
+	if OS.get_cmdline_user_args().has("--crowd-projectile-prewarm"):
+		await check_shader_slots_during_crowd_spawn(lab)
+		print("MECHANIC_LAB_CROWD_PROJECTILE_PREWARM failures=", failures)
+		quit(0 if failures == 0 else 1)
+		return
 	await check_projectile_shader_preparation(lab)
 	await ticks(12)
 	var menu := lab.get_node("HUD/Weapon") as OptionButton
