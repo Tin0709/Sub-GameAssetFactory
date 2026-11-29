@@ -1832,29 +1832,41 @@ func _on_melee_contact_visual(zombie: CharacterBody3D, point: Vector3, serial: i
 
 func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: int, sample_time := -1.0,
 		capsule := Vector2.ZERO, weapon_points := PackedVector3Array(), punch_axis := Vector3.ZERO,
-		splash := false, sweep_axis := Vector3.ZERO, spark_priority_distance_squared := -1.0) -> void:
+		splash := false, spark_priority_distance_squared := -1.0) -> void:
 	var has_surface := capsule.x > 0.0 and not weapon_points.is_empty()
-	var effect_point := ContactSparks.contact_surface_point(point, capsule, weapon_points, direction) if has_surface else point
 	var punch := not punch_axis.is_zero_approx()
 	var has_arrow_sparks := clip == CrossPollinator.SHOT and _crossbow != null and _crossbow.impact_sparks != null
 	has_arrow_sparks = has_arrow_sparks or (clip == Bow.ACTION and _bow != null and _bow.impact_sparks != null)
-	if not has_arrow_sparks:
-		if _contact_sparks != null:
-			_sample_spark_walls()
-			# Dive attacks can land ahead of the player. The crowd budget
-			# uses their damage centre even when the sparks use the blade pose.
-			var distance := spark_priority_distance_squared
-			if distance < 0.0:
-				var priority_point := effect_point if punch else point
-				distance = priority_point.distance_squared_to(player.global_position + Vector3.UP)
-			if has_surface and _contact_sparks.has_wall_cover():
-				# When the swept blade selects the hidden side of a capsule,
-				# keep the spark and flash at the first blocking surface.
-				_spark_origin_probe.from = point
-				_spark_origin_probe.to = effect_point
-				var blocker := get_world_3d().direct_space_state.intersect_ray(_spark_origin_probe)
-				if not blocker.is_empty():
-					effect_point = blocker.position + Vector3(blocker.normal) * 0.006
+	var use_contact_sparks := not has_arrow_sparks and _contact_sparks != null
+	var light_contact := _light_serial != serial and (clip != "AirAttack" or _equipped_weapon != Weapon.SABRE)
+	var effect_point := point
+	# Fists rank by the contact surface. Blade strikes can rank by their centre before resolving it.
+	if has_surface and punch:
+		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction)
+	var accepted := false
+	var distance := spark_priority_distance_squared
+	if use_contact_sparks:
+		_sample_spark_walls()
+		# Dive attacks supply their own distance to the damage centre.
+		if distance < 0.0:
+			var priority_point := effect_point if punch else point
+			distance = priority_point.distance_squared_to(player.global_position + Vector3.UP)
+		accepted = _contact_sparks.has_room_for_contact(distance, splash)
+	if has_surface and not punch and (accepted or light_contact):
+		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction)
+	if use_contact_sparks and (accepted or light_contact):
+		var sweep_axis := Vector3.ZERO
+		if accepted and has_surface and not splash and clip != "AirAttack" and weapon_points.size() == 2 \
+				and serial == _previous_blade_serial:
+			sweep_axis = _blade_sweep_direction(weapon_points, effect_point)
+		if has_surface and _contact_sparks.has_wall_cover():
+			# Keep the spark and flash on the first surface in front of the capsule.
+			_spark_origin_probe.from = point
+			_spark_origin_probe.to = effect_point
+			var blocker := get_world_3d().direct_space_state.intersect_ray(_spark_origin_probe)
+			if not blocker.is_empty():
+				effect_point = blocker.position + Vector3(blocker.normal) * 0.006
+		if accepted:
 			var near_feet := clip == "AirAttack" and has_surface and not punch \
 				and effect_point.y - (point.y - capsule.y - capsule.x) <= 0.10
 			var sabre_direct := _equipped_weapon == Weapon.SABRE and clip != "AirAttack" \
@@ -1863,11 +1875,11 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			var travel_damping := 0.30 if sabre_direct else ContactSparks.DEFAULT_TRAVEL_DAMPING
 			_contact_sparks.queue_contact(effect_point, direction, distance, sample_time, punch_axis,
 				near_feet, splash, sweep_axis, travel_damping)
-		else:
-			player.effects.contact(effect_point if punch else point, direction, sample_time >= 0.0)
+	elif not has_arrow_sparks and _contact_sparks == null:
+		player.effects.contact(effect_point if punch else point, direction, sample_time >= 0.0)
 	var finisher := clip in ["Attack3", "NativeFinisher", "NativeCurvedAttack3", "NativeGauntletAttack3",
 		"NativeCleaverAttack3", "NativeAxeAttack3"]
-	if _light_serial != serial and (clip != "AirAttack" or _equipped_weapon != Weapon.SABRE):
+	if light_contact:
 		_start_contact_light(effect_point, serial, 2.3 if finisher else 1.8, sample_time)
 	# These finishers share the source radii and non-oriented shake.
 	# Approximate StartMatineeCameraShakeAtPawn using the capsule center.
@@ -2533,6 +2545,17 @@ func _blade_contact_points(sample_time: float) -> PackedVector3Array:
 	var tip: Transform3D = presenter.marker_offset(player.marker_tip)
 	return PackedVector3Array([grip * base.origin, grip * tip.origin])
 
+func _blade_sweep_direction(weapon_points: PackedVector3Array, surface: Vector3) -> Vector3:
+	var base := weapon_points[0]
+	var cut := weapon_points[1] - base
+	if cut.is_zero_approx():
+		return Vector3.ZERO
+	var fraction := clampf((surface - base).dot(cut) / cut.length_squared(), 0.0, 1.0)
+	# Measure direction across the whole tick, including a hit at its opening edge.
+	var current: Vector3 = player.marker_base.global_position.lerp(player.marker_tip.global_position, fraction)
+	var travel := current - _previous_blade_base.lerp(_previous_blade_tip, fraction)
+	return travel.normalized() if travel.length_squared() >= 0.000025 else Vector3.ZERO
+
 func _publish_melee_contact(contact: Dictionary, sample_time: float, weapon_points: PackedVector3Array,
 		punch_axis := Vector3.ZERO) -> void:
 	if contact.sample_time >= 0.0:
@@ -2547,23 +2570,8 @@ func _publish_melee_contact(contact: Dictionary, sample_time: float, weapon_poin
 	var spark_center: Vector3 = contact.get("spark_center", contact.point)
 	var capsule: Vector2 = contact.get("capsule", Vector2.ZERO)
 	var splash: bool = visual.get("splash", false)
-	var sweep_axis := Vector3.ZERO
-	if contact.clip != "AirAttack" and not splash and capsule.x > 0.0 and weapon_points.size() == 2 \
-			and contact.serial == _previous_blade_serial:
-		var base := weapon_points[0]
-		var tip := weapon_points[1]
-		var cut := tip - base
-		if not cut.is_zero_approx():
-			var surface := ContactSparks.contact_surface_point(spark_center, capsule, weapon_points, contact.direction)
-			var fraction := clampf((surface - base).dot(cut) / cut.length_squared(), 0.0, 1.0)
-			# Measure direction across the whole tick, including a hit at its opening edge.
-			var current: Vector3 = player.marker_base.global_position.lerp(player.marker_tip.global_position, fraction)
-			var travel := current - _previous_blade_base.lerp(_previous_blade_tip, fraction)
-			# Hold the radial burst if the blade scarcely moved during this interval.
-			if travel.length_squared() >= 0.000025:
-				sweep_axis = travel.normalized()
 	_show_contact_fx(spark_center, contact.direction, contact.clip, contact.serial,
-		sample_time, capsule, weapon_points, punch_axis, splash, sweep_axis,
+		sample_time, capsule, weapon_points, punch_axis, splash,
 		visual.get("spark_priority_distance_squared", -1.0))
 
 func _present_melee_feedback(display_time: float) -> void:

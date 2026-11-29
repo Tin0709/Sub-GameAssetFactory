@@ -101,14 +101,22 @@ func set_wall_boxes(axes: PackedVector4Array) -> void:
 func has_wall_cover() -> bool:
 	return _wall_box_count > 0
 
+func has_room_for_contact(distance: float, splash: bool) -> bool:
+	if _pending.size() < _contact_budget:
+		return true
+	var last: Dictionary = _pending.back()
+	return not _comes_after(distance, splash, last)
+
+static func _comes_after(distance: float, splash: bool, previous: Dictionary) -> bool:
+	return distance >= float(previous.distance) if splash == previous.splash else splash
+
 func queue_contact(point: Vector3, attack_direction: Vector3, distance: float, sample_time := -1.0,
 		punch_axis := Vector3.ZERO, near_feet := false, splash := false, sweep_axis := Vector3.ZERO,
 		travel_damping := DEFAULT_TRAVEL_DAMPING) -> void:
 	var index := _pending.size()
 	while index > 0:
 		var previous := _pending[index - 1]
-		var comes_after := distance >= float(previous.distance) if splash == previous.splash else splash
-		if comes_after:
+		if _comes_after(distance, splash, previous):
 			break
 		index -= 1
 	if index == _contact_budget:
