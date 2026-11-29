@@ -988,6 +988,7 @@ func _clear_chase_detour() -> void:
 
 func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distance: float,
 		delta: float, sample_ai: bool) -> Vector3:
+	var retry_stalled_detour := false
 	if _chase_detour.is_finite():
 		_chase_detour_time -= delta
 		var travel := (_chase_detour - global_position).slide(Vector3.UP)
@@ -1004,8 +1005,8 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 			distance = travel.length()
 		var stalled := is_on_wall() and get_real_velocity().dot(travel) < MIN_WALL_PROGRESS_SPEED * distance
 		_chase_stalled_seconds = _chase_stalled_seconds + delta if stalled else 0.0
-		if (_chase_detour_time > 0.0 and distance > arrival
-				and _chase_stalled_seconds < LAB_WALL_STALL_TIME):
+		retry_stalled_detour = _chase_stalled_seconds >= LAB_WALL_STALL_TIME
+		if _chase_detour_time > 0.0 and distance > arrival and not retry_stalled_detour:
 			var direct_clear := false
 			if sample_ai:
 				var space := get_world_3d().direct_space_state
@@ -1026,7 +1027,8 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 	if not is_on_wall() or get_real_velocity().dot(offset) >= MIN_WALL_PROGRESS_SPEED * target_distance:
 		_chase_stalled_seconds = 0.0
 		return Vector3.ZERO
-	_chase_stalled_seconds += delta
+	# The direct approach is still blocked, so the elapsed stall can count toward a replacement.
+	_chase_stalled_seconds = LAB_WALL_STALL_TIME if retry_stalled_detour else _chase_stalled_seconds + delta
 	if not sample_ai or _chase_stalled_seconds < LAB_WALL_STALL_TIME:
 		return Vector3.ZERO
 	_chase_stalled_seconds = 0.0

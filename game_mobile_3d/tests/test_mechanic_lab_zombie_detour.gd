@@ -755,6 +755,11 @@ func check_last_sighting_at_two_faces(member_count: int) -> void:
 
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--live-route-replan"):
+		await check_live_route_replan()
+		print("LAB_LIVE_ROUTE_REPLAN failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--two-live-blockers"):
 		await check_detour_between_live_blockers(3)
 		await check_detour_between_live_blockers(100)
@@ -798,6 +803,7 @@ func run() -> void:
 	await check_living_blocker(100, deg_to_rad(-27.0), true)
 	await check_detour_between_live_blockers(3)
 	await check_detour_between_live_blockers(100)
+	await check_live_route_replan()
 	await check_floor_edge_pursuit(1, 0.0, false)
 	await check_floor_edge_pursuit(100, deg_to_rad(27.0), true)
 	await check_active_crowd_at_floor_edge()
@@ -914,6 +920,59 @@ func check_detour_between_live_blockers(member_count: int) -> void:
 		failures.append("A chaser should find another flank when two living zombies block the first one")
 	print("LAB_TWO_PEER_DETOUR members=", member_count,
 		" pair=", pair_seen, " detour=", detour_seen, " hit_tick=", hit_tick, " damage=", damage)
+	lab.free()
+	await physics_frame
+
+func check_live_route_replan() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	var player: CharacterBody3D = lab.player
+	player.set_physics_process(false)
+	lab.player_health = 50000
+	var group := lab.get_node("Zombies")
+	group.set_actions_stuff_animation(true)
+	var effects := lab.get_node("CombatEffects") as Node3D
+	add_wall(lab, Vector3(0.0, 0.35, -2.65), Vector3(4.0, 0.7, 0.22), 0.10)
+	add_wall(lab, Vector3(1.8, 0.35, -4.6), Vector3(3.8, 0.7, 0.22), -0.27)
+	add_wall(lab, Vector3(-4.6, 0.35, -3.0), Vector3(0.22, 0.7, 2.2), 0.31)
+	for i in 100:
+		if not group.spawn(player, Basis.IDENTITY, effects, true, i % 5 == 4):
+			failures.append("Could not populate the live route fixture")
+			lab.free()
+			return
+		var zombie := group.get_child(i) as ZOMBIE
+		zombie.global_position = Vector3((float(i % 10) - 4.5) * 1.25, 0.02, -4.9 - floorf(i / 10.0) * 0.94)
+		zombie.reset_physics_interpolation()
+	var actors := group.get_children()
+	var stalled_routes: Dictionary[ZOMBIE, Vector3] = {}
+	var replacements := 0
+	var observed := 0
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	for tick in 840:
+		await physics_frame
+		for zombie in stalled_routes:
+			if zombie._chase_detour.is_finite() and zombie._chase_detour != stalled_routes[zombie]:
+				replacements += 1
+		stalled_routes.clear()
+		var time := tick * delta
+		player.position = Vector3(2.7 * sin(TAU * time / 8.0), 0.02, 1.15 + 0.48 * sin(TAU * time / 5.0))
+		for zombie: ZOMBIE in actors:
+			if not zombie._chase_detour.is_finite() or not zombie._target_visible or not zombie.is_on_wall() \
+					or not zombie.is_on_floor() or zombie._chase_detour_time <= delta:
+				continue
+			var travel := (zombie._chase_detour - zombie.global_position).slide(Vector3.UP)
+			var target := (player.global_position - zombie.global_position).slide(Vector3.UP)
+			var motion := zombie.get_real_velocity()
+			if travel.length() > ZOMBIE.LAB_WAYPOINT_ARRIVAL + ZOMBIE.LAB_WAYPOINT_ROUNDING \
+					and zombie._chase_stalled_seconds + delta >= ZOMBIE.LAB_WALL_STALL_TIME \
+					and motion.dot(travel) < ZOMBIE.MIN_WALL_PROGRESS_SPEED * travel.length() \
+					and motion.dot(target) < ZOMBIE.MIN_WALL_PROGRESS_SPEED * target.length():
+				stalled_routes[zombie] = zombie._chase_detour
+				observed += 1
+	if observed == 0 or replacements == 0 or group.get_child_count() != 100:
+		failures.append("A stalled detour in the live crowd should allow a replacement on the same search tick")
+	print("LAB_LIVE_ROUTE_JAMS observed=", observed, " immediate=", replacements, " actors=", group.get_child_count())
 	lab.free()
 	await physics_frame
 
