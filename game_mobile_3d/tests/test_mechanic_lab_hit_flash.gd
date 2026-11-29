@@ -948,8 +948,8 @@ func check_crowd_sparks() -> void:
 		check(renderer.multimesh.visible_instance_count == 0 and sparks._pending.size() == 3,
 			"Reducing quality keeps future sparks deferred at the three nearest contacts")
 		var farthest: float = nearest.back().distance_squared_to(origin)
-		check(not sparks.has_room_for_contact(farthest, false)
-			and not sparks.has_room_for_contact(0.0, true) and sparks.has_room_for_contact(farthest * 0.5, false),
+		check(sparks.contact_queue_index(farthest, false) == -1 and sparks.contact_queue_index(0.0, true) == -1
+			and sparks.contact_queue_index(farthest * 0.5, false) >= 0,
 			"The budget precheck preserves direct priority and keeps the existing contact on a tie")
 	lab.reset_player()
 	var rows := lab.get_node("HUD/ImpactFxPanel/Rows")

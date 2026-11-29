@@ -1843,7 +1843,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 	# Fists rank by the contact surface. Blade strikes can rank by their centre before resolving it.
 	if has_surface and punch:
 		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction)
-	var accepted := false
+	var spark_index := -1
 	var priority_distance := spark_priority_distance_squared
 	if use_contact_sparks:
 		_sample_spark_walls()
@@ -1851,7 +1851,8 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 		if priority_distance < 0.0:
 			var priority_point := effect_point if punch else point
 			priority_distance = priority_point.distance_squared_to(player.global_position + Vector3.UP)
-		accepted = _contact_sparks.has_room_for_contact(priority_distance, splash)
+		spark_index = _contact_sparks.contact_queue_index(priority_distance, splash)
+	var accepted := spark_index >= 0
 	if has_surface and not punch and (accepted or light_contact):
 		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction)
 	if use_contact_sparks and (accepted or light_contact):
@@ -1874,7 +1875,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			# The two longest grounded Sabre streaks retain more speed in the reference recording.
 			var travel_damping := 0.30 if sabre_direct else ContactSparks.DEFAULT_TRAVEL_DAMPING
 			_contact_sparks.queue_contact(effect_point, direction, priority_distance, sample_time, punch_axis,
-				near_feet, splash, sweep_axis, travel_damping)
+				near_feet, splash, sweep_axis, travel_damping, spark_index)
 	elif not has_arrow_sparks and _contact_sparks == null:
 		player.effects.contact(effect_point if punch else point, direction, sample_time >= 0.0)
 	var finisher := clip in ["Attack3", "NativeFinisher", "NativeCurvedAttack3", "NativeGauntletAttack3",
