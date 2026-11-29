@@ -77,6 +77,7 @@ var joint_span_multiplier := 1.0
 var use_tuned_wall_sweep := false
 var use_tuned_floor_support := false
 var use_baby_floor_anchors := false
+var only_lab_floor := false
 var reconcile_attack_shoulders := false
 var sweep_baby_attack_handoff := false
 var _baby_attack_near_wall := false
@@ -378,11 +379,18 @@ func _handoff_wall_clearance() -> Vector3:
 		bounds = box if first else bounds.merge(box)
 		collision_mask |= body.collision_mask
 		first = false
+	bounds = bounds.grow(PROJECTION_COLLISION_MARGIN)
+	# A shallow overlap with the floor top is left to the native solver.
+	# With only the flat floor on the terrain mask, no other object can
+	# veto the existing top-only shortcut.
+	if only_lab_floor and collision_mask == HANDOFF_TERRAIN_MASK:
+		var floor_body := _flat_floor.get_parent() as StaticBody3D
+		if floor_body != null and _is_floor_top_overlap(floor_body.get_rid(), bounds, true):
+			return Vector3.ZERO
 	if _handoff_bounds_query == null:
 		_handoff_bounds_shape = BoxShape3D.new()
 		_handoff_bounds_query = PhysicsShapeQueryParameters3D.new()
 		_handoff_bounds_query.shape = _handoff_bounds_shape
-	bounds = bounds.grow(PROJECTION_COLLISION_MARGIN)
 	_handoff_bounds_shape.size = bounds.size
 	_handoff_bounds_query.transform = Transform3D(Basis.IDENTITY, bounds.get_center())
 	_handoff_bounds_query.collision_mask = collision_mask
@@ -484,7 +492,7 @@ func _handoff_arm_needs_clearance(space: PhysicsDirectSpaceState3D, overlaps: Ar
 			normals.append(normal)
 	return false
 
-func _is_floor_top_overlap(hit: RID, bounds: AABB) -> bool:
+func _is_floor_top_overlap(hit: RID, bounds: AABB, allow_above := false) -> bool:
 	var floor_body := _flat_floor.get_parent() as StaticBody3D
 	var floor_shape := _flat_floor.shape as BoxShape3D
 	if floor_body == null or floor_shape == null or _flat_floor.disabled or hit != floor_body.get_rid() \
@@ -499,7 +507,9 @@ func _is_floor_top_overlap(hit: RID, bounds: AABB) -> bool:
 	# Only skip a shallow top overlap with enough room that a box cannot
 	# contact a side. Floor penetration is still resolved by the solver.
 	var depth := high.y - bounds.position.y
-	if depth < 0.0 or depth > floor_shape.size.y * 0.5 or bounds.end.y <= high.y:
+	if depth < 0.0:
+		return allow_above
+	if depth > floor_shape.size.y * 0.5 or bounds.end.y <= high.y:
 		return false
 	return bounds.position.x > low.x + depth and bounds.end.x < high.x - depth \
 		and bounds.position.z > low.z + depth and bounds.end.z < high.z - depth

@@ -222,7 +222,7 @@ func _watch_lab_sight_geometry() -> void:
 	if _open_sight_floor == null:
 		return
 	var scene_root := get_tree().root
-	for type: String in ["PhysicsBody3D", "GridMap", "SoftBody3D"]:
+	for type: String in ["PhysicsBody3D", "GridMap", "SoftBody3D", "CSGShape3D"]:
 		for node in scene_root.find_children("*", type, true, false):
 			_note_sight_geometry(node)
 	for node in get_node("../Ground").get_children():
@@ -239,11 +239,15 @@ func _note_sight_geometry(node: Node) -> void:
 	if (node is Zombie and node.get_parent() == self) or (node is PhysicalBone3D and is_ancestor_of(node)):
 		# Lab zombies and their ragdolls use layers outside the level mask.
 		return
-	if node is PhysicsBody3D or node is GridMap or node is SoftBody3D \
+	if node is PhysicsBody3D or node is GridMap or node is SoftBody3D or node is CSGShape3D \
 			or (node != _open_sight_floor and node.get_parent() == floor_body \
 				and (node is CollisionShape3D or node is CollisionPolygon3D)):
 		# Any extra body may become an obstacle, even if it is disabled now.
 		_open_sight_floor = null
+
+func has_only_lab_floor(floor: CollisionShape3D) -> bool:
+	return floor != null and _open_sight_floor == floor \
+		and (_attacker.collision_layer & Zombie.LEVEL_COLLISION_MASK) == 0
 
 func clear_sight_above_open_floor(ray_bottom: float) -> bool:
 	if not is_instance_valid(_open_sight_floor) or not _open_sight_floor.is_inside_tree() \

@@ -120,6 +120,9 @@ func check_sight_with_new_wall() -> void:
 	var target: Vector3 = lab.player.global_position
 	await physics_frame
 	var open := group.clear_sight_above_open_floor(0.5) as bool
+	var floor := lab.get_node("Ground/Collision") as CollisionShape3D
+	if not group.has_only_lab_floor(floor):
+		failures.append("The floor-only ragdoll check should accept the empty arena")
 	if not group.has_living_crowd or not open or group.clear_sight_above_open_floor(-0.1) \
 			or not chaser._clear_sight_to(target):
 		failures.append("Only rays above the open arena floor qualify for the shortcut")
@@ -127,6 +130,8 @@ func check_sight_with_new_wall() -> void:
 	var wall := add_wall(lab, Vector3(0.0, 0.9, -2.0), Vector3(2.0, 2.0, 0.3), 0.0, false, 0)
 	if group.clear_sight_above_open_floor(0.5):
 		failures.append("A new body must disable the shortcut even before it joins the level layer")
+	if group.has_only_lab_floor(floor):
+		failures.append("A new body must also disable floor-only ragdoll handoff before it joins the level layer")
 	wall.collision_layer = ZOMBIE.LEVEL_COLLISION_MASK
 	await physics_frame
 	await physics_frame
