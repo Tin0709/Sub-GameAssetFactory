@@ -11,6 +11,7 @@ uniform vec4 petal_sun = vec4(0.0);
 uniform float petal_shadow_return = 0.0;
 uniform float petal_open_return = 0.0;
 uniform float petal_overcast_return = 0.0;
+uniform float petal_blue_return = 0.0;
 #endif
 varying vec3 study_face;
 varying float study_tip_weight;
@@ -147,6 +148,25 @@ void light(){
 		}
 		if (overcast_weight > 0.0) {
 			response *= 1.0 - .65 * overcast_weight;
+		}
+		if (petal_blue_return > 0.0 && flower_key && head > 0.0 && shadow_attenuation > .53
+				&& cloud > .18 && cloud < .91) {
+			float blue_balance = (ALBEDO.b - max(ALBEDO.g, ALBEDO.r)) / max(ALBEDO.b, .001);
+			float blue_pigment = smoothstep(.16, .42, blue_balance);
+			if (blue_pigment > 0.0) {
+				// Transfer part of the key at the projected light edge into a broader return.
+				float beam_edge = smoothstep(.18, .37, cloud) * (1.0 - smoothstep(.58, .91, cloud));
+				float sky_access = mix(.55, 1.0, study_canopy_sky_at_root);
+				float amount = petal_blue_return * head * blue_pigment * petal_sun.w * sky_access
+					* beam_edge * smoothstep(.53, .93, shadow_attenuation);
+				vec3 weights = ALBEDO * vec3(.2126, .7152, .0722);
+				vec3 return_light = diffuse_color * vec3(1.07, 1.02, .89);
+				return_light *= dot(diffuse_color, weights) / max(dot(return_light, weights), .00001);
+				float centered_response = .65 * .66 + .35 * max(petal_sun.y, 0.0);
+				float incident = shadow_attenuation * cloud * patch_scale / PI;
+				DIFFUSE_LIGHT += return_light * (centered_response * amount * incident);
+				response *= 1.0 - amount;
+			}
 		}
 #endif
 		DIFFUSE_LIGHT += response * diffuse_color * (shadow_attenuation * point_transfer * cloud * patch_scale / PI);

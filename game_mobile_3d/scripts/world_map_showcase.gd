@@ -1430,7 +1430,7 @@ func _update_mist()->void:
 			var scatter_strength := _lighting_scale(&"scatter")
 			sample.sky_scatter_source = _biome_profile.sample_mist_sky_scatter(
 				hour / 24., env, _lighting_scale(&"mist_sky_scatter") * scatter_strength,
-				_lighting_scale(&"mist_dusk_sky_scatter") * scatter_strength)
+				_lighting_scale(&"mist_dusk_sky_scatter") * scatter_strength, _weather.weight)
 			var canopy_ambient := DayNight.sample_curve(_biome_profile.mist_canopy_ambient_by_hour, hour / 24., 0.)
 			sample.canopy_scatter_occlusion = Vector2(canopy_ambient * _lighting_scale(&"mist_canopy_ambient"), subject_depth)
 		sample.entry_scatter_gain = (_biome_profile.sample_mist_entry_scatter(hour / 24.)

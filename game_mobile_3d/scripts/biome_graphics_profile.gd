@@ -178,6 +178,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var mist_rear_ambient_by_hour: Curve
 ## Adds ambient sky color to the existing mist in partially occluded air.
 @export var mist_sky_scatter_by_hour: Curve
+## Fraction of daylight canopy-edge scattering retained at full cloud cover.
+@export_range(0., 1., .01) var mist_overcast_sky_scatter := 1.
 ## Canopy attenuation of the base ambient in-scattering, by normalized hour.
 @export var mist_canopy_ambient_by_hour: Curve
 ## Independent twilight gain, sharing the same map provider and tint as daytime.
@@ -242,6 +244,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var flower_sun_softness := 0.
 ## Rebalances the softened noon key toward sky and ground return on open flower heads.
 @export_range(0., 1., .01) var flower_open_return := 0.
+## Diffuse return on blue petals along the edges of projected daylight.
+@export_range(0., 1., .01) var flower_blue_return := 0.
 ## Fraction of the daylight key returned to flower heads under geometric shadow.
 @export_range(0., .12, .0001) var flower_shadow_return := 0.
 ## Extra baked directional bounce on stone sides during morning and afternoon.
@@ -421,8 +425,10 @@ func sample_mist_rear_ambient(time: float, region: Vector4, player_depth: float,
 		amount, player_depth, 5., 10.])
 
 func sample_mist_sky_scatter(time: float, env: Environment, strength: float = 1.,
-		dusk_strength: float = 1.) -> Vector4:
+		dusk_strength: float = 1., overcast: float = 0.) -> Vector4:
 	var day := DayNight.sample_curve(mist_sky_scatter_by_hour, time, 0.) * strength
+	if day > 0. and is_finite(mist_overcast_sky_scatter) and is_finite(overcast):
+		day *= lerpf(1., clampf(mist_overcast_sky_scatter, 0., 1.), clampf(overcast, 0., 1.))
 	var dusk := DayNight.sample_curve(mist_dusk_sky_scatter_by_hour, time, 0.) * dusk_strength
 	var gain := clampf(maxf(day, dusk), 0., 4.)
 	if gain <= 0. or not mist_sky_scatter_tint.is_finite():
