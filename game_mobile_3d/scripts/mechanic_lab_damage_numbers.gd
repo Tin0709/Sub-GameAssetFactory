@@ -258,20 +258,14 @@ func _project_pop_frames(side: Vector3, up: Vector3, direct_indices: PackedInt32
 	# afterwards so the second direct hit avoids the first refined lane.
 	var pop_frames: Array[Array] = []
 	for time: float in POP_LAYOUT_TIMES:
-		# Numbers born together have age zero and share these curve samples.
-		var fresh_scale := _number_scale(time)
-		var splash_weight: float = Tween.interpolate_value(
-			0.0, 1.0, time, NUMBER_DURATION, Tween.TRANS_QUAD, Tween.EASE_OUT)
-		var direct_weight: float = Tween.interpolate_value(
-			0.0, 1.0, time, DIRECT_RISE_DURATION, Tween.TRANS_CUBIC, Tween.EASE_OUT)
+		var fresh_sample := _sample_fresh_pop(time)
 		var footprints: Array[Rect2] = []
 		footprints.resize(_numbers.size())
 		for i in _numbers.size():
 			var peer := _numbers[i]
 			var end := NUMBER_DURATION - 0.25 * FADE_DURATION if peer.splash else DIRECT_DURATION - 0.25 * DIRECT_FADE_DURATION
 			if peer.age + time < end or i in direct_indices:
-				footprints[i] = _pop_footprint(peer, side, up, time, fresh_scale,
-					splash_weight if peer.splash else direct_weight)
+				footprints[i] = _pop_footprint(peer, side, up, time, fresh_sample)
 		pop_frames.append(footprints)
 	return pop_frames
 
@@ -314,10 +308,14 @@ func _refine_direct_pop(number: DamageNumber, index: int, side: Vector3, up: Vec
 		offset_bounds = offset_bounds.expand(offset)
 	var samples: Array[Rect2] = []
 	var occupied: Array[Array] = []
+	var shared_footprints := not pop_frames.is_empty()
 	for frame in POP_LAYOUT_TIMES.size():
 		var time: float = POP_LAYOUT_TIMES[frame]
-		var footprints: Array = [] if pop_frames.is_empty() else pop_frames[frame]
-		var bounds: Rect2 = _pop_footprint(number, side, up, time) if footprints.is_empty() else footprints[index]
+		var footprints: Array = pop_frames[frame] if shared_footprints else []
+		var fresh_sample: PackedFloat64Array
+		if not shared_footprints:
+			fresh_sample = _sample_fresh_pop(time)
+		var bounds: Rect2 = footprints[index] if shared_footprints else _pop_footprint(number, side, up, time, fresh_sample)
 		samples.append(bounds)
 		var search := Rect2(bounds.position + offset_bounds.position, bounds.size + offset_bounds.size)
 		var others: Array[Rect2] = []
@@ -328,7 +326,7 @@ func _refine_direct_pop(number: DamageNumber, index: int, side: Vector3, up: Vec
 			var end := NUMBER_DURATION - 0.25 * FADE_DURATION if peer.splash else DIRECT_DURATION - 0.25 * DIRECT_FADE_DURATION
 			if peer.age + time >= end:
 				continue
-			var projected: Rect2 = _pop_footprint(peer, side, up, time) if footprints.is_empty() else footprints[i]
+			var projected: Rect2 = footprints[i] if shared_footprints else _pop_footprint(peer, side, up, time, fresh_sample)
 			projected.position += peer.layout_offset
 			if search.intersects(projected):
 				others.append(projected)
@@ -378,12 +376,26 @@ static func _number_position(number: DamageNumber, age: float) -> Vector3:
 		age, rise_duration, transition, Tween.EASE_OUT)
 	return number.origin + motion
 
+static func _sample_fresh_pop(time: float) -> PackedFloat64Array:
+	# Numbers born together have age zero and share the same scale and travel curves.
+	var splash_weight: float = Tween.interpolate_value(
+		0.0, 1.0, time, NUMBER_DURATION, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	var direct_weight: float = Tween.interpolate_value(
+		0.0, 1.0, time, DIRECT_RISE_DURATION, Tween.TRANS_CUBIC, Tween.EASE_OUT)
+	return PackedFloat64Array([_number_scale(time), splash_weight, direct_weight])
+
 func _pop_footprint(number: DamageNumber, side: Vector3, up: Vector3, elapsed: float,
-		fresh_scale := -1.0, fresh_weight := 0.0) -> Rect2:
+		fresh_sample: PackedFloat64Array) -> Rect2:
 	var age := number.age + elapsed
-	var use_fresh_curve := number.age == 0.0 and fresh_scale >= 0.0
-	var point := number.origin + number.travel * fresh_weight if use_fresh_curve else _number_position(number, age)
-	var scale := fresh_scale if use_fresh_curve else _number_scale(age)
+	var point: Vector3
+	var scale: float
+	if number.age == 0.0:
+		var weight := fresh_sample[1] if number.splash else fresh_sample[2]
+		point = number.origin + number.travel * weight
+		scale = fresh_sample[0]
+	else:
+		point = _number_position(number, age)
+		scale = _number_scale(age)
 	var centre := Vector2(point.dot(side), point.dot(up))
 	var size := Vector2(DIGIT_SIZE + DIGIT_ADVANCE * (number.ascii_digits.size() - 1), DIGIT_SIZE) * NUMBER_PIXEL_SIZE * scale
 	return Rect2(centre - 0.5 * size, size)
