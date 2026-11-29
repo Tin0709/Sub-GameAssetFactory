@@ -210,6 +210,8 @@ func _release_lantern_binding(rd: RenderingDevice) -> void:
  _lantern_set = RID()
 
 func _prepare_live(rd: RenderingDevice, color: RID, format: RDTextureFormat) -> bool:
+ if _frames > 0:
+  return super(rd,color,format)
  # Spread pipeline creation across frames. The phase bridge waits for the
  # first complete exposure result before it takes over tonemapping.
  match _preparation:
