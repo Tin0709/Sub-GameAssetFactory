@@ -1926,6 +1926,7 @@ func check_zombie_steps_on_slab(lab) -> void:
 		check(zombie.is_on_floor() and absf(zombie.global_position.y) < 0.05
 			and audio._next_choice.get(&"zombie_step", 0) != slab_audio and not dust._puffs.is_empty(),
 			"A zombie resumes emitting its grass step, with sound and dust, after returning to grass")
+		zombie.free()
 	if is_instance_valid(slab) and not slab.is_queued_for_deletion():
 		slab.queue_free()
 	lab.player.set_physics_process(true)
