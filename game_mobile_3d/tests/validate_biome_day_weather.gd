@@ -72,6 +72,16 @@ func verify() -> void:
 	check(world.map_ready and world.geometry.cells.size() == 5632, "Load actual second Litematica map")
 	check(not world.showcase.forest_active() and world.grove == null and world.showcase.forest.phases.is_empty(),
 		"Portable map skips even reading the private Forest atmosphere")
+	var opening_hour: float = world.showcase.hour
+	world.showcase.set_hour(0.)
+	var midnight_azimuth := light.rotation_degrees.y
+	world.showcase.set_hour(2.5)
+	var first_turn := wrapf(light.rotation_degrees.y - midnight_azimuth, -180., 180.)
+	world.showcase.set_hour(5.)
+	var total_turn := wrapf(light.rotation_degrees.y - midnight_azimuth, -180., 180.)
+	check(is_equal_approx(first_turn, 75.) and is_equal_approx(total_turn, 150.),
+		"Portable predawn light crosses the azimuth seam along the shorter arc")
+	world.showcase.set_hour(opening_hour)
 	check(profile.get("twilight_ground_haze") != null,
 		"Woodland profile loads its own twilight envelope")
 	if profile.has_method("sample_ground_haze"):
