@@ -134,6 +134,7 @@ var _stone_foot_fill := 0.0
 var _stone_tread_overcast_mix := 0.0
 var _stone_top_shadow_fill := Vector2.ZERO
 var _stone_tread_sky_headroom := 0.0
+var _stone_tread_local_sky_scale := 1.0
 var _stone_shelf_field_ready := false
 var _stone_shelf_state := Vector3.ZERO
 var _stone_wall_shadow_fill := 0.0
@@ -566,6 +567,7 @@ func setup(world:Node3D)->void:
 	RenderingServer.global_shader_parameter_set("gaf_stone_top_shadow_fill", Vector2.ZERO)
 	RenderingServer.global_shader_parameter_set("gaf_stone_tread_overcast_mix", 0.)
 	RenderingServer.global_shader_parameter_set("gaf_stone_tread_sky_headroom", 0.)
+	RenderingServer.global_shader_parameter_set("gaf_stone_tread_local_sky_scale", 1.)
 	RenderingServer.global_shader_parameter_set("gaf_stone_shelf_state", Vector3.ZERO)
 	RenderingServer.global_shader_parameter_set("gaf_stone_wall_shadow_fill", 0.)
 	RenderingServer.global_shader_parameter_set("gaf_grass_terrace_shadow_state", Vector4.ZERO)
@@ -1175,6 +1177,7 @@ func _exit_tree()->void:
 			RenderingServer.global_shader_parameter_set("gaf_stone_top_shadow_fill", Vector2.ZERO)
 			RenderingServer.global_shader_parameter_set("gaf_stone_tread_overcast_mix", 0.)
 			RenderingServer.global_shader_parameter_set("gaf_stone_tread_sky_headroom", 0.)
+			RenderingServer.global_shader_parameter_set("gaf_stone_tread_local_sky_scale", 1.)
 			RenderingServer.global_shader_parameter_set("gaf_stone_shelf_state", Vector3.ZERO)
 			RenderingServer.global_shader_parameter_set("gaf_stone_shelf_field", null)
 			RenderingServer.global_shader_parameter_set("gaf_stone_wall_shadow_fill", 0.)
@@ -2126,6 +2129,12 @@ func _sync_stone_shelf_lighting(stone_top_amount: float) -> void:
 	if headroom != _stone_tread_sky_headroom:
 		_stone_tread_sky_headroom = headroom
 		RenderingServer.global_shader_parameter_set("gaf_stone_tread_sky_headroom", headroom)
+	var local_scale := 1.
+	if state.z > 0. and is_finite(_biome_profile.stone_tread_local_sky_scale):
+		local_scale = clampf(_biome_profile.stone_tread_local_sky_scale, 0., 1.)
+	if local_scale != _stone_tread_local_sky_scale:
+		_stone_tread_local_sky_scale = local_scale
+		RenderingServer.global_shader_parameter_set("gaf_stone_tread_local_sky_scale", local_scale)
 
 func _stone_tread_sky_available() -> bool:
 	return _stone_shelf_field_ready and _stone_top_shadow_fill_available() \

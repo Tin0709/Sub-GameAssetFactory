@@ -131,6 +131,10 @@ gaf_stone_tread_sky_headroom={
 "type": "float",
 "value": 0.0
 }
+gaf_stone_tread_local_sky_scale={
+"type": "float",
+"value": 1.0
+}
 gaf_stone_shelf_state={
 "type": "vec3",
 "value": Vector3(0, 0, 0)

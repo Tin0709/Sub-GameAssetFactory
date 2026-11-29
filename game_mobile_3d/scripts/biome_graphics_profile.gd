@@ -94,6 +94,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0.0, 1.0, 0.01) var stone_tread_overcast_balance := 0.0
 ## Minimum diffuse sky headroom on exposed samples in the stone shelf field.
 @export_range(0.0, 1.0, 0.01) var stone_tread_sky_headroom := 0.0
+## Fraction of supplemental sky on treads with little relative sky exposure.
+@export_range(0.0, 1.0, 0.01) var stone_tread_local_sky_scale := 1.0
 ## Redistribute the existing shadow fill across stone shelves that provide a corner field.
 @export_range(0.0, 1.0, 0.01) var stone_shelf_redistribution := 0.0
 ## Hours at which imported stone shelves redistribute local ambient light.

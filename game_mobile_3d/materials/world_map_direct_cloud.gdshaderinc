@@ -12,6 +12,7 @@ global uniform float gaf_stone_shade_reach;
 global uniform vec2 gaf_stone_top_shadow_fill;
 global uniform float gaf_stone_tread_overcast_mix;
 global uniform float gaf_stone_tread_sky_headroom;
+global uniform float gaf_stone_tread_local_sky_scale;
 #include "res://materials/world_map_stone_shelf.gdshaderinc"
 global uniform float gaf_stone_wall_shadow_fill;
 global uniform float gaf_stone_wall_return;
@@ -237,7 +238,8 @@ void light() {
 			float cast_shade = 1.0 - smoothstep(.08, .66, shadow_attenuation);
 			if (cast_shade > 0.0) {
 				float shelf = gaf_stone_shelf_multiplier(stone_sunset_position);
-				sky_return *= shelf;
+				float sky_scale = mix(gaf_stone_tread_local_sky_scale, 1.0, smoothstep(1.0, 1.04, shelf));
+				sky_return *= shelf * sky_scale;
 				if (gaf_stone_tread_sky_headroom > 0.0) {
 					// Exposed treads retain some diffuse sky when the direct beam is weak.
 					float opening = smoothstep(1.005, 1.032, shelf);

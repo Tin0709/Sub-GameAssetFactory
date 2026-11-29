@@ -265,6 +265,7 @@ stone_foot_fill = 0.50
 stone_top_shadow_fill_pivot = Vector2(0.119, 0.139)
 stone_tread_overcast_balance = 0.82
 stone_tread_sky_headroom = 0.85
+stone_tread_local_sky_scale = 0.70
 stone_shelf_redistribution = 0.78
 path_sun_response = Vector2(0.12, 0.24)
 path_sun_core = Vector2(0.24, 0.65)
