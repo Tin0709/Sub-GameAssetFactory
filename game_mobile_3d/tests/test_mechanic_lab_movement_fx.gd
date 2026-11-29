@@ -1126,6 +1126,9 @@ func check_delayed_gauntlet_impact(lab, dust: Node3D) -> void:
 	var marks = lab.get_node("CombatEffects/GauntletImpactMarks")
 	var quality := lab.get_node("HUD/ImpactFxPanel/Rows/DebrisQuality") as OptionButton
 	var step := dust.get_physics_process_delta_time()
+	var audio = lab._combat_audio
+	var audio_was_enabled: bool = audio.enabled
+	lab._set_combat_audio(true)
 	for detail in [0, 1]:
 		lab.reset_player()
 		for i in 12:
@@ -1133,8 +1136,11 @@ func check_delayed_gauntlet_impact(lab, dust: Node3D) -> void:
 		quality.select(detail)
 		quality.item_selected.emit(detail)
 		lab._select_weapon(lab.Weapon.GAUNTLETS if detail == 0 else lab.Weapon.BASIC_GAUNTLETS)
+		var surface_group := StringName("slam_" + lab._floor_surface)
+		var previous_take: int = audio._next_choice.get(surface_group, 0)
 		var impacts: Array[int] = []
 		lab.player.heavy_jump_landed.connect(func(_point, _forward, _serial, _height):
+			lab.set_process(false)
 			dust.set_process(false)
 			marks.set_process(false)
 			impacts.append(Engine.get_physics_frames()), CONNECT_ONE_SHOT)
@@ -1155,11 +1161,14 @@ func check_delayed_gauntlet_impact(lab, dust: Node3D) -> void:
 			"The heavy impact stages the crack, debris and puff for presentation")
 		for i in ceili(1.6 / step):
 			await physics_frame
+		check(audio._next_choice.get(surface_group, 0) == previous_take,
+			"The Gauntlet surface cue waits while the impact is hidden")
 		if detail == 1:
 			check(fragments.all(func(p): return p.debris_age <= step + 0.0001 and p.debris_contacts == 0),
 				"Hidden detailed debris waits near launch during a missed frame")
 		dust._process(1.6)
 		marks._process(1.6)
+		lab.set_process(true)
 		var visible_fragments := fragments.filter(func(p): return p.sprite.visible and p.sprite.layers == 1)
 		check(mark.visible and not fragments.is_empty() and visible_fragments.size() == fragments.size()
 			and visible_fragments.all(func(p): return p.age <= step + 0.0001)
@@ -1167,6 +1176,10 @@ func check_delayed_gauntlet_impact(lab, dust: Node3D) -> void:
 			"The crack, debris and puff appear together near launch after the render hitch")
 		print("GAUNTLET_DELAYED_DRAW detail=", detail, " mark=", mark.visible,
 			" fragments=", visible_fragments.size(), "/", fragments.size())
+		await process_frame
+		await process_frame
+		check(audio._next_choice.get(surface_group, 0) != previous_take,
+			"The Gauntlet surface cue plays when the impact is presented")
 		for i in 12:
 			await physics_frame
 			if not visible_fragments.is_empty() and visible_fragments[0].age >= 4.0 * step:
@@ -1181,6 +1194,7 @@ func check_delayed_gauntlet_impact(lab, dust: Node3D) -> void:
 			"The crack and short-lived impact layers expire after presentation")
 	quality.select(0)
 	quality.item_selected.emit(0)
+	lab._set_combat_audio(audio_was_enabled)
 	lab.reset_player()
 
 func check_ground_cue_render_hitch(lab, dust: Node3D) -> void:
