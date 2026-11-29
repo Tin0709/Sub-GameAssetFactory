@@ -947,7 +947,7 @@ func check_crowd_sparks() -> void:
 		sparks._process(0.0)
 		check(renderer.multimesh.visible_instance_count == 0 and sparks._pending.size() == 3,
 			"Reducing quality keeps future sparks deferred at the three nearest contacts")
-		var farthest: float = sparks._pending.back().distance
+		var farthest: float = nearest.back().distance_squared_to(origin)
 		check(not sparks.has_room_for_contact(farthest, false)
 			and not sparks.has_room_for_contact(0.0, true) and sparks.has_room_for_contact(farthest * 0.5, false),
 			"The budget precheck preserves direct priority and keeps the existing contact on a tie")
