@@ -2178,12 +2178,12 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 	var wave := Transform3D(basis, point + normal * GROUND_SLAM_HEIGHT)
 	var planes := PackedVector3Array()
 	var box_axes := PackedVector4Array()
-	var cylinder_axes := PackedVector4Array()
-	if not _clip_slam_to_stage(point, basis, planes) or not _clip_slam_at_walls(wave, planes, box_axes, cylinder_axes):
+	var blocker_axes := PackedVector4Array()
+	if not _clip_slam_to_stage(point, basis, planes) or not _clip_slam_at_walls(wave, planes, box_axes, blocker_axes):
 		return
-	var blocker_axes := cylinder_axes.duplicate()
+	# The shader reads the cylinders first, then boxes in the same array.
+	_tool_slam_material.set_shader_parameter(&"cylinder_count", blocker_axes.size() / 3)
 	blocker_axes.append_array(box_axes)
-	_tool_slam_material.set_shader_parameter(&"cylinder_count", cylinder_axes.size() / 3)
 	_tool_slam_material.set_shader_parameter(&"blocker_count", blocker_axes.size() / 3)
 	if not blocker_axes.is_empty():
 		blocker_axes.resize(3 * GROUND_SLAM_MAX_CLIPS)
