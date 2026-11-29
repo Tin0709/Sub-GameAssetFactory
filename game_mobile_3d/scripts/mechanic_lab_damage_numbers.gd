@@ -8,6 +8,8 @@ const DIGIT_ADVANCE := 24.5
 const NUMBER_PIXEL_SIZE := 0.0144
 const NUMBER_DURATION := 0.68
 const POP_DURATION := 0.11
+const POP_START_SCALE := 0.85
+const POP_SCALE_CHANGE := 0.28
 const FADE_DURATION := 0.28
 const DIRECT_DURATION := 1.48
 const DIRECT_RISE_DURATION := 1.15
@@ -256,13 +258,20 @@ func _project_pop_frames(side: Vector3, up: Vector3, direct_indices: PackedInt32
 	# afterwards so the second direct hit avoids the first refined lane.
 	var pop_frames: Array[Array] = []
 	for time: float in POP_LAYOUT_TIMES:
+		# Numbers born together have age zero and share these curve samples.
+		var fresh_scale := _number_scale(time)
+		var splash_weight: float = Tween.interpolate_value(
+			0.0, 1.0, time, NUMBER_DURATION, Tween.TRANS_QUAD, Tween.EASE_OUT)
+		var direct_weight: float = Tween.interpolate_value(
+			0.0, 1.0, time, DIRECT_RISE_DURATION, Tween.TRANS_CUBIC, Tween.EASE_OUT)
 		var footprints: Array[Rect2] = []
 		footprints.resize(_numbers.size())
 		for i in _numbers.size():
 			var peer := _numbers[i]
 			var end := NUMBER_DURATION - 0.25 * FADE_DURATION if peer.splash else DIRECT_DURATION - 0.25 * DIRECT_FADE_DURATION
 			if peer.age + time < end or i in direct_indices:
-				footprints[i] = _pop_footprint(peer, side, up, time)
+				footprints[i] = _pop_footprint(peer, side, up, time, fresh_scale,
+					splash_weight if peer.splash else direct_weight)
 		pop_frames.append(footprints)
 	return pop_frames
 
@@ -354,20 +363,29 @@ func _append_visible_outer_lanes(lanes: Array, number: DamageNumber, side: Vecto
 			lanes.append(lane)
 
 static func _number_scale(age: float) -> float:
-	return Tween.interpolate_value(0.85, 0.28, minf(age, POP_DURATION), POP_DURATION, Tween.TRANS_BACK, Tween.EASE_OUT)
+	if age >= POP_DURATION:
+		return POP_START_SCALE + POP_SCALE_CHANGE
+	return Tween.interpolate_value(POP_START_SCALE, POP_SCALE_CHANGE, age, POP_DURATION, Tween.TRANS_BACK, Tween.EASE_OUT)
 
 static func _number_position(number: DamageNumber, age: float) -> Vector3:
+	if age == 0.0:
+		return number.origin
 	var rise_duration := NUMBER_DURATION if number.splash else DIRECT_RISE_DURATION
+	if age >= rise_duration:
+		return number.origin + number.travel
 	var transition := Tween.TRANS_QUAD if number.splash else Tween.TRANS_CUBIC
 	var motion: Vector3 = Tween.interpolate_value(Vector3.ZERO, number.travel,
-		minf(age, rise_duration), rise_duration, transition, Tween.EASE_OUT)
+		age, rise_duration, transition, Tween.EASE_OUT)
 	return number.origin + motion
 
-func _pop_footprint(number: DamageNumber, side: Vector3, up: Vector3, elapsed: float) -> Rect2:
+func _pop_footprint(number: DamageNumber, side: Vector3, up: Vector3, elapsed: float,
+		fresh_scale := -1.0, fresh_weight := 0.0) -> Rect2:
 	var age := number.age + elapsed
-	var point := _number_position(number, age)
+	var use_fresh_curve := number.age == 0.0 and fresh_scale >= 0.0
+	var point := number.origin + number.travel * fresh_weight if use_fresh_curve else _number_position(number, age)
+	var scale := fresh_scale if use_fresh_curve else _number_scale(age)
 	var centre := Vector2(point.dot(side), point.dot(up))
-	var size := Vector2(DIGIT_SIZE + DIGIT_ADVANCE * (number.ascii_digits.size() - 1), DIGIT_SIZE) * NUMBER_PIXEL_SIZE * _number_scale(age)
+	var size := Vector2(DIGIT_SIZE + DIGIT_ADVANCE * (number.ascii_digits.size() - 1), DIGIT_SIZE) * NUMBER_PIXEL_SIZE * scale
 	return Rect2(centre - 0.5 * size, size)
 
 func _pop_cost(samples: Array[Rect2], occupied: Array[Array], bar_cells: Dictionary, offset: Vector2, limit := INF) -> float:
