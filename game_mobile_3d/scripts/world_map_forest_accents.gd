@@ -24,11 +24,15 @@ var _material: ShaderMaterial
 var _attempted := false
 var _submitted := Vector2.INF
 
-func update(world: Node3D, phase: float, strength: float) -> void:
-	var visible := phase > 0.0 and strength > 0.0
-	if visible and not _attempted:
+func prepare(world: Node3D) -> void:
+	if not _attempted:
 		_attempted = true
 		_load(world)
+
+func update(world: Node3D, phase: float, strength: float) -> void:
+	var visible := phase > 0.0 and strength > 0.0
+	if visible:
+		prepare(world)
 	if not is_instance_valid(group):
 		return
 	if group.visible != visible:

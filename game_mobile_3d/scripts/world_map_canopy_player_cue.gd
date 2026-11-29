@@ -37,7 +37,8 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 			and level.player.is_visible_in_tree() and (level.grove.visible or level.grove.spruce_visible()):
 		var noon_distance: float = absf(level.showcase.hour - 12.0)
 		target = strength * smoothstep(0.0, 0.5, noon_distance)
-	if target > 0.0:
+	# Attaching hidden proxies lets Mobile prepare their pipelines during scene setup.
+	if configured:
 		if not _attempted:
 			_attempted = true
 			var presenter: Node = level.player.render_presenter
@@ -45,6 +46,7 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 		if not _alternate_attempted and is_instance_valid(_alternate) and _alternate.is_visible_in_tree():
 			_alternate_attempted = true
 			_build(level.look.actor_materials, _alternate_sources)
+	if target > 0.0:
 		for source in _morph_proxies:
 			if source.is_visible_in_tree():
 				var proxy := _morph_proxies[source]

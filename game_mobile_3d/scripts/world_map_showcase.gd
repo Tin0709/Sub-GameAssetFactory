@@ -4605,6 +4605,9 @@ func _sync_forest_night_lights() -> void:
 	var night_strength := _lighting_scale(&"forest_accents")
 	var day_strength := _lighting_scale(&"forest_daylight_accents")
 	if forest_active() and unavailable_reason.is_empty() and atmosphere_review == "combined" and level.grove != null and level.grove.spruce_visible():
+		# The first clock tick outside Noon should only reveal an already prepared batch.
+		if day_strength > 0.0 or night_strength > 0.0:
+			forest_accents.prepare(level)
 		phase = moonlight_weight(hour)
 		day = PHASE_FINISH.phase_weight(hour) * _balanced_daylight_weight()
 		path_phase = phase
