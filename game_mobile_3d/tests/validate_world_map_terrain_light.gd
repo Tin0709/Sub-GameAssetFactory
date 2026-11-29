@@ -274,6 +274,7 @@ func check_stone_wall_sky_balance(w: Node) -> void:
 func check_stone_tread_sky_headroom(w: Node) -> void:
 	const CONTROL := &"stone_tread_sky_headroom"
 	const STATE := &"_stone_tread_sky_headroom"
+	const LOCAL_SCALE := &"_stone_tread_local_sky_scale"
 	w.showcase.set_hour(7.)
 	await process_frame
 	if not w.showcase._lighting_sliders.has(CONTROL):
@@ -281,10 +282,14 @@ func check_stone_tread_sky_headroom(w: Node) -> void:
 		w.showcase.set_hour(12.)
 		return
 	check(is_equal_approx(w.showcase.get(STATE), .85), "Default Forest recovers sky on open shaded treads")
+	var local_scale: Variant = w.showcase.get(LOCAL_SCALE)
+	check(local_scale is float and is_equal_approx(local_scale, .70),
+		"Forest limits extra sky on less exposed treads")
 	w.showcase.set_lighting_scale(CONTROL, .4)
 	check(is_equal_approx(w.showcase.get(STATE), .34), "The tread sky control applies its requested strength")
 	w.showcase.set_lighting_scale(&"stone_top_shadow_fill", 0.)
 	check(w.showcase.get(STATE) == 0., "Tread sky requires the supported tread lighting")
+	check(w.showcase.get(LOCAL_SCALE) == 1., "Disabled tread lighting releases the local sky limit")
 	w.showcase.set_lighting_scale(&"stone_top_shadow_fill", 1.)
 	check(is_equal_approx(w.showcase.get(STATE), .34), "Restoring tread lighting restores the selected strength")
 	var path := "user://stone_tread_sky_%d.cfg" % OS.get_process_id()
@@ -304,4 +309,5 @@ func check_stone_tread_sky_headroom(w: Node) -> void:
 		w.showcase.set_hour(hour)
 		await process_frame
 		check(w.showcase.get(STATE) == 0., "Protected hour keeps the existing tread light")
+		check(w.showcase.get(LOCAL_SCALE) == 1., "Protected hour keeps the local sky limit neutral")
 	w.showcase.set_hour(12.)
