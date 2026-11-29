@@ -850,7 +850,8 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 	var ground := lab.get_node("Ground") as StaticBody3D
 	var original_ground := ground.global_transform
 	for fixture in ["grass", "dirt", "stone", "wall", "near_wall", "post", "leaning_post",
-			"radial_leaning_post", "sloped_post", "arena_edge", "overhang", "near_overhang",
+			"radial_leaning_post", "sloped_post", "round_post", "tilted_round_post", "round_overhang",
+			"arena_edge", "overhang", "near_overhang",
 			"segmented_wall", "segmented_gap", "outside_disc", "ledge", "shovel", "reset_during_windup"]:
 		lab.reset_player()
 		lab._select_floor_surface(maxi(lab.FLOOR_SURFACES.find(fixture), 0))
@@ -909,6 +910,21 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 					var forward_offset := 1.5 + corner.y * (0.55 + i * 0.043)
 					post.position = forward * forward_offset + side * corner.x * 0.59 + Vector3.UP * 0.035
 					overhang.add_child(post)
+		elif fixture in ["round_post", "tilted_round_post", "round_overhang"]:
+			obstacle = StaticBody3D.new()
+			var cylinder := CylinderShape3D.new()
+			cylinder.radius = 0.061
+			cylinder.height = 0.18
+			var collision := CollisionShape3D.new()
+			collision.shape = cylinder
+			obstacle.add_child(collision)
+			var side := Vector3.UP.cross(forward)
+			obstacle.position = forward * 1.85 + side * 0.22 + Vector3.UP * (cylinder.height * 0.5)
+			if fixture == "tilted_round_post":
+				obstacle.basis = Basis(side, deg_to_rad(47.0))
+			elif fixture == "round_overhang":
+				obstacle.position.y += 0.028
+			lab.add_child(obstacle)
 		if fixture == "arena_edge":
 			actor._reset_map_actor_at(Vector3(48.18, 0.015, 0), PI * 0.5)
 		if fixture in ["wall", "near_wall", "post", "leaning_post", "radial_leaning_post", "sloped_post", "ledge"]:
@@ -1021,6 +1037,24 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 						var local := collision.to_local(ring.to_global(offset)) / (box_shape.size * 0.5)
 						check(projected.distance_to(local) < 0.001,
 							"The %s projection uses the actual collider pose and extent" % fixture)
+		elif fixture in ["round_post", "tilted_round_post", "round_overhang"]:
+			var material := ring.material_override as ShaderMaterial
+			var expected_cylinders := 0 if fixture == "round_overhang" else 1
+			check(ring_seen and material.get_shader_parameter("clip_count") == 0
+				and material.get_shader_parameter("blocker_count") == expected_cylinders
+				and material.get_shader_parameter("cylinder_count") == expected_cylinders,
+				"The %s keeps the exposed wave and only clips with a cylinder crossing its plane" % fixture)
+			if ring_seen and expected_cylinders == 1:
+				var collision := obstacle.get_child(0) as CollisionShape3D
+				var cylinder := collision.shape as CylinderShape3D
+				var half := Vector3(cylinder.radius, cylinder.height * 0.5, cylinder.radius)
+				var axes: PackedVector4Array = material.get_shader_parameter("blocker_axes")
+				for offset: Vector3 in [Vector3.ZERO, Vector3(0.25, 0, 0.10)]:
+					var sample := Vector4(offset.x, offset.y, offset.z, 1.0)
+					var projected := Vector3(axes[0].dot(sample), axes[1].dot(sample), axes[2].dot(sample))
+					var local := collision.to_local(ring.to_global(offset)) / half
+					check(projected.distance_to(local) < 0.001,
+						"The round post clips with its actual radius, cap height and pose")
 		elif fixture in ["overhang", "near_overhang"]:
 			check(ring_seen and peak >= 4, "Ten boxes above the reaction plane leave the Pickaxe ring visible")
 			var material := ring.material_override as ShaderMaterial
