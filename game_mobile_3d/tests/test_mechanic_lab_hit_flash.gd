@@ -1056,6 +1056,7 @@ func check_crowd_sparks() -> void:
 		check(sparks.contact_queue_index(farthest, false) == -1 and sparks.contact_queue_index(0.0, true) == -1
 			and sparks.contact_queue_index(farthest * 0.5, false) >= 0,
 			"The budget precheck preserves direct priority and keeps the existing contact on a tie")
+		check_crowd_spark_retention(sparks, origin)
 	lab.reset_player()
 	var rows := lab.get_node("HUD/ImpactFxPanel/Rows")
 	var opacity := rows.get_node("Opacity/Slider") as HSlider
@@ -1072,6 +1073,30 @@ func check_crowd_sparks() -> void:
 	check(sparks.visible and is_equal_approx(renderer.multimesh.mesh.material.get_shader_parameter("opacity_scale"), 0.55),
 		"Live opacity restores visibility without respawning streaks")
 	lab.free()
+
+func check_crowd_spark_retention(sparks: ContactSparks, origin: Vector3) -> void:
+	for all_direct in [false, true]:
+		sparks.clear()
+		for i in 3:
+			sparks.queue_contact(origin + Vector3.RIGHT * i, Vector3.RIGHT, float(i),
+				-1.0, Vector3.RIGHT, false, not all_direct and i > 0)
+		sparks._process(0.0)
+		var later := origin + Vector3.RIGHT * 4.0
+		sparks.queue_contact(later, Vector3.RIGHT, 4.0, -1.0, Vector3.RIGHT, false, true)
+		sparks._process(0.04)
+		var retained := sparks._particles.filter(func(spark): return spark.age < spark.lifetime
+			and spark.contact_point.is_equal_approx(origin))
+		var new_splash := sparks._particles.filter(func(spark): return spark.age < spark.lifetime
+			and spark.contact_point.is_equal_approx(later))
+		check(retained.size() == 6 and new_splash.size() == (0 if all_direct else 6)
+			and sparks._streaks.visible_instance_count == 18,
+			"A full pool retains the direct flash when a later splash arrives (all direct: %s)" % all_direct)
+		sparks.queue_contact(later, Vector3.RIGHT, 4.0, -1.0, Vector3.RIGHT)
+		sparks._process(0.01)
+		var new_direct := sparks._particles.filter(func(spark): return spark.age < spark.lifetime
+			and spark.contact_point.is_equal_approx(later) and is_equal_approx(spark.peak_opacity, 1.0))
+		check(new_direct.size() == 6 and sparks._streaks.visible_instance_count == 18,
+			"The next direct contact can still use six slots at full capacity")
 
 func check_blade_contact_spark_origin() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
