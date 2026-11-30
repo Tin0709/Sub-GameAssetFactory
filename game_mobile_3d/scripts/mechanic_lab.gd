@@ -2102,22 +2102,45 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 func _show_gauntlet_ground_impact(touchdown: Vector3, facing: Vector3, surface: String, normal := Vector3.UP,
 		receiver: StaticBody3D = null) -> void:
 	# The source debris notify owns the crack and the surface sound as well.
-	var support := {"position": touchdown, "normal": normal}
-	var receiver_mesh: MeshInstance3D
+	var support := {"position": touchdown, "normal": normal, "surface": surface}
 	if receiver != null:
 		support.receiver = receiver
-		receiver_mesh = receiver.get_node("Mesh") as MeshInstance3D
 	var debris_contact := _tool_ground_contact(Vector2(0.0, MovementDust.GAUNTLET_DEBRIS_FORWARD), facing, touchdown, support)
-	var anchor: Vector3 = debris_contact.get("position", touchdown)
-	if not _gauntlet_impact_marks.stamp(anchor, surface, 0.0, receiver_mesh) and anchor != touchdown:
-		anchor = touchdown
-		_gauntlet_impact_marks.stamp(anchor, surface, 0.0, receiver_mesh)
+	debris_contact = _try_stamp_ground_impact(debris_contact, touchdown)
+	if debris_contact.is_empty():
+		debris_contact = support
+		_try_stamp_ground_impact(support, touchdown)
+	var anchor: Vector3 = debris_contact.position
 	if _movement_dust != null:
 		var puff_contact := _tool_ground_contact(Vector2(0.0, MovementDust.GAUNTLET_IMPACT_DUST_FORWARD), facing, touchdown, support)
 		var puff: Vector3 = puff_contact.get("position", touchdown)
-		_movement_dust.emit_gauntlet_impact(anchor, puff, surface, _combat_puff_cover(puff), _combat_debris_cover(anchor))
+		_movement_dust.emit_gauntlet_impact(anchor, puff, debris_contact.surface, _combat_puff_cover(puff), _combat_debris_cover(anchor))
 	if _combat_audio.enabled:
-		_pending_ground_surface_audio.append({"tick": Engine.get_physics_frames(), "point": anchor, "surface": surface})
+		_pending_ground_surface_audio.append({"tick": Engine.get_physics_frames(), "point": anchor, "surface": debris_contact.surface})
+
+func _try_stamp_ground_impact(contact: Dictionary, supported_origin: Vector3, elapsed_ticks := 0.0) -> Dictionary:
+	if contact.is_empty() or _gauntlet_impact_marks == null:
+		return contact
+	var receiver := contact.get("receiver") as StaticBody3D
+	var receiver_mesh: MeshInstance3D
+	if receiver != null:
+		receiver_mesh = receiver.get_node("Mesh") as MeshInstance3D
+	var point: Vector3 = contact.position
+	if _gauntlet_impact_marks.stamp(point, contact.surface, elapsed_ticks, receiver_mesh):
+		return contact
+	if point == supported_origin:
+		return {}
+	# Keep the shared cue near the strike and on the same supported surface.
+	var clear_point := _gauntlet_impact_marks.clear_position_along(supported_origin, point, receiver_mesh)
+	if clear_point == point:
+		return {}
+	var candidate := _floor_contact_at(clear_point, receiver != null)
+	if candidate.is_empty() or candidate.get("receiver") != receiver \
+			or absf(Vector3(contact.normal).dot(candidate.position - point)) > 0.06:
+		return {}
+	if _gauntlet_impact_marks.stamp(candidate.position, candidate.surface, elapsed_ticks, receiver_mesh):
+		return candidate
+	return {}
 
 func _landing_impact_anchor(point: Vector3, facing: Vector3, floor_height: float, reach: float) -> Dictionary:
 	var origin := Vector3(point.x, floor_height, point.z)
@@ -2691,18 +2714,10 @@ func _show_tool_ground_cues() -> void:
 				_show_tool_slam_ring(contact.position, contact.surface, sample_time, contact.normal, receiver)
 			MeleeTools.GroundEffect.DEBRIS:
 				# Pickaxe and Cleaver author the crack and debris in the same notify.
-				# Pull the whole cue back just enough for the crack to fit.
-				var receiver_mesh: MeshInstance3D
-				if receiver != null:
-					receiver_mesh = receiver.get_node("Mesh") as MeshInstance3D
-				if cue.get("mark", false) and _gauntlet_impact_marks != null \
-						and not _gauntlet_impact_marks.stamp(contact.position, contact.surface, elapsed_ticks, receiver_mesh):
-					var clear_point := _gauntlet_impact_marks.clear_position_along(support.position, contact.position, receiver_mesh)
-					var candidate := _floor_contact_at(clear_point, receiver != null) if clear_point != contact.position else {}
-					if not candidate.is_empty() and candidate.get("receiver") == receiver \
-							and absf(Vector3(contact.normal).dot(candidate.position - contact.position)) <= 0.06 \
-							and _gauntlet_impact_marks.stamp(candidate.position, candidate.surface, elapsed_ticks, receiver_mesh):
-						contact = candidate
+				if cue.get("mark", false):
+					var marked := _try_stamp_ground_impact(contact, support.position, elapsed_ticks)
+					if not marked.is_empty():
+						contact = marked
 				if _movement_dust != null:
 					var basis := Basis.looking_at(forward, Vector3.UP, true) \
 						* Basis(Vector3.UP, deg_to_rad(cue.get("yaw", 0.0))) \
