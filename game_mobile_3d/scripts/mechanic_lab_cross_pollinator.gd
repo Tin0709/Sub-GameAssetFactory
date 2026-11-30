@@ -402,6 +402,7 @@ func set_impact_spark_quality(opacity: float, duration: float, scale: float) -> 
 		# Keep the impact itself queued for audio and hit feedback.
 		for impact in _pending_impacts:
 			impact.erase("cover")
+			impact.erase("cover_query")
 	impact_sparks.spawn_count_scale = scale
 
 func _spawn_impact_sparks(hit: Dictionary, direction: Vector3, age: float, charged: bool) -> void:
