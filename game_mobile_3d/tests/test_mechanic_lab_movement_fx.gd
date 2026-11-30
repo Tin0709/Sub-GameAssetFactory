@@ -117,6 +117,7 @@ func run() -> void:
 	await check_selected_floor_steps(lab)
 	await check_delayed_gauntlet_impact(lab, dust)
 	await check_ground_cue_weapon_switch(lab)
+	await check_arena_ground_cover(lab, dust)
 	await check_stone_wall_ground_cues(lab)
 	print("MECHANIC_LAB_MOVEMENT_FX walk=", walking_peak, " wind=", running_wind, " landing=", landed_particles,
 		" contacts=", contacts.size(), " failures=", failures)
@@ -183,6 +184,42 @@ func check_stone_wall_steps(lab, dust: Node3D, wind: Node3D) -> void:
 	lab.reset_player()
 
 
+func check_arena_ground_cover(lab, dust) -> void:
+	lab.reset_player()
+	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
+	arena.item_selected.emit(2)
+	await physics_frame
+	var point := Vector3(-3.31, 0.0, -4.07)
+	var time: float = lab.player.effects.clock + 0.05
+	lab._show_tool_slam_ring(point, "grass", time)
+	var detail_was_enabled: bool = dust.detailed_debris
+	dust.detailed_debris = false
+	var tick := float(Engine.get_physics_frames()) + 3.0
+	dust.emit_combat_debris(point, "grass", tick, false, Basis.IDENTITY, lab._combat_debris_cover(point))
+	dust.emit_combat_puff(point, "grass", tick, lab._combat_puff_cover(point))
+	var layers: Array[Sprite3D] = []
+	for particle in dust._particles:
+		if particle.sprite.visible and particle.contact_tick == tick:
+			layers.append(particle.sprite)
+	var ring_material: ShaderMaterial = lab._tool_slam_material
+	check(layers.size() >= 4 and ring_material.get_shader_parameter("blocker_count") == 2,
+		"The pending wave and debris fixture begins at the arena corner")
+	for layout: int in [1, 0, 2]:
+		arena.item_selected.emit(layout)
+		check(lab._tool_slam_pending and lab._tool_slam_time == time
+			and ring_material.get_shader_parameter("blocker_count") == layout,
+			"The queued wave retains its time and uses only the current walls")
+		for sprite in layers:
+			var material := sprite.material_override as ShaderMaterial
+			var boxes := int(material.get_shader_parameter("cover_count")) if material != null else 0
+			check(boxes == layout and sprite.visible and sprite.layers == 0,
+				"Queued ground sprites keep their birth time and refresh their cover")
+		dust.detailed_debris = true
+	arena.item_selected.emit(0)
+	dust.detailed_debris = detail_was_enabled
+	lab.reset_player()
+
+
 func check_stone_wall_ground_cues(lab: Node3D) -> void:
 	lab.reset_player()
 	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
@@ -224,6 +261,8 @@ func check_stone_wall_ground_cues(lab: Node3D) -> void:
 	check(marks._marks.any(func(mark): return mark.visible and absf(mark.global_position.y - 2.5) < 0.01),
 		"The Pickaxe crack is stamped on the wall rather than the grass below")
 	arena.item_selected.emit(0)
+	check(not ring.visible and lab._tool_slam_time < 0.0,
+		"The wave retires as soon as its supporting wall is removed")
 	await process_frame
 	await process_frame
 	check(not ring.visible and not marks._marks.any(func(mark): return mark.visible),
