@@ -238,14 +238,23 @@ func _fire_projectile(origin: Vector3, direction: Vector3, serial: int, clearanc
 	ammo_changed.emit(ammo)
 	shot_fired.emit(origin)
 	var space := get_world_3d().direct_space_state
-	var obstruction := _sweep_bolt(space, clearance_start, origin, WORLD_MASK)
+	var obstruction := _sweep_bolt(space, clearance_start, origin, BOLT_MASK)
 	if not obstruction.is_empty():
-		if launch_sample >= 0.0 and _is_terrain_hit(obstruction):
-			var impact := _queue_impact(obstruction, direction, charged, true, 0.0, 0.0)
+		var terrain := _is_terrain_hit(obstruction)
+		var impact_direction := direction
+		var muzzle_path := origin - clearance_start
+		if not terrain and direction.dot(muzzle_path) < 0.0:
+			# Assisted aim can point back from the muzzle to a close target.
+			# Contact is on the outward path before the shot gains that heading.
+			impact_direction = muzzle_path.normalized()
+		if launch_sample >= 0.0:
+			var impact := _queue_impact(obstruction, impact_direction, charged, terrain, 0.0, 0.0)
+			impact.serial = serial
 			impact.release_time = launch_sample
+			obstruction.defer_feedback = not terrain
 		else:
-			_spawn_impact_sparks(obstruction, direction, 0.0, charged)
-		_report_impact(obstruction, direction, serial, strike)
+			_spawn_impact_sparks(obstruction, impact_direction, 0.0, charged)
+		_report_impact(obstruction, impact_direction, serial, strike)
 		set_physics_process(true)
 		return true
 	var bolt := MeshInstance3D.new()
