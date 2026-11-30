@@ -2856,7 +2856,9 @@ func _present_melee_feedback(display_time: float) -> void:
 		if visual.time > ready_time:
 			break
 		if visual.get("audio_generation", -1) == _impact_audio_generation:
-			_combat_audio.play_weapon_contact(visual.audio_point, visual.get("weapon_audio", &""))
+			var weapon_audio: StringName = visual.get("weapon_audio", &"")
+			if weapon_audio != &"":
+				_combat_audio.play_weapon_contact(_weapon_contact_audio_position(visual, presented), weapon_audio)
 			_combat_audio.zombie_reaction(visual.audio_point, visual.remaining <= 0, visual.audio_baby)
 		if is_instance_valid(visual.zombie) and not visual.zombie.is_queued_for_deletion():
 			if visual.splash:
@@ -2870,6 +2872,23 @@ func _present_melee_feedback(display_time: float) -> void:
 		_pending_melee_feedback.clear()
 	elif presented > 0:
 		_pending_melee_feedback = _pending_melee_feedback.slice(presented)
+
+func _weapon_contact_audio_position(visual: Dictionary, index: int) -> Vector3:
+	var point: Vector3 = visual.audio_point
+	var closest: float = visual.get("spark_priority_distance_squared", -1.0)
+	if closest < 0.0:
+		return point
+	# Diving hits share a presentation sample and report their distance to the landing center.
+	# Use the closest contact for the single weapon cue before playing the individual reactions.
+	for i in range(index + 1, _pending_melee_feedback.size()):
+		var contact := _pending_melee_feedback[i]
+		if contact.serial != visual.serial or contact.time != visual.time:
+			break
+		var distance: float = contact.get("spark_priority_distance_squared", -1.0)
+		if distance >= 0.0 and distance < closest and contact.get("audio_generation", -1) == _impact_audio_generation:
+			closest = distance
+			point = contact.audio_point
+	return point
 
 func _start_contact_light(point: Vector3, serial: int, energy: float, sample_time := -1.0) -> void:
 	if _light_serial == serial:
