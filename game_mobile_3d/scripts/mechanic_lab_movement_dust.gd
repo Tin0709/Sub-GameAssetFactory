@@ -67,6 +67,7 @@ class Particle:
 	var debris_age := 0.0
 	var debris_contacts := 0
 	var debris_resting := false
+	var debris_support_id := 0
 	var landing_tick := -1
 	var landing_position: Vector3
 
@@ -356,6 +357,7 @@ func _next_particle(texture: Texture2D, camera_range := 0.0) -> Particle:
 		particle.sprite.layers = layers
 	particle.debris_drag = 0.0
 	particle.debris_radius = 0.0
+	particle.debris_support_id = 0
 	particle.sprite.visibility_range_end = camera_range
 	return particle
 
@@ -515,6 +517,29 @@ func _advance_colliding_debris(particle: Particle, age: float) -> void:
 	var resting_contact := normal.y > 0.55 and particle.debris_contacts >= 3 and approach < 0.85
 	particle.debris_velocity = tangent if resting_contact else tangent + normal * (approach * DEBRIS_RESTITUTION)
 	particle.debris_resting = resting_contact and tangent.length_squared() < 0.16
+	if particle.debris_resting:
+		particle.debris_support_id = contact.collider_id
+
+func resume_unsupported_debris() -> void:
+	var tick := Engine.get_physics_frames()
+	var step := get_physics_process_delta_time()
+	for particle in _particles:
+		if not particle.sprite.visible or not particle.debris_resting or particle.debris_support_id == 0 \
+				or is_instance_valid(instance_from_id(particle.debris_support_id)):
+			continue
+		var age := (tick - particle.contact_tick - particle.presentation_delay_ticks) * step
+		if age >= particle.duration:
+			continue
+		# Restart the solver at the current tick and settled position.
+		# The time spent resting must not become one large integration step.
+		particle.debris_age = age
+		particle.debris_previous_age = age
+		particle.debris_previous = particle.debris_position
+		particle.debris_velocity = Vector3.ZERO
+		particle.debris_contacts = 0
+		particle.debris_support_id = 0
+		particle.debris_resting = false
+		set_physics_process(true)
 
 func emit_combat_puff(ground_point: Vector3, surface: String, tick: float,
 		cover := PackedVector4Array()) -> void:

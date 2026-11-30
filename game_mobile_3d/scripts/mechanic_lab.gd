@@ -1436,6 +1436,8 @@ func _select_arena_layout(index: int) -> bool:
 				ranged.refresh_impact_cover()
 		_refresh_tool_slam_cover()
 		if _movement_dust != null:
+			if index < current:
+				_movement_dust.resume_unsupported_debris()
 			_movement_dust.refresh_combat_cover(_closest_effect_cover)
 		_foot_contact_tick = -1
 		_landing_contact_tick = -1
