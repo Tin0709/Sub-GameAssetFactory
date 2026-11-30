@@ -638,7 +638,7 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 	for slot in [0, 1, 2, 5, 8, 9, 10]:
 		for airborne in ([false, true] if slot in [0, 10] else [false]):
 			var wall_cases := [Vector2(INF, 0.0), Vector2(0.9, 0.0)]
-			if not airborne and slot == 0:
+			if not airborne and slot in [0, 2]:
 				wall_cases.append(Vector2(0.6, 0.0))
 			if airborne and slot == 10:
 				wall_cases.append_array([Vector2(0.52, 0.0), Vector2(1.35, 0.0), Vector2(0.9, -12.0)])
@@ -687,7 +687,8 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 				var frames := 0
 				var furthest := -INF
 				var nearest := INF
-				var check_cover_edge: bool = slot == 0 and not airborne and is_equal_approx(wall_face, 0.6)
+				var check_cover_edge: bool = slot in [0, 2] and not airborne and is_equal_approx(wall_face, 0.6)
+				var expect_reveal: bool = slot == 0
 				var saw_cover_edge := false
 				var until := Engine.get_physics_frames() + Engine.physics_ticks_per_second
 				while Engine.get_physics_frames() < until:
@@ -697,14 +698,15 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 						# The actor samples its swing in steps of at most 1/120 s.
 						var tick := minf(1.0 / Engine.physics_ticks_per_second, 1.0 / 120.0)
 						for index in range(2, points.size()):
-							var hidden: Dictionary = points[index - 2]
+							var before: Dictionary = points[index - 2]
 							var edge: Dictionary = points[index - 1]
-							var tip: Dictionary = points[index]
-							var same_section: bool = hidden.section == edge.section and edge.section == tip.section
-							var opens_span: bool = hidden.tip_u == 0.0 and edge.tip_u > 0.0 and tip.tip_u > 0.0
-							var reentry_duration: float = tip.time - edge.time
-							var within_tick := absf(tip.time - hidden.time - tick) < 0.000001
-							if same_section and opens_span and within_tick and reentry_duration > 0.000001:
+							var after: Dictionary = points[index]
+							var same_section: bool = before.section == edge.section and edge.section == after.section
+							var begins_visible: bool = before.tip_u > 0.0
+							var ends_visible: bool = after.tip_u > 0.0
+							var has_edge: bool = edge.tip_u > 0.0 and begins_visible != ends_visible
+							var within_tick := absf(after.time - before.time - tick) < 0.000001
+							if same_section and has_edge and within_tick and ends_visible == expect_reveal:
 								saw_cover_edge = true
 								break
 					if blade_wall_material != null:
@@ -728,7 +730,8 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 				elif (slot in [0, 10] or wall == null) and is_zero_approx(tilt):
 					check(frames > 0, "The unobstructed portion of the ribbon still draws for %s" % context)
 				if check_cover_edge:
-					check(saw_cover_edge, "Sabre can start a visible strip within the first tick it clears a wall")
+					check(saw_cover_edge, "%s samples the last visible edge when the blade %s the wall" % [
+						selector.get_item_text(slot), "clears" if expect_reveal else "passes behind"])
 				if wall != null:
 					if is_zero_approx(tilt):
 						check(furthest <= wall_face + 0.0001, "The ribbon ends on the player's side of the wall for %s" % context)
