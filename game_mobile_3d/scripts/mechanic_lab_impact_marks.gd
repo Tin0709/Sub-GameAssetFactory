@@ -1,6 +1,7 @@
 extends Node3D
 
 const EffectSource := preload("res://scripts/mechanic_lab_effect_source.gd")
+const ArenaFixtures := preload("res://scripts/mechanic_lab_arena_fixtures.gd")
 const FLAT_MARK_SHADER := preload("res://materials/mechanic_lab_ground_mark.gdshader")
 const ATLAS := "extracted/2026-10-25 19-26-25/Game/Spicewood/FX/Explosion/Materials/Decals/T_CracksDecals16.png"
 const ATLAS_HASH := "cb94172543bf1bd4a0e8343f7ceb4304e738ec9463e21d18d25dd37964eeb55b"
@@ -74,7 +75,6 @@ func _create_mark(texture: ImageTexture) -> Node3D:
 		return flat_mark
 	var decal := Decal.new()
 	decal.texture_albedo = texture
-	decal.cull_mask = TERRAIN_LAYER
 	decal.size = PROJECTION_SIZE
 	decal.normal_fade = 0.8
 	decal.upper_fade = 0.0
@@ -121,7 +121,9 @@ func stamp(point: Vector3, surface: String, elapsed_ticks := 0.0, receiver: Mesh
 			bounds.position.x, bounds.position.z, bounds.end.x, bounds.end.z))
 		mark.material_override.set_shader_parameter(&"world_to_floor", target.global_transform.affine_inverse())
 	else:
-		target.layers |= TERRAIN_LAYER
+		var decal := mark as Decal
+		# Scope the projection exactly like the Compatibility shader's floor bounds.
+		decal.cull_mask = TERRAIN_LAYER if receiver == null else target.layers & ArenaFixtures.CAP_DECAL_MASK
 	_receiver_ids[_next] = target.get_instance_id()
 	_ticks[_next] = Engine.get_physics_frames() - elapsed_ticks
 	_tints[_next] = SURFACE_TINT[surface]

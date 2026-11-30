@@ -6,6 +6,9 @@ const WALLS: Array[AABB] = [
 	AABB(Vector3(-4.5, 0, -4.5), Vector3(0.75, 2.5, 5)),
 ]
 const WALL_NAMES := [&"RearWall", &"SideWall"]
+# Give each cap a separate decal receiver bit in addition to normal visibility.
+const FIRST_CAP_DECAL_BIT := 13
+const CAP_DECAL_MASK := (1 << FIRST_CAP_DECAL_BIT) | (1 << (FIRST_CAP_DECAL_BIT + 1))
 
 var _stone: ShaderMaterial
 
@@ -63,5 +66,6 @@ func _add_wall(index: int) -> void:
 	visual.name = "Mesh"
 	visual.mesh = mesh
 	visual.material_override = _stone
+	visual.layers |= 1 << (FIRST_CAP_DECAL_BIT + index)
 	wall.add_child(visual)
 	add_child(wall)
