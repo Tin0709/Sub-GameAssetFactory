@@ -92,11 +92,48 @@ func run() -> void:
 	await check_sabre_dive(lab, selector)
 	await check_wall_ribbons(lab, selector)
 	await check_extended_blade_cover(lab, selector)
+	await check_shovel_ribbon_history(lab, selector)
 	lab.free()
 	await check_cluttered_blade_cover()
 	await check_world_map_slash()
 	print("SABRE_SLASH_VFX failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_shovel_ribbon_history(lab, selector: OptionButton) -> void:
+	var original_rate := Engine.physics_ticks_per_second
+	var combo = lab.player.combo
+	var effects = lab.player.effects
+	for rate in [30, 90]:
+		Engine.physics_ticks_per_second = rate
+		lab.reset_player()
+		selector.select(lab.Weapon.SHOVEL)
+		selector.item_selected.emit(selector.selected)
+		for i in 12:
+			await physics_frame
+		var starts: Dictionary[int, float] = {}
+		var retained := PackedInt32Array()
+		attack(true)
+		for i in rate * 5:
+			await physics_frame
+			if combo.phase != &"attack" or combo.index > 1 or effects.serial != combo.serial \
+					or effects.samples.is_empty():
+				continue
+			var first: Dictionary = effects.samples.front()
+			if not starts.has(combo.serial):
+				starts[combo.serial] = first.time
+			if effects._was_active or combo.index in retained:
+				continue
+			check(is_equal_approx(float(first.lifetime), 0.30)
+				and is_equal_approx(float(first.time), starts[combo.serial]),
+				"Shovel swing %d retains its opening sample through the sweep at %d Hz" % [combo.index + 1, rate])
+			retained.append(combo.index)
+			if retained.size() == 2:
+				break
+		attack(false)
+		check(retained.size() == 2, "Both Shovel spins reach their authored tail at %d Hz" % rate)
+	lab.reset_player()
+	Engine.physics_ticks_per_second = original_rate
+	await physics_frame
 
 func check_sabre_spin_head(lab, selector: OptionButton) -> void:
 	lab.reset_player()
