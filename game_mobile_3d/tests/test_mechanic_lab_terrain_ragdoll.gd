@@ -986,6 +986,61 @@ func check_arena_layout(lab: Node3D, selector: OptionButton) -> void:
 	choose_arena(selector, 0)
 	check(not group.has_only_lab_floor(floor), "Returning to open never re-enables the shortcut with an unrelated collider")
 
+func check_sabre_shoulder_slide() -> void:
+	var lab := reference_lab(true)
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	lab.get_node("HUD/ArenaLayout").item_selected.emit(2)
+	lab.get_node("HUD/RagdollLifetime/Slider").value = 5.0
+	await ticks(4)
+	var group := lab.get_node("Zombies")
+	group._spawn_serial = 8
+	lab.get_node("HUD/SpawnZombie").pressed.emit()
+	check(group.get_child_count() == 1, "The corner fixture spawns an adult zombie")
+	if group.get_child_count() != 1:
+		lab.free()
+		return
+	var zombie := group.get_child(0) as Zombie
+	zombie.set_physics_process(false)
+	zombie.position = Vector3(-3.16, 0.02, -3.94)
+	zombie.rotation.y = 0.33
+	zombie.reset_physics_interpolation()
+	await ticks(2)
+	zombie.animation.stop()
+	zombie.ragdoll.skeleton.reset_bone_poses()
+	zombie.animation.play(Zombie.ActionsStuff.ATTACK, 0.0)
+	zombie.animation.advance(0.0)
+	zombie.animation.seek(0.19, true)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	zombie.take_hit(100, Vector3(-0.8, 0.0, -1.1).normalized(), Vector2.ZERO, 0.0,
+		800.0, Zombie.DeathStrike.SABRE_FINISHER)
+	zombie.set_physics_process(true)
+	var stretched_ticks := 0
+	var earliest_landing := -1.0
+	var peak_gap := 0.0
+	for frame in 75:
+		await physics_frame
+		if zombie._corpse_parked:
+			break
+		if not zombie.ragdoll.running:
+			continue
+		if zombie._corpse_landed and earliest_landing < 0.0:
+			earliest_landing = zombie._corpse_age
+		var gap: float = zombie.ragdoll.max_anchor_error()
+		if zombie._corpse_age <= 0.12:
+			stretched_ticks += int(gap > 0.06)
+			peak_gap = maxf(peak_gap, gap)
+	check(stretched_ticks <= 2 and peak_gap > 0.0,
+		"The grazing Sabre shoulder closes its large gap within three physics ticks")
+	check(earliest_landing > 0.0 and zombie._corpse_parked and zombie._corpse_age <= 1.2,
+		"The grazing Sabre rig reaches the floor and settles within the default lifetime")
+	print("LAB_SABRE_SHOULDER_SLIDE peak_gap=", peak_gap, " stretched_ticks=", stretched_ticks,
+		" landing_s=", earliest_landing, " parked=", zombie._corpse_parked, " age=", zombie._corpse_age)
+	lab.free()
+
+
 func run() -> void:
 	if OS.get_cmdline_user_args().has("--arena-layout"):
 		var lab := reference_lab()
@@ -995,8 +1050,9 @@ func run() -> void:
 		check(picker != null, "Player can choose the terrain fixture in the existing HUD")
 		if picker != null:
 			await check_arena_layout(lab, picker)
-		print("LAB_ARENA_LAYOUT failures=", failures)
 		lab.free()
+		await check_sabre_shoulder_slide()
+		print("LAB_ARENA_LAYOUT failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--compound-contact-arm"):
@@ -1019,6 +1075,7 @@ func run() -> void:
 		quit(0 if failures.is_empty() else 1)
 		return
 	await check_wall_entry_rays()
+	await check_sabre_shoulder_slide()
 	await run_case(true)
 	await run_case(false)
 	await check_sloped_arena_landing(false)
