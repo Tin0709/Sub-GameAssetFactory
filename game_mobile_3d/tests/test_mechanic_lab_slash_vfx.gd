@@ -730,7 +730,7 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 				elif (slot in [0, 10] or wall == null) and is_zero_approx(tilt):
 					check(frames > 0, "The unobstructed portion of the ribbon still draws for %s" % context)
 				if check_cover_edge:
-					check(saw_cover_edge, "%s samples the last visible edge when the blade %s the wall" % [
+					check(saw_cover_edge, "%s samples a visible ribbon edge when the blade %s the wall" % [
 						selector.get_item_text(slot), "clears" if expect_reveal else "passes behind"])
 				if wall != null:
 					if is_zero_approx(tilt):

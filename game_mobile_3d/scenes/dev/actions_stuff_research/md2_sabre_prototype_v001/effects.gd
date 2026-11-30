@@ -152,7 +152,7 @@ func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,e
 	_was_active=active;_previous_base=base;_previous_tip=tip
 
 func _sample_cover_edge(previous_time: float, was_visible: bool, base: Vector3, tip: Vector3) -> void:
-	# End or resume the strip at the last visible point near cover.
+	# End or resume the strip as close as possible to the edge of cover.
 	var visible_weight := 0.0 if was_visible else 1.0
 	var hidden_weight := 1.0 - visible_weight
 	var edge: Dictionary = {}
