@@ -347,9 +347,15 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 
 func check_gauntlet_joined_cap(lab: Node3D) -> void:
 	lab.reset_player()
+	for frame in 3:
+		await physics_frame
 	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
 	arena.item_selected.emit(2)
-	var rear := lab.get_node("ArenaFixtures/RearWall/Mesh") as MeshInstance3D
+	var rear := lab.get_node_or_null("ArenaFixtures/RearWall/Mesh") as MeshInstance3D
+	check(rear != null, "The receiving cap is installed for the Gauntlets seam fixture")
+	if rear == null:
+		arena.item_selected.emit(0)
+		return
 	var actor: CharacterBody3D = lab.player
 	actor._reset_map_actor_at(Vector3(-4.125, 2.52, -3.27), PI)
 	for frame in 24:
