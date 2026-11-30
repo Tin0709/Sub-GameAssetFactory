@@ -687,7 +687,7 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 				var frames := 0
 				var furthest := -INF
 				var nearest := INF
-				var check_cover_edge := slot == 0 and not airborne and is_equal_approx(wall_face, 0.6)
+				var check_cover_edge: bool = slot == 0 and not airborne and is_equal_approx(wall_face, 0.6)
 				var saw_cover_edge := false
 				var until := Engine.get_physics_frames() + Engine.physics_ticks_per_second
 				while Engine.get_physics_frames() < until:
@@ -699,8 +699,8 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 							var hidden: Dictionary = points[index - 2]
 							var edge: Dictionary = points[index - 1]
 							var tip: Dictionary = points[index]
-							var same_section := hidden.section == edge.section and edge.section == tip.section
-							var opens_span := hidden.tip_u == 0.0 and edge.tip_u > 0.0 and tip.tip_u > 0.0
+							var same_section: bool = hidden.section == edge.section and edge.section == tip.section
+							var opens_span: bool = hidden.tip_u == 0.0 and edge.tip_u > 0.0 and tip.tip_u > 0.0
 							var reentry_duration: float = tip.time - edge.time
 							if same_section and opens_span and reentry_duration > 0.000001 and reentry_duration < tick - 0.000001:
 								saw_cover_edge = true
