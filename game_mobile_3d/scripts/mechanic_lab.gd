@@ -572,6 +572,8 @@ func _ready() -> void:
 	_setup_audio_mix_controls()
 	_setup_ragdoll_physics_controls()
 	_setup_tuning_presets()
+	if is_instance_valid(showcase.mist):
+		showcase.mist.prepare_visible_receivers()
 	print("MECHANIC_LAB_READY floor=100x100 player_ready=%s source_tiles=%s" % [player_ready, tiles != null])
 
 func _setup_skin_selector(player_ready: bool) -> void:

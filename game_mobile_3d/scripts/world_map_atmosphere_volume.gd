@@ -272,6 +272,17 @@ func _sync_materials(active:bool):
    target=material_variant(base)
   else:_bound_materials.erase(key)
   if m.shader!=target:m.shader=target
+func prepare_visible_receivers() -> void:
+ # Prepare shader variants without binding them before the mist field is ready.
+ if not visible or not material_provider.is_valid():
+  return
+ for material: ShaderMaterial in material_provider.call():
+  if material == null:
+   continue
+  var base := base_shader(material.shader)
+  if base != null and base.code.contains("GAF_SHARED_MIST"):
+   material_variant(base).get_rid()
+
 func material_variant(base:Shader)->Shader:
  if not _variants.has(base):
   var wrapped:=Shader.new()
