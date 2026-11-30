@@ -578,6 +578,10 @@ func check_sword_thrust_glint(lab, selector: OptionButton) -> void:
 				break
 			if low_wall and not checked_exposed_sample and actor.combo.phase == &"attack" and actor.combo.index == 2:
 				checked_exposed_sample = check_isolated_thrust_glint(actor.effects)
+				if checked_exposed_sample:
+					var presenter = actor.render_presenter
+					actor.effects.present(presenter.display_clock,
+						presenter.display_marker(actor.marker_base).origin, presenter.display_marker(actor.marker_tip).origin)
 			if mesh.get_surface_count() == 0:
 				continue
 			var arrays := mesh.surface_get_arrays(0)
