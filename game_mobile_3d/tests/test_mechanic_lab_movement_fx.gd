@@ -120,6 +120,7 @@ func run() -> void:
 	await check_ground_cue_weapon_switch(lab)
 	await check_arena_ground_cover(lab, dust)
 	await check_stone_wall_ground_cues(lab)
+	await check_joined_stone_caps(lab)
 	print("MECHANIC_LAB_MOVEMENT_FX walk=", walking_peak, " wind=", running_wind, " landing=", landed_particles,
 		" contacts=", contacts.size(), " failures=", failures)
 	lab.free()
@@ -288,6 +289,48 @@ func check_stone_wall_ground_cues(lab: Node3D) -> void:
 	check(not ring.visible and not marks._marks.any(func(mark): return mark.visible),
 		"Removing the receiving wall clears its wave and crack")
 	lab.reset_player()
+
+
+func check_joined_stone_caps(lab: Node3D) -> void:
+	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
+	var actor := lab.get_node("Actors/Player") as CharacterBody3D
+	var ring := lab.get_node("CombatEffects/ToolGroundSlam") as MeshInstance3D
+	var material := ring.material_override as ShaderMaterial
+	for setup in ["joined", "crossed", "gap", "step"]:
+		lab.reset_player()
+		arena.item_selected.emit(2)
+		var rear := lab.get_node("ArenaFixtures/RearWall") as StaticBody3D
+		if setup == "gap":
+			rear.position.z -= 0.12
+		elif setup == "step":
+			rear.position.y -= 0.12
+		actor._reset_map_actor_at(Vector3(-4.125, 2.52, -3.27 if setup == "crossed" else -2.74), PI)
+		actor.reset_physics_interpolation()
+		for frame in 28:
+			await physics_frame
+		var weapon := lab.get_node("HUD/Weapon") as OptionButton
+		weapon.item_selected.emit(lab.Weapon.PICKAXE)
+		var input := InputEventKey.new()
+		input.physical_keycode = KEY_E
+		input.pressed = true
+		root.push_input(input, true)
+		for frame in ceili(Engine.physics_ticks_per_second * 2.75):
+			await physics_frame
+			if ring.visible:
+				break
+		input.pressed = false
+		root.push_input(input, true)
+		check(actor.is_on_floor() and ring.visible, "Pickaxe shows the shockwave above the %s caps" % setup)
+		if ring.visible:
+			var receiver := instance_from_id(lab._tool_slam_receiver_id) as StaticBody3D
+			check(receiver != null and receiver.name == (&"RearWall" if setup == "crossed" else &"SideWall"),
+				"The %s shockwave belongs to the cap that receives the impact" % setup)
+			var extended: bool = material.get_shader_parameter(&"neighbor_plane_count") != null \
+				and material.get_shader_parameter(&"neighbor_plane_count") > 0
+			check(extended == (setup in ["joined", "crossed"]),
+				"The shockwave extends across the %s caps only at a flush seam" % setup)
+		lab.reset_player()
+		arena.item_selected.emit(0)
 
 
 func check_source_dust_batch(lab, dust) -> void:
