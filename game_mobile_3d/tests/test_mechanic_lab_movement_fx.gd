@@ -1105,7 +1105,7 @@ func check_gauntlet_impact_marks(lab) -> void:
 			if appeared != null:
 				var reach := appeared.global_position.dot(forward)
 				var expected := 0.0 if fixture.begins_with("stone") else 1.8
-				var at_impact := reach > 1.45 and reach + marks.PROJECTION_SIZE.x * 0.5 < wall_face \
+				var at_impact: bool = reach > 1.45 and reach + marks.PROJECTION_SIZE.x * 0.5 < wall_face \
 					if fixture.begins_with("stone_footprint") else absf(reach - expected) < 0.02
 				check(at_impact and absf(appeared.global_position.y) < 0.03,
 					"The %s crack stays on the supported side of the stage" % fixture)
