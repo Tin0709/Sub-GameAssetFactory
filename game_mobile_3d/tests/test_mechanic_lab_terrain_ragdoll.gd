@@ -1075,7 +1075,6 @@ func run() -> void:
 		quit(0 if failures.is_empty() else 1)
 		return
 	await check_wall_entry_rays()
-	await check_sabre_shoulder_slide()
 	await run_case(true)
 	await run_case(false)
 	await check_sloped_arena_landing(false)
@@ -1169,5 +1168,6 @@ func run() -> void:
 		1150.0, false, CornerFixture.NONE, Vector2.ONE, 0.0, Zombie.ActionsStuff.ATTACK)
 	await check_wall_brace_impact(20, 27.0, -58.0, "Attack", true, Zombie.ActionsStuff.ATTACK)
 	await check_wall_brace_impact(29, 27.0, -58.0, "Attack", false, Zombie.ActionsStuff.ATTACK, 100.0, 2)
+	await check_sabre_shoulder_slide()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
