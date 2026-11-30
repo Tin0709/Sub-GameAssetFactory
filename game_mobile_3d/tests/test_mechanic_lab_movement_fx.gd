@@ -121,6 +121,7 @@ func run() -> void:
 	await check_arena_ground_cover(lab, dust)
 	await check_stone_wall_ground_cues(lab)
 	await check_joined_stone_caps(lab)
+	await check_gauntlet_joined_cap(lab)
 	print("MECHANIC_LAB_MOVEMENT_FX walk=", walking_peak, " wind=", running_wind, " landing=", landed_particles,
 		" contacts=", contacts.size(), " failures=", failures)
 	lab.free()
@@ -343,6 +344,37 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 		lab.reset_player()
 		arena.item_selected.emit(0)
 
+
+func check_gauntlet_joined_cap(lab: Node3D) -> void:
+	lab.reset_player()
+	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
+	arena.item_selected.emit(2)
+	var rear := lab.get_node("ArenaFixtures/RearWall/Mesh") as MeshInstance3D
+	var actor: CharacterBody3D = lab.player
+	actor._reset_map_actor_at(Vector3(-4.125, 2.52, -3.27), PI)
+	for frame in 24:
+		await physics_frame
+	lab._select_weapon(lab.Weapon.BASIC_GAUNTLETS)
+	await start_heavy_drop(lab)
+	var marks = lab.get_node("CombatEffects/GauntletImpactMarks")
+	for frame in Engine.physics_ticks_per_second * 2:
+		await physics_frame
+		if marks._marks.any(func(mark): return mark.visible):
+			break
+	var slot := posmod(marks._next - 1, marks._marks.size())
+	var mark: Node3D = marks._marks[slot]
+	check(mark.visible and mark.global_position.z < -4.5 and marks._receiver_ids[slot] == rear.get_instance_id(),
+		"A Gauntlets impact across the seam stamps the receiving cap")
+	var birth: float = marks._ticks[slot]
+	arena.item_selected.emit(1)
+	await process_frame
+	await process_frame
+	check(mark.visible and marks._ticks[slot] == birth, "Removing the adjacent launch cap preserves the receiving cap's crack")
+	arena.item_selected.emit(0)
+	await process_frame
+	await process_frame
+	check(not mark.visible, "Removing the receiving cap clears its Gauntlets crack")
+	lab.reset_player()
 
 func check_source_dust_batch(lab, dust) -> void:
 	if RenderingServer.get_current_rendering_method() != "mobile":
@@ -1022,17 +1054,17 @@ func check_gauntlet_impact_marks(lab) -> void:
 	var toggle := lab.get_node("HUD/CombatAudioToggle") as CheckButton
 	var audio: Node = lab.get_node("CombatAudio")
 	toggle.button_pressed = true
-	for fixture in ["grass", "dirt", "stone_wall", "stone_wall_far", "stone_footprint", "slab"]:
+	for fixture in ["grass", "dirt", "stone_wall", "stone_wall_far", "stone_footprint", "stone_footprint_basic", "slab"]:
 		lab.reset_player()
 		for i in 8:
 			await physics_frame
-		lab._select_weapon(lab.Weapon.BASIC_GAUNTLETS if fixture == "grass" else lab.Weapon.GAUNTLETS)
+		lab._select_weapon(lab.Weapon.BASIC_GAUNTLETS if fixture in ["grass", "stone_footprint_basic"] else lab.Weapon.GAUNTLETS)
 		var surface := "stone" if fixture.begins_with("stone") else ("dirt" if fixture == "dirt" else "grass")
 		lab._select_floor_surface(["grass", "dirt", "stone"].find(surface))
 		var forward: Vector3 = lab.player.visual.global_basis.z.slide(Vector3.UP).normalized()
 		var obstacle: StaticBody3D
 		var wall_face := 0.90 if fixture == "stone_wall" else 1.35
-		if fixture == "stone_footprint":
+		if fixture.begins_with("stone_footprint"):
 			wall_face = 2.10
 		if fixture.begins_with("stone") or fixture == "slab":
 			obstacle = StaticBody3D.new()
@@ -1073,7 +1105,9 @@ func check_gauntlet_impact_marks(lab) -> void:
 			if appeared != null:
 				var reach := appeared.global_position.dot(forward)
 				var expected := 0.0 if fixture.begins_with("stone") else 1.8
-				check(absf(reach - expected) < 0.02 and absf(appeared.global_position.y) < 0.03,
+				var at_impact := reach > 1.45 and reach + marks.PROJECTION_SIZE.x * 0.5 < wall_face \
+					if fixture.begins_with("stone_footprint") else absf(reach - expected) < 0.02
+				check(at_impact and absf(appeared.global_position.y) < 0.03,
 					"The %s crack stays on the supported side of the stage" % fixture)
 				var particles: Array = dust._particles.filter(func(p): return p.sprite.visible and p.debris_drag > 0.0)
 				check(particles.size() in [3, 4, 5] and particles.all(func(p):
