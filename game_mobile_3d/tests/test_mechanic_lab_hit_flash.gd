@@ -1084,17 +1084,17 @@ func check_crowd_spark_retention(sparks: ContactSparks, origin: Vector3) -> void
 		var later := origin + Vector3.RIGHT * 4.0
 		sparks.queue_contact(later, Vector3.RIGHT, 4.0, -1.0, Vector3.RIGHT, false, true)
 		sparks._process(0.04)
-		var retained := sparks._particles.filter(func(spark): return spark.age < spark.lifetime
-			and spark.contact_point.is_equal_approx(origin))
-		var new_splash := sparks._particles.filter(func(spark): return spark.age < spark.lifetime
-			and spark.contact_point.is_equal_approx(later))
+		var retained := sparks._particles.filter(func(spark):
+			return spark.age < spark.lifetime and spark.contact_point.is_equal_approx(origin))
+		var new_splash := sparks._particles.filter(func(spark):
+			return spark.age < spark.lifetime and spark.contact_point.is_equal_approx(later))
 		check(retained.size() == 6 and new_splash.size() == (0 if all_direct else 6)
 			and sparks._streaks.visible_instance_count == 18,
 			"A full pool retains the direct flash when a later splash arrives (all direct: %s)" % all_direct)
 		sparks.queue_contact(later, Vector3.RIGHT, 4.0, -1.0, Vector3.RIGHT)
 		sparks._process(0.01)
-		var new_direct := sparks._particles.filter(func(spark): return spark.age < spark.lifetime
-			and spark.contact_point.is_equal_approx(later) and is_equal_approx(spark.peak_opacity, 1.0))
+		var new_direct := sparks._particles.filter(func(spark):
+			return spark.age < spark.lifetime and spark.contact_point.is_equal_approx(later) and is_equal_approx(spark.peak_opacity, 1.0))
 		check(new_direct.size() == 6 and sparks._streaks.visible_instance_count == 18,
 			"The next direct contact can still use six slots at full capacity")
 
