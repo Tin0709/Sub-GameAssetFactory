@@ -28,6 +28,7 @@ var trail_end_fraction: Callable
 var ribbon_sample_capacity := MAX_SAMPLES
 var interpolate_ground_trail_edges := false
 var smooth_ribbon_opacity := false
+var align_ribbon_head := false
 var spark_duration_scale := 1.0
 var thrust_glint_half_height := 0.20
 var intensity:=.75
@@ -264,30 +265,48 @@ func _present_landing_sparks(display_clock: float) -> void:
 			_advance_spark(particle, clock - display_clock)
 			history.append({"time": clock, "position": particle.position, "life": particle.life})
 
-func samples_at(display_time:float,blade_base:Variant=null,blade_tip:Variant=null)->Array:
-	var result:Array=[]
-	for point:Dictionary in samples:
-		if display_time-float(point.time)>float(point.lifetime):continue
-		if float(point.time)<=display_time:result.append(point)
-		else:
-			if not result.is_empty() and display_time>float(result[-1].time):
-				var a:Dictionary=result[-1]
-				if a.section != point.section or a.tip_u <= 0.0 or point.tip_u <= 0.0:
-					break
-				var weight:=clampf((display_time-float(a.time))/maxf(.000001,float(point.time)-float(a.time)),0.,1.)
-				# The presented bone pose is unclipped. Use it only when
-				# both simulated blade spans were fully visible.
-				var full_span: bool = a.tip_u == 1.0 and point.tip_u == 1.0
-				result.append({
-					"base": blade_base if full_span and blade_base != null else Vector3(a.base).lerp(point.base, weight),
-					"tip": blade_tip if full_span and blade_tip != null else Vector3(a.tip).lerp(point.tip, weight),
-					"tip_u": lerpf(a.tip_u, point.tip_u, weight), "time": display_time,
-					"section": point.section,
-					"lifetime": point.lifetime, "opacity_scale": point.opacity_scale,
-					"tint": point.tint, "edge_tint": point.edge_tint,
-					"thrust_glint_started": point.thrust_glint_started,
-				})
+func samples_at(display_time: float, blade_base: Variant = null, blade_tip: Variant = null) -> Array:
+	var result: Array = []
+	for point: Dictionary in samples:
+		if display_time - float(point.time) > float(point.lifetime):
+			continue
+		if float(point.time) <= display_time:
+			result.append(point)
+			continue
+		if result.is_empty():
 			break
+		var previous: Dictionary = result.back()
+		if previous.section != point.section or previous.tip_u <= 0.0 or point.tip_u <= 0.0:
+			break
+		var elapsed := display_time - float(previous.time)
+		if elapsed <= 0.0 and not align_ribbon_head:
+			break
+		var weight := clampf(elapsed / maxf(0.000001, float(point.time) - float(previous.time)), 0.0, 1.0)
+		var previous_base: Vector3 = previous.base
+		var previous_tip: Vector3 = previous.tip
+		var base := previous_base.lerp(point.base, weight)
+		var tip := previous_tip.lerp(point.tip, weight)
+		# The presented bone pose is unclipped. Only use it between two clear samples.
+		var full_span: bool = previous.tip_u == 1.0 and point.tip_u == 1.0
+		var head_base: Vector3 = blade_base if full_span and blade_base != null else base
+		var head_tip: Vector3 = blade_tip if full_span and blade_tip != null else tip
+		if align_ribbon_head and (head_base != base or head_tip != tip):
+			# At the start both ends meet at the displayed blade. Ease the previous
+			# end back to its stored pose as the new segment grows.
+			var adjusted := previous.duplicate()
+			adjusted.base = previous_base + (head_base - base) * (1.0 - weight)
+			adjusted.tip = previous_tip + (head_tip - tip) * (1.0 - weight)
+			result[-1] = adjusted
+		if elapsed > 0.0:
+			result.append({
+				"base": head_base, "tip": head_tip,
+				"tip_u": lerpf(previous.tip_u, point.tip_u, weight), "time": display_time,
+				"section": point.section,
+				"lifetime": point.lifetime, "opacity_scale": point.opacity_scale,
+				"tint": point.tint, "edge_tint": point.edge_tint,
+				"thrust_glint_started": point.thrust_glint_started,
+			})
+		break
 	return result
 func particle_at(index:int,display_time:float)->Dictionary:
 	var particle:Dictionary=particles[index];var history:Array=particle.history

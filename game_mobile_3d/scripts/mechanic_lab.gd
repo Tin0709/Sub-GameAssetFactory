@@ -649,6 +649,7 @@ func _setup_weapon_selector() -> void:
 		return
 	player.effects.interpolate_ground_trail_edges = true
 	player.effects.smooth_ribbon_opacity = true
+	player.effects.align_ribbon_head = true
 	# Long spin trails can collect more than 28 poses when a physics tick is subdivided.
 	player.effects.ribbon_sample_capacity = RIBBON_SAMPLE_CAPACITY
 	_sabre_mesh = _weapon_mesh.mesh
