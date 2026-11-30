@@ -53,7 +53,13 @@ var _draw_count := 0
 var _draw_pending := false
 var _interpolate_draw := false
 var duration_scale := 1.0
-var spawn_count_scale := 1.0
+var spawn_count_scale := 1.0:
+	set(value):
+		if spawn_count_scale == value:
+			return
+		spawn_count_scale = value
+		if value <= 0.0 and multimesh != null:
+			clear()
 
 func setup(research_root: String) -> bool:
 	var path := Source.verified_path(research_root, CURVE_PATH, CURVE_HASH)
@@ -106,6 +112,8 @@ func set_opacity(opacity: float) -> void:
 func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: float,
 		on_terrain := false, charged := false, cover_boxes := PackedVector4Array(), presenting := false,
 		shown_tick := -1.0) -> void:
+	if spawn_count_scale <= 0.0:
+		return
 	# The engine-side impact rotation is approximated from the surface normal.
 	# Native local X points out of the surface and local Z points up.
 	var axis := normal.normalized() if not normal.is_zero_approx() else -direction.normalized()

@@ -393,18 +393,28 @@ func _ammo_recharge_period() -> float:
 func _report_impact(hit: Dictionary, direction: Vector3, serial: int, _strike: Dictionary) -> void:
 	bolt_impact.emit(hit, direction, serial)
 
+func set_impact_spark_quality(opacity: float, duration: float, scale: float) -> void:
+	if impact_sparks == null:
+		return
+	impact_sparks.set_opacity(opacity)
+	impact_sparks.duration_scale = duration
+	if scale <= 0.0 and impact_sparks.spawn_count_scale > 0.0:
+		# Keep the impact itself queued for audio and hit feedback.
+		for impact in _pending_impacts:
+			impact.erase("cover")
+	impact_sparks.spawn_count_scale = scale
+
 func _spawn_impact_sparks(hit: Dictionary, direction: Vector3, age: float, charged: bool) -> void:
-	if impact_sparks != null:
+	if impact_sparks != null and impact_sparks.spawn_count_scale > 0.0:
 		var cover: PackedVector4Array = spark_cover.call(hit) if spark_cover.is_valid() else PackedVector4Array()
 		impact_sparks.burst(hit.position, direction, hit.normal, age, _is_terrain_hit(hit), charged, cover)
 
 func _queue_impact(hit: Dictionary, direction: Vector3, charged: bool, terrain: bool, tick: float,
 		remainder: float) -> Dictionary:
-	var cover := PackedVector4Array()
-	if impact_sparks != null and spark_cover.is_valid():
-		cover = spark_cover.call(hit)
 	var impact := {"hit": hit, "direction": direction, "charged": charged, "terrain": terrain, "tick": tick,
-		"remainder": remainder, "cover": cover}
+		"remainder": remainder}
+	if impact_sparks != null and impact_sparks.spawn_count_scale > 0.0:
+		impact.cover = spark_cover.call(hit) if spark_cover.is_valid() else PackedVector4Array()
 	hit.presentation_pending = true
 	_pending_impacts.append(impact)
 	return impact
@@ -437,7 +447,7 @@ func _present_impacts(display_time: float, shown_tick: float) -> void:
 			impact.trail.age_at_stop = age
 			if impact.terrain:
 				_embed_on_terrain(hit, impact.direction, -1, shown_tick)
-		if impact_sparks != null:
+		if impact_sparks != null and impact.has("cover"):
 			impact_sparks.burst(hit.position, impact.direction, hit.normal, age, impact.terrain, impact.charged,
 				impact.cover, true, shown_tick)
 		if not impact.terrain:

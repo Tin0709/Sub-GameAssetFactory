@@ -81,6 +81,10 @@ func set_budget_scale(scale: float) -> void:
 	_contact_budget = ceili(CONTACTS_PER_FRAME * scale)
 	_sparks_per_contact = ceili(SPARKS_PER_CONTACT * scale)
 	_pool_limit = _contact_budget * _sparks_per_contact
+	if _pool_limit == 0:
+		_next = 0
+		clear()
+		return
 	_next %= _pool_limit
 	# Keep the direct hits and closest splash hits while visible sparks finish fading.
 	if _pending.size() > _contact_budget:
@@ -114,6 +118,8 @@ func contact_queue_index(distance: float, splash: bool) -> int:
 func queue_contact(point: Vector3, attack_direction: Vector3, distance: float, sample_time := -1.0,
 		punch_axis := Vector3.ZERO, near_feet := false, splash := false, sweep_axis := Vector3.ZERO,
 		travel_damping := DEFAULT_TRAVEL_DAMPING, index := -1) -> void:
+	if _contact_budget == 0:
+		return
 	if index < 0:
 		index = contact_queue_index(distance, splash)
 		if index < 0:

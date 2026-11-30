@@ -21,6 +21,7 @@ const SPARK_BUDGETS := {
 	"full": MechanicLab.SparkBudget.FULL,
 	"balanced": MechanicLab.SparkBudget.BALANCED,
 	"low": MechanicLab.SparkBudget.LOW,
+	"off": MechanicLab.SparkBudget.OFF,
 }
 const COMBO_WEAPONS := {
 	"prime-gauntlets": MechanicLab.Weapon.GAUNTLETS,
@@ -101,7 +102,7 @@ func run() -> void:
 		quit(2)
 		return
 	if not SPARK_BUDGETS.has(spark_budget):
-		printerr("Choose --spark-budget=full, balanced or low")
+		printerr("Choose --spark-budget=full, balanced, low or off")
 		quit(2)
 		return
 	var audio_enabled := "--combat-audio" in args
@@ -171,7 +172,7 @@ func run() -> void:
 		"adapter": RenderingServer.get_video_adapter_name(), "audio_driver": AudioServer.get_driver_name(),
 		"combat_audio": audio_enabled, "corpse_seconds": group.corpse_lifetime,
 		"combo_weapon": combo_weapon,
-		"spark_budget": spark_budget, "contact_sparks_visible": sparks != null and not hide_contact_sparks,
+		"spark_budget": spark_budget, "contact_sparks_visible": sparks != null and not hide_contact_sparks and spark_budget != "off",
 	}))
 	for pass_index in cycles:
 		cycle = pass_index + 1

@@ -129,12 +129,13 @@ const SABRE_LANDING_CUES := [
 
 enum PlayerSkin { MD2, KAI }
 enum PresetAction { SAVE_A, LOAD_A, SAVE_B, LOAD_B, DEFAULTS }
-enum SparkBudget { FULL, LOW, BALANCED }
+enum SparkBudget { FULL, LOW, BALANCED, OFF }
 
 const SPARK_SPAWN_SCALES := {
 	SparkBudget.FULL: 1.0,
 	SparkBudget.LOW: 0.6,
 	SparkBudget.BALANCED: 0.8,
+	SparkBudget.OFF: 0.0,
 }
 
 const MIX_ROWS := {
@@ -284,6 +285,7 @@ var _blade_wall_probe: PhysicsShapeQueryParameters3D
 var _blade_display_mesh_index := -1
 var _spark_wall_probe: PhysicsShapeQueryParameters3D
 var _spark_origin_probe: PhysicsRayQueryParameters3D
+var _hit_sparks_enabled := true
 var _spark_wall_frame := -1
 var _effect_cover_probe: PhysicsShapeQueryParameters3D
 var _blade_base_override: Material
@@ -1848,7 +1850,8 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 	var punch := not punch_axis.is_zero_approx()
 	var has_arrow_sparks := clip == CrossPollinator.SHOT and _crossbow != null and _crossbow.impact_sparks != null
 	has_arrow_sparks = has_arrow_sparks or (clip == Bow.ACTION and _bow != null and _bow.impact_sparks != null)
-	var use_contact_sparks := not has_arrow_sparks and _contact_sparks != null
+	var has_contact_sparks := not has_arrow_sparks and _contact_sparks != null
+	var use_contact_sparks := has_contact_sparks and _hit_sparks_enabled
 	var light_contact := _light_serial != serial and (clip != "AirAttack" or _equipped_weapon != Weapon.SABRE)
 	var effect_point := point
 	# Fists rank by the contact surface. Blade strikes can rank by their centre before resolving it.
@@ -1856,8 +1859,9 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction)
 	var spark_index := -1
 	var priority_distance := spark_priority_distance_squared
-	if use_contact_sparks:
+	if has_contact_sparks and (use_contact_sparks or (light_contact and has_surface)):
 		_sample_spark_walls()
+	if use_contact_sparks:
 		# Dive attacks supply their own distance to the damage centre.
 		if priority_distance < 0.0:
 			var priority_point := effect_point if punch else point
@@ -1866,7 +1870,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 	var accepted := spark_index >= 0
 	if has_surface and not punch and (accepted or light_contact):
 		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction)
-	if use_contact_sparks and (accepted or light_contact):
+	if has_contact_sparks and (accepted or light_contact):
 		var sweep_axis := Vector3.ZERO
 		if accepted and has_surface and not splash and clip != "AirAttack" and weapon_points.size() == 2 \
 				and serial == _previous_blade_serial:
@@ -1887,7 +1891,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			var travel_damping := 0.30 if sabre_direct else ContactSparks.DEFAULT_TRAVEL_DAMPING
 			_contact_sparks.queue_contact(effect_point, direction, priority_distance, sample_time, punch_axis,
 				near_feet, splash, sweep_axis, travel_damping, spark_index)
-	elif not has_arrow_sparks and _contact_sparks == null:
+	elif _hit_sparks_enabled and not has_arrow_sparks and _contact_sparks == null:
 		player.effects.contact(effect_point if punch else point, direction, sample_time >= 0.0)
 	var finisher := clip in ["Attack3", "NativeFinisher", "NativeCurvedAttack3", "NativeGauntletAttack3",
 		"NativeCleaverAttack3", "NativeAxeAttack3"]
@@ -2820,6 +2824,7 @@ func _setup_impact_fx_controls() -> void:
 	picker.add_item("Số tia · Đầy đủ", SparkBudget.FULL)
 	picker.add_item("Số tia · Cân bằng", SparkBudget.BALANCED)
 	picker.add_item("Số tia · Nhẹ", SparkBudget.LOW)
+	picker.add_item("Tia trúng đòn · Tắt", SparkBudget.OFF)
 	picker.select(0)
 	picker.item_selected.connect(_apply_impact_fx_settings.unbind(1))
 	var debris := panel.get_node("Rows/DebrisQuality") as OptionButton
@@ -2838,6 +2843,7 @@ func _apply_impact_fx_settings() -> void:
 	var duration: float = $HUD/ImpactFxPanel/Rows/Duration/Slider.value
 	var budget: int = $HUD/ImpactFxPanel/Rows/ContactSparkQuality.get_selected_id()
 	var spawn_scale: float = SPARK_SPAWN_SCALES.get(budget, 1.0)
+	_hit_sparks_enabled = spawn_scale > 0.0
 	if _movement_dust != null:
 		_movement_dust.detailed_debris = $HUD/ImpactFxPanel/Rows/DebrisQuality.get_selected_id() == 1
 	$HUD/ImpactFxPanel/Rows/Opacity/Value.text = "Độ rõ tia · %d%%" % roundi(opacity)
@@ -2849,11 +2855,8 @@ func _apply_impact_fx_settings() -> void:
 		_contact_sparks.duration_scale = duration * 0.01
 		_contact_sparks.set_budget_scale(spawn_scale)
 	for projectile: CrossPollinator in [_crossbow, _bow]:
-		if projectile != null and projectile.impact_sparks != null:
-			var sparks := projectile.impact_sparks
-			sparks.set_opacity(opacity * 0.01)
-			sparks.duration_scale = duration * 0.01
-			sparks.spawn_count_scale = spawn_scale
+		if projectile != null:
+			projectile.set_impact_spark_quality(opacity * 0.01, duration * 0.01, spawn_scale)
 	_apply_weapon_vfx_settings()
 
 func _apply_weapon_vfx_settings() -> void:

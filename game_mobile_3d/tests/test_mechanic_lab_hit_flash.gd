@@ -132,7 +132,111 @@ func check_hit(fatal: bool) -> void:
 	print("BODY_FLASH fatal=", fatal, " samples=", monitor.values.slice(0, 11))
 	lab.free()
 
+func check_spark_off_budget() -> void:
+	var lab = load("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(12)
+	var picker := lab.get_node("HUD/ImpactFxPanel/Rows/ContactSparkQuality") as OptionButton
+	var off := picker.get_item_index(3)
+	check(off >= 0, "Impact settings include a dedicated no-particle budget")
+	if off < 0:
+		lab.free()
+		return
+	var sparks := lab.get_node("ContactSparks") as ContactSparks
+	var zombie_group = lab.get_node("Zombies")
+	var actor: CharacterBody3D = lab.player
+	var point: Vector3 = actor.global_position + Vector3.UP + actor.visual.global_basis.z
+	sparks.queue_contact(point, Vector3.FORWARD, 0.0)
+	sparks._process(0.0)
+	sparks.queue_contact(point, Vector3.FORWARD, 0.0, 1000.0)
+	check(sparks._streaks.visible_instance_count > 0 and sparks._pending.size() == 1,
+		"The fixture has both active and waiting melee sparks")
+	picker.select(off)
+	picker.item_selected.emit(off)
+	check(sparks._streaks.visible_instance_count == 0 and sparks._pending.is_empty() and not sparks.is_processing(),
+		"Off clears both active and waiting melee sparks")
+
+	check(zombie_group.spawn(actor, Basis.IDENTITY, lab.get_node("CombatEffects")), "The melee target spawns")
+	var target = zombie_group.get_child(0)
+	target.set_physics_process(false)
+	target.global_position = actor.global_position + actor.visual.global_basis.z * 1.4
+	var original_health: int = target.health
+	attack(true)
+	await ticks(2)
+	attack(false)
+	var displayed := false
+	for tick in 45:
+		await process_frame
+		if target.health < original_health and lab._impact_light.visible \
+				and float(target._mesh.get_instance_shader_parameter("hit_flash")) > 0.0:
+			displayed = true
+			break
+	check(displayed, "A real attack still deals damage and presents the light and body flash")
+	check(sparks._streaks.visible_instance_count == 0 and sparks._pending.is_empty() and not sparks.is_processing(),
+		"The real attack does not enqueue or process any melee sparks in Off")
+
+	for tick in 60:
+		await physics_frame
+	var weapons := lab.get_node("HUD/Weapon") as OptionButton
+	for weapon_index: int in [lab.Weapon.CROSS_POLLINATOR, lab.Weapon.BOW]:
+		weapons.select(weapon_index)
+		weapons.item_selected.emit(weapon_index)
+		var weapon = lab._crossbow if weapon_index == lab.Weapon.CROSS_POLLINATOR else lab._bow
+		if weapon == null:
+			check(false, "The ranged weapon is available for the Off replay")
+			continue
+		var cover_queries := [0]
+		weapon.spark_cover = func(_hit: Dictionary) -> PackedVector4Array:
+			cover_queries[0] += 1
+			return PackedVector4Array()
+		var incoming := {"position": point, "normal": Vector3.UP}
+		var shown := [0]
+		var presented := func(_hit: Dictionary): shown[0] += 1
+		weapon.impact_presented.connect(presented)
+		weapon._queue_impact(incoming, Vector3.DOWN, false, true, 10.0, 0.01)
+		weapon._present_impacts(INF, 10.1)
+		weapon.impact_sparks.present(10.1)
+		check(cover_queries[0] == 0 and weapon.impact_sparks.multimesh.visible_instance_count == 0
+			and shown[0] == 1, "The projectile presents its impact with no spark work")
+		# A cue generated while Off must not gain unoccluded sparks after re-enabling.
+		weapon._queue_impact({"position": point, "normal": Vector3.UP}, Vector3.DOWN, false, true, 12.0, 0.01)
+		picker.select(0)
+		picker.item_selected.emit(0)
+		weapon._present_impacts(INF, 12.1)
+		weapon.impact_sparks.present(12.1)
+		check(weapon.impact_sparks.multimesh.visible_instance_count == 0 and shown[0] == 2,
+			"Re-enabling the particles never adds sparks to an impact recorded in Off")
+		weapon._queue_impact({"position": point, "normal": Vector3.UP}, Vector3.DOWN, false, true, 13.0, 0.01)
+		weapon._present_impacts(INF, 13.1)
+		weapon.impact_sparks.present(13.1)
+		check(cover_queries[0] == 1 and weapon.impact_sparks.multimesh.visible_instance_count > 0 and shown[0] == 3,
+			"A fresh projectile hit starts drawing sparks after re-enabling")
+		weapon._queue_impact({"position": point, "normal": Vector3.UP}, Vector3.DOWN, false, true, 14.0, 0.01)
+		picker.select(off)
+		picker.item_selected.emit(off)
+		check(weapon.impact_sparks.multimesh.visible_instance_count == 0,
+			"Off also clears an active ranged burst")
+		var saved: Dictionary = lab._capture_tuning()
+		picker.select(0)
+		picker.item_selected.emit(0)
+		weapon._present_impacts(INF, 14.1)
+		weapon.impact_sparks.present(14.1)
+		check(weapon.impact_sparks.multimesh.visible_instance_count == 0 and shown[0] == 4,
+			"Switching Off cancels only the sparks of impacts that were waiting")
+		lab._apply_tuning(saved)
+		check(picker.get_selected_id() == picker.get_item_id(off),
+			"Saved tuning restores the Off spark budget")
+		weapon.impact_presented.disconnect(presented)
+	lab.free()
+	await process_frame
+
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--spark-off"):
+		await check_spark_off_budget()
+		print("LAB_SPARK_OFF failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--landing-slope"):
 		await check_landing_spark_support(18.0, false)
 		await check_landing_spark_support(-18.0, false)
