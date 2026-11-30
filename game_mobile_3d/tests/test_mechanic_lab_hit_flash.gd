@@ -263,6 +263,7 @@ func run() -> void:
 	await check_damage_numbers_during_render_hitch()
 	await check_overlapping_damage_number_positions()
 	await check_direct_damage_number_pop_clearance()
+	await check_direct_damage_number_viewport_edges()
 	await check_damage_number_bar_clearance()
 	if DisplayServer.get_name() != "headless":
 		await check_health_bar_visibility()
@@ -864,6 +865,41 @@ func check_direct_damage_number_pop_clearance() -> void:
 		camera.global_basis.y, Vector2(0.5, 0.3), Vector2(1.0, 0.6))
 	check(outer_lanes.size() == 1 and outer_lanes[0].x < 0.0,
 		"Only the inward outer lane is offered at the right viewport edge")
+	lab.free()
+
+func check_direct_damage_number_viewport_edges() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(12)
+	var numbers = lab.get_node("CombatEffects/ZombieDamageNumbers")
+	var camera: Camera3D = lab.camera
+	camera.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 2.5, 7.0))
+	camera.size = lab.MIN_CAMERA_SIZE
+	var viewport := root.get_visible_rect()
+	var centre := viewport.get_center()
+	for screen: Vector2 in [Vector2(viewport.position.x + 6.0, centre.y),
+			Vector2(viewport.end.x - 6.0, centre.y), Vector2(centre.x, viewport.position.y + 26.0)]:
+		numbers.add_number(54, camera.project_position(screen, 5.0), Vector3.RIGHT)
+		numbers.present(0.0)
+		var number = numbers._numbers.front()
+		var offset: Vector2 = number.layout_offset
+		var readable := true
+		for age in [0.0, 1.0 / 30.0, 1.0 / 30.0, 1.0 / 30.0]:
+			numbers.present(age)
+			var point: Vector3 = number.centre + camera.global_basis.x * offset.x + camera.global_basis.y * offset.y
+			var half_size: Vector2 = Vector2(numbers.DIGIT_SIZE + numbers.DIGIT_ADVANCE, numbers.DIGIT_SIZE) \
+				* (numbers.NUMBER_PIXEL_SIZE * numbers._number_scale(number.age) * 0.5)
+			var upper_left := camera.unproject_position(point + Vector3(-half_size.x, half_size.y, 0.0))
+			var lower_right := camera.unproject_position(point + Vector3(half_size.x, -half_size.y, 0.0))
+			readable = readable and viewport.encloses(Rect2(upper_left, lower_right - upper_left))
+		check(readable and number.layout_offset == offset and numbers.multimesh.visible_instance_count == 2,
+			"A direct hit at the viewport edge can show both digits through its pop without snapping")
+		numbers.present(2.0)
+	numbers.add_number(54, camera.project_position(centre, 5.0), Vector3.ZERO)
+	numbers.present(0.0)
+	check(numbers._numbers.front().layout_offset == Vector2.ZERO,
+		"A clear direct hit away from the edges keeps its original anchor")
 	lab.free()
 
 func check_dense_damage_number_layout(numbers, camera: Camera3D, origin: Vector3) -> void:
