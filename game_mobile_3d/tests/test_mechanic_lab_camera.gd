@@ -51,6 +51,7 @@ func run() -> void:
 	check_aerial_shake_low_cadence(lab)
 	await check_sword_finisher_pulse(lab)
 	await check_contact_shadow_lifetime(lab)
+	await check_arena_contact_cover(lab)
 	check_shockwave_render_hitch(lab)
 	check_ground_spark_render_hitch(lab)
 	await check_melee_combo_shakes(lab)
@@ -254,6 +255,50 @@ func check_contact_shadow_lifetime(lab) -> void:
 		check(not light.shadow_enabled and not caster.visible, "Reset clears the pending contact shadow")
 	lab.reset_player()
 	wall.free()
+
+func check_arena_contact_cover(lab) -> void:
+	lab.reset_player()
+	lab.player._reset_map_actor_at(Vector3(-2.9, 0.02, -2.65), PI)
+	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
+	arena.item_selected.emit(2)
+	await physics_frame
+	var presenter = lab.player.render_presenter
+	var light: OmniLight3D = lab._impact_light
+	var sparks = lab._contact_sparks
+	var point := Vector3(-2.48, 1.16, -3.94)
+	var cue_time: float = presenter.display_clock + 0.05
+	lab._show_contact_fx(point, Vector3.FORWARD, "Attack1", 904, cue_time)
+	check(lab._light_pending and not light.visible and sparks._pending.size() == 1
+		and sparks._wall_box_count == 2 and light.shadow_enabled,
+		"The queued strike samples both walls while waiting for its pose")
+
+	arena.item_selected.emit(1)
+	var casters: Array[MeshInstance3D] = lab._contact_shadow_casters.duplicate()
+	check(not light.visible and lab._light_pending and sparks._pending.size() == 1
+		and casters.filter(func(caster: MeshInstance3D): return caster.visible).size() == 1
+		and sparks._wall_box_count == 1,
+		"The pending strike keeps its presentation time and only the remaining wall")
+
+	presenter.display_clock = cue_time
+	lab._present_contact_light(0.0)
+	sparks._process(0.0)
+	var count: int = sparks._streaks.visible_instance_count
+	check(count > 0 and light.visible and light.global_position == point,
+		"The strike still draws once on its sampled pose")
+	var energy := light.light_energy
+	arena.item_selected.emit(0)
+	check(light.visible and not light.shadow_enabled and light.light_energy == energy
+		and sparks._wall_box_count == 0 and sparks._streaks.visible_instance_count == count,
+		"Removing the last wall refreshes cover without restarting or clearing the hit")
+	arena.item_selected.emit(2)
+	check(light.visible and light.shadow_enabled and light.light_energy == energy
+		and lab._contact_shadow_casters == casters and sparks._wall_box_count == 2
+		and sparks._streaks.visible_instance_count == count,
+		"Adding the two walls refreshes the active effect and reuses the shadow pool")
+
+	arena.item_selected.emit(0)
+	lab.reset_player()
+
 
 func check_ground_spark_render_hitch(lab) -> void:
 	lab.reset_player()
