@@ -12,6 +12,7 @@ const SPARK_GRAVITY := Vector3(0.0, -1.8, 0.0)
 const RIBBON_U := [0.0, 1.0, 1.0, 0.0, 1.0, 0.0]
 const RIBBON_SAMPLE := [0, 0, 1, 0, 1, 1]
 const RIBBON_LIFETIME := 0.14
+const COVER_REVEAL_STEPS := 4
 const RIBBON_TINT := Color(1.0, 0.73, 0.23)
 const RIBBON_EDGE_TINT := Color(1.0, 0.97, 0.82)
 var samples:Array[Dictionary]=[]
@@ -126,6 +127,10 @@ func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,e
 			_thrust_glint_started = clock - clampf(edge_age, 0.0, delta) if style.get("thrust_glint", false) else INF
 			_sample_trail_edge(delta, edge_age, base, tip)
 		var point := _trail_sample(base, tip, clock)
+		if _was_active and point.tip_u > 0.0 and not samples.is_empty():
+			var previous := samples.back() as Dictionary
+			if previous.section == point.section and previous.tip_u <= 0.0:
+				_sample_cover_reveal(previous.time, base, tip)
 		if not _was_active and _ribbon_section == 1 and point.tip_u == 1.0:
 			_burst(tip,tip-_previous_tip)
 		samples.append(point)
@@ -144,6 +149,24 @@ func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,e
 			while history.size()>2 and clock-float(history[1].time)>display_lag+1./120.:history.pop_front()
 			while history.size()>MAX_PARTICLE_HISTORY:history.pop_front()
 	_was_active=active;_previous_base=base;_previous_tip=tip
+
+func _sample_cover_reveal(previous_time: float, base: Vector3, tip: Vector3) -> void:
+	# Find a visible endpoint within the latest blade movement. Connecting the
+	# old hidden endpoint would drag the strip through the wall.
+	var hidden := 0.0
+	var visible_weight := 1.0
+	var edge: Dictionary = {}
+	for step in COVER_REVEAL_STEPS:
+		var weight := (hidden + visible_weight) * 0.5
+		var point := _trail_sample(_previous_base.lerp(base, weight), _previous_tip.lerp(tip, weight),
+			lerpf(previous_time, clock, weight))
+		if point.tip_u > 0.0:
+			visible_weight = weight
+			edge = point
+		else:
+			hidden = weight
+	if not edge.is_empty():
+		samples.append(edge)
 
 func _sample_trail_edge(delta: float, edge_age: float, base: Vector3, tip: Vector3) -> void:
 	# Near a tick boundary the regular pose on that edge may be inactive.
