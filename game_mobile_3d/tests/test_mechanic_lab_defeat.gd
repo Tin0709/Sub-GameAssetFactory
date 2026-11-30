@@ -45,6 +45,7 @@ func run() -> void:
 		return
 	weapon.select(1)
 	weapon.item_selected.emit(1)
+	await check_combat_view(lab, weapon)
 	spawn.pressed.emit()
 	spawn.pressed.emit()
 	check(group.get_child_count() == 2, "Two zombies are present")
@@ -77,7 +78,7 @@ func run() -> void:
 	check(lab.player.active_clip == "Idle" and lab.player.effects.samples.is_empty()
 		and lab.player.effects.ribbon.mesh.get_surface_count() == 0,
 		"Defeat releases the sword pose and removes the lingering trail")
-	var respawn := lab.get_node_or_null("HUD/Defeat/Card/Content/Respawn") as Button
+	var respawn := lab.get_node_or_null("CombatHUD/Defeat/Card/Content/Respawn") as Button
 	check(respawn != null and respawn.is_visible_in_tree(), "Defeat shows a visible retry button")
 	var size: float = lab.camera.size
 	mouse(MOUSE_BUTTON_WHEEL_UP, Vector2(330, 220), true)
@@ -89,6 +90,7 @@ func run() -> void:
 	await ticks(4)
 	check(lab.player_health == 100 and not lab.player.is_dead and not lab.player.combo.active(),
 		"R respawns at full HP with a clean input state")
+	check(not weapon.is_visible_in_tree(), "Retry continues in the compact combat view")
 	if respawn != null:
 		check(not respawn.is_visible_in_tree(), "Retry prompt hides after R")
 		check(lab.player.drop_for_lab(5.0), "Airborne defeat fixture starts a five-metre drop")
@@ -108,6 +110,10 @@ func run() -> void:
 			"Clicking Retry respawns without starting an attack")
 		check(not lab.player.combo.active() and weapon.selected == 1,
 			"Retry leaves no queued attack and preserves the selected weapon")
+	key(KEY_F1, true)
+	key(KEY_F1, false)
+	await ticks(2)
+	check(weapon.is_visible_in_tree(), "The controls can be restored after retrying")
 	var popup := weapon.get_popup()
 	var weapon_point := weapon.get_global_rect().get_center()
 	mouse(MOUSE_BUTTON_LEFT, weapon_point, true)
@@ -128,3 +134,39 @@ func run() -> void:
 	lab.free()
 	print("MECHANIC_LAB_DEFEAT ", JSON.stringify({"checks": checks, "failures": failures}))
 	quit(0 if failures.is_empty() else 1)
+
+func check_combat_view(lab: Node3D, weapon: OptionButton) -> void:
+	var mode := lab.get_node_or_null("CombatHUD/ViewMode") as Button
+	var health := lab.get_node_or_null("CombatHUD/PlayerHealth") as Label
+	var settings := lab.get_node("HUD/ImpactFxButton") as Button
+	var panel := lab.get_node("HUD/ImpactFxPanel") as PanelContainer
+	check(mode != null and health != null, "Combat view has a toggle and a separate health readout")
+	if mode == null or health == null:
+		return
+	settings.button_pressed = true
+	check(panel.is_visible_in_tree(), "The effect panel is open before switching views")
+	key(KEY_F1, true)
+	var repeat := InputEventKey.new()
+	repeat.physical_keycode = KEY_F1
+	repeat.pressed = true
+	repeat.echo = true
+	root.push_input(repeat, true)
+	key(KEY_F1, false)
+	await ticks(2)
+	check(not weapon.is_visible_in_tree() and not panel.is_visible_in_tree()
+		and health.is_visible_in_tree() and mode.is_visible_in_tree(),
+		"F1 hides the controls while retaining combat status, and key repeat keeps that view")
+	var before: float = lab.camera.size
+	var hidden_slider := panel.get_node("Rows/Opacity/Slider") as HSlider
+	mouse(MOUSE_BUTTON_WHEEL_UP, hidden_slider.get_global_rect().get_center(), true)
+	await ticks(2)
+	check(lab.camera.size < before, "Hidden sliders leave scrolling available for gameplay zoom")
+	var point := mode.get_global_rect().get_center()
+	mouse(MOUSE_BUTTON_LEFT, point, true)
+	mouse(MOUSE_BUTTON_LEFT, point, false)
+	await ticks(2)
+	check(weapon.is_visible_in_tree() and panel.is_visible_in_tree() and settings.button_pressed
+		and weapon.selected == 1 and not lab.player.combo.active(), "Clicking restores the existing controls without attacking")
+	settings.button_pressed = false
+	key(KEY_F1, true)
+	key(KEY_F1, false)
