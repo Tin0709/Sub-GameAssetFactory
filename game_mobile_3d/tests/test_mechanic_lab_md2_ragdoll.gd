@@ -246,9 +246,37 @@ func run() -> void:
 	await check_fresh_spawn_handoff(lab, group, 1)
 	await check_spawn_dive_handoff(lab, group)
 	await check_moving_pose_history(lab, group)
+	await check_shared_pose_correction(lab, group)
 	print("MECHANIC_LAB_MD2_RAGDOLL ", JSON.stringify({"checks": checks, "failures": failures}))
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
+
+func check_shared_pose_correction(lab, group) -> void:
+	lab.reset_player()
+	lab.get_node("HUD/SpawnZombie").pressed.emit()
+	var zombie = group.get_child(0)
+	zombie.take_hit(100, Vector3.RIGHT)
+	await physics_frame
+	var bodies: Dictionary = zombie.ragdoll.bodies
+	var gate = bodies["Arm.L"].get("shared_pose_correction")
+	check(gate != null and bodies.values().all(func(body): return body.get("shared_pose_correction") == gate),
+		"All physical parts use the same pose correction gate")
+	if gate != null:
+		var calls := [0]
+		var original: Callable = gate.correct
+		gate.correct = func(): calls[0] += 1
+		for names in [["Arm.L", "Leg.R"], ["Leg.L", "Head"]]:
+			var before: int = calls[0]
+			# Simulate a different first reporter each tick as individual parts sleep.
+			for name in names:
+				var body := bodies[name] as PhysicalBone3D
+				body.call("_integrate_forces", PhysicsServer3D.body_get_direct_state(body.get_rid()))
+			check(calls[0] == before + 1,
+				"The first reporting part dispatches exactly one correction for the tick")
+			await physics_frame
+		gate.correct = original
+	zombie.free()
+
 
 func check_moving_pose_history(lab, group) -> void:
 	lab.reset_player()
