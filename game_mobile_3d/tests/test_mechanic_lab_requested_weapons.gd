@@ -2025,10 +2025,40 @@ func check_bow_movement(lab: Node3D, menu: OptionButton) -> void:
 	Input.action_release("move_backward")
 	check(player.global_position.distance_to(live_position) > 0.3 and bow.ammo == 14,
 		"Still-held live movement resumes after the shot")
+	await check_bow_redraw_after_recovery(lab)
 	lab.reset_player()
 	await ticks(12)
 	equip(menu, 0)
 	await ticks(3)
+
+
+func check_bow_redraw_after_recovery(lab: Node3D) -> void:
+	lab.reset_player()
+	await ticks(12)
+	var player = lab.player
+	var ammo: int = lab._bow.ammo
+	await tap_attack()
+	for frame in 48:
+		await physics_frame
+		if player._bow_recovery > 0.0 and player._bow_recovery <= 0.15:
+			break
+	check(player._bow_recovery > 0.10 and lab._bow.ammo == ammo - 1,
+		"The first bow shot is still in recovery when the next press arrives")
+	attack(true)
+	await ticks(4)
+	check(not player._bow_drawing and lab._bow.ammo == ammo - 1,
+		"Holding the next bow press keeps the release cooldown")
+	for frame in 12:
+		await physics_frame
+		if player._bow_drawing:
+			break
+	check(player._bow_drawing and player._bow_recovery == 0.0
+		and player._bow_held_seconds <= 1.0 / Engine.physics_ticks_per_second + 0.00001,
+		"The still-held press starts a fresh draw after recovery")
+	attack(false)
+	await ticks(12)
+	check(lab._bow.ammo == ammo - 2, "Releasing the new draw consumes exactly one more arrow")
+
 
 func check_weapon_idle(lab: Node3D, menu: OptionButton) -> void:
 	var idle_sources := [

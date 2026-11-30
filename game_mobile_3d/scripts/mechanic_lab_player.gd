@@ -275,18 +275,8 @@ func accepts_step_during_wall_contact() -> bool:
 
 func attack(value: bool) -> void:
 	if bow_equipped:
-		if value and not bow_busy() and not is_dead and bow_can_draw.is_valid() and bow_can_draw.call():
-			resume_gameplay()
-			_bow_drawing = true
-			_bow_aim_tick = -1
-			_bow_held_seconds = 0.0
-			_bow_charge_ready_time = INF
-			bow_release_pose_time = INF
-			_bow_draw_seconds = 0.0
-			_bow_action_time = Bow.DRAW_START
-			if novelty_jump != null:
-				novelty_jump.cancel()
-			bow_drawn.emit()
+		if value and not bow_busy():
+			_begin_bow_draw()
 		_bow_down = value
 		return
 	if crossbow_equipped:
@@ -299,6 +289,27 @@ func attack(value: bool) -> void:
 			novelty_jump.cancel()
 		return
 	super.attack(value)
+
+
+func _begin_bow_draw() -> void:
+	if is_dead or not bow_can_draw.is_valid() or not bow_can_draw.call():
+		return
+	resume_gameplay()
+	if active_clip == Bow.ACTION:
+		# Recovery and draw share one clip. Blend the restart from the visible pose.
+		_bow_grip_from = _bow_mount.transform
+		source_transition.begin(BOW_DRAW_BLEND_SECONDS)
+	_bow_drawing = true
+	_bow_aim_tick = -1
+	_bow_held_seconds = 0.0
+	_bow_charge_ready_time = INF
+	bow_release_pose_time = INF
+	_bow_draw_seconds = 0.0
+	_bow_action_time = Bow.DRAW_START
+	if novelty_jump != null:
+		novelty_jump.cancel()
+	bow_drawn.emit()
+
 
 func release_inputs() -> void:
 	_bow_down = false
@@ -437,13 +448,18 @@ func _animate(delta: float) -> void:
 	var release_bow := false
 	var target: Variant = null
 	if bow_equipped and review_clip.is_empty():
+		var draw_step := delta
 		if _bow_recovery > 0.0:
-			_bow_recovery = maxf(0.0, _bow_recovery - delta)
-			_bow_action_time = minf(Bow.RELEASE_END, _bow_action_time + delta)
+			var recovery_step := minf(delta, _bow_recovery)
+			_bow_recovery -= recovery_step
+			_bow_action_time = minf(Bow.RELEASE_END, _bow_action_time + recovery_step)
+			draw_step -= recovery_step
+			if _bow_recovery <= 0.0 and _bow_down:
+				_begin_bow_draw()
 		if _bow_drawing:
-			_bow_draw_seconds += delta
+			_bow_draw_seconds += draw_step
 			if _bow_down:
-				_bow_held_seconds += delta
+				_bow_held_seconds += draw_step
 				if _bow_charge_ready_time == INF and Bow.is_fully_drawn(_bow_held_seconds):
 					_bow_charge_ready_time = effects.clock + delta - maxf(0.0, _bow_held_seconds - Bow.CHARGE_TIME)
 			_bow_action_time = lerpf(Bow.DRAW_START, Bow.DRAW_HOLD, clampf(_bow_draw_seconds / Bow.CHARGE_TIME, 0.0, 1.0))
