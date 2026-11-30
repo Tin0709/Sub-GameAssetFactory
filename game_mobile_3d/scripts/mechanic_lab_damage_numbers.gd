@@ -221,13 +221,16 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 		var centre := Vector2(number.centre.dot(side), number.centre.dot(up))
 		var extent := _label_extent(number)
 		var view_range := Rect2() if number.splash else _direct_pop_view_range(number, camera, side, extent)
+		var fits_view := view_range.has_area()
 		var reach := Vector2(minf(extent.x * 2.0, 1.0), extent.y * 2.0)
 		var pop_travel := POP_TRAVEL if number.splash else DIRECT_POP_TRAVEL
 		var travel := Vector2(number.travel.dot(side), number.travel.dot(up)) * pop_travel
 		var best_blocked := true
 		var best := 0x7fffffff
 		for step: Vector2 in steps:
-			var offset := _constrain_pop_offset(step * reach, view_range)
+			var offset := step * reach
+			if fits_view:
+				offset = offset.clamp(view_range.position, view_range.end)
 			var point := centre + offset
 			var blocked := false
 			if not bar_cells.is_empty():
@@ -276,9 +279,6 @@ func _direct_pop_view_range(number: DamageNumber, camera: Camera3D, side: Vector
 	var min_offset := Vector2(viewport.position.x - low.x, high.y - viewport.end.y) / pixels_per_unit
 	var max_offset := Vector2(viewport.end.x - high.x, low.y - viewport.position.y) / pixels_per_unit
 	return Rect2(min_offset, max_offset - min_offset)
-
-static func _constrain_pop_offset(offset: Vector2, view_range: Rect2) -> Vector2:
-	return offset.clamp(view_range.position, view_range.end) if view_range.has_area() else offset
 
 func _project_pop_frames(side: Vector3, up: Vector3, direct_indices: PackedInt32Array) -> Array[Array]:
 	# Project the shared flight paths once. Apply each peer's latest lane
@@ -329,8 +329,11 @@ func _refine_direct_pop(number: DamageNumber, index: int, side: Vector3, up: Vec
 	var lanes := steps + EXTRA_DIRECT_LANES
 	if overflow:
 		_append_visible_outer_lanes(lanes, number, side, up, extent, reach)
+	var fits_view := view_range.has_area()
 	for step: Vector2 in lanes:
-		var offset := _constrain_pop_offset(step * reach, view_range)
+		var offset := step * reach
+		if fits_view:
+			offset = offset.clamp(view_range.position, view_range.end)
 		offsets.append(offset)
 		offset_bounds = offset_bounds.expand(offset)
 	var samples: Array[Rect2] = []
