@@ -702,7 +702,8 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 							var same_section: bool = hidden.section == edge.section and edge.section == tip.section
 							var opens_span: bool = hidden.tip_u == 0.0 and edge.tip_u > 0.0 and tip.tip_u > 0.0
 							var reentry_duration: float = tip.time - edge.time
-							if same_section and opens_span and reentry_duration > 0.000001 and reentry_duration < tick - 0.000001:
+							var within_tick := absf(tip.time - hidden.time - tick) < 0.000001
+							if same_section and opens_span and within_tick and reentry_duration > 0.000001:
 								saw_cover_edge = true
 								break
 					if blade_wall_material != null:
