@@ -17,6 +17,7 @@ const RENDER_SIZE := Vector2i(960, 540)
 const FIXTURE_HP := 10000
 const COMBO_SECONDS := 15.0
 const FRAME_RATES := {"app": 0, "30": 30, "60": 60}
+const ARENA_LAYOUTS := {"open": 0, "wall": 1, "corner": 2}
 const SPARK_BUDGETS := {
 	"full": MechanicLab.SparkBudget.FULL,
 	"balanced": MechanicLab.SparkBudget.BALANCED,
@@ -76,6 +77,7 @@ func run() -> void:
 	var cycles := 1
 	var frame_rate := "app"
 	var spark_budget := "full"
+	var arena_layout := "open"
 	for arg in args:
 		if arg.begins_with("--population="):
 			counts = [arg.trim_prefix("--population=").to_int()]
@@ -87,6 +89,8 @@ func run() -> void:
 			frame_rate = arg.trim_prefix("--render-fps=")
 		elif arg.begins_with("--spark-budget="):
 			spark_budget = arg.trim_prefix("--spark-budget=")
+		elif arg.begins_with("--arena="):
+			arena_layout = arg.trim_prefix("--arena=")
 		elif arg.begins_with("--frame-trace="):
 			frame_trace_path = arg.trim_prefix("--frame-trace=")
 	if counts[0] not in POPULATIONS or cycles < 1:
@@ -103,6 +107,10 @@ func run() -> void:
 		return
 	if not SPARK_BUDGETS.has(spark_budget):
 		printerr("Choose --spark-budget=full, balanced, low or off")
+		quit(2)
+		return
+	if not ARENA_LAYOUTS.has(arena_layout):
+		printerr("Choose --arena=open, wall or corner")
 		quit(2)
 		return
 	var audio_enabled := "--combat-audio" in args
@@ -125,6 +133,14 @@ func run() -> void:
 		quit(2)
 		return
 	audio = lab.get_node("CombatAudio")
+	var layout_id: int = ARENA_LAYOUTS[arena_layout]
+	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
+	arena.item_selected.emit(layout_id)
+	if lab.get_node("ArenaFixtures").get_child_count() != layout_id:
+		printerr("Could not apply requested benchmark arena ", arena_layout)
+		await release_lab(false)
+		quit(2)
+		return
 	numbers = lab.get_node_or_null("CombatEffects/ZombieDamageNumbers")
 	dust = lab.get_node_or_null("ZombieStepDust")
 	sparks = lab.get_node_or_null("ContactSparks/Streaks")
@@ -171,7 +187,7 @@ func run() -> void:
 		"renderer": RenderingServer.get_current_rendering_method(),
 		"adapter": RenderingServer.get_video_adapter_name(), "audio_driver": AudioServer.get_driver_name(),
 		"combat_audio": audio_enabled, "corpse_seconds": group.corpse_lifetime,
-		"combo_weapon": combo_weapon,
+		"combo_weapon": combo_weapon, "arena": arena_layout,
 		"spark_budget": spark_budget, "contact_sparks_visible": sparks != null and not hide_contact_sparks and spark_budget != "off",
 	}))
 	for pass_index in cycles:
