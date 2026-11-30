@@ -241,6 +241,15 @@ func check_crossbow_mesh_preparation(lab: Node3D) -> void:
 	var prepared: Dictionary = lab._prepared_crossbow_meshes.duplicate()
 	check(prepared.size() == 3 and not prepared.values().has(null) and lab._crossbow == null,
 		"Preparing the three meshes keeps the equipped weapon and live effects untouched")
+	var profile: Dictionary = CrossPollinator.combat_profile(lab._crossbow_mesh_source)
+	var shot_path: String = profile.additional_clips[0].path
+	var clips: Dictionary = actor.get("_prepared_crossbow_clips")
+	check(not clips.has(shot_path), "The shot import waits until the Crossbow meshes are ready")
+	lab._last_combat_preparation_frame_us = Time.get_ticks_usec()
+	check(lab._prepare_combat_resource(), "The next eligible idle update prepares the shared Crossbow action")
+	var action_scene: Node3D = clips.get(shot_path)
+	check(is_instance_valid(action_scene) and not action_scene.is_inside_tree(),
+		"Both shot entries share one prepared source scene before equip")
 	equip(lab.get_node("HUD/Weapon"), lab.Weapon.CROSS_POLLINATOR)
 	check(lab._crossbow != null and lab._crossbow.bolt_mesh == prepared.get(&"bolt")
 		and lab._crossbow_mount.mesh == prepared.get(&"carry")
@@ -248,6 +257,17 @@ func check_crossbow_mesh_preparation(lab: Node3D) -> void:
 		"Equipping the Crossbow uses all three prepared meshes")
 	check(lab._prepared_crossbow_meshes.is_empty() and lab._pending_crossbow_mesh_loads.is_empty(),
 		"Equipping consumes the prepared meshes and pending imports")
+	check(not is_instance_valid(action_scene) and clips.is_empty(),
+		"Equipping releases the shared source scene and gait cache")
+	var animation_player := actor.get("animation_player") as AnimationPlayer
+	if animation_player.has_animation_library(CrossPollinator.LIBRARY):
+		var library := animation_player.get_animation_library(CrossPollinator.LIBRARY)
+		var shot := library.get_animation(CrossPollinator.SHOT)
+		var recovery := library.get_animation(CrossPollinator.RECOVERY)
+		check(shot != null and recovery != null and shot != recovery and is_equal_approx(shot.length, recovery.length),
+			"Shot and recovery have their distinct retargeted animations after one shared import")
+	else:
+		check(false, "Equipping registers the shared Crossbow action")
 
 func run() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
