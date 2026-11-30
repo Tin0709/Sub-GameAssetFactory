@@ -1,0 +1,66 @@
+extends Node3D
+
+const STONE_SHADER := preload("res://materials/world_map_exterior_ground.gdshader")
+const WALLS: Array[AABB] = [
+	AABB(Vector3(-4.5, 0, -5.25), Vector3(9, 2.5, 0.75)),
+	AABB(Vector3(-4.5, 0, -4.5), Vector3(0.75, 2.5, 5)),
+]
+const WALL_NAMES := [&"RearWall", &"SideWall"]
+
+var _stone: ShaderMaterial
+
+func apply_layout(count: int, tiles: Texture2DArray, actor_layers: int) -> bool:
+	var current := get_child_count()
+	if count > current:
+		if tiles == null or not _has_room(current, count, actor_layers):
+			return false
+		if _stone == null:
+			_stone = ShaderMaterial.new()
+			_stone.shader = STONE_SHADER
+			_stone.set_shader_parameter(&"source_terrain_tiles", tiles)
+	for index in range(current - 1, count - 1, -1):
+		get_child(index).free()
+	for index in range(current, count):
+		_add_wall(index)
+	return true
+
+func active_bounds() -> Array[AABB]:
+	var bounds: Array[AABB] = []
+	for index in get_child_count():
+		bounds.append(WALLS[index])
+	return bounds
+
+func _has_room(first: int, count: int, actor_layers: int) -> bool:
+	var shape := BoxShape3D.new()
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = actor_layers
+	query.margin = 0.01
+	var space := get_world_3d().direct_space_state
+	for index in range(first, count):
+		var bounds := WALLS[index]
+		shape.size = bounds.size
+		query.transform = global_transform * Transform3D(Basis.IDENTITY, bounds.get_center())
+		if not space.intersect_shape(query, 1).is_empty():
+			return false
+	return true
+
+func _add_wall(index: int) -> void:
+	var bounds := WALLS[index]
+	var wall := StaticBody3D.new()
+	wall.name = WALL_NAMES[index]
+	wall.position = bounds.get_center()
+	wall.collision_mask = 0
+	var shape := BoxShape3D.new()
+	shape.size = bounds.size
+	var collision := CollisionShape3D.new()
+	collision.name = &"Collision"
+	collision.shape = shape
+	wall.add_child(collision)
+	var mesh := BoxMesh.new()
+	mesh.size = bounds.size
+	var visual := MeshInstance3D.new()
+	visual.mesh = mesh
+	visual.material_override = _stone
+	wall.add_child(visual)
+	add_child(wall)

@@ -1,7 +1,8 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/mechanic_lab.gd" id="lab"]
 [ext_resource type="Script" path="res://scripts/mechanic_lab_zombies.gd" id="zombies"]
+[ext_resource type="Script" path="res://scripts/mechanic_lab_arena_fixtures.gd" id="arena"]
 
 [sub_resource type="BoxMesh" id="ground_mesh"]
 size = Vector3(100, 1, 100)
@@ -38,6 +39,9 @@ mesh = SubResource("ground_mesh")
 
 [node name="Collision" type="CollisionShape3D" parent="Ground"]
 shape = SubResource("ground_collision")
+
+[node name="ArenaFixtures" type="Node3D" parent="."]
+script = ExtResource("arena")
 
 [node name="Actors" type="Node3D" parent="."]
 
@@ -174,6 +178,14 @@ offset_right = 182.0
 offset_bottom = 218.0
 focus_mode = 0
 tooltip_text = "Đổi bề mặt để thử bụi, mảnh văng và tiếng chạm đất của đòn bổ."
+
+[node name="ArenaLayout" type="OptionButton" parent="HUD"]
+offset_left = 18.0
+offset_top = 244.0
+offset_right = 200.0
+offset_bottom = 278.0
+focus_mode = 0
+tooltip_text = "Thử đường đuổi, hiệu ứng va chạm và ragdoll cạnh vách."
 
 [node name="CombatAudioToggle" type="CheckButton" parent="HUD"]
 offset_left = 158.0
