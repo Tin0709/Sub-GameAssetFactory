@@ -1181,16 +1181,9 @@ func check_living_projectile_anchor(lab: Node3D) -> void:
 
 
 func check_embedded_surface_batch(lab: Node3D) -> void:
-	var wall := StaticBody3D.new()
-	var collider := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(2.0, 2.0, 0.04)
-	collider.shape = box
-	wall.add_child(collider)
-	wall.position = Vector3(18.0, 1.5, 2.5)
-	lab.add_child(wall)
-	await ticks(2)
 	for projectile: Node3D in [lab._crossbow, lab._bow]:
+		var wall := add_spark_fixture_wall(lab, Vector3(18.0, 1.5, 2.5), Vector3(2.0, 2.0, 0.04))
+		await ticks(2)
 		projectile.reset()
 		var normals: Array[Vector3] = []
 		var on_impact := func(hit: Dictionary, _direction: Vector3, _serial: int):
@@ -1217,8 +1210,14 @@ func check_embedded_surface_batch(lab: Node3D) -> void:
 				var normal := Vector3(clipping.r, clipping.g, clipping.b)
 				check(normal.is_equal_approx(normals[i]), "Each embedded instance carries its own actual contact normal")
 		projectile.bolt_impact.disconnect(on_impact)
+		wall.free()
+		await ticks(2)
+		check(batch.visible_instance_count == 1 and projectile._embedded_arrows.size() == 1,
+			"Removing the wall retires its arrows from the shared batch")
+		if projectile._embedded_arrows.size() == 1:
+			check(Vector3(projectile._embedded_arrows[0].surface_normal).is_equal_approx(Vector3.UP),
+				"The arrow embedded in the floor survives removal of the wall")
 		projectile.reset()
-	wall.free()
 
 func check_bow_impact_charge_tint(lab: Node3D) -> void:
 	var bow = lab._bow
