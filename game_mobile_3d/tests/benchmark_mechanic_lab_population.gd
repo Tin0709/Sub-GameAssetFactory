@@ -1,6 +1,7 @@
 extends SceneTree
 ## Repeatable population benchmark for the existing MechanicLab scene.
 ## Run with --audio-driver Dummy and user args --population=100 --cycles=1 --combat-audio.
+## Add --arena=wall or --arena=corner to run the same workload against the Lab walls.
 ## Add --combo=prime-gauntlets or --combo=curved-greatsword for a held-E workload.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
