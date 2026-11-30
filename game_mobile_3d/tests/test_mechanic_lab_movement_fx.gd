@@ -116,10 +116,60 @@ func run() -> void:
 	await check_selected_floor_steps(lab)
 	await check_delayed_gauntlet_impact(lab, dust)
 	await check_ground_cue_weapon_switch(lab)
+	await check_stone_wall_ground_cues(lab)
 	print("MECHANIC_LAB_MOVEMENT_FX walk=", walking_peak, " wind=", running_wind, " landing=", landed_particles,
 		" contacts=", contacts.size(), " failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
+
+
+func check_stone_wall_ground_cues(lab: Node3D) -> void:
+	lab.reset_player()
+	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
+	arena.item_selected.emit(1)
+	var wall := lab.get_node_or_null("ArenaFixtures/RearWall") as StaticBody3D
+	check(wall != null, "The Lab can install its verified combat wall")
+	if wall == null:
+		return
+	var weapon := lab.get_node("HUD/Weapon") as OptionButton
+	weapon.item_selected.emit(lab.Weapon.PICKAXE)
+	var player := lab.get_node("Actors/Player") as CharacterBody3D
+	player._reset_map_actor_at(Vector3(-2.1, 2.51, -4.875), PI * 0.5)
+	player.reset_physics_interpolation()
+	for frame in 28:
+		await physics_frame
+	check(player.is_on_floor(), "The wall cap supports the Pickaxe landing")
+	lab.get_node("HUD/DropMedium").pressed.emit()
+	for frame in 4:
+		await physics_frame
+	var input := InputEventKey.new()
+	input.physical_keycode = KEY_E
+	input.pressed = true
+	root.push_input(input, true)
+	for frame in 4:
+		await physics_frame
+	input.pressed = false
+	root.push_input(input, true)
+	var ring := lab.get_node("CombatEffects/ToolGroundSlam") as MeshInstance3D
+	var material := ring.material_override as ShaderMaterial
+	var marks = lab._gauntlet_impact_marks
+	for frame in 110:
+		await physics_frame
+		if ring.visible and marks._marks.any(func(mark): return mark.visible):
+			break
+	check(ring.visible and absf(ring.global_position.y - 2.525) < 0.002
+		and material.get_shader_parameter("clip_count") == 2
+		and material.get_shader_parameter("tint") == lab.MovementDust.SURFACE_DUST.stone.lightened(0.36),
+		"The Pickaxe wave uses the real stone cap, its two sides and its tint")
+	check(marks._marks.any(func(mark): return mark.visible and absf(mark.global_position.y - 2.5) < 0.01),
+		"The Pickaxe crack is stamped on the wall rather than the grass below")
+	arena.item_selected.emit(0)
+	await process_frame
+	await process_frame
+	check(not ring.visible and not marks._marks.any(func(mark): return mark.visible),
+		"Removing the receiving wall clears its wave and crack")
+	lab.reset_player()
+
 
 func check_source_dust_batch(lab, dust) -> void:
 	if RenderingServer.get_current_rendering_method() != "mobile":
