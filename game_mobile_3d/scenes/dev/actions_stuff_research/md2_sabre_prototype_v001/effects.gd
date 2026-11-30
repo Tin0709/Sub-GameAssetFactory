@@ -26,6 +26,7 @@ var blade_trail_enabled := true
 var trail_end_fraction: Callable
 var interpolate_ground_trail_edges := false
 var smooth_ribbon_opacity := false
+var spark_duration_scale := 1.0
 var thrust_glint_half_height := 0.20
 var intensity:=.75
 var _mesh:=ImmediateMesh.new()
@@ -56,7 +57,9 @@ func _ready()->void:
 	spark_mesh.material=spark_material
 	var mm:=MultiMesh.new();mm.transform_format=MultiMesh.TRANSFORM_3D;mm.use_colors=true;mm.mesh=spark_mesh;mm.instance_count=PARTICLE_CAPACITY
 	sparks=MultiMeshInstance3D.new();sparks.name="BoundedArcSparks";sparks.multimesh=mm;sparks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(sparks)
-	for i in PARTICLE_CAPACITY:particles.append({"life":0.,"position":Vector3.ZERO,"velocity":Vector3.ZERO,"duration":.3,"born":-INF,"history":[]})
+	for i in PARTICLE_CAPACITY:
+		particles.append({"life": 0.0, "position": Vector3.ZERO, "velocity": Vector3.ZERO,
+			"duration": 0.3, "born": -INF, "expires_at": -INF, "history": []})
 	reset()
 
 func use_private_slash_material() -> void:
@@ -135,7 +138,7 @@ func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,e
 	for particle:Dictionary in particles:
 		if float(particle.life)>0.:
 			_advance_spark(particle, delta)
-		if particle.life>0. or clock-float(particle.born)<=float(particle.duration)+display_lag:
+		if particle.life > 0.0 or clock <= float(particle.expires_at) + display_lag:
 			var history:Array=particle.history
 			history.append({"time":clock,"position":particle.position,"life":particle.life})
 			while history.size()>2 and clock-float(history[1].time)>display_lag+1./120.:history.pop_front()
@@ -172,7 +175,7 @@ func _burst(point: Vector3, direction: Vector3, publish_sample := false, sample_
 	for index in particles.size():
 		var particle := particles[index]
 		if _undrawn_landing_sparks.has(index) or particle.life > 0.0 \
-				or clock < float(particle.born) + float(particle.duration) + 1.0 / maxf(1.0, Engine.physics_ticks_per_second):
+				or clock < float(particle.expires_at) + 1.0 / maxf(1.0, Engine.physics_ticks_per_second):
 			continue
 		var duration:=_rng.randf_range(.13,.3)
 		particle.position=point;particle.velocity=direction.normalized()*_rng.randf_range(.2,.8)+Vector3(_rng.randf_range(-.7,.7),_rng.randf_range(.1,.7),_rng.randf_range(-.7,.7))
@@ -181,6 +184,7 @@ func _burst(point: Vector3, direction: Vector3, publish_sample := false, sample_
 			particle.velocity = launch_basis * Vector3(particle.velocity)
 			_undrawn_landing_sparks[index] = particle.velocity
 		particle.duration=duration;particle.life=duration;particle.born=born;particle.history.clear();added+=1
+		particle.expires_at = born + duration
 		if publish_sample:
 			particle.history.append({"time":born,"position":point,"life":duration})
 		if age > 0.0:
@@ -198,9 +202,13 @@ func landing_contact(point: Vector3, sample_time: float, normal := Vector3.UP) -
 		_burst(point, Vector3.UP, true, sample_time, true, Basis(Quaternion(Vector3.UP, normal)))
 
 func _advance_spark(particle: Dictionary, delta: float) -> void:
-	particle.life = maxf(0.0, float(particle.life) - delta)
-	particle.velocity += SPARK_GRAVITY * delta
-	particle.position += particle.velocity * delta
+	var step := delta / spark_duration_scale
+	particle.life = maxf(0.0, float(particle.life) - step)
+	particle.velocity += SPARK_GRAVITY * step
+	particle.position += particle.velocity * step
+	# History is indexed in display seconds, even when the particles age
+	# at a different speed. Retain the last sample for interpolation.
+	particle.expires_at += delta - step * spark_duration_scale if particle.life <= 0.0 else delta - step
 
 func _present_landing_sparks(display_clock: float) -> void:
 	if _undrawn_landing_sparks.is_empty():
@@ -218,6 +226,7 @@ func _present_landing_sparks(display_clock: float) -> void:
 		# Match the wave and dust on a late first frame. Reuse the original
 		# launch, including its RNG sample, and resume from the visible pose.
 		particle.born = display_clock - step
+		particle.expires_at = particle.born + particle.duration
 		particle.position = particle.origin
 		particle.velocity = initial_velocity
 		particle.life = particle.duration
@@ -395,5 +404,9 @@ func reset()->void:
 	_undrawn_landing_sparks.clear()
 	_spark_empty_since = INF
 	clock = 0.0
-	for particle:Dictionary in particles:particle.life=0.;particle.born=-INF;particle.history.clear()
+	for particle: Dictionary in particles:
+		particle.life = 0.0
+		particle.born = -INF
+		particle.expires_at = -INF
+		particle.history.clear()
 	if sparks!=null:present()

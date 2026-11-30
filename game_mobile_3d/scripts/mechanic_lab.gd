@@ -2949,6 +2949,7 @@ func _apply_impact_fx_settings() -> void:
 	$HUD/ImpactFxPanel/Rows/Duration/Value.text = "Thời gian tia · %d%%" % roundi(duration)
 	if _ground_spark_material != null:
 		_ground_spark_material.set_shader_parameter(&"opacity_scale", opacity * 0.01)
+	player.effects.spark_duration_scale = duration * 0.01
 	if _contact_sparks != null:
 		_contact_sparks.set_opacity(opacity * 0.01)
 		_contact_sparks.duration_scale = duration * 0.01
