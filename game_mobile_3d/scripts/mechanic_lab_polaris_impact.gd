@@ -52,6 +52,8 @@ var _last_slot := -1
 var _draw_count := 0
 var _draw_pending := false
 var _interpolate_draw := false
+var _submitted_covers: Array[Dictionary] = []
+var _cover_payload_dirty := false
 var duration_scale := 1.0
 var spawn_count_scale := 1.0:
 	set(value):
@@ -263,7 +265,10 @@ func refresh_cover(sample_cover: Callable) -> void:
 		if not cover.has("query") or refreshed.has(cover.id):
 			continue
 		# Every particle from this impact shares the same cover record.
-		cover.axes = sample_cover.call(cover.query)
+		var axes: PackedVector4Array = sample_cover.call(cover.query)
+		if cover.axes != axes:
+			cover.axes = axes
+			_cover_payload_dirty = true
 		refreshed[cover.id] = true
 		_draw_pending = true
 
@@ -278,8 +283,7 @@ func present(shown_tick := -1.0) -> void:
 	var view := camera.global_basis if camera != null else Basis.IDENTITY
 	var inverse := global_transform.affine_inverse()
 	var cover_slots: Dictionary[int, int] = {}
-	var cover_emitters := PackedVector4Array()
-	var cover_axes := PackedVector4Array()
+	var covers: Array[Dictionary] = []
 	var next_step := get_physics_process_delta_time() / duration_scale
 	var visible_count := 0
 	for index in _draw_count:
@@ -346,24 +350,20 @@ func present(shown_tick := -1.0) -> void:
 				plane_data = Color(0.5 + 0.5 * slope.x, 0.5 + 0.5 * slope.y, clearance / span)
 		if not spark.cover.is_empty() and not spark.cover.axes.is_empty():
 			var id: int = spark.cover.id
-			if not cover_slots.has(id) and cover_emitters.size() < COVER_IMPACT_LIMIT:
-				cover_slots[id] = cover_emitters.size()
-				var emitter: Vector3 = spark.cover.point
-				var axes: PackedVector4Array = spark.cover.axes
-				cover_emitters.append(Vector4(emitter.x, emitter.y, emitter.z, axes.size() / 3.0))
-				cover_axes.append_array(axes)
-				cover_axes.resize(cover_emitters.size() * COVER_BOXES_PER_IMPACT * 3)
-			plane_data.a = float(cover_slots.get(id, NO_COVER_SLOT)) / NO_COVER_SLOT
+			var slot: int = cover_slots.get(id, NO_COVER_SLOT)
+			if slot == NO_COVER_SLOT and covers.size() < COVER_IMPACT_LIMIT:
+				slot = covers.size()
+				cover_slots[id] = slot
+				covers.append(spark.cover)
+			plane_data.a = float(slot) / NO_COVER_SLOT
 		multimesh.set_instance_transform(visible_count, inverse * Transform3D(sprite, point))
 		multimesh.set_instance_color(visible_count, plane_data)
 		multimesh.set_instance_custom_data(visible_count, color)
 		visible_count += 1
-	if not cover_emitters.is_empty():
-		cover_emitters.resize(COVER_IMPACT_LIMIT)
-		cover_axes.resize(COVER_IMPACT_LIMIT * COVER_BOXES_PER_IMPACT * 3)
-		var material := multimesh.mesh.material as ShaderMaterial
-		material.set_shader_parameter(&"cover_emitters", cover_emitters)
-		material.set_shader_parameter(&"cover_axes", cover_axes)
+	# The particles move every frame. Their cover payload only changes when
+	# the visible slot order changes or a refresh edits the shared axes.
+	if not covers.is_empty() and (_cover_payload_dirty or covers != _submitted_covers):
+		_upload_cover(covers)
 	multimesh.visible_instance_count = visible_count
 	if shown_tick >= 0.0 and _active_count == 0 and visible_count == 0:
 		_draw_count = 0
@@ -371,7 +371,26 @@ func present(shown_tick := -1.0) -> void:
 		_first_slot = CAPACITY
 		_last_slot = -1
 
+func _upload_cover(covers: Array[Dictionary]) -> void:
+	var emitters := PackedVector4Array()
+	var rows := PackedVector4Array()
+	for cover in covers:
+		var emitter: Vector3 = cover.point
+		var axes: PackedVector4Array = cover.axes
+		emitters.append(Vector4(emitter.x, emitter.y, emitter.z, axes.size() / 3.0))
+		rows.append_array(axes)
+		rows.resize(emitters.size() * COVER_BOXES_PER_IMPACT * 3)
+	emitters.resize(COVER_IMPACT_LIMIT)
+	rows.resize(COVER_IMPACT_LIMIT * COVER_BOXES_PER_IMPACT * 3)
+	var material := multimesh.mesh.material as ShaderMaterial
+	material.set_shader_parameter(&"cover_emitters", emitters)
+	material.set_shader_parameter(&"cover_axes", rows)
+	_submitted_covers = covers
+	_cover_payload_dirty = false
+
 func clear() -> void:
+	_submitted_covers.clear()
+	_cover_payload_dirty = false
 	for spark in _particles:
 		spark.age = spark.lifetime
 		spark.cover.clear()
