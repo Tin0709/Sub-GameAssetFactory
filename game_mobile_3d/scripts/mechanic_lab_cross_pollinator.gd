@@ -509,7 +509,9 @@ func _update_trails(shown_tick := -1.0) -> void:
 		var head := origin + direction * distance
 		var flight_mesh := trail.flight_mesh as MeshInstance3D
 		if flight_mesh != null:
-			head = flight_mesh.get_global_transform_interpolated().origin
+			# The terminal segment is already sampled by the presenter.
+			head = flight_mesh.global_position if flight_mesh.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF \
+				else flight_mesh.get_global_transform_interpolated().origin
 			distance = (head - origin).dot(direction)
 		var duration := minf(distance / speed, TRAIL_FADE_END_AGE - age)
 		if duration <= 0.00001:
