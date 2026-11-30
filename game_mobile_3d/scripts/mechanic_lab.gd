@@ -1387,6 +1387,9 @@ func _select_floor_surface(index: int) -> void:
 		_gauntlet_impact_marks.clear()
 	_foot_contact_tick = -1
 	_landing_contact_tick = -1
+	_prepare_surface_audio(surface)
+
+func _prepare_surface_audio(surface: String) -> void:
 	if _combat_audio != null:
 		_combat_audio.queue_landing_surface(WeaponSource.research_root(), surface)
 	if _movement_audio != null and not _movement_audio.groups.has(surface):
@@ -1421,6 +1424,10 @@ func _select_arena_layout(index: int) -> bool:
 			return false
 		$Zombies.set_lab_spawn_obstacles(fixtures.active_bounds())
 		_spark_wall_frame = -1
+		_foot_contact_tick = -1
+		_landing_contact_tick = -1
+		if index > 0:
+			_prepare_surface_audio("stone")
 	picker.select(index)
 	return true
 
@@ -1684,14 +1691,14 @@ func _player_foot_contact_at(sole: Vector3) -> Dictionary:
 	return _foot_contact
 
 func _floor_step_contact_at(sole: Vector3, actor: CharacterBody3D) -> Dictionary:
-	var ground := _floor_contact_at(sole)
+	var ground := _floor_contact_at(sole, true)
 	if not ground.is_empty() and actor != null:
 		# A snapped capsule can stay on a slope with no recorded floor slide.
 		# Probe when the sole ray lands at a different height from the capsule.
 		var verify_snap: bool = actor.is_on_floor() and absf(actor.global_position.y - ground.position.y) > actor.safe_margin * 2.0
 		var support := _actor_floor_support(actor, sole, verify_snap)
-		var supported_by_ground: bool = not support.is_empty() and support.body == $Ground
-		if not supported_by_ground and (verify_snap or not support.is_empty()):
+		var supported_by_receiver: bool = not support.is_empty() and support.body == ground.get("receiver", $Ground)
+		if not supported_by_receiver and (verify_snap or not support.is_empty()):
 			return {}
 	return ground
 
