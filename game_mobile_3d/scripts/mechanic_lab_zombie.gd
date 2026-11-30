@@ -128,6 +128,7 @@ const LAB_SIGHT_DELAY := 0.4
 const LAB_SIGHT_LOSS_DELAY := 2.0
 const LAB_CROWD_SIGHT_HZ := 15.0
 const LAB_LAST_SEEN_STOP_DISTANCE := 0.10
+const LAB_SIGHTING_PROBE_DISTANCE := 1.25
 const LAB_ROAM_RADIUS := 10.0
 const LAB_ROAM_DELAY := 1.0
 const LAB_WAYPOINT_ARRIVAL := 0.10
@@ -260,6 +261,9 @@ var _target_visible := false
 var _target_aggressive := false
 var _sight_state_seconds := 0.0
 var _last_seen_position := Vector3.ZERO
+var _last_seen_travel := Vector3.ZERO
+var _sighting_probe := Vector3.INF
+var _sighting_probe_attempted := false
 var _chase_detour := Vector3.INF
 var _chase_detour_next := Vector3.INF
 var _chase_detour_time := 0.0
@@ -597,7 +601,10 @@ func _physics_process(delta: float) -> void:
 		and animation.current_animation in WALK_STEP_NOTIFIES
 	var destination := _roam_destination
 	if _target_aggressive:
-		destination = _chase_detour if _chase_detour.is_finite() else _last_seen_position
+		if _sighting_probe.is_finite():
+			destination = _sighting_probe
+		else:
+			destination = _chase_detour if _chase_detour.is_finite() else _last_seen_position
 	_skipped_blocked_step = false
 	if crowd_walking and _blocked_walk and is_on_floor() and (_target_aggressive or _blocking_zombie_id != 0):
 		# Spread collision retries across zombies. Keep animation and pose history
@@ -870,12 +877,12 @@ func _update_target_sight(delta: float, sample_ai: bool) -> void:
 	var point := target.global_position
 	if global_position.distance_squared_to(point) > _sight_radius_squared:
 		_target_visible = false
+		_sighting_probe = Vector3.INF
+		_sighting_probe_attempted = true
 	elif sample_ai or _target_visible != _target_aggressive or _needs_windup_sight(point):
 		# Once a transition starts, a brief change in cover must interrupt its clock.
 		# Keep routine crowd checks staggered after the state stabilizes.
-		_target_visible = _clear_sight_to(point)
-		if _target_visible:
-			_last_seen_position = point
+		_sample_target_sight(point)
 	if _target_visible == _target_aggressive:
 		_sight_state_seconds = 0.0
 	else:
@@ -885,6 +892,16 @@ func _update_target_sight(delta: float, sample_ai: bool) -> void:
 			_target_aggressive = _target_visible
 			_sight_state_seconds = 0.0
 			_reset_roam()
+
+func _sample_target_sight(point: Vector3) -> void:
+	var was_visible := _target_visible
+	_target_visible = _clear_sight_to(point)
+	if _target_visible:
+		_last_seen_travel = point - _last_seen_position if was_visible else Vector3.ZERO
+		_last_seen_position = point
+		if not was_visible:
+			_sighting_probe = Vector3.INF
+			_sighting_probe_attempted = false
 
 func _needs_windup_sight(point: Vector3) -> bool:
 	if _living_state(animation.current_animation) != ATTACK or animation.current_animation_position >= _attack_focus_end:
@@ -901,6 +918,7 @@ func _reset_roam() -> void:
 	_roam_destination = Vector3.INF
 	_roam_wait = LAB_ROAM_DELAY
 	_roam_blocked_seconds = 0.0
+	_sighting_probe = Vector3.INF
 	_partial_detour_origin = Vector3.INF
 	_clear_chase_detour()
 
@@ -1243,6 +1261,26 @@ func _face_target(offset: Vector3, delta: float) -> void:
 				or basis != Basis.from_euler(next_rotation, rotation_order) * Basis.from_scale(scale):
 			rotation = next_rotation
 
+func _try_sighting_probe() -> void:
+	_sighting_probe_attempted = true
+	var heading := _last_seen_travel.slide(Vector3.UP)
+	var bounds := _corpse_floor.shape as BoxShape3D
+	if heading.is_zero_approx() or bounds == null or not _corpse_floor.global_basis.y.is_equal_approx(Vector3.UP):
+		return
+	# Inspect a short continuation of the visible movement. The remembered
+	# point and its expiry stay independent of the search destination.
+	var point := _last_seen_position + heading.normalized() * LAB_SIGHTING_PROBE_DISTANCE
+	var travel := (point - global_position).slide(Vector3.UP)
+	var budget := _chase_speed * (LAB_SIGHT_LOSS_DELAY - _sight_state_seconds)
+	var extent := bounds.size * 0.5 - Vector3.ONE * _live_capsule.radius
+	travel = _detour_floor_travel(global_position, travel.limit_length(budget), extent)
+	var space := get_world_3d().direct_space_state
+	_prepare_lab_path_sweep(true)
+	travel *= _lab_path_fraction(space, travel)
+	if travel.length_squared() > LAB_WAYPOINT_ARRIVAL ** 2 and _lab_path_end_clear(space, travel):
+		_clear_chase_detour()
+		_sighting_probe = global_position + travel
+
 func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool) -> Vector3:
 	var clip := _living_state(animation.current_animation)
 	if clip == SPAWN or clip == ATTACK or clip == STAGGER:
@@ -1260,6 +1298,17 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool) -> Vector3:
 	var distance := offset.length()
 	var stop_distance := _melee_approach if target_visible else LAB_LAST_SEEN_STOP_DISTANCE
 	var needs_approach := distance > stop_distance + MELEE_RANGE_TOLERANCE
+	if in_lab and not target_visible and is_on_floor() and not _corpse_floor.disabled:
+		if not needs_approach and sample_ai and not _sighting_probe_attempted:
+			_try_sighting_probe()
+		if _sighting_probe.is_finite():
+			_face_target(_last_seen_travel, delta)
+			var search := (_sighting_probe - global_position).slide(Vector3.UP)
+			if search.length_squared() <= LAB_WAYPOINT_ARRIVAL ** 2:
+				_play_loop(IDLE)
+				return Vector3.ZERO
+			_play_gait()
+			return _limit_lab_pursuit_to_floor((search / delta).limit_length(_chase_speed), delta)
 	var grounded_lab_approach := in_lab and needs_approach and is_on_floor() and not _corpse_floor.disabled
 	if grounded_lab_approach:
 		var detour := _chase_detour_velocity(offset, distance, stop_distance, delta, sample_ai)
@@ -1320,9 +1369,7 @@ func _confirm_windup_target(point: Vector3) -> bool:
 	offset.y = 0.0
 	if offset.length_squared() > (_melee_approach + MELEE_RANGE_TOLERANCE) ** 2 or not _is_in_melee_cone(offset):
 		return false
-	_target_visible = _clear_sight_to(point)
-	if _target_visible:
-		_last_seen_position = point
+	_sample_target_sight(point)
 	return _target_visible
 
 func _living_state(clip: StringName) -> StringName:

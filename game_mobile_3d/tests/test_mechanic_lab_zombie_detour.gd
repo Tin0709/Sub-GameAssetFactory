@@ -759,7 +759,74 @@ func check_last_sighting_at_two_faces(member_count: int) -> void:
 	await physics_frame
 
 
+func check_sighting_beyond_wall_edge(baby: bool, speed: float, start_x: float) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	lab.player_health = 10000
+	var layout := lab.get_node("HUD/ArenaLayout") as OptionButton
+	layout.select(2)
+	layout.item_selected.emit(2)
+	var gait := lab.get_node("HUD/ZombieGait") as OptionButton
+	gait.select(1)
+	gait.item_selected.emit(1)
+	lab.player.global_position = Vector3(5.32, 0.03, -3.30)
+	var group := spawn_detour_group(lab, 1, baby)
+	if group == null:
+		lab.free()
+		return
+	var chaser := group.get_child(0) as ZOMBIE
+	chaser.position = Vector3(start_x, 0.02, -3.01)
+	chaser.animation.play(ZOMBIE.IDLE, 0.0)
+	chaser.animation.advance(0.0)
+	for tick in 65:
+		await physics_frame
+		if chaser._target_aggressive:
+			break
+	var route := PackedVector3Array([Vector3(5.32, 0.03, -6.08), Vector3(0.20, 0.03, -6.08)])
+	var route_index := 0
+	var lost := -1
+	var regained := -1
+	var forgot := false
+	var remembered := Vector3.INF
+	var used_only_observed_position := true
+	var hit_in_cover := false
+	var hits: Array[int] = []
+	chaser.melee_hit.connect(func(damage: int): hits.append(damage))
+	for tick in 300:
+		if route_index < route.size():
+			lab.player.global_position = lab.player.global_position.move_toward(route[route_index], speed / 60.0)
+			if lab.player.global_position == route[route_index]:
+				route_index += 1
+		await physics_frame
+		if not chaser._target_visible:
+			if lost < 0:
+				lost = tick
+				remembered = chaser._last_seen_position
+			if regained < 0:
+				forgot = forgot or not chaser._target_aggressive
+				used_only_observed_position = used_only_observed_position and chaser._last_seen_position == remembered
+		elif lost >= 0 and regained < 0:
+			regained = tick
+		if not hits.is_empty():
+			hit_in_cover = not chaser._clear_sight_to(lab.player.global_position)
+			break
+	var expected := ZOMBIE.BABY_MELEE_DAMAGE if baby else ZOMBIE.MELEE_DAMAGE
+	if lost < 0 or regained < 0 or forgot or not used_only_observed_position or hit_in_cover or hits != [expected]:
+		failures.append("A zombie follows the last known direction around the wall within the sight-loss window")
+	print("LAB_LAST_SIGHT_EDGE baby=", baby, " lost=", lost, " regained=", regained,
+		" forgot=", forgot, " remembered=", used_only_observed_position, " hidden_hit=", hit_in_cover, " hits=", hits)
+	lab.free()
+	await physics_frame
+
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--last-sighting-edge"):
+		await check_sighting_beyond_wall_edge(false, 5.8, 0.0)
+		await check_sighting_beyond_wall_edge(true, 7.5, -2.8)
+		print("LAB_LAST_SIGHT_EDGE failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--live-route-replan"):
 		await check_live_route_replan()
 		print("LAB_LIVE_ROUTE_REPLAN failures=", failures)
