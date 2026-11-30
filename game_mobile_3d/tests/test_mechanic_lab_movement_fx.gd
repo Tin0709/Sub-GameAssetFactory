@@ -388,6 +388,10 @@ func check_gauntlet_joined_cap(lab: Node3D) -> void:
 	await process_frame
 	await process_frame
 	check(not mark.visible, "Removing the receiving cap clears its Gauntlets crack")
+	if mark is Decal:
+		marks.clear()
+		check(marks.stamp(Vector3.ZERO, lab._floor_surface) and mark.cull_mask == marks.TERRAIN_LAYER,
+			"Reusing the same decal on the floor replaces its cap mask")
 	lab.reset_player()
 
 func check_source_dust_batch(lab, dust) -> void:

@@ -75,6 +75,7 @@ func _create_mark(texture: ImageTexture) -> Node3D:
 		return flat_mark
 	var decal := Decal.new()
 	decal.texture_albedo = texture
+	decal.cull_mask = TERRAIN_LAYER
 	decal.size = PROJECTION_SIZE
 	decal.normal_fade = 0.8
 	decal.upper_fade = 0.0
