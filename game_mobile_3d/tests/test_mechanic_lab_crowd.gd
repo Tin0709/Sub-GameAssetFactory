@@ -928,6 +928,14 @@ func check_crowd_counts(group: Node) -> void:
 		return
 	var button := lab.get_node("HUD/SpawnCrowd") as Button
 	var status := lab.get_node("HUD/SpawnStatus") as Label
+	var floor := lab.get_node("HUD/FloorSurface") as OptionButton
+	var effects := lab.get_node("HUD/ImpactFxButton") as Button
+	status.text = "Không tải được dữ liệu Prime Enchanter's Gauntlets đã xác minh trong MD2 Research."
+	await process_frame
+	if status.get_global_rect().intersects(floor.get_global_rect()) \
+			or status.get_global_rect().intersects(effects.get_global_rect()) \
+			or status.get_visible_line_count() != status.get_line_count():
+		failures.append("Long Lab notices stay readable between the floor and impact controls")
 	var counts := [1, 10, 25, 50, 100, 150, 200]
 	for count: int in counts:
 		var index := picker.get_item_index(count)
@@ -942,6 +950,9 @@ func check_crowd_counts(group: Node) -> void:
 			failures.append("The spawn button names the selected batch size")
 		var request_started := Time.get_ticks_usec()
 		button.pressed.emit()
+		if not status.text.begins_with("Đang tạo zombie") \
+				or status.get_global_rect().intersects(floor.get_global_rect()):
+			failures.append("The spawn progress stays visible beside the floor selector")
 		if group.get_child_count() != 0 or not picker.disabled or not button.disabled:
 			failures.append("The requested batch locks the controls and spawns on later frames")
 		var largest_batch := 0
