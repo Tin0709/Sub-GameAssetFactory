@@ -123,7 +123,7 @@ func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,e
 			_ribbon_opacity_scale = style.get("opacity_scale", 1.0)
 			_ribbon_tint = style.get("tint", RIBBON_TINT)
 			_ribbon_edge_tint = _ribbon_tint.lerp(Color.WHITE, 0.74) if style.has("tint") else RIBBON_EDGE_TINT
-			_set_spin_ribbon_heads(style.get("sabre_spin_head", false), style.get("tool_spin_head", false))
+			_set_ribbon_style(style)
 			_thrust_glint_started = clock - clampf(edge_age, 0.0, delta) if style.get("thrust_glint", false) else INF
 			_sample_trail_edge(delta, edge_age, base, tip)
 		var point := _trail_sample(base, tip, clock)
@@ -409,14 +409,15 @@ func _add_thrust_glint(point: Dictionary, opacity: float) -> void:
 		var height := (across * 2.0 - 1.0) * thrust_glint_half_height
 		_mesh.surface_add_vertex(start.lerp(end, along) + Vector3.UP * height)
 
-func _set_spin_ribbon_heads(sabre_head: bool, tool_head: bool) -> void:
+func _set_ribbon_style(style: Dictionary) -> void:
 	var material := ribbon.material_override as ShaderMaterial if ribbon != null else null
 	if material != null:
-		material.set_shader_parameter(&"sabre_spin_head", sabre_head)
-		material.set_shader_parameter(&"tool_spin_head", tool_head)
+		material.set_shader_parameter(&"sabre_spin_head", style.get("sabre_spin_head", false))
+		material.set_shader_parameter(&"tool_spin_head", style.get("tool_spin_head", false))
+		material.set_shader_parameter(&"sword_amber_tail", style.get("sword_amber_tail", false))
 
 func clear_blade_trail() -> void:
-	_set_spin_ribbon_heads(false, false)
+	_set_ribbon_style({})
 	samples.clear()
 	_was_active = false
 	_ribbon_section = 0

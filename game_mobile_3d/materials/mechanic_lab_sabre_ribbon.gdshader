@@ -8,6 +8,7 @@ uniform sampler2D source_stab : filter_linear, repeat_disable;
 uniform bool use_source_slash = false;
 uniform bool use_source_stab = false;
 uniform bool sword_ribbon_head = false;
+uniform bool sword_amber_tail = false;
 uniform bool sabre_spin_head = false;
 uniform bool tool_spin_head = false;
 uniform float opacity_scale = 1.0;
@@ -76,8 +77,17 @@ void fragment() {
 			float fresh = 1.0 - smoothstep(0.025, 0.26, UV.y);
 			float blade_edge = smoothstep(0.32, 0.76, UV.x);
 			float head = fresh * blade_edge * smoothstep(0.02, 0.54, edge);
-			ALBEDO += vec3(1.0, 0.78, 0.34) * head * 2.4;
-			ALPHA = min(ALPHA * (1.0 + head * 1.3), 0.95);
+			if (sword_amber_tail) {
+				// Warm the sweep behind the moving edge, then fade its terminal tail.
+				float amber = (1.0 - fresh) * (1.0 - smoothstep(0.52, 0.88, UV.y));
+				float tail = 1.0 - smoothstep(0.56, 0.96, UV.y);
+				ALBEDO += vec3(1.0, 0.78, 0.34) * head * 1.85
+						+ vec3(1.0, 0.46, 0.05) * amber * smoothstep(0.04, 0.46, edge) * 1.6;
+				ALPHA = min(ALPHA * (1.0 + head * 1.15) * tail, 0.95);
+			} else {
+				ALBEDO += vec3(1.0, 0.78, 0.34) * head * 2.4;
+				ALPHA = min(ALPHA * (1.0 + head * 1.3), 0.95);
+			}
 		}
 	}
 	ALPHA *= opacity_scale;

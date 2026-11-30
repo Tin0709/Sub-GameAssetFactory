@@ -10,6 +10,7 @@ const STAB_MASK := "extracted/2026-10-25 19-26-25/Game/Spicewood/FX/Combat/Mater
 const STAB_MASK_HASH := "365eea41fff95371e6c091e4d452cbd7d6af7770aab19844e2e60b5412260140"
 const BLADE_BASE := Vector3(0.0, -0.3094, 0.0)
 const BLADE_TIP := Vector3(0.0, -1.104854, 0.0)
+const SWING_RIBBON_LIFETIME := 0.11
 const MEDIA_MANIFEST := "reports/prototype_sabre/private_sword_media_manifest.json"
 const AUDIO_ALIASES := {
 	"Attack1": "SwordAttack1", "Attack2": "SwordAttack2", "Attack3": "SwordAttack3",
@@ -50,8 +51,13 @@ static func combat_profile(sabre: Dictionary, clips: Dictionary) -> Dictionary:
 	var result := sabre.duplicate(true)
 	# The first two clips are shared by both weapon montages. The Sword's
 	# thrust reaches its furthest visible extension at source frame 12.
-	result.windows[0].rate = 1.0
-	result.windows[1].rate = 1.0
+	for index in 2:
+		var window: Dictionary = result.windows[index]
+		window.rate = 1.0
+		var style: Dictionary = window.get("trail_style", {})
+		style["sword_amber_tail"] = true
+		style["lifetime"] = SWING_RIBBON_LIFETIME
+		window.trail_style = style
 	result.windows[2] = {
 		"rate": 1.4, "resume": 13.0 / 30.0, "chain": 19.0 / 30.0,
 		"melee": 12.0 / 30.0, "trail_window": [11.0 / 30.0, 15.0 / 30.0],
