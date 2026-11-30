@@ -1431,6 +1431,9 @@ func _select_arena_layout(index: int) -> bool:
 			_sample_contact_shadows(_impact_light.global_position)
 		if _blade_wall_material != null or player.gauntlets_equipped:
 			_sample_weapon_wall_boxes()
+		for ranged in [_crossbow, _bow]:
+			if ranged != null:
+				ranged.refresh_impact_cover()
 		_foot_contact_tick = -1
 		_landing_contact_tick = -1
 		if index > 0:

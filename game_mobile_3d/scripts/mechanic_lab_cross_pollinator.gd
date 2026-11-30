@@ -406,8 +406,24 @@ func set_impact_spark_quality(opacity: float, duration: float, scale: float) -> 
 
 func _spawn_impact_sparks(hit: Dictionary, direction: Vector3, age: float, charged: bool) -> void:
 	if impact_sparks != null and impact_sparks.spawn_count_scale > 0.0:
-		var cover: PackedVector4Array = spark_cover.call(hit) if spark_cover.is_valid() else PackedVector4Array()
-		impact_sparks.burst(hit.position, direction, hit.normal, age, _is_terrain_hit(hit), charged, cover)
+		var cover_query := _spark_cover_query(hit)
+		var cover: PackedVector4Array = spark_cover.call(cover_query) if not cover_query.is_empty() else PackedVector4Array()
+		impact_sparks.burst(hit.position, direction, hit.normal, age, _is_terrain_hit(hit), charged, cover,
+			false, -1.0, cover_query)
+
+func _spark_cover_query(hit: Dictionary) -> Dictionary:
+	if not spark_cover.is_valid():
+		return {}
+	# Keep just the information needed to query cover after the receiver disappears.
+	return {"position": hit.position, "rid": hit.get("rid", RID()), "shape": hit.get("shape", -1)}
+
+func refresh_impact_cover() -> void:
+	if impact_sparks == null or not spark_cover.is_valid():
+		return
+	for impact in _pending_impacts:
+		if impact.has("cover_query"):
+			impact.cover = spark_cover.call(impact.cover_query)
+	impact_sparks.refresh_cover(spark_cover)
 
 func _queue_impact(hit: Dictionary, direction: Vector3, charged: bool, terrain: bool, tick: float,
 		remainder: float) -> Dictionary:
@@ -415,7 +431,10 @@ func _queue_impact(hit: Dictionary, direction: Vector3, charged: bool, terrain: 
 		"remainder": remainder}
 	if not hit.is_empty():
 		if impact_sparks != null and impact_sparks.spawn_count_scale > 0.0:
-			impact.cover = spark_cover.call(hit) if spark_cover.is_valid() else PackedVector4Array()
+			var cover_query := _spark_cover_query(hit)
+			impact.cover = spark_cover.call(cover_query) if not cover_query.is_empty() else PackedVector4Array()
+			if not cover_query.is_empty():
+				impact.cover_query = cover_query
 		hit.presentation_pending = true
 	_pending_impacts.append(impact)
 	return impact
@@ -455,7 +474,7 @@ func _present_impacts(display_time: float, shown_tick: float) -> void:
 		if not hit.is_empty():
 			if impact_sparks != null and impact.has("cover"):
 				impact_sparks.burst(hit.position, impact.direction, hit.normal, age, impact.terrain, impact.charged,
-					impact.cover, true, shown_tick)
+					impact.cover, true, shown_tick, impact.get("cover_query", {}))
 			if not impact.terrain:
 				target_impact_presented.emit(hit, impact.direction, impact.serial)
 			impact_presented.emit(hit)

@@ -111,7 +111,7 @@ func set_opacity(opacity: float) -> void:
 
 func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: float,
 		on_terrain := false, charged := false, cover_boxes := PackedVector4Array(), presenting := false,
-		shown_tick := -1.0) -> void:
+		shown_tick := -1.0, cover_query: Dictionary = {}) -> void:
 	if spawn_count_scale <= 0.0:
 		return
 	# The engine-side impact rotation is approximated from the surface normal.
@@ -121,9 +121,11 @@ func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: floa
 	var spread_axis := Basis.looking_at(axis, up, true).y
 	var outside := point + axis * SURFACE_GAP
 	var cover := {}
-	if not cover_boxes.is_empty():
+	if not cover_boxes.is_empty() or not cover_query.is_empty():
 		_impact_id += 1
 		cover = {"id": _impact_id, "point": outside, "axes": cover_boxes}
+		if not cover_query.is_empty():
+			cover.query = cover_query
 	var surface := Plane()
 	if on_terrain:
 		surface = Plane(axis, axis.dot(outside))
@@ -249,6 +251,17 @@ func advance(delta: float, defer_timed_draw := false) -> bool:
 		present()
 	return _active_count > 0
 
+func refresh_cover(sample_cover: Callable) -> void:
+	var refreshed: Dictionary[int, bool] = {}
+	for index in range(_first_slot, _last_slot + 1):
+		var cover := _particles[index].cover
+		if not cover.has("query") or refreshed.has(cover.id):
+			continue
+		# Every particle from this impact shares the same cover record.
+		cover.axes = sample_cover.call(cover.query)
+		refreshed[cover.id] = true
+		_draw_pending = true
+
 func present(shown_tick := -1.0) -> void:
 	if not _draw_pending and not (_interpolate_draw and shown_tick >= 0.0):
 		return
@@ -326,7 +339,7 @@ func present(shown_tick := -1.0) -> void:
 				# Keep the Niagara palette in INSTANCE_CUSTOM.
 				slope /= span
 				plane_data = Color(0.5 + 0.5 * slope.x, 0.5 + 0.5 * slope.y, clearance / span)
-		if not spark.cover.is_empty():
+		if not spark.cover.is_empty() and not spark.cover.axes.is_empty():
 			var id: int = spark.cover.id
 			if not cover_slots.has(id) and cover_emitters.size() < COVER_IMPACT_LIMIT:
 				cover_slots[id] = cover_emitters.size()
