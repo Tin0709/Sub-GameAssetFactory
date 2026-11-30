@@ -2270,9 +2270,56 @@ func _tool_ground_contact(offset: Vector2, forward: Vector3, origin: Vector3, su
 	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 		return {}
 	var contact := _floor_contact_at(origin + path, receiver != null)
-	if contact.is_empty() or contact.get("receiver") != receiver or absf(normal.dot(Vector3(contact.position) - origin)) > 0.06:
+	if contact.is_empty() or absf(normal.dot(Vector3(contact.position) - origin)) > 0.06:
+		return {}
+	var destination := contact.get("receiver") as StaticBody3D
+	if destination != receiver and not _ground_cue_crosses_stone_seam(receiver, destination, origin, contact.position):
 		return {}
 	return contact
+
+func _ground_cue_crosses_stone_seam(receiver: StaticBody3D, destination: StaticBody3D, origin: Vector3,
+		point: Vector3) -> bool:
+	if receiver == null or destination == null or receiver.get_parent() != $ArenaFixtures \
+			or destination.get_parent() != $ArenaFixtures:
+		return false
+	var floor := receiver.get_node_or_null("Collision") as CollisionShape3D
+	var neighbor := destination.get_node_or_null("Collision") as CollisionShape3D
+	var seam := _stone_cap_seam(floor, neighbor)
+	if seam.is_empty():
+		return false
+	var from := floor.to_local(origin)
+	var to := floor.to_local(point)
+	var axis: int = seam.axis
+	var delta := to[axis] - from[axis]
+	if absf(delta) <= GROUND_SLAM_SEAM_EPSILON:
+		return false
+	var fraction := (float(seam.edge) - from[axis]) / delta
+	var along := lerpf(from[2 - axis], to[2 - axis], fraction)
+	return fraction >= 0.0 and fraction <= 1.0 and along >= seam.min_along and along <= seam.max_along
+
+static func _stone_cap_seam(floor: CollisionShape3D, neighbor: CollisionShape3D) -> Dictionary:
+	if floor == null or neighbor == null or floor.disabled or neighbor.disabled:
+		return {}
+	var first := floor.shape as BoxShape3D
+	var second := neighbor.shape as BoxShape3D
+	if first == null or second == null:
+		return {}
+	var pose := floor.global_transform.affine_inverse() * neighbor.global_transform
+	var a := first.size * 0.5
+	var b := second.size * 0.5
+	if not pose.basis.is_equal_approx(Basis.IDENTITY) \
+			or absf(a.y - (pose.origin.y + b.y)) > GROUND_SLAM_SEAM_EPSILON:
+		return {}
+	for axis: int in [0, 2]:
+		if absf(absf(pose.origin[axis]) - (a[axis] + b[axis])) > GROUND_SLAM_SEAM_EPSILON:
+			continue
+		var along := 2 - axis
+		var low := maxf(-a[along], pose.origin[along] - b[along])
+		var high := minf(a[along], pose.origin[along] + b[along])
+		if high - low > GROUND_SLAM_SEAM_EPSILON:
+			return {"axis": axis, "edge": signf(pose.origin[axis]) * a[axis],
+				"min_along": low, "max_along": high}
+	return {}
 
 func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, normal := Vector3.UP,
 		receiver: StaticBody3D = null) -> void:
@@ -2309,8 +2356,12 @@ func _sample_tool_slam_cover(point: Vector3, wave: Transform3D, floor: Collision
 	var planes := PackedVector3Array()
 	var box_axes := PackedVector4Array()
 	var blocker_axes := PackedVector4Array()
-	if not _clip_slam_to_stage(point, wave.basis, planes, floor) or not _clip_slam_at_walls(wave, planes, box_axes, blocker_axes):
+	if not _clip_slam_to_stage(point, wave.basis, planes, floor):
 		return false
+	var support_plane_count := planes.size()
+	if not _clip_slam_at_walls(wave, planes, box_axes, blocker_axes):
+		return false
+	_set_neighbor_cap_clip(point, wave.basis, floor, support_plane_count)
 	# The shader reads the cylinders first, then boxes in the same array.
 	_tool_slam_material.set_shader_parameter(&"cylinder_count", blocker_axes.size() / 3)
 	blocker_axes.append_array(box_axes)
@@ -2323,6 +2374,42 @@ func _sample_tool_slam_cover(point: Vector3, wave: Transform3D, floor: Collision
 		planes.resize(GROUND_SLAM_MAX_CLIPS)
 		_tool_slam_material.set_shader_parameter(&"clip_planes", planes)
 	return true
+
+func _set_neighbor_cap_clip(point: Vector3, basis: Basis, floor: CollisionShape3D, support_plane_count: int) -> void:
+	var receiver := floor.get_parent()
+	if support_plane_count > 0 and receiver.get_parent() == $ArenaFixtures:
+		for body in $ArenaFixtures.get_children():
+			if body == receiver:
+				continue
+			var neighbor := body.get_node_or_null("Collision") as CollisionShape3D
+			var seam := _stone_cap_seam(floor, neighbor)
+			if seam.is_empty():
+				continue
+			var half_size: Vector3 = neighbor.shape.size * 0.5
+			var local := neighbor.to_local(point)
+			if Vector2(local.x, local.z).distance_squared_to(Vector2(
+					clampf(local.x, -half_size.x, half_size.x), clampf(local.z, -half_size.z, half_size.z))) \
+					>= GROUND_SLAM_RADIUS * GROUND_SLAM_RADIUS:
+				continue
+			var neighbor_planes := PackedVector3Array()
+			if not _clip_slam_to_stage(point, basis, neighbor_planes, neighbor) or neighbor_planes.is_empty():
+				continue
+			# Convert the shared edge and its finite span into the wave's coordinates.
+			var from_world := floor.global_transform.affine_inverse()
+			var center := from_world * point
+			var transform := from_world.basis * basis
+			var edge_axis: int = seam.axis
+			var span_axis := 2 - edge_axis
+			_tool_slam_material.set_shader_parameter(&"support_plane_count", support_plane_count)
+			_tool_slam_material.set_shader_parameter(&"neighbor_edge", Vector3(
+				transform.x[edge_axis], transform.z[edge_axis], center[edge_axis] - float(seam.edge)))
+			_tool_slam_material.set_shader_parameter(&"neighbor_span", Vector4(transform.x[span_axis],
+				transform.z[span_axis], float(seam.min_along) - center[span_axis], float(seam.max_along) - center[span_axis]))
+			_tool_slam_material.set_shader_parameter(&"neighbor_plane_count", neighbor_planes.size())
+			neighbor_planes.resize(4)
+			_tool_slam_material.set_shader_parameter(&"neighbor_planes", neighbor_planes)
+			return
+	_tool_slam_material.set_shader_parameter(&"neighbor_plane_count", 0)
 
 func _clip_slam_to_stage(point: Vector3, basis: Basis, planes: PackedVector3Array, floor: CollisionShape3D) -> bool:
 	var box := floor.shape as BoxShape3D

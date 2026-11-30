@@ -8,6 +8,11 @@ uniform float progress = 0.0;
 uniform float opacity_scale = 1.0;
 uniform int clip_count = 0;
 uniform vec3 clip_planes[8];
+uniform int support_plane_count = 0;
+uniform int neighbor_plane_count = 0;
+uniform vec3 neighbor_planes[4];
+uniform vec3 neighbor_edge;
+uniform vec4 neighbor_span;
 uniform int cylinder_count = 0;
 uniform int blocker_count = 0;
 uniform vec4 blocker_axes[24];
@@ -40,8 +45,29 @@ bool cylinder_occludes(vec3 point, vec4 x, vec4 y, vec4 z) {
 }
 
 void fragment() {
+	bool outside_support = false;
 	for (int i = 0; i < clip_count; i++) {
 		if (dot(floor_position, clip_planes[i].xy) + clip_planes[i].z < 0.0) {
+			if (neighbor_plane_count == 0 || i >= support_plane_count) {
+				discard;
+			}
+			outside_support = true;
+		}
+	}
+	if (outside_support) {
+		for (int i = 0; i < neighbor_plane_count; i++) {
+			if (dot(floor_position, neighbor_planes[i].xy) + neighbor_planes[i].z < 0.0) {
+				discard;
+			}
+		}
+		// Extend onto the next cap only when this ray crosses their shared edge.
+		float across = dot(floor_position, neighbor_edge.xy);
+		if (abs(across) <= 0.00001) {
+			discard;
+		}
+		float crossing = -neighbor_edge.z / across;
+		float along = dot(floor_position, neighbor_span.xy) * crossing;
+		if (crossing < 0.0 || crossing > 1.0 || along < neighbor_span.z || along > neighbor_span.w) {
 			discard;
 		}
 	}
