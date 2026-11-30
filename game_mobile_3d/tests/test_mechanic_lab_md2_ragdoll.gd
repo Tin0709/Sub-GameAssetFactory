@@ -268,6 +268,7 @@ func check_shared_pose_correction(lab, group) -> void:
 		for names in [["Arm.L", "Leg.R"], ["Leg.L", "Head"]]:
 			var before: int = calls[0]
 			# Simulate a different first reporter each tick as individual parts sleep.
+			gate.frame = -1
 			for name in names:
 				var body := bodies[name] as PhysicalBone3D
 				body.call("_integrate_forces", PhysicsServer3D.body_get_direct_state(body.get_rid()))
