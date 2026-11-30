@@ -203,12 +203,13 @@ func landing_contact(point: Vector3, sample_time: float, normal := Vector3.UP) -
 
 func _advance_spark(particle: Dictionary, delta: float) -> void:
 	var step := delta / spark_duration_scale
-	particle.life = maxf(0.0, float(particle.life) - step)
+	var life: float = particle.life
+	particle.life = maxf(0.0, life - step)
 	particle.velocity += SPARK_GRAVITY * step
 	particle.position += particle.velocity * step
 	# History is indexed in display seconds, even when the particles age
 	# at a different speed. Retain the last sample for interpolation.
-	particle.expires_at += delta - step * spark_duration_scale if particle.life <= 0.0 else delta - step
+	particle.expires_at += minf(life, step) * (spark_duration_scale - 1.0)
 
 func _present_landing_sparks(display_clock: float) -> void:
 	if _undrawn_landing_sparks.is_empty():
