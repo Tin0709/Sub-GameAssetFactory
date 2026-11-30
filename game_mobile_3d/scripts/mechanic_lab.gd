@@ -1424,6 +1424,13 @@ func _select_arena_layout(index: int) -> bool:
 			return false
 		$Zombies.set_lab_spawn_obstacles(fixtures.active_bounds())
 		_spark_wall_frame = -1
+		# The layout can change between hits, while their visible effects live on.
+		if _contact_sparks != null and _contact_sparks.is_processing():
+			_sample_spark_walls()
+		if _light_pending or _impact_light.visible:
+			_sample_contact_shadows(_impact_light.global_position)
+		if _blade_wall_material != null or player.gauntlets_equipped:
+			_sample_weapon_wall_boxes()
 		_foot_contact_tick = -1
 		_landing_contact_tick = -1
 		if index > 0:
