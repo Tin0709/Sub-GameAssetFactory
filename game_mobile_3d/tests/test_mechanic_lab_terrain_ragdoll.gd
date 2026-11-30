@@ -902,7 +902,103 @@ func check_free_arm_at_compound_wall() -> void:
 	lab.free()
 
 
+func choose_arena(picker: OptionButton, index: int) -> void:
+	picker.select(index)
+	picker.item_selected.emit(index)
+
+func arena_ray(lab: Node3D, from: Vector3, to: Vector3) -> Dictionary:
+	return lab.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
+
+func check_arena_layout(lab: Node3D, selector: OptionButton) -> void:
+	check(not selector.disabled and selector.item_count == 3 and selector.selected == 0, "Empty arena is default")
+	var fixtures := lab.get_node("ArenaFixtures") as Node3D
+	var group := lab.get_node("Zombies")
+	var floor := lab.get_node("Ground/Collision") as CollisionShape3D
+	var player := lab.get_node("Actors/Player") as CharacterBody3D
+	await ticks(2)
+	check(fixtures.get_child_count() == 0 and group.has_only_lab_floor(floor), "Default arena has just the ground")
+	var rear := Vector3(0, 1.15, -4.875)
+	player.global_position = Vector3(rear.x, .03, rear.z)
+	await ticks(2)
+	choose_arena(selector, 1)
+	check(selector.selected == 0 and fixtures.get_child_count() == 0, "Wall cannot be placed through player")
+	player._reset_map_actor_at(Vector3(0, 0.03, -3.12), PI)
+	await ticks(2)
+	lab.get_node("HUD/SpawnBabyZombie").pressed.emit()
+	check(group.get_child_count() == 1, "Baby zombie can spawn on the open runway")
+	if group.get_child_count() == 1:
+		var baby := group.get_child(0) as Zombie
+		check(baby.position.z < -4.5, "The open spawn point is in the proposed wall")
+		choose_arena(selector, 1)
+		check(selector.selected == 0, "Wall cannot be placed through a baby zombie")
+		baby.free()
+	choose_arena(selector, 1)
+	await ticks(2)
+	var hit := arena_ray(lab, Vector3(0, 1, -2), Vector3(0, 1, -6))
+	check(fixtures.get_child_count() == 1 and hit.get("collider") == fixtures.get_node_or_null("RearWall"), "Rear wall blocks level rays")
+	check(not group.has_only_lab_floor(floor), "Fixture disables the open-floor shortcut")
+	var cursor := lab.get_node("HUD/CrowdSpawnCount") as OptionButton
+	cursor.select(cursor.get_item_index(25))
+	lab.get_node("HUD/SpawnCrowd").pressed.emit()
+	for frame in 120:
+		await process_frame
+		if not lab.get_node("HUD/SpawnCrowd").disabled:
+			break
+	check(group.get_child_count() == 25, "The public crowd button still spawns a full batch beside the wall")
+	var wall := fixtures.get_node("RearWall") as StaticBody3D
+	var shape := wall.get_node("Collision") as CollisionShape3D
+	var size: Vector3 = (shape.shape as BoxShape3D).size
+	var bounds := AABB(wall.position - size * .5, size)
+	for zombie: Node3D in group.get_children():
+		check(not bounds.grow(0.43).has_point(Vector3(zombie.position.x, 0.01, zombie.position.z)),
+			"Spawn clearance keeps every adult capsule out of the wall")
+		zombie.free()
+	choose_arena(selector, 2)
+	await ticks(2)
+	check(fixtures.get_child_count() == 2 and fixtures.get_child(0) == wall, "Corner adds one wall without rebuilding rear")
+	var corner_hit := arena_ray(lab, Vector3(-2, 1, -2), Vector3(-6, 1, -2))
+	check(corner_hit.get("collider") == fixtures.get_node_or_null("SideWall"), "Second wall blocks the perpendicular ray")
+	var preset: Dictionary = lab._capture_tuning()
+	choose_arena(selector, 0)
+	await ticks(2)
+	check(fixtures.get_child_count() == 0 and group.has_only_lab_floor(floor), "Restoring empty recertifies the open floor")
+	check(arena_ray(lab, Vector3(0, 1, -2), Vector3(0, 1, -6)).is_empty(), "Removing layout releases its collision")
+	lab._apply_tuning(preset)
+	check(selector.selected == 2 and fixtures.get_child_count() == 2, "Preset restores the selected terrain fixture")
+	var legacy := preset.duplicate()
+	legacy.erase("arena_layout")
+	lab._apply_tuning(legacy)
+	check(selector.selected == 2, "Older presets retain the current layout")
+	choose_arena(selector, 0)
+	player.global_position = Vector3(rear.x, 0.03, rear.z)
+	await ticks(2)
+	var launch := lab.get_node("HUD/RagdollTuning/Launch/Slider") as HSlider
+	var previous_launch := launch.value
+	preset.launch = 200.0
+	check(not lab._apply_tuning(preset) and selector.selected == 0 and launch.value == previous_launch,
+		"An occupied layout leaves the current preset intact")
+	player.global_position = Vector3(0, 0.03, -2.0)
+	await ticks(2)
+	choose_arena(selector, 0)
+	var unrelated := StaticBody3D.new()
+	lab.add_child(unrelated)
+	choose_arena(selector, 1)
+	choose_arena(selector, 0)
+	check(not group.has_only_lab_floor(floor), "Returning to open never re-enables the shortcut with an unrelated collider")
+
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--arena-layout"):
+		var lab := reference_lab()
+		root.add_child(lab)
+		current_scene = lab
+		var picker := lab.get_node_or_null("HUD/ArenaLayout") as OptionButton
+		check(picker != null, "Player can choose the terrain fixture in the existing HUD")
+		if picker != null:
+			await check_arena_layout(lab, picker)
+		print("LAB_ARENA_LAYOUT failures=", failures)
+		lab.free()
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--compound-contact-arm"):
 		await check_corner_ragdoll(20, 2.0, true, -1.0, 0.29, Zombie.DeathStrike.SABRE_FINISHER,
 			1150.0, true, CornerFixture.NONE, Vector2.ONE, deg_to_rad(27.0), Zombie.ActionsStuff.ATTACK)
