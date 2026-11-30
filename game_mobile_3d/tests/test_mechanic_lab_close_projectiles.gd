@@ -38,10 +38,11 @@ func run() -> void:
 		await ticks(2)
 
 		var hits: Array[Dictionary] = []
-		var target_presentations: Array[int] = []
+		var target_presentations: Array[float] = []
 		var launches: Array[Node] = []
 		var record_hit := func(hit: Dictionary, _direction: Vector3, _serial: int): hits.append(hit)
-		var record_presentation := func(_hit: Dictionary, _direction: Vector3, serial: int): target_presentations.append(serial)
+		var record_presentation := func(_hit: Dictionary, _direction: Vector3, _serial: int):
+			target_presentations.append(actor.render_presenter.display_clock)
 		var record_launch := func(bolt: Node, _charged: bool): launches.append(bolt)
 		weapon.bolt_impact.connect(record_hit)
 		weapon.target_impact_presented.connect(record_presentation)
@@ -62,7 +63,9 @@ func run() -> void:
 		check(hit_target and target.health == (46 if is_bow else 92), "%s hits the close zombie once" % name)
 		check(weapon.ammo == ammo_before - 1 and launches.is_empty() and weapon._embedded_arrows.is_empty(),
 			"%s spends one shot at the muzzle contact without leaving a flying or embedded arrow" % name)
-		check(hit_target and hits[0].get("defer_feedback", false) and target_presentations.size() == 1,
+		var release_time: float = actor.bow_release_pose_time if is_bow else actor.crossbow_release_pose_time
+		var presented: bool = target_presentations.size() == 1 and target_presentations[0] + 0.000001 >= release_time
+		check(hit_target and hits[0].get("defer_feedback", false) and presented,
 			"%s presents the muzzle hit on the release clock" % name)
 
 		# A closer wall still owns the first swept contact in the same span.
