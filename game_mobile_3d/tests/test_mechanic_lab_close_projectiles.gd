@@ -40,13 +40,17 @@ func run() -> void:
 		var hits: Array[Dictionary] = []
 		var target_presentations: Array[float] = []
 		var launches: Array[Node] = []
+		var release_times: Array[float] = []
 		var record_hit := func(hit: Dictionary, _direction: Vector3, _serial: int): hits.append(hit)
 		var record_presentation := func(_hit: Dictionary, _direction: Vector3, _serial: int):
 			target_presentations.append(actor.render_presenter.display_clock)
 		var record_launch := func(bolt: Node, _charged: bool): launches.append(bolt)
+		var record_release := func(_position: Vector3):
+			release_times.append(actor.bow_release_pose_time if is_bow else actor.crossbow_release_pose_time)
 		weapon.bolt_impact.connect(record_hit)
 		weapon.target_impact_presented.connect(record_presentation)
 		weapon.bolt_launched.connect(record_launch)
+		weapon.shot_fired.connect(record_release)
 		var ammo_before: int = weapon.ammo
 		# Hold manual facing without rotating; aim assist would turn a close
 		# shot back toward its target after the muzzle has passed it.
@@ -63,10 +67,11 @@ func run() -> void:
 		check(hit_target and target.health == (46 if is_bow else 92), "%s hits the close zombie once" % name)
 		check(weapon.ammo == ammo_before - 1 and launches.is_empty() and weapon._embedded_arrows.is_empty(),
 			"%s spends one shot at the muzzle contact without leaving a flying or embedded arrow" % name)
-		var release_time: float = actor.bow_release_pose_time if is_bow else actor.crossbow_release_pose_time
-		var presented: bool = target_presentations.size() == 1 and target_presentations[0] + 0.000001 >= release_time
+		var single_sample := release_times.size() == 1 and target_presentations.size() == 1
+		var presented: bool = single_sample and target_presentations[0] + 0.000001 >= release_times[0]
 		check(hit_target and hits[0].get("defer_feedback", false) and presented,
 			"%s presents the muzzle hit on the release clock" % name)
+		weapon.shot_fired.disconnect(record_release)
 
 		# A closer wall still owns the first swept contact in the same span.
 		lab.reset_player()
