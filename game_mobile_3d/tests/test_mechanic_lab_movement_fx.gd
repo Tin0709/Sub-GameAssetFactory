@@ -298,8 +298,13 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 	var material := ring.material_override as ShaderMaterial
 	for setup in ["joined", "crossed", "gap", "step"]:
 		lab.reset_player()
+		for frame in 3:
+			await physics_frame
 		arena.item_selected.emit(2)
-		var rear := lab.get_node("ArenaFixtures/RearWall") as StaticBody3D
+		var rear := lab.get_node_or_null("ArenaFixtures/RearWall") as StaticBody3D
+		check(rear != null, "The cap fixture installs both arena walls at reset")
+		if rear == null:
+			return
 		if setup == "gap":
 			rear.position.z -= 0.12
 		elif setup == "step":
