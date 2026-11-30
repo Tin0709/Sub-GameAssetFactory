@@ -996,6 +996,7 @@ func _load_crossbow(root: String) -> bool:
 	player.configure_crossbow_mount(_crossbow_mount, carry_mesh, recoil_mesh)
 	_crossbow_profile = profile
 	_crossbow = CrossPollinator.new()
+	player.crossbow_can_fire = func() -> bool: return _crossbow.ammo > 0
 	_crossbow.name = "CrossPollinator"
 	_crossbow.bolt_mesh = bolt
 	_crossbow.spark_cover = _arrow_spark_cover

@@ -22,6 +22,7 @@ const POST_LANDING_STEP_INTERVAL := 0.10
 const BLADE_TRAIL_WALL_GAP := 0.012
 
 var crossbow_equipped := false
+var crossbow_can_fire: Callable
 var crossbow_release_pose_time := 0.0
 var gauntlets_equipped := false
 var basic_gauntlets_equipped := false
@@ -228,6 +229,9 @@ func _post_landing_step_interval() -> float:
 	return POST_LANDING_STEP_INTERVAL
 
 func _physics_process(delta: float) -> void:
+	if crossbow_equipped and combo.held and not _crossbow_has_ammo():
+		# Let the final shot recover while the physical trigger stays held.
+		combo.attack(false)
 	var planted_bow := _bow_locks_ground_movement()
 	var direction_before := requested_direction
 	var jump_before := requested_jump
@@ -247,7 +251,7 @@ func _physics_process(delta: float) -> void:
 		requested_direction = direction_before
 		requested_jump = jump_before
 	if crossbow_equipped and not is_dead and (_left or _e) and not combo.held:
-		# The shared jump cancels melee. Keep a physically held ranged trigger.
+		# Re-arm a held trigger after jumping or when ammunition returns.
 		attack(true)
 
 func _bow_locks_ground_movement() -> bool:
@@ -285,6 +289,8 @@ func attack(value: bool) -> void:
 		return
 	if crossbow_equipped:
 		if value:
+			if not _crossbow_has_ammo():
+				return
 			resume_gameplay()
 		# The crossbow uses the same action in the air and on the ground.
 		# Using the aerial melee phase would start the heavy-slam gravity path.
@@ -294,6 +300,8 @@ func attack(value: bool) -> void:
 		return
 	super.attack(value)
 
+func _crossbow_has_ammo() -> bool:
+	return crossbow_can_fire.is_valid() and crossbow_can_fire.call()
 
 func _begin_bow_draw() -> void:
 	if is_dead or not bow_can_draw.is_valid() or not bow_can_draw.call():
