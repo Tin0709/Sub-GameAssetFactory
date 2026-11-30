@@ -60,6 +60,7 @@ func _add_wall(index: int) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = bounds.size
 	var visual := MeshInstance3D.new()
+	visual.name = "Mesh"
 	visual.mesh = mesh
 	visual.material_override = _stone
 	wall.add_child(visual)

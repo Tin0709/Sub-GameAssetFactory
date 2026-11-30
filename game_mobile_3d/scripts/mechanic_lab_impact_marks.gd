@@ -19,6 +19,7 @@ const SURFACE_TINT := {
 var _marks: Array[Node3D] = []
 var _ticks: Array[float] = []
 var _tints: Array[Color] = []
+var _receiver_ids := PackedInt64Array()
 var _next := 0
 var _footprint := PhysicsShapeQueryParameters3D.new()
 var _terrain: MeshInstance3D
@@ -58,16 +59,14 @@ func setup(terrain: MeshInstance3D) -> void:
 			_marks.append(mark)
 			_ticks.append(-1)
 			_tints.append(Color.WHITE)
+			_receiver_ids.append(0)
 
 func _create_mark(texture: ImageTexture) -> Node3D:
 	if _flat_mesh != null:
-		var surface := _terrain.mesh.get_aabb()
 		var material := ShaderMaterial.new()
 		material.shader = FLAT_MARK_SHADER
 		material.render_priority = -2
 		material.set_shader_parameter(&"mark_mask", texture)
-		material.set_shader_parameter(&"floor_bounds", Vector4(
-			surface.position.x, surface.position.z, surface.end.x, surface.end.z))
 		var flat_mark := MeshInstance3D.new()
 		flat_mark.mesh = _flat_mesh
 		flat_mark.material_override = material
@@ -83,8 +82,9 @@ func _create_mark(texture: ImageTexture) -> Node3D:
 	return decal
 
 
-func clear_position_along(start: Vector3, end: Vector3) -> Vector3:
-	var basis := _terrain.global_basis.orthonormalized()
+func clear_position_along(start: Vector3, end: Vector3, receiver: MeshInstance3D = null) -> Vector3:
+	var target := _terrain if receiver == null else receiver
+	var basis := target.global_basis.orthonormalized()
 	var lift := basis.y * (PROJECTION_SIZE.y + 0.01)
 	var path := end - start
 	_footprint.transform = Transform3D(basis, start + lift)
@@ -100,10 +100,11 @@ func clear_position_along(start: Vector3, end: Vector3) -> Vector3:
 	return end - path.normalized() * retraction
 
 
-func stamp(point: Vector3, surface: String, elapsed_ticks := 0.0) -> bool:
+func stamp(point: Vector3, surface: String, elapsed_ticks := 0.0, receiver: MeshInstance3D = null) -> bool:
 	# Check the whole footprint before the caller emits its debris and sound.
 	# The placement also applies when the current renderer has no decals.
-	var basis := _terrain.global_basis.orthonormalized()
+	var target := _terrain if receiver == null else receiver
+	var basis := target.global_basis.orthonormalized()
 	var lift := basis.y * (PROJECTION_SIZE.y + 0.01)
 	_footprint.transform = Transform3D(basis, point + lift)
 	if not get_world_3d().direct_space_state.intersect_shape(_footprint, 1).is_empty():
@@ -115,7 +116,13 @@ func stamp(point: Vector3, surface: String, elapsed_ticks := 0.0) -> bool:
 	mark.global_transform = Transform3D(basis, point)
 	if mark is MeshInstance3D:
 		mark.global_position += basis.y * FLAT_MARK_LIFT
-		mark.material_override.set_shader_parameter(&"world_to_floor", _terrain.global_transform.affine_inverse())
+		var bounds := target.mesh.get_aabb()
+		mark.material_override.set_shader_parameter(&"floor_bounds", Vector4(
+			bounds.position.x, bounds.position.z, bounds.end.x, bounds.end.z))
+		mark.material_override.set_shader_parameter(&"world_to_floor", target.global_transform.affine_inverse())
+	else:
+		target.layers |= TERRAIN_LAYER
+	_receiver_ids[_next] = target.get_instance_id()
 	_ticks[_next] = Engine.get_physics_frames() - elapsed_ticks
 	_tints[_next] = SURFACE_TINT[surface]
 	_next = (_next + 1) % _marks.size()
@@ -132,6 +139,10 @@ func _process(_delta: float) -> void:
 		if _ticks[i] < 0:
 			continue
 		var mark := _marks[i]
+		if instance_from_id(_receiver_ids[i]) == null:
+			mark.hide()
+			_ticks[i] = -1
+			continue
 		var age_ticks := render_tick - _ticks[i]
 		if not mark.visible and age_ticks > 1.0:
 			# Match the debris and puff when their shared first frame is late.

@@ -252,6 +252,7 @@ var _ground_spark_material: ShaderMaterial
 var _tool_slam_footprint := PhysicsShapeQueryParameters3D.new()
 var _tool_slam_time := -1.0
 var _tool_slam_pending := false
+var _tool_slam_receiver_id := 0
 var _pending_melee_pipeline_samples: Array[Callable] = []
 var _tool_slam_duration := GROUND_SLAM_DURATION
 var _tool_slam_duration_scale := 1.0
@@ -1517,6 +1518,10 @@ func _process(delta: float) -> void:
 		_present_ground_surface_audio()
 	if _combat_audio != null:
 		_combat_audio.flush_zombie_combat_cues()
+	if _tool_slam_time >= 0.0 and _tool_slam_receiver_id != 0 and instance_from_id(_tool_slam_receiver_id) == null:
+		_tool_slam_time = -1.0
+		_tool_slam_pending = false
+		_tool_slam_ring.hide()
 	if _tool_slam_time >= 0.0:
 		var display_time: float = player.render_presenter.display_clock
 		var age := display_time - _tool_slam_time
@@ -1690,12 +1695,21 @@ func _floor_step_contact_at(sole: Vector3, actor: CharacterBody3D) -> Dictionary
 			return {}
 	return ground
 
-func _floor_contact_at(sole: Vector3) -> Dictionary:
+func _floor_contact_at(sole: Vector3, include_stone := false) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(sole + Vector3.UP * 0.08, sole - Vector3.UP * 0.30, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty() or hit.collider != $Ground or hit.normal.y < cos(player.floor_max_angle):
+	if hit.is_empty() or (not include_stone and hit.collider != $Ground) or hit.normal.y < cos(player.floor_max_angle):
 		return {}
-	return {"position": hit.position, "normal": hit.normal, "surface": _floor_surface}
+	return _ground_surface_contact(hit.collider, hit.position, hit.normal)
+
+func _ground_surface_contact(body: CollisionObject3D, point: Vector3, normal: Vector3) -> Dictionary:
+	if body == $Ground:
+		return {"position": point, "normal": normal, "surface": _floor_surface}
+	# Arena walls use the Lab's verified stone tiles. Unclassified colliders
+	# can support the actor without supplying combat surface effects.
+	if body != null and body.get_parent() == $ArenaFixtures:
+		return {"position": point, "normal": normal, "surface": "stone", "receiver": body}
+	return {}
 
 func _floor_landing_contact_at(point: Vector3) -> Dictionary:
 	var tick := Engine.get_physics_frames()
@@ -1704,10 +1718,9 @@ func _floor_landing_contact_at(point: Vector3) -> Dictionary:
 		_landing_contact_point = point
 		var support := _actor_floor_support(player, point)
 		if support.is_empty():
-			_landing_contact = _floor_contact_at(point)
+			_landing_contact = _floor_contact_at(point, true)
 		else:
-			_landing_contact = {"position": support.position, "normal": support.normal,
-				"surface": _floor_surface} if support.body == $Ground else {}
+			_landing_contact = _ground_surface_contact(support.body, support.position, support.normal)
 	return _landing_contact
 
 func _actor_floor_support(actor: CharacterBody3D, point: Vector3, verify_snap := false) -> Dictionary:
@@ -2007,7 +2020,7 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 	if player.gauntlets_equipped:
 		var support := _floor_landing_contact_at(point)
 		if not support.is_empty():
-			_show_gauntlet_ground_impact(support.position, facing, support.surface, support.normal)
+			_show_gauntlet_ground_impact(support.position, facing, support.surface, support.normal, support.get("receiver"))
 		return
 	if not _combat_audio.enabled or debris_delay < 0.0:
 		return
@@ -2031,14 +2044,19 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 	else:
 		_combat_audio.slam_landed(contact.position, contact.surface)
 
-func _show_gauntlet_ground_impact(touchdown: Vector3, facing: Vector3, surface: String, normal := Vector3.UP) -> void:
+func _show_gauntlet_ground_impact(touchdown: Vector3, facing: Vector3, surface: String, normal := Vector3.UP,
+		receiver: StaticBody3D = null) -> void:
 	# The source debris notify owns the crack and the surface sound as well.
 	var support := {"position": touchdown, "normal": normal}
+	var receiver_mesh: MeshInstance3D
+	if receiver != null:
+		support.receiver = receiver
+		receiver_mesh = receiver.get_node("Mesh") as MeshInstance3D
 	var debris_contact := _tool_ground_contact(Vector2(0.0, MovementDust.GAUNTLET_DEBRIS_FORWARD), facing, touchdown, support)
 	var anchor: Vector3 = debris_contact.get("position", touchdown)
-	if not _gauntlet_impact_marks.stamp(anchor, surface) and anchor != touchdown:
+	if not _gauntlet_impact_marks.stamp(anchor, surface, 0.0, receiver_mesh) and anchor != touchdown:
 		anchor = touchdown
-		_gauntlet_impact_marks.stamp(anchor, surface)
+		_gauntlet_impact_marks.stamp(anchor, surface, 0.0, receiver_mesh)
 	if _movement_dust != null:
 		var puff_contact := _tool_ground_contact(Vector2(0.0, MovementDust.GAUNTLET_IMPACT_DUST_FORWARD), facing, touchdown, support)
 		var puff: Vector3 = puff_contact.get("position", touchdown)
@@ -2103,7 +2121,7 @@ func _show_landing_burst(point: Vector3, serial: int, sample_time: float) -> voi
 	player.effects.landing_contact(spark_origin, sample_time, _slam_burst_normal)
 	_start_contact_light(point + Vector3.UP * 0.60, serial, 2.3, sample_time)
 	if _equipped_weapon == Weapon.AXE:
-		var contact := _floor_contact_at(point)
+		var contact := _floor_contact_at(point, true)
 		if not contact.is_empty() and absf(contact.position.y - point.y) <= 0.06:
 			if _movement_dust != null:
 				_movement_dust.emit_heavy_ground_contact(contact.position, contact.surface, contact.normal)
@@ -2215,7 +2233,8 @@ func _queue_tool_ground_cue(cue: Dictionary, serial: int, sample_time: float) ->
 		"landing": player.combo.phase == &"air_attack"})
 
 func _tool_ground_contact(offset: Vector2, forward: Vector3, origin: Vector3, support: Dictionary) -> Dictionary:
-	if support.is_empty():
+	var receiver = support.get("receiver")
+	if support.is_empty() or (support.has("receiver") and not is_instance_valid(receiver)):
 		return {}
 	var normal: Vector3 = support.normal
 	var foot: Vector3 = support.position
@@ -2228,18 +2247,20 @@ func _tool_ground_contact(offset: Vector2, forward: Vector3, origin: Vector3, su
 	var ray := PhysicsRayQueryParameters3D.create(start, start + path + path.normalized() * 0.08, 1)
 	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 		return {}
-	var contact := _floor_contact_at(origin + path)
-	if contact.is_empty() or absf(normal.dot(Vector3(contact.position) - origin)) > 0.06:
+	var contact := _floor_contact_at(origin + path, receiver != null)
+	if contact.is_empty() or contact.get("receiver") != receiver or absf(normal.dot(Vector3(contact.position) - origin)) > 0.06:
 		return {}
 	return contact
 
-func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, normal := Vector3.UP) -> void:
+func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, normal := Vector3.UP,
+		receiver: StaticBody3D = null) -> void:
 	var basis := Basis.looking_at(Vector3.BACK.slide(normal), normal, true)
 	var wave := Transform3D(basis, point + normal * GROUND_SLAM_HEIGHT)
 	var planes := PackedVector3Array()
 	var box_axes := PackedVector4Array()
 	var blocker_axes := PackedVector4Array()
-	if not _clip_slam_to_stage(point, basis, planes) or not _clip_slam_at_walls(wave, planes, box_axes, blocker_axes):
+	var floor: CollisionShape3D = $Ground/Collision if receiver == null else receiver.get_node("Collision")
+	if not _clip_slam_to_stage(point, basis, planes, floor) or not _clip_slam_at_walls(wave, planes, box_axes, blocker_axes):
 		return
 	# The shader reads the cylinders first, then boxes in the same array.
 	_tool_slam_material.set_shader_parameter(&"cylinder_count", blocker_axes.size() / 3)
@@ -2257,12 +2278,12 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 	_tool_slam_material.set_shader_parameter(&"tint", MovementDust.SURFACE_DUST[surface].lightened(0.36))
 	_tool_slam_duration = GROUND_SLAM_DURATION * _tool_slam_duration_scale
 	_tool_slam_time = sample_time
+	_tool_slam_receiver_id = receiver.get_instance_id() if receiver != null else 0
 	_tool_slam_pending = true
 	if _tool_slam_opacity > 0.0:
 		_pending_melee_pipeline_samples.erase(_make_ground_slam_pipeline_sample)
 
-func _clip_slam_to_stage(point: Vector3, basis: Basis, planes: PackedVector3Array) -> bool:
-	var floor: CollisionShape3D = $Ground/Collision
+func _clip_slam_to_stage(point: Vector3, basis: Basis, planes: PackedVector3Array, floor: CollisionShape3D) -> bool:
 	var box := floor.shape as BoxShape3D
 	if box == null or not floor.global_basis.y.normalized().is_equal_approx(basis.y):
 		for corner: Vector3 in GROUND_SLAM_CORNERS:
@@ -2503,18 +2524,23 @@ func _show_tool_ground_cues() -> void:
 			continue
 		var elapsed_ticks: float = (player.effects.clock - sample_time) / get_physics_process_delta_time()
 		var tick := Engine.get_physics_frames() - elapsed_ticks
+		var receiver: StaticBody3D = contact.get("receiver")
 		match cue.effect:
 			MeleeTools.GroundEffect.SHOCKWAVE:
-				_show_tool_slam_ring(contact.position, contact.surface, sample_time, contact.normal)
+				_show_tool_slam_ring(contact.position, contact.surface, sample_time, contact.normal, receiver)
 			MeleeTools.GroundEffect.DEBRIS:
 				# Pickaxe and Cleaver author the crack and debris in the same notify.
 				# Pull the whole cue back just enough for the crack to fit.
+				var receiver_mesh: MeshInstance3D
+				if receiver != null:
+					receiver_mesh = receiver.get_node("Mesh") as MeshInstance3D
 				if cue.get("mark", false) and _gauntlet_impact_marks != null \
-						and not _gauntlet_impact_marks.stamp(contact.position, contact.surface, elapsed_ticks):
-					var clear_point := _gauntlet_impact_marks.clear_position_along(support.position, contact.position)
-					var candidate := _floor_contact_at(clear_point) if clear_point != contact.position else {}
-					if not candidate.is_empty() and absf(Vector3(contact.normal).dot(candidate.position - contact.position)) <= 0.06 \
-							and _gauntlet_impact_marks.stamp(candidate.position, candidate.surface, elapsed_ticks):
+						and not _gauntlet_impact_marks.stamp(contact.position, contact.surface, elapsed_ticks, receiver_mesh):
+					var clear_point := _gauntlet_impact_marks.clear_position_along(support.position, contact.position, receiver_mesh)
+					var candidate := _floor_contact_at(clear_point, receiver != null) if clear_point != contact.position else {}
+					if not candidate.is_empty() and candidate.get("receiver") == receiver \
+							and absf(Vector3(contact.normal).dot(candidate.position - contact.position)) <= 0.06 \
+							and _gauntlet_impact_marks.stamp(candidate.position, candidate.surface, elapsed_ticks, receiver_mesh):
 						contact = candidate
 				if _movement_dust != null:
 					var basis := Basis.looking_at(forward, Vector3.UP, true) \
