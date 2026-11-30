@@ -321,6 +321,9 @@ var _bow_profile: Dictionary
 var _next_projectile_shader := 0
 var _last_combat_preparation_frame_us := 0
 var _pending_crossbow_clips: Array[Dictionary]
+var _crossbow_mesh_source := ""
+var _pending_crossbow_mesh_loads: Dictionary[StringName, Callable]
+var _prepared_crossbow_meshes: Dictionary[StringName, Mesh]
 var _sabre_air_clip: Dictionary
 var _default_idle_novelty: Dictionary
 var _sabre_air_rate := 1.0
@@ -457,7 +460,9 @@ func _ready() -> void:
 		add_child(_combat_audio)
 		_combat_audio.queue_base_samples()
 		if OS.has_feature("editor"):
-			_pending_crossbow_clips = CrossPollinator.locomotion_entries(WeaponSource.research_root())
+			_crossbow_mesh_source = WeaponSource.research_root()
+			_pending_crossbow_clips = CrossPollinator.locomotion_entries(_crossbow_mesh_source)
+			_pending_crossbow_mesh_loads = _crossbow_mesh_loaders(_crossbow_mesh_source)
 		_setup_movement_audio()
 		_gauntlet_impact_marks = ImpactMarks.new()
 		_gauntlet_impact_marks.setup($Ground/Mesh)
@@ -945,12 +950,27 @@ func _load_weapon(index: int) -> bool:
 	player.reference_audio.add_manifest(research_root, CurvedGreatsword.MEDIA_MANIFEST)
 	return true
 
+func _crossbow_mesh_loaders(root: String) -> Dictionary[StringName, Callable]:
+	return {
+		&"carry": CrossPollinator.load_mesh.bind(player, root, false),
+		&"recoil": CrossPollinator.load_mesh.bind(player, root, true),
+		&"bolt": CrossPollinator.load_bolt.bind(player, root),
+	}
+
 func _load_crossbow(root: String) -> bool:
 	if _crossbow != null:
 		return true
-	var carry_mesh := CrossPollinator.load_mesh(player, root, false)
-	var recoil_mesh := CrossPollinator.load_mesh(player, root, true)
-	var bolt := CrossPollinator.load_bolt(player, root)
+	_pending_crossbow_mesh_loads.clear()
+	if root != _crossbow_mesh_source:
+		_prepared_crossbow_meshes.clear()
+	var loaders := _crossbow_mesh_loaders(root)
+	for mesh_name: StringName in loaders:
+		if _prepared_crossbow_meshes.get(mesh_name) == null:
+			_prepared_crossbow_meshes[mesh_name] = loaders[mesh_name].call() as Mesh
+	var carry_mesh: Mesh = _prepared_crossbow_meshes[&"carry"]
+	var recoil_mesh: Mesh = _prepared_crossbow_meshes[&"recoil"]
+	var bolt: Mesh = _prepared_crossbow_meshes[&"bolt"]
+	_prepared_crossbow_meshes.clear()
 	if carry_mesh == null or recoil_mesh == null or bolt == null:
 		return false
 	var profile := CrossPollinator.combat_profile(root)
@@ -1607,7 +1627,7 @@ func _process(delta: float) -> void:
 func _prepare_combat_resource(shader_only := false) -> bool:
 	var has_shader := _next_projectile_shader < PROJECTILE_SHADERS.size()
 	if not has_shader and (shader_only or (_pending_crossbow_clips.is_empty()
-		and _pending_melee_pipeline_samples.is_empty())):
+		and _pending_melee_pipeline_samples.is_empty() and _pending_crossbow_mesh_loads.is_empty())):
 		return false
 	var now := Time.get_ticks_usec()
 	var previous := _last_combat_preparation_frame_us
@@ -1624,8 +1644,13 @@ func _prepare_combat_resource(shader_only := false) -> bool:
 		_next_projectile_shader += 1
 	elif not _pending_crossbow_clips.is_empty():
 		player.prepare_crossbow_clip(_pending_crossbow_clips.pop_front())
-	else:
+	elif not _pending_melee_pipeline_samples.is_empty():
 		_prepare_next_melee_pipeline()
+	else:
+		var mesh_name: StringName = _pending_crossbow_mesh_loads.keys().front()
+		var import_mesh := _pending_crossbow_mesh_loads[mesh_name]
+		_pending_crossbow_mesh_loads.erase(mesh_name)
+		_prepared_crossbow_meshes[mesh_name] = import_mesh.call() as Mesh
 	return true
 
 func _setup_movement_audio() -> void:
