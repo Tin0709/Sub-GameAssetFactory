@@ -214,11 +214,11 @@ func _import_private_clip_scene(path: String) -> Node3D:
 		_ranged_clip_copy = null
 		return copy
 	# The calling loader rechecks the source checksum before reaching here.
-	if _prepared_crossbow_clips.has(path):
-		var prepared: Node3D = _prepared_crossbow_clips[path]
+	var scene: Node3D = _prepared_crossbow_clips.get(path)
+	if scene != null:
 		_prepared_crossbow_clips.erase(path)
-		return prepared
-	var scene := load_private_model(path, GLTFDocument.IMPORT_FLAG_DISCARD_MESHES_AND_MATERIALS)
+	else:
+		scene = load_private_model(path, GLTFDocument.IMPORT_FLAG_DISCARD_MESHES_AND_MATERIALS)
 	if _share_ranged_clip_import and scene != null:
 		_ranged_clip_copy = scene.duplicate(0) as Node3D
 	return scene

@@ -109,10 +109,15 @@ static func load_bolt(actor: CharacterBody3D, root: String) -> Mesh:
 		"SM_Arrow", "b68f888b24264d7db5b1fc1fe48852f33761cccc44e71ba7a65820f148cb33c3",
 		"T_Arrow", "f0bf1ee4c8f45d2361fc73d0635bd8ac5ff9a10d0f63e5759959bef5e77bbd5d")
 
+static func shot_clip_entry(root: String) -> Dictionary:
+	return Source.clip(root, CLIPS, "Player_CrossBow_Action", SHOT, 31, ACTION_HASH, "attack")
+
 static func combat_profile(root: String) -> Dictionary:
 	var result := Source.profile()
-	var attack := Source.clip(root, CLIPS, "Player_CrossBow_Action", SHOT, 31, ACTION_HASH, "attack")
-	var recovery := Source.clip(root, CLIPS, "Player_CrossBow_Action", RECOVERY, 31, ACTION_HASH, "recovery")
+	var attack := shot_clip_entry(root)
+	var recovery := attack.duplicate()
+	recovery.semantic = RECOVERY
+	recovery.category = "recovery"
 	result.additional_clips.append_array([attack, recovery])
 	var shot := Source.window(attack, recovery, 1.0, 1.0 / 120.0, 1.0 / 60.0, ATTACK_PERIOD)
 	shot.attack_duration = ATTACK_PERIOD

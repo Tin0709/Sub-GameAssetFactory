@@ -322,6 +322,7 @@ var _next_projectile_shader := 0
 var _last_combat_preparation_frame_us := 0
 var _pending_crossbow_clips: Array[Dictionary]
 var _crossbow_mesh_source := ""
+var _pending_crossbow_action: Dictionary
 var _pending_crossbow_mesh_loads: Dictionary[StringName, Callable]
 var _prepared_crossbow_meshes: Dictionary[StringName, Mesh]
 var _sabre_air_clip: Dictionary
@@ -463,6 +464,7 @@ func _ready() -> void:
 			_crossbow_mesh_source = WeaponSource.research_root()
 			_pending_crossbow_clips = CrossPollinator.locomotion_entries(_crossbow_mesh_source)
 			_pending_crossbow_mesh_loads = _crossbow_mesh_loaders(_crossbow_mesh_source)
+			_pending_crossbow_action = CrossPollinator.shot_clip_entry(_crossbow_mesh_source)
 		_setup_movement_audio()
 		_gauntlet_impact_marks = ImpactMarks.new()
 		_gauntlet_impact_marks.setup($Ground/Mesh)
@@ -914,6 +916,7 @@ func _load_weapon(index: int) -> bool:
 	var research_root := WeaponSource.research_root()
 	if index == Weapon.CROSS_POLLINATOR:
 		_pending_crossbow_clips.clear()
+		_pending_crossbow_action.clear()
 		var loaded := _load_crossbow(research_root)
 		player.clear_prepared_crossbow_clips()
 		return loaded
@@ -1627,7 +1630,8 @@ func _process(delta: float) -> void:
 func _prepare_combat_resource(shader_only := false) -> bool:
 	var has_shader := _next_projectile_shader < PROJECTILE_SHADERS.size()
 	if not has_shader and (shader_only or (_pending_crossbow_clips.is_empty()
-		and _pending_melee_pipeline_samples.is_empty() and _pending_crossbow_mesh_loads.is_empty())):
+		and _pending_melee_pipeline_samples.is_empty() and _pending_crossbow_mesh_loads.is_empty()
+		and _pending_crossbow_action.is_empty())):
 		return false
 	var now := Time.get_ticks_usec()
 	var previous := _last_combat_preparation_frame_us
@@ -1646,11 +1650,14 @@ func _prepare_combat_resource(shader_only := false) -> bool:
 		player.prepare_crossbow_clip(_pending_crossbow_clips.pop_front())
 	elif not _pending_melee_pipeline_samples.is_empty():
 		_prepare_next_melee_pipeline()
-	else:
+	elif not _pending_crossbow_mesh_loads.is_empty():
 		var mesh_name: StringName = _pending_crossbow_mesh_loads.keys().front()
 		var import_mesh := _pending_crossbow_mesh_loads[mesh_name]
 		_pending_crossbow_mesh_loads.erase(mesh_name)
 		_prepared_crossbow_meshes[mesh_name] = import_mesh.call() as Mesh
+	else:
+		player.prepare_crossbow_clip(_pending_crossbow_action)
+		_pending_crossbow_action.clear()
 	return true
 
 func _setup_movement_audio() -> void:
