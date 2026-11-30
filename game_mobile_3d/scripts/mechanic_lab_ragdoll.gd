@@ -441,24 +441,49 @@ func _fit_attack_shoulders() -> bool:
 		if gap.length_squared() <= (2.0 * SOURCE_ANCHOR_TOLERANCE) ** 2:
 			continue
 		var arm: PhysicalBone3D = bodies[name]
+		var motion := gap
 		if _test_projection_motion(arm, pose, gap):
-			# The box can be embedded while its centre still clears the wall.
-			# Let the existing wall handoff choose a pose in that case.
-			var points := _terrain_contacts_at(arm, space, pose)
-			for i in range(0, points.size(), 2):
-				var offset := points[i + 1] - points[i]
-				var depth := offset.length()
-				if depth > TERRAIN_DEEP_RESIDUAL and absf(offset.y) < depth * MAX_WALL_NORMAL_Y:
-					blocked_by_wall = true
-					break
-			continue
+			motion = _shoulder_handoff_slide(arm, space, pose, gap)
+			if motion.is_zero_approx():
+				# The box can be embedded while its centre still clears the wall.
+				# Let the existing wall handoff choose a pose in that case.
+				var points := _terrain_contacts_at(arm, space, pose)
+				for i in range(0, points.size(), 2):
+					var offset := points[i + 1] - points[i]
+					var depth := offset.length()
+					if depth > TERRAIN_DEEP_RESIDUAL and absf(offset.y) < depth * MAX_WALL_NORMAL_Y:
+						blocked_by_wall = true
+						break
+				continue
 		var bone := arm.get_bone_id()
 		var parent_pose := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone))
-		skeleton.set_bone_pose_position(bone, skeleton.get_bone_pose_position(bone) + parent_pose.basis.inverse() * gap)
+		skeleton.set_bone_pose_position(bone, skeleton.get_bone_pose_position(bone) + parent_pose.basis.inverse() * motion)
 		# Shift both samples so reseating the joint contributes no launch velocity.
-		current[name] = pose.translated(gap)
-		previous[name] = previous[name].translated(gap)
+		current[name] = pose.translated(motion)
+		previous[name] = previous[name].translated(motion)
 	return blocked_by_wall
+
+
+func _shoulder_handoff_slide(arm: PhysicalBone3D, space: PhysicsDirectSpaceState3D, pose: Transform3D,
+		gap: Vector3) -> Vector3:
+	if not _limit_first_contact_stretch or _projection_hit.get_collision_count() == 0:
+		return Vector3.ZERO
+	var wall := _projection_hit.get_collider() as PhysicsBody3D
+	var wall_rid := _projection_hit.get_collider_rid()
+	var normal := _projection_hit.get_collision_normal()
+	if not _is_fixed_wall(wall) or not _is_single_box(wall_rid) or absf(normal.y) >= MAX_WALL_NORMAL_Y:
+		return Vector3.ZERO
+	var motion := gap.slide(normal)
+	if motion.is_zero_approx() or (gap - motion).length() > SOURCE_ANCHOR_TOLERANCE:
+		return Vector3.ZERO
+	# Sweep against the other geometry and check the contacted wall
+	# separately, since a grazing overlap can block a parallel sweep.
+	if _deepest_contact(_terrain_contacts_at(arm, space, pose)) > PROJECTION_COLLISION_MARGIN \
+			or _test_projection_motion(arm, pose, motion, wall_rid):
+		return Vector3.ZERO
+	var middle := _deepest_contact(_terrain_contacts_at(arm, space, pose.translated(0.5 * motion)))
+	var end := _deepest_contact(_terrain_contacts_at(arm, space, pose.translated(motion)))
+	return motion if maxf(middle, end) <= PROJECTION_COLLISION_MARGIN else Vector3.ZERO
 
 static func _is_fixed_wall(body: Object) -> bool:
 	return body is StaticBody3D or (body is RigidBody3D and body.freeze)
