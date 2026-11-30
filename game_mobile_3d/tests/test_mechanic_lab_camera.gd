@@ -352,6 +352,29 @@ func check_ground_spark_render_hitch(lab) -> void:
 	check(batch.visible_instance_count == 0
 		and range(8).all(func(i): return effects.particle_at(i, effects.clock).life == 0.0),
 		"Reset drops an unpublished floor burst")
+	var duration := lab.get_node("HUD/ImpactFxPanel/Rows/Duration/Slider") as HSlider
+	duration.value = 200
+	lab._show_landing_burst(contact, 3, effects.clock)
+	for i in ceili(0.43 / step):
+		effects.sample(step, false, Vector3.ZERO, Vector3.ZERO, -1)
+	effects.present(effects.clock)
+	var life_on_first_frame: float = effects.particle_at(0, effects.clock).life
+	check(batch.visible_instance_count == 8
+		and is_equal_approx(life_on_first_frame, float(effects.particles[0].duration) - step * 0.5),
+		"A late floor burst at 200% advances half a tick on its first draw")
+	effects.sample(step, false, Vector3.ZERO, Vector3.ZERO, -1)
+	var life_before_change: float = effects.particle_at(0, effects.clock).life
+	check(is_equal_approx(life_on_first_frame - life_before_change, step * 0.5),
+		"Floor streaks continue to age at half speed at 200%")
+	duration.value = 50
+	effects.present(effects.clock)
+	check(is_equal_approx(effects.particle_at(0, effects.clock).life, life_before_change),
+		"Changing the slider preserves the displayed age of the live spark")
+	effects.sample(step, false, Vector3.ZERO, Vector3.ZERO, -1)
+	check(is_equal_approx(life_before_change - float(effects.particle_at(0, effects.clock).life), step * 2.0),
+		"The next tick uses the new 50% duration without respawning")
+	duration.value = 100
+	lab.reset_player()
 
 
 func check_shockwave_render_hitch(lab) -> void:
