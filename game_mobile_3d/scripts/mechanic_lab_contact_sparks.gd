@@ -149,6 +149,28 @@ static func contact_surface_point(centre: Vector3, capsule: Vector2, weapon_poin
 		normal = -direction.normalized()
 	return body_point + normal * capsule.x
 
+func _spark_slot(splash: bool) -> int:
+	var preferred := _particles[_next]
+	if preferred.age >= preferred.lifetime:
+		return _next
+	var replacement := -1
+	var weakest := -1.0
+	for offset in _pool_limit:
+		var slot := (_next + offset) % _pool_limit
+		var spark := _particles[slot]
+		if spark.age >= spark.lifetime:
+			return slot
+		var weak_contact := spark.peak_opacity < 1.0
+		# Keep sparks already chosen for this frame, and keep direct hits
+		# through their decay when a lower-priority splash arrives.
+		if spark.age == 0.0 or (splash and not weak_contact):
+			continue
+		var rank := float(weak_contact) + spark.age / spark.lifetime
+		if rank > weakest:
+			weakest = rank
+			replacement = slot
+	return replacement
+
 func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3, near_feet: bool,
 		sweep_axis: Vector3, travel_damping: float, peak_opacity: float) -> void:
 	var angle := _random.randf_range(0.0, TAU)
@@ -169,17 +191,24 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 		if near_feet:
 			outward.y = absf(outward.y)
 		outward = (outward + bias).normalized()
-		var spark := _particles[_next]
-		_next = (_next + 1) % _pool_limit
+		var velocity := outward * _random.randf_range(speed.x, speed.y)
+		var life := _random.randf_range(lifetime.x, lifetime.y)
+		var spark_length := _random.randf_range(length.x, length.y)
+		var spark_width := _random.randf_range(width.x, width.y)
+		var slot := _spark_slot(peak_opacity < 1.0)
+		if slot < 0:
+			continue
+		var spark := _particles[slot]
+		_next = (slot + 1) % _pool_limit
 		spark.contact_point = point
 		spark.origin = point + outward * 0.21
-		spark.velocity = outward * _random.randf_range(speed.x, speed.y)
+		spark.velocity = velocity
 		spark.age = 0.0
-		spark.lifetime = _random.randf_range(lifetime.x, lifetime.y)
+		spark.lifetime = life
 		spark.peak_opacity = peak_opacity
 		spark.travel_damping = travel_damping
-		spark.length = _random.randf_range(length.x, length.y)
-		spark.width = _random.randf_range(width.x, width.y)
+		spark.length = spark_length
+		spark.width = spark_width
 
 func _process(delta: float) -> void:
 	# The elapsed frame only advances streaks that were already displayed.
