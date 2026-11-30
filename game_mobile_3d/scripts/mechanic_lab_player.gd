@@ -423,6 +423,9 @@ func begin_gauntlet_landing() -> void:
 		animation_player.seek(combo.time, true)
 
 func _animate(delta: float) -> void:
+	if not _grounded and combo.phase == &"air_attack" and combo.buffer_until >= 0.0:
+		# A queued ground strike must not start after walking off the support.
+		combo.buffer_until = -1.0
 	if combo.impact_pause_left > 0.0:
 		simulation_clock += delta
 		combo.advance(delta)

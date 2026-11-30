@@ -27,6 +27,12 @@ func movement_plan(delta: float) -> Array[Dictionary]:
 	return plan
 
 func request_attack(airborne := false) -> void:
+	if phase == &"air_attack" and native_enabled and native_tap_buffer_seconds > 0.0:
+		# A fresh ground press may queue during recovery. The press that
+		# started the dive and any taps while airborne are already spent.
+		if not airborne:
+			buffer_until = clock + native_tap_buffer_seconds
+		return
 	if impact_pause_left <= 0.0 or airborne:
 		if airborne:
 			impact_pause_left = 0.0
@@ -34,6 +40,15 @@ func request_attack(airborne := false) -> void:
 	elif native_input_policy != "live_hold" or native_tap_buffer_seconds > 0.0:
 		var window := native_tap_buffer_seconds if native_input_policy == "live_hold" else buffer_seconds
 		buffer_until = clock + window
+
+
+func _finish() -> void:
+	if phase == &"air_attack" and native_enabled and native_tap_buffer_seconds > 0.0 \
+			and buffer_until >= clock - 0.0000001:
+		_start_attack(0)
+	else:
+		super._finish()
+
 
 func advance(delta: float, hold_air_pose := false) -> void:
 	if impact_pause_left <= 0.0:

@@ -163,5 +163,30 @@ func check_sabre_landing_movement(lab, hz: int) -> void:
 	print("SABRE_LANDING_MOVEMENT hz=", hz, " first_step=", first_step, " clip=", actor.active_clip,
 		" travel=", absf(actor.global_position.z - origin.z), " expected=", expected_travel)
 	actor.requested_direction = Vector2.ZERO
+	for i in hz:
+		await physics_frame
+		if actor.combo.phase != &"air_attack" or actor.combo.remaining() <= 0.11:
+			break
+	var remaining: float = actor.combo.remaining()
+	check(actor.combo.phase == &"air_attack" and remaining > 0.04 and remaining <= 0.11,
+		"Sabre accepts a late tap while the aerial recovery is still active at %d Hz" % hz)
+	var serial: int = actor.combo.serial
+	var tap := InputEventKey.new()
+	tap.physical_keycode = KEY_E
+	tap.pressed = true
+	root.push_input(tap, true)
+	await physics_frame
+	tap = InputEventKey.new()
+	tap.physical_keycode = KEY_E
+	root.push_input(tap, true)
+	check(actor.combo.serial == serial and actor.combo.phase == &"air_attack",
+		"The fresh tap does not cut off the aerial recovery at %d Hz" % hz)
+	for i in ceili(0.2 * hz):
+		await physics_frame
+		if actor.combo.serial != serial:
+			break
+	check(actor.combo.serial == serial + 1 and actor.combo.index == 0 and actor.combo.phase == &"attack"
+		and not actor.combo.held,
+		"The released tap starts exactly the first ground attack after the dive at %d Hz" % hz)
 
 
