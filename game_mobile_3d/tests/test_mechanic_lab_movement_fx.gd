@@ -352,17 +352,21 @@ func check_gauntlet_joined_cap(lab: Node3D) -> void:
 	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
 	arena.item_selected.emit(2)
 	var rear := lab.get_node_or_null("ArenaFixtures/RearWall/Mesh") as MeshInstance3D
-	check(rear != null, "The receiving cap is installed for the Gauntlets seam fixture")
-	if rear == null:
+	var side := lab.get_node_or_null("ArenaFixtures/SideWall/Mesh") as MeshInstance3D
+	check(rear != null and side != null, "Both caps are installed for the Gauntlets seam fixture")
+	if rear == null or side == null:
 		arena.item_selected.emit(0)
 		return
 	var actor: CharacterBody3D = lab.player
-	actor._reset_map_actor_at(Vector3(-4.125, 2.52, -3.27), PI)
+	actor._reset_map_actor_at(Vector3(-4.125, 2.52, -2.82), PI)
 	for frame in 24:
 		await physics_frame
+	var marks = lab.get_node("CombatEffects/GauntletImpactMarks")
+	check(marks.stamp(Vector3(-4.125, 2.5, -2.2), "stone", 0.0, side),
+		"The neighboring cap can receive its own earlier crack")
+	marks.clear()
 	lab._select_weapon(lab.Weapon.BASIC_GAUNTLETS)
 	await start_heavy_drop(lab)
-	var marks = lab.get_node("CombatEffects/GauntletImpactMarks")
 	for frame in Engine.physics_ticks_per_second * 2:
 		await physics_frame
 		if marks._marks.any(func(mark): return mark.visible):
@@ -371,6 +375,10 @@ func check_gauntlet_joined_cap(lab: Node3D) -> void:
 	var mark: Node3D = marks._marks[slot]
 	check(mark.visible and mark.global_position.z < -4.5 and marks._receiver_ids[slot] == rear.get_instance_id(),
 		"A Gauntlets impact across the seam stamps the receiving cap")
+	if mark is Decal:
+		var floor_mesh := lab.get_node("Ground/Mesh") as MeshInstance3D
+		check((mark.cull_mask & rear.layers) != 0 and (mark.cull_mask & side.layers) == 0
+			and (mark.cull_mask & floor_mesh.layers) == 0, "The decal projects only onto its receiving cap")
 	var birth: float = marks._ticks[slot]
 	arena.item_selected.emit(1)
 	await process_frame
