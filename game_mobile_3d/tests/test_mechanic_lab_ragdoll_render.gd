@@ -30,8 +30,16 @@ func check_interpolated_death(baby: bool) -> void:
 		lab.free()
 		return
 	var zombie = zombies.get_child(0)
+	var skin_modifier := zombie.ragdoll._skin_interpolation as SkeletonModifier3D
+	var living_updates := [0]
+	if skin_modifier == null or skin_modifier.active:
+		failures.append("The spawned Lab rig prepares a dormant skin modifier (baby: %s)" % baby)
+	else:
+		skin_modifier.modification_processed.connect(func(): living_updates[0] += 1)
 	zombie.set_physics_process(false)
 	await ticks(15)
+	if living_updates[0] != 0:
+		failures.append("The dormant modifier does not evaluate while the zombie is alive (baby: %s)" % baby)
 	zombie.global_position = lab.player.global_position + lab.player.visual.global_basis.z * 1.4
 	zombie.health = 8
 	zombie.set_physics_process(true)
