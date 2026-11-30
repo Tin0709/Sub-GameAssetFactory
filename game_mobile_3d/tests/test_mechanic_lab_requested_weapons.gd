@@ -380,6 +380,11 @@ func run() -> void:
 
 	equip(menu, 3)
 	var ammo := lab.get_node("CombatHUD/CrossbowAmmo") as Label
+	var view_button := lab.get_node("CombatHUD/ViewMode") as Button
+	view_button.pressed.emit()
+	check(not menu.is_visible_in_tree() and ammo.is_visible_in_tree() and ammo.text.contains("25 / 25"),
+		"Combat view retains the equipped crossbow's ammo count")
+	view_button.pressed.emit()
 	var sound := lab.get_node("HUD/CombatAudioToggle") as CheckButton
 	sound.button_pressed = true
 	var combat_audio = lab.get_node("CombatAudio")
