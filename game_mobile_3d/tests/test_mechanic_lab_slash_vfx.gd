@@ -923,6 +923,8 @@ func check_world_map_slash() -> void:
 	var world := (load("res://scenes/WorldMap.tscn") as PackedScene).instantiate()
 	root.add_child(world)
 	current_scene = world
+	check(world.player.effects.ribbon_sample_capacity == BladeEffects.MAX_SAMPLES,
+		"WorldMap keeps its original ribbon history capacity")
 	var ribbon: MeshInstance3D = world.player.effects.ribbon
 	var material := ribbon.material_override as ShaderMaterial
 	check(material != null and not material.get_shader_parameter(&"sword_ribbon_head"),
