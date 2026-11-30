@@ -545,6 +545,7 @@ func run() -> void:
 	await check_bow_flight(lab, menu)
 	await check_bow_target_tracking(lab, menu, target)
 	await check_flying_projectile_cover(lab)
+	check_presented_projectile_expiry(lab)
 	if DisplayServer.get_name() != "headless":
 		await check_presented_terrain_impacts(lab, menu)
 		await check_presented_flight_trails(lab, menu)
@@ -1449,6 +1450,54 @@ func check_presented_spark_draw(weapon: CrossPollinator) -> void:
 		last_frame = frame
 		last_point = point
 	check(stable and advanced, "%s advances timed spark geometry only on rendered frames" % weapon.name)
+
+func check_presented_projectile_expiry(lab: Node3D) -> void:
+	var origin := Vector3(-12.0, 3.0, 0.0)
+	var direction := Vector3.BACK
+	var step := 1.0 / Engine.physics_ticks_per_second
+	for mode in 3:
+		var weapon: CrossPollinator = lab._crossbow if mode == 0 else lab._bow
+		weapon.reset()
+		var events := [0, 0]
+		var count_end := func(_node: Node3D) -> void: events[0] += 1
+		var count_hit := func(_hit: Dictionary) -> void: events[1] += 1
+		weapon.bolt_ended.connect(count_end)
+		weapon.impact_presented.connect(count_hit)
+		var fired: bool
+		if mode == 0:
+			fired = weapon.fire(origin, direction, -430, origin, 0.0)
+		else:
+			fired = weapon.fire_arrow(origin, direction, -430, origin, mode == 2, 0.0)
+		check(fired and weapon._bolts.size() == 1, "The expiry fixture spawns a timed projectile")
+		if not fired or weapon._bolts.is_empty():
+			weapon.bolt_ended.disconnect(count_end)
+			weapon.impact_presented.disconnect(count_hit)
+			continue
+		var projectile: Dictionary = weapon._bolts[0]
+		projectile.life = step * 0.6
+		var node: MeshInstance3D = projectile.node
+		var speed: float = projectile.speed
+		var trail: Dictionary = projectile.trail
+		weapon.present_projectiles(INF)
+		var start_tick := float(Engine.get_physics_frames()) - 1.0
+		weapon._physics_process(step)
+		weapon._present_impacts(INF, start_tick + 0.3)
+		check(weapon._bolts.is_empty() and node.visible and not trail.stopped and events == [0, 0]
+			and node.global_position.distance_to(origin + direction * speed * step * 0.3) < 0.001,
+			"%s retains the final flight sample before its expiry tick" % weapon.name)
+		weapon._present_impacts(INF, start_tick + 0.9)
+		check(not node.visible and trail.stopped and events == [1, 0]
+			and absf(trail.distance - speed * step * 0.6) < 0.001
+			and absf(trail.tail_age - step * 0.3) < 0.000001,
+			"%s ends once at the cutoff and fades without fabricating a contact" % weapon.name)
+		weapon._update_trails(start_tick + 2.4)
+		check(absf(trail.tail_age - step * 1.8) < 0.000001
+			and weapon._embedded_arrows.is_empty() and weapon.impact_sparks.multimesh.visible_instance_count == 0,
+			"%s keeps the continuous tail clock and creates no prop or sparks" % weapon.name)
+		weapon.bolt_ended.disconnect(count_end)
+		weapon.impact_presented.disconnect(count_hit)
+		weapon.reset()
+
 
 func check_presented_flight_trails(lab: Node3D, menu: OptionButton) -> void:
 	for fixture: int in [0, 1, 2]:
