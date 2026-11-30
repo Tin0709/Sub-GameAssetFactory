@@ -12,7 +12,7 @@ const SPARK_GRAVITY := Vector3(0.0, -1.8, 0.0)
 const RIBBON_U := [0.0, 1.0, 1.0, 0.0, 1.0, 0.0]
 const RIBBON_SAMPLE := [0, 0, 1, 0, 1, 1]
 const RIBBON_LIFETIME := 0.14
-const COVER_REVEAL_STEPS := 6
+const COVER_EDGE_STEPS := 6
 const RIBBON_TINT := Color(1.0, 0.73, 0.23)
 const RIBBON_EDGE_TINT := Color(1.0, 0.97, 0.82)
 var samples:Array[Dictionary]=[]
@@ -127,10 +127,11 @@ func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,e
 			_thrust_glint_started = clock - clampf(edge_age, 0.0, delta) if style.get("thrust_glint", false) else INF
 			_sample_trail_edge(delta, edge_age, base, tip)
 		var point := _trail_sample(base, tip, clock)
-		if _was_active and point.tip_u > 0.0 and not samples.is_empty():
+		if _was_active and trail_end_fraction.is_valid() and not samples.is_empty():
 			var previous: Dictionary = samples.back()
-			if previous.section == point.section and previous.tip_u <= 0.0:
-				_sample_cover_reveal(previous.time, base, tip)
+			var was_visible: bool = previous.tip_u > 0.0
+			if previous.section == point.section and was_visible != (point.tip_u > 0.0):
+				_sample_cover_edge(previous.time, was_visible, base, tip)
 		if not _was_active and _ribbon_section == 1 and point.tip_u == 1.0:
 			_burst(tip,tip-_previous_tip)
 		samples.append(point)
@@ -150,21 +151,20 @@ func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,e
 			while history.size()>MAX_PARTICLE_HISTORY:history.pop_front()
 	_was_active=active;_previous_base=base;_previous_tip=tip
 
-func _sample_cover_reveal(previous_time: float, base: Vector3, tip: Vector3) -> void:
-	# Find a visible endpoint within the latest blade movement. Connecting the
-	# old hidden endpoint would drag the strip through the wall.
-	var hidden := 0.0
-	var visible_weight := 1.0
+func _sample_cover_edge(previous_time: float, was_visible: bool, base: Vector3, tip: Vector3) -> void:
+	# End or resume the strip at the last visible point near cover.
+	var visible_weight := 0.0 if was_visible else 1.0
+	var hidden_weight := 1.0 - visible_weight
 	var edge: Dictionary = {}
-	for _step in COVER_REVEAL_STEPS:
-		var weight := (hidden + visible_weight) * 0.5
+	for _step in COVER_EDGE_STEPS:
+		var weight := (hidden_weight + visible_weight) * 0.5
 		var point := _trail_sample(_previous_base.lerp(base, weight), _previous_tip.lerp(tip, weight),
 			lerpf(previous_time, clock, weight))
 		if point.tip_u > 0.0:
 			visible_weight = weight
 			edge = point
 		else:
-			hidden = weight
+			hidden_weight = weight
 	if not edge.is_empty():
 		samples.append(edge)
 
