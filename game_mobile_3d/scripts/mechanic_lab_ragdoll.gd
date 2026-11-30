@@ -37,6 +37,9 @@ const WALL_ARM_HANDOFF_MIN_GAP := 3.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_BRACE_MIN_GAP := 2.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_LANDING_BLEND_END := 0.5
 const WALL_SHOULDER_SLIDE_WINDOW := 5.0 / 60.0
+const CORNER_SHOULDER_BIAS := 0.025
+const CORNER_SHOULDER_OPEN_COS := 0.5
+const CORNER_SHOULDER_NORMAL_DOT := 0.35
 const BABY_ATTACK_HANDOFF_SWEEP_TICKS := 2
 const WALL_SLIDE_MIN_GAP := 4.0 * SOURCE_ANCHOR_TOLERANCE
 const FIRST_WALL_SHOULDER_SLIDE_MIN_GAP := 0.17
@@ -71,6 +74,7 @@ var _source_joint_biases: Dictionary[RID, float]
 var _prepared_source_joints: Array[PhysicalPart]
 var _wall_handoff_frame := -1
 var _launch_frame := -1
+var _corner_shoulder_bias_started := false
 var _tuned_wall_poses: Dictionary[String, Vector3]
 var _baby_handoff_wall_entries: Dictionary[String, Dictionary]
 var joint_span_multiplier := 1.0
@@ -113,6 +117,7 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 			flat_floor, floor_impact_limb_share, limit_first_contact_stretch, linear_override, upward_override):
 		return false
 	_launch_frame = Engine.get_physics_frames()
+	_corner_shoulder_bias_started = false
 	if use_tuned_wall_sweep:
 		for name: String in bodies:
 			var body: PhysicalBone3D = bodies[name]
@@ -137,7 +142,11 @@ func _correct_physical_pose() -> void:
 	if not running or _pose_correction_frame == frame:
 		return
 	if _tuned_wall_poses.is_empty():
+		var soften_shoulders := _should_soften_corner_shoulders(frame)
 		super._correct_physical_pose()
+		if soften_shoulders:
+			for name: String in ["Arm.L", "Arm.R"]:
+				_set_source_joint_bias(source_joint_rids[name], CORNER_SHOULDER_BIAS)
 		return
 	if not use_tuned_wall_sweep:
 		var first_solve := frame <= _launch_frame + 1
@@ -169,6 +178,47 @@ func _correct_physical_pose() -> void:
 		# corrected pose before saving the start of the next sweep.
 		_sweep_tuned_lab_walls()
 	_save_wall_sweep_positions()
+
+func _should_soften_corner_shoulders(frame: int) -> bool:
+	if not reconcile_attack_shoulders or not _limit_first_contact_stretch or only_lab_floor \
+			or frame - _launch_frame > roundi(WALL_SHOULDER_SLIDE_WINDOW * Engine.physics_ticks_per_second):
+		return false
+	# Check the current boxes before anchor projection can clear one of the
+	# contacts. A fast launch into two faces can drive the cones past sideways
+	# in a single solve, before the regular overshoot bias can take effect.
+	var chest := bodies.Chest as PhysicalBone3D
+	var torso := PhysicsServer3D.body_get_direct_state(chest.get_rid())
+	if torso == null:
+		return false
+	var first_normal := Vector3.ZERO
+	var deepest_wall := 0.0
+	var cones_open := true
+	for name: String in ["Arm.L", "Arm.R"]:
+		var arm: PhysicalBone3D = bodies[name]
+		var state := PhysicsServer3D.body_get_direct_state(arm.get_rid())
+		if state == null:
+			return false
+		var points := _terrain_contacts_at(arm, state.get_space_state(), state.transform)
+		var normal := Vector3.ZERO
+		var deepest := PROJECTION_COLLISION_MARGIN
+		for i in range(0, points.size(), 2):
+			var offset := points[i + 1] - points[i]
+			var depth := offset.length()
+			if depth > deepest and absf(offset.y) < MAX_WALL_NORMAL_Y * depth:
+				deepest = depth
+				normal = offset / depth
+		if normal.is_zero_approx() or absf(first_normal.dot(normal)) >= CORNER_SHOULDER_NORMAL_DOT:
+			return false
+		first_normal = normal
+		deepest_wall = maxf(deepest_wall, deepest)
+		var joint: Dictionary = source_joints[name]
+		var child_pose: Transform3D = state.transform * joint.child_frame
+		var parent_pose: Transform3D = torso.transform * joint.parent_frame
+		cones_open = cones_open and child_pose.basis.x.dot(parent_pose.basis.x) >= CORNER_SHOULDER_OPEN_COS
+	if not _corner_shoulder_bias_started and deepest_wall <= TERRAIN_DEEP_OVERLAP and not cones_open:
+		return false
+	_corner_shoulder_bias_started = true
+	return true
 
 func _save_wall_sweep_positions() -> void:
 	for name: String in _tuned_wall_poses:
