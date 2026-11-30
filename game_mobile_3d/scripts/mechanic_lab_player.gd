@@ -46,6 +46,7 @@ var _bow_meshes: Array[Mesh]
 var _bow_grip_from := Transform3D.IDENTITY
 var _bow_down := false
 var _bow_drawing := false
+var _bow_release_pending := false
 var _bow_held_seconds := 0.0
 var _bow_charge_ready_time := INF
 var _bow_draw_seconds := 0.0
@@ -252,7 +253,7 @@ func _physics_process(delta: float) -> void:
 func _bow_locks_ground_movement() -> bool:
 	# The MD2 controller input tree runs ranged aim instead of PlayerMove
 	# while the ranged input is held. Release hands control back to movement.
-	return bow_equipped and _bow_down and _bow_drawing and is_on_floor()
+	return bow_equipped and _bow_drawing and not _bow_release_pending and is_on_floor()
 
 func _live_movement_input_enabled() -> bool:
 	return not _bow_locks_ground_movement() and super._live_movement_input_enabled()
@@ -277,6 +278,9 @@ func attack(value: bool) -> void:
 	if bow_equipped:
 		if value and not bow_busy():
 			_begin_bow_draw()
+		elif not value and _bow_drawing:
+			# The next press can start a later draw, but cannot undo this release.
+			_bow_release_pending = true
 		_bow_down = value
 		return
 	if crossbow_equipped:
@@ -300,6 +304,7 @@ func _begin_bow_draw() -> void:
 		_bow_grip_from = _bow_mount.transform
 		source_transition.begin(BOW_DRAW_BLEND_SECONDS)
 	_bow_drawing = true
+	_bow_release_pending = false
 	_bow_aim_tick = -1
 	_bow_held_seconds = 0.0
 	_bow_charge_ready_time = INF
@@ -314,6 +319,7 @@ func _begin_bow_draw() -> void:
 func release_inputs() -> void:
 	_bow_down = false
 	_bow_drawing = false
+	_bow_release_pending = false
 	_bow_recovery = 0.0
 	_bow_charge_ready_time = INF
 	bow_release_pose_time = INF
@@ -458,13 +464,14 @@ func _animate(delta: float) -> void:
 				_begin_bow_draw()
 		if _bow_drawing:
 			_bow_draw_seconds += draw_step
-			if _bow_down:
+			if not _bow_release_pending:
 				_bow_held_seconds += draw_step
 				if _bow_charge_ready_time == INF and Bow.is_fully_drawn(_bow_held_seconds):
 					_bow_charge_ready_time = effects.clock + delta - maxf(0.0, _bow_held_seconds - Bow.CHARGE_TIME)
 			_bow_action_time = lerpf(Bow.DRAW_START, Bow.DRAW_HOLD, clampf(_bow_draw_seconds / Bow.CHARGE_TIME, 0.0, 1.0))
-			if not _bow_down and _bow_draw_seconds >= BOW_MIN_DRAW_SECONDS:
+			if _bow_release_pending and _bow_draw_seconds >= BOW_MIN_DRAW_SECONDS:
 				_bow_drawing = false
+				_bow_release_pending = false
 				_bow_recovery = Bow.ATTACK_PERIOD_SECONDS
 				_bow_action_time = Bow.RELEASE_START
 				release_bow = true

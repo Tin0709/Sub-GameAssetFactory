@@ -2058,6 +2058,17 @@ func check_bow_redraw_after_recovery(lab: Node3D) -> void:
 	attack(false)
 	await ticks(12)
 	check(lab._bow.ammo == ammo - 2, "Releasing the new draw consumes exactly one more arrow")
+	lab.reset_player()
+	await ticks(12)
+	attack(true)
+	attack(false)
+	attack(true)
+	await ticks(10)
+	check(lab._bow.ammo == ammo - 1 and player._bow_recovery > 0.0 and not player._bow_drawing,
+		"A new press before the minimum draw finishes cannot undo a released arrow")
+	attack(false)
+	await ticks(30)
+	check(lab._bow.ammo == ammo - 1, "A press released before recovery does not start a second draw")
 
 
 func check_weapon_idle(lab: Node3D, menu: OptionButton) -> void:
