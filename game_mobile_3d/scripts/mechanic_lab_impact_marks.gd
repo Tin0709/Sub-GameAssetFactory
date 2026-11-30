@@ -163,6 +163,21 @@ func _process(_delta: float) -> void:
 			mark.material_override.set_shader_parameter(&"tint", tint)
 	set_process(active)
 
+
+func clear_floor_marks() -> void:
+	var floor_id := _terrain.get_instance_id()
+	var active := false
+	for i in _marks.size():
+		if _ticks[i] < 0.0:
+			continue
+		if _receiver_ids[i] == floor_id:
+			_marks[i].hide()
+			_ticks[i] = -1.0
+		else:
+			active = true
+	set_process(active)
+
+
 func clear() -> void:
 	_ticks.fill(-1)
 	for mark in _marks:

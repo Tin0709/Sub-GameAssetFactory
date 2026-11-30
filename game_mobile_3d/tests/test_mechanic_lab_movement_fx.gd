@@ -261,6 +261,25 @@ func check_stone_wall_ground_cues(lab: Node3D) -> void:
 		"The Pickaxe wave uses the real stone cap, its two sides and its tint")
 	check(marks._marks.any(func(mark): return mark.visible and absf(mark.global_position.y - 2.5) < 0.01),
 		"The Pickaxe crack is stamped on the wall rather than the grass below")
+	var wall_slot: int = marks._marks.find_custom(func(mark): return mark.visible)
+	if wall_slot >= 0:
+		var floor := lab.get_node("HUD/FloorSurface") as OptionButton
+		var original_surface := floor.selected
+		var floor_slot: int = marks._next
+		var wall_birth: float = marks._ticks[wall_slot]
+		check(marks.stamp(Vector3.ZERO, lab._floor_surface), "A separate crack is stamped on the floor")
+		for frame in 4:
+			await physics_frame
+		check(marks._marks[floor_slot].visible, "Both floor and wall cracks are visible before the swap")
+		var replacement := 1 if original_surface == 0 else 0
+		floor.select(replacement)
+		floor.item_selected.emit(replacement)
+		check(not marks._marks[floor_slot].visible and marks._ticks[floor_slot] < 0.0,
+			"The old floor crack clears when the surface changes")
+		check(marks._marks[wall_slot].visible and marks._ticks[wall_slot] == wall_birth and marks.is_processing(),
+			"Changing the floor keeps the wall crack and its existing fade clock")
+		floor.select(original_surface)
+		floor.item_selected.emit(original_surface)
 	arena.item_selected.emit(0)
 	check(not ring.visible and lab._tool_slam_time < 0.0,
 		"The wave retires as soon as its supporting wall is removed")

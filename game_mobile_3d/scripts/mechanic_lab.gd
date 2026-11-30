@@ -1384,7 +1384,7 @@ func _select_floor_surface(index: int) -> void:
 	material.set_shader_parameter("source_terrain_tiles", tiles)
 	_floor_surface = surface
 	if _gauntlet_impact_marks != null:
-		_gauntlet_impact_marks.clear()
+		_gauntlet_impact_marks.clear_floor_marks()
 	_foot_contact_tick = -1
 	_landing_contact_tick = -1
 	_prepare_surface_audio(surface)
