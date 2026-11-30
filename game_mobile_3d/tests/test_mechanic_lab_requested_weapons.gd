@@ -219,10 +219,45 @@ func check_shader_slots_during_crowd_spawn(lab: Node3D) -> void:
 		lab._process(0.0)
 	check(clips.size() == 6, "Crossbow clips still prepare after the crowd finishes")
 
+func check_crossbow_mesh_preparation(lab: Node3D) -> void:
+	lab.set_process(false)
+	await ticks(12)
+	var actor: CharacterBody3D = lab.get("player")
+	var earlier_steps: int = 4 + lab._pending_crossbow_clips.size() + lab._pending_melee_pipeline_samples.size()
+	for step in earlier_steps:
+		lab._last_combat_preparation_frame_us = Time.get_ticks_usec()
+		lab._prepare_combat_resource()
+	check(lab._prepared_crossbow_meshes.is_empty() and lab._pending_crossbow_mesh_loads.size() == 3,
+		"Crossbow meshes wait for the existing preparation steps")
+	actor.set("combat_requested", true)
+	lab._last_combat_preparation_frame_us = Time.get_ticks_usec()
+	check(not lab._prepare_combat_resource() and lab._prepared_crossbow_meshes.is_empty(),
+		"Mesh preparation yields to live combat input")
+	actor.set("combat_requested", false)
+	for step in 3:
+		lab._last_combat_preparation_frame_us = Time.get_ticks_usec()
+		lab._prepare_combat_resource()
+		check(lab._prepared_crossbow_meshes.size() == step + 1, "Each idle update imports one Crossbow mesh")
+	var prepared: Dictionary = lab._prepared_crossbow_meshes.duplicate()
+	check(prepared.size() == 3 and not prepared.values().has(null) and lab._crossbow == null,
+		"Preparing the three meshes keeps the equipped weapon and live effects untouched")
+	equip(lab.get_node("HUD/Weapon"), lab.Weapon.CROSS_POLLINATOR)
+	check(lab._crossbow != null and lab._crossbow.bolt_mesh == prepared.get(&"bolt")
+		and lab._crossbow_mount.mesh == prepared.get(&"carry")
+		and actor.get("_crossbow_recoil_mesh") == prepared.get(&"recoil"),
+		"Equipping the Crossbow uses all three prepared meshes")
+	check(lab._prepared_crossbow_meshes.is_empty() and lab._pending_crossbow_mesh_loads.is_empty(),
+		"Equipping consumes the prepared meshes and pending imports")
+
 func run() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
+	if OS.get_cmdline_user_args().has("--crossbow-mesh-prewarm"):
+		await check_crossbow_mesh_preparation(lab)
+		print("MECHANIC_LAB_CROSSBOW_MESH_PREWARM failures=", failures)
+		quit(0 if failures == 0 else 1)
+		return
 	if OS.get_cmdline_user_args().has("--crowd-projectile-prewarm"):
 		await check_shader_slots_during_crowd_spawn(lab)
 		print("MECHANIC_LAB_CROWD_PROJECTILE_PREWARM failures=", failures)
