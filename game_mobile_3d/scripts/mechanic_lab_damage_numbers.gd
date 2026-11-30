@@ -152,7 +152,7 @@ func present(delta: float) -> void:
 			return a.depth < b.depth or (a.depth == b.depth and a.hit_order < b.hit_order))
 	if has_new_numbers:
 		if camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
-			_place_new_numbers(camera_side, camera_up)
+			_place_new_numbers(camera, camera_side, camera_up)
 		elif _numbers.size() == 1:
 			_numbers[0].layout_pending = false
 	var slot := 0
@@ -189,9 +189,9 @@ func present(delta: float) -> void:
 		multimesh.buffer = _instance_buffer
 	multimesh.visible_instance_count = glyph_count
 
-func _place_new_numbers(side: Vector3, up: Vector3) -> void:
+func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 	var bar_cells := _damage_bar_cells(side, up)
-	if _numbers.size() == 1 and bar_cells.is_empty():
+	if _numbers.size() == 1 and _numbers[0].splash and bar_cells.is_empty():
 		_numbers[0].layout_pending = false
 		return
 	var steps := LAYOUT_STEPS
@@ -200,6 +200,7 @@ func _place_new_numbers(side: Vector3, up: Vector3) -> void:
 		steps.insert(1, Vector2(0.0, 0.52))
 	var occupied := {}
 	var new_direct := PackedInt32Array()
+	var new_direct_ranges: Array[Rect2] = []
 	var indices := _layout_indices()
 	var dense_bounds := _dense_layout_bounds(side, up, steps, indices)
 	var dense_counts := PackedInt32Array()
@@ -219,13 +220,14 @@ func _place_new_numbers(side: Vector3, up: Vector3) -> void:
 		var number := _numbers[index]
 		var centre := Vector2(number.centre.dot(side), number.centre.dot(up))
 		var extent := _label_extent(number)
+		var view_range := Rect2() if number.splash else _direct_pop_view_range(number, camera, side, extent)
 		var reach := Vector2(minf(extent.x * 2.0, 1.0), extent.y * 2.0)
 		var pop_travel := POP_TRAVEL if number.splash else DIRECT_POP_TRAVEL
 		var travel := Vector2(number.travel.dot(side), number.travel.dot(up)) * pop_travel
 		var best_blocked := true
 		var best := 0x7fffffff
 		for step: Vector2 in steps:
-			var offset := step * reach
+			var offset := _constrain_pop_offset(step * reach, view_range)
 			var point := centre + offset
 			var blocked := false
 			if not bar_cells.is_empty():
@@ -247,11 +249,36 @@ func _place_new_numbers(side: Vector3, up: Vector3) -> void:
 		_measure_cells(occupied, centre + number.layout_offset, extent, true, dense_counts, dense_bounds)
 		if not number.splash and _numbers.size() >= DIRECT_POP_MIN_LABELS and new_direct.size() < DIRECT_POP_MAX_LABELS:
 			new_direct.append(index)
+			new_direct_ranges.append(view_range)
 	var pop_frames: Array[Array] = []
 	if new_direct.size() > 1:
 		pop_frames = _project_pop_frames(side, up, new_direct)
-	for index in new_direct:
-		_refine_direct_pop(_numbers[index], index, side, up, steps, bar_cells, pending_count > LAYOUT_LIMIT, pop_frames)
+	for i in new_direct.size():
+		var index := new_direct[i]
+		_refine_direct_pop(_numbers[index], index, side, up, steps, bar_cells, pending_count > LAYOUT_LIMIT,
+			pop_frames, new_direct_ranges[i])
+
+func _direct_pop_view_range(number: DamageNumber, camera: Camera3D, side: Vector3, extent: Vector2) -> Rect2:
+	if camera.is_position_behind(number.centre):
+		return Rect2()
+	var viewport := camera.get_viewport().get_visible_rect()
+	var start := camera.unproject_position(number.centre)
+	var pixels_per_unit := camera.unproject_position(number.centre + side).x - start.x
+	var half_size := extent * pixels_per_unit
+	if not viewport.intersects(Rect2(start - half_size, half_size * 2.0)):
+		return Rect2()
+	# The number stays in one lane while it rises. Fit its initial sweep
+	# using the peak glyph size, then let the rest of its flight play out.
+	var finish := camera.unproject_position(_number_position(number, number.age + POP_LAYOUT_TIMES.back()))
+	var low := start.min(finish) - half_size
+	var high := start.max(finish) + half_size
+	# Moving up in the camera's plane moves toward smaller pixel Y.
+	var min_offset := Vector2(viewport.position.x - low.x, high.y - viewport.end.y) / pixels_per_unit
+	var max_offset := Vector2(viewport.end.x - high.x, low.y - viewport.position.y) / pixels_per_unit
+	return Rect2(min_offset, max_offset - min_offset)
+
+static func _constrain_pop_offset(offset: Vector2, view_range: Rect2) -> Vector2:
+	return offset.clamp(view_range.position, view_range.end) if view_range.has_area() else offset
 
 func _project_pop_frames(side: Vector3, up: Vector3, direct_indices: PackedInt32Array) -> Array[Array]:
 	# Project the shared flight paths once. Apply each peer's latest lane
@@ -292,7 +319,7 @@ func _layout_indices() -> PackedInt32Array:
 	return indices
 
 func _refine_direct_pop(number: DamageNumber, index: int, side: Vector3, up: Vector3,
-		steps: Array, bar_cells: Dictionary, overflow: bool, pop_frames: Array[Array]) -> void:
+		steps: Array, bar_cells: Dictionary, overflow: bool, pop_frames: Array[Array], view_range: Rect2) -> void:
 	# Price the actual labels during the pop. A fast-rising direct number
 	# can enter an occupied spot even when its birth position is clear.
 	var extent := _label_extent(number)
@@ -303,7 +330,7 @@ func _refine_direct_pop(number: DamageNumber, index: int, side: Vector3, up: Vec
 	if overflow:
 		_append_visible_outer_lanes(lanes, number, side, up, extent, reach)
 	for step: Vector2 in lanes:
-		var offset := step * reach
+		var offset := _constrain_pop_offset(step * reach, view_range)
 		offsets.append(offset)
 		offset_bounds = offset_bounds.expand(offset)
 	var samples: Array[Rect2] = []
