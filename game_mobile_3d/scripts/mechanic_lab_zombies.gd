@@ -164,6 +164,7 @@ var _baby_build_layout: Dictionary
 var _baby_bake_steps: Array[Callable]
 var _digits: Array[Texture2D]
 var _last_spawn_search: SpawnSearch
+var _spawn_obstacles: Array[AABB] = []
 var _spawn_serial := 0
 var _attack_serial := -1
 var _landing_serial := -1
@@ -248,6 +249,14 @@ func _note_sight_geometry(node: Node) -> void:
 func has_only_lab_floor(floor: CollisionShape3D) -> bool:
 	return floor != null and _open_sight_floor == floor \
 		and (_attacker.collision_layer & Zombie.LEVEL_COLLISION_MASK) == 0
+
+func set_lab_spawn_obstacles(bounds: Array[AABB]) -> void:
+	_spawn_obstacles.clear()
+	for box in bounds:
+		_spawn_obstacles.append(box.grow(SPACING * 0.5))
+	_last_spawn_search = null
+	if _spawn_obstacles.is_empty():
+		_watch_lab_sight_geometry()
 
 func clear_sight_above_open_floor(ray_bottom: float) -> bool:
 	if not is_instance_valid(_open_sight_floor) or not _open_sight_floor.is_inside_tree() \
@@ -349,7 +358,7 @@ static func _mark_spawn_position(search: SpawnSearch, point: Vector3) -> void:
 	positions.append(point)
 	search.occupied[cell] = positions
 
-static func _find_spawn_point(player_position: Vector3, facing: Basis, search: SpawnSearch) -> Vector3:
+func _find_spawn_point(player_position: Vector3, facing: Basis, search: SpawnSearch) -> Vector3:
 	var preferred := player_position + facing * Vector3(0.42, 0.0, 1.78)
 	preferred.x = clampf(preferred.x, -FLOOR_LIMIT, FLOOR_LIMIT)
 	preferred.z = clampf(preferred.z, -FLOOR_LIMIT, FLOOR_LIMIT)
@@ -375,9 +384,12 @@ static func _find_spawn_point(player_position: Vector3, facing: Basis, search: S
 static func _spawn_cell(point: Vector3) -> Vector2i:
 	return Vector2i(floori(point.x / SPACING), floori(point.z / SPACING))
 
-static func _spawn_point_clear(point: Vector3, player_position: Vector3, occupied: Dictionary[Vector2i, PackedVector3Array]) -> bool:
+func _spawn_point_clear(point: Vector3, player_position: Vector3, occupied: Dictionary[Vector2i, PackedVector3Array]) -> bool:
 	if point.distance_squared_to(player_position) < SPACING * SPACING:
 		return false
+	for obstacle in _spawn_obstacles:
+		if obstacle.has_point(point):
+			return false
 	var cell := _spawn_cell(point)
 	for x in range(cell.x - 1, cell.x + 2):
 		for z in range(cell.y - 1, cell.y + 2):

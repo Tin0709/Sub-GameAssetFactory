@@ -57,6 +57,7 @@ const GROUND_SLAM_CORNERS := [Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0,
 const GROUND_SLAM_SIDES := [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]
 const TOOL_SHAKE_HEIGHT_FRACTION := 0.0056
 const ZombieStepDust := preload("res://scripts/mechanic_lab_zombie_step_dust.gd")
+const LabZombie := preload("res://scripts/mechanic_lab_zombie.gd")
 const MovementWind := preload("res://scripts/mechanic_lab_movement_wind.gd")
 const PrivateOverworldBundle := preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/private_bundle.gd")
 const Sword := preload("res://scripts/mechanic_lab_sword.gd")
@@ -390,6 +391,7 @@ func _ready() -> void:
 	_setup_render_scale()
 	_setup_frame_rate()
 	var tiles := _setup_floor_surfaces()
+	_setup_arena_layout()
 
 	presentation.setup()
 	reset_player()
@@ -1390,6 +1392,36 @@ func _select_floor_surface(index: int) -> void:
 		var bundle := PrivateOverworldBundle.new()
 		if _use_local_movement_bank(bundle, surface):
 			_movement_audio.load_surface_bank(surface, bundle)
+
+func _setup_arena_layout() -> void:
+	var picker: OptionButton = $HUD/ArenaLayout
+	for title in ["Sân · Trống", "Sân · Vách đá", "Sân · Góc vách"]:
+		picker.add_item(title)
+	picker.select(0)
+	if not _floor_tiles.has("stone"):
+		picker.set_item_disabled(1, true)
+		picker.set_item_disabled(2, true)
+		picker.tooltip_text = "Vách thử cần texture đá đã xác minh trong MD2 Research."
+	picker.item_selected.connect(_select_arena_layout)
+
+func _select_arena_layout(index: int) -> bool:
+	var picker: OptionButton = $HUD/ArenaLayout
+	var fixtures := $ArenaFixtures
+	var current := fixtures.get_child_count()
+	if index != current:
+		if picker.is_item_disabled(index):
+			picker.select(current)
+			$HUD/SpawnStatus.text = "Thiếu texture đá đã xác minh để đặt vách."
+			return false
+		var actor_layers := player.collision_layer | LabZombie.LIVING_ZOMBIE_LAYER | LabZombie.CORPSE_COLLISION_LAYER
+		if not fixtures.apply_layout(index, _floor_tiles.get("stone"), actor_layers):
+			picker.select(current)
+			$HUD/SpawnStatus.text = "Chỗ đặt vách đang có nhân vật hoặc zombie."
+			return false
+		$Zombies.set_lab_spawn_obstacles(fixtures.active_bounds())
+		_spark_wall_frame = -1
+	picker.select(index)
+	return true
 
 func _setup_render_scale() -> void:
 	var picker: OptionButton = $HUD/RenderScale
@@ -2970,14 +3002,20 @@ func _setup_tuning_presets() -> void:
 	menu.id_pressed.connect(_apply_preset_action)
 
 func _capture_tuning() -> Dictionary:
-	var settings := {"base_zombie": $HUD/BaseZombieToggle.button_pressed}
+	var settings := {
+		"base_zombie": $HUD/BaseZombieToggle.button_pressed,
+		"arena_layout": $ArenaFixtures.get_child_count(),
+	}
 	for key: String in PRESET_RANGES:
 		settings[key] = (get_node(PRESET_RANGES[key]) as Range).value
 	for key: String in PRESET_OPTIONS:
 		settings[key] = (get_node(PRESET_OPTIONS[key]) as OptionButton).get_selected_id()
 	return settings
 
-func _apply_tuning(settings: Dictionary) -> void:
+func _apply_tuning(settings: Dictionary) -> bool:
+	var arena: Variant = settings.get("arena_layout")
+	if arena is int and arena >= 0 and arena < $HUD/ArenaLayout.item_count and not _select_arena_layout(arena):
+		return false
 	var values := _default_tuning.merged(settings, true)
 	for key: String in PRESET_RANGES:
 		var value: Variant = values[key]
@@ -2994,6 +3032,7 @@ func _apply_tuning(settings: Dictionary) -> void:
 	var base_zombie: Variant = values.base_zombie
 	if base_zombie is bool:
 		$HUD/BaseZombieToggle.button_pressed = base_zombie
+	return true
 
 func _apply_preset_action(action: int) -> void:
 	if action == PresetAction.DEFAULTS:
@@ -3021,8 +3060,8 @@ func _apply_preset_action(action: int) -> void:
 	var error := config.load(path)
 	var settings: Variant = config.get_value("preset", "settings", null) if error == OK else null
 	if settings is Dictionary:
-		_apply_tuning(settings)
-		$HUD/SpawnStatus.text = "Đã nạp cấu hình %s." % slot
+		if _apply_tuning(settings):
+			$HUD/SpawnStatus.text = "Đã nạp cấu hình %s." % slot
 	else:
 		$HUD/SpawnStatus.text = "Không thể đọc cấu hình %s." % slot
 
