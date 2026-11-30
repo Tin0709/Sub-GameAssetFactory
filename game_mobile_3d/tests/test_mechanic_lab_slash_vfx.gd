@@ -638,6 +638,8 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 	for slot in [0, 1, 2, 5, 8, 9, 10]:
 		for airborne in ([false, true] if slot in [0, 10] else [false]):
 			var wall_cases := [Vector2(INF, 0.0), Vector2(0.9, 0.0)]
+			if not airborne and slot == 0:
+				wall_cases.append(Vector2(0.6, 0.0))
 			if airborne and slot == 10:
 				wall_cases.append_array([Vector2(0.52, 0.0), Vector2(1.35, 0.0), Vector2(0.9, -12.0)])
 			for wall_case: Vector2 in wall_cases:
@@ -685,9 +687,19 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 				var frames := 0
 				var furthest := -INF
 				var nearest := INF
+				var saw_cover_edge := false
 				var until := Engine.get_physics_frames() + Engine.physics_ticks_per_second
 				while Engine.get_physics_frames() < until:
 					await process_frame
+					var points: Array = actor.effects.samples
+					if points.size() >= 3:
+						var hidden: Dictionary = points[-3]
+						var edge: Dictionary = points[-2]
+						var tip: Dictionary = points[-1]
+						var tick := 1.0 / Engine.physics_ticks_per_second
+						saw_cover_edge = saw_cover_edge or (hidden.section == edge.section and edge.section == tip.section
+							and hidden.tip_u == 0.0 and edge.tip_u > 0.0 and tip.tip_u > 0.0
+							and tip.time - edge.time > 0.000001 and tip.time - edge.time < tick - 0.000001)
 					if blade_wall_material != null:
 						var count := int(blade_wall_material.get_shader_parameter("blade_blocker_count"))
 						boxes_seen = maxi(boxes_seen, count)
@@ -708,6 +720,8 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 					check(frames == 0, "A wall entirely in front of the Axe dive's ribbon hides it")
 				elif (slot in [0, 10] or wall == null) and is_zero_approx(tilt):
 					check(frames > 0, "The unobstructed portion of the ribbon still draws for %s" % context)
+				if slot == 0 and not airborne and is_equal_approx(wall_face, 0.6):
+					check(saw_cover_edge, "Sabre can start a visible strip within the first tick it clears a wall")
 				if wall != null:
 					if is_zero_approx(tilt):
 						check(furthest <= wall_face + 0.0001, "The ribbon ends on the player's side of the wall for %s" % context)
