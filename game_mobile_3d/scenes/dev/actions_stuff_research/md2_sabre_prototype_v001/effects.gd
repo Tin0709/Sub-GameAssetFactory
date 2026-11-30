@@ -287,7 +287,7 @@ func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=nu
 		_add_ribbon_strip(a, b, 0.0, ages, a.tint, opacity)
 		if a.tip_u > 0.86 or b.tip_u > 0.86:
 			_add_ribbon_strip(a, b, 0.86, ages, a.edge_tint, opacity * 0.8)
-	if has_surface:
+	if not shown.is_empty():
 		var latest: Dictionary = shown[-1]
 		if is_finite(float(latest.thrust_glint_started)):
 			var glint_age := time - float(latest.thrust_glint_started)
@@ -295,7 +295,12 @@ func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=nu
 			var exposed := smoothstep(0.60, 0.92, float(latest.tip_u))
 			var opacity := intensity * envelope * exposed
 			if opacity > 0.01:
+				# The tip can clear cover before a second ribbon sample is visible.
+				if not has_surface:
+					_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+					has_surface = true
 				_add_thrust_glint(latest, opacity)
+	if has_surface:
 		_mesh.surface_end()
 	_present_landing_sparks(time)
 	_present_sparks(time, display_time < 0.0)

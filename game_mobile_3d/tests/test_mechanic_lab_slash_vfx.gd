@@ -538,7 +538,7 @@ func check_sabre_dive(lab, selector: OptionButton) -> void:
 
 
 func check_sword_thrust_glint(lab, selector: OptionButton) -> void:
-	for wall_face: float in [INF, 1.65]:
+	for wall_face: float in [INF, 1.65, 0.75]:
 		lab.reset_player()
 		for i in 12:
 			await physics_frame
@@ -552,18 +552,21 @@ func check_sword_thrust_glint(lab, selector: OptionButton) -> void:
 			"Sword loads the verified MD2 stab mask into the ribbon material")
 		var forward: Vector3 = actor.visual.global_basis.z.slide(Vector3.UP).normalized()
 		var wall: StaticBody3D
+		var low_wall := wall_face < 1.0
 		if is_finite(wall_face):
+			var height := 1.19 if low_wall else 5.0
 			wall = StaticBody3D.new()
 			wall.transform = Transform3D(Basis.looking_at(forward, Vector3.UP, true),
-				forward * (wall_face + 0.1) + Vector3.UP * 2.5)
+				forward * (wall_face + 0.1) + Vector3.UP * (height * 0.5))
 			var shape := BoxShape3D.new()
-			shape.size = Vector3(4.0, 5.0, 0.2)
+			shape.size = Vector3(4.0, height, 0.2)
 			var collider := CollisionShape3D.new()
 			collider.shape = shape
 			wall.add_child(collider)
 			lab.add_child(wall)
 		attack(true)
 		var seen := false
+		var checked_exposed_sample := false
 		var scope_correct := true
 		var furthest := -INF
 		var first_time := INF
@@ -573,6 +576,8 @@ func check_sword_thrust_glint(lab, selector: OptionButton) -> void:
 			await physics_frame
 			if actor.combo.phase == &"attack" and actor.combo.index == 2 and actor.combo.time > 0.65:
 				break
+			if low_wall and not checked_exposed_sample and actor.combo.phase == &"attack" and actor.combo.index == 2:
+				checked_exposed_sample = check_isolated_thrust_glint(actor.effects)
 			if mesh.get_surface_count() == 0:
 				continue
 			var arrays := mesh.surface_get_arrays(0)
@@ -595,12 +600,35 @@ func check_sword_thrust_glint(lab, selector: OptionButton) -> void:
 			check(seen and first_time >= 11.0 / 30.0 and first_time < 0.45 and furthest > 2.2,
 				"A real Sword finisher shows its directional glint just before and during full extension")
 			check(last_time < 0.58, "The Sword glint fades before the thrust recovers")
+		elif low_wall:
+			check(checked_exposed_sample, "The Sword thrust reaches an isolated exposed sample above the low wall")
 		else:
 			check(furthest <= wall_face + 0.0001, "The Sword glint cannot extend through the wall")
+		if wall != null:
 			wall.free()
 		check(not lab.get_node("CombatImpactLight").visible and lab._contact_sparks._streaks.visible_instance_count == 0,
 			"The whiffed Sword thrust does not display enemy contact feedback")
 		print("SWORD_THRUST wall=", wall_face, " seen=", seen, " first=", first_time, " last=", last_time, " furthest=", furthest)
+
+func check_isolated_thrust_glint(effects: BladeEffects) -> bool:
+	for sample in effects.samples:
+		var age: float = sample.time - sample.thrust_glint_started
+		if sample.tip_u < 0.92 or age < 0.008 or age > 0.080:
+			continue
+		var at_contact := effects.samples_at(sample.time)
+		if at_contact.filter(func(point): return point.tip_u > 0.0).size() != 1:
+			continue
+		# Use the exact sampled instant so this check is independent of render rate.
+		effects.present(sample.time)
+		var mesh: Mesh = effects.ribbon.mesh
+		var uv := PackedVector2Array()
+		if mesh.get_surface_count() == 1:
+			uv = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		check(uv.size() == 6 and Array(uv).all(func(point): return point.y < 0.0),
+			"The exposed sample shows the thrust glint before the ribbon has a visible span")
+		return true
+	return false
+
 
 func check_wall_ribbons(lab, selector: OptionButton) -> void:
 	for slot in [0, 1, 2, 5, 8, 9, 10]:
