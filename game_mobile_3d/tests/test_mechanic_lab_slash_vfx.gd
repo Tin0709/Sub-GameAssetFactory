@@ -694,7 +694,8 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 					await process_frame
 					if check_cover_edge and not saw_cover_edge:
 						var points: Array = actor.effects.samples
-						var tick := 1.0 / Engine.physics_ticks_per_second
+						# The actor samples its swing in steps of at most 1/120 s.
+						var tick := minf(1.0 / Engine.physics_ticks_per_second, 1.0 / 120.0)
 						for index in range(2, points.size()):
 							var hidden: Dictionary = points[index - 2]
 							var edge: Dictionary = points[index - 1]
