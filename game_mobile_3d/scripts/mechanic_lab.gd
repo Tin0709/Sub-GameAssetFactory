@@ -444,7 +444,7 @@ func _ready() -> void:
 	_set_ragdoll_lifetime(lifetime_slider.value)
 	$HUD/DropMedium.disabled = $HUD/SpawnZombie.disabled
 	$HUD/DropHigh.disabled = $HUD/SpawnZombie.disabled
-	$HUD/PlayerHealth.visible = not $HUD/SpawnZombie.disabled
+	$CombatHUD/PlayerHealth.visible = not $HUD/SpawnZombie.disabled
 	$HUD/Weapon.disabled = true
 	$HUD/DropMedium.pressed.connect(_drop_player.bind(5.0))
 	$HUD/DropHigh.pressed.connect(_drop_player.bind(7.0))
@@ -825,7 +825,7 @@ func _select_weapon(index: int) -> void:
 		$Zombies.equipped_air_strike = CurvedGreatsword.AIR_STRIKE
 		$Zombies.equipped_air_offset = CurvedGreatsword.AIR_OFFSET
 		$Zombies.equipped_air_delay = CurvedGreatsword.AIR_CONTACT_DELAY
-	$HUD/CrossbowAmmo.visible = crossbow_equipped or bow_equipped
+	$CombatHUD/CrossbowAmmo.visible = crossbow_equipped or bow_equipped
 	if bow_equipped:
 		_set_bow_ammo(_bow.ammo)
 	elif crossbow_equipped:
@@ -1335,11 +1335,11 @@ func _mount_weapon(mesh: Mesh, socket: BoneAttachment3D, mesh_name: String, offs
 
 func _set_crossbow_ammo(amount: int) -> void:
 	if _equipped_weapon == Weapon.CROSS_POLLINATOR:
-		$HUD/CrossbowAmmo.text = "Đạn nỏ  %d / %d" % [amount, CrossPollinator.AMMO_MAX]
+		$CombatHUD/CrossbowAmmo.text = "Đạn nỏ  %d / %d" % [amount, CrossPollinator.AMMO_MAX]
 
 func _set_bow_ammo(amount: int) -> void:
 	if _equipped_weapon == Weapon.BOW:
-		$HUD/CrossbowAmmo.text = "Mũi tên  %d / %d" % [amount, Bow.AMMO_LIMIT]
+		$CombatHUD/CrossbowAmmo.text = "Mũi tên  %d / %d" % [amount, Bow.AMMO_LIMIT]
 
 func _on_grounded_attack(index: int, clip: String, serial: int, sample_time: float) -> void:
 	if clip != CrossPollinator.SHOT:
@@ -3014,6 +3014,10 @@ func _physics_process(_delta: float) -> void:
 		_combat_audio.slam_landed(_slam_audio_point, _slam_audio_surface)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.physical_keycode == KEY_F1 and event.pressed and not event.echo:
+		_toggle_combat_view()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.physical_keycode == KEY_T and event.pressed and not event.echo:
 		var next_hour: float = TIME_PRESETS[0]
 		for preset: float in TIME_PRESETS:
@@ -3035,6 +3039,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			_:
 				return
 		get_viewport().set_input_as_handled()
+
+func _toggle_combat_view() -> void:
+	var hud: CanvasLayer = $HUD
+	if hud.visible:
+		# Popup menus have their own windows and can retain keyboard focus.
+		for control in hud.find_children("*", "BaseButton", true, false):
+			if control is OptionButton or control is MenuButton:
+				control.get_popup().hide()
+	hud.visible = not hud.visible
+	$CombatHUD/ViewMode.text = "Xem combat · F1" if hud.visible else "Điều khiển · F1"
 
 func _set_ragdoll_launch(percent: float) -> void:
 	$Zombies.ragdoll_launch_multiplier = percent * 0.01
@@ -3358,7 +3372,7 @@ func _on_player_hit(amount: int) -> void:
 		return
 	var lost := mini(player_health, amount)
 	player_health -= lost
-	$HUD/PlayerHealth.text = "%d / %d HP" % [player_health, MAX_PLAYER_HEALTH]
+	$CombatHUD/PlayerHealth.text = "%d / %d HP" % [player_health, MAX_PLAYER_HEALTH]
 	_combat_audio.player_hurt()
 	_show_player_hit(lost)
 	if player_health == 0:
@@ -3371,7 +3385,7 @@ func _on_player_hit(amount: int) -> void:
 		$HUD/CrowdSpawnCount.get_popup().hide()
 		$HUD/Weapon.disabled = true
 		$HUD/PlayerSkin.disabled = true
-		$HUD/Defeat.show()
+		$CombatHUD/Defeat.show()
 
 func _show_player_hit(lost: int) -> void:
 	if _player_overlays.is_empty():
@@ -3415,12 +3429,12 @@ func reset_player() -> void:
 		player.is_dead = false
 		player.set_process_input(true)
 		player.set_process_unhandled_input(true)
-		$HUD/Defeat.hide()
+		$CombatHUD/Defeat.hide()
 		$HUD/Weapon.disabled = _weapon_mesh == null or not player.combo.native_enabled
 		$HUD/PlayerSkin.disabled = false
 	player_health = MAX_PLAYER_HEALTH
 	_stop_crowd_spawn()
-	$HUD/PlayerHealth.text = "%d / %d HP" % [player_health, MAX_PLAYER_HEALTH]
+	$CombatHUD/PlayerHealth.text = "%d / %d HP" % [player_health, MAX_PLAYER_HEALTH]
 	_clear_player_flash()
 	_pending_player_damage = 0
 	if _player_damage_numbers != null:

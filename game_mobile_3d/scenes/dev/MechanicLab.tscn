@@ -77,22 +77,6 @@ theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 20
 text = "MechanicLab · 100 × 100 block"
 
-[node name="PlayerHealth" type="Label" parent="HUD"]
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -225.0
-offset_top = 12.0
-offset_right = -18.0
-offset_bottom = 38.0
-mouse_filter = 2
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
-theme_override_constants/shadow_offset_x = 1
-theme_override_constants/shadow_offset_y = 2
-theme_override_font_sizes/font_size = 18
-text = "100 / 100 HP"
-horizontal_alignment = 2
-
 [node name="TimeOfDay" type="Label" parent="HUD"]
 anchors_preset = 1
 anchor_left = 1.0
@@ -455,18 +439,6 @@ theme_override_styles/panel = SubResource("defeat_card")
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="CrossbowAmmo" type="Label" parent="HUD"]
-visible = false
-offset_left = 794.0
-offset_top = 69.0
-offset_right = 970.0
-offset_bottom = 103.0
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
-theme_override_constants/shadow_offset_x = 1
-theme_override_constants/shadow_offset_y = 2
-theme_override_font_sizes/font_size = 16
-vertical_alignment = 1
-
 [node name="RagdollTuning" type="HBoxContainer" parent="HUD"]
 offset_left = 18.0
 offset_top = 108.0
@@ -605,7 +577,54 @@ step = 5.0
 scrollable = false
 tooltip_text = "Giữ nhịp đòn cận chiến khi trúng trên mặt đất. 0 ms tắt thử nghiệm."
 
-[node name="Defeat" type="CenterContainer" parent="HUD"]
+[node name="CombatHUD" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="PlayerHealth" type="Label" parent="CombatHUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -225.0
+offset_top = 12.0
+offset_right = -18.0
+offset_bottom = 38.0
+mouse_filter = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 18
+text = "100 / 100 HP"
+horizontal_alignment = 2
+
+[node name="CrossbowAmmo" type="Label" parent="CombatHUD"]
+visible = false
+offset_left = 794.0
+offset_top = 69.0
+offset_right = 970.0
+offset_bottom = 103.0
+mouse_filter = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 16
+vertical_alignment = 1
+
+[node name="ViewMode" type="Button" parent="CombatHUD"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -200.0
+offset_top = -58.0
+offset_right = -18.0
+offset_bottom = -18.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+text = "Xem combat · F1"
+
+[node name="Defeat" type="CenterContainer" parent="CombatHUD"]
 visible = false
 anchor_top = 0.72
 anchor_right = 1.0
@@ -613,23 +632,23 @@ anchor_bottom = 0.72
 offset_bottom = 96.0
 mouse_filter = 2
 
-[node name="Card" type="PanelContainer" parent="HUD/Defeat"]
+[node name="Card" type="PanelContainer" parent="CombatHUD/Defeat"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_styles/panel = SubResource("defeat_card")
 
-[node name="Content" type="VBoxContainer" parent="HUD/Defeat/Card"]
+[node name="Content" type="VBoxContainer" parent="CombatHUD/Defeat/Card"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="Title" type="Label" parent="HUD/Defeat/Card/Content"]
+[node name="Title" type="Label" parent="CombatHUD/Defeat/Card/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Đã gục"
 horizontal_alignment = 1
 
-[node name="Respawn" type="Button" parent="HUD/Defeat/Card/Content"]
+[node name="Respawn" type="Button" parent="CombatHUD/Defeat/Card/Content"]
 custom_minimum_size = Vector2(140, 36)
 layout_mode = 2
 focus_mode = 0
@@ -644,4 +663,5 @@ text = "Thử lại (R)"
 [connection signal="value_changed" from="HUD/RagdollLifetime/Slider" to="." method="_set_ragdoll_lifetime"]
 [connection signal="value_changed" from="HUD/CameraShake/Slider" to="." method="_set_camera_shake_intensity"]
 [connection signal="value_changed" from="HUD/Hitstop/Slider" to="." method="_set_hitstop"]
-[connection signal="pressed" from="HUD/Defeat/Card/Content/Respawn" to="." method="reset_player"]
+[connection signal="pressed" from="CombatHUD/ViewMode" to="." method="_toggle_combat_view"]
+[connection signal="pressed" from="CombatHUD/Defeat/Card/Content/Respawn" to="." method="reset_player"]

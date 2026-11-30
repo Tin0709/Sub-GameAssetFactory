@@ -379,7 +379,7 @@ func run() -> void:
 	contacts.clear()
 
 	equip(menu, 3)
-	var ammo := lab.get_node("HUD/CrossbowAmmo") as Label
+	var ammo := lab.get_node("CombatHUD/CrossbowAmmo") as Label
 	var sound := lab.get_node("HUD/CombatAudioToggle") as CheckButton
 	sound.button_pressed = true
 	var combat_audio = lab.get_node("CombatAudio")
