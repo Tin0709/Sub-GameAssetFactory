@@ -298,11 +298,14 @@ func run() -> void:
 			"%s has its own selector entry and MD2 icon" % NEW_WEAPON_NAMES[i])
 	var staged: Variant = lab.player.get("_prepared_crossbow_clips")
 	var detached: Array = staged.values() if staged is Dictionary else []
+	var profile: Dictionary = CrossPollinator.combat_profile(lab._crossbow_mesh_source)
+	var action_path: String = profile.additional_clips[0].path
+	var prepared_gait_count := detached.size() - (1 if staged is Dictionary and staged.has(action_path) else 0)
 	await check_weapon_movement(lab, menu)
-	check(detached.size() == 6 and detached.all(func(scene): return not is_instance_valid(scene))
+	check(prepared_gait_count == 6 and detached.all(func(scene): return not is_instance_valid(scene))
 		and lab.player.get("_prepared_crossbow_clips") is Dictionary
 		and lab.player.get("_prepared_crossbow_clips").is_empty(),
-		"Equipping Crossbow consumes and frees every detached gait scene")
+		"Equipping Crossbow consumes and frees every prepared source scene")
 	await check_weapon_idle(lab, menu)
 	await check_shovel_run(lab, menu)
 	await check_basic_gauntlets_run(lab, menu)
