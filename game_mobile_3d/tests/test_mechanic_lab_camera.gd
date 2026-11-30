@@ -73,7 +73,13 @@ func check_combat_framing_on_raised_floor(lab) -> void:
 	var actor: CharacterBody3D = lab.player
 	var camera: Camera3D = lab.camera
 	actor._reset_map_actor_at(Vector3(0.8, 2.53, -4.875), -PI * 0.5)
-	camera.size = lab.MIN_CAMERA_SIZE
+	var zoom := InputEventMouseButton.new()
+	zoom.button_index = MOUSE_BUTTON_WHEEL_UP
+	zoom.pressed = true
+	zoom.position = root.get_visible_rect().get_center()
+	for i in 20:
+		root.push_input(zoom, true)
+	check(is_equal_approx(camera.size, lab.MIN_CAMERA_SIZE), "Scrolling reaches the closest combat framing")
 	for i in Engine.physics_ticks_per_second:
 		await physics_frame
 		lab._process(1.0 / Engine.physics_ticks_per_second)
