@@ -344,12 +344,12 @@ func _physics_process(delta: float) -> void:
 			var endpoint: Vector3 = hit.get("position", end)
 			var travel := (endpoint - start).dot(direction)
 			var distance: float = trail.distance + clampf(travel, 0.0, start.distance_to(end) + BOLT_RADIUS)
-			# Time the impact from the swept sphere, which reaches a surface
-			# before its centre reaches the returned surface point.
+			# The final step can end at the swept sphere contact or partway
+			# through the tick when the projectile runs out of flight time.
 			var impact_step := delta - travel_time * float(hit.get("motion_fraction", 1.0))
 			_bolts.remove_at(index)
 			var terrain := not hit.is_empty() and _is_terrain_hit(hit)
-			if not hit.is_empty() and trail.timed:
+			if trail.timed:
 				var tick_start := float(Engine.get_physics_frames()) - 1.0
 				var impact_tick := tick_start + 1.0 - impact_step / delta
 				var impact := _queue_impact(hit, direction, trail.charged, terrain, impact_tick, impact_step)
@@ -358,7 +358,7 @@ func _physics_process(delta: float) -> void:
 				node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 				if terrain:
 					_mask_flying_nose(node, hit.position, hit.normal)
-				else:
+				elif not hit.is_empty():
 					hit.defer_feedback = true
 			else:
 				_stop_trail(trail, distance, hit, terrain, impact_step, render_frame)
@@ -413,9 +413,10 @@ func _queue_impact(hit: Dictionary, direction: Vector3, charged: bool, terrain: 
 		remainder: float) -> Dictionary:
 	var impact := {"hit": hit, "direction": direction, "charged": charged, "terrain": terrain, "tick": tick,
 		"remainder": remainder}
-	if impact_sparks != null and impact_sparks.spawn_count_scale > 0.0:
-		impact.cover = spark_cover.call(hit) if spark_cover.is_valid() else PackedVector4Array()
-	hit.presentation_pending = true
+	if not hit.is_empty():
+		if impact_sparks != null and impact_sparks.spawn_count_scale > 0.0:
+			impact.cover = spark_cover.call(hit) if spark_cover.is_valid() else PackedVector4Array()
+		hit.presentation_pending = true
 	_pending_impacts.append(impact)
 	return impact
 
@@ -439,7 +440,11 @@ func _present_impacts(display_time: float, shown_tick: float) -> void:
 			index += 1
 			continue
 		var hit: Dictionary = impact.hit
-		var age := clampf((shown_tick - float(impact.tick)) / Engine.physics_ticks_per_second, 0.0, impact.remainder)
+		var age := maxf(0.0, (shown_tick - float(impact.tick)) / Engine.physics_ticks_per_second)
+		# Keep the first visible sample of real contacts after a slow frame.
+		# A shot that expires in open air can let its trail fade naturally.
+		if not hit.is_empty():
+			age = minf(age, impact.remainder)
 		if impact.has("node"):
 			_remove_bolt(impact.node)
 			_stop_trail(impact.trail, impact.distance, hit, impact.terrain, age, -1)
@@ -447,14 +452,15 @@ func _present_impacts(display_time: float, shown_tick: float) -> void:
 			impact.trail.age_at_stop = age
 			if impact.terrain:
 				_embed_on_terrain(hit, impact.direction, -1, shown_tick)
-		if impact_sparks != null and impact.has("cover"):
-			impact_sparks.burst(hit.position, impact.direction, hit.normal, age, impact.terrain, impact.charged,
-				impact.cover, true, shown_tick)
-		if not impact.terrain:
-			target_impact_presented.emit(hit, impact.direction, impact.serial)
-		impact_presented.emit(hit)
+		if not hit.is_empty():
+			if impact_sparks != null and impact.has("cover"):
+				impact_sparks.burst(hit.position, impact.direction, hit.normal, age, impact.terrain, impact.charged,
+					impact.cover, true, shown_tick)
+			if not impact.terrain:
+				target_impact_presented.emit(hit, impact.direction, impact.serial)
+			impact_presented.emit(hit)
+			finished += 1
 		_pending_impacts.remove_at(index)
-		finished += 1
 	if finished > 0 and impact_sparks != null:
 		impact_sparks.advance(0.0, true)
 
