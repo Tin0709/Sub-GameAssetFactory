@@ -546,6 +546,7 @@ func run() -> void:
 	await check_bow_target_tracking(lab, menu, target)
 	await check_flying_projectile_cover(lab)
 	check_presented_projectile_expiry(lab)
+	check_live_and_queued_projectile_cover(lab)
 	if DisplayServer.get_name() != "headless":
 		await check_presented_terrain_impacts(lab, menu)
 		await check_presented_flight_trails(lab, menu)
@@ -1497,6 +1498,45 @@ func check_presented_projectile_expiry(lab: Node3D) -> void:
 		weapon.bolt_ended.disconnect(count_end)
 		weapon.impact_presented.disconnect(count_hit)
 		weapon.reset()
+
+
+func check_live_and_queued_projectile_cover(lab: Node3D) -> void:
+	lab.reset_player()
+	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
+	arena.item_selected.emit(2)
+	var rear := lab.get_node_or_null("ArenaFixtures/RearWall") as StaticBody3D
+	check(rear != null, "The ranged cover fixture uses the arena's rear receiver")
+	if rear == null:
+		return
+	var tick := float(Engine.get_physics_frames())
+	for weapon: CrossPollinator in [lab._crossbow, lab._bow]:
+		weapon.reset()
+		var near_hit := {"position": Vector3(-3.3, 1.1, -4.5), "normal": Vector3.BACK,
+			"rid": rear.get_rid(), "shape": 0}
+		var far_hit := near_hit.duplicate()
+		far_hit.position.x = 3.2
+		weapon._queue_impact(near_hit, Vector3.FORWARD, false, true, tick, 0.01)
+		weapon._queue_impact(far_hit, Vector3.FORWARD, false, true, tick, 0.01)
+		var pending := weapon._queue_impact(near_hit.duplicate(), Vector3.FORWARD, true, true, tick + 2.0, 0.01)
+		weapon._present_impacts(INF, tick)
+		weapon.impact_sparks.present(tick)
+		var sparks = weapon.impact_sparks
+		var near_cover: Dictionary = sparks._draw_sparks[0].cover
+		var far_cover: Dictionary = sparks._draw_sparks[sparks._draw_count - 1].cover
+		var count: int = sparks.multimesh.visible_instance_count
+		check(near_cover.get("axes", PackedVector4Array()).size() == 3 and pending.cover.size() == 3,
+			"%s samples the adjacent wall for both current and pending near impacts" % weapon.name)
+		arena.item_selected.emit(1)
+		check(near_cover.get("axes", PackedVector4Array()).is_empty() and pending.cover.is_empty()
+			and sparks.multimesh.visible_instance_count == count,
+			"%s removes stale cover without discarding either active group" % weapon.name)
+		arena.item_selected.emit(2)
+		check(near_cover.get("axes", PackedVector4Array()).size() == 3 and pending.cover.size() == 3
+			and far_cover.get("axes", PackedVector4Array()).is_empty(),
+			"%s restores cover only to the impacts next to the added wall" % weapon.name)
+		weapon.reset()
+	arena.item_selected.emit(0)
+	lab.reset_player()
 
 
 func check_presented_flight_trails(lab: Node3D, menu: OptionButton) -> void:

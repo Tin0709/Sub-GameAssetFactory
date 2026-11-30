@@ -253,8 +253,13 @@ func advance(delta: float, defer_timed_draw := false) -> bool:
 
 func refresh_cover(sample_cover: Callable) -> void:
 	var refreshed: Dictionary[int, bool] = {}
+	var earliest_shown_tick := float(Engine.get_physics_frames()) - 1.0
 	for index in range(_first_slot, _last_slot + 1):
-		var cover := _particles[index].cover
+		var spark := _particles[index]
+		if spark.age >= spark.lifetime and (spark.sample_tick < 0.0 \
+				or spark.sample_tick < earliest_shown_tick or spark.previous_age >= spark.lifetime):
+			continue
+		var cover := spark.cover
 		if not cover.has("query") or refreshed.has(cover.id):
 			continue
 		# Every particle from this impact shares the same cover record.

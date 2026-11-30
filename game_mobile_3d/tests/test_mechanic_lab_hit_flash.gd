@@ -220,9 +220,10 @@ func check_spark_off_budget() -> void:
 		var saved: Dictionary = lab._capture_tuning()
 		picker.select(0)
 		picker.item_selected.emit(0)
+		weapon.refresh_impact_cover()
 		weapon._present_impacts(INF, 14.1)
 		weapon.impact_sparks.present(14.1)
-		check(weapon.impact_sparks.multimesh.visible_instance_count == 0 and shown[0] == 4,
+		check(cover_queries[0] == 2 and weapon.impact_sparks.multimesh.visible_instance_count == 0 and shown[0] == 4,
 			"Switching Off cancels only the sparks of impacts that were waiting")
 		lab._apply_tuning(saved)
 		check(picker.get_selected_id() == picker.get_item_id(off),
