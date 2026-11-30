@@ -93,11 +93,57 @@ func run() -> void:
 	await check_wall_ribbons(lab, selector)
 	await check_extended_blade_cover(lab, selector)
 	await check_shovel_ribbon_history(lab, selector)
+	await check_ribbon_head_tracking(lab, selector)
 	lab.free()
 	await check_cluttered_blade_cover()
 	await check_world_map_slash()
 	print("SABRE_SLASH_VFX failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_ribbon_head_tracking(lab, selector: OptionButton) -> void:
+	lab.reset_player()
+	selector.select(lab.Weapon.SABRE)
+	selector.item_selected.emit(selector.selected)
+	for i in 15:
+		await physics_frame
+	var actor = lab.player
+	var effects = actor.effects
+	var presenter = actor.render_presenter
+	var bone: int = actor._weapon_attachment.bone_idx
+	var base_offset: Transform3D = presenter.marker_offset(actor.marker_base)
+	var tip_offset: Transform3D = presenter.marker_offset(actor.marker_tip)
+	var found := false
+	attack(true)
+	for i in 140:
+		await physics_frame
+		for j in range(1, effects.samples.size() - 1):
+			var sample: Dictionary = effects.samples[j]
+			var next: Dictionary = effects.samples[j + 1]
+			var at: float = sample.time
+			if at <= float(presenter.previous.clock) + 0.001 or at >= float(presenter.current.clock) - 0.001 \
+					or sample.tip_u != 1.0 or next.tip_u != 1.0 or sample.section != next.section \
+					or float(next.time) <= at + 0.000001:
+				continue
+			var pose: Transform3D = presenter.attachment_pose_at(bone, at)
+			var base := (pose * base_offset).origin
+			var tip := (pose * tip_offset).origin
+			if tip.distance_to(sample.tip) < 0.04:
+				continue
+			found = true
+			var saved_tip: Vector3 = sample.tip
+			var exact: Array = effects.samples_at(at, base, tip)
+			var after: Array = effects.samples_at(at + 0.000001, base, tip)
+			check(exact.size() >= 2 and tip.distance_to(exact.back().tip) < 0.00001,
+				"The live ribbon head follows the rendered Sabre on an exact substep")
+			check(after.size() >= 3 and tip.distance_to(after[-2].tip) < 0.001,
+				"The preceding ribbon segment grows continuously from the head")
+			check(sample.tip == saved_tip, "Drawing the ribbon leaves simulated sweep history intact")
+			break
+		if found:
+			break
+	attack(false)
+	check(found, "A real Sabre strike exercises a rendered pose between physics snapshots")
+	lab.reset_player()
 
 func check_shovel_ribbon_history(lab, selector: OptionButton) -> void:
 	var original_rate := Engine.physics_ticks_per_second
