@@ -208,8 +208,7 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 	floor_landing_blended = false
 	floor_impact_blend = 0.0
 	if _flat_floor != null or not source_joints.is_empty():
-		for body: PhysicalBone3D in bodies.values():
-			body.set("pose_correction", _correct_physical_pose)
+		_bind_pose_correction()
 	var handoff_shift := _handoff_wall_clearance() if not source_joints.is_empty() else Vector3.ZERO
 	if not handoff_shift.is_zero_approx():
 		skeleton.global_position += handoff_shift
@@ -266,6 +265,10 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 	set_physics_process(resistance_gain > 0.0)
 	apply_impact(profile, direction, location, distance, linear_override, upward_override)
 	return true
+
+func _bind_pose_correction() -> void:
+	for body: PhysicalBone3D in bodies.values():
+		body.set("pose_correction", _correct_physical_pose)
 
 func _handoff_wall_clearance() -> Vector3:
 	return _solve_handoff_clearance()

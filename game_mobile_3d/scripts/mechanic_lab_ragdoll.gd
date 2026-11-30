@@ -123,6 +123,14 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 			_tuned_wall_poses[name] = body.global_position
 	return true
 
+func _bind_pose_correction() -> void:
+	# The bodies can sleep independently. The first one that reports a
+	# solve can correct the entire rig without the other bodies repeating it.
+	var gate := PHYSICAL_PART.PoseCorrectionGate.new()
+	gate.correct = _correct_physical_pose
+	for body: PHYSICAL_PART in bodies.values():
+		body.shared_pose_correction = gate
+
 func _correct_physical_pose() -> void:
 	var frame := Engine.get_physics_frames()
 	# Every physical bone calls this, but pose correction already processes the whole rig.
