@@ -47,6 +47,7 @@ const SURFACE_DUST := {
 class Particle:
 	var sprite: Sprite3D
 	var cover_material: ShaderMaterial
+	var refreshable_cover := false
 	var origin: Vector3
 	var velocity: Vector3
 	var age := 0.0
@@ -341,6 +342,7 @@ func _next_particle(texture: Texture2D, camera_range := 0.0) -> Particle:
 	_next = (_next + 1) % _particles.size()
 	if particle.sprite.material_override != null:
 		particle.sprite.material_override = null
+	particle.refreshable_cover = false
 	if particle.sprite.texture != texture:
 		particle.sprite.frame = 0
 		particle.sprite.hframes = 8 if texture == _smoke_texture else 1
@@ -436,6 +438,7 @@ func emit_combat_debris(ground_point: Vector3, surface: String, tick: float, med
 			particle.debris_resting = false
 			particle.sprite.global_position = launch_position
 		else:
+			particle.refreshable_cover = true
 			_apply_particle_cover(particle, cover, true)
 		particle.sprite.show()
 	if detailed_debris:
@@ -530,9 +533,30 @@ func emit_combat_puff(ground_point: Vector3, surface: String, tick: float,
 	particle.sprite.scale = Vector3.ONE
 	particle.sprite.global_position = particle.origin
 	particle.sprite.modulate = Color(SURFACE_DUST.get(surface, SURFACE_DUST.grass), particle.opacity)
+	particle.refreshable_cover = true
 	_apply_particle_cover(particle, cover)
 	particle.sprite.show()
 	set_process(true)
+
+func refresh_combat_cover(sample_cover: Callable) -> void:
+	var debris_covers: Dictionary[Vector3, PackedVector4Array] = {}
+	for particle in _particles:
+		if not particle.refreshable_cover or not particle.sprite.visible:
+			continue
+		var debris := particle.debris_drag > 0.0
+		var cover: PackedVector4Array
+		if debris:
+			# A burst of light fragments shares one launch point.
+			if not debris_covers.has(particle.origin):
+				debris_covers[particle.origin] = sample_cover.call(particle.origin,
+					COMBAT_DEBRIS_COVER_RADIUS, COMBAT_PARTICLE_COVER_BOXES)
+			cover = debris_covers[particle.origin]
+		else:
+			cover = sample_cover.call(particle.origin, COMBAT_PUFF_COVER_RADIUS, COMBAT_PARTICLE_COVER_BOXES)
+		if cover.is_empty():
+			particle.sprite.material_override = null
+		else:
+			_apply_particle_cover(particle, cover, debris)
 
 func _apply_particle_cover(particle: Particle, cover: PackedVector4Array, debris_arc := false) -> void:
 	if cover.is_empty():
@@ -545,7 +569,10 @@ func _apply_particle_cover(particle: Particle, cover: PackedVector4Array, debris
 	material.set_shader_parameter(&"effect_origin", particle.origin)
 	material.set_shader_parameter(&"dust_tint", particle.sprite.modulate)
 	material.set_shader_parameter(&"debris_arc", debris_arc)
-	material.set_shader_parameter(&"arc_midpoint", particle.origin)
+	var midpoint := particle.origin
+	if debris_arc and particle.age > 0.0:
+		midpoint += _source_debris_offset(particle.velocity, particle.debris_drag, particle.age * 0.5)
+	material.set_shader_parameter(&"arc_midpoint", midpoint)
 	material.set_shader_parameter(&"cover_count", cover.size() / 3)
 	var shader_axes := cover.duplicate()
 	shader_axes.resize(COMBAT_PARTICLE_COVER_BOXES * 3)

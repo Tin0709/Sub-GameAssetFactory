@@ -1434,6 +1434,9 @@ func _select_arena_layout(index: int) -> bool:
 		for ranged in [_crossbow, _bow]:
 			if ranged != null:
 				ranged.refresh_impact_cover()
+		_refresh_tool_slam_cover()
+		if _movement_dust != null:
+			_movement_dust.refresh_combat_cover(_closest_effect_cover)
 		_foot_contact_tick = -1
 		_landing_contact_tick = -1
 		if index > 0:
@@ -2273,12 +2276,39 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 		receiver: StaticBody3D = null) -> void:
 	var basis := Basis.looking_at(Vector3.BACK.slide(normal), normal, true)
 	var wave := Transform3D(basis, point + normal * GROUND_SLAM_HEIGHT)
+	var floor: CollisionShape3D = $Ground/Collision if receiver == null else receiver.get_node("Collision")
+	if not _sample_tool_slam_cover(point, wave, floor):
+		return
+	_tool_slam_ring.global_transform = wave
+	_tool_slam_ring.hide()
+	_tool_slam_material.set_shader_parameter(&"tint", MovementDust.SURFACE_DUST[surface].lightened(0.36))
+	_tool_slam_duration = GROUND_SLAM_DURATION * _tool_slam_duration_scale
+	_tool_slam_time = sample_time
+	_tool_slam_receiver_id = receiver.get_instance_id() if receiver != null else 0
+	_tool_slam_pending = true
+	if _tool_slam_opacity > 0.0:
+		_pending_melee_pipeline_samples.erase(_make_ground_slam_pipeline_sample)
+
+func _refresh_tool_slam_cover() -> void:
+	if _tool_slam_time < 0.0:
+		return
+	var receiver := instance_from_id(_tool_slam_receiver_id) as StaticBody3D if _tool_slam_receiver_id != 0 else null
+	if _tool_slam_receiver_id == 0 or receiver != null:
+		var floor: CollisionShape3D = $Ground/Collision if receiver == null else receiver.get_node("Collision")
+		var wave := _tool_slam_ring.global_transform
+		var point := wave.origin - wave.basis.y * GROUND_SLAM_HEIGHT
+		if _sample_tool_slam_cover(point, wave, floor):
+			return
+	_tool_slam_time = -1.0
+	_tool_slam_pending = false
+	_tool_slam_ring.hide()
+
+func _sample_tool_slam_cover(point: Vector3, wave: Transform3D, floor: CollisionShape3D) -> bool:
 	var planes := PackedVector3Array()
 	var box_axes := PackedVector4Array()
 	var blocker_axes := PackedVector4Array()
-	var floor: CollisionShape3D = $Ground/Collision if receiver == null else receiver.get_node("Collision")
-	if not _clip_slam_to_stage(point, basis, planes, floor) or not _clip_slam_at_walls(wave, planes, box_axes, blocker_axes):
-		return
+	if not _clip_slam_to_stage(point, wave.basis, planes, floor) or not _clip_slam_at_walls(wave, planes, box_axes, blocker_axes):
+		return false
 	# The shader reads the cylinders first, then boxes in the same array.
 	_tool_slam_material.set_shader_parameter(&"cylinder_count", blocker_axes.size() / 3)
 	blocker_axes.append_array(box_axes)
@@ -2290,15 +2320,7 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 	if not planes.is_empty():
 		planes.resize(GROUND_SLAM_MAX_CLIPS)
 		_tool_slam_material.set_shader_parameter(&"clip_planes", planes)
-	_tool_slam_ring.global_transform = wave
-	_tool_slam_ring.hide()
-	_tool_slam_material.set_shader_parameter(&"tint", MovementDust.SURFACE_DUST[surface].lightened(0.36))
-	_tool_slam_duration = GROUND_SLAM_DURATION * _tool_slam_duration_scale
-	_tool_slam_time = sample_time
-	_tool_slam_receiver_id = receiver.get_instance_id() if receiver != null else 0
-	_tool_slam_pending = true
-	if _tool_slam_opacity > 0.0:
-		_pending_melee_pipeline_samples.erase(_make_ground_slam_pipeline_sample)
+	return true
 
 func _clip_slam_to_stage(point: Vector3, basis: Basis, planes: PackedVector3Array, floor: CollisionShape3D) -> bool:
 	var box := floor.shape as BoxShape3D
