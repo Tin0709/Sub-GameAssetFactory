@@ -93,6 +93,7 @@ func run() -> void:
 	await check_gauntlet_debris(lab, dust)
 	await check_gauntlet_wall_materials(lab)
 	await check_colliding_debris(lab, dust)
+	await check_debris_on_removed_support(lab, dust)
 	await check_light_debris_cover(lab, dust)
 	await check_gauntlet_impact_marks(lab)
 	await check_tool_ground_effects(lab, dust)
@@ -720,6 +721,58 @@ func check_gauntlet_wall_materials(lab) -> void:
 	wall.free()
 	lab.reset_player()
 	await physics_frame
+
+func check_debris_on_removed_support(lab, dust: Node3D) -> void:
+	lab.reset_player()
+	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
+	arena.item_selected.emit(2)
+	var actor: CharacterBody3D = lab.player
+	actor._reset_map_actor_at(Vector3(-2.1, 2.51, -4.875), PI * 0.5)
+	actor.reset_physics_interpolation()
+	for tick in 28:
+		await physics_frame
+	lab._select_weapon(lab.Weapon.GAUNTLETS)
+	var detail: bool = dust.detailed_debris
+	dust.detailed_debris = true
+	dust._random.seed = dust.PARTICLE_SEED
+	await start_heavy_drop(lab)
+	var wall_fragment
+	var ground_fragment
+	for tick in 220:
+		await physics_frame
+		for fragment in dust._particles:
+			if not fragment.sprite.visible or fragment.debris_radius <= 0.0 or not fragment.debris_resting:
+				continue
+			if fragment.debris_position.y > 2.5:
+				wall_fragment = fragment
+			else:
+				ground_fragment = fragment
+		if wall_fragment != null and ground_fragment != null and not dust.is_physics_processing():
+			break
+	check(wall_fragment != null and ground_fragment != null and not dust.is_physics_processing(),
+		"The wall slam can leave sleeping debris on both the cap and the floor")
+	if wall_fragment != null and ground_fragment != null:
+		var cap: Vector3 = wall_fragment.debris_position
+		var floor: Vector3 = ground_fragment.debris_position
+		arena.item_selected.emit(1)
+		await physics_frame
+		check(wall_fragment.debris_resting and wall_fragment.debris_position == cap,
+			"Removing the other wall keeps debris on the rear cap asleep")
+		arena.item_selected.emit(0)
+		check(not wall_fragment.debris_resting and wall_fragment.debris_position == cap and dust.is_physics_processing(),
+			"Removing the support wakes the solver without moving the fragment")
+		for tick in 3:
+			await physics_frame
+		var drop: float = cap.y - wall_fragment.debris_position.y
+		check(drop > 0.0 and drop < 0.04, "The fragment falls on the current clock without a catch-up jump")
+		for tick in 24:
+			await physics_frame
+		check(wall_fragment.debris_position.y < cap.y - 0.2 and ground_fragment.debris_position == floor
+			and ground_fragment.debris_resting, "Only the unsupported fragment moves")
+	arena.item_selected.emit(0)
+	dust.detailed_debris = detail
+	lab.reset_player()
+
 
 func check_colliding_debris(lab, dust: Node3D) -> void:
 	var detail := lab.get_node_or_null("HUD/ImpactFxPanel/Rows/DebrisQuality") as OptionButton
