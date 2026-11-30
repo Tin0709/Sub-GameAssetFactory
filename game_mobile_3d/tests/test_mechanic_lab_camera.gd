@@ -60,9 +60,44 @@ func run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await check_sabre_dive_presentation(lab)
 	await check_aerial_contact_pose(lab)
+	await check_combat_framing_on_raised_floor(lab)
 	lab.free()
 	print("PAWN_SHAKE_RANGE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_combat_framing_on_raised_floor(lab) -> void:
+	lab.reset_player()
+	for i in 4:
+		await physics_frame
+	check(lab._select_arena_layout(2), "The raised camera fixture installs the arena caps")
+	var actor: CharacterBody3D = lab.player
+	var camera: Camera3D = lab.camera
+	actor._reset_map_actor_at(Vector3(0.8, 2.53, -4.875), -PI * 0.5)
+	camera.size = lab.MIN_CAMERA_SIZE
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+		lab._process(1.0 / Engine.physics_ticks_per_second)
+	check(actor.is_on_floor(), "The player stands on the raised arena for the zoom check")
+	var viewport := root.get_visible_rect()
+	var head := camera.unproject_position(actor.global_position + Vector3.UP * 1.8)
+	var feet := camera.unproject_position(actor.global_position)
+	var strike_feedback := camera.unproject_position(actor.global_position + Vector3(-1.28, 2.15, 0.0))
+	check(viewport.has_point(head) and viewport.has_point(feet) and viewport.has_point(strike_feedback),
+		"Closest zoom keeps a raised fight and its feedback in frame")
+	var settled_y := camera.position.y
+	check(actor.drop_for_lab(5.0), "The camera fixture starts the Lab's free fall")
+	for i in ceili(Engine.physics_ticks_per_second * 0.25):
+		await physics_frame
+		lab._process(1.0 / Engine.physics_ticks_per_second)
+	check(not actor.is_on_floor() and is_equal_approx(camera.position.y, settled_y),
+		"The camera holds its support height while the player is airborne")
+	lab.reset_player()
+	lab._select_arena_layout(0)
+	camera.size = 14.5
+	await physics_frame
+	lab._process(1.0 / Engine.physics_ticks_per_second)
+	check(is_equal_approx(camera.position.y, lab.CAMERA_OFFSET.y),
+		"Reset restores the ordinary framing on level ground at default zoom")
 
 func check_contact_light_handoff(lab) -> void:
 	lab.reset_player()
