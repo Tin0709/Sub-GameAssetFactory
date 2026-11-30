@@ -334,6 +334,12 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 				and material.get_shader_parameter(&"neighbor_plane_count") > 0
 			check(extended == (setup in ["joined", "crossed"]),
 				"The shockwave extends across the %s caps only at a flush seam" % setup)
+			if setup == "crossed":
+				var started: float = lab._tool_slam_time
+				arena.item_selected.emit(1)
+				check(ring.visible and lab._tool_slam_time == started
+					and material.get_shader_parameter(&"neighbor_plane_count") == 0,
+					"Removing the adjacent cap trims the live wave without resetting it")
 		lab.reset_player()
 		arena.item_selected.emit(0)
 
