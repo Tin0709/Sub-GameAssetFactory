@@ -92,6 +92,7 @@ const ZOOM_STEP := 1.15
 const CLOSE_CAMERA_FRAMING_SIZE := 9.0
 const CLOSE_CAMERA_HEADROOM := 1.65
 const CAMERA_VERTICAL_SPEED := 10.0
+const RIBBON_SAMPLE_CAPACITY := 48
 const SABRE_TAP_BUFFER := 0.16
 const MAX_PLAYER_HEALTH := 100
 const CROWD_SPAWN_COUNTS := [1, 10, 25, 50, 100, 150, 200]
@@ -648,6 +649,8 @@ func _setup_weapon_selector() -> void:
 		return
 	player.effects.interpolate_ground_trail_edges = true
 	player.effects.smooth_ribbon_opacity = true
+	# Long spin trails can collect more than 28 poses when a physics tick is subdivided.
+	player.effects.ribbon_sample_capacity = RIBBON_SAMPLE_CAPACITY
 	_sabre_mesh = _weapon_mesh.mesh
 	_sabre_mesh_transform = _weapon_mesh.transform
 	_setup_blade_wall_probe()

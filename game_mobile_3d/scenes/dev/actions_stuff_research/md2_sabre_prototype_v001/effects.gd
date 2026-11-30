@@ -25,6 +25,7 @@ var sparks:MultiMeshInstance3D
 var enabled:=true
 var blade_trail_enabled := true
 var trail_end_fraction: Callable
+var ribbon_sample_capacity := MAX_SAMPLES
 var interpolate_ground_trail_edges := false
 var smooth_ribbon_opacity := false
 var spark_duration_scale := 1.0
@@ -137,7 +138,7 @@ func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,e
 		samples.append(point)
 	elif _was_active and serial == attack_serial and enabled and blade_trail_enabled:
 		_sample_trail_edge(delta, edge_age, base, tip)
-	while samples.size() > MAX_SAMPLES:
+	while samples.size() > ribbon_sample_capacity:
 		samples.pop_front()
 	var display_lag:=1./maxf(1.,Engine.physics_ticks_per_second)
 	while not samples.is_empty() and clock-float(samples[0].time)>float(samples[0].lifetime)+display_lag:samples.pop_front()
