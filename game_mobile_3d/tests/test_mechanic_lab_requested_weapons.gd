@@ -313,6 +313,7 @@ func run() -> void:
 	root.add_child(lab)
 	current_scene = lab
 	if OS.get_cmdline_user_args().has("--crossbow-empty-magazine"):
+		await ticks(12)
 		equip(lab.get_node("HUD/Weapon"), lab.Weapon.CROSS_POLLINATOR)
 		if lab._crossbow == null:
 			check(false, "The verified Crossbow equips")
