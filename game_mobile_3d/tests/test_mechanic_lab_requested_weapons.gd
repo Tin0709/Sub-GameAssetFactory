@@ -269,10 +269,60 @@ func check_crossbow_mesh_preparation(lab: Node3D) -> void:
 	else:
 		check(false, "Equipping registers the shared Crossbow action")
 
+func check_crossbow_empty_magazine(lab: Node3D) -> void:
+	var weapon := lab.get("_crossbow") as CrossPollinator
+	var actor: CharacterBody3D = lab.get("player")
+	var accepted: Array[int] = []
+	var released: Array[int] = []
+	var record_attack := func(_index: int, clip: String, serial: int):
+		if clip == CrossPollinator.SHOT:
+			accepted.append(serial)
+	var record_shot := func(_origin: Vector3):
+		released.append(Engine.get_physics_frames())
+	actor.attack_accepted.connect(record_attack)
+	weapon.shot_fired.connect(record_shot)
+	var rate := Engine.physics_ticks_per_second
+	attack(true)
+	await ticks(ceili(4.17 * rate))
+	check(weapon.ammo == 0 and released.size() == CrossPollinator.AMMO_MAX,
+		"Holding E spends the full magazine at the normal fire rate")
+	check(accepted.size() == released.size() and not actor.combo.active(),
+		"The last shot recovers and the empty Crossbow stops accepting shot animations")
+	var recharge := CrossPollinator.RECHARGE_DELAY + CrossPollinator.RECHARGE_PERIOD
+	for step in ceili(recharge * rate):
+		if released.size() > CrossPollinator.AMMO_MAX:
+			break
+		await physics_frame
+	check(released.size() == CrossPollinator.AMMO_MAX + 1 and accepted.size() == released.size()
+		and weapon.ammo == 0, "A held trigger shoots exactly once when the first bolt returns")
+	if released.size() > CrossPollinator.AMMO_MAX:
+		var elapsed := float(released[-1] - released[-2]) / rate
+		check(elapsed >= recharge - 1.0 / rate and elapsed <= recharge + 3.0 / rate,
+			"Continuing to hold the trigger honors the original ammunition delay")
+	attack(false)
+	await ticks(ceili(0.75 * rate))
+	await tap_attack()
+	await ticks(ceili(recharge * rate))
+	check(released.size() == CrossPollinator.AMMO_MAX + 1 and accepted.size() == released.size()
+		and weapon.ammo > 0, "Releasing an empty trigger leaves no shot queued for the next bolt")
+	actor.attack_accepted.disconnect(record_attack)
+	weapon.shot_fired.disconnect(record_shot)
+
 func run() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
+	if OS.get_cmdline_user_args().has("--crossbow-empty-magazine"):
+		equip(lab.get_node("HUD/Weapon"), lab.Weapon.CROSS_POLLINATOR)
+		if lab._crossbow == null:
+			check(false, "The verified Crossbow equips")
+		else:
+			await ticks(12)
+			await check_crossbow_empty_magazine(lab)
+		print("MECHANIC_LAB_CROSSBOW_EMPTY_MAGAZINE failures=", failures)
+		lab.free()
+		quit(0 if failures == 0 else 1)
+		return
 	if OS.get_cmdline_user_args().has("--crossbow-mesh-prewarm"):
 		await check_crossbow_mesh_preparation(lab)
 		print("MECHANIC_LAB_CROSSBOW_MESH_PREWARM failures=", failures)
@@ -511,13 +561,7 @@ func run() -> void:
 	lab.reset_player()
 	await ticks(12)
 	target.position = Vector3(12.0, 0.0, 5.0)
-	attack(true)
-	await ticks(250)
-	check(ammo.text.contains("0 / 25"), "Holding fire consumes the full magazine")
-	check(lab._crossbow._bolts.size() <= 25, "An empty magazine cannot emit extra bolts")
-	attack(false)
-	await ticks(120)
-	check(not ammo.text.contains("0 / 25"), "An empty magazine can recharge")
+	await check_crossbow_empty_magazine(lab)
 
 	equip(menu, 4)
 	check(menu.selected == 4 and not ammo.visible, "Gauntlets equip and hide the ranged ammo")
