@@ -624,7 +624,10 @@ func _mask_flying_nose(bolt: MeshInstance3D, point: Vector3, normal: Vector3) ->
 		bolt.material_override = _flight_cover_material
 
 func _embed_on_terrain(hit: Dictionary, direction: Vector3, render_frame: int, start_tick := -1.0) -> void:
-	if _embedded == null:
+	var support = hit.collider
+	# The arena can remove a wall before the queued impact is presented.
+	if _embedded == null or not is_instance_valid(support) or not support.is_inside_tree() \
+			or support.is_queued_for_deletion():
 		return
 	if _embedded_arrows.size() == EMBEDDED_CAPACITY:
 		_embedded_arrows.pop_front()
@@ -633,6 +636,7 @@ func _embed_on_terrain(hit: Dictionary, direction: Vector3, render_frame: int, s
 	var pose := Transform3D(basis, hit.position)
 	_embedded_arrows.append({
 		"pose": global_transform.affine_inverse() * pose,
+		"support_id": support.get_instance_id(),
 		"wobble_limit": asin(clampf(-direction.dot(hit.normal), 0.0, 1.0)),
 		"surface_normal": hit.normal,
 		"age": 0.0,
@@ -651,7 +655,9 @@ func _update_embedded_arrows(delta: float, render_frame: int, shown_tick := -1.0
 				arrow.age = (shown_tick - float(arrow.start_tick)) / Engine.physics_ticks_per_second
 		elif arrow.contact_frame != render_frame:
 			arrow.age += delta
-		if arrow.age >= EMBEDDED_WOBBLE_SECONDS:
+		var support := instance_from_id(arrow.support_id) as StaticBody3D
+		if arrow.age >= EMBEDDED_WOBBLE_SECONDS or support == null \
+				or not support.is_inside_tree() or support.is_queued_for_deletion():
 			_embedded_arrows.remove_at(index)
 			continue
 		var pose: Transform3D = arrow.pose
