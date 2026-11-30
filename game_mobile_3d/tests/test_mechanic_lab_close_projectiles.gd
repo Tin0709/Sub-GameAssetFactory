@@ -58,7 +58,7 @@ func run() -> void:
 		actor._q = false
 		actor._c = false
 		var name := picker.get_item_text(slot)
-		var hit_target := hits.size() == 1 and hits[0].collider == target
+		var hit_target: bool = hits.size() == 1 and hits[0].collider == target
 		check(hit_target and target.health == (46 if is_bow else 92), "%s hits the close zombie once" % name)
 		check(weapon.ammo == ammo_before - 1 and launches.is_empty() and weapon._embedded_arrows.is_empty(),
 			"%s spends one shot at the muzzle contact without leaving a flying or embedded arrow" % name)
