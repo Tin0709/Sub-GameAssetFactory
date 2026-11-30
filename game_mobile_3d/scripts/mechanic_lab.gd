@@ -89,6 +89,9 @@ const SPAWN := Vector3(0.0, 0.03, 0.0)
 const MIN_CAMERA_SIZE := 4.5
 const MAX_CAMERA_SIZE := 30.0
 const ZOOM_STEP := 1.15
+const CLOSE_CAMERA_FRAMING_SIZE := 9.0
+const CLOSE_CAMERA_HEADROOM := 1.65
+const CAMERA_VERTICAL_SPEED := 10.0
 const SABRE_TAP_BUFFER := 0.16
 const MAX_PLAYER_HEALTH := 100
 const CROWD_SPAWN_COUNTS := [1, 10, 25, 50, 100, 150, 200]
@@ -330,6 +333,8 @@ var _default_idle_novelty: Dictionary
 var _sabre_air_rate := 1.0
 var _sabre_audio_aliases: Dictionary
 var _sabre_audio_rates: Dictionary
+var _camera_support_height := 0.0
+var _camera_frame_height := 0.0
 var _shake_serial := -1
 var _shake_age := 0.0
 var _shake_phase_delay := 0.0
@@ -1557,7 +1562,14 @@ func _process(delta: float) -> void:
 		_bow.present_charge_cue(charge_age, presenter.display_meshes[_bow_display_mesh_index], focus)
 	if _blade_blocker_count > 0:
 		_set_weapon_wall_parameter(&"actor_xz", Vector2(focus.x, focus.z))
-	camera.position = CAMERA_OFFSET + Vector3(focus.x, 0.0, focus.z)
+	# Keep the last support level during a jump and leave headroom for hits at close zoom.
+	if player.is_on_floor():
+		var standing_height: float = player.global_position.y
+		_camera_support_height = standing_height if absf(standing_height) >= 0.05 else 0.0
+	var close_zoom := clampf(inverse_lerp(CLOSE_CAMERA_FRAMING_SIZE, MIN_CAMERA_SIZE, camera.size), 0.0, 1.0)
+	var frame_height := _camera_support_height + close_zoom * CLOSE_CAMERA_HEADROOM
+	_camera_frame_height = move_toward(_camera_frame_height, frame_height, CAMERA_VERTICAL_SPEED * delta)
+	camera.position = CAMERA_OFFSET + Vector3(focus.x, _camera_frame_height, focus.z)
 	if not _pending_melee_feedback.is_empty():
 		_present_melee_feedback(player.render_presenter.display_clock)
 	if not _pending_ground_surface_audio.is_empty():
@@ -3434,4 +3446,6 @@ func reset_player() -> void:
 	if _movement_audio != null:
 		_movement_audio.reset_contacts()
 	player.reset_physics_interpolation()
+	_camera_support_height = 0.0
+	_camera_frame_height = 0.0
 	camera.position = CAMERA_OFFSET
