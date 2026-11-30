@@ -29,6 +29,7 @@ func run() -> void:
 		lab.free()
 		quit(1)
 		return
+	await check_stone_wall_steps(lab, dust, wind)
 	var contacts: Array[bool] = []
 	lab.player.surface_contact.connect(func(_position: Vector3, landed: bool): contacts.append(landed))
 	for i in 25:
@@ -121,6 +122,65 @@ func run() -> void:
 		" contacts=", contacts.size(), " failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
+
+
+func check_stone_wall_steps(lab, dust: Node3D, wind: Node3D) -> void:
+	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
+	var toggle := lab.get_node("HUD/CombatAudioToggle") as CheckButton
+	var audio: Node = lab.get_node("MovementAudio")
+	var player: CharacterBody3D = lab.player
+	arena.item_selected.emit(1)
+	var wall := lab.get_node_or_null("ArenaFixtures/RearWall") as StaticBody3D
+	check(wall != null, "The Lab installs the verified stone for the footsteps fixture")
+	if wall == null:
+		return
+	check(lab._floor_surface == "grass" and audio.groups.get("stone", []).size() == 6
+		and audio.groups.get("land_stone", []).size() == 4,
+		"The wall selection prepares stone movement audio while the main floor stays grass")
+	toggle.button_pressed = true
+	for z in [-4.875, -4.55]:
+		player._reset_map_actor_at(Vector3(-2.85, 2.51, z), PI * 0.5)
+		player.reset_physics_interpolation()
+		player.scripted_input = true
+		for frame in 30:
+			await physics_frame
+		var before_stone: int = audio.event_count.stone
+		var before_grass: int = audio.event_count.grass
+		var counts := [0, 0]
+		var record := func(point: Vector3, landed: bool) -> void:
+			if landed:
+				return
+			var contact: Dictionary = lab._player_foot_contact_at(point)
+			if point.z > -4.5:
+				counts[1] += 1
+				check(contact.is_empty(), "A planted sole beyond the wall edge resolves no surface")
+			else:
+				counts[0] += 1
+				check(contact.get("receiver") == wall and contact.get("surface", "") == "stone"
+					and absf(contact.position.y - 2.5) < 0.001, "The planted sole resolves the actual stone face")
+		player.surface_contact.connect(record)
+		var before_dust: int = dust._next
+		var before_wind: int = wind._next
+		player.requested_run = true
+		player.requested_direction = Vector2.RIGHT
+		for frame in 50:
+			await physics_frame
+		player.requested_direction = Vector2.ZERO
+		player.requested_run = false
+		player.surface_contact.disconnect(record)
+		check(player.is_on_floor() and counts[0] > 0 and (z < -4.6 or counts[1] > 0),
+			"The wall run tests planted feet and an exposed foot without dropping the capsule")
+		check(audio.event_count.stone - before_stone == counts[0] and audio.event_count.grass == before_grass
+			and audio.last_sources.get("stone", "").begins_with("sfx_player_stepStone-"),
+			"Only steps that land on the wall play the stone bank")
+		check(dust._next == (before_dust + counts[0]) % dust._particles.size()
+			and wind._next == (before_wind + counts[0]) % wind._wakes.size(),
+			"Each supported run step starts one dust sprite and wake")
+		print("MECHANIC_LAB_STONE_WALL_STEPS position=", z, " stone=", counts[0], " outside=", counts[1])
+	player.scripted_input = false
+	toggle.button_pressed = false
+	arena.item_selected.emit(0)
+	lab.reset_player()
 
 
 func check_stone_wall_ground_cues(lab: Node3D) -> void:
