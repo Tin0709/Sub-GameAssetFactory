@@ -2580,9 +2580,66 @@ func check_timed_melee_contact_audio() -> void:
 		await process_frame
 	await create_timer(0.14).timeout
 
+func check_dive_contact_audio_position() -> void:
+	for placements: Array in [
+		[Vector3(2.25, 0.0, 1.6), Vector3(-0.4, 0.0, 1.65), Vector3(-0.95, 0.0, 2.1)],
+		[Vector3(-0.95, 0.0, 2.1), Vector3(-0.4, 0.0, 1.65), Vector3(2.25, 0.0, 1.6)],
+		[Vector3(2.4, 0.0, 1.5), Vector3(-1.65, 0.0, 1.5)],
+	]:
+		var lab := preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+		root.add_child(lab)
+		current_scene = lab
+		for i in 16:
+			await physics_frame
+		lab._set_combat_audio(true)
+		var audio = lab._combat_audio
+		audio.reset()
+		var zombies := lab.get_node("Zombies")
+		for i in placements.size():
+			assert(zombies.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, i == 1))
+			var zombie := zombies.get_child(i) as CharacterBody3D
+			zombie.set_physics_process(false)
+			zombie.global_position = placements[i]
+			zombie.set("health", 48)
+		for i in 6:
+			await physics_frame
+		lab.set_process(false)
+		assert(lab.player.drop_for_lab(5.0))
+		for i in 6:
+			await physics_frame
+		push_melee_attack(true)
+		for i in 2:
+			await physics_frame
+		push_melee_attack(false)
+		for i in 120:
+			await physics_frame
+			if not lab._pending_melee_feedback.is_empty():
+				break
+		var pending: Array = lab._pending_melee_feedback
+		check(pending.size() == placements.size(), "The diving strike queues every contact for presentation")
+		if pending.size() != placements.size():
+			lab.free()
+			continue
+		var ready: float = pending[0].time
+		var point: Vector3 = pending[1].audio_point
+		check(pending[1].splash == (placements.size() == 2) and audio._next_choice.get(&"hit", 0) == 0,
+			"The dive keeps a single weapon cue pending while damage distinguishes direct and splash hits")
+		lab._present_melee_feedback(ready)
+		var slot: int = audio._voice_groups.find(&"hit")
+		check(slot >= 0 and audio._voices[slot].global_position.is_equal_approx(point),
+			"The dive's weapon cue comes from the contact nearest its landing center")
+		lab._present_melee_feedback(ready + 1.0)
+		check(audio._next_choice.get(&"hit", 0) == 1 and audio._reaction_hurts.points.size() == placements.size(),
+			"The dive submits one weapon onset and the individual reactions once")
+		lab._set_combat_audio(false)
+		lab.free()
+		await process_frame
+	await create_timer(0.14).timeout
+
 func run() -> void:
 	if "--timed-melee-contact" in OS.get_cmdline_user_args():
 		await check_timed_melee_contact_audio()
+		await check_dive_contact_audio_position()
 		print("TIMED_MELEE_AUDIO_TEST failures=", failures)
 		quit(int(not failures.is_empty()))
 		return
@@ -2720,6 +2777,7 @@ func run() -> void:
 	await check_bow_impact_audio(bus, capture)
 	await check_timed_projectile_impact_audio()
 	await check_timed_melee_contact_audio()
+	await check_dive_contact_audio_position()
 	await check_local_melee_hit_audio(bus, capture)
 	await check_equipped_weapon_previews(bus, capture)
 	await check_local_hurt(bus, capture)
