@@ -571,11 +571,18 @@ func check_sword_thrust_glint(lab, selector: OptionButton) -> void:
 		var furthest := -INF
 		var first_time := INF
 		var last_time := -INF
+		var ribbon_styles := {}
 		var mesh: Mesh = actor.effects.ribbon.mesh
 		for i in int(5.0 * Engine.physics_ticks_per_second):
 			await physics_frame
 			if actor.combo.phase == &"attack" and actor.combo.index == 2 and actor.combo.time > 0.65:
 				break
+			if wall == null and actor.combo.phase == &"attack" and actor.effects._was_active \
+					and actor.effects.serial == actor.combo.serial and not actor.effects.samples.is_empty():
+				var sample: Dictionary = actor.effects.samples.back()
+				ribbon_styles[actor.combo.index] = [
+					material.get_shader_parameter(&"sword_amber_tail") == true, sample.lifetime,
+				]
 			if low_wall and not checked_exposed_sample and actor.combo.phase == &"attack" and actor.combo.index == 2:
 				checked_exposed_sample = check_isolated_thrust_glint(actor.effects)
 				if checked_exposed_sample:
@@ -601,6 +608,8 @@ func check_sword_thrust_glint(lab, selector: OptionButton) -> void:
 		attack(false)
 		check(scope_correct, "The directional glint belongs to the Sword thrust")
 		if wall == null:
+			check(ribbon_styles == {0: [true, 0.11], 1: [true, 0.11], 2: [false, 0.14]},
+				"Only the first two Sword swings use the shorter amber ribbon tail")
 			check(seen and first_time >= 11.0 / 30.0 and first_time < 0.45 and furthest > 2.2,
 				"A real Sword finisher shows its directional glint just before and during full extension")
 			check(last_time < 0.58, "The Sword glint fades before the thrust recovers")
