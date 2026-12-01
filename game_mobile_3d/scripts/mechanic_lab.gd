@@ -662,6 +662,7 @@ func _setup_weapon_selector() -> void:
 	player.effects.interpolate_ground_trail_edges = true
 	player.effects.smooth_ribbon_opacity = true
 	player.effects.align_ribbon_head = true
+	player.effects.use_historical_ribbon_cover(player)
 	# Long spin trails can collect more than 28 poses when a physics tick is subdivided.
 	player.effects.ribbon_sample_capacity = RIBBON_SAMPLE_CAPACITY
 	_sabre_mesh = _weapon_mesh.mesh
@@ -1175,8 +1176,10 @@ func _sample_weapon_wall_boxes() -> void:
 			sweep = AABB(samples[0].base, Vector3.ZERO)
 		for sample in samples:
 			sweep = sweep.expand(sample.base).expand(sample.tip)
-		# The fragment mask tests horizontal rays from the presented player
-		# position at the height of the blade or trail.
+			if sample.has("cover_origin"):
+				var origin: Vector2 = sample.cover_origin
+				sweep = sweep.expand(Vector3(origin.x, Vector3(sample.base).y, origin.y))
+		# Include the displayed player's origin for the live blade as well.
 		var mid_y := sweep.get_center().y
 		sweep = sweep.expand(Vector3(centre.x, mid_y, centre.z))
 		if not previous.is_empty():

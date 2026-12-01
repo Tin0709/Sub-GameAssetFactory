@@ -16,13 +16,16 @@ uniform int blade_blocker_count = 0;
 uniform int blade_blocker_cylinders = 0;
 uniform vec4 blocker_axes[12];
 uniform vec2 actor_xz;
+uniform bool use_historical_cover_origin = false;
 
 void fragment() {
 	if (blade_blocker_count > 0) {
 		// Even two unobstructed blade samples can span a thin post.
 		vec3 point = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		// UV2 stores the horizontal attack origin of each ribbon sample.
+		vec2 origin = use_historical_cover_origin ? UV2 : actor_xz;
 		for (int i = 0; i < blade_blocker_count; i++) {
-			if (lab_solid_occludes_melee(actor_xz, point,
+			if (lab_solid_occludes_melee(origin, point,
 					blocker_axes[3 * i], blocker_axes[3 * i + 1], blocker_axes[3 * i + 2],
 					(blade_blocker_cylinders & (1 << i)) != 0)) {
 				discard;

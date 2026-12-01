@@ -47,6 +47,9 @@ var _ribbon_edge_tint := RIBBON_EDGE_TINT
 var _thrust_glint_started := INF
 var _previous_base := Vector3.ZERO
 var _previous_tip:=Vector3.ZERO
+var _ribbon_cover_actor: Node3D
+var _cover_origin := Vector2.ZERO
+var _previous_cover_origin := Vector2.ZERO
 
 func _ready()->void:
 	_rng.seed=2761026
@@ -74,6 +77,14 @@ func use_private_slash_material() -> void:
 		material.set_shader_parameter(&"use_source_slash", true)
 	ribbon.material_override = material
 
+func use_historical_ribbon_cover(actor: Node3D) -> void:
+	_ribbon_cover_actor = actor
+	var position := actor.global_position
+	_cover_origin = Vector2(position.x, position.z)
+	_previous_cover_origin = _cover_origin
+	var material := ribbon.material_override as ShaderMaterial
+	material.set_shader_parameter(&"use_historical_cover_origin", true)
+
 func make_ribbon_pipeline_sample() -> MeshInstance3D:
 	var source := ribbon.material_override as ShaderMaterial
 	if source == null:
@@ -84,6 +95,8 @@ func make_ribbon_pipeline_sample() -> MeshInstance3D:
 	for point: Vector3 in [Vector3.ZERO, Vector3.RIGHT * 0.6, Vector3.UP * 0.6]:
 		mesh.surface_set_color(Color.WHITE)
 		mesh.surface_set_uv(Vector2(point.x, point.y))
+		if _ribbon_cover_actor != null:
+			mesh.surface_set_uv2(Vector2.ZERO)
 		mesh.surface_add_vertex(point)
 	mesh.surface_end()
 	var sample := MeshInstance3D.new()
@@ -112,6 +125,9 @@ func use_spark_cover(material: ShaderMaterial, trim_draw_range := false) -> void
 
 func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,edge_age:float=-1.0,style:Dictionary={})->void:
 	clock+=delta
+	if _ribbon_cover_actor != null:
+		var position := _ribbon_cover_actor.global_position
+		_cover_origin = Vector2(position.x, position.z)
 	if not enabled or not blade_trail_enabled:active=false
 	if active:
 		if serial != attack_serial:
@@ -128,7 +144,7 @@ func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,e
 			_set_ribbon_style(style)
 			_thrust_glint_started = clock - clampf(edge_age, 0.0, delta) if style.get("thrust_glint", false) else INF
 			_sample_trail_edge(delta, edge_age, base, tip)
-		var point := _trail_sample(base, tip, clock)
+		var point := _trail_sample(base, tip, clock, _cover_origin)
 		if _was_active and trail_end_fraction.is_valid() and not samples.is_empty():
 			var previous: Dictionary = samples.back()
 			var was_visible: bool = previous.tip_u > 0.0
@@ -152,6 +168,7 @@ func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,e
 			while history.size()>2 and clock-float(history[1].time)>display_lag+1./120.:history.pop_front()
 			while history.size()>MAX_PARTICLE_HISTORY:history.pop_front()
 	_was_active=active;_previous_base=base;_previous_tip=tip
+	_previous_cover_origin = _cover_origin
 
 func _sample_cover_edge(previous_time: float, was_visible: bool, base: Vector3, tip: Vector3) -> void:
 	# End or resume the strip as close as possible to the edge of cover.
@@ -161,7 +178,7 @@ func _sample_cover_edge(previous_time: float, was_visible: bool, base: Vector3, 
 	for _step in COVER_EDGE_STEPS:
 		var weight := (hidden_weight + visible_weight) * 0.5
 		var point := _trail_sample(_previous_base.lerp(base, weight), _previous_tip.lerp(tip, weight),
-			lerpf(previous_time, clock, weight))
+			lerpf(previous_time, clock, weight), _previous_cover_origin.lerp(_cover_origin, weight))
 		if point.tip_u > 0.0:
 			visible_weight = weight
 			edge = point
@@ -182,15 +199,19 @@ func _sample_trail_edge(delta: float, edge_age: float, base: Vector3, tip: Vecto
 			or (not samples.is_empty() and edge_time <= float(samples[-1].time) + TIME_EPSILON):
 		return
 	var weight := 1.0 - elapsed / delta
-	samples.append(_trail_sample(_previous_base.lerp(base, weight), _previous_tip.lerp(tip, weight), edge_time))
+	samples.append(_trail_sample(_previous_base.lerp(base, weight), _previous_tip.lerp(tip, weight),
+		edge_time, _previous_cover_origin.lerp(_cover_origin, weight)))
 
-func _trail_sample(base: Vector3, tip: Vector3, time: float) -> Dictionary:
+func _trail_sample(base: Vector3, tip: Vector3, time: float, origin: Vector2) -> Dictionary:
 	var tip_u := float(trail_end_fraction.call(base, tip)) if trail_end_fraction.is_valid() else 1.0
 	var end := tip if tip_u == 1.0 else base.lerp(tip, tip_u)
-	return {"base": base, "tip": end, "tip_u": tip_u, "time": time, "section": _ribbon_section,
+	var point := {"base": base, "tip": end, "tip_u": tip_u, "time": time, "section": _ribbon_section,
 		"lifetime": _ribbon_lifetime, "opacity_scale": _ribbon_opacity_scale,
 		"tint": _ribbon_tint, "edge_tint": _ribbon_edge_tint,
 		"thrust_glint_started": _thrust_glint_started}
+	if _ribbon_cover_actor != null:
+		point.cover_origin = origin
+	return point
 
 func _burst(point: Vector3, direction: Vector3, publish_sample := false, sample_time := -1.0,
 		landing := false, launch_basis := Basis.IDENTITY) -> void:
@@ -298,14 +319,17 @@ func samples_at(display_time: float, blade_base: Variant = null, blade_tip: Vari
 			adjusted.tip = previous_tip + (head_tip - tip) * (1.0 - weight)
 			result[-1] = adjusted
 		if elapsed > 0.0:
-			result.append({
+			var head := {
 				"base": head_base, "tip": head_tip,
 				"tip_u": lerpf(previous.tip_u, point.tip_u, weight), "time": display_time,
 				"section": point.section,
 				"lifetime": point.lifetime, "opacity_scale": point.opacity_scale,
 				"tint": point.tint, "edge_tint": point.edge_tint,
 				"thrust_glint_started": point.thrust_glint_started,
-			})
+			}
+			if _ribbon_cover_actor != null:
+				head.cover_origin = Vector2(previous.cover_origin).lerp(point.cover_origin, weight)
+			result.append(head)
 		break
 	return result
 func particle_at(index:int,display_time:float)->Dictionary:
@@ -409,9 +433,17 @@ func _add_ribbon_strip(a: Dictionary, b: Dictionary, inner_u: float, ages: Vecto
 	var start_a := Vector3(a.base).lerp(a.tip, inner.x / outer.x)
 	var start_b := Vector3(b.base).lerp(b.tip, inner.y / outer.y)
 	var points := [start_a, a.tip, b.tip, start_a, b.tip, start_b]
+	var historical_cover := _ribbon_cover_actor != null
+	var origin_a := Vector2.ZERO
+	var origin_b := Vector2.ZERO
+	if historical_cover:
+		origin_a = a.cover_origin
+		origin_b = b.cover_origin
 	for corner in points.size():
 		var sample_index: int = RIBBON_SAMPLE[corner]
 		_mesh.surface_set_uv(Vector2(lerpf(inner[sample_index], outer[sample_index], RIBBON_U[corner]), ages[sample_index]))
+		if historical_cover:
+			_mesh.surface_set_uv2(origin_a if sample_index == 0 else origin_b)
 		_mesh.surface_set_color(Color(tint, opacity[sample_index]))
 		_mesh.surface_add_vertex(points[corner])
 
@@ -420,6 +452,8 @@ func _add_thrust_glint(point: Dictionary, opacity: float) -> void:
 	# vertically so the accent adds no horizontal reach past the clipped tip.
 	var end: Vector3 = point.tip
 	var start := Vector3(point.base).lerp(end, 0.42)
+	if _ribbon_cover_actor != null:
+		_mesh.surface_set_uv2(point.cover_origin)
 	for corner in RIBBON_SAMPLE.size():
 		var along: float = float(RIBBON_SAMPLE[corner])
 		var across: float = RIBBON_U[corner]
