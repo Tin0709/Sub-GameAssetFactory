@@ -675,15 +675,36 @@ func _walk_blocker_moved(id: int, position_at_contact: Vector3) -> bool:
 func _update_walk_blocker(destination: Vector3) -> void:
 	var previous_blocker := _blocking_zombie_id
 	var previous_peer := _blocking_peer_id
+	_blocking_zombie_id = 0
 	_blocking_peer_id = 0
 	_repeated_blocking_pair = false
-	var contacts := get_slide_collision_count() if _blocked_walk else 0
-	if contacts == 0:
-		_blocking_zombie_id = 0
+	if not _blocked_walk:
 		return
-	var blocker := get_last_slide_collision().get_collider() as CharacterBody3D
-	if blocker == null or blocker.get_parent() != get_parent():
-		_blocking_zombie_id = 0
+	var crowd_group := get_parent()
+	var wall_limit := cos(floor_max_angle)
+	var blocker: CharacterBody3D
+	var peer: CharacterBody3D
+	var more_peers := false
+	# One slide result can contain both side contacts as well as the floor.
+	# Prefer recent contacts and only slow a jam shared by exactly two peers.
+	for i in range(get_slide_collision_count() - 1, -1, -1):
+		var slide := get_slide_collision(i)
+		for contact in slide.get_collision_count():
+			var other := slide.get_collider(contact) as CharacterBody3D
+			if other == null or other == blocker or other == peer or other.get_parent() != crowd_group \
+					or (other.collision_layer & LIVING_ZOMBIE_LAYER) == 0 \
+					or absf(slide.get_normal(contact).dot(up_direction)) >= wall_limit:
+				continue
+			if blocker == null:
+				blocker = other
+			elif peer == null:
+				peer = other
+			else:
+				more_peers = true
+				break
+		if more_peers:
+			break
+	if blocker == null:
 		return
 	_blocking_zombie_id = blocker.get_instance_id()
 	# The node can move before the physics space sees its new position.
@@ -692,17 +713,7 @@ func _update_walk_blocker(destination: Vector3) -> void:
 	_blocking_position = collider_transform.origin
 	# Retry when the destination changes, including on a new sighting.
 	_blocked_walk_destination = destination
-	if contacts < 2:
-		return
-	var peer: CharacterBody3D
-	for i in contacts - 1:
-		var other := get_slide_collision(i).get_collider() as CharacterBody3D
-		if other == null or other == blocker or other.get_parent() != get_parent():
-			continue
-		if peer != null and peer != other:
-			return
-		peer = other
-	if peer == null:
+	if peer == null or more_peers:
 		return
 	_blocking_peer_id = peer.get_instance_id()
 	var peer_transform: Transform3D = PhysicsServer3D.body_get_state(
