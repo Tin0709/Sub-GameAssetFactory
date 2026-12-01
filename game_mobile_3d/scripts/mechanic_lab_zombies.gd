@@ -57,6 +57,7 @@ const DIGIT_HASH := "7fa2e2801d368ee8f1a61c81bf736c60a250f42bd343ed97b71ceb9000e
 const FLOOR_LIMIT := 49.0
 const SPACING := 1.25
 const MIXED_CROWD_BABY_INTERVAL := 5
+const CORPSE_RELEASES_PER_FRAME := 24
 # DT_MeleePropertyDefinition: Sabre_1 through Sabre_3.
 const SABRE_STRIKES := [
 	{
@@ -178,6 +179,9 @@ var _attacker: CharacterBody3D
 var _attacker_visual: Node3D
 var _living_count := 0
 var has_living_crowd := false
+var _expired_corpses: Array[Zombie] = []
+var _corpse_release_frame := -1
+var _corpse_releases := 0
 var _sight_floor: CollisionShape3D
 var _sight_walls: Array[Node] = []
 
@@ -599,7 +603,36 @@ func strike_sabre(index: int, clip: String, serial: int) -> void:
 func cancel_pending_landings() -> void:
 	_pending_landings.clear()
 
+func retire_parked_corpse(zombie: Zombie) -> void:
+	_reset_corpse_release_budget()
+	if _corpse_releases < CORPSE_RELEASES_PER_FRAME and _expired_corpses.is_empty():
+		_corpse_releases += 1
+		zombie.queue_free()
+		return
+	# The rig is already released. End the fade on time while spreading
+	# destruction of the remaining scene nodes across frames.
+	zombie.hide()
+	zombie.set_process(false)
+	_expired_corpses.append(zombie)
+
+func _reset_corpse_release_budget() -> void:
+	var frame := Engine.get_process_frames()
+	if frame != _corpse_release_frame:
+		_corpse_release_frame = frame
+		_corpse_releases = 0
+
+func _drain_expired_corpses() -> void:
+	_reset_corpse_release_budget()
+	var count := mini(CORPSE_RELEASES_PER_FRAME - _corpse_releases, _expired_corpses.size())
+	for i in count:
+		var zombie: Zombie = _expired_corpses.pop_front()
+		if is_instance_valid(zombie):
+			zombie.queue_free()
+			_corpse_releases += 1
+
 func _physics_process(_delta: float) -> void:
+	if not _expired_corpses.is_empty():
+		_drain_expired_corpses()
 	var frame := Engine.get_physics_frames()
 	while not _pending_landings.is_empty() and _pending_landings[0].frame <= frame:
 		var landing: Dictionary = _pending_landings.pop_front()

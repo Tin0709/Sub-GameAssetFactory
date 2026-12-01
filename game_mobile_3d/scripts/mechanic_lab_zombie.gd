@@ -1616,7 +1616,10 @@ func _update_death(delta: float) -> void:
 	_corpse_age += delta
 	if _corpse_age >= corpse_lifetime - 0.00001:
 		set_physics_process(false)
-		queue_free()
+		if _corpse_parked and is_instance_valid(_corpse_floor):
+			get_parent().retire_parked_corpse(self)
+		else:
+			queue_free()
 		return
 	if not _corpse_color_finished:
 		var fade_start := LAB_CORPSE_DESATURATION_START if is_instance_valid(_corpse_floor) else CORPSE_DESATURATION_START
