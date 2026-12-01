@@ -325,6 +325,10 @@ var _corpse_floor: CollisionShape3D
 var _actions_has_move := false
 var _actions_has_pursuit := false
 var _actions_has_fall := false
+var _actions_has_idle := false
+var _actions_has_alert := false
+var _actions_has_alert_enter := false
+var _actions_has_alert_exit := false
 static var _flash_material: ShaderMaterial
 static var _death_profile: DeathProfile
 static var _baby_death_profile: DeathProfile
@@ -428,6 +432,10 @@ func _refresh_actions_clips() -> void:
 	_actions_has_move = animation.has_animation(ActionsStuff.MOVE)
 	_actions_has_pursuit = animation.has_animation(ActionsStuff.PURSUIT)
 	_actions_has_fall = animation.has_animation(ActionsStuff.FALL)
+	_actions_has_idle = animation.has_animation(ActionsStuff.IDLE)
+	_actions_has_alert = animation.has_animation(ActionsStuff.ALERT)
+	_actions_has_alert_enter = animation.has_animation(ActionsStuff.ALERT_ENTER)
+	_actions_has_alert_exit = animation.has_animation(ActionsStuff.ALERT_EXIT)
 
 func combat_center() -> Vector3:
 	return global_position + Vector3.UP * (_body_height * 0.5)
@@ -572,7 +580,8 @@ func _physics_process(delta: float) -> void:
 	if health <= 0:
 		_update_death(delta)
 		return
-	if global_position.y < -6.0:
+	var position_now := global_position
+	if position_now.y < -6.0:
 		queue_free()
 		return
 	var recovery_time := maxf(0.0, delta - _poise_recovery_wait)
@@ -585,14 +594,18 @@ func _physics_process(delta: float) -> void:
 	if crowd:
 		var stride := maxi(1, roundi(Engine.physics_ticks_per_second / LAB_CROWD_SIGHT_HZ))
 		sample_ai = Engine.get_physics_frames() % stride == _crowd_slot % stride
+	var current_clip := animation.current_animation
 	if in_lab:
-		_update_target_sight(delta, sample_ai)
+		_update_target_sight(delta, sample_ai, position_now, current_clip)
 	var controlled_time := maxf(0.0, delta - _knockback_control_left)
 	_knockback_control_left = maxf(0.0, _knockback_control_left - delta)
-	var pushed := not _knockback.is_zero_approx()
-	var travel := _integrate_knockback(delta)
+	var pushed := false
+	var travel := Vector3.ZERO
+	if _knockback != Vector3.ZERO:
+		pushed = not _knockback.is_zero_approx()
+		travel = _integrate_knockback(delta)
 	if controlled_time > 0.000001:
-		travel += _chase_velocity(controlled_time, in_lab, sample_ai) * (controlled_time / delta)
+		travel += _chase_velocity(controlled_time, in_lab, sample_ai, position_now, current_clip) * (controlled_time / delta)
 	velocity.x = travel.x
 	velocity.z = travel.z
 	if is_on_floor():
@@ -601,12 +614,14 @@ func _physics_process(delta: float) -> void:
 		velocity += get_gravity() * _gravity_scale(ZOMBIE_GRAVITY) * delta
 	var crowd_walking := crowd and not pushed and controlled_time == delta and not travel.is_zero_approx() \
 		and animation.current_animation in WALK_STEP_NOTIFIES
-	var destination := _roam_destination
-	if _target_aggressive:
-		if _sighting_probe.is_finite():
-			destination = _sighting_probe
-		else:
-			destination = _chase_detour if _chase_detour.is_finite() else _last_seen_position
+	var destination := Vector3.ZERO
+	if crowd_walking:
+		destination = _roam_destination
+		if _target_aggressive:
+			if _sighting_probe.is_finite():
+				destination = _sighting_probe
+			else:
+				destination = _chase_detour if _chase_detour.is_finite() else _last_seen_position
 	_skipped_blocked_step = false
 	if crowd_walking and _blocked_walk and is_on_floor() and (_target_aggressive or _blocking_zombie_id != 0):
 		# Spread collision retries across zombies. Keep animation and pose history
@@ -879,7 +894,7 @@ func _clear_sight_to(point: Vector3) -> bool:
 	_sight_ray.to = end
 	return get_world_3d().direct_space_state.intersect_ray(_sight_ray).is_empty()
 
-func _update_target_sight(delta: float, sample_ai: bool) -> void:
+func _update_target_sight(delta: float, sample_ai: bool, position_now: Vector3, current_clip: StringName) -> void:
 	if target.get("is_dead") == true:
 		if _target_aggressive:
 			_reset_roam()
@@ -888,11 +903,11 @@ func _update_target_sight(delta: float, sample_ai: bool) -> void:
 		_sight_state_seconds = 0.0
 		return
 	var point := target.global_position
-	if global_position.distance_squared_to(point) > _sight_radius_squared:
+	if position_now.distance_squared_to(point) > _sight_radius_squared:
 		_target_visible = false
 		_sighting_probe = Vector3.INF
 		_sighting_probe_attempted = true
-	elif sample_ai or _target_visible != _target_aggressive or _needs_windup_sight(point):
+	elif sample_ai or _target_visible != _target_aggressive or _needs_windup_sight(point, current_clip):
 		# Once a transition starts, a brief change in cover must interrupt its clock.
 		# Keep routine crowd checks staggered after the state stabilizes.
 		_sample_target_sight(point)
@@ -916,8 +931,9 @@ func _sample_target_sight(point: Vector3) -> void:
 			_sighting_probe = Vector3.INF
 			_sighting_probe_attempted = false
 
-func _needs_windup_sight(point: Vector3) -> bool:
-	if _living_state(animation.current_animation) != ATTACK or animation.current_animation_position >= _attack_focus_end:
+func _needs_windup_sight(point: Vector3, current_clip: StringName) -> bool:
+	if (current_clip != ATTACK and current_clip != ActionsStuff.ATTACK) \
+			or animation.current_animation_position >= _attack_focus_end:
 		return false
 	# A moving target can sidestep or enter cover before the next crowd ray.
 	# Check both positions so a return to the start also stops the old turn.
@@ -1294,8 +1310,9 @@ func _try_sighting_probe() -> void:
 		_clear_chase_detour()
 		_sighting_probe = global_position + travel
 
-func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool) -> Vector3:
-	var clip := _living_state(animation.current_animation)
+func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
+		position_now: Vector3, current_clip: StringName) -> Vector3:
+	var clip := _living_state(current_clip)
 	if clip == SPAWN or clip == ATTACK or clip == STAGGER:
 		return Vector3.ZERO
 	if in_lab and not _target_aggressive:
@@ -1305,7 +1322,7 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool) -> Vector3:
 		return Vector3.ZERO
 	var target_visible := not in_lab or _target_visible
 	var point := _last_seen_position if in_lab else target.global_position
-	var offset := point - global_position
+	var offset := point - position_now
 	var height_delta := absf(offset.y)
 	offset.y = 0.0
 	var distance := offset.length()
@@ -1343,8 +1360,8 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool) -> Vector3:
 			_play_gait()
 		return travel
 	# Complete the approach turn before locking the swing's heading.
-	var facing_target := _is_in_melee_cone(offset)
-	if target_visible and height_delta <= _melee_reach and facing_target and _attack_cooldown <= 0.0:
+	if target_visible and _attack_cooldown <= 0.0 and height_delta <= _melee_reach \
+			and _is_in_melee_cone(offset):
 		var target_position := target.global_position
 		if in_lab and not sample_ai and not _confirm_windup_target(target_position):
 			_play_loop(IDLE)
@@ -1394,10 +1411,10 @@ func _living_state(clip: StringName) -> StringName:
 	return clip
 
 func _living_clip(clip: StringName) -> StringName:
-	if actions_stuff_animation and animation.has_animation(ActionsStuff.IDLE):
+	if actions_stuff_animation and _actions_has_idle:
 		match clip:
 			IDLE:
-				if animation.has_animation(ActionsStuff.ALERT) and (is_baby or _target_aggressive):
+				if _actions_has_alert and (is_baby or _target_aggressive):
 					return ActionsStuff.ALERT
 				return ActionsStuff.IDLE
 			SPAWN: return ActionsStuff.SPAWN
@@ -1411,12 +1428,12 @@ func _play_loop(clip: StringName) -> void:
 	var previous := animation.current_animation
 	var finished := animation.assigned_animation if previous.is_empty() else &""
 	clip = _living_clip(clip)
-	if clip == ActionsStuff.ALERT and animation.has_animation(ActionsStuff.ALERT_ENTER):
+	if clip == ActionsStuff.ALERT and _actions_has_alert_enter:
 		if (previous == ActionsStuff.ALERT_ENTER or (is_baby and finished == ActionsStuff.SPAWN)
-				or (not is_baby and previous in [ActionsStuff.IDLE, ActionsStuff.MOVE])):
+				or (not is_baby and (previous == ActionsStuff.IDLE or previous == ActionsStuff.MOVE))):
 			clip = ActionsStuff.ALERT_ENTER
-	elif clip == ActionsStuff.IDLE and animation.has_animation(ActionsStuff.ALERT_EXIT):
-		if previous in [ActionsStuff.ALERT, ActionsStuff.PURSUIT, ActionsStuff.ALERT_EXIT]:
+	elif clip == ActionsStuff.IDLE and _actions_has_alert_exit:
+		if previous == ActionsStuff.ALERT or previous == ActionsStuff.PURSUIT or previous == ActionsStuff.ALERT_EXIT:
 			clip = ActionsStuff.ALERT_EXIT
 	if previous != clip:
 		animation.play(clip, 0.13)
