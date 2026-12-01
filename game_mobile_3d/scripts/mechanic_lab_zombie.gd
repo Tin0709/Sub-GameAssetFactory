@@ -1091,50 +1091,62 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 		return Vector3.ZERO
 	var first_blocker: CollisionObject3D
 	var first_normal := Vector3.ZERO
-	for i in get_slide_collision_count():
-		var collision := get_slide_collision(i)
-		var obstacle := collision.get_collider() as CollisionObject3D
-		var living_blocker := obstacle is CharacterBody3D and obstacle.get_parent() == get_parent() \
-			and (obstacle.collision_layer & LIVING_ZOMBIE_LAYER) != 0
-		var fixed_blocker: bool = obstacle is StaticBody3D or (obstacle is RigidBody3D and obstacle.freeze)
-		var normal := collision.get_normal().slide(Vector3.UP)
-		if (not fixed_blocker and not living_blocker) \
-				or obstacle == _corpse_floor.get_parent() or normal.dot(offset) >= -0.1:
-			continue
-		var trying_second := first_blocker != null
-		if trying_second:
-			var same_kind := living_blocker == (first_blocker is CharacterBody3D)
-			if not same_kind or (living_blocker and obstacle == first_blocker) \
-					or normal.normalized().dot(first_normal) > 0.98:
-				continue
-		var space := get_world_3d().direct_space_state
-		var packed_blocker: bool = living_blocker and get_parent().has_living_crowd
-		_chase_detour = _choose_detour_waypoint(space, bounds, normal, offset, stop_distance, packed_blocker, fixed_blocker)
-		if fixed_blocker and _chase_detour.is_finite():
-			_chase_detour_wall_normal = normal.normalized()
-			_chase_detour_target = global_position + offset
-		if not _chase_detour.is_finite() and not _target_visible and not living_blocker:
-			# The remembered route can reach farther with a faster chaser.
-			# Bound the second search by the time left on the sighting.
-			var available := minf(LAB_DETOUR_TIMEOUT, LAB_SIGHT_LOSS_DELAY - _sight_state_seconds)
-			var reach := _chase_speed * available
-			if reach > LAB_DETOUR_LENGTH:
-				_chase_detour = _choose_detour_waypoint(space, bounds, normal, offset, stop_distance, false, true, reach)
-		if not _chase_detour.is_finite() and fixed_blocker:
-			var retreat_budget := INF if _target_visible else _chase_speed * (LAB_SIGHT_LOSS_DELAY - _sight_state_seconds)
-			if retreat_budget > 2.0 * LAB_DETOUR_MIN_LENGTH:
-				_chase_detour = _retreat_detour(space, bounds, normal, offset, stop_distance, retreat_budget)
-		if _chase_detour.is_finite():
-			_chase_detour_time = LAB_DETOUR_TIMEOUT
-			return (_chase_detour - global_position).slide(Vector3.UP).normalized() * _chase_speed
-		# A second live contact can expose a flank when both peers block the
-		# approach. For a remembered target, keep checking fixed corner faces.
-		var can_try_second := living_blocker if _target_visible else fixed_blocker
-		if trying_second or not can_try_second:
-			break
-		first_blocker = obstacle
-		first_normal = normal.normalized()
+	# Preserve the priority of each slide's main contact. A compound slide
+	# may also hold the other peer or wall face needed to find a flank.
+	for start_contact: int in [0, 1]:
+		for i in get_slide_collision_count():
+			var collision := get_slide_collision(i)
+			var count := collision.get_collision_count()
+			var limit := mini(1, count) if start_contact == 0 else count
+			for contact in range(start_contact, limit):
+				var obstacle := collision.get_collider(contact) as CollisionObject3D
+				var living_blocker := obstacle is CharacterBody3D and obstacle.get_parent() == get_parent() \
+					and (obstacle.collision_layer & LIVING_ZOMBIE_LAYER) != 0
+				var fixed_blocker: bool = obstacle is StaticBody3D or (obstacle is RigidBody3D and obstacle.freeze)
+				var normal := collision.get_normal(contact).slide(Vector3.UP)
+				if (not fixed_blocker and not living_blocker) \
+						or obstacle == _corpse_floor.get_parent() or normal.dot(offset) >= -0.1:
+					continue
+				var trying_second := first_blocker != null
+				if trying_second:
+					var same_kind := living_blocker == (first_blocker is CharacterBody3D)
+					if not same_kind or (living_blocker and obstacle == first_blocker) \
+							or normal.normalized().dot(first_normal) > 0.98:
+						continue
+				_chase_detour = _find_contact_detour(bounds, normal, offset, stop_distance, fixed_blocker)
+				if _chase_detour.is_finite():
+					_chase_detour_time = LAB_DETOUR_TIMEOUT
+					return (_chase_detour - global_position).slide(Vector3.UP).normalized() * _chase_speed
+				# Keep the two-blocker budget and the same sight requirements.
+				var can_try_second := living_blocker if _target_visible else fixed_blocker
+				if trying_second or not can_try_second:
+					return Vector3.ZERO
+				first_blocker = obstacle
+				first_normal = normal.normalized()
 	return Vector3.ZERO
+
+func _find_contact_detour(bounds: BoxShape3D, normal: Vector3, offset: Vector3, stop_distance: float,
+		fixed_blocker: bool) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var packed_blocker: bool = not fixed_blocker and get_parent().has_living_crowd
+	var waypoint := _choose_detour_waypoint(space, bounds, normal, offset, stop_distance, packed_blocker, fixed_blocker)
+	if not fixed_blocker:
+		return waypoint
+	if waypoint.is_finite():
+		_chase_detour_wall_normal = normal.normalized()
+		_chase_detour_target = global_position + offset
+		return waypoint
+	if not _target_visible:
+		# Bound the extended search by the time left on the last sighting.
+		var available := minf(LAB_DETOUR_TIMEOUT, LAB_SIGHT_LOSS_DELAY - _sight_state_seconds)
+		var reach := _chase_speed * available
+		if reach > LAB_DETOUR_LENGTH:
+			waypoint = _choose_detour_waypoint(space, bounds, normal, offset, stop_distance, false, true, reach)
+	if not waypoint.is_finite():
+		var retreat_budget := INF if _target_visible else _chase_speed * (LAB_SIGHT_LOSS_DELAY - _sight_state_seconds)
+		if retreat_budget > 2.0 * LAB_DETOUR_MIN_LENGTH:
+			waypoint = _retreat_detour(space, bounds, normal, offset, stop_distance, retreat_budget)
+	return waypoint
 
 func _reconsider_wall_detour(space: PhysicsDirectSpaceState3D, travel: Vector3,
 		offset: Vector3, stop_distance: float) -> bool:
