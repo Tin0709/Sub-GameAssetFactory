@@ -5,6 +5,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 
 instance uniform float charge_age = 0.0;
 uniform int cover_count = 0;
+uniform int cover_cylinder_mask = 0;
 uniform vec4 cover_axes[6];
 varying float onset;
 varying vec3 world_offset;
@@ -20,8 +21,8 @@ void vertex() {
 
 void fragment() {
 	for (int box = 0; box < cover_count; box++) {
-		if (lab_unit_box_occludes(vec3(0.0), world_offset, cover_axes[box * 3],
-				cover_axes[box * 3 + 1], cover_axes[box * 3 + 2])) {
+		if (lab_unit_solid_occludes(vec3(0.0), world_offset, cover_axes[box * 3],
+				cover_axes[box * 3 + 1], cover_axes[box * 3 + 2], (cover_cylinder_mask & (1 << box)) != 0)) {
 			discard;
 		}
 	}
