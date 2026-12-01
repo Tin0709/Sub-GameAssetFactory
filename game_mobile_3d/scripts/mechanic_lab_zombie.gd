@@ -634,7 +634,9 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		if crowd and not pushed and controlled_time == delta and not is_on_floor():
 			var clip := animation.current_animation
-			if _living_state(clip) == IDLE or clip in WALK_STEP_NOTIFIES:
+			# A packed landing can spend all its slides on side contacts even after the fall clip starts.
+			var falling := animation.assigned_animation == ActionsStuff.FALL and velocity.y <= 0.0
+			if _living_state(clip) == IDLE or clip in WALK_STEP_NOTIFIES or falling:
 				_recover_crowd_floor()
 		_blocked_walk = crowd_walking and is_on_floor() and is_on_wall() \
 			and get_real_velocity().slide(Vector3.UP).length_squared() < BLOCKED_WALK_MAX_SPEED_SQUARED
@@ -650,9 +652,16 @@ func _recover_crowd_floor() -> void:
 			or (collision_mask & LEVEL_COLLISION_MASK) == 0:
 		return
 	var hit := get_last_slide_collision()
-	var peer := hit.get_collider() as CharacterBody3D
-	if peer == null or peer.get_parent() != get_parent() \
-			or (peer.collision_layer & LIVING_ZOMBIE_LAYER) == 0 or absf(hit.get_normal().y) > 0.05:
+	var group := get_parent()
+	var blocked_by_peer := false
+	# A static wall can be the primary contact of a compound slide.
+	for contact in hit.get_collision_count():
+		var peer := hit.get_collider(contact) as CharacterBody3D
+		if peer != null and peer.get_parent() == group \
+				and (peer.collision_layer & LIVING_ZOMBIE_LAYER) != 0 and absf(hit.get_normal(contact).y) <= 0.05:
+			blocked_by_peer = true
+			break
+	if not blocked_by_peer:
 		return
 	var box := _corpse_floor.shape as BoxShape3D
 	if box == null or not _corpse_floor.global_basis.is_equal_approx(Basis.IDENTITY):

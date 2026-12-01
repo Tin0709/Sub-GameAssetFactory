@@ -32,7 +32,10 @@ func run() -> void:
 			zombie.global_position = Vector3(side * (6.8 + i % 7 * 1.25), 0.02, 2.0 + floorf((i - 16) / 14.0) * 1.35)
 		zombie.animation.play(ZOMBIE.IDLE, 0.0)
 		zombie.animation.advance(0.0)
-	var tip := Vector3(-0.093521, 0.0, -2.12)
+	# Use different wall tips to exercise a compound wall/peer contact and recovery
+	# after the fall clip starts. Run each variant in a fresh physics space.
+	var tip_offset := 0.01 if "--after-fall" in OS.get_cmdline_user_args() else -0.005
+	var tip := Vector3(-0.093521, 0.0, -2.12 + tip_offset)
 	for end: Vector3 in [Vector3(-2.585104, 0.0, -3.993645), Vector3(2.028336, 0.0, -3.993645)]:
 		add_wall(lab, tip, end)
 	var stride := roundi(Engine.physics_ticks_per_second / ZOMBIE.LAB_CROWD_SIGHT_HZ)
