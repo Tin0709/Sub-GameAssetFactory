@@ -326,6 +326,10 @@ func _begin_bow_draw() -> void:
 
 
 func release_inputs() -> void:
+	# Touch cancellation can bypass the key-up and mouse-up handlers.
+	# Clear the input that can re-arm the Crossbow after its ammo returns.
+	_e = false
+	_left = false
 	_bow_down = false
 	_bow_drawing = false
 	_bow_release_pending = false
