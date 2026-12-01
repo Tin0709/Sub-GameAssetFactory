@@ -194,6 +194,9 @@ func check_sight_with_arena_fixtures() -> void:
 	if group.can_skip_lab_sight_ray(start, finish):
 		failures.append("An unregistered body must disable the corner shortcut")
 	extra.free()
+	if not lab._select_arena_layout(1) or not group.can_skip_lab_sight_ray(finish, across_side) \
+			or group.can_skip_lab_sight_ray(start, across_rear):
+		failures.append("Changing to one wall must use only the remaining rear wall")
 	if not lab._select_arena_layout(0) or not group.has_only_lab_floor(floor) \
 			or not group.can_skip_lab_sight_ray(start, finish):
 		failures.append("Removing the corner must restore the open floor shortcut")
