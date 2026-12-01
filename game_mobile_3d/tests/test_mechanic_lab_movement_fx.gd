@@ -2416,6 +2416,7 @@ func check_ground_impact_presentation(lab, dust: Node3D, weapon: int) -> void:
 		await physics_frame
 	var audio: Node = lab.get_node("CombatAudio")
 	var before: int = audio._next_choice.get(&"slam_grass", 0)
+	var before_sword: int = audio._next_choice.get(&"slam", 0)
 	var physics: Array[bool] = []
 	var observe_physics := func():
 		if physics.is_empty() and lab._light_serial >= 0:
@@ -2429,7 +2430,9 @@ func check_ground_impact_presentation(lab, dust: Node3D, weapon: int) -> void:
 			frames[1] = frame
 		if frames[2] < 0 and lab._impact_light.visible:
 			frames[2] = frame
-	var frames: Array[int] = [-1, -1, -1]
+		if frames[3] < 0 and audio._next_choice.get(&"slam", 0) != before_sword:
+			frames[3] = frame
+	var frames: Array[int] = [-1, -1, -1, -1]
 	var render_callback := observe_render.bind(frames)
 	var axe: bool = weapon == lab.Weapon.AXE
 	if axe:
@@ -2441,7 +2444,7 @@ func check_ground_impact_presentation(lab, dust: Node3D, weapon: int) -> void:
 		await process_frame
 		if DisplayServer.get_name() == "headless":
 			render_callback.call()
-		if not frames.has(-1):
+		if frames[0] >= 0 and frames[1] >= 0 and frames[2] >= 0:
 			break
 	if axe:
 		lab.player.physics_pose_ready.disconnect(observe_physics)
@@ -2452,8 +2455,11 @@ func check_ground_impact_presentation(lab, dust: Node3D, weapon: int) -> void:
 	if axe:
 		check(physics == [false] and frames[2] == frames[0],
 			"The Axe surface cue waits for the dust and flash after physics contact")
+	if weapon == lab.Weapon.SWORD:
+		check(frames[3] == frames[0] and frames[2] == frames[0],
+			"The Sword impact accent appears with the ground sound, dust and flash")
 	print("GROUND_IMPACT_CLOCK weapon=", item, " physics=", physics, " dust=", frames[0],
-		" sound=", frames[1], " flash=", frames[2])
+		" sound=", frames[1], " flash=", frames[2], " sword_accent=", frames[3])
 	lab._set_combat_audio(false)
 	lab.reset_player()
 	lab._select_weapon(lab.Weapon.SABRE)
