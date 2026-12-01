@@ -9,10 +9,10 @@ uniform float opacity_scale = 1.0;
 uniform int clip_count = 0;
 uniform vec3 clip_planes[8];
 uniform int support_plane_count = 0;
-uniform int neighbor_plane_count = 0;
-uniform vec3 neighbor_planes[4];
-uniform vec3 neighbor_edge;
-uniform vec4 neighbor_span;
+uniform int neighbor_count = 0;
+uniform vec4 wave_to_support;
+uniform vec4 neighbor_edges[8];
+uniform vec4 neighbor_caps[8];
 uniform int cylinder_count = 0;
 uniform int blocker_count = 0;
 uniform vec4 blocker_axes[24];
@@ -27,26 +27,35 @@ void fragment() {
 	bool outside_support = false;
 	for (int i = 0; i < clip_count; i++) {
 		if (dot(floor_position, clip_planes[i].xy) + clip_planes[i].z < 0.0) {
-			if (neighbor_plane_count == 0 || i >= support_plane_count) {
+			if (neighbor_count == 0 || i >= support_plane_count) {
 				discard;
 			}
 			outside_support = true;
 		}
 	}
 	if (outside_support) {
-		for (int i = 0; i < neighbor_plane_count; i++) {
-			if (dot(floor_position, neighbor_planes[i].xy) + neighbor_planes[i].z < 0.0) {
-				discard;
+		vec2 point_on_cap = vec2(dot(floor_position, wave_to_support.xy),
+				dot(floor_position, wave_to_support.zw));
+		bool supported = false;
+		for (int i = 0; i < neighbor_count; i++) {
+			vec4 cap = neighbor_caps[i];
+			if (any(lessThan(point_on_cap, cap.xy)) || any(greaterThan(point_on_cap, cap.zw))) {
+				continue;
+			}
+			vec4 seam = neighbor_edges[i];
+			vec2 path = seam.x < 0.5 ? point_on_cap : point_on_cap.yx;
+			if (abs(path.x) <= 0.00001) {
+				continue;
+			}
+			// A supported endpoint still needs a path across the finite shared edge.
+			float crossing = seam.y / path.x;
+			float along = path.y * crossing;
+			if (crossing >= 0.0 && crossing <= 1.0 && along >= seam.z && along <= seam.w) {
+				supported = true;
+				break;
 			}
 		}
-		// Extend onto the next cap only when this ray crosses their shared edge.
-		float across = dot(floor_position, neighbor_edge.xy);
-		if (abs(across) <= 0.00001) {
-			discard;
-		}
-		float crossing = -neighbor_edge.z / across;
-		float along = dot(floor_position, neighbor_span.xy) * crossing;
-		if (crossing < 0.0 || crossing > 1.0 || along < neighbor_span.z || along > neighbor_span.w) {
+		if (!supported) {
 			discard;
 		}
 	}

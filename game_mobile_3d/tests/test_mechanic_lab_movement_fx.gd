@@ -411,18 +411,14 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 			var receiver := instance_from_id(lab._tool_slam_receiver_id) as StaticBody3D
 			check(receiver != null and receiver.name == (&"RearWall" if setup == "crossed" else &"SideWall"),
 				"The %s shockwave belongs to the cap that receives the impact" % setup)
-			var neighbors: int = material.get_shader_parameter(&"neighbor_count") if \
-				material.get_shader_parameter(&"neighbor_count") != null else \
-				int(material.get_shader_parameter(&"neighbor_plane_count") > 0)
+			var neighbors: int = material.get_shader_parameter(&"neighbor_count")
 			var expected := 2 if setup == "multiple" else int(setup in ["joined", "crossed"])
 			check(neighbors == expected, "The shockwave uses every reachable %s seam" % setup)
 			if setup == "crossed":
 				var started: float = lab._tool_slam_time
 				arena.item_selected.emit(1)
-				var count = material.get_shader_parameter(&"neighbor_count")
-				if count == null:
-					count = material.get_shader_parameter(&"neighbor_plane_count")
-				check(ring.visible and lab._tool_slam_time == started and count == 0,
+				check(ring.visible and lab._tool_slam_time == started
+					and material.get_shader_parameter(&"neighbor_count") == 0,
 					"Removing the adjacent cap trims the live wave without resetting it")
 		lab.reset_player()
 		arena.item_selected.emit(0)
