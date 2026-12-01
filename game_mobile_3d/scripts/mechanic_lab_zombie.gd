@@ -884,7 +884,7 @@ func _clear_sight_to(point: Vector3) -> bool:
 	var origin := combat_center()
 	var end := point + Vector3.UP * (HEIGHT * 0.5)
 	if is_instance_valid(_corpse_floor) and get_parent().has_living_crowd \
-			and get_parent().clear_sight_above_open_floor(minf(origin.y, end.y)):
+			and get_parent().can_skip_lab_sight_ray(origin, end):
 		return true
 	if _sight_ray == null:
 		_sight_ray = PhysicsRayQueryParameters3D.new()

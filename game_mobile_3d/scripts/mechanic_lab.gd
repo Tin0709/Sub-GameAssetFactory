@@ -1490,7 +1490,7 @@ func _select_arena_layout(index: int) -> bool:
 			picker.select(current)
 			$HUD/SpawnStatus.text = "Chỗ đặt vách đang có nhân vật hoặc zombie."
 			return false
-		$Zombies.set_lab_spawn_obstacles(fixtures.active_bounds())
+		$Zombies.set_lab_spawn_obstacles(fixtures.active_bounds(), fixtures.get_children())
 		_spark_wall_frame = -1
 		# The layout can change between hits, while their visible effects live on.
 		if _contact_sparks != null and _contact_sparks.is_processing():

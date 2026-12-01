@@ -176,7 +176,8 @@ var _attacker: CharacterBody3D
 var _attacker_visual: Node3D
 var _living_count := 0
 var has_living_crowd := false
-var _open_sight_floor: CollisionShape3D
+var _sight_floor: CollisionShape3D
+var _sight_walls: Array[Node] = []
 
 func _init() -> void:
 	child_entered_tree.connect(_track_living_zombie)
@@ -219,8 +220,8 @@ func setup_combat(attacker: CharacterBody3D, may_prewarm_baby: Callable) -> void
 	_prewarm_baby_assets(may_prewarm_baby)
 
 func _watch_lab_sight_geometry() -> void:
-	_open_sight_floor = get_node_or_null("../Ground/Collision") as CollisionShape3D
-	if _open_sight_floor == null:
+	_sight_floor = get_node_or_null("../Ground/Collision") as CollisionShape3D
+	if _sight_floor == null:
 		return
 	var scene_root := get_tree().root
 	for type: String in ["PhysicsBody3D", "GridMap", "SoftBody3D", "CSGShape3D"]:
@@ -228,45 +229,81 @@ func _watch_lab_sight_geometry() -> void:
 			_note_sight_geometry(node)
 	for node in get_node("../Ground").get_children():
 		_note_sight_geometry(node)
-	if _open_sight_floor != null and not get_tree().node_added.is_connected(_note_sight_geometry):
+	if _sight_floor != null and not get_tree().node_added.is_connected(_note_sight_geometry):
 		get_tree().node_added.connect(_note_sight_geometry)
 
 func _note_sight_geometry(node: Node) -> void:
-	if not is_instance_valid(_open_sight_floor):
+	if not is_instance_valid(_sight_floor):
 		return
-	var floor_body := _open_sight_floor.get_parent()
-	if node == floor_body or node == _attacker:
+	var floor_body := _sight_floor.get_parent()
+	if node == floor_body or node == _attacker or _sight_walls.has(node):
 		return
 	if (node is Zombie and node.get_parent() == self) or (node is PhysicalBone3D and is_ancestor_of(node)):
 		# Lab zombies and their ragdolls use layers outside the level mask.
 		return
 	if node is PhysicsBody3D or node is GridMap or node is SoftBody3D or node is CSGShape3D \
-			or (node != _open_sight_floor and node.get_parent() == floor_body \
+			or (node != _sight_floor and node.get_parent() == floor_body \
 				and (node is CollisionShape3D or node is CollisionPolygon3D)):
 		# Any extra body may become an obstacle, even if it is disabled now.
-		_open_sight_floor = null
+		_sight_floor = null
 
 func has_only_lab_floor(floor: CollisionShape3D) -> bool:
-	return floor != null and _open_sight_floor == floor \
+	return floor != null and _sight_floor == floor and _sight_walls.is_empty() \
 		and (_attacker.collision_layer & Zombie.LEVEL_COLLISION_MASK) == 0
 
-func set_lab_spawn_obstacles(bounds: Array[AABB]) -> void:
+func set_lab_spawn_obstacles(bounds: Array[AABB], walls: Array[Node]) -> void:
 	_spawn_obstacles.clear()
 	for box in bounds:
 		_spawn_obstacles.append(box.grow(SPACING * 0.5))
 	_last_spawn_search = null
-	if _spawn_obstacles.is_empty():
-		_watch_lab_sight_geometry()
+	_sight_walls = walls
+	_watch_lab_sight_geometry()
 
 func clear_sight_above_open_floor(ray_bottom: float) -> bool:
-	if not is_instance_valid(_open_sight_floor) or not _open_sight_floor.is_inside_tree() \
-			or _open_sight_floor.disabled or (_attacker.collision_layer & Zombie.LEVEL_COLLISION_MASK) != 0:
+	if not _sight_walls.is_empty() or not is_instance_valid(_sight_floor) or not _sight_floor.is_inside_tree() \
+			or _sight_floor.disabled or (_attacker.collision_layer & Zombie.LEVEL_COLLISION_MASK) != 0:
 		return false
-	var shape := _open_sight_floor.shape as BoxShape3D
+	var shape := _sight_floor.shape as BoxShape3D
 	if shape == null:
 		return false
-	var pose := _open_sight_floor.global_transform
+	var pose := _sight_floor.global_transform
 	return pose.basis == Basis.IDENTITY and ray_bottom > pose.origin.y + shape.size.y * 0.5 + 0.01
+
+func can_skip_lab_sight_ray(origin: Vector3, end: Vector3) -> bool:
+	var ray_bottom := minf(origin.y, end.y)
+	if _sight_walls.is_empty():
+		return clear_sight_above_open_floor(ray_bottom)
+	if not is_instance_valid(_sight_floor) or not _sight_floor.is_inside_tree() \
+			or (_attacker.collision_layer & Zombie.LEVEL_COLLISION_MASK) != 0:
+		return false
+	var floor := _sight_box(_sight_floor.get_parent() as StaticBody3D)
+	if not floor.has_volume() or ray_bottom <= floor.end.y:
+		return false
+	for node in _sight_walls:
+		if not is_instance_valid(node):
+			return false
+		var wall := _sight_box(node as StaticBody3D)
+		if not wall.has_volume() or wall.intersects_segment(origin, end) != null:
+			return false
+	return true
+
+static func _sight_box(body: StaticBody3D) -> AABB:
+	# Use collision server state so a wall move or resize in this tick cannot
+	# leave stale sight bounds. Ambiguous geometry falls back to a normal ray.
+	if body == null or not body.is_inside_tree():
+		return AABB()
+	var rid := body.get_rid()
+	if PhysicsServer3D.body_get_shape_count(rid) != 1:
+		return AABB()
+	var shape := PhysicsServer3D.body_get_shape(rid, 0)
+	if PhysicsServer3D.shape_get_type(shape) != PhysicsServer3D.SHAPE_BOX:
+		return AABB()
+	var body_pose: Transform3D = PhysicsServer3D.body_get_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM)
+	var pose := body_pose * PhysicsServer3D.body_get_shape_transform(rid, 0)
+	if pose.basis != Basis.IDENTITY:
+		return AABB()
+	var half_size: Vector3 = PhysicsServer3D.shape_get_data(shape)
+	return AABB(pose.origin - half_size, half_size * 2.0).grow(0.01)
 
 func spawn(player: CharacterBody3D, facing: Basis, effects: Node3D, base_zombie := false, baby := false) -> bool:
 	if baby:
