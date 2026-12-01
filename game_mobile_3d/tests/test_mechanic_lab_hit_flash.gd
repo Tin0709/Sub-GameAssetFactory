@@ -1180,6 +1180,28 @@ func check_spark_wall_reach() -> void:
 	lab._sample_spark_walls()
 	check(sparks._streaks.visible_instance_count > 0 and sparks._wall_box_count == 1,
 		"Moving the player leaves walls in range of visible sparks")
+	var clutter := StaticBody3D.new()
+	for i in 12:
+		var foot := CollisionShape3D.new()
+		var block := BoxShape3D.new()
+		block.size = Vector3(0.26, 0.32, 0.26)
+		foot.shape = block
+		foot.position = Vector3(-1.6 + 0.45 * (i % 6), 0.16, -2.6 - 0.6 * floorf(i / 6.0))
+		clutter.add_child(foot)
+	lab.add_child(clutter)
+	sparks.set_process(false)
+	await ticks(2)
+	sparks.set_process(true)
+	lab._spark_wall_frame = -1
+	lab._sample_spark_walls()
+	check(sparks._wall_box_count == 1, "A full broad query keeps the wall around live sparks and drops remote clutter")
+	if sparks._wall_box_count == 1:
+		var material := sparks._streaks.mesh.material as ShaderMaterial
+		var axes: PackedVector4Array = material.get_shader_parameter("wall_box_axes")
+		var centre := wall.global_position
+		var centre_point := Vector4(centre.x, centre.y, centre.z, 1.0)
+		check(absf(axes[2].dot(centre_point)) < 0.001, "The retained cover is the wall next to the impact")
+	clutter.free()
 	sparks._process(1.0)
 	lab._spark_wall_frame = -1
 	lab._sample_spark_walls()
