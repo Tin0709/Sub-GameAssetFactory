@@ -2408,9 +2408,6 @@ func check_axe_contact_presentation(lab, dust: Node3D) -> void:
 	var audio: Node = lab.get_node("CombatAudio")
 	var before: int = audio._next_choice.get(&"slam_grass", 0)
 	var physics: Array[bool] = []
-	var dust_frame := -1
-	var sound_frame := -1
-	var flash_frame := -1
 	var observe_physics := func():
 		if physics.is_empty() and lab._light_serial >= 0:
 			physics.append(audio._next_choice.get(&"slam_grass", 0) != before)
@@ -2438,13 +2435,10 @@ func check_axe_contact_presentation(lab, dust: Node3D) -> void:
 	lab.player.physics_pose_ready.disconnect(observe_physics)
 	if DisplayServer.get_name() != "headless":
 		RenderingServer.frame_post_draw.disconnect(render_callback)
-	dust_frame = frames[0]
-	sound_frame = frames[1]
-	flash_frame = frames[2]
 	check(physics == [false], "The Axe surface cue waits after the physics contact")
-	check(dust_frame >= 0 and sound_frame == dust_frame and flash_frame == dust_frame,
+	check(frames[0] >= 0 and frames[1] == frames[0] and frames[2] == frames[0],
 		"The Axe dust, ground sound and flash first appear in the same rendered frame")
-	print("AXE_CONTACT_CLOCK physics=", physics, " dust=", dust_frame, " sound=", sound_frame, " flash=", flash_frame)
+	print("AXE_CONTACT_CLOCK physics=", physics, " dust=", frames[0], " sound=", frames[1], " flash=", frames[2])
 	lab._set_combat_audio(false)
 	lab.reset_player()
 	lab._select_weapon(lab.Weapon.SABRE)

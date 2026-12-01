@@ -1681,9 +1681,7 @@ func _process(delta: float) -> void:
 		camera.h_offset = camera.size * _shake_strength * pulse * _shake_intensity
 		if _shake_age >= _shake_duration:
 			_shake_duration = 0.0
-	if _light_pending or _impact_light.visible or not _contact_light_cues.is_empty():
-		# Read this frame's display pose after the player updates its presenter.
-		_present_contact_light.call_deferred(delta)
+	_present_contact_light(delta)
 
 func _prepare_combat_resource(shader_only := false) -> bool:
 	var has_shader := _next_projectile_shader < PROJECTILE_SHADERS.size()
