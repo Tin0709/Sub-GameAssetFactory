@@ -220,7 +220,7 @@ func _exit_tree() -> void:
 	_disconnect_baby_preparation_frame()
 	_clear_baby_build()
 
-func setup_combat(attacker: CharacterBody3D, may_prewarm_baby: Callable) -> void:
+func setup_combat(attacker: CharacterBody3D, may_prewarm_baby: Callable, may_batch_baby_bake: Callable) -> void:
 	_attacker = attacker
 	_attacker_visual = attacker.get("visual") as Node3D
 	_watch_lab_sight_geometry()
@@ -228,7 +228,7 @@ func setup_combat(attacker: CharacterBody3D, may_prewarm_baby: Callable) -> void
 		_load_assets()
 	baby_assets_preparing = true
 	get_tree().process_frame.connect(_emit_baby_preparation_frame)
-	await _prewarm_baby_assets(may_prewarm_baby)
+	await _prewarm_baby_assets(may_prewarm_baby, may_batch_baby_bake)
 	_disconnect_baby_preparation_frame()
 	baby_assets_preparing = false
 
@@ -870,7 +870,7 @@ func _add_skin_pipeline_sample(mesh: MeshInstance3D, material: Material, occlude
 	sample.global_transform = mesh.global_transform.scaled_local(Vector3.ONE * 0.12)
 	sample.global_position = occluded_position
 
-func _prewarm_baby_assets(may_prewarm_baby: Callable) -> void:
+func _prewarm_baby_assets(may_prewarm_baby: Callable, may_batch_baby_bake: Callable) -> void:
 	var root := _private_research_root()
 	if root.is_empty() or _baby_visual != null:
 		return
@@ -894,14 +894,16 @@ func _prewarm_baby_assets(may_prewarm_baby: Callable) -> void:
 		_clear_baby_build()
 		return
 	var building := _baby_build_model
-	# Keep imports on separate frames. Batch the shorter in-memory bake steps
-	# and stop starting new work once this frame has used its budget.
+	# Keep imports on separate frames. Faster baking is only needed while
+	# the requested mixed wave is waiting for its Baby Zombie rig.
 	while not _baby_bake_steps.is_empty():
 		if not await _wait_for_baby_preparation(may_prewarm_baby):
 			return
 		if not is_instance_valid(building) or _baby_build_model != building:
 			return
-		var deadline := Time.get_ticks_usec() + BABY_BAKE_BUDGET_USEC
+		var deadline := Time.get_ticks_usec()
+		if may_batch_baby_bake.call():
+			deadline += BABY_BAKE_BUDGET_USEC
 		while not _baby_bake_steps.is_empty():
 			var step: Callable = _baby_bake_steps.pop_front()
 			step.call()

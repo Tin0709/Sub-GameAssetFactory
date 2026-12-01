@@ -565,7 +565,7 @@ func _ready() -> void:
 		add_child(bars)
 		bars.prepare_mobile_pipeline($Ground/Mesh, player.global_position)
 		$Zombies.health_bars = bars
-		$Zombies.setup_combat(player, _can_prewarm_baby_zombie)
+		$Zombies.setup_combat(player, _can_prewarm_baby_zombie, _is_spawning_mixed_crowd)
 		gait_picker.set_item_disabled(1, not $Zombies.actions_stuff_available)
 		if $Zombies.full_actions_stuff_available:
 			gait_picker.select(1)
@@ -3615,9 +3615,12 @@ func _spawn_zombie() -> void:
 
 func _can_prewarm_baby_zombie() -> bool:
 	# Count corpses as well: the last hit can start a full crowd of ragdolls.
-	if _crowd_spawns_left > 0 and _crowd_mixed:
+	if _is_spawning_mixed_crowd():
 		return true
 	return _crowd_spawns_left == 0 and $Zombies.get_child_count() < CROWD_PREWARM_PAUSE_COUNT
+
+func _is_spawning_mixed_crowd() -> bool:
+	return _crowd_spawns_left > 0 and _crowd_mixed
 
 func _spawn_baby_zombie() -> void:
 	if $HUD/SpawnBabyZombie.disabled or player_health == 0:
