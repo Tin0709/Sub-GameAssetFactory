@@ -1326,7 +1326,8 @@ func check_compound_detour(baby: bool) -> void:
 	follower.set_physics_process(false)
 	var gap := 0.44
 	var touching := follower._live_capsule.radius + right._live_capsule.radius
-	var depth := -3.0 + sqrt(touching * touching - gap * gap) + 0.006
+	var clearance := 0.001 if baby else 0.006
+	var depth := -3.0 + sqrt(touching * touching - gap * gap) + clearance
 	left.position = Vector3(-gap, 0.00094, depth)
 	right.position = Vector3(gap, 0.00094, depth)
 	follower.position = Vector3(0.0, 0.00094, -3.0)
