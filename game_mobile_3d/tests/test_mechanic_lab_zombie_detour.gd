@@ -1342,6 +1342,9 @@ func check_compound_detour() -> void:
 		await physics_frame
 	follower.velocity = Vector3(0.0, -3.0, follower._chase_speed)
 	follower.move_and_slide()
+	await physics_frame
+	follower.velocity = Vector3(0.0, -3.0, follower._chase_speed)
+	follower.move_and_slide()
 	var secondary_peer := false
 	for i in follower.get_slide_collision_count():
 		var slide := follower.get_slide_collision(i)
@@ -1351,7 +1354,8 @@ func check_compound_detour() -> void:
 		failures.append("The chaser must touch the second blocking peer outside contact zero")
 	var offset: Vector3 = (lab.player.global_position - follower.global_position).slide(Vector3.UP)
 	follower._chase_stalled_seconds = ZOMBIE.LAB_WALL_STALL_TIME
-	var escape := follower._chase_detour_velocity(offset, offset.length(), follower._melee_approach, 1.0 / 60.0, true)
+	var escape := follower._chase_detour_velocity(offset, offset.length(), follower._melee_approach,
+		get_physics_process_delta_time(), true)
 	if escape.x >= -0.6:
 		failures.append("The secondary peer must provide the clear left route in this slide result")
 	follower._clear_chase_detour()
