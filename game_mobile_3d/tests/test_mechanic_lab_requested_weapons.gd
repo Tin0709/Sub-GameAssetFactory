@@ -900,11 +900,21 @@ func check_bow_ready_cover(lab: Node3D, cue: MeshInstance3D) -> void:
 	await ticks(8)
 	check(cue.visible, "The held Bow cue returns with the muzzle in front of the wall")
 	var material := cue.mesh.surface_get_material(0) as ShaderMaterial
-	check(material.get_shader_parameter(&"cover_count") == 1,
+	check(material.get_shader_parameter(&"cover_count") == 1
+		and material.get_shader_parameter(&"cover_cylinder_mask") == 0,
 		"The exposed glint still clips its billboard against the nearby wall")
+	var post := CylinderShape3D.new()
+	post.radius = 0.04
+	post.height = 2.0
+	collision.shape = post
+	await ticks(8)
+	check(cue.visible and material.get_shader_parameter(&"cover_count") == 1
+		and material.get_shader_parameter(&"cover_cylinder_mask") == 1,
+		"The exposed glint switches to cylindrical cover when the cover shape changes")
 	wall.position += toward_muzzle * 0.32
 	await ticks(8)
-	check(cue.visible and material.get_shader_parameter(&"cover_count") == 0,
+	check(cue.visible and material.get_shader_parameter(&"cover_count") == 0
+		and material.get_shader_parameter(&"cover_cylinder_mask") == 0,
 		"The held glint clears its cover data when the wall leaves its footprint")
 	wall.queue_free()
 
