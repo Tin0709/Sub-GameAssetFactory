@@ -1156,6 +1156,11 @@ func _reconsider_wall_detour(space: PhysicsDirectSpaceState3D, travel: Vector3,
 	var waypoint := _choose_detour_waypoint(space, bounds, _chase_detour_wall_normal,
 		offset, stop_distance, false, true, LAB_DETOUR_LENGTH, -along_route)
 	if not waypoint.is_finite():
+		var reach := minf(_chase_speed * LAB_DETOUR_TIMEOUT, LAB_DETOUR_LENGTH + 2.0 * LAB_DETOUR_MIN_LENGTH)
+		if reach > LAB_DETOUR_LENGTH:
+			waypoint = _choose_detour_waypoint(space, bounds, _chase_detour_wall_normal,
+				offset, stop_distance, false, true, reach, -along_route)
+	if not waypoint.is_finite():
 		return false
 	_chase_detour = waypoint
 	_chase_detour_time = LAB_DETOUR_TIMEOUT
