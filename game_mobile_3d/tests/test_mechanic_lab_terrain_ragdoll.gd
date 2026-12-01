@@ -1042,6 +1042,80 @@ func check_sabre_shoulder_slide(attack_phase := 0.19, gap_limit := 0.17,
 	lab.free()
 
 
+func check_sabre_stone_cap_release() -> void:
+	var lab := reference_lab(true)
+	root.add_child(lab)
+	current_scene = lab
+	lab.get_node("HUD").hide()
+	lab._set_combat_audio(false)
+	lab.get_node("HUD/ArenaLayout").item_selected.emit(2)
+	lab.get_node("HUD/RagdollLifetime/Slider").value = 1.2
+	var player = lab.player
+	var target := Vector3(0.25, 2.52, -4.875)
+	player._reset_map_actor_at(target - Vector3.RIGHT * 1.90, PI * 0.5)
+	player.reset_physics_interpolation()
+	await ticks(18)
+	var attack := InputEventKey.new()
+	attack.physical_keycode = KEY_E
+	attack.pressed = true
+	root.push_input(attack, true)
+	for frame in 165:
+		await physics_frame
+		if player.combo.index == 2 and player.combo.phase == &"attack":
+			break
+	check(player.combo.index == 2 and player.combo.time < 0.1 and player.is_on_floor(),
+		"Holding E reaches the grounded Sabre finisher")
+	var group := lab.get_node("Zombies")
+	group._spawn_serial = 8
+	lab.get_node("HUD/SpawnZombie").pressed.emit()
+	var zombie := group.get_child(0) as Zombie
+	zombie.set_physics_process(false)
+	zombie.position = target
+	zombie.rotation.y = 0.09
+	zombie.health = 22
+	zombie.reset_physics_interpolation()
+	zombie.animation.play(Zombie.ActionsStuff.ATTACK, 0.0)
+	zombie.animation.advance(0.0)
+	zombie.animation.seek(0.285, true)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	group.sabre_contact.connect(func(_point: Vector3, _direction: Vector3, _clip: String,
+			_index: int, _serial: int, dead: bool) -> void:
+		if dead:
+			zombie.set_physics_process(true))
+	for frame in 72:
+		await physics_frame
+		if zombie.health == 0:
+			break
+	attack.pressed = false
+	root.push_input(attack, true)
+	check(zombie.health == 0 and zombie._death_strike == Zombie.DeathStrike.SABRE_FINISHER,
+		"The live Sabre finisher launches the zombie from the stone cap")
+	var lip_gravity := 0.0
+	var release_gravity := 0.0
+	var release_speed := 0.0
+	for frame in 76:
+		await physics_frame
+		if not is_instance_valid(zombie):
+			break
+		if not zombie.ragdoll.running:
+			continue
+		var chest: PhysicalBone3D = zombie.ragdoll.bodies.Chest
+		if zombie._corpse_age >= 0.525 and zombie._corpse_age <= 0.551:
+			lip_gravity = maxf(lip_gravity, chest.gravity_scale)
+		if zombie._corpse_age >= 0.555 and zombie._corpse_age <= 0.65:
+			release_gravity = maxf(release_gravity, chest.gravity_scale)
+			release_speed = maxf(release_speed, -chest.linear_velocity.y)
+	check(lip_gravity > 0.0 and lip_gravity <= 1.2,
+		"The Sabre roll retains landing gravity when the stone lip is still underneath it")
+	check(release_gravity >= 4.9 and release_speed > 2.0,
+		"The Sabre roll resumes full falling gravity after leaving the stone lip")
+	check(not is_instance_valid(zombie), "The Sabre corpse expires after the stone-cap fall")
+	print("LAB_SABRE_STONE_CAP lip_gravity=", lip_gravity, " release_gravity=", release_gravity,
+		" release_speed=", release_speed)
+	lab.free()
+
+
 func check_ranged_attack_handoff() -> void:
 	var lab := reference_lab(true)
 	root.add_child(lab)
@@ -1110,6 +1184,10 @@ func check_ranged_attack_handoff() -> void:
 
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--arena-stone-cap"):
+		await check_sabre_stone_cap_release()
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--arena-layout"):
 		var lab := reference_lab()
 		root.add_child(lab)
@@ -1243,5 +1321,6 @@ func run() -> void:
 	await check_sabre_shoulder_slide(0.12, 0.12, 2, 1.25)
 	await check_sabre_shoulder_slide(0.28, 0.21, 5, 1.25)
 	await check_ranged_attack_handoff()
+	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)

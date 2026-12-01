@@ -1856,9 +1856,9 @@ func _absorb_late_foot_rebounds(contact: Dictionary) -> void:
 func _update_landing_forces(delta: float, sabre_finisher: bool, supported: bool, motion: Dictionary) -> void:
 	var flat_floor := is_instance_valid(_corpse_floor) and not _corpse_floor.disabled
 	if not supported and flat_floor:
-		# The solver can omit contact for a frame while rolling close to
-		# the arena. Test proximity in the floor's own plane.
-		supported = ragdoll.is_near_lab_floor(DEATH_FLOOR_CONTACT_MARGIN)
+		# Contacts can drop out for a tick during a roll. A Sabre finisher
+		# already rolling on a stone lip keeps support only inside its footprint.
+		supported = ragdoll.is_near_lab_floor(DEATH_FLOOR_CONTACT_MARGIN, sabre_finisher and _landing_age > 0.0)
 	var flat_sabre_finisher := flat_floor and sabre_finisher
 	# The flat floor can support the roll immediately. Keep the extra
 	# gravity hold for the finisher's bank and ledge contacts.

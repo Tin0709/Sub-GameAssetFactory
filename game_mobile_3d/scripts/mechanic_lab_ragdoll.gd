@@ -1079,9 +1079,25 @@ func _terrain_contacts_at(body: PhysicalBone3D, space: PhysicsDirectSpaceState3D
 	return super._terrain_contacts_at(body, space, pose)
 
 
-func is_near_lab_floor(tolerance: float) -> bool:
-	var floor_box := _flat_floor.shape as BoxShape3D
-	var floor_pose := _flat_floor.global_transform
+func is_near_lab_floor(tolerance: float, include_arena_caps := false) -> bool:
+	if _is_near_support_box(_flat_floor, tolerance):
+		return true
+	if not include_arena_caps or only_lab_floor:
+		return false
+	var fixtures := _flat_floor.get_node_or_null("../../ArenaFixtures")
+	if fixtures == null:
+		return false
+	for fixture in fixtures.get_children():
+		if not fixture is StaticBody3D or (fixture.collision_layer & HANDOFF_TERRAIN_MASK) == 0:
+			continue
+		var cap := fixture.get_node_or_null("Collision") as CollisionShape3D
+		if cap != null and not cap.disabled and _is_near_support_box(cap, tolerance):
+			return true
+	return false
+
+func _is_near_support_box(receiver: CollisionShape3D, tolerance: float) -> bool:
+	var floor_box := receiver.shape as BoxShape3D
+	var floor_pose := receiver.global_transform
 	if floor_box == null or floor_pose.basis.y.y < MIN_SUPPORT_NORMAL_Y \
 			or not floor_pose.basis.get_scale().is_equal_approx(Vector3.ONE):
 		return false
