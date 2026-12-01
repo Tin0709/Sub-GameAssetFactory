@@ -126,6 +126,18 @@ func extend_wall_search(bounds: AABB) -> AABB:
 	var expanded := anchors.grow(WALL_SEARCH_MARGIN)
 	return bounds.merge(expanded) if has_seed else expanded
 
+func wall_search_origins(contact: Vector3) -> PackedVector3Array:
+	var origins := PackedVector3Array()
+	if contact.is_finite():
+		origins.append(contact)
+	for spark in _particles:
+		if spark.age < spark.lifetime and not origins.has(spark.contact_point):
+			origins.append(spark.contact_point)
+	for queued in _pending:
+		if not origins.has(queued.point):
+			origins.append(queued.point)
+	return origins
+
 func has_wall_cover() -> bool:
 	return _wall_box_count > 0
 

@@ -149,6 +149,8 @@ enum PresetAction { SAVE_A, LOAD_A, SAVE_B, LOAD_B, DEFAULTS, RETRY_A, RETRY_B }
 enum SparkBudget { FULL, LOW, BALANCED, OFF }
 
 const SPARK_WALL_BASE_SIZE := Vector3(10.0, 8.0, 10.0)
+# Widen only a saturated query around separated contacts. The shader still uses eight slots.
+const SPARK_WALL_CANDIDATE_LIMIT := 4 * ContactSparks.MAX_WALL_BOXES
 const SPARK_SPAWN_SCALES := {
 	SparkBudget.FULL: 1.0,
 	SparkBudget.LOW: 0.6,
@@ -312,6 +314,7 @@ var _spark_origin_probe: PhysicsRayQueryParameters3D
 var _hit_sparks_enabled := true
 var _spark_wall_frame := -1
 var _spark_wall_bounds := AABB()
+var _spark_wall_origins := PackedVector3Array()
 var _effect_cover_probe: PhysicsShapeQueryParameters3D
 var _blade_base_override: Material
 var _blade_blocker_count := 0
@@ -2794,7 +2797,8 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 	var has_contact := point.is_finite()
 	var contact_bounds := AABB(point, Vector3.ZERO).grow(ContactSparks.WALL_SEARCH_MARGIN) if has_contact else AABB()
 	if _spark_wall_frame == frame:
-		if not has_contact or _spark_wall_bounds.encloses(contact_bounds):
+		if not has_contact or (_spark_wall_bounds.encloses(contact_bounds)
+				and (_spark_wall_origins.is_empty() or _spark_wall_origins.has(point))):
 			return
 	else:
 		var centre := player.global_position + Vector3.UP
@@ -2804,6 +2808,7 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 	if has_contact:
 		_spark_wall_bounds = _spark_wall_bounds.merge(contact_bounds)
 	_spark_wall_frame = frame
+	_spark_wall_origins.clear()
 	var hits := _query_spark_walls(_spark_wall_bounds)
 	if hits.size() == ContactSparks.MAX_WALL_BOXES:
 		# The player footprint can fill the shader slots with shapes the
@@ -2812,23 +2817,45 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 		if spark_bounds.has_volume() and not spark_bounds.is_equal_approx(_spark_wall_bounds):
 			_spark_wall_bounds = spark_bounds
 			hits = _query_spark_walls(spark_bounds)
+		if spark_bounds.has_volume() and hits.size() == ContactSparks.MAX_WALL_BOXES:
+			var origins := _contact_sparks.wall_search_origins(point)
+			if origins.size() > 1:
+				# One sweep around the group can fill with scenery between bursts.
+				# Use the larger candidate set only after the tighter query fills.
+				_spark_wall_origins = origins
+				hits = _query_spark_walls(spark_bounds, SPARK_WALL_CANDIDATE_LIMIT)
 	var axes := PackedVector4Array()
 	var cylinder_mask := 0
 	for hit in hits:
 		if not hit.collider is StaticBody3D:
 			continue
 		var obstacle := _solid_blocker(hit, true)
+		if obstacle.is_empty():
+			continue
+		if not _spark_wall_origins.is_empty():
+			var size: Vector3 = obstacle.size
+			var pose: Transform3D = obstacle.transform
+			var reach := (pose * AABB(-size * 0.5, size)).grow(ContactSparks.WALL_SEARCH_MARGIN + 0.001)
+			var can_occlude := false
+			for origin in _spark_wall_origins:
+				if reach.has_point(origin):
+					can_occlude = true
+					break
+			if not can_occlude:
+				continue
 		if obstacle.get("cylinder", false):
 			cylinder_mask |= 1 << floori(axes.size() / 3.0)
 		axes.append_array(_unit_box_axes(obstacle))
+		if axes.size() >= ContactSparks.MAX_WALL_BOXES * 3:
+			break
 	_contact_sparks.set_wall_boxes(axes, cylinder_mask)
 
-func _query_spark_walls(bounds: AABB) -> Array[Dictionary]:
+func _query_spark_walls(bounds: AABB, limit := ContactSparks.MAX_WALL_BOXES) -> Array[Dictionary]:
 	var box := _spark_wall_probe.shape as BoxShape3D
 	if box.size != bounds.size:
 		box.size = bounds.size
 	_spark_wall_probe.transform = Transform3D(Basis.IDENTITY, bounds.get_center())
-	return get_world_3d().direct_space_state.intersect_shape(_spark_wall_probe, ContactSparks.MAX_WALL_BOXES)
+	return get_world_3d().direct_space_state.intersect_shape(_spark_wall_probe, limit)
 
 func _arrow_spark_cover(impact: Dictionary) -> Dictionary:
 	return _closest_effect_cover(impact.position, 3.0, CrossPollinator.ImpactSparks.COVER_BOXES_PER_IMPACT,
