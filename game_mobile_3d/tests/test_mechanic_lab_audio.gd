@@ -2917,6 +2917,7 @@ func run() -> void:
 	await check_bow_fire_during_crossbow_impacts(bus, capture)
 	await check_bow_impact_audio(bus, capture)
 	await check_timed_projectile_impact_audio()
+	await check_timed_projectile_launch_audio()
 	await check_timed_melee_contact_audio()
 	await check_dive_contact_audio_position()
 	await check_local_melee_hit_audio(bus, capture)
