@@ -970,6 +970,11 @@ func run() -> void:
 		print("LAB_COMPOUND_BLOCKER_RELEASE failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
+	if OS.get_cmdline_user_args().has("--compound-detour"):
+		await check_compound_detour()
+		print("LAB_COMPOUND_DETOUR failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--last-sighting-two-faces"):
 		await check_last_sighting_at_two_faces(1)
 		await check_last_sighting_at_two_faces(100)
@@ -1015,6 +1020,7 @@ func run() -> void:
 	await check_paired_blocker_release()
 	await check_compound_blocker_release(false)
 	await check_compound_blocker_release(true)
+	await check_compound_detour()
 	await check_sight_after_crowd_dies()
 	await check_sight_with_new_wall()
 	await check_last_sighting_at_two_faces(1)
@@ -1298,5 +1304,62 @@ func check_compound_blocker_release(baby: bool) -> void:
 	if not tracked or not waited or not woke:
 		failures.append("Moving the secondary peer in a compound contact must wake an off-schedule retry (baby: %s)" % baby)
 	print("LAB_COMPOUND_BLOCKER baby=", baby, " tracked=", tracked, " waited=", waited, " woke=", woke)
+	lab.free()
+	await physics_frame
+
+func check_compound_detour() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	lab.player.position = Vector3(0.0, 0.02, 0.30)
+	var group := spawn_detour_group(lab, 100)
+	if group == null:
+		lab.free()
+		return
+	var follower := group.get_child(0) as ZOMBIE
+	var left := group.get_child(1) as ZOMBIE
+	var right := group.get_child(2) as ZOMBIE
+	add_wall(lab, Vector3(0.84, 0.35, -3.4), Vector3(0.18, 0.7, 0.82), 0.0)
+	follower.set_physics_process(false)
+	var gap := 0.44
+	var touching := follower._live_capsule.radius + right._live_capsule.radius
+	var depth := -3.0 + sqrt(touching * touching - gap * gap) + 0.006
+	left.position = Vector3(-gap, 0.00094, depth)
+	right.position = Vector3(gap, 0.00094, depth)
+	follower.position = Vector3(0.0, 0.00094, -3.0)
+	follower._target_aggressive = true
+	follower._target_visible = true
+	follower._last_seen_position = lab.player.global_position
+	follower.animation.play(ZOMBIE.IDLE, 0.0)
+	follower.animation.advance(0.0)
+	await physics_frame
+	await physics_frame
+	while Engine.get_physics_frames() % 8 != 0:
+		await physics_frame
+	follower.velocity = Vector3(0.0, -3.0, follower._chase_speed)
+	follower.move_and_slide()
+	var secondary_peer := false
+	for i in follower.get_slide_collision_count():
+		var slide := follower.get_slide_collision(i)
+		for contact in range(1, slide.get_collision_count()):
+			secondary_peer = secondary_peer or slide.get_collider(contact) == left
+	if not secondary_peer:
+		failures.append("The chaser must touch the second blocking peer outside contact zero")
+	var hits: Array[int] = []
+	follower.melee_hit.connect(func(amount: int): hits.append(amount))
+	follower.set_physics_process(true)
+	var first_usable_detour := -1
+	var hit_tick := -1
+	for tick in 250:
+		await physics_frame
+		if first_usable_detour < 0 and follower._chase_detour.is_finite() and follower._chase_detour.x < -0.6:
+			first_usable_detour = tick
+		if not hits.is_empty():
+			hit_tick = tick
+			break
+	if first_usable_detour < 0 or first_usable_detour > 30 or hits != [ZOMBIE.MELEE_DAMAGE]:
+		failures.append("The chaser must use the compound contact to escape and hit the player")
+	print("LAB_COMPOUND_ESCAPE secondary=", secondary_peer, " detour=", first_usable_detour, " hit=", hit_tick, " damage=", hits)
 	lab.free()
 	await physics_frame
