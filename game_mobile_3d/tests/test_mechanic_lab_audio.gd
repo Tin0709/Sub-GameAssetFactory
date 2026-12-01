@@ -2844,7 +2844,15 @@ func check_queued_zombie_telegraph(baby: bool, outcome: String) -> void:
 	for frame in 4:
 		await physics_frame
 	await process_frame
+	var pressure := outcome == "killed" and not baby
+	if pressure:
+		for i in COMBAT_AUDIO.VOICES_PER_POOL:
+			var ear := audio.zombie_listener.global_position
+			group.baby_attack_audio.emit(ear + Vector3.RIGHT * (2.5 + i), false)
 	lab._process(0.0)
+	if pressure:
+		check(audio._voice_groups.count(&"baby_windup") == COMBAT_AUDIO.VOICES_PER_POOL,
+			"A cancelled nearby telegraph leaves room for all three eligible warning voices")
 	var windup := &"baby_windup" if baby else &"zombie_windup"
 	var contact := &"baby_hit" if baby else &"zombie_hit"
 	check(audio._voice_groups.has(windup) == (outcome == "continues"),
@@ -2855,7 +2863,10 @@ func check_queued_zombie_telegraph(baby: bool, outcome: String) -> void:
 		check(audio._voice_groups.has(&"baby_death" if baby else &"death"), label + " retains the death sound")
 	lab._set_combat_audio(false)
 	lab.free()
-	await create_timer(0.12).timeout
+	# The Dummy mixer uses wall time even when rendering has a fixed delta.
+	var drain_until := Time.get_ticks_msec() + 140
+	while Time.get_ticks_msec() < drain_until:
+		await process_frame
 
 
 func check_queued_zombie_telegraphs() -> void:
