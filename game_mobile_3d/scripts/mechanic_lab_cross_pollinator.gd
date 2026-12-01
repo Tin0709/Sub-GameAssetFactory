@@ -185,13 +185,8 @@ func _ready() -> void:
 	_edge_contact_shape.radius = BOLT_RADIUS
 	_edge_contact_query.shape = _edge_contact_shape
 	_flight_cover_query.collision_mask = WORLD_MASK
-	var trail_material := ShaderMaterial.new()
-	trail_material.shader = TRAIL_SHADER
-	_trail_renderer = MeshInstance3D.new()
+	_trail_renderer = _make_trail_renderer(_trail_mesh)
 	_trail_renderer.name = "ArrowTrail"
-	_trail_renderer.mesh = _trail_mesh
-	_trail_renderer.material_override = trail_material
-	_trail_renderer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_trail_renderer.hide()
 	add_child(_trail_renderer)
 	var sparks := ImpactSparks.new()
@@ -224,6 +219,28 @@ func _ready() -> void:
 			_flight_nose_reach = bolt_mesh.get_aabb().end.x * BOLT_MESH_SCALE
 		add_child(renderer)
 	set_physics_process(false)
+
+static func _make_trail_renderer(surface: ImmediateMesh) -> MeshInstance3D:
+	var material := ShaderMaterial.new()
+	material.shader = TRAIL_SHADER
+	var renderer := MeshInstance3D.new()
+	renderer.mesh = surface
+	renderer.material_override = material
+	renderer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return renderer
+
+static func make_trail_pipeline_sample() -> MeshInstance3D:
+	# The first visible trail uses an ImmediateMesh with UV and color channels.
+	var surface := ImmediateMesh.new()
+	surface.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for point in [Vector3(-0.1, 0.0, 0.0), Vector3(0.1, 0.0, 0.0), Vector3(0.0, 0.2, 0.0)]:
+		surface.surface_set_uv(Vector2(0.5, 0.0))
+		surface.surface_set_color(Color(1.0, 1.0, 1.0, 0.0))
+		surface.surface_add_vertex(point)
+	surface.surface_end()
+	var sample := _make_trail_renderer(surface)
+	sample.name = "ArrowTrailPipelineSample"
+	return sample
 
 func fire(origin: Vector3, direction: Vector3, serial: int, clearance_start: Vector3, launch_sample := -1.0) -> bool:
 	return _fire_projectile(origin, direction, serial, clearance_start, BOLT_SPEED, STRIKE, false, launch_sample)
