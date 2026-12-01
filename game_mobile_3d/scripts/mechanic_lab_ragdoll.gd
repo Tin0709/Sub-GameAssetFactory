@@ -2777,6 +2777,7 @@ func prepare_skin_interpolation() -> void:
 		return
 	# Prepare the modifier after the simulator while the zombie is spawning.
 	# It stays inactive until the simulator takes ownership of the pose.
+	simulator.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	_skin_interpolation = CorpseSkinInterpolation.new()
 	_skin_interpolation.active = false
 	_skin_interpolation.bodies.assign(bodies.values())
@@ -2794,9 +2795,8 @@ func start_skin_interpolation() -> void:
 		prepare_skin_interpolation()
 	if _skin_interpolation.active:
 		return
-	for body in _skin_interpolation.bodies:
-		body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
-		body.reset_physics_interpolation()
+	# Reset every physical bone from its new transform in one traversal.
+	simulator.reset_physics_interpolation()
 	_previous_modifier_mode = skeleton.modifier_callback_mode_process
 	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
 	_skin_interpolation.active = true
