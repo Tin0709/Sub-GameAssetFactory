@@ -2905,7 +2905,7 @@ func _publish_melee_contact(contact: Dictionary, sample_time: float, weapon_poin
 		visual.get("spark_priority_distance_squared", -1.0))
 
 func _present_melee_feedback(display_time: float) -> void:
-	# Tone down overlapping splash highlights by attack. A separate strike
+	# Tone down overlapping splash highlights and numbers by attack. A separate strike
 	# queued during a slow frame keeps its own feedback strength.
 	var ready_time := display_time + ContactSparks.CONTACT_TIME_EPSILON
 	var splashes_by_strike: Dictionary[int, int] = {}

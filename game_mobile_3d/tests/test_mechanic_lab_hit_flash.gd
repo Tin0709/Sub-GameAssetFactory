@@ -710,7 +710,7 @@ func check_damage_numbers_during_render_hitch() -> void:
 	numbers.present(0.0)
 	numbers.present(0.50)
 	for i in 100:
-		numbers.add_number(100, origin + Vector3.RIGHT * i * 0.05, Vector3.ZERO, true)
+		numbers.add_number(100, origin + Vector3.RIGHT * i * 0.05, Vector3.ZERO, true, 0.58)
 	numbers.present(0.22)
 	check(numbers.multimesh.visible_instance_count == 300 and numbers._numbers.size() == 100,
 		"A long frame expires the earlier number while displaying all 300 new digits")
@@ -718,6 +718,9 @@ func check_damage_numbers_during_render_hitch() -> void:
 		"New numbers begin at the hit position before their pop and rise")
 	check(numbers._numbers.filter(func(number): return not number.layout_offset.is_zero_approx()).size() <= 48,
 		"A hundred-hit burst draws every digit and limits how many numbers are repositioned")
+	if DisplayServer.get_name() != "headless":
+		check(absf(numbers.multimesh.get_instance_custom_data(0).g - 0.58) < 0.005,
+			"The first frame retains the splash opacity when the whole buffer is uploaded")
 	var farthest = numbers._numbers.front()
 	var nearest = numbers._numbers.back()
 	lab.camera.rotation.y += PI
@@ -732,7 +735,7 @@ func check_damage_numbers_during_render_hitch() -> void:
 		"The last numbers expire and stop updating")
 	lab.camera.rotation = Vector3.ZERO
 	for i in 64:
-		numbers.add_number(i + 10, origin + Vector3.RIGHT * (i % 4) * 0.08, Vector3.ZERO, true)
+		numbers.add_number(i + 10, origin + Vector3.RIGHT * (i % 4) * 0.08, Vector3.ZERO, true, 0.58)
 	var queued: Array = numbers._numbers.duplicate()
 	numbers.present(0.0)
 	check(numbers._numbers == queued,
@@ -760,6 +763,10 @@ func check_damage_numbers_during_render_hitch() -> void:
 	numbers.present(0.24)
 	check(reused.age == 0.0 and reused.centre == next_origin and numbers.multimesh.visible_instance_count == 3,
 		"A reused number starts at the new hit anchor on its first frame even after a hitch")
+	check(is_equal_approx(reused.peak_opacity, 1.0), "A reused direct number restores full opacity")
+	if DisplayServer.get_name() != "headless":
+		check(is_equal_approx(numbers.multimesh.get_instance_custom_data(0).g, 1.0),
+			"The sparse upload draws the reused number at full opacity")
 	numbers.add_number(9, origin, Vector3.ZERO, true)
 	numbers.present(0.0)
 	numbers.present(0.8)
