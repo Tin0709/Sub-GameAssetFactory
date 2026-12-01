@@ -107,6 +107,11 @@ func run() -> void:
 			check(arrow.support_id == wall.get_instance_id()
 				and weapon.to_global(arrow.pose.origin).is_equal_approx(hits[0].position),
 				"%s anchors the prop at the first swept contact" % name)
+			check(arrow.shaft_scale > 0.0 and arrow.shaft_scale < 1.0
+				and absf(arrow.shaft_scale * weapon._embedded_shaft_length
+					- (Vector3(hits[0].position) - clearance).dot(Vector3.BACK)
+					+ weapon.EMBEDDED_MUZZLE_BODY_CLEARANCE) < 0.001,
+				"%s keeps the visible shaft in the clearance before the wall" % name)
 		weapon.bolt_impact.disconnect(record_hit)
 		weapon.target_impact_presented.disconnect(record_presentation)
 		weapon.bolt_launched.disconnect(record_launch)
