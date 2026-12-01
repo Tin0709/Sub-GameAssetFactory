@@ -53,6 +53,7 @@ func run() -> void:
 	await check_contact_shadow_lifetime(lab)
 	await check_round_contact_shadow(lab)
 	await check_arena_contact_cover(lab)
+	await check_arena_landing_spark_cover(lab)
 	check_shockwave_render_hitch(lab)
 	check_ground_spark_render_hitch(lab)
 	await check_melee_combo_shakes(lab)
@@ -381,6 +382,41 @@ func check_arena_contact_cover(lab) -> void:
 
 	arena.item_selected.emit(0)
 	lab.reset_player()
+
+
+func check_arena_landing_spark_cover(lab) -> void:
+	lab.reset_player()
+	check(lab._select_arena_layout(0), "The landing spark fixture starts without a wall")
+	await physics_frame
+	var effects = lab.player.effects
+	var material: ShaderMaterial = lab._ground_spark_material
+	var batch: MultiMesh = effects.sparks.multimesh
+	var step := 1.0 / Engine.physics_ticks_per_second
+	effects.sample(step, false, Vector3.ZERO, Vector3.ZERO, -1)
+	var cue_time: float = effects.clock
+	lab._show_landing_burst(Vector3(0.0, 0.0, -4.455), 906, cue_time)
+	var bursts: int = effects.bursts
+	check(batch.visible_instance_count == 0 and material.get_shader_parameter(&"cover_count") == 0,
+		"Queued floor sparks start with a clear arena")
+	check(lab._select_arena_layout(1) and material.get_shader_parameter(&"cover_count") == 1
+		and batch.visible_instance_count == 0,
+		"A wall added before presentation masks the queued floor sparks")
+	effects.present(cue_time)
+	var shown := batch.visible_instance_count
+	var pose := batch.get_instance_transform(0)
+	var tint := batch.get_instance_color(0)
+	check(shown == 8, "The same pending burst presents its eight initial sparks")
+	check(lab._select_arena_layout(0) and material.get_shader_parameter(&"cover_count") == 0,
+		"Removing the wall immediately removes the live floor spark mask")
+	check(lab._select_arena_layout(1) and material.get_shader_parameter(&"cover_count") == 1,
+		"Reinstalling the wall immediately masks the already visible floor sparks")
+	check(effects.bursts == bursts and batch.visible_instance_count == shown
+		and batch.get_instance_transform(0) == pose and batch.get_instance_color(0) == tint,
+		"Layout updates preserve particle slots, positions, and ages")
+	lab.reset_player()
+	check(batch.visible_instance_count == 0 and material.get_shader_parameter(&"cover_count") == 0,
+		"Reset clears the floor spark batch and its previous cover")
+	lab._select_arena_layout(0)
 
 
 func check_ground_spark_render_hitch(lab) -> void:
