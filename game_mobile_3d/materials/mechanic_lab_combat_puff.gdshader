@@ -9,6 +9,7 @@ uniform vec3 effect_origin;
 uniform bool debris_arc = false;
 uniform vec3 arc_midpoint;
 uniform int cover_count = 0;
+uniform int cover_cylinder_mask = 0;
 uniform vec4 cover_axes[6];
 
 varying vec3 world_point;
@@ -36,8 +37,9 @@ void fragment() {
 		vec4 x = cover_axes[box * 3];
 		vec4 y = cover_axes[box * 3 + 1];
 		vec4 z = cover_axes[box * 3 + 2];
-		if (lab_unit_box_occludes(leg_start, world_point, x, y, z)
-				|| (debris_arc && lab_unit_box_occludes(effect_origin, arc_midpoint, x, y, z))) {
+		bool cylinder = (cover_cylinder_mask & (1 << box)) != 0;
+		if (lab_unit_solid_occludes(leg_start, world_point, x, y, z, cylinder)
+				|| (debris_arc && lab_unit_solid_occludes(effect_origin, arc_midpoint, x, y, z, cylinder))) {
 			discard;
 		}
 	}

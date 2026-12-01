@@ -386,7 +386,7 @@ func _reusable_particle_slot() -> int:
 	return settled if settled >= 0 else soonest
 
 func emit_gauntlet_impact(debris_point: Vector3, puff_point: Vector3, surface: String,
-		puff_cover := PackedVector4Array(), debris_cover := PackedVector4Array()) -> void:
+		puff_cover: Dictionary = {}, debris_cover: Dictionary = {}) -> void:
 	if _gauntlet_debris_texture == null:
 		return
 	var tick := Engine.get_physics_frames()
@@ -394,7 +394,7 @@ func emit_gauntlet_impact(debris_point: Vector3, puff_point: Vector3, surface: S
 	emit_combat_puff(puff_point, surface, tick, puff_cover)
 
 func emit_combat_debris(ground_point: Vector3, surface: String, tick: float, medium := false,
-		launch_basis := Basis.IDENTITY, cover := PackedVector4Array()) -> void:
+		launch_basis := Basis.IDENTITY, cover: Dictionary = {}) -> void:
 	if _gauntlet_debris_texture == null:
 		return
 	# NS_Debris_Generic_Small, CPUCollisions_Low_Med:
@@ -542,7 +542,7 @@ func resume_unsupported_debris() -> void:
 		set_physics_process(true)
 
 func emit_combat_puff(ground_point: Vector3, surface: String, tick: float,
-		cover := PackedVector4Array()) -> void:
+		cover: Dictionary = {}) -> void:
 	var particle := _next_particle(_smoke_texture, SOURCE_CAMERA_RANGE)
 	particle.awaiting_ground_draw = _contact_clock
 	particle.origin = ground_point + COMBAT_PUFF_OFFSET
@@ -564,12 +564,12 @@ func emit_combat_puff(ground_point: Vector3, surface: String, tick: float,
 	set_process(true)
 
 func refresh_combat_cover(sample_cover: Callable) -> void:
-	var debris_covers: Dictionary[Vector3, PackedVector4Array] = {}
+	var debris_covers: Dictionary[Vector3, Dictionary] = {}
 	for particle in _particles:
 		if not particle.refreshable_cover or not particle.sprite.visible:
 			continue
 		var debris := particle.debris_drag > 0.0
-		var cover: PackedVector4Array
+		var cover: Dictionary
 		if debris:
 			# A burst of light fragments shares one launch point.
 			if not debris_covers.has(particle.origin):
@@ -583,7 +583,7 @@ func refresh_combat_cover(sample_cover: Callable) -> void:
 		else:
 			_apply_particle_cover(particle, cover, debris)
 
-func _apply_particle_cover(particle: Particle, cover: PackedVector4Array, debris_arc := false) -> void:
+func _apply_particle_cover(particle: Particle, cover: Dictionary, debris_arc := false) -> void:
 	if cover.is_empty():
 		return
 	if particle.cover_material == null:
@@ -598,8 +598,9 @@ func _apply_particle_cover(particle: Particle, cover: PackedVector4Array, debris
 	if debris_arc and particle.age > 0.0:
 		midpoint += _source_debris_offset(particle.velocity, particle.debris_drag, particle.age * 0.5)
 	material.set_shader_parameter(&"arc_midpoint", midpoint)
-	material.set_shader_parameter(&"cover_count", cover.size() / 3)
-	var shader_axes := cover.duplicate()
+	var shader_axes: PackedVector4Array = cover.axes.duplicate()
+	material.set_shader_parameter(&"cover_count", shader_axes.size() / 3)
+	material.set_shader_parameter(&"cover_cylinder_mask", cover.get("cylinder_mask", 0))
 	shader_axes.resize(COMBAT_PARTICLE_COVER_BOXES * 3)
 	material.set_shader_parameter(&"cover_axes", shader_axes)
 	particle.sprite.material_override = material

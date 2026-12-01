@@ -5,6 +5,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 
 uniform float opacity_scale = 1.0;
 uniform int cover_count = 0;
+uniform int cover_cylinder_mask = 0;
 uniform vec4 cover_axes[6];
 
 varying flat vec3 emitter_world;
@@ -25,8 +26,8 @@ void fragment() {
 		discard;
 	}
 	for (int i = 0; i < cover_count; i++) {
-		if (lab_unit_box_occludes(emitter_world, spark_world,
-				cover_axes[3 * i], cover_axes[3 * i + 1], cover_axes[3 * i + 2])) {
+		if (lab_unit_solid_occludes(emitter_world, spark_world,
+				cover_axes[3 * i], cover_axes[3 * i + 1], cover_axes[3 * i + 2], (cover_cylinder_mask & (1 << i)) != 0)) {
 			discard;
 		}
 	}

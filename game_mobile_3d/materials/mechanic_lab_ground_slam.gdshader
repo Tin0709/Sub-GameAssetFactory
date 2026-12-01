@@ -23,27 +23,6 @@ void vertex() {
 	floor_position = VERTEX.xz;
 }
 
-bool cylinder_occludes(vec3 point, vec4 x, vec4 y, vec4 z) {
-	vec3 start = vec3(x.w, y.w, z.w);
-	vec3 travel = vec3(dot(point, x.xyz), dot(point, y.xyz), dot(point, z.xyz));
-	float entry = 0.0;
-	float exit = 1.0;
-	// The segment must pass within the caps before its radial distance counts.
-	if (abs(travel.y) > 0.000001) {
-		vec2 caps = (vec2(-1.0, 1.0) - start.y) / travel.y;
-		entry = max(entry, min(caps.x, caps.y));
-		exit = min(exit, max(caps.x, caps.y));
-		if (entry > exit) {
-			return false;
-		}
-	} else if (abs(start.y) > 1.0) {
-		return false;
-	}
-	float closest = clamp(-dot(start.xz, travel.xz) / max(dot(travel.xz, travel.xz), 0.00000001), entry, exit);
-	vec2 radial = start.xz + closest * travel.xz;
-	return dot(radial, radial) <= 1.0;
-}
-
 void fragment() {
 	bool outside_support = false;
 	for (int i = 0; i < clip_count; i++) {
@@ -75,7 +54,7 @@ void fragment() {
 	vec3 point = vec3(floor_position.x, 0.0, floor_position.y);
 	int boxes_start = min(cylinder_count, blocker_count);
 	for (int unit = 0; unit < boxes_start; unit++) {
-		if (cylinder_occludes(point, blocker_axes[3 * unit], blocker_axes[3 * unit + 1], blocker_axes[3 * unit + 2])) {
+		if (lab_unit_cylinder_occludes(vec3(0.0), point, blocker_axes[3 * unit], blocker_axes[3 * unit + 1], blocker_axes[3 * unit + 2])) {
 			discard;
 		}
 	}

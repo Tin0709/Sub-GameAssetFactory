@@ -25,9 +25,14 @@ void fragment() {
 	}
 	if (cover_slot < 25) {
 		vec4 emitter = cover_emitters[cover_slot];
-		for (int i = 0; i < int(emitter.w); i++) {
+		// The low two bits hold the count. The next two hold the shape flags.
+		int cover_info = int(emitter.w);
+		int count = cover_info & 3;
+		int cylinders = cover_info >> 2;
+		for (int i = 0; i < count; i++) {
 			int axis_offset = 6 * cover_slot + 3 * i;
-			if (lab_unit_box_occludes(emitter.xyz, spark_world, cover_axes[axis_offset], cover_axes[axis_offset + 1], cover_axes[axis_offset + 2])) {
+			if (lab_unit_solid_occludes(emitter.xyz, spark_world, cover_axes[axis_offset],
+					cover_axes[axis_offset + 1], cover_axes[axis_offset + 2], (cylinders & (1 << i)) != 0)) {
 				discard;
 			}
 		}

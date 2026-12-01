@@ -39,6 +39,7 @@ var _pool_limit := CAPACITY
 var _random := RandomNumberGenerator.new()
 var _display_clock: Callable
 var _wall_box_count := 0
+var _wall_cylinder_mask := 0
 var duration_scale := 1.0
 
 func setup(display_clock := Callable()) -> bool:
@@ -93,7 +94,7 @@ func set_budget_scale(scale: float) -> void:
 	if _pending.size() > _contact_budget:
 		_pending.resize(_contact_budget)
 
-func set_wall_boxes(axes: PackedVector4Array) -> void:
+func set_wall_boxes(axes: PackedVector4Array, cylinder_mask := 0) -> void:
 	var count := floori(axes.size() / 3.0)
 	if count == 0 and _wall_box_count == 0:
 		return
@@ -101,6 +102,9 @@ func set_wall_boxes(axes: PackedVector4Array) -> void:
 	if count != _wall_box_count:
 		_wall_box_count = count
 		material.set_shader_parameter(&"wall_box_count", _wall_box_count)
+	if cylinder_mask != _wall_cylinder_mask:
+		_wall_cylinder_mask = cylinder_mask
+		material.set_shader_parameter(&"wall_cylinder_mask", cylinder_mask)
 	if count > 0:
 		axes.resize(MAX_WALL_BOXES * 3)
 		material.set_shader_parameter(&"wall_box_axes", axes)

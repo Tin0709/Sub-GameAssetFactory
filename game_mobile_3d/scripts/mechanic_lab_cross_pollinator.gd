@@ -422,7 +422,7 @@ func set_impact_spark_quality(opacity: float, duration: float, scale: float) -> 
 func _spawn_impact_sparks(hit: Dictionary, direction: Vector3, age: float, charged: bool) -> void:
 	if impact_sparks != null and impact_sparks.spawn_count_scale > 0.0:
 		var cover_query := _spark_cover_query(hit)
-		var cover: PackedVector4Array = spark_cover.call(cover_query) if not cover_query.is_empty() else PackedVector4Array()
+		var cover: Dictionary = spark_cover.call(cover_query) if not cover_query.is_empty() else {}
 		impact_sparks.burst(hit.position, direction, hit.normal, age, _is_terrain_hit(hit), charged, cover,
 			false, -1.0, cover_query)
 
@@ -447,7 +447,7 @@ func _queue_impact(hit: Dictionary, direction: Vector3, charged: bool, terrain: 
 	if not hit.is_empty():
 		if impact_sparks != null and impact_sparks.spawn_count_scale > 0.0:
 			var cover_query := _spark_cover_query(hit)
-			impact.cover = spark_cover.call(cover_query) if not cover_query.is_empty() else PackedVector4Array()
+			impact.cover = spark_cover.call(cover_query) if not cover_query.is_empty() else {}
 			if not cover_query.is_empty():
 				impact.cover_query = cover_query
 		hit.presentation_pending = true

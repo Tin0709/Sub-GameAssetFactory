@@ -1632,23 +1632,25 @@ func check_live_and_queued_projectile_cover(lab: Node3D) -> void:
 		var near_cover: Dictionary = sparks._draw_sparks[0].cover
 		var far_cover: Dictionary = sparks._draw_sparks[sparks._draw_count - 1].cover
 		var count: int = sparks.multimesh.visible_instance_count
-		check(near_cover.get("axes", PackedVector4Array()).size() == 3 and pending.cover.size() == 3,
+		check(near_cover.get("axes", PackedVector4Array()).size() == 3 and pending.cover.get("axes", PackedVector4Array()).size() == 3,
 			"%s samples the adjacent wall for both current and pending near impacts" % weapon.name)
 		var shade := sparks.multimesh.mesh.material as ShaderMaterial
 		var updated_axes: PackedVector4Array = near_cover.axes.duplicate()
 		updated_axes[0] = updated_axes[0] + Vector4(0.0, 0.0, 0.0, 0.25)
-		sparks.refresh_cover(func(query: Dictionary) -> PackedVector4Array:
-			return updated_axes if query.position.x < 0.0 else PackedVector4Array())
+		sparks.refresh_cover(func(query: Dictionary) -> Dictionary:
+			return {"axes": updated_axes, "cylinder_mask": 1} if query.position.x < 0.0 else {})
 		sparks.present(tick)
 		var submitted_axes: PackedVector4Array = shade.get_shader_parameter(&"cover_axes")
-		check(submitted_axes.size() >= 3 and submitted_axes.slice(0, 3) == updated_axes,
-			"%s submits changed axes even when the impact keeps the same cover slot" % weapon.name)
+		var emitters: PackedVector4Array = shade.get_shader_parameter(&"cover_emitters")
+		check(submitted_axes.size() >= 3 and submitted_axes.slice(0, 3) == updated_axes
+			and not emitters.is_empty() and int(emitters[0].w) == (1 | (1 << 2)),
+			"%s submits changed axes and shape flags even when the impact keeps the same cover slot" % weapon.name)
 		arena.item_selected.emit(1)
 		check(near_cover.get("axes", PackedVector4Array()).is_empty() and pending.cover.is_empty()
 			and sparks.multimesh.visible_instance_count == count,
 			"%s removes stale cover without discarding either active group" % weapon.name)
 		arena.item_selected.emit(2)
-		check(near_cover.get("axes", PackedVector4Array()).size() == 3 and pending.cover.size() == 3
+		check(near_cover.get("axes", PackedVector4Array()).size() == 3 and pending.cover.get("axes", PackedVector4Array()).size() == 3
 			and far_cover.get("axes", PackedVector4Array()).is_empty(),
 			"%s restores cover only to the impacts next to the added wall" % weapon.name)
 		weapon.reset()

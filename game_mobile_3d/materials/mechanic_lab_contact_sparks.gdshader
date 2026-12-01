@@ -6,6 +6,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 uniform sampler2D streak_mask : filter_nearest, repeat_disable;
 uniform float opacity_scale = 1.0;
 uniform int wall_box_count = 0;
+uniform int wall_cylinder_mask = 0;
 uniform vec4 wall_box_axes[24];
 
 varying flat vec3 emitter_world;
@@ -21,7 +22,7 @@ void fragment() {
 		vec4 x = wall_box_axes[3 * index];
 		vec4 y = wall_box_axes[3 * index + 1];
 		vec4 z = wall_box_axes[3 * index + 2];
-		if (lab_unit_box_occludes(emitter_world, spark_world, x, y, z)) {
+		if (lab_unit_solid_occludes(emitter_world, spark_world, x, y, z, (wall_cylinder_mask & (1 << index)) != 0)) {
 			discard;
 		}
 	}

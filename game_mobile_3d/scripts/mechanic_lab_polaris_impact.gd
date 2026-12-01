@@ -112,7 +112,7 @@ func set_opacity(opacity: float) -> void:
 	material.set_shader_parameter("opacity_scale", opacity)
 
 func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: float,
-		on_terrain := false, charged := false, cover_boxes := PackedVector4Array(), presenting := false,
+		on_terrain := false, charged := false, obstacles: Dictionary = {}, presenting := false,
 		shown_tick := -1.0, cover_query: Dictionary = {}) -> void:
 	if spawn_count_scale <= 0.0:
 		return
@@ -123,9 +123,10 @@ func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: floa
 	var spread_axis := Basis.looking_at(axis, up, true).y
 	var outside := point + axis * SURFACE_GAP
 	var cover := {}
-	if not cover_boxes.is_empty() or not cover_query.is_empty():
+	if not obstacles.is_empty() or not cover_query.is_empty():
 		_impact_id += 1
-		cover = {"id": _impact_id, "point": outside, "axes": cover_boxes}
+		cover = {"id": _impact_id, "point": outside, "axes": obstacles.get("axes", PackedVector4Array()),
+			"cylinder_mask": obstacles.get("cylinder_mask", 0)}
 		if not cover_query.is_empty():
 			cover.query = cover_query
 	var surface := Plane()
@@ -265,9 +266,12 @@ func refresh_cover(sample_cover: Callable) -> void:
 		if not cover.has("query") or refreshed.has(cover.id):
 			continue
 		# Every particle from this impact shares the same cover record.
-		var axes: PackedVector4Array = sample_cover.call(cover.query)
-		if cover.axes != axes:
+		var obstacles: Dictionary = sample_cover.call(cover.query)
+		var axes: PackedVector4Array = obstacles.get("axes", PackedVector4Array())
+		var cylinder_mask: int = obstacles.get("cylinder_mask", 0)
+		if cover.axes != axes or cover.cylinder_mask != cylinder_mask:
 			cover.axes = axes
+			cover.cylinder_mask = cylinder_mask
 			_cover_payload_dirty = true
 		refreshed[cover.id] = true
 		_draw_pending = true
@@ -377,7 +381,9 @@ func _upload_cover(covers: Array[Dictionary]) -> void:
 	for cover in covers:
 		var emitter: Vector3 = cover.point
 		var axes: PackedVector4Array = cover.axes
-		emitters.append(Vector4(emitter.x, emitter.y, emitter.z, axes.size() / 3.0))
+		# Two count bits and two shape bits keep the per-hit upload the same size.
+		var cover_info := floori(axes.size() / 3.0) | (int(cover.cylinder_mask) << 2)
+		emitters.append(Vector4(emitter.x, emitter.y, emitter.z, cover_info))
 		rows.append_array(axes)
 		rows.resize(emitters.size() * COVER_BOXES_PER_IMPACT * 3)
 	emitters.resize(COVER_IMPACT_LIMIT)

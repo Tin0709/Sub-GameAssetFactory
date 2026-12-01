@@ -2210,8 +2210,10 @@ func _on_sabre_landing(point: Vector3, serial: int) -> void:
 func _show_landing_burst(point: Vector3, serial: int, sample_time: float) -> void:
 	var spark_origin := point + _slam_burst_normal * 0.12
 	# The longest legacy spark lives for 0.3 s and travels under half a metre.
-	var axes := _closest_effect_cover(spark_origin, 0.50, MovementDust.COMBAT_PARTICLE_COVER_BOXES)
+	var cover := _closest_effect_cover(spark_origin, 0.50, MovementDust.COMBAT_PARTICLE_COVER_BOXES)
+	var axes: PackedVector4Array = cover.get("axes", PackedVector4Array())
 	_ground_spark_material.set_shader_parameter(&"cover_count", axes.size() / 3)
+	_ground_spark_material.set_shader_parameter(&"cover_cylinder_mask", cover.get("cylinder_mask", 0))
 	if not axes.is_empty():
 		axes.resize(MovementDust.COMBAT_PARTICLE_COVER_BOXES * 3)
 		_ground_spark_material.set_shader_parameter(&"cover_axes", axes)
@@ -2632,26 +2634,31 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 	_spark_wall_probe.transform = Transform3D(Basis.IDENTITY, _spark_wall_bounds.get_center())
 	var hits := get_world_3d().direct_space_state.intersect_shape(_spark_wall_probe, ContactSparks.MAX_WALL_BOXES)
 	var axes := PackedVector4Array()
+	var cylinder_mask := 0
 	for hit in hits:
-		if hit.collider is StaticBody3D:
-			axes.append_array(_unit_box_axes(_box_blocker(hit)))
-	_contact_sparks.set_wall_boxes(axes)
+		if not hit.collider is StaticBody3D:
+			continue
+		var obstacle := _solid_blocker(hit, true)
+		if obstacle.get("cylinder", false):
+			cylinder_mask |= 1 << floori(axes.size() / 3.0)
+		axes.append_array(_unit_box_axes(obstacle))
+	_contact_sparks.set_wall_boxes(axes, cylinder_mask)
 
-func _arrow_spark_cover(impact: Dictionary) -> PackedVector4Array:
+func _arrow_spark_cover(impact: Dictionary) -> Dictionary:
 	return _closest_effect_cover(impact.position, 3.0, CrossPollinator.ImpactSparks.COVER_BOXES_PER_IMPACT,
 		impact.rid, impact.shape)
 
-func _combat_puff_cover(point: Vector3) -> PackedVector4Array:
+func _combat_puff_cover(point: Vector3) -> Dictionary:
 	return _closest_effect_cover(point + MovementDust.COMBAT_PUFF_OFFSET, MovementDust.COMBAT_PUFF_COVER_RADIUS,
 		MovementDust.COMBAT_PARTICLE_COVER_BOXES)
 
-func _combat_debris_cover(point: Vector3) -> PackedVector4Array:
+func _combat_debris_cover(point: Vector3) -> Dictionary:
 	if _movement_dust.detailed_debris:
-		return PackedVector4Array()
+		return {}
 	return _closest_effect_cover(point, MovementDust.COMBAT_DEBRIS_COVER_RADIUS, MovementDust.COMBAT_PARTICLE_COVER_BOXES)
 
 func _closest_effect_cover(point: Vector3, radius: float, limit: int, receiver := RID(),
-		receiver_shape := -1, reference := Vector3.ZERO) -> PackedVector4Array:
+		receiver_shape := -1, reference := Vector3.ZERO) -> Dictionary:
 	if _effect_cover_probe == null:
 		_effect_cover_probe = PhysicsShapeQueryParameters3D.new()
 		_effect_cover_probe.shape = SphereShape3D.new()
@@ -2663,25 +2670,33 @@ func _closest_effect_cover(point: Vector3, radius: float, limit: int, receiver :
 	_effect_cover_probe.transform = Transform3D(Basis.IDENTITY, point)
 	var hits := get_world_3d().direct_space_state.intersect_shape(_effect_cover_probe, ContactSparks.MAX_WALL_BOXES)
 	if hits.is_empty():
-		return PackedVector4Array()
+		return {}
 	var candidates: Array[Dictionary] = []
 	for hit in hits:
 		# The receiving surface already has its own contact plane.
 		if not hit.collider is StaticBody3D or (hit.rid == receiver and hit.shape == receiver_shape):
 			continue
-		var box := _box_blocker(hit)
-		if box.is_empty():
+		var shape := _solid_blocker(hit, true)
+		if shape.is_empty():
 			continue
-		var pose: Transform3D = box.transform
-		var half: Vector3 = box.size * 0.5
+		var pose: Transform3D = shape.transform
+		var half: Vector3 = shape.size * 0.5
 		var local_point := pose.affine_inverse() * point
-		var nearest := pose * local_point.clamp(-half, half)
-		candidates.append({"box": box, "distance_squared": point.distance_squared_to(nearest)})
+		var nearest := local_point.clamp(-half, half)
+		if shape.get("cylinder", false):
+			var radial := Vector2(local_point.x, local_point.z).limit_length(half.x)
+			nearest.x = radial.x
+			nearest.z = radial.y
+		candidates.append({"shape": shape, "distance_squared": point.distance_squared_to(pose * nearest)})
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance_squared < b.distance_squared)
-	var cover := PackedVector4Array()
+	var axes := PackedVector4Array()
+	var cylinder_mask := 0
 	for index in mini(candidates.size(), limit):
-		cover.append_array(_unit_box_axes(candidates[index].box, reference))
-	return cover
+		var shape: Dictionary = candidates[index].shape
+		if shape.get("cylinder", false):
+			cylinder_mask |= 1 << index
+		axes.append_array(_unit_box_axes(shape, reference))
+	return {"axes": axes, "cylinder_mask": cylinder_mask} if not axes.is_empty() else {}
 
 func _box_blocker(blocker: Dictionary) -> Dictionary:
 	return _solid_blocker(blocker)
