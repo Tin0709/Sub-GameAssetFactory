@@ -4,6 +4,7 @@ extends SceneTree
 ## Add --arena=wall or --arena=corner to run the same workload against the Lab walls.
 ## Add --combo=prime-gauntlets or --combo=curved-greatsword for a held-E workload.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
+## Add --hud-spawn to measure the real paced Spawn button before the combat workload.
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
 ## Add --hide-contact-sparks to measure the same simulated bursts without drawing them.
 ## Add --frame-trace=user://population-frames.json to save per-frame timing after the run.
@@ -69,6 +70,7 @@ var damage_glyph_peak := 0
 var voices_peak := 0
 var player_hits := 0
 var combo_weapon := ""
+var use_hud_spawn := false
 var failures: Array[String] = []
 var frame_trace_path := ""
 var frame_trace_rows: Array[Array] = []
@@ -126,6 +128,7 @@ func run() -> void:
 		return
 	var audio_enabled := "--combat-audio" in args
 	var hide_contact_sparks := "--hide-contact-sparks" in args
+	use_hud_spawn = "--hud-spawn" in args
 	if audio_enabled and AudioServer.get_driver_name() != "Dummy":
 		printerr("The audio workload requires --audio-driver Dummy")
 		quit(2)
@@ -203,6 +206,7 @@ func run() -> void:
 		"adapter": RenderingServer.get_video_adapter_name(), "audio_driver": AudioServer.get_driver_name(),
 		"combat_audio": audio_enabled, "corpse_seconds": group.corpse_lifetime,
 		"combo_weapon": combo_weapon, "arena": arena_layout,
+		"spawn_mode": "hud" if use_hud_spawn else "direct",
 		"spark_budget": spark_budget, "contact_sparks_visible": sparks != null and not hide_contact_sparks and spark_budget != "off",
 	}))
 	for pass_index in cycles:
@@ -249,22 +253,27 @@ func run_population() -> void:
 	lab.player_health = FIXTURE_HP
 	group._spawn_serial = 0
 	await measure("empty", 60)
-	var baby_count := 0
-	start_phase("spawn")
-	var spawn_started := Time.get_ticks_usec()
-	for i in population:
-		var baby := (i + 1) % Zombies.MIXED_CROWD_BABY_INTERVAL == 0
-		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), combo_weapon.is_empty(), baby):
-			failures.append("%d: Could only spawn %d zombies" % [population, i])
+	if use_hud_spawn:
+		if not await spawn_from_hud():
 			return
-		baby_count += int(baby)
-	print("POPULATION_SPAWN ", JSON.stringify({
-		"population": population, "cycle": cycle,
-		"adults": population - baby_count, "babies": baby_count,
-		"spawn_dispatch_ms": (Time.get_ticks_usec() - spawn_started) / 1000.0,
-	}))
-	await wait_ticks(70)
-	finish_phase()
+		await measure("spawn_settle", 70)
+	else:
+		var baby_count := 0
+		start_phase("spawn")
+		var spawn_started := Time.get_ticks_usec()
+		for i in population:
+			var baby := (i + 1) % Zombies.MIXED_CROWD_BABY_INTERVAL == 0
+			if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), combo_weapon.is_empty(), baby):
+				failures.append("%d: Could only spawn %d zombies" % [population, i])
+				return
+			baby_count += int(baby)
+		print("POPULATION_SPAWN ", JSON.stringify({
+			"population": population, "cycle": cycle,
+			"adults": population - baby_count, "babies": baby_count,
+			"spawn_dispatch_ms": (Time.get_ticks_usec() - spawn_started) / 1000.0,
+		}))
+		await wait_ticks(70)
+		finish_phase()
 	Input.action_press("move_backward")
 	await measure("chase", 120)
 	Input.action_release("move_backward")
@@ -317,6 +326,43 @@ func run_population() -> void:
 	await measure("cleanup", 120)
 	if survivors != 0:
 		failures.append("%d: %d actors remain after the death phase" % [population, survivors])
+
+func spawn_from_hud() -> bool:
+	var size_picker := lab.get_node("HUD/CrowdSpawnCount") as OptionButton
+	size_picker.select(size_picker.get_item_index(population))
+	size_picker.item_selected.emit(size_picker.selected)
+	var composition := lab.get_node("HUD/CrowdComposition") as OptionButton
+	composition.select(composition.get_item_index(MechanicLab.CrowdComposition.MIXED))
+	lab.get_node("HUD/BaseZombieToggle").button_pressed = combo_weapon.is_empty()
+	var button := lab.get_node("HUD/SpawnCrowd") as Button
+	var waited := 0
+	var first_spawn := -1
+	var largest_batch := 0
+	var count := 0
+	start_phase("spawn")
+	button.pressed.emit()
+	while button.disabled and waited < 360:
+		await process_frame
+		waited += 1
+		var current := group.get_child_count()
+		largest_batch = maxi(largest_batch, current - count)
+		count = current
+		if first_spawn < 0 and count > 0:
+			first_spawn = waited
+	var baby_count := group.get_children().filter(func(zombie: Zombie): return zombie.is_baby).size()
+	print("POPULATION_SPAWN ", JSON.stringify({
+		"population": population, "cycle": cycle, "via_hud": true,
+		"adults": count - baby_count, "babies": baby_count,
+		"first_spawn_frame": first_spawn, "spawn_frames": waited, "largest_batch": largest_batch,
+		"spawn_wall_ms": (Time.get_ticks_usec() - phase_started_us) / 1000.0,
+	}))
+	finish_phase()
+	var expected_babies := floori(float(population) / Zombies.MIXED_CROWD_BABY_INTERVAL)
+	if (button.disabled or count != population or group._living_count != population
+			or baby_count != expected_babies or largest_batch > MechanicLab.CROWD_SPAWN_LIMIT_PER_FRAME):
+		failures.append("%d: HUD spawn produced %d zombies including %d babies" % [population, count, baby_count])
+		return false
+	return true
 
 func run_held_combo() -> void:
 	var attacks: Dictionary[int, String] = {}
