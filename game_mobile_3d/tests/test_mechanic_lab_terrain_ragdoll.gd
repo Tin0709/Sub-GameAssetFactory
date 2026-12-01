@@ -1042,6 +1042,73 @@ func check_sabre_shoulder_slide(attack_phase := 0.19, gap_limit := 0.17,
 	lab.free()
 
 
+func check_ranged_attack_handoff() -> void:
+	var lab := reference_lab(true)
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	await ticks(16)
+	lab._select_weapon(lab.Weapon.BOW)
+	await ticks(6)
+	check(lab._bow != null and lab._select_arena_layout(1), "The ranged handoff fixture loads Bow and the rear wall")
+	if lab._bow == null or lab.get_node("ArenaFixtures").get_child_count() != 1:
+		lab.free()
+		return
+	var player: CharacterBody3D = lab.player
+	player.set_physics_process(false)
+	# Keep the zombie within attack range, with a fixed wall behind it.
+	var start := Vector3(2.0, 0.02, -3.91)
+	player.global_position = start + Vector3.BACK * 1.18
+	player.reset_physics_interpolation()
+	var group := lab.get_node("Zombies")
+	group.corpse_lifetime = 1.2
+	group._spawn_serial = 12
+	if not group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), false):
+		check(false, "The ranged handoff fixture spawns an adult zombie")
+		lab.free()
+		return
+	var zombie := group.get_child(0) as Zombie
+	zombie.global_position = start
+	zombie.rotation.y = 0.0
+	zombie.reset_physics_interpolation()
+	zombie.health = 54
+	zombie.max_health = 54
+	for i in 180:
+		await physics_frame
+		if zombie._living_state(zombie.animation.current_animation) == Zombie.ATTACK \
+				and zombie.animation.current_animation_position >= 0.49:
+			break
+	check(zombie.animation.current_animation == Zombie.ActionsStuff.ATTACK,
+		"The target winds up a live Actions & Stuff attack")
+	var target := zombie.combat_center()
+	var origin := Vector3(player.global_position.x, target.y, player.global_position.z)
+	var sample_time: float = player.render_presenter.display_clock
+	check(lab._bow.fire_arrow(origin, (target - origin).normalized(), 809, origin, true, sample_time),
+		"The ranged fixture fires a charged arrow at the attacking zombie")
+	var landing := -1.0
+	var inherited_spin := 0.0
+	var fade_speed := 0.0
+	for i in 85:
+		await physics_frame
+		if not is_instance_valid(zombie):
+			break
+		if not zombie.ragdoll.running:
+			continue
+		for part: Dictionary in zombie.ragdoll.inherited.values():
+			inherited_spin = maxf(inherited_spin, Vector3(part.angular).length())
+		if landing < 0.0 and zombie._corpse_landed:
+			landing = zombie._corpse_age
+		if zombie._corpse_age >= 1.02:
+			var chest: PhysicalBone3D = zombie.ragdoll.bodies.Chest
+			fade_speed = maxf(fade_speed, chest.linear_velocity.length())
+	check(inherited_spin > 1.0, "A lethal arrow carries angular motion from the live attack pose into the ragdoll")
+	check(landing > 0.0 and landing < 0.86 and fade_speed < 1.0,
+		"The ranged corpse reaches the floor before the fade with limited late motion")
+	check(not is_instance_valid(zombie), "The ranged corpse expires at the ordinary Lab deadline")
+	print("LAB_RANGED_WALL_HANDOFF spin=", inherited_spin, " landing=", landing, " fade_speed=", fade_speed)
+	lab.free()
+
+
 func run() -> void:
 	if OS.get_cmdline_user_args().has("--arena-layout"):
 		var lab := reference_lab()
@@ -1055,6 +1122,7 @@ func run() -> void:
 		await check_sabre_shoulder_slide()
 		await check_sabre_shoulder_slide(0.12, 0.12, 2, 1.25)
 		await check_sabre_shoulder_slide(0.28, 0.27, 7, 1.25)
+		await check_ranged_attack_handoff()
 		print("LAB_ARENA_LAYOUT failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -1174,5 +1242,6 @@ func run() -> void:
 	await check_sabre_shoulder_slide()
 	await check_sabre_shoulder_slide(0.12, 0.12, 2, 1.25)
 	await check_sabre_shoulder_slide(0.28, 0.27, 7, 1.25)
+	await check_ranged_attack_handoff()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
