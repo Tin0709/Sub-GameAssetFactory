@@ -821,13 +821,13 @@ func _prepare_corpse_fade_pipeline(model: Node3D, mesh_name: String) -> bool:
 	mesh.set_instance_shader_parameter(&"corpse_fade", 1.0)
 	model.position = effects.to_local(_attacker.global_position + _attacker_visual.global_basis.z * 1.1)
 	effects.add_child(model)
-	_prepare_hit_flash_pipeline(mesh, skin)
+	_prepare_living_skin_pipelines(mesh, skin)
 	RenderingServer.frame_post_draw.connect(model.queue_free, CONNECT_ONE_SHOT)
 	return true
 
-func _prepare_hit_flash_pipeline(mesh: MeshInstance3D, skin: ShaderMaterial) -> void:
+func _prepare_living_skin_pipelines(mesh: MeshInstance3D, skin: ShaderMaterial) -> void:
 	var floor := get_node_or_null("../Ground/Mesh") as MeshInstance3D
-	if not skin.has_meta(Zombie.LAB_FLASH_SKIN_META) or floor == null or not floor.is_visible_in_tree():
+	if floor == null or not floor.is_visible_in_tree():
 		return
 	var box := floor.mesh as BoxMesh
 	if box == null:
@@ -836,18 +836,26 @@ func _prepare_hit_flash_pipeline(mesh: MeshInstance3D, skin: ShaderMaterial) -> 
 	var half_size := box.size * 0.5
 	floor_point = Vector3(clampf(floor_point.x, -half_size.x + 1.0, half_size.x - 1.0), 0.0,
 		clampf(floor_point.z, -half_size.z + 1.0, half_size.z - 1.0))
-	# Draw the same skinned surface inside the opaque floor for one frame.
+	var occluded_position := floor.to_global(floor_point)
+	# Use the original skin and shadow mode to prepare the first living draw.
+	_add_skin_pipeline_sample(mesh, skin, occluded_position, mesh.cast_shadow)
+	if skin.has_meta(Zombie.LAB_FLASH_SKIN_META):
+		_add_skin_pipeline_sample(mesh, skin.get_meta(Zombie.LAB_FLASH_SKIN_META), occluded_position,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+func _add_skin_pipeline_sample(mesh: MeshInstance3D, material: Material, occluded_position: Vector3,
+		shadow_mode: GeometryInstance3D.ShadowCastingSetting) -> void:
+	# Submit the same skinned surface inside the opaque floor for one frame.
 	var sample := MeshInstance3D.new()
-	sample.name = "HitFlashPipelineSample"
 	sample.mesh = mesh.mesh
 	sample.skin = mesh.skin
-	sample.material_override = skin.get_meta(Zombie.LAB_FLASH_SKIN_META) as ShaderMaterial
-	sample.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sample.material_override = material
+	sample.cast_shadow = shadow_mode
 	sample.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	mesh.add_sibling(sample)
 	sample.skeleton = mesh.skeleton
 	sample.global_transform = mesh.global_transform.scaled_local(Vector3.ONE * 0.12)
-	sample.global_position = floor.to_global(floor_point)
+	sample.global_position = occluded_position
 
 func _prewarm_baby_assets(may_prewarm_baby: Callable) -> void:
 	var root := _private_research_root()
