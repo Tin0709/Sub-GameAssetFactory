@@ -31,6 +31,27 @@ func _ready() -> void:
 	multimesh.visible_instance_count = 0
 	set_process(false)
 
+func prepare_mobile_pipeline(floor: MeshInstance3D, near_point: Vector3) -> void:
+	if RenderingServer.get_current_rendering_method() != &"mobile" or DisplayServer.get_name() == "headless" \
+			or not floor.is_visible_in_tree():
+		return
+	var box := floor.mesh as BoxMesh
+	if box == null or box.size.y <= BAR_SIZE.y:
+		return
+	var point := floor.to_local(near_point)
+	point.y = 0.0
+	var margin := BAR_SIZE.length()
+	if absf(point.x) + margin >= box.size.x * 0.5 or absf(point.z) + margin >= box.size.z * 0.5:
+		return
+	# Use the existing batch to submit one billboard inside the opaque floor.
+	# A real bar added early can safely take over slot zero before the first draw.
+	multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY, to_local(floor.to_global(point))))
+	multimesh.visible_instance_count = 1
+	RenderingServer.frame_post_draw.connect(_finish_pipeline_sample, CONNECT_ONE_SHOT)
+
+func _finish_pipeline_sample() -> void:
+	multimesh.visible_instance_count = _owners.size()
+
 func add_bar(owner_node: Node3D) -> int:
 	var slot := _owners.size()
 	if slot == multimesh.instance_count:

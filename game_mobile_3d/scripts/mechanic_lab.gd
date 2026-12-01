@@ -560,6 +560,7 @@ func _ready() -> void:
 		var bars := HealthBars.new()
 		bars.name = "ZombieHealthBars"
 		add_child(bars)
+		bars.prepare_mobile_pipeline($Ground/Mesh, player.global_position)
 		$Zombies.health_bars = bars
 		$Zombies.setup_combat(player, _can_prewarm_baby_zombie)
 		gait_picker.set_item_disabled(1, not $Zombies.actions_stuff_available)
