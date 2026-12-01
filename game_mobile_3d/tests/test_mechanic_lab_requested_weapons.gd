@@ -149,31 +149,36 @@ func check_projectile_shader_preparation(lab: Node3D) -> void:
 	lab.set_process(false)
 	await ticks(4)
 	var actor: CharacterBody3D = lab.get("player")
-	check(lab.get("_next_projectile_shader") == 0, "Ranged shader preparation starts on idle frames")
+	var initial_shaders := initial_projectile_shader_count()
+	check(lab.get("_next_projectile_shader") == initial_shaders,
+		"The Mobile renderer submits its projectile shaders before gameplay starts")
 	actor.set("combat_requested", true)
 	lab._process(0.0)
-	check(lab.get("_next_projectile_shader") == 0, "Shader preparation yields to combat input")
+	check(lab.get("_next_projectile_shader") == initial_shaders, "Preparation yields to combat input")
 	actor.set("combat_requested", false)
 	lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec() - 1000000)
 	lab._process(0.0)
-	check(lab.get("_next_projectile_shader") == 0, "Shader preparation yields after a slow frame")
+	check(lab.get("_next_projectile_shader") == initial_shaders, "Preparation yields after a slow frame")
 
 	var shaders: Array[int] = []
 	var clips: Array[int] = []
-	for i in 11:
+	for i in range(initial_shaders, 11):
 		lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
 		lab._process(0.0)
 		shaders.append(lab.get("_next_projectile_shader"))
 		var staged: Variant = actor.get("_prepared_crossbow_clips")
 		clips.append(staged.size() if staged is Dictionary else -1)
-	check(shaders == [1, 2, 3, 4, 4, 4, 4, 4, 4, 4, 4],
-		"The Lab prepares one ranged shader per idle update, including the embedded surface mask")
-	check(clips == [0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 6],
+	check(shaders == [1, 2, 3, 4, 4, 4, 4, 4, 4, 4, 4].slice(initial_shaders),
+		"Only shaders pending at startup need an idle update")
+	check(clips == [0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 6].slice(initial_shaders),
 		"After the shaders, the Lab stages one verified Crossbow gait scene per idle update")
 	check(not actor.get("animation_player").has_animation_library(CrossPollinator.LOCOMOTION_LIBRARY)
 		and lab.get("_bow") == null and lab.get("_crossbow") == null and lab.get("_equipped_weapon") == 0,
 		"Preparation leaves the live rig and equipped weapon untouched")
 	lab.set_process(true)
+
+func initial_projectile_shader_count() -> int:
+	return 4 if DisplayServer.get_name() != "headless" and RenderingServer.get_current_rendering_method() == &"mobile" else 0
 
 func check_shader_slots_during_crowd_spawn(lab: Node3D) -> void:
 	lab.set_process(false)
@@ -181,6 +186,7 @@ func check_shader_slots_during_crowd_spawn(lab: Node3D) -> void:
 	var group := lab.get_node("Zombies")
 	var actor: CharacterBody3D = lab.get("player")
 	var picker := lab.get_node("HUD/CrowdSpawnCount") as OptionButton
+	var initial_shaders := initial_projectile_shader_count()
 	var feedback_samples := [0]
 	var prepare_feedback := func() -> Node3D:
 		feedback_samples[0] += 1
@@ -191,14 +197,14 @@ func check_shader_slots_during_crowd_spawn(lab: Node3D) -> void:
 	lab.get_node("HUD/SpawnCrowd").pressed.emit()
 	lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
 	lab._process(0.0)
-	check(group.get_child_count() > 0 and lab.get("_next_projectile_shader") == 0 and feedback_samples[0] == 0,
+	check(group.get_child_count() > 0 and lab.get("_next_projectile_shader") == initial_shaders and feedback_samples[0] == 0,
 		"The first slot creates zombies immediately")
 
 	actor.set("combat_requested", true)
 	lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
 	lab._process(0.0)
 	actor.set("combat_requested", false)
-	check(lab.get("_next_projectile_shader") == 0 and feedback_samples[0] == 0,
+	check(lab.get("_next_projectile_shader") == initial_shaders and feedback_samples[0] == 0,
 		"A queued crowd still yields renderer work to combat input")
 
 	var shader_slots := 0
@@ -223,8 +229,8 @@ func check_shader_slots_during_crowd_spawn(lab: Node3D) -> void:
 				"A feedback slot draws one sample after the ranged shaders and skips the spawn batch")
 		await process_frame
 
-	check(shader_slots == 4 and group.get_child_count() == 50,
-		"All four projectile shaders are ready before the crowd finishes spawning")
+	check(shader_slots == 4 - initial_shaders and group.get_child_count() == 50,
+		"A warm Mobile scene spends no crowd spawn slots on projectile shaders")
 	check(feedback_slots == 2, "Both crowd feedback samples prepare between spawn batches")
 	var clips: Dictionary = actor.get("_prepared_crossbow_clips")
 	check(clips.is_empty() and lab._pending_melee_pipeline_samples.size() == pending_melee_samples,

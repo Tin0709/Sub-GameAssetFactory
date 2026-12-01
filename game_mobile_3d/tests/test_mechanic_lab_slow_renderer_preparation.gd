@@ -24,6 +24,8 @@ func run() -> void:
 	current_scene = lab
 	lab.set_process(false)
 	lab._set_combat_audio(false)
+	# Exercise the paced fallback even on renderers that prepare at scene entry.
+	lab._next_projectile_shader = 0
 	var previous_cap := Engine.max_fps
 	Engine.max_fps = 60
 	for i in 8:
