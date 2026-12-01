@@ -21,6 +21,12 @@ func run() -> void:
 	root.add_child(lab)
 	current_scene = lab
 	await ticks(12)
+	if OS.get_cmdline_user_args().has("--mixed-popups"):
+		check_overlapping_damage_feedback(lab)
+		lab.free()
+		print("MECHANIC_LAB_MIXED_POPUPS failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	var body := lab.player.model.find_child("SabrePrototypeBody", true, false) as MeshInstance3D
 	var face := lab.player.face as MeshInstance3D
 	var weapon := lab.player.model.find_child("SabrePrototypeSabre", true, false) as MeshInstance3D
@@ -73,6 +79,7 @@ func run() -> void:
 	await check_zombie_roam_clearance(lab)
 	await check_zombie_roam_stalled_slide(lab)
 	await check_simultaneous_damage(lab, numbers)
+	check_overlapping_damage_feedback(lab)
 	lab._on_player_hit(6)
 	lab._process(0.12)
 	lab._process(1.0 / 60.0)
@@ -452,6 +459,36 @@ func check_zombie_roam_stalled_slide(lab) -> void:
 	player.set_physics_process(true)
 	lab.reset_player()
 	await ticks(2)
+
+func check_overlapping_damage_feedback(lab) -> void:
+	lab.set_process(false)
+	lab._on_player_hit(15)
+	lab._process(0.0)
+	var red := lab.get_node("CombatEffects/PlayerDamageNumbers").get_child(0) as Node3D
+	var orange := red.get_child(0) as Sprite3D
+	var outgoing = lab.get_node("CombatEffects/ZombieDamageNumbers")
+	var side: Vector3 = lab.camera.global_basis.x
+	outgoing.add_number(8, red.global_position, Vector3.ZERO, true)
+	outgoing.add_number(2, red.global_position + side * 1.6, Vector3.ZERO, true)
+	for number in outgoing._numbers:
+		number.layout_pending = false
+	lab._process(0.0)
+	check(orange.render_priority > outgoing.material_override.render_priority,
+		"Player damage draws above outgoing glyphs where both are visible")
+	if DisplayServer.get_name() != "headless":
+		var batch: MultiMesh = outgoing.multimesh
+		check(batch.visible_instance_count == 2 and batch.get_instance_custom_data(0).g < 0.25,
+			"An outgoing glyph intersecting the red total yields in the same frame")
+		check(is_equal_approx(batch.get_instance_custom_data(1).g, 1.0),
+			"An outgoing glyph beside the red total keeps full opacity")
+		red.queue_free()
+		lab._process(0.0)
+		check(is_equal_approx(batch.get_instance_custom_data(0).g, 1.0)
+			and batch.visible_instance_count == 2, "The outgoing glyph regains opacity as soon as the red total is removed")
+	outgoing.clear()
+	lab.reset_player()
+	lab.set_process(true)
+
 
 func check_simultaneous_damage(lab, numbers: Node) -> void:
 	lab.reset_player()
