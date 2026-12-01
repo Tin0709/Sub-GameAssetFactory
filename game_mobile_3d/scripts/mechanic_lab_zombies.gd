@@ -529,7 +529,9 @@ func _find_attack_target(reach: float, movement: Vector3, ranged := false, prefe
 				or distance_squared >= nearest_squared or offset.dot(movement) < 0.0:
 			continue
 		ray.to = zombie.combat_center()
-		if space.intersect_ray(ray).is_empty() and (not check_launch or clear_launch.call(ray.to)):
+		# Once the weapon is posed, cover can screen the torso without blocking the shot.
+		var visible: bool = clear_launch.call(ray.to) if check_launch else space.intersect_ray(ray).is_empty()
+		if visible:
 			nearest = zombie
 			nearest_squared = distance_squared
 	return nearest
