@@ -46,6 +46,7 @@ const WALL_SHOULDER_SLIDE_WINDOW := 5.0 / 60.0
 const CORNER_SHOULDER_BIAS := 0.025
 const CORNER_SHOULDER_OPEN_COS := 0.5
 const CORNER_SHOULDER_NORMAL_DOT := 0.35
+const SABRE_HANDOFF_SHOULDER_SWING_COS := cos(deg_to_rad(20.0))
 const BABY_ATTACK_HANDOFF_SWEEP_TICKS := 2
 const WALL_SLIDE_MIN_GAP := 4.0 * SOURCE_ANCHOR_TOLERANCE
 const FIRST_WALL_SHOULDER_SLIDE_MIN_GAP := 0.17
@@ -558,7 +559,45 @@ func _handoff_wall_clearance() -> Vector3:
 		_handoff_query_snapshot.clear()
 		_handoff_box_snapshot.clear()
 		return shift
-	return super._handoff_wall_clearance()
+	var shift := super._handoff_wall_clearance()
+	if shift.is_zero_approx() or not reconcile_attack_shoulders or not _limit_first_contact_stretch \
+			or use_tuned_wall_sweep or overlaps.size() != 1:
+		return shift
+	var wall: RID = overlaps[0].rid
+	if not _is_fixed_wall(overlaps[0].collider) or not _is_single_box(wall):
+		return shift
+	return _clear_sabre_shoulder_handoff(space, wall, shift)
+
+func _clear_sabre_shoulder_handoff(space: PhysicsDirectSpaceState3D, wall: RID, shift: Vector3) -> Vector3:
+	# A swung-out shoulder can catch on the small residual overlap allowed
+	# by the ordinary handoff. Clear it before the first solve can kick the arm.
+	var normal := shift.normalized()
+	var overlap := PROJECTION_COLLISION_MARGIN
+	for name: String in ["Arm.L", "Arm.R"]:
+		var joint: Dictionary = source_joints[name]
+		var child: Transform3D = current[name] * joint.child_frame
+		var parent: Transform3D = current[joint.parent] * joint.parent_frame
+		if child.basis.x.normalized().dot(parent.basis.x.normalized()) >= SABRE_HANDOFF_SHOULDER_SWING_COS:
+			continue
+		var pose: Transform3D = current[name].translated(shift)
+		var points := _terrain_contacts_at(bodies[name], space, pose)
+		for i in range(0, points.size(), 2):
+			var separation := points[i + 1] - points[i]
+			var depth := separation.dot(normal)
+			if depth > overlap and depth >= separation.length() - PROJECTION_COLLISION_MARGIN:
+				overlap = depth
+	if overlap <= PROJECTION_COLLISION_MARGIN \
+			or overlap > HANDOFF_WALL_REST_OVERLAP + PROJECTION_COLLISION_MARGIN:
+		return shift
+	var clearance := normal * (overlap + PROJECTION_COLLISION_MARGIN)
+	if (shift + clearance).length_squared() > HANDOFF_MAX_SHIFT ** 2:
+		return shift
+	# The extra retreat is away from this box. Sweep every part against the
+	# remaining geometry so stepping out of one wall cannot enter another.
+	for name: String in current:
+		if _test_projection_motion(bodies[name], current[name].translated(shift), clearance, wall):
+			return shift
+	return shift + clearance
 
 func _fit_attack_shoulders() -> bool:
 	# A&S can translate the shoulders during windup. Seat the MD2 joints
