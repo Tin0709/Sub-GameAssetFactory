@@ -432,6 +432,13 @@ func _spark_cover_query(hit: Dictionary) -> Dictionary:
 	# Keep just the information needed to query cover after the receiver disappears.
 	return {"position": hit.position, "rid": hit.get("rid", RID()), "shape": hit.get("shape", -1)}
 
+func refresh_flight_cover() -> void:
+	if _bolts.is_empty():
+		return
+	var space := get_world_3d().direct_space_state
+	for bolt in _bolts:
+		_clip_flying_nose(bolt.node, bolt.direction, space)
+
 func refresh_impact_cover() -> void:
 	if impact_sparks == null or not spark_cover.is_valid():
 		return

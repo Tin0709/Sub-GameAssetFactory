@@ -1494,6 +1494,7 @@ func _select_arena_layout(index: int) -> bool:
 			_sample_weapon_wall_boxes()
 		for ranged in [_crossbow, _bow]:
 			if ranged != null:
+				ranged.refresh_flight_cover()
 				ranged.refresh_impact_cover()
 		_refresh_tool_slam_cover()
 		if _landing_spark_origin.is_finite():
