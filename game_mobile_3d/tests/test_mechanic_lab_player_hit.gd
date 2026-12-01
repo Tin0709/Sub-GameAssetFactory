@@ -476,12 +476,26 @@ func check_simultaneous_damage(lab, numbers: Node) -> void:
 	await ticks(3)
 	lab.set_process(false)
 	group.player_hit.emit(2)
+	var first_origin: Vector3 = lab._player_damage_origin
 	await physics_frame
 	group.player_hit.emit(3)
+	var second_origin: Vector3 = lab._player_damage_origin
+	await process_frame
+	check(numbers.get_child_count() == 0, "Catch-up ticks wait for the hit presentation before spawning numbers")
 	lab.set_process(true)
-	await wait_for_damage_display()
+	await process_frame
 	check(numbers.get_child_count() == 2 and numbers.get_child(0).get_meta("amount") == 2
 		and numbers.get_child(1).get_meta("amount") == 3, "Two catch-up ticks keep separate totals")
+	if numbers.get_child_count() == 2:
+		var first := numbers.get_child(0) as Node3D
+		var second := numbers.get_child(1) as Node3D
+		check(is_equal_approx(first.global_position.y, first_origin.y)
+			and is_equal_approx(second.global_position.y, second_origin.y)
+			and first.scale.is_equal_approx(Vector3.ONE * 0.85)
+			and second.scale.is_equal_approx(Vector3.ONE * 0.85),
+			"Both red numbers start at the hit height and initial scale on the first displayed frame")
+		print("PLAYER_POPUP_FIRST_DRAW heights=", [first.global_position.y - first_origin.y,
+			second.global_position.y - second_origin.y], " scales=", [first.scale.y, second.scale.y])
 	lab.reset_player()
 	await ticks(3)
 	lab.player_health = 9
