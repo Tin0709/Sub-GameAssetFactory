@@ -110,7 +110,12 @@ func _presented_blade_fraction(base: Vector3, tip: Vector3, origin: Vector2) -> 
 	var bounds := AABB(-size * 0.5, size)
 	var inverse := pose.affine_inverse()
 	var local_base := inverse * base
-	var local_origin := inverse * Vector3(origin.x, base.y, origin.y)
+	var actor_at_blade_height := Vector3(origin.x, base.y, origin.y)
+	var sampled_bounds: AABB = presented_blade_cover.sampled_bounds
+	if not sampled_bounds.has_point(actor_at_blade_height) or not sampled_bounds.has_point(base) \
+			or not sampled_bounds.has_point(tip):
+		return -1.0
+	var local_origin := inverse * actor_at_blade_height
 	if bounds.has_point(local_base) or bounds.has_point(local_origin):
 		return -1.0
 	var normal_from_local := inverse.basis.transposed()

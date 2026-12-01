@@ -308,7 +308,7 @@ func samples_at(display_time: float, blade_base: Variant = null, blade_tip: Vari
 		var previous_tip: Vector3 = previous.tip
 		var base := previous_base.lerp(point.base, weight)
 		var tip := previous_tip.lerp(point.tip, weight)
-		# The presented bone pose is unclipped. Only use it between two clear samples.
+		# Clear spans can use the presented markers directly. Covered spans need a cut at the displayed pose.
 		var full_span: bool = previous.tip_u == 1.0 and point.tip_u == 1.0
 		var head_base: Vector3 = blade_base if full_span and blade_base != null else base
 		var head_tip: Vector3 = blade_tip if full_span and blade_tip != null else tip

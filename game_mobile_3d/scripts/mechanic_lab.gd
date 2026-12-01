@@ -1231,7 +1231,8 @@ func _sample_weapon_wall_boxes() -> void:
 		var obstacle := _solid_blocker(hit, true)
 		if obstacle.get("cylinder", false):
 			cylinders |= 1 << floori(axes.size() / 3.0)
-		elif single_static_wall:
+		elif single_static_wall and not obstacle.is_empty():
+			obstacle.sampled_bounds = footprint
 			player.presented_blade_cover = obstacle
 		axes.append_array(_unit_box_axes(obstacle))
 	if axes.is_empty():
