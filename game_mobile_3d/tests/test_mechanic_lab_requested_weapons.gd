@@ -785,8 +785,9 @@ func check_flying_projectile_arena_cover(lab: Node3D) -> void:
 	arena.item_selected.emit(0)
 	for weapon: CrossPollinator in [lab._crossbow, lab._bow]:
 		var origin := Vector3(2.0, 1.1, -4.5 + weapon._flight_nose_reach * 0.5)
-		var fired: bool = weapon.fire_arrow(origin, Vector3.FORWARD, 809, origin, true) if weapon == lab._bow \
-			else weapon.fire(origin, Vector3.FORWARD, 809, origin)
+		var release: float = lab.player.render_presenter.display_clock + lab.get_physics_process_delta_time()
+		var fired: bool = weapon.fire_arrow(origin, Vector3.FORWARD, 809, origin, true, release) if weapon == lab._bow \
+			else weapon.fire(origin, Vector3.FORWARD, 809, origin, release)
 		check(fired and weapon._bolts.size() == 1, "The arena test starts with a flying %s shot" % weapon.name)
 		if not fired or weapon._bolts.size() != 1:
 			continue
@@ -798,6 +799,9 @@ func check_flying_projectile_arena_cover(lab: Node3D) -> void:
 			and Vector3(plane.x, plane.y, plane.z).is_equal_approx(Vector3.BACK)
 			and absf(plane.w + 4.5) < 0.005,
 			"%s masks the nose immediately when a wall is added during flight" % weapon.name)
+		check(bolt.layers == 0, "Adding cover does not reveal the projectile before its release pose")
+		weapon.present_projectiles(release)
+		check(bolt.layers == 1, "The masked projectile still appears at its original release pose")
 		# Seed the already-clipped state independently of the preceding assertion.
 		weapon._clip_flying_nose(bolt, Vector3.FORWARD, lab.get_world_3d().direct_space_state)
 		check(bolt.material_override != null, "%s is clipped before the removal check" % weapon.name)
