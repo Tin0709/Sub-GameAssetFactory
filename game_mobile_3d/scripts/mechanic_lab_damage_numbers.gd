@@ -105,7 +105,7 @@ func add_number(amount: int, origin: Vector3, lateral: Vector3, splash := false,
 	number.travel = Vector3.UP * (0.74 if splash else DIRECT_RISE_HEIGHT) + lateral * 0.32
 	_numbers.append(number)
 
-func present(delta: float) -> void:
+func present(delta: float, player_popups: Node3D = null) -> void:
 	if _numbers.is_empty():
 		return
 	var glyph_count := 0
@@ -158,6 +158,7 @@ func present(delta: float) -> void:
 			_place_new_numbers(camera, camera_side, camera_up)
 		elif _numbers.size() == 1:
 			_numbers[0].layout_pending = false
+	var player_bounds := _player_popup_bounds(player_popups, camera_side, camera_up)
 	var slot := 0
 	var local_from_world := global_transform.affine_inverse()
 	for number in _numbers:
@@ -166,6 +167,10 @@ func present(delta: float) -> void:
 		var fade_duration := FADE_DURATION if number.splash else DIRECT_FADE_DURATION
 		var alpha := number.peak_opacity * minf(1.0, (duration - number.age) / fade_duration)
 		var centre := number.centre + camera_side * number.layout_offset.x + camera_up * number.layout_offset.y
+		if not player_bounds.is_empty():
+			var point := Vector2(centre.dot(camera_side), centre.dot(camera_up))
+			var extent := _label_extent(number) * (scale / LAYOUT_POP_SCALE)
+			alpha *= _opacity_near_player_popup(Rect2(point - extent, extent * 2.0), player_bounds)
 		var spacing := camera_side * (DIGIT_ADVANCE * NUMBER_PIXEL_SIZE * scale)
 		var digits := number.ascii_digits
 		var middle := (digits.size() - 1) * 0.5
@@ -191,6 +196,31 @@ func present(delta: float) -> void:
 	if upload_buffer:
 		multimesh.buffer = _instance_buffer
 	multimesh.visible_instance_count = glyph_count
+
+func _player_popup_bounds(popups: Node3D, side: Vector3, up: Vector3) -> Array[Rect2]:
+	var bounds: Array[Rect2] = []
+	if popups == null:
+		return bounds
+	for popup: Node3D in popups.get_children():
+		if popup.is_queued_for_deletion():
+			continue
+		var glyph := popup.get_child(0) as Sprite3D
+		# Release the overlap mask gradually as the red number fades.
+		var weight := smoothstep(0.12, 0.85, glyph.modulate.a)
+		if weight <= 0.0:
+			continue
+		var centre := Vector2(popup.global_position.dot(side), popup.global_position.dot(up))
+		var width := DIGIT_SIZE + (popup.get_child_count() - 1) * DIGIT_ADVANCE
+		var extent := Vector2(width * popup.scale.x, DIGIT_SIZE * popup.scale.y) * (NUMBER_PIXEL_SIZE * weight * 0.5)
+		bounds.append(Rect2(centre - extent, extent * 2.0).grow(0.055 * weight))
+	return bounds
+
+static func _opacity_near_player_popup(bounds: Rect2, player_bounds: Array[Rect2]) -> float:
+	# Yield only where incoming and outgoing feedback cross.
+	var overlap := 0.0
+	for popup in player_bounds:
+		overlap = maxf(overlap, bounds.intersection(popup).get_area())
+	return lerpf(1.0, 0.14, smoothstep(0.01, 0.30, overlap / bounds.get_area()))
 
 func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 	var bar_cells := _damage_bar_cells(side, up)

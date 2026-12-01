@@ -107,7 +107,7 @@ func _spawn_number(amount: int, origin: Vector3, splash: bool, opacity: float) -
 		spawn_number(amount, digits, effects, origin, lateral, Color(1.0, 1.0, 1.0, opacity))
 
 static func spawn_number(amount: int, glyphs: Array[Texture2D], parent: Node3D,
-		origin: Vector3, lateral: Vector3, tint: Color = Color.WHITE) -> Tween:
+		origin: Vector3, lateral: Vector3, tint: Color = Color.WHITE, draw_priority := 1) -> Tween:
 	if glyphs.size() != DamageNumbers.DIGIT_COUNT:
 		return null
 	var number := Node3D.new()
@@ -122,7 +122,7 @@ static func spawn_number(amount: int, glyphs: Array[Texture2D], parent: Node3D,
 		sprite.pixel_size = DamageNumbers.NUMBER_PIXEL_SIZE
 		sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		sprite.render_priority = 1
+		sprite.render_priority = draw_priority
 		sprite.offset.x = (i - (text.length() - 1) * 0.5) * DamageNumbers.DIGIT_ADVANCE
 		number.add_child(sprite)
 		sprites.append(sprite)

@@ -1664,7 +1664,7 @@ func _process(delta: float) -> void:
 			_tool_slam_material.set_shader_parameter(&"progress", age / _tool_slam_duration)
 	# Publish glyphs even when this frame activated a previously idle batch.
 	if _zombie_damage_numbers != null:
-		_zombie_damage_numbers.present(delta)
+		_zombie_damage_numbers.present(delta, _player_damage_numbers)
 	if not _player_overlays.is_empty():
 		if _player_flash_pending:
 			_player_flash_pending = false
@@ -3775,7 +3775,7 @@ func _present_player_damage() -> void:
 		if same_frame or not occupied.is_empty():
 			origin = _separate_player_damage(batch.amount, origin, lateral, view, occupied, same_frame)
 		var tween := DamageFeedback.spawn_number(batch.amount, glyphs, _player_damage_numbers,
-			origin, lateral, PLAYER_DAMAGE_TINT)
+			origin, lateral, PLAYER_DAMAGE_TINT, 2)
 		if tween != null:
 			# The current frame's delta can include time before the hit.
 			tween.pause()
