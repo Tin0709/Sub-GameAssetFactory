@@ -46,6 +46,7 @@ const TRAIL_ALPHA_BLEND_END := TRAIL_ALPHA_END * 16.0 / 47.0
 # BP_ArrowProp uses the same source mesh, scaled to 0.6 with a -6 cm offset.
 const EMBEDDED_SCALE := 0.6
 const EMBEDDED_OFFSET := 0.06
+const EMBEDDED_MUZZLE_BODY_CLEARANCE := 0.28
 const EMBEDDED_WOBBLE_SECONDS := 1.0
 const EMBEDDED_WOBBLE_SCALE := 10.0
 const EMBEDDED_CAPACITY := 24
@@ -83,6 +84,7 @@ var _trail_mesh := ImmediateMesh.new()
 var _trail_renderer: MeshInstance3D
 var _trail_alpha_scale := 1.0
 var impact_sparks: ImpactSparks
+var _embedded_shaft_length := 1.0
 var spark_cover: Callable
 var _sweep_query := PhysicsShapeQueryParameters3D.new()
 var _edge_contact_shape := CapsuleShape3D.new()
@@ -197,6 +199,7 @@ func _ready() -> void:
 	else:
 		sparks.free()
 	if bolt_mesh != null:
+		_embedded_shaft_length = EMBEDDED_OFFSET - bolt_mesh.get_aabb().position.x * EMBEDDED_SCALE
 		_embedded = MultiMesh.new()
 		_embedded.transform_format = MultiMesh.TRANSFORM_3D
 		_embedded.use_custom_data = true
@@ -273,17 +276,22 @@ func _fire_projectile(origin: Vector3, direction: Vector3, serial: int, clearanc
 		if terrain and direction.dot(obstruction.normal) >= 0.0:
 			# The clearance sweep can reach a side wall while the shot aims away.
 			prop_direction = muzzle_path.normalized()
+		var shaft_room := INF
+		if terrain:
+			var to_surface: Vector3 = obstruction.position - clearance_start
+			shaft_room = maxf(0.0, to_surface.dot(prop_direction) - EMBEDDED_MUZZLE_BODY_CLEARANCE)
 		if launch_sample >= 0.0:
 			var impact := _queue_impact(obstruction, impact_direction, charged, terrain, 0.0, 0.0)
 			impact.serial = serial
 			impact.release_time = launch_sample
 			if terrain:
 				impact.prop_direction = prop_direction
+				impact.shaft_room = shaft_room
 			obstruction.defer_feedback = not terrain
 		else:
 			_spawn_impact_sparks(obstruction, impact_direction, 0.0, charged)
 			if terrain:
-				_embed_on_terrain(obstruction, prop_direction, Engine.get_process_frames())
+				_embed_on_terrain(obstruction, prop_direction, Engine.get_process_frames(), -1.0, shaft_room)
 		_report_impact(obstruction, impact_direction, serial, strike)
 		set_physics_process(true)
 		return true
@@ -517,7 +525,8 @@ func _present_impacts(display_time: float, shown_tick: float) -> void:
 			impact.trail.stop_tick = shown_tick
 			impact.trail.age_at_stop = age
 		if impact.terrain:
-			_embed_on_terrain(hit, impact.get("prop_direction", impact.direction), -1, shown_tick)
+			_embed_on_terrain(hit, impact.get("prop_direction", impact.direction), -1, shown_tick,
+				impact.get("shaft_room", INF))
 		if not hit.is_empty():
 			if impact_sparks != null and impact.has("cover"):
 				impact_sparks.burst(hit.position, impact.direction, hit.normal, age, impact.terrain, impact.charged,
@@ -697,10 +706,11 @@ func _mask_flying_nose(bolt: MeshInstance3D, point: Vector3, normal: Vector3) ->
 	if bolt.material_override != _flight_cover_material:
 		bolt.material_override = _flight_cover_material
 
-func _embed_on_terrain(hit: Dictionary, direction: Vector3, render_frame: int, start_tick := -1.0) -> void:
-	var support = hit.collider
+func _embed_on_terrain(hit: Dictionary, direction: Vector3, render_frame: int, start_tick := -1.0,
+		shaft_room := INF) -> void:
+	var support = hit.get("collider")
 	# The arena can remove a wall before the queued impact is presented.
-	if _embedded == null or not is_instance_valid(support) or not support.is_inside_tree() \
+	if _embedded == null or shaft_room <= 0.0 or not is_instance_valid(support) or not support.is_inside_tree() \
 			or support.is_queued_for_deletion():
 		return
 	if _embedded_arrows.size() == EMBEDDED_CAPACITY:
@@ -714,6 +724,7 @@ func _embed_on_terrain(hit: Dictionary, direction: Vector3, render_frame: int, s
 	_embedded_arrows.append({
 		"pose": global_transform.affine_inverse() * pose,
 		"support_id": support.get_instance_id(),
+		"shaft_scale": minf(1.0, shaft_room / _embedded_shaft_length),
 		"wobble_limit": asin(clampf(-direction.dot(hit.normal), 0.0, 1.0)),
 		"surface_normal": hit.normal,
 		"age": 0.0,
@@ -744,8 +755,10 @@ func _update_embedded_arrows(delta: float, render_frame: int, shown_tick := -1.0
 		var amplitude := minf(deg_to_rad(EMBEDDED_WOBBLE_SCALE), arrow.wobble_limit)
 		var angle := amplitude * sin(TAU * 6.0 * phase) * pow(1.0 - phase, 2.0)
 		pose.basis *= Basis(Vector3.UP, angle)
-		pose.origin -= pose.basis.x * EMBEDDED_OFFSET
-		pose.basis *= Basis.from_scale(Vector3.ONE * EMBEDDED_SCALE)
+		var shaft_scale: float = arrow.shaft_scale
+		# Keep the contact pivot fixed while shortening the shaft beside the actor.
+		pose.origin -= pose.basis.x * (EMBEDDED_OFFSET * shaft_scale)
+		pose.basis *= Basis.from_scale(Vector3(shaft_scale, 1.0, 1.0) * EMBEDDED_SCALE)
 		_embedded.set_instance_transform(index, pose)
 		var normal: Vector3 = arrow.surface_normal
 		_embedded.set_instance_custom_data(index, Color(normal.x, normal.y, normal.z, 0.0))

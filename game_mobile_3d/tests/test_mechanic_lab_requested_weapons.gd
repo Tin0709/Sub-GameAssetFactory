@@ -499,8 +499,8 @@ func run() -> void:
 		"A wall inside muzzle reach stops the bolt and still spends the shot")
 	check(firing_choices_at_impact == [0] and flight_counts_at_impact == [0],
 		"A muzzle obstruction plays the third firing cue before impact and starts no flight cue")
-	check(embedded != null and embedded.multimesh.visible_instance_count == 0,
-		"A muzzle clearance block does not leave an embedded arrow")
+	check(embedded != null and embedded.multimesh.visible_instance_count == 1,
+		"A muzzle clearance block shows one embedded arrow without a flight cue")
 	barrier.position.z = 2.5
 	await ticks(2)
 	attack(true)
