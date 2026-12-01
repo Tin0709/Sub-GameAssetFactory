@@ -2395,8 +2395,13 @@ func check_zombie_dust_contact_clock(lab) -> void:
 
 func check_axe_contact_presentation(lab, dust: Node3D) -> void:
 	lab.reset_player()
+	for i in 12:
+		await physics_frame
 	lab._select_floor_surface(0)
 	lab._select_weapon(lab.Weapon.AXE)
+	check(lab._equipped_weapon == lab.Weapon.AXE, "The presentation test equips the Axe")
+	if lab._equipped_weapon != lab.Weapon.AXE:
+		return
 	lab._set_combat_audio(true)
 	for i in 12:
 		await physics_frame
@@ -2411,7 +2416,8 @@ func check_axe_contact_presentation(lab, dust: Node3D) -> void:
 			physics.append(audio._next_choice.get(&"slam_grass", 0) != before)
 	var observe_render := func(frames: Array[int]):
 		var frame := Engine.get_process_frames()
-		if frames[0] < 0 and dust._particles.any(func(p): return p.sprite.visible and p.sprite.layers != 0):
+		if frames[0] < 0 and dust._particles.any(func(p):
+				return p.sprite.visible and p.sprite.layers != 0 and is_equal_approx(p.opacity, 0.72)):
 			frames[0] = frame
 		if frames[1] < 0 and audio._next_choice.get(&"slam_grass", 0) != before:
 			frames[1] = frame
