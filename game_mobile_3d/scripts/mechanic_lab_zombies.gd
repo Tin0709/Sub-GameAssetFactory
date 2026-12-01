@@ -24,6 +24,7 @@ const SOURCE_DIR := "extracted/2026-10-25 19-26-25/Game/Spicewood"
 const ZOMBIE_DIR := "Art/Characters/Enemies/Zombie"
 const BABY_DIR := "Art/Characters/Enemies/BabyZombie"
 const BABY_IDLE := &"BabyZombie_Idle"
+const BABY_BAKE_BUDGET_USEC := 1800
 const BABY_CLIPS := {
 	Zombie.IDLE: [BABY_IDLE, "96a09cee86254292510cef892f61236e8f6cccefd2e82ecd7d60012fa54533ab"],
 	Zombie.SPAWN: [&"BabyZombie_Spawn", "0a2a10ce0f32990e1e45d70010b22accdd3435bc4c9402cf153bf8a34df89fe0"],
@@ -893,14 +894,19 @@ func _prewarm_baby_assets(may_prewarm_baby: Callable) -> void:
 		_clear_baby_build()
 		return
 	var building := _baby_build_model
-	# Yield before each stage so the deferred bake never consumes one frame.
+	# Keep imports on separate frames. Batch the shorter in-memory bake steps
+	# and stop starting new work once this frame has used its budget.
 	while not _baby_bake_steps.is_empty():
 		if not await _wait_for_baby_preparation(may_prewarm_baby):
 			return
 		if not is_instance_valid(building) or _baby_build_model != building:
 			return
-		var step: Callable = _baby_bake_steps.pop_front()
-		step.call()
+		var deadline := Time.get_ticks_usec() + BABY_BAKE_BUDGET_USEC
+		while not _baby_bake_steps.is_empty():
+			var step: Callable = _baby_bake_steps.pop_front()
+			step.call()
+			if Time.get_ticks_usec() >= deadline:
+				break
 	_finish_baby_build()
 
 func _wait_for_baby_preparation(may_prewarm_baby: Callable) -> bool:
