@@ -461,6 +461,7 @@ func _ready() -> void:
 		body.collision_mask = 0
 	if is_instance_valid(_corpse_floor):
 		ragdoll.prepare_source_joints()
+		ragdoll.prepare_pose_correction()
 		ragdoll.prepare_skin_interpolation()
 		if animation.has_animation(ActionsStuff.MOVE):
 			animation.animation_started.connect(_invalidate_stationary_gait)

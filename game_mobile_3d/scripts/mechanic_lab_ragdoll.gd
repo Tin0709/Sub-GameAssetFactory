@@ -70,6 +70,7 @@ var _sample_bone_ids: Array[int]
 var _sample_body_offsets: Array[Transform3D]
 var _sampled_skeleton_transform: Transform3D
 var _same_pose_history := false
+var _pose_correction_gate: PHYSICAL_PART.PoseCorrectionGate
 var _source_joint_biases: Dictionary[RID, float]
 var _prepared_source_joints: Array[PhysicalPart]
 var _wall_handoff_frame := -1
@@ -128,13 +129,19 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 			_tuned_wall_poses[name] = body.global_position
 	return true
 
-func _bind_pose_correction() -> void:
+func prepare_pose_correction() -> void:
+	if _pose_correction_gate != null:
+		return
 	# The bodies can sleep independently. The first one that reports a
 	# solve can correct the entire rig without the other bodies repeating it.
-	var gate := PHYSICAL_PART.PoseCorrectionGate.new()
-	gate.correct = _correct_physical_pose
+	_pose_correction_gate = PHYSICAL_PART.PoseCorrectionGate.new()
+	_pose_correction_gate.correct = _correct_physical_pose
 	for body: PHYSICAL_PART in bodies.values():
-		body.shared_pose_correction = gate
+		body.shared_pose_correction = _pose_correction_gate
+
+func _bind_pose_correction() -> void:
+	prepare_pose_correction()
+	_pose_correction_gate.frame = -1
 
 func _correct_physical_pose() -> void:
 	var frame := Engine.get_physics_frames()
@@ -2703,6 +2710,7 @@ func release(visible_world_pose: Array[Transform3D] = []) -> void:
 	_prepared_source_joints.clear()
 	_baby_handoff_wall_entries.clear()
 	super.release(visible_world_pose)
+	_pose_correction_gate = null
 	_source_joint_biases.clear()
 	_sample_names.clear()
 	_sample_bone_ids.clear()

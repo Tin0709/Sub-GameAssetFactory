@@ -227,12 +227,15 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 		var a: Transform3D = previous[part[0]]
 		var b: Transform3D = current[part[0]]
 		var velocity := ((b.origin - a.origin) / sample_delta).limit_length(maximum_inherited_linear_speed)
-		var dq := (b.basis.get_rotation_quaternion() * a.basis.get_rotation_quaternion().inverse()).normalized()
-		if dq.w < 0.0: dq = -dq
-		# atan2 logarithm remains accurate for very small per-tick rotations.
-		var imaginary := Vector3(dq.x, dq.y, dq.z)
-		var angle := 2.0 * atan2(imaginary.length(), dq.w)
-		var angular := (imaginary.normalized() * angle / sample_delta).limit_length(maximum_inherited_angular_speed)
+		var angular := Vector3.ZERO
+		# A held Lab pose can supply the very same basis in both samples.
+		if flat_floor == null or a.basis != b.basis:
+			var dq := (b.basis.get_rotation_quaternion() * a.basis.get_rotation_quaternion().inverse()).normalized()
+			if dq.w < 0.0: dq = -dq
+			# atan2 logarithm remains accurate for very small per-tick rotations.
+			var imaginary := Vector3(dq.x, dq.y, dq.z)
+			var angle := 2.0 * atan2(imaginary.length(), dq.w)
+			angular = (imaginary.normalized() * angle / sample_delta).limit_length(maximum_inherited_angular_speed)
 		inherited[part[0]] = {"linear": velocity, "angular": angular}
 		body.linear_velocity = velocity
 		body.angular_velocity = angular
