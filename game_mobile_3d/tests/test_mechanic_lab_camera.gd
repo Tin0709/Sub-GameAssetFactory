@@ -416,7 +416,15 @@ func check_arena_landing_spark_cover(lab) -> void:
 	lab.reset_player()
 	check(batch.visible_instance_count == 0 and material.get_shader_parameter(&"cover_count") == 0,
 		"Reset clears the floor spark batch and its previous cover")
-	lab._select_arena_layout(0)
+	effects.sample(step, false, Vector3.ZERO, Vector3.ZERO, -1)
+	lab._show_landing_burst(Vector3(0.0, 0.0, -4.455), 907, effects.clock)
+	effects.present(effects.clock)
+	check(material.get_shader_parameter(&"cover_count") == 1 and batch.visible_instance_count == 8,
+		"A floor burst samples the existing wall at launch")
+	check(lab._select_arena_layout(0) and material.get_shader_parameter(&"cover_count") == 0
+		and batch.visible_instance_count == 8,
+		"Removing a wall sampled at launch keeps the burst and clears its cover")
+	lab.reset_player()
 
 
 func check_ground_spark_render_hitch(lab) -> void:
