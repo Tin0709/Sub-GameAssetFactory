@@ -254,6 +254,7 @@ var _movement_dust: MovementDust
 var _tool_slam_ring: MeshInstance3D
 var _tool_slam_material: ShaderMaterial
 var _ground_spark_material: ShaderMaterial
+var _landing_spark_origin := Vector3.INF
 var _tool_slam_footprint := PhysicsShapeQueryParameters3D.new()
 var _tool_slam_time := -1.0
 var _tool_slam_pending := false
@@ -1493,6 +1494,8 @@ func _select_arena_layout(index: int) -> bool:
 			if ranged != null:
 				ranged.refresh_impact_cover()
 		_refresh_tool_slam_cover()
+		if _landing_spark_origin.is_finite():
+			_refresh_landing_spark_cover()
 		if _movement_dust != null:
 			if index < current:
 				_movement_dust.resume_unsupported_debris()
@@ -2230,16 +2233,9 @@ func _on_sabre_landing(point: Vector3, serial: int) -> void:
 	_slam_burst_frame = frame
 
 func _show_landing_burst(point: Vector3, serial: int, sample_time: float) -> void:
-	var spark_origin := point + _slam_burst_normal * 0.12
-	# The longest legacy spark lives for 0.3 s and travels under half a metre.
-	var cover := _closest_effect_cover(spark_origin, 0.50, MovementDust.COMBAT_PARTICLE_COVER_BOXES)
-	var axes: PackedVector4Array = cover.get("axes", PackedVector4Array())
-	_ground_spark_material.set_shader_parameter(&"cover_count", axes.size() / 3)
-	_ground_spark_material.set_shader_parameter(&"cover_cylinder_mask", cover.get("cylinder_mask", 0))
-	if not axes.is_empty():
-		axes.resize(MovementDust.COMBAT_PARTICLE_COVER_BOXES * 3)
-		_ground_spark_material.set_shader_parameter(&"cover_axes", axes)
-	player.effects.landing_contact(spark_origin, sample_time, _slam_burst_normal)
+	_landing_spark_origin = point + _slam_burst_normal * 0.12
+	_refresh_landing_spark_cover()
+	player.effects.landing_contact(_landing_spark_origin, sample_time, _slam_burst_normal)
 	_start_contact_light(point + Vector3.UP * 0.60, serial, 2.3, sample_time)
 	if _equipped_weapon == Weapon.AXE:
 		var contact := _floor_contact_at(point, true)
@@ -2247,6 +2243,19 @@ func _show_landing_burst(point: Vector3, serial: int, sample_time: float) -> voi
 			if _movement_dust != null:
 				_movement_dust.emit_heavy_ground_contact(contact.position, contact.surface, contact.normal)
 			_combat_audio.slam_landed(contact.position, contact.surface)
+
+func _refresh_landing_spark_cover() -> void:
+	# Refresh the shader without respawning a queued or visible burst.
+	var cover := {}
+	if _landing_spark_origin.is_finite():
+		# The longest legacy spark lives for 0.3 s and travels under half a metre.
+		cover = _closest_effect_cover(_landing_spark_origin, 0.50, MovementDust.COMBAT_PARTICLE_COVER_BOXES)
+	var axes: PackedVector4Array = cover.get("axes", PackedVector4Array())
+	_ground_spark_material.set_shader_parameter(&"cover_count", axes.size() / 3)
+	_ground_spark_material.set_shader_parameter(&"cover_cylinder_mask", cover.get("cylinder_mask", 0))
+	if not axes.is_empty():
+		axes.resize(MovementDust.COMBAT_PARTICLE_COVER_BOXES * 3)
+		_ground_spark_material.set_shader_parameter(&"cover_axes", axes)
 
 func _setup_tool_slam_ring() -> void:
 	var mesh := PlaneMesh.new()
@@ -3063,6 +3072,9 @@ func _clear_contact_shadows() -> void:
 
 func _clear_contact_light() -> void:
 	_clear_weapon_wall_mask()
+	if _landing_spark_origin.is_finite():
+		_landing_spark_origin = Vector3.INF
+		_refresh_landing_spark_cover()
 	if not _pending_melee_contact_fx.is_empty() or not _pending_melee_feedback.is_empty():
 		# A reset discards the old pose and transient effects. Show the health
 		# already committed by simulation, even if its last cue was pending.
