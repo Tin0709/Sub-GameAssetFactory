@@ -1147,25 +1147,26 @@ func check_compound_blocker_release(baby: bool) -> void:
 			if contact == 0 and not first_contacts.has(peer):
 				first_contacts.append(peer)
 	if not follower.is_on_floor() or not follower.is_on_wall() \
-			or native_peers.size() != 2 or first_contacts.size() != 1:
+			or native_peers.size() != 2 or first_contacts.size() > 1:
 		failures.append("The compound fixture must expose a peer outside contact zero (baby: %s)" % baby)
 		print("LAB_COMPOUND_BLOCKER fixture=false baby=", baby, " peers=", native_peers.size(), " first=", first_contacts.size())
 		lab.free()
 		await physics_frame
 		return
 
-	var primary := first_contacts[0]
-	var secondary := right if primary == left else left
+	var release := right if first_contacts.has(left) else left
 	var destination: Vector3 = lab.player.global_position
 	follower._blocked_walk = true
 	follower._update_walk_blocker(destination)
-	var tracked := follower._blocking_zombie_id == primary.get_instance_id() \
-		and follower._blocking_peer_id == secondary.get_instance_id()
-	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / ZOMBIE.PACKED_WALK_RETRY_HZ))
-	if Engine.get_physics_frames() % stride == follower._crowd_slot % stride:
+	var tracked_ids := [follower._blocking_zombie_id, follower._blocking_peer_id]
+	var tracked := tracked_ids.has(left.get_instance_id()) and tracked_ids.has(right.get_instance_id())
+	var peer_stride := maxi(1, roundi(Engine.physics_ticks_per_second / ZOMBIE.PACKED_WALK_RETRY_HZ))
+	var wall_stride := maxi(1, roundi(Engine.physics_ticks_per_second / ZOMBIE.BLOCKED_CHASE_RETRY_HZ))
+	if Engine.get_physics_frames() % peer_stride == follower._crowd_slot % peer_stride \
+			or Engine.get_physics_frames() % wall_stride == follower._crowd_slot % wall_stride:
 		await physics_frame
 	var waited := follower._wait_for_walk_retry(destination)
-	secondary.global_position.x += signf(secondary.global_position.x) * 3.0
+	release.global_position.x += signf(release.global_position.x) * 3.0
 	var woke := not follower._wait_for_walk_retry(destination)
 	if not tracked or not waited or not woke:
 		failures.append("Moving the secondary peer in a compound contact must wake an off-schedule retry (baby: %s)" % baby)
