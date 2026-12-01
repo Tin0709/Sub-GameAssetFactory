@@ -36,6 +36,8 @@ func run() -> void:
 		click_slider(launch, true)
 		check(launch.value == 1000.0, "A pointer click can increase ragdoll launch to 1000%")
 		var stronger := await replay_combo(lab)
+		launch.value = 500.0
+		var middle := await replay_combo(lab)
 		launch.value = 100.0
 		click_slider(gravity, false)
 		check(gravity.value == 25.0, "A pointer click can reduce ragdoll gravity to 25%")
@@ -54,6 +56,8 @@ func run() -> void:
 		check(baseline.impulse.length() > 0.0 and stronger.impulse.is_equal_approx(baseline.impulse * 10.0)
 			and lighter.impulse.is_equal_approx(baseline.impulse)
 			and heavier.impulse.is_equal_approx(baseline.impulse), "Only the launch slider changes the lethal impulse")
+		check(stronger.flight_speed > middle.flight_speed * 1.15 and middle.flight_speed > baseline.flight_speed * 1.5,
+			"The open floor still shows a stronger launch at 1000% than at 500%")
 		check(is_equal_approx(baseline.flight, -50.0) and is_equal_approx(stronger.flight, baseline.flight)
 			and is_equal_approx(lighter.flight, -12.5) and is_equal_approx(heavier.flight, -500.0),
 			"Only the gravity slider changes the flight acceleration")
@@ -63,7 +67,8 @@ func run() -> void:
 			"At 1000% gravity the real Sabre combo settles and releases the grounded rig")
 		print("RAGDOLL_TUNING flight=", [baseline.flight, stronger.flight, lighter.flight, heavier.flight],
 			" impulse=", [baseline.impulse.length(), stronger.impulse.length()],
-			" ground_scales=", [lighter.ground_scale, heavier.ground_scale])
+			" ground_scales=", [lighter.ground_scale, heavier.ground_scale],
+			" horizontal_speeds=", [baseline.flight_speed, middle.flight_speed, stronger.flight_speed])
 		await check_tuned_wall_contact(lab, 88, Zombie.WALK_CLIPS[0], 2, 11, 0.35)
 		await check_tuned_wall_contact(lab, 92, Zombie.STAGGER, 11, 7, 0.42)
 		await check_tuned_wall_contact(lab, 87, Zombie.ATTACK, 3, 17, 0.38)
@@ -249,7 +254,8 @@ func replay_combo(lab) -> Dictionary:
 	var group = lab.get_node("Zombies")
 	group._spawn_serial = 1
 	lab.get_node("HUD/SpawnZombie").pressed.emit()
-	var result := {"health": [], "impulse": Vector3.ZERO, "flight": 0.0, "ground_scale": 0.0, "rested": false}
+	var result := {"health": [], "impulse": Vector3.ZERO, "flight": 0.0, "flight_speed": 0.0,
+		"ground_scale": 0.0, "rested": false}
 	var zombie = group.get_child(0)
 	if zombie == null:
 		return result
@@ -281,6 +287,12 @@ func replay_combo(lab) -> Dictionary:
 		var state := PhysicsServer3D.body_get_direct_state(chest.get_rid())
 		if result.flight == 0.0 and state and not zombie._corpse_landed:
 			result.flight = state.total_gravity.y
+			var momentum := Vector3.ZERO
+			var mass := 0.0
+			for body: PhysicalBone3D in zombie.ragdoll.bodies.values():
+				momentum += body.linear_velocity * body.mass
+				mass += body.mass
+			result.flight_speed = (momentum / mass).slide(Vector3.UP).length()
 		if result.ground_scale == 0.0 and zombie.ragdoll.floor_landing_blended:
 			result.ground_scale = chest.gravity_scale
 	result.rested = zombie._corpse_parked and zombie.ragdoll.bodies.is_empty()

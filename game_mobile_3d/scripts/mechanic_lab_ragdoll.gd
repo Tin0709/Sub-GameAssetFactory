@@ -29,6 +29,10 @@ const LOCAL_FLOOR_SHARED_LIFT := 0.033
 const FLOOR_CONTACT_GAP_DEPTH := 0.10
 const EARLY_FLOOR_WALL_LOOKAHEAD := 5.0 / 60.0
 const HANDOFF_TERRAIN_MASK := 1
+const TUNED_LAUNCH_MIN_MULTIPLIER := 2.0
+const DEFAULT_LAUNCH_SPEED_LIMIT := 24.0
+const TUNED_LAUNCH_SPEED_LIMIT := 38.0
+const TUNED_LAUNCH_CLEARANCE := 1.0
 const WALL_HANDOFF_RECOVERY_SECONDS := 0.12
 const WALL_CHEST_MAX_SHIFT := 0.03
 const WALL_ARM_REBOUND_MAX_SHIFT := 0.045
@@ -93,9 +97,11 @@ var wall_handoff_idle: StringName
 var wall_handoff_idle_pose: Array[Transform3D]
 var _skin_interpolation: CorpseSkinInterpolation
 var _previous_modifier_mode: Skeleton3D.ModifierCallbackModeProcess
+var _tuned_launch_bounds := AABB()
 
 static var _handoff_bounds_shape: BoxShape3D
 static var _handoff_bounds_query: PhysicsShapeQueryParameters3D
+static var _tuned_launch_query: PhysicsShapeQueryParameters3D
 static var _handoff_ray := PhysicsRayQueryParameters3D.new()
 static var _handoff_entry_point_query := PhysicsPointQueryParameters3D.new()
 static var _handoff_box_queries: Dictionary[BoxShape3D, PhysicsShapeQueryParameters3D]
@@ -143,11 +149,65 @@ func _bind_pose_correction() -> void:
 	prepare_pose_correction()
 	_pose_correction_gate.frame = -1
 
+func allow_tuned_launch(multiplier: float, direction: Vector3, lifetime: float) -> void:
+	if _wall_handoff_frame >= 0:
+		return
+	var progress := clampf(inverse_lerp(TUNED_LAUNCH_MIN_MULTIPLIER, 10.0, multiplier), 0.0, 1.0)
+	var limit := lerpf(DEFAULT_LAUNCH_SPEED_LIMIT, TUNED_LAUNCH_SPEED_LIMIT, progress)
+	var bounds := AABB()
+	for part in _physical_parts:
+		var shape_bounds := AABB(-part.half_size, part.half_size * 2.0)
+		var body_bounds := part.body.global_transform * shape_bounds
+		bounds = bounds.merge(body_bounds) if bounds.has_volume() else body_bounds
+	if not bounds.has_volume():
+		return
+	# Reserve floor and side clearance for the faster flight before changing its speed limit.
+	var travel := direction.slide(Vector3.UP).normalized() * limit * lifetime
+	_tuned_launch_bounds = bounds.merge(AABB(bounds.position + travel, bounds.size)).grow(TUNED_LAUNCH_CLEARANCE)
+	_tuned_launch_bounds.size.y += limit * lifetime
+	if not _tuned_launch_path_clear():
+		_tuned_launch_bounds = AABB()
+		return
+	_set_tuned_launch_limit(limit)
+
+func _tuned_launch_path_clear() -> bool:
+	if not is_instance_valid(_flat_floor) or _flat_floor.disabled:
+		return false
+	var floor_box := _flat_floor.shape as BoxShape3D
+	var pose := _flat_floor.global_transform
+	if floor_box == null or pose.basis != Basis.IDENTITY:
+		return false
+	var half := floor_box.size * 0.5
+	var bounds := _tuned_launch_bounds
+	if (bounds.position.x < pose.origin.x - half.x or bounds.end.x > pose.origin.x + half.x
+			or bounds.position.z < pose.origin.z - half.z or bounds.end.z > pose.origin.z + half.z):
+		return false
+	if get_parent().get_parent().has_only_lab_floor(_flat_floor):
+		return true
+	if _tuned_launch_query == null:
+		_tuned_launch_query = PhysicsShapeQueryParameters3D.new()
+		_tuned_launch_query.shape = BoxShape3D.new()
+		_tuned_launch_query.collision_mask = HANDOFF_TERRAIN_MASK
+	var box := _tuned_launch_query.shape as BoxShape3D
+	box.size = bounds.size
+	_tuned_launch_query.transform = Transform3D(Basis.IDENTITY, bounds.get_center())
+	_tuned_launch_query.exclude = [_flat_floor.get_parent().get_rid()]
+	return skeleton.get_world_3d().direct_space_state.intersect_shape(_tuned_launch_query, 1).is_empty()
+
+func _set_tuned_launch_limit(limit: float) -> void:
+	for part in _physical_parts:
+		var limb := part.body as PHYSICAL_PART
+		limb.maximum_linear_speed = limit
+
 func _correct_physical_pose() -> void:
 	var frame := Engine.get_physics_frames()
 	# Every physical bone calls this, but pose correction already processes the whole rig.
 	if not running or _pose_correction_frame == frame:
 		return
+	# A Lab fixture can be placed after a corpse has already launched.
+	if _tuned_launch_bounds.has_volume() and not _tuned_launch_path_clear():
+		_tuned_launch_bounds = AABB()
+		_set_tuned_launch_limit(DEFAULT_LAUNCH_SPEED_LIMIT)
 	if _tuned_wall_poses.is_empty():
 		var soften_shoulders := _should_soften_corner_shoulders(frame)
 		super._correct_physical_pose()

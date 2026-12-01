@@ -1735,6 +1735,8 @@ func _update_death(delta: float) -> void:
 				_corpse_floor, floor_impact_limb_share, sabre_finisher, cos(angle) * launch_impulse, sin(angle) * launch_impulse):
 			_apply_death_tumble(_death_spin(direction), mass)
 			if lab_floor:
+				if ragdoll_launch_multiplier > Ragdoll.TUNED_LAUNCH_MIN_MULTIPLIER:
+					ragdoll.allow_tuned_launch(ragdoll_launch_multiplier, direction, corpse_lifetime)
 				ragdoll.start_skin_interpolation()
 		return
 	var contact := ragdoll.contact_motion(not _corpse_landed and is_instance_valid(_corpse_floor))
