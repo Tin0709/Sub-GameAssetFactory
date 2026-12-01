@@ -1320,7 +1320,7 @@ func check_compound_detour() -> void:
 	var follower := group.get_child(0) as ZOMBIE
 	var left := group.get_child(1) as ZOMBIE
 	var right := group.get_child(2) as ZOMBIE
-	add_wall(lab, Vector3(0.84, 0.35, -3.4), Vector3(0.18, 0.7, 0.82), 0.0)
+	var wall := add_wall(lab, Vector3(0.0, 0.35, 9.0), Vector3(0.18, 0.7, 0.82), 0.0)
 	follower.set_physics_process(false)
 	var gap := 0.44
 	var touching := follower._live_capsule.radius + right._live_capsule.radius
@@ -1328,6 +1328,9 @@ func check_compound_detour() -> void:
 	left.position = Vector3(-gap, 0.00094, depth)
 	right.position = Vector3(gap, 0.00094, depth)
 	follower.position = Vector3(0.0, 0.00094, -3.0)
+	wall.position = Vector3(0.84, 0.35, -3.4)
+	for body: CollisionObject3D in [wall, left, right, follower]:
+		PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, body.global_transform)
 	follower._target_aggressive = true
 	follower._target_visible = true
 	follower._last_seen_position = lab.player.global_position
@@ -1346,6 +1349,13 @@ func check_compound_detour() -> void:
 			secondary_peer = secondary_peer or slide.get_collider(contact) == left
 	if not secondary_peer:
 		failures.append("The chaser must touch the second blocking peer outside contact zero")
+	var offset: Vector3 = (lab.player.global_position - follower.global_position).slide(Vector3.UP)
+	follower._chase_stalled_seconds = ZOMBIE.LAB_WALL_STALL_TIME
+	var escape := follower._chase_detour_velocity(offset, offset.length(), follower._melee_approach, 1.0 / 60.0, true)
+	if escape.x >= -0.6:
+		failures.append("The secondary peer must provide the clear left route in this slide result")
+	follower._clear_chase_detour()
+	follower._partial_detour_origin = Vector3.INF
 	var hits: Array[int] = []
 	follower.melee_hit.connect(func(amount: int): hits.append(amount))
 	follower.set_physics_process(true)
@@ -1360,6 +1370,7 @@ func check_compound_detour() -> void:
 			break
 	if first_usable_detour < 0 or first_usable_detour > 30 or hits != [ZOMBIE.MELEE_DAMAGE]:
 		failures.append("The chaser must use the compound contact to escape and hit the player")
-	print("LAB_COMPOUND_ESCAPE secondary=", secondary_peer, " detour=", first_usable_detour, " hit=", hit_tick, " damage=", hits)
+	print("LAB_COMPOUND_ESCAPE secondary=", secondary_peer, " escape=", escape,
+		" detour=", first_usable_detour, " hit=", hit_tick, " damage=", hits)
 	lab.free()
 	await physics_frame
