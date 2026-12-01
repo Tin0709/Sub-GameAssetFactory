@@ -119,6 +119,7 @@ func run() -> void:
 	await check_delayed_gauntlet_impact(lab, dust)
 	await check_ground_cue_weapon_switch(lab)
 	await check_arena_ground_cover(lab, dust)
+	await check_round_particle_cover(lab, dust)
 	await check_stone_wall_ground_cues(lab)
 	await check_joined_stone_caps(lab)
 	await check_gauntlet_joined_cap(lab)
@@ -186,6 +187,57 @@ func check_stone_wall_steps(lab, dust: Node3D, wind: Node3D) -> void:
 	arena.item_selected.emit(0)
 	lab.reset_player()
 
+
+func check_round_particle_cover(lab, dust) -> void:
+	lab.reset_player()
+	var point := Vector3(18.0, 0.18, 18.0)
+	var body := StaticBody3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.10, 1.2, 0.10)
+	var box_shape := CollisionShape3D.new()
+	box_shape.shape = box
+	box_shape.position = Vector3(0.18, 0.4, 0.0)
+	body.add_child(box_shape)
+	var cylinder := CylinderShape3D.new()
+	cylinder.radius = 0.20
+	cylinder.height = 1.20
+	var column := CollisionShape3D.new()
+	column.shape = cylinder
+	column.position = Vector3(0.27, 0.4, 0.27)
+	body.add_child(column)
+	lab.add_child(body)
+	body.global_position = point
+	await physics_frame
+	await physics_frame
+	var mixed: Dictionary = lab._closest_effect_cover(point, 1.0, 2)
+	check(mixed.get("axes", PackedVector4Array()).size() == 6 and mixed.get("cylinder_mask", 0) == 2,
+		"The nearer box wins over the empty corner of the cylinder bounds")
+	var nearest: Dictionary = lab._closest_effect_cover(point, 1.0, 1)
+	check(nearest.get("axes", PackedVector4Array()).size() == 3 and nearest.get("cylinder_mask", 0) == 0,
+		"Limiting the result to one obstacle keeps its type aligned with its axes")
+	var box_owner := 0
+	for owner in body.get_shape_owners():
+		if body.shape_owner_get_owner(owner) == box_shape:
+			box_owner = owner
+			break
+	var box_index: int = body.shape_owner_get_shape_index(box_owner, 0)
+	var neighbor: Dictionary = lab._closest_effect_cover(point, 1.0, 2, body.get_rid(), box_index)
+	check(neighbor.get("axes", PackedVector4Array()).size() == 3 and neighbor.get("cylinder_mask", 0) == 1,
+		"Excluding a projectile receiver keeps the adjacent cylinder on the same physics body")
+	var tick := float(Engine.get_physics_frames())
+	dust.emit_combat_puff(point - dust.COMBAT_PUFF_OFFSET, "grass", tick, mixed)
+	var puff_checked := false
+	for particle in dust._particles:
+		if not particle.sprite.visible or not particle.origin.is_equal_approx(point):
+			continue
+		var material := particle.sprite.material_override as ShaderMaterial
+		check(material != null and int(material.get_shader_parameter("cover_cylinder_mask")) == 2,
+			"The dust shader receives the mixed shape mask in the same order as the transforms")
+		puff_checked = true
+		break
+	check(puff_checked, "The fixture emits the covered dust puff")
+	body.free()
+	lab.reset_player()
 
 func check_arena_ground_cover(lab, dust) -> void:
 	lab.reset_player()
