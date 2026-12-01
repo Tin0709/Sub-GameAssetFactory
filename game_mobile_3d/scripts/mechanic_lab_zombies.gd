@@ -167,6 +167,7 @@ var _baby_prepared_clips: Dictionary[String, Animation]
 var _baby_build_model: Node3D
 var _baby_build_layout: Dictionary
 var _baby_bake_steps: Array[Callable]
+var _baby_pipeline_sample_prepared := false
 var _digits: Array[Texture2D]
 var _last_spawn_search: SpawnSearch
 var _spawn_obstacles: Array[AABB] = []
@@ -894,6 +895,14 @@ func _prewarm_baby_assets(may_prewarm_baby: Callable, may_batch_baby_bake: Calla
 		_clear_baby_build()
 		return
 	var building := _baby_build_model
+	# Give Mobile a draw while the imported rig is still being baked so
+	# pipeline compilation doesn't share the first frame with live zombies.
+	if not _baby_bake_steps.is_empty() and RenderingServer.get_current_rendering_method() == &"mobile" \
+			and DisplayServer.get_name() != "headless":
+		var preview := building.duplicate(0) as Node3D
+		_baby_pipeline_sample_prepared = _prepare_corpse_fade_pipeline(preview, "SK_BabyZombie")
+		if not _baby_pipeline_sample_prepared:
+			preview.free()
 	# Keep imports on separate frames. Faster baking is only needed while
 	# the requested mixed wave is waiting for its Baby Zombie rig.
 	while not _baby_bake_steps.is_empty():
@@ -982,7 +991,7 @@ func _finish_baby_build() -> void:
 		_baby_build_layout.wall_handoff_idle_pose = Ragdoll.capture_wall_handoff_idle(skeleton, player, Zombie.IDLE)
 		_baby_ragdoll_layout = _baby_build_layout
 		_baby_visual = packed
-		if _prepare_corpse_fade_pipeline(model, "SK_BabyZombie"):
+		if not _baby_pipeline_sample_prepared and _prepare_corpse_fade_pipeline(model, "SK_BabyZombie"):
 			_baby_build_model = null
 	_clear_baby_build()
 
@@ -995,6 +1004,7 @@ func _clear_baby_build() -> void:
 	_baby_bake_steps.clear()
 	_baby_prepared_clips.clear()
 	_baby_build_layout = {}
+	_baby_pipeline_sample_prepared = false
 	if _baby_build_model != null:
 		_baby_build_model.free()
 		_baby_build_model = null
