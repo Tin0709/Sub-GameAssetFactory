@@ -53,6 +53,7 @@ func run() -> void:
 	check(miss.held_ticks == 0 and miss.clips == normal_miss.clips
 		and miss.end_tick == normal_miss.end_tick, "Whiffs advance at normal speed")
 	check_clock_partition(lab.player.combo)
+	await check_turn_during_hitstop(lab, slider)
 	print("MECHANIC_LAB_HITSTOP ", JSON.stringify({"failures": failures, "baseline": baseline, "tuned": tuned}))
 	quit(0 if failures.is_empty() else 1)
 
@@ -89,6 +90,43 @@ func check_clock_partition(source: RefCounted) -> void:
 		combo.pause_after_contact(9, 0.06)
 		combo.cancel()
 		check(combo.impact_pause_left == 0.0 and not combo.active(), "Cancellation clears an active pause")
+
+func check_turn_during_hitstop(lab, slider: HSlider) -> void:
+	lab.reset_player()
+	lab.player.scripted_input = true
+	lab.player.requested_direction = Vector2.ZERO
+	slider.value = 60.0
+	await ticks(12)
+	lab.get_node("HUD/SpawnZombie").pressed.emit()
+	var target = lab.get_node("Zombies").get_child(0)
+	target.set_physics_process(false)
+	target.position = lab.player.global_position + lab.player.visual.global_basis.z * 1.25
+	target.health = 300
+	var player = lab.player
+	attack(true)
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+		if player.combo.impact_pause_left > 0.0:
+			break
+	attack(false)
+	check(player.combo.impact_pause_left > 0.0 and target.health < 300, "A live hit starts the facing test")
+	var facing := player.visual.global_basis.z as Vector3
+	var stick := Vector3(facing.z, 0.0, -facing.x).normalized()
+	player.requested_direction = Vector2(stick.x, stick.z)
+	var step := 1.0 / Engine.physics_ticks_per_second
+	var prior_yaw: float = player.visual.rotation.y
+	var prior_tip: Vector3 = player.marker_tip.global_position
+	while player.combo.impact_pause_left >= step - 0.000001:
+		await physics_frame
+	check(absf(wrapf(player.visual.rotation.y - prior_yaw, -PI, PI)) < 0.00001
+		and player.marker_tip.global_position.distance_to(prior_tip) < 0.001,
+		"The whole attack pose stays planted while a direction is held in hitstop")
+	var open_time := step - float(player.combo.impact_pause_left)
+	prior_yaw = player.visual.rotation.y
+	await physics_frame
+	var turned := absf(wrapf(player.visual.rotation.y - prior_yaw, -PI, PI))
+	check(is_equal_approx(turned, player.ground_turn_rate * open_time),
+		"Turning resumes on the unpaused part of the tick without a full-frame snap")
 
 func replay(lab: Node3D, slider: HSlider, milliseconds: float, has_targets: bool) -> Dictionary:
 	var weapon := lab.get_node("HUD/Weapon") as OptionButton
