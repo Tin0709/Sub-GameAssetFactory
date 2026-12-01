@@ -71,6 +71,8 @@ const MeleeTools := preload("res://scripts/mechanic_lab_melee_tools.gd")
 const Bow := preload("res://scripts/mechanic_lab_bow.gd")
 const PROJECTILE_SHADERS := [CrossPollinator.TRAIL_SHADER, CrossPollinator.ImpactSparks.SHADER,
 	Bow.CHARGE_CUE_SHADER, CrossPollinator.EMBEDDED_SHADER]
+const SLOW_RENDERER_IDLE_INTERVAL_US := 250000
+const SLOW_RENDERER_MAX_FRAME_CREDIT_US := 100000
 const KaiSkin := preload("res://scripts/mechanic_lab_kai_skin.gd")
 const IDLE_NOVELTIES := {
 	"NativeLabBowLook": ["Player_Idle_Novelty_LookAround",
@@ -331,6 +333,7 @@ var _bow_display_mesh_index := -1
 var _bow_profile: Dictionary
 var _next_projectile_shader := 0
 var _last_combat_preparation_frame_us := 0
+var _slow_renderer_idle_us := 0
 var _pending_crossbow_clips: Array[Dictionary]
 var _crossbow_mesh_source := ""
 var _pending_crossbow_action: Dictionary
@@ -1575,6 +1578,7 @@ func _process(delta: float) -> void:
 		_combat_audio.flush_zombie_steps()
 		_combat_audio.flush_zombie_idle()
 	if _crowd_spawns_left > 0:
+		_slow_renderer_idle_us = 0
 		# Warm the ranged shaders between early batches, after the first spawn
 		# and while physics is still cheap. Never add a batch to a shader frame.
 		var can_prepare_shader := _crowd_spawn_total >= CROWD_PREWARM_PAUSE_COUNT \
@@ -1685,17 +1689,37 @@ func _prepare_combat_resource(shader_only := false) -> bool:
 	var now := Time.get_ticks_usec()
 	var previous := _last_combat_preparation_frame_us
 	_last_combat_preparation_frame_us = now
-	var frame_rate := Engine.max_fps if Engine.max_fps > 0 else Engine.physics_ticks_per_second
-	# Let the first rendered frame and any already-slow frame finish
-	# before adding optional renderer work to the next eligible update.
-	if previous == 0 or now - previous > 1500000.0 / frame_rate or not player.is_on_floor() \
+	if previous == 0 or not player.is_on_floor() \
 			or player.combat_requested or player.combo.active() or player.bow_busy():
+		_slow_renderer_idle_us = 0
 		return false
+	var frame_rate := Engine.max_fps if Engine.max_fps > 0 else Engine.physics_ticks_per_second
+	var elapsed := now - previous
+	var slow_frame := elapsed > 1500000.0 / frame_rate
+	if slow_frame:
+		# A slow device still needs to submit these renderer samples before
+		# its first fight. Keep model and animation imports on fast frames.
+		if shader_only or (not has_shader and _pending_melee_pipeline_samples.is_empty()) \
+				or player.is_dead or $Zombies.get_child_count() > 0:
+			_slow_renderer_idle_us = 0
+			return false
+		var movement: Vector2 = player.requested_direction if player.scripted_input else \
+			Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+		var jumping: bool = player.requested_jump if player.scripted_input else Input.is_action_pressed("jump")
+		var velocity_xz := Vector2(player.velocity.x, player.velocity.z)
+		if not movement.is_zero_approx() or jumping or not velocity_xz.is_zero_approx():
+			_slow_renderer_idle_us = 0
+			return false
+		# A single stall or focus change cannot earn a preparation slot.
+		_slow_renderer_idle_us += mini(elapsed, SLOW_RENDERER_MAX_FRAME_CREDIT_US)
+		if _slow_renderer_idle_us < SLOW_RENDERER_IDLE_INTERVAL_US:
+			return false
+	_slow_renderer_idle_us = 0
 	if has_shader:
 		# The preloaded resources submit their code on first RID access.
 		PROJECTILE_SHADERS[_next_projectile_shader].get_rid()
 		_next_projectile_shader += 1
-	elif not _pending_crossbow_clips.is_empty():
+	elif not slow_frame and not _pending_crossbow_clips.is_empty():
 		player.prepare_crossbow_clip(_pending_crossbow_clips.pop_front())
 	elif not _pending_melee_pipeline_samples.is_empty():
 		_prepare_next_melee_pipeline()
