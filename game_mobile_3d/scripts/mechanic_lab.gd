@@ -299,6 +299,7 @@ var _effect_cover_probe: PhysicsShapeQueryParameters3D
 var _blade_base_override: Material
 var _blade_blocker_count := 0
 var _blade_blocker_cylinders := 0
+var _weapon_wall_override_active := false
 var _equipped_weapon := Weapon.SABRE
 var _sabre_mesh: Mesh
 var _sabre_mesh_transform: Transform3D
@@ -1142,7 +1143,10 @@ func _make_weapon_wall_material(source: BaseMaterial3D, packed_sabre: bool) -> S
 	return material
 
 func _sample_weapon_wall_boxes() -> void:
-	if not player.combo.active() or not player.review_clip.is_empty():
+	var mask_weapon: bool = player.combo.active()
+	var samples: Array[Dictionary] = player.effects.samples
+	var mask_tail := _blade_wall_material != null and not samples.is_empty()
+	if not player.review_clip.is_empty() or (not mask_weapon and not mask_tail):
 		_clear_weapon_wall_mask()
 		return
 	var centre: Vector3 = player.global_position + Vector3.UP
@@ -1150,14 +1154,19 @@ func _sample_weapon_wall_boxes() -> void:
 	var blade_reach := AABB()
 	if _blade_wall_material != null:
 		# A long thrust can leave the near-player box. Include both poses
-		# used for interpolation and the surviving ribbon from earlier ticks.
-		var local_bounds := _weapon_mesh.get_aabb()
-		var sweep := _weapon_mesh.global_transform * local_bounds
+		# used for interpolation while attacking. After a jump cancels the
+		# combo, only the surviving ribbon still needs to be masked.
 		var previous: Dictionary = player.render_presenter.previous
-		if _blade_display_mesh_index >= 0 and not previous.is_empty():
-			var pose: Transform3D = previous.meshes[_blade_display_mesh_index]
-			sweep = sweep.merge(pose * local_bounds)
-		for sample: Dictionary in player.effects.samples:
+		var sweep: AABB
+		if mask_weapon:
+			var local_bounds := _weapon_mesh.get_aabb()
+			sweep = _weapon_mesh.global_transform * local_bounds
+			if _blade_display_mesh_index >= 0 and not previous.is_empty():
+				var pose: Transform3D = previous.meshes[_blade_display_mesh_index]
+				sweep = sweep.merge(pose * local_bounds)
+		else:
+			sweep = AABB(samples[0].base, Vector3.ZERO)
+		for sample in samples:
 			sweep = sweep.expand(sample.base).expand(sample.tip)
 		# The fragment mask tests horizontal rays from the presented player
 		# position at the height of the blade or trail.
@@ -1167,14 +1176,14 @@ func _sample_weapon_wall_boxes() -> void:
 			var previous_actor: Vector3 = previous.actor
 			sweep = sweep.expand(Vector3(previous_actor.x, mid_y, previous_actor.z))
 		blade_reach = sweep.grow(BLADE_WALL_POSE_MARGIN)
-		footprint = footprint.merge(blade_reach)
+		footprint = footprint.merge(blade_reach) if mask_weapon else blade_reach
 	var bounds := _blade_wall_probe.shape as BoxShape3D
 	if not bounds.size.is_equal_approx(footprint.size):
 		bounds.size = footprint.size
 	_blade_wall_probe.transform = Transform3D(Basis.IDENTITY, footprint.get_center())
 	var space := get_world_3d().direct_space_state
 	var hits := space.intersect_shape(_blade_wall_probe, BLADE_WALL_LIMIT)
-	if hits.size() == BLADE_WALL_LIMIT and _blade_wall_material != null:
+	if hits.size() == BLADE_WALL_LIMIT and mask_weapon and _blade_wall_material != null:
 		# In clutter, low or off-axis boxes can reserve every shader slot.
 		# Use the actual blade and ribbon height and reach before spending them.
 		bounds.size = blade_reach.size
@@ -1190,8 +1199,7 @@ func _sample_weapon_wall_boxes() -> void:
 	if axes.is_empty():
 		_clear_weapon_wall_mask()
 		return
-	if _blade_blocker_count == 0:
-		_set_weapon_wall_mask(true)
+	_set_weapon_wall_mask(mask_weapon)
 	var count := floori(axes.size() / 3.0)
 	if count != _blade_blocker_count:
 		_blade_blocker_count = count
@@ -1214,6 +1222,9 @@ func _set_weapon_wall_parameter(parameter: StringName, value: Variant) -> void:
 				material.set_shader_parameter(parameter, value)
 
 func _set_weapon_wall_mask(enabled: bool) -> void:
+	if enabled == _weapon_wall_override_active:
+		return
+	_weapon_wall_override_active = enabled
 	if _blade_wall_material != null:
 		if enabled:
 			_blade_base_override = _weapon_mesh.material_override
