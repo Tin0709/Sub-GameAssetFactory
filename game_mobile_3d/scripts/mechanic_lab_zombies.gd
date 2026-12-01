@@ -110,6 +110,7 @@ const CURVED_STRIKES := [
 	},
 ]
 const GROUND_HEIGHT_LIMIT := 2.1
+const MELEE_CONE_EPSILON := 0.00001
 const AIR_CENTRE_OFFSET := 1.5
 const AIR_PRIMARY_RANGE := 1.5
 # AM_Player_Sabre_JumpAttack: AN_HeavyJumpAttack minus LandingStart.
@@ -479,10 +480,16 @@ func aim_sabre(index: int, serial: int, movement: Vector3) -> Vector3:
 		_aim_target = null
 	var has_live_target := is_instance_valid(_aim_target) and _aim_target.health > 0 \
 		and not _aim_target.is_queued_for_deletion()
-	if not crossbow_equipped or not has_live_target:
-		var reach := CrossPollinator.AIM_RANGE if crossbow_equipped else float(_strikes()[index].range_m)
+	if crossbow_equipped:
+		if not has_live_target:
+			_aim_target = _find_attack_target(CrossPollinator.AIM_RANGE, movement, true)
+	else:
+		var strike: Dictionary = _strikes()[index]
 		var preferred := _aim_target if has_live_target else null
-		_aim_target = _find_attack_target(reach, movement, crossbow_equipped, preferred)
+		# Even when facing it directly, a target inside the cone's front cut
+		# cannot be hit. The Pickaxe finisher starts its cone ahead of the player.
+		var minimum_reach := maxf(0.0, float(strike.cone_offset) + float(strike.cone_cutoff) - MELEE_CONE_EPSILON)
+		_aim_target = _find_attack_target(float(strike.range_m), movement, false, preferred, Callable(), minimum_reach)
 	if _aim_target == null:
 		return Vector3.ZERO
 	var direction := _aim_target.global_position - _attacker.global_position
@@ -490,18 +497,20 @@ func aim_sabre(index: int, serial: int, movement: Vector3) -> Vector3:
 	return direction
 
 func _find_attack_target(reach: float, movement: Vector3, ranged := false, preferred: Zombie = null,
-		clear_launch := Callable()) -> Zombie:
+		clear_launch := Callable(), minimum_reach := 0.0) -> Zombie:
 	var origin := _attacker.global_position
 	var space := get_world_3d().direct_space_state
 	var ray := _melee_ray(origin)
 	var reach_squared := reach * reach
+	var minimum_reach_squared := minimum_reach * minimum_reach
 	var check_launch := clear_launch.is_valid()
 	# Hold a valid melee lock through the windup to avoid switching when
 	# two zombies cross. Reacquire if the locked target can no longer be hit.
 	if preferred != null:
 		var offset := preferred.global_position - origin
 		var distance_squared := offset.length_squared() if ranged else Vector2(offset.x, offset.z).length_squared()
-		if (ranged or absf(offset.y) <= GROUND_HEIGHT_LIMIT) and distance_squared <= reach_squared:
+		if (ranged or absf(offset.y) <= GROUND_HEIGHT_LIMIT) \
+				and distance_squared >= minimum_reach_squared and distance_squared <= reach_squared:
 			ray.to = preferred.combat_center()
 			var visible: bool = clear_launch.call(ray.to) if check_launch else space.intersect_ray(ray).is_empty()
 			if visible:
@@ -516,7 +525,8 @@ func _find_attack_target(reach: float, movement: Vector3, ranged := false, prefe
 			continue
 		var distance_squared := offset.length_squared() if ranged else Vector2(offset.x, offset.z).length_squared()
 		offset.y = 0.0
-		if distance_squared > reach_squared or distance_squared >= nearest_squared or offset.dot(movement) < 0.0:
+		if distance_squared < minimum_reach_squared or distance_squared > reach_squared \
+				or distance_squared >= nearest_squared or offset.dot(movement) < 0.0:
 			continue
 		ray.to = zombie.combat_center()
 		if space.intersect_ray(ray).is_empty() and (not check_launch or clear_launch.call(ray.to)):
@@ -605,7 +615,7 @@ func strike_sabre(index: int, clip: String, serial: int) -> void:
 			continue
 		var from_apex := offset - cone_offset
 		var along_axis := from_apex.dot(forward)
-		if along_axis + 0.00001 < maxf(cone_cutoff, from_apex.length() * half_angle_cos):
+		if along_axis + MELEE_CONE_EPSILON < maxf(cone_cutoff, from_apex.length() * half_angle_cos):
 			continue
 		ray.to = zombie.combat_center()
 		if not space.intersect_ray(ray).is_empty():
