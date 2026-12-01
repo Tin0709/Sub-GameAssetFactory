@@ -1599,6 +1599,17 @@ func check_zombie_cue_catchup(lab: Node, audio: COMBAT_AUDIO, group: Node) -> vo
 		and reactions.all(func(voice): return voice.global_position in near)
 		and audio._next_choice.get(&"hurt", 0) == hurts_before,
 		"A distant hurt cue cannot replace a nearby onset the mixer has not played yet")
+	var close_reaction: AudioStream = reactions[0].stream
+	var close_telegraph: AudioStream = attacks[0].stream
+	var priority_point := ear + Vector3.LEFT * 1.25
+	emit_cues.call([priority_point], true)
+	audio.flush_zombie_combat_cues()
+	check(reactions[0].stream == close_reaction and reactions[0].global_position == near[0]
+		and reactions[2].stream in audio._groups[&"death"] and reactions[2].global_position == priority_point,
+		"A lethal reaction reclaims the farthest hurt voice and preserves the nearest onset")
+	check(attacks[0].stream == close_telegraph and attacks[0].global_position == near[0]
+		and attacks[2].stream in audio._groups[&"zombie_hit"] and attacks[2].global_position == priority_point,
+		"A confirmed attack reclaims the farthest telegraph and preserves the nearest onset")
 	print("MECHANIC_LAB_ZOMBIE_CUE_CATCHUP attacks=", attacks.size(), " reactions=", reactions.size())
 	audio.reset()
 	lab.set_process(true)
