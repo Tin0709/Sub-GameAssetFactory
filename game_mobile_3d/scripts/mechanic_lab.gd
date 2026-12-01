@@ -3562,11 +3562,12 @@ func _prepare_preset_trial(settings: Dictionary, fixture: Dictionary) -> String:
 	if not player.is_on_floor():
 		return "Player chưa chạm đất."
 	var weapon: Variant = fixture.get("weapon", Weapon.SABRE)
-	if weapon is int and weapon >= 0 and weapon < $HUD/Weapon.item_count:
-		$HUD/Weapon.select(weapon)
-		_select_weapon(weapon)
-		if _equipped_weapon != weapon:
-			return "Không tải được vũ khí đã lưu."
+	if not (weapon is int and weapon >= 0 and weapon < $HUD/Weapon.item_count):
+		return "Vũ khí đã lưu hiện không khả dụng."
+	$HUD/Weapon.select(weapon)
+	_select_weapon(weapon)
+	if _equipped_weapon != weapon:
+		return "Không tải được vũ khí đã lưu."
 	var skin: Variant = fixture.get("skin", PlayerSkin.MD2)
 	if skin == PlayerSkin.KAI:
 		if $HUD/PlayerSkin.is_item_disabled(PlayerSkin.KAI):

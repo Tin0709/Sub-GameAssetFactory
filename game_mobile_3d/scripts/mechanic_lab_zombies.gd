@@ -11,6 +11,7 @@ signal zombie_swing_audio(point: Vector3)
 signal zombie_reaction_audio(point: Vector3, lethal: bool, baby: bool)
 signal zombie_step_audio(point: Vector3, actor: CharacterBody3D)
 signal zombie_idle_audio(point: Vector3)
+signal _baby_preparation_frame
 
 const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
 const Ragdoll := preload("res://scripts/mechanic_lab_ragdoll.gd")
@@ -229,8 +230,6 @@ func setup_combat(attacker: CharacterBody3D, may_prewarm_baby: Callable) -> void
 	await _prewarm_baby_assets(may_prewarm_baby)
 	_disconnect_baby_preparation_frame()
 	baby_assets_preparing = false
-
-signal _baby_preparation_frame
 
 func _emit_baby_preparation_frame() -> void:
 	_baby_preparation_frame.emit()

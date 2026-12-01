@@ -262,13 +262,20 @@ func check_preset_trials() -> void:
 	select_action(lab, 0)
 	lab._spawn_zombie()
 	check(lab.get_node("Zombies").get_child_count() == 1, "The old Lab has a zombie before retry")
+	var bad_slot := ConfigFile.new()
+	bad_slot.set_value("preset", "settings", "invalid")
+	bad_slot.save(folder.path_join("b.cfg"))
+	select_action(lab, 6)
+	await process_frame
+	check(current_scene == lab and lab.get_node("Zombies").get_child_count() == 1,
+		"Retrying a corrupt slot leaves the existing round active")
 	var first := await retry_trial(lab, 5)
 	lab = current_scene
 	check(not first.is_empty() and first.weapon == sword and first.actors.size() == 10 and first.babies == 2,
 		"Retry A restores the saved weapon and starts a fresh mixed crowd")
 	if not first.is_empty():
-		check(first.hour == 16.5 and first.zoom == 12.0 and first.player_hp == 100 and first.living_enabled,
-			"Retry A restores the view and releases a healthy player and active zombies")
+		check(first.hour == 16.5 and first.zoom == 12.0 and first.player_hp == 100 and first.living_enabled
+			and not first.audio, "Retry A restores the view and releases a healthy player and active zombies in silence")
 	var second := await retry_trial(lab, 5)
 	check(not first.is_empty() and first == second, "Two retries of A start with identical transforms and HP")
 	lab = current_scene
@@ -307,6 +314,7 @@ func retry_trial(lab: Node3D, index: int) -> Dictionary:
 					"hour": replacement.showcase.hour, "zoom": replacement.camera.size,
 					"player_hp": replacement.player_health, "living_enabled": enabled,
 					"launch": group.ragdoll_launch_multiplier, "player": replacement.player.global_transform,
+					"audio": replacement.get_node("HUD/CombatAudioToggle").button_pressed,
 				}), CONNECT_ONE_SHOT)
 	check(not is_instance_valid(lab), "Retry replaced the old Lab scene")
 	if start.is_empty() and is_instance_valid(replacement):
