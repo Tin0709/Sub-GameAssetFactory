@@ -2274,6 +2274,7 @@ func _show_landing_burst(point: Vector3, serial: int, sample_time: float) -> voi
 			if _movement_dust != null:
 				_movement_dust.emit_heavy_ground_contact(contact.position, contact.surface, contact.normal)
 			if _combat_audio.enabled:
+				# The dust pool reveals this burst on the contact render tick.
 				_pending_ground_surface_audio.append({"tick": Engine.get_physics_frames(),
 					"point": contact.position, "surface": contact.surface})
 

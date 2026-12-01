@@ -33,6 +33,7 @@ func run() -> void:
 		await check_axe_contact_presentation(lab, dust)
 		print("AXE_CONTACT_PRESENTATION failures=", failures)
 		lab.free()
+		await process_frame
 		quit(0 if failures.is_empty() else 1)
 		return
 	await check_stone_wall_steps(lab, dust, wind)
