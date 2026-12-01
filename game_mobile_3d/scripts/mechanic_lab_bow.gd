@@ -80,7 +80,6 @@ const CHARGED_FLIGHT_HASHES := [
 const NORMAL_STRIKE := {"damage": 18, "strength": 500.0, "angle": 25.0, "stagger": 22.5}
 const CHARGED_STRIKE := {"damage": 54, "strength": 500.0, "angle": 25.0, "stagger": 22.5}
 
-var _combat_audio: Node
 var charge_wall_cover: Callable
 var _charge_cue: MeshInstance3D
 var _charge_cue_material: ShaderMaterial
@@ -204,7 +203,6 @@ func fire_arrow(origin: Vector3, direction: Vector3, serial: int, clearance_star
 		charged: bool, launch_sample := -1.0) -> bool:
 	if ammo == 0:
 		return false
-	_play_audio(&"bow_fire", origin, -9.0)
 	return _fire_projectile(origin, direction, serial, clearance_start, 90.0 if charged else 45.0,
 		CHARGED_STRIKE if charged else NORMAL_STRIKE, charged, launch_sample)
 
@@ -213,7 +211,7 @@ func _report_impact(hit: Dictionary, direction: Vector3, serial: int, strike: Di
 	arrow_impact.emit(hit, direction, serial, strike)
 
 func setup_audio(audio: Node, root: String) -> void:
-	_combat_audio = audio
+	setup_launch_audio(audio)
 	for group: StringName in IMPACT_TAKES:
 		audio._groups[group] = IMPACT_TAKES[group]
 	audio._groups[&"bow_flight"] = NORMAL_FLIGHT_TAKES
@@ -227,10 +225,12 @@ func setup_audio(audio: Node, root: String) -> void:
 	for i in CHARGED_FLIGHT_HASHES.size():
 		audio._queue_weapon_sample(root, &"bow_charged_flight", CHARGED_FLIGHT_AUDIO % (i + 1),
 			CHARGED_FLIGHT_HASHES[i])
-	bolt_launched.connect(func(bolt: Node3D, charged: bool) -> void:
-		var group := &"bow_charged_flight" if charged else &"bow_flight"
-		_combat_audio.start_projectile_flight(bolt, group))
-	bolt_ended.connect(audio.stop_projectile_flight)
+
+func _play_release_audio(point: Vector3) -> void:
+	_play_audio(&"bow_fire", point, -9.0)
+
+func _flight_audio_group(charged: bool) -> StringName:
+	return &"bow_charged_flight" if charged else &"bow_flight"
 
 func play_charge(point: Vector3) -> void:
 	_play_audio(&"bow_draw", point, -15.0)

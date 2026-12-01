@@ -420,6 +420,7 @@ class ZombieCueBatch:
 		groups.clear()
 
 var enabled := false
+var playback_generation := 0
 var sword_equipped := false
 var curved_equipped := false
 var gauntlets_equipped := false
@@ -900,6 +901,7 @@ func clear_weapon_cues() -> void:
 			_voice_groups[slot] = &""
 
 func reset() -> void:
+	playback_generation += 1
 	_flight_targets.clear()
 	set_physics_process(false)
 	_attack_contacts.clear()

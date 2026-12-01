@@ -94,6 +94,7 @@ var _flight_cover_material: ShaderMaterial
 var _flight_nose_reach := 0.0
 var _embedded: MultiMesh
 var _embedded_arrows: Array[Dictionary] = []
+var _combat_audio: Node
 
 static func icon() -> Texture2D:
 	return Source.icon(DIRECTORY, "T_UI_RapidCrossbow_Unique_Icon",
@@ -248,6 +249,21 @@ static func make_trail_pipeline_sample() -> MeshInstance3D:
 func fire(origin: Vector3, direction: Vector3, serial: int, clearance_start: Vector3, launch_sample := -1.0) -> bool:
 	return _fire_projectile(origin, direction, serial, clearance_start, BOLT_SPEED, STRIKE, false, launch_sample)
 
+func setup_launch_audio(audio: Node) -> void:
+	_combat_audio = audio
+	bolt_ended.connect(audio.stop_projectile_flight)
+
+func _launch_audio_generation() -> int:
+	if is_instance_valid(_combat_audio) and _combat_audio.enabled:
+		return _combat_audio.playback_generation
+	return -1
+
+func _play_release_audio(point: Vector3) -> void:
+	_combat_audio.crossbow_fired(point)
+
+func _flight_audio_group(_charged: bool) -> StringName:
+	return &"crossbow_flight"
+
 func has_clear_aim_path(point: Vector3, muzzle: Vector3) -> bool:
 	var hit := _sweep_bolt(get_world_3d().direct_space_state, muzzle, point, BOLT_MASK)
 	# A living target can intercept the bolt before a wall behind it.
@@ -262,6 +278,13 @@ func _fire_projectile(origin: Vector3, direction: Vector3, serial: int, clearanc
 	_recharge_remaining = RECHARGE_DELAY + _ammo_recharge_period()
 	ammo_changed.emit(ammo)
 	shot_fired.emit(origin)
+	var timed := launch_sample >= 0.0
+	var generation := _launch_audio_generation()
+	var launch := {"origin": origin, "sample_time": launch_sample, "audio_generation": generation}
+	if timed:
+		_pending_launches.append(launch)
+	elif generation >= 0:
+		_play_release_audio(origin)
 	var space := get_world_3d().direct_space_state
 	var obstruction := _sweep_bolt(space, clearance_start, origin, BOLT_MASK)
 	if not obstruction.is_empty():
@@ -280,7 +303,7 @@ func _fire_projectile(origin: Vector3, direction: Vector3, serial: int, clearanc
 		if terrain:
 			var to_surface: Vector3 = obstruction.position - clearance_start
 			shaft_room = maxf(0.0, to_surface.dot(prop_direction) - EMBEDDED_MUZZLE_BODY_CLEARANCE)
-		if launch_sample >= 0.0:
+		if timed:
 			var impact := _queue_impact(obstruction, impact_direction, charged, terrain, 0.0, 0.0)
 			impact.serial = serial
 			impact.release_time = launch_sample
@@ -298,7 +321,6 @@ func _fire_projectile(origin: Vector3, direction: Vector3, serial: int, clearanc
 	var bolt := MeshInstance3D.new()
 	bolt.mesh = bolt_mesh
 	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var timed := launch_sample >= 0.0
 	if timed:
 		# The Lab root opts out of scene interpolation. The flying mesh
 		# remains in the interpolation pass while the camera cannot see it.
@@ -318,22 +340,39 @@ func _fire_projectile(origin: Vector3, direction: Vector3, serial: int, clearanc
 	_bolts.append({"node": bolt, "direction": direction, "speed": speed, "life": BOLT_LIFETIME,
 		"serial": serial, "trail": trail, "strike": strike})
 	if timed:
-		_pending_launches.append({"node": bolt, "trail": trail, "sample_time": launch_sample})
+		launch.merge({"node": bolt, "trail": trail, "charged": charged})
 	set_physics_process(true)
 	bolt_launched.emit(bolt, charged)
+	if not timed and generation >= 0 and generation == _launch_audio_generation():
+		_combat_audio.start_projectile_flight(bolt, _flight_audio_group(charged))
 	return true
 
 func present_projectiles(display_time: float) -> void:
-	for index in range(_pending_launches.size() - 1, -1, -1):
+	var new_flights: Array[Dictionary] = []
+	var index := 0
+	while index < _pending_launches.size():
 		var launch := _pending_launches[index]
 		if display_time + 0.000001 < launch.sample_time:
+			index += 1
 			continue
-		if is_instance_valid(launch.node) and not launch.node.is_queued_for_deletion():
-			launch.node.layers = 1
-		launch.trail.launch_pending = false
+		var audio_ready: bool = launch.audio_generation >= 0 and launch.audio_generation == _launch_audio_generation()
+		if audio_ready:
+			_play_release_audio(launch.origin)
+		if launch.has("node"):
+			if is_instance_valid(launch.node) and not launch.node.is_queued_for_deletion():
+				launch.node.layers = 1
+				if audio_ready:
+					new_flights.append(launch)
+			launch.trail.launch_pending = false
 		_pending_launches.remove_at(index)
 	var shown_tick := float(Engine.get_physics_frames()) - 1.0 + Engine.get_physics_interpolation_fraction()
 	_present_impacts(display_time, shown_tick)
+	# A shot can reach its target before any flight frame has been drawn.
+	# Keep its release and impact cues without starting a one-frame flyby.
+	for launch in new_flights:
+		if is_instance_valid(launch.node) and not launch.node.is_queued_for_deletion() \
+				and launch.audio_generation == _launch_audio_generation():
+			_combat_audio.start_projectile_flight(launch.node, _flight_audio_group(launch.charged))
 	if impact_sparks != null:
 		impact_sparks.present(shown_tick)
 	if not _embedded_arrows.is_empty() and _embedded_arrows.any(func(arrow: Dictionary): return arrow.start_tick >= 0.0):
