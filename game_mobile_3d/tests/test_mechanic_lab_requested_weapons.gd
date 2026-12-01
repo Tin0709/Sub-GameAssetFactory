@@ -305,6 +305,34 @@ func check_crossbow_empty_magazine(lab: Node3D) -> void:
 	await ticks(ceili(recharge * rate))
 	check(released.size() == CrossPollinator.AMMO_MAX + 1 and accepted.size() == released.size()
 		and weapon.ammo > 0, "Releasing an empty trigger leaves no shot queued for the next bolt")
+	for use_mouse: bool in [false, true]:
+		released.clear()
+		accepted.clear()
+		weapon.ammo = 0
+		weapon._recharge_remaining = 0.15
+		weapon.set_physics_process(true)
+		var trigger: InputEvent
+		if use_mouse:
+			var mouse := InputEventMouseButton.new()
+			mouse.button_index = MOUSE_BUTTON_LEFT
+			mouse.position = root.get_visible_rect().get_center()
+			trigger = mouse
+		else:
+			var key := InputEventKey.new()
+			key.physical_keycode = KEY_E
+			trigger = key
+		trigger.pressed = true
+		root.push_input(trigger, true)
+		await ticks(2)
+		check((actor._left if use_mouse else actor._e) and not actor.combo.active(),
+			"The empty crossbow receives the trigger before explicit input cancellation")
+		actor.release_inputs()
+		await ticks(ceili(0.50 * rate))
+		check(released.is_empty() and accepted.is_empty() and weapon.ammo == 1,
+			"Explicit cancellation drops the held %s trigger before the next bolt returns" % ("LMB" if use_mouse else "E"))
+		trigger.pressed = false
+		root.push_input(trigger, true)
+		await ticks(ceili(0.30 * rate))
 	actor.attack_accepted.disconnect(record_attack)
 	weapon.shot_fired.disconnect(record_shot)
 
