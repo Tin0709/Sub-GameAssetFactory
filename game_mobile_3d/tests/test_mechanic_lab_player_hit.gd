@@ -472,6 +472,17 @@ func check_simultaneous_damage(lab, numbers: Node) -> void:
 	await wait_for_damage_display()
 	check(numbers.get_child_count() == 2 and numbers.get_child(1).get_meta("amount") == 6,
 		"A separate physics tick produces its own floating number")
+	if numbers.get_child_count() == 2:
+		var older := numbers.get_child(0) as Node3D
+		var newer := numbers.get_child(1) as Node3D
+		var overlap_frames := 0
+		for frame in 4:
+			var older_bounds := player_damage_billboard_bounds(older, lab.camera)
+			var newer_bounds := player_damage_billboard_bounds(newer, lab.camera)
+			overlap_frames += int(older_bounds.intersects(newer_bounds))
+			await process_frame
+		check(overlap_frames == 0, "A new total leaves room for the previous frame's floating total")
+		print("PLAYER_POPUP_STAGGERED_OVERLAP frames=", overlap_frames)
 	lab.reset_player()
 	await ticks(3)
 	lab.set_process(false)
