@@ -2166,13 +2166,16 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 			if not support.is_empty():
 				_combat_audio.slam_landed(support.position, "")
 		return
+	if _equipped_weapon == Weapon.SWORD:
+		_combat_audio.slam_landed(contact.position, "")
 	var delay_ticks := ceili(debris_delay * Engine.physics_ticks_per_second)
 	if delay_ticks > 0:
 		_slam_audio_point = contact.position
 		_slam_audio_surface = contact.surface
 		_slam_audio_frame = Engine.get_physics_frames() + delay_ticks
 	else:
-		_combat_audio.slam_landed(contact.position, contact.surface)
+		_pending_ground_surface_audio.append({"tick": Engine.get_physics_frames(),
+			"point": contact.position, "surface": contact.surface})
 
 func _show_gauntlet_ground_impact(touchdown: Vector3, facing: Vector3, surface: String, normal := Vector3.UP,
 		receiver: StaticBody3D = null) -> void:
@@ -2849,7 +2852,7 @@ func _show_tool_ground_cues() -> void:
 	_pending_tool_ground_cues.clear()
 
 func _present_ground_surface_audio() -> void:
-	# Use the same presentation tick as the fragments spawned by the notify.
+	# Use the same presentation tick as the dust and fragments.
 	var tick := MovementDust.contact_render_tick()
 	while not _pending_ground_surface_audio.is_empty() and _pending_ground_surface_audio.front().tick <= tick:
 		var cue: Dictionary = _pending_ground_surface_audio.pop_front()
@@ -3153,7 +3156,8 @@ func _physics_process(_delta: float) -> void:
 			player.reference_audio.trigger_attack_at_notify("AirAttack", _slam_swing_serial)
 	if _slam_audio_frame >= 0 and frame >= _slam_audio_frame:
 		_cancel_slam_audio()
-		_combat_audio.slam_landed(_slam_audio_point, _slam_audio_surface)
+		_pending_ground_surface_audio.append({"tick": frame,
+			"point": _slam_audio_point, "surface": _slam_audio_surface})
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.physical_keycode == KEY_F1 and event.pressed and not event.echo:
