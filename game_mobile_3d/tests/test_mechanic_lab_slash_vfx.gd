@@ -1039,9 +1039,10 @@ func check_historical_ribbon_cover(lab, selector: OptionButton) -> void:
 	var ribbon := player.effects.ribbon as MeshInstance3D
 	var material := ribbon.material_override as ShaderMaterial
 	var warmup: MeshInstance3D = player.effects.make_ribbon_pipeline_sample()
-	var format: int = warmup.mesh.surface_get_format(0)
-	check(format & Mesh.ARRAY_FORMAT_TEX_UV2 != 0, "The Lab prewarms the ribbon with its sampled cover origin attribute")
+	var warmup_origins: Variant = warmup.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
 	warmup.free()
+	check(warmup_origins is PackedVector2Array and warmup_origins.size() == 3,
+		"The Lab prewarms the ribbon with its sampled cover origin attribute")
 	attack(true)
 	for tick in 2:
 		await physics_frame
