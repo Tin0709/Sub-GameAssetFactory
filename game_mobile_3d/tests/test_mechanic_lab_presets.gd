@@ -272,24 +272,26 @@ func check_preset_trials() -> void:
 	var second := await retry_trial(lab, 5)
 	check(not first.is_empty() and first == second, "Two retries of A start with identical transforms and HP")
 	lab = current_scene
+	var sabre: int = lab.Weapon.SABRE
 	var old_slot := ConfigFile.new()
 	old_slot.set_value("preset", "settings", {"launch": 200.0, "crowd_count": 1})
 	old_slot.save(folder.path_join("b.cfg"))
 	var old := await retry_trial(lab, 6)
-	check(not old.is_empty() and old.actors.size() == 1 and old.weapon == lab.Weapon.SABRE and old.launch == 2.0,
+	check(not old.is_empty() and old.actors.size() == 1 and old.weapon == sabre and old.launch == 2.0,
 		"Retry B reads an older preset and uses the default weapon")
 	if is_instance_valid(current_scene):
 		current_scene.free()
 
 func retry_trial(lab: Node3D, index: int) -> Dictionary:
 	var start: Dictionary = {}
+	var lab_id := lab.get_instance_id()
 	select_action(lab, index)
 	var replacement: Node3D
 	for frame in 900:
 		await process_frame
 		if not start.is_empty():
 			break
-		if is_instance_valid(current_scene) and current_scene != lab and replacement == null:
+		if is_instance_valid(current_scene) and current_scene.get_instance_id() != lab_id and replacement == null:
 			replacement = current_scene
 			replacement.connect("preset_trial_ready", func(_slot: String):
 				var group := replacement.get_node("Zombies")
