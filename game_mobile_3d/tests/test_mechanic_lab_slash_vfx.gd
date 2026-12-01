@@ -93,6 +93,7 @@ func run() -> void:
 	await check_wall_ribbons(lab, selector)
 	await check_extended_blade_cover(lab, selector)
 	await check_round_blade_cover(lab, selector)
+	await check_jump_tail_cover(lab, selector)
 	await check_shovel_ribbon_history(lab, selector)
 	await check_ribbon_head_tracking(lab, selector)
 	lab.free()
@@ -943,6 +944,58 @@ func check_round_blade_cover(lab, selector: OptionButton) -> void:
 		and blade_material.get_shader_parameter(&"blade_blocker_cylinders") in [null, 0],
 		"Reset clears cylindrical cover from blade and ribbon")
 	wall.free()
+
+
+func check_jump_tail_cover(lab, selector: OptionButton) -> void:
+	lab.reset_player()
+	selector.select(lab.Weapon.SHOVEL)
+	selector.item_selected.emit(lab.Weapon.SHOVEL)
+	var column := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.10
+	shape.height = 3.0
+	collider.shape = shape
+	column.add_child(collider)
+	column.position = Vector3(0.2, 1.5, 1.14)
+	lab.add_child(column)
+	var player = lab.player
+	var ribbon := player.effects.ribbon as MeshInstance3D
+	var ribbon_material := ribbon.material_override as ShaderMaterial
+	var equipped_override: Material = lab._weapon_mesh.material_override
+	for tick in 26:
+		await physics_frame
+	attack(true)
+	for tick in 2:
+		await physics_frame
+	attack(false)
+	for tick in 28:
+		await physics_frame
+		if player.effects.samples.size() >= 8:
+			break
+	check(ribbon_material.get_shader_parameter(&"blade_blocker_count") == 1,
+		"The Shovel swing sees the test column before the jump")
+	Input.action_press("jump")
+	for tick in 2:
+		await physics_frame
+	Input.action_release("jump")
+	var tail_frames := 0
+	var covered_frames := 0
+	var mask_on_restored_blade := false
+	for frame in 70:
+		await process_frame
+		if player.is_on_floor() or player.combo.active() or ribbon.mesh.get_surface_count() == 0:
+			continue
+		tail_frames += 1
+		covered_frames += int(ribbon_material.get_shader_parameter(&"blade_blocker_count") == 1
+			and ribbon_material.get_shader_parameter(&"blade_blocker_cylinders") == 1)
+		mask_on_restored_blade = mask_on_restored_blade or lab._weapon_mesh.material_override != equipped_override
+	check(tail_frames > 0 and covered_frames == tail_frames,
+		"The Shovel ribbon retains cylindrical cover while its interrupted sweep fades")
+	check(not mask_on_restored_blade, "Jump cancellation restores the held Shovel material immediately")
+	check(ribbon.mesh.get_surface_count() == 0 and ribbon_material.get_shader_parameter(&"blade_blocker_count") == 0,
+		"Expired ribbon samples release the tail's cover")
+	column.free()
 
 
 func check_cluttered_blade_cover() -> void:
