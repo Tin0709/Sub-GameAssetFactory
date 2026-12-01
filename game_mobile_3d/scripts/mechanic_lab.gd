@@ -647,6 +647,8 @@ func _select_skin(index: int) -> void:
 			$HUD/SpawnStatus.text = "Thiếu bản xuất Kai hợp lệ trong MD2 Research."
 			return
 		_kai_skin = candidate
+		if RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
+			_pending_melee_pipeline_samples.append(_make_player_hit_pipeline_sample.bind(candidate.meshes))
 		var flash_weight := 0.0
 		if not _player_overlays.is_empty():
 			var flashing: MeshInstance3D = _player_flash_meshes[0]
@@ -2366,6 +2368,7 @@ func _queue_melee_pipeline_samples() -> void:
 	if RenderingServer.get_current_rendering_method() != &"mobile" or DisplayServer.get_name() == "headless":
 		return
 	_pending_melee_pipeline_samples.append(_make_ground_slam_pipeline_sample)
+	_pending_melee_pipeline_samples.append(_make_player_hit_pipeline_sample.bind(_player_flash_meshes.duplicate()))
 	if _movement_dust != null:
 		_pending_melee_pipeline_samples.append(_movement_dust.make_ground_sprite_pipeline_sample)
 	if _zombie_step_dust != null:
@@ -2403,6 +2406,26 @@ func _prepare_next_melee_pipeline() -> void:
 	$CombatEffects.add_child(sample)
 	sample.global_position = player.global_position + offset
 	RenderingServer.frame_post_draw.connect(sample.queue_free, CONNECT_ONE_SHOT)
+
+func _make_player_hit_pipeline_sample(meshes: Array[MeshInstance3D]) -> Node3D:
+	var sample := Node3D.new()
+	sample.name = "PlayerHitPipelineSample"
+	for mesh in meshes:
+		if not is_instance_valid(mesh) or mesh.mesh == null:
+			continue
+		var skeleton := mesh.get_node_or_null(mesh.skeleton) as Skeleton3D
+		if skeleton == null:
+			continue
+		var surface := MeshInstance3D.new()
+		surface.mesh = mesh.mesh
+		surface.skin = mesh.skin
+		surface.skeleton = skeleton.get_path()
+		surface.layers = mesh.layers
+		surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# The flash shader defaults to zero alpha on this instance.
+		surface.material_override = _player_flash_material
+		sample.add_child(surface)
+	return sample
 
 func _make_contact_light_pipeline_sample() -> OmniLight3D:
 	if _light_pending or _impact_light.visible or not _contact_light_cues.is_empty():
