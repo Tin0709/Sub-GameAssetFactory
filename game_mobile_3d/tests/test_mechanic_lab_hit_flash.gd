@@ -250,6 +250,7 @@ func run() -> void:
 	await check_hit(true)
 	await check_melee_feedback_order()
 	await check_crowd_sparks()
+	await check_spark_wall_reach()
 	await check_blade_contact_spark_origin()
 	await check_gauntlet_contact_spark_origins()
 	await check_flash_during_render_hitch()
@@ -1133,6 +1134,40 @@ func check_crowd_spark_retention(sparks: ContactSparks, origin: Vector3) -> void
 			return spark.age < spark.lifetime and spark.contact_point.is_equal_approx(later) and is_equal_approx(spark.peak_opacity, 1.0))
 		check(new_direct.size() == 6 and sparks._streaks.visible_instance_count == 18,
 			"The next direct contact can still use six slots at full capacity")
+
+func check_spark_wall_reach() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(18)
+	var wall := StaticBody3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(4.2, 3.0, 0.045)
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	wall.add_child(collision)
+	lab.add_child(wall)
+	wall.position = Vector3(0.0, 1.5, 5.238)
+	await ticks(3)
+	var sparks: ContactSparks = lab._contact_sparks
+	lab._show_contact_fx(Vector3(0.0, 0.8, 1.5), Vector3.BACK, "Attack1", 301)
+	check(sparks._wall_box_count == 0, "The ordinary nearby contact uses its original search bounds")
+	lab._show_contact_fx(Vector3(0.0, 0.8, 4.73), Vector3.BACK, "NativeCurvedAttack3", 302)
+	check(sparks._wall_box_count == 1, "A distant contact can extend the same physics tick's wall search")
+	lab.player.global_position.z = -0.8
+	lab._spark_wall_frame = -1
+	lab._sample_spark_walls()
+	check(sparks._wall_box_count == 1, "Moving the player leaves walls in range of sparks awaiting presentation")
+	sparks._process(0.0)
+	lab._spark_wall_frame = -1
+	lab._sample_spark_walls()
+	check(sparks._streaks.visible_instance_count > 0 and sparks._wall_box_count == 1,
+		"Moving the player leaves walls in range of visible sparks")
+	sparks._process(1.0)
+	lab._spark_wall_frame = -1
+	lab._sample_spark_walls()
+	check(sparks._wall_box_count == 0, "Expired sparks release their search area")
+	lab.free()
 
 func check_blade_contact_spark_origin() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
