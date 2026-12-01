@@ -506,10 +506,14 @@ func check_simultaneous_damage(lab, numbers: Node) -> void:
 	check(lab.player.is_dead and lab.player_health == 0 and numbers.get_child_count() == 1
 		and numbers.get_child(0).get_meta("amount") == 9, "The lethal total includes only the HP actually lost")
 	lab.reset_player()
+	lab.set_process(false)
+	group.player_hit.emit(6)
+	await physics_frame
 	group.player_hit.emit(6)
 	lab.reset_player()
+	lab.set_process(true)
 	await wait_for_damage_display()
-	check(lab.player_health == 100 and numbers.get_child_count() == 0, "Reset discards a pending damage total")
+	check(lab.player_health == 100 and numbers.get_child_count() == 0, "Reset discards totals queued across physics ticks")
 
 func wait_for_damage_display() -> void:
 	await process_frame
