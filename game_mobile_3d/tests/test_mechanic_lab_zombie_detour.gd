@@ -157,6 +157,10 @@ func check_sight_with_arena_fixtures() -> void:
 		failures.append("Could not set up the corner sight fixture")
 		lab.free()
 		return
+	if not group.has_method("can_skip_lab_sight_ray"):
+		failures.append("The corner arena cannot skip clear rays")
+		lab.free()
+		return
 	await physics_frame
 	var start := Vector3(0.0, 1.0, -3.0)
 	var finish := Vector3(0.0, 1.0, -1.0)
@@ -175,7 +179,7 @@ func check_sight_with_arena_fixtures() -> void:
 	# The server can have a newer pose than the scene node during this tick.
 	PhysicsServer3D.body_set_state(rear.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, moved)
 	var query := PhysicsRayQueryParameters3D.create(start, finish, ZOMBIE.LEVEL_COLLISION_MASK)
-	var blocked := not lab.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+	var blocked: bool = not lab.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 	if not blocked or group.can_skip_lab_sight_ray(start, finish):
 		failures.append("The corner shortcut must use the active physics transform")
 	PhysicsServer3D.body_set_state(rear.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, original)
