@@ -1987,13 +1987,13 @@ func push_melee_attack(pressed: bool) -> void:
 	event.pressed = pressed
 	root.push_input(event, true)
 
-func record_montage_landing(_serial: int, sample_time: float, actor: CharacterBody3D, cue: Dictionary) -> void:
+func record_montage_notify(_serial: int, sample_time: float, actor: CharacterBody3D, cue: Dictionary) -> void:
 	cue.clip = actor.combo.time
 	cue.rate = actor.combo.playback_rate()
 	cue.clock = actor.effects.clock
 	cue.sample = sample_time
 
-func montage_landing_is_presented(actor: CharacterBody3D, cue: Dictionary, notify_time: float) -> bool:
+func montage_notify_is_presented(actor: CharacterBody3D, cue: Dictionary, notify_time: float) -> bool:
 	if cue.is_empty():
 		return false
 	const TOLERANCE := 0.000002
@@ -2028,6 +2028,20 @@ func check_tool_montage_audio() -> void:
 		menu.item_selected.emit(slot)
 		audio.reset()
 		check(lab._equipped_weapon == slot, "%s is equipped for the montage audio test" % name)
+		var swing_cues := {}
+		var record_swing := func(index: int, airborne: bool, sample_time: float) -> void:
+			if not airborne and not swing_cues.has(index):
+				var cue := {}
+				record_montage_notify(index, sample_time, player, cue)
+				swing_cues[index] = cue
+		var record_zero_swing := func(index: int, clip: String, _serial: int, at: float) -> void:
+			if clip != "AirAttack" and times[index] == 0.0 and not swing_cues.has(index):
+				var step := 1.0 / Engine.physics_ticks_per_second
+				var age := clampf(player.simulation_clock - at, 0.0, step)
+				var sample: float = player.effects.clock + step - age
+				swing_cues[index] = {"clip": 0.0, "rate": player.combo.playback_rate(), "clock": sample, "sample": sample}
+		player.tool_swing_audio_cue.connect(record_swing)
+		player.attack_accepted_timed.connect(record_zero_swing)
 		push_melee_attack(true)
 		var played := {}
 		for i in Engine.physics_ticks_per_second * 6:
@@ -2036,16 +2050,16 @@ func check_tool_montage_audio() -> void:
 				var group := StringName("tool_%s_%d" % [name, swing])
 				if played.has(group) or not audio._voice_groups.has(group):
 					continue
-				var source_time: float = player.combo.time
-				var step: float = player.combo.playback_rate() / Engine.physics_ticks_per_second
 				var wanted: float = times[swing]
-				var tolerance := 0.000002
-				check(player.combo.index == swing and source_time >= wanted - tolerance and source_time <= wanted + step + tolerance,
-					"%s swing %d audio at %.6f within one tick of notify %.6f" % [name, swing + 1, source_time, wanted])
-				played[group] = source_time
+				var cue: Dictionary = swing_cues.get(swing, {})
+				check(montage_notify_is_presented(player, cue, wanted),
+					"%s swing %d follows the presented montage notify %.6f" % [name, swing + 1, wanted])
+				played[group] = cue.get("clip", -1.0)
 			if played.size() == times.size():
 				break
 		push_melee_attack(false)
+		player.tool_swing_audio_cue.disconnect(record_swing)
+		player.attack_accepted_timed.disconnect(record_zero_swing)
 		check(played.size() == times.size(), "%s plays the three grounded swing groups" % name)
 
 		lab.reset_player()
@@ -2055,8 +2069,8 @@ func check_tool_montage_audio() -> void:
 		var surface_choice: int = audio._next_choice.get(surface_group, 0)
 		var landing := {}
 		var accent := {}
-		var record_landing := record_montage_landing.bind(player, landing)
-		var record_accent := record_montage_landing.bind(player, accent)
+		var record_landing := record_montage_notify.bind(player, landing)
+		var record_accent := record_montage_notify.bind(player, accent)
 		player.tool_landing_audio_cue.connect(record_landing, CONNECT_ONE_SHOT)
 		player.tool_landing_accent_cue.connect(record_accent, CONNECT_ONE_SHOT)
 		var debris_contact := {}
@@ -2085,13 +2099,13 @@ func check_tool_montage_audio() -> void:
 			await physics_frame
 			if not heard_landing and audio._voice_groups.has(landing_group):
 				var wanted: float = row[3]
-				check(montage_landing_is_presented(player, landing, wanted),
+				check(montage_notify_is_presented(player, landing, wanted),
 					"%s landing audio follows the presented montage notify %.6f" % [name, wanted])
 				heard_landing = true
 				played[landing_group] = landing.get("clip", -1.0)
 			if expects_accent and not heard_accent and audio._voice_groups.has(accent_group):
 				var voice: AudioStreamPlayer3D = audio._voices[audio._voice_groups.find(accent_group)]
-				check(montage_landing_is_presented(player, accent, 0.466195),
+				check(montage_notify_is_presented(player, accent, 0.466195),
 					"The Shovel dirt layer follows its own presented montage cue")
 				check(absf(voice.stream.get_length() - 0.069667) < 0.001,
 					"The Shovel dirt layer uses the pinned 70 ms source")
@@ -2157,6 +2171,13 @@ func check_tool_flight_audio(lab, menu: OptionButton, audio: Node3D) -> void:
 		menu.item_selected.emit(fixture[0])
 		audio.reset()
 		var label := "%s from %.0f m" % [fixture[1], fixture[2]]
+		var cues: Array[Dictionary] = []
+		var record_flight := func(index: int, airborne: bool, sample_time: float) -> void:
+			if airborne and not actor.combo.air_landing_started:
+				var cue := {}
+				record_montage_notify(index, sample_time, actor, cue)
+				cues.append(cue)
+		actor.tool_swing_audio_cue.connect(record_flight)
 		check(actor.drop_for_lab(fixture[2]), "%s starts a real drop" % label)
 		await physics_frame
 		await physics_frame
@@ -2173,17 +2194,16 @@ func check_tool_flight_audio(lab, menu: OptionButton, audio: Node3D) -> void:
 				var frame: int = audio._started_frames[slot]
 				if frames.has(frame):
 					continue
-				var clip_time: float = actor.combo.time
-				frames[frame] = clip_time
-				var cue: float = fixture[3]
-				var step: float = actor.combo.playback_rate() / Engine.physics_ticks_per_second
-				check(not actor.combo.air_landing_started and clip_time >= cue - 0.000002
-					and clip_time <= cue + step + 0.000002, "%s whoosh uses the airborne cue" % label)
+				var cue: Dictionary = cues[frames.size()] if frames.size() < cues.size() else {}
+				frames[frame] = cue.get("clip", -1.0)
+				check(montage_notify_is_presented(actor, cue, fixture[3]),
+					"%s whoosh follows the presented airborne cue" % label)
 			if actor.combo.air_landing_started:
 				landed = true
 				break
 			await physics_frame
-		check(landed and frames.size() == fixture[4], "%s plays the expected airborne cues" % label)
+		actor.tool_swing_audio_cue.disconnect(record_flight)
+		check(landed and frames.size() == fixture[4] and cues.size() == fixture[4], "%s plays the expected airborne cues" % label)
 		print("TOOL_FLIGHT_AUDIO ", label, " times=", frames.values())
 
 
@@ -2201,7 +2221,7 @@ func check_cleaver_body_landing_audio(lab, menu: OptionButton) -> void:
 		check(lab._equipped_weapon == lab.Weapon.CLEAVER, "The Meat Cleaver is equipped for the body landing test")
 		var baseline: int = movement.event_count.landing
 		var cue := {}
-		var record_cue := record_montage_landing.bind(actor, cue)
+		var record_cue := record_montage_notify.bind(actor, cue)
 		actor.tool_landing_accent_cue.connect(record_cue, CONNECT_ONE_SHOT)
 		check(actor.drop_for_lab(5.0), "The Cleaver test starts a drop on %s" % fixture[1])
 		await physics_frame
@@ -2220,7 +2240,7 @@ func check_cleaver_body_landing_audio(lab, menu: OptionButton) -> void:
 					lab._select_floor_surface(fixture[2])
 			if movement.event_count.landing > baseline and is_inf(played_at):
 				played_at = cue.get("clip", -1.0)
-				presented = montage_landing_is_presented(actor, cue, CUE_TIME)
+				presented = montage_notify_is_presented(actor, cue, CUE_TIME)
 				var event: Dictionary = movement.events.back()
 				var at := Vector3(event.at[0], event.at[1], event.at[2])
 				check(event.key == "land_" + fixture[1] and at.is_equal_approx(touchdown.get("position", Vector3.INF)),
@@ -2245,7 +2265,7 @@ func check_shovel_recovery_surface_audio(lab, menu: OptionButton) -> void:
 		menu.item_selected.emit(lab.Weapon.SHOVEL)
 		var baseline: int = movement.event_count.landing
 		var cue := {}
-		var record_cue := record_montage_landing.bind(actor, cue)
+		var record_cue := record_montage_notify.bind(actor, cue)
 		actor.tool_recovery_landing_cue.connect(record_cue, CONNECT_ONE_SHOT)
 		check(actor.drop_for_lab(7.0), "The Shovel recovery test starts on %s" % fixture[1])
 		await physics_frame
@@ -2263,7 +2283,7 @@ func check_shovel_recovery_surface_audio(lab, menu: OptionButton) -> void:
 					sampled_soles.append(sole.height)
 			if movement.event_count.landing > baseline and is_inf(shown):
 				shown = cue.get("clip", -1.0)
-				presented = montage_landing_is_presented(actor, cue, 1.071450)
+				presented = montage_notify_is_presented(actor, cue, 1.071450)
 				var event: Dictionary = movement.events.back()
 				check(event.key == "land_" + fixture[1] and absf(float(event.at[1])) < 0.03,
 					"The Shovel recovery cue uses the supported %s bank" % fixture[1])
