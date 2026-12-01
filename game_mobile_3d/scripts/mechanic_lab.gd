@@ -274,6 +274,7 @@ var _tool_slam_time := -1.0
 var _tool_slam_pending := false
 var _tool_slam_receiver_id := 0
 var _pending_melee_pipeline_samples: Array[Callable] = []
+var _pending_crowd_feedback_samples: Array[Callable] = []
 var _tool_slam_duration := GROUND_SLAM_DURATION
 var _tool_slam_duration_scale := 1.0
 var _tool_slam_opacity := 1.0
@@ -648,7 +649,7 @@ func _select_skin(index: int) -> void:
 			return
 		_kai_skin = candidate
 		if RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
-			_pending_melee_pipeline_samples.append(_make_player_hit_pipeline_sample.bind(candidate.meshes))
+			_pending_crowd_feedback_samples.append(_make_player_hit_pipeline_sample.bind(candidate.meshes))
 		var flash_weight := 0.0
 		if not _player_overlays.is_empty():
 			var flashing: MeshInstance3D = _player_flash_meshes[0]
@@ -1603,12 +1604,12 @@ func _process(delta: float) -> void:
 		_combat_audio.flush_zombie_idle()
 	if _crowd_spawns_left > 0:
 		_slow_renderer_idle_us = 0
-		# Warm the ranged shaders between early batches, after the first spawn
-		# and while physics is still cheap. Never add a batch to a shader frame.
-		var can_prepare_shader := _crowd_spawn_total >= CROWD_PREWARM_PAUSE_COUNT \
+		# Prepare renderer resources between batches after the first actors appear.
+		# Use a separate frame while the active crowd is still small.
+		var can_prepare_renderer := _crowd_spawn_total >= CROWD_PREWARM_PAUSE_COUNT \
 			and _crowd_spawns_left < _crowd_spawn_total \
 			and $Zombies.get_child_count() < CROWD_PREWARM_PAUSE_COUNT
-		if not can_prepare_shader or not _prepare_combat_resource(true):
+		if not can_prepare_renderer or not _prepare_combat_resource(true):
 			_spawn_crowd_frame()
 	elif _combat_audio != null:
 		_combat_audio.prepare_queued_samples()
@@ -1709,9 +1710,10 @@ func _process(delta: float) -> void:
 			_shake_duration = 0.0
 	_present_contact_light(delta)
 
-func _prepare_combat_resource(shader_only := false) -> bool:
+func _prepare_combat_resource(early_crowd := false) -> bool:
 	var has_shader := _next_projectile_shader < PROJECTILE_SHADERS.size()
-	if not has_shader and (shader_only or (_pending_crossbow_clips.is_empty()
+	var has_feedback_sample := not _pending_crowd_feedback_samples.is_empty()
+	if not has_shader and not has_feedback_sample and (early_crowd or (_pending_crossbow_clips.is_empty()
 		and _pending_melee_pipeline_samples.is_empty() and _pending_crossbow_mesh_loads.is_empty()
 		and _pending_crossbow_action.is_empty())):
 		return false
@@ -1728,7 +1730,8 @@ func _prepare_combat_resource(shader_only := false) -> bool:
 	if slow_frame:
 		# A slow device still needs to submit these renderer samples before
 		# its first fight. Keep model and animation imports on fast frames.
-		if shader_only or (not has_shader and _pending_melee_pipeline_samples.is_empty()) \
+		if early_crowd or (not has_shader and not has_feedback_sample
+				and _pending_melee_pipeline_samples.is_empty()) \
 				or player.is_dead or $Zombies.get_child_count() > 0:
 			_slow_renderer_idle_us = 0
 			return false
@@ -1748,10 +1751,12 @@ func _prepare_combat_resource(shader_only := false) -> bool:
 		# The preloaded resources submit their code on first RID access.
 		PROJECTILE_SHADERS[_next_projectile_shader].get_rid()
 		_next_projectile_shader += 1
-	elif not slow_frame and not _pending_crossbow_clips.is_empty():
+	elif not early_crowd and not slow_frame and not _pending_crossbow_clips.is_empty():
 		player.prepare_crossbow_clip(_pending_crossbow_clips.pop_front())
+	elif has_feedback_sample:
+		_prepare_pipeline_sample(_pending_crowd_feedback_samples.pop_front())
 	elif not _pending_melee_pipeline_samples.is_empty():
-		_prepare_next_melee_pipeline()
+		_prepare_pipeline_sample(_pending_melee_pipeline_samples.pop_front())
 	elif not _pending_crossbow_mesh_loads.is_empty():
 		var mesh_name: StringName = _pending_crossbow_mesh_loads.keys().front()
 		var import_mesh := _pending_crossbow_mesh_loads[mesh_name]
@@ -2368,11 +2373,11 @@ func _queue_melee_pipeline_samples() -> void:
 	if RenderingServer.get_current_rendering_method() != &"mobile" or DisplayServer.get_name() == "headless":
 		return
 	_pending_melee_pipeline_samples.append(_make_ground_slam_pipeline_sample)
-	_pending_melee_pipeline_samples.append(_make_player_hit_pipeline_sample.bind(_player_flash_meshes.duplicate()))
+	_pending_crowd_feedback_samples.append(_make_player_hit_pipeline_sample.bind(_player_flash_meshes.duplicate()))
 	if _movement_dust != null:
 		_pending_melee_pipeline_samples.append(_movement_dust.make_ground_sprite_pipeline_sample)
 	if _zombie_step_dust != null:
-		_pending_melee_pipeline_samples.append(_zombie_step_dust.make_pipeline_sample)
+		_pending_crowd_feedback_samples.append(_zombie_step_dust.make_pipeline_sample)
 	_pending_melee_pipeline_samples.append(player.effects.make_ribbon_pipeline_sample)
 	_pending_melee_pipeline_samples.append(_make_contact_light_pipeline_sample)
 	if _contact_sparks != null:
@@ -2388,8 +2393,7 @@ func _queue_melee_pipeline_samples() -> void:
 	_pending_melee_pipeline_samples.append(CrossPollinator.ImpactSparks.make_pipeline_sample)
 	_pending_melee_pipeline_samples.append(CrossPollinator.make_trail_pipeline_sample)
 
-func _prepare_next_melee_pipeline() -> void:
-	var make_sample: Callable = _pending_melee_pipeline_samples.pop_front()
+func _prepare_pipeline_sample(make_sample: Callable) -> void:
 	var sample := make_sample.call() as Node3D
 	if sample == null:
 		return
@@ -2401,7 +2405,7 @@ func _prepare_next_melee_pipeline() -> void:
 	elif sample is OmniLight3D:
 		var forward: Vector3 = player.visual.global_basis.z.slide(Vector3.UP).normalized()
 		offset = Vector3.UP * 0.60 + forward * 1.50
-	# Draw the sample for one idle frame without touching the live effect.
+	# Draw the sample for one frame without touching the live effect.
 	sample.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	$CombatEffects.add_child(sample)
 	sample.global_position = player.global_position + offset

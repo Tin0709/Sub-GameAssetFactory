@@ -181,39 +181,54 @@ func check_shader_slots_during_crowd_spawn(lab: Node3D) -> void:
 	var group := lab.get_node("Zombies")
 	var actor: CharacterBody3D = lab.get("player")
 	var picker := lab.get_node("HUD/CrowdSpawnCount") as OptionButton
+	var feedback_samples := [0]
+	var prepare_feedback := func() -> Node3D:
+		feedback_samples[0] += 1
+		return null
+	lab._pending_crowd_feedback_samples.assign([prepare_feedback, prepare_feedback])
+	var pending_melee_samples: int = lab._pending_melee_pipeline_samples.size()
 	picker.select(picker.get_item_index(50))
 	lab.get_node("HUD/SpawnCrowd").pressed.emit()
 	lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
 	lab._process(0.0)
-	check(group.get_child_count() > 0 and lab.get("_next_projectile_shader") == 0,
+	check(group.get_child_count() > 0 and lab.get("_next_projectile_shader") == 0 and feedback_samples[0] == 0,
 		"The first slot creates zombies immediately")
 
 	actor.set("combat_requested", true)
 	lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
 	lab._process(0.0)
 	actor.set("combat_requested", false)
-	check(lab.get("_next_projectile_shader") == 0,
-		"A queued crowd still yields shader work to combat input")
+	check(lab.get("_next_projectile_shader") == 0 and feedback_samples[0] == 0,
+		"A queued crowd still yields renderer work to combat input")
 
 	var shader_slots := 0
+	var feedback_slots := 0
 	for frame in 40:
 		if lab.get("_crowd_spawns_left") == 0:
 			break
 		var previous_shader: int = lab.get("_next_projectile_shader")
 		var previous_count := group.get_child_count()
+		var previous_feedback: int = feedback_samples[0]
 		lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
 		lab._process(0.0)
 		if lab.get("_next_projectile_shader") != previous_shader:
 			shader_slots += 1
 			check(lab.get("_next_projectile_shader") == previous_shader + 1
-				and group.get_child_count() == previous_count,
+				and feedback_samples[0] == previous_feedback and group.get_child_count() == previous_count,
 				"A shader slot compiles one shader and skips the spawn batch")
+		if feedback_samples[0] != previous_feedback:
+			feedback_slots += 1
+			check(feedback_samples[0] == previous_feedback + 1
+				and previous_shader == 4 and group.get_child_count() == previous_count,
+				"A feedback slot draws one sample after the ranged shaders and skips the spawn batch")
 		await process_frame
 
 	check(shader_slots == 4 and group.get_child_count() == 50,
 		"All four projectile shaders are ready before the crowd finishes spawning")
+	check(feedback_slots == 2, "Both crowd feedback samples prepare between spawn batches")
 	var clips: Dictionary = actor.get("_prepared_crossbow_clips")
-	check(clips.is_empty(), "Spawn slots are reserved for shader preparation")
+	check(clips.is_empty() and lab._pending_melee_pipeline_samples.size() == pending_melee_samples,
+		"Early crowd slots keep the generic melee samples and Crossbow clips queued")
 	for frame in 6:
 		lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
 		lab._process(0.0)
@@ -223,7 +238,8 @@ func check_crossbow_mesh_preparation(lab: Node3D) -> void:
 	lab.set_process(false)
 	await ticks(12)
 	var actor: CharacterBody3D = lab.get("player")
-	var earlier_steps: int = 4 + lab._pending_crossbow_clips.size() + lab._pending_melee_pipeline_samples.size()
+	var earlier_steps: int = 4 + lab._pending_crossbow_clips.size() \
+		+ lab._pending_crowd_feedback_samples.size() + lab._pending_melee_pipeline_samples.size()
 	for step in earlier_steps:
 		lab._last_combat_preparation_frame_us = Time.get_ticks_usec()
 		lab._prepare_combat_resource()
