@@ -77,6 +77,27 @@ func setup(texture: Texture2D, alpha: PackedFloat32Array, alpha_duration: float,
 	set_process(false)
 	return true
 
+func make_pipeline_sample() -> MultiMeshInstance3D:
+	if multimesh.visible_instance_count != 0:
+		return null
+	var alpha := PackedFloat32Array()
+	alpha.resize(ALPHA_SAMPLES)
+	var material := _material.duplicate() as ShaderMaterial
+	material.set_shader_parameter("alpha_curve", alpha)
+	var batch := MultiMesh.new()
+	batch.transform_format = multimesh.transform_format
+	batch.use_custom_data = multimesh.use_custom_data
+	batch.mesh = multimesh.mesh
+	batch.instance_count = 1
+	batch.set_instance_transform(0, Transform3D.IDENTITY)
+	# Valid lifetime and drag keep the shader math defined even with zero alpha.
+	batch.set_instance_custom_data(0, Color(0.0, 0.0, 1.0, 4.0))
+	var sample := MultiMeshInstance3D.new()
+	sample.name = "ZombieStepDustPipelineSample"
+	sample.multimesh = batch
+	sample.material_override = material
+	return sample
+
 func burst(ground_point: Vector3, surface := "grass") -> void:
 	if _puffs.size() == CAPACITY:
 		var oldest: Puff = _puffs.pop_front()

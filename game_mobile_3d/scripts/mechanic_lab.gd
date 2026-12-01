@@ -2368,6 +2368,8 @@ func _queue_melee_pipeline_samples() -> void:
 	_pending_melee_pipeline_samples.append(_make_ground_slam_pipeline_sample)
 	if _movement_dust != null:
 		_pending_melee_pipeline_samples.append(_movement_dust.make_ground_sprite_pipeline_sample)
+	if _zombie_step_dust != null:
+		_pending_melee_pipeline_samples.append(_zombie_step_dust.make_pipeline_sample)
 	_pending_melee_pipeline_samples.append(player.effects.make_ribbon_pipeline_sample)
 	_pending_melee_pipeline_samples.append(_make_contact_light_pipeline_sample)
 	if _contact_sparks != null:
