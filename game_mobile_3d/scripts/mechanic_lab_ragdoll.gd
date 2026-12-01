@@ -32,6 +32,7 @@ const HANDOFF_TERRAIN_MASK := 1
 const TUNED_LAUNCH_MIN_MULTIPLIER := 2.0
 const DEFAULT_LAUNCH_SPEED_LIMIT := 24.0
 const TUNED_LAUNCH_SPEED_LIMIT := 38.0
+const TUNED_BABY_LAUNCH_SPEED_LIMIT := 32.0
 const TUNED_LAUNCH_CLEARANCE := 1.0
 const TUNED_LAUNCH_LOOKAHEAD := 0.25
 const WALL_HANDOFF_RECOVERY_SECONDS := 0.12
@@ -150,11 +151,12 @@ func _bind_pose_correction() -> void:
 	prepare_pose_correction()
 	_pose_correction_gate.frame = -1
 
-func allow_tuned_launch(multiplier: float, direction: Vector3) -> void:
+func allow_tuned_launch(multiplier: float, direction: Vector3, baby: bool) -> void:
 	if _wall_handoff_frame >= 0:
 		return
 	var progress := clampf(inverse_lerp(TUNED_LAUNCH_MIN_MULTIPLIER, 10.0, multiplier), 0.0, 1.0)
-	var limit := lerpf(DEFAULT_LAUNCH_SPEED_LIMIT, TUNED_LAUNCH_SPEED_LIMIT, progress)
+	var ceiling := TUNED_BABY_LAUNCH_SPEED_LIMIT if baby else TUNED_LAUNCH_SPEED_LIMIT
+	var limit := lerpf(DEFAULT_LAUNCH_SPEED_LIMIT, ceiling, progress)
 	var bounds := AABB()
 	for part in _physical_parts:
 		var shape_bounds := AABB(-part.half_size, part.half_size * 2.0)
