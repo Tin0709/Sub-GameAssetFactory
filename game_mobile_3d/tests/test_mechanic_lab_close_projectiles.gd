@@ -96,11 +96,17 @@ func run() -> void:
 			weapon.fire_arrow(origin, Vector3.BACK, 500, clearance, true, release)
 		else:
 			weapon.fire(origin, Vector3.BACK, 500, clearance, release)
+		check(weapon._embedded_arrows.is_empty(), "%s waits for the release pose before embedding" % name)
 		await ticks(8)
 		check(hits.size() == 1 and hits[0].collider == wall and target.health == 100,
 			"%s stops at the wall in front of the zombie" % name)
-		check(launches.is_empty() and target_presentations.is_empty() and weapon._embedded_arrows.is_empty(),
-			"%s presents only the wall obstruction at release" % name)
+		check(launches.is_empty() and target_presentations.is_empty() and weapon._trails.is_empty(),
+			"%s presents the muzzle obstruction without an in-flight arrow or zombie hit" % name)
+		if check(weapon._embedded_arrows.size() == 1, "%s embeds one prop at the muzzle obstruction" % name):
+			var arrow: Dictionary = weapon._embedded_arrows[0]
+			check(arrow.support_id == wall.get_instance_id()
+				and weapon.to_global(arrow.pose.origin).is_equal_approx(hits[0].position),
+				"%s anchors the prop at the first swept contact" % name)
 		weapon.bolt_impact.disconnect(record_hit)
 		weapon.target_impact_presented.disconnect(record_presentation)
 		weapon.bolt_launched.disconnect(record_launch)

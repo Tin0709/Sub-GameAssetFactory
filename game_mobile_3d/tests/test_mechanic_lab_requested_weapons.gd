@@ -1528,7 +1528,7 @@ func check_presented_terrain_impacts(lab: Node3D, menu: OptionButton) -> void:
 					shown_early = shown_early or spark_count > 0 or prop_count > 0
 					continue
 				first_image = shown
-				missed_frame = spark_count == 0 or prop_count != (0 if obstructed else 1)
+				missed_frame = spark_count == 0 or prop_count != 1
 				break
 			attack(false)
 			weapon.shot_fired.disconnect(record_shot)
