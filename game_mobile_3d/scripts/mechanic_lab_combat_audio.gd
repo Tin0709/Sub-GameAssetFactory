@@ -4,7 +4,6 @@ extends Node3D
 const LabAudioMix := preload("res://scripts/mechanic_lab_audio_mix.gd")
 const SourceFilePath := preload("res://scripts/source_file_path.gd")
 const CrossPollinator := preload("res://scripts/mechanic_lab_cross_pollinator.gd")
-const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
 const SOURCE := "extracted/2026-10-26 12-46-42/Game/Spicewood/Audio/Wwise/Events/Spicewood"
 const SABRE := "Items/Weapons/Weapon_Melee/5_weapons_melee_hitmarkers/sfx_sabre_hitmarker_%02d.ogg"
 const SWORD := "Items/Weapons/Weapon_Melee/5_weapons_melee_hitmarkers/sfx_weapon_hitmarker_sword_%02d.ogg"
@@ -415,7 +414,7 @@ const ZOMBIE_STEP_HASHES := [
 class ZombieCueBatch:
 	var points := PackedVector3Array()
 	var groups: Array[StringName] = []
-	var telegraphs: Dictionary[int, PackedInt64Array] = {}
+	var telegraphs: Dictionary[int, Callable] = {}
 
 	func clear() -> void:
 		points.clear()
@@ -804,20 +803,20 @@ func zombie_attack(point: Vector3, contact: bool, baby := false) -> void:
 	if enabled:
 		_queue_zombie_cue(group, point, _attack_contacts if contact else _attack_windups)
 
-func zombie_telegraph(point: Vector3, source: Zombie) -> void:
+func zombie_telegraph(point: Vector3, baby: bool, still_pending: Callable) -> void:
 	if enabled:
-		var group := &"baby_windup" if source.is_baby else &"zombie_windup"
-		_queue_zombie_cue(group, point, _attack_windups, source)
+		var group := &"baby_windup" if baby else &"zombie_windup"
+		_queue_zombie_cue(group, point, _attack_windups, still_pending)
 
 func baby_swing(point: Vector3) -> void:
 	if enabled:
 		_queue_zombie_cue(&"baby_swing", point, _attack_swings)
 
-func _queue_zombie_cue(group: StringName, point: Vector3, pending: ZombieCueBatch, source: Zombie = null) -> void:
+func _queue_zombie_cue(group: StringName, point: Vector3, pending: ZombieCueBatch, still_pending := Callable()) -> void:
 	if not _groups.has(group) or not is_instance_valid(zombie_listener):
 		return
-	if source != null:
-		pending.telegraphs[pending.points.size()] = PackedInt64Array([source.get_instance_id(), source.telegraph_serial])
+	if not still_pending.is_null():
+		pending.telegraphs[pending.points.size()] = still_pending
 	pending.points.append(point)
 	pending.groups.append(group)
 
@@ -837,9 +836,8 @@ func _play_zombie_cues(pending: ZombieCueBatch, ear: Vector3, gain: float) -> vo
 	# A catch-up frame can resolve a stagger, death or contact before the
 	# pending windup has reached the mixer. Exclude it before ranking voices.
 	for index in pending.telegraphs:
-		var tag := pending.telegraphs[index]
-		var source := instance_from_id(tag[0]) as Zombie
-		if source == null or source.is_queued_for_deletion() or not source.can_play_telegraph(tag[1]):
+		var still_pending := pending.telegraphs[index]
+		if not still_pending.is_valid() or not still_pending.call():
 			pending.points[index] = Vector3.INF
 	for i in _closest_audible_points(pending.points, ear, SPATIAL_VOICE_DISTANCE, VOICES_PER_POOL):
 		_play(pending.groups[i], pending.points[i], gain)

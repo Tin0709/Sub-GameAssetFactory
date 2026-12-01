@@ -6,7 +6,7 @@ signal melee_contact_visual(zombie: Zombie, point: Vector3, serial: int, visual:
 signal sabre_landing(point: Vector3, serial: int)
 signal player_hit(amount: int)
 signal zombie_attack_audio(point: Vector3, contact: bool)
-signal zombie_telegraph_audio(point: Vector3, source: Zombie)
+signal zombie_telegraph_audio(point: Vector3, baby: bool, still_pending: Callable)
 signal baby_attack_audio(point: Vector3, contact: bool)
 signal zombie_swing_audio(point: Vector3)
 signal zombie_reaction_audio(point: Vector3, lethal: bool, baby: bool)
@@ -400,7 +400,7 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 
 func _relay_melee_audio(point: Vector3, contact: bool, zombie: Zombie) -> void:
 	if not contact and zombie_telegraph_audio.has_connections():
-		zombie_telegraph_audio.emit(point, zombie)
+		zombie_telegraph_audio.emit(point, zombie.is_baby, zombie.can_play_telegraph.bind(zombie.telegraph_serial))
 	elif zombie.is_baby:
 		baby_attack_audio.emit(point, contact)
 	else:

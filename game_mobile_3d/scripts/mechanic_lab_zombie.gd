@@ -871,7 +871,8 @@ func _has_source_baby_stride() -> bool:
 	return is_baby and is_equal_approx(animation.current_animation_length, ActionsStuff.BABY_STRIDE_SECONDS)
 
 func can_play_telegraph(serial: int) -> bool:
-	return health > 0 and telegraph_serial == serial and _living_state(animation.current_animation) == ATTACK \
+	return health > 0 and not is_queued_for_deletion() and telegraph_serial == serial \
+		and _living_state(animation.current_animation) == ATTACK \
 		and animation.current_animation_position < _attack_contact
 
 func _check_melee_contact() -> void:
