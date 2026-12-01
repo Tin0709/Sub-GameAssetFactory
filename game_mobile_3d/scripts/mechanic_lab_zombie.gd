@@ -384,9 +384,14 @@ static func _share_mobile_skin_vertex_format(mesh: MeshInstance3D) -> void:
 	var arrays := source.surface_get_arrays(0)
 	arrays[Mesh.ARRAY_CUSTOM0] = null
 	var custom_encoding := Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	var compact_format := format & ~(Mesh.ARRAY_FORMAT_CUSTOM0 | custom_encoding)
 	var compact := ArrayMesh.new()
-	compact.add_surface_from_arrays(source.surface_get_primitive_type(0), arrays, [], {},
-		format & ~(Mesh.ARRAY_FORMAT_CUSTOM0 | custom_encoding))
+	compact.add_surface_from_arrays(source.surface_get_primitive_type(0), arrays, [], {}, compact_format)
+	if compact.surface_get_format(0) != compact_format:
+		return
+	# CUSTOM0 occupies the attribute buffer. Keep the original packed normals
+	# and tangents in the separate vertex buffer to avoid quantizing them twice.
+	compact.surface_update_vertex_region(0, 0, surface["vertex_data"])
 	compact.surface_set_material(0, source.surface_get_material(0))
 	compact.surface_set_name(0, source.surface_get_name(0))
 	compact.resource_name = source.resource_name
