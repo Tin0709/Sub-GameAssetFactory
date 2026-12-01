@@ -109,6 +109,7 @@ const CROWD_SPAWN_BUDGET_USEC := 2500
 const CROWD_PREWARM_PAUSE_COUNT := 50
 const PLAYER_HIT_FLASH_DURATION := 0.10
 const PLAYER_DAMAGE_TINT := Color(1.0, 0.18, 0.22)
+const PLAYER_DAMAGE_DRAW_PRIORITY := 2
 const PLAYER_DAMAGE_GLYPH_GAP := 0.04
 const PLAYER_DAMAGE_IN_FLIGHT_MARGIN := 0.06
 const PLAYER_DAMAGE_MAX_SIDE_ADJUSTMENT := 0.5
@@ -2376,8 +2377,8 @@ func _queue_melee_pipeline_samples() -> void:
 	_pending_crowd_feedback_samples.append(_make_player_hit_pipeline_sample.bind(_player_flash_meshes.duplicate()))
 	if _movement_dust != null:
 		_pending_melee_pipeline_samples.append(_movement_dust.make_ground_sprite_pipeline_sample)
-	if _zombie_step_dust != null:
-		_pending_crowd_feedback_samples.append(_zombie_step_dust.make_pipeline_sample)
+	if _zombie_step_dust != null or _zombie_damage_numbers != null:
+		_pending_crowd_feedback_samples.append(_make_dust_and_damage_pipeline_sample)
 	_pending_melee_pipeline_samples.append(player.effects.make_ribbon_pipeline_sample)
 	_pending_melee_pipeline_samples.append(_make_contact_light_pipeline_sample)
 	if _contact_sparks != null:
@@ -2430,6 +2431,19 @@ func _make_player_hit_pipeline_sample(meshes: Array[MeshInstance3D]) -> Node3D:
 		surface.material_override = _player_flash_material
 		sample.add_child(surface)
 	return sample
+
+func _make_dust_and_damage_pipeline_sample() -> Node3D:
+	var dust := _zombie_step_dust.make_pipeline_sample() if _zombie_step_dust != null else null
+	var glyphs: Array[Texture2D] = $Zombies.damage_digits()
+	if glyphs.size() != DamageNumbers.DIGIT_COUNT:
+		return dust
+	# Warm the red number on the same draw as the dust to keep the spawn schedule.
+	var glyph := DamageFeedback.make_number_glyph(glyphs[0], Color.TRANSPARENT, PLAYER_DAMAGE_DRAW_PRIORITY)
+	glyph.name = "PlayerDamageGlyphPipelineSample"
+	if dust == null:
+		return glyph
+	dust.add_child(glyph)
+	return dust
 
 func _make_contact_light_pipeline_sample() -> OmniLight3D:
 	if _light_pending or _impact_light.visible or not _contact_light_cues.is_empty():
@@ -3805,7 +3819,7 @@ func _present_player_damage() -> void:
 		if same_frame or not occupied.is_empty():
 			origin = _separate_player_damage(batch.amount, origin, lateral, view, occupied, same_frame)
 		var tween := DamageFeedback.spawn_number(batch.amount, glyphs, _player_damage_numbers,
-			origin, lateral, PLAYER_DAMAGE_TINT, 2)
+			origin, lateral, PLAYER_DAMAGE_TINT, PLAYER_DAMAGE_DRAW_PRIORITY)
 		if tween != null:
 			# The current frame's delta can include time before the hit.
 			tween.pause()

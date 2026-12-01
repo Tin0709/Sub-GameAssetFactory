@@ -106,6 +106,16 @@ func _spawn_number(amount: int, origin: Vector3, splash: bool, opacity: float) -
 	else:
 		spawn_number(amount, digits, effects, origin, lateral, Color(1.0, 1.0, 1.0, opacity))
 
+static func make_number_glyph(texture: Texture2D, tint: Color, draw_priority: int) -> Sprite3D:
+	var sprite := Sprite3D.new()
+	sprite.texture = texture
+	sprite.modulate = tint
+	sprite.pixel_size = DamageNumbers.NUMBER_PIXEL_SIZE
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.render_priority = draw_priority
+	return sprite
+
 static func spawn_number(amount: int, glyphs: Array[Texture2D], parent: Node3D,
 		origin: Vector3, lateral: Vector3, tint: Color = Color.WHITE, draw_priority := 1) -> Tween:
 	if glyphs.size() != DamageNumbers.DIGIT_COUNT:
@@ -116,13 +126,7 @@ static func spawn_number(amount: int, glyphs: Array[Texture2D], parent: Node3D,
 	var text := str(amount)
 	var sprites: Array[Sprite3D] = []
 	for i in text.length():
-		var sprite := Sprite3D.new()
-		sprite.texture = glyphs[text.unicode_at(i) - 48]
-		sprite.modulate = tint
-		sprite.pixel_size = DamageNumbers.NUMBER_PIXEL_SIZE
-		sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		sprite.render_priority = draw_priority
+		var sprite := make_number_glyph(glyphs[text.unicode_at(i) - 48], tint, draw_priority)
 		sprite.offset.x = (i - (text.length() - 1) * 0.5) * DamageNumbers.DIGIT_ADVANCE
 		number.add_child(sprite)
 		sprites.append(sprite)
