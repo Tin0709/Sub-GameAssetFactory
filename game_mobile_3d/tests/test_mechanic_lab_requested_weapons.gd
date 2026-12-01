@@ -482,12 +482,14 @@ func run() -> void:
 	barrier.position.z = 0.50
 	await ticks(2)
 	var firing_choices_at_impact: Array[int] = []
+	var firing_choices_at_presentation: Array[int] = []
 	var flight_counts_at_impact: Array[int] = []
 	var flight_counts_at_presentation: Array[int] = []
 	var record_impact := func(_hit: Dictionary, _direction: Vector3, _serial: int) -> void:
 		firing_choices_at_impact.append(combat_audio._next_choice.get(&"crossbow_fire", 0))
 		flight_counts_at_impact.append(combat_audio._flight_targets.size())
 	var record_presentation := func(_hit: Dictionary) -> void:
+		firing_choices_at_presentation.append(combat_audio._next_choice.get(&"crossbow_fire", 0))
 		flight_counts_at_presentation.append(combat_audio._flight_targets.size())
 	lab._crossbow.bolt_impact.connect(record_impact)
 	lab._crossbow.impact_presented.connect(record_presentation)
@@ -497,8 +499,8 @@ func run() -> void:
 	await ticks(36)
 	check(target.health == 92 and muzzle_errors.size() == 2 and ammo.text.contains("23 / 25"),
 		"A wall inside muzzle reach stops the bolt and still spends the shot")
-	check(firing_choices_at_impact == [0] and flight_counts_at_impact == [0],
-		"A muzzle obstruction plays the third firing cue before impact and starts no flight cue")
+	check(firing_choices_at_impact == [2] and firing_choices_at_presentation == [0] and flight_counts_at_impact == [0],
+		"A muzzle obstruction plays the third firing cue at presentation before impact and starts no flight cue")
 	check(embedded != null and embedded.multimesh.visible_instance_count == 1,
 		"A muzzle clearance block shows one embedded arrow without a flight cue")
 	barrier.position.z = 2.5
@@ -507,7 +509,7 @@ func run() -> void:
 	await ticks(2)
 	attack(false)
 	await ticks(36)
-	check(firing_choices_at_impact == [0, 1] and flight_counts_at_presentation == [0, 0],
+	check(firing_choices_at_presentation == [0, 1] and flight_counts_at_presentation == [0, 0],
 		"A travelling bolt ends its flight cue by the displayed impact")
 	lab._crossbow.bolt_impact.disconnect(record_impact)
 	lab._crossbow.impact_presented.disconnect(record_presentation)
