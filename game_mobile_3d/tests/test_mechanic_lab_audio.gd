@@ -2946,13 +2946,15 @@ func run() -> void:
 		check(audio._groups.get(group, []).size() == expected[group],
 			"All pinned MD2 variants decode for " + str(group))
 	if "--require-combat-pcm" in OS.get_cmdline_user_args():
-		for group: StringName in [&"curved_hit", &"hurt", &"death"]:
+		var pcm_counts := {&"curved_hit": 3, &"hurt": 2, &"death": 3, &"zombie_windup": 4,
+			&"zombie_hit": 4, &"baby_hit": 4, &"zombie_step": 5}
+		for group: StringName in pcm_counts:
 			var takes: Array = audio._groups.get(group, [])
-			var count := 2 if group == &"hurt" else 3
-			check(takes.size() == count and takes.all(func(take): return take is AudioStreamWAV),
+			check(takes.size() == pcm_counts[group] and takes.all(func(take): return take is AudioStreamWAV),
 				"The real combat sound bank selects verified PCM for every %s take" % group)
 	var original_frame_counts := {&"hurt": [36190, 35207], &"death": [76726, 73653, 58933],
-		&"zombie_hit": [13399, 17213, 16869, 31411]}
+		&"zombie_hit": [13399, 17213, 16869, 31411], &"zombie_windup": [33284, 31863, 35019, 25437],
+		&"baby_hit": [14961, 17640, 16112, 24000], &"zombie_step": [35323, 34743, 23958, 17823, 25051]}
 	for group in original_frame_counts:
 		var decoded: Array = audio._groups.get(group, [])
 		check(decoded.map(func(sample): return roundi(sample.get_length() * 48000.0)) == original_frame_counts[group],
