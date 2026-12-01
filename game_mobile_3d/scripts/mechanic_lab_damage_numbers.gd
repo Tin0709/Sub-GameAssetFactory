@@ -479,6 +479,7 @@ func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array, indices: Pac
 		view_ranges: Dictionary[int, Rect2]) -> Rect2i:
 	if indices.size() < DENSE_LAYOUT_MIN_LABELS:
 		return Rect2i()
+	# Small hit bursts benefit from the indexed grid only when the lanes stay close.
 	var grid_limit := mini(DENSE_LAYOUT_MAX_CELLS, indices.size() * DENSE_LAYOUT_CELLS_PER_LABEL)
 	var lower := Vector2(INF, INF)
 	var upper := -lower
@@ -511,8 +512,10 @@ func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array, indices: Pac
 		var point := Vector2(number.centre.dot(side), number.centre.dot(up))
 		var half_size := _label_extent(number)
 		var lane_scale := Vector2(minf(half_size.x * 2.0, 1.0), half_size.y * 2.0)
-		first_corner = first_corner.min(point + (min_step * lane_scale).clamp(view_range.position, view_range.end) - half_size)
-		last_corner = last_corner.max(point + (max_step * lane_scale).clamp(view_range.position, view_range.end) + half_size)
+		var first_lane := (min_step * lane_scale).clamp(view_range.position, view_range.end)
+		var last_lane := (max_step * lane_scale).clamp(view_range.position, view_range.end)
+		first_corner = first_corner.min(point + first_lane - half_size)
+		last_corner = last_corner.max(point + last_lane + half_size)
 	var first := Vector2i((first_corner / LAYOUT_CELL).floor()) - Vector2i.ONE
 	var last := Vector2i((last_corner / LAYOUT_CELL).floor()) + Vector2i.ONE
 	var size := last - first + Vector2i.ONE
