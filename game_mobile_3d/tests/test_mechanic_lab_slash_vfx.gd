@@ -100,12 +100,16 @@ func run() -> void:
 	await check_extended_blade_cover(lab, selector)
 	await check_round_blade_cover(lab, selector)
 	await check_jump_tail_cover(lab, selector)
-	await check_historical_ribbon_cover(lab, selector)
 	await check_shovel_ribbon_history(lab, selector)
 	await check_ribbon_head_tracking(lab, selector)
 	lab.free()
 	await check_cluttered_blade_cover()
 	await check_world_map_slash()
+	var historical_lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(historical_lab)
+	current_scene = historical_lab
+	await check_historical_ribbon_cover(historical_lab, historical_lab.get_node("HUD/Weapon"))
+	historical_lab.free()
 	print("SABRE_SLASH_VFX failures=", failures)
 	quit(0 if failures.is_empty() else 1)
 
@@ -1034,6 +1038,10 @@ func check_historical_ribbon_cover(lab, selector: OptionButton) -> void:
 	var player = lab.player
 	var ribbon := player.effects.ribbon as MeshInstance3D
 	var material := ribbon.material_override as ShaderMaterial
+	var warmup: MeshInstance3D = player.effects.make_ribbon_pipeline_sample()
+	var format: int = warmup.mesh.surface_get_format(0)
+	check(format & Mesh.ARRAY_FORMAT_TEX_UV2 != 0, "The Lab prewarms the ribbon with its sampled cover origin attribute")
+	warmup.free()
 	attack(true)
 	for tick in 2:
 		await physics_frame
