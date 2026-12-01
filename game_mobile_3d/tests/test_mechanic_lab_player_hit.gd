@@ -503,6 +503,27 @@ func check_simultaneous_damage(lab, numbers: Node) -> void:
 			second.global_position.y - second_origin.y], " scales=", [first.scale.y, second.scale.y])
 	lab.reset_player()
 	await ticks(3)
+	lab.set_process(false)
+	var applied: Array[int] = [12, 5, 18, 6]
+	for amount in applied:
+		group.player_hit.emit(amount)
+		lab.player.global_position += lab.camera.global_basis.x * 0.07
+		await physics_frame
+	lab.set_process(true)
+	await wait_for_damage_display()
+	var totals: Array[int] = []
+	var footprints: Array[Rect2] = []
+	var separated := true
+	for number: Node3D in numbers.get_children():
+		totals.append(number.get_meta("amount"))
+		var footprint := player_damage_billboard_bounds(number, lab.camera)
+		for earlier in footprints:
+			separated = separated and not footprint.intersects(earlier)
+		footprints.append(footprint)
+	check(totals == applied and separated and lab.player_health == 59,
+		"Four catch-up ticks create readable numbers in order while the player moves")
+	lab.reset_player()
+	await ticks(3)
 	lab.player_health = 9
 	group.player_hit.emit(6)
 	group.player_hit.emit(6)
