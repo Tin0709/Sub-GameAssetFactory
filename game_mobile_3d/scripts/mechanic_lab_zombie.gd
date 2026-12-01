@@ -1144,7 +1144,8 @@ func _reconsider_wall_detour(space: PhysicsDirectSpaceState3D, travel: Vector3,
 	var lateral := _chase_detour_wall_normal.cross(Vector3.UP)
 	var along_route := lateral * signf(travel.dot(lateral))
 	var target_position := global_position + offset
-	if offset.dot(along_route) >= 0.0 or (target_position - _chase_detour_target).dot(along_route) > -LAB_DETOUR_MIN_LENGTH:
+	if (offset.dot(along_route) >= 0.0
+			or (target_position - _chase_detour_target).dot(along_route) > -LAB_DETOUR_MIN_LENGTH):
 		return false
 	_chase_detour_target = target_position
 	if _detour_reaches_approach(space, travel, offset, stop_distance):
@@ -1153,7 +1154,7 @@ func _reconsider_wall_detour(space: PhysicsDirectSpaceState3D, travel: Vector3,
 	if bounds == null:
 		return false
 	var waypoint := _choose_detour_waypoint(space, bounds, _chase_detour_wall_normal,
-		offset, stop_distance, false, true, LAB_DETOUR_LENGTH, false)
+		offset, stop_distance, false, true, LAB_DETOUR_LENGTH, -along_route)
 	if not waypoint.is_finite():
 		return false
 	_chase_detour = waypoint
@@ -1163,7 +1164,7 @@ func _reconsider_wall_detour(space: PhysicsDirectSpaceState3D, travel: Vector3,
 
 func _choose_detour_waypoint(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal: Vector3,
 		target_offset: Vector3, stop_distance: float, packed_blocker: bool, fixed_blocker: bool,
-		search_distance := LAB_DETOUR_LENGTH, allow_partial := true) -> Vector3:
+		search_distance := LAB_DETOUR_LENGTH, required_direction := Vector3.ZERO) -> Vector3:
 	_prepare_lab_path_sweep(true)
 	# Open a small gap beside the wall before testing the two legs.
 	# A shape cast can omit contacts already touching its start.
@@ -1186,6 +1187,8 @@ func _choose_detour_waypoint(space: PhysicsDirectSpaceState3D, bounds: BoxShape3
 	var best_connects := false
 	var approach := target_offset - clearance
 	for direction in [lateral, -lateral]:
+		if direction.dot(required_direction) < 0.0:
+			continue
 		var travel := _detour_floor_travel(origin, direction * search_distance, extent)
 		var max_distance := travel.length_squared()
 		# A sweep can only shorten this leg. Keep the earlier connected leg on a tie.
@@ -1220,7 +1223,7 @@ func _choose_detour_waypoint(space: PhysicsDirectSpaceState3D, bounds: BoxShape3
 			better_leg = remaining < best_remaining and not is_equal_approx(remaining, best_remaining)
 		# A remembered position needs a connected route. With fresh sight,
 		# the chaser can use a partial leg and plan again at the next corner.
-		if (connects or (allow_partial and _target_visible)) and ((connects and not best_connects)
+		if (connects or (required_direction.is_zero_approx() and _target_visible)) and ((connects and not best_connects)
 				or (connects == best_connects and better_leg)):
 			best = origin + travel
 			best_distance = distance
