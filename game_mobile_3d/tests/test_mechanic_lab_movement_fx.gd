@@ -1846,9 +1846,9 @@ func check_non_grass_landing(lab, dust: Node3D) -> void:
 			" peak_dust=", peak_dust, " grass_landings=", movement.event_count.landing - ordinary_before,
 			" heavy_landings=", heavy_landings.size())
 		if attack == &"sword":
-			check(heavy_ticks.size() == 1 and sword_tick == heavy_ticks[0]
+			check(heavy_ticks.size() == 1 and sword_tick >= heavy_ticks[0]
 				and audio._next_choice.get(&"slam", 0) == (sword_before + 1) % audio._groups[&"slam"].size(),
-				"Sword plays one verified heavy-hit sample on touchdown without a grass layer")
+				"Sword plays one verified heavy-hit sample at presentation after touchdown without a grass layer")
 			check(sword_point.is_finite() and absf(sword_point.y - 0.24) < 0.015,
 				"The Sword heavy-hit sample starts on the slab's real support surface")
 			print("MECHANIC_LAB_SWORD_SLAB_AUDIO tick=", sword_tick, " support=", sword_point)

@@ -741,8 +741,12 @@ func slam_landed(point: Vector3, surface: String = "grass") -> void:
 	if not enabled:
 		return
 	if sword_equipped:
-		_play(&"slam", point, SLAM_GAIN_DB, -1, true)
+		sword_landing_impact(point)
 	surface_impact(point, surface)
+
+func sword_landing_impact(point: Vector3) -> void:
+	if enabled:
+		_play(&"slam", point, SLAM_GAIN_DB, -1, true)
 
 func surface_impact(point: Vector3, surface: String) -> void:
 	if not enabled or surface.is_empty():

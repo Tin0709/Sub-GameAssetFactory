@@ -2157,17 +2157,15 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 	if _equipped_weapon == Weapon.SABRE:
 		_slam_swing_serial = serial
 		_slam_swing_frame = Engine.get_physics_frames() + ceili(SABRE_LANDING_SWING_DELAY * Engine.physics_ticks_per_second)
+	var sword_impact := _equipped_weapon == Weapon.SWORD
 	var contact := _floor_landing_contact_at(point)
+	if contact.is_empty() and sword_impact:
+		# The blade still hits a solid support with no classified debris surface.
+		var support := _actor_floor_support(player, point, true)
+		if not support.is_empty():
+			contact = {"position": support.position, "surface": ""}
 	if contact.is_empty():
-		# The Sword impact belongs to the weapon. It still has a confirmed
-		# contact on a solid floor whose material has no debris cue.
-		if _equipped_weapon == Weapon.SWORD:
-			var support := _actor_floor_support(player, point, true)
-			if not support.is_empty():
-				_combat_audio.slam_landed(support.position, "")
 		return
-	if _equipped_weapon == Weapon.SWORD:
-		_combat_audio.slam_landed(contact.position, "")
 	var delay_ticks := ceili(debris_delay * Engine.physics_ticks_per_second)
 	if delay_ticks > 0:
 		_slam_audio_point = contact.position
@@ -2175,7 +2173,7 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 		_slam_audio_frame = Engine.get_physics_frames() + delay_ticks
 	else:
 		_pending_ground_surface_audio.append({"tick": Engine.get_physics_frames(),
-			"point": contact.position, "surface": contact.surface})
+			"point": contact.position, "surface": contact.surface, "sword_impact": sword_impact})
 
 func _show_gauntlet_ground_impact(touchdown: Vector3, facing: Vector3, surface: String, normal := Vector3.UP,
 		receiver: StaticBody3D = null) -> void:
@@ -2856,6 +2854,8 @@ func _present_ground_surface_audio() -> void:
 	var tick := MovementDust.contact_render_tick()
 	while not _pending_ground_surface_audio.is_empty() and _pending_ground_surface_audio.front().tick <= tick:
 		var cue: Dictionary = _pending_ground_surface_audio.pop_front()
+		if cue.get("sword_impact", false):
+			_combat_audio.sword_landing_impact(cue.point)
 		_combat_audio.surface_impact(cue.point, cue.surface)
 
 func _sample_combat_fx() -> void:
