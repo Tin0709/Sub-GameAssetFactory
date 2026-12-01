@@ -110,6 +110,7 @@ const CROWD_PREWARM_PAUSE_COUNT := 50
 const PLAYER_HIT_FLASH_DURATION := 0.10
 const PLAYER_DAMAGE_TINT := Color(1.0, 0.18, 0.22)
 const PLAYER_DAMAGE_GLYPH_GAP := 0.04
+const PLAYER_DAMAGE_IN_FLIGHT_MARGIN := 0.06
 const PLAYER_DAMAGE_MAX_SIDE_ADJUSTMENT := 0.5
 const CONTACT_LIGHT_DURATION := 0.17
 const CONTACT_SHADOW_LAYER := 1 << 18
@@ -3762,7 +3763,9 @@ func _present_player_damage() -> void:
 	var occupied: Array[Rect2] = []
 	for number: Node3D in _player_damage_numbers.get_children():
 		if not number.is_queued_for_deletion():
-			occupied.append(_player_damage_footprint(int(number.get_meta("amount")), number.global_position, view))
+			var bounds := _player_damage_footprint(int(number.get_meta("amount")), number.global_position, view)
+			# Earlier tweens can advance again before the new glyph gets its first draw.
+			occupied.append(bounds.grow(PLAYER_DAMAGE_IN_FLIGHT_MARGIN))
 	occupied.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y < b.position.y)
 	var glyphs: Array[Texture2D] = $Zombies.damage_digits()
 	for batch in _player_damage_batches:
