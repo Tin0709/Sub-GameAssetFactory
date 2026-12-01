@@ -546,7 +546,8 @@ func _physics_process(delta:float)->void:
 	var facing:=visual.rotation.y
 	var use_melee_aim := _grounded and not combat_requested and review_clip.is_empty() \
 		and grounded_melee_aim.is_valid() and combo.ground_windup_active()
-	if not combo.active() or (combo.native_enabled and _grounded) or use_melee_aim:
+	var facing_delta: float = combo.facing_seconds(delta)
+	if facing_delta > 0.0 and (not combo.active() or (combo.native_enabled and _grounded) or use_melee_aim):
 		var melee_direction := Vector3.ZERO
 		if use_melee_aim:
 			melee_direction = grounded_melee_aim.call(combo.index, combo.serial, Vector3(stick.x, 0.0, stick.y))
@@ -554,19 +555,19 @@ func _physics_process(delta:float)->void:
 			if has_aim_point:
 				var look:=aim_point-global_position
 				if Vector2(look.x,look.z).length()>.1:facing=atan2(look.x,look.z)
-			else:facing+=turn_axis*2.8*delta
+			else:facing+=turn_axis*2.8*facing_delta
 		elif not melee_direction.is_zero_approx():facing=atan2(melee_direction.x,melee_direction.z)
 		elif _move_requested:facing=atan2(stick.x,stick.y)
 		var turn_rate:=ground_turn_rate if _grounded else 12.
 		if hybrid_motion!=null and _grounded and not combo.active() and not combat_requested:
-			visual.rotation.y=hybrid_motion.facing.step(visual.rotation.y,facing,delta,turn_rate,_move_requested)
+			visual.rotation.y=hybrid_motion.facing.step(visual.rotation.y,facing,facing_delta,turn_rate,_move_requested)
 		else:
 			var yaw_error := wrapf(facing - visual.rotation.y, -PI, PI)
-			var turn_step := turn_rate * delta
+			var turn_step := turn_rate * facing_delta
 			if not melee_direction.is_zero_approx():
 				# Finish turning by contact if a target enters reach late in the windup.
-				var remaining := maxf(delta, combo.windup_seconds_left())
-				turn_step = maxf(turn_step, absf(yaw_error) * delta / remaining)
+				var remaining := maxf(facing_delta, combo.windup_seconds_left())
+				turn_step = maxf(turn_step, absf(yaw_error) * facing_delta / remaining)
 			visual.rotation.y += clampf(yaw_error, -turn_step, turn_step)
 			if hybrid_motion!=null:hybrid_motion.facing.reset(visual.rotation.y)
 	if combat_requested!=_previous_combat:

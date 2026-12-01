@@ -17,6 +17,9 @@ func boundary_seconds() -> float:
 func movement_allowed() -> bool:
 	return impact_pause_left <= 0.0 and super.movement_allowed()
 
+func facing_seconds(delta: float) -> float:
+	return maxf(0.0, delta - impact_pause_left)
+
 func movement_plan(delta: float) -> Array[Dictionary]:
 	var paused := minf(maxf(delta, 0.0), impact_pause_left)
 	if paused <= 0.0:

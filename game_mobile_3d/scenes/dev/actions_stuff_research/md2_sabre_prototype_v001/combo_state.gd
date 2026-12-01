@@ -120,6 +120,9 @@ func _resolve_native()->void:
 	if native_enabled and phase in [&"attack",&"recovery"] and _queued():
 		if phase==&"recovery" or time>=chain_source_gate()-.00000001:_start_attack((index+1)%3)
 
+func facing_seconds(delta: float) -> float:
+	return delta
+
 func movement_plan(delta:float)->Array[Dictionary]:
 	# Forecast with the SAME state machine. No real clock/input/event mutation.
 	var copy=get_script().new();copy.clips=clips;copy.native_windows=native_windows;copy.native_enabled=native_enabled;copy.native_input_policy=native_input_policy;copy.native_event_hz=native_event_hz;copy.native_air_interrupt=native_air_interrupt

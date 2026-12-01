@@ -116,7 +116,9 @@ func check_turn_during_hitstop(lab, slider: HSlider) -> void:
 	var step := 1.0 / Engine.physics_ticks_per_second
 	var prior_yaw: float = player.visual.rotation.y
 	var prior_tip: Vector3 = player.marker_tip.global_position
-	while player.combo.impact_pause_left >= step - 0.000001:
+	for frame in ceili(0.06 / step):
+		if player.combo.impact_pause_left < step - 0.000001:
+			break
 		await physics_frame
 	check(absf(wrapf(player.visual.rotation.y - prior_yaw, -PI, PI)) < 0.00001
 		and player.marker_tip.global_position.distance_to(prior_tip) < 0.001,
