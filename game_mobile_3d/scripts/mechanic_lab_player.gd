@@ -10,7 +10,7 @@ const LabCombo := preload("res://scripts/mechanic_lab_combo.gd")
 signal bow_drawn
 signal bow_released(serial: int, charged: bool, target: Variant)
 signal tool_ground_cue(cue: Dictionary, serial: int, sample_time: float)
-signal tool_swing_audio_cue(index: int)
+signal tool_swing_audio_cue(index: int, airborne: bool, sample_time: float)
 signal tool_landing_audio_cue(serial: int, sample_time: float)
 signal tool_landing_accent_cue(serial: int, sample_time: float)
 signal tool_recovery_landing_cue(serial: int, sample_time: float)
@@ -525,7 +525,7 @@ func _animate(delta: float) -> void:
 		var cue_start := previous_time if combo.serial == previous_serial else 0.0
 		var flight_time: float = clips.AirAttack.get("flight_audio_time", 0.0)
 		if cue_start < flight_time and flight_time <= combo.time:
-			tool_swing_audio_cue.emit(combo.index)
+			tool_swing_audio_cue.emit(combo.index, true, _tool_cue_sample_time(flight_time))
 	if _grounded and review_clip.is_empty():
 		var same_attack: bool = combo.serial == previous_serial
 		var cue_start := previous_time if same_attack else 0.0
@@ -533,7 +533,7 @@ func _animate(delta: float) -> void:
 			var window: Dictionary = combo.native_windows[combo.index]
 			var swing_time: float = window.get("swing_audio_time", 0.0)
 			if cue_start < swing_time and swing_time <= combo.time:
-				tool_swing_audio_cue.emit(combo.index)
+				tool_swing_audio_cue.emit(combo.index, false, _tool_cue_sample_time(swing_time))
 			if same_attack:
 				_emit_tool_ground_cues(window.get("ground_effects", []), previous_time)
 		elif combo.phase == &"air_attack" and combo.air_landing_started:

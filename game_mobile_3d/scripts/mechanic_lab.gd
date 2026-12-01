@@ -361,7 +361,7 @@ var _shake_pending := false
 var _shake_sample_time := -1.0
 var _slam_burst_frame := -1
 var _slam_burst_audio: Callable
-var _pending_landing_audio: Array[Dictionary] = []
+var _pending_attack_audio: Array[Dictionary] = []
 var _slam_burst_point: Vector3
 var _slam_burst_normal := Vector3.UP
 var _slam_burst_serial := -1
@@ -1630,10 +1630,10 @@ func _process(delta: float) -> void:
 		_present_melee_feedback(player.render_presenter.display_clock)
 	if not _pending_ground_surface_audio.is_empty():
 		_present_ground_surface_audio()
-	if not _pending_landing_audio.is_empty():
+	if not _pending_attack_audio.is_empty():
 		var ready_time: float = player.render_presenter.display_clock + ContactSparks.CONTACT_TIME_EPSILON
-		while not _pending_landing_audio.is_empty() and _pending_landing_audio.front().time <= ready_time:
-			var cue: Dictionary = _pending_landing_audio.pop_front()
+		while not _pending_attack_audio.is_empty() and _pending_attack_audio.front().time <= ready_time:
+			var cue: Dictionary = _pending_attack_audio.pop_front()
 			cue.play.call()
 	if _combat_audio != null:
 		_combat_audio.flush_zombie_combat_cues()
@@ -1931,9 +1931,12 @@ func _on_attack_accepted_timed(index: int, clip: String, serial: int, at: float)
 		var airborne := clip == "AirAttack"
 		if airborne and player.clips.AirAttack.has("flight_audio_time"):
 			return
-		# Positive montage offsets are dispatched as the clip crosses the notify.
-		if not airborne and player.combo.native_enabled \
-				and player.combo.native_windows[index].get("swing_audio_time", 0.0) > 0.0:
+		if not airborne and player.combo.native_enabled and player.combo.native_windows[index].has("swing_audio_time"):
+			# A notify at zero belongs to the accepted attack, before the clip advances.
+			if player.combo.native_windows[index].swing_audio_time <= 0.0:
+				var step := get_physics_process_delta_time()
+				var age := clampf(player.simulation_clock - at, 0.0, step)
+				_on_tool_swing_audio_cue(index, false, player.effects.clock + step - age)
 			return
 		_combat_audio.tool_swung(MELEE_AUDIO_NAMES[_equipped_weapon], player.global_position + Vector3.UP, index, airborne)
 	elif _equipped_weapon == Weapon.GAUNTLETS:
@@ -1941,18 +1944,25 @@ func _on_attack_accepted_timed(index: int, clip: String, serial: int, at: float)
 	elif clip != "AirAttack" or _equipped_weapon != Weapon.SABRE:
 		player.reference_audio.trigger_attack(index, clip, serial, at)
 
-func _on_tool_swing_audio_cue(index: int) -> void:
-	_combat_audio.tool_swung(MELEE_AUDIO_NAMES[_equipped_weapon], player.global_position + Vector3.UP,
-		index, player.combo.phase == &"air_attack")
+func _on_tool_swing_audio_cue(index: int, airborne: bool, sample_time: float) -> void:
+	if not _combat_audio.enabled:
+		return
+	var play := _combat_audio.tool_swung.bind(MELEE_AUDIO_NAMES[_equipped_weapon],
+		player.global_position + Vector3.UP, index, airborne)
+	_queue_attack_audio(play, sample_time)
 
-func _queue_landing_audio(play: Callable, sample_time: float) -> void:
-	_pending_landing_audio.append({"play": play, "time": sample_time})
+func _queue_attack_audio(play: Callable, sample_time: float) -> void:
+	# Distinct callbacks can arrive out of timestamp order within one physics tick.
+	var slot := _pending_attack_audio.size()
+	while slot > 0 and _pending_attack_audio[slot - 1].time > sample_time:
+		slot -= 1
+	_pending_attack_audio.insert(slot, {"play": play, "time": sample_time})
 
 func _on_tool_landing_audio_cue(serial: int, sample_time: float) -> void:
 	if not _combat_audio.enabled or _tool_touchdown.get("serial") != serial:
 		return
 	var point: Vector3 = _tool_touchdown.origin + _tool_touchdown.forward * $Zombies.air_centre_offset()
-	_queue_landing_audio(_combat_audio.tool_landed.bind(MELEE_AUDIO_NAMES[_equipped_weapon], point), sample_time)
+	_queue_attack_audio(_combat_audio.tool_landed.bind(MELEE_AUDIO_NAMES[_equipped_weapon], point), sample_time)
 
 func _on_tool_landing_accent_cue(serial: int, sample_time: float) -> void:
 	if not _combat_audio.enabled or _tool_touchdown.get("serial") != serial:
@@ -1961,17 +1971,17 @@ func _on_tool_landing_accent_cue(serial: int, sample_time: float) -> void:
 	if _equipped_weapon == Weapon.CLEAVER:
 		# Use the verified player landing family for the unresolved HJA media.
 		if _movement_audio != null and not contact.is_empty():
-			_queue_landing_audio(_movement_audio.play_landing_at.bind(contact.position, contact.surface), sample_time)
+			_queue_attack_audio(_movement_audio.play_landing_at.bind(contact.position, contact.surface), sample_time)
 		return
 	var point: Vector3 = contact.get("position", _tool_touchdown.origin)
-	_queue_landing_audio(_combat_audio.tool_landing_accent.bind(MELEE_AUDIO_NAMES[_equipped_weapon], point), sample_time)
+	_queue_attack_audio(_combat_audio.tool_landing_accent.bind(MELEE_AUDIO_NAMES[_equipped_weapon], point), sample_time)
 
 func _on_tool_recovery_landing_cue(serial: int, sample_time: float) -> void:
 	if not _combat_audio.enabled or _movement_audio == null or _tool_touchdown.get("serial") != serial:
 		return
 	var contact := _floor_landing_contact_at(player.global_position)
 	if not contact.is_empty():
-		_queue_landing_audio(_movement_audio.play_landing_at.bind(contact.position, contact.surface), sample_time)
+		_queue_attack_audio(_movement_audio.play_landing_at.bind(contact.position, contact.surface), sample_time)
 
 func _cancel_slam_audio() -> void:
 	_slam_audio_frame = -1
@@ -1987,7 +1997,7 @@ func _set_combat_audio(enabled: bool) -> void:
 		_cancel_slam_audio()
 		_pending_ground_surface_audio.clear()
 		_slam_burst_audio = Callable()
-		_pending_landing_audio.clear()
+		_pending_attack_audio.clear()
 		_impact_audio_generation += 1
 	if player.reference_audio != null:
 		player.reference_audio.enabled = enabled
@@ -2301,7 +2311,7 @@ func _show_landing_burst(point: Vector3, serial: int, sample_time: float, landin
 	player.effects.landing_contact(_landing_spark_origin, sample_time, _slam_burst_normal)
 	_start_contact_light(point + Vector3.UP * 0.60, serial, 2.3, sample_time)
 	if landing_audio.is_valid():
-		_queue_landing_audio(landing_audio, sample_time)
+		_queue_attack_audio(landing_audio, sample_time)
 	if _equipped_weapon == Weapon.AXE:
 		var contact := _floor_contact_at(point, true)
 		if not contact.is_empty() and absf(contact.position.y - point.y) <= 0.06:
@@ -3162,7 +3172,7 @@ func _clear_contact_light() -> void:
 	_pending_melee_feedback.clear()
 	_pending_tool_ground_cues.clear()
 	_pending_ground_surface_audio.clear()
-	_pending_landing_audio.clear()
+	_pending_attack_audio.clear()
 	_tool_touchdown.clear()
 	_tool_slam_time = -1.0
 	_tool_slam_pending = false
