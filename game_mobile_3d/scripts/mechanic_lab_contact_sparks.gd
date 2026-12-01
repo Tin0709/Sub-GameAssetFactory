@@ -110,13 +110,21 @@ func set_wall_boxes(axes: PackedVector4Array, cylinder_mask := 0) -> void:
 		material.set_shader_parameter(&"wall_box_axes", axes)
 
 func extend_wall_search(bounds: AABB) -> AABB:
-	var anchors := bounds.grow(-WALL_SEARCH_MARGIN)
+	# An empty seed requests just the extent of the remaining contacts.
+	var has_seed := bounds.has_volume()
+	var has_anchor := has_seed
+	var anchors := bounds.grow(-WALL_SEARCH_MARGIN) if has_seed else AABB()
 	for spark in _particles:
 		if spark.age < spark.lifetime:
-			anchors = anchors.expand(spark.contact_point)
+			anchors = anchors.expand(spark.contact_point) if has_anchor else AABB(spark.contact_point, Vector3.ZERO)
+			has_anchor = true
 	for contact in _pending:
-		anchors = anchors.expand(contact.point)
-	return bounds.merge(anchors.grow(WALL_SEARCH_MARGIN))
+		anchors = anchors.expand(contact.point) if has_anchor else AABB(contact.point, Vector3.ZERO)
+		has_anchor = true
+	if not has_anchor:
+		return bounds
+	var expanded := anchors.grow(WALL_SEARCH_MARGIN)
+	return bounds.merge(expanded) if has_seed else expanded
 
 func has_wall_cover() -> bool:
 	return _wall_box_count > 0

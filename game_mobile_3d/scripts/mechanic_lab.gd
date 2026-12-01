@@ -2744,11 +2744,14 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 	if has_contact:
 		_spark_wall_bounds = _spark_wall_bounds.merge(contact_bounds)
 	_spark_wall_frame = frame
-	var box := _spark_wall_probe.shape as BoxShape3D
-	if box.size != _spark_wall_bounds.size:
-		box.size = _spark_wall_bounds.size
-	_spark_wall_probe.transform = Transform3D(Basis.IDENTITY, _spark_wall_bounds.get_center())
-	var hits := get_world_3d().direct_space_state.intersect_shape(_spark_wall_probe, ContactSparks.MAX_WALL_BOXES)
+	var hits := _query_spark_walls(_spark_wall_bounds)
+	if hits.size() == ContactSparks.MAX_WALL_BOXES:
+		# The player footprint can fill the shader slots with shapes the
+		# sparks cannot reach. Include both queued and already visible contacts.
+		var spark_bounds := _contact_sparks.extend_wall_search(contact_bounds)
+		if spark_bounds.has_volume() and not spark_bounds.is_equal_approx(_spark_wall_bounds):
+			_spark_wall_bounds = spark_bounds
+			hits = _query_spark_walls(spark_bounds)
 	var axes := PackedVector4Array()
 	var cylinder_mask := 0
 	for hit in hits:
@@ -2759,6 +2762,13 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 			cylinder_mask |= 1 << floori(axes.size() / 3.0)
 		axes.append_array(_unit_box_axes(obstacle))
 	_contact_sparks.set_wall_boxes(axes, cylinder_mask)
+
+func _query_spark_walls(bounds: AABB) -> Array[Dictionary]:
+	var box := _spark_wall_probe.shape as BoxShape3D
+	if box.size != bounds.size:
+		box.size = bounds.size
+	_spark_wall_probe.transform = Transform3D(Basis.IDENTITY, bounds.get_center())
+	return get_world_3d().direct_space_state.intersect_shape(_spark_wall_probe, ContactSparks.MAX_WALL_BOXES)
 
 func _arrow_spark_cover(impact: Dictionary) -> Dictionary:
 	return _closest_effect_cover(impact.position, 3.0, CrossPollinator.ImpactSparks.COVER_BOXES_PER_IMPACT,
