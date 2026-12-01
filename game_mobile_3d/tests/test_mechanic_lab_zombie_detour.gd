@@ -183,6 +183,13 @@ func check_sight_with_arena_fixtures() -> void:
 	if not blocked or group.can_skip_lab_sight_ray(start, finish):
 		failures.append("The corner shortcut must use the active physics transform")
 	PhysicsServer3D.body_set_state(rear.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, original)
+
+	var box := (rear.get_node("Collision") as CollisionShape3D).shape as BoxShape3D
+	var wall_size := box.size
+	box.size.z *= 8.0
+	if group.can_skip_lab_sight_ray(start, finish):
+		failures.append("Resizing a wall must change its sight bounds")
+	box.size = wall_size
 	var extra := add_wall(lab, Vector3(0.0, 0.9, -2.0), Vector3(2.0, 2.0, 0.3), 0.0, false, 0)
 	if group.can_skip_lab_sight_ray(start, finish):
 		failures.append("An unregistered body must disable the corner shortcut")
