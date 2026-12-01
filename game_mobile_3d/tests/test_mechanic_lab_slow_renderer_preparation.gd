@@ -11,11 +11,11 @@ func check(condition: bool, message: String) -> void:
 	if not condition:
 		failures.append(message)
 
-func slow_updates(lab: Node3D, count: int, shader_only := false) -> int:
+func slow_updates(lab: Node3D, count: int, early_crowd := false) -> int:
 	var prepared := 0
 	for i in count:
 		lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec() - 70000)
-		prepared += int(lab._prepare_combat_resource(shader_only))
+		prepared += int(lab._prepare_combat_resource(early_crowd))
 	return prepared
 
 func run() -> void:
@@ -61,6 +61,15 @@ func run() -> void:
 
 	var queued_clips: int = lab._pending_crossbow_clips.size()
 	check(queued_clips > 0, "The fixture includes Crossbow assets queued for idle")
+	var feedback_requested := [0]
+	lab._pending_crowd_feedback_samples.clear()
+	lab._pending_crowd_feedback_samples.append(func() -> Node3D:
+		feedback_requested[0] += 1
+		return null)
+	check(slow_updates(lab, 5, true) == 0 and feedback_requested[0] == 0,
+		"Slow frames during crowd spawning leave feedback samples queued")
+	check(slow_updates(lab, 4) == 1 and feedback_requested[0] == 1,
+		"Sustained slow idle updates can prepare a crowd feedback sample")
 	var samples_requested := [0]
 	lab._pending_melee_pipeline_samples.push_front(func() -> Node3D:
 		samples_requested[0] += 1
