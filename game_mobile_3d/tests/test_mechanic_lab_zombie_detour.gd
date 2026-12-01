@@ -838,6 +838,12 @@ func run() -> void:
 		print("LAB_TWO_LIVE_BLOCKERS failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
+	if OS.get_cmdline_user_args().has("--compound-blocker-release"):
+		await check_compound_blocker_release(false)
+		await check_compound_blocker_release(true)
+		print("LAB_COMPOUND_BLOCKER_RELEASE failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--last-sighting-two-faces"):
 		await check_last_sighting_at_two_faces(1)
 		await check_last_sighting_at_two_faces(100)
@@ -880,6 +886,8 @@ func run() -> void:
 	await check_floor_edge_pursuit(100, deg_to_rad(27.0), true)
 	await check_active_crowd_at_floor_edge()
 	await check_paired_blocker_release()
+	await check_compound_blocker_release(false)
+	await check_compound_blocker_release(true)
 	await check_sight_after_crowd_dies()
 	await check_sight_with_new_wall()
 	await check_last_sighting_at_two_faces(1)
@@ -1099,5 +1107,68 @@ func check_paired_blocker_release() -> void:
 		failures.append("After release the chaser should advance and land a normal hit")
 	print("LAB_PAIRED_BLOCKER skipped=", skipped, " pose_steps=", pose_steps, " woke=", woke,
 		" progress_m=", progress, " hits=", hits)
+	lab.free()
+	await physics_frame
+
+func check_compound_blocker_release(baby: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	var zombies := spawn_detour_group(lab, 3, baby)
+	if zombies == null:
+		lab.free()
+		return
+	var follower := zombies.get_child(0) as ZOMBIE
+	var left := zombies.get_child(1) as ZOMBIE
+	var right := zombies.get_child(2) as ZOMBIE
+	follower.set_physics_process(false)
+	var width := 0.4
+	var touching_distance := follower._live_capsule.radius + left._live_capsule.radius
+	var depth := -3.0 + sqrt(touching_distance * touching_distance - width * width) + 0.006
+	# Hold both blockers in place with two side contacts in the same slide result.
+	follower.position = Vector3(0.0, 0.00094, -3.0)
+	left.position = Vector3(-width, 0.00094, depth)
+	right.position = Vector3(width, 0.00094, depth)
+	await physics_frame
+	await physics_frame
+	follower.velocity = Vector3(0.0, -3.0, 3.0)
+	follower.move_and_slide()
+	var native_peers: Array[ZOMBIE] = []
+	var first_contacts: Array[ZOMBIE] = []
+	for i in follower.get_slide_collision_count():
+		var slide := follower.get_slide_collision(i)
+		for contact in slide.get_collision_count():
+			var peer := slide.get_collider(contact) as ZOMBIE
+			if peer == null:
+				continue
+			if not native_peers.has(peer):
+				native_peers.append(peer)
+			if contact == 0 and not first_contacts.has(peer):
+				first_contacts.append(peer)
+	if not follower.is_on_floor() or not follower.is_on_wall() \
+			or native_peers.size() != 2 or first_contacts.size() != 1:
+		failures.append("The compound fixture must expose a peer outside contact zero (baby: %s)" % baby)
+		print("LAB_COMPOUND_BLOCKER fixture=false baby=", baby, " peers=", native_peers.size(), " first=", first_contacts.size())
+		lab.free()
+		await physics_frame
+		return
+
+	var primary := first_contacts[0]
+	var secondary := right if primary == left else left
+	var destination: Vector3 = lab.player.global_position
+	follower._blocked_walk = true
+	follower._update_walk_blocker(destination)
+	var tracked := follower._blocking_zombie_id == primary.get_instance_id() \
+		and follower._blocking_peer_id == secondary.get_instance_id()
+	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / ZOMBIE.PACKED_WALK_RETRY_HZ))
+	if Engine.get_physics_frames() % stride == follower._crowd_slot % stride:
+		await physics_frame
+	var waited := follower._wait_for_walk_retry(destination)
+	secondary.global_position.x += signf(secondary.global_position.x) * 3.0
+	var woke := not follower._wait_for_walk_retry(destination)
+	if not tracked or not waited or not woke:
+		failures.append("Moving the secondary peer in a compound contact must wake an off-schedule retry (baby: %s)" % baby)
+	print("LAB_COMPOUND_BLOCKER baby=", baby, " tracked=", tracked, " waited=", waited, " woke=", woke)
 	lab.free()
 	await physics_frame
