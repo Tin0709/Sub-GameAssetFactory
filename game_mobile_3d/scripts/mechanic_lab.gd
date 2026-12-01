@@ -370,6 +370,8 @@ var _player_damage_origin: Vector3
 var _player_hit_serial := 0
 var _contact_shadow_probe: PhysicsShapeQueryParameters3D
 var _contact_shadow_casters: Array[MeshInstance3D] = []
+var _contact_box_shadow_mesh: BoxMesh
+var _contact_cylinder_shadow_mesh: CylinderMesh
 var _foot_contact_tick := -1
 var _foot_contact_sole: Vector3
 var _foot_contact: Dictionary
@@ -2975,32 +2977,45 @@ func _sample_contact_shadows(point: Vector3) -> void:
 	for hit in hits:
 		if not hit.collider is StaticBody3D:
 			continue
-		var sample := _box_blocker(hit)
+		var sample := _solid_blocker(hit, true)
 		if sample.is_empty():
 			continue
 		if count == _contact_shadow_casters.size():
 			var caster := MeshInstance3D.new()
 			if _contact_shadow_casters.is_empty():
-				caster.mesh = BoxMesh.new()
 				_impact_light.shadow_caster_mask = CONTACT_SHADOW_LAYER
 				_impact_light.shadow_bias = 0.01
 				_impact_light.shadow_normal_bias = 0.1
 				$Sun.shadow_caster_mask &= ~CONTACT_SHADOW_LAYER
-			else:
-				caster.mesh = _contact_shadow_casters[0].mesh
 			caster.layers = CONTACT_SHADOW_LAYER
 			caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			caster.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			$CombatEffects.add_child(caster)
 			_contact_shadow_casters.append(caster)
 		var caster := _contact_shadow_casters[count]
+		var mesh := _contact_shadow_mesh(sample.get("cylinder", false))
+		if caster.mesh != mesh:
+			caster.mesh = mesh
 		caster.global_transform = sample.transform.scaled_local(sample.size)
 		caster.show()
 		count += 1
 	for index in range(count, _contact_shadow_casters.size()):
 		_contact_shadow_casters[index].hide()
-	# Only nearby wall boxes enter the short-lived positional shadow pass.
+	# Only nearby supported colliders enter the short-lived positional shadow pass.
 	_impact_light.shadow_enabled = count > 0
+
+func _contact_shadow_mesh(cylinder: bool) -> Mesh:
+	if not cylinder:
+		if _contact_box_shadow_mesh == null:
+			_contact_box_shadow_mesh = BoxMesh.new()
+		return _contact_box_shadow_mesh
+	if _contact_cylinder_shadow_mesh == null:
+		_contact_cylinder_shadow_mesh = CylinderMesh.new()
+		_contact_cylinder_shadow_mesh.height = 1.0
+		# A straight-sided caster needs no extra height subdivisions.
+		_contact_cylinder_shadow_mesh.rings = 0
+		_contact_cylinder_shadow_mesh.radial_segments = 32
+	return _contact_cylinder_shadow_mesh
 
 func _clear_contact_shadows() -> void:
 	if not _impact_light.shadow_enabled:
