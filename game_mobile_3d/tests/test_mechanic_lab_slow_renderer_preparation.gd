@@ -1,0 +1,80 @@
+extends SceneTree
+
+const LAB := preload("res://scenes/dev/MechanicLab.tscn")
+
+var failures: Array[String] = []
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(condition: bool, message: String) -> void:
+	if not condition:
+		failures.append(message)
+
+func slow_updates(lab: Node3D, count: int, shader_only := false) -> int:
+	var prepared := 0
+	for i in count:
+		lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec() - 70000)
+		prepared += int(lab._prepare_combat_resource(shader_only))
+	return prepared
+
+func run() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.set_process(false)
+	lab._set_combat_audio(false)
+	var previous_cap := Engine.max_fps
+	Engine.max_fps = 60
+	for i in 8:
+		await physics_frame
+	var player: CharacterBody3D = lab.player
+	check(player.is_on_floor(), "The idle player has floor support")
+
+	lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec() - 1000000)
+	check(not lab._prepare_combat_resource(), "A single long frame does not open a preparation slot")
+	check(slow_updates(lab, 5, true) == 0, "Slow frames during crowd spawning do not prepare projectile shaders")
+	check(slow_updates(lab, 3) == 0 and lab._next_projectile_shader == 0,
+		"Slow idle frames wait before starting renderer work")
+	check(slow_updates(lab, 1) == 1 and lab._next_projectile_shader == 1,
+		"Sustained slow idle frames prepare one shader")
+
+	check(slow_updates(lab, 3) == 0, "The quiet interval restarts after each preparation item")
+	player.set("combat_requested", true)
+	check(slow_updates(lab, 5) == 0, "Combat input always takes priority over preparation")
+	player.set("combat_requested", false)
+	check(slow_updates(lab, 3) == 0, "The slow slot waits for fresh idle time after combat")
+	player.set("scripted_input", true)
+	player.set("requested_direction", Vector2.RIGHT)
+	check(slow_updates(lab, 5) == 0, "Movement input blocks slow preparation slots")
+	player.set("requested_direction", Vector2.ZERO)
+	check(slow_updates(lab, 3) == 0, "The slow slot waits for fresh idle time after movement")
+	check(slow_updates(lab, 9) == 3 and lab._next_projectile_shader == 4,
+		"Slow idle updates finish the remaining projectile shaders one per interval")
+
+	var group := lab.get_node("Zombies")
+	check(group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true),
+		"The fixture can create a live zombie")
+	check(slow_updates(lab, 5) == 0, "Slow preparation yields while a zombie is present")
+	for zombie in group.get_children():
+		zombie.free()
+
+	var queued_clips: int = lab._pending_crossbow_clips.size()
+	check(queued_clips > 0, "The fixture includes Crossbow assets queued for idle")
+	var samples_requested := [0]
+	lab._pending_melee_pipeline_samples.push_front(func() -> Node3D:
+		samples_requested[0] += 1
+		return null)
+	check(slow_updates(lab, 4) == 1 and samples_requested[0] == 1,
+		"Slow idle updates can prepare a melee renderer sample after the projectile shaders")
+	lab._pending_melee_pipeline_samples.clear()
+	check(slow_updates(lab, 8) == 0 and lab._pending_crossbow_clips.size() == queued_clips,
+		"Slow slots do not import Crossbow clips")
+	lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
+	check(lab._prepare_combat_resource() and lab._pending_crossbow_clips.size() == queued_clips - 1,
+		"A normal frame can still prepare a Crossbow clip")
+
+	Engine.max_fps = previous_cap
+	lab.free()
+	print("LAB_SLOW_RENDERER_PREPARATION failures=", failures)
+	quit(0 if failures.is_empty() else 1)
