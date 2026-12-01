@@ -990,6 +990,7 @@ func check_jump_tail_cover(lab, selector: OptionButton) -> void:
 	var column_core := AABB(-half, half * 2.0)
 	for frame in 70:
 		await process_frame
+		await create_timer(0.0).timeout
 		if player.is_on_floor() or player.combo.active() or ribbon.mesh.get_surface_count() == 0:
 			continue
 		mask_on_restored_blade = mask_on_restored_blade or lab._weapon_mesh.material_override != equipped_override
