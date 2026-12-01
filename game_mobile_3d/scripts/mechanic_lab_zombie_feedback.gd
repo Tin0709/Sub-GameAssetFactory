@@ -5,6 +5,7 @@ const HealthBars := preload("res://scripts/mechanic_lab_health_bars.gd")
 const DamageNumbers := preload("res://scripts/mechanic_lab_damage_numbers.gd")
 const FILL_HOLD_SECONDS := 0.12
 const FILL_DRAIN_PER_SECOND := 1.9
+const NUMBER_START_SIDE_OFFSET := 0.12
 
 var digits: Array[Texture2D]
 var effects: Node3D
@@ -126,7 +127,7 @@ static func spawn_number(amount: int, glyphs: Array[Texture2D], parent: Node3D,
 		number.add_child(sprite)
 		sprites.append(sprite)
 	parent.add_child(number, true)
-	number.global_position = origin + lateral * 0.12
+	number.global_position = origin + lateral * NUMBER_START_SIDE_OFFSET
 	number.scale = Vector3.ONE * 0.85
 	var tween := number.create_tween().set_parallel()
 	tween.tween_property(number, "global_position", number.global_position + Vector3.UP * 0.74 + lateral * 0.32,

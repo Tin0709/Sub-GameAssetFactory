@@ -109,6 +109,7 @@ const CROWD_SPAWN_BUDGET_USEC := 2500
 const CROWD_PREWARM_PAUSE_COUNT := 50
 const PLAYER_HIT_FLASH_DURATION := 0.10
 const PLAYER_DAMAGE_TINT := Color(1.0, 0.18, 0.22)
+const PLAYER_DAMAGE_GLYPH_GAP := 0.04
 const CONTACT_LIGHT_DURATION := 0.17
 const CONTACT_SHADOW_LAYER := 1 << 18
 const CONTACT_SHADOW_LIMIT := 8
@@ -3743,16 +3744,45 @@ func _queue_player_damage() -> void:
 
 func _present_player_damage() -> void:
 	_queue_player_damage()
+	if _player_damage_batches.is_empty():
+		return
+	var view := camera.global_basis
+	var separate := _player_damage_batches.size() > 1
+	var occupied: Array[Rect2] = []
+	var glyphs: Array[Texture2D] = $Zombies.damage_digits()
 	for batch in _player_damage_batches:
-		var lateral := camera.global_basis.x * (1.0 if _player_hit_serial % 2 == 0 else -1.0)
+		var lateral := view.x * (1.0 if _player_hit_serial % 2 == 0 else -1.0)
 		_player_hit_serial += 1
-		var tween := DamageFeedback.spawn_number(batch.amount, $Zombies.damage_digits(), _player_damage_numbers,
-			batch.origin, lateral, PLAYER_DAMAGE_TINT)
+		var origin: Vector3 = batch.origin
+		if separate:
+			origin = _separate_player_damage(batch.amount, origin, lateral, view, occupied)
+		var tween := DamageFeedback.spawn_number(batch.amount, glyphs, _player_damage_numbers,
+			origin, lateral, PLAYER_DAMAGE_TINT)
 		if tween != null:
 			# The current frame's delta can include time before the hit.
 			tween.pause()
 			get_tree().process_frame.connect(tween.play, CONNECT_ONE_SHOT)
 	_player_damage_batches.clear()
+
+func _separate_player_damage(amount: int, origin: Vector3, lateral: Vector3, view: Basis,
+		occupied: Array[Rect2]) -> Vector3:
+	# Reserve the full billboard at its pop overshoot. Wider totals need more
+	# room on either side, and a third nearby total can use a higher row.
+	var width := DamageFeedback.DamageNumbers.DIGIT_SIZE \
+		+ (str(amount).length() - 1) * DamageFeedback.DamageNumbers.DIGIT_ADVANCE
+	var size := Vector2(width, DamageFeedback.DamageNumbers.DIGIT_SIZE) \
+		* (DamageFeedback.DamageNumbers.NUMBER_PIXEL_SIZE * DamageFeedback.DamageNumbers.LAYOUT_POP_SCALE)
+	var side_offset := size.x * 0.5 + PLAYER_DAMAGE_GLYPH_GAP
+	var center := origin + lateral * side_offset
+	var footprint := Rect2(Vector2(center.dot(view.x), center.dot(view.y)) - size * 0.5, size)
+	var start_y := footprint.position.y
+	for earlier in occupied:
+		if footprint.position.x < earlier.end.x + PLAYER_DAMAGE_GLYPH_GAP \
+				and footprint.end.x > earlier.position.x - PLAYER_DAMAGE_GLYPH_GAP:
+			footprint.position.y = maxf(footprint.position.y, earlier.end.y + PLAYER_DAMAGE_GLYPH_GAP)
+	occupied.append(footprint)
+	return origin + lateral * (side_offset - DamageFeedback.NUMBER_START_SIDE_OFFSET) \
+		+ view.y * (footprint.position.y - start_y)
 
 func _clear_player_flash() -> void:
 	for mesh: MeshInstance3D in _player_overlays:
