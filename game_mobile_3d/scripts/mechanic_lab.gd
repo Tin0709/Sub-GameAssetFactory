@@ -110,6 +110,7 @@ const CROWD_PREWARM_PAUSE_COUNT := 50
 const PLAYER_HIT_FLASH_DURATION := 0.10
 const PLAYER_DAMAGE_TINT := Color(1.0, 0.18, 0.22)
 const PLAYER_DAMAGE_GLYPH_GAP := 0.04
+const PLAYER_DAMAGE_MAX_SIDE_ADJUSTMENT := 0.5
 const CONTACT_LIGHT_DURATION := 0.17
 const CONTACT_SHADOW_LAYER := 1 << 18
 const CONTACT_SHADOW_LIMIT := 8
@@ -3757,15 +3758,19 @@ func _present_player_damage() -> void:
 	if _player_damage_batches.is_empty():
 		return
 	var view := camera.global_basis
-	var separate := _player_damage_batches.size() > 1
+	var same_frame := _player_damage_batches.size() > 1
 	var occupied: Array[Rect2] = []
+	for number: Node3D in _player_damage_numbers.get_children():
+		if not number.is_queued_for_deletion():
+			occupied.append(_player_damage_footprint(int(number.get_meta("amount")), number.global_position, view))
+	occupied.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y < b.position.y)
 	var glyphs: Array[Texture2D] = $Zombies.damage_digits()
 	for batch in _player_damage_batches:
 		var lateral := view.x * (1.0 if _player_hit_serial % 2 == 0 else -1.0)
 		_player_hit_serial += 1
 		var origin: Vector3 = batch.origin
-		if separate:
-			origin = _separate_player_damage(batch.amount, origin, lateral, view, occupied)
+		if same_frame or not occupied.is_empty():
+			origin = _separate_player_damage(batch.amount, origin, lateral, view, occupied, same_frame)
 		var tween := DamageFeedback.spawn_number(batch.amount, glyphs, _player_damage_numbers,
 			origin, lateral, PLAYER_DAMAGE_TINT)
 		if tween != null:
@@ -3774,25 +3779,46 @@ func _present_player_damage() -> void:
 			get_tree().process_frame.connect(tween.play, CONNECT_ONE_SHOT)
 	_player_damage_batches.clear()
 
-func _separate_player_damage(amount: int, origin: Vector3, lateral: Vector3, view: Basis,
-		occupied: Array[Rect2]) -> Vector3:
-	# Reserve the full billboard at its pop overshoot. Wider totals need more
-	# room on either side, and a third nearby total can use a higher row.
+func _player_damage_footprint(amount: int, center: Vector3, view: Basis) -> Rect2:
 	var width := DamageFeedback.DamageNumbers.DIGIT_SIZE \
 		+ (str(amount).length() - 1) * DamageFeedback.DamageNumbers.DIGIT_ADVANCE
 	var size := Vector2(width, DamageFeedback.DamageNumbers.DIGIT_SIZE) \
 		* (DamageFeedback.DamageNumbers.NUMBER_PIXEL_SIZE * DamageFeedback.DamageNumbers.LAYOUT_POP_SCALE)
-	var side_offset := size.x * 0.5 + PLAYER_DAMAGE_GLYPH_GAP
-	var center := origin + lateral * side_offset
-	var footprint := Rect2(Vector2(center.dot(view.x), center.dot(view.y)) - size * 0.5, size)
-	var start_y := footprint.position.y
+	return Rect2(Vector2(center.dot(view.x), center.dot(view.y)) - size * 0.5, size)
+
+func _separate_player_damage(amount: int, origin: Vector3, lateral: Vector3, view: Basis,
+		occupied: Array[Rect2], same_frame: bool) -> Vector3:
+	# Place the new billboard without moving numbers already in flight.
+	var side := lateral.dot(view.x)
+	var center := origin + lateral * DamageFeedback.NUMBER_START_SIDE_OFFSET
+	var footprint := _player_damage_footprint(amount, center, view)
+	var start := footprint.position
+	if same_frame:
+		footprint.position.x += side * (footprint.size.x * 0.5 + PLAYER_DAMAGE_GLYPH_GAP \
+			- DamageFeedback.NUMBER_START_SIDE_OFFSET)
+	var preferred_x := footprint.position.x
+	# A small outward step usually preserves the hit height. Keep larger
+	# groups close to the character by allowing the overflow to rise instead.
+	for _attempt in occupied.size():
+		var before := footprint.position.x
+		for earlier in occupied:
+			if footprint.intersects(earlier.grow(PLAYER_DAMAGE_GLYPH_GAP)):
+				footprint.position.x = earlier.end.x + PLAYER_DAMAGE_GLYPH_GAP if side > 0.0 \
+					else earlier.position.x - footprint.size.x - PLAYER_DAMAGE_GLYPH_GAP
+		if is_equal_approx(footprint.position.x, before):
+			break
+		if absf(footprint.position.x - preferred_x) > PLAYER_DAMAGE_MAX_SIDE_ADJUSTMENT:
+			footprint.position.x = preferred_x
+			break
 	for earlier in occupied:
-		if footprint.position.x < earlier.end.x + PLAYER_DAMAGE_GLYPH_GAP \
-				and footprint.end.x > earlier.position.x - PLAYER_DAMAGE_GLYPH_GAP:
-			footprint.position.y = maxf(footprint.position.y, earlier.end.y + PLAYER_DAMAGE_GLYPH_GAP)
-	occupied.append(footprint)
-	return origin + lateral * (side_offset - DamageFeedback.NUMBER_START_SIDE_OFFSET) \
-		+ view.y * (footprint.position.y - start_y)
+		if footprint.intersects(earlier.grow(PLAYER_DAMAGE_GLYPH_GAP)):
+			footprint.position.y = earlier.end.y + PLAYER_DAMAGE_GLYPH_GAP
+	var index := occupied.size()
+	while index > 0 and footprint.position.y < occupied[index - 1].position.y:
+		index -= 1
+	occupied.insert(index, footprint)
+	var offset := footprint.position - start
+	return origin + view.x * offset.x + view.y * offset.y
 
 func _clear_player_flash() -> void:
 	for mesh: MeshInstance3D in _player_overlays:
