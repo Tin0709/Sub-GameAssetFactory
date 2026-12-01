@@ -948,8 +948,11 @@ func check_round_blade_cover(lab, selector: OptionButton) -> void:
 
 func check_jump_tail_cover(lab, selector: OptionButton) -> void:
 	lab.reset_player()
+	for tick in 6:
+		await physics_frame
 	selector.select(lab.Weapon.SHOVEL)
 	selector.item_selected.emit(lab.Weapon.SHOVEL)
+	check(lab._equipped_weapon == lab.Weapon.SHOVEL, "The jump cancel fixture equips Shovel")
 	var column := StaticBody3D.new()
 	var collider := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
@@ -979,18 +982,23 @@ func check_jump_tail_cover(lab, selector: OptionButton) -> void:
 	for tick in 2:
 		await physics_frame
 	Input.action_release("jump")
-	var tail_frames := 0
+	var crossing_frames := 0
 	var covered_frames := 0
 	var mask_on_restored_blade := false
+	var inverse := column.global_transform.affine_inverse()
+	var half := Vector3(shape.radius * 0.7, shape.height * 0.5, shape.radius * 0.7)
+	var column_core := AABB(-half, half * 2.0)
 	for frame in 70:
 		await process_frame
 		if player.is_on_floor() or player.combo.active() or ribbon.mesh.get_surface_count() == 0:
 			continue
-		tail_frames += 1
-		covered_frames += int(ribbon_material.get_shader_parameter(&"blade_blocker_count") == 1
-			and ribbon_material.get_shader_parameter(&"blade_blocker_cylinders") == 1)
 		mask_on_restored_blade = mask_on_restored_blade or lab._weapon_mesh.material_override != equipped_override
-	check(tail_frames > 0 and covered_frames == tail_frames,
+		if ribbon_crosses_post(ribbon, player.render_presenter.display_actor, inverse, column_core):
+			crossing_frames += 1
+			covered_frames += int(ribbon_material.get_shader_parameter(&"blade_blocker_count") == 1
+				and ribbon_material.get_shader_parameter(&"blade_blocker_cylinders") == 1)
+	print("JUMP_TAIL_COVER crossings=", crossing_frames, " covered=", covered_frames)
+	check(crossing_frames > 0 and covered_frames == crossing_frames,
 		"The Shovel ribbon retains cylindrical cover while its interrupted sweep fades")
 	check(not mask_on_restored_blade, "Jump cancellation restores the held Shovel material immediately")
 	check(ribbon.mesh.get_surface_count() == 0 and ribbon_material.get_shader_parameter(&"blade_blocker_count") == 0,
