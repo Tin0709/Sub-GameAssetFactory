@@ -29,6 +29,12 @@ func run() -> void:
 		and material.get_shader_parameter(&"use_source_slash") == true,
 		"MechanicLab loads the verified native slash texture into the ribbon material")
 	var selector := lab.get_node("HUD/Weapon") as OptionButton
+	if "--historical-ribbon-cover" in OS.get_cmdline_user_args():
+		await check_historical_ribbon_cover(lab, selector)
+		lab.free()
+		print("HISTORICAL_RIBBON_COVER failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	for slot in [0, 1, 2, 5, 8, 9, 10]:
 		lab.reset_player()
 		for i in 8:
@@ -94,6 +100,7 @@ func run() -> void:
 	await check_extended_blade_cover(lab, selector)
 	await check_round_blade_cover(lab, selector)
 	await check_jump_tail_cover(lab, selector)
+	await check_historical_ribbon_cover(lab, selector)
 	await check_shovel_ribbon_history(lab, selector)
 	await check_ribbon_head_tracking(lab, selector)
 	lab.free()
@@ -1007,6 +1014,72 @@ func check_jump_tail_cover(lab, selector: OptionButton) -> void:
 	column.free()
 
 
+func check_historical_ribbon_cover(lab, selector: OptionButton) -> void:
+	lab.reset_player()
+	for tick in 8:
+		await physics_frame
+	selector.select(lab.Weapon.SABRE)
+	selector.item_selected.emit(lab.Weapon.SABRE)
+	var post := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 0.10
+	shape.height = 3.0
+	collider.shape = shape
+	post.add_child(collider)
+	post.position = Vector3(0.11, 1.5, 0.95)
+	lab.add_child(post)
+	for tick in 8:
+		await physics_frame
+	var player = lab.player
+	var ribbon := player.effects.ribbon as MeshInstance3D
+	var material := ribbon.material_override as ShaderMaterial
+	attack(true)
+	for tick in 2:
+		await physics_frame
+	attack(false)
+	for tick in 10:
+		await physics_frame
+		if player.effects.samples.size() >= 3:
+			break
+	check(player.effects.samples.size() >= 3 and player.combo.active(),
+		"The Sabre creates a visible ground sweep before the lateral jump")
+	var origin: Vector3 = player.global_position
+	var before_jump := Vector2(origin.x, origin.z)
+	Input.action_press("jump")
+	Input.action_press("move_left")
+	for tick in 2:
+		await physics_frame
+	Input.action_release("jump")
+	var exposed_frames := 0
+	var historical_frames := 0
+	var timeout := Engine.get_physics_frames() + 9
+	while Engine.get_physics_frames() < timeout:
+		await process_frame
+		await create_timer(0.0).timeout
+		if player.is_on_floor() or player.combo.active() or ribbon.mesh.get_surface_count() == 0:
+			continue
+		var display_actor: Vector3 = player.render_presenter.display_actor
+		if Vector2(display_actor.x, display_actor.z).distance_to(before_jump) < 0.08:
+			continue
+		if material.get_shader_parameter(&"blade_blocker_count") != 1:
+			continue
+		exposed_frames += 1
+		var arrays: Array = ribbon.mesh.surface_get_arrays(0)
+		if arrays[Mesh.ARRAY_TEX_UV2] is PackedVector2Array:
+			for anchor: Vector2 in arrays[Mesh.ARRAY_TEX_UV2]:
+				if anchor.distance_to(before_jump) < 0.035:
+					historical_frames += 1
+					break
+	Input.action_release("move_left")
+	check(exposed_frames > 0, "The lateral jump moves the player while earlier Sabre geometry is still visible near the post")
+	check(historical_frames > 0 and material.get_shader_parameter(&"use_historical_cover_origin") == true,
+		"The Sabre tail keeps its sampled cover origin after the player moves")
+	print("RIBBON_HISTORICAL_ORIGIN displaced_frames=", exposed_frames, " anchored_frames=", historical_frames)
+	lab.reset_player()
+	post.free()
+
+
 func check_cluttered_blade_cover() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -1088,6 +1161,8 @@ func check_world_map_slash() -> void:
 	var material := ribbon.material_override as ShaderMaterial
 	check(material != null and not material.get_shader_parameter(&"sword_ribbon_head"),
 		"WorldMap leaves the MechanicLab Sword ribbon head disabled")
+	check(material != null and not material.get_shader_parameter(&"use_historical_cover_origin"),
+		"WorldMap leaves the MechanicLab historical ribbon cover origin disabled")
 	check(material != null and not material.get_shader_parameter(&"use_source_stab"),
 		"WorldMap leaves the MechanicLab Sword stab mask disabled")
 	var source: Texture2D
