@@ -257,6 +257,7 @@ var _poise := MAX_POISE
 var _poise_recovery_wait := 0.0
 var _attack_cooldown := 0.0
 var _windup_target_start := Vector3.ZERO
+var telegraph_serial := 0
 var _target_visible := false
 var _target_aggressive := false
 var _sight_state_seconds := 0.0
@@ -869,6 +870,10 @@ func _emit_walk_step(clip: StringName, previous_phase: float) -> void:
 func _has_source_baby_stride() -> bool:
 	return is_baby and is_equal_approx(animation.current_animation_length, ActionsStuff.BABY_STRIDE_SECONDS)
 
+func can_play_telegraph(serial: int) -> bool:
+	return health > 0 and telegraph_serial == serial and _living_state(animation.current_animation) == ATTACK \
+		and animation.current_animation_position < _attack_contact
+
 func _check_melee_contact() -> void:
 	if target.get("is_dead") == true:
 		return
@@ -1423,6 +1428,7 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 		_windup_target_start = target_position
 		animation.play(_living_clip(ATTACK), 0.1)
 		_attack_cooldown = MELEE_COOLDOWN
+		telegraph_serial += 1
 		melee_audio.emit(combat_center(), false)
 	else:
 		_play_loop(IDLE)

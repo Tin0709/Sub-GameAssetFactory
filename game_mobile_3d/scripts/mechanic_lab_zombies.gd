@@ -6,6 +6,7 @@ signal melee_contact_visual(zombie: Zombie, point: Vector3, serial: int, visual:
 signal sabre_landing(point: Vector3, serial: int)
 signal player_hit(amount: int)
 signal zombie_attack_audio(point: Vector3, contact: bool)
+signal zombie_telegraph_audio(point: Vector3, source: Zombie)
 signal baby_attack_audio(point: Vector3, contact: bool)
 signal zombie_swing_audio(point: Vector3)
 signal zombie_reaction_audio(point: Vector3, lethal: bool, baby: bool)
@@ -386,7 +387,7 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 	zombie.actions_stuff_landing = _baby_landing if baby else _adult_landing
 	zombie.corpse_lifetime = corpse_lifetime
 	zombie.melee_hit.connect(player_hit.emit)
-	zombie.melee_audio.connect(baby_attack_audio.emit if baby else zombie_attack_audio.emit)
+	zombie.melee_audio.connect(_relay_melee_audio.bind(zombie))
 	if baby and zombie_swing_audio.has_connections():
 		zombie.swing_audio.connect(zombie_swing_audio.emit)
 	if zombie_step_audio.has_connections():
@@ -396,6 +397,14 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 	_spawn_serial += 1
 	add_child(zombie, true)
 	zombie.look_at(floor_position, Vector3.UP, true)
+
+func _relay_melee_audio(point: Vector3, contact: bool, zombie: Zombie) -> void:
+	if not contact and zombie_telegraph_audio.has_connections():
+		zombie_telegraph_audio.emit(point, zombie)
+	elif zombie.is_baby:
+		baby_attack_audio.emit(point, contact)
+	else:
+		zombie_attack_audio.emit(point, contact)
 
 func _spawn_search_for(floor_position: Vector3, facing: Basis) -> SpawnSearch:
 	var positions: PackedVector3Array = []

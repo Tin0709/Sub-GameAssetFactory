@@ -608,6 +608,7 @@ func _ready() -> void:
 		$Zombies.melee_contact_visual.connect(_on_melee_contact_visual)
 		$Zombies.sabre_landing.connect(_on_sabre_landing)
 		$Zombies.player_hit.connect(_on_player_hit)
+		$Zombies.zombie_telegraph_audio.connect(_combat_audio.zombie_telegraph)
 		$Zombies.zombie_attack_audio.connect(_combat_audio.zombie_attack)
 		$Zombies.baby_attack_audio.connect(_combat_audio.zombie_attack.bind(true))
 		$Zombies.zombie_swing_audio.connect(_combat_audio.baby_swing)
