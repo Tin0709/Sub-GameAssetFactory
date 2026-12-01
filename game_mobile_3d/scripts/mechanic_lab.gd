@@ -370,6 +370,7 @@ var _player_overlays: Dictionary[MeshInstance3D, Material] = {}
 var _player_damage_numbers: Node3D
 var _zombie_damage_numbers: DamageNumbers
 var _pending_player_damage := 0
+var _player_damage_batches: Array[Dictionary] = []
 var _player_damage_tick := -1
 var _player_damage_origin: Vector3
 var _player_hit_serial := 0
@@ -1569,7 +1570,7 @@ func _update_time_label() -> void:
 	$HUD/TimeOfDay.text = "%02d:%02d  ·  T đổi giờ" % [floori(minutes / 60.0), minutes % 60]
 
 func _process(delta: float) -> void:
-	_flush_player_damage()
+	_present_player_damage()
 	if _combat_audio != null:
 		_combat_audio.flush_zombie_steps()
 		_combat_audio.flush_zombie_idle()
@@ -3506,20 +3507,30 @@ func _show_player_hit(lost: int) -> void:
 	# Several physics ticks can run before the next frame is drawn.
 	var tick := Engine.get_physics_frames()
 	if _player_damage_tick != tick:
-		_flush_player_damage()
+		_queue_player_damage()
 		_player_damage_tick = tick
 	if _pending_player_damage == 0:
 		_player_damage_origin = player.global_position + Vector3.UP * 2.32
 	_pending_player_damage += lost
 
-func _flush_player_damage() -> void:
+func _queue_player_damage() -> void:
 	if _pending_player_damage == 0:
 		return
-	var lateral := camera.global_basis.x * (1.0 if _player_hit_serial % 2 == 0 else -1.0)
-	_player_hit_serial += 1
-	DamageFeedback.spawn_number(_pending_player_damage, $Zombies.damage_digits(), _player_damage_numbers,
-		_player_damage_origin, lateral, PLAYER_DAMAGE_TINT)
+	_player_damage_batches.append({"amount": _pending_player_damage, "origin": _player_damage_origin})
 	_pending_player_damage = 0
+
+func _present_player_damage() -> void:
+	_queue_player_damage()
+	for batch in _player_damage_batches:
+		var lateral := camera.global_basis.x * (1.0 if _player_hit_serial % 2 == 0 else -1.0)
+		_player_hit_serial += 1
+		var tween := DamageFeedback.spawn_number(batch.amount, $Zombies.damage_digits(), _player_damage_numbers,
+			batch.origin, lateral, PLAYER_DAMAGE_TINT)
+		if tween != null:
+			# The current frame's delta can include time before the hit.
+			tween.pause()
+			get_tree().process_frame.connect(tween.play, CONNECT_ONE_SHOT)
+	_player_damage_batches.clear()
 
 func _clear_player_flash() -> void:
 	for mesh: MeshInstance3D in _player_overlays:
@@ -3544,6 +3555,7 @@ func reset_player() -> void:
 	$CombatHUD/PlayerHealth.text = "%d / %d HP" % [player_health, MAX_PLAYER_HEALTH]
 	_clear_player_flash()
 	_pending_player_damage = 0
+	_player_damage_batches.clear()
 	if _player_damage_numbers != null:
 		for number: Node3D in _player_damage_numbers.get_children():
 			number.hide()

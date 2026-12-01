@@ -106,9 +106,9 @@ func _spawn_number(amount: int, origin: Vector3, splash: bool, opacity: float) -
 		spawn_number(amount, digits, effects, origin, lateral, Color(1.0, 1.0, 1.0, opacity))
 
 static func spawn_number(amount: int, glyphs: Array[Texture2D], parent: Node3D,
-		origin: Vector3, lateral: Vector3, tint: Color = Color.WHITE) -> void:
+		origin: Vector3, lateral: Vector3, tint: Color = Color.WHITE) -> Tween:
 	if glyphs.size() != DamageNumbers.DIGIT_COUNT:
-		return
+		return null
 	var number := Node3D.new()
 	number.name = "DamageNumber"
 	number.set_meta("amount", amount)
@@ -137,6 +137,7 @@ static func spawn_number(amount: int, glyphs: Array[Texture2D], parent: Node3D,
 		tween.tween_property(sprite, "modulate:a", 0.0, DamageNumbers.FADE_DURATION).set_delay(
 			DamageNumbers.NUMBER_DURATION - DamageNumbers.FADE_DURATION)
 	tween.chain().tween_callback(number.queue_free)
+	return tween
 
 static func load_digits(path: String) -> Array[Texture2D]:
 	const DIGIT_SIZE := DamageNumbers.DIGIT_SIZE
