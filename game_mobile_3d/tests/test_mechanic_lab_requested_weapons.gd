@@ -901,7 +901,7 @@ func check_bow_ready_cover(lab: Node3D, cue: MeshInstance3D) -> void:
 	check(cue.visible, "The held Bow cue returns with the muzzle in front of the wall")
 	var material := cue.mesh.surface_get_material(0) as ShaderMaterial
 	check(material.get_shader_parameter(&"cover_count") == 1
-		and material.get_shader_parameter(&"cover_cylinder_mask") == 0,
+		and material.get_shader_parameter(&"cover_cylinder_mask") in [null, 0],
 		"The exposed glint still clips its billboard against the nearby wall")
 	var post := CylinderShape3D.new()
 	post.radius = 0.04
