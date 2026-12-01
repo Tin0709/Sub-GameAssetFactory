@@ -978,6 +978,17 @@ func check_mixed_wave(group: Node) -> void:
 		failures.append("The paced wave must finish with 80 adults and 20 babies")
 	print("CROWD_MIXED_WAVE_POPULATION adults=", previous - babies, " babies=", babies,
 		" largest_batch=", largest_batch, " actions_stuff=", use_actions, " status=", status.text)
+	for zombie in group.get_children():
+		zombie.free()
+	# Simulate a completed preparation without a usable model.
+	group._baby_visual = null
+	picker.select(picker.get_item_index(1))
+	button.pressed.emit()
+	await process_frame
+	await process_frame
+	if group.get_child_count() != 0 or button.disabled or picker.disabled \
+			or not status.text.begins_with("Thiếu dữ liệu Baby Zombie"):
+		failures.append("A missing baby model must stop the wave before spawning adults")
 
 func check_crowd_counts(group: Node) -> void:
 	var picker := lab.get_node_or_null("HUD/CrowdSpawnCount") as OptionButton

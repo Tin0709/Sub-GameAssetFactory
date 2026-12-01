@@ -140,6 +140,7 @@ func run() -> void:
 	quality.select(low_index)
 	quality.item_selected.emit(low_index)
 	select_floor(lab, 1)
+	lab.get_node("HUD/CrowdComposition").select(1)
 	select_action(lab, 0)
 	set_values(lab, b, 25, false, b_animation, 85)
 	select_frame_rate(lab, 60)
@@ -157,6 +158,7 @@ func run() -> void:
 		quality.select(balanced_index)
 		quality.item_selected.emit(balanced_index)
 	select_floor(lab, 2)
+	lab.get_node("HUD/CrowdComposition").select(0)
 	select_action(lab, 2)
 	lab.free()
 	check(Engine.max_fps == 75, "Leaving the Lab restores the app cap")
@@ -166,6 +168,7 @@ func run() -> void:
 	select_action(lab, 1)
 	check(Engine.max_fps == 30, "Loading A restores 30 FPS")
 	check(values_match(lab, a, 150, true), "Slot A restores sliders, crowd count and live values after reopening")
+	check(lab.get_node("HUD/CrowdComposition").get_selected_id() == 1, "Loading A restores the mixed crowd")
 	check(lab.get_node("HUD/AudioMixPanel/Rows/Weapon/Slider").value == 35.0, "Loading A restores the weapon mix")
 	check(lab.get_node("HUD/ImpactFxPanel/Rows/ContactSparkQuality").get_selected_id() == 1,
 		"Loading A restores reduced contact sparks by the existing preset ID")
@@ -180,6 +183,7 @@ func run() -> void:
 	select_action(lab, 3)
 	check(Engine.max_fps == 60, "Loading B restores 60 FPS")
 	check(values_match(lab, b, 25, false), "Slot B restores a distinct configuration")
+	check(lab.get_node("HUD/CrowdComposition").get_selected_id() == 0, "Loading B restores adults only")
 	check(lab.get_node("HUD/AudioMixPanel/Rows/Weapon/Slider").value == 100.0, "Loading B restores full weapon level")
 	check(lab.get_node("HUD/ImpactFxPanel/Rows/ContactSparkQuality").get_selected_id() == 2, "Loading B restores the balanced spark budget")
 	check_impact_values(lab, 85.0, 65.0)
@@ -193,6 +197,7 @@ func run() -> void:
 	select_action(lab, 4)
 	check(Engine.max_fps == 75, "Restoring defaults inherits the app's cap")
 	check(values_match(lab, baseline, 100, false), "Restoring defaults updates the HUD and runtime together")
+	check(lab.get_node("HUD/CrowdComposition").get_selected_id() == 0, "Defaults restore adults only")
 	check_weapon_vfx_values(lab, 100.0, 100.0, 100.0)
 	check(lab.get_node("HUD/ImpactFxPanel/Rows/ContactSparkQuality").get_selected_id() == 0,
 		"Defaults restore the full spark budget")
@@ -216,6 +221,7 @@ func run() -> void:
 	select_action(lab, 3)
 	check(Engine.max_fps == 75, "Loading a preset saved before the FPS control inherits the app cap")
 	check(values_match(lab, baseline, 100, false), "Older presets use reference physics values for the added controls")
+	check(lab.get_node("HUD/CrowdComposition").get_selected_id() == 0, "Older presets use the default adult crowd")
 	check_impact_values(lab, 100.0, 100.0)
 	check_weapon_vfx_values(lab, 100.0, 100.0, 100.0)
 	check(lab.get_node("HUD/FloorSurface").selected == 0 and lab.get("_floor_surface") == "grass",
