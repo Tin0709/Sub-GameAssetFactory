@@ -269,13 +269,21 @@ func _fire_projectile(origin: Vector3, direction: Vector3, serial: int, clearanc
 			# Assisted aim can point back from the muzzle to a close target.
 			# Contact is on the outward path before the shot gains that heading.
 			impact_direction = muzzle_path.normalized()
+		var prop_direction := direction
+		if terrain and direction.dot(obstruction.normal) >= 0.0:
+			# The clearance sweep can reach a side wall while the shot aims away.
+			prop_direction = muzzle_path.normalized()
 		if launch_sample >= 0.0:
 			var impact := _queue_impact(obstruction, impact_direction, charged, terrain, 0.0, 0.0)
 			impact.serial = serial
 			impact.release_time = launch_sample
+			if terrain:
+				impact.prop_direction = prop_direction
 			obstruction.defer_feedback = not terrain
 		else:
 			_spawn_impact_sparks(obstruction, impact_direction, 0.0, charged)
+			if terrain:
+				_embed_on_terrain(obstruction, prop_direction, Engine.get_process_frames())
 		_report_impact(obstruction, impact_direction, serial, strike)
 		set_physics_process(true)
 		return true
@@ -508,8 +516,8 @@ func _present_impacts(display_time: float, shown_tick: float) -> void:
 			_stop_trail(impact.trail, impact.distance, hit, impact.terrain, age, -1)
 			impact.trail.stop_tick = shown_tick
 			impact.trail.age_at_stop = age
-			if impact.terrain:
-				_embed_on_terrain(hit, impact.direction, -1, shown_tick)
+		if impact.terrain:
+			_embed_on_terrain(hit, impact.get("prop_direction", impact.direction), -1, shown_tick)
 		if not hit.is_empty():
 			if impact_sparks != null and impact.has("cover"):
 				impact_sparks.burst(hit.position, impact.direction, hit.normal, age, impact.terrain, impact.charged,
@@ -697,6 +705,9 @@ func _embed_on_terrain(hit: Dictionary, direction: Vector3, render_frame: int, s
 		return
 	if _embedded_arrows.size() == EMBEDDED_CAPACITY:
 		_embedded_arrows.pop_front()
+	# A muzzle that already overlaps the wall may have no inward sweep direction.
+	if direction.dot(hit.normal) >= 0.0:
+		direction = -Vector3(hit.normal)
 	var up := Vector3.UP if absf(direction.y) < 0.999 else Vector3.FORWARD
 	var basis := Basis.looking_at(direction, up, true) * Basis(Vector3.UP, -PI * 0.5)
 	var pose := Transform3D(basis, hit.position)
