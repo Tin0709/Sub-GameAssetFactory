@@ -360,8 +360,8 @@ var _shake_intensity := 1.0
 var _shake_pending := false
 var _shake_sample_time := -1.0
 var _slam_burst_frame := -1
-var _slam_burst_mauler_point := Vector3.INF
-var _pending_mauler_audio: Array[Dictionary] = []
+var _slam_burst_audio := {}
+var _pending_landing_weapon_audio: Array[Dictionary] = []
 var _slam_burst_point: Vector3
 var _slam_burst_normal := Vector3.UP
 var _slam_burst_serial := -1
@@ -1628,10 +1628,14 @@ func _process(delta: float) -> void:
 		_present_melee_feedback(player.render_presenter.display_clock)
 	if not _pending_ground_surface_audio.is_empty():
 		_present_ground_surface_audio()
-	if not _pending_mauler_audio.is_empty():
+	if not _pending_landing_weapon_audio.is_empty():
 		var ready_time: float = player.render_presenter.display_clock + ContactSparks.CONTACT_TIME_EPSILON
-		while not _pending_mauler_audio.is_empty() and _pending_mauler_audio.front().time <= ready_time:
-			_combat_audio.gauntlet_slam_landed(_pending_mauler_audio.pop_front().point)
+		while not _pending_landing_weapon_audio.is_empty() and _pending_landing_weapon_audio.front().time <= ready_time:
+			var cue: Dictionary = _pending_landing_weapon_audio.pop_front()
+			if cue.weapon == Weapon.GAUNTLETS:
+				_combat_audio.gauntlet_slam_landed(cue.point)
+			else:
+				_combat_audio.tool_landed(MELEE_AUDIO_NAMES[cue.weapon], cue.point)
 	if _combat_audio != null:
 		_combat_audio.flush_zombie_combat_cues()
 	if _tool_slam_time >= 0.0 and _tool_slam_receiver_id != 0 and instance_from_id(_tool_slam_receiver_id) == null:
@@ -1975,8 +1979,8 @@ func _set_combat_audio(enabled: bool) -> void:
 	elif not enabled:
 		_cancel_slam_audio()
 		_pending_ground_surface_audio.clear()
-		_slam_burst_mauler_point = Vector3.INF
-		_pending_mauler_audio.clear()
+		_slam_burst_audio = {}
+		_pending_landing_weapon_audio.clear()
 		_impact_audio_generation += 1
 	if player.reference_audio != null:
 		player.reference_audio.enabled = enabled
@@ -2267,27 +2271,29 @@ func _landing_impact_anchor(point: Vector3, facing: Vector3, floor_height: float
 func _on_sabre_landing(point: Vector3, serial: int) -> void:
 	if _equipped_weapon == Weapon.SABRE:
 		return
-	var mauler_point := point if _equipped_weapon == Weapon.GAUNTLETS and _combat_audio.enabled else Vector3.INF
-	if MELEE_AUDIO_NAMES.has(_equipped_weapon) and not player.clips.AirAttack.has("landing_audio_time"):
-		_combat_audio.tool_landed(MELEE_AUDIO_NAMES[_equipped_weapon], point)
+	var landing_audio := {}
+	if _combat_audio.enabled and (_equipped_weapon == Weapon.GAUNTLETS or (
+			MELEE_AUDIO_NAMES.has(_equipped_weapon) and not player.clips.AirAttack.has("landing_audio_time"))):
+		landing_audio = {"weapon": _equipped_weapon, "point": point}
 	if _slam_burst_serial != serial:
 		_slam_burst_point = point
 		_slam_burst_normal = Vector3.UP
 		_slam_burst_serial = serial
 	var frame := Engine.get_physics_frames()
 	if _combat_pose_frame == frame:
-		_show_landing_burst(_slam_burst_point, serial, player.effects.clock, mauler_point)
+		_show_landing_burst(_slam_burst_point, serial, player.effects.clock, landing_audio)
 		return
-	_slam_burst_mauler_point = mauler_point
+	_slam_burst_audio = landing_audio
 	_slam_burst_frame = frame
 
-func _show_landing_burst(point: Vector3, serial: int, sample_time: float, mauler_point := Vector3.INF) -> void:
+func _show_landing_burst(point: Vector3, serial: int, sample_time: float, landing_audio: Dictionary = {}) -> void:
 	_landing_spark_origin = point + _slam_burst_normal * 0.12
 	_refresh_landing_spark_cover()
 	player.effects.landing_contact(_landing_spark_origin, sample_time, _slam_burst_normal)
 	_start_contact_light(point + Vector3.UP * 0.60, serial, 2.3, sample_time)
-	if mauler_point.is_finite():
-		_pending_mauler_audio.append({"point": mauler_point, "time": sample_time})
+	if not landing_audio.is_empty():
+		landing_audio.time = sample_time
+		_pending_landing_weapon_audio.append(landing_audio)
 	if _equipped_weapon == Weapon.AXE:
 		var contact := _floor_contact_at(point, true)
 		if not contact.is_empty() and absf(contact.position.y - point.y) <= 0.06:
@@ -2892,8 +2898,8 @@ func _sample_combat_fx() -> void:
 	# Keep the floor flash first when both contacts request light for the same swing.
 	if _slam_burst_frame >= 0 and _combat_pose_frame >= _slam_burst_frame:
 		_slam_burst_frame = -1
-		_show_landing_burst(_slam_burst_point, _slam_burst_serial, sample_time, _slam_burst_mauler_point)
-		_slam_burst_mauler_point = Vector3.INF
+		_show_landing_burst(_slam_burst_point, _slam_burst_serial, sample_time, _slam_burst_audio)
+		_slam_burst_audio = {}
 	if not _pending_melee_contact_fx.is_empty():
 		var weapon_points := PackedVector3Array()
 		var weapon_sample_time := INF
@@ -3148,7 +3154,7 @@ func _clear_contact_light() -> void:
 	_pending_melee_feedback.clear()
 	_pending_tool_ground_cues.clear()
 	_pending_ground_surface_audio.clear()
-	_pending_mauler_audio.clear()
+	_pending_landing_weapon_audio.clear()
 	_tool_touchdown.clear()
 	_tool_slam_time = -1.0
 	_tool_slam_pending = false
@@ -3157,7 +3163,7 @@ func _clear_contact_light() -> void:
 	_combat_pose_frame = -1
 	_previous_blade_serial = -1
 	_slam_burst_frame = -1
-	_slam_burst_mauler_point = Vector3.INF
+	_slam_burst_audio = {}
 	_slam_burst_serial = -1
 	_light_serial = -1
 	_light_remaining = 0.0
