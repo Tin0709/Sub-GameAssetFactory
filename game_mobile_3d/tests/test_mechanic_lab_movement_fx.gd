@@ -364,7 +364,7 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 	var actor := lab.get_node("Actors/Player") as CharacterBody3D
 	var ring := lab.get_node("CombatEffects/ToolGroundSlam") as MeshInstance3D
 	var material := ring.material_override as ShaderMaterial
-	for setup in ["joined", "crossed", "gap", "step"]:
+	for setup in ["joined", "crossed", "gap", "step", "multiple"]:
 		lab.reset_player()
 		for frame in 3:
 			await physics_frame
@@ -377,6 +377,19 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 			rear.position.z -= 0.12
 		elif setup == "step":
 			rear.position.y -= 0.12
+		elif setup == "multiple":
+			var side := lab.get_node("ArenaFixtures/SideWall") as StaticBody3D
+			var extra := side.duplicate() as StaticBody3D
+			var cap_size := Vector3(0.8, 2.5, 1.1)
+			var shape := BoxShape3D.new()
+			shape.size = cap_size
+			extra.get_node("Collision").shape = shape
+			var surface := BoxMesh.new()
+			surface.size = cap_size
+			extra.get_node("Mesh").mesh = surface
+			extra.name = "EastCap"
+			extra.position = Vector3(-3.35, 1.25, -3.95)
+			side.get_parent().add_child(extra)
 		actor._reset_map_actor_at(Vector3(-4.125, 2.52, -3.27 if setup == "crossed" else -2.74), PI)
 		actor.reset_physics_interpolation()
 		for frame in 28:
@@ -398,15 +411,18 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 			var receiver := instance_from_id(lab._tool_slam_receiver_id) as StaticBody3D
 			check(receiver != null and receiver.name == (&"RearWall" if setup == "crossed" else &"SideWall"),
 				"The %s shockwave belongs to the cap that receives the impact" % setup)
-			var extended: bool = material.get_shader_parameter(&"neighbor_plane_count") != null \
-				and material.get_shader_parameter(&"neighbor_plane_count") > 0
-			check(extended == (setup in ["joined", "crossed"]),
-				"The shockwave extends across the %s caps only at a flush seam" % setup)
+			var neighbors: int = material.get_shader_parameter(&"neighbor_count") if \
+				material.get_shader_parameter(&"neighbor_count") != null else \
+				int(material.get_shader_parameter(&"neighbor_plane_count") > 0)
+			var expected := 2 if setup == "multiple" else int(setup in ["joined", "crossed"])
+			check(neighbors == expected, "The shockwave uses every reachable %s seam" % setup)
 			if setup == "crossed":
 				var started: float = lab._tool_slam_time
 				arena.item_selected.emit(1)
-				check(ring.visible and lab._tool_slam_time == started
-					and material.get_shader_parameter(&"neighbor_plane_count") == 0,
+				var count = material.get_shader_parameter(&"neighbor_count")
+				if count == null:
+					count = material.get_shader_parameter(&"neighbor_plane_count")
+				check(ring.visible and lab._tool_slam_time == started and count == 0,
 					"Removing the adjacent cap trims the live wave without resetting it")
 		lab.reset_player()
 		arena.item_selected.emit(0)
