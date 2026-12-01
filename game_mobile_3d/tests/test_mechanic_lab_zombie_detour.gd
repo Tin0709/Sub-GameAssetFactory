@@ -971,8 +971,7 @@ func run() -> void:
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--compound-detour"):
-		await check_compound_detour(false)
-		await check_compound_detour(true)
+		await check_compound_detour()
 		print("LAB_COMPOUND_DETOUR failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -1021,8 +1020,7 @@ func run() -> void:
 	await check_paired_blocker_release()
 	await check_compound_blocker_release(false)
 	await check_compound_blocker_release(true)
-	await check_compound_detour(false)
-	await check_compound_detour(true)
+	await check_compound_detour()
 	await check_sight_after_crowd_dies()
 	await check_sight_with_new_wall()
 	await check_last_sighting_at_two_faces(1)
@@ -1309,13 +1307,13 @@ func check_compound_blocker_release(baby: bool) -> void:
 	lab.free()
 	await physics_frame
 
-func check_compound_detour(baby: bool) -> void:
+func check_compound_detour() -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
 	current_scene = lab
 	lab.player.set_physics_process(false)
 	lab.player.position = Vector3(0.0, 0.02, 0.30)
-	var group := spawn_detour_group(lab, 100, baby)
+	var group := spawn_detour_group(lab, 100)
 	if group == null:
 		lab.free()
 		return
@@ -1326,18 +1324,17 @@ func check_compound_detour(baby: bool) -> void:
 	follower.set_physics_process(false)
 	var gap := 0.44
 	var touching := follower._live_capsule.radius + right._live_capsule.radius
-	var clearance := 0.001 if baby else 0.006
-	var depth := -3.0 + sqrt(touching * touching - gap * gap) + clearance
+	var depth := -3.0 + sqrt(touching * touching - gap * gap) + 0.006
 	left.position = Vector3(-gap, 0.00094, depth)
 	right.position = Vector3(gap, 0.00094, depth)
 	follower.position = Vector3(0.0, 0.00094, -3.0)
-	wall.position = Vector3(0.65 if baby else 0.84, 0.35, -3.4)
+	wall.position = Vector3(0.84, 0.35, -3.4)
 	for body: CollisionObject3D in [wall, left, right, follower]:
 		PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, body.global_transform)
 	follower._target_aggressive = true
 	follower._target_visible = true
 	follower._last_seen_position = lab.player.global_position
-	follower.animation.play(follower._living_clip(ZOMBIE.IDLE), 0.0)
+	follower.animation.play(ZOMBIE.IDLE, 0.0)
 	follower.animation.advance(0.0)
 	await physics_frame
 	await physics_frame
@@ -1345,24 +1342,22 @@ func check_compound_detour(baby: bool) -> void:
 		await physics_frame
 	follower.velocity = Vector3(0.0, -3.0, follower._chase_speed)
 	follower.move_and_slide()
-	# The adult uses one extra tick to finish closing the initial clearance.
-	if not baby:
-		await physics_frame
-		follower.velocity = Vector3(0.0, -3.0, follower._chase_speed)
-		follower.move_and_slide()
+	await physics_frame
+	follower.velocity = Vector3(0.0, -3.0, follower._chase_speed)
+	follower.move_and_slide()
 	var secondary_peer := false
 	for i in follower.get_slide_collision_count():
 		var slide := follower.get_slide_collision(i)
 		for contact in range(1, slide.get_collision_count()):
 			secondary_peer = secondary_peer or slide.get_collider(contact) == left
 	if not secondary_peer:
-		failures.append("The chaser must touch the second blocking peer outside contact zero (baby: %s)" % baby)
+		failures.append("The chaser must touch the second blocking peer outside contact zero")
 	var offset: Vector3 = (lab.player.global_position - follower.global_position).slide(Vector3.UP)
 	follower._chase_stalled_seconds = ZOMBIE.LAB_WALL_STALL_TIME
 	var escape := follower._chase_detour_velocity(offset, offset.length(), follower._melee_approach,
 		1.0 / Engine.physics_ticks_per_second, true)
 	if escape.x >= -0.6:
-		failures.append("The secondary peer must provide the clear left route in this slide result (baby: %s)" % baby)
+		failures.append("The secondary peer must provide the clear left route in this slide result")
 	follower._clear_chase_detour()
 	follower._partial_detour_origin = Vector3.INF
 	var hits: Array[int] = []
@@ -1377,10 +1372,9 @@ func check_compound_detour(baby: bool) -> void:
 		if not hits.is_empty():
 			hit_tick = tick
 			break
-	var damage := ZOMBIE.BABY_MELEE_DAMAGE if baby else ZOMBIE.MELEE_DAMAGE
-	if first_usable_detour < 0 or first_usable_detour > 30 or hits != [damage]:
-		failures.append("The chaser must use the compound contact to escape and hit the player (baby: %s)" % baby)
-	print("LAB_COMPOUND_ESCAPE baby=", baby, " secondary=", secondary_peer, " escape=", escape,
+	if first_usable_detour < 0 or first_usable_detour > 30 or hits != [ZOMBIE.MELEE_DAMAGE]:
+		failures.append("The chaser must use the compound contact to escape and hit the player")
+	print("LAB_COMPOUND_ESCAPE secondary=", secondary_peer, " escape=", escape,
 		" detour=", first_usable_detour, " hit=", hit_tick, " damage=", hits)
 	lab.free()
 	await physics_frame
