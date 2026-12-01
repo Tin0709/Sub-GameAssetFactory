@@ -146,6 +146,49 @@ func check_sight_with_new_wall() -> void:
 	lab.free()
 	await physics_frame
 
+func check_sight_with_arena_fixtures() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	var group := lab.get_node("Zombies")
+	var fixtures := lab.get_node("ArenaFixtures")
+	if not lab._select_arena_layout(2):
+		failures.append("Could not set up the corner sight fixture")
+		lab.free()
+		return
+	await physics_frame
+	var start := Vector3(0.0, 1.0, -3.0)
+	var finish := Vector3(0.0, 1.0, -1.0)
+	var floor := lab.get_node("Ground/Collision") as CollisionShape3D
+	var across_rear := Vector3(0.0, 1.0, -6.0)
+	var across_side := Vector3(-6.0, 1.0, -1.0)
+	if not group.can_skip_lab_sight_ray(start, finish) or group.has_only_lab_floor(floor) \
+			or group.can_skip_lab_sight_ray(start, across_rear) \
+			or group.can_skip_lab_sight_ray(finish, across_side):
+		failures.append("Only sight lines missing both walls should skip the corner raycast")
+
+	var rear := fixtures.get_node("RearWall") as StaticBody3D
+	var original := rear.global_transform
+	var moved := original
+	moved.origin.z = -2.0
+	# The server can have a newer pose than the scene node during this tick.
+	PhysicsServer3D.body_set_state(rear.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, moved)
+	var query := PhysicsRayQueryParameters3D.create(start, finish, ZOMBIE.LEVEL_COLLISION_MASK)
+	var blocked := not lab.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+	if not blocked or group.can_skip_lab_sight_ray(start, finish):
+		failures.append("The corner shortcut must use the active physics transform")
+	PhysicsServer3D.body_set_state(rear.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, original)
+	var extra := add_wall(lab, Vector3(0.0, 0.9, -2.0), Vector3(2.0, 2.0, 0.3), 0.0, false, 0)
+	if group.can_skip_lab_sight_ray(start, finish):
+		failures.append("An unregistered body must disable the corner shortcut")
+	extra.free()
+	if not lab._select_arena_layout(0) or not group.has_only_lab_floor(floor) \
+			or not group.can_skip_lab_sight_ray(start, finish):
+		failures.append("Removing the corner must restore the open floor shortcut")
+	lab.free()
+	await physics_frame
+
 func check_detour(member_count: int, yaw: float, block_right: bool,
 		block_with_zombie := false, brief_occlusion := false, frozen_wall := false) -> void:
 	var lab := LAB.instantiate()
@@ -821,6 +864,11 @@ func check_sighting_beyond_wall_edge(baby: bool, speed: float, start_x: float) -
 	await physics_frame
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--arena-sight"):
+		await check_sight_with_arena_fixtures()
+		print("LAB_ARENA_SIGHT failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--last-sighting-edge"):
 		await check_sighting_beyond_wall_edge(false, 5.8, 0.0)
 		await check_sighting_beyond_wall_edge(true, 7.5, -2.8)
