@@ -1,5 +1,7 @@
 extends Node3D
 
+signal preset_trial_ready(slot: String)
+
 const PlayerFactory := preload("res://scripts/world_map_player_factory.gd")
 const PlayerPresentation := preload("res://scripts/world_map_presentation.gd")
 const SourceTerrain := preload("res://scripts/world_map_source_terrain.gd")
@@ -139,7 +141,7 @@ const SABRE_LANDING_CUES := [
 
 enum PlayerSkin { MD2, KAI }
 enum CrowdComposition { ADULTS, MIXED }
-enum PresetAction { SAVE_A, LOAD_A, SAVE_B, LOAD_B, DEFAULTS }
+enum PresetAction { SAVE_A, LOAD_A, SAVE_B, LOAD_B, DEFAULTS, RETRY_A, RETRY_B }
 enum SparkBudget { FULL, LOW, BALANCED, OFF }
 
 const SPARK_WALL_BASE_SIZE := Vector3(10.0, 8.0, 10.0)
@@ -245,6 +247,7 @@ var _crowd_spawn_total := 0
 var _crowd_base_health := false
 var _crowd_mixed := false
 var tuning_preset_directory := "user://mechanic_lab_presets"
+var _preset_trial: Dictionary = {}
 var _default_tuning := {}
 var _previous_msaa: Viewport.MSAA
 var _previous_3d_scale: float
@@ -618,6 +621,8 @@ func _ready() -> void:
 	if is_instance_valid(showcase.mist):
 		showcase.mist.prepare_visible_receivers()
 	print("MECHANIC_LAB_READY floor=100x100 player_ready=%s source_tiles=%s" % [player_ready, tiles != null])
+	if not _preset_trial.is_empty():
+		_run_preset_trial.call_deferred()
 
 func _setup_skin_selector(player_ready: bool) -> void:
 	var picker: OptionButton = $HUD/PlayerSkin
@@ -3420,6 +3425,12 @@ func _setup_tuning_presets() -> void:
 	menu.add_item("Lưu ô B", PresetAction.SAVE_B)
 	menu.add_item("Nạp ô B", PresetAction.LOAD_B)
 	menu.add_item("Khôi phục mặc định", PresetAction.DEFAULTS)
+	menu.add_item("Thử lại ô A · Tạo đàn mới", PresetAction.RETRY_A)
+	menu.add_item("Thử lại ô B · Tạo đàn mới", PresetAction.RETRY_B)
+	menu.about_to_popup.connect(func():
+		var embedded := get_tree().current_scene != self
+		for action in [PresetAction.RETRY_A, PresetAction.RETRY_B]:
+			menu.set_item_disabled(menu.get_item_index(action), embedded))
 	menu.id_pressed.connect(_apply_preset_action)
 
 func _capture_tuning() -> Dictionary:
@@ -3456,15 +3467,21 @@ func _apply_tuning(settings: Dictionary) -> bool:
 	return true
 
 func _apply_preset_action(action: int) -> void:
-	if action == PresetAction.DEFAULTS:
-		_apply_tuning(_default_tuning)
-		$HUD/SpawnStatus.text = "Đã khôi phục thiết lập mặc định."
+	if not _preset_trial.is_empty():
 		return
-	var slot := "A" if action in [PresetAction.SAVE_A, PresetAction.LOAD_A] else "B"
+	if action == PresetAction.DEFAULTS:
+		if _apply_tuning(_default_tuning):
+			$HUD/SpawnStatus.text = "Đã khôi phục thiết lập mặc định."
+		return
+	var slot := "A" if action in [PresetAction.SAVE_A, PresetAction.LOAD_A, PresetAction.RETRY_A] else "B"
 	var path := tuning_preset_directory.path_join(slot.to_lower() + ".cfg")
 	var config := ConfigFile.new()
 	if action in [PresetAction.SAVE_A, PresetAction.SAVE_B]:
 		config.set_value("preset", "settings", _capture_tuning())
+		config.set_value("preset", "trial", {
+			"weapon": _equipped_weapon, "skin": $HUD/PlayerSkin.get_selected_id(),
+			"hour": showcase.hour, "zoom": camera.size,
+		})
 		var error := DirAccess.make_dir_recursive_absolute(tuning_preset_directory)
 		var staging := "%s.%d.%d.tmp" % [path, OS.get_process_id(), Time.get_ticks_usec()]
 		if error == OK:
@@ -3481,10 +3498,111 @@ func _apply_preset_action(action: int) -> void:
 	var error := config.load(path)
 	var settings: Variant = config.get_value("preset", "settings", null) if error == OK else null
 	if settings is Dictionary:
-		if _apply_tuning(settings):
+		if action in [PresetAction.RETRY_A, PresetAction.RETRY_B]:
+			if get_tree().current_scene != self:
+				return
+			var trial: Variant = config.get_value("preset", "trial", {})
+			_preset_trial = {
+				"slot": slot, "settings": settings, "fixture": trial if trial is Dictionary else {},
+				"audio": $HUD/CombatAudioToggle.button_pressed,
+			}
+			_restart_preset_trial.call_deferred()
+		elif _apply_tuning(settings):
 			$HUD/SpawnStatus.text = "Đã nạp cấu hình %s." % slot
 	else:
 		$HUD/SpawnStatus.text = "Không thể đọc cấu hình %s." % slot
+
+func _restart_preset_trial() -> void:
+	var packed := load(scene_file_path) as PackedScene
+	var replacement := packed.instantiate() if packed != null else null
+	if replacement != null:
+		replacement.tuning_preset_directory = tuning_preset_directory
+		replacement._preset_trial = _preset_trial
+		if get_tree().change_scene_to_node(replacement) == OK:
+			return
+		replacement.free()
+	$HUD/SpawnStatus.text = "Không thể bắt đầu lại ô %s." % _preset_trial.slot
+	_preset_trial = {}
+
+func _run_preset_trial() -> void:
+	var slot: String = _preset_trial.slot
+	var input_enabled: bool = player.is_processing_input()
+	var unhandled_enabled: bool = player.is_processing_unhandled_input()
+	var scripted: bool = player.scripted_input
+	player.scripted_input = true
+	player.set_process_input(false)
+	player.set_process_unhandled_input(false)
+	$HUD/TuningPresets.disabled = true
+	$HUD/SpawnStatus.text = "Đang chuẩn bị ô %s…" % slot
+	var failure := await _prepare_preset_trial(_preset_trial.settings, _preset_trial.fixture)
+	player.scripted_input = scripted
+	player.set_process_input(input_enabled)
+	player.set_process_unhandled_input(unhandled_enabled)
+	player.set_physics_process(true)
+	$HUD/TuningPresets.disabled = false
+	if _preset_trial.audio:
+		$HUD/CombatAudioToggle.button_pressed = true
+	_preset_trial = {}
+	if not failure.is_empty():
+		$HUD/SpawnStatus.text = "Ô %s · %s" % [slot, failure]
+		return
+	$HUD/SpawnStatus.text = "Ô %s sẵn sàng · %d zombie" % [slot, $Zombies.get_child_count()]
+	preset_trial_ready.emit(slot)
+
+func _prepare_preset_trial(settings: Dictionary, fixture: Dictionary) -> String:
+	if $HUD/SpawnCrowd.disabled or not _apply_tuning(settings):
+		return "Thiếu dữ liệu để dựng lại sân hoặc đàn zombie."
+	for key in ["crowd_count", "crowd_composition", "zombie_animation", "floor_surface"]:
+		if settings.has(key) and settings[key] != get_node(PRESET_OPTIONS[key]).get_selected_id():
+			return "Thiết lập đã lưu hiện không khả dụng."
+	for tick in 20:
+		if player.is_on_floor():
+			break
+		await get_tree().physics_frame
+	if not player.is_on_floor():
+		return "Player chưa chạm đất."
+	var weapon: Variant = fixture.get("weapon", Weapon.SABRE)
+	if weapon is int and weapon >= 0 and weapon < $HUD/Weapon.item_count:
+		$HUD/Weapon.select(weapon)
+		_select_weapon(weapon)
+		if _equipped_weapon != weapon:
+			return "Không tải được vũ khí đã lưu."
+	var skin: Variant = fixture.get("skin", PlayerSkin.MD2)
+	if skin == PlayerSkin.KAI:
+		if $HUD/PlayerSkin.is_item_disabled(PlayerSkin.KAI):
+			return "Thiếu skin Kai đã lưu."
+		$HUD/PlayerSkin.select(PlayerSkin.KAI)
+		_select_skin(PlayerSkin.KAI)
+		if $HUD/PlayerSkin.selected != PlayerSkin.KAI:
+			return "Không tải được skin Kai đã lưu."
+	var hour: Variant = fixture.get("hour")
+	if (hour is float or hour is int) and is_finite(float(hour)) and hour >= 0.0 and hour < 24.0:
+		showcase.set_hour(float(hour))
+		_update_time_label()
+	var zoom: Variant = fixture.get("zoom")
+	if (zoom is float or zoom is int) and is_finite(float(zoom)):
+		camera.size = clampf(float(zoom), MIN_CAMERA_SIZE, MAX_CAMERA_SIZE)
+	# Keep every actor at its spawn pose until the same starting wave is ready.
+	player.set_physics_process(false)
+	var group: Node = $Zombies
+	var hold := func(zombie: Node):
+		if zombie.is_node_ready():
+			zombie.set_physics_process(false)
+		else:
+			zombie.ready.connect(zombie.set_physics_process.bind(false), CONNECT_ONE_SHOT)
+	group.child_entered_tree.connect(hold)
+	_start_crowd_spawn()
+	while _crowd_spawns_left > 0:
+		await get_tree().process_frame
+	group.child_entered_tree.disconnect(hold)
+	if group.get_child_count() != _crowd_spawn_total:
+		for zombie in group.get_children():
+			zombie.queue_free()
+		return "Không tạo được đủ zombie cho lượt thử."
+	await get_tree().physics_frame
+	for zombie in group.get_children():
+		zombie.set_physics_process(true)
+	return ""
 
 func _spawn_one_zombie(base_health: bool) -> bool:
 	var facing := Basis(Vector3.UP, player.visual.rotation.y)
