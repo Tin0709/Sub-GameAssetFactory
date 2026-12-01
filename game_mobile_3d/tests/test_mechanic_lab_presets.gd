@@ -230,12 +230,86 @@ func run() -> void:
 	Engine.max_fps = 45
 	lab.free()
 	check(Engine.max_fps == 45, "Leaving a Lab preserves a newer external cap change")
+	await check_preset_trials()
 	Engine.max_fps = starting_cap
 	for file in ["a.cfg", "b.cfg"]:
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
 	print("MECHANIC_LAB_PRESETS ", JSON.stringify({"failures": failures}))
 	quit(int(not failures.is_empty()))
+
+func check_preset_trials() -> void:
+	var lab := make_lab()
+	current_scene = lab
+	var popup := (lab.get_node("HUD/TuningPresets") as MenuButton).get_popup()
+	if popup.item_count < 7:
+		check(false, "The preset menu needs clean retry actions for both slots")
+		lab.free()
+		return
+	for tick in 20:
+		if lab.player.is_on_floor():
+			break
+		await physics_frame
+	var weapon := lab.get_node("HUD/Weapon") as OptionButton
+	var sword: int = lab.Weapon.SWORD
+	weapon.select(sword)
+	weapon.item_selected.emit(sword)
+	check(lab._equipped_weapon == sword, "The test can choose a verified Sword")
+	set_values(lab, [450.0, 275.0, 1.2, 30.0, 0.0, 100.0, 100.0, 100.0], 10, true, 0, 75)
+	lab.get_node("HUD/CrowdComposition").select(1)
+	lab.showcase.set_hour(16.5)
+	lab.camera.size = 12.0
+	select_action(lab, 0)
+	lab._spawn_zombie()
+	check(lab.get_node("Zombies").get_child_count() == 1, "The old Lab has a zombie before retry")
+	var first := await retry_trial(lab, 5)
+	lab = current_scene
+	check(not first.is_empty() and first.weapon == sword and first.actors.size() == 10 and first.babies == 2,
+		"Retry A restores the saved weapon and starts a fresh mixed crowd")
+	if not first.is_empty():
+		check(first.hour == 16.5 and first.zoom == 12.0 and first.player_hp == 100 and first.living_enabled,
+			"Retry A restores the view and releases a healthy player and active zombies")
+	var second := await retry_trial(lab, 5)
+	check(not first.is_empty() and first == second, "Two retries of A start with identical transforms and HP")
+	lab = current_scene
+	var old_slot := ConfigFile.new()
+	old_slot.set_value("preset", "settings", {"launch": 200.0, "crowd_count": 1})
+	old_slot.save(folder.path_join("b.cfg"))
+	var old := await retry_trial(lab, 6)
+	check(not old.is_empty() and old.actors.size() == 1 and old.weapon == lab.Weapon.SABRE and old.launch == 2.0,
+		"Retry B reads an older preset and uses the default weapon")
+	if is_instance_valid(current_scene):
+		current_scene.free()
+
+func retry_trial(lab: Node3D, index: int) -> Dictionary:
+	var start: Dictionary = {}
+	select_action(lab, index)
+	var replacement: Node3D
+	for frame in 900:
+		await process_frame
+		if not start.is_empty():
+			break
+		if is_instance_valid(current_scene) and current_scene != lab and replacement == null:
+			replacement = current_scene
+			replacement.connect("preset_trial_ready", func(_slot: String):
+				var group := replacement.get_node("Zombies")
+				var actors: Array = []
+				var babies := 0
+				var enabled: bool = replacement.player.is_physics_processing()
+				for actor in group.get_children():
+					actors.append([actor.global_transform, actor.health, actor.is_baby])
+					babies += int(actor.is_baby)
+					enabled = enabled and actor.is_physics_processing()
+				start.merge({
+					"actors": actors, "babies": babies, "weapon": replacement._equipped_weapon,
+					"hour": replacement.showcase.hour, "zoom": replacement.camera.size,
+					"player_hp": replacement.player_health, "living_enabled": enabled,
+					"launch": group.ragdoll_launch_multiplier, "player": replacement.player.global_transform,
+				}), CONNECT_ONE_SHOT)
+	check(not is_instance_valid(lab), "Retry replaced the old Lab scene")
+	if start.is_empty() and is_instance_valid(replacement):
+		failures.append("Retry failed to become ready: " + replacement.get_node("HUD/SpawnStatus").text)
+	return start
 
 func check_impact_values(lab: Node3D, opacity: float, duration: float) -> void:
 	var rows := lab.get_node("HUD/ImpactFxPanel/Rows")
