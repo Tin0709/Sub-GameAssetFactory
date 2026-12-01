@@ -798,6 +798,9 @@ func check_flying_projectile_arena_cover(lab: Node3D) -> void:
 			and Vector3(plane.x, plane.y, plane.z).is_equal_approx(Vector3.BACK)
 			and absf(plane.w + 4.5) < 0.005,
 			"%s masks the nose immediately when a wall is added during flight" % weapon.name)
+		# Seed the already-clipped state independently of the preceding assertion.
+		weapon._clip_flying_nose(bolt, Vector3.FORWARD, lab.get_world_3d().direct_space_state)
+		check(bolt.material_override != null, "%s is clipped before the removal check" % weapon.name)
 		arena.item_selected.emit(0)
 		check(bolt.material_override == null, "%s restores the nose immediately when the wall is removed" % weapon.name)
 		check(weapon._bolts.size() == 1 and weapon._pending_impacts.is_empty()
