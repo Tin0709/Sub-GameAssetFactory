@@ -360,12 +360,39 @@ static func prepare_lab_skin(model: Node, mesh_name := "SK_Zombie") -> void:
 	fade.set_shader_parameter("corpse_skin", skin.albedo_texture)
 	material.set_meta(LAB_FADE_SKIN_META, fade)
 	if RenderingServer.get_current_rendering_method() == &"mobile":
+		if DisplayServer.get_name() != "headless":
+			_share_mobile_skin_vertex_format(mesh)
 		var flash := ShaderMaterial.new()
 		flash.shader = LAB_SKIN_FLASH_SHADER
 		flash.set_shader_parameter("living_skin", skin.albedo_texture)
 		flash.set_shader_parameter("corpse_skin", skin.albedo_texture)
 		material.set_meta(LAB_FLASH_SKIN_META, flash)
 	mesh.material_override = material
+
+static func _share_mobile_skin_vertex_format(mesh: MeshInstance3D) -> void:
+	var source := mesh.mesh as ArrayMesh
+	if source == null or source.get_surface_count() != 1 or source.get_blend_shape_count() != 0:
+		return
+	var format := source.surface_get_format(0)
+	if (format & Mesh.ARRAY_FORMAT_CUSTOM0) == 0:
+		return
+	var surface := RenderingServer.mesh_get_surface(source.get_rid(), 0)
+	if surface.is_empty() or not surface.get("lods", []).is_empty():
+		return
+	# These Lab skin shaders never read CUSTOM0. The two imported rigs pack it
+	# differently, which makes Mobile compile separate pipelines for each rig.
+	var arrays := source.surface_get_arrays(0)
+	arrays[Mesh.ARRAY_CUSTOM0] = null
+	var custom_encoding := Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	var compact := ArrayMesh.new()
+	compact.add_surface_from_arrays(source.surface_get_primitive_type(0), arrays, [], {},
+		format & ~(Mesh.ARRAY_FORMAT_CUSTOM0 | custom_encoding))
+	compact.surface_set_material(0, source.surface_get_material(0))
+	compact.surface_set_name(0, source.surface_get_name(0))
+	compact.resource_name = source.resource_name
+	compact.shadow_mesh = source.shadow_mesh
+	compact.custom_aabb = source.custom_aabb
+	mesh.mesh = compact
 
 func configure(model: Node, player: CharacterBody3D, effects: Node3D, digits: Array[Texture2D],
 		serial: int, ragdoll_layout: Dictionary = {}, corpse_floor: CollisionShape3D = null,
