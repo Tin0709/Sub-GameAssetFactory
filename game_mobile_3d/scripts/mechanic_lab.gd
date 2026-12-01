@@ -298,6 +298,7 @@ var _spark_wall_bounds := AABB()
 var _effect_cover_probe: PhysicsShapeQueryParameters3D
 var _blade_base_override: Material
 var _blade_blocker_count := 0
+var _blade_blocker_cylinders := 0
 var _equipped_weapon := Weapon.SABRE
 var _sabre_mesh: Mesh
 var _sabre_mesh_transform: Transform3D
@@ -1180,8 +1181,12 @@ func _sample_weapon_wall_boxes() -> void:
 		_blade_wall_probe.transform.origin = blade_reach.get_center()
 		hits = space.intersect_shape(_blade_wall_probe, BLADE_WALL_LIMIT)
 	var axes := PackedVector4Array()
+	var cylinders := 0
 	for hit in hits:
-		axes.append_array(_unit_box_axes(_box_blocker(hit)))
+		var obstacle := _solid_blocker(hit, true)
+		if obstacle.get("cylinder", false):
+			cylinders |= 1 << floori(axes.size() / 3.0)
+		axes.append_array(_unit_box_axes(obstacle))
 	if axes.is_empty():
 		_clear_weapon_wall_mask()
 		return
@@ -1191,6 +1196,9 @@ func _sample_weapon_wall_boxes() -> void:
 	if count != _blade_blocker_count:
 		_blade_blocker_count = count
 		_set_weapon_wall_parameter(&"blade_blocker_count", count)
+	if cylinders != _blade_blocker_cylinders:
+		_blade_blocker_cylinders = cylinders
+		_set_weapon_wall_parameter(&"blade_blocker_cylinders", cylinders)
 	axes.resize(3 * BLADE_WALL_LIMIT)
 	_set_weapon_wall_parameter(&"blocker_axes", axes)
 
@@ -1225,6 +1233,9 @@ func _clear_weapon_wall_mask() -> void:
 		return
 	_blade_blocker_count = 0
 	_set_weapon_wall_parameter(&"blade_blocker_count", 0)
+	if _blade_blocker_cylinders != 0:
+		_blade_blocker_cylinders = 0
+		_set_weapon_wall_parameter(&"blade_blocker_cylinders", 0)
 	_set_weapon_wall_mask(false)
 
 func _load_bow(root: String) -> bool:

@@ -45,6 +45,6 @@ bool lab_unit_solid_occludes(vec3 origin, vec3 point, vec4 x, vec4 y, vec4 z, bo
 }
 
 // Melee sweeps test cover along a horizontal segment at the blade pixel's height.
-bool lab_box_occludes_melee(vec2 actor_xz, vec3 point, vec4 x, vec4 y, vec4 z) {
-	return lab_unit_box_occludes(vec3(actor_xz.x, point.y, actor_xz.y), point, x, y, z);
+bool lab_solid_occludes_melee(vec2 actor_xz, vec3 point, vec4 x, vec4 y, vec4 z, bool cylinder) {
+	return lab_unit_solid_occludes(vec3(actor_xz.x, point.y, actor_xz.y), point, x, y, z, cylinder);
 }
