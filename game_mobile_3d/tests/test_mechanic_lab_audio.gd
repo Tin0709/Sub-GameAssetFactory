@@ -1001,6 +1001,12 @@ func check_baby_zombie_swing(bus: int, capture: AudioEffectCapture) -> void:
 	var audio := lab.get_node("CombatAudio")
 	var bank: Array = audio._groups.get(&"baby_swing", [])
 	check(bank.size() == 4, "All four verified Baby Zombie swing samples load")
+	var baby_hits: Array = audio._groups.get(&"baby_hit", [])
+	check(baby_hits.map(func(sample): return roundi(sample.get_length() * 48000.0))
+		== [14961, 17640, 16112, 24000], "Baby Zombie impacts retain the original durations")
+	if "--require-combat-pcm" in OS.get_cmdline_user_args():
+		check(baby_hits.size() == 4 and baby_hits.all(func(take): return take is AudioStreamWAV),
+			"The Lab with a listener loads verified PCM for all four Baby Zombie impacts")
 	var start: int = COMBAT_AUDIO.ATTACK_POOL * COMBAT_AUDIO.VOICES_PER_POOL
 	var attacks: Array[AudioStreamPlayer3D] = audio._voices.slice(start, start + COMBAT_AUDIO.VOICES_PER_POOL)
 	for voice in attacks:
@@ -2947,14 +2953,14 @@ func run() -> void:
 			"All pinned MD2 variants decode for " + str(group))
 	if "--require-combat-pcm" in OS.get_cmdline_user_args():
 		var pcm_counts := {&"curved_hit": 3, &"hurt": 2, &"death": 3, &"zombie_windup": 4,
-			&"zombie_hit": 4, &"baby_hit": 4, &"zombie_step": 5}
+			&"zombie_hit": 4, &"zombie_step": 5}
 		for group: StringName in pcm_counts:
 			var takes: Array = audio._groups.get(group, [])
 			check(takes.size() == pcm_counts[group] and takes.all(func(take): return take is AudioStreamWAV),
 				"The real combat sound bank selects verified PCM for every %s take" % group)
 	var original_frame_counts := {&"hurt": [36190, 35207], &"death": [76726, 73653, 58933],
 		&"zombie_hit": [13399, 17213, 16869, 31411], &"zombie_windup": [33284, 31863, 35019, 25437],
-		&"baby_hit": [14961, 17640, 16112, 24000], &"zombie_step": [35323, 34743, 23958, 17823, 25051]}
+		&"zombie_step": [35323, 34743, 23958, 17823, 25051]}
 	for group in original_frame_counts:
 		var decoded: Array = audio._groups.get(group, [])
 		check(decoded.map(func(sample): return roundi(sample.get_length() * 48000.0)) == original_frame_counts[group],
