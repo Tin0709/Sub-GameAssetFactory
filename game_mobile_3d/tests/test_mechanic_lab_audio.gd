@@ -1987,6 +1987,21 @@ func push_melee_attack(pressed: bool) -> void:
 	event.pressed = pressed
 	root.push_input(event, true)
 
+func record_montage_landing(_serial: int, sample_time: float, actor: CharacterBody3D, cue: Dictionary) -> void:
+	cue.clip = actor.combo.time
+	cue.rate = actor.combo.playback_rate()
+	cue.clock = actor.effects.clock
+	cue.sample = sample_time
+
+func montage_landing_is_presented(actor: CharacterBody3D, cue: Dictionary, notify_time: float) -> bool:
+	if cue.is_empty():
+		return false
+	const TOLERANCE := 0.000002
+	var overshoot: float = cue.clip - notify_time
+	var sample: float = cue.clock - overshoot / cue.rate
+	return (overshoot >= -TOLERANCE and overshoot <= cue.rate / Engine.physics_ticks_per_second + TOLERANCE
+		and absf(cue.sample - sample) <= TOLERANCE and actor.render_presenter.display_clock + TOLERANCE >= sample)
+
 func check_tool_montage_audio() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -2038,6 +2053,12 @@ func check_tool_montage_audio() -> void:
 			await physics_frame
 		var surface_group := &"slam_grass"
 		var surface_choice: int = audio._next_choice.get(surface_group, 0)
+		var landing := {}
+		var accent := {}
+		var record_landing := record_montage_landing.bind(player, landing)
+		var record_accent := record_montage_landing.bind(player, accent)
+		player.tool_landing_audio_cue.connect(record_landing, CONNECT_ONE_SHOT)
+		player.tool_landing_accent_cue.connect(record_accent, CONNECT_ONE_SHOT)
 		var debris_contact := {}
 		var record_debris := func() -> void:
 			if not debris_contact.is_empty():
@@ -2062,27 +2083,29 @@ func check_tool_montage_audio() -> void:
 		var heard_accent := false
 		for i in Engine.physics_ticks_per_second * 3:
 			await physics_frame
-			var source_time: float = player.combo.time
-			var step: float = player.combo.playback_rate() / Engine.physics_ticks_per_second
 			if not heard_landing and audio._voice_groups.has(landing_group):
 				var wanted: float = row[3]
-				check(player.combo.air_landing_started and source_time >= wanted - 0.000002 and source_time <= wanted + step + 0.000002,
-					"%s landing audio at %.6f within one tick of notify %.6f" % [name, source_time, wanted])
+				check(montage_landing_is_presented(player, landing, wanted),
+					"%s landing audio follows the presented montage notify %.6f" % [name, wanted])
 				heard_landing = true
-				played[landing_group] = source_time
+				played[landing_group] = landing.get("clip", -1.0)
 			if expects_accent and not heard_accent and audio._voice_groups.has(accent_group):
 				var voice: AudioStreamPlayer3D = audio._voices[audio._voice_groups.find(accent_group)]
-				check(player.combo.air_landing_started and source_time >= 0.466193 and source_time <= 0.466197 + step,
-					"The Shovel dirt layer follows its own montage cue")
+				check(montage_landing_is_presented(player, accent, 0.466195),
+					"The Shovel dirt layer follows its own presented montage cue")
 				check(absf(voice.stream.get_length() - 0.069667) < 0.001,
 					"The Shovel dirt layer uses the pinned 70 ms source")
 				heard_accent = true
-				played[accent_group] = source_time
+				played[accent_group] = accent.get("clip", -1.0)
 			if heard_landing and (not expects_accent or heard_accent):
 				break
 		check(heard_landing, "%s plays its own landing sample" % name)
 		for i in 10:
 			await physics_frame
+		if player.tool_landing_audio_cue.is_connected(record_landing):
+			player.tool_landing_audio_cue.disconnect(record_landing)
+		if player.tool_landing_accent_cue.is_connected(record_accent):
+			player.tool_landing_accent_cue.disconnect(record_accent)
 		player.physics_pose_ready.disconnect(record_debris)
 		check(not debris_contact.is_empty() and not debris_contact.played_in_physics,
 			"%s keeps the surface sample pending when physics spawns the debris" % name)
@@ -2168,7 +2191,6 @@ func check_cleaver_body_landing_audio(lab, menu: OptionButton) -> void:
 	var actor = lab.player
 	var movement = lab.get_node("MovementAudio")
 	const CUE_TIME := 0.280097
-	const PLAY_RATE := 1.2
 	for fixture: Array in [[0, "grass"], [1, "dirt"], [2, "stone"], [1, "dirt", 2]]:
 		lab.reset_player()
 		lab._select_floor_surface(fixture[0])
@@ -2178,6 +2200,9 @@ func check_cleaver_body_landing_audio(lab, menu: OptionButton) -> void:
 		menu.item_selected.emit(lab.Weapon.CLEAVER)
 		check(lab._equipped_weapon == lab.Weapon.CLEAVER, "The Meat Cleaver is equipped for the body landing test")
 		var baseline: int = movement.event_count.landing
+		var cue := {}
+		var record_cue := record_montage_landing.bind(actor, cue)
+		actor.tool_landing_accent_cue.connect(record_cue, CONNECT_ONE_SHOT)
 		check(actor.drop_for_lab(5.0), "The Cleaver test starts a drop on %s" % fixture[1])
 		await physics_frame
 		await physics_frame
@@ -2185,6 +2210,7 @@ func check_cleaver_body_landing_audio(lab, menu: OptionButton) -> void:
 		await physics_frame
 		push_melee_attack(false)
 		var played_at := INF
+		var presented := false
 		var touchdown := {}
 		for i in 2 * Engine.physics_ticks_per_second:
 			await physics_frame
@@ -2193,15 +2219,16 @@ func check_cleaver_body_landing_audio(lab, menu: OptionButton) -> void:
 				if fixture.size() == 3:
 					lab._select_floor_surface(fixture[2])
 			if movement.event_count.landing > baseline and is_inf(played_at):
-				played_at = actor.combo.time
+				played_at = cue.get("clip", -1.0)
+				presented = montage_landing_is_presented(actor, cue, CUE_TIME)
 				var event: Dictionary = movement.events.back()
 				var at := Vector3(event.at[0], event.at[1], event.at[2])
 				check(event.key == "land_" + fixture[1] and at.is_equal_approx(touchdown.get("position", Vector3.INF)),
 					"The Cleaver body cue uses the captured %s touchdown" % fixture[1])
-		var step := PLAY_RATE / Engine.physics_ticks_per_second
-		check(movement.event_count.landing == baseline + 1 and played_at >= CUE_TIME - 0.000002
-			and played_at <= CUE_TIME + step + 0.000002,
-			"The Cleaver plays one %s body landing at the montage cue" % fixture[1])
+		if actor.tool_landing_accent_cue.is_connected(record_cue):
+			actor.tool_landing_accent_cue.disconnect(record_cue)
+		check(movement.event_count.landing == baseline + 1 and presented,
+			"The Cleaver plays one %s body landing at the presented montage cue" % fixture[1])
 		print("CLEAVER_BODY_LANDING surface=", fixture[1], " clip=", played_at, " floor_changed=", fixture.size() == 3)
 	lab._select_floor_surface(0)
 
@@ -2217,6 +2244,9 @@ func check_shovel_recovery_surface_audio(lab, menu: OptionButton) -> void:
 		menu.select(lab.Weapon.SHOVEL)
 		menu.item_selected.emit(lab.Weapon.SHOVEL)
 		var baseline: int = movement.event_count.landing
+		var cue := {}
+		var record_cue := record_montage_landing.bind(actor, cue)
+		actor.tool_recovery_landing_cue.connect(record_cue, CONNECT_ONE_SHOT)
 		check(actor.drop_for_lab(7.0), "The Shovel recovery test starts on %s" % fixture[1])
 		await physics_frame
 		await physics_frame
@@ -2224,6 +2254,7 @@ func check_shovel_recovery_surface_audio(lab, menu: OptionButton) -> void:
 		await physics_frame
 		push_melee_attack(false)
 		var shown := INF
+		var presented := false
 		var sampled_soles: Array[float] = []
 		for i in 2 * Engine.physics_ticks_per_second:
 			await physics_frame
@@ -2231,13 +2262,15 @@ func check_shovel_recovery_surface_audio(lab, menu: OptionButton) -> void:
 				for sole: Dictionary in actor.direction_adapter.observe_soles(actor.global_position.y, true):
 					sampled_soles.append(sole.height)
 			if movement.event_count.landing > baseline and is_inf(shown):
-				shown = actor.combo.time
+				shown = cue.get("clip", -1.0)
+				presented = montage_landing_is_presented(actor, cue, 1.071450)
 				var event: Dictionary = movement.events.back()
 				check(event.key == "land_" + fixture[1] and absf(float(event.at[1])) < 0.03,
 					"The Shovel recovery cue uses the supported %s bank" % fixture[1])
-		check(movement.event_count.landing == baseline + 1 and shown >= 1.071448
-			and shown <= 1.071452 + 1.0 / Engine.physics_ticks_per_second,
-			"The Shovel plays exactly one %s recovery landing at the montage cue" % fixture[1])
+		if actor.tool_recovery_landing_cue.is_connected(record_cue):
+			actor.tool_recovery_landing_cue.disconnect(record_cue)
+		check(movement.event_count.landing == baseline + 1 and presented,
+			"The Shovel plays exactly one %s recovery landing at the presented montage cue" % fixture[1])
 		print("SHOVEL_RECOVERY_LANDING surface=", fixture[1], " clip=", shown, " soles=", sampled_soles)
 	lab._select_floor_surface(0)
 
