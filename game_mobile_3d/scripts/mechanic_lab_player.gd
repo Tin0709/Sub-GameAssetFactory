@@ -111,6 +111,7 @@ func _presented_blade_fraction(base: Vector3, tip: Vector3, origin: Vector2) -> 
 		return -1.0
 	# Each result records the segment fraction and absolute Y of the entry
 	# normal. Resolve the first surface before classifying it, like the ray.
+	var probe_grip := not actor_at_blade_height.is_equal_approx(base)
 	var grip_hit := Vector2(INF, 1.0)
 	var blade_hit := Vector2(INF, 1.0)
 	for box in presented_blade_boxes:
@@ -123,7 +124,8 @@ func _presented_blade_fraction(base: Vector3, tip: Vector3, origin: Vector2) -> 
 		if bounds.has_point(local_base) or bounds.has_point(local_origin):
 			return -1.0
 		var normal_from_local := inverse.basis.transposed()
-		grip_hit = _nearest_blade_box_entry(grip_hit, bounds, local_origin, local_base, normal_from_local)
+		if probe_grip:
+			grip_hit = _nearest_blade_box_entry(grip_hit, bounds, local_origin, local_base, normal_from_local)
 		blade_hit = _nearest_blade_box_entry(blade_hit, bounds, local_base, inverse * tip, normal_from_local)
 	var wall_normal_limit := cos(floor_max_angle)
 	if grip_hit.y < wall_normal_limit:

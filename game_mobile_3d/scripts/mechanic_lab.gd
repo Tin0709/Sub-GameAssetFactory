@@ -1232,7 +1232,8 @@ func _sample_weapon_wall_boxes() -> void:
 		if obstacle.get("cylinder", false):
 			cylinders |= 1 << floori(axes.size() / 3.0)
 		if exact_cover:
-			if hit.collider is StaticBody3D and not obstacle.is_empty() and not obstacle.get("cylinder", false):
+			if hit.collider is StaticBody3D and not hit.collider is AnimatableBody3D \
+					and not obstacle.is_empty() and not obstacle.get("cylinder", false):
 				player.presented_blade_boxes.append(obstacle)
 			else:
 				exact_cover = false
