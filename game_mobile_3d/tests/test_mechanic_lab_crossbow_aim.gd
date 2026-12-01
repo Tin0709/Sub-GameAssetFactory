@@ -39,11 +39,13 @@ func run() -> void:
 		quit(1)
 		return
 	var origins: Array[Vector3] = []
+	var owners: Array[Vector3] = []
 	var muzzle_errors: Array[float] = []
 	var impacts: Array[Node3D] = []
 	var bolt = lab._crossbow
 	bolt.shot_fired.connect(func(origin: Vector3):
 		origins.append(origin)
+		owners.append(lab.player.global_position)
 		muzzle_errors.append(origin.distance_to(lab._crossbow_mount.to_global(CrossPollinator.MUZZLE))))
 	bolt.bolt_impact.connect(func(hit, _direction, _serial): impacts.append(hit.collider))
 	await ticks(12)
@@ -52,7 +54,7 @@ func run() -> void:
 	if origins.is_empty():
 		quit(1)
 		return
-	var muzzle := origins[0]
+	var muzzle_offset := origins[0] - owners[0]
 	lab.reset_player()
 	await ticks(12)
 	var group = lab.get_node("Zombies")
@@ -64,7 +66,10 @@ func run() -> void:
 	var target = group.get_child(0)
 	target.set_physics_process(false)
 	target.health = 100
+	target.global_position = lab.player.global_position + Vector3(2.6, 0.0, 4.2)
+	await ticks(5)
 	var origin: Vector3 = lab.player.global_position
+	var muzzle := origin + muzzle_offset
 	target.global_position = origin + Vector3(2.6, 0.0, 4.2)
 	var center: Vector3 = target.combat_center()
 	var chest: Vector3 = origin + group.MELEE_CONTACT_HEIGHT
@@ -74,8 +79,8 @@ func run() -> void:
 	box.size = Vector3(0.08, 2.5, 0.08)
 	collision.shape = box
 	post.add_child(collision)
+	post.position = lab.to_local(chest.lerp(center, 0.39))
 	lab.add_child(post)
-	post.global_position = chest.lerp(center, 0.39)
 	await ticks(3)
 	var space := lab.get_world_3d().direct_space_state as PhysicsDirectSpaceState3D
 	var ray := PhysicsRayQueryParameters3D.create(chest, center, 1)
@@ -86,6 +91,12 @@ func run() -> void:
 	origins.clear()
 	muzzle_errors.clear()
 	impacts.clear()
+	var at_release := func(at: Vector3):
+		var from: Vector3 = lab.player.global_position + group.MELEE_CONTACT_HEIGHT
+		var query := PhysicsRayQueryParameters3D.create(from, target.combat_center(), 1)
+		print("RELEASE ", at, " from ", from, " center ", target.combat_center(), " body ",
+			space.intersect_ray(query).get("collider"), " aim ", group._aim_target)
+	bolt.shot_fired.connect(at_release)
 	await tap()
 	await ticks(40)
 	var actual_clear: bool = origins.size() == 1 and bolt.has_clear_aim_path(center, origins[0])
