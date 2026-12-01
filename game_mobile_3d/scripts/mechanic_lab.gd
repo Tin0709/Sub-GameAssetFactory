@@ -1175,7 +1175,7 @@ func _make_weapon_wall_material(source: BaseMaterial3D, packed_sabre: bool) -> S
 
 func _sample_weapon_wall_boxes() -> void:
 	var mask_weapon: bool = player.combo.active()
-	player.presented_blade_cover = {}
+	player.presented_blade_cover.clear()
 	var samples: Array[Dictionary] = player.effects.samples
 	var mask_tail := _blade_wall_material != null and not samples.is_empty()
 	if not player.review_clip.is_empty() or (not mask_weapon and not mask_tail):
@@ -1217,7 +1217,8 @@ func _sample_weapon_wall_boxes() -> void:
 	_blade_wall_probe.transform = Transform3D(Basis.IDENTITY, footprint.get_center())
 	var space := get_world_3d().direct_space_state
 	var hits := space.intersect_shape(_blade_wall_probe, BLADE_WALL_LIMIT)
-	var single_static_wall := mask_weapon and hits.size() == 1 and hits[0].collider is StaticBody3D
+	var single_static_wall := mask_weapon and _blade_wall_material != null and hits.size() == 1 \
+		and hits[0].collider is StaticBody3D
 	if hits.size() == BLADE_WALL_LIMIT and mask_weapon and _blade_wall_material != null:
 		# In clutter, low or off-axis boxes can reserve every shader slot.
 		# Use the actual blade and ribbon height and reach before spending them.
@@ -1277,7 +1278,7 @@ func _set_weapon_wall_mask(enabled: bool) -> void:
 				glove.set_surface_override_material(index, materials[index] if enabled else null)
 
 func _clear_weapon_wall_mask() -> void:
-	player.presented_blade_cover = {}
+	player.presented_blade_cover.clear()
 	if _blade_blocker_count == 0:
 		return
 	_blade_blocker_count = 0

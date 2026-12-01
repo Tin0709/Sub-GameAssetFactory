@@ -102,6 +102,7 @@ func run() -> void:
 	await check_jump_tail_cover(lab, selector)
 	await check_shovel_ribbon_history(lab, selector)
 	await check_ribbon_head_tracking(lab, selector)
+	await check_clipped_ribbon_head(lab, selector)
 	lab.free()
 	await check_cluttered_blade_cover()
 	await check_world_map_slash()
@@ -156,6 +157,63 @@ func check_ribbon_head_tracking(lab, selector: OptionButton) -> void:
 			break
 	attack(false)
 	check(found, "A real Sabre strike exercises a rendered pose between physics snapshots")
+	lab.reset_player()
+
+func check_clipped_ribbon_head(lab, selector: OptionButton) -> void:
+	lab.reset_player()
+	selector.select(lab.Weapon.SABRE)
+	selector.item_selected.emit(selector.selected)
+	for i in 12:
+		await physics_frame
+
+	var actor = lab.player
+	var wall := StaticBody3D.new()
+	var forward: Vector3 = actor.visual.global_basis.z.slide(Vector3.UP).normalized()
+	wall.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(32.0)) *
+		Basis.looking_at(forward, Vector3.UP, true), forward * 1.2 + Vector3.UP * 2.5)
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.5, 5.0, 0.2)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	lab.add_child(wall)
+	await physics_frame
+
+	var presenter = actor.render_presenter
+	var effects = actor.effects
+	var bone: int = actor._weapon_attachment.bone_idx
+	var base_offset: Transform3D = presenter.marker_offset(actor.marker_base)
+	var tip_offset: Transform3D = presenter.marker_offset(actor.marker_tip)
+	var checked := 0
+	var max_error := 0.0
+	attack(true)
+	for i in 110:
+		await physics_frame
+		for j in range(1, effects.samples.size()):
+			var before: Dictionary = effects.samples[j - 1]
+			var after: Dictionary = effects.samples[j]
+			if before.section != after.section or minf(before.tip_u, after.tip_u) <= 0.0 \
+					or minf(before.tip_u, after.tip_u) >= 1.0:
+				continue
+			var at := lerpf(before.time, after.time, 0.5)
+			if at <= float(presenter.previous.clock) or at >= float(presenter.current.clock):
+				continue
+			var pose: Transform3D = presenter.attachment_pose_at(bone, at)
+			var base := (pose * base_offset).origin
+			var tip := (pose * tip_offset).origin
+			var fraction: float = actor._blade_trail_end_fraction(base, tip)
+			if fraction <= 0.01:
+				continue
+			var shown: Array = effects.samples_at(at, base, tip)
+			if shown.size() < 2 or absf(float(shown.back().time) - at) > 0.000001:
+				continue
+			checked += 1
+			max_error = maxf(max_error, base.lerp(tip, fraction).distance_to(shown.back().tip))
+	attack(false)
+	check(checked >= 4, "The Sabre fixture interpolates partly covered strikes at the post")
+	check(max_error < 0.002, "The head follows the visible blade across the post, error %.4f m" % max_error)
+	print("CLIPPED_RIBBON_HEAD checked=", checked, " error_m=", max_error)
+	wall.free()
 	lab.reset_player()
 
 func check_shovel_ribbon_history(lab, selector: OptionButton) -> void:
