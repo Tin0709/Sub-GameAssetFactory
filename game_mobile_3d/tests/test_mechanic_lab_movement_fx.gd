@@ -29,6 +29,12 @@ func run() -> void:
 		lab.free()
 		quit(1)
 		return
+	if "--axe-contact-time" in OS.get_cmdline_user_args():
+		await check_axe_contact_presentation(lab, dust)
+		print("AXE_CONTACT_PRESENTATION failures=", failures)
+		lab.free()
+		quit(0 if failures.is_empty() else 1)
+		return
 	await check_stone_wall_steps(lab, dust, wind)
 	var contacts: Array[bool] = []
 	lab.player.surface_contact.connect(func(_position: Vector3, landed: bool): contacts.append(landed))
@@ -115,6 +121,7 @@ func run() -> void:
 	await check_zombie_dust_contact_clock(lab)
 	await check_selected_landing_surfaces(lab, dust)
 	await check_axe_ground_contact_dust(lab, dust)
+	await check_axe_contact_presentation(lab, dust)
 	await check_selected_floor_steps(lab)
 	await check_delayed_gauntlet_impact(lab, dust)
 	await check_ground_cue_weapon_switch(lab)
@@ -2386,6 +2393,57 @@ func check_zombie_dust_contact_clock(lab) -> void:
 		"Simultaneous expiry empties the draw batch")
 	dust.clear()
 
+func check_axe_contact_presentation(lab, dust: Node3D) -> void:
+	lab.reset_player()
+	lab._select_floor_surface(0)
+	lab._select_weapon(lab.Weapon.AXE)
+	lab._set_combat_audio(true)
+	for i in 12:
+		await physics_frame
+	var audio: Node = lab.get_node("CombatAudio")
+	var before: int = audio._next_choice.get(&"slam_grass", 0)
+	var physics: Array[bool] = []
+	var dust_frame := -1
+	var sound_frame := -1
+	var flash_frame := -1
+	var observe_physics := func():
+		if physics.is_empty() and lab._light_serial >= 0:
+			physics.append(audio._next_choice.get(&"slam_grass", 0) != before)
+	var observe_render := func(frames: Array[int]):
+		var frame := Engine.get_process_frames()
+		if frames[0] < 0 and dust._particles.any(func(p): return p.sprite.visible and p.sprite.layers != 0):
+			frames[0] = frame
+		if frames[1] < 0 and audio._next_choice.get(&"slam_grass", 0) != before:
+			frames[1] = frame
+		if frames[2] < 0 and lab._impact_light.visible:
+			frames[2] = frame
+	var frames: Array[int] = [-1, -1, -1]
+	var render_callback := observe_render.bind(frames)
+	lab.player.physics_pose_ready.connect(observe_physics)
+	if DisplayServer.get_name() != "headless":
+		RenderingServer.frame_post_draw.connect(render_callback)
+	await start_heavy_drop(lab)
+	for i in 150:
+		await process_frame
+		if DisplayServer.get_name() == "headless":
+			render_callback.call()
+		if not frames.has(-1):
+			break
+	lab.player.physics_pose_ready.disconnect(observe_physics)
+	if DisplayServer.get_name() != "headless":
+		RenderingServer.frame_post_draw.disconnect(render_callback)
+	dust_frame = frames[0]
+	sound_frame = frames[1]
+	flash_frame = frames[2]
+	check(physics == [false], "The Axe surface cue waits after the physics contact")
+	check(dust_frame >= 0 and sound_frame == dust_frame and flash_frame == dust_frame,
+		"The Axe dust, ground sound and flash first appear in the same rendered frame")
+	print("AXE_CONTACT_CLOCK physics=", physics, " dust=", dust_frame, " sound=", sound_frame, " flash=", flash_frame)
+	lab._set_combat_audio(false)
+	lab.reset_player()
+	lab._select_weapon(lab.Weapon.SABRE)
+	await physics_frame
+
 func check_axe_ground_contact_dust(lab, dust: Node3D) -> void:
 	var actor: CharacterBody3D = lab.player
 	var audio: Node = lab.get_node("CombatAudio")
@@ -2454,8 +2512,8 @@ func check_axe_ground_contact_dust(lab, dust: Node3D) -> void:
 		if fixture == "ledge":
 			check(dust_tick == -1 and sound_tick == -1, "An unclassified ledge emits no terrain dust or surface sound")
 		else:
-			check(dust_tick == contact_tick and sound_tick == contact_tick and first_particles.size() == dust.HEAVY_PARTICLE_COUNT,
-				"The %s/%s Axe dust and surface audio share the contact tick while retaining the ten particles" % [surface, fixture])
+			check(dust_tick == contact_tick and sound_tick >= contact_tick and first_particles.size() == dust.HEAVY_PARTICLE_COUNT,
+				"The %s/%s Axe keeps the ten dust particles and plays its surface cue after contact" % [surface, fixture])
 			var tint: Color = dust.SURFACE_DUST[surface]
 			check(not first_particles.is_empty() and first_particles.all(func(p):
 				var offset: Vector3 = p.origin - point
