@@ -33,6 +33,7 @@ const TUNED_LAUNCH_MIN_MULTIPLIER := 2.0
 const DEFAULT_LAUNCH_SPEED_LIMIT := 24.0
 const TUNED_LAUNCH_SPEED_LIMIT := 38.0
 const TUNED_LAUNCH_CLEARANCE := 1.0
+const TUNED_LAUNCH_LOOKAHEAD := 0.25
 const WALL_HANDOFF_RECOVERY_SECONDS := 0.12
 const WALL_CHEST_MAX_SHIFT := 0.03
 const WALL_ARM_REBOUND_MAX_SHIFT := 0.045
@@ -97,7 +98,7 @@ var wall_handoff_idle: StringName
 var wall_handoff_idle_pose: Array[Transform3D]
 var _skin_interpolation: CorpseSkinInterpolation
 var _previous_modifier_mode: Skeleton3D.ModifierCallbackModeProcess
-var _tuned_launch_bounds := AABB()
+var _tuned_launch_footprint := AABB()
 
 static var _handoff_bounds_shape: BoxShape3D
 static var _handoff_bounds_query: PhysicsShapeQueryParameters3D
@@ -149,7 +150,7 @@ func _bind_pose_correction() -> void:
 	prepare_pose_correction()
 	_pose_correction_gate.frame = -1
 
-func allow_tuned_launch(multiplier: float, direction: Vector3, lifetime: float) -> void:
+func allow_tuned_launch(multiplier: float, direction: Vector3) -> void:
 	if _wall_handoff_frame >= 0:
 		return
 	var progress := clampf(inverse_lerp(TUNED_LAUNCH_MIN_MULTIPLIER, 10.0, multiplier), 0.0, 1.0)
@@ -161,16 +162,14 @@ func allow_tuned_launch(multiplier: float, direction: Vector3, lifetime: float) 
 		bounds = bounds.merge(body_bounds) if bounds.has_volume() else body_bounds
 	if not bounds.has_volume():
 		return
-	# Reserve floor and side clearance for the faster flight before changing its speed limit.
-	var travel := direction.slide(Vector3.UP).normalized() * limit * lifetime
-	_tuned_launch_bounds = bounds.merge(AABB(bounds.position + travel, bounds.size)).grow(TUNED_LAUNCH_CLEARANCE)
-	_tuned_launch_bounds.size.y += limit * lifetime
-	if not _tuned_launch_path_clear():
-		_tuned_launch_bounds = AABB()
+	var chest: PHYSICAL_PART = bodies.Chest
+	_tuned_launch_footprint = AABB(bounds.position - chest.global_position, bounds.size).grow(TUNED_LAUNCH_CLEARANCE)
+	if not _tuned_launch_path_clear(chest.global_position, direction.normalized() * limit):
+		_tuned_launch_footprint = AABB()
 		return
 	_set_tuned_launch_limit(limit)
 
-func _tuned_launch_path_clear() -> bool:
+func _tuned_launch_path_clear(chest_position: Vector3, flight_velocity: Vector3) -> bool:
 	if not is_instance_valid(_flat_floor) or _flat_floor.disabled:
 		return false
 	var floor_box := _flat_floor.shape as BoxShape3D
@@ -178,7 +177,9 @@ func _tuned_launch_path_clear() -> bool:
 	if floor_box == null or pose.basis != Basis.IDENTITY:
 		return false
 	var half := floor_box.size * 0.5
-	var bounds := _tuned_launch_bounds
+	var footprint := AABB(_tuned_launch_footprint.position + chest_position, _tuned_launch_footprint.size)
+	var travel := flight_velocity * TUNED_LAUNCH_LOOKAHEAD
+	var bounds := footprint.merge(AABB(footprint.position + travel, footprint.size))
 	if (bounds.position.x < pose.origin.x - half.x or bounds.end.x > pose.origin.x + half.x
 			or bounds.position.z < pose.origin.z - half.z or bounds.end.z > pose.origin.z + half.z):
 		return false
@@ -204,10 +205,13 @@ func _correct_physical_pose() -> void:
 	# Every physical bone calls this, but pose correction already processes the whole rig.
 	if not running or _pose_correction_frame == frame:
 		return
-	# A Lab fixture can be placed after a corpse has already launched.
-	if _tuned_launch_bounds.has_volume() and not _tuned_launch_path_clear():
-		_tuned_launch_bounds = AABB()
-		_set_tuned_launch_limit(DEFAULT_LAUNCH_SPEED_LIMIT)
+	# Restore the original solver limit before reaching a wall or floor edge.
+	if _tuned_launch_footprint.has_volume():
+		var chest: PHYSICAL_PART = bodies.Chest
+		var flight := chest.linear_velocity.limit_length(chest.maximum_linear_speed)
+		if not _tuned_launch_path_clear(chest.global_position, flight):
+			_tuned_launch_footprint = AABB()
+			_set_tuned_launch_limit(DEFAULT_LAUNCH_SPEED_LIMIT)
 	if _tuned_wall_poses.is_empty():
 		var soften_shoulders := _should_soften_corner_shoulders(frame)
 		super._correct_physical_pose()
