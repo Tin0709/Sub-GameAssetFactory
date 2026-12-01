@@ -244,7 +244,7 @@ func check_crossbow_mesh_preparation(lab: Node3D) -> void:
 	lab.set_process(false)
 	await ticks(12)
 	var actor: CharacterBody3D = lab.get("player")
-	var earlier_steps: int = 4 + lab._pending_crossbow_clips.size() \
+	var earlier_steps: int = 4 - initial_projectile_shader_count() + lab._pending_crossbow_clips.size() \
 		+ lab._pending_crowd_feedback_samples.size() + lab._pending_melee_pipeline_samples.size()
 	for step in earlier_steps:
 		lab._last_combat_preparation_frame_us = Time.get_ticks_usec()

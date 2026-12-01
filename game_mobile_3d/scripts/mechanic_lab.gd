@@ -621,6 +621,12 @@ func _ready() -> void:
 		$Zombies.zombie_step_audio.connect(_on_zombie_step)
 		$Zombies.zombie_idle_audio.connect(_combat_audio.queue_zombie_idle)
 		_setup_weapon_selector()
+		if RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
+			# The Mobile renderer can spend a full frame creating a cold shader.
+			# Submit these during scene entry, before the first crowd or shot.
+			for shader: Shader in PROJECTILE_SHADERS:
+				shader.get_rid()
+			_next_projectile_shader = PROJECTILE_SHADERS.size()
 		_queue_melee_pipeline_samples()
 	_setup_skin_selector(using_private and player_ready)
 	_setup_impact_fx_controls()
