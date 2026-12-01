@@ -653,6 +653,7 @@ func run() -> void:
 	await check_bow_flight(lab, menu)
 	await check_bow_target_tracking(lab, menu, target)
 	await check_flying_projectile_cover(lab)
+	check_flying_projectile_arena_cover(lab)
 	check_presented_projectile_expiry(lab)
 	check_live_and_queued_projectile_cover(lab)
 	if DisplayServer.get_name() != "headless":
@@ -777,6 +778,33 @@ func check_flying_projectile_cover(lab: Node3D) -> void:
 			"The next physics step still makes one real terrain impact")
 		weapon.reset()
 	wall.free()
+
+func check_flying_projectile_arena_cover(lab: Node3D) -> void:
+	lab.reset_player()
+	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
+	arena.item_selected.emit(0)
+	for weapon: CrossPollinator in [lab._crossbow, lab._bow]:
+		var origin := Vector3(2.0, 1.1, -4.5 + weapon._flight_nose_reach * 0.5)
+		var fired: bool = weapon.fire_arrow(origin, Vector3.FORWARD, 809, origin, true) if weapon == lab._bow \
+			else weapon.fire(origin, Vector3.FORWARD, 809, origin)
+		check(fired and weapon._bolts.size() == 1, "The arena test starts with a flying %s shot" % weapon.name)
+		if not fired or weapon._bolts.size() != 1:
+			continue
+		var bolt: MeshInstance3D = weapon._bolts[0].node
+		check(bolt.material_override == null, "%s has a complete nose in the open arena" % weapon.name)
+		arena.item_selected.emit(1)
+		var plane: Variant = bolt.get_instance_shader_parameter(&"flight_receiver_plane")
+		check(bolt.material_override == weapon._flight_cover_material and plane is Vector4
+			and Vector3(plane.x, plane.y, plane.z).is_equal_approx(Vector3.BACK)
+			and absf(plane.w + 4.5) < 0.005,
+			"%s masks the nose immediately when a wall is added during flight" % weapon.name)
+		arena.item_selected.emit(0)
+		check(bolt.material_override == null, "%s restores the nose immediately when the wall is removed" % weapon.name)
+		check(weapon._bolts.size() == 1 and weapon._pending_impacts.is_empty()
+			and weapon._embedded_arrows.is_empty() and bolt.global_position == origin,
+			"Changing cover keeps the same flying projectile without generating an impact")
+		weapon.reset()
+
 
 func check_crossbow_impact_burst(lab: Node3D, sparks: MultiMeshInstance3D) -> void:
 	if sparks == null:
