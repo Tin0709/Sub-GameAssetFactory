@@ -195,7 +195,7 @@ offset_right = 535.0
 offset_bottom = 103.0
 focus_mode = 0
 text = "Zombie MD2 · 8 HP"
-tooltip_text = "Áp dụng cho zombie mới. Khi tắt, zombie luyện combo có 48 HP."
+tooltip_text = "Chọn 8 hoặc 48 HP cho zombie trưởng thành mới. Baby Zombie luôn có 8 HP."
 
 [node name="DropMedium" type="Button" parent="HUD"]
 offset_left = 546.0
