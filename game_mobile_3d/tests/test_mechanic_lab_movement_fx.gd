@@ -29,9 +29,15 @@ func run() -> void:
 		lab.free()
 		quit(1)
 		return
-	if "--axe-contact-time" in OS.get_cmdline_user_args():
-		await check_axe_contact_presentation(lab, dust)
-		print("AXE_CONTACT_PRESENTATION failures=", failures)
+	var args := OS.get_cmdline_user_args()
+	if "--axe-contact-time" in args or "--heavy-surface-time" in args:
+		var weapons := [lab.Weapon.AXE] if "--axe-contact-time" in args else [lab.Weapon.SABRE, lab.Weapon.SWORD]
+		for weapon: int in weapons:
+			await check_ground_impact_presentation(lab, dust, weapon)
+		if "--axe-contact-time" in args:
+			print("AXE_CONTACT_PRESENTATION failures=", failures)
+		else:
+			print("HEAVY_SURFACE_PRESENTATION failures=", failures)
 		lab.free()
 		await process_frame
 		quit(0 if failures.is_empty() else 1)
@@ -122,7 +128,8 @@ func run() -> void:
 	await check_zombie_dust_contact_clock(lab)
 	await check_selected_landing_surfaces(lab, dust)
 	await check_axe_ground_contact_dust(lab, dust)
-	await check_axe_contact_presentation(lab, dust)
+	for weapon: int in [lab.Weapon.AXE, lab.Weapon.SABRE, lab.Weapon.SWORD]:
+		await check_ground_impact_presentation(lab, dust, weapon)
 	await check_selected_floor_steps(lab)
 	await check_delayed_gauntlet_impact(lab, dust)
 	await check_ground_cue_weapon_switch(lab)
@@ -2394,14 +2401,15 @@ func check_zombie_dust_contact_clock(lab) -> void:
 		"Simultaneous expiry empties the draw batch")
 	dust.clear()
 
-func check_axe_contact_presentation(lab, dust: Node3D) -> void:
+func check_ground_impact_presentation(lab, dust: Node3D, weapon: int) -> void:
 	lab.reset_player()
 	for i in 12:
 		await physics_frame
 	lab._select_floor_surface(0)
-	lab._select_weapon(lab.Weapon.AXE)
-	check(lab._equipped_weapon == lab.Weapon.AXE, "The presentation test equips the Axe")
-	if lab._equipped_weapon != lab.Weapon.AXE:
+	lab._select_weapon(weapon)
+	var item: String = lab.get_node("HUD/Weapon").get_item_text(weapon)
+	check(lab._equipped_weapon == weapon, "The presentation test equips %s" % item)
+	if lab._equipped_weapon != weapon:
 		return
 	lab._set_combat_audio(true)
 	for i in 12:
@@ -2423,7 +2431,9 @@ func check_axe_contact_presentation(lab, dust: Node3D) -> void:
 			frames[2] = frame
 	var frames: Array[int] = [-1, -1, -1]
 	var render_callback := observe_render.bind(frames)
-	lab.player.physics_pose_ready.connect(observe_physics)
+	var axe: bool = weapon == lab.Weapon.AXE
+	if axe:
+		lab.player.physics_pose_ready.connect(observe_physics)
 	if DisplayServer.get_name() != "headless":
 		RenderingServer.frame_post_draw.connect(render_callback)
 	await start_heavy_drop(lab)
@@ -2433,13 +2443,17 @@ func check_axe_contact_presentation(lab, dust: Node3D) -> void:
 			render_callback.call()
 		if not frames.has(-1):
 			break
-	lab.player.physics_pose_ready.disconnect(observe_physics)
+	if axe:
+		lab.player.physics_pose_ready.disconnect(observe_physics)
 	if DisplayServer.get_name() != "headless":
 		RenderingServer.frame_post_draw.disconnect(render_callback)
-	check(physics == [false], "The Axe surface cue waits after the physics contact")
-	check(frames[0] >= 0 and frames[1] == frames[0] and frames[2] == frames[0],
-		"The Axe dust, ground sound and flash first appear in the same rendered frame")
-	print("AXE_CONTACT_CLOCK physics=", physics, " dust=", frames[0], " sound=", frames[1], " flash=", frames[2])
+	check(frames[0] >= 0 and frames[1] == frames[0],
+		"The %s ground sound and dust first appear in the same rendered frame" % item)
+	if axe:
+		check(physics == [false] and frames[2] == frames[0],
+			"The Axe surface cue waits for the dust and flash after physics contact")
+	print("GROUND_IMPACT_CLOCK weapon=", item, " physics=", physics, " dust=", frames[0],
+		" sound=", frames[1], " flash=", frames[2])
 	lab._set_combat_audio(false)
 	lab.reset_player()
 	lab._select_weapon(lab.Weapon.SABRE)

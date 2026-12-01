@@ -711,7 +711,8 @@ func check_sabre_debris_audio(bus: int, capture: AudioEffectCapture) -> void:
 		elif attempt == 3:
 			lab._on_player_hit(100)
 		var playback_frame := -1
-		var dust_frame := -1
+		var dust_tick := -1.0
+		var dust_draw_frame := -1
 		var swing_frame := -1
 		var debris_frame := landings[attempt] + ceili(0.045126423 * Engine.physics_ticks_per_second)
 		for i in 18:
@@ -723,8 +724,14 @@ func check_sabre_debris_audio(bus: int, capture: AudioEffectCapture) -> void:
 				swing_frame = Engine.get_physics_frames() - 1
 			if playback_frame < 0 and audio._next_choice.get(&"slam_grass", 0) != before:
 				playback_frame = Engine.get_physics_frames() - 1
-			if dust_frame < 0 and dust.get_children().any(func(particle): return particle.visible):
-				dust_frame = Engine.get_physics_frames() - 1
+			if dust_draw_frame < 0:
+				for particle in dust._particles:
+					if not particle.sprite.visible or not is_equal_approx(particle.opacity, 0.72):
+						continue
+					dust_tick = particle.contact_tick
+					if particle.sprite.layers != 0:
+						dust_draw_frame = Engine.get_physics_frames() - 1
+						break
 		if attempt == 0:
 			var swing_ticks := ceili(0.033083633 * Engine.physics_ticks_per_second)
 			check(swing_frame == landings[attempt] + swing_ticks and swing.played_count == before_swing + 1,
@@ -736,9 +743,9 @@ func check_sabre_debris_audio(bus: int, capture: AudioEffectCapture) -> void:
 				Vector3(touchdown.x, 0.0, touchdown.z)),
 				"The Sabre debris sample is positioned at the physical touchdown")
 			var delay_ticks := ceili(0.045126423 * Engine.physics_ticks_per_second)
-			check(playback_frame == landings[attempt] + delay_ticks and playback_frame == dust_frame
+			check(dust_tick == landings[attempt] + delay_ticks and playback_frame == dust_draw_frame
 				and audio._next_choice.get(&"slam_grass", 0) == 1 and audio._next_choice.get(&"slam", 0) == 0,
-				"Sabre plays exactly one verified grass sample on the same tick as its dust burst")
+				"Sabre keeps the authored dust delay and plays one verified grass cue with the visible burst")
 			var peak := 0.0
 			for sample in capture.get_buffer(capture.get_frames_available()):
 				peak = maxf(peak, maxf(absf(sample.x), absf(sample.y)))
