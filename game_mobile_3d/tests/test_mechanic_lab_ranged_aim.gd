@@ -2,6 +2,7 @@ extends SceneTree
 
 const Lab := preload("res://scenes/dev/MechanicLab.tscn")
 const CrossPollinator := preload("res://scripts/mechanic_lab_cross_pollinator.gd")
+const Bow := preload("res://scripts/mechanic_lab_bow.gd")
 
 var failures: Array[String] = []
 
@@ -17,40 +18,53 @@ func ticks(count: int) -> void:
 	for frame in count:
 		await physics_frame
 
-func tap() -> void:
+func fire(held_ticks: int) -> void:
 	for pressed in [true, false]:
 		var event := InputEventKey.new()
 		event.physical_keycode = KEY_E
 		event.pressed = pressed
 		root.push_input(event, true)
-		await ticks(2)
+		await ticks(held_ticks if pressed else 12)
 
 func run() -> void:
 	var lab = Lab.instantiate()
 	root.add_child(lab)
 	current_scene = lab
 	await ticks(12)
+	await replay(lab, lab.Weapon.CROSS_POLLINATOR, false)
+	await replay(lab, lab.Weapon.BOW, false)
+	await replay(lab, lab.Weapon.BOW, true)
+	print("MECHANIC_LAB_RANGED_AIM ", JSON.stringify({"failures": failures}))
+	quit(0 if failures.is_empty() else 1)
+
+func replay(lab: Node3D, weapon: int, charged: bool) -> void:
+	var is_bow: bool = weapon == lab.Weapon.BOW
+	var label := "Bow charged" if charged else ("Bow normal" if is_bow else "Cross Pollinator")
+	var damage := 54 if charged else (18 if is_bow else 8)
+	var held_ticks := ceili(Engine.physics_ticks_per_second * (Bow.CHARGE_TIME + 0.1)) if charged else 2
+	lab.reset_player()
 	var menu := lab.get_node("HUD/Weapon") as OptionButton
-	var crossbow: int = lab.Weapon.CROSS_POLLINATOR
-	menu.select(crossbow)
-	menu.item_selected.emit(crossbow)
-	if lab._crossbow == null:
-		check(false, "The fixture equips Cross Pollinator")
-		quit(1)
+	menu.select(weapon)
+	menu.item_selected.emit(weapon)
+	var bolt: Node3D = lab._bow if is_bow else lab._crossbow
+	if bolt == null:
+		check(false, "%s equips for the replay" % label)
 		return
+	var mount: Node3D = lab._bow_mount if is_bow else lab._crossbow_mount
+	var arrow_offset := Bow.ARROW_OFFSET if is_bow else CrossPollinator.MUZZLE
 	var origins: Array[Vector3] = []
 	var muzzle_errors: Array[float] = []
 	var impacts: Array[Node3D] = []
-	var bolt = lab._crossbow
-	bolt.shot_fired.connect(func(origin: Vector3):
+	var shot := func(origin: Vector3):
 		origins.append(origin)
-		muzzle_errors.append(origin.distance_to(lab._crossbow_mount.to_global(CrossPollinator.MUZZLE))))
-	bolt.bolt_impact.connect(func(hit, _direction, _serial): impacts.append(hit.collider))
+		muzzle_errors.append(origin.distance_to(mount.to_global(arrow_offset)))
+	var impact := func(hit, _direction, _serial): impacts.append(hit.collider)
+	bolt.shot_fired.connect(shot)
+	bolt.bolt_impact.connect(impact)
 	await ticks(12)
-	await tap()
-	check(origins.size() == 1, "The empty shot samples the actual release muzzle")
+	await fire(held_ticks)
+	check(origins.size() == 1, "%s empty shot samples the actual release origin" % label)
 	if origins.is_empty():
-		quit(1)
 		return
 	var muzzle := origins[0]
 	lab.reset_player()
@@ -58,14 +72,14 @@ func run() -> void:
 	var group = lab.get_node("Zombies")
 	lab.get_node("HUD/SpawnZombie").pressed.emit()
 	if group.get_child_count() != 1:
-		check(false, "The fixture spawns an adult zombie")
-		quit(1)
+		check(false, "%s fixture spawns an adult zombie" % label)
 		return
 	var target = group.get_child(0)
 	target.set_physics_process(false)
 	target.health = 100
 	var origin: Vector3 = lab.player.global_position
-	target.global_position = origin + Vector3(2.6, 0.0, 4.2)
+	var side := -1.0 if is_bow and muzzle.x > origin.x else 1.0
+	target.global_position = origin + Vector3(side * 2.9, 0.0, 4.2)
 	var center: Vector3 = target.combat_center()
 	var chest: Vector3 = origin + group.MELEE_CONTACT_HEIGHT
 	var post := StaticBody3D.new()
@@ -82,19 +96,19 @@ func run() -> void:
 	var body_blocked: bool = space.intersect_ray(ray).get("collider") == post
 	var launch_clear: bool = bolt.has_clear_aim_path(center, muzzle)
 	check(body_blocked and launch_clear,
-		"The same target is screened from the chest while the bolt fits past the post")
+		"%s has a covered body ray and open projectile path" % label)
 	origins.clear()
 	muzzle_errors.clear()
 	impacts.clear()
-	await tap()
+	await fire(held_ticks)
 	await ticks(40)
 	var actual_clear: bool = origins.size() == 1 and bolt.has_clear_aim_path(center, origins[0])
-	print("CROSSBOW_AIM_AROUND_POST ", JSON.stringify({"chest_blocked": body_blocked,
+	print("RANGED_AIM_AROUND_POST ", JSON.stringify({"weapon": label, "chest_blocked": body_blocked,
 		"launch_clear": actual_clear, "target_hp": target.health, "shots": origins.size(),
 		"hits": impacts.map(func(other): return str(other.name))}))
-	check(actual_clear, "The path is open from the sampled release pose")
-	check(origins.size() == 1 and muzzle_errors[0] < 0.0001, "The fitted muzzle releases one projectile")
-	check(impacts == [target] and target.health == 92, "The clear projectile path admits the target for auto-aim")
+	check(actual_clear, "%s path is open from the sampled release pose" % label)
+	check(origins.size() == 1 and muzzle_errors[0] < 0.0001, "%s launches one projectile at the posed weapon" % label)
+	check(impacts == [target] and target.health == 100 - damage, "%s hits the reachable screened target" % label)
 	# The centre ray hits the wall, but the same shot reaches the front of
 	# the zombie's capsule before it reaches the wall.
 	lab.reset_player()
@@ -106,8 +120,11 @@ func run() -> void:
 	check(space.intersect_ray(ray).get("collider") == post, "The exposed target's centre is behind a wall")
 	check(bolt.has_clear_aim_path(center, muzzle), "A target can intercept the sphere before the wall")
 	impacts.clear()
-	await tap()
+	await fire(held_ticks)
 	await ticks(40)
-	check(impacts == [target] and target.health == 92, "Cover behind the first living contact keeps the valid hit")
-	print("MECHANIC_LAB_CROSSBOW_AIM ", JSON.stringify({"failures": failures}))
-	quit(0 if failures.is_empty() else 1)
+	check(impacts == [target] and target.health == 100 - damage, "%s still hits the exposed capsule in front of the wall" % label)
+	bolt.shot_fired.disconnect(shot)
+	bolt.bolt_impact.disconnect(impact)
+	lab.reset_player()
+	target.free()
+	post.free()
