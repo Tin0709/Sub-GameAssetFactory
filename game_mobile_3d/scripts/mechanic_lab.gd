@@ -2325,6 +2325,9 @@ func _queue_melee_pipeline_samples() -> void:
 			_zombie_damage_numbers, &"DamageNumbersPipelineSample"))
 	_pending_melee_pipeline_samples.append(_make_contact_batch_pipeline_sample.bind(
 		player.effects.sparks, &"GroundSparksPipelineSample"))
+	# Include the first rendered frames of the Bow charge and shared arrow impact.
+	_pending_melee_pipeline_samples.append(Bow.make_charge_pipeline_sample)
+	_pending_melee_pipeline_samples.append(CrossPollinator.ImpactSparks.make_pipeline_sample)
 
 func _prepare_next_melee_pipeline() -> void:
 	var make_sample: Callable = _pending_melee_pipeline_samples.pop_front()

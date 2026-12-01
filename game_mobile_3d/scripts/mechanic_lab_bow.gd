@@ -91,18 +91,29 @@ var _charge_cue_cover := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector
 func _ready() -> void:
 	super._ready()
 	_charge_cue_cover.hit_from_inside = true
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * CHARGE_CUE_SIZE
-	_charge_cue_material = ShaderMaterial.new()
-	_charge_cue_material.shader = CHARGE_CUE_SHADER
-	quad.material = _charge_cue_material
-	_charge_cue = MeshInstance3D.new()
+	_charge_cue = _make_charge_cue()
 	_charge_cue.name = "BowChargeCue"
-	_charge_cue.mesh = quad
-	_charge_cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_charge_cue.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_charge_cue_material = (_charge_cue.mesh as QuadMesh).material as ShaderMaterial
 	_charge_cue.hide()
 	add_child(_charge_cue)
+
+static func _make_charge_cue() -> MeshInstance3D:
+	var material := ShaderMaterial.new()
+	material.shader = CHARGE_CUE_SHADER
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * CHARGE_CUE_SIZE
+	quad.material = material
+	var cue := MeshInstance3D.new()
+	cue.mesh = quad
+	cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cue.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	return cue
+
+static func make_charge_pipeline_sample() -> MeshInstance3D:
+	var sample := _make_charge_cue()
+	sample.name = "BowChargePipelineSample"
+	sample.set_instance_shader_parameter(&"opacity_scale", 0.0)
+	return sample
 
 static func is_fully_drawn(held_time: float) -> bool:
 	return held_time >= CHARGE_TIME - 0.00001

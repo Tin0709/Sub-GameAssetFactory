@@ -4,6 +4,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 #include "res://materials/mechanic_lab_box_occlusion.gdshaderinc"
 
 instance uniform float charge_age = 0.0;
+instance uniform float opacity_scale = 1.0;
 uniform int cover_count = 0;
 uniform int cover_cylinder_mask = 0;
 uniform vec4 cover_axes[6];
@@ -32,5 +33,5 @@ void fragment() {
 	float rays = (1.0 - step(0.5, min(cell.x, cell.y))) * (1.0 - smoothstep(2.0, 5.0, distance));
 	float glow = (1.0 - smoothstep(1.0, 6.0, distance)) * 0.28;
 	ALBEDO = mix(vec3(0.12, 0.91, 1.5), vec3(1.65, 1.75, 1.8), core);
-	ALPHA = max(core, max(rays * 0.82, glow)) * mix(0.74, 1.0, onset);
+	ALPHA = max(core, max(rays * 0.82, glow)) * mix(0.74, 1.0, onset) * opacity_scale;
 }

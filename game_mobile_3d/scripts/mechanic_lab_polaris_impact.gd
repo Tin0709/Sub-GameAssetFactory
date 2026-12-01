@@ -86,16 +86,7 @@ func setup(research_root: String) -> bool:
 		_charged_forward_colors[offset] = rgb.x
 		_charged_forward_colors[offset + 1] = rgb.y
 		_charged_forward_colors[offset + 2] = rgb.z
-	var material := ShaderMaterial.new()
-	material.shader = SHADER
-	var quad := QuadMesh.new()
-	quad.material = material
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_colors = true
-	multimesh.use_custom_data = true
-	multimesh.mesh = quad
-	multimesh.instance_count = CAPACITY
+	multimesh = _make_batch(CAPACITY)
 	multimesh.visible_instance_count = 0
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_draw_sparks.resize(CAPACITY)
@@ -105,6 +96,29 @@ func setup(research_root: String) -> bool:
 		_particles.append(spark)
 	_random.seed = 84713
 	return true
+
+static func _make_batch(capacity: int) -> MultiMesh:
+	var material := ShaderMaterial.new()
+	material.shader = SHADER
+	var quad := QuadMesh.new()
+	quad.material = material
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_colors = true
+	batch.use_custom_data = true
+	batch.mesh = quad
+	batch.instance_count = capacity
+	return batch
+
+static func make_pipeline_sample() -> MultiMeshInstance3D:
+	var sample := MultiMeshInstance3D.new()
+	sample.name = "ArrowImpactPipelineSample"
+	var batch := _make_batch(1)
+	batch.set_instance_transform(0, Transform3D.IDENTITY)
+	batch.set_instance_color(0, OPEN_SPRITE)
+	batch.set_instance_custom_data(0, Color(0.0, 0.0, 0.0, 0.0))
+	sample.multimesh = batch
+	return sample
 
 func set_opacity(opacity: float) -> void:
 	visible = opacity > 0.0
