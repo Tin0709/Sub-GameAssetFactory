@@ -465,7 +465,7 @@ func check_overlapping_damage_feedback(lab) -> void:
 	lab._on_player_hit(15)
 	lab._process(0.0)
 	var red := lab.get_node("CombatEffects/PlayerDamageNumbers").get_child(0) as Node3D
-	var orange := red.get_child(0) as Sprite3D
+	var red_glyph := red.get_child(0) as Sprite3D
 	var outgoing = lab.get_node("CombatEffects/ZombieDamageNumbers")
 	var side: Vector3 = lab.camera.global_basis.x
 	outgoing.add_number(8, red.global_position, Vector3.ZERO, true)
@@ -473,7 +473,7 @@ func check_overlapping_damage_feedback(lab) -> void:
 	for number in outgoing._numbers:
 		number.layout_pending = false
 	lab._process(0.0)
-	check(orange.render_priority > outgoing.material_override.render_priority,
+	check(red_glyph.render_priority > outgoing.material_override.render_priority,
 		"Player damage draws above outgoing glyphs where both are visible")
 	if DisplayServer.get_name() != "headless":
 		var batch: MultiMesh = outgoing.multimesh
@@ -485,7 +485,7 @@ func check_overlapping_damage_feedback(lab) -> void:
 		lab._process(0.0)
 		check(is_equal_approx(batch.get_instance_custom_data(0).g, 1.0)
 			and batch.visible_instance_count == 2, "The outgoing glyph regains opacity as soon as the red total is removed")
-	outgoing.clear()
+	outgoing.present(1.0)
 	lab.reset_player()
 	lab.set_process(true)
 
