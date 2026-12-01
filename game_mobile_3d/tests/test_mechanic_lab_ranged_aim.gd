@@ -18,13 +18,17 @@ func ticks(count: int) -> void:
 	for frame in count:
 		await physics_frame
 
+func key(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = pressed
+	root.push_input(event, true)
+
 func fire(held_ticks: int) -> void:
-	for pressed in [true, false]:
-		var event := InputEventKey.new()
-		event.physical_keycode = KEY_E
-		event.pressed = pressed
-		root.push_input(event, true)
-		await ticks(held_ticks if pressed else 12)
+	key(KEY_E, true)
+	await ticks(held_ticks)
+	key(KEY_E, false)
+	await ticks(12)
 
 func run() -> void:
 	var lab = Lab.instantiate()
@@ -109,6 +113,23 @@ func replay(lab: Node3D, weapon: int, charged: bool) -> void:
 	check(actual_clear, "%s path is open from the sampled release pose" % label)
 	check(origins.size() == 1 and muzzle_errors[0] < 0.0001, "%s launches one projectile at the posed weapon" % label)
 	check(impacts == [target] and target.health == 100 - damage, "%s hits the reachable screened target" % label)
+
+	lab.reset_player()
+	target.health = 100
+	await ticks(12)
+	origins.clear()
+	impacts.clear()
+	# Hold both turn keys to enter manual aim at a fixed heading.
+	key(KEY_Q, true)
+	key(KEY_C, true)
+	await ticks(2)
+	check(lab.player.combat_requested and is_zero_approx(lab.player.turn_axis), "%s enters fixed manual aim" % label)
+	await fire(held_ticks)
+	key(KEY_Q, false)
+	key(KEY_C, false)
+	await ticks(40)
+	check(origins.size() == 1 and impacts.is_empty() and target.health == 100, "%s respects manual aim near cover" % label)
+
 	# The centre ray hits the wall, but the same shot reaches the front of
 	# the zombie's capsule before it reaches the wall.
 	lab.reset_player()
