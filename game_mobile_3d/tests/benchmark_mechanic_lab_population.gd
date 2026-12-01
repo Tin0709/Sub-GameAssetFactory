@@ -8,6 +8,12 @@ extends SceneTree
 ## Add --hide-contact-sparks to measure the same simulated bursts without drawing them.
 ## Add --frame-trace=user://population-frames.json to save per-frame timing after the run.
 
+class PhysicsCallbackTail extends Node:
+	var sample: Callable
+
+	func _physics_process(_delta: float) -> void:
+		sample.call()
+
 const LAB := preload("res://scenes/dev/MechanicLab.tscn")
 const MechanicLab := preload("res://scripts/mechanic_lab.gd")
 const Zombies := preload("res://scripts/mechanic_lab_zombies.gd")
@@ -42,12 +48,16 @@ var population := 0
 var phase := ""
 var last_frame_us := 0
 var first_physics_us := 0
+var physics_tick_started_us := 0
+var physics_callbacks_in_frame_us := 0
 var ticks_in_frame := 0
 var max_physics_ticks_per_frame := 0
 var phase_started_us := 0
 var phase_started_tick := 0
 var frame_ms: Array[float] = []
 var physics_window_ms: Array[float] = []
+var physics_callbacks_ms: Array[float] = []
+var physics_remaining_ms: Array[float] = []
 var render_cpu_ms: Array[float] = []
 var render_gpu_ms: Array[float] = []
 var draw_peak := 0
@@ -164,6 +174,10 @@ func run() -> void:
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
 	physics_frame.connect(sample_physics_start)
 	process_frame.connect(sample_frame)
+	var physics_tail := PhysicsCallbackTail.new()
+	physics_tail.process_physics_priority = 2147483647
+	physics_tail.sample = sample_physics_tail
+	lab.add_child(physics_tail)
 	if not frame_trace_path.is_empty():
 		RenderingServer.frame_pre_draw.connect(mark_pre_draw)
 		RenderingServer.frame_post_draw.connect(mark_post_draw)
@@ -407,6 +421,9 @@ func measure(name: String, ticks: int) -> void:
 func start_phase(name: String) -> void:
 	frame_ms.clear()
 	physics_window_ms.clear()
+	physics_callbacks_ms.clear()
+	physics_remaining_ms.clear()
+	physics_callbacks_in_frame_us = 0
 	render_cpu_ms.clear()
 	render_gpu_ms.clear()
 	draw_peak = 0
@@ -422,9 +439,14 @@ func start_phase(name: String) -> void:
 	phase = name
 
 func sample_physics_start() -> void:
+	physics_tick_started_us = Time.get_ticks_usec()
 	if ticks_in_frame == 0:
-		first_physics_us = Time.get_ticks_usec()
+		first_physics_us = physics_tick_started_us
 	ticks_in_frame += 1
+
+func sample_physics_tail() -> void:
+	if not phase.is_empty():
+		physics_callbacks_in_frame_us += Time.get_ticks_usec() - maxi(physics_tick_started_us, phase_started_us)
 
 func sample_frame() -> void:
 	var us := Time.get_ticks_usec()
@@ -434,12 +456,17 @@ func sample_frame() -> void:
 	if not phase.is_empty() and last_frame_us > 0:
 		frame_ms.append((us - frame_start_us) / 1000.0)
 		if ticks_in_frame > 0:
-			physics_window_ms.append((us - maxi(first_physics_us, frame_start_us)) / 1000.0)
+			var physics_us := us - maxi(first_physics_us, frame_start_us)
+			physics_window_ms.append(physics_us / 1000.0)
+			physics_callbacks_ms.append(physics_callbacks_in_frame_us / 1000.0)
+			# Solver, deferred work, and engine overhead can all contribute here.
+			physics_remaining_ms.append((physics_us - physics_callbacks_in_frame_us) / 1000.0)
 			max_physics_ticks_per_frame = maxi(max_physics_ticks_per_frame, ticks_in_frame)
 	if not frame_trace_path.is_empty():
 		record_frame_trace(us, frame_start_us)
 	last_frame_us = us
 	ticks_in_frame = 0
+	physics_callbacks_in_frame_us = 0
 	if phase.is_empty():
 		return
 	render_cpu_ms.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport))
@@ -474,7 +501,8 @@ func record_frame_trace(now_us: int, frame_start_us: int) -> void:
 			now_us - frame_start_us, pre_draw_us - frame_start_us if draw_measured else -1,
 			post_draw_us - pre_draw_us if draw_measured else -1,
 			physics_start - post_draw_us if draw_measured else -1, now_us - physics_start, ticks_in_frame,
-			refill_us, refills, contacts_this_frame, deaths_this_frame])
+			refill_us, refills, contacts_this_frame, deaths_this_frame,
+			physics_callbacks_in_frame_us, now_us - physics_start - physics_callbacks_in_frame_us])
 	pre_draw_us = -1
 	post_draw_us = -1
 	refill_us = 0
@@ -489,7 +517,7 @@ func save_frame_trace() -> bool:
 	file.store_string(JSON.stringify({
 		"columns": ["cycle", "population", "phase", "tick", "frame_us", "process_to_draw_us",
 			"draw_us", "between_frames_us", "physics_us", "physics_ticks",
-			"refill_us", "refills", "contacts", "deaths"],
+			"refill_us", "refills", "contacts", "deaths", "physics_callbacks_us", "physics_remaining_us"],
 		"fps_cap": Engine.max_fps, "physics_hz": Engine.physics_ticks_per_second, "rows": frame_trace_rows,
 	}))
 	return file.get_error() == OK
@@ -502,6 +530,7 @@ func finish_phase() -> void:
 		"samples": frame_ms.size(), "wall_seconds": seconds, "physics_ticks": ticks,
 		"render_fps": frame_ms.size() / maxf(seconds, 0.000001),
 		"frame_ms": stats(frame_ms), "physics_window_ms": stats(physics_window_ms),
+		"physics_callbacks_ms": stats(physics_callbacks_ms), "physics_remaining_ms": stats(physics_remaining_ms),
 		"max_physics_ticks_per_frame": max_physics_ticks_per_frame,
 		"render_cpu_ms": stats(render_cpu_ms), "render_gpu_ms": stats(render_gpu_ms),
 		"peak_draws": draw_peak, "peak_static_bytes": memory_peak, "peak_video_bytes": gpu_memory_peak,
