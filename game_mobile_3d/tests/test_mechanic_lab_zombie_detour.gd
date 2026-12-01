@@ -877,7 +877,71 @@ func check_sighting_beyond_wall_edge(baby: bool, speed: float, start_x: float) -
 	lab.free()
 	await physics_frame
 
+func check_visible_wall_retarget(baby: bool, member_count: int, yaw: float, side: float,
+		expect_switch := true) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	var player: CharacterBody3D = lab.player
+	player.set_physics_process(false)
+	lab.get_node("Zombies").set_actions_stuff_animation(true)
+	var heading := Basis(Vector3.UP, yaw)
+	var height := 0.4 if baby else 0.7
+	add_wall(lab, Vector3.UP * height * 0.5, Vector3(2.8, height, 0.3), yaw)
+	var group := spawn_detour_group(lab, member_count, baby)
+	if group == null:
+		lab.free()
+		return
+	var chaser := group.get_child(0) as ZOMBIE
+	chaser.position = heading * Vector3(0.0, 0.02, -2.2)
+	var target := Vector3(0.35 if baby and expect_switch else 0.8, 0.02,
+		1.15 if baby and expect_switch else 1.65)
+	target.x *= side
+	player.position = heading * target
+	var first_route_tick := -1
+	var switch_tick := -1
+	var hit_tick := -1
+	var lost_sight := false
+	var health: int = lab.player_health
+	for tick in 300:
+		await physics_frame
+		var waypoint := heading.inverse() * chaser._chase_detour
+		if first_route_tick < 0 and waypoint.is_finite() and waypoint.x * side > 0.3:
+			first_route_tick = tick
+		if first_route_tick < 0:
+			continue
+		lost_sight = lost_sight or not chaser._target_visible
+		if switch_tick < 0 and waypoint.is_finite() and waypoint.x * side < -0.3:
+			switch_tick = tick - first_route_tick
+		target.x = move_toward(target.x, -1.8 * side, 7.8 / Engine.physics_ticks_per_second)
+		player.position = heading * target
+		if lab.player_health < health:
+			hit_tick = tick - first_route_tick
+			break
+	print("LAB_VISIBLE_WALL_RETARGET baby=", baby, " members=", member_count, " side=", side,
+		" switch=", switch_tick, " attack=", hit_tick, " lost_sight=", lost_sight)
+	if first_route_tick < 0 or hit_tick < 0 or lost_sight:
+		failures.append("The low-wall crossing fixture must keep sight and reach melee")
+	elif expect_switch and (switch_tick < 0 or switch_tick > 19 or hit_tick > (82 if baby else 136)):
+		failures.append("A visible target crossing a low wall should trigger a connected opposite flank")
+	elif not expect_switch and switch_tick >= 0:
+		failures.append("Keep the existing low-wall flank when the crossing offers no timely departure")
+	lab.free()
+	await physics_frame
+
+func check_visible_wall_retargets() -> void:
+	await check_visible_wall_retarget(false, 1, 0.0, 1.0)
+	await check_visible_wall_retarget(false, 100, deg_to_rad(-26.0), -1.0)
+	await check_visible_wall_retarget(true, 1, 0.0, 1.0)
+	await check_visible_wall_retarget(true, 100, deg_to_rad(26.0), -1.0)
+	await check_visible_wall_retarget(true, 1, 0.0, 1.0, false)
+
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--visible-wall-retarget"):
+		await check_visible_wall_retargets()
+		print("LAB_VISIBLE_WALL_RETARGET_DONE failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--arena-sight"):
 		await check_sight_with_arena_fixtures()
 		print("LAB_ARENA_SIGHT failures=", failures)
@@ -926,6 +990,7 @@ func run() -> void:
 	await check_direct_approach_after_cover_opens(100, deg_to_rad(27.0))
 	await check_direct_approach_blocked_by_peer(false, 0.0)
 	await check_direct_approach_blocked_by_peer(true, deg_to_rad(27.0))
+	await check_visible_wall_retargets()
 	await check_detour(1, 0.0, false)
 	await check_detour(100, deg_to_rad(27.0), true)
 	await check_detour(100, deg_to_rad(27.0), true, false, false, true)

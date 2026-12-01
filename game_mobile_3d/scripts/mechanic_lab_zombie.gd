@@ -1156,6 +1156,7 @@ func _reconsider_wall_detour(space: PhysicsDirectSpaceState3D, travel: Vector3,
 	var waypoint := _choose_detour_waypoint(space, bounds, _chase_detour_wall_normal,
 		offset, stop_distance, false, true, LAB_DETOUR_LENGTH, -along_route)
 	if not waypoint.is_finite():
+		# A chaser already moving along the wall may need a longer leg to reach the opposite edge.
 		var reach := minf(_chase_speed * LAB_DETOUR_TIMEOUT, LAB_DETOUR_LENGTH + 2.0 * LAB_DETOUR_MIN_LENGTH)
 		if reach > LAB_DETOUR_LENGTH:
 			waypoint = _choose_detour_waypoint(space, bounds, _chase_detour_wall_normal,
@@ -1226,8 +1227,7 @@ func _choose_detour_waypoint(space: PhysicsDirectSpaceState3D, bounds: BoxShape3
 		elif fixed_blocker and is_equal_approx(distance, best_distance):
 			# Equal partial legs favor the side that leaves less distance to the target.
 			better_leg = remaining < best_remaining and not is_equal_approx(remaining, best_remaining)
-		# A remembered position needs a connected route. With fresh sight,
-		# the chaser can use a partial leg and plan again at the next corner.
+		# Only initial searches with fresh sight can commit to a partial flank.
 		if (connects or (required_direction.is_zero_approx() and _target_visible)) and ((connects and not best_connects)
 				or (connects == best_connects and better_leg)):
 			best = origin + travel
