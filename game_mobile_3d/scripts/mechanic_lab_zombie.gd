@@ -1557,9 +1557,9 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 			_play_loop(IDLE)
 	return visual
 
-func show_deferred_hit(visual: Dictionary) -> void:
+func show_deferred_hit(visual: Dictionary, number_opacity := 1.0) -> void:
 	_feedback.show_hit(visual.amount, visual.remaining, max_health, visual.index, visual.origin,
-		visual.get("splash", false))
+		visual.get("splash", false), number_opacity)
 	if visual.peak > 0.0:
 		show_hit_flash(visual.peak)
 

@@ -49,6 +49,7 @@ class DamageNumber:
 	var travel: Vector3
 	var age := 0.0
 	var splash := false
+	var peak_opacity := 1.0
 	var pending := true
 	var centre: Vector3
 	var depth: float
@@ -83,10 +84,11 @@ func setup(glyphs: Array[Texture2D]) -> void:
 	multimesh.instance_count = INITIAL_CAPACITY
 	multimesh.visible_instance_count = 0
 
-func add_number(amount: int, origin: Vector3, lateral: Vector3, splash := false) -> void:
+func add_number(amount: int, origin: Vector3, lateral: Vector3, splash := false, peak_opacity := 1.0) -> void:
 	var number: DamageNumber = DamageNumber.new() if _available_numbers.is_empty() else _available_numbers.pop_back()
 	number.age = 0.0
 	number.splash = splash
+	number.peak_opacity = peak_opacity
 	number.pending = true
 	number.layout_pending = true
 	number.layout_offset = Vector2.ZERO
@@ -161,7 +163,7 @@ func present(delta: float) -> void:
 		var scale := _number_scale(number.age)
 		var duration := NUMBER_DURATION if number.splash else DIRECT_DURATION
 		var fade_duration := FADE_DURATION if number.splash else DIRECT_FADE_DURATION
-		var alpha := minf(1.0, (duration - number.age) / fade_duration)
+		var alpha := number.peak_opacity * minf(1.0, (duration - number.age) / fade_duration)
 		var centre := number.centre + camera_side * number.layout_offset.x + camera_up * number.layout_offset.y
 		var spacing := camera_side * (DIGIT_ADVANCE * NUMBER_PIXEL_SIZE * scale)
 		var digits := number.ascii_digits

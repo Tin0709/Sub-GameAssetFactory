@@ -47,6 +47,8 @@ const BLADE_WALL_PROBE_SIZE := Vector3(4.8, 5.0, 4.8)
 const BLADE_WALL_POSE_MARGIN := 0.06
 const SPLASH_FLASH_UNDIMMED_COUNT := 6
 const SPLASH_FLASH_MIN_SCALE := 0.45
+const SPLASH_NUMBER_UNDIMMED_COUNT := 12
+const SPLASH_NUMBER_MIN_OPACITY := 0.58
 const GROUND_SLAM_RADIUS := 0.68
 const GROUND_SLAM_DURATION := 0.23
 const GROUND_SLAM_MAX_CLIPS := 8
@@ -2923,12 +2925,15 @@ func _present_melee_feedback(display_time: float) -> void:
 				_combat_audio.play_weapon_contact(_weapon_contact_audio_position(visual, presented), weapon_audio)
 			_combat_audio.zombie_reaction(visual.audio_point, visual.remaining <= 0, visual.audio_baby)
 		if is_instance_valid(visual.zombie) and not visual.zombie.is_queued_for_deletion():
+			var number_opacity := 1.0
 			if visual.splash:
 				var count: int = splashes_by_strike.get(visual.serial, 0)
 				if count > SPLASH_FLASH_UNDIMMED_COUNT:
 					var scale := sqrt(float(SPLASH_FLASH_UNDIMMED_COUNT) / count)
 					visual.peak *= maxf(SPLASH_FLASH_MIN_SCALE, scale)
-			visual.zombie.show_deferred_hit(visual)
+				if count > SPLASH_NUMBER_UNDIMMED_COUNT:
+					number_opacity = maxf(SPLASH_NUMBER_MIN_OPACITY, sqrt(float(SPLASH_NUMBER_UNDIMMED_COUNT) / count))
+			visual.zombie.show_deferred_hit(visual, number_opacity)
 		presented += 1
 	if presented == _pending_melee_feedback.size():
 		_pending_melee_feedback.clear()
