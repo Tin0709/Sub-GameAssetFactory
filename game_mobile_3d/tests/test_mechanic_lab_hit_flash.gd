@@ -1189,6 +1189,9 @@ func check_spark_wall_reach() -> void:
 		foot.position = Vector3(-1.6 + 0.45 * (i % 6), 0.16, -2.6 - 0.6 * floorf(i / 6.0))
 		clutter.add_child(foot)
 	lab.add_child(clutter)
+	var lateral_wall := wall.duplicate() as StaticBody3D
+	lateral_wall.position.x = 4.60
+	lab.add_child(lateral_wall)
 	sparks.set_process(false)
 	await ticks(2)
 	sparks.set_process(true)
@@ -1201,6 +1204,9 @@ func check_spark_wall_reach() -> void:
 		var centre := wall.global_position
 		var centre_point := Vector4(centre.x, centre.y, centre.z, 1.0)
 		check(absf(axes[2].dot(centre_point)) < 0.001, "The retained cover is the wall next to the impact")
+	lab._sample_spark_walls(Vector3(4.60, 0.8, 4.73))
+	check(sparks._wall_box_count == 2, "A new contact outside the tight bounds keeps both nearby walls")
+	lateral_wall.free()
 	clutter.free()
 	sparks._process(1.0)
 	lab._spark_wall_frame = -1
