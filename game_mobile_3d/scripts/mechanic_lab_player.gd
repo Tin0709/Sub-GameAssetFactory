@@ -66,7 +66,8 @@ var hitstop_seconds := 0.0:
 			_pending_hitstop_serial = -1
 			combo.impact_pause_left = 0.0
 var _pending_hitstop_serial := -1
-var presented_blade_cover: Dictionary
+var presented_blade_boxes: Array[Dictionary] = []
+var presented_blade_bounds: AABB
 
 func _init() -> void:
 	combo = LabCombo.new()
@@ -98,43 +99,51 @@ func _blade_trail_end_fraction(base: Vector3, tip: Vector3) -> float:
 	return blade_fraction
 
 func _presented_blade_fraction(base: Vector3, tip: Vector3, origin: Vector2) -> float:
-	# Reuse the single static box found by the physics-side weapon mask.
-	# More complex cover keeps the sampled geometry and the shader mask.
-	if presented_blade_cover.is_empty():
+	# Reuse the complete set of nearby static boxes found on the physics tick.
+	if presented_blade_boxes.is_empty():
 		return -1.0
 	var span := base.distance_to(tip)
 	if span <= 0.000001:
 		return -1.0
-	var pose: Transform3D = presented_blade_cover.transform
-	var size: Vector3 = presented_blade_cover.size
-	var bounds := AABB(-size * 0.5, size)
-	var inverse := pose.affine_inverse()
-	var local_base := inverse * base
 	var actor_at_blade_height := Vector3(origin.x, base.y, origin.y)
-	var sampled_bounds: AABB = presented_blade_cover.sampled_bounds
-	if not sampled_bounds.has_point(actor_at_blade_height) or not sampled_bounds.has_point(base) \
-			or not sampled_bounds.has_point(tip):
+	if not presented_blade_bounds.has_point(actor_at_blade_height) or not presented_blade_bounds.has_point(base) \
+			or not presented_blade_bounds.has_point(tip):
 		return -1.0
-	var local_origin := inverse * actor_at_blade_height
-	if bounds.has_point(local_base) or bounds.has_point(local_origin):
-		return -1.0
-	var normal_from_local := inverse.basis.transposed()
+	# Each result records the segment fraction and absolute Y of the entry
+	# normal. Resolve the first surface before classifying it, like the ray.
+	var grip_hit := Vector2(INF, 1.0)
+	var blade_hit := Vector2(INF, 1.0)
+	for box in presented_blade_boxes:
+		var size: Vector3 = box.size
+		var bounds := AABB(-size * 0.5, size)
+		var inverse: Transform3D = box.transform.affine_inverse()
+		var local_base := inverse * base
+		var local_origin := inverse * actor_at_blade_height
+		# A ray starting inside a box can have a different hit convention.
+		if bounds.has_point(local_base) or bounds.has_point(local_origin):
+			return -1.0
+		var normal_from_local := inverse.basis.transposed()
+		grip_hit = _nearest_blade_box_entry(grip_hit, bounds, local_origin, local_base, normal_from_local)
+		blade_hit = _nearest_blade_box_entry(blade_hit, bounds, local_base, inverse * tip, normal_from_local)
 	var wall_normal_limit := cos(floor_max_angle)
-	if _blade_box_entry(bounds, local_origin, local_base, normal_from_local, wall_normal_limit) != null:
+	if grip_hit.y < wall_normal_limit:
 		return 0.0
-	var hit: Variant = _blade_box_entry(bounds, local_base, inverse * tip, normal_from_local, wall_normal_limit)
-	if hit == null:
-		return 1.0
-	return clampf((base.distance_to(pose * hit) - BLADE_TRAIL_WALL_GAP) / span, 0.0, 1.0)
+	if blade_hit.y < wall_normal_limit:
+		return clampf(blade_hit.x - BLADE_TRAIL_WALL_GAP / span, 0.0, 1.0)
+	return 1.0
 
-static func _blade_box_entry(bounds: AABB, from: Vector3, to: Vector3,
-		normal_from_local: Basis, wall_normal_limit: float) -> Variant:
+static func _nearest_blade_box_entry(nearest: Vector2, bounds: AABB, from: Vector3, to: Vector3,
+		normal_from_local: Basis) -> Vector2:
 	var entry: Variant = bounds.intersects_segment(from, to)
 	if entry == null:
-		return null
+		return nearest
+	var segment := to - from
+	var fraction := (Vector3(entry) - from).dot(segment) / segment.length_squared()
+	if fraction >= nearest.x:
+		return nearest
 	var face: Vector3 = ((entry - bounds.get_center()) / bounds.size).abs()
 	var normal := normal_from_local[face.max_axis_index()].normalized()
-	return entry if absf(normal.y) < wall_normal_limit else null
+	return Vector2(fraction, absf(normal.y))
 
 func confirm_melee_hitstop(serial: int) -> void:
 	if hitstop_seconds > 0.0 and _grounded and review_clip.is_empty():
