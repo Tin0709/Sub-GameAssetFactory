@@ -215,6 +215,7 @@ func set_actions_stuff_animation(enabled: bool) -> void:
 			child.actions_stuff_animation = enabled
 
 func _exit_tree() -> void:
+	_disconnect_baby_preparation_frame()
 	_clear_baby_build()
 
 func setup_combat(attacker: CharacterBody3D, may_prewarm_baby: Callable) -> void:
@@ -224,8 +225,20 @@ func setup_combat(attacker: CharacterBody3D, may_prewarm_baby: Callable) -> void
 	if _visual == null:
 		_load_assets()
 	baby_assets_preparing = true
+	get_tree().process_frame.connect(_emit_baby_preparation_frame)
 	await _prewarm_baby_assets(may_prewarm_baby)
+	_disconnect_baby_preparation_frame()
 	baby_assets_preparing = false
+
+signal _baby_preparation_frame
+
+func _emit_baby_preparation_frame() -> void:
+	_baby_preparation_frame.emit()
+
+func _disconnect_baby_preparation_frame() -> void:
+	var tree := get_tree()
+	if tree != null and tree.process_frame.is_connected(_emit_baby_preparation_frame):
+		tree.process_frame.disconnect(_emit_baby_preparation_frame)
 
 func has_baby_spawn_assets() -> bool:
 	return _baby_visual != null
@@ -862,13 +875,12 @@ func _prewarm_baby_assets(may_prewarm_baby: Callable) -> void:
 	if root.is_empty() or _baby_visual != null:
 		return
 	var directory := root.path_join(SOURCE_DIR).path_join(BABY_DIR)
-	var tree := get_tree()
 	# Let the scene draw before beginning to import one clip per frame.
-	await tree.process_frame
+	await _baby_preparation_frame
 	for name: StringName in BABY_CLIPS:
 		if name == Zombie.IDLE:
 			continue
-		if not await _wait_for_baby_preparation(tree, may_prewarm_baby):
+		if not await _wait_for_baby_preparation(may_prewarm_baby):
 			return
 		var path := _clip_path(directory, BABY_CLIPS[name][0])
 		var clip := _load_baby_clip(path, name)
@@ -876,7 +888,7 @@ func _prewarm_baby_assets(may_prewarm_baby: Callable) -> void:
 			_baby_prepared_clips.clear()
 			return
 		_baby_prepared_clips[path] = clip
-	if not await _wait_for_baby_preparation(tree, may_prewarm_baby):
+	if not await _wait_for_baby_preparation(may_prewarm_baby):
 		return
 	if not _begin_baby_build():
 		_clear_baby_build()
@@ -884,7 +896,7 @@ func _prewarm_baby_assets(may_prewarm_baby: Callable) -> void:
 	var building := _baby_build_model
 	# Yield before each stage so the deferred bake never consumes one frame.
 	while not _baby_bake_steps.is_empty():
-		if not await _wait_for_baby_preparation(tree, may_prewarm_baby):
+		if not await _wait_for_baby_preparation(may_prewarm_baby):
 			return
 		if not is_instance_valid(building) or _baby_build_model != building:
 			return
@@ -892,9 +904,10 @@ func _prewarm_baby_assets(may_prewarm_baby: Callable) -> void:
 		step.call()
 	_finish_baby_build()
 
-func _wait_for_baby_preparation(tree: SceneTree, may_prewarm_baby: Callable) -> bool:
+func _wait_for_baby_preparation(may_prewarm_baby: Callable) -> bool:
 	while is_inside_tree() and _baby_visual == null:
-		await tree.process_frame
+		# The group's signal stops with this scene, including during preset retry.
+		await _baby_preparation_frame
 		if not is_inside_tree() or _baby_visual != null:
 			return false
 		if may_prewarm_baby.call():
