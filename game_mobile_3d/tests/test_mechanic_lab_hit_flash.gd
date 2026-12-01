@@ -233,6 +233,11 @@ func check_spark_off_budget() -> void:
 	await process_frame
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--split-spark-cover"):
+		await check_split_spark_cover()
+		print("LAB_SPLIT_SPARK_COVER failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--spark-off"):
 		await check_spark_off_budget()
 		print("LAB_SPARK_OFF failures=", failures)
@@ -251,6 +256,7 @@ func run() -> void:
 	await check_melee_feedback_order()
 	await check_crowd_sparks()
 	await check_spark_wall_reach()
+	await check_split_spark_cover()
 	await check_blade_contact_spark_origin()
 	await check_gauntlet_contact_spark_origins()
 	await check_flash_during_render_hitch()
@@ -1213,6 +1219,61 @@ func check_spark_wall_reach() -> void:
 	lab._sample_spark_walls()
 	check(sparks._wall_box_count == 0, "Expired sparks release their search area")
 	lab.free()
+
+func check_split_spark_cover() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(18)
+	lab._select_arena_layout(0)
+	lab.player.set_physics_process(false)
+	lab.player.global_position = Vector3.ZERO
+	var clutter := StaticBody3D.new()
+	for i in 14:
+		var small := BoxShape3D.new()
+		small.size = Vector3(0.14, 0.25, 0.13)
+		var foot := CollisionShape3D.new()
+		foot.shape = small
+		foot.position = Vector3(-1.13, 0.7, -0.82 + 0.12 * i)
+		clutter.add_child(foot)
+	lab.add_child(clutter)
+	var walls := PackedVector3Array([Vector3(-0.60, 1.5, -4.05),
+		Vector3(0.60, 1.5, 4.05), Vector3(0.85, 1.5, 0.0)])
+	for i in walls.size():
+		var wall := StaticBody3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(0.9, 3.0, 0.05) if i < 2 else Vector3(0.05, 3.0, 0.8)
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		wall.add_child(collider)
+		wall.position = walls[i]
+		lab.add_child(wall)
+	await ticks(3)
+	var sparks: ContactSparks = lab._contact_sparks
+	sparks.queue_contact(Vector3(-0.60, 0.8, -3.70), Vector3.FORWARD, 2.0)
+	sparks._process(0.0)
+	sparks.queue_contact(Vector3(0.60, 0.8, 3.70), Vector3.BACK, 3.0)
+	lab._spark_wall_frame = -1
+	lab._sample_spark_walls()
+	check(sparks._wall_box_count == 2 and has_spark_cover_at(sparks, walls[0])
+		and has_spark_cover_at(sparks, walls[1]),
+		"Both groups keep their nearby walls when unreachable shapes fill the merged query")
+	var middle := Vector3(0.60, 0.8, 0.0)
+	check(lab._spark_wall_bounds.encloses(AABB(middle, Vector3.ZERO).grow(ContactSparks.WALL_SEARCH_MARGIN)),
+		"The third impact is inside the merged query but outside the first two origins' reach")
+	lab._sample_spark_walls(middle)
+	check(sparks._wall_box_count == 3 and has_spark_cover_at(sparks, walls[2]),
+		"A third impact inside the merged bounds restores cover in the gap in the same tick")
+	lab.free()
+
+func has_spark_cover_at(sparks: ContactSparks, centre: Vector3) -> bool:
+	var axes: PackedVector4Array = sparks._streaks.mesh.material.get_shader_parameter("wall_box_axes")
+	var point := Vector4(centre.x, centre.y, centre.z, 1.0)
+	for index in sparks._wall_box_count:
+		if (absf(axes[index * 3].dot(point)) < 0.001 and absf(axes[index * 3 + 1].dot(point)) < 0.001
+				and absf(axes[index * 3 + 2].dot(point)) < 0.001):
+			return true
+	return false
 
 func check_blade_contact_spark_origin() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
