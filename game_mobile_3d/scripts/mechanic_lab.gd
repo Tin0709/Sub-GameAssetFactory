@@ -1681,7 +1681,9 @@ func _process(delta: float) -> void:
 		camera.h_offset = camera.size * _shake_strength * pulse * _shake_intensity
 		if _shake_age >= _shake_duration:
 			_shake_duration = 0.0
-	_present_contact_light(delta)
+	if _light_pending or _impact_light.visible or not _contact_light_cues.is_empty():
+		# Read this frame's display pose after the player updates its presenter.
+		_present_contact_light.call_deferred(delta)
 
 func _prepare_combat_resource(shader_only := false) -> bool:
 	var has_shader := _next_projectile_shader < PROJECTILE_SHADERS.size()
@@ -2273,7 +2275,9 @@ func _show_landing_burst(point: Vector3, serial: int, sample_time: float) -> voi
 		if not contact.is_empty() and absf(contact.position.y - point.y) <= 0.06:
 			if _movement_dust != null:
 				_movement_dust.emit_heavy_ground_contact(contact.position, contact.surface, contact.normal)
-			_combat_audio.slam_landed(contact.position, contact.surface)
+			if _combat_audio.enabled:
+				_pending_ground_surface_audio.append({"tick": Engine.get_physics_frames(),
+					"point": contact.position, "surface": contact.surface})
 
 func _refresh_landing_spark_cover() -> void:
 	# Refresh the shader without respawning a queued or visible burst.
