@@ -632,12 +632,9 @@ func _physics_process(delta: float) -> void:
 		_skipped_blocked_step = _wait_for_walk_retry(destination)
 	if not _skipped_blocked_step:
 		move_and_slide()
-		if crowd and not pushed and controlled_time == delta and not is_on_floor():
-			var clip := animation.current_animation
-			# A packed landing can spend all its slides on side contacts even after the fall clip starts.
-			var falling := animation.assigned_animation == ActionsStuff.FALL and velocity.y <= 0.0
-			if _living_state(clip) == IDLE or clip in WALK_STEP_NOTIFIES or falling:
-				_recover_crowd_floor()
+		# Verify flat-floor support independently of the current combat animation.
+		if crowd and not pushed and controlled_time == delta and velocity.y <= 0.0 and not is_on_floor():
+			_recover_crowd_floor()
 		_blocked_walk = crowd_walking and is_on_floor() and is_on_wall() \
 			and get_real_velocity().slide(Vector3.UP).length_squared() < BLOCKED_WALK_MAX_SPEED_SQUARED
 		_update_walk_blocker(destination)
