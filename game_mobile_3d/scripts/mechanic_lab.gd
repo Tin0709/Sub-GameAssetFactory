@@ -60,6 +60,7 @@ const GROUND_SLAM_SIDES := [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3
 const TOOL_SHAKE_HEIGHT_FRACTION := 0.0056
 const ZombieStepDust := preload("res://scripts/mechanic_lab_zombie_step_dust.gd")
 const LabZombie := preload("res://scripts/mechanic_lab_zombie.gd")
+const LabZombieGroup := preload("res://scripts/mechanic_lab_zombies.gd")
 const MovementWind := preload("res://scripts/mechanic_lab_movement_wind.gd")
 const PrivateOverworldBundle := preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/private_bundle.gd")
 const Sword := preload("res://scripts/mechanic_lab_sword.gd")
@@ -137,6 +138,7 @@ const SABRE_LANDING_CUES := [
 # The Lab maps that axis along the strike direction.
 
 enum PlayerSkin { MD2, KAI }
+enum CrowdComposition { ADULTS, MIXED }
 enum PresetAction { SAVE_A, LOAD_A, SAVE_B, LOAD_B, DEFAULTS }
 enum SparkBudget { FULL, LOW, BALANCED, OFF }
 
@@ -180,6 +182,7 @@ const PRESET_RANGES := {
 }
 const PRESET_OPTIONS := {
 	"crowd_count": ^"HUD/CrowdSpawnCount",
+	"crowd_composition": ^"HUD/CrowdComposition",
 	"zombie_animation": ^"HUD/ZombieGait",
 	"render_scale": ^"HUD/RenderScale",
 	"frame_rate": ^"HUD/FrameRate",
@@ -240,6 +243,7 @@ var player_health := MAX_PLAYER_HEALTH
 var _crowd_spawns_left := 0
 var _crowd_spawn_total := 0
 var _crowd_base_health := false
+var _crowd_mixed := false
 var tuning_preset_directory := "user://mechanic_lab_presets"
 var _default_tuning := {}
 var _previous_msaa: Viewport.MSAA
@@ -442,6 +446,11 @@ func _ready() -> void:
 	crowd_picker.disabled = $HUD/SpawnCrowd.disabled
 	crowd_picker.item_selected.connect(_set_crowd_spawn_label)
 	_set_crowd_spawn_label(default_count)
+	var composition_picker: OptionButton = $HUD/CrowdComposition
+	composition_picker.add_item("Đàn · Trưởng thành", CrowdComposition.ADULTS)
+	composition_picker.add_item("Đàn · 20% Baby", CrowdComposition.MIXED)
+	composition_picker.select(0)
+	composition_picker.disabled = $HUD/SpawnCrowd.disabled
 	var gait_picker: OptionButton = $HUD/ZombieGait
 	gait_picker.add_item("Zombie · MD2")
 	gait_picker.add_item("Zombie · Actions & Stuff")
@@ -3453,6 +3462,8 @@ func _spawn_zombie() -> void:
 
 func _can_prewarm_baby_zombie() -> bool:
 	# Count corpses as well: the last hit can start a full crowd of ragdolls.
+	if _crowd_spawns_left > 0 and _crowd_mixed:
+		return true
 	return _crowd_spawns_left == 0 and $Zombies.get_child_count() < CROWD_PREWARM_PAUSE_COUNT
 
 func _spawn_baby_zombie() -> void:
@@ -3477,15 +3488,26 @@ func _start_crowd_spawn() -> void:
 	_crowd_spawn_total = count
 	_crowd_spawns_left = count
 	_crowd_base_health = $HUD/BaseZombieToggle.button_pressed
+	_crowd_mixed = $HUD/CrowdComposition.get_selected_id() == CrowdComposition.MIXED \
+		and count >= LabZombieGroup.MIXED_CROWD_BABY_INTERVAL
 	$HUD/SpawnCrowd.disabled = true
 	$HUD/CrowdSpawnCount.disabled = true
-	$HUD/SpawnStatus.text = "Đang tạo zombie… 0/%d" % count
+	$HUD/CrowdComposition.disabled = true
+	$HUD/SpawnStatus.text = "Đang chuẩn bị Baby Zombie cho đàn…" if _crowd_mixed and not $Zombies.has_baby_spawn_assets() \
+		else "Đang tạo zombie… 0/%d" % count
 
 func _spawn_crowd_frame() -> void:
+	if _crowd_mixed and not $Zombies.has_baby_spawn_assets():
+		if not $Zombies.baby_assets_preparing:
+			_stop_crowd_spawn()
+			$HUD/SpawnStatus.text = "Thiếu dữ liệu Baby Zombie. Kiểm tra thư mục MD2 Research."
+		return
 	var deadline := Time.get_ticks_usec() + CROWD_SPAWN_BUDGET_USEC
 	var facing := Basis(Vector3.UP, player.visual.rotation.y)
 	var limit := mini(_crowd_spawns_left, CROWD_SPAWN_LIMIT_PER_FRAME)
-	var batch: Dictionary = $Zombies.spawn_batch(player, facing, $CombatEffects, _crowd_base_health, limit, deadline)
+	var spawned_so_far := _crowd_spawn_total - _crowd_spawns_left
+	var mixed_offset := spawned_so_far if _crowd_mixed else -1
+	var batch: Dictionary = $Zombies.spawn_batch(player, facing, $CombatEffects, _crowd_base_health, limit, deadline, mixed_offset)
 	_crowd_spawns_left -= int(batch.count)
 	var created := _crowd_spawn_total - _crowd_spawns_left
 	if batch.blocked:
@@ -3494,7 +3516,11 @@ func _spawn_crowd_frame() -> void:
 		return
 	if _crowd_spawns_left == 0:
 		_stop_crowd_spawn()
-		$HUD/SpawnStatus.text = "Đã tạo %d zombie." % created
+		if _crowd_mixed:
+			var babies := floori(float(created) / LabZombieGroup.MIXED_CROWD_BABY_INTERVAL)
+			$HUD/SpawnStatus.text = "Đã tạo %d zombie, gồm %d Baby." % [created, babies]
+		else:
+			$HUD/SpawnStatus.text = "Đã tạo %d zombie." % created
 	else:
 		$HUD/SpawnStatus.text = "Đang tạo zombie… %d/%d" % [created, _crowd_spawn_total]
 
@@ -3504,6 +3530,7 @@ func _stop_crowd_spawn() -> void:
 	_crowd_spawns_left = 0
 	$HUD/SpawnCrowd.disabled = $HUD/SpawnZombie.disabled or player_health == 0
 	$HUD/CrowdSpawnCount.disabled = $HUD/SpawnCrowd.disabled
+	$HUD/CrowdComposition.disabled = $HUD/SpawnCrowd.disabled
 
 func _drop_player(height: float) -> void:
 	if player_health == 0:
@@ -3529,6 +3556,7 @@ func _on_player_hit(amount: int) -> void:
 		$HUD/Weapon.get_popup().hide()
 		$HUD/PlayerSkin.get_popup().hide()
 		$HUD/CrowdSpawnCount.get_popup().hide()
+		$HUD/CrowdComposition.get_popup().hide()
 		$HUD/Weapon.disabled = true
 		$HUD/PlayerSkin.disabled = true
 		$CombatHUD/Defeat.show()

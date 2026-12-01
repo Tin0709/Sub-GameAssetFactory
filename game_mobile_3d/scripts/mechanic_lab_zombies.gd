@@ -56,6 +56,7 @@ const SKIN_HASH := "1569dd314999fa126dbea34a3ea44112e79c2737f519b87ab8f20be29ad9
 const DIGIT_HASH := "7fa2e2801d368ee8f1a61c81bf736c60a250f42bd343ed97b71ceb9000e9beef"
 const FLOOR_LIMIT := 49.0
 const SPACING := 1.25
+const MIXED_CROWD_BABY_INTERVAL := 5
 # DT_MeleePropertyDefinition: Sabre_1 through Sabre_3.
 const SABRE_STRIKES := [
 	{
@@ -157,6 +158,7 @@ var _adult_landing: Zombie.ActionsStuff.LandingPose
 var _baby_landing: Zombie.ActionsStuff.LandingPose
 var _ragdoll_layout: Dictionary
 var _baby_visual: PackedScene
+var baby_assets_preparing := false
 var _baby_ragdoll_layout: Dictionary
 var _baby_prepared_clips: Dictionary[String, Animation]
 var _baby_build_model: Node3D
@@ -217,7 +219,12 @@ func setup_combat(attacker: CharacterBody3D, may_prewarm_baby: Callable) -> void
 	_watch_lab_sight_geometry()
 	if _visual == null:
 		_load_assets()
-	_prewarm_baby_assets(may_prewarm_baby)
+	baby_assets_preparing = true
+	await _prewarm_baby_assets(may_prewarm_baby)
+	baby_assets_preparing = false
+
+func has_baby_spawn_assets() -> bool:
+	return _baby_visual != null
 
 func _watch_lab_sight_geometry() -> void:
 	_sight_floor = get_node_or_null("../Ground/Collision") as CollisionShape3D
@@ -326,10 +333,10 @@ func spawn(player: CharacterBody3D, facing: Basis, effects: Node3D, base_zombie 
 	return true
 
 func spawn_batch(player: CharacterBody3D, facing: Basis, effects: Node3D,
-		base_zombie: bool, limit: int, deadline: int) -> Dictionary:
+		base_zombie: bool, limit: int, deadline: int, mixed_offset := -1) -> Dictionary:
 	if _visual == null:
 		_load_assets()
-	if _visual == null:
+	if _visual == null or (mixed_offset >= 0 and not has_baby_spawn_assets()):
 		return {"count": 0, "blocked": true}
 	var floor_position := Vector3(player.global_position.x, 0.0, player.global_position.z)
 	var search := _spawn_search_for(floor_position, facing)
@@ -338,7 +345,8 @@ func spawn_batch(player: CharacterBody3D, facing: Basis, effects: Node3D,
 		var point := _find_spawn_point(floor_position, facing, search)
 		if not point.is_finite():
 			return {"count": count, "blocked": true}
-		_spawn_at(point, floor_position, player, effects, base_zombie)
+		var baby := mixed_offset >= 0 and (mixed_offset + i + 1) % MIXED_CROWD_BABY_INTERVAL == 0
+		_spawn_at(point, floor_position, player, effects, base_zombie, baby)
 		_mark_spawn_position(search, point)
 		count += 1
 		if Time.get_ticks_usec() >= deadline:
