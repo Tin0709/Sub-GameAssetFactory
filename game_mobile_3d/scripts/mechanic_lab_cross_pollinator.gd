@@ -54,7 +54,8 @@ const CONTACT_PROBE_DISTANCE := 0.0001
 const EDGE_CONTACT_REFINEMENT_STEPS := 9
 const BOLT_LIFETIME := 5.0
 const WORLD_MASK := 1
-const BOLT_MASK := WORLD_MASK | 4
+const TARGET_MASK := 4
+const BOLT_MASK := WORLD_MASK | TARGET_MASK
 const STRIKE := {"damage": 8, "strength": 400.0, "angle": 25.0, "stagger": 8.1}
 const ACTION_HASH := "09471c7fa549624245482513aefd2e2f8fa35a18152dfb9b23b04baabd4e65d0"
 # BP_AlexCharacter: both Polaris meshes have +16 cm on UE Z at their
@@ -265,7 +266,21 @@ func _flight_audio_group(_charged: bool) -> StringName:
 	return &"crossbow_flight"
 
 func has_clear_aim_path(point: Vector3, muzzle: Vector3) -> bool:
-	var hit := _sweep_bolt(get_world_3d().direct_space_state, muzzle, point, BOLT_MASK)
+	var space := get_world_3d().direct_space_state
+	_flight_cover_query.from = muzzle
+	_flight_cover_query.to = point
+	var wall := space.intersect_ray(_flight_cover_query)
+	if not wall.is_empty():
+		# The sphere touches terrain no later than its centre ray. A target
+		# outside the swept volume up to that ray hit cannot intercept first.
+		var to_wall: Vector3 = wall.position - muzzle
+		var distance := to_wall.length()
+		if distance > CONTACT_PROBE_DISTANCE:
+			_edge_contact_query.collision_mask = TARGET_MASK
+			_edge_contact_query.transform.basis = Basis(Quaternion(Vector3.UP, to_wall / distance))
+			if _edge_contact_at(space, muzzle, to_wall, distance, 1.0).is_empty():
+				return false
+	var hit := _sweep_bolt(space, muzzle, point, BOLT_MASK)
 	# A living target can intercept the bolt before a wall behind it.
 	var collider := hit.get("collider") as CollisionObject3D
 	return hit.is_empty() or (collider != null and (collider.collision_layer & WORLD_MASK) == 0)

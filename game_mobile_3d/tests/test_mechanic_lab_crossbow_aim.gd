@@ -95,5 +95,19 @@ func run() -> void:
 	check(actual_clear, "The path is open from the sampled release pose")
 	check(origins.size() == 1 and muzzle_errors[0] < 0.0001, "The fitted muzzle releases one projectile")
 	check(impacts == [target] and target.health == 92, "The clear projectile path admits the target for auto-aim")
+	# The centre ray hits the wall, but the same shot reaches the front of
+	# the zombie's capsule before it reaches the wall.
+	lab.reset_player()
+	target.health = 100
+	box.size.x = 1.8
+	post.global_position = center - Vector3.BACK * 0.17
+	await ticks(12)
+	ray.from = muzzle
+	check(space.intersect_ray(ray).get("collider") == post, "The exposed target's centre is behind a wall")
+	check(bolt.has_clear_aim_path(center, muzzle), "A target can intercept the sphere before the wall")
+	impacts.clear()
+	await tap()
+	await ticks(40)
+	check(impacts == [target] and target.health == 92, "Cover behind the first living contact keeps the valid hit")
 	print("MECHANIC_LAB_CROSSBOW_AIM ", JSON.stringify({"failures": failures}))
 	quit(0 if failures.is_empty() else 1)
