@@ -253,7 +253,7 @@ func run_population() -> void:
 	start_phase("spawn")
 	var spawn_started := Time.get_ticks_usec()
 	for i in population:
-		var baby := (i + 1) % 5 == 0
+		var baby := (i + 1) % Zombies.MIXED_CROWD_BABY_INTERVAL == 0
 		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), combo_weapon.is_empty(), baby):
 			failures.append("%d: Could only spawn %d zombies" % [population, i])
 			return
@@ -388,7 +388,7 @@ func refill_crowd(spawned_total: int) -> int:
 	var effects := lab.get_node("CombatEffects") as Node3D
 	var created := 0
 	for i in missing:
-		var baby := (spawned_total + i + 1) % 5 == 0
+		var baby := (spawned_total + i + 1) % Zombies.MIXED_CROWD_BABY_INTERVAL == 0
 		if not group.spawn(lab.player, facing, effects, false, baby):
 			break
 		created += 1

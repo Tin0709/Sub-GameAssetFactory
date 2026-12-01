@@ -171,6 +171,14 @@ offset_bottom = 278.0
 focus_mode = 0
 tooltip_text = "Thử đường đuổi, hiệu ứng va chạm và ragdoll cạnh vách."
 
+[node name="CrowdComposition" type="OptionButton" parent="HUD"]
+offset_left = 212.0
+offset_top = 244.0
+offset_right = 435.0
+offset_bottom = 278.0
+focus_mode = 0
+tooltip_text = "Ở chế độ 20% Baby, mỗi nhóm năm con gồm bốn zombie trưởng thành và một Baby Zombie."
+
 [node name="CombatAudioToggle" type="CheckButton" parent="HUD"]
 offset_left = 158.0
 offset_top = 69.0
