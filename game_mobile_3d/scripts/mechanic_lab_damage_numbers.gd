@@ -21,7 +21,8 @@ const DIGIT_CACHE_CAPACITY := 64
 const BUFFER_UPLOAD_MIN_GLYPHS := 48
 const INSTANCE_FLOATS := 16
 const LAYOUT_CELL := 0.24
-const DENSE_LAYOUT_MIN_LABELS := 24
+const DENSE_LAYOUT_MIN_LABELS := 8
+const DENSE_LAYOUT_CELLS_PER_LABEL := 80
 const DENSE_LAYOUT_MAX_CELLS := 2048
 # Index each bar by its centre. Expand the query to find neighbouring bars
 # that can reach into the number, then test the actual rectangles.
@@ -204,7 +205,12 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 	var new_direct := PackedInt32Array()
 	var new_direct_ranges: Array[Rect2] = []
 	var indices := _layout_indices()
-	var dense_bounds := _dense_layout_bounds(side, up, steps, indices)
+	var view_ranges: Dictionary[int, Rect2] = {}
+	for index in indices:
+		var number := _numbers[index]
+		if not number.splash:
+			view_ranges[index] = _direct_pop_view_range(number, camera, side, _label_extent(number))
+	var dense_bounds := _dense_layout_bounds(side, up, steps, indices, view_ranges)
 	var dense_counts := PackedInt32Array()
 	if dense_bounds.has_area():
 		dense_counts.resize(dense_bounds.size.x * dense_bounds.size.y)
@@ -222,17 +228,21 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 		var number := _numbers[index]
 		var centre := Vector2(number.centre.dot(side), number.centre.dot(up))
 		var extent := _label_extent(number)
-		var view_range := Rect2() if number.splash else _direct_pop_view_range(number, camera, side, extent)
+		var view_range := Rect2() if number.splash else view_ranges[index]
 		var fits_view := view_range.has_area()
 		var reach := Vector2(minf(extent.x * 2.0, 1.0), extent.y * 2.0)
 		var pop_travel := POP_TRAVEL if number.splash else DIRECT_POP_TRAVEL
 		var travel := Vector2(number.travel.dot(side), number.travel.dot(up)) * pop_travel
 		var best_blocked := true
 		var best := 0x7fffffff
+		var visited := PackedVector2Array()
 		for step: Vector2 in steps:
 			var offset := step * reach
 			if fits_view:
 				offset = offset.clamp(view_range.position, view_range.end)
+				if visited.has(offset):
+					continue
+				visited.append(offset)
 			var point := centre + offset
 			var blocked := false
 			if not bar_cells.is_empty():
@@ -336,6 +346,8 @@ func _refine_direct_pop(number: DamageNumber, index: int, side: Vector3, up: Vec
 		var offset := step * reach
 		if fits_view:
 			offset = offset.clamp(view_range.position, view_range.end)
+		if offset == number.layout_offset or offsets.has(offset):
+			continue
 		offsets.append(offset)
 		offset_bounds = offset_bounds.expand(offset)
 	var samples: Array[Rect2] = []
@@ -463,9 +475,11 @@ static func _bar_overlap(cells: Dictionary, bounds: Rect2) -> float:
 				overlap += bar.intersection(bounds).get_area()
 	return overlap
 
-func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array, indices: PackedInt32Array) -> Rect2i:
+func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array, indices: PackedInt32Array,
+		view_ranges: Dictionary[int, Rect2]) -> Rect2i:
 	if indices.size() < DENSE_LAYOUT_MIN_LABELS:
 		return Rect2i()
+	var grid_limit := mini(DENSE_LAYOUT_MAX_CELLS, indices.size() * DENSE_LAYOUT_CELLS_PER_LABEL)
 	var lower := Vector2(INF, INF)
 	var upper := -lower
 	var widest: DamageNumber
@@ -475,7 +489,7 @@ func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array, indices: Pac
 		lower = lower.min(point)
 		upper = upper.max(point)
 		var span := (upper - lower) / LAYOUT_CELL + Vector2.ONE
-		if span.x * span.y > DENSE_LAYOUT_MAX_CELLS:
+		if span.x * span.y > grid_limit:
 			return Rect2i()
 		if widest == null or number.ascii_digits.size() > widest.ascii_digits.size():
 			widest = number
@@ -486,11 +500,23 @@ func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array, indices: Pac
 	for step: Vector2 in steps:
 		min_step = min_step.min(step)
 		max_step = max_step.max(step)
-	# Include all candidate rectangles and one cell of rounding margin.
-	var first := Vector2i(((lower + min_step * reach - extent) / LAYOUT_CELL).floor()) - Vector2i.ONE
-	var last := Vector2i(((upper + max_step * reach + extent) / LAYOUT_CELL).floor()) + Vector2i.ONE
+	var first_corner := lower + min_step * reach - extent
+	var last_corner := upper + max_step * reach + extent
+	# Keeping a direct number on screen can move it past the usual lane bounds.
+	for index in view_ranges:
+		var view_range := view_ranges[index]
+		if not view_range.has_area():
+			continue
+		var number := _numbers[index]
+		var point := Vector2(number.centre.dot(side), number.centre.dot(up))
+		var half_size := _label_extent(number)
+		var lane_scale := Vector2(minf(half_size.x * 2.0, 1.0), half_size.y * 2.0)
+		first_corner = first_corner.min(point + (min_step * lane_scale).clamp(view_range.position, view_range.end) - half_size)
+		last_corner = last_corner.max(point + (max_step * lane_scale).clamp(view_range.position, view_range.end) + half_size)
+	var first := Vector2i((first_corner / LAYOUT_CELL).floor()) - Vector2i.ONE
+	var last := Vector2i((last_corner / LAYOUT_CELL).floor()) + Vector2i.ONE
 	var size := last - first + Vector2i.ONE
-	return Rect2i(first, size) if size.x * size.y <= DENSE_LAYOUT_MAX_CELLS else Rect2i()
+	return Rect2i(first, size) if size.x * size.y <= grid_limit else Rect2i()
 
 func _damage_bar_cells(side: Vector3, up: Vector3) -> Dictionary:
 	var cells := {}
@@ -548,13 +574,13 @@ func _measure_cells(occupied: Dictionary, centre: Vector2, extent: Vector2, rese
 	for y in range(first.y, last.y + 1):
 		# One row spans far more cells than the Lab stage.
 		var row := y << 16
-		for x in range(first.x, last.x + 1):
-			var cell := row + x
-			var count: int = occupied.get(cell, 0)
-			if reserve:
-				occupied[cell] = count + 1
-			else:
-				score += count
-		if not reserve and score >= limit:
-			break
+		if reserve:
+			for x in range(first.x, last.x + 1):
+				var cell := row + x
+				occupied[cell] = occupied.get(cell, 0) + 1
+		else:
+			for x in range(first.x, last.x + 1):
+				score += int(occupied.get(row + x, 0))
+			if score >= limit:
+				break
 	return score

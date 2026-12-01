@@ -815,7 +815,8 @@ func check_overlapping_damage_number_positions() -> void:
 	for number in numbers._numbers:
 		if assigned.has(number.hit_order):
 			check(number.layout_offset == assigned[number.hit_order], "A later hit does not move earlier numbers")
-	check_dense_damage_number_layout(numbers, camera, origin)
+	for fresh_count: int in [10, 30]:
+		check_dense_damage_number_layout(numbers, camera, origin, fresh_count)
 	lab.free()
 
 func check_direct_damage_number_pop_clearance() -> void:
@@ -910,7 +911,7 @@ func check_direct_damage_number_viewport_edges() -> void:
 		"A clear direct hit away from the edges keeps its original anchor")
 	lab.free()
 
-func check_dense_damage_number_layout(numbers, camera: Camera3D, origin: Vector3) -> void:
+func check_dense_damage_number_layout(numbers, camera: Camera3D, origin: Vector3, fresh_count: int) -> void:
 	var side := camera.global_basis.x
 	var up := camera.global_basis.y
 	var compact := PackedVector2Array()
@@ -923,7 +924,7 @@ func check_dense_damage_number_layout(numbers, camera: Camera3D, origin: Vector3
 			var previous = numbers._numbers.back()
 			previous.layout_pending = false
 			previous.layout_offset = Vector2(0.12, 0.17)
-		for i in 30:
+		for i in fresh_count:
 			var hit := origin + side * (float(i % 6) * 0.18 - 0.42) + up * (floorf(i / 6.0) * 0.07)
 			numbers.add_number(6000 if i % 3 == 0 else 8, hit, Vector3.ZERO)
 		if use_sparse:
@@ -932,11 +933,11 @@ func check_dense_damage_number_layout(numbers, camera: Camera3D, origin: Vector3
 			numbers.add_number(100, origin + side * 60.0 + up * 60.0, Vector3.ZERO)
 		for number in numbers._numbers:
 			number.centre = number.origin
-		var bounds: Rect2i = numbers._dense_layout_bounds(side, up, numbers.LAYOUT_STEPS, numbers._layout_indices())
+		var bounds: Rect2i = numbers._dense_layout_bounds(side, up, numbers.LAYOUT_STEPS, numbers._layout_indices(), {})
 		check(bounds.has_area() != use_sparse, "The fixture exercises both the compact and wide damage layouts")
 		numbers._place_new_numbers(camera, side, up)
 		var positions := PackedVector2Array()
-		for i in 33:
+		for i in fresh_count + 3:
 			positions.append(numbers._numbers[i].layout_offset)
 		if use_sparse:
 			check(positions == compact, "Compact and wide occupancy give identical offsets for all nearby numbers")
