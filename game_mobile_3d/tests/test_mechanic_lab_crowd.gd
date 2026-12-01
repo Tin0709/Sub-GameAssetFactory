@@ -55,6 +55,12 @@ func run() -> void:
 		lab.get_node("Zombies").corpse_lifetime = ZOMBIE.CORPSE_LIFETIME
 	root.add_child(lab)
 	current_scene = lab
+	if OS.get_cmdline_user_args().has("--mixed-wave"):
+		await check_mixed_wave(lab.get_node("Zombies"))
+		print("CROWD_MIXED_WAVE failures=", failures)
+		lab.free()
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--crowd-counts"):
 		await check_crowd_counts(lab.get_node("Zombies"))
 		print("CROWD_COUNT_PRESETS failures=", failures)
@@ -920,6 +926,58 @@ func check_crowd_windup_focus(group: Node) -> void:
 	player.set_physics_process(true)
 	for member in group.get_children():
 		member.set_physics_process(true)
+
+func check_mixed_wave(group: Node) -> void:
+	var picker := lab.get_node_or_null("HUD/CrowdComposition") as OptionButton
+	if picker == null or picker.disabled or picker.get_selected_id() != 0 or picker.get_item_index(1) < 0:
+		failures.append("The Lab offers a mixed wave and defaults to adults")
+		return
+	var button := lab.get_node("HUD/SpawnCrowd") as Button
+	var count := lab.get_node("HUD/CrowdSpawnCount") as OptionButton
+	var status := lab.get_node("HUD/SpawnStatus") as Label
+	var gait := lab.get_node("HUD/ZombieGait") as OptionButton
+	var use_actions := not gait.is_item_disabled(1)
+	if use_actions:
+		gait.select(1)
+		gait.item_selected.emit(1)
+	if not lab._select_arena_layout(2):
+		failures.append("The mixed wave needs the corner fixture")
+		return
+	lab.player_health = FIXTURE_HP
+	picker.select(picker.get_item_index(1))
+	button.pressed.emit()
+	if not picker.disabled or not count.disabled or group.get_child_count() != 0:
+		failures.append("The cold mixed request locks its options before spawning")
+	lab.reset_player()
+	if button.disabled or picker.disabled or group.get_child_count() != 0:
+		failures.append("Reset cancels a queued mixed request before the first batch")
+	lab.player_health = FIXTURE_HP
+	button.pressed.emit()
+	if not picker.disabled or not status.text.contains("Baby Zombie"):
+		failures.append("The second cold request reports that baby assets are being prepared")
+	# A preset may change the picker, but the in-flight request owns its mix.
+	picker.select(picker.get_item_index(0))
+	var largest_batch := 0
+	var previous := 0
+	for i in 280:
+		await process_frame
+		var spawned := group.get_child_count()
+		largest_batch = maxi(largest_batch, spawned - previous)
+		previous = spawned
+		if not button.disabled:
+			break
+	var babies := 0
+	for i in group.get_child_count():
+		var zombie := group.get_child(i) as ZOMBIE
+		babies += int(zombie.is_baby)
+		if zombie.is_baby != ((i + 1) % 5 == 0) or (zombie.is_baby and zombie.max_health != ZOMBIE.BASE_HEALTH) \
+				or zombie.actions_stuff_animation != use_actions:
+			failures.append("Mixed wave age, health or animation differs at spawn %d" % (i + 1))
+			break
+	if previous != COUNT or babies != MIXED_BABIES or largest_batch > 5 or picker.disabled or button.disabled:
+		failures.append("The paced wave must finish with 80 adults and 20 babies")
+	print("CROWD_MIXED_WAVE_POPULATION adults=", previous - babies, " babies=", babies,
+		" largest_batch=", largest_batch, " actions_stuff=", use_actions, " status=", status.text)
 
 func check_crowd_counts(group: Node) -> void:
 	var picker := lab.get_node_or_null("HUD/CrowdSpawnCount") as OptionButton
