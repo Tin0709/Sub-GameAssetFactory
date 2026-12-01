@@ -92,6 +92,7 @@ func run() -> void:
 	await check_sabre_dive(lab, selector)
 	await check_wall_ribbons(lab, selector)
 	await check_extended_blade_cover(lab, selector)
+	await check_round_blade_cover(lab, selector)
 	await check_shovel_ribbon_history(lab, selector)
 	await check_ribbon_head_tracking(lab, selector)
 	lab.free()
@@ -893,6 +894,56 @@ func check_extended_blade_cover(lab, selector: OptionButton) -> void:
 			"%s masks blade and ribbon when the blade reaches a wall beyond the normal cover probe" % selector.get_item_text(slot))
 		print("OUTER_BLADE_COVER weapon=", slot, " poses=", reached, " covered=", covered)
 	lab.reset_player()
+
+func check_round_blade_cover(lab, selector: OptionButton) -> void:
+	lab.reset_player()
+	selector.select(lab.Weapon.SABRE)
+	selector.item_selected.emit(lab.Weapon.SABRE)
+	for tick in 20:
+		await physics_frame
+	var wall := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.12, 1.50, 0.12)
+	collider.shape = box
+	wall.add_child(collider)
+	wall.position = Vector3(0.2, 0.75, 1.14)
+	wall.rotation.x = deg_to_rad(8.0)
+	lab.add_child(wall)
+	var player = lab.player
+	var ribbon := player.effects.ribbon as MeshInstance3D
+	var ribbon_material := ribbon.material_override as ShaderMaterial
+	var blade_material := lab._blade_wall_material as ShaderMaterial
+	var round_post := CylinderShape3D.new()
+	round_post.radius = box.size.x * 0.5
+	round_post.height = box.size.y
+	var saw_box := false
+	var saw_post := false
+	var visible_frames := 0
+	attack(true)
+	for tick in 145:
+		await physics_frame
+		if ribbon.mesh.get_surface_count() == 0 or player.combo.phase != &"attack":
+			continue
+		visible_frames += 1
+		var count: int = ribbon_material.get_shader_parameter(&"blade_blocker_count")
+		if collider.shape == box:
+			saw_box = saw_box or (count == 1
+				and ribbon_material.get_shader_parameter(&"blade_blocker_cylinders") in [null, 0])
+			collider.shape = round_post
+			continue
+		saw_post = saw_post or (count == 1 and lab._weapon_mesh.material_override == blade_material
+			and ribbon_material.get_shader_parameter(&"blade_blocker_cylinders") == 1
+			and blade_material.get_shader_parameter(&"blade_blocker_cylinders") == 1)
+	attack(false)
+	lab.reset_player()
+	check(visible_frames > 0 and saw_box and saw_post,
+		"The Sabre blade and live ribbon switch to the same cylindrical mask during swings")
+	check(ribbon_material.get_shader_parameter(&"blade_blocker_cylinders") in [null, 0]
+		and blade_material.get_shader_parameter(&"blade_blocker_cylinders") in [null, 0],
+		"Reset clears cylindrical cover from blade and ribbon")
+	wall.free()
+
 
 func check_cluttered_blade_cover() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
