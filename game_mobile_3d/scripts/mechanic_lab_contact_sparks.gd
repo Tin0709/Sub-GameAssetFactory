@@ -9,6 +9,9 @@ const SPARKS_PER_CONTACT := 9
 const CONTACTS_PER_FRAME := 5
 const CAPACITY := CONTACTS_PER_FRAME * SPARKS_PER_CONTACT
 const MAX_WALL_BOXES := 8
+# Cover spawn offset, undamped flight and the largest billboard. Duration
+# scaling changes the clock, so it does not increase this reach.
+const WALL_SEARCH_MARGIN := 1.45
 const CONTACT_TIME_EPSILON := 0.000000001
 const DEFAULT_TRAVEL_DAMPING := 0.42
 const SPLASH_PEAK_OPACITY := 0.68
@@ -101,6 +104,15 @@ func set_wall_boxes(axes: PackedVector4Array) -> void:
 	if count > 0:
 		axes.resize(MAX_WALL_BOXES * 3)
 		material.set_shader_parameter(&"wall_box_axes", axes)
+
+func extend_wall_search(bounds: AABB) -> AABB:
+	var anchors := bounds.grow(-WALL_SEARCH_MARGIN)
+	for spark in _particles:
+		if spark.age < spark.lifetime:
+			anchors = anchors.expand(spark.contact_point)
+	for contact in _pending:
+		anchors = anchors.expand(contact.point)
+	return bounds.merge(anchors.grow(WALL_SEARCH_MARGIN))
 
 func has_wall_cover() -> bool:
 	return _wall_box_count > 0

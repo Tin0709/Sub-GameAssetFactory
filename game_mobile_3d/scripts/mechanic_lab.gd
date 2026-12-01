@@ -136,6 +136,7 @@ enum PlayerSkin { MD2, KAI }
 enum PresetAction { SAVE_A, LOAD_A, SAVE_B, LOAD_B, DEFAULTS }
 enum SparkBudget { FULL, LOW, BALANCED, OFF }
 
+const SPARK_WALL_BASE_SIZE := Vector3(10.0, 8.0, 10.0)
 const SPARK_SPAWN_SCALES := {
 	SparkBudget.FULL: 1.0,
 	SparkBudget.LOW: 0.6,
@@ -293,6 +294,7 @@ var _spark_wall_probe: PhysicsShapeQueryParameters3D
 var _spark_origin_probe: PhysicsRayQueryParameters3D
 var _hit_sparks_enabled := true
 var _spark_wall_frame := -1
+var _spark_wall_bounds := AABB()
 var _effect_cover_probe: PhysicsShapeQueryParameters3D
 var _blade_base_override: Material
 var _blade_blocker_count := 0
@@ -510,8 +512,7 @@ func _ready() -> void:
 			add_child(_contact_sparks)
 			player.presentation_reset.connect(_contact_sparks.clear)
 			var bounds := BoxShape3D.new()
-			# Include melee reach and the lifetime travel of the streaks.
-			bounds.size = Vector3(10.0, 8.0, 10.0)
+			bounds.size = SPARK_WALL_BASE_SIZE
 			_spark_wall_probe = PhysicsShapeQueryParameters3D.new()
 			_spark_wall_probe.shape = bounds
 			_spark_wall_probe.collision_mask = 1
@@ -1975,8 +1976,6 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction)
 	var spark_index := -1
 	var priority_distance := spark_priority_distance_squared
-	if has_contact_sparks and (use_contact_sparks or (light_contact and has_surface)):
-		_sample_spark_walls()
 	if use_contact_sparks:
 		# Dive attacks supply their own distance to the damage centre.
 		if priority_distance < 0.0:
@@ -1987,6 +1986,8 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 	if has_surface and not punch and (accepted or light_contact):
 		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction)
 	if has_contact_sparks and (accepted or light_contact):
+		if accepted or has_surface:
+			_sample_spark_walls(effect_point)
 		var sweep_axis := Vector3.ZERO
 		if accepted and has_surface and not splash and clip != "AirAttack" and weapon_points.size() == 2 \
 				and serial == _previous_blade_serial:
@@ -2608,12 +2609,25 @@ static func _join_slam_boxes(first: Dictionary, second: Dictionary) -> bool:
 	first.size = joined.size
 	return true
 
-func _sample_spark_walls() -> void:
+func _sample_spark_walls(point := Vector3.INF) -> void:
 	var frame := Engine.get_physics_frames()
+	var has_contact := point.is_finite()
+	var contact_bounds := AABB(point, Vector3.ZERO).grow(ContactSparks.WALL_SEARCH_MARGIN) if has_contact else AABB()
 	if _spark_wall_frame == frame:
-		return
+		if not has_contact or _spark_wall_bounds.encloses(contact_bounds):
+			return
+	else:
+		var centre := player.global_position + Vector3.UP
+		_spark_wall_bounds = AABB(centre - SPARK_WALL_BASE_SIZE * 0.5, SPARK_WALL_BASE_SIZE)
+		if _contact_sparks.is_processing():
+			_spark_wall_bounds = _contact_sparks.extend_wall_search(_spark_wall_bounds)
+	if has_contact:
+		_spark_wall_bounds = _spark_wall_bounds.merge(contact_bounds)
 	_spark_wall_frame = frame
-	_spark_wall_probe.transform = Transform3D(Basis.IDENTITY, player.global_position + Vector3.UP)
+	var box := _spark_wall_probe.shape as BoxShape3D
+	if box.size != _spark_wall_bounds.size:
+		box.size = _spark_wall_bounds.size
+	_spark_wall_probe.transform = Transform3D(Basis.IDENTITY, _spark_wall_bounds.get_center())
 	var hits := get_world_3d().direct_space_state.intersect_shape(_spark_wall_probe, ContactSparks.MAX_WALL_BOXES)
 	var axes := PackedVector4Array()
 	for hit in hits:

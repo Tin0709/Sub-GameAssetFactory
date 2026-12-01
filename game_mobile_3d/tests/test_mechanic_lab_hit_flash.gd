@@ -1154,7 +1154,6 @@ func check_spark_wall_reach() -> void:
 	await ticks(3)
 	var sparks: ContactSparks = lab._contact_sparks
 	lab._show_contact_fx(Vector3(0.0, 0.8, 1.5), Vector3.BACK, "Attack1", 301)
-	print("COVER_BASE player=",lab.player.global_position, " wall=",wall.global_position," count=",sparks._wall_box_count," frame=",lab._spark_wall_frame)
 	check(sparks._wall_box_count == 0, "The ordinary nearby contact uses its original search bounds")
 	lab._show_contact_fx(Vector3(0.0, 0.8, 4.73), Vector3.BACK, "NativeCurvedAttack3", 302)
 	check(sparks._wall_box_count == 1, "A distant contact can extend the same physics tick's wall search")
