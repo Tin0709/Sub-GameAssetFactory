@@ -35,6 +35,12 @@ func run() -> void:
 		print("HISTORICAL_RIBBON_COVER failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
+	if "--compound-ribbon-head" in OS.get_cmdline_user_args():
+		await check_clipped_ribbon_head(lab, selector, true)
+		lab.free()
+		print("COMPOUND_RIBBON_HEAD failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	for slot in [0, 1, 2, 5, 8, 9, 10]:
 		lab.reset_player()
 		for i in 8:
@@ -103,6 +109,7 @@ func run() -> void:
 	await check_shovel_ribbon_history(lab, selector)
 	await check_ribbon_head_tracking(lab, selector)
 	await check_clipped_ribbon_head(lab, selector)
+	await check_clipped_ribbon_head(lab, selector, true)
 	lab.free()
 	await check_cluttered_blade_cover()
 	await check_world_map_slash()
@@ -159,7 +166,7 @@ func check_ribbon_head_tracking(lab, selector: OptionButton) -> void:
 	check(found, "A real Sabre strike exercises a rendered pose between physics snapshots")
 	lab.reset_player()
 
-func check_clipped_ribbon_head(lab, selector: OptionButton) -> void:
+func check_clipped_ribbon_head(lab, selector: OptionButton, compound := false) -> void:
 	lab.reset_player()
 	selector.select(lab.Weapon.SABRE)
 	selector.item_selected.emit(selector.selected)
@@ -177,6 +184,13 @@ func check_clipped_ribbon_head(lab, selector: OptionButton) -> void:
 	collider.shape = shape
 	wall.add_child(collider)
 	lab.add_child(wall)
+	var post: StaticBody3D
+	if compound:
+		post = wall.duplicate() as StaticBody3D
+		var side := Basis.looking_at(forward, Vector3.UP, true).x
+		post.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(-23.0)) * wall.basis,
+			forward * 0.70 + side * 0.58 + Vector3.UP * 2.5)
+		lab.add_child(post)
 	await physics_frame
 
 	var presenter = actor.render_presenter
@@ -186,6 +200,7 @@ func check_clipped_ribbon_head(lab, selector: OptionButton) -> void:
 	var tip_offset: Transform3D = presenter.marker_offset(actor.marker_tip)
 	var checked := 0
 	var max_error := 0.0
+	var clipped_by := {}
 	attack(true)
 	for i in 110:
 		await physics_frame
@@ -209,10 +224,20 @@ func check_clipped_ribbon_head(lab, selector: OptionButton) -> void:
 				continue
 			checked += 1
 			max_error = maxf(max_error, base.lerp(tip, fraction).distance_to(shown.back().tip))
+			if compound and fraction < 1.0:
+				var ray := PhysicsRayQueryParameters3D.create(base, tip, 1, [actor.get_rid()])
+				var hit: Dictionary = actor.get_world_3d().direct_space_state.intersect_ray(ray)
+				if not hit.is_empty():
+					clipped_by[hit.collider] = true
 	attack(false)
 	check(checked >= 4, "The Sabre fixture interpolates partly covered strikes at the post")
-	check(max_error < 0.002, "The head follows the visible blade across the post, error %.4f m" % max_error)
-	print("CLIPPED_RIBBON_HEAD checked=", checked, " error_m=", max_error)
+	if post != null:
+		check(clipped_by.has(wall) and clipped_by.has(post), "Both posts block the displayed blade during the combo")
+	check(max_error < 0.002, "The head follows the visible blade, compound=%s, error %.4f m" % [compound, max_error])
+	print("CLIPPED_RIBBON_HEAD compound=", compound, " checked=", checked,
+		" blockers=", clipped_by.size(), " error_m=", max_error)
+	if post != null:
+		post.free()
 	wall.free()
 	lab.reset_player()
 
