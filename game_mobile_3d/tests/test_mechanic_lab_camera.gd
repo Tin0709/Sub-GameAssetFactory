@@ -51,6 +51,7 @@ func run() -> void:
 	check_aerial_shake_low_cadence(lab)
 	await check_sword_finisher_pulse(lab)
 	await check_contact_shadow_lifetime(lab)
+	await check_round_contact_shadow(lab)
 	await check_arena_contact_cover(lab)
 	check_shockwave_render_hitch(lab)
 	check_ground_spark_render_hitch(lab)
@@ -296,6 +297,47 @@ func check_contact_shadow_lifetime(lab) -> void:
 		check(not light.shadow_enabled and not caster.visible, "Reset clears the pending contact shadow")
 	lab.reset_player()
 	wall.free()
+
+func check_round_contact_shadow(lab) -> void:
+	lab.reset_player()
+	var point: Vector3 = lab.player.global_position + Vector3.UP
+	var post := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var cylinder := CylinderShape3D.new()
+	cylinder.radius = 0.23
+	cylinder.height = 2.50
+	collider.shape = cylinder
+	collider.position = Vector3(0.10, 0.16, -0.08)
+	collider.rotation.z = 0.23
+	post.add_child(collider)
+	lab.add_child(post)
+	post.global_position = point + Vector3.RIGHT * 0.70
+	post.rotation.y = 0.45
+	await physics_frame
+	await physics_frame
+	var light: OmniLight3D = lab._impact_light
+	lab._start_contact_light(point, 911, 2.30)
+	var column: MeshInstance3D
+	for caster: MeshInstance3D in lab._contact_shadow_casters:
+		if caster.visible and caster.mesh is CylinderMesh:
+			column = caster
+			break
+	check(light.visible and light.shadow_enabled and column != null,
+		"A round obstacle casts a cylindrical shadow for the impact light")
+	if column != null:
+		var expected := collider.global_transform.scaled_local(Vector3(0.46, 2.50, 0.46))
+		check(column.global_transform.is_equal_approx(expected)
+			and column.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,
+			"The shadow proxy matches the tilted and offset cylinder collision")
+		var mesh := column.mesh
+		lab._present_contact_light(0.0)
+		lab._present_contact_light(0.18)
+		check(not light.visible and not column.visible, "The cylinder retires with the light")
+		lab._start_contact_light(point, 912, 1.80)
+		check(lab._contact_shadow_casters.has(column) and column.visible and column.mesh == mesh,
+			"A later hit reuses the cylinder node and mesh")
+	lab.reset_player()
+	post.free()
 
 func check_arena_contact_cover(lab) -> void:
 	lab.reset_player()
