@@ -2482,6 +2482,82 @@ func check_local_melee_hit_audio(bus: int, capture: AudioEffectCapture) -> void:
 		lab._set_combat_audio(false)
 		lab.free()
 
+func check_timed_projectile_launch_audio() -> void:
+	var lab := preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	for tick in 14:
+		await physics_frame
+	lab.set_process(false)
+	var wall := StaticBody3D.new()
+	wall.position = Vector3(0.0, 1.2, 2.8)
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.6, 2.4, 0.12)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	lab.add_child(wall)
+	var audio = lab._combat_audio
+	for is_bow in [false, true]:
+		for fixture: String in ["flight", "muzzle", "fast_impact", "mute", "muted_launch", "reset", "switch", "untimed"]:
+			lab._select_weapon(lab.Weapon.BOW if is_bow else lab.Weapon.CROSS_POLLINATOR)
+			lab._set_combat_audio(fixture != "muted_launch")
+			audio.reset()
+			var weapon = lab._bow if is_bow else lab._crossbow
+			var release: StringName = &"bow_fire" if is_bow else &"crossbow_fire"
+			var impact: StringName = &"bow_hit_stone" if is_bow else &"crossbow_hit"
+			audio._next_choice[release] = 0
+			audio._next_choice[impact] = 0
+			var muzzle := fixture == "muzzle"
+			var sample: float = -1.0 if fixture == "untimed" else lab.player.effects.clock
+			var clearance := Vector3(0.0, 1.1, 2.4 if muzzle else 0.0)
+			var origin := clearance + Vector3.BACK * 0.6 if muzzle else clearance
+			var direction := Vector3.BACK if muzzle or fixture == "fast_impact" else Vector3.RIGHT
+			var fired: bool = weapon.fire_arrow(origin, direction, 600, clearance, true, sample) if is_bow \
+					else weapon.fire(origin, direction, 600, clearance, sample)
+			var label := "%s %s" % [weapon.name, fixture]
+			var immediate := int(fixture == "untimed")
+			check(fired and audio._next_choice[release] == immediate and audio._flight_targets.size() == immediate,
+				"%s queues release and flight at simulation time without playing timed audio" % label)
+			if sample >= 0.0:
+				weapon.present_projectiles(sample - 0.001)
+				check(audio._next_choice[release] == 0 and audio._flight_targets.is_empty(),
+					"%s stays quiet before display time" % label)
+			if fixture == "fast_impact":
+				for tick in 20:
+					if not weapon._pending_impacts.is_empty():
+						break
+					await physics_frame
+				check(weapon._pending_impacts.size() == 1, "%s reaches the wall during the held frame" % label)
+				await physics_frame
+			elif fixture == "mute" or fixture == "muted_launch":
+				lab._set_combat_audio(false)
+				lab._set_combat_audio(true)
+			elif fixture == "reset":
+				lab.reset_player()
+			elif fixture == "switch":
+				lab._select_weapon(lab.Weapon.SABRE)
+			var launch_before_impact: Array[int] = []
+			var record := func(_hit: Dictionary): launch_before_impact.append(audio._next_choice[release])
+			weapon.impact_presented.connect(record)
+			weapon.present_projectiles(INF)
+			weapon.present_projectiles(INF)
+			var release_count := int(fixture not in ["mute", "muted_launch", "reset"])
+			var flight_count := int(fixture in ["flight", "switch", "untimed"])
+			check(audio._next_choice[release] == release_count and audio._flight_targets.size() == flight_count,
+				"%s presents one release and starts a flight voice only for a visible shot" % label)
+			var has_impact := muzzle or fixture == "fast_impact"
+			check(audio._next_choice[impact] == int(has_impact)
+				and launch_before_impact == ([1] if has_impact else []),
+				"%s retains impact timing with release preceding it" % label)
+			print("TIMED_LAUNCH_AUDIO ", label, " release=", audio._next_choice[release],
+				" flight=", audio._flight_targets.size(), " impact=", audio._next_choice[impact])
+			weapon.impact_presented.disconnect(record)
+			weapon.reset()
+	lab._set_combat_audio(false)
+	lab.free()
+	await create_timer(0.14).timeout
+
 func check_timed_projectile_impact_audio() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -2697,6 +2773,11 @@ func check_dive_contact_audio_position() -> void:
 	await create_timer(0.14).timeout
 
 func run() -> void:
+	if "--timed-projectile-launch" in OS.get_cmdline_user_args():
+		await check_timed_projectile_launch_audio()
+		print("TIMED_LAUNCH_AUDIO_TEST failures=", failures)
+		quit(int(not failures.is_empty()))
+		return
 	if "--timed-melee-contact" in OS.get_cmdline_user_args():
 		await check_timed_melee_contact_audio()
 		await check_dive_contact_audio_position()
