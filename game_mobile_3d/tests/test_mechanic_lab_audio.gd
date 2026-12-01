@@ -2783,6 +2783,89 @@ func check_dive_contact_audio_position() -> void:
 		await process_frame
 	await create_timer(0.14).timeout
 
+func check_queued_zombie_telegraph(baby: bool, outcome: String) -> void:
+	var lab := preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	for frame in 20:
+		await physics_frame
+	lab._select_weapon(lab.Weapon.SWORD)
+	lab._set_combat_audio(true)
+	var group := lab.get_node("Zombies")
+	group.set_actions_stuff_animation(true)
+	var audio: COMBAT_AUDIO = lab._combat_audio
+	var player: CharacterBody3D = lab.player
+	if not group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, baby):
+		check(false, "The queued telegraph fixture spawns its zombie")
+		lab.free()
+		return
+	var zombie := group.get_child(0) as ZOMBIE
+	var forward: Vector3 = lab.player.visual.global_basis.z
+	zombie.global_position = player.global_position + forward * (1.15 if baby else 1.45)
+	zombie.look_at(player.global_position, Vector3.UP, true)
+	zombie.reset_physics_interpolation()
+	if outcome in ["killed", "confirmed"]:
+		zombie.health = 1
+	elif outcome == "staggered":
+		zombie._poise = 0.001
+	var trace := {"windup": false, "enemy_hits": 0, "sword_hits": 0}
+	zombie.melee_audio.connect(func(_point: Vector3, contact: bool) -> void:
+		if contact:
+			trace.enemy_hits += 1
+		elif not trace.windup:
+			trace.windup = true
+			lab.set_process(false))
+	group.sabre_contact.connect(func(_point: Vector3, _direction: Vector3, _clip: String,
+			_index: int, _serial: int, _dead: bool) -> void:
+		trace.sword_hits += 1)
+	for frame in 120:
+		await physics_frame
+		if trace.windup:
+			break
+	var label := "%s %s" % ["Baby" if baby else "Adult", outcome]
+	check(trace.windup and audio._attack_windups.points.size() == 1, label + " queues a real telegraph")
+	if outcome == "confirmed":
+		for frame in 90:
+			await physics_frame
+			if trace.enemy_hits > 0:
+				break
+	if outcome != "continues":
+		push_melee_attack(true)
+		for frame in 30:
+			await physics_frame
+			if trace.sword_hits > 0:
+				break
+		push_melee_attack(false)
+		var alive := zombie.health > 0
+		var staggered := zombie._living_state(zombie.animation.current_animation) == ZOMBIE.STAGGER
+		check(trace.sword_hits == 1 and (alive and staggered if outcome == "staggered" else not alive),
+			label + " is interrupted by the real Sword hit")
+	check(trace.enemy_hits == (1 if outcome == "confirmed" else 0), label + " keeps its expected attack contact")
+	for frame in 4:
+		await physics_frame
+	await process_frame
+	lab._process(0.0)
+	var windup := &"baby_windup" if baby else &"zombie_windup"
+	var contact := &"baby_hit" if baby else &"zombie_hit"
+	check(audio._voice_groups.has(windup) == (outcome == "continues"),
+		label + " plays a queued telegraph only while the attack is still valid")
+	check(audio._voice_groups.has(contact) == (outcome == "confirmed"),
+		label + " keeps an already confirmed impact cue")
+	if outcome in ["killed", "confirmed"]:
+		check(audio._voice_groups.has(&"baby_death" if baby else &"death"), label + " retains the death sound")
+	lab._set_combat_audio(false)
+	lab.free()
+	await create_timer(0.12).timeout
+
+
+func check_queued_zombie_telegraphs() -> void:
+	await check_queued_zombie_telegraph(false, "continues")
+	await check_queued_zombie_telegraph(false, "killed")
+	await check_queued_zombie_telegraph(true, "killed")
+	await check_queued_zombie_telegraph(false, "staggered")
+	await check_queued_zombie_telegraph(true, "confirmed")
+
+
 func run() -> void:
 	if "--timed-projectile-launch" in OS.get_cmdline_user_args():
 		await check_timed_projectile_launch_audio()
@@ -2793,6 +2876,11 @@ func run() -> void:
 		await check_timed_melee_contact_audio()
 		await check_dive_contact_audio_position()
 		print("TIMED_MELEE_AUDIO_TEST failures=", failures)
+		quit(int(not failures.is_empty()))
+		return
+	if "--queued-zombie-telegraphs" in OS.get_cmdline_user_args():
+		await check_queued_zombie_telegraphs()
+		print("QUEUED_ZOMBIE_TELEGRAPHS checks=", checks, " failures=", failures)
 		quit(int(not failures.is_empty()))
 		return
 	if "--timed-projectile-impact" in OS.get_cmdline_user_args():
@@ -2946,6 +3034,7 @@ func run() -> void:
 	await check_sabre_debris_audio(bus, capture)
 	await check_sabre_crowd_audio(bus, capture)
 	await check_zombie_steps(bus, capture)
+	await check_queued_zombie_telegraphs()
 	await check_zombie_attack_overflow(bus, capture)
 	await check_zombie_idle_audio(bus, capture)
 	await check_baby_zombie_reactions(bus, capture)
