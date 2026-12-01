@@ -66,6 +66,7 @@ var hitstop_seconds := 0.0:
 			_pending_hitstop_serial = -1
 			combo.impact_pause_left = 0.0
 var _pending_hitstop_serial := -1
+var presented_blade_cover: Dictionary
 
 func _init() -> void:
 	combo = LabCombo.new()
@@ -73,6 +74,7 @@ func _init() -> void:
 func _ready() -> void:
 	super._ready()
 	effects.trail_end_fraction = _blade_trail_end_fraction
+	effects.presented_blade_fraction = _presented_blade_fraction
 
 func _blade_trail_end_fraction(base: Vector3, tip: Vector3) -> float:
 	var span := base.distance_to(tip)
@@ -94,6 +96,40 @@ func _blade_trail_end_fraction(base: Vector3, tip: Vector3) -> float:
 		if not wall.is_empty() and absf(wall.normal.y) < wall_normal_limit:
 			return 0.0
 	return blade_fraction
+
+func _presented_blade_fraction(base: Vector3, tip: Vector3, origin: Vector2) -> float:
+	# Reuse the single static box found by the physics-side weapon mask.
+	# More complex cover keeps the sampled geometry and the shader mask.
+	if presented_blade_cover.is_empty():
+		return -1.0
+	var span := base.distance_to(tip)
+	if span <= 0.000001:
+		return -1.0
+	var pose: Transform3D = presented_blade_cover.transform
+	var size: Vector3 = presented_blade_cover.size
+	var bounds := AABB(-size * 0.5, size)
+	var inverse := pose.affine_inverse()
+	var local_base := inverse * base
+	var local_origin := inverse * Vector3(origin.x, base.y, origin.y)
+	if bounds.has_point(local_base) or bounds.has_point(local_origin):
+		return -1.0
+	var normal_from_local := inverse.basis.transposed()
+	var wall_normal_limit := cos(floor_max_angle)
+	if _blade_box_entry(bounds, local_origin, local_base, normal_from_local, wall_normal_limit) != null:
+		return 0.0
+	var hit: Variant = _blade_box_entry(bounds, local_base, inverse * tip, normal_from_local, wall_normal_limit)
+	if hit == null:
+		return 1.0
+	return clampf((base.distance_to(pose * hit) - BLADE_TRAIL_WALL_GAP) / span, 0.0, 1.0)
+
+static func _blade_box_entry(bounds: AABB, from: Vector3, to: Vector3,
+		normal_from_local: Basis, wall_normal_limit: float) -> Variant:
+	var entry: Variant = bounds.intersects_segment(from, to)
+	if entry == null:
+		return null
+	var face: Vector3 = ((entry - bounds.get_center()) / bounds.size).abs()
+	var normal := normal_from_local[face.max_axis_index()].normalized()
+	return entry if absf(normal.y) < wall_normal_limit else null
 
 func confirm_melee_hitstop(serial: int) -> void:
 	if hitstop_seconds > 0.0 and _grounded and review_clip.is_empty():

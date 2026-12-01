@@ -25,6 +25,7 @@ var sparks:MultiMeshInstance3D
 var enabled:=true
 var blade_trail_enabled := true
 var trail_end_fraction: Callable
+var presented_blade_fraction: Callable
 var ribbon_sample_capacity := MAX_SAMPLES
 var interpolate_ground_trail_edges := false
 var smooth_ribbon_opacity := false
@@ -311,24 +312,44 @@ func samples_at(display_time: float, blade_base: Variant = null, blade_tip: Vari
 		var full_span: bool = previous.tip_u == 1.0 and point.tip_u == 1.0
 		var head_base: Vector3 = blade_base if full_span and blade_base != null else base
 		var head_tip: Vector3 = blade_tip if full_span and blade_tip != null else tip
-		if align_ribbon_head and (head_base != base or head_tip != tip):
+		var head_u := lerpf(previous.tip_u, point.tip_u, weight)
+		var origin := Vector2.ZERO
+		if _ribbon_cover_actor != null:
+			origin = Vector2(previous.cover_origin).lerp(point.cover_origin, weight)
+		var exact_cover := false
+		if not full_span and align_ribbon_head and _ribbon_cover_actor != null \
+				and blade_base != null and blade_tip != null and presented_blade_fraction.is_valid():
+			var fraction := float(presented_blade_fraction.call(blade_base, blade_tip, origin))
+			if fraction >= 0.0:
+				exact_cover = true
+				head_base = blade_base
+				head_tip = head_base.lerp(blade_tip, fraction)
+				head_u = fraction
+		if align_ribbon_head and (head_base != base or head_tip != tip or exact_cover):
 			# At the start both ends meet at the displayed blade. Ease the previous
 			# end back to its stored pose as the new segment grows.
 			var adjusted := previous.duplicate()
 			adjusted.base = previous_base + (head_base - base) * (1.0 - weight)
 			adjusted.tip = previous_tip + (head_tip - tip) * (1.0 - weight)
+			if exact_cover:
+				adjusted.tip_u = lerpf(head_u, previous.tip_u, weight)
+				if elapsed > 0.0:
+					var fraction := float(presented_blade_fraction.call(adjusted.base, adjusted.tip, previous.cover_origin))
+					if fraction >= 0.0 and fraction < 1.0:
+						adjusted.tip = Vector3(adjusted.base).lerp(adjusted.tip, fraction)
+						adjusted.tip_u *= fraction
 			result[-1] = adjusted
 		if elapsed > 0.0:
 			var head := {
 				"base": head_base, "tip": head_tip,
-				"tip_u": lerpf(previous.tip_u, point.tip_u, weight), "time": display_time,
+				"tip_u": head_u, "time": display_time,
 				"section": point.section,
 				"lifetime": point.lifetime, "opacity_scale": point.opacity_scale,
 				"tint": point.tint, "edge_tint": point.edge_tint,
 				"thrust_glint_started": point.thrust_glint_started,
 			}
 			if _ribbon_cover_actor != null:
-				head.cover_origin = Vector2(previous.cover_origin).lerp(point.cover_origin, weight)
+				head.cover_origin = origin
 			result.append(head)
 		break
 	return result
