@@ -437,9 +437,11 @@ func check_focused_health_bars() -> void:
 	await process_frame
 	await process_frame
 	check(bars.multimesh.visible_instance_count == 1, "There is a visible focused bar at teardown")
-	bars.tree_exited.connect(func():
-		check(bars._focused_slot() == -1, "A detached batch no longer exposes a focused target"))
+	# The batch can leave the scene before zombie feedback unregisters its bar.
+	lab.remove_child(bars)
+	check(bars._focused_slot() == -1, "A detached batch no longer exposes a focused target")
 	lab.free()
+	bars.free()
 
 
 

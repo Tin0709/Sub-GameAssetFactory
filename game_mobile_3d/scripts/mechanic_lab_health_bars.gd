@@ -85,7 +85,10 @@ func advance_focus(delta: float) -> void:
 		_recent_direct_left = maxf(0.0, _recent_direct_left - delta)
 
 func _focused_slot() -> int:
+	# During scene teardown, zombie feedback can unregister after the batch leaves the tree.
 	if _recent_direct_left <= 0.0 or not is_instance_valid(_recent_direct_owner):
+		return -1
+	if not is_inside_tree() or not _recent_direct_owner.is_inside_tree():
 		return -1
 	return _recent_direct_owner.get("bar_slot")
 
