@@ -637,10 +637,12 @@ func _ready() -> void:
 		_setup_weapon_selector()
 		if RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
 			# The Mobile renderer can spend a full frame creating a cold shader.
-			# Submit these during scene entry, before the first crowd or shot.
+			# Submit these during scene entry, before the first crowd or weapon switch.
 			for shader: Shader in PROJECTILE_SHADERS:
 				shader.get_rid()
 			_next_projectile_shader = PROJECTILE_SHADERS.size()
+			# Sabre uses its own wall shader, so its mount does not prepare this one.
+			BLADE_WALL_SHADER.get_rid()
 		_queue_melee_pipeline_samples()
 		if _can_prepare_ranged_cover():
 			RenderingServer.frame_post_draw.connect(_prepare_ranged_body_cover, CONNECT_ONE_SHOT)
