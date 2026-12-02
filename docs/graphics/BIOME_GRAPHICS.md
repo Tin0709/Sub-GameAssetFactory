@@ -259,3 +259,9 @@ Forest F5 đặt dải chuyển 23 m, mức 0,72 vào 07:00 và 16:30, mức 0,3
 ## Ánh hắt trên tán lúc chạng vạng
 
 **Twilight Crown Occlusion** đặt mức giảm ánh môi trường trên toàn tán cho đường vật liệu tham chiếu Forest. Forest F5 dùng 0,688 trong khoảng 19:00–21:00 để các lớp lá còn thấy rõ lúc lên đèn. Độ che theo hướng mặt lá dùng riêng thanh **Chiều sâu bóng trên tán**. Trong gameplay, mở **Cài đặt → Địa hình & cây cỏ → Cây và tán rừng → Ánh hắt trên tán lúc chạng vạng** để chỉnh lượng ánh hắt bị giảm. Giá trị 0% bỏ giảm ánh hắt toàn tán.
+
+## Sculk phát sáng ở lối tây
+
+Trong Forest F5, **Cài đặt → Ánh sáng → Đèn và vật phát sáng → Sculk phát sáng** mặc định ở 68%. Quan sát dọc lối tây lúc 22:00. Giá trị 0% ẩn các mảng. **Sculk Surface Strength** đặt mặc định của biome. **Sculk Surface Night Only** dùng đường pha trăng cho Sculk. Preset chưa đặt hai trường giữ mặc định tắt và cho phép xem bằng slider theo đường pha cũ.
+
+Các vị trí **Sculk Surface Sites** thuộc map và cần mặt đất phẳng dưới toàn bộ diện tích đặt. Mesh, mặt nạ và atlas được kiểm hash từ MD2 Research và chỉ nạp trong editor có renderer Mobile. Shader pha riêng giá trị phát sáng giữa hai ô animation. Màu nền, normal, alpha và kích cỡ pixel tiếp tục đọc từ ô nguồn hiện tại.
