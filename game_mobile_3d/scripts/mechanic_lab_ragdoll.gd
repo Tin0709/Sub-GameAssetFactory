@@ -2051,7 +2051,17 @@ func _wall_overlap_retreat(body: PhysicalBone3D, pose: Transform3D, half_size: V
 	return Vector3.ZERO if blocked else retreat
 
 func _project_source_anchors() -> void:
-	var lab_floor := not floor_landing_blended and is_instance_valid(_flat_floor) and not _flat_floor.disabled
+	var has_lab_floor := is_instance_valid(_flat_floor) and not _flat_floor.disabled
+	var recent_handoff := _wall_handoff_frame >= 0 and Engine.get_physics_frames() - _wall_handoff_frame \
+		<= roundi(WALL_HANDOFF_RECOVERY_SECONDS * Engine.physics_ticks_per_second)
+	var past_early_roll := floor_landing_blended or (floor_impact_blend > WALL_NECK_LANDING_BLEND_END \
+		and floor_impact_blend >= EARLY_ROLL_ANCHOR_BLEND_END)
+	if has_lab_floor and past_early_roll and not recent_handoff and not _baby_waiting_for_wall_contact \
+			and not _baby_wall_anchors and not (use_baby_floor_anchors and use_tuned_wall_sweep):
+		# The launch and landing corrections have finished. The authored anchors still run.
+		super._project_source_anchors()
+		return
+	var lab_floor := not floor_landing_blended and has_lab_floor
 	var sabre_floor := _limit_first_contact_stretch and lab_floor
 	var sabre_flight := sabre_floor and floor_impact_blend <= 0.0
 	var first_wall_window := lab_floor and floor_impact_blend <= 0.0 and Engine.get_physics_frames() - _launch_frame \
@@ -2081,8 +2091,6 @@ func _project_source_anchors() -> void:
 			_recover_rebounding_wall_legs()
 	_recover_early_floor_arm_gap()
 	_recover_floor_blocked_hip()
-	var recent_handoff := _wall_handoff_frame >= 0 and Engine.get_physics_frames() - _wall_handoff_frame \
-		<= roundi(WALL_HANDOFF_RECOVERY_SECONDS * Engine.physics_ticks_per_second)
 	if not recent_handoff and not sabre_flight and not early_wall_landing:
 		return
 
