@@ -240,6 +240,82 @@ func check_shader_slots_during_crowd_spawn(lab: Node3D) -> void:
 		lab._process(0.0)
 	check(clips.size() == 6, "Crossbow clips still prepare after the crowd finishes")
 
+func check_crossbow_preparation_during_ragdoll(lab: Node3D) -> void:
+	lab.set_process(false)
+	lab._set_combat_audio(false)
+	await ticks(12)
+	var group := lab.get_node("Zombies")
+	var actor: CharacterBody3D = lab.player
+	lab._next_projectile_shader = lab.PROJECTILE_SHADERS.size()
+	lab._pending_crowd_feedback_samples.clear()
+	lab._pending_melee_pipeline_samples.clear()
+	var clips: Array[Dictionary] = lab._pending_crossbow_clips.duplicate()
+	var meshes: Dictionary[StringName, Callable] = lab._pending_crossbow_mesh_loads.duplicate()
+	var action: Dictionary = lab._pending_crossbow_action.duplicate()
+	if clips.size() != 6 or meshes.size() != 3 or action.is_empty():
+		check(false, "The recovery fixture starts with verified Crossbow imports queued")
+		return
+	var spawned: bool = group.spawn(actor, Basis.IDENTITY, lab.get_node("CombatEffects"))
+	if not spawned:
+		check(false, "The recovery fixture has a verified zombie")
+		return
+	var corpse := group.get_child(0) as CharacterBody3D
+	corpse.take_hit(corpse.health, Vector3.RIGHT, Vector2.ZERO, 0.0)
+	await ticks(3)
+	check(corpse.ragdoll.running and actor.is_on_floor() and group.get_child_count() == 1,
+		"Grounded idle player still has a ragdoll in the arena")
+	var start := Time.get_ticks_usec()
+	lab._last_combat_preparation_frame_us = start
+	lab._process(0.0)
+	print("CROSSBOW_RECOVERY_CLIP_UPDATE_US ", Time.get_ticks_usec() - start)
+	check(lab._pending_crossbow_clips.size() == clips.size() and actor._prepared_crossbow_clips.is_empty(),
+		"The normal update leaves gait imports queued while a corpse is present")
+
+	# Probe the mesh and shot branches independently of their earlier dependencies.
+	lab._pending_crossbow_clips.clear()
+	lab._last_combat_preparation_frame_us = Time.get_ticks_usec()
+	check(not lab._prepare_combat_resource() and lab._pending_crossbow_mesh_loads.size() == meshes.size(),
+		"Recovery leaves optional Crossbow mesh imports queued")
+	lab._pending_crossbow_mesh_loads.clear()
+	lab._last_combat_preparation_frame_us = Time.get_ticks_usec()
+	check(not lab._prepare_combat_resource() and lab._pending_crossbow_action == action,
+		"Recovery leaves the optional shot and recoil scene queued")
+	lab._pending_crossbow_clips.assign(clips)
+	lab._pending_crossbow_mesh_loads.assign(meshes)
+	lab._pending_crossbow_action = action
+	actor.clear_prepared_crossbow_clips()
+	lab._prepared_crossbow_meshes.clear()
+
+	var feedback_draws := [0]
+	lab._pending_melee_pipeline_samples.append(func() -> Node3D:
+		feedback_draws[0] += 1
+		return null)
+	lab._last_combat_preparation_frame_us = Time.get_ticks_usec()
+	check(lab._prepare_combat_resource() and feedback_draws[0] == 1,
+		"Renderer preparation can still use a fast recovery frame")
+	await ticks(120)
+	check(group.get_child_count() == 0, "The corpse is removed through the normal recovery lifecycle")
+	lab._last_combat_preparation_frame_us = Time.get_ticks_usec()
+	check(lab._prepare_combat_resource() and lab._pending_crossbow_clips.size() == clips.size() - 1,
+		"Crossbow preloading resumes on the first eligible update after recovery")
+
+	if not group.spawn(actor, Basis.IDENTITY, lab.get_node("CombatEffects")):
+		check(false, "A second zombie loads for the equip check")
+		return
+	var second := group.get_child(0) as CharacterBody3D
+	second.take_hit(second.health, Vector3.RIGHT, Vector2.ZERO, 0.0)
+	await ticks(3)
+	equip(lab.get_node("HUD/Weapon"), lab.Weapon.CROSS_POLLINATOR)
+	check(second.ragdoll.running and lab._equipped_weapon == lab.Weapon.CROSS_POLLINATOR
+		and is_instance_valid(lab._crossbow) and lab._crossbow_mount.visible,
+		"An explicit Crossbow equip still loads and mounts the weapon during recovery")
+	if is_instance_valid(lab._crossbow):
+		var shots := [0]
+		lab._crossbow.shot_fired.connect(func(_origin): shots[0] += 1)
+		await tap_attack()
+		await ticks(45)
+		check(shots[0] == 1, "The explicitly equipped Crossbow accepts the first shot during recovery")
+
 func check_crossbow_mesh_preparation(lab: Node3D) -> void:
 	lab.set_process(false)
 	await ticks(12)
@@ -362,6 +438,12 @@ func run() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
+	if OS.get_cmdline_user_args().has("--crossbow-recovery-prewarm"):
+		await check_crossbow_preparation_during_ragdoll(lab)
+		print("MECHANIC_LAB_CROSSBOW_RECOVERY_PREWARM failures=", failures)
+		lab.free()
+		quit(0 if failures == 0 else 1)
+		return
 	if OS.get_cmdline_user_args().has("--crossbow-empty-magazine"):
 		await ticks(12)
 		equip(lab.get_node("HUD/Weapon"), lab.Weapon.CROSS_POLLINATOR)

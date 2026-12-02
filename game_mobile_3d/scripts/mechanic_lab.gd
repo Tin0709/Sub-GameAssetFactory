@@ -1916,22 +1916,25 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 		if _slow_renderer_idle_us < SLOW_RENDERER_IDLE_INTERVAL_US:
 			return false
 	_slow_renderer_idle_us = 0
+	# The model and clip imports are synchronous. Leave recovery frames to
+	# ragdoll simulation and cleanup. Explicit equips still load on demand.
+	var can_import_crossbow: bool = not early_crowd and not slow_frame and not $Zombies.has_retained_corpses()
 	if has_shader:
 		# The preloaded resources submit their code on first RID access.
 		PROJECTILE_SHADERS[_next_projectile_shader].get_rid()
 		_next_projectile_shader += 1
-	elif not early_crowd and not slow_frame and not _pending_crossbow_clips.is_empty():
+	elif can_import_crossbow and not _pending_crossbow_clips.is_empty():
 		player.prepare_crossbow_clip(_pending_crossbow_clips.pop_front())
 	elif has_feedback_sample:
 		_prepare_pipeline_sample(_pending_crowd_feedback_samples.pop_front())
 	elif not _pending_melee_pipeline_samples.is_empty():
 		_prepare_pipeline_sample(_pending_melee_pipeline_samples.pop_front())
-	elif not _pending_crossbow_mesh_loads.is_empty():
+	elif can_import_crossbow and not _pending_crossbow_mesh_loads.is_empty():
 		var mesh_name: StringName = _pending_crossbow_mesh_loads.keys().front()
 		var import_mesh := _pending_crossbow_mesh_loads[mesh_name]
 		_pending_crossbow_mesh_loads.erase(mesh_name)
 		_prepared_crossbow_meshes[mesh_name] = import_mesh.call() as Mesh
-	elif not _pending_crossbow_action.is_empty():
+	elif can_import_crossbow and not _pending_crossbow_action.is_empty():
 		player.prepare_crossbow_clip(_pending_crossbow_action)
 		_pending_crossbow_action.clear()
 	elif not slow_frame and not player.is_dead and $Zombies.get_child_count() == 0 and _player_still_for_preparation():

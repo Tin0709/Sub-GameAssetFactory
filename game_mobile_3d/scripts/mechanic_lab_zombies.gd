@@ -214,6 +214,9 @@ func _update_living_count(alive: bool) -> void:
 	_living_count += 1 if alive else -1
 	has_living_crowd = _living_count >= Zombie.CROWD_RETRY_MIN_ZOMBIES
 
+func has_retained_corpses() -> bool:
+	return get_child_count() > _living_count
+
 func damage_digits() -> Array[Texture2D]:
 	return _digits
 
