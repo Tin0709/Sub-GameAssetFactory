@@ -521,6 +521,7 @@ func _ready() -> void:
 			dust.use_source_landing(true)
 			dust.use_gauntlet_debris(func() -> bool: return player.gauntlets_equipped)
 			add_child(dust)
+			player.braking_foot_contact.connect(dust.emit_braking_dust)
 			_movement_dust = dust
 			var zombie_dust := ZombieStepDust.new()
 			zombie_dust.name = "ZombieStepDust"
@@ -3985,6 +3986,7 @@ func reset_player() -> void:
 		zombie.sync_hit_health()
 	player.position = SPAWN
 	player.velocity = Vector3.ZERO
+	player.clear_braking_contact()
 	if player.has_method("cancel_jump"):
 		player.cancel_jump()
 	if _movement_audio != null:

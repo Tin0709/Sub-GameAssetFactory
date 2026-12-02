@@ -668,6 +668,29 @@ func _limit_heavy_dust_travel(particle: Particle, ground_point: Vector3, ray: Ph
 	particle.origin += offset * (fraction - 1.0)
 	particle.velocity += tangent_speed * (fraction - 1.0)
 
+func emit_braking_dust(sole: Vector3, incoming: Vector3) -> void:
+	var contact: Dictionary = _terrain_contact.call(sole)
+	if contact.is_empty():
+		return
+	var normal: Vector3 = contact.normal
+	var tint: Color = SURFACE_DUST.get(contact.surface, SURFACE_DUST.grass)
+	var particle := _next_particle(_smoke_texture, SOURCE_CAMERA_RANGE)
+	particle.origin = contact.position + normal * 0.075
+	particle.velocity = incoming.slide(normal).normalized() * -0.55 + normal * 0.22
+	particle.age = 0.0
+	particle.contact_tick = Engine.get_physics_frames()
+	particle.duration = 0.20
+	particle.opacity = 0.42
+	particle.run_drag = 0.0
+	particle.landing_tick = -1
+	particle.sprite.frame = 9
+	particle.sprite.pixel_size = 0.017
+	particle.sprite.scale = Vector3.ONE
+	particle.sprite.global_position = particle.origin
+	particle.sprite.modulate = Color(tint, particle.opacity)
+	particle.sprite.show()
+	set_process(true)
+
 func _emit_run_dust(ground_point: Vector3, surface: String, size: float) -> void:
 	# NS_Step_Dust spawns one sprite 20 cm above the supported foot, with
 	# zero initial velocity and an upward acceleration of 100 cm/s².

@@ -9,6 +9,7 @@ const LabCombo := preload("res://scripts/mechanic_lab_combo.gd")
 
 signal bow_drawn
 signal bow_released(serial: int, charged: bool, target: Variant)
+signal braking_foot_contact(sole: Vector3, incoming: Vector3)
 signal tool_ground_cue(cue: Dictionary, serial: int, sample_time: float)
 signal tool_swing_audio_cue(index: int, airborne: bool, sample_time: float)
 signal tool_landing_audio_cue(serial: int, sample_time: float)
@@ -19,6 +20,10 @@ const BOW_MIN_DRAW_SECONDS := 0.10
 const BOW_DRAW_BLEND_SECONDS := 0.12
 const IDLE_GESTURE_BLEND_SECONDS := 0.18
 const MIN_WALL_STEP_PROGRESS := 0.10
+const BRAKE_MIN_SPEED := 5.0
+const BRAKE_MIN_RUN_SECONDS := 0.15
+const BRAKE_SUPPORT_WINDOW := 0.12
+const BRAKE_TURN_DOT := 0.17
 const POST_LANDING_STEP_INTERVAL := 0.10
 const BLADE_TRAIL_WALL_GAP := 0.012
 
@@ -66,6 +71,10 @@ var hitstop_seconds := 0.0:
 			_pending_hitstop_serial = -1
 			combo.impact_pause_left = 0.0
 var _pending_hitstop_serial := -1
+var _brake_run_motion := Vector2.ZERO
+var _brake_run_seconds := 0.0
+var _brake_incoming := Vector2.ZERO
+var _brake_expires := 0.0
 var presented_blade_boxes: Array[Dictionary] = []
 var presented_blade_bounds: AABB
 
@@ -315,14 +324,61 @@ func _bow_locks_ground_movement() -> bool:
 func _live_movement_input_enabled() -> bool:
 	return not _bow_locks_ground_movement() and super._live_movement_input_enabled()
 
+func clear_braking_contact() -> void:
+	_brake_run_motion = Vector2.ZERO
+	_brake_run_seconds = 0.0
+	_brake_incoming = Vector2.ZERO
+
+func _emit_surface_contact(soles: Array, landed: bool) -> void:
+	super._emit_surface_contact(soles, landed)
+	if soles.size() != 2 or landed or not _grounded or is_on_wall() or is_dead \
+			or combo.active() or not review_clip.is_empty() or not _live_movement_input_enabled():
+		clear_braking_contact()
+		return
+	var intent := _movement_effect_intent().normalized()
+	var actual := get_real_velocity()
+	var motion := Vector2(actual.x, actual.z)
+	# Arm the cue from sustained running. Short taps and walking cannot arm it.
+	var held_heading := intent.dot(_brake_run_motion.normalized())
+	if _brake_run_seconds >= BRAKE_MIN_RUN_SECONDS and held_heading <= BRAKE_TURN_DOT:
+		_brake_incoming = _brake_run_motion
+		_brake_expires = simulation_clock + BRAKE_SUPPORT_WINDOW
+	if _run_requested and motion.length_squared() >= BRAKE_MIN_SPEED * BRAKE_MIN_SPEED \
+			and intent.dot(motion.normalized()) >= 0.9:
+		if held_heading < 0.9:
+			_brake_run_seconds = 0.0
+		_brake_run_seconds += get_physics_process_delta_time()
+		_brake_run_motion = motion
+	else:
+		_brake_run_seconds = 0.0
+		_brake_run_motion = Vector2.ZERO
+	if _brake_incoming.is_zero_approx():
+		return
+	var incoming_direction := _brake_incoming.normalized()
+	if simulation_clock > _brake_expires or intent.dot(incoming_direction) > BRAKE_TURN_DOT:
+		_brake_incoming = Vector2.ZERO
+		return
+	# Wait for lost forward momentum and a planted sole in the evaluated pose.
+	if motion.dot(incoming_direction) > _brake_incoming.length() * 0.65:
+		return
+	var foot := -1
+	for side in 2:
+		if _surface_feet[side] and (foot < 0 or soles[side].height < soles[foot].height):
+			foot = side
+	if foot >= 0:
+		braking_foot_contact.emit(soles[foot].center, Vector3(_brake_incoming.x, 0.0, _brake_incoming.y))
+		_brake_incoming = Vector2.ZERO
+
+func _movement_effect_intent() -> Vector2:
+	if scripted_input:
+		return requested_direction.limit_length()
+	var stick := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	return (_movement_right * stick.x + _movement_back * stick.y).limit_length()
+
 func accepts_step_during_wall_contact() -> bool:
 	if not is_on_wall() or not _move_requested:
 		return true
-	var direction := requested_direction
-	if not scripted_input:
-		var stick := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-		direction = _movement_right * stick.x + _movement_back * stick.y
-	direction = direction.limit_length()
+	var direction := _movement_effect_intent()
 	var strength := direction.length()
 	if is_zero_approx(strength):
 		return true
