@@ -3,6 +3,7 @@ extends SceneTree
 ## Run with --audio-driver Dummy and user args --population=100 --cycles=1 --combat-audio.
 ## Add --arena=wall or --arena=corner to run the same workload against the Lab walls.
 ## Add --combo=prime-gauntlets or --combo=curved-greatsword for a held-E workload.
+## Add --combo-seconds=180 to keep fighting the replenished crowd for three simulated minutes.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
 ## Add --hud-spawn to measure the real paced Spawn button before the combat workload.
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
@@ -24,6 +25,7 @@ const POPULATIONS := [1, 10, 25, 50, 100, 150, 200]
 const RENDER_SIZE := Vector2i(960, 540)
 const FIXTURE_HP := 10000
 const COMBO_SECONDS := 15.0
+const SOAK_SAMPLE_INTERVAL_SECONDS := 5
 const FRAME_RATES := {"app": 0, "30": 30, "60": 60}
 const ARENA_LAYOUTS := {"open": 0, "wall": 1, "corner": 2}
 const SPARK_BUDGETS := {
@@ -70,6 +72,7 @@ var damage_glyph_peak := 0
 var voices_peak := 0
 var player_hits := 0
 var combo_weapon := ""
+var combo_seconds := COMBO_SECONDS
 var use_hud_spawn := false
 var failures: Array[String] = []
 var frame_trace_path := ""
@@ -98,6 +101,13 @@ func run() -> void:
 			cycles = arg.trim_prefix("--cycles=").to_int()
 		elif arg.begins_with("--combo="):
 			combo_weapon = arg.trim_prefix("--combo=")
+		elif arg.begins_with("--combo-seconds="):
+			var seconds := arg.trim_prefix("--combo-seconds=")
+			if not seconds.is_valid_int() or seconds.to_int() < 1:
+				printerr("--combo-seconds expects a positive integer")
+				quit(2)
+				return
+			combo_seconds = float(seconds.to_int())
 		elif arg.begins_with("--render-fps="):
 			frame_rate = arg.trim_prefix("--render-fps=")
 		elif arg.begins_with("--spark-budget="):
@@ -387,13 +397,20 @@ func run_held_combo() -> void:
 	player_hits = 0
 	var fewest_living := population
 	var peak_ragdolls := 0
+	var soak := combo_seconds > COMBO_SECONDS
+	var combo_ticks := roundi(combo_seconds * Engine.physics_ticks_per_second)
+	var sample_ticks := SOAK_SAMPLE_INTERVAL_SECONDS * Engine.physics_ticks_per_second
 	start_phase("held_combo")
 	press_attack(true)
-	for tick in roundi(COMBO_SECONDS * Engine.physics_ticks_per_second):
+	if soak:
+		record_soak_sample(0, trace.size(), count_active_ragdolls())
+	for tick in range(1, combo_ticks + 1):
 		await physics_frame
 		fewest_living = mini(fewest_living, group._living_count)
-		if group.get_child_count() > group._living_count:
-			peak_ragdolls = maxi(peak_ragdolls, count_active_ragdolls())
+		var active_ragdolls := count_active_ragdolls() if group.get_child_count() > group._living_count else 0
+		peak_ragdolls = maxi(peak_ragdolls, active_ragdolls)
+		if soak and (tick % sample_ticks == 0 or tick == combo_ticks):
+			record_soak_sample(tick, trace.size(), active_ragdolls)
 	press_attack(false)
 	finish_phase()
 	physics_frame.disconnect(refill)
@@ -407,7 +424,7 @@ func run_held_combo() -> void:
 		splash_strikes += int(count > 1)
 		peak_contacts = maxi(peak_contacts, count)
 	print("POPULATION_COMBO ", JSON.stringify({
-		"population": population, "cycle": cycle, "weapon": combo_weapon, "seconds": COMBO_SECONDS,
+		"population": population, "cycle": cycle, "weapon": combo_weapon, "seconds": combo_seconds,
 		"accepted_attacks": attacks.size(), "damaging_attacks": contacts.size(), "damage_contacts": damage_contacts,
 		"multi_target_attacks": splash_strikes, "max_targets_per_attack": peak_contacts,
 		"kills": kills[0], "reinforcements": spawned[0], "fewest_living": fewest_living,
@@ -422,6 +439,18 @@ func run_held_combo() -> void:
 	await measure("combo_recovery", 120)
 	if group.get_child_count() != group._living_count:
 		failures.append("%d: Corpses remain after combo recovery" % population)
+
+func record_soak_sample(tick: int, fixture_combat_events: int, ragdolls: int) -> void:
+	print("POPULATION_SOAK ", JSON.stringify({
+		"cycle": cycle, "population": population, "tick": tick,
+		"living": group._living_count, "ragdolls": ragdolls, "pending_corpse_releases": group._expired_corpses.size(),
+		"player_hp": lab.player_health, "nodes": get_node_count(),
+		"orphan_nodes": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+		"resources": int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
+		"static_bytes": int(Performance.get_monitor(Performance.MEMORY_STATIC)),
+		"video_bytes": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)),
+		"fixture_combat_events": fixture_combat_events,
+	}))
 
 func refill_crowd(spawned_total: int) -> int:
 	var missing := mini(population - group._living_count, MechanicLab.CROWD_SPAWN_LIMIT_PER_FRAME)
