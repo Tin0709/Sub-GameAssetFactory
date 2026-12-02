@@ -78,12 +78,19 @@ func replay(lab: Node3D, move_inside: bool) -> void:
 		close.global_position.z = origin.z + 0.95
 	await physics_frame
 	check(group._aim_target == reachable, "The finisher selects a target it can reach (moved inside: %s)" % move_inside)
+	await process_frame
+	await process_frame
+	var outline := lab.find_child("AimTargetOutline", true, false) as MeshInstance3D
+	check(outline != null and outline.is_visible_in_tree() and outline.get_parent() == reachable.get("_mesh"),
+		"The windup outline follows the reachable target after retargeting")
 	for frame in Engine.physics_ticks_per_second:
 		await physics_frame
 	print("PICKAXE_FINISHER ", JSON.stringify({"moved_inside": move_inside,
 		"close_hp": close.get("health"), "reachable_hp": reachable.get("health")}))
 	check(int(close.get("health")) == 68 and int(reachable.get("health")) == 76,
 		"The finisher lands one full hit on the reachable target (moved inside: %s)" % move_inside)
+	check(is_instance_valid(outline) and not outline.visible,
+		"The target outline releases when the windup ends")
 	lab.player.attack_accepted.disconnect(accepted)
 	for zombie in zombies:
 		zombie.free()
