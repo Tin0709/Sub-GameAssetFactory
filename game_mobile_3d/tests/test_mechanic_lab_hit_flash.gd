@@ -1585,6 +1585,12 @@ func check_gauntlet_contact_spark_origins() -> void:
 		var measure_birth := func():
 			if shown.size() >= expected.size():
 				return
+			var bounds: AABB = sparks._streaks.custom_aabb
+			var drawn := sparks._streaks.visible_instance_count
+			var contains_streaks := bounds.has_volume()
+			for slot in drawn:
+				var instance := sparks._streaks.get_instance_transform(slot)
+				contains_streaks = contains_streaks and bounds.encloses(instance * sparks._streaks.mesh.get_aabb())
 			var origin := Vector3.ZERO
 			var axis := Vector3.ZERO
 			var compact := true
@@ -1601,6 +1607,7 @@ func check_gauntlet_contact_spark_origins() -> void:
 					compact = compact and spark.length < 0.15 and spark.lifetime < 0.165
 					count += 1
 			if count == 9:
+				check(contains_streaks, "The Gauntlets renderer has bounds for every streak on its birth frame")
 				shown.append(origin / count)
 				var facing: Basis = lab.player.visual.global_basis.orthonormalized()
 				directions.append(facing.inverse() * axis.normalized())
