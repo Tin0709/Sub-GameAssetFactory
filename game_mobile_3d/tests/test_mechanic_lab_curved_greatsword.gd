@@ -76,11 +76,11 @@ func run() -> void:
 	var hit_count: int = combat_audio._next_choice.get(&"curved_hit", 0)
 	var shake_contacts: Array[int] = []
 	var sampled_contacts: Array[Dictionary] = []
-	var hit_choices: Array[int] = []
+	var hit_choices_at_damage: Array[int] = []
 	group.sabre_contact.connect(func(point, _direction, clip, index, serial, _lethal):
 		if clip != "AirAttack" and point.distance_to(target.global_position) < 2.0:
 			damage.append(target.health)
-			hit_choices.append(combat_audio._next_choice.get(&"curved_hit", -1))
+			hit_choices_at_damage.append(combat_audio._next_choice.get(&"curved_hit", 0))
 			sampled_contacts.append({"tick": Engine.get_physics_frames(), "index": index, "serial": serial,
 				"sample_time": lab._grounded_impact_clock}))
 	lab.player.physics_pose_ready.connect(func():
@@ -92,11 +92,16 @@ func run() -> void:
 			check(contact.sample_time >= 0.0 and is_equal_approx(lab._shake_sample_time, contact.sample_time),
 				"The finisher queues its pulse on the contact pose clock"))
 	var displayed_kicks: Array[float] = []
-	var sample_camera := func():
+	var presented_hit_choices: Array[int] = []
+	var sample_frame := func():
+		var choice: int = combat_audio._next_choice.get(&"curved_hit", 0)
+		var previous: int = hit_count if presented_hit_choices.is_empty() else presented_hit_choices.back()
+		if choice != previous:
+			presented_hit_choices.append(choice)
 		var kick: float = lab.camera.h_offset / lab.camera.size
 		if not is_zero_approx(kick):
 			displayed_kicks.append(kick)
-	process_frame.connect(sample_camera)
+	process_frame.connect(sample_frame)
 	attack(true)
 	for i in 140:
 		await physics_frame
@@ -111,17 +116,18 @@ func run() -> void:
 		"Held E plays the three source attacks in order")
 	check(damage == [80, 60, 30], "The three contacts deal 20, 20 and 30 damage")
 	check(distant_target.health == 91, "Only the finisher reaches the distant target for 30% splash")
-	process_frame.disconnect(sample_camera)
+	process_frame.disconnect(sample_frame)
 	check(shake_contacts == [2], "Only the finisher queues a nearby camera shake")
 	check(not displayed_kicks.is_empty() and is_equal_approx(displayed_kicks[0], 0.008)
 		and displayed_kicks.any(func(kick: float): return kick < 0.0)
 		and is_zero_approx(lab.camera.h_offset),
 		"The first displayed kick has full strength, reverses and returns to rest")
 	check(swing_audio.played_count == swing_count + 3, "Three source swing samples reach the audio voices")
+	check(hit_choices_at_damage == [hit_count, (hit_count + 1) % 3, (hit_count + 2) % 3],
+		"Each hit waits for presentation before advancing the audio sample")
 	check(combat_audio._groups.get(&"curved_hit", []).size() == 3
-		and hit_choices == [(hit_count + 1) % 3, (hit_count + 2) % 3, hit_count]
-		and combat_audio._next_choice.get(&"curved_hit", -1) == hit_count,
-		"Three contacts play the Curved Greatsword hitmarker once per strike")
+		and presented_hit_choices == [(hit_count + 1) % 3, (hit_count + 2) % 3, hit_count],
+		"Each displayed strike advances the Curved Greatsword hitmarker once")
 	print("CURVED_SHAKE contacts=", shake_contacts, " first_kick=", displayed_kicks[0] if not displayed_kicks.is_empty() else 0.0)
 	toggle.button_pressed = false
 	check(recovered and not lab.player.combo.active(), "Release plays the source finisher recovery")
