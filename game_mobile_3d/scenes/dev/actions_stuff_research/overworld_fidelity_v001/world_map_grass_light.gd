@@ -32,6 +32,7 @@ var _petal_sun := Vector4.INF
 var _petal_shadow_return := -1.
 var _petal_open_return := -1.
 var _petal_blue_return := -1.
+var _petal_sky_tint := Vector4.INF
 var _petal_overcast_return := -1.
 
 func setup(level:Node3D,reader:RefCounted)->void:
@@ -82,6 +83,7 @@ func restore()->void:
 	_petal_shadow_return = -1.
 	_petal_open_return = -1.
 	_petal_blue_return = -1.
+	_petal_sky_tint = Vector4.INF
 	_petal_overcast_return = -1.
 
 func _coverage_texture(atlas: Texture2D) -> Texture2D:
@@ -162,6 +164,23 @@ func bind_regional_sky(transport: Node) -> void:
 	for row in _records:
 		transport.bind_regional_sky(row.material)
 
+func _flower_sky_tint(open_return: float, overcast: float) -> Vector4:
+	if open_return <= 0. or world.ambient == null:
+		return Vector4.ZERO
+	var profile: Resource = world.showcase._biome_profile
+	if profile == null:
+		return Vector4.ZERO
+	var tint: Vector2 = profile.flower_petal_sky_tint
+	if not tint.is_finite() or tint == Vector2.ZERO:
+		return Vector4.ZERO
+	var strength := clampf(lerpf(tint.x, tint.y, overcast), 0., 1.)
+	strength *= clampf(world.showcase._lighting_scale(&"flower_open_return"), 0., 1.)
+	if strength <= 0.:
+		return Vector4.ZERO
+	var environment: Environment = world.get_node("WorldEnvironment").environment
+	var center: Vector3 = world.ambient.diffuse_sky_center(environment)
+	return Vector4(center.x, center.y, center.z, strength) if center != Vector3.ZERO else Vector4.ZERO
+
 func sync()->void:
 	if not active:return
 	var look=world.look
@@ -205,6 +224,11 @@ func sync()->void:
 			_petal_blue_return = blue_return
 			for material: ShaderMaterial in _flower_materials:
 				material.set_shader_parameter("petal_blue_return", blue_return)
+		var sky_tint := _flower_sky_tint(open_return, overcast_weight)
+		if sky_tint != _petal_sky_tint:
+			_petal_sky_tint = sky_tint
+			for material: ShaderMaterial in _flower_materials:
+				material.set_shader_parameter("petal_sky_tint", sky_tint)
 	var step_coverage: float = world.showcase._lighting_scale(&"grass_step_coverage")
 	if step_coverage != _step_coverage:
 		_step_coverage = step_coverage

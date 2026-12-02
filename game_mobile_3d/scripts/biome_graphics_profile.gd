@@ -262,6 +262,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var flower_open_return := 0.
 ## Diffuse return on blue petals along the edges of projected daylight.
 @export_range(0., 1., .01) var flower_blue_return := 0.
+## Indirect tint on inclined rose petals in clear and overcast daylight, respectively.
+@export var flower_petal_sky_tint := Vector2.ZERO
 ## Fraction of the daylight key returned to flower heads under geometric shadow.
 @export_range(0., .12, .0001) var flower_shadow_return := 0.
 ## Extra baked directional bounce on stone sides during morning and afternoon.

@@ -242,6 +242,7 @@ turf_afternoon_sun_warmth = 0.48
 flower_sun_softness = 0.86
 flower_open_return = 0.55
 flower_blue_return = 0.74
+flower_petal_sky_tint = Vector2(0.48, 0.8)
 flower_shadow_return = 0.0516
 stone_bounce_focus = 1.25
 grass_sky_height = 0.16

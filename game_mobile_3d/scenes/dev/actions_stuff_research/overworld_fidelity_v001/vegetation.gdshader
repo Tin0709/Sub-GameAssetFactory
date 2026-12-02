@@ -16,6 +16,9 @@ uniform bool tinted_grass=false;
 #include "res://materials/world_map_turf_ambient.gdshaderinc"
 varying flat float study_canopy_sky_at_root;
 #include "res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_grass_light.gdshaderinc"
+#ifdef GAF_FLOWER_DAYLIGHT_RESPONSE
+uniform vec4 petal_sky_tint = vec4(0.0);
+#endif
 #include "res://materials/world_map_spruce_sky.gdshaderinc"
 #include "res://materials/world_map_local_diffuse_field.gdshaderinc"
 #include "res://materials/world_map_player_contact.gdshaderinc"
@@ -351,6 +354,27 @@ void fragment(){
 		EMISSION *= grass_sky;
 		AO = min(AO * grass_sky, 1.0);
 	}
+#ifdef GAF_FLOWER_DAYLIGHT_RESPONSE
+	IRRADIANCE = vec4(0.0);
+	if (petal_sky_tint.w > 0.0 && !IN_SHADOW_PASS) {
+		float rose = smoothstep(.03, .10, min(ALBEDO.r, ALBEDO.b) - ALBEDO.g);
+		float tip = smoothstep(.26, .85, height_fraction);
+		float petal = rose * smoothstep(.26, .57, tip);
+		if (petal > 0.0) {
+			vec3 world_normal = mat3(INV_VIEW_MATRIX) * normalize(NORMAL);
+			float side = 1.0 - smoothstep(.32, .83, world_normal.y);
+			float weight = petal * side * petal_sun.w * petal_sky_tint.w;
+			// Preserve the irradiance luma after the petal's albedo has filtered it.
+			const vec3 luma = vec3(.2126, .7152, .0722);
+			float horizon = dot(world_normal.xz, vec2(.616, -.788));
+			vec3 incident = petal_sky_tint.rgb;
+			incident += (2.0 / 3.0) * incident * (vec3(.15, .25, .45) * world_normal.y + .18 * horizon);
+			vec3 bounced = vec3(1.04, 1.004, .894);
+			bounced *= dot(ALBEDO * incident, luma) / max(dot(ALBEDO * bounced, luma), .00001);
+			IRRADIANCE = vec4(bounced, weight);
+		}
+	}
+#endif
 	grass_canopy_incident = vec3(0.0);
 	if (grass_canopy_ground_ev != 0.0 || (grass_terrain_responses.y > 0.0 && gaf_near_wall_fill.z > 0.0)) {
 		grass_canopy_incident = EMISSION / max(color, vec3(.001));
