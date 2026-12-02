@@ -2806,8 +2806,8 @@ func _queue_tool_ground_cue(cue: Dictionary, serial: int, sample_time: float) ->
 		visual_delay = 0.0292
 	elif _equipped_weapon == Weapon.CURVED_GREATSWORD and landing:
 		visual_delay = CurvedGreatsword.AIR_SURFACE_POSE_DELAY
-	_pending_tool_ground_cues.append({"cue": cue, "serial": serial, "sample_time": sample_time + visual_delay,
-		"landing": landing})
+	_pending_tool_ground_cues.append({"cue": cue, "serial": serial, "pose_time": sample_time,
+		"sample_time": sample_time + visual_delay, "landing": landing})
 
 func _tool_ground_contact(offset: Vector2, forward: Vector3, origin: Vector3, support: Dictionary) -> Dictionary:
 	var receiver = support.get("receiver")
@@ -3347,6 +3347,24 @@ func _unit_box_axes(box: Dictionary, reference := Vector3.ZERO) -> PackedVector4
 		Vector4(rows.z.x, rows.z.y, rows.z.z, offset.z) / half.z,
 	])
 
+func _grounded_cue_pose_at(sample_time: float) -> Transform3D:
+	var forward: Vector3 = player.visual.global_basis.z
+	var heading := atan2(forward.x, forward.z)
+	var origin: Vector3 = player.global_position
+	var presenter = player.render_presenter
+	var previous: Dictionary = presenter.previous
+	var current: Dictionary = presenter.current
+	if presenter.enabled and not previous.is_empty() and not current.is_empty() and current.clock > previous.clock:
+		var alpha := clampf(inverse_lerp(float(previous.clock), float(current.clock), sample_time), 0.0, 1.0)
+		origin = Vector3(previous.actor).lerp(current.actor, alpha)
+		# Use the same rig yaw change as the rendered pose, retaining the
+		# character's forward axis even when the imported rig faces differently.
+		var previous_axis := Transform3D(previous.rig).basis.z.slide(Vector3.UP)
+		var current_axis := Transform3D(current.rig).basis.z.slide(Vector3.UP)
+		if not previous_axis.is_zero_approx() and not current_axis.is_zero_approx():
+			heading -= previous_axis.signed_angle_to(current_axis, Vector3.UP) * (1.0 - alpha)
+	return Transform3D(Basis(Vector3.UP, heading), origin)
+
 func _show_tool_ground_cues() -> void:
 	for event in _pending_tool_ground_cues:
 		var cue: Dictionary = event.cue
@@ -3360,8 +3378,9 @@ func _show_tool_ground_cues() -> void:
 			var strength := FINISHER_SHAKE_HEIGHT_FRACTION if cue.get("medium", false) else TOOL_SHAKE_HEIGHT_FRACTION
 			_start_camera_shake(strength, sample_time)
 			continue
-		var origin: Vector3 = _tool_touchdown.origin if event.landing else player.global_position
-		var forward: Vector3 = _tool_touchdown.forward if event.landing else player.visual.global_basis.z.slide(Vector3.UP).normalized()
+		var pose := Transform3D.IDENTITY if event.landing else _grounded_cue_pose_at(event.pose_time)
+		var origin: Vector3 = _tool_touchdown.origin if event.landing else pose.origin
+		var forward: Vector3 = _tool_touchdown.forward if event.landing else pose.basis.z
 		var support: Dictionary = _tool_touchdown.surface_contact if event.landing else _floor_landing_contact_at(origin)
 		var contact := _tool_ground_contact(cue.offset, forward, origin, support)
 		if contact.is_empty():
