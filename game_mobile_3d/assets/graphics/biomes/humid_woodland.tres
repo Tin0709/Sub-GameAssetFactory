@@ -124,6 +124,7 @@ stone_ledge_occlusion_by_hour = SubResource("StoneLedgeOcclusionHours")
 stone_tread_contact_transport = 0.60
 stone_shelf_redistribution = 0.60
 stone_shelf_redistribution_by_hour = SubResource("DiffuseHours")
+stone_penumbra_strength = 0.75
 actor_ground_light_by_hour = SubResource("ActorGroundLightHours")
 actor_ground_light_cloudy_scale = 1.5
 actor_fixture_return = 1.35

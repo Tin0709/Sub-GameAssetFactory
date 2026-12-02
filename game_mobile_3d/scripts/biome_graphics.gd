@@ -10,6 +10,7 @@ const ActorGroundLight = preload("res://scripts/world_map_actor_ground_light.gd"
 const Palette = preload("res://scripts/world_map_showcase_palette.gd")
 const MistVolume = preload("res://scripts/world_map_atmosphere_volume.gd")
 const TerrainMistVisibility = preload("res://scripts/terrain_mist_visibility.gd")
+const TerrainPenumbra = preload("res://scripts/portable_terrain_penumbra.gd")
 const LocalExposure = preload("res://scripts/world_map_local_exposure.gd")
 const PathFixture = preload("res://scripts/world_map_forest_path_light.gd")
 const PathLamppost = preload("res://scripts/world_map_path_lamppost.gd")
@@ -48,6 +49,10 @@ var _display_edge_drag_before := 0.
 var _night_bloom_slider: HSlider
 var _night_bloom_drag_before := 1.
 var _stone_ledge_slider: HSlider
+var _penumbra: TerrainPenumbra
+var _penumbra_sun: DirectionalLight3D
+var _penumbra_slider: HSlider
+var _penumbra_before := 1.
 var _stone_ledge_drag_before := 1.
 var _stone_ledge_occlusion := 0.
 var _stone_tread_contact_transport := 0.
@@ -101,6 +106,11 @@ func setup(world: Node3D, profile: Profile, alternatives: Array[Profile]) -> voi
 		if choice != null and not choice.use_forest_reference and not _choices.has(choice):
 			_choices.append(choice)
 	_load_terrain_mist_visibility()
+	if not world.terrain_penumbra_path.is_empty():
+		var penumbra := TerrainPenumbra.new()
+		if penumbra.load_field(world.terrain_penumbra_path, world.map_layout_path, world.look.terrain_materials):
+			_penumbra = penumbra
+			_penumbra_sun = world.get_node("Sun") as DirectionalLight3D
 	if world.exterior_ground_reach > 0:
 		var foothills := ExteriorGround.new()
 		var contacts := _choices.any(func(choice: Profile) -> bool: return choice.exterior_tread_contact_by_hour != null)
@@ -256,6 +266,21 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 					&"stone_top_shadow_fill", _stone_shelf_drag_before)))
 		parent.add_child(_stone_shelf_slider)
 
+	if _penumbra != null and _choices.any(func(profile: Profile) -> bool: return profile.stone_penumbra_strength > 0.):
+		_penumbra_slider = HSlider.new()
+		_penumbra_slider.name = "WoodlandStonePenumbra"
+		_penumbra_slider.max_value = 1.
+		_penumbra_slider.step = .05
+		_penumbra_slider.value_changed.connect(func(value: float):
+			_world.showcase.set_lighting_scale(&"portable_stone_penumbra", value))
+		_penumbra_slider.drag_started.connect(func():
+			_penumbra_before = _world.showcase._lighting_scale(&"portable_stone_penumbra"))
+		_penumbra_slider.drag_ended.connect(func(changed: bool):
+			if changed:
+				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
+					&"portable_stone_penumbra", _penumbra_before)))
+		parent.add_child(_penumbra_slider)
+
 	if not _mist_light_binding.is_empty():
 		_mist_visibility_slider = HSlider.new()
 		_mist_visibility_slider.name = "TerrainMistVisibility"
@@ -409,6 +434,10 @@ func _mist_depth_available() -> bool:
 func _has_mist_front(profile: Profile) -> bool:
 	return profile.mist_front_transfer_by_hour != null or profile.mist_front_scatter_by_hour != null
 
+	if _penumbra_slider != null:
+		_penumbra_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_stone_penumbra"))
+		_penumbra_slider.editable = _profile.stone_penumbra_strength > 0. and quality == Quality.FULL
+
 func refresh_mist_settings() -> void:
 	_update_spatial_mist()
 	_refresh_settings()
@@ -450,6 +479,23 @@ func refresh_stone_lighting() -> void:
 	_refresh_settings()
 	_update_stone_ledge()
 	_update_stone_shelf()
+	_update_stone_penumbra()
+
+func _update_stone_penumbra() -> void:
+	if _penumbra == null:
+		return
+	var sun := _penumbra_sun
+	if (not DiffuseRegion.owns(self) or _profile == null or _profile.stone_penumbra_strength <= 0.
+			or quality != Quality.FULL or _world.look.stage != 2 or _world.view_mode != "gameplay"
+			or not _penumbra.supports_hour(_world.showcase.hour) or _world.look.direct_clouds_active()
+			or (_world.terrain_light != null and _world.terrain_light.is_active())
+			or sun == null or not sun.visible or not sun.shadow_enabled
+			or sun.light_energy <= 0. or sun.light_angular_distance >= .0001):
+		_penumbra.restore(_mist)
+		return
+	var gain := _profile.stone_penumbra_strength * (1. - smoothstep(.1, .6, weather_weight))
+	gain *= _world.showcase._lighting_scale(&"portable_stone_penumbra")
+	_penumbra.sync(sun.global_basis.z.normalized(), gain, _mist)
 
 func _update_stone_ledge() -> void:
 	if not DiffuseRegion.owns(self):
@@ -555,6 +601,7 @@ func _process(delta: float) -> void:
 	_update_local_diffuse()
 	_update_finish()
 	_update_spatial_mist()
+	_update_stone_penumbra()
 
 func _has_sun_course(profile: Profile) -> bool:
 	return profile.day_night != null and profile.day_night.has_sun_course_offsets()
@@ -624,6 +671,7 @@ func refresh() -> void:
 		_update_actor_fixture_source()
 		_update_spatial_mist()
 		_update_finish()
+		_update_stone_penumbra()
 		return
 	var env: Environment = _world.get_node("WorldEnvironment").environment
 	var sun: DirectionalLight3D = _world.get_node("Sun")
@@ -695,6 +743,7 @@ func refresh() -> void:
 	_prepare_spatial_mist(env, fog_color, time)
 	_update_local_diffuse()
 	_update_finish()
+	_update_stone_penumbra()
 
 func _update_local_diffuse() -> void:
 	if not DiffuseRegion.owns(self):
@@ -812,6 +861,8 @@ func _ensure_compositor(camera: Camera3D) -> void:
 	camera.compositor = _finish_compositor
 
 func _exit_tree() -> void:
+	if _penumbra != null:
+		_penumbra.restore(_mist)
 	if is_instance_valid(_exterior_ground):
 		_exterior_ground.queue_free()
 	if DiffuseRegion.owns(self):

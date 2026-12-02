@@ -205,6 +205,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"turf_cast_shade_fill": ["Chiều sâu bóng râm trên cỏ", 1.],
 	&"ground_shadow_fill_reduction": ["Chiều sâu bóng trên cỏ và mặt đá", 1.],
 	&"stone_foot_fill": ["Chiều sâu chân bậc đá", 1.],
+	&"portable_stone_penumbra": ["Mép bóng đá buổi chiều", 1.],
 	&"terrain_mist_visibility": ["Ánh sương theo địa hình", 1.],
 	&"actor_ground_light": ["Ánh hắt từ nền", 1.],
 	&"stone_top_shadow_fill": ["Chiều sâu bóng trên bậc đá", 1.],
@@ -4056,7 +4057,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		level.biome_controller.refresh_mist_visibility()
 		if changed_effect == &"terrain_mist_visibility":
 			return
-	if changed_effect in [&"", &"stone_foot_fill", &"stone_top_shadow_fill"] and level.biome_controller != null:
+	if changed_effect in [&"", &"stone_foot_fill", &"stone_top_shadow_fill", &"portable_stone_penumbra"] and level.biome_controller != null:
 		level.biome_controller.refresh_stone_lighting()
 		if changed_effect != &"":
 			return

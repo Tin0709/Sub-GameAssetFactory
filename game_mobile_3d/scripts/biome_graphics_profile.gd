@@ -127,6 +127,7 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0.0, 1.0, 0.01) var stone_shelf_redistribution := 0.0
 ## Hours at which imported stone shelves redistribute local ambient light.
 @export var stone_shelf_redistribution_by_hour: Curve
+@export_range(0.0, 1.0, 0.01) var stone_penumbra_strength := 0.0
 ## Minimum stone texture filtering, keyed by normalized hour. Empty preserves the atlas sampling.
 @export var stone_texture_stability_by_hour: Curve
 ## Reduction of the path's supplemental shadow fill and gain for moderately lit dirt.

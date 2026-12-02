@@ -38,6 +38,7 @@ const CanopyPlayerCue = preload("res://scripts/world_map_canopy_player_cue.gd")
 @export var mist_rear_ambient_region := Vector4.ZERO
 ## Optional terrain visibility for portable mist. Loaded only by that renderer path.
 @export_file("*.res") var terrain_mist_visibility_path := ""
+@export_file("*.res") var terrain_penumbra_path := ""
 @export var comparison_biomes: Array[BiomeGraphicsProfile] = []
 ## Graphics budget for portable biomes. The Forest reference keeps its existing settings.
 @export var biome_quality: BiomeGraphics.Quality = BiomeGraphics.Quality.FULL
