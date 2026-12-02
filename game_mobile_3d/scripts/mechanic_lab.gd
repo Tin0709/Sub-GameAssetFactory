@@ -397,6 +397,7 @@ var _pending_attack_audio: Array[Dictionary] = []
 var _slam_burst_point: Vector3
 var _slam_burst_normal := Vector3.UP
 var _slam_burst_serial := -1
+var _pending_landing_sparks: Dictionary = {}
 var _light_serial := -1
 var _light_remaining := 0.0
 var _light_peak := 0.0
@@ -2556,9 +2557,13 @@ func _on_sabre_landing(point: Vector3, serial: int) -> void:
 	_slam_burst_frame = frame
 
 func _show_landing_burst(point: Vector3, serial: int, sample_time: float, landing_audio := Callable()) -> void:
-	_landing_spark_origin = point + _slam_burst_normal * 0.12
-	_sample_arc_spark_cover(_landing_spark_origin)
-	player.effects.landing_contact(_landing_spark_origin, sample_time, _slam_burst_normal)
+	var spark_origin := point + _slam_burst_normal * 0.12
+	if _equipped_weapon == Weapon.CURVED_GREATSWORD:
+		sample_time += CurvedGreatsword.AIR_SURFACE_POSE_DELAY
+		# The legacy spark pool clamps future birth times to its current clock.
+		_pending_landing_sparks = {"origin": spark_origin, "normal": _slam_burst_normal, "time": sample_time}
+	else:
+		_emit_landing_sparks(spark_origin, _slam_burst_normal, sample_time)
 	_start_contact_light(point + Vector3.UP * 0.60, serial, 2.3, sample_time)
 	if landing_audio.is_valid():
 		_queue_attack_audio(landing_audio, sample_time)
@@ -2571,6 +2576,11 @@ func _show_landing_burst(point: Vector3, serial: int, sample_time: float, landin
 				# The dust pool reveals this burst on the contact render tick.
 				_pending_ground_surface_audio.append({"tick": Engine.get_physics_frames(),
 					"point": contact.position, "surface": contact.surface})
+
+func _emit_landing_sparks(origin: Vector3, normal: Vector3, sample_time: float) -> void:
+	_landing_spark_origin = origin
+	_sample_arc_spark_cover(origin)
+	player.effects.landing_contact(origin, sample_time, normal)
 
 func _on_blade_sparks_born(point: Vector3) -> void:
 	_blade_spark_origin = point
@@ -2757,6 +2767,8 @@ func _queue_tool_ground_cue(cue: Dictionary, serial: int, sample_time: float) ->
 		visual_delay = 0.0375 if landing else 0.0292
 	elif _equipped_weapon == Weapon.CLEAVER and landing:
 		visual_delay = 0.0292
+	elif _equipped_weapon == Weapon.CURVED_GREATSWORD and landing:
+		visual_delay = CurvedGreatsword.AIR_SURFACE_POSE_DELAY
 	_pending_tool_ground_cues.append({"cue": cue, "serial": serial, "sample_time": sample_time + visual_delay,
 		"landing": landing})
 
@@ -3363,6 +3375,9 @@ func _sample_combat_fx() -> void:
 		_sample_ranged_wall_mask()
 	if not _pending_tool_ground_cues.is_empty():
 		_show_tool_ground_cues()
+	if not _pending_landing_sparks.is_empty() and _pending_landing_sparks.time <= player.effects.clock:
+		_emit_landing_sparks(_pending_landing_sparks.origin, _pending_landing_sparks.normal, _pending_landing_sparks.time)
+		_pending_landing_sparks.clear()
 	if _pending_melee_contact_fx.is_empty() and _slam_burst_frame < 0:
 		_remember_blade_pose()
 		return
@@ -3656,6 +3671,7 @@ func _clear_contact_light() -> void:
 	_slam_burst_frame = -1
 	_slam_burst_audio = Callable()
 	_slam_burst_serial = -1
+	_pending_landing_sparks.clear()
 	_light_serial = -1
 	_light_remaining = 0.0
 	_light_pending = false

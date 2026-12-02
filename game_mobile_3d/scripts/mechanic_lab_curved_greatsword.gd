@@ -29,6 +29,8 @@ const AIR_STRIKE := {"damage": 20, "range_m": 2.50, "primary_range": 1.50,
 	"strength": 1265.0, "angle": 25.0, "stagger": 65.0, "splash_stagger": 0.0}
 const AIR_OFFSET := 1.50
 const AIR_CONTACT_DELAY := AIR_SECTIONS.contact - AIR_SECTIONS.landing
+# Presentation adjustment measured from the equipped blade reaching the Lab floor.
+const AIR_SURFACE_POSE_DELAY := 0.021
 # Lullaby's snapshot identifies the three surface notifies and their times.
 # Their emitter settings were not captured. Use the Lab's existing surface
 # effects around the standard blade's impact point.
