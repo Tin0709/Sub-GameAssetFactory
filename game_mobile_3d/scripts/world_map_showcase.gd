@@ -1486,6 +1486,16 @@ func _update_mist()->void:
 func mist_key_energy(surface_energy: float) -> float:
 	return _forest_medium_key_energy if _forest_medium_key_energy >= 0. else surface_energy
 
+func _apply_surface_sun(sun: DirectionalLight3D, source_energy: float) -> void:
+	_forest_medium_key_energy = -1.
+	var scale := 1.
+	if atmosphere_review == "combined" and _biome_profile != null and not _balanced_preview and not _flat_lab:
+		scale = _biome_profile.surface_sun_scale(hour, _lighting_scale(&"surface_sun"))
+		if scale > 1.:
+			# Use the original key energy for both mist sources.
+			_forest_medium_key_energy = source_energy
+	sun.light_energy = source_energy * scale
+
 func _overcast_mist_phase_color_editable() -> bool:
 	return RenderingServer.get_current_rendering_method() == "mobile" \
 		and RenderingServer.get_rendering_device() != null and _weather_profile != null \
@@ -4281,6 +4291,16 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			return
 	if not forest_active():
 		return
+	if changed_effect == &"surface_sun":
+		var key: DirectionalLight3D = level.get_node("Sun")
+		if _forest_time_matches(_environment, key):
+			_apply_surface_sun(key, mist_key_energy(key.light_energy))
+			_forest_energy = key.light_energy
+		else:
+			_forest_hour = INF
+			apply_time()
+		level.look._refresh_ground_bounce()
+		return
 	if changed_effect in [&"shadow_softness", &"overcast_shadow_softness"]:
 		level.look.refresh_directional_shadow_blur(level.get_node("Sun"))
 		if changed_effect == &"overcast_shadow_softness":
@@ -4462,12 +4482,7 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 		if _biome_profile != null and not _balanced_preview and not _flat_lab:
 			env.ambient_light_color = _biome_profile.tint_ambient(hour, env.ambient_light_color,
 				_lighting_scale(&"ambient_tint_by_hour"))
-			if atmosphere_review == "combined":
-				var surface_scale := _biome_profile.surface_sun_scale(hour, _lighting_scale(&"surface_sun"))
-				if surface_scale > 1.:
-					# Keep the calibrated mist source at the reference energy.
-					_forest_medium_key_energy = sun.light_energy
-					sun.light_energy *= surface_scale
+		_apply_surface_sun(sun, sun.light_energy)
 	if atmosphere_review in ["haze", "combined"]:
 		if _weather.weight > 0.:
 			_weather.apply_air(_weather_profile, env, _lighting_scale(&"fog"))
