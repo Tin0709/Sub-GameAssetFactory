@@ -1,6 +1,8 @@
 // Optional private albedo preview. Keep the hashed base surface recipe independent.
 uniform bool use_source_terrain = false;
 uniform sampler2DArray source_terrain_tiles : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool use_clamped_grass_side = false;
+uniform sampler2D source_grass_side : source_color, filter_linear_mipmap, repeat_enable;
 uniform float night_path_chroma = 0.0;
 uniform float source_path_chroma = 0.0;
 uniform float stone_twilight_color = 0.0;
@@ -63,9 +65,17 @@ vec3 source_terrain_color(vec3 world, vec3 normal, out float edge_distance) {
 	if (ground_grade == 1) {
 		layer = normal.y > 0.9 ? 0.0 : (horizontal ? 2.0 : 1.0);
 		if (!horizontal) {
+			vec2 dx = dFdx(uv);
+			vec2 dy = dFdy(uv);
+			if (use_clamped_grass_side) {
+				// The doubled image mirrors the original tile in Y. Scale the
+				// gradients with the coordinates to retain its original footprint.
+				vec2 scale = vec2(1.0, 0.5);
+				return textureGrad(source_grass_side, vec2(uv.x, fract(uv.y) * 0.5), dx * scale, dy * scale).rgb;
+			}
 			// Keep the bottom earth row out of the top grass edge.
 			vec2 bounded = vec2(uv.x, clamp(fract(uv.y), 0.03125, 0.96875));
-			return textureGrad(source_terrain_tiles, vec3(bounded, layer), dFdx(uv), dFdy(uv)).rgb;
+			return textureGrad(source_terrain_tiles, vec3(bounded, layer), dx, dy).rgb;
 		}
 	}
 	vec3 base = source_terrain_sample(uv, layer);

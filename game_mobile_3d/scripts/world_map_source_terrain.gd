@@ -62,6 +62,8 @@ static func _load_surface_arrays(include_lab_surfaces: bool) -> Dictionary[Strin
 	if grass == null:
 		return surfaces
 	surfaces["grass"] = grass
+	if not include_lab_surfaces:
+		grass.set_meta(&"grass_side_clamped", _make_clamped_grass_side(images[1]))
 	if include_lab_surfaces:
 		# All three flat stages share the same verified atlas read and decode.
 		for surface in ["dirt", "stone"]:
@@ -74,6 +76,19 @@ static func _load_surface_arrays(include_lab_surfaces: bool) -> Dictionary[Strin
 			if texture != null:
 				surfaces[surface] = texture
 	return surfaces
+
+static func _make_clamped_grass_side(side: Image) -> ImageTexture:
+	# At each mip, the reflected row supplies the same edge color across the
+	# vertical seam. The horizontal axis still repeats across adjoining blocks.
+	var reflected := side.duplicate() as Image
+	reflected.clear_mipmaps()
+	reflected.flip_y()
+	var extent := Vector2i(TILE_SIZE, TILE_SIZE)
+	var padded := Image.create_empty(extent.x, extent.y * 2, false, side.get_format())
+	padded.blit_rect(side, Rect2i(Vector2i.ZERO, extent), Vector2i.ZERO)
+	padded.blit_rect(reflected, Rect2i(Vector2i.ZERO, extent), Vector2i(0, extent.y))
+	padded.generate_mipmaps()
+	return ImageTexture.create_from_image(padded)
 
 static func _create_texture(images: Array[Image], surface_reflectance: PackedVector3Array) -> Texture2DArray:
 	var texture := Texture2DArray.new()

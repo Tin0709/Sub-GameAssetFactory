@@ -2421,6 +2421,7 @@ func set_source_terrain(enabled: bool) -> bool:
 		cliff_relief.material.set_shader_parameter("source_terrain_tiles", _source_terrain_tiles if enabled else null)
 	if is_instance_valid(exterior_ground):
 		exterior_ground.material.set_shader_parameter("source_terrain_tiles", _source_terrain_tiles if enabled else null)
+	var grass_side: Texture2D = _source_terrain_tiles.get_meta(&"grass_side_clamped", null) if enabled else null
 	var bound: Dictionary[ShaderMaterial, bool] = {}
 	for item: Array in level.look.terrain_materials:
 		var material: ShaderMaterial = item[3]
@@ -2429,6 +2430,9 @@ func set_source_terrain(enabled: bool) -> bool:
 		bound[material] = true
 		material.set_shader_parameter("use_source_terrain", enabled)
 		material.set_shader_parameter("source_terrain_tiles", _source_terrain_tiles if enabled else null)
+		if material.get_shader_parameter("ground_grade") == 1:
+			material.set_shader_parameter("source_grass_side", grass_side)
+			material.set_shader_parameter("use_clamped_grass_side", grass_side != null)
 	level.geometry.reset_cutaway_materials()
 	level.geometry.update_cutaway(level.player.position, level.get_node("Camera3D").position, level.view_mode == "gameplay")
 	if _source_terrain_toggle != null:
