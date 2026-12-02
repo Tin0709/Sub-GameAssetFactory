@@ -387,7 +387,7 @@ func check_focused_health_bars() -> void:
 		"Number placement drops the focused bar on its expiration frame")
 	bars._process(0.305)
 	check(bars.multimesh.visible_instance_count == 0, "The focus expires after its displayed hold")
-	baby.take_hit(4, Vector3.RIGHT, Vector2.ZERO, 0.0)
+	adult.take_hit(4, Vector3.RIGHT, Vector2.ZERO, 0.0)
 	lab._process(0.0)
 	bars._process(0.0)
 	lab._process(HealthBars.FOCUS_DURATION + 0.005)

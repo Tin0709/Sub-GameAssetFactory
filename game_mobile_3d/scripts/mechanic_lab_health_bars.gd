@@ -13,6 +13,7 @@ var _fills := PackedColorArray()
 var _focus_only := false
 var _recent_direct_owner: Node3D
 var _recent_direct_left := 0.0
+var _recent_direct_pending := false
 
 static func make_quad() -> QuadMesh:
 	var quad := QuadMesh.new()
@@ -74,6 +75,14 @@ func set_focus_only(enabled: bool) -> void:
 func mark_direct_hit(owner_node: Node3D) -> void:
 	_recent_direct_owner = owner_node
 	_recent_direct_left = FOCUS_DURATION if owner_node != null else 0.0
+	_recent_direct_pending = owner_node != null
+
+func advance_focus(delta: float) -> void:
+	# The frame that presents the hit can include time before the bar was visible.
+	if _recent_direct_pending:
+		_recent_direct_pending = false
+	elif _recent_direct_left > 0.0:
+		_recent_direct_left = maxf(0.0, _recent_direct_left - delta)
 
 func _focused_slot() -> int:
 	if _recent_direct_left <= 0.0 or not is_instance_valid(_recent_direct_owner):
@@ -134,9 +143,7 @@ func set_bar_health(slot: int, health: float, delayed: float) -> void:
 	if not _focus_only:
 		multimesh.set_instance_custom_data(slot, fill)
 
-func _process(delta: float) -> void:
-	if _recent_direct_left > 0.0:
-		_recent_direct_left = maxf(0.0, _recent_direct_left - delta)
+func _process(_delta: float) -> void:
 	if _focus_only:
 		_draw_focused_bar()
 		return

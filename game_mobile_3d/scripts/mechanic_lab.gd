@@ -1714,6 +1714,10 @@ func _process(delta: float) -> void:
 			_tool_slam_time = -1.0
 		elif age >= 0.0:
 			_tool_slam_material.set_shader_parameter(&"progress", age / _tool_slam_duration)
+	# Age the focus after hits are presented so glyphs avoid only the bars drawn this frame.
+	var health_bars: HealthBars = $Zombies.health_bars
+	if health_bars != null:
+		health_bars.advance_focus(delta)
 	# Publish glyphs even when this frame activated a previously idle batch.
 	if _zombie_damage_numbers != null:
 		_zombie_damage_numbers.present(delta, _player_damage_numbers)
