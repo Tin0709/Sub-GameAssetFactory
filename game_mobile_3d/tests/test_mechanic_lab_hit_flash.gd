@@ -431,6 +431,14 @@ func check_focused_health_bars() -> void:
 	await process_frame
 	check(bars.multimesh.visible_instance_count == 0 and bars.positions_for_damage_layout().is_empty(),
 		"A lethal hit removes the focused bar")
+	check(group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects")),
+		"A second live target is present when closing the Lab")
+	baby.take_hit(1, Vector3.RIGHT, Vector2.ZERO, 0.0)
+	await process_frame
+	await process_frame
+	check(bars.multimesh.visible_instance_count == 1, "There is a visible focused bar at teardown")
+	bars.tree_exited.connect(func():
+		check(bars._focused_slot() == -1, "A detached batch no longer exposes a focused target"))
 	lab.free()
 
 
