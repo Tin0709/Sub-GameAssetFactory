@@ -1726,8 +1726,8 @@ func _update_death(delta: float) -> void:
 	_corpse_age += delta
 	if _corpse_age >= corpse_lifetime - 0.00001:
 		set_physics_process(false)
-		if _corpse_parked and is_instance_valid(_corpse_floor):
-			get_parent().retire_parked_corpse(self)
+		if is_instance_valid(_corpse_floor):
+			get_parent().retire_corpse(self)
 		else:
 			queue_free()
 		return

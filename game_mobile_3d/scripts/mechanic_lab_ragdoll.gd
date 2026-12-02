@@ -2866,6 +2866,14 @@ func stop_skin_interpolation() -> void:
 	_skin_interpolation.queue_free()
 	_skin_interpolation = null
 
+func stop_for_retirement() -> void:
+	stop_skin_interpolation()
+	set_physics_process(false)
+	running = false
+	# An inactive simulator stops its bones as non-colliding static bodies.
+	simulator.active = false
+	simulator.physical_bones_stop_simulation()
+
 func release(visible_world_pose: Array[Transform3D] = []) -> void:
 	stop_skin_interpolation()
 	_prepared_source_joints.clear()

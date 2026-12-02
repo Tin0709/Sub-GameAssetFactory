@@ -1039,9 +1039,11 @@ func check_corpse_expiry_budget(group: Node) -> void:
 		zombie._update_death(zombie.corpse_lifetime - zombie._corpse_age)
 		if zombie.is_queued_for_deletion():
 			queued += 1
-		elif not zombie.visible and not zombie.ragdoll.running +				and not zombie.ragdoll.simulator.is_simulating_physics() +				and zombie.ragdoll.bodies.values().all(func(body: PhysicalBone3D):
-					return PhysicsServer3D.body_get_collision_layer(body.get_rid()) == 0):
-			inactive += 1
+		else:
+			var stopped := not zombie.ragdoll.running and not zombie.ragdoll.simulator.is_simulating_physics()
+			var collision_disabled := zombie.ragdoll.bodies.values().all(func(body: PhysicalBone3D):
+				return PhysicsServer3D.body_get_collision_layer(body.get_rid()) == 0)
+			inactive += int(not zombie.visible and stopped and collision_disabled)
 	if queued != budget or inactive != count - budget:
 		failures.append("Expiry must free at most %d actors now and hide and deactivate the rest (%d queued, %d inactive)"
 			% [budget, queued, inactive])

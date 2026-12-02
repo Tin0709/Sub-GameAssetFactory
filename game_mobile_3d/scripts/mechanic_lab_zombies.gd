@@ -697,16 +697,18 @@ func strike_sabre(index: int, clip: String, serial: int) -> void:
 func cancel_pending_landings() -> void:
 	_pending_landings.clear()
 
-func retire_parked_corpse(zombie: Zombie) -> void:
+func retire_corpse(zombie: Zombie) -> void:
 	_reset_corpse_release_budget()
 	if _corpse_releases < CORPSE_RELEASES_PER_FRAME and _expired_corpses.is_empty():
 		_corpse_releases += 1
 		zombie.queue_free()
 		return
-	# The rig is already released. End the fade on time while spreading
-	# destruction of the remaining scene nodes across frames.
+	# End visibility and collision at the deadline even when node destruction
+	# has to wait for the next frame's budget.
 	zombie.hide()
 	zombie.set_process(false)
+	if zombie.ragdoll.running:
+		zombie.ragdoll.stop_for_retirement()
 	_expired_corpses.append(zombie)
 
 func _reset_corpse_release_budget() -> void:
