@@ -312,6 +312,7 @@ var _blade_wall_materials: Dictionary[Mesh, ShaderMaterial] = {}
 var _gauntlet_wall_surfaces: Dictionary[MeshInstance3D, Array] = {}
 var _blade_wall_probe: PhysicsShapeQueryParameters3D
 var _blade_display_mesh_index := -1
+var _ranged_wall_mount: MeshInstance3D
 var _spark_wall_probe: PhysicsShapeQueryParameters3D
 var _spark_origin_probe: PhysicsRayQueryParameters3D
 var _hit_sparks_enabled := true
@@ -348,6 +349,7 @@ var _tools := {}
 var _bow: Bow
 var _bow_mount: MeshInstance3D
 var _bow_display_mesh_index := -1
+var _crossbow_display_mesh_index := -1
 var _bow_profile: Dictionary
 var _next_projectile_shader := 0
 var _last_combat_preparation_frame_us := 0
@@ -801,6 +803,7 @@ func _select_weapon(index: int) -> void:
 	# The lighting rig binds Sabre's atlas to this shared mount. Other blades
 	# need their own material in both open terrain and the near-wall pass.
 	_clear_weapon_wall_mask()
+	_clear_ranged_wall_mask()
 	var own_blade_material := tool >= 0 or index in [Weapon.SWORD, Weapon.CURVED_GREATSWORD]
 	_weapon_mesh.material_override = mesh.surface_get_material(0) if own_blade_material else null
 	_weapon_mesh.visible = index != Weapon.CROSS_POLLINATOR and not bow_equipped and not gauntlets_equipped
@@ -1057,6 +1060,7 @@ func _load_crossbow(root: String) -> bool:
 	player.skeleton.add_child(socket)
 	_crossbow_mount = _mount_weapon(carry_mesh, socket, "LabCrossbow",
 		Transform3D(Basis.IDENTITY, CrossPollinator.MESH_OFFSET), -CrossPollinator.MESH_OFFSET)
+	_crossbow_display_mesh_index = player.render_presenter.meshes.find(_crossbow_mount)
 	player.configure_crossbow_mount(_crossbow_mount, carry_mesh, recoil_mesh)
 	_crossbow_profile = profile
 	_crossbow = CrossPollinator.new()
@@ -1312,6 +1316,45 @@ func _clear_weapon_wall_mask() -> void:
 		_set_weapon_wall_parameter(&"blade_blocker_cylinders", 0)
 	_set_weapon_wall_mask(false)
 
+func _sample_ranged_wall_mask() -> void:
+	var mount := _bow_mount if player.bow_equipped else _crossbow_mount
+	if mount == null or not mount.is_visible_in_tree() or not player.review_clip.is_empty():
+		_clear_ranged_wall_mask()
+		return
+	var index := _bow_display_mesh_index if player.bow_equipped else _crossbow_display_mesh_index
+	var local_bounds := mount.mesh.get_aabb()
+	var sweep := mount.global_transform * local_bounds
+	var player_position: Vector3 = player.global_position
+	var height := sweep.get_center().y
+	sweep = sweep.expand(Vector3(player_position.x, height, player_position.z))
+	var previous: Dictionary = player.render_presenter.previous
+	if not previous.is_empty():
+		var pose: Transform3D = previous.meshes[index]
+		var previous_actor: Vector3 = previous.actor
+		sweep = sweep.merge(pose * local_bounds).expand(Vector3(previous_actor.x, height, previous_actor.z))
+	# Query the volume between the held mesh and the player at both samples.
+	var reach := sweep.size.length() * 0.5 + BLADE_WALL_POSE_MARGIN
+	var cover := _closest_effect_cover(sweep.get_center(), reach, BLADE_WALL_LIMIT)
+	var material := _blade_mask_for(mount.mesh) if not cover.is_empty() else null
+	if material == null:
+		_clear_ranged_wall_mask()
+		return
+	var axes: PackedVector4Array = cover.axes
+	material.set_shader_parameter(&"blade_blocker_count", floori(axes.size() / 3.0))
+	material.set_shader_parameter(&"blade_blocker_cylinders", cover.cylinder_mask)
+	axes.resize(3 * BLADE_WALL_LIMIT)
+	material.set_shader_parameter(&"blocker_axes", axes)
+	if mount.material_override != material:
+		mount.material_override = material
+	_ranged_wall_mount = mount
+
+
+func _clear_ranged_wall_mask() -> void:
+	if _ranged_wall_mount != null:
+		_ranged_wall_mount.material_override = null
+		_ranged_wall_mount = null
+
+
 func _load_bow(root: String) -> bool:
 	if _bow != null:
 		return true
@@ -1554,6 +1597,8 @@ func _select_arena_layout(index: int) -> bool:
 			_sample_contact_shadows(_impact_light.global_position)
 		if _blade_wall_material != null or player.gauntlets_equipped:
 			_sample_weapon_wall_boxes()
+		if player.crossbow_equipped or player.bow_equipped:
+			_sample_ranged_wall_mask()
 		for ranged in [_crossbow, _bow]:
 			if ranged != null:
 				ranged.refresh_flight_cover()
@@ -1675,6 +1720,9 @@ func _process(delta: float) -> void:
 		_bow.present_charge_cue(charge_age, presenter.display_meshes[_bow_display_mesh_index], focus)
 	if _blade_blocker_count > 0:
 		_set_weapon_wall_parameter(&"actor_xz", Vector2(focus.x, focus.z))
+	if _ranged_wall_mount != null:
+		var material := _ranged_wall_mount.material_override as ShaderMaterial
+		material.set_shader_parameter(&"actor_xz", Vector2(focus.x, focus.z))
 	# Keep the last support level during a jump and leave headroom for hits at close zoom.
 	if player.is_on_floor():
 		var standing_height: float = player.global_position.y
@@ -3093,6 +3141,8 @@ func _sample_combat_fx() -> void:
 	_combat_pose_frame = Engine.get_physics_frames()
 	if _blade_wall_material != null or player.gauntlets_equipped:
 		_sample_weapon_wall_boxes()
+	if player.crossbow_equipped or player.bow_equipped:
+		_sample_ranged_wall_mask()
 	if not _pending_tool_ground_cues.is_empty():
 		_show_tool_ground_cues()
 	if _pending_melee_contact_fx.is_empty() and _slam_burst_frame < 0:
