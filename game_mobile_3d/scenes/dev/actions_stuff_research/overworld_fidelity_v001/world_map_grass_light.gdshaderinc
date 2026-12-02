@@ -6,6 +6,7 @@
 #include "res://materials/world_map_foliage_light.gdshaderinc"
 uniform float study_grass_up_weight=0.0;
 uniform float study_transmission=0.1248;
+uniform vec4 study_grass_direct_light = vec4(0.0);
 #ifdef GAF_FLOWER_DAYLIGHT_RESPONSE
 uniform vec4 petal_sun = vec4(0.0);
 uniform float petal_shadow_return = 0.0;
@@ -114,6 +115,12 @@ void light(){
 			response *= (1.0 + grazing * grass_fresnel(nv)) * (1.0 + grazing * grass_fresnel(front));
 		}
 #endif
+		// Reinforce the existing diffuse response where the Sun reaches the blades.
+		if (tinted_grass && study_grass_direct_light.w > 0.0 && LIGHT_IS_DIRECTIONAL &&
+				dot(normalize(mat3(INV_VIEW_MATRIX) * LIGHT), study_grass_direct_light.xyz) > .9999) {
+			float open_sun = smoothstep(.54, .87, shadow_attenuation) * smoothstep(.42, .80, cloud);
+			response *= exp2(study_grass_direct_light.w * open_sun);
+		}
 		if (LIGHT_IS_DIRECTIONAL) {
 			response += world_foliage_lobe(study_face, LIGHT, VIEW, front, study_tip_weight, study_transmission);
 		}

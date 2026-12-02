@@ -240,6 +240,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"near_wall_fill": ["Chiều sâu chân vách", 1.],
 	&"stone_wall_shadow_fill": ["Chiều sâu bóng trên vách đá", 1.],
 	&"turf_sun_chroma": ["Sắc nắng trên cỏ và mặt cỏ", 1.],
+	&"grass_direct_light": ["Nắng trên lá cỏ", 1.],
 	&"grass_step_coverage": ["Cỏ sát bậc địa hình", 1.],
 	&"flower_shadow_return": ["Ánh sáng bù cho hoa trong bóng", 1.],
 	&"flower_open_return": ["Ánh sáng dịu trên cánh hoa", 1.],
@@ -398,7 +399,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 246
+const LIGHTING_MIX_VERSION := 247
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -3165,6 +3166,17 @@ func grass_shadow_wind_scale() -> float:
 	return 1. - _biome_profile.day_grass_shadow_wind_reduction * _day_grass_shadow_weight() \
 		* _lighting_scale(&"day_grass_shadow_wind")
 
+func grass_direct_light_state() -> Vector4:
+	if _biome_profile == null or atmosphere_review != "combined" or _balanced_preview or not level.look.direct_clouds_active():
+		return Vector4.ZERO
+	var gain := DayNight.sample_curve(_biome_profile.grass_direct_light_by_hour, hour / 24., 0.)
+	gain = clampf(gain * _lighting_scale(&"grass_direct_light"), 0., .30) if is_finite(gain) else 0.
+	var sun: DirectionalLight3D = level.get_node("Sun")
+	if gain <= 0. or sun.light_energy <= 0. or not sun.is_visible_in_tree():
+		return Vector4.ZERO
+	var direction := sun.global_basis.z.normalized()
+	return Vector4(direction.x, direction.y, direction.z, gain)
+
 func grass_sunlight_stability() -> float:
 	if _biome_profile == null or atmosphere_review != "combined" or _balanced_preview or not level.look.direct_clouds_active():
 		return 0.
@@ -3841,7 +3853,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 		if version < 243 and effect == &"day_shadow_shape":
 			missing_value = 0.
 		if (version < 244 and effect == &"surface_sun") or (version < 245 and effect == &"surface_sky") \
-				or (version < 246 and effect == &"daylight_vignette_softness"):
+				or (version < 246 and effect == &"daylight_vignette_softness") \
+				or (version < 247 and effect == &"grass_direct_light"):
 			missing_value = 0.
 		var value: Variant = config.get_value("strengths", String(effect), missing_value)
 		var maximum: float = LIGHTING_MIX_CONTROLS[effect][1]
@@ -4041,6 +4054,9 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		if effect == &"day_grass_shadow_wind":
 			slider.editable = slider.editable and plants != null and plants.grass_light.active \
 				and _biome_profile != null and _biome_profile.day_grass_shadow_wind_reduction > 0.
+		if effect == &"grass_direct_light":
+			slider.editable = slider.editable and plants != null and plants.grass_light.active \
+				and _biome_profile != null and _biome_profile.grass_direct_light_by_hour != null
 		if effect == &"day_grass_sunlight_stability":
 			slider.editable = slider.editable and plants != null and plants.grass_light.active \
 				and _biome_profile != null and _biome_profile.day_grass_sunlight_stability > 0.
@@ -4353,7 +4369,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		if sky != null:
 			sky.refresh()
 		return
-	if changed_effect in [&"flower_open_return", &"flower_shadow_return", &"grass_step_coverage", &"day_grass_shadow_compactness", &"day_grass_shadow_footprint", &"day_grass_shadow_wind", &"day_grass_sunlight_stability"]:
+	if changed_effect in [&"flower_open_return", &"flower_shadow_return", &"grass_step_coverage", &"day_grass_shadow_compactness", &"day_grass_shadow_footprint", &"day_grass_shadow_wind", &"day_grass_sunlight_stability", &"grass_direct_light"]:
 		if plants != null:
 			plants.grass_light.sync()
 		return

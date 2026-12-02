@@ -26,6 +26,7 @@ var _shadow_tip_taper := -1.
 var _shadow_footprint_scale := -1.
 var _shadow_wind_scale := -1.
 var _sunlight_stability := -1.
+var _direct_light := Vector4.INF
 var _step_coverage := -1.
 var _flower_materials: Array[ShaderMaterial] = []
 var _petal_sun := Vector4.INF
@@ -77,6 +78,7 @@ func restore()->void:
 	_shadow_footprint_scale = -1.
 	_shadow_wind_scale = -1.
 	_sunlight_stability = -1.
+	_direct_light = Vector4.INF
 	_step_coverage = -1.
 	_flower_materials.clear()
 	_petal_sun = Vector4.INF
@@ -286,6 +288,11 @@ func sync()->void:
 		_sunlight_stability = sunlight_stability
 		for row: Dictionary in _records:
 			row.material.set_shader_parameter("study_grass_sunlight_stability", sunlight_stability)
+	var direct_light: Vector4 = world.showcase.grass_direct_light_state()
+	if direct_light != _direct_light:
+		_direct_light = direct_light
+		for row: Dictionary in _records:
+			row.material.set_shader_parameter("study_grass_direct_light", direct_light)
 
 func _sync_ground_sky()->void:
 	var terrain=world.terrain_light

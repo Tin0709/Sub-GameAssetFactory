@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=51 format=3]
+[gd_resource type="Resource" load_steps=52 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -19,6 +19,10 @@ height_above_map_base_m = Vector2(1.5, 14)
 max_gain = 7.0
 morning_hours = Vector4(0, 0, 0, 0)
 evening_hours = Vector4(19, 19.5, 20, 21)
+
+[sub_resource type="Curve" id="GrassDirectLight"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.15), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.5625, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.10), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 8
 
 [sub_resource type="Curve" id="PathLampPhase"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.145833333, 1), 0.0, 0.0, 0, 0, Vector2(0.208333333, 0), 0.0, 0.0, 0, 0, Vector2(0.783333333, 0), 0.0, 0.0, 0, 0, Vector2(0.8125, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
@@ -220,6 +224,7 @@ source_path_edge_filter = 1.0
 stone_texture_stability_by_hour = SubResource("StoneTextureStability")
 day_grass_shadow_footprint_reduction = 0.65
 grass_shadow_tip_taper_by_hour = SubResource("GrassShadowTipTaper")
+grass_direct_light_by_hour = SubResource("GrassDirectLight")
 day_grass_shadow_wind_reduction = 0.5
 day_grass_sunlight_stability = 0.5
 daylight_canopy_cue_opacity = 0.75

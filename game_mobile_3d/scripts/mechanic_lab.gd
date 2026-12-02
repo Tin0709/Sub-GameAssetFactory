@@ -661,7 +661,7 @@ func _ready() -> void:
 		# Compile the current body cover shader at scene entry. The pipeline
 		# sample still draws after the initial camera and player pose settle.
 		_body_wall_mask.prepare_shader_rids(_player_flash_meshes, showcase.mist)
-		RenderingServer.frame_post_draw.connect(_prepare_landing_dust_pipeline_samples, CONNECT_ONE_SHOT)
+		RenderingServer.frame_post_draw.connect(_queue_landing_dust_after_body_cover, CONNECT_ONE_SHOT)
 	print("MECHANIC_LAB_READY floor=100x100 player_ready=%s source_tiles=%s" % [player_ready, tiles != null])
 	if not _preset_trial.is_empty():
 		_run_preset_trial.call_deferred()
@@ -2615,6 +2615,11 @@ func _queue_melee_pipeline_samples() -> void:
 	_pending_melee_pipeline_samples.append(Bow.make_charge_pipeline_sample)
 	_pending_melee_pipeline_samples.append(CrossPollinator.ImpactSparks.make_pipeline_sample)
 	_pending_melee_pipeline_samples.append(CrossPollinator.make_trail_pipeline_sample)
+
+func _queue_landing_dust_after_body_cover() -> void:
+	# Give the initial body-cover draw its own interval before preparing dust.
+	RenderingServer.frame_post_draw.connect(_prepare_landing_dust_pipeline_samples, CONNECT_ONE_SHOT)
+
 
 func _prepare_landing_dust_pipeline_samples() -> void:
 	if _movement_dust == null:
