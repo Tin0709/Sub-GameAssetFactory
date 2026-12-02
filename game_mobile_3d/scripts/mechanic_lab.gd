@@ -2569,8 +2569,16 @@ func _make_contact_batch_pipeline_sample(source: MultiMeshInstance3D, sample_nam
 	return sample
 
 func _queue_tool_ground_cue(cue: Dictionary, serial: int, sample_time: float) -> void:
-	_pending_tool_ground_cues.append({"cue": cue, "serial": serial, "sample_time": sample_time,
-		"landing": player.combo.phase == &"air_attack"})
+	var landing: bool = player.combo.phase == &"air_attack"
+	# The source notifies retain their timing and spacing. These delays align the
+	# ground layers with the equipped tool reaching the floor in the Lab pose.
+	var visual_delay := 0.0
+	if _equipped_weapon == Weapon.PICKAXE:
+		visual_delay = 0.0375 if landing else 0.0292
+	elif _equipped_weapon == Weapon.CLEAVER and landing:
+		visual_delay = 0.0292
+	_pending_tool_ground_cues.append({"cue": cue, "serial": serial, "sample_time": sample_time + visual_delay,
+		"landing": landing})
 
 func _tool_ground_contact(offset: Vector2, forward: Vector3, origin: Vector3, support: Dictionary) -> Dictionary:
 	var receiver = support.get("receiver")
