@@ -22,6 +22,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 4.) var noon_sun_energy := 1.5
 ## Additional surface sunlight by normalized hour. Zero uses the authored key.
 @export var surface_sun_gain_by_hour: Curve
+## Reduction in baked surface sky, by normalized hour. The light in the air is independent.
+@export var surface_sky_reduction_by_hour: Curve
+@export_range(0., 1., .01) var surface_sky_overcast_weight := 1.
 @export var noon_ambient_color := Color(.56, .72, .84)
 @export_range(0., 2.) var noon_ambient_energy := .32
 @export_range(0., 4., .05) var shadow_blur := 1.25
@@ -418,6 +421,13 @@ func afternoon_direction_hour(hour: float, strength: float) -> float:
 	var influence := 1.0 - position * position
 	return hour - offset * window.w * clampf(strength, 0.0, 1.0) * influence * influence
 
+
+func surface_sky_scale(hour: float, cloud: float, strength: float) -> float:
+	if surface_sky_reduction_by_hour == null or strength <= 0.:
+		return 1.
+	var reduction := DayNight.sample_curve(surface_sky_reduction_by_hour, fposmod(hour, 24.) / 24., 0.)
+	var weather_scale := lerpf(1., surface_sky_overcast_weight, clampf(cloud, 0., 1.))
+	return 1. - clampf(reduction * strength * weather_scale, 0., 1.)
 
 func surface_sun_scale(hour: float, strength: float = 1.) -> float:
 	if surface_sun_gain_by_hour == null or strength <= 0.:

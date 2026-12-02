@@ -499,6 +499,9 @@ func refresh_finish_settings() -> void:
 	_refresh_settings()
 	_update_finish()
 
+func surface_sky_scale(hour: float, strength: float) -> float:
+	return _profile.surface_sky_scale(hour, weather_weight, strength) if _profile != null else 1.
+
 func set_profile(profile: Profile) -> void:
 	if profile == null or profile.use_forest_reference:
 		return

@@ -152,6 +152,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"day_cycle_pacing": ["Độ dài chu kỳ ngày / đêm", 1.],
 	&"sun": ["Direct sunlight", 2.],
 	&"surface_sun": ["Nắng trên bề mặt", 1.],
+	&"surface_sky": ["Tương phản ánh trời trên nền", 1.],
 	&"overcast_phase_color": ["Giữ sắc nắng theo giờ khi nhiều mây", 1.],
 	&"overcast_shadow": ["Dịu bóng trưa nhiều mây", 1.],
 	&"overcast_shadow_softness": ["Mép bóng sáng chiều nhiều mây", 1.],
@@ -396,7 +397,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 244
+const LIGHTING_MIX_VERSION := 245
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -3044,6 +3045,14 @@ func twilight_ground_ambient_scale() -> float:
 		weight = minf(1.0, weight + .38 * shoulder * shoulder * _lighting_scale(&"twilight_ground_transition"))
 	return lerpf(1.0, .55, weight * _lighting_scale(&"twilight_ground_ambient"))
 
+func surface_sky_scale() -> float:
+	var strength := _lighting_scale(&"surface_sky")
+	if level != null and level.biome_controller != null:
+		return level.biome_controller.surface_sky_scale(hour, strength)
+	if _biome_profile == null or not forest_spatial_sky_context():
+		return 1.
+	return _biome_profile.surface_sky_scale(hour, _weather.weight, strength)
+
 func grass_root_tone_mix() -> float:
 	return _lighting_scale(&"grass_root_tone") * _night_grass_weight()
 
@@ -3824,7 +3833,7 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 243 and effect == &"day_shadow_shape":
 			missing_value = 0.
-		if version < 244 and effect == &"surface_sun":
+		if (version < 244 and effect == &"surface_sun") or (version < 245 and effect == &"surface_sky"):
 			missing_value = 0.
 		var value: Variant = config.get_value("strengths", String(effect), missing_value)
 		var maximum: float = LIGHTING_MIX_CONTROLS[effect][1]
@@ -3966,6 +3975,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and key_response.sunrise_elevation_available() and direction_response.available()
 		if effect == &"surface_sun":
 			slider.editable = slider.editable and _biome_profile != null and _biome_profile.surface_sun_gain_by_hour != null
+		if effect == &"surface_sky":
+			slider.editable = slider.editable and _biome_profile != null and _biome_profile.surface_sky_reduction_by_hour != null
 		if effect == &"dusk_key_fade":
 			slider.editable = slider.editable and _dusk_key_fade_available()
 		if effect == &"moon_shadow_handoff":
@@ -4257,7 +4268,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		return
 	if changed_effect == &"twilight_ground_transition" and (hour <= 19.0 or hour >= 19.5 or twilight_finish_weight() <= 0.0):
 		return
-	if changed_effect in [&"twilight_ground_ambient", &"twilight_ground_transition", &"turf_ambient_color", &"dawn_turf_ambient"]:
+	if changed_effect in [&"surface_sky", &"twilight_ground_ambient", &"twilight_ground_transition", &"turf_ambient_color", &"dawn_turf_ambient"]:
 		level.terrain_light.bind()
 		if plants != null:
 			plants.grass_light.sync()

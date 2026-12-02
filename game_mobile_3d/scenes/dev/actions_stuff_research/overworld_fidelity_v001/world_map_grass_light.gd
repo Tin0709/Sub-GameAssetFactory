@@ -301,6 +301,7 @@ func _sync_ground_sky()->void:
 		if _ground_sky!=null:
 			var env:Environment=world.get_node("WorldEnvironment").environment
 			var rgb:Vector3=terrain.ambient_tint(env)*terrain.ambient_scale(env)
+			rgb *= world.showcase.surface_sky_scale()
 			state=Vector4(rgb.x,rgb.y,rgb.z,blend)
 	var shade_color: Vector3 = world.showcase.grass_shade_color_mix() if state.w > 0. else Vector3.ZERO
 	var turf_color: Vector3 = world.showcase.turf_ambient_color() if state.w > 0. else Vector3.ONE

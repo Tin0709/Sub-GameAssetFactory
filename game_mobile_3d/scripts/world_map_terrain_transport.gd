@@ -441,6 +441,7 @@ func bind(force:bool=false)->void:
 		key = Vector3(color.r, color.g, color.b) * (sun.light_energy * weight)
 	var env:Environment=level.get_node("WorldEnvironment").environment
 	var scale := ambient_scale(env) * float(level.showcase.twilight_ground_ambient_scale())
+	scale *= level.showcase.surface_sky_scale()
 	var tint:=ambient_tint(env)
 	var turf_color: Vector3 = level.showcase.turf_ambient_color()
 	var stone_softness: float = level.showcase.night_stone_blue_softness()
