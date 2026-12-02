@@ -1625,6 +1625,13 @@ func _update_time_label() -> void:
 
 func _process(delta: float) -> void:
 	_present_player_damage()
+	var ground_serial := -1
+	var bow_aiming := false
+	if not player.is_dead and not player.combat_requested and player.review_clip.is_empty():
+		if player.is_on_floor() and player.combo.ground_windup_active():
+			ground_serial = player.combo.serial
+		bow_aiming = player.bow_equipped and player._bow_drawing and not player._bow_release_pending
+	$Zombies.present_target_outline(ground_serial, bow_aiming)
 	if _combat_audio != null:
 		_combat_audio.flush_zombie_steps()
 		_combat_audio.flush_zombie_idle()

@@ -1,4 +1,6 @@
 extends Node3D
+
+const TARGET_OUTLINE_SHADER := preload("res://materials/mechanic_lab_target_outline.gdshader")
 ## Spawn and hit routing for private MD2 zombies in MechanicLab.
 
 signal sabre_contact(point: Vector3, direction: Vector3, clip: String, index: int, serial: int, lethal: bool)
@@ -180,6 +182,8 @@ var _pending_landings: Array[Dictionary] = []
 var _aim_serial := -1
 var _aim_target: Zombie
 var _bow_aim_target: Zombie
+var _target_outline: MeshInstance3D
+var _target_outline_material: ShaderMaterial
 var _attacker: CharacterBody3D
 var _attacker_visual: Node3D
 var _living_count := 0
@@ -495,6 +499,55 @@ func aim_sabre(index: int, serial: int, movement: Vector3) -> Vector3:
 	var direction := _aim_target.global_position - _attacker.global_position
 	direction.y = 0.0
 	return direction
+
+func present_target_outline(ground_serial: int, bow_aiming: bool) -> void:
+	var target: Zombie
+	if bow_aiming:
+		target = _bow_aim_target
+	elif ground_serial >= 0 and ground_serial == _aim_serial:
+		target = _aim_target
+	var mesh: MeshInstance3D
+	if is_instance_valid(target) and target.health > 0 and not target.is_queued_for_deletion():
+		mesh = target._mesh
+	if mesh == null or mesh.mesh == null:
+		_clear_target_outline()
+		return
+	if is_instance_valid(_target_outline) and _target_outline.get_parent() == mesh:
+		return
+	var skeleton := mesh.get_node_or_null(mesh.skeleton) as Skeleton3D
+	if skeleton == null:
+		_clear_target_outline()
+		return
+	if not is_instance_valid(_target_outline):
+		_target_outline = MeshInstance3D.new()
+		_target_outline.name = "AimTargetOutline"
+		_target_outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_target_outline.extra_cull_margin = 0.15
+		_target_outline.material_override = _get_target_outline_material()
+		mesh.add_child(_target_outline)
+	else:
+		_target_outline.reparent(mesh, false)
+	# Share the live mesh and skeleton, including the pose inherited by this child.
+	_target_outline.transform = Transform3D.IDENTITY
+	_target_outline.layers = mesh.layers
+	_target_outline.skin = mesh.skin
+	_target_outline.skeleton = _target_outline.get_path_to(skeleton)
+	_target_outline.mesh = mesh.mesh
+	_target_outline.show()
+
+func _clear_target_outline() -> void:
+	if not is_instance_valid(_target_outline) or not _target_outline.visible:
+		return
+	_target_outline.hide()
+	_target_outline.mesh = null
+	_target_outline.skeleton = NodePath()
+	_target_outline.reparent(get_node("../CombatEffects"), false)
+
+func _get_target_outline_material() -> ShaderMaterial:
+	if _target_outline_material == null:
+		_target_outline_material = ShaderMaterial.new()
+		_target_outline_material.shader = TARGET_OUTLINE_SHADER
+	return _target_outline_material
 
 func _find_attack_target(reach: float, movement: Vector3, ranged := false, preferred: Zombie = null,
 		clear_launch := Callable(), minimum_reach := 0.0) -> Zombie:
@@ -874,6 +927,8 @@ func _prepare_living_skin_pipelines(mesh: MeshInstance3D, skin: ShaderMaterial) 
 	var occluded_position := floor.to_global(floor_point)
 	# Use the original skin and shadow mode to prepare the first living draw.
 	_add_skin_pipeline_sample(mesh, skin, occluded_position, mesh.cast_shadow)
+	_add_skin_pipeline_sample(mesh, _get_target_outline_material(), occluded_position,
+		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	if skin.has_meta(Zombie.LAB_FLASH_SKIN_META):
 		_add_skin_pipeline_sample(mesh, skin.get_meta(Zombie.LAB_FLASH_SKIN_META), occluded_position,
 			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
