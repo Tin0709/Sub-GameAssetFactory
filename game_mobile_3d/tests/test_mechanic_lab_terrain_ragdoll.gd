@@ -164,6 +164,81 @@ func check_sloped_arena_landing(baby: bool) -> void:
 	await ticks(2)
 
 
+func check_sloped_edge_landing(baby: bool) -> void:
+	var lab := preload("res://scenes/dev/MechanicLab.tscn").instantiate() as Node3D
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	await ticks(14)
+	lab.player.set_physics_process(false)
+	lab.player.global_position = Vector3(17.0, 0.0, -10.0)
+	var stage := lab.get_node("Ground") as StaticBody3D
+	var slope := Basis(Vector3.RIGHT, deg_to_rad(12.0 if baby else 23.0))
+	stage.global_transform = Transform3D(slope, -slope.y * 0.5)
+	var group := lab.get_node("Zombies")
+	group.set_actions_stuff_animation(true)
+	var seed := 14 if baby else 8
+	group._spawn_serial = seed
+	await ticks(4)
+	var spawned: bool = group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, baby)
+	check(spawned, "The slope-edge fixture spawns a source zombie")
+	if not spawned:
+		lab.free()
+		return
+	var zombie := group.get_child(0) as Zombie
+	zombie.set_physics_process(false)
+	var edge_distance := 3.0 if baby else 4.1
+	zombie.global_position = slope * Vector3(50.0 - edge_distance, 0.015, -3.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 200310 + seed
+	zombie.rotation.y = rng.randf_range(-PI, PI)
+	zombie.reset_physics_interpolation()
+	zombie.health = 8
+	zombie.animation.play(zombie._living_clip(Zombie.ATTACK), 0.0)
+	zombie.animation.advance(0.0)
+	zombie.animation.seek(zombie.animation.current_animation_length * rng.randf_range(0.29, 0.75), true)
+	zombie.animation.pause()
+	await ticks(2)
+	var rig := zombie.ragdoll
+	rig.sample(1.0 / 60.0)
+	rig.sample(1.0 / 60.0)
+	var direction := (slope * Vector3(1.0, 0.0, 0.32)).slide(Vector3.UP).normalized()
+	zombie.take_hit(100, direction, Vector2.ZERO, 0.0, 800.0, Zombie.DeathStrike.SABRE_FINISHER)
+	zombie.set_physics_process(true)
+	var inverse := stage.global_transform.affine_inverse()
+	var half := Vector3(50.0, 0.5, 50.0)
+	var peak_depth := 0.0
+	var peak_gap := 0.0
+	var cleared_lip := false
+	var release := [0.0]
+	zombie.tree_exiting.connect(func(): release[0] = zombie._corpse_age, CONNECT_ONE_SHOT)
+	for frame in 90:
+		await physics_frame
+		if not is_instance_valid(zombie):
+			break
+		if not rig.running:
+			continue
+		peak_gap = maxf(peak_gap, rig.max_anchor_error())
+		var over_floor := false
+		for part in rig._physical_parts:
+			var pose: Transform3D = inverse * part.body.global_transform
+			var bounds: AABB = pose * AABB(-part.half_size, part.half_size * 2.0)
+			if bounds.position.x >= half.x:
+				continue
+			over_floor = true
+			if bounds.end.x > half.x and pose.origin.y >= half.y:
+				var lowest: float = rig._floor_edge_minimum_y(pose, part.half_size, bounds, half)
+				peak_depth = maxf(peak_depth, half.y - lowest)
+		cleared_lip = cleared_lip or not over_floor
+	check(peak_depth > 0.0 and peak_depth < (0.085 if baby else 0.12),
+		"The sloped lip limits penetration of a partly supported ragdoll (baby: %s)" % baby)
+	check(peak_gap < (0.075 if baby else 0.10), "The sloped lip keeps the source joints close (baby: %s)" % baby)
+	check(cleared_lip and is_equal_approx(float(release[0]), 1.2), "The ragdoll clears the lip and expires at 1.2 s")
+	print("LAB_SLOPE_EDGE baby=", baby, " depth_m=", peak_depth, " gap_m=", peak_gap, " release=", release[0])
+	lab.free()
+	await ticks(3)
+
+
 func check_wall_handoff(repositioned: bool = false, overlaps_floor: bool = false) -> void:
 	var lab = reference_lab()
 	root.add_child(lab)
@@ -1184,6 +1259,12 @@ func check_ranged_attack_handoff() -> void:
 
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--sloped-edge"):
+		await check_sloped_edge_landing(false)
+		await check_sloped_edge_landing(true)
+		print("LAB_SLOPE_EDGE failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--arena-stone-cap"):
 		await check_sabre_stone_cap_release()
 		quit(0 if failures.is_empty() else 1)
@@ -1228,6 +1309,8 @@ func run() -> void:
 	await run_case(false)
 	await check_sloped_arena_landing(false)
 	await check_sloped_arena_landing(true)
+	await check_sloped_edge_landing(false)
+	await check_sloped_edge_landing(true)
 	await check_wall_handoff()
 	await check_wall_handoff(true)
 	await check_wall_handoff(false, true)

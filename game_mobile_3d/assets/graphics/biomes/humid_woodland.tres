@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=24 format=3]
+[gd_resource type="Resource" load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -90,6 +90,10 @@ point_count = 9
 _data = [Vector2(0, 0.54), 0.0, 0.0, 0, 0, Vector2(0.14583333, 0.54), 0.0, 0.0, 0, 0, Vector2(0.21875, 0), 0.0, 0.0, 0, 0, Vector2(0.8125, 0), 0.0, 0.0, 0, 0, Vector2(0.91666667, 0.54), 0.0, 0.0, 0, 0, Vector2(1, 0.54), 0.0, 0.0, 0, 0]
 point_count = 6
 
+[sub_resource type="Curve" id="BalancedNightGlowHours"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.14583333, 1), 0.0, 0.0, 0, 0, Vector2(0.21875, 0), 0.0, 0.0, 0, 0, Vector2(0.8125, 0), 0.0, 0.0, 0, 0, Vector2(0.91666667, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 6
+
 [sub_resource type="Curve" id="WoodlandMistDepthSampling"]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 1), 0.0, 0.0, 0, 0, Vector2(0.375, 1), 0.0, 0.0, 0, 0, Vector2(0.479166667, 0), 0.0, 0.0, 0, 0, Vector2(0.541666667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(0.8125, 1), 0.0, 0.0, 0, 0, Vector2(0.875, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 10
@@ -140,6 +144,7 @@ exposure = 0.96
 saturation = 0.95
 contrast = 1.06
 glow_bloom = 0.028
+balanced_night_glow_by_hour = SubResource("BalancedNightGlowHours")
 display_edge_strength = 0.6
 adaptive_bloom = true
 adaptive_bloom_by_hour = SubResource("AdaptiveBloomPhase")

@@ -78,6 +78,8 @@ var _finish_effect: LocalExposure
 var _finish_camera: Camera3D
 var _finish_compositor: Compositor
 var _previous_compositor: Compositor
+var _native_glow_environment_id := 0
+var _native_glow_limits := Vector2.ZERO
 var _local_diffuse_source := Vector4.ZERO
 var _additional_diffuse_source := Vector4.ZERO
 var _local_diffuse_bounds := Vector4.ZERO
@@ -207,7 +209,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 					&"display_edge_strength", _display_edge_drag_before)))
 		parent.add_child(_display_edge_slider)
 
-	if _choices.any(func(profile: Profile) -> bool: return profile.adaptive_bloom_shadow_support_by_hour != null):
+	if _choices.any(func(profile: Profile) -> bool:
+			return profile.adaptive_bloom_shadow_support_by_hour != null or profile.balanced_night_glow_by_hour != null):
 		_night_bloom_slider = HSlider.new()
 		_night_bloom_slider.name = "PortableNightBloom"
 		_night_bloom_slider.max_value = 1.
@@ -761,6 +764,28 @@ func _update_finish() -> void:
 		env.glow_enabled = _profile.glow_intensity > 0. and native_weight > 0.
 		env.glow_intensity = _profile.glow_intensity * native_weight
 		env.glow_bloom = _profile.glow_bloom * native_weight
+		_update_native_glow_limits(env)
+
+func _update_native_glow_limits(env: Environment) -> void:
+	var env_id := env.get_instance_id()
+	if env_id != _native_glow_environment_id:
+		_native_glow_environment_id = env_id
+		_native_glow_limits = Vector2(env.glow_hdr_scale, env.glow_hdr_luminance_cap)
+	var mix := 0.
+	var track := _profile.balanced_night_glow_by_hour
+	if track != null and quality == Quality.BALANCED and _world.view_mode == "gameplay" \
+			and RenderingServer.get_current_rendering_method() == "mobile":
+		mix = clampf(track.sample(_world.showcase.hour / 24.), 0., 1.) \
+			* _world.showcase._lighting_scale(&"night_soft_bloom")
+	var threshold := lerpf(_profile.glow_hdr_threshold, _profile.balanced_night_glow_threshold, mix)
+	var knee := lerpf(_native_glow_limits.x, _profile.balanced_night_glow_knee, mix)
+	var cap := lerpf(_native_glow_limits.y, _profile.balanced_night_glow_cap, mix)
+	if not is_equal_approx(env.glow_hdr_threshold, threshold):
+		env.glow_hdr_threshold = threshold
+	if not is_equal_approx(env.glow_hdr_scale, knee):
+		env.glow_hdr_scale = knee
+	if not is_equal_approx(env.glow_hdr_luminance_cap, cap):
+		env.glow_hdr_luminance_cap = cap
 
 func _ensure_compositor(camera: Camera3D) -> void:
 	if _finish_compositor != null:

@@ -308,6 +308,13 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1.) var glow_bloom := .035
 @export_range(0., 4.) var glow_hdr_threshold := .9
 
+@export_subgroup("Balanced night glow")
+## Native Mobile glow blend weight over normalized hours. Leave empty to use the base glow.
+@export var balanced_night_glow_by_hour: Curve
+@export_range(0., 4., .005) var balanced_night_glow_threshold := .075
+@export_range(.005, 4., .005) var balanced_night_glow_knee := .17
+@export_range(.01, 16., .01) var balanced_night_glow_cap := .16
+
 @export_subgroup("Adaptive bloom")
 @export var adaptive_bloom := false
 ## Blend weight by normalized biome hour; a missing curve uses full weight.
