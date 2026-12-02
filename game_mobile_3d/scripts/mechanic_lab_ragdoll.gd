@@ -44,6 +44,7 @@ const WALL_NECK_BRACE_MIN_GAP := 2.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_LANDING_BLEND_END := 0.5
 const WALL_SHOULDER_SLIDE_WINDOW := 5.0 / 60.0
 const CORNER_SHOULDER_BIAS := 0.025
+const INVERTED_CONE_BIAS := 0.04
 const CORNER_SHOULDER_OPEN_COS := 0.5
 const CORNER_SHOULDER_NORMAL_DOT := 0.35
 const SABRE_HANDOFF_SHOULDER_SWING_COS := cos(deg_to_rad(20.0))
@@ -58,7 +59,6 @@ const FIRST_FLOOR_CHEST_MAX_SHIFT := 0.03
 const EARLY_ARM_SLIDE_RESIDUAL := 0.125
 const EARLY_ARM_SLIDE_EXTRA := 0.02
 const BABY_FLOOR_ANCHOR_GAP := 0.08
-const BABY_INVERTED_HIP_CONE_BIAS := 0.04
 const BABY_SUPPORTED_LEG_SLIDE_GAP := 2.0 * EARLY_ROLL_ANCHOR_LIMIT
 const BABY_LARGE_LEG_SLIDE_GAP := 3.0 * EARLY_ROLL_ANCHOR_LIMIT
 const BABY_FLOOR_ANCHOR_CLEARANCE := 0.02
@@ -226,6 +226,8 @@ func _correct_physical_pose() -> void:
 		if soften_shoulders:
 			for name: String in ["Arm.L", "Arm.R"]:
 				_set_source_joint_bias(source_joint_rids[name], CORNER_SHOULDER_BIAS)
+		else:
+			_stabilize_early_shoulder_cones(frame)
 		return
 	if not use_tuned_wall_sweep:
 		var first_solve := frame <= _launch_frame + 1
@@ -298,6 +300,50 @@ func _should_soften_corner_shoulders(frame: int) -> bool:
 		return false
 	_corner_shoulder_bias_started = true
 	return true
+
+func _stabilize_early_shoulder_cones(frame: int) -> void:
+	if not reconcile_attack_shoulders or not _limit_first_contact_stretch or sweep_baby_attack_handoff \
+			or use_tuned_wall_sweep or only_lab_floor \
+			or frame - _launch_frame > roundi(WALL_SHOULDER_SLIDE_WINDOW * Engine.physics_ticks_per_second):
+		return
+	var chest: PhysicalBone3D = bodies.Chest
+	var torso := PhysicsServer3D.body_get_direct_state(chest.get_rid())
+	if torso == null:
+		return
+	for name in ["Arm.R", "Arm.L"]:
+		var arm: PhysicalBone3D = bodies[name]
+		var state := PhysicsServer3D.body_get_direct_state(arm.get_rid())
+		if state == null:
+			continue
+		var joint: Dictionary = source_joints[name]
+		var child_axis: Vector3 = (state.transform * joint.child_frame).basis.x
+		var parent_axis: Vector3 = (torso.transform * joint.parent_frame).basis.x
+		var alignment := parent_axis.dot(child_axis)
+		if alignment >= CONE_SUPPORT_OVERSHOOT_COS:
+			continue
+		# The opposite arm can load this shoulder through the chest before
+		# this arm has a contact of its own.
+		var other: PhysicalBone3D = bodies["Arm.L" if name == "Arm.R" else "Arm.R"]
+		if _shoulder_touches_wall(other):
+			var bias := INVERTED_CONE_BIAS if alignment <= 0.0 else CONE_OVERSHOOT_BIAS
+			_set_source_joint_bias(source_joint_rids[name], bias)
+
+
+func _shoulder_touches_wall(arm: PhysicalBone3D) -> bool:
+	var state := PhysicsServer3D.body_get_direct_state(arm.get_rid())
+	if state == null:
+		return false
+	if _has_fixed_wall_contact(state):
+		return true
+	# The box can already intersect a face before the solver reports a contact.
+	var points := _terrain_contacts_at(arm, state.get_space_state(), state.transform)
+	for i in range(0, points.size(), 2):
+		var offset := points[i + 1] - points[i]
+		var depth := offset.length()
+		if depth > PROJECTION_COLLISION_MARGIN and absf(offset.y) < MAX_WALL_NORMAL_Y * depth:
+			return true
+	return false
+
 
 func _save_wall_sweep_positions() -> void:
 	for name: String in _tuned_wall_poses:
@@ -2039,7 +2085,7 @@ func _stabilize_baby_contact_leg_cones() -> void:
 			# Past perpendicular, Godot flips the swing axis. Keep a smaller
 			# angular correction here so the next solve cannot fling the hip
 			# as hard before the per-body speed limit runs.
-			_set_source_joint_bias(joint.joint, BABY_INVERTED_HIP_CONE_BIAS)
+			_set_source_joint_bias(joint.joint, INVERTED_CONE_BIAS)
 			continue
 		var predicted := alignment >= CONE_SUPPORT_OVERSHOOT_COS
 		var separating := false

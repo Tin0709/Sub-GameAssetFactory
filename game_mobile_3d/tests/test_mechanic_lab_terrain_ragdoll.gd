@@ -1264,6 +1264,25 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			strike = Vector3(-0.887660980224609, 0.0, -0.460497617721558)
 			allowed_gap = 0.15
 			allowed_rig_gap = 0.15
+		&"opposite_wall_swing":
+			# One shoulder reaches the side wall while the other turns almost perpendicular.
+			spawn_baby = false
+			serial = 2118
+			origin = Vector3(-3.07856869697571, 0.02, -3.18011713027954)
+			yaw = -1.89311349391937
+			phase = 0.222296074032784
+			strike = Vector3(-0.646150648593903, 0.0, -0.763209879398346)
+			allowed_gap = 0.14
+			allowed_rig_gap = 0.14
+		&"opposite_wall_inverted":
+			spawn_baby = false
+			serial = 2430
+			origin = Vector3(-2.9944372177124, 0.02, -3.93030118942261)
+			yaw = -1.93356835842133
+			phase = 0.317102432250977
+			strike = Vector3(-0.490953892469406, 0.0, -0.871185541152954)
+			allowed_gap = 0.14
+			allowed_rig_gap = 0.14
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1481,6 +1500,11 @@ func run() -> void:
 		await check_sabre_corner_anchor(&"Arm.R", &"pinched_shoulder")
 		quit(0 if failures.is_empty() else 1)
 		return
+	if OS.get_cmdline_user_args().has("--adult-sabre-wall-swing"):
+		await check_sabre_corner_anchor(&"Arm.R", &"opposite_wall_swing")
+		await check_sabre_corner_anchor(&"Arm.L", &"opposite_wall_inverted")
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-corner-leg"):
 		await check_sabre_corner_anchor(&"Leg.R")
 		quit(0 if failures.is_empty() else 1)
@@ -1670,6 +1694,8 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.R", &"rear_wall_shoulder")
 	await check_sabre_corner_anchor(&"Arm.R", &"side_wall_shoulder")
 	await check_sabre_corner_anchor(&"Arm.R", &"pinched_shoulder")
+	await check_sabre_corner_anchor(&"Arm.R", &"opposite_wall_swing")
+	await check_sabre_corner_anchor(&"Arm.L", &"opposite_wall_inverted")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
