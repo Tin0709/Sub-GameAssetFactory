@@ -134,6 +134,8 @@ Trong Forest, **Ánh sáng → Bóng và tương phản → Dịu sắc xanh tro
 
 **Nhân vật → Ánh sáng trên nhân vật → Dịu dáng xanh khi nhìn gần** mặc định 100% trong Forest. So 0% và 100% khi đi sau thân cây ở lối rừng lúc 07:00 hoặc 16:30. Thiết lập chỉ giảm opacity của dáng đánh dấu phần bị che. Preset đặt mức gần bằng 75% của độ đậm cũ, rồi Camera Size từ 22–36 m tăng dần về mức cũ. **Daylight Canopy Cue Opacity** và **Canopy Cue Zoom Fade** lưu thông số trong biome. Preset ánh sáng trước v168 thiếu thanh này sẽ mở ở 0%.
 
+Lượt vẽ dáng xanh dùng stencil để tô mỗi mẫu MSAA một lần. Mẫu có cây che mang giá trị 122. Phần mesh nhân vật đầu tiên tô mẫu đó đổi stencil về 121, cùng giá trị với phần nhân vật đang nhìn thấy. Các mặt mesh còn lại không tô lại mẫu đó. Độ đậm và phạm vi hoạt động tiếp tục đi theo các thanh hiện có.
+
 **Ánh trời dịu trên Valorie dưới tán** mặc định 100% trong cùng nhóm. So 0% và 100% dưới tán lúc 07:00 hoặc 16:30, rồi đi ra mép bóng. Hiệu ứng dùng trường ánh trời và độ che tán của map, ưu tiên mặt và vai. **Actor Shade Sky By Hour** điều khiển biên độ theo giờ. Ngoài vùng che, buổi trưa và ban đêm dùng ánh sáng hiện có. Shader cần vật liệu nhân vật và trường ánh sáng hợp lệ. Preset không có đường cong hoặc preset lưu trước v171 thiếu khóa dùng 0%.
 
 **Ánh sáng → Mặt trời và bầu trời → Ánh trời sáng và chiều** mặc định 100% trong Forest. Mức này dùng đường cong **Ambient Energy By Hour** của biome với đỉnh +35% lúc 07:00 và 16:30. Cỏ, đá và nhân vật cùng nhận ánh sáng môi trường theo địa hình. 0% trở về ánh trời trước thay đổi. Hệ số về 1 từ 10:30 đến 14:00 và ngoài 05:30–18:45. Biome nhập từ Litematica áp dụng đường cong riêng trong cùng thuộc tính. Preset ánh sáng trước v167 thiếu thanh mới sẽ mở ở 0%.
