@@ -46,6 +46,8 @@ const LAYOUT_STEPS := [
 
 class DamageNumber:
 	var ascii_digits: PackedByteArray
+	var glyph_size: Vector2
+	var layout_extent: Vector2
 	var origin: Vector3
 	var travel: Vector3
 	var age := 0.0
@@ -101,6 +103,9 @@ func add_number(amount: int, origin: Vector3, lateral: Vector3, splash := false,
 		if _amount_digits.size() < DIGIT_CACHE_CAPACITY:
 			_amount_digits[amount] = digits
 	number.ascii_digits = digits
+	# The digit count stays fixed until this number returns to the pool.
+	number.glyph_size = Vector2(DIGIT_SIZE + DIGIT_ADVANCE * (number.ascii_digits.size() - 1), DIGIT_SIZE)
+	number.layout_extent = number.glyph_size * (0.5 * NUMBER_PIXEL_SIZE * LAYOUT_POP_SCALE) + Vector2(0.035, 0.035)
 	number.origin = origin + lateral * 0.12
 	number.travel = Vector3.UP * (0.74 if splash else DIRECT_RISE_HEIGHT) + lateral * 0.32
 	_numbers.append(number)
@@ -174,7 +179,7 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 		var centre := number.centre + camera_side * number.layout_offset.x + camera_up * number.layout_offset.y
 		if not player_bounds.is_empty():
 			var point := Vector2(centre.dot(camera_side), centre.dot(camera_up))
-			var extent := _label_extent(number) * (scale / LAYOUT_POP_SCALE)
+			var extent := number.layout_extent * (scale / LAYOUT_POP_SCALE)
 			alpha *= _opacity_near_player_popup(Rect2(point - extent, extent * 2.0), player_bounds)
 		var spacing := camera_side * (DIGIT_ADVANCE * NUMBER_PIXEL_SIZE * scale)
 		var digits := number.ascii_digits
@@ -249,7 +254,7 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 	for index in indices:
 		var number := _numbers[index]
 		if not number.splash:
-			view_ranges[index] = _direct_pop_view_range(number, camera, side, _label_extent(number))
+			view_ranges[index] = _direct_pop_view_range(number, camera, side, number.layout_extent)
 	var dense_bounds := _dense_layout_bounds(side, up, steps, indices, view_ranges)
 	var dense_counts := PackedInt32Array()
 	if dense_bounds.has_area():
@@ -265,11 +270,11 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 			number.layout_pending = false
 			continue
 		var centre := Vector2(number.centre.dot(side), number.centre.dot(up))
-		_measure_cells(occupied, centre + number.layout_offset, _label_extent(number), true, dense_counts, dense_bounds)
+		_measure_cells(occupied, centre + number.layout_offset, number.layout_extent, true, dense_counts, dense_bounds)
 	for index in indices:
 		var number := _numbers[index]
 		var centre := Vector2(number.centre.dot(side), number.centre.dot(up))
-		var extent := _label_extent(number)
+		var extent := number.layout_extent
 		var view_range := Rect2() if number.splash else view_ranges[index]
 		var fits_view := view_range.has_area()
 		var reach := Vector2(minf(extent.x * 2.0, 1.0), extent.y * 2.0)
@@ -378,7 +383,7 @@ func _refine_direct_pop(number: DamageNumber, index: int, side: Vector3, up: Vec
 		steps: Array, bar_cells: Dictionary, overflow: bool, pop_frames: Array[Array], view_range: Rect2) -> void:
 	# Price the actual labels during the pop. A fast-rising direct number
 	# can enter an occupied spot even when its birth position is clear.
-	var extent := _label_extent(number)
+	var extent := number.layout_extent
 	var reach := Vector2(minf(extent.x * 2.0, 1.0), extent.y * 2.0)
 	var offsets := PackedVector2Array()
 	var offset_bounds := Rect2(number.layout_offset, Vector2.ZERO)
@@ -485,7 +490,7 @@ func _pop_footprint(number: DamageNumber, side: Vector3, up: Vector3, elapsed: f
 		point = _number_position(number, age)
 		scale = _number_scale(age)
 	var centre := Vector2(point.dot(side), point.dot(up))
-	var size := Vector2(DIGIT_SIZE + DIGIT_ADVANCE * (number.ascii_digits.size() - 1), DIGIT_SIZE) * NUMBER_PIXEL_SIZE * scale
+	var size := number.glyph_size * NUMBER_PIXEL_SIZE * scale
 	return Rect2(centre - 0.5 * size, size)
 
 func _pop_cost(samples: Array[Rect2], occupied: Array[Array], bar_cells: Dictionary, offset: Vector2, limit := INF) -> float:
@@ -538,7 +543,7 @@ func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array, indices: Pac
 			return Rect2i()
 		if widest == null or number.ascii_digits.size() > widest.ascii_digits.size():
 			widest = number
-	var extent := _label_extent(widest)
+	var extent := widest.layout_extent
 	var reach := Vector2(minf(extent.x * 2.0, 1.0), extent.y * 2.0)
 	var min_step := Vector2.ZERO
 	var max_step := Vector2.ZERO
@@ -554,7 +559,7 @@ func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array, indices: Pac
 			continue
 		var number := _numbers[index]
 		var point := Vector2(number.centre.dot(side), number.centre.dot(up))
-		var half_size := _label_extent(number)
+		var half_size := number.layout_extent
 		var lane_scale := Vector2(minf(half_size.x * 2.0, 1.0), half_size.y * 2.0)
 		var first_lane := (min_step * lane_scale).clamp(view_range.position, view_range.end)
 		var last_lane := (max_step * lane_scale).clamp(view_range.position, view_range.end)
@@ -592,10 +597,6 @@ static func _hits_bar(cells: Dictionary, bounds: Rect2) -> bool:
 				if bar.intersects(bounds):
 					return true
 	return false
-
-func _label_extent(number: DamageNumber) -> Vector2:
-	var size := Vector2(DIGIT_SIZE + DIGIT_ADVANCE * (number.ascii_digits.size() - 1), DIGIT_SIZE)
-	return size * (0.5 * NUMBER_PIXEL_SIZE * LAYOUT_POP_SCALE) + Vector2(0.035, 0.035)
 
 func _measure_cells(occupied: Dictionary, centre: Vector2, extent: Vector2, reserve: bool,
 		dense_counts: PackedInt32Array, dense_bounds: Rect2i, limit := 0x7fffffff) -> int:

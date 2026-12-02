@@ -1131,7 +1131,7 @@ func check_dense_damage_number_layout(numbers, camera: Camera3D, origin: Vector3
 		for i in indices:
 			var number = numbers._numbers[i]
 			if not number.splash:
-				view_ranges[i] = numbers._direct_pop_view_range(number, camera, side, numbers._label_extent(number))
+				view_ranges[i] = numbers._direct_pop_view_range(number, camera, side, number.layout_extent)
 		var bounds: Rect2i = numbers._dense_layout_bounds(side, up, numbers.LAYOUT_STEPS, indices, view_ranges)
 		check(bounds.has_area() != use_sparse, "The fixture exercises both the compact and wide damage layouts")
 		numbers._place_new_numbers(camera, side, up)
