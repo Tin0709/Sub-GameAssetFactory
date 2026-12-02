@@ -2,7 +2,7 @@ extends SceneTree
 
 const KEYS := [&"forest_canopy_extension_profile", &"forest_canopy_extension_sha256"]
 const ROOTS := [Vector3(27.5, 3., -28.5), Vector3(32.5, 3., -17.5),
-	Vector3(25.5, 3., 20.5), Vector3(38.5, 3., 33.5)]
+	Vector3(25.5, 3., 20.5), Vector3(38.5, 3., 33.5), Vector3(46.5, 3., 10.5)]
 var failures: Array[String] = []
 
 func _initialize() -> void:
@@ -44,6 +44,11 @@ func run() -> void:
 				var shadows := tree.find_children("*Shadow", "MeshInstance3D", true, false)
 				check(shadows.size() == 1 and shadows[0].material_override == grove._spruce_shadow,
 					"East spruce reuses the live Forest shadow caster")
+		check(sky._east_casters.size() == ROOTS.size(), "F5 registers the complete east canopy")
+		check(world.showcase.afternoon_lighting.ready and world.showcase.afternoon_lighting._east_actor_field != null,
+			"F5 keeps the afternoon light and east actor field matched to the canopy")
+		check(sky._directional_ground_texture != null and sky._shrub_sky != null,
+			"F5 keeps directional terrain and shrub sky fields matched to the canopy")
 		check(world.showcase.mist.effect.sky_grid == sky._texture, "Fog samples the same field as vegetation")
 	elif grove != null and grove.spruce_available():
 		check(world.get_node_or_null("ForestSpruce/EastSpruce01") == null, "Unsupported renderer retains its existing grove")
