@@ -25,7 +25,10 @@ vec3 gaf_replay_incident(vec3 world_position, vec3 normal) {
 			vec3 index = grid + 0.5 * axes;
 			index.y += float(face) * face_height;
 			vec2 field = textureLod(gaf_replay_surface_field, index / vec3(texels), 0.0).rg;
-			float baked = 4.0 * field.r * field.r * gaf_replay_bounce.w;
+			// Empty texels contribute zero to both channels. Restore the encoded
+			// irradiance of the covered samples before squaring it.
+			float encoded = field.r / max(field.g, 0.15);
+			float baked = 4.0 * encoded * encoded * gaf_replay_bounce.w;
 			legacy = mix(legacy, baked,
 				gaf_replay_surface.w * smoothstep(0.15, 0.85, field.g));
 		}
