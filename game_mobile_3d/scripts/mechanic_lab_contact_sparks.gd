@@ -215,7 +215,8 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 	var lifetime := Vector2(0.15, 0.24)
 	var length := Vector2(0.15, 0.26)
 	var width := Vector2(0.045, 0.075)
-	if not punch_axis.is_zero_approx():
+	var compact_punch := not punch_axis.is_zero_approx()
+	if compact_punch:
 		bias = punch_axis.normalized() * 1.24
 		speed = Vector2(1.9, 3.7)
 		lifetime = Vector2(0.105, 0.16)
@@ -237,7 +238,9 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 		var spark := _particles[slot]
 		_next = (slot + 1) % _pool_limit
 		spark.contact_point = point
-		spark.origin = point + outward * 0.21
+		# Keep the trailing edge of the short punch streak near the knuckle contact.
+		var spawn_offset := 0.5 * spark_length + 0.045 if compact_punch else 0.21
+		spark.origin = point + outward * spawn_offset
 		spark.velocity = velocity
 		spark.age = 0.0
 		spark.lifetime = life
