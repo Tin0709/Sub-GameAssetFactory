@@ -1410,7 +1410,7 @@ func check_mixed_blocker_escape(baby: bool) -> void:
 		add_wall(lab, Vector3(1.0, 0.20, -3.15), Vector3(0.18, 0.40, 0.75), 0.0),
 	]
 	var wall_shape := wall.get_child(0).shape as BoxShape3D
-	var wall_yaw := deg_to_rad(18.0)
+	var wall_yaw := deg_to_rad(30.0 if baby else 18.0)
 	var into_wall := Vector3(sin(wall_yaw), 0.0, cos(wall_yaw))
 	var wall_tangent := into_wall.cross(Vector3.UP)
 	var wing_gap := 0.65 if baby else 0.92
@@ -1427,7 +1427,7 @@ func check_mixed_blocker_escape(baby: bool) -> void:
 		wall.position = start + into_wall * (chaser._live_capsule.radius + 0.1 + wall_gap) - wall_tangent * 0.30
 		wall.position.y = 0.20
 		wall.rotation.y = wall_yaw
-		var peer_angle := deg_to_rad(38.0 if baby or trial == 1 else 28.0)
+		var peer_angle := deg_to_rad(38.0 if not baby and trial == 1 else 28.0)
 		var into_peer := Vector3(-sin(peer_angle), 0.0, cos(peer_angle))
 		peer.position = start + into_peer * (chaser._live_capsule.radius + peer._live_capsule.radius + 0.006)
 		chaser.position = start
