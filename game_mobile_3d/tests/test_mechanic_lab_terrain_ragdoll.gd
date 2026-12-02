@@ -1226,6 +1226,15 @@ func check_baby_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			clip = Zombie.ActionsStuff.IDLE
 			allowed_gap = 0.20
 			allowed_rig_gap = 0.20
+		&"shoulder_launch":
+			# Both arms point behind their authored cone axes in the captured attack pose.
+			serial = 2515
+			origin = Vector3(-3.251458168, 0.02, -3.909700394)
+			yaw = -2.736801624
+			phase = 0.180361331
+			strike = Vector3(-0.853543937, 0.0, -0.521020830)
+			allowed_gap = 0.15
+			allowed_rig_gap = 0.15
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1460,6 +1469,10 @@ func run() -> void:
 		await check_baby_sabre_corner_anchor(&"Leg.R", &"floor_swing")
 		quit(0 if failures.is_empty() else 1)
 		return
+	if OS.get_cmdline_user_args().has("--baby-sabre-corner-shoulder-launch"):
+		await check_baby_sabre_corner_anchor(&"Arm.L", &"shoulder_launch")
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-wall-roll"):
 		await check_baby_sabre_wall_roll()
 		await check_baby_sabre_wall_roll(true)
@@ -1617,6 +1630,7 @@ func run() -> void:
 	await check_baby_sabre_corner_anchor(&"Leg.R", &"release")
 	await check_baby_sabre_corner_anchor(&"Leg.R", &"floor_idle")
 	await check_baby_sabre_corner_anchor(&"Leg.R", &"floor_swing")
+	await check_baby_sabre_corner_anchor(&"Arm.L", &"shoulder_launch")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)

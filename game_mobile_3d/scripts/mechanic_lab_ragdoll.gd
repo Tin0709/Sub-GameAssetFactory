@@ -449,15 +449,24 @@ func _build_source_joints() -> void:
 		for projection in _prepared_source_joints:
 			_attach_source_joint(projection)
 		_prepared_source_joints.clear()
-	if not _baby_attack_near_wall and _baby_shoulder_near_wall.is_empty():
+	var baby_attack_launch := sweep_baby_attack_handoff and _limit_first_contact_stretch and not use_tuned_wall_sweep
+	if not baby_attack_launch and not _baby_attack_near_wall and _baby_shoulder_near_wall.is_empty():
 		return
-	# Use the same reduced bias as the live solver for cones already past
-	# perpendicular. The first wall contact can arrive before its first update.
+	# The first solve can apply a large angular impulse before the live
+	# cone correction gets a chance to lower its bias.
 	for joint: PhysicalPart in _source_anchor_projections:
-		if not _baby_attack_near_wall and joint.name != _baby_shoulder_near_wall:
+		var near_wall := _baby_attack_near_wall or joint.name == _baby_shoulder_near_wall
+		var shoulder := joint.name == "Arm.L" or joint.name == "Arm.R"
+		if not near_wall and not (baby_attack_launch and shoulder):
 			continue
 		var parent_pose: Transform3D = current[source_joints[joint.name].parent] * joint.parent_frame
 		var child_pose: Transform3D = current[joint.name] * joint.child_frame
+		if not near_wall:
+			# Attack windup can raise the shoulder inside the handoff fitting
+			# threshold. Use the captured pose and only soften its cone.
+			var lift := child_pose.origin.y - parent_pose.origin.y
+			if lift <= SOURCE_ANCHOR_TOLERANCE or lift > 2.0 * SOURCE_ANCHOR_TOLERANCE:
+				continue
 		if parent_pose.basis.x.dot(child_pose.basis.x) <= 0.0:
 			_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
 
