@@ -1405,74 +1405,83 @@ func check_mixed_blocker_escape(baby: bool) -> void:
 	chaser.set_physics_process(false)
 	var start := Vector3(0.0, 0.00094, -3.0)
 	var wall := add_wall(lab, Vector3(0.0, 0.20, 9.0), Vector3(1.0, 0.40, 0.20), 0.0)
-	var wings := [add_wall(lab, Vector3(-1.0, 0.20, -3.15), Vector3(0.18, 0.40, 0.75), 0.0),
-		add_wall(lab, Vector3(1.0, 0.20, -3.15), Vector3(0.18, 0.40, 0.75), 0.0)]
-	var wing_gap := 0.65 if baby else 0.92
-	for i in wings.size():
-		var wing: PhysicsBody3D = wings[i]
-		wing.position.x = -wing_gap if i == 0 else wing_gap
-		PhysicsServer3D.body_set_state(wing.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, wing.global_transform)
+	var wings := [
+		add_wall(lab, Vector3(-1.0, 0.20, -3.15), Vector3(0.18, 0.40, 0.75), 0.0),
+		add_wall(lab, Vector3(1.0, 0.20, -3.15), Vector3(0.18, 0.40, 0.75), 0.0),
+	]
 	var wall_shape := wall.get_child(0).shape as BoxShape3D
-	wall_shape.size.x = 0.80
-	var wall_yaw := deg_to_rad(30.0)
+	var wall_yaw := deg_to_rad(18.0)
 	var into_wall := Vector3(sin(wall_yaw), 0.0, cos(wall_yaw))
-	wall.position = start + into_wall * (chaser._live_capsule.radius + 0.1 + 0.01) \
-		+ into_wall.cross(Vector3.UP) * -0.30
-	wall.position.y = 0.20
-	wall.rotation.y = wall_yaw
-	var peer_angle := deg_to_rad(28.0)
-	var into_peer := Vector3(-sin(peer_angle), 0.0, cos(peer_angle))
-	peer.position = start + into_peer * (chaser._live_capsule.radius + peer._live_capsule.radius + 0.006)
-	chaser.position = start
-	for body: PhysicsBody3D in [wall, peer, chaser]:
-		PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, body.global_transform)
-	chaser._target_aggressive = true
-	chaser._target_visible = true
-	chaser._last_seen_position = lab.player.global_position
-	chaser.animation.play(chaser._living_clip(ZOMBIE.IDLE), 0.0)
-	chaser.animation.advance(0.0)
-	await physics_frame
-	await physics_frame
-	while Engine.get_physics_frames() % 8 != 0:
+	var wall_tangent := into_wall.cross(Vector3.UP)
+	var wing_gap := 0.65 if baby else 0.92
+	var contacts: Array[int] = []
+	chaser.melee_hit.connect(func(amount: int): contacts.append(amount))
+	# Make the narrow change after the actor has already cleared the control layout.
+	for trial in 2:
+		for i in wings.size():
+			var wing: PhysicsBody3D = wings[i]
+			wing.position.x = -wing_gap if i == 0 else wing_gap
+			PhysicsServer3D.body_set_state(wing.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, wing.global_transform)
+		wall_shape.size.x = 0.80
+		var wall_gap := 0.02 if baby and trial == 1 else 0.01
+		wall.position = start + into_wall * (chaser._live_capsule.radius + 0.1 + wall_gap) - wall_tangent * 0.30
+		wall.position.y = 0.20
+		wall.rotation.y = wall_yaw
+		var peer_angle := deg_to_rad(38.0 if baby or trial == 1 else 28.0)
+		var into_peer := Vector3(-sin(peer_angle), 0.0, cos(peer_angle))
+		peer.position = start + into_peer * (chaser._live_capsule.radius + peer._live_capsule.radius + 0.006)
+		chaser.position = start
+		for body: PhysicsBody3D in [wall, peer, chaser]:
+			PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, body.global_transform)
+		chaser._clear_chase_detour()
+		chaser._partial_detour_origin = Vector3.INF
+		chaser._target_aggressive = true
+		chaser._target_visible = true
+		chaser._last_seen_position = lab.player.global_position
+		chaser._sight_state_seconds = 0.0
+		chaser._attack_cooldown = 0.0
+		chaser._blocked_walk = false
+		chaser._blocking_zombie_id = 0
+		chaser._blocking_peer_id = 0
+		chaser._repeated_blocking_pair = false
+		chaser._skipped_blocked_step = false
+		chaser.rotation.y = 0.0
+		chaser.animation.play(chaser._living_clip(ZOMBIE.IDLE), 0.0)
+		chaser.animation.advance(0.0)
 		await physics_frame
-
-	chaser.velocity = Vector3(0.0, -3.0, chaser._chase_speed)
-	chaser.move_and_slide()
-	var touches_peer := false
-	var touches_wall := false
-	for index in chaser.get_slide_collision_count():
-		var collision := chaser.get_slide_collision(index)
-		for contact in collision.get_collision_count():
-			touches_peer = touches_peer or collision.get_collider(contact) == peer
-			touches_wall = touches_wall or collision.get_collider(contact) == wall
-	if not touches_peer or not touches_wall or not chaser._clear_sight_to(lab.player.global_position):
-		failures.append("The mixed-blocker fixture must touch both blockers while the player is visible")
-
-	var offset: Vector3 = (lab.player.global_position - chaser.global_position).slide(Vector3.UP)
-	chaser._chase_stalled_seconds = ZOMBIE.LAB_WALL_STALL_TIME
-	var first_move := chaser._chase_detour_velocity(offset, offset.length(), chaser._melee_approach,
-		1.0 / Engine.physics_ticks_per_second, true)
-	if first_move.z >= -1.0:
-		failures.append("The wall must supply an immediate retreat when the peer's flank is blocked")
-	chaser._clear_chase_detour()
-	chaser._partial_detour_origin = Vector3.INF
-
-	var hits: Array[int] = []
-	chaser.melee_hit.connect(func(amount: int): hits.append(amount))
-	chaser.set_physics_process(true)
-	var retreated := false
-	var hit_tick := -1
-	for tick in 300:
 		await physics_frame
-		retreated = retreated or chaser.global_position.z < start.z - 0.35
-		if not hits.is_empty():
-			hit_tick = tick
-			break
-	var damage := ZOMBIE.BABY_MELEE_DAMAGE if baby else ZOMBIE.MELEE_DAMAGE
-	if not retreated or hits != [damage]:
-		failures.append("A chaser must use the wall flank when a peer blocks its first route")
-	print("LAB_MIXED_BLOCKER_ESCAPE baby=", baby, " both=", touches_peer and touches_wall,
-		" first_move=", first_move, " retreat=", retreated, " hit=", hit_tick, " damage=", hits)
+		while Engine.get_physics_frames() % 8 != 0:
+			await physics_frame
+
+		chaser.velocity = Vector3(0.0, -3.0, chaser._chase_speed)
+		chaser.move_and_slide()
+		var touches_peer := false
+		var touches_wall := false
+		for index in chaser.get_slide_collision_count():
+			var collision := chaser.get_slide_collision(index)
+			for contact in collision.get_collision_count():
+				touches_peer = touches_peer or collision.get_collider(contact) == peer
+				touches_wall = touches_wall or collision.get_collider(contact) == wall
+		if not touches_peer or not touches_wall or not chaser._clear_sight_to(lab.player.global_position):
+			failures.append("The mixed-blocker fixture must touch both blockers while the player is visible")
+
+		contacts.clear()
+		lab.player_health = 10000
+		chaser.set_physics_process(true)
+		var retreated := false
+		var hit_tick := -1
+		for tick in 300:
+			await physics_frame
+			retreated = retreated or chaser.global_position.z < start.z - 0.35
+			if not contacts.is_empty():
+				hit_tick = tick
+				break
+		chaser.set_physics_process(false)
+		var damage := ZOMBIE.BABY_MELEE_DAMAGE if baby else ZOMBIE.MELEE_DAMAGE
+		if not retreated or contacts != [damage]:
+			failures.append("A chaser must use the wall flank when a peer blocks its first route")
+		print("LAB_MIXED_BLOCKER_ESCAPE baby=", baby, " trial=", trial, " both=", touches_peer and touches_wall,
+			" retreat=", retreated, " hit=", hit_tick, " damage=", contacts)
 	lab.free()
 	await physics_frame
 

@@ -1167,16 +1167,18 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 					continue
 				var trying_second := first_blocker != null
 				if trying_second:
-					var same_kind := living_blocker == (first_blocker is CharacterBody3D)
-					if not same_kind or (living_blocker and obstacle == first_blocker) \
+					var first_is_peer := first_blocker is CharacterBody3D
+					var allow_pair := (living_blocker or first_is_peer) if _target_visible else living_blocker == first_is_peer
+					if not allow_pair or (living_blocker and obstacle == first_blocker) \
 							or normal.normalized().dot(first_normal) > 0.98:
 						continue
 				_chase_detour = _find_contact_detour(bounds, normal, offset, stop_distance, fixed_blocker)
 				if _chase_detour.is_finite():
 					_chase_detour_time = LAB_DETOUR_TIMEOUT
 					return (_chase_detour - global_position).slide(Vector3.UP).normalized() * _chase_speed
-				# Keep the two-blocker budget and the same sight requirements.
-				var can_try_second := living_blocker if _target_visible else fixed_blocker
+				# A visible target allows a peer and a wall in the same search.
+				# Keep the existing two-contact budget when following a last sighting.
+				var can_try_second := _target_visible or fixed_blocker
 				if trying_second or not can_try_second:
 					return Vector3.ZERO
 				first_blocker = obstacle
