@@ -2805,6 +2805,61 @@ func check_timed_melee_contact_audio() -> void:
 		await process_frame
 	await create_timer(0.14).timeout
 
+func check_melee_contact_survives_weapon_switch() -> void:
+	var lab := preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	for i in 14:
+		await physics_frame
+	lab._set_combat_audio(true)
+	var audio: COMBAT_AUDIO = lab._combat_audio
+	audio.reset()
+	var zombies := lab.get_node("Zombies")
+	var spawned: bool = zombies.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, false)
+	check(spawned, "The melee tail fixture spawns a target")
+	if not spawned:
+		lab.free()
+		return
+	var target := zombies.get_child(0) as CharacterBody3D
+	target.set_physics_process(false)
+	target.global_position = lab.player.global_position + Vector3.BACK * 1.26
+	target.set("health", 100)
+	lab.set_process(false)
+	push_melee_attack(true)
+	await physics_frame
+	push_melee_attack(false)
+	for i in Engine.physics_ticks_per_second * 2:
+		await physics_frame
+		if not lab.player.combo.active():
+			break
+	check(target.get("health") == 88 and not lab.player.combo.active(),
+		"A Sabre hit resolves and the weapon picker is available after recovery")
+	lab._present_melee_feedback(INF)
+	var hit_slot := audio._voice_groups.find(&"hit")
+	check(hit_slot >= 0, "The confirmed melee contact starts a spatial voice")
+	if hit_slot >= 0:
+		var voice: AudioStreamPlayer3D = audio._voices[hit_slot]
+		var stream := voice.stream
+		var playback := voice.get_stream_playback()
+		var point := voice.global_position
+		var count: int = audio._next_choice.get(&"hit", 0)
+		var menu := lab.get_node("HUD/Weapon") as OptionButton
+		menu.select(lab.Weapon.SWORD)
+		menu.item_selected.emit(lab.Weapon.SWORD)
+		check(lab._equipped_weapon == lab.Weapon.SWORD and voice.playing and voice.stream == stream
+			and voice.get_stream_playback() == playback and voice.global_position == point
+			and audio._next_choice.get(&"hit", 0) == count,
+			"The Sabre contact continues at the hit point through the Sword switch")
+		check(audio._voice_groups.has(&"sabre_unequip") and audio._voice_groups.has(&"sword_equip"),
+			"The remaining weapon voices play both equipment cues")
+		lab._set_combat_audio(false)
+		check(not voice.playing and voice.stream == null, "Muting stops the retained melee contact")
+	lab.free()
+	var drain_until := Time.get_ticks_msec() + 140
+	while Time.get_ticks_msec() < drain_until:
+		await process_frame
+
+
 func check_dive_contact_audio_position() -> void:
 	for placements: Array in [
 		[Vector3(2.25, 0.0, 1.6), Vector3(-0.4, 0.0, 1.65), Vector3(-0.95, 0.0, 2.1)],
@@ -2956,6 +3011,11 @@ func check_queued_zombie_telegraphs() -> void:
 
 
 func run() -> void:
+	if "--melee-contact-switch" in OS.get_cmdline_user_args():
+		await check_melee_contact_survives_weapon_switch()
+		print("MELEE_CONTACT_SWITCH checks=", checks, " failures=", failures)
+		quit(int(not failures.is_empty()))
+		return
 	if "--timed-projectile-launch" in OS.get_cmdline_user_args():
 		await check_timed_projectile_launch_audio()
 		print("TIMED_LAUNCH_AUDIO_TEST failures=", failures)
@@ -3109,6 +3169,7 @@ func run() -> void:
 	await check_timed_projectile_impact_audio()
 	await check_timed_projectile_launch_audio()
 	await check_timed_melee_contact_audio()
+	await check_melee_contact_survives_weapon_switch()
 	await check_dive_contact_audio_position()
 	await check_local_melee_hit_audio(bus, capture)
 	await check_equipped_weapon_previews(bus, capture)
