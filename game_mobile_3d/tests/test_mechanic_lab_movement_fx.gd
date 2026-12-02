@@ -370,7 +370,7 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 	var actor := lab.get_node("Actors/Player") as CharacterBody3D
 	var ring := lab.get_node("CombatEffects/ToolGroundSlam") as MeshInstance3D
 	var material := ring.material_override as ShaderMaterial
-	for setup in ["joined", "crossed", "gap", "step", "multiple"]:
+	for setup in ["joined", "crossed", "gap", "step", "multiple", "chain"]:
 		lab.reset_player()
 		for frame in 3:
 			await physics_frame
@@ -379,14 +379,25 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 		check(rear != null, "The cap fixture installs both arena walls at reset")
 		if rear == null:
 			return
+		var bridge: StaticBody3D
+		var extra: StaticBody3D
 		if setup == "gap":
 			rear.position.z -= 0.12
 		elif setup == "step":
 			rear.position.y -= 0.12
-		elif setup == "multiple":
+		elif setup in ["multiple", "chain"]:
 			var side := lab.get_node("ArenaFixtures/SideWall") as StaticBody3D
-			var extra := side.duplicate() as StaticBody3D
-			var cap_size := Vector3(0.8, 2.5, 1.1)
+			extra = side.duplicate() as StaticBody3D
+			var cap_size := Vector3(0.68 if setup == "chain" else 0.8, 2.5, 1.1)
+			if setup == "chain":
+				bridge = side.duplicate() as StaticBody3D
+				bridge.name = "BridgeCap"
+				var bridge_shape := BoxShape3D.new()
+				bridge_shape.size = Vector3(0.12, 2.5, 1.1)
+				bridge.get_node("Collision").shape = bridge_shape
+				bridge.get_node("Mesh").hide()
+				bridge.position = Vector3(-3.69, 1.25, -3.95)
+				side.get_parent().add_child(bridge)
 			var shape := BoxShape3D.new()
 			shape.size = cap_size
 			extra.get_node("Collision").shape = shape
@@ -394,7 +405,7 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 			surface.size = cap_size
 			extra.get_node("Mesh").mesh = surface
 			extra.name = "EastCap"
-			extra.position = Vector3(-3.35, 1.25, -3.95)
+			extra.position = Vector3(-3.29 if setup == "chain" else -3.35, 1.25, -3.95)
 			side.get_parent().add_child(extra)
 		actor._reset_map_actor_at(Vector3(-4.125, 2.52, -3.27 if setup == "crossed" else -2.74), PI)
 		actor.reset_physics_interpolation()
@@ -418,7 +429,7 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 			check(receiver != null and receiver.name == (&"RearWall" if setup == "crossed" else &"SideWall"),
 				"The %s shockwave belongs to the cap that receives the impact" % setup)
 			var neighbors: int = material.get_shader_parameter(&"neighbor_count")
-			var expected := 2 if setup == "multiple" else int(setup in ["joined", "crossed"])
+			var expected := {"joined": 1, "crossed": 1, "multiple": 2, "chain": 3}.get(setup, 0) as int
 			check(neighbors == expected, "The shockwave uses every reachable %s seam" % setup)
 			if setup == "crossed":
 				var started: float = lab._tool_slam_time
@@ -426,6 +437,19 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 				check(ring.visible and lab._tool_slam_time == started
 					and material.get_shader_parameter(&"neighbor_count") == 0,
 					"Removing the adjacent cap trims the live wave without resetting it")
+			if bridge != null:
+				var started: float = lab._tool_slam_time
+				var origin := ring.global_position
+				var support: Dictionary = lab._floor_contact_at(origin, true)
+				var contact: Dictionary = lab._tool_ground_contact(Vector2(0.55, 0.0), Vector3.BACK, origin, support)
+				check(contact.get("receiver") == extra, "The ground cue can reach a cap across two seams")
+				bridge.free()
+				lab._refresh_tool_slam_cover()
+				check(ring.visible and lab._tool_slam_time == started
+					and material.get_shader_parameter(&"neighbor_count") == 1,
+					"Removing an intermediate cap also trims the disconnected wave")
+				check(lab._tool_ground_contact(Vector2(0.55, 0.0), Vector3.BACK, origin, support).is_empty(),
+					"The ground cue cannot cross a missing intermediate cap")
 		lab.reset_player()
 		arena.item_selected.emit(0)
 
