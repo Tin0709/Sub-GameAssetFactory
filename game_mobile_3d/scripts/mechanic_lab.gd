@@ -42,6 +42,7 @@ const MovementDust := preload("res://scripts/mechanic_lab_movement_dust.gd")
 const ImpactMarks := preload("res://scripts/mechanic_lab_impact_marks.gd")
 const GROUND_SLAM_SHADER := preload("res://materials/mechanic_lab_ground_slam.gdshader")
 const GROUND_SPARK_SHADER := preload("res://materials/mechanic_lab_ground_sparks.gdshader")
+const BodyWallMask := preload("res://scripts/mechanic_lab_body_wall_mask.gd")
 const BLADE_WALL_SHADER := preload("res://materials/mechanic_lab_axe_wall.gdshader")
 const SABRE_WALL_SHADER := preload("res://materials/mechanic_lab_sabre_wall.gdshader")
 const BLADE_WALL_LIMIT := 4
@@ -313,6 +314,7 @@ var _gauntlet_wall_surfaces: Dictionary[MeshInstance3D, Array] = {}
 var _blade_wall_probe: PhysicsShapeQueryParameters3D
 var _blade_display_mesh_index := -1
 var _ranged_wall_mount: MeshInstance3D
+var _body_wall_mask := BodyWallMask.new()
 var _spark_wall_probe: PhysicsShapeQueryParameters3D
 var _spark_origin_probe: PhysicsRayQueryParameters3D
 var _hit_sparks_enabled := true
@@ -658,6 +660,7 @@ func _setup_skin_selector(player_ready: bool) -> void:
 	picker.item_selected.connect(_select_skin)
 
 func _select_skin(index: int) -> void:
+	_body_wall_mask.clear()
 	if index == PlayerSkin.KAI and _kai_skin == null:
 		var candidate := KaiSkin.new()
 		if not candidate.setup(player):
@@ -1340,10 +1343,12 @@ func _sample_ranged_wall_mask() -> void:
 		_clear_ranged_wall_mask()
 		return
 	var axes: PackedVector4Array = cover.axes
-	material.set_shader_parameter(&"blade_blocker_count", floori(axes.size() / 3.0))
+	var count := floori(axes.size() / 3.0)
+	material.set_shader_parameter(&"blade_blocker_count", count)
 	material.set_shader_parameter(&"blade_blocker_cylinders", cover.cylinder_mask)
 	axes.resize(3 * BLADE_WALL_LIMIT)
 	material.set_shader_parameter(&"blocker_axes", axes)
+	_body_wall_mask.sample(_player_flash_meshes, axes, count, cover.cylinder_mask, _player_flash_material)
 	if mount.material_override != material:
 		mount.material_override = material
 	_ranged_wall_mount = mount
@@ -1353,6 +1358,7 @@ func _clear_ranged_wall_mask() -> void:
 	if _ranged_wall_mount != null:
 		_ranged_wall_mount.material_override = null
 		_ranged_wall_mount = null
+		_body_wall_mask.clear()
 
 
 func _load_bow(root: String) -> bool:
@@ -1722,7 +1728,9 @@ func _process(delta: float) -> void:
 		_set_weapon_wall_parameter(&"actor_xz", Vector2(focus.x, focus.z))
 	if _ranged_wall_mount != null:
 		var material := _ranged_wall_mount.material_override as ShaderMaterial
-		material.set_shader_parameter(&"actor_xz", Vector2(focus.x, focus.z))
+		var actor_xz := Vector2(focus.x, focus.z)
+		material.set_shader_parameter(&"actor_xz", actor_xz)
+		_body_wall_mask.present(actor_xz)
 	# Keep the last support level during a jump and leave headroom for hits at close zoom.
 	if player.is_on_floor():
 		var standing_height: float = player.global_position.y
