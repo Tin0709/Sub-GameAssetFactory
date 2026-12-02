@@ -25,6 +25,26 @@ func run()->void:
 	for node:Node in p.get_children():check(node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,"Legacy casts restored")
 	p.set_grass_lighting(true)
 	if native:
+		var ground: ShaderMaterial = w.look.terrain_materials[0][3]
+		var cloud_field: Texture2D = ground.get_shader_parameter("cloud_field")
+		var cloud_shape: Vector4 = ground.get_shader_parameter("cloud_shape")
+		var cloud_clock: float = w.look.cloud_clock
+		var alternate_cloud_field: Texture2D = w.look.cloud_texture
+		if alternate_cloud_field == cloud_field:
+			alternate_cloud_field = w.look._pockets_texture
+		check(alternate_cloud_field != null and alternate_cloud_field != cloud_field,
+			"Grass cloud binding test has two live cloud fields")
+		var alternate_cloud_shape := cloud_shape + Vector4(0., -.02, .03, 0.)
+		w.look._publish_cloud_style(alternate_cloud_field, alternate_cloud_shape)
+		p.grass_light.sync()
+		for row: Dictionary in p.grass_light._records:
+			var receiver: ShaderMaterial = row.material
+			check(receiver.get_shader_parameter("cloud_field") == alternate_cloud_field
+				and receiver.get_shader_parameter("cloud_shape") == alternate_cloud_shape
+				and receiver.get_shader_parameter("cloud_time") == cloud_clock,
+				"Grass updates the cloud field and shape while its clock is unchanged")
+		w.look._publish_cloud_style(cloud_field, cloud_shape)
+		p.grass_light.sync()
 		const STEP_COVERAGE := "grass_step_coverage"
 		var material: ShaderMaterial = p.materials[0]
 		check(material.get_shader_parameter(STEP_COVERAGE) == 1., "Dense grass uses the stepped-terrain coverage correction by default")
