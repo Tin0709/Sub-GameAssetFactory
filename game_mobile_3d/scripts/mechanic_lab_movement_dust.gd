@@ -25,6 +25,9 @@ const COMBAT_PUFF_OFFSET := Vector3.UP * 0.16
 const COMBAT_PUFF_COVER_RADIUS := 0.90
 # Maximum light debris travel during its visible airborne arc, plus the sprite.
 const COMBAT_DEBRIS_COVER_RADIUS := 2.60
+# The source landing curve dissipates most of its speed in the first few ticks.
+# Include the entire plume and the maximum billboard footprint.
+const SOURCE_LANDING_COVER_RADIUS := 1.80
 const COMBAT_PARTICLE_COVER_BOXES := 2
 # Camera distance in NS_Step_Dust, NS_PlayerLanding_Medium_Dust and NS_Debris_Generic_Small.
 const SOURCE_CAMERA_RANGE := 100.0
@@ -76,6 +79,7 @@ var _ground: CollisionShape3D
 var _terrain_contact: Callable
 var _landing_contact: Callable
 var wind_overlaps: Callable
+var source_landing_cover: Callable
 var _heavy_delay: Callable
 var _particles: Array[Particle] = []
 var _next := 0
@@ -230,7 +234,8 @@ func _sync_landing_batch() -> void:
 				or (particle.landing_tick < 0 and particle.run_drag <= 0.0):
 			continue
 		var size := sprite.pixel_size * 16.0
-		var batch_sprite: bool = can_batch and (camera == null or not wind_overlaps.call(camera, sprite.global_position, size * SMOKE_VISIBLE_FRACTION))
+		var batch_sprite: bool = can_batch and sprite.material_override == null \
+			and (camera == null or not wind_overlaps.call(camera, sprite.global_position, size * SMOKE_VISIBLE_FRACTION))
 		var layers := 0 if batch_sprite else 1
 		if sprite.layers != layers:
 			sprite.layers = layers
@@ -574,20 +579,21 @@ func emit_combat_puff(ground_point: Vector3, surface: String, tick: float,
 	set_process(true)
 
 func refresh_combat_cover(sample_cover: Callable) -> void:
-	var debris_covers: Dictionary[Vector3, Dictionary] = {}
+	var burst_covers: Dictionary[Vector4, Dictionary] = {}
 	for particle in _particles:
 		if not particle.refreshable_cover or not particle.sprite.visible:
 			continue
 		var debris := particle.debris_drag > 0.0
-		var cover: Dictionary
+		var radius := COMBAT_PUFF_COVER_RADIUS
 		if debris:
-			# A burst of light fragments shares one launch point.
-			if not debris_covers.has(particle.origin):
-				debris_covers[particle.origin] = sample_cover.call(particle.origin,
-					COMBAT_DEBRIS_COVER_RADIUS, COMBAT_PARTICLE_COVER_BOXES)
-			cover = debris_covers[particle.origin]
-		else:
-			cover = sample_cover.call(particle.origin, COMBAT_PUFF_COVER_RADIUS, COMBAT_PARTICLE_COVER_BOXES)
+			radius = COMBAT_DEBRIS_COVER_RADIUS
+		elif particle.landing_tick >= 0:
+			radius = SOURCE_LANDING_COVER_RADIUS
+		var point := particle.origin
+		var key := Vector4(point.x, point.y, point.z, radius)
+		if not burst_covers.has(key):
+			burst_covers[key] = sample_cover.call(point, radius, COMBAT_PARTICLE_COVER_BOXES)
+		var cover := burst_covers[key]
 		if cover.is_empty():
 			particle.sprite.material_override = null
 		else:
@@ -718,9 +724,13 @@ func _emit_run_dust(ground_point: Vector3, surface: String, size: float) -> void
 func _emit_source_landing(ground_point: Vector3, surface: String) -> void:
 	# NS_PlayerLanding_Medium_Dust at full scalability. The launch occupies
 	# the band from 85 to 90 degrees about the vertical axis.
+	var origin := ground_point + Vector3.UP * 0.50
+	var has_cover_query := source_landing_cover.is_valid()
+	var cover: Dictionary = source_landing_cover.call(origin, SOURCE_LANDING_COVER_RADIUS, COMBAT_PARTICLE_COVER_BOXES) \
+		if has_cover_query else {}
 	for i in _landing_random.randi_range(4, 6):
 		var particle := _next_particle(_smoke_texture, SOURCE_CAMERA_RANGE)
-		particle.origin = ground_point + Vector3.UP * 0.50
+		particle.origin = origin
 		particle.landing_position = particle.origin
 		particle.landing_tick = 0
 		particle.age = 0.0
@@ -732,6 +742,8 @@ func _emit_source_landing(ground_point: Vector3, surface: String) -> void:
 		var planar := sqrt(1.0 - up * up)
 		particle.velocity = Vector3(cos(yaw) * planar, up, sin(yaw) * planar) * _landing_random.randf_range(20.0, 35.0)
 		_show_source_particle(particle, surface, 1.0, _landing_alpha[0], _landing_random)
+		particle.refreshable_cover = has_cover_query
+		_apply_particle_cover(particle, cover)
 	set_process(true)
 
 func _show_source_particle(particle: Particle, surface: String, size: float, alpha: float, rng: RandomNumberGenerator) -> void:
