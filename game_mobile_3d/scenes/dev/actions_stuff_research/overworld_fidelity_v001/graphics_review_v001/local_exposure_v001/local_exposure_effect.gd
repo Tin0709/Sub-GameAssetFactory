@@ -6,6 +6,7 @@ const GREEN_SHADOW_TRIM_SHADER := preload("res://scripts/world_map_green_shadow_
 var _graph=Pipeline.new()
 var _parameters:Dictionary={}
 var _kernel_folder:=""
+var _verified_kernels: Dictionary = {}
 var _metadata_sha:=""
 var _ready_live:=false
 var _neutral:=false
@@ -31,9 +32,18 @@ func _load_external(path:String)->bool:
  if not meta.get("paths",null)is Dictionary:_error="Missing external parameter paths";return false
  _kernel_folder=KERNEL_FOLDER;_metadata_sha=FileAccess.get_sha256(path)
  var manifest_path:=_kernel_folder.path_join("manifest.json")
- var manifest:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
- for file:String in manifest.files:
-  if FileAccess.get_sha256(_kernel_folder.path_join(file))!=manifest.files[file]:_error="Changed original shader source";return false
+ var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
+ if not manifest is Dictionary or not manifest.get("files") is Dictionary or manifest.files.is_empty():
+  _error = "Missing original shader manifest"
+  return false
+ var verified := {}
+ # Submit the source bytes we checked. Building the graph can then avoid file I/O on the render thread.
+ for file: String in manifest.files:
+  var bytes := FileAccess.get_file_as_bytes(_kernel_folder.path_join(file))
+  if bytes.is_empty() or _digest(bytes) != manifest.files[file]:
+   _error = "Changed original shader source"
+   return false
+  verified[file] = {"source": bytes.get_string_from_utf8(), "sha256": manifest.files[file]}
  for key:String in ["grid","log","final"]:
   if not meta.paths.get(key,null)is Dictionary:_error="Missing scalar parameter "+key;return false
   var row:Dictionary=meta.paths[key];var bytes:=FileAccess.get_file_as_bytes(row.path)
@@ -48,6 +58,7 @@ func _load_external(path:String)->bool:
    if _digest(bytes)!=row.sha256:_error="Changed pass parameters";return false
    if bytes.size()!=(32 if key=="pyramid"else 288):_error="Wrong pass parameter size";return false
    _parameters[key].append(bytes)
+ _verified_kernels = verified
  return true
 func set_neutral(value:bool)->void:
  _mutex.lock();_neutral=value;_mutex.unlock()
@@ -64,7 +75,13 @@ func _publish_snapshot()->void:
  var result:={"frames":_frames,"error":_error,"size":[_size.x,_size.y],"gain":_gain,"neutral":_neutral,"strength":_strength,"owned_RIDs":_owned.size(),"graph_owned_RIDs":_graph.owned.size(),"graph_error":_graph.error,"graph_source_hashes":_graph.source_hashes.duplicate(),"parameters_sha256":_metadata_sha,"buffer_rebuilds":_rebuilds}
  _published=result;_mutex.unlock()
 func _compile_raster(rd:RenderingDevice,fragment:String)->RID:
- var source:=RDShaderSource.new();source.source_vertex=FileAccess.get_file_as_string(_kernel_folder.path_join("fullscreen.vert.glslinc"));source.source_fragment=fragment
+ var vertex: Dictionary = _verified_kernels.get("fullscreen.vert.glslinc", {})
+ if vertex.is_empty():
+  _error = "Missing verified fullscreen vertex shader"
+  return RID()
+ var source := RDShaderSource.new()
+ source.source_vertex = vertex.source
+ source.source_fragment = fragment
  var spirv:=rd.shader_compile_spirv_from_source(source)
  for stage in [RenderingDevice.SHADER_STAGE_VERTEX,RenderingDevice.SHADER_STAGE_FRAGMENT]:
   var message:=spirv.get_stage_compile_error(stage)
@@ -88,7 +105,7 @@ func _initialize_statistics(rd:RenderingDevice)->bool:
  var f:=RDTextureFormat.new();f.width=1024;f.height=576;f.format=RenderingDevice.DATA_FORMAT_B10G11R11_UFLOAT_PACK32;f.usage_bits=RenderingDevice.TEXTURE_USAGE_COLOR_ATTACHMENT_BIT|RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
  if not rd.texture_is_format_supported_for_usage(f.format,f.usage_bits):_error="R11 reference work target unsupported";return false
  _half=rd.texture_create(f,RDTextureView.new(),[]);_half_fb=rd.framebuffer_create([_half]);_owned.append_array([_half,_half_fb])
- if not _graph.initialize(rd,_half,_parameters,_kernel_folder):_error=_graph.error;return false
+ if not _graph.initialize(rd,_half,_parameters,_kernel_folder,_verified_kernels):_error=_graph.error;return false
  return true
 func _initialize_composite(rd:RenderingDevice)->bool:
  var state:=RDSamplerState.new();state.min_filter=RenderingDevice.SAMPLER_FILTER_LINEAR;state.mag_filter=RenderingDevice.SAMPLER_FILTER_LINEAR;state.repeat_u=RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE;state.repeat_v=RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE;state.repeat_w=RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE;state.min_lod=0.;state.max_lod=0.;var sampler:=rd.sampler_create(state);_owned.append(sampler)

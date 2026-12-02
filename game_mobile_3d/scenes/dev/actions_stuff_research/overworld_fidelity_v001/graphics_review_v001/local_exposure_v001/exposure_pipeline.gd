@@ -21,10 +21,22 @@ func _texture(width:int,height:int,format:int,usage:int,depth:int=1)->RID:
  var f:=RDTextureFormat.new();f.width=width;f.height=height;f.depth=depth;f.format=format;f.usage_bits=usage
  if depth>1:f.texture_type=RenderingDevice.TEXTURE_TYPE_3D
  return _keep(device.texture_create(f,RDTextureView.new(),[]))
-func _shader(folder:String,names:Dictionary)->RID:
+func _shader(folder:String,names:Dictionary,verified:Dictionary)->RID:
  var source:=RDShaderSource.new()
  for stage:String in names:
-  var path:=folder.path_join(names[stage]);var code:=FileAccess.get_file_as_string(path);source_hashes[names[stage]]=FileAccess.get_sha256(path)
+  var name: String = names[stage]
+  var code: String
+  if verified.is_empty():
+   var path := folder.path_join(name)
+   code = FileAccess.get_file_as_string(path)
+   source_hashes[name] = FileAccess.get_sha256(path)
+  else:
+   var entry: Dictionary = verified.get(name, {})
+   if entry.is_empty():
+    error = "Missing verified exposure shader " + name
+    return RID()
+   code = entry.source
+   source_hashes[name] = entry.sha256
   if stage=="compute":source.source_compute=code
   elif stage=="vertex":source.source_vertex=code
   else:source.source_fragment=code
@@ -47,7 +59,7 @@ func _uniform_set(shader:RID,uniforms:Array[RDUniform])->RID:return _keep(device
 func _raster(shader:RID,framebuffer:RID)->RID:
  var raster:=RDPipelineRasterizationState.new();raster.cull_mode=RenderingDevice.POLYGON_CULL_DISABLED;var colors:=RDPipelineColorBlendState.new();colors.attachments=[RDPipelineColorBlendStateAttachment.new()]
  return _keep(device.render_pipeline_create(shader,device.framebuffer_get_format(framebuffer),-1,RenderingDevice.RENDER_PRIMITIVE_TRIANGLES,raster,RDPipelineMultisampleState.new(),RDPipelineDepthStencilState.new(),colors))
-func initialize(rd:RenderingDevice,source_half:RID,parameters:Dictionary,folder:String)->bool:
+func initialize(rd:RenderingDevice,source_half:RID,parameters:Dictionary,folder:String,verified:Dictionary={})->bool:
  device=rd
  var source_format:=device.texture_get_format(source_half)
  if source_format.width!=1024 or source_format.height!=576 or source_format.format!=RenderingDevice.DATA_FORMAT_B10G11R11_UFLOAT_PACK32:error="Reference graph requires caller R11 1024x576 half-resolution input";return false
@@ -60,8 +72,8 @@ func initialize(rd:RenderingDevice,source_half:RID,parameters:Dictionary,folder:
  var blur_h:=_texture(64,36,RenderingDevice.DATA_FORMAT_R16_SFLOAT,color_usage);var blur_v:=_texture(64,36,RenderingDevice.DATA_FORMAT_R16_SFLOAT,color_usage)
  if not error.is_empty():return false
  outputs={"grid":grid,"log":log_texture,"blur_h":blur_h,"blur":blur_v}
- var grid_shader:=_shader(folder,{"compute":"grid.comp.glslinc"});var log_shader:=_shader(folder,{"compute":"log.comp.glslinc"})
- var down_shader:=_shader(folder,{"vertex":"fullscreen.vert.glslinc","fragment":"downsample.frag.glslinc"});var blur_shader:=_shader(folder,{"vertex":"blur.vert.glslinc","fragment":"blur.frag.glslinc"})
+ var grid_shader:=_shader(folder,{"compute":"grid.comp.glslinc"},verified);var log_shader:=_shader(folder,{"compute":"log.comp.glslinc"},verified)
+ var down_shader:=_shader(folder,{"vertex":"fullscreen.vert.glslinc","fragment":"downsample.frag.glslinc"},verified);var blur_shader:=_shader(folder,{"vertex":"blur.vert.glslinc","fragment":"blur.frag.glslinc"},verified)
  if not error.is_empty():return false
  _grid={"pipeline":_keep(device.compute_pipeline_create(grid_shader)),"set":_uniform_set(grid_shader,[_sample(0,source_half,point),_image(1,grid),_buffer(2,parameters.grid)]),"groups":Vector3i(16,9,1)}
  var source:=source_half;var down_pipeline:=RID();var width:=512;var height:=288
