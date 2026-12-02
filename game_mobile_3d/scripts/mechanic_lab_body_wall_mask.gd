@@ -72,14 +72,16 @@ func make_pipeline_sample(meshes: Array[MeshInstance3D], mist: Node3D) -> Node3D
 		if not is_instance_valid(mesh) or not mesh.is_visible_in_tree() or mesh.name not in BODY_MESHES:
 			continue
 		var geometry := mesh.mesh as ArrayMesh
-		if geometry == null:
+		var skeleton := mesh.get_node_or_null(mesh.skeleton) as Skeleton3D
+		if geometry == null or skeleton == null:
 			continue
 		var source := mesh.get_active_material(0)
 		var material: ShaderMaterial
 		if source is StandardMaterial3D:
 			material = _standard_mask(source)
 		elif source is ShaderMaterial:
-			var shader := _cover_shader(source.shader, mist)
+			var original := _original_shaders.get(source, source.shader) as Shader
+			var shader := _cover_shader(original, mist)
 			if shader != null:
 				material = source.duplicate() as ShaderMaterial
 				material.shader = shader
@@ -98,7 +100,7 @@ func make_pipeline_sample(meshes: Array[MeshInstance3D], mist: Node3D) -> Node3D
 		var sample := MeshInstance3D.new()
 		sample.mesh = mesh.mesh
 		sample.skin = mesh.skin
-		sample.skeleton = mesh.get_node(mesh.skeleton).get_path()
+		sample.skeleton = skeleton.get_path()
 		sample.layers = mesh.layers
 		sample.cast_shadow = mesh.cast_shadow
 		sample.material_override = invisible
