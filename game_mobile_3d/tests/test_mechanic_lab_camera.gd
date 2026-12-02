@@ -63,6 +63,7 @@ func run() -> void:
 		await check_sabre_dive_presentation(lab)
 	await check_aerial_contact_pose(lab)
 	await check_combat_framing_on_raised_floor(lab)
+	await check_crowded_contact_shadow(lab)
 	lab.free()
 	print("PAWN_SHAKE_RANGE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
@@ -339,6 +340,43 @@ func check_round_contact_shadow(lab) -> void:
 			"A later hit reuses the cylinder node and mesh")
 	lab.reset_player()
 	post.free()
+
+
+func check_crowded_contact_shadow(lab) -> void:
+	lab.reset_player()
+	var point: Vector3 = lab.player.global_position + Vector3.UP * 0.65
+	var scenery := Node3D.new()
+	lab.add_child(scenery)
+	scenery.global_position = point
+	var candidates: Array[Dictionary] = []
+	var wall_end := Vector3(0.72, 0.02, -1.22)
+	var wall_size := Vector3(0.08, 1.34, 1.52)
+	for i in 17:
+		var blocker := StaticBody3D.new()
+		var collision := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		var offset := wall_end if i == 0 else Vector3(-1.2 - 0.18 * (i % 4), -0.34, (i / 4.0 - 2.0) * 0.5)
+		box.size = wall_size if i == 0 else Vector3(0.10, 0.16, 0.17)
+		collision.shape = box
+		blocker.position = offset
+		blocker.add_child(collision)
+		scenery.add_child(blocker)
+		var nearest := offset.abs() - box.size * 0.5
+		var distance := nearest.max(Vector3.ZERO).length_squared()
+		candidates.append({"index": i, "distance": distance, "transform": collision.global_transform.scaled_local(box.size)})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance < b.distance)
+	await physics_frame
+	await physics_frame
+	lab._start_contact_light(point, 921, 2.3)
+	var active: Array[MeshInstance3D] = lab._contact_shadow_casters.filter(
+		func(caster: MeshInstance3D) -> bool: return caster.visible)
+	check(active.size() == 8, "Crowded contact shadows fit the existing eight-caster budget")
+	for candidate in candidates.slice(0, 8):
+		check(active.any(func(caster: MeshInstance3D) -> bool:
+			return caster.global_transform.is_equal_approx(candidate.transform)),
+			"Crowded contact shadows retain close blocker %d, including the wall's near edge" % candidate.index)
+	lab.reset_player()
+	scenery.free()
 
 func check_arena_contact_cover(lab) -> void:
 	lab.reset_player()

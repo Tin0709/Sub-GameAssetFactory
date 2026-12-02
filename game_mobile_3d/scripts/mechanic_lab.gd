@@ -117,6 +117,7 @@ const PLAYER_DAMAGE_MAX_SIDE_ADJUSTMENT := 0.5
 const CONTACT_LIGHT_DURATION := 0.17
 const CONTACT_SHADOW_LAYER := 1 << 18
 const CONTACT_SHADOW_LIMIT := 8
+const CONTACT_SHADOW_CANDIDATE_LIMIT := 4 * CONTACT_SHADOW_LIMIT
 const HEAVY_SHAKE_DURATION := 0.20
 const HEAVY_SHAKE_HZ := 15.0
 # These finishers share MD2's SmallMildFlashCameraShake class.
@@ -2920,15 +2921,7 @@ func _closest_effect_cover(point: Vector3, radius: float, limit: int, receiver :
 		var shape := _solid_blocker(hit, true)
 		if shape.is_empty():
 			continue
-		var pose: Transform3D = shape.transform
-		var half: Vector3 = shape.size * 0.5
-		var local_point := pose.affine_inverse() * point
-		var nearest := local_point.clamp(-half, half)
-		if shape.get("cylinder", false):
-			var radial := Vector2(local_point.x, local_point.z).limit_length(half.x)
-			nearest.x = radial.x
-			nearest.z = radial.y
-		candidates.append({"shape": shape, "distance_squared": point.distance_squared_to(pose * nearest)})
+		candidates.append({"shape": shape, "distance_squared": _effect_cover_distance_squared(shape, point)})
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance_squared < b.distance_squared)
 	var axes := PackedVector4Array()
 	var cylinder_mask := 0
@@ -2938,6 +2931,17 @@ func _closest_effect_cover(point: Vector3, radius: float, limit: int, receiver :
 			cylinder_mask |= 1 << index
 		axes.append_array(_unit_box_axes(shape, reference))
 	return {"axes": axes, "cylinder_mask": cylinder_mask} if not axes.is_empty() else {}
+
+func _effect_cover_distance_squared(shape: Dictionary, point: Vector3) -> float:
+	var pose: Transform3D = shape.transform
+	var half: Vector3 = shape.size * 0.5
+	var local_point := pose.affine_inverse() * point
+	var nearest := local_point.clamp(-half, half)
+	if shape.get("cylinder", false):
+		var radial := Vector2(local_point.x, local_point.z).limit_length(half.x)
+		nearest.x = radial.x
+		nearest.z = radial.y
+	return point.distance_squared_to(pose * nearest)
 
 func _box_blocker(blocker: Dictionary) -> Dictionary:
 	return _solid_blocker(blocker)
@@ -3234,15 +3238,28 @@ func _sample_contact_shadows(point: Vector3) -> void:
 		_contact_shadow_probe.collision_mask = 1
 		_contact_shadow_probe.exclude = [$Ground.get_rid(), player.get_rid()]
 	_contact_shadow_probe.transform = Transform3D(Basis.IDENTITY, point)
-	var hits := get_world_3d().direct_space_state.intersect_shape(_contact_shadow_probe, CONTACT_SHADOW_LIMIT)
-	var count := 0
+	var space := get_world_3d().direct_space_state
+	var hits := space.intersect_shape(_contact_shadow_probe, CONTACT_SHADOW_LIMIT)
+	var saturated := hits.size() == CONTACT_SHADOW_LIMIT
+	if saturated:
+		# The physics query can omit a nearby wall when its result fills with small props.
+		hits = space.intersect_shape(_contact_shadow_probe, CONTACT_SHADOW_CANDIDATE_LIMIT)
+	var samples: Array[Dictionary] = []
 	for hit in hits:
 		if not hit.collider is StaticBody3D:
 			continue
 		var sample := _solid_blocker(hit, true)
 		if sample.is_empty():
 			continue
-		if count == _contact_shadow_casters.size():
+		if saturated:
+			sample.distance_squared = _effect_cover_distance_squared(sample, point)
+		samples.append(sample)
+	if samples.size() > CONTACT_SHADOW_LIMIT:
+		samples.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance_squared < b.distance_squared)
+	var count := mini(samples.size(), CONTACT_SHADOW_LIMIT)
+	for index in count:
+		var sample := samples[index]
+		if index == _contact_shadow_casters.size():
 			var caster := MeshInstance3D.new()
 			if _contact_shadow_casters.is_empty():
 				_impact_light.shadow_caster_mask = CONTACT_SHADOW_LAYER
@@ -3254,13 +3271,12 @@ func _sample_contact_shadows(point: Vector3) -> void:
 			caster.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			$CombatEffects.add_child(caster)
 			_contact_shadow_casters.append(caster)
-		var caster := _contact_shadow_casters[count]
+		var caster := _contact_shadow_casters[index]
 		var mesh := _contact_shadow_mesh(sample.get("cylinder", false))
 		if caster.mesh != mesh:
 			caster.mesh = mesh
 		caster.global_transform = sample.transform.scaled_local(sample.size)
 		caster.show()
-		count += 1
 	for index in range(count, _contact_shadow_casters.size()):
 		_contact_shadow_casters[index].hide()
 	# Only nearby supported colliders enter the short-lived positional shadow pass.
