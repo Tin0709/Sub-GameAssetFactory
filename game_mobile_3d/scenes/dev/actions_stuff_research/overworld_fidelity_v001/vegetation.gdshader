@@ -375,10 +375,14 @@ void fragment(){
 		}
 	}
 #endif
+#ifdef GAF_SHRUB_LANTERN_EDGE
+	shrub_coverage = ALPHA;
+#else
 	grass_canopy_incident = vec3(0.0);
 	if (grass_canopy_ground_ev != 0.0 || (grass_terrain_responses.y > 0.0 && gaf_near_wall_fill.z > 0.0)) {
 		grass_canopy_incident = EMISSION / max(color, vec3(.001));
 	}
+#endif
 	EMISSION += color * (1.0 - METALLIC) * study_day_bounce_at_root;
 	EMISSION *= sole;
 	EMISSION += color * (1.0 - METALLIC) * gaf_replay_incident(foliage_world,vec3(0.0,1.0,0.0)) * (0.64 * sole);

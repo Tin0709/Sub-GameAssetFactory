@@ -20,7 +20,12 @@ varying vec3 grass_opening_incident;
 // Keep both terrain responses in one interpolator on Mobile.
 varying flat vec2 grass_terrain_responses;
 varying flat float grass_canopy_ground_ev;
+#ifdef GAF_SHRUB_LANTERN_EDGE
+uniform float shrub_lantern_edge = 0.0;
+varying float shrub_coverage;
+#else
 varying vec3 grass_canopy_incident;
+#endif
 float grass_fresnel(float x){float q=1.0-x;float q2=q*q;return q2*q2*q;}
 void light(){
 	float shadow_attenuation = GAF_RESOLVE_TERRAIN_SHADOW;
@@ -79,12 +84,14 @@ void light(){
 		canopy_delta = gaf_canopy_ground_delta(grass_canopy_ground_ev, shadow_attenuation);
 	}
 	DIFFUSE_LIGHT += shade_fill * (ground_fill * (1.0 + canopy_delta.y));
+#ifndef GAF_SHRUB_LANTERN_EDGE
 	DIFFUSE_LIGHT += grass_canopy_incident * canopy_delta.x;
 	if (grass_terrain_responses.y > 0.0 && shade_fill.g > 0.0 && shadow_attenuation < .58) {
 		float coverage = grass_terrain_responses.y * gaf_terrace_shadow_weight(shadow_attenuation);
 		vec3 reduction = gaf_near_wall_fill.w * shade_fill * ground_fill + gaf_near_wall_fill.z * grass_canopy_incident;
 		DIFFUSE_LIGHT -= reduction * coverage;
 	}
+#endif
 	float opening_fill = gaf_diffuse_opening_weight(LIGHT_IS_DIRECTIONAL, LIGHT, LIGHT_COLOR, INV_VIEW_MATRIX, shadow_attenuation * cloud);
 	if (opening_fill > 0.0) {
 		DIFFUSE_LIGHT += grass_opening_incident * (0.65 * opening_fill);
@@ -116,6 +123,13 @@ void light(){
 			// Blend toward a wider diffuse response on the flower heads.
 			float broad_diffuse = .65 * front + .35 * max(world_light.y, 0.0);
 			response = mix(response, vec3(broad_diffuse), head * petal_sun.w);
+		}
+#endif
+#ifdef GAF_SHRUB_LANTERN_EDGE
+		// Preserve AA coverage and suppress only the carried lamp on partially covered leaf edges.
+		if (shrub_lantern_edge > 0.0 && point_transfer < 1.0 && gaf_is_player_point(LIGHT_IS_DIRECTIONAL, LIGHT_COLOR.b)) {
+			float edge = 1.0 - smoothstep(.08, .86, shrub_coverage);
+			response *= 1.0 - shrub_lantern_edge * edge;
 		}
 #endif
 		float gain = gaf_opening_gain(LIGHT_IS_DIRECTIONAL, shadow_attenuation * cloud);

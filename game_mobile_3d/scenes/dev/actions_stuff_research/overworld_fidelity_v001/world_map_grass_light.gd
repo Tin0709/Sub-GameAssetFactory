@@ -113,6 +113,9 @@ func _coverage_texture(atlas: Texture2D) -> Texture2D:
 func apply(materials:Array[ShaderMaterial],enabled:bool,edge_sampling:bool)->void:
 	restore()
 	if not enabled or not supported():return
+	var profile: Resource = world.showcase._biome_profile
+	var shrub_edge := float(profile.shrub_lantern_edge) if profile != null else 0.
+	shrub_edge = clampf(shrub_edge, 0., 1.) if is_finite(shrub_edge) else 0.
 	for material:ShaderMaterial in materials:
 		var turf: bool = material.get_shader_parameter("tinted_grass") == true
 		if not turf and not material.has_meta("plains_foliage_transmission"):
@@ -127,12 +130,16 @@ func apply(materials:Array[ShaderMaterial],enabled:bool,edge_sampling:bool)->voi
 		if edge_sampling and material.has_meta("plains_foliage_color_mips"):
 			color_mips = material.get_meta("plains_foliage_color_mips")
 		var flower: bool = material.has_meta("plains_flower")
-		var features := Vector4i(int(edge_sampling), int(color_mips != null), int(flower), int(coverage != null))
+		var shrub := not turf and coverage != null and shrub_edge > 0. and material.has_meta("plains_shrub")
+		var edge_variant := 2 if shrub else int(edge_sampling)
+		var features := Vector4i(edge_variant, int(color_mips != null), int(flower), int(coverage != null))
 		var variants:Dictionary=_variants.get_or_add(source,{})
 		if not variants.has(features):
 			var variant:=Shader.new();variant.resource_name="Grass lighting · captured world normal"
 			var header:="shader_type spatial;\n#define GAF_REFERENCE_GRASS_LIGHTING"
 			if edge_sampling:header+="\n#define GAF_GRASS_EDGE_SAMPLING"
+			if shrub:
+				header += "\n#define GAF_SHRUB_LANTERN_EDGE"
 			if coverage != null:
 				header += "\n#define GAF_GRASS_COVERAGE_MIPS"
 			if color_mips != null:
@@ -150,6 +157,8 @@ func apply(materials:Array[ShaderMaterial],enabled:bool,edge_sampling:bool)->voi
 			material.set_shader_parameter("edge_atlas", coverage if coverage != null else edge_atlas)
 		if color_mips != null:
 			material.set_shader_parameter("foliage_color_mips",color_mips)
+		if shrub:
+			material.set_shader_parameter("shrub_lantern_edge", shrub_edge)
 		material.set_shader_parameter("study_grass_up_weight",weight if turf else 0.)
 		material.set_shader_parameter("study_transmission",material.get_meta("plains_foliage_transmission",.1248))
 		if flower:

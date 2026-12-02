@@ -270,6 +270,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 2., .01) var stone_bounce_focus := 0.
 ## Range in exposure stops for sky fill from blade base to tip during daylight.
 @export_range(0., .6, .01) var grass_sky_height := 0.
+## Reduce carried-lamp diffuse at the antialiased edges of low shrubs.
+@export_range(0., 1., .01) var shrub_lantern_edge := 0.
 ## Blend toward the turf atlas chroma (X) and reduce base luminance in EV (Y).
 @export var grass_ground_tone := Vector2.ZERO
 ## Strength of the terrain relief adjustment to supplemental grass shade, clear and overcast.
