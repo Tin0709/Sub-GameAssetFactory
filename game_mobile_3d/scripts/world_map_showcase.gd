@@ -698,6 +698,7 @@ func setup(world:Node3D)->void:
 		var prepare_surface := _lighting_scale(&"forest_replay_placement") == 1. \
 			and _lighting_scale(&"forest_replay_bounce") > 0. and _lighting_scale(&"forest_replay_surface_bounce") > 0.
 		forest_replay.prepare(level, prepare_surface)
+	phase_finish.prepare_lantern_shader()
 	level.get_node("HUD/Help").hide();level.get_node("HUD/Status").hide()
 	DisplayServer.window_set_title("GameAssetFactory · Overworld Showcase · A&S / MD2 Sabre · L HUD")
 	print("WORLD_MAP_SHOWCASE_READY ",JSON.stringify({"primary_ready":unavailable_reason.is_empty(),"private_external":true,"hour":hour,"experimental_terrain_sky":false}))
@@ -4603,10 +4604,14 @@ func daylight_exposure_neighborhood_weight() -> float:
 	var away_from_noon := smoothstep(.25, 3.4, absf(time - 12.))
 	return _lighting_scale(&"exposure_neighborhood_limit") * daylight * away_from_noon
 
+func lantern_exposure_configured() -> bool:
+	return _biome_profile != null and _biome_profile.lantern_exposure > 0. \
+		and not _balanced_preview and not _flat_lab and lantern_overhead and level.view_mode == "gameplay" \
+		and is_instance_valid(_player_light) and _lighting_scale(&"lantern_exposure") > 0. \
+		and _lighting_scale(&"lantern") > 0.
+
 func lantern_exposure_amount() -> float:
-	if _biome_profile == null or _balanced_preview or _flat_lab or not lantern_overhead:
-		return 0.
-	if level.view_mode != "gameplay" or not is_instance_valid(_player_light) or not _player_light.visible:
+	if not lantern_exposure_configured() or not _player_light.visible:
 		return 0.
 	return _biome_profile.lantern_exposure * _lighting_scale(&"lantern_exposure") \
 		* smoothstep(.25, .65, _player_light.light_energy)

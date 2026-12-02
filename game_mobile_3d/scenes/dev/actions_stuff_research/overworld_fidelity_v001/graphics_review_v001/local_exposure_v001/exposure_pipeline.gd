@@ -9,6 +9,18 @@ class ProgramCache extends RefCounted:
  var shaders: Dictionary[String, RID] = {}
  var pipelines: Dictionary = {}
 
+ func prepare(rd: RenderingDevice, verified: Dictionary) -> bool:
+  if verified.is_empty() or (device != null and device != rd):
+   return false
+  var hashes := {}
+  for name: String in verified:
+   hashes[name] = verified[name].sha256
+  if hashes != verified_sources:
+   release_on_render_thread()
+   verified_sources = hashes
+  device = rd
+  return true
+
  func release_on_render_thread() -> void:
   if device == null: return
   for pipeline: RID in pipelines.values():
@@ -109,17 +121,8 @@ func _raster(shader:RID,framebuffer:RID)->RID:
  return _keep(pipeline)
 func initialize(rd:RenderingDevice,source_half:RID,parameters:Dictionary,folder:String,verified:Dictionary={})->bool:
  device=rd
- if programs != null:
-  if verified.is_empty() or (programs.device != null and programs.device != device):
-   programs = null
-  else:
-   var hashes := {}
-   for name: String in verified:
-    hashes[name] = verified[name].sha256
-   if hashes != programs.verified_sources:
-    programs.release_on_render_thread()
-    programs.verified_sources = hashes
-   programs.device = device
+ if programs != null and not programs.prepare(rd, verified):
+  programs = null
  var source_format:=device.texture_get_format(source_half)
  if source_format.width!=1024 or source_format.height!=576 or source_format.format!=RenderingDevice.DATA_FORMAT_B10G11R11_UFLOAT_PACK32:error="Reference graph requires caller R11 1024x576 half-resolution input";return false
  var sampled_copy:=RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT|RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT

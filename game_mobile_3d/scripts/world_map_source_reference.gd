@@ -178,14 +178,28 @@ func _bind_lantern_depth(rd: RenderingDevice, depth: RID, data: PackedByteArray)
  _lantern_samples = 4 if format.samples == RenderingDevice.TEXTURE_SAMPLES_4 else 2
  return true
 
-func _build_lantern_pipeline(rd: RenderingDevice, data: PackedByteArray) -> bool:
+func _lantern_fragment() -> String:
+ return _final_fragment(LanternExposure.SHADER,
+  "gain_ev=gaf_lantern_exposure(gain_ev,color.rgb,luminance,uv,pixel);")
+
+func prepare_lantern_shader_on_render_thread() -> void:
+ var rd := RenderingServer.get_rendering_device()
+ if rd == null or _graph.programs == null or not _graph.programs.prepare(rd, _verified_kernels):
+  return
+ _compile_lantern_shader(rd, false)
+
+func _compile_lantern_shader(rd: RenderingDevice, report_error: bool) -> RID:
  var previous_error := _error
- _lantern_shader = _compile_raster(rd, _final_fragment(LanternExposure.SHADER,
-  "gain_ev=gaf_lantern_exposure(gain_ev,color.rgb,luminance,uv,pixel);"))
+ var shader := _compile_raster(rd, _lantern_fragment())
  var compile_error := _error
  _error = previous_error
- if not _lantern_shader.is_valid():
+ if report_error and not shader.is_valid():
   _set_lantern_error(compile_error if not compile_error.is_empty() else "Could not compile lantern exposure")
+ return shader
+
+func _build_lantern_pipeline(rd: RenderingDevice, data: PackedByteArray) -> bool:
+ _lantern_shader = _compile_lantern_shader(rd, true)
+ if not _lantern_shader.is_valid():
   return false
  _lantern_pipeline = _raster_pipeline(rd, _lantern_shader, _scene_fb)
  if not rd.render_pipeline_is_valid(_lantern_pipeline):

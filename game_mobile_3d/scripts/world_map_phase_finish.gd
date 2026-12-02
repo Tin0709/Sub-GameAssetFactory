@@ -27,6 +27,7 @@ var _profile_sha:=""
 var _verified:=false
 var _native:CompositorEffect
 var _reference_programs: RefCounted
+var _reference_programs_unclaimed := false
 var _effect:CompositorEffect
 var _compositor:Compositor
 var _environment:Environment
@@ -54,6 +55,19 @@ func setup(value:Node)->void:
  if _verified and ResourceLoader.exists(REFERENCE_PATH):
   REFERENCE = load(REFERENCE_PATH)
   _source_reference = load(SOURCE_REFERENCE_PATH)
+func prepare_lantern_shader() -> void:
+ if _reference_programs != null or not requested or not available() or not showcase.forest_active() \
+   or showcase.atmosphere_review != "combined" or not showcase.coupled_bloom \
+   or not showcase.lantern_exposure_configured() or not DepthDiffusion.supported(showcase.level.get_viewport()):
+  return
+ var preparer: CompositorEffect = _source_reference.new()
+ if not preparer.configure_external(_profile_path):
+  return
+ # Warm the cached shader during map setup. Active frames still bind their own depth.
+ _reference_programs = preparer.share_reference_programs(null)
+ _reference_programs_unclaimed = true
+ RenderingServer.call_on_render_thread(func(): preparer.prepare_lantern_shader_on_render_thread())
+
 func available()->bool:
  if not _verified or REFERENCE == null or _source_reference == null or showcase==null or showcase.level==null or not showcase.unavailable_reason.is_empty():return false
  var effect=showcase.level.look._exposure_effect
@@ -99,6 +113,7 @@ func release(keep_programs := false)->void:
   _grade_owned=false;showcase.grade_review.set_requested(_saved_grade)
   if source_toggle!=null:source_toggle.set_pressed_no_signal(_saved_grade)
 func _release_reference_programs() -> void:
+ _reference_programs_unclaimed = false
  if _reference_programs != null:
   var programs := _reference_programs
   RenderingServer.call_on_render_thread(func(): programs.release_on_render_thread())
@@ -118,7 +133,8 @@ func refresh()->void:
  var wanted := eligible and weight > 0.
  if _effect!=null and(not wanted or effect!=_effect or compositor!=_compositor):
   release(eligible and weight == 0. and effect == _effect and compositor == _compositor)
- elif not eligible:
+ elif not eligible and not _reference_programs_unclaimed:
+  # On first load the base compositor may need a frame before claiming the prepared program.
   _release_reference_programs()
  if source_toggle!=null:source_toggle.disabled=_grade_owned or not showcase.grade_review.available()
  if not wanted:return
@@ -127,6 +143,7 @@ func refresh()->void:
   _native=_source_reference.new()
   if not _native.configure_external(_profile_path):_fail(_native.snapshot().error);return
   _reference_programs = _native.share_reference_programs(_reference_programs)
+  _reference_programs_unclaimed = false
   _native.set_strength(0.)
   _effect=effect;_compositor=compositor
   _saved_grade=showcase.grade_review.requested;showcase.grade_review.set_requested(false);_grade_owned=true
