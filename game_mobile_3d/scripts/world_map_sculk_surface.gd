@@ -13,17 +13,22 @@ var material: ShaderMaterial
 
 var attempted := false
 var _frame := -1
+var _emission_frame := -1.
 var _submitted := Vector2.INF
 
 func available(world: Node3D) -> bool:
 	return world != null and not world.sculk_surface_sites.is_empty() and OS.has_feature("editor") \
 		and RenderingServer.get_current_rendering_method() == "mobile" and RenderingServer.get_rendering_device() != null
 
-func update(world: Node3D, coverage: float, strength: float) -> void:
-	var visible := coverage > 0.0 and strength > 0.0
-	if visible and not attempted and available(world):
+func prepare(world: Node3D) -> void:
+	if not attempted and available(world):
 		attempted = true
 		_load(world)
+
+func update(world: Node3D, coverage: float, strength: float) -> void:
+	var visible := coverage > 0.0 and strength > 0.0
+	if visible:
+		prepare(world)
 	if not is_instance_valid(mesh_batch):
 		return
 	if mesh_batch.visible != visible:
@@ -101,8 +106,14 @@ func _load(world: Node3D) -> void:
 func advance_clock(seconds: float) -> void:
 	if not is_instance_valid(mesh_batch) or not mesh_batch.visible:
 		return
-	var frame := floori(fposmod(seconds * .5, 1.) * 16.)
-	if frame == _frame:
+	var atlas_frame := fposmod(seconds * .5, 1.) * 16.
+	if atlas_frame == _emission_frame:
 		return
-	_frame = frame
-	material.set_shader_parameter("atlas_cell", Vector2i(frame % 4, frame >> 2))
+	_emission_frame = atlas_frame
+	var frame := floori(atlas_frame)
+	if frame != _frame:
+		_frame = frame
+		material.set_shader_parameter("atlas_cell", Vector2i(frame % 4, frame >> 2))
+	var next_frame := (frame + 1) % 16
+	material.set_shader_parameter("next_emission_frame",
+		Vector3(next_frame % 4, next_frame >> 2, smoothstep(0., 1., atlas_frame - frame)))

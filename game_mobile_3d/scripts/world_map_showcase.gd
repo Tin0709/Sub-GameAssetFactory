@@ -2545,7 +2545,9 @@ func _lighting_scale_default(effect: StringName) -> float:
 		return .48
 	if effect == &"night_stone_top_cool":
 		return .12
-	if effect in [&"sculk_surface", &"forest_path_placement", &"forest_path_air_beam", &"night_depth_scatter"]:
+	if effect == &"sculk_surface":
+		return _biome_profile.sculk_surface_strength if _biome_profile != null else 0.
+	if effect in [&"forest_path_placement", &"forest_path_air_beam", &"night_depth_scatter"]:
 		return 0.
 	if effect == &"forest_daylight_accents":
 		return .65
@@ -4618,10 +4620,13 @@ func _sync_forest_night_lights() -> void:
 	var path_phase := 0.0
 	var night_strength := _lighting_scale(&"forest_accents")
 	var day_strength := _lighting_scale(&"forest_daylight_accents")
+	var sculk_strength := _lighting_scale(&"sculk_surface")
 	if forest_active() and unavailable_reason.is_empty() and atmosphere_review == "combined" and level.grove != null and level.grove.spruce_visible():
 		# The first clock tick outside Noon should only reveal an already prepared batch.
 		if day_strength > 0.0 or night_strength > 0.0:
 			forest_accents.prepare(level)
+		if sculk_strength > 0.0 and not _balanced_preview:
+			sculk_surface.prepare(level)
 		phase = moonlight_weight(hour)
 		day = PHASE_FINISH.phase_weight(hour) * _balanced_daylight_weight()
 		path_phase = phase
@@ -4632,7 +4637,8 @@ func _sync_forest_night_lights() -> void:
 		forest_accents.update(level, day, day_strength)
 	else:
 		forest_accents.update(level, phase, night_strength)
-	sculk_surface.update(level, maxf(day, phase) if not _balanced_preview else 0., _lighting_scale(&"sculk_surface"))
+	var sculk_phase := phase if _biome_profile != null and _biome_profile.sculk_surface_night_only else maxf(day, phase)
+	sculk_surface.update(level, 0. if _balanced_preview else sculk_phase, sculk_strength)
 	forest_replay.update(level, replay_phase, _lighting_scale(&"forest_replay_emission"),
 		_lighting_scale(&"forest_replay_placement") == 1., _lighting_scale(&"forest_replay_halo") * lerpf(1.0, .67, _night_glare_weight()))
 	if _point_kernel_owner != null and _point_kernel_owner.get_ref() == self:

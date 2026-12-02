@@ -132,6 +132,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Bright-leaf response to the supported player lamp at twilight.
 @export_range(0., 1., .01) var twilight_leaf_lamp_shoulder_strength := 0.
 @export_range(0., 1., .01) var night_leaf_lamp_shoulder_strength := 0.
+## Default strength and phase policy for optional, map-authored Sculk patches.
+@export_range(0., 1., .01) var sculk_surface_strength := 0.
+@export var sculk_surface_night_only := false
 ## Additional diffuse sky on supported player materials under canopy.
 ## Curve X is normalized hour and Y is a gain from 0 to 1.
 @export var actor_shade_sky_by_hour: Curve
