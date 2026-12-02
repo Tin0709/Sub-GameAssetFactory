@@ -214,7 +214,7 @@ func _sync_clouds() -> void:
 	var clock: float = look.cloud_clock
 	var enabled_changed := not _clouds_bound or enabled != _clouds_enabled
 	var field_changed := not _clouds_bound or field != _cloud_field
-	var shape_changed := not _clouds_bound or shape != _cloud_shape
+	var shape_changed: bool = not _clouds_bound or shape != _cloud_shape
 	var time_changed := not _clouds_bound or clock != _cloud_time
 	if not (enabled_changed or field_changed or shape_changed or time_changed):
 		return
