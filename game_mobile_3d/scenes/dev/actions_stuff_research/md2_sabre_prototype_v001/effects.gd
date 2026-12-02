@@ -16,6 +16,8 @@ const RIBBON_LIFETIME := 0.14
 const COVER_EDGE_STEPS := 6
 const RIBBON_TINT := Color(1.0, 0.73, 0.23)
 const RIBBON_EDGE_TINT := Color(1.0, 0.97, 0.82)
+signal blade_sparks_born(point: Vector3)
+
 var samples:Array[Dictionary]=[]
 var particles:Array[Dictionary]=[]
 var clock:=0.
@@ -229,6 +231,7 @@ func _burst(point: Vector3, direction: Vector3, publish_sample := false, sample_
 		var duration:=_rng.randf_range(.13,.3)
 		particle.position=point;particle.velocity=direction.normalized()*_rng.randf_range(.2,.8)+Vector3(_rng.randf_range(-.7,.7),_rng.randf_range(.1,.7),_rng.randf_range(-.7,.7))
 		particle.origin = point
+		particle.landing = landing
 		if landing:
 			particle.velocity = launch_basis * Vector3(particle.velocity)
 			_undrawn_landing_sparks[index] = particle.velocity
@@ -243,6 +246,8 @@ func _burst(point: Vector3, direction: Vector3, publish_sample := false, sample_
 		if added>=8:break
 	if added > 0:
 		_spark_empty_since = INF
+		if not landing:
+			blade_sparks_born.emit(point)
 func contact(point: Vector3, direction: Vector3, publish_sample := false, sample_time := -1.0) -> void:
 	if enabled:
 		_burst(point, direction, publish_sample, sample_time)
@@ -428,7 +433,7 @@ func _present_sparks(time: float, use_current_state: bool) -> void:
 		if cover_enabled and fade > 0.0:
 			# Use the shown position so cover follows the interpolated particle.
 			var offset := sparks.global_basis * (position - Vector3(particle.origin))
-			spark_batch.set_instance_custom_data(i, Color(offset.x, offset.y, offset.z, 0.0))
+			spark_batch.set_instance_custom_data(i, Color(offset.x, offset.y, offset.z, 0.0 if particle.landing else 1.0))
 		if opacity > 0.0:
 			if _trim_spark_draw_range:
 				bounds = AABB(position, Vector3.ZERO) if visible_slots == 0 else bounds.expand(position)

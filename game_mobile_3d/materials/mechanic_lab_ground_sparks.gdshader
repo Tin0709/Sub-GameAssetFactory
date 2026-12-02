@@ -7,8 +7,12 @@ uniform float opacity_scale = 1.0;
 uniform int cover_count = 0;
 uniform int cover_cylinder_mask = 0;
 uniform vec4 cover_axes[6];
+uniform int blade_cover_count = 0;
+uniform int blade_cover_cylinder_mask = 0;
+uniform vec4 blade_cover_axes[6];
 
 varying flat vec3 emitter_world;
+varying flat float blade_spark;
 varying vec3 spark_world;
 
 void vertex() {
@@ -17,6 +21,7 @@ void vertex() {
 	vec3 offset = INV_VIEW_MATRIX[0].xyz * VERTEX.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y;
 	spark_world = centre + offset;
 	emitter_world = centre - INSTANCE_CUSTOM.xyz;
+	blade_spark = INSTANCE_CUSTOM.w;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(spark_world, 1.0);
 }
 
@@ -25,9 +30,15 @@ void fragment() {
 	if (opacity <= 0.0) {
 		discard;
 	}
-	for (int i = 0; i < cover_count; i++) {
-		if (lab_unit_solid_occludes(emitter_world, spark_world,
-				cover_axes[3 * i], cover_axes[3 * i + 1], cover_axes[3 * i + 2], (cover_cylinder_mask & (1 << i)) != 0)) {
+	bool blade = blade_spark > 0.5;
+	int count = blade ? blade_cover_count : cover_count;
+	int cylinder_mask = blade ? blade_cover_cylinder_mask : cover_cylinder_mask;
+	for (int i = 0; i < count; i++) {
+		int row = 3 * i;
+		vec4 x = blade ? blade_cover_axes[row] : cover_axes[row];
+		vec4 y = blade ? blade_cover_axes[row + 1] : cover_axes[row + 1];
+		vec4 z = blade ? blade_cover_axes[row + 2] : cover_axes[row + 2];
+		if (lab_unit_solid_occludes(emitter_world, spark_world, x, y, z, (cylinder_mask & (1 << i)) != 0)) {
 			discard;
 		}
 	}

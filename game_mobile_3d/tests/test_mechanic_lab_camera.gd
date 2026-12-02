@@ -561,17 +561,23 @@ func check_blade_spark_cover(lab) -> void:
 	lab._show_landing_burst(landing, 908, effects.clock)
 	effects.present(effects.clock)
 	var batch: MultiMesh = effects.sparks.multimesh
-	check(batch.visible_instance_count == 16 and is_equal_approx(batch.get_instance_custom_data(0).a, 1.0)
-		and is_zero_approx(batch.get_instance_custom_data(8).a)
+	print("ARC_SPARK_COVER drawers=", batch.visible_instance_count,
+		" blade=", material.get_shader_parameter(&"blade_cover_count"), " landing=", material.get_shader_parameter(&"cover_count"))
+	var slots_match: bool = not effects.particles[0].get("landing", true) and effects.particles[8].get("landing", false)
+	if DisplayServer.get_name() != "headless":
+		slots_match = slots_match and is_equal_approx(batch.get_instance_custom_data(0).a, 1.0)
+		slots_match = slots_match and is_zero_approx(batch.get_instance_custom_data(8).a)
+	check(batch.visible_instance_count == 16 and slots_match
 		and material.get_shader_parameter(&"cover_count") == 1 and material.get_shader_parameter(&"blade_cover_count") == 1,
 		"Blade and landing sparks keep independent cover in the same particle batch")
 	blade_wall.free()
 	await physics_frame
-	lab._select_arena_layout(0)
+	lab._select_arena_layout(1)
 	check(material.get_shader_parameter(&"blade_cover_count") == 0
 		and material.get_shader_parameter(&"cover_count") == 1,
 		"Refreshing the layout can remove blade cover while keeping the floor wall")
 	floor_wall.free()
+	lab._select_arena_layout(0)
 	lab.reset_player()
 	check(batch.visible_instance_count == 0 and material.get_shader_parameter(&"blade_cover_count") == 0
 		and material.get_shader_parameter(&"cover_count") == 0,

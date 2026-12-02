@@ -278,6 +278,7 @@ var _tool_slam_ring: MeshInstance3D
 var _tool_slam_material: ShaderMaterial
 var _ground_spark_material: ShaderMaterial
 var _landing_spark_origin := Vector3.INF
+var _blade_spark_origin := Vector3.INF
 var _tool_slam_footprint := PhysicsShapeQueryParameters3D.new()
 var _tool_slam_time := -1.0
 var _tool_slam_pending := false
@@ -617,6 +618,7 @@ func _ready() -> void:
 		_ground_spark_material = ShaderMaterial.new()
 		_ground_spark_material.shader = GROUND_SPARK_SHADER
 		player.effects.use_spark_cover(_ground_spark_material, true)
+		player.effects.blade_sparks_born.connect(_on_blade_sparks_born)
 		player.tool_ground_cue.connect(_queue_tool_ground_cue)
 		player.tool_swing_audio_cue.connect(_on_tool_swing_audio_cue)
 		player.tool_landing_audio_cue.connect(_on_tool_landing_audio_cue)
@@ -1685,7 +1687,9 @@ func _select_arena_layout(index: int) -> bool:
 				ranged.refresh_impact_cover()
 		_refresh_tool_slam_cover()
 		if _landing_spark_origin.is_finite():
-			_refresh_landing_spark_cover()
+			_sample_arc_spark_cover(_landing_spark_origin)
+		if _blade_spark_origin.is_finite():
+			_sample_arc_spark_cover(_blade_spark_origin, "blade_")
 		if _movement_dust != null:
 			if index < current:
 				_movement_dust.resume_unsupported_debris()
@@ -2543,7 +2547,7 @@ func _on_sabre_landing(point: Vector3, serial: int) -> void:
 
 func _show_landing_burst(point: Vector3, serial: int, sample_time: float, landing_audio := Callable()) -> void:
 	_landing_spark_origin = point + _slam_burst_normal * 0.12
-	_refresh_landing_spark_cover()
+	_sample_arc_spark_cover(_landing_spark_origin)
 	player.effects.landing_contact(_landing_spark_origin, sample_time, _slam_burst_normal)
 	_start_contact_light(point + Vector3.UP * 0.60, serial, 2.3, sample_time)
 	if landing_audio.is_valid():
@@ -2558,18 +2562,22 @@ func _show_landing_burst(point: Vector3, serial: int, sample_time: float, landin
 				_pending_ground_surface_audio.append({"tick": Engine.get_physics_frames(),
 					"point": contact.position, "surface": contact.surface})
 
-func _refresh_landing_spark_cover() -> void:
+func _on_blade_sparks_born(point: Vector3) -> void:
+	_blade_spark_origin = point
+	_sample_arc_spark_cover(point, "blade_")
+
+func _sample_arc_spark_cover(origin: Vector3, prefix := "") -> void:
 	# Refresh the shader without respawning a queued or visible burst.
 	var cover := {}
-	if _landing_spark_origin.is_finite():
+	if origin.is_finite():
 		# The longest legacy spark lives for 0.3 s and travels under half a metre.
-		cover = _closest_effect_cover(_landing_spark_origin, 0.50, MovementDust.COMBAT_PARTICLE_COVER_BOXES)
+		cover = _closest_effect_cover(origin, 0.50, MovementDust.COMBAT_PARTICLE_COVER_BOXES)
 	var axes: PackedVector4Array = cover.get("axes", PackedVector4Array())
-	_ground_spark_material.set_shader_parameter(&"cover_count", axes.size() / 3)
-	_ground_spark_material.set_shader_parameter(&"cover_cylinder_mask", cover.get("cylinder_mask", 0))
+	_ground_spark_material.set_shader_parameter(prefix + "cover_count", axes.size() / 3)
+	_ground_spark_material.set_shader_parameter(prefix + "cover_cylinder_mask", cover.get("cylinder_mask", 0))
 	if not axes.is_empty():
 		axes.resize(MovementDust.COMBAT_PARTICLE_COVER_BOXES * 3)
-		_ground_spark_material.set_shader_parameter(&"cover_axes", axes)
+		_ground_spark_material.set_shader_parameter(prefix + "cover_axes", axes)
 
 func _setup_tool_slam_ring() -> void:
 	var mesh := PlaneMesh.new()
@@ -3601,7 +3609,10 @@ func _clear_contact_light() -> void:
 	_clear_weapon_wall_mask()
 	if _landing_spark_origin.is_finite():
 		_landing_spark_origin = Vector3.INF
-		_refresh_landing_spark_cover()
+		_sample_arc_spark_cover(_landing_spark_origin)
+	if _blade_spark_origin.is_finite():
+		_blade_spark_origin = Vector3.INF
+		_sample_arc_spark_cover(_blade_spark_origin, "blade_")
 	if not _pending_melee_contact_fx.is_empty() or not _pending_melee_feedback.is_empty():
 		# A reset discards the old pose and transient effects. Show the health
 		# already committed by simulation, even if its last cue was pending.
