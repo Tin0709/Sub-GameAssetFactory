@@ -30,6 +30,12 @@ func run() -> void:
 		quit(1)
 		return
 	var args := OS.get_cmdline_user_args()
+	if "--zombie-dust-wall" in args:
+		await check_zombie_dust_wall(lab)
+		print("ZOMBIE_DUST_WALL failures=", failures)
+		lab.free()
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--running-wake-wall" in args:
 		await check_running_wake_wall(lab, wind, dust)
 		print("RUNNING_WAKE_WALL failures=", failures)
@@ -151,6 +157,7 @@ func run() -> void:
 	await check_dust_contact_clock(lab, dust)
 	await check_ordinary_landing_wall(lab, dust)
 	await check_zombie_steps_on_slab(lab)
+	await check_zombie_dust_wall(lab)
 	await check_zombie_dust_contact_clock(lab)
 	await check_selected_landing_surfaces(lab, dust)
 	await check_axe_ground_contact_dust(lab, dust)
@@ -2606,6 +2613,32 @@ func check_zombie_steps_on_slab(lab) -> void:
 	toggle.button_pressed = false
 	lab.reset_player()
 	await process_frame
+
+func check_zombie_dust_wall(lab) -> void:
+	lab.reset_player()
+	var dust := lab.get_node("ZombieStepDust") as MultiMeshInstance3D
+	var batch := dust.multimesh
+	var material := batch.mesh.material as ShaderMaterial
+	check(lab._select_arena_layout(1), "Zombie footstep dust has the selectable stone wall")
+	lab._on_zombie_step(Vector3(4.4, 0.0, -4.4))
+	await process_frame
+	await process_frame
+	check(batch.visible_instance_count == 1, "The supported footstep beside the wall uses the shared batch")
+	var centers: Variant = material.get_shader_parameter(&"wall_centers")
+	var halves: Variant = material.get_shader_parameter(&"wall_extents")
+	check(material.get_shader_parameter(&"wall_count") == 1 and centers[0] == Vector3(0.0, 1.25, -4.875)
+		and halves[0] == Vector3(4.5, 1.25, 0.375), "The batch clips against the actual rear wall bounds")
+	var pose := batch.get_instance_transform(0)
+	var data := batch.get_instance_custom_data(0)
+	check(lab._select_arena_layout(2) and material.get_shader_parameter(&"wall_count") == 2,
+		"The second arena wall is included in the same batch")
+	check(lab._select_arena_layout(0) and material.get_shader_parameter(&"wall_count") == 0
+		and dust.multimesh == batch and batch.visible_instance_count == 1
+		and batch.get_instance_transform(0) == pose and batch.get_instance_custom_data(0) == data,
+		"Removing cover preserves the same playing footstep puff")
+	lab.reset_player()
+	await physics_frame
+
 
 func check_zombie_dust_contact_clock(lab) -> void:
 	var dust := lab.get_node_or_null("ZombieStepDust") as MultiMeshInstance3D

@@ -8,6 +8,7 @@ const TICK_WRAP := 2048
 const INSTANCE_FLOATS := 16
 const BUFFER_UPLOAD_MIN := 48
 const ATLAS_CELLS := 32
+const MAX_WALLS := 2
 const SURFACE_PALETTE_INDEX := {"grass": 0, "dirt": 1, "stone": 2}
 # Half-open pixel bounds of the nonzero alpha in the verified smoke atlas.
 const SMOKE_CELL_BOUNDS := {
@@ -76,6 +77,20 @@ func setup(texture: Texture2D, alpha: PackedFloat32Array, alpha_duration: float,
 	_random.seed = 78105
 	set_process(false)
 	return true
+
+func set_wall_bounds(bounds: Array[AABB]) -> void:
+	var centers := PackedVector3Array()
+	var halves := PackedVector3Array()
+	centers.resize(MAX_WALLS)
+	halves.resize(MAX_WALLS)
+	var count := mini(bounds.size(), MAX_WALLS)
+	for index in count:
+		centers[index] = bounds[index].get_center()
+		halves[index] = bounds[index].size * 0.5
+	_material.set_shader_parameter(&"wall_centers", centers)
+	_material.set_shader_parameter(&"wall_extents", halves)
+	_material.set_shader_parameter(&"wall_count", count)
+
 
 func make_pipeline_sample() -> MultiMeshInstance3D:
 	if multimesh.visible_instance_count != 0:
