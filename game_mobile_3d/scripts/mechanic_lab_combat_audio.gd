@@ -284,6 +284,7 @@ const REACTION_POOL := 1
 const ATTACK_POOL := 2
 const STEP_POOL := 3
 const FLIGHT_POOL := 4
+enum WeaponCue { TRANSIENT, LAUNCH, CONTACT }
 # Fast successive dives can land 16 ticks apart at 60 Hz, within the 0.57 s samples.
 const SURFACE_LANDING_VOICE_COUNT := 3
 const SPATIAL_VOICE_DISTANCE := 35.0
@@ -466,7 +467,7 @@ var _next_voice: Array[int] = [0, 0, 0, 0, 0]
 var _flight_targets: Dictionary[AudioStreamPlayer3D, Node3D]
 var _started_frames: PackedInt64Array
 var _voice_groups: Array[StringName] = []
-var _weapon_onsets: Array[bool] = []
+var _weapon_cues: Array[WeaponCue] = []
 var _player_hurt_frame := -1
 var _attack_contacts := ZombieCueBatch.new()
 var _attack_windups := ZombieCueBatch.new()
@@ -700,9 +701,9 @@ func _finish_weapon_samples(group: StringName) -> void:
 		job.call()
 	_weapon_sample_jobs.erase(group)
 
-func _play_weapon_cue(group: StringName, point: Vector3, gain: float, protect_onset := false) -> void:
+func _play_weapon_cue(group: StringName, point: Vector3, gain: float, contact_onset := false) -> void:
 	_finish_weapon_samples(group)
-	_play(group, point, gain, -1, protect_onset)
+	_play(group, point, gain, -1, contact_onset)
 
 func crossbow_switched(equipped: bool, point: Vector3) -> void:
 	if enabled:
@@ -924,15 +925,18 @@ func flush_zombie_steps() -> void:
 func clear_weapon_cues() -> void:
 	_last_weapon_serial = -1
 	_next_voice[WEAPON_POOL] = 0
-	_weapon_onsets.fill(false)
 	for slot in mini(VOICES_PER_POOL, _voices.size()):
 		var voice := _voices[slot]
 		var group := _voice_groups[slot]
-		# An arrow impact belongs to the projectile's contact, even after its weapon is put away.
-		if voice.playing and (group == &"crossbow_hit" or group.begins_with("bow_hit_")):
+		var is_weapon_contact := slot < _weapon_cues.size() and _weapon_cues[slot] == WeaponCue.CONTACT
+		var is_projectile_contact := group == &"crossbow_hit" or group.begins_with("bow_hit_")
+		# A confirmed impact belongs to the contact point through equipment changes.
+		if voice.playing and (is_weapon_contact or is_projectile_contact):
 			continue
 		voice.stop()
 		voice.stream = null
+		if slot < _weapon_cues.size():
+			_weapon_cues[slot] = WeaponCue.TRANSIENT
 		if slot < _started_frames.size():
 			_started_frames[slot] = -1
 			_voice_groups[slot] = &""
@@ -953,7 +957,7 @@ func reset() -> void:
 	_step_points.clear()
 	_started_frames.fill(-1)
 	_voice_groups.fill(&"")
-	_weapon_onsets.fill(false)
+	_weapon_cues.fill(WeaponCue.TRANSIENT)
 	_player_hurt_frame = -1
 	_last_weapon_serial = -1
 	_next_voice.fill(0)
@@ -1027,7 +1031,7 @@ func _load_audio() -> void:
 	_started_frames.resize(_next_voice.size() * VOICES_PER_POOL)
 	_started_frames.fill(-1)
 	_voice_groups.resize(_started_frames.size())
-	_weapon_onsets.resize(VOICES_PER_POOL)
+	_weapon_cues.resize(VOICES_PER_POOL)
 	# DefaultPlayer routes SW.Audio.Generic.Hurt to SW.Audio.Category.Player.Local.
 	_player_hurt_voice = AudioStreamPlayer.new()
 	_player_hurt_voice.name = "PlayerHurt"
@@ -1128,7 +1132,7 @@ func _next_stream(group: StringName, advance := true) -> AudioStream:
 	return choices[choice]
 
 func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
-		weapon_onset := false, preview := false) -> AudioStreamPlayer3D:
+		contact_onset := false, preview := false) -> AudioStreamPlayer3D:
 	if not _groups.has(group):
 		return null
 	# Separate enemy attack and reaction budgets keep the weapon tails audible.
@@ -1153,7 +1157,9 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 			slot = candidate
 			break
 	var frame := Engine.get_physics_frames() if event_frame < 0 else event_frame
-	weapon_onset = weapon_onset or (not preview and (group == &"crossbow_fire" or group == &"bow_fire"))
+	var weapon_cue := WeaponCue.CONTACT if contact_onset else WeaponCue.TRANSIENT
+	if not preview and (group == &"crossbow_fire" or group == &"bow_fire"):
+		weapon_cue = WeaponCue.LAUNCH
 	if slot == -1:
 		match pool:
 			REACTION_POOL:
@@ -1161,7 +1167,7 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 			ATTACK_POOL:
 				slot = _replace_attack_slot(first, start, group, frame, point)
 			WEAPON_POOL:
-				slot = _replace_weapon_slot(start, weapon_onset, frame)
+				slot = _replace_weapon_slot(start, weapon_cue != WeaponCue.TRANSIENT, frame)
 			FLIGHT_POOL:
 				# A regular Bow tail can yield to the charged or crossbow cue.
 				if group != &"bow_flight":
@@ -1179,8 +1185,8 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 	if voice_index < _started_frames.size():
 		_started_frames[voice_index] = frame
 		_voice_groups[voice_index] = group
-	if pool == WEAPON_POOL and not _weapon_onsets.is_empty():
-		_weapon_onsets[slot] = weapon_onset
+	if pool == WEAPON_POOL and not _weapon_cues.is_empty():
+		_weapon_cues[slot] = weapon_cue
 	var pitch := 1.0
 	if group in PITCHED_ZOMBIE_VOCALS:
 		var cents := _zombie_vocal_pitch.randf_range(ZOMBIE_PITCH_MIN_CENTS, ZOMBIE_PITCH_MAX_CENTS)
@@ -1199,12 +1205,12 @@ func _start_spatial_voice(voice: AudioStreamPlayer3D, stream: AudioStream, point
 	voice.play()
 
 func _replace_weapon_slot(start: int, onset: bool, frame: int) -> int:
-	if _weapon_onsets.is_empty():
+	if _weapon_cues.is_empty():
 		return start # Surface-only audio uses round-robin.
 	var older_slot := -1
 	for offset in VOICES_PER_POOL:
 		var slot := (start + offset) % VOICES_PER_POOL
-		var playing_onset := _weapon_onsets[slot]
+		var playing_onset := _weapon_cues[slot] != WeaponCue.TRANSIENT
 		if onset and not playing_onset:
 			return slot
 		if older_slot >= 0 or onset != playing_onset or _started_frames[slot] >= frame:

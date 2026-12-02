@@ -902,7 +902,7 @@ func _select_weapon(index: int) -> void:
 	# cues still use the outgoing attack's presentation clock.
 	player.effects.clear_blade_trail()
 	_cancel_slam_audio()
-	# Projectiles and enemy cues keep their own lifetimes through a weapon switch.
+	# Confirmed impacts and enemy cues keep their own lifetimes through a weapon switch.
 	_combat_audio.clear_weapon_cues()
 	var previous := _equipped_weapon
 	var was_crossbow := previous == Weapon.CROSS_POLLINATOR
