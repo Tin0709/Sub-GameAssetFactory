@@ -145,8 +145,9 @@ func check_sloped_arena_landing(baby: bool) -> void:
 	zombie.set_physics_process(true)
 	var depth := 0.0
 	var landed := false
-	for frame in 80:
-		await process_frame
+	# Keep both the sampled impacts and the fixture's teardown on physics ticks.
+	for tick in 80:
+		await physics_frame
 		if not is_instance_valid(zombie):
 			break
 		if not zombie.ragdoll.running or zombie._corpse_age <= 0.05:
