@@ -139,6 +139,8 @@ const SABRE_LANDING_SWING_DELAY := 0.033083633
 # AM_Player_Sabre_JumpAttack: PlayDebrisEffect minus LandingStart.
 const SABRE_LANDING_DEBRIS_DELAY := 0.045126423
 const SABRE_LANDING_BURST_REACH := 1.5
+# The Cleaver dive damages around the player, but the blade meets the floor ahead.
+const CLEAVER_LANDING_BURST_REACH := 1.40
 const SABRE_LANDING_CUES := [
 	{"time": 0.281534761, "effect": MeleeTools.GroundEffect.DUST, "offset": Vector2(0.0, 0.90)},
 	{"time": 0.285736203, "effect": MeleeTools.GroundEffect.SHAKE, "medium": true},
@@ -2420,7 +2422,12 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 	# Evaluate the height tiers against the support rather than the capsule origin.
 	var floor_height := _landing_floor_height(point)
 	fall_height = maxf(0.0, fall_height + point.y - floor_height)
-	var burst_reach: float = SABRE_LANDING_BURST_REACH if _equipped_weapon == Weapon.SABRE else $Zombies.air_centre_offset()
+	var burst_reach: float = $Zombies.air_centre_offset()
+	match _equipped_weapon:
+		Weapon.SABRE:
+			burst_reach = SABRE_LANDING_BURST_REACH
+		Weapon.CLEAVER:
+			burst_reach = CLEAVER_LANDING_BURST_REACH
 	# Tools can contact several frames later, when this touchdown's slide
 	# contacts may already be gone.
 	var burst := _landing_impact_anchor(point, facing, floor_height, burst_reach)
