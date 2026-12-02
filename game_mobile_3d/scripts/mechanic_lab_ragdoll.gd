@@ -65,6 +65,10 @@ const BABY_WALL_LIMB_SHIFT := 0.35
 const BABY_WALL_CHEST_SHIFT := 0.10
 const FLOOR_WALL_MAX_RECOVERY_TRAVEL := 0.20
 
+# The native GodotPhysics3D cone starts with the same bias as our ordinary pose.
+static var _initial_source_joint_bias: float = (CONE_DEFAULT_BIAS
+	if ProjectSettings.get_setting_with_override("physics/3d/physics_engine") == "GodotPhysics3D" else -1.0)
+
 var _handoff_query_snapshot: Dictionary[PhysicalBone3D, PhysicsShapeQueryParameters3D]
 var _handoff_box_snapshot: Dictionary[PhysicalBone3D, AABB]
 var _handoff_ray_region: AABB
@@ -2783,7 +2787,7 @@ func _is_at_flat_floor(body: PhysicalBone3D, transform: Transform3D) -> bool:
 		and bounds.position.z >= -half.z and bounds.end.z <= half.z
 
 func _set_source_joint_bias(joint: RID, bias: float) -> void:
-	if _source_joint_biases.get(joint, -1.0) == bias:
+	if _source_joint_biases.get(joint, _initial_source_joint_bias) == bias:
 		return
 	super._set_source_joint_bias(joint, bias)
 	_source_joint_biases[joint] = bias
