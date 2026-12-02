@@ -22,6 +22,10 @@ var _final_set:=RID()
 var _final_sampler:=RID()
 var _rebuilds:=0
 var _published:Dictionary={"frames":0,"error":"","size":[0,0],"gain":1.,"neutral":false,"owned_RIDs":0,"graph_owned_RIDs":0,"graph_error":"","graph_source_hashes":{},"parameters_sha256":"","buffer_rebuilds":0}
+func share_reference_programs(programs: Pipeline.ProgramCache) -> Pipeline.ProgramCache:
+ _graph.programs = Pipeline.ProgramCache.new() if programs == null else programs
+ return _graph.programs
+
 func _digest(bytes:PackedByteArray)->String:
  var h:=HashingContext.new();h.start(HashingContext.HASH_SHA256);h.update(bytes);return h.finish().hex_encode()
 func configure_external(path:String)->bool:
@@ -79,6 +83,12 @@ func _compile_raster(rd:RenderingDevice,fragment:String)->RID:
  if vertex.is_empty():
   _error = "Missing verified fullscreen vertex shader"
   return RID()
+ var programs: Pipeline.ProgramCache = _graph.programs
+ var key := ""
+ if programs != null:
+  key = vertex.sha256 + ":fragment:" + fragment.sha256_text()
+  if programs.shaders.has(key):
+   return programs.shaders[key]
  var source := RDShaderSource.new()
  source.source_vertex = vertex.source
  source.source_fragment = fragment
@@ -86,11 +96,25 @@ func _compile_raster(rd:RenderingDevice,fragment:String)->RID:
  for stage in [RenderingDevice.SHADER_STAGE_VERTEX,RenderingDevice.SHADER_STAGE_FRAGMENT]:
   var message:=spirv.get_stage_compile_error(stage)
   if not message.is_empty():_error=message;return RID()
- var shader:=rd.shader_create_from_spirv(spirv);_owned.append(shader)
+ var shader := rd.shader_create_from_spirv(spirv)
+ if programs != null and shader.is_valid():
+  programs.shaders[key] = shader
+ else:
+  _owned.append(shader)
  return shader
 func _raster_pipeline(rd:RenderingDevice,shader:RID,framebuffer:RID)->RID:
+ var format := rd.framebuffer_get_format(framebuffer)
+ var key := [shader, format]
+ var programs: Pipeline.ProgramCache = _graph.programs
+ if programs != null and programs.pipelines.has(key):
+  return programs.pipelines[key]
  var raster:=RDPipelineRasterizationState.new();raster.cull_mode=RenderingDevice.POLYGON_CULL_DISABLED;var colors:=RDPipelineColorBlendState.new();colors.attachments=[RDPipelineColorBlendStateAttachment.new()]
- var pipeline:=rd.render_pipeline_create(shader,rd.framebuffer_get_format(framebuffer),-1,RenderingDevice.RENDER_PRIMITIVE_TRIANGLES,raster,RDPipelineMultisampleState.new(),RDPipelineDepthStencilState.new(),colors);_owned.append(pipeline);return pipeline
+ var pipeline := rd.render_pipeline_create(shader,format,-1,RenderingDevice.RENDER_PRIMITIVE_TRIANGLES,raster,RDPipelineMultisampleState.new(),RDPipelineDepthStencilState.new(),colors)
+ if programs != null and pipeline.is_valid():
+  programs.pipelines[key] = pipeline
+ else:
+  _owned.append(pipeline)
+ return pipeline
 func _sampler_uniform(binding:int,texture:RID,sampler:RID)->RDUniform:
  var u:=RDUniform.new();u.uniform_type=RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE;u.binding=binding;u.add_id(sampler);u.add_id(texture);return u
 func _storage_uniform(rd:RenderingDevice,binding:int,bytes:PackedByteArray)->RDUniform:
@@ -173,7 +197,8 @@ func _render_frame(kind:int,data:RenderData)->void:
  var format:=rd.texture_get_format(color)
  if format.format!=RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT or buffers.get_view_count()!=1 or format.samples!=RenderingDevice.TEXTURE_SAMPLES_1:_error="Live LE requires single-view/single-sample physical HDR2D";return
  if _color.is_valid() and (color!=_color or Vector2i(format.width,format.height)!=_size):
-  _release_resources();_graph=Pipeline.new();_rebuilds+=1
+  var programs: Pipeline.ProgramCache = _graph.programs
+  _release_resources();_graph=Pipeline.new();_graph.programs=programs;_rebuilds+=1
  if not _ready_live:
   if _parameters.is_empty():_error="Configure external parameters first";return
   if not _prepare_live(rd,color,format):return

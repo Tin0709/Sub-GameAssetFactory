@@ -1,5 +1,27 @@
 extends RefCounted
 ## Original reference-resolution graph, shared local/global RD; caller owns device/input.
+
+# Each WorldMap phase owner lends this cache to one statistics graph at a time.
+# These program RIDs never hold a viewport texture, framebuffer, or uniform set.
+class ProgramCache extends RefCounted:
+ var device: RenderingDevice
+ var verified_sources: Dictionary = {}
+ var shaders: Dictionary[String, RID] = {}
+ var pipelines: Dictionary = {}
+
+ func release_on_render_thread() -> void:
+  if device == null: return
+  for pipeline: RID in pipelines.values():
+   device.free_rid(pipeline)
+  for shader: RID in shaders.values():
+   device.free_rid(shader)
+  pipelines.clear()
+  shaders.clear()
+  verified_sources.clear()
+  device = null
+
+var programs: ProgramCache
+
 var device:RenderingDevice
 var error:=""
 var outputs:Dictionary={}
@@ -23,6 +45,7 @@ func _texture(width:int,height:int,format:int,usage:int,depth:int=1)->RID:
  return _keep(device.texture_create(f,RDTextureView.new(),[]))
 func _shader(folder:String,names:Dictionary,verified:Dictionary)->RID:
  var source:=RDShaderSource.new()
+ var key := ""
  for stage:String in names:
   var name: String = names[stage]
   var code: String
@@ -37,14 +60,31 @@ func _shader(folder:String,names:Dictionary,verified:Dictionary)->RID:
     return RID()
    code = entry.source
    source_hashes[name] = entry.sha256
+   key += stage + ":" + entry.sha256 + "\n"
   if stage=="compute":source.source_compute=code
   elif stage=="vertex":source.source_vertex=code
   else:source.source_fragment=code
+ var cached := programs != null and not key.is_empty()
+ if cached and programs.shaders.has(key):
+  return programs.shaders[key]
  var spirv:=device.shader_compile_spirv_from_source(source)
  for stage in [RenderingDevice.SHADER_STAGE_COMPUTE]if names.has("compute")else[RenderingDevice.SHADER_STAGE_VERTEX,RenderingDevice.SHADER_STAGE_FRAGMENT]:
   var message:=spirv.get_stage_compile_error(stage)
   if not message.is_empty():error=message;return RID()
- return _keep(device.shader_create_from_spirv(spirv))
+ var shader := device.shader_create_from_spirv(spirv)
+ if cached and shader.is_valid():
+  programs.shaders[key] = shader
+  return shader
+ return _keep(shader)
+
+func _compute(shader: RID) -> RID:
+ if programs != null and programs.pipelines.has(shader):
+  return programs.pipelines[shader]
+ var pipeline := device.compute_pipeline_create(shader)
+ if programs != null and pipeline.is_valid():
+  programs.pipelines[shader] = pipeline
+  return pipeline
+ return _keep(pipeline)
 func _sampler(linear:bool,mirror:bool=false)->RID:
  var state:=RDSamplerState.new();state.min_filter=RenderingDevice.SAMPLER_FILTER_LINEAR if linear else RenderingDevice.SAMPLER_FILTER_NEAREST;state.mag_filter=state.min_filter;state.min_lod=0.;state.max_lod=0.
  state.repeat_u=RenderingDevice.SAMPLER_REPEAT_MODE_MIRRORED_REPEAT if mirror else RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE;state.repeat_v=state.repeat_u;state.repeat_w=RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
@@ -57,10 +97,29 @@ func _buffer(binding:int,bytes:PackedByteArray)->RDUniform:
  var buffer:=_keep(device.storage_buffer_create(bytes.size(),bytes));var u:=RDUniform.new();u.uniform_type=RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER;u.binding=binding;u.add_id(buffer);return u
 func _uniform_set(shader:RID,uniforms:Array[RDUniform])->RID:return _keep(device.uniform_set_create(uniforms,shader,0))
 func _raster(shader:RID,framebuffer:RID)->RID:
+ var format := device.framebuffer_get_format(framebuffer)
+ var key := [shader, format]
+ if programs != null and programs.pipelines.has(key):
+  return programs.pipelines[key]
  var raster:=RDPipelineRasterizationState.new();raster.cull_mode=RenderingDevice.POLYGON_CULL_DISABLED;var colors:=RDPipelineColorBlendState.new();colors.attachments=[RDPipelineColorBlendStateAttachment.new()]
- return _keep(device.render_pipeline_create(shader,device.framebuffer_get_format(framebuffer),-1,RenderingDevice.RENDER_PRIMITIVE_TRIANGLES,raster,RDPipelineMultisampleState.new(),RDPipelineDepthStencilState.new(),colors))
+ var pipeline := device.render_pipeline_create(shader,format,-1,RenderingDevice.RENDER_PRIMITIVE_TRIANGLES,raster,RDPipelineMultisampleState.new(),RDPipelineDepthStencilState.new(),colors)
+ if programs != null and pipeline.is_valid():
+  programs.pipelines[key] = pipeline
+  return pipeline
+ return _keep(pipeline)
 func initialize(rd:RenderingDevice,source_half:RID,parameters:Dictionary,folder:String,verified:Dictionary={})->bool:
  device=rd
+ if programs != null:
+  if verified.is_empty() or (programs.device != null and programs.device != device):
+   programs = null
+  else:
+   var hashes := {}
+   for name: String in verified:
+    hashes[name] = verified[name].sha256
+   if hashes != programs.verified_sources:
+    programs.release_on_render_thread()
+    programs.verified_sources = hashes
+   programs.device = device
  var source_format:=device.texture_get_format(source_half)
  if source_format.width!=1024 or source_format.height!=576 or source_format.format!=RenderingDevice.DATA_FORMAT_B10G11R11_UFLOAT_PACK32:error="Reference graph requires caller R11 1024x576 half-resolution input";return false
  var sampled_copy:=RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT|RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
@@ -75,7 +134,7 @@ func initialize(rd:RenderingDevice,source_half:RID,parameters:Dictionary,folder:
  var grid_shader:=_shader(folder,{"compute":"grid.comp.glslinc"},verified);var log_shader:=_shader(folder,{"compute":"log.comp.glslinc"},verified)
  var down_shader:=_shader(folder,{"vertex":"fullscreen.vert.glslinc","fragment":"downsample.frag.glslinc"},verified);var blur_shader:=_shader(folder,{"vertex":"blur.vert.glslinc","fragment":"blur.frag.glslinc"},verified)
  if not error.is_empty():return false
- _grid={"pipeline":_keep(device.compute_pipeline_create(grid_shader)),"set":_uniform_set(grid_shader,[_sample(0,source_half,point),_image(1,grid),_buffer(2,parameters.grid)]),"groups":Vector3i(16,9,1)}
+ _grid={"pipeline":_compute(grid_shader),"set":_uniform_set(grid_shader,[_sample(0,source_half,point),_image(1,grid),_buffer(2,parameters.grid)]),"groups":Vector3i(16,9,1)}
  var source:=source_half;var down_pipeline:=RID();var width:=512;var height:=288
  for i in 4:
   var target:=_texture(width,height,RenderingDevice.DATA_FORMAT_B10G11R11_UFLOAT_PACK32,color_usage);var framebuffer:=_keep(device.framebuffer_create([target]))
@@ -83,7 +142,7 @@ func initialize(rd:RenderingDevice,source_half:RID,parameters:Dictionary,folder:
   _pyramid.append({"pipeline":down_pipeline,"framebuffer":framebuffer,"set":_uniform_set(down_shader,[_sample(0,source,linear),_buffer(1,parameters.pyramid[i])])})
   source=target;width/=2;height/=2
  outputs.low_rgb=source
- _log={"pipeline":_keep(device.compute_pipeline_create(log_shader)),"set":_uniform_set(log_shader,[_sample(0,source,point),_image(1,log_texture),_buffer(2,parameters.log)]),"groups":Vector3i(8,5,1)}
+ _log={"pipeline":_compute(log_shader),"set":_uniform_set(log_shader,[_sample(0,source,point),_image(1,log_texture),_buffer(2,parameters.log)]),"groups":Vector3i(8,5,1)}
  source=log_texture;var blur_pipeline:=RID()
  for i in 2:
   var target:RID=blur_h if i==0 else blur_v;var framebuffer:=_keep(device.framebuffer_create([target]))

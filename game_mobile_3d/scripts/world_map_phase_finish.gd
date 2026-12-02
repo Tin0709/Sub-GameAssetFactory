@@ -26,6 +26,7 @@ var _profile_path:=""
 var _profile_sha:=""
 var _verified:=false
 var _native:CompositorEffect
+var _reference_programs: RefCounted
 var _effect:CompositorEffect
 var _compositor:Compositor
 var _environment:Environment
@@ -71,7 +72,7 @@ func restore_environment()->void:
    _environment.set(key,_saved[key])
    if showcase._forest_expected.has(key):showcase._forest_expected[key]=_saved[key]
  _environment=null;_saved.clear();active=false
-func release()->void:
+func release(keep_programs := false)->void:
  restore_environment()
  if _effect!=null:
   _effect.set_humid_light(0.)
@@ -92,9 +93,16 @@ func release()->void:
  if _native!=null:
   var previous=_native;previous.enabled=false;RenderingServer.call_on_render_thread(previous.release_on_render_thread)
  _native=null;_effect=null;_compositor=null
+ if not keep_programs:
+  _release_reference_programs()
  if _grade_owned:
   _grade_owned=false;showcase.grade_review.set_requested(_saved_grade)
   if source_toggle!=null:source_toggle.set_pressed_no_signal(_saved_grade)
+func _release_reference_programs() -> void:
+ if _reference_programs != null:
+  var programs := _reference_programs
+  RenderingServer.call_on_render_thread(func(): programs.release_on_render_thread())
+  _reference_programs = null
 func _fail(message:String)->void:
  last_error=message;requested=false;release()
  if toggle!=null:toggle.set_pressed_no_signal(false)
@@ -105,15 +113,20 @@ func refresh()->void:
  var env:Environment=level.get_node("WorldEnvironment").environment
  var palette=env.adjustment_color_correction
  var compatible:bool=palette is Texture3D and palette.get_width()==32 and palette.get_height()==32 and palette.get_depth()==32
- var wanted:bool=requested and weight>0. and compatible and available()and showcase.forest_active()and showcase.atmosphere_review=="combined"and showcase.coupled_bloom and not env.glow_enabled and level.look.day_finish_active()and level.look.local_exposure_active()and level.get_viewport().use_hdr_2d and level.get_viewport().screen_space_aa==Viewport.SCREEN_SPACE_AA_DISABLED
+ var eligible:bool=requested and compatible and available()and showcase.forest_active()and showcase.atmosphere_review=="combined"and showcase.coupled_bloom and not env.glow_enabled and level.look.day_finish_active()and level.look.local_exposure_active()and level.get_viewport().use_hdr_2d and level.get_viewport().screen_space_aa==Viewport.SCREEN_SPACE_AA_DISABLED
  var compositor:Compositor=level.look._exposure_compositor
- if _effect!=null and(not wanted or effect!=_effect or compositor!=_compositor):release()
+ var wanted := eligible and weight > 0.
+ if _effect!=null and(not wanted or effect!=_effect or compositor!=_compositor):
+  release(eligible and weight == 0. and effect == _effect and compositor == _compositor)
+ elif not eligible:
+  _release_reference_programs()
  if source_toggle!=null:source_toggle.disabled=_grade_owned or not showcase.grade_review.available()
  if not wanted:return
  if _native==null:
   if FileAccess.get_sha256(_profile_path)!=_profile_sha:_fail("Private phase-finishing profile changed");return
   _native=_source_reference.new()
   if not _native.configure_external(_profile_path):_fail(_native.snapshot().error);return
+  _reference_programs = _native.share_reference_programs(_reference_programs)
   _native.set_strength(0.)
   _effect=effect;_compositor=compositor
   _saved_grade=showcase.grade_review.requested;showcase.grade_review.set_requested(false);_grade_owned=true
