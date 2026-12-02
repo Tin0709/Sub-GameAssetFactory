@@ -99,6 +99,16 @@ var _smoke_texture: Texture2D
 var _gauntlet_debris_texture: Texture2D
 var _using_gauntlets: Callable
 var detailed_debris := false
+var combat_debris_enabled := true:
+	set(enabled):
+		if combat_debris_enabled == enabled:
+			return
+		combat_debris_enabled = enabled
+		if not enabled:
+			for particle in _particles:
+				if particle.debris_drag > 0.0:
+					particle.sprite.hide()
+			set_physics_process(_burst_frame >= 0)
 var _debris_sphere := SphereShape3D.new()
 var _debris_query := PhysicsShapeQueryParameters3D.new()
 
@@ -395,7 +405,7 @@ func emit_gauntlet_impact(debris_point: Vector3, puff_point: Vector3, surface: S
 
 func emit_combat_debris(ground_point: Vector3, surface: String, tick: float, medium := false,
 		launch_basis := Basis.IDENTITY, cover: Dictionary = {}) -> void:
-	if _gauntlet_debris_texture == null:
+	if not combat_debris_enabled or _gauntlet_debris_texture == null:
 		return
 	# NS_Debris_Generic_Small, CPUCollisions_Low_Med:
 	# 3–5 sprites, 15 cm, 1–1.5 s, and 350–650 cm/s in an upward cone.

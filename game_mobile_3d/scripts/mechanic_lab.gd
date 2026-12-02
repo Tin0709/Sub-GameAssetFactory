@@ -206,6 +206,7 @@ const FLOOR_SURFACES := ["grass", "dirt", "stone"]
 
 enum Weapon { SABRE, SWORD, CURVED_GREATSWORD, CROSS_POLLINATOR, GAUNTLETS,
 	CLEAVER, BOW, BASIC_GAUNTLETS, PICKAXE, SHOVEL, AXE }
+enum DebrisMode { LIGHT, COLLIDING, OFF }
 const TOOL_TYPES := {
 	Weapon.CLEAVER: MeleeTools.Tool.CLEAVER,
 	Weapon.PICKAXE: MeleeTools.Tool.PICKAXE,
@@ -3056,7 +3057,7 @@ func _combat_puff_cover(point: Vector3) -> Dictionary:
 		MovementDust.COMBAT_PARTICLE_COVER_BOXES)
 
 func _combat_debris_cover(point: Vector3) -> Dictionary:
-	if _movement_dust.detailed_debris:
+	if not _movement_dust.combat_debris_enabled or _movement_dust.detailed_debris:
 		return {}
 	return _closest_effect_cover(point, MovementDust.COMBAT_DEBRIS_COVER_RADIUS, MovementDust.COMBAT_PARTICLE_COVER_BOXES)
 
@@ -3590,8 +3591,9 @@ func _setup_impact_fx_controls() -> void:
 	picker.select(0)
 	picker.item_selected.connect(_apply_impact_fx_settings.unbind(1))
 	var debris := panel.get_node("Rows/DebrisQuality") as OptionButton
-	debris.add_item("Mảnh văng · Gọn", 0)
-	debris.add_item("Mảnh văng · Có va chạm", 1)
+	debris.add_item("Mảnh văng · Gọn", DebrisMode.LIGHT)
+	debris.add_item("Mảnh văng · Có va chạm", DebrisMode.COLLIDING)
+	debris.add_item("Mảnh văng · Tắt", DebrisMode.OFF)
 	debris.select(0)
 	debris.disabled = _movement_dust == null
 	debris.item_selected.connect(_apply_impact_fx_settings.unbind(1))
@@ -3615,7 +3617,9 @@ func _apply_impact_fx_settings() -> void:
 	var spawn_scale: float = SPARK_SPAWN_SCALES.get(budget, 1.0)
 	_hit_sparks_enabled = spawn_scale > 0.0
 	if _movement_dust != null:
-		_movement_dust.detailed_debris = $HUD/ImpactFxPanel/Rows/DebrisQuality.get_selected_id() == 1
+		var debris_mode: int = $HUD/ImpactFxPanel/Rows/DebrisQuality.get_selected_id()
+		_movement_dust.detailed_debris = debris_mode == DebrisMode.COLLIDING
+		_movement_dust.combat_debris_enabled = debris_mode != DebrisMode.OFF
 	$HUD/ImpactFxPanel/Rows/Opacity/Value.text = "Độ rõ tia · %d%%" % roundi(opacity)
 	$HUD/ImpactFxPanel/Rows/Duration/Value.text = "Thời gian tia · %d%%" % roundi(duration)
 	if _ground_spark_material != null:
