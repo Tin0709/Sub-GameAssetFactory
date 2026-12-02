@@ -1362,7 +1362,7 @@ func _update_mist()->void:
 			mist.set_additional_local_region(level.additional_mist_region, _lighting_scale(&"cliff_mist") * local_phase * daylight * fog_gain)
 	var luma:=Vector3(.2126,.7152,.0722);var ambient:=env.ambient_light_color.srgb_to_linear()
 	var sun:DirectionalLight3D=level.get_node("Sun");var key:=sun.light_color.srgb_to_linear()
-	var medium_key := _forest_medium_key_energy if _forest_medium_key_energy >= 0. else sun.light_energy
+	var medium_key := mist_key_energy(sun.light_energy)
 	var incoming:=Vector3(ambient.r,ambient.g,ambient.b).dot(luma)*env.ambient_light_energy*.75+Vector3(key.r,key.g,key.b).dot(luma)*medium_key*.03
 	var rgb:Vector3=_mist_sample.fog_color;var color:=Color(rgb.x,rgb.y,rgb.z).srgb_to_linear()
 	var linear:=Vector3(color.r,color.g,color.b)
@@ -1482,6 +1482,9 @@ func _update_mist()->void:
 	var phase_retention := 0. if _balanced_preview else _lighting_scale(&"overcast_mist_phase_color")
 	_weather.apply_medium(_weather_profile, sample, hour / 24., phase_retention)
 	mist.publish(sample,emitter,level.spawn_position.y-1.,level.look.elapsed,camera.projection==Camera3D.PROJECTION_ORTHOGONAL,forest.player_range)
+
+func mist_key_energy(surface_energy: float) -> float:
+	return _forest_medium_key_energy if _forest_medium_key_energy >= 0. else surface_energy
 
 func _overcast_mist_phase_color_editable() -> bool:
 	return RenderingServer.get_current_rendering_method() == "mobile" \

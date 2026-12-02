@@ -220,7 +220,7 @@ func parameters() -> PackedFloat32Array:
 	if slots.w <= 0.:
 		return PackedFloat32Array(ZERO)
 	var c := _sun.light_color.srgb_to_linear()
-	var rgb := Vector3(c.r, c.g, c.b) * _sun.light_energy
+	var rgb := Vector3(c.r, c.g, c.b) * float(_review.mist_key_energy(_sun.light_energy))
 	return PackedFloat32Array([rgb.x, rgb.y, rgb.z, gain * slots.w,
 		slots.x, slots.y, slots.z, _columns,
 		_origin.x, _origin.y, _origin.z, _step, _tile.x, _tile.y, _tile.z, 0.])
