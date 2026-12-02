@@ -641,7 +641,7 @@ func strike_bolt(hit: Dictionary, direction: Vector3, serial: int,
 	_apply_contact(zombie, hit.position, clip, 0, serial, strike, horizontal, false, hit.position, true,
 		hit.get("defer_feedback", false))
 
-func strike_sabre(index: int, clip: String, serial: int) -> void:
+func strike_sabre(index: int, clip: String, serial: int, manual_aim := false) -> void:
 	if serial == _attack_serial:
 		return
 	_attack_serial = serial
@@ -660,7 +660,8 @@ func strike_sabre(index: int, clip: String, serial: int) -> void:
 	var ray := _melee_ray(origin)
 	var candidates: Array[Zombie] = []
 	var primary: Zombie
-	var nearest_squared := INF
+	var primary_distance_squared := INF
+	var best_alignment := -2.0
 	for zombie: Zombie in get_children():
 		if zombie.health <= 0 or zombie.is_queued_for_deletion():
 			continue
@@ -679,12 +680,16 @@ func strike_sabre(index: int, clip: String, serial: int) -> void:
 		if not space.intersect_ray(ray).is_empty():
 			continue
 		candidates.append(zombie)
-		if distance_squared < nearest_squared:
-			nearest_squared = distance_squared
+		# A manual turn puts the direct hit on the target closest to the
+		# strike heading at contact. Automatic strikes retain the distance fallback.
+		var alignment := offset.normalized().dot(forward) if manual_aim else 0.0
+		if alignment > best_alignment or (alignment == best_alignment and distance_squared < primary_distance_squared):
+			best_alignment = alignment
+			primary_distance_squared = distance_squared
 			primary = zombie
 	if primary == null:
 		return
-	if _aim_serial == serial and is_instance_valid(_aim_target) and candidates.has(_aim_target):
+	if not manual_aim and _aim_serial == serial and is_instance_valid(_aim_target) and candidates.has(_aim_target):
 		primary = _aim_target
 	_apply_contact(primary, primary.combat_center(), clip, index, serial, strike, forward, false, origin, false, true)
 	# Use the real contact count, even when a VFX preset submits fewer bursts.

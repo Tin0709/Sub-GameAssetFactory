@@ -1588,7 +1588,7 @@ func _on_grounded_attack(index: int, clip: String, serial: int, sample_time: flo
 	_ground_outline_contact_time = player.crossbow_release_pose_time if clip == CrossPollinator.SHOT else sample_time
 	if clip != CrossPollinator.SHOT:
 		_grounded_impact_clock = sample_time
-		$Zombies.strike_sabre(index, clip, serial)
+		$Zombies.strike_sabre(index, clip, serial, player.combat_requested)
 		_grounded_impact_clock = -1.0
 		return
 	var forward: Vector3 = player.visual.global_basis.z.normalized()

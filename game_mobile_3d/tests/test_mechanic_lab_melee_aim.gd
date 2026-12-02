@@ -37,12 +37,13 @@ func run() -> void:
 		await replay(lab, true)
 		await replay_outline_handoff(lab, lab.Weapon.SABRE)
 		await replay_outline_handoff(lab, lab.Weapon.BOW)
-		await replay_manual_aim(lab)
+		await replay_manual_aim(lab, false)
+		await replay_manual_aim(lab, true)
 	print("MECHANIC_LAB_MELEE_AIM ", JSON.stringify({"hz": Engine.physics_ticks_per_second, "failures": failures}))
 	quit(0 if failures.is_empty() else 1)
 
 
-func replay_manual_aim(lab: Node3D) -> void:
+func replay_manual_aim(lab: Node3D, covered: bool) -> void:
 	lab.reset_player()
 	lab._select_weapon(lab.Weapon.SABRE)
 	for frame in ceili(Engine.physics_ticks_per_second * 0.2):
@@ -51,39 +52,54 @@ func replay_manual_aim(lab: Node3D) -> void:
 	var group := lab.get_node("Zombies") as Node3D
 	var origin := player.global_position
 	var targets: Array[CharacterBody3D] = []
-	for offset: Vector3 in [Vector3(-0.32, 0, 1.15), Vector3(0.75, 0, 1.68)]:
+	for offset: Vector3 in [Vector3(-0.32, 0, 1.15), Vector3(0.36, 0, 1.68)]:
 		lab.get_node("HUD/SpawnZombie").pressed.emit()
 		var zombie := group.get_children().back() as CharacterBody3D
 		zombie.set_physics_process(false)
 		zombie.global_position = origin + offset
 		zombie.set("health", 100)
 		targets.append(zombie)
+	var cover: StaticBody3D
+	if covered:
+		cover = StaticBody3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(0.45, 2.1, 0.2)
+		var collision := CollisionShape3D.new()
+		collision.shape = shape
+		cover.add_child(collision)
+		lab.add_child(cover)
+		cover.global_position = origin + Vector3(0.27, 1.0, 1.22)
+		await physics_frame
 	attack(true)
 	await physics_frame
 	attack(false)
 	check(group.get("_aim_target") == targets[0], "Sabre begins with the closer automatic target")
-	var mouse_point: Vector2 = lab.get_viewport().get_camera_3d().unproject_position(targets[1].global_position)
-	var motion := InputEventMouseMotion.new()
-	motion.position = mouse_point
-	motion.global_position = mouse_point
-	root.push_input(motion, true)
-	var button := InputEventMouseButton.new()
-	button.button_index = MOUSE_BUTTON_RIGHT
-	button.position = mouse_point
-	button.pressed = true
-	root.push_input(button, true)
+	var turn := InputEventKey.new()
+	turn.physical_keycode = KEY_Q
+	turn.pressed = true
+	root.push_input(turn, true)
 	await physics_frame
-	check(player.combat_requested and player.has_aim_point
-		and (player.aim_point as Vector3).distance_to(targets[1].global_position) < 0.08,
-		"The right mouse button sends the aimed point of the farther zombie")
+	check(player.combat_requested and player.turn_axis > 0.0, "The real Q press overrides auto-aim")
 	for frame in ceili(Engine.physics_ticks_per_second * 0.50):
 		await physics_frame
-	print("MANUAL_SABRE_AIM ", JSON.stringify({"automatic_hp": targets[0].get("health"),
-		"manual_hp": targets[1].get("health"), "aim_error": (player.aim_point as Vector3).distance_to(targets[1].global_position)}))
-	check(targets[0].get("health") == 92 and targets[1].get("health") == 88,
-		"The manual target takes the full hit and the previous automatic target takes splash")
-	button.pressed = false
-	root.push_input(button, true)
+		if targets[0].get("health") < 100 or targets[1].get("health") < 100:
+			break
+	var heading: Vector3 = player.visual.global_basis.z
+	var auto_angle := heading.angle_to(targets[0].global_position - origin)
+	var manual_angle := heading.angle_to(targets[1].global_position - origin)
+	check(manual_angle < auto_angle, "The manual turn puts the intended target closer to the strike heading")
+	print("MANUAL_SABRE_AIM ", JSON.stringify({"covered": covered, "automatic_hp": targets[0].get("health"),
+		"manual_hp": targets[1].get("health"), "automatic_angle_deg": rad_to_deg(auto_angle),
+		"manual_angle_deg": rad_to_deg(manual_angle)}))
+	if covered:
+		check(targets[0].get("health") == 88 and targets[1].get("health") == 100,
+			"Cover excludes the manually aligned target before choosing the direct hit")
+		cover.free()
+	else:
+		check(targets[0].get("health") == 96 and targets[1].get("health") == 88,
+			"The manual target takes the full hit and the previous automatic target takes splash")
+	turn.pressed = false
+	root.push_input(turn, true)
 	for target in targets:
 		target.free()
 
