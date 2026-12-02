@@ -285,6 +285,7 @@ func run() -> void:
 		await check_landing_spark_wall_fragments()
 		await check_combat_puff_wall_fragments()
 		await check_combat_puff_wall_fragments(12.0)
+		await check_combat_puff_wall_fragments(0.0, true)
 	print("MECHANIC_LAB_HIT_FLASH failures=", failures)
 	quit(0 if failures.is_empty() else 1)
 
@@ -707,7 +708,7 @@ func check_landing_spark_wall_fragments() -> void:
 		paused = false
 	lab.free()
 
-func check_combat_puff_wall_fragments(tilt_degrees := 0.0) -> void:
+func check_combat_puff_wall_fragments(tilt_degrees := 0.0, cluttered := false) -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -732,6 +733,20 @@ func check_combat_puff_wall_fragments(tilt_degrees := 0.0) -> void:
 	var basis := Basis(side, Vector3.UP, forward).rotated(forward, deg_to_rad(tilt_degrees))
 	wall.global_transform = Transform3D(basis,
 		forward * 1.02 + side * 0.065 + Vector3.UP * 0.16 + basis.y * 1.24)
+	if cluttered:
+		# These farther colliders can fill the initial query before it finds
+		# the thin wall. Keep their meshes out of the viewport comparison.
+		var prop_shape := BoxShape3D.new()
+		prop_shape.size = Vector3(0.04, 0.07, 0.035)
+		for row in 3:
+			for column in 5:
+				var prop := StaticBody3D.new()
+				var prop_collision := CollisionShape3D.new()
+				prop_collision.shape = prop_shape
+				prop.add_child(prop_collision)
+				lab.add_child(prop)
+				prop.global_position = forward * (0.50 + 0.09 * row) \
+					+ side * (-0.62 + 0.10 * column) + Vector3.UP * 0.38
 	var dust := lab.get_node("MovementDust") as MovementDust
 	lab._drop_player(5.0)
 	await ticks(3)
@@ -762,7 +777,8 @@ func check_combat_puff_wall_fragments(tilt_degrees := 0.0) -> void:
 		var blocked := await read_viewport(root)
 		puff.sprite.hide()
 		var without_puff := await read_viewport(root)
-		check(blocked.get_data() == without_puff.get_data(), "Dust from the impact does not show through the thin wall")
+		check(blocked.get_data() == without_puff.get_data(),
+			"Dust from the impact does not show through the thin wall (clutter: %s)" % cluttered)
 		puff.sprite.show()
 		# The geometry check traces pixel centres. MSAA resolve can also change
 		# pixels whose centres miss the wall, so capture this pass without it.

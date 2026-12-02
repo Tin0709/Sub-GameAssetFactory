@@ -154,6 +154,7 @@ enum SparkBudget { FULL, LOW, BALANCED, OFF }
 const SPARK_WALL_BASE_SIZE := Vector3(10.0, 8.0, 10.0)
 # Widen only a saturated query around separated contacts. The shader still uses eight slots.
 const SPARK_WALL_CANDIDATE_LIMIT := 4 * ContactSparks.MAX_WALL_BOXES
+const EFFECT_COVER_CANDIDATE_LIMIT := 4 * ContactSparks.MAX_WALL_BOXES
 const SPARK_SPAWN_SCALES := {
 	SparkBudget.FULL: 1.0,
 	SparkBudget.LOW: 0.6,
@@ -3188,7 +3189,12 @@ func _closest_effect_cover(point: Vector3, radius: float, limit: int, receiver :
 	if not is_equal_approx(bounds.radius, radius):
 		bounds.radius = radius
 	_effect_cover_probe.transform = Transform3D(Basis.IDENTITY, point)
-	var hits := get_world_3d().direct_space_state.intersect_shape(_effect_cover_probe, ContactSparks.MAX_WALL_BOXES)
+	var space := get_world_3d().direct_space_state
+	var hits := space.intersect_shape(_effect_cover_probe, ContactSparks.MAX_WALL_BOXES)
+	if hits.size() == ContactSparks.MAX_WALL_BOXES:
+		# Physics returns capped hits before we rank them by distance. Include
+		# more candidates so farther props cannot crowd out the nearby cover.
+		hits = space.intersect_shape(_effect_cover_probe, EFFECT_COVER_CANDIDATE_LIMIT)
 	if hits.is_empty():
 		return {}
 	var candidates: Array[Dictionary] = []
