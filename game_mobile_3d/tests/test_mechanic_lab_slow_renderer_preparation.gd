@@ -93,6 +93,11 @@ func run() -> void:
 	lab._pending_crossbow_action.clear()
 	var gauntlet_clips: int = lab._pending_gauntlet_clips.size()
 	check(gauntlet_clips == 7, "Both Gauntlets share seven queued source clips")
+	if gauntlet_clips > 0:
+		var entry: Dictionary = lab._pending_gauntlet_clips[0]
+		player.prepare_gauntlet_clip({"path": entry.path + ".missing", "sha256": entry.sha256})
+		player.prepare_gauntlet_clip({"path": entry.path, "sha256": ""})
+		check(player.get("_prepared_gauntlet_clips").is_empty(), "Missing or unverified files never enter the cache")
 	check(slow_updates(lab, 8) == 0 and not fast_update(lab, true),
 		"Slow and crowd-spawn frames leave Gauntlets clips waiting")
 	player.set("requested_direction", Vector2.RIGHT)

@@ -252,7 +252,9 @@ func prepare_gauntlet_clip(entry: Dictionary) -> void:
 
 func _prepare_weapon_clip(entry: Dictionary, cache: Dictionary[String, Node3D]) -> void:
 	var path: String = entry.path
-	if path.is_empty() or cache.has(path) or FileAccess.get_sha256(path) != entry.sha256:
+	if path.is_empty() or cache.has(path) or not FileAccess.file_exists(path):
+		return
+	if FileAccess.get_sha256(path) != entry.sha256:
 		return
 	var scene := load_private_model(path, GLTFDocument.IMPORT_FLAG_DISCARD_MESHES_AND_MATERIALS)
 	if scene != null:
