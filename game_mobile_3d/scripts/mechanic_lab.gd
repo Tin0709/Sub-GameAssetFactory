@@ -315,6 +315,7 @@ var _blade_wall_probe: PhysicsShapeQueryParameters3D
 var _blade_display_mesh_index := -1
 var _ranged_wall_mount: MeshInstance3D
 var _body_wall_mask := BodyWallMask.new()
+var _prepared_ranged_cover_formats: Dictionary[int, bool] = {}
 var _spark_wall_probe: PhysicsShapeQueryParameters3D
 var _spark_origin_probe: PhysicsRayQueryParameters3D
 var _hit_sparks_enabled := true
@@ -639,6 +640,8 @@ func _ready() -> void:
 				shader.get_rid()
 			_next_projectile_shader = PROJECTILE_SHADERS.size()
 		_queue_melee_pipeline_samples()
+		if _can_prepare_ranged_cover():
+			RenderingServer.frame_post_draw.connect(_prepare_ranged_body_cover, CONNECT_ONE_SHOT)
 	_setup_skin_selector(using_private and player_ready)
 	_setup_impact_fx_controls()
 	_setup_audio_mix_controls()
@@ -690,6 +693,47 @@ func _select_skin(index: int) -> void:
 		source_lantern.visible = not use_kai
 	if _kai_skin != null:
 		_kai_skin.show_skin(use_kai)
+	if _can_prepare_ranged_cover():
+		_prepare_ranged_body_cover()
+
+func _can_prepare_ranged_cover() -> bool:
+	return RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless"
+
+
+func _prepare_ranged_body_cover() -> void:
+	_prepare_pipeline_sample(_body_wall_mask.make_pipeline_sample.bind(_player_flash_meshes, showcase.mist))
+
+
+func _make_ranged_weapon_cover_sample(meshes: Array[Mesh], mount: MeshInstance3D) -> Node3D:
+	var group := Node3D.new()
+	group.name = "RangedWeaponCoverPipelineSample"
+	for mesh in meshes:
+		var material := _blade_mask_for(mesh)
+		if material == null:
+			continue
+		var array_mesh := mesh as ArrayMesh
+		if array_mesh == null:
+			continue
+		var format := array_mesh.surface_get_format(0)
+		if _prepared_ranged_cover_formats.has(format):
+			continue
+		_prepared_ranged_cover_formats[format] = true
+		var invisible := material.duplicate() as ShaderMaterial
+		var axes := PackedVector4Array()
+		axes.resize(3 * BLADE_WALL_LIMIT)
+		invisible.set_shader_parameter(&"blocker_axes", axes)
+		invisible.set_shader_parameter(&"blade_blocker_count", 1)
+		var sample := MeshInstance3D.new()
+		sample.mesh = mesh
+		sample.layers = mount.layers
+		sample.cast_shadow = mount.cast_shadow
+		sample.material_override = invisible
+		group.add_child(sample)
+	if group.get_child_count() == 0:
+		group.free()
+		return null
+	return group
+
 
 func _setup_weapon_selector() -> void:
 	$HUD/Weapon.add_item("Sabre")
@@ -1065,6 +1109,10 @@ func _load_crossbow(root: String) -> bool:
 		Transform3D(Basis.IDENTITY, CrossPollinator.MESH_OFFSET), -CrossPollinator.MESH_OFFSET)
 	_crossbow_display_mesh_index = player.render_presenter.meshes.find(_crossbow_mount)
 	player.configure_crossbow_mount(_crossbow_mount, carry_mesh, recoil_mesh)
+	if _can_prepare_ranged_cover():
+		var meshes: Array[Mesh] = [carry_mesh, recoil_mesh]
+		_prepare_pipeline_sample(_make_ranged_weapon_cover_sample.bind(meshes, _crossbow_mount))
+		_prepare_ranged_body_cover()
 	_crossbow_profile = profile
 	_crossbow = CrossPollinator.new()
 	player.crossbow_can_fire = func() -> bool: return _crossbow.ammo > 0
@@ -1375,6 +1423,9 @@ func _load_bow(root: String) -> bool:
 	_bow_mount = _mount_weapon(meshes[0], socket, "LabBow", Transform3D.IDENTITY)
 	_bow_display_mesh_index = player.render_presenter.meshes.find(_bow_mount)
 	player.configure_bow_mount(_bow_mount, meshes)
+	if _can_prepare_ranged_cover():
+		_prepare_pipeline_sample(_make_ranged_weapon_cover_sample.bind(meshes, _bow_mount))
+		_prepare_ranged_body_cover()
 	_bow_profile = Bow.combat_profile(root)
 	_bow = Bow.new()
 	_bow.name = "Bow"

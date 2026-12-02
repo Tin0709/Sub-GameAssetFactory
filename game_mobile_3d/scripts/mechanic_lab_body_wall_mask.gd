@@ -14,6 +14,7 @@ var _overrides: Dictionary[MeshInstance3D, Material] = {}
 var _installed: Dictionary[MeshInstance3D, ShaderMaterial] = {}
 var _active: Array[ShaderMaterial] = []
 var _flash: ShaderMaterial
+var _prepared_surfaces: Dictionary[String, bool] = {}
 
 
 func sample(meshes: Array[MeshInstance3D], axes: PackedVector4Array, count: int, cylinders: int,
@@ -64,27 +65,76 @@ func clear() -> void:
 	_active.clear()
 
 
+func make_pipeline_sample(meshes: Array[MeshInstance3D], mist: Node3D) -> Node3D:
+	var group := Node3D.new()
+	group.name = "RangedBodyCoverPipelineSample"
+	for mesh in meshes:
+		if not is_instance_valid(mesh) or not mesh.is_visible_in_tree() or mesh.name not in BODY_MESHES:
+			continue
+		var geometry := mesh.mesh as ArrayMesh
+		if geometry == null:
+			continue
+		var source := mesh.get_active_material(0)
+		var material: ShaderMaterial
+		if source is StandardMaterial3D:
+			material = _standard_mask(source)
+		elif source is ShaderMaterial:
+			var shader := _cover_shader(source.shader, mist)
+			if shader != null:
+				material = source.duplicate() as ShaderMaterial
+				material.shader = shader
+		if material == null:
+			continue
+		var key := "%d/%d/%d" % [material.shader.get_instance_id(),
+			geometry.surface_get_format(0), mesh.cast_shadow]
+		if _prepared_surfaces.has(key):
+			continue
+		_prepared_surfaces[key] = true
+		var invisible := material.duplicate() as ShaderMaterial
+		var axes := PackedVector4Array()
+		axes.resize(12)
+		invisible.set_shader_parameter(&"body_cover_axes", axes)
+		invisible.set_shader_parameter(&"body_cover_count", 1)
+		var sample := MeshInstance3D.new()
+		sample.mesh = mesh.mesh
+		sample.skin = mesh.skin
+		sample.skeleton = mesh.get_node(mesh.skeleton).get_path()
+		sample.layers = mesh.layers
+		sample.cast_shadow = mesh.cast_shadow
+		sample.material_override = invisible
+		group.add_child(sample)
+	if group.get_child_count() == 0:
+		group.free()
+		return null
+	return group
+
+
 func _adapt_player_shader(material: ShaderMaterial, mist: Node3D) -> ShaderMaterial:
 	# Compose with the existing mist variant so its binder can keep updating this material.
 	var original := material.shader
-	var base := _base_shader(original)
-	if base == null:
-		return null
 	var previous := _original_shaders.get(material) as Shader
-	if previous != null and base == _variants.get(_base_shader(previous)):
+	if previous != null and _base_shader(original) == _variants.get(_base_shader(previous)):
 		return material
+	var shader := _cover_shader(original, mist)
+	if shader == null:
+		return null
+	_original_shaders[material] = original
+	material.shader = shader
+	return material
+
+
+func _cover_shader(original: Shader, mist: Node3D) -> Shader:
+	var base := _base_shader(original)
 	const FRAGMENT := "\nvoid fragment(){"
-	if not base.code.contains("#define GAF_PLAYER_CUTOUT") or not base.code.contains(FRAGMENT):
+	if base == null or not base.code.contains("#define GAF_PLAYER_CUTOUT") or not base.code.contains(FRAGMENT):
 		return null
 	if not _variants.has(base):
 		var variant := Shader.new()
 		variant.code = base.code.replace(FRAGMENT,
 			"\n#include \"%s\"%s\n\tlab_clip_body_cover(actor_world);" % [COVER_INCLUDE, FRAGMENT])
 		_variants[base] = variant
-	var cover_shader := _variants[base] as Shader
-	_original_shaders[material] = original
-	material.shader = mist.material_variant(cover_shader) if original != base and mist != null else cover_shader
-	return material
+	var cover := _variants[base] as Shader
+	return mist.material_variant(cover) if original != base and mist != null else cover
 
 
 func _base_shader(shader: Shader) -> Shader:
