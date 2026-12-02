@@ -34,18 +34,12 @@ func sample(meshes: Array[MeshInstance3D], axes: PackedVector4Array, count: int,
 			material = source if _installed.get(mesh) == source else _adapt_player_shader(source, mist)
 		if material != null and material not in _active:
 			_active.append(material)
-	# Overlap the depth-tested wall by 2 mm to hide clipped edge coverage.
-	var body_axes := axes.duplicate()
-	for index in count * 3:
-		var axis := body_axes[index]
-		var inverse_half_size := Vector3(axis.x, axis.y, axis.z).length()
-		body_axes[index] = axis / (1.0 + 0.002 * inverse_half_size)
 	_flash = flash
 	_active.append(_flash)
 	for material in _active:
 		material.set_shader_parameter(&"body_cover_count", count)
 		material.set_shader_parameter(&"body_cover_cylinders", cylinders)
-		material.set_shader_parameter(&"body_cover_axes", body_axes)
+		material.set_shader_parameter(&"body_cover_axes", axes)
 
 
 func present(actor_xz: Vector2) -> void:
