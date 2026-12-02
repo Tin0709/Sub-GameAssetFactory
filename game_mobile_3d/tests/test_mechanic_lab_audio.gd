@@ -1066,16 +1066,28 @@ func check_baby_zombie_swing(bus: int, capture: AudioEffectCapture) -> void:
 	check(positions.has(windup_point) and positions.has(swing_origins[0])
 		and positions.has(swing_origins[1]) and not positions.has(swing_origins[2]),
 		"A nearby windup replaces the farthest eligible swing")
+	print("MECHANIC_LAB_SWING_WINDUP_PRIORITY ", JSON.stringify(positions.map(
+		func(origin: Vector3): return origin.distance_to(ear))))
 	var contact_point := ear + Vector3.BACK
 	group.zombie_attack_audio.emit(contact_point, true)
 	audio.flush_zombie_combat_cues()
 	positions = attacks.map(func(voice): return voice.global_position)
 	check(positions.has(contact_point) and positions.has(windup_point) and positions.has(swing_origins[0]),
 		"A confirmed hit keeps the windup and the closest remaining swing")
-	print("MECHANIC_LAB_SWING_VOICE_PRIORITY ", JSON.stringify(positions.map(
-		func(origin: Vector3): return origin.distance_to(ear))))
 	check(audio._play(&"baby_swing", point, -20.0) == null,
 		"A swing never steals an occupied attack voice")
+	audio.reset()
+	for origin: Vector3 in swing_origins:
+		group.zombie_swing_audio.emit(origin)
+	audio.flush_zombie_combat_cues()
+	group.baby_attack_audio.emit(contact_point, true)
+	audio.flush_zombie_combat_cues()
+	positions = attacks.map(func(voice): return voice.global_position)
+	check(positions.has(contact_point) and positions.has(swing_origins[0])
+		and positions.has(swing_origins[1]) and not positions.has(swing_origins[2]),
+		"A Baby Zombie hit replaces the farthest swing in a saturated pool")
+	print("MECHANIC_LAB_SWING_CONTACT_PRIORITY ", JSON.stringify(positions.map(
+		func(origin: Vector3): return origin.distance_to(ear))))
 	audio.reset()
 	var nearby: Array[Vector3] = []
 	for i in COMBAT_AUDIO.VOICES_PER_POOL:

@@ -1222,16 +1222,24 @@ func _replace_attack_slot(first: int, start: int, group: StringName, frame: int,
 	var contact := group == &"zombie_hit" or group == &"baby_hit"
 	var ear := _zombie_listener_position()
 	var distance_squared := point.distance_squared_to(ear)
+	var replacement := -1
+	var farthest := -INF
 	for offset in VOICES_PER_POOL:
 		var slot := (start + offset) % VOICES_PER_POOL
 		var index := first + slot
 		if _voice_groups[index] != &"baby_swing":
 			continue
+		if not ear.is_finite():
+			return slot
 		var voice := _voices[index]
-		if contact or not ear.is_finite() or distance_squared <= voice.global_position.distance_squared_to(ear):
-			return slot
-		if not _zombie_onset_pending(voice, frame - _started_frames[index]):
-			return slot
+		var swing_distance := voice.global_position.distance_squared_to(ear)
+		# Keep the nearer swing when a quieter eligible voice can yield.
+		if swing_distance > farthest and (contact or distance_squared <= swing_distance
+				or not _zombie_onset_pending(voice, frame - _started_frames[index])):
+			replacement = slot
+			farthest = swing_distance
+	if replacement >= 0:
+		return replacement
 	return _replace_priority_slot(first, start, &"zombie_hit", group, frame, point, &"baby_hit")
 
 func _zombie_onset_pending(voice: AudioStreamPlayer3D, age: int) -> bool:
