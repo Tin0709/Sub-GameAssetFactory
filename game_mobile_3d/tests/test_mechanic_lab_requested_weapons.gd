@@ -2194,9 +2194,9 @@ func check_weapon_movement(lab: Node3D, menu: OptionButton) -> void:
 			and not player._use_composed_gait(player.active_clip) and not player.hybrid_motion.owns_pose,
 			"Shift walk uses the MD2 source for weapon %d" % index)
 		if index == 3:
-			check(player.clips.has("NativeLabCrossbowLook") and not player.clips.has("NativeLabBowLook")
+			check(not player.clips.has("NativeLabCrossbowLook") and not player.clips.has("NativeLabBowLook")
 				and not player.clips.has("NativeLabFistsInspect"),
-				"Crossbow loads its idle gesture independently of other weapons")
+				"Walking with a newly equipped Crossbow leaves the inspection gestures unloaded")
 			player.requested_run = true
 			await ticks(25)
 			check(player.active_clip == "Run" and player.hybrid_motion.last_kind == "CrossbowRun"
