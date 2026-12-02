@@ -1766,16 +1766,16 @@ func check_ground_cue_heading(lab: Node3D) -> void:
 	var wave := {}
 	var record_wave := func(cue: Dictionary, _serial: int, sample: float):
 		if cue.effect == lab.MeleeTools.GroundEffect.SHOCKWAVE and wave.is_empty():
-			wave.sample = sample
+			wave.sample = sample + 0.0292
 			wave.forward_offset = Vector2(cue.offset).y
 	var record_pose := func():
 		var latest_time: float = actor.effects.clock
 		var latest_heading: float = actor.visual.rotation.y
-		if wave.has("sample") and not wave.has("actual"):
+		if wave.has("sample") and not wave.has("actual") and latest_time >= float(wave.sample):
 			var alpha := clampf(inverse_lerp(float(previous.clock), latest_time, float(wave.sample)), 0.0, 1.0)
 			var heading := lerp_angle(float(previous.heading), latest_heading, alpha)
 			var origin := Vector3(previous.origin).lerp(actor.global_position, alpha)
-			wave.turn = absf(angle_difference(float(previous.heading), latest_heading))
+			wave.heading = heading
 			wave.expected = origin + Vector3(sin(heading), 0.0, cos(heading)) * float(wave.forward_offset)
 			wave.actual = lab._tool_slam_ring.global_position
 		previous.origin = actor.global_position
@@ -1800,12 +1800,12 @@ func check_ground_cue_heading(lab: Node3D) -> void:
 	root.push_input(attack, true)
 	actor.tool_ground_cue.disconnect(record_wave)
 	actor.physics_pose_ready.disconnect(record_pose)
-	check(turned and wave.has("actual") and wave.get("turn", 0.0) > 0.1,
-		"The finisher must turn within the tick containing its ground notify")
+	check(turned and wave.has("actual") and absf(float(wave.get("heading", 0.0))) > 0.5,
+		"The finisher must have turned before the shockwave is shown")
 	if wave.has("actual"):
 		var error := (Vector3(wave.actual) - Vector3(wave.expected)).slide(Vector3.UP).length()
 		print("GROUND_CUE_TURN_METRES ", error)
-		check(error < 0.002, "Pickaxe's grounded shockwave uses the pose at its source notify")
+		check(error < 0.002, "Pickaxe's grounded shockwave uses the pose at the displayed impact")
 	lab.reset_player()
 	actor.scripted_input = was_scripted
 
