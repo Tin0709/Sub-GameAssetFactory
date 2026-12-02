@@ -17,6 +17,7 @@ var surface_field: ImageTexture3D
 var _material: ShaderMaterial
 var _attempted := false
 var _surface_attempted := false
+var _preparation_attempted := false
 var _submitted_surface_gain := 0.
 var _site := Vector2.INF
 var _submitted := Vector2.INF
@@ -33,6 +34,17 @@ func available(world) -> bool:
 	return world != null and world.forest_replay_site.is_finite() and OS.has_feature("editor") \
 		and RenderingServer.get_current_rendering_method() == "mobile" and RenderingServer.get_rendering_device() != null \
 		and (not _attempted or is_instance_valid(fixture))
+
+func prepare(world, prepare_surface: bool) -> void:
+	if _preparation_attempted or _attempted or not available(world):
+		return
+	_preparation_attempted = true
+	_load(world)
+	# Keep the first visible update as the fallback if private data was unavailable during setup.
+	_attempted = is_instance_valid(fixture)
+	if _attempted and prepare_surface and surface_available(world):
+		_load_surface(world)
+		_surface_attempted = surface_field != null
 
 func update(world, phase: float, strength: float, use_steps: bool, halo: float) -> void:
 	var state := Vector2(phase, phase * strength) if strength > 0. else Vector2.ZERO
@@ -87,6 +99,8 @@ func publish_surface(world, strength: float) -> void:
 	if gain == _submitted_surface_gain:
 		return
 	_submitted_surface_gain = gain
+	if gain > 0.:
+		RenderingServer.global_shader_parameter_set("gaf_replay_surface_field", surface_field)
 	var origin: Vector3 = world.forest_replay_surface_origin
 	RenderingServer.global_shader_parameter_set("gaf_replay_surface", Vector4(origin.x, origin.y, origin.z, gain))
 
@@ -121,7 +135,6 @@ func _load_surface(world) -> void:
 	var texture := ImageTexture3D.new()
 	if texture.create(Image.FORMAT_RG8, width, height, extent.z, false, slices) == OK:
 		surface_field = texture
-		RenderingServer.global_shader_parameter_set("gaf_replay_surface_field", texture)
 
 func _research_root() -> String:
 	var root := OS.get_environment("MD2_RESEARCH_ROOT")

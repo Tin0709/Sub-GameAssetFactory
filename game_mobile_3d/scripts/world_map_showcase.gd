@@ -693,6 +693,11 @@ func setup(world:Node3D)->void:
 	_build_ui()
 	set_source_terrain(true)
 	_refresh_lantern_glow()
+	if forest_active() and unavailable_reason.is_empty() and not _balanced_preview \
+			and atmosphere_review == "combined" and _lighting_scale(&"forest_replay_emission") > 0.:
+		var prepare_surface := _lighting_scale(&"forest_replay_placement") == 1. \
+			and _lighting_scale(&"forest_replay_bounce") > 0. and _lighting_scale(&"forest_replay_surface_bounce") > 0.
+		forest_replay.prepare(level, prepare_surface)
 	level.get_node("HUD/Help").hide();level.get_node("HUD/Status").hide()
 	DisplayServer.window_set_title("GameAssetFactory · Overworld Showcase · A&S / MD2 Sabre · L HUD")
 	print("WORLD_MAP_SHOWCASE_READY ",JSON.stringify({"primary_ready":unavailable_reason.is_empty(),"private_external":true,"hour":hour,"experimental_terrain_sky":false}))
