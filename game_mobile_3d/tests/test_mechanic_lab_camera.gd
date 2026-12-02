@@ -1014,6 +1014,8 @@ func check_aerial_contact_pose(lab) -> void:
 		check(contacts.size() == 1, "The aerial attack hits one target in slot %d" % slot)
 		if not contacts.is_empty():
 			var clock: float = lab.player.effects.clock
+			var surface_delay := 0.021 if slot == lab.Weapon.CURVED_GREATSWORD else 0.0
+			var floor_time := clock + surface_delay
 			lab.player.render_presenter.prepare(0.0)
 			sparks._process(0.0)
 			lab._process(0.0)
@@ -1023,21 +1025,12 @@ func check_aerial_contact_pose(lab) -> void:
 			check(early_flash in [null, 0.0] and target.health < target.max_health,
 				"Aerial body flash waits for the contact pose after damage in slot %d" % slot)
 			if slot != lab.Weapon.SABRE:
-				check(not lab._impact_light.visible, "The landing light waits for the contact pose in slot %d" % slot)
-				check(is_equal_approx(lab._light_sample_time, clock),
-					"The landing light uses the current physics pose in slot %d" % slot)
+				check(not lab._impact_light.visible, "The landing light waits for the displayed impact in slot %d" % slot)
+				check(is_equal_approx(lab._light_sample_time, floor_time),
+					"The landing light uses the floor impact time in slot %d" % slot)
 				check(landings.size() == 1, "The weapon reports one floor contact in slot %d" % slot)
-				if landings.size() == 1:
-					var floor_count := 0
-					var floor_point := Vector3(landings[0].x, 0.12, landings[0].z)
-					for i in lab.player.effects.particles.size():
-						var particle: Dictionary = lab.player.effects.particles[i]
-						if is_equal_approx(particle.born, clock) and floor_point.is_equal_approx(particle.position):
-							floor_count += 1
-							check(lab.player.effects.particle_at(i, lab.player.render_presenter.display_clock).life == 0.0
-								and lab.player.effects.particle_at(i, clock).life > 0.0,
-								"A floor particle appears first on the contact pose")
-					check(floor_count == 8, "One floor burst starts on the contact pose in slot %d" % slot)
+				if landings.size() == 1 and surface_delay == 0.0:
+					check_aerial_floor_sparks(lab, landings[0], floor_time, slot)
 			lab.player.render_presenter.prepare(1.0)
 			sparks._process(0.0)
 			lab._process(0.0)
@@ -1077,6 +1070,20 @@ func check_aerial_contact_pose(lab) -> void:
 					var rising: bool = sparks._particles.all(func(spark): return spark.age >= spark.lifetime or spark.velocity.y >= 0.0)
 					check(rising, "A lower-body blade contact keeps its sparks above the floor in slot %d" % slot)
 				print("AIR_SPARK_SURFACE slot=", slot, " shift=", birth.distance_to(contacts[0]), " origin=", birth)
+			if surface_delay > 0.0 and landings.size() == 1:
+				var floor_sparks_live: bool = lab.player.effects.particles.any(func(particle: Dictionary):
+					return particle.get("landing", false) and particle.life > 0.0)
+				check(not lab._impact_light.visible and not floor_sparks_live,
+					"Curved Greatsword body feedback can draw while the floor burst waits")
+				lab.player.set_process(false)
+				for i in ceili(surface_delay * Engine.physics_ticks_per_second) + 1:
+					if lab.player.effects.clock >= floor_time:
+						break
+					await physics_frame
+				check_aerial_floor_sparks(lab, landings[0], floor_time, slot)
+				lab.player.render_presenter.prepare(1.0)
+				lab._process(0.0)
+				lab.player.set_process(true)
 			if slot != lab.Weapon.SABRE:
 				check(lab._impact_light.visible and is_equal_approx(lab._impact_light.light_energy, 2.3),
 					"The floor flash keeps priority over the body flash at full intensity in slot %d" % slot)
@@ -1085,6 +1092,18 @@ func check_aerial_contact_pose(lab) -> void:
 		target.free()
 		if contacts.is_empty():
 			break
+
+func check_aerial_floor_sparks(lab, point: Vector3, floor_time: float, slot: int) -> void:
+	var floor_origin := Vector3(point.x, 0.12, point.z)
+	var floor_count := 0
+	for i in lab.player.effects.particles.size():
+		var particle: Dictionary = lab.player.effects.particles[i]
+		if is_equal_approx(particle.born, floor_time) and floor_origin.is_equal_approx(particle.get("origin", Vector3.INF)):
+			floor_count += 1
+			check(lab.player.effects.particle_at(i, floor_time - 0.0001).life == 0.0
+				and lab.player.effects.particle_at(i, floor_time).life > 0.0,
+				"A floor particle appears first at the displayed floor impact")
+	check(floor_count == 8, "One floor burst starts at the displayed floor impact in slot %d" % slot)
 
 func check_sabre_dive_presentation(lab) -> void:
 	lab.reset_player()
