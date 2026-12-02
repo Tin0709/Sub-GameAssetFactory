@@ -2277,9 +2277,14 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 		if accepted or has_surface:
 			_sample_spark_walls(effect_point)
 		var sweep_axis := Vector3.ZERO
+		var splash_normal := Vector3.ZERO
 		if accepted and has_surface and not splash and clip != "AirAttack" and weapon_points.size() == 2 \
 				and serial == _previous_blade_serial:
 			sweep_axis = _blade_sweep_direction(weapon_points, effect_point)
+		if accepted and splash and has_surface and not punch and clip != "AirAttack":
+			var axis := Vector3.UP * capsule.y
+			var closest := Geometry3D.get_closest_point_to_segment(effect_point, point - axis, point + axis)
+			splash_normal = (effect_point - closest).normalized()
 		if has_surface and _contact_sparks.has_wall_cover():
 			# Keep the spark and flash on the first surface in front of the capsule.
 			_spark_origin_probe.from = point
@@ -2287,6 +2292,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			var blocker := get_world_3d().direct_space_state.intersect_ray(_spark_origin_probe)
 			if not blocker.is_empty():
 				effect_point = blocker.position + Vector3(blocker.normal) * 0.006
+				splash_normal = Vector3.ZERO
 		if accepted:
 			var near_feet := clip == "AirAttack" and has_surface and not punch \
 				and effect_point.y - (point.y - capsule.y - capsule.x) <= 0.10
@@ -2295,7 +2301,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			# The two longest grounded Sabre streaks retain more speed in the reference recording.
 			var travel_damping := 0.30 if sabre_direct else ContactSparks.DEFAULT_TRAVEL_DAMPING
 			_contact_sparks.queue_contact(effect_point, direction, priority_distance, sample_time, punch_axis,
-				near_feet, splash, sweep_axis, travel_damping, spark_index)
+				near_feet, splash, sweep_axis, travel_damping, spark_index, splash_normal)
 	elif _hit_sparks_enabled and not has_arrow_sparks and _contact_sparks == null:
 		player.effects.contact(effect_point if punch else point, direction, sample_time >= 0.0)
 	var finisher := clip in ["Attack3", "NativeFinisher", "NativeCurvedAttack3", "NativeGauntletAttack3",

@@ -155,7 +155,7 @@ func contact_queue_index(distance: float, splash: bool) -> int:
 
 func queue_contact(point: Vector3, attack_direction: Vector3, distance: float, sample_time := -1.0,
 		punch_axis := Vector3.ZERO, near_feet := false, splash := false, sweep_axis := Vector3.ZERO,
-		travel_damping := DEFAULT_TRAVEL_DAMPING, index := -1) -> void:
+		travel_damping := DEFAULT_TRAVEL_DAMPING, index := -1, splash_normal := Vector3.ZERO) -> void:
 	if _contact_budget == 0:
 		return
 	if index < 0:
@@ -165,7 +165,7 @@ func queue_contact(point: Vector3, attack_direction: Vector3, distance: float, s
 	_pending.insert(index, {"point": point, "direction": attack_direction, "distance": distance,
 		"sample_time": sample_time, "punch_axis": punch_axis, "near_feet": near_feet,
 		"splash": splash, "sweep_axis": sweep_axis,
-		"travel_damping": travel_damping})
+		"travel_damping": travel_damping, "splash_normal": splash_normal})
 	if _pending.size() > _contact_budget:
 		_pending.pop_back()
 	set_process(true)
@@ -248,7 +248,7 @@ func _spark_slot(splash: bool) -> int:
 	return replacement
 
 func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3, near_feet: bool,
-		sweep_axis: Vector3, travel_damping: float, peak_opacity: float) -> void:
+		sweep_axis: Vector3, travel_damping: float, peak_opacity: float, splash_normal: Vector3) -> void:
 	var angle := _random.randf_range(0.0, TAU)
 	var bias := attack_direction.normalized() * 0.24 + sweep_axis * 0.82
 	var speed := Vector2(2.0, 4.4)
@@ -268,6 +268,9 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 		if near_feet:
 			outward.y = absf(outward.y)
 		outward = (outward + bias).normalized()
+		# Splash streaks start on the target surface. Keep them out of its body.
+		if outward.dot(splash_normal) < 0.0:
+			outward = outward.bounce(splash_normal)
 		var velocity := outward * _random.randf_range(speed.x, speed.y)
 		var life := _random.randf_range(lifetime.x, lifetime.y)
 		var spark_length := _random.randf_range(length.x, length.y)
@@ -306,7 +309,7 @@ func _process(delta: float) -> void:
 			continue
 		var peak_opacity := SPLASH_PEAK_OPACITY if contact.splash else 1.0
 		_spawn_burst(contact.point, contact.direction, contact.punch_axis, contact.near_feet, contact.sweep_axis,
-			contact.travel_damping, peak_opacity)
+			contact.travel_damping, peak_opacity, contact.splash_normal)
 		_pending.remove_at(pending_index)
 	var camera := get_viewport().get_camera_3d()
 	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
