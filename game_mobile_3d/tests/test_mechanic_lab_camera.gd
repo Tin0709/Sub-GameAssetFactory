@@ -57,6 +57,7 @@ func run() -> void:
 	await check_round_contact_shadow(lab)
 	await check_arena_contact_cover(lab)
 	await check_arena_landing_spark_cover(lab)
+	await check_blade_spark_cover(lab)
 	check_shockwave_render_hitch(lab)
 	check_ground_spark_render_hitch(lab)
 	await check_melee_combo_shakes(lab)
@@ -524,6 +525,68 @@ func check_arena_landing_spark_cover(lab) -> void:
 		"Removing a wall sampled at launch keeps the burst and clears its cover")
 	lab.reset_player()
 
+
+func check_blade_spark_cover(lab) -> void:
+	lab.reset_player()
+	lab._select_arena_layout(0)
+	lab._set_combat_audio(false)
+	var actor = lab.player
+	actor._reset_map_actor_at(Vector3.ZERO, 0.0)
+	for i in 10:
+		await physics_frame
+	lab._select_weapon(lab.Weapon.SABRE)
+	var blade_wall := add_spark_cover_wall(lab, Vector3(-0.8, 0.95, 2.46), Vector3(0.93, 0.90, 0.008))
+	var landing := Vector3(1.45, 0.0, 1.70)
+	var floor_wall := add_spark_cover_wall(lab, landing + Vector3(-0.08, 0.5, 0.0), Vector3(0.008, 1.0, 0.90))
+	for i in 6:
+		await physics_frame
+	var effects = actor.effects
+	var previous_bursts: int = effects.bursts
+	var press := InputEventKey.new()
+	press.physical_keycode = KEY_E
+	press.pressed = true
+	root.push_input(press, true)
+	for i in 2:
+		await physics_frame
+	var release := InputEventKey.new()
+	release.physical_keycode = KEY_E
+	root.push_input(release, true)
+	for i in 40:
+		await physics_frame
+		if effects.bursts > previous_bursts:
+			break
+	var material: ShaderMaterial = lab._ground_spark_material
+	check(effects.bursts == previous_bursts + 1 and material.get_shader_parameter(&"blade_cover_count") == 1,
+		"A real Sabre swing samples cover beside its blade sparks before the batch draws")
+	lab._show_landing_burst(landing, 908, effects.clock)
+	effects.present(effects.clock)
+	var batch: MultiMesh = effects.sparks.multimesh
+	check(batch.visible_instance_count == 16 and is_equal_approx(batch.get_instance_custom_data(0).a, 1.0)
+		and is_zero_approx(batch.get_instance_custom_data(8).a)
+		and material.get_shader_parameter(&"cover_count") == 1 and material.get_shader_parameter(&"blade_cover_count") == 1,
+		"Blade and landing sparks keep independent cover in the same particle batch")
+	blade_wall.free()
+	await physics_frame
+	lab._select_arena_layout(0)
+	check(material.get_shader_parameter(&"blade_cover_count") == 0
+		and material.get_shader_parameter(&"cover_count") == 1,
+		"Refreshing the layout can remove blade cover while keeping the floor wall")
+	floor_wall.free()
+	lab.reset_player()
+	check(batch.visible_instance_count == 0 and material.get_shader_parameter(&"blade_cover_count") == 0
+		and material.get_shader_parameter(&"cover_count") == 0,
+		"Reset clears both cover samples")
+
+func add_spark_cover_wall(lab: Node3D, point: Vector3, size: Vector3) -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	collision.shape = box
+	wall.add_child(collision)
+	wall.position = point
+	lab.add_child(wall)
+	return wall
 
 func check_ground_spark_render_hitch(lab) -> void:
 	lab.reset_player()
