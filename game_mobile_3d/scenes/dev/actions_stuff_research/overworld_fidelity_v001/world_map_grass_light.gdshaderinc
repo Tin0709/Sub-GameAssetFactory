@@ -143,7 +143,8 @@ void light(){
 		vec3 diffuse_color = LIGHT_COLOR * gain;
 		float turf_sun = gaf_turf_sun_weight(LIGHT_IS_DIRECTIONAL, LIGHT, INV_VIEW_MATRIX, shadow_attenuation * cloud);
 		if (tinted_grass && turf_sun > 0.0) {
-			diffuse_color *= gaf_diffuse_chroma_scale(ALBEDO, diffuse_color, vec3(1.25, 1.0, gaf_turf_sun_blue.y), turf_sun);
+			diffuse_color *= gaf_diffuse_chroma_scale(ALBEDO, diffuse_color,
+				vec3(gaf_turf_sun_lobe.y, 1.0, gaf_turf_sun_blue.y), turf_sun) * (1.0 + gaf_turf_sun_lobe.w * turf_sun);
 		}
 		// The identity transfer is returned for non-lantern lights and other cameras.
 		if (tinted_grass && gaf_lantern_grass_tone > 0.0 && point_transfer < 1.0 && gaf_is_player_point(LIGHT_IS_DIRECTIONAL, LIGHT_COLOR.b)) {

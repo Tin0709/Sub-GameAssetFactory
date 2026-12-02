@@ -283,6 +283,10 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var turf_morning_sun_warmth := 0.
 ## Warm the existing direct-light tint on turf and grass as the afternoon progresses.
 @export_range(0., 1., .01) var turf_afternoon_sun_warmth := 0.
+## RGB ratios of the direct key, packed as ground red/blue then blade red/blue. Zero keeps the prior tint.
+@export var turf_afternoon_sun_target := Vector4.ZERO
+## Additional direct response per unit of visibility-weighted turf tint, for ground and blades.
+@export var turf_afternoon_sun_lift := Vector2.ZERO
 ## Strength of the wider direct diffuse response on flower heads near midday.
 @export_range(0., 1., .01) var flower_sun_softness := 0.
 ## Rebalances the softened noon key toward sky and ground return on open flower heads.

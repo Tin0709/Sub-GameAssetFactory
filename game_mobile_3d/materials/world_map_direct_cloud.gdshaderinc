@@ -405,7 +405,10 @@ void light() {
 				(ground_grade == 1 || ground_grade == 2) &&
 				ALBEDO.g > ALBEDO.r * 1.22 && ALBEDO.g > ALBEDO.b * 1.35) {
 			float tint = gaf_turf_sun_weight(LIGHT_IS_DIRECTIONAL, LIGHT, INV_VIEW_MATRIX, shadow_attenuation * cloud_transmission);
-			if (tint > 0.0) diffuse_incident *= gaf_diffuse_chroma_scale(ALBEDO, incident, vec3(1.67, 1.0, gaf_turf_sun_blue.x), tint);
+			if (tint > 0.0) {
+				diffuse_incident *= gaf_diffuse_chroma_scale(ALBEDO, incident,
+					vec3(gaf_turf_sun_lobe.x, 1.0, gaf_turf_sun_blue.x), tint) * (1.0 + gaf_turf_sun_lobe.z * tint);
+			}
 		}
 		if (gaf_lantern_grass_tone > 0.0 && point_transfer < 1.0 && surface_top > 0.998 && ground_grade == 1
 			&& gaf_is_player_point(LIGHT_IS_DIRECTIONAL,LIGHT_COLOR.b)) {

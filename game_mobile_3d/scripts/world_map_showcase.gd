@@ -120,7 +120,9 @@ const STONE_SUN_SPECTRUM_DEFAULT := Vector4(1.15, .72, .08, 0.)
 var _stone_sun_spectrum := STONE_SUN_SPECTRUM
 var _turf_sun_chroma := Vector4.ZERO
 const TURF_SUN_BLUE := Vector2(1.75, 1.40)
+const TURF_SUN_LOBE := Vector4(1.67, 1.25, 0., 0.)
 var _turf_sun_blue := TURF_SUN_BLUE
+var _turf_sun_lobe := TURF_SUN_LOBE
 var _stone_sunset_region := Vector4.ZERO
 var _local_diffuse_source := Vector4.ZERO
 var _additional_diffuse_source := Vector4.ZERO
@@ -245,6 +247,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"near_wall_fill": ["Chiều sâu chân vách", 1.],
 	&"stone_wall_shadow_fill": ["Chiều sâu bóng trên vách đá", 1.],
 	&"turf_sun_chroma": ["Sắc nắng trên cỏ và mặt cỏ", 1.],
+	&"turf_afternoon_sun_balance": ["Nắng chiều trên nền xanh", 1.],
 	&"grass_direct_light": ["Nắng trên lá cỏ", 1.],
 	&"grass_step_coverage": ["Cỏ sát bậc địa hình", 1.],
 	&"flower_shadow_return": ["Ánh sáng bù cho hoa trong bóng", 1.],
@@ -404,7 +407,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 250
+const LIGHTING_MIX_VERSION := 251
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -600,6 +603,7 @@ func setup(world:Node3D)->void:
 	RenderingServer.global_shader_parameter_set("gaf_stone_sun_spectrum", STONE_SUN_SPECTRUM_DEFAULT)
 	RenderingServer.global_shader_parameter_set("gaf_turf_sun_chroma", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set("gaf_turf_sun_blue", TURF_SUN_BLUE)
+	RenderingServer.global_shader_parameter_set("gaf_turf_sun_lobe", TURF_SUN_LOBE)
 	if not _flat_lab:
 		DiffuseRegion.claim(self)
 	RenderingServer.global_shader_parameter_set("gaf_replay_bounce", Vector4.ZERO)
@@ -1236,6 +1240,7 @@ func _exit_tree()->void:
 			RenderingServer.global_shader_parameter_set("gaf_stone_sun_spectrum", STONE_SUN_SPECTRUM_DEFAULT)
 			RenderingServer.global_shader_parameter_set("gaf_turf_sun_chroma", Vector4.ZERO)
 			RenderingServer.global_shader_parameter_set("gaf_turf_sun_blue", TURF_SUN_BLUE)
+			RenderingServer.global_shader_parameter_set("gaf_turf_sun_lobe", TURF_SUN_LOBE)
 			forest_replay.publish_bounce(0.0)
 			forest_replay.release_surface()
 		RenderingServer.global_shader_parameter_set("gaf_point_kernel",Vector4.ZERO);_point_kernel_owner=null
@@ -1767,11 +1772,29 @@ func _turf_sun_chroma_available() -> bool:
 		and _biome_profile.turf_sun_chroma > 0. and source_terrain_active and level != null \
 		and RenderingServer.get_current_rendering_method() == &"mobile" and level.look.direct_clouds_active()
 
+func _turf_afternoon_sun_available() -> bool:
+	if not _turf_sun_chroma_available():
+		return false
+	var target: Vector4 = _biome_profile.turf_afternoon_sun_target
+	return target.is_finite() and target.x > 0. and target.y > 0. and target.z > 0. and target.w > 0. \
+		and _biome_profile.turf_afternoon_sun_lift.is_finite()
+
+
+func _sync_turf_sun_controls() -> void:
+	var previous: HSlider = _lighting_sliders.get(&"turf_sun_chroma")
+	if previous != null:
+		previous.editable = not _balanced_preview and _turf_sun_chroma_available()
+	var afternoon: HSlider = _lighting_sliders.get(&"turf_afternoon_sun_balance")
+	if afternoon != null:
+		afternoon.editable = not _balanced_preview and _turf_afternoon_sun_available()
+
+
 func _sync_turf_sun_chroma() -> void:
 	if _point_kernel_owner == null or _point_kernel_owner.get_ref() != self:
 		return
 	var state := Vector4.ZERO
 	var blue := TURF_SUN_BLUE
+	var lobe := TURF_SUN_LOBE
 	if _turf_sun_chroma_available() and not _balanced_preview and level.view_mode == "gameplay" \
 			and atmosphere_review == "combined" and level.look.terrain_review == "combined":
 		var phase := PHASE_FINISH.phase_weight(hour) * smoothstep(5.4, 7., hour) * (1. - smoothstep(16.5, 18.7, hour))
@@ -1790,12 +1813,23 @@ func _sync_turf_sun_chroma() -> void:
 				# The direct-light gain already fades before dusk.
 				warmth = clampf(afternoon, 0., 1.) * smoothstep(13.75, 16.5, hour)
 			blue = TURF_SUN_BLUE.lerp(Vector2(.80, .84), warmth)
+			if hour > 13.75 and _turf_afternoon_sun_available():
+				var weight := smoothstep(13.75, 16.5, hour) * lerpf(1., .45, _weather.weight) \
+					* _lighting_scale(&"turf_afternoon_sun_balance")
+				var target: Vector4 = _biome_profile.turf_afternoon_sun_target.clamp(
+					Vector4(.25, .25, .25, .25), Vector4(2., 2., 2., 2.))
+				var lift: Vector2 = _biome_profile.turf_afternoon_sun_lift.clamp(Vector2.ZERO, Vector2(.5, .5))
+				blue = blue.lerp(Vector2(target.y, target.w), weight)
+				lobe = lobe.lerp(Vector4(target.x, target.z, lift.x, lift.y), weight)
 	if state != _turf_sun_chroma:
 		_turf_sun_chroma = state
 		RenderingServer.global_shader_parameter_set("gaf_turf_sun_chroma", state)
 	if blue != _turf_sun_blue:
 		_turf_sun_blue = blue
 		RenderingServer.global_shader_parameter_set("gaf_turf_sun_blue", blue)
+	if lobe != _turf_sun_lobe:
+		_turf_sun_lobe = lobe
+		RenderingServer.global_shader_parameter_set("gaf_turf_sun_lobe", lobe)
 
 func _stone_sun_warmth_available() -> bool:
 	return not _flat_lab and _biome_profile != null and _biome_profile.stone_sun_warmth > 0. \
@@ -2541,9 +2575,7 @@ func set_source_terrain(enabled: bool) -> bool:
 		stone_sky.editable = _stone_day_sky_editable()
 	_sync_distant_terrain()
 	_sync_turf_sun_chroma()
-	var turf_sun: HSlider = _lighting_sliders.get(&"turf_sun_chroma")
-	if turf_sun != null:
-		turf_sun.editable = not _balanced_preview and _turf_sun_chroma_available()
+	_sync_turf_sun_controls()
 	var path_sun: HSlider = _lighting_sliders.get(&"path_sun_response")
 	if path_sun != null:
 		path_sun.editable = _path_sun_response_available()
@@ -3899,6 +3931,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 250 and effect in [&"source_path_atlas_blend", &"source_stone_atlas_blend"]:
 			missing_value = 0.
+		if version < 251 and effect == &"turf_afternoon_sun_balance":
+			missing_value = 0.
 		var value: Variant = config.get_value("strengths", String(effect), missing_value)
 		var maximum: float = LIGHTING_MIX_CONTROLS[effect][1]
 		if not (value is int or value is float) or not is_finite(value) or value < 0. or value > maximum:
@@ -4164,6 +4198,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = _grass_ground_tone_editable()
 		if effect == &"turf_sun_chroma":
 			slider.editable = slider.editable and _turf_sun_chroma_available()
+		if effect == &"turf_afternoon_sun_balance":
+			slider.editable = slider.editable and _turf_afternoon_sun_available()
 		if effect == &"day_grass_sky_height":
 			slider.editable = _grass_sky_height_editable()
 		if effect in [&"night_stone_blue_softness", &"dawn_stone_sky_color"]:
@@ -4370,7 +4406,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect in [&"canopy_direct_softness", &"late_canopy_sun"]:
 		_sync_canopy_direct()
 		return
-	if changed_effect == &"turf_sun_chroma":
+	if changed_effect in [&"turf_sun_chroma", &"turf_afternoon_sun_balance"]:
 		_sync_turf_sun_chroma()
 		return
 	if changed_effect in [&"stone_sun_warmth", &"stone_warmth_luma_trim", &"stone_afternoon_spectrum"]:
@@ -4947,9 +4983,7 @@ func _update_shape_control()->void:
 	if sun_course != null:
 		sun_course.editable = not _balanced_preview and level.look.stage == 2 and captured_key_direction \
 			and atmosphere_review == "combined" and afternoon_lighting.ready
-	var turf_sun: HSlider = _lighting_sliders.get(&"turf_sun_chroma")
-	if turf_sun != null:
-		turf_sun.editable = not _balanced_preview and _turf_sun_chroma_available()
+	_sync_turf_sun_controls()
 	var luma_trim: HSlider = _lighting_sliders.get(&"stone_warmth_luma_trim")
 	if luma_trim != null:
 		luma_trim.editable = not _balanced_preview and _stone_sun_warmth_available() and _biome_profile.stone_warmth_luma_trim > 0.
