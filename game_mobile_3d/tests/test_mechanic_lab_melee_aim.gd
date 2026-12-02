@@ -37,8 +37,55 @@ func run() -> void:
 		await replay(lab, true)
 		await replay_outline_handoff(lab, lab.Weapon.SABRE)
 		await replay_outline_handoff(lab, lab.Weapon.BOW)
+		await replay_manual_aim(lab)
 	print("MECHANIC_LAB_MELEE_AIM ", JSON.stringify({"hz": Engine.physics_ticks_per_second, "failures": failures}))
 	quit(0 if failures.is_empty() else 1)
+
+
+func replay_manual_aim(lab: Node3D) -> void:
+	lab.reset_player()
+	lab._select_weapon(lab.Weapon.SABRE)
+	for frame in ceili(Engine.physics_ticks_per_second * 0.2):
+		await physics_frame
+	var player: CharacterBody3D = lab.player
+	var group := lab.get_node("Zombies") as Node3D
+	var origin := player.global_position
+	var targets: Array[CharacterBody3D] = []
+	for offset: Vector3 in [Vector3(-0.32, 0, 1.15), Vector3(0.75, 0, 1.68)]:
+		lab.get_node("HUD/SpawnZombie").pressed.emit()
+		var zombie := group.get_children().back() as CharacterBody3D
+		zombie.set_physics_process(false)
+		zombie.global_position = origin + offset
+		zombie.set("health", 100)
+		targets.append(zombie)
+	attack(true)
+	await physics_frame
+	attack(false)
+	check(group.get("_aim_target") == targets[0], "Sabre begins with the closer automatic target")
+	var mouse_point: Vector2 = lab.get_viewport().get_camera_3d().unproject_position(targets[1].global_position)
+	var motion := InputEventMouseMotion.new()
+	motion.position = mouse_point
+	motion.global_position = mouse_point
+	root.push_input(motion, true)
+	var button := InputEventMouseButton.new()
+	button.button_index = MOUSE_BUTTON_RIGHT
+	button.position = mouse_point
+	button.pressed = true
+	root.push_input(button, true)
+	await physics_frame
+	check(player.combat_requested and player.has_aim_point
+		and (player.aim_point as Vector3).distance_to(targets[1].global_position) < 0.08,
+		"The right mouse button sends the aimed point of the farther zombie")
+	for frame in ceili(Engine.physics_ticks_per_second * 0.50):
+		await physics_frame
+	print("MANUAL_SABRE_AIM ", JSON.stringify({"automatic_hp": targets[0].get("health"),
+		"manual_hp": targets[1].get("health"), "aim_error": (player.aim_point as Vector3).distance_to(targets[1].global_position)}))
+	check(targets[0].get("health") == 92 and targets[1].get("health") == 88,
+		"The manual target takes the full hit and the previous automatic target takes splash")
+	button.pressed = false
+	root.push_input(button, true)
+	for target in targets:
+		target.free()
 
 func replay(lab: Node3D, move_inside: bool) -> void:
 	lab.reset_player()
