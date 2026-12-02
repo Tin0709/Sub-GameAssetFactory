@@ -118,6 +118,15 @@ func run():
    check(is_zero_approx(effect.snapshot().daylight_air_chroma),"Air color slider zero disables the submitted blend")
    w.showcase.set_lighting_scale(&"daylight_air_chroma",1.)
    w.showcase.set_lighting_scale(&"daylight_haze",.65)
+   w.showcase.set_hour(19.4);await settle()
+   var before_dusk: Dictionary = effect.snapshot()
+   w.showcase.set_hour(19.6);await settle()
+   var after_dusk: Dictionary = effect.snapshot()
+   check(before_dusk.daylight_haze_weight > 0. and after_dusk.daylight_haze_weight == 0.,
+    "Daylight haze fades at the evening boundary")
+   check(before_dusk.rebuilds == after_dusk.rebuilds and after_dusk.finish_ready,
+    "The evening depth fade preserves the existing finish passes")
+   w.showcase.set_hour(7.);await settle()
   w.showcase.set_lighting_scale(&"bloom",1.)
   w.showcase.set_lighting_scale(&"humid_light",0.)
   await settle()

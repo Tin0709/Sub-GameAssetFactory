@@ -138,7 +138,7 @@ func _render_callback(kind:int,data:RenderData)->void:
  var use_diffusion := maxf(maxf(humid_weight, daylight_haze), air_chroma) > 0.
  var humid_actor := _humid_actor if use_diffusion else Vector4.ZERO
  var depth_data := _humid_depth
- var depth_mist := _humid_mist if use_diffusion else null
+ var depth_mist := _humid_mist if diffusion_active else null
  var twilight_shadow_weight := _twilight_shadow_weight if wanted and _reference_enabled else 0.
  var daylight_shadow_grade := _daylight_shadow_grade if wanted and _reference_enabled else 0.
  var daylight_green_grade := _daylight_green_grade if wanted and _reference_enabled else 0.
@@ -315,11 +315,13 @@ vec3 lift_shaded_detail(vec3 color, float shadow_depth, float preserve_contrast)
 """
  var diffusion_condition := "base[1].w > 0."
  if not depth_shader.is_empty():
-  helpers = depth_shader + helpers.replace("float limit = .58 * max(y, .022);", """vec2 depth_sample = gaf_diffusion_depth_sample(uv, incident_air, subject_depth_delta);
- shadow_depth = depth_sample.y;
- float depth_scale = depth_sample.x;
- weight *= mix(1.0, depth_scale, diffusion_depth.layer.w);
- float day_mix = .58 * (1.0 - base[1].w) * base[3].y * depth_scale * lit * dark_detail * outside_actor;
+  helpers = depth_shader + helpers.replace("float limit = .58 * max(y, .022);", """float day_mix = 0.0;
+ if (diffusion_depth.layer.w > 0.0 || base[3].y > 0.0 || base[5].x > 0.0) {
+  vec2 depth_sample = gaf_diffusion_depth_sample(uv, incident_air, subject_depth_delta);
+  shadow_depth = depth_sample.y;
+  weight *= mix(1.0, depth_sample.x, diffusion_depth.layer.w);
+  day_mix = .58 * (1.0 - base[1].w) * base[3].y * depth_sample.x * lit * dark_detail * outside_actor;
+ }
  float limit = .58 * max(y, .022);
  if (base[3].z > 0.0 && day_mix > 0.0) {
   vec3 symmetric = clamp(surrounding - source, vec3(-limit), vec3(limit));

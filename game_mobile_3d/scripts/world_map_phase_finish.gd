@@ -213,9 +213,13 @@ func _publish_humid_light(effect: CompositorEffect) -> void:
  var amount: float = showcase._lighting_scale(&"humid_light") * away_from_noon
  var daylight := smoothstep(5.5, 7., hour) * (1. - smoothstep(18., 19.5, hour))
  var supports_depth := DepthDiffusion.supported(level.get_viewport())
- var daylight_amount: float = showcase._lighting_scale(&"daylight_haze") * daylight * away_from_noon if supports_depth else 0.
- var air_chroma: float = showcase.daylight_air_chroma() * daylight * away_from_noon if supports_depth else 0.
- if maxf(maxf(amount, daylight_amount), air_chroma) <= 0. or level.view_mode != "gameplay" or showcase.mist == null or not showcase.mist.visible:
+ var depth_strength: float = showcase._lighting_scale(&"humid_depth")
+ var haze_strength: float = showcase._lighting_scale(&"daylight_haze")
+ var chroma_strength: float = showcase.daylight_air_chroma()
+ # Depth and mist are borrowed from the active viewport. Keep their binding
+ # through the time curve so fading to zero does not rebuild the finish.
+ var bind_depth := supports_depth and maxf(maxf(depth_strength, haze_strength), chroma_strength) > 0.
+ if (amount <= 0. and not bind_depth) or level.view_mode != "gameplay" or showcase.mist == null or not showcase.mist.visible:
   effect.set_humid_light(0.)
   return
  var camera: Camera3D = level.get_viewport().get_camera_3d()
@@ -227,8 +231,10 @@ func _publish_humid_light(effect: CompositorEffect) -> void:
  var center := camera.unproject_position(actor) / extent
  var inverse_radius := camera.size / .69
  var protection := Vector4(center.x, center.y, extent.aspect() * inverse_radius, .67 * inverse_radius)
- var placement: float = showcase._lighting_scale(&"humid_depth") * daylight if amount > 0. else 0.
- if supports_depth and maxf(maxf(placement, daylight_amount), air_chroma) > 0.:
+ if bind_depth:
+  var placement := depth_strength * daylight if amount > 0. else 0.
+  var daylight_amount := haze_strength * daylight * away_from_noon
+  var air_chroma := chroma_strength * daylight * away_from_noon
   var mist: CompositorEffect = showcase.mist.effect
   var settings := DepthDiffusion.parameters(camera, actor, mist.near_entry_m(), placement)
   effect.set_humid_light(amount, protection, settings, mist, daylight_amount,
