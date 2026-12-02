@@ -30,6 +30,11 @@ func run() -> void:
 		quit(1)
 		return
 	var args := OS.get_cmdline_user_args()
+	if "--ordinary-landing-wall" in args:
+		await check_ordinary_landing_wall(lab, dust)
+		lab.free()
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--axe-contact-time" in args or "--heavy-surface-time" in args:
 		var weapons := [lab.Weapon.AXE] if "--axe-contact-time" in args else [lab.Weapon.SABRE, lab.Weapon.SWORD]
 		for weapon: int in weapons:
@@ -124,6 +129,7 @@ func run() -> void:
 	await check_steps_during_attacks(lab, dust)
 	await check_landing_variation_is_independent(lab, dust.get_script())
 	await check_dust_contact_clock(lab, dust)
+	await check_ordinary_landing_wall(lab, dust)
 	await check_zombie_steps_on_slab(lab)
 	await check_zombie_dust_contact_clock(lab)
 	await check_selected_landing_surfaces(lab, dust)
@@ -2278,6 +2284,43 @@ func check_dust_contact_clock(lab, dust) -> void:
 		"Run and jump dust begin at the contact position, even after a delayed render")
 	print("MECHANIC_LAB_DUST_CONTACT_CLOCK drift=", peak_drift, " contacts=", contact_count)
 	lab.reset_player()
+
+func check_ordinary_landing_wall(lab, dust: Node3D) -> void:
+	lab.reset_player()
+	check(lab._select_arena_layout(1), "The ordinary landing fixture has the stone wall")
+	var wall: StaticBody3D = lab.get_node("ArenaFixtures/RearWall")
+	var shape: BoxShape3D = wall.get_node("Collision").shape
+	var landing_point := wall.global_position + Vector3(0.0, -wall.position.y + 0.02, shape.size.z * 0.5 + 0.72)
+	lab.player._reset_map_actor_at(landing_point, 0.0)
+	for i in 20:
+		await physics_frame
+	check(lab.player.drop_for_lab(0.35), "The player starts a normal drop near the wall")
+	for i in 30:
+		await physics_frame
+		if visible_particles(dust) > 0:
+			break
+	await process_frame
+	await process_frame
+	var smoke: Array = dust._particles.filter(func(p): return p.sprite.visible and p.landing_tick >= 0)
+	var shaded := 0
+	for puff in smoke:
+		var cover := puff.sprite.material_override as ShaderMaterial
+		if cover != null and cover.get_shader_parameter(&"cover_count") == 1 and puff.sprite.layers == 1:
+			shaded += 1
+	check(smoke.size() in [4, 5, 6] and shaded == smoke.size(),
+		"An ordinary landing next to the wall clips every source particle against its stone shape")
+	lab._select_arena_layout(0)
+	await process_frame
+	await process_frame
+	check(smoke.all(func(p): return p.sprite.material_override == null),
+		"Removing the wall clears cover from the same landing particles")
+	var batch := dust.get_node_or_null("LandingDustBatch") as MultiMeshInstance3D
+	if batch != null:
+		check(batch.multimesh.visible_instance_count == smoke.size(),
+			"The same landing batches again when there is no wall")
+	print("LAB_ORDINARY_LANDING_WALL particles=", smoke.size(), " covered=", shaded)
+	lab.reset_player()
+
 
 func check_zombie_steps_on_slab(lab) -> void:
 	var group: Node = lab.get_node("Zombies")
