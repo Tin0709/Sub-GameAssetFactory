@@ -1,11 +1,11 @@
 """Open existing Blender libraries with their matching UI bootstrap."""
-import os
 from pathlib import Path
 import subprocess
 
 
 VIEW_LABELS = {'animation': 'Animation MD2', 'sabre': 'Valorie + Sabre', 'grass': 'Cỏ MD2', 'showcase': 'Animation Showcase',
-               'actions_stuff': 'Actions & Stuff', 'actions_stuff_113': 'Actions & Stuff 1.13', 'tacz': 'TaCZ · Gun Animations'}
+               'actions_stuff': 'Actions & Stuff', 'actions_stuff_113': 'Actions & Stuff 1.13',
+               'tacz': 'TaCZ · Gun Animations', 'building_asset': 'Building Asset'}
 
 
 class BlenderViewLauncher:
@@ -29,6 +29,7 @@ class BlenderViewLauncher:
                                   self.project_root.parent / 'ACT-Research-1.13/scripts/bootstrap.py'),
             'tacz': (self.project_root.parent / 'TaCZ-Research/blender/TaCZ_Animation_Library.blend',
                      self.project_root.parent / 'TaCZ-Research/scripts/bootstrap.py'),
+            'building_asset': (self.project_root.parent / 'Blender BackUp/Building Asset/Building Asset.blend', None),
         }
 
     def _view(self, key):
@@ -42,17 +43,19 @@ class BlenderViewLauncher:
     def open(self, key):
         blend, script = self._view(key)
         for path in (self.blender_exe, blend, script):
-            if not path.is_file():
+            if path is not None and not path.is_file():
                 raise FileNotFoundError('Không tìm thấy: ' + str(path))
         self.state_dir.mkdir(parents=True, exist_ok=True)
         # Match the existing .cmd launchers, directly: no intermediate cmd.exe
         # console, no --background, and no saves or modifications to the blend.
         with (self.state_dir / f'blender-{key}-launch.log').open('ab') as output:
             args = [str(self.blender_exe)]
-            if key in ('showcase', 'actions_stuff', 'actions_stuff_113', 'tacz'):
+            if key in ('showcase', 'actions_stuff', 'actions_stuff_113', 'tacz', 'building_asset'):
                 # Match each library's explicit launcher without global autoexec.
                 args += ['--factory-startup', '--disable-autoexec']
-            args += [str(blend), '--python', str(script)]
+            args.append(str(blend))
+            if script is not None:
+                args += ['--python', str(script)]
             process = subprocess.Popen(args,
                                        cwd=blend.parent, stdin=subprocess.DEVNULL,
                                        stdout=output, stderr=subprocess.STDOUT,
