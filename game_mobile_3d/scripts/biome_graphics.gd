@@ -557,6 +557,7 @@ func set_actor_ground_scale(value: float) -> void:
 
 func refresh_actor_ground_settings() -> void:
 	_update_actor_ground_light(_world.showcase.hour)
+	_update_actor_fixture_source()
 	_refresh_settings()
 
 
@@ -577,6 +578,16 @@ func _update_actor_ground_light(hour: float) -> void:
 	_actor_ground_light.set_power(power)
 
 
+func _update_actor_fixture_source() -> void:
+	if _actor_ground_light == null:
+		return
+	var source := _path_lamppost.light
+	if not is_instance_valid(source) or not source.is_visible_in_tree():
+		source = _path_fixture.light
+	var gain: float = _profile.actor_fixture_return * _world.showcase._lighting_scale(&"actor_ground_light")
+	_actor_ground_light.set_fixture_source(source, gain)
+
+
 func refresh() -> void:
 	var hour: float = _world.showcase.hour
 	_update_actor_ground_light(hour)
@@ -592,6 +603,7 @@ func refresh() -> void:
 		_world.showcase.sync_cliff_vista(false)
 		_update_local_diffuse()
 		_update_fixture(0.)
+		_update_actor_fixture_source()
 		_update_spatial_mist()
 		_update_finish()
 		return
@@ -654,6 +666,7 @@ func refresh() -> void:
 	env.fog_density = clampf(env.fog_density, 0., 1.)
 	_world.showcase.sync_cliff_vista(quality != Quality.ESSENTIAL)
 	_update_fixture(time)
+	_update_actor_fixture_source()
 	_prepare_spatial_mist(env, fog_color, time)
 	_update_local_diffuse()
 	_update_finish()

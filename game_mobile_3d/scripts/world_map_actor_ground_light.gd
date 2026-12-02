@@ -6,6 +6,7 @@ const OFFSETS := [Vector3(1.1, 0., 1.45), Vector3(-1.1, 0., -1.45)]
 const ATTENUATION := 1.2
 const CLOSE_ATTENUATION := .85
 const STEP_DROP := .43
+const MAX_FIXTURE_RETURN := .38
 const LUMA := Vector3(.2126, .7152, .0722)
 const SURFACE_TINT := {
 	"grass": Vector3(.97, 1.14, .84),
@@ -22,6 +23,9 @@ var _targets: Array[Dictionary] = [{}, {}]
 var _sample_next := true
 var _power := 0.
 var _last := Vector3.INF
+var _fixture: OmniLight3D
+var _fixture_gain := 0.
+var _fixture_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 
 
 static func available() -> bool:
@@ -70,6 +74,11 @@ func set_power(power: float) -> void:
 	set_physics_process(receives)
 
 
+func set_fixture_source(source: OmniLight3D, gain: float) -> void:
+	_fixture = source
+	_fixture_gain = maxf(0., gain)
+
+
 func _set_receiver_layers(enabled: bool) -> void:
 	for mesh in _receivers:
 		if is_instance_valid(mesh):
@@ -111,12 +120,41 @@ func _sample_reflectors(sole: Vector3) -> void:
 			_targets[i] = near
 
 
+func _sample_fixture_return(target: Dictionary) -> Vector3:
+	if _fixture_gain <= 0. or target.is_empty() or not is_instance_valid(_fixture):
+		return Vector3.ZERO
+	if not _fixture.is_visible_in_tree() or _fixture.light_energy <= 0.:
+		return Vector3.ZERO
+	var normal: Vector3 = target.get("normal", Vector3.UP)
+	var point: Vector3 = target.position + normal * .02
+	var path := _fixture.global_position - point
+	var distance := path.length()
+	if distance < .03 or distance >= _fixture.omni_range:
+		return Vector3.ZERO
+	var incidence := normal.dot(path / distance)
+	if incidence <= 0.:
+		return Vector3.ZERO
+	var ray := PhysicsRayQueryParameters3D.create(point, _fixture.global_position, 1)
+	if not _world.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		return Vector3.ZERO
+	# Match the native light's range falloff, with a lower bound for the
+	# distance to the sampled patch and a cap on the reconstructed return.
+	var edge := 1. - pow(distance / _fixture.omni_range, 4.)
+	var weight := _fixture_gain * _fixture.light_energy * incidence * edge * edge
+	weight /= pow(maxf(.7, distance), _fixture.omni_attenuation)
+	var source := _fixture.light_color.srgb_to_linear()
+	return Vector3(source.r, source.g, source.b) * SURFACE_TINT.get(target.surface, Vector3.ONE) \
+		* minf(weight, MAX_FIXTURE_RETURN)
+
+
 func _physics_process(delta: float) -> void:
 	var sole: Vector3 = _world.player.global_position
 	var reset := not _last.is_finite() or sole.distance_squared_to(_last) > 8.
 	_last = sole
 	if _sample_next or reset:
 		_sample_reflectors(sole)
+		for i in _targets.size():
+			_fixture_return[i] = _sample_fixture_return(_targets[i])
 	_sample_next = not _sample_next
 	var sky := _world_environment.environment.ambient_light_color.srgb_to_linear()
 	var sky_tint := Vector3(sky.r, sky.g, sky.b)
@@ -130,8 +168,14 @@ func _physics_process(delta: float) -> void:
 			var ground: Vector3 = target.position + Vector3.UP * .09
 			var color: Vector3 = sky_tint.lerp(SURFACE_TINT.get(target.surface, Vector3.ONE), .62)
 			color /= maxf(maxf(color.x, color.y), color.z)
+			var receiver_weight: float = (1. - smoothstep(.55, 2.20, sole.y - ground.y)) * target.get("gain", 1.)
+			power = _power * receiver_weight
+			var bounced := _fixture_return[i] * receiver_weight
+			if _fixture_gain > 0. and bounced.length_squared() > .00000001:
+				color = color * power + bounced
+				power = maxf(color.x, maxf(color.y, color.z))
+				color /= power
 			var rgb := Color(color.x, color.y, color.z).linear_to_srgb()
-			power = _power * (1. - smoothstep(.55, 2.20, sole.y - ground.y)) * target.get("gain", 1.)
 			var attenuation: float = target.get("attenuation", ATTENUATION)
 			if not is_equal_approx(light.omni_attenuation, attenuation):
 				light.omni_attenuation = attenuation if reset else lerpf(light.omni_attenuation, attenuation, blend)
