@@ -1,5 +1,7 @@
 extends SceneTree
 
+const ContactSparks := preload("res://scripts/mechanic_lab_contact_sparks.gd")
+
 var failures: Array[String] = []
 
 func _initialize() -> void:
@@ -928,8 +930,10 @@ func check_aerial_contact_pose(lab) -> void:
 		target.collision_layer = 0
 		target.global_position = lab.player.global_position + forward * (3.55 if splash else 1.5)
 		var contacts: Array[Vector3] = []
-		group.sabre_contact.connect(func(point, _direction, _clip, _index, _serial, _lethal):
-			contacts.append(point), CONNECT_ONE_SHOT)
+		var directions: Array[Vector3] = []
+		group.sabre_contact.connect(func(point, direction, _clip, _index, _serial, _lethal):
+			contacts.append(point)
+			directions.append(direction), CONNECT_ONE_SHOT)
 		var landings: Array[Vector3] = []
 		group.sabre_landing.connect(func(point, _serial): landings.append(point), CONNECT_ONE_SHOT)
 		await start_sabre_dive(lab)
@@ -989,14 +993,15 @@ func check_aerial_contact_pose(lab) -> void:
 				var body_point := Geometry3D.get_closest_point_to_segment(birth, center - axis, center + axis)
 				check(absf(birth.distance_to(body_point) - capsule.x) < 0.001,
 					"The direct aerial blade sparks start on the target capsule in slot %d" % slot)
-				var blade_base: Vector3 = lab.player.marker_base.global_position
-				var blade_tip: Vector3 = lab.player.marker_tip.global_position
-				var pair := Geometry3D.get_closest_points_between_segments(center - axis, center + axis, blade_base, blade_tip)
-				var expected_normal := (pair[1] - pair[0]).normalized()
-				var expected := pair[0] + expected_normal * capsule.x
-				if not expected_normal.is_zero_approx():
-					check(expected.distance_to(birth) < 0.001,
-						"The spark position uses the real blade contact pose in slot %d" % slot)
+				var presenter = lab.player.render_presenter
+				var blade_base: Vector3 = presenter.display_marker(lab.player.marker_base).origin
+				var blade_tip: Vector3 = presenter.display_marker(lab.player.marker_tip).origin
+				# A visible blade crossing and the fallback projection can be far apart.
+				# Check the placement against the weapon segment actually being presented.
+				var expected := ContactSparks.contact_surface_point(center, capsule,
+					PackedVector3Array([blade_base, blade_tip]), directions[0], lab.camera.global_basis.z)
+				check(expected.distance_to(birth) < 0.001,
+					"Aerial sparks use the displayed blade pose and camera-facing contact in slot %d" % slot)
 				var lower_body: float = center.y - capsule.y - capsule.x
 				if birth.y <= lower_body + 0.11:
 					var rising: bool = sparks._particles.all(func(spark): return spark.age >= spark.lifetime or spark.velocity.y >= 0.0)
