@@ -1332,6 +1332,9 @@ func set_stage(value: int) -> void:
 	refresh_oak_root_beds()
 	level.refresh_terrain_cutaway(level.player.global_position)
 	publish_clouds(cloud_clock)
+	var biome: Node = level.get("biome_controller")
+	if biome != null:
+		biome.refresh()
 
 func _physics_process(delta: float) -> void:
 	if _flat_lab:
