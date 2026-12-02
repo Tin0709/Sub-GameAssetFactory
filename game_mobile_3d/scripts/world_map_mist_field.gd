@@ -43,7 +43,9 @@ var _state:={"ready":false,"error":"","frames":0,"rebuilds":0,"bytes":0,"local_m
 var _resources:Array[RID]=[]
 var _allocated:=Vector2i.ZERO
 var _buffer:=RID()
-var _pipeline:=RID()
+var _shader := RID()
+var _pipeline := RID()
+var _pipeline_defines := ""
 var _uniform:=RID()
 func _init():effect_callback_type=EFFECT_CALLBACK_TYPE_PRE_OPAQUE
 func configure(parameters:PackedByteArray,size:Vector2i,noise:RID,light:RID=RID())->void:
@@ -159,31 +161,51 @@ func _directional_byte_count() -> int:
 	return DIRECTIONAL_PARAMETER_BYTES + (DIRECTIONAL_REGION_BYTES if directional_region else 0) \
 		+ (EAST_DIRECTIONAL_BYTES if east_directional_grid != null else 0)
 
-func _build(rd:RenderingDevice,size:Vector2i,noise:RID,light:RID)->bool:
+func _ensure_pipeline(rd: RenderingDevice) -> bool:
+	var defines := "\n#define GAF_SKY_AIR" if sky_grid != null else ""
+	if directional_grid != null:
+		defines += "\n#define GAF_DIRECTIONAL_AIR"
+		if east_directional_grid != null:
+			defines += "\n#define GAF_EAST_DIRECTIONAL_AIR"
+		if directional_region:
+			defines += "\n#define GAF_DIRECTIONAL_REGION"
+	# Dimensions affect the volume storage. The shader only depends on the input layout.
+	if _pipeline.is_valid() and defines == _pipeline_defines:
+		return true
+
+	_release_pipeline(rd)
 	var kernel := FileAccess.get_file_as_string("res://materials/world_map_mist_field.glsl")
 	if kernel.is_empty():
 		_report("error", "Missing mist kernel source")
 		return false
+	var source := RDShaderSource.new()
+	source.source_compute = kernel.replace("#[compute]", "").replace("// GAF_MIST_DEPTH_MAPPING",
+		"#define GAF_RUNTIME_MIST_DEPTH\n" + DepthMapping.code)
+	if not defines.is_empty():
+		source.source_compute = source.source_compute.replace("#version 450", "#version 450" + defines)
+	var spirv := rd.shader_compile_spirv_from_source(source)
+	var error := spirv.get_stage_compile_error(RenderingDevice.SHADER_STAGE_COMPUTE)
+	if not error.is_empty():
+		_report("error", error)
+		return false
+	_shader = rd.shader_create_from_spirv(spirv)
+	if not _shader.is_valid():
+		return false
+	_pipeline = rd.compute_pipeline_create(_shader)
+	if not _pipeline.is_valid():
+		_release_pipeline(rd)
+		return false
+	_pipeline_defines = defines
+	return true
+
+func _build(rd:RenderingDevice,size:Vector2i,noise:RID,light:RID)->bool:
 	var shape:=RDTextureFormat.new();shape.texture_type=RenderingDevice.TEXTURE_TYPE_3D
 	shape.width=size.x;shape.height=size.y;shape.depth=32;shape.format=RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
 	shape.usage_bits=RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT|RenderingDevice.TEXTURE_USAGE_STORAGE_BIT|RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
 	if not rd.texture_is_format_supported_for_usage(shape.format,shape.usage_bits):_report("error","RGBA16F volume storage unavailable");return false
 	var volume:=_keep(rd.texture_create(shape,RDTextureView.new()))
-	var source := RDShaderSource.new()
-	source.source_compute = kernel.replace("#[compute]", "").replace("// GAF_MIST_DEPTH_MAPPING",
-		"#define GAF_RUNTIME_MIST_DEPTH\n" + DepthMapping.code)
-	if directional_grid != null:
-		source.source_compute = source.source_compute.replace("#version 450", "#version 450\n#define GAF_DIRECTIONAL_AIR")
-		if directional_region:
-			source.source_compute = source.source_compute.replace("#define GAF_DIRECTIONAL_AIR", "#define GAF_DIRECTIONAL_AIR\n#define GAF_DIRECTIONAL_REGION")
-		if east_directional_grid != null:
-			source.source_compute = source.source_compute.replace("#define GAF_DIRECTIONAL_AIR", "#define GAF_DIRECTIONAL_AIR\n#define GAF_EAST_DIRECTIONAL_AIR")
-	if sky_grid != null:
-		source.source_compute = source.source_compute.replace("#version 450", "#version 450\n#define GAF_SKY_AIR")
-	var spirv:=rd.shader_compile_spirv_from_source(source)
-	var error:=spirv.get_stage_compile_error(RenderingDevice.SHADER_STAGE_COMPUTE)
-	if not error.is_empty():_report("error",error);return false
-	var shader:=_keep(rd.shader_create_from_spirv(spirv));_pipeline=_keep(rd.compute_pipeline_create(shader))
+	if not _ensure_pipeline(rd):
+		return false
 	var parameter_size := GPU_PARAMETER_BYTES + 2 * LOCAL_MIST_BYTES + DEPTH_SCATTER_BYTES + GROUND_HAZE_BYTES + REAR_AMBIENT_BYTES \
 		+ _directional_byte_count() + NEAR_CLEARANCE_BYTES
 	if sky_grid != null:
@@ -191,7 +213,7 @@ func _build(rd:RenderingDevice,size:Vector2i,noise:RID,light:RID)->bool:
 	_buffer=_keep(rd.uniform_buffer_create(parameter_size))
 	var sampler_state:=RDSamplerState.new();sampler_state.min_filter=RenderingDevice.SAMPLER_FILTER_LINEAR;sampler_state.mag_filter=RenderingDevice.SAMPLER_FILTER_LINEAR
 	var sampler:=_keep(rd.sampler_create(sampler_state));var noise_rd:=RenderingServer.texture_get_rd_texture(noise)
-	if not volume.is_valid() or not shader.is_valid() or not _pipeline.is_valid() or not noise_rd.is_valid():return false
+	if not volume.is_valid() or not noise_rd.is_valid():return false
 	var image:=RDUniform.new();image.uniform_type=RenderingDevice.UNIFORM_TYPE_IMAGE;image.binding=0;image.add_id(volume)
 	var sample:=RDUniform.new();sample.uniform_type=RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE;sample.binding=1;sample.add_id(sampler);sample.add_id(noise_rd)
 	var settings:=RDUniform.new();settings.uniform_type=RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER;settings.binding=2;settings.add_id(_buffer)
@@ -230,7 +252,7 @@ func _build(rd:RenderingDevice,size:Vector2i,noise:RID,light:RID)->bool:
 		sky_light.add_id(sampler)
 		sky_light.add_id(sky_rd)
 		bindings.append(sky_light)
-	_uniform=_keep(rd.uniform_set_create(bindings,shader,0))
+	_uniform=_keep(rd.uniform_set_create(bindings,_shader,0))
 	if not _uniform.is_valid():return false
 	texture.texture_rd_rid=volume
 	_mutex.lock();_allocated=size;_allocated_light=light;_state.bytes=size.x*size.y*32*8;_state.rebuilds+=1;_mutex.unlock()
@@ -246,7 +268,7 @@ func _prepare_allocation() -> void:
 	var rd := RenderingServer.get_rendering_device()
 	if rd == null or size.x <= 0 or failed or (size == _allocated and light == _allocated_light):
 		return
-	_release(rd)
+	_release_grid(rd)
 	if not _build(rd, size, noise, light) and snapshot().error.is_empty():
 		_report("error", "Could not create mist field")
 
@@ -296,7 +318,20 @@ func _render_callback(kind:int,data:RenderData)->void:
 func release_on_render_thread():
 	var rd:=RenderingServer.get_rendering_device()
 	if rd!=null:_release(rd)
-func _release(rd:RenderingDevice):
+func _release(rd: RenderingDevice) -> void:
+	_release_grid(rd)
+	_release_pipeline(rd)
+
+func _release_pipeline(rd: RenderingDevice) -> void:
+	if _pipeline.is_valid():
+		rd.free_rid(_pipeline)
+		_pipeline = RID()
+	if _shader.is_valid():
+		rd.free_rid(_shader)
+		_shader = RID()
+	_pipeline_defines = ""
+
+func _release_grid(rd: RenderingDevice) -> void:
 	texture.texture_rd_rid=RID()
 	_resources.reverse()
 	for rid in _resources:rd.free_rid(rid)
