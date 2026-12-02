@@ -12,6 +12,8 @@ const MAX_WALL_BOXES := 8
 # Cover spawn offset, undamped flight and the largest billboard. Duration
 # scaling changes the clock, so it does not increase this reach.
 const WALL_SEARCH_MARGIN := 1.45
+# Half the diagonal of the largest streak is under 15 cm in any billboard orientation.
+const STREAK_BOUNDS_MARGIN := 0.15
 const CONTACT_TIME_EPSILON := 0.000000001
 const DEFAULT_TRAVEL_DAMPING := 0.42
 const SPLASH_PEAK_OPACITY := 0.68
@@ -309,6 +311,7 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
 	var count := 0
+	var bounds := AABB()
 	for spark in _particles:
 		if spark.age >= spark.lifetime:
 			continue
@@ -321,7 +324,9 @@ func _process(delta: float) -> void:
 		var side := up.cross(view.z)
 		var size := 1.0 - 0.58 * progress
 		var basis := Basis(side * spark.width * size, up * spark.length * size, view.z)
-		_streaks.set_instance_transform(count, Transform3D(basis, to_local(point)))
+		var local_point := to_local(point)
+		bounds = AABB(local_point, Vector3.ZERO) if count == 0 else bounds.expand(local_point)
+		_streaks.set_instance_transform(count, Transform3D(basis, local_point))
 		if _wall_box_count > 0:
 			# A small offset retains precision in Compatibility multimeshes.
 			var offset := point - spark.contact_point
@@ -330,6 +335,8 @@ func _process(delta: float) -> void:
 		color.a = spark.peak_opacity * (1.0 - smoothstep(0.18, 1.0, progress))
 		_streaks.set_instance_color(count, color)
 		count += 1
+	# Supply bounds for the new burst before it becomes visible to the culler.
+	_streaks.custom_aabb = bounds.grow(STREAK_BOUNDS_MARGIN) if count > 0 else AABB()
 	_streaks.visible_instance_count = count
 	set_process(count > 0 or not _pending.is_empty())
 
@@ -337,5 +344,6 @@ func clear() -> void:
 	_pending.clear()
 	for spark in _particles:
 		spark.age = spark.lifetime
+	_streaks.custom_aabb = AABB()
 	_streaks.visible_instance_count = 0
 	set_process(false)
