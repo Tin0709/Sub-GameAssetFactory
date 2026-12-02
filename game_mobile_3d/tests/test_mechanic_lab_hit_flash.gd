@@ -1842,7 +1842,7 @@ func check_splash_flash_strength() -> void:
 
 
 func check_crowd_splash_visibility() -> void:
-	for size: int in [4, 12]:
+	for size: int in [3, 4, 12]:
 		var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 		root.add_child(lab)
 		current_scene = lab
@@ -1931,8 +1931,10 @@ func check_crowd_splash_visibility() -> void:
 		check(peaks.size() == size, "All %d zombies show first contact feedback" % size)
 		if peaks.size() == size:
 			check(absf(peaks.max() - 1.0) < 0.001, "The primary target keeps the full body flash")
-			var expected := 0.30 if size == 4 else 0.22
-			check(absf(peaks.min() - expected) < 0.008,
+			var expected := {3: 0.68, 4: 0.621, 12: 0.222}
+			var secondary := peaks.filter(func(peak: float): return peak < 0.99)
+			check(secondary.size() == size - 1 and secondary.all(func(peak: float):
+				return absf(peak - expected[size]) < 0.008),
 				"The %d-target sweep has a legible secondary flash" % size)
 			print("CROWD_FLASH_PEAK actors=", size, " direct=", peaks.max(), " splash=", peaks.min())
 		lab.free()
