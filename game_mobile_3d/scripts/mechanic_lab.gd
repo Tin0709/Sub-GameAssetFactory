@@ -49,6 +49,8 @@ const BLADE_WALL_LIMIT := 4
 const BLADE_WALL_PROBE_SIZE := Vector3(4.8, 5.0, 4.8)
 const BLADE_WALL_POSE_MARGIN := 0.06
 const SPLASH_FLASH_UNDIMMED_COUNT := 6
+const SPLASH_FLASH_SMALL_GROUP_COUNT := 2
+const SPLASH_FLASH_SMALL_GROUP_PEAK := 0.68
 const SPLASH_FLASH_MIN_SCALE := 0.45
 const SPLASH_NUMBER_UNDIMMED_COUNT := 12
 const SPLASH_NUMBER_MIN_OPACITY := 0.58
@@ -3463,11 +3465,10 @@ func _publish_melee_contact(contact: Dictionary, sample_time: float, weapon_poin
 		visual.get("spark_priority_distance_squared", -1.0))
 
 func _present_melee_feedback(display_time: float) -> void:
-	# Tone down overlapping splash highlights and numbers by attack. A separate strike
-	# queued during a slow frame keeps its own feedback strength.
+	# Size splash feedback per attack, including when a slow frame presents multiple strikes.
 	var ready_time := display_time + ContactSparks.CONTACT_TIME_EPSILON
 	var splashes_by_strike: Dictionary[int, int] = {}
-	if _pending_melee_feedback.size() > SPLASH_FLASH_UNDIMMED_COUNT:
+	if _pending_melee_feedback.size() > 1:
 		for visual in _pending_melee_feedback:
 			if visual.time > ready_time:
 				break
@@ -3489,6 +3490,10 @@ func _present_melee_feedback(display_time: float) -> void:
 				if count > SPLASH_FLASH_UNDIMMED_COUNT:
 					var scale := sqrt(float(SPLASH_FLASH_UNDIMMED_COUNT) / count)
 					visual.peak *= maxf(SPLASH_FLASH_MIN_SCALE, scale)
+				elif visual.peak > 0.0:
+					# Small cleaves have readable contact flashes without crowd-wide glare.
+					var crowd_weight := smoothstep(SPLASH_FLASH_SMALL_GROUP_COUNT, SPLASH_FLASH_UNDIMMED_COUNT, count)
+					visual.peak = lerpf(maxf(visual.peak, SPLASH_FLASH_SMALL_GROUP_PEAK), visual.peak, crowd_weight)
 				if count > SPLASH_NUMBER_UNDIMMED_COUNT:
 					number_opacity = maxf(SPLASH_NUMBER_MIN_OPACITY, sqrt(float(SPLASH_NUMBER_UNDIMMED_COUNT) / count))
 			visual.zombie.show_deferred_hit(visual, number_opacity)
