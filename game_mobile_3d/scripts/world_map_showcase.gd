@@ -630,7 +630,8 @@ func setup(world:Node3D)->void:
 			ridge.free()
 	if level.exterior_ground_reach > 0 and is_instance_valid(distant_terrain.vista):
 		var foothills := ExteriorGround.new()
-		if foothills.build(level, level.exterior_ground_reach):
+		var contacts := _biome_profile != null and _biome_profile.exterior_tread_contact_by_hour != null
+		if foothills.build(level, level.exterior_ground_reach, contacts):
 			exterior_ground = foothills
 			foothills.name = "ExteriorGround"
 			foothills.hide()
@@ -2408,6 +2409,10 @@ func refresh_exterior_ground() -> void:
 	if is_instance_valid(exterior_ground):
 		exterior_ground.visible = exterior_ground_enabled and source_terrain_active and forest_active() \
 			and atmosphere_review == "combined" and not _balanced_preview
+		var weight := 0.
+		if exterior_ground.visible and _biome_profile != null:
+			weight = DayNight.sample_curve(_biome_profile.exterior_tread_contact_by_hour, hour / 24., 0.)
+		exterior_ground.set_tread_contact_weight(weight)
 
 func set_source_terrain(enabled: bool) -> bool:
 	if not private_primary:

@@ -10,8 +10,10 @@ const SHADER := preload("res://materials/world_map_exterior_ground.gdshader")
 var material: ShaderMaterial
 var _mist_edge_available := false
 var _mist_edge_weight := 0.
+var _contact_field: ImageTexture
+var _tread_contact_weight := 0.
 
-func build(world: Node3D, reach: int) -> bool:
+func build(world: Node3D, reach: int, contact_enabled := false) -> bool:
 	var bounds: Dictionary = world.runtime.border
 	var east := roundi(float(bounds.max[0])) - 5
 	var south := roundi(float(bounds.max[2])) - 5
@@ -47,6 +49,9 @@ func build(world: Node3D, reach: int) -> bool:
 			var fall := .40 + 4.1 * smoothstep(0., 23., distance)
 			heights[Vector2i(x, z)] = clampi(floori(floor_y - fall + rise), floor_y - 8, floor_y)
 
+	if contact_enabled:
+		_bind_tread_contact(heights, Vector2i(min_x, min_z), Vector2i(east + reach + 3, south + reach + 3), 1.)
+
 	# The two strips have separate bounds, so the renderer can cull them independently.
 	var east_strip := _surface(material)
 	var south_strip := _surface(material)
@@ -68,7 +73,7 @@ func build(world: Node3D, reach: int) -> bool:
 	_finish_strip(south_strip, &"SouthFoothills")
 	return true
 
-func build_portable(world: Node3D, reach: int) -> bool:
+func build_portable(world: Node3D, reach: int, contact_enabled := false) -> bool:
 	var source: Array = world.geometry._terrain_sources.get("stone_block", [])
 	if source.size() != 1 or reach <= 0 or reach > 48:
 		return false
@@ -120,6 +125,8 @@ func build_portable(world: Node3D, reach: int) -> bool:
 	material.set_shader_parameter("cloud_field", world.look.cloud_texture)
 	material.set_shader_parameter("cloud_shape", world.look._cloud_shape)
 	material.set_shader_parameter("clouds_enabled", true)
+	if contact_enabled:
+		_bind_tread_contact(heights, first, last, PORTABLE_GRID_M)
 	var strip := _surface(material)
 	var merged := {}
 	for cell: Vector2i in heights:
@@ -140,6 +147,35 @@ func build_portable(world: Node3D, reach: int) -> bool:
 	_finish_strip(strip, &"Foothills")
 	world.look.materials[PORTABLE_MATERIAL_KEY] = material
 	return true
+
+func _bind_tread_contact(heights: Dictionary[Vector2i, int], first: Vector2i, last: Vector2i, pitch: float) -> void:
+	var size := last - first
+	var edges := PackedByteArray()
+	edges.resize(size.x * size.y)
+	for cell: Vector2i in heights:
+		var height: int = heights[cell]
+		var packed := 0
+		# Two bits per cardinal edge store the rise to the adjoining tread.
+		for index in SIDES.size():
+			var side: Vector3i = SIDES[index]
+			var rise := clampi(heights.get(cell + Vector2i(side.x, side.z), height) - height, 0, 3)
+			packed |= rise << (2 * index)
+		var offset := cell - first
+		edges[offset.x + offset.y * size.x] = packed
+	var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_R8, edges)
+	_contact_field = ImageTexture.create_from_image(image)
+	material.set_shader_parameter("foothill_tread_field", _contact_field)
+	material.set_shader_parameter("foothill_cell_origin", Vector2(first))
+	material.set_shader_parameter("foothill_cell_pitch", pitch)
+
+func set_tread_contact_weight(value: float) -> void:
+	if _contact_field == null:
+		return
+	var weight := clampf(value, 0., 1.) if is_finite(value) else 0.
+	if weight == _tread_contact_weight:
+		return
+	_tread_contact_weight = weight
+	material.set_shader_parameter("foothill_tread_weight", weight)
 
 func set_mist_edge_weight(value: float) -> void:
 	if not _mist_edge_available:

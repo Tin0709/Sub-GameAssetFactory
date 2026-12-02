@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=43 format=3]
+[gd_resource type="Resource" load_steps=44 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -177,6 +177,10 @@ point_count = 5
 _data = [Vector2(0, 0.5), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.5), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.5), 0.0, 0.0, 0, 0, Vector2(1, 0.5), 0.0, 0.0, 0, 0]
 point_count = 6
 
+[sub_resource type="Curve" id="ForestExteriorTreadContact"]
+_data = [Vector2(0, 0.42), 0.0, 0.0, 0, 0, Vector2(0.29166667, 0.42), 0.0, 0.0, 0, 0, Vector2(0.45833334, 0), 0.0, 0.0, 0, 0, Vector2(0.5416667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.42), 0.0, 0.0, 0, 0, Vector2(1, 0.42), 0.0, 0.0, 0, 0]
+point_count = 6
+
 [resource]
 script = ExtResource("profile")
 display_name = "Forest · Private reference"
@@ -297,6 +301,7 @@ mist_entry_depth_balance = 0.55
 mist_front_transfer_by_hour = SubResource("ForestMistFrontTransfer")
 mist_depth_sampling_by_hour = SubResource("ForestMistDepthSampling")
 cliff_air_entry_softness_by_hour = SubResource("ForestCliffAirEntrySoftness")
+exterior_tread_contact_by_hour = SubResource("ForestExteriorTreadContact")
 mist_front_scatter_by_hour = SubResource("ForestMistFrontScatter")
 mist_rear_chroma = 0.58
 mist_rear_ambient_by_hour = SubResource("ForestMistRearAmbient")

@@ -210,6 +210,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var twilight_ground_haze_strength := 0.
 ## Normalized-hour transition where a level imported ground plane meets the lower exterior.
 @export var exterior_mist_edge_by_hour: Curve
+## Ambient light blocked by the higher step around exterior stone treads, by normalized hour.
+@export var exterior_tread_contact_by_hour: Curve
 
 @export_group("Color grading")
 @export var tonemap := Environment.TONE_MAPPER_FILMIC

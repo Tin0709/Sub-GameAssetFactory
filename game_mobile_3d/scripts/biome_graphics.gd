@@ -101,7 +101,8 @@ func setup(world: Node3D, profile: Profile, alternatives: Array[Profile]) -> voi
 	_load_terrain_mist_visibility()
 	if world.exterior_ground_reach > 0:
 		var foothills := ExteriorGround.new()
-		if foothills.build_portable(world, world.exterior_ground_reach):
+		var contacts := _choices.any(func(choice: Profile) -> bool: return choice.exterior_tread_contact_by_hour != null)
+		if foothills.build_portable(world, world.exterior_ground_reach, contacts):
 			_exterior_ground = foothills
 			foothills.name = "PortableExteriorGround"
 			world.add_child(foothills)
@@ -609,6 +610,7 @@ func refresh() -> void:
 		_exterior_ground.visible = (quality != Quality.ESSENTIAL and _world.look.stage == 2
 			and _world.view_mode == "gameplay")
 		_exterior_ground.set_mist_edge_weight(DayNight.sample_curve(_profile.exterior_mist_edge_by_hour, hour / 24., 0.))
+		_exterior_ground.set_tread_contact_weight(DayNight.sample_curve(_profile.exterior_tread_contact_by_hour, hour / 24., 0.))
 	if _world.look.stage != 2:
 		_world.showcase.sync_cliff_vista(false)
 		_update_local_diffuse()
