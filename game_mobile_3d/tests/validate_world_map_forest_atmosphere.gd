@@ -23,6 +23,27 @@ func run():
 		check(env.fog_light_color!=original.fog_light_color and env.glow_bloom>original.glow_bloom,"Haze and bloom applied")
 		check(env.ambient_light_color!=original.ambient_light_color,"Source-relative indirect tint applied")
 		check(w.terrain_light.is_active(),"Corrected spatial terrain survives approved tint")
+		for condition: Vector2 in [Vector2(7., .55), Vector2(12., 1.), Vector2(16.5, .75),
+				Vector2(19.5, 1.), Vector2(22., 1.)]:
+			s.set_hour(condition.x)
+			var original_vignette: float = s.forest.sample(condition.x).vignette
+			var active_vignette: float = s._vignette.material.get_shader_parameter("strength")
+			check(is_equal_approx(active_vignette, original_vignette * condition.y),
+				"Vignette follows its biome curve at %.2f" % condition.x)
+		s.set_hour(7.)
+		s.set_lighting_scale(&"daylight_vignette_softness", .5)
+		check(is_equal_approx(float(s._vignette.material.get_shader_parameter("strength")), .155),
+			"Vignette slider changes its preset amount without waiting for the clock")
+		s.set_lighting_scale(&"daylight_vignette_softness", 0.)
+		check(is_equal_approx(float(s._vignette.material.get_shader_parameter("strength")), .2),
+			"Vignette slider at zero restores the authored strength")
+		s.set_lighting_scale(&"daylight_vignette_softness", 1.)
+		s.set_atmosphere_review("haze")
+		check(is_equal_approx(float(s._vignette.material.get_shader_parameter("strength")), .2),
+			"Haze-only keeps its authored vignette")
+		s.set_atmosphere_review("combined")
+		s.set_hour(12.)
+
 		var sky:Color=env.ambient_light_color
 		env.ambient_light_color=Color.RED
 		check(not w.terrain_light.available(),"Unattributed color still rejects cache")
