@@ -30,6 +30,12 @@ func run() -> void:
 		quit(1)
 		return
 	var args := OS.get_cmdline_user_args()
+	if "--shockwave-handoff" in args:
+		await check_shockwave_handoff(lab)
+		print("SHOCKWAVE_HANDOFF failures=", failures)
+		lab.free()
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--ordinary-landing-wall" in args:
 		await check_ordinary_landing_wall(lab, dust)
 		lab.free()
@@ -139,6 +145,7 @@ func run() -> void:
 	await check_selected_floor_steps(lab)
 	await check_delayed_gauntlet_impact(lab, dust)
 	await check_ground_cue_weapon_switch(lab)
+	await check_shockwave_handoff(lab)
 	await check_arena_ground_cover(lab, dust)
 	await check_round_particle_cover(lab, dust)
 	await check_stone_wall_ground_cues(lab)
@@ -1767,6 +1774,52 @@ func check_ground_cue_weapon_switch(lab) -> void:
 	check(lab._tool_slam_time < 0.0 and not lab._tool_slam_ring.visible,
 		"The outgoing shockwave finishes on its original display clock")
 	lab.reset_player()
+
+func check_shockwave_handoff(lab) -> void:
+	lab.reset_player()
+	lab._select_weapon(lab.Weapon.PICKAXE)
+	for i in 12:
+		await physics_frame
+	var ring: MeshInstance3D = lab._tool_slam_ring
+	var cue_times: Array[float] = []
+	var capture_wave := func(cue: Dictionary, _serial: int, sample_time: float) -> void:
+		if cue.effect == lab.MeleeTools.GroundEffect.SHOCKWAVE:
+			cue_times.append(sample_time)
+	lab.player.tool_ground_cue.connect(capture_wave)
+	var attack := InputEventKey.new()
+	attack.physical_keycode = KEY_E
+	attack.pressed = true
+	root.push_input(attack, true)
+	for i in 200:
+		await physics_frame
+		if ring.visible:
+			break
+	check(ring.visible and cue_times.size() == 1, "The first Pickaxe combo shockwave is visible")
+	var first_transform := ring.global_transform
+	var first_time: float = lab._tool_slam_time
+	var presenter = lab.player.render_presenter
+	lab.player.set_process(false)
+	for i in 180:
+		await physics_frame
+		if cue_times.size() >= 2:
+			break
+	attack = InputEventKey.new()
+	attack.physical_keycode = KEY_E
+	root.push_input(attack, true)
+	lab.player.tool_ground_cue.disconnect(capture_wave)
+	check(cue_times.size() == 2 and presenter.display_clock < cue_times.back(),
+		"A held presentation clock receives a second real Pickaxe shockwave")
+	await process_frame
+	check(ring.visible and ring.global_transform == first_transform and lab._tool_slam_time == first_time,
+		"The future Pickaxe shockwave leaves the displayed wave intact")
+	lab.player.set_process(true)
+	for i in 3:
+		await physics_frame
+	check(ring.visible and lab._tool_slam_time > first_time,
+		"The next shockwave replaces the old one when presentation catches up")
+	lab.reset_player()
+	check(not ring.visible, "Reset clears the shockwave after the handoff")
+
 
 func gauntlet_debris_position(origin: Vector3, velocity: Vector3, drag: float, age: float) -> Vector3:
 	const STEP := 1.0 / 60.0
