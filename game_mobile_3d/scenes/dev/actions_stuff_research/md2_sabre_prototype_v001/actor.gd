@@ -294,7 +294,7 @@ static func read_runtime_locomotion_profile(path:String)->Dictionary:
 		var value:Variant=data.ground.get(key)
 		if not (value is float or value is int) or not is_finite(float(value)) or float(value)<=0.:return {}
 	return data
-static func load_private_model(path:String, flags := 0)->Node3D:
+static func load_private_model(path:String, flags := 0, bake_fps := 120.0)->Node3D:
 	# Parse directly into transient in-memory resources. No ResourceSaver,
 	# editor importer, texture extraction, or project cache is used for this file.
 	if not path.is_absolute_path() or not FileAccess.file_exists(path):return null
@@ -305,7 +305,7 @@ static func load_private_model(path:String, flags := 0)->Node3D:
 	state.handle_binary_image_mode=GLTFState.HANDLE_BINARY_IMAGE_MODE_EMBED_AS_UNCOMPRESSED
 	var error:=document.append_from_file(path,state,flags)
 	if error!=OK:push_warning("External private appearance could not load: "+str(error));return null
-	return document.generate_scene(state,120.)
+	return document.generate_scene(state,bake_fps)
 
 func _import_private_clip_scene(path: String) -> Node3D:
 	return load_private_model(path)

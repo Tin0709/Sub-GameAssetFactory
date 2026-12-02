@@ -62,6 +62,7 @@ var _bow_action_time := 0.0
 var _bow_aim_tick := -1
 var _bow_aim: Variant
 var _share_ranged_clip_import := false
+var _loading_crossbow_clips := false
 var _ranged_clip_copy: Node3D
 var _prepared_crossbow_clips: Dictionary[String, Node3D] = {}
 var _prepared_gauntlet_clips: Dictionary[String, Node3D] = {}
@@ -245,18 +246,18 @@ func _create_hybrid_motion() -> RefCounted:
 	return LabLocomotion.new()
 
 func prepare_crossbow_clip(entry: Dictionary) -> void:
-	_prepare_weapon_clip(entry, _prepared_crossbow_clips)
+	_prepare_weapon_clip(entry, _prepared_crossbow_clips, CrossPollinator.CLIP_BAKE_FPS)
 
 func prepare_gauntlet_clip(entry: Dictionary) -> void:
 	_prepare_weapon_clip(entry, _prepared_gauntlet_clips)
 
-func _prepare_weapon_clip(entry: Dictionary, cache: Dictionary[String, Node3D]) -> void:
+func _prepare_weapon_clip(entry: Dictionary, cache: Dictionary[String, Node3D], bake_fps := 120.0) -> void:
 	var path: String = entry.path
 	if path.is_empty() or cache.has(path) or not FileAccess.file_exists(path):
 		return
 	if FileAccess.get_sha256(path) != entry.sha256:
 		return
-	var scene := load_private_model(path, GLTFDocument.IMPORT_FLAG_DISCARD_MESHES_AND_MATERIALS)
+	var scene := load_private_model(path, GLTFDocument.IMPORT_FLAG_DISCARD_MESHES_AND_MATERIALS, bake_fps)
 	if scene != null:
 		cache[path] = scene
 
@@ -280,7 +281,9 @@ func _load_private_clip_library(entries: Array, library_name: StringName, combat
 	# The inherited loader validates both, retargets them, and owns each scene.
 	_share_ranged_clip_import = library_name in [Bow.BOW_LIBRARY, CrossPollinator.LIBRARY] and entries.size() == 2 \
 		and entries[0] is Dictionary and entries[1] is Dictionary and entries[0].get("path") == entries[1].get("path")
+	_loading_crossbow_clips = library_name in [CrossPollinator.LIBRARY, CrossPollinator.LOCOMOTION_LIBRARY]
 	var loaded := super._load_private_clip_library(entries, library_name, combat_config)
+	_loading_crossbow_clips = false
 	_share_ranged_clip_import = false
 	if _ranged_clip_copy != null:
 		_ranged_clip_copy.free()
@@ -298,7 +301,8 @@ func _import_private_clip_scene(path: String) -> Node3D:
 	if scene != null:
 		cache.erase(path)
 	else:
-		scene = load_private_model(path, GLTFDocument.IMPORT_FLAG_DISCARD_MESHES_AND_MATERIALS)
+		var bake_fps := CrossPollinator.CLIP_BAKE_FPS if _loading_crossbow_clips else 120.0
+		scene = load_private_model(path, GLTFDocument.IMPORT_FLAG_DISCARD_MESHES_AND_MATERIALS, bake_fps)
 	if _share_ranged_clip_import and scene != null:
 		_ranged_clip_copy = scene.duplicate(0) as Node3D
 	return scene

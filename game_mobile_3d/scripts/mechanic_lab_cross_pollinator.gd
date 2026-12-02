@@ -15,6 +15,7 @@ const DIRECTORY := Source.EQUIPMENT + "RapidCrossbow/RapidCrossbow_Unique/"
 const CLIPS := Source.ANIMATIONS + "Weapons_Ranged/Crossbow/"
 const LIBRARY := &"private_cross_pollinator"
 const LOCOMOTION_LIBRARY := &"private_cross_pollinator_locomotion"
+const CLIP_BAKE_FPS := 30.0
 const SHOT := "NativeCrossPollinatorShot"
 const RECOVERY := "NativeCrossPollinatorRecovery"
 const AMMO_MAX := 25
@@ -138,12 +139,8 @@ static func interpolate_shot_poses(actor: CharacterBody3D) -> void:
 			var type := animation.track_get_type(track)
 			if type != Animation.TYPE_POSITION_3D and type != Animation.TYPE_ROTATION_3D:
 				continue
-			# The verified export repeats every 30 Hz key four times at 120 Hz.
-			# Keep the authored poses and sample continuously between them.
-			var count := animation.track_get_key_count(track)
-			for index in range(count - 1, 0, -1):
-				if index % 4 != 0:
-					animation.track_remove_key(track, index)
+			# The verified shot is baked at its authored 30 Hz. Keep the
+			# continuous pose interpolation used by the runtime.
 			animation.track_set_interpolation_type(track, Animation.INTERPOLATION_LINEAR)
 
 static func locomotion_entries(root: String) -> Array[Dictionary]:
