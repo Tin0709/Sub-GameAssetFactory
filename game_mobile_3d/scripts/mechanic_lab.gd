@@ -652,7 +652,7 @@ func _ready() -> void:
 	if is_instance_valid(showcase.mist):
 		showcase.mist.prepare_visible_receivers()
 	if _can_prepare_ranged_cover():
-		_prepare_landing_dust_pipeline_samples()
+		RenderingServer.frame_post_draw.connect(_prepare_landing_dust_pipeline_samples, CONNECT_ONE_SHOT)
 	print("MECHANIC_LAB_READY floor=100x100 player_ready=%s source_tiles=%s" % [player_ready, tiles != null])
 	if not _preset_trial.is_empty():
 		_run_preset_trial.call_deferred()
@@ -2588,8 +2588,8 @@ func _queue_melee_pipeline_samples() -> void:
 func _prepare_landing_dust_pipeline_samples() -> void:
 	if _movement_dust == null:
 		return
-	# A player can land before the idle queue gets a slot. Split the dust
-	# variants across the first two draws, before a jump can reach the floor.
+	# Wait for the entry camera and player position to settle. Split the dust
+	# variants across the next two draws so a quick jump can use either one.
 	var landing_batch := _movement_dust.get_node_or_null("LandingDustBatch") as MultiMeshInstance3D
 	if landing_batch != null:
 		_prepare_pipeline_sample(_make_contact_batch_pipeline_sample.bind(
