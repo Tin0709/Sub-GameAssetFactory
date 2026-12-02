@@ -1359,6 +1359,8 @@ func check_living_projectile_anchor(lab: Node3D) -> void:
 		var capsule: Vector2 = target.contact_capsule_dimensions()
 		var centre: Vector3 = target.combat_center()
 		var origin := centre + Vector3(capsule.x + 0.05, 0.0, -3.0)
+		var sparks = weapon.impact_sparks
+		sparks._random.seed = 84713
 		var hits: Array[Dictionary] = []
 		var record := func(hit: Dictionary, _direction: Vector3, _serial: int): hits.append(hit)
 		weapon.bolt_impact.connect(record)
@@ -1383,6 +1385,18 @@ func check_living_projectile_anchor(lab: Node3D) -> void:
 			check(target.health == expected_health and weapon._embedded_arrows.is_empty(),
 				"The living impact keeps damage and leaves no terrain prop")
 			print("PROJECTILE_LIVING_ANCHOR baby=", baby, " gap_m=", gap, " health=", target.health)
+			var span := Vector3.UP * capsule.y
+			var minimum_gap := INF
+			var scatter_count := 0
+			for spark in sparks._particles:
+				if spark.age >= spark.lifetime or spark.drag != 4.0:
+					continue
+				var nearest := Geometry3D.get_closest_point_to_segment(spark.point, centre - span, centre + span)
+				minimum_gap = minf(minimum_gap, spark.point.distance_to(nearest) - capsule.x)
+				scatter_count += 1
+			check(scatter_count >= 4 and minimum_gap >= -0.0005,
+				"Projectile scatter starts outside the struck capsule (baby: %s)" % baby)
+			print("PROJECTILE_LIVING_SCATTER baby=", baby, " count=", scatter_count, " gap_m=", minimum_gap)
 		weapon.reset()
 		target.free()
 
