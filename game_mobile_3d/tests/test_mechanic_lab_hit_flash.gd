@@ -1880,6 +1880,7 @@ func check_crowd_splash_visibility() -> void:
 		var peaks: Array[float] = []
 		var streak_points := PackedVector3Array()
 		var streak_opacities := PackedFloat32Array()
+		var splash_lifetimes: Array[float] = []
 		var headless := DisplayServer.get_name() == "headless"
 		var capture := func():
 			if not peaks.is_empty():
@@ -1896,6 +1897,8 @@ func check_crowd_splash_visibility() -> void:
 						var opacity: float = spark.peak_opacity if headless else sparks._streaks.get_instance_color(streak_points.size()).a
 						streak_opacities.append(opacity)
 						streak_points.append(spark.origin - spark.velocity.normalized() * 0.21)
+						if spark.peak_opacity < 1.0:
+							splash_lifetimes.append(spark.lifetime)
 		process_frame.connect(capture)
 		attack(true)
 		await ticks(2)
@@ -1929,6 +1932,13 @@ func check_crowd_splash_visibility() -> void:
 			check(correct_opacity, "The direct streak keeps its peak while secondary streaks are softer")
 			print("CROWD_PRIMARY_SPARKS streaks=", streak_points.size(), " direct=", at_primary)
 		check(peaks.size() == size, "All %d zombies show first contact feedback" % size)
+		if not splash_lifetimes.is_empty():
+			var longest: float = splash_lifetimes.max()
+			check(longest <= 0.24001 if crowded else longest > 0.24 and longest <= 0.30001,
+				"The %d-target sweep retains the right spark tails" % size)
+			print("SPLASH_TAIL_MAX actors=", size, " seconds=", longest)
+		else:
+			check(false, "The sweep provides secondary sparks for the lifetime check")
 		if peaks.size() == size:
 			check(absf(peaks.max() - 1.0) < 0.001, "The primary target keeps the full body flash")
 			var expected := {3: 0.68, 4: 0.621, 12: 0.222}
