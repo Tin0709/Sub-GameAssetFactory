@@ -500,15 +500,17 @@ func aim_sabre(index: int, serial: int, movement: Vector3) -> Vector3:
 	direction.y = 0.0
 	return direction
 
-func present_target_outline(ground_serial: int, bow_aiming: bool) -> void:
+func present_target_outline(ground_serial: int, bow_aiming: bool, awaiting_ground_contact := false) -> void:
 	var target: Zombie
 	if bow_aiming:
 		target = _bow_aim_target
 	elif ground_serial >= 0 and ground_serial == _aim_serial:
 		target = _aim_target
 	var mesh: MeshInstance3D
-	if is_instance_valid(target) and target.health > 0 and not target.is_queued_for_deletion():
-		mesh = target._mesh
+	if is_instance_valid(target) and not target.is_queued_for_deletion():
+		var finishing_outlined_target := awaiting_ground_contact and is_instance_valid(_target_outline) 			and _target_outline.visible and _target_outline.get_parent() == target._mesh
+		if target.health > 0 or finishing_outlined_target:
+			mesh = target._mesh
 	if mesh == null or mesh.mesh == null:
 		_clear_target_outline()
 		return

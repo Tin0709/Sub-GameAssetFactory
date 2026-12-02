@@ -374,6 +374,8 @@ var _shake_intensity := 1.0
 var _shake_pending := false
 var _shake_sample_time := -1.0
 var _camera_shake_cues: Array[Dictionary] = []
+var _ground_outline_contact_serial := -1
+var _ground_outline_contact_time := -1.0
 var _slam_burst_frame := -1
 var _slam_burst_audio: Callable
 var _pending_attack_audio: Array[Dictionary] = []
@@ -1432,6 +1434,8 @@ func _set_bow_ammo(amount: int) -> void:
 		$CombatHUD/CrossbowAmmo.text = "Mũi tên  %d / %d" % [amount, Bow.AMMO_LIMIT]
 
 func _on_grounded_attack(index: int, clip: String, serial: int, sample_time: float) -> void:
+	_ground_outline_contact_serial = serial
+	_ground_outline_contact_time = player.crossbow_release_pose_time if clip == CrossPollinator.SHOT else sample_time
 	if clip != CrossPollinator.SHOT:
 		_grounded_impact_clock = sample_time
 		$Zombies.strike_sabre(index, clip, serial)
@@ -1626,15 +1630,23 @@ func _update_time_label() -> void:
 	var minutes := roundi(showcase.hour * 60.0)
 	$HUD/TimeOfDay.text = "%02d:%02d  ·  T đổi giờ" % [floori(minutes / 60.0), minutes % 60]
 
+func _present_aim_outline() -> void:
+	if player.is_dead or player.combat_requested or not player.review_clip.is_empty():
+		$Zombies.present_target_outline(-1, false)
+		return
+	var display_time: float = player.render_presenter.display_clock
+	var serial: int = player.combo.serial
+	var awaiting_ground_contact := serial == _ground_outline_contact_serial 		and display_time + ContactSparks.CONTACT_TIME_EPSILON < _ground_outline_contact_time
+	var ground_windup: bool = player.is_on_floor() and player.combo.ground_windup_active()
+	var ground_serial := serial if ground_windup or awaiting_ground_contact else -1
+	var waiting_for_bow_release: bool = is_finite(player.bow_release_pose_time) 		and display_time + 0.000001 < player.bow_release_pose_time
+	# The input may be released before the displayed draw pose lets the arrow go.
+	var bow_aiming: bool = player.bow_equipped and (player._bow_drawing or waiting_for_bow_release)
+	$Zombies.present_target_outline(ground_serial, bow_aiming, awaiting_ground_contact)
+
 func _process(delta: float) -> void:
 	_present_player_damage()
-	var ground_serial := -1
-	var bow_aiming := false
-	if not player.is_dead and not player.combat_requested and player.review_clip.is_empty():
-		if player.is_on_floor() and player.combo.ground_windup_active():
-			ground_serial = player.combo.serial
-		bow_aiming = player.bow_equipped and player._bow_drawing and not player._bow_release_pending
-	$Zombies.present_target_outline(ground_serial, bow_aiming)
+	_present_aim_outline()
 	if _combat_audio != null:
 		_combat_audio.flush_zombie_steps()
 		_combat_audio.flush_zombie_idle()
@@ -3332,6 +3344,9 @@ func _clear_contact_shadows() -> void:
 		caster.hide()
 
 func _clear_contact_light() -> void:
+	_ground_outline_contact_serial = -1
+	_ground_outline_contact_time = -1.0
+	$Zombies.present_target_outline(-1, false)
 	_clear_weapon_wall_mask()
 	if _landing_spark_origin.is_finite():
 		_landing_spark_origin = Vector3.INF
