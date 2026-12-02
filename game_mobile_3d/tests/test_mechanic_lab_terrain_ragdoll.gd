@@ -1175,13 +1175,14 @@ func check_baby_sabre_wall_roll(attack_handoff := false) -> void:
 	lab.free()
 
 
-func check_baby_sabre_corner_anchor(part: StringName) -> void:
+func check_baby_sabre_corner_anchor(part: StringName, braced_release := false) -> void:
 	var serial := 1951
 	var origin := Vector3(-3.04346967, 0.02, -3.65672040)
 	var yaw := -2.62890291
 	var phase := 0.125853717
 	var strike := Vector3(-0.710954547, 0.0, -0.703237891)
 	var clip := Zombie.ActionsStuff.ATTACK
+	var allowed_gap := 0.08
 	match part:
 		&"Head":
 			serial = 2047
@@ -1196,6 +1197,15 @@ func check_baby_sabre_corner_anchor(part: StringName) -> void:
 			phase = 0.268265665
 			strike = Vector3(-0.850193083, 0.0, -0.526470959)
 			clip = Zombie.ActionsStuff.MOVE
+	if braced_release:
+		# From idle, the lead leg catches both the floor and the side wall.
+		serial = 2603
+		origin = Vector3(-3.19193935, 0.02, -2.89175367)
+		yaw = 0.339725494
+		phase = 0.474316329
+		strike = Vector3(-0.715809762, 0.0, -0.698295296)
+		clip = Zombie.ActionsStuff.IDLE
+		allowed_gap = 0.17
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1256,7 +1266,7 @@ func check_baby_sabre_corner_anchor(part: StringName) -> void:
 				break
 	check(wall_ticks > 0 and landed and floor_overlap < 0.014,
 		"The ragdoll still meets the wall and completes the fall on the floor")
-	check(gap_peak > 0.0 and gap_peak < 0.08 and (part == &"Leg.R" or rig_gap_peak < 0.12),
+	check(gap_peak > 0.0 and gap_peak < allowed_gap and (part == &"Leg.R" or rig_gap_peak < 0.12),
 		"The wall contact keeps %s near its chest anchor (%.3f m, whole rig %.3f m)" % [part, gap_peak, rig_gap_peak])
 	print("LAB_BABY_SABRE_CORNER_ANCHOR part=", part, " gap_m=", gap_peak, " rig_gap_m=", rig_gap_peak,
 		" wall_ticks=", wall_ticks, " floor_overlap_m=", floor_overlap)
@@ -1417,6 +1427,10 @@ func run() -> void:
 		await check_baby_sabre_corner_anchor(&"Leg.L")
 		quit(0 if failures.is_empty() else 1)
 		return
+	if OS.get_cmdline_user_args().has("--baby-sabre-corner-release"):
+		await check_baby_sabre_corner_anchor(&"Leg.R", true)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-wall-roll"):
 		await check_baby_sabre_wall_roll()
 		await check_baby_sabre_wall_roll(true)
@@ -1571,6 +1585,7 @@ func run() -> void:
 	await check_baby_sabre_corner_anchor(&"Leg.R")
 	await check_baby_sabre_corner_anchor(&"Head")
 	await check_baby_sabre_corner_anchor(&"Leg.L")
+	await check_baby_sabre_corner_anchor(&"Leg.R", true)
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
