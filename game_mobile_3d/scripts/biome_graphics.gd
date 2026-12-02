@@ -50,6 +50,7 @@ var _night_bloom_drag_before := 1.
 var _stone_ledge_slider: HSlider
 var _stone_ledge_drag_before := 1.
 var _stone_ledge_occlusion := 0.
+var _stone_tread_contact_transport := 0.
 var _stone_shelf_field: Texture2D
 var _stone_shelf_state := Vector3.ZERO
 var _stone_shelf_slider: HSlider
@@ -87,6 +88,7 @@ func setup(world: Node3D, profile: Profile, alternatives: Array[Profile]) -> voi
 	_world = world
 	DiffuseRegion.claim(self)
 	RenderingServer.global_shader_parameter_set("gaf_portable_ledge_occlusion", 0.)
+	RenderingServer.global_shader_parameter_set("gaf_portable_tread_contact_transport", 0.)
 	RenderingServer.global_shader_parameter_set("gaf_stone_shelf_state", Vector3.ZERO)
 	if RenderingServer.get_current_rendering_method() == "mobile":
 		_stone_shelf_field = _world.validated_stone_shelf_corners()
@@ -224,6 +226,7 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 		_stone_ledge_slider.name = "StoneLedgeOcclusion"
 		_stone_ledge_slider.max_value = 1.
 		_stone_ledge_slider.step = .05
+		_stone_ledge_slider.tooltip_text = "Giữ bóng sát chân bậc và làm dịu dải tối trên mặt đá ngang có nắng."
 		_stone_ledge_slider.value_changed.connect(func(value: float):
 			_world.showcase.set_lighting_scale(&"stone_foot_fill", value))
 		_stone_ledge_slider.drag_started.connect(func():
@@ -448,13 +451,20 @@ func _update_stone_ledge() -> void:
 	if not DiffuseRegion.owns(self):
 		return
 	var strength := 0.
+	var tread := 0.
 	if _stone_ledge_available():
 		var phase: float = _world.showcase.hour / 24.
 		var maximum := DayNight.sample_curve(_profile.stone_ledge_occlusion_by_hour, phase, 0.)
-		strength = clampf(maximum, 0., .35) * _world.showcase._lighting_scale(&"stone_foot_fill")
+		var scale: float = _world.showcase._lighting_scale(&"stone_foot_fill")
+		strength = clampf(maximum, 0., .35) * scale
+		if _world.view_mode == "gameplay":
+			tread = _profile.stone_tread_contact_transport * clampf(maximum / .20, 0., 1.) * scale
 	if strength != _stone_ledge_occlusion:
 		_stone_ledge_occlusion = strength
 		RenderingServer.global_shader_parameter_set("gaf_portable_ledge_occlusion", strength)
+	if tread != _stone_tread_contact_transport:
+		_stone_tread_contact_transport = tread
+		RenderingServer.global_shader_parameter_set("gaf_portable_tread_contact_transport", tread)
 
 func _stone_shelf_available() -> bool:
 	return (_stone_shelf_field != null and _profile.stone_shelf_redistribution_by_hour != null
@@ -769,6 +779,7 @@ func _exit_tree() -> void:
 		_exterior_ground.queue_free()
 	if DiffuseRegion.owns(self):
 		RenderingServer.global_shader_parameter_set("gaf_portable_ledge_occlusion", 0.)
+		RenderingServer.global_shader_parameter_set("gaf_portable_tread_contact_transport", 0.)
 		RenderingServer.global_shader_parameter_set("gaf_stone_shelf_state", Vector3.ZERO)
 		RenderingServer.global_shader_parameter_set("gaf_stone_shelf_field", null)
 	DiffuseRegion.release(self)

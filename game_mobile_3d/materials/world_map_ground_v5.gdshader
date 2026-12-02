@@ -180,8 +180,9 @@ void fragment() {
 	}
 #else
 #ifndef GAF_LAB_FLAT_TERRAIN_SPECIALIZED
-	ALBEDO*=receiver_contact;
-	float ledge_visibility = portable_ledge_visibility(surface_world, surface_normal);
+	vec2 tread = portable_tread_contact(surface_normal, receiver_contact);
+	ALBEDO *= tread.x;
+	float ledge_visibility = portable_ledge_visibility(surface_world, surface_normal) * tread.y;
 	if (ledge_visibility != 1.0) AO_LIGHT_AFFECT = 0.0;
 	AO *= ledge_visibility;
 #endif

@@ -1,8 +1,20 @@
 global uniform float gaf_portable_ledge_occlusion;
+global uniform float gaf_portable_tread_contact_transport;
 
 #ifdef GAF_PORTABLE_STONE_SHELF
 #include "res://materials/world_map_stone_shelf.gdshaderinc"
 #endif
+
+vec2 portable_tread_contact(vec3 normal, float contact) {
+	if (gaf_portable_tread_contact_transport <= 0.0 || !path_blending ||
+			ground_grade != 3 || normal.y < .998 || contact >= 1.0) {
+		return vec2(contact, 1.0);
+	}
+	float albedo_contact = mix(contact, 1.0, gaf_portable_tread_contact_transport);
+	// Relieve the direct light at the foot of the step. The product of
+	// albedo and ambient contact still equals the original contact.
+	return vec2(albedo_contact, contact / albedo_contact);
+}
 
 float portable_ledge_visibility(vec3 position, vec3 normal) {
 #ifdef GAF_PORTABLE_STONE_SHELF

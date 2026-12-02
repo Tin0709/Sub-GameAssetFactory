@@ -255,6 +255,10 @@ gaf_portable_ledge_occlusion={
 "type": "float",
 "value": 0.0
 }
+gaf_portable_tread_contact_transport={
+"type": "float",
+"value": 0.0
+}
 gaf_projected_sun_strength={
 "type": "float",
 "value": 0.0

@@ -127,7 +127,8 @@ void fragment() {
 	terrain_direct_contact=terrain_colored_visibility ? 1.0 : receiver_contact;
 	terrain_stone_foot = gaf_stone_foot_mask(cutaway_world, surface_normal);
 #else
-	ALBEDO*=receiver_contact;
+	vec2 tread = portable_tread_contact(surface_normal, receiver_contact);
+	ALBEDO *= tread.x;
 #endif
 	// Chunk bounds include low ground beside high walls. Fade only above the
 	// player's lower body; otherwise transparent floor exposes buried faces and
@@ -181,7 +182,7 @@ void fragment() {
 		EMISSION += gaf_terrain_reflection_balance(reflected, diffuse_fill, ALBEDO, surface_top);
 	}
 #else
-	float ledge_visibility = portable_ledge_visibility(cutaway_world, surface_normal);
+	float ledge_visibility = portable_ledge_visibility(cutaway_world, surface_normal) * tread.y;
 	if (ledge_visibility != 1.0) AO_LIGHT_AFFECT = 0.0;
 	AO *= ledge_visibility;
 	EMISSION += gaf_local_environment_delta(ALBEDO, METALLIC, cutaway_world, surface_normal) * AO;

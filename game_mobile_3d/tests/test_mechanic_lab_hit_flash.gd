@@ -367,6 +367,37 @@ func check_focused_health_bars() -> void:
 	picker.item_selected.emit(1)
 	var focused: Dictionary = lab._capture_tuning()
 	check(bars.multimesh.visible_instance_count == 0, "Focused mode hides lines over untouched targets")
+	# Freeze automatic presentation so both batches see the same artificial hitch.
+	lab.set_process(false)
+	bars.set_process(false)
+	adult.take_hit(6, Vector3.RIGHT, Vector2.ZERO, 0.0)
+	lab._process(0.45)
+	bars._process(0.45)
+	check(bars.multimesh.visible_instance_count == 1
+		and is_equal_approx(bars._recent_direct_left, HealthBars.FOCUS_DURATION),
+		"The focused bar gets its full hold on the first frame after a display hitch")
+	lab._process(1.20)
+	check(bars.positions_for_damage_layout().size() == 1,
+		"Number placement still sees the health bar 1.2 seconds after the first draw")
+	bars._process(1.20)
+	check(bars.multimesh.visible_instance_count == 1,
+		"The focused bar remains drawn 1.2 seconds after the first draw")
+	lab._process(0.305)
+	check(bars.positions_for_damage_layout().is_empty(),
+		"Number placement drops the focused bar on its expiration frame")
+	bars._process(0.305)
+	check(bars.multimesh.visible_instance_count == 0, "The focus expires after its displayed hold")
+	baby.take_hit(4, Vector3.RIGHT, Vector2.ZERO, 0.0)
+	lab._process(0.0)
+	bars._process(0.0)
+	lab._process(HealthBars.FOCUS_DURATION + 0.005)
+	check(bars.positions_for_damage_layout().is_empty(),
+		"The layout can reuse space on the frame an undelayed focus bar expires")
+	bars._process(0.0)
+	bars.set_process(true)
+	lab.set_process(true)
+
+
 	adult.take_hit(6, Vector3.RIGHT, Vector2.ZERO, 0.0)
 	var splash: Dictionary = baby.take_hit(2, Vector3.RIGHT, Vector2.ZERO, 0.0, 0.0, 0, 0.0, 0.33, true)
 	splash.splash = true

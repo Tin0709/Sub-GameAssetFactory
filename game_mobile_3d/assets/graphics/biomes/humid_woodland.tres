@@ -109,6 +109,7 @@ day_shadow_blur_gain = 0.35
 local_diffuse_strength = 0.35
 local_diffuse_by_hour = SubResource("DiffuseHours")
 stone_ledge_occlusion_by_hour = SubResource("StoneLedgeOcclusionHours")
+stone_tread_contact_transport = 0.60
 stone_shelf_redistribution = 0.60
 stone_shelf_redistribution_by_hour = SubResource("DiffuseHours")
 actor_ground_light_by_hour = SubResource("ActorGroundLightHours")

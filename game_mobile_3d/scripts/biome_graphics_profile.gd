@@ -90,6 +90,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0.0, 0.66) var stone_foot_fill := 0.0
 ## Ambient occlusion at supported stone risers on portable maps. X is normalized hour.
 @export var stone_ledge_occlusion_by_hour: Curve
+## Maximum fraction of tread contact moved from base color into ambient occlusion.
+@export_range(0.0, 1.0, 0.01) var stone_tread_contact_transport := 0.0
 ## Linear sky luminance at the center of the stone shelf fill response, morning and afternoon.
 @export var stone_top_shadow_fill_pivot := Vector2.ZERO
 ## Let diffuse sky shape the tread return under heavy overcast.
