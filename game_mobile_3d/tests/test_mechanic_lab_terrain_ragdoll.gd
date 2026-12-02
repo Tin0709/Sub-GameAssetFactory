@@ -1175,7 +1175,7 @@ func check_baby_sabre_wall_roll(attack_handoff := false) -> void:
 	lab.free()
 
 
-func check_baby_sabre_corner_anchor(part: StringName, braced_release := false) -> void:
+func check_baby_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 	var serial := 1951
 	var origin := Vector3(-3.04346967, 0.02, -3.65672040)
 	var yaw := -2.62890291
@@ -1183,6 +1183,7 @@ func check_baby_sabre_corner_anchor(part: StringName, braced_release := false) -
 	var strike := Vector3(-0.710954547, 0.0, -0.703237891)
 	var clip := Zombie.ActionsStuff.ATTACK
 	var allowed_gap := 0.08
+	var allowed_rig_gap := INF if part == &"Leg.R" else 0.12
 	match part:
 		&"Head":
 			serial = 2047
@@ -1197,15 +1198,24 @@ func check_baby_sabre_corner_anchor(part: StringName, braced_release := false) -
 			phase = 0.268265665
 			strike = Vector3(-0.850193083, 0.0, -0.526470959)
 			clip = Zombie.ActionsStuff.MOVE
-	if braced_release:
-		# From idle, the lead leg catches both the floor and the side wall.
-		serial = 2603
-		origin = Vector3(-3.19193935, 0.02, -2.89175367)
-		yaw = 0.339725494
-		phase = 0.474316329
-		strike = Vector3(-0.715809762, 0.0, -0.698295296)
-		clip = Zombie.ActionsStuff.IDLE
-		allowed_gap = 0.17
+	match fixture:
+		&"release":
+			# The lead leg catches both the floor and the side wall.
+			serial = 2603
+			origin = Vector3(-3.19193935, 0.02, -2.89175367)
+			yaw = 0.339725494
+			phase = 0.474316329
+			strike = Vector3(-0.715809762, 0.0, -0.698295296)
+			clip = Zombie.ActionsStuff.IDLE
+			allowed_gap = 0.17
+		&"floor_idle":
+			serial = 1967
+			origin = Vector3(-2.43583107, 0.02, -3.70976734)
+			yaw = 2.58747077
+			phase = 0.207796305
+			strike = Vector3(-0.559783101, 0.0, -0.828639150)
+			clip = Zombie.ActionsStuff.IDLE
+			allowed_rig_gap = 0.09
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1259,16 +1269,16 @@ func check_baby_sabre_corner_anchor(part: StringName, braced_release := false) -
 		rig_gap_peak = maxf(rig_gap_peak, rag.max_anchor_error())
 		floor_overlap = maxf(floor_overlap, -rag.minimum_corner_y())
 		landed = landed or baby._corpse_landed
-		var observed: Array = [limb] if part == &"Leg.R" else rag.bodies.values()
+		var observed: Array = [limb] if part == &"Leg.R" and fixture != &"floor_idle" else rag.bodies.values()
 		for body: PhysicalBone3D in observed:
 			if rag._has_fixed_wall_contact(PhysicsServer3D.body_get_direct_state(body.get_rid())):
 				wall_ticks += 1
 				break
 	check(wall_ticks > 0 and landed and floor_overlap < 0.014,
 		"The ragdoll still meets the wall and completes the fall on the floor")
-	check(gap_peak > 0.0 and gap_peak < allowed_gap and (part == &"Leg.R" or rig_gap_peak < 0.12),
-		"The wall contact keeps %s near its chest anchor (%.3f m, whole rig %.3f m)" % [part, gap_peak, rig_gap_peak])
-	print("LAB_BABY_SABRE_CORNER_ANCHOR part=", part, " gap_m=", gap_peak, " rig_gap_m=", rig_gap_peak,
+	check(gap_peak > 0.0 and gap_peak < allowed_gap and rig_gap_peak < allowed_rig_gap,
+		"The fall keeps %s near its chest anchor (%.3f m, whole rig %.3f m)" % [part, gap_peak, rig_gap_peak])
+	print("LAB_BABY_SABRE_CORNER_ANCHOR part=", part, " fixture=", fixture, " gap_m=", gap_peak, " rig_gap_m=", rig_gap_peak,
 		" wall_ticks=", wall_ticks, " floor_overlap_m=", floor_overlap)
 	lab.free()
 
@@ -1428,7 +1438,11 @@ func run() -> void:
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-corner-release"):
-		await check_baby_sabre_corner_anchor(&"Leg.R", true)
+		await check_baby_sabre_corner_anchor(&"Leg.R", &"release")
+		quit(0 if failures.is_empty() else 1)
+		return
+	if OS.get_cmdline_user_args().has("--baby-sabre-corner-floor-idle"):
+		await check_baby_sabre_corner_anchor(&"Leg.R", &"floor_idle")
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-wall-roll"):
@@ -1585,7 +1599,8 @@ func run() -> void:
 	await check_baby_sabre_corner_anchor(&"Leg.R")
 	await check_baby_sabre_corner_anchor(&"Head")
 	await check_baby_sabre_corner_anchor(&"Leg.L")
-	await check_baby_sabre_corner_anchor(&"Leg.R", true)
+	await check_baby_sabre_corner_anchor(&"Leg.R", &"release")
+	await check_baby_sabre_corner_anchor(&"Leg.R", &"floor_idle")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)

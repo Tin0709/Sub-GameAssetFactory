@@ -1989,7 +1989,7 @@ func _recover_first_wall_shoulder(joint: PhysicalPart, state: PhysicsDirectBodyS
 	return true
 
 
-func _stabilize_baby_wall_leg_cones() -> void:
+func _stabilize_baby_contact_leg_cones() -> void:
 	var torso := bodies.Chest as PHYSICAL_PART
 	var core := PhysicsServer3D.body_get_direct_state(torso.get_rid())
 	if core == null:
@@ -1997,6 +1997,7 @@ func _stabilize_baby_wall_leg_cones() -> void:
 	var wall_contact := false
 	var upper_wall_contact := false
 	var floor_contact := false
+	var contacts_checked := false
 	var floor_body := _flat_floor.get_parent()
 	for joint in _source_anchor_projections:
 		if joint.name not in ["Leg.L", "Leg.R"]:
@@ -2026,7 +2027,8 @@ func _stabilize_baby_wall_leg_cones() -> void:
 			var gap_direction := (child_frame.origin - parent_frame.origin).normalized()
 			var separation_step := (child_speed - parent_speed).dot(gap_direction) * state.step
 			separating = separation_step > SOURCE_ANCHOR_TOLERANCE * 0.5
-		if not wall_contact:
+		if not contacts_checked:
+			contacts_checked = true
 			for part in _physical_parts:
 				var support := PhysicsServer3D.body_get_direct_state(part.rid)
 				if support == null:
@@ -2042,7 +2044,9 @@ func _stabilize_baby_wall_leg_cones() -> void:
 							upper_wall_contact = true
 				if upper_wall_contact and floor_contact:
 					break
-			if not wall_contact:
+			# The opposite foot can load this hip through the chest even when
+			# the swinging leg and wall have no contact manifold.
+			if not wall_contact and not floor_contact:
 				return
 		# When only the legs meet the wall, keep the normal bias on a separating
 		# hip until its measured angle enters the near-perpendicular range.
@@ -2202,7 +2206,7 @@ func _project_source_anchors() -> void:
 	if use_baby_floor_anchors:
 		_recover_baby_floor_anchors()
 		if sabre_floor and not use_tuned_wall_sweep and not only_lab_floor:
-			_stabilize_baby_wall_leg_cones()
+			_stabilize_baby_contact_leg_cones()
 	# The head box can touch the wall before its center reaches the wall sweep.
 	if use_baby_floor_anchors and use_tuned_wall_sweep and _baby_neck_needs_wall_recovery():
 		use_baby_floor_anchors = false
