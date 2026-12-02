@@ -253,3 +253,7 @@ WorldMap F5 dùng mức đỉnh 0,42 vào buổi sáng, chiều và tối, với
 Biome có lớp sườn xa dùng **Cliff Air Crest Join By Hour** để giảm phần sương bổ sung sát mép chơi. Giá trị của curve là mức giảm tại mép. Trục giờ chạy từ 0 ở 00:00 đến 1 ở 24:00. **Cliff Air Crest Join Metres** là chiều rộng dải chuyển trên mặt phẳng XZ. Lớp sương chung vẫn áp dụng theo vị trí và độ sâu. Tọa độ mép lấy từ dữ liệu map khi dựng sườn đá.
 
 Forest F5 đặt dải chuyển 23 m, mức 0,72 vào 07:00 và 16:30, mức 0,36 vào 19:30 và 22:00. Curve có một đoạn bằng 0 từ 11:00 tới 13:00. Trong gameplay, slider **Dịu mép địa hình khi zoom xa** chỉnh đồng thời dải chuyển này và độ dịu theo chiều sâu. Preset bỏ trống curve dùng cách tính sương cũ.
+
+## Ánh hắt trên tán lúc chạng vạng
+
+**Twilight Crown Occlusion** đặt mức giảm ánh môi trường trên toàn tán cho đường vật liệu tham chiếu Forest. Forest F5 dùng 0,688 trong khoảng 19:00–21:00 để các lớp lá còn thấy rõ lúc lên đèn. Độ che theo hướng mặt lá dùng riêng thanh **Chiều sâu bóng trên tán**. Trong gameplay, mở **Cài đặt → Địa hình & cây cỏ → Cây và tán rừng → Ánh hắt trên tán lúc chạng vạng** để chỉnh lượng ánh hắt bị giảm. Giá trị 0% bỏ giảm ánh hắt toàn tán.
