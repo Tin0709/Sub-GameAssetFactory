@@ -233,6 +233,11 @@ func check_spark_off_budget() -> void:
 	await process_frame
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--blade-contact-spark"):
+		await check_blade_contact_spark_origin()
+		print("LAB_BLADE_CONTACT_SPARK failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--split-spark-cover"):
 		await check_split_spark_cover()
 		await check_single_spark_cover_priority()
@@ -1635,6 +1640,7 @@ func check_blade_contact_spark_origin() -> void:
 			var spark_origin := Vector3.ZERO
 			var mean_heading := Vector3.ZERO
 			var count := 0
+			var buried := 0
 			var expected_damping := 0.42 if baby else 0.30
 			var matching_damping := 0
 			for spark in sparks._particles:
@@ -1642,10 +1648,13 @@ func check_blade_contact_spark_origin() -> void:
 					spark_origin += spark.origin - spark.velocity.normalized() * 0.21
 					mean_heading += spark.velocity.normalized()
 					count += 1
+					var nearest := Geometry3D.get_closest_point_to_segment(spark.origin, centre - axis, centre + axis)
+					buried += int(spark.origin.distance_to(nearest) < capsule.radius - 0.0005)
 					if is_equal_approx(spark.travel_damping, expected_damping):
 						matching_damping += 1
 			check(count > 0 and matching_damping == count,
 				"A direct grounded strike uses the travel curve of the selected weapon (baby: %s)" % baby)
+			check(buried == 0, "A direct grounded strike starts every streak outside the struck capsule (baby: %s, buried: %d)" % [baby, buried])
 			if count > 0:
 				spark_origin /= count
 				var axis_point := Geometry3D.get_closest_point_to_segment(spark_origin, centre - axis, centre + axis)
