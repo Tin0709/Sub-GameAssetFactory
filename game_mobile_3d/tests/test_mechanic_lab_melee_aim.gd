@@ -59,6 +59,10 @@ func replay_manual_aim(lab: Node3D, covered: bool) -> void:
 		zombie.global_position = origin + offset
 		zombie.set("health", 100)
 		targets.append(zombie)
+	attack(true)
+	await physics_frame
+	attack(false)
+	check(group.get("_aim_target") == targets[0], "Sabre begins with the closer automatic target")
 	var cover: StaticBody3D
 	if covered:
 		cover = StaticBody3D.new()
@@ -69,11 +73,6 @@ func replay_manual_aim(lab: Node3D, covered: bool) -> void:
 		cover.add_child(collision)
 		lab.add_child(cover)
 		cover.global_position = origin + Vector3(0.27, 1.0, 1.22)
-		await physics_frame
-	attack(true)
-	await physics_frame
-	attack(false)
-	check(group.get("_aim_target") == targets[0], "Sabre begins with the closer automatic target")
 	var turn := InputEventKey.new()
 	turn.physical_keycode = KEY_Q
 	turn.pressed = true

@@ -336,6 +336,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"morning_depth_optical": ["Mật độ sương trung cảnh buổi sáng", .85],
 	&"twilight_far_air": ["Ánh sương sau tán cây", 1.],
 	&"twilight_far_air_color": ["Sắc lạnh của sương xa", 1.],
+	&"twilight_far_air_red": ["Cân sắc tím sương xa lúc chạng vạng", 1.],
 	&"twilight_far_optical": ["Mật độ lớp sương xa", 1.],
 	&"dawn_mist_source": ["Ánh sáng sương rạng sáng", 1.],
 	&"evening_mist_profile": ["Sương hoàng hôn", 1.],
@@ -411,7 +412,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 253
+const LIGHTING_MIX_VERSION := 254
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -1509,6 +1510,7 @@ func _update_mist()->void:
 			sample.depth_scatter_color = (Vector3.ONE * depth_delta.dot(luma)).lerp(depth_delta, scatter_chroma)
 	var phase_retention := 0. if _balanced_preview else _lighting_scale(&"overcast_mist_phase_color")
 	_weather.apply_medium(_weather_profile, sample, hour / 24., phase_retention)
+	_apply_twilight_far_air_red(sample, luma, scatter_chroma)
 	mist.publish(sample,emitter,level.spawn_position.y-1.,level.look.elapsed,camera.projection==Camera3D.PROJECTION_ORTHOGONAL,forest.player_range)
 
 func mist_key_energy(surface_energy: float) -> float:
@@ -1528,6 +1530,29 @@ func _overcast_mist_phase_color_editable() -> bool:
 	return RenderingServer.get_current_rendering_method() == "mobile" \
 		and RenderingServer.get_rendering_device() != null and _weather_profile != null \
 		and _weather_profile.mist_phase_color_by_hour != null
+
+func _apply_twilight_far_air_red(sample: Dictionary, luma: Vector3, chroma: float) -> void:
+	if _biome_profile == null or not _biome_profile.has_twilight_far_air_red() \
+			or _balanced_preview or not captured_mist_source or not near_haze_enabled \
+			or atmosphere_review != "combined" or level.view_mode != "gameplay" \
+			or phase_air.evening_anchors.is_empty() or sample.get("depth_scatter", 0.) <= 0.:
+		return
+	var times := _biome_profile.twilight_far_air_red_hours
+	if hour <= times.x or hour >= times.w:
+		return
+	var phase := smoothstep(times.x, times.y, hour) * (1. - smoothstep(times.z, times.w, hour))
+	var amount := phase * .8 * lerpf(1., .82, _weather.weight) * chroma \
+		* _lighting_scale(&"twilight_far_air_red") * _lighting_scale(&"twilight_depth_scatter")
+	if amount <= 0.:
+		return
+	var source: Vector3 = sample.linear_scatter_rgb
+	var distant: Vector3 = source + sample.get("depth_scatter_color", Vector3.ZERO)
+	var red_gain := pow(2., clampf(_biome_profile.twilight_far_air_red_ev, 0., .6))
+	var tinted := distant * Vector3(red_gain, 1., 1.)
+	var tinted_luma := tinted.dot(luma)
+	if tinted_luma > .000001:
+		sample.depth_scatter_color = distant.lerp(tinted * (distant.dot(luma) / tinted_luma), amount) - source
+
 
 func _twilight_air_handoff_available() -> bool:
 	return _biome_profile != null and _biome_profile.has_twilight_air_handoff() \
@@ -3993,6 +4018,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 253 and effect == &"twilight_air_handoff":
 			missing_value = 0.
+		if version < 254 and effect == &"twilight_far_air_red":
+			missing_value = 0.
 		var value: Variant = config.get_value("strengths", String(effect), missing_value)
 		var maximum: float = LIGHTING_MIX_CONTROLS[effect][1]
 		if not (value is int or value is float) or not is_finite(value) or value < 0. or value > maximum:
@@ -4129,6 +4156,9 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and not phase_air.evening_anchors.is_empty()
 		if effect == &"twilight_air_handoff":
 			slider.editable = slider.editable and _twilight_air_handoff_available()
+		if effect == &"twilight_far_air_red":
+			slider.editable = slider.editable and _biome_profile != null \
+				and _biome_profile.has_twilight_far_air_red() and not phase_air.evening_anchors.is_empty()
 		if effect == &"sunrise_key_response":
 			slider.editable = slider.editable and key_response.sunrise_available()
 		if effect == &"sunrise_elevation":
@@ -4516,7 +4546,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect == &"overcast_mist_phase_color":
 		_update_mist()
 		return
-	if changed_effect in [&"near_haze", &"near_haze_depth", &"local_mist", &"alternate_local_mist", &"cliff_mist", &"night_cliff_mist", &"forest_near_scatter", &"bloom_spread", &"lantern_air", &"night_mist_light", &"night_depth_scatter", &"night_far_air", &"twilight_depth_scatter", &"twilight_far_air", &"twilight_far_air_color", &"twilight_far_optical", &"dawn_mist_source", &"evening_mist_profile", &"pre_twilight_air", &"pre_twilight_midair", &"twilight_air_handoff"]:
+	if changed_effect in [&"near_haze", &"near_haze_depth", &"local_mist", &"alternate_local_mist", &"cliff_mist", &"night_cliff_mist", &"forest_near_scatter", &"bloom_spread", &"lantern_air", &"night_mist_light", &"night_depth_scatter", &"night_far_air", &"twilight_depth_scatter", &"twilight_far_air", &"twilight_far_air_color", &"twilight_far_optical", &"dawn_mist_source", &"evening_mist_profile", &"pre_twilight_air", &"pre_twilight_midair", &"twilight_air_handoff", &"twilight_far_air_red"]:
 		_update_mist()
 		return
 	if changed_effect == &"pre_twilight_receiver":

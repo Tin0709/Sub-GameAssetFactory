@@ -230,6 +230,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Extra distant in-scattering when the late sunlight and dusk air curves trade off.
 @export_range(0., 3.2, .01) var twilight_air_handoff_gain := 0.
 @export var twilight_air_handoff_hours := Vector3(18.5, 19., 19.5)
+## Red/green compensation for the existing distant ambient mist source, at constant luminance.
+@export_range(0., .6, .01) var twilight_far_air_red_ev := 0.
+@export var twilight_far_air_red_hours := Vector4(19., 19.5, 19.8, 21.)
 @export var mist_sky_scatter_tint := Vector3.ONE
 ## Daylight chroma of the sky source, at fixed linear luminance.
 @export_range(0., 1., .01) var mist_day_sky_scatter_chroma := 1.
@@ -548,6 +551,13 @@ func has_twilight_air_handoff() -> bool:
 	var times := twilight_air_handoff_hours
 	return is_finite(twilight_air_handoff_gain) and twilight_air_handoff_gain > 0. \
 		and times.is_finite() and times.x >= 12. and times.x < times.y and times.y < times.z and times.z <= 24.
+
+
+func has_twilight_far_air_red() -> bool:
+	var times := twilight_far_air_red_hours
+	return is_finite(twilight_far_air_red_ev) and twilight_far_air_red_ev > 0. \
+		and times.is_finite() and times.x >= 12. and times.x < times.y \
+		and times.y <= times.z and times.z < times.w and times.w <= 24.
 
 
 func sample_mist_sky_scatter(time: float, env: Environment, strength: float = 1.,
