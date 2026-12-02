@@ -1052,18 +1052,31 @@ func check_baby_zombie_swing(bus: int, capture: AudioEffectCapture) -> void:
 		"Crossing both markers in one update retains the swing, confirmed cue, and source damage")
 	audio.reset()
 	var point := baby.combat_center()
+	var ear: Vector3 = audio.zombie_listener.global_position
+	var swing_origins := [ear + Vector3.RIGHT * 0.75, ear + Vector3.RIGHT * 2.5, ear + Vector3.RIGHT * 5.0]
 	for i in COMBAT_AUDIO.VOICES_PER_POOL:
-		audio._play(&"baby_swing", point + Vector3.RIGHT * i, -20.0)
+		group.zombie_swing_audio.emit(swing_origins[i])
+	audio.flush_zombie_combat_cues()
 	check(attacks.all(func(voice): return voice.playing and voice.stream in bank),
 		"The overflow fixture fills all three attack voices with swings")
-	var windup: AudioStreamPlayer3D = audio._play(&"zombie_windup", point, COMBAT_AUDIO.ZOMBIE_WINDUP_GAIN_DB)
-	var hit: AudioStreamPlayer3D = audio._play(&"zombie_hit", point, COMBAT_AUDIO.ZOMBIE_HIT_GAIN_DB)
-	check(windup != null and hit != null and windup != hit and windup.stream in audio._groups[&"zombie_windup"],
-		"Windup and confirmed contact can each replace a swing when the attack pool is full")
+	var windup_point := ear + Vector3.FORWARD
+	group.zombie_attack_audio.emit(windup_point, false)
+	audio.flush_zombie_combat_cues()
+	var positions := attacks.map(func(voice): return voice.global_position)
+	check(positions.has(windup_point) and positions.has(swing_origins[0])
+		and positions.has(swing_origins[1]) and not positions.has(swing_origins[2]),
+		"A nearby windup replaces the farthest eligible swing")
+	var contact_point := ear + Vector3.BACK
+	group.zombie_attack_audio.emit(contact_point, true)
+	audio.flush_zombie_combat_cues()
+	positions = attacks.map(func(voice): return voice.global_position)
+	check(positions.has(contact_point) and positions.has(windup_point) and positions.has(swing_origins[0]),
+		"A confirmed hit keeps the windup and the closest remaining swing")
+	print("MECHANIC_LAB_SWING_VOICE_PRIORITY ", JSON.stringify(positions.map(
+		func(origin: Vector3): return origin.distance_to(ear))))
 	check(audio._play(&"baby_swing", point, -20.0) == null,
 		"A swing never steals an occupied attack voice")
 	audio.reset()
-	var ear: Vector3 = audio.zombie_listener.global_position
 	var nearby: Array[Vector3] = []
 	for i in COMBAT_AUDIO.VOICES_PER_POOL:
 		nearby.append(ear + Vector3.RIGHT * (i + 2))
