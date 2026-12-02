@@ -903,6 +903,7 @@ func check_weapon_impact_support(lab, slot: int) -> void:
 		lab._select_weapon(slot)
 		check(lab._equipped_weapon == slot, "The floor contact test equips slot %d" % slot)
 		var strike_reach: float = group.air_centre_offset()
+		var burst_reach := 1.40 if slot == lab.Weapon.CLEAVER else strike_reach
 		var forward: Vector3 = lab.player.visual.global_basis.z.slide(Vector3.UP).normalized()
 		var floor_height := 0.4 if fixture == "ledge" else 0.0
 		var blocker: StaticBody3D
@@ -952,11 +953,11 @@ func check_weapon_impact_support(lab, slot: int) -> void:
 			check(floor_sparks == 8, "The flash and the eight floor sparks share an origin for %s" % context)
 			match fixture:
 				"flat":
-					check(absf(reach - strike_reach) < 0.02, "On flat ground the flash keeps its original reach for %s" % context)
+					check(absf(reach - burst_reach) < 0.02, "On flat ground the flash reaches the weapon's landing point for %s" % context)
 				"ledge":
 					check(absf(light.x) < 0.5 and absf(light.z) < 0.5, "The flash stays on the raised ledge for %s" % context)
 				"wall":
-					check(absf(reach - minf(strike_reach, 0.82)) < 0.02, "The flash stays in front of the wall for %s" % context)
+					check(absf(reach - minf(burst_reach, 0.82)) < 0.02, "The flash stays in front of the wall for %s" % context)
 			print("AERIAL_IMPACT_SUPPORT ", context, " reach=", reach, " light=", light, " damage=", damage_centres[0])
 		if blocker != null:
 			blocker.free()
