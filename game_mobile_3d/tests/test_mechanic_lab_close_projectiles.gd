@@ -112,6 +112,9 @@ func run() -> void:
 					- (Vector3(hits[0].position) - clearance).dot(Vector3.BACK)
 					+ weapon.EMBEDDED_MUZZLE_BODY_CLEARANCE) < 0.001,
 				"%s keeps the visible shaft in the clearance before the wall" % name)
+		if DisplayServer.get_name() != "headless":
+			check_draw_bounds(weapon.impact_sparks.multimesh, "%s muzzle sparks" % name)
+			check_draw_bounds(weapon._embedded, "%s embedded arrow" % name)
 		weapon.bolt_impact.disconnect(record_hit)
 		weapon.target_impact_presented.disconnect(record_presentation)
 		weapon.bolt_launched.disconnect(record_launch)
@@ -121,6 +124,15 @@ func run() -> void:
 	lab.free()
 	print("CLOSE_PROJECTILES failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_draw_bounds(batch: MultiMesh, label: String) -> void:
+	if not check(batch.visible_instance_count > 0, "%s submits geometry" % label):
+		return
+	var mesh_bounds := batch.mesh.get_aabb()
+	for index in batch.visible_instance_count:
+		var instance_bounds := batch.get_instance_transform(index) * mesh_bounds
+		check(batch.custom_aabb.encloses(instance_bounds), "%s bounds enclose instance %d" % [label, index])
+
 
 func check(condition: bool, message: String) -> bool:
 	if not condition:
