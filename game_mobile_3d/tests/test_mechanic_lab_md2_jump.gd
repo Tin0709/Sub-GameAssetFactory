@@ -114,6 +114,7 @@ func run() -> void:
 		check(resume_seconds <= 0.05 + 1.0 / hz + 0.00001,
 			"Running landing hands back promptly%s (%.3f s)" % [label, resume_seconds])
 		await check_sabre_landing_movement(lab, hz)
+		await check_jump_attack_input(lab, hz)
 	check(oracle.get("native_jump_pose_enabled") != true, "Shared actor defaults to the existing hybrid jump")
 	print("MECHANIC_LAB_MD2_JUMP ", JSON.stringify({"checks": checks, "failures": failures, "moving_resume_seconds": moving_resume_seconds}))
 	lab.free()
@@ -188,5 +189,43 @@ func check_sabre_landing_movement(lab, hz: int) -> void:
 	check(actor.combo.serial == serial + 1 and actor.combo.index == 0 and actor.combo.phase == &"attack"
 		and not actor.combo.held,
 		"The released tap starts exactly the first ground attack after the dive at %d Hz" % hz)
+
+
+func send_key(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = pressed
+	root.push_input(event, true)
+
+
+func check_jump_attack_input(lab, hz: int) -> void:
+	var actor = lab.player
+	actor.scripted_input = false
+	for tap_before_jump: bool in [true, false]:
+		lab.reset_player()
+		for i in 8:
+			await physics_frame
+		var clips: Array[String] = []
+		var record := func(_index, clip, _serial): clips.append(clip)
+		actor.attack_accepted.connect(record)
+		if tap_before_jump:
+			send_key(KEY_E, true)
+			send_key(KEY_E, false)
+		Input.action_press(&"jump")
+		if not tap_before_jump:
+			send_key(KEY_E, true)
+		await physics_frame
+		Input.action_release(&"jump")
+		if not tap_before_jump:
+			send_key(KEY_E, false)
+		for i in 2:
+			await physics_frame
+		print("TAKEOFF_ATTACK hz=", hz, " tap_first=", tap_before_jump, " grounded=", actor.is_on_floor(),
+			" clips=", clips, " phase=", actor.combo.phase, " held=", actor.combo.held)
+		check(not actor.is_on_floor() and clips == ["AirAttack"] and actor.combo.phase == &"air_attack"
+			and not actor.combo.held,
+			"One fresh attack survives the takeoff tick at %d Hz (tap before jump: %s)" % [hz, tap_before_jump])
+		actor.attack_accepted.disconnect(record)
+	actor.scripted_input = true
 
 
