@@ -107,6 +107,10 @@ gaf_shadow_diffuse_sun={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+gaf_projected_shadow_fill={
+"type": "float",
+"value": 0.0
+}
 gaf_shadow_diffuse_tint={
 "type": "vec3",
 "value": Vector3(1, 1, 1)

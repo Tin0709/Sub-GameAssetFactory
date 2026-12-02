@@ -83,6 +83,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var stone_top_sky_by_hour: Curve
 ## Diffuse return on receivers in weak directional light. X is normalized hour.
 @export var shadow_diffuse_by_hour: Curve
+## Suppress fill caused by the projection on grass that is open to directional light.
+@export_range(0., 1., .01) var projected_shadow_fill := 0.
 ## Reduction of supplemental fill in deep shadows, on grass and on stone tops respectively.
 @export var ground_shadow_fill_reduction := Vector2.ZERO
 @export_range(0., .82) var path_projector_lift := 0.0

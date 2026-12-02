@@ -314,6 +314,7 @@ stone_wall_sky_balance_by_hour = SubResource("ForestWallSkyBalance")
 stone_top_sky_chroma_ev = Vector2(0.23, -0.253)
 stone_top_sky_by_hour = SubResource("ForestStoneTopSky")
 shadow_diffuse_by_hour = SubResource("ForestShadowDiffuse")
+projected_shadow_fill = 1.0
 ground_shadow_fill_reduction = Vector2(0.25, 0.45)
 stone_wall_shadow_fill = 0.42
 stone_foot_fill = 0.50

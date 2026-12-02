@@ -125,6 +125,7 @@ var _stone_sunset_region := Vector4.ZERO
 var _local_diffuse_source := Vector4.ZERO
 var _additional_diffuse_source := Vector4.ZERO
 var _shadow_diffuse_state := Vector4.ZERO
+var _projected_shadow_fill := 0.
 var _ground_shadow_fill_reduction := Vector2.ZERO
 var _grass_terrace_shadow_state := Vector4.ZERO
 var _grass_terrace_shadow_field: Texture2D
@@ -196,6 +197,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"stone_diffuse_contrast": ["Stone face lighting transition (preview)", 1.],
 	&"stone_day_face_fill": ["Ánh hắt mặt đá ban ngày", 1.],
 	&"shadow_diffuse_return": ["Ánh dịu trong bóng trên đất và cỏ", 1.],
+	&"projected_shadow_fill": ["Tương phản vệt nắng trên nền cỏ", 1.],
 	&"ground_shadow_fill_reduction": ["Chiều sâu bóng trên cỏ và mặt đá", 1.],
 	&"stone_foot_fill": ["Chiều sâu chân bậc đá", 1.],
 	&"terrain_mist_visibility": ["Ánh sương theo địa hình", 1.],
@@ -399,7 +401,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 247
+const LIGHTING_MIX_VERSION := 248
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -567,6 +569,7 @@ func setup(world:Node3D)->void:
 	RenderingServer.global_shader_parameter_set("gaf_diffuse_opening", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set("gaf_stone_shade_fill", Vector4.ZERO)
 	RenderingServer.global_shader_parameter_set("gaf_shadow_diffuse_sun", Vector4.ZERO)
+	RenderingServer.global_shader_parameter_set("gaf_projected_shadow_fill", 0.)
 	RenderingServer.global_shader_parameter_set("gaf_shadow_diffuse_tint", Vector3.ONE)
 	RenderingServer.global_shader_parameter_set("gaf_ground_shadow_fill_reduction", Vector2.ZERO)
 	RenderingServer.global_shader_parameter_set("gaf_stone_foot_fill", 0.)
@@ -1199,6 +1202,7 @@ func _exit_tree()->void:
 			RenderingServer.global_shader_parameter_set("gaf_diffuse_opening", Vector4.ZERO)
 			RenderingServer.global_shader_parameter_set("gaf_stone_shade_fill", Vector4.ZERO)
 			RenderingServer.global_shader_parameter_set("gaf_shadow_diffuse_sun", Vector4.ZERO)
+			RenderingServer.global_shader_parameter_set("gaf_projected_shadow_fill", 0.)
 			RenderingServer.global_shader_parameter_set("gaf_shadow_diffuse_tint", Vector3.ONE)
 			RenderingServer.global_shader_parameter_set("gaf_ground_shadow_fill_reduction", Vector2.ZERO)
 			RenderingServer.global_shader_parameter_set("gaf_stone_foot_fill", 0.)
@@ -1885,6 +1889,11 @@ func _shadow_diffuse_available() -> bool:
 		and RenderingServer.get_current_rendering_method() == &"mobile"
 		and RenderingServer.get_rendering_device() != null)
 
+func _projected_shadow_fill_available() -> bool:
+	return _shadow_diffuse_available() and projected_sun.available() \
+		and is_finite(_biome_profile.projected_shadow_fill) and _biome_profile.projected_shadow_fill > 0.
+
+
 func _sync_shadow_diffuse() -> void:
 	if _point_kernel_owner == null or _point_kernel_owner.get_ref() != self:
 		return
@@ -1953,6 +1962,13 @@ func _sync_shadow_diffuse() -> void:
 	if state != _shadow_diffuse_state:
 		_shadow_diffuse_state = state
 		RenderingServer.global_shader_parameter_set("gaf_shadow_diffuse_sun", state)
+	var projected_fill := 0.
+	if state.w > 0. and _projected_shadow_fill_available():
+		projected_fill = clampf(_biome_profile.projected_shadow_fill * _lighting_scale(&"projected_shadow_fill"), 0., 1.)
+		projected_fill *= _day_grass_shadow_weight()
+	if projected_fill != _projected_shadow_fill:
+		_projected_shadow_fill = projected_fill
+		RenderingServer.global_shader_parameter_set("gaf_projected_shadow_fill", projected_fill)
 	var reduction := Vector2.ZERO
 	if _ground_shadow_fill_available() and (state.w > 0. or _stone_shade_fill.w > 0.):
 		reduction = _biome_profile.ground_shadow_fill_reduction.clamp(Vector2.ZERO, Vector2.ONE)
@@ -2065,6 +2081,9 @@ func _near_wall_fill_available() -> bool:
 		and _biome_profile.near_wall_fill.is_finite() and _biome_profile.near_wall_fill != Vector2.ZERO)
 
 func _refresh_terrain_shadow_sliders() -> void:
+	var projected_fill: HSlider = _lighting_sliders.get(&"projected_shadow_fill")
+	if projected_fill != null:
+		projected_fill.editable = _projected_shadow_fill_available() and not _balanced_preview
 	var slider: HSlider = _lighting_sliders.get(&"near_wall_fill")
 	if slider != null:
 		slider.editable = _near_wall_fill_available()
@@ -3854,7 +3873,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if (version < 244 and effect == &"surface_sun") or (version < 245 and effect == &"surface_sky") \
 				or (version < 246 and effect == &"daylight_vignette_softness") \
-				or (version < 247 and effect == &"grass_direct_light"):
+				or (version < 247 and effect == &"grass_direct_light") \
+				or (version < 248 and effect == &"projected_shadow_fill"):
 			missing_value = 0.
 		var value: Variant = config.get_value("strengths", String(effect), missing_value)
 		var maximum: float = LIGHTING_MIX_CONTROLS[effect][1]
@@ -4196,7 +4216,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		_sync_stone_shelf_lighting(_stone_top_shadow_fill.x)
 		if changed_effect != &"":
 			return
-	if changed_effect in [&"shadow_diffuse_return", &"ground_shadow_fill_reduction", &"path_sun_response", &"path_sun_core", &"path_projector_lift", &"path_shade_sky", &"path_sky_chroma", &"stone_projector_lift", &"stone_foot_fill", &"stone_top_shadow_fill", &"stone_wall_shadow_fill", &"grass_terrace_shadow_fill", &"near_wall_fill"]:
+	if changed_effect in [&"shadow_diffuse_return", &"projected_shadow_fill", &"ground_shadow_fill_reduction", &"path_sun_response", &"path_sun_core", &"path_projector_lift", &"path_shade_sky", &"path_sky_chroma", &"stone_projector_lift", &"stone_foot_fill", &"stone_top_shadow_fill", &"stone_wall_shadow_fill", &"grass_terrace_shadow_fill", &"near_wall_fill"]:
 		_sync_shadow_diffuse()
 		return
 	if changed_effect in [&"diffuse_openings", &"stone_shade_fill", &"stone_shade_reach", &"stone_wall_return", &"sheltered_stone_return", &"local_diffuse_return", &"basin_diffuse_return"]:

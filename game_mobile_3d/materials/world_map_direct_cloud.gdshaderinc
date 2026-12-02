@@ -14,6 +14,7 @@ global uniform float gaf_stone_tread_overcast_mix;
 global uniform float gaf_stone_tread_sky_headroom;
 global uniform float gaf_stone_tread_local_sky_scale;
 #include "res://materials/world_map_stone_shelf.gdshaderinc"
+global uniform float gaf_projected_shadow_fill;
 global uniform float gaf_stone_wall_shadow_fill;
 global uniform float gaf_stone_wall_return;
 global uniform vec4 gaf_stone_sunset_region;
@@ -122,8 +123,19 @@ void light() {
 			path_transmission_gain += gaf_path_projector_lift.w * dirt * opening * projected_margin * (1.0 - cloud_transmission);
 		}
 	}
+	float fill_transmission = cloud_transmission;
+	if (gaf_projected_shadow_fill > 0.0 && gaf_projected_sun_strength > 0.0 &&
+			LIGHT_IS_DIRECTIONAL && use_source_terrain && surface_top > .998 &&
+			(ground_grade == 1 || ground_grade == 2) && shadow_attenuation > .64) {
+		// The projection reduces the beam. Fill in geometric shade keeps the existing response.
+		float turf = smoothstep(1.04, 1.20, ALBEDO.g / max(ALBEDO.r, .0001)) *
+			smoothstep(1.12, 1.35, ALBEDO.g / max(ALBEDO.b, .0001));
+		float opening = smoothstep(.64, .90, shadow_attenuation);
+		float projected = smoothstep(0.0, .15, gaf_projected_sun_strength);
+		fill_transmission = mix(cloud_transmission, 1.0, gaf_projected_shadow_fill * opening * turf * projected);
+	}
 	vec3 shadow_diffuse = gaf_shadow_diffuse(LIGHT_IS_DIRECTIONAL, LIGHT, INV_VIEW_MATRIX,
-		shadow_attenuation, cloud_transmission, nl, terrain_direct_contact);
+		shadow_attenuation, fill_transmission, nl, terrain_direct_contact);
 	if (terrain_stone_foot > 0.0 && shadow_diffuse.g > 0.0) {
 		float shade = 1.0 - smoothstep(.03, .30, shadow_attenuation * nl);
 		shadow_diffuse *= 1.0 - gaf_stone_foot_fill * terrain_stone_foot * shade;
