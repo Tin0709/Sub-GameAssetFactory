@@ -207,7 +207,16 @@ void light() {
 		float balance = smoothstep(.62, .94, terrain_canopy_sky) - .50;
 		canopy_delta.y += gaf_canopy_shadow_fill_redistribution * balance * canopy * turf;
 	}
-	DIFFUSE_LIGHT += shadow_diffuse * (ground_fill * (1.0 + canopy_delta.y));
+	float shade_fill_scale = 1.0;
+	if (gaf_turf_cast_shade_fill.x > 0.0 && shadow_diffuse.g > 0.0 &&
+			shadow_attenuation < .47 && use_source_terrain && surface_top > .998 &&
+			(ground_grade == 1 || ground_grade == 2) && terrain_canopy_incident.w >= 0.0) {
+		float turf = smoothstep(1.04, 1.20, ALBEDO.g / max(ALBEDO.r, .0001)) *
+			smoothstep(1.12, 1.35, ALBEDO.g / max(ALBEDO.b, .0001));
+		shade_fill_scale -= turf * gaf_turf_cast_shade_fill.x *
+			gaf_turf_open_cast_shade(shadow_attenuation, terrain_canopy_sky, terrain_canopy_incident.w);
+	}
+	DIFFUSE_LIGHT += shadow_diffuse * (ground_fill * (1.0 + canopy_delta.y) * shade_fill_scale);
 	DIFFUSE_LIGHT += terrain_canopy_incident.rgb * canopy_delta.x;
 	if (terrain_canopy_incident.w > 0.0 && shadow_diffuse.g > 0.0 && shadow_attenuation < .58) {
 		float coverage = terrain_canopy_incident.w * gaf_terrace_shadow_weight(shadow_attenuation);

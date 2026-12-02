@@ -1036,7 +1036,8 @@ func check_aerial_contact_pose(lab) -> void:
 			lab._process(0.0)
 			check(sparks._streaks.visible_instance_count == 9, "One body burst starts on the contact pose in slot %d" % slot)
 			var flash: Variant = target._mesh.get_instance_shader_parameter(&"hit_flash")
-			check(is_equal_approx(float(flash), 0.3 if splash else 1.0),
+			var flash_peak: float = lab.SPLASH_FLASH_SMALL_GROUP_PEAK if splash else 1.0
+			check(is_equal_approx(float(flash), flash_peak),
 				"Aerial body flash starts with the body sparks in slot %d" % slot)
 			var center: Vector3 = target.combat_center()
 			var capsule: Vector2 = target.contact_capsule_dimensions()

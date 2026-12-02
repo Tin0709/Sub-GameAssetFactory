@@ -84,7 +84,14 @@ void light(){
 			grass_canopy_ground_ev != 0.0 && shadow_attenuation < .58) {
 		canopy_delta = gaf_canopy_ground_delta(grass_canopy_ground_ev, shadow_attenuation);
 	}
-	DIFFUSE_LIGHT += shade_fill * (ground_fill * (1.0 + canopy_delta.y));
+	float shade_fill_scale = 1.0;
+#ifndef GAF_SHRUB_LANTERN_EDGE
+	if (gaf_turf_cast_shade_fill.y > 0.0 && shade_fill.g > 0.0 && shadow_attenuation < .47 && tinted_grass) {
+		shade_fill_scale -= gaf_turf_cast_shade_fill.y *
+			gaf_turf_open_cast_shade(shadow_attenuation, study_canopy_sky_at_root, grass_terrain_responses.y);
+	}
+#endif
+	DIFFUSE_LIGHT += shade_fill * (ground_fill * (1.0 + canopy_delta.y) * shade_fill_scale);
 #ifndef GAF_SHRUB_LANTERN_EDGE
 	DIFFUSE_LIGHT += grass_canopy_incident * canopy_delta.x;
 	if (grass_terrain_responses.y > 0.0 && shade_fill.g > 0.0 && shadow_attenuation < .58) {

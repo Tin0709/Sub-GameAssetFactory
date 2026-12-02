@@ -3366,6 +3366,8 @@ func _grounded_cue_pose_at(sample_time: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, heading), origin)
 
 func _show_tool_ground_cues() -> void:
+	var clock: float = player.effects.clock
+	var waiting := 0
 	for event in _pending_tool_ground_cues:
 		var cue: Dictionary = event.cue
 		var sample_time: float = event.sample_time
@@ -3378,14 +3380,31 @@ func _show_tool_ground_cues() -> void:
 			var strength := FINISHER_SHAKE_HEIGHT_FRACTION if cue.get("medium", false) else TOOL_SHAKE_HEIGHT_FRACTION
 			_start_camera_shake(strength, sample_time)
 			continue
-		var pose := Transform3D.IDENTITY if event.landing else _grounded_cue_pose_at(event.pose_time)
+		var pose := Transform3D.IDENTITY
+		if not event.landing:
+			if sample_time > clock + ContactSparks.CONTACT_TIME_EPSILON:
+				# The visual delay can land in a later physics interval.
+				# Keep the notify pose in case the strike is interrupted.
+				if not event.has("notify_pose"):
+					event.notify_pose = _grounded_cue_pose_at(event.pose_time)
+				_pending_tool_ground_cues[waiting] = event
+				waiting += 1
+				continue
+			var same_grounded_strike: bool = player.combo.serial == event.serial \
+				and player.combo.phase == &"attack" and player.is_on_floor()
+			if same_grounded_strike:
+				pose = _grounded_cue_pose_at(sample_time)
+			elif event.has("notify_pose"):
+				pose = event.notify_pose
+			else:
+				pose = _grounded_cue_pose_at(event.pose_time)
 		var origin: Vector3 = _tool_touchdown.origin if event.landing else pose.origin
 		var forward: Vector3 = _tool_touchdown.forward if event.landing else pose.basis.z
 		var support: Dictionary = _tool_touchdown.surface_contact if event.landing else _floor_landing_contact_at(origin)
 		var contact := _tool_ground_contact(cue.offset, forward, origin, support)
 		if contact.is_empty():
 			continue
-		var elapsed_ticks: float = (player.effects.clock - sample_time) / get_physics_process_delta_time()
+		var elapsed_ticks: float = (clock - sample_time) / get_physics_process_delta_time()
 		var tick := Engine.get_physics_frames() - elapsed_ticks
 		var receiver: StaticBody3D = contact.get("receiver")
 		match cue.effect:
@@ -3410,7 +3429,7 @@ func _show_tool_ground_cues() -> void:
 				if _movement_dust != null:
 					_movement_dust.emit_combat_puff(contact.position, contact.surface, tick,
 						_combat_puff_cover(contact.position))
-	_pending_tool_ground_cues.clear()
+	_pending_tool_ground_cues.resize(waiting)
 
 func _present_ground_surface_audio() -> void:
 	# Use the same presentation tick as the dust and fragments.

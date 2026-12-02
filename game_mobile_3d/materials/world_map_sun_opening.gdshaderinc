@@ -4,6 +4,7 @@ global uniform float gaf_sun_opening_gain;
 global uniform vec4 gaf_diffuse_opening;
 global uniform vec4 gaf_shadow_diffuse_sun;
 global uniform vec3 gaf_shadow_diffuse_tint;
+global uniform vec2 gaf_turf_cast_shade_fill;
 global uniform vec2 gaf_ground_shadow_fill_reduction;
 global uniform vec2 gaf_canopy_ground_fill;
 global uniform vec4 gaf_grass_terrace_shadow_state;
@@ -72,6 +73,14 @@ vec3 gaf_shadow_diffuse(bool directional, vec3 view_light, mat4 inverse_view,
 	return gaf_shadow_diffuse_tint * (gaf_shadow_diffuse_sun.w * contact * shade);
 }
 
+
+float gaf_turf_open_cast_shade(float shadow, float sky, float near_wall) {
+	// Preserve existing fill near stone and under dense cover. Projected shadows leave geometry open.
+	float blocked_sun = 1.0 - smoothstep(.06, .47, shadow);
+	float sky_access = smoothstep(.63, .89, sky);
+	float away_from_wall = 1.0 - smoothstep(.02, .48, near_wall);
+	return blocked_sun * sky_access * away_from_wall;
+}
 
 float gaf_terrace_shadow_fill(vec2 world_xz) {
 	if (gaf_grass_terrace_shadow_state.z <= 0.0) return 1.0;

@@ -97,6 +97,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var projected_shadow_fill := 0.
 ## Reduction of supplemental fill in deep shadows, on grass and on stone tops respectively.
 @export var ground_shadow_fill_reduction := Vector2.ZERO
+## Extra reduction of directional fill on the ground and blades in open geometric shade.
+@export var turf_cast_shade_fill := Vector2.ZERO
 @export_range(0., .82) var path_projector_lift := 0.0
 ## Correct excess sky fill on cast-shadowed warm path tops.
 @export_range(0., 1.) var path_shade_sky := 0.0

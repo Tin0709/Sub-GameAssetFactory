@@ -158,6 +158,7 @@ func run() -> void:
 	await check_stone_wall_ground_cues(lab)
 	await check_joined_stone_caps(lab)
 	await check_gauntlet_joined_cap(lab)
+	await check_ground_cue_heading(lab)
 	print("MECHANIC_LAB_MOVEMENT_FX walk=", walking_peak, " wind=", running_wind, " landing=", landed_particles,
 		" contacts=", contacts.size(), " failures=", failures)
 	lab.free()
