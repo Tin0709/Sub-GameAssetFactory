@@ -1,6 +1,7 @@
 extends Node3D
 ## Reconstructs authored meshes on the schematic grid, without scattering or grading.
 const CHUNK_SIZE := 10
+const SPARSE_PLANT_BATCH_MAX := 4
 const LANTERN_TERRAIN_LAYER := 1 << 17
 const ASSET_DIRECTORY := "res://assets/environment/world_map_v1/"
 const LOOK_PRESET = preload("res://assets/graphics/meadow_daylight_v5/preset.tres")
@@ -32,7 +33,7 @@ var _leaf_variants: Dictionary = {}
 var _cutaway_chunks: Array[Dictionary] = []
 
 
-func build(runtime: Dictionary) -> void:
+func build(runtime: Dictionary, batch_sparse_vegetation: bool = false) -> void:
 	_clear_geometry()
 	_palette = runtime.get("palette", [])
 	var translation: Array = runtime.get("offset", [])
@@ -91,8 +92,11 @@ func build(runtime: Dictionary) -> void:
 	if not build_errors.is_empty():
 		return
 	_index_leaf_clusters()
+	var sparse_tiles: Dictionary = {}
 	for chunk: Vector2i in chunks:
-		_build_chunk(chunk, chunks[chunk])
+		_build_chunk(chunk, chunks[chunk], batch_sparse_vegetation, sparse_tiles)
+	for group: Dictionary in sparse_tiles.values():
+		_build_multimeshes(group.chunk, group.origin, group.kind, group.placements, group.mask, group.roots, vegetation_batches)
 	set_meta("terrain_triangles", terrain_triangles)
 	set_meta("terrain_face_area", terrain_face_area)
 	set_meta("placement_counts", placement_counts.duplicate())
@@ -384,7 +388,7 @@ func _clip_triangle(triangle: Array, height: float, keep_below: bool) -> Array:
 	return result
 
 
-func _build_chunk(chunk: Vector2i, chunk_cells: Array) -> void:
+func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: bool, sparse_tiles: Dictionary) -> void:
 	var origin := Vector3(chunk.x * CHUNK_SIZE, 0, chunk.y * CHUNK_SIZE)
 	var builders: Dictionary = {}
 	var plants: Dictionary = {}
@@ -405,7 +409,27 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array) -> void:
 				plants[group].roots.append(_leaf_cluster_roots[cell])
 	_finish_terrain(chunk, origin, builders)
 	for group: Dictionary in plants.values():
-		_build_multimeshes(chunk, origin, group.kind, group.placements, group.mask, group.roots, vegetation_batches)
+		if batch_sparse_vegetation and group.placements.size() <= SPARSE_PLANT_BATCH_MAX:
+			_queue_sparse_vegetation(sparse_tiles, chunk, origin, group)
+		else:
+			_build_multimeshes(chunk, origin, group.kind, group.placements, group.mask, group.roots, vegetation_batches)
+
+
+func _queue_sparse_vegetation(tiles: Dictionary, chunk: Vector2i, origin: Vector3, group: Dictionary) -> void:
+	# Share a batch across a 2x2 chunk tile. Match the contact mask so every
+	# instance keeps the same exposed leaf faces and corresponding source meshes.
+	var tile := Vector2i(floori(chunk.x * .5), floori(chunk.y * .5))
+	var key := [tile, group.kind, group.mask]
+	if not tiles.has(key):
+		group.chunk = chunk
+		group.origin = origin
+		tiles[key] = group
+		return
+	var merged: Dictionary = tiles[key]
+	var shift: Vector3 = origin - merged.origin
+	for placement: Vector3 in group.placements:
+		merged.placements.append(placement + shift)
+	merged.roots.append_array(group.roots)
 
 
 func _emit_cell(builders: Dictionary, kind: String, cell: Vector3i, entry: Dictionary, placement: Vector3) -> void:
