@@ -241,3 +241,9 @@ Cột đèn cạnh bậc dùng **Biome Path Lamp Xz** tại X = −29,5, Z = 17,
 WorldMap private Forward Mobile đặt cụm đá ForestA1 ở X = −19, Z = 24. Trong **L → Cài đặt**, **Cụm đá ven đường rừng** so riêng đá, va chạm và những cụm cỏ dưới đá. **B** chuyển toàn bộ đồ họa về bản gốc. Nếu nhân vật đang đứng trong vị trí đặt đá, bật lại sẽ đợi nhân vật bước ra. Shader đá lấy ánh sáng từ cảnh và dùng chung sương terrain. Mesh và atlas được đọc từ MD2 Research theo hash.
 
 Vị trí, hướng và hash của layout nằm ở các thuộc tính **Playable Boulder** trên node WorldMap. Khi dời đá, kiểm tra nền dưới cả footprint, tuyến chạy, cỏ và hướng đáp. Bộ nạp hiện nằm trong adapter Forest private. Các map portable dùng chuẩn Lighting và Fog chung. Bản phân phối và Compatibility bỏ qua cụm đá.
+
+## Bóng tiếp xúc trên bậc đá ngoài mép map
+
+Map có **Exterior Ground Reach** dương có thể dùng **Exterior Tread Contact By Hour** trong biome preset. Trục ngang của curve chạy từ 0 ở 00:00 đến 1 ở 24:00. Giá trị dương giảm ánh trời trên mặt đá thấp sát bậc cao hơn. Engine tạo dữ liệu từ cao độ của sườn đá khi dựng map, nên preset dùng được với cả lưới Forest 1 m và lưới map import 3 m.
+
+WorldMap F5 dùng mức đỉnh 0,42 vào buổi sáng, chiều và tối, với một đoạn bằng 0 từ 11:00 đến 13:00. Map import có thể dùng mức vừa phải tương tự và kiểm lại ở góc rộng lúc 19:30. Preset thiếu curve dùng vật liệu hiện có.
