@@ -1471,6 +1471,7 @@ func check_zombie_attack_overflow(bus: int, capture: AudioEffectCapture) -> void
 		peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
 	check(peak > 0.005 and peak < 0.9, "The contact pool produces PCM with headroom")
 	await check_zombie_attack_onsets(audio, group, voices)
+	await check_zombie_tail_priority(audio)
 	await check_zombie_cue_catchup(lab, audio, group)
 	audio.reset()
 	var windup_choice: int = audio._next_choice.get(&"zombie_windup", 0)
@@ -1681,6 +1682,36 @@ func check_zombie_attack_onsets(audio: COMBAT_AUDIO, group: Node,
 		var onset_mixed := await wait_for_zombie_onset(voices)
 		check(onset_mixed and audio._play(cue, far, gain, future + catch_up_ticks) != null,
 			"Later %s cues can use voices once the onset has mixed" % cue)
+
+func check_zombie_tail_priority(audio: COMBAT_AUDIO) -> void:
+	var ear := audio.zombie_listener.global_position
+	var near := ear + Vector3.RIGHT * 0.75
+	var middle := ear + Vector3.RIGHT * 2.50
+	var far := ear + Vector3.RIGHT * 5.00
+	var incoming := ear + Vector3.BACK * 1.50
+	var cases := {
+		&"zombie_hit": COMBAT_AUDIO.ATTACK_POOL,
+		&"death": COMBAT_AUDIO.REACTION_POOL,
+	}
+	for cue: StringName in cases:
+		audio.reset()
+		var first: int = cases[cue] * COMBAT_AUDIO.VOICES_PER_POOL
+		var pool := audio._voices.slice(first, first + COMBAT_AUDIO.VOICES_PER_POOL)
+		for point: Vector3 in [near, middle, far]:
+			audio._play(cue, point, -14.0)
+		var deadline := Time.get_ticks_msec() + 500
+		var tails_ready := false
+		while Time.get_ticks_msec() < deadline:
+			tails_ready = pool.all(func(voice: AudioStreamPlayer3D):
+				return voice.playing and voice.get_playback_position() / voice.pitch_scale >= COMBAT_AUDIO.ZOMBIE_ONSET_SECONDS)
+			if tails_ready:
+				break
+			await process_frame
+		check(tails_ready, "All three %s voices reach their tails before replacement" % cue)
+		var replacement := audio._play(cue, incoming, -14.0)
+		check(replacement == pool[2] and pool[0].global_position == near and pool[1].global_position == middle,
+			"A new %s uses the farthest eligible tail and keeps the nearby voices" % cue)
+	audio.reset()
 
 func wait_for_zombie_onset(voices: Array[AudioStreamPlayer3D]) -> bool:
 	var deadline := Time.get_ticks_msec() + 500

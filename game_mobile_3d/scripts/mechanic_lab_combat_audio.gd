@@ -1255,11 +1255,11 @@ func _replace_priority_slot(first: int, start: int, priority_group: StringName, 
 	var priority := group == priority_group or group == secondary_priority
 	var compare_onsets := is_instance_valid(zombie_listener)
 	var listener := zombie_listener.global_position if compare_onsets else Vector3.ZERO
-	var farthest := point.distance_squared_to(listener)
-	var farther_onset := -1
+	var incoming_distance := point.distance_squared_to(listener)
+	var farthest_replaceable := -INF
+	var replaceable_slot := -1
 	var farthest_lower_priority := -INF
 	var lower_priority_slot := -1
-	var older_slot := -1
 	for offset in VOICES_PER_POOL:
 		var slot := (start + offset) % VOICES_PER_POOL
 		var voice_index := first + slot
@@ -1279,13 +1279,17 @@ func _replace_priority_slot(first: int, start: int, priority_group: StringName, 
 		var age := frame - _started_frames[voice_index]
 		if priority != playing_priority or age <= 0:
 			continue
-		if compare_onsets and _zombie_onset_pending(voice, age):
+		if compare_onsets:
 			var distance := voice.global_position.distance_squared_to(listener)
-			if distance > farthest:
-				farthest = distance
-				farther_onset = slot
-		elif older_slot == -1:
-			older_slot = slot
+			if distance <= farthest_replaceable:
+				continue
+			if distance <= incoming_distance and _zombie_onset_pending(voice, age):
+				continue
+			farthest_replaceable = distance
+		elif replaceable_slot >= 0:
+			continue
+		# Among eligible peers, replace the quietest spatial layer first.
+		replaceable_slot = slot
 	if lower_priority_slot >= 0:
 		return lower_priority_slot
-	return older_slot if older_slot >= 0 else farther_onset
+	return replaceable_slot
