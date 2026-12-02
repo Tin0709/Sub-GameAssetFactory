@@ -2582,6 +2582,12 @@ func _queue_melee_pipeline_samples() -> void:
 	_pending_melee_pipeline_samples.append(Bow.make_charge_pipeline_sample)
 	_pending_melee_pipeline_samples.append(CrossPollinator.ImpactSparks.make_pipeline_sample)
 	_pending_melee_pipeline_samples.append(CrossPollinator.make_trail_pipeline_sample)
+	if _movement_dust != null:
+		var landing_batch := _movement_dust.get_node_or_null("LandingDustBatch") as MultiMeshInstance3D
+		if landing_batch != null:
+			_pending_melee_pipeline_samples.append(_make_contact_batch_pipeline_sample.bind(
+				landing_batch, &"LandingDustPipelineSample", Color(0.0, 0.0, 1.0, 0.0)))
+		_pending_melee_pipeline_samples.append(_movement_dust.make_ground_sprite_pipeline_sample.bind(true))
 
 func _prepare_pipeline_sample(make_sample: Callable) -> void:
 	var sample := make_sample.call() as Node3D
@@ -2654,7 +2660,8 @@ func _make_ground_slam_pipeline_sample() -> MeshInstance3D:
 	sample.material_override = material
 	return sample
 
-func _make_contact_batch_pipeline_sample(source: MultiMeshInstance3D, sample_name: StringName) -> MultiMeshInstance3D:
+func _make_contact_batch_pipeline_sample(source: MultiMeshInstance3D, sample_name: StringName,
+		instance_data := Color(0.0, 0.0, 0.0, 0.0)) -> MultiMeshInstance3D:
 	var original := source.multimesh
 	if original.visible_instance_count != 0:
 		return null
@@ -2670,8 +2677,7 @@ func _make_contact_batch_pipeline_sample(source: MultiMeshInstance3D, sample_nam
 		# Spark shaders read alpha from the per-instance color.
 		batch.set_instance_color(0, Color(1.0, 1.0, 1.0, 0.0))
 	if batch.use_custom_data:
-		# Damage numbers read glyph opacity from the custom data.
-		batch.set_instance_custom_data(0, Color(0.0, 0.0, 0.0, 0.0))
+		batch.set_instance_custom_data(0, instance_data)
 	var sample := MultiMeshInstance3D.new()
 	sample.name = sample_name
 	sample.multimesh = batch

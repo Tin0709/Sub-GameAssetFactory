@@ -166,10 +166,15 @@ func _make_smoke_sprite() -> Sprite3D:
 	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return sprite
 
-func make_ground_sprite_pipeline_sample() -> Sprite3D:
+func make_ground_sprite_pipeline_sample(covered := false) -> Sprite3D:
 	var sample := _make_smoke_sprite()
-	sample.name = "GroundSpritePipelineSample"
+	sample.name = "CoveredGroundSmokePipelineSample" if covered else "GroundSpritePipelineSample"
 	sample.modulate.a = 0.0
+	if covered:
+		var material := ShaderMaterial.new()
+		material.shader = COMBAT_PARTICLE_COVER_SHADER
+		material.set_shader_parameter(&"particle_texture", sample.texture)
+		sample.material_override = material
 	return sample
 
 func use_source_landing(batch_render := false) -> void:
