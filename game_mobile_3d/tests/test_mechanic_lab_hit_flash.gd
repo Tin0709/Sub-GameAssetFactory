@@ -1906,7 +1906,7 @@ func check_crowd_splash_visibility() -> void:
 					if spark.age < spark.lifetime:
 						var opacity: float = spark.peak_opacity if headless else sparks._streaks.get_instance_color(streak_points.size()).a
 						streak_opacities.append(opacity)
-						streak_points.append(spark.origin - spark.velocity.normalized() * 0.21)
+						streak_points.append(spark.contact_point)
 						if spark.peak_opacity < 1.0:
 							splash_lifetimes.append(spark.lifetime)
 		process_frame.connect(capture)
