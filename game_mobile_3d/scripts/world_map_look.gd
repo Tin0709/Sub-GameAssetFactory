@@ -56,6 +56,7 @@ var _stone_twilight_color := 0.0
 var _stone_detail_softness := 0.0
 var _source_path_edge_filter := 0.0
 var _source_grass_atlas_blend := 0.0
+var _source_ground_atlas_blend := Vector2.ZERO
 var _terrain_outline := Vector2(0.0, 1.0)
 var plant_meshes: Array[Array]=[]
 var materials: Dictionary={}
@@ -707,11 +708,22 @@ func set_source_grass_atlas_blend(strength: float) -> void:
 	_publish_source_grass_atlas_blend()
 
 func _publish_source_grass_atlas_blend() -> void:
-	var strength := _source_grass_atlas_blend if stage == 2 else 0.
+	_publish_source_atlas(&"source_grass_atlas_blend", _source_grass_atlas_blend if stage == 2 else 0.)
+
+func set_source_ground_atlas_blend(amount: Vector2) -> void:
+	if amount == _source_ground_atlas_blend:
+		return
+	_source_ground_atlas_blend = amount
+	_publish_source_ground_atlas_blend()
+
+func _publish_source_ground_atlas_blend() -> void:
+	_publish_source_atlas(&"source_ground_atlas_blend", _source_ground_atlas_blend if stage == 2 else Vector2.ZERO)
+
+func _publish_source_atlas(parameter: StringName, amount: Variant) -> void:
 	for material: ShaderMaterial in _review_shaders:
 		if _review_shaders[material] == PRESET.ground_shader:
-			material.set_shader_parameter(&"source_grass_atlas_blend", strength)
-	level.geometry.update_terrain_color(&"source_grass_atlas_blend", strength)
+			material.set_shader_parameter(parameter, amount)
+	level.geometry.update_terrain_color(parameter, amount)
 
 func set_source_path_edge_filter(strength: float) -> void:
 	if strength == _source_path_edge_filter:
@@ -1345,6 +1357,8 @@ func set_stage(value: int) -> void:
 		_publish_source_path_edge_filter()
 	if _source_grass_atlas_blend > 0.:
 		_publish_source_grass_atlas_blend()
+	if _source_ground_atlas_blend != Vector2.ZERO:
+		_publish_source_ground_atlas_blend()
 	refresh_oak_root_beds()
 	level.refresh_terrain_cutaway(level.player.global_position)
 	publish_clouds(cloud_clock)

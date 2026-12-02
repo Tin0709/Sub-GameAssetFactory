@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=54 format=3]
+[gd_resource type="Resource" load_steps=55 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -221,6 +221,10 @@ point_count = 6
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.55), 0.0, 0.0, 0, 0, Vector2(0.34375, 0.55), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.5625, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.55), 0.0, 0.0, 0, 0, Vector2(0.729166667, 0.55), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 10
 
+[sub_resource type="Curve" id="ForestGroundAtlasBlend"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 1), 0.0, 0.0, 0, 0, Vector2(0.34375, 1), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.5625, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(0.729166667, 1), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 10
+
 [resource]
 script = ExtResource("profile")
 display_name = "Forest · Private reference"
@@ -231,6 +235,9 @@ day_grass_shadow_compactness = 2.0
 source_path_edge_filter = 1.0
 source_grass_atlas_tiles = Vector4i(48, 800, 32, 800)
 source_grass_atlas_blend_by_hour = SubResource("ForestGrassAtlasBlend")
+source_ground_atlas_tiles = Vector4i(640, 800, 464, 800)
+source_path_atlas_mix = 0.55
+source_ground_atlas_blend_by_hour = SubResource("ForestGroundAtlasBlend")
 stone_texture_stability_by_hour = SubResource("StoneTextureStability")
 day_grass_shadow_footprint_reduction = 0.65
 grass_shadow_tip_taper_by_hour = SubResource("GrassShadowTipTaper")

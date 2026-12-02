@@ -13,6 +13,12 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var source_grass_atlas_tiles := Vector4i(-1, -1, -1, -1)
 ## Blend from the primary tiles over normalized time of day.
 @export var source_grass_atlas_blend_by_hour: Curve
+## Optional ground tiles in the verified local atlas. XY is the path, ZW is the stone.
+@export var source_ground_atlas_tiles := Vector4i(-1, -1, -1, -1)
+## Native path contribution in the replacement tile, prepared in linear color.
+@export_range(0., 1., .01) var source_path_atlas_mix := 0.
+## Mix with the prepared path and stone tiles over normalized time of day.
+@export var source_ground_atlas_blend_by_hour: Curve
 ## The existing reference route requires matching private Forest data.
 @export var use_forest_reference := false
 @export_group("Private reference data")
@@ -465,9 +471,15 @@ func shadow_edge_blur_hour_scale(hour: float, strength: float = 1.) -> float:
 
 
 func sample_source_grass_atlas_blend(hour: float) -> float:
+	return _sample_source_atlas_blend(source_grass_atlas_blend_by_hour, hour)
+
+func sample_source_ground_atlas_blend(hour: float) -> float:
+	return _sample_source_atlas_blend(source_ground_atlas_blend_by_hour, hour)
+
+func _sample_source_atlas_blend(track: Curve, hour: float) -> float:
 	if not is_finite(hour):
 		return 0.
-	var amount := DayNight.sample_curve(source_grass_atlas_blend_by_hour, fposmod(hour, 24.) / 24., 0.)
+	var amount := DayNight.sample_curve(track, fposmod(hour, 24.) / 24., 0.)
 	return clampf(amount, 0., 1.) if is_finite(amount) else 0.
 
 func ambient_hour_scale(hour: float, strength: float = 1.) -> float:

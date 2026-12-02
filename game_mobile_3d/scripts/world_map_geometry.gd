@@ -650,7 +650,7 @@ func _make_cutaway_material(native: Material) -> ShaderMaterial:
 	elif native is ShaderMaterial:
 		for parameter: String in ["use_source_terrain", "source_terrain_tiles", "night_path_chroma", "source_path_chroma", "stone_twilight_color", "stone_detail_mip", "source_path_edge_filter",
 				"terrain_outline_strength", "terrain_outline_width", "source_grass_side", "use_clamped_grass_side",
-				"source_alternate_grass_side", "source_grass_atlas_blend"]:
+				"source_alternate_grass_side", "source_grass_atlas_blend", "source_ground_atlas_blend"]:
 			var value: Variant = native.get_shader_parameter(parameter)
 			if value != null: material.set_shader_parameter(parameter, value)
 		for parameter:String in preload("res://scripts/world_map_terrain_material.gd").PARAMETERS+["terrain_key_radiance","terrain_ambient_scale","terrain_ambient_tint","terrain_colored_visibility","turf_ambient_color","night_stone_blue_softness","dawn_stone_sky_color","stone_day_sky","stone_wall_sky"]:
@@ -668,10 +668,10 @@ func _make_cutaway_material(native: Material) -> ShaderMaterial:
 				material.set_shader_parameter(parameter, value)
 	return material
 
-func update_terrain_color(parameter: StringName, strength: float) -> void:
+func update_terrain_color(parameter: StringName, value: Variant) -> void:
 	for item: Dictionary in _cutaway_chunks:
 		for material: ShaderMaterial in item.materials:
-			material.set_shader_parameter(parameter, strength)
+			material.set_shader_parameter(parameter, value)
 
 func update_cloud_style(texture: Texture2D, shape: Vector4) -> void:
 	# Cached inactive cutaways can be reactivated later without rebuilding.

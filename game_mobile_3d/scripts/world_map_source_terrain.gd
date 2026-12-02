@@ -3,15 +3,18 @@ extends RefCounted
 const MANIFEST := "godot_lab/world_map_unified_showcase_v001/terrain_source_atlas_v001/sources.private.json"
 const TILE_KEYS := ["grass_top", "grass_side", "dirt", "path", "stone"]
 const TILE_SIZE := 16
-const NO_ALTERNATE_GRASS := Vector4i(-1, -1, -1, -1)
+const NO_ALTERNATE_TILES := Vector4i(-1, -1, -1, -1)
+const LUMA := Vector3(.2126, .7152, .0722)
 
-static func load_tiles(alternate_grass := NO_ALTERNATE_GRASS) -> Texture2DArray:
-	return _load_surface_arrays(false, alternate_grass).get("grass")
+static func load_tiles(alternate_grass := NO_ALTERNATE_TILES, alternate_ground := NO_ALTERNATE_TILES,
+		path_mix := 0.) -> Texture2DArray:
+	return _load_surface_arrays(false, alternate_grass, alternate_ground, path_mix).get("grass")
 
 static func load_lab_tiles() -> Dictionary[String, Texture2DArray]:
 	return _load_surface_arrays(true)
 
-static func _load_surface_arrays(include_lab_surfaces: bool, alternate_grass := NO_ALTERNATE_GRASS) -> Dictionary[String, Texture2DArray]:
+static func _load_surface_arrays(include_lab_surfaces: bool, alternate_grass := NO_ALTERNATE_TILES,
+		alternate_ground := NO_ALTERNATE_TILES, path_mix := 0.) -> Dictionary[String, Texture2DArray]:
 	var surfaces: Dictionary[String, Texture2DArray] = {}
 	if not OS.has_feature("editor"):
 		return surfaces
@@ -51,16 +54,11 @@ static func _load_surface_arrays(include_lab_surfaces: bool, alternate_grass := 
 		if not Rect2i(Vector2i.ZERO, atlas.get_size()).encloses(tile):
 			return surfaces
 		var image := atlas.get_region(tile)
-		var sum := Vector3.ZERO
-		for y in TILE_SIZE:
-			for x in TILE_SIZE:
-				var color := image.get_pixel(x, y).srgb_to_linear()
-				sum += Vector3(color.r, color.g, color.b)
-		surface_reflectance.append(sum / float(TILE_SIZE * TILE_SIZE))
+		surface_reflectance.append(_tile_reflectance(image))
 		image.generate_mipmaps()
 		images.append(image)
 	var alternate_side: ImageTexture
-	if not include_lab_surfaces and alternate_grass != NO_ALTERNATE_GRASS:
+	if not include_lab_surfaces and alternate_grass != NO_ALTERNATE_TILES:
 		var bounds := Rect2i(Vector2i.ZERO, atlas.get_size())
 		var extent := Vector2i(TILE_SIZE, TILE_SIZE)
 		var top_rect := Rect2i(Vector2i(alternate_grass.x, alternate_grass.y), extent)
@@ -71,6 +69,27 @@ static func _load_surface_arrays(include_lab_surfaces: bool, alternate_grass := 
 				var top := atlas.get_region(top_rect)
 				top.generate_mipmaps()
 				images.append(top)
+	var alternate_path: Image
+	var alternate_stone: Image
+	if not include_lab_surfaces and alternate_ground != NO_ALTERNATE_TILES:
+		var bounds := Rect2i(Vector2i.ZERO, atlas.get_size())
+		var extent := Vector2i(TILE_SIZE, TILE_SIZE)
+		var path_rect := Rect2i(Vector2i(alternate_ground.x, alternate_ground.y), extent)
+		var stone_rect := Rect2i(Vector2i(alternate_ground.z, alternate_ground.w), extent)
+		if is_finite(path_mix) and path_mix > 0. and bounds.encloses(path_rect):
+			alternate_path = _mix_tile(images[3], atlas.get_region(path_rect), clampf(path_mix, 0., 1.))
+		if bounds.encloses(stone_rect):
+			var stone := atlas.get_region(stone_rect)
+			var luma := _tile_reflectance(stone).dot(LUMA)
+			if luma > .00001:
+				alternate_stone = _mix_tile(images[4], stone, 1., surface_reflectance[4].dot(LUMA) / luma)
+	# Optional slots in the shader are grass top 5, path 6, stone 7.
+	if alternate_path != null or alternate_stone != null:
+		if images.size() == TILE_KEYS.size():
+			images.append(images[0])
+		images.append(alternate_path if alternate_path != null else images[3])
+		if alternate_stone != null:
+			images.append(alternate_stone)
 	var grass := _create_texture(images, surface_reflectance)
 	if grass == null:
 		return surfaces
@@ -79,6 +98,10 @@ static func _load_surface_arrays(include_lab_surfaces: bool, alternate_grass := 
 		grass.set_meta(&"grass_side_clamped", _make_clamped_grass_side(images[1]))
 		if alternate_side != null:
 			grass.set_meta(&"alternate_grass_side", alternate_side)
+	if alternate_path != null:
+		grass.set_meta(&"alternate_path", true)
+	if alternate_stone != null:
+		grass.set_meta(&"alternate_stone", true)
 	if include_lab_surfaces:
 		# All three flat stages share the same verified atlas read and decode.
 		for surface in ["dirt", "stone"]:
@@ -91,6 +114,26 @@ static func _load_surface_arrays(include_lab_surfaces: bool, alternate_grass := 
 			if texture != null:
 				surfaces[surface] = texture
 	return surfaces
+
+static func _tile_reflectance(image: Image) -> Vector3:
+	var sum := Vector3.ZERO
+	for y in TILE_SIZE:
+		for x in TILE_SIZE:
+			var color := image.get_pixel(x, y).srgb_to_linear()
+			sum += Vector3(color.r, color.g, color.b)
+	return sum / float(TILE_SIZE * TILE_SIZE)
+
+static func _mix_tile(source: Image, donor: Image, amount: float, donor_gain := 1.) -> Image:
+	var result := source.duplicate() as Image
+	result.clear_mipmaps()
+	for y in TILE_SIZE:
+		for x in TILE_SIZE:
+			var base := source.get_pixel(x, y).srgb_to_linear()
+			var target := donor.get_pixel(x, y).srgb_to_linear()
+			target = Color(target.r * donor_gain, target.g * donor_gain, target.b * donor_gain, target.a)
+			result.set_pixel(x, y, base.lerp(target, amount).linear_to_srgb())
+	result.generate_mipmaps()
+	return result
 
 static func _make_clamped_grass_side(side: Image) -> ImageTexture:
 	# At each mip, the reflected row supplies the same edge color across the

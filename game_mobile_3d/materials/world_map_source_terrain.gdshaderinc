@@ -5,6 +5,7 @@ uniform bool use_clamped_grass_side = false;
 uniform sampler2D source_grass_side : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D source_alternate_grass_side : source_color, filter_linear_mipmap, repeat_enable;
 uniform float source_grass_atlas_blend = 0.0;
+uniform vec2 source_ground_atlas_blend = vec2(0.0);
 uniform float night_path_chroma = 0.0;
 uniform float source_path_chroma = 0.0;
 uniform float stone_twilight_color = 0.0;
@@ -31,6 +32,11 @@ vec3 grade_night_path(vec3 albedo, float top) {
 }
 
 vec3 source_terrain_sample(vec2 uv, float layer) {
+	float amount = layer == 0.0 ? source_grass_atlas_blend :
+		(layer == 3.0 ? source_ground_atlas_blend.x : (layer == 4.0 ? source_ground_atlas_blend.y : 0.0));
+	float alternate_layer = layer == 0.0 ? 5.0 : layer + 3.0;
+	float primary_layer = amount >= 1.0 ? alternate_layer : layer;
+	bool between = amount > 0.0 && amount < 1.0;
 	if (stone_detail_mip > 0.0 && layer == 4.0) {
 		// Filter stone albedo in its own tile. Keep distant mip selection and
 		// leave geometry coverage, grass edges, and lighting to their existing passes.
@@ -38,15 +44,20 @@ vec3 source_terrain_sample(vec2 uv, float layer) {
 		vec2 dy = dFdy(uv);
 		float texels_per_pixel = float(textureSize(source_terrain_tiles, 0).x) * max(length(dx), length(dy));
 		float scale = max(1.0, exp2(stone_detail_mip) / max(texels_per_pixel, 0.00001));
-		return textureGrad(source_terrain_tiles, vec3(uv, layer), dx * scale, dy * scale).rgb;
+		vec3 primary = textureGrad(source_terrain_tiles, vec3(uv, primary_layer), dx * scale, dy * scale).rgb;
+		if (between) {
+			vec3 alternate = textureGrad(source_terrain_tiles, vec3(uv, alternate_layer), dx * scale, dy * scale).rgb;
+			return mix(primary, alternate, amount);
+		}
+		return primary;
 	}
-	vec3 base = texture(source_terrain_tiles, vec3(uv, layer)).rgb;
-	if (layer == 0.0 && source_grass_atlas_blend > 0.0) {
-		// The optional sixth layer is bound only for a verified alternate pair.
-		vec3 alternate = texture(source_terrain_tiles, vec3(uv, 5.0)).rgb;
-		return mix(base, alternate, source_grass_atlas_blend);
+	// At the ends of the phase curve only one layer is sampled.
+	vec3 primary = texture(source_terrain_tiles, vec3(uv, primary_layer)).rgb;
+	if (between) {
+		vec3 alternate = texture(source_terrain_tiles, vec3(uv, alternate_layer)).rgb;
+		return mix(primary, alternate, amount);
 	}
-	return base;
+	return primary;
 }
 
 vec3 grade_source_path(vec3 albedo) {
