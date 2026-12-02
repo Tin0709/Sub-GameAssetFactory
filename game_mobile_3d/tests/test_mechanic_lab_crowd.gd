@@ -952,6 +952,15 @@ func check_mixed_wave(group: Node) -> void:
 	if button.disabled or picker.disabled or group.get_child_count() != 0:
 		failures.append("Reset cancels a queued mixed request before the first batch")
 	lab.player_health = FIXTURE_HP
+	var entering_bones := [0]
+	var incorrect_entries := [0]
+	var verify_bone_entry := func(node: Node) -> void:
+		if node is PhysicalBone3D and group.is_ancestor_of(node):
+			var rid: RID = node.get_rid()
+			entering_bones[0] += 1
+			if PhysicsServer3D.body_get_collision_layer(rid) != 2 or PhysicsServer3D.body_get_collision_mask(rid) != 0:
+				incorrect_entries[0] += 1
+	node_added.connect(verify_bone_entry)
 	button.pressed.emit()
 	if not picker.disabled or not status.text.contains("Baby Zombie"):
 		failures.append("The second cold request reports that baby assets are being prepared")
@@ -966,16 +975,21 @@ func check_mixed_wave(group: Node) -> void:
 		previous = spawned
 		if not button.disabled:
 			break
+	node_added.disconnect(verify_bone_entry)
 	var babies := 0
+	var expected_bones := 0
 	for i in group.get_child_count():
 		var zombie := group.get_child(i) as ZOMBIE
 		babies += int(zombie.is_baby)
+		expected_bones += zombie.ragdoll.bodies.size()
 		if zombie.is_baby != ((i + 1) % 5 == 0) or (zombie.is_baby and zombie.max_health != ZOMBIE.BASE_HEALTH) \
 				or zombie.actions_stuff_animation != use_actions:
 			failures.append("Mixed wave age, health or animation differs at spawn %d" % (i + 1))
 			break
 	if previous != COUNT or babies != MIXED_BABIES or largest_batch > 5 or picker.disabled or button.disabled:
 		failures.append("The paced wave must finish with 80 adults and 20 babies")
+	if expected_bones == 0 or entering_bones[0] != expected_bones or incorrect_entries[0] > 0:
+		failures.append("Packed zombie bones must enter on layer 2 with no collision mask (%d mismatches)" % incorrect_entries[0])
 	print("CROWD_MIXED_WAVE_POPULATION adults=", previous - babies, " babies=", babies,
 		" largest_batch=", largest_batch, " actions_stuff=", use_actions, " status=", status.text)
 	for zombie in group.get_children():

@@ -501,16 +501,20 @@ func _ready() -> void:
 	add_child(ragdoll)
 	var skeleton := find_child("Skeleton3D", true, false) as Skeleton3D
 	var source := _ragdoll_layout
+	var prepared: PackedScene
 	if source.is_empty():
 		ragdoll.setup(skeleton, RAGDOLL_PARTS, RAGDOLL_BONES)
 	else:
-		var prepared := source.get("simulator_template") as PackedScene if is_instance_valid(_corpse_floor) else null
+		if is_instance_valid(_corpse_floor):
+			prepared = source.get("simulator_template") as PackedScene
 		ragdoll.setup(skeleton, source.parts, source.bones, source.offsets, source.joints, prepared)
 		if source.has("wall_handoff_idle_pose"):
 			ragdoll.wall_handoff_idle_pose = source.wall_handoff_idle_pose
 	for body: PhysicalBone3D in ragdoll.bodies.values():
+		# Preserve layer registration order. Only the packed rig's mask is already zero.
 		body.collision_layer = 0
-		body.collision_mask = 0
+		if prepared == null:
+			body.collision_mask = 0
 	if is_instance_valid(_corpse_floor):
 		ragdoll.prepare_source_joints()
 		ragdoll.prepare_pose_correction()

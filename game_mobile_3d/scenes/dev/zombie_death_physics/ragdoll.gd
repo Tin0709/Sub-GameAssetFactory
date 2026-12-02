@@ -113,12 +113,14 @@ func setup(target: Skeleton3D, part_layout: Array = PARTS, bone_names: Dictionar
 		_register_body(part, body)
 
 func pack_dormant_simulator(target: Skeleton3D, part_layout: Array, bone_names: Dictionary,
-		body_offsets: Dictionary) -> PackedScene:
+		body_offsets: Dictionary, collision_mask := 1) -> PackedScene:
 	var template := PhysicalBoneSimulator3D.new()
 	template.name = "DeathPhysicsSimulator"
 	template.active = false
 	for part: Array in part_layout:
 		var body := _make_physical_body(target, part, bone_names, body_offsets)
+		if body.collision_mask != collision_mask:
+			body.collision_mask = collision_mask
 		template.add_child(body)
 		body.owner = template
 		body.get_child(0).owner = template

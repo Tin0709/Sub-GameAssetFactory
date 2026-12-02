@@ -1075,7 +1075,7 @@ func _finish_baby_build() -> void:
 
 func _pack_simulator_template(skeleton: Skeleton3D, layout: Dictionary) -> void:
 	var builder := Ragdoll.new()
-	layout.simulator_template = builder.pack_dormant_simulator(skeleton, layout.parts, layout.bones, layout.offsets)
+	layout.simulator_template = builder.pack_dormant_simulator(skeleton, layout.parts, layout.bones, layout.offsets, 0)
 	builder.free()
 
 func _clear_baby_build() -> void:
