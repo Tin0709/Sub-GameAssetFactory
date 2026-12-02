@@ -1994,18 +1994,28 @@ func _stabilize_baby_wall_leg_cones() -> void:
 	var core := PhysicsServer3D.body_get_direct_state(torso.get_rid())
 	if core == null:
 		return
-	# Apply the floor-supported cone bias to legs a fixed wall has pinned.
+	# A shoulder or the torso can brace the rig against a wall before either leg reports contact.
+	var braced := false
 	for joint in _source_anchor_projections:
 		if joint.name not in ["Leg.L", "Leg.R"]:
 			continue
 		var state := PhysicsServer3D.body_get_direct_state(joint.rid)
-		if state == null or state.get_contact_count() == 0:
+		if state == null:
 			continue
 		var parent_frame := core.transform * joint.parent_frame
 		var child_frame := state.transform * joint.child_frame
 		var alignment := parent_frame.basis.x.dot(child_frame.basis.x)
-		if alignment > 0.0 and alignment < CONE_SUPPORT_OVERSHOOT_COS and _has_fixed_wall_contact(state):
-			_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
+		if alignment <= 0.0 or alignment >= CONE_SUPPORT_OVERSHOOT_COS:
+			continue
+		if not braced:
+			for part in _physical_parts:
+				var support := PhysicsServer3D.body_get_direct_state(part.rid)
+				if support != null and _has_fixed_wall_contact(support):
+					braced = true
+					break
+			if not braced:
+				return
+		_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
 
 
 func _recover_baby_wall_anchors() -> void:
