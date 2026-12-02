@@ -1748,7 +1748,7 @@ func _update_death(delta: float) -> void:
 		ragdoll.prepare_handoff_samples(delta, lab_floor)
 		ragdoll.only_lab_floor = lab_floor and get_parent().has_only_lab_floor(_corpse_floor)
 		ragdoll.reconcile_attack_shoulders = lab_floor and source_rig \
-			and animation.assigned_animation == ActionsStuff.ATTACK and animation.has_animation(ActionsStuff.PURSUIT)
+			and animation.assigned_animation == ActionsStuff.ATTACK and _actions_has_alert
 		ragdoll.sweep_baby_attack_handoff = lab_floor and is_baby and animation.assigned_animation == ActionsStuff.ATTACK
 		ragdoll.use_tuned_floor_support = lab_floor and ragdoll_gravity_multiplier > 1.0
 		ragdoll.use_tuned_wall_sweep = lab_floor and (

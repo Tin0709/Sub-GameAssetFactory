@@ -96,6 +96,7 @@ var only_lab_floor := false
 var reconcile_attack_shoulders := false
 var sweep_baby_attack_handoff := false
 var _baby_attack_near_wall := false
+var _baby_shoulder_near_wall := &""
 var _baby_wall_anchors := false
 var _baby_waiting_for_wall_contact := false
 var wall_handoff_animation: AnimationPlayer
@@ -447,11 +448,13 @@ func _build_source_joints() -> void:
 		for projection in _prepared_source_joints:
 			_attach_source_joint(projection)
 		_prepared_source_joints.clear()
-	if not _baby_attack_near_wall:
+	if not _baby_attack_near_wall and _baby_shoulder_near_wall.is_empty():
 		return
 	# Use the same reduced bias as the live solver for cones already past
 	# perpendicular. The first wall contact can arrive before its first update.
 	for joint: PhysicalPart in _source_anchor_projections:
+		if not _baby_attack_near_wall and joint.name != _baby_shoulder_near_wall:
+			continue
 		var parent_pose: Transform3D = current[source_joints[joint.name].parent] * joint.parent_frame
 		var child_pose: Transform3D = current[joint.name] * joint.child_frame
 		if parent_pose.basis.x.dot(child_pose.basis.x) <= 0.0:
@@ -504,7 +507,11 @@ func _handoff_wall_clearance() -> Vector3:
 	_baby_attack_near_wall = false
 	if not is_instance_valid(_flat_floor):
 		return super._handoff_wall_clearance()
-	var shoulder_blocked_by_wall := reconcile_attack_shoulders and _fit_attack_shoulders()
+	_baby_shoulder_near_wall = &""
+	if reconcile_attack_shoulders and sweep_baby_attack_handoff and not use_tuned_wall_sweep and not only_lab_floor:
+		_baby_shoulder_near_wall = _find_baby_shoulder_near_wall()
+	var shoulder_blocked_by_wall := reconcile_attack_shoulders and (
+		not sweep_baby_attack_handoff or not _baby_shoulder_near_wall.is_empty()) and _fit_attack_shoulders()
 
 	# Only skip the detailed queries when the entire captured rig clears terrain.
 	var bounds: AABB
@@ -527,15 +534,8 @@ func _handoff_wall_clearance() -> Vector3:
 		var floor_body := _flat_floor.get_parent() as StaticBody3D
 		if floor_body != null and _is_floor_top_overlap(floor_body.get_rid(), bounds, true):
 			return Vector3.ZERO
-	if _handoff_bounds_query == null:
-		_handoff_bounds_shape = BoxShape3D.new()
-		_handoff_bounds_query = PhysicsShapeQueryParameters3D.new()
-		_handoff_bounds_query.shape = _handoff_bounds_shape
-	_handoff_bounds_shape.size = bounds.size
-	_handoff_bounds_query.transform = Transform3D(Basis.IDENTITY, bounds.get_center())
-	_handoff_bounds_query.collision_mask = collision_mask
 	var space := skeleton.get_world_3d().direct_space_state
-	var overlaps := space.intersect_shape(_handoff_bounds_query, 2)
+	var overlaps := _query_handoff_bounds(space, bounds, collision_mask)
 	if sweep_baby_attack_handoff and not use_tuned_wall_sweep:
 		for overlap: Dictionary in overlaps:
 			if overlap.collider != _flat_floor.get_parent() and _is_fixed_wall(overlap.collider):
@@ -575,6 +575,47 @@ func _handoff_wall_clearance() -> Vector3:
 	if not _is_fixed_wall(overlaps[0].collider) or not _is_single_box(wall):
 		return shift
 	return _clear_sabre_shoulder_handoff(space, wall, shift)
+
+
+func _query_handoff_bounds(space: PhysicsDirectSpaceState3D, bounds: AABB, collision_mask: int) -> Array[Dictionary]:
+	if _handoff_bounds_query == null:
+		_handoff_bounds_shape = BoxShape3D.new()
+		_handoff_bounds_query = PhysicsShapeQueryParameters3D.new()
+		_handoff_bounds_query.shape = _handoff_bounds_shape
+	_handoff_bounds_shape.size = bounds.size
+	_handoff_bounds_query.transform = Transform3D(Basis.IDENTITY, bounds.get_center())
+	_handoff_bounds_query.collision_mask = collision_mask
+	return space.intersect_shape(_handoff_bounds_query, 2)
+
+
+func _find_baby_shoulder_near_wall() -> StringName:
+	var shoulder := &""
+	var space := skeleton.get_world_3d().direct_space_state
+	var reach := DEFAULT_LAUNCH_SPEED_LIMIT * get_physics_process_delta_time()
+	var padding := Vector3(reach, PROJECTION_COLLISION_MARGIN, reach)
+	for name: String in ["Arm.L", "Arm.R"]:
+		var spec: Dictionary = source_joints[name]
+		var pose: Transform3D = current[name]
+		var child: Transform3D = pose * spec.child_frame
+		var parent: Transform3D = current[spec.parent] * spec.parent_frame
+		if child.basis.x.dot(parent.basis.x) > 0.0:
+			continue
+		if child.origin.distance_squared_to(parent.origin) <= (2.0 * SOURCE_ANCHOR_TOLERANCE) ** 2:
+			continue
+		var arm: PhysicalBone3D = bodies[name]
+		var collider := arm.get_child(0) as CollisionShape3D
+		var shape := collider.shape as BoxShape3D
+		var bounds := (pose * collider.transform) * AABB(-shape.size * 0.5, shape.size)
+		bounds = AABB(bounds.position - padding, bounds.size + 2.0 * padding)
+		for hit in _query_handoff_bounds(space, bounds, arm.collision_mask):
+			if hit.collider != _flat_floor.get_parent() and _is_fixed_wall(hit.collider):
+				# Keep the original corner handoff when both shoulders can meet cover.
+				if not shoulder.is_empty():
+					return &""
+				shoulder = StringName(name)
+				break
+	return shoulder
+
 
 func _clear_sabre_shoulder_handoff(space: PhysicsDirectSpaceState3D, wall: RID, shift: Vector3) -> Vector3:
 	# A swung-out shoulder can catch on the small residual overlap allowed

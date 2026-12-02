@@ -1118,7 +1118,7 @@ func check_sabre_shoulder_slide(attack_phase := 0.19, gap_limit := 0.17,
 	lab.free()
 
 
-func check_baby_sabre_wall_roll() -> void:
+func check_baby_sabre_wall_roll(attack_handoff := false) -> void:
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1128,7 +1128,7 @@ func check_baby_sabre_wall_roll() -> void:
 	lab.get_node("HUD/RagdollLifetime/Slider").value = Zombie.CORPSE_LIFETIME
 	await ticks(4)
 	var group := lab.get_node("Zombies")
-	group._spawn_serial = 8
+	group._spawn_serial = 1813 if attack_handoff else 8
 	lab.get_node("HUD/SpawnBabyZombie").pressed.emit()
 	check(group.get_child_count() == 1, "The corner fixture spawns a baby zombie")
 	if group.get_child_count() != 1:
@@ -1136,18 +1136,19 @@ func check_baby_sabre_wall_roll() -> void:
 		return
 	var zombie := group.get_child(0) as Zombie
 	zombie.set_physics_process(false)
-	zombie.position = Vector3(-2.4, 0.02, -3.45)
-	zombie.rotation.y = 0.11
+	zombie.position = Vector3(-2.61738896, 0.02, -3.86655164) if attack_handoff else Vector3(-2.4, 0.02, -3.45)
+	zombie.rotation.y = 1.75617385 if attack_handoff else 0.11
 	zombie.reset_physics_interpolation()
 	await ticks(2)
 	zombie.animation.stop()
 	zombie.ragdoll.skeleton.reset_bone_poses()
 	zombie.animation.play(Zombie.ActionsStuff.ATTACK, 0.0)
 	zombie.animation.advance(0.0)
-	zombie.animation.seek(0.28, true)
+	zombie.animation.seek(0.523482084 if attack_handoff else 0.28, true)
 	zombie.ragdoll.sample(1.0 / 60.0)
 	zombie.ragdoll.sample(1.0 / 60.0)
-	zombie.take_hit(100, Vector3(-1.0, 0.0, -1.0).normalized(), Vector2.ZERO, 0.0,
+	var strike := Vector3(-0.202248216, 0.0, -0.979334235) if attack_handoff else Vector3(-1.0, 0.0, -1.0)
+	zombie.take_hit(100, strike, Vector2.ZERO, 0.0,
 		800.0, Zombie.DeathStrike.SABRE_FINISHER)
 	zombie.set_physics_process(true)
 	var chest := zombie.ragdoll.bodies["Chest"] as PhysicalBone3D
@@ -1170,7 +1171,7 @@ func check_baby_sabre_wall_roll() -> void:
 		"The baby Sabre wall roll avoids repeated upward rebound (%.3f m)" % rebound)
 	check(peak_gap > 0.0 and peak_gap < 0.09,
 		"The baby Sabre wall roll keeps the joints attached (%.3f m)" % peak_gap)
-	print("LAB_BABY_SABRE_WALL_ROLL rebound_m=", rebound, " peak_gap_m=", peak_gap)
+	print("LAB_BABY_SABRE_WALL_ROLL attack_handoff=", attack_handoff, " rebound_m=", rebound, " peak_gap_m=", peak_gap)
 	lab.free()
 
 
@@ -1318,6 +1319,7 @@ func check_ranged_attack_handoff() -> void:
 func run() -> void:
 	if OS.get_cmdline_user_args().has("--baby-sabre-wall-roll"):
 		await check_baby_sabre_wall_roll()
+		await check_baby_sabre_wall_roll(true)
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--sloped-edge"):
@@ -1465,6 +1467,7 @@ func run() -> void:
 	await check_sabre_shoulder_slide(0.12, 0.12, 2, 1.25)
 	await check_sabre_shoulder_slide(0.28, 0.21, 5, 1.25)
 	await check_baby_sabre_wall_roll()
+	await check_baby_sabre_wall_roll(true)
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
