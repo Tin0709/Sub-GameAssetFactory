@@ -789,6 +789,9 @@ func check_damage_numbers_during_render_hitch() -> void:
 	lab.free()
 
 func check_direct_numbers_draw_over_splash() -> void:
+	if DisplayServer.get_name() == "headless":
+		# The dummy renderer does not retain MultiMesh instance custom data.
+		return
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
