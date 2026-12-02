@@ -423,6 +423,9 @@ func _refresh_settings() -> void:
 	if _twilight_haze_slider != null:
 		_twilight_haze_slider.set_value_no_signal(_world.showcase._lighting_scale(&"twilight_ground_haze"))
 		_twilight_haze_slider.editable = _twilight_haze_available()
+	if _penumbra_slider != null:
+		_penumbra_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_stone_penumbra"))
+		_penumbra_slider.editable = _profile.stone_penumbra_strength > 0. and quality == Quality.FULL
 
 func _twilight_haze_available() -> bool:
 	return is_instance_valid(_mist) and _mist.visible and _profile.twilight_ground_haze != null
@@ -433,10 +436,6 @@ func _mist_depth_available() -> bool:
 
 func _has_mist_front(profile: Profile) -> bool:
 	return profile.mist_front_transfer_by_hour != null or profile.mist_front_scatter_by_hour != null
-
-	if _penumbra_slider != null:
-		_penumbra_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_stone_penumbra"))
-		_penumbra_slider.editable = _profile.stone_penumbra_strength > 0. and quality == Quality.FULL
 
 func refresh_mist_settings() -> void:
 	_update_spatial_mist()

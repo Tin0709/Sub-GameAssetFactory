@@ -107,7 +107,7 @@ func sync(direction: Vector3, gain: float, mist: Node) -> void:
 		var shader := material.shader
 		var base := _base(shader)
 		var native: Shader = _native.get(material)
-		var needs_binding := native == null or _variants.get(native) != base
+		var needs_binding: bool = native == null or _variants.get(native) != base
 		if needs_binding:
 			_native.erase(material)
 			var variant := _variant(base)
