@@ -30,6 +30,13 @@ func run() -> void:
 		quit(1)
 		return
 	var args := OS.get_cmdline_user_args()
+	if "--tool-ground-heading" in args:
+		await check_ground_cue_heading(lab)
+		print("GROUND_CUE_TURN failures=", failures)
+		lab.free()
+		await process_frame
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--shockwave-handoff" in args:
 		await check_shockwave_handoff(lab)
 		print("SHOCKWAVE_HANDOFF failures=", failures)
@@ -1741,6 +1748,66 @@ func check_ground_cue_render_hitch(lab, dust: Node3D) -> void:
 		dust.process_mode = dust_mode
 		lab.set_process(true)
 	lab.reset_player()
+
+func check_ground_cue_heading(lab: Node3D) -> void:
+	lab.reset_player()
+	var actor: CharacterBody3D = lab.player
+	var was_scripted: bool = actor.scripted_input
+	actor.scripted_input = true
+	actor.requested_direction = Vector2.ZERO
+	for tick in 14:
+		await physics_frame
+	lab._select_weapon(lab.Weapon.PICKAXE)
+	for tick in 12:
+		await physics_frame
+	check(lab._equipped_weapon == lab.Weapon.PICKAXE, "The turn probe uses Pickaxe")
+
+	var previous := {"origin": actor.global_position, "heading": actor.visual.rotation.y, "clock": actor.effects.clock}
+	var wave := {}
+	var record_wave := func(cue: Dictionary, _serial: int, sample: float):
+		if cue.effect == lab.MeleeTools.GroundEffect.SHOCKWAVE and wave.is_empty():
+			wave.sample = sample
+			wave.forward_offset = Vector2(cue.offset).y
+	var record_pose := func():
+		var latest_time: float = actor.effects.clock
+		var latest_heading: float = actor.visual.rotation.y
+		if wave.has("sample") and not wave.has("actual"):
+			var alpha := clampf(inverse_lerp(float(previous.clock), latest_time, float(wave.sample)), 0.0, 1.0)
+			var heading := lerp_angle(float(previous.heading), latest_heading, alpha)
+			var origin := Vector3(previous.origin).lerp(actor.global_position, alpha)
+			wave.turn = absf(angle_difference(float(previous.heading), latest_heading))
+			wave.expected = origin + Vector3(sin(heading), 0.0, cos(heading)) * float(wave.forward_offset)
+			wave.actual = lab._tool_slam_ring.global_position
+		previous.origin = actor.global_position
+		previous.heading = latest_heading
+		previous.clock = latest_time
+	actor.tool_ground_cue.connect(record_wave)
+	actor.physics_pose_ready.connect(record_pose)
+
+	var attack := InputEventKey.new()
+	attack.physical_keycode = KEY_E
+	attack.pressed = true
+	root.push_input(attack, true)
+	var turned := false
+	for tick in Engine.physics_ticks_per_second * 5:
+		await physics_frame
+		if not turned and actor.combo.phase == &"attack" and actor.combo.index == 2 and actor.combo.time >= 0.24:
+			actor.requested_direction = Vector2.RIGHT
+			turned = true
+		if wave.has("actual"):
+			break
+	attack.pressed = false
+	root.push_input(attack, true)
+	actor.tool_ground_cue.disconnect(record_wave)
+	actor.physics_pose_ready.disconnect(record_pose)
+	check(turned and wave.has("actual") and wave.get("turn", 0.0) > 0.1,
+		"The finisher must turn within the tick containing its ground notify")
+	if wave.has("actual"):
+		var error := (Vector3(wave.actual) - Vector3(wave.expected)).slide(Vector3.UP).length()
+		print("GROUND_CUE_TURN_METRES ", error)
+		check(error < 0.002, "Pickaxe's grounded shockwave uses the pose at its source notify")
+	lab.reset_player()
+	actor.scripted_input = was_scripted
 
 func check_ground_cue_weapon_switch(lab) -> void:
 	lab.reset_player()
