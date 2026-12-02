@@ -256,6 +256,7 @@ func run() -> void:
 	await check_hit(true)
 	await check_melee_feedback_order()
 	await check_crowd_sparks()
+	await check_splash_surface_sparks()
 	await check_spark_wall_reach()
 	await check_split_spark_cover()
 	await check_single_spark_cover_priority()
@@ -1341,6 +1342,36 @@ func check_crowd_spark_retention(sparks: ContactSparks, origin: Vector3) -> void
 			return spark.age < spark.lifetime and spark.contact_point.is_equal_approx(later) and is_equal_approx(spark.peak_opacity, 1.0))
 		check(new_direct.size() == 6 and sparks._streaks.visible_instance_count == 18,
 			"The next direct contact can still use six slots at full capacity")
+
+func check_splash_surface_sparks() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(18)
+	var sparks := lab.get_node("ContactSparks") as ContactSparks
+	var centre := Vector3(0.0, 1.3, 2.0)
+	var capsule := Vector2(0.32, 0.55)
+	var axis := Vector3.UP * capsule.y
+	var blade := PackedVector3Array([
+		centre + Vector3(-0.6, 0.0, 0.6), centre + Vector3(0.6, 0.0, 0.6),
+	])
+	for splash in [false, true]:
+		sparks.clear()
+		sparks._random.seed = 58136
+		lab._show_contact_fx(centre, Vector3.FORWARD, "Attack1", 1800 + int(splash),
+			-1.0, capsule, blade, Vector3.ZERO, splash)
+		sparks._process(0.0)
+		var active := sparks._particles.filter(func(particle): return particle.age < particle.lifetime)
+		check(active.size() == 9, "A blade contact retains its nine sparks")
+		var inward := active.filter(func(particle): return particle.velocity.dot(Vector3.BACK) < -0.0001)
+		if splash:
+			var inside := active.any(func(particle):
+				var nearest := Geometry3D.get_closest_point_to_segment(particle.origin, centre - axis, centre + axis)
+				return particle.origin.distance_squared_to(nearest) < (capsule.x - 0.0005) ** 2)
+			check(inward.is_empty() and not inside, "Grounded splash sparks leave the struck capsule")
+		else:
+			check(not inward.is_empty(), "The direct burst retains its existing spread")
+	lab.free()
 
 func check_spark_wall_reach() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
