@@ -28,6 +28,11 @@ var _shadow_wind_scale := -1.
 var _sunlight_stability := -1.
 var _direct_light := Vector4.INF
 var _step_coverage := -1.
+var _clouds_bound := false
+var _clouds_enabled := false
+var _cloud_field: Texture2D
+var _cloud_shape: Variant
+var _cloud_time := 0.0
 var _flower_materials: Array[ShaderMaterial] = []
 var _petal_sun := Vector4.INF
 var _petal_shadow_return := -1.
@@ -80,6 +85,8 @@ func restore()->void:
 	_sunlight_stability = -1.
 	_direct_light = Vector4.INF
 	_step_coverage = -1.
+	_clouds_bound = false
+	_cloud_field = null
 	_flower_materials.clear()
 	_petal_sun = Vector4.INF
 	_petal_shadow_return = -1.
@@ -198,16 +205,39 @@ func _flower_sky_tint(open_return: float, overcast: float) -> Vector4:
 	var center := Vector3(linear.r, linear.g, linear.b) * environment.ambient_light_energy
 	return Vector4(center.x, center.y, center.z, strength) if center.is_finite() and center != Vector3.ZERO else Vector4.ZERO
 
+func _sync_clouds() -> void:
+	var look: Node = world.look
+	var ground: ShaderMaterial = look.terrain_materials[0][3]
+	var enabled: bool = look.direct_clouds_active()
+	var field: Texture2D = ground.get_shader_parameter("cloud_field")
+	var shape: Variant = ground.get_shader_parameter("cloud_shape")
+	var clock: float = look.cloud_clock
+	var enabled_changed := not _clouds_bound or enabled != _clouds_enabled
+	var field_changed := not _clouds_bound or field != _cloud_field
+	var shape_changed := not _clouds_bound or shape != _cloud_shape
+	var time_changed := not _clouds_bound or clock != _cloud_time
+	if not (enabled_changed or field_changed or shape_changed or time_changed):
+		return
+
+	for row: Dictionary in _records:
+		var material: ShaderMaterial = row.material
+		if enabled_changed:
+			material.set_shader_parameter("clouds_enabled", enabled)
+		if field_changed:
+			material.set_shader_parameter("cloud_field", field)
+		if shape_changed:
+			material.set_shader_parameter("cloud_shape", shape)
+		if time_changed:
+			material.set_shader_parameter("cloud_time", clock)
+	_clouds_bound = true
+	_clouds_enabled = enabled
+	_cloud_field = field
+	_cloud_shape = shape
+	_cloud_time = clock
+
 func sync()->void:
 	if not active:return
-	var look=world.look
-	var ground:ShaderMaterial=look.terrain_materials[0][3]
-	for row:Dictionary in _records:
-		var m:ShaderMaterial=row.material
-		m.set_shader_parameter("clouds_enabled",look.direct_clouds_active())
-		m.set_shader_parameter("cloud_field",ground.get_shader_parameter("cloud_field"))
-		m.set_shader_parameter("cloud_shape",ground.get_shader_parameter("cloud_shape"))
-		m.set_shader_parameter("cloud_time",look.cloud_clock)
+	_sync_clouds()
 	_sync_ground_sky()
 	if not _flower_materials.is_empty():
 		var sunlight: Vector4 = world.showcase.flower_sun_response()
