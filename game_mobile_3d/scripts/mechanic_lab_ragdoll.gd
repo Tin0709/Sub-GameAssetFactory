@@ -1445,6 +1445,20 @@ func _project_sloped_floor_contact(floor_pose: Transform3D, floor_half: Vector3)
 				and bounds.position.z >= -floor_half.z and bounds.end.z <= floor_half.z \
 				and bounds.end.y >= -floor_half.y:
 			depth = maxf(depth, floor_half.y - bounds.position.y)
+		elif pose.origin.y >= floor_half.y and bounds.position.y < floor_half.y:
+			var overlap_x := minf(bounds.end.x, floor_half.x) - maxf(bounds.position.x, -floor_half.x)
+			var overlap_z := minf(bounds.end.z, floor_half.z) - maxf(bounds.position.z, -floor_half.z)
+			if overlap_x <= 0.0 or overlap_z <= 0.0:
+				continue
+			var clipped_y := _floor_edge_minimum_y(pose, part.half_size, bounds, floor_half)
+			var edge_depth := floor_half.y - clipped_y
+			if edge_depth <= TERRAIN_RESIDUAL_OVERLAP:
+				continue
+			# Fade the shared lift as more of the box clears the lip. A small
+			# overhanging contact should not pull the rest of the rig back up.
+			var support := minf(overlap_x / bounds.size.x, overlap_z / bounds.size.z)
+			var edge_weight := smoothstep(0.0, 0.5, support)
+			depth = maxf(depth, lerpf(TERRAIN_RESIDUAL_OVERLAP, edge_depth, edge_weight))
 	# Bound the position recovery and leave a contact for the next solve.
 	var recovery_limit := FLOOR_ROLL_SHARED_LIFT
 	if depth > TERRAIN_DEEP_OVERLAP and floor_impact_blend <= 0.0 and not floor_landing_blended:
