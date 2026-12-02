@@ -167,7 +167,7 @@ enum GroundEffect { SHOCKWAVE, DEBRIS, DUST, SHAKE }
 const GROUND_EFFECTS := {
 	Tool.PICKAXE: {
 		2: [
-			{"time": 0.270322, "effect": GroundEffect.SHOCKWAVE, "offset": Vector2(0.0, 1.50)},
+			{"time": 0.270322, "effect": GroundEffect.SHOCKWAVE, "offset": Vector2(0.0, 1.50), "compact": true},
 			{"time": 0.273662, "effect": GroundEffect.DEBRIS, "offset": Vector2(0.0, 1.80), "mark": true},
 			{"time": 0.277670, "effect": GroundEffect.DUST, "offset": Vector2(0.0, 0.90)},
 			{"time": 0.298377, "effect": GroundEffect.SHAKE},

@@ -53,6 +53,7 @@ const SPLASH_FLASH_MIN_SCALE := 0.45
 const SPLASH_NUMBER_UNDIMMED_COUNT := 12
 const SPLASH_NUMBER_MIN_OPACITY := 0.58
 const GROUND_SLAM_RADIUS := 0.68
+const COMPACT_GROUND_SLAM_RADIUS := 0.54
 const GROUND_SLAM_MAX_NEIGHBORS := 8
 const GROUND_SLAM_DURATION := 0.23
 const GROUND_SLAM_MAX_CLIPS := 8
@@ -276,6 +277,8 @@ var _gauntlet_impact_marks: ImpactMarks
 var _movement_dust: MovementDust
 var _tool_slam_ring: MeshInstance3D
 var _tool_slam_material: ShaderMaterial
+var _tool_slam_meshes: Dictionary[float, PlaneMesh] = {}
+var _tool_slam_radius := GROUND_SLAM_RADIUS
 var _ground_spark_material: ShaderMaterial
 var _landing_spark_origin := Vector3.INF
 var _blade_spark_origin := Vector3.INF
@@ -1832,7 +1835,7 @@ func _process(delta: float) -> void:
 		var next := _next_tool_slam
 		_next_tool_slam = {}
 		if next.receiver_id == 0 or is_instance_id_valid(next.receiver_id):
-			_start_tool_slam(next.wave, next.material, next.time, next.duration, next.receiver_id)
+			_start_tool_slam(next.wave, next.material, next.time, next.duration, next.receiver_id, next.radius)
 	if _tool_slam_time >= 0.0 and _tool_slam_receiver_id != 0 and instance_from_id(_tool_slam_receiver_id) == null:
 		_tool_slam_time = -1.0
 		_tool_slam_pending = false
@@ -2580,13 +2583,15 @@ func _sample_arc_spark_cover(origin: Vector3, prefix := "") -> void:
 		_ground_spark_material.set_shader_parameter(prefix + "cover_axes", axes)
 
 func _setup_tool_slam_ring() -> void:
-	var mesh := PlaneMesh.new()
-	mesh.size = Vector2.ONE * GROUND_SLAM_RADIUS * 2.0
+	for radius: float in [GROUND_SLAM_RADIUS, COMPACT_GROUND_SLAM_RADIUS]:
+		var mesh := PlaneMesh.new()
+		mesh.size = Vector2.ONE * radius * 2.0
+		_tool_slam_meshes[radius] = mesh
 	_tool_slam_material = ShaderMaterial.new()
 	_tool_slam_material.shader = GROUND_SLAM_SHADER
 	_tool_slam_ring = MeshInstance3D.new()
 	_tool_slam_ring.name = "ToolGroundSlam"
-	_tool_slam_ring.mesh = mesh
+	_tool_slam_ring.mesh = _tool_slam_meshes[GROUND_SLAM_RADIUS]
 	_tool_slam_ring.material_override = _tool_slam_material
 	_tool_slam_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_tool_slam_ring.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -2851,7 +2856,8 @@ static func _stone_caps_share_edge(cap: Rect2, next: Rect2) -> bool:
 	return false
 
 func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, normal := Vector3.UP,
-		receiver: StaticBody3D = null) -> void:
+		receiver: StaticBody3D = null, compact := false) -> void:
+	var radius := COMPACT_GROUND_SLAM_RADIUS if compact else GROUND_SLAM_RADIUS
 	var basis := Basis.looking_at(Vector3.BACK.slide(normal), normal, true)
 	var wave := Transform3D(basis, point + normal * GROUND_SLAM_HEIGHT)
 	var floor: CollisionShape3D = $Ground/Collision if receiver == null else receiver.get_node("Collision")
@@ -2862,7 +2868,7 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 		material = _next_tool_slam.get("material") as ShaderMaterial
 		if material == null:
 			material = _tool_slam_material.duplicate() as ShaderMaterial
-	if not _sample_tool_slam_cover(point, wave, floor, material):
+	if not _sample_tool_slam_cover(point, wave, floor, material, radius):
 		return
 	material.set_shader_parameter(&"tint", MovementDust.SURFACE_DUST[surface].lightened(0.36))
 	var duration := GROUND_SLAM_DURATION * _tool_slam_duration_scale
@@ -2870,20 +2876,23 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 	if wait_for_display:
 		# Keep the most recent cue when a stalled display still has an update waiting.
 		_next_tool_slam = {"wave": wave, "material": material, "time": sample_time,
-			"duration": duration, "receiver_id": receiver_id}
+			"duration": duration, "receiver_id": receiver_id, "radius": radius}
 	else:
 		_next_tool_slam.clear()
-		_start_tool_slam(wave, material, sample_time, duration, receiver_id)
+		_start_tool_slam(wave, material, sample_time, duration, receiver_id, radius)
 	if _tool_slam_opacity > 0.0:
 		_pending_melee_pipeline_samples.erase(_make_ground_slam_pipeline_sample)
 
 func _start_tool_slam(wave: Transform3D, material: ShaderMaterial, sample_time: float,
-		duration: float, receiver_id: int) -> void:
+		duration: float, receiver_id: int, radius: float) -> void:
 	if _tool_slam_material != material:
 		_tool_slam_material = material
 		material.set_shader_parameter(&"opacity_scale", _tool_slam_opacity)
 		_tool_slam_ring.material_override = material
 	_tool_slam_ring.global_transform = wave
+	if _tool_slam_radius != radius:
+		_tool_slam_radius = radius
+		_tool_slam_ring.mesh = _tool_slam_meshes[radius]
 	_tool_slam_ring.hide()
 	_tool_slam_duration = duration
 	_tool_slam_time = sample_time
@@ -2892,35 +2901,36 @@ func _start_tool_slam(wave: Transform3D, material: ShaderMaterial, sample_time: 
 
 func _refresh_tool_slam_cover() -> void:
 	if not _next_tool_slam.is_empty() and not _resample_tool_slam_cover(
-			_next_tool_slam.wave, _next_tool_slam.receiver_id, _next_tool_slam.material):
+			_next_tool_slam.wave, _next_tool_slam.receiver_id, _next_tool_slam.material, _next_tool_slam.radius):
 		_next_tool_slam.clear()
 	if _tool_slam_time < 0.0:
 		return
-	if _resample_tool_slam_cover(_tool_slam_ring.global_transform, _tool_slam_receiver_id, _tool_slam_material):
+	if _resample_tool_slam_cover(_tool_slam_ring.global_transform, _tool_slam_receiver_id,
+			_tool_slam_material, _tool_slam_radius):
 		return
 	_tool_slam_time = -1.0
 	_tool_slam_pending = false
 	_tool_slam_ring.hide()
 
-func _resample_tool_slam_cover(wave: Transform3D, receiver_id: int, material: ShaderMaterial) -> bool:
+func _resample_tool_slam_cover(wave: Transform3D, receiver_id: int, material: ShaderMaterial, radius: float) -> bool:
 	var receiver := instance_from_id(receiver_id) as StaticBody3D if receiver_id != 0 else null
 	if receiver_id != 0 and receiver == null:
 		return false
 	var floor: CollisionShape3D = $Ground/Collision if receiver == null else receiver.get_node("Collision")
 	var point := wave.origin - wave.basis.y * GROUND_SLAM_HEIGHT
-	return _sample_tool_slam_cover(point, wave, floor, material)
+	return _sample_tool_slam_cover(point, wave, floor, material, radius)
 
 func _sample_tool_slam_cover(point: Vector3, wave: Transform3D, floor: CollisionShape3D,
-		material: ShaderMaterial) -> bool:
+		material: ShaderMaterial, radius: float) -> bool:
 	var planes := PackedVector3Array()
 	var box_axes := PackedVector4Array()
 	var blocker_axes := PackedVector4Array()
-	if not _clip_slam_to_stage(point, wave.basis, planes, floor):
+	if not _clip_slam_to_stage(point, wave.basis, planes, floor, radius):
 		return false
 	var support_plane_count := planes.size()
-	if not _clip_slam_at_walls(wave, planes, box_axes, blocker_axes):
+	if not _clip_slam_at_walls(wave, planes, box_axes, blocker_axes, radius):
 		return false
-	_set_neighbor_cap_clip(point, wave.basis, floor, support_plane_count, material)
+	_set_neighbor_cap_clip(point, wave.basis, floor, support_plane_count, material, radius)
 	# The shader reads the cylinders first, then boxes in the same array.
 	material.set_shader_parameter(&"cylinder_count", blocker_axes.size() / 3)
 	blocker_axes.append_array(box_axes)
@@ -2935,7 +2945,7 @@ func _sample_tool_slam_cover(point: Vector3, wave: Transform3D, floor: Collision
 	return true
 
 func _set_neighbor_cap_clip(point: Vector3, basis: Basis, floor: CollisionShape3D, support_plane_count: int,
-		material: ShaderMaterial) -> void:
+		material: ShaderMaterial, radius: float) -> void:
 	var receiver := floor.get_parent()
 	var box := floor.shape as BoxShape3D
 	if support_plane_count == 0 or box == null or receiver.get_parent() != $ArenaFixtures:
@@ -2945,7 +2955,7 @@ func _set_neighbor_cap_clip(point: Vector3, basis: Basis, floor: CollisionShape3
 	var transform := to_floor.basis * basis
 	var local := to_floor * point
 	var center := Vector2(local.x, local.z)
-	var local_radius := GROUND_SLAM_RADIUS * maxf(Vector2(transform.x.x, transform.z.x).length(),
+	var local_radius := radius * maxf(Vector2(transform.x.x, transform.z.x).length(),
 		Vector2(transform.x.z, transform.z.z).length())
 	var candidates := _stone_cap_candidates(receiver, to_floor, box.size.y * 0.5)
 	for i in range(candidates.size() - 1, -1, -1):
@@ -2988,11 +2998,12 @@ func _set_neighbor_cap_clip(point: Vector3, basis: Basis, floor: CollisionShape3
 		transform.x.x, transform.z.x, transform.x.z, transform.z.z))
 	material.set_shader_parameter(&"support_caps", caps)
 
-func _clip_slam_to_stage(point: Vector3, basis: Basis, planes: PackedVector3Array, floor: CollisionShape3D) -> bool:
+func _clip_slam_to_stage(point: Vector3, basis: Basis, planes: PackedVector3Array,
+		floor: CollisionShape3D, radius: float) -> bool:
 	var box := floor.shape as BoxShape3D
 	if box == null or not floor.global_basis.y.normalized().is_equal_approx(basis.y):
 		for corner: Vector3 in GROUND_SLAM_CORNERS:
-			if _floor_contact_at(point + basis * corner * GROUND_SLAM_RADIUS).is_empty():
+			if _floor_contact_at(point + basis * corner * radius).is_empty():
 				return false
 		return true
 	var to_floor := floor.global_transform.affine_inverse()
@@ -3006,14 +3017,17 @@ func _clip_slam_to_stage(point: Vector3, basis: Basis, planes: PackedVector3Arra
 			Vector3(-floor_x.x, -floor_x.y, half.x - centre.x),
 			Vector3(floor_z.x, floor_z.y, half.z + centre.z),
 			Vector3(-floor_z.x, -floor_z.y, half.z - centre.z)]:
-		if plane.z < GROUND_SLAM_RADIUS * (absf(plane.x) + absf(plane.y)):
+		if plane.z < radius * (absf(plane.x) + absf(plane.y)):
 			planes.append(plane)
 	return true
 
 func _clip_slam_at_walls(wave: Transform3D, planes: PackedVector3Array, box_axes: PackedVector4Array,
-		cylinder_axes := PackedVector4Array()) -> bool:
+		cylinder_axes := PackedVector4Array(), radius := GROUND_SLAM_RADIUS) -> bool:
 	var space := get_world_3d().direct_space_state
 	var start := wave.origin
+	var disc := _tool_slam_footprint.shape as CylinderShape3D
+	if not is_equal_approx(disc.radius, radius):
+		disc.radius = radius
 	_tool_slam_footprint.transform = wave
 	var available := GROUND_SLAM_MAX_CLIPS - planes.size()
 	var blockers := space.intersect_shape(_tool_slam_footprint, available + 1)
@@ -3056,7 +3070,7 @@ func _clip_slam_at_walls(wave: Transform3D, planes: PackedVector3Array, box_axes
 		return true
 	var ray := PhysicsRayQueryParameters3D.create(start, start, 1)
 	for direction: Vector3 in GROUND_SLAM_SIDES + GROUND_SLAM_CORNERS:
-		ray.to = start + wave.basis * direction * GROUND_SLAM_RADIUS
+		ray.to = start + wave.basis * direction * radius
 		var hit := space.intersect_ray(ray)
 		if hit.is_empty():
 			continue
@@ -3301,7 +3315,8 @@ func _show_tool_ground_cues() -> void:
 		var receiver: StaticBody3D = contact.get("receiver")
 		match cue.effect:
 			MeleeTools.GroundEffect.SHOCKWAVE:
-				_show_tool_slam_ring(contact.position, contact.surface, sample_time, contact.normal, receiver)
+				_show_tool_slam_ring(contact.position, contact.surface, sample_time, contact.normal, receiver,
+					cue.get("compact", false))
 			MeleeTools.GroundEffect.DEBRIS:
 				# Pickaxe and Cleaver author the crack and debris in the same notify.
 				if cue.get("mark", false):
