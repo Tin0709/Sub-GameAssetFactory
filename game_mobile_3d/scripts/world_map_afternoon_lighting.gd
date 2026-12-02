@@ -210,13 +210,19 @@ func _sunlight_fade(sun: DirectionalLight3D, hour: float, window: Vector2) -> fl
 	if not _review.key_response_active or not _review._dusk_key_fade_available():
 		return 1. - phase
 	var h: Vector2 = _review._biome_profile.dusk_key_fade_hours
-	var amount: float = _review._biome_profile.dusk_key_fade_strength * _review._lighting_scale(&"dusk_key_fade")
+	var fade_scale: float = _review._lighting_scale(&"dusk_key_fade")
+	var amount: float = _review._biome_profile.dusk_key_fade_strength * fade_scale
 	var key: Vector3 = _review.key_response.smooth_dusk_energy(_review._captured_key_rgb(window.y),
 		_review._captured_key_rgb(h.x), _review._captured_key_rgb(h.y), inverse_lerp(h.x, h.y, window.y), amount)
 	var color := sun.light_color.srgb_to_linear()
 	var incoming := sun.light_energy * Vector3(color.r, color.g, color.b).dot(LUMA)
 	var cutoff: float = key.dot(LUMA) * _review._lighting_scale(&"sun") * _review.noon_direct_scale(window.y)
-	return clampf(1. - cutoff * phase / maxf(incoming, .000001), 0., 1.)
+	var remaining := clampf(1. - cutoff * phase / maxf(incoming, .000001), 0., 1.)
+	var shape: float = _review._biome_profile.dusk_key_departure_shape
+	if is_finite(shape) and shape > 0.:
+		# Take more out of the last visible beam before turning its shadow.
+		remaining *= 1. - clampf(shape * fade_scale, 0., 1.) * phase
+	return remaining
 
 
 func _tilt(hour: float) -> float:
