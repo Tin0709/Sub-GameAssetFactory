@@ -396,7 +396,8 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 				bridge_shape.size = Vector3(0.12, 2.5, 1.1)
 				bridge.get_node("Collision").shape = bridge_shape
 				bridge.get_node("Mesh").hide()
-				bridge.position = Vector3(-3.69, 1.25, -3.95)
+				# Leave a gap at RearWall so only the bridge connects EastCap.
+				bridge.position = Vector3(-3.69, 1.25, -3.85)
 				side.get_parent().add_child(bridge)
 			var shape := BoxShape3D.new()
 			shape.size = cap_size
@@ -405,7 +406,7 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 			surface.size = cap_size
 			extra.get_node("Mesh").mesh = surface
 			extra.name = "EastCap"
-			extra.position = Vector3(-3.29 if setup == "chain" else -3.35, 1.25, -3.95)
+			extra.position = Vector3(-3.29, 1.25, -3.85) if setup == "chain" else Vector3(-3.35, 1.25, -3.95)
 			side.get_parent().add_child(extra)
 		actor._reset_map_actor_at(Vector3(-4.125, 2.52, -3.27 if setup == "crossed" else -2.74), PI)
 		actor.reset_physics_interpolation()
