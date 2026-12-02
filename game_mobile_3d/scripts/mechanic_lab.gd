@@ -2851,6 +2851,7 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 	var duration := GROUND_SLAM_DURATION * _tool_slam_duration_scale
 	var receiver_id := receiver.get_instance_id() if receiver != null else 0
 	if wait_for_display:
+		# Keep the most recent cue when a stalled display still has an update waiting.
 		_next_tool_slam = {"wave": wave, "material": material, "time": sample_time,
 			"duration": duration, "receiver_id": receiver_id}
 	else:
@@ -2863,8 +2864,8 @@ func _start_tool_slam(wave: Transform3D, material: ShaderMaterial, sample_time: 
 		duration: float, receiver_id: int) -> void:
 	if _tool_slam_material != material:
 		_tool_slam_material = material
+		material.set_shader_parameter(&"opacity_scale", _tool_slam_opacity)
 		_tool_slam_ring.material_override = material
-	material.set_shader_parameter(&"opacity_scale", _tool_slam_opacity)
 	_tool_slam_ring.global_transform = wave
 	_tool_slam_ring.hide()
 	_tool_slam_duration = duration
