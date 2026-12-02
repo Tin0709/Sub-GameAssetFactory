@@ -3146,8 +3146,8 @@ func _sync_twilight_crown() -> void:
 	var amount := 0.0
 	var depth := 0.0
 	if forest_active() and captured_sky_response:
-		# The sampled crown sky dropped to roughly 14% at the dusk anchor.
-		amount = .86 * twilight_finish_weight() * _lighting_scale(&"twilight_crown")
+		var occlusion := .86 if _biome_profile == null else clampf(_biome_profile.twilight_crown_occlusion, 0., 1.)
+		amount = occlusion * twilight_finish_weight() * _lighting_scale(&"twilight_crown")
 		if level.grove.source_oaks and sky_response.available() and atmosphere_review == "combined" and not _balanced_preview:
 			var night := moonlight_weight(hour)
 			depth = lerpf(0.32 * twilight_finish_weight(), 0.62, night) * _lighting_scale(&"crown_ambient_depth")

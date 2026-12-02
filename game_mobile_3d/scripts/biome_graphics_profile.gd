@@ -127,6 +127,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var dawn_canopy_response := Vector2.ZERO
 ## X is normalized hour and Y is the blend of the crown response.
 @export var dawn_canopy_by_hour: Curve
+## Ambient sky occlusion on lit and shaded leaves at the peak of twilight.
+@export_range(0., 1., .001) var twilight_crown_occlusion := 0.86
 ## Bright-leaf response to the supported player lamp at twilight.
 @export_range(0., 1., .01) var twilight_leaf_lamp_shoulder_strength := 0.
 @export_range(0., 1., .01) var night_leaf_lamp_shoulder_strength := 0.

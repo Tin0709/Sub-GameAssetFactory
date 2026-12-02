@@ -293,6 +293,7 @@ bark_diffuse_return_by_hour = SubResource("ForestBarkDiffuseReturn")
 bark_diffuse_return_tint = Vector3(0.57, 1, 1.39)
 dawn_canopy_response = Vector2(0.18, 0.24)
 dawn_canopy_by_hour = SubResource("DawnCanopyPhase")
+twilight_crown_occlusion = 0.688
 twilight_leaf_lamp_shoulder_strength = 0.4
 night_leaf_lamp_shoulder_strength = 0.3
 actor_shade_sky_by_hour = SubResource("ForestActorShadeSky")
