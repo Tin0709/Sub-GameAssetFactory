@@ -191,9 +191,17 @@ func check_sabre_landing_movement(lab, hz: int) -> void:
 		"The released tap starts exactly the first ground attack after the dive at %d Hz" % hz)
 
 
-func send_key(code: Key, pressed: bool) -> void:
-	var event := InputEventKey.new()
-	event.physical_keycode = code
+func send_attack(pressed: bool, mouse: bool) -> void:
+	var event: InputEvent
+	if mouse:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = root.get_visible_rect().get_center()
+		event = click
+	else:
+		var key := InputEventKey.new()
+		key.physical_keycode = KEY_E
+		event = key
 	event.pressed = pressed
 	root.push_input(event, true)
 
@@ -205,27 +213,53 @@ func check_jump_attack_input(lab, hz: int) -> void:
 		lab.reset_player()
 		for i in 8:
 			await physics_frame
+		var group := lab.get_node("Zombies") as Node3D
+		lab.get_node("HUD/SpawnZombie").pressed.emit()
+		var zombie: CharacterBody3D = group.get_children().back()
+		zombie.set_physics_process(false)
+		zombie.global_position = actor.global_position + Vector3.BACK * 1.5
+		zombie.set("health", 100)
 		var clips: Array[String] = []
 		var record := func(_index, clip, _serial): clips.append(clip)
 		actor.attack_accepted.connect(record)
 		if tap_before_jump:
-			send_key(KEY_E, true)
-			send_key(KEY_E, false)
+			send_attack(true, false)
+			send_attack(false, false)
 		Input.action_press(&"jump")
 		if not tap_before_jump:
-			send_key(KEY_E, true)
+			send_attack(true, true)
 		await physics_frame
 		Input.action_release(&"jump")
 		if not tap_before_jump:
-			send_key(KEY_E, false)
+			send_attack(false, true)
 		for i in 2:
 			await physics_frame
-		print("TAKEOFF_ATTACK hz=", hz, " tap_first=", tap_before_jump, " grounded=", actor.is_on_floor(),
-			" clips=", clips, " phase=", actor.combo.phase, " held=", actor.combo.held)
-		check(not actor.is_on_floor() and clips == ["AirAttack"] and actor.combo.phase == &"air_attack"
-			and not actor.combo.held,
-			"One fresh attack survives the takeoff tick at %d Hz (tap before jump: %s)" % [hz, tap_before_jump])
+		var airborne_attack: bool = not actor.is_on_floor() and actor.combo.phase == &"air_attack"
+		check(airborne_attack and clips == ["AirAttack"] and not actor.combo.held and zombie.get("health") == 100,
+			"One fresh attack survives the takeoff tick at %d Hz (E tap first: %s)" % [hz, tap_before_jump])
+		for i in hz:
+			await physics_frame
+		var final_health: int = zombie.get("health")
+		check(final_health == 80 and clips == ["AirAttack"], "The Sabre dive deals 20 damage exactly once at %d Hz" % hz)
+		print("TAKEOFF_ATTACK hz=", hz, " tap_first=", tap_before_jump,
+			" clips=", clips, " airborne_attack=", airborne_attack, " final_health=", final_health)
 		actor.attack_accepted.disconnect(record)
+		zombie.free()
+
+	lab.reset_player()
+	for i in 8:
+		await physics_frame
+	send_attack(true, false)
+	await physics_frame
+	check(actor.combo.phase == &"attack", "The prior strike starts on the ground at %d Hz" % hz)
+	Input.action_press(&"jump")
+	await physics_frame
+	Input.action_release(&"jump")
+	for i in 3:
+		await physics_frame
+	check(not actor.is_on_floor() and not actor.combo.active(),
+		"A held trigger from a previous tick does not start a new dive at %d Hz" % hz)
+	send_attack(false, false)
 	actor.scripted_input = true
 
 
