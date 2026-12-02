@@ -7,6 +7,13 @@ const WALK_SOURCES := [
 ]
 const NEW_WEAPON_NAMES := ["Meat Cleaver", "Bow", "Gauntlets", "Pickaxe", "Shovel", "Axe"]
 
+class ClipImportProbe extends "res://scripts/mechanic_lab_player.gd":
+	var source_loads := 0
+
+	func _import_private_clip_scene(path: String) -> Node3D:
+		source_loads += 1
+		return super._import_private_clip_scene(path)
+
 var failures := 0
 var contacts: Array[String] = []
 
@@ -314,6 +321,34 @@ func check_crossbow_preparation_during_ragdoll(lab: Node3D) -> void:
 		await ticks(45)
 		check(shots[0] == 1, "The explicitly equipped Crossbow accepts the first shot during recovery")
 
+func check_crossbow_shared_action_source(lab: Node3D) -> void:
+	var probe := ClipImportProbe.new()
+	probe.skeleton = lab.player.skeleton
+	probe.animation_player = lab.player.animation_player
+	probe.clips = lab.player.clips.duplicate(true)
+	var profile := CrossPollinator.combat_profile(lab._crossbow_mesh_source)
+	var entries: Array = profile.additional_clips
+	var stale := entries.duplicate(true)
+	stale[1].sha256 = "0".repeat(64)
+	check(not probe._load_private_clip_library(stale, CrossPollinator.LIBRARY, profile)
+		and not probe.animation_player.has_animation_library(CrossPollinator.LIBRARY)
+		and not probe.clips.has(CrossPollinator.SHOT), "A mismatched recovery digest rejects the whole staged library")
+	var wrong_duration := entries.duplicate(true)
+	wrong_duration[1].duration += 0.1
+	check(not probe._load_private_clip_library(wrong_duration, CrossPollinator.LIBRARY, profile)
+		and not probe.animation_player.has_animation_library(CrossPollinator.LIBRARY)
+		and not probe.clips.has(CrossPollinator.SHOT), "A mismatched recovery duration rejects the whole staged library")
+	probe.source_loads = 0
+	var loaded := probe._load_private_clip_library(entries, CrossPollinator.LIBRARY, profile)
+	check(loaded and probe.source_loads == 1, "Crossbow shot and recovery reuse one verified, retargeted source")
+	if loaded:
+		var library := probe.animation_player.get_animation_library(CrossPollinator.LIBRARY)
+		var shot := library.get_animation(CrossPollinator.SHOT)
+		var recovery := library.get_animation(CrossPollinator.RECOVERY)
+		check(shot != null and recovery != null and shot != recovery
+			and shot.get_track_count() == recovery.get_track_count(), "Shot and recovery remain independent animations")
+	probe.free()
+
 func check_crossbow_mesh_preparation(lab: Node3D) -> void:
 	lab.set_process(false)
 	await ticks(12)
@@ -449,6 +484,12 @@ func run() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
+	if OS.get_cmdline_user_args().has("--crossbow-shared-action-source"):
+		check_crossbow_shared_action_source(lab)
+		print("MECHANIC_LAB_CROSSBOW_SHARED_SOURCE failures=", failures)
+		lab.free()
+		quit(0 if failures == 0 else 1)
+		return
 	if OS.get_cmdline_user_args().has("--crossbow-recovery-prewarm"):
 		await check_crossbow_preparation_during_ragdoll(lab)
 		print("MECHANIC_LAB_CROSSBOW_RECOVERY_PREWARM failures=", failures)
