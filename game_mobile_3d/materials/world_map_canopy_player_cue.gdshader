@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, depth_draw_never, depth_test_inverted, cull_back;
-stencil_mode read, compare_equal, 122;
+// A tree marks 122. The first covered player fragment changes it to 121,
+// the same value as a visible player sample, so overlapping surfaces blend only once.
+stencil_mode read, write, compare_less, 121;
 
 uniform sampler2D opacity_texture : filter_nearest, repeat_disable;
 uniform float cutoff = 0.0;
