@@ -174,6 +174,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Redistributes the existing fog layers over occupied view depth.
 @export var mist_depth_sampling_by_hour: Curve
 @export var cliff_air_entry_softness_by_hour: Curve
+## Amount of extra fog faded in from the playable crest, by normalized hour.
+@export var cliff_air_crest_join_by_hour: Curve
+@export_range(4., 40., .5) var cliff_air_crest_join_metres := 23.
 ## Additional in-scattering lookup distance in metres at the start of the mist.
 @export var mist_front_scatter_by_hour: Curve
 ## Reduction of base near-medium extinction, fading out toward the rear bank.

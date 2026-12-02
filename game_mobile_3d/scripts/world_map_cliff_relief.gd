@@ -7,10 +7,13 @@ const TREE_SOURCE := "Art/Environment/ForestA1/Nature/Meshes/Trees/"
 const TREE_MESH_SHA := "0c021a9b8a74e2670a9a303461290e8a6abaf440f9904a485ddb661bed59fb2e"
 const TREE_ATLAS_SHA := "7c4926e8b011c87592a3bf52ec2f247c1f0baa9feb2a765a5b6af5710131cd75"
 const GRID_METRES := 2.
+const CREST_OVERLAP_METRES := 2.
 
 var _tree_material: ShaderMaterial
 var _air_tint := Vector3.INF
 var _air_entry_softness := 0.0
+var _air_crest_edge := Vector2.ZERO
+var _air_crest_join := Vector2.ZERO
 
 func build_relief(world: Node3D, reach: int, tree_sites: PackedVector2Array) -> bool:
 	var source: Array = world.geometry._terrain_sources.get("stone_block", [])
@@ -25,6 +28,7 @@ func build_relief(world: Node3D, reach: int, tree_sites: PackedVector2Array) -> 
 	if not low.is_finite() or not high.is_finite() or high.x <= low.x or high.y <= low.y \
 			or (high - low).x > 270. or (high - low).y > 270.:
 		return false
+	_air_crest_edge = low + Vector2.ONE * CREST_OVERLAP_METRES
 	var from_grid := Vector2i(floori((low.x - reach) / GRID_METRES), floori((low.y - reach) / GRID_METRES))
 	var to_grid := Vector2i(ceili((high.x + 10.) / GRID_METRES), ceili((high.y + 10.) / GRID_METRES))
 	var lower_y := floori(float(bounds.min[1])) + 1
@@ -36,7 +40,7 @@ func build_relief(world: Node3D, reach: int, tree_sites: PackedVector2Array) -> 
 	for z in range(from_grid.y, to_grid.y):
 		for x in range(from_grid.x, to_grid.x):
 			var point := Vector2(x, z) * GRID_METRES
-			var outside := maxf(low.x + 2. - point.x, low.y + 2. - point.y)
+			var outside := maxf(_air_crest_edge.x - point.x, _air_crest_edge.y - point.y)
 			if outside <= 0.:
 				continue
 			var broad := noise.get_noise_2d(point.x * .60, point.y * .60)
@@ -83,11 +87,16 @@ func build_relief(world: Node3D, reach: int, tree_sites: PackedVector2Array) -> 
 	world.look.materials["cliff-relief:spruce"] = _tree_material
 	return true
 
-func set_air(environment: Environment, hour: float, entry_softness := 0.0) -> void:
+func set_air(environment: Environment, hour: float, entry_softness := 0.0, crest_join := Vector2.ZERO) -> void:
 	if entry_softness != _air_entry_softness:
 		_air_entry_softness = entry_softness
 		material.set_shader_parameter("distant_air_entry_softness", entry_softness)
 		_tree_material.set_shader_parameter("distant_air_entry_softness", entry_softness)
+	if crest_join != _air_crest_join:
+		_air_crest_join = crest_join
+		var crest := Vector4(_air_crest_edge.x, _air_crest_edge.y, crest_join.x, crest_join.y)
+		material.set_shader_parameter("distant_air_crest", crest)
+		_tree_material.set_shader_parameter("distant_air_crest", crest)
 	var color := environment.fog_light_color.srgb_to_linear()
 	var daylight := smoothstep(5.2, 7., hour) * (1. - smoothstep(17.5, 19.5, hour))
 	var tint := Vector3(color.r,color.g,color.b) * lerpf(.107, .169, daylight)

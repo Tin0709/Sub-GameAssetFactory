@@ -14,6 +14,8 @@ uniform sampler2DArray source_terrain_tiles : source_color, filter_linear_mipmap
 #endif
 uniform vec3 distant_air_color;
 uniform float distant_air_entry_softness = 0.0;
+// World-space join for the extra fog, independent of the shared medium.
+uniform vec4 distant_air_crest = vec4(0.0); // XZ edge, width, strength.
 varying vec3 world_point;
 varying vec3 world_normal;
 
@@ -58,6 +60,12 @@ void fragment() {
 		float lag = 6.0 * (t - t * t * t * (1.0 - 0.5 * t));
 		float inner_band = 1.0 - smoothstep(8.0, 23.0, distance_in_air);
 		distance_in_air = max(0.0, distance_in_air - lag * inner_band * distant_air_entry_softness);
+	}
+	if (distant_air_crest.w > 0.0) {
+		vec2 outside = distant_air_crest.xy - world_point.xz;
+		float crest_distance = max(outside.x, outside.y);
+		float settled = smoothstep(0.0, distant_air_crest.z, crest_distance);
+		distance_in_air *= mix(1.0, settled, distant_air_crest.w);
 	}
 	float far_opacity = (1.0 - near_air.a) * (1.0 - exp(-distance_in_air * .056));
 	float opacity = near_air.a + far_opacity;

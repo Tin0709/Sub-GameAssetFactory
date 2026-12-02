@@ -1245,9 +1245,14 @@ func refresh_cliff_vista() -> void:
 		cliff_relief.visible = use_relief
 		if use_relief:
 			var entry := 0.0
+			var crest := Vector2.ZERO
 			if _biome_profile != null:
 				entry = DayNight.sample_curve(_biome_profile.cliff_air_entry_softness_by_hour, hour / 24., 0.)
-			cliff_relief.set_air(env, hour, clampf(entry * feather, 0., 1.))
+				var strength := DayNight.sample_curve(_biome_profile.cliff_air_crest_join_by_hour, hour / 24., 0.)
+				if is_finite(_biome_profile.cliff_air_crest_join_metres) and strength > 0. and feather > 0.:
+					crest = Vector2(clampf(_biome_profile.cliff_air_crest_join_metres, 4., 40.),
+						clampf(strength * feather, 0., 1.))
+			cliff_relief.set_air(env, hour, clampf(entry * feather, 0., 1.), crest)
 	distant_terrain.update_vista(active and not use_relief, env, camera, hour, feather)
 
 func _sync_distant_terrain() -> void:
