@@ -574,6 +574,11 @@ func _handoff_wall_clearance() -> Vector3:
 						var size: Vector3 = (collider.shape as BoxShape3D).size
 						_handoff_box_snapshot[body] = AABB(-0.5 * size, size)
 		var shift := _blend_wall_handoff(space, collision_mask, overlaps, bounds)
+		if reconcile_attack_shoulders and not sweep_baby_attack_handoff \
+				and _limit_first_contact_stretch and not use_tuned_wall_sweep:
+			# The blend can free an arm while leaving its translated shoulder high.
+			# Retry the anchor fit on the cleared launch pose.
+			_fit_attack_shoulders(shift)
 		_handoff_query_snapshot.clear()
 		_handoff_box_snapshot.clear()
 		return shift
@@ -658,7 +663,7 @@ func _clear_sabre_shoulder_handoff(space: PhysicsDirectSpaceState3D, wall: RID, 
 			return shift
 	return shift + clearance
 
-func _fit_attack_shoulders() -> bool:
+func _fit_attack_shoulders(shift := Vector3.ZERO) -> bool:
 	# A&S can translate the shoulders during windup. Seat the MD2 joints
 	# before the first solve so the cone joints start from connected anchors.
 	var space := skeleton.get_world_3d().direct_space_state
@@ -670,13 +675,14 @@ func _fit_attack_shoulders() -> bool:
 		if gap.length_squared() <= (2.0 * SOURCE_ANCHOR_TOLERANCE) ** 2:
 			continue
 		var arm: PhysicalBone3D = bodies[name]
+		var launch_pose := pose.translated(shift)
 		var motion := gap
-		if _test_projection_motion(arm, pose, gap):
-			motion = _shoulder_handoff_slide(arm, space, pose, gap)
+		if _test_projection_motion(arm, launch_pose, gap):
+			motion = _shoulder_handoff_slide(arm, space, launch_pose, gap)
 			if motion.is_zero_approx():
 				# The box can be embedded while its centre still clears the wall.
 				# Let the existing wall handoff choose a pose in that case.
-				var points := _terrain_contacts_at(arm, space, pose)
+				var points := _terrain_contacts_at(arm, space, launch_pose)
 				for i in range(0, points.size(), 2):
 					var offset := points[i + 1] - points[i]
 					var depth := offset.length()
@@ -702,6 +708,17 @@ func _shoulder_handoff_slide(arm: PhysicalBone3D, space: PhysicsDirectSpaceState
 	var normal := _projection_hit.get_collision_normal()
 	if not _is_fixed_wall(wall) or not _is_single_box(wall_rid) or absf(normal.y) >= MAX_WALL_NORMAL_Y:
 		return Vector3.ZERO
+	if is_zero_approx(_projection_hit.get_collision_safe_fraction()):
+		# Clear an initial overlap before sliding. A small residual at the
+		# anchor leaves room for the arm when the exact target is inside the wall.
+		var shape := (arm.get_child(0) as CollisionShape3D).shape as BoxShape3D
+		var reach := gap + normal * (1.5 * SOURCE_ANCHOR_TOLERANCE)
+		var retreat := _wall_overlap_retreat(arm, pose, shape.size * 0.5, reach, normal)
+		if not retreat.is_zero_approx():
+			var remaining := gap - retreat
+			var along_wall := remaining.slide(normal) + normal * maxf(remaining.dot(normal), 0.0)
+			if not _test_projection_motion(arm, pose.translated(retreat), along_wall):
+				return retreat + along_wall
 	var motion := gap.slide(normal)
 	if motion.is_zero_approx() or (gap - motion).length() > SOURCE_ANCHOR_TOLERANCE:
 		return Vector3.ZERO
@@ -2149,7 +2166,7 @@ func _slide_floor_wall_part(body: PhysicalBone3D, state: PhysicsDirectBodyState3
 	return state.transform.origin - start
 
 func _wall_overlap_retreat(body: PhysicalBone3D, pose: Transform3D, half_size: Vector3,
-		motion: Vector3, normal: Vector3, floor: RID) -> Vector3:
+		motion: Vector3, normal: Vector3, floor := RID()) -> Vector3:
 	# Clear the overlapping box along the requested horizontal motion in the wall's frame.
 	var wall := _projection_hit.get_collider_rid()
 	var collider := body.get_child(0) as CollisionShape3D
@@ -2191,7 +2208,7 @@ func _wall_overlap_retreat(body: PhysicalBone3D, pose: Transform3D, half_size: V
 	# all other obstacles before moving the part.
 	_projection_query.from = pose
 	_projection_query.motion = retreat
-	_projection_query.exclude_bodies = [floor, wall]
+	_projection_query.exclude_bodies = [floor, wall] if floor.is_valid() else [wall]
 	var blocked := PhysicsServer3D.body_test_motion(body.get_rid(), _projection_query)
 	_projection_query.exclude_bodies = []
 	return Vector3.ZERO if blocked else retreat

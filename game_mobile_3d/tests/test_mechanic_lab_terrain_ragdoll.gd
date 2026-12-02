@@ -1254,6 +1254,16 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			strike = Vector3(-0.882832229137421, 0.0, -0.469688475131989)
 			allowed_gap = 0.16
 			allowed_rig_gap = 0.16
+		&"pinched_shoulder":
+			# The shoulder can clear the face and follow the wall, but its exact anchor lies inside it.
+			spawn_baby = false
+			serial = 2598
+			origin = Vector3(-3.14089608192444, 0.02, -3.58842277526855)
+			yaw = 0.358175992965698
+			phase = 0.296967889864599
+			strike = Vector3(-0.887660980224609, 0.0, -0.460497617721558)
+			allowed_gap = 0.15
+			allowed_rig_gap = 0.15
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1468,6 +1478,7 @@ func run() -> void:
 	if OS.get_cmdline_user_args().has("--adult-sabre-shoulder-handoff"):
 		await check_sabre_corner_anchor(&"Arm.R", &"rear_wall_shoulder")
 		await check_sabre_corner_anchor(&"Arm.R", &"side_wall_shoulder")
+		await check_sabre_corner_anchor(&"Arm.R", &"pinched_shoulder")
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-corner-leg"):
@@ -1658,6 +1669,7 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.L", &"shoulder_launch")
 	await check_sabre_corner_anchor(&"Arm.R", &"rear_wall_shoulder")
 	await check_sabre_corner_anchor(&"Arm.R", &"side_wall_shoulder")
+	await check_sabre_corner_anchor(&"Arm.R", &"pinched_shoulder")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
