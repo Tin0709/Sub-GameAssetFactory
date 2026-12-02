@@ -484,12 +484,11 @@ func aim_sabre(index: int, serial: int, movement: Vector3) -> Vector3:
 		_aim_target = null
 	var has_live_target := is_instance_valid(_aim_target) and _aim_target.health > 0 \
 		and not _aim_target.is_queued_for_deletion()
+	var preferred := _aim_target if has_live_target else null
 	if crossbow_equipped:
-		if not has_live_target:
-			_aim_target = _find_attack_target(CrossPollinator.AIM_RANGE, movement, true)
+		_aim_target = _find_attack_target(CrossPollinator.AIM_RANGE, movement, true, preferred)
 	else:
 		var strike: Dictionary = _strikes()[index]
-		var preferred := _aim_target if has_live_target else null
 		# Even when facing it directly, a target inside the cone's front cut
 		# cannot be hit. The Pickaxe finisher starts its cone ahead of the player.
 		var minimum_reach := maxf(0.0, float(strike.cone_offset) + float(strike.cone_cutoff) - MELEE_CONE_EPSILON)
@@ -559,8 +558,7 @@ func _find_attack_target(reach: float, movement: Vector3, ranged := false, prefe
 	var reach_squared := reach * reach
 	var minimum_reach_squared := minimum_reach * minimum_reach
 	var check_launch := clear_launch.is_valid()
-	# Hold a valid melee lock through the windup to avoid switching when
-	# two zombies cross. Reacquire if the locked target can no longer be hit.
+	# Keep the current target while it remains reachable, even if another zombie moves closer.
 	if preferred != null:
 		var offset := preferred.global_position - origin
 		var distance_squared := offset.length_squared() if ranged else Vector2(offset.x, offset.z).length_squared()

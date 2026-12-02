@@ -39,10 +39,10 @@ func run() -> void:
 	await replay(lab, lab.Weapon.CROSS_POLLINATOR, false)
 	await replay(lab, lab.Weapon.BOW, false)
 	await replay(lab, lab.Weapon.BOW, true)
-	# The first Cross Pollinator shot has a one-frame windup at 60 Hz.
-	# Use two physics samples to move the target between acquisition and release.
+	# The release is 1/120 s into the shot. Resolve it across two physics ticks
+	# so the fixture can change the target between acquisition and release.
 	var physics_rate := Engine.physics_ticks_per_second
-	Engine.physics_ticks_per_second = 120
+	Engine.physics_ticks_per_second = 240
 	for scenario in ["out of range", "behind cover", "still reachable"]:
 		await replay_crossbow_windup(lab, scenario)
 	Engine.physics_ticks_per_second = physics_rate
@@ -176,6 +176,8 @@ func replay_crossbow_windup(lab: Node3D, scenario: String) -> void:
 		target.health = 100
 	var first = group.get_child(0)
 	var second = group.get_child(1)
+	var expected = first if scenario == "still reachable" else second
+	var other = second if expected == first else first
 	var wall: StaticBody3D
 	if scenario == "behind cover":
 		wall = StaticBody3D.new()
@@ -188,8 +190,13 @@ func replay_crossbow_windup(lab: Node3D, scenario: String) -> void:
 		wall.global_position = origin + Vector3(0.89, 1.50, 2.15)
 	await ticks(4)
 	var release_locks: Array[Node] = []
+	var release_angles: Array[float] = []
 	var impacts: Array[Node3D] = []
-	var on_release := func(_index, _clip, _serial, _time): release_locks.append(group._aim_target)
+	var on_release := func(_index, _clip, _serial, _time):
+		release_locks.append(group._aim_target)
+		var heading: Vector3 = lab.player.visual.global_basis.z
+		var to_target: Vector3 = expected.global_position - lab.player.global_position
+		release_angles.append(rad_to_deg(heading.slide(Vector3.UP).angle_to(to_target.slide(Vector3.UP))))
 	var on_impact := func(hit, _direction, _serial): impacts.append(hit.collider)
 	lab.player.grounded_sabre_impact.connect(on_release)
 	lab._crossbow.bolt_impact.connect(on_impact)
@@ -201,16 +208,16 @@ func replay_crossbow_windup(lab: Node3D, scenario: String) -> void:
 		first.global_position += Vector3.BACK * 0.08
 		first.reset_physics_interpolation()
 	elif wall != null:
-		wall.global_position.x = origin.x
+		first.global_position.x = origin.x + 0.95
+		first.reset_physics_interpolation()
 	else:
 		second.global_position = origin + Vector3(2.1, 0.0, -0.5)
 		second.reset_physics_interpolation()
-	await ticks(120)
-	var expected = first if scenario == "still reachable" else second
-	var other = second if expected == first else first
+	await ticks(240)
 	print("CROSSBOW_WINDUP ", JSON.stringify({"scenario": scenario, "first_hp": first.health,
-		"second_hp": second.health, "releases": release_locks.size(), "impacts": impacts.size()}))
-	check(release_locks == [expected], "%s resolves and faces the expected zombie before release" % scenario)
+		"second_hp": second.health, "facing_errors": release_angles, "impacts": impacts.size()}))
+	check(release_locks == [expected] and release_angles[0] < 1.0,
+		"%s resolves and faces the expected zombie before release" % scenario)
 	check(impacts == [expected] and expected.health == 92 and other.health == 100,
 		"%s sends one bolt to the expected zombie" % scenario)
 	lab.player.grounded_sabre_impact.disconnect(on_release)
