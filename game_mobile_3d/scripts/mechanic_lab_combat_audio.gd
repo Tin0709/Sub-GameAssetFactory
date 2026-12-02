@@ -927,6 +927,10 @@ func clear_weapon_cues() -> void:
 	_weapon_onsets.fill(false)
 	for slot in mini(VOICES_PER_POOL, _voices.size()):
 		var voice := _voices[slot]
+		var group := _voice_groups[slot]
+		# An arrow impact belongs to the projectile's contact, even after its weapon is put away.
+		if voice.playing and (group == &"crossbow_hit" or group.begins_with("bow_hit_")):
+			continue
 		voice.stop()
 		voice.stream = null
 		if slot < _started_frames.size():

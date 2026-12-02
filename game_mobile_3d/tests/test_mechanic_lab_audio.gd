@@ -2655,6 +2655,8 @@ func check_timed_projectile_impact_audio() -> void:
 				and audio._reaction_hurts.points.size() == int(hits_target)
 				and weapon._pending_impacts.is_empty(),
 				"The %s presentation submits each live cue once and ends the flight" % label)
+			print("TIMED_PROJECTILE_AUDIO ", label, " before=", before, " shown=", after,
+				" reactions=", audio._reaction_hurts.points.size(), " flight_ends=", ended.size())
 			if hits_target:
 				var slot: int = audio._voice_groups.find(cue)
 				check(slot >= 0, "The %s impact claims a mixer voice" % label)
@@ -2665,13 +2667,12 @@ func check_timed_projectile_impact_audio() -> void:
 					var menu := lab.get_node("HUD/Weapon") as OptionButton
 					menu.select(lab.Weapon.SABRE)
 					menu.item_selected.emit(lab.Weapon.SABRE)
-					check(voice.playing and voice.stream == stream and voice.global_position == point
+					check(lab._equipped_weapon == lab.Weapon.SABRE and voice.playing
+						and voice.stream == stream and voice.global_position == point
 						and audio._next_choice[cue] == after,
 						"The %s impact keeps playing from the original contact after an equipment change" % label)
 					lab._set_combat_audio(false)
 					check(not voice.playing and voice.stream == null, "Muting still stops the retained %s impact" % label)
-			print("TIMED_PROJECTILE_AUDIO ", label, " before=", before, " shown=", after,
-				" reactions=", audio._reaction_hurts.points.size(), " flight_ends=", ended.size())
 			weapon.bolt_impact.disconnect(record_hit)
 			weapon.bolt_ended.disconnect(record_end)
 			weapon.reset()
