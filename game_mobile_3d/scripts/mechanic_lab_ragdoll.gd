@@ -1990,7 +1990,7 @@ func _recover_first_wall_shoulder(joint: PhysicalPart, state: PhysicsDirectBodyS
 
 
 func _stabilize_baby_wall_leg_cones() -> void:
-	var torso: PhysicalBone3D = bodies.Chest
+	var torso := bodies.Chest as PHYSICAL_PART
 	var core := PhysicsServer3D.body_get_direct_state(torso.get_rid())
 	if core == null:
 		return
@@ -2005,8 +2005,16 @@ func _stabilize_baby_wall_leg_cones() -> void:
 		var parent_frame := core.transform * joint.parent_frame
 		var child_frame := state.transform * joint.child_frame
 		var alignment := parent_frame.basis.x.dot(child_frame.basis.x)
-		if alignment <= 0.0 or alignment >= CONE_SUPPORT_OVERSHOOT_COS:
+		if alignment <= 0.0:
 			continue
+		if alignment >= CONE_SUPPORT_OVERSHOOT_COS:
+			# Predict the next dot product using the angular speeds the bodies can retain.
+			var leg := joint.body as PHYSICAL_PART
+			var angular_difference := core.angular_velocity.limit_length(torso.maximum_angular_speed) \
+				- state.angular_velocity.limit_length(leg.maximum_angular_speed)
+			var alignment_rate := angular_difference.dot(parent_frame.basis.x.cross(child_frame.basis.x))
+			if alignment + alignment_rate * state.step >= CONE_SUPPORT_OVERSHOOT_COS:
+				continue
 		if not braced:
 			for part in _physical_parts:
 				var support := PhysicsServer3D.body_get_direct_state(part.rid)
