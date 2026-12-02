@@ -764,6 +764,10 @@ func check_combat_puff_wall_fragments(tilt_degrees := 0.0) -> void:
 		var without_puff := await read_viewport(root)
 		check(blocked.get_data() == without_puff.get_data(), "Dust from the impact does not show through the thin wall")
 		puff.sprite.show()
+		# The geometry check traces pixel centres. MSAA resolve can also change
+		# pixels whose centres miss the wall, so capture this pass without it.
+		var previous_msaa := root.msaa_3d
+		root.msaa_3d = Viewport.MSAA_DISABLED
 		camera.global_position = focus - side * 2.6 + forward * 2.2 + Vector3.UP * 2.35
 		camera.look_at(focus)
 		var impact_side := await read_viewport(root)
@@ -779,6 +783,7 @@ func check_combat_puff_wall_fragments(tilt_degrees := 0.0) -> void:
 		puff.sprite.hide()
 		check(impact_side.get_data() != (await read_viewport(root)).get_data(), "The attack side still shows the dust")
 		check_puff_clipped_pixels(camera, wall, box, puff, impact_side, unclipped)
+		root.msaa_3d = previous_msaa
 		paused = false
 	lab.free()
 
