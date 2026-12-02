@@ -340,6 +340,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Start, centre and end in clock hours, followed by the slowdown at the centre.
 ## Applies to the matched directional shadows and the fields baked along that arc.
 @export var afternoon_zenith_pacing := Vector4.ZERO
+## Optional normalized clock remap across the start and end of afternoon_zenith_pacing.
+## Match (0, 0) and (1, 1) with unit endpoint tangents to keep the neighboring hours smooth.
+@export var afternoon_pacing_curve: Curve
 ## Game clock window for the final sunset fade. An empty interval disables it.
 @export var dusk_key_fade_hours := Vector2.ZERO
 @export_range(0., 1., .01) var dusk_key_fade_strength := 0.
@@ -386,6 +389,10 @@ func afternoon_direction_hour(hour: float, strength: float) -> float:
 	var window := afternoon_zenith_pacing
 	if not has_afternoon_zenith_pacing() or hour <= window.x or hour >= window.z or strength <= 0.0:
 		return hour
+	if afternoon_pacing_curve != null and afternoon_pacing_curve.point_count >= 2:
+		var phase := inverse_lerp(window.x, window.z, hour)
+		var chosen_hour := lerpf(window.x, window.z, afternoon_pacing_curve.sample(phase))
+		return lerpf(hour, chosen_hour, clampf(strength, 0.0, 1.0))
 	var offset := hour - window.y
 	var span := window.y - window.x if offset < 0.0 else window.z - window.y
 	var position := offset / span
