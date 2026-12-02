@@ -109,6 +109,7 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 	if _numbers.is_empty():
 		return
 	var glyph_count := 0
+	var direct_glyph_count := 0
 	var has_new_numbers := false
 	for i in range(_numbers.size() - 1, -1, -1):
 		var number := _numbers[i]
@@ -124,7 +125,10 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 			if _available_numbers.size() < INITIAL_CAPACITY:
 				_available_numbers.append(number)
 		else:
-			glyph_count += number.ascii_digits.size()
+			var count := number.ascii_digits.size()
+			glyph_count += count
+			if not number.splash:
+				direct_glyph_count += count
 	if glyph_count == 0:
 		multimesh.visible_instance_count = 0
 		return
@@ -148,8 +152,7 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 			or (number.depth == previous_depth and number.hit_order < previous_hit_order)
 		previous_depth = number.depth
 		previous_hit_order = number.hit_order
-	# Draw farther glyphs first, including when two fading numbers overlap.
-	# At the same depth, later hits draw over earlier hits.
+	# Sort far to near within each draw group, with later hits last at equal depth.
 	if needs_sort:
 		_numbers.sort_custom(func(a: DamageNumber, b: DamageNumber) -> bool:
 			return a.depth < b.depth or (a.depth == b.depth and a.hit_order < b.hit_order))
@@ -159,7 +162,9 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 		elif _numbers.size() == 1:
 			_numbers[0].layout_pending = false
 	var player_bounds := _player_popup_bounds(player_popups, camera_side, camera_up)
-	var slot := 0
+	# Emit splash glyphs before primary hits in the same instance batch.
+	var splash_slot := 0
+	var direct_slot := glyph_count - direct_glyph_count
 	var local_from_world := global_transform.affine_inverse()
 	for number in _numbers:
 		var scale := _number_scale(number.age)
@@ -174,6 +179,7 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 		var spacing := camera_side * (DIGIT_ADVANCE * NUMBER_PIXEL_SIZE * scale)
 		var digits := number.ascii_digits
 		var middle := (digits.size() - 1) * 0.5
+		var slot := splash_slot if number.splash else direct_slot
 		for i in digits.size():
 			var origin := centre + spacing * (i - middle)
 			var point := local_from_world * origin
@@ -193,6 +199,10 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 				multimesh.set_instance_transform(slot, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * scale), point))
 				multimesh.set_instance_custom_data(slot, Color(digit, alpha, 0.0, 0.0))
 			slot += 1
+		if number.splash:
+			splash_slot = slot
+		else:
+			direct_slot = slot
 	if upload_buffer:
 		multimesh.buffer = _instance_buffer
 	multimesh.visible_instance_count = glyph_count
