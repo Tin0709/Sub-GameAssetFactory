@@ -31,6 +31,22 @@ func run() -> void:
 		check(lab._body_wall_mask._prepared_surfaces.is_empty(), "Body cover samples still wait for the first scene draw")
 	lab.set_process(false)
 	lab._set_combat_audio(false)
+	if lab._can_prepare_ranged_cover():
+		var body_draw := -1
+		var landing_draw := -1
+		var covered_dust_draw := -1
+		var effects := lab.get_node("CombatEffects")
+		for frame in 4:
+			await RenderingServer.frame_pre_draw
+			if effects.has_node("RangedBodyCoverPipelineSample"):
+				body_draw = frame
+			if effects.has_node("LandingDustPipelineSample"):
+				landing_draw = frame
+			if effects.has_node("CoveredGroundSmokePipelineSample"):
+				covered_dust_draw = frame
+			await RenderingServer.frame_post_draw
+		check(body_draw >= 0 and landing_draw == body_draw + 1 and covered_dust_draw == landing_draw + 1,
+			"Body cover and the two landing dust samples use three successive draws")
 	# Exercise the paced fallback even on renderers that prepare at scene entry.
 	lab._next_projectile_shader = 0
 	var previous_cap := Engine.max_fps
