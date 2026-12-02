@@ -1348,7 +1348,7 @@ func _sample_ranged_wall_mask() -> void:
 	material.set_shader_parameter(&"blade_blocker_cylinders", cover.cylinder_mask)
 	axes.resize(3 * BLADE_WALL_LIMIT)
 	material.set_shader_parameter(&"blocker_axes", axes)
-	_body_wall_mask.sample(_player_flash_meshes, axes, count, cover.cylinder_mask, _player_flash_material)
+	_body_wall_mask.sample(_player_flash_meshes, axes, count, cover.cylinder_mask, _player_flash_material, showcase.mist)
 	if mount.material_override != material:
 		mount.material_override = material
 	_ranged_wall_mount = mount

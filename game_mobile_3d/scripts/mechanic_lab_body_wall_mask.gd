@@ -17,7 +17,7 @@ var _flash: ShaderMaterial
 
 
 func sample(meshes: Array[MeshInstance3D], axes: PackedVector4Array, count: int, cylinders: int,
-		flash: ShaderMaterial) -> void:
+		flash: ShaderMaterial, mist: Node3D) -> void:
 	_active.clear()
 	for mesh in meshes:
 		if mesh.name not in BODY_MESHES or not mesh.is_visible_in_tree():
@@ -31,7 +31,7 @@ func sample(meshes: Array[MeshInstance3D], axes: PackedVector4Array, count: int,
 				_installed[mesh] = material
 				mesh.set_surface_override_material(0, material)
 		elif source is ShaderMaterial:
-			material = source if _installed.get(mesh) == source else _adapt_player_shader(source)
+			material = source if _installed.get(mesh) == source else _adapt_player_shader(source, mist)
 		if material != null and material not in _active:
 			_active.append(material)
 	_flash = flash
@@ -55,7 +55,7 @@ func clear() -> void:
 	_installed.clear()
 	for material in _original_shaders:
 		var original := _original_shaders[material]
-		if material.shader == _variants.get(original):
+		if _base_shader(material.shader) == _variants.get(_base_shader(original)):
 			material.shader = original
 	_original_shaders.clear()
 	if _flash != null:
@@ -64,25 +64,31 @@ func clear() -> void:
 	_active.clear()
 
 
-func _adapt_player_shader(material: ShaderMaterial) -> ShaderMaterial:
-	# Keep the Lab's live lighting material instance and its day/night inputs.
+func _adapt_player_shader(material: ShaderMaterial, mist: Node3D) -> ShaderMaterial:
+	# Compose with the existing mist variant so its binder can keep updating this material.
 	var original := material.shader
-	if original == null:
+	var base := _base_shader(original)
+	if base == null:
 		return null
 	var previous := _original_shaders.get(material) as Shader
-	if previous != null and original == _variants.get(previous):
+	if previous != null and base == _variants.get(_base_shader(previous)):
 		return material
 	const FRAGMENT := "\nvoid fragment(){"
-	if not original.code.contains("#define GAF_PLAYER_CUTOUT") or not original.code.contains(FRAGMENT):
+	if not base.code.contains("#define GAF_PLAYER_CUTOUT") or not base.code.contains(FRAGMENT):
 		return null
-	if not _variants.has(original):
+	if not _variants.has(base):
 		var variant := Shader.new()
-		variant.code = original.code.replace(FRAGMENT,
+		variant.code = base.code.replace(FRAGMENT,
 			"\n#include \"%s\"%s\n\tlab_clip_body_cover(actor_world);" % [COVER_INCLUDE, FRAGMENT])
-		_variants[original] = variant
+		_variants[base] = variant
+	var cover_shader := _variants[base] as Shader
 	_original_shaders[material] = original
-	material.shader = _variants[original]
+	material.shader = mist.material_variant(cover_shader) if original != base and mist != null else cover_shader
 	return material
+
+
+func _base_shader(shader: Shader) -> Shader:
+	return shader.get_meta(&"gaf_mist_base", shader) if shader != null else null
 
 
 func _standard_mask(source: StandardMaterial3D) -> ShaderMaterial:
