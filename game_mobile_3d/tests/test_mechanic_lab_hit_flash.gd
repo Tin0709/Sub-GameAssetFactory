@@ -273,6 +273,7 @@ func run() -> void:
 	await check_direct_damage_number_pop_clearance()
 	await check_direct_damage_number_viewport_edges()
 	await check_damage_number_bar_clearance()
+	await check_focused_health_bars()
 	if DisplayServer.get_name() != "headless":
 		await check_health_bar_visibility()
 		await check_projectile_feedback_presentation()
@@ -337,6 +338,70 @@ func check_melee_feedback_order() -> void:
 				"Both numbers draw and the deferred one stays anchored where the melee hit landed")
 		target.free()
 	lab.free()
+
+func check_focused_health_bars() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(8)
+	var picker := lab.get_node_or_null("HUD/ImpactFxPanel/Rows/HealthBarMode") as OptionButton
+	check(picker != null and picker.item_count >= 2, "Lab offers focused health bars alongside full bars")
+	if picker == null:
+		lab.free()
+		return
+	var group := lab.get_node("Zombies")
+	var bars := lab.get_node("ZombieHealthBars") as HealthBars
+	for baby in [false, true]:
+		check(group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, baby),
+			"Spawn both adult and baby fixtures")
+	if group.get_child_count() < 2:
+		lab.free()
+		return
+	var adult = group.get_child(0)
+	var baby = group.get_child(1)
+	adult.set_physics_process(false)
+	baby.set_physics_process(false)
+	var full: Dictionary = lab._capture_tuning()
+	check(bars.multimesh.visible_instance_count == 2, "Default mode displays every living target")
+	picker.select(1)
+	picker.item_selected.emit(1)
+	var focused: Dictionary = lab._capture_tuning()
+	check(bars.multimesh.visible_instance_count == 0, "Focused mode hides lines over untouched targets")
+	adult.take_hit(6, Vector3.RIGHT, Vector2.ZERO, 0.0)
+	var splash: Dictionary = baby.take_hit(2, Vector3.RIGHT, Vector2.ZERO, 0.0, 0.0, 0, 0.0, 0.33, true)
+	splash.splash = true
+	baby.show_deferred_hit(splash)
+	await process_frame
+	await process_frame
+	var visible_centres := bars.positions_for_damage_layout()
+	check(bars.multimesh.visible_instance_count == 1 and visible_centres.size() == 1
+		and visible_centres[0].is_equal_approx(adult._feedback.to_global(Vector3.UP * HealthBars.BAR_HEIGHT)),
+		"A splash number does not take the place of the direct target's bar")
+	baby.take_hit(4, Vector3.RIGHT, Vector2.ZERO, 0.0)
+	await process_frame
+	await process_frame
+	visible_centres = bars.positions_for_damage_layout()
+	check(bars.multimesh.visible_instance_count == 1 and visible_centres.size() == 1
+		and visible_centres[0].is_equal_approx(baby._feedback.to_global(Vector3.UP * HealthBars.BAR_HEIGHT)),
+		"A new primary hit transfers the bar to the baby-height anchor")
+	await ticks(106)
+	check(bars.multimesh.visible_instance_count == 0 and bars.positions_for_damage_layout().is_empty(),
+		"An inactive focus bar expires from rendering and damage layout")
+	lab._apply_tuning(full)
+	check(bars.multimesh.visible_instance_count == 2 and bars.positions_for_damage_layout().size() == 2,
+		"Restoring a full preset restores both tracked bars")
+	lab._apply_tuning(focused)
+	check(picker.selected == 1 and bars.multimesh.visible_instance_count == 0,
+		"A preset round trip restores focused visibility")
+	adult.take_hit(2, Vector3.RIGHT, Vector2.ZERO, 0.0)
+	adult.take_hit(500, Vector3.RIGHT, Vector2.ZERO, 0.0)
+	await process_frame
+	await process_frame
+	check(bars.multimesh.visible_instance_count == 0 and bars.positions_for_damage_layout().is_empty(),
+		"A lethal hit removes the focused bar")
+	lab.free()
+
+
 
 func check_health_bar_visibility() -> void:
 	var viewport := SubViewport.new()
