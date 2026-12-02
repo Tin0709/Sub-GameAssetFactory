@@ -34,10 +34,18 @@ func run() -> void:
 	var lab = Lab.instantiate()
 	root.add_child(lab)
 	current_scene = lab
+	lab._set_combat_audio(false)
 	await ticks(12)
 	await replay(lab, lab.Weapon.CROSS_POLLINATOR, false)
 	await replay(lab, lab.Weapon.BOW, false)
 	await replay(lab, lab.Weapon.BOW, true)
+	# The first Cross Pollinator shot has a one-frame windup at 60 Hz.
+	# Use two physics samples to move the target between acquisition and release.
+	var physics_rate := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = 120
+	for scenario in ["out of range", "behind cover", "still reachable"]:
+		await replay_crossbow_windup(lab, scenario)
+	Engine.physics_ticks_per_second = physics_rate
 	print("MECHANIC_LAB_RANGED_AIM ", JSON.stringify({"failures": failures}))
 	quit(0 if failures.is_empty() else 1)
 
@@ -149,3 +157,66 @@ func replay(lab: Node3D, weapon: int, charged: bool) -> void:
 	lab.reset_player()
 	target.free()
 	post.free()
+
+func replay_crossbow_windup(lab: Node3D, scenario: String) -> void:
+	lab.reset_player()
+	lab._select_weapon(lab.Weapon.CROSS_POLLINATOR)
+	await ticks(24)
+	var origin: Vector3 = lab.player.global_position
+	var group = lab.get_node("Zombies")
+	var range_case := scenario == "out of range"
+	var first_offset := Vector3(0.0, 0.0, 7.46) if range_case else Vector3(0.0, 0.0, 3.0)
+	var second_offset := Vector3(7.18, 0.0, -2.09) if range_case else Vector3(3.5, 0.0, -1.4)
+	for offset in [first_offset, second_offset]:
+		lab.get_node("HUD/SpawnZombie").pressed.emit()
+		var target = group.get_child(group.get_child_count() - 1)
+		target.set_physics_process(false)
+		target.global_position = origin + offset
+		target.reset_physics_interpolation()
+		target.health = 100
+	var first = group.get_child(0)
+	var second = group.get_child(1)
+	var wall: StaticBody3D
+	if scenario == "behind cover":
+		wall = StaticBody3D.new()
+		var collision := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(1.7, 3.0, 0.30)
+		collision.shape = box
+		wall.add_child(collision)
+		lab.add_child(wall)
+		wall.global_position = origin + Vector3(0.89, 1.50, 2.15)
+	await ticks(4)
+	var release_locks: Array[Node] = []
+	var impacts: Array[Node3D] = []
+	var on_release := func(_index, _clip, _serial, _time): release_locks.append(group._aim_target)
+	var on_impact := func(hit, _direction, _serial): impacts.append(hit.collider)
+	lab.player.grounded_sabre_impact.connect(on_release)
+	lab._crossbow.bolt_impact.connect(on_impact)
+	key(KEY_E, true)
+	await ticks(1)
+	check(release_locks.is_empty() and group._aim_target == first, "%s acquires the first zombie before release" % scenario)
+	key(KEY_E, false)
+	if range_case:
+		first.global_position += Vector3.BACK * 0.08
+		first.reset_physics_interpolation()
+	elif wall != null:
+		wall.global_position.x = origin.x
+	else:
+		second.global_position = origin + Vector3(2.1, 0.0, -0.5)
+		second.reset_physics_interpolation()
+	await ticks(120)
+	var expected = first if scenario == "still reachable" else second
+	var other = second if expected == first else first
+	print("CROSSBOW_WINDUP ", JSON.stringify({"scenario": scenario, "first_hp": first.health,
+		"second_hp": second.health, "releases": release_locks.size(), "impacts": impacts.size()}))
+	check(release_locks == [expected], "%s resolves and faces the expected zombie before release" % scenario)
+	check(impacts == [expected] and expected.health == 92 and other.health == 100,
+		"%s sends one bolt to the expected zombie" % scenario)
+	lab.player.grounded_sabre_impact.disconnect(on_release)
+	lab._crossbow.bolt_impact.disconnect(on_impact)
+	lab.reset_player()
+	first.free()
+	second.free()
+	if wall != null:
+		wall.free()
