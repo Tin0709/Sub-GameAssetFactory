@@ -409,8 +409,13 @@ func run_held_combo() -> void:
 		fewest_living = mini(fewest_living, group._living_count)
 		var active_ragdolls := count_active_ragdolls() if group.get_child_count() > group._living_count else 0
 		peak_ragdolls = maxi(peak_ragdolls, active_ragdolls)
-		if soak and (tick % sample_ticks == 0 or tick == combo_ticks):
+		var defeated: bool = lab.player_health <= 0
+		if soak and (tick % sample_ticks == 0 or tick == combo_ticks or defeated):
 			record_soak_sample(tick, trace.size(), active_ragdolls)
+		if defeated:
+			failures.append("%d: Player defeated after %d of %d combo ticks" % [population, tick, combo_ticks])
+			break
+	var elapsed_seconds := float(Engine.get_physics_frames() - phase_started_tick) / Engine.physics_ticks_per_second
 	press_attack(false)
 	finish_phase()
 	physics_frame.disconnect(refill)
@@ -424,7 +429,7 @@ func run_held_combo() -> void:
 		splash_strikes += int(count > 1)
 		peak_contacts = maxi(peak_contacts, count)
 	print("POPULATION_COMBO ", JSON.stringify({
-		"population": population, "cycle": cycle, "weapon": combo_weapon, "seconds": combo_seconds,
+		"population": population, "cycle": cycle, "weapon": combo_weapon, "seconds": elapsed_seconds,
 		"accepted_attacks": attacks.size(), "damaging_attacks": contacts.size(), "damage_contacts": damage_contacts,
 		"multi_target_attacks": splash_strikes, "max_targets_per_attack": peak_contacts,
 		"kills": kills[0], "reinforcements": spawned[0], "fewest_living": fewest_living,
