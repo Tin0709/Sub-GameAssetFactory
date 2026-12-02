@@ -2782,7 +2782,7 @@ func _ground_cue_crosses_stone_caps(receiver: StaticBody3D, destination: StaticB
 func _stone_cap_candidates(receiver: Node, to_floor: Transform3D, top: float) -> Array[Dictionary]:
 	var caps: Array[Dictionary] = []
 	for body in $ArenaFixtures.get_children():
-		if body == receiver or not body is StaticBody3D:
+		if body == receiver or not body is StaticBody3D or (body.collision_layer & 1) == 0:
 			continue
 		var collision := body.get_node_or_null("Collision") as CollisionShape3D
 		var box := collision.shape as BoxShape3D if collision != null else null

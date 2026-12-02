@@ -47,6 +47,19 @@ bool crosses_cap_edge(vec4 cap, vec4 next_cap, vec2 point) {
 }
 
 bool has_cap_path(vec2 point) {
+	int targets = 0;
+	for (int i = 1; i <= neighbor_count; i++) {
+		vec4 cap = support_caps[i];
+		if (all(greaterThanEqual(point, cap.xy)) && all(lessThanEqual(point, cap.zw))) {
+			if (crosses_cap_edge(support_caps[0], cap, point)) {
+				return true;
+			}
+			targets |= 1 << i;
+		}
+	}
+	if (targets == 0 || neighbor_count < 2) {
+		return false;
+	}
 	// A level cap can receive the wave only along a continuous radial path.
 	// Visit each cap once, following only the shared edges crossed by this ray.
 	int pending = 1;
@@ -66,7 +79,7 @@ bool has_cap_path(vec2 point) {
 			if (!crosses_cap_edge(support_caps[current], cap, point)) {
 				continue;
 			}
-			if (all(greaterThanEqual(point, cap.xy)) && all(lessThanEqual(point, cap.zw))) {
+			if ((targets & bit) != 0) {
 				return true;
 			}
 			reached |= bit;
