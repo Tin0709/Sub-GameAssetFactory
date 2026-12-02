@@ -1777,6 +1777,8 @@ func check_ground_cue_weapon_switch(lab) -> void:
 
 func check_shockwave_handoff(lab) -> void:
 	lab.reset_player()
+	for i in 12:
+		await physics_frame
 	lab._select_weapon(lab.Weapon.PICKAXE)
 	for i in 12:
 		await physics_frame
