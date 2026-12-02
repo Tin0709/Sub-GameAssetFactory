@@ -9,6 +9,10 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var display_name := "Temperate meadow"
 ## Screen footprint filtering for the authored source-atlas dirt shoulder.
 @export_range(0., 1., .01) var source_path_edge_filter := 0.
+## Alternate albedo tiles in the verified local atlas. XY is the top, ZW is the side.
+@export var source_grass_atlas_tiles := Vector4i(-1, -1, -1, -1)
+## Blend from the primary tiles over normalized time of day.
+@export var source_grass_atlas_blend_by_hour: Curve
 ## The existing reference route requires matching private Forest data.
 @export var use_forest_reference := false
 @export_group("Private reference data")
@@ -459,6 +463,12 @@ func shadow_edge_blur_hour_scale(hour: float, strength: float = 1.) -> float:
 	var gain := DayNight.sample_curve(shadow_edge_blur_by_hour, fposmod(hour, 24.) / 24., 0.)
 	return 1. + clampf(gain * strength, 0., 1.)
 
+
+func sample_source_grass_atlas_blend(hour: float) -> float:
+	if not is_finite(hour):
+		return 0.
+	var amount := DayNight.sample_curve(source_grass_atlas_blend_by_hour, fposmod(hour, 24.) / 24., 0.)
+	return clampf(amount, 0., 1.) if is_finite(amount) else 0.
 
 func ambient_hour_scale(hour: float, strength: float = 1.) -> float:
 	var time := fposmod(hour, 24.) / 24.

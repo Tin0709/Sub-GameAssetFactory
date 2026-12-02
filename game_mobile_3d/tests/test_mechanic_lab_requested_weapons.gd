@@ -346,6 +346,17 @@ func check_crossbow_mesh_preparation(lab: Node3D) -> void:
 	var action_scene: Node3D = clips.get(shot_path)
 	check(is_instance_valid(action_scene) and not action_scene.is_inside_tree(),
 		"Both shot entries share one prepared source scene before equip")
+	if is_instance_valid(action_scene):
+		var source_mixer := action_scene.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+		for name in source_mixer.get_animation_list():
+			if name == "RESET":
+				continue
+			var source_shot := source_mixer.get_animation(name)
+			var source_frame_count := roundi(source_shot.length * 30.0) + 1
+			var most_keys := 0
+			for track in source_shot.get_track_count():
+				most_keys = maxi(most_keys, source_shot.track_get_key_count(track))
+			check(most_keys == source_frame_count, "The prepared Crossbow shot uses the authored 30 Hz key count")
 	equip(lab.get_node("HUD/Weapon"), lab.Weapon.CROSS_POLLINATOR)
 	check(lab._crossbow != null and lab._crossbow.bolt_mesh == prepared.get(&"bolt")
 		and lab._crossbow_mount.mesh == prepared.get(&"carry")

@@ -3,14 +3,15 @@ extends RefCounted
 const MANIFEST := "godot_lab/world_map_unified_showcase_v001/terrain_source_atlas_v001/sources.private.json"
 const TILE_KEYS := ["grass_top", "grass_side", "dirt", "path", "stone"]
 const TILE_SIZE := 16
+const NO_ALTERNATE_GRASS := Vector4i(-1, -1, -1, -1)
 
-static func load_tiles() -> Texture2DArray:
-	return _load_surface_arrays(false).get("grass")
+static func load_tiles(alternate_grass := NO_ALTERNATE_GRASS) -> Texture2DArray:
+	return _load_surface_arrays(false, alternate_grass).get("grass")
 
 static func load_lab_tiles() -> Dictionary[String, Texture2DArray]:
 	return _load_surface_arrays(true)
 
-static func _load_surface_arrays(include_lab_surfaces: bool) -> Dictionary[String, Texture2DArray]:
+static func _load_surface_arrays(include_lab_surfaces: bool, alternate_grass := NO_ALTERNATE_GRASS) -> Dictionary[String, Texture2DArray]:
 	var surfaces: Dictionary[String, Texture2DArray] = {}
 	if not OS.has_feature("editor"):
 		return surfaces
@@ -58,12 +59,26 @@ static func _load_surface_arrays(include_lab_surfaces: bool) -> Dictionary[Strin
 		surface_reflectance.append(sum / float(TILE_SIZE * TILE_SIZE))
 		image.generate_mipmaps()
 		images.append(image)
+	var alternate_side: ImageTexture
+	if not include_lab_surfaces and alternate_grass != NO_ALTERNATE_GRASS:
+		var bounds := Rect2i(Vector2i.ZERO, atlas.get_size())
+		var extent := Vector2i(TILE_SIZE, TILE_SIZE)
+		var top_rect := Rect2i(Vector2i(alternate_grass.x, alternate_grass.y), extent)
+		var side_rect := Rect2i(Vector2i(alternate_grass.z, alternate_grass.w), extent)
+		if bounds.encloses(top_rect) and bounds.encloses(side_rect):
+			alternate_side = _make_clamped_grass_side(atlas.get_region(side_rect))
+			if alternate_side != null:
+				var top := atlas.get_region(top_rect)
+				top.generate_mipmaps()
+				images.append(top)
 	var grass := _create_texture(images, surface_reflectance)
 	if grass == null:
 		return surfaces
 	surfaces["grass"] = grass
 	if not include_lab_surfaces:
 		grass.set_meta(&"grass_side_clamped", _make_clamped_grass_side(images[1]))
+		if alternate_side != null:
+			grass.set_meta(&"alternate_grass_side", alternate_side)
 	if include_lab_surfaces:
 		# All three flat stages share the same verified atlas read and decode.
 		for surface in ["dirt", "stone"]:

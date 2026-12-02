@@ -55,6 +55,7 @@ var _source_path_chroma := 0.0
 var _stone_twilight_color := 0.0
 var _stone_detail_softness := 0.0
 var _source_path_edge_filter := 0.0
+var _source_grass_atlas_blend := 0.0
 var _terrain_outline := Vector2(0.0, 1.0)
 var plant_meshes: Array[Array]=[]
 var materials: Dictionary={}
@@ -699,6 +700,15 @@ func set_stone_detail_softness(strength: float) -> void:
 func _publish_stone_detail_softness() -> void:
 	_set_terrain_color(&"stone_detail_mip", _stone_detail_softness * .9 if stage == 2 else 0.)
 
+func set_source_grass_atlas_blend(strength: float) -> void:
+	if strength == _source_grass_atlas_blend:
+		return
+	_source_grass_atlas_blend = strength
+	_publish_source_grass_atlas_blend()
+
+func _publish_source_grass_atlas_blend() -> void:
+	_set_terrain_color(&"source_grass_atlas_blend", _source_grass_atlas_blend if stage == 2 else 0.)
+
 func set_source_path_edge_filter(strength: float) -> void:
 	if strength == _source_path_edge_filter:
 		return
@@ -1329,6 +1339,8 @@ func set_stage(value: int) -> void:
 		_publish_stone_detail_softness()
 	if _source_path_edge_filter > 0.0:
 		_publish_source_path_edge_filter()
+	if _source_grass_atlas_blend > 0.:
+		_publish_source_grass_atlas_blend()
 	refresh_oak_root_beds()
 	level.refresh_terrain_cutaway(level.player.global_position)
 	publish_clouds(cloud_clock)
