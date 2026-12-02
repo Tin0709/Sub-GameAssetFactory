@@ -373,6 +373,7 @@ var _shake_small_mild := false
 var _shake_intensity := 1.0
 var _shake_pending := false
 var _shake_sample_time := -1.0
+var _camera_shake_cues: Array[Dictionary] = []
 var _slam_burst_frame := -1
 var _slam_burst_audio: Callable
 var _pending_attack_audio: Array[Dictionary] = []
@@ -1715,34 +1716,8 @@ func _process(delta: float) -> void:
 				var weight := smoothstep(0.0, PLAYER_HIT_FLASH_DURATION * 0.65, _player_flash_remaining)
 				for mesh: MeshInstance3D in _player_overlays:
 					mesh.set_instance_shader_parameter(&"player_hit_flash", weight)
-	if _shake_duration > 0.0:
-		# Start the pulse at its full kick on the first eligible display frame.
-		var previous_age := maxf(_shake_age, 0.0)
-		if _shake_sample_time >= 0.0:
-			var display_time: float = player.render_presenter.display_clock
-			_shake_age = minf(display_time - _shake_sample_time, _shake_duration)
-			if _shake_pending and _shake_age >= 0.0:
-				_shake_sample_time = display_time
-				_shake_age = 0.0
-				_shake_pending = false
-		elif _shake_pending:
-			_shake_pending = false
-		else:
-			_shake_age = minf(_shake_age + delta, _shake_duration)
-		var decay := 1.0 - _shake_age / _shake_duration
-		var frequency := SMALL_MILD_SHAKE_HZ if _shake_small_mild else HEAVY_SHAKE_HZ
-		var envelope := decay if _shake_small_mild else decay * decay
-		if not _shake_small_mild:
-			# An entire cycle between draws looks like a sideways shove.
-			# Limit the phase step while fading on the original display clock.
-			var cycles := (_shake_age - previous_age) * frequency
-			if cycles > 0.500001:
-				_shake_phase_delay += cycles - 0.5
-		var angle := TAU * frequency * _shake_age - TAU * _shake_phase_delay
-		var pulse := cos(angle) * envelope if _shake_age >= 0.0 else 0.0
-		camera.h_offset = camera.size * _shake_strength * pulse * _shake_intensity
-		if _shake_age >= _shake_duration:
-			_shake_duration = 0.0
+	if _shake_duration > 0.0 or not _camera_shake_cues.is_empty():
+		_present_camera_shake(delta)
 	_present_contact_light(delta)
 
 func _prepare_combat_resource(early_crowd := false) -> bool:
@@ -2172,6 +2147,12 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 	_start_camera_shake(strength * falloff, sample_time, small_mild)
 
 func _start_camera_shake(strength: float, sample_time := -1.0, small_mild := false) -> void:
+	if _shake_duration > 0.0 or not _camera_shake_cues.is_empty():
+		_camera_shake_cues.append({"strength": strength, "time": sample_time, "small_mild": small_mild})
+	else:
+		_set_camera_shake(strength, sample_time, small_mild)
+
+func _set_camera_shake(strength: float, sample_time: float, small_mild: bool) -> void:
 	_shake_strength = strength
 	_shake_age = 0.0
 	_shake_phase_delay = 0.0
@@ -2180,8 +2161,56 @@ func _start_camera_shake(strength: float, sample_time := -1.0, small_mild := fal
 	_shake_pending = true
 	_shake_sample_time = sample_time
 
+func _present_camera_shake(delta: float) -> void:
+	var display_time: float = player.render_presenter.display_clock
+	if not _camera_shake_cues.is_empty():
+		var ready: Dictionary = {}
+		for index in range(_camera_shake_cues.size() - 1, -1, -1):
+			var cue := _camera_shake_cues[index]
+			if cue.time > display_time:
+				continue
+			# Present the most recently requested ready cue when several share a frame.
+			if ready.is_empty():
+				ready = cue
+			_camera_shake_cues.remove_at(index)
+		if not ready.is_empty():
+			if _shake_pending and _shake_sample_time > display_time:
+				_camera_shake_cues.push_front({
+					"strength": _shake_strength, "time": _shake_sample_time, "small_mild": _shake_small_mild,
+				})
+			_set_camera_shake(ready.strength, ready.time, ready.small_mild)
+
+	if _shake_duration > 0.0:
+		# Start the pulse at its full kick on the first eligible display frame.
+		var previous_age := maxf(_shake_age, 0.0)
+		if _shake_sample_time >= 0.0:
+			_shake_age = minf(display_time - _shake_sample_time, _shake_duration)
+			if _shake_pending and _shake_age >= 0.0:
+				_shake_sample_time = display_time
+				_shake_age = 0.0
+				_shake_pending = false
+		elif _shake_pending:
+			_shake_pending = false
+		else:
+			_shake_age = minf(_shake_age + delta, _shake_duration)
+		var decay := 1.0 - _shake_age / _shake_duration
+		var frequency := SMALL_MILD_SHAKE_HZ if _shake_small_mild else HEAVY_SHAKE_HZ
+		var envelope := decay if _shake_small_mild else decay * decay
+		if not _shake_small_mild:
+			# An entire cycle between draws looks like a sideways shove.
+			# Limit the phase step while fading on the original display clock.
+			var cycles := (_shake_age - previous_age) * frequency
+			if cycles > 0.500001:
+				_shake_phase_delay += cycles - 0.5
+		var angle := TAU * frequency * _shake_age - TAU * _shake_phase_delay
+		var pulse := cos(angle) * envelope if _shake_age >= 0.0 else 0.0
+		camera.h_offset = camera.size * _shake_strength * pulse * _shake_intensity
+		if _shake_age >= _shake_duration:
+			_shake_duration = 0.0
+
 func _clear_camera_shake() -> void:
 	_shake_serial = -1
+	_camera_shake_cues.clear()
 	_shake_duration = 0.0
 	_shake_small_mild = false
 	_shake_pending = false
