@@ -269,6 +269,7 @@ func run() -> void:
 	await check_landing_spark_support(18.0, true)
 	await check_damage_numbers_during_render_hitch()
 	await check_overlapping_damage_number_positions()
+	await check_direct_numbers_draw_over_splash()
 	await check_direct_damage_number_pop_clearance()
 	await check_direct_damage_number_viewport_edges()
 	await check_damage_number_bar_clearance()
@@ -785,6 +786,33 @@ func check_damage_numbers_during_render_hitch() -> void:
 	numbers.present(0.5)
 	check(numbers.multimesh.visible_instance_count == 0 and numbers._numbers.is_empty(),
 		"The direct number expires after the held portion")
+	lab.free()
+
+func check_direct_numbers_draw_over_splash() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(5)
+	var numbers = lab._zombie_damage_numbers
+	var overlap: Vector3 = lab.player.global_position + Vector3.UP * 2.0
+	var camera: Camera3D = lab.camera
+	# Add labels in front of and behind the primary hit in actual camera depth.
+	# Use one buffer below and one above the bulk-upload threshold.
+	for extra: int in [0, 46]:
+		numbers._numbers.clear()
+		numbers.add_number(42, overlap, Vector3.ZERO)
+		numbers.add_number(6, overlap + camera.global_basis.z * 0.12, Vector3.ZERO, true)
+		numbers.add_number(7, overlap - camera.global_basis.z * 0.12, Vector3.ZERO, true)
+		for i in extra:
+			numbers.add_number(8, overlap + camera.global_basis.x * (1.0 + i * 0.1), Vector3.ZERO, true)
+		for number in numbers._numbers:
+			number.layout_pending = false
+		numbers.present(0.0)
+		var glyphs: MultiMesh = numbers.multimesh
+		var direct_start := glyphs.visible_instance_count - 2
+		check(roundi(glyphs.get_instance_custom_data(direct_start).r) == 4
+			and roundi(glyphs.get_instance_custom_data(direct_start + 1).r) == 2,
+			"Direct damage draws over splash damage at both depths (glyph count: %d)" % glyphs.visible_instance_count)
 	lab.free()
 
 func check_overlapping_damage_number_positions() -> void:
