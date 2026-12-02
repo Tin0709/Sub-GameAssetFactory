@@ -272,6 +272,7 @@ func run() -> void:
 	await check_overlapping_damage_number_positions()
 	await check_direct_numbers_draw_over_splash()
 	await check_direct_damage_number_pop_clearance()
+	await check_sparse_direct_damage_number_pop_clearance()
 	await check_direct_damage_number_viewport_edges()
 	await check_damage_number_bar_clearance()
 	await check_focused_health_bars()
@@ -1018,6 +1019,31 @@ func check_direct_damage_number_pop_clearance() -> void:
 		camera.global_basis.y, Vector2(0.5, 0.3), Vector2(1.0, 0.6))
 	check(outer_lanes.size() == 1 and outer_lanes[0].x < 0.0,
 		"Only the inward outer lane is offered at the right viewport edge")
+	lab.free()
+
+func check_sparse_direct_damage_number_pop_clearance() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(12)
+	var numbers = lab.get_node("CombatEffects/ZombieDamageNumbers")
+	var camera: Camera3D = lab.camera
+	camera.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 2.5, 7.0))
+	numbers.add_number(15, Vector3(0.0, 1.0, 0.2), Vector3.ZERO)
+	var earlier = numbers._numbers.back()
+	numbers.present(0.0)
+	numbers.present(0.72)
+	var earlier_lane: Vector2 = earlier.layout_offset
+	var origin := Vector3(0.0, earlier.centre.y - 0.82, -0.20)
+	numbers.add_number(20, origin, Vector3.ZERO)
+	numbers.present(0.0)
+	var overlaps := 0
+	for sample in 3:
+		numbers.present(1.0 / 30.0)
+		overlaps += damage_number_overlaps(damage_number_rectangles(numbers, camera))
+	check(overlaps == 0, "Two successive direct hits stay apart through the new number's pop")
+	check(earlier.layout_offset == earlier_lane and numbers.multimesh.visible_instance_count == 4,
+		"The new pop keeps the earlier number in its original lane and draws both hits")
 	lab.free()
 
 func check_direct_damage_number_viewport_edges() -> void:

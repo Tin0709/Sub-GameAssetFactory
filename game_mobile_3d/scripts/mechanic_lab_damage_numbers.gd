@@ -257,7 +257,9 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 	# Reserve the numbers already on screen. Layout happens at birth so
 	# an older number continues to float without snapping to a new lane.
 	var pending_count := 0
+	var direct_count := 0
 	for number in _numbers:
+		direct_count += int(not number.splash and number.age < DIRECT_DURATION - 0.25 * DIRECT_FADE_DURATION)
 		if number.layout_pending:
 			pending_count += 1
 			number.layout_pending = false
@@ -302,7 +304,9 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 			if not blocked and score == 0:
 				break
 		_measure_cells(occupied, centre + number.layout_offset, extent, true, dense_counts, dense_bounds)
-		if not number.splash and _numbers.size() >= DIRECT_POP_MIN_LABELS and new_direct.size() < DIRECT_POP_MAX_LABELS:
+		# Consecutive direct hits can cross during the pop even in a sparse scene.
+		if not number.splash and (direct_count > 1 or _numbers.size() >= DIRECT_POP_MIN_LABELS) \
+				and new_direct.size() < DIRECT_POP_MAX_LABELS:
 			new_direct.append(index)
 			new_direct_ranges.append(view_range)
 	var pop_frames: Array[Array] = []
