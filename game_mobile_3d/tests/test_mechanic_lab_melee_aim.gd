@@ -35,6 +35,8 @@ func run() -> void:
 	if failures.is_empty():
 		await replay(lab, false)
 		await replay(lab, true)
+		await replay_outline_handoff(lab, lab.Weapon.SABRE)
+		await replay_outline_handoff(lab, lab.Weapon.BOW)
 	print("MECHANIC_LAB_MELEE_AIM ", JSON.stringify({"hz": Engine.physics_ticks_per_second, "failures": failures}))
 	quit(0 if failures.is_empty() else 1)
 
@@ -94,3 +96,61 @@ func replay(lab: Node3D, move_inside: bool) -> void:
 	lab.player.attack_accepted.disconnect(accepted)
 	for zombie in zombies:
 		zombie.free()
+
+
+func replay_outline_handoff(lab: Node3D, slot: int) -> void:
+	lab.reset_player()
+	for frame in ceili(Engine.physics_ticks_per_second * 0.2):
+		await physics_frame
+	lab._select_weapon(slot)
+	var bow: bool = slot == lab.Weapon.BOW
+	var group := lab.get_node("Zombies")
+	lab.get_node("HUD/SpawnZombie").pressed.emit()
+	if group.get_child_count() != 1:
+		check(false, "The target outline handoff has one stationary zombie")
+		return
+	var target: CharacterBody3D = group.get_child(0)
+	target.set_physics_process(false)
+	target.set("health", 100)
+	target.global_position = lab.player.global_position + Vector3.BACK * (4.2 if bow else 1.55)
+	for frame in ceili(Engine.physics_ticks_per_second * 0.2):
+		await physics_frame
+	var contact_times: Array[float] = []
+	var on_grounded := func(_index, _clip, _serial, time: float): contact_times.append(time)
+	var on_release := func(_serial, _charged, _target): contact_times.append(lab.player.bow_release_pose_time)
+	lab.player.grounded_sabre_impact.connect(on_grounded)
+	lab.player.bow_released.connect(on_release)
+	var samples: Array[Dictionary] = []
+	var on_frame := func():
+		var outline := group.get("_target_outline") as MeshInstance3D
+		var drawn: bool = is_instance_valid(outline) and outline.is_visible_in_tree() and outline.get_parent() == target.get("_mesh")
+		samples.append({"clock": lab.player.render_presenter.display_clock, "drawn": drawn})
+	process_frame.connect(on_frame)
+	attack(true)
+	for frame in ceili(Engine.physics_ticks_per_second * (0.75 if bow else 0.03)):
+		await physics_frame
+	attack(false)
+	for frame in ceili(Engine.physics_ticks_per_second * 0.50):
+		await physics_frame
+	process_frame.disconnect(on_frame)
+	lab.player.grounded_sabre_impact.disconnect(on_grounded)
+	lab.player.bow_released.disconnect(on_release)
+	var cue := "Bow release" if bow else "Sabre impact"
+	check(contact_times.size() == 1 and int(target.get("health")) < 100, "%s reaches the test target" % cue)
+	if not contact_times.is_empty():
+		var time: float = contact_times.front()
+		var showed_windup := false
+		var early_gaps := 0
+		var late_frames := 0
+		for sample in samples:
+			var before: bool = sample.clock < time - 0.000001
+			if before:
+				showed_windup = showed_windup or sample.drawn
+				if showed_windup and not sample.drawn:
+					early_gaps += 1
+			elif sample.drawn:
+				late_frames += 1
+		check(showed_windup and early_gaps == 0 and late_frames == 0,
+			"%s holds its aim outline until the presented pose (early gaps %d, late frames %d)" % [cue, early_gaps, late_frames])
+	target.free()
+
