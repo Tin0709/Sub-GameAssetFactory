@@ -9,10 +9,16 @@ const DRIFT_DISTANCE := 0.16
 const RUN_SPEED_FRACTION := 0.85
 const LIFETIME := 0.19
 const TINT := Color(0.87, 0.94, 0.92, 0.34)
+const COVER_SHADER := preload("res://materials/mechanic_lab_movement_wake_cover.gdshader")
+# The whole drifting quad extends at most 1.17 m back and 0.36 m sideways.
+const COVER_RADIUS := 1.25
+const COVER_SHAPES := 2
 
 class Wake:
 	var mesh: MeshInstance3D
 	var material: StandardMaterial3D
+	var cover_material: ShaderMaterial
+	var contact_origin: Vector3
 	var origin: Vector3
 	var trailing: Vector3
 	var age := 0.0
@@ -24,6 +30,7 @@ var _wakes: Array[Wake] = []
 var _next := 0
 var _physics_clock := false
 var _visible_footprint: Rect2
+var cover_resolver: Callable
 
 func setup(actor: CharacterBody3D, terrain_contact := Callable(), physics_clock := false,
 		cull_mode: BaseMaterial3D.CullMode = BaseMaterial3D.CULL_BACK) -> bool:
@@ -80,14 +87,56 @@ func _on_surface_contact(point: Vector3, landed: bool) -> void:
 	var wake := _wakes[_next]
 	_next = (_next + 1) % _wakes.size()
 	wake.trailing = trailing
-	wake.origin = Vector3(point.x, foot_height + 0.38, point.z) + trailing * 0.50 + lateral * side * 0.18
+	wake.contact_origin = Vector3(point.x, foot_height + 0.38, point.z)
+	wake.origin = wake.contact_origin + trailing * 0.50 + lateral * side * 0.18
 	wake.age = 0.0
 	wake.contact_tick = Engine.get_physics_frames()
 	wake.mesh.global_transform = Transform3D(Basis(trailing, Vector3.UP, lateral), wake.origin)
 	wake.material.albedo_color = TINT
+	if cover_resolver.is_valid():
+		_update_cover(wake)
 	wake.mesh.layers = 0 if _physics_clock else 1
 	wake.mesh.show()
 	set_process(true)
+
+func _update_cover(wake: Wake) -> void:
+	var cover: Dictionary = cover_resolver.call(wake.contact_origin, COVER_RADIUS, COVER_SHAPES)
+	if cover.is_empty():
+		wake.mesh.material_override = wake.material
+		return
+	if wake.cover_material == null:
+		wake.cover_material = _new_cover_material(wake.material.albedo_texture)
+	var axes: PackedVector4Array = cover.axes.duplicate()
+	var material := wake.cover_material
+	material.set_shader_parameter(&"effect_origin", wake.contact_origin)
+	material.set_shader_parameter(&"wake_tint", wake.material.albedo_color)
+	material.set_shader_parameter(&"cover_count", axes.size() / 3)
+	material.set_shader_parameter(&"cover_cylinder_mask", cover.get("cylinder_mask", 0))
+	axes.resize(COVER_SHAPES * 3)
+	material.set_shader_parameter(&"cover_axes", axes)
+	wake.mesh.material_override = material
+
+func refresh_cover() -> void:
+	if not cover_resolver.is_valid():
+		return
+	for wake in _wakes:
+		if wake.mesh.visible:
+			_update_cover(wake)
+
+func _new_cover_material(texture: Texture2D) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = COVER_SHADER
+	material.set_shader_parameter(&"wake_texture", texture)
+	return material
+
+func make_cover_pipeline_sample() -> MeshInstance3D:
+	var sample := MeshInstance3D.new()
+	sample.name = "RunningWakeCoverPipelineSample"
+	sample.mesh = _wakes[0].mesh.mesh
+	var material := _new_cover_material(_wakes[0].material.albedo_texture)
+	material.set_shader_parameter(&"wake_tint", Color(TINT, 0.0))
+	sample.material_override = material
+	return sample
 
 func _process(delta: float) -> void:
 	var active := false
@@ -115,6 +164,8 @@ func _process(delta: float) -> void:
 		var progress := wake.age / LIFETIME
 		wake.mesh.global_position = wake.origin + wake.trailing * progress * DRIFT_DISTANCE
 		wake.material.albedo_color.a = TINT.a * (1.0 - smoothstep(0.12, 1.0, progress))
+		if wake.cover_material != null and wake.mesh.material_override == wake.cover_material:
+			wake.cover_material.set_shader_parameter(&"wake_tint", wake.material.albedo_color)
 		active = true
 	set_process(active)
 

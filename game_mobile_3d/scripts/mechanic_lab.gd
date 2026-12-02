@@ -281,6 +281,7 @@ var _floor_snap_contact := KinematicCollision3D.new()
 var _floor_surface := "grass"
 var _gauntlet_impact_marks: ImpactMarks
 var _movement_dust: MovementDust
+var _movement_wind: MovementWind
 var _tool_slam_ring: MeshInstance3D
 var _tool_slam_material: ShaderMaterial
 var _tool_slam_meshes: Dictionary[float, PlaneMesh] = {}
@@ -563,6 +564,8 @@ func _ready() -> void:
 		wind.name = "MovementWind"
 		# M_WhirlWind_Emissive uses a two-sided material.
 		if wind.setup(player, _player_foot_contact_at, true, BaseMaterial3D.CULL_DISABLED):
+			wind.cover_resolver = _closest_effect_cover
+			_movement_wind = wind
 			add_child(wind)
 			if is_instance_valid(dust):
 				dust.wind_overlaps = wind.overlaps_smoke
@@ -1719,6 +1722,8 @@ func _select_arena_layout(index: int) -> bool:
 			if index < current:
 				_movement_dust.resume_unsupported_debris()
 			_movement_dust.refresh_combat_cover(_closest_effect_cover)
+		if _movement_wind != null:
+			_movement_wind.refresh_cover()
 		_foot_contact_tick = -1
 		_landing_contact_tick = -1
 		if index > 0:
@@ -2670,6 +2675,8 @@ func _queue_melee_pipeline_samples() -> void:
 	_pending_crowd_feedback_samples.append(_make_player_hit_pipeline_sample.bind(_player_flash_meshes.duplicate()))
 	if _movement_dust != null:
 		_pending_melee_pipeline_samples.append(_movement_dust.make_ground_sprite_pipeline_sample)
+	if _movement_wind != null:
+		_pending_melee_pipeline_samples.append(_movement_wind.make_cover_pipeline_sample)
 	if _zombie_step_dust != null or _zombie_damage_numbers != null:
 		_pending_crowd_feedback_samples.append(_make_dust_and_damage_pipeline_sample)
 	_pending_melee_pipeline_samples.append(player.effects.make_ribbon_pipeline_sample)
