@@ -777,6 +777,8 @@ func check_combat_puff_wall_fragments(tilt_degrees := 0.0, cluttered := false) -
 		camera.size = 2.6
 		camera.global_position = focus + side * 2.6 - forward * 2.1 + Vector3.UP * 4.0
 		camera.look_at(focus)
+		# Let the camera change settle before comparing the same view with and without the puff.
+		await read_viewport(root)
 		var blocked := await read_viewport(root)
 		puff.sprite.hide()
 		var without_puff := await read_viewport(root)
