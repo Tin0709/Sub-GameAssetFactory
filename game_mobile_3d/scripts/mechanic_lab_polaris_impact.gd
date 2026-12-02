@@ -295,6 +295,7 @@ func present(shown_tick := -1.0) -> void:
 		return
 	_draw_pending = false
 	if _draw_count == 0:
+		multimesh.custom_aabb = AABB()
 		multimesh.visible_instance_count = 0
 		return
 	var camera := get_viewport().get_camera_3d()
@@ -304,6 +305,8 @@ func present(shown_tick := -1.0) -> void:
 	var covers: Array[Dictionary] = []
 	var next_step := get_physics_process_delta_time() / duration_scale
 	var visible_count := 0
+	var bounds := AABB()
+	var mesh_bounds := multimesh.mesh.get_aabb()
 	for index in _draw_count:
 		var spark := _draw_sparks[index]
 		var age := spark.age
@@ -374,7 +377,10 @@ func present(shown_tick := -1.0) -> void:
 				cover_slots[id] = slot
 				covers.append(spark.cover)
 			plane_data.a = float(slot) / NO_COVER_SLOT
-		multimesh.set_instance_transform(visible_count, inverse * Transform3D(sprite, point))
+		var pose := inverse * Transform3D(sprite, point)
+		var sprite_bounds := pose * mesh_bounds
+		bounds = sprite_bounds if visible_count == 0 else bounds.merge(sprite_bounds)
+		multimesh.set_instance_transform(visible_count, pose)
 		multimesh.set_instance_color(visible_count, plane_data)
 		multimesh.set_instance_custom_data(visible_count, color)
 		visible_count += 1
@@ -382,6 +388,8 @@ func present(shown_tick := -1.0) -> void:
 	# the visible slot order changes or a refresh edits the shared axes.
 	if not covers.is_empty() and (_cover_payload_dirty or covers != _submitted_covers):
 		_upload_cover(covers)
+	# Make the new impact available to visibility culling on its first draw.
+	multimesh.custom_aabb = bounds.grow(0.001) if visible_count > 0 else AABB()
 	multimesh.visible_instance_count = visible_count
 	if shown_tick >= 0.0 and _active_count == 0 and visible_count == 0:
 		_draw_count = 0
@@ -421,4 +429,5 @@ func clear() -> void:
 	_draw_count = 0
 	_draw_pending = false
 	_interpolate_draw = false
+	multimesh.custom_aabb = AABB()
 	multimesh.visible_instance_count = 0

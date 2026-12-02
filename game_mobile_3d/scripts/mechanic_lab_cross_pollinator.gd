@@ -411,6 +411,7 @@ func reset() -> void:
 		impact_sparks.clear()
 	_embedded_arrows.clear()
 	if _embedded != null:
+		_embedded.custom_aabb = AABB()
 		_embedded.visible_instance_count = 0
 	_recharge_remaining = 0.0
 	ammo = _ammo_capacity()
@@ -788,6 +789,8 @@ func _embed_on_terrain(hit: Dictionary, direction: Vector3, render_frame: int, s
 
 func _update_embedded_arrows(delta: float, render_frame: int, shown_tick := -1.0) -> void:
 	var index := 0
+	var bounds := AABB()
+	var mesh_bounds := _embedded.mesh.get_aabb()
 	while index < _embedded_arrows.size():
 		var arrow := _embedded_arrows[index]
 		if arrow.start_tick >= 0.0:
@@ -813,11 +816,15 @@ func _update_embedded_arrows(delta: float, render_frame: int, shown_tick := -1.0
 		# Keep the contact pivot fixed while shortening the shaft beside the actor.
 		pose.origin -= pose.basis.x * (EMBEDDED_OFFSET * shaft_scale)
 		pose.basis *= Basis.from_scale(Vector3(shaft_scale, 1.0, 1.0) * EMBEDDED_SCALE)
+		var arrow_bounds := pose * mesh_bounds
+		bounds = arrow_bounds if index == 0 else bounds.merge(arrow_bounds)
 		_embedded.set_instance_transform(index, pose)
 		var normal: Vector3 = arrow.surface_normal
 		_embedded.set_instance_custom_data(index, Color(normal.x, normal.y, normal.z, 0.0))
 		index += 1
-	_embedded.visible_instance_count = _embedded_arrows.size()
+	# Use the shortened shaft and wobble pose submitted for this frame.
+	_embedded.custom_aabb = bounds.grow(0.001) if index > 0 else AABB()
+	_embedded.visible_instance_count = index
 
 func _sweep_bolt(space: PhysicsDirectSpaceState3D, start: Vector3, end: Vector3, mask: int) -> Dictionary:
 	_sweep_query.collision_mask = mask
