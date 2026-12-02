@@ -953,7 +953,7 @@ func check_weapon_impact_support(lab, slot: int) -> void:
 			check(floor_sparks == 8, "The flash and the eight floor sparks share an origin for %s" % context)
 			match fixture:
 				"flat":
-					check(absf(reach - burst_reach) < 0.02, "On flat ground the flash reaches the weapon's landing point for %s" % context)
+					check(absf(reach - burst_reach) < 0.02, "The flash uses the expected reach on flat ground for %s" % context)
 				"ledge":
 					check(absf(light.x) < 0.5 and absf(light.z) < 0.5, "The flash stays on the raised ledge for %s" % context)
 				"wall":
