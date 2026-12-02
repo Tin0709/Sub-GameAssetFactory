@@ -197,6 +197,7 @@ const PRESET_OPTIONS := {
 	"frame_rate": ^"HUD/FrameRate",
 	"contact_spark_quality": ^"HUD/ImpactFxPanel/Rows/ContactSparkQuality",
 	"debris_quality": ^"HUD/ImpactFxPanel/Rows/DebrisQuality",
+	"health_bar_mode": ^"HUD/ImpactFxPanel/Rows/HealthBarMode",
 	"floor_surface": ^"HUD/FloorSurface",
 }
 const FLOOR_SURFACES := ["grass", "dirt", "stone"]
@@ -3387,7 +3388,7 @@ func _set_hitstop(milliseconds: float) -> void:
 func _setup_impact_fx_controls() -> void:
 	var button: Button = $HUD/ImpactFxButton
 	var panel: PanelContainer = $HUD/ImpactFxPanel
-	button.visible = _contact_sparks != null or _tool_slam_material != null
+	button.visible = _contact_sparks != null or _tool_slam_material != null or $Zombies.health_bars != null
 	if not button.visible:
 		return
 	button.toggled.connect(panel.set_visible)
@@ -3404,12 +3405,20 @@ func _setup_impact_fx_controls() -> void:
 	debris.select(0)
 	debris.disabled = _movement_dust == null
 	debris.item_selected.connect(_apply_impact_fx_settings.unbind(1))
+	var bars := panel.get_node("Rows/HealthBarMode") as OptionButton
+	bars.add_item("Thanh máu · Đầy đủ", 0)
+	bars.add_item("Thanh máu · Vừa trúng chính", 1)
+	bars.select(0)
+	bars.disabled = $Zombies.health_bars == null
+	bars.item_selected.connect(_apply_impact_fx_settings.unbind(1))
 	for row in ["Opacity", "Duration", "RibbonOpacity", "SlamOpacity", "SlamDuration"]:
 		var slider := panel.get_node("Rows/" + row + "/Slider") as HSlider
 		slider.value_changed.connect(_apply_impact_fx_settings.unbind(1))
 	_apply_impact_fx_settings()
 
 func _apply_impact_fx_settings() -> void:
+	if $Zombies.health_bars != null:
+		$Zombies.health_bars.set_focus_only($HUD/ImpactFxPanel/Rows/HealthBarMode.get_selected_id() == 1)
 	var opacity: float = $HUD/ImpactFxPanel/Rows/Opacity/Slider.value
 	var duration: float = $HUD/ImpactFxPanel/Rows/Duration/Slider.value
 	var budget: int = $HUD/ImpactFxPanel/Rows/ContactSparkQuality.get_selected_id()

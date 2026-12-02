@@ -296,6 +296,11 @@ layout_mode = 2
 focus_mode = 0
 tooltip_text = "Mức có va chạm cho mảnh văng nảy trên mặt sàn và tường. Áp dụng từ lần va chạm tiếp theo."
 
+[node name="HealthBarMode" type="OptionButton" parent="HUD/ImpactFxPanel/Rows"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Chế độ gọn hiện thanh máu của zombie vừa nhận đòn trúng chính trong 1,5 giây."
+
 [node name="Opacity" type="HBoxContainer" parent="HUD/ImpactFxPanel/Rows"]
 layout_mode = 2
 

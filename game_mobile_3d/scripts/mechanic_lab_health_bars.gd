@@ -5,10 +5,14 @@ const BATCH_SHADER := preload("res://materials/mechanic_lab_health_bars.gdshader
 const BAR_HEIGHT := 2.16
 const BAR_SIZE := Vector2(0.86, 0.165)
 const INITIAL_CAPACITY := 128
+const FOCUS_DURATION := 1.5
 
 var _owners: Array[Node3D] = []
 var _positions := PackedVector3Array()
 var _fills := PackedColorArray()
+var _focus_only := false
+var _recent_direct_owner: Node3D
+var _recent_direct_left := 0.0
 
 static func make_quad() -> QuadMesh:
 	var quad := QuadMesh.new()
@@ -50,23 +54,62 @@ func prepare_mobile_pipeline(floor: MeshInstance3D, near_point: Vector3) -> void
 	RenderingServer.frame_post_draw.connect(_finish_pipeline_sample, CONNECT_ONE_SHOT)
 
 func _finish_pipeline_sample() -> void:
+	if _focus_only:
+		_draw_focused_bar()
+	else:
+		multimesh.visible_instance_count = _owners.size()
+
+func set_focus_only(enabled: bool) -> void:
+	if _focus_only == enabled:
+		return
+	_focus_only = enabled
+	if enabled:
+		_draw_focused_bar()
+		return
+	for slot in _owners.size():
+		_positions[slot] = _bar_position(_owners[slot])
+		_write_bar(slot)
 	multimesh.visible_instance_count = _owners.size()
+
+func mark_direct_hit(owner_node: Node3D) -> void:
+	_recent_direct_owner = owner_node
+	_recent_direct_left = FOCUS_DURATION if owner_node != null else 0.0
+
+func _focused_slot() -> int:
+	if _recent_direct_left <= 0.0 or not is_instance_valid(_recent_direct_owner):
+		return -1
+	return _recent_direct_owner.get("bar_slot")
+
+func _draw_focused_bar() -> void:
+	var slot := _focused_slot()
+	var count := int(slot >= 0)
+	if multimesh.visible_instance_count != count:
+		multimesh.visible_instance_count = count
+	if slot >= 0:
+		# The logical slot keeps its health and owner. Focus only packs the
+		# selected bar into the first slot of the same GPU batch.
+		multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY, _bar_position(_owners[slot])))
+		multimesh.set_instance_custom_data(0, _fills[slot])
 
 func add_bar(owner_node: Node3D) -> int:
 	var slot := _owners.size()
 	if slot == multimesh.instance_count:
 		multimesh.instance_count *= 2
-		for i in slot:
-			_write_bar(i)
+		if not _focus_only:
+			for i in slot:
+				_write_bar(i)
 	_owners.append(owner_node)
 	_positions.append(_bar_position(owner_node))
 	_fills.append(Color(1.0, 1.0, 0.0, 1.0))
-	_write_bar(slot)
-	multimesh.visible_instance_count = _owners.size()
+	if not _focus_only:
+		_write_bar(slot)
+		multimesh.visible_instance_count = _owners.size()
 	set_process(true)
 	return slot
 
 func remove_bar(slot: int) -> void:
+	if _recent_direct_owner == _owners[slot]:
+		mark_direct_hit(null)
 	var last := _owners.size() - 1
 	if slot != last:
 		var moved := _owners[last]
@@ -74,19 +117,29 @@ func remove_bar(slot: int) -> void:
 		_positions[slot] = _positions[last]
 		_fills[slot] = _fills[last]
 		moved.set("bar_slot", slot)
-		_write_bar(slot)
+		if not _focus_only:
+			_write_bar(slot)
 	_owners.pop_back()
 	_positions.resize(last)
 	_fills.resize(last)
-	multimesh.visible_instance_count = last
+	if _focus_only:
+		_draw_focused_bar()
+	else:
+		multimesh.visible_instance_count = last
 	set_process(last > 0)
 
 func set_bar_health(slot: int, health: float, delayed: float) -> void:
 	var fill := Color(health, delayed, 0.0, 1.0)
 	_fills[slot] = fill
-	multimesh.set_instance_custom_data(slot, fill)
+	if not _focus_only:
+		multimesh.set_instance_custom_data(slot, fill)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _recent_direct_left > 0.0:
+		_recent_direct_left = maxf(0.0, _recent_direct_left - delta)
+	if _focus_only:
+		_draw_focused_bar()
+		return
 	var local_from_world := global_transform.affine_inverse()
 	var head := Vector3.UP * BAR_HEIGHT
 	for slot in _owners.size():
@@ -96,6 +149,11 @@ func _process(_delta: float) -> void:
 			multimesh.set_instance_transform(slot, Transform3D(Basis.IDENTITY, point))
 
 func positions_for_damage_layout() -> PackedVector3Array:
+	if _focus_only:
+		var slot := _focused_slot()
+		if slot < 0:
+			return PackedVector3Array()
+		return PackedVector3Array([_owners[slot].to_global(Vector3.UP * BAR_HEIGHT)])
 	var positions := PackedVector3Array()
 	positions.resize(_owners.size())
 	# Read the current poses. The Lab places numbers before this node

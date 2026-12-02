@@ -44,7 +44,10 @@ func _create_individual_bar() -> void:
 
 func show_hit(amount: int, remaining: int, maximum: int, hit_index: int, origin: Vector3,
 		splash := false, number_opacity := 1.0) -> void:
+	var latest := hit_index > _health_hit_index
 	show_hit_health(remaining, maximum, hit_index)
+	if latest and not splash and health_bars != null:
+		health_bars.mark_direct_hit(self if remaining > 0 else null)
 	_spawn_number(amount, origin, splash, number_opacity)
 
 func show_hit_health(remaining: int, maximum: int, hit_index: int) -> void:
