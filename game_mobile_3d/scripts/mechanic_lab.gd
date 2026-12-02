@@ -2251,9 +2251,10 @@ func _on_melee_contact_visual(zombie: CharacterBody3D, point: Vector3, serial: i
 
 func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: int, sample_time := -1.0,
 		capsule := Vector2.ZERO, weapon_points := PackedVector3Array(), punch_axis := Vector3.ZERO,
-		splash := false, spark_priority_distance_squared := -1.0) -> void:
+		splash := false, spark_priority_distance_squared := -1.0, sparse_splash := false) -> void:
 	var has_surface := capsule.x > 0.0 and not weapon_points.is_empty()
 	var punch := not punch_axis.is_zero_approx()
+	var blade_splash := splash and has_surface and not punch and clip != "AirAttack"
 	var has_arrow_sparks := clip == CrossPollinator.SHOT and _crossbow != null and _crossbow.impact_sparks != null
 	has_arrow_sparks = has_arrow_sparks or (clip == Bow.ACTION and _bow != null and _bow.impact_sparks != null)
 	var has_contact_sparks := not has_arrow_sparks and _contact_sparks != null
@@ -2283,7 +2284,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 		if accepted and has_surface and not splash and clip != "AirAttack" and weapon_points.size() == 2 \
 				and serial == _previous_blade_serial:
 			sweep_axis = _blade_sweep_direction(weapon_points, effect_point)
-		if accepted and splash and has_surface and not punch and clip != "AirAttack":
+		if accepted and blade_splash:
 			var axis := Vector3.UP * capsule.y
 			var closest := Geometry3D.get_closest_point_to_segment(effect_point, point - axis, point + axis)
 			splash_normal = (effect_point - closest).normalized()
@@ -2303,7 +2304,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			# The two longest grounded Sabre streaks retain more speed in the reference recording.
 			var travel_damping := 0.30 if sabre_direct else ContactSparks.DEFAULT_TRAVEL_DAMPING
 			_contact_sparks.queue_contact(effect_point, direction, priority_distance, sample_time, punch_axis,
-				near_feet, splash, sweep_axis, travel_damping, spark_index, splash_normal)
+				near_feet, splash, sweep_axis, travel_damping, spark_index, splash_normal, blade_splash and sparse_splash)
 	elif _hit_sparks_enabled and not has_arrow_sparks and _contact_sparks == null:
 		player.effects.contact(effect_point if punch else point, direction, sample_time >= 0.0)
 	var finisher := clip in ["Attack3", "NativeFinisher", "NativeCurvedAttack3", "NativeGauntletAttack3",
@@ -3462,7 +3463,7 @@ func _publish_melee_contact(contact: Dictionary, sample_time: float, weapon_poin
 	var splash: bool = visual.get("splash", false)
 	_show_contact_fx(spark_center, contact.direction, contact.clip, contact.serial,
 		sample_time, capsule, weapon_points, punch_axis, splash,
-		visual.get("spark_priority_distance_squared", -1.0))
+		visual.get("spark_priority_distance_squared", -1.0), visual.get("sparse_splash", false))
 
 func _present_melee_feedback(display_time: float) -> void:
 	# Size splash feedback per attack, including when a slow frame presents multiple strikes.

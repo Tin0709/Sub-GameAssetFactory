@@ -9,14 +9,15 @@ const SPARKS_PER_CONTACT := 9
 const CONTACTS_PER_FRAME := 5
 const CAPACITY := CONTACTS_PER_FRAME * SPARKS_PER_CONTACT
 const MAX_WALL_BOXES := 8
-# Cover spawn offset, undamped flight and the largest billboard. Duration
-# scaling changes the clock, so it does not increase this reach.
+# Cover spawn offset, flight and the largest billboard. Longer splash streaks
+# retain the splash damping, which keeps their flight within this reach too.
 const WALL_SEARCH_MARGIN := 1.45
 # Half the diagonal of the largest streak is under 15 cm in any billboard orientation.
 const STREAK_BOUNDS_MARGIN := 0.15
 const CONTACT_TIME_EPSILON := 0.000000001
 const DEFAULT_TRAVEL_DAMPING := 0.42
 const SPLASH_PEAK_OPACITY := 0.68
+const SPLASH_TAIL_LIFETIME_SCALE := 1.25
 const HOT := Color(1.0, 0.89, 0.54)
 const COOL := Color(1.0, 0.44, 0.10)
 
@@ -26,6 +27,7 @@ class Spark:
 	var velocity: Vector3
 	var age := 0.0
 	var lifetime := 0.0
+	var lingering_tail := false
 	var peak_opacity := 1.0
 	var travel_damping := DEFAULT_TRAVEL_DAMPING
 	var length := 0.0
@@ -155,7 +157,8 @@ func contact_queue_index(distance: float, splash: bool) -> int:
 
 func queue_contact(point: Vector3, attack_direction: Vector3, distance: float, sample_time := -1.0,
 		punch_axis := Vector3.ZERO, near_feet := false, splash := false, sweep_axis := Vector3.ZERO,
-		travel_damping := DEFAULT_TRAVEL_DAMPING, index := -1, splash_normal := Vector3.ZERO) -> void:
+		travel_damping := DEFAULT_TRAVEL_DAMPING, index := -1, splash_normal := Vector3.ZERO,
+		sparse_splash := false) -> void:
 	if _contact_budget == 0:
 		return
 	if index < 0:
@@ -165,7 +168,7 @@ func queue_contact(point: Vector3, attack_direction: Vector3, distance: float, s
 	_pending.insert(index, {"point": point, "direction": attack_direction, "distance": distance,
 		"sample_time": sample_time, "punch_axis": punch_axis, "near_feet": near_feet,
 		"splash": splash, "sweep_axis": sweep_axis,
-		"travel_damping": travel_damping, "splash_normal": splash_normal})
+		"travel_damping": travel_damping, "splash_normal": splash_normal, "sparse_splash": sparse_splash})
 	if _pending.size() > _contact_budget:
 		_pending.pop_back()
 	set_process(true)
@@ -248,7 +251,8 @@ func _spark_slot(splash: bool) -> int:
 	return replacement
 
 func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3, near_feet: bool,
-		sweep_axis: Vector3, travel_damping: float, peak_opacity: float, splash_normal: Vector3) -> void:
+		sweep_axis: Vector3, travel_damping: float, peak_opacity: float, splash_normal: Vector3,
+		sparse_splash: bool) -> void:
 	var angle := _random.randf_range(0.0, TAU)
 	var bias := attack_direction.normalized() * 0.24 + sweep_axis * 0.82
 	var speed := Vector2(2.0, 4.4)
@@ -288,7 +292,9 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 		spark.origin = point + outward * spawn_offset
 		spark.velocity = velocity
 		spark.age = 0.0
-		spark.lifetime = life
+		# Keep a few streaks visible after the body flash fades in a small cleave.
+		spark.lingering_tail = sparse_splash and i % 3 == 0
+		spark.lifetime = life * (SPLASH_TAIL_LIFETIME_SCALE if spark.lingering_tail else 1.0)
 		spark.peak_opacity = peak_opacity
 		spark.travel_damping = travel_damping
 		spark.length = spark_length
@@ -309,7 +315,7 @@ func _process(delta: float) -> void:
 			continue
 		var peak_opacity := SPLASH_PEAK_OPACITY if contact.splash else 1.0
 		_spawn_burst(contact.point, contact.direction, contact.punch_axis, contact.near_feet, contact.sweep_axis,
-			contact.travel_damping, peak_opacity, contact.splash_normal)
+			contact.travel_damping, peak_opacity, contact.splash_normal, contact.sparse_splash)
 		_pending.remove_at(pending_index)
 	var camera := get_viewport().get_camera_3d()
 	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
@@ -334,8 +340,8 @@ func _process(delta: float) -> void:
 			# A small offset retains precision in Compatibility multimeshes.
 			var offset := point - spark.contact_point
 			_streaks.set_instance_custom_data(count, Color(offset.x, offset.y, offset.z, 0.0))
-		var color := HOT.lerp(COOL, smoothstep(0.22, 1.0, progress))
-		color.a = spark.peak_opacity * (1.0 - smoothstep(0.18, 1.0, progress))
+		var color := HOT.lerp(COOL, smoothstep(0.42 if spark.lingering_tail else 0.22, 1.0, progress))
+		color.a = spark.peak_opacity * (1.0 - smoothstep(0.54 if spark.lingering_tail else 0.18, 1.0, progress))
 		_streaks.set_instance_color(count, color)
 		count += 1
 	# Supply bounds for the new burst before it becomes visible to the culler.

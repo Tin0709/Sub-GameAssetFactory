@@ -684,9 +684,12 @@ func strike_sabre(index: int, clip: String, serial: int) -> void:
 	if _aim_serial == serial and is_instance_valid(_aim_target) and candidates.has(_aim_target):
 		primary = _aim_target
 	_apply_contact(primary, primary.combat_center(), clip, index, serial, strike, forward, false, origin, false, true)
+	# Use the real contact count, even when a VFX preset submits fewer bursts.
+	var sparse_splash := candidates.size() <= 4
 	for zombie in candidates:
 		if zombie != primary:
-			_apply_contact(zombie, zombie.combat_center(), clip, index, serial, strike, forward, true, origin, false, true)
+			_apply_contact(zombie, zombie.combat_center(), clip, index, serial, strike, forward, true, origin,
+				false, true, -1.0, sparse_splash)
 
 func cancel_pending_landings() -> void:
 	_pending_landings.clear()
@@ -787,7 +790,7 @@ func _resolve_landing(position: Vector3, forward: Vector3, serial: int, strike: 
 
 func _apply_contact(zombie: Zombie, point: Vector3, clip: String, index: int, serial: int, strike: Dictionary,
 		forward: Vector3, splash: bool, origin: Vector3, projectile := false, wait_for_pose := false,
-		spark_priority_distance_squared := -1.0) -> void:
+		spark_priority_distance_squared := -1.0, sparse_splash := false) -> void:
 	var air_attack := clip == "AirAttack"
 	var sabre_ground := not projectile and not sword_equipped \
 		and not curved_equipped and not gauntlets_equipped and not air_attack \
@@ -820,6 +823,8 @@ func _apply_contact(zombie: Zombie, point: Vector3, clip: String, index: int, se
 	sabre_contact.emit(point, direction, clip, index, serial, lethal)
 	if not visual.is_empty():
 		visual.splash = splash
+		if sparse_splash:
+			visual.sparse_splash = true
 		if spark_priority_distance_squared >= 0.0:
 			visual.spark_priority_distance_squared = spark_priority_distance_squared
 		melee_contact_visual.emit(zombie, point, serial, visual)
