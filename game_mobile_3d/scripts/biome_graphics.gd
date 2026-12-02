@@ -631,6 +631,7 @@ func refresh() -> void:
 	var shadow_shape: float = clampf(DayNight.sample_curve(_profile.day_shadow_shape_by_hour, time, 0.), 0., 1.) \
 		* _world.showcase._lighting_scale(&"day_shadow_shape")
 	var blur := _weather.shadow_blur(_profile.overcast, _profile.shadow_blur, hour)
+	blur *= _profile.shadow_edge_blur_hour_scale(hour)
 	var opacity := _weather.shadow_opacity(_profile.overcast, _profile.shadow_opacity, hour)
 	sun.shadow_blur = blur * (1. + _profile.day_shadow_blur_gain * shadow_shape)
 	sun.shadow_opacity = lerpf(opacity, 1., _profile.day_shadow_opacity_mix * shadow_shape)

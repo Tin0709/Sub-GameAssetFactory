@@ -2689,7 +2689,10 @@ func shadow_softness_mix_scale() -> float:
 	if _balanced_preview or not forest_active() or atmosphere_review not in ["lighting", "combined"]:
 		return 1.
 	var weight := PHASE_FINISH.phase_weight(hour) * _balanced_daylight_weight()
-	var clear_scale := lerpf(1., _lighting_scale(&"shadow_softness"), weight)
+	var softness := _lighting_scale(&"shadow_softness")
+	var clear_scale := lerpf(1., softness, weight)
+	if _biome_profile != null:
+		clear_scale *= _biome_profile.shadow_edge_blur_hour_scale(hour, softness / DAYLIGHT_SHADOW_SOFTNESS)
 	return _weather.shadow_blur(_weather_profile, clear_scale, hour, _lighting_scale(&"overcast_shadow_softness"))
 
 func sunlight_pockets_weight() -> float:
@@ -5247,7 +5250,7 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 		if effect == &"forest_path_light":
 			slider.tooltip_text = "Adjust the fixed warm light beside the forest path. 0% hides the fixture and its light. Works at night in Combined mode."
 		if effect == &"shadow_softness":
-			slider.tooltip_text = "Adjust the F1 sunlight filter radius in the morning and afternoon. 100% uses the previous radius. Noon and night keep their existing filter."
+			slider.tooltip_text = "Điều chỉnh độ mềm của mép bóng nắng lúc rạng sáng, buổi sáng và buổi chiều."
 		if effect == &"sun_pockets":
 			slider.tooltip_text = "Deepen the existing F3 daylight shade on terrain, grass and the player. 0% restores the previous light pattern. Noon and night keep their current lighting."
 		if effect == &"sun_opening":

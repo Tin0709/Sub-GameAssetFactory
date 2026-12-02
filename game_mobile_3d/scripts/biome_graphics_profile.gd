@@ -30,6 +30,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var day_shadow_opacity_mix := 0.
 ## Fractional increase to the directional shadow filter radius at full strength.
 @export_range(0., 1., .01) var day_shadow_blur_gain := 0.
+## Additional directional filter radius by normalized hour. Zero keeps the base radius.
+@export var shadow_edge_blur_by_hour: Curve
 ## Default strength of twilight diffuse attenuation on terrain and grass receivers that support it.
 @export_range(0., 1., .01) var twilight_ground_shade_strength := 1.
 ## Daylight caster adjustment for maps with the grass lighting adapter.
@@ -409,6 +411,13 @@ func afternoon_direction_hour(hour: float, strength: float) -> float:
 	# The offset and its derivative vanish at both ends of the transition.
 	var influence := 1.0 - position * position
 	return hour - offset * window.w * clampf(strength, 0.0, 1.0) * influence * influence
+
+
+func shadow_edge_blur_hour_scale(hour: float, strength: float = 1.) -> float:
+	if shadow_edge_blur_by_hour == null or strength <= 0.:
+		return 1.
+	var gain := DayNight.sample_curve(shadow_edge_blur_by_hour, fposmod(hour, 24.) / 24., 0.)
+	return 1. + clampf(gain * strength, 0., 1.)
 
 
 func ambient_hour_scale(hour: float, strength: float = 1.) -> float:

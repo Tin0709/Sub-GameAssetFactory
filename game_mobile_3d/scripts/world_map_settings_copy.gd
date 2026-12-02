@@ -172,7 +172,7 @@ const ITEMS := {
 	"tree_shade": ["Tree shade depth", "Tree shade depth", "Tăng độ sâu vùng râm trên cây ban ngày, rõ hơn ở thân so với lá.", "Ở Sáng hoặc Chiều, nhìn một thân cây dưới tán và so 0% với mức mặc định."],
 	"oak_leaf_tint": ["MD2 oak leaf tint", "MD2 oak leaf tint", "Điều chỉnh mức pha màu tham chiếu của lá sồi MD2.", "So sánh cùng một tán sồi dưới cùng ánh sáng để thấy sắc lá thay đổi."],
 	"shadow": ["Độ đậm bóng", "Shadow strength", "Chỉnh độ đậm của bóng đổ từ nguồn sáng chính.", "So sánh bóng chân cây và mặt đất cạnh nó ở 70% và 100%."],
-	"shadow_softness": ["Shadow softness", "Shadow softness", "Chỉnh độ mềm của đường biên bóng nắng ban sáng và chiều.", "Thử lúc 07:00 hoặc 16:30 với bóng F1. 100% là bán kính lọc trước đó."],
+	"shadow_softness": ["Độ mềm mép bóng nắng", "Sun shadow softness", "Làm dịu mép bóng cây và địa hình. Ở Forest, hiệu quả mạnh hơn khi nắng mới lên và các bóng còn dài.", "Thử lúc 04:40 ở sườn đá hoặc lúc 07:00 và 16:30 với bóng mềm F1."],
 	"lantern": ["Hip lantern", "Hip lantern", "Chỉnh cường độ đèn hông nhân vật, rõ nhất khi trời tối.", "Chọn Đêm, đứng gần vách đá và thử giảm sáng để so vùng sáng quanh người."],
 	"afternoon_lantern": ["Đèn hông bật muộn", "Later hip lantern", "Giữ ánh sáng tự nhiên của buổi chiều trước khi đèn hông bắt đầu tỏa sáng vào chạng vạng.", "Thử 16:30 hoặc 18:30. 0% trả lại lịch bật trước đó."],
 	"evening_lantern": ["Đèn hông chạng vạng", "Twilight lantern", "Cho đèn hông tăng sáng dần khi trời tối. Vùng sáng trên bề mặt và ánh đèn trong sương đi theo cùng mức.", "Chọn Chạng vạng · 19:30 trong chế độ Kết hợp. So mặc định 100% với 0%."],
