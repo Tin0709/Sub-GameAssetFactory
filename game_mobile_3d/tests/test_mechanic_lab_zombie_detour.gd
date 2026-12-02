@@ -1484,4 +1484,3 @@ func check_mixed_blocker_escape(baby: bool) -> void:
 			" retreat=", retreated, " hit=", hit_tick, " damage=", contacts)
 	lab.free()
 	await physics_frame
-
