@@ -1175,7 +1175,7 @@ func check_baby_sabre_wall_roll(attack_handoff := false) -> void:
 	lab.free()
 
 
-func check_baby_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
+func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 	var serial := 1951
 	var origin := Vector3(-3.04346967, 0.02, -3.65672040)
 	var yaw := -2.62890291
@@ -1184,6 +1184,7 @@ func check_baby_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 	var clip := Zombie.ActionsStuff.ATTACK
 	var allowed_gap := 0.08
 	var allowed_rig_gap := INF if part == &"Leg.R" else 0.12
+	var spawn_baby := true
 	match part:
 		&"Head":
 			serial = 2047
@@ -1235,6 +1236,24 @@ func check_baby_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			strike = Vector3(-0.853543937, 0.0, -0.521020830)
 			allowed_gap = 0.15
 			allowed_rig_gap = 0.15
+		&"rear_wall_shoulder":
+			spawn_baby = false
+			serial = 2670
+			origin = Vector3(-3.26926970481873, 0.02, -3.77533626556396)
+			yaw = -1.9616779088974
+			phase = 0.299923449754715
+			strike = Vector3(-0.727393627166748, 0.0, -0.686220407485962)
+			allowed_gap = 0.15
+			allowed_rig_gap = 0.15
+		&"side_wall_shoulder":
+			spawn_baby = false
+			serial = 2598
+			origin = Vector3(-3.18868398666382, 0.02, -3.52584457397461)
+			yaw = 0.184791803359985
+			phase = 0.302581012248993
+			strike = Vector3(-0.882832229137421, 0.0, -0.469688475131989)
+			allowed_gap = 0.16
+			allowed_rig_gap = 0.16
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1246,27 +1265,28 @@ func check_baby_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 	await ticks(12)
 	var group := lab.get_node("Zombies")
 	group._spawn_serial = serial
-	lab.get_node("HUD/SpawnBabyZombie").pressed.emit()
-	check(group.get_child_count() == 1, "The corner anchor fixture spawns a Baby Zombie")
+	var spawn_button := "HUD/SpawnBabyZombie" if spawn_baby else "HUD/SpawnZombie"
+	lab.get_node(spawn_button).pressed.emit()
+	check(group.get_child_count() == 1, "The corner anchor fixture spawns a zombie")
 	if group.get_child_count() != 1:
 		lab.free()
 		return
-	var baby := group.get_child(0) as Zombie
-	baby.set_physics_process(false)
-	baby.position = origin
-	baby.rotation.y = yaw
-	baby.reset_physics_interpolation()
+	var zombie := group.get_child(0) as Zombie
+	zombie.set_physics_process(false)
+	zombie.position = origin
+	zombie.rotation.y = yaw
+	zombie.reset_physics_interpolation()
 	await ticks(2)
-	baby.animation.stop()
-	baby.ragdoll.skeleton.reset_bone_poses()
-	baby.animation.play(clip, 0.0)
-	baby.animation.advance(0.0)
-	baby.animation.seek(phase, true)
-	baby.ragdoll.sample(1.0 / 60.0)
-	baby.ragdoll.sample(1.0 / 60.0)
-	baby.take_hit(100, strike, Vector2.ZERO, 0.0,
+	zombie.animation.stop()
+	zombie.ragdoll.skeleton.reset_bone_poses()
+	zombie.animation.play(clip, 0.0)
+	zombie.animation.advance(0.0)
+	zombie.animation.seek(phase, true)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	zombie.take_hit(100, strike, Vector2.ZERO, 0.0,
 		800.0, Zombie.DeathStrike.SABRE_FINISHER)
-	baby.set_physics_process(true)
+	zombie.set_physics_process(true)
 	var gap_peak := 0.0
 	var rig_gap_peak := 0.0
 	var floor_overlap := 0.0
@@ -1274,9 +1294,9 @@ func check_baby_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 	var landed := false
 	for i in 75:
 		await physics_frame
-		if not is_instance_valid(baby) or baby._corpse_parked:
+		if not is_instance_valid(zombie) or zombie._corpse_parked:
 			break
-		var rag := baby.ragdoll
+		var rag := zombie.ragdoll
 		if not rag.running:
 			continue
 		var chest: PhysicalBone3D = rag.bodies.Chest
@@ -1287,7 +1307,7 @@ func check_baby_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 		gap_peak = maxf(gap_peak, parent_anchor.origin.distance_to(child_anchor.origin))
 		rig_gap_peak = maxf(rig_gap_peak, rag.max_anchor_error())
 		floor_overlap = maxf(floor_overlap, -rag.minimum_corner_y())
-		landed = landed or baby._corpse_landed
+		landed = landed or zombie._corpse_landed
 		var limb_only := part == &"Leg.R" and fixture in [&"", &"release"]
 		var observed: Array = [limb] if limb_only else rag.bodies.values()
 		for body: PhysicalBone3D in observed:
@@ -1298,7 +1318,7 @@ func check_baby_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 		"The ragdoll still meets the wall and completes the fall on the floor")
 	check(gap_peak > 0.0 and gap_peak < allowed_gap and rig_gap_peak < allowed_rig_gap,
 		"The fall keeps %s near its chest anchor (%.3f m, whole rig %.3f m)" % [part, gap_peak, rig_gap_peak])
-	print("LAB_BABY_SABRE_CORNER_ANCHOR part=", part, " fixture=", fixture, " gap_m=", gap_peak, " rig_gap_m=", rig_gap_peak,
+	print("LAB_SABRE_CORNER_ANCHOR baby=", spawn_baby, " part=", part, " fixture=", fixture, " gap_m=", gap_peak, " rig_gap_m=", rig_gap_peak,
 		" wall_ticks=", wall_ticks, " floor_overlap_m=", floor_overlap)
 	lab.free()
 
@@ -1445,32 +1465,37 @@ func check_ranged_attack_handoff() -> void:
 
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--adult-sabre-shoulder-handoff"):
+		await check_sabre_corner_anchor(&"Arm.R", &"rear_wall_shoulder")
+		await check_sabre_corner_anchor(&"Arm.R", &"side_wall_shoulder")
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-corner-leg"):
-		await check_baby_sabre_corner_anchor(&"Leg.R")
+		await check_sabre_corner_anchor(&"Leg.R")
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-corner-neck"):
-		await check_baby_sabre_corner_anchor(&"Head")
+		await check_sabre_corner_anchor(&"Head")
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-corner-move"):
-		await check_baby_sabre_corner_anchor(&"Leg.L")
+		await check_sabre_corner_anchor(&"Leg.L")
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-corner-release"):
-		await check_baby_sabre_corner_anchor(&"Leg.R", &"release")
+		await check_sabre_corner_anchor(&"Leg.R", &"release")
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-corner-floor-idle"):
-		await check_baby_sabre_corner_anchor(&"Leg.R", &"floor_idle")
+		await check_sabre_corner_anchor(&"Leg.R", &"floor_idle")
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-corner-floor-swing"):
-		await check_baby_sabre_corner_anchor(&"Leg.R", &"floor_swing")
+		await check_sabre_corner_anchor(&"Leg.R", &"floor_swing")
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-corner-shoulder-launch"):
-		await check_baby_sabre_corner_anchor(&"Arm.L", &"shoulder_launch")
+		await check_sabre_corner_anchor(&"Arm.L", &"shoulder_launch")
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-wall-roll"):
@@ -1624,13 +1649,15 @@ func run() -> void:
 	await check_sabre_shoulder_slide(0.28, 0.21, 5, 1.25)
 	await check_baby_sabre_wall_roll()
 	await check_baby_sabre_wall_roll(true)
-	await check_baby_sabre_corner_anchor(&"Leg.R")
-	await check_baby_sabre_corner_anchor(&"Head")
-	await check_baby_sabre_corner_anchor(&"Leg.L")
-	await check_baby_sabre_corner_anchor(&"Leg.R", &"release")
-	await check_baby_sabre_corner_anchor(&"Leg.R", &"floor_idle")
-	await check_baby_sabre_corner_anchor(&"Leg.R", &"floor_swing")
-	await check_baby_sabre_corner_anchor(&"Arm.L", &"shoulder_launch")
+	await check_sabre_corner_anchor(&"Leg.R")
+	await check_sabre_corner_anchor(&"Head")
+	await check_sabre_corner_anchor(&"Leg.L")
+	await check_sabre_corner_anchor(&"Leg.R", &"release")
+	await check_sabre_corner_anchor(&"Leg.R", &"floor_idle")
+	await check_sabre_corner_anchor(&"Leg.R", &"floor_swing")
+	await check_sabre_corner_anchor(&"Arm.L", &"shoulder_launch")
+	await check_sabre_corner_anchor(&"Arm.R", &"rear_wall_shoulder")
+	await check_sabre_corner_anchor(&"Arm.R", &"side_wall_shoulder")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
