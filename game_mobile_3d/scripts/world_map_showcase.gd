@@ -1772,6 +1772,7 @@ func _turf_sun_chroma_available() -> bool:
 		and _biome_profile.turf_sun_chroma > 0. and source_terrain_active and level != null \
 		and RenderingServer.get_current_rendering_method() == &"mobile" and level.look.direct_clouds_active()
 
+
 func _turf_afternoon_sun_available() -> bool:
 	if not _turf_sun_chroma_available():
 		return false
@@ -4497,6 +4498,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	_forest_hour = INF
 	apply_time()
 	level.look._refresh_ground_bounce()
+	if changed_effect.is_empty():
+		_sync_turf_sun_chroma()
 	if changed_effect.is_empty() and plants != null and plants.grass_light != null:
 		plants.grass_light.sync()
 	_update_mist()
