@@ -1283,6 +1283,25 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			strike = Vector3(-0.490953892469406, 0.0, -0.871185541152954)
 			allowed_gap = 0.14
 			allowed_rig_gap = 0.14
+		&"wall_before_contact":
+			# The shoulder swings into the corner one step after both arms were clear.
+			spawn_baby = false
+			serial = 2118
+			origin = Vector3(-3.04405927658081, 0.02, -3.12500309944153)
+			yaw = -1.75562191009521
+			phase = 0.215060904589294
+			strike = Vector3(-0.686463952064514, 0.0, -0.727163910865784)
+			allowed_gap = 0.14
+			allowed_rig_gap = 0.14
+		&"wall_corner_contacts":
+			spawn_baby = false
+			serial = 2430
+			origin = Vector3(-3.02685832977295, 0.02, -3.8669810295105)
+			yaw = -1.83507430553436
+			phase = 0.355315290140469
+			strike = Vector3(-0.393774926662445, 0.0, -0.919206857681274)
+			allowed_gap = 0.16
+			allowed_rig_gap = 0.16
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1505,6 +1524,11 @@ func run() -> void:
 		await check_sabre_corner_anchor(&"Arm.L", &"opposite_wall_inverted")
 		quit(0 if failures.is_empty() else 1)
 		return
+	if OS.get_cmdline_user_args().has("--adult-sabre-near-wall-swing"):
+		await check_sabre_corner_anchor(&"Arm.R", &"wall_before_contact")
+		await check_sabre_corner_anchor(&"Arm.L", &"wall_corner_contacts")
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-corner-leg"):
 		await check_sabre_corner_anchor(&"Leg.R")
 		quit(0 if failures.is_empty() else 1)
@@ -1696,6 +1720,8 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.R", &"pinched_shoulder")
 	await check_sabre_corner_anchor(&"Arm.R", &"opposite_wall_swing")
 	await check_sabre_corner_anchor(&"Arm.L", &"opposite_wall_inverted")
+	await check_sabre_corner_anchor(&"Arm.R", &"wall_before_contact")
+	await check_sabre_corner_anchor(&"Arm.L", &"wall_corner_contacts")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)

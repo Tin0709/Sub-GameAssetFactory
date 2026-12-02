@@ -47,6 +47,7 @@ const CORNER_SHOULDER_BIAS := 0.025
 const INVERTED_CONE_BIAS := 0.04
 const CORNER_SHOULDER_OPEN_COS := 0.5
 const CORNER_SHOULDER_NORMAL_DOT := 0.35
+const WALL_APPROACH_SHOULDER_COS := 0.06
 const SABRE_HANDOFF_SHOULDER_SWING_COS := cos(deg_to_rad(20.0))
 const BABY_ATTACK_HANDOFF_SWEEP_TICKS := 2
 const WALL_SLIDE_MIN_GAP := 4.0 * SOURCE_ANCHOR_TOLERANCE
@@ -324,9 +325,47 @@ func _stabilize_early_shoulder_cones(frame: int) -> void:
 		# The opposite arm can load this shoulder through the chest before
 		# this arm has a contact of its own.
 		var other: PhysicalBone3D = bodies["Arm.L" if name == "Arm.R" else "Arm.R"]
-		if _shoulder_touches_wall(other) and not _shoulder_touches_wall(arm):
-			var bias := INVERTED_CONE_BIAS if alignment <= 0.0 else CONE_OVERSHOOT_BIAS
-			_set_source_joint_bias(source_joint_rids[name], bias)
+		var arm_free := not _shoulder_touches_wall(arm)
+		var wall_support := arm_free and _shoulder_touches_wall(other)
+		if arm_free and not wall_support and alignment > 0.0 and alignment <= WALL_APPROACH_SHOULDER_COS:
+			wall_support = _shoulder_reaches_wall(arm, state)
+		if not wall_support and not _shoulders_contact_distinct_walls(state, other):
+			continue
+		var bias := INVERTED_CONE_BIAS if alignment <= 0.0 else CONE_OVERSHOOT_BIAS
+		_set_source_joint_bias(source_joint_rids[name], bias)
+
+
+func _shoulder_reaches_wall(arm: PhysicalBone3D, state: PhysicsDirectBodyState3D) -> bool:
+	var collider := arm.get_child(0) as CollisionShape3D
+	var shape := collider.shape as BoxShape3D
+	var half_size := shape.size * 0.5
+	var bounds := (state.transform * collider.transform) * AABB(-half_size, shape.size)
+	var travel := state.linear_velocity * state.step
+	# Enclose the next translation and the reach of the box as it rotates.
+	var reach := bounds.merge(AABB(bounds.position + travel, bounds.size)).grow(half_size.length())
+	for hit in _query_handoff_bounds(state.get_space_state(), reach, arm.collision_mask):
+		if hit.collider != _flat_floor.get_parent() and _is_fixed_wall(hit.collider):
+			return true
+	return false
+
+
+func _shoulders_contact_distinct_walls(state: PhysicsDirectBodyState3D, other: PhysicalBone3D) -> bool:
+	if state.get_contact_count() == 0:
+		return false
+	var opposite_state := PhysicsServer3D.body_get_direct_state(other.get_rid())
+	if opposite_state == null:
+		return false
+	for contact in state.get_contact_count():
+		var normal := state.get_contact_local_normal(contact)
+		if absf(normal.y) >= MAX_WALL_NORMAL_Y or not _is_fixed_wall(state.get_contact_collider_object(contact)):
+			continue
+		# Reported contacts can persist through a tick without any box overlap.
+		for opposite_contact in opposite_state.get_contact_count():
+			var opposite := opposite_state.get_contact_local_normal(opposite_contact)
+			if absf(opposite.y) < MAX_WALL_NORMAL_Y and absf(normal.dot(opposite)) < CORNER_SHOULDER_NORMAL_DOT \
+					and _is_fixed_wall(opposite_state.get_contact_collider_object(opposite_contact)):
+				return true
+	return false
 
 
 func _shoulder_touches_wall(arm: PhysicalBone3D) -> bool:
