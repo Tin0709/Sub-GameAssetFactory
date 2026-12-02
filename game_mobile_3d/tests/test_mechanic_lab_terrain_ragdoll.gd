@@ -1302,35 +1302,35 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			strike = Vector3(-0.393774926662445, 0.0, -0.919206857681274)
 			allowed_gap = 0.16
 			allowed_rig_gap = 0.16
-	&"wall_contact_brace":
-		# The right arm enters the wall on the first solve and loads the left shoulder.
-		spawn_baby = false
-		serial = 2430
-		origin = Vector3(-2.93595600128174, 0.02, -3.9262843132019)
-		yaw = -1.79785084724426
-		phase = 0.350233137356598
-		strike = Vector3(-0.435928285121918, 0.0, -0.899981379508972)
-		allowed_gap = 0.13
-		allowed_rig_gap = 0.13
-	&"wall_contact_brace_later":
-		spawn_baby = false
-		serial = 2430
-		origin = Vector3(-2.92636942863464, 0.02, -3.94485950469971)
-		yaw = -1.79250991344452
-		phase = 0.34305236463483
-		strike = Vector3(-0.499003052711487, 0.0, -0.866600215435028)
-		allowed_gap = 0.16
-		allowed_rig_gap = 0.16
-	&"two_face_shoulder_handoff":
-		# Sliding along one face reseats this shoulder inside the other wall.
-		spawn_baby = false
-		serial = 2520
-		origin = Vector3(-3.28809142112732, 0.02, -3.82086992263794)
-		yaw = 2.78573822975159
-		phase = 0.0589542463421822
-		strike = Vector3(-0.653115630149841, 0.0, -0.757258176803589)
-		allowed_gap = 0.13
-		allowed_rig_gap = 0.13
+		&"wall_contact_brace":
+			# The right arm enters the wall on the first solve and loads the left shoulder.
+			spawn_baby = false
+			serial = 2430
+			origin = Vector3(-2.93595600128174, 0.02, -3.9262843132019)
+			yaw = -1.79785084724426
+			phase = 0.350233137356598
+			strike = Vector3(-0.435928285121918, 0.0, -0.899981379508972)
+			allowed_gap = 0.13
+			allowed_rig_gap = 0.13
+		&"wall_contact_brace_neighbor":
+			spawn_baby = false
+			serial = 2430
+			origin = Vector3(-2.92636942863464, 0.02, -3.94485950469971)
+			yaw = -1.79250991344452
+			phase = 0.34305236463483
+			strike = Vector3(-0.499003052711487, 0.0, -0.866600215435028)
+			allowed_gap = 0.16
+			allowed_rig_gap = 0.16
+		&"two_face_shoulder_handoff":
+			# Sliding along one face reseats this shoulder inside the other wall.
+			spawn_baby = false
+			serial = 2520
+			origin = Vector3(-3.28809142112732, 0.02, -3.82086992263794)
+			yaw = 2.78573822975159
+			phase = 0.0589542463421822
+			strike = Vector3(-0.653115630149841, 0.0, -0.757258176803589)
+			allowed_gap = 0.13
+			allowed_rig_gap = 0.13
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1560,7 +1560,7 @@ func run() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--adult-sabre-wall-handoff-rebound"):
 		await check_sabre_corner_anchor(&"Arm.L", &"wall_contact_brace")
-		await check_sabre_corner_anchor(&"Arm.L", &"wall_contact_brace_later")
+		await check_sabre_corner_anchor(&"Arm.L", &"wall_contact_brace_neighbor")
 		await check_sabre_corner_anchor(&"Arm.L", &"two_face_shoulder_handoff")
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -1758,7 +1758,7 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.R", &"wall_before_contact")
 	await check_sabre_corner_anchor(&"Arm.L", &"wall_corner_contacts")
 	await check_sabre_corner_anchor(&"Arm.L", &"wall_contact_brace")
-	await check_sabre_corner_anchor(&"Arm.L", &"wall_contact_brace_later")
+	await check_sabre_corner_anchor(&"Arm.L", &"wall_contact_brace_neighbor")
 	await check_sabre_corner_anchor(&"Arm.L", &"two_face_shoulder_handoff")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()

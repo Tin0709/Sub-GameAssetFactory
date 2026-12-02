@@ -230,6 +230,7 @@ func _correct_physical_pose() -> void:
 				_set_source_joint_bias(source_joint_rids[name], CORNER_SHOULDER_BIAS)
 		else:
 			_stabilize_early_shoulder_cones(frame)
+			_soften_free_shoulder_during_first_wall_rebound(frame)
 		return
 	if not use_tuned_wall_sweep:
 		var first_solve := frame <= _launch_frame + 1
@@ -336,6 +337,39 @@ func _stabilize_early_shoulder_cones(frame: int) -> void:
 			elif not _shoulders_contact_distinct_walls(state, other):
 				continue
 		_set_source_joint_bias(source_joint_rids[name], bias)
+
+
+func _soften_free_shoulder_during_first_wall_rebound(frame: int) -> void:
+	if not reconcile_attack_shoulders or not _limit_first_contact_stretch or only_lab_floor \
+			or sweep_baby_attack_handoff or _wall_handoff_frame != _launch_frame or frame != _launch_frame + 1:
+		return
+	var torso := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
+	if torso == null:
+		return
+	for arm_name: String in ["Arm.L", "Arm.R"]:
+		var arm: PhysicalBone3D = bodies[arm_name]
+		var state := PhysicsServer3D.body_get_direct_state(arm.get_rid())
+		if state == null or state.get_contact_count() != 0:
+			continue
+		# The first solve can move this arm deep into the wall before contacts
+		# are reported. Rebound changes the chest motion on the next solve.
+		var points := _terrain_contacts_at(arm, state.get_space_state(), state.transform)
+		for i in range(0, points.size(), 2):
+			var offset := points[i + 1] - points[i]
+			var depth := offset.length()
+			if depth <= TERRAIN_DEEP_OVERLAP or absf(offset.y) >= depth * MAX_WALL_NORMAL_Y:
+				continue
+			var opposite_name := "Arm.R" if arm_name == "Arm.L" else "Arm.L"
+			var opposite := PhysicsServer3D.body_get_direct_state(bodies[opposite_name].get_rid())
+			if opposite == null or opposite.get_contact_count() != 0:
+				continue
+			# Keep the ordinary joint bias if the free arm follows the torso
+			# closely along the wall.
+			var relative_travel := (opposite.linear_velocity - torso.linear_velocity) * state.step
+			var slide := relative_travel.slide(offset / depth).slide(Vector3.UP)
+			if slide.length_squared() > SOURCE_ANCHOR_TOLERANCE ** 2:
+				_set_source_joint_bias(source_joint_rids[opposite_name], CORNER_SHOULDER_BIAS)
+				break
 
 
 func _shoulder_reaches_wall(arm: PhysicalBone3D, state: PhysicsDirectBodyState3D) -> bool:
@@ -767,6 +801,9 @@ func _fit_attack_shoulders(shift := Vector3.ZERO) -> bool:
 		var motion := gap
 		if _test_projection_motion(arm, launch_pose, gap):
 			motion = _shoulder_handoff_slide(arm, space, launch_pose, gap)
+			if motion.is_zero_approx() and _limit_first_contact_stretch and not sweep_baby_attack_handoff \
+					and not use_tuned_wall_sweep:
+				motion = _fit_shoulder_between_wall_faces(arm, space, launch_pose, gap)
 			if motion.is_zero_approx():
 				# The box can be embedded while its centre still clears the wall.
 				# Let the existing wall handoff choose a pose in that case.
@@ -785,6 +822,65 @@ func _fit_attack_shoulders(shift := Vector3.ZERO) -> bool:
 		current[name] = pose.translated(motion)
 		previous[name] = previous[name].translated(motion)
 	return blocked_by_wall
+
+
+func _fit_shoulder_between_wall_faces(arm: PhysicalBone3D, space: PhysicsDirectSpaceState3D,
+		pose: Transform3D, gap: Vector3) -> Vector3:
+	var normals: Array[Vector3] = []
+	var depths: Array[float] = []
+	var points := _terrain_contacts_at(arm, space, pose)
+	for i in range(0, points.size(), 2):
+		var offset := points[i + 1] - points[i]
+		var depth := offset.length()
+		if depth <= PROJECTION_COLLISION_MARGIN:
+			continue
+		if absf(offset.y) >= depth * MAX_WALL_NORMAL_Y or depth > TERRAIN_DEEP_RESIDUAL:
+			return Vector3.ZERO
+		var normal := offset / depth
+		if normals.is_empty() or (normals.size() == 1 and absf(normal.dot(normals[0])) < CORNER_SHOULDER_NORMAL_DOT):
+			normals.append(normal)
+			depths.append(depth)
+			continue
+		var face := -1
+		for index in normals.size():
+			if normals[index].dot(normal) > 0.99:
+				face = index
+				break
+		if face < 0:
+			return Vector3.ZERO
+		depths[face] = maxf(depths[face], depth)
+	if normals.size() != 2:
+		return Vector3.ZERO
+	# Find the closest motion to the anchor that clears both wall planes.
+	var first := normals[0]
+	var second := normals[1]
+	var dot := first.dot(second)
+	var a := depths[0] + 2.0 * PROJECTION_COLLISION_MARGIN - gap.dot(first)
+	var b := depths[1] + 2.0 * PROJECTION_COLLISION_MARGIN - gap.dot(second)
+	var motion := gap
+	if a > 0.0 and b <= a * dot:
+		motion += first * a
+	elif b > 0.0 and a <= b * dot:
+		motion += second * b
+	elif maxf(a, b) > 0.0:
+		motion += (first * (a - dot * b) + second * (b - dot * a)) / (1.0 - dot * dot)
+	if (motion - gap).length_squared() > SOURCE_ANCHOR_TOLERANCE ** 2:
+		return Vector3.ZERO
+	var first_exit := motion.dot(first)
+	var second_exit := motion.dot(second)
+	if first_exit <= depths[0] or second_exit <= depths[1]:
+		return Vector3.ZERO
+	var target := pose.translated(motion)
+	if _deepest_contact(_terrain_contacts_at(arm, space, target)) > PROJECTION_COLLISION_MARGIN:
+		return Vector3.ZERO
+	# Sweep back from the clear target. A hit before the two starting
+	# overlaps means another obstacle blocks the path.
+	var escape_fraction := maxf(depths[0] / first_exit, depths[1] / second_exit)
+	if _test_projection_motion(arm, target, -motion):
+		var excess := (1.0 - _projection_hit.get_collision_unsafe_fraction() - escape_fraction) * motion.length()
+		if excess > 2.0 * PROJECTION_COLLISION_MARGIN:
+			return Vector3.ZERO
+	return motion
 
 
 func _shoulder_handoff_slide(arm: PhysicalBone3D, space: PhysicsDirectSpaceState3D, pose: Transform3D,
