@@ -49,6 +49,15 @@ const SPAWN := &"Zombie_Spawn"
 const PREPARED_SPAWN_POSE := &"lab_spawn_pose_prepared"
 const ATTACK := &"Zombie_BasicAttack"
 const STAGGER := &"Zombie_Staggered"
+const LIVING_STATES := {
+	ActionsStuff.IDLE: IDLE,
+	ActionsStuff.ALERT: IDLE,
+	ActionsStuff.ALERT_ENTER: IDLE,
+	ActionsStuff.ALERT_EXIT: IDLE,
+	ActionsStuff.SPAWN: SPAWN,
+	ActionsStuff.ATTACK: ATTACK,
+	ActionsStuff.STAGGER: STAGGER,
+}
 const BASE_HEALTH := 8
 const TRAINING_HEALTH := 48
 const BABY_HEIGHT := 1.125
@@ -669,7 +678,8 @@ func _physics_process(delta: float) -> void:
 			_recover_crowd_floor()
 		_blocked_walk = crowd_walking and is_on_floor() and is_on_wall() \
 			and get_real_velocity().slide(Vector3.UP).length_squared() < BLOCKED_WALK_MAX_SPEED_SQUARED
-		_update_walk_blocker(destination)
+		if _blocked_walk or _blocking_zombie_id != 0:
+			_update_walk_blocker(destination)
 	_update_air_animation(travel)
 	var held_pose := _advance_animation(delta, travel)
 	if _actions_landing_time >= 0.0:
@@ -1502,12 +1512,7 @@ func _confirm_windup_target(point: Vector3) -> bool:
 	return _target_visible
 
 func _living_state(clip: StringName) -> StringName:
-	match clip:
-		ActionsStuff.IDLE, ActionsStuff.ALERT, ActionsStuff.ALERT_ENTER, ActionsStuff.ALERT_EXIT: return IDLE
-		ActionsStuff.SPAWN: return SPAWN
-		ActionsStuff.ATTACK: return ATTACK
-		ActionsStuff.STAGGER: return STAGGER
-	return clip
+	return LIVING_STATES.get(clip, clip)
 
 func _living_clip(clip: StringName) -> StringName:
 	if actions_stuff_animation and _actions_has_idle:
