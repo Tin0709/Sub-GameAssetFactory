@@ -651,6 +651,8 @@ func _ready() -> void:
 	_setup_tuning_presets()
 	if is_instance_valid(showcase.mist):
 		showcase.mist.prepare_visible_receivers()
+	if _can_prepare_ranged_cover():
+		_prepare_landing_dust_pipeline_samples()
 	print("MECHANIC_LAB_READY floor=100x100 player_ready=%s source_tiles=%s" % [player_ready, tiles != null])
 	if not _preset_trial.is_empty():
 		_run_preset_trial.call_deferred()
@@ -2582,12 +2584,18 @@ func _queue_melee_pipeline_samples() -> void:
 	_pending_melee_pipeline_samples.append(Bow.make_charge_pipeline_sample)
 	_pending_melee_pipeline_samples.append(CrossPollinator.ImpactSparks.make_pipeline_sample)
 	_pending_melee_pipeline_samples.append(CrossPollinator.make_trail_pipeline_sample)
-	if _movement_dust != null:
-		var landing_batch := _movement_dust.get_node_or_null("LandingDustBatch") as MultiMeshInstance3D
-		if landing_batch != null:
-			_pending_melee_pipeline_samples.append(_make_contact_batch_pipeline_sample.bind(
-				landing_batch, &"LandingDustPipelineSample", Color(0.0, 0.0, 1.0, 0.0)))
-		_pending_melee_pipeline_samples.append(_movement_dust.make_ground_sprite_pipeline_sample.bind(true))
+
+func _prepare_landing_dust_pipeline_samples() -> void:
+	if _movement_dust == null:
+		return
+	# A player can land before the idle queue gets a slot. Split the dust
+	# variants across the first two draws, before a jump can reach the floor.
+	var landing_batch := _movement_dust.get_node_or_null("LandingDustBatch") as MultiMeshInstance3D
+	if landing_batch != null:
+		_prepare_pipeline_sample(_make_contact_batch_pipeline_sample.bind(
+			landing_batch, &"LandingDustPipelineSample", Color(0.0, 0.0, 1.0, 0.0)))
+	RenderingServer.frame_post_draw.connect(
+		_prepare_pipeline_sample.bind(_movement_dust.make_ground_sprite_pipeline_sample.bind(true)), CONNECT_ONE_SHOT)
 
 func _prepare_pipeline_sample(make_sample: Callable) -> void:
 	var sample := make_sample.call() as Node3D
