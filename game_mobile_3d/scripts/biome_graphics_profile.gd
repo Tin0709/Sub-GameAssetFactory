@@ -364,6 +364,10 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Dawn hours for fading the moon, turning the key, then bringing sunlight in.
 ## An empty interval leaves the regular moonlight blend in place.
 @export var dawn_shadow_handoff_hours := Vector4.ZERO
+## Extra time for direct sunlight to reach full strength after the shadow turn.
+@export_range(0., 30., 1.) var dawn_key_recovery_extension_minutes := 0.
+## Higher values bring the first direct light in more gradually.
+@export_range(1., 2., .05) var dawn_key_recovery_power := 1.
 ## Ambient multiplier before weather, in normalized hours. An empty track uses 1.
 @export var ambient_energy_by_hour: Curve
 ## Signed ambient color weight in normalized hours.
