@@ -21,11 +21,11 @@ static func verified_path(root: String, relative: String, hash_value: String) ->
 	return path
 
 static func load_mesh(actor: CharacterBody3D, root: String, directory: String, mesh_name: String,
-		mesh_hash: String, texture_name: String, texture_hash: String) -> Mesh:
+		mesh_hash: String, texture_name: String, texture_hash: String, nearest_during_import := false) -> Mesh:
 	var path := verified_path(root, directory + mesh_name + ".glb", mesh_hash)
 	if path.is_empty() or verified_path(root, directory + texture_name + ".png", texture_hash).is_empty():
 		return null
-	var model: Node3D = actor.load_private_model(path)
+	var model: Node3D = _load_nearest_model(path) if nearest_during_import else actor.load_private_model(path)
 	if model == null:
 		return null
 	var node := model.find_child(mesh_name, true, false) as MeshInstance3D
@@ -41,6 +41,21 @@ static func load_mesh(actor: CharacterBody3D, root: String, directory: String, m
 		if material != null:
 			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	return mesh
+
+static func _load_nearest_model(verified_pathname: String) -> Node3D:
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	state.handle_binary_image_mode = GLTFState.HANDLE_BINARY_IMAGE_MODE_EMBED_AS_UNCOMPRESSED
+	var error := document.append_from_file(verified_pathname, state)
+	if error != OK:
+		push_warning("External private appearance could not load: " + str(error))
+		return null
+	# Scene generation can submit the materials to the renderer. Set the final
+	# sampler first so the importer never builds an unused filter variant.
+	for material: Material in state.get_materials():
+		if material is BaseMaterial3D:
+			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	return document.generate_scene(state, 120.0)
 
 static func icon(directory: String, stem: String, hash_value: String) -> Texture2D:
 	var path := verified_path(research_root(), directory + stem + ".png", hash_value)

@@ -80,7 +80,7 @@ static func load_mesh(actor: CharacterBody3D, root: String, basic := false) -> M
 			"e74f3024044cc771a205db2adb4bcb2145afe0239c4d1b1b332b757cf85d94a9", "T_Gauntlet",
 			"a6d42bdb3cf95450da14660f9a05bccb8fa6b2339982fe21b56f1af4bda85993")
 	return Source.load_mesh(actor, root, DIRECTORY, "SM_Gauntlet_RL", MESH_HASH,
-		"T_Gauntlet_Unique", TEXTURE_HASH)
+		"T_Gauntlet_Unique", TEXTURE_HASH, true)
 
 static func with_edge_color(mesh: Mesh, color: Color) -> Mesh:
 	var result := mesh.duplicate() as Mesh
