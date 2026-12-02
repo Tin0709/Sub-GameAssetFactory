@@ -20,6 +20,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var noon_sun_rotation := Vector3(-50., -38., 0.)
 @export var noon_sun_color := Color(1., .975, .925)
 @export_range(0., 4.) var noon_sun_energy := 1.5
+## Additional surface sunlight by normalized hour. Zero uses the authored key.
+@export var surface_sun_gain_by_hour: Curve
 @export var noon_ambient_color := Color(.56, .72, .84)
 @export_range(0., 2.) var noon_ambient_energy := .32
 @export_range(0., 4., .05) var shadow_blur := 1.25
@@ -411,6 +413,13 @@ func afternoon_direction_hour(hour: float, strength: float) -> float:
 	# The offset and its derivative vanish at both ends of the transition.
 	var influence := 1.0 - position * position
 	return hour - offset * window.w * clampf(strength, 0.0, 1.0) * influence * influence
+
+
+func surface_sun_scale(hour: float, strength: float = 1.) -> float:
+	if surface_sun_gain_by_hour == null or strength <= 0.:
+		return 1.
+	var gain := DayNight.sample_curve(surface_sun_gain_by_hour, fposmod(hour, 24.) / 24., 0.)
+	return 1. + clampf(gain * strength, 0., .30)
 
 
 func shadow_edge_blur_hour_scale(hour: float, strength: float = 1.) -> float:

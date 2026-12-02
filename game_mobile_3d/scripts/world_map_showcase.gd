@@ -102,6 +102,7 @@ var _forest_expected:Dictionary={}
 var _forest_hour:=INF
 var _forest_sun:Color
 var _forest_energy:float
+var _forest_medium_key_energy := -1.
 var _forest_shadow_opacity:float
 var full_direct_shadows:=true
 var projected_sun := ProjectedSun.new()
@@ -150,6 +151,7 @@ var _shadow_diffuse_tint := Vector3.ONE
 const LIGHTING_MIX_CONTROLS := {
 	&"day_cycle_pacing": ["Độ dài chu kỳ ngày / đêm", 1.],
 	&"sun": ["Direct sunlight", 2.],
+	&"surface_sun": ["Nắng trên bề mặt", 1.],
 	&"overcast_phase_color": ["Giữ sắc nắng theo giờ khi nhiều mây", 1.],
 	&"overcast_shadow": ["Dịu bóng trưa nhiều mây", 1.],
 	&"overcast_shadow_softness": ["Mép bóng sáng chiều nhiều mây", 1.],
@@ -394,7 +396,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 243
+const LIGHTING_MIX_VERSION := 244
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -753,6 +755,7 @@ func set_audio_enabled(value:bool)->void:
 		actor.environment_audio.audio.footsteps_enabled=value;actor.environment_audio.audio.rustle_enabled=value
 
 func _restore_day()->void:
+	_forest_medium_key_energy = -1.
 	sunrise_elevation_active = false
 	key_response_active=false
 	key_direction_active=false
@@ -1359,7 +1362,8 @@ func _update_mist()->void:
 			mist.set_additional_local_region(level.additional_mist_region, _lighting_scale(&"cliff_mist") * local_phase * daylight * fog_gain)
 	var luma:=Vector3(.2126,.7152,.0722);var ambient:=env.ambient_light_color.srgb_to_linear()
 	var sun:DirectionalLight3D=level.get_node("Sun");var key:=sun.light_color.srgb_to_linear()
-	var incoming:=Vector3(ambient.r,ambient.g,ambient.b).dot(luma)*env.ambient_light_energy*.75+Vector3(key.r,key.g,key.b).dot(luma)*sun.light_energy*.03
+	var medium_key := _forest_medium_key_energy if _forest_medium_key_energy >= 0. else sun.light_energy
+	var incoming:=Vector3(ambient.r,ambient.g,ambient.b).dot(luma)*env.ambient_light_energy*.75+Vector3(key.r,key.g,key.b).dot(luma)*medium_key*.03
 	var rgb:Vector3=_mist_sample.fog_color;var color:=Color(rgb.x,rgb.y,rgb.z).srgb_to_linear()
 	var linear:=Vector3(color.r,color.g,color.b)
 	if captured_scatter:linear=air_light.scatter_color(linear,hour)
@@ -3807,6 +3811,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 243 and effect == &"day_shadow_shape":
 			missing_value = 0.
+		if version < 244 and effect == &"surface_sun":
+			missing_value = 0.
 		var value: Variant = config.get_value("strengths", String(effect), missing_value)
 		var maximum: float = LIGHTING_MIX_CONTROLS[effect][1]
 		if not (value is int or value is float) or not is_finite(value) or value < 0. or value > maximum:
@@ -3822,7 +3828,7 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 	return OK
 
 func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
-	if changed_effect in [&"", &"ambient_tint_by_hour", &"sun_course_adjustment", &"day_shadow_shape"] \
+	if changed_effect in [&"", &"ambient_tint_by_hour", &"sun_course_adjustment", &"day_shadow_shape", &"surface_sun"] \
 			and level.biome_controller != null:
 		level.biome_controller.refresh()
 		if changed_effect != &"":
@@ -3945,6 +3951,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and key_response.sunrise_available()
 		if effect == &"sunrise_elevation":
 			slider.editable = slider.editable and key_response.sunrise_elevation_available() and direction_response.available()
+		if effect == &"surface_sun":
+			slider.editable = slider.editable and _biome_profile != null and _biome_profile.surface_sun_gain_by_hour != null
 		if effect == &"dusk_key_fade":
 			slider.editable = slider.editable and _dusk_key_fade_available()
 		if effect == &"moon_shadow_handoff":
@@ -4373,6 +4381,7 @@ func _apply_forest_dusk_backdrop(env: Environment) -> void:
 		env.background_color = env.background_color.lerp(backdrop, weight)
 
 func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
+	_forest_medium_key_energy = -1.
 	afternoon_lighting.active=false
 	key_response_active=false
 	sunrise_elevation_active = false
@@ -4450,6 +4459,12 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 		if _biome_profile != null and not _balanced_preview and not _flat_lab:
 			env.ambient_light_color = _biome_profile.tint_ambient(hour, env.ambient_light_color,
 				_lighting_scale(&"ambient_tint_by_hour"))
+			if atmosphere_review == "combined":
+				var surface_scale := _biome_profile.surface_sun_scale(hour, _lighting_scale(&"surface_sun"))
+				if surface_scale > 1.:
+					# Keep the calibrated mist source at the reference energy.
+					_forest_medium_key_energy = sun.light_energy
+					sun.light_energy *= surface_scale
 	if atmosphere_review in ["haze", "combined"]:
 		if _weather.weight > 0.:
 			_weather.apply_air(_weather_profile, env, _lighting_scale(&"fog"))

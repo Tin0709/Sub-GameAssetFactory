@@ -671,6 +671,7 @@ func refresh() -> void:
 	RenderSettings.apply_bloom(env, _profile.glow_intensity > 0.,
 		_profile.glow_intensity, _profile.glow_bloom, _profile.glow_hdr_threshold)
 	_weather.apply_lighting(_profile.overcast, sun, env, hour)
+	sun.light_energy *= _profile.surface_sun_scale(hour, _world.showcase._lighting_scale(&"surface_sun"))
 	env.ambient_light_color = _profile.tint_ambient(hour, env.ambient_light_color,
 		_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 	if _world.ambient != null:

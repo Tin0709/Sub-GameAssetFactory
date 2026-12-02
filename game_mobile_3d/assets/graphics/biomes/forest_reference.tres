@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=47 format=3]
+[gd_resource type="Resource" load_steps=48 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -193,6 +193,10 @@ point_count = 7
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.170138889, 0), 0.0, 0.0, 0, 0, Vector2(0.185416667, 1), 0.0, 0.0, 0, 0, Vector2(0.2, 1), 0.0, 0.0, 0, 0, Vector2(0.222916667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 6
 
+[sub_resource type="Curve" id="ForestSurfaceSunGain"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.239583333, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.15), 0.0, 0.0, 0, 0, Vector2(0.354166667, 0.15), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.15), 0.0, 0.0, 0, 0, Vector2(0.708333333, 0.15), 0.0, 0.0, 0, 0, Vector2(0.760416667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 10
+
 [resource]
 script = ExtResource("profile")
 display_name = "Forest · Private reference"
@@ -225,6 +229,7 @@ dawn_shadow_handoff_hours = Vector4(3.5, 3.75, 4, 4.5)
 dawn_key_recovery_extension_minutes = 14.0
 dawn_key_recovery_power = 1.15
 shadow_edge_blur_by_hour = SubResource("ForestDawnShadowEdgeBlur")
+surface_sun_gain_by_hour = SubResource("ForestSurfaceSunGain")
 ambient_energy_by_hour = SubResource("ForestAmbientHours")
 ambient_tint_by_hour = SubResource("ForestAmbientTintHours")
 ambient_tint_ratio = Vector3(0.79, 1, 1.34)
