@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=52 format=3]
+[gd_resource type="Resource" load_steps=53 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -121,6 +121,10 @@ point_count = 6
 [sub_resource type="Curve" id="ForestStoneTopSky"]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.3125, 0), 0.0, 0.0, 0, 0, Vector2(0.375, 1), 0.0, 0.0, 0, 0, Vector2(0.447916667, 0), 0.0, 0.0, 0, 0, Vector2(0.572916666667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(0.760416666667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 8
+
+[sub_resource type="Curve" id="ForestStoneBounceLimit"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.604166667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(0.75, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 5
 
 [sub_resource type="Curve" id="ForestActorShadeSky"]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.68), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.68), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
@@ -278,6 +282,7 @@ flower_blue_return = 0.74
 flower_petal_sky_tint = Vector2(0.48, 0.8)
 flower_shadow_return = 0.0516
 stone_bounce_focus = 1.25
+stone_bounce_limit_by_hour = SubResource("ForestStoneBounceLimit")
 grass_sky_height = 0.16
 shrub_lantern_edge = 0.30
 grass_ground_tone = Vector2(0.46, 0.19)

@@ -4963,6 +4963,11 @@ func stone_bounce_focus_weight() -> float:
 	return _biome_profile.stone_bounce_focus * _lighting_scale(&"day_stone_bounce_focus") \
 		* PHASE_FINISH.phase_weight(hour) * _balanced_daylight_weight()
 
+func stone_bounce_limit_weight() -> float:
+	if _biome_profile == null:
+		return 0.
+	return clampf(DayNight.sample_curve(_biome_profile.stone_bounce_limit_by_hour, hour / 24., 0.), 0., 1.)
+
 func _stone_bounce_focus_editable() -> bool:
 	return _biome_profile != null and _biome_profile.stone_bounce_focus > 0. and _day_bounce_editable()
 

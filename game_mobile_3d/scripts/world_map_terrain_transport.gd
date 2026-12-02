@@ -38,6 +38,7 @@ var _day_bounce_layout_sha256 := ""
 var _day_bounce_casters_current: Callable
 var _matched_day_bounce_failed := false
 var stone_bounce_focus := 0.
+var stone_bounce_limit := 0.
 var stone_diffuse_texture: ImageTexture
 var stone_diffuse_strength := 0.0
 var stone_twilight_texture: ImageTexture
@@ -324,9 +325,11 @@ func _refresh_day_bounce() -> void:
 		day_bounce_texture = null
 		matched_day_bounce_active = false
 	var focus: float = review.stone_bounce_focus_weight() if key != Vector4.ZERO else 0.
-	if key != day_bounce_key or focus != stone_bounce_focus or previous_texture != day_bounce_texture:
+	var limit: float = review.stone_bounce_limit_weight() if focus > 0. else 0.
+	if key != day_bounce_key or focus != stone_bounce_focus or limit != stone_bounce_limit or previous_texture != day_bounce_texture:
 		day_bounce_key = key
 		stone_bounce_focus = focus
+		stone_bounce_limit = limit
 		_bind_sky_receivers()
 
 func _refresh_night_sky() -> void:
@@ -366,6 +369,7 @@ func bind_regional_sky(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("day_bounce_key", day_bounce_key)
 	if material.get_shader_parameter("ground_grade") == 3:
 		material.set_shader_parameter("stone_bounce_focus", stone_bounce_focus)
+		material.set_shader_parameter("stone_bounce_limit", stone_bounce_limit)
 	if day_bounce_key != Vector4.ZERO and material.get_shader_parameter("day_bounce_field") != day_bounce_texture:
 		material.set_shader_parameter("day_bounce_field", day_bounce_texture)
 		material.set_shader_parameter("day_bounce_roots", Vector4(

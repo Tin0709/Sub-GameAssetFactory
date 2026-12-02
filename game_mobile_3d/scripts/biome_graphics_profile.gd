@@ -283,6 +283,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., .12, .0001) var flower_shadow_return := 0.
 ## Extra baked directional bounce on stone sides during morning and afternoon.
 @export_range(0., 2., .01) var stone_bounce_focus := 0.
+## Fraction of the extra side bounce to limit over the day. The baked return is preserved.
+@export var stone_bounce_limit_by_hour: Curve
 ## Range in exposure stops for sky fill from blade base to tip during daylight.
 @export_range(0., .6, .01) var grass_sky_height := 0.
 ## Reduce carried-lamp diffuse at the antialiased edges of low shrubs.

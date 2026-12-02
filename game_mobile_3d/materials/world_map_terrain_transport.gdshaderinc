@@ -44,6 +44,7 @@ uniform vec2 stone_top_sky_gain = vec2(0.0);
 uniform float stone_wall_sky = 0.0;
 uniform float stone_wall_sky_balance = 0.0;
 uniform float stone_bounce_focus = 0.0;
+uniform float stone_bounce_limit = 0.0;
 
 float gaf_stone_diffuse_sample(int receiver, vec3 world_normal) {
 	if (stone_diffuse_strength <= 0.0 || ground_grade != 3 || abs(world_normal.y) >= 0.1) return 0.0;
@@ -228,7 +229,13 @@ vec3 terrain_indirect(vec3 color,float metallic,float visibility,float cloud,vec
 		float side = 1.0 - smoothstep(.15, .80, abs(face_y));
 		float readable_sky = smoothstep(.023, .057, sky_y) * (1.0 - smoothstep(.16, .27, sky_y));
 		float return_share = smoothstep(.06, .25, bounced_y / max(sky_y, .04));
-		day_return *= 1.0 + stone_bounce_focus * side * readable_sky * return_share;
+		float added_focus = stone_bounce_focus * side * readable_sky * return_share;
+		if (stone_bounce_limit > 0.0) {
+			// Limit the added lift to a tenth of the existing sky and baked return.
+			float limit = .10 * (sky_y + bounced_y) / max(bounced_y, .00001);
+			added_focus = mix(added_focus, min(added_focus, limit), stone_bounce_limit);
+		}
+		day_return *= 1.0 + added_focus;
 	}
 	irradiance += day_return;
 #endif

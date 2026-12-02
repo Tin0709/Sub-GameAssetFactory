@@ -109,6 +109,7 @@ func run()->void:
 		await check_stone_tread_overcast_balance(w)
 		await check_stone_tread_sky_headroom(w)
 		await check_stone_wall_sky_balance(w)
+		await check_stone_bounce_limit(w)
 		await check_noon_bounce(w)
 		await check_caster_matched_bounce(w)
 		for energy in [0.,NAN,INF]:
@@ -270,6 +271,43 @@ func check_stone_wall_sky_balance(w: Node) -> void:
 		else:
 			check(is_zero_approx(strength), "Wall balance is off outside dawn: " + str(hour))
 	w.showcase.set_hour(12.)
+
+func check_stone_bounce_limit(w: Node) -> void:
+	const LIMIT := &"stone_bounce_limit"
+	const FOCUS := &"day_stone_bounce_focus"
+	var stone: ShaderMaterial
+	for row in w.look.terrain_materials:
+		if row[3].get_shader_parameter("ground_grade") == 3:
+			stone = row[3]
+			break
+	check(stone != null, "Forest has an eligible stone material")
+	if stone == null:
+		return
+	for hour: float in [7., 12., 14.5, 15.5, 16.5, 17.25, 18., 19.5, 22.]:
+		w.showcase.set_hour(hour)
+		await process_frame
+		await process_frame
+		var strength: float = stone.get_shader_parameter(LIMIT)
+		if hour == 16.5:
+			check(is_equal_approx(strength, 1.), "The limiter peaks at 16:30")
+			var cutaway: ShaderMaterial = w.geometry._make_cutaway_material(stone)
+			check(is_equal_approx(cutaway.get_shader_parameter(LIMIT), strength), "Cutaway inherits the limiter when created")
+		elif hour in [15.5, 17.25]:
+			check(strength > 0. and strength < 1., "The limiter fades smoothly at %s" % hour)
+		else:
+			check(is_zero_approx(strength), "Other phases retain authored bounce at %s" % hour)
+	w.showcase.set_hour(16.5)
+	await process_frame
+	await process_frame
+	var incident_key: Vector4 = stone.get_shader_parameter("day_bounce_key")
+	w.showcase.set_lighting_scale(FOCUS, 0.)
+	await process_frame
+	check(stone.get_shader_parameter(LIMIT) == 0., "Turning off stone focus also turns off its limiter")
+	check(incident_key != Vector4.ZERO and stone.get_shader_parameter("day_bounce_key") == incident_key,
+		"Turning off extra focus preserves directional bounce")
+	w.showcase.reset_lighting_mix()
+	w.showcase.set_hour(12.)
+	await process_frame
 
 func check_stone_tread_sky_headroom(w: Node) -> void:
 	const CONTROL := &"stone_tread_sky_headroom"
