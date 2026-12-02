@@ -181,13 +181,13 @@ func check_stone_top_sky_color(w: Node) -> void:
 	if stone == null:
 		return
 	var expected := Vector2(pow(2., .23), pow(2., -.253))
-	for hour in [7., 9., 12., 16.5, 19.5, 22.]:
+	for hour in [7., 9., 12., 13.5, 16.5, 18.5, 19.5, 22.]:
 		w.showcase.set_hour(hour)
 		await process_frame
 		var gain: Variant = stone.get_shader_parameter(UNIFORM)
-		check(gain is Vector2 and gain.is_equal_approx(expected if hour == 9. else Vector2.ZERO),
+		check(gain is Vector2 and gain.is_equal_approx(expected if hour in [9., 16.5] else Vector2.ZERO),
 			"Stone sky color follows the Forest curve at %s" % hour)
-	w.showcase.set_hour(9.)
+	w.showcase.set_hour(16.5)
 	await process_frame
 	w.showcase.set_lighting_scale(CONTROL, 0.)
 	check(stone.get_shader_parameter(UNIFORM) == Vector2.ZERO, "The live slider disables the stone color adjustment")
