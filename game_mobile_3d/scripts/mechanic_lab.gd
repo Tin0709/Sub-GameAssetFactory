@@ -657,6 +657,9 @@ func _ready() -> void:
 	if is_instance_valid(showcase.mist):
 		showcase.mist.prepare_visible_receivers()
 	if _can_prepare_ranged_cover():
+		# Compile the current body cover shader at scene entry. The pipeline
+		# sample still draws after the initial camera and player pose settle.
+		_body_wall_mask.prepare_shader_rids(_player_flash_meshes, showcase.mist)
 		RenderingServer.frame_post_draw.connect(_prepare_landing_dust_pipeline_samples, CONNECT_ONE_SHOT)
 	print("MECHANIC_LAB_READY floor=100x100 player_ready=%s source_tiles=%s" % [player_ready, tiles != null])
 	if not _preset_trial.is_empty():

@@ -65,6 +65,18 @@ func clear() -> void:
 	_active.clear()
 
 
+func prepare_shader_rids(meshes: Array[MeshInstance3D], mist: Node3D) -> void:
+	for mesh in meshes:
+		if not is_instance_valid(mesh) or not mesh.is_visible_in_tree() or mesh.name not in BODY_MESHES:
+			continue
+		var material := mesh.get_active_material(0) as ShaderMaterial
+		if material == null:
+			continue
+		var shader := _cover_shader(material.shader, mist)
+		if shader != null:
+			shader.get_rid()
+
+
 func make_pipeline_sample(meshes: Array[MeshInstance3D], mist: Node3D) -> Node3D:
 	var group := Node3D.new()
 	group.name = "RangedBodyCoverPipelineSample"
