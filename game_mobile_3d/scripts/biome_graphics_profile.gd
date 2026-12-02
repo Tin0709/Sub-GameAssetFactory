@@ -163,6 +163,10 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var spatial_mist := false
 ## Depth-fog strength when using the Essential budget instead of the spatial volume.
 @export_range(0., 1., .01) var essential_fog_scale := .45
+## Multipliers for depth-fog density in Essential, sampled by normalized hour.
+## The overcast track is weighted by the current weather blend. Missing tracks are neutral.
+@export var essential_fog_scale_by_hour: Curve
+@export var essential_overcast_fog_scale_by_hour: Curve
 ## Extinction in inverse metres. The shared volume uses the map's spawn elevation as reference.
 @export_range(0., .06, .001) var mist_extinction := .011
 @export_range(0., 1., .01) var mist_height_falloff := .25

@@ -676,8 +676,13 @@ func refresh() -> void:
 		_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 	if _world.ambient != null:
 		_world.ambient.refresh()
-	# Scale the authored depth fog only after applying the weather response.
-	var fog_gain := _profile.essential_fog_scale if quality == Quality.ESSENTIAL and _profile.spatial_mist else 1.
+	# Keep the native fallback in the same density range as the spatial mist across the day.
+	var fog_gain := 1.
+	if quality == Quality.ESSENTIAL and _profile.spatial_mist:
+		var clear_scale := DayNight.sample_curve(_profile.essential_fog_scale_by_hour, time, 1.)
+		var overcast_scale := DayNight.sample_curve(_profile.essential_overcast_fog_scale_by_hour, time, 1.)
+		fog_gain = _profile.essential_fog_scale * maxf(0., clear_scale) \
+			* lerpf(1., maxf(0., overcast_scale), _weather.weight)
 	env.fog_density *= fog_gain
 	_weather.apply_air(_profile.overcast, env, fog_gain)
 	env.fog_density = clampf(env.fog_density, 0., 1.)
