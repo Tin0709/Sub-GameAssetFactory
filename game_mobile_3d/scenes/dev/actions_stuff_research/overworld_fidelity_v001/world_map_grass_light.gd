@@ -178,8 +178,14 @@ func _flower_sky_tint(open_return: float, overcast: float) -> Vector4:
 	if strength <= 0.:
 		return Vector4.ZERO
 	var environment: Environment = world.get_node("WorldEnvironment").environment
-	var center: Vector3 = world.ambient.diffuse_sky_center(environment)
-	return Vector4(center.x, center.y, center.z, strength) if center != Vector3.ZERO else Vector4.ZERO
+	var ambient: Node = world.ambient
+	if environment == null or environment != ambient._environment or environment.sky != ambient._sky \
+			or environment.ambient_light_source != Environment.AMBIENT_SOURCE_SKY \
+			or not is_equal_approx(environment.ambient_light_sky_contribution, 1.):
+		return Vector4.ZERO
+	var linear := environment.ambient_light_color.srgb_to_linear()
+	var center := Vector3(linear.r, linear.g, linear.b) * environment.ambient_light_energy
+	return Vector4(center.x, center.y, center.z, strength) if center.is_finite() and center != Vector3.ZERO else Vector4.ZERO
 
 func sync()->void:
 	if not active:return
