@@ -48,6 +48,7 @@ func run() -> void:
 	check_shake_slider(lab)
 	check_contact_render_hitch(lab)
 	check_contact_light_handoff(lab)
+	check_camera_shake_handoff(lab)
 	check_aerial_shake_low_cadence(lab)
 	await check_sword_finisher_pulse(lab)
 	await check_contact_shadow_lifetime(lab)
@@ -146,6 +147,63 @@ func check_contact_light_handoff(lab) -> void:
 	lab._process(0.13)
 	check(light.visible and light.global_position == first, "An immediate hit does not discard the delayed hit")
 	lab.reset_player()
+
+
+func check_camera_shake_handoff(lab) -> void:
+	var presenter = lab.player.render_presenter
+	var camera: Camera3D = lab.camera
+	var start: float = presenter.display_clock
+	var step := 1.0 / 15.0
+	lab.reset_player()
+	lab._start_camera_shake(0.008, start)
+	lab._process(0.0)
+	lab._start_camera_shake(0.006, start + 0.10)
+	presenter.display_clock = start + step
+	lab._process(step)
+	check(absf(camera.h_offset / camera.size + 0.003556) < 0.00001,
+		"The old camera pulse keeps its reversal while a future impact waits")
+	presenter.display_clock = start + 2.0 * step
+	lab._process(step)
+	check(is_equal_approx(camera.h_offset / camera.size, 0.006),
+		"The next visible impact starts at full strength")
+
+	lab.reset_player()
+	start = presenter.display_clock
+	lab._start_camera_shake(0.008, start + 0.04, true)
+	lab._start_camera_shake(0.006, start + 0.08)
+	presenter.display_clock = start + 0.06
+	lab._process(0.06)
+	check(is_equal_approx(camera.h_offset / camera.size, 0.008) and lab._shake_small_mild,
+		"The first eligible pulse survives a newer queued impact")
+	presenter.display_clock = start + 0.10
+	lab._process(0.04)
+	check(is_equal_approx(camera.h_offset / camera.size, 0.006) and not lab._shake_small_mild,
+		"The future impact replaces the displayed pulse at its own pose")
+
+	lab.reset_player()
+	start = presenter.display_clock
+	lab._start_camera_shake(0.008, start + 0.11, true)
+	lab._start_camera_shake(0.006)
+	lab._process(0.0)
+	check(is_equal_approx(camera.h_offset / camera.size, 0.006), "An immediate pulse is ready this frame")
+	presenter.display_clock = start + 0.12
+	lab._process(0.12)
+	check(is_equal_approx(camera.h_offset / camera.size, 0.008) and lab._shake_small_mild,
+		"An immediate hit keeps the sampled pulse queued for its later frame")
+
+	lab.reset_player()
+	start = presenter.display_clock
+	lab._start_camera_shake(0.008, start + 0.011, true)
+	lab._start_camera_shake(0.006, start + 0.028)
+	presenter.display_clock = start + 0.20
+	lab._process(0.20)
+	check(is_equal_approx(camera.h_offset / camera.size, 0.006) and not lab._shake_small_mild,
+		"Two newly eligible hits share the latest pulse after a slow frame")
+	lab._start_camera_shake(0.009, presenter.display_clock + 0.02)
+	lab.reset_player()
+	presenter.display_clock += 0.06
+	lab._process(0.06)
+	check(is_zero_approx(camera.h_offset), "Reset discards a future camera pulse")
 
 func check_aerial_shake_low_cadence(lab) -> void:
 	lab.reset_player()
