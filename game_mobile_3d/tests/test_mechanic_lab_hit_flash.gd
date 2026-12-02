@@ -235,6 +235,7 @@ func check_spark_off_budget() -> void:
 func run() -> void:
 	if OS.get_cmdline_user_args().has("--split-spark-cover"):
 		await check_split_spark_cover()
+		await check_single_spark_cover_priority()
 		print("LAB_SPLIT_SPARK_COVER failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -257,6 +258,7 @@ func run() -> void:
 	await check_crowd_sparks()
 	await check_spark_wall_reach()
 	await check_split_spark_cover()
+	await check_single_spark_cover_priority()
 	check_visible_blade_capsule_origin()
 	await check_blade_contact_spark_origin()
 	await check_gauntlet_contact_spark_origins()
@@ -1450,6 +1452,65 @@ func check_split_spark_cover() -> void:
 	check(sparks._wall_box_count == 3 and has_spark_cover_at(sparks, walls[2]),
 		"A third impact inside the merged bounds restores cover in the gap in the same tick")
 	lab.free()
+
+func check_single_spark_cover_priority() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	await ticks(18)
+	lab._select_weapon(lab.Weapon.CURVED_GREATSWORD)
+	await ticks(12)
+	var actor: CharacterBody3D = lab.player
+	var group = lab.get_node("Zombies")
+	if not group.spawn(actor, Basis.IDENTITY, lab.get_node("CombatEffects"), false, true):
+		check(false, "The single-spark fixture can spawn a Baby Zombie")
+		lab.free()
+		return
+	var zombie = group.get_child(0)
+	zombie.set_physics_process(false)
+	zombie.health = 100
+	var forward: Vector3 = actor.visual.global_basis.z.slide(Vector3.UP).normalized()
+	var lateral := Vector3.UP.cross(forward)
+	var target := actor.global_position + forward * 4.5
+	zombie.global_position = target
+	zombie.reset_physics_interpolation()
+	var wall := add_spark_test_box(lab, target + forward * 0.11 + Vector3.UP * 1.5, Vector3(4.2, 3.0, 0.045))
+	for i in 12:
+		var side := -1.0 if i < 6 else 1.0
+		var point := target - forward * (0.60 + 0.24 * floorf(i / 6.0)) \
+			+ lateral * (0.95 + 0.20 * (i % 2)) * side + Vector3.UP * (0.28 + 0.27 * (i % 3))
+		add_spark_test_box(lab, point, Vector3(0.26, 0.32, 0.26))
+	var camera: Camera3D = lab.camera
+	lab.set_process(false)
+	camera.global_position = target + Vector3.UP * 1.3 + forward * 3.0
+	camera.look_at(target + Vector3.UP * 1.09)
+	await ticks(3)
+	attack(true)
+	for tick in 180:
+		await physics_frame
+		if zombie.health < 100:
+			break
+	attack(false)
+	var sparks: ContactSparks = lab._contact_sparks
+	lab._spark_wall_frame = -1
+	lab._sample_spark_walls()
+	check(zombie.health == 70 and sparks.wall_search_origins(Vector3.INF).size() == 1,
+		"One Curved Greatsword finisher generates one spark group at the wall")
+	check(sparks._wall_box_count == ContactSparks.MAX_WALL_BOXES and has_spark_cover_at(sparks, wall.position),
+		"The closest wall keeps a slot when one spark group fills the tight query")
+	lab.free()
+
+func add_spark_test_box(lab: Node3D, point: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+	body.position = point
+	lab.add_child(body)
+	return body
 
 func has_spark_cover_at(sparks: ContactSparks, centre: Vector3) -> bool:
 	var axes: PackedVector4Array = sparks._streaks.mesh.material.get_shader_parameter("wall_box_axes")
