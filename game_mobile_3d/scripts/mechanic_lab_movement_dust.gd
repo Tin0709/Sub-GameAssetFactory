@@ -50,7 +50,7 @@ const SURFACE_DUST := {
 class Particle:
 	var sprite: Sprite3D
 	var cover_material: ShaderMaterial
-	var refreshable_cover := false
+	var cover_radius := 0.0
 	var origin: Vector3
 	var velocity: Vector3
 	var age := 0.0
@@ -79,7 +79,7 @@ var _ground: CollisionShape3D
 var _terrain_contact: Callable
 var _landing_contact: Callable
 var wind_overlaps: Callable
-var source_landing_cover: Callable
+var movement_cover: Callable
 var _heavy_delay: Callable
 var _particles: Array[Particle] = []
 var _next := 0
@@ -363,7 +363,7 @@ func _next_particle(texture: Texture2D, camera_range := 0.0) -> Particle:
 	_next = (_next + 1) % _particles.size()
 	if particle.sprite.material_override != null:
 		particle.sprite.material_override = null
-	particle.refreshable_cover = false
+	particle.cover_radius = 0.0
 	if particle.sprite.texture != texture:
 		particle.sprite.frame = 0
 		particle.sprite.hframes = 8 if texture == _smoke_texture else 1
@@ -460,7 +460,7 @@ func emit_combat_debris(ground_point: Vector3, surface: String, tick: float, med
 			particle.debris_resting = false
 			particle.sprite.global_position = launch_position
 		else:
-			particle.refreshable_cover = true
+			particle.cover_radius = COMBAT_DEBRIS_COVER_RADIUS
 			_apply_particle_cover(particle, cover, true)
 		particle.sprite.show()
 	if detailed_debris:
@@ -578,7 +578,7 @@ func emit_combat_puff(ground_point: Vector3, surface: String, tick: float,
 	particle.sprite.scale = Vector3.ONE
 	particle.sprite.global_position = particle.origin
 	particle.sprite.modulate = Color(SURFACE_DUST.get(surface, SURFACE_DUST.grass), particle.opacity)
-	particle.refreshable_cover = true
+	particle.cover_radius = COMBAT_PUFF_COVER_RADIUS
 	_apply_particle_cover(particle, cover)
 	particle.sprite.show()
 	set_process(true)
@@ -586,14 +586,9 @@ func emit_combat_puff(ground_point: Vector3, surface: String, tick: float,
 func refresh_combat_cover(sample_cover: Callable) -> void:
 	var burst_covers: Dictionary[Vector4, Dictionary] = {}
 	for particle in _particles:
-		if not particle.refreshable_cover or not particle.sprite.visible:
+		if particle.cover_radius <= 0.0 or not particle.sprite.visible:
 			continue
-		var debris := particle.debris_drag > 0.0
-		var radius := COMBAT_PUFF_COVER_RADIUS
-		if debris:
-			radius = COMBAT_DEBRIS_COVER_RADIUS
-		elif particle.landing_tick >= 0:
-			radius = SOURCE_LANDING_COVER_RADIUS
+		var radius := particle.cover_radius
 		var point := particle.origin
 		var key := Vector4(point.x, point.y, point.z, radius)
 		if not burst_covers.has(key):
@@ -602,7 +597,7 @@ func refresh_combat_cover(sample_cover: Callable) -> void:
 		if cover.is_empty():
 			particle.sprite.material_override = null
 		else:
-			_apply_particle_cover(particle, cover, debris)
+			_apply_particle_cover(particle, cover, particle.debris_drag > 0.0)
 
 func _apply_particle_cover(particle: Particle, cover: Dictionary, debris_arc := false) -> void:
 	if cover.is_empty():
@@ -724,14 +719,20 @@ func _emit_run_dust(ground_point: Vector3, surface: String, size: float) -> void
 	particle.run_drag = _random.randf_range(4.0, 10.0)
 	particle.landing_tick = -1
 	_show_source_particle(particle, surface, size, _run_alpha[0], _random)
+	if movement_cover.is_valid():
+		# Cover can intersect any corner of the billboard as it rises.
+		var rise := source_step_height(particle.duration, particle.run_drag)
+		particle.cover_radius = size * sqrt(0.5) + rise
+		var cover: Dictionary = movement_cover.call(particle.origin, particle.cover_radius, COMBAT_PARTICLE_COVER_BOXES)
+		_apply_particle_cover(particle, cover)
 	set_process(true)
 
 func _emit_source_landing(ground_point: Vector3, surface: String) -> void:
 	# NS_PlayerLanding_Medium_Dust at full scalability. The launch occupies
 	# the band from 85 to 90 degrees about the vertical axis.
 	var origin := ground_point + Vector3.UP * 0.50
-	var has_cover_query := source_landing_cover.is_valid()
-	var cover: Dictionary = source_landing_cover.call(origin, SOURCE_LANDING_COVER_RADIUS, COMBAT_PARTICLE_COVER_BOXES) \
+	var has_cover_query := movement_cover.is_valid()
+	var cover: Dictionary = movement_cover.call(origin, SOURCE_LANDING_COVER_RADIUS, COMBAT_PARTICLE_COVER_BOXES) \
 		if has_cover_query else {}
 	for i in _landing_random.randi_range(4, 6):
 		var particle := _next_particle(_smoke_texture, SOURCE_CAMERA_RANGE)
@@ -747,7 +748,7 @@ func _emit_source_landing(ground_point: Vector3, surface: String) -> void:
 		var planar := sqrt(1.0 - up * up)
 		particle.velocity = Vector3(cos(yaw) * planar, up, sin(yaw) * planar) * _landing_random.randf_range(20.0, 35.0)
 		_show_source_particle(particle, surface, 1.0, _landing_alpha[0], _landing_random)
-		particle.refreshable_cover = has_cover_query
+		particle.cover_radius = SOURCE_LANDING_COVER_RADIUS if has_cover_query else 0.0
 		_apply_particle_cover(particle, cover)
 	set_process(true)
 

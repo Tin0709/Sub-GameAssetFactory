@@ -31,7 +31,7 @@ func run() -> void:
 		return
 	var args := OS.get_cmdline_user_args()
 	if "--running-wake-wall" in args:
-		await check_running_wake_wall(lab, wind)
+		await check_running_wake_wall(lab, wind, dust)
 		print("RUNNING_WAKE_WALL failures=", failures)
 		lab.free()
 		quit(0 if failures.is_empty() else 1)
@@ -67,7 +67,7 @@ func run() -> void:
 		quit(0 if failures.is_empty() else 1)
 		return
 	await check_stone_wall_steps(lab, dust, wind)
-	await check_running_wake_wall(lab, wind)
+	await check_running_wake_wall(lab, wind, dust)
 	var contacts: Array[bool] = []
 	lab.player.surface_contact.connect(func(_position: Vector3, landed: bool): contacts.append(landed))
 	for i in 25:
@@ -172,7 +172,7 @@ func run() -> void:
 	quit(0 if failures.is_empty() else 1)
 
 
-func check_running_wake_wall(lab, wind) -> void:
+func check_running_wake_wall(lab, wind, dust) -> void:
 	var player: CharacterBody3D = lab.player
 	var wall := StaticBody3D.new()
 	wall.position = Vector3(0.0, 1.5, 3.0)
@@ -193,6 +193,7 @@ func check_running_wake_wall(lab, wind) -> void:
 	player.requested_direction = Vector2.DOWN
 	player.requested_run = true
 	var wake = null
+	var puff = null
 	for i in 85:
 		await physics_frame
 		var footprint: Rect2 = wind._visible_footprint
@@ -200,9 +201,22 @@ func check_running_wake_wall(lab, wind) -> void:
 			if candidate.mesh.visible and candidate.origin.x + footprint.size.y * 0.5 > 0.075:
 				wake = candidate
 				break
-		if wake != null:
+		for candidate in dust._particles:
+			if candidate.sprite.visible and candidate.run_drag > 0.0 and candidate.origin.x > -0.30:
+				puff = candidate
+				break
+		if wake != null and puff != null:
 			break
 	check(wake != null and player.current_speed > 6.5, "A supported full-speed run spawns a wake across the thin wall")
+	check(puff != null, "The same run emits a footstep puff alongside the thin wall")
+	if puff != null:
+		var material := puff.sprite.material_override as ShaderMaterial
+		check(material != null and int(material.get_shader_parameter(&"cover_count")) == 1,
+			"The run puff clips against the thin wall")
+		if material != null:
+			var anchor: Vector3 = material.get_shader_parameter(&"effect_origin")
+			check(anchor.is_equal_approx(puff.origin) and anchor.x < -0.07,
+				"The run puff clips from its original emitter on the supported side")
 	if wake != null:
 		var material := wake.mesh.material_override as ShaderMaterial
 		check(material != null and int(material.get_shader_parameter(&"cover_count")) == 1,
@@ -210,15 +224,18 @@ func check_running_wake_wall(lab, wind) -> void:
 		if material != null:
 			var anchor: Vector3 = material.get_shader_parameter(&"effect_origin")
 			check(anchor.x < -0.07, "The cover segment starts at the supported foot, outside the wall")
-		wall.queue_free()
-		for i in 2:
-			await physics_frame
+	wall.queue_free()
+	for i in 2:
+		await physics_frame
+	if wake != null:
 		if wind.has_method("refresh_cover"):
 			wind.refresh_cover()
 		check(wake.mesh.visible and wake.mesh.material_override == wake.material,
 			"A wake still playing uses its open-ground material when the wall is removed")
-	else:
-		wall.free()
+	if puff != null:
+		dust.refresh_combat_cover(lab._closest_effect_cover)
+		check(puff.sprite.visible and puff.sprite.material_override == null,
+			"A run puff still playing clears its cover when the wall is removed")
 	player.scripted_input = false
 	lab.reset_player()
 	await physics_frame
