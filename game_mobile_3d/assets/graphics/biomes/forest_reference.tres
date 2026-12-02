@@ -381,6 +381,7 @@ mist_sky_scatter_by_hour = SubResource("ForestMistSky")
 mist_overcast_sky_scatter = 0.55
 mist_canopy_ambient_by_hour = SubResource("ForestMistCanopyAmbient")
 mist_dusk_sky_scatter_by_hour = SubResource("ForestDuskMistSky")
+twilight_air_handoff_gain = 2.4
 mist_sky_scatter_tint = Vector3(0.72, 1, 1.26)
 mist_day_sky_scatter_chroma = 0.5
 ground_haze = SubResource("ForestGroundHaze")

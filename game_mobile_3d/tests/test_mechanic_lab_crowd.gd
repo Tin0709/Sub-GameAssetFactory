@@ -55,6 +55,12 @@ func run() -> void:
 		lab.get_node("Zombies").corpse_lifetime = ZOMBIE.CORPSE_LIFETIME
 	root.add_child(lab)
 	current_scene = lab
+	if OS.get_cmdline_user_args().has("--corpse-expiry-budget"):
+		await check_corpse_expiry_budget(lab.get_node("Zombies"))
+		print("CROWD_CORPSE_EXPIRY failures=", failures)
+		lab.free()
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--mixed-wave"):
 		await check_mixed_wave(lab.get_node("Zombies"))
 		print("CROWD_MIXED_WAVE failures=", failures)
@@ -1003,6 +1009,47 @@ func check_mixed_wave(group: Node) -> void:
 	if group.get_child_count() != 0 or button.disabled or picker.disabled \
 			or not status.text.begins_with("Thiếu dữ liệu Baby Zombie"):
 		failures.append("A missing baby model must stop the wave before spawning adults")
+
+func check_corpse_expiry_budget(group: Node) -> void:
+	lab._set_combat_audio(false)
+	lab.player.set_physics_process(false)
+	var budget: int = group.CORPSE_RELEASES_PER_FRAME
+	var count := budget + 12
+	var removed_by_frame: Dictionary[int, int] = {}
+	for i in count:
+		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, i % 5 == 0):
+			failures.append("The expiry fixture needs a complete mixed crowd")
+			return
+	for i in 75:
+		await physics_frame
+	for zombie: ZOMBIE in group.get_children():
+		zombie.tree_exiting.connect(func():
+			var frame := Engine.get_process_frames()
+			removed_by_frame[frame] = removed_by_frame.get(frame, 0) + 1)
+		zombie.take_hit(zombie.health, Vector3.BACK)
+	for i in 2:
+		await physics_frame
+	var queued := 0
+	var inactive := 0
+	for zombie: ZOMBIE in group.get_children():
+		if not zombie.ragdoll.running:
+			failures.append("Every corpse must be simulating immediately before the expiry test")
+			return
+		# Place the synchronized cohort on its normal expiry tick while all rigs are active.
+		zombie._update_death(zombie.corpse_lifetime - zombie._corpse_age)
+		if zombie.is_queued_for_deletion():
+			queued += 1
+		elif not zombie.visible and not zombie.ragdoll.running +				and not zombie.ragdoll.simulator.is_simulating_physics() +				and zombie.ragdoll.bodies.values().all(func(body: PhysicalBone3D):
+					return PhysicsServer3D.body_get_collision_layer(body.get_rid()) == 0):
+			inactive += 1
+	if queued != budget or inactive != count - budget:
+		failures.append("Expiry must free at most %d actors now and hide and deactivate the rest (%d queued, %d inactive)"
+			% [budget, queued, inactive])
+	for i in 24:
+		await physics_frame
+	if group.get_child_count() != 0 or removed_by_frame.is_empty() or int(removed_by_frame.values().max()) > budget:
+		failures.append("The budget must cover every destruction frame and the queue must drain")
+	print("CROWD_EXPIRY queued=", queued, " inactive=", inactive, " removed_by_frame=", removed_by_frame)
 
 func check_crowd_counts(group: Node) -> void:
 	var picker := lab.get_node_or_null("HUD/CrowdSpawnCount") as OptionButton

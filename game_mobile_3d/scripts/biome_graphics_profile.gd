@@ -227,6 +227,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var mist_canopy_ambient_by_hour: Curve
 ## Independent twilight gain, sharing the same map provider and tint as daytime.
 @export var mist_dusk_sky_scatter_by_hour: Curve
+## Extra distant in-scattering when the late sunlight and dusk air curves trade off.
+@export_range(0., 3.2, .01) var twilight_air_handoff_gain := 0.
+@export var twilight_air_handoff_hours := Vector3(18.5, 19., 19.5)
 @export var mist_sky_scatter_tint := Vector3.ONE
 ## Daylight chroma of the sky source, at fixed linear luminance.
 @export_range(0., 1., .01) var mist_day_sky_scatter_chroma := 1.
@@ -540,6 +543,12 @@ func sample_mist_rear_ambient(time: float, region: Vector4, player_depth: float,
 		return PackedFloat32Array()
 	return PackedFloat32Array([region.x, region.y, region.z * region.z, region.w * region.w,
 		amount, player_depth, 5., 10.])
+
+func has_twilight_air_handoff() -> bool:
+	var times := twilight_air_handoff_hours
+	return is_finite(twilight_air_handoff_gain) and twilight_air_handoff_gain > 0. \
+		and times.is_finite() and times.x >= 12. and times.x < times.y and times.y < times.z and times.z <= 24.
+
 
 func sample_mist_sky_scatter(time: float, env: Environment, strength: float = 1.,
 		dusk_strength: float = 1., overcast: float = 0.) -> Vector4:

@@ -38,6 +38,7 @@ const TIME_SHORTCUT_HOURS := [7.0, 12.0, 16.5, 22.0]
 ## Original WorldMap entry distance and reference height. Extinction is fitted
 ## to three captured actor rays, normalized by their relative phase density.
 const NEAR_HAZE_ENTRY_M := 23.945624
+const LATE_DAY_DEPTH_SCATTER_GAIN := 5.6
 const NEAR_HAZE_EXTINCTION := 0.00468248024
 const NEAR_HAZE_REFERENCE_HEIGHT_M := 1.65
 const FOREST_NEAR_SCATTER_CENTER := Vector2(-24.0, 15.0)
@@ -339,6 +340,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"dawn_mist_source": ["Ánh sáng sương rạng sáng", 1.],
 	&"evening_mist_profile": ["Sương hoàng hôn", 1.],
 	&"pre_twilight_air": ["Ánh sương xa trước chạng vạng", 1.],
+	&"twilight_air_handoff": ["Chuyển ánh sương xa lúc chạng vạng", 1.],
 	&"pre_twilight_midair": ["Sương trung cảnh chiều muộn", 1.],
 	&"evening_key_response": ["Ánh trực tiếp lúc chạng vạng", 1.],
 	&"dusk_key_fade": ["Tắt nắng dần lúc chạng vạng", 1.],
@@ -409,7 +411,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 252
+const LIGHTING_MIX_VERSION := 253
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -1417,12 +1419,13 @@ func _update_mist()->void:
 		var evening := _pre_twilight_air_weight()
 		if evening > 0.0:
 			# Existing volume: change only the illumination of distant air.
-			sample.depth_scatter = 5.6 * evening
+			sample.depth_scatter = LATE_DAY_DEPTH_SCATTER_GAIN * evening
 			var midair := _lighting_scale(&"pre_twilight_midair")
 			sample.depth_scatter_offset = lerpf(30.0, 26.0, midair) - NEAR_HAZE_ENTRY_M
 			sample.depth_scatter_ramp = lerpf(6.0, 8.0, midair)
 			var cooler := linear * Vector3(.76, .85, 1.44)
 			sample.depth_scatter_color = (cooler * (linear.dot(luma) / maxf(cooler.dot(luma), .000001)) - linear) * evening
+		_apply_twilight_air_handoff(sample)
 		var morning := _morning_depth_weight()
 		sample.morning_optical = morning * _lighting_scale(&"morning_depth_optical")
 		morning *= _lighting_scale(&"morning_depth_scatter")
@@ -1525,6 +1528,37 @@ func _overcast_mist_phase_color_editable() -> bool:
 	return RenderingServer.get_current_rendering_method() == "mobile" \
 		and RenderingServer.get_rendering_device() != null and _weather_profile != null \
 		and _weather_profile.mist_phase_color_by_hour != null
+
+func _twilight_air_handoff_available() -> bool:
+	return _biome_profile != null and _biome_profile.has_twilight_air_handoff() \
+		and not phase_air.evening_anchors.is_empty()
+
+
+func _apply_twilight_air_handoff(sample: Dictionary) -> void:
+	if not _twilight_air_handoff_available() or not near_haze_enabled or _balanced_preview \
+			or not captured_mist_source or level.view_mode != "gameplay":
+		return
+	var times := _biome_profile.twilight_air_handoff_hours
+	if hour <= times.x or hour >= times.z:
+		return
+	var connected_sources := minf(_lighting_scale(&"evening_mist_profile"),
+		minf(_lighting_scale(&"pre_twilight_air"), _lighting_scale(&"twilight_depth_scatter")))
+	var strength := _lighting_scale(&"twilight_air_handoff") * connected_sources
+	if strength <= 0.:
+		return
+	var phase := smoothstep(times.x, times.y, hour) * (1. - smoothstep(times.y, times.z, hour))
+	var gain: float = sample.depth_scatter
+	var room := maxf(0., 1. - gain / LATE_DAY_DEPTH_SCATTER_GAIN)
+	sample.depth_scatter = gain + clampf(_biome_profile.twilight_air_handoff_gain, 0., 3.2) \
+		* strength * lerpf(1., .85, _weather.weight) * phase * room
+	if hour < times.y and sample.depth_optical == 0.:
+		# Join the two source ramps before the optical correction begins.
+		var approach := smoothstep(lerpf(times.x, times.y, .5), times.y, hour)
+		var start: float = mist.effect.DEPTH_SCATTER_START_M
+		var ramp: float = mist.effect.DEPTH_SCATTER_RAMP_M
+		sample.depth_scatter_offset = lerpf(sample.get("depth_scatter_offset", start), start, approach)
+		sample.depth_scatter_ramp = lerpf(sample.get("depth_scatter_ramp", ramp), ramp, approach)
+
 
 func _pre_twilight_air_weight() -> float:
 	if _balanced_preview or atmosphere_review != "combined" or not captured_mist_source \
@@ -3957,6 +3991,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 252 and effect == &"turf_cast_shade_fill":
 			missing_value = 0.
+		if version < 253 and effect == &"twilight_air_handoff":
+			missing_value = 0.
 		var value: Variant = config.get_value("strengths", String(effect), missing_value)
 		var maximum: float = LIGHTING_MIX_CONTROLS[effect][1]
 		if not (value is int or value is float) or not is_finite(value) or value < 0. or value > maximum:
@@ -4091,6 +4127,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and not phase_air.anchors.is_empty()
 		if effect in [&"evening_mist_profile", &"pre_twilight_air", &"pre_twilight_midair", &"twilight_depth_scatter", &"twilight_far_air", &"twilight_far_air_color", &"twilight_far_optical"]:
 			slider.editable = slider.editable and not phase_air.evening_anchors.is_empty()
+		if effect == &"twilight_air_handoff":
+			slider.editable = slider.editable and _twilight_air_handoff_available()
 		if effect == &"sunrise_key_response":
 			slider.editable = slider.editable and key_response.sunrise_available()
 		if effect == &"sunrise_elevation":
@@ -4478,7 +4516,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect == &"overcast_mist_phase_color":
 		_update_mist()
 		return
-	if changed_effect in [&"near_haze", &"near_haze_depth", &"local_mist", &"alternate_local_mist", &"cliff_mist", &"night_cliff_mist", &"forest_near_scatter", &"bloom_spread", &"lantern_air", &"night_mist_light", &"night_depth_scatter", &"night_far_air", &"twilight_depth_scatter", &"twilight_far_air", &"twilight_far_air_color", &"twilight_far_optical", &"dawn_mist_source", &"evening_mist_profile", &"pre_twilight_air", &"pre_twilight_midair"]:
+	if changed_effect in [&"near_haze", &"near_haze_depth", &"local_mist", &"alternate_local_mist", &"cliff_mist", &"night_cliff_mist", &"forest_near_scatter", &"bloom_spread", &"lantern_air", &"night_mist_light", &"night_depth_scatter", &"night_far_air", &"twilight_depth_scatter", &"twilight_far_air", &"twilight_far_air_color", &"twilight_far_optical", &"dawn_mist_source", &"evening_mist_profile", &"pre_twilight_air", &"pre_twilight_midair", &"twilight_air_handoff"]:
 		_update_mist()
 		return
 	if changed_effect == &"pre_twilight_receiver":
