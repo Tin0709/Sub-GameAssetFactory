@@ -264,10 +264,8 @@ func check_crossbow_preparation_during_ragdoll(lab: Node3D) -> void:
 	await ticks(3)
 	check(corpse.ragdoll.running and actor.is_on_floor() and group.get_child_count() == 1,
 		"Grounded idle player still has a ragdoll in the arena")
-	var start := Time.get_ticks_usec()
-	lab._last_combat_preparation_frame_us = start
+	lab._last_combat_preparation_frame_us = Time.get_ticks_usec()
 	lab._process(0.0)
-	print("CROSSBOW_RECOVERY_CLIP_UPDATE_US ", Time.get_ticks_usec() - start)
 	check(lab._pending_crossbow_clips.size() == clips.size() and actor._prepared_crossbow_clips.is_empty(),
 		"The normal update leaves gait imports queued while a corpse is present")
 
