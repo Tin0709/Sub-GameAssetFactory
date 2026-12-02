@@ -65,9 +65,7 @@ const BABY_WALL_LIMB_SHIFT := 0.35
 const BABY_WALL_CHEST_SHIFT := 0.10
 const FLOOR_WALL_MAX_RECOVERY_TRAVEL := 0.20
 
-# The native GodotPhysics3D cone starts with the same bias as our ordinary pose.
-static var _initial_source_joint_bias: float = (CONE_DEFAULT_BIAS
-	if ProjectSettings.get_setting_with_override("physics/3d/physics_engine") == "GodotPhysics3D" else -1.0)
+static var _initial_source_joint_bias := INF
 
 var _handoff_query_snapshot: Dictionary[PhysicalBone3D, PhysicsShapeQueryParameters3D]
 var _handoff_box_snapshot: Dictionary[PhysicalBone3D, AABB]
@@ -463,6 +461,11 @@ func _attach_source_joint(projection: PhysicalPart) -> void:
 		projection.swing_span = minf(projection.swing_span * joint_span_multiplier, PI)
 		projection.twist_span = minf(projection.twist_span * joint_span_multiplier, PI)
 	super._attach_source_joint(projection)
+	# Discover the engine's default once, after the first real cone is created.
+	if _initial_source_joint_bias == INF:
+		var native_bias := PhysicsServer3D.cone_twist_joint_get_param(projection.joint,
+			PhysicsServer3D.CONE_TWIST_JOINT_BIAS)
+		_initial_source_joint_bias = CONE_DEFAULT_BIAS if is_equal_approx(native_bias, CONE_DEFAULT_BIAS) else native_bias
 
 func sample(delta: float, held_pose := false) -> void:
 	var world_pose := skeleton.global_transform
