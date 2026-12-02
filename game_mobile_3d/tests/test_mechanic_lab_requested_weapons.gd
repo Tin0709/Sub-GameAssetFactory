@@ -349,6 +349,75 @@ func check_crossbow_shared_action_source(lab: Node3D) -> void:
 			and shot.get_track_count() == recovery.get_track_count(), "Shot and recovery remain independent animations")
 	probe.free()
 
+func check_crossbow_idle_preparation(lab: Node3D) -> void:
+	lab.set_process(false)
+	lab._set_combat_audio(false)
+	await ticks(12)
+	var player: CharacterBody3D = lab.player
+	var menu := lab.get_node("HUD/Weapon") as OptionButton
+	var look_key := "NativeLabCrossbowLook"
+	equip(menu, lab.Weapon.CROSS_POLLINATOR)
+	if not is_instance_valid(lab._crossbow):
+		check(false, "Crossbow equips with verified weapon data")
+		return
+	check(not player.clips.has(look_key), "Crossbow equip leaves the look-around clip unloaded")
+	var shots := [0]
+	lab._crossbow.shot_fired.connect(func(_origin): shots[0] += 1)
+	await tap_attack()
+	await ticks(55)
+	check(shots[0] == 1 and not player.clips.has(look_key), "Cold Crossbow fires before the idle gesture is prepared")
+
+	equip(menu, lab.Weapon.SABRE)
+	player._idle_wait = 0.75
+	lab._last_combat_preparation_frame_us = Time.get_ticks_usec()
+	lab._prepare_combat_resource()
+	check(not player.clips.has(look_key) and player.clips.InspectWeapon.source_name == "Player_Idle_Novelty_ExamineWeapon",
+		"Switching away cancels the queued Crossbow look")
+	equip(menu, lab.Weapon.CROSS_POLLINATOR)
+	lab._next_projectile_shader = lab.PROJECTILE_SHADERS.size()
+	lab._pending_crowd_feedback_samples.clear()
+	lab._pending_melee_pipeline_samples.clear()
+	player._idle_wait = 0.75
+	player.scripted_input = true
+	player.requested_direction = Vector2.RIGHT
+	lab._last_combat_preparation_frame_us = Time.get_ticks_usec()
+	lab._prepare_combat_resource()
+	check(not player.clips.has(look_key), "Look-around preparation yields to movement input")
+	player.requested_direction = Vector2.ZERO
+	player.scripted_input = false
+
+	var actors := lab.get_node("Zombies")
+	if actors.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects")):
+		var corpse := actors.get_child(0) as CharacterBody3D
+		corpse.take_hit(corpse.health, Vector3.RIGHT, Vector2.ZERO, 0.0)
+		await ticks(3)
+		lab._last_combat_preparation_frame_us = Time.get_ticks_usec()
+		lab._prepare_combat_resource()
+		check(corpse.ragdoll.running and not player.clips.has(look_key),
+			"Look-around preparation yields to ragdoll recovery")
+		await ticks(120)
+	else:
+		check(false, "Recovery fixture loads a verified zombie")
+
+	player._idle_wait = 1.0
+	lab._slow_renderer_idle_us = 0
+	for frame in 2:
+		lab._last_combat_preparation_frame_us = Time.get_ticks_usec() - 1000000
+		lab._prepare_combat_resource()
+	check(not player.clips.has(look_key), "Two slow frames cannot spend the idle preparation budget")
+	lab._last_combat_preparation_frame_us = Time.get_ticks_usec() - 1000000
+	lab._prepare_combat_resource()
+	check(player.clips.has(look_key)
+		and player.clips.get("InspectWeapon", {}).get("source_name") == "Player_Idle_Novelty_LookAround_Crossbow",
+		"The verified Crossbow look loads on an eligible quiet frame")
+	check(is_equal_approx(player._idle_wait, 1.0), "Preparing the look does not restart the idle timer")
+	player._idle_wait = 6.0 - 2.0 / 60.0
+	await ticks(2)
+	check(player.active_clip == "Idle", "Ordinary idle still precedes the six-second inspection window")
+	await ticks(2)
+	check(player.active_clip == "InspectWeapon" and player.source_transition.duration >= 0.16,
+		"Crossbow still begins and blends into its verified inspection after six idle seconds")
+
 func check_crossbow_mesh_preparation(lab: Node3D) -> void:
 	lab.set_process(false)
 	await ticks(12)
@@ -484,6 +553,12 @@ func run() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
+	if OS.get_cmdline_user_args().has("--crossbow-idle-prepare"):
+		await check_crossbow_idle_preparation(lab)
+		print("MECHANIC_LAB_CROSSBOW_IDLE_PREPARATION failures=", failures)
+		lab.free()
+		quit(0 if failures == 0 else 1)
+		return
 	if OS.get_cmdline_user_args().has("--crossbow-shared-action-source"):
 		check_crossbow_shared_action_source(lab)
 		print("MECHANIC_LAB_CROSSBOW_SHARED_SOURCE failures=", failures)
@@ -2455,12 +2530,12 @@ func check_weapon_idle(lab: Node3D, menu: OptionButton) -> void:
 		check(player.active_clip == "Idle" and player.clips.Idle.source_name == idle_sources[index]
 			and player.animation_player.get_animation(player.clips.Idle.action).loop_mode == Animation.LOOP_LINEAR,
 			"%s starts in its looping source idle" % menu.get_item_text(index))
-		check(player.clips.InspectWeapon.source_name == expected[index],
-			"%s uses the right source idle variant" % menu.get_item_text(index))
 		for i in 373:
 			await physics_frame
 			if player.active_clip == "InspectWeapon":
 				break
+		check(player.clips.get("InspectWeapon", {}).get("source_name") == expected[index],
+			"%s uses the right source idle variant" % menu.get_item_text(index))
 		check(player.active_clip == "InspectWeapon" and player.source_transition.incoming_weight < 0.05
 			and player.source_transition.duration >= 0.16,
 			"%s eases into the idle gesture" % menu.get_item_text(index))
