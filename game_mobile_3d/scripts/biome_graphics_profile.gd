@@ -161,6 +161,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Shape of the distance ramp, retained on every quality tier.
 @export_range(.1, 4., .05) var fog_depth_curve := 1.7
 @export_range(0., 2., .01) var fog_light_energy := .75
+## Reduction of the screen-edge vignette by normalized hour.
+@export var daylight_vignette_reduction_by_hour: Curve
 
 @export_subgroup("Spatial mist")
 @export var spatial_mist := false
@@ -420,6 +422,12 @@ func afternoon_direction_hour(hour: float, strength: float) -> float:
 	# The offset and its derivative vanish at both ends of the transition.
 	var influence := 1.0 - position * position
 	return hour - offset * window.w * clampf(strength, 0.0, 1.0) * influence * influence
+
+
+func daylight_vignette_scale(hour: float, strength: float) -> float:
+	var phase := fposmod(hour, 24.) / 24.
+	var reduction := DayNight.sample_curve(daylight_vignette_reduction_by_hour, phase, 0.)
+	return 1. - clampf(reduction * strength, 0., 1.)
 
 
 func surface_sky_scale(hour: float, cloud: float, strength: float) -> float:

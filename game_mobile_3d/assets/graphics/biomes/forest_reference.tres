@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=49 format=3]
+[gd_resource type="Resource" load_steps=50 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -201,10 +201,15 @@ point_count = 10
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.239583333, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.14), 0.0, 0.0, 0, 0, Vector2(0.354166667, 0.14), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.21), 0.0, 0.0, 0, 0, Vector2(0.708333333, 0.21), 0.0, 0.0, 0, 0, Vector2(0.760416667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 10
 
+[sub_resource type="Curve" id="ForestDaylightVignetteReduction"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.234375, 0), 0.0, 0.0, 0, 0, Vector2(0.2916666667, 0.45), 0.0, 0.0, 0, 0, Vector2(0.3333333333, 0.45), 0.0, 0.0, 0, 0, Vector2(0.4479166667, 0), 0.0, 0.0, 0, 0, Vector2(0.5833333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.25), 0.0, 0.0, 0, 0, Vector2(0.7083333333, 0.25), 0.0, 0.0, 0, 0, Vector2(0.7708333333, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 10
+
 [resource]
 script = ExtResource("profile")
 display_name = "Forest · Private reference"
 use_forest_reference = true
+daylight_vignette_reduction_by_hour = SubResource("ForestDaylightVignetteReduction")
 twilight_ground_shade_strength = 0.35
 day_grass_shadow_compactness = 2.0
 source_path_edge_filter = 1.0

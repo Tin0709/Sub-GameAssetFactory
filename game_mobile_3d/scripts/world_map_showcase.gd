@@ -391,13 +391,14 @@ const LIGHTING_MIX_CONTROLS := {
 	&"exposure": ["Local exposure", 1.],
 	&"daylight_shadow_lift": ["Daylight shadow lift", 1.],
 	&"daylight_air_chroma": ["Sắc không khí theo chiều sâu", 1.],
+	&"daylight_vignette_softness": ["Dịu rìa khung ban ngày", 1.],
 	&"daylight_shade_retention": ["Chiều sâu bóng râm qua sương", 1.],
 	&"green_shadow_exposure_trim": ["Giữ sắc độ cỏ trong râm", 1.],
 	&"twilight_shadow_lift": ["Giữ chiều sâu vùng râm", 1.],
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 245
+const LIGHTING_MIX_VERSION := 246
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -3839,7 +3840,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 243 and effect == &"day_shadow_shape":
 			missing_value = 0.
-		if (version < 244 and effect == &"surface_sun") or (version < 245 and effect == &"surface_sky"):
+		if (version < 244 and effect == &"surface_sun") or (version < 245 and effect == &"surface_sky") \
+				or (version < 246 and effect == &"daylight_vignette_softness"):
 			missing_value = 0.
 		var value: Variant = config.get_value("strengths", String(effect), missing_value)
 		var maximum: float = LIGHTING_MIX_CONTROLS[effect][1]
@@ -4145,9 +4147,15 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and level != null and level.night_mist_region != null
 		if effect in [&"daylight_haze", &"daylight_haze_spill", &"humid_depth"]:
 			slider.editable = slider.editable and DepthDiffusion.supported(level.get_viewport())
+		if effect == &"daylight_vignette_softness":
+			slider.editable = slider.editable and _biome_profile != null and _biome_profile.daylight_vignette_reduction_by_hour != null
 		var scale := _lighting_scale(effect)
 		slider.set_value_no_signal(scale)
 		slider.get_meta("readout").text = _mix_readout(effect, scale)
+	if changed_effect == &"daylight_vignette_softness":
+		if forest_active():
+			_sync_atmosphere_vignette(forest.sample(hour).vignette)
+		return
 	if changed_effect in [&"", &"world_outline_strength", &"world_outline_width"]:
 		sync_world_outline()
 		if changed_effect != &"":
@@ -4420,6 +4428,13 @@ func _apply_forest_dusk_backdrop(env: Environment) -> void:
 		var backdrop := Color(.34 * linear.r, .34 * linear.g, .34 * linear.b)
 		env.background_color = env.background_color.lerp(backdrop, weight)
 
+func _sync_atmosphere_vignette(strength: float) -> void:
+	if _vignette == null:
+		return
+	if atmosphere_review == "combined" and not _balanced_preview and _biome_profile != null:
+		strength *= _biome_profile.daylight_vignette_scale(hour, _lighting_scale(&"daylight_vignette_softness"))
+	_vignette.material.set_shader_parameter("strength", strength)
+
 func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 	_forest_medium_key_energy = -1.
 	afternoon_lighting.active=false
@@ -4492,7 +4507,7 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 			float(_day.glow_bloom) * p.bloom_scale, .86)
 	if _vignette!=null:
 		_vignette.visible=atmosphere_review in ["haze","combined"]
-		_vignette.material.set_shader_parameter("strength",p.vignette)
+	_sync_atmosphere_vignette(p.vignette)
 	_apply_forest_dusk_backdrop(env)
 	if atmosphere_review in ["lighting", "combined"]:
 		_weather.apply_lighting(_weather_profile, sun, env, hour, _lighting_scale(&"overcast_phase_color"))
