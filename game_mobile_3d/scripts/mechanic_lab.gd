@@ -3131,14 +3131,10 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 			_spark_wall_bounds = spark_bounds
 			hits = _query_spark_walls(spark_bounds)
 		if spark_bounds.has_volume() and hits.size() == ContactSparks.MAX_WALL_BOXES:
-			var origins := _contact_sparks.wall_search_origins(point)
-			if origins.size() > 1:
-				# One sweep around the group can fill with scenery between bursts.
-				# Use the larger candidate set only after the tighter query fills.
-				_spark_wall_origins = origins
-				hits = _query_spark_walls(spark_bounds, SPARK_WALL_CANDIDATE_LIMIT)
-	var axes := PackedVector4Array()
-	var cylinder_mask := 0
+			# The capped physics query has no proximity ordering, even for one burst.
+			_spark_wall_origins = _contact_sparks.wall_search_origins(point)
+			hits = _query_spark_walls(spark_bounds, SPARK_WALL_CANDIDATE_LIMIT)
+	var obstacles: Array[Dictionary] = []
 	for hit in hits:
 		if not hit.collider is StaticBody3D:
 			continue
@@ -3149,18 +3145,23 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 			var size: Vector3 = obstacle.size
 			var pose: Transform3D = obstacle.transform
 			var reach := (pose * AABB(-size * 0.5, size)).grow(ContactSparks.WALL_SEARCH_MARGIN + 0.001)
-			var can_occlude := false
+			var distance_squared := INF
 			for origin in _spark_wall_origins:
 				if reach.has_point(origin):
-					can_occlude = true
-					break
-			if not can_occlude:
+					distance_squared = minf(distance_squared, _effect_cover_distance_squared(obstacle, origin))
+			if not is_finite(distance_squared):
 				continue
+			obstacle.distance_squared = distance_squared
+		obstacles.append(obstacle)
+	if obstacles.size() > ContactSparks.MAX_WALL_BOXES:
+		obstacles.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance_squared < b.distance_squared)
+	var axes := PackedVector4Array()
+	var cylinder_mask := 0
+	for index in mini(obstacles.size(), ContactSparks.MAX_WALL_BOXES):
+		var obstacle := obstacles[index]
 		if obstacle.get("cylinder", false):
-			cylinder_mask |= 1 << floori(axes.size() / 3.0)
+			cylinder_mask |= 1 << index
 		axes.append_array(_unit_box_axes(obstacle))
-		if axes.size() >= ContactSparks.MAX_WALL_BOXES * 3:
-			break
 	_contact_sparks.set_wall_boxes(axes, cylinder_mask)
 
 func _query_spark_walls(bounds: AABB, limit := ContactSparks.MAX_WALL_BOXES) -> Array[Dictionary]:

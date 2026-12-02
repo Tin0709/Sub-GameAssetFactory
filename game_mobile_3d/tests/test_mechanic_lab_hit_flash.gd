@@ -1493,12 +1493,15 @@ func check_single_spark_cover_priority() -> void:
 			break
 	attack(false)
 	var sparks: ContactSparks = lab._contact_sparks
+	await ticks(9)
 	lab._spark_wall_frame = -1
 	lab._sample_spark_walls()
+	print("SINGLE_SPARK_COVER walls=", sparks._wall_box_count,
+		" nearest_first=", has_spark_cover_at(sparks, wall.position, 1), " hp=", zombie.health)
 	check(zombie.health == 70 and sparks.wall_search_origins(Vector3.INF).size() == 1,
 		"One Curved Greatsword finisher generates one spark group at the wall")
-	check(sparks._wall_box_count == ContactSparks.MAX_WALL_BOXES and has_spark_cover_at(sparks, wall.position),
-		"The closest wall keeps a slot when one spark group fills the tight query")
+	check(sparks._wall_box_count == ContactSparks.MAX_WALL_BOXES and has_spark_cover_at(sparks, wall.position, 1),
+		"The closest wall gets first priority when one spark group fills the tight query")
 	lab.free()
 
 func add_spark_test_box(lab: Node3D, point: Vector3, size: Vector3) -> StaticBody3D:
@@ -1512,10 +1515,10 @@ func add_spark_test_box(lab: Node3D, point: Vector3, size: Vector3) -> StaticBod
 	lab.add_child(body)
 	return body
 
-func has_spark_cover_at(sparks: ContactSparks, centre: Vector3) -> bool:
+func has_spark_cover_at(sparks: ContactSparks, centre: Vector3, limit := ContactSparks.MAX_WALL_BOXES) -> bool:
 	var axes: PackedVector4Array = sparks._streaks.mesh.material.get_shader_parameter("wall_box_axes")
 	var point := Vector4(centre.x, centre.y, centre.z, 1.0)
-	for index in sparks._wall_box_count:
+	for index in mini(sparks._wall_box_count, limit):
 		if (absf(axes[index * 3].dot(point)) < 0.001 and absf(axes[index * 3 + 1].dot(point)) < 0.001
 				and absf(axes[index * 3 + 2].dot(point)) < 0.001):
 			return true
