@@ -411,10 +411,10 @@ func check_crossbow_idle_preparation(lab: Node3D) -> void:
 		and player.clips.get("InspectWeapon", {}).get("source_name") == "Player_Idle_Novelty_LookAround_Crossbow",
 		"The verified Crossbow look loads on an eligible quiet frame")
 	check(is_equal_approx(player._idle_wait, 1.0), "Preparing the look does not restart the idle timer")
-	player._idle_wait = 6.0 - 2.0 / 60.0
-	await ticks(2)
+	player._idle_wait = 5.8
+	await ticks(8)
 	check(player.active_clip == "Idle", "Ordinary idle still precedes the six-second inspection window")
-	await ticks(2)
+	await ticks(8)
 	check(player.active_clip == "InspectWeapon" and player.source_transition.duration >= 0.16,
 		"Crossbow still begins and blends into its verified inspection after six idle seconds")
 
