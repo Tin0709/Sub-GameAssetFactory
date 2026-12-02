@@ -897,6 +897,13 @@ func _select_weapon(index: int) -> void:
 	var curved_equipped := index == Weapon.CURVED_GREATSWORD
 	var curved_air := curved_equipped and _curved_air_ready
 	var crossbow_equipped := index == Weapon.CROSS_POLLINATOR
+	if bow_equipped or crossbow_equipped:
+		# An immediate shot can reach the trail before the idle queue does.
+		var trail_sample := CrossPollinator.make_trail_pipeline_sample
+		var pending_trail := _pending_melee_pipeline_samples.find(trail_sample)
+		if pending_trail >= 0:
+			_pending_melee_pipeline_samples.remove_at(pending_trail)
+			_prepare_pipeline_sample(trail_sample)
 	var switch_point := player.global_position + Vector3.UP
 	if _combat_audio.enabled and MELEE_AUDIO_NAMES.has(index):
 		_combat_audio.prepare_melee_tool(WeaponSource.research_root(), MELEE_AUDIO_NAMES[index])
