@@ -61,6 +61,7 @@ const BABY_FLOOR_ANCHOR_GAP := 0.08
 const BABY_SUPPORTED_LEG_SLIDE_GAP := 2.0 * EARLY_ROLL_ANCHOR_LIMIT
 const BABY_LARGE_LEG_SLIDE_GAP := 3.0 * EARLY_ROLL_ANCHOR_LIMIT
 const BABY_FLOOR_ANCHOR_CLEARANCE := 0.02
+const BABY_BRACED_FOOT_MIN_AGE := 0.55
 const BABY_WALL_LIMB_SHIFT := 0.35
 const BABY_WALL_CHEST_SHIFT := 0.10
 const FLOOR_WALL_MAX_RECOVERY_TRAVEL := 0.20
@@ -1412,6 +1413,16 @@ func _project_floor_contact() -> void:
 			_project_sloped_floor_contact(floor_pose, floor_box.size * 0.5)
 		return
 	super._project_floor_contact()
+	# Late in a baby Sabre fall, both feet can catch while the upper body is
+	# braced against a wall. Suppress the repeated rebounds in that position.
+	if _limit_first_contact_stretch and use_baby_floor_anchors and not use_tuned_wall_sweep and not only_lab_floor \
+			and _flat_floor_has_contact and floor_impact_blend <= 0.0 and not floor_landing_blended \
+			and Engine.get_physics_frames() - _launch_frame >= ceili(BABY_BRACED_FOOT_MIN_AGE * Engine.physics_ticks_per_second) \
+			and has_flat_wall_rest_support(false):
+		for name: String in ["Leg.L", "Leg.R"]:
+			var foot: PhysicalBone3D = bodies[name]
+			if foot.bounce > 0.0:
+				foot.bounce = 0.0
 	if not use_tuned_floor_support or not floor_landing_blended:
 		return
 	var floor_body := _flat_floor.get_parent() as StaticBody3D
