@@ -324,7 +324,7 @@ func _stabilize_early_shoulder_cones(frame: int) -> void:
 		# The opposite arm can load this shoulder through the chest before
 		# this arm has a contact of its own.
 		var other: PhysicalBone3D = bodies["Arm.L" if name == "Arm.R" else "Arm.R"]
-		if _shoulder_touches_wall(other):
+		if _shoulder_touches_wall(other) and not _shoulder_touches_wall(arm):
 			var bias := INVERTED_CONE_BIAS if alignment <= 0.0 else CONE_OVERSHOOT_BIAS
 			_set_source_joint_bias(source_joint_rids[name], bias)
 
