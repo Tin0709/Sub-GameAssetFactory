@@ -26,6 +26,7 @@ const RENDER_SIZE := Vector2i(960, 540)
 const FIXTURE_HP := 10000
 const COMBO_SECONDS := 15.0
 const SOAK_SAMPLE_INTERVAL_SECONDS := 5
+const FIXED_TICK_SPAWN_DEADLINE := 0x7FFFFFFFFFFFFFFF
 const FRAME_RATES := {"app": 0, "30": 30, "60": 60}
 const ARENA_LAYOUTS := {"open": 0, "wall": 1, "corner": 2}
 const SPARK_BUDGETS := {
@@ -467,11 +468,17 @@ func refill_crowd(spawned_total: int) -> int:
 	var facing := Basis(Vector3.UP, lab.player.visual.rotation.y)
 	var effects := lab.get_node("CombatEffects") as Node3D
 	var created := 0
-	for i in missing:
-		var baby := (spawned_total + i + 1) % Zombies.MIXED_CROWD_BABY_INTERVAL == 0
-		if not group.spawn(lab.player, facing, effects, false, baby):
-			break
-		created += 1
+	if missing > 1 and group.has_baby_spawn_assets():
+		var batch := group.spawn_batch(lab.player, facing, effects, false, missing,
+			FIXED_TICK_SPAWN_DEADLINE, spawned_total)
+		created = batch.count
+	else:
+		# Small populations can encounter their first baby during the replay.
+		for i in missing:
+			var baby := (spawned_total + i + 1) % Zombies.MIXED_CROWD_BABY_INTERVAL == 0
+			if not group.spawn(lab.player, facing, effects, false, baby):
+				break
+			created += 1
 	if started > 0:
 		refill_us += Time.get_ticks_usec() - started
 		refills += created
