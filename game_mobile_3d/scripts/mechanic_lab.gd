@@ -2744,54 +2744,88 @@ func _tool_ground_contact(offset: Vector2, forward: Vector3, origin: Vector3, su
 	if contact.is_empty() or absf(normal.dot(Vector3(contact.position) - origin)) > 0.06:
 		return {}
 	var destination := contact.get("receiver") as StaticBody3D
-	if destination != receiver and not _ground_cue_crosses_stone_seam(receiver, destination, origin, contact.position):
+	if destination != receiver and not _ground_cue_crosses_stone_caps(receiver, destination, origin, contact.position):
 		return {}
 	return contact
 
-func _ground_cue_crosses_stone_seam(receiver: StaticBody3D, destination: StaticBody3D, origin: Vector3,
+func _ground_cue_crosses_stone_caps(receiver: StaticBody3D, destination: StaticBody3D, origin: Vector3,
 		point: Vector3) -> bool:
 	if receiver == null or destination == null or receiver.get_parent() != $ArenaFixtures \
 			or destination.get_parent() != $ArenaFixtures:
 		return false
 	var floor := receiver.get_node_or_null("Collision") as CollisionShape3D
-	var neighbor := destination.get_node_or_null("Collision") as CollisionShape3D
-	var seam := _stone_cap_seam(floor, neighbor)
-	if seam.is_empty():
+	var box := floor.shape as BoxShape3D if floor != null else null
+	if box == null or floor.disabled:
 		return false
-	var from := floor.to_local(origin)
-	var to := floor.to_local(point)
-	var axis: int = seam.axis
-	var delta := to[axis] - from[axis]
-	if absf(delta) <= GROUND_SLAM_SEAM_EPSILON:
-		return false
-	var fraction := (float(seam.edge) - from[axis]) / delta
-	var along := lerpf(from[2 - axis], to[2 - axis], fraction)
-	return fraction >= 0.0 and fraction <= 1.0 and along >= seam.min_along and along <= seam.max_along
+	var to_floor := floor.global_transform.affine_inverse()
+	var start := to_floor * origin
+	var finish := to_floor * point
+	var from := Vector2(start.x, start.z)
+	var to := Vector2(finish.x, finish.z)
+	var half := Vector2(box.size.x, box.size.z) * 0.5
+	var candidates := _stone_cap_candidates(receiver, to_floor, box.size.y * 0.5)
+	var reachable: Array[Rect2] = [Rect2(-half, half * 2.0)]
+	var index := 0
+	while index < reachable.size():
+		var cap := reachable[index]
+		index += 1
+		for i in range(candidates.size() - 1, -1, -1):
+			var next := candidates[i]
+			if not _stone_cap_path_crosses(cap, next.bounds, from, to):
+				continue
+			if next.body == destination:
+				return true
+			reachable.append(next.bounds)
+			candidates.remove_at(i)
+	return false
 
-static func _stone_cap_seam(floor: CollisionShape3D, neighbor: CollisionShape3D) -> Dictionary:
-	if floor == null or neighbor == null or floor.disabled or neighbor.disabled:
-		return {}
-	var first := floor.shape as BoxShape3D
-	var second := neighbor.shape as BoxShape3D
-	if first == null or second == null:
-		return {}
-	var pose := floor.global_transform.affine_inverse() * neighbor.global_transform
-	var a := first.size * 0.5
-	var b := second.size * 0.5
-	if not pose.basis.is_equal_approx(Basis.IDENTITY) \
-			or absf(a.y - (pose.origin.y + b.y)) > GROUND_SLAM_SEAM_EPSILON:
-		return {}
-	for axis: int in [0, 2]:
-		if absf(absf(pose.origin[axis]) - (a[axis] + b[axis])) > GROUND_SLAM_SEAM_EPSILON:
+func _stone_cap_candidates(receiver: Node, to_floor: Transform3D, top: float) -> Array[Dictionary]:
+	var caps: Array[Dictionary] = []
+	for body in $ArenaFixtures.get_children():
+		if body == receiver or not body is StaticBody3D:
 			continue
-		var along := 2 - axis
-		var low := maxf(-a[along], pose.origin[along] - b[along])
-		var high := minf(a[along], pose.origin[along] + b[along])
-		if high - low > GROUND_SLAM_SEAM_EPSILON:
-			return {"axis": axis, "edge": signf(pose.origin[axis]) * a[axis],
-				"min_along": low, "max_along": high,
-				"bounds": Rect2(Vector2(pose.origin.x - b.x, pose.origin.z - b.z), Vector2(b.x, b.z) * 2.0)}
-	return {}
+		var collision := body.get_node_or_null("Collision") as CollisionShape3D
+		var box := collision.shape as BoxShape3D if collision != null else null
+		if box == null or collision.disabled:
+			continue
+		var pose := to_floor * collision.global_transform
+		var half := box.size * 0.5
+		if pose.basis.is_equal_approx(Basis.IDENTITY) \
+				and absf(top - (pose.origin.y + half.y)) <= GROUND_SLAM_SEAM_EPSILON:
+			var bounds := Rect2(Vector2(pose.origin.x - half.x, pose.origin.z - half.z),
+				Vector2(box.size.x, box.size.z))
+			caps.append({"body": body, "bounds": bounds})
+	return caps
+
+static func _stone_cap_path_crosses(cap: Rect2, next: Rect2, from: Vector2, to: Vector2) -> bool:
+	var path := to - from
+	for axis in 2:
+		if absf(path[axis]) <= GROUND_SLAM_SEAM_EPSILON:
+			continue
+		var edge := cap.end[axis] if path[axis] > 0.0 else cap.position[axis]
+		var entry := next.position[axis] if path[axis] > 0.0 else next.end[axis]
+		if absf(edge - entry) > GROUND_SLAM_SEAM_EPSILON:
+			continue
+		var along := 1 - axis
+		var low := maxf(cap.position[along], next.position[along])
+		var high := minf(cap.end[along], next.end[along])
+		var fraction := (edge - from[axis]) / path[axis]
+		var crossing := lerpf(from[along], to[along], fraction)
+		if high - low > GROUND_SLAM_SEAM_EPSILON and fraction >= 0.0 and fraction <= 1.0 \
+				and crossing >= low and crossing <= high:
+			return true
+	return false
+
+static func _stone_caps_share_edge(cap: Rect2, next: Rect2) -> bool:
+	for axis in 2:
+		if absf(cap.end[axis] - next.position[axis]) > GROUND_SLAM_SEAM_EPSILON \
+				and absf(next.end[axis] - cap.position[axis]) > GROUND_SLAM_SEAM_EPSILON:
+			continue
+		var along := 1 - axis
+		if minf(cap.end[along], next.end[along]) - maxf(cap.position[along], next.position[along]) \
+				> GROUND_SLAM_SEAM_EPSILON:
+			return true
+	return false
 
 func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, normal := Vector3.UP,
 		receiver: StaticBody3D = null) -> void:
@@ -2849,50 +2883,56 @@ func _sample_tool_slam_cover(point: Vector3, wave: Transform3D, floor: Collision
 
 func _set_neighbor_cap_clip(point: Vector3, basis: Basis, floor: CollisionShape3D, support_plane_count: int) -> void:
 	var receiver := floor.get_parent()
-	if support_plane_count == 0 or receiver.get_parent() != $ArenaFixtures:
+	var box := floor.shape as BoxShape3D
+	if support_plane_count == 0 or box == null or receiver.get_parent() != $ArenaFixtures:
 		_tool_slam_material.set_shader_parameter(&"neighbor_count", 0)
 		return
 	var to_floor := floor.global_transform.affine_inverse()
+	var transform := to_floor.basis * basis
 	var local := to_floor * point
 	var center := Vector2(local.x, local.z)
-	var seams: Array[Dictionary] = []
-	for body in $ArenaFixtures.get_children():
-		if body == receiver:
-			continue
-		var seam := _stone_cap_seam(floor, body.get_node_or_null("Collision") as CollisionShape3D)
-		if seam.is_empty():
-			continue
-		var bounds: Rect2 = seam.bounds
+	var local_radius := GROUND_SLAM_RADIUS * maxf(Vector2(transform.x.x, transform.z.x).length(),
+		Vector2(transform.x.z, transform.z.z).length())
+	var candidates := _stone_cap_candidates(receiver, to_floor, box.size.y * 0.5)
+	for i in range(candidates.size() - 1, -1, -1):
+		var bounds: Rect2 = candidates[i].bounds
 		var distance_squared := center.distance_squared_to(center.clamp(bounds.position, bounds.end))
-		if distance_squared < GROUND_SLAM_RADIUS * GROUND_SLAM_RADIUS:
-			seam.distance_squared = distance_squared
-			seams.append(seam)
-	if seams.size() > GROUND_SLAM_MAX_NEIGHBORS:
-		seams.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance_squared < b.distance_squared)
-		seams.resize(GROUND_SLAM_MAX_NEIGHBORS)
-	_tool_slam_material.set_shader_parameter(&"neighbor_count", seams.size())
-	if seams.is_empty():
+		if distance_squared < local_radius * local_radius:
+			candidates[i].distance_squared = distance_squared
+		else:
+			candidates.remove_at(i)
+	var half := Vector2(box.size.x, box.size.z) * 0.5
+	var reachable: Array[Rect2] = [Rect2(-half, half * 2.0)]
+	# Keep the closest connected caps within the shader budget.
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a.distance_squared != b.distance_squared:
+			return a.distance_squared < b.distance_squared
+		var first: Rect2 = a.bounds
+		var second: Rect2 = b.bounds
+		return first.position.x < second.position.x if first.position.x != second.position.x \
+			else first.position.y < second.position.y)
+	while reachable.size() <= GROUND_SLAM_MAX_NEIGHBORS:
+		var index := candidates.find_custom(func(candidate: Dictionary) -> bool:
+			return reachable.any(func(cap: Rect2) -> bool: return _stone_caps_share_edge(cap, candidate.bounds)))
+		if index < 0:
+			break
+		reachable.append(candidates[index].bounds)
+		candidates.remove_at(index)
+	var count := reachable.size() - 1
+	_tool_slam_material.set_shader_parameter(&"neighbor_count", count)
+	if count == 0:
 		return
-	# The seams and caps share the support's axes, with the ring's center as origin.
-	var edges := PackedVector4Array()
+	# All footprints use the receiver's axes and the wave's origin.
 	var caps := PackedVector4Array()
-	for seam in seams:
-		var axis := 0 if seam.axis == 0 else 1
-		var along := center[1 - axis]
-		var bounds: Rect2 = seam.bounds
+	for bounds in reachable:
 		var lower := bounds.position - center
 		var upper := bounds.end - center
-		edges.append(Vector4(axis, float(seam.edge) - center[axis],
-			float(seam.min_along) - along, float(seam.max_along) - along))
 		caps.append(Vector4(lower.x, lower.y, upper.x, upper.y))
-	edges.resize(GROUND_SLAM_MAX_NEIGHBORS)
-	caps.resize(GROUND_SLAM_MAX_NEIGHBORS)
-	var transform := to_floor.basis * basis
+	caps.resize(GROUND_SLAM_MAX_NEIGHBORS + 1)
 	_tool_slam_material.set_shader_parameter(&"support_plane_count", support_plane_count)
 	_tool_slam_material.set_shader_parameter(&"wave_to_support", Vector4(
 		transform.x.x, transform.z.x, transform.x.z, transform.z.z))
-	_tool_slam_material.set_shader_parameter(&"neighbor_edges", edges)
-	_tool_slam_material.set_shader_parameter(&"neighbor_caps", caps)
+	_tool_slam_material.set_shader_parameter(&"support_caps", caps)
 
 func _clip_slam_to_stage(point: Vector3, basis: Basis, planes: PackedVector3Array, floor: CollisionShape3D) -> bool:
 	var box := floor.shape as BoxShape3D

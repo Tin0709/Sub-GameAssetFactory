@@ -11,8 +11,7 @@ uniform vec3 clip_planes[8];
 uniform int support_plane_count = 0;
 uniform int neighbor_count = 0;
 uniform vec4 wave_to_support;
-uniform vec4 neighbor_edges[8];
-uniform vec4 neighbor_caps[8];
+uniform vec4 support_caps[9];
 uniform int cylinder_count = 0;
 uniform int blocker_count = 0;
 uniform vec4 blocker_axes[24];
@@ -21,6 +20,60 @@ varying vec2 floor_position;
 
 void vertex() {
 	floor_position = VERTEX.xz;
+}
+
+bool crosses_cap_edge(vec4 cap, vec4 next_cap, vec2 point) {
+	const float epsilon = 0.00001;
+	for (int axis = 0; axis < 2; axis++) {
+		float distance = point[axis];
+		if (abs(distance) <= epsilon) {
+			continue;
+		}
+		float edge = distance > 0.0 ? cap[axis + 2] : cap[axis];
+		float entry = distance > 0.0 ? next_cap[axis] : next_cap[axis + 2];
+		if (abs(edge - entry) > epsilon) {
+			continue;
+		}
+		int along = 1 - axis;
+		float low = max(cap[along], next_cap[along]);
+		float high = min(cap[along + 2], next_cap[along + 2]);
+		float fraction = edge / distance;
+		float crossing = point[along] * fraction;
+		if (high - low > epsilon && fraction >= 0.0 && fraction <= 1.0 && crossing >= low && crossing <= high) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool has_cap_path(vec2 point) {
+	// A level cap can receive the wave only along a continuous radial path.
+	// Visit each cap once, following only the shared edges crossed by this ray.
+	int pending = 1;
+	int reached = 1;
+	for (int pass = 0; pass < neighbor_count && pending != 0; pass++) {
+		int current = 0;
+		while ((pending & (1 << current)) == 0) {
+			current++;
+		}
+		pending &= ~(1 << current);
+		for (int i = 1; i <= neighbor_count; i++) {
+			int bit = 1 << i;
+			if ((reached & bit) != 0) {
+				continue;
+			}
+			vec4 cap = support_caps[i];
+			if (!crosses_cap_edge(support_caps[current], cap, point)) {
+				continue;
+			}
+			if (all(greaterThanEqual(point, cap.xy)) && all(lessThanEqual(point, cap.zw))) {
+				return true;
+			}
+			reached |= bit;
+			pending |= bit;
+		}
+	}
+	return false;
 }
 
 void fragment() {
@@ -36,26 +89,7 @@ void fragment() {
 	if (outside_support) {
 		vec2 point_on_cap = vec2(dot(floor_position, wave_to_support.xy),
 				dot(floor_position, wave_to_support.zw));
-		bool supported = false;
-		for (int i = 0; i < neighbor_count; i++) {
-			vec4 cap = neighbor_caps[i];
-			if (any(lessThan(point_on_cap, cap.xy)) || any(greaterThan(point_on_cap, cap.zw))) {
-				continue;
-			}
-			vec4 seam = neighbor_edges[i];
-			vec2 path = seam.x < 0.5 ? point_on_cap : point_on_cap.yx;
-			if (abs(path.x) <= 0.00001) {
-				continue;
-			}
-			// A supported endpoint still needs a path across the finite shared edge.
-			float crossing = seam.y / path.x;
-			float along = path.y * crossing;
-			if (crossing >= 0.0 && crossing <= 1.0 && along >= seam.z && along <= seam.w) {
-				supported = true;
-				break;
-			}
-		}
-		if (!supported) {
+		if (!has_cap_path(point_on_cap)) {
 			discard;
 		}
 	}
