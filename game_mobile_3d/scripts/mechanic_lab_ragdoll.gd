@@ -1996,6 +1996,8 @@ func _stabilize_baby_wall_leg_cones() -> void:
 		return
 	# A shoulder or the torso can brace the rig against a wall before either leg reports contact.
 	var braced := false
+	var grounded := false
+	var floor_body := _flat_floor.get_parent()
 	for joint in _source_anchor_projections:
 		if joint.name not in ["Leg.L", "Leg.R"]:
 			continue
@@ -2007,7 +2009,8 @@ func _stabilize_baby_wall_leg_cones() -> void:
 		var alignment := parent_frame.basis.x.dot(child_frame.basis.x)
 		if alignment <= 0.0:
 			continue
-		if alignment >= CONE_SUPPORT_OVERSHOOT_COS:
+		var predicted := alignment >= CONE_SUPPORT_OVERSHOOT_COS
+		if predicted:
 			# Predict the next dot product using the angular speeds the bodies can retain.
 			var leg := joint.body as PHYSICAL_PART
 			var angular_difference := core.angular_velocity.limit_length(torso.maximum_angular_speed) \
@@ -2018,12 +2021,22 @@ func _stabilize_baby_wall_leg_cones() -> void:
 		if not braced:
 			for part in _physical_parts:
 				var support := PhysicsServer3D.body_get_direct_state(part.rid)
-				if support != null and _has_fixed_wall_contact(support):
-					braced = true
+				if support == null:
+					continue
+				for contact in support.get_contact_count():
+					var normal := support.get_contact_local_normal(contact)
+					var collider := support.get_contact_collider_object(contact)
+					if normal.y > MIN_SUPPORT_NORMAL_Y and collider == floor_body:
+						grounded = true
+					elif absf(normal.y) < MAX_WALL_NORMAL_Y and _is_fixed_wall(collider):
+						braced = true
+				if braced and grounded:
 					break
 			if not braced:
 				return
-		_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
+		# Forecasting is for a rig pinned between the floor and a wall.
+		if not predicted or grounded:
+			_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
 
 
 func _recover_baby_wall_anchors() -> void:
