@@ -370,9 +370,10 @@ func _load_private_combat_clips(config:Variant, library_name:StringName=&"privat
 	if _load_private_clip_library(config.additional_clips,library_name,config) and library_name==&"private_combat":
 		supplemental_combat_clips=config.additional_clips.size()
 
-func _load_private_clip_library(entries:Array, library_name:StringName, combat_config:Variant=null)->bool:
+func _load_private_clip_library(entries:Array, library_name:StringName, combat_config:Variant=null, reuse_verified_sources := false)->bool:
 	if entries.is_empty() or entries.size()>8 or animation_player.has_animation_library(library_name):return false
 	var staged:Dictionary={};var candidate:Dictionary=clips.duplicate(true)
+	var verified_sources: Dictionary[String, Dictionary] = {}
 	var research:=private_model_path().get_base_dir().get_base_dir().get_base_dir().replace("\\","/").simplify_path().trim_suffix("/").to_lower()+"/"
 	for value:Variant in entries:
 		if not value is Dictionary:return false
@@ -392,33 +393,28 @@ func _load_private_clip_library(entries:Array, library_name:StringName, combat_c
 		elif value.get("category") not in ["idle","locomotion","jump","inspection"]:return false
 		var path:String=value.path
 		if not path.is_absolute_path() or not path.replace("\\","/").simplify_path().to_lower().begins_with(research) or not path.ends_with(".glb"):return false
-		if FileAccess.get_sha256(path)!=value.sha256:return false
-		var imported:=_import_private_clip_scene(path)
-		if imported==null:return false
-		var player:AnimationPlayer;var rig:Skeleton3D
-		for node:Node in imported.find_children("*","",true,false):
-			if node is AnimationPlayer:player=node
-			elif node is Skeleton3D:rig=node
-		var valid:=player!=null and rig!=null and rig.get_bone_count()==skeleton.get_bone_count()
-		if valid:
-			for bone in rig.get_bone_count():
-				if rig.get_bone_name(bone)!=skeleton.get_bone_name(bone) or rig.get_bone_parent(bone)!=skeleton.get_bone_parent(bone) or not rig.get_bone_rest(bone).is_equal_approx(skeleton.get_bone_rest(bone)):valid=false;break
-		if valid:
-			var names:=player.get_animation_list();var selected:Animation;var count:=0
-			for key:String in names:
-				if key!="RESET":selected=player.get_animation(key);count+=1
-			valid=count==1 and selected!=null and absf(selected.length-float(duration))<.001
-			if valid:
-				var copied:Animation=selected.duplicate(true);var target:=animation_player.get_node(animation_player.root_node).get_path_to(skeleton)
-				for track in copied.get_track_count():
-					var old_path:=copied.track_get_path(track)
-					if old_path.get_subname_count()!=1 or skeleton.find_bone(old_path.get_subname(0))<0:valid=false;break
-					copied.track_set_path(track,NodePath(str(target)+":"+str(old_path.get_subname(0))))
-				if valid:
-					var entry:Dictionary=value.duplicate(true);entry.action=String(library_name)+"/"+value.semantic;entry.source_file=path;entry.source_alias_adapter=false
-					candidate[value.semantic]=entry;staged[value.semantic]=copied
-		imported.free()
-		if not valid:return false
+		var copied: Animation
+		if verified_sources.has(path):
+			var source := verified_sources[path]
+			var template: Animation = source.animation
+			if source.sha256 != value.sha256 or absf(template.length - float(duration)) >= 0.001:
+				return false
+			# Each semantic can edit its own animation after the library is installed.
+			copied = template.duplicate(true) as Animation
+		else:
+			if FileAccess.get_sha256(path) != value.sha256:
+				return false
+			copied = _retarget_private_clip(path, float(duration))
+			if copied == null:
+				return false
+			if reuse_verified_sources:
+				verified_sources[path] = {"sha256": value.sha256, "animation": copied}
+		var entry: Dictionary = value.duplicate(true)
+		entry.action = String(library_name) + "/" + value.semantic
+		entry.source_file = path
+		entry.source_alias_adapter = false
+		candidate[value.semantic] = entry
+		staged[value.semantic] = copied
 	if combat_config!=null:
 		var validator=Combo.new();validator.setup(candidate)
 		if not validator.configure_native(combat_config):return false
@@ -427,6 +423,46 @@ func _load_private_clip_library(entries:Array, library_name:StringName, combat_c
 	if animation_player.add_animation_library(library_name,library)!=OK:return false
 	for key:String in staged:clips[key]=candidate[key]
 	return true
+
+func _retarget_private_clip(path: String, duration: float) -> Animation:
+	var imported := _import_private_clip_scene(path)
+	if imported == null:
+		return null
+	var source_player: AnimationPlayer
+	var source_rig: Skeleton3D
+	for node: Node in imported.find_children("*", "", true, false):
+		if node is AnimationPlayer:
+			source_player = node
+		elif node is Skeleton3D:
+			source_rig = node
+	var valid := source_player != null and source_rig != null and source_rig.get_bone_count() == skeleton.get_bone_count()
+	if valid:
+		for bone in source_rig.get_bone_count():
+			if source_rig.get_bone_name(bone) != skeleton.get_bone_name(bone) \
+					or source_rig.get_bone_parent(bone) != skeleton.get_bone_parent(bone) \
+					or not source_rig.get_bone_rest(bone).is_equal_approx(skeleton.get_bone_rest(bone)):
+				valid = false
+				break
+	var copied: Animation
+	if valid:
+		var names := source_player.get_animation_list()
+		var selected: Animation
+		var count := 0
+		for key: String in names:
+			if key != "RESET":
+				selected = source_player.get_animation(key)
+				count += 1
+		if count == 1 and selected != null and absf(selected.length - duration) < 0.001:
+			copied = selected.duplicate(true) as Animation
+			var target := animation_player.get_node(animation_player.root_node).get_path_to(skeleton)
+			for track in copied.get_track_count():
+				var old_path := copied.track_get_path(track)
+				if old_path.get_subname_count() != 1 or skeleton.find_bone(old_path.get_subname(0)) < 0:
+					copied = null
+					break
+				copied.track_set_path(track, NodePath(str(target) + ":" + str(old_path.get_subname(0))))
+	imported.free()
+	return copied
 
 func _live_movement_input_enabled() -> bool:
 	return true
