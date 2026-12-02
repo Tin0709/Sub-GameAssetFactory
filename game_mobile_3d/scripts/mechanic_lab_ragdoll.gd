@@ -58,6 +58,7 @@ const FIRST_FLOOR_CHEST_MAX_SHIFT := 0.03
 const EARLY_ARM_SLIDE_RESIDUAL := 0.125
 const EARLY_ARM_SLIDE_EXTRA := 0.02
 const BABY_FLOOR_ANCHOR_GAP := 0.08
+const BABY_INVERTED_HIP_CONE_BIAS := 0.04
 const BABY_SUPPORTED_LEG_SLIDE_GAP := 2.0 * EARLY_ROLL_ANCHOR_LIMIT
 const BABY_LARGE_LEG_SLIDE_GAP := 3.0 * EARLY_ROLL_ANCHOR_LIMIT
 const BABY_FLOOR_ANCHOR_CLEARANCE := 0.02
@@ -2009,6 +2010,10 @@ func _stabilize_baby_contact_leg_cones() -> void:
 		var child_frame := state.transform * joint.child_frame
 		var alignment := parent_frame.basis.x.dot(child_frame.basis.x)
 		if alignment <= 0.0:
+			# Past perpendicular, Godot flips the swing axis. Keep a smaller
+			# angular correction here so the next solve cannot fling the hip
+			# as hard before the per-body speed limit runs.
+			_set_source_joint_bias(joint.joint, BABY_INVERTED_HIP_CONE_BIAS)
 			continue
 		var predicted := alignment >= CONE_SUPPORT_OVERSHOOT_COS
 		var separating := false
