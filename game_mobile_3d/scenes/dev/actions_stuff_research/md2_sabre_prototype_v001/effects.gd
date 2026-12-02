@@ -9,6 +9,7 @@ const MAX_SAMPLES:=28
 const PARTICLE_CAPACITY:=48
 const MAX_PARTICLE_HISTORY:=16
 const SPARK_GRAVITY := Vector3(0.0, -1.8, 0.0)
+const GROUND_SPARK_SIZE := Vector2(0.035, 0.07)
 const RIBBON_U := [0.0, 1.0, 1.0, 0.0, 1.0, 0.0]
 const RIBBON_SAMPLE := [0, 0, 1, 0, 1, 1]
 const RIBBON_LIFETIME := 0.14
@@ -58,7 +59,7 @@ func _ready()->void:
 	var material:=StandardMaterial3D.new();material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.vertex_color_use_as_albedo=true;material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA;material.cull_mode=BaseMaterial3D.CULL_DISABLED
 	material.no_depth_test=false;ribbon.material_override=material;ribbon.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var spark_mesh:=QuadMesh.new();spark_mesh.size=Vector2(.035,.07)
+	var spark_mesh:=QuadMesh.new();spark_mesh.size=GROUND_SPARK_SIZE
 	var spark_material:=StandardMaterial3D.new();spark_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	spark_material.vertex_color_use_as_albedo=true;spark_material.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED;spark_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	spark_mesh.material=spark_material
@@ -122,6 +123,7 @@ func use_spark_cover(material: ShaderMaterial, trim_draw_range := false) -> void
 		_spark_empty_since = INF
 		_present_sparks(clock, true)
 	else:
+		batch.custom_aabb = AABB()
 		sparks.layers = _spark_draw_layers
 
 func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,edge_age:float=-1.0,style:Dictionary={})->void:
@@ -410,6 +412,7 @@ func _present_sparks(time: float, use_current_state: bool) -> void:
 		return
 	var cover_enabled := spark_batch.use_custom_data
 	var visible_slots := 0
+	var bounds := AABB()
 	for i in particles.size():
 		var particle:Dictionary=particles[i]
 		var shown_particle:Dictionary=particle if use_current_state else particle_at(i,time)
@@ -427,8 +430,14 @@ func _present_sparks(time: float, use_current_state: bool) -> void:
 			var offset := sparks.global_basis * (position - Vector3(particle.origin))
 			spark_batch.set_instance_custom_data(i, Color(offset.x, offset.y, offset.z, 0.0))
 		if opacity > 0.0:
+			if _trim_spark_draw_range:
+				bounds = AABB(position, Vector3.ZERO) if visible_slots == 0 else bounds.expand(position)
 			visible_slots = i + 1
 	if _trim_spark_draw_range:
+		# The Lab flips this pool back on for a burst. Supply bounds for the
+		# full-sized quads before exposing its instances and render layer.
+		var margin := GROUND_SPARK_SIZE.length() * 0.5 + 0.001
+		spark_batch.custom_aabb = bounds.grow(margin) if visible_slots > 0 else AABB()
 		# Keep pool indices stable and submit only through the last visible slot.
 		if previous_slots != visible_slots:
 			spark_batch.visible_instance_count = visible_slots
