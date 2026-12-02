@@ -1645,7 +1645,7 @@ func check_blade_contact_spark_origin() -> void:
 			var matching_damping := 0
 			for spark in sparks._particles:
 				if spark.age < spark.lifetime:
-					spark_origin += spark.origin - spark.velocity.normalized() * 0.21
+					spark_origin += spark.contact_point
 					mean_heading += spark.velocity.normalized()
 					count += 1
 					var nearest := Geometry3D.get_closest_point_to_segment(spark.origin, centre - axis, centre + axis)
@@ -1654,7 +1654,8 @@ func check_blade_contact_spark_origin() -> void:
 						matching_damping += 1
 			check(count > 0 and matching_damping == count,
 				"A direct grounded strike uses the travel curve of the selected weapon (baby: %s)" % baby)
-			check(buried == 0, "A direct grounded strike starts every streak outside the struck capsule (baby: %s, buried: %d)" % [baby, buried])
+			check(buried == 0, "A direct grounded strike starts every streak outside the struck capsule (baby: %s, buried: %d)"
+				% [baby, buried])
 			if count > 0:
 				spark_origin /= count
 				var axis_point := Geometry3D.get_closest_point_to_segment(spark_origin, centre - axis, centre + axis)

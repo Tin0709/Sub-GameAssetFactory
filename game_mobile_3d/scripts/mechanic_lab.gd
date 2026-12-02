@@ -2282,7 +2282,8 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 		splash := false, spark_priority_distance_squared := -1.0, sparse_splash := false) -> void:
 	var has_surface := capsule.x > 0.0 and not weapon_points.is_empty()
 	var punch := not punch_axis.is_zero_approx()
-	var blade_splash := splash and has_surface and not punch and clip != "AirAttack"
+	var grounded_blade := has_surface and not punch and clip != "AirAttack"
+	var blade_splash := grounded_blade and splash
 	var has_arrow_sparks := clip == CrossPollinator.SHOT and _crossbow != null and _crossbow.impact_sparks != null
 	has_arrow_sparks = has_arrow_sparks or (clip == Bow.ACTION and _bow != null and _bow.impact_sparks != null)
 	var has_contact_sparks := not has_arrow_sparks and _contact_sparks != null
@@ -2309,6 +2310,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			_sample_spark_walls(effect_point)
 		var sweep_axis := Vector3.ZERO
 		var splash_normal := Vector3.ZERO
+		var direct_capsule := capsule if accepted and grounded_blade and not splash else Vector2.ZERO
 		if accepted and has_surface and not splash and clip != "AirAttack" and weapon_points.size() == 2 \
 				and serial == _previous_blade_serial:
 			sweep_axis = _blade_sweep_direction(weapon_points, effect_point)
@@ -2324,6 +2326,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			if not blocker.is_empty():
 				effect_point = blocker.position + Vector3(blocker.normal) * 0.006
 				splash_normal = Vector3.ZERO
+				direct_capsule = Vector2.ZERO
 		if accepted:
 			var near_feet := clip == "AirAttack" and has_surface and not punch \
 				and effect_point.y - (point.y - capsule.y - capsule.x) <= 0.10
@@ -2332,7 +2335,8 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			# The two longest grounded Sabre streaks retain more speed in the reference recording.
 			var travel_damping := 0.30 if sabre_direct else ContactSparks.DEFAULT_TRAVEL_DAMPING
 			_contact_sparks.queue_contact(effect_point, direction, priority_distance, sample_time, punch_axis,
-				near_feet, splash, sweep_axis, travel_damping, spark_index, splash_normal, blade_splash and sparse_splash)
+				near_feet, splash, sweep_axis, travel_damping, spark_index, splash_normal, blade_splash and sparse_splash,
+				point, direct_capsule)
 	elif _hit_sparks_enabled and not has_arrow_sparks and _contact_sparks == null:
 		player.effects.contact(effect_point if punch else point, direction, sample_time >= 0.0)
 	var finisher := clip in ["Attack3", "NativeFinisher", "NativeCurvedAttack3", "NativeGauntletAttack3",

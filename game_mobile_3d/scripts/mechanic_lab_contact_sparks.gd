@@ -18,6 +18,7 @@ const CONTACT_TIME_EPSILON := 0.000000001
 const DEFAULT_TRAVEL_DAMPING := 0.42
 const SPLASH_PEAK_OPACITY := 0.68
 const SPLASH_TAIL_LIFETIME_SCALE := 1.25
+const SURFACE_CLEARANCE := 0.015
 const HOT := Color(1.0, 0.89, 0.54)
 const COOL := Color(1.0, 0.44, 0.10)
 
@@ -158,7 +159,7 @@ func contact_queue_index(distance: float, splash: bool) -> int:
 func queue_contact(point: Vector3, attack_direction: Vector3, distance: float, sample_time := -1.0,
 		punch_axis := Vector3.ZERO, near_feet := false, splash := false, sweep_axis := Vector3.ZERO,
 		travel_damping := DEFAULT_TRAVEL_DAMPING, index := -1, splash_normal := Vector3.ZERO,
-		sparse_splash := false) -> void:
+		sparse_splash := false, body_center := Vector3.ZERO, body_capsule := Vector2.ZERO) -> void:
 	if _contact_budget == 0:
 		return
 	if index < 0:
@@ -168,7 +169,8 @@ func queue_contact(point: Vector3, attack_direction: Vector3, distance: float, s
 	_pending.insert(index, {"point": point, "direction": attack_direction, "distance": distance,
 		"sample_time": sample_time, "punch_axis": punch_axis, "near_feet": near_feet,
 		"splash": splash, "sweep_axis": sweep_axis,
-		"travel_damping": travel_damping, "splash_normal": splash_normal, "sparse_splash": sparse_splash})
+		"travel_damping": travel_damping, "splash_normal": splash_normal, "sparse_splash": sparse_splash,
+		"body_center": body_center, "body_capsule": body_capsule})
 	if _pending.size() > _contact_budget:
 		_pending.pop_back()
 	set_process(true)
@@ -252,7 +254,7 @@ func _spark_slot(splash: bool) -> int:
 
 func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3, near_feet: bool,
 		sweep_axis: Vector3, travel_damping: float, peak_opacity: float, splash_normal: Vector3,
-		sparse_splash: bool) -> void:
+		sparse_splash: bool, body_center: Vector3, body_capsule: Vector2) -> void:
 	var angle := _random.randf_range(0.0, TAU)
 	var bias := attack_direction.normalized() * 0.24 + sweep_axis * 0.82
 	var speed := Vector2(2.0, 4.4)
@@ -266,6 +268,10 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 		lifetime = Vector2(0.105, 0.16)
 		length = Vector2(0.075, 0.14)
 		width = Vector2(0.067, 0.105)
+	var body_axis := Vector3.UP * body_capsule.y
+	var axis_start := body_center - body_axis
+	var axis_end := body_center + body_axis
+	var body_radius_squared := body_capsule.x * body_capsule.x
 	for i in _sparks_per_contact:
 		var yaw := angle + TAU * float(i) / _sparks_per_contact + _random.randf_range(-0.17, 0.17)
 		var outward := Vector3(cos(yaw), _random.randf_range(-0.42, 0.8), sin(yaw))
@@ -289,7 +295,17 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 		# stays readable when the glove or body hides part of the contact.
 		var near_punch := compact_punch and i % 3 == 0
 		var spawn_offset := 0.5 * spark_length + 0.045 if near_punch else 0.21
-		spark.origin = point + outward * spawn_offset
+		var origin := point + outward * spawn_offset
+		if body_capsule.x > 0.0:
+			var nearest := Geometry3D.get_closest_point_to_segment(origin, axis_start, axis_end)
+			var radial := origin - nearest
+			if radial.length_squared() < body_radius_squared:
+				# Bring buried seeds to the surface while keeping the authored sweep velocity.
+				var normal := radial.normalized()
+				if normal.is_zero_approx():
+					normal = (point - Geometry3D.get_closest_point_to_segment(point, axis_start, axis_end)).normalized()
+				origin = nearest + normal * (body_capsule.x + SURFACE_CLEARANCE)
+		spark.origin = origin
 		spark.velocity = velocity
 		spark.age = 0.0
 		# Keep a few streaks visible after the body flash fades in a small cleave.
@@ -315,7 +331,8 @@ func _process(delta: float) -> void:
 			continue
 		var peak_opacity := SPLASH_PEAK_OPACITY if contact.splash else 1.0
 		_spawn_burst(contact.point, contact.direction, contact.punch_axis, contact.near_feet, contact.sweep_axis,
-			contact.travel_damping, peak_opacity, contact.splash_normal, contact.sparse_splash)
+			contact.travel_damping, peak_opacity, contact.splash_normal, contact.sparse_splash,
+			contact.body_center, contact.body_capsule)
 		_pending.remove_at(pending_index)
 	var camera := get_viewport().get_camera_3d()
 	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
