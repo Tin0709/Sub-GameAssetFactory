@@ -26,6 +26,9 @@ func run() -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
 	current_scene = lab
+	if lab._can_prepare_ranged_cover():
+		check(not lab._body_wall_mask._variants.is_empty(), "Scene entry prepares the body cover shader before its first draw")
+		check(lab._body_wall_mask._prepared_surfaces.is_empty(), "Body cover samples still wait for the first scene draw")
 	lab.set_process(false)
 	lab._set_combat_audio(false)
 	# Exercise the paced fallback even on renderers that prepare at scene entry.
