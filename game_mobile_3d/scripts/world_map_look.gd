@@ -707,7 +707,11 @@ func set_source_grass_atlas_blend(strength: float) -> void:
 	_publish_source_grass_atlas_blend()
 
 func _publish_source_grass_atlas_blend() -> void:
-	_set_terrain_color(&"source_grass_atlas_blend", _source_grass_atlas_blend if stage == 2 else 0.)
+	var strength := _source_grass_atlas_blend if stage == 2 else 0.
+	for material: ShaderMaterial in _review_shaders:
+		if _review_shaders[material] == PRESET.ground_shader:
+			material.set_shader_parameter(&"source_grass_atlas_blend", strength)
+	level.geometry.update_terrain_color(&"source_grass_atlas_blend", strength)
 
 func set_source_path_edge_filter(strength: float) -> void:
 	if strength == _source_path_edge_filter:
