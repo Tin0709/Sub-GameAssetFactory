@@ -1473,8 +1473,8 @@ func check_gauntlet_contact_spark_origins() -> void:
 		for i in mini(expected.size(), shown.size()):
 			var error := shown[i].distance_to(expected[i])
 			check(error < 0.001, "Gauntlets hit %s emits from the capsule surface nearest the punching hand" % (i + 1))
-			check(close_streak_counts[i] == 5,
-				"Gauntlets hit %d has five near-contact streaks and four outer streaks (%d near)"
+			check(close_streak_counts[i] == 3,
+				"Gauntlets hit %d has three near-contact streaks and six outer streaks (%d near)"
 				% [i + 1, close_streak_counts[i]])
 			check(short_bursts[i], "Gauntlets hit %d uses short, compact contact streaks" % (i + 1))
 			check(light_positions[i].distance_to(expected[i]) < 0.001,

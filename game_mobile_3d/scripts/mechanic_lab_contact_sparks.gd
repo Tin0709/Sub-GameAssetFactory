@@ -238,9 +238,9 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 		var spark := _particles[slot]
 		_next = (slot + 1) % _pool_limit
 		spark.contact_point = point
-		# Alternate near-contact streaks with the wider fan so the silhouette
+		# Interleave near-contact streaks with the wider fan so the silhouette
 		# stays readable when the glove or body hides part of the contact.
-		var near_punch := compact_punch and i % 2 == 0
+		var near_punch := compact_punch and i % 3 == 0
 		var spawn_offset := 0.5 * spark_length + 0.045 if near_punch else 0.21
 		spark.origin = point + outward * spawn_offset
 		spark.velocity = velocity
