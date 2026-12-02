@@ -1881,6 +1881,22 @@ func check_landing_spark_support(tilt_degrees: float, curved: bool) -> void:
 	for spark in active:
 		error = maxf(error, expected.distance_to(spark.origin))
 	check(active.size() == 8 and error < 0.004, "Eight landing sparks originate over the supported strike point")
+	if DisplayServer.get_name() != "headless":
+		var batch: MultiMesh = effects.sparks.multimesh
+		for frame in 6:
+			await RenderingServer.frame_post_draw
+			if batch.visible_instance_count > 0:
+				break
+		var bounds := batch.custom_aabb
+		# The shader billboards at full quad size even while alpha fades.
+		var half_diagonal := Vector3.ONE * batch.mesh.get_aabb().size.length() * 0.5
+		var contains_billboards := batch.visible_instance_count > 0 and bounds.has_volume()
+		for slot in batch.visible_instance_count:
+			if batch.get_instance_color(slot).a <= 0.0:
+				continue
+			var centre := batch.get_instance_transform(slot).origin
+			contains_billboards = contains_billboards and bounds.encloses(AABB(centre - half_diagonal, half_diagonal * 2.0))
+		check(contains_billboards, "The first rendered ground spark batch has room for all live billboards")
 	print("LAB_LANDING_SPARK_SLOPE tilt=", tilt_degrees, " curved=", curved,
 		" sparks=", active.size(), " error_m=", error, " emitter=", lab._slam_burst_point)
 	lab.free()
