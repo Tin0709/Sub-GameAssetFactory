@@ -247,3 +247,9 @@ Vị trí, hướng và hash của layout nằm ở các thuộc tính **Playabl
 Map có **Exterior Ground Reach** dương có thể dùng **Exterior Tread Contact By Hour** trong biome preset. Trục ngang của curve chạy từ 0 ở 00:00 đến 1 ở 24:00. Giá trị dương giảm ánh trời trên mặt đá thấp sát bậc cao hơn. Engine tạo dữ liệu từ cao độ của sườn đá khi dựng map, nên preset dùng được với cả lưới Forest 1 m và lưới map import 3 m.
 
 WorldMap F5 dùng mức đỉnh 0,42 vào buổi sáng, chiều và tối, với một đoạn bằng 0 từ 11:00 đến 13:00. Map import có thể dùng mức vừa phải tương tự và kiểm lại ở góc rộng lúc 19:30. Preset thiếu curve dùng vật liệu hiện có.
+
+## Chuyển tiếp sương ở sườn xa
+
+Biome có lớp sườn xa dùng **Cliff Air Crest Join By Hour** để giảm phần sương bổ sung sát mép chơi. Giá trị của curve là mức giảm tại mép. Trục giờ chạy từ 0 ở 00:00 đến 1 ở 24:00. **Cliff Air Crest Join Metres** là chiều rộng dải chuyển trên mặt phẳng XZ. Lớp sương chung vẫn áp dụng theo vị trí và độ sâu. Tọa độ mép lấy từ dữ liệu map khi dựng sườn đá.
+
+Forest F5 đặt dải chuyển 23 m, mức 0,72 vào 07:00 và 16:30, mức 0,36 vào 19:30 và 22:00. Curve có một đoạn bằng 0 từ 11:00 tới 13:00. Trong gameplay, slider **Dịu mép địa hình khi zoom xa** chỉnh đồng thời dải chuyển này và độ dịu theo chiều sâu. Preset bỏ trống curve dùng cách tính sương cũ.
