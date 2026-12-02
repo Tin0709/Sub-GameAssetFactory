@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=50 format=3]
+[gd_resource type="Resource" load_steps=51 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -202,8 +202,12 @@ _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.239583333, 0), 0.0, 0.0, 0, 0,
 point_count = 10
 
 [sub_resource type="Curve" id="ForestDaylightVignetteReduction"]
-_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.234375, 0), 0.0, 0.0, 0, 0, Vector2(0.2916666667, 0.45), 0.0, 0.0, 0, 0, Vector2(0.3333333333, 0.45), 0.0, 0.0, 0, 0, Vector2(0.4479166667, 0), 0.0, 0.0, 0, 0, Vector2(0.5833333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.25), 0.0, 0.0, 0, 0, Vector2(0.7083333333, 0.25), 0.0, 0.0, 0, 0, Vector2(0.7708333333, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.234375, 0), 0.0, 0.0, 0, 0, Vector2(0.2916666667, 0.6975), 0.0, 0.0, 0, 0, Vector2(0.3333333333, 0.6975), 0.0, 0.0, 0, 0, Vector2(0.4479166667, 0), 0.0, 0.0, 0, 0, Vector2(0.5833333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.25), 0.0, 0.0, 0, 0, Vector2(0.7083333333, 0.25), 0.0, 0.0, 0, 0, Vector2(0.7708333333, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 10
+
+[sub_resource type="Curve" id="ForestDaylightExposureFootprint"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.234375, 0), 0.0, 0.0, 0, 0, Vector2(0.2916666667, 1), 0.0, 0.0, 0, 0, Vector2(0.3333333333, 1), 0.0, 0.0, 0, 0, Vector2(0.4479166667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 6
 
 [resource]
 script = ExtResource("profile")
@@ -290,6 +294,8 @@ near_wall_coplanar_relief = 0.60
 near_wall_coplanar_feather = true
 daylight_green_grade_scale = 1.0
 zoom_exposure_blur_strength = 1.0
+daylight_zoom_exposure_footprint_by_hour = SubResource("ForestDaylightExposureFootprint")
+zoom_exposure_reference_size = 14.5
 night_zoom_exposure_blur_by_hour = SubResource("NightExposureZoom")
 shadowed_wall_return_scale = 1.5
 sheltered_stone_return_scale = 1.6

@@ -4696,6 +4696,17 @@ func zoom_exposure_blur_weight(zoom: float) -> float:
 		night = clampf(phase, 0., 1.) * falloff
 	return maxf(daylight, night) * _lighting_scale(&"zoom_exposure_blur")
 
+func zoom_exposure_blur_scale(zoom: float) -> float:
+	var existing := lerpf(1., 18. / clampf(zoom, 18., 26.), zoom_exposure_blur_weight(zoom))
+	if _biome_profile == null or _balanced_preview or _flat_lab or atmosphere_review != "combined":
+		return existing
+	var track := _biome_profile.daylight_zoom_exposure_footprint_by_hour
+	var phase := DayNight.sample_curve(track, fposmod(hour, 24.) / 24., 0.)
+	var window := smoothstep(20., 26., zoom) * (1. - smoothstep(31., 38., zoom))
+	var reference := _biome_profile.zoom_exposure_reference_size
+	var footprint := clampf(reference / maxf(reference, zoom), .5, existing)
+	return lerpf(existing, footprint, window * phase * _lighting_scale(&"zoom_exposure_blur"))
+
 func _publish_stone_twilight_color() -> void:
 	if level != null and level.look != null:
 		level.look.set_stone_twilight_color(twilight_color_weight() * _lighting_scale(&"stone_twilight_color"))

@@ -319,6 +319,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var zoom_exposure_blur_strength := 0.
 ## Optional exposure blur correction by normalized hour for lantern-lit gameplay.
 @export var night_zoom_exposure_blur_by_hour: Curve
+## Optional blend toward a fixed world-space exposure footprint at wider zooms.
+@export var daylight_zoom_exposure_footprint_by_hour: Curve
+@export_range(12., 26., .25) var zoom_exposure_reference_size := 18.
 
 @export_group("Bloom")
 @export_range(0., 2.) var glow_intensity := .42

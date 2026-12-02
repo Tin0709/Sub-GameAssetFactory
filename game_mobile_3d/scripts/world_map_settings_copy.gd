@@ -24,7 +24,7 @@ const ITEMS := {
 	"cliff_vista_feather": ["Dịu mép địa hình khi zoom xa", "Soften the distant terrain border",
 		"Làm lớp sương tăng dần khi nhìn qua các sườn đá xa, để những mặt đá đầu tiên dễ đọc hơn ở góc rộng.",
 		"Ở gần bậc đá, lăn chuột ra xa rồi so 0% và 100%. Cần bật sương và Địa hình xa sau bậc đá."],
-	"zoom_exposure_blur": ["Giữ ánh sáng ổn định khi cuộn zoom", "Steadier local exposure during zoom", "Ổn định vùng làm mượt của local exposure khi zoom xa. Từ chạng vạng, hiệu chỉnh nhẹ quanh vùng đèn và giảm dần ở góc nhìn rất rộng.", "So 0% và 100% lúc 07:00, 16:30 hoặc 22:00 rồi cuộn zoom ở lối rừng."],
+	"zoom_exposure_blur": ["Giữ ánh sáng ổn định khi cuộn zoom", "Steadier local exposure during zoom", "Ổn định vùng đo sáng xung quanh bề mặt khi zoom xa. Buổi sáng ưu tiên giữ phạm vi đo theo mét. Từ chạng vạng, giảm nhẹ dao động quanh vùng đèn.", "So 0% và 100% lúc 07:00, 16:30 hoặc 22:00 rồi cuộn zoom ở lối rừng."],
 	"lantern_terrain_shadow": ["Địa hình chắn đèn hông", "Terrain shadows from the player lantern",
 		"Khối đất và đá chắn được ánh đèn, giúp bậc phía khuất giữ sắc lạnh khi nhân vật đi qua.",
 		"Đến bậc đá phía bắc lúc 22:00 rồi so 0% và 100%. Hiệu ứng hoạt động trong Overworld với preset hỗ trợ."],
