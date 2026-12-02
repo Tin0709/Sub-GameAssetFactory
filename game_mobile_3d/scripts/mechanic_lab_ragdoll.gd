@@ -1989,6 +1989,25 @@ func _recover_first_wall_shoulder(joint: PhysicalPart, state: PhysicsDirectBodyS
 	return true
 
 
+func _stabilize_baby_wall_leg_cones() -> void:
+	var torso: PhysicalBone3D = bodies.Chest
+	var core := PhysicsServer3D.body_get_direct_state(torso.get_rid())
+	if core == null:
+		return
+	# Apply the floor-supported cone bias to legs a fixed wall has pinned.
+	for joint in _source_anchor_projections:
+		if joint.name not in ["Leg.L", "Leg.R"]:
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(joint.rid)
+		if state == null or state.get_contact_count() == 0:
+			continue
+		var parent_frame := core.transform * joint.parent_frame
+		var child_frame := state.transform * joint.child_frame
+		var alignment := parent_frame.basis.x.dot(child_frame.basis.x)
+		if alignment > 0.0 and alignment < CONE_SUPPORT_OVERSHOOT_COS and _has_fixed_wall_contact(state):
+			_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
+
+
 func _recover_baby_wall_anchors() -> void:
 	if not is_instance_valid(_flat_floor) or _flat_floor.disabled:
 		return
@@ -2139,6 +2158,8 @@ func _project_source_anchors() -> void:
 	super._project_source_anchors()
 	if use_baby_floor_anchors:
 		_recover_baby_floor_anchors()
+		if sabre_floor and not use_tuned_wall_sweep and not only_lab_floor:
+			_stabilize_baby_wall_leg_cones()
 	# The head box can touch the wall before its center reaches the wall sweep.
 	if use_baby_floor_anchors and use_tuned_wall_sweep and _baby_neck_needs_wall_recovery():
 		use_baby_floor_anchors = false

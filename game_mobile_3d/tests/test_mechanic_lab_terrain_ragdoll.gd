@@ -1175,6 +1175,67 @@ func check_baby_sabre_wall_roll(attack_handoff := false) -> void:
 	lab.free()
 
 
+func check_baby_sabre_corner_leg() -> void:
+	var lab := reference_lab(true)
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player.set_physics_process(false)
+	lab.player.global_position = Vector3(8.0, 0.02, 8.0)
+	lab.get_node("HUD/ArenaLayout").item_selected.emit(2)
+	lab.get_node("HUD/RagdollLifetime/Slider").value = 1.2
+	await ticks(12)
+	var group := lab.get_node("Zombies")
+	group._spawn_serial = 1951
+	lab.get_node("HUD/SpawnBabyZombie").pressed.emit()
+	check(group.get_child_count() == 1, "The corner leg fixture spawns a Baby Zombie")
+	if group.get_child_count() != 1:
+		lab.free()
+		return
+	var baby := group.get_child(0) as Zombie
+	baby.set_physics_process(false)
+	baby.position = Vector3(-3.04346967, 0.02, -3.65672040)
+	baby.rotation.y = -2.62890291
+	baby.reset_physics_interpolation()
+	await ticks(2)
+	baby.animation.stop()
+	baby.ragdoll.skeleton.reset_bone_poses()
+	baby.animation.play(Zombie.ActionsStuff.ATTACK, 0.0)
+	baby.animation.advance(0.0)
+	baby.animation.seek(0.125853717, true)
+	baby.ragdoll.sample(1.0 / 60.0)
+	baby.ragdoll.sample(1.0 / 60.0)
+	baby.take_hit(100, Vector3(-0.710954547, 0.0, -0.703237891), Vector2.ZERO, 0.0,
+		800.0, Zombie.DeathStrike.SABRE_FINISHER)
+	baby.set_physics_process(true)
+	var gap_peak := 0.0
+	var floor_overlap := 0.0
+	var wall_ticks := 0
+	var landed := false
+	for i in 75:
+		await physics_frame
+		if not is_instance_valid(baby) or baby._corpse_parked:
+			break
+		var rag := baby.ragdoll
+		if not rag.running:
+			continue
+		var chest: PhysicalBone3D = rag.bodies.Chest
+		var leg: PhysicalBone3D = rag.bodies["Leg.R"]
+		var spec: Dictionary = rag.source_joints["Leg.R"]
+		var parent_anchor: Transform3D = chest.global_transform * spec.parent_frame
+		var child_anchor: Transform3D = leg.global_transform * spec.child_frame
+		gap_peak = maxf(gap_peak, parent_anchor.origin.distance_to(child_anchor.origin))
+		floor_overlap = maxf(floor_overlap, -rag.minimum_corner_y())
+		landed = landed or baby._corpse_landed
+		wall_ticks += int(rag._has_fixed_wall_contact(PhysicsServer3D.body_get_direct_state(leg.get_rid())))
+	check(wall_ticks > 0 and landed and floor_overlap < 0.014,
+		"The right leg still meets the wall and completes the fall on the floor")
+	check(gap_peak > 0.0 and gap_peak < 0.08, "The wall contact keeps the right leg near its hip (%.3f m)" % gap_peak)
+	print("LAB_BABY_SABRE_CORNER_LEG gap_m=", gap_peak, " wall_ticks=", wall_ticks,
+		" floor_overlap_m=", floor_overlap)
+	lab.free()
+
+
 func check_sabre_stone_cap_release() -> void:
 	var lab := reference_lab(true)
 	root.add_child(lab)
@@ -1317,6 +1378,10 @@ func check_ranged_attack_handoff() -> void:
 
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--baby-sabre-corner-leg"):
+		await check_baby_sabre_corner_leg()
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-wall-roll"):
 		await check_baby_sabre_wall_roll()
 		await check_baby_sabre_wall_roll(true)
@@ -1468,6 +1533,7 @@ func run() -> void:
 	await check_sabre_shoulder_slide(0.28, 0.21, 5, 1.25)
 	await check_baby_sabre_wall_roll()
 	await check_baby_sabre_wall_roll(true)
+	await check_baby_sabre_corner_leg()
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
