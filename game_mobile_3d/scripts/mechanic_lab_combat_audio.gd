@@ -1288,7 +1288,7 @@ func _replace_priority_slot(first: int, start: int, priority_group: StringName, 
 			farthest_replaceable = distance
 		elif replaceable_slot >= 0:
 			continue
-		# Among eligible peers, replace the quietest spatial layer first.
+		# Preserve nearer voices when several peers are eligible to yield.
 		replaceable_slot = slot
 	if lower_priority_slot >= 0:
 		return lower_priority_slot
