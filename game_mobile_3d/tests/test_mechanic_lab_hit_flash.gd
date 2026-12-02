@@ -257,6 +257,7 @@ func run() -> void:
 	await check_crowd_sparks()
 	await check_spark_wall_reach()
 	await check_split_spark_cover()
+	check_visible_blade_capsule_origin()
 	await check_blade_contact_spark_origin()
 	await check_gauntlet_contact_spark_origins()
 	await check_flash_during_render_hitch()
@@ -1401,6 +1402,23 @@ func has_spark_cover_at(sparks: ContactSparks, centre: Vector3) -> bool:
 				and absf(axes[index * 3 + 2].dot(point)) < 0.001):
 			return true
 	return false
+
+func check_visible_blade_capsule_origin() -> void:
+	var capsule := Vector2(0.4, 0.7)
+	var blade := PackedVector3Array([Vector3(-1, 0, 0.17), Vector3(1, 0, 0.17)])
+	var side := sqrt(capsule.x * capsule.x - 0.17 * 0.17)
+	var front := ContactSparks.contact_surface_point(Vector3.ZERO, capsule, blade, Vector3.FORWARD, Vector3.RIGHT)
+	check(front.distance_to(Vector3(side, 0, 0.17)) < 0.001,
+		"A blade that crosses the body uses the exposed intersection, even on the tip side")
+
+	var back := ContactSparks.contact_surface_point(Vector3.ZERO, capsule, blade, Vector3.FORWARD, Vector3.FORWARD)
+	check(back.is_equal_approx(Vector3(0, 0, 0.4)),
+		"When both intersections are behind the capsule, use the original surface sample")
+
+	var cap_blade := PackedVector3Array([Vector3(-1, 0.87, 0), Vector3(1, 0.87, 0)])
+	var cap := ContactSparks.contact_surface_point(Vector3.ZERO, capsule, cap_blade, Vector3.FORWARD, Vector3.LEFT)
+	check(cap.distance_to(Vector3(-side, 0.87, 0)) < 0.001,
+		"The visible intersection also lies on the rounded capsule cap")
 
 func check_blade_contact_spark_origin() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()

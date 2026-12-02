@@ -168,7 +168,8 @@ func queue_contact(point: Vector3, attack_direction: Vector3, distance: float, s
 		_pending.pop_back()
 	set_process(true)
 
-static func contact_surface_point(centre: Vector3, capsule: Vector2, weapon_points: PackedVector3Array, direction: Vector3) -> Vector3:
+static func contact_surface_point(centre: Vector3, capsule: Vector2, weapon_points: PackedVector3Array,
+		direction: Vector3, toward_viewer := Vector3.ZERO) -> Vector3:
 	var axis := Vector3.UP * capsule.y
 	var body_point: Vector3
 	var weapon_point: Vector3
@@ -183,7 +184,44 @@ static func contact_surface_point(centre: Vector3, capsule: Vector2, weapon_poin
 	var normal := (weapon_point - body_point).normalized()
 	if normal.is_zero_approx():
 		normal = -direction.normalized()
-	return body_point + normal * capsule.x
+	var surface := body_point + normal * capsule.x
+	var radius_squared := capsule.x * capsule.x
+	if weapon_points.size() == 2 and body_point.distance_squared_to(weapon_point) < radius_squared:
+		return _visible_capsule_crossing(weapon_points, weapon_point, centre - axis, centre + axis,
+			radius_squared, toward_viewer, surface)
+	return surface
+
+static func _visible_capsule_crossing(weapon_points: PackedVector3Array, inside: Vector3,
+		axis_start: Vector3, axis_end: Vector3, radius_squared: float, toward_viewer: Vector3,
+		fallback: Vector3) -> Vector3:
+	var visible_crossing := fallback
+	var best_facing := 0.0
+	for endpoint in weapon_points:
+		var endpoint_axis := Geometry3D.get_closest_point_to_segment(endpoint, axis_start, axis_end)
+		if endpoint.distance_squared_to(endpoint_axis) < radius_squared:
+			continue
+		var crossing := _bisect_capsule_crossing(endpoint, inside, axis_start, axis_end, radius_squared)
+		if toward_viewer.is_zero_approx():
+			return crossing
+		# A crossing on the rear of the capsule can hide the entire initial burst.
+		var surface_normal := (crossing - Geometry3D.get_closest_point_to_segment(crossing, axis_start, axis_end)).normalized()
+		var facing := surface_normal.dot(toward_viewer)
+		if facing > best_facing:
+			best_facing = facing
+			visible_crossing = crossing
+	return visible_crossing
+
+static func _bisect_capsule_crossing(outside: Vector3, inside: Vector3,
+		axis_start: Vector3, axis_end: Vector3, radius_squared: float) -> Vector3:
+	# The capsule is convex, so the two endpoints bracket one surface crossing.
+	for iteration in 12:
+		var midpoint := (outside + inside) * 0.5
+		var axis_point := Geometry3D.get_closest_point_to_segment(midpoint, axis_start, axis_end)
+		if midpoint.distance_squared_to(axis_point) < radius_squared:
+			inside = midpoint
+		else:
+			outside = midpoint
+	return (inside + outside) * 0.5
 
 func _spark_slot(splash: bool) -> int:
 	var preferred := _particles[_next]

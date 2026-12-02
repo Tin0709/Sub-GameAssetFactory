@@ -2119,7 +2119,8 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 		spark_index = _contact_sparks.contact_queue_index(priority_distance, splash)
 	var accepted := spark_index >= 0
 	if has_surface and not punch and (accepted or light_contact):
-		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction)
+		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction,
+			camera.global_basis.z)
 	if has_contact_sparks and (accepted or light_contact):
 		if accepted or has_surface:
 			_sample_spark_walls(effect_point)
