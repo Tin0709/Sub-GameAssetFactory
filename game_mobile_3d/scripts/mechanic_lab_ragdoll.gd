@@ -48,6 +48,7 @@ const INVERTED_CONE_BIAS := 0.04
 const CORNER_SHOULDER_OPEN_COS := 0.5
 const CORNER_SHOULDER_NORMAL_DOT := 0.35
 const WALL_APPROACH_SHOULDER_COS := 0.06
+const WALL_APPROACH_SHOULDER_BIAS := 0.12
 const SABRE_HANDOFF_SHOULDER_SWING_COS := cos(deg_to_rad(20.0))
 const BABY_ATTACK_HANDOFF_SWEEP_TICKS := 2
 const WALL_SLIDE_MIN_GAP := 4.0 * SOURCE_ANCHOR_TOLERANCE
@@ -327,11 +328,13 @@ func _stabilize_early_shoulder_cones(frame: int) -> void:
 		var other: PhysicalBone3D = bodies["Arm.L" if name == "Arm.R" else "Arm.R"]
 		var arm_free := not _shoulder_touches_wall(arm)
 		var wall_support := arm_free and _shoulder_touches_wall(other)
-		if arm_free and not wall_support and alignment > 0.0 and alignment <= WALL_APPROACH_SHOULDER_COS:
-			wall_support = _shoulder_reaches_wall(arm, state)
-		if not wall_support and not _shoulders_contact_distinct_walls(state, other):
-			continue
 		var bias := INVERTED_CONE_BIAS if alignment <= 0.0 else CONE_OVERSHOOT_BIAS
+		if not wall_support:
+			if arm_free and alignment > 0.0 and alignment <= WALL_APPROACH_SHOULDER_COS \
+					and _shoulder_reaches_wall(arm, state):
+				bias = WALL_APPROACH_SHOULDER_BIAS
+			elif not _shoulders_contact_distinct_walls(state, other):
+				continue
 		_set_source_joint_bias(source_joint_rids[name], bias)
 
 
