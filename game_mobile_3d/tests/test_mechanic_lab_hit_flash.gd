@@ -1398,6 +1398,7 @@ func check_gauntlet_contact_spark_origins() -> void:
 		var directions: Array[Vector3] = []
 		var light_positions: Array[Vector3] = []
 		var short_bursts: Array[bool] = []
+		var largest_birth_gaps: Array[float] = []
 		var contact_times: Array[float] = []
 		var record_time := func(index: int, _clip, _serial, at: float):
 			if index == contact_times.size():
@@ -1442,11 +1443,14 @@ func check_gauntlet_contact_spark_origins() -> void:
 			var origin := Vector3.ZERO
 			var axis := Vector3.ZERO
 			var compact := true
+			var largest_gap := 0.0
 			var count := 0
 			for spark in sparks._particles:
 				if spark.age < spark.lifetime and is_zero_approx(spark.age):
 					var direction: Vector3 = spark.velocity.normalized()
-					origin += spark.origin - direction * 0.21
+					origin += spark.contact_point
+					largest_gap = maxf(largest_gap,
+						(spark.origin - spark.contact_point).dot(direction) - spark.length * 0.5)
 					axis += direction
 					compact = compact and spark.length < 0.15 and spark.lifetime < 0.165
 					count += 1
@@ -1456,6 +1460,7 @@ func check_gauntlet_contact_spark_origins() -> void:
 				directions.append(facing.inverse() * axis.normalized())
 				light_positions.append(lab.get_node("CombatImpactLight").global_position)
 				short_bursts.append(compact)
+				largest_birth_gaps.append(largest_gap)
 		process_frame.connect(measure_birth)
 		attack(true)
 		for i in 160:
@@ -1467,6 +1472,9 @@ func check_gauntlet_contact_spark_origins() -> void:
 		for i in mini(expected.size(), shown.size()):
 			var error := shown[i].distance_to(expected[i])
 			check(error < 0.001, "Gauntlets hit %s emits from the capsule surface nearest the punching hand" % (i + 1))
+			check(largest_birth_gaps[i] <= 0.065,
+				"Gauntlets hit %d keeps the back edge of each newborn streak within 6.5 cm of contact (%.3f m)"
+				% [i + 1, largest_birth_gaps[i]])
 			check(short_bursts[i], "Gauntlets hit %d uses short, compact contact streaks" % (i + 1))
 			check(light_positions[i].distance_to(expected[i]) < 0.001,
 				"Gauntlets hit %d lights the same surface point as its streaks" % (i + 1))
