@@ -18,6 +18,10 @@ func slow_updates(lab: Node3D, count: int, early_crowd := false) -> int:
 		prepared += int(lab._prepare_combat_resource(early_crowd))
 	return prepared
 
+func fast_update(lab: Node3D, early_crowd := false) -> bool:
+	lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
+	return lab._prepare_combat_resource(early_crowd)
+
 func run() -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
@@ -81,9 +85,38 @@ func run() -> void:
 	lab._pending_melee_pipeline_samples.clear()
 	check(slow_updates(lab, 8) == 0 and lab._pending_crossbow_clips.size() == queued_clips,
 		"Slow slots do not import Crossbow clips")
-	lab.set("_last_combat_preparation_frame_us", Time.get_ticks_usec())
-	check(lab._prepare_combat_resource() and lab._pending_crossbow_clips.size() == queued_clips - 1,
+	check(fast_update(lab) and lab._pending_crossbow_clips.size() == queued_clips - 1,
 		"A normal frame can still prepare a Crossbow clip")
+
+	lab._pending_crossbow_clips.clear()
+	lab._pending_crossbow_mesh_loads.clear()
+	lab._pending_crossbow_action.clear()
+	var gauntlet_clips: int = lab._pending_gauntlet_clips.size()
+	check(gauntlet_clips == 7, "Both Gauntlets share seven queued source clips")
+	check(slow_updates(lab, 8) == 0 and not fast_update(lab, true),
+		"Slow and crowd-spawn frames leave Gauntlets clips waiting")
+	player.set("requested_direction", Vector2.RIGHT)
+	check(not fast_update(lab), "Movement gets priority over Gauntlets clips on fast frames")
+	player.set("requested_direction", Vector2.ZERO)
+	player.set("combat_requested", true)
+	check(not fast_update(lab), "Combat input gets priority over Gauntlets clips on fast frames")
+	player.set("combat_requested", false)
+	check(group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true),
+		"The fixture can create a live zombie before Gauntlets preparation")
+	check(not fast_update(lab) and lab._pending_gauntlet_clips.size() == gauntlet_clips,
+		"A live wave leaves Gauntlets clips waiting")
+	for zombie in group.get_children():
+		zombie.free()
+	check(fast_update(lab) and lab._pending_gauntlet_clips.size() == gauntlet_clips - 1
+			and player.get("_prepared_gauntlet_clips").size() == 1,
+		"One quiet Gauntlets slot stages one validated clip")
+	var ranged_cache_count: int = player.get("_prepared_crossbow_clips").size()
+	lab._select_weapon(lab.Weapon.GAUNTLETS)
+	check(lab._equipped_weapon == lab.Weapon.GAUNTLETS and lab._pending_gauntlet_clips.is_empty()
+			and player.get("_prepared_gauntlet_clips").is_empty(),
+		"Selecting Gauntlets with a partial cache imports the rest and releases the staging scenes")
+	check(player.get("_prepared_crossbow_clips").size() == ranged_cache_count,
+		"Selecting Gauntlets leaves Crossbow clips available")
 
 	Engine.max_fps = previous_cap
 	lab.free()

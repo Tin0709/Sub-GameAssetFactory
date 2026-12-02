@@ -359,6 +359,7 @@ var _next_projectile_shader := 0
 var _last_combat_preparation_frame_us := 0
 var _slow_renderer_idle_us := 0
 var _pending_crossbow_clips: Array[Dictionary]
+var _pending_gauntlet_clips: Array[Dictionary] = []
 var _crossbow_mesh_source := ""
 var _pending_crossbow_action: Dictionary
 var _pending_crossbow_mesh_loads: Dictionary[StringName, Callable]
@@ -518,6 +519,7 @@ func _ready() -> void:
 			_pending_crossbow_clips = CrossPollinator.locomotion_entries(_crossbow_mesh_source)
 			_pending_crossbow_mesh_loads = _crossbow_mesh_loaders(_crossbow_mesh_source)
 			_pending_crossbow_action = CrossPollinator.shot_clip_entry(_crossbow_mesh_source)
+			_pending_gauntlet_clips.assign(Gauntlets.combat_profile(_crossbow_mesh_source).additional_clips)
 		_setup_movement_audio()
 		_gauntlet_impact_marks = ImpactMarks.new()
 		_gauntlet_impact_marks.setup($Ground/Mesh)
@@ -1143,12 +1145,15 @@ func _on_crossbow_impact(hit: Dictionary, direction: Vector3, serial: int) -> vo
 func _load_gauntlets(root: String, basic := false) -> bool:
 	if (basic and not _basic_gauntlet_mounts.is_empty()) or (not basic and _left_gauntlet != null):
 		return true
+	_pending_gauntlet_clips.clear()
 	var mesh := Gauntlets.load_mesh(player, root, basic)
 	if mesh == null:
+		player.clear_prepared_gauntlet_clips()
 		return false
 	var profile := Gauntlets.combat_profile(root, basic)
 	if not player.animation_player.has_animation_library(Gauntlets.LIBRARY):
 		player._load_private_combat_clips(profile, Gauntlets.LIBRARY)
+	player.clear_prepared_gauntlet_clips()
 	if not player.animation_player.has_animation_library(Gauntlets.LIBRARY):
 		return false
 	if basic:
@@ -1854,7 +1859,7 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 	var has_feedback_sample := not _pending_crowd_feedback_samples.is_empty()
 	if not has_shader and not has_feedback_sample and (early_crowd or (_pending_crossbow_clips.is_empty()
 		and _pending_melee_pipeline_samples.is_empty() and _pending_crossbow_mesh_loads.is_empty()
-		and _pending_crossbow_action.is_empty())):
+		and _pending_crossbow_action.is_empty() and _pending_gauntlet_clips.is_empty())):
 		return false
 	var now := Time.get_ticks_usec()
 	var previous := _last_combat_preparation_frame_us
@@ -1874,11 +1879,7 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 				or player.is_dead or $Zombies.get_child_count() > 0:
 			_slow_renderer_idle_us = 0
 			return false
-		var movement: Vector2 = player.requested_direction if player.scripted_input else \
-			Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
-		var jumping: bool = player.requested_jump if player.scripted_input else Input.is_action_pressed("jump")
-		var velocity_xz := Vector2(player.velocity.x, player.velocity.z)
-		if not movement.is_zero_approx() or jumping or not velocity_xz.is_zero_approx():
+		if not _player_still_for_preparation():
 			_slow_renderer_idle_us = 0
 			return false
 		# A single stall or focus change cannot earn a preparation slot.
@@ -1901,10 +1902,21 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 		var import_mesh := _pending_crossbow_mesh_loads[mesh_name]
 		_pending_crossbow_mesh_loads.erase(mesh_name)
 		_prepared_crossbow_meshes[mesh_name] = import_mesh.call() as Mesh
-	else:
+	elif not _pending_crossbow_action.is_empty():
 		player.prepare_crossbow_clip(_pending_crossbow_action)
 		_pending_crossbow_action.clear()
+	elif not slow_frame and not player.is_dead and $Zombies.get_child_count() == 0 and _player_still_for_preparation():
+		player.prepare_gauntlet_clip(_pending_gauntlet_clips.pop_front())
+	else:
+		return false
 	return true
+
+func _player_still_for_preparation() -> bool:
+	var movement: Vector2 = player.requested_direction if player.scripted_input else \
+		Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	var jumping: bool = player.requested_jump if player.scripted_input else Input.is_action_pressed("jump")
+	var velocity_xz := Vector2(player.velocity.x, player.velocity.z)
+	return movement.is_zero_approx() and not jumping and velocity_xz.is_zero_approx()
 
 func _setup_movement_audio() -> void:
 	var configured_manifest := OS.get_environment("MD2_OVERWORLD_BUNDLE")
