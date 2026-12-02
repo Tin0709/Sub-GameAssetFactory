@@ -505,14 +505,23 @@ func set_impact_spark_quality(opacity: float, duration: float, scale: float) -> 
 		for impact in _pending_impacts:
 			impact.erase("cover")
 			impact.erase("cover_query")
+			impact.erase("living_capsule")
 	impact_sparks.spawn_count_scale = scale
 
 func _spawn_impact_sparks(hit: Dictionary, direction: Vector3, age: float, charged: bool) -> void:
 	if impact_sparks != null and impact_sparks.spawn_count_scale > 0.0:
 		var cover_query := _spark_cover_query(hit)
 		var cover: Dictionary = spark_cover.call(cover_query) if not cover_query.is_empty() else {}
-		impact_sparks.burst(hit.position, direction, hit.normal, age, _is_terrain_hit(hit), charged, cover,
-			false, -1.0, cover_query)
+		var terrain := _is_terrain_hit(hit)
+		var capsule := null if terrain else _living_scatter_capsule(hit)
+		impact_sparks.burst(hit.position, direction, hit.normal, age, terrain, charged, cover,
+			false, -1.0, cover_query, capsule)
+
+func _living_scatter_capsule(hit: Dictionary) -> ImpactSparks.ContactCapsule:
+	var collider = hit.get("collider")
+	if not is_instance_valid(collider) or not collider.has_method("contact_capsule_dimensions"):
+		return null
+	return ImpactSparks.ContactCapsule.new(collider.combat_center(), collider.contact_capsule_dimensions())
 
 func _spark_cover_query(hit: Dictionary) -> Dictionary:
 	if not spark_cover.is_valid():
@@ -545,6 +554,9 @@ func _queue_impact(hit: Dictionary, direction: Vector3, charged: bool, terrain: 
 			impact.cover = spark_cover.call(cover_query) if not cover_query.is_empty() else {}
 			if not cover_query.is_empty():
 				impact.cover_query = cover_query
+			if not terrain:
+				# Capture the live collider before damage can switch the target to ragdoll.
+				impact.living_capsule = _living_scatter_capsule(hit)
 		hit.presentation_pending = true
 	_pending_impacts.append(impact)
 	return impact
@@ -585,7 +597,7 @@ func _present_impacts(display_time: float, shown_tick: float) -> void:
 		if not hit.is_empty():
 			if impact_sparks != null and impact.has("cover"):
 				impact_sparks.burst(hit.position, impact.direction, hit.normal, age, impact.terrain, impact.charged,
-					impact.cover, true, shown_tick, impact.get("cover_query", {}))
+					impact.cover, true, shown_tick, impact.get("cover_query", {}), impact.get("living_capsule"))
 			if not impact.terrain:
 				target_impact_presented.emit(hit, impact.direction, impact.serial)
 			impact_presented.emit(hit)

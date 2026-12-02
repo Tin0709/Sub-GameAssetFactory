@@ -19,6 +19,17 @@ const CHARGED_ACCENT_RGB := Vector3(0.058977, 0.587809, 1.0)
 const SURFACE_GAP := 0.003
 const OPEN_SPRITE := Color(0.5, 0.5, 1.0)
 
+class ContactCapsule:
+	var bottom: Vector3
+	var top: Vector3
+	var radius: float
+
+	func _init(centre: Vector3, dimensions: Vector2) -> void:
+		var span := Vector3.UP * dimensions.y
+		bottom = centre - span
+		top = centre + span
+		radius = dimensions.x
+
 class Spark:
 	var point: Vector3
 	var velocity: Vector3
@@ -127,7 +138,7 @@ func set_opacity(opacity: float) -> void:
 
 func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: float,
 		on_terrain := false, charged := false, obstacles: Dictionary = {}, presenting := false,
-		shown_tick := -1.0, cover_query: Dictionary = {}) -> void:
+		shown_tick := -1.0, cover_query: Dictionary = {}, living_capsule: ContactCapsule = null) -> void:
 	if spawn_count_scale <= 0.0:
 		return
 	# The engine-side impact rotation is approximated from the surface normal.
@@ -166,7 +177,18 @@ func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: floa
 			# Fold the sphere and inward velocity into the exposed hemisphere.
 			offset -= 2.0 * minf(0.0, offset.dot(axis)) * axis
 			velocity -= 2.0 * minf(0.0, velocity.dot(axis)) * axis
-		_spawn(outside + offset, velocity, Vector3.DOWN * 1.5, Vector2(_random.randf_range(0.09, 0.13), 0.07),
+		var spawn_point := outside + offset
+		if living_capsule != null:
+			var nearest := Geometry3D.get_closest_point_to_segment(spawn_point, living_capsule.bottom, living_capsule.top)
+			var radial := spawn_point - nearest
+			var distance := radial.length()
+			if distance < living_capsule.radius:
+				var outward := radial / distance if distance > 0.0001 else axis
+				spawn_point = nearest + outward * (living_capsule.radius + SURFACE_GAP)
+				# Keep the first partial step from immediately burying the corrected spark again.
+				if velocity.dot(outward) < 0.0:
+					velocity = velocity.bounce(outward)
+		_spawn(spawn_point, velocity, Vector3.DOWN * 1.5, Vector2(_random.randf_range(0.09, 0.13), 0.07),
 			_random.randf_range(0.2, 0.3), 4.0, _sphere_colors, first_step, birth_frame, surface, cover, shown_tick)
 
 func _cone_direction(axis: Vector3, spread: float) -> Vector3:
