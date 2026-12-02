@@ -30,6 +30,12 @@ func run() -> void:
 		quit(1)
 		return
 	var args := OS.get_cmdline_user_args()
+	if "--running-wake-wall" in args:
+		await check_running_wake_wall(lab, wind)
+		print("RUNNING_WAKE_WALL failures=", failures)
+		lab.free()
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--tool-ground-heading" in args:
 		await check_ground_cue_heading(lab)
 		print("GROUND_CUE_TURN failures=", failures)
@@ -61,6 +67,7 @@ func run() -> void:
 		quit(0 if failures.is_empty() else 1)
 		return
 	await check_stone_wall_steps(lab, dust, wind)
+	await check_running_wake_wall(lab, wind)
 	var contacts: Array[bool] = []
 	lab.player.surface_contact.connect(func(_position: Vector3, landed: bool): contacts.append(landed))
 	for i in 25:
@@ -163,6 +170,58 @@ func run() -> void:
 		" contacts=", contacts.size(), " failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
+
+
+func check_running_wake_wall(lab, wind) -> void:
+	var player: CharacterBody3D = lab.player
+	var wall := StaticBody3D.new()
+	wall.position = Vector3(0.0, 1.5, 3.0)
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.14, 3.0, 18.0)
+	var collider := CollisionShape3D.new()
+	collider.shape = box
+	wall.add_child(collider)
+	lab.add_child(wall)
+	lab.reset_player()
+	for i in 10:
+		await physics_frame
+	player.global_position = Vector3(-0.38, 0.025, -3.0)
+	player.reset_physics_interpolation()
+	player.scripted_input = true
+	for i in 5:
+		await physics_frame
+	player.requested_direction = Vector2.DOWN
+	player.requested_run = true
+	var wake = null
+	for i in 85:
+		await physics_frame
+		var footprint: Rect2 = wind._visible_footprint
+		for candidate in wind._wakes:
+			if candidate.mesh.visible and candidate.origin.x + footprint.size.y * 0.5 > 0.075:
+				wake = candidate
+				break
+		if wake != null:
+			break
+	check(wake != null and player.current_speed > 6.5, "A supported full-speed run spawns a wake across the thin wall")
+	if wake != null:
+		var material := wake.mesh.material_override as ShaderMaterial
+		check(material != null and int(material.get_shader_parameter(&"cover_count")) == 1,
+			"The wake clips against the thin wall while preserving the contact pose")
+		if material != null:
+			var anchor: Vector3 = material.get_shader_parameter(&"effect_origin")
+			check(anchor.x < -0.07, "The cover segment starts at the supported foot, outside the wall")
+		wall.queue_free()
+		for i in 2:
+			await physics_frame
+		if wind.has_method("refresh_cover"):
+			wind.refresh_cover()
+		check(wake.mesh.visible and wake.mesh.material_override == wake.material,
+			"A wake still playing uses its open-ground material when the wall is removed")
+	else:
+		wall.free()
+	player.scripted_input = false
+	lab.reset_player()
+	await physics_frame
 
 
 func check_stone_wall_steps(lab, dust: Node3D, wind: Node3D) -> void:
