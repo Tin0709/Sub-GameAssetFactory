@@ -58,7 +58,7 @@ func _places() -> void:
 		Vector2(-29.9,-16.3),Vector2(-23.65,-22.05),Vector2(-6.15,-20.45),Vector2(-35.0,-25.35),
 		Vector2(23.4,-24.85),Vector2(36.8,-24.85),
 	]
-	for x in [-78.,-61.,-46.,-26.,-9.,11.,24.,43.,62.,81.]:
+	for x in [-78.,-61.,-46.,-26.,-9.,11.,24.,46.65,62.,81.]:
 		lights.append(Vector2(x,-8.55))
 	for point: Vector2 in lights:
 		_place_lamp("Town",point,point.y < -15.0)
@@ -509,8 +509,11 @@ func _road_paint() -> void:
 	for x: float in [-14.85,-12.50,-10.15]:
 		_paint(batch,x,-13.08,.067,1.76,Color("9e9076"))
 		_paint(batch,x,-11.07,.067,2.16,Color("a79a7e"))
-	var east_junction := Layout.from_reference(Vector2(42.7,-10.40))
+	var east_junction := Layout.from_reference(Vector2(Geography.EAST_SERVICE_X,-10.40))
 	_paint(batch,east_junction.x-1.44,east_junction.y,2.32,.15,Color("c3b9a4"))
+	var crossing_z := Terrain.ROAD_Z - Geography.ROAD_HALF_WIDTH - Geography.SIDEWALK_WIDTH * .5
+	for i in range(-3,4):
+		_paint(batch,east_junction.x+i*.71,crossing_z,.27,1.46,Color("c3b9a4"))
 	var north_crossing := Layout.from_reference(Vector2(-33.5,-28.0))
 	for i in range(-3,4):
 		_paint(batch,north_crossing.x,north_crossing.y+i*0.56,1.72,0.18,Color("d4cdbb"))

@@ -57,12 +57,13 @@ const NEIGHBORHOOD_ROAD: Array[Vector2] = [
 	Vector2(-56, -8), Vector2(-56, -25), Vector2(-40, -25), Vector2(-40, -28),
 	Vector2(-3, -28), Vector2(-3, -25), Vector2(12, -25), Vector2(12, -15),
 ]
+const EAST_SERVICE_X := 42.7
 const EAST_SERVICE_ROAD: Array[Vector2] = [
 	Vector2(10.6,-25.0), Vector2(19.1,-25.0), Vector2(19.1,-22.0),
-	Vector2(42.7,-22.0), Vector2(42.7,-8.4),
+	Vector2(EAST_SERVICE_X,-22.0), Vector2(EAST_SERVICE_X,-8.4),
 ]
-const EAST_SERVICE_ROAD_HALF_WIDTH := 2.32
-const EAST_SERVICE_WALK_EDGE := 3.28
+const EAST_SERVICE_ROAD_HALF_WIDTH := 2.40
+const EAST_SERVICE_WALK_EDGE := 3.35
 const CHURCH_APPROACH: Array[Vector2] = [
 	Vector2(-59.3,-7.7), Vector2(-59.3,-12.25), Vector2(-60.6,-15.9),
 	Vector2(-64.25,-18.6), Vector2(-67.8,-21.0), Vector2(-69.52,-23.65),
@@ -484,11 +485,13 @@ static func furrow_profile(x: float, z: int) -> Vector2:
 	return Vector2(offset, elevation)
 
 
-static func street_surface(z: float) -> int:
+static func street_surface(z: float, x: float = INF) -> int:
 	var distance := absf(z - ROAD_Z)
 	if distance < ROAD_HALF_WIDTH:
 		return Surface.ROAD
 	if distance < ROAD_HALF_WIDTH + SIDEWALK_WIDTH:
+		if z < ROAD_Z and absf(x / SITE_SCALE.x - EAST_SERVICE_X) <= EAST_SERVICE_ROAD_HALF_WIDTH:
+			return Surface.ROAD
 		return Surface.SIDEWALK
 	return -1
 

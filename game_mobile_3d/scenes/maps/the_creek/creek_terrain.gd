@@ -341,17 +341,18 @@ func _ensure_grid() -> void:
 	_furrows.resize(size)
 	for z: int in _DEPTH:
 		var center_z := float(z + Z_MIN)
-		var street_surface := Geography.street_surface(center_z)
 		for x: int in _WIDTH:
 			var cell := _cell(x, z)
-			var sample := Geography.sample(Vector2(x + X_MIN + 0.5, center_z))
+			var center_x := x + X_MIN + 0.5
+			var sample := Geography.sample(Vector2(center_x, center_z))
 			var wet := int(sample.w) != Geography.Water.DRY
 			_water_elevations[cell] = sample.z
 			_water_kinds[cell] = int(sample.w)
 			_bed_heights[cell] = sample.x
 			_bed_surfaces[cell] = int(sample.y)
 			if not wet and int(sample.y) in [Geography.Surface.FARMLAND,Geography.Surface.HARVEST]:
-				_furrows[cell] = Geography.furrow_profile(x + X_MIN + 0.5, int(center_z))
+				_furrows[cell] = Geography.furrow_profile(center_x, int(center_z))
+			var street_surface := Geography.street_surface(center_z,center_x)
 			if street_surface >= 0:
 				if wet:
 					_deck_surfaces[cell] = street_surface
