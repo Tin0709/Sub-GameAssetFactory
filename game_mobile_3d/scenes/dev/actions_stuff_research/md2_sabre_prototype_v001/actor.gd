@@ -526,8 +526,8 @@ func _physics_process(delta:float)->void:
 	var ground_anchor:bool=using_original_source and not combo.native_enabled and combo.active() and was_grounded and not jump_pressed
 	if ground_anchor:desired=Vector2.ZERO
 	elif not using_original_source and combo.active() and was_grounded:desired*=.22 # Authored fallback unchanged.
-	var response_acceleration:=air_acceleration if using_original_source and not ground_motion else acceleration
-	var response_deceleration:=air_deceleration if using_original_source and not ground_motion else deceleration
+	var response_acceleration:=air_acceleration if using_original_source and not was_grounded else acceleration
+	var response_deceleration:=air_deceleration if using_original_source and not was_grounded else deceleration
 	var planar:=Vector2.ZERO if ground_anchor else Vector2(velocity.x,velocity.z).move_toward(desired,(response_deceleration if stick.is_zero_approx() else response_acceleration)*delta)
 	# One collision solve per physics tick; integrate only permitted subintervals.
 	# Animation below uses full open-interval speed, not this frame-average speed.
