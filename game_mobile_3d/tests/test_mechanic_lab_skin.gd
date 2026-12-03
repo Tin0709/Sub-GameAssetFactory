@@ -21,8 +21,9 @@ func run() -> void:
 	if picker == null:
 		quit(1)
 		return
-	check(picker.item_count == 2 and picker.get_item_text(0).contains("MD2")
-		and picker.get_item_text(1).contains("Kai"), "Both skins are available in the selector")
+	check(picker.item_count == 3 and picker.get_item_text(0).contains("MD2")
+		and picker.get_item_text(1).contains("Kai") and picker.get_item_text(2).contains("Hank"),
+		"MD2, Kai and Hank are available in the selector")
 	check(picker.selected == 0, "Lab still opens on the existing MD2 appearance")
 	var actor: CharacterBody3D = lab.player
 	var rig: Skeleton3D = actor.skeleton
