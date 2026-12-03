@@ -2,6 +2,7 @@ extends SceneTree
 
 const MAP := "res://scenes/maps/the_creek/TheCreek.tscn"
 const Layout = preload("res://scenes/maps/the_creek/creek_layout.gd")
+const Terrain = preload("res://scenes/maps/the_creek/creek_terrain.gd")
 
 var failures: Array[String] = []
 
@@ -173,10 +174,10 @@ func _check_hinterland(world: Node3D) -> void:
 	check(perimeter.find_children("*","CollisionShape3D",true,false).is_empty(),
 		"Scenic land and background trees should add no collision")
 	var join_tests := {
-		"NorthHinterland": [9, Vector3.BACK, -66.0],
-		"SouthHinterland": [9, Vector3.FORWARD, -66.0],
-		"WestHinterland": [8, Vector3.RIGHT, -108.0],
-		"EastHinterland": [8, Vector3.LEFT, -108.0],
+		"NorthHinterland": [14, Vector3.BACK, float(Terrain.Z_MIN)],
+		"SouthHinterland": [14, Vector3.FORWARD, -float(Terrain.Z_MAX)],
+		"WestHinterland": [11, Vector3.RIGHT, float(Terrain.X_MIN)],
+		"EastHinterland": [11, Vector3.LEFT, -float(Terrain.X_MAX)],
 	}
 	for label: String in join_tests:
 		var node := perimeter.get_node(label)

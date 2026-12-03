@@ -237,7 +237,7 @@ func _run() -> void:
 				for index: int in positions.size():
 					var point := mesh_instance.position + positions[index]
 					_check(uvs[index].is_equal_approx(Vector2(point.x, point.z) * 0.5), "Street UVs stay continuous at chunk borders")
-	_check(triangles < 46000, "Greedy surface merging keeps the larger landscape inexpensive")
+	_check(triangles < 50000, "The expansion stays below 50,000 terrain triangles")
 	await physics_frame
 	await physics_frame
 	var space := terrain.get_world_3d().direct_space_state

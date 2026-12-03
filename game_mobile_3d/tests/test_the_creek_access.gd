@@ -2,6 +2,7 @@ extends SceneTree
 
 const Map := preload("res://scenes/maps/the_creek/TheCreek.tscn")
 const Layout := preload("res://scenes/maps/the_creek/creek_layout.gd")
+const Terrain := preload("res://scenes/maps/the_creek/creek_terrain.gd")
 const DOORS := [
 	["Gas Station","gas_station",Vector2(-69.445,-12.884)],
 	["Shops grocery","shops",Vector2(-49.115,-10.58)],
@@ -71,14 +72,14 @@ func _verify() -> void:
 		Vector2(-63.9,-38.45),Vector2(-55.0,-38.45)],"Church forecourt to the far end of the churchyard")
 	if player.global_position.y < 4.92 or not player.is_on_floor():
 		failures.append("Churchyard walk descended below the cemetery terrace.")
-	world.move_player(Vector2(-99.,Layout.STREET_Z))
+	world.move_player(Vector2(Terrain.X_MIN+9.0,Layout.STREET_Z))
 	await _ticks(18)
 	player.requested_direction = Vector2.RIGHT
 	player.requested_run = true
 	var road_crossed := false
-	for i in 2250:
+	for i in 3550:
 		await physics_frame
-		if player.global_position.x > 94.:
+		if player.global_position.x > Terrain.X_MAX-14.0:
 			road_crossed = true
 			break
 	player.requested_direction = Vector2.ZERO
@@ -180,10 +181,10 @@ func _walk_route(player: CharacterBody3D,points: Array[Vector2],label: String) -
 
 func _walk_perimeter(world: Node3D, player: CharacterBody3D) -> void:
 	for edge: Array in [
-		[Vector2(-105.8,-4.0),Vector2.LEFT,108.0],
-		[Vector2(105.8,-4.0),Vector2.RIGHT,108.0],
-		[Vector2(51.5,63.8),Vector2.DOWN,66.0],
-		[Vector2(25.5,-63.8),Vector2.UP,66.0],
+		[Vector2(Terrain.X_MIN+2.2,-4.0),Vector2.LEFT,-float(Terrain.X_MIN)],
+		[Vector2(Terrain.X_MAX-2.2,-4.0),Vector2.RIGHT,float(Terrain.X_MAX)],
+		[Vector2(51.5,Terrain.Z_MAX-2.2),Vector2.DOWN,float(Terrain.Z_MAX)],
+		[Vector2(25.5,Terrain.Z_MIN+2.2),Vector2.UP,-float(Terrain.Z_MIN)],
 	]:
 		world.move_player(edge[0])
 		await _ticks(30)
