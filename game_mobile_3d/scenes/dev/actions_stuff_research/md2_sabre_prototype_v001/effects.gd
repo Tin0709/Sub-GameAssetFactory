@@ -519,8 +519,8 @@ func _add_ribbon_strip(a: Dictionary, b: Dictionary, inner_u: float, ages: Vecto
 	var tip_a: Vector3 = displayed_ribbon_tip(a) if extend_glow else a.tip
 	var tip_b: Vector3 = displayed_ribbon_tip(b) if extend_glow else b.tip
 	if cap_widths != Vector2.ONE:
-		var center_a := start_a.lerp(tip_a, 0.63)
-		var center_b := start_b.lerp(tip_b, 0.63)
+		var center_a := Vector3(a.base).lerp(displayed_ribbon_tip(a), 0.63)
+		var center_b := Vector3(b.base).lerp(displayed_ribbon_tip(b), 0.63)
 		start_a = center_a.lerp(start_a, cap_widths.x)
 		tip_a = center_a.lerp(tip_a, cap_widths.x)
 		start_b = center_b.lerp(start_b, cap_widths.y)
