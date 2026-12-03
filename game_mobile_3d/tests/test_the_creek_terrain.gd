@@ -28,26 +28,33 @@ func _run() -> void:
 	var terrain := Terrain.new()
 	root.add_child(terrain)
 
-	_check(Terrain.X_MIN == -108 and Terrain.X_MAX == 108, "Expanded terrain spans 216 m east to west")
-	_check(Terrain.Z_MIN == -66 and Terrain.Z_MAX == 66, "Expanded terrain spans 132 m north to south")
-	_check(terrain.height_at(-107.5, -65.9) > 0.0 or terrain.surface_at(-107.5, -65.9) == &"grass", "Northwest extends to the new playable edge")
-	_check(is_finite(terrain.height_at(107.5, 65.9)), "Southeast extends to the new playable edge")
-	_check(is_nan(terrain.height_at(-108.1, 0.0)) and is_nan(terrain.height_at(0.0, 66.0)), "Queries outside the expanded map are empty")
+	_check((Terrain.X_MAX-Terrain.X_MIN)*(Terrain.Z_MAX-Terrain.Z_MIN) > 2*216*132,
+		"Playable land must more than double in area")
+	_check(terrain.surface_at(-159.5,-95.9) == &"grass" and is_finite(terrain.height_at(159.5,95.9)),
+		"Both corners have playable terrain")
+	_check(is_nan(terrain.height_at(Terrain.X_MIN-.1, 0.0)) and is_nan(terrain.height_at(0.0,Terrain.Z_MAX)),
+		"Queries outside the playable map are empty")
+	for reference: Vector2 in [Vector2(-120,13),Vector2(41,-66),Vector2(117,25),Vector2(-48,68)]:
+		var spot := _site(reference.x,reference.y)
+		_check(terrain.surface_at(spot.x,spot.y) == &"dirt" and is_zero_approx(terrain.height_at(spot.x,spot.y)),
+			"Extension trails must stay walkable at %s" % reference)
+	_check(terrain.water_kind_at(-159.5,_site(0,-29).y) == &"creek" and terrain.water_kind_at(_site(-1,0).x,95.4) == &"creek",
+		"The creek reaches both new map borders")
 	var check_point := _site(-23.0, 31.0)
 	_check(Terrain.FOOTBRIDGE_CENTER.is_equal_approx(check_point), "Reported bridge center matches the authored review coordinates")
 	_check(terrain.site_to_world(Vector2(-23, 31)).is_equal_approx(check_point), "Site-to-world transform agrees with layout")
 	_check(terrain.world_to_site(check_point).is_equal_approx(Vector2(-23, 31)), "World-to-site transform inverts layout exactly")
 	var off_grid: Array[Vector3] = []
-	for z in range(-66,67):
-		for x in range(-108,108):
+	for z in range(Terrain.Z_MIN,Terrain.Z_MAX+1):
+		for x in range(Terrain.X_MIN,Terrain.X_MAX):
 			# Sample at the cell edge, beyond any shallow cultivation furrows.
-			var sample_z := minf(z+0.49,65.9)
+			var sample_z := minf(z+0.49,Terrain.Z_MAX-.1)
 			var height := terrain.height_at(x+0.5,sample_z)
 			if not is_equal_approx(height,roundf(height)) and off_grid.size() < 10:
 				off_grid.append(Vector3(x+0.5,height,sample_z))
 	_check(off_grid.is_empty(), "Terrain elevations must obey the one-metre block grid: %s" % [off_grid])
 
-	for x: int in range(-108, 108):
+	for x: int in range(Terrain.X_MIN,Terrain.X_MAX):
 		for z: float in [-7.49, -4.0, -0.51]:
 			_check(is_zero_approx(terrain.height_at(x + 0.5, z)), "Main Street must remain flat through the full map")
 			_check(terrain.surface_at(x + 0.5, z) == &"road", "Main Street must be 7 m wide and straight")
@@ -149,9 +156,9 @@ func _run() -> void:
 		_check(terrain.surface_at(spot.x,spot.y) == &"farm_track" and is_zero_approx(terrain.height_at(spot.x,spot.y)),
 			"The field lane and pond approach must remain on level packed dirt at %s" % reference)
 	var wetness := terrain.shoreline_image()
-	_check(wetness.get_size() == Vector2i(216,133) and wetness.get_format() == Image.FORMAT_RG8,
+	_check(wetness.get_size() == Vector2i(Terrain.X_MAX-Terrain.X_MIN,Terrain.Z_MAX-Terrain.Z_MIN+1) and wetness.get_format() == Image.FORMAT_RG8,
 		"Wetness must fit the playable metre grid in two channels")
-	var dry_center := wetness.get_pixel(108,62)
+	var dry_center := wetness.get_pixel(-Terrain.X_MIN,-4-Terrain.Z_MIN)
 	_check(is_zero_approx(dry_center.r), "The dry town center should have no shoreline treatment")
 	for point: Vector2 in [_site(-48.0,25.0),_site(-13.0,43.0),Terrain.POND_CENTER]:
 		var pixel := wetness.get_pixel(floori(point.x)-Terrain.X_MIN,roundi(point.y)-Terrain.Z_MIN)
@@ -213,7 +220,9 @@ func _run() -> void:
 	terrain.build({&"road": road_material}, {&"road": 0.5})
 	var meshes := terrain.find_children("*", "MeshInstance3D", true, false)
 	var bodies := terrain.find_children("*", "StaticBody3D", true, false)
-	_check(meshes.size() == 126 and meshes.size() == bodies.size(), "Expanded terrain retains 16 m render/collision chunks")
+	var columns := ceili(float(Terrain.X_MAX-Terrain.X_MIN)/Terrain.CHUNK_SIZE)
+	var rows := ceili(float(Terrain.Z_MAX-Terrain.Z_MIN+1)/Terrain.CHUNK_SIZE)
+	_check(meshes.size() == columns*rows and meshes.size() == bodies.size(), "Playable terrain retains 16 m render/collision chunks")
 	var triangles := 0
 	for mesh_instance: MeshInstance3D in meshes:
 		var array_mesh := mesh_instance.mesh as ArrayMesh
@@ -240,6 +249,8 @@ func _run() -> void:
 		_check_floor(space, sample)
 	_check_floor(space, Vector3(-107.35, 0.0, -3.8))
 	_check_floor(space, Vector3(107.35, 0.0, -3.8))
+	_check_floor(space, Vector3(-159.35,0.0,-3.8))
+	_check_floor(space, Vector3(159.35,0.0,-3.8))
 	for sign_z: float in [-1, 1]:
 		_check_floor(space, Vector3(check_point.x, 0.0, check_point.y + sign_z * 2.7))
 	for point: Vector2 in furrow_samples:
