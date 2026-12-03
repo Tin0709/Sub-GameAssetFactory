@@ -1,0 +1,87 @@
+extends SceneTree
+
+const Map = preload("res://scenes/maps/the_creek/TheCreek.tscn")
+const CASES := [
+	["01-main-street-noon",Vector2(-43,-.9),12.],
+	["02-shops-dawn",Vector2(-47,-7.95),6.],
+	["03-farms-noon",Vector2(27,27),12.],
+	["04-creek-sunset",Vector2(-27,26),18.5],
+	["05-town-night",Vector2(6,-7.95),22.],
+	["06-church-dawn",Vector2(-69,-34.7),6.],
+	["07-cliffs-noon",Vector2(48,-30),12.],
+]
+
+var _output: String
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	_output = OS.get_environment("GAF_THE_CREEK_REVIEW")
+	if _output.is_empty():
+		push_error("GAF_THE_CREEK_REVIEW must name a local output directory.")
+		quit(2)
+		return
+	DirAccess.make_dir_recursive_absolute(_output)
+	var world := Map.instantiate()
+	root.add_child(world)
+	current_scene = world
+	world.get_node("HUD").hide()
+	for i in 35:
+		await process_frame
+	world.set_hour(12.)
+	world.set_overview(true)
+	await _settle(30)
+	await _save("00-the-creek-overview")
+	world.set_overview(false)
+	var readings: Array[Dictionary] = []
+	var quick := OS.get_cmdline_user_args().has("--quick")
+	for item: Array in CASES:
+		world.move_player(item[1])
+		world.set_hour(item[2])
+		await _settle(30 if quick else 75)
+		await _save(item[0])
+		readings.append(await _measure(item[0],world,24 if quick else 156))
+	var report := {"engine":Engine.get_version_info().string,
+		"renderer":RenderingServer.get_current_rendering_method(),
+		"gpu":RenderingServer.get_video_adapter_name(),
+		"resolution":[root.size.x,root.size.y],
+		"building_instances":world.placed_buildings,"trees":world.dressing.tree_count,
+		"terrain_source":world.sources.terrain_verified,"water_source_inputs":world.sources.water_verified,
+		"build_ms":world.build_msec,"recordings":readings,
+		"scope":"Desktop renderer, camera stops, timings observed from presented frames. Other open processes may affect timing."}
+	FileAccess.open(_output.path_join("desktop-performance.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"\t"))
+	print("THE_CREEK_CAPTURED ",_output)
+	quit()
+
+
+func _settle(frames: int) -> void:
+	for i in frames:
+		await RenderingServer.frame_post_draw
+
+
+func _save(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	var status := image.save_png(_output.path_join(name+".png"))
+	if status != OK:
+		push_error("Render save failed: "+name)
+
+
+func _measure(name: String,world: Node3D,frames: int) -> Dictionary:
+	var frame_ms: Array[float] = []
+	var previous := Time.get_ticks_usec()
+	for i in frames:
+		await RenderingServer.frame_post_draw
+		var now := Time.get_ticks_usec()
+		frame_ms.append(float(now-previous)/1000.)
+		previous=now
+	frame_ms.sort()
+	return {"view":name, "hour":world.hour,
+		"p50_ms":frame_ms[frames/2], "p95_ms":frame_ms[ceili(frames*.95)-1],
+		"draw_calls":root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		"primitives":root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+		"video_bytes":Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED),
+		"post":world.graphics.finish_status()}

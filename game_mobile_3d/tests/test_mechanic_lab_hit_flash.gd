@@ -1280,7 +1280,7 @@ func check_direct_damage_number_small_view() -> void:
 		"A small zoomed-out viewport grows direct numbers and reserves their larger footprint")
 	camera.size = 4.5
 	numbers.add_number(23, Vector3(0.7, 0, -4), Vector3.ZERO)
-	var close_direct := numbers._numbers.back()
+	var close_direct: DamageNumbers.DamageNumber = numbers._numbers.back()
 	numbers.present(1.0 / 60.0)
 	check(close_direct.glyph_scale == 1.0 and direct.glyph_scale == birth_scale,
 		"Close hits use the regular size while numbers in flight keep their birth scale")
