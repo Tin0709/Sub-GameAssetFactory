@@ -286,6 +286,7 @@ func check_preset_trials() -> void:
 	check(not first.is_empty() and first == second, "Two retries of A start with identical transforms and HP")
 	lab = current_scene
 	var sabre: int = lab.Weapon.SABRE
+	var md2: int = lab.PlayerSkin.MD2
 	var old_slot := ConfigFile.new()
 	old_slot.set_value("preset", "settings", {"launch": 200.0, "crowd_count": 1})
 	old_slot.save(folder.path_join("b.cfg"))
@@ -293,7 +294,7 @@ func check_preset_trials() -> void:
 	check(not old.is_empty() and old.actors.size() == 1 and old.weapon == sabre and old.launch == 2.0,
 		"Retry B reads an older preset and uses the default weapon")
 	if not old.is_empty():
-		check(old.skin == lab.PlayerSkin.MD2 and not old.hank_visible, "Older presets use the default MD2 skin")
+		check(old.skin == md2 and not old.hank_visible, "Older presets use the default MD2 skin")
 	if is_instance_valid(current_scene):
 		current_scene.free()
 
