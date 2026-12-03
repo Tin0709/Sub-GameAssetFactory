@@ -31,6 +31,7 @@ func run() -> void:
 		lab._show_tool_slam_ring(origin, "grass", lab.player.effects.clock)
 		check(large_radius >= 2.0 * lab._tool_slam_radius, "The Neon shockwave uses a larger covered mesh")
 		check(lab._apply_tuning(settings) and menu.get_selected_id() == 1, "The style restores from the saved tuning")
+	check_rounded_slash(lab)
 	await check_palette_dispatch(lab)
 	if menu != null and RenderingServer.get_current_rendering_method() == &"mobile":
 		check_body_flash_style(lab, menu)
@@ -124,3 +125,40 @@ func check_body_flash_style(lab, menu: OptionButton) -> void:
 		"Restoring Neon updates both prepared skins")
 	check(adult._flash_peak == 1.0 and baby._flash_peak == 0.68,
 		"Switching look preserves the direct and splash peaks")
+
+func check_rounded_slash(lab) -> void:
+	var effects = lab.player.effects
+	effects.clear_blade_trail()
+	for direction in [Vector3.RIGHT, Vector3.BACK]:
+		effects.samples.append({"base": Vector3.ZERO, "tip": direction, "tip_u": 1.0,
+			"time": effects.clock - 0.01, "lifetime": 0.14, "section": 1, "opacity_scale": 1.0,
+			"tint": Color(0.43, 0.5, 0.6), "edge_tint": Color(0.43, 0.6, 0.7),
+			"cover_origin": Vector2.ZERO, "thrust_glint_started": INF})
+	effects.present()
+	var data: Array = effects.ribbon.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var curved_tip := Vector3(1, 0, 1).normalized() * 1.75
+	check(vertices.size() > 12,
+		"A clear Neon slash has geometry between the two blade samples")
+	var on_arc := false
+	for point in vertices:
+		on_arc = on_arc or point.distance_to(curved_tip) < 0.003
+	check(on_arc, "The midpoint follows the arc instead of cutting the inside chord")
+	var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
+	var narrow := false
+	var wide := false
+	for color in colors:
+		narrow = narrow or color.r < 0.001
+		wide = wide or color.r > 0.999
+	check(narrow and wide, "The first displayed span has two ends and a full-width center")
+
+	effects.ribbon_has_cover = true
+	effects.present()
+	var covered: PackedVector3Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	effects.neon_combat = false
+	effects.present()
+	var original: PackedVector3Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(covered == original and original.size() == 12, "Cover keeps the exact original clipped geometry")
+	effects.neon_combat = true
+	effects.ribbon_has_cover = false
+	effects.clear_blade_trail()
