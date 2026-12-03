@@ -10,12 +10,12 @@ const FLOW_SHA := "ef15dc05d70b4241082fd33cfca624506f8e127556859bd43a9f230d649ee
 const WATER_NORMAL := "Materials/Common/T_WaterNormalShallow.png"
 const NORMAL_SHA := "b06be72b9ac55780c713f51629f56a2f0116aa1d150a624443cdd50b0d3a134d"
 
-const TILE_LAYER := {&"grass":0, &"dirt":3, &"rock":4, &"sidewalk":4,
+const TILE_LAYER := {&"grass":0, &"dirt":3, &"rock":4, &"road":4, &"sidewalk":4,
 	&"farmland":2, &"gravel":4, &"streambed":4}
 const SURFACE_COLOR := {&"grass":Color("78914d"), &"dirt":Color("a87951"),
 	&"rock":Color("807e75"), &"road":Color("393c43"), &"sidewalk":Color("b0a498"),
 	&"farmland":Color("6e4731"), &"gravel":Color("8f8877"), &"streambed":Color("7b7770")}
-const SURFACE_TINT := {&"grass":Color.WHITE, &"dirt":Color.WHITE,
+const SURFACE_TINT := {&"grass":Color.WHITE, &"dirt":Color.WHITE, &"road":Color("77747a"),
 	&"rock":Color("cbc5ba"), &"sidewalk":Color("d5cbc0"), &"farmland":Color("bd9b82"),
 	&"gravel":Color("b4a89c"), &"streambed":Color("8a9391")}
 

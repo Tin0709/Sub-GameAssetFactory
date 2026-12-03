@@ -41,7 +41,7 @@ func _places() -> void:
 			light.shadow_enabled = false
 			light.visible = false
 			pole.add_child(light)
-			_lamp_data.append({"light":light, "point":point})
+			_lamp_data.append({"light":light, "point":Vector2(pole.position.x,pole.position.z)})
 	for row: Array in [
 		["Farms","farm_tractor",25.,24.,-34.], ["Farms","farm_well",48.,30.,0.],
 		["Farms","farm_water_tower",-36.,19.,0.], ["Farms","pasture_shelter",62.,13.,0.],
@@ -146,6 +146,9 @@ func _fence(district: String, points: Array[Vector2]) -> void:
 	if mesh == null:
 		return
 	var positions: Array[Transform3D] = []
+	var blockers := StaticBody3D.new()
+	blockers.name = "FenceCollision"
+	blockers.collision_mask = 0
 	for j in range(points.size()-1):
 		var first := Layout.from_reference(points[j])
 		var delta := Layout.from_reference(points[j+1]) - first
@@ -158,9 +161,16 @@ func _fence(district: String, points: Array[Vector2]) -> void:
 			var ground := _terrain.height_at(point.x,point.y)
 			if is_finite(ground):
 				positions.append(Transform3D(basis,Vector3(point.x,ground,point.y)))
+				var shape := BoxShape3D.new()
+				shape.size = Vector3(length,.93,.18)
+				var collider := CollisionShape3D.new()
+				collider.shape = shape
+				collider.transform = Transform3D(Basis(Vector3.UP,angle),Vector3(point.x,ground+.47,point.y))
+				blockers.add_child(collider)
 	var batch := _multimesh(mesh,positions)
 	batch.name = "FieldFence"
 	_world.district(district).add_child(batch)
+	_world.district(district).add_child(blockers)
 
 
 func _multimesh(mesh: Mesh, transforms: Array[Transform3D]) -> MultiMeshInstance3D:

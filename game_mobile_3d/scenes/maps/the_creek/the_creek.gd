@@ -114,6 +114,8 @@ func _place_building(item: Array) -> void:
 				_attach_structure_collision(mesh, model, item[1])
 			elif label.begins_with("Roof_"):
 				_roofs.append({"node":mesh, "site":spot, "radius":Vector2(item[5],item[6]) * .5})
+			elif label.begins_with("Interior_"):
+				mesh.visibility_range_end = 41.
 			elif label.begins_with("Door_"):
 				_register_door(mesh)
 	else:
