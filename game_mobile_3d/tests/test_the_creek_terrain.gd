@@ -148,6 +148,17 @@ func _run() -> void:
 		var spot := _site(reference.x,reference.y)
 		_check(terrain.surface_at(spot.x,spot.y) == &"farm_track" and is_zero_approx(terrain.height_at(spot.x,spot.y)),
 			"The field lane and pond approach must remain on level packed dirt at %s" % reference)
+	var wetness := terrain.shoreline_image()
+	_check(wetness.get_size() == Vector2i(216,133) and wetness.get_format() == Image.FORMAT_RG8,
+		"Wetness must fit the playable metre grid in two channels")
+	var dry_center := wetness.get_pixel(108,62)
+	_check(is_zero_approx(dry_center.r), "The dry town center should have no shoreline treatment")
+	for point: Vector2 in [_site(-51.0,17.0),_site(-13.0,43.0),Terrain.POND_CENTER]:
+		var pixel := wetness.get_pixel(floori(point.x)-Terrain.X_MIN,roundi(point.y)-Terrain.Z_MIN)
+		var expected := terrain.water_height_at(point.x,point.y)
+		_check(pixel.r > .99 and absf(pixel.g*16.0-8.0-expected) <= .04,
+			"Wet cells must carry their local river or pond level at %s" % point)
+
 	var pool_positions: Array[Vector2] = [
 		_site(-80, -4), _site(-63, 11), _site(-48, 25), check_point, _site(-13, 43), _site(3.0, 54.0),
 	]

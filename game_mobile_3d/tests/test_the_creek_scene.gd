@@ -53,6 +53,7 @@ func _verify() -> void:
 	check(world.get_node("Districts/Cliffs/ScenicPerimeter").visible,
 		"The gameplay camera needs the scenic terrain")
 	check(world.get_node("Camera3D").current, "Switching back must restore gameplay camera")
+	await _check_lighting(world)
 	var player := world.get_node_or_null("Actors/Player") as CharacterBody3D
 	if player:
 		for ix in 24:
@@ -61,6 +62,36 @@ func _verify() -> void:
 	world.queue_free()
 	await process_frame
 	_finish()
+
+
+func _check_lighting(world: Node3D) -> void:
+	var env: Environment = world.get_node("WorldEnvironment").environment
+	var glass := world.dressing.get("_lamp_glass") as StandardMaterial3D
+	world.set_hour(12.0)
+	check(is_equal_approx(env.fog_density,0.21), "The portable curve preserves the noon air anchor")
+	if glass != null:
+		check(is_zero_approx(glass.emission_energy_multiplier), "Lamp glass follows the light schedule during daylight")
+	world.set_hour(22.0)
+	if glass != null:
+		check(glass.emission_energy_multiplier > .75, "Lamp glass must emit after dusk")
+	if RenderingServer.get_current_rendering_method() != "mobile" or RenderingServer.get_rendering_device() == null:
+		return
+	for frame: int in 60:
+		await RenderingServer.frame_post_draw
+	var night: Dictionary = world.graphics.finish_status()
+	check(bool(night.get("active",false)) and bool(night.get("scene_edges_active",false)),
+		"The shared exposure and edge finish must both render at night")
+	check(str(night.get("error","missing compositor state")).is_empty(), "The render finish must report no error")
+	check(not env.glow_enabled, "Native glow must yield after the night compositor renders")
+	world.set_overview(true)
+	var overview: Dictionary = world.graphics.finish_status()
+	check(not bool(overview.get("active",true)) and env.glow_enabled,
+		"The gameplay finish must not run on the overview camera")
+	world.set_overview(false)
+	world.set_hour(12.0)
+	var noon: Dictionary = world.graphics.finish_status()
+	check(not bool(noon.get("active",true)) and not bool(noon.get("scene_edges_active",true)),
+		"The night finish must be disabled at noon")
 
 
 func _check_water(water: Node) -> void:
