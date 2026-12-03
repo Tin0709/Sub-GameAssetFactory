@@ -166,6 +166,17 @@ func _access_ramps(stone_paving: Material) -> void:
 		var high := landing - Vector2(0.0,0.03)
 		_stone_steps("Neighborhood","CottageStoneSteps",low,high,1.46,home_grade,stone_paving)
 		_ramp("Neighborhood",landing.x,1.46,low.y,-0.01,high.y,home_grade+0.015,high.y-0.33)
+	for item: Array in Layout.BUILDINGS:
+		var id: String = item[1]
+		if not Layout.COTTAGE_ROOMS.has(id):
+			continue
+		var home := _world.district("Neighborhood").get_node_or_null(str(item[2]).replace(" ","")) as Node3D
+		if home == null or not home.get_meta("walk_in",false):
+			continue
+		var entry := Layout.building_site(item) + (Layout.COTTAGE_ROOMS[id][0] as Vector2)
+		var floor_y := home.position.y + .202
+		_ramp("Neighborhood",entry.x,1.18,entry.y+.83,_terrain.height_at(entry.x,entry.y+.83)-.01,
+			entry.y+.085,floor_y,entry.y-.29)
 
 
 func _stone_steps(district: String, label: String, start: Vector2, end: Vector2,

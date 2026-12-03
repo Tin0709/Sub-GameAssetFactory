@@ -119,7 +119,7 @@ func _place_building(item: Array) -> void:
 	var id: String = item[1]
 	var model: Node3D
 	var walk_in: bool = item[7]
-	if Layout.COTTAGE_BED_SIDE.has(id):
+	if Layout.COTTAGE_ROOMS.has(id):
 		model = sources.model("furnished/buildings",id,true)
 		walk_in = model != null
 	if model == null:
@@ -151,8 +151,8 @@ func _place_building(item: Array) -> void:
 
 func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 	var furniture: Array = Layout.INTERIOR_COLLISION.get(id, [])
-	if Layout.COTTAGE_BED_SIDE.has(id):
-		var side: float = Layout.COTTAGE_BED_SIDE[id]
+	if Layout.COTTAGE_ROOMS.has(id):
+		var side: float = Layout.COTTAGE_ROOMS[id][1]
 		furniture = [
 			[Vector3(1.66*side,.58,-.58),Vector3(1.31,.75,2.35)],
 			[Vector3(-1.46*side,.83,-1.14),Vector3(1.93,1.25,1.25)],
