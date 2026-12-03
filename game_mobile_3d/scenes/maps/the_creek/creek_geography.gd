@@ -57,6 +57,12 @@ const NEIGHBORHOOD_ROAD: Array[Vector2] = [
 	Vector2(-56, -8), Vector2(-56, -25), Vector2(-40, -25), Vector2(-40, -28),
 	Vector2(-3, -28), Vector2(-3, -25), Vector2(12, -25), Vector2(12, -15),
 ]
+const EAST_SERVICE_ROAD: Array[Vector2] = [
+	Vector2(10.6,-25.0), Vector2(19.1,-25.0), Vector2(19.1,-22.0),
+	Vector2(42.7,-22.0), Vector2(42.7,-8.4),
+]
+const EAST_SERVICE_ROAD_HALF_WIDTH := 2.32
+const EAST_SERVICE_WALK_EDGE := 3.28
 const CHURCH_APPROACH: Array[Vector2] = [
 	Vector2(-59.3,-7.7), Vector2(-59.3,-12.25), Vector2(-60.6,-15.9),
 	Vector2(-64.25,-18.6), Vector2(-67.8,-21.0), Vector2(-69.52,-23.65),
@@ -282,6 +288,14 @@ static func sample(world: Vector2) -> Vector4:
 		var paving := _ground_patch(point, TOWN_GROUND)
 		if paving >= 0:
 			surface = paving
+		if x > 7.2 and x < 46.1 and z < -8.2 and z > -29.0:
+			var distance := _path_distance_squared(point,EAST_SERVICE_ROAD)
+			if distance <= EAST_SERVICE_ROAD_HALF_WIDTH*EAST_SERVICE_ROAD_HALF_WIDTH:
+				height = 0.0
+				surface = Surface.ROAD
+			elif distance <= EAST_SERVICE_WALK_EDGE*EAST_SERVICE_WALK_EDGE and surface != Surface.ROAD:
+				height = 0.0
+				surface = Surface.SIDEWALK
 		if x >= -41.0 and x < -21.0 and z >= -30.0:
 			var park_ground := _ground_patch(point, PARK_POCKETS)
 			if park_ground >= 0:
@@ -366,7 +380,7 @@ static func sample(world: Vector2) -> Vector4:
 		if creek_ground >= 0:
 			height = 0.0
 			surface = creek_ground
-	if RIDGE_BOUNDS.has_point(point):
+	if RIDGE_BOUNDS.has_point(point) and surface != Surface.ROAD and surface != Surface.SIDEWALK:
 		var relief := _ridge_relief(point)
 		if relief.x >= height + 0.45:
 			height = relief.x
