@@ -195,6 +195,7 @@ const RIDGE_SOIL_CAPS: Array[Array] = [
 # Pedestrian and service surfaces branch from Main Street into each property.
 const TOWN_GROUND: Array[Array] = [
 	[Rect2(-73.5, -12.2, 10.4, 3.85), Surface.SIDEWALK], # Gas pump frontage
+	[Rect2(-72.4, -13.65, 8.0, 1.75), Surface.SIDEWALK], # Pump island to shop door
 	[Rect2(-77, -15.8, 4.5, 7.7), Surface.ROAD],
 	[Rect2(-63.5, -12.4, 4.7, 3.4), Surface.GRAVEL],
 	[Rect2(-51.8, -10.8, 18.9, 2.2), Surface.SIDEWALK], # Shops market court

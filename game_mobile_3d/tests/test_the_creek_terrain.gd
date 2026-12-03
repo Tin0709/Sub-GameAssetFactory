@@ -207,7 +207,8 @@ func _run() -> void:
 			"The Farmhouse and Barn must share a continuous level gravel court at %s" % reference)
 
 	var neighborhood_ground: Array[Array] = [
-		[Vector2(-70, -10), &"sidewalk"], [Vector2(-75, -11.5), &"road"],
+		[Vector2(-70, -10), &"sidewalk"], [Vector2(-69.45, -12.85), &"sidewalk"],
+		[Vector2(-75, -11.5), &"road"],
 		[Vector2(-37, -9.5), &"sidewalk"], [Vector2(-16.5, -10.5), &"sidewalk"],
 		[Vector2(0, -10.6), &"road"], [Vector2(14, -10.6), &"sidewalk"],
 		[Vector2(32, -9.5), &"road"], [Vector2(54, -10.5), &"sidewalk"],
