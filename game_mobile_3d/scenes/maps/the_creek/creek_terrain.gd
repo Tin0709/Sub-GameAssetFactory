@@ -18,7 +18,7 @@ const SURFACES := Geography.SURFACES
 const _WIDTH := X_MAX - X_MIN
 # Center the road exactly at Z -4. The two outermost cells are half-depth.
 const _DEPTH := Z_MAX - Z_MIN + 1
-const _EDGE_BASE := -4.5
+const _EDGE_BASE := -5.0
 const _BRIDGE_UNDERSIDE := -0.42
 const _NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const _FACE_NORMALS: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]

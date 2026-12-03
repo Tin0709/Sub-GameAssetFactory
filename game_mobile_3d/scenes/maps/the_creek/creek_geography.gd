@@ -11,8 +11,11 @@ const POND_CENTER := Vector2(POND_SITE.x * SITE_SCALE.x, ROAD_Z + (POND_SITE.y -
 const FOOTBRIDGE_CENTER := Vector2(FOOTBRIDGE_SITE.x * SITE_SCALE.x, ROAD_Z + (FOOTBRIDGE_SITE.y - ROAD_Z) * SITE_SCALE.y)
 const POND_HEIGHT := -0.72
 const FOOTBRIDGE_DRY_LANDING_WIDTH := 2.35
-const CHURCH_PLATFORM_HEIGHT := 4.5
-const HOME_PLATFORM_HEIGHT := 0.5
+const BLOCK_HEIGHT := 1.0
+const CHURCH_PLATFORM_HEIGHT := 5.0
+const HOME_PLATFORM_HEIGHT := 1.0
+const CHURCH_ASCENT_START := Vector2(-69.52,-23.85)
+const CHURCH_ASCENT_END := Vector2(-69.52,-33.0)
 
 enum Surface { GRASS, DIRT, ROCK, ROAD, SIDEWALK, FARMLAND, GRAVEL, STREAMBED }
 enum Water { DRY, CREEK, POND }
@@ -211,7 +214,9 @@ static func sample(world: Vector2) -> Vector4:
 	elif _inside(point, Rect2(-59, -48.0, 10, 8.5)):
 		height = 4.0
 	if x >= -71.5 and x < -67.5 and z >= -35.5 and z < -23.5:
-		height = clampf(snappedf((-z - 25.0) * 0.5, 0.5), 0.0, CHURCH_PLATFORM_HEIGHT)
+		var tread_z := z + 0.47
+		var grade := inverse_lerp(CHURCH_ASCENT_START.y,CHURCH_ASCENT_END.y,tread_z)
+		height = floorf(clampf(grade,0.0,1.0) * CHURCH_PLATFORM_HEIGHT)
 		surface = Surface.SIDEWALK
 	elif _inside(point, Rect2(-72.5, -38, 7, 3)):
 		surface = Surface.SIDEWALK
@@ -260,10 +265,10 @@ static func sample(world: Vector2) -> Vector4:
 		_path_distance_squared(point, CREEK_PATH_WEST) <= 1.22 * 1.22
 		or _path_distance_squared(point, CREEK_PATH_EAST) <= 1.18 * 1.18
 	):
-		height = minf(height, snappedf(z * 0.045, 0.25))
+		height = 0.0
 		surface = Surface.DIRT
 	if x < -20 and z > 30 and _path_distance_squared(point, CREEK_TRAIL) <= 1.65 * 1.65:
-		height = minf(height, snappedf(maxf(0.0, (-x - 28.0) * 0.037), 0.25))
+		height = 0.0
 		surface = Surface.DIRT
 	if z > 24.0 and z < 33.0 and x > -27.0 and x < -22.0 and (
 		_path_distance_squared(point,GREENHOUSE_WALK) <= 0.88 * 0.88
@@ -282,8 +287,8 @@ static func sample(world: Vector2) -> Vector4:
 			if region.has_point(point) and elevation >= height:
 				height = elevation
 				surface = Surface.ROCK if block[2] else Surface.GRASS
-	if x > 60 and z < -18 and _path_distance_squared(point, RIDGE_TRAIL) <= 1.55 * 1.55:
-		height = snappedf(maxf(0.0, -z - 21.0) * 0.135, 0.25)
+	if x > 60 and z < -18 and _path_distance_squared(point, RIDGE_TRAIL) <= 0.95 * 0.95:
+		height = 0.0
 		surface = Surface.DIRT
 
 	var water_height: float = NAN
@@ -302,7 +307,7 @@ static func sample(world: Vector2) -> Vector4:
 			water_height = creek_y
 			var scour := 0.20 * sin(point.x * 0.47 + point.y * 0.28)
 			var depth := lerpf(0.31,1.32+scour,smoothstep(0.2,2.65,-creek_distance))
-			height = snappedf(water_height - depth,0.125)
+			height = water_height - depth
 			surface = Surface.STREAMBED
 		elif creek_distance < 5.0 and surface == Surface.GRASS:
 			var bank := _creek_bank(point,creek_distance,creek_y,height)
@@ -325,8 +330,12 @@ static func sample(world: Vector2) -> Vector4:
 			height = minf(height, 0.0)
 			surface = Surface.DIRT
 
-	# X = bed elevation, Y = surface index, Z = water elevation, W = water kind.
-	return Vector4(height, surface, water_height, water)
+	# All solid block surfaces use whole metre levels. Water keeps its
+	# independent grade, and a wet cell's bed always remains below it.
+	var block_top := snappedf(height,BLOCK_HEIGHT)
+	if water != Water.DRY:
+		block_top = minf(block_top, floorf((water_height - 0.17) / BLOCK_HEIGHT) * BLOCK_HEIGHT)
+	return Vector4(block_top, surface, water_height, water)
 
 
 ## The profile is independent of chunk edges. Two field beds share the terrain grid
@@ -418,9 +427,9 @@ static func _creek_drop(point: Vector2) -> float:
 static func _creek_bank(point: Vector2, distance: float, water_y: float, natural: float) -> Vector2:
 	var shelf := 0.75 + 0.48 * sin(point.x * 0.53 + point.y * 0.43)
 	var bank_width := 3.35 + 1.25 * sin(point.x * 0.18 - point.y * 0.41)
-	var exposed := 0.28 + 0.14 * sin(point.x * 0.88 - point.y * 0.53)
+	var exposed := ceilf((water_y + 0.10) / BLOCK_HEIGHT) * BLOCK_HEIGHT
 	var grade := smoothstep(shelf,bank_width+0.8,distance)
-	var height := minf(natural,snappedf(lerpf(water_y+exposed,natural,grade),0.25))
+	var height := minf(natural,lerpf(exposed,natural,grade))
 	if distance < shelf + 0.35:
 		var ground := Surface.GRAVEL if sin(point.x*0.37+point.y*0.36) > -0.1 else Surface.ROCK
 		return Vector2(height,ground)

@@ -6,7 +6,7 @@ const CASES := [
 	["01-main-street-noon",Vector2(-42,-5.4),12.],
 	["02-shops-dawn",Vector2(-47,-8.3),6.8],
 	["03-farms-noon",Vector2(27,27),12.],
-	["04-creek-sunset",Vector2(-27,26),18.],
+	["04-creek-sunset",Vector2(-24.7,27.4),18.],
 	["05-town-night",Vector2(6,-7.95),22.],
 	["06-church-dawn",Vector2(-69,-34.7),6.],
 	["07-cliffs-noon",Vector2(48,-30),12.],

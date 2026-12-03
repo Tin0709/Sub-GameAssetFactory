@@ -76,10 +76,11 @@ func _access_ramps() -> void:
 	# the existing character controller and the approved stepped silhouettes.
 	_building_ramp("Town", "gas_station", -69.445, 1.07, -12.38, -.01, -12.77, .054, -13.05)
 	_building_ramp("Town", "clinic", -17.84, 2.15, -9.31, -.01, -10.42, .490, -10.92)
-	var start := Layout.from_reference(Vector2(-69.52,-23.85))
-	var end := Layout.from_reference(Vector2(-69.52,-33.0))
-	_ramp("ChurchHill",start.x,2.83,start.y,-.01,end.y,4.515,Layout.from_reference(Vector2(0,-35.4)).y)
-	_building_ramp("ChurchHill", "church", -68.58, 1.84, -34.79, 4.49, -35.75, 4.895, -36.44)
+	var start := Layout.from_reference(Geography.CHURCH_ASCENT_START)
+	var end := Layout.from_reference(Geography.CHURCH_ASCENT_END)
+	var church_grade := Geography.CHURCH_PLATFORM_HEIGHT
+	_ramp("ChurchHill",start.x,2.83,start.y,-.01,end.y,church_grade+.015,Layout.from_reference(Vector2(0,-35.4)).y)
+	_building_ramp("ChurchHill", "church", -68.58, 1.84, -34.79, church_grade-.01, -35.75, church_grade+.395, -36.44)
 	_building_ramp("Farms", "farmhouse", 10.887, 1.05, 26.30, -.01, 25.53, .218, 25.15)
 	_building_ramp("Farms", "barn", 30.955, 2.54, 24.04, -.01, 23.34, .113)
 	_building_ramp("Farms", "workshop", 55.965, 1.78, 28.22, -.01, 27.58, .146)

@@ -66,7 +66,7 @@ func _verify() -> void:
 	player.requested_direction = Vector2.ZERO
 	await _ticks(10)
 	print("THE_CREEK_HILL player=",player.global_position," floor=",player.is_on_floor())
-	if player.global_position.y < 4.42 or not player.is_on_floor():
+	if player.global_position.y < 4.92 or not player.is_on_floor():
 		failures.append("Church hill approach did not reach the upper terrace.")
 	world.move_player(Vector2(-99.,Layout.STREET_Z))
 	await _ticks(18)
