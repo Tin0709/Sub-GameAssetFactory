@@ -11,6 +11,7 @@ const CLIPS := MEDIUM_CLIPS + "Combat/"
 const LIBRARY := &"private_curved_greatsword"
 const LOCOMOTION_LIBRARY := &"private_curved_greatsword_locomotion"
 const AIR_LIBRARY := &"private_curved_greatsword_air"
+const CLIP_BAKE_FPS := 30.0
 const AIR := "NativeCurvedAir"
 const AIR_SOURCE := "Player_2H_Medium_JumpAttack"
 const AIR_HASH := "83d961d458f69c29d4c7e66e7f1ce0730e7bd37786253de0457f3023b66861db"

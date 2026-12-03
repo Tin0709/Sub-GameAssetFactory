@@ -2,6 +2,7 @@ extends "res://scenes/dev/actions_stuff_research/md2_sabre_prototype_v001/world_
 ## MechanicLab-only weapon input, locomotion and attachments.
 
 const CrossPollinator := preload("res://scripts/mechanic_lab_cross_pollinator.gd")
+const CurvedGreatsword := preload("res://scripts/mechanic_lab_curved_greatsword.gd")
 const Gauntlets := preload("res://scripts/mechanic_lab_gauntlets.gd")
 const LabLocomotion := preload("res://scripts/mechanic_lab_locomotion.gd")
 const Bow := preload("res://scripts/mechanic_lab_bow.gd")
@@ -71,7 +72,7 @@ var _bow_recovery := 0.0
 var _bow_action_time := 0.0
 var _bow_aim_tick := -1
 var _bow_aim: Variant
-var _loading_crossbow_clips := false
+var _weapon_clip_bake_fps := 120.0
 var _prepared_crossbow_clips: Dictionary[String, Node3D] = {}
 var _prepared_gauntlet_clips: Dictionary[String, Node3D] = {}
 var hitstop_seconds := 0.0:
@@ -289,9 +290,12 @@ func _load_private_clip_library(entries: Array, library_name: StringName, combat
 		reuse_verified_sources := false) -> bool:
 	# Both ranged weapons give the same source clip separate shot and recovery entries.
 	var shared_source := reuse_verified_sources or library_name in [Bow.BOW_LIBRARY, CrossPollinator.LIBRARY]
-	_loading_crossbow_clips = library_name in [CrossPollinator.LIBRARY, CrossPollinator.LOCOMOTION_LIBRARY]
+	if library_name in [CrossPollinator.LIBRARY, CrossPollinator.LOCOMOTION_LIBRARY]:
+		_weapon_clip_bake_fps = CrossPollinator.CLIP_BAKE_FPS
+	elif library_name in [CurvedGreatsword.LIBRARY, CurvedGreatsword.LOCOMOTION_LIBRARY, CurvedGreatsword.AIR_LIBRARY]:
+		_weapon_clip_bake_fps = CurvedGreatsword.CLIP_BAKE_FPS
 	var loaded := super._load_private_clip_library(entries, library_name, combat_config, shared_source)
-	_loading_crossbow_clips = false
+	_weapon_clip_bake_fps = 120.0
 	return loaded
 
 func _import_private_clip_scene(path: String) -> Node3D:
@@ -301,8 +305,7 @@ func _import_private_clip_scene(path: String) -> Node3D:
 	if scene != null:
 		cache.erase(path)
 	else:
-		var bake_fps := CrossPollinator.CLIP_BAKE_FPS if _loading_crossbow_clips else 120.0
-		scene = load_private_model(path, GLTFDocument.IMPORT_FLAG_DISCARD_MESHES_AND_MATERIALS, bake_fps)
+		scene = load_private_model(path, GLTFDocument.IMPORT_FLAG_DISCARD_MESHES_AND_MATERIALS, _weapon_clip_bake_fps)
 	return scene
 
 func _post_landing_step_interval() -> float:
