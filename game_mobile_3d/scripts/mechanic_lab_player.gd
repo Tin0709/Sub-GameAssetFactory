@@ -7,7 +7,7 @@ const Gauntlets := preload("res://scripts/mechanic_lab_gauntlets.gd")
 const LabLocomotion := preload("res://scripts/mechanic_lab_locomotion.gd")
 const Bow := preload("res://scripts/mechanic_lab_bow.gd")
 const LabCombo := preload("res://scripts/mechanic_lab_combo.gd")
-const SmoothStepUp := preload("res://scripts/smooth_step_up.gd")
+const LabStepUp := preload("res://scripts/mechanic_lab_step_up.gd")
 
 signal bow_drawn
 signal bow_released(serial: int, charged: bool, target: Variant)
@@ -35,7 +35,7 @@ const STEP_APPROACH_REACH := 0.075
 const STEP_ATTACK_TAP_SECONDS := 0.35
 
 var auto_step_enabled := false
-var _auto_step := SmoothStepUp.new(^"BodyCollision", 0.5, STEP_APPROACH_REACH, true)
+var _auto_step := LabStepUp.new(^"BodyCollision", 0.5, STEP_APPROACH_REACH, true)
 var _step_attack_left := -1.0
 var _step_attack_held := false
 var crossbow_equipped := false
