@@ -255,6 +255,11 @@ func check_preset_trials() -> void:
 	weapon.select(sword)
 	weapon.item_selected.emit(sword)
 	check(lab._equipped_weapon == sword, "The test can choose a verified Sword")
+	var skin := lab.get_node("HUD/PlayerSkin") as OptionButton
+	var hank: int = lab.PlayerSkin.HANK
+	check(not skin.is_item_disabled(hank), "The test can choose the local Hank skin")
+	skin.select(hank)
+	skin.item_selected.emit(hank)
 	set_values(lab, [450.0, 275.0, 1.2, 30.0, 0.0, 100.0, 100.0, 100.0], 10, true, 0, 75)
 	lab.get_node("HUD/CrowdComposition").select(1)
 	lab.showcase.set_hour(16.5)
@@ -276,6 +281,7 @@ func check_preset_trials() -> void:
 	if not first.is_empty():
 		check(first.hour == 16.5 and first.zoom == 12.0 and first.player_hp == 100 and first.living_enabled
 			and not first.audio, "Retry A restores the view and releases a healthy player and active zombies in silence")
+		check(first.skin == hank and first.hank_visible, "Retry A restores the saved Hank appearance")
 	var second := await retry_trial(lab, 5)
 	check(not first.is_empty() and first == second, "Two retries of A start with identical transforms and HP")
 	lab = current_scene
@@ -286,6 +292,8 @@ func check_preset_trials() -> void:
 	var old := await retry_trial(lab, 6)
 	check(not old.is_empty() and old.actors.size() == 1 and old.weapon == sabre and old.launch == 2.0,
 		"Retry B reads an older preset and uses the default weapon")
+	if not old.is_empty():
+		check(old.skin == lab.PlayerSkin.MD2 and not old.hank_visible, "Older presets use the default MD2 skin")
 	if is_instance_valid(current_scene):
 		current_scene.free()
 
@@ -302,6 +310,7 @@ func retry_trial(lab: Node3D, index: int) -> Dictionary:
 			replacement = current_scene
 			replacement.connect("preset_trial_ready", func(_slot: String):
 				var group := replacement.get_node("Zombies")
+				var hank := replacement.player.get_node_or_null("HankAppearance") as Node3D
 				var actors: Array = []
 				var babies := 0
 				var enabled: bool = replacement.player.is_physics_processing()
@@ -311,6 +320,8 @@ func retry_trial(lab: Node3D, index: int) -> Dictionary:
 					enabled = enabled and actor.is_physics_processing()
 				start.merge({
 					"actors": actors, "babies": babies, "weapon": replacement._equipped_weapon,
+					"skin": replacement.get_node("HUD/PlayerSkin").get_selected_id(),
+					"hank_visible": hank != null and hank.is_visible_in_tree(),
 					"hour": replacement.showcase.hour, "zoom": replacement.camera.size,
 					"player_hp": replacement.player_health, "living_enabled": enabled,
 					"launch": group.ragdoll_launch_multiplier, "player": replacement.player.global_transform,

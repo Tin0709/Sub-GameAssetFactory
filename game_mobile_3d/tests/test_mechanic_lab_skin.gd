@@ -182,7 +182,7 @@ func check_hank(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: 
 	var serial: int = actor.combo.serial
 	picker.select(0)
 	picker.item_selected.emit(0)
-	check(not hank.visible and not hank.is_processing() and md2.is_visible_in_tree(),
+	check(not head.is_visible_in_tree() and not hank.is_processing() and md2.is_visible_in_tree(),
 		"Returning to MD2 hides and suspends Hank")
 	picker.select(2)
 	picker.item_selected.emit(2)
