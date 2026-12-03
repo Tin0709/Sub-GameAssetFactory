@@ -55,12 +55,15 @@ const CREEK_RADII: Array[float] = [
 const UPPER_RIFFLE := Vector2(-54.8,17.8)
 const NEIGHBORHOOD_ROAD: Array[Vector2] = [
 	Vector2(-56, -8), Vector2(-56, -25), Vector2(-40, -25), Vector2(-40, -28),
-	Vector2(-3, -28), Vector2(-3, -25), Vector2(12, -25), Vector2(12, -15),
+	Vector2(-3, -28), Vector2(11.1, -28.4),
 ]
 const EAST_SERVICE_X := 42.7
+const EAST_SERVICE_BACK_Z := -32.2
+const FIRE_APRON_EXIT_X := 7.6
+const FIRE_APRON_EXIT_HALF_WIDTH := 2.5
 const EAST_SERVICE_ROAD: Array[Vector2] = [
-	Vector2(10.6,-25.0), Vector2(19.1,-25.0), Vector2(19.1,-22.0),
-	Vector2(EAST_SERVICE_X,-22.0), Vector2(EAST_SERVICE_X,-8.4),
+	Vector2(10.6,-28.4), Vector2(17.9,-28.4), Vector2(17.9,EAST_SERVICE_BACK_Z),
+	Vector2(EAST_SERVICE_X,EAST_SERVICE_BACK_Z), Vector2(EAST_SERVICE_X,-8.4),
 ]
 const EAST_SERVICE_ROAD_HALF_WIDTH := 2.40
 const EAST_SERVICE_WALK_EDGE := 3.35
@@ -176,13 +179,16 @@ const TOWN_GROUND: Array[Array] = [
 	[Rect2(-51.8, -10.8, 18.9, 2.2), Surface.SIDEWALK], # Shops market court
 	[Rect2(-42.4, -10.4, 12.6, 1.85), Surface.SIDEWALK],
 	[Rect2(-32.3, -13.7, 6.1, 4.9), Surface.ROAD],
-	[Rect2(-21.5, -12.4, 9.4, 4.1), Surface.SIDEWALK], # Clinic entrance
+	[Rect2(-24.9, -13.7, 12.8, 5.35), Surface.SIDEWALK], # Clinic entrance court
+	[Rect2(-24.8, -15.25, 2.85, 2.3), Surface.SIDEWALK], # Connect to the west walk
 	[Rect2(-13.1, -13.3, 4.8, 4.9), Surface.ROAD],
-	[Rect2(-3.7, -13.25, 16.3, 4.9), Surface.ROAD], # Fire Station engine bays
-	[Rect2(12.6, -13.15, 4.0, 4.9), Surface.SIDEWALK],
-	[Rect2(25.4, -12.5, 12.25, 1.2), Surface.SIDEWALK], # Motel room frontage
-	[Rect2(21.8, -11.3, 20.7, 3.0), Surface.ROAD],
-	[Rect2(37.25, -19.4, 3.0, 3.5), Surface.GRAVEL], # Motel waste collection pad
+	[Rect2(-3.7, -15.8, 16.3, 7.45), Surface.ROAD], # Fire Station engine apron
+	[Rect2(12.6, -16.4, 4.0, 8.15), Surface.SIDEWALK],
+	[Rect2(20.65, -21.15, 19.75, 2.60), Surface.SIDEWALK], # Motel guest walk
+	[Rect2(20.75, -18.55, 19.65, 4.65), Surface.ROAD], # Parking stalls
+	[Rect2(19.1, -13.95, 23.6, 4.95), Surface.ROAD], # Clear maneuvering aisle
+	[Rect2(19.1, -9.05, 21.0, .70), Surface.SIDEWALK], # Main Street footway
+	[Rect2(37.25, -28.75, 3.0, 3.45), Surface.GRAVEL], # Motel waste collection pad
 	[Rect2(-44.15, -31.5, 2.3, 4.2), Surface.SIDEWALK], # Homes
 	[Rect2(-33.15, -31.5, 2.3, 4.2), Surface.SIDEWALK],
 	[Rect2(-22.15, -31.5, 2.3, 4.2), Surface.SIDEWALK],
@@ -282,21 +288,15 @@ static func sample(world: Vector2) -> Vector4:
 
 	if _inside(point, Rect2(-49, -39, 45, 13)):
 		height = HOME_PLATFORM_HEIGHT
-	if z < -7.5 and z > -30 and x > -60 and x < 15 and _path_distance_squared(point, NEIGHBORHOOD_ROAD) <= 2.1 * 2.1:
+	if z < -7.5 and z > -31 and x > -60 and x < 15 and _path_distance_squared(point, NEIGHBORHOOD_ROAD) <= 2.1 * 2.1:
 		height = 0.0
 		surface = Surface.ROAD
 	if z < -8.0 and z > -32.0 and x > -80.0 and x < 81.0:
 		var paving := _ground_patch(point, TOWN_GROUND)
 		if paving >= 0:
 			surface = paving
-		if x > 7.2 and x < 46.1 and z < -8.2 and z > -29.0:
-			var distance := _path_distance_squared(point,EAST_SERVICE_ROAD)
-			if distance <= EAST_SERVICE_ROAD_HALF_WIDTH*EAST_SERVICE_ROAD_HALF_WIDTH:
-				height = 0.0
-				surface = Surface.ROAD
-			elif distance <= EAST_SERVICE_WALK_EDGE*EAST_SERVICE_WALK_EDGE and surface != Surface.ROAD:
-				height = 0.0
-				surface = Surface.SIDEWALK
+		if x > 18.9 and x < 42.9 and z > -28.95 and z < -8.3:
+			height = 0.0
 		if x >= -41.0 and x < -21.0 and z >= -30.0:
 			var park_ground := _ground_patch(point, PARK_POCKETS)
 			if park_ground >= 0:
@@ -314,6 +314,14 @@ static func sample(world: Vector2) -> Vector4:
 					or _path_distance_squared(point,CIVIC_PASSAGE) <= 0.98 * 0.98:
 				height = 0.0
 				surface = Surface.SIDEWALK
+	if x > 7.2 and x < 46.1 and z < -8.2 and z > -36.1:
+		var distance := _path_distance_squared(point,EAST_SERVICE_ROAD)
+		if distance <= EAST_SERVICE_ROAD_HALF_WIDTH*EAST_SERVICE_ROAD_HALF_WIDTH:
+			height = 0.0
+			surface = Surface.ROAD
+		elif distance <= EAST_SERVICE_WALK_EDGE*EAST_SERVICE_WALK_EDGE and surface != Surface.ROAD:
+			height = 0.0
+			surface = Surface.SIDEWALK
 
 	if x < -57.8 and x > -73.0 and z > -24.25 and z < -7.75:
 		var at_stairs := Rect2(-71.85,-24.25,4.65,2.85).has_point(point)
@@ -490,8 +498,11 @@ static func street_surface(z: float, x: float = INF) -> int:
 	if distance < ROAD_HALF_WIDTH:
 		return Surface.ROAD
 	if distance < ROAD_HALF_WIDTH + SIDEWALK_WIDTH:
-		if z < ROAD_Z and absf(x / SITE_SCALE.x - EAST_SERVICE_X) <= EAST_SERVICE_ROAD_HALF_WIDTH:
-			return Surface.ROAD
+		if z < ROAD_Z:
+			var site_x := x / SITE_SCALE.x
+			if absf(site_x - EAST_SERVICE_X) <= EAST_SERVICE_ROAD_HALF_WIDTH \
+					or absf(site_x - FIRE_APRON_EXIT_X) <= FIRE_APRON_EXIT_HALF_WIDTH:
+				return Surface.ROAD
 		return Surface.SIDEWALK
 	return -1
 
