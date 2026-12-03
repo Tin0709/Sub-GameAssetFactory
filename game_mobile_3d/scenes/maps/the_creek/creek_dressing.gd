@@ -502,7 +502,8 @@ func _road_paint() -> void:
 	for x: float in crossings:
 		for i in range(11):
 			_paint(batch,x,Terrain.ROAD_Z - 3.15 + i*.63, 1.85,.20, Color("d4cdbb"))
-	for x in range(27,53,3):
+	# The final motel stall ends before the east service road.
+	for x in range(27,50,3):
 		_paint(batch,x,-10.29,.07,2.25,Color("d4cdbb"))
 	# The clinic lot occupies five terrain cells across. Keep all three stripes on asphalt.
 	for x: float in [-14.85,-12.50,-10.15]:

@@ -39,11 +39,13 @@ func run() -> void:
 		await replay_outline_handoff(lab, lab.Weapon.BOW)
 		await replay_manual_aim(lab, false)
 		await replay_manual_aim(lab, true)
+		await replay_manual_aim(lab, false, true)
+		await replay_manual_aim(lab, true, true)
 	print("MECHANIC_LAB_MELEE_AIM ", JSON.stringify({"hz": Engine.physics_ticks_per_second, "failures": failures}))
 	quit(0 if failures.is_empty() else 1)
 
 
-func replay_manual_aim(lab: Node3D, covered: bool) -> void:
+func replay_manual_aim(lab: Node3D, covered: bool, crowd := false) -> void:
 	lab.reset_player()
 	lab._select_weapon(lab.Weapon.SABRE)
 	for frame in ceili(Engine.physics_ticks_per_second * 0.2):
@@ -59,6 +61,11 @@ func replay_manual_aim(lab: Node3D, covered: bool) -> void:
 		zombie.global_position = origin + offset
 		zombie.set("health", 100)
 		targets.append(zombie)
+	if crowd:
+		group.set("has_living_crowd", true)
+		group._watch_lab_sight_geometry()
+		check(group.has_verified_lab_floor(lab.get_node("Ground/Collision")),
+			"The crowded melee fixture starts with verified terrain")
 	attack(true)
 	await physics_frame
 	attack(false)
@@ -73,6 +80,9 @@ func replay_manual_aim(lab: Node3D, covered: bool) -> void:
 		cover.add_child(collision)
 		lab.add_child(cover)
 		cover.global_position = origin + Vector3(0.27, 1.0, 1.22)
+		if crowd:
+			check(not group.has_verified_lab_floor(lab.get_node("Ground/Collision")),
+				"A blocker added during windup invalidates the verified terrain")
 	var turn := InputEventKey.new()
 	turn.physical_keycode = KEY_Q
 	turn.pressed = true
@@ -89,7 +99,7 @@ func replay_manual_aim(lab: Node3D, covered: bool) -> void:
 	check(manual_angle < auto_angle, "The manual turn puts the intended target closer to the strike heading")
 	print("MANUAL_SABRE_AIM ", JSON.stringify({"covered": covered, "automatic_hp": targets[0].get("health"),
 		"manual_hp": targets[1].get("health"), "automatic_angle_deg": rad_to_deg(auto_angle),
-		"manual_angle_deg": rad_to_deg(manual_angle)}))
+		"manual_angle_deg": rad_to_deg(manual_angle), "crowd": crowd}))
 	if covered:
 		check(targets[0].get("health") == 88 and targets[1].get("health") == 100,
 			"Cover excludes the manually aligned target before choosing the direct hit")
@@ -101,6 +111,8 @@ func replay_manual_aim(lab: Node3D, covered: bool) -> void:
 	root.push_input(turn, true)
 	for target in targets:
 		target.free()
+	if crowd:
+		group.set("has_living_crowd", false)
 
 func replay(lab: Node3D, move_inside: bool) -> void:
 	lab.reset_player()

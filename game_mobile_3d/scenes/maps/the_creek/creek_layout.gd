@@ -15,6 +15,8 @@ const DISTRICTS: Array[String] = ["Town", "Neighborhood", "Farms", "ChurchHill",
 const REVIEW_POINTS := {
 	"Main Street": Vector2(-43, -1),
 	"Town Park": Vector2(-25.2,-23.5),
+	"East Service Road": Vector2(44.5,-26.4),
+	"East Cottage Garage": Vector2(72.4,-15.7),
 	"Church": Vector2(-69, -35),
 	"Farms": Vector2(31, 27),
 	"Farm Pond": Vector2(72.4,36.65),
