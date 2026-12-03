@@ -144,13 +144,17 @@ func check_rounded_slash(lab) -> void:
 	for point in vertices:
 		on_arc = on_arc or point.distance_to(curved_tip) < 0.003
 	check(on_arc, "The midpoint follows the arc instead of cutting the inside chord")
-	var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
-	var narrow := false
-	var wide := false
-	for color in colors:
-		narrow = narrow or color.r < 0.001
-		wide = wide or color.r > 0.999
-	check(narrow and wide, "The first displayed span has two ends and a full-width center")
+	var first_edge: Array[float] = []
+	var last_edge: Array[float] = []
+	for point in vertices:
+		if absf(point.z) < 0.001:
+			first_edge.append(point.x)
+		if absf(point.x) < 0.001:
+			last_edge.append(point.z)
+	check(not first_edge.is_empty() and not last_edge.is_empty()
+		and first_edge.min() > 0.5 and first_edge.max() < 1.3
+		and last_edge.min() > 0.5 and last_edge.max() < 1.3,
+		"The two terminal cross-sections taper to the inside of the sweep")
 
 	effects.ribbon_has_cover = true
 	effects.present()

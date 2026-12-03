@@ -635,13 +635,18 @@ func check_curved_finisher_ribbon(lab, selector: OptionButton) -> void:
 			interpolated_in_gap = interpolated_in_gap or during_gap.any(func(sample): return sample.time > gap_start)
 			var mesh: Mesh = effects.ribbon.mesh
 			effects.present(effects.clock)
-			var vertex_count := 0
-			if mesh.get_surface_count() > 0:
-				var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-				vertex_count = vertices.size()
-			# Two strips (body and bright edge) per span on the clear floor.
-			# One adjacent pair straddles the gap and must contribute no vertices.
-			bridged = bridged or vertex_count != (shown.size() - 2) * 12
+			var combined: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			# A two-arc mesh must contain exactly the vertices produced by
+			# drawing each arc on its own, including both sets of rounded ends.
+			var saved: Array[Dictionary] = effects.samples.duplicate()
+			var separate := PackedVector3Array()
+			for section in [shown[0].section, shown[-1].section]:
+				effects.samples.assign(saved.filter(func(sample): return sample.section == section))
+				effects.present(effects.clock)
+				if mesh.get_surface_count() > 0:
+					separate.append_array(mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+			effects.samples.assign(saved)
+			bridged = bridged or combined != separate
 		if frame >= 23.0:
 			break
 	attack(false)
