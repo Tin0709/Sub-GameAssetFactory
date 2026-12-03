@@ -14,13 +14,14 @@ const WATERFALL_AUDIO := "sfx_prop_waterMill_waterfall_lp_Play_00.ogg"
 const WATERFALL_SHA := "a1c2b68c3ec94e64db1ad3719ab7749b41c2c4bfd299d1f4880892e9918d7f29"
 
 const TILE_LAYER := {&"grass":0, &"dirt":3, &"rock":4, &"road":4, &"sidewalk":4,
-	&"farmland":2, &"gravel":4, &"streambed":4}
+	&"farmland":2, &"gravel":4, &"streambed":4, &"ridge_stone":4}
 const SURFACE_COLOR := {&"grass":Color("78914d"), &"dirt":Color("a87951"),
 	&"rock":Color("807e75"), &"road":Color("393c43"), &"sidewalk":Color("b0a498"),
-	&"farmland":Color("6e4731"), &"gravel":Color("8f8877"), &"streambed":Color("7b7770")}
+	&"farmland":Color("6e4731"), &"gravel":Color("8f8877"), &"streambed":Color("7b7770"),
+	&"ridge_stone":Color("a19782")}
 const SURFACE_TINT := {&"grass":Color.WHITE, &"dirt":Color.WHITE, &"road":Color("77747a"),
 	&"rock":Color("cbc5ba"), &"sidewalk":Color("d5cbc0"), &"farmland":Color("bd9b82"),
-	&"gravel":Color("b4a89c"), &"streambed":Color("8a9391")}
+	&"gravel":Color("b4a89c"), &"streambed":Color("8a9391"), &"ridge_stone":Color.WHITE}
 
 var _assets: Dictionary[String, Node3D] = {}
 var missing: PackedStringArray
@@ -76,6 +77,11 @@ func landscape_materials() -> Dictionary:
 			meadow.shader = preload("res://scenes/maps/the_creek/creek_meadow.gdshader")
 			meadow.set_shader_parameter("source_tile",material.albedo_texture)
 			result[surface] = meadow
+		elif surface == &"ridge_stone" and material.albedo_texture != null:
+			var bedrock := ShaderMaterial.new()
+			bedrock.shader = preload("res://scenes/maps/the_creek/creek_bedrock.gdshader")
+			bedrock.set_shader_parameter("source_tile",material.albedo_texture)
+			result[surface] = bedrock
 		else:
 			result[surface] = material
 	return result

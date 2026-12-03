@@ -24,7 +24,7 @@ const _NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0
 const _FACE_NORMALS: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]
 const _DEBUG_SURFACE_COLORS: Array[Color] = [
 	Color("#657235"), Color("#9c7c50"), Color("#66635b"), Color("#393638"),
-	Color("#7a7670"), Color("#574033"), Color("#787168"), Color("#504d43"),
+	Color("#7a7670"), Color("#574033"), Color("#787168"), Color("#504d43"), Color("#858276"),
 ]
 
 
@@ -274,10 +274,10 @@ func _exposed_wall(
 	var water_bank := neighbor >= 0 and _water_kinds[neighbor] != Geography.Water.DRY
 	var soil := Geography.Surface.DIRT
 	var rock := Geography.Surface.ROCK
+	var ridge := Geography.Surface.RIDGE_STONE
 	var site := world_to_site(Vector2(x + X_MIN + 0.5, z + Z_MIN))
-	var exposed_ridge := site.x >= 42.0 and site.x < 74.0 and site.y >= -47.0 and site.y <= -27.0
-	if exposed_ridge and (surface == rock or high - low >= 0.75):
-		_wall(batch[rock], x, z, low, high, face, origin, uv_scales[rock])
+	if surface == ridge or (Geography.RIDGE_BOUNDS.has_point(site) and high - low >= 1.5):
+		_wall(batch[ridge], x, z, low, high, face, origin, uv_scales[ridge])
 		return
 	if not water_bank and high - low <= 0.5 and surface != rock:
 		_wall(batch[soil], x, z, low, high, face, origin, uv_scales[soil])

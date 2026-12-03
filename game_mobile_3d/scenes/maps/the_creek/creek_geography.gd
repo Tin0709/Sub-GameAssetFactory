@@ -389,10 +389,8 @@ static func _ridge_relief(point: Vector2) -> Vector2:
 	var joints := sin(point.x*1.12+point.y*0.32) * cos(point.y*0.95-point.x*0.20)
 	var shelves := sin(point.x*0.59-point.y*0.88)
 	var cut := 0.0
-	for gulley: Array in RIDGE_GULLIES:
-		var axis: Array[Vector2] = []
-		axis.assign(gulley)
-		cut = maxf(cut,1.55 * (1.0 - smoothstep(0.18,1.73,sqrt(_path_distance_squared(point,axis)))))
+	for gully: Array in RIDGE_GULLIES:
+		cut = maxf(cut,1.55 * (1.0 - smoothstep(0.18,1.73,sqrt(_path_distance_squared(point,gully)))))
 	var height := peak + 0.42*joints + 0.23*shelves - cut
 	var exposed := height >= 3.5 or height >= 1.75 and shelves + joints*0.45 >= -0.58
 	return Vector2(height,float(exposed))
@@ -449,11 +447,11 @@ static func _inside(point: Vector2, area: Rect2) -> bool:
 	return area.has_point(point)
 
 
-static func _path_distance_squared(point: Vector2, path: Array[Vector2]) -> float:
+static func _path_distance_squared(point: Vector2, path: Array) -> float:
 	var closest := INF
 	for i: int in range(path.size() - 1):
-		var a := path[i]
-		var delta := path[i + 1] - a
+		var a: Vector2 = path[i]
+		var delta: Vector2 = path[i + 1] - a
 		var t := clampf((point - a).dot(delta) / delta.length_squared(), 0.0, 1.0)
 		closest = minf(closest, point.distance_squared_to(a + delta * t))
 	return closest
