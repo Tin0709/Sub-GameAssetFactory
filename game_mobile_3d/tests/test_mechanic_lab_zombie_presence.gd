@@ -156,26 +156,26 @@ func check_camera_and_patrol() -> void:
 	far_baby.animation.play(far_baby._living_clip(ZOMBIE.IDLE), 0.0)
 	far_baby.animation.advance(0.0)
 	for tick in 100:
-		if far_baby._background_pose_seconds > 0.0:
+		if far_baby._background_sample_seconds > far_baby.get_physics_process_delta_time() * 1.5:
 			break
 		await physics_frame
 	var baby_buffer := far_baby._background_pose_seconds
 	var sample_age := far_baby._background_sample_seconds
 	camera.size = 30.0
 	zombies.present_lab_zombie_poses()
+	var pose_presented := camera.is_position_in_frustum(far_baby.combat_center()) \
+		and far_baby._background_pose_seconds == 0.0
 	var baby_samples := far_baby.ragdoll.sample_count
 	far_baby.take_hit(far_baby.health, Vector3.FORWARD)
-	var up_to_date_handoff := baby_buffer > 0.0 and far_baby._background_pose_seconds == 0.0 \
+	var up_to_date_handoff := baby_buffer > 0.0 and pose_presented \
 		and far_baby.ragdoll.sample_count > baby_samples and far_baby.health == 0 \
-		and sample_age > 0.0 and is_equal_approx(far_baby.ragdoll.sample_delta, sample_age)
+		and sample_age > far_baby.get_physics_process_delta_time() * 1.5 \
+		and is_equal_approx(far_baby.ragdoll.sample_delta, sample_age)
 	if not up_to_date_handoff:
 		failures.append("A lethal hit just after revealing the pose must capture the newly displayed skeleton")
-		print("LAB_HANDOFF_DEBUG ", [baby_buffer, far_baby._background_pose_seconds, baby_samples,
-			far_baby.ragdoll.sample_count, far_baby.health, sample_age, far_baby.ragdoll.sample_delta,
-			far_baby.global_position, far_baby.animation.assigned_animation, far_baby.is_on_floor(),
-			far_baby._target_aggressive, far_baby._target_visible, far_baby._background_outside_view])
 	print("LAB_BACKGROUND_CAMERA ", JSON.stringify({"close_pose_steps": counts, "wide_pose_steps": wide_steps,
 		"visible": visible, "flushed_seconds": buffered, "varied_pause": varied_pause, "patrolled": traveled,
-		"hit_applied_offscreen": hit_applied, "fresh_death_handoff": up_to_date_handoff}))
+		"hit_applied_offscreen": hit_applied, "fresh_death_handoff": up_to_date_handoff,
+		"handoff_sample_seconds": far_baby.ragdoll.sample_delta}))
 	lab.free()
 	await physics_frame
