@@ -130,6 +130,7 @@ func _verify() -> void:
 	await _ticks(20)
 	await _walk_route(player,[Vector2(-7.45,-13.8),Vector2(-7.75,-16.8),Vector2(-7.75,-23.85),
 		Vector2(-5.0,-26.4)],"Main Street through Civic Passage")
+	await _walk_perimeter(world,player)
 	for x: float in [-43.0,-32.0,-21.0,-10.0]:
 		var frontage := Layout.from_reference(Vector2(x,-28.0))
 		var edge := -31.5 if x < -40.0 else -35.5
@@ -175,6 +176,28 @@ func _walk_route(player: CharacterBody3D,points: Array[Vector2],label: String) -
 	if not player.is_on_floor() or player.global_position.y < -0.1:
 		failures.append("%s ended off the walkable grade (actor %s)" % [label,player.global_position])
 	print("THE_CREEK_ROUTE ",label," player=",player.global_position," floor=",player.is_on_floor())
+
+
+func _walk_perimeter(world: Node3D, player: CharacterBody3D) -> void:
+	for edge: Array in [
+		[Vector2(-105.8,-4.0),Vector2.LEFT,108.0],
+		[Vector2(105.8,-4.0),Vector2.RIGHT,108.0],
+		[Vector2(51.5,63.8),Vector2.DOWN,66.0],
+		[Vector2(25.5,-63.8),Vector2.UP,66.0],
+	]:
+		world.move_player(edge[0])
+		await _ticks(30)
+		player.requested_direction = edge[1]
+		await _ticks(145)
+		player.requested_direction = Vector2.ZERO
+		await _ticks(8)
+		var position := player.global_position
+		var distance := float(edge[2])-Vector2(position.x,position.z).dot(edge[1])
+		if distance < 0.0 or distance > 0.95 or not player.is_on_floor():
+			failures.append("Map boundary at %s did not keep the player safely on the edge: %s" % [edge[0],position])
+		if not world.get_node("HUD/MapLimit").visible:
+			failures.append("Map boundary at %s should tell the player why the route stops" % edge[0])
+		print("THE_CREEK_EDGE ",edge[1]," position=",position," distance=",distance)
 
 
 func _diagnose(world: Node3D,player: CharacterBody3D,door: Vector2) -> void:

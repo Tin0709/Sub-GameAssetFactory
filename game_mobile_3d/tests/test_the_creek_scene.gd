@@ -39,7 +39,7 @@ func _verify() -> void:
 	check(world.has_node("Terrain"), "Map needs its own block terrain")
 	_check_water(world.get_node_or_null("LandscapeDetails/Water"))
 	_check_fences(world)
-	_check_hinterland(world.get_node_or_null("Districts/Cliffs/NorthHinterland"))
+	_check_hinterland(world)
 	_check_oak_grid(world)
 	check(world.get_node("Camera3D").current, "Gameplay camera should be active")
 	for hour: float in [6.0,12.0,18.5,22.0]:
@@ -47,7 +47,11 @@ func _verify() -> void:
 		check(is_equal_approx(world.get("hour"), hour), "Could not set review hour " + str(hour))
 	world.set_overview(true)
 	check(world.get_node("OverviewCamera").current, "Overview should be available")
+	check(not world.get_node("Districts/Cliffs/ScenicPerimeter").visible,
+		"The site plan view should show the playable rectangle")
 	world.set_overview(false)
+	check(world.get_node("Districts/Cliffs/ScenicPerimeter").visible,
+		"The gameplay camera needs the scenic terrain")
 	check(world.get_node("Camera3D").current, "Switching back must restore gameplay camera")
 	var player := world.get_node_or_null("Actors/Player") as CharacterBody3D
 	if player:
@@ -130,15 +134,42 @@ func _check_fences(world: Node3D) -> void:
 	check(visible_panels == dry_panels + wet_panels, "Each fence panel has matching collision")
 
 
-func _check_hinterland(hinterland: Node3D) -> void:
-	if hinterland == null:
-		check(false, "The northern ridge needs terrain beyond the visible playable edge")
+func _check_hinterland(world: Node3D) -> void:
+	var perimeter := world.get_node_or_null("Districts/Cliffs/ScenicPerimeter") as Node3D
+	if perimeter == null:
+		check(false, "The map needs scenery beyond all playable edges")
 		return
-	check(hinterland.get_child_count() == 9, "Hinterland should cull in separate chunks")
-	check(hinterland.find_children("*","CollisionShape3D",true,false).is_empty(), "Scenic land adds no playable collision")
-	for chunk: MeshInstance3D in hinterland.get_children():
-		var bounds := chunk.position.z + chunk.get_aabb().end.z
-		check(is_equal_approx(bounds,-66.0), "Scenery must meet the north map edge")
+	check(perimeter.find_children("*","CollisionShape3D",true,false).is_empty(),
+		"Scenic land and background trees should add no collision")
+	var join_tests := {
+		"NorthHinterland": [9, Vector3.BACK, -66.0],
+		"SouthHinterland": [9, Vector3.FORWARD, -66.0],
+		"WestHinterland": [8, Vector3.RIGHT, -108.0],
+		"EastHinterland": [8, Vector3.LEFT, -108.0],
+	}
+	for label: String in join_tests:
+		var node := perimeter.get_node(label)
+		var rule: Array = join_tests[label]
+		check(node.get_child_count() == rule[0], "%s must cull in separate chunks" % label)
+		for chunk: MeshInstance3D in node.get_children():
+			var bounds := chunk.get_aabb()
+			var direction: Vector3 = rule[1]
+			var projected := (chunk.position + bounds.get_support(direction)).dot(direction)
+			check(is_equal_approx(projected,rule[2]), "%s needs a continuous join to the playable grid" % label)
+	var main_water: MeshInstance3D = world.get_node("LandscapeDetails/Water").get_child(0)
+	for side: String in ["WestHinterland","SouthHinterland"]:
+		var streams := 0
+		for chunk: MeshInstance3D in perimeter.get_node(side).get_children():
+			for surface: int in chunk.mesh.get_surface_count():
+				if chunk.mesh.surface_get_name(surface) == "creek":
+					streams += 1
+					check(chunk.mesh.surface_get_material(surface) == main_water.material_override,
+						"The scenic creek reuses the same verified water material")
+		check(streams > 0, "The creek must continue past the %s border" % side)
+	var limits := world.get_node("PlayableBoundary")
+	check(limits.get_child_count() == 4, "The playable terrain needs four safe edges")
+	if world.sources.oak_variants > 0:
+		check(world.dressing.scenic_tree_count > 20, "Use the same MD2 oaks for the surrounding scenery")
 
 
 func _check_oak_grid(world: Node3D) -> void:
