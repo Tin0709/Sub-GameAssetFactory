@@ -95,6 +95,10 @@ const ORCHARD_TREES: Array[Vector2] = [
 
 ## Box proxies for large fixed contents. Coordinates are metres in each exported
 ## building's local X/Y/Z frame. Each pair is center, then box dimensions.
+const FARMHOUSE_KITCHEN_COLLISION := [
+	[Vector3(-1.19,.67,-1.77),Vector3(2.24,.98,.63)],
+	[Vector3(-2.04,.55,.22),Vector3(.61,.78,.70)],
+]
 const INTERIOR_COLLISION := {
 	"gas_station":[
 		[Vector3(-1.30,.54,-1.25),Vector3(.48,.99,1.29)],
@@ -135,10 +139,8 @@ const INTERIOR_COLLISION := {
 		[Vector3(2.80,.81,-.95),Vector3(1.49,.86,.50)],
 		[Vector3(1.42,1.03,-2.56),Vector3(1.40,.77,.72)],
 	],
-	"farmhouse":[
+	"farmhouse":FARMHOUSE_KITCHEN_COLLISION + [
 		[Vector3(1.46,.52,-1.085),Vector3(1.23,.71,1.73)],
-		[Vector3(-1.19,.67,-1.77),Vector3(2.24,.98,.63)],
-		[Vector3(-2.04,.55,.22),Vector3(.61,.78,.70)],
 		[Vector3(-.116,.56,1.12),Vector3(1.04,.74,.71)],
 	],
 	"barn":[

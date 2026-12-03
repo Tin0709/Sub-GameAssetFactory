@@ -122,6 +122,8 @@ func _place_building(item: Array) -> void:
 	if Layout.COTTAGE_ROOMS.has(id):
 		model = sources.model("furnished/buildings",id,true)
 		walk_in = model != null
+	elif id == "farmhouse" and OS.get_environment("GAF_THE_CREEK_FURNITURE") != "authored":
+		model = sources.model("md2_preview/buildings",id,true)
 	if model == null:
 		model = sources.model("buildings",id)
 	if model == null:
@@ -151,6 +153,14 @@ func _place_building(item: Array) -> void:
 
 func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 	var furniture: Array = Layout.INTERIOR_COLLISION.get(id, [])
+	if id == "farmhouse":
+		var source_furniture := model.find_children("Interior_MD2_*","MeshInstance3D",true,false)
+		if not source_furniture.is_empty():
+			furniture = Layout.FARMHOUSE_KITCHEN_COLLISION.duplicate()
+			var to_building := model.global_transform.affine_inverse()
+			for mesh: MeshInstance3D in source_furniture:
+				var bounds := (to_building * mesh.global_transform) * mesh.get_aabb()
+				furniture.append([bounds.get_center(),bounds.size])
 	if Layout.COTTAGE_ROOMS.has(id):
 		var side: float = Layout.COTTAGE_ROOMS[id][1]
 		furniture = [
