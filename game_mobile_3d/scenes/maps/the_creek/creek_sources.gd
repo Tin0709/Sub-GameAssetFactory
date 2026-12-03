@@ -221,6 +221,9 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 			return null
 		var object: Node3D
 		if OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
+			if folder == "buildings" and id == "shops" \
+					and OS.get_environment("GAF_THE_CREEK_SHOPS") != "baseline":
+				object = _read_glb(root.path_join("retail_materials").path_join(key + ".glb"),true)
 			if folder == "buildings" and id in ["barn","workshop"] \
 					and OS.get_environment("GAF_THE_CREEK_FARM_MATERIALS") != "baseline":
 				object = _read_glb(root.path_join("farm_materials").path_join(key + ".glb"),true)
