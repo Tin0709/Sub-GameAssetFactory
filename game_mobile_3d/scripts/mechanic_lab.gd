@@ -1778,6 +1778,9 @@ func _set_frame_rate(index: int) -> void:
 	_frame_rate_override = $HUD/FrameRate.get_item_id(index)
 	Engine.max_fps = _previous_max_fps if _frame_rate_override == 0 else _frame_rate_override
 
+func _update_live_fps() -> void:
+	$CombatHUD/LiveFPS.text = "%d FPS" % Engine.get_frames_per_second()
+
 func _exit_tree() -> void:
 	if _frame_rate_override > 0 and Engine.max_fps == _frame_rate_override:
 		Engine.max_fps = _previous_max_fps
