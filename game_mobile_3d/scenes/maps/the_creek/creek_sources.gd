@@ -255,7 +255,10 @@ func _read_glb(file: String, share_color_textures := false) -> Node3D:
 		return null
 	if share_color_textures:
 		_share_color_textures(state)
-	return doc.generate_scene(state) as Node3D
+	var scene := doc.generate_scene(state) as Node3D
+	if scene != null:
+		scene.set_meta(&"source_glb",file)
+	return scene
 
 
 ## Identical embedded color images can share a texture while their material
