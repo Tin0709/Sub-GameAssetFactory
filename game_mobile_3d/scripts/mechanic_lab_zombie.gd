@@ -1572,6 +1572,12 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 	var distance := offset.length()
 	var stop_distance := _melee_approach if target_visible else LAB_LAST_SEEN_STOP_DISTANCE
 	var needs_approach := distance > stop_distance + MELEE_RANGE_TOLERANCE
+	# A riser can block the preferred approach distance while the target
+	# above it is already inside the authored attack range.
+	var melee_from_riser := in_lab and target_visible and needs_approach \
+		and point.y - position_now.y > _live_capsule.radius and height_delta <= _melee_reach \
+		and distance <= _melee_reach and _terrain_blocks_melee_approach(offset, distance)
+	needs_approach = needs_approach and not melee_from_riser
 	if in_lab and not target_visible and is_on_floor() and not _corpse_floor.disabled:
 		if not needs_approach and sample_ai and not _sighting_probe_attempted:
 			_try_sighting_probe()
@@ -1607,7 +1613,8 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 	if target_visible and _attack_cooldown <= 0.0 and height_delta <= _melee_reach \
 			and _is_in_melee_cone(offset):
 		var target_position := target.global_position
-		if in_lab and not sample_ai and not _confirm_windup_target(target_position):
+		if in_lab and (not sample_ai or melee_from_riser) \
+				and not _confirm_windup_target(target_position, melee_from_riser):
 			_play_loop(IDLE)
 			return Vector3.ZERO
 		_windup_target_start = target_position
@@ -1637,14 +1644,29 @@ func _limit_lab_pursuit_to_floor(travel: Vector3, delta: float) -> Vector3:
 		return Vector3.ZERO
 	return ((endpoint - global_position) / delta).limit_length(travel.length())
 
-func _confirm_windup_target(point: Vector3) -> bool:
+func _terrain_blocks_melee_approach(offset: Vector3, distance: float) -> bool:
+	if not is_on_floor() or not is_on_wall() \
+			or get_real_velocity().dot(offset) >= MIN_WALL_PROGRESS_SPEED * distance:
+		return false
+	for index in get_slide_collision_count():
+		var collision := get_slide_collision(index)
+		for contact in collision.get_collision_count():
+			var blocker := collision.get_collider(contact)
+			if not (blocker is StaticBody3D or (blocker is RigidBody3D and blocker.freeze)):
+				continue
+			if collision.get_normal(contact).slide(Vector3.UP).dot(offset) < -0.1:
+				return true
+	return false
+
+func _confirm_windup_target(point: Vector3, melee_from_riser: bool) -> bool:
 	# Crowd sight runs on a staggered clock. The current target must still
 	# be in reach and in front before this tick can commit the windup.
 	var offset := point - global_position
 	if absf(offset.y) > _melee_reach:
 		return false
 	offset.y = 0.0
-	if offset.length_squared() > (_melee_approach + MELEE_RANGE_TOLERANCE) ** 2 or not _is_in_melee_cone(offset):
+	var start_range := _melee_reach if melee_from_riser else _melee_approach + MELEE_RANGE_TOLERANCE
+	if offset.length_squared() > start_range ** 2 or not _is_in_melee_cone(offset):
 		return false
 	_sample_target_sight(point)
 	return _target_visible
