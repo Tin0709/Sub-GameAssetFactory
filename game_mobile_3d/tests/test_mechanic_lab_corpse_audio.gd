@@ -1,0 +1,98 @@
+extends SceneTree
+
+const LAB := preload("res://scenes/dev/MechanicLab.tscn")
+const ZOMBIE := preload("res://scripts/mechanic_lab_zombie.gd")
+var failures: Array[String] = []
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(condition: bool, message: String) -> void:
+	if not condition:
+		failures.append(message)
+		push_error(message)
+
+func ticks(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+func run() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(2)
+	var group := lab.get_node("Zombies")
+	var audio := lab.get_node("CombatAudio")
+	check(group.has_signal(&"corpse_impact"), "The Lab routes a real ragdoll impact to combat audio")
+	if not failures.is_empty():
+		lab.free()
+		quit(1)
+		return
+	for enabled in [true, false]:
+		lab._set_combat_audio(enabled)
+		await check_step_drop(lab, group, enabled)
+	await check_budget(lab, audio)
+	print("LAB_CORPSE_AUDIO failures=", failures)
+	lab.free()
+	quit(0 if failures.is_empty() else 1)
+
+func check_step_drop(lab: Node3D, group: Node3D, enabled: bool) -> void:
+	var player: CharacterBody3D = lab.player
+	lab.reset_player()
+	await ticks(2)
+	if not lab._select_arena_layout(3):
+		check(false, "The public stone step is available")
+		return
+	group.set_actions_stuff_animation(true)
+	group.corpse_lifetime = 1.2
+	group._spawn_serial = 8
+	if not group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, true):
+		check(false, "The source Baby Zombie is available")
+		return
+	var zombie := group.get_child(0) as ZOMBIE
+	zombie.set_physics_process(false)
+	zombie.position = Vector3(-2.2, 1.003, -3.0)
+	zombie.rotation.y = 0.09
+	zombie.reset_physics_interpolation()
+	zombie.animation.play(ZOMBIE.ActionsStuff.ATTACK, 0.0)
+	zombie.animation.advance(0.0)
+	zombie.animation.seek(0.285, true)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	await ticks(2)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	var events: Array[Dictionary] = []
+	var collect := func(point: Vector3, receiver: CollisionObject3D, impulse: float):
+		events.append({"point": point, "body": receiver.name, "impulse": impulse, "age": zombie._corpse_age})
+	group.connect(&"corpse_impact", collect)
+	zombie.take_hit(zombie.health, Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(25.0)),
+		Vector2.ZERO, 0.0, 500.0, ZOMBIE.DeathStrike.SABRE_GROUND)
+	zombie.set_physics_process(true)
+	await ticks(76)
+	group.disconnect(&"corpse_impact", collect)
+	if enabled:
+		check(events.size() == 2, "The step fall produces one stone cue and one grass cue")
+		if events.size() == 2:
+			check(events[0].body == &"StepPlatform" and absf(events[0].point.y - 1.0) < 0.02,
+				"The first cue comes from a contact on the stone top")
+			check(events[1].body == &"Ground" and absf(events[1].point.y) < 0.02,
+				"The second cue comes from a contact with the lower grass")
+			check(events[1].age - events[0].age > 0.25, "The stone and grass cues come from separate landings")
+	else:
+		check(events.is_empty(), "Muting combat audio skips ragdoll impact detection")
+	print("CORPSE_IMPACTS enabled=", enabled, " events=", events)
+
+func check_budget(lab: Node3D, audio: Node) -> void:
+	lab._set_combat_audio(true)
+	var ear: Vector3 = audio.zombie_listener.global_position
+	for distance in [60.0, 6.0, 5.0, 3.0, 1.0, 2.0]:
+		audio.queue_corpse_impact(ear + Vector3.RIGHT * distance, "grass", 14.0)
+	audio.flush_zombie_combat_cues()
+	var distances: Array[float] = []
+	for voice: AudioStreamPlayer3D in audio._corpse_impact_voices:
+		if voice.stream != null:
+			distances.append(voice.global_position.distance_to(ear))
+	distances.sort()
+	check(distances == [1.0, 2.0], "The two nearest body impacts use independent voices")
+	lab._set_combat_audio(false)
+	for voice: AudioStreamPlayer3D in audio._corpse_impact_voices:
+		check(voice.stream == null, "Muting clears every corpse impact voice")
