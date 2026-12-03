@@ -922,6 +922,8 @@ func _apply_contact(zombie: Zombie, point: Vector3, clip: String, index: int, se
 	sabre_contact.emit(point, direction, clip, index, serial, lethal)
 	if not visual.is_empty():
 		visual.splash = splash
+		if splash:
+			visual.splash_anchor = point
 		if sparse_splash:
 			visual.sparse_splash = true
 		if spark_priority_distance_squared >= 0.0:

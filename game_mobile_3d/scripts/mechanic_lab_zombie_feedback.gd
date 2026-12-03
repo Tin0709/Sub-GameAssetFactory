@@ -43,12 +43,12 @@ func _create_individual_bar() -> void:
 	bar.position.y = HealthBars.BAR_HEIGHT
 
 func show_hit(amount: int, remaining: int, maximum: int, hit_index: int, origin: Vector3,
-		splash := false, number_opacity := 1.0) -> void:
+		splash := false, number_opacity := 1.0, splash_anchor := Vector3.INF) -> void:
 	var latest := hit_index > _health_hit_index
 	show_hit_health(remaining, maximum, hit_index)
 	if latest and not splash and health_bars != null:
 		health_bars.mark_direct_hit(self if remaining > 0 else null)
-	_spawn_number(amount, origin, splash, number_opacity)
+	_spawn_number(amount, origin, splash, number_opacity, splash_anchor)
 
 func show_hit_health(remaining: int, maximum: int, hit_index: int) -> void:
 	# A projectile can present a newer hit while a melee pose is still in flight.
@@ -99,13 +99,13 @@ func _remove_batched_bar() -> void:
 func damage_number_origin() -> Vector3:
 	return global_position + Vector3.UP * 2.40
 
-func _spawn_number(amount: int, origin: Vector3, splash: bool, opacity: float) -> void:
+func _spawn_number(amount: int, origin: Vector3, splash: bool, opacity: float, splash_anchor: Vector3) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var side := camera.global_basis.x if camera != null else Vector3.RIGHT
 	var lateral := side * (1.0 if _serial % 2 == 0 else -1.0)
 	_serial += 1
 	if damage_numbers != null:
-		damage_numbers.add_number(amount, origin, lateral, splash, opacity)
+		damage_numbers.add_number(amount, origin, lateral, splash, opacity, splash_anchor)
 	else:
 		spawn_number(amount, digits, effects, origin, lateral, Color(1.0, 1.0, 1.0, opacity))
 

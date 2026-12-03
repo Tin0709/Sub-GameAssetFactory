@@ -54,6 +54,7 @@ class DamageNumber:
 	var glyph_scale := 1.0
 	var layout_extent: Vector2
 	var origin: Vector3
+	var splash_anchor: Vector3
 	var travel: Vector3
 	var age := 0.0
 	var splash := false
@@ -92,10 +93,12 @@ func setup(glyphs: Array[Texture2D]) -> void:
 	multimesh.instance_count = INITIAL_CAPACITY
 	multimesh.visible_instance_count = 0
 
-func add_number(amount: int, origin: Vector3, lateral: Vector3, splash := false, peak_opacity := 1.0) -> void:
+func add_number(amount: int, origin: Vector3, lateral: Vector3, splash := false, peak_opacity := 1.0,
+		splash_anchor := Vector3.INF) -> void:
 	var number: DamageNumber = DamageNumber.new() if _available_numbers.is_empty() else _available_numbers.pop_back()
 	number.age = 0.0
 	number.splash = splash
+	number.splash_anchor = splash_anchor
 	number.peak_opacity = peak_opacity
 	number.pending = true
 	number.layout_pending = true
@@ -282,9 +285,6 @@ static func _opacity_near_player_popup(bounds: Rect2, player_bounds: Array[Rect2
 
 func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 	var bar_cells := _damage_bar_cells(side, up)
-	if _numbers.size() == 1 and _numbers[0].splash and bar_cells.is_empty():
-		_numbers[0].layout_pending = false
-		return
 	var steps := LAYOUT_STEPS
 	if not bar_cells.is_empty():
 		steps = LAYOUT_STEPS.duplicate()
@@ -294,10 +294,20 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 	var new_direct_ranges: Array[Rect2] = []
 	var indices := _layout_indices()
 	var view_ranges: Dictionary[int, Rect2] = {}
+	var viewport_plane := Rect2()
 	for index in indices:
 		var number := _numbers[index]
 		if not number.splash:
 			view_ranges[index] = _direct_pop_view_range(number, camera, side, number.layout_extent)
+		elif number.splash_anchor.is_finite():
+			if not viewport_plane.has_area():
+				viewport_plane = _viewport_in_camera_plane(camera, side, up)
+			var edge_range := _splash_pop_view_range(number, camera, side, up, viewport_plane)
+			if edge_range.has_area():
+				view_ranges[index] = edge_range
+	if _numbers.size() == 1 and _numbers[0].splash and bar_cells.is_empty() and view_ranges.is_empty():
+		_numbers[0].layout_pending = false
+		return
 	var dense_bounds := _dense_layout_bounds(side, up, steps, indices, view_ranges)
 	var dense_counts := PackedInt32Array()
 	if dense_bounds.has_area():
@@ -318,7 +328,7 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 		var number := _numbers[index]
 		var centre := Vector2(number.centre.dot(side), number.centre.dot(up))
 		var extent := number.layout_extent
-		var view_range := Rect2() if number.splash else view_ranges[index]
+		var view_range: Rect2 = view_ranges.get(index, Rect2())
 		var fits_view := view_range.has_area()
 		var reach := Vector2(minf(extent.x * 2.0, 1.0), extent.y * 2.0)
 		var pop_travel := POP_TRAVEL if number.splash else DIRECT_POP_TRAVEL
@@ -364,6 +374,32 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 		var index := new_direct[i]
 		_refine_direct_pop(_numbers[index], index, side, up, steps, bar_cells, pending_count > LAYOUT_LIMIT,
 			pop_frames, new_direct_ranges[i])
+
+static func _viewport_in_camera_plane(camera: Camera3D, side: Vector3, up: Vector3) -> Rect2:
+	var viewport := camera.get_viewport().get_visible_rect()
+	var top_left := camera.project_position(viewport.position, camera.near)
+	var bottom_right := camera.project_position(viewport.end, camera.near)
+	return Rect2(Vector2(top_left.dot(side), bottom_right.dot(up)),
+		Vector2((bottom_right - top_left).dot(side), (top_left - bottom_right).dot(up)))
+
+static func _splash_pop_view_range(number: DamageNumber, camera: Camera3D, side: Vector3, up: Vector3,
+		viewport: Rect2) -> Rect2:
+	var extent := number.layout_extent
+	var centre := Vector2(number.centre.dot(side), number.centre.dot(up))
+	var travel := Vector2(number.travel.dot(side), number.travel.dot(up)) * POP_TRAVEL
+	var face := Rect2(centre - extent, extent * 2.0)
+	var sweep := face.merge(Rect2(face.position + travel, face.size))
+	if viewport.encloses(sweep):
+		return Rect2()
+	# Keep the popup near its hit. Never pull a distant source into the frame.
+	var anchor := Vector2(number.splash_anchor.dot(side), number.splash_anchor.dot(up))
+	if not viewport.has_point(anchor) or camera.is_position_behind(number.splash_anchor):
+		return Rect2()
+	var limit := extent * 2.0
+	var allowed := Rect2(viewport.position - sweep.position, viewport.size - sweep.size)
+	if not allowed.has_area():
+		return Rect2()
+	return allowed.intersection(Rect2(-limit, limit * 2.0))
 
 func _direct_pop_view_range(number: DamageNumber, camera: Camera3D, side: Vector3, extent: Vector2) -> Rect2:
 	if camera.is_position_behind(number.centre):
