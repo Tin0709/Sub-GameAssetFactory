@@ -68,28 +68,41 @@ func _run() -> void:
 		_check(is_zero_approx(rise) or is_equal_approx(rise,1.0), "The church hillside rises one block at each terrain step")
 		risers += int(is_equal_approx(rise,1.0))
 	_check(risers == 5, "The church platform is five terrain blocks above the street")
-	_check(_height(terrain, 53, -37) >= 5.0, "The northeastern cliffs retain their relief")
+	_check(_height(terrain, 58.5, -42.5) >= 8.0, "The main outcrop retains a high summit")
 
 	var crowns := 0
 	var fragments := 0
 	for x: int in range(floori(_site(42, 0).x), ceili(_site(72, 0).x)):
 		for z: int in range(floori(_site(0, -47).y), ceili(_site(0, -26).y)):
 			var summit: float = terrain.height_at(x + 0.5, z)
-			if terrain.surface_at(x + 0.5, z) != &"rock" or summit < 2.0:
+			if terrain.surface_at(x + 0.5, z) != &"ridge_stone" or summit < 2.0:
 				continue
 			crowns += 1
 			if summit - terrain.height_at(x + 0.5, z + 1.0) >= 1.25:
 				fragments += 1
-	_check(crowns >= 160 and fragments >= 25, "Expanded cliffs retain staggered high and exposed rock faces")
-	var rim := PackedVector2Array([Vector2(61, -21), Vector2(70, -24), Vector2(76, -30),
-		Vector2(77, -40), Vector2(73, -46), Vector2(64, -48)])
+	_check(crowns >= 135 and fragments >= 12, "The ridge retains extensive stone with staggered rock faces")
+	for z: int in range(-54,-37):
+		var straight_wall := 0
+		for x: int in range(54,87):
+			var rise: float = terrain.height_at(x+0.5,z) - terrain.height_at(x+0.5,z+1)
+			straight_wall = straight_wall + 1 if rise >= 2.0 else 0
+			_check(straight_wall < 9, "Tall exposed stone faces break into shifting buttresses")
+	var rim := PackedVector2Array([Vector2(64.2,-8.0),Vector2(63.8,-17.0),Vector2(63.5,-22.0),
+		Vector2(67.3,-25.5),Vector2(71.5,-29.2),Vector2(73.9,-34.3),Vector2(74.8,-40.2),
+		Vector2(72.5,-45.5),Vector2(68.0,-48.7),Vector2(62.7,-49.8)])
+	var worn_samples := 0
+	var samples := 0
 	for i: int in range(1, rim.size()):
 		var grades: Array[float] = []
 		for step: int in 30:
 			var point := rim[i - 1].lerp(rim[i], step / 29.0)
 			grades.append(_height(terrain, point.x, point.y))
+			var world := _site(point.x,point.y)
+			samples += 1
+			worn_samples += int(terrain.surface_at(world.x,world.y) in [&"dirt",&"gravel"])
 		for step: int in range(1, grades.size()):
 			_check(absf(grades[step] - grades[step - 1]) <= 0.5, "Eastern cliff path must remain walkable")
+	_check(worn_samples >= samples-7, "The continuous footpath leads from Main Street around the ridge")
 	var furrow_samples: Array[Vector2] = []
 	for center_x: float in [_site(20.5, 0).x, _site(46.5, 0).x]:
 		var field_rises := 0
