@@ -39,8 +39,10 @@ func _places() -> void:
 		for z in range(-45,-34,3):
 			place("kit", "headstone_a" if (x + z) % 2 == 0 else "headstone_b",
 				"ChurchHill", Vector2(x,z), 0.)
+	var lights: Array[Vector2] = [Vector2(-26.2,-20.9),Vector2(-6.15,-20.45),Vector2(-35.0,-25.35)]
 	for x in [-78.,-61.,-46.,-26.,-9.,11.,24.,43.,62.,81.]:
-		var point := Vector2(x,-8.55)
+		lights.append(Vector2(x,-8.55))
+	for point: Vector2 in lights:
 		var pole := place("kit","lamppost","Town",point,0.)
 		if pole != null:
 			var light := OmniLight3D.new()
@@ -159,6 +161,9 @@ func place(folder: String, id: String, district: String, p: Vector2, yaw: float)
 		for mesh: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
 			if mesh.mesh != null:
 				mesh.create_trimesh_collision()
+	elif id in ["park_bench","park_notice"]:
+		var bounds := Vector3(1.66,0.55,0.57) if id == "park_bench" else Vector3(1.48,1.68,0.52)
+		_world.dressing_collision(model,bounds,Vector3(0.0,bounds.y*0.5,0.0))
 	elif id in ["town_pickup", "farm_wagon", "hay_bales", "farm_tractor"]:
 		var size := Vector3(2.,1.48,4.34) if id=="town_pickup" else Vector3(1.04,.81,2.28)
 		if id=="hay_bales":
@@ -403,6 +408,9 @@ func _road_paint() -> void:
 			_paint(batch,x,Terrain.ROAD_Z - 3.15 + i*.63, 1.85,.20, Color("d4cdbb"))
 	for x in range(27,53,3):
 		_paint(batch,x,-10.29,.07,2.25,Color("d4cdbb"))
+	var north_crossing := Layout.from_reference(Vector2(-33.5,-28.0))
+	for i in range(-3,4):
+		_paint(batch,north_crossing.x,north_crossing.y+i*0.56,1.72,0.18,Color("d4cdbb"))
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.roughness = .94

@@ -12,6 +12,7 @@ const SPAWN := Vector2(-42, -8.1)
 const DISTRICTS: Array[String] = ["Town", "Neighborhood", "Farms", "ChurchHill", "CreekValley", "Cliffs"]
 const REVIEW_POINTS := {
 	"Main Street": Vector2(-43, -1),
+	"Town Park": Vector2(-25.2,-23.5),
 	"Church": Vector2(-69, -35),
 	"Farms": Vector2(31, 27),
 	"Creek": Vector2(-25, 28),
@@ -40,7 +41,11 @@ const BUILDINGS := [
 
 const PROPS := [
 	["Neighborhood","swing",-37.,-23.,0.], ["Neighborhood","slide",-28.,-22.,90.],
-	["Neighborhood","picnic",-32.,-19.,0.], ["Neighborhood","picnic",-22.,-20.,90.],
+	["Neighborhood","picnic",-33.8,-20.9,0.],
+	["Neighborhood","park_notice",-25.6,-16.25,0.],
+	["Neighborhood","park_bench",-34.9,-21.55,0.],
+	["Neighborhood","park_bench",-30.85,-25.15,180.],
+	["Town","park_bench",-5.68,-21.1,90.],
 	["CreekValley","picnic",-38.,12.,12.], ["CreekValley","footbridge",-23.,31.,-6.],
 	["Farms","culvert",73.,37.,0.],
 ]
@@ -49,6 +54,7 @@ const TREE_ANCHORS := [
 	Vector2(-84,-34), Vector2(-82,-49), Vector2(-57,-35), Vector2(-51,-44),
 	Vector2(-34,-45), Vector2(-19,-42), Vector2(-3,-43), Vector2(15,-42),
 	Vector2(37,-21), Vector2(-48,-21), Vector2(-33,-21),
+	Vector2(-31.8,-24.1),Vector2(-37.6,-19.8),Vector2(-5.5,-16.7),
 	Vector2(-76,6), Vector2(-68,12), Vector2(-43,9), Vector2(-27,13),
 	Vector2(-11,10), Vector2(4,7), Vector2(18,5), Vector2(27,4),
 	Vector2(67,4), Vector2(81,4), Vector2(-13,22), Vector2(-18,21),

@@ -129,25 +129,26 @@ const TOWN_GROUND: Array[Array] = [
 	[Rect2(57.7, -17.2, 2.8, 8.0), Surface.GRAVEL],
 	[Rect2(76.0, -14.1, 2.25, 5.75), Surface.SIDEWALK],
 ]
-const PARK_LOOP: Array[Vector2] = [
-	Vector2(-39.8, -25), Vector2(-39.8, -21.5), Vector2(-36.3, -19.0),
-	Vector2(-32, -18.8), Vector2(-26.1, -18.8), Vector2(-22.0, -20.0),
-	Vector2(-22.7, -23.0), Vector2(-27.6, -25.3), Vector2(-34.0, -25.7),
-	Vector2(-39.8, -25.0),
-]
-const PARK_CENTER_WALK: Array[Vector2] = [
-	Vector2(-33.5, -29.5), Vector2(-33.5, -25.7), Vector2(-34.2, -23.4),
-	Vector2(-33.0, -21.9), Vector2(-32.0, -18.8),
-]
 const PARK_TOWN_WALK: Array[Vector2] = [
-	Vector2(-22, -20), Vector2(-23.6, -18.2), Vector2(-24, -15.7),
-	Vector2(-24, -12.2), Vector2(-24, -8.3),
+	Vector2(-24.0,-8.0), Vector2(-24.0,-15.7), Vector2(-23.6,-18.2),
+	Vector2(-24.5,-20.2), Vector2(-25.2,-23.5), Vector2(-27.0,-25.55),
+	Vector2(-33.5,-26.05), Vector2(-33.5,-29.1),
+]
+const PARK_SWING_WALK: Array[Vector2] = [
+	Vector2(-33.5,-26.05), Vector2(-36.5,-25.15), Vector2(-36.8,-23.9),
+]
+const PARK_SEATS_WALK: Array[Vector2] = [
+	Vector2(-24.5,-20.2), Vector2(-27.4,-19.7), Vector2(-31.7,-19.6), Vector2(-34.0,-20.75),
+]
+const CIVIC_PASSAGE: Array[Vector2] = [
+	Vector2(-7.45,-8.0), Vector2(-7.45,-13.8), Vector2(-7.75,-16.8),
+	Vector2(-7.75,-23.85), Vector2(-5.0,-26.4), Vector2(-3.4,-27.0),
 ]
 const PARK_POCKETS: Array[Array] = [
-	[Rect2(-39.15, -24.5, 4.5, 2.8), Surface.DIRT],
-	[Rect2(-30.8, -23.6, 5.2, 3.05), Surface.DIRT],
-	[Rect2(-33.9, -20.1, 4.4, 2.25), Surface.SIDEWALK],
-	[Rect2(-24.2, -21.1, 3.4, 2.3), Surface.SIDEWALK],
+	[Rect2(-39.15,-24.6,4.65,3.1), Surface.DIRT],
+	[Rect2(-30.4,-23.2,4.1,3.0), Surface.DIRT],
+	[Rect2(-35.4,-21.45,4.4,2.15), Surface.SIDEWALK],
+	[Rect2(-7.45,-21.65,3.4,2.55), Surface.SIDEWALK], # Small civic rest court.
 ]
 const FARM_YARDS: Array[Array] = [
 	[Rect2(8.2, 24.2, 7.0, 3.8), Surface.GRAVEL], # Farmhouse
@@ -218,14 +219,22 @@ static func sample(world: Vector2) -> Vector4:
 		var paving := _ground_patch(point, TOWN_GROUND)
 		if paving >= 0:
 			surface = paving
-		if x >= -42.0 and x < -19.0 and z >= -30.0:
+		if x >= -41.0 and x < -21.0 and z >= -30.0:
 			var park_ground := _ground_patch(point, PARK_POCKETS)
 			if park_ground >= 0:
 				surface = park_ground
-			elif _path_distance_squared(point, PARK_LOOP) <= 1.0 or (
-				_path_distance_squared(point, PARK_CENTER_WALK) <= 0.95 * 0.95
-				or _path_distance_squared(point, PARK_TOWN_WALK) <= 0.95 * 0.95
+				height = 0.0
+			elif surface != Surface.ROAD and (
+				_path_distance_squared(point,PARK_TOWN_WALK) <= 0.94 * 0.94
+				or _path_distance_squared(point,PARK_SWING_WALK) <= 0.89 * 0.89
+				or _path_distance_squared(point,PARK_SEATS_WALK) <= 0.83 * 0.83
 			):
+				surface = Surface.SIDEWALK
+				height = 0.0
+		if x > -10.0 and x < -2.2 and z > -28.6:
+			var civic_ground := _ground_patch(point,PARK_POCKETS)
+			if civic_ground == Surface.SIDEWALK or _path_distance_squared(point,CIVIC_PASSAGE) <= 0.98 * 0.98:
+				height = 0.0
 				surface = Surface.SIDEWALK
 
 	if _inside(point, Rect2(-29, 18.0, 12, 11.5)) or _inside(point, Rect2(2.5, 10.0, 70, 22.5)):
