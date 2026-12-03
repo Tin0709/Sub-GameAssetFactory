@@ -15,6 +15,7 @@ const DOORS := [
 	["Barn","barn",Vector2(30.955,23.70)],
 	["Workshop","workshop",Vector2(55.965,27.90)],
 	["Greenhouse","greenhouse",Vector2(-24.995,24.78)],
+	["East Trail Storehouse","east_trail_storehouse",Vector2(146.7,-15.09)],
 ]
 
 var failures: Array[String] = []
@@ -88,6 +89,11 @@ func _verify() -> void:
 	print("THE_CREEK_STREET player=",player.global_position," floor=",player.is_on_floor())
 	if not road_crossed or absf(player.global_position.z-Layout.STREET_Z) > .1 or not player.is_on_floor():
 		failures.append("Main Street could not be followed from west to east.")
+	world.move_player(Layout.from_reference(Vector2(142.75,-4.0)))
+	await _ticks(18)
+	await _walk_route(player,[Vector2(142.75,0.2),Vector2(142.65,7.1),Vector2(145.6,14.9),
+		Vector2(143.5,22.8),Vector2(138.8,29.5),Vector2(132.0,32.6),Vector2(124.0,29.8),
+		Vector2(117.0,25.0)],"East Trailhead to the existing farm path")
 	var farm_route: Array[Vector2] = [
 		Vector2(53,0),Vector2(53,6),Vector2(50,9),Vector2(39,13),Vector2(31,14),
 	]
