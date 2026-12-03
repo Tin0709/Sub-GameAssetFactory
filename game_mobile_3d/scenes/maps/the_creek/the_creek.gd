@@ -123,7 +123,13 @@ func _place_building(item: Array) -> void:
 	var id: String = item[1]
 	var model: Node3D
 	var walk_in: bool = item[7]
-	if id in ["farmhouse","house_charcoal","house_garage"] and OS.get_environment("GAF_THE_CREEK_FURNITURE") != "authored":
+	var use_md2_furniture := OS.get_environment("GAF_THE_CREEK_FURNITURE") != "authored"
+	var deeper_cottage := false
+	if id in Layout.DEEPER_COTTAGES and OS.get_environment("GAF_THE_CREEK_COTTAGES") != "baseline":
+		if id != "house_charcoal" or use_md2_furniture:
+			model = sources.model("cottage_scale/buildings",id,true)
+			deeper_cottage = model != null
+	if model == null and id in ["farmhouse","house_charcoal","house_garage"] and use_md2_furniture:
 		model = sources.model("md2_preview/buildings",id,true)
 	if Layout.COTTAGE_ROOMS.has(id) or id == "house_garage":
 		if model == null:
@@ -137,15 +143,19 @@ func _place_building(item: Array) -> void:
 	model.position = Vector3(spot.x, terrain.height_at(spot.x, spot.y) + .017, spot.y)
 	model.set_meta("building_asset",id)
 	model.set_meta("walk_in",walk_in)
+	model.set_meta("deeper_cottage",deeper_cottage)
 	district(item[0]).add_child(model)
 	placed_buildings += 1
 	if walk_in:
+		var rear_extension := Layout.COTTAGE_DEPTH_EXTENSION if deeper_cottage else 0.0
+		var roof_site := spot - Vector2(0.0,rear_extension * .5)
+		var roof_radius := Vector2(item[5],item[6] + rear_extension) * .5
 		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			var label := str(mesh.name)
 			if label.begins_with("Shell_") or label.begins_with("Floor_"):
 				_attach_structure_collision(mesh,model,id)
 			elif label.begins_with("Roof_"):
-				_roofs.append({"node":mesh, "site":spot, "radius":Vector2(item[5],item[6]) * .5})
+				_roofs.append({"node":mesh, "site":roof_site, "radius":roof_radius})
 			elif label.begins_with("Interior_"):
 				mesh.visibility_range_end = 41.
 			elif label.begins_with("Door_"):
@@ -188,11 +198,12 @@ func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 				furniture.append([bounds.get_center(),bounds.size])
 	if Layout.COTTAGE_ROOMS.has(id):
 		var side: float = Layout.COTTAGE_ROOMS[id][1]
+		var rear_shift := Layout.COTTAGE_FURNITURE_REAR_SHIFT if model.get_meta("deeper_cottage",false) else 0.0
 		furniture = [
-			[Vector3(1.66*side,.58,-.58),Vector3(1.31,.75,2.35)],
-			[Vector3(-1.46*side,.83,-1.14),Vector3(1.93,1.25,1.25)],
-			[Vector3(-1.46*side,.48,-.03),Vector3(.80,.55,.81)],
-			[Vector3(1.70*side,.44,.80),Vector3(.97,.48,.38)],
+			[Vector3(1.66*side,.58,-.58-rear_shift),Vector3(1.31,.75,2.35)],
+			[Vector3(-1.46*side,.83,-1.14-rear_shift),Vector3(1.93,1.25,1.25)],
+			[Vector3(-1.46*side,.48,-.03-rear_shift),Vector3(.80,.55,.81)],
+			[Vector3(1.70*side,.44,.80-rear_shift),Vector3(.97,.48,.38)],
 		]
 		var source_bed := model.find_child("Interior_MD2_SM_Bed_Red",true,false) as MeshInstance3D
 		if source_bed:
