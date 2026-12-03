@@ -115,9 +115,70 @@ const RIDGE_BLOCKS: Array[Array] = [
 	[Rect2(71, -30, 1, 1), 1.75, true],
 ]
 
-const FORECOURTS: Array[Rect2] = [
-	Rect2(-76, -12.5, 18, 4), Rect2(-54, -13, 29, 4),
-	Rect2(-20, -13, 16, 4), Rect2(-2, -14, 20, 5), Rect2(20, -14, 28, 5),
+# The north sidewalk stays continuous, with individual pedestrian and vehicle
+# surfaces branching into each town property.
+const TOWN_GROUND: Array[Array] = [
+	[Rect2(-73.5, -12.2, 10.4, 3.85), Surface.SIDEWALK], # Gas pump frontage
+	[Rect2(-77, -15.8, 4.5, 7.7), Surface.ROAD],
+	[Rect2(-63.5, -12.4, 4.7, 3.4), Surface.GRAVEL],
+	[Rect2(-51.8, -10.8, 18.9, 2.2), Surface.SIDEWALK], # Shops market court
+	[Rect2(-42.4, -10.4, 12.6, 1.85), Surface.SIDEWALK],
+	[Rect2(-32.3, -13.7, 6.1, 4.9), Surface.ROAD],
+	[Rect2(-21.5, -12.4, 9.4, 4.1), Surface.SIDEWALK], # Clinic entrance
+	[Rect2(-13.1, -13.3, 4.8, 4.9), Surface.ROAD],
+	[Rect2(-3.7, -13.25, 16.3, 4.9), Surface.ROAD], # Fire Station engine bays
+	[Rect2(12.6, -13.15, 4.0, 4.9), Surface.SIDEWALK],
+	[Rect2(25.4, -12.5, 12.25, 1.2), Surface.SIDEWALK], # Motel room frontage
+	[Rect2(21.8, -11.3, 20.7, 3.0), Surface.ROAD],
+	[Rect2(-44.15, -31.5, 2.3, 4.2), Surface.SIDEWALK], # Homes
+	[Rect2(-33.15, -31.5, 2.3, 4.2), Surface.SIDEWALK],
+	[Rect2(-22.15, -31.5, 2.3, 4.2), Surface.SIDEWALK],
+	[Rect2(-11.15, -31.5, 2.3, 4.2), Surface.SIDEWALK],
+	[Rect2(53.0, -13.2, 2.2, 4.85), Surface.SIDEWALK],
+	[Rect2(57.7, -17.2, 2.8, 8.0), Surface.GRAVEL],
+	[Rect2(76.0, -14.1, 2.25, 5.75), Surface.SIDEWALK],
+]
+const PARK_LOOP: Array[Vector2] = [
+	Vector2(-39.8, -25), Vector2(-39.8, -21.5), Vector2(-36.3, -19.0),
+	Vector2(-32, -18.8), Vector2(-26.1, -18.8), Vector2(-22.0, -20.0),
+	Vector2(-22.7, -23.0), Vector2(-27.6, -25.3), Vector2(-34.0, -25.7),
+	Vector2(-39.8, -25.0),
+]
+const PARK_CENTER_WALK: Array[Vector2] = [
+	Vector2(-33.5, -29.5), Vector2(-33.5, -25.7), Vector2(-34.2, -23.4),
+	Vector2(-33.0, -21.9), Vector2(-32.0, -18.8),
+]
+const PARK_TOWN_WALK: Array[Vector2] = [
+	Vector2(-22, -20), Vector2(-23.6, -18.2), Vector2(-24, -15.7),
+	Vector2(-24, -12.2), Vector2(-24, -8.3),
+]
+const PARK_POCKETS: Array[Array] = [
+	[Rect2(-39.15, -24.5, 4.5, 2.8), Surface.DIRT],
+	[Rect2(-30.8, -23.6, 5.2, 3.05), Surface.DIRT],
+	[Rect2(-33.9, -20.1, 4.4, 2.25), Surface.SIDEWALK],
+	[Rect2(-24.2, -21.1, 3.4, 2.3), Surface.SIDEWALK],
+]
+const FARM_YARDS: Array[Array] = [
+	[Rect2(8.2, 24.2, 7.0, 3.8), Surface.GRAVEL], # Farmhouse
+	[Rect2(10.0, 27.4, 2.75, 2.6), Surface.DIRT],
+	[Rect2(23.65, 22.5, 15.4, 6.4), Surface.GRAVEL], # Barn and tractor court
+	[Rect2(25.0, 28.9, 8.6, 2.3), Surface.DIRT],
+	[Rect2(51.7, 26.0, 10.3, 4.0), Surface.GRAVEL], # Workshop
+	[Rect2(55.2, 29.6, 4.7, 1.7), Surface.DIRT],
+]
+const CREEK_PATH_WEST: Array[Vector2] = [
+	Vector2(-55.0, 0.8), Vector2(-54.6, 4.5), Vector2(-51.1, 7.45),
+	Vector2(-46.8, 8.0), Vector2(-42.2, 9.8), Vector2(-39.6, 12.6),
+]
+const CREEK_PATH_EAST: Array[Vector2] = [
+	Vector2(-24.0, 0.8), Vector2(-24.0, 4.85), Vector2(-27.2, 7.1),
+	Vector2(-32.1, 7.8), Vector2(-36.4, 10.2), Vector2(-39.6, 12.6),
+]
+const CREEK_POCKETS: Array[Array] = [
+	[Rect2(-40.0, 10.4, 3.85, 3.4), Surface.GRAVEL],
+	[Rect2(-39.45, 9.85, 2.9, 4.45), Surface.GRAVEL],
+	[Rect2(-29.75, 37.75, 3.2, 2.7), Surface.GRAVEL],
+	[Rect2(-29.15, 37.2, 2.6, 3.55), Surface.GRAVEL],
 ]
 
 
@@ -156,10 +217,19 @@ static func sample(world: Vector2) -> Vector4:
 	if z < -7.5 and z > -30 and x > -60 and x < 15 and _path_distance_squared(point, NEIGHBORHOOD_ROAD) <= 2.1 * 2.1:
 		height = 0.0
 		surface = Surface.ROAD
-	for apron: Rect2 in FORECOURTS:
-		if _inside(point, apron):
-			surface = Surface.GRAVEL
-			break
+	if z < -8.0 and z > -32.0 and x > -80.0 and x < 81.0:
+		var paving := _ground_patch(point, TOWN_GROUND)
+		if paving >= 0:
+			surface = paving
+		if x >= -42.0 and x < -19.0 and z >= -30.0:
+			var park_ground := _ground_patch(point, PARK_POCKETS)
+			if park_ground >= 0:
+				surface = park_ground
+			elif _path_distance_squared(point, PARK_LOOP) <= 1.0 or (
+				_path_distance_squared(point, PARK_CENTER_WALK) <= 0.95 * 0.95
+				or _path_distance_squared(point, PARK_TOWN_WALK) <= 0.95 * 0.95
+			):
+				surface = Surface.SIDEWALK
 
 	if _inside(point, Rect2(-29, 18.0, 12, 11.5)) or _inside(point, Rect2(2.5, 10.0, 70, 22.5)):
 		height = 0.0
@@ -175,11 +245,24 @@ static func sample(world: Vector2) -> Vector4:
 	):
 		height = 0.0
 		surface = Surface.DIRT
-	if _inside(point, Rect2(8, 23, 57, 6.5)) and surface != Surface.DIRT:
-		surface = Surface.GRAVEL
+	if z > 22.0 and z < 32.0 and x >= 8.0 and x < 63.0:
+		var farm_ground := _ground_patch(point, FARM_YARDS)
+		if farm_ground >= 0:
+			surface = farm_ground
+	if z > 0.0 and z < 14.5 and x > -57.0 and x < -22.0 and (
+		_path_distance_squared(point, CREEK_PATH_WEST) <= 1.22 * 1.22
+		or _path_distance_squared(point, CREEK_PATH_EAST) <= 1.18 * 1.18
+	):
+		height = minf(height, snappedf(z * 0.045, 0.25))
+		surface = Surface.DIRT
 	if x < -20 and z > 30 and _path_distance_squared(point, CREEK_TRAIL) <= 1.65 * 1.65:
 		height = minf(height, snappedf(maxf(0.0, (-x - 28.0) * 0.037), 0.25))
 		surface = Surface.DIRT
+	if x > -41.0 and x < -26.0 and z > 9.0 and z < 41.0:
+		var creek_ground := _ground_patch(point, CREEK_POCKETS)
+		if creek_ground >= 0:
+			height = 0.0
+			surface = creek_ground
 	if x >= 42.0 and x < 74.0 and z <= -27.0 and z >= -47.0:
 		for block: Array in RIDGE_BLOCKS:
 			var region: Rect2 = block[0]
@@ -315,6 +398,14 @@ static func _creek_height(z: float) -> float:
 	if z < 48.0:
 		return -2.95
 	return -3.25
+
+
+static func _ground_patch(point: Vector2, patches: Array[Array]) -> int:
+	for patch: Array in patches:
+		var bounds: Rect2 = patch[0]
+		if bounds.has_point(point):
+			return int(patch[1])
+	return -1
 
 
 static func _inside(point: Vector2, area: Rect2) -> bool:
