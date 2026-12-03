@@ -1,0 +1,168 @@
+extends RefCounted
+## Local preview assets stay outside the project and aren't available to exports.
+
+const TerrainSources = preload("res://scripts/world_map_source_terrain.gd")
+const Grove = preload("res://scripts/world_map_grove.gd")
+const OAK_MATERIAL := preload("res://materials/world_map_grove.gdshader")
+const SOURCE_EDITION := "2026-10-25 19-26-25/Game/Spicewood/"
+const WATER_FLOW := "Materials/Master/EnvironmentProps/Water/Textures/T_SpicewoodWaterFlow.png"
+const FLOW_SHA := "ef15dc05d70b4241082fd33cfca624506f8e127556859bd43a9f230d649ee92d"
+const WATER_NORMAL := "Materials/Common/T_WaterNormalShallow.png"
+const NORMAL_SHA := "b06be72b9ac55780c713f51629f56a2f0116aa1d150a624443cdd50b0d3a134d"
+
+const TILE_LAYER := {&"grass":0, &"dirt":3, &"rock":4, &"sidewalk":4,
+	&"farmland":2, &"gravel":4, &"streambed":4}
+const SURFACE_COLOR := {&"grass":Color("78914d"), &"dirt":Color("a87951"),
+	&"rock":Color("807e75"), &"road":Color("393c43"), &"sidewalk":Color("b0a498"),
+	&"farmland":Color("6e4731"), &"gravel":Color("8f8877"), &"streambed":Color("7b7770")}
+const SURFACE_TINT := {&"grass":Color.WHITE, &"dirt":Color.WHITE,
+	&"rock":Color("cbc5ba"), &"sidewalk":Color("d5cbc0"), &"farmland":Color("bd9b82"),
+	&"gravel":Color("b4a89c"), &"streambed":Color("8a9391")}
+
+var _assets: Dictionary[String, Node3D] = {}
+var missing: PackedStringArray
+var terrain_verified := false
+var oak_variants := 0
+var water_verified := false
+
+
+func _external_directory(key: String, defaults: String) -> String:
+	if not OS.has_feature("editor"):
+		return ""
+	var configured := OS.get_environment(key)
+	var folder := (OS.get_environment("USERPROFILE").path_join(defaults) if configured.is_empty()
+		else configured).replace("\\", "/").simplify_path().trim_suffix("/")
+	var project := ProjectSettings.globalize_path("res://").simplify_path().replace("\\", "/").trim_suffix("/")
+	if not folder.is_absolute_path() or folder.begins_with("res://") or folder.begins_with("user://"):
+		return ""
+	if folder.to_lower() == project.to_lower() or folder.to_lower().begins_with(project.to_lower() + "/"):
+		return ""
+	return folder if DirAccess.dir_exists_absolute(folder) else ""
+
+
+func _verified_texture(path: String, digest: String) -> ImageTexture:
+	if not FileAccess.file_exists(path) or FileAccess.get_sha256(path) != digest:
+		return null
+	var image := Image.load_from_file(path)
+	if image == null or image.is_empty():
+		return null
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+func landscape_materials() -> Dictionary:
+	var tiles := TerrainSources.load_tiles()
+	terrain_verified = tiles != null and tiles.get_layers() >= 5
+	var textures: Dictionary[int, ImageTexture] = {}
+	var result := {}
+	for surface: StringName in SURFACE_COLOR:
+		var material := StandardMaterial3D.new()
+		material.roughness = .94
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		material.albedo_color = SURFACE_COLOR[surface]
+		if terrain_verified and TILE_LAYER.has(surface):
+			var index: int = TILE_LAYER[surface]
+			if not textures.has(index):
+				textures[index] = ImageTexture.create_from_image(tiles.get_layer_data(index))
+			material.albedo_texture = textures[index]
+			material.albedo_color = SURFACE_TINT[surface]
+		result[surface] = material
+	return result
+
+
+func water_material() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://scenes/maps/the_creek/creek_water.gdshader")
+	var root := _external_directory("MD2_RESEARCH_ROOT", "Desktop/MD2 Research")
+	if not root.is_empty():
+		var art := root.path_join("extracted").path_join(SOURCE_EDITION)
+		var flow := _verified_texture(art.path_join(WATER_FLOW), FLOW_SHA)
+		var normals := _verified_texture(art.path_join(WATER_NORMAL), NORMAL_SHA)
+		water_verified = flow != null and normals != null
+		if water_verified:
+			material.set_shader_parameter("flow_map", flow)
+			material.set_shader_parameter("water_normals", normals)
+	material.set_shader_parameter("source_ready", water_verified)
+	return material
+
+
+func model(folder: String, id: String) -> Node3D:
+	var key := folder.path_join(id)
+	if not _assets.has(key):
+		var root := _external_directory("GAF_THE_CREEK_ASSETS", "Desktop/Dev/Blender BackUp/The Creek/exports")
+		if root.is_empty():
+			if not missing.has(key):
+				missing.append(key)
+			return null
+		var file := root.path_join(key + ".glb")
+		var object := _read_glb(file)
+		if object == null:
+			if not missing.has(key):
+				missing.append(key)
+			return null
+		_assets[key] = object
+	return _assets[key].duplicate() as Node3D
+
+
+func _read_glb(file: String) -> Node3D:
+	if not FileAccess.file_exists(file):
+		return null
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(file, state) != OK:
+		return null
+	return doc.generate_scene(state) as Node3D
+
+
+func source_oaks() -> Array[Array]:
+	var variants: Array[Array] = []
+	var root := _external_directory("MD2_RESEARCH_ROOT", "Desktop/MD2 Research")
+	if root.is_empty():
+		return variants
+	var file := root.path_join(Grove.SOURCE_MANIFEST)
+	if not FileAccess.file_exists(file):
+		return variants
+	var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(file))
+	if not manifest is Dictionary or manifest.get("schema") != "private_world_map_oaks_v1":
+		return variants
+	var verify := Grove.new()
+	var atlas_path := verify._checked_source_path(root, manifest.get("atlas"), "png")
+	if atlas_path.is_empty():
+		verify.free()
+		return variants
+	var atlas := _verified_texture(atlas_path, manifest.atlas.sha256)
+	if atlas == null:
+		verify.free()
+		return variants
+	var leaf := ShaderMaterial.new()
+	leaf.shader = OAK_MATERIAL
+	leaf.set_shader_parameter("use_source_atlas", true)
+	leaf.set_shader_parameter("source_atlas", atlas)
+	for row: Variant in manifest.get("meshes", []):
+		var path := verify._checked_source_path(root, row, "glb")
+		var tree := _read_glb(path) if not path.is_empty() else null
+		if tree == null:
+			continue
+		var pieces: Array[Dictionary] = []
+		for visual: MeshInstance3D in tree.find_children("*", "MeshInstance3D", true, false):
+			if visual.mesh == null:
+				continue
+			var offset := Transform3D(Basis.IDENTITY, Vector3(.5, 0., .5))
+			var local := visual.transform
+			var parent := visual.get_parent()
+			while parent is Node3D:
+				local = parent.transform * local
+				parent = parent.get_parent()
+			pieces.append({"mesh":visual.mesh, "transform":offset * local, "material":leaf})
+		tree.free()
+		if not pieces.is_empty():
+			variants.append(pieces)
+	verify.free()
+	oak_variants = variants.size()
+	return variants
+
+
+func release() -> void:
+	for object: Node3D in _assets.values():
+		object.free()
+	_assets.clear()
