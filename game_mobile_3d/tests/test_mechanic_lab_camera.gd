@@ -58,6 +58,7 @@ func run() -> void:
 	await check_arena_contact_cover(lab)
 	await check_arena_landing_spark_cover(lab)
 	await check_blade_spark_cover(lab)
+	check_aerial_spark_view_priority(lab)
 	check_shockwave_render_hitch(lab)
 	check_ground_spark_render_hitch(lab)
 	await check_melee_combo_shakes(lab)
