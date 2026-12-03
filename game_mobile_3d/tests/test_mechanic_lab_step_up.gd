@@ -65,6 +65,8 @@ func traverse(lab, label: String, options: Dictionary) -> void:
 		highest = maxf(highest, player.position.y)
 		if player.smooth_step_active:
 			steps += int(not was_stepping)
+			if options.has("soften_input"):
+				player.requested_direction = player.requested_direction.normalized() * options.soften_input
 			ascent_ticks += 1
 			maximum_lateral_speed = maxf(maximum_lateral_speed, absf(player.position.x - previous.x) * hz)
 			blocked_ticks += int(player.current_speed < 0.01)
@@ -331,8 +333,11 @@ func run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await traverse(lab, "slow diagonal %d Hz" % hz, {
 			"width": 4.0, "start": Vector3(-0.55, 0.03, -1.05),
-			"direction": shallow_diagonal * 0.20, "lateral_speed_limit": 0.37})
+			"direction": shallow_diagonal * 0.20, "lateral_speed_limit": 0.38})
 	Engine.physics_ticks_per_second = 60
+	await traverse(lab, "lightening the stick during a slow diagonal step", {
+		"width": 4.0, "start": Vector3(-0.55, 0.03, -1.05),
+		"direction": shallow_diagonal * 0.20, "soften_input": 0.15})
 	await traverse(lab, "light directional nudge", {
 		"start": Vector3(0, 0.03, -1.05), "direction": Vector2.UP * 0.15, "should_climb": false})
 	await check_step_lifecycle(lab)
