@@ -16,7 +16,9 @@ func run() -> void:
 	sample_physics_tail()
 	sample_step()
 	sample_frame()
-	if frame_trace_values[9] != 2 or max_physics_ticks_per_frame != 2 or physics_window_ms.size() != 1:
+	var steps_column := FRAME_TRACE_COLUMNS.find("physics_ticks")
+	var physics_column := FRAME_TRACE_COLUMNS.find("physics_us")
+	if frame_trace_values[steps_column] != 2 or max_physics_ticks_per_frame != 2 or physics_window_ms.size() != 1:
 		failures.append("Only the two callbacks inside the new phase should count")
 
 	# A phase that begins after all physics steps has no physics time in that frame.
@@ -25,7 +27,7 @@ func run() -> void:
 	start_phase("cleanup")
 	sample_frame()
 	var next_row := FRAME_TRACE_COLUMNS.size()
-	if frame_trace_values[next_row + 9] != 0 or frame_trace_values[next_row + 8] != 0 \
+	if frame_trace_values[next_row + steps_column] != 0 or frame_trace_values[next_row + physics_column] != 0 \
 			or max_physics_ticks_per_frame != 0 or not physics_window_ms.is_empty():
 		failures.append("A phase starting after physics must not inherit any steps or time")
 	audio.free()
