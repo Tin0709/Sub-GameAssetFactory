@@ -65,6 +65,13 @@ const NEIGHBORHOOD_MATERIAL_CASES := [
 	["47-motel-dusk",Vector2(31.3,-8.6),18.6],
 	["48-gas-station-dusk",Vector2(-69.4,-8.8),18.6],
 ]
+const INTERIOR_CASES := [
+	["55-clinic-reception","clinic",Vector2(-0.6,1.9),Vector2(0.0,0.2),10.2,12.0],
+	["56-shops-diner","shops",Vector2(0.55,1.3),Vector2(0.55,0.3),7.6,12.0],
+	["57-church-nave","church",Vector2(1.45,1.75),Vector2(1.27,0.0),8.25,12.0],
+	["58-church-sanctuary-dusk","church",Vector2(1.45,0.4),Vector2(1.27,-1.2),7.7,18.5],
+	["59-clinic-treatment-morning","clinic",Vector2(1.45,0.85),Vector2(0.7,-1.25),9.1,8.5],
+]
 
 var _output: String
 
@@ -131,6 +138,9 @@ func _run() -> void:
 	wide.size = 46.
 	await _settle(36)
 	await _save("09-town-and-neighborhood")
+	if args.has("--interiors"):
+		for item: Array in INTERIOR_CASES:
+			await _interior(world,wide,item)
 	if args.has("--ridge"):
 		var ridge := Layout.from_reference(Vector2(57.7,-39.1))
 		var crown := Vector3(ridge.x,0.8,ridge.y)
@@ -192,6 +202,25 @@ func _run() -> void:
 func _settle(frames: int) -> void:
 	for i in frames:
 		await RenderingServer.frame_post_draw
+
+
+func _interior(world: Node3D,camera: Camera3D,item: Array) -> void:
+	for building: Array in Layout.BUILDINGS:
+		if building[1] != item[1]:
+			continue
+		var site := Layout.building_site(building)
+		world.set("_roof_cutaway",true)
+		world.move_player(site + item[2])
+		world.set_hour(item[5])
+		var point: Vector2 = site + item[3]
+		var focus := Vector3(point.x,world.surface_height(site.x,site.y) + 0.75,point.y)
+		camera.position = focus + Vector3(10.0,24.0,13.0)
+		camera.look_at(focus)
+		camera.size = item[4]
+		await _settle(44)
+		await _save(item[0])
+		world.set("_roof_cutaway",false)
+		return
 
 
 func _save(name: String) -> void:
