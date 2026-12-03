@@ -36,6 +36,7 @@ func _verify() -> void:
 		check(world.has_node("Districts/" + name), "Missing district " + name)
 	check(world.has_node("Terrain"), "Map needs its own block terrain")
 	_check_water(world.get_node_or_null("LandscapeDetails/Water"))
+	_check_fences(world)
 	check(world.get_node("Camera3D").current, "Gameplay camera should be active")
 	for hour: float in [6.0,12.0,18.5,22.0]:
 		world.set_hour(hour)
@@ -81,6 +82,25 @@ func _check_water(water: Node) -> void:
 	check(has_bank, "Water should encode a separate shallow bank")
 	check(has_pond, "The pond should have no advected current")
 	check(has_rapids and has_cascade, "Rapids and descending water need their own motion")
+
+
+func _check_fences(world: Node3D) -> void:
+	var fences := world.find_children("FenceCollision*","StaticBody3D",true,false)
+	var dry_panels := 0
+	var wet_panels := 0
+	for body: StaticBody3D in fences:
+		for collider: CollisionShape3D in body.get_children():
+			var box := collider.shape as BoxShape3D
+			var wet := false
+			for fraction: float in [-0.43,-0.25,0.0,0.25,0.43]:
+				var point := collider.to_global(Vector3(box.size.x * fraction,0.0,0.0))
+				wet = wet or is_finite(world.terrain.water_height_at(point.x,point.z))
+			if wet:
+				wet_panels += 1
+			else:
+				dry_panels += 1
+	check(dry_panels > 40, "Dry fence lines should retain panels and collision")
+	check(wet_panels == 0, "Fence panels must not hang into the creek")
 
 
 func _finish() -> void:
