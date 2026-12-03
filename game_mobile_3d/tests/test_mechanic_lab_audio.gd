@@ -1076,6 +1076,36 @@ func check_baby_zombie_swing(bus: int, capture: AudioEffectCapture) -> void:
 		"A confirmed hit keeps the windup and the closest remaining swing")
 	check(audio._play(&"baby_swing", point, -20.0) == null,
 		"A swing never steals an occupied attack voice")
+	var idle_voice := audio.get_node_or_null("ZombieIdle") as AudioStreamPlayer3D
+	check(idle_voice != null, "The saturated swing fixture has the ambient zombie voice")
+	if idle_voice != null:
+		var idle_origin := ear + Vector3.RIGHT * 1.25
+		audio.queue_zombie_idle(idle_origin)
+		audio.flush_zombie_idle()
+		var idle_stream := idle_voice.stream
+		audio.baby_swing(ear + Vector3.BACK * (COMBAT_AUDIO.ZOMBIE_IDLE_DISTANCE + 0.1))
+		audio.flush_zombie_combat_cues()
+		check(idle_voice.playing and idle_voice.stream == idle_stream and idle_voice.global_position == idle_origin,
+			"A distant overflow swing leaves the ambient zombie voice playing")
+		group.zombie_swing_audio.emit(point)
+		audio.flush_zombie_combat_cues()
+		check(idle_voice.playing and idle_voice.stream in bank and idle_voice.global_position == point
+			and is_equal_approx(idle_voice.volume_db, COMBAT_AUDIO.BABY_SWING_GAIN_DB)
+			and attacks.map(func(voice): return voice.global_position) == positions,
+			"A nearby overflow swing takes the ambient voice and keeps all three attack voices")
+		var selected_swing := idle_voice.stream
+		audio.baby_swing(point + Vector3.RIGHT)
+		audio.flush_zombie_combat_cues()
+		check(idle_voice.stream == selected_swing and idle_voice.global_position == point,
+			"A second overflow swing cannot restart the one already playing")
+		audio.reset()
+		check(not idle_voice.playing, "Reset stops the overflow swing")
+		audio.queue_zombie_idle(idle_origin)
+		audio.flush_zombie_idle()
+		check(idle_voice.playing and idle_voice.stream in audio._groups[&"zombie_idle"]
+			and is_equal_approx(idle_voice.volume_db, COMBAT_AUDIO.ZOMBIE_IDLE_GAIN_DB)
+			and is_equal_approx(idle_voice.max_db, COMBAT_AUDIO.ZOMBIE_IDLE_GAIN_DB),
+			"The ambient voice returns to its idle gain after the swing")
 	audio.reset()
 	for origin: Vector3 in swing_origins:
 		group.zombie_swing_audio.emit(origin)
