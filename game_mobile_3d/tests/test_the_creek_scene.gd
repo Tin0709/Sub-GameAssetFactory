@@ -37,6 +37,7 @@ func _verify() -> void:
 	check(world.has_node("Terrain"), "Map needs its own block terrain")
 	_check_water(world.get_node_or_null("LandscapeDetails/Water"))
 	_check_fences(world)
+	_check_hinterland(world.get_node_or_null("Districts/Cliffs/NorthHinterland"))
 	check(world.get_node("Camera3D").current, "Gameplay camera should be active")
 	for hour: float in [6.0,12.0,18.5,22.0]:
 		world.set_hour(hour)
@@ -110,6 +111,17 @@ func _check_fences(world: Node3D) -> void:
 				dry_panels += 1
 	check(dry_panels > 40, "Dry fence lines should retain panels and collision")
 	check(wet_panels == 0, "Fence panels must not hang into the creek")
+
+
+func _check_hinterland(hinterland: Node3D) -> void:
+	if hinterland == null:
+		check(false, "The northern ridge needs terrain beyond the visible playable edge")
+		return
+	check(hinterland.get_child_count() == 9, "Hinterland should cull in separate chunks")
+	check(hinterland.find_children("*","CollisionShape3D",true,false).is_empty(), "Scenic land adds no playable collision")
+	for chunk: MeshInstance3D in hinterland.get_children():
+		var bounds := chunk.position.z + chunk.get_aabb().end.z
+		check(is_equal_approx(bounds,-66.0), "Scenery must meet the north map edge")
 
 
 func _finish() -> void:
