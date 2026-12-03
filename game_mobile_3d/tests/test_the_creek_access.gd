@@ -92,7 +92,7 @@ func _verify() -> void:
 	await _walk_route(player,farm_route,"Main Street to Farms")
 	world.move_player(bridge + Vector2(0.0,3.1))
 	await _ticks(20)
-	await _walk_route(player,[Vector2(-23.0,31.0),Vector2(-23.0,28.5),Vector2(-24.5,28.6),
+	await _walk_route(player,[Vector2(-23.0,31.0),Vector2(-23.0,28.0),Vector2(-24.65,28.05),
 		Vector2(-24.8,27.2),Vector2(-25.0,25.7)],"South bank across footbridge to Greenhouse")
 	for failure in failures:
 		push_error(failure)
