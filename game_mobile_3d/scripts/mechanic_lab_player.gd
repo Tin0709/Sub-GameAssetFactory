@@ -705,12 +705,14 @@ func _animate(delta: float) -> void:
 			if cue_start < recovery_time and recovery_time <= combo.time:
 				tool_recovery_landing_cue.emit(combo.serial, _tool_cue_sample_time(recovery_time))
 			if same_attack:
-				var cues: Array = sabre_landing_cues if combo.use_sabre_air_sections else clips.AirAttack.get("ground_effects", [])
-				_emit_tool_ground_cues(cues, previous_time)
+				_emit_tool_ground_cues(air_ground_effect_cues(), previous_time)
 	if release_bow:
 		combo.serial += 1
 		bow_release_pose_time = effects.clock
 		bow_released.emit(combo.serial, Bow.is_fully_drawn(_bow_held_seconds), target)
+
+func air_ground_effect_cues() -> Array:
+	return sabre_landing_cues if combo.use_sabre_air_sections else clips.get("AirAttack", {}).get("ground_effects", [])
 
 func _emit_tool_ground_cues(cues: Array, previous_time: float) -> void:
 	for cue: Dictionary in cues:

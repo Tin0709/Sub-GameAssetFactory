@@ -2518,7 +2518,7 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 	_slam_burst_serial = serial
 	_slam_burst_receiver_id = burst.receiver_id
 	if _neon_combat_fx and _tool_slam_opacity > 0.0:
-		var air_cues: Array = player.clips.get("AirAttack", {}).get("ground_effects", [])
+		var air_cues: Array = player.air_ground_effect_cues()
 		if not air_cues.any(func(cue: Dictionary) -> bool: return cue.effect == MeleeTools.GroundEffect.SHOCKWAVE):
 			var support := _floor_landing_contact_at(point)
 			if not support.is_empty():
