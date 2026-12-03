@@ -58,16 +58,19 @@ func _verify() -> void:
 	print("THE_CREEK_BRIDGE player=",player.global_position," floor=",player.is_on_floor())
 	if player.global_position.z <= bridge.y + 2.65 or player.global_position.y < -.35:
 		failures.append("Bridge crossing did not reach the south bank.")
-	var church_route := Layout.from_reference(Vector2(-69.52,-23.35))
+	var church_route := Layout.from_reference(Vector2(-59.3,-7.65))
 	world.move_player(church_route)
 	await _ticks(18)
-	player.requested_direction = Vector2.UP
-	await _ticks(461)
-	player.requested_direction = Vector2.ZERO
-	await _ticks(10)
+	await _walk_route(player,[Vector2(-59.3,-11.9),Vector2(-60.6,-15.9),
+		Vector2(-64.25,-18.6),Vector2(-67.8,-21.0),Vector2(-69.52,-23.65),
+		Vector2(-69.52,-29.9),Vector2(-69.52,-34.35)],"Main Street to Church Hill")
 	print("THE_CREEK_HILL player=",player.global_position," floor=",player.is_on_floor())
 	if player.global_position.y < 4.92 or not player.is_on_floor():
 		failures.append("Church hill approach did not reach the upper terrace.")
+	await _walk_route(player,[Vector2(-68.15,-34.9),Vector2(-64.8,-35.15),
+		Vector2(-63.9,-38.45),Vector2(-55.0,-38.45)],"Church forecourt to the far end of the churchyard")
+	if player.global_position.y < 4.92 or not player.is_on_floor():
+		failures.append("Churchyard walk descended below the cemetery terrace.")
 	world.move_player(Vector2(-99.,Layout.STREET_Z))
 	await _ticks(18)
 	player.requested_direction = Vector2.RIGHT

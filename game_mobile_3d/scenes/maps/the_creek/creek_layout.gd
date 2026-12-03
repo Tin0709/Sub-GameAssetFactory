@@ -57,7 +57,7 @@ const PROPS := [
 ]
 
 const TREE_ANCHORS := [
-	Vector2(-84,-34), Vector2(-82,-49), Vector2(-57,-35), Vector2(-51,-44),
+	Vector2(-84,-34), Vector2(-82,-49), Vector2(-61.25,-22.8), Vector2(-50.8,-43.8),
 	Vector2(-34,-45), Vector2(-19,-42), Vector2(-3,-43), Vector2(15,-42),
 	Vector2(37,-21), Vector2(-48,-21), Vector2(-40.2,-20.7),
 	Vector2(-31.8,-24.1),Vector2(-37.6,-19.8),Vector2(-10.5,-22.25),
@@ -177,6 +177,6 @@ static func planting_allowed(point: Vector2) -> bool:
 		return false
 	if reference.x > 3. and reference.y > 9. and reference.y < 53.:
 		return false
-	if Rect2(-64,-46,15,12).has_point(reference) or Rect2(-46,-27,28,10).has_point(reference):
+	if Geography.CHURCHYARD.grow(0.75).has_point(reference) or Rect2(-46,-27,28,10).has_point(reference):
 		return false
 	return building_clearance(point)

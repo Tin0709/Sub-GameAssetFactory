@@ -68,6 +68,15 @@ func _run() -> void:
 		_check(is_zero_approx(rise) or is_equal_approx(rise,1.0), "The church hillside rises one block at each terrain step")
 		risers += int(is_equal_approx(rise,1.0))
 	_check(risers == 5, "The church platform is five terrain blocks above the street")
+	for point: Vector2 in [
+		Vector2(-59.3,-9.0),Vector2(-59.3,-12.25),Vector2(-60.6,-15.9),
+		Vector2(-64.25,-18.6),Vector2(-67.8,-21.0),Vector2(-69.52,-23.35),
+		Vector2(-68.15,-34.9),Vector2(-64.8,-35.15),Vector2(-60.0,-38.45),
+	]:
+		var spot := _site(point.x,point.y)
+		var expected := 0.0 if point.y > -24.0 else 5.0
+		_check(terrain.surface_at(spot.x,spot.y) == &"sidewalk" and is_equal_approx(terrain.height_at(spot.x,spot.y),expected),
+			"The church promenade must remain connected across its landings at %s" % point)
 	_check(_height(terrain, 58.5, -42.5) >= 8.0, "The main outcrop retains a high summit")
 
 	var crowns := 0

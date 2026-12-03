@@ -35,29 +35,14 @@ func build(world: Node3D, stone_paving: Material) -> void:
 func _places() -> void:
 	for item: Array in Layout.PROPS:
 		place("kit", item[1], item[0], Vector2(item[2],item[3]), float(item[4]))
-	for x in range(-63,-47,3):
-		for z in range(-45,-34,3):
-			place("kit", "headstone_a" if (x + z) % 2 == 0 else "headstone_b",
-				"ChurchHill", Vector2(x,z), 0.)
+	_churchyard()
 	var lights: Array[Vector2] = [
 		Vector2(-29.9,-16.3),Vector2(-23.65,-22.05),Vector2(-6.15,-20.45),Vector2(-35.0,-25.35),
 	]
 	for x in [-78.,-61.,-46.,-26.,-9.,11.,24.,43.,62.,81.]:
 		lights.append(Vector2(x,-8.55))
 	for point: Vector2 in lights:
-		var pole := place("kit","lamppost","Town",point,0.)
-		if pole != null:
-			var pedestrian_light := point.y < -15.0
-			var light := OmniLight3D.new()
-			light.position = Vector3(.08,2.69,0.)
-			light.light_color = Color("ffc47c")
-			light.light_energy = .0
-			light.omni_range = 6.2 if pedestrian_light else 6.8
-			light.shadow_enabled = false
-			light.visible = false
-			pole.add_child(light)
-			_lamp_data.append({"light":light, "point":Vector2(pole.position.x,pole.position.z),
-				"night_energy":1.04 if pedestrian_light else 0.63})
+		_place_lamp("Town",point,point.y < -15.0)
 	for row: Array in [
 		["Farms","farm_tractor",25.,24.,-34.], ["Farms","farm_well",48.,30.,0.],
 		["Farms","farm_water_tower",-36.,19.,0.], ["Farms","pasture_shelter",62.,13.,0.],
@@ -74,7 +59,6 @@ func _places() -> void:
 		Vector2(62,-24), Vector2(62,-11), Vector2(58,-11)])
 	_fence("Neighborhood", [Vector2(72,-11), Vector2(67,-11), Vector2(67,-24),
 		Vector2(85,-24), Vector2(85,-11), Vector2(81,-11)])
-	_fence("ChurchHill", [Vector2(-65,-35), Vector2(-48,-35), Vector2(-48,-47), Vector2(-64,-47)])
 	_fence("Farms", [Vector2(-32,16), Vector2(-32,25), Vector2(-27,28), Vector2(-25.9,27.88)])
 	_fence("Farms", [Vector2(-23.55,27.64), Vector2(-8,26),
 		Vector2(-5,22), Vector2(-7,15), Vector2(-17,15)])
@@ -84,6 +68,37 @@ func _places() -> void:
 		Vector2(32.6,50.9),Vector2(32.6,33.85),Vector2(19.3,33.85)])
 	_fence("Farms", [Vector2(47.15,33.85),Vector2(35.55,33.85),Vector2(35.55,50.7),
 		Vector2(63.75,50.7),Vector2(63.75,33.85),Vector2(50.65,33.85)])
+
+
+func _churchyard() -> void:
+	var columns := [-62.3,-59.8,-57.3,-54.8]
+	var rows := [-42.35,-40.6,-36.3]
+	for column in columns.size():
+		for row in rows.size():
+			var model := "headstone_a" if (column + row) % 2 == 0 else "headstone_b"
+			var facing := 0.0 if row < 2 else 180.0
+			place("kit",model,"ChurchHill",Vector2(columns[column],rows[row]),facing)
+	_fence("ChurchHill",[Vector2(-63.1,-35.15),Vector2(-53.35,-35.15),
+		Vector2(-53.35,-43.35),Vector2(-64.35,-43.35)])
+	place("kit","park_bench","ChurchHill",Vector2(-73.05,-34.9),0.0)
+	for point: Vector2 in [Vector2(-61.15,-13.05),Vector2(-67.15,-22.65),Vector2(-66.75,-33.92)]:
+		_place_lamp("ChurchHill",point,true)
+
+
+func _place_lamp(district: String, point: Vector2, pedestrian: bool) -> void:
+	var pole := place("kit","lamppost",district,point,0.)
+	if pole == null:
+		return
+	var light := OmniLight3D.new()
+	light.position = Vector3(.08,2.69,0.)
+	light.light_color = Color("ffc47c")
+	light.light_energy = .0
+	light.omni_range = 6.2 if pedestrian else 6.8
+	light.shadow_enabled = false
+	light.visible = false
+	pole.add_child(light)
+	_lamp_data.append({"light":light,"point":Vector2(pole.position.x,pole.position.z),
+		"night_energy":1.04 if pedestrian else 0.63})
 
 
 func _access_ramps(stone_paving: Material) -> void:
@@ -180,6 +195,8 @@ func place(folder: String, id: String, district: String, p: Vector2, yaw: float)
 	elif id in ["park_bench","park_notice"]:
 		var bounds := Vector3(1.66,0.55,0.57) if id == "park_bench" else Vector3(1.48,1.68,0.52)
 		_world.dressing_collision(model,bounds,Vector3(0.0,bounds.y*0.5,0.0))
+	elif id in ["headstone_a","headstone_b"]:
+		_world.dressing_collision(model,Vector3(.70,.92,.98),Vector3(0.0,.46,0.0))
 	elif id in ["town_pickup", "farm_wagon", "hay_bales", "farm_tractor"]:
 		var size := Vector3(2.,1.48,4.34) if id=="town_pickup" else Vector3(1.04,.81,2.28)
 		if id=="hay_bales":
