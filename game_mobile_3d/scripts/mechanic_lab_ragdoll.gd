@@ -1075,26 +1075,37 @@ func _handoff_arm_needs_clearance(space: PhysicsDirectSpaceState3D, overlaps: Ar
 		var blocker: Object = hit.collider
 		if blocker != floor_body and _is_fixed_wall(blocker):
 			wall_shapes += PhysicsServer3D.body_get_shape_count(hit.rid)
-	if wall_shapes < 2:
+	var compound_wall := wall_shapes >= 2
+	var check_deep_pursuit_corner := not pursuit_handoff_direction.is_zero_approx() and not use_tuned_wall_sweep
+	if not compound_wall and not check_deep_pursuit_corner:
 		return false
 	# The arm box can catch opposing faces or an underside while its centre clears the walls.
 	for name in ["Arm.L", "Arm.R"]:
 		var points := _terrain_contacts_at(bodies[name], space, current[name])
 		var normals: Array[Vector3] = []
+		var deep_wall_normals: Array[Vector3] = []
 		for i in range(0, points.size(), 2):
 			var separation := points[i + 1] - points[i]
 			var depth := separation.length()
 			if depth <= HANDOFF_MIN_WALL_OVERLAP:
 				continue
-			if separation.y <= -depth * HANDOFF_SUPPORT_NORMAL_Y:
+			if compound_wall and separation.y <= -depth * HANDOFF_SUPPORT_NORMAL_Y:
 				return true
 			if absf(separation.y) >= depth * MAX_WALL_NORMAL_Y:
 				continue
 			var normal := separation / depth
-			for other in normals:
-				if normal.dot(other) < -0.90:
-					return true
-			normals.append(normal)
+			if compound_wall:
+				for other in normals:
+					if normal.dot(other) < -0.90:
+						return true
+				normals.append(normal)
+			if check_deep_pursuit_corner and depth > HANDOFF_MAX_SHIFT:
+				# A whole-body shift cannot free a pursuit shoulder embedded
+				# beyond that shift limit in two separate faces.
+				for other in deep_wall_normals:
+					if absf(normal.dot(other)) < CORNER_SHOULDER_NORMAL_DOT:
+						return true
+				deep_wall_normals.append(normal)
 	return false
 
 func _is_floor_top_overlap(hit: RID, bounds: AABB, allow_above := false) -> bool:
