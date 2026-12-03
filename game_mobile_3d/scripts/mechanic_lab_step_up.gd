@@ -1,7 +1,8 @@
 extends "res://scripts/smooth_step_up.gd"
 ## Keeps slow analog movement grounded while the capsule crosses the step lip.
 
-const MIN_STEP_INPUT := 0.18
+const MIN_ENTRY_INPUT := 0.18
+const MIN_HELD_INPUT := 0.12
 const TRANSFER_INWARD_SPEED := 0.48
 const TRANSFER_START_HEIGHT := 0.34
 const TRANSFER_FULL_HEIGHT := 0.07
@@ -9,7 +10,9 @@ const TRANSFER_FADE_DISTANCE := 0.11
 
 func before_move(body: CharacterBody3D, intent: Vector3, delta: float, enabled: bool,
 		minimum: float, maximum: float, duration: float) -> bool:
-	var has_step_intent := enabled and intent.length_squared() >= MIN_STEP_INPUT * MIN_STEP_INPUT
+	# A slightly softer stick should not interrupt a step already in progress.
+	var threshold := MIN_HELD_INPUT if active else MIN_ENTRY_INPUT
+	var has_step_intent := enabled and intent.length_squared() >= threshold * threshold
 	var incoming := body.velocity
 	if active and has_step_intent:
 		_assist_step_transfer(body, intent.normalized())
