@@ -41,6 +41,7 @@ var _bed_surfaces := PackedByteArray()
 var _deck_surfaces := PackedInt32Array()
 var _water_elevations := PackedFloat32Array()
 var _water_kinds := PackedByteArray()
+var _furrows := PackedVector2Array()
 var _chunks: Node3D
 
 
@@ -49,7 +50,7 @@ func height_at(x: float, z: float) -> float:
 	var cell := _world_cell(x, z)
 	if cell < 0:
 		return NAN
-	return 0.0 if _deck_surfaces[cell] >= 0 else _bed_heights[cell]
+	return 0.0 if _deck_surfaces[cell] >= 0 else _bed_heights[cell] + _furrow_height(cell, z)
 
 
 func surface_at(x: float, z: float) -> StringName:
@@ -58,6 +59,9 @@ func surface_at(x: float, z: float) -> StringName:
 	if cell < 0:
 		return &""
 	var surface := _deck_surfaces[cell] if _deck_surfaces[cell] >= 0 else _bed_surfaces[cell]
+	var furrow := _furrows[cell]
+	if furrow.y > 0.0 and _furrow_distance(furrow, z) < Geography.FURROW_HALF_WIDTH:
+		surface = _disturbed_surface(surface)
 	return SURFACES[surface]
 
 
@@ -107,6 +111,7 @@ func _ensure_grid() -> void:
 	_deck_surfaces.fill(-1)
 	_water_elevations.resize(size)
 	_water_kinds.resize(size)
+	_furrows.resize(size)
 	for z: int in _DEPTH:
 		var center_z := float(z + Z_MIN)
 		var street_surface := Geography.street_surface(center_z)
@@ -118,6 +123,8 @@ func _ensure_grid() -> void:
 			_water_kinds[cell] = int(sample.w)
 			_bed_heights[cell] = sample.x
 			_bed_surfaces[cell] = int(sample.y)
+			if not wet and (sample.y == Geography.Surface.FARMLAND or sample.y == Geography.Surface.DIRT):
+				_furrows[cell] = Geography.furrow_profile(x + X_MIN + 0.5, int(center_z))
 			if street_surface >= 0:
 				if wet:
 					_deck_surfaces[cell] = street_surface
@@ -148,20 +155,24 @@ func _build_chunk(x_start: int, z_start: int, materials: Array[Material], uv_sca
 			var cell := _cell(x, z)
 			var height := _bed_heights[cell]
 			var surface := _bed_surfaces[cell]
+			var furrow := _furrows[cell]
 			var x_end := x + 1
 			while x_end < x_stop and _run_matches(
-				x_end, x_end + 1, z, height, surface, visited, x_start, z_start, chunk_width
+				x_end, x_end + 1, z, height, surface, furrow, visited, x_start, z_start, chunk_width
 			):
 				x_end += 1
 			var z_end := z + 1
-			while z_end < z_stop and _run_matches(
-				x, x_end, z_end, height, surface, visited, x_start, z_start, chunk_width
+			while furrow.y == 0.0 and z_end < z_stop and _run_matches(
+				x, x_end, z_end, height, surface, furrow, visited, x_start, z_start, chunk_width
 			):
 				z_end += 1
 			for row: int in range(z, z_end):
 				for col: int in range(x, x_end):
 					visited[(row - z_start) * chunk_width + col - x_start] = 1
-			_top(batch[surface], x, x_end, z, z_end, height, origin, uv_scales[surface])
+			if furrow.y > 0.0:
+				_furrow_top(batch, x, x_end, z, height, surface, furrow, origin, uv_scales)
+			else:
+				_top(batch[surface], x, x_end, z, z_end, height, origin, uv_scales[surface])
 
 	for z: int in range(z_start, z_stop):
 		for x: int in range(x_start, x_stop):
@@ -223,14 +234,14 @@ func _build_chunk(x_start: int, z_start: int, materials: Array[Material], uv_sca
 
 
 func _run_matches(
-	x_start: int, x_stop: int, z: int, height: float, surface: int,
+	x_start: int, x_stop: int, z: int, height: float, surface: int, furrow: Vector2,
 	visited: PackedByteArray, x_origin: int, z_origin: int, width: int
 ) -> bool:
 	for x: int in range(x_start, x_stop):
 		var index := _cell(x, z)
 		if visited[(z - z_origin) * width + x - x_origin] != 0:
 			return false
-		if _bed_surfaces[index] != surface or _bed_heights[index] != height:
+		if _bed_surfaces[index] != surface or _bed_heights[index] != height or _furrows[index] != furrow:
 			return false
 	return true
 
@@ -242,6 +253,12 @@ func _exposed_wall(
 	var water_bank := neighbor >= 0 and _water_kinds[neighbor] != Geography.Water.DRY
 	var soil := Geography.Surface.DIRT
 	var rock := Geography.Surface.ROCK
+	var world_x := x + X_MIN
+	var world_z := z + Z_MIN
+	var exposed_ridge := world_x >= 42 and world_x < 74 and world_z >= -47 and world_z <= -27
+	if exposed_ridge and (surface == rock or high - low >= 0.75):
+		_wall(batch[rock], x, z, low, high, face, origin, uv_scales[rock])
+		return
 	if not water_bank and high - low <= 0.5 and surface != rock:
 		_wall(batch[soil], x, z, low, high, face, origin, uv_scales[soil])
 		return
@@ -251,6 +268,56 @@ func _exposed_wall(
 		_wall(batch[soil], x, z, soil_bottom, high, face, origin, uv_scales[soil])
 	else:
 		_wall(batch[rock], x, z, low, high, face, origin, uv_scales[rock])
+
+
+func _furrow_height(cell: int, z: float) -> float:
+	var furrow := _furrows[cell]
+	if furrow.y <= 0.0:
+		return 0.0
+	var shoulder := _furrow_distance(furrow, z) - Geography.FURROW_HALF_WIDTH
+	return furrow.y * clampf(1.0 - shoulder / Geography.FURROW_SHOULDER, 0.0, 1.0)
+
+
+func _furrow_distance(furrow: Vector2, z: float) -> float:
+	return absf(z - floorf(z + 0.5) - furrow.x)
+
+
+func _disturbed_surface(base_surface: int) -> int:
+	return Geography.Surface.DIRT if base_surface == Geography.Surface.FARMLAND else Geography.Surface.FARMLAND
+
+
+func _furrow_top(
+	batch: Array[ChunkSurface], x: int, x_end: int, z: int, height: float, surface: int,
+	furrow: Vector2, origin: Vector3, uv_scales: PackedFloat32Array
+) -> void:
+	var x0 := float(x + X_MIN)
+	var x1 := float(x_end + X_MIN)
+	var crest_center := z + Z_MIN + furrow.x
+	var rise := furrow.y
+	var center_0 := crest_center - Geography.FURROW_HALF_WIDTH
+	var center_1 := crest_center + Geography.FURROW_HALF_WIDTH
+	var edges := PackedFloat32Array([
+		_z_edge(z), center_0 - Geography.FURROW_SHOULDER, center_0,
+		center_1, center_1 + Geography.FURROW_SHOULDER, _z_edge(z + 1),
+	])
+	var grades := PackedFloat32Array([height, height, height + rise, height + rise, height, height])
+	var disturbed := _disturbed_surface(surface)
+	for i: int in range(edges.size() - 1):
+		var kind := disturbed if i == 2 else surface
+		var a := Vector3(x0, grades[i], edges[i])
+		var b := Vector3(x1, grades[i], edges[i])
+		var c := Vector3(x1, grades[i + 1], edges[i + 1])
+		var d := Vector3(x0, grades[i + 1], edges[i + 1])
+		var normal := (d - a).cross(b - a).normalized()
+		_quad(batch[kind], a, b, c, d, normal, origin, uv_scales[kind])
+		if absf(grades[i] - height) + absf(grades[i + 1] - height) < 0.005:
+			continue
+		if x <= 0 or _furrows[_cell(x - 1, z)] != furrow:
+			_quad(batch[kind], Vector3(x0, height, d.z), Vector3(x0, height, a.z),
+				a, d, Vector3.LEFT, origin, uv_scales[kind])
+		if x_end >= _WIDTH or _furrows[_cell(x_end, z)] != furrow:
+			_quad(batch[kind], Vector3(x1, height, b.z), Vector3(x1, height, c.z),
+				c, b, Vector3.RIGHT, origin, uv_scales[kind])
 
 
 func _top(
@@ -313,7 +380,10 @@ func _quad(
 		batch.normals.append(normal)
 		batch.tangents.append_array([tangent.x, tangent.y, tangent.z, tangent_sign])
 		batch.uvs.append(Vector2(point.dot(tangent), point.dot(bitangent)) * uv_scale)
-	batch.indices.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+	if b != c and a != b:
+		batch.indices.append_array([base, base + 1, base + 2])
+	if a != d and c != d:
+		batch.indices.append_array([base, base + 2, base + 3])
 
 
 func _world_cell(x: float, z: float) -> int:
