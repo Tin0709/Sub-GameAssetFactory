@@ -175,6 +175,44 @@ func check_live_course(lab) -> void:
 	check(picker.selected == 0 and not player.auto_step_enabled
 		and lab.get_node_or_null("ArenaFixtures/StepPlatform") == null, "Returning to the empty arena turns off auto-step")
 
+func check_step_surface_feedback(lab) -> void:
+	if not lab._select_arena_layout(3):
+		check(false, "The surface feedback fixture has a stone step")
+		return
+	var player = lab.player
+	var contacts: Array[Dictionary] = []
+	var record := func(point: Vector3, landed: bool):
+		var ground: Dictionary = lab._player_foot_contact_at(point) if not landed else {}
+		contacts.append({"stepping": player.smooth_step_active, "landed": landed,
+			"height": player.position.y, "surface": ground.get("surface", "")})
+	player.surface_contact.connect(record)
+	for direction in [Vector2(-1, -1).normalized(), Vector2.UP]:
+		lab.reset_player()
+		player._reset_map_actor_at(Vector3(-1.8 - 2.0 * direction.x / -direction.y, 0.03, 0.0))
+		player.scripted_input = true
+		await tick(8)
+		contacts.clear()
+		player.requested_direction = direction
+		player.requested_run = true
+		var reached := false
+		var top_ticks := 0
+		for i in 90:
+			await physics_frame
+			if player.is_on_floor() and player.position.y >= 0.985:
+				reached = true
+				top_ticks += 1
+			if top_ticks >= 8:
+				break
+		check(reached, "The running feedback fixture reaches the one-block platform")
+		check(not contacts.any(func(event): return event.stepping or event.landed),
+			"Controlled step-up submits no floating foot contact or jump landing")
+		if direction == Vector2.UP:
+			check(contacts.any(func(event): return event.height > 0.985 and event.surface == "stone"),
+				"An actual plant on top still submits the normal stone footstep")
+	player.surface_contact.disconnect(record)
+	lab.reset_player()
+	lab._select_arena_layout(0)
+
 func run() -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
@@ -200,6 +238,7 @@ func run() -> void:
 	await check_step_lifecycle(lab)
 	player.auto_step_enabled = false
 	await check_live_course(lab)
+	await check_step_surface_feedback(lab)
 	print("MECHANIC_LAB_STEP_UP ", JSON.stringify({"checks": checks, "failures": failures, "trials": results}))
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
