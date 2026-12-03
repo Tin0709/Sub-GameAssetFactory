@@ -38,6 +38,7 @@ func _verify() -> void:
 	_check_water(world.get_node_or_null("LandscapeDetails/Water"))
 	_check_fences(world)
 	_check_hinterland(world.get_node_or_null("Districts/Cliffs/NorthHinterland"))
+	_check_oak_grid(world)
 	check(world.get_node("Camera3D").current, "Gameplay camera should be active")
 	for hour: float in [6.0,12.0,18.5,22.0]:
 		world.set_hour(hour)
@@ -122,6 +123,65 @@ func _check_hinterland(hinterland: Node3D) -> void:
 	for chunk: MeshInstance3D in hinterland.get_children():
 		var bounds := chunk.position.z + chunk.get_aabb().end.z
 		check(is_equal_approx(bounds,-66.0), "Scenery must meet the north map edge")
+
+
+func _check_oak_grid(world: Node3D) -> void:
+	if world.sources.oak_variants == 0:
+		return
+	var trunks := world.dressing.find_children("OakTrunks*","StaticBody3D",false,false)
+	var visuals := world.dressing.find_children("MD2OakBatch*","MultiMeshInstance3D",false,false)
+	var locations := {}
+	var off_grid := 0
+	for body: StaticBody3D in trunks:
+		for collider: CollisionShape3D in body.get_children():
+			var trunk: CylinderShape3D = collider.shape
+			var foot := collider.global_position - Vector3.UP * trunk.height * 0.5
+			if not is_equal_approx(foot.x-0.5,roundf(foot.x-0.5)) or not is_equal_approx(foot.z,roundf(foot.z)):
+				off_grid += 1
+			var spot := Vector2(foot.x,foot.z)
+			check(not locations.has(spot), "Only one oak may use a terrain block")
+			locations[spot] = foot.y
+			for offset: Vector2 in [Vector2(-0.46,-0.46),Vector2(0.46,-0.46),Vector2(-0.46,0.46),Vector2(0.46,0.46)]:
+				check(absf(world.terrain.height_at(spot.x+offset.x,spot.y+offset.y)-foot.y) < 0.001,
+					"Each tree trunk must be supported by its entire terrain block")
+	check(locations.size() == world.dressing.tree_count, "Verify a trunk collision for every oak")
+	check(off_grid == 0, "The oak trunks must be at full block centers")
+	var base_by_mesh := {}
+	var rendered := {}
+	var rotated := 0
+	for visual: MultiMeshInstance3D in visuals:
+		var batch := visual.multimesh
+		var mesh_id := batch.mesh.get_instance_id()
+		if not base_by_mesh.has(mesh_id):
+			base_by_mesh[mesh_id] = _oak_mesh_foot(batch.mesh)
+		for index in batch.instance_count:
+			var transform := visual.global_transform * batch.get_instance_transform(index)
+			var foot: Vector3 = transform * base_by_mesh[mesh_id]
+			var spot := Vector2(roundf(foot.x-0.5)+0.5,roundf(foot.z))
+			if foot.distance_to(Vector3(spot.x,locations.get(spot,INF),spot.y)) < 0.003:
+				rendered[spot] = true
+			var axis := transform.basis.x
+			if not is_equal_approx(absf(axis.x)+absf(axis.z),1.0) or not is_zero_approx(axis.y):
+				rotated += 1
+			check(transform.basis.y.is_equal_approx(Vector3.UP) and is_equal_approx(transform.basis.determinant(),1.0),
+				"Oak assets keep their upright pose and original scale")
+	check(rendered.size() == world.dressing.tree_count, "The visible oak bases match the block-centered trunk colliders")
+	check(rotated == 0, "The oak meshes must use cardinal orientations")
+
+
+func _oak_mesh_foot(mesh: Mesh) -> Vector3:
+	var positions := PackedVector3Array()
+	for index in mesh.get_surface_count():
+		positions.append_array(mesh.surface_get_arrays(index)[Mesh.ARRAY_VERTEX])
+	var bottom := mesh.get_aabb().position.y
+	var low := Vector2(INF,INF)
+	var high := Vector2(-INF,-INF)
+	for point: Vector3 in positions:
+		if point.y <= bottom + 0.003:
+			low = low.min(Vector2(point.x,point.z))
+			high = high.max(Vector2(point.x,point.z))
+	var center := (low+high)*0.5
+	return Vector3(center.x,bottom,center.y)
 
 
 func _finish() -> void:
