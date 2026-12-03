@@ -107,6 +107,13 @@ func _run() -> void:
 		for step: int in range(1, grades.size()):
 			_check(absf(grades[step] - grades[step - 1]) <= 0.5, "Eastern cliff path must remain walkable")
 	_check(worn_samples >= samples-7, "The continuous footpath leads from Main Street around the ridge")
+	for reference: Vector2 in [
+		Vector2(-7.45,-10.0), Vector2(-7.45,-13.8), Vector2(-7.75,-16.8),
+		Vector2(-7.75,-23.85), Vector2(-25.2,-23.5), Vector2(-29.6,-25.65),
+	]:
+		var spot := _site(reference.x,reference.y)
+		_check(terrain.surface_at(spot.x,spot.y) == &"sidewalk" and is_zero_approx(terrain.height_at(spot.x,spot.y)),
+			"The civic and park connections require continuous level paving at %s" % reference)
 	var furrow_samples: Array[Vector2] = []
 	for center_x: float in [_site(20.5, 0).x, _site(46.5, 0).x]:
 		var field_rises := 0

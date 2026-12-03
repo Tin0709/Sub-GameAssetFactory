@@ -22,6 +22,12 @@ const RIDGE_CASES := [
 	["15-ridge-eastern-turn",Vector2(73.9,-34.3),16.],
 	["16-ridge-northern-saddle",Vector2(68.0,-48.7),8.0],
 ]
+const TOWN_CASES := [
+	["18-park-entry",Vector2(-24.0,-16.4),12.0],
+	["19-park-court",Vector2(-27.0,-25.55),12.0],
+	["20-civic-passage",Vector2(-7.75,-16.8),16.0],
+	["21-park-evening",Vector2(-26.0,-20.0),19.4],
+]
 
 var _output: String
 
@@ -58,6 +64,8 @@ func _run() -> void:
 		cases.append_array(WATER_CASES)
 	if args.has("--ridge"):
 		cases.append_array(RIDGE_CASES)
+	if args.has("--town"):
+		cases.append_array(TOWN_CASES)
 	for item: Array in cases:
 		world.move_player(Layout.from_reference(item[1]))
 		world.set_hour(item[2])
