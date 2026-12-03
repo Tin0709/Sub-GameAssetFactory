@@ -1383,6 +1383,7 @@ func _sample_weapon_wall_boxes() -> void:
 		return
 	_set_weapon_wall_mask(mask_weapon)
 	var count := floori(axes.size() / 3.0)
+	player.effects.ribbon_has_cover = count > 0
 	if count != _blade_blocker_count:
 		_blade_blocker_count = count
 		_set_weapon_wall_parameter(&"blade_blocker_count", count)
@@ -1423,6 +1424,7 @@ func _set_weapon_wall_mask(enabled: bool) -> void:
 
 func _clear_weapon_wall_mask() -> void:
 	player.presented_blade_boxes.clear()
+	player.effects.ribbon_has_cover = false
 	if _blade_blocker_count == 0:
 		return
 	_blade_blocker_count = 0
