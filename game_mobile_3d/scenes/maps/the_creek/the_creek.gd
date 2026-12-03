@@ -70,7 +70,7 @@ func _ready() -> void:
 	dressing = Dressing.new()
 	dressing.name = "LandscapeDetails"
 	add_child(dressing)
-	dressing.build(self)
+	dressing.build(self,materials[&"sidewalk"])
 	graphics = Graphics.new()
 	graphics.name = "MapGraphics"
 	add_child(graphics)

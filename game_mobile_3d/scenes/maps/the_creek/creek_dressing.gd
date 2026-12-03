@@ -14,14 +14,14 @@ var _hour := 12.
 var _creek_audio: Array[AudioStreamPlayer3D] = []
 
 
-func build(world: Node3D) -> void:
+func build(world: Node3D, stone_paving: Material) -> void:
 	_world = world
 	_terrain = world.terrain
 	_water()
 	_creek_ambience()
 	_road_paint()
 	_places()
-	_access_ramps()
+	_access_ramps(stone_paving)
 	_plant_oaks()
 
 
@@ -71,7 +71,7 @@ func _places() -> void:
 		Vector2(62,34), Vector2(45,34)])
 
 
-func _access_ramps() -> void:
+func _access_ramps(stone_paving: Material) -> void:
 	# Low sloped collision follows the visible thresholds and treads. This keeps
 	# the existing character controller and the approved stepped silhouettes.
 	_building_ramp("Town", "gas_station", -69.445, 1.07, -12.38, -.01, -12.77, .054, -13.05)
@@ -80,11 +80,27 @@ func _access_ramps() -> void:
 	var end := Layout.from_reference(Geography.CHURCH_ASCENT_END)
 	var church_grade := Geography.CHURCH_PLATFORM_HEIGHT
 	_ramp("ChurchHill",start.x,2.83,start.y,-.01,end.y,church_grade+.015,Layout.from_reference(Vector2(0,-35.4)).y)
+	_church_steps(start,end,church_grade,stone_paving)
 	_building_ramp("ChurchHill", "church", -68.58, 1.84, -34.79, church_grade-.01, -35.75, church_grade+.395, -36.44)
 	_building_ramp("Farms", "farmhouse", 10.887, 1.05, 26.30, -.01, 25.53, .218, 25.15)
 	_building_ramp("Farms", "barn", 30.955, 2.54, 24.04, -.01, 23.34, .113)
 	_building_ramp("Farms", "workshop", 55.965, 1.78, 28.22, -.01, 27.58, .146)
 	_building_ramp("Farms", "greenhouse", -24.995, .88, 25.3, -.01, 24.37, .176)
+
+
+func _church_steps(start: Vector2, end: Vector2, top: float, paving: Material) -> void:
+	const STEP_COUNT := 25
+	var tread := BoxMesh.new()
+	tread.size = Vector3(2.83,0.26,absf(end.y-start.y)/STEP_COUNT+0.003)
+	tread.material = paving
+	var treads: Array[Transform3D] = []
+	for i in STEP_COUNT:
+		var along := (float(i) + 0.5) / STEP_COUNT
+		var height := i * top / STEP_COUNT
+		treads.append(Transform3D(Basis.IDENTITY,Vector3(start.x,height-0.137,lerpf(start.y,end.y,along))))
+	var stair := _multimesh(tread,treads)
+	stair.name = "ChurchStoneSteps"
+	_world.district("ChurchHill").add_child(stair)
 
 
 func _building_ramp(district: String,id: String,x: float,width: float,low_z: float,low: float,
