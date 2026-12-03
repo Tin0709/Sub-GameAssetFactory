@@ -104,13 +104,12 @@ void fragment() {
 		ALPHA = min(max(ALPHA * 1.55, COLOR.a * halo * 1.45), 0.93);
 	} else if (neon) {
 		float leading = 1.0 - smoothstep(0.04, 0.68, UV.y);
-		float edge = smoothstep(0.62, 0.95, UV.x);
-		float core = edge * mix(0.35, 1.0, leading);
-		float wash = smoothstep(0.02, 0.51, UV.x);
-		float echo = 1.0 - smoothstep(0.017, 0.12, abs(UV.x - 0.55 - 0.08 * leading));
-		vec3 tint = mix(vec3(1.18, 0.17, 0.94), vec3(0.05, 0.87, 1.54), leading);
-		ALBEDO = mix(tint, vec3(2.0, 2.35, 2.64), clamp(core + echo * 0.30, 0.0, 1.0));
-		ALPHA = min(max(ALPHA * 1.48, COLOR.a * (wash * 0.85 + core * 0.90 + echo * 0.50)), 0.94);
+		float core = (1.0 - smoothstep(0.025, 0.14, abs(UV.x - 0.65))) * mix(0.35, 1.0, leading);
+		float wash = smoothstep(0.10, 0.48, UV.x) * (1.0 - smoothstep(0.78, 1.0, UV.x));
+		float echo = 1.0 - smoothstep(0.012, 0.09, abs(UV.x - 0.84));
+		vec3 tint = mix(vec3(1.22, 0.11, 0.91), vec3(0.015, 0.87, 1.56), leading);
+		ALBEDO = mix(tint, vec3(1.8, 2.25, 2.60), clamp(core + echo * 0.13, 0.0, 1.0));
+		ALPHA = min(COLOR.a * (wash * 1.7 + core * 1.25 + echo * 0.72), 0.96);
 	}
 	ALPHA *= opacity_scale;
 }

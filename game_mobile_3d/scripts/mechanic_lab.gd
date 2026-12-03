@@ -1330,6 +1330,8 @@ func _sample_weapon_wall_boxes() -> void:
 			sweep = AABB(samples[0].base, Vector3.ZERO)
 		for sample in samples:
 			sweep = sweep.expand(sample.base).expand(sample.tip)
+			if _neon_combat_fx:
+				sweep = sweep.expand(player.effects.displayed_ribbon_tip(sample))
 			if _neon_combat_fx and is_finite(float(sample.thrust_glint_started)):
 				var glint_height := Vector3.UP * float(player.effects.displayed_thrust_half_height())
 				sweep = sweep.expand(Vector3(sample.base) - glint_height).expand(Vector3(sample.base) + glint_height)

@@ -144,6 +144,8 @@ func sample(delta:float,active:bool,base:Vector3,tip:Vector3,attack_serial:int,e
 		if not _was_active:
 			_ribbon_section += 1
 			_ribbon_lifetime = style.get("lifetime", RIBBON_LIFETIME)
+			if neon_combat:
+				_ribbon_lifetime *= 1.25
 			_ribbon_opacity_scale = style.get("opacity_scale", 1.0)
 			_ribbon_tint = style.get("tint", RIBBON_TINT)
 			_ribbon_edge_tint = _ribbon_tint.lerp(Color.WHITE, 0.74) if style.has("tint") else RIBBON_EDGE_TINT
@@ -468,7 +470,10 @@ func _add_ribbon_strip(a: Dictionary, b: Dictionary, inner_u: float, ages: Vecto
 	var outer := Vector2(a.tip_u, b.tip_u)
 	var start_a := Vector3(a.base).lerp(a.tip, inner.x / outer.x)
 	var start_b := Vector3(b.base).lerp(b.tip, inner.y / outer.y)
-	var points := [start_a, a.tip, b.tip, start_a, b.tip, start_b]
+	# Keep the thin marker strip on the steel. The broad light extends beyond it.
+	var tip_a: Vector3 = displayed_ribbon_tip(a) if inner_u == 0.0 else a.tip
+	var tip_b: Vector3 = displayed_ribbon_tip(b) if inner_u == 0.0 else b.tip
+	var points := [start_a, tip_a, tip_b, start_a, tip_b, start_b]
 	var historical_cover := _ribbon_cover_actor != null
 	var origin_a := Vector2.ZERO
 	var origin_b := Vector2.ZERO
@@ -501,6 +506,13 @@ func _add_thrust_glint(point: Dictionary, opacity: float) -> void:
 
 func displayed_thrust_half_height() -> float:
 	return thrust_glint_half_height * (2.35 if neon_combat else 1.0)
+
+func displayed_ribbon_tip(sample: Dictionary) -> Vector3:
+	var tip: Vector3 = sample.tip
+	if not neon_combat or sample.tip_u < 0.999:
+		return tip
+	var blade := tip - Vector3(sample.base)
+	return tip + (blade * 0.75).limit_length(0.85)
 
 func _set_ribbon_style(style: Dictionary) -> void:
 	var material := ribbon.material_override as ShaderMaterial if ribbon != null else null
