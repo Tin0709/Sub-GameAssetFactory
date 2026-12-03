@@ -118,9 +118,27 @@ func _place_building(item: Array) -> void:
 				mesh.visibility_range_end = 41.
 			elif label.begins_with("Door_"):
 				_register_door(mesh)
+		_attach_furnishing_collision(model,item[1])
 	else:
 		dressing_collision(model, Vector3(minf(item[5] - .8, 5.6), 2.4, minf(item[6] - .7, 3.65)),
 			Vector3(0.,1.18,0.))
+
+
+func _attach_furnishing_collision(model: Node3D, id: String) -> void:
+	var furniture: Array = Layout.INTERIOR_COLLISION.get(id, [])
+	if furniture.is_empty():
+		return
+	var body := StaticBody3D.new()
+	body.name = "FixedFurniture"
+	body.collision_mask = 0
+	for row: Array in furniture:
+		var shape := BoxShape3D.new()
+		shape.size = row[1]
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		collider.position = row[0]
+		body.add_child(collider)
+	model.add_child(body)
 
 
 func _attach_structure_collision(visual: MeshInstance3D, model: Node3D, id: String) -> void:

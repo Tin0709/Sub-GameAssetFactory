@@ -54,6 +54,66 @@ const TREE_ANCHORS := [
 	Vector2(-11,27), Vector2(-19,26), Vector2(-15,17),
 ]
 
+## Box proxies for large fixed contents. Coordinates are metres in each exported
+## building's local X/Y/Z frame. Each pair is center, then box dimensions.
+const INTERIOR_COLLISION := {
+	"gas_station":[
+		[Vector3(-1.30,.54,-1.25),Vector3(.48,.99,1.29)],
+		[Vector3(-.11,.58,-1.63),Vector3(.50,1.08,1.48)],
+		[Vector3(1.29,.58,-1.63),Vector3(.50,1.08,1.48)],
+	],
+	"shops":[
+		[Vector3(-7.39,.73,-.26),Vector3(.79,1.38,3.10)],
+		[Vector3(-4.86,.73,-.26),Vector3(.79,1.38,3.10)],
+		[Vector3(-10.56,1.08,-.74),Vector3(.64,2.06,2.88)],
+		[Vector3(-1.55,.48,2.13),Vector3(1.36,.86,1.65)],
+		[Vector3(-1.55,.48,.30),Vector3(1.36,.86,1.60)],
+		[Vector3(1.37,.52,1.03),Vector3(.69,.99,3.54)],
+	],
+	"clinic":[
+		[Vector3(-3.54,.87,2.27),Vector3(2.95,.81,.59)],
+		[Vector3(-4.73,.86,1.30),Vector3(.61,.82,1.49)],
+		[Vector3(1.13,.73,.73),Vector3(2.17,.53,.58)],
+		[Vector3(5.44,1.23,-.69),Vector3(.81,1.55,3.41)],
+	],
+	"fire_station":[
+		[Vector3(-7.85,1.08,.60),Vector3(2.38,2.13,5.67)],
+		[Vector3(-7.90,.50,-4.50),Vector3(3.26,.91,.92)],
+	],
+	"small_motel":[
+		[Vector3(-5.01,.55,-1.60),Vector3(1.55,1.03,2.22)],
+		[Vector3(-.68,.55,-1.53),Vector3(1.66,1.03,2.34)],
+		[Vector3(3.58,.55,-1.60),Vector3(1.55,1.03,2.22)],
+	],
+	"church":[
+		[Vector3(.035,.81,1.51),Vector3(1.49,.86,.50)],
+		[Vector3(.035,.81,.69),Vector3(1.49,.86,.50)],
+		[Vector3(.035,.81,-.13),Vector3(1.49,.86,.50)],
+		[Vector3(.035,.81,-.95),Vector3(1.49,.86,.50)],
+		[Vector3(2.80,.81,1.51),Vector3(1.49,.86,.50)],
+		[Vector3(2.80,.81,.69),Vector3(1.49,.86,.50)],
+		[Vector3(2.80,.81,-.13),Vector3(1.49,.86,.50)],
+		[Vector3(2.80,.81,-.95),Vector3(1.49,.86,.50)],
+		[Vector3(1.42,1.03,-2.56),Vector3(1.40,.77,.72)],
+	],
+	"farmhouse":[
+		[Vector3(1.46,.52,-1.085),Vector3(1.23,.71,1.73)],
+		[Vector3(-1.19,.67,-1.77),Vector3(2.24,.98,.63)],
+		[Vector3(-2.04,.55,.22),Vector3(.61,.78,.70)],
+		[Vector3(-.116,.56,1.12),Vector3(1.04,.74,.71)],
+	],
+	"barn":[
+		[Vector3(-2.57,.70,-.17),Vector3(3.36,1.17,5.82)],
+	],
+	"greenhouse":[
+		[Vector3(-1.405,.285,.43),Vector3(1.42,.48,3.06)],
+		[Vector3(1.435,.285,.33),Vector3(1.42,.48,2.96)],
+	],
+	"workshop":[
+		[Vector3(-.71,.61,-2.36),Vector3(4.53,.98,.92)],
+	],
+}
+
 
 static func from_reference(point: Vector2) -> Vector2:
 	return Vector2(point.x*REFERENCE_X_SCALE, STREET_Z+(point.y-STREET_Z)*REFERENCE_Z_SCALE)
