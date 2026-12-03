@@ -6,6 +6,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 uniform vec4 tint : source_color = vec4(0.9, 0.79, 0.58, 1.0);
 uniform float progress = 0.0;
 uniform float opacity_scale = 1.0;
+uniform bool neon = false;
 uniform int clip_count = 0;
 uniform vec3 clip_planes[8];
 uniform int support_plane_count = 0;
@@ -128,5 +129,14 @@ void fragment() {
 	float front = 1.0 - smoothstep(0.023, 0.085, abs(distance_from_front));
 	float skirt = 1.0 - smoothstep(0.0, 0.18, abs(distance_from_front + 0.08));
 	ALBEDO = tint.rgb;
-	ALPHA = max(front * 0.44, skirt * 0.20) * (1.0 - smoothstep(0.05, 1.0, progress)) * opacity_scale;
+	float strength = max(front * 0.44, skirt * 0.20);
+	if (neon) {
+		float core = 1.0 - smoothstep(0.020, 0.047, abs(distance_from_front));
+		float echo = 1.0 - smoothstep(0.018, 0.075, abs(distance_from_front + 0.21));
+		float hue = clamp(front * 0.88 + core * 0.12, 0.0, 1.0);
+		vec3 glow = mix(vec3(1.10, 0.18, 0.97), vec3(0.08, 1.05, 1.58), hue);
+		ALBEDO = mix(glow, vec3(2.0, 2.3, 2.6), core * 0.90);
+		strength = clamp(max(front * 0.68, echo * 0.58) + skirt * 0.25 + core * 0.30, 0.0, 1.0);
+	}
+	ALPHA = strength * (1.0 - smoothstep(0.05, 1.0, progress)) * opacity_scale;
 }

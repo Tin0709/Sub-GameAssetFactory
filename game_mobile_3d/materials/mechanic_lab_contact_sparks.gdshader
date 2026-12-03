@@ -5,16 +5,19 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 
 uniform sampler2D streak_mask : filter_nearest, repeat_disable;
 uniform float opacity_scale = 1.0;
+uniform bool neon = false;
 uniform int wall_box_count = 0;
 uniform int wall_cylinder_mask = 0;
 uniform vec4 wall_box_axes[24];
 
 varying flat vec3 emitter_world;
+varying flat float burst_core;
 varying vec3 spark_world;
 
 void vertex() {
 	spark_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	emitter_world = MODEL_MATRIX[3].xyz - INSTANCE_CUSTOM.xyz;
+	burst_core = INSTANCE_CUSTOM.w;
 }
 
 void fragment() {
@@ -26,6 +29,28 @@ void fragment() {
 			discard;
 		}
 	}
+	float mask = texture(streak_mask, UV).a;
 	ALBEDO = COLOR.rgb * 3.0;
-	ALPHA = texture(streak_mask, UV).a * COLOR.a * opacity_scale;
+	ALPHA = mask * COLOR.a;
+	if (neon) {
+		vec2 p = abs(UV * 2.0 - 1.0);
+		if (burst_core > 0.5) {
+			float radius = length(p);
+			float cross_ray = max(p.x, p.y) + min(p.x, p.y) * 5.0;
+			float rays = 1.0 - smoothstep(0.13, 0.82, cross_ray);
+			float ring = 1.0 - smoothstep(0.025, 0.14, abs(radius - 0.59));
+			float halo = 1.0 - smoothstep(0.10, 0.92, radius);
+			float core = 1.0 - smoothstep(0.08, 0.38, cross_ray);
+			ALBEDO = mix(vec3(0.08, 0.91, 1.55), vec3(2.2, 2.45, 2.62), core);
+			ALPHA = COLOR.a * max(max(rays, ring * 0.62), halo * 0.48);
+		} else {
+			float taper = 1.0 - smoothstep(0.72, 1.0, p.y);
+			float halo = (1.0 - smoothstep(0.10, 0.98, p.x)) * taper;
+			float core = smoothstep(0.28, 0.84, mask) * (1.0 - smoothstep(0.20, 0.74, p.x));
+			vec3 tint = mix(vec3(1.24, 0.22, 0.87), vec3(0.13, 1.02, 1.55), smoothstep(0.18, 0.81, UV.y));
+			ALBEDO = mix(tint, vec3(2.0, 2.3, 2.55), core);
+			ALPHA = COLOR.a * max(sqrt(mask), halo * 0.68);
+		}
+	}
+	ALPHA *= opacity_scale;
 }

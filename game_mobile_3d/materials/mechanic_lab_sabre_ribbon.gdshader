@@ -12,6 +12,7 @@ uniform bool sword_amber_tail = false;
 uniform bool sabre_spin_head = false;
 uniform bool tool_spin_head = false;
 uniform float opacity_scale = 1.0;
+uniform bool neon = false;
 uniform int blade_blocker_count = 0;
 uniform int blade_blocker_cylinders = 0;
 uniform vec4 blocker_axes[12];
@@ -94,6 +95,22 @@ void fragment() {
 				ALPHA = min(ALPHA * (1.0 + head * 1.3), 0.95);
 			}
 		}
+	}
+	if (neon && UV.y < 0.0) {
+		float center = 1.0 - abs(UV.y + 1.0) * 2.0;
+		float core = smoothstep(0.47, 0.95, center) * smoothstep(0.15, 0.65, UV.x);
+		float halo = smoothstep(0.0, 0.60, center) * smoothstep(0.08, 0.65, UV.x);
+		ALBEDO = mix(vec3(0.05, 0.93, 1.55), vec3(2.1, 2.35, 2.7), core);
+		ALPHA = min(max(ALPHA * 1.55, COLOR.a * halo * 1.45), 0.93);
+	} else if (neon) {
+		float leading = 1.0 - smoothstep(0.04, 0.68, UV.y);
+		float edge = smoothstep(0.62, 0.95, UV.x);
+		float core = edge * mix(0.35, 1.0, leading);
+		float wash = smoothstep(0.02, 0.51, UV.x);
+		float echo = 1.0 - smoothstep(0.017, 0.12, abs(UV.x - 0.55 - 0.08 * leading));
+		vec3 tint = mix(vec3(1.18, 0.17, 0.94), vec3(0.05, 0.87, 1.54), leading);
+		ALBEDO = mix(tint, vec3(2.0, 2.35, 2.64), clamp(core + echo * 0.30, 0.0, 1.0));
+		ALPHA = min(max(ALPHA * 1.48, COLOR.a * (wash * 0.85 + core * 0.90 + echo * 0.50)), 0.94);
 	}
 	ALPHA *= opacity_scale;
 }
