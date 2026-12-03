@@ -1168,7 +1168,67 @@ func check_elevated_melee(style: bool, block_contact: bool) -> void:
 		" hits=", hits, " position=", zombie.position)
 	lab.free()
 
+func check_elevated_baby_sight() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	await physics_frame
+	await physics_frame
+	var player = lab.player
+	var group := lab.get_node("Zombies") as Node3D
+	group.set_actions_stuff_animation(true)
+	if not lab._select_arena_layout(3) or not group.spawn(player, Basis.IDENTITY,
+			lab.get_node("CombatEffects"), true, true):
+		failures.append("The elevated sight fixture needs the stone step and a Baby Zombie")
+		lab.free()
+		return
+	player._reset_map_actor_at(Vector3(-1.8, 1.002, -3.10))
+	player.scripted_input = true
+	var baby := group.get_child(0) as ZOMBIE
+	baby.position = Vector3(-1.6, 0.02, -0.4)
+	var hits: Array[int] = []
+	baby.melee_hit.connect(func(amount: int): hits.append(amount))
+	for i in 210:
+		await physics_frame
+	if not baby._target_visible or not baby._target_aggressive:
+		failures.append("A Baby Zombie should keep sight of the player above the edge of the step")
+	if baby._clear_sight_to(player.global_position) or baby.telegraph_serial != 0 or not hits.is_empty():
+		failures.append("Seeing above the step must not authorize a melee windup through it")
+	var screen := add_wall(lab, Vector3(-1.8, 1.9, -2.15), Vector3(3.0, 1.9, 0.12), 0.0)
+	for i in 8:
+		await physics_frame
+	if baby._target_visible or baby.telegraph_serial != 0:
+		failures.append("A wall covering the upper body should still hide the player")
+	screen.free()
+	for i in 8:
+		await physics_frame
+	if not baby._target_visible or baby.telegraph_serial != 0:
+		failures.append("Removing upper cover restores sight without a through-step melee attack")
+	player.requested_run = true
+	player.requested_direction = Vector2.RIGHT
+	for i in 26:
+		await physics_frame
+	player.requested_direction = Vector2.DOWN
+	for i in 30:
+		await physics_frame
+	player.requested_direction = Vector2.ZERO
+	for i in 125:
+		await physics_frame
+		if not hits.is_empty():
+			break
+	if not player.is_on_floor() or player.position.y > 0.01 or hits != [ZOMBIE.BABY_MELEE_DAMAGE]:
+		failures.append("The Baby Zombie should resume legal melee after the player returns to the lower floor")
+	print("LAB_ELEVATED_BABY_SIGHT visible=", baby._target_visible, " hits=", hits,
+		" player_y=", player.position.y)
+	lab.free()
+
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--elevated-baby-sight"):
+		await check_elevated_baby_sight()
+		print("LAB_ELEVATED_BABY_SIGHT_DONE failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--elevated-melee"):
 		await check_elevated_melee(false, false)
 		await check_elevated_melee(true, false)
@@ -1243,6 +1303,7 @@ func run() -> void:
 	await check_open_back_recess(100, deg_to_rad(31.0), true)
 	await check_elevated_melee(false, false)
 	await check_elevated_melee(true, true)
+	await check_elevated_baby_sight()
 	await check_recess_after_occlusion(1, 0.0, false)
 	await check_recess_after_occlusion(100, deg_to_rad(31.0), true)
 	await check_recess_after_occlusion(100, deg_to_rad(-17.0), true)
