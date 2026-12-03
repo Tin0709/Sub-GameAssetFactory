@@ -442,9 +442,13 @@ func check_zombie_roam_stalled_slide(lab) -> void:
 		" active=", zombie._roam_destination.is_finite(), " steps=", step_events.size(), " puffs=", dust._puffs.size())
 	wall.free()
 	var retry_origin := zombie.global_position
-	await ticks(50)
-	check(zombie.global_position.distance_to(retry_origin) < 0.02, "A blocked patrol leg still uses the one-second wait")
-	await ticks(30)
+	var physics_rate := Engine.physics_ticks_per_second
+	var pause_ticks := ceili(zombie._roam_wait * physics_rate)
+	check(pause_ticks > 1, "A blocked patrol leg schedules an idle pause")
+	await ticks(maxi(0, pause_ticks - 1))
+	check(not zombie._roam_destination.is_finite() and zombie.global_position.distance_to(retry_origin) < 0.02,
+		"A blocked patrol leg stays idle until the scheduled pause expires")
+	await ticks(ceili(0.4 * physics_rate) + 1)
 	check(zombie._roam_destination.is_finite() and zombie.global_position.distance_to(retry_origin) > 0.5,
 		"The zombie picks a new patrol leg and walks again after the wait")
 	step_events.clear()
