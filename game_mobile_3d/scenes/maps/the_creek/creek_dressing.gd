@@ -65,14 +65,22 @@ func _places() -> void:
 func _access_ramps() -> void:
 	# Low sloped collision follows the visible thresholds and treads. This keeps
 	# the existing character controller and the approved stepped silhouettes.
-	_ramp("Town", -69.445, 1.07, -12.38, -.01, -12.77, .054, -13.05)
-	_ramp("Town", -17.84, 2.15, -9.31, -.01, -10.42, .490, -10.92)
-	_ramp("ChurchHill", -69.52, 2.83, -23.85, -.01, -33.0, 4.515)
-	_ramp("ChurchHill", -68.58, 1.84, -34.79, 4.49, -35.75, 4.895, -36.44)
-	_ramp("Farms", 10.887, 1.05, 26.30, -.01, 25.53, .218, 25.15)
-	_ramp("Farms", 30.955, 2.54, 24.04, -.01, 23.34, .113)
-	_ramp("Farms", 55.965, 1.78, 28.22, -.01, 27.58, .146)
-	_ramp("Farms", -24.995, .88, 25.3, -.01, 24.37, .176)
+	_building_ramp("Town", "gas_station", -69.445, 1.07, -12.38, -.01, -12.77, .054, -13.05)
+	_building_ramp("Town", "clinic", -17.84, 2.15, -9.31, -.01, -10.42, .490, -10.92)
+	var start := Layout.from_reference(Vector2(-69.52,-23.85))
+	var end := Layout.from_reference(Vector2(-69.52,-33.0))
+	_ramp("ChurchHill",start.x,2.83,start.y,-.01,end.y,4.515)
+	_building_ramp("ChurchHill", "church", -68.58, 1.84, -34.79, 4.49, -35.75, 4.895, -36.44)
+	_building_ramp("Farms", "farmhouse", 10.887, 1.05, 26.30, -.01, 25.53, .218, 25.15)
+	_building_ramp("Farms", "barn", 30.955, 2.54, 24.04, -.01, 23.34, .113)
+	_building_ramp("Farms", "workshop", 55.965, 1.78, 28.22, -.01, 27.58, .146)
+	_building_ramp("Farms", "greenhouse", -24.995, .88, 25.3, -.01, 24.37, .176)
+
+
+func _building_ramp(district: String,id: String,x: float,width: float,low_z: float,low: float,
+		high_z: float,high: float, landing_z := INF) -> void:
+	var shift := Layout.building_delta(id)
+	_ramp(district, x + shift.x, width, low_z + shift.y, low, high_z+shift.y,high,landing_z+shift.y)
 
 
 func _ramp(district: String, x: float, width: float, low_z: float, low: float,
@@ -102,6 +110,7 @@ func place(folder: String, id: String, district: String, p: Vector2, yaw: float)
 	var model: Node3D = _world.sources.model(folder,id)
 	if model == null:
 		return null
+	p = Layout.from_reference(p)
 	var y := _terrain.height_at(p.x,p.y)
 	if id == "footbridge":
 		var left := _terrain.height_at(p.x,p.y - 2.7)
@@ -138,13 +147,14 @@ func _fence(district: String, points: Array[Vector2]) -> void:
 		return
 	var positions: Array[Transform3D] = []
 	for j in range(points.size()-1):
-		var delta := points[j+1] - points[j]
+		var first := Layout.from_reference(points[j])
+		var delta := Layout.from_reference(points[j+1]) - first
 		var count := maxi(1,roundi(delta.length()/2.37))
 		var length := delta.length()/float(count)
 		var angle := -delta.angle()
 		var basis := Basis(Vector3.UP,angle).scaled_local(Vector3(length/2.37,1.,1.))
 		for i in range(count):
-			var point := points[j] + delta * (float(i) + .5) / float(count)
+			var point := first + delta * (float(i) + .5) / float(count)
 			var ground := _terrain.height_at(point.x,point.y)
 			if is_finite(ground):
 				positions.append(Transform3D(basis,Vector3(point.x,ground,point.y)))
@@ -197,6 +207,7 @@ func _water() -> void:
 						_quad(surface,b,c,Vector3(c.x,next_x,c.z),Vector3(b.x,next_x,b.z),Vector3.RIGHT,Vector4.ONE)
 					count+=1
 			if count > 0:
+				surface.generate_tangents()
 				var patch := MeshInstance3D.new()
 				patch.name = "CreekWater"
 				patch.mesh = surface.commit()
@@ -210,8 +221,10 @@ func _quad(s: SurfaceTool, a: Vector3,b: Vector3,c: Vector3,d: Vector3,n: Vector
 	for i: int in [0,1,2,0,2,3]:
 		s.set_normal(n)
 		s.set_color(Color(col[i],0.,0.))
-		s.set_uv(Vector2(corners[i].x,corners[i].z))
-		s.add_vertex(corners[i])
+		var point: Vector3 = corners[i]
+		var uv := Vector2(point.x,point.z) if n.y != 0. else Vector2(point.x if n.z != 0. else point.z,point.y)
+		s.set_uv(uv)
+		s.add_vertex(point)
 
 
 func _paint(s: SurfaceTool, x: float,z: float,w: float,d: float,color: Color) -> void:
@@ -227,14 +240,15 @@ func _paint(s: SurfaceTool, x: float,z: float,w: float,d: float,color: Color) ->
 func _road_paint() -> void:
 	var batch := SurfaceTool.new()
 	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for x in range(-85,87,4):
-		if abs(x + 55) > 2 and abs(x + 24) > 2:
+	var crossings := [-55.*Layout.REFERENCE_X_SCALE,-24.*Layout.REFERENCE_X_SCALE]
+	for x in range(Terrain.X_MIN+3,Terrain.X_MAX-1,4):
+		if abs(x-crossings[0]) > 2 and abs(x-crossings[1]) > 2:
 			_paint(batch, x, Terrain.ROAD_Z, 1.72, .105, Color("daac3d"))
-	for x in [-55.,-24.]:
+	for x: float in crossings:
 		for i in range(11):
 			_paint(batch,x,Terrain.ROAD_Z - 3.15 + i*.63, 1.85,.20, Color("d4cdbb"))
-	for x in range(22,41,3):
-		_paint(batch,x,-8.68,.07,1.32,Color("d4cdbb"))
+	for x in range(27,53,3):
+		_paint(batch,x,-10.29,.07,2.25,Color("d4cdbb"))
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.roughness = .94
@@ -253,13 +267,14 @@ func _plant_oaks() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2418311
 	var anchors: Array[Vector2] = []
-	for p: Vector2 in Layout.TREE_ANCHORS:
+	for reference: Vector2 in Layout.TREE_ANCHORS:
+		var p := Layout.from_reference(reference)
 		if _plantable(p):
 			anchors.append(p)
-	for z in range(-53,54,5):
-		for x in range(-86,87,5):
+	for z in range(Terrain.Z_MIN+2,Terrain.Z_MAX-1,5):
+		for x in range(Terrain.X_MIN+2,Terrain.X_MAX-1,5):
 			var p := Vector2(x+rng.randf_range(-1.72,1.72),z+rng.randf_range(-1.72,1.72))
-			if not Layout.planting_allowed(p) or not _plantable(p) or rng.randf() > .56:
+			if not Layout.planting_allowed(p) or not _plantable(p) or rng.randf() > .63:
 				continue
 			var crowded := false
 			for other: Vector2 in anchors:
