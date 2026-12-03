@@ -61,13 +61,15 @@ func check_layers(lab, neon: bool) -> void:
 func check_palette_dispatch(lab) -> void:
 	await physics_frame
 	var ribbon := lab.player.effects.ribbon.material_override as ShaderMaterial
-	check(lab._select_weapon(lab.Weapon.SWORD), "Sword fixture equips")
+	lab._select_weapon(lab.Weapon.SWORD)
+	check(lab._equipped_weapon == lab.Weapon.SWORD, "Sword fixture equips")
 	check(ribbon.get_shader_parameter(&"neon_palette") == 1, "Sword ribbon uses the warm blade palette")
 	var sparks = lab._contact_sparks
 	if sparks != null:
 		sparks.clear()
 		sparks.queue_contact(Vector3.UP, Vector3.FORWARD, 1.0)
-	check(lab._select_weapon(lab.Weapon.SHOVEL), "Shovel fixture equips")
+	lab._select_weapon(lab.Weapon.SHOVEL)
+	check(lab._equipped_weapon == lab.Weapon.SHOVEL, "Shovel fixture equips")
 	check(ribbon.get_shader_parameter(&"neon_palette") == 3, "Shovel ribbon uses the tool palette")
 	if sparks != null:
 		sparks._process(0.0)
