@@ -25,6 +25,7 @@ const REVIEW_POINTS := {
 	"Creek": Vector2(-25, 28),
 	"Cliffs": Vector2(69.2,-27.2),
 	"East Trailhead": Vector2(146.0,-12.05),
+	"Orchard Harvest": Vector2(-7.12,18.75),
 }
 
 # Southern lips of the raised cottage plots in world metres.

@@ -335,7 +335,8 @@ func source_oaks() -> Array[Array]:
 			while parent is Node3D:
 				local = parent.transform * local
 				parent = parent.get_parent()
-			pieces.append({"mesh":visual.mesh, "transform":offset * local, "material":leaf})
+			pieces.append({"mesh":visual.mesh, "transform":offset * local, "material":leaf,
+				"source_name":path.get_file().get_basename()})
 		tree.free()
 		if not pieces.is_empty():
 			variants.append(pieces)

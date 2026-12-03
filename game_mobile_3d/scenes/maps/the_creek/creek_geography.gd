@@ -273,6 +273,10 @@ const GREENHOUSE_WALK: Array[Vector2] = [
 	Vector2(-25.0,25.0), Vector2(-24.8,27.2), Vector2(-24.5,28.6), Vector2(-24.2,30.8),
 ]
 const ORCHARD_PLOT := Rect2(-21.8,14.75,14.9,12.15)
+const ORCHARD_HARVEST_PAD := Rect2(-8.38,15.78,4.85,3.55)
+const ORCHARD_HARVEST_ENTRY: Array[Vector2] = [
+	Vector2(-7.95,20.32), Vector2(-7.15,19.23), Vector2(-7.08,18.6),
+]
 const ORCHARD_WALK: Array[Vector2] = [
 	Vector2(-24.8,27.2), Vector2(-22.0,26.0), Vector2(-21.3,22.9),
 	Vector2(-20.0,19.9), Vector2(-16.35,19.8), Vector2(-10.3,19.85),
@@ -407,6 +411,10 @@ static func sample(world: Vector2) -> Vector4:
 	):
 		height = 0.0
 		surface = Surface.FARM_TRACK
+	if x > -9.35 and x < -3.15 and z > 15.6 and z < 20.45:
+		if ORCHARD_HARVEST_PAD.has_point(point) or _path_distance_squared(point,ORCHARD_HARVEST_ENTRY) <= 0.92 * 0.92:
+			height = 0.0
+			surface = Surface.GRAVEL
 	if x > -41.0 and x < -22.0 and z > 9.0 and z < 41.0:
 		var creek_ground := _ground_patch(point, CREEK_POCKETS)
 		if creek_ground >= 0:

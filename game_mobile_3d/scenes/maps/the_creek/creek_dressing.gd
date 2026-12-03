@@ -69,6 +69,7 @@ func _places() -> void:
 	_churchyard()
 	_civic_service_yard()
 	_east_trailhead()
+	_orchard_harvest()
 	var motel_sign := place("kit","motel_sign","Town",Vector2(17.96,-9.95),0.0)
 	if motel_sign != null:
 		motel_sign.name = "MotelSign"
@@ -113,6 +114,21 @@ func _places() -> void:
 		Vector2(32.6,50.9),Vector2(32.6,33.85),Vector2(19.3,33.85)])
 	_fence("Farms", [Vector2(47.15,33.85),Vector2(35.55,33.85),Vector2(35.55,50.7),
 		Vector2(63.75,50.7),Vector2(63.75,33.85),Vector2(50.65,33.85)])
+
+
+func _orchard_harvest() -> void:
+	var station := place("kit","orchard_harvest_station","Farms",Vector2(-6.18,16.83),0.0)
+	if station != null:
+		station.name = "OrchardHarvestStation"
+		_world.dressing_collision(station,Vector3(1.57,.951,.65),Vector3(0,.475,.075))
+		_world.dressing_collision(station,Vector3(.51,.28,.445),Vector3(-.945,.14,.50))
+		_world.dressing_collision(station,Vector3(.62,.36,.47),Vector3(.895,.18,-.44))
+	var sign := place("kit","orchard_wayfinding","Farms",Vector2(-21.65,28.23),0.0)
+	if sign != null:
+		_world.dressing_collision(sign,Vector3(1.56,1.44,.21),Vector3.UP*.72)
+	var picked := place("kit","orchard_picked_crate","Farms",Vector2(-23.65,24.52),0.0)
+	if picked != null:
+		_world.dressing_collision(picked,Vector3(.63,.35,.48),Vector3.UP*.175)
 
 
 func _east_trailhead() -> void:
@@ -623,6 +639,7 @@ func _plant_oaks(perimeter: Node3D) -> void:
 		if _plantable(point):
 			anchors.append(point)
 	var batches := {}
+	var fruiting_oaks := {}
 	var bodies := {}
 	var occupied := {}
 	var trunk := CylinderShape3D.new()
@@ -638,6 +655,10 @@ func _plant_oaks(perimeter: Node3D) -> void:
 		var cell := Vector2i((p/TREE_CELL).floor())
 		var y := _terrain.height_at(p.x,p.y)
 		var transform := Transform3D(OAK_ORIENTATIONS[quarter_turn],Vector3(p.x,y,p.y))
+		if Geography.ORCHARD_PLOT.has_point(Layout.to_reference(anchors[anchor_index])):
+			if not fruiting_oaks.has(index):
+				fruiting_oaks[index] = [] as Array[Transform3D]
+			fruiting_oaks[index].append(transform)
 		var key := Vector3i(cell.x,cell.y,index)
 		if not batches.has(key):
 			batches[key] = [] as Array[Transform3D]
@@ -662,6 +683,21 @@ func _plant_oaks(perimeter: Node3D) -> void:
 			tree.material_override = part.material
 			tree.name = "MD2OakBatch"
 			add_child(tree,true)
+	for variant: int in fruiting_oaks:
+		var fruit_id: String = "orchard_fruit_" + variants[variant][0].source_name
+		var fruit := _world.sources.model("kit",fruit_id,true) as Node3D
+		if fruit == null:
+			continue
+		var mesh := fruit.find_child("*","",false,false) as MeshInstance3D
+		if mesh == null:
+			var pieces := fruit.find_children("*","MeshInstance3D",true,false)
+			mesh = pieces[0] as MeshInstance3D if not pieces.is_empty() else null
+		if mesh != null:
+			var orchard := _multimesh(mesh.mesh,fruiting_oaks[variant])
+			orchard.name = "OrchardFruit"
+			orchard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(orchard,true)
+		fruit.free()
 	_plant_scenic_oaks(perimeter,variants)
 
 
