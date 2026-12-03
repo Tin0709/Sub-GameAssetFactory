@@ -90,9 +90,10 @@ func _verify() -> void:
 	world.move_player(Layout.from_reference(Vector2(53,-7.3)))
 	await _ticks(20)
 	await _walk_route(player,farm_route,"Main Street to Farms")
-	world.move_player(Layout.from_reference(Vector2(-23.9,30.8)))
+	world.move_player(bridge + Vector2(0.0,3.1))
 	await _ticks(20)
-	await _walk_route(player,[Vector2(-24.5,28.6),Vector2(-24.8,27.2),Vector2(-25.0,25.7)],"Footbridge to Greenhouse")
+	await _walk_route(player,[Vector2(-23.0,31.0),Vector2(-23.0,28.5),Vector2(-24.5,28.6),
+		Vector2(-24.8,27.2),Vector2(-25.0,25.7)],"South bank across footbridge to Greenhouse")
 	for failure in failures:
 		push_error(failure)
 	print("The Creek access checks, failures=",failures.size())
@@ -122,6 +123,8 @@ func _walk_route(player: CharacterBody3D,points: Array[Vector2],label: String) -
 			break
 	player.requested_direction = Vector2.ZERO
 	await _ticks(10)
+	if not player.is_on_floor() or player.global_position.y < -0.1:
+		failures.append("%s ended off the walkable grade (actor %s)" % [label,player.global_position])
 	print("THE_CREEK_ROUTE ",label," player=",player.global_position," floor=",player.is_on_floor())
 
 

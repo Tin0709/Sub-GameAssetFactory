@@ -12,7 +12,7 @@ const CASES := [
 	["07-cliffs-noon",Vector2(48,-30),12.],
 ]
 const WATER_CASES := [
-	["10-rapids-noon",Vector2(-27,26),12.],
+	["10-footbridge-noon",Vector2(-24.7,27.4),12.],
 	["11-creek-bend-noon",Vector2(-51,17),12.],
 	["12-pond-noon",Vector2(70,36),12.],
 ]
