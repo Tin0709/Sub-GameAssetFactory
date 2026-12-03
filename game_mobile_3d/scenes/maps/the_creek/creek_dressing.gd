@@ -226,52 +226,103 @@ func _exit_tree() -> void:
 
 func _water() -> void:
 	var material: ShaderMaterial = _world.sources.water_material()
+	var channel := Terrain.creek_points_world()
+	var water := Node3D.new()
+	water.name = "Water"
+	add_child(water)
 	for start_z in range(Terrain.Z_MIN,Terrain.Z_MAX+1,24):
 		for start_x in range(Terrain.X_MIN,Terrain.X_MAX,24):
 			var surface := SurfaceTool.new()
 			surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-			var count := 0
+			var has_water := false
 			for z in range(start_z,mini(start_z+24,Terrain.Z_MAX+1)):
 				for x in range(start_x,mini(start_x+24,Terrain.X_MAX)):
 					var y := _terrain.water_height_at(x+.5,z)
-					if not is_finite(y):
+					if not is_finite(y) or z == Terrain.Z_MAX:
 						continue
 					var near_z := maxf(float(z)-.5,Terrain.Z_MIN)
 					var far_z := minf(float(z)+.5,Terrain.Z_MAX)
-					var a := Vector3(x,y,near_z)
-					var b := Vector3(x+1,y,near_z)
-					var c := Vector3(x+1,y,far_z)
-					var d := Vector3(x,y,far_z)
-					var left := not is_finite(_terrain.water_height_at(x-.5,z))
-					var right := not is_finite(_terrain.water_height_at(x+1.5,z))
-					var near := not is_finite(_terrain.water_height_at(x+.5,z-1))
-					var far := not is_finite(_terrain.water_height_at(x+.5,z+1))
-					_quad(surface, a,b,c,d, Vector3.UP,
-						Vector4(float(left or near),float(right or near),float(right or far),float(left or far)))
+					var corners: Array[Vector3] = [
+						Vector3(x,y,near_z), Vector3(x+1,y,near_z),
+						Vector3(x+1,y,far_z), Vector3(x,y,far_z),
+					]
+					var pond := _terrain.water_kind_at(x+.5,z) == &"pond"
+					var fields: Array[Color] = []
+					for corner: Vector3 in corners:
+						fields.append(_water_fields(corner, channel, pond))
+					_water_quad(surface, corners, Vector3.UP, fields)
 					var next_z := _terrain.water_height_at(x+.5,z+1)
 					if is_finite(next_z) and absf(next_z-y)>.06:
-						_quad(surface,d,c,Vector3(c.x,next_z,c.z),Vector3(d.x,next_z,d.z),Vector3.BACK,Vector4.ONE)
+						_waterfall(surface,corners[3],corners[2],next_z,Vector3.BACK)
 					var next_x := _terrain.water_height_at(x+1.5,z)
 					if is_finite(next_x) and absf(next_x-y)>.06:
-						_quad(surface,b,c,Vector3(c.x,next_x,c.z),Vector3(b.x,next_x,b.z),Vector3.RIGHT,Vector4.ONE)
-					count+=1
-			if count > 0:
+						_waterfall(surface,corners[1],corners[2],next_x,Vector3.RIGHT)
+					has_water = true
+			if has_water:
 				surface.generate_tangents()
 				var patch := MeshInstance3D.new()
-				patch.name = "CreekWater"
+				patch.name = "WaterPatch_%d_%d" % [start_x,start_z]
 				patch.mesh = surface.commit()
 				patch.material_override = material
 				patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				add_child(patch)
+				water.add_child(patch)
 
 
-func _quad(s: SurfaceTool, a: Vector3,b: Vector3,c: Vector3,d: Vector3,n: Vector3,col: Vector4) -> void:
-	var corners := [a,b,c,d]
+## The water field is shared at cell corners inside each elevation. Red is
+## exposed bank, green/blue encode X/Z current and alpha encodes acceleration.
+## Pond (0), open creek (0.30–0.85) and falls (1) share an opaque material.
+func _water_fields(corner: Vector3, channel: PackedVector2Array, pond: bool) -> Color:
+	var bank := 0.0
+	var rapids := 0.0
+	for offset: Vector2 in [Vector2(-0.25,-0.25), Vector2(0.25,-0.25),
+			Vector2(-0.25,0.25), Vector2(0.25,0.25)]:
+		var x := clampf(corner.x + offset.x, Terrain.X_MIN + 0.1, Terrain.X_MAX - 0.1)
+		var z := clampf(corner.z + offset.y, Terrain.Z_MIN + 0.1, Terrain.Z_MAX - 0.1)
+		var adjacent := _terrain.water_height_at(x,z)
+		if not is_finite(adjacent):
+			bank += 0.34
+		elif adjacent > corner.y + 0.08:
+			rapids = 1.0
+		elif adjacent < corner.y - 0.08:
+			rapids = maxf(rapids, 0.26)
+	var flow := Vector2.ZERO if pond else _channel_direction(Vector2(corner.x,corner.z), channel)
+	return Color(minf(bank,1.0), flow.x * 0.5 + 0.5, flow.y * 0.5 + 0.5,
+			0.0 if pond else lerpf(0.30,0.85,rapids))
+
+
+func _channel_direction(point: Vector2, channel: PackedVector2Array) -> Vector2:
+	var nearest := INF
+	var flow := Vector2.ZERO
+	for i in range(channel.size()-1):
+		var start := channel[i]
+		var segment := channel[i+1] - start
+		var along := clampf((point - start).dot(segment) / segment.length_squared(),0.0,1.0)
+		var distance := point.distance_squared_to(start + segment * along)
+		if distance >= nearest:
+			continue
+		nearest = distance
+		var upstream := channel[i+1] - channel[maxi(i-1,0)]
+		var downstream := channel[mini(i+2,channel.size()-1)] - start
+		flow = upstream.normalized().lerp(downstream.normalized(),along).normalized()
+	return flow
+
+
+func _waterfall(s: SurfaceTool, a: Vector3, b: Vector3, next_y: float, normal: Vector3) -> void:
+	var corners: Array[Vector3] = [a,b,Vector3(b.x,next_y,b.z),Vector3(a.x,next_y,a.z)]
+	var fall := Color(0.0,0.5,0.5,1.0)
+	_water_quad(s,corners,normal,[fall,fall,fall,fall])
+
+
+func _water_quad(s: SurfaceTool, corners: Array[Vector3], n: Vector3, fields: Array[Color]) -> void:
+	var base := minf(corners[0].y,corners[2].y)
+	var height := absf(corners[0].y-corners[2].y)
 	for i: int in [0,1,2,0,2,3]:
 		s.set_normal(n)
-		s.set_color(Color(col[i],0.,0.))
+		s.set_color(fields[i])
 		var point: Vector3 = corners[i]
-		var uv := Vector2(point.x,point.z) if n.y != 0. else Vector2(point.x if n.z != 0. else point.z,point.y)
+		var uv := Vector2(point.x,point.z)
+		if height > 0.0:
+			uv = Vector2(point.x if n.z != 0. else point.z, (point.y-base)/height)
 		s.set_uv(uv)
 		s.add_vertex(point)
 

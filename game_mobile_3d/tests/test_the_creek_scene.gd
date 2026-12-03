@@ -35,7 +35,7 @@ func _verify() -> void:
 	for name: String in ["Town", "Neighborhood", "Farms", "ChurchHill", "CreekValley", "Cliffs"]:
 		check(world.has_node("Districts/" + name), "Missing district " + name)
 	check(world.has_node("Terrain"), "Map needs its own block terrain")
-	_check_water(world.get_node("LandscapeDetails"))
+	_check_water(world.get_node_or_null("LandscapeDetails/Water"))
 	check(world.get_node("Camera3D").current, "Gameplay camera should be active")
 	for hour: float in [6.0,12.0,18.5,22.0]:
 		world.set_hour(hour)
@@ -54,15 +54,16 @@ func _verify() -> void:
 	_finish()
 
 
-func _check_water(dressing: Node) -> void:
+func _check_water(water: Node) -> void:
+	if water == null:
+		check(false, "The river and pond should have their own chunked surface")
+		return
 	var directions := {}
 	var has_bank := false
 	var has_pond := false
 	var has_cascade := false
 	var has_rapids := false
-	for child in dressing.get_children():
-		if not child is MeshInstance3D or not str(child.name).begins_with("WaterPatch"):
-			continue
+	for child: MeshInstance3D in water.get_children():
 		var arrays: Array = child.mesh.surface_get_arrays(0)
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var fields: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
