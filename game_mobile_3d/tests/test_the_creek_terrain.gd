@@ -37,6 +37,14 @@ func _run() -> void:
 	_check(Terrain.FOOTBRIDGE_CENTER.is_equal_approx(check_point), "Reported bridge center matches the authored review coordinates")
 	_check(terrain.site_to_world(Vector2(-23, 31)).is_equal_approx(check_point), "Site-to-world transform agrees with layout")
 	_check(terrain.world_to_site(check_point).is_equal_approx(Vector2(-23, 31)), "World-to-site transform inverts layout exactly")
+	var off_grid: Array[Vector3] = []
+	for z in range(-66,66):
+		for x in range(-108,108):
+			# Sample at the cell edge, beyond any shallow cultivation furrows.
+			var height := terrain.height_at(x+0.5,z+0.49)
+			if not is_equal_approx(height,roundf(height)) and off_grid.size() < 10:
+				off_grid.append(Vector3(x+0.5,height,z+0.49))
+	_check(off_grid.is_empty(), "Terrain elevations must obey the one-metre block grid: %s" % [off_grid])
 
 	for x: int in range(-108, 108):
 		for z: float in [-7.49, -4.0, -0.51]:
@@ -46,16 +54,19 @@ func _run() -> void:
 			_check(terrain.surface_at(x + 0.5, z) == &"sidewalk", "Continuous 2 m sidewalks on both sides")
 
 	for landmark: Vector3 in [
-		Vector3(-70.0, 4.5, -40.0), Vector3(-29.0, 0.50, -33.0),
+		Vector3(-70.0, 5.0, -40.0), Vector3(-29.0, 1.0, -33.0),
 		Vector3(-47.0, 0.0, -18.0), Vector3(25.0, 0.0, 22.0), Vector3(-23.0, 0.0, 23.0),
-		Vector3(-46.1, .5, -35.4), Vector3(-6.7, .5, -35.4), Vector3(-6.7, .5, -30.6),
-		Vector3(-73.5, 4.5, -36.2), Vector3(-27.55, 0.0, 19.4),
+		Vector3(-46.1, 1.0, -35.4), Vector3(-6.7, 1.0, -35.4), Vector3(-6.7, 1.0, -30.6),
+		Vector3(-73.5, 5.0, -36.2), Vector3(-27.55, 0.0, 19.4),
 	]:
 		_check(is_equal_approx(_height(terrain, landmark.x, landmark.z), landmark.y), "Building foundation grade at %s" % landmark)
 	var stair_x := _site(-69.5, -35.0).x
-	for z: int in range(-40, -28):
+	var risers := 0
+	for z: int in range(-45, -27):
 		var rise: float = terrain.height_at(stair_x, z) - terrain.height_at(stair_x, z + 1)
-		_check(rise >= 0.0 and rise <= 0.51, "The church stair must ascend in consistent walkable risers")
+		_check(is_zero_approx(rise) or is_equal_approx(rise,1.0), "The church hillside rises one block at each terrain step")
+		risers += int(is_equal_approx(rise,1.0))
+	_check(risers == 5, "The church platform is five terrain blocks above the street")
 	_check(_height(terrain, 53, -37) >= 5.0, "The northeastern cliffs retain their relief")
 
 	var crowns := 0
@@ -157,7 +168,7 @@ func _run() -> void:
 	await physics_frame
 	var space := terrain.get_world_3d().direct_space_state
 	for anchor: Vector3 in [
-		Vector3(-80.25, 0.0, -3.85), Vector3(-56.2, 0.0, -4.25), Vector3(-70.2, 4.5, -40.2), Vector3(22.3, 0.0, 19.2),
+		Vector3(-80.25, 0.0, -3.85), Vector3(-56.2, 0.0, -4.25), Vector3(-70.2, 5.0, -40.2), Vector3(22.3, 0.0, 19.2),
 	]:
 		var coord := _site(anchor.x, anchor.z)
 		var sample := Vector3(coord.x, anchor.y, coord.y)
