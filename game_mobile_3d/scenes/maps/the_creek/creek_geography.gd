@@ -168,8 +168,7 @@ const RIDGE_SOIL_CAPS: Array[Array] = [
 	[Vector2(60.0,-35.6),Vector2(2.55,1.8)],
 ]
 
-# The north sidewalk stays continuous, with individual pedestrian and vehicle
-# surfaces branching into each town property.
+# Pedestrian and service surfaces branch from Main Street into each property.
 const TOWN_GROUND: Array[Array] = [
 	[Rect2(-73.5, -12.2, 10.4, 3.85), Surface.SIDEWALK], # Gas pump frontage
 	[Rect2(-77, -15.8, 4.5, 7.7), Surface.ROAD],
@@ -183,6 +182,7 @@ const TOWN_GROUND: Array[Array] = [
 	[Rect2(12.6, -13.15, 4.0, 4.9), Surface.SIDEWALK],
 	[Rect2(25.4, -12.5, 12.25, 1.2), Surface.SIDEWALK], # Motel room frontage
 	[Rect2(21.8, -11.3, 20.7, 3.0), Surface.ROAD],
+	[Rect2(37.25, -19.4, 3.0, 3.5), Surface.GRAVEL], # Motel waste collection pad
 	[Rect2(-44.15, -31.5, 2.3, 4.2), Surface.SIDEWALK], # Homes
 	[Rect2(-33.15, -31.5, 2.3, 4.2), Surface.SIDEWALK],
 	[Rect2(-22.15, -31.5, 2.3, 4.2), Surface.SIDEWALK],

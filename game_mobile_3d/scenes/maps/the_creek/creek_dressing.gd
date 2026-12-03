@@ -54,6 +54,10 @@ func _places() -> void:
 		place("kit", item[1], item[0], Vector2(item[2],item[3]), float(item[4]))
 	_churchyard()
 	_civic_service_yard()
+	var motel_bins := place("kit","civic_service_waste","Town",Vector2(38.22,-17.72),90.0)
+	if motel_bins != null:
+		motel_bins.name = "MotelWasteCollection"
+		_world.dressing_collision(motel_bins,Vector3(1.43,1.01,.84),Vector3.UP*.505)
 	var lights: Array[Vector2] = [
 		Vector2(-29.9,-16.3),Vector2(-23.65,-22.05),Vector2(-6.15,-20.45),Vector2(-35.0,-25.35),
 		Vector2(23.4,-24.85),Vector2(36.8,-24.85),
