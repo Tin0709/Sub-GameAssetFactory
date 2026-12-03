@@ -63,6 +63,7 @@ func _check_water(water: Node) -> void:
 	var has_bank := false
 	var has_pond := false
 	var has_cascade := false
+	var has_cascade_turn := false
 	var has_rapids := false
 	for child: MeshInstance3D in water.get_children():
 		var arrays: Array = child.mesh.surface_get_arrays(0)
@@ -72,6 +73,7 @@ func _check_water(water: Node) -> void:
 			var field := fields[i]
 			if normals[i].y < 0.5:
 				has_cascade = has_cascade or field.a > 0.94
+				has_cascade_turn = has_cascade_turn or (field.a > 0.94 and absf(normals[i].x) > 0.9)
 			elif field.a > 0.1:
 				directions[Vector2i(roundi(field.g * 8.0), roundi(field.b * 8.0))] = true
 				has_bank = has_bank or field.r > 0.49
@@ -82,6 +84,7 @@ func _check_water(water: Node) -> void:
 	check(has_bank, "Water should encode a separate shallow bank")
 	check(has_pond, "The pond should have no advected current")
 	check(has_rapids and has_cascade, "Rapids and descending water need their own motion")
+	check(has_cascade_turn, "Waterfall ledges should stagger across the channel")
 
 
 func _check_fences(world: Node3D) -> void:
