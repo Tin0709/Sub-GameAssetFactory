@@ -175,6 +175,13 @@ func _run() -> void:
 			var bank_z := check_point.y + sign_z * 2.7
 			_check(is_nan(terrain.water_height_at(bridge_x, bank_z)) and is_zero_approx(terrain.height_at(bridge_x, bank_z)), "Both dry footbridge landings remain at grade")
 
+	for step: int in range(19):
+		var reference := Vector2(11.75,26.0).lerp(Vector2(24.0,27.25),step / 18.0)
+		var spot := _site(reference.x,reference.y)
+		_check(terrain.surface_at(spot.x,spot.y) == &"farm_court"
+			and is_zero_approx(terrain.height_at(spot.x,spot.y)),
+			"The Farmhouse and Barn must share a continuous level gravel court at %s" % reference)
+
 	var neighborhood_ground: Array[Array] = [
 		[Vector2(-70, -10), &"sidewalk"], [Vector2(-75, -11.5), &"road"],
 		[Vector2(-37, -9.5), &"sidewalk"], [Vector2(-16.5, -10.5), &"sidewalk"],

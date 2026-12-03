@@ -42,6 +42,9 @@ const FARM_CASES := [
 	["51-barn-dusk",Vector2(29.9,26.3),18.4],
 	["52-workshop-morning",Vector2(55.3,29.0),8.2],
 	["53-farmhouse-noon",Vector2(11.0,26.1),12.0],
+	["71-farm-street-crossing-noon",Vector2(53.0,-3.5),12.0],
+	["72-farm-court-noon",Vector2(19.4,26.3),12.0],
+	["73-farm-court-morning",Vector2(19.4,26.3),8.2],
 ]
 const CHURCH_CASES := [
 	["32-church-trailhead",Vector2(-60.8,-10.2),12.0],
