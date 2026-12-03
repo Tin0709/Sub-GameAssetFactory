@@ -1332,7 +1332,12 @@ func _find_contact_detour(bounds: BoxShape3D, normal: Vector3, offset: Vector3, 
 	if not waypoint.is_finite():
 		var retreat_budget := INF if _target_visible else _chase_speed * (LAB_SIGHT_LOSS_DELAY - _sight_state_seconds)
 		if retreat_budget > 2.0 * LAB_DETOUR_MIN_LENGTH:
-			waypoint = _retreat_detour(space, bounds, normal, offset, stop_distance, retreat_budget)
+			if not _target_visible:
+				# A short backstep can clear the corner while leaving time to follow the sighting.
+				waypoint = _retreat_detour(space, bounds, normal, offset, stop_distance,
+					retreat_budget, 2.0 * LAB_DETOUR_MIN_LENGTH)
+			if not waypoint.is_finite():
+				waypoint = _retreat_detour(space, bounds, normal, offset, stop_distance, retreat_budget)
 	return waypoint
 
 func _reconsider_wall_detour(space: PhysicsDirectSpaceState3D, travel: Vector3,
@@ -1461,12 +1466,12 @@ func _detour_floor_travel(origin: Vector3, travel: Vector3, extent: Vector3) -> 
 	return (_corpse_floor.to_global(local) - origin).slide(Vector3.UP)
 
 func _retreat_detour(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal: Vector3,
-		target_offset: Vector3, stop_distance: float, distance_budget: float) -> Vector3:
+		target_offset: Vector3, stop_distance: float, distance_budget: float, max_retreat := LAB_DETOUR_LENGTH) -> Vector3:
 	# The two legs must fit in the remaining sight-loss window when following a
 	# remembered target. Both still require a checked connection to its approach.
 	_prepare_lab_path_sweep(true)
 	var extent := bounds.size * 0.5 - Vector3.ONE * _live_capsule.radius
-	var retreat_distance := minf(LAB_DETOUR_LENGTH, distance_budget - LAB_DETOUR_MIN_LENGTH)
+	var retreat_distance := minf(max_retreat, distance_budget - LAB_DETOUR_MIN_LENGTH)
 	var retreat := _detour_floor_travel(global_position, normal.normalized() * retreat_distance, extent)
 	retreat *= _lab_path_fraction(space, retreat)
 	if retreat.length_squared() <= LAB_DETOUR_MIN_LENGTH ** 2 or not _lab_path_end_clear(space, retreat):
