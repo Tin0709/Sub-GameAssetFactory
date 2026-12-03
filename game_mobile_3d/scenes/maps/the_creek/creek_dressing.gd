@@ -21,9 +21,14 @@ const OUTLYING_WOODLANDS := [
 	[Vector2(137,44),Vector2(24,32)], [Vector2(63,81),Vector2(46,20)],
 ]
 const EAST_WOODLAND_ANCHORS: Array[Vector2] = [
+	# The inside of the north loop is an old windbreak, with gaps to read both entrances.
+	Vector2(122.0,-14.9), Vector2(126.7,-17.3), Vector2(130.3,-20.3),
+	Vector2(132.7,-24.1), Vector2(136.0,-22.05),
 	Vector2(133,-35), Vector2(141,-32.8), Vector2(148.8,-37.5),
 	Vector2(152.5,-24.5), Vector2(154.5,-15.0), Vector2(150,-51.1),
 	Vector2(143,-56.5), Vector2(152.6,-67.0), Vector2(145.9,-73.3),
+	# Frame the farm trail from one side while keeping the south meadow open.
+	Vector2(130.3,12.8), Vector2(127.7,18.2), Vector2(133.2,21.3),
 	Vector2(137.0,6.9), Vector2(149.5,9.7), Vector2(138.5,17.0),
 	Vector2(152.3,18.1), Vector2(149.1,29.6), Vector2(142.5,34.8),
 	Vector2(147.6,43.5), Vector2(151.5,50.2), Vector2(139.2,53.3),
@@ -114,7 +119,7 @@ func _east_trailhead() -> void:
 	var marker := place("kit","east_trail_notice","Neighborhood",Vector2(146.65,-9.59),0.0)
 	if marker != null:
 		_world.dressing_collision(marker,Vector3(1.42,1.5,.24),Vector3.UP*.75)
-	place("buildings","farm_wagon","Neighborhood",Vector2(149.5,-14.4),90.0)
+	place("buildings","farm_wagon","Neighborhood",Vector2(149.5,-12.92),90.0)
 	place("kit","park_bench","Neighborhood",Vector2(135.0,-27.15),0.0)
 	_fence("Neighborhood",[Vector2(151.05,-12.65),Vector2(151.05,-19.15),Vector2(149.65,-19.65)])
 	_place_lamp("Neighborhood",Vector2(139.85,-8.92),false)
