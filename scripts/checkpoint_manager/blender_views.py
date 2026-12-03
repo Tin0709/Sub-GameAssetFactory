@@ -5,7 +5,7 @@ import subprocess
 
 VIEW_LABELS = {'animation': 'Animation MD2', 'sabre': 'Valorie + Sabre', 'grass': 'Cỏ MD2', 'showcase': 'Animation Showcase',
                'actions_stuff': 'Actions & Stuff', 'actions_stuff_113': 'Actions & Stuff 1.13',
-               'tacz': 'TaCZ · Gun Animations', 'building_asset': 'Building Asset'}
+               'tacz': 'TaCZ · Gun Animations', 'building_asset': 'Building Asset', 'skin': 'Skin'}
 
 
 class BlenderViewLauncher:
@@ -30,6 +30,7 @@ class BlenderViewLauncher:
             'tacz': (self.project_root.parent / 'TaCZ-Research/blender/TaCZ_Animation_Library.blend',
                      self.project_root.parent / 'TaCZ-Research/scripts/bootstrap.py'),
             'building_asset': (self.project_root.parent / 'Blender BackUp/Building Asset/Building Asset.blend', None),
+            'skin': (self.project_root.parent / 'Blender BackUp/Skin/Skin.blend', None),
         }
 
     def _view(self, key):
@@ -50,7 +51,7 @@ class BlenderViewLauncher:
         # console, no --background, and no saves or modifications to the blend.
         with (self.state_dir / f'blender-{key}-launch.log').open('ab') as output:
             args = [str(self.blender_exe)]
-            if key in ('showcase', 'actions_stuff', 'actions_stuff_113', 'tacz', 'building_asset'):
+            if key in ('showcase', 'actions_stuff', 'actions_stuff_113', 'tacz', 'building_asset', 'skin'):
                 # Match each library's explicit launcher without global autoexec.
                 args += ['--factory-startup', '--disable-autoexec']
             args.append(str(blend))

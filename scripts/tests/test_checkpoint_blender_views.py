@@ -75,17 +75,19 @@ class BlenderViewTests(unittest.TestCase):
                 self.launcher.open('actions_stuff')
             launch.assert_not_called()
 
-    def test_building_asset_opens_local_library_without_bootstrap(self):
-        blend = self.root / 'Blender BackUp' / 'Building Asset' / 'Building Asset.blend'
-        blend.parent.mkdir(parents=True)
-        blend.touch()
-        self.assertEqual(self.launcher.blend_path('building_asset'), blend)
-        with patch('subprocess.Popen') as launch:
-            launch.return_value.pid = 123
-            self.assertEqual(self.launcher.open('building_asset'), 123)
-        self.assertEqual(launch.call_args.args[0],
-                         [str(self.blender), '--factory-startup', '--disable-autoexec', str(blend)])
-        self.assertEqual(launch.call_args.kwargs['cwd'], blend.parent)
+    def test_local_asset_libraries_open_without_bootstrap(self):
+        for key, label in (('building_asset', 'Building Asset'), ('skin', 'Skin')):
+            with self.subTest(key=key):
+                blend = self.root / 'Blender BackUp' / label / f'{label}.blend'
+                blend.parent.mkdir(parents=True)
+                blend.touch()
+                self.assertEqual(self.launcher.blend_path(key), blend)
+                with patch('subprocess.Popen') as launch:
+                    launch.return_value.pid = 123
+                    self.assertEqual(self.launcher.open(key), 123)
+                self.assertEqual(launch.call_args.args[0],
+                                 [str(self.blender), '--factory-startup', '--disable-autoexec', str(blend)])
+                self.assertEqual(launch.call_args.kwargs['cwd'], blend.parent)
 
     def test_each_view_opens_its_existing_blend_with_matching_ui_script(self):
         expected = {
