@@ -32,6 +32,7 @@ const FRAME_TRACE_COLUMNS := [
 	"cycle", "population", "phase", "tick", "frame_us", "process_to_draw_us",
 	"draw_us", "between_frames_us", "physics_us", "physics_ticks",
 	"refill_us", "refills", "contacts", "deaths", "physics_callbacks_us", "physics_remaining_us",
+	"process_interval_us",
 ]
 const SOAK_SAMPLE_INTERVAL_SECONDS := 5
 const FIXED_TICK_SPAWN_DEADLINE := 0x7FFFFFFFFFFFFFFF
@@ -702,6 +703,8 @@ func record_frame_trace(now_us: int, frame_start_us: int) -> void:
 		frame_trace_values[offset + 13] = deaths_this_frame
 		frame_trace_values[offset + 14] = physics_callbacks_in_frame_us
 		frame_trace_values[offset + 15] = now_us - physics_start - physics_callbacks_in_frame_us
+		# The phase-relative frame can omit work before a burst started.
+		frame_trace_values[offset + 16] = now_us - last_frame_us
 	pre_draw_us = -1
 	post_draw_us = -1
 	refill_us = 0
