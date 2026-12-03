@@ -76,6 +76,7 @@ const COTTAGE_ROOMS := {
 const DEEPER_COTTAGES := ["house_gray", "house_charcoal"]
 const COTTAGE_DEPTH_EXTENSION := 1.20
 const COTTAGE_FURNITURE_REAR_SHIFT := .93
+const CHURCH_NAVE_EXTENSION := 1.50
 
 const TREE_ANCHORS := [
 	Vector2(-84,-34), Vector2(-82,-49), Vector2(-61.25,-22.8), Vector2(-50.8,-43.8),

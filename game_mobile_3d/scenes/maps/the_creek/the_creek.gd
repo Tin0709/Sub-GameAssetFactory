@@ -144,6 +144,11 @@ func _place_building(item: Array) -> void:
 		model = sources.model("roadside_clearance/buildings",id,true)
 		if model != null:
 			model.set_meta("roadside_clearance",true)
+	if id == "church" and OS.get_environment("GAF_THE_CREEK_CHURCH") != "baseline" \
+			and OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
+		model = sources.model("church_nave/buildings",id,true)
+		if model != null:
+			model.set_meta(&"nave_extended",true)
 	if model == null:
 		model = sources.model("buildings",id)
 	if model == null:
@@ -157,6 +162,8 @@ func _place_building(item: Array) -> void:
 	placed_buildings += 1
 	if walk_in:
 		var rear_extension := Layout.COTTAGE_DEPTH_EXTENSION if deeper_cottage else 0.0
+		if model.get_meta(&"nave_extended",false):
+			rear_extension = Layout.CHURCH_NAVE_EXTENSION
 		var roof_site := spot - Vector2(0.0,rear_extension * .5)
 		var roof_radius := Vector2(item[5],item[6] + rear_extension) * .5
 		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -191,6 +198,10 @@ func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 	var furniture: Array = Layout.INTERIOR_COLLISION.get(id, [])
 	if id == "gas_station" and model.get_meta("roadside_clearance",false):
 		furniture = Layout.GAS_STATION_WIDER_AISLE_COLLISION
+	if id == "church" and model.get_meta(&"nave_extended",false):
+		furniture = furniture.duplicate()
+		var altar: Array = furniture[-1]
+		furniture[-1] = [altar[0]-Vector3(0.,0.,Layout.CHURCH_NAVE_EXTENSION),altar[1]]
 	if id == "barn" and model.get_meta(&"calibrated_scale",false):
 		var s := Layout.BARN_PLAN_SCALE
 		var portal := Layout.BARN_PORTAL_Z
