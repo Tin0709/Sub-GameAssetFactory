@@ -1331,6 +1331,24 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			strike = Vector3(-0.653115630149841, 0.0, -0.757258176803589)
 			allowed_gap = 0.13
 			allowed_rig_gap = 0.13
+		&"late_unreported_wall_entry":
+			spawn_baby = false
+			serial = 1812
+			origin = Vector3(-2.33717823028564, 0.02, -3.47754812240601)
+			yaw = 0.923156976699829
+			phase = 0.135591343045235
+			strike = Vector3(-0.387591361999512, 0.0, -0.921831250190735)
+			allowed_gap = 0.15
+			allowed_rig_gap = 0.15
+		&"first_unreported_wall_entry":
+			spawn_baby = false
+			serial = 2274
+			origin = Vector3(-2.68615102767944, 0.02, -4.00332164764404)
+			yaw = 1.51074576377869
+			phase = 0.319956004619598
+			strike = Vector3(-0.76680463552475, 0.0, -0.641880452632904)
+			allowed_gap = 0.15
+			allowed_rig_gap = 0.15
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1542,6 +1560,12 @@ func check_ranged_attack_handoff() -> void:
 
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--adult-sabre-wall-entry"):
+		await check_sabre_corner_anchor(&"Arm.L", &"late_unreported_wall_entry")
+		await check_sabre_corner_anchor(&"Arm.L", &"first_unreported_wall_entry")
+		print("LAB_SABRE_WALL_ENTRY failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--adult-sabre-shoulder-handoff"):
 		await check_sabre_corner_anchor(&"Arm.R", &"rear_wall_shoulder")
 		await check_sabre_corner_anchor(&"Arm.R", &"side_wall_shoulder")
@@ -1760,6 +1784,8 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.L", &"wall_contact_brace")
 	await check_sabre_corner_anchor(&"Arm.L", &"wall_contact_brace_neighbor")
 	await check_sabre_corner_anchor(&"Arm.L", &"two_face_shoulder_handoff")
+	await check_sabre_corner_anchor(&"Arm.L", &"late_unreported_wall_entry")
+	await check_sabre_corner_anchor(&"Arm.L", &"first_unreported_wall_entry")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
