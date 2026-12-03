@@ -3,6 +3,7 @@ extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 func run() -> void:
 	await check_blocked_pose()
 	await check_camera_and_patrol()
+	await check_idle_floor_deferral_near_fixtures()
 	print("LAB_ZOMBIE_PRESENCE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
 
@@ -177,5 +178,66 @@ func check_camera_and_patrol() -> void:
 		"visible": visible, "flushed_seconds": buffered, "varied_pause": varied_pause, "patrolled": traveled,
 		"hit_applied_offscreen": hit_applied, "fresh_death_handoff": up_to_date_handoff,
 		"handoff_sample_seconds": far_baby.ragdoll.sample_delta}))
+	lab.free()
+	await physics_frame
+
+func check_idle_floor_deferral_near_fixtures() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	lab.camera.size = 4.5
+	if not lab._select_arena_layout(2):
+		failures.append("Could not place the corner walls for the idle collision test")
+		lab.free()
+		return
+	var group := spawn_detour_group(lab, 2, true)
+	if group == null:
+		lab.free()
+		return
+	var baby := group.get_child(0) as ZOMBIE
+	var adult := group.get_child(1) as ZOMBIE
+	for zombie in [baby, adult]:
+		zombie._roam_wait = 30.0
+		zombie.animation.play(zombie._living_clip(ZOMBIE.IDLE), 0.0)
+		zombie.animation.advance(0.0)
+		zombie.set_physics_process(true)
+	for tick in 80:
+		await physics_frame
+	var deferred := [0, 0]
+	for tick in 12:
+		for i in deferred.size():
+			var zombie := group.get_child(i) as ZOMBIE
+			if zombie._defer_idle_floor_check(zombie.global_position, Vector3.ZERO):
+				deferred[i] += 1
+		await physics_frame
+	if deferred != [9, 9] or not baby._background_outside_view or not adult._background_outside_view:
+		failures.append("Isolated adult and baby zombies should defer idle collision checks far from the corner walls")
+
+	while baby._background_pose_tick():
+		await physics_frame
+	var start := baby.global_position
+	var adult_pose := adult.global_transform
+	var contact_pose := adult_pose
+	contact_pose.origin = start + Vector3.RIGHT * 0.55
+	PhysicsServer3D.body_set_state(adult.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, contact_pose)
+	var defers_near_peer := baby._defer_idle_floor_check(start, Vector3.ZERO)
+	PhysicsServer3D.body_set_state(adult.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, adult_pose)
+
+	var wall := lab.get_node("ArenaFixtures").get_child(0) as StaticBody3D
+	var wall_pose := wall.global_transform
+	var moved_wall := wall_pose
+	moved_wall.origin = start + Vector3.UP * 0.7
+	PhysicsServer3D.body_set_state(wall.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, moved_wall)
+	var defers_near_moved_wall := baby._defer_idle_floor_check(start, Vector3.ZERO)
+	PhysicsServer3D.body_set_state(wall.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, wall_pose)
+	var defers_after_restore := baby._defer_idle_floor_check(start, Vector3.ZERO)
+	add_wall(lab, Vector3(28.0, 0.5, 20.0), Vector3.ONE, 0.4)
+	var defers_with_unknown_geometry := baby._defer_idle_floor_check(start, Vector3.ZERO)
+	if defers_near_peer or defers_near_moved_wall or not defers_after_restore or defers_with_unknown_geometry:
+		failures.append("A nearby peer, a moved wall, or unknown terrain should retain the native collision step")
+	print("LAB_BACKGROUND_FLOOR ",
+		JSON.stringify({"deferred": deferred, "peer": defers_near_peer, "wall": defers_near_moved_wall,
+			"restored": defers_after_restore, "unknown": defers_with_unknown_geometry}))
 	lab.free()
 	await physics_frame
