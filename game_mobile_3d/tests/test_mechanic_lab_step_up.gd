@@ -197,14 +197,19 @@ func check_step_surface_feedback(lab) -> void:
 		player.requested_run = true
 		var reached := false
 		var top_ticks := 0
+		var peak_step_speed := 0.0
 		for i in 90:
 			await physics_frame
+			if player.smooth_step_active:
+				peak_step_speed = maxf(peak_step_speed, player.current_speed)
 			if player.is_on_floor() and player.position.y >= 0.985:
 				reached = true
 				top_ticks += 1
 			if top_ticks >= 8:
 				break
 		check(reached, "The running feedback fixture reaches the one-block platform")
+		check(peak_step_speed <= player.run_speed + 0.08,
+			"Controlled step-up stays at ground pace (%.3f m/s)" % peak_step_speed)
 		check(not contacts.any(func(event): return event.stepping or event.landed),
 			"Controlled step-up submits no floating foot contact or jump landing")
 		if direction == Vector2.UP:
