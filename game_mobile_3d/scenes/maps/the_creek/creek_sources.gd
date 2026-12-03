@@ -10,6 +10,8 @@ const WATER_FLOW := "Materials/Master/EnvironmentProps/Water/Textures/T_Spicewoo
 const FLOW_SHA := "ef15dc05d70b4241082fd33cfca624506f8e127556859bd43a9f230d649ee92d"
 const WATER_NORMAL := "Materials/Common/T_WaterNormalShallow.png"
 const NORMAL_SHA := "b06be72b9ac55780c713f51629f56a2f0116aa1d150a624443cdd50b0d3a134d"
+const WATER_CAUSTICS := "Materials/Master/EnvironmentProps/Water/Textures/T_PixelCaustics.png"
+const CAUSTICS_SHA := "4a0026ea45b440358f0046e8eb91cc252b33fcb8fec21e788face659ad0bb559"
 const AUDIO_EDITION := "extracted/2026-10-26 12-46-42/Game/Spicewood/Audio/Wwise/"
 const WATERFALL_AUDIO := "sfx_prop_waterMill_waterfall_lp_Play_00.ogg"
 const WATERFALL_SHA := "a1c2b68c3ec94e64db1ad3719ab7749b41c2c4bfd299d1f4880892e9918d7f29"
@@ -130,10 +132,14 @@ func water_material() -> ShaderMaterial:
 		var art := root.path_join("extracted").path_join(SOURCE_EDITION)
 		var flow := _verified_texture(art.path_join(WATER_FLOW), FLOW_SHA)
 		var normals := _verified_texture(art.path_join(WATER_NORMAL), NORMAL_SHA)
+		var caustics := _verified_texture(art.path_join(WATER_CAUSTICS), CAUSTICS_SHA)
 		water_verified = flow != null and normals != null
 		if water_verified:
 			material.set_shader_parameter("flow_map", flow)
 			material.set_shader_parameter("water_normals", normals)
+		if caustics != null:
+			material.set_shader_parameter("caustics_map", caustics)
+			material.set_shader_parameter("caustics_ready", true)
 	material.set_shader_parameter("source_ready", water_verified)
 	return material
 

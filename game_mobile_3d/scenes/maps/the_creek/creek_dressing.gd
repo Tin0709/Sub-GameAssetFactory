@@ -342,10 +342,10 @@ func _water() -> void:
 
 
 ## The water field is shared at cell corners inside each elevation. Red is
-## exposed bank, green/blue encode X/Z current and alpha encodes acceleration.
+## mean water depth over 2 metres, green/blue encode X/Z current and alpha encodes acceleration.
 ## Pond (0), open creek (0.30–0.85) and falls (1) share an opaque material.
 func _water_fields(corner: Vector3, channel: PackedVector2Array, pond: bool, slope: float) -> Color:
-	var bank := 0.0
+	var total_depth := 0.0
 	var rapids := slope * 3.4
 	for offset: Vector2 in [Vector2(-0.25,-0.25), Vector2(0.25,-0.25),
 			Vector2(-0.25,0.25), Vector2(0.25,0.25)]:
@@ -353,15 +353,14 @@ func _water_fields(corner: Vector3, channel: PackedVector2Array, pond: bool, slo
 		var z := clampf(corner.z + offset.y, Terrain.Z_MIN + 0.1, Terrain.Z_MAX - 0.1)
 		var adjacent := _terrain.water_height_at(x,z)
 		if not is_finite(adjacent):
-			bank += 0.27
 			continue
-		bank += (1.0 - smoothstep(0.22,0.97,_terrain.water_depth_at(x,z))) * 0.18
+		total_depth += _terrain.water_depth_at(x,z)
 		if adjacent > corner.y + 0.22:
 			rapids = 1.0
 		elif adjacent < corner.y - 0.22:
 			rapids = maxf(rapids, 0.32)
 	var flow := Vector2.ZERO if pond else _channel_direction(Vector2(corner.x,corner.z), channel)
-	return Color(minf(bank,1.0), flow.x * 0.5 + 0.5, flow.y * 0.5 + 0.5,
+	return Color(minf(total_depth / 8.0,1.0), flow.x * 0.5 + 0.5, flow.y * 0.5 + 0.5,
 			0.0 if pond else lerpf(0.30,0.85,rapids))
 
 
