@@ -147,8 +147,24 @@ func check_camera_and_patrol() -> void:
 		and far_adult._living_state(far_adult.animation.current_animation) == ZOMBIE.STAGGER
 	if hit_buffer <= 0.0 or not hit_applied:
 		failures.append("An offscreen hit should advance the pending pose and react immediately")
+	far_baby.position = across * 22.0 + Vector3.UP * 0.02
+	far_baby._reset_roam()
+	far_baby._roam_wait = 30.0
+	for tick in 100:
+		if far_baby._background_pose_seconds > 0.0:
+			break
+		await physics_frame
+	var baby_buffer := far_baby._background_pose_seconds
+	camera.size = 30.0
+	zombies.present_lab_zombie_poses()
+	var baby_samples := far_baby.ragdoll.sample_count
+	far_baby.take_hit(far_baby.health, Vector3.FORWARD)
+	var up_to_date_handoff := baby_buffer > 0.0 and far_baby._background_pose_seconds == 0.0 \
+		and far_baby.ragdoll.sample_count > baby_samples and far_baby.health == 0
+	if not up_to_date_handoff:
+		failures.append("A lethal hit just after revealing the pose must capture the newly displayed skeleton")
 	print("LAB_BACKGROUND_CAMERA ", JSON.stringify({"close_pose_steps": counts, "wide_pose_steps": wide_steps,
 		"visible": visible, "flushed_seconds": buffered, "varied_pause": varied_pause, "patrolled": traveled,
-		"hit_applied_offscreen": hit_applied}))
+		"hit_applied_offscreen": hit_applied, "fresh_death_handoff": up_to_date_handoff}))
 	lab.free()
 	await physics_frame
