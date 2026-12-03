@@ -221,14 +221,17 @@ func check_cole(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: 
 		and material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST and material.uv1_scale == Vector3.ONE,
 		"Cole uses the original 64-pixel texture")
 	lab.reset_player()
-	var origin := head.global_position
+	await physics_frame
+	await process_frame
+	var head_center := head.get_aabb().get_center()
+	var origin := head.to_global(head_center)
 	var arm_rest := arm.global_basis.get_rotation_quaternion()
 	actor.requested_direction = Vector2(1, 0)
 	actor.requested_run = true
 	for tick in 24:
 		await physics_frame
 		await process_frame
-	check(actor.current_speed > 2.0 and head.global_position.distance_to(origin) > 0.5
+	check(actor.current_speed > 2.0 and head.to_global(head_center).distance_to(origin) > 0.5
 		and not arm_rest.is_equal_approx(arm.global_basis.get_rotation_quaternion()),
 		"Cole follows the running skeleton")
 	actor.requested_direction = Vector2.ZERO
