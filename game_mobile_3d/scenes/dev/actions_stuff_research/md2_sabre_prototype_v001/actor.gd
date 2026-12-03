@@ -490,6 +490,8 @@ func _physics_process(delta:float)->void:
 	if _move_requested or jump_pressed:resume_gameplay()
 	var was_grounded:=is_on_floor() and velocity.y<=0.
 	var was_stepping := smooth_step_active
+	# A controlled step can lift the capsule off its floor while it still walks or runs.
+	var ground_motion := was_grounded or was_stepping
 	# A jump accepted on the first post-reset tick has real prior support too.
 	_floor_initialized=_floor_initialized or was_grounded
 	combo.movement_requested=using_original_source and was_grounded and _move_requested
@@ -512,7 +514,7 @@ func _physics_process(delta:float)->void:
 	else:
 		_airborne_peak_height = maxf(_airborne_peak_height, global_position.y)
 	var speed:=run_speed if _run_requested else walk_speed
-	if measured_jump_active and _run_requested and (not was_grounded or jump_pressed):speed=float(jump_runtime_profile.normal_air_speed_m_s)
+	if measured_jump_active and _run_requested and (not ground_motion or jump_pressed):speed=float(jump_runtime_profile.normal_air_speed_m_s)
 	var desired:=stick.limit_length()*speed
 	combo.advance(0.) # Resolve a late command already beyond RecoveryStart.
 	_record_order(&"input_resolution",{"stick":[stick.x,stick.y],"jump_pressed":jump_pressed})
@@ -524,8 +526,8 @@ func _physics_process(delta:float)->void:
 	var ground_anchor:bool=using_original_source and not combo.native_enabled and combo.active() and was_grounded and not jump_pressed
 	if ground_anchor:desired=Vector2.ZERO
 	elif not using_original_source and combo.active() and was_grounded:desired*=.22 # Authored fallback unchanged.
-	var response_acceleration:=air_acceleration if using_original_source and not was_grounded else acceleration
-	var response_deceleration:=air_deceleration if using_original_source and not was_grounded else deceleration
+	var response_acceleration:=air_acceleration if using_original_source and not ground_motion else acceleration
+	var response_deceleration:=air_deceleration if using_original_source and not ground_motion else deceleration
 	var planar:=Vector2.ZERO if ground_anchor else Vector2(velocity.x,velocity.z).move_toward(desired,(response_deceleration if stick.is_zero_approx() else response_acceleration)*delta)
 	# One collision solve per physics tick; integrate only permitted subintervals.
 	# Animation below uses full open-interval speed, not this frame-average speed.
