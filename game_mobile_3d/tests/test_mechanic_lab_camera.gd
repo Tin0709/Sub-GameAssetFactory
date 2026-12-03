@@ -804,7 +804,7 @@ func check_sabre_dive(lab) -> void:
 		impact_at_sample.ring_time = lab._tool_slam_time
 		impact_at_sample.light_time = lab._light_sample_time
 		impact_at_sample.sparks = actor.effects.particles.filter(func(p):
-			return p.landing and p.life > 0.0 and is_equal_approx(float(p.born), cue)).size()
+			return p.life > 0.0 and p.get("landing", false) and is_equal_approx(float(p.born), cue)).size()
 	actor.physics_pose_ready.connect(record_impact_sample)
 	lab.player.heavy_jump_landed.connect(func(_point, _forward, _serial, _height):
 		landings.append(Engine.get_physics_frames()))
