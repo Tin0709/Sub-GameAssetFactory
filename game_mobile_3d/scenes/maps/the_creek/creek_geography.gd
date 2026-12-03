@@ -97,6 +97,14 @@ const RIDGE_GULLIES: Array[Array] = [
 	[Vector2(56.3,-29),Vector2(57.9,-34.7),Vector2(58.2,-39.2)],
 	[Vector2(67.25,-30.0),Vector2(65.5,-34.8),Vector2(63.85,-40.9)],
 ]
+const RIDGE_SOIL_CAPS: Array[Array] = [
+	[Vector2(48.85,-41.45),Vector2(3.65,2.65)],
+	[Vector2(56.4,-44.2),Vector2(5.0,2.9)],
+	[Vector2(62.75,-43.1),Vector2(3.7,2.9)],
+	[Vector2(65.85,-38.2),Vector2(2.7,2.3)],
+	[Vector2(51.75,-35.1),Vector2(2.3,2.05)],
+	[Vector2(60.0,-35.6),Vector2(2.55,1.8)],
+]
 
 # The north sidewalk stays continuous, with individual pedestrian and vehicle
 # surfaces branching into each town property.
@@ -395,6 +403,11 @@ static func _ridge_relief(point: Vector2) -> Vector2:
 	for gully: Array in RIDGE_GULLIES:
 		cut = maxf(cut,1.55 * (1.0 - smoothstep(0.18,1.73,sqrt(_path_distance_squared(point,gully)))))
 	var height := peak + 0.42*joints + 0.23*shelves - cut
+	if height >= 3.5 and cut < 0.65:
+		for cap: Array in RIDGE_SOIL_CAPS:
+			var soil := _mound(point,cap[0],cap[1],1.0)
+			if soil > 0.22 + 0.13*joints + 0.09*shelves:
+				return Vector2(height,0.0)
 	var exposed := height >= 3.5 or height >= 1.75 and shelves + joints*0.45 >= -0.58
 	return Vector2(height,float(exposed))
 
