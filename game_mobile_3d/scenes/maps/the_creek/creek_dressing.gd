@@ -5,6 +5,12 @@ const Terrain = preload("res://scenes/maps/the_creek/creek_terrain.gd")
 const Geography = preload("res://scenes/maps/the_creek/creek_geography.gd")
 const TREE_SPACING := 4.4
 const TREE_CELL := 18.
+const OAK_ORIENTATIONS: Array[Basis] = [
+	Basis.IDENTITY,
+	Basis(Vector3.FORWARD,Vector3.UP,Vector3.RIGHT),
+	Basis(Vector3.LEFT,Vector3.UP,Vector3.FORWARD),
+	Basis(Vector3.BACK,Vector3.UP,Vector3.LEFT),
+]
 
 var tree_count := 0
 var _world: Node3D
@@ -415,21 +421,24 @@ func _plant_oaks() -> void:
 	rng.seed = 2418311
 	var anchors: Array[Vector2] = []
 	for reference: Vector2 in Layout.TREE_ANCHORS:
-		var p := Layout.from_reference(reference)
-		if _plantable(p):
-			anchors.append(p)
+		var block_center := _terrain.full_block_center(Layout.from_reference(reference))
+		if _plantable(block_center) and not anchors.has(block_center):
+			anchors.append(block_center)
 	for z in range(Terrain.Z_MIN+2,Terrain.Z_MAX-1,5):
 		for x in range(Terrain.X_MIN+2,Terrain.X_MAX-1,5):
 			var p := Vector2(x+rng.randf_range(-1.72,1.72),z+rng.randf_range(-1.72,1.72))
 			if not Layout.planting_allowed(p) or not _plantable(p) or rng.randf() > .63:
 				continue
+			var block_center := _terrain.full_block_center(p)
+			if not _plantable(block_center) or not Layout.planting_allowed(block_center):
+				continue
 			var crowded := false
 			for other: Vector2 in anchors:
-				if other.distance_squared_to(p) < TREE_SPACING*TREE_SPACING:
+				if other.distance_squared_to(block_center) < TREE_SPACING*TREE_SPACING:
 					crowded = true
 					break
 			if not crowded:
-				anchors.append(p)
+				anchors.append(block_center)
 	tree_count = anchors.size()
 	var batches := {}
 	var bodies := {}
@@ -440,14 +449,15 @@ func _plant_oaks() -> void:
 		var cell := Vector2i((p/TREE_CELL).floor())
 		var index := rng.randi_range(0,variants.size()-1)
 		var y := _terrain.height_at(p.x,p.y)
-		var transform := Transform3D(Basis(Vector3.UP, rng.randf_range(0.,TAU)), Vector3(p.x,y,p.y))
+		var orientation := OAK_ORIENTATIONS[rng.randi_range(0,OAK_ORIENTATIONS.size()-1)]
+		var transform := Transform3D(orientation,Vector3(p.x,y,p.y))
 		var key := Vector3i(cell.x,cell.y,index)
 		if not batches.has(key):
 			batches[key] = [] as Array[Transform3D]
 		batches[key].append(transform)
 		if not bodies.has(cell):
 			var body := StaticBody3D.new()
-			body.name = "OakTrunks"
+			body.name = "OakTrunks_%d_%d" % [cell.x,cell.y]
 			body.collision_mask = 0
 			add_child(body)
 			bodies[cell] = body
@@ -463,11 +473,11 @@ func _plant_oaks() -> void:
 			var tree := _multimesh(part.mesh,transforms)
 			tree.material_override = part.material
 			tree.name = "MD2OakBatch"
-			add_child(tree)
+			add_child(tree,true)
 
 
 func _plantable(p: Vector2) -> bool:
-	if not Layout.building_clearance(p) or _terrain.surface_at(p.x,p.y) != &"grass":
+	if not p.is_finite() or not Layout.building_clearance(p) or _terrain.surface_at(p.x,p.y) != &"grass":
 		return false
 	for offset in [Vector2(1.,0.),Vector2(-1.,0.),Vector2(0.,1.),Vector2(0.,-1.)]:
 		if is_finite(_terrain.water_height_at(p.x+offset.x,p.y+offset.y)):

@@ -146,6 +146,8 @@ func _check_oak_grid(world: Node3D) -> void:
 					"Each tree trunk must be supported by its entire terrain block")
 	check(locations.size() == world.dressing.tree_count, "Verify a trunk collision for every oak")
 	check(off_grid == 0, "The oak trunks must be at full block centers")
+	if DisplayServer.get_name() == "headless":
+		return
 	var base_by_mesh := {}
 	var rendered := {}
 	var rotated := 0

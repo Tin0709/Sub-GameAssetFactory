@@ -60,6 +60,19 @@ static func creek_points_world() -> PackedVector2Array:
 	return world_points
 
 
+## Half cells at the north and south map edges cannot support a full block.
+func full_block_center(point: Vector2) -> Vector2:
+	var index := _world_cell(point.x,point.y)
+	if index < 0:
+		return Vector2.INF
+	@warning_ignore("integer_division")
+	var row := index / _WIDTH
+	if row == 0 or row == _DEPTH-1:
+		return Vector2.INF
+	var column := index % _WIDTH
+	return Vector2(X_MIN+column+0.5,Z_MIN+row)
+
+
 func height_at(x: float, z: float) -> float:
 	_ensure_grid()
 	var cell := _world_cell(x, z)
