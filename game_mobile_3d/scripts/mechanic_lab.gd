@@ -392,6 +392,7 @@ var _sabre_audio_aliases: Dictionary
 var _sabre_audio_rates: Dictionary
 var _camera_support_height := 0.0
 var _camera_frame_height := 0.0
+var _combat_view_popups: Array[PopupMenu]
 var _shake_serial := -1
 var _shake_age := 0.0
 var _shake_phase_delay := 0.0
@@ -689,6 +690,12 @@ func _ready() -> void:
 		# sample still draws after the initial camera and player pose settle.
 		_body_wall_mask.prepare_shader_rids(_player_flash_meshes, showcase.mist)
 		RenderingServer.frame_post_draw.connect(_queue_landing_dust_after_body_cover, CONNECT_ONE_SHOT)
+	# An open menu receives keys in its own Window instead of the Lab viewport.
+	for control in $HUD.find_children("*", "BaseButton", true, false):
+		if control is OptionButton or control is MenuButton:
+			var popup: PopupMenu = control.get_popup()
+			_combat_view_popups.append(popup)
+			popup.window_input.connect(_handle_combat_view_shortcut.bind(popup))
 	print("MECHANIC_LAB_READY floor=100x100 player_ready=%s source_tiles=%s" % [player_ready, tiles != null])
 	if not _preset_trial.is_empty():
 		_run_preset_trial.call_deferred()
@@ -3877,9 +3884,7 @@ func _physics_process(_delta: float) -> void:
 			"point": _slam_audio_point, "surface": _slam_audio_surface})
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.physical_keycode == KEY_F1 and event.pressed and not event.echo:
-		_toggle_combat_view()
-		get_viewport().set_input_as_handled()
+	if _handle_combat_view_shortcut(event, get_viewport()):
 		return
 	if event is InputEventKey and event.physical_keycode == KEY_T and event.pressed and not event.echo:
 		var next_hour: float = TIME_PRESETS[0]
@@ -3903,13 +3908,19 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 		get_viewport().set_input_as_handled()
 
+func _handle_combat_view_shortcut(event: InputEvent, viewport: Viewport) -> bool:
+	if event is InputEventKey and event.physical_keycode == KEY_F1 and event.pressed and not event.echo:
+		viewport.set_input_as_handled()
+		_toggle_combat_view()
+		return true
+	return false
+
 func _toggle_combat_view() -> void:
 	var hud: CanvasLayer = $HUD
 	if hud.visible:
-		# Popup menus have their own windows and can retain keyboard focus.
-		for control in hud.find_children("*", "BaseButton", true, false):
-			if control is OptionButton or control is MenuButton:
-				control.get_popup().hide()
+		for popup in _combat_view_popups:
+			if popup.visible:
+				popup.hide()
 	hud.visible = not hud.visible
 	$CombatHUD/ViewMode.text = "Xem combat · F1" if hud.visible else "Điều khiển · F1"
 
