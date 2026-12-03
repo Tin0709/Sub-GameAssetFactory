@@ -39,21 +39,25 @@ func _places() -> void:
 		for z in range(-45,-34,3):
 			place("kit", "headstone_a" if (x + z) % 2 == 0 else "headstone_b",
 				"ChurchHill", Vector2(x,z), 0.)
-	var lights: Array[Vector2] = [Vector2(-23.65,-22.05),Vector2(-6.15,-20.45),Vector2(-35.0,-25.35)]
+	var lights: Array[Vector2] = [
+		Vector2(-29.9,-16.3),Vector2(-23.65,-22.05),Vector2(-6.15,-20.45),Vector2(-35.0,-25.35),
+	]
 	for x in [-78.,-61.,-46.,-26.,-9.,11.,24.,43.,62.,81.]:
 		lights.append(Vector2(x,-8.55))
 	for point: Vector2 in lights:
 		var pole := place("kit","lamppost","Town",point,0.)
 		if pole != null:
+			var pedestrian_light := point.y < -15.0
 			var light := OmniLight3D.new()
 			light.position = Vector3(.08,2.69,0.)
 			light.light_color = Color("ffc47c")
 			light.light_energy = .0
-			light.omni_range = 6.8
+			light.omni_range = 6.2 if pedestrian_light else 6.8
 			light.shadow_enabled = false
 			light.visible = false
 			pole.add_child(light)
-			_lamp_data.append({"light":light, "point":Vector2(pole.position.x,pole.position.z)})
+			_lamp_data.append({"light":light, "point":Vector2(pole.position.x,pole.position.z),
+				"night_energy":1.04 if pedestrian_light else 0.63})
 	for row: Array in [
 		["Farms","farm_tractor",25.,24.,-34.], ["Farms","farm_well",48.,30.,0.],
 		["Farms","farm_water_tower",-36.,19.,0.], ["Farms","pasture_shelter",62.,13.,0.],
@@ -527,4 +531,4 @@ func update_access(spot: Vector2) -> void:
 	for lamp: Dictionary in _lamp_data:
 		var light: OmniLight3D = lamp.light
 		light.visible = night > .02 and spot.distance_squared_to(lamp.point) < 400.
-		light.light_energy = night * .63
+		light.light_energy = night * float(lamp.night_energy)

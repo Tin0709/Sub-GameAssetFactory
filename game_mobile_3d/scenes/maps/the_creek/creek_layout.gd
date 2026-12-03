@@ -58,7 +58,7 @@ const PROPS := [
 const TREE_ANCHORS := [
 	Vector2(-84,-34), Vector2(-82,-49), Vector2(-57,-35), Vector2(-51,-44),
 	Vector2(-34,-45), Vector2(-19,-42), Vector2(-3,-43), Vector2(15,-42),
-	Vector2(37,-21), Vector2(-48,-21), Vector2(-33,-21),
+	Vector2(37,-21), Vector2(-48,-21), Vector2(-40.2,-20.7),
 	Vector2(-31.8,-24.1),Vector2(-37.6,-19.8),Vector2(-10.5,-22.25),
 	Vector2(-76,6), Vector2(-68,12), Vector2(-43,9), Vector2(-27,13),
 	Vector2(-11,10), Vector2(4,7), Vector2(18,5), Vector2(27,4),
