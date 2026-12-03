@@ -1124,7 +1124,8 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 				# has no room for this zombie's capsule.
 				var approach := offset.move_toward(Vector3.ZERO, stop_distance)
 				# Reject a crowded endpoint before spending a sweep on the approach.
-				direct_clear = _lab_path_end_clear(space, approach) and _lab_path_fraction(space, approach) >= 1.0
+				direct_clear = _lab_path_end_clear(space, approach) and _lab_path_fraction(space, approach) >= 1.0 \
+					and not _shortcut_enters_terrain(space, approach)
 				if not direct_clear and _reconsider_wall_detour(space, travel, offset, stop_distance):
 					travel = (_chase_detour - global_position).slide(Vector3.UP)
 					distance = travel.length()
@@ -1184,6 +1185,19 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 				first_blocker = obstacle
 				first_normal = normal.normalized()
 	return Vector3.ZERO
+
+func _shortcut_enters_terrain(space: PhysicsDirectSpaceState3D, approach: Vector3) -> bool:
+	# The cast ignores shapes overlapping its origin. Only reject a shortcut
+	# that moves into an existing terrain contact, so a departing step can escape.
+	var mask := _lab_path_sweep.collision_mask
+	_lab_path_sweep.collision_mask = LEVEL_COLLISION_MASK
+	var contacts := space.collide_shape(_lab_path_sweep)
+	_lab_path_sweep.collision_mask = mask
+	for i in range(0, contacts.size(), 2):
+		var away := contacts[i + 1] - contacts[i]
+		if away.dot(approach) < -0.000001:
+			return true
+	return false
 
 func _find_contact_detour(bounds: BoxShape3D, normal: Vector3, offset: Vector3, stop_distance: float,
 		fixed_blocker: bool) -> Vector3:

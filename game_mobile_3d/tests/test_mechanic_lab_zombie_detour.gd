@@ -642,6 +642,90 @@ func check_direct_approach_blocked_by_peer(baby: bool, yaw: float) -> void:
 	lab.free()
 	await physics_frame
 
+func check_shortcut_after_wall_shift(baby: bool, members: int, yaw: float, opens_path: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	var group := spawn_detour_group(lab, members, baby)
+	if group == null:
+		lab.free()
+		return
+	var heading := Basis(Vector3.UP, yaw)
+	var chaser := group.get_child(0) as ZOMBIE
+	lab.player.position = heading * Vector3(0.38, 0.02, 0.0)
+	chaser.position = heading * Vector3(0.0, 0.02, -4.25)
+	chaser.animation.play(ZOMBIE.IDLE, 0.0)
+	chaser.animation.advance(0.0)
+	var cover := add_wall(lab, heading * Vector3(0.0, 0.2, -2.25), Vector3(2.5, 0.4, 0.30), yaw)
+	var hits: Array[int] = []
+	chaser.melee_hit.connect(func(amount: int): hits.append(amount))
+	for tick in 150:
+		await physics_frame
+		if chaser._chase_detour.is_finite():
+			break
+	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / ZOMBIE.LAB_CROWD_SIGHT_HZ))
+	while members >= ZOMBIE.CROWD_RETRY_MIN_ZOMBIES \
+			and Engine.get_physics_frames() % stride != chaser._crowd_slot % stride:
+		await physics_frame
+	var waypoint := chaser._chase_detour
+	if not waypoint.is_finite() or not chaser._target_visible:
+		failures.append("The shifted wall fixture requires an active visible detour")
+		lab.free()
+		return
+
+	# Shift the low wall just far enough to overlap the live capsule before
+	# the next movement check. Its far face is still short of melee approach.
+	var contact_side := -1.0 if opens_path else 1.0
+	var along_wall := (heading.inverse() * cover.global_position).x
+	var chaser_local := heading.inverse() * chaser.global_position
+	var radius := chaser.contact_capsule_dimensions().x
+	cover.global_position = heading * Vector3(along_wall, 0.2,
+		chaser_local.z + contact_side * (radius + 0.15 - 0.02))
+	PhysicsServer3D.body_set_state(cover.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, cover.global_transform)
+
+	chaser._prepare_lab_path_sweep(true)
+	var space: PhysicsDirectSpaceState3D = lab.get_world_3d().direct_space_state
+	var offset := (Vector3(lab.player.global_position) - chaser.global_position).slide(Vector3.UP)
+	var approach := offset.move_toward(Vector3.ZERO, chaser._melee_approach)
+	var contact := space.get_rest_info(chaser._lab_path_sweep)
+	var overlaps_wall: bool = contact.get("rid") == cover.get_rid()
+	var toward_wall := overlaps_wall and Vector3(contact.normal).dot(approach) < 0.0
+	var cast_clear := chaser._lab_path_end_clear(space, approach) and chaser._lab_path_fraction(space, approach) >= 1.0
+	var pairs := space.collide_shape(chaser._lab_path_sweep, 8)
+	await physics_frame
+	var kept_detour := chaser._chase_detour.is_finite()
+	if not overlaps_wall or toward_wall == opens_path or not cast_clear:
+		failures.append("The shortcut fixture must reproduce a clear cast starting in wall contact")
+	if kept_detour == opens_path:
+		failures.append("A shortcut starting in wall contact must keep a detour only when heading into the wall")
+	var hits_in_overlap := hits.size()
+	cover.free()
+	var reopened := -1
+	var first_hit := -1
+	for tick in 150:
+		await physics_frame
+		if reopened < 0 and not chaser._chase_detour.is_finite():
+			reopened = tick + 1
+		if not hits.is_empty():
+			first_hit = tick + 1
+			break
+	var expected := ZOMBIE.BABY_MELEE_DAMAGE if baby else ZOMBIE.MELEE_DAMAGE
+	if reopened < 0 or reopened > stride + 1 or hits != [expected] or hits_in_overlap != 0:
+		failures.append("Removing the shifted wall must restore direct pursuit and the normal melee hit")
+	print("LAB_SHIFTED_WALL_SHORTCUT baby=", baby, " members=", members, " opens=", opens_path,
+		" overlaps=", overlaps_wall, " toward=", toward_wall, " cast_clear=", cast_clear,
+		" kept=", kept_detour, " reopened=", reopened, " first_hit=", first_hit, " hits=", hits,
+		" normal=", contact.get("normal"), " pairs=", pairs)
+	lab.free()
+	await physics_frame
+
+func check_shifted_wall_shortcuts() -> void:
+	await check_shortcut_after_wall_shift(false, 1, 0.0, false)
+	await check_shortcut_after_wall_shift(true, 100, deg_to_rad(27.0), false)
+	await check_shortcut_after_wall_shift(false, 100, deg_to_rad(-27.0), true)
+
+
 func check_v_corner_escape(member_count: int) -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
@@ -985,6 +1069,11 @@ func check_visible_wall_retargets() -> void:
 	await check_visible_wall_retarget(true, 1, 0.0, 1.0, false)
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--shifted-wall-shortcut"):
+		await check_shifted_wall_shortcuts()
+		print("LAB_SHIFTED_WALL_SHORTCUT_DONE failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--visible-wall-retarget"):
 		await check_visible_wall_retargets()
 		print("LAB_VISIBLE_WALL_RETARGET_DONE failures=", failures)
@@ -1050,6 +1139,7 @@ func run() -> void:
 	await check_direct_approach_after_cover_opens(100, deg_to_rad(27.0))
 	await check_direct_approach_blocked_by_peer(false, 0.0)
 	await check_direct_approach_blocked_by_peer(true, deg_to_rad(27.0))
+	await check_shifted_wall_shortcuts()
 	await check_visible_wall_retargets()
 	await check_detour(1, 0.0, false)
 	await check_detour(100, deg_to_rad(27.0), true)
