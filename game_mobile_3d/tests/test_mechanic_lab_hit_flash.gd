@@ -298,6 +298,7 @@ func run() -> void:
 	await check_direct_damage_number_pop_clearance()
 	await check_sparse_direct_damage_number_pop_clearance()
 	await check_direct_damage_number_viewport_edges()
+	await check_splash_damage_number_viewport_edges()
 	await check_damage_number_bar_clearance()
 	await check_direct_damage_number_small_view()
 	await check_focused_health_bars()
@@ -1281,6 +1282,49 @@ func check_direct_damage_number_viewport_edges() -> void:
 	numbers.present(0.0)
 	check(numbers._numbers.front().layout_offset == Vector2.ZERO,
 		"A clear direct hit away from the edges keeps its original anchor")
+	lab.free()
+
+func check_splash_damage_number_viewport_edges() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(12)
+	var numbers: DamageNumbers = lab.get_node("CombatEffects/ZombieDamageNumbers")
+	var camera: Camera3D = lab.camera
+	camera.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 2.5, 7.0))
+	camera.size = lab.MIN_CAMERA_SIZE
+	var viewport := root.get_visible_rect()
+	var centre := viewport.get_center()
+	for lane: Vector2 in [Vector2(centre.x, viewport.position.y - 6.0),
+			Vector2(viewport.position.x + 6.0, centre.y),
+			Vector2(viewport.end.x - 6.0, centre.y),
+			Vector2(centre.x, viewport.end.y - 6.0)]:
+		var hit := lane.clamp(viewport.position + Vector2(30.0, 30.0), viewport.end - Vector2(30.0, 30.0))
+		numbers.add_number(34, camera.project_position(lane, 5.0), Vector3.RIGHT, true, 1.0,
+			camera.project_position(hit, 5.0))
+		numbers.present(0.0)
+		var number = numbers._numbers.front()
+		var offset: Vector2 = number.layout_offset
+		var readable := true
+		for delta: float in [0.0, 1.0 / 30.0, 1.0 / 30.0, 1.0 / 30.0]:
+			numbers.present(delta)
+			var position: Vector3 = number.centre + Vector3(offset.x, offset.y, 0.0)
+			var half_size: Vector2 = number.glyph_size * (numbers.NUMBER_PIXEL_SIZE * numbers._number_scale(number.age) * 0.5)
+			var first := camera.unproject_position(position + Vector3(-half_size.x, half_size.y, 0.0))
+			var last := camera.unproject_position(position + Vector3(half_size.x, -half_size.y, 0.0))
+			readable = readable and viewport.encloses(Rect2(first, last - first))
+		check(readable and number.layout_offset == offset and numbers.multimesh.visible_instance_count == 2,
+			"A splash on a visible target keeps two whole digits in one lane during the pop at %s" % lane)
+		numbers.present(2.0)
+	var inside := camera.project_position(centre, 5.0)
+	var outside := camera.project_position(Vector2(centre.x, viewport.position.y - 100.0), 5.0)
+	var near_edge := camera.project_position(Vector2(centre.x, viewport.position.y - 6.0), 5.0)
+	for data: Array in [[inside, inside], [near_edge, outside], [outside, inside]]:
+		numbers.add_number(34, data[0], Vector3.ZERO, true, 1.0, data[1])
+		numbers.present(0.0)
+		check(numbers._numbers.front().layout_offset == Vector2.ZERO,
+			"Splash placement leaves clear anchors, invisible targets and distant numbers in place")
+		numbers.present(2.0)
 	lab.free()
 
 func check_dense_damage_number_layout(numbers, camera: Camera3D, origin: Vector3, fresh_count: int) -> void:
