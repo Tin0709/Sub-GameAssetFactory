@@ -130,15 +130,16 @@ const TOWN_GROUND: Array[Array] = [
 	[Rect2(76.0, -14.1, 2.25, 5.75), Surface.SIDEWALK],
 ]
 const PARK_TOWN_WALK: Array[Vector2] = [
-	Vector2(-24.0,-8.0), Vector2(-24.0,-15.7), Vector2(-23.6,-18.2),
-	Vector2(-24.5,-20.2), Vector2(-25.2,-23.5), Vector2(-27.0,-25.55),
+	Vector2(-24.0,-8.0), Vector2(-24.0,-11.9), Vector2(-26.1,-14.55),
+	Vector2(-26.8,-16.8), Vector2(-26.5,-18.7), Vector2(-25.6,-20.6),
+	Vector2(-25.2,-23.5), Vector2(-27.0,-25.55),
 	Vector2(-33.5,-26.05), Vector2(-33.5,-29.1),
 ]
 const PARK_SWING_WALK: Array[Vector2] = [
 	Vector2(-33.5,-26.05), Vector2(-36.5,-25.15), Vector2(-36.8,-23.9),
 ]
 const PARK_SEATS_WALK: Array[Vector2] = [
-	Vector2(-24.5,-20.2), Vector2(-27.4,-19.7), Vector2(-31.7,-19.6), Vector2(-34.0,-20.75),
+	Vector2(-25.6,-20.6), Vector2(-28.4,-19.4), Vector2(-33.4,-19.5), Vector2(-36.2,-20.45),
 ]
 const CIVIC_PASSAGE: Array[Vector2] = [
 	Vector2(-7.45,-8.0), Vector2(-7.45,-13.8), Vector2(-7.75,-16.8),
@@ -147,9 +148,10 @@ const CIVIC_PASSAGE: Array[Vector2] = [
 const PARK_POCKETS: Array[Array] = [
 	[Rect2(-39.15,-24.6,4.65,3.1), Surface.DIRT],
 	[Rect2(-30.4,-23.2,4.1,3.0), Surface.DIRT],
-	[Rect2(-35.4,-21.45,4.4,2.15), Surface.SIDEWALK],
-	[Rect2(-7.45,-21.65,3.4,2.55), Surface.SIDEWALK], # Small civic rest court.
+	[Rect2(-37.5,-20.9,4.25,2.15), Surface.SIDEWALK],
+	[Rect2(-29.2,-18.55,2.05,2.75), Surface.SIDEWALK],
 ]
+const CIVIC_REST_COURT := Rect2(-7.45,-21.65,3.4,2.55)
 const FARM_YARDS: Array[Array] = [
 	[Rect2(8.2, 24.2, 7.0, 3.8), Surface.GRAVEL], # Farmhouse
 	[Rect2(10.0, 27.4, 2.75, 2.6), Surface.DIRT],
@@ -232,8 +234,7 @@ static func sample(world: Vector2) -> Vector4:
 				surface = Surface.SIDEWALK
 				height = 0.0
 		if x > -10.0 and x < -2.2 and z > -28.6:
-			var civic_ground := _ground_patch(point,PARK_POCKETS)
-			if civic_ground == Surface.SIDEWALK or _path_distance_squared(point,CIVIC_PASSAGE) <= 0.98 * 0.98:
+			if CIVIC_REST_COURT.has_point(point) or _path_distance_squared(point,CIVIC_PASSAGE) <= 0.98 * 0.98:
 				height = 0.0
 				surface = Surface.SIDEWALK
 

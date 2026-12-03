@@ -19,6 +19,11 @@ const REVIEW_POINTS := {
 	"Cliffs": Vector2(69.2,-27.2),
 }
 
+# Southern lips of the raised cottage plots in world metres.
+const HOME_STAIR_LANDINGS: Array[Vector2] = [
+	Vector2(-52.75,-31.5), Vector2(-39.25,-35.5), Vector2(-25.75,-35.5), Vector2(-12.25,-35.5),
+]
+
 const BUILDINGS := [
 	["Town", "gas_station", "Gas Station", -68., -13., 8.6, 8.6, true],
 	["Town", "shops", "Shops", -42., -14., 23.8, 9.1, true],
@@ -41,9 +46,9 @@ const BUILDINGS := [
 
 const PROPS := [
 	["Neighborhood","swing",-37.,-23.,0.], ["Neighborhood","slide",-28.,-22.,90.],
-	["Neighborhood","picnic",-33.8,-20.9,0.],
-	["Neighborhood","park_notice",-25.6,-16.25,0.],
-	["Neighborhood","park_bench",-34.9,-21.55,0.],
+	["Neighborhood","picnic",-34.65,-19.4,0.],
+	["Neighborhood","park_notice",-28.65,-17.35,0.],
+	["Neighborhood","park_bench",-36.8,-19.95,0.],
 	["Neighborhood","park_bench",-30.85,-25.15,180.],
 	["Town","park_bench",-5.68,-21.1,90.],
 	["CreekValley","picnic",-38.,12.,12.], ["CreekValley","footbridge",-23.,31.,-6.],
@@ -54,7 +59,7 @@ const TREE_ANCHORS := [
 	Vector2(-84,-34), Vector2(-82,-49), Vector2(-57,-35), Vector2(-51,-44),
 	Vector2(-34,-45), Vector2(-19,-42), Vector2(-3,-43), Vector2(15,-42),
 	Vector2(37,-21), Vector2(-48,-21), Vector2(-33,-21),
-	Vector2(-31.8,-24.1),Vector2(-37.6,-19.8),Vector2(-5.5,-16.7),
+	Vector2(-31.8,-24.1),Vector2(-37.6,-19.8),Vector2(-10.5,-22.25),
 	Vector2(-76,6), Vector2(-68,12), Vector2(-43,9), Vector2(-27,13),
 	Vector2(-11,10), Vector2(4,7), Vector2(18,5), Vector2(27,4),
 	Vector2(67,4), Vector2(81,4), Vector2(-13,22), Vector2(-18,21),

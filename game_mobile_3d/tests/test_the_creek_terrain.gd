@@ -159,7 +159,7 @@ func _run() -> void:
 		[Vector2(0, -10.6), &"road"], [Vector2(14, -10.6), &"sidewalk"],
 		[Vector2(32, -9.5), &"road"], [Vector2(54, -10.5), &"sidewalk"],
 		[Vector2(-32, -19), &"sidewalk"], [Vector2(-37, -22.7), &"dirt"],
-		[Vector2(-24, -16.5), &"sidewalk"], [Vector2(-24, 4.5), &"dirt"],
+		[Vector2(-26.8, -16.5), &"sidewalk"], [Vector2(-24, 4.5), &"dirt"],
 		[Vector2(-38, 12), &"gravel"], [Vector2(-28, 39), &"gravel"],
 		[Vector2(11, 26), &"gravel"], [Vector2(30, 26), &"gravel"],
 		[Vector2(45, 27), &"grass"], [Vector2(56, 28), &"gravel"],

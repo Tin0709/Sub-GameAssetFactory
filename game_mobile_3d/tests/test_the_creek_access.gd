@@ -103,8 +103,9 @@ func _verify() -> void:
 	player.requested_run = false
 	world.move_player(Layout.from_reference(Vector2(-24.0,-7.5)))
 	await _ticks(20)
-	await _walk_route(player,[Vector2(-24.0,-15.7),Vector2(-23.6,-18.2),Vector2(-24.5,-20.2),
-		Vector2(-25.2,-23.5),Vector2(-27.0,-25.55),Vector2(-33.5,-26.05),Vector2(-33.5,-28.0)],"Main Street through Town Park")
+	await _walk_route(player,[Vector2(-24.0,-11.9),Vector2(-26.1,-14.55),Vector2(-26.8,-16.8),Vector2(-26.5,-18.7),
+		Vector2(-25.6,-20.6),Vector2(-25.2,-23.5),Vector2(-27.0,-25.55),Vector2(-33.5,-26.05),Vector2(-33.5,-28.0)],
+		"Main Street through Town Park")
 	world.move_player(Layout.from_reference(Vector2(-7.45,-7.5)))
 	await _ticks(20)
 	await _walk_route(player,[Vector2(-7.45,-13.8),Vector2(-7.75,-16.8),Vector2(-7.75,-23.85),

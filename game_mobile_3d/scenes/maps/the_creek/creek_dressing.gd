@@ -39,7 +39,7 @@ func _places() -> void:
 		for z in range(-45,-34,3):
 			place("kit", "headstone_a" if (x + z) % 2 == 0 else "headstone_b",
 				"ChurchHill", Vector2(x,z), 0.)
-	var lights: Array[Vector2] = [Vector2(-26.2,-20.9),Vector2(-6.15,-20.45),Vector2(-35.0,-25.35)]
+	var lights: Array[Vector2] = [Vector2(-23.65,-22.05),Vector2(-6.15,-20.45),Vector2(-35.0,-25.35)]
 	for x in [-78.,-61.,-46.,-26.,-9.,11.,24.,43.,62.,81.]:
 		lights.append(Vector2(x,-8.55))
 	for point: Vector2 in lights:
@@ -89,27 +89,34 @@ func _access_ramps(stone_paving: Material) -> void:
 	var end := Layout.from_reference(Geography.CHURCH_ASCENT_END)
 	var church_grade := Geography.CHURCH_PLATFORM_HEIGHT
 	_ramp("ChurchHill",start.x,2.83,start.y,-.01,end.y,church_grade+.015,Layout.from_reference(Vector2(0,-35.4)).y)
-	_church_steps(start,end,church_grade,stone_paving)
+	_stone_steps("ChurchHill","ChurchStoneSteps",start,end,2.83,church_grade,stone_paving)
 	_building_ramp("ChurchHill", "church", -68.58, 1.84, -34.79, church_grade-.01, -35.75, church_grade+.395, -36.44)
 	_building_ramp("Farms", "farmhouse", 10.887, 1.05, 26.30, -.01, 25.53, .218, 25.15)
 	_building_ramp("Farms", "barn", 30.955, 2.54, 24.04, -.01, 23.34, .113)
 	_building_ramp("Farms", "workshop", 55.965, 1.78, 28.22, -.01, 27.58, .146)
 	_building_ramp("Farms", "greenhouse", -24.995, .88, 25.3, -.01, 24.37, .176)
+	var home_grade := Geography.HOME_PLATFORM_HEIGHT
+	for landing: Vector2 in Layout.HOME_STAIR_LANDINGS:
+		var low := landing + Vector2(0.0,1.95)
+		var high := landing - Vector2(0.0,0.03)
+		_stone_steps("Neighborhood","CottageStoneSteps",low,high,1.46,home_grade,stone_paving)
+		_ramp("Neighborhood",landing.x,1.46,low.y,-0.01,high.y,home_grade+0.015,high.y-0.33)
 
 
-func _church_steps(start: Vector2, end: Vector2, top: float, paving: Material) -> void:
-	const STEP_COUNT := 25
+func _stone_steps(district: String, label: String, start: Vector2, end: Vector2,
+		width: float, top: float, paving: Material) -> void:
+	var steps := roundi(top / 0.2)
 	var tread := BoxMesh.new()
-	tread.size = Vector3(2.83,1.10,absf(end.y-start.y)/STEP_COUNT+0.003)
+	tread.size = Vector3(width,1.10,absf(end.y-start.y)/steps+0.003)
 	tread.material = paving
 	var treads: Array[Transform3D] = []
-	for i in STEP_COUNT:
-		var along := (float(i) + 0.5) / STEP_COUNT
-		var height := i * top / STEP_COUNT
+	for i in steps:
+		var along := (float(i) + 0.5) / steps
+		var height := i * top / steps
 		treads.append(Transform3D(Basis.IDENTITY,Vector3(start.x,height-tread.size.y*0.5-0.007,lerpf(start.y,end.y,along))))
 	var stair := _multimesh(tread,treads)
-	stair.name = "ChurchStoneSteps"
-	_world.district("ChurchHill").add_child(stair)
+	stair.name = label
+	_world.district(district).add_child(stair,true)
 
 
 func _building_ramp(district: String,id: String,x: float,width: float,low_z: float,low: float,
