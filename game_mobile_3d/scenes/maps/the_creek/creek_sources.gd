@@ -12,6 +12,10 @@ const WATER_NORMAL := "Materials/Common/T_WaterNormalShallow.png"
 const NORMAL_SHA := "b06be72b9ac55780c713f51629f56a2f0116aa1d150a624443cdd50b0d3a134d"
 const WATER_CAUSTICS := "Materials/Master/EnvironmentProps/Water/Textures/T_PixelCaustics.png"
 const CAUSTICS_SHA := "4a0026ea45b440358f0046e8eb91cc252b33fcb8fec21e788face659ad0bb559"
+const FENCE_MESH := "Art/Environment/PlainsA1/Props/Fence/SM_Fence_Straight.glb"
+const FENCE_SHA := "b9d970918f988775c2b51d7b7dcda485297ccc97329f3c21703f7176fa8f3104"
+const FENCE_ATLAS := "Materials/Master/Lovika/Overrides/Textures/Overworld/T_OverworldAtlas_D.png"
+const FENCE_ATLAS_SHA := "4db8d16e986366be22626ae82e1a9af5382f6987eff0f782ab5a72805292f397"
 const AUDIO_EDITION := "extracted/2026-10-26 12-46-42/Game/Spicewood/Audio/Wwise/"
 const WATERFALL_AUDIO := "sfx_prop_waterMill_waterfall_lp_Play_00.ogg"
 const WATERFALL_SHA := "a1c2b68c3ec94e64db1ad3719ab7749b41c2c4bfd299d1f4880892e9918d7f29"
@@ -38,6 +42,7 @@ var terrain_verified := false
 var oak_variants := 0
 var water_verified := false
 var caustics_verified := false
+var fence_verified := false
 
 
 func _external_directory(key: String, defaults: String) -> String:
@@ -145,6 +150,38 @@ func water_material() -> ShaderMaterial:
 			material.set_shader_parameter("caustics_ready", true)
 	material.set_shader_parameter("source_ready", water_verified)
 	return material
+
+
+func fence_mesh() -> Mesh:
+	var root := _external_directory("MD2_RESEARCH_ROOT", "Desktop/MD2 Research")
+	if not root.is_empty():
+		var art := root.path_join("extracted").path_join(SOURCE_EDITION)
+		var file := art.path_join(FENCE_MESH)
+		var atlas := art.path_join(FENCE_ATLAS)
+		if _matches_digest(file,FENCE_SHA) and _matches_digest(atlas,FENCE_ATLAS_SHA):
+			var imported := _extract_fence_mesh(_read_glb(file))
+			if imported != null:
+				var material := imported.surface_get_material(0) as StandardMaterial3D
+				if material != null and material.albedo_texture != null:
+					material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+					fence_verified = true
+					return imported
+	return _extract_fence_mesh(model("kit","fence"))
+
+
+func _extract_fence_mesh(object: Node3D) -> Mesh:
+	if object == null:
+		return null
+	var mesh: Mesh
+	if object is MeshInstance3D:
+		mesh = object.mesh
+	else:
+		for child: MeshInstance3D in object.find_children("*","MeshInstance3D",true,false):
+			mesh = child.mesh
+			if mesh != null:
+				break
+	object.free()
+	return mesh
 
 
 func model(folder: String, id: String) -> Node3D:
