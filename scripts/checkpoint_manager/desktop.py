@@ -150,8 +150,7 @@ class CheckpointApp:
         self.bridge_detail = tk.StringVar(root, 'Đang kiểm tra server và Blender…')
         self.bridge_status = BridgeStatus(False, False, False, 'Đang kiểm tra…', 'Đang kiểm tra server và Blender.')
         self.bridge_start_until = None
-        research = next((config.path for config in configs if config.name == 'MD2 Research'), None)
-        self.view_launcher = BlenderViewLauncher(self.state_dir, research)
+        self.view_launcher = BlenderViewLauncher(self.state_dir)
         self.view_buttons = {}
         self.view_copy_buttons = {}
         self.gameplay_process = None
@@ -573,11 +572,10 @@ class CheckpointApp:
         self.root.destroy()
 
 
-def default_configs(repository, desktop):
+def default_configs(repository):
     return [
         RepoConfig('GameAssetFactory', repository,
                    'https://github.com/Tin0709/Sub-GameAssetFactory.git', skip_lfs_in_auto=True),
-        RepoConfig('MD2 Research', desktop / 'MD2 Research', 'https://github.com/Tin0709/MD2-Research.git', require_private=True),
         RepoConfig('TaCZ Research', repository.parent / 'TaCZ-Research', 'https://github.com/Tin0709/TaCZ-Research.git', require_private=True),
     ]
 
@@ -608,8 +606,7 @@ def main(auto_commit=False, auto_repos=(), native_ui=False):
         root.destroy()
         return
     repository = Path(__file__).resolve().parents[2]
-    desktop = Path.home() / 'Desktop'
-    configs = default_configs(repository, desktop)
+    configs = default_configs(repository)
     unknown = set(auto_repos) - {config.name for config in configs}
     if unknown:
         instance.close()

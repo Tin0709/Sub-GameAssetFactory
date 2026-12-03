@@ -199,7 +199,7 @@
     .copy-btn:hover {color:var(--text);background:rgba(166,194,238,.13);}
     .repo-controls-head {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
     .repo-controls-head .btn {min-height:36px;font-size:11px;}
-    .repo-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;}
+    .repo-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start;}
     .repo-card {background:var(--matte);border:1px solid var(--line);border-radius:24px;padding:20px;min-width:0;transition:border-color .2s,transform .2s;box-shadow:inset 0 1px rgba(255,255,255,.05);}
     .repo-card:hover {border-color:var(--line-strong);}
     .repo-top {display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
@@ -413,7 +413,7 @@
         <nav class="side-nav" aria-label="Các mục">
           <a href="#dashboard" class="nav-link active" data-nav="dashboard"><svg class="ico"><use href="#i-dashboard"/></svg>Tổng quan</a>
           <a href="#tools" class="nav-link" data-nav="tools"><svg class="ico"><use href="#i-grid"/></svg>Công cụ</a>
-          <a href="#repositories" class="nav-link" data-nav="repositories"><svg class="ico"><use href="#i-git"/></svg>Repositories <span class="nav-count">3</span></a>
+          <a href="#repositories" class="nav-link" data-nav="repositories"><svg class="ico"><use href="#i-git"/></svg>Repositories <span class="nav-count">2</span></a>
           <a href="#activity" class="nav-link" data-nav="activity"><svg class="ico"><use href="#i-activity"/></svg>Nhật ký</a>
         </nav>
       </div>
@@ -441,7 +441,7 @@
           <div class="eyebrow"><span class="glint">✦</span> YOUR CREATIVE SPACE</div>
           <h1>Bắt đầu phiên<br>làm việc của bạn.</h1>
           <p class="hero-desc">Godot, Blender và Git — mọi thứ bạn cần để tiếp tục phát triển game, ngay tại đây.</p>
-          <div class="hero-meta"><span><svg class="ico sm"><use href="#i-git"/></svg>3 repositories</span><span><svg class="ico sm"><use href="#i-clock"/></svg>Quét mỗi <b id="hero-interval">10</b>s</span><span><svg class="ico sm"><use href="#i-refresh"/></svg>Tiếp theo <b id="next-scan">7</b>s</span></div>
+          <div class="hero-meta"><span><svg class="ico sm"><use href="#i-git"/></svg>2 repositories</span><span><svg class="ico sm"><use href="#i-clock"/></svg>Quét mỗi <b id="hero-interval">10</b>s</span><span><svg class="ico sm"><use href="#i-refresh"/></svg>Tiếp theo <b id="next-scan">7</b>s</span></div>
         </div>
         <div class="hero-side" aria-label="Trạng thái các công cụ">
           <div class="hero-side-title">SYSTEM OVERVIEW</div>
@@ -504,16 +504,6 @@
             <div class="toggle-row"><span>Tự động commit</span><label class="switch"><input type="checkbox" role="switch" aria-label="Tự động commit GameAssetFactory" ></label></div>
             <div class="repo-actions"><button class="btn subtle" type="button" data-action="changes"><svg class="ico"><use href="#i-eye"/></svg>Thay đổi</button><button class="btn secondary" type="button" data-action="commit"><svg class="ico"><use href="#i-git"/></svg>Commit</button><button class="btn primary" type="button" data-action="push"><svg class="ico"><use href="#i-upload"/></svg>Push</button></div>
             <details><summary>Chi tiết repository <svg class="ico sm"><use href="#i-chevron"/></svg></summary><div class="repo-details"><div class="path-block mono">—</div><div class="detail-line"><span>Nhánh</span><b class="mono">—</b></div><div class="detail-line"><span>HEAD</span><b class="mono">—</b></div><div class="detail-line"><span>Upstream</span><b class="mono">—</b></div><div class="detail-line"><span>Hợp lệ / bỏ qua</span><b>—</b></div><div class="detail-line"><span>Đã stage</span><b>—</b></div></div></details>
-          </article>
-          <article class="repo-card" data-repo="md2" data-repo-name="MD2 Research" data-needs-check="true">
-            <div class="repo-top"><div class="repo-brand"><div class="repo-avatar purple"><svg class="ico"><use href="#i-folder"/></svg></div><div style="min-width:0"><div class="repo-name">MD2 Research</div><div class="branch mono" title="">—</div></div></div><button class="icon-btn" type="button" data-action="repo-refresh" title="Làm mới MD2 Research" aria-label="Làm mới MD2 Research"><svg class="ico sm"><use href="#i-refresh"/></svg></button></div>
-            <div class="state-label alert" data-state>Đang đọc…</div>
-            <div class="repo-metrics"><div class="repo-metric"><strong class="warn">—</strong><small>file chưa commit</small></div><div class="repo-metric"><strong class="warn">—</strong><small>commit chưa push</small></div></div>
-            <p class="repo-sync">Đang đọc trạng thái…</p>
-            <div class="toggle-row"><span>Tự động commit</span><label class="switch"><input type="checkbox" role="switch" aria-label="Tự động commit MD2 Research"></label></div>
-            <div class="repo-actions"><button class="btn subtle" type="button" data-action="changes"><svg class="ico"><use href="#i-eye"/></svg>Thay đổi</button><button class="btn secondary" type="button" data-action="commit"><svg class="ico"><use href="#i-git"/></svg>Commit</button><button class="btn primary" type="button" data-action="push"><svg class="ico"><use href="#i-upload"/></svg>Push</button></div>
-            <p class="warning-inline"><svg class="ico"><use href="#i-alert"/></svg>Push yêu cầu kiểm tra repo PRIVATE</p>
-            <details><summary>Chi tiết &amp; lưu ý <svg class="ico sm"><use href="#i-chevron"/></svg></summary><div class="repo-details"><div class="repo-warning"><svg class="ico"><use href="#i-alert"/></svg><span>Dữ liệu gốc trong Release snapshot không được cập nhật bởi Git commit/push. Kiểm tra repo PRIVATE trước khi push.</span></div><div class="path-block mono">—</div><div class="detail-line"><span>Nhánh</span><b class="mono">—</b></div><div class="detail-line"><span>Upstream</span><b class="mono">—</b></div><div class="detail-line"><span>Hợp lệ / bỏ qua</span><b>—</b></div><div class="detail-line"><span>Đã stage</span><b>—</b></div></div></details>
           </article>
           <article class="repo-card" data-repo="tacz" data-repo-name="TaCZ Research">
             <div class="repo-top"><div class="repo-brand"><div class="repo-avatar orange"><svg class="ico"><use href="#i-tool"/></svg></div><div style="min-width:0"><div class="repo-name">TaCZ Research</div><div class="branch mono" title="">—</div></div></div><button class="icon-btn" type="button" data-action="repo-refresh" title="Làm mới TaCZ Research" aria-label="Làm mới TaCZ Research"><svg class="ico sm"><use href="#i-refresh"/></svg></button></div>

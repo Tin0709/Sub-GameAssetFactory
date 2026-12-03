@@ -309,9 +309,9 @@ class GitRepository:
             with urllib.request.build_opener(NoRedirect).open(request, timeout=30) as response:
                 metadata = json.load(response)
         except (urllib.error.URLError, ValueError, TimeoutError):
-            raise RepoBlocked('GitHub chưa xác nhận được quyền riêng tư; Push MD2 đã bị chặn an toàn.') from None
+            raise RepoBlocked('GitHub chưa xác nhận được quyền riêng tư của repository nên Push đã dừng.') from None
         if metadata.get('private') is not True or metadata.get('full_name', '').casefold() != repository.casefold():
-            raise RepoBlocked('Repo MD2 không được xác nhận là PRIVATE; không Push.')
+            raise RepoBlocked('Push yêu cầu xác nhận repository ở chế độ PRIVATE.')
 
     def push(self, expected_identity=None):
         snapshot = self.scan()

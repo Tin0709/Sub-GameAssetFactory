@@ -35,6 +35,8 @@ class LocalUITests(unittest.TestCase):
         self.assertTrue(self.ui.actions.empty())
         headers['Origin'] = self.ui.origin
         self.assertEqual(self.request('POST', '/action', headers, {'action': 'exec', 'command': 'example'})[0], 400)
+        for action in ('repo-refresh', 'changes', 'push', 'commit'):
+            self.assertEqual(self.request('POST', '/action', headers, {'action': action, 'repo': 'MD2 Research'})[0], 400)
         self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
         self.assertEqual(self.ui.actions.get_nowait(), payload)
         lab = {'action': 'mechanic-lab'}
@@ -53,6 +55,8 @@ class LocalUITests(unittest.TestCase):
         self.assertIn(b'data-action="mechanic-lab"', body)
         self.assertIn(b'data-action="copy-mechanic-lab"', body)
         self.assertIn(b'data-action="copy-godot"', body)
+        self.assertNotIn(b'data-repo="md2"', body)
+        self.assertIn(b'data-name="Animation MD2"', body)
         self.assertNotIn(self.ui.token.encode(), body)
         status, icon = self.request('GET', '/devdock.ico')
         self.assertEqual(status, 200)

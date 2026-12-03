@@ -145,7 +145,7 @@ class DesktopTests(unittest.TestCase):
     def test_gameassetfactory_timer_leaves_lfs_assets_and_imports_for_manual_commit(self):
         self.cleanup_root()
         repo = self.configs[0].path
-        self.configs[0] = replace(default_configs(repo, self.base)[0], path=repo)
+        self.configs[0] = replace(default_configs(repo)[0], path=repo)
         for args in [
             ('config', 'filter.lfs.process', ''),
             ('config', 'filter.lfs.clean', 'cat'),

@@ -26,7 +26,7 @@ ROUTES = {'/': ('index.html', 'text/html; charset=utf-8'),
 REPO_ACTIONS = {'repo-refresh', 'changes', 'commit', 'push'}
 GODOT_COPY_ACTIONS = {'copy-godot': 'godot', 'copy-mechanic-lab': 'mechanic-lab'}
 SIMPLE_ACTIONS = {'godot', 'mechanic-lab', 'start-mcp', 'check-mcp', 'refresh', 'all-on', 'all-off'}
-REPO_NAMES = {'gaf': 'GameAssetFactory', 'md2': 'MD2 Research', 'tacz': 'TaCZ Research'}
+REPO_NAMES = {'gaf': 'GameAssetFactory', 'tacz': 'TaCZ Research'}
 
 
 def valid_action(data):

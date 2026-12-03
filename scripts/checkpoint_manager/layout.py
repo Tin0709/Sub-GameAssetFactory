@@ -213,7 +213,7 @@ def build_layout(app):
         toggle.pack(side='left', padx=(0, 12))
         app.auto_toggles.append(toggle)
         for label, command, kind in [
-            ('Làm mới', app.refresh, 'ghost'), ('Xem thay đổi', lambda i=index: app.show_changes(i), 'ghost'),
+            ('Làm mới', lambda i=index: app.refresh_repository(i), 'ghost'), ('Xem thay đổi', lambda i=index: app.show_changes(i), 'ghost'),
             ('Commit ngay', lambda i=index: app.commit_now(i), 'primary'), ('Push', lambda i=index: app.push_now(i), 'ghost'),
         ]:
             button = Button(controls, label, command, kind=kind, small=True)
@@ -226,7 +226,7 @@ def build_layout(app):
         if config.require_private:
             warning = tk.Frame(details, background='#302a1e', highlightbackground='#52462f', highlightthickness=1, padx=10, pady=9)
             warning.pack(fill='x', pady=(0, 10))
-            tk.Label(warning, text='⚠  MD2: Push kiểm tra repo PRIVATE. Dữ liệu gốc trong Release snapshot không được cập nhật bởi Git commit/push.',
+            tk.Label(warning, text='⚠  DevDock kiểm tra repository ở chế độ PRIVATE trước khi push.',
                      background='#302a1e', foreground='#e9c46b', font=('Segoe UI', font_size(8)), anchor='w', wraplength=930, justify='left').pack(fill='x')
         path = tk.Label(details, text='▱  ' + str(config.path), background=PAGE, foreground='#b3c3d8', anchor='w', padx=10, pady=8, font=('Consolas', font_size(8)))
         path.pack(fill='x', pady=(0, 9))

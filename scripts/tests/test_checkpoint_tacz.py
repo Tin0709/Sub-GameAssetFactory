@@ -6,10 +6,10 @@ try:from checkpoint_manager.desktop import default_configs
 except ImportError:default_configs=None
 
 class TaCZIntegrationTests(unittest.TestCase):
- def test_private_tacz_repo_joins_without_replacing_existing_repos(self):
+ def test_default_repositories_exclude_local_md2_research(self):
   self.assertIsNotNone(default_configs,'repository extension not implemented')
-  root=pathlib.Path('C:/example/Dev/GameAssetFactory');configs=default_configs(root,pathlib.Path('C:/example'))
-  self.assertEqual([c.name for c in configs],['GameAssetFactory','MD2 Research','TaCZ Research'])
+  root=pathlib.Path('C:/example/Dev/GameAssetFactory');configs=default_configs(root)
+  self.assertEqual([c.name for c in configs],['GameAssetFactory','TaCZ Research'])
   self.assertEqual(configs[0].path,root)
   self.assertEqual(configs[0].expected_remote,'https://github.com/Tin0709/Sub-GameAssetFactory.git')
   self.assertEqual(configs[-1].path,root.parent/'TaCZ-Research');self.assertTrue(configs[-1].require_private)
