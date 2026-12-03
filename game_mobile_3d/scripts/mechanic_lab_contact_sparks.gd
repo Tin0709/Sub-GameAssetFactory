@@ -38,6 +38,9 @@ var _streaks: MultiMesh
 var _particles: Array[Spark] = []
 var _pending: Array[Dictionary] = []
 var _next := 0
+var _replacement_phase := false
+var _replacement_slots: Array[int] = []
+var _replacement_ranks := PackedFloat64Array()
 var _contact_budget := CONTACTS_PER_FRAME
 var _sparks_per_contact := SPARKS_PER_CONTACT
 var _pool_limit := CAPACITY
@@ -77,6 +80,7 @@ func setup(display_clock := Callable()) -> bool:
 	add_child(renderer)
 	for i in CAPACITY:
 		_particles.append(Spark.new())
+	_replacement_ranks.resize(CAPACITY)
 	_random.seed = 58136
 	set_process(false)
 	return true
@@ -231,26 +235,50 @@ static func _bisect_capsule_crossing(outside: Vector3, inside: Vector3,
 	return (inside + outside) * 0.5
 
 func _spark_slot(splash: bool) -> int:
-	var preferred := _particles[_next]
-	if preferred.age >= preferred.lifetime:
-		return _next
-	var replacement := -1
-	var weakest := -1.0
-	for offset in _pool_limit:
-		var slot := (_next + offset) % _pool_limit
+	if not _replacement_phase:
+		var preferred := _particles[_next]
+		if preferred.age >= preferred.lifetime:
+			return _next
+		for offset in range(1, _pool_limit):
+			var slot := (_next + offset) % _pool_limit
+			var spark := _particles[slot]
+			if spark.age >= spark.lifetime:
+				return slot
+		_rank_old_sparks()
+	return _take_ranked_slot(splash)
+
+func _rank_old_sparks() -> void:
+	# Once full, the pool can only lose eligible slots until ages advance.
+	_replacement_phase = true
+	_replacement_slots.clear()
+	for slot in _pool_limit:
 		var spark := _particles[slot]
-		if spark.age >= spark.lifetime:
-			return slot
-		var weak_contact := spark.peak_opacity < 1.0
-		# Keep sparks already chosen for this frame, and keep direct hits
-		# through their decay when a lower-priority splash arrives.
-		if spark.age == 0.0 or (splash and not weak_contact):
-			continue
-		var rank := float(weak_contact) + spark.age / spark.lifetime
-		if rank > weakest:
-			weakest = rank
-			replacement = slot
-	return replacement
+		if spark.age > 0.0:
+			_replacement_slots.append(slot)
+			_replacement_ranks[slot] = float(spark.peak_opacity < 1.0) + spark.age / spark.lifetime
+	_replacement_slots.sort_custom(func(a: int, b: int) -> bool:
+		return _replacement_ranks[a] < _replacement_ranks[b])
+
+func _take_ranked_slot(splash: bool) -> int:
+	if _replacement_slots.is_empty():
+		return -1
+	var chosen := _replacement_slots.size() - 1
+	var best := _replacement_slots[chosen]
+	# A live splash ranks ahead of every live direct hit.
+	if splash and _particles[best].peak_opacity >= 1.0:
+		return -1
+	var rank := _replacement_ranks[best]
+	# Equal ranks still follow the ring from the last allocated slot.
+	var distance := posmod(best - _next, _pool_limit)
+	for index in range(chosen - 1, -1, -1):
+		var slot := _replacement_slots[index]
+		if _replacement_ranks[slot] != rank:
+			break
+		var offset := posmod(slot - _next, _pool_limit)
+		if offset < distance:
+			chosen = index
+			distance = offset
+	return _replacement_slots.pop_at(chosen)
 
 func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3, near_feet: bool,
 		sweep_axis: Vector3, travel_damping: float, peak_opacity: float, splash_normal: Vector3,
@@ -328,6 +356,7 @@ func _process(delta: float) -> void:
 		if spark.age < spark.lifetime:
 			spark.age += step
 	var display_time := float(_display_clock.call()) if not _pending.is_empty() and _display_clock.is_valid() else INF
+	_replacement_phase = false
 	var pending_index := 0
 	while pending_index < _pending.size():
 		var contact := _pending[pending_index]

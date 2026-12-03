@@ -1356,6 +1356,25 @@ func check_crowd_spark_retention(sparks: ContactSparks, origin: Vector3) -> void
 			return spark.age < spark.lifetime and spark.contact_point.is_equal_approx(later) and is_equal_approx(spark.peak_opacity, 1.0))
 		check(new_direct.size() == 6 and sparks._streaks.visible_instance_count == 18,
 			"The next direct contact can still use six slots at full capacity")
+	# Put the cursor near the end of a full ring whose old splash sparks tie.
+	sparks.clear()
+	for i in 3:
+		sparks.queue_contact(origin + Vector3.RIGHT * i, Vector3.RIGHT, float(i),
+			-1.0, Vector3.RIGHT, false, true)
+	sparks._process(0.0)
+	for slot in 18:
+		sparks._particles[slot].lifetime = 0.2
+		sparks._particles[slot].age = 0.06
+	sparks._next = 16
+	var contact := origin + Vector3.RIGHT * 4.0
+	sparks.queue_contact(contact, Vector3.RIGHT, 4.0)
+	sparks._process(0.02)
+	var replaced := PackedInt32Array()
+	for slot in 18:
+		if sparks._particles[slot].contact_point == contact:
+			replaced.append(slot)
+	check(replaced == PackedInt32Array([0, 1, 2, 3, 16, 17]) and sparks._next == 4,
+		"Equal-priority replacements keep the circular order across the end of the pool")
 
 func check_splash_surface_sparks() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
