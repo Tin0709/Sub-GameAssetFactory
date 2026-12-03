@@ -233,7 +233,7 @@ offset_bottom = 139.0
 focus_mode = 0
 fit_to_longest_item = false
 text_overrun_behavior = 3
-tooltip_text = "Đổi ngoại hình giữa MD2 và Kai ngay trong MechanicLab."
+tooltip_text = "Đổi ngoại hình giữa MD2, Kai và Hank ngay trong MechanicLab."
 
 [node name="RenderScale" type="OptionButton" parent="HUD"]
 offset_left = 990.0

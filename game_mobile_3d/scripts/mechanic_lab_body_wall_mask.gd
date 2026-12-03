@@ -1,10 +1,11 @@
 extends RefCounted
-## Render-only cover for mixed body meshes on the two current MechanicLab rigs.
+## Render-only cover for the supported MechanicLab body meshes.
 
 const STANDARD_SHADER := preload("res://materials/mechanic_lab_body_wall.gdshader")
 const COVER_INCLUDE := "res://materials/mechanic_lab_body_wall.gdshaderinc"
 const BODY_MESHES := [&"SabrePrototypeBody", &"Kai Run | Body",
-	&"Kai Run | Left forearm wrap", &"Kai Run | Right upper-arm wrap"]
+	&"Kai Run | Left forearm wrap", &"Kai Run | Right upper-arm wrap",
+	&"HankTorso", &"HankRightArm", &"HankLeftArm", &"HankRightLeg", &"HankLeftLeg"]
 
 var _variants: Dictionary[Shader, Shader] = {}
 var _standard_materials: Dictionary[StandardMaterial3D, ShaderMaterial] = {}
@@ -85,7 +86,7 @@ func make_pipeline_sample(meshes: Array[MeshInstance3D], mist: Node3D) -> Node3D
 			continue
 		var geometry := mesh.mesh as ArrayMesh
 		var skeleton := mesh.get_node_or_null(mesh.skeleton) as Skeleton3D
-		if geometry == null or skeleton == null:
+		if geometry == null:
 			continue
 		var source := mesh.get_active_material(0)
 		var material: ShaderMaterial
@@ -111,8 +112,9 @@ func make_pipeline_sample(meshes: Array[MeshInstance3D], mist: Node3D) -> Node3D
 		invisible.set_shader_parameter(&"body_cover_count", 1)
 		var sample := MeshInstance3D.new()
 		sample.mesh = mesh.mesh
-		sample.skin = mesh.skin
-		sample.skeleton = skeleton.get_path()
+		if skeleton != null and mesh.skin != null:
+			sample.skin = mesh.skin
+			sample.skeleton = skeleton.get_path()
 		sample.layers = mesh.layers
 		sample.cast_shadow = mesh.cast_shadow
 		sample.material_override = invisible
