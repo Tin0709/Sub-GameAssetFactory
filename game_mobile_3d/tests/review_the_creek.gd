@@ -16,6 +16,12 @@ const WATER_CASES := [
 	["11-creek-bend-noon",Vector2(-51,17),12.],
 	["12-pond-noon",Vector2(70,36),12.],
 ]
+const RIDGE_CASES := [
+	["13-ridge-approach",Vector2(63.5,-22.0),12.],
+	["14-ridge-footpath",Vector2(69.2,-27.2),12.],
+	["15-ridge-eastern-turn",Vector2(73.9,-34.3),16.],
+	["16-ridge-northern-saddle",Vector2(68.0,-48.7),8.0],
+]
 
 var _output: String
 
@@ -47,7 +53,11 @@ func _run() -> void:
 	var readings: Array[Dictionary] = []
 	var args := OS.get_cmdline_user_args()
 	var quick := args.has("--quick")
-	var cases := CASES + WATER_CASES if args.has("--water") else CASES
+	var cases := CASES.duplicate()
+	if args.has("--water"):
+		cases.append_array(WATER_CASES)
+	if args.has("--ridge"):
+		cases.append_array(RIDGE_CASES)
 	for item: Array in cases:
 		world.move_player(Layout.from_reference(item[1]))
 		world.set_hour(item[2])

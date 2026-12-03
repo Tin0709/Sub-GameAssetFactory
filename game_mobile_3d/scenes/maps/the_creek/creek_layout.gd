@@ -2,6 +2,8 @@ extends RefCounted
 ## Survey of the reference board. X is east, negative Z is north.
 ## Footprints use the assembled, unscaled Godot dimensions.
 
+const Geography = preload("res://scenes/maps/the_creek/creek_geography.gd")
+
 const CHUNK_SIZE := 24
 const REFERENCE_X_SCALE := 108. / 88.
 const REFERENCE_Z_SCALE := 1.20
@@ -13,7 +15,7 @@ const REVIEW_POINTS := {
 	"Church": Vector2(-69, -35),
 	"Farms": Vector2(31, 27),
 	"Creek": Vector2(-25, 28),
-	"Cliffs": Vector2(51, -29),
+	"Cliffs": Vector2(69.2,-27.2),
 }
 
 const BUILDINGS := [
@@ -46,12 +48,17 @@ const PROPS := [
 const TREE_ANCHORS := [
 	Vector2(-84,-34), Vector2(-82,-49), Vector2(-57,-35), Vector2(-51,-44),
 	Vector2(-34,-45), Vector2(-19,-42), Vector2(-3,-43), Vector2(15,-42),
-	Vector2(37,-46), Vector2(37,-29), Vector2(37,-21), Vector2(68,-41),
-	Vector2(76,-34), Vector2(66,-24), Vector2(-48,-21), Vector2(-33,-21),
+	Vector2(37,-21), Vector2(-48,-21), Vector2(-33,-21),
 	Vector2(-76,6), Vector2(-68,12), Vector2(-43,9), Vector2(-27,13),
 	Vector2(-11,10), Vector2(4,7), Vector2(18,5), Vector2(27,4),
 	Vector2(67,4), Vector2(81,4), Vector2(-13,22), Vector2(-18,21),
 	Vector2(-11,27), Vector2(-19,26), Vector2(-15,17),
+	# The ridge is framed by a western grove and a tree line above its eastern
+	# trail, leaving the footpath and the faces in the central hollow visible.
+	Vector2(36.8,-35.1),Vector2(37.9,-39.7),Vector2(40.4,-43.8),
+	Vector2(43.5,-49.2),Vector2(47.7,-50.2),Vector2(52.3,-51.5),
+	Vector2(48.0,-26.9),Vector2(51.6,-25.1),Vector2(55.5,-26.7),
+	Vector2(76.4,-46.1),Vector2(78.3,-41.5),Vector2(78.4,-36.6),Vector2(76.4,-32.4),
 ]
 
 ## Box proxies for large fixed contents. Coordinates are metres in each exported
@@ -144,6 +151,8 @@ static func building_clearance(point: Vector2) -> bool:
 
 static func planting_allowed(point: Vector2) -> bool:
 	var reference := to_reference(point)
+	if Geography.RIDGE_BOUNDS.has_point(reference):
+		return false
 	if reference.y < 1. and reference.y > -24.:
 		return false
 	if reference.x > 3. and reference.y > 9. and reference.y < 53.:
