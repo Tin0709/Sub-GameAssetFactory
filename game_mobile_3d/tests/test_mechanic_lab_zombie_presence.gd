@@ -150,6 +150,8 @@ func check_camera_and_patrol() -> void:
 	far_baby.position = across * 22.0 + Vector3.UP * 0.02
 	far_baby._reset_roam()
 	far_baby._roam_wait = 30.0
+	far_baby.animation.play(far_baby._living_clip(ZOMBIE.IDLE), 0.0)
+	far_baby.animation.advance(0.0)
 	for tick in 100:
 		if far_baby._background_pose_seconds > 0.0:
 			break
@@ -166,7 +168,9 @@ func check_camera_and_patrol() -> void:
 	if not up_to_date_handoff:
 		failures.append("A lethal hit just after revealing the pose must capture the newly displayed skeleton")
 		print("LAB_HANDOFF_DEBUG ", [baby_buffer, far_baby._background_pose_seconds, baby_samples,
-			far_baby.ragdoll.sample_count, far_baby.health, sample_age, far_baby.ragdoll.sample_delta])
+			far_baby.ragdoll.sample_count, far_baby.health, sample_age, far_baby.ragdoll.sample_delta,
+			far_baby.global_position, far_baby.animation.assigned_animation, far_baby.is_on_floor(),
+			far_baby._target_aggressive, far_baby._target_visible, far_baby._background_outside_view])
 	print("LAB_BACKGROUND_CAMERA ", JSON.stringify({"close_pose_steps": counts, "wide_pose_steps": wide_steps,
 		"visible": visible, "flushed_seconds": buffered, "varied_pause": varied_pause, "patrolled": traveled,
 		"hit_applied_offscreen": hit_applied, "fresh_death_handoff": up_to_date_handoff}))
