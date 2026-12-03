@@ -19,6 +19,16 @@ const EDGE_CASES := [
 	["78-northeast-ridge-edge",Vector2(69.6,-53.5),8.2],
 	["79-west-creek-edge",Vector2(-86.4,2.3),12.0],
 ]
+const GRAPHICS_CASES := [
+	["80-town-predawn",Vector2(-30.0,-8.1),2.5],
+	["81-church-morning",Vector2(-69.5,-34.2),7.0],
+	["82-town-noon",Vector2(-30.0,-8.1),12.0],
+	["83-creek-twilight",Vector2(-24.7,27.4),19.7],
+	["84-town-night",Vector2(-30.0,-8.1),22.0],
+	["85-farm-morning",Vector2(19.4,26.3),7.0],
+	["86-farm-noon",Vector2(19.4,26.3),12.0],
+	["87-farm-evening",Vector2(19.4,26.3),17.1],
+]
 const WATER_CASES := [
 	["10-footbridge-noon",Vector2(-24.7,27.4),12.],
 	["11-creek-bend-noon",Vector2(-51,17),12.],
@@ -130,6 +140,8 @@ func _run() -> void:
 	var cases := CASES.duplicate()
 	if args.has("--edges"):
 		cases.append_array(EDGE_CASES)
+	if args.has("--graphics"):
+		cases.append_array(GRAPHICS_CASES)
 	if args.has("--water"):
 		cases.append_array(WATER_CASES)
 	if args.has("--ridge"):
