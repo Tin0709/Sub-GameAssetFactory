@@ -112,6 +112,9 @@ func landscape_materials(terrain: CreekTerrain) -> Dictionary:
 			paving.set_shader_parameter("source_tile",material.albedo_texture)
 			paving.set_shader_parameter("road",surface == &"road")
 			paving.set_shader_parameter("street_center_z",Geography.ROAD_Z)
+			var lot_start := Geography.site_to_world(Geography.MOTEL_LOT.position)
+			var lot_end := Geography.site_to_world(Geography.MOTEL_LOT.end)
+			paving.set_shader_parameter("motel_lot",Vector4(lot_start.x,lot_start.y,lot_end.x,lot_end.y))
 			result[surface] = paving
 		elif FARM_SURFACES.has(surface) and material.albedo_texture != null:
 			var farm_ground := ShaderMaterial.new()

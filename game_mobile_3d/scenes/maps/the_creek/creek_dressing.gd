@@ -68,7 +68,7 @@ func _places() -> void:
 		Vector2(36.8,Geography.EAST_SERVICE_BACK_Z-2.85),
 		Vector2(19.87,-19.75),Vector2(38.8,-19.48),
 	]
-	for x in [-78.,-61.,-46.,-26.,-7.45,11.,18.65,46.65,62.,81.]:
+	for x in [-78.,-61.,-46.,-26.,-7.45,11.,16.78,46.65,62.,81.]:
 		lights.append(Vector2(x,-8.55))
 	for point: Vector2 in lights:
 		_place_lamp("Town",point,point.y < -15.0)

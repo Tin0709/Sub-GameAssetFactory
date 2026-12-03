@@ -59,6 +59,7 @@ const NEIGHBORHOOD_ROAD: Array[Vector2] = [
 ]
 const EAST_SERVICE_X := 42.7
 const EAST_SERVICE_BACK_Z := -32.2
+const MOTEL_LOT := Rect2(19.1,-18.55,23.6,9.55)
 const FIRE_APRON_EXIT_X := 7.6
 const FIRE_APRON_EXIT_HALF_WIDTH := 2.5
 const EAST_SERVICE_ROAD: Array[Vector2] = [
@@ -184,10 +185,11 @@ const TOWN_GROUND: Array[Array] = [
 	[Rect2(-13.1, -13.3, 4.8, 4.9), Surface.ROAD],
 	[Rect2(-3.7, -15.8, 16.3, 7.45), Surface.ROAD], # Fire Station engine apron
 	[Rect2(12.6, -16.4, 4.0, 8.15), Surface.SIDEWALK],
-	[Rect2(20.65, -21.15, 19.75, 2.60), Surface.SIDEWALK], # Motel guest walk
+	[Rect2(18.65, -21.15, 21.75, 2.60), Surface.SIDEWALK], # Motel guest walk
 	[Rect2(20.75, -18.55, 19.65, 4.65), Surface.ROAD], # Parking stalls
 	[Rect2(19.1, -13.95, 23.6, 4.95), Surface.ROAD], # Clear maneuvering aisle
 	[Rect2(19.1, -9.05, 21.0, .70), Surface.SIDEWALK], # Main Street footway
+	[Rect2(18.65, -20.0, 1.44, 11.65), Surface.SIDEWALK], # West pedestrian entrance
 	[Rect2(37.25, -28.75, 3.0, 3.45), Surface.GRAVEL], # Motel waste collection pad
 	[Rect2(-44.15, -31.5, 2.3, 4.2), Surface.SIDEWALK], # Homes
 	[Rect2(-33.15, -31.5, 2.3, 4.2), Surface.SIDEWALK],
