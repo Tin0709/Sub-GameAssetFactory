@@ -91,13 +91,13 @@ func _access_ramps(stone_paving: Material) -> void:
 func _church_steps(start: Vector2, end: Vector2, top: float, paving: Material) -> void:
 	const STEP_COUNT := 25
 	var tread := BoxMesh.new()
-	tread.size = Vector3(2.83,0.26,absf(end.y-start.y)/STEP_COUNT+0.003)
+	tread.size = Vector3(2.83,1.10,absf(end.y-start.y)/STEP_COUNT+0.003)
 	tread.material = paving
 	var treads: Array[Transform3D] = []
 	for i in STEP_COUNT:
 		var along := (float(i) + 0.5) / STEP_COUNT
 		var height := i * top / STEP_COUNT
-		treads.append(Transform3D(Basis.IDENTITY,Vector3(start.x,height-0.137,lerpf(start.y,end.y,along))))
+		treads.append(Transform3D(Basis.IDENTITY,Vector3(start.x,height-tread.size.y*0.5-0.007,lerpf(start.y,end.y,along))))
 	var stair := _multimesh(tread,treads)
 	stair.name = "ChurchStoneSteps"
 	_world.district("ChurchHill").add_child(stair)
