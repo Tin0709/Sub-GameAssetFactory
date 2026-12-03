@@ -72,15 +72,19 @@ func _run() -> void:
 
 	var crowns := 0
 	var fragments := 0
+	var soil_caps := 0
 	for x: int in range(floori(_site(42, 0).x), ceili(_site(72, 0).x)):
 		for z: int in range(floori(_site(0, -47).y), ceili(_site(0, -26).y)):
 			var summit: float = terrain.height_at(x + 0.5, z)
-			if terrain.surface_at(x + 0.5, z) != &"ridge_stone" or summit < 2.0:
+			var material: StringName = terrain.surface_at(x + 0.5, z)
+			soil_caps += int(material == &"grass" and summit >= 4.0)
+			if material != &"ridge_stone" or summit < 2.0:
 				continue
 			crowns += 1
 			if summit - terrain.height_at(x + 0.5, z + 1.0) >= 1.25:
 				fragments += 1
 	_check(crowns >= 135 and fragments >= 12, "The ridge retains extensive stone with staggered rock faces")
+	_check(soil_caps >= 35, "The high shelves should retain separate pockets of turf")
 	for z: int in range(-54,-37):
 		var straight_wall := 0
 		for x: int in range(54,87):
