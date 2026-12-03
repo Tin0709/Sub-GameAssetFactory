@@ -688,7 +688,7 @@ func _plant_oaks(perimeter: Node3D) -> void:
 		var fruit := _world.sources.model("kit",fruit_id,true) as Node3D
 		if fruit == null:
 			continue
-		var mesh := fruit.find_child("*","",false,false) as MeshInstance3D
+		var mesh := fruit as MeshInstance3D
 		if mesh == null:
 			var pieces := fruit.find_children("*","MeshInstance3D",true,false)
 			mesh = pieces[0] as MeshInstance3D if not pieces.is_empty() else null
