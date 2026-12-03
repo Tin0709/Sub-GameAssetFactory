@@ -30,6 +30,12 @@ const TOWN_CASES := [
 	["22-park-entry-path",Vector2(-26.8,-16.8),12.0],
 	["23-cottage-stone-steps",Vector2(-32.0,-29.1),11.4],
 ]
+const FARM_CASES := [
+	["25-farmyard-entrance",Vector2(19.3,26.6),12.0],
+	["26-field-headland",Vector2(34.1,38.1),16.0],
+	["27-pond-crossing",Vector2(72.4,36.65),12.0],
+	["28-pasture-edge",Vector2(58.4,16.0),8.8],
+]
 
 var _output: String
 
@@ -68,6 +74,8 @@ func _run() -> void:
 		cases.append_array(RIDGE_CASES)
 	if args.has("--town"):
 		cases.append_array(TOWN_CASES)
+	if args.has("--farms"):
+		cases.append_array(FARM_CASES)
 	for item: Array in cases:
 		world.move_player(Layout.from_reference(item[1]))
 		world.set_hour(item[2])
@@ -104,6 +112,14 @@ func _run() -> void:
 		wide.size = 28.0
 		await _settle(36)
 		await _save("24-town-park-overview")
+	if args.has("--farms"):
+		var farm := Layout.from_reference(Vector2(48.5,31.0))
+		var view := Vector3(farm.x,0.0,farm.y)
+		wide.position = view + Vector3(35.0,77.0,54.0)
+		wide.look_at(view)
+		wide.size = 54.0
+		await _settle(36)
+		await _save("29-farms-overview")
 	var report := {"engine":Engine.get_version_info().string,
 		"renderer":RenderingServer.get_current_rendering_method(),
 		"gpu":RenderingServer.get_video_adapter_name(),

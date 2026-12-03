@@ -115,7 +115,9 @@ func _run() -> void:
 		_check(terrain.surface_at(spot.x,spot.y) == &"sidewalk" and is_zero_approx(terrain.height_at(spot.x,spot.y)),
 			"The civic and park connections require continuous level paving at %s" % reference)
 	var furrow_samples: Array[Vector2] = []
-	for center_x: float in [_site(20.5, 0).x, _site(46.5, 0).x]:
+	for reference: Vector2 in [Vector2(20.5,0.0),Vector2(46.5,1.0)]:
+		var center_x := _site(reference.x,0.0).x
+		var soil: StringName = &"farmland" if is_zero_approx(reference.y) else &"harvest"
 		var field_rises := 0
 		var passes: Dictionary = {}
 		for sample_z: int in range(ceili(_site(0, 34).y * 10.0), floori(_site(0, 51).y * 10.0)):
@@ -127,7 +129,15 @@ func _run() -> void:
 				field_rises += 1
 				if field_rises == 1:
 					furrow_samples.append(Vector2(center_x, z))
-		_check(field_rises >= 25 and passes.has(&"dirt") and passes.has(&"farmland"), "Each field needs staggered shallow raised bands in two soil tones")
+		_check(field_rises >= 25 and passes.size() == 1 and passes.has(soil),
+			"Each field has shallow furrows with continuous soil across the crest and trough")
+	for reference: Vector2 in [
+		Vector2(34.1,34.0),Vector2(34.1,43.5),Vector2(34.1,49.0),
+		Vector2(69.0,35.5),Vector2(78.0,36.65),
+	]:
+		var spot := _site(reference.x,reference.y)
+		_check(terrain.surface_at(spot.x,spot.y) == &"farm_track" and is_zero_approx(terrain.height_at(spot.x,spot.y)),
+			"The field lane and pond approach must remain on level packed dirt at %s" % reference)
 	var pool_positions: Array[Vector2] = [
 		_site(-80, -4), _site(-63, 11), _site(-48, 25), check_point, _site(-13, 43), _site(3.0, 54.0),
 	]
