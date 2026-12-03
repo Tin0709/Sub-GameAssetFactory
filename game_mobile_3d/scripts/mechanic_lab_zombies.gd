@@ -393,20 +393,23 @@ func lab_ragdoll_terrain_bounds(floor: CollisionShape3D) -> Array[AABB]:
 		return _ragdoll_terrain_bounds
 	_ragdoll_terrain_tick = tick
 	_ragdoll_terrain_bounds.clear()
+	_collect_lab_terrain_bounds(floor, _ragdoll_terrain_bounds)
+	return _ragdoll_terrain_bounds
+
+func _collect_lab_terrain_bounds(floor: CollisionShape3D, bounds: Array[AABB]) -> void:
 	var floor_box := _sight_box(floor.get_parent() as StaticBody3D)
 	if not floor_box.has_volume():
-		return _ragdoll_terrain_bounds
-	_ragdoll_terrain_bounds.append(floor_box)
+		return
+	bounds.append(floor_box)
 	for node in _sight_walls:
 		if not is_instance_valid(node):
-			_ragdoll_terrain_bounds.clear()
-			break
+			bounds.clear()
+			return
 		var wall_box := _sight_box(node as StaticBody3D)
 		if not wall_box.has_volume():
-			_ragdoll_terrain_bounds.clear()
-			break
-		_ragdoll_terrain_bounds.append(wall_box)
-	return _ragdoll_terrain_bounds
+			bounds.clear()
+			return
+		bounds.append(wall_box)
 
 static func _sight_box(body: StaticBody3D) -> AABB:
 	# Use collision server state so a wall move or resize in this tick cannot
@@ -747,6 +750,12 @@ func strike_sabre(index: int, clip: String, serial: int, manual_aim := false) ->
 	var half_angle_cos := cos(deg_to_rad(float(strike.cone_degrees) * 0.5))
 	var space := get_world_3d().direct_space_state
 	var ray := _melee_ray(origin)
+	var level_bounds: Array[AABB] = []
+	if has_living_crowd and is_instance_valid(_sight_floor) and not _sight_floor.disabled \
+			and has_verified_lab_floor(_sight_floor):
+		# Read current server bounds once for the strike. A clear segment
+		# needs no native ray. Intersections and unknown shapes still do.
+		_collect_lab_terrain_bounds(_sight_floor, level_bounds)
 	var candidates: Array[Zombie] = []
 	var primary: Zombie
 	var primary_distance_squared := INF
@@ -766,7 +775,12 @@ func strike_sabre(index: int, clip: String, serial: int, manual_aim := false) ->
 		if along_axis + MELEE_CONE_EPSILON < maxf(cone_cutoff, from_apex.length() * half_angle_cos):
 			continue
 		ray.to = zombie.combat_center()
-		if not space.intersect_ray(ray).is_empty():
+		var check_cover := level_bounds.is_empty()
+		for bounds in level_bounds:
+			if bounds.intersects_segment(ray.from, ray.to) != null:
+				check_cover = true
+				break
+		if check_cover and not space.intersect_ray(ray).is_empty():
 			continue
 		candidates.append(zombie)
 		# A manual turn puts the direct hit on the target closest to the
