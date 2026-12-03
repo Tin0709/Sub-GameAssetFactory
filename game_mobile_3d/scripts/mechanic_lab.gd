@@ -2290,8 +2290,8 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 		splash := false, spark_priority_distance_squared := -1.0, sparse_splash := false) -> void:
 	var has_surface := capsule.x > 0.0 and not weapon_points.is_empty()
 	var punch := not punch_axis.is_zero_approx()
-	var grounded_blade := has_surface and not punch and clip != "AirAttack"
-	var blade_splash := grounded_blade and splash
+	var blade_surface := has_surface and not punch
+	var blade_splash := blade_surface and clip != "AirAttack" and splash
 	var has_arrow_sparks := clip == CrossPollinator.SHOT and _crossbow != null and _crossbow.impact_sparks != null
 	has_arrow_sparks = has_arrow_sparks or (clip == Bow.ACTION and _bow != null and _bow.impact_sparks != null)
 	var has_contact_sparks := not has_arrow_sparks and _contact_sparks != null
@@ -2318,7 +2318,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			_sample_spark_walls(effect_point)
 		var sweep_axis := Vector3.ZERO
 		var splash_normal := Vector3.ZERO
-		var direct_capsule := capsule if accepted and grounded_blade and not splash else Vector2.ZERO
+		var direct_capsule := capsule if accepted and blade_surface and not splash else Vector2.ZERO
 		if accepted and has_surface and not splash and clip != "AirAttack" and weapon_points.size() == 2 \
 				and serial == _previous_blade_serial:
 			sweep_axis = _blade_sweep_direction(weapon_points, effect_point)

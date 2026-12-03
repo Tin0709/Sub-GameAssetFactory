@@ -984,16 +984,20 @@ func check_aerial_contact_pose(lab) -> void:
 	var group: Node = lab.get_node("Zombies")
 	var sparks = lab.get_node("ContactSparks")
 	sparks.process_mode = Node.PROCESS_MODE_DISABLED
-	for sample: Array in [[lab.Weapon.SABRE, false], [lab.Weapon.SWORD, false],
-			[lab.Weapon.CURVED_GREATSWORD, false], [lab.Weapon.AXE, false], [lab.Weapon.CURVED_GREATSWORD, true]]:
+	for sample: Array in [[lab.Weapon.SABRE, false, false], [lab.Weapon.SWORD, false, false],
+			[lab.Weapon.CURVED_GREATSWORD, false, false], [lab.Weapon.AXE, false, false],
+			[lab.Weapon.SWORD, false, true], [lab.Weapon.CURVED_GREATSWORD, true, false]]:
 		var slot: int = sample[0]
 		var splash: bool = sample[1]
+		var baby: bool = sample[2]
 		lab.reset_player()
 		for i in 8:
 			await physics_frame
 		lab._select_weapon(slot)
 		check(lab._equipped_weapon == slot, "The aerial contact test equips slot %d" % slot)
-		lab.get_node("HUD/SpawnZombie").pressed.emit()
+		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, baby):
+			check(false, "The aerial contact fixture spawns a zombie (baby: %s)" % baby)
+			continue
 		var forward: Vector3 = lab.player.visual.global_basis.z
 		var target = group.get_child(0)
 		target.set_physics_process(false)
@@ -1044,16 +1048,23 @@ func check_aerial_contact_pose(lab) -> void:
 			var axis := Vector3.UP * capsule.y
 			var birth := Vector3.ZERO
 			var points := 0
+			var buried := 0
+			var matching_anchor := true
 			for spark in sparks._particles:
 				if spark.age < spark.lifetime:
-					birth += spark.origin - spark.velocity.normalized() * 0.21
+					if points == 0:
+						birth = spark.contact_point
+					matching_anchor = matching_anchor and spark.contact_point.distance_to(birth) < 0.001
+					var nearest := Geometry3D.get_closest_point_to_segment(spark.origin, center - axis, center + axis)
+					buried += int(spark.origin.distance_to(nearest) < capsule.x - 0.0005)
 					points += 1
-			if points > 0:
-				birth /= points
+			check(points == 9 and matching_anchor, "The aerial streaks share the confirmed contact point in slot %d" % slot)
 			if splash:
 				check(points == 9 and birth.distance_to(contacts[0]) < 0.001,
 					"Splash sparks keep their impact origin even outside the blade path")
 			elif points > 0:
+				check(buried == 0, "Direct aerial streaks start outside the capsule (slot: %d, baby: %s, buried: %d)"
+					% [slot, baby, buried])
 				var body_point := Geometry3D.get_closest_point_to_segment(birth, center - axis, center + axis)
 				check(absf(birth.distance_to(body_point) - capsule.x) < 0.001,
 					"The direct aerial blade sparks start on the target capsule in slot %d" % slot)
@@ -1070,7 +1081,11 @@ func check_aerial_contact_pose(lab) -> void:
 				if birth.y <= lower_body + 0.11:
 					var rising: bool = sparks._particles.all(func(spark): return spark.age >= spark.lifetime or spark.velocity.y >= 0.0)
 					check(rising, "A lower-body blade contact keeps its sparks above the floor in slot %d" % slot)
-				print("AIR_SPARK_SURFACE slot=", slot, " shift=", birth.distance_to(contacts[0]), " origin=", birth)
+					var above_floor: bool = sparks._particles.all(func(spark):
+						return spark.age >= spark.lifetime or spark.origin.y >= lower_body - 0.0005)
+					check(above_floor, "A lower-body blade contact spawns each streak above the floor in slot %d" % slot)
+				print("AIR_SPARK_SURFACE slot=", slot, " baby=", baby, " buried=", buried,
+					" shift=", birth.distance_to(contacts[0]), " origin=", birth)
 			if surface_delay > 0.0 and landings.size() == 1:
 				var floor_sparks_live: bool = lab.player.effects.particles.any(func(particle: Dictionary):
 					return particle.get("landing", false) and particle.life > 0.0)
