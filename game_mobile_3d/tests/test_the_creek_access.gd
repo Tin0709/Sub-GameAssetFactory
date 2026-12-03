@@ -109,6 +109,19 @@ func _verify() -> void:
 	await _ticks(20)
 	await _walk_route(player,[Vector2(-7.45,-13.8),Vector2(-7.75,-16.8),Vector2(-7.75,-23.85),
 		Vector2(-5.0,-26.4)],"Main Street through Civic Passage")
+	for x: float in [-43.0,-32.0,-21.0,-10.0]:
+		var frontage := Layout.from_reference(Vector2(x,-28.0))
+		var edge := -31.5 if x < -40.0 else -35.5
+		world.move_player(Vector2(frontage.x,edge+2.45))
+		await _ticks(15)
+		player.requested_direction = Vector2.UP
+		await _ticks(110)
+		player.requested_direction = Vector2.ZERO
+		await _ticks(8)
+		var landing := player.global_position
+		if landing.z >= edge-0.11 or landing.y < 0.98 or not player.is_on_floor():
+			failures.append("North cottage stair at %s could not reach the landing: %s" % [x,landing])
+		print("THE_CREEK_COTTAGE_APPROACH ",x," landing=",landing)
 	for failure in failures:
 		push_error(failure)
 	print("The Creek access checks, failures=",failures.size())
