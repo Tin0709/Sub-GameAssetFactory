@@ -802,8 +802,9 @@ func check_sabre_dive(lab) -> void:
 		# update. A later presentation can rebase its displayed age.
 		var cue: float = ground_layers.back().sample
 		impact_at_sample.ring_time = lab._tool_slam_time
+		impact_at_sample.light_time = lab._light_sample_time
 		impact_at_sample.sparks = actor.effects.particles.filter(func(p):
-			return p.life > 0.0 and is_equal_approx(float(p.born), cue)).size()
+			return p.landing and p.life > 0.0 and is_equal_approx(float(p.born), cue)).size()
 	actor.physics_pose_ready.connect(record_impact_sample)
 	lab.player.heavy_jump_landed.connect(func(_point, _forward, _serial, _height):
 		landings.append(Engine.get_physics_frames()))
@@ -834,6 +835,8 @@ func check_sabre_dive(lab) -> void:
 		check(lab._shake_duration == 0.0, "Touchdown leaves the camera stable until the montage cue")
 		check(not lab._impact_light.visible and not lab.player.effects.particles.any(func(particle): return particle.life > 0.0),
 			"Sabre touchdown waits for the montage before showing the impact burst")
+		check(lab._tool_slam_time < 0.0 and lab._next_tool_slam.is_empty(),
+			"Sabre touchdown does not request an early Neon shockwave")
 		if attempt == 1:
 			lab.reset_player()
 		elif attempt == 2:
@@ -871,8 +874,9 @@ func check_sabre_dive(lab) -> void:
 			var reach: float = (lab._tool_slam_ring.global_position - actor.global_position).dot(forward)
 			check(absf(reach - 1.75) < 0.02, "The ring uses its 175 cm reach")
 			check(is_equal_approx(float(impact_at_sample.get("ring_time", -1.0)), impact)
+				and is_equal_approx(float(impact_at_sample.get("light_time", -1.0)), impact)
 				and impact_at_sample.get("sparks", 0) == 8,
-				"The ring and all eight floor sparks share the montage time when sampled")
+				"The ring, flash and all eight floor sparks share the montage time when sampled")
 		var flash_delay := ceili(0.056890413 * Engine.physics_ticks_per_second)
 		check(flash_frame == landings[attempt] + flash_delay and burst_frame == flash_frame,
 			"The aerial light and sparks are sampled at the authored one-shot VFX key")
@@ -938,8 +942,11 @@ func check_weapon_impact_support(lab, slot: int) -> void:
 		check(damage_centres.size() == 1 and lab._light_sample_time >= 0.0,
 			"An aerial attack emits both combat and presentation cues for %s" % context)
 		if slot == lab.Weapon.SABRE:
-			check((lab._tool_slam_time >= 0.0) == (fixture == "flat"),
-				"The Sabre shockwave appears only when the full ring is supported for %s" % context)
+			check((lab._tool_slam_time >= 0.0) == (fixture == "flat") and lab._next_tool_slam.is_empty(),
+				"The Sabre shockwave appears when its source point is reachable for %s" % context)
+		if slot == lab.Weapon.SWORD and fixture == "flat" and lab._neon_combat_fx:
+			check(lab._tool_slam_time >= 0.0 and lab._next_tool_slam.is_empty(),
+				"Sword retains its single Neon touchdown shockwave")
 		if not damage_centres.is_empty():
 			var light: Vector3 = lab._impact_light.global_position
 			var origin: Vector3 = lab.player.global_position
