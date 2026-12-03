@@ -344,9 +344,12 @@ func _note_sight_geometry(node: Node) -> void:
 		# Any extra body may become an obstacle, even if it is disabled now.
 		_sight_floor = null
 
-func has_only_lab_floor(floor: CollisionShape3D) -> bool:
-	return floor != null and _sight_floor == floor and _sight_walls.is_empty() \
+func has_verified_lab_floor(floor: CollisionShape3D) -> bool:
+	return floor != null and _sight_floor == floor \
 		and (_attacker.collision_layer & Zombie.LEVEL_COLLISION_MASK) == 0
+
+func has_only_lab_floor(floor: CollisionShape3D) -> bool:
+	return _sight_walls.is_empty() and has_verified_lab_floor(floor)
 
 func set_lab_spawn_obstacles(bounds: Array[AABB], walls: Array[Node]) -> void:
 	_spawn_obstacles.clear()

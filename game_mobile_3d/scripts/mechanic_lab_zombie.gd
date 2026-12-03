@@ -358,6 +358,7 @@ static var _death_profile: DeathProfile
 static var _baby_death_profile: DeathProfile
 static var _corpse_base_material: ShaderMaterial
 var _live_capsule: CapsuleShape3D
+var _idle_floor_query: PhysicsShapeQueryParameters3D
 static var _adult_capsule: CapsuleShape3D
 static var _baby_capsule: CapsuleShape3D
 # These main-thread queries run synchronously and store no results.
@@ -728,15 +729,36 @@ func _defer_idle_floor_check(position_now: Vector3, travel: Vector3) -> bool:
 			or not is_on_floor() or is_on_wall() or _blocked_walk or _corpse_floor.disabled \
 			or _actions_landing_time >= 0.0 \
 			or not _is_background_loop(animation.current_animation, true) \
-			or not get_parent().has_only_lab_floor(_corpse_floor) or _background_pose_tick():
+			or _background_pose_tick():
+		return false
+	var group := get_parent()
+	if not group.has_verified_lab_floor(_corpse_floor):
 		return false
 	var box := _corpse_floor.shape as BoxShape3D
 	if box == null or _corpse_floor.global_basis != Basis.IDENTITY:
 		return false
 	var point := position_now - _corpse_floor.global_position
 	var extent := box.size * 0.5
-	return absf(point.y - extent.y) <= safe_margin \
-		and absf(point.x) + _live_capsule.radius < extent.x and absf(point.z) + _live_capsule.radius < extent.z
+	if absf(point.y - extent.y) > safe_margin or absf(point.x) + _live_capsule.radius >= extent.x \
+			or absf(point.z) + _live_capsule.radius >= extent.z:
+		return false
+	if group.has_only_lab_floor(_corpse_floor):
+		return true
+	if travel != Vector3.ZERO:
+		return false
+	# A stationary capsule can still be pushed away from a wall or another
+	# zombie. Check current overlaps before omitting the native slide step.
+	var floor_body := _corpse_floor.get_parent() as StaticBody3D
+	if floor_body == null or PhysicsServer3D.body_get_shape_count(floor_body.get_rid()) != 1:
+		return false
+	if _idle_floor_query == null:
+		_idle_floor_query = PhysicsShapeQueryParameters3D.new()
+		_idle_floor_query.shape = _live_capsule
+		_idle_floor_query.exclude = [get_rid(), floor_body.get_rid()]
+	_idle_floor_query.margin = maxf(safe_margin, 0.02)
+	_idle_floor_query.collision_mask = collision_mask
+	_idle_floor_query.transform = Transform3D(global_basis, position_now + Vector3.UP * (_body_height * 0.5))
+	return get_world_3d().direct_space_state.intersect_shape(_idle_floor_query, 1).is_empty()
 
 func _is_background_loop(clip: StringName, idle_only: bool) -> bool:
 	return clip == IDLE or clip == ActionsStuff.IDLE or clip == ActionsStuff.ALERT \
