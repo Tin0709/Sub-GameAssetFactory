@@ -30,7 +30,10 @@ func _run() -> void:
 
 	_check((Terrain.X_MAX-Terrain.X_MIN)*(Terrain.Z_MAX-Terrain.Z_MIN) > 2*216*132,
 		"Playable land must more than double in area")
-	_check(terrain.surface_at(-159.5,-95.9) == &"grass" and is_finite(terrain.height_at(159.5,95.9)),
+	_check((Terrain.X_MAX-Terrain.X_MIN) == 352 and Terrain.Z_MAX-Terrain.Z_MIN == 192,
+		"East expansion adds 32 metres of playable land")
+	_check(terrain.surface_at(Terrain.X_MIN+.5,Terrain.Z_MIN+.1) == &"grass"
+		and is_finite(terrain.height_at(Terrain.X_MAX-.5,Terrain.Z_MAX-.1)),
 		"Both corners have playable terrain")
 	_check(is_nan(terrain.height_at(Terrain.X_MIN-.1, 0.0)) and is_nan(terrain.height_at(0.0,Terrain.Z_MAX)),
 		"Queries outside the playable map are empty")
@@ -59,7 +62,7 @@ func _run() -> void:
 			_check(is_zero_approx(terrain.height_at(x + 0.5, z)), "Main Street must remain flat through the full map")
 			_check(terrain.surface_at(x + 0.5, z) == &"road", "Main Street must be 7 m wide and straight")
 		for z: float in [-9.49, -7.51, -0.49, 1.49]:
-			var driveway := z < -4.0 and ((x >= 49 and x <= 54) or (x >= 6 and x <= 11))
+			var driveway := z < -4.0 and ((x >= 49 and x <= 54) or (x >= 6 and x <= 11) or (x >= 172 and x <= 177))
 			var expected: StringName = &"road" if driveway else &"sidewalk"
 			_check(terrain.surface_at(x + 0.5, z) == expected,
 				"Main Street sidewalk or its marked crossing at (%s, %s)" % [x + 0.5,z])

@@ -20,6 +20,15 @@ const OUTLYING_WOODLANDS := [
 	[Vector2(66,-83),Vector2(41,20)], [Vector2(135,-51),Vector2(24,37)],
 	[Vector2(137,44),Vector2(24,32)], [Vector2(63,81),Vector2(46,20)],
 ]
+const EAST_WOODLAND_ANCHORS: Array[Vector2] = [
+	Vector2(133,-35), Vector2(141,-32.8), Vector2(148.8,-37.5),
+	Vector2(152.5,-24.5), Vector2(154.5,-15.0), Vector2(150,-51.1),
+	Vector2(143,-56.5), Vector2(152.6,-67.0), Vector2(145.9,-73.3),
+	Vector2(137.0,6.9), Vector2(149.5,9.7), Vector2(138.5,17.0),
+	Vector2(152.3,18.1), Vector2(149.1,29.6), Vector2(142.5,34.8),
+	Vector2(147.6,43.5), Vector2(151.5,50.2), Vector2(139.2,53.3),
+	Vector2(150.3,64.1), Vector2(140.9,71.2), Vector2(152.1,75.2),
+]
 
 var tree_count := 0
 var scenic_tree_count := 0
@@ -43,7 +52,7 @@ func build(world: Node3D, materials: Dictionary) -> void:
 	var perimeter := _terrain.scenic_perimeter(materials,water)
 	_world.district("Cliffs").add_child(perimeter)
 	_creek_ambience()
-	_road_paint()
+	_road_paint(perimeter)
 	_places()
 	_access_ramps(materials[&"sidewalk"])
 	_plant_oaks(perimeter)
@@ -54,6 +63,7 @@ func _places() -> void:
 		place("kit", item[1], item[0], Vector2(item[2],item[3]), float(item[4]))
 	_churchyard()
 	_civic_service_yard()
+	_east_trailhead()
 	var motel_sign := place("kit","motel_sign","Town",Vector2(17.96,-9.95),0.0)
 	if motel_sign != null:
 		motel_sign.name = "MotelSign"
@@ -98,6 +108,16 @@ func _places() -> void:
 		Vector2(32.6,50.9),Vector2(32.6,33.85),Vector2(19.3,33.85)])
 	_fence("Farms", [Vector2(47.15,33.85),Vector2(35.55,33.85),Vector2(35.55,50.7),
 		Vector2(63.75,50.7),Vector2(63.75,33.85),Vector2(50.65,33.85)])
+
+
+func _east_trailhead() -> void:
+	var marker := place("kit","east_trail_notice","Neighborhood",Vector2(146.65,-9.59),0.0)
+	if marker != null:
+		_world.dressing_collision(marker,Vector3(1.42,1.5,.24),Vector3.UP*.75)
+	place("buildings","farm_wagon","Neighborhood",Vector2(149.5,-14.4),90.0)
+	place("kit","park_bench","Neighborhood",Vector2(135.0,-27.15),0.0)
+	_place_lamp("Neighborhood",Vector2(139.85,-8.92),false)
+	_place_lamp("Neighborhood",Vector2(144.11,-14.95),true)
 
 
 func _civic_service_yard() -> void:
@@ -162,6 +182,10 @@ func _access_ramps(stone_paving: Material) -> void:
 	# the existing character controller and the approved stepped silhouettes.
 	_building_ramp("Town", "gas_station", -69.445, 1.07, -12.38, -.01, -12.77, .054, -13.05)
 	_building_ramp("Town", "clinic", -17.84, 2.15, -9.31, -.01, -10.42, .490, -10.92)
+	var storehouse := _world.district("Neighborhood").get_node_or_null("EastTrailStorehouse") as Node3D
+	if storehouse != null:
+		var entry := storehouse.position
+		_ramp("Neighborhood",entry.x,1.40,entry.z+3.19,-.01,entry.z+2.90,entry.y+.086)
 	var start := Layout.from_reference(Geography.CHURCH_ASCENT_START)
 	var end := Layout.from_reference(Geography.CHURCH_ASCENT_END)
 	var church_grade := Geography.CHURCH_PLATFORM_HEIGHT
@@ -495,13 +519,13 @@ func _paint(s: SurfaceTool, x: float,z: float,w: float,d: float,color: Color) ->
 		s.add_vertex(Vector3(xx,.008,zz))
 
 
-func _road_paint() -> void:
+func _road_paint(perimeter: Node3D) -> void:
 	var batch := SurfaceTool.new()
 	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var crossings: Array[float] = [-55.0, -24.0, Geography.FARM_ENTRY_X]
+	var crossings: Array[float] = [-55.0, -24.0, Geography.FARM_ENTRY_X, Geography.EAST_TRAILHEAD_X]
 	for i in crossings.size():
 		crossings[i] *= Layout.REFERENCE_X_SCALE
-	for x in range(Terrain.X_MIN-Terrain.SCENIC_DEPTH+3,Terrain.X_MAX+Terrain.SCENIC_DEPTH-1,4):
+	for x in range(Terrain.X_MIN+3,Terrain.X_MAX-1,4):
 		var crossed := false
 		for crossing: float in crossings:
 			if absf(x - crossing) <= 2.0:
@@ -530,6 +554,8 @@ func _road_paint() -> void:
 	for i in range(-3,4):
 		_paint(batch,east_junction.x+i*.71,crossing_z,.27,1.46,Color("c3b9a4"))
 		_paint(batch,fire_exit+i*.75,crossing_z,.23,1.46,Color("bdb49e"))
+	var trailhead_x := Geography.EAST_TRAILHEAD_X * Layout.REFERENCE_X_SCALE
+	_paint(batch,trailhead_x-1.37,-10.6,2.23,.12,Color("bdb49e"))
 	for side in [-1.0,1.0]:
 		for i in range(3):
 			_paint(batch,fire_exit+side*2.64,-10.18-i*1.21,.075,.89,Color("aa8541"))
@@ -545,6 +571,18 @@ func _road_paint() -> void:
 	paint.material_override = material
 	paint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(paint)
+	for stripe_range: Vector2i in [Vector2i(Terrain.X_MIN-Terrain.SCENIC_DEPTH,Terrain.X_MIN),
+			Vector2i(Terrain.X_MAX,Terrain.X_MAX+Terrain.SCENIC_DEPTH)]:
+		var scenic_lines := SurfaceTool.new()
+		scenic_lines.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for x in range(stripe_range.x+3,stripe_range.y-1,4):
+			_paint(scenic_lines,x,Terrain.ROAD_Z,1.72,.105,Color("daac3d"))
+		var stripes := MeshInstance3D.new()
+		stripes.name = "HinterlandCenterline"
+		stripes.mesh = scenic_lines.commit()
+		stripes.material_override = material
+		stripes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		perimeter.add_child(stripes,true)
 
 
 func _plant_oaks(perimeter: Node3D) -> void:
@@ -574,6 +612,10 @@ func _plant_oaks(perimeter: Node3D) -> void:
 			if not crowded:
 				anchors.append(p)
 	_append_outlying_oaks(anchors)
+	for reference: Vector2 in EAST_WOODLAND_ANCHORS:
+		var point := Layout.from_reference(reference)
+		if _plantable(point):
+			anchors.append(point)
 	var batches := {}
 	var bodies := {}
 	var occupied := {}
@@ -621,7 +663,7 @@ func _append_outlying_oaks(anchors: Array[Vector2]) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 784013
 	for z in range(Terrain.Z_MIN+5,Terrain.Z_MAX-4,7):
-		for x in range(Terrain.X_MIN+5,Terrain.X_MAX-4,7):
+		for x in range(Terrain.X_MIN+5,Terrain.EAST_COUNTRYSIDE_START-4,7):
 			var p := Vector2(x+rng.randf_range(-1.0,1.0),z+rng.randf_range(-1.0,1.0))
 			if Geography.TOWN_CORE.grow(5.0).has_point(p) or absf(p.y-Terrain.ROAD_Z) < 10.0:
 				continue

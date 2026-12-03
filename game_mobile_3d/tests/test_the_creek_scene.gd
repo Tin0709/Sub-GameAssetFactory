@@ -173,9 +173,10 @@ func _check_hinterland(world: Node3D) -> void:
 		return
 	check(perimeter.find_children("*","CollisionShape3D",true,false).is_empty(),
 		"Scenic land and background trees should add no collision")
+	var east_west_chunks := ceili((Terrain.X_MAX-Terrain.X_MIN)/24.0)
 	var join_tests := {
-		"NorthHinterland": [14, Vector3.BACK, float(Terrain.Z_MIN)],
-		"SouthHinterland": [14, Vector3.FORWARD, -float(Terrain.Z_MAX)],
+		"NorthHinterland": [east_west_chunks, Vector3.BACK, float(Terrain.Z_MIN)],
+		"SouthHinterland": [east_west_chunks, Vector3.FORWARD, -float(Terrain.Z_MAX)],
 		"WestHinterland": [11, Vector3.RIGHT, float(Terrain.X_MIN)],
 		"EastHinterland": [11, Vector3.LEFT, -float(Terrain.X_MAX)],
 	}
