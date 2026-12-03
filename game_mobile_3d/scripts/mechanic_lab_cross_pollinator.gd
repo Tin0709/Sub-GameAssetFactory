@@ -86,6 +86,7 @@ var _trail_mesh := ImmediateMesh.new()
 var _trail_renderer: MeshInstance3D
 var _trail_alpha_scale := 1.0
 var impact_sparks: ImpactSparks
+var neon_combat := false
 var _embedded_shaft_length := 1.0
 var spark_cover: Callable
 var _sweep_query := PhysicsShapeQueryParameters3D.new()
@@ -614,6 +615,12 @@ func _stop_trail(trail: Dictionary, distance: float, hit: Dictionary, terrain: b
 		trail.contact_normal = hit.normal
 		trail.terrain_contact = terrain
 
+func set_neon_style(enabled: bool) -> void:
+	neon_combat = enabled
+	(_trail_renderer.material_override as ShaderMaterial).set_shader_parameter(&"neon", enabled)
+	if impact_sparks != null:
+		impact_sparks.set_neon_style(enabled)
+
 func set_trail_opacity(opacity: float) -> void:
 	var was_hidden := _trail_alpha_scale == 0.0
 	_trail_alpha_scale = opacity
@@ -680,6 +687,8 @@ func _update_trails(shown_tick := -1.0) -> void:
 		var previous_lateral := to_local_space.basis * contact_side
 		var charged: bool = trail.get("charged", false)
 		var half_width := (CHARGED_TRAIL_WIDTH if charged else TRAIL_WIDTH) * 0.5
+		if neon_combat:
+			half_width *= 2.6
 		var previous_width := half_width * (1.0 - 0.5 * age / TRAIL_LIFETIME)
 		var previous_alpha := _trail_opacity(age / TRAIL_LIFETIME)
 		var blend_start := clampf(TRAIL_ALPHA_BLEND_START * TRAIL_LIFETIME - age, 0.0, duration)

@@ -27,6 +27,7 @@ var ribbon:MeshInstance3D
 var sparks:MultiMeshInstance3D
 var enabled:=true
 var blade_trail_enabled := true
+var neon_combat := false
 var trail_end_fraction: Callable
 var presented_blade_fraction: Callable
 var ribbon_sample_capacity := MAX_SAMPLES
@@ -496,6 +497,8 @@ func _add_thrust_glint(point: Dictionary, opacity: float) -> void:
 		_mesh.surface_set_uv(Vector2(along, across - 1.5))
 		_mesh.surface_set_color(Color(1.0, 1.0, 1.0, opacity))
 		var height := (across * 2.0 - 1.0) * thrust_glint_half_height
+		if neon_combat:
+			height *= 2.35
 		_mesh.surface_add_vertex(start.lerp(end, along) + Vector3.UP * height)
 
 func _set_ribbon_style(style: Dictionary) -> void:

@@ -66,6 +66,7 @@ var _interpolate_draw := false
 var _submitted_covers: Array[Dictionary] = []
 var _cover_payload_dirty := false
 var duration_scale := 1.0
+var neon_combat := false
 var spawn_count_scale := 1.0:
 	set(value):
 		if spawn_count_scale == value:
@@ -135,6 +136,10 @@ func set_opacity(opacity: float) -> void:
 	visible = opacity > 0.0
 	var material := multimesh.mesh.material as ShaderMaterial
 	material.set_shader_parameter("opacity_scale", opacity)
+
+func set_neon_style(enabled: bool) -> void:
+	neon_combat = enabled
+	(multimesh.mesh.material as ShaderMaterial).set_shader_parameter(&"neon", enabled)
 
 func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: float,
 		on_terrain := false, charged := false, obstacles: Dictionary = {}, presenting := false,
@@ -364,6 +369,8 @@ func present(shown_tick := -1.0) -> void:
 		var size := spark.size * Vector2(
 			lerpf(_sizes[size_a], _sizes[size_b], size_weight),
 			lerpf(_sizes[size_a + 1], _sizes[size_b + 1], size_weight))
+		if neon_combat:
+			size *= Vector2(2.9, 2.2)
 		var color_cursor := life_fraction * (COLOR_CURVE_SAMPLES - 1)
 		var color_index := int(color_cursor)
 		var color_weight := color_cursor - color_index

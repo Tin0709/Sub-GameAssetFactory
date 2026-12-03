@@ -14,6 +14,8 @@ const MAX_WALL_BOXES := 8
 const WALL_SEARCH_MARGIN := 1.45
 # Half the diagonal of the largest streak is under 15 cm in any billboard orientation.
 const STREAK_BOUNDS_MARGIN := 0.15
+const NEON_STREAK_SCALE := Vector2(2.8, 2.2)
+const NEON_CORE_SIZE := 0.86
 const CONTACT_TIME_EPSILON := 0.000000001
 const DEFAULT_TRAVEL_DAMPING := 0.42
 const SPLASH_PEAK_OPACITY := 0.68
@@ -33,6 +35,7 @@ class Spark:
 	var travel_damping := DEFAULT_TRAVEL_DAMPING
 	var length := 0.0
 	var width := 0.0
+	var burst_core := false
 
 var _streaks: MultiMesh
 var _particles: Array[Spark] = []
@@ -49,6 +52,7 @@ var _display_clock: Callable
 var _wall_box_count := 0
 var _wall_cylinder_mask := 0
 var duration_scale := 1.0
+var neon_combat := false
 
 func setup(display_clock := Callable()) -> bool:
 	var source := EffectSource.load_image(SOURCE, SOURCE_SHA256, Vector2i(128, 128))
@@ -90,6 +94,13 @@ func set_opacity(opacity: float) -> void:
 	var material := _streaks.mesh.material as ShaderMaterial
 	material.set_shader_parameter("opacity_scale", opacity)
 
+func set_neon_style(enabled: bool) -> void:
+	neon_combat = enabled
+	(_streaks.mesh.material as ShaderMaterial).set_shader_parameter(&"neon", enabled)
+
+func wall_search_margin() -> float:
+	return WALL_SEARCH_MARGIN + 0.30 if neon_combat else WALL_SEARCH_MARGIN
+
 func set_budget_scale(scale: float) -> void:
 	_contact_budget = ceili(CONTACTS_PER_FRAME * scale)
 	_sparks_per_contact = ceili(SPARKS_PER_CONTACT * scale)
@@ -122,7 +133,8 @@ func extend_wall_search(bounds: AABB) -> AABB:
 	# An empty seed requests just the extent of the remaining contacts.
 	var has_seed := bounds.has_volume()
 	var has_anchor := has_seed
-	var anchors := bounds.grow(-WALL_SEARCH_MARGIN) if has_seed else AABB()
+	var margin := wall_search_margin()
+	var anchors := bounds.grow(-margin) if has_seed else AABB()
 	for spark in _particles:
 		if spark.age < spark.lifetime:
 			anchors = anchors.expand(spark.contact_point) if has_anchor else AABB(spark.contact_point, Vector3.ZERO)
@@ -132,7 +144,7 @@ func extend_wall_search(bounds: AABB) -> AABB:
 		has_anchor = true
 	if not has_anchor:
 		return bounds
-	var expanded := anchors.grow(WALL_SEARCH_MARGIN)
+	var expanded := anchors.grow(margin)
 	return bounds.merge(expanded) if has_seed else expanded
 
 func wall_search_origins(contact: Vector3) -> PackedVector3Array:
@@ -348,6 +360,7 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 		spark.travel_damping = travel_damping
 		spark.length = spark_length
 		spark.width = spark_width
+		spark.burst_core = i == 0 and peak_opacity == 1.0
 
 func _process(delta: float) -> void:
 	# The elapsed frame only advances streaks that were already displayed.
@@ -372,6 +385,7 @@ func _process(delta: float) -> void:
 	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
 	var count := 0
 	var bounds := AABB()
+	var streak_scale := NEON_STREAK_SCALE if neon_combat else Vector2.ONE
 	for spark in _particles:
 		if spark.age >= spark.lifetime:
 			continue
@@ -383,20 +397,29 @@ func _process(delta: float) -> void:
 			up = view.y
 		var side := up.cross(view.z)
 		var size := 1.0 - 0.58 * progress
-		var basis := Basis(side * spark.width * size, up * spark.length * size, view.z)
+		var basis := Basis(side * spark.width * size * streak_scale.x, up * spark.length * size * streak_scale.y, view.z)
+		var core := neon_combat and spark.burst_core
+		if core:
+			# Dedicate one of the direct hit's existing slots to the impact at its origin.
+			point = spark.contact_point
+			var core_size := NEON_CORE_SIZE * lerpf(0.62, 1.0, smoothstep(0.0, 0.28, progress))
+			basis = Basis(view.x * core_size, view.y * core_size, view.z)
 		var local_point := to_local(point)
 		bounds = AABB(local_point, Vector3.ZERO) if count == 0 else bounds.expand(local_point)
 		_streaks.set_instance_transform(count, Transform3D(basis, local_point))
-		if _wall_box_count > 0:
+		if _wall_box_count > 0 or neon_combat:
 			# A small offset retains precision in Compatibility multimeshes.
 			var offset := point - spark.contact_point
-			_streaks.set_instance_custom_data(count, Color(offset.x, offset.y, offset.z, 0.0))
+			_streaks.set_instance_custom_data(count, Color(offset.x, offset.y, offset.z, float(core)))
 		var color := HOT.lerp(COOL, smoothstep(0.42 if spark.lingering_tail else 0.22, 1.0, progress))
 		color.a = spark.peak_opacity * (1.0 - smoothstep(0.54 if spark.lingering_tail else 0.18, 1.0, progress))
+		if core:
+			color.a = 1.0 - smoothstep(0.04, 0.64, progress)
 		_streaks.set_instance_color(count, color)
 		count += 1
 	# Supply bounds for the new burst before it becomes visible to the culler.
-	_streaks.custom_aabb = bounds.grow(STREAK_BOUNDS_MARGIN) if count > 0 else AABB()
+	var draw_margin := NEON_CORE_SIZE * 0.71 if neon_combat else STREAK_BOUNDS_MARGIN
+	_streaks.custom_aabb = bounds.grow(draw_margin) if count > 0 else AABB()
 	_streaks.visible_instance_count = count
 	set_process(count > 0 or not _pending.is_empty())
 
