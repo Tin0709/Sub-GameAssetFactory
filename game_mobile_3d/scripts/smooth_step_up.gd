@@ -21,13 +21,14 @@ var _shape_path: NodePath
 var _continuation_radius_scale: float
 var _approach_reach: float
 var _entry_clearance := 0.0
-var _follow_approach: bool
+var _allow_diagonal_landing: bool
+var _diagonal_landing := false
 
-func _init(shape_path := ^"CollisionShape3D", continuation_radius_scale := 1.0, approach_reach := 0.0, follow_approach := false) -> void:
+func _init(shape_path := ^"CollisionShape3D", continuation_radius_scale := 1.0, approach_reach := 0.0, allow_diagonal_landing := false) -> void:
 	_shape_path = shape_path
 	_continuation_radius_scale = continuation_radius_scale
 	_approach_reach = approach_reach
-	_follow_approach = follow_approach
+	_allow_diagonal_landing = allow_diagonal_landing
 
 func reset() -> void:
 	active = false
@@ -100,7 +101,7 @@ func _limit_approach(body: CharacterBody3D, progress: float, delta: float) -> vo
 	var distance := (body.global_position - _front_point).dot(_front_normal)
 	var max_inward_speed := maxf(0.0, distance - rim - reserve - body.safe_margin * 2.0) / delta
 	var inward_speed := -body.velocity.dot(_front_normal)
-	if _follow_approach and inward_speed > max_inward_speed:
+	if _diagonal_landing and inward_speed > max_inward_speed:
 		# Slowing only the normal component can carry a diagonal run off the
 		# side of a block before the capsule has risen past its front face.
 		var fraction := max_inward_speed / inward_speed
@@ -160,7 +161,7 @@ func _still_supported(body: CharacterBody3D) -> bool:
 	var inset := _capsule_radius + 0.06
 	if signed_distance > -inset:
 		var inside := signed_distance + inset
-		if _follow_approach:
+		if _diagonal_landing:
 			candidate += _entry_direction * (inside / -_entry_direction.dot(_front_normal))
 		else:
 			candidate -= _front_normal * inside
@@ -190,14 +191,17 @@ func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: fl
 	var distance_to_plane: float = absf((front.position - low).dot(front.normal))
 	if distance_to_plane > capsule.radius + speed * delta * approach + 0.08 + _approach_reach: return 0.0
 	var inset := capsule.radius + 0.06
-	var landing: Vector3 = front.position + direction * (inset / approach) if _follow_approach \
-		else front.position - front.normal * inset
-	var top := _ray(space, Vector3(landing.x, feet.y + maximum + 0.04, landing.z), Vector3(landing.x, feet.y + minimum - 0.01, landing.z), mask, exclude)
-	if top.is_empty() or top.normal.y < cos(body.floor_max_angle): return 0.0
-	var rise: float = top.position.y - feet.y
-	if rise < minimum - 0.002 or rise > maximum: return 0.0
-	landing.y = top.position.y
-	if not _supported(space, landing, direction, capsule.radius, cos(body.floor_max_angle), mask, exclude): return 0.0
+	var landing: Vector3 = front.position - front.normal * inset
+	var floor_normal_minimum := cos(body.floor_max_angle)
+	var rise := _landing_rise(space, landing, feet.y, direction, capsule.radius, minimum, maximum, floor_normal_minimum, mask, exclude)
+	var diagonal := rise == 0.0 and _allow_diagonal_landing and approach < 0.999
+	if diagonal:
+		# The normal inset can miss the standing area when entering near a
+		# corner. Test the point the player's current heading actually reaches.
+		landing = front.position + direction * (inset / approach)
+		rise = _landing_rise(space, landing, feet.y, direction, capsule.radius, minimum, maximum, floor_normal_minimum, mask, exclude)
+	if rise <= 0.0: return 0.0
+	landing.y = feet.y + rise
 	# Full capsule headroom in the current rise and across the top. A tiny backward
 	# query offset avoids treating existing wall contact as headroom obstruction.
 	var start := collision.global_transform
@@ -214,4 +218,17 @@ func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: fl
 	_front_point = front.position
 	_support_y = landing.y
 	_capsule_radius = capsule.radius
+	_diagonal_landing = diagonal
+	return rise
+
+func _landing_rise(space: PhysicsDirectSpaceState3D, landing: Vector3, feet_y: float,
+		direction: Vector3, radius: float, minimum: float, maximum: float,
+		floor_normal_minimum: float, mask: int, exclude: Array[RID]) -> float:
+	var top := _ray(space, Vector3(landing.x, feet_y + maximum + 0.04, landing.z),
+		Vector3(landing.x, feet_y + minimum - 0.01, landing.z), mask, exclude)
+	if top.is_empty() or top.normal.y < floor_normal_minimum: return 0.0
+	var rise: float = top.position.y - feet_y
+	if rise < minimum - 0.002 or rise > maximum: return 0.0
+	landing.y = top.position.y
+	if not _supported(space, landing, direction, radius, floor_normal_minimum, mask, exclude): return 0.0
 	return rise
