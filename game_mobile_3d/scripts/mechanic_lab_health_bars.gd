@@ -6,6 +6,9 @@ const BAR_HEIGHT := 2.16
 const BAR_SIZE := Vector2(0.86, 0.165)
 const INITIAL_CAPACITY := 128
 const FOCUS_DURATION := 1.5
+const CULL_MIN_BARS := 32
+const CULL_MAX_CAMERA_SIZE := 12.0
+const BILLBOARD_CULL_MARGIN := Vector2(0.5, 0.5)
 
 var _owners: Array[Node3D] = []
 var _positions := PackedVector3Array()
@@ -14,6 +17,9 @@ var _focus_only := false
 var _recent_direct_owner: Node3D
 var _recent_direct_left := 0.0
 var _recent_direct_pending := false
+var _compact_bars := false
+var _drawn_positions := PackedVector3Array()
+var _drawn_fills := PackedColorArray()
 
 static func make_quad() -> QuadMesh:
 	var quad := QuadMesh.new()
@@ -57,7 +63,7 @@ func prepare_mobile_pipeline(floor: MeshInstance3D, near_point: Vector3) -> void
 func _finish_pipeline_sample() -> void:
 	if _focus_only:
 		_draw_focused_bar()
-	else:
+	elif not _compact_bars:
 		multimesh.visible_instance_count = _owners.size()
 
 func set_focus_only(enabled: bool) -> void:
@@ -65,12 +71,12 @@ func set_focus_only(enabled: bool) -> void:
 		return
 	_focus_only = enabled
 	if enabled:
+		_compact_bars = false
+		_drawn_positions.clear()
+		_drawn_fills.clear()
 		_draw_focused_bar()
 		return
-	for slot in _owners.size():
-		_positions[slot] = _bar_position(_owners[slot])
-		_write_bar(slot)
-	multimesh.visible_instance_count = _owners.size()
+	_restore_full_batch()
 
 func mark_direct_hit(owner_node: Node3D) -> void:
 	_recent_direct_owner = owner_node
@@ -107,13 +113,16 @@ func add_bar(owner_node: Node3D) -> int:
 	var slot := _owners.size()
 	if slot == multimesh.instance_count:
 		multimesh.instance_count *= 2
-		if not _focus_only:
+		if _compact_bars:
+			_drawn_positions.clear()
+			_drawn_fills.clear()
+		elif not _focus_only:
 			for i in slot:
 				_write_bar(i)
 	_owners.append(owner_node)
 	_positions.append(_bar_position(owner_node))
 	_fills.append(Color(1.0, 1.0, 0.0, 1.0))
-	if not _focus_only:
+	if not _focus_only and not _compact_bars:
 		_write_bar(slot)
 		multimesh.visible_instance_count = _owners.size()
 	set_process(true)
@@ -129,26 +138,35 @@ func remove_bar(slot: int) -> void:
 		_positions[slot] = _positions[last]
 		_fills[slot] = _fills[last]
 		moved.set("bar_slot", slot)
-		if not _focus_only:
+		if not _focus_only and not _compact_bars:
 			_write_bar(slot)
 	_owners.pop_back()
 	_positions.resize(last)
 	_fills.resize(last)
 	if _focus_only:
 		_draw_focused_bar()
-	else:
+	elif not _compact_bars or last == 0:
 		multimesh.visible_instance_count = last
+		_compact_bars = false
 	set_process(last > 0)
 
 func set_bar_health(slot: int, health: float, delayed: float) -> void:
 	var fill := Color(health, delayed, 0.0, 1.0)
 	_fills[slot] = fill
-	if not _focus_only:
+	if not _focus_only and not _compact_bars:
 		multimesh.set_instance_custom_data(slot, fill)
 
 func _process(_delta: float) -> void:
 	if _focus_only:
 		_draw_focused_bar()
+		return
+	if _owners.size() >= CULL_MIN_BARS:
+		var camera := get_viewport().get_camera_3d()
+		if camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL and camera.size <= CULL_MAX_CAMERA_SIZE:
+			_draw_close_batch(camera)
+			return
+	if _compact_bars:
+		_restore_full_batch()
 		return
 	var local_from_world := global_transform.affine_inverse()
 	var head := Vector3.UP * BAR_HEIGHT
@@ -157,6 +175,47 @@ func _process(_delta: float) -> void:
 		if point != _positions[slot]:
 			_positions[slot] = point
 			multimesh.set_instance_transform(slot, Transform3D(Basis.IDENTITY, point))
+
+func _restore_full_batch() -> void:
+	_compact_bars = false
+	for slot in _owners.size():
+		_positions[slot] = _bar_position(_owners[slot])
+		_write_bar(slot)
+	multimesh.visible_instance_count = _owners.size()
+
+func _draw_close_batch(camera: Camera3D) -> void:
+	if not _compact_bars:
+		_compact_bars = true
+		_drawn_positions.clear()
+		_drawn_fills.clear()
+	# Billboards can still be visible with their center outside the viewport.
+	var limits := camera.get_camera_projection().get_viewport_half_extents() + BILLBOARD_CULL_MARGIN
+	var view_from_world := camera.get_camera_transform().affine_inverse()
+	var local_from_world := global_transform.affine_inverse()
+	var head := Vector3.UP * BAR_HEIGHT
+	var count := 0
+	for slot in _owners.size():
+		var world_point := _owners[slot].global_transform * head
+		var view_point := view_from_world * world_point
+		if absf(view_point.x) > limits.x or absf(view_point.y) > limits.y:
+			continue
+		var point := local_from_world * world_point
+		var fill := _fills[slot]
+		if count == _drawn_positions.size():
+			_drawn_positions.append(point)
+			_drawn_fills.append(fill)
+			multimesh.set_instance_transform(count, Transform3D(Basis.IDENTITY, point))
+			multimesh.set_instance_custom_data(count, fill)
+		else:
+			if point != _drawn_positions[count]:
+				_drawn_positions[count] = point
+				multimesh.set_instance_transform(count, Transform3D(Basis.IDENTITY, point))
+			if fill != _drawn_fills[count]:
+				_drawn_fills[count] = fill
+				multimesh.set_instance_custom_data(count, fill)
+		count += 1
+	if count != multimesh.visible_instance_count:
+		multimesh.visible_instance_count = count
 
 func positions_for_damage_layout() -> PackedVector3Array:
 	if _focus_only:
