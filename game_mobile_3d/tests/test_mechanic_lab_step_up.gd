@@ -76,6 +76,7 @@ func traverse(lab, label: String, options: Dictionary) -> void:
 	check(maximum_rise <= 6.5 / hz and not airborne, label + " interpolates without entering jump clips")
 	if allow:
 		check(not seen_clips.has("Idle"), label + " preserves the active gait over the face")
+		check(blocked_ticks <= 1, label + " keeps moving horizontally during ascent")
 	results.append({"case": label, "highest_m": highest, "max_rise_m": maximum_rise,
 		"ascent_ticks": ascent_ticks, "blocked_ticks": blocked_ticks, "reached": reached, "clips": seen_clips.keys()})
 	player._reset_map_actor_at(Vector3(0, 0.03, 0))
@@ -241,6 +242,8 @@ func run() -> void:
 	await traverse(lab, "low ceiling", {"ceiling": true, "should_climb": false})
 	await traverse(lab, "narrow object", {"width": 0.35, "should_climb": false})
 	await traverse(lab, "actor layer", {"layer": 4, "should_climb": false})
+	await traverse(lab, "slow analog approach", {
+		"start": Vector3(0, 0.03, -1.05), "direction": Vector2.UP * 0.2})
 	await check_step_lifecycle(lab)
 	player.auto_step_enabled = false
 	await check_live_course(lab)
