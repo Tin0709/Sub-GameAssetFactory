@@ -137,9 +137,11 @@ func set_opacity(opacity: float) -> void:
 	var material := multimesh.mesh.material as ShaderMaterial
 	material.set_shader_parameter("opacity_scale", opacity)
 
-func set_neon_style(enabled: bool) -> void:
+func set_neon_style(enabled: bool, palette := 0) -> void:
 	neon_combat = enabled
-	(multimesh.mesh.material as ShaderMaterial).set_shader_parameter(&"neon", enabled)
+	var material := multimesh.mesh.material as ShaderMaterial
+	material.set_shader_parameter(&"neon", enabled)
+	material.set_shader_parameter(&"neon_palette", palette)
 
 func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: float,
 		on_terrain := false, charged := false, obstacles: Dictionary = {}, presenting := false,

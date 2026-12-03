@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 
+#include "res://materials/mechanic_lab_neon_palette.gdshaderinc"
+
 #include "res://materials/mechanic_lab_box_occlusion.gdshaderinc"
 
 uniform sampler2D source_slash : filter_linear, repeat_disable;
@@ -13,6 +15,7 @@ uniform bool sabre_spin_head = false;
 uniform bool tool_spin_head = false;
 uniform float opacity_scale = 1.0;
 uniform bool neon = false;
+uniform int neon_palette = 0;
 uniform int blade_blocker_count = 0;
 uniform int blade_blocker_cylinders = 0;
 uniform vec4 blocker_axes[12];
@@ -100,15 +103,15 @@ void fragment() {
 		float center = 1.0 - abs(UV.y + 1.0) * 2.0;
 		float core = smoothstep(0.47, 0.95, center) * smoothstep(0.15, 0.65, UV.x);
 		float halo = smoothstep(0.0, 0.60, center) * smoothstep(0.08, 0.65, UV.x);
-		ALBEDO = mix(vec3(0.05, 0.93, 1.55), vec3(2.1, 2.35, 2.7), core);
+		ALBEDO = mix(lab_neon_hue(neon_palette, 0.95), vec3(2.4, 2.28, 2.14), core);
 		ALPHA = min(max(ALPHA * 1.55, COLOR.a * halo * 1.45), 0.93);
 	} else if (neon) {
 		float leading = 1.0 - smoothstep(0.04, 0.68, UV.y);
 		float core = (1.0 - smoothstep(0.025, 0.14, abs(UV.x - 0.65))) * mix(0.35, 1.0, leading);
 		float wash = smoothstep(0.10, 0.48, UV.x) * (1.0 - smoothstep(0.78, 1.0, UV.x));
 		float echo = 1.0 - smoothstep(0.012, 0.09, abs(UV.x - 0.84));
-		vec3 tint = mix(vec3(1.22, 0.11, 0.91), vec3(0.015, 0.87, 1.56), leading);
-		ALBEDO = mix(tint, vec3(1.8, 2.25, 2.60), clamp(core + echo * 0.13, 0.0, 1.0));
+		vec3 tint = lab_neon_hue(neon_palette, leading);
+		ALBEDO = mix(tint, vec3(2.4, 2.34, 2.26), clamp(core * 0.88 + echo * 0.16, 0.0, 1.0));
 		ALPHA = min(COLOR.a * (wash * 1.7 + core * 1.25 + echo * 0.72), 0.96);
 	}
 	ALPHA *= opacity_scale;

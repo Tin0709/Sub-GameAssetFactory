@@ -615,11 +615,13 @@ func _stop_trail(trail: Dictionary, distance: float, hit: Dictionary, terrain: b
 		trail.contact_normal = hit.normal
 		trail.terrain_contact = terrain
 
-func set_neon_style(enabled: bool) -> void:
+func set_neon_style(enabled: bool, palette := 0) -> void:
 	neon_combat = enabled
-	(_trail_renderer.material_override as ShaderMaterial).set_shader_parameter(&"neon", enabled)
+	var material := _trail_renderer.material_override as ShaderMaterial
+	material.set_shader_parameter(&"neon", enabled)
+	material.set_shader_parameter(&"neon_palette", palette)
 	if impact_sparks != null:
-		impact_sparks.set_neon_style(enabled)
+		impact_sparks.set_neon_style(enabled, palette)
 
 func set_trail_opacity(opacity: float) -> void:
 	var was_hidden := _trail_alpha_scale == 0.0

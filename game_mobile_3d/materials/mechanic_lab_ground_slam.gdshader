@@ -1,12 +1,15 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 
+#include "res://materials/mechanic_lab_neon_palette.gdshaderinc"
+
 #include "res://materials/mechanic_lab_box_occlusion.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(0.9, 0.79, 0.58, 1.0);
 uniform float progress = 0.0;
 uniform float opacity_scale = 1.0;
 uniform bool neon = false;
+uniform int neon_palette = 0;
 uniform int clip_count = 0;
 uniform vec3 clip_planes[8];
 uniform int support_plane_count = 0;
@@ -136,10 +139,12 @@ void fragment() {
 	if (neon) {
 		float core = 1.0 - smoothstep(0.020, 0.047, abs(distance_from_front));
 		float echo = 1.0 - smoothstep(0.018, 0.075, abs(distance_from_front + 0.21));
-		float hue = clamp(front * 0.88 + core * 0.12, 0.0, 1.0);
-		vec3 glow = mix(vec3(1.10, 0.18, 0.97), vec3(0.08, 1.05, 1.58), hue);
-		ALBEDO = mix(glow, vec3(2.0, 2.3, 2.6), core * 0.90);
-		strength = clamp(max(front * 0.68, echo * 0.58) + skirt * 0.25 + core * 0.30, 0.0, 1.0);
+		// Keep the moving rim continuous. Break only the trailing energy into facets.
+		float echo_gaps = mix(0.24, 1.0, step(1.0, mod(sector + 12.0, 3.0)));
+		float hue = clamp(front * 0.86 + core * 0.14, 0.0, 1.0);
+		vec3 rim = lab_neon_hue(neon_palette, hue);
+		ALBEDO = mix(rim, vec3(2.42, 2.36, 2.23), core * 0.72);
+		strength = clamp(max(front * 0.64, echo * echo_gaps * 0.56) + skirt * 0.18 + core * 0.36, 0.0, 1.0);
 	}
 	ALPHA = strength * (1.0 - smoothstep(0.05, 1.0, progress)) * opacity_scale;
 }

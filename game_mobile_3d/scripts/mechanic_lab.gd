@@ -221,6 +221,18 @@ const FLOOR_SURFACES := ["grass", "dirt", "stone"]
 enum Weapon { SABRE, SWORD, CURVED_GREATSWORD, CROSS_POLLINATOR, GAUNTLETS,
 	CLEAVER, BOW, BASIC_GAUNTLETS, PICKAXE, SHOVEL, AXE }
 enum DebrisMode { LIGHT, COLLIDING, OFF }
+# These values select the authored families in mechanic_lab_neon_palette.gdshaderinc.
+enum NeonPalette { ELECTRIC, AMBER, CORAL, JADE, VIOLET }
+const MELEE_NEON_PALETTES := {
+	Weapon.SWORD: NeonPalette.AMBER,
+	Weapon.CURVED_GREATSWORD: NeonPalette.AMBER,
+	Weapon.CLEAVER: NeonPalette.AMBER,
+	Weapon.GAUNTLETS: NeonPalette.CORAL,
+	Weapon.BASIC_GAUNTLETS: NeonPalette.CORAL,
+	Weapon.PICKAXE: NeonPalette.JADE,
+	Weapon.SHOVEL: NeonPalette.JADE,
+	Weapon.AXE: NeonPalette.JADE,
+}
 const TOOL_TYPES := {
 	Weapon.CLEAVER: MeleeTools.Tool.CLEAVER,
 	Weapon.PICKAXE: MeleeTools.Tool.PICKAXE,
@@ -938,9 +950,13 @@ func _select_weapon(index: int) -> void:
 	var was_bow := previous == Weapon.BOW
 	_equipped_weapon = index as Weapon
 	var sword_equipped := index == Weapon.SWORD
+	var palette: int = MELEE_NEON_PALETTES.get(index, NeonPalette.ELECTRIC)
 	var ribbon_material := player.effects.ribbon.material_override as ShaderMaterial
 	if ribbon_material != null:
 		ribbon_material.set_shader_parameter(&"sword_ribbon_head", sword_equipped)
+		ribbon_material.set_shader_parameter(&"neon_palette", palette)
+	if _contact_sparks != null:
+		_contact_sparks.neon_palette = palette
 	var curved_equipped := index == Weapon.CURVED_GREATSWORD
 	var curved_air := curved_equipped and _curved_air_ready
 	var crossbow_equipped := index == Weapon.CROSS_POLLINATOR
@@ -3082,6 +3098,7 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 		return
 	material.set_shader_parameter(&"neon", _neon_combat_fx)
 	material.set_shader_parameter(&"tint", MovementDust.SURFACE_DUST[surface].lightened(0.36))
+	material.set_shader_parameter(&"neon_palette", MELEE_NEON_PALETTES.get(_equipped_weapon, NeonPalette.ELECTRIC))
 	var duration := GROUND_SLAM_DURATION * _tool_slam_duration_scale
 	var receiver_id := receiver.get_instance_id() if receiver != null else 0
 	if wait_for_display:
@@ -4077,7 +4094,8 @@ func _apply_impact_fx_settings() -> void:
 		_contact_sparks.set_budget_scale(spawn_scale)
 	for projectile: CrossPollinator in [_crossbow, _bow]:
 		if projectile != null:
-			projectile.set_neon_style(_neon_combat_fx)
+			var palette := NeonPalette.VIOLET if projectile == _bow else NeonPalette.ELECTRIC
+			projectile.set_neon_style(_neon_combat_fx, palette)
 			projectile.set_impact_spark_quality(opacity * 0.01, duration * 0.01, spawn_scale)
 	_apply_weapon_vfx_settings()
 

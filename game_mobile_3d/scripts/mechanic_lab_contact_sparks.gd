@@ -38,6 +38,7 @@ class Spark:
 	var length := 0.0
 	var width := 0.0
 	var burst_core := false
+	var neon_palette := 0
 
 var _streaks: MultiMesh
 var _particles: Array[Spark] = []
@@ -55,6 +56,7 @@ var _wall_box_count := 0
 var _wall_cylinder_mask := 0
 var duration_scale := 1.0
 var neon_combat := false
+var neon_palette := 0
 
 func setup(display_clock := Callable()) -> bool:
 	var source := EffectSource.load_image(SOURCE, SOURCE_SHA256, Vector2i(128, 128))
@@ -196,7 +198,7 @@ func queue_contact(point: Vector3, attack_direction: Vector3, distance: float, s
 		"sample_time": sample_time, "punch_axis": punch_axis, "near_feet": near_feet,
 		"splash": splash, "sweep_axis": sweep_axis,
 		"travel_damping": travel_damping, "splash_normal": splash_normal, "sparse_splash": sparse_splash,
-		"body_center": body_center, "body_capsule": body_capsule, "view_rank": view_rank})
+		"body_center": body_center, "body_capsule": body_capsule, "view_rank": view_rank, "palette": neon_palette})
 	if _pending.size() > _contact_budget:
 		_pending.pop_back()
 	set_process(true)
@@ -304,7 +306,7 @@ func _take_ranked_slot(splash: bool) -> int:
 
 func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3, near_feet: bool,
 		sweep_axis: Vector3, travel_damping: float, peak_opacity: float, splash_normal: Vector3,
-		sparse_splash: bool, body_center: Vector3, body_capsule: Vector2) -> void:
+		sparse_splash: bool, body_center: Vector3, body_capsule: Vector2, palette := 0) -> void:
 	var angle := _random.randf_range(0.0, TAU)
 	var bias := attack_direction.normalized() * 0.24 + sweep_axis * 0.82
 	var speed := Vector2(2.0, 4.4)
@@ -371,6 +373,7 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 		spark.length = spark_length
 		spark.width = spark_width
 		spark.burst_core = i == 0 and peak_opacity == 1.0
+		spark.neon_palette = palette
 
 func _process(delta: float) -> void:
 	# The elapsed frame only advances streaks that were already displayed.
@@ -389,7 +392,7 @@ func _process(delta: float) -> void:
 		var peak_opacity := SPLASH_PEAK_OPACITY if contact.splash else 1.0
 		_spawn_burst(contact.point, contact.direction, contact.punch_axis, contact.near_feet, contact.sweep_axis,
 			contact.travel_damping, peak_opacity, contact.splash_normal, contact.sparse_splash,
-			contact.body_center, contact.body_capsule)
+			contact.body_center, contact.body_capsule, contact.palette)
 		_pending.remove_at(pending_index)
 	var camera := get_viewport().get_camera_3d()
 	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
@@ -420,7 +423,9 @@ func _process(delta: float) -> void:
 		if _wall_box_count > 0 or neon_combat:
 			# A small offset retains precision in Compatibility multimeshes.
 			var offset := point - spark.contact_point
-			_streaks.set_instance_custom_data(count, Color(offset.x, offset.y, offset.z, float(core)))
+			# Carry the palette and center flag together without another per-instance channel.
+			var effect_code := spark.neon_palette * 2 + int(core)
+			_streaks.set_instance_custom_data(count, Color(offset.x, offset.y, offset.z, float(effect_code)))
 		var color := HOT.lerp(COOL, smoothstep(0.42 if spark.lingering_tail else 0.22, 1.0, progress))
 		color.a = spark.peak_opacity * (1.0 - smoothstep(0.54 if spark.lingering_tail else 0.18, 1.0, progress))
 		if core:

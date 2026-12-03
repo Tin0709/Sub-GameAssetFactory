@@ -59,7 +59,8 @@ func check_layers(lab, neon: bool) -> void:
 			check(weapon.impact_sparks.neon_combat == neon, "Projectile impacts follow the selected style")
 
 func check_palette_dispatch(lab) -> void:
-	await physics_frame
+	for tick in 12:
+		await physics_frame
 	var ribbon := lab.player.effects.ribbon.material_override as ShaderMaterial
 	lab._select_weapon(lab.Weapon.SWORD)
 	check(lab._equipped_weapon == lab.Weapon.SWORD, "Sword fixture equips")
@@ -79,6 +80,9 @@ func check_palette_dispatch(lab) -> void:
 	lab._show_tool_slam_ring(Vector3(0, 0, 2), "grass", lab.player.effects.clock)
 	check(lab._tool_slam_material.get_shader_parameter(&"neon_palette") == 3,
 		"The impact wave takes the current tool palette")
+	lab._select_weapon(lab.Weapon.CROSS_POLLINATOR)
+	lab._select_weapon(lab.Weapon.BOW)
+	check(lab._bow != null and lab._crossbow != null, "Both ranged fixtures load")
 	if lab._bow != null and lab._crossbow != null:
 		var bow_trail := lab._bow._trail_renderer.material_override as ShaderMaterial
 		var crossbow_trail := lab._crossbow._trail_renderer.material_override as ShaderMaterial

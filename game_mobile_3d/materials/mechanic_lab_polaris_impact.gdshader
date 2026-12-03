@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 
+#include "res://materials/mechanic_lab_neon_palette.gdshaderinc"
+
 #include "res://materials/mechanic_lab_box_occlusion.gdshaderinc"
 
 varying vec4 spark_color;
@@ -9,6 +11,7 @@ varying flat int cover_slot;
 varying vec3 spark_world;
 uniform float opacity_scale = 1.0;
 uniform bool neon = false;
+uniform int neon_palette = 0;
 // Up to one magazine, with two transforms (three rows each) per hit.
 uniform vec4 cover_emitters[25];
 uniform vec4 cover_axes[150];
@@ -46,7 +49,7 @@ void fragment() {
 		vec2 p = abs(UV * 2.0 - 1.0);
 		float taper = 1.0 - smoothstep(0.52, 1.0, p.y + p.x * 0.35);
 		float core = 1.0 - smoothstep(0.10, 0.69, p.x);
-		vec3 tint = mix(vec3(0.66, 0.28, 1.48), vec3(0.10, 1.03, 1.54), UV.y);
+		vec3 tint = lab_neon_hue(neon_palette, UV.y);
 		ALBEDO = mix(tint, vec3(2.1, 2.3, 2.68), core * taper);
 		ALPHA *= taper * (0.48 + 0.95 * core);
 	}
