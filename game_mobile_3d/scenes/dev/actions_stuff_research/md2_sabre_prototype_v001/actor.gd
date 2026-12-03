@@ -137,6 +137,7 @@ var _move_requested:=false
 var _run_requested:=false
 var _last_run_gait:=false
 var _grounded:=false
+var smooth_step_active:=false
 var _floor_initialized:=false
 var _previous_combat:=false
 var _playback_speed:=1.
@@ -467,6 +468,10 @@ func _retarget_private_clip(path: String, duration: float) -> Animation:
 func _live_movement_input_enabled() -> bool:
 	return true
 
+func _move_actor(_delta: float, _intent: Vector2, _allow_step: bool) -> bool:
+	move_and_slide()
+	return false
+
 func _physics_process(delta:float)->void:
 	_apply_jump_settings()
 	if foot_placement!=null:foot_placement.restore()
@@ -484,6 +489,7 @@ func _physics_process(delta:float)->void:
 	if _move_requested:_last_run_gait=_run_requested
 	if _move_requested or jump_pressed:resume_gameplay()
 	var was_grounded:=is_on_floor() and velocity.y<=0.
+	var was_stepping := smooth_step_active
 	# A jump accepted on the first post-reset tick has real prior support too.
 	_floor_initialized=_floor_initialized or was_grounded
 	combo.movement_requested=using_original_source and was_grounded and _move_requested
@@ -499,7 +505,7 @@ func _physics_process(delta:float)->void:
 	if using_original_source and not combo.native_enabled and was_grounded and _move_requested and combo.phase==&"recovery" and not combo.held and combo.buffer_until<combo.clock-.0000001:combo.cancel()
 	if using_original_source and not was_grounded and combo.phase==&"air_attack":_heavy_slam_active=true
 	_time_since_grounded=0. if was_grounded else _time_since_grounded+delta
-	var accepted_jump:bool=jump_pressed and (was_grounded or (using_original_source and _time_since_grounded<=coyote_time))
+	var accepted_jump:bool=jump_pressed and (was_grounded or (using_original_source and not was_stepping and _time_since_grounded<=coyote_time))
 	if accepted_jump:_heavy_slam_active=false
 	if was_grounded or accepted_jump:
 		_airborne_peak_height = global_position.y
@@ -543,9 +549,9 @@ func _physics_process(delta:float)->void:
 	if measured_air_step:velocity.y=measured_end_velocity+gravity*gravity_factor*delta*.5
 	var taking_step:bool=combo.phase==&"step"
 	var before_move:=global_position
-	move_and_slide()
-	if measured_air_step and not is_on_floor() and not is_on_ceiling():velocity.y=measured_end_velocity
-	_grounded=is_on_floor() and velocity.y<=0.
+	smooth_step_active = _move_actor(delta, stick, not jump_pressed and not combo.active() and review_clip.is_empty())
+	if measured_air_step and not smooth_step_active and not is_on_floor() and not is_on_ceiling():velocity.y=measured_end_velocity
+	_grounded=smooth_step_active or (is_on_floor() and velocity.y<=0.)
 	# Spawn/reset may begin a few millimetres above support. Its first contact
 	# intentionally skips Landing, but must also retire that initial air state.
 	if _grounded and not _floor_initialized and _jump_stage=="JumpAirborne":
@@ -566,7 +572,7 @@ func _physics_process(delta:float)->void:
 	# an interrupted ascent at a ceiling) owns the transition into the air loop.
 	if using_original_source and not _grounded and _jump_stage=="JumpTakeoff" and velocity.y<=0.:
 		_jump_stage="JumpAirborne";_jump_time=0.
-	var landed := _grounded and not was_grounded and _floor_initialized
+	var landed := _grounded and not was_grounded and not was_stepping and _floor_initialized
 	if landed:
 		if novelty_jump!=null and not weapon_source_locomotion:novelty_jump.contact(simulation_clock+delta)
 		if _jump_stage!="JumpLanding":_jump_stage="JumpLanding";_jump_time=0.
@@ -958,6 +964,7 @@ func release_inputs()->void:
 	combo.release_inputs();combat_requested=false;has_aim_point=false;turn_axis=0.;requested_direction=Vector2.ZERO;requested_run=false;requested_jump=false;_jump_held=false
 	_record_order(&"release_commands")
 func reset_actor()->void:
+	smooth_step_active=false
 	if novelty_jump!=null:novelty_jump.reset()
 	if hybrid_motion!=null:hybrid_motion.reset()
 	if foot_placement!=null:foot_placement.clear()

@@ -11,7 +11,6 @@ var is_dead:=false
 var aerial_melee_enabled := true
 var _default_weapon_clips: Dictionary
 var _default_weapon_gait: RefCounted
-var smooth_step_active:=false
 var jump_active:bool:
 	get:return _jump_stage in ["JumpTakeoff","JumpAirborne"]
 var _landed:bool:

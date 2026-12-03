@@ -6,6 +6,7 @@ const Gauntlets := preload("res://scripts/mechanic_lab_gauntlets.gd")
 const LabLocomotion := preload("res://scripts/mechanic_lab_locomotion.gd")
 const Bow := preload("res://scripts/mechanic_lab_bow.gd")
 const LabCombo := preload("res://scripts/mechanic_lab_combo.gd")
+const SmoothStepUp := preload("res://scripts/smooth_step_up.gd")
 
 signal bow_drawn
 signal bow_released(serial: int, charged: bool, target: Variant)
@@ -26,7 +27,12 @@ const BRAKE_SUPPORT_WINDOW := 0.12
 const BRAKE_TURN_DOT := 0.17
 const POST_LANDING_STEP_INTERVAL := 0.10
 const BLADE_TRAIL_WALL_GAP := 0.012
+const STEP_MIN_HEIGHT := 0.12
+const STEP_MAX_HEIGHT := 1.01
+const STEP_DURATION := 0.24
 
+var auto_step_enabled := false
+var _auto_step := SmoothStepUp.new(^"BodyCollision")
 var crossbow_equipped := false
 var crossbow_can_fire: Callable
 var crossbow_release_pose_time := 0.0
@@ -341,6 +347,20 @@ func _bow_locks_ground_movement() -> bool:
 
 func _live_movement_input_enabled() -> bool:
 	return not _bow_locks_ground_movement() and super._live_movement_input_enabled()
+
+func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
+	if not auto_step_enabled and not _auto_step.active:
+		return super._move_actor(delta, intent, allow_step)
+	var direction := Vector3(intent.x, 0.0, intent.y)
+	var stepping := _auto_step.before_move(self, direction, delta,
+		auto_step_enabled and allow_step, STEP_MIN_HEIGHT, STEP_MAX_HEIGHT, STEP_DURATION)
+	move_and_slide()
+	_auto_step.after_move(self)
+	return stepping and _auto_step.active
+
+func reset_actor() -> void:
+	_auto_step.reset()
+	super.reset_actor()
 
 func clear_braking_contact() -> void:
 	_brake_run_motion = Vector2.ZERO

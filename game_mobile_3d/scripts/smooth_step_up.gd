@@ -13,6 +13,10 @@ var _capsule_radius := 0.3
 var _grounded_frames := 0
 var _has_last_position := false
 var _last_position := Vector3.ZERO
+var _shape_path: NodePath
+
+func _init(shape_path := ^"CollisionShape3D") -> void:
+	_shape_path = shape_path
 
 func reset() -> void:
 	active = false
@@ -109,7 +113,7 @@ func _still_supported(body: CharacterBody3D) -> bool:
 	return _supported(body.get_world_3d().direct_space_state, candidate, _entry_direction, _capsule_radius, cos(body.floor_max_angle), body.collision_mask & 1, exclude)
 
 func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: float, maximum: float) -> float:
-	var collision := body.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	var collision := body.get_node_or_null(_shape_path) as CollisionShape3D
 	if collision == null or collision.disabled or maximum < minimum: return 0.0
 	var capsule := collision.shape as CapsuleShape3D
 	if capsule == null: return 0.0
