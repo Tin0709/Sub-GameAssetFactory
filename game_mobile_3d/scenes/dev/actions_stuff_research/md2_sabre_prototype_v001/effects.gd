@@ -496,10 +496,11 @@ func _add_thrust_glint(point: Dictionary, opacity: float) -> void:
 		# Negative V lets the glint share this mesh's one slash material.
 		_mesh.surface_set_uv(Vector2(along, across - 1.5))
 		_mesh.surface_set_color(Color(1.0, 1.0, 1.0, opacity))
-		var height := (across * 2.0 - 1.0) * thrust_glint_half_height
-		if neon_combat:
-			height *= 2.35
+		var height := (across * 2.0 - 1.0) * displayed_thrust_half_height()
 		_mesh.surface_add_vertex(start.lerp(end, along) + Vector3.UP * height)
+
+func displayed_thrust_half_height() -> float:
+	return thrust_glint_half_height * (2.35 if neon_combat else 1.0)
 
 func _set_ribbon_style(style: Dictionary) -> void:
 	var material := ribbon.material_override as ShaderMaterial if ribbon != null else null

@@ -2092,6 +2092,7 @@ func check_arrow_ribbon_sections(projectile: Node3D, spans: int, fixture: String
 	var section_counts := PackedInt32Array()
 	section_counts.resize(ages.size())
 	var geometry_matches := vertices.size() == spans * 6 and vertices.size() == colors.size()
+	var width_scale := 2.6 if projectile.neon_combat else 1.0
 	for i in mini(vertices.size(), colors.size()):
 		var offset := ribbon.to_global(vertices[i]) - head
 		var sample_age := age - offset.dot(direction) / speed
@@ -2102,14 +2103,14 @@ func check_arrow_ribbon_sections(projectile: Node3D, spans: int, fixture: String
 			section_counts[section] += 1
 			var t := expected_age / 0.3
 			var expected_alpha := maxf(0.0, 1.0 - 4.0 * t if t <= 0.2 else 0.3 - 0.5 * t)
-			var half_width := (0.08 if charged else 0.04) * (1.0 - 0.5 * t)
+			var half_width := (0.08 if charged else 0.04) * (1.0 - 0.5 * t) * width_scale
 			geometry_matches = geometry_matches and colors[i].g == (0.0 if charged else 1.0)
 			geometry_matches = geometry_matches and absf(colors[i].a - expected_alpha) < 0.004
 			geometry_matches = geometry_matches and absf(offset.slide(direction).length() - half_width) < 0.00005
 			break
 	var expected_counts := PackedInt32Array([3, 6, 6, 3]) if spans == 3 else PackedInt32Array([3, 3])
 	check(geometry_matches and section_counts == expected_counts,
-		"%s uses exactly the source opacity spans and taper" % fixture)
+		"%s keeps the source fade and taper at the selected combat style's width" % fixture)
 
 func check_crossbow_collision_radius(lab: Node3D) -> void:
 	var crossbow = lab._crossbow
