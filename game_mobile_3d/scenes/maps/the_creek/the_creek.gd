@@ -51,7 +51,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	var started := Time.get_ticks_msec()
-	DisplayServer.window_set_title("The Creek | GameAssetFactory")
+	_set_review_title.call_deferred()
 	get_viewport().msaa_3d = Viewport.MSAA_2X
 	for district: String in Layout.DISTRICTS:
 		var node := Node3D.new()
@@ -73,6 +73,8 @@ func _ready() -> void:
 	graphics.name = "MapGraphics"
 	add_child(graphics)
 	graphics.setup($Sun, $WorldEnvironment, gameplay_camera)
+	get_viewport().size_changed.connect(_fit_overview)
+	_fit_overview()
 	if is_instance_valid(player.get("visual")):
 		presentation.setup()
 	set_overview(false)
@@ -238,6 +240,8 @@ func set_hour(next: float) -> void:
 	hour = fposmod(next,24.)
 	if is_instance_valid(graphics):
 		graphics.apply_hour(hour)
+		if _overview:
+			_overview_environment()
 	if is_instance_valid(dressing):
 		dressing.set_hour(hour)
 
@@ -250,6 +254,24 @@ func set_overview(active: bool) -> void:
 		gameplay_camera.make_current()
 	if is_instance_valid(graphics):
 		graphics.apply_hour(hour)
+		if active:
+			_overview_environment()
+
+
+func _overview_environment() -> void:
+	# The overhead survey is outside the distance used for the gameplay fog.
+	var clear := ($WorldEnvironment.environment as Environment).duplicate() as Environment
+	clear.fog_enabled = false
+	overview_camera.environment = clear
+
+
+func _fit_overview() -> void:
+	var dimensions := get_viewport().get_visible_rect().size
+	overview_camera.size = maxf(110., 189. / maxf(1.,dimensions.x / maxf(1.,dimensions.y)))
+
+
+func _set_review_title() -> void:
+	DisplayServer.window_set_title("The Creek | GameAssetFactory")
 
 
 func _follow_camera(delta: float) -> void:
