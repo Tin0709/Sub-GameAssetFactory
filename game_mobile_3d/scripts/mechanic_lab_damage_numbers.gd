@@ -42,7 +42,7 @@ const DIRECT_POP_MIN_LABELS := 8
 const DIRECT_POP_MAX_LABELS := 2
 const POP_LAYOUT_TIMES := [0.0, 1.0 / 30.0, 2.0 / 30.0, 0.1]
 const EXTRA_DIRECT_LANES := [Vector2(-0.55, 1.65), Vector2(0.55, 1.65), Vector2(0.0, 1.65)]
-const OVERFLOW_DIRECT_LANES := [Vector2(-1.70, 0.75), Vector2(1.70, 0.75)]
+const OUTER_LAYOUT_LANES := [Vector2(-1.70, 0.75), Vector2(1.70, 0.75)]
 const LAYOUT_STEPS := [
 	Vector2.ZERO, Vector2(0, 1.15), Vector2(-1.15, 0), Vector2(1.15, 0),
 	Vector2(-0.85, 1.15), Vector2(0.85, 1.15), Vector2(0, 2.05),
@@ -336,7 +336,8 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
 		var best_blocked := true
 		var best := 0x7fffffff
 		var visited := PackedVector2Array()
-		for step: Vector2 in steps:
+		var lanes := steps + OUTER_LAYOUT_LANES if number.splash and fits_view and not bar_cells.is_empty() else steps
+		for step: Vector2 in lanes:
 			var offset := step * reach
 			if fits_view:
 				offset = offset.clamp(view_range.position, view_range.end)
@@ -395,7 +396,8 @@ static func _splash_pop_view_range(number: DamageNumber, camera: Camera3D, side:
 	var anchor := Vector2(number.splash_anchor.dot(side), number.splash_anchor.dot(up))
 	if not viewport.has_point(anchor) or camera.is_position_behind(number.splash_anchor):
 		return Rect2()
-	var limit := extent * 2.0
+	# Allow a wider move to either side of a bar, while limiting vertical correction.
+	var limit := Vector2(extent.x * 3.4, extent.y * 2.0)
 	var allowed := Rect2(viewport.position - sweep.position, viewport.size - sweep.size)
 	if not allowed.has_area():
 		return Rect2()
@@ -523,7 +525,7 @@ func _append_visible_outer_lanes(lanes: Array, number: DamageNumber, side: Vecto
 	var finish := _number_position(number, number.age + POP_LAYOUT_TIMES.back())
 	# Use the maximum pop extent along the sweep to keep wider lanes on screen.
 	var corner := side * extent.x - up * extent.y
-	for lane: Vector2 in OVERFLOW_DIRECT_LANES:
+	for lane: Vector2 in OUTER_LAYOUT_LANES:
 		var shift := side * lane.x * reach.x + up * lane.y * reach.y
 		var first := Rect2(camera.unproject_position(number.centre + shift - corner), Vector2.ZERO)
 		first = first.expand(camera.unproject_position(number.centre + shift + corner))
@@ -637,6 +639,10 @@ func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array, indices: Pac
 		var number := _numbers[index]
 		var point := Vector2(number.centre.dot(side), number.centre.dot(up))
 		var half_size := number.layout_extent
+		if number.splash:
+			first_corner = first_corner.min(point + view_range.position - half_size)
+			last_corner = last_corner.max(point + view_range.end + half_size)
+			continue
 		var lane_scale := Vector2(minf(half_size.x * 2.0, 1.0), half_size.y * 2.0)
 		var first_lane := (min_step * lane_scale).clamp(view_range.position, view_range.end)
 		var last_lane := (max_step * lane_scale).clamp(view_range.position, view_range.end)
