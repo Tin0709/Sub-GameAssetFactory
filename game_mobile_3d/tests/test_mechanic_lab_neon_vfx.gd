@@ -39,6 +39,11 @@ func check_layers(lab, neon: bool) -> void:
 	var ribbon := lab.player.effects.ribbon.material_override as ShaderMaterial
 	check(lab.player.effects.neon_combat == neon and ribbon.get_shader_parameter("neon") == neon,
 		"The blade glow and thrust follow the selected style")
+	var sample := {"base": Vector3.ZERO, "tip": Vector3.FORWARD, "tip_u": 1.0}
+	var wide_tip: Vector3 = lab.player.effects.displayed_ribbon_tip(sample)
+	check(is_equal_approx(wide_tip.length(), 1.75 if neon else 1.0), "The Neon glow widens the rendered slash")
+	sample.tip_u = 0.5
+	check(lab.player.effects.displayed_ribbon_tip(sample) == sample.tip, "A clipped blade sample retains its covered edge")
 	check(lab._ground_spark_material.get_shader_parameter("neon") == neon,
 		"Air and blade spark billboards follow the selected style")
 	check(lab._tool_slam_material.get_shader_parameter("neon") == neon, "The shockwave uses the selected style")
