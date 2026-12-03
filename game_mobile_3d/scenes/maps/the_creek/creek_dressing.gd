@@ -18,6 +18,7 @@ func build(world: Node3D) -> void:
 	_water()
 	_road_paint()
 	_places()
+	_access_ramps()
 	_plant_oaks()
 
 
@@ -59,6 +60,36 @@ func _places() -> void:
 		Vector2(72,13),Vector2(71,18),Vector2(66,20),Vector2(52,18)])
 	_fence("Farms", [Vector2(11,34), Vector2(6,39), Vector2(7,51), Vector2(57,51),
 		Vector2(62,34), Vector2(45,34)])
+
+
+func _access_ramps() -> void:
+	# Low sloped collision follows the visible thresholds and treads. This keeps
+	# the existing character controller and the approved stepped silhouettes.
+	_ramp("Town", -69.445, 1.07, -12.62, -.01, -13.06, .052)
+	_ramp("Town", -17.84, 2.15, -10.05, -.01, -10.74, .488)
+	_ramp("ChurchHill", -69.52, 2.83, -23.85, -.01, -33.0, 4.515)
+	_ramp("ChurchHill", -68.58, 1.84, -35.33, 4.49, -36.33, 4.895)
+	_ramp("Farms", 10.887, 1.05, 25.98, -.01, 25.23, .216)
+	_ramp("Farms", 30.955, 2.54, 24.04, -.01, 23.34, .113)
+	_ramp("Farms", 55.965, 1.78, 28.22, -.01, 27.58, .146)
+	_ramp("Farms", -24.995, .88, 25.3, -.01, 24.37, .176)
+
+
+func _ramp(district: String, x: float, width: float, low_z: float, low: float, high_z: float, high: float) -> void:
+	var a := Vector3(x-width*.5,low,low_z)
+	var b := Vector3(x+width*.5,low,low_z)
+	var c := Vector3(x+width*.5,high,high_z)
+	var d := Vector3(x-width*.5,high,high_z)
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(PackedVector3Array([a,c,b,a,d,c]))
+	shape.backface_collision = true
+	var hitbox := CollisionShape3D.new()
+	hitbox.shape = shape
+	var body := StaticBody3D.new()
+	body.name = "WalkableThreshold"
+	body.collision_mask = 0
+	body.add_child(hitbox)
+	_world.district(district).add_child(body)
 
 
 func place(folder: String, id: String, district: String, p: Vector2, yaw: float) -> Node3D:
