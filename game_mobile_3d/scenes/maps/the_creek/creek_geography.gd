@@ -257,7 +257,7 @@ static func sample(world: Vector2) -> Vector4:
 	var point := world_to_site(world)
 	var x := point.x
 	var z := point.y
-	var height := _natural_height(point)
+	var height := _natural_height(point,world)
 	var surface := Surface.GRASS
 
 	if _inside(point, Rect2(-86, -24, 172, 25.5)):
@@ -472,7 +472,7 @@ static func street_surface(z: float) -> int:
 	return -1
 
 
-static func _natural_height(point: Vector2) -> float:
+static func _natural_height(point: Vector2,world: Vector2) -> float:
 	var x := point.x
 	var z := point.y
 	var shape := maxf(
@@ -500,7 +500,9 @@ static func _natural_height(point: Vector2) -> float:
 
 	var undulation := sin(x * 0.174 + z * 0.114) * cos(z * 0.227 - x * 0.048) * 0.25
 	var seams := sin(x * 0.305 - z * 0.207) * sin(z * 0.21 + x * 0.05) * 0.16
-	return maxf(0.0, snappedf(shape + undulation + seams + 0.16, 0.25))
+	var distance := (world.abs() - TOWN_CORE.size*.5).max(Vector2.ZERO).length()
+	var detail := lerpf(1.0,0.19,smoothstep(0.0,12.0,distance))
+	return maxf(0.0, snappedf(shape + (undulation + seams)*detail + 0.16, 0.25))
 
 
 static func _mound(point: Vector2, center: Vector2, radius: Vector2, peak: float) -> float:

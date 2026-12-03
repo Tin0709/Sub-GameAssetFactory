@@ -14,6 +14,12 @@ const OAK_ORIENTATIONS: Array[Basis] = [
 	Basis(Vector3.BACK,Vector3.UP,Vector3.LEFT),
 ]
 const OAK_BLOCK_OFFSETS: Array[Vector2] = [Vector2.ZERO,Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]
+const OUTLYING_WOODLANDS := [
+	[Vector2(-130,-48),Vector2(28,34)], [Vector2(-139,30),Vector2(24,34)],
+	[Vector2(-90,77),Vector2(33,22)], [Vector2(-29,-84),Vector2(53,16)],
+	[Vector2(66,-83),Vector2(41,20)], [Vector2(135,-51),Vector2(24,37)],
+	[Vector2(137,44),Vector2(24,32)], [Vector2(63,81),Vector2(46,20)],
+]
 
 var tree_count := 0
 var scenic_tree_count := 0
@@ -504,8 +510,9 @@ func _plant_oaks(perimeter: Node3D) -> void:
 		if _plantable(p):
 			anchors.append(p)
 	var authored_count := anchors.size()
-	for z in range(Terrain.Z_MIN+2,Terrain.Z_MAX-1,5):
-		for x in range(Terrain.X_MIN+2,Terrain.X_MAX-1,5):
+	var core := Geography.TOWN_CORE
+	for z in range(int(core.position.y)+2,int(core.end.y)-1,5):
+		for x in range(int(core.position.x)+2,int(core.end.x)-1,5):
 			var p := Vector2(x+rng.randf_range(-1.72,1.72),z+rng.randf_range(-1.72,1.72))
 			if not Layout.planting_allowed(p) or not _plantable(p) or rng.randf() > .63:
 				continue
@@ -516,6 +523,7 @@ func _plant_oaks(perimeter: Node3D) -> void:
 					break
 			if not crowded:
 				anchors.append(p)
+	_append_outlying_oaks(anchors)
 	var batches := {}
 	var bodies := {}
 	var occupied := {}
@@ -559,16 +567,34 @@ func _plant_oaks(perimeter: Node3D) -> void:
 	_plant_scenic_oaks(perimeter,variants)
 
 
+func _append_outlying_oaks(anchors: Array[Vector2]) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 784013
+	for z in range(Terrain.Z_MIN+5,Terrain.Z_MAX-4,7):
+		for x in range(Terrain.X_MIN+5,Terrain.X_MAX-4,7):
+			var p := Vector2(x+rng.randf_range(-1.0,1.0),z+rng.randf_range(-1.0,1.0))
+			if Geography.TOWN_CORE.grow(5.0).has_point(p) or absf(p.y-Terrain.ROAD_Z) < 10.0:
+				continue
+			var density := .045
+			for woodland: Array in OUTLYING_WOODLANDS:
+				var relative: Vector2 = (p-woodland[0])/woodland[1]
+				density = maxf(density,.54*(1.0-smoothstep(.50,1.12,relative.length())))
+			if rng.randf() < density and Layout.planting_allowed(p) and _plantable(p):
+				anchors.append(p)
+
+
 func _plant_scenic_oaks(perimeter: Node3D, variants: Array[Array]) -> void:
 	# Sparse groups carry the existing hills and stream banks past the edge.
 	# These clusters share the same source oak meshes without trunk colliders.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 17819
+	var width := Terrain.X_MAX-Terrain.X_MIN
+	var depth := Terrain.Z_MAX-Terrain.Z_MIN
 	var districts := [
-		Rect2(Terrain.X_MIN-21,Terrain.Z_MIN-18,18,130),
-		Rect2(Terrain.X_MAX+3,Terrain.Z_MIN-18,18,131),
-		Rect2(Terrain.X_MIN+9,Terrain.Z_MIN-19,196,15),
-		Rect2(Terrain.X_MIN+9,Terrain.Z_MAX+3,196,17),
+		Rect2(Terrain.X_MIN-21,Terrain.Z_MIN-18,18,depth-2),
+		Rect2(Terrain.X_MAX+3,Terrain.Z_MIN-18,18,depth-1),
+		Rect2(Terrain.X_MIN+9,Terrain.Z_MIN-19,width-20,15),
+		Rect2(Terrain.X_MIN+9,Terrain.Z_MAX+3,width-20,17),
 	]
 	var groups := {}
 	var group_size := 30.0
