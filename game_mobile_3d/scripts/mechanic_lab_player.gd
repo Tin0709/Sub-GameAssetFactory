@@ -30,9 +30,10 @@ const BLADE_TRAIL_WALL_GAP := 0.012
 const STEP_MIN_HEIGHT := 0.12
 const STEP_MAX_HEIGHT := 1.002
 const STEP_DURATION := 0.24
+const STEP_APPROACH_REACH := 0.075
 
 var auto_step_enabled := false
-var _auto_step := SmoothStepUp.new(^"BodyCollision", 0.5)
+var _auto_step := SmoothStepUp.new(^"BodyCollision", 0.5, STEP_APPROACH_REACH)
 var crossbow_equipped := false
 var crossbow_can_fire: Callable
 var crossbow_release_pose_time := 0.0

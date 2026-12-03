@@ -1,5 +1,9 @@
 extends RefCounted
 ## Collision-probed, controlled ascent. Never writes the root transform or a pose.
+const APPROACH_RELEASE_PROGRESS := 0.66
+const MAX_STEP_TRANSFER_SECONDS := 1.25
+const MIN_STEP_TRANSFER_SPEED := 0.08
+
 var active := false
 var _elapsed := 0.0
 var _duration := 0.32
@@ -15,10 +19,13 @@ var _has_last_position := false
 var _last_position := Vector3.ZERO
 var _shape_path: NodePath
 var _continuation_radius_scale: float
+var _approach_reach: float
+var _entry_clearance := 0.0
 
-func _init(shape_path := ^"CollisionShape3D", continuation_radius_scale := 1.0) -> void:
+func _init(shape_path := ^"CollisionShape3D", continuation_radius_scale := 1.0, approach_reach := 0.0) -> void:
 	_shape_path = shape_path
 	_continuation_radius_scale = continuation_radius_scale
+	_approach_reach = approach_reach
 
 func reset() -> void:
 	active = false
@@ -42,8 +49,14 @@ func before_move(body: CharacterBody3D, intent: Vector3, delta: float, enabled: 
 		_cancel(body)
 		return false
 	if active and _elapsed > _duration + 0.5:
-		_cancel(body)
-		return false
+		# A slow analog approach can take longer to put the capsule centre
+		# over the lip. Extend only while the centre is still moving in.
+		var transferring := _approach_reach > 0.0 and _elapsed < MAX_STEP_TRANSFER_SECONDS \
+			and body.global_position.y >= _target_y - 0.02 \
+			and body.get_real_velocity().dot(_front_normal) < -MIN_STEP_TRANSFER_SPEED
+		if not transferring:
+			_cancel(body)
+			return false
 	if body.is_on_floor(): _grounded_frames += 1
 	else: _grounded_frames = 0
 	if not active:
@@ -58,6 +71,8 @@ func before_move(body: CharacterBody3D, intent: Vector3, delta: float, enabled: 
 		_target_y = _start_y + rise
 		_entry_direction = movement.normalized()
 		_duration = clampf(duration, 0.16, 0.6)
+		var entry_distance := (body.global_position - _front_point).dot(_front_normal)
+		_entry_clearance = maxf(0.0, entry_distance - _capsule_radius - body.safe_margin * 2.0)
 	if not _still_supported(body):
 		_cancel(body)
 		return false
@@ -66,7 +81,24 @@ func before_move(body: CharacterBody3D, intent: Vector3, delta: float, enabled: 
 	var desired_y := lerpf(_start_y, _target_y, smoothstep(0.0, 1.0, progress))
 	var maximum_speed := (_target_y - _start_y) * 1.5 / _duration
 	body.velocity.y = clampf((desired_y - body.global_position.y) / maxf(delta, 0.001), 0.0, maximum_speed)
+	if _approach_reach > 0.0 and _entry_clearance > 0.001:
+		_limit_approach(body, progress, delta)
 	return true
+
+func _limit_approach(body: CharacterBody3D, progress: float, delta: float) -> void:
+	var remaining_height := _target_y - (body.global_position.y + body.velocity.y * delta)
+	if remaining_height <= 0.002:
+		return
+	# Hold some room for forward travel while lifting. Once the rounded
+	# base reaches the lip, its shrinking cross section frees that room.
+	var rounded_height := clampf(_capsule_radius - remaining_height, 0.0, _capsule_radius)
+	var rim := sqrt(maxf(0.0, _capsule_radius * _capsule_radius - rounded_height * rounded_height))
+	var remaining := 1.0 - minf(1.0, progress / APPROACH_RELEASE_PROGRESS)
+	var reserve := _entry_clearance * remaining * (0.5 + remaining * 0.5)
+	var distance := (body.global_position - _front_point).dot(_front_normal)
+	var max_inward_speed := maxf(0.0, distance - rim - reserve - body.safe_margin * 2.0) / delta
+	var inward_speed := -body.velocity.dot(_front_normal)
+	body.velocity += maxf(0.0, inward_speed - max_inward_speed) * _front_normal
 
 func after_move(body: CharacterBody3D, snap_to_top := false) -> void:
 	if active and body.global_position.y >= _target_y - 0.02:
@@ -136,13 +168,13 @@ func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: fl
 	var speed := Vector2(body.velocity.x, body.velocity.z).length()
 	# A center ray needs a longer reach on diagonal/glancing approaches. Gate the
 	# result by distance to its plane so this never starts a climb at a distance.
-	var reach := capsule.radius / 0.25 + speed * delta + 0.08
+	var reach := (capsule.radius + _approach_reach) / 0.25 + speed * delta + 0.08
 	var low := feet + Vector3.UP * maxf(0.04, minimum * 0.5)
 	var front := _ray(space, low, low + direction * reach, mask, exclude)
 	if front.is_empty() or absf(front.normal.y) > 0.2 or front.normal.dot(direction) > -0.25: return 0.0
 	var approach: float = -front.normal.dot(direction)
 	var distance_to_plane: float = absf((front.position - low).dot(front.normal))
-	if distance_to_plane > capsule.radius + speed * delta * approach + 0.08: return 0.0
+	if distance_to_plane > capsule.radius + speed * delta * approach + 0.08 + _approach_reach: return 0.0
 	var landing: Vector3 = front.position - front.normal * (capsule.radius + 0.06)
 	var top := _ray(space, Vector3(landing.x, feet.y + maximum + 0.04, landing.z), Vector3(landing.x, feet.y + minimum - 0.01, landing.z), mask, exclude)
 	if top.is_empty() or top.normal.y < cos(body.floor_max_angle): return 0.0
