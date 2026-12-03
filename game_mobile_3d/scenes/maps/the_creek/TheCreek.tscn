@@ -46,5 +46,5 @@ offset_bottom = 80.0
 theme_override_colors/font_shadow_color = Color(0.045, 0.038, 0.03, 0.92)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
-text = "The Creek   ·   WASD / Shift   ·   V Tổng thể   ·   Y Giờ trong ngày   ·   U Chạy thời gian   ·   T Mái   ·   R Về phố"
+text = "The Creek   ·   WASD / Shift   ·   V Tổng thể   ·   M Đổi khu   ·   Y Giờ trong ngày   ·   U Chạy thời gian   ·   T Mái   ·   R Về phố"
 mouse_filter = 2

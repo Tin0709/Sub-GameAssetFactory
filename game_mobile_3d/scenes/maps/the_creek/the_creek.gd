@@ -31,6 +31,7 @@ var _districts: Dictionary[String, Node3D] = {}
 var _overview := false
 var _raised_focus := 0.
 var _roof_cutaway := false
+var _review_index := 0
 var _roofs: Array[Dictionary] = []
 var _doors: Array[Dictionary] = []
 
@@ -340,6 +341,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_T: _roof_cutaway = not _roof_cutaway
 		KEY_Y: set_hour(DayNight.next_hour(hour, REVIEW_HOURS))
 		KEY_U: cycle_enabled = not cycle_enabled
+		KEY_M:
+			_review_index = (_review_index + 1) % Layout.REVIEW_POINTS.size()
+			var site: Vector2 = Layout.REVIEW_POINTS.values()[_review_index]
+			set_overview(false)
+			move_player(Layout.from_reference(site))
 		KEY_R: move_player(Layout.from_reference(Layout.SPAWN))
 		_: return
 	get_viewport().set_input_as_handled()
