@@ -851,7 +851,7 @@ func _queue_zombie_cue(group: StringName, point: Vector3, pending: ZombieCueBatc
 	pending.groups.append(group)
 
 func queue_corpse_impact(point: Vector3, surface: String, impulse: float) -> void:
-	if not enabled or _corpse_impact_voices.is_empty():
+	if not enabled or _corpse_impact_voices.is_empty() or not is_instance_valid(zombie_listener):
 		return
 	var group := StringName("body_fall_" + surface)
 	if not _groups.has(group):
@@ -1141,7 +1141,7 @@ static func _make_corpse_impact(surface_index: int, variant: int) -> AudioStream
 		var time := float(i) / CORPSE_IMPACT_RATE
 		grain = lerpf(grain, noise.randf_range(-1.0, 1.0), filter_response[surface_index])
 		var thump := 0.52 * sin(TAU * frequency * (time - 1.3 * time * time)) * exp(-time * 34.0)
-		var texture := grain * grain_mix[surface_index] * exp(-time * 46.0)
+		var texture: float = grain * grain_mix[surface_index] * exp(-time * 46.0)
 		var fade := minf(1.0, time * 850.0) * minf(1.0, (CORPSE_IMPACT_DURATION - time) * 90.0)
 		pcm.encode_s16(i * 2, roundi((thump + texture) * fade * 32767.0))
 	var stream := AudioStreamWAV.new()

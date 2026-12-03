@@ -2013,7 +2013,7 @@ func _update_death(delta: float) -> void:
 				ragdoll.start_skin_interpolation()
 		return
 	var lab_floor := is_instance_valid(_corpse_floor)
-	var measure_impact := lab_floor and _corpse_impact_count < 2 and _corpse_age >= _next_corpse_impact_age \
+	var measure_impact: bool = lab_floor and _corpse_impact_count < 2 and _corpse_age >= _next_corpse_impact_age \
 		and get_parent().corpse_impact_audio_enabled
 	var minimum_impact := (4.0 if is_baby else 12.0) if measure_impact else INF
 	var contact := ragdoll.contact_motion(not _corpse_landed and lab_floor, minimum_impact, _last_corpse_impact)
