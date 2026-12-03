@@ -88,6 +88,7 @@ func run() -> void:
 	lab._process(0.12)
 	check(body.material_overlay == original_overlay, "A later render hitch expires the player flash")
 	lab.free()
+	await check_player_damage_small_view()
 	print("MECHANIC_LAB_PLAYER_HIT failures=", failures)
 	quit(0 if failures.is_empty() else 1)
 
@@ -592,6 +593,34 @@ func check_simultaneous_damage(lab, numbers: Node) -> void:
 	lab.set_process(true)
 	await wait_for_damage_display()
 	check(lab.player_health == 100 and numbers.get_child_count() == 0, "Reset discards totals queued across physics ticks")
+
+func check_player_damage_small_view() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(640, 360)
+	root.add_child(viewport)
+	var lab := preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	viewport.add_child(lab)
+	lab.camera.size = 30.0
+	lab.set_process(false)
+	await ticks(2)
+	lab._on_player_hit(12)
+	lab._present_player_damage()
+	var numbers := lab.get_node("CombatEffects/PlayerDamageNumbers")
+	var first := numbers.get_child(0) as Node3D
+	var first_glyph := first.get_child(0) as Sprite3D
+	var pixel_size: float = lab.DamageNumbers.NUMBER_PIXEL_SIZE
+	check(first_glyph.pixel_size > pixel_size * 1.8, "Player damage stays readable in a small zoomed-out viewport")
+	lab.camera.size = 4.5
+	lab._on_player_hit(6)
+	lab._present_player_damage()
+	var second := numbers.get_child(1) as Node3D
+	var second_glyph := second.get_child(0) as Sprite3D
+	check(is_equal_approx(second_glyph.pixel_size, pixel_size) and first_glyph.pixel_size > pixel_size * 1.8,
+		"Changing zoom only changes the size of new player damage numbers")
+	check(not player_damage_billboard_bounds(first, lab.camera).intersects(player_damage_billboard_bounds(second, lab.camera)),
+		"A new red popup leaves room for the larger number already in flight")
+	viewport.free()
+
 
 func player_damage_billboard_bounds(number: Node3D, camera: Camera3D) -> Rect2:
 	var center := camera.unproject_position(number.global_position)
