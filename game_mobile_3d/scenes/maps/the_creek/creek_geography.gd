@@ -5,6 +5,7 @@ const ROAD_Z := -4.0
 const ROAD_HALF_WIDTH := 3.5
 const SIDEWALK_WIDTH := 2.0
 const SITE_SCALE := Vector2(108.0 / 88.0, 1.2)
+const TOWN_CORE := Rect2(-108.0,-66.0,216.0,132.0)
 const POND_SITE := Vector2(74, 43)
 const FOOTBRIDGE_SITE := Vector2(-23, 31)
 const POND_CENTER := Vector2(POND_SITE.x * SITE_SCALE.x, ROAD_Z + (POND_SITE.y - ROAD_Z) * SITE_SCALE.y)
@@ -36,16 +37,18 @@ const SURFACES: Array[StringName] = [
 const WATER_NAMES: Array[StringName] = [&"", &"creek", &"pond"]
 
 const CREEK_POINTS: Array[Vector2] = [
+	Vector2(-139,-30), Vector2(-127,-29), Vector2(-114,-24), Vector2(-103,-21),
 	Vector2(-91, -13), Vector2(-86, -10), Vector2(-81, -6), Vector2(-79, 0),
 	Vector2(-76, 5.1), Vector2(-69.5, 8.2), Vector2(-63, 11), Vector2(-58.4, 12.6),
 	Vector2(-55, 16), Vector2(-53, 22), Vector2(-47.3, 24.7), Vector2(-43, 28.6),
 	Vector2(-37, 30.0), Vector2(-30, 28.5), Vector2(-23, 31), Vector2(-18, 33.4),
 	Vector2(-17, 39), Vector2(-13, 43), Vector2(-8.4, 48), Vector2(-2, 50),
-	Vector2(4.5, 56),
+	Vector2(4.5,56), Vector2(6.6,64), Vector2(1.8,70), Vector2(-1.5,79), Vector2(-7.5,87),
 ]
 const CREEK_RADII: Array[float] = [
+	3.2, 3.0, 2.65, 3.25,
 	2.4, 2.8, 2.6, 2.4, 2.1, 3.6, 3.8, 2.85, 1.7, 2.0, 3.5,
-	2.3, 3.75, 2.65, 2.35, 2.15, 3.5, 2.5, 3.85, 2.5, 3.25,
+	2.3, 3.75, 2.65, 2.35, 2.15, 3.5, 2.5, 3.85, 2.5, 3.25, 3.0, 3.75, 2.85, 3.35,
 ]
 # Rock sill at the upper narrows. The rest of the elevation falls along the
 # stream's shallow reaches, without repeating the same dam shape.
@@ -95,6 +98,23 @@ const FARM_POND_WALK: Array[Vector2] = [
 const CREEK_TRAIL: Array[Vector2] = [
 	Vector2(-23, 31), Vector2(-27, 37.5), Vector2(-34, 43), Vector2(-42, 47),
 	Vector2(-53, 48), Vector2(-67, 43), Vector2(-74, 43),
+]
+const OUTLYING_TRAILS := [
+	[Vector2(-95,1.4),Vector2(-96,5.4),Vector2(-103,9),Vector2(-112,13.8),
+		Vector2(-120,13),Vector2(-123,23.4),Vector2(-119,34),Vector2(-110,38),
+		Vector2(-100,42),Vector2(-86,46),Vector2(-74,43)],
+	[Vector2(66.5,-47.2),Vector2(62.7,-49.8),Vector2(59,-55),Vector2(54,-62),
+		Vector2(41,-66),Vector2(34,-72),Vector2(23,-74),Vector2(8,-73),Vector2(1,-68)],
+	[Vector2(110,1.5),Vector2(110,9),Vector2(114,17),Vector2(117,25),
+		Vector2(113,33),Vector2(103,38),Vector2(94,40),Vector2(84.55,43)],
+	[Vector2(-53,48),Vector2(-55,56),Vector2(-51,62),Vector2(-48,68),
+		Vector2(-37,72.5),Vector2(-28,73),Vector2(-21,70.5)],
+]
+const OUTLYING_RISES := [
+	[Vector2(-118,-57),Vector2(25,19),2.5], [Vector2(-108,38),Vector2(19,27),2.0],
+	[Vector2(-59,71),Vector2(30,18),2.1], [Vector2(-20,-76),Vector2(31,13),2.35],
+	[Vector2(39,-70),Vector2(18,14),1.85], [Vector2(105,-51),Vector2(25,21),2.6],
+	[Vector2(116,39),Vector2(19,22),1.85], [Vector2(62,72),Vector2(25,19),2.1],
 ]
 const RIDGE_TRAIL: Array[Vector2] = [
 	Vector2(64.2,-8.0), Vector2(63.8,-17.0), Vector2(63.5,-22.0),
@@ -352,10 +372,21 @@ static func sample(world: Vector2) -> Vector4:
 			surface = Surface.RIDGE_PATH
 		elif z < -23.0 and distance < width+2.5 and surface == Surface.GRASS:
 			height *= smoothstep(width,width+2.5,distance)
+	if not TOWN_CORE.grow(-13.0).has_point(world):
+		for trail: Array[Vector2] in OUTLYING_TRAILS:
+			var distance := sqrt(_path_distance_squared(point,trail))
+			var width := 1.12 + 0.18 * sin(x*.36+z*.62)
+			if distance <= width:
+				height = 0.0
+				if surface == Surface.GRASS or surface == Surface.DIRT:
+					surface = Surface.DIRT
+				break
+			if distance < width+3.0:
+				height *= smoothstep(width,width+3.0,distance)
 
 	var water_height: float = NAN
 	var water := Water.DRY
-	if x < 12.0 and z > -18.0:
+	if x < 12.0 and z > (-35.0 if x < -89.0 else -18.0):
 		var bridge_offset := world - FOOTBRIDGE_CENTER
 		var near_bridge := absf(bridge_offset.x) < 5.8 and absf(bridge_offset.y) < 7.0
 		var creek_distance := _creek_distance_from_bank(point, near_bridge)
@@ -464,6 +495,8 @@ static func _natural_height(point: Vector2) -> float:
 	shape = maxf(shape, _mound(point, Vector2(-77, 51), Vector2(16, 10), 1.65))
 	shape = maxf(shape, _mound(point, Vector2(84, 49), Vector2(11, 10), 1.15))
 	shape = maxf(shape, _mound(point, Vector2(27, -54), Vector2(17, 8), 2.05))
+	for rise: Array in OUTLYING_RISES:
+		shape = maxf(shape, _mound(point,rise[0],rise[1],rise[2]))
 
 	var undulation := sin(x * 0.174 + z * 0.114) * cos(z * 0.227 - x * 0.048) * 0.25
 	var seams := sin(x * 0.305 - z * 0.207) * sin(z * 0.21 + x * 0.05) * 0.16
@@ -557,7 +590,8 @@ static func _creek_distance_from_bank(point: Vector2, near_bridge: bool) -> floa
 
 static func creek_grade(world: Vector2) -> float:
 	var z := world_to_site(world).y
-	return -1.04 - 0.34 * smoothstep(1.0,14.0,z) - 0.62 * smoothstep(19.0,37.0,z) +		- 0.66 * smoothstep(37.0,56.0,z)
+	return -1.04 - 0.34 * smoothstep(1.0,14.0,z) - 0.62 * smoothstep(19.0,37.0,z) \
+		- 0.66 * smoothstep(37.0,56.0,z) - 0.38 * smoothstep(56.0,87.0,z)
 
 
 static func _creek_drop(point: Vector2) -> float:

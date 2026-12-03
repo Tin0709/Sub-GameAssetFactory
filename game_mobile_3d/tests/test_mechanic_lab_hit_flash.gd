@@ -1325,6 +1325,25 @@ func check_splash_damage_number_viewport_edges() -> void:
 		check(numbers._numbers.front().layout_offset == Vector2.ZERO,
 			"Splash placement leaves clear anchors, invisible targets and distant numbers in place")
 		numbers.present(2.0)
+	var bar_centre := camera.project_position(Vector2(centre.x, viewport.position.y + 66.0), 5.0)
+	var owner := HealthBarOwner.new()
+	lab.add_child(owner)
+	owner.global_position = bar_centre - Vector3.UP * HealthBars.BAR_HEIGHT
+	owner.bar_slot = numbers.health_bars.add_bar(owner)
+	numbers.add_number(4, near_edge, Vector3.ZERO, true, 1.0,
+		camera.project_position(Vector2(centre.x, viewport.position.y + 175.0), 5.0))
+	numbers.present(0.0)
+	var number = numbers._numbers.front()
+	var offset: Vector2 = number.layout_offset
+	var bar := Rect2(Vector2(bar_centre.x, bar_centre.y) - HealthBars.BAR_SIZE * 0.5, HealthBars.BAR_SIZE)
+	var clear := true
+	for delta: float in [0.0, 1.0 / 30.0, 1.0 / 30.0, 1.0 / 30.0]:
+		numbers.present(delta)
+		var point: Vector2 = Vector2(number.centre.x, number.centre.y) + offset
+		var size: Vector2 = number.glyph_size * numbers.NUMBER_PIXEL_SIZE * numbers._number_scale(number.age)
+		clear = clear and not Rect2(point - size * 0.5, size).intersects(bar)
+	check(clear and offset.y < 0.0 and absf(offset.x) > 0.2 and number.layout_offset == offset,
+		"A recovered splash slides beside the health bar and stays in that lane during its pop")
 	lab.free()
 
 func check_dense_damage_number_layout(numbers, camera: Camera3D, origin: Vector3, fresh_count: int) -> void:

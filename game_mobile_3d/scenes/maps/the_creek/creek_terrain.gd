@@ -2,10 +2,10 @@ extends Node3D
 ## The Creek terrain. All queries use map-local metres and match the chunk meshes.
 
 const Geography = preload("res://scenes/maps/the_creek/creek_geography.gd")
-const X_MIN := -108
-const X_MAX := 108
-const Z_MIN := -66
-const Z_MAX := 66
+const X_MIN := -160
+const X_MAX := 160
+const Z_MIN := -96
+const Z_MAX := 96
 const CHUNK_SIZE := 16
 const SCENIC_DEPTH := 24
 const _SCENIC_MATERIALS: Array[StringName] = [&"grass", &"rock", &"road", &"sidewalk", &"streambed"]
