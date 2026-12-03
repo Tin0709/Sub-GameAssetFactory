@@ -177,6 +177,9 @@ static func planting_allowed(point: Vector2) -> bool:
 		return false
 	if reference.x > 3. and reference.y > 9. and reference.y < 53.:
 		return false
+	# Keep the uphill gameplay view clear between the foot of the stairs and the church.
+	if Rect2(-69.2,-34.35,3.45,5.5).has_point(reference):
+		return false
 	if Geography.CHURCHYARD.grow(0.75).has_point(reference) or Rect2(-46,-27,28,10).has_point(reference):
 		return false
 	return building_clearance(point)

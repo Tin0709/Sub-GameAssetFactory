@@ -131,11 +131,11 @@ func _run() -> void:
 		await _settle(36)
 		await _save("29-farms-overview")
 	if args.has("--church"):
-		var hill := Layout.from_reference(Vector2(-68.3,-29.0))
-		var subject := Vector3(hill.x,2.0,hill.y)
+		var hill := Layout.from_reference(Vector2(-68.3,-31.4))
+		var subject := Vector3(hill.x,3.15,hill.y)
 		wide.position = subject + Vector3(21.0,45.0,45.0)
 		wide.look_at(subject)
-		wide.size = 34.0
+		wide.size = 38.0
 		await _settle(36)
 		await _save("36-church-hill-overview")
 	var report := {"engine":Engine.get_version_info().string,
