@@ -74,6 +74,43 @@ func run() -> void:
 	print("PAWN_SHAKE_RANGE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
 
+func check_aerial_spark_view_priority(lab) -> void:
+	lab.reset_player()
+	var sparks: ContactSparks = lab._contact_sparks
+	var camera: Camera3D = lab.camera
+	var view := camera.get_viewport().get_visible_rect()
+	var middle := view.get_center()
+	check(sparks != null, "The camera fixture has contact sparks")
+	if sparks == null:
+		return
+	for aerial in [true, false]:
+		camera.size = lab.MIN_CAMERA_SIZE
+		var direct := camera.project_position(middle, 22.0)
+		var inside := camera.project_position(middle + Vector2(40, 0), 22.0)
+		var edge := camera.project_position(Vector2(view.end.x + 1.0, middle.y), 22.0)
+		var outside := camera.project_position(Vector2(view.end.x + view.size.x * 0.15, middle.y), 22.0)
+		var clip := "AirAttack" if aerial else "Attack1"
+		sparks.clear()
+		for index in sparks._contact_budget:
+			lab._show_contact_fx(outside, Vector3.FORWARD, clip, 910, 0.5,
+				Vector2.ZERO, PackedVector3Array(), Vector3.ZERO, false, float(index))
+		lab._show_contact_fx(edge, Vector3.FORWARD, clip, 910, 0.5,
+			Vector2.ZERO, PackedVector3Array(), Vector3.ZERO, true, 90.0, false, edge)
+		lab._show_contact_fx(inside, Vector3.FORWARD, clip, 910, 0.5,
+			Vector2.ZERO, PackedVector3Array(), Vector3.ZERO, true, 100.0, false, inside)
+		lab._show_contact_fx(direct, Vector3.FORWARD, clip, 910, 0.5,
+			Vector2.ZERO, PackedVector3Array(), Vector3.ZERO, false, 110.0)
+		var contacts := sparks._pending.map(func(item: Dictionary): return item.point)
+		if aerial:
+			check(contacts.slice(0, 3) == [direct, inside, edge],
+				"A tight dive gives available sparks to on-screen direct and splash hits, then the edge")
+		else:
+			check(contacts.all(func(point: Vector3): return point == outside),
+				"Ground strikes retain their distance and direct-hit priorities")
+		check(contacts.size() == sparks._contact_budget, "The framing check retains the spark budget")
+	sparks.clear()
+	lab.reset_player()
+
 func check_combat_framing_on_raised_floor(lab) -> void:
 	lab.reset_player()
 	for i in 4:
