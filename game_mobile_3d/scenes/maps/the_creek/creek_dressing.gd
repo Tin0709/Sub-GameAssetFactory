@@ -11,6 +11,7 @@ const OAK_ORIENTATIONS: Array[Basis] = [
 	Basis(Vector3.LEFT,Vector3.UP,Vector3.FORWARD),
 	Basis(Vector3.BACK,Vector3.UP,Vector3.LEFT),
 ]
+const OAK_BLOCK_OFFSETS: Array[Vector2] = [Vector2.ZERO,Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]
 
 var tree_count := 0
 var _world: Node3D
@@ -421,36 +422,38 @@ func _plant_oaks() -> void:
 	rng.seed = 2418311
 	var anchors: Array[Vector2] = []
 	for reference: Vector2 in Layout.TREE_ANCHORS:
-		var block_center := _terrain.full_block_center(Layout.from_reference(reference))
-		if _plantable(block_center) and not anchors.has(block_center):
-			anchors.append(block_center)
+		var p := Layout.from_reference(reference)
+		if _plantable(p):
+			anchors.append(p)
+	var authored_count := anchors.size()
 	for z in range(Terrain.Z_MIN+2,Terrain.Z_MAX-1,5):
 		for x in range(Terrain.X_MIN+2,Terrain.X_MAX-1,5):
 			var p := Vector2(x+rng.randf_range(-1.72,1.72),z+rng.randf_range(-1.72,1.72))
 			if not Layout.planting_allowed(p) or not _plantable(p) or rng.randf() > .63:
 				continue
-			var block_center := _terrain.full_block_center(p)
-			if not _plantable(block_center) or not Layout.planting_allowed(block_center):
-				continue
 			var crowded := false
 			for other: Vector2 in anchors:
-				if other.distance_squared_to(block_center) < TREE_SPACING*TREE_SPACING:
+				if other.distance_squared_to(p) < TREE_SPACING*TREE_SPACING:
 					crowded = true
 					break
 			if not crowded:
-				anchors.append(block_center)
-	tree_count = anchors.size()
+				anchors.append(p)
 	var batches := {}
 	var bodies := {}
+	var occupied := {}
 	var trunk := CylinderShape3D.new()
 	trunk.radius = .44
 	trunk.height = 2.6
-	for p: Vector2 in anchors:
-		var cell := Vector2i((p/TREE_CELL).floor())
+	for anchor_index in anchors.size():
+		var p := _oak_block(anchors[anchor_index],occupied,anchor_index >= authored_count)
 		var index := rng.randi_range(0,variants.size()-1)
+		var quarter_turn := floori(rng.randf_range(0.0,4.0)) % OAK_ORIENTATIONS.size()
+		if not p.is_finite():
+			continue
+		occupied[p] = true
+		var cell := Vector2i((p/TREE_CELL).floor())
 		var y := _terrain.height_at(p.x,p.y)
-		var orientation := OAK_ORIENTATIONS[rng.randi_range(0,OAK_ORIENTATIONS.size()-1)]
-		var transform := Transform3D(orientation,Vector3(p.x,y,p.y))
+		var transform := Transform3D(OAK_ORIENTATIONS[quarter_turn],Vector3(p.x,y,p.y))
 		var key := Vector3i(cell.x,cell.y,index)
 		if not batches.has(key):
 			batches[key] = [] as Array[Transform3D]
@@ -465,6 +468,7 @@ func _plant_oaks() -> void:
 		collision.shape = trunk
 		collision.position = Vector3(p.x,y+1.30,p.y)
 		bodies[cell].add_child(collision)
+	tree_count = occupied.size()
 	for key: Vector3i in batches:
 		for part: Dictionary in variants[key.z]:
 			var transforms: Array[Transform3D] = []
@@ -474,6 +478,20 @@ func _plant_oaks() -> void:
 			tree.material_override = part.material
 			tree.name = "MD2OakBatch"
 			add_child(tree,true)
+
+
+func _oak_block(point: Vector2, occupied: Dictionary, generated: bool) -> Vector2:
+	var closest := Vector2.INF
+	var distance := INF
+	for offset: Vector2 in OAK_BLOCK_OFFSETS:
+		var option := _terrain.full_block_center(point+offset)
+		if not _plantable(option) or occupied.has(option) or (generated and not Layout.planting_allowed(option)):
+			continue
+		var error := point.distance_squared_to(option)
+		if error < distance:
+			closest = option
+			distance = error
+	return closest
 
 
 func _plantable(p: Vector2) -> bool:

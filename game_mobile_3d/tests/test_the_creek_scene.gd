@@ -27,6 +27,7 @@ func _verify() -> void:
 		_finish()
 		return
 	var world := scene.instantiate()
+	world.quiet_review = true
 	root.add_child(world)
 	await physics_frame
 	await physics_frame
