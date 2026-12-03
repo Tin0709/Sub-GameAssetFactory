@@ -58,6 +58,32 @@ func _verify() -> void:
 	print("THE_CREEK_BRIDGE player=",player.global_position," floor=",player.is_on_floor())
 	if player.global_position.z <= bridge.y + 2.65 or player.global_position.y < -.35:
 		failures.append("Bridge crossing did not reach the south bank.")
+	var church_route := Layout.from_reference(Vector2(-69.52,-23.35))
+	world.move_player(church_route)
+	await _ticks(18)
+	player.requested_direction = Vector2.UP
+	await _ticks(385)
+	player.requested_direction = Vector2.ZERO
+	await _ticks(10)
+	print("THE_CREEK_HILL player=",player.global_position," floor=",player.is_on_floor())
+	if player.global_position.y < 4.42 or not player.is_on_floor():
+		failures.append("Church hill approach did not reach the upper terrace.")
+	world.move_player(Vector2(-99.,Layout.STREET_Z))
+	await _ticks(18)
+	player.requested_direction = Vector2.RIGHT
+	player.requested_run = true
+	var road_crossed := false
+	for i in 2250:
+		await physics_frame
+		if player.global_position.x > 94.:
+			road_crossed = true
+			break
+	player.requested_direction = Vector2.ZERO
+	player.requested_run = false
+	await _ticks(8)
+	print("THE_CREEK_STREET player=",player.global_position," floor=",player.is_on_floor())
+	if not road_crossed or absf(player.global_position.z-Layout.STREET_Z) > .1 or not player.is_on_floor():
+		failures.append("Main Street could not be followed from west to east.")
 	for failure in failures:
 		push_error(failure)
 	print("The Creek access checks, failures=",failures.size())
