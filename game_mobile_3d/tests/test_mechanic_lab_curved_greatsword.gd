@@ -47,6 +47,8 @@ func run() -> void:
 	weapon.select(2)
 	weapon.item_selected.emit(2)
 	check(weapon.selected == 2, "Curved Greatsword loads from the verified private assets")
+	check(not lab.player.clips.has("NativeCurvedInspectWeapon"),
+		"Equipping does not import the optional inspection clip")
 	await check_locomotion(lab)
 	lab.reset_player()
 	await ticks(12)
@@ -261,6 +263,8 @@ func check_locomotion(lab: Node) -> void:
 			break
 	check(String(actor.animation_player.assigned_animation).ends_with("/NativeCurvedInspectWeapon"),
 		"Idle inspection shows the source two-handed weapon gesture")
+	check(actor._idle_wait >= 6.0 and actor._idle_wait <= 6.0 + 1.0 / Engine.physics_ticks_per_second,
+		"The deferred source gesture starts at the original idle threshold")
 	actor.scripted_input = true
 	actor.requested_direction = Vector2(0.0, -1.0)
 	actor.requested_run = false
