@@ -604,6 +604,11 @@ func _outlying_tree_clear(point: Vector2) -> bool:
 		var toward_trail := point + direction * 2.7
 		if _terrain.surface_at(toward_trail.x,toward_trail.y) == &"dirt":
 			return false
+	# Keep the fixed gameplay view open through the foreground of the new trails.
+	for distance: float in [4.0,5.5,7.0]:
+		var behind := point - Vector2(.6,.8)*distance
+		if _terrain.surface_at(behind.x,behind.y) == &"dirt":
+			return false
 	return true
 
 
