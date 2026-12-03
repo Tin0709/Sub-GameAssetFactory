@@ -74,6 +74,8 @@ const CHURCH_BUTTRESSES: Array[Array] = [
 	[Vector2(-51.75,-33.75), Vector2(4.5,4.4),2.6],
 ]
 const FARM_ENTRY_X := 53.0
+const FARM_VEHICLE_APPROACH_HALF_WIDTH := 2.38
+const FARM_SERVICE_LOOP_HALF_WIDTH := 2.02
 const FARM_LANE: Array[Vector2] = [
 	Vector2(FARM_ENTRY_X, 0), Vector2(FARM_ENTRY_X, 6), Vector2(50, 9), Vector2(39, 13), Vector2(25, 14),
 	Vector2(10, 16), Vector2(4, 20), Vector2(1, 27), Vector2(-4, 31.5),
@@ -180,6 +182,7 @@ const TOWN_GROUND: Array[Array] = [
 	[Rect2(53.0, -13.2, 2.2, 4.85), Surface.SIDEWALK],
 	[Rect2(57.28, -18.2, 3.65, 9.35), Surface.GRAVEL], # East garage driveway
 	[Rect2(56.1, -16.25, 5.6, 3.25), Surface.GRAVEL], # Turning apron
+	[Rect2(61.2, -17.03, 2.65, 1.74), Surface.GRAVEL], # Walk-through to the ridge path
 	[Rect2(76.0, -14.1, 2.25, 5.75), Surface.SIDEWALK],
 ]
 const PARK_TOWN_WALK: Array[Vector2] = [
@@ -322,8 +325,8 @@ static func sample(world: Vector2) -> Vector4:
 		height = 0.0
 		surface = Surface.FARM_COURT
 	elif z >= 1.0 and (
-		_path_distance_squared(point,FARM_LANE) <= (5.66 if x > 35.0 and z < 16.0 else 2.89)
-		or (x > 0.0 and z > 11.0 and _path_distance_squared(point,FARM_LOOP) <= 2.02 * 2.02)
+		_path_distance_squared(point,FARM_LANE) <= (pow(FARM_VEHICLE_APPROACH_HALF_WIDTH,2) if x > 35.0 and z < 16.0 else 2.89)
+		or (x > 0.0 and z > 11.0 and _path_distance_squared(point,FARM_LOOP) <= pow(FARM_SERVICE_LOOP_HALF_WIDTH,2))
 	):
 		height = 0.0
 		surface = Surface.FARM_TRACK if x >= 2.5 else Surface.DIRT

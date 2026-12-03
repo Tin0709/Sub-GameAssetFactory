@@ -73,7 +73,8 @@ func _places() -> void:
 		place("buildings", row[1], row[0], Vector2(row[2], row[3]), row[4])
 	_fence("Neighborhood", [Vector2(-49,-30), Vector2(-49,-38), Vector2(-4,-38), Vector2(-4,-30)])
 	_fence("Neighborhood", [Vector2(52.92,-11), Vector2(46,-11), Vector2(46,-24),
-		Vector2(62,-24), Vector2(62,-11), Vector2(61.26,-11)])
+		Vector2(62,-24), Vector2(62,-17.12)])
+	_fence("Neighborhood",[Vector2(62,-15.22),Vector2(62,-11),Vector2(61.26,-11)])
 	_fence("Neighborhood",[Vector2(55.46,-11),Vector2(56.94,-11)])
 	_fence("Neighborhood", [Vector2(72,-11), Vector2(67,-11), Vector2(67,-24),
 		Vector2(85,-24), Vector2(85,-11), Vector2(81,-11)])
