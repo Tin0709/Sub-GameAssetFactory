@@ -52,6 +52,14 @@ const MATERIAL_CASES := [
 	["41-fire-station-materials-dusk",Vector2(8.45,-9.1),18.6],
 	["42-shops-materials-morning",Vector2(-40.6,-9.2),8.1],
 ]
+const NEIGHBORHOOD_MATERIAL_CASES := [
+	["43-gas-station-noon",Vector2(-69.4,-8.8),12.0],
+	["44-motel-noon",Vector2(31.3,-8.6),12.0],
+	["45-north-cottages-morning",Vector2(-32.0,-29.15),9.0],
+	["46-east-cottages-noon",Vector2(55.15,-10.5),12.0],
+	["47-motel-dusk",Vector2(31.3,-8.6),18.6],
+	["48-gas-station-dusk",Vector2(-69.4,-8.8),18.6],
+]
 
 var _output: String
 
@@ -96,6 +104,8 @@ func _run() -> void:
 		cases.append_array(CHURCH_CASES)
 	if args.has("--materials"):
 		cases.append_array(MATERIAL_CASES)
+	if args.has("--neighborhood-materials"):
+		cases.append_array(NEIGHBORHOOD_MATERIAL_CASES)
 	for item: Array in cases:
 		world.move_player(Layout.from_reference(item[1]))
 		world.set_hour(item[2])
