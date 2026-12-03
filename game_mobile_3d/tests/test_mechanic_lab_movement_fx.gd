@@ -30,6 +30,12 @@ func run() -> void:
 		quit(1)
 		return
 	var args := OS.get_cmdline_user_args()
+	if "--joined-stone-caps" in args:
+		await check_joined_stone_caps(lab)
+		print("JOINED_STONE_CAPS failures=", failures)
+		lab.free()
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--zombie-dust-wall" in args:
 		await check_zombie_dust_wall(lab)
 		print("ZOMBIE_DUST_WALL failures=", failures)
@@ -468,7 +474,8 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 	var actor := lab.get_node("Actors/Player") as CharacterBody3D
 	var ring := lab.get_node("CombatEffects/ToolGroundSlam") as MeshInstance3D
 	var material := ring.material_override as ShaderMaterial
-	for setup in ["joined", "crossed", "gap", "step", "multiple", "chain"]:
+	for setup in ["joined", "crossed", "turned_neighbor", "turned_receiver", "turned_half", "turned_gap",
+			"gap", "step", "multiple", "chain"]:
 		lab.reset_player()
 		for frame in 3:
 			await physics_frame
@@ -477,9 +484,27 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 		check(rear != null, "The cap fixture installs both arena walls at reset")
 		if rear == null:
 			return
+		var crossed: bool = setup in ["crossed", "turned_receiver"]
 		var bridge: StaticBody3D
 		var extra: StaticBody3D
-		if setup == "gap":
+		if setup in ["turned_neighbor", "turned_receiver", "turned_half", "turned_gap"]:
+			# Rotate the box representation without changing the occupied world space.
+			var quarter_turn: bool = setup != "turned_half"
+			rear.rotation.y = PI * 0.5 if quarter_turn else PI
+			if quarter_turn:
+				var collision := rear.get_node("Collision") as CollisionShape3D
+				var mesh := rear.get_node("Mesh") as MeshInstance3D
+				var dimensions: Vector3 = collision.shape.size
+				var swapped := Vector3(dimensions.z, dimensions.y, dimensions.x)
+				var box := BoxShape3D.new()
+				box.size = swapped
+				collision.shape = box
+				var visual := BoxMesh.new()
+				visual.size = swapped
+				mesh.mesh = visual
+			if setup == "turned_gap":
+				rear.position.z -= 0.12
+		elif setup == "gap":
 			rear.position.z -= 0.12
 		elif setup == "step":
 			rear.position.y -= 0.12
@@ -506,7 +531,7 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 			extra.name = "EastCap"
 			extra.position = Vector3(-3.29, 1.25, -3.85) if setup == "chain" else Vector3(-3.35, 1.25, -3.95)
 			side.get_parent().add_child(extra)
-		actor._reset_map_actor_at(Vector3(-4.125, 2.52, -3.27 if setup == "crossed" else -2.74), PI)
+		actor._reset_map_actor_at(Vector3(-4.125, 2.52, -3.27 if crossed else -2.74), PI)
 		actor.reset_physics_interpolation()
 		for frame in 28:
 			await physics_frame
@@ -522,13 +547,15 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 				break
 		input.pressed = false
 		root.push_input(input, true)
+		var receiver := instance_from_id(lab._tool_slam_receiver_id) as StaticBody3D
+		var neighbors: int = material.get_shader_parameter(&"neighbor_count") if ring.visible else 0
+		print("LAB_CAP_ORIENTATION setup=", setup, " floor=", actor.is_on_floor(), " wave=", ring.visible,
+			" receiver=", receiver.name if receiver != null else &"", " neighbors=", neighbors)
 		check(actor.is_on_floor() and ring.visible, "Pickaxe shows the shockwave above the %s caps" % setup)
 		if ring.visible:
-			var receiver := instance_from_id(lab._tool_slam_receiver_id) as StaticBody3D
-			check(receiver != null and receiver.name == (&"RearWall" if setup == "crossed" else &"SideWall"),
+			check(receiver != null and receiver.name == (&"RearWall" if crossed else &"SideWall"),
 				"The %s shockwave belongs to the cap that receives the impact" % setup)
-			var neighbors: int = material.get_shader_parameter(&"neighbor_count")
-			var expected := {"joined": 1, "crossed": 1, "multiple": 2, "chain": 3}.get(setup, 0) as int
+			var expected := {"gap": 0, "turned_gap": 0, "step": 0, "multiple": 2, "chain": 3}.get(setup, 1) as int
 			check(neighbors == expected, "The shockwave uses every reachable %s seam" % setup)
 			if setup == "crossed":
 				var started: float = lab._tool_slam_time

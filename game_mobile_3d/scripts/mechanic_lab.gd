@@ -2909,12 +2909,19 @@ func _stone_cap_candidates(receiver: Node, to_floor: Transform3D, top: float) ->
 		if box == null or collision.disabled:
 			continue
 		var pose := to_floor * collision.global_transform
-		var half := box.size * 0.5
-		if pose.basis.is_equal_approx(Basis.IDENTITY) \
-				and absf(top - (pose.origin.y + half.y)) <= GROUND_SLAM_SEAM_EPSILON:
-			var bounds := Rect2(Vector2(pose.origin.x - half.x, pose.origin.z - half.z),
-				Vector2(box.size.x, box.size.z))
-			caps.append({"body": body, "bounds": bounds})
+		if not pose.basis.y.is_equal_approx(Vector3.UP) \
+				or absf(top - (pose.origin.y + box.size.y * 0.5)) > GROUND_SLAM_SEAM_EPSILON:
+			continue
+		# Quarter turns keep a rectangular footprint in the receiver's plane.
+		var local_x := pose.basis.x.abs()
+		var local_z := pose.basis.z.abs()
+		var size := Vector2(box.size.x, box.size.z)
+		if local_x.is_equal_approx(Vector3.BACK) and local_z.is_equal_approx(Vector3.RIGHT):
+			size = Vector2(size.y, size.x)
+		elif not (local_x.is_equal_approx(Vector3.RIGHT) and local_z.is_equal_approx(Vector3.BACK)):
+			continue
+		var center := Vector2(pose.origin.x, pose.origin.z)
+		caps.append({"body": body, "bounds": Rect2(center - size * 0.5, size)})
 	return caps
 
 static func _stone_cap_path_crosses(cap: Rect2, next: Rect2, from: Vector2, to: Vector2) -> bool:
