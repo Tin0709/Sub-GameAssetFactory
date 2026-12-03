@@ -71,7 +71,7 @@ static func sample(point: Vector2) -> Vector4:
 
 	if _inside(point, Rect2(-86, -24, 172, 25.5)):
 		height = 0.0
-	if _inside(point, Rect2(-81, -48.5, 23, 13.0)):
+	if _inside(point, Rect2(-81, -48.5, 23, 14.0)):
 		height = CHURCH_PLATFORM_HEIGHT
 	elif _inside(point, Rect2(-59, -48.0, 10, 8.5)):
 		height = 4.0
@@ -84,7 +84,7 @@ static func sample(point: Vector2) -> Vector4:
 		height = maxf(height, clampf(snappedf((-z - 24.0) * 0.22, 0.25), 0.0, 4.0))
 		surface = Surface.DIRT
 
-	if _inside(point, Rect2(-43, -39, 35, 13)):
+	if _inside(point, Rect2(-49, -39, 45, 13)):
 		height = HOME_PLATFORM_HEIGHT
 	if z < -7.5 and z > -30 and x > -60 and x < 15 and _path_distance_squared(point, NEIGHBORHOOD_ROAD) <= 2.1 * 2.1:
 		height = 0.0
@@ -94,7 +94,7 @@ static func sample(point: Vector2) -> Vector4:
 			surface = Surface.GRAVEL
 			break
 
-	if _inside(point, Rect2(-28, 18.0, 11, 11.5)) or _inside(point, Rect2(2.5, 10.0, 70, 22.5)):
+	if _inside(point, Rect2(-29, 18.0, 12, 11.5)) or _inside(point, Rect2(2.5, 10.0, 70, 22.5)):
 		height = 0.0
 	if _inside(point, Rect2(8, 34.0, 25, 17)):
 		height = 0.0
