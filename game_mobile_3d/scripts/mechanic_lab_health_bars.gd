@@ -222,8 +222,11 @@ func _process(_delta: float) -> void:
 
 func _restore_full_batch() -> void:
 	_compact_bars = false
+	# Feedback can unregister during teardown after the batch leaves the scene.
+	var refresh_positions := is_inside_tree()
 	for slot in _owners.size():
-		_positions[slot] = _bar_position(_owners[slot])
+		if refresh_positions:
+			_positions[slot] = _bar_position(_owners[slot])
 		_write_bar(slot)
 	multimesh.visible_instance_count = _owners.size()
 	_set_focused_draw_index(_focused_slot())

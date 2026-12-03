@@ -520,7 +520,20 @@ func check_automatic_health_bars() -> void:
 	lab._apply_tuning(saved)
 	check(picker.get_selected_id() == 2 and bars.multimesh.visible_instance_count == 24,
 		"The automatic setting survives a tuning preset round trip")
+	for index in 8:
+		var owner := HealthBarOwner.new()
+		lab.add_child(owner)
+		owner.bar_slot = bars.add_bar(owner)
+		owners.append(owner)
+	lab.remove_child(bars)
+	for index in 8:
+		var owner: HealthBarOwner = owners.pop_back()
+		bars.remove_bar(owner.bar_slot)
+		owner.free()
+	check(bars.multimesh.visible_instance_count == 24 and bars.focused_layout_index() == -1,
+		"A detached batch can unregister a shrinking crowd during teardown")
 	lab.free()
+	bars.free()
 
 func check_focused_bar_small_view() -> void:
 	var viewport := SubViewport.new()
