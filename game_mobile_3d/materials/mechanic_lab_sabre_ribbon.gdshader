@@ -112,7 +112,12 @@ void fragment() {
 		float echo = 1.0 - smoothstep(0.012, 0.09, abs(UV.x - 0.84));
 		vec3 tint = lab_neon_hue(neon_palette, leading);
 		ALBEDO = mix(tint, vec3(2.4, 2.34, 2.26), clamp(core * 0.88 + echo * 0.16, 0.0, 1.0));
-		ALPHA = min(COLOR.a * (wash * 1.7 + core * 1.25 + echo * 0.72), 0.96);
+		// COLOR.r tapers from each visible end to the full-width sweep.
+		float cap = sqrt(clamp(COLOR.r * (2.0 - COLOR.r), 0.0, 1.0));
+		float across = abs(UV.x - 0.64);
+		float rounded_end = (1.0 - smoothstep(0.43 * cap, 0.55 * cap + 0.008, across))
+				* smoothstep(0.0, 0.16, COLOR.r);
+		ALPHA = min(COLOR.a * (wash * 1.7 + core * 1.25 + echo * 0.72), 0.96) * rounded_end;
 	}
 	ALPHA *= opacity_scale;
 }

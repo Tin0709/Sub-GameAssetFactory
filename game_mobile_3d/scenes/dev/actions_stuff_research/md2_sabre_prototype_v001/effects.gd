@@ -380,7 +380,7 @@ func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=nu
 	for i in range(1, shown.size()):
 		var a: Dictionary = shown[i - 1]
 		var b: Dictionary = shown[i]
-		if a.section != b.section or a.tip_u <= 0.0 or b.tip_u <= 0.0:
+		if not _ribbon_samples_join(a, b):
 			continue
 		if not has_surface:
 			_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -391,9 +391,19 @@ func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=nu
 		# Each sample keeps the same opacity on the quads that meet at it.
 		var alpha_scale := intensity * 0.58 * float(a.opacity_scale)
 		var opacity := Vector2(1.0 - age_a, 1.0 - (age_b if smooth_ribbon_opacity else age_a)) * alpha_scale
-		_add_ribbon_strip(a, b, 0.0, ages, a.tint, opacity)
-		if a.tip_u > 0.86 or b.tip_u > 0.86:
-			_add_ribbon_strip(a, b, 0.86, ages, a.edge_tint, opacity * 0.8)
+		var cap_widths := Vector2.ONE
+		if neon_combat:
+			if i == 1 or not _ribbon_samples_join(shown[i - 2], a):
+				cap_widths.x = 0.0
+			if i == shown.size() - 1 or not _ribbon_samples_join(b, shown[i + 1]):
+				cap_widths.y = 0.0
+			if not ribbon_has_cover and a.tip_u == 1.0 and b.tip_u == 1.0:
+				_add_rounded_span(a, b, ages, opacity, cap_widths)
+				continue
+			if cap_widths == Vector2.ZERO:
+				# Leave the first short, clipped strip readable.
+				cap_widths = Vector2.ONE
+		_add_ribbon_span(a, b, a, ages, opacity, cap_widths)
 	if not shown.is_empty():
 		var latest: Dictionary = shown[-1]
 		if is_finite(float(latest.thrust_glint_started)):
@@ -463,8 +473,34 @@ func _has_more_spark_samples() -> bool:
 			return true
 	return false
 
+static func _ribbon_samples_join(a: Dictionary, b: Dictionary) -> bool:
+	return a.section == b.section and a.tip_u > 0.0 and b.tip_u > 0.0
+
+func _add_rounded_span(a: Dictionary, b: Dictionary, ages: Vector2, opacity: Vector2,
+		cap_widths: Vector2) -> void:
+	# Interpolate the blade's angle independently of its moving grip. The
+	# midpoint stays on the sweep while both original marker poses stay fixed.
+	var base_a: Vector3 = a.base
+	var base_b: Vector3 = b.base
+	var span_a: Vector3 = Vector3(a.tip) - base_a
+	var span_b: Vector3 = Vector3(b.tip) - base_b
+	var middle_base := base_a.lerp(base_b, 0.5)
+	var middle := {"base": middle_base, "tip": middle_base + span_a.slerp(span_b, 0.5), "tip_u": 1.0}
+	if _ribbon_cover_actor != null:
+		middle.cover_origin = Vector2(a.cover_origin).lerp(b.cover_origin, 0.5)
+	var age := (ages.x + ages.y) * 0.5
+	var alpha := (opacity.x + opacity.y) * 0.5
+	_add_ribbon_span(a, middle, a, Vector2(ages.x, age), Vector2(opacity.x, alpha), Vector2(cap_widths.x, 1.0))
+	_add_ribbon_span(middle, b, a, Vector2(age, ages.y), Vector2(alpha, opacity.y), Vector2(1.0, cap_widths.y))
+
+func _add_ribbon_span(a: Dictionary, b: Dictionary, style: Dictionary, ages: Vector2,
+		opacity: Vector2, cap_widths: Vector2) -> void:
+	_add_ribbon_strip(a, b, 0.0, ages, style.tint, opacity, cap_widths)
+	if a.tip_u > 0.86 or b.tip_u > 0.86:
+		_add_ribbon_strip(a, b, 0.86, ages, style.edge_tint, opacity * 0.8, cap_widths)
+
 func _add_ribbon_strip(a: Dictionary, b: Dictionary, inner_u: float, ages: Vector2, tint: Color,
-		opacity: Vector2) -> void:
+		opacity: Vector2, cap_widths: Vector2) -> void:
 	var inner := Vector2(minf(inner_u, a.tip_u), minf(inner_u, b.tip_u))
 	var outer := Vector2(a.tip_u, b.tip_u)
 	var start_a := Vector3(a.base).lerp(a.tip, inner.x / outer.x)
@@ -485,7 +521,11 @@ func _add_ribbon_strip(a: Dictionary, b: Dictionary, inner_u: float, ages: Vecto
 		_mesh.surface_set_uv(Vector2(lerpf(inner[sample_index], outer[sample_index], RIBBON_U[corner]), ages[sample_index]))
 		if historical_cover:
 			_mesh.surface_set_uv2(origin_a if sample_index == 0 else origin_b)
-		_mesh.surface_set_color(Color(tint, opacity[sample_index]))
+		var color := Color(tint, opacity[sample_index])
+		# Neon owns its palette in the shader, so red can carry the cap width.
+		if neon_combat:
+			color.r = cap_widths[sample_index]
+		_mesh.surface_set_color(color)
 		_mesh.surface_add_vertex(points[corner])
 
 func _add_thrust_glint(point: Dictionary, opacity: float) -> void:
