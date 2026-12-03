@@ -38,6 +38,12 @@ const FARM_CASES := [
 	["27-pond-crossing",Vector2(72.4,36.65),12.0],
 	["28-pasture-edge",Vector2(58.4,16.0),8.8],
 ]
+const CHURCH_CASES := [
+	["32-church-trailhead",Vector2(-60.8,-10.2),12.0],
+	["33-church-stair-foot",Vector2(-69.25,-22.45),12.0],
+	["34-church-forecourt",Vector2(-69.5,-34.2),12.0],
+	["35-churchyard-at-dusk",Vector2(-61.0,-37.9),19.5],
+]
 
 var _output: String
 
@@ -78,6 +84,8 @@ func _run() -> void:
 		cases.append_array(TOWN_CASES)
 	if args.has("--farms"):
 		cases.append_array(FARM_CASES)
+	if args.has("--church"):
+		cases.append_array(CHURCH_CASES)
 	for item: Array in cases:
 		world.move_player(Layout.from_reference(item[1]))
 		world.set_hour(item[2])
@@ -122,6 +130,14 @@ func _run() -> void:
 		wide.size = 54.0
 		await _settle(36)
 		await _save("29-farms-overview")
+	if args.has("--church"):
+		var hill := Layout.from_reference(Vector2(-68.3,-29.0))
+		var subject := Vector3(hill.x,2.0,hill.y)
+		wide.position = subject + Vector3(21.0,45.0,45.0)
+		wide.look_at(subject)
+		wide.size = 34.0
+		await _settle(36)
+		await _save("36-church-hill-overview")
 	var report := {"engine":Engine.get_version_info().string,
 		"renderer":RenderingServer.get_current_rendering_method(),
 		"gpu":RenderingServer.get_video_adapter_name(),
