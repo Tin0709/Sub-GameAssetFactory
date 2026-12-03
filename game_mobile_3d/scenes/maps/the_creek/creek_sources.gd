@@ -97,6 +97,7 @@ func landscape_materials() -> Dictionary:
 			var meadow := ShaderMaterial.new()
 			meadow.shader = preload("res://scenes/maps/the_creek/creek_meadow.gdshader")
 			meadow.set_shader_parameter("source_tile",material.albedo_texture)
+			meadow.set_shader_parameter("source_side",ImageTexture.create_from_image(tiles.get_layer_data(1)))
 			result[surface] = meadow
 		elif surface in [&"road",&"sidewalk"] and material.albedo_texture != null:
 			var paving := ShaderMaterial.new()

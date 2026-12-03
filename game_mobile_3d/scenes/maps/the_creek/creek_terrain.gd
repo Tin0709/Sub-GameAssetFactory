@@ -348,7 +348,11 @@ func _exposed_wall(
 	if surface == Geography.Surface.GRASS or surface == Geography.Surface.DIRT:
 		var soil_bottom := maxf(low, high - 0.28)
 		_wall(batch[rock], x, z, low, soil_bottom, face, origin, uv_scales[rock])
-		_wall(batch[soil], x, z, soil_bottom, high, face, origin, uv_scales[soil])
+		# Atlas sides use one repeat per metre so the green lip starts just
+		# under the integer block top. The meadow shader handles both faces.
+		var cap := Geography.Surface.GRASS if surface == Geography.Surface.GRASS else soil
+		var cap_scale := 1.0 if cap == Geography.Surface.GRASS else uv_scales[soil]
+		_wall(batch[cap], x, z, soil_bottom, high, face, origin, cap_scale)
 	else:
 		_wall(batch[rock], x, z, low, high, face, origin, uv_scales[rock])
 
