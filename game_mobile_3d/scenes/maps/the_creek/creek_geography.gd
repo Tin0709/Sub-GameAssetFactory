@@ -73,7 +73,7 @@ const FARM_FIELD_WALK: Array[Vector2] = [
 ]
 const FARM_POND_WALK: Array[Vector2] = [
 	Vector2(64.6,30.0), Vector2(65.9,32.7), Vector2(69.0,35.5), Vector2(72.9,36.65),
-	Vector2(78.0,36.65), Vector2(81.4,39.6), Vector2(84.55,43.0),
+	Vector2(78.0,36.65), Vector2(82.8,37.35), Vector2(84.55,43.0),
 	Vector2(84.6,47.05), Vector2(81.0,50.9), Vector2(77.15,51.55),
 	Vector2(70.6,51.3), Vector2(64.9,50.9),
 ]
@@ -273,6 +273,9 @@ static func sample(world: Vector2) -> Vector4:
 	elif _inside(point, HARVEST_FIELD):
 		height = 0.0
 		surface = Surface.HARVEST
+	elif PLOWED_FIELD.grow(0.85).has_point(point) or HARVEST_FIELD.grow(0.85).has_point(point):
+		# Leave a working verge between the furrows and the fence posts.
+		height = 0.0
 	if z > 9.0 and z < 32.0 and x >= 5.0 and x < 67.0 and _farm_court(point):
 		height = 0.0
 		surface = Surface.FARM_COURT
@@ -282,10 +285,9 @@ static func sample(world: Vector2) -> Vector4:
 	):
 		height = 0.0
 		surface = Surface.FARM_TRACK if x >= 2.5 else Surface.DIRT
-	if z >= 30.0 and (
-		(x >= 32.0 and x <= 37.5 and _path_distance_squared(point,FARM_FIELD_WALK) <= 1.04 * 1.04)
-		or (x >= 63.0 and _path_distance_squared(point,FARM_POND_WALK) <= 1.12 * 1.12)
-	):
+	var field_walk := x >= 32.0 and x <= 37.5 and _path_distance_squared(point,FARM_FIELD_WALK) <= 1.04 * 1.04
+	var pond_walk := x >= 63.0 and z >= 30.0 and _path_distance_squared(point,FARM_POND_WALK) <= 1.12 * 1.12
+	if z >= 30.0 and (field_walk or pond_walk):
 		height = 0.0
 		surface = Surface.FARM_TRACK
 	if z > 0.0 and z < 14.5 and x > -57.0 and x < -22.0 and (
@@ -355,7 +357,7 @@ static func sample(world: Vector2) -> Vector4:
 		pond_radius += 0.065 * sin(offset.x*1.05-offset.y*0.64)
 		var inlet := absf(world.x-POND_INLET_X) < 0.51 and z >= 33.8 and z <= 39.4
 		var crossing := absf(world.y-POND_CULVERT_Z) < 0.81 and absf(world.x-POND_INLET_X) < 4.9
-		if crossing and not inlet:
+		if (crossing or pond_walk) and not inlet:
 			height = 0.0
 			surface = Surface.FARM_TRACK
 		elif pond_radius <= 1.0 or inlet:

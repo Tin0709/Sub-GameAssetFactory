@@ -96,7 +96,8 @@ func _verify() -> void:
 	world.move_player(Layout.from_reference(Vector2(65.0,30.4)))
 	await _ticks(20)
 	await _walk_route(player,[Vector2(65.9,32.7),Vector2(69.0,35.5),Vector2(72.9,36.65),
-		Vector2(76.1,36.65),Vector2(78.0,36.65),Vector2(81.4,39.6)],"Farmyard across pond culvert")
+		Vector2(76.1,36.65),Vector2(78.0,36.65),Vector2(82.8,37.35),
+		Vector2(84.55,43.0),Vector2(84.6,47.05),Vector2(81.0,50.9)],"Farmyard across pond culvert")
 	world.move_player(bridge + Vector2(0.0,3.1))
 	await _ticks(20)
 	await _walk_route(player,[Vector2(-23.0,31.0),Vector2(-23.0,28.0),Vector2(-24.65,28.05),

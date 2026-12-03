@@ -133,7 +133,8 @@ func _run() -> void:
 			"Each field has shallow furrows with continuous soil across the crest and trough")
 	for reference: Vector2 in [
 		Vector2(34.1,34.0),Vector2(34.1,43.5),Vector2(34.1,49.0),
-		Vector2(69.0,35.5),Vector2(78.0,36.65),
+		Vector2(69.0,35.5),Vector2(78.0,36.65),Vector2(82.8,37.35),
+		Vector2(84.55,43.0),Vector2(84.6,47.05),Vector2(81.0,50.9),
 	]:
 		var spot := _site(reference.x,reference.y)
 		_check(terrain.surface_at(spot.x,spot.y) == &"farm_track" and is_zero_approx(terrain.height_at(spot.x,spot.y)),
