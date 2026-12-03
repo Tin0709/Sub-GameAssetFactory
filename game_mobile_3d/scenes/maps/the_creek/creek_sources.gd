@@ -36,6 +36,7 @@ var missing: PackedStringArray
 var terrain_verified := false
 var oak_variants := 0
 var water_verified := false
+var caustics_verified := false
 
 
 func _external_directory(key: String, defaults: String) -> String:
@@ -134,10 +135,11 @@ func water_material() -> ShaderMaterial:
 		var normals := _verified_texture(art.path_join(WATER_NORMAL), NORMAL_SHA)
 		var caustics := _verified_texture(art.path_join(WATER_CAUSTICS), CAUSTICS_SHA)
 		water_verified = flow != null and normals != null
+		caustics_verified = caustics != null
 		if water_verified:
 			material.set_shader_parameter("flow_map", flow)
 			material.set_shader_parameter("water_normals", normals)
-		if caustics != null:
+		if caustics_verified:
 			material.set_shader_parameter("caustics_map", caustics)
 			material.set_shader_parameter("caustics_ready", true)
 	material.set_shader_parameter("source_ready", water_verified)

@@ -15,6 +15,8 @@ const WATER_CASES := [
 	["10-footbridge-noon",Vector2(-24.7,27.4),12.],
 	["11-creek-bend-noon",Vector2(-51,17),12.],
 	["12-pond-noon",Vector2(70,36),12.],
+	["30-creek-bend-dusk",Vector2(-51,17),18.5],
+	["31-pond-crossing-dawn",Vector2(72.4,36.65),6.8],
 ]
 const RIDGE_CASES := [
 	["13-ridge-approach",Vector2(63.5,-22.0),12.],
@@ -126,6 +128,7 @@ func _run() -> void:
 		"resolution":[root.size.x,root.size.y],
 		"building_instances":world.placed_buildings,"trees":world.dressing.tree_count,
 		"terrain_source":world.sources.terrain_verified,"water_source_inputs":world.sources.water_verified,
+		"caustics_source":world.sources.caustics_verified,
 		"build_ms":world.build_msec,"recordings":readings,
 		"scope":"Desktop camera stops. GPU and render CPU times are Godot viewport measurements. Callback intervals can be shorter than total frame latency."}
 	FileAccess.open(_output.path_join("desktop-performance.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"\t"))

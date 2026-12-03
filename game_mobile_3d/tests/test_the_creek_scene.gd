@@ -63,7 +63,8 @@ func _check_water(water: Node) -> void:
 		check(false, "The river and pond should have their own chunked surface")
 		return
 	var directions := {}
-	var has_bank := false
+	var has_shoal := false
+	var has_deep_bed := false
 	var has_pond := false
 	var has_cascade := false
 	var has_cascade_turn := false
@@ -82,13 +83,14 @@ func _check_water(water: Node) -> void:
 				falling_vertices += int(field.a > 0.94)
 			elif field.a > 0.1:
 				directions[Vector2i(roundi(field.g * 8.0), roundi(field.b * 8.0))] = true
-				has_bank = has_bank or field.r > 0.49
+				has_shoal = has_shoal or (field.r > 0.0 and field.r < 0.15)
+				has_deep_bed = has_deep_bed or field.r > 0.55
 				has_rapids = has_rapids or field.a > 0.6
 				sloping_vertices += int(normals[i].y < 0.9997 and normals[i].y > 0.98)
 			else:
 				has_pond = has_pond or (absf(field.g - 0.5) < 0.01 and absf(field.b - 0.5) < 0.01)
 	check(directions.size() > 3, "The creek current should follow more than one bearing")
-	check(has_bank, "Water should encode a separate shallow bank")
+	check(has_shoal and has_deep_bed, "Water depth data should distinguish the shallow bank and deep runs")
 	check(has_pond, "The pond should have no advected current")
 	check(has_rapids and has_cascade, "Rapids and descending water need their own motion")
 	check(has_cascade_turn, "Waterfall ledges should stagger across the channel")

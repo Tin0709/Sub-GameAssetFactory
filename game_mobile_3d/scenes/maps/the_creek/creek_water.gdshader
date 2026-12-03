@@ -21,15 +21,27 @@ void fragment() {
 	vec2 point = floor(world_point.xz * 24.0) / 24.0;
 	vec2 current = (COLOR.gb * 2.0 - 1.0) * mix(0.15, 0.44, rapids);
 	vec2 breeze = vec2(0.018, -0.026) * (1.0 - creek);
-	vec2 advected = point - (current + breeze) * TIME;
-	vec2 ripple_uv = advected * mix(0.25, 0.36, creek);
-	vec2 fall_uv = vec2(UV.x * 0.82, UV.y * 0.30 + TIME * 1.18);
-	ripple_uv = mix(ripple_uv, fall_uv, cascade);
+	vec2 ripple_uv = (point - breeze * TIME) * mix(0.25, 0.36, creek);
+	if (cascade > 0.5) {
+		ripple_uv = vec2(UV.x * 0.82, UV.y * 0.30 + TIME * 1.18);
+	}
 	vec2 distortion = vec2(0.0);
 	float ripple = sin(ripple_uv.x * 14.0 + sin(ripple_uv.y * 5.0) + ripple_uv.y * 12.0) * 0.5 + 0.5;
 	if (source_ready) {
 		distortion = texture(flow_map, ripple_uv * 0.54).rg * 0.18;
-		vec3 normal_detail = texture(water_normals, ripple_uv + distortion).rgb;
+		vec2 detail_uv = ripple_uv + distortion;
+		vec3 normal_detail;
+		if (creek > 0.5 && cascade < 0.5) {
+			// Two offset phases keep the UVs from stretching over time in bends.
+			float phase = fract(TIME / 8.0);
+			float secondary_phase = fract(phase + 0.5);
+			vec2 run = current * 2.88;
+			vec3 first = texture(water_normals, detail_uv - run * phase).rgb;
+			vec3 second = texture(water_normals, detail_uv - run * secondary_phase + vec2(0.28, 0.42)).rgb;
+			normal_detail = mix(first, second, abs(phase * 2.0 - 1.0));
+		} else {
+			normal_detail = texture(water_normals, detail_uv).rgb;
+		}
 		ripple = normal_detail.g;
 		NORMAL_MAP = normal_detail;
 		NORMAL_MAP_DEPTH = mix(0.15, 0.31, creek) + 0.10 * rapids;
@@ -46,7 +58,7 @@ void fragment() {
 
 	// The original pixel pattern is strongest on shallow runs. Scroll more
 	// slowly than the surface so the bottom light reads through the current.
-	vec2 bed_uv = point * mix(0.48, 0.65, creek) - (current * 0.26 + breeze) * TIME;
+	vec2 bed_uv = point * mix(0.48, 0.65, creek) - breeze * TIME;
 	bed_uv += vec2(ripple - 0.5, distortion.x - distortion.y) * 0.075;
 	float cells = smoothstep(0.59, 0.84, ripple);
 	if (caustics_ready) {
@@ -59,8 +71,8 @@ void fragment() {
 	float edge = 1.0 - smoothstep(0.055, 0.21, depth);
 	float upstream = edge * rapids * 0.23;
 	float churn = smoothstep(0.30, 0.98, rapids) * (seam * 0.69 + cells * 0.11);
-	float plunge = (1.0 - smoothstep(0.0, 0.45, UV.y)) * 0.18;
-	float foam = mix((upstream * seam + churn) * creek, 0.25 + seam * 0.43 + plunge, cascade);
+	float plunge = (1.0 - smoothstep(0.0, 0.59, UV.y)) * (0.08 + 0.11 * seam);
+	float foam = mix((upstream * seam + churn) * creek, 0.20 + seam * 0.49 + plunge, cascade);
 	float glint = smoothstep(0.64, 0.85, ripple) * mix(0.055, 0.093, creek);
 	color += glint * vec3(0.48, 0.72, 0.78) * (1.0 - foam);
 	ALBEDO = mix(color, vec3(0.60, 0.78, 0.79), foam);
