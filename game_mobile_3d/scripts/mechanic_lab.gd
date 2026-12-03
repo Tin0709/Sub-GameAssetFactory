@@ -832,7 +832,8 @@ func _add_weapon_option(label: String, icon: Texture2D) -> void:
 func _select_weapon(index: int) -> void:
 	if index == _equipped_weapon:
 		return
-	if player_health == 0 or not player.is_on_floor() or player.combo.active() or player.combo.held or player.bow_busy():
+	if player_health == 0 or not player.is_on_floor() or player.smooth_step_active \
+			or player.combo.active() or player.combo.held or player.bow_busy():
 		$HUD/Weapon.select(_equipped_weapon)
 		$HUD/SpawnStatus.text = "Chờ đứng trên đất và kết thúc đòn để đổi vũ khí."
 		return

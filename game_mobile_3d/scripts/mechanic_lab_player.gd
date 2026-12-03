@@ -31,9 +31,12 @@ const STEP_MIN_HEIGHT := 0.12
 const STEP_MAX_HEIGHT := 1.002
 const STEP_DURATION := 0.24
 const STEP_APPROACH_REACH := 0.075
+const STEP_ATTACK_TAP_SECONDS := 0.35
 
 var auto_step_enabled := false
 var _auto_step := SmoothStepUp.new(^"BodyCollision", 0.5, STEP_APPROACH_REACH)
+var _step_attack_left := -1.0
+var _step_attack_held := false
 var crossbow_equipped := false
 var crossbow_can_fire: Callable
 var crossbow_release_pose_time := 0.0
@@ -322,6 +325,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 	super._physics_process(delta)
+	_advance_step_attack(delta)
 	if attack_on_takeoff and not _grounded and _jump_stage == "JumpTakeoff" and not combo.active():
 		# Jump cancels the ground combo. Carry a fresh press into the air
 		# after takeoff physics, including a tap released before this tick.
@@ -337,7 +341,7 @@ func _physics_process(delta: float) -> void:
 	if planted_bow:
 		requested_direction = direction_before
 		requested_jump = jump_before
-	if crossbow_equipped and not is_dead and (_left or _e) and not combo.held:
+	if crossbow_equipped and not is_dead and (_left or _e) and not combo.held and _step_attack_left < 0.0:
 		# Re-arm a held trigger after jumping or when ammunition returns.
 		attack(true)
 
@@ -438,6 +442,13 @@ func accepts_step_during_wall_contact() -> bool:
 	return forward_speed >= requested_speed * MIN_WALL_STEP_PROGRESS
 
 func attack(value: bool) -> void:
+	if not bow_equipped and auto_step_enabled and (smooth_step_active or _step_attack_left >= 0.0):
+		# Starting a ground combo here would stop the lift while the capsule
+		# is still in front of the riser. Keep one press for the next support.
+		if value and not _step_attack_held and not is_dead:
+			_step_attack_left = STEP_ATTACK_TAP_SECONDS
+		_step_attack_held = value and _step_attack_left >= 0.0
+		return
 	if bow_equipped:
 		if value and not bow_busy():
 			_begin_bow_draw()
@@ -460,6 +471,24 @@ func attack(value: bool) -> void:
 	if value and not combo.held and _grounded and aerial_melee_enabled and not is_dead:
 		_ground_melee_pressed = true
 	super.attack(value)
+
+func _advance_step_attack(delta: float) -> void:
+	if _step_attack_left < 0.0:
+		return
+	_step_attack_left = maxf(0.0, _step_attack_left - delta)
+	if is_dead or not auto_step_enabled or (_step_attack_left == 0.0 and not _step_attack_held):
+		_clear_step_attack()
+		return
+	if not smooth_step_active and is_on_floor():
+		var held := _step_attack_held
+		_clear_step_attack()
+		attack(true)
+		if not held:
+			attack(false)
+
+func _clear_step_attack() -> void:
+	_step_attack_left = -1.0
+	_step_attack_held = false
 
 func _crossbow_has_ammo() -> bool:
 	return crossbow_can_fire.is_valid() and crossbow_can_fire.call()
@@ -487,6 +516,7 @@ func _begin_bow_draw() -> void:
 
 func release_inputs() -> void:
 	_ground_melee_pressed = false
+	_clear_step_attack()
 	# Touch cancellation can bypass the key-up and mouse-up handlers.
 	# Clear the input that can re-arm the Crossbow after its ammo returns.
 	_e = false
