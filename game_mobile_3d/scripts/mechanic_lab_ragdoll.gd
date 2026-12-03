@@ -802,6 +802,8 @@ func _handoff_wall_clearance() -> Vector3:
 			# The blend can free an arm while leaving its translated shoulder high.
 			# Retry the anchor fit on the cleared launch pose.
 			_fit_attack_shoulders(shift)
+			if shoulder_blocked_by_wall and shift.is_zero_approx() and overlaps.size() == 1:
+				_clear_seated_handoff_shoulders(space, overlaps[0].rid)
 		_handoff_query_snapshot.clear()
 		_handoff_box_snapshot.clear()
 		return shift
@@ -964,6 +966,26 @@ func _fit_attack_shoulders(shift := Vector3.ZERO) -> bool:
 				continue
 		_translate_handoff_part(name, arm, motion)
 	return blocked_by_wall
+
+func _clear_seated_handoff_shoulders(space: PhysicsDirectSpaceState3D, wall: RID) -> void:
+	# The anchored pose can still overlap the wall by the allowed rest depth.
+	# Clear that shallow overlap before the first solver impulse.
+	for name in ["Arm.L", "Arm.R"]:
+		var joint: Dictionary = source_joints[name]
+		var arm: PhysicalBone3D = bodies[name]
+		var pose: Transform3D = current[name]
+		var gap: Vector3 = (current[joint.parent] * joint.parent_frame).origin - (pose * joint.child_frame).origin
+		if gap.length_squared() > SOURCE_ANCHOR_TOLERANCE ** 2:
+			continue
+		if not _test_projection_motion(arm, pose, Vector3.ZERO) or _projection_hit.get_collider_rid() != wall:
+			continue
+		var motion := _shoulder_handoff_slide(arm, space, pose, gap)
+		var distance := motion.length()
+		if distance < HANDOFF_WALL_REST_OVERLAP or distance > HANDOFF_WALL_REST_OVERLAP + 3.0 * PROJECTION_COLLISION_MARGIN \
+				or (gap - motion).length_squared() > SOURCE_ANCHOR_TOLERANCE ** 2:
+			continue
+		_translate_handoff_part(name, arm, motion)
+
 
 func _translate_handoff_part(name: String, part: PhysicalBone3D, motion: Vector3) -> void:
 	var bone := part.get_bone_id()
