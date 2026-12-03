@@ -27,6 +27,8 @@ const TOWN_CASES := [
 	["19-park-court",Vector2(-27.0,-25.55),12.0],
 	["20-civic-passage",Vector2(-7.75,-16.8),16.0],
 	["21-park-evening",Vector2(-26.0,-20.0),19.4],
+	["22-park-entry-path",Vector2(-26.8,-16.8),12.0],
+	["23-cottage-stone-steps",Vector2(-32.0,-29.1),11.4],
 ]
 
 var _output: String
@@ -94,6 +96,14 @@ func _run() -> void:
 		wide.size = 27.0
 		await _settle(36)
 		await _save("17-ridge-overview")
+	if args.has("--town"):
+		var park := Layout.from_reference(Vector2(-31.0,-22.0))
+		var commons := Vector3(park.x,0.0,park.y)
+		wide.position = commons + Vector3(21.0,46.0,38.0)
+		wide.look_at(commons)
+		wide.size = 28.0
+		await _settle(36)
+		await _save("24-town-park-overview")
 	var report := {"engine":Engine.get_version_info().string,
 		"renderer":RenderingServer.get_current_rendering_method(),
 		"gpu":RenderingServer.get_video_adapter_name(),
