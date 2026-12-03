@@ -531,6 +531,7 @@ func start_phase(name: String) -> void:
 	physics_callbacks_ms.clear()
 	physics_remaining_ms.clear()
 	physics_callbacks_in_frame_us = 0
+	ticks_in_frame = 0
 	render_cpu_ms.clear()
 	render_gpu_ms.clear()
 	draw_peak = 0
@@ -552,12 +553,14 @@ func start_phase(name: String) -> void:
 
 func sample_physics_start() -> void:
 	physics_tick_started_us = Time.get_ticks_usec()
-	if ticks_in_frame == 0:
+	if first_physics_us == 0:
 		first_physics_us = physics_tick_started_us
-	ticks_in_frame += 1
 
 func sample_physics_tail() -> void:
 	if not phase.is_empty():
+		# The phase can start between the physics signal and this callback.
+		# Count only steps that contributed time to the active phase.
+		ticks_in_frame += 1
 		var now := Time.get_ticks_usec()
 		physics_callbacks_in_frame_us += now - maxi(physics_tick_started_us, phase_started_us)
 		if phase == "death" and Engine.get_physics_frames() == phase_started_tick:
@@ -580,6 +583,7 @@ func sample_frame() -> void:
 	if not frame_trace_path.is_empty():
 		record_frame_trace(us, frame_start_us)
 	last_frame_us = us
+	first_physics_us = 0
 	ticks_in_frame = 0
 	physics_callbacks_in_frame_us = 0
 	if phase.is_empty():
