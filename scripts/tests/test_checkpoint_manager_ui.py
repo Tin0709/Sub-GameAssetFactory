@@ -485,6 +485,35 @@ class DesktopTests(unittest.TestCase):
             self.assertNotIn('--headless', command)
             self.assertNotIn('--audio-driver', command)
 
+    def test_the_creek_launches_its_scene_and_can_copy_its_path(self):
+        project = self.base / 'game_mobile_3d'
+        scene = project / 'scenes/maps/the_creek/TheCreek.tscn'
+        scene.parent.mkdir(parents=True)
+        scene.touch()
+        (project / 'project.godot').touch()
+        godot = self.base / 'Godot with spaces.exe'
+        godot.touch()
+        self.app.gameplay_process = Mock(pid=1234, **{'poll.return_value': None})
+        self.app.mechanic_lab_process = Mock(pid=2345, **{'poll.return_value': None})
+        creek = Mock(pid=3456, **{'poll.return_value': None})
+        with patch.dict(os.environ, {'GODOT_BIN': str(godot)}), patch('dev.ROOT', self.base), patch(
+            'checkpoint_manager.desktop.ROOT', self.base
+        ), patch('checkpoint_manager.desktop.Popen', return_value=creek) as launch, patch.object(
+            self.root, 'clipboard_clear'
+        ), patch.object(self.root, 'clipboard_append') as clipboard:
+            self.app.godot_copy_buttons['the-creek'].invoke()
+            clipboard.assert_called_once_with(str(scene))
+            launch.assert_not_called()
+            self.app.the_creek_button.invoke()
+            self.app.the_creek_button.invoke()
+            launch.assert_called_once()
+            command = launch.call_args.args[0]
+            self.assertEqual(command[-1], 'res://scenes/maps/the_creek/TheCreek.tscn')
+            self.assertEqual(Path(command[command.index('--path') + 1]), project)
+            self.assertNotIn('--editor', command)
+            self.assertNotIn('--headless', command)
+            self.assertNotIn('--audio-driver', command)
+
     def test_blender_view_buttons_open_the_requested_views(self):
         def open_view(key):
             return {'animation': 1111, 'sabre': 2222, 'showcase': 3333, 'actions_stuff': 4444, 'grass': 5555}[key]
