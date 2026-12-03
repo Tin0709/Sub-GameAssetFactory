@@ -84,6 +84,12 @@ func _verify() -> void:
 	print("THE_CREEK_STREET player=",player.global_position," floor=",player.is_on_floor())
 	if not road_crossed or absf(player.global_position.z-Layout.STREET_Z) > .1 or not player.is_on_floor():
 		failures.append("Main Street could not be followed from west to east.")
+	var farm_route: Array[Vector2] = [
+		Vector2(53,0),Vector2(53,6),Vector2(50,9),Vector2(39,13),Vector2(31,14),
+	]
+	world.move_player(Layout.from_reference(Vector2(53,-7.3)))
+	await _ticks(20)
+	await _walk_route(player,farm_route,"Main Street to Farms")
 	for failure in failures:
 		push_error(failure)
 	print("The Creek access checks, failures=",failures.size())
@@ -95,6 +101,25 @@ func _verify() -> void:
 func _ticks(count: int) -> void:
 	for i in count:
 		await physics_frame
+
+
+func _walk_route(player: CharacterBody3D,points: Array[Vector2],label: String) -> void:
+	for point: Vector2 in points:
+		var target := Layout.from_reference(point)
+		var reached := false
+		for i in 585:
+			var here := Vector2(player.global_position.x,player.global_position.z)
+			if here.distance_squared_to(target) < .51*.51:
+				reached = true
+				break
+			player.requested_direction = (target-here).normalized()
+			await physics_frame
+		if not reached:
+			failures.append("%s blocked before %s (actor %s)" % [label,target,player.global_position])
+			break
+	player.requested_direction = Vector2.ZERO
+	await _ticks(10)
+	print("THE_CREEK_ROUTE ",label," player=",player.global_position," floor=",player.is_on_floor())
 
 
 func _diagnose(world: Node3D,player: CharacterBody3D,door: Vector2) -> void:
