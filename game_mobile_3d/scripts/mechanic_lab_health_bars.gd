@@ -2,10 +2,14 @@ extends MultiMeshInstance3D
 
 const HEALTH_SHADER := preload("res://materials/mechanic_lab_zombie_health.gdshader")
 const BATCH_SHADER := preload("res://materials/mechanic_lab_health_bars.gdshader")
+const BillboardSize := preload("res://scripts/mechanic_lab_billboard_size.gd")
 const BAR_HEIGHT := 2.16
 const BAR_SIZE := Vector2(0.86, 0.165)
 const INITIAL_CAPACITY := 128
 const FOCUS_DURATION := 1.5
+const FOCUSED_MIN_HEIGHT_PIXELS := 4.0
+const MAX_FOCUSED_HEIGHT_SCALE := 2.4
+const FOCUSED_RELEASE_TIME := 0.16
 const CULL_MIN_BARS := 32
 const CULL_MAX_CAMERA_SIZE := 12.0
 const BILLBOARD_CULL_MARGIN := Vector2(0.5, 0.5)
@@ -17,6 +21,8 @@ var _focus_only := false
 var _recent_direct_owner: Node3D
 var _recent_direct_left := 0.0
 var _recent_direct_pending := false
+var focused_height_scale := 1.0
+var _focused_draw_index := -1
 var _compact_bars := false
 var _drawn_positions := PackedVector3Array()
 var _drawn_fills := PackedColorArray()
@@ -33,7 +39,7 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var quad := make_quad()
 	# The shader rotates the quad after the usual mesh bounds check.
-	extra_cull_margin = quad.size.length() * 0.5
+	extra_cull_margin = Vector2(BAR_SIZE.x, BAR_SIZE.y * MAX_FOCUSED_HEIGHT_SCALE).length() * 0.5
 	multimesh = MultiMesh.new()
 	multimesh.mesh = quad
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -89,6 +95,18 @@ func advance_focus(delta: float) -> void:
 		_recent_direct_pending = false
 	elif _recent_direct_left > 0.0:
 		_recent_direct_left = maxf(0.0, _recent_direct_left - delta)
+	_update_focused_height()
+
+func _update_focused_height() -> void:
+	var height_scale := 1.0
+	if _recent_direct_left > 0.0:
+		var pixels := BillboardSize.orthographic_height(get_viewport().get_camera_3d(), BAR_SIZE.y)
+		if pixels > 0.0:
+			var readable_scale := clampf(FOCUSED_MIN_HEIGHT_PIXELS / pixels, 1.0, MAX_FOCUSED_HEIGHT_SCALE)
+			height_scale = lerpf(1.0, readable_scale, smoothstep(0.0, FOCUSED_RELEASE_TIME, _recent_direct_left))
+	if focused_height_scale != height_scale:
+		focused_height_scale = height_scale
+		(material_override as ShaderMaterial).set_shader_parameter("focused_height_scale", height_scale)
 
 func _focused_slot() -> int:
 	# During scene teardown, zombie feedback can unregister after the batch leaves the tree.
@@ -100,6 +118,7 @@ func _focused_slot() -> int:
 
 func _draw_focused_bar() -> void:
 	var slot := _focused_slot()
+	_set_focused_draw_index(0 if slot >= 0 else -1)
 	var count := int(slot >= 0)
 	if multimesh.visible_instance_count != count:
 		multimesh.visible_instance_count = count
@@ -108,6 +127,11 @@ func _draw_focused_bar() -> void:
 		# selected bar into the first slot of the same GPU batch.
 		multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY, _bar_position(_owners[slot])))
 		multimesh.set_instance_custom_data(0, _fills[slot])
+
+func _set_focused_draw_index(index: int) -> void:
+	if index != _focused_draw_index:
+		_focused_draw_index = index
+		(material_override as ShaderMaterial).set_shader_parameter("focused_instance", index)
 
 func add_bar(owner_node: Node3D) -> int:
 	var slot := _owners.size()
@@ -168,6 +192,7 @@ func _process(_delta: float) -> void:
 	if _compact_bars:
 		_restore_full_batch()
 		return
+	_set_focused_draw_index(_focused_slot())
 	var local_from_world := global_transform.affine_inverse()
 	var head := Vector3.UP * BAR_HEIGHT
 	for slot in _owners.size():
@@ -182,6 +207,7 @@ func _restore_full_batch() -> void:
 		_positions[slot] = _bar_position(_owners[slot])
 		_write_bar(slot)
 	multimesh.visible_instance_count = _owners.size()
+	_set_focused_draw_index(_focused_slot())
 
 func _draw_close_batch(camera: Camera3D) -> void:
 	if not _compact_bars:
@@ -194,11 +220,15 @@ func _draw_close_batch(camera: Camera3D) -> void:
 	var local_from_world := global_transform.affine_inverse()
 	var head := Vector3.UP * BAR_HEIGHT
 	var count := 0
+	var focused_slot := _focused_slot()
+	var focused_draw_index := -1
 	for slot in _owners.size():
 		var world_point := _owners[slot].global_transform * head
 		var view_point := view_from_world * world_point
 		if absf(view_point.x) > limits.x or absf(view_point.y) > limits.y:
 			continue
+		if slot == focused_slot:
+			focused_draw_index = count
 		var point := local_from_world * world_point
 		var fill := _fills[slot]
 		if count == _drawn_positions.size():
@@ -216,6 +246,11 @@ func _draw_close_batch(camera: Camera3D) -> void:
 		count += 1
 	if count != multimesh.visible_instance_count:
 		multimesh.visible_instance_count = count
+	_set_focused_draw_index(focused_draw_index)
+
+func focused_layout_index() -> int:
+	var slot := _focused_slot()
+	return 0 if _focus_only and slot >= 0 else slot
 
 func positions_for_damage_layout() -> PackedVector3Array:
 	if _focus_only:

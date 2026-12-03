@@ -1,6 +1,7 @@
 extends MultiMeshInstance3D
 
 const SHADER := preload("res://materials/mechanic_lab_damage_numbers.gdshader")
+const BillboardSize := preload("res://scripts/mechanic_lab_billboard_size.gd")
 const HealthBars := preload("res://scripts/mechanic_lab_health_bars.gd")
 const DIGIT_SIZE := 32
 const DIGIT_COUNT := 10
@@ -30,7 +31,8 @@ const DENSE_LAYOUT_MAX_CELLS := 2048
 # that can reach into the number, then test the actual rectangles.
 const BAR_LAYOUT_CELL := 1.2
 # Cover rounding at cell boundaries before the exact rectangle test.
-const BAR_QUERY_PADDING := HealthBars.BAR_SIZE * 0.5 + Vector2(0.0001, 0.0001)
+const BAR_QUERY_PADDING := Vector2(HealthBars.BAR_SIZE.x, HealthBars.BAR_SIZE.y * HealthBars.MAX_FOCUSED_HEIGHT_SCALE) \
+	* 0.5 + Vector2(0.0001, 0.0001)
 const LAYOUT_POP_SCALE := 1.16
 const POP_TRAVEL := 1.0 - (1.0 - POP_DURATION / NUMBER_DURATION) ** 2
 const DIRECT_POP_TRAVEL := 1.0 - (1.0 - POP_DURATION / DIRECT_RISE_DURATION) ** 3
@@ -248,14 +250,7 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 	multimesh.visible_instance_count = glyph_count
 
 static func direct_glyph_scale(camera: Camera3D) -> float:
-	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
-		return 1.0
-	var basis := camera.global_basis
-	var start := camera.global_position - basis.z * (camera.near + 1.0)
-	var end := start + basis.y * (DIGIT_SIZE * NUMBER_PIXEL_SIZE)
-	var span := camera.unproject_position(end) - camera.unproject_position(start)
-	# Camera projections use logical viewport coordinates under canvas stretching.
-	var pixels := camera.get_viewport().get_final_transform().basis_xform(span).length()
+	var pixels := BillboardSize.orthographic_height(camera, DIGIT_SIZE * NUMBER_PIXEL_SIZE)
 	if pixels <= 0.0:
 		return 1.0
 	return clampf(DIRECT_GLYPH_MIN_PIXELS / pixels, 1.0, DIRECT_GLYPH_MAX_SCALE)
@@ -620,8 +615,13 @@ func _damage_bar_cells(side: Vector3, up: Vector3) -> Dictionary:
 	var cells := {}
 	if health_bars == null:
 		return cells
-	var size := HealthBars.BAR_SIZE
-	for point in health_bars.positions_for_damage_layout():
+	var focused_index := health_bars.focused_layout_index()
+	var positions := health_bars.positions_for_damage_layout()
+	for index in positions.size():
+		var point := positions[index]
+		var size := HealthBars.BAR_SIZE
+		if index == focused_index:
+			size.y *= health_bars.focused_height_scale
 		var centre := Vector2(point.dot(side), point.dot(up))
 		var coordinate := Vector2i((centre / BAR_LAYOUT_CELL).floor())
 		var cell := (coordinate.y << 16) + coordinate.x
