@@ -299,7 +299,19 @@ func run() -> void:
 		await traverse(lab, "run %d Hz" % hz, {"run": true})
 		await traverse(lab, "diagonal %d Hz" % hz, {
 			"start": Vector3(-0.8, 0.03, -0.7), "direction": Vector2(1, -1).normalized()})
+		for side in [-1.0, 1.0]:
+			var inward := Vector2(side, -1.0).normalized()
+			var corner := Vector3(-side * 0.4, 0.03, -1.5) - Vector3(inward.x, 0, inward.y)
+			await traverse(lab, "run into corner (%d) %d Hz" % [side, hz], {
+				"start": corner, "direction": inward, "run": true})
 	Engine.physics_ticks_per_second = 60
+	var inward := Vector2(1, -1).normalized()
+	var corner := Vector3(-0.4, 0.03, -1.5) - Vector3(inward.x, 0, inward.y)
+	await traverse(lab, "diagonal corner under a low ceiling", {
+		"start": corner, "direction": inward, "run": true, "ceiling": true, "should_climb": false})
+	await traverse(lab, "diagonal movement out past the corner", {
+		"start": Vector3(0.4, 0.03, -1.5) - Vector3(inward.x, 0, inward.y),
+		"direction": inward, "run": true, "should_climb": false})
 	await traverse(lab, "disabled", {"enabled": false, "should_climb": false})
 	await traverse(lab, "over height", {"height": 1.015, "should_climb": false})
 	await traverse(lab, "wall", {"height": 2.5, "should_climb": false, "run": true})
