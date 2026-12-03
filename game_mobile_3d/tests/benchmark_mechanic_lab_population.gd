@@ -25,6 +25,11 @@ const POPULATIONS := [1, 10, 25, 50, 100, 150, 200]
 const RENDER_SIZE := Vector2i(960, 540)
 const FIXTURE_HP := 10000
 const COMBO_SECONDS := 15.0
+const FRAME_TRACE_COLUMNS := [
+	"cycle", "population", "phase", "tick", "frame_us", "process_to_draw_us",
+	"draw_us", "between_frames_us", "physics_us", "physics_ticks",
+	"refill_us", "refills", "contacts", "deaths", "physics_callbacks_us", "physics_remaining_us",
+]
 const SOAK_SAMPLE_INTERVAL_SECONDS := 5
 const FIXED_TICK_SPAWN_DEADLINE := 0x7FFFFFFFFFFFFFFF
 const FRAME_RATES := {"app": 0, "30": 30, "60": 60}
@@ -78,7 +83,9 @@ var combo_seconds := COMBO_SECONDS
 var use_hud_spawn := false
 var failures: Array[String] = []
 var frame_trace_path := ""
-var frame_trace_rows: Array[Array] = []
+var frame_trace_values := PackedInt64Array()
+var frame_trace_phases: Array[String] = []
+var frame_trace_phase_index := -1
 var pre_draw_us := -1
 var post_draw_us := -1
 var refill_us := 0
@@ -467,6 +474,8 @@ func record_soak_sample(tick: int, fixture_combat_events: int, ragdolls: int) ->
 		"static_bytes": int(Performance.get_monitor(Performance.MEMORY_STATIC)),
 		"video_bytes": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)),
 		"fixture_combat_events": fixture_combat_events,
+		"fixture_frame_trace_rows": frame_trace_values.size() / FRAME_TRACE_COLUMNS.size(),
+		"fixture_frame_trace_payload_bytes": frame_trace_values.size() * 8,
 	}))
 
 func refill_crowd(spawned_total: int) -> int:
@@ -535,6 +544,11 @@ func start_phase(name: String) -> void:
 	phase_started_us = Time.get_ticks_usec()
 	phase_started_tick = Engine.get_physics_frames()
 	phase = name
+	if not frame_trace_path.is_empty():
+		frame_trace_phase_index = frame_trace_phases.find(name)
+		if frame_trace_phase_index < 0:
+			frame_trace_phase_index = frame_trace_phases.size()
+			frame_trace_phases.append(name)
 
 func sample_physics_start() -> void:
 	physics_tick_started_us = Time.get_ticks_usec()
@@ -598,12 +612,26 @@ func record_frame_trace(now_us: int, frame_start_us: int) -> void:
 		# The rendering server measurements elsewhere can describe an earlier frame.
 		var physics_start := maxi(first_physics_us, frame_start_us) if ticks_in_frame > 0 else now_us
 		var draw_measured := frame_start_us <= pre_draw_us and pre_draw_us <= post_draw_us and post_draw_us <= physics_start
-		frame_trace_rows.append([cycle, population, phase, Engine.get_physics_frames() - phase_started_tick,
-			now_us - frame_start_us, pre_draw_us - frame_start_us if draw_measured else -1,
-			post_draw_us - pre_draw_us if draw_measured else -1,
-			physics_start - post_draw_us if draw_measured else -1, now_us - physics_start, ticks_in_frame,
-			refill_us, refills, contacts_this_frame, deaths_this_frame,
-			physics_callbacks_in_frame_us, now_us - physics_start - physics_callbacks_in_frame_us])
+		# Store numeric samples without keeping a Variant array for each frame.
+		# The exported phase name is resolved from its index after the run.
+		var offset := frame_trace_values.size()
+		frame_trace_values.resize(offset + FRAME_TRACE_COLUMNS.size())
+		frame_trace_values[offset] = cycle
+		frame_trace_values[offset + 1] = population
+		frame_trace_values[offset + 2] = frame_trace_phase_index
+		frame_trace_values[offset + 3] = Engine.get_physics_frames() - phase_started_tick
+		frame_trace_values[offset + 4] = now_us - frame_start_us
+		frame_trace_values[offset + 5] = pre_draw_us - frame_start_us if draw_measured else -1
+		frame_trace_values[offset + 6] = post_draw_us - pre_draw_us if draw_measured else -1
+		frame_trace_values[offset + 7] = physics_start - post_draw_us if draw_measured else -1
+		frame_trace_values[offset + 8] = now_us - physics_start
+		frame_trace_values[offset + 9] = ticks_in_frame
+		frame_trace_values[offset + 10] = refill_us
+		frame_trace_values[offset + 11] = refills
+		frame_trace_values[offset + 12] = contacts_this_frame
+		frame_trace_values[offset + 13] = deaths_this_frame
+		frame_trace_values[offset + 14] = physics_callbacks_in_frame_us
+		frame_trace_values[offset + 15] = now_us - physics_start - physics_callbacks_in_frame_us
 	pre_draw_us = -1
 	post_draw_us = -1
 	refill_us = 0
@@ -615,12 +643,24 @@ func save_frame_trace() -> bool:
 	var file := FileAccess.open(frame_trace_path, FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify({
-		"columns": ["cycle", "population", "phase", "tick", "frame_us", "process_to_draw_us",
-			"draw_us", "between_frames_us", "physics_us", "physics_ticks",
-			"refill_us", "refills", "contacts", "deaths", "physics_callbacks_us", "physics_remaining_us"],
-		"fps_cap": Engine.max_fps, "physics_hz": Engine.physics_ticks_per_second, "rows": frame_trace_rows,
-	}))
+	var header := JSON.stringify({
+		"columns": FRAME_TRACE_COLUMNS, "fps_cap": Engine.max_fps,
+		"physics_hz": Engine.physics_ticks_per_second,
+	})
+	if not file.store_string(header.trim_suffix("}") + ",\"rows\":["):
+		return false
+	var row: Array = []
+	row.resize(FRAME_TRACE_COLUMNS.size())
+	for offset in range(0, frame_trace_values.size(), row.size()):
+		for index in row.size():
+			row[index] = frame_trace_values[offset + index]
+		row[2] = frame_trace_phases[frame_trace_values[offset + 2]]
+		var separator := "" if offset == 0 else ","
+		if not file.store_string(separator + JSON.stringify(row)):
+			return false
+	if not file.store_string("]}"):
+		return false
+	file.flush()
 	return file.get_error() == OK
 
 func finish_phase() -> void:
