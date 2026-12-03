@@ -153,6 +153,7 @@ const CROWD_RETRY_MIN_ZOMBIES := 32
 const BLOCKED_CHASE_RETRY_HZ := 30.0
 const PACKED_WALK_RETRY_HZ := 15.0
 const BLOCKED_WALK_MAX_SPEED_SQUARED := 0.01
+const STALLED_GAIT_IDLE_DELAY := 0.22
 const BLOCKER_MOVE_DISTANCE_SQUARED := 0.025 * 0.025
 const WALK_DESTINATION_MOVE_DISTANCE_SQUARED := 0.10 * 0.10
 const MELEE_RANGE := 1.36
@@ -288,6 +289,9 @@ var _roam_wait := LAB_ROAM_DELAY
 var _roam_blocked_seconds := 0.0
 var _roam_rng := RandomNumberGenerator.new()
 var _stationary_gait_phase := -1.0
+var _gait_requested := false
+var _stalled_gait_seconds := 0.0
+var _standing_while_blocked := false
 var _idle_audio_index := 0
 var _idle_audio_phase := 0.0
 var _idle_audio_period := 0.0
@@ -643,6 +647,7 @@ func _physics_process(delta: float) -> void:
 		var stride := maxi(1, roundi(Engine.physics_ticks_per_second / LAB_CROWD_SIGHT_HZ))
 		sample_ai = Engine.get_physics_frames() % stride == _crowd_slot % stride
 	var current_clip := animation.current_animation
+	_gait_requested = false
 	if in_lab:
 		_update_target_sight(delta, sample_ai, position_now, current_clip)
 	var controlled_time := maxf(0.0, delta - _knockback_control_left)
@@ -661,7 +666,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity += get_gravity() * _gravity_scale(ZOMBIE_GRAVITY) * delta
 	var crowd_walking := crowd and not pushed and controlled_time == delta and not travel.is_zero_approx() \
-		and animation.current_animation in WALK_STEP_NOTIFIES
+		and (animation.current_animation in WALK_STEP_NOTIFIES or (_standing_while_blocked and _gait_requested))
 	var destination := Vector3.ZERO
 	if crowd_walking:
 		destination = _roam_destination
@@ -685,6 +690,8 @@ func _physics_process(delta: float) -> void:
 		if _blocked_walk or _blocking_zombie_id != 0:
 			_update_walk_blocker(destination)
 	_update_air_animation(travel)
+	if in_lab:
+		_update_stalled_gait(delta)
 	var held_pose := _advance_animation(delta, travel)
 	if _actions_landing_time >= 0.0:
 		_advance_landing(delta)
@@ -834,7 +841,8 @@ func _advance_animation(delta: float, travel: Vector3) -> bool:
 				# a short final step and the lower speed along oblique walls.
 				var speed := CHASE_SPEED if clip == Gait.RUN else LAB_ROAM_SPEED
 				delta *= clampf(motion.dot(global_basis.z) / speed, 0.0, 1.0)
-		var play_idle := state == IDLE and idle_audio.has_connections()
+		var play_idle := state == IDLE and idle_audio.has_connections() \
+			and not (_standing_while_blocked and _target_aggressive)
 		var clip_drives_audio := play_steps or (play_idle and _idle_audio_period <= 0.0)
 		var previous_phase := animation.current_animation_position if clip_drives_audio else 0.0
 		var held_pose := false
@@ -1569,6 +1577,9 @@ func _play_loop(clip: StringName) -> void:
 			animation.seek(phase)
 
 func _play_gait() -> void:
+	_gait_requested = true
+	if _standing_while_blocked:
+		return
 	var clip := _walk_clip
 	if actions_stuff_animation and _actions_has_move:
 		clip = ActionsStuff.MOVE
@@ -1595,6 +1606,29 @@ func _play_gait() -> void:
 	var phase := fposmod(progress - Gait.plant_phase(previous) + Gait.plant_phase(clip), 1.0)
 	animation.play(clip, 0.13)
 	animation.seek(phase * animation.current_animation_length)
+
+func _update_stalled_gait(delta: float) -> void:
+	if not _gait_requested or not is_on_floor() or _is_air_clip(animation.assigned_animation):
+		_stalled_gait_seconds = 0.0
+		_standing_while_blocked = false
+		return
+	var motion := get_real_velocity()
+	var moving := not _skipped_blocked_step and Vector2(motion.x, motion.z).length_squared() >= BLOCKED_WALK_MAX_SPEED_SQUARED
+	if moving:
+		_stalled_gait_seconds = 0.0
+		if _standing_while_blocked:
+			_standing_while_blocked = false
+			_play_gait()
+		return
+	if _standing_while_blocked:
+		if not animation.is_playing():
+			_play_loop(IDLE)
+		return
+	_stalled_gait_seconds += delta
+	if _stalled_gait_seconds >= STALLED_GAIT_IDLE_DELAY:
+		# Keep the blocked movement retries active while the visible pose settles.
+		_standing_while_blocked = true
+		_play_loop(IDLE)
 
 func _is_air_clip(clip: StringName) -> bool:
 	return clip == ActionsStuff.JUMP or clip == ActionsStuff.FALL
