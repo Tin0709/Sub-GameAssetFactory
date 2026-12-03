@@ -3,6 +3,7 @@ extends RefCounted
 
 const TerrainSources = preload("res://scripts/world_map_source_terrain.gd")
 const Grove = preload("res://scripts/world_map_grove.gd")
+const Geography = preload("res://scenes/maps/the_creek/creek_geography.gd")
 const OAK_MATERIAL := preload("res://materials/world_map_grove.gdshader")
 const SOURCE_EDITION := "2026-10-25 19-26-25/Game/Spicewood/"
 const WATER_FLOW := "Materials/Master/EnvironmentProps/Water/Textures/T_SpicewoodWaterFlow.png"
@@ -78,6 +79,13 @@ func landscape_materials() -> Dictionary:
 			meadow.shader = preload("res://scenes/maps/the_creek/creek_meadow.gdshader")
 			meadow.set_shader_parameter("source_tile",material.albedo_texture)
 			result[surface] = meadow
+		elif surface in [&"road",&"sidewalk"] and material.albedo_texture != null:
+			var paving := ShaderMaterial.new()
+			paving.shader = preload("res://scenes/maps/the_creek/creek_paving.gdshader")
+			paving.set_shader_parameter("source_tile",material.albedo_texture)
+			paving.set_shader_parameter("road",surface == &"road")
+			paving.set_shader_parameter("street_center_z",Geography.ROAD_Z)
+			result[surface] = paving
 		elif surface in [&"ridge_stone",&"ridge_path"] and material.albedo_texture != null:
 			var bedrock := ShaderMaterial.new()
 			bedrock.shader = preload("res://scenes/maps/the_creek/creek_bedrock.gdshader")
