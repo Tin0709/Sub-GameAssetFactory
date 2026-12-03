@@ -3,6 +3,8 @@ extends Node3D
 const Layout = preload("res://scenes/maps/the_creek/creek_layout.gd")
 const Terrain = preload("res://scenes/maps/the_creek/creek_terrain.gd")
 const Geography = preload("res://scenes/maps/the_creek/creek_geography.gd")
+const DayNight = preload("res://scripts/biome_day_night.gd")
+const Lighting = preload("res://assets/graphics/biomes/humid_woodland.tres")
 const TREE_SPACING := 4.4
 const TREE_CELL := 18.
 const OAK_ORIENTATIONS: Array[Basis] = [
@@ -19,7 +21,10 @@ var _world: Node3D
 var _terrain: Terrain
 var _fence_mesh: Mesh
 var _lamp_data: Array[Dictionary] = []
-var _hour := 12.
+var _lamp_phase := -1.0
+var _lamp_glass: StandardMaterial3D
+var _lit_glass_color := Color.WHITE
+var _lit_glass_energy := 0.0
 var _creek_audio: Array[AudioStreamPlayer3D] = []
 
 
@@ -95,6 +100,16 @@ func _place_lamp(district: String, point: Vector2, pedestrian: bool) -> void:
 	var pole := place("kit","lamppost",district,point,0.)
 	if pole == null:
 		return
+	for mesh: MeshInstance3D in pole.find_children("*","MeshInstance3D",true,false):
+		for index: int in mesh.mesh.get_surface_count():
+			var surface := mesh.mesh.surface_get_material(index) as StandardMaterial3D
+			if surface == null or not surface.emission_enabled:
+				continue
+			if _lamp_glass == null:
+				_lamp_glass = surface.duplicate() as StandardMaterial3D
+				_lit_glass_color = surface.albedo_color
+				_lit_glass_energy = surface.emission_energy_multiplier
+			mesh.set_surface_override_material(index,_lamp_glass)
 	var light := OmniLight3D.new()
 	light.position = Vector3(.08,2.69,0.)
 	light.light_color = Color("ffc47c")
@@ -596,12 +611,20 @@ func _plantable(p: Vector2) -> bool:
 
 
 func set_hour(value: float) -> void:
-	_hour = value
+	var phase := clampf(DayNight.sample_curve(Lighting.path_fixture_by_hour,value/24.0,0.0),0.0,1.0)
+	if is_equal_approx(phase,_lamp_phase):
+		return
+	_lamp_phase = phase
+	if _lamp_glass != null:
+		var unlit := _lit_glass_color * Color(0.53,0.51,0.48)
+		_lamp_glass.albedo_color = unlit.lerp(_lit_glass_color,phase)
+		_lamp_glass.emission_energy_multiplier = _lit_glass_energy*phase
+	for lamp: Dictionary in _lamp_data:
+		var light: OmniLight3D = lamp.light
+		light.light_energy = phase * float(lamp.night_energy)
 
 
 func update_access(spot: Vector2) -> void:
-	var night := smoothstep(17.2,19.,_hour) if _hour > 12. else 1. - smoothstep(5.0,7.1,_hour)
 	for lamp: Dictionary in _lamp_data:
 		var light: OmniLight3D = lamp.light
-		light.visible = night > .02 and spot.distance_squared_to(lamp.point) < 400.
-		light.light_energy = night * float(lamp.night_energy)
+		light.visible = _lamp_phase > .02 and spot.distance_squared_to(lamp.point) < 400.

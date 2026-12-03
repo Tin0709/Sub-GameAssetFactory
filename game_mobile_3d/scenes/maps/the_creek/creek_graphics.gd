@@ -84,6 +84,8 @@ func _apply_finish(phase: float) -> void:
 	if _finish == null:
 		return
 	_finish_weight = clampf(DayNight.sample_curve(PROFILE.adaptive_bloom_by_hour, phase, 1.), 0., 1.)
+	if is_equal_approx(_finish_weight,1.0):
+		_finish_weight = 1.0
 	var active := PROFILE.adaptive_bloom and _finish_weight > 0. and _camera.is_current() and _finish.failure().is_empty()
 	_finish.enabled = active
 	set_process(false)
@@ -125,6 +127,7 @@ func finish_status() -> Dictionary:
 		return {}
 	var status := _finish.snapshot()
 	status["active"] = _finish.enabled
+	status["scene_edges_active"] = _finish.enabled and bool(status.get("scene_edges_active",false))
 	status["native_glow_active"] = _environment.glow_enabled
 	status["fog_density"] = _environment.fog_density
 	return status
