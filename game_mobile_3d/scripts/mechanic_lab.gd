@@ -403,12 +403,14 @@ var _pending_attack_audio: Array[Dictionary] = []
 var _slam_burst_point: Vector3
 var _slam_burst_normal := Vector3.UP
 var _slam_burst_serial := -1
+var _slam_burst_receiver_id := 0
 var _pending_landing_sparks: Dictionary = {}
 var _light_serial := -1
 var _light_remaining := 0.0
 var _light_peak := 0.0
 var _light_pending := false
 var _light_sample_time := -1.0
+var _light_receiver_id := 0
 var _contact_light_cues: Array[Dictionary] = []
 var _player_flash_remaining := 0.0
 var _player_flash_pending := false
@@ -2486,6 +2488,7 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 	_slam_burst_point = burst.position
 	_slam_burst_normal = burst.normal
 	_slam_burst_serial = serial
+	_slam_burst_receiver_id = burst.receiver_id
 	$Zombies.land_sabre(point, facing, serial, fall_height)
 	if player.gauntlets_equipped:
 		var support := _floor_landing_contact_at(point)
@@ -2581,11 +2584,14 @@ func _landing_impact_anchor(point: Vector3, facing: Vector3, floor_height: float
 	ray.to = candidate - probe
 	var floor_contact := space.intersect_ray(ray)
 	if not floor_contact.is_empty() and floor_contact.normal.y >= cos(player.floor_max_angle):
-		return {"position": floor_contact.position, "normal": floor_contact.normal}
+		return {"position": floor_contact.position, "normal": floor_contact.normal,
+			"receiver_id": floor_contact.collider_id}
 
 	# At a ledge, use the sole's actual touchdown support even if the
 	# projected burst would reach the lower floor or empty space.
-	return {"position": support.get("position", origin), "normal": normal}
+	var receiver: CollisionObject3D = support.get("body")
+	return {"position": support.get("position", origin), "normal": normal,
+		"receiver_id": receiver.get_instance_id() if receiver != null else 0}
 
 func _on_sabre_landing(point: Vector3, serial: int) -> void:
 	if _equipped_weapon == Weapon.SABRE:
@@ -2600,6 +2606,7 @@ func _on_sabre_landing(point: Vector3, serial: int) -> void:
 		_slam_burst_point = point
 		_slam_burst_normal = Vector3.UP
 		_slam_burst_serial = serial
+		_slam_burst_receiver_id = 0
 	var frame := Engine.get_physics_frames()
 	if _combat_pose_frame == frame:
 		_show_landing_burst(_slam_burst_point, serial, player.effects.clock, landing_audio)
@@ -2609,16 +2616,22 @@ func _on_sabre_landing(point: Vector3, serial: int) -> void:
 
 func _show_landing_burst(point: Vector3, serial: int, sample_time: float, landing_audio := Callable()) -> void:
 	var spark_origin := point + _slam_burst_normal * 0.12
-	if _equipped_weapon == Weapon.CURVED_GREATSWORD:
+	var delayed := _equipped_weapon == Weapon.CURVED_GREATSWORD
+	if delayed:
 		sample_time += CurvedGreatsword.AIR_SURFACE_POSE_DELAY
-		# The legacy spark pool clamps future birth times to its current clock.
-		_pending_landing_sparks = {"origin": spark_origin, "normal": _slam_burst_normal, "time": sample_time}
-	else:
-		_emit_landing_sparks(spark_origin, _slam_burst_normal, sample_time)
-	_start_contact_light(point + Vector3.UP * 0.60, serial, 2.3, sample_time)
+	var receiver_id := _slam_burst_receiver_id if serial == _slam_burst_serial else 0
+	var has_receiver := _impact_receiver_exists(receiver_id)
+	if has_receiver:
+		if delayed:
+			# The legacy spark pool clamps future birth times to its current clock.
+			_pending_landing_sparks = {"origin": spark_origin, "normal": _slam_burst_normal,
+				"time": sample_time, "receiver_id": receiver_id}
+		else:
+			_emit_landing_sparks(spark_origin, _slam_burst_normal, sample_time)
+		_start_contact_light(point + Vector3.UP * 0.60, serial, 2.3, sample_time, receiver_id)
 	if landing_audio.is_valid():
 		_queue_attack_audio(landing_audio, sample_time)
-	if _equipped_weapon == Weapon.AXE:
+	if has_receiver and _equipped_weapon == Weapon.AXE:
 		var contact := _floor_contact_at(point, true)
 		if not contact.is_empty() and absf(contact.position.y - point.y) <= 0.06:
 			if _movement_dust != null:
@@ -2627,6 +2640,12 @@ func _show_landing_burst(point: Vector3, serial: int, sample_time: float, landin
 				# The dust pool reveals this burst on the contact render tick.
 				_pending_ground_surface_audio.append({"tick": Engine.get_physics_frames(),
 					"point": contact.position, "surface": contact.surface})
+
+static func _impact_receiver_exists(receiver_id: int) -> bool:
+	if receiver_id == 0:
+		return true
+	var receiver := instance_from_id(receiver_id) as CollisionObject3D
+	return receiver != null and receiver.is_inside_tree() and not receiver.is_queued_for_deletion()
 
 func _emit_landing_sparks(origin: Vector3, normal: Vector3, sample_time: float) -> void:
 	_landing_spark_origin = origin
@@ -3466,9 +3485,12 @@ func _sample_combat_fx() -> void:
 		_sample_ranged_wall_mask()
 	if not _pending_tool_ground_cues.is_empty():
 		_show_tool_ground_cues()
-	if not _pending_landing_sparks.is_empty() and _pending_landing_sparks.time <= player.effects.clock:
-		_emit_landing_sparks(_pending_landing_sparks.origin, _pending_landing_sparks.normal, _pending_landing_sparks.time)
-		_pending_landing_sparks.clear()
+	if not _pending_landing_sparks.is_empty():
+		if not _impact_receiver_exists(_pending_landing_sparks.receiver_id):
+			_pending_landing_sparks.clear()
+		elif _pending_landing_sparks.time <= player.effects.clock:
+			_emit_landing_sparks(_pending_landing_sparks.origin, _pending_landing_sparks.normal, _pending_landing_sparks.time)
+			_pending_landing_sparks.clear()
 	if _pending_melee_contact_fx.is_empty() and _slam_burst_frame < 0:
 		_remember_blade_pose()
 		return
@@ -3603,23 +3625,25 @@ func _weapon_contact_audio_position(visual: Dictionary, index: int) -> Vector3:
 			point = contact.audio_point
 	return point
 
-func _start_contact_light(point: Vector3, serial: int, energy: float, sample_time := -1.0) -> void:
+func _start_contact_light(point: Vector3, serial: int, energy: float, sample_time := -1.0,
+		receiver_id := 0) -> void:
 	if _light_serial == serial:
 		return
 	_light_serial = serial
 	var idle := not _light_pending and not _impact_light.visible
 	var immediate := sample_time < 0.0 and (not _light_pending or _light_sample_time < 0.0)
 	if _contact_light_cues.is_empty() and (idle or immediate):
-		_set_contact_light(point, energy, sample_time)
+		_set_contact_light(point, energy, sample_time, receiver_id)
 		_light_pending = true
 		_impact_light.visible = sample_time < 0.0
 		return
-	_contact_light_cues.append({"point": point, "energy": energy, "time": sample_time})
+	_contact_light_cues.append({"point": point, "energy": energy, "time": sample_time, "receiver_id": receiver_id})
 
-func _set_contact_light(point: Vector3, energy: float, sample_time: float) -> void:
+func _set_contact_light(point: Vector3, energy: float, sample_time: float, receiver_id: int) -> void:
 	_light_peak = energy
 	_light_remaining = CONTACT_LIGHT_DURATION
 	_light_sample_time = sample_time
+	_light_receiver_id = receiver_id
 	_impact_light.global_position = point
 	_sample_contact_shadows(point)
 	_impact_light.light_energy = _light_peak
@@ -3627,12 +3651,20 @@ func _set_contact_light(point: Vector3, energy: float, sample_time: float) -> vo
 func _present_contact_light(delta: float) -> void:
 	if not _light_pending and not _impact_light.visible and _contact_light_cues.is_empty():
 		return
+	if _light_pending and not _impact_light.visible and not _impact_receiver_exists(_light_receiver_id):
+		_light_pending = false
+		_light_sample_time = -1.0
+		_light_receiver_id = 0
+		_clear_contact_shadows()
 	var ready_time: float = player.render_presenter.display_clock + ContactSparks.CONTACT_TIME_EPSILON
 	var ready: Dictionary = {}
 	# Keep the active light until its replacement can draw. If several
 	# impacts share a frame, only the most recently requested ready cue needs the light.
 	for index in range(_contact_light_cues.size() - 1, -1, -1):
 		var cue := _contact_light_cues[index]
+		if not _impact_receiver_exists(cue.receiver_id):
+			_contact_light_cues.remove_at(index)
+			continue
 		if cue.time > ready_time:
 			continue
 		if ready.is_empty():
@@ -3642,8 +3674,9 @@ func _present_contact_light(delta: float) -> void:
 		if _light_pending and _light_sample_time > ready_time:
 			_contact_light_cues.push_front({
 				"point": _impact_light.global_position, "energy": _light_peak, "time": _light_sample_time,
+				"receiver_id": _light_receiver_id,
 			})
-		_set_contact_light(ready.point, ready.energy, ready.time)
+		_set_contact_light(ready.point, ready.energy, ready.time, ready.receiver_id)
 		_light_pending = false
 		_impact_light.show()
 	elif _light_pending:
@@ -3765,12 +3798,14 @@ func _clear_contact_light() -> void:
 	_slam_burst_frame = -1
 	_slam_burst_audio = Callable()
 	_slam_burst_serial = -1
+	_slam_burst_receiver_id = 0
 	_pending_landing_sparks.clear()
 	_light_serial = -1
 	_light_remaining = 0.0
 	_light_pending = false
 	_contact_light_cues.clear()
 	_light_sample_time = -1.0
+	_light_receiver_id = 0
 	_impact_light.light_energy = 0.0
 	_impact_light.hide()
 	_clear_contact_shadows()
