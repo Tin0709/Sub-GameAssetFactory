@@ -233,6 +233,12 @@ func check_spark_off_budget() -> void:
 	await process_frame
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--gauntlet-contact-spark"):
+		await check_gauntlet_contact_spark_origins()
+		await check_gauntlet_contact_spark_origins(true, -0.32)
+		print("LAB_GAUNTLET_CONTACT_SPARK failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--blade-contact-spark"):
 		await check_blade_contact_spark_origin()
 		print("LAB_BLADE_CONTACT_SPARK failures=", failures)
@@ -268,6 +274,7 @@ func run() -> void:
 	check_visible_blade_capsule_origin()
 	await check_blade_contact_spark_origin()
 	await check_gauntlet_contact_spark_origins()
+	await check_gauntlet_contact_spark_origins(true, -0.32)
 	await check_flash_during_render_hitch()
 	await check_body_flash_release()
 	await check_splash_flash_strength()
@@ -1683,7 +1690,7 @@ func check_blade_contact_spark_origin() -> void:
 		zombie.free()
 	lab.free()
 
-func check_gauntlet_contact_spark_origins() -> void:
+func check_gauntlet_contact_spark_origins(baby := false, lateral := 0.0) -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -1693,12 +1700,12 @@ func check_gauntlet_contact_spark_origins() -> void:
 		lab.reset_player()
 		await ticks(12)
 		lab._select_weapon(lab.Weapon.BASIC_GAUNTLETS if basic else lab.Weapon.GAUNTLETS)
-		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, basic):
+		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, baby):
 			check(false, "The Gauntlets fixture spawns its real target")
 			break
 		var target = group.get_child(0)
 		target.set_physics_process(false)
-		target.global_position = lab.player.global_position + lab.player.visual.global_basis.z * 1.34
+		target.global_position = lab.player.global_position + lab.player.visual.global_basis.z * 1.34 + lab.player.visual.global_basis.x * lateral
 		target.health = 100
 		var centres: Array[Vector3] = []
 		var frames: Array[int] = []
@@ -1709,6 +1716,7 @@ func check_gauntlet_contact_spark_origins() -> void:
 		var short_bursts: Array[bool] = []
 		var close_streak_counts: Array[int] = []
 		var contact_times: Array[float] = []
+		var buried_births: Array[int] = []
 		var record_time := func(index: int, _clip, _serial, at: float):
 			if index == contact_times.size():
 				contact_times.append(at)
@@ -1754,10 +1762,17 @@ func check_gauntlet_contact_spark_origins() -> void:
 			var compact := true
 			var close_streaks := 0
 			var count := 0
+			var buried := 0
+			var capsule: Vector2 = target.contact_capsule_dimensions()
+			var center := centres[shown.size()]
+			var axis_start := center - Vector3.UP * capsule.y
+			var axis_end := center + Vector3.UP * capsule.y
 			for spark in sparks._particles:
 				if spark.age < spark.lifetime and is_zero_approx(spark.age):
 					var direction: Vector3 = spark.velocity.normalized()
 					origin += spark.contact_point
+					var nearest := Geometry3D.get_closest_point_to_segment(spark.origin, axis_start, axis_end)
+					buried += int(spark.origin.distance_to(nearest) < capsule.x - 0.0005)
 					var gap: float = (spark.origin - spark.contact_point).dot(direction) - spark.length * 0.5
 					if gap <= 0.065:
 						close_streaks += 1
@@ -1774,6 +1789,7 @@ func check_gauntlet_contact_spark_origins() -> void:
 						contains_streaks = contains_streaks and bounds.encloses(pose * instances.mesh.get_aabb())
 					check(contains_streaks, "The Gauntlets renderer has bounds for every streak on its birth frame")
 				shown.append(origin / count)
+				buried_births.append(buried)
 				var facing: Basis = lab.player.visual.global_basis.orthonormalized()
 				directions.append(facing.inverse() * axis.normalized())
 				light_positions.append(lab.get_node("CombatImpactLight").global_position)
@@ -1793,6 +1809,9 @@ func check_gauntlet_contact_spark_origins() -> void:
 			check(close_streak_counts[i] == 3,
 				"Gauntlets hit %d has three near-contact streaks and six outer streaks (%d near)"
 				% [i + 1, close_streak_counts[i]])
+			check(buried_births[i] == 0,
+				"No gauntlet streak is born inside the struck capsule (basic=%s baby=%s hit=%d buried=%d)"
+				% [basic, baby, i + 1, buried_births[i]])
 			check(short_bursts[i], "Gauntlets hit %d uses short, compact contact streaks" % (i + 1))
 			check(light_positions[i].distance_to(expected[i]) < 0.001,
 				"Gauntlets hit %d lights the same surface point as its streaks" % (i + 1))
@@ -1804,7 +1823,7 @@ func check_gauntlet_contact_spark_origins() -> void:
 					check(direction.y > 0.85, "The uppercut streaks fan upward with the right fist")
 				2:
 					check(direction.x < -0.50 and direction.z > 0.40, "The finisher streaks fan across the body with the left fist")
-			print("GAUNTLET_SPARK_ORIGIN basic=", basic, " attack=", i + 1, " error_m=", error, " direction=", direction)
+			print("GAUNTLET_SPARK_ORIGIN basic=", basic, " attack=", i + 1, " baby=", baby, " buried=", buried_births[i], " error_m=", error, " direction=", direction)
 		process_frame.disconnect(measure_birth)
 		lab.player.physics_pose_ready.disconnect(measure_pose)
 		lab.player.grounded_sabre_impact.disconnect(record_time)
