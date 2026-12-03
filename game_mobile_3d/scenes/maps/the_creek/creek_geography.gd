@@ -34,6 +34,14 @@ const CREEK_RADII: Array[float] = [
 	2.4, 2.8, 2.6, 2.4, 2.5, 2.8, 3.2, 2.7, 2.8, 2.4, 2.7,
 	2.6, 3.2, 3.0, 2.35, 2.2, 2.75, 3.3, 3.0, 3.15, 3.25,
 ]
+# X/Z center of each ledge and its cross-channel slope. Sampling on the
+# metre grid keeps the cascades stepped even as the channel turns.
+const CREEK_LEDGES: Array[Vector3] = [
+	Vector3(-67.75, 8.0, 0.60), Vector3(-54.75, 17.0, 0.46),
+	Vector3(-45.0, 27.0, 0.68), Vector3(-15.75, 40.0, 0.48),
+	Vector3(-6.0, 48.0, 0.58),
+]
+const POOL_LEVELS: Array[float] = [-1.04, -1.62, -2.13, -2.61, -2.95, -3.25]
 const NEIGHBORHOOD_ROAD: Array[Vector2] = [
 	Vector2(-56, -8), Vector2(-56, -25), Vector2(-40, -25), Vector2(-40, -28),
 	Vector2(-3, -28), Vector2(-3, -25), Vector2(12, -25), Vector2(12, -15),
@@ -278,7 +286,7 @@ static func sample(world: Vector2) -> Vector4:
 	var water := Water.DRY
 	if x < 12.0 and z > -18.0:
 		var creek_distance := _creek_distance_from_bank(point)
-		var creek_y := _creek_height(z)
+		var creek_y := _creek_height(point)
 		var bridge_offset := world - FOOTBRIDGE_CENTER
 		# Constrict the water at the bridge to fit its existing deck in world metres.
 		if absf(bridge_offset.x) < 5.8 and absf(bridge_offset.y) < 7.0:
@@ -394,18 +402,13 @@ static func _creek_distance_from_bank(point: Vector2) -> float:
 	return best
 
 
-static func _creek_height(z: float) -> float:
-	if z < 8.0:
-		return -1.04
-	if z < 17.0:
-		return -1.62
-	if z < 27.0:
-		return -2.13
-	if z < 40.0:
-		return -2.61
-	if z < 48.0:
-		return -2.95
-	return -3.25
+static func _creek_height(point: Vector2) -> float:
+	for index in CREEK_LEDGES.size():
+		var ledge := CREEK_LEDGES[index]
+		var cross := clampf(point.x - ledge.x,-3.5,3.5)
+		if point.y + cross * ledge.z < ledge.y:
+			return POOL_LEVELS[index]
+	return POOL_LEVELS[-1]
 
 
 static func _ground_patch(point: Vector2, patches: Array[Array]) -> int:

@@ -328,7 +328,7 @@ func _channel_direction(point: Vector2, channel: PackedVector2Array) -> Vector2:
 func _waterfall(s: SurfaceTool, a: Vector3, b: Vector3, next_y: float, normal: Vector3) -> void:
 	var corners: Array[Vector3] = [a,b,Vector3(b.x,next_y,b.z),Vector3(a.x,next_y,a.z)]
 	var fall := Color(0.0,0.5,0.5,1.0)
-	_water_quad(s,corners,normal,[fall,fall,fall,fall])
+	_water_quad(s,corners,normal if a.y > next_y else -normal,[fall,fall,fall,fall])
 
 
 func _water_quad(s: SurfaceTool, corners: Array[Vector3], n: Vector3, fields: Array[Color]) -> void:
