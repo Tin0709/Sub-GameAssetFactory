@@ -11,6 +11,14 @@ const CASES := [
 	["06-church-dawn",Vector2(-69,-34.7),6.],
 	["07-cliffs-noon",Vector2(48,-30),12.],
 ]
+const EDGE_CASES := [
+	["74-west-street-edge",Vector2(-86.8,-4.0),12.0],
+	["75-east-street-edge",Vector2(86.6,-4.0),12.0],
+	["76-south-field-edge",Vector2(39.5,53.9),12.0],
+	["77-south-creek-edge",Vector2(9.4,54.0),18.4],
+	["78-northeast-ridge-edge",Vector2(69.6,-53.5),8.2],
+	["79-west-creek-edge",Vector2(-86.4,2.3),12.0],
+]
 const WATER_CASES := [
 	["10-footbridge-noon",Vector2(-24.7,27.4),12.],
 	["11-creek-bend-noon",Vector2(-51,17),12.],
@@ -120,6 +128,8 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var quick := args.has("--quick")
 	var cases := CASES.duplicate()
+	if args.has("--edges"):
+		cases.append_array(EDGE_CASES)
 	if args.has("--water"):
 		cases.append_array(WATER_CASES)
 	if args.has("--ridge"):
