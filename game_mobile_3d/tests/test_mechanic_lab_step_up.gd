@@ -220,6 +220,61 @@ func check_step_surface_feedback(lab) -> void:
 	lab.reset_player()
 	lab._select_arena_layout(0)
 
+func step_attack_input(pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_E
+	event.pressed = pressed
+	root.push_input(event, true)
+
+func check_step_attack(lab, weapon: int, stop_moving := false, reset := false) -> void:
+	await tick(2)
+	check(lab._select_arena_layout(3), "The attack fixture uses the public one-block arena")
+	lab.reset_player()
+	var player = lab.player
+	lab._select_weapon(weapon)
+	player._reset_map_actor_at(Vector3(-1.8, 0.03, 0.0))
+	player.scripted_input = true
+	await tick(8)
+	var serial: int = player.combo.serial
+	player.requested_direction = Vector2.UP
+	player.requested_run = true
+	for frame in 45:
+		await physics_frame
+		if player.smooth_step_active and player.position.y > 0.22:
+			break
+	check(player.smooth_step_active and not player.is_on_floor(), "The attack tap occurs on the riser")
+	if stop_moving:
+		player.requested_direction = Vector2.ZERO
+	step_attack_input(true)
+	step_attack_input(false)
+	if reset:
+		lab.reset_player()
+	var attacks_started := 0
+	var started_grounded := false
+	var attack_height := -1.0
+	var air_attack := false
+	for frame in 72:
+		await physics_frame
+		if player.combo.serial > serial and attacks_started == 0:
+			attack_height = player.position.y
+			started_grounded = player.is_on_floor()
+			player.requested_direction = Vector2.ZERO
+		attacks_started = player.combo.serial - serial
+		air_attack = air_attack or player.active_clip == "AirAttack"
+	if reset:
+		check(attacks_started == 0, "Reset clears a pending step attack")
+	else:
+		check(attacks_started == 1 and started_grounded and not air_attack,
+			"A tap on the riser starts exactly one ground attack after real support")
+		check(attack_height <= 0.015 if stop_moving else attack_height >= 0.985,
+			"The queued attack uses the floor reached by the current movement intent")
+	print("LAB_STEP_ATTACK weapon=", weapon, " stop=", stop_moving, " reset=", reset,
+		" starts=", attacks_started, " grounded=", started_grounded, " height=", attack_height)
+	lab.reset_player()
+	player._reset_map_actor_at(Vector3(0.0, 0.03, 0.0))
+	await tick(2)
+	lab._select_arena_layout(0)
+
 func run() -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
@@ -228,6 +283,15 @@ func run() -> void:
 	if not player.primary_ready:
 		push_error("The MechanicLab source player is required")
 		quit(1)
+		return
+	if "--step-attack" in OS.get_cmdline_user_args():
+		await check_step_attack(lab, lab.Weapon.SABRE)
+		await check_step_attack(lab, lab.Weapon.SWORD, true)
+		await check_step_attack(lab, lab.Weapon.CROSS_POLLINATOR)
+		await check_step_attack(lab, lab.Weapon.SABRE, false, true)
+		print("LAB_STEP_ATTACK_DONE failures=", failures)
+		lab.free()
+		quit(0 if failures.is_empty() else 1)
 		return
 	for hz in [30, 60, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -248,6 +312,7 @@ func run() -> void:
 	player.auto_step_enabled = false
 	await check_live_course(lab)
 	await check_step_surface_feedback(lab)
+	await check_step_attack(lab, lab.Weapon.SABRE)
 	print("MECHANIC_LAB_STEP_UP ", JSON.stringify({"checks": checks, "failures": failures, "trials": results}))
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
