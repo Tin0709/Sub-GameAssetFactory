@@ -186,7 +186,8 @@ const TOWN_GROUND: Array[Array] = [
 	[Rect2(-3.7, -15.8, 16.3, 7.45), Surface.ROAD], # Fire Station engine apron
 	[Rect2(12.6, -16.4, 4.0, 8.15), Surface.SIDEWALK],
 	[Rect2(18.65, -21.15, 21.75, 2.60), Surface.SIDEWALK], # Motel guest walk
-	[Rect2(20.75, -18.55, 19.65, 4.65), Surface.ROAD], # Parking stalls
+	[Rect2(20.0, -18.55, 20.4, 4.65), Surface.ROAD], # Parking stalls
+	[Rect2(39.1, -18.55, 1.35, 4.65), Surface.SIDEWALK], # Separate stalls from the service street
 	[Rect2(19.1, -13.95, 23.6, 4.95), Surface.ROAD], # Clear maneuvering aisle
 	[Rect2(19.1, -9.05, 21.0, .70), Surface.SIDEWALK], # Main Street footway
 	[Rect2(18.65, -20.0, 1.44, 11.65), Surface.SIDEWALK], # West pedestrian entrance
