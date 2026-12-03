@@ -1389,6 +1389,17 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			clip = Zombie.ActionsStuff.PURSUIT
 			allowed_gap = 0.11
 			allowed_rig_gap = 0.11
+		&"pursuit_deep_corner":
+			# One shoulder starts embedded in both faces beyond the body shift limit.
+			spawn_baby = false
+			serial = 2726
+			origin = Vector3(-3.24510169029236, 0.02, -4.04928016662598)
+			yaw = -3.01056170463562
+			phase = 0.267576724290848
+			strike = Vector3(-0.879085421562195, 0.0, -0.476664334535599)
+			clip = Zombie.ActionsStuff.PURSUIT
+			allowed_gap = 0.10
+			allowed_rig_gap = 0.10
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1603,6 +1614,7 @@ func run() -> void:
 	if OS.get_cmdline_user_args().has("--sabre-pursuit-handoff"):
 		await check_sabre_corner_anchor(&"Arm.L", &"pursuit_between_walls")
 		await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_wall")
+		await check_sabre_corner_anchor(&"Arm.L", &"pursuit_deep_corner")
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--adult-sabre-wall-entry"):
@@ -1837,6 +1849,7 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.L", &"first_wall_subthreshold")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_between_walls")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_wall")
+	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_deep_corner")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
