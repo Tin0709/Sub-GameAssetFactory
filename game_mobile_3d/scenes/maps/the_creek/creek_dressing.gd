@@ -240,7 +240,7 @@ func _fence(district: String, points: Array[Vector2]) -> void:
 		return
 	var batch := _multimesh(_fence_mesh,positions)
 	batch.name = "FieldFence"
-	_world.district(district).add_child(batch)
+	_world.district(district).add_child(batch,true)
 	_world.district(district).add_child(blockers,true)
 
 
