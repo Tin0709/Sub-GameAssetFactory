@@ -107,6 +107,7 @@ const MIN_CAMERA_SIZE := 4.5
 const MAX_CAMERA_SIZE := 30.0
 const ZOOM_STEP := 1.15
 const CLOSE_CAMERA_FRAMING_SIZE := 9.0
+const AERIAL_SPARK_VIEW_PADDING := 0.22
 const CLOSE_CAMERA_HEADROOM := 1.65
 const CAMERA_VERTICAL_SPEED := 10.0
 const RIBBON_SAMPLE_CAPACITY := 48
@@ -2375,19 +2376,25 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 	var light_contact := _light_serial != serial and (clip != "AirAttack" or _equipped_weapon != Weapon.SABRE)
 	# Area hits keep their own anchor even when the blade never visits the target.
 	var effect_point := impact_anchor if aerial_splash else point
-	# Fists rank by the contact surface. Blade strikes can rank by their centre before resolving it.
-	if has_surface and punch:
-		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction)
+	var check_aerial_view := use_contact_sparks and clip == "AirAttack" \
+		and camera.size < CLOSE_CAMERA_FRAMING_SIZE and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	# Fists and close aerial hits rank by the surface that will receive the effect.
+	if has_surface and (punch or check_aerial_view):
+		var view_axis := Vector3.ZERO if punch else camera.global_basis.z
+		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction, view_axis)
 	var spark_index := -1
 	var priority_distance := spark_priority_distance_squared
+	var spark_view_rank := ContactSparks.ContactView.IN_FRAME
 	if use_contact_sparks:
 		# Dive attacks supply their own distance to the damage centre.
 		if priority_distance < 0.0:
 			var priority_point := effect_point if punch else point
 			priority_distance = priority_point.distance_squared_to(player.global_position + Vector3.UP)
-		spark_index = _contact_sparks.contact_queue_index(priority_distance, splash)
+		if check_aerial_view:
+			spark_view_rank = _aerial_spark_view_rank(effect_point)
+		spark_index = _contact_sparks.contact_queue_index(priority_distance, splash, spark_view_rank)
 	var accepted := spark_index >= 0
-	if has_surface and not punch and (accepted or light_contact):
+	if has_surface and not punch and not check_aerial_view and (accepted or light_contact):
 		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction,
 			camera.global_basis.z)
 	if has_contact_sparks and (accepted or light_contact):
@@ -2422,7 +2429,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			var travel_damping := 0.30 if sabre_direct else ContactSparks.DEFAULT_TRAVEL_DAMPING
 			_contact_sparks.queue_contact(effect_point, direction, priority_distance, sample_time, punch_axis,
 				near_feet, splash, sweep_axis, travel_damping, spark_index, splash_normal, blade_splash and sparse_splash,
-				point, seed_capsule)
+				point, seed_capsule, spark_view_rank)
 	elif _hit_sparks_enabled and not has_arrow_sparks and _contact_sparks == null:
 		player.effects.contact(effect_point if punch or aerial_splash else point, direction, sample_time >= 0.0)
 	var finisher := clip in ["Attack3", "NativeFinisher", "NativeCurvedAttack3", "NativeGauntletAttack3",

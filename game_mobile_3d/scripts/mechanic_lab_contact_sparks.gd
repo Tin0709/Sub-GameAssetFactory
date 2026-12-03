@@ -24,6 +24,8 @@ const SURFACE_CLEARANCE := 0.015
 const HOT := Color(1.0, 0.89, 0.54)
 const COOL := Color(1.0, 0.44, 0.10)
 
+enum ContactView { IN_FRAME, FRAME_EDGE, OUT_OF_FRAME }
+
 class Spark:
 	var contact_point: Vector3
 	var origin: Vector3
@@ -162,11 +164,18 @@ func wall_search_origins(contact: Vector3) -> PackedVector3Array:
 func has_wall_cover() -> bool:
 	return _wall_box_count > 0
 
-func contact_queue_index(distance: float, splash: bool) -> int:
+func contact_queue_index(distance: float, splash: bool, view_rank := ContactView.IN_FRAME) -> int:
 	var index := _pending.size()
 	while index > 0:
 		var previous := _pending[index - 1]
-		var comes_after := distance >= float(previous.distance) if splash == previous.splash else splash
+		var previous_rank: int = previous.view_rank
+		var comes_after: bool
+		if view_rank != previous_rank:
+			comes_after = view_rank > previous_rank
+		elif splash != previous.splash:
+			comes_after = splash
+		else:
+			comes_after = distance >= float(previous.distance)
 		if comes_after:
 			break
 		index -= 1
@@ -175,18 +184,19 @@ func contact_queue_index(distance: float, splash: bool) -> int:
 func queue_contact(point: Vector3, attack_direction: Vector3, distance: float, sample_time := -1.0,
 		punch_axis := Vector3.ZERO, near_feet := false, splash := false, sweep_axis := Vector3.ZERO,
 		travel_damping := DEFAULT_TRAVEL_DAMPING, index := -1, splash_normal := Vector3.ZERO,
-		sparse_splash := false, body_center := Vector3.ZERO, body_capsule := Vector2.ZERO) -> void:
+		sparse_splash := false, body_center := Vector3.ZERO, body_capsule := Vector2.ZERO,
+		view_rank := ContactView.IN_FRAME) -> void:
 	if _contact_budget == 0:
 		return
 	if index < 0:
-		index = contact_queue_index(distance, splash)
+		index = contact_queue_index(distance, splash, view_rank)
 		if index < 0:
 			return
 	_pending.insert(index, {"point": point, "direction": attack_direction, "distance": distance,
 		"sample_time": sample_time, "punch_axis": punch_axis, "near_feet": near_feet,
 		"splash": splash, "sweep_axis": sweep_axis,
 		"travel_damping": travel_damping, "splash_normal": splash_normal, "sparse_splash": sparse_splash,
-		"body_center": body_center, "body_capsule": body_capsule})
+		"body_center": body_center, "body_capsule": body_capsule, "view_rank": view_rank})
 	if _pending.size() > _contact_budget:
 		_pending.pop_back()
 	set_process(true)
