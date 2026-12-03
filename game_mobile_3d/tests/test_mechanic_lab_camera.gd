@@ -63,6 +63,7 @@ func run() -> void:
 	await check_melee_combo_shakes(lab)
 	await check_sabre_dive(lab)
 	await check_aerial_impact_support(lab)
+	await check_removed_landing_support(lab)
 	if DisplayServer.get_name() != "headless":
 		await check_sabre_dive_presentation(lab)
 	await check_aerial_contact_pose(lab)
@@ -964,6 +965,58 @@ func check_weapon_impact_support(lab, slot: int) -> void:
 	lab.reset_player()
 	for i in 2:
 		await physics_frame
+
+func check_removed_landing_support(lab) -> void:
+	var slot: int = lab.Weapon.CURVED_GREATSWORD
+	for stage in ["touchdown", "queued", "adjacent"]:
+		lab.reset_player()
+		for i in 3:
+			await physics_frame
+		var keep_receiver: bool = stage == "adjacent"
+		check(lab._select_arena_layout(2 if keep_receiver else 1),
+			"The deferred landing fixture installs its stone walls (%s)" % stage)
+		lab._select_weapon(slot)
+		var actor: CharacterBody3D = lab.player
+		actor._reset_map_actor_at(Vector3(-2.1, 2.51, -4.875), PI * 0.5)
+		actor.reset_physics_interpolation()
+		for i in 16:
+			await physics_frame
+		check(actor.is_on_floor(), "The deferred landing fixture starts on the stone cap")
+		var touchdown: Array[Vector3] = []
+		actor.heavy_jump_landed.connect(func(point, _facing, _serial, _height):
+			touchdown.append(point), CONNECT_ONE_SHOT)
+		await start_sabre_dive(lab)
+		for i in Engine.physics_ticks_per_second:
+			await physics_frame
+			if not touchdown.is_empty():
+				break
+		check(touchdown.size() == 1 and touchdown[0].y > 2.45,
+			"The real dive lands on the stone cap (%s)" % stage)
+		if touchdown.is_empty():
+			continue
+		if stage != "touchdown":
+			for i in 6:
+				if not lab._pending_landing_sparks.is_empty():
+					break
+				await physics_frame
+			check(not lab._pending_landing_sparks.is_empty(),
+				"The floor sparks are queued before the layout changes (%s)" % stage)
+		check(not lab._landing_spark_origin.is_finite() and not lab._impact_light.visible,
+			"The stone impact is still waiting when the layout changes (%s)" % stage)
+		lab.get_node("HUD/ArenaLayout").item_selected.emit(1 if keep_receiver else 0)
+		var sparks_on_cap := false
+		var light_on_cap := false
+		for i in 16:
+			await physics_frame
+			actor.render_presenter.prepare(1.0)
+			lab._process(0.0)
+			sparks_on_cap = sparks_on_cap or (lab._landing_spark_origin.is_finite() and lab._landing_spark_origin.y > 2.5)
+			light_on_cap = light_on_cap or (lab._impact_light.visible and lab._impact_light.global_position.y > 2.5)
+		check(sparks_on_cap == keep_receiver and light_on_cap == keep_receiver,
+			"The waiting sparks and flash follow the actual receiving cap (%s)" % stage)
+		print("REMOVED_LANDING_CAP stage=", stage, " sparks=", sparks_on_cap, " flash=", light_on_cap)
+	lab.reset_player()
+	await physics_frame
 
 func start_sabre_dive(lab) -> void:
 	lab.get_node("HUD/DropMedium").pressed.emit()
