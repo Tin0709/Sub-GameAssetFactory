@@ -117,6 +117,22 @@ func _run() -> void:
 			var bank_z := check_point.y + sign_z * 2.7
 			_check(is_nan(terrain.water_height_at(bridge_x, bank_z)) and is_zero_approx(terrain.height_at(bridge_x, bank_z)), "Both dry footbridge landings remain at grade")
 
+	var neighborhood_ground: Array[Array] = [
+		[Vector2(-70, -10), &"sidewalk"], [Vector2(-75, -11.5), &"road"],
+		[Vector2(-37, -9.5), &"sidewalk"], [Vector2(-16.5, -10.5), &"sidewalk"],
+		[Vector2(0, -10.6), &"road"], [Vector2(14, -10.6), &"sidewalk"],
+		[Vector2(32, -9.5), &"road"], [Vector2(54, -10.5), &"sidewalk"],
+		[Vector2(-32, -19), &"sidewalk"], [Vector2(-37, -22.7), &"dirt"],
+		[Vector2(-24, -16.5), &"sidewalk"], [Vector2(-24, 4.5), &"dirt"],
+		[Vector2(-38, 12), &"gravel"], [Vector2(-28, 39), &"gravel"],
+		[Vector2(11, 26), &"gravel"], [Vector2(30, 26), &"gravel"],
+		[Vector2(45, 27), &"grass"], [Vector2(56, 28), &"gravel"],
+	]
+	for entry: Array in neighborhood_ground:
+		var expected_point := entry[0] as Vector2
+		var point := _site(expected_point.x, expected_point.y)
+		_check(terrain.surface_at(point.x, point.y) == entry[1], "Town or farm paving by function at %s" % expected_point)
+
 	var road_material := StandardMaterial3D.new()
 	terrain.build({&"road": road_material}, {&"road": 0.5})
 	var meshes := terrain.find_children("*", "MeshInstance3D", true, false)
