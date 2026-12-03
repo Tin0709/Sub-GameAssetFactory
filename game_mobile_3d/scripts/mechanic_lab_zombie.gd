@@ -693,7 +693,9 @@ func _physics_process(delta: float) -> void:
 		# Spread collision retries across zombies. Keep animation and pose history
 		# on the full physics clock, including frames without a movement query.
 		_skipped_blocked_step = _wait_for_walk_retry(destination)
-	if not _skipped_blocked_step and not (controlled_time == delta and _defer_idle_floor_check(position_now, travel)):
+	var resting_offscreen := _background_outside_view and controlled_time == delta \
+		and _defer_idle_floor_check(position_now, travel)
+	if not _skipped_blocked_step and not resting_offscreen:
 		move_and_slide()
 		# Verify flat-floor support independently of the current combat animation.
 		if crowd and not pushed and controlled_time == delta and velocity.y <= 0.0 and not is_on_floor():
@@ -716,7 +718,7 @@ func _background_pose_tick() -> bool:
 
 func _defer_idle_floor_check(position_now: Vector3, travel: Vector3) -> bool:
 	# Moving actors and actors near collision geometry always use the native step.
-	if not _background_outside_view or not travel.is_zero_approx() or not _knockback.is_zero_approx() \
+	if not travel.is_zero_approx() or not _knockback.is_zero_approx() \
 			or not is_on_floor() or is_on_wall() or _blocked_walk or _corpse_floor.disabled \
 			or _actions_landing_time >= 0.0 \
 			or not _is_background_loop(animation.current_animation, true) \
@@ -902,7 +904,7 @@ func _advance_animation(delta: float, travel: Vector3) -> bool:
 				_background_pose_seconds += delta
 				return true
 			delta += _take_background_pose_time()
-		else:
+		elif _background_pose_seconds > 0.0:
 			flush_lab_background_pose()
 		var play_idle := state == IDLE and idle_audio.has_connections() \
 			and not (_standing_while_blocked and _target_aggressive)

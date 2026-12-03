@@ -231,6 +231,7 @@ func set_lab_camera(camera: Camera3D) -> void:
 	_lab_camera = camera
 	_lab_frustum.clear()
 	_lab_view_checked_tick = -1
+	_lab_view_changed = true
 
 func _refresh_lab_frustum() -> void:
 	if not is_instance_valid(_lab_camera) or not _lab_camera.is_current():
