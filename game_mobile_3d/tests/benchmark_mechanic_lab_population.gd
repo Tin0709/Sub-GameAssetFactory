@@ -2,6 +2,7 @@ extends SceneTree
 ## Repeatable population benchmark for the existing MechanicLab scene.
 ## Run with --audio-driver Dummy and user args --population=100 --cycles=1 --combat-audio.
 ## Add --arena=wall or --arena=corner to run the same workload against the Lab walls.
+## Add --arena=step to climb the stone platform and fight from the upper floor.
 ## Add --combo=prime-gauntlets or --combo=curved-greatsword for a held-E workload.
 ## Add --combo-seconds=180 to keep fighting the replenished crowd for three simulated minutes.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
@@ -19,6 +20,7 @@ class PhysicsCallbackTail extends Node:
 
 const LAB := preload("res://scenes/dev/MechanicLab.tscn")
 const MechanicLab := preload("res://scripts/mechanic_lab.gd")
+const ArenaFixtures := preload("res://scripts/mechanic_lab_arena_fixtures.gd")
 const Zombies := preload("res://scripts/mechanic_lab_zombies.gd")
 const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
 const CombatAudio := preload("res://scripts/mechanic_lab_combat_audio.gd")
@@ -34,7 +36,7 @@ const FRAME_TRACE_COLUMNS := [
 const SOAK_SAMPLE_INTERVAL_SECONDS := 5
 const FIXED_TICK_SPAWN_DEADLINE := 0x7FFFFFFFFFFFFFFF
 const FRAME_RATES := {"app": 0, "30": 30, "60": 60}
-const ARENA_LAYOUTS := {"open": 0, "wall": 1, "corner": 2}
+const ARENA_LAYOUTS := {"open": 0, "wall": 1, "corner": 2, "step": ArenaFixtures.STEP_LAYOUT}
 const SPARK_BUDGETS := {
 	"full": MechanicLab.SparkBudget.FULL,
 	"balanced": MechanicLab.SparkBudget.BALANCED,
@@ -95,6 +97,7 @@ var contacts_this_frame := 0
 var deaths_this_frame := 0
 var state_hasher: HashingContext
 var state_samples := 0
+var step_arena := false
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -145,7 +148,7 @@ func run() -> void:
 		quit(2)
 		return
 	if not ARENA_LAYOUTS.has(arena_layout):
-		printerr("Choose --arena=open, wall or corner")
+		printerr("Choose --arena=open, wall, corner or step")
 		quit(2)
 		return
 	var audio_enabled := "--combat-audio" in args
@@ -170,6 +173,7 @@ func run() -> void:
 		return
 	audio = lab.get_node("CombatAudio")
 	var layout_id: int = ARENA_LAYOUTS[arena_layout]
+	step_arena = layout_id == ArenaFixtures.STEP_LAYOUT
 	var arena := lab.get_node("HUD/ArenaLayout") as OptionButton
 	arena.item_selected.emit(layout_id)
 	if lab.get_node("ArenaFixtures").get_child_count() != layout_id:
@@ -278,6 +282,9 @@ func run_population() -> void:
 	lab.player_health = FIXTURE_HP
 	group._spawn_serial = 0
 	await measure("empty", 60)
+	if step_arena and not await climb_stone_step():
+		failures.append("%d: The player did not step onto the stone platform" % population)
+		return
 	if use_hud_spawn:
 		if not await spawn_from_hud():
 			return
@@ -299,7 +306,8 @@ func run_population() -> void:
 		}))
 		await wait_ticks(70)
 		finish_phase()
-	Input.action_press("move_backward")
+	if not step_arena:
+		Input.action_press("move_backward")
 	await measure("chase", 120)
 	Input.action_release("move_backward")
 	player_hits = 0
@@ -361,6 +369,37 @@ func run_population() -> void:
 	await measure("cleanup", 120)
 	if survivors != 0:
 		failures.append("%d: %d actors remain after the death phase" % [population, survivors])
+
+func climb_stone_step() -> bool:
+	var bounds := ArenaFixtures.BOUNDS[ArenaFixtures.STEP_LAYOUT - 1]
+	var center := bounds.get_center()
+	var player = lab.player
+	var start: Vector3 = player.position
+	start.x = center.x
+	player._reset_map_actor_at(start)
+	player.scripted_input = true
+	await wait_ticks(8)
+	player.requested_run = false
+	player.requested_direction = Vector2.UP
+	var used_step_assist := false
+	start_phase("climb_step")
+	for i in 3 * Engine.physics_ticks_per_second:
+		await physics_frame
+		used_step_assist = used_step_assist or player.smooth_step_active
+		if player.position.z <= center.z - 0.08 and player.is_on_floor() and not player.smooth_step_active:
+			break
+	player.requested_direction = Vector2.ZERO
+	await wait_ticks(16)
+	player.scripted_input = false
+	finish_phase()
+	var grounded: bool = player.is_on_floor()
+	var on_platform: bool = absf(player.position.y - bounds.end.y) < 0.01 \
+		and player.position.z < bounds.end.z and player.position.z > bounds.position.z
+	print("POPULATION_STEP ", JSON.stringify({
+		"population": population, "cycle": cycle, "height_m": player.position.y,
+		"z_m": player.position.z, "grounded": grounded, "auto_step_used": used_step_assist,
+	}))
+	return grounded and on_platform and used_step_assist
 
 func spawn_from_hud() -> bool:
 	var size_picker := lab.get_node("HUD/CrowdSpawnCount") as OptionButton
