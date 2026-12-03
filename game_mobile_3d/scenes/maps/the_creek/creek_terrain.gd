@@ -403,23 +403,21 @@ func _build_chunk(x_start: int, z_start: int, materials: Array[Material], uv_sca
 			else:
 				_top(batch[surface], x, x_end, z, z_end, height, origin, uv_scales[surface])
 
+	_build_exposed_walls(batch, uv_scales, Rect2i(x_start,z_start,chunk_width,chunk_depth), origin)
 	for z: int in range(z_start, z_stop):
 		for x: int in range(x_start, x_stop):
 			var cell := _cell(x, z)
-			var height := _bed_heights[cell]
-			var surface := _bed_surfaces[cell]
 			var bridge := _deck_surfaces[cell]
-			if bridge >= 0:
-				_top(batch[bridge], x, x + 1, z, z + 1, 0.0, origin, uv_scales[bridge])
-				var rock := Geography.Surface.ROCK
-				_top(batch[rock], x, x + 1, z, z + 1, _BRIDGE_UNDERSIDE, origin, uv_scales[rock], true)
+			if bridge < 0:
+				continue
+			_top(batch[bridge], x, x + 1, z, z + 1, 0.0, origin, uv_scales[bridge])
+			var rock := Geography.Surface.ROCK
+			_top(batch[rock], x, x + 1, z, z + 1, _BRIDGE_UNDERSIDE, origin, uv_scales[rock], true)
 			for face: int in _NEIGHBORS.size():
 				var direction := _NEIGHBORS[face]
 				var neighbor := _cell(x + direction.x, z + direction.y)
 				var lower := _EDGE_BASE if neighbor < 0 else _bed_heights[neighbor]
-				if height > lower:
-					_exposed_wall(batch, uv_scales, x, z, lower, height, face, surface, neighbor, origin)
-				if bridge >= 0 and (neighbor < 0 or _deck_surfaces[neighbor] < 0) and lower < 0.0:
+				if (neighbor < 0 or _deck_surfaces[neighbor] < 0) and lower < 0.0:
 					var stone := Geography.Surface.SIDEWALK
 					_wall(batch[stone], x, z, maxf(_BRIDGE_UNDERSIDE, lower), 0.0, face, origin, uv_scales[stone])
 
@@ -468,31 +466,57 @@ func _run_matches(
 	return true
 
 
-func _exposed_wall(
-	batch: Array[ChunkSurface], uv_scales: PackedFloat32Array,
-	x: int, z: int, low: float, high: float, face: int, surface: int, neighbor: int, origin: Vector3
-) -> void:
+func _build_exposed_walls(batch: Array[ChunkSurface], uv_scales: PackedFloat32Array,
+		cells: Rect2i, origin: Vector3) -> void:
+	# A continuous wall uses the same world-space UVs and collider as its voxel faces.
+	for face: int in _NEIGHBORS.size():
+		var spans_z := face < 2
+		var plane_start := cells.position.x if spans_z else cells.position.y
+		var plane_end := cells.end.x if spans_z else cells.end.y
+		var along_start := cells.position.y if spans_z else cells.position.x
+		var along_end := cells.end.y if spans_z else cells.end.x
+		for plane: int in range(plane_start,plane_end):
+			var run := Vector4.ZERO
+			var run_start := along_start
+			for along: int in range(along_start,along_end+1):
+				var cell := Vector2i(plane,along) if spans_z else Vector2i(along,plane)
+				var profile := _wall_profile(cell,_NEIGHBORS[face]) if along < along_end else Vector4.ZERO
+				if profile == run:
+					continue
+				if run.y > run.x:
+					var start := Vector2i(plane,run_start) if spans_z else Vector2i(run_start,plane)
+					var span := along-run_start
+					var material := int(run.z)
+					var cap := int(run.w)
+					var cap_base := maxf(run.x,run.y-.28) if cap >= 0 else run.y
+					_wall(batch[material],start.x,start.y,run.x,cap_base,face,origin,uv_scales[material],span)
+					if cap >= 0:
+						var cap_scale := 1.0 if cap == Geography.Surface.GRASS else uv_scales[cap]
+						_wall(batch[cap],start.x,start.y,cap_base,run.y,face,origin,cap_scale,span)
+				run = profile
+				run_start = along
+
+
+func _wall_profile(spot: Vector2i, direction: Vector2i) -> Vector4:
+	var cell := _cell(spot.x,spot.y)
+	var neighbor := _cell(spot.x+direction.x,spot.y+direction.y)
+	var high := _bed_heights[cell]
+	var low := _EDGE_BASE if neighbor < 0 else _bed_heights[neighbor]
+	if high <= low:
+		return Vector4.ZERO
+	var surface := _bed_surfaces[cell]
 	var water_bank := neighbor >= 0 and _water_kinds[neighbor] != Geography.Water.DRY
 	var soil := Geography.Surface.DIRT
 	var rock := Geography.Surface.ROCK
 	var ridge := Geography.Surface.RIDGE_STONE
-	var site := world_to_site(Vector2(x + X_MIN + 0.5, z + Z_MIN))
-	if surface == ridge or (Geography.RIDGE_BOUNDS.has_point(site) and high - low >= 1.5):
-		_wall(batch[ridge], x, z, low, high, face, origin, uv_scales[ridge])
-		return
+	if surface == ridge or (high - low >= 1.5 \
+			and Geography.RIDGE_BOUNDS.has_point(world_to_site(Vector2(spot.x+X_MIN+.5,spot.y+Z_MIN)))):
+		return Vector4(low,high,ridge,-1)
 	if not water_bank and high - low <= 0.5 and surface != rock:
-		_wall(batch[soil], x, z, low, high, face, origin, uv_scales[soil])
-		return
+		return Vector4(low,high,soil,-1)
 	if surface == Geography.Surface.GRASS or surface == Geography.Surface.DIRT:
-		var soil_bottom := maxf(low, high - 0.28)
-		_wall(batch[rock], x, z, low, soil_bottom, face, origin, uv_scales[rock])
-		# Atlas sides use one repeat per metre so the green lip starts just
-		# under the integer block top. The meadow shader handles both faces.
-		var cap := Geography.Surface.GRASS if surface == Geography.Surface.GRASS else soil
-		var cap_scale := 1.0 if cap == Geography.Surface.GRASS else uv_scales[soil]
-		_wall(batch[cap], x, z, soil_bottom, high, face, origin, cap_scale)
-	else:
-		_wall(batch[rock], x, z, low, high, face, origin, uv_scales[rock])
+		return Vector4(low,high,rock,surface)
+	return Vector4(low,high,rock,-1)
 
 
 func _furrow_height(cell: int, z: float) -> float:
@@ -559,14 +583,14 @@ func _top(
 
 func _wall(
 	batch: ChunkSurface, x: int, z: int, low: float, high: float,
-	face: int, origin: Vector3, uv_scale: float
+	face: int, origin: Vector3, uv_scale: float, span: int = 1
 ) -> void:
 	if high - low < 0.001:
 		return
 	var x0 := float(x + X_MIN)
-	var x1 := x0 + 1.0
+	var x1 := x0 + (1 if face < 2 else span)
 	var z0 := _z_edge(z)
-	var z1 := _z_edge(z + 1)
+	var z1 := _z_edge(z + (span if face < 2 else 1))
 	var a: Vector3
 	var b: Vector3
 	match face:
