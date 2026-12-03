@@ -1,0 +1,67 @@
+extends SceneTree
+
+const Map := preload("res://scenes/maps/the_creek/TheCreek.tscn")
+const DOORS := [
+	["Gas Station",Vector2(-69.445,-12.884)],
+	["Shops grocery",Vector2(-49.115,-10.58)],
+	["Shops diner",Vector2(-41.415,-10.58)],
+	["Clinic",Vector2(-17.84,-11.61)],
+	["Fire Station",Vector2(7.76,-10.38)],
+	["Small Motel 01",Vector2(28.02,-12.)],
+	["Church",Vector2(-68.58,-36.81)],
+	["Farmhouse",Vector2(10.887,24.415)],
+	["Barn",Vector2(30.955,23.70)],
+	["Workshop",Vector2(55.965,27.90)],
+	["Greenhouse",Vector2(-24.995,24.78)],
+]
+
+var failures: Array[String] = []
+
+
+func _initialize() -> void:
+	call_deferred("_verify")
+
+
+func _verify() -> void:
+	var world := Map.instantiate()
+	root.add_child(world)
+	current_scene = world
+	var player: CharacterBody3D = world.player
+	if not player.get("primary_ready") == true:
+		push_error("The current private gameplay actor is required for the access checks.")
+		quit(2)
+		return
+	player.scripted_input = true
+	for row: Array in DOORS:
+		var door: Vector2 = row[1]
+		var initial := door + Vector2(0,1.52)
+		world.move_player(initial)
+		await _ticks(37)
+		player.requested_direction = Vector2.UP
+		await _ticks(100)
+		player.requested_direction = Vector2.ZERO
+		await _ticks(8)
+		var destination := player.global_position
+		if destination.z >= door.y - .23 or not player.is_on_floor():
+			failures.append("%s entry blocked: %s (door z %.2f; on_floor=%s)" %
+				[row[0],destination,door.y,player.is_on_floor()])
+		print("THE_CREEK_ENTRY ",row[0]," start=",initial," end=",destination," floor=",player.is_on_floor())
+	var bridge := Vector2(-23,31)
+	world.move_player(bridge + Vector2(0,-3.0))
+	await _ticks(14)
+	player.requested_direction = Vector2.DOWN
+	await _ticks(205)
+	player.requested_direction = Vector2.ZERO
+	await _ticks(8)
+	print("THE_CREEK_BRIDGE player=",player.global_position," floor=",player.is_on_floor())
+	if player.global_position.z <= bridge.y + 2.65 or player.global_position.y < -.35:
+		failures.append("Bridge crossing did not reach the south bank.")
+	for failure in failures:
+		push_error(failure)
+	print("The Creek access checks, failures=",failures.size())
+	quit(int(not failures.is_empty()))
+
+
+func _ticks(count: int) -> void:
+	for i in count:
+		await physics_frame
