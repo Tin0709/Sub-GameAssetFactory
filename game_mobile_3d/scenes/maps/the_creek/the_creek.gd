@@ -11,8 +11,8 @@ const DayNight = preload("res://scripts/biome_day_night.gd")
 const CAMERA_OFFSET := Vector3(12, 15, 16)
 const REVIEW_HOURS := [6., 12., 18.5, 22.]
 const LINTEL_CLEARANCE := {
-	"gas_station": Vector3(-69.445,1.996,-12.884),
-	"farmhouse": Vector3(10.887,2.203,24.415),
+	"gas_station": AABB(Vector3(-69.904,1.889,-13.31),Vector3(.918,.30,.68)),
+	"farmhouse": AABB(Vector3(10.415,2.119,24.15),Vector3(.944,.27,.55)),
 }
 
 var hour := 12.
@@ -123,22 +123,22 @@ func _attach_structure_collision(visual: MeshInstance3D, id: String) -> void:
 	if visual.mesh == null:
 		return
 	var shape: ConcavePolygonShape3D
-	if LINTEL_CLEARANCE.has(id) and str(visual.name).begins_with("Shell_Main"):
-		var center: Vector3 = LINTEL_CLEARANCE[id]
+	if LINTEL_CLEARANCE.has(id) and str(visual.name).begins_with("Shell_"):
+		var opening: AABB = LINTEL_CLEARANCE[id]
 		var source := visual.mesh.get_faces()
 		var kept := PackedVector3Array()
+		var back_to_mesh := visual.global_transform.affine_inverse()
 		for i in range(0,source.size(),3):
 			var a := visual.global_transform * source[i]
 			var b := visual.global_transform * source[i+1]
 			var c := visual.global_transform * source[i+2]
-			var mid := (a+b+c)/3.
-			var in_lintel := (absf(mid.x-center.x) < .70 and absf(mid.z-center.z) < .35
-				and minf(a.y,minf(b.y,c.y)) > center.y-.165
-				and maxf(a.y,maxf(b.y,c.y)) < center.y+.31)
-			if not in_lintel:
+			var triangle_bounds := AABB(a,Vector3.ZERO).expand(b).expand(c)
+			if not opening.grow(.001).intersects(triangle_bounds):
 				kept.append(source[i])
 				kept.append(source[i+1])
 				kept.append(source[i+2])
+				continue
+			_append_around_opening(kept,[a,b,c],opening,back_to_mesh)
 		shape = ConcavePolygonShape3D.new()
 		shape.set_faces(kept)
 	else:
@@ -152,6 +152,37 @@ func _attach_structure_collision(visual: MeshInstance3D, id: String) -> void:
 	body.collision_mask = 0
 	body.add_child(collider)
 	visual.add_child(body)
+
+
+func _append_around_opening(faces: PackedVector3Array,remaining: Array[Vector3],
+		opening: AABB,back_to_mesh: Transform3D) -> void:
+	# Remove the collision volume over the two low lintels without changing
+	# their visual mesh or the walls on either side of the door.
+	for axis in 3:
+		for sign: float in [-1.,1.]:
+			if remaining.size() < 3:
+				return
+			var limit := opening.position[axis] if sign < 0. else opening.end[axis]
+			var inside: Array[Vector3] = []
+			var outside: Array[Vector3] = []
+			for i in remaining.size():
+				var a := remaining[i]
+				var b := remaining[(i+1)%remaining.size()]
+				var from := (a[axis]-limit)*sign
+				var to := (b[axis]-limit)*sign
+				if from <= 0.:
+					inside.append(a)
+				else:
+					outside.append(a)
+				if (from < 0. and to > 0.) or (from > 0. and to < 0.):
+					var point := a.lerp(b,from/(from-to))
+					inside.append(point)
+					outside.append(point)
+			for i in range(1,outside.size()-1):
+				faces.append(back_to_mesh*outside[0])
+				faces.append(back_to_mesh*outside[i])
+				faces.append(back_to_mesh*outside[i+1])
+			remaining = inside
 
 
 func _register_door(mesh: MeshInstance3D) -> void:
