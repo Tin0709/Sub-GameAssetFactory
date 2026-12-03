@@ -37,6 +37,11 @@ const FARM_CASES := [
 	["26-field-headland",Vector2(34.1,38.1),16.0],
 	["27-pond-crossing",Vector2(72.4,36.65),12.0],
 	["28-pasture-edge",Vector2(58.4,16.0),8.8],
+	["49-orchard-gate",Vector2(-24.7,27.3),12.0],
+	["50-orchard-aisle",Vector2(-15.9,19.4),12.0],
+	["51-barn-dusk",Vector2(29.9,26.3),18.4],
+	["52-workshop-morning",Vector2(55.3,29.0),8.2],
+	["53-farmhouse-noon",Vector2(11.0,26.1),12.0],
 ]
 const CHURCH_CASES := [
 	["32-church-trailhead",Vector2(-60.8,-10.2),12.0],
@@ -150,6 +155,13 @@ func _run() -> void:
 		wide.size = 54.0
 		await _settle(36)
 		await _save("29-farms-overview")
+		var orchard := Layout.from_reference(Vector2(-19.5,22.5))
+		view = Vector3(orchard.x,0.0,orchard.y)
+		wide.position = view + Vector3(19.0,44.0,32.0)
+		wide.look_at(view)
+		wide.size = 28.0
+		await _settle(36)
+		await _save("54-orchard-overview")
 	if args.has("--church"):
 		var hill := Layout.from_reference(Vector2(-68.3,-31.4))
 		var subject := Vector3(hill.x,3.15,hill.y)
