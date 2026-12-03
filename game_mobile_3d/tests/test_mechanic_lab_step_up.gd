@@ -1,13 +1,24 @@
 extends SceneTree
 
 const LAB := preload("res://scenes/dev/MechanicLab.tscn")
+var failures: Array[String] = []
+var results: Array[Dictionary] = []
+var checks := 0
 
 func _initialize() -> void:
 	run.call_deferred()
 
-func add_box(parent: Node3D, size: Vector3, center: Vector3) -> StaticBody3D:
+func check(condition: bool, message: String) -> void:
+	checks += 1
+	if not condition:
+		failures.append(message)
+		push_error(message)
+
+func add_box(parent: Node3D, size: Vector3, center: Vector3, layer := 1) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.position = center
+	body.collision_layer = layer
+	body.collision_mask = 0
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size
@@ -15,6 +26,101 @@ func add_box(parent: Node3D, size: Vector3, center: Vector3) -> StaticBody3D:
 	body.add_child(collision)
 	parent.add_child(body)
 	return body
+
+func tick(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+func traverse(lab, label: String, options: Dictionary) -> void:
+	var player = lab.player
+	var height: float = options.get("height", 1.0)
+	var allow: bool = options.get("should_climb", true)
+	var collider := add_box(lab, Vector3(options.get("width", 1.0), height, 1.0),
+		Vector3(0, height * 0.5, -2), options.get("layer", 1))
+	var ceiling: StaticBody3D
+	if options.get("ceiling", false):
+		ceiling = add_box(lab, Vector3(3, 0.3, 5), Vector3(0, 2.55, -2))
+	player._reset_map_actor_at(options.get("start", Vector3(0, 0.03, 0)))
+	player.auto_step_enabled = options.get("enabled", true)
+	player.scripted_input = true
+	await tick(8)
+	check(player.is_on_floor(), label + " starts grounded")
+	player.requested_direction = options.get("direction", Vector2.UP)
+	player.requested_run = options.get("run", false)
+	var highest := 0.0
+	var maximum_rise := 0.0
+	var airborne := false
+	var reached := false
+	var steps := 0
+	var ascent_ticks := 0
+	var blocked_ticks := 0
+	var hz := Engine.physics_ticks_per_second
+	for i in ceili(1.6 * hz):
+		var previous: Vector3 = player.position
+		var was_stepping: bool = player.smooth_step_active
+		await physics_frame
+		maximum_rise = maxf(maximum_rise, player.position.y - previous.y)
+		highest = maxf(highest, player.position.y)
+		if player.smooth_step_active:
+			steps += int(not was_stepping)
+			ascent_ticks += 1
+			blocked_ticks += int(player.current_speed < 0.01)
+		airborne = airborne or player.active_clip.begins_with("Jump")
+		if player.is_on_floor() and player.position.y > height - 0.015:
+			reached = true
+			break
+	check(reached == allow and steps == int(allow), label + " accepts only valid steps")
+	check(highest <= (height + 0.015 if allow else 0.02), label + " has no height overshoot")
+	check(maximum_rise <= 6.5 / hz and not airborne, label + " interpolates without entering jump clips")
+	results.append({"case": label, "highest_m": highest, "max_rise_m": maximum_rise,
+		"ascent_ticks": ascent_ticks, "blocked_ticks": blocked_ticks, "reached": reached})
+	player._reset_map_actor_at(Vector3(0, 0.03, 0))
+	collider.free()
+	if ceiling != null:
+		ceiling.free()
+	await tick(2)
+
+func press_key(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+func check_live_course(lab) -> void:
+	var picker: OptionButton = lab.get_node("HUD/ArenaLayout")
+	var player = lab.player
+	check(picker.item_count == 4 and picker.selected == 0 and not player.auto_step_enabled,
+		"Lab opens in the empty arena with auto-step dormant")
+	picker.item_selected.emit(3)
+	var platform := lab.get_node_or_null("ArenaFixtures/StepPlatform") as StaticBody3D
+	check(picker.selected == 3 and platform != null and player.auto_step_enabled,
+		"Selecting the public arena enables the trial")
+	if platform == null:
+		return
+	check(is_equal_approx((platform.get_node("Collision").shape as BoxShape3D).size.y, 1.0),
+		"Course collision is exactly one block high")
+	for key in [KEY_NONE, KEY_SHIFT]:
+		lab.reset_player()
+		player.scripted_input = false
+		await tick(8)
+		if key != KEY_NONE:
+			press_key(key, true)
+		press_key(KEY_W, true)
+		var on_platform := false
+		var airborne := false
+		for i in 100:
+			await physics_frame
+			airborne = airborne or player.active_clip.begins_with("Jump")
+			if player.is_on_floor() and player.position.y >= 0.985:
+				on_platform = true
+				break
+		press_key(KEY_W, false)
+		if key != KEY_NONE:
+			press_key(key, false)
+		check(on_platform and not airborne, ("W + Shift" if key != KEY_NONE else "W") + " reaches the platform")
+	picker.item_selected.emit(0)
+	check(picker.selected == 0 and not player.auto_step_enabled
+		and lab.get_node_or_null("ArenaFixtures/StepPlatform") == null, "Returning to the empty arena turns off auto-step")
 
 func run() -> void:
 	var lab := LAB.instantiate()
@@ -25,20 +131,21 @@ func run() -> void:
 		push_error("The MechanicLab source player is required")
 		quit(1)
 		return
-	add_box(lab, Vector3(1, 1, 1), Vector3(0, 0.5, -2))
-	player.set("auto_step_enabled", true)
-	player.scripted_input = true
-	for i in 8:
-		await physics_frame
-	player.requested_direction = Vector2.UP
-	var highest := 0.0
-	for i in 65:
-		await physics_frame
-		highest = maxf(highest, player.position.y)
-	var reached := highest >= 0.985
-	print("MECHANIC_LAB_STEP_UP ", JSON.stringify({"reached": reached, "highest_m": highest,
-		"final_position": str(player.position)}))
-	if not reached:
-		push_error("Walking into a one-block obstacle should reach its top without jump input")
+	for hz in [30, 60, 120]:
+		Engine.physics_ticks_per_second = hz
+		await traverse(lab, "walk %d Hz" % hz, {})
+		await traverse(lab, "run %d Hz" % hz, {"run": true})
+		await traverse(lab, "diagonal %d Hz" % hz, {
+			"start": Vector3(-0.8, 0.03, -0.7), "direction": Vector2(1, -1).normalized()})
+	Engine.physics_ticks_per_second = 60
+	await traverse(lab, "disabled", {"enabled": false, "should_climb": false})
+	await traverse(lab, "over height", {"height": 1.015, "should_climb": false})
+	await traverse(lab, "wall", {"height": 2.5, "should_climb": false, "run": true})
+	await traverse(lab, "low ceiling", {"ceiling": true, "should_climb": false})
+	await traverse(lab, "narrow object", {"width": 0.35, "should_climb": false})
+	await traverse(lab, "actor layer", {"layer": 4, "should_climb": false})
+	player.auto_step_enabled = false
+	await check_live_course(lab)
+	print("MECHANIC_LAB_STEP_UP ", JSON.stringify({"checks": checks, "failures": failures, "trials": results}))
 	lab.free()
-	quit(0 if reached else 1)
+	quit(0 if failures.is_empty() else 1)
