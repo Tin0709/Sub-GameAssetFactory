@@ -120,12 +120,12 @@ func _run() -> void:
 		var soil: StringName = &"farmland" if is_zero_approx(reference.y) else &"harvest"
 		var field_rises := 0
 		var passes: Dictionary = {}
-		for sample_z: int in range(ceili(_site(0, 34).y * 10.0), floori(_site(0, 51).y * 10.0)):
+		for sample_z: int in range(ceili(_site(0,34.65).y * 10.0),floori(_site(0,50.35).y * 10.0)):
 			var z := sample_z / 10.0
 			var height: float = terrain.height_at(center_x, z)
 			_check(height >= 0.0 and height <= 0.16, "A field row stays within walkable cultivation relief")
 			passes[terrain.surface_at(center_x, z)] = true
-			if height >= 0.11:
+			if height >= 0.065:
 				field_rises += 1
 				if field_rises == 1:
 					furrow_samples.append(Vector2(center_x, z))

@@ -12,6 +12,7 @@ const FOOTBRIDGE_CENTER := Vector2(FOOTBRIDGE_SITE.x * SITE_SCALE.x, ROAD_Z + (F
 const POND_HEIGHT := -0.72
 const POND_INLET_X := 91.5
 const POND_CULVERT_SITE := Vector2(POND_INLET_X / SITE_SCALE.x,36.65)
+const POND_CULVERT_Z := ROAD_Z + (POND_CULVERT_SITE.y - ROAD_Z) * SITE_SCALE.y
 const FOOTBRIDGE_DRY_LANDING_WIDTH := 2.35
 const BLOCK_HEIGHT := 1.0
 const CHURCH_PLATFORM_HEIGHT := 5.0
@@ -176,6 +177,7 @@ const FARM_FOUNDATIONS: Array[Rect2] = [
 const FARM_COURTS: Array[Array] = [
 	[Vector2(11.55,25.9),Vector2(4.8,3.7)],
 	[Vector2(30.0,25.46),Vector2(8.05,4.4)],
+	[Vector2(23.95,27.75),Vector2(3.45,2.65)],
 	[Vector2(37.1,26.2),Vector2(4.1,3.0)],
 	[Vector2(57.3,27.82),Vector2(7.05,3.65)],
 	[Vector2(62.45,13.2),Vector2(3.9,2.55)],
@@ -352,7 +354,11 @@ static func sample(world: Vector2) -> Vector4:
 		var pond_radius := pow(pow(shore.x,2.65)+pow(shore.y,2.65),1.0/2.65)
 		pond_radius += 0.065 * sin(offset.x*1.05-offset.y*0.64)
 		var inlet := absf(world.x-POND_INLET_X) < 0.51 and z >= 33.8 and z <= 39.4
-		if pond_radius <= 1.0 or inlet:
+		var crossing := absf(world.y-POND_CULVERT_Z) < 0.81 and absf(world.x-POND_INLET_X) < 4.9
+		if crossing and not inlet:
+			height = 0.0
+			surface = Surface.FARM_TRACK
+		elif pond_radius <= 1.0 or inlet:
 			water = Water.POND
 			water_height = POND_HEIGHT
 			height = -1.0 if pond_radius > 0.76 else -2.0

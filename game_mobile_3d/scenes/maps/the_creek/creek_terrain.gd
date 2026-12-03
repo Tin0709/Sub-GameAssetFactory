@@ -214,7 +214,7 @@ func _ensure_grid() -> void:
 			_water_kinds[cell] = int(sample.w)
 			_bed_heights[cell] = sample.x
 			_bed_surfaces[cell] = int(sample.y)
-			if not wet and sample.y in [Geography.Surface.FARMLAND,Geography.Surface.HARVEST]:
+			if not wet and int(sample.y) in [Geography.Surface.FARMLAND,Geography.Surface.HARVEST]:
 				_furrows[cell] = Geography.furrow_profile(x + X_MIN + 0.5, int(center_z))
 			if street_surface >= 0:
 				if wet:
