@@ -14,58 +14,75 @@ func _check(value: bool, message: String) -> void:
 		failures.append(message)
 
 
+func _site(x: float, z: float) -> Vector2:
+	# Independent expected transform anchors Main Street at -4 world metres.
+	return Vector2(x * 108.0 / 88.0, -4.0 + (z + 4.0) * 1.2)
+
+
+func _height(terrain: Terrain, old_x: float, old_z: float) -> float:
+	var world := _site(old_x, old_z)
+	return terrain.height_at(world.x, world.y)
+
+
 func _run() -> void:
 	var terrain := Terrain.new()
 	root.add_child(terrain)
 
-	for x: int in range(-88, 88):
+	_check(Terrain.X_MIN == -108 and Terrain.X_MAX == 108, "Expanded terrain spans 216 m east to west")
+	_check(Terrain.Z_MIN == -66 and Terrain.Z_MAX == 66, "Expanded terrain spans 132 m north to south")
+	_check(terrain.height_at(-107.5, -65.9) > 0.0 or terrain.surface_at(-107.5, -65.9) == &"grass", "Northwest extends to the new playable edge")
+	_check(is_finite(terrain.height_at(107.5, 65.9)), "Southeast extends to the new playable edge")
+	_check(is_nan(terrain.height_at(-108.1, 0.0)) and is_nan(terrain.height_at(0.0, 66.0)), "Queries outside the expanded map are empty")
+	var check_point := _site(-23.0, 31.0)
+	_check(Terrain.FOOTBRIDGE_CENTER.is_equal_approx(check_point), "Reported bridge center matches the authored review coordinates")
+	_check(terrain.site_to_world(Vector2(-23, 31)).is_equal_approx(check_point), "Site-to-world transform agrees with layout")
+	_check(terrain.world_to_site(check_point).is_equal_approx(Vector2(-23, 31)), "World-to-site transform inverts layout exactly")
+
+	for x: int in range(-108, 108):
 		for z: float in [-7.49, -4.0, -0.51]:
 			_check(is_zero_approx(terrain.height_at(x + 0.5, z)), "Main Street must remain flat through the full map")
 			_check(terrain.surface_at(x + 0.5, z) == &"road", "Main Street must be 7 m wide and straight")
 		for z: float in [-9.49, -7.51, -0.49, 1.49]:
-			_check(terrain.surface_at(x + 0.5, z) == &"sidewalk", "Continuous sidewalks on both sides")
+			_check(terrain.surface_at(x + 0.5, z) == &"sidewalk", "Continuous 2 m sidewalks on both sides")
 
 	for landmark: Vector3 in [
 		Vector3(-70.0, 4.5, -40.0), Vector3(-29.0, 0.50, -33.0),
 		Vector3(-47.0, 0.0, -18.0), Vector3(25.0, 0.0, 22.0), Vector3(-23.0, 0.0, 23.0),
+		Vector3(-46.1, .5, -35.4), Vector3(-6.7, .5, -35.4), Vector3(-6.7, .5, -30.6),
+		Vector3(-73.5, 4.5, -36.2), Vector3(-27.55, 0.0, 19.4),
 	]:
-		_check(is_equal_approx(terrain.height_at(landmark.x, landmark.z), landmark.y), "Building lot grade at %s" % landmark)
-	for edge: Vector3 in [
-		Vector3(-47.05, .5, -35.95), Vector3(-5.79, .5, -35.95),
-		Vector3(-5.79, .5, -30.05), Vector3(-74.65, 4.5, -35.31),
-		Vector3(-28.15, 0.0, 18.85),
-	]:
-		_check(is_equal_approx(terrain.height_at(edge.x, edge.z), edge.y), "Foundation grade extends to footprint edge %s" % edge)
-	for z: int in range(-36, -24):
-		var rise: float = terrain.height_at(-69.5, z) - terrain.height_at(-69.5, z + 1)
-		_check(rise >= 0.0 and rise <= 0.51, "The church stair should ascend in walkable risers")
-	_check(terrain.height_at(53, -37) >= 5.0, "The northeastern cliffs need visible relief")
+		_check(is_equal_approx(_height(terrain, landmark.x, landmark.z), landmark.y), "Building foundation grade at %s" % landmark)
+	var stair_x := _site(-69.5, -35.0).x
+	for z: int in range(-40, -28):
+		var rise: float = terrain.height_at(stair_x, z) - terrain.height_at(stair_x, z + 1)
+		_check(rise >= 0.0 and rise <= 0.51, "The church stair must ascend in consistent walkable risers")
+	_check(_height(terrain, 53, -37) >= 5.0, "The northeastern cliffs retain their relief")
 
 	var crowns := 0
 	var fragments := 0
-	for x: int in range(42, 72):
-		for z: int in range(-47, -26):
+	for x: int in range(floori(_site(42, 0).x), ceili(_site(72, 0).x)):
+		for z: int in range(floori(_site(0, -47).y), ceili(_site(0, -26).y)):
 			var summit: float = terrain.height_at(x + 0.5, z)
 			if terrain.surface_at(x + 0.5, z) != &"rock" or summit < 2.0:
 				continue
 			crowns += 1
 			if summit - terrain.height_at(x + 0.5, z + 1.0) >= 1.25:
 				fragments += 1
-	_check(crowns >= 120 and fragments >= 25, "Cliffs have staggered high and exposed rock faces")
+	_check(crowns >= 160 and fragments >= 25, "Expanded cliffs retain staggered high and exposed rock faces")
 	var rim := PackedVector2Array([Vector2(61, -21), Vector2(70, -24), Vector2(76, -30),
 		Vector2(77, -40), Vector2(73, -46), Vector2(64, -48)])
 	for i: int in range(1, rim.size()):
 		var grades: Array[float] = []
-		for step: int in 25:
-			var point := rim[i - 1].lerp(rim[i], step / 24.0)
-			grades.append(terrain.height_at(point.x, point.y))
+		for step: int in 30:
+			var point := rim[i - 1].lerp(rim[i], step / 29.0)
+			grades.append(_height(terrain, point.x, point.y))
 		for step: int in range(1, grades.size()):
 			_check(absf(grades[step] - grades[step - 1]) <= 0.5, "Eastern cliff path must remain walkable")
 	var furrow_samples: Array[Vector2] = []
-	for center_x: float in [20.5, 46.5]:
+	for center_x: float in [_site(20.5, 0).x, _site(46.5, 0).x]:
 		var field_rises := 0
 		var passes: Dictionary = {}
-		for sample_z: int in range(340, 510):
+		for sample_z: int in range(ceili(_site(0, 34).y * 10.0), floori(_site(0, 51).y * 10.0)):
 			var z := sample_z / 10.0
 			var height: float = terrain.height_at(center_x, z)
 			_check(height >= 0.0 and height <= 0.16, "A field row stays within walkable cultivation relief")
@@ -74,23 +91,37 @@ func _run() -> void:
 				field_rises += 1
 				if field_rises == 1:
 					furrow_samples.append(Vector2(center_x, z))
-		_check(field_rises >= 20 and passes.has(&"dirt") and passes.has(&"farmland"), "Each field needs shallow raised bands in two soil tones")
-	var pool_positions: Array[Vector2] = [Vector2(-80, -4), Vector2(-63, 11), Vector2(-48, 25), Vector2(-23, 31), Vector2(-13, 43), Vector2(3.5, 54.5)]
+		_check(field_rises >= 25 and passes.has(&"dirt") and passes.has(&"farmland"), "Each field needs staggered shallow raised bands in two soil tones")
+	var pool_positions: Array[Vector2] = [
+		_site(-80, -4), _site(-63, 11), _site(-48, 25), check_point, _site(-13, 43), _site(3.0, 54.0),
+	]
 	var last_water_height := 0.0
 	for point: Vector2 in pool_positions:
 		var water_y: float = terrain.water_height_at(point.x, point.y)
 		_check(terrain.water_kind_at(point.x, point.y) == &"creek", "Continuous creek at %s" % point)
 		_check(water_y < last_water_height, "All creek pools descend from upstream to downstream")
 		last_water_height = water_y
-	_check(terrain.water_kind_at(74, 43) == &"pond", "A distinct pond occupies the southeastern basin")
-	_check(terrain.height_at(74, 43) < terrain.water_height_at(74, 43), "Pond bed stays below water")
+	var pond := _site(74, 43)
+	_check(Terrain.POND_CENTER.is_equal_approx(pond), "Reported pond center matches expanded layout")
+	_check(terrain.water_kind_at(pond.x, pond.y) == &"pond", "A distinct pond occupies the southeastern basin")
+	_check(terrain.height_at(pond.x, pond.y) < terrain.water_height_at(pond.x, pond.y), "Pond bed stays below water")
 	_check(is_nan(terrain.water_height_at(0, -4)), "City road stays dry outside the crossing")
+	for x_offset: float in [-1.0, 0.0, 1.0]:
+		var bridge_x := check_point.x + x_offset
+		var wet_cells := 0
+		for z: int in range(roundi(check_point.y) - 4, roundi(check_point.y) + 5):
+			if terrain.water_kind_at(bridge_x, z) == &"creek":
+				wet_cells += 1
+		_check(wet_cells >= 3 and wet_cells <= 4, "The unscaled 5.13 m bridge spans the constricted creek")
+		for sign_z: float in [-1, 1]:
+			var bank_z := check_point.y + sign_z * 2.7
+			_check(is_nan(terrain.water_height_at(bridge_x, bank_z)) and is_zero_approx(terrain.height_at(bridge_x, bank_z)), "Both dry footbridge landings remain at grade")
 
 	var road_material := StandardMaterial3D.new()
 	terrain.build({&"road": road_material}, {&"road": 0.5})
 	var meshes := terrain.find_children("*", "MeshInstance3D", true, false)
 	var bodies := terrain.find_children("*", "StaticBody3D", true, false)
-	_check(meshes.size() >= 25 and meshes.size() == bodies.size(), "Terrain must create lean render/collision chunks")
+	_check(meshes.size() == 126 and meshes.size() == bodies.size(), "Expanded terrain retains 16 m render/collision chunks")
 	var triangles := 0
 	for mesh_instance: MeshInstance3D in meshes:
 		var array_mesh := mesh_instance.mesh as ArrayMesh
@@ -105,21 +136,34 @@ func _run() -> void:
 				for index: int in positions.size():
 					var point := mesh_instance.position + positions[index]
 					_check(uvs[index].is_equal_approx(Vector2(point.x, point.z) * 0.5), "Street UVs stay continuous at chunk borders")
-	_check(triangles < 40000, "Greedy surface merging should save triangles")
+	_check(triangles < 46000, "Greedy surface merging keeps the larger landscape inexpensive")
 	await physics_frame
 	await physics_frame
 	var space := terrain.get_world_3d().direct_space_state
-	for sample: Vector3 in [Vector3(-80.25, 0.0, -3.85), Vector3(-56.2, 0.0, -4.25), Vector3(-70.2, 4.5, -40.2), Vector3(22.3, 0.0, 19.2)]:
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(sample + Vector3.UP * 2, sample - Vector3.UP * 3, 1))
-		_check(not hit.is_empty() and absf(hit.position.y - sample.y) <= 0.02 and hit.normal.y > 0.99, "Walkable triangle collision at %s" % sample)
+	for anchor: Vector3 in [
+		Vector3(-80.25, 0.0, -3.85), Vector3(-56.2, 0.0, -4.25), Vector3(-70.2, 4.5, -40.2), Vector3(22.3, 0.0, 19.2),
+	]:
+		var coord := _site(anchor.x, anchor.z)
+		var sample := Vector3(coord.x, anchor.y, coord.y)
+		_check_floor(space, sample)
+	_check_floor(space, Vector3(-107.35, 0.0, -3.8))
+	_check_floor(space, Vector3(107.35, 0.0, -3.8))
+	for sign_z: float in [-1, 1]:
+		_check_floor(space, Vector3(check_point.x, 0.0, check_point.y + sign_z * 2.7))
 	for point: Vector2 in furrow_samples:
 		var origin := Vector3(point.x, 1.0, point.y)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin - Vector3.UP * 2, 1))
 		_check(not hit.is_empty() and absf(hit.position.y - terrain.height_at(point.x, point.y)) < 0.014, "Furrows have consistent geometry and exact collision")
-	var under_deck := Vector3(-80.25, -0.65, -3.85)
+	var crossing := _site(-80.25, -3.85)
+	var under_deck := Vector3(crossing.x, -0.65, crossing.y)
 	var bed := space.intersect_ray(PhysicsRayQueryParameters3D.create(under_deck, under_deck - Vector3.UP * 4, 1))
 	_check(not bed.is_empty() and bed.position.y < -1.0, "The creek crossing keeps its excavated channel under the collision deck")
 	var deck_underside := space.intersect_ray(PhysicsRayQueryParameters3D.create(under_deck, under_deck + Vector3.UP, 1))
 	_check(not deck_underside.is_empty() and deck_underside.normal.y < -0.99, "The creek crossing has a solid deck underside")
 	print("THE_CREEK_TERRAIN triangles=", triangles, " chunks=", meshes.size(), " failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+
+func _check_floor(space: PhysicsDirectSpaceState3D, sample: Vector3) -> void:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(sample + Vector3.UP * 2, sample - Vector3.UP * 3, 1))
+	_check(not hit.is_empty() and absf(hit.position.y - sample.y) <= 0.02 and hit.normal.y > 0.99, "Walkable triangle collision at %s" % sample)

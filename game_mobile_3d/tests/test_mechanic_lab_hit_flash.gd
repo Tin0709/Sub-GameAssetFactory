@@ -301,6 +301,7 @@ func run() -> void:
 	await check_damage_number_bar_clearance()
 	await check_direct_damage_number_small_view()
 	await check_focused_health_bars()
+	await check_focused_bar_small_view()
 	check_health_bar_camera_compaction()
 	if DisplayServer.get_name() != "headless":
 		await check_health_bar_visibility()
@@ -471,6 +472,56 @@ func check_focused_health_bars() -> void:
 	lab.free()
 	bars.free()
 
+
+
+func check_focused_bar_small_view() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(640, 360)
+	root.add_child(viewport)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 30.0
+	viewport.add_child(camera)
+	camera.current = true
+	var bars := HealthBars.new()
+	viewport.add_child(bars)
+	for index in HealthBars.CULL_MIN_BARS:
+		var other := HealthBarOwner.new()
+		viewport.add_child(other)
+		other.position = Vector3(25.0, 0.0, -5.0)
+		other.bar_slot = bars.add_bar(other)
+	var target := HealthBarOwner.new()
+	viewport.add_child(target)
+	target.position.z = -5.0
+	target.bar_slot = bars.add_bar(target)
+	bars.set_bar_health(target.bar_slot, 0.5, 0.75)
+	bars.mark_direct_hit(target)
+	bars.advance_focus(0.0)
+	bars._process(0.0)
+	var wide_scale := bars.focused_height_scale
+	check(wide_scale > 1.8 and bars._focused_draw_index == target.bar_slot
+		and bars.focused_layout_index() == target.bar_slot,
+		"The wide view thickens the intended bar and reserves the same layout slot")
+	bars.set_focus_only(true)
+	check(bars._focused_draw_index == 0 and bars.focused_layout_index() == 0
+		and bars.positions_for_damage_layout().size() == 1,
+		"Focused mode maps the thicker bar to the first draw slot")
+	bars.set_focus_only(false)
+	camera.size = 12.0
+	bars.advance_focus(0.0)
+	bars._process(0.0)
+	check(bars._compact_bars and bars._focused_draw_index == 0 and bars.focused_layout_index() == target.bar_slot
+		and bars.focused_height_scale == 1.0 and bars._fills[target.bar_slot].r == 0.5,
+		"Zooming in remaps the focus in the compact draw batch without changing fill")
+	camera.size = 30.0
+	bars.advance_focus(HealthBars.FOCUS_DURATION - HealthBars.FOCUSED_RELEASE_TIME * 0.5)
+	check(bars.focused_height_scale > 1.0 and bars.focused_height_scale < wide_scale,
+		"The bar returns toward its regular height before focus expires")
+	bars.advance_focus(HealthBars.FOCUSED_RELEASE_TIME)
+	bars._process(0.0)
+	check(bars._focused_draw_index == -1 and bars.focused_layout_index() == -1 and bars.focused_height_scale == 1.0,
+		"Expired focus clears both the draw index and the expanded layout")
+	viewport.free()
 
 
 func check_health_bar_camera_compaction() -> void:
