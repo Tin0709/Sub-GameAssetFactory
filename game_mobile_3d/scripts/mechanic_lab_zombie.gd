@@ -271,6 +271,7 @@ var _poise := MAX_POISE
 var _poise_recovery_wait := 0.0
 var _attack_cooldown := 0.0
 var _windup_target_start := Vector3.ZERO
+var _windup_tracking_target := false
 var telegraph_serial := 0
 var _target_visible := false
 var _target_aggressive := false
@@ -968,8 +969,11 @@ func _advance_animation(delta: float, travel: Vector3) -> bool:
 	var windup_rate := _telegraph_rate * montage_rate
 	var telegraph_seconds := clampf((hit_section - before) / windup_rate, 0.0, delta)
 	# AN_FocusOnTarget disables tracking at the start of Attack_Hit.
-	if lab and telegraph_seconds > 0.0 and _target_visible and _windup_target_has_moved(_last_seen_position):
-		_face_target(_last_seen_position - global_position, telegraph_seconds)
+	if lab and telegraph_seconds > 0.0 and _target_visible:
+		# Once the windup tracks a sidestep, it must track the way back too.
+		_windup_tracking_target = _windup_tracking_target or _windup_target_has_moved(_last_seen_position)
+		if _windup_tracking_target:
+			_face_target(_last_seen_position - global_position, telegraph_seconds)
 	var advance_seconds := telegraph_seconds * windup_rate + (delta - telegraph_seconds) * montage_rate
 	animation.advance(advance_seconds)
 	var after := before + advance_seconds
@@ -1096,7 +1100,7 @@ func _needs_windup_sight(point: Vector3, current_clip: StringName) -> bool:
 			or animation.current_animation_position >= _attack_focus_end:
 		return false
 	# A moving target can sidestep or enter cover before the next crowd ray.
-	# Check both positions so a return to the start also stops the old turn.
+	# Check both positions so a return to the start is also sampled promptly.
 	return _windup_target_has_moved(point) or _windup_target_has_moved(_last_seen_position)
 
 func _windup_target_has_moved(point: Vector3) -> bool:
@@ -1602,6 +1606,7 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 			_play_loop(IDLE)
 			return Vector3.ZERO
 		_windup_target_start = target_position
+		_windup_tracking_target = false
 		flush_lab_background_pose()
 		animation.play(_living_clip(ATTACK), 0.1)
 		_attack_cooldown = MELEE_COOLDOWN
