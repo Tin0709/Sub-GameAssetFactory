@@ -94,7 +94,7 @@ func check_palette_dispatch(lab) -> void:
 			"Bow and Cross Pollinator have distinct neon trails")
 
 func check_body_flash_style(lab, menu: OptionButton) -> void:
-	var group := lab.get_node("Zombies")
+	var group = lab.get_node("Zombies")
 	var effects := lab.get_node("CombatEffects") as Node3D
 	check(group.spawn(lab.player, Basis.IDENTITY, effects), "The Neon adult fixture spawns")
 	if group.get_child_count() != 1:
