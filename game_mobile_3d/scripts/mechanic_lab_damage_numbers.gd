@@ -149,9 +149,27 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 	var previous_depth := -INF
 	var previous_hit_order := -1
 	var needs_sort := false
+	# Numbers from one hit share an age. Reuse each rise curve's last sample.
+	var last_direct_age := -1.0
+	var last_splash_age := -1.0
+	var direct_weight := 0.0
+	var splash_weight := 0.0
 	for number in _numbers:
 		# Let direct hits settle near the top of their arc before fading.
-		number.centre = _number_position(number, number.age)
+		var age := number.age
+		if age == 0.0:
+			number.centre = number.origin
+		elif number.splash:
+			if age != last_splash_age:
+				last_splash_age = age
+				splash_weight = Tween.interpolate_value(0.0, 1.0, age, NUMBER_DURATION, Tween.TRANS_QUAD, Tween.EASE_OUT)
+			number.centre = number.origin + number.travel * splash_weight
+		else:
+			if age != last_direct_age:
+				last_direct_age = age
+				direct_weight = 1.0 if age >= DIRECT_RISE_DURATION else Tween.interpolate_value(
+					0.0, 1.0, age, DIRECT_RISE_DURATION, Tween.TRANS_CUBIC, Tween.EASE_OUT)
+			number.centre = number.origin + number.travel * direct_weight
 		number.depth = number.centre.dot(camera_back)
 		needs_sort = needs_sort or number.depth < previous_depth \
 			or (number.depth == previous_depth and number.hit_order < previous_hit_order)
@@ -171,8 +189,12 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 	var splash_slot := 0
 	var direct_slot := glyph_count - direct_glyph_count
 	var local_from_world := global_transform.affine_inverse()
+	var last_scale_age := -1.0
+	var scale := POP_START_SCALE
 	for number in _numbers:
-		var scale := _number_scale(number.age)
+		if number.age != last_scale_age:
+			last_scale_age = number.age
+			scale = _number_scale(number.age)
 		var duration := NUMBER_DURATION if number.splash else DIRECT_DURATION
 		var fade_duration := FADE_DURATION if number.splash else DIRECT_FADE_DURATION
 		var alpha := number.peak_opacity * minf(1.0, (duration - number.age) / fade_duration)
