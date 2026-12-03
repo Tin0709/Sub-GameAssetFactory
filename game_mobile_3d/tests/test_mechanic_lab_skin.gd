@@ -120,9 +120,76 @@ func run() -> void:
 	check(picker.disabled and kai.visible, "Defeat retains the chosen appearance")
 	lab.reset_player()
 	check(not picker.disabled and picker.selected == 1 and kai.visible, "Respawn keeps Kai and enables the skin selector")
+	await check_hank(lab, picker, actor, md2, kai)
 	lab.free()
 	print("MECHANIC_LAB_SKIN failures=", failures)
 	quit(int(not failures.is_empty()))
+
+
+func check_hank(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: MeshInstance3D, kai: Node3D) -> void:
+	check(not picker.is_item_disabled(2), "The local Hank export enables the option")
+	lab._on_player_hit(6)
+	picker.select(2)
+	picker.item_selected.emit(2)
+	var hank := actor.get_node_or_null("HankAppearance") as Node3D
+	check(hank != null and hank.is_visible_in_tree() and not kai.visible and not md2.visible,
+		"Hank replaces Kai while using the live actor")
+	if hank == null:
+		return
+	var parts := hank.find_children("*", "MeshInstance3D", true, false)
+	check(parts.size() == 6, "Hank loads exactly the six Blender cuboids")
+	var head := hank.find_child("HankHead", true, false) as MeshInstance3D
+	var arm := hank.find_child("HankRightArm", true, false) as MeshInstance3D
+	check(head != null and arm != null and is_equal_approx(arm.get_aabb().size.x, 3.0 / 16.0),
+		"Hank keeps the original Slim arms")
+	if head == null or arm == null:
+		return
+	var face: StandardMaterial3D = hank._face
+	check(face.albedo_texture.get_size() == Vector2(96, 96) and face.uv1_scale.x == 1.0 / 6.0
+		and face.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST,
+		"Hank samples the packed pixel-expression atlas")
+	check(head.material_overlay != null and arm.material_overlay != null, "Hank inherits an active damage flash")
+	var hit_screen := head.global_transform
+	for i in 30:
+		await physics_frame
+	await process_frame
+	check(head.material_overlay == null, "Hank's damage flash expires")
+	var saw_blink := false
+	var saw_glance := false
+	for i in 170:
+		await physics_frame
+		await process_frame
+		saw_blink = saw_blink or maxf(face.uv1_offset.x, face.uv1_offset.y) >= 4.0 / 6.0 - 0.001
+		saw_glance = saw_glance or (face.uv1_offset.x > 0.15 and face.uv1_offset.x < 0.18)
+	check(saw_blink and saw_glance, "The native idle drives Hank's blink and glance tiles")
+
+	actor.requested_direction = Vector2(1, 0)
+	actor.requested_run = true
+	for i in 24:
+		await physics_frame
+		await process_frame
+	check(actor.current_speed > 2.0 and hit_screen.origin.distance_to(head.global_position) > 0.5,
+		"Hank follows the live running pose and player position")
+	var weapons := lab.get_node("HUD/Weapon") as OptionButton
+	weapons.select(lab.Weapon.SABRE)
+	weapons.item_selected.emit(lab.Weapon.SABRE)
+	actor.requested_direction = Vector2.ZERO
+	actor.requested_run = false
+	actor.attack(true)
+	for i in 3:
+		await physics_frame
+	check(actor.combo.active(), "Hank can attack using the existing melee rig")
+	var serial: int = actor.combo.serial
+	picker.select(0)
+	picker.item_selected.emit(0)
+	check(not hank.visible and not hank.is_processing() and md2.is_visible_in_tree(),
+		"Returning to MD2 hides and suspends Hank")
+	picker.select(2)
+	picker.item_selected.emit(2)
+	check(actor.get_node_or_null("HankAppearance") == hank and actor.combo.serial == serial
+		and actor.combo.active(), "Re-selecting Hank reuses the appearance during the same attack")
+	actor.attack(false)
+
 
 func deltas(values: Array[Quaternion]) -> float:
 	var largest := 0.0
