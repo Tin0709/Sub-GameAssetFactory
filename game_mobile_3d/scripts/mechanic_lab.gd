@@ -2322,7 +2322,8 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			_sample_spark_walls(effect_point)
 		var sweep_axis := Vector3.ZERO
 		var splash_normal := Vector3.ZERO
-		var seed_capsule := capsule if accepted and (aerial_splash or (blade_surface and not splash)) else Vector2.ZERO
+		var correct_seed := aerial_splash or (has_surface and (punch or not splash))
+		var seed_capsule := capsule if accepted and correct_seed else Vector2.ZERO
 		if accepted and has_surface and not splash and clip != "AirAttack" and weapon_points.size() == 2 \
 				and serial == _previous_blade_serial:
 			sweep_axis = _blade_sweep_direction(weapon_points, effect_point)

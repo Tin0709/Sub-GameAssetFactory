@@ -300,11 +300,16 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 			var nearest := Geometry3D.get_closest_point_to_segment(origin, axis_start, axis_end)
 			var radial := origin - nearest
 			if radial.length_squared() < body_radius_squared:
-				# Bring buried seeds to the surface while keeping the authored sweep velocity.
+				# Bring buried seeds to the surface.
 				var normal := radial.normalized()
 				if normal.is_zero_approx():
 					normal = (point - Geometry3D.get_closest_point_to_segment(point, axis_start, axis_end)).normalized()
 				origin = nearest + normal * (body_capsule.x + SURFACE_CLEARANCE)
+				# A short punch streak can sink back in before it becomes readable.
+				# Keep the speed and let its existing outward or upward motion carry it clear.
+				if compact_punch and velocity.dot(normal) < 0.0:
+					var tangent := velocity.slide(normal).normalized()
+					velocity = (normal if tangent.is_zero_approx() else tangent) * velocity.length()
 		spark.origin = origin
 		spark.velocity = velocity
 		spark.age = 0.0

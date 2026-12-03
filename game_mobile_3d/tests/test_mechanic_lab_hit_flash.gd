@@ -1717,6 +1717,7 @@ func check_gauntlet_contact_spark_origins(baby := false, lateral := 0.0) -> void
 		var close_streak_counts: Array[int] = []
 		var contact_times: Array[float] = []
 		var buried_births: Array[int] = []
+		var buried_first_steps: Array[int] = []
 		var record_time := func(index: int, _clip, _serial, at: float):
 			if index == contact_times.size():
 				contact_times.append(at)
@@ -1763,6 +1764,7 @@ func check_gauntlet_contact_spark_origins(baby := false, lateral := 0.0) -> void
 			var close_streaks := 0
 			var count := 0
 			var buried := 0
+			var buried_after_step := 0
 			var capsule: Vector2 = target.contact_capsule_dimensions()
 			var center := centres[shown.size()]
 			var axis_start := center - Vector3.UP * capsule.y
@@ -1773,6 +1775,11 @@ func check_gauntlet_contact_spark_origins(baby := false, lateral := 0.0) -> void
 					origin += spark.contact_point
 					var nearest := Geometry3D.get_closest_point_to_segment(spark.origin, axis_start, axis_end)
 					buried += int(spark.origin.distance_to(nearest) < capsule.x - 0.0005)
+					var step := 1.0 / 60.0
+					var travel: float = step * (1.0 - spark.travel_damping * step / spark.lifetime)
+					var next_point: Vector3 = spark.origin + spark.velocity * travel
+					var next_axis_point := Geometry3D.get_closest_point_to_segment(next_point, axis_start, axis_end)
+					buried_after_step += int(next_point.distance_to(next_axis_point) < capsule.x - 0.0005)
 					var gap: float = (spark.origin - spark.contact_point).dot(direction) - spark.length * 0.5
 					if gap <= 0.065:
 						close_streaks += 1
@@ -1790,6 +1797,7 @@ func check_gauntlet_contact_spark_origins(baby := false, lateral := 0.0) -> void
 					check(contains_streaks, "The Gauntlets renderer has bounds for every streak on its birth frame")
 				shown.append(origin / count)
 				buried_births.append(buried)
+				buried_first_steps.append(buried_after_step)
 				var facing: Basis = lab.player.visual.global_basis.orthonormalized()
 				directions.append(facing.inverse() * axis.normalized())
 				light_positions.append(lab.get_node("CombatImpactLight").global_position)
@@ -1812,6 +1820,9 @@ func check_gauntlet_contact_spark_origins(baby := false, lateral := 0.0) -> void
 			check(buried_births[i] == 0,
 				"No gauntlet streak is born inside the struck capsule (basic=%s baby=%s hit=%d buried=%d)"
 				% [basic, baby, i + 1, buried_births[i]])
+			check(buried_first_steps[i] == 0,
+				"Gauntlet streaks remain clear after the first step (basic=%s baby=%s hit=%d buried=%d)"
+				% [basic, baby, i + 1, buried_first_steps[i]])
 			check(short_bursts[i], "Gauntlets hit %d uses short, compact contact streaks" % (i + 1))
 			check(light_positions[i].distance_to(expected[i]) < 0.001,
 				"Gauntlets hit %d lights the same surface point as its streaks" % (i + 1))
