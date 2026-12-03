@@ -71,6 +71,19 @@ const INTERIOR_CASES := [
 	["57-church-nave","church",Vector2(1.45,1.75),Vector2(1.27,0.0),8.25,12.0],
 	["58-church-sanctuary-dusk","church",Vector2(1.45,0.4),Vector2(1.27,-1.2),7.7,18.5],
 	["59-clinic-treatment-morning","clinic",Vector2(1.45,0.85),Vector2(0.7,-1.25),9.1,8.5],
+	["60-gas-station-store","gas_station",Vector2(0.4,-0.4),Vector2(0.0,-0.95),8.9,10.0],
+	["61-motel-rooms","small_motel",Vector2(0.1,0.3),Vector2(-0.4,-0.5),12.0,12.0],
+	["62-fire-station-dispatch","fire_station",Vector2(8.3,2.2),Vector2(6.8,0.0),12.0,17.0],
+	["63-farmhouse-kitchen","farmhouse",Vector2(-0.2,2.0),Vector2(0.0,-0.25),7.3,12.0],
+	["64-barn-stalls","barn",Vector2(0.15,1.0),Vector2(0.0,0.0),10.5,12.0],
+	["65-workshop-bench","workshop",Vector2(-0.2,1.0),Vector2(-0.3,-0.4),8.9,15.0],
+	["66-greenhouse-beds","greenhouse",Vector2(0.0,1.5),Vector2(0.0,0.0),6.7,12.0],
+]
+const INTERIOR_GAMEPLAY_CASES := [
+	["67-gameplay-diner","shops",Vector2(0.55,1.3),12.0],
+	["68-gameplay-clinic","clinic",Vector2(0.2,0.9),8.5],
+	["69-gameplay-church","church",Vector2(1.5,1.0),18.5],
+	["70-gameplay-barn","barn",Vector2(.3,.9),12.0],
 ]
 
 var _output: String
@@ -141,6 +154,10 @@ func _run() -> void:
 	if args.has("--interiors"):
 		for item: Array in INTERIOR_CASES:
 			await _interior(world,wide,item)
+		world.set_overview(false)
+		for item: Array in INTERIOR_GAMEPLAY_CASES:
+			await _interior_gameplay(world,item)
+		world.set_overview(true)
 	if args.has("--ridge"):
 		var ridge := Layout.from_reference(Vector2(57.7,-39.1))
 		var crown := Vector3(ridge.x,0.8,ridge.y)
@@ -217,6 +234,19 @@ func _interior(world: Node3D,camera: Camera3D,item: Array) -> void:
 		camera.position = focus + Vector3(10.0,24.0,13.0)
 		camera.look_at(focus)
 		camera.size = item[4]
+		await _settle(44)
+		await _save(item[0])
+		world.set("_roof_cutaway",false)
+		return
+
+
+func _interior_gameplay(world: Node3D,item: Array) -> void:
+	for building: Array in Layout.BUILDINGS:
+		if building[1] != item[1]:
+			continue
+		world.set("_roof_cutaway",true)
+		world.move_player(Layout.building_site(building) + item[2])
+		world.set_hour(item[3])
 		await _settle(44)
 		await _save(item[0])
 		world.set("_roof_cutaway",false)
