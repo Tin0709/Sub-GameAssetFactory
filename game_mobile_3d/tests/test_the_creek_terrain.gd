@@ -30,6 +30,12 @@ func _run() -> void:
 		Vector3(-47.0, 0.0, -18.0), Vector3(25.0, 0.0, 22.0), Vector3(-23.0, 0.0, 23.0),
 	]:
 		_check(is_equal_approx(terrain.height_at(landmark.x, landmark.z), landmark.y), "Building lot grade at %s" % landmark)
+	for edge: Vector3 in [
+		Vector3(-47.05, .5, -35.95), Vector3(-5.79, .5, -35.95),
+		Vector3(-5.79, .5, -30.05), Vector3(-74.65, 4.5, -35.31),
+		Vector3(-28.15, 0.0, 18.85),
+	]:
+		_check(is_equal_approx(terrain.height_at(edge.x, edge.z), edge.y), "Foundation grade extends to footprint edge %s" % edge)
 	for z: int in range(-36, -24):
 		var rise: float = terrain.height_at(-69.5, z) - terrain.height_at(-69.5, z + 1)
 		_check(rise >= 0.0 and rise <= 0.51, "The church stair should ascend in walkable risers")
@@ -46,7 +52,8 @@ func _run() -> void:
 	_check(terrain.height_at(74, 43) < terrain.water_height_at(74, 43), "Pond bed stays below water")
 	_check(is_nan(terrain.water_height_at(0, -4)), "City road stays dry outside the crossing")
 
-	terrain.build({})
+	var road_material := StandardMaterial3D.new()
+	terrain.build({&"road": road_material}, {&"road": 0.5})
 	var meshes := terrain.find_children("*", "MeshInstance3D", true, false)
 	var bodies := terrain.find_children("*", "StaticBody3D", true, false)
 	_check(meshes.size() >= 25 and meshes.size() == bodies.size(), "Terrain must create lean render/collision chunks")
@@ -57,6 +64,13 @@ func _run() -> void:
 		for surface_index: int in array_mesh.get_surface_count():
 			var arrays := array_mesh.surface_get_arrays(surface_index)
 			triangles += (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+			if array_mesh.surface_get_name(surface_index) == "road":
+				_check(array_mesh.surface_get_material(surface_index) == road_material, "Injected surface materials are reused across chunks")
+				var positions := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+				var uvs := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+				for index: int in positions.size():
+					var point := mesh_instance.position + positions[index]
+					_check(uvs[index].is_equal_approx(Vector2(point.x, point.z) * 0.5), "Street UVs stay continuous at chunk borders")
 	_check(triangles < 40000, "Greedy surface merging should save triangles")
 	await physics_frame
 	await physics_frame
