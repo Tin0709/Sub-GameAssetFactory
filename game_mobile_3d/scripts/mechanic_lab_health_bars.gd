@@ -78,6 +78,9 @@ func _finish_pipeline_sample() -> void:
 	elif not _compact_bars:
 		multimesh.visible_instance_count = _owners.size()
 
+func set_focus_only(enabled: bool) -> void:
+	set_mode(Mode.FOCUSED if enabled else Mode.FULL)
+
 func set_mode(mode: Mode) -> void:
 	if mode == _mode:
 		return

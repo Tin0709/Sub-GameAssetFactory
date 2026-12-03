@@ -30,6 +30,7 @@ func _run() -> void:
 	world.quiet_review = true
 	root.add_child(world)
 	current_scene = world
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
 	world.get_node("HUD").hide()
 	for i in 35:
 		await process_frame
@@ -67,7 +68,7 @@ func _run() -> void:
 		"building_instances":world.placed_buildings,"trees":world.dressing.tree_count,
 		"terrain_source":world.sources.terrain_verified,"water_source_inputs":world.sources.water_verified,
 		"build_ms":world.build_msec,"recordings":readings,
-		"scope":"Desktop renderer, camera stops, timings observed from presented frames. Other open processes may affect timing."}
+		"scope":"Desktop camera stops. GPU and render CPU times are Godot viewport measurements. Callback intervals can be shorter than total frame latency."}
 	FileAccess.open(_output.path_join("desktop-performance.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"\t"))
 	print("THE_CREEK_CAPTURED ",_output)
 	world.queue_free()
@@ -90,15 +91,26 @@ func _save(name: String) -> void:
 
 func _measure(name: String,world: Node3D,frames: int) -> Dictionary:
 	var frame_ms: Array[float] = []
+	var gpu_ms: Array[float] = []
+	var cpu_ms: Array[float] = []
+	var viewport := root.get_viewport_rid()
 	var previous := Time.get_ticks_usec()
 	for i in frames:
 		await RenderingServer.frame_post_draw
 		var now := Time.get_ticks_usec()
 		frame_ms.append(float(now-previous)/1000.)
+		gpu_ms.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
+		cpu_ms.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport))
 		previous=now
 	frame_ms.sort()
+	gpu_ms.sort()
+	cpu_ms.sort()
+	var middle := floori(frames*.5)
+	var tail := ceili(frames*.95)-1
 	return {"view":name, "hour":world.hour, "frames":frames,
-		"p50_ms":frame_ms[floori(frames*.5)], "p95_ms":frame_ms[ceili(frames*.95)-1],
+		"callback_p50_ms":frame_ms[middle], "callback_p95_ms":frame_ms[tail],
+		"gpu_p50_ms":gpu_ms[middle], "gpu_p95_ms":gpu_ms[tail],
+		"render_cpu_p50_ms":cpu_ms[middle], "render_cpu_p95_ms":cpu_ms[tail],
 		"draw_calls":root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		"primitives":root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
 		"shadow_draw_calls":root.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
