@@ -165,6 +165,8 @@ func check_camera_and_patrol() -> void:
 		and sample_age > 0.0 and is_equal_approx(far_baby.ragdoll.sample_delta, sample_age)
 	if not up_to_date_handoff:
 		failures.append("A lethal hit just after revealing the pose must capture the newly displayed skeleton")
+		print("LAB_HANDOFF_DEBUG ", [baby_buffer, far_baby._background_pose_seconds, baby_samples,
+			far_baby.ragdoll.sample_count, far_baby.health, sample_age, far_baby.ragdoll.sample_delta])
 	print("LAB_BACKGROUND_CAMERA ", JSON.stringify({"close_pose_steps": counts, "wide_pose_steps": wide_steps,
 		"visible": visible, "flushed_seconds": buffered, "varied_pause": varied_pause, "patrolled": traveled,
 		"hit_applied_offscreen": hit_applied, "fresh_death_handoff": up_to_date_handoff}))
