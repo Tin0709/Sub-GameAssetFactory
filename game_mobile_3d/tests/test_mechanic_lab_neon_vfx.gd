@@ -75,10 +75,11 @@ func check_palette_dispatch(lab) -> void:
 	if sparks != null:
 		sparks._process(0.0)
 		check(sparks._streaks.visible_instance_count > 0
-			and is_equal_approx(sparks._streaks.get_instance_custom_data(0).a, 3.0),
+			and sparks._particles[0].burst_core and sparks._particles[0].neon_palette == 1,
 			"A queued Sword hit keeps its own palette after switching to Shovel")
 	lab._show_tool_slam_ring(Vector3(0, 0, 2), "grass", lab.player.effects.clock)
-	check(lab._tool_slam_material.get_shader_parameter(&"neon_palette") == 3,
+	var wave_material: ShaderMaterial = lab._next_tool_slam.get("material", lab._tool_slam_material)
+	check(wave_material.get_shader_parameter(&"neon_palette") == 3,
 		"The impact wave takes the current tool palette")
 	lab._select_weapon(lab.Weapon.CROSS_POLLINATOR)
 	lab._select_weapon(lab.Weapon.BOW)
