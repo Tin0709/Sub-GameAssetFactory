@@ -173,6 +173,8 @@ func _check_hinterland(world: Node3D) -> void:
 		return
 	check(perimeter.find_children("*","CollisionShape3D",true,false).is_empty(),
 		"Scenic land and background trees should add no collision")
+	check(perimeter.find_children("HinterlandCenterline*","MeshInstance3D",false,false).size() == 2,
+		"The decorative road markings must disappear with the scenic terrain in the overview")
 	var east_west_chunks := ceili((Terrain.X_MAX-Terrain.X_MIN)/24.0)
 	var join_tests := {
 		"NorthHinterland": [east_west_chunks, Vector3.BACK, float(Terrain.Z_MIN)],

@@ -116,6 +116,7 @@ func _east_trailhead() -> void:
 		_world.dressing_collision(marker,Vector3(1.42,1.5,.24),Vector3.UP*.75)
 	place("buildings","farm_wagon","Neighborhood",Vector2(149.5,-14.4),90.0)
 	place("kit","park_bench","Neighborhood",Vector2(135.0,-27.15),0.0)
+	_fence("Neighborhood",[Vector2(151.05,-12.65),Vector2(151.05,-19.15),Vector2(149.65,-19.65)])
 	_place_lamp("Neighborhood",Vector2(139.85,-8.92),false)
 	_place_lamp("Neighborhood",Vector2(144.11,-14.95),true)
 
