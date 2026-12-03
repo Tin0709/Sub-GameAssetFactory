@@ -306,14 +306,17 @@ func _has_unreported_shoulder_penetration() -> bool:
 	for name: String in ["Arm.L", "Arm.R"]:
 		var arm: PhysicalBone3D = bodies[name]
 		var state := PhysicsServer3D.body_get_direct_state(arm.get_rid())
-		if state == null or state.get_contact_count() != 0:
-			continue
-		var points := _terrain_contact_points(arm, state, Vector3.ZERO)
-		for i in range(0, points.size(), 2):
-			var offset := points[i + 1] - points[i]
-			var depth := offset.length()
-			if depth > TERRAIN_DEEP_OVERLAP and absf(offset.y) < depth * MAX_WALL_NORMAL_Y:
-				return true
+		if state != null and state.get_contact_count() == 0 and _shoulder_overlaps_wall_deeply(arm, state):
+			return true
+	return false
+
+func _shoulder_overlaps_wall_deeply(arm: PhysicalBone3D, state: PhysicsDirectBodyState3D) -> bool:
+	var points := _terrain_contact_points(arm, state, Vector3.ZERO)
+	for i in range(0, points.size(), 2):
+		var offset := points[i + 1] - points[i]
+		var depth := offset.length()
+		if depth > TERRAIN_DEEP_OVERLAP and absf(offset.y) < depth * MAX_WALL_NORMAL_Y:
+			return true
 	return false
 
 func _test_free_anchor_motion(part: PhysicalPart, pose: Transform3D, motion: Vector3) -> bool:
@@ -401,7 +404,9 @@ func _stabilize_early_shoulder_cones(frame: int) -> void:
 					and _shoulder_reaches_wall(arm, state):
 				bias = WALL_APPROACH_SHOULDER_BIAS
 			elif not _shoulders_contact_distinct_walls(state, other):
-				continue
+				# The same cone can overshoot when one arm takes the first wall load.
+				if arm_free or torso.get_contact_count() != 0 or not _shoulder_overlaps_wall_deeply(arm, state):
+					continue
 		_set_source_joint_bias(source_joint_rids[name], bias)
 
 
