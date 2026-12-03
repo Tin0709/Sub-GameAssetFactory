@@ -221,7 +221,14 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 			return null
 		var object: Node3D
 		if OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
-			if folder in ["kit","buildings"]:
+			if folder == "buildings" and id in ["barn","workshop"] \
+					and OS.get_environment("GAF_THE_CREEK_FARM_MATERIALS") != "baseline":
+				object = _read_glb(root.path_join("farm_materials").path_join(key + ".glb"),true)
+				if object != null:
+					object.set_meta(&"farm_materials",true)
+					if id == "barn":
+						object.set_meta(&"calibrated_scale",true)
+			if object == null and folder in ["kit","buildings"]:
 				object = _read_glb(root.path_join("calibrated").path_join(key + ".glb"),true)
 				if object != null:
 					object.set_meta(&"calibrated_scale",true)
