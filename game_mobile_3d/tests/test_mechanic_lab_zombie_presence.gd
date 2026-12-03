@@ -130,7 +130,25 @@ func check_camera_and_patrol() -> void:
 		traveled[1] = traveled[1] or far_adult.global_position.distance_squared_to(origins[1]) > 0.09
 	if not varied_pause or traveled.has(false):
 		failures.append("Distant zombies should patrol after staggered standing pauses")
+	# A projectile can hit a distant actor before the next background pose sample.
+	camera.size = 4.5
+	far_adult.position = across * -22.0 + Vector3.UP * 0.02
+	far_adult._reset_roam()
+	far_adult._roam_wait = 30.0
+	for tick in 100:
+		if far_adult._background_pose_seconds > 0.0:
+			break
+		await physics_frame
+	var hit_buffer := far_adult._background_pose_seconds
+	var health_before_hit := far_adult.health
+	far_adult.take_hit(1, Vector3.FORWARD)
+	var hit_applied := far_adult.health == health_before_hit - 1 \
+		and far_adult._background_pose_seconds == 0.0 \
+		and far_adult._living_state(far_adult.animation.current_animation) == ZOMBIE.STAGGER
+	if hit_buffer <= 0.0 or not hit_applied:
+		failures.append("An offscreen hit should advance the pending pose and react immediately")
 	print("LAB_BACKGROUND_CAMERA ", JSON.stringify({"close_pose_steps": counts, "wide_pose_steps": wide_steps,
-		"visible": visible, "flushed_seconds": buffered, "varied_pause": varied_pause, "patrolled": traveled}))
+		"visible": visible, "flushed_seconds": buffered, "varied_pause": varied_pause, "patrolled": traveled,
+		"hit_applied_offscreen": hit_applied}))
 	lab.free()
 	await physics_frame
