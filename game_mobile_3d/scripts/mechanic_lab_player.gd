@@ -359,6 +359,8 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		STEP_MIN_HEIGHT, STEP_MAX_HEIGHT, STEP_DURATION)
 	move_and_slide()
 	_auto_step.after_move(self)
+	if stepping and not _auto_step.active and is_on_floor():
+		velocity.y = minf(0.0, velocity.y)
 	return stepping and _auto_step.active
 
 func reset_actor() -> void:

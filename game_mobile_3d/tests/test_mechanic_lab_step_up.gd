@@ -50,6 +50,7 @@ func traverse(lab, label: String, options: Dictionary) -> void:
 	var highest := 0.0
 	var maximum_rise := 0.0
 	var airborne := false
+	var seen_clips := {}
 	var reached := false
 	var steps := 0
 	var ascent_ticks := 0
@@ -66,6 +67,7 @@ func traverse(lab, label: String, options: Dictionary) -> void:
 			ascent_ticks += 1
 			blocked_ticks += int(player.current_speed < 0.01)
 		airborne = airborne or player.active_clip.begins_with("Jump")
+		seen_clips[player.active_clip] = true
 		if player.is_on_floor() and player.position.y > height - 0.015:
 			reached = true
 			break
@@ -73,7 +75,7 @@ func traverse(lab, label: String, options: Dictionary) -> void:
 	check(highest <= (height + 0.015 if allow else 0.02), label + " has no height overshoot")
 	check(maximum_rise <= 6.5 / hz and not airborne, label + " interpolates without entering jump clips")
 	results.append({"case": label, "highest_m": highest, "max_rise_m": maximum_rise,
-		"ascent_ticks": ascent_ticks, "blocked_ticks": blocked_ticks, "reached": reached})
+		"ascent_ticks": ascent_ticks, "blocked_ticks": blocked_ticks, "reached": reached, "clips": seen_clips.keys()})
 	player._reset_map_actor_at(Vector3(0, 0.03, 0))
 	collider.free()
 	if ceiling != null:
