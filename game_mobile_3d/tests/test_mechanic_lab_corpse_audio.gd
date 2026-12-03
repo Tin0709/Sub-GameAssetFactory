@@ -91,6 +91,13 @@ func check_step_drop(lab: Node3D, group: Node3D, enabled: bool) -> void:
 
 func check_budget(lab: Node3D, audio: Node) -> void:
 	lab._set_combat_audio(true)
+	AudioServer.add_bus()
+	var bus := AudioServer.bus_count - 1
+	var capture := AudioEffectCapture.new()
+	AudioServer.set_bus_name(bus, &"CorpseImpactTest")
+	AudioServer.add_bus_effect(bus, capture)
+	for voice: AudioStreamPlayer3D in audio._corpse_impact_voices:
+		voice.bus = &"CorpseImpactTest"
 	var ear: Vector3 = audio.zombie_listener.global_position
 	for distance in [60.0, 6.0, 5.0, 3.0, 1.0, 2.0]:
 		audio.queue_corpse_impact(ear + Vector3.RIGHT * distance, "grass", 14.0)
@@ -109,6 +116,15 @@ func check_budget(lab: Node3D, audio: Node) -> void:
 			peak = maxi(peak, absi(pcm.decode_s16(offset)))
 		check(peak > 5000 and peak < 30000 and pcm.decode_s16(0) == 0
 			and pcm.decode_s16(pcm.size() - 2) == 0, "The generated body impact has level headroom and clean endpoints")
+	var deadline := Time.get_ticks_msec() + 1500
+	while capture.get_frames_available() < AudioServer.get_mix_rate() / 4 and Time.get_ticks_msec() < deadline:
+		await process_frame
+	var output_peak := 0.0
+	for frame in capture.get_buffer(capture.get_frames_available()):
+		output_peak = maxf(output_peak, maxf(absf(frame.x), absf(frame.y)))
+	check(output_peak > 0.001 and output_peak < 0.25, "The two impact voices reach the mixer with headroom")
+	print("CORPSE_IMPACT_MIX_PEAK ", output_peak)
 	lab._set_combat_audio(false)
 	for voice: AudioStreamPlayer3D in audio._corpse_impact_voices:
 		check(voice.stream == null, "Muting clears every corpse impact voice")
+	AudioServer.remove_bus(bus)
