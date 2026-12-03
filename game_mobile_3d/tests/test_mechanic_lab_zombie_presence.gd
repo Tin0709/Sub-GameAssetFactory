@@ -2,6 +2,7 @@ extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 
 func run() -> void:
 	await check_blocked_pose()
+	await check_camera_and_patrol()
 	print("LAB_ZOMBIE_PRESENCE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
 
@@ -53,5 +54,82 @@ func check_blocked_pose() -> void:
 		failures.append("Opening a route should resume movement and locomotion quickly")
 	print("LAB_BLOCKED_VISIBLE ", JSON.stringify({"visible": visible, "stalled": stalled,
 		"clip": before, "pose_progress": pose_progress, "resumed": resumed_gait, "movement_m": progress}))
+	lab.free()
+	await physics_frame
+
+func check_camera_and_patrol() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	var zombies := spawn_detour_group(lab, 3, true)
+	if zombies == null:
+		lab.free()
+		return
+	zombies.set_actions_stuff_animation(true)
+	var far_baby := zombies.get_child(0) as ZOMBIE
+	var far_adult := zombies.get_child(1) as ZOMBIE
+	var near_adult := zombies.get_child(2) as ZOMBIE
+	var camera: Camera3D = lab.camera
+	var across := camera.global_basis.x.slide(Vector3.UP).normalized()
+	far_baby.position = across * 21.0 + Vector3.UP * 0.02
+	far_adult.position = across * -22.0 + Vector3.UP * 0.02
+	near_adult.position = across * 8.0 + Vector3.UP * 0.02
+	for zombie in [far_baby, far_adult, near_adult]:
+		zombie._roam_wait = 30.0
+		zombie.animation.play(ZOMBIE.ActionsStuff.IDLE)
+		zombie.animation.advance(0.0)
+		zombie.set_physics_process(true)
+	camera.size = 4.5
+	for tick in 10:
+		await physics_frame
+	var counts := [0, 0, 0]
+	var tracked := [far_baby, far_adult, near_adult]
+	for tick in 40:
+		var before: Array = tracked.map(func(z: ZOMBIE): return z.animation.current_animation_position)
+		await physics_frame
+		for index in tracked.size():
+			counts[index] += int(not is_equal_approx(tracked[index].animation.current_animation_position, before[index]))
+	var hidden := not camera.is_position_in_frustum(far_adult.combat_center())
+	if not hidden or counts[0] < 7 or counts[0] > 13 or counts[1] < 7 or counts[1] > 13 or counts[2] != 40:
+		failures.append("Only distant actors outside the close camera should batch idle pose updates")
+	for tick in 4:
+		if far_adult._background_pose_seconds > 0.0:
+			break
+		await physics_frame
+	var buffered := far_adult._background_pose_seconds
+	var old_phase := far_adult.animation.current_animation_position
+	var old_transform := far_adult.global_transform
+	var old_health := far_adult.health
+	var old_clip := far_adult.animation.current_animation
+	camera.size = 30.0
+	zombies.present_lab_zombie_poses()
+	var visible := camera.is_position_in_frustum(far_adult.combat_center())
+	var expected := fposmod(old_phase + buffered, far_adult.animation.current_animation_length)
+	if not visible or buffered <= 0.0 or far_adult._background_pose_seconds != 0.0 \
+			or not is_equal_approx(expected, far_adult.animation.current_animation_position) \
+			or far_adult.global_transform != old_transform or far_adult.health != old_health \
+			or far_adult.animation.current_animation != old_clip:
+		failures.append("Zooming out should present the current pose without changing gameplay state")
+	var wide_steps := 0
+	for tick in 30:
+		old_phase = far_adult.animation.current_animation_position
+		await physics_frame
+		wide_steps += int(not is_equal_approx(old_phase, far_adult.animation.current_animation_position))
+	if wide_steps != 30:
+		failures.append("A distant zombie in the wide camera must update its pose every physics tick")
+	far_baby._reset_roam()
+	far_adult._reset_roam()
+	var varied_pause := not is_equal_approx(far_baby._roam_wait, far_adult._roam_wait)
+	var traveled := [false, false]
+	var origins := [far_baby.global_position, far_adult.global_position]
+	for tick in 240:
+		await physics_frame
+		traveled[0] = traveled[0] or far_baby.global_position.distance_squared_to(origins[0]) > 0.09
+		traveled[1] = traveled[1] or far_adult.global_position.distance_squared_to(origins[1]) > 0.09
+	if not varied_pause or traveled.has(false):
+		failures.append("Distant zombies should patrol after staggered standing pauses")
+	print("LAB_BACKGROUND_CAMERA ", JSON.stringify({"close_pose_steps": counts, "wide_pose_steps": wide_steps,
+		"visible": visible, "flushed_seconds": buffered, "varied_pause": varied_pause, "patrolled": traveled}))
 	lab.free()
 	await physics_frame
