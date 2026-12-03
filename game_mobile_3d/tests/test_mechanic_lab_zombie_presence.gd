@@ -214,15 +214,21 @@ func check_idle_floor_deferral_near_fixtures() -> void:
 	if deferred != [9, 9] or not baby._background_outside_view or not adult._background_outside_view:
 		failures.append("Isolated adult and baby zombies should defer idle collision checks far from the corner walls")
 
-	while baby._background_pose_tick():
-		await physics_frame
+	baby.set_physics_process(false)
+	adult.set_physics_process(false)
 	var start := baby.global_position
 	var adult_pose := adult.global_transform
-	var contact_pose := adult_pose
-	contact_pose.origin = start + Vector3.RIGHT * 0.55
-	PhysicsServer3D.body_set_state(adult.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, contact_pose)
+	adult.global_position = start + Vector3.RIGHT * 0.40
+	await physics_frame
+	await physics_frame
+	while baby._background_pose_tick():
+		await physics_frame
 	var defers_near_peer := baby._defer_idle_floor_check(start, Vector3.ZERO)
-	PhysicsServer3D.body_set_state(adult.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, adult_pose)
+	adult.global_transform = adult_pose
+	await physics_frame
+	await physics_frame
+	while baby._background_pose_tick():
+		await physics_frame
 
 	var wall := lab.get_node("ArenaFixtures").get_child(0) as StaticBody3D
 	var wall_pose := wall.global_transform
