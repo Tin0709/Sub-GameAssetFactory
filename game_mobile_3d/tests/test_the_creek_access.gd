@@ -87,6 +87,8 @@ func _verify() -> void:
 	for failure in failures:
 		push_error(failure)
 	print("The Creek access checks, failures=",failures.size())
+	world.queue_free()
+	await process_frame
 	quit(int(not failures.is_empty()))
 
 

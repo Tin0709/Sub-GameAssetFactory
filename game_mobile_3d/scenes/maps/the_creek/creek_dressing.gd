@@ -197,6 +197,8 @@ func _multimesh(mesh: Mesh, transforms: Array[Transform3D]) -> MultiMeshInstance
 
 
 func _creek_ambience() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	var stream: AudioStreamOggVorbis = _world.sources.waterfall_audio()
 	if stream == null:
 		return

@@ -4,9 +4,9 @@ const Map = preload("res://scenes/maps/the_creek/TheCreek.tscn")
 const Layout = preload("res://scenes/maps/the_creek/creek_layout.gd")
 const CASES := [
 	["01-main-street-noon",Vector2(-43,-.9),12.],
-	["02-shops-dawn",Vector2(-47,-7.95),6.],
+	["02-shops-dawn",Vector2(-47,-8.3),6.8],
 	["03-farms-noon",Vector2(27,27),12.],
-	["04-creek-sunset",Vector2(-27,26),18.5],
+	["04-creek-sunset",Vector2(-27,26),18.],
 	["05-town-night",Vector2(6,-7.95),22.],
 	["06-church-dawn",Vector2(-69,-34.7),6.],
 	["07-cliffs-noon",Vector2(48,-30),12.],
@@ -45,6 +45,11 @@ func _run() -> void:
 		await _settle(30 if quick else 75)
 		await _save(item[0])
 		readings.append(await _measure(item[0],world,24 if quick else 156))
+	world.set_hour(12.)
+	world.set("_roof_cutaway",true)
+	world.move_player(Vector2(-1.1,-1.5)+Layout.building_site(Layout.BUILDINGS[1]))
+	await _settle(40)
+	await _save("08-shops-interior")
 	var report := {"engine":Engine.get_version_info().string,
 		"renderer":RenderingServer.get_current_rendering_method(),
 		"gpu":RenderingServer.get_video_adapter_name(),
@@ -55,6 +60,8 @@ func _run() -> void:
 		"scope":"Desktop renderer, camera stops, timings observed from presented frames. Other open processes may affect timing."}
 	FileAccess.open(_output.path_join("desktop-performance.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"\t"))
 	print("THE_CREEK_CAPTURED ",_output)
+	world.queue_free()
+	await process_frame
 	quit()
 
 
