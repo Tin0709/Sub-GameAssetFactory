@@ -292,7 +292,8 @@ func _load_private_clip_library(entries: Array, library_name: StringName, combat
 	var shared_source := reuse_verified_sources or library_name in [Bow.BOW_LIBRARY, CrossPollinator.LIBRARY]
 	if library_name in [CrossPollinator.LIBRARY, CrossPollinator.LOCOMOTION_LIBRARY]:
 		_weapon_clip_bake_fps = CrossPollinator.CLIP_BAKE_FPS
-	elif library_name in [CurvedGreatsword.LIBRARY, CurvedGreatsword.LOCOMOTION_LIBRARY, CurvedGreatsword.AIR_LIBRARY]:
+	elif library_name in [CurvedGreatsword.LIBRARY, CurvedGreatsword.LOCOMOTION_LIBRARY,
+			CurvedGreatsword.AIR_LIBRARY, CurvedGreatsword.INSPECT_LIBRARY]:
 		_weapon_clip_bake_fps = CurvedGreatsword.CLIP_BAKE_FPS
 	var loaded := super._load_private_clip_library(entries, library_name, combat_config, shared_source)
 	_weapon_clip_bake_fps = 120.0

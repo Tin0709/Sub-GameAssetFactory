@@ -2,6 +2,7 @@ extends RefCounted
 ## Curved Greatsword equipment and combat profiles for MechanicLab.
 
 const Sword := preload("res://scripts/mechanic_lab_sword.gd")
+const WeaponSource := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const MeleeTools := preload("res://scripts/mechanic_lab_melee_tools.gd")
 const SourceFilePath := preload("res://scripts/source_file_path.gd")
 const SourceGait := preload("res://scenes/dev/actions_stuff_research/md2_sabre_prototype_v001/source_gait.gd")
@@ -11,8 +12,10 @@ const CLIPS := MEDIUM_CLIPS + "Combat/"
 const LIBRARY := &"private_curved_greatsword"
 const LOCOMOTION_LIBRARY := &"private_curved_greatsword_locomotion"
 const AIR_LIBRARY := &"private_curved_greatsword_air"
+const INSPECT_LIBRARY := &"private_curved_greatsword_inspection"
 const CLIP_BAKE_FPS := 30.0
 const AIR := "NativeCurvedAir"
+const INSPECT := "NativeCurvedInspectWeapon"
 const AIR_SOURCE := "Player_2H_Medium_JumpAttack"
 const AIR_HASH := "83d961d458f69c29d4c7e66e7f1ce0730e7bd37786253de0457f3023b66861db"
 const AIR_SEGMENT_BOUNDARY := 0.33
@@ -80,13 +83,17 @@ const LOCOMOTION := {
 		"2324b4386c5006f5a7e17d5fbdcd6c07bbe9cfa33be67d7aba353d861004f64b"],
 	"JumpLanding": [MEDIUM_CLIPS, "Player_2H_Medium_Jump_Land", 9.0, false, "jump",
 		"dba9c9a2d3119a451ae6d4f3c3718f7f5b7dae2dee0035eee0c9365a9f4d651c"],
-	"InspectWeapon": [SOURCE + "Animations/Novelties/", "Player_Idle_Novelty_ExamineWeapon_2HMedium", 80.0, false, "inspection",
-		"4bc651129922cf1e549dd580840280cec640a86ccdafcce02bec1ed24de61405"],
 }
 
 static func load_mesh(actor: CharacterBody3D, research_root: String) -> Mesh:
 	return Sword.load_verified_mesh(actor, research_root, SOURCE + "Equipment/Weapons/CurvedGreatsword/",
 		"CurvedGreatsword", MESH_HASH, TEXTURE_HASH)
+
+static func load_inspection(actor: CharacterBody3D, research_root: String) -> bool:
+	var clip := WeaponSource.clip(research_root, SOURCE + "Animations/Novelties/",
+		"Player_Idle_Novelty_ExamineWeapon_2HMedium", INSPECT, 80,
+		"4bc651129922cf1e549dd580840280cec640a86ccdafcce02bec1ed24de61405", "inspection")
+	return actor._load_private_clip_library([clip], INSPECT_LIBRARY)
 
 static func load_air_attack(actor: CharacterBody3D, research_root: String) -> bool:
 	if actor.clips.has(AIR):

@@ -83,7 +83,7 @@ const PROJECTILE_SHADERS := [CrossPollinator.TRAIL_SHADER, CrossPollinator.Impac
 const SLOW_RENDERER_IDLE_INTERVAL_US := 250000
 const SLOW_RENDERER_MAX_FRAME_CREDIT_US := 100000
 const CROSSBOW_LOOK_CLIP := "NativeLabCrossbowLook"
-const CROSSBOW_LOOK_PREPARE_IDLE_SECONDS := 0.5
+const NOVELTY_PREPARE_IDLE_SECONDS := 0.5
 const KaiSkin := preload("res://scripts/mechanic_lab_kai_skin.gd")
 const HankSkin := preload("res://scripts/mechanic_lab_hank_skin.gd")
 const ColeSkin := preload("res://scripts/mechanic_lab_cole_skin.gd")
@@ -383,7 +383,8 @@ var _pending_crossbow_clips: Array[Dictionary]
 var _pending_gauntlet_clips: Array[Dictionary] = []
 var _crossbow_mesh_source := ""
 var _pending_crossbow_action: Dictionary
-var _pending_crossbow_look_fallback: Dictionary
+var _pending_idle_novelty := ""
+var _pending_idle_novelty_fallback: Dictionary
 var _pending_crossbow_mesh_loads: Dictionary[StringName, Callable]
 var _prepared_crossbow_meshes: Dictionary[StringName, Mesh]
 var _sabre_air_clip: Dictionary
@@ -1019,25 +1020,28 @@ func _select_weapon(index: int) -> void:
 	$HUD/SpawnStatus.text = "Thiếu dữ liệu tư thế hai tay đã xác minh." if curved_equipped and _curved_locomotion.is_empty() else ""
 
 func _set_weapon_idle_novelty(index: int) -> void:
-	_pending_crossbow_look_fallback = {}
+	_pending_idle_novelty = ""
+	_pending_idle_novelty_fallback = {}
 	var key := ""
 	match index:
 		Weapon.BOW:
 			key = "NativeLabBowLook"
 		Weapon.CROSS_POLLINATOR:
 			key = CROSSBOW_LOOK_CLIP
+		Weapon.CURVED_GREATSWORD:
+			if not _curved_locomotion.is_empty():
+				key = CurvedGreatsword.INSPECT
 		Weapon.GAUNTLETS, Weapon.BASIC_GAUNTLETS:
 			key = "NativeLabFistsInspect"
 	if not key.is_empty():
-		if index == Weapon.CROSS_POLLINATOR and not player.clips.has(key):
-			# Keep the ordinary idle active until the selected look is ready.
-			_pending_crossbow_look_fallback = player.clips.InspectWeapon
+		if key in [CROSSBOW_LOOK_CLIP, CurvedGreatsword.INSPECT] and not player.clips.has(key):
+			# Keep the equipped idle active until its optional clip is ready.
+			_pending_idle_novelty = key
+			_pending_idle_novelty_fallback = player.clips.InspectWeapon
 			player.clips.erase("InspectWeapon")
 		elif _load_weapon_idle_novelty(key):
 			player.clips.InspectWeapon = player.clips[key]
-	if index == Weapon.CURVED_GREATSWORD and not _curved_locomotion.is_empty():
-		_keep_idle_face_tracks_invertible(player.clips.InspectWeapon)
-	elif index == Weapon.SHOVEL:
+	if index == Weapon.SHOVEL:
 		_keep_idle_face_tracks_invertible(player.clips.Idle)
 	player._idle_wait = 0.0
 	player._inspect_age = 0.0
@@ -1046,16 +1050,23 @@ func _set_weapon_idle_novelty(index: int) -> void:
 func _load_weapon_idle_novelty(key: String) -> bool:
 	if player.clips.has(key):
 		return true
+	if key == CurvedGreatsword.INSPECT:
+		if not CurvedGreatsword.load_inspection(player, WeaponSource.research_root()):
+			return false
+		_keep_idle_face_tracks_invertible(player.clips[key])
+		return true
 	var source: Array = IDLE_NOVELTIES[key]
 	var clip := WeaponSource.clip(WeaponSource.research_root(), WeaponSource.ANIMATIONS + "Novelties/",
 		source[0], key, 80, source[1], "inspection")
 	return player._load_private_clip_library([clip], StringName("private_" + key))
 
-func _prepare_crossbow_look() -> void:
-	var fallback := _pending_crossbow_look_fallback
-	_pending_crossbow_look_fallback = {}
-	var loaded := _load_weapon_idle_novelty(CROSSBOW_LOOK_CLIP)
-	player.clips.InspectWeapon = player.clips[CROSSBOW_LOOK_CLIP] if loaded else fallback
+func _prepare_idle_novelty() -> void:
+	var key := _pending_idle_novelty
+	var fallback := _pending_idle_novelty_fallback
+	_pending_idle_novelty = ""
+	_pending_idle_novelty_fallback = {}
+	var loaded := _load_weapon_idle_novelty(key)
+	player.clips.InspectWeapon = player.clips[key] if loaded else fallback
 
 func _keep_idle_face_tracks_invertible(clip: Dictionary) -> void:
 	var animation: Animation = player.animation_player.get_animation(clip.action)
@@ -1950,10 +1961,10 @@ func _process(delta: float) -> void:
 func _prepare_combat_resource(early_crowd := false) -> bool:
 	var has_shader := _next_projectile_shader < PROJECTILE_SHADERS.size()
 	var has_feedback_sample := not _pending_crowd_feedback_samples.is_empty()
-	var has_crossbow_look := not _pending_crossbow_look_fallback.is_empty()
+	var has_idle_novelty := not _pending_idle_novelty.is_empty()
 	if not has_shader and not has_feedback_sample and (early_crowd or (_pending_crossbow_clips.is_empty()
 		and _pending_melee_pipeline_samples.is_empty() and _pending_crossbow_mesh_loads.is_empty()
-		and _pending_crossbow_action.is_empty() and _pending_gauntlet_clips.is_empty() and not has_crossbow_look)):
+		and _pending_crossbow_action.is_empty() and _pending_gauntlet_clips.is_empty() and not has_idle_novelty)):
 		return false
 	var now := Time.get_ticks_usec()
 	var previous := _last_combat_preparation_frame_us
@@ -1970,15 +1981,14 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 	if player.combat_requested or player.combo.active() or player.bow_busy():
 		_slow_renderer_idle_us = 0
 		return false
-	var prepare_crossbow_look: bool = has_crossbow_look and not early_crowd \
-		and _equipped_weapon == Weapon.CROSS_POLLINATOR and player.active_clip == "Idle" \
-		and player._idle_wait >= CROSSBOW_LOOK_PREPARE_IDLE_SECONDS and not player.combo.held \
+	var prepare_idle_novelty: bool = has_idle_novelty and not early_crowd \
+		and player.active_clip == "Idle" and player._idle_wait >= NOVELTY_PREPARE_IDLE_SECONDS and not player.combo.held \
 		and not player.is_dead and not $Zombies.has_retained_corpses() and _player_still_for_preparation()
 	if slow_frame:
 		# A slow device still needs to submit these renderer samples before
 		# its first fight. Keep model and animation imports on fast frames.
 		if early_crowd or (not has_shader and not has_feedback_sample
-				and _pending_melee_pipeline_samples.is_empty() and not prepare_crossbow_look) \
+				and _pending_melee_pipeline_samples.is_empty() and not prepare_idle_novelty) \
 				or player.is_dead or $Zombies.get_child_count() > 0:
 			_slow_renderer_idle_us = 0
 			return false
@@ -2001,8 +2011,8 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 		player.prepare_crossbow_clip(_pending_crossbow_clips.pop_front())
 	elif has_feedback_sample:
 		_prepare_pipeline_sample(_pending_crowd_feedback_samples.pop_front())
-	elif prepare_crossbow_look:
-		_prepare_crossbow_look()
+	elif prepare_idle_novelty:
+		_prepare_idle_novelty()
 	elif not _pending_melee_pipeline_samples.is_empty():
 		var sample: Callable = _pending_melee_pipeline_samples.pop_front()
 		_pending_air_attack_pipeline_samples.erase(sample)
