@@ -4,6 +4,9 @@ const ContactSparks := preload("res://scripts/mechanic_lab_contact_sparks.gd")
 const HealthBars := preload("res://scripts/mechanic_lab_health_bars.gd")
 const MovementDust := preload("res://scripts/mechanic_lab_movement_dust.gd")
 
+class HealthBarOwner extends Node3D:
+	var bar_slot := -1
+
 class FlashMonitor extends Node:
 	var zombie: CharacterBody3D
 	var actor: CharacterBody3D
@@ -233,6 +236,11 @@ func check_spark_off_budget() -> void:
 	await process_frame
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--health-bar-camera"):
+		check_health_bar_camera_compaction()
+		print("LAB_HEALTH_BAR_CAMERA failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--gauntlet-contact-spark"):
 		await check_gauntlet_contact_spark_origins()
 		await check_gauntlet_contact_spark_origins(true, -0.32)
@@ -291,6 +299,7 @@ func run() -> void:
 	await check_direct_damage_number_viewport_edges()
 	await check_damage_number_bar_clearance()
 	await check_focused_health_bars()
+	check_health_bar_camera_compaction()
 	if DisplayServer.get_name() != "headless":
 		await check_health_bar_visibility()
 		await check_projectile_feedback_presentation()
@@ -461,6 +470,47 @@ func check_focused_health_bars() -> void:
 	bars.free()
 
 
+
+func check_health_bar_camera_compaction() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(640, 360)
+	viewport.own_world_3d = true
+	root.add_child(viewport)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 4.5
+	viewport.add_child(camera)
+	camera.make_current()
+	var bars := HealthBars.new()
+	viewport.add_child(bars)
+	var owners: Array[HealthBarOwner] = []
+	var edge := camera.get_camera_projection().get_viewport_half_extents().x
+	for slot in 40:
+		var owner := HealthBarOwner.new()
+		viewport.add_child(owner)
+		owner.position = Vector3(25.0, -HealthBars.BAR_HEIGHT, -10.0)
+		if slot < 2:
+			owner.position.x = 0.0 if slot == 0 else edge + 0.2
+		owner.bar_slot = bars.add_bar(owner)
+		owners.append(owner)
+	bars._process(0.0)
+	check(bars.multimesh.visible_instance_count == 2 and bars.positions_for_damage_layout().size() == 40,
+		"Close zoom submits the visible bar and the partial bar without dropping logical health")
+	var hidden := owners[2]
+	bars.set_bar_health(hidden.bar_slot, 0.24, 0.55)
+	hidden.position.x = -1.0
+	bars.remove_bar(owners[0].bar_slot)
+	bars._process(0.0)
+	check(bars.multimesh.visible_instance_count == 2 and owners.back().bar_slot == 0,
+		"Removing a bar preserves logical slot ownership while revealing another")
+	if DisplayServer.get_name() != "headless":
+		var reveal := bars.multimesh.get_instance_custom_data(1)
+		check(is_equal_approx(reveal.r, 0.24) and is_equal_approx(reveal.g, 0.55),
+			"A revealed bar uploads the saved health and delayed fill")
+	camera.size = 30.0
+	bars._process(0.0)
+	check(bars.multimesh.visible_instance_count == 39, "Zooming out restores the full batch on the same frame")
+	viewport.free()
 
 func check_health_bar_visibility() -> void:
 	var viewport := SubViewport.new()
