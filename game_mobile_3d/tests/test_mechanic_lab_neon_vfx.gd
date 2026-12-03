@@ -147,9 +147,9 @@ func check_rounded_slash(lab) -> void:
 	var first_edge: Array[float] = []
 	var last_edge: Array[float] = []
 	for point in vertices:
-		if absf(point.z) < 0.001:
+		if point.x > 0.001 and absf(point.z) < 0.001:
 			first_edge.append(point.x)
-		if absf(point.x) < 0.001:
+		if point.z > 0.001 and absf(point.x) < 0.001:
 			last_edge.append(point.z)
 	check(not first_edge.is_empty() and not last_edge.is_empty()
 		and first_edge.min() > 0.5 and first_edge.max() < 1.3
