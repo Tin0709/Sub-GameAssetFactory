@@ -731,9 +731,6 @@ func _defer_idle_floor_check(position_now: Vector3, travel: Vector3) -> bool:
 			or not _is_background_loop(animation.current_animation, true) \
 			or _background_pose_tick():
 		return false
-	var group := get_parent()
-	if not group.has_verified_lab_floor(_corpse_floor):
-		return false
 	var box := _corpse_floor.shape as BoxShape3D
 	if box == null or _corpse_floor.global_basis != Basis.IDENTITY:
 		return false
@@ -742,9 +739,10 @@ func _defer_idle_floor_check(position_now: Vector3, travel: Vector3) -> bool:
 	if absf(point.y - extent.y) > safe_margin or absf(point.x) + _live_capsule.radius >= extent.x \
 			or absf(point.z) + _live_capsule.radius >= extent.z:
 		return false
+	var group := get_parent()
 	if group.has_only_lab_floor(_corpse_floor):
 		return true
-	if travel != Vector3.ZERO:
+	if travel != Vector3.ZERO or not group.has_verified_lab_floor(_corpse_floor):
 		return false
 	# A stationary capsule can still be pushed away from a wall or another
 	# zombie. Check current overlaps before omitting the native slide step.
