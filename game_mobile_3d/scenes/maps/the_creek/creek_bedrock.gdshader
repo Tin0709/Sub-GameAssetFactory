@@ -1,6 +1,8 @@
 shader_type spatial;
 
 uniform sampler2D source_tile : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D source_dirt : source_color, filter_nearest_mipmap, repeat_enable;
+uniform bool worn_path = false;
 varying vec3 world_point;
 varying vec3 world_face;
 
@@ -25,9 +27,18 @@ void fragment() {
 	float bedding_y = fract(rock_coords.y + step(0.65, cell) * 0.06);
 	float bedding = (1.0 - smoothstep(0.01, 0.105, bedding_y)) * vertical;
 	float stain = smoothstep(0.42, 0.83, ledge + grain * 0.18);
-	vec3 clean = mix(vec3(0.84, 0.87, 0.89), vec3(1.21, 1.15, 1.04), cell);
-	vec3 weathered = mix(clean, vec3(0.82, 0.80, 0.63), stain * 0.46);
-	ALBEDO = texture(source_tile, UV).rgb * weathered * (0.88 + 0.15 * ledge) * (1.0 - bedding * 0.30);
+	vec3 clean = mix(vec3(0.79, 0.82, 0.84), vec3(1.15, 1.10, 0.96), cell);
+	vec3 weathered = mix(clean, vec3(1.04, 0.91, 0.64), stain * 0.57);
+	vec3 stone = texture(source_tile, UV).rgb;
+	ALBEDO = stone * weathered * (0.82 + 0.20 * ledge) * (1.0 - bedding * 0.28);
+	if (worn_path) {
+		vec3 dirt = texture(source_dirt, UV * 0.83).rgb;
+		vec2 pixels = floor(rock_coords.xz * 13.0) / 13.0;
+		float wear = smoothstep(0.33, 0.78, sin(pixels.x*1.43+pixels.y*0.81) * 0.32 + ledge * 0.52);
+		float grit = smoothstep(0.68, 0.98, grain * 0.73 + wear * 0.44);
+		float stone_mix = 0.13 + 0.32 * wear + 0.47 * grit;
+		ALBEDO = mix(dirt * vec3(0.67,0.62,0.52), stone * vec3(1.13,1.05,0.89), stone_mix);
+	}
 	ROUGHNESS = 0.96;
 	SPECULAR = 0.19;
 }

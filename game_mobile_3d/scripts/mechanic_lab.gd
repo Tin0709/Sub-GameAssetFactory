@@ -1697,13 +1697,13 @@ func _prepare_surface_audio(surface: String) -> void:
 
 func _setup_arena_layout() -> void:
 	var picker: OptionButton = $HUD/ArenaLayout
-	for title in ["Sân · Trống", "Sân · Vách đá", "Sân · Góc vách"]:
+	for title in ["Sân · Trống", "Sân · Vách đá", "Sân · Góc vách", "Sân · Bậc 1 block"]:
 		picker.add_item(title)
 	picker.select(0)
 	if not _floor_tiles.has("stone"):
-		picker.set_item_disabled(1, true)
-		picker.set_item_disabled(2, true)
-		picker.tooltip_text = "Vách thử cần texture đá đã xác minh trong MD2 Research."
+		for index in range(1, picker.item_count):
+			picker.set_item_disabled(index, true)
+		picker.tooltip_text = "Sân thử cần texture đá đã xác minh trong MD2 Research."
 	picker.item_selected.connect(_select_arena_layout)
 
 func _select_arena_layout(index: int) -> bool:
@@ -1753,6 +1753,7 @@ func _select_arena_layout(index: int) -> bool:
 		_landing_contact_tick = -1
 		if index > 0:
 			_prepare_surface_audio("stone")
+	player.auto_step_enabled = index == fixtures.STEP_LAYOUT
 	picker.select(index)
 	return true
 
@@ -1868,7 +1869,9 @@ func _process(delta: float) -> void:
 		material.set_shader_parameter(&"actor_xz", actor_xz)
 		_body_wall_mask.present(actor_xz)
 	# Keep the last support level during a jump and leave headroom for hits at close zoom.
-	if player.is_on_floor():
+	if player.smooth_step_active:
+		_camera_support_height = focus.y
+	elif player.is_on_floor():
 		var standing_height: float = player.global_position.y
 		_camera_support_height = standing_height if absf(standing_height) >= 0.05 else 0.0
 	var close_zoom := clampf(inverse_lerp(CLOSE_CAMERA_FRAMING_SIZE, MIN_CAMERA_SIZE, camera.size), 0.0, 1.0)

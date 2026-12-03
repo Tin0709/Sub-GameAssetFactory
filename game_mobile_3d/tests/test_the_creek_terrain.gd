@@ -99,7 +99,7 @@ func _run() -> void:
 			grades.append(_height(terrain, point.x, point.y))
 			var world := _site(point.x,point.y)
 			samples += 1
-			worn_samples += int(terrain.surface_at(world.x,world.y) in [&"dirt",&"gravel"])
+			worn_samples += int(terrain.surface_at(world.x,world.y) == &"ridge_path")
 		for step: int in range(1, grades.size()):
 			_check(absf(grades[step] - grades[step - 1]) <= 0.5, "Eastern cliff path must remain walkable")
 	_check(worn_samples >= samples-7, "The continuous footpath leads from Main Street around the ridge")

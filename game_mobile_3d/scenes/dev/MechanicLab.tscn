@@ -169,7 +169,7 @@ offset_top = 244.0
 offset_right = 200.0
 offset_bottom = 278.0
 focus_mode = 0
-tooltip_text = "Thử đường đuổi, hiệu ứng va chạm và ragdoll cạnh vách."
+tooltip_text = "Chọn Bậc 1 block để thử tự bước lên bậc đá. Từ điểm hồi sinh, giữ W để tiếp cận."
 
 [node name="CrowdComposition" type="OptionButton" parent="HUD"]
 offset_left = 212.0

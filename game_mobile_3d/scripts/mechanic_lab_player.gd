@@ -28,7 +28,7 @@ const BRAKE_TURN_DOT := 0.17
 const POST_LANDING_STEP_INTERVAL := 0.10
 const BLADE_TRAIL_WALL_GAP := 0.012
 const STEP_MIN_HEIGHT := 0.12
-const STEP_MAX_HEIGHT := 1.01
+const STEP_MAX_HEIGHT := 1.002
 const STEP_DURATION := 0.24
 
 var auto_step_enabled := false
@@ -352,8 +352,11 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	if not auto_step_enabled and not _auto_step.active:
 		return super._move_actor(delta, intent, allow_step)
 	var direction := Vector3(intent.x, 0.0, intent.y)
+	var movement := Vector3(velocity.x, 0.0, velocity.z)
+	var following_intent := movement.normalized().dot(direction.normalized()) >= 0.9
 	var stepping := _auto_step.before_move(self, direction, delta,
-		auto_step_enabled and allow_step, STEP_MIN_HEIGHT, STEP_MAX_HEIGHT, STEP_DURATION)
+		auto_step_enabled and allow_step and (_auto_step.active or following_intent),
+		STEP_MIN_HEIGHT, STEP_MAX_HEIGHT, STEP_DURATION)
 	move_and_slide()
 	_auto_step.after_move(self)
 	return stepping and _auto_step.active

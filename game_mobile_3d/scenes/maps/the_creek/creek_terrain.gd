@@ -24,7 +24,7 @@ const _NEIGHBORS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0
 const _FACE_NORMALS: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]
 const _DEBUG_SURFACE_COLORS: Array[Color] = [
 	Color("#657235"), Color("#9c7c50"), Color("#66635b"), Color("#393638"),
-	Color("#7a7670"), Color("#574033"), Color("#787168"), Color("#504d43"), Color("#858276"),
+	Color("#7a7670"), Color("#574033"), Color("#787168"), Color("#504d43"), Color("#858276"), Color("#a08a6c"),
 ]
 
 

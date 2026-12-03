@@ -17,11 +17,12 @@ const HOME_PLATFORM_HEIGHT := 1.0
 const CHURCH_ASCENT_START := Vector2(-69.52,-23.85)
 const CHURCH_ASCENT_END := Vector2(-69.52,-33.0)
 
-enum Surface { GRASS, DIRT, ROCK, ROAD, SIDEWALK, FARMLAND, GRAVEL, STREAMBED, RIDGE_STONE }
+enum Surface { GRASS, DIRT, ROCK, ROAD, SIDEWALK, FARMLAND, GRAVEL, STREAMBED, RIDGE_STONE, RIDGE_PATH }
 enum Water { DRY, CREEK, POND }
 
 const SURFACES: Array[StringName] = [
-	&"grass", &"dirt", &"rock", &"road", &"sidewalk", &"farmland", &"gravel", &"streambed", &"ridge_stone",
+	&"grass", &"dirt", &"rock", &"road", &"sidewalk", &"farmland", &"gravel", &"streambed",
+	&"ridge_stone", &"ridge_path",
 ]
 const WATER_NAMES: Array[StringName] = [&"", &"creek", &"pond"]
 
@@ -68,7 +69,7 @@ const RIDGE_TRAIL: Array[Vector2] = [
 	Vector2(67.3,-25.5), Vector2(71.5,-29.2), Vector2(73.9,-34.3),
 	Vector2(74.8,-40.2), Vector2(72.5,-45.5), Vector2(68.0,-48.7), Vector2(62.7,-49.8),
 ]
-const RIDGE_BOUNDS := Rect2(36.0,-53.0,44.0,30.0)
+const RIDGE_BOUNDS := Rect2(36.0,-55.8,44.0,32.8)
 const PLOWED_FIELD := Rect2(8, 34, 25, 17)
 const HARVEST_FIELD := Rect2(35, 34, 29, 17)
 const FURROW_HALF_WIDTH := 0.21
@@ -266,7 +267,7 @@ static func sample(world: Vector2) -> Vector4:
 		var width := 1.04 + 0.14 * sin(z*0.42+x*0.77)
 		if distance <= width:
 			height = 0.0
-			surface = Surface.GRAVEL if z < -25.0 and sin(z*0.49-x*0.72) > 0.66 else Surface.DIRT
+			surface = Surface.RIDGE_PATH
 		elif z < -23.0 and distance < width+2.5 and surface == Surface.GRASS:
 			height *= smoothstep(width,width+2.5,distance)
 
@@ -362,6 +363,8 @@ static func _natural_height(point: Vector2) -> float:
 	shape = maxf(shape, _mound(point, Vector2(84, 18), Vector2(14, 26), 2.1))
 	shape = maxf(shape, _mound(point, Vector2(17, -42), Vector2(21, 12), 2.5))
 	shape = maxf(shape, _mound(point, Vector2(55, -39), Vector2(28, 18), 2.35))
+	shape = maxf(shape, _mound(point, Vector2(67.1,-55.5),Vector2(10.5,6.1),3.1))
+	shape = maxf(shape, _mound(point, Vector2(76.4,-52.5),Vector2(6.7,4.3),2.4))
 	shape = maxf(shape, _mound(point, Vector2(-85, -51), Vector2(12, 9), 2.1))
 	shape = maxf(shape, _mound(point, Vector2(-77, 51), Vector2(16, 10), 1.65))
 	shape = maxf(shape, _mound(point, Vector2(84, 49), Vector2(11, 10), 1.15))

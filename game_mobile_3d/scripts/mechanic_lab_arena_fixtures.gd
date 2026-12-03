@@ -1,14 +1,16 @@
 extends Node3D
 
 const STONE_SHADER := preload("res://materials/world_map_exterior_ground.gdshader")
-const WALLS: Array[AABB] = [
+const STEP_LAYOUT := 3
+const BOUNDS: Array[AABB] = [
 	AABB(Vector3(-4.5, 0, -5.25), Vector3(9, 2.5, 0.75)),
 	AABB(Vector3(-4.5, 0, -4.5), Vector3(0.75, 2.5, 5)),
+	AABB(Vector3(-3.3, 0, -4), Vector3(3, 1, 2)),
 ]
-const WALL_NAMES := [&"RearWall", &"SideWall"]
+const FIXTURE_NAMES := [&"RearWall", &"SideWall", &"StepPlatform"]
 # Give each cap a separate decal receiver bit in addition to normal visibility.
 const FIRST_CAP_DECAL_BIT := 13
-const CAP_DECAL_MASK := (1 << FIRST_CAP_DECAL_BIT) | (1 << (FIRST_CAP_DECAL_BIT + 1))
+const CAP_DECAL_MASK := ((1 << BOUNDS.size()) - 1) << FIRST_CAP_DECAL_BIT
 
 var _stone: ShaderMaterial
 
@@ -24,13 +26,13 @@ func apply_layout(count: int, tiles: Texture2DArray, actor_layers: int) -> bool:
 	for index in range(current - 1, count - 1, -1):
 		get_child(index).free()
 	for index in range(current, count):
-		_add_wall(index)
+		_add_fixture(index)
 	return true
 
 func active_bounds() -> Array[AABB]:
 	var bounds: Array[AABB] = []
 	for index in get_child_count():
-		bounds.append(WALLS[index])
+		bounds.append(BOUNDS[index])
 	return bounds
 
 func _has_room(first: int, count: int, actor_layers: int) -> bool:
@@ -41,17 +43,17 @@ func _has_room(first: int, count: int, actor_layers: int) -> bool:
 	query.margin = 0.01
 	var space := get_world_3d().direct_space_state
 	for index in range(first, count):
-		var bounds := WALLS[index]
+		var bounds := BOUNDS[index]
 		shape.size = bounds.size
 		query.transform = global_transform * Transform3D(Basis.IDENTITY, bounds.get_center())
 		if not space.intersect_shape(query, 1).is_empty():
 			return false
 	return true
 
-func _add_wall(index: int) -> void:
-	var bounds := WALLS[index]
+func _add_fixture(index: int) -> void:
+	var bounds := BOUNDS[index]
 	var wall := StaticBody3D.new()
-	wall.name = WALL_NAMES[index]
+	wall.name = FIXTURE_NAMES[index]
 	wall.position = bounds.get_center()
 	wall.collision_mask = 0
 	var shape := BoxShape3D.new()

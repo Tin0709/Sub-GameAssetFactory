@@ -986,7 +986,7 @@ func arena_ray(lab: Node3D, from: Vector3, to: Vector3) -> Dictionary:
 	return lab.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
 
 func check_arena_layout(lab: Node3D, selector: OptionButton) -> void:
-	check(not selector.disabled and selector.item_count == 3 and selector.selected == 0, "Empty arena is default")
+	check(not selector.disabled and selector.item_count == 4 and selector.selected == 0, "Empty arena is default")
 	var fixtures := lab.get_node("ArenaFixtures") as Node3D
 	var group := lab.get_node("Zombies")
 	var floor := lab.get_node("Ground/Collision") as CollisionShape3D

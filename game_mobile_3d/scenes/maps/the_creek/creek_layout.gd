@@ -58,7 +58,9 @@ const TREE_ANCHORS := [
 	Vector2(36.8,-35.1),Vector2(37.9,-39.7),Vector2(40.4,-43.8),
 	Vector2(43.5,-49.2),Vector2(47.7,-50.2),Vector2(52.3,-51.5),
 	Vector2(48.0,-26.9),Vector2(51.6,-25.1),Vector2(55.5,-26.7),
-	Vector2(76.4,-46.1),Vector2(78.3,-41.5),Vector2(78.4,-36.6),Vector2(76.4,-32.4),
+	Vector2(63.2,-53.6),Vector2(67.1,-54.2),Vector2(70.7,-53.5),Vector2(74.5,-52.8),
+	Vector2(76.4,-45.8),Vector2(78.3,-42.8),
+	Vector2(79.2,-30.2),Vector2(82.0,-27.4),
 ]
 
 ## Box proxies for large fixed contents. Coordinates are metres in each exported
