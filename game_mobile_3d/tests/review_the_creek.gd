@@ -166,6 +166,7 @@ func _run() -> void:
 		"terrain_source":world.sources.terrain_verified,"water_source_inputs":world.sources.water_verified,
 		"caustics_source":world.sources.caustics_verified,
 		"refined_assets":world.sources.refined_assets,
+		"shared_color_textures":world.sources.shared_color_textures,
 		"md2_fence":world.sources.fence_verified,
 		"build_ms":world.build_msec,"recordings":readings,
 		"scope":"Desktop camera stops. GPU and render CPU times are Godot viewport measurements. Callback intervals can be shorter than total frame latency."}

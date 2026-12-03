@@ -36,8 +36,10 @@ const SURFACE_TINT := {&"grass":Color.WHITE, &"dirt":Color.WHITE, &"road":Color(
 const FARM_SURFACES: Array[StringName] = [&"farm_track",&"farm_court",&"farmland",&"harvest"]
 
 var _assets: Dictionary[String, Node3D] = {}
+var _embedded_color_textures: Dictionary[PackedByteArray, Texture2D] = {}
 var missing: PackedStringArray
 var refined_assets: PackedStringArray
+var shared_color_textures := 0
 var terrain_verified := false
 var oak_variants := 0
 var water_verified := false
@@ -198,11 +200,11 @@ func model(folder: String, id: String) -> Node3D:
 			return null
 		var object: Node3D
 		if OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
-			object = _read_glb(root.path_join("refined").path_join(key + ".glb"))
+			object = _read_glb(root.path_join("refined").path_join(key + ".glb"),true)
 			if object != null and not refined_assets.has(key):
 				refined_assets.append(key)
 		if object == null:
-			object = _read_glb(root.path_join(key + ".glb"))
+			object = _read_glb(root.path_join(key + ".glb"),true)
 		if object == null:
 			if not missing.has(key):
 				missing.append(key)
@@ -211,14 +213,61 @@ func model(folder: String, id: String) -> Node3D:
 	return _assets[key].duplicate() as Node3D
 
 
-func _read_glb(file: String) -> Node3D:
+func _read_glb(file: String, share_color_textures := false) -> Node3D:
 	if not FileAccess.file_exists(file):
 		return null
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
 	if doc.append_from_file(file, state) != OK:
 		return null
+	if share_color_textures:
+		_share_color_textures(state)
 	return doc.generate_scene(state) as Node3D
+
+
+## Identical embedded color images can share a texture while their material
+## parameters, UVs and filtering remain independent. Hash the PNG data rather
+## than reading the decoded image back from the rendering device.
+func _share_color_textures(state: GLTFState) -> void:
+	var json := state.get_json()
+	var embedded: Array = json.get("images",[])
+	var views: Array = json.get("bufferViews",[])
+	var buffers := state.get_buffers()
+	var textures := state.get_images()
+	var materials := state.get_materials()
+	var color_images: Dictionary[Texture2D, bool] = {}
+	for resource: Material in materials:
+		if resource is StandardMaterial3D:
+			for texture: Texture2D in [resource.albedo_texture,resource.emission_texture]:
+				if texture != null:
+					color_images[texture] = true
+	var aliases: Dictionary[Texture2D, Texture2D] = {}
+	var hasher := HashingContext.new()
+	for i in mini(embedded.size(),textures.size()):
+		var image: Dictionary = embedded[i]
+		var texture := textures[i]
+		if not color_images.has(texture) or image.get("mimeType") != "image/png" or not image.has("bufferView"):
+			continue
+		var view: Dictionary = views[int(image.bufferView)]
+		var start := int(view.get("byteOffset",0))
+		var length := int(view.byteLength)
+		hasher.start(HashingContext.HASH_SHA256)
+		hasher.update(buffers[int(view.buffer)].slice(start,start+length))
+		var digest := hasher.finish()
+		var shared := _embedded_color_textures.get(digest) as Texture2D
+		if shared == null:
+			_embedded_color_textures[digest] = texture
+		elif shared != texture:
+			aliases[texture] = shared
+	if aliases.is_empty():
+		return
+	for resource: Material in materials:
+		if resource is StandardMaterial3D:
+			if aliases.has(resource.albedo_texture):
+				resource.albedo_texture = aliases[resource.albedo_texture]
+			if aliases.has(resource.emission_texture):
+				resource.emission_texture = aliases[resource.emission_texture]
+	shared_color_textures += aliases.size()
 
 
 func source_oaks() -> Array[Array]:
@@ -273,3 +322,4 @@ func release() -> void:
 	for object: Node3D in _assets.values():
 		object.free()
 	_assets.clear()
+	_embedded_color_textures.clear()
