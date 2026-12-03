@@ -164,6 +164,9 @@ func _scenic_chunk(edge: String, first: int, end: int, materials: Dictionary, wa
 	var origin_2d := _scenic_rect(edge,first,0).position
 	var origin := Vector3(origin_2d.x,0.0,origin_2d.y)
 	for band: int in range(0, SCENIC_DEPTH, 2):
+		var run := Rect2()
+		var run_height := 0.0
+		var run_kind := ScenicSurface.GRASS
 		for along in range(first, end):
 			var box := _scenic_rect(edge,along,band)
 			var values := _scenic_sample(box.get_center())
@@ -171,8 +174,15 @@ func _scenic_chunk(edge: String, first: int, end: int, materials: Dictionary, wa
 			var b := Vector3(box.end.x,values.x,box.position.y)
 			var c := Vector3(box.end.x,values.x,box.end.y)
 			var d := Vector3(box.position.x,values.x,box.end.y)
-			var kind := int(values.y)
-			_quad(surfaces[kind],a,b,c,d,Vector3.UP,origin,float(_SCENIC_UV[kind]))
+			var kind := int(values.y) as ScenicSurface
+			if run.has_area() and run_kind == kind and run_height == values.x:
+				run = run.merge(box)
+			else:
+				if run.has_area():
+					_scenic_top(surfaces[run_kind],run,run_height,origin,_SCENIC_UV[run_kind])
+				run = box
+				run_height = values.x
+				run_kind = kind
 			var outside_x := Vector2(box.end.x+.1,box.get_center().y)
 			var outside_z := Vector2(box.get_center().x,box.end.y+.1)
 			if absf(outside_x.x) <= X_MAX + SCENIC_DEPTH:
@@ -190,6 +200,7 @@ func _scenic_chunk(edge: String, first: int, end: int, materials: Dictionary, wa
 				d.y = values.z
 				_quad(water_faces,a,b,c,d,Vector3.UP,origin,1.0)
 				water_faces.colors.append_array([field,field,field,field])
+		_scenic_top(surfaces[run_kind],run,run_height,origin,_SCENIC_UV[run_kind])
 	var mesh := ArrayMesh.new()
 	for index: int in _SCENIC_MATERIALS.size():
 		if not surfaces[index].indices.is_empty():
@@ -204,6 +215,11 @@ func _scenic_chunk(edge: String, first: int, end: int, materials: Dictionary, wa
 	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunk.visibility_range_end = 64.0
 	return chunk
+
+
+func _scenic_top(batch: ChunkSurface, box: Rect2, height: float, origin: Vector3, uv_scale: float) -> void:
+	_quad(batch,Vector3(box.position.x,height,box.position.y),Vector3(box.end.x,height,box.position.y),
+		Vector3(box.end.x,height,box.end.y),Vector3(box.position.x,height,box.end.y),Vector3.UP,origin,uv_scale)
 
 
 func _add_scenic_surface(mesh: ArrayMesh, batch: ChunkSurface, material: Material, title: StringName) -> void:

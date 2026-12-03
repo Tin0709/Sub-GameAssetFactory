@@ -14,6 +14,7 @@ const OAK_ORIENTATIONS: Array[Basis] = [
 const OAK_BLOCK_OFFSETS: Array[Vector2] = [Vector2.ZERO,Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]
 
 var tree_count := 0
+var scenic_tree_count := 0
 var _world: Node3D
 var _terrain: Terrain
 var _fence_mesh: Mesh
@@ -28,12 +29,13 @@ func build(world: Node3D, materials: Dictionary) -> void:
 	_fence_mesh = _world.sources.fence_mesh()
 	var water := _world.sources.water_material() as ShaderMaterial
 	_water(water)
-	_world.district("Cliffs").add_child(_terrain.scenic_perimeter(materials,water))
+	var perimeter := _terrain.scenic_perimeter(materials,water)
+	_world.district("Cliffs").add_child(perimeter)
 	_creek_ambience()
 	_road_paint()
 	_places()
 	_access_ramps(materials[&"sidewalk"])
-	_plant_oaks()
+	_plant_oaks(perimeter)
 
 
 func _places() -> void:
@@ -453,7 +455,7 @@ func _road_paint() -> void:
 	add_child(paint)
 
 
-func _plant_oaks() -> void:
+func _plant_oaks(perimeter: Node3D) -> void:
 	var variants: Array[Array] = _world.sources.source_oaks()
 	if variants.is_empty():
 		return
@@ -518,6 +520,51 @@ func _plant_oaks() -> void:
 			tree.material_override = part.material
 			tree.name = "MD2OakBatch"
 			add_child(tree,true)
+	_plant_scenic_oaks(perimeter,variants)
+
+
+func _plant_scenic_oaks(perimeter: Node3D, variants: Array[Array]) -> void:
+	# Sparse groups carry the existing hills and stream banks past the edge.
+	# These clusters share the same source oak meshes without trunk colliders.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17819
+	var districts := [
+		Rect2(Terrain.X_MIN-21,Terrain.Z_MIN-18,18,130),
+		Rect2(Terrain.X_MAX+3,Terrain.Z_MIN-18,18,131),
+		Rect2(Terrain.X_MIN+9,Terrain.Z_MIN-19,196,15),
+		Rect2(Terrain.X_MIN+9,Terrain.Z_MAX+3,196,17),
+	]
+	var groups := {}
+	var group_size := 30.0
+	for area: Rect2 in districts:
+		for z: int in range(int(area.position.y),int(area.end.y),8):
+			for x: int in range(int(area.position.x),int(area.end.x),8):
+				if rng.randf() > .70:
+					continue
+				var spot := Vector2(x+.5+rng.randi_range(-2,2),z+rng.randi_range(-2,2))
+				if absf(spot.y-Terrain.ROAD_Z) < 9.0:
+					continue
+				var height := _terrain.scenic_tree_height(spot)
+				if not is_finite(height):
+					continue
+				var sector := Vector2i((spot/group_size).floor())
+				if not groups.has(sector):
+					groups[sector] = [] as Array[Transform3D]
+				var facing := OAK_ORIENTATIONS[rng.randi_range(0,OAK_ORIENTATIONS.size()-1)]
+				groups[sector].append(Transform3D(facing,Vector3(spot.x,height,spot.y)))
+				scenic_tree_count += 1
+	for sector: Vector2i in groups:
+		var variant := posmod(sector.x*3 + sector.y,variants.size())
+		for part: Dictionary in variants[variant]:
+			var transforms: Array[Transform3D] = []
+			for base: Transform3D in groups[sector]:
+				transforms.append(base * part.transform)
+			var tree := _multimesh(part.mesh,transforms)
+			tree.name = "ScenicMD2OakBatch"
+			tree.material_override = part.material
+			tree.visibility_range_end = 64.0
+			tree.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			perimeter.add_child(tree,true)
 
 
 func _oak_block(point: Vector2, occupied: Dictionary, generated: bool) -> Vector2:
