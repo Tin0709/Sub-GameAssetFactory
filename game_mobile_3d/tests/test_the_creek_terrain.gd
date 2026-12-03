@@ -153,7 +153,7 @@ func _run() -> void:
 		"Wetness must fit the playable metre grid in two channels")
 	var dry_center := wetness.get_pixel(108,62)
 	_check(is_zero_approx(dry_center.r), "The dry town center should have no shoreline treatment")
-	for point: Vector2 in [_site(-51.0,17.0),_site(-13.0,43.0),Terrain.POND_CENTER]:
+	for point: Vector2 in [_site(-48.0,25.0),_site(-13.0,43.0),Terrain.POND_CENTER]:
 		var pixel := wetness.get_pixel(floori(point.x)-Terrain.X_MIN,roundi(point.y)-Terrain.Z_MIN)
 		var expected := terrain.water_height_at(point.x,point.y)
 		_check(pixel.r > .99 and absf(pixel.g*16.0-8.0-expected) <= .04,

@@ -84,7 +84,12 @@ func landscape_materials(terrain: CreekTerrain) -> Dictionary:
 	var shoreline: ImageTexture
 	if terrain_verified:
 		for index: int in range(5):
-			textures.append(ImageTexture.create_from_image(tiles.get_layer_data(index)))
+			var tile := tiles.get_layer_data(index)
+			if tile == null or tile.is_empty():
+				terrain_verified = false
+				break
+			textures.append(ImageTexture.create_from_image(tile))
+	if terrain_verified:
 		shoreline = ImageTexture.create_from_image(terrain.shoreline_image())
 	var result := {}
 	for surface: StringName in SURFACE_COLOR:
