@@ -148,6 +148,7 @@ func check_camera_and_patrol() -> void:
 	if hit_buffer <= 0.0 or not hit_applied:
 		failures.append("An offscreen hit should advance the pending pose and react immediately")
 	far_baby.position = across * 22.0 + Vector3.UP * 0.02
+	PhysicsServer3D.body_set_state(far_baby.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, far_baby.global_transform)
 	far_baby._reset_roam()
 	far_baby._roam_wait = 30.0
 	far_baby.animation.play(far_baby._living_clip(ZOMBIE.IDLE), 0.0)
