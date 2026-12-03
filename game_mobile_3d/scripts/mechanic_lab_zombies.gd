@@ -195,6 +195,13 @@ var _sight_floor: CollisionShape3D
 var _sight_walls: Array[Node] = []
 var _ragdoll_terrain_tick := -1
 var _ragdoll_terrain_bounds: Array[AABB] = []
+var _lab_camera: Camera3D
+var _lab_camera_pose: Transform3D
+var _lab_projection: Projection
+var _lab_frustum: Array[Plane] = []
+var _lab_view_checked_tick := -1
+var _lab_view_changed := false
+var _unpresented_zombies: Dictionary[Zombie, bool] = {}
 
 func _init() -> void:
 	child_entered_tree.connect(_track_living_zombie)
@@ -208,6 +215,7 @@ func _track_living_zombie(child: Node) -> void:
 
 func _untrack_living_zombie(child: Node) -> void:
 	if child is Zombie:
+		_unpresented_zombies.erase(child)
 		child.living_changed.disconnect(_update_living_count)
 		if child.health > 0:
 			_update_living_count(false)
@@ -218,6 +226,57 @@ func _update_living_count(alive: bool) -> void:
 
 func has_retained_corpses() -> bool:
 	return get_child_count() > _living_count
+
+func set_lab_camera(camera: Camera3D) -> void:
+	_lab_camera = camera
+	_lab_frustum.clear()
+	_lab_view_checked_tick = -1
+
+func _refresh_lab_frustum() -> void:
+	if not is_instance_valid(_lab_camera) or not _lab_camera.is_current():
+		_lab_view_changed = _lab_view_changed or not _lab_frustum.is_empty()
+		_lab_frustum.clear()
+		return
+	var pose := _lab_camera.get_camera_transform()
+	var projection := _lab_camera.get_camera_projection()
+	if _lab_frustum.is_empty() or pose != _lab_camera_pose or projection != _lab_projection:
+		_lab_camera_pose = pose
+		_lab_projection = projection
+		_lab_frustum = _lab_camera.get_frustum()
+		_lab_view_changed = true
+
+func _outside_lab_frustum(center: Vector3, radius: float) -> bool:
+	if _lab_frustum.is_empty():
+		return false
+	for plane: Plane in _lab_frustum:
+		if plane.distance_to(center) > radius:
+			return true
+	return false
+
+func lab_zombie_outside_view(zombie: Zombie) -> bool:
+	var tick := Engine.get_physics_frames()
+	if tick != _lab_view_checked_tick:
+		_lab_view_checked_tick = tick
+		_refresh_lab_frustum()
+	return _outside_lab_frustum(zombie.combat_center(), Zombie.LAB_POSE_FRUSTUM_MARGIN)
+
+func defer_zombie_pose(zombie: Zombie) -> void:
+	_unpresented_zombies[zombie] = true
+
+func finish_zombie_pose(zombie: Zombie) -> void:
+	_unpresented_zombies.erase(zombie)
+
+func present_lab_zombie_poses() -> void:
+	if _unpresented_zombies.is_empty():
+		return
+	_refresh_lab_frustum()
+	if not _lab_view_changed:
+		return
+	_lab_view_changed = false
+	# Camera follow and zoom can reveal an actor between physics ticks.
+	for zombie: Zombie in _unpresented_zombies.keys():
+		if not _outside_lab_frustum(zombie.combat_center(), Zombie.LAB_POSE_FRUSTUM_MARGIN):
+			zombie.flush_lab_background_pose()
 
 func damage_digits() -> Array[Texture2D]:
 	return _digits

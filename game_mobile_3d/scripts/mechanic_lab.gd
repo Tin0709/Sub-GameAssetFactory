@@ -609,6 +609,7 @@ func _ready() -> void:
 		bars.prepare_mobile_pipeline($Ground/Mesh, player.global_position)
 		$Zombies.health_bars = bars
 		$Zombies.setup_combat(player, _can_prewarm_baby_zombie, _is_spawning_mixed_crowd)
+		$Zombies.set_lab_camera(camera)
 		gait_picker.set_item_disabled(1, not $Zombies.actions_stuff_available)
 		if $Zombies.full_actions_stuff_available:
 			gait_picker.select(1)
@@ -1852,6 +1853,7 @@ func _process(delta: float) -> void:
 	var frame_height := _camera_support_height + close_zoom * CLOSE_CAMERA_HEADROOM
 	_camera_frame_height = move_toward(_camera_frame_height, frame_height, CAMERA_VERTICAL_SPEED * delta)
 	camera.position = CAMERA_OFFSET + Vector3(focus.x, _camera_frame_height, focus.z)
+	$Zombies.present_lab_zombie_poses()
 	if not _pending_melee_feedback.is_empty():
 		_present_melee_feedback(player.render_presenter.display_clock)
 	if not _pending_ground_surface_audio.is_empty():
