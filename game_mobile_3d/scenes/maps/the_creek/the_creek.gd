@@ -21,6 +21,7 @@ var map_ready := false
 var build_msec := 0
 var placed_buildings := 0
 var review_enabled := true
+var quiet_review := false
 var terrain: Terrain
 var presentation: Presentation
 var player: CharacterBody3D

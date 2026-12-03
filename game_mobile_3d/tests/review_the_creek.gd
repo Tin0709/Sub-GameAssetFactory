@@ -3,7 +3,7 @@ extends SceneTree
 const Map = preload("res://scenes/maps/the_creek/TheCreek.tscn")
 const Layout = preload("res://scenes/maps/the_creek/creek_layout.gd")
 const CASES := [
-	["01-main-street-noon",Vector2(-43,-.9),12.],
+	["01-main-street-noon",Vector2(-42,-5.4),12.],
 	["02-shops-dawn",Vector2(-47,-8.3),6.8],
 	["03-farms-noon",Vector2(27,27),12.],
 	["04-creek-sunset",Vector2(-27,26),18.],
@@ -27,6 +27,7 @@ func _run() -> void:
 		return
 	DirAccess.make_dir_recursive_absolute(_output)
 	var world := Map.instantiate()
+	world.quiet_review = true
 	root.add_child(world)
 	current_scene = world
 	world.get_node("HUD").hide()
@@ -50,6 +51,15 @@ func _run() -> void:
 	world.move_player(Vector2(-1.1,-1.5)+Layout.building_site(Layout.BUILDINGS[1]))
 	await _settle(40)
 	await _save("08-shops-interior")
+	world.set("_roof_cutaway",false)
+	world.set_overview(true)
+	var wide := world.get_node("OverviewCamera") as Camera3D
+	var focus := Vector3(-11.,0.,-15.)
+	wide.position = focus + Vector3(34.,58.,65.)
+	wide.look_at(focus)
+	wide.size = 46.
+	await _settle(36)
+	await _save("09-town-and-neighborhood")
 	var report := {"engine":Engine.get_version_info().string,
 		"renderer":RenderingServer.get_current_rendering_method(),
 		"gpu":RenderingServer.get_video_adapter_name(),

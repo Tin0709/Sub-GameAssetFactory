@@ -10,6 +10,7 @@ var _world: Node3D
 var _terrain: Terrain
 var _lamp_data: Array[Dictionary] = []
 var _hour := 12.
+var _creek_audio: Array[AudioStreamPlayer3D] = []
 
 
 func build(world: Node3D) -> void:
@@ -197,7 +198,7 @@ func _multimesh(mesh: Mesh, transforms: Array[Transform3D]) -> MultiMeshInstance
 
 
 func _creek_ambience() -> void:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or _world.quiet_review:
 		return
 	var stream: AudioStreamOggVorbis = _world.sources.waterfall_audio()
 	if stream == null:
@@ -212,7 +213,15 @@ func _creek_ambience() -> void:
 		player.volume_db = -18.
 		player.position = Vector3(world.x,-1.0,world.y)
 		_world.district("CreekValley").add_child(player)
+		_creek_audio.append(player)
 		player.play()
+
+
+func _exit_tree() -> void:
+	for player: AudioStreamPlayer3D in _creek_audio:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
 
 
 func _water() -> void:
