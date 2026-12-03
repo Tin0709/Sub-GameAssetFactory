@@ -8,6 +8,9 @@ const Z_MIN := -66
 const Z_MAX := 66
 const CHUNK_SIZE := 16
 const SCENIC_DEPTH := 24
+const _SCENIC_MATERIALS: Array[StringName] = [&"grass", &"rock", &"road", &"sidewalk", &"streambed"]
+const _SCENIC_UV := [0.83, 1.0, 1.0, 1.8, 1.0]
+enum ScenicSurface { GRASS, ROCK, ROAD, SIDEWALK, STREAMBED }
 const ROAD_Z := Geography.ROAD_Z
 const POND_CENTER := Geography.POND_CENTER
 const FOOTBRIDGE_CENTER := Geography.FOOTBRIDGE_CENTER
@@ -154,32 +157,29 @@ func scenic_perimeter(materials: Dictionary, water: Material) -> Node3D:
 
 
 func _scenic_chunk(edge: String, first: int, end: int, materials: Dictionary, water: Material) -> MeshInstance3D:
-	var kinds: Array[StringName] = [&"grass", &"rock", &"road", &"sidewalk", &"streambed"]
 	var surfaces: Array[ChunkSurface] = []
-	for kind: StringName in kinds:
+	for kind: StringName in _SCENIC_MATERIALS:
 		surfaces.append(ChunkSurface.new())
 	var water_faces := ChunkSurface.new()
 	var origin_2d := _scenic_rect(edge,first,0).position
 	var origin := Vector3(origin_2d.x,0.0,origin_2d.y)
 	for band: int in range(0, SCENIC_DEPTH, 2):
 		for along in range(first, end):
-			var rect := _scenic_rect(edge,along,band)
-			var values := _scenic_sample(rect.get_center())
-			var box := Rect2(rect.position,rect.size)
+			var box := _scenic_rect(edge,along,band)
+			var values := _scenic_sample(box.get_center())
 			var a := Vector3(box.position.x,values.x,box.position.y)
 			var b := Vector3(box.end.x,values.x,box.position.y)
 			var c := Vector3(box.end.x,values.x,box.end.y)
 			var d := Vector3(box.position.x,values.x,box.end.y)
 			var kind := int(values.y)
-			var scale := .83 if kind == 0 else 1.8 if kind == 3 else 1.0
-			_quad(surfaces[kind],a,b,c,d,Vector3.UP,origin,scale)
+			_quad(surfaces[kind],a,b,c,d,Vector3.UP,origin,float(_SCENIC_UV[kind]))
 			var outside_x := Vector2(box.end.x+.1,box.get_center().y)
 			var outside_z := Vector2(box.get_center().x,box.end.y+.1)
 			if absf(outside_x.x) <= X_MAX + SCENIC_DEPTH:
-				_hinterland_wall(surfaces[1],b,c,_scenic_sample(outside_x).x,Vector3.RIGHT,origin)
+				_hinterland_wall(surfaces[ScenicSurface.ROCK],b,c,_scenic_sample(outside_x).x,Vector3.RIGHT,origin)
 			if absf(outside_z.y) <= Z_MAX + SCENIC_DEPTH:
-				_hinterland_wall(surfaces[1],d,c,_scenic_sample(outside_z).x,Vector3.BACK,origin)
-			if is_finite(values.z) and kind == 4:
+				_hinterland_wall(surfaces[ScenicSurface.ROCK],c,d,_scenic_sample(outside_z).x,Vector3.BACK,origin)
+			if is_finite(values.z) and kind == ScenicSurface.STREAMBED:
 				var west := edge == "West"
 				var flow := Vector2(0.93,0.37) if west else Vector2(0.30,0.95)
 				var field := Color(clampf((values.z-values.x)*0.5,0.0,1.0),
@@ -191,9 +191,10 @@ func _scenic_chunk(edge: String, first: int, end: int, materials: Dictionary, wa
 				_quad(water_faces,a,b,c,d,Vector3.UP,origin,1.0)
 				water_faces.colors.append_array([field,field,field,field])
 	var mesh := ArrayMesh.new()
-	for index: int in kinds.size():
+	for index: int in _SCENIC_MATERIALS.size():
 		if not surfaces[index].indices.is_empty():
-			_add_scenic_surface(mesh, surfaces[index], materials[kinds[index]], kinds[index])
+			var kind := _SCENIC_MATERIALS[index]
+			_add_scenic_surface(mesh, surfaces[index], materials[kind], kind)
 	if not water_faces.indices.is_empty():
 		_add_scenic_surface(mesh, water_faces, water, &"creek")
 	var chunk := MeshInstance3D.new()
@@ -225,7 +226,15 @@ func _scenic_rect(edge: String, along: int, band: int) -> Rect2:
 func _scenic_sample(point: Vector2) -> Vector3:
 	var core := Rect2(X_MIN,Z_MIN,X_MAX-X_MIN,Z_MAX-Z_MIN)
 	if core.has_point(point):
-		return Vector3(height_at(point.x,point.y),0.0,NAN)
+		return Vector3(height_at(point.x,point.y),ScenicSurface.GRASS,NAN)
+	# Both the top and its neighboring face query the same cell center.
+	# In the corner strips, the Z grid follows the half-width edge rows.
+	if point.x < X_MIN or point.x >= X_MAX:
+		point.x = _scenic_band_center(point.x,X_MIN,X_MAX)
+		point.y = clampf(roundf(point.y),Z_MIN-SCENIC_DEPTH+.25,Z_MAX+SCENIC_DEPTH-.25)
+	else:
+		point.x = floorf(point.x)+.5
+		point.y = _scenic_band_center(point.y,Z_MIN,Z_MAX)
 	var edge := point.clamp(core.position,core.end)
 	var distance := (point-edge).abs()
 	var depth := maxf(distance.x,distance.y)
@@ -235,18 +244,29 @@ func _scenic_sample(point: Vector2) -> Vector3:
 	var water := water_height_at(anchor.x,anchor.y)
 	var street := Geography.street_surface(point.y)
 	if distance.x > 0.0 and street >= 0:
-		return Vector3(0.,2.0 if street == Geography.Surface.ROAD else 3.0,NAN)
+		return Vector3(0.,ScenicSurface.ROAD if street == Geography.Surface.ROAD else ScenicSurface.SIDEWALK,NAN)
 	var height := roundf(height_at(anchor.x,anchor.y))
 	if is_finite(water):
 		var bed := minf(height,floorf(water-0.2))
-		return Vector3(bed,4.,water)
+		return Vector3(bed,ScenicSurface.STREAMBED,water)
 	var blend := smoothstep(1.0,15.0,depth)
 	var rolling := 1.65 + sin(point.x*.106 + point.y*.093)*1.1 + cos(point.x*.17-point.y*.12)*.80
 	if distance.x > 0.0:
 		rolling *= smoothstep(6.0,11.0,absf(point.y-ROAD_Z))
 	var ground := surface_at(anchor.x,anchor.y)
 	var rocky := depth < 4.0 and ground in [&"rock",&"gravel",&"streambed",&"ridge_stone"]
-	return Vector3(roundf(lerpf(height,rolling,blend)),1.0 if rocky else 0.0,NAN)
+	return Vector3(roundf(lerpf(height,rolling,blend)),ScenicSurface.ROCK if rocky else ScenicSurface.GRASS,NAN)
+
+
+func _scenic_band_center(coord: float, low: int, high: int) -> float:
+	if coord < low:
+		return low - floorf((low-coord)*.5)*2.0 - 1.0
+	return high + floorf((coord-high)*.5)*2.0 + 1.0
+
+
+func scenic_tree_height(point: Vector2) -> float:
+	var sample := _scenic_sample(point)
+	return sample.x if sample.y == ScenicSurface.GRASS else NAN
 
 
 func _hinterland_wall(batch: ChunkSurface,a: Vector3,b: Vector3,adjacent: float,n: Vector3,origin: Vector3) -> void:
