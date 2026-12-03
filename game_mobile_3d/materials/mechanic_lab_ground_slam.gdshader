@@ -91,6 +91,10 @@ bool has_cap_path(vec2 point) {
 }
 
 void fragment() {
+	vec2 offset = UV * 2.0 - 1.0;
+	if (neon && dot(offset, offset) > 1.0) {
+		discard;
+	}
 	bool outside_support = false;
 	for (int i = 0; i < clip_count; i++) {
 		if (dot(floor_position, clip_planes[i].xy) + clip_planes[i].z < 0.0) {
@@ -121,7 +125,6 @@ void fragment() {
 			discard;
 		}
 	}
-	vec2 offset = UV * 2.0 - 1.0;
 	float sector = floor(atan(offset.y, offset.x) * 3.81972);
 	float step_edge = mod(sector * sector + 3.0 * sector, 5.0) * 0.012;
 	float radius = mix(0.20, 0.90, 1.0 - pow(1.0 - progress, 2.0));

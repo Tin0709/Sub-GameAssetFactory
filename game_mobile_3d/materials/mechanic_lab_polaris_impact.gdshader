@@ -8,6 +8,7 @@ varying float receiver_distance;
 varying flat int cover_slot;
 varying vec3 spark_world;
 uniform float opacity_scale = 1.0;
+uniform bool neon = false;
 // Up to one magazine, with two transforms (three rows each) per hit.
 uniform vec4 cover_emitters[25];
 uniform vec4 cover_axes[150];
@@ -41,4 +42,12 @@ void fragment() {
 	// This exposure conversion keeps the orange-to-red gradient on Mobile.
 	ALBEDO = spark_color.rgb * 5.0;
 	ALPHA = spark_color.a * opacity_scale;
+	if (neon) {
+		vec2 p = abs(UV * 2.0 - 1.0);
+		float taper = 1.0 - smoothstep(0.52, 1.0, p.y + p.x * 0.35);
+		float core = 1.0 - smoothstep(0.10, 0.69, p.x);
+		vec3 tint = mix(vec3(0.66, 0.28, 1.48), vec3(0.10, 1.03, 1.54), UV.y);
+		ALBEDO = mix(tint, vec3(2.1, 2.3, 2.68), core * taper);
+		ALPHA *= taper * (0.48 + 0.95 * core);
+	}
 }
