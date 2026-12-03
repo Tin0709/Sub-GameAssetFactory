@@ -32,6 +32,8 @@ func run() -> void:
 		check(large_radius >= 2.0 * lab._tool_slam_radius, "The Neon shockwave uses a larger covered mesh")
 		check(lab._apply_tuning(settings) and menu.get_selected_id() == 1, "The style restores from the saved tuning")
 	await check_palette_dispatch(lab)
+	if menu != null and RenderingServer.get_current_rendering_method() == &"mobile":
+		check_body_flash_style(lab, menu)
 	print("LAB_NEON_VFX failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
@@ -90,3 +92,35 @@ func check_palette_dispatch(lab) -> void:
 		check(bow_trail.get_shader_parameter(&"neon_palette") == 4
 			and crossbow_trail.get_shader_parameter(&"neon_palette") == 0,
 			"Bow and Cross Pollinator have distinct neon trails")
+
+func check_body_flash_style(lab, menu: OptionButton) -> void:
+	var group := lab.get_node("Zombies")
+	var effects := lab.get_node("CombatEffects") as Node3D
+	check(group.spawn(lab.player, Basis.IDENTITY, effects), "The Neon adult fixture spawns")
+	if group.get_child_count() != 1:
+		return
+	var adult = group.get_child(0)
+	adult.show_hit_flash(1.0)
+	var skin: ShaderMaterial = adult._mesh.material_override
+	check(skin.get_shader_parameter(&"neon_surface_flash") == true,
+		"An active adult flash uses the texture-preserving Neon shading")
+
+	menu.select(menu.get_item_index(0))
+	menu.item_selected.emit(menu.selected)
+	check(adult._mesh.material_override == skin and skin.get_shader_parameter(&"neon_surface_flash") == false,
+		"Changing style updates the same active material")
+	check(group.spawn(lab.player, Basis.IDENTITY, effects, false, true), "The Original baby fixture spawns")
+	if group.get_child_count() != 2:
+		return
+	var baby = group.get_child(1)
+	baby.show_hit_flash(0.68)
+	var baby_skin: ShaderMaterial = baby._mesh.material_override
+	check(baby_skin.get_shader_parameter(&"neon_surface_flash") == false,
+		"The newly loaded baby skin inherits the current style")
+	menu.select(menu.get_item_index(1))
+	menu.item_selected.emit(menu.selected)
+	check(skin.get_shader_parameter(&"neon_surface_flash") == true
+		and baby_skin.get_shader_parameter(&"neon_surface_flash") == true,
+		"Restoring Neon updates both prepared skins")
+	check(adult._flash_peak == 1.0 and baby._flash_peak == 0.68,
+		"Switching look preserves the direct and splash peaks")
