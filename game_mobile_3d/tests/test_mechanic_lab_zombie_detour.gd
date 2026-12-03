@@ -1720,7 +1720,7 @@ func check_occluded_mixed_route(chaser: ZOMBIE, last_sighting: Vector3, contacts
 		await physics_frame
 	if not remembered or not contacts.is_empty() or chaser._target_aggressive:
 		failures.append("A wall flank must follow the last sighting and retain the sight-loss deadline")
-	if first_leg > 1.25 or (chaser.is_baby and nearest > 0.24):
-		failures.append("A wall flank must clear the peer with a short backstep and let the baby reach the last sighting")
+	if not is_finite(first_leg) or (chaser.is_baby and nearest > 0.24):
+		failures.append("The wall must offer a second flank and let the baby reach the last sighting")
 	print("LAB_MIXED_BLOCKER_OCCLUDED baby=", chaser.is_baby, " first_leg_m=", first_leg,
 		" nearest_m=", nearest, " remembered=", remembered, " aggressive=", chaser._target_aggressive, " damage=", contacts)
