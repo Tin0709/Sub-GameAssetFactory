@@ -34,6 +34,7 @@ const BUILDINGS := [
 	["Town", "fire_station", "Fire Station", 6., -16., 22.7, 13.8, true],
 	["Town", "small_motel", "Small Motel", 31., -14., 15.0, 8.5, true],
 	["Neighborhood", "house_gray", "East Cottage", 54., -15., 8.0, 6.0, false],
+	["Neighborhood", "house_garage", "East Cottage Garage", 59., -19., 5.6, 5.8, false],
 	["Neighborhood", "house_terracotta", "East Farm Cottage", 77., -16., 8.5, 6.0, false],
 	["Neighborhood", "house_red", "Red Cottage", -43., -33., 8.2, 6.0, false],
 	["Neighborhood", "house_gray", "Grey Cottage", -32., -33., 8.0, 6.0, false],
@@ -144,6 +145,11 @@ const INTERIOR_COLLISION := {
 	"farmhouse":FARMHOUSE_KITCHEN_COLLISION + [
 		[Vector3(1.46,.52,-1.085),Vector3(1.23,.71,1.73)],
 		[Vector3(-.116,.56,1.12),Vector3(1.04,.74,.71)],
+	],
+	"house_garage":[
+		[Vector3(0.,.586,-1.77),Vector3(2.49,1.03,1.47)],
+		[Vector3(-1.29,.43,.51),Vector3(.98,.72,1.47)],
+		[Vector3(1.53,.38,-.50),Vector3(.59,.65,.99)],
 	],
 	"barn":[
 		[Vector3(-2.57,.70,-.17),Vector3(3.36,1.17,5.82)],

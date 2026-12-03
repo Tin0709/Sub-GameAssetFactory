@@ -119,9 +119,9 @@ func _place_building(item: Array) -> void:
 	var id: String = item[1]
 	var model: Node3D
 	var walk_in: bool = item[7]
-	if id in ["farmhouse","house_charcoal"] and OS.get_environment("GAF_THE_CREEK_FURNITURE") != "authored":
+	if id in ["farmhouse","house_charcoal","house_garage"] and OS.get_environment("GAF_THE_CREEK_FURNITURE") != "authored":
 		model = sources.model("md2_preview/buildings",id,true)
-	if Layout.COTTAGE_ROOMS.has(id):
+	if Layout.COTTAGE_ROOMS.has(id) or id == "house_garage":
 		if model == null:
 			model = sources.model("furnished/buildings",id,true)
 		walk_in = model != null
@@ -285,7 +285,8 @@ func _register_door(mesh: MeshInstance3D) -> void:
 	var long_axis := 0 if bounds.size.x >= bounds.size.z else 2
 	var right_leaf := str(mesh.name).ends_with("_Right")
 	var hinge := bounds.get_center()
-	hinge[long_axis] = bounds.end[long_axis] if right_leaf else bounds.position[long_axis]
+	if not shutter:
+		hinge[long_axis] = bounds.end[long_axis] if right_leaf else bounds.position[long_axis]
 	hinge.y = bounds.position.y
 	var pivot := Node3D.new()
 	pivot.name = mesh.name + "Hinge"

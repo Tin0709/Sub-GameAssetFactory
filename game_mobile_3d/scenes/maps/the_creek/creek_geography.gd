@@ -178,7 +178,8 @@ const TOWN_GROUND: Array[Array] = [
 	[Rect2(-22.15, -31.5, 2.3, 4.2), Surface.SIDEWALK],
 	[Rect2(-11.15, -31.5, 2.3, 4.2), Surface.SIDEWALK],
 	[Rect2(53.0, -13.2, 2.2, 4.85), Surface.SIDEWALK],
-	[Rect2(57.7, -17.2, 2.8, 8.0), Surface.GRAVEL],
+	[Rect2(57.28, -18.2, 3.65, 9.35), Surface.GRAVEL], # East garage driveway
+	[Rect2(56.1, -16.25, 5.6, 3.25), Surface.GRAVEL], # Turning apron
 	[Rect2(76.0, -14.1, 2.25, 5.75), Surface.SIDEWALK],
 ]
 const PARK_TOWN_WALK: Array[Vector2] = [
@@ -321,8 +322,8 @@ static func sample(world: Vector2) -> Vector4:
 		height = 0.0
 		surface = Surface.FARM_COURT
 	elif z >= 1.0 and (
-		_path_distance_squared(point, FARM_LANE) <= 1.70 * 1.70
-		or (x > 0.0 and z > 11.0 and _path_distance_squared(point,FARM_LOOP) <= 1.48 * 1.48)
+		_path_distance_squared(point,FARM_LANE) <= (5.66 if x > 35.0 and z < 16.0 else 2.89)
+		or (x > 0.0 and z > 11.0 and _path_distance_squared(point,FARM_LOOP) <= 2.02 * 2.02)
 	):
 		height = 0.0
 		surface = Surface.FARM_TRACK if x >= 2.5 else Surface.DIRT

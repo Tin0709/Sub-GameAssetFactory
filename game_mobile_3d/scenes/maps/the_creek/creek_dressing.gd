@@ -64,7 +64,6 @@ func _places() -> void:
 	for row: Array in [
 		["Farms","farm_tractor",24.,24.7,-34.], ["Farms","farm_well",48.,30.,0.],
 		["Farms","farm_water_tower",-36.,19.,0.], ["Farms","pasture_shelter",62.,13.,0.],
-		["Neighborhood","house_garage",59.,-19.,0.],
 		["Town","town_pickup",-62.4,-11.2,90.], ["Town","town_pickup",34.7,-9.65,-90.],
 		["Farms","farm_wagon",63.1,27.1,-14.], ["Farms","hay_bales",25.8,25.2,0.],
 		["Farms","hay_bales",43.8,40.7,0.], ["Farms","hay_bales",56.1,45.5,90.],
@@ -73,8 +72,9 @@ func _places() -> void:
 	]:
 		place("buildings", row[1], row[0], Vector2(row[2], row[3]), row[4])
 	_fence("Neighborhood", [Vector2(-49,-30), Vector2(-49,-38), Vector2(-4,-38), Vector2(-4,-30)])
-	_fence("Neighborhood", [Vector2(48,-11), Vector2(46,-11), Vector2(46,-24),
-		Vector2(62,-24), Vector2(62,-11), Vector2(58,-11)])
+	_fence("Neighborhood", [Vector2(52.92,-11), Vector2(46,-11), Vector2(46,-24),
+		Vector2(62,-24), Vector2(62,-11), Vector2(61.26,-11)])
+	_fence("Neighborhood",[Vector2(55.46,-11),Vector2(56.94,-11)])
 	_fence("Neighborhood", [Vector2(72,-11), Vector2(67,-11), Vector2(67,-24),
 		Vector2(85,-24), Vector2(85,-11), Vector2(81,-11)])
 	_fence("Farms", [Vector2(-32,16), Vector2(-32,25), Vector2(-27,28), Vector2(-25.9,27.88)])
@@ -162,6 +162,11 @@ func _access_ramps(stone_paving: Material) -> void:
 	_building_ramp("Farms", "barn", 31.0-.045*portal_scale, 2.54*portal_scale, 24.04, -.01, 23.34, .113)
 	_building_ramp("Farms", "workshop", 55.965, 1.78, 28.22, -.01, 27.58, .146)
 	_building_ramp("Farms", "greenhouse", -24.995, .88, 25.3, -.01, 24.37, .176)
+	var garage := _world.district("Neighborhood").get_node_or_null("EastCottageGarage") as Node3D
+	if garage != null and garage.get_meta("walk_in",false):
+		var entry := garage.position
+		_ramp("Neighborhood",entry.x,3.2,entry.z+2.24,
+			_terrain.height_at(entry.x,entry.z+2.24)-.01,entry.z+1.78,entry.y+.071,entry.z+1.62)
 	var home_grade := Geography.HOME_PLATFORM_HEIGHT
 	for landing: Vector2 in Layout.HOME_STAIR_LANDINGS:
 		var low := landing + Vector2(0.0,1.95)
