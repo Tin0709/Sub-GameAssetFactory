@@ -1,16 +1,14 @@
 extends Node3D
-## Hank's six rigid cuboids are authored in the live MD2 rig's bind space.
+## Mount Blender's six rigid body parts on the live MechanicLab rig.
 
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
-const MODEL := "blender/hank_skin_v001/Hank_MechanicLab.glb"
-const SHA256 := "ceaa079324c59f3cfeff473bc6f59078dffa011f1e67cf9da691109d0ea2ec5e"
 const PART_BONES := {
-	&"HankHead": &"J_Head",
-	&"HankTorso": &"J_Spine",
-	&"HankRightArm": &"J_R_Arm",
-	&"HankLeftArm": &"J_L_Arm",
-	&"HankRightLeg": &"J_R_Leg",
-	&"HankLeftLeg": &"J_L_Leg",
+	"Head": &"J_Head",
+	"Torso": &"J_Spine",
+	"RightArm": &"J_R_Arm",
+	"LeftArm": &"J_L_Arm",
+	"RightLeg": &"J_R_Leg",
+	"LeftLeg": &"J_L_Leg",
 }
 const EYE_BONES := [&"J_R_EyeIris", &"J_R_EyePupil", &"J_L_EyeIris", &"J_L_EyePupil"]
 const TILE_SIZE := 1.0 / 6.0
@@ -24,12 +22,13 @@ var _eye_rest_inverses: Array[Transform3D] = []
 var _face: StandardMaterial3D
 
 
-static func source_available() -> bool:
-	return OS.has_feature("editor") and FileAccess.file_exists(Source.research_root().path_join(MODEL))
+static func _has_local_model(model: String) -> bool:
+	return OS.has_feature("editor") and FileAccess.file_exists(Source.research_root().path_join(model))
 
 
-func setup(actor: CharacterBody3D) -> bool:
-	var path := Source.verified_path(Source.research_root(), MODEL, SHA256)
+func _setup_skin(actor: CharacterBody3D, skin_name: String, model: String, sha256: String,
+		with_expressions: bool) -> bool:
+	var path := Source.verified_path(Source.research_root(), model, sha256)
 	if path.is_empty():
 		return false
 	var asset: Node3D = actor.load_private_model(path)
@@ -37,9 +36,9 @@ func setup(actor: CharacterBody3D) -> bool:
 		return false
 	add_child(asset)
 	var rig: Skeleton3D = actor.skeleton
-	for mesh_name: StringName in PART_BONES:
-		var mesh := asset.get_node_or_null(NodePath(mesh_name)) as MeshInstance3D
-		var bone := rig.find_bone(PART_BONES[mesh_name])
+	for part_name: String in PART_BONES:
+		var mesh := asset.get_node_or_null(NodePath(skin_name + part_name)) as MeshInstance3D
+		var bone := rig.find_bone(PART_BONES[part_name])
 		if mesh == null or mesh.mesh == null or bone < 0:
 			return false
 		meshes.append(mesh)
@@ -53,11 +52,24 @@ func setup(actor: CharacterBody3D) -> bool:
 				return false
 			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			material.texture_repeat = false
-			if mesh_name == &"HankHead" and material.albedo_texture.get_size() == Vector2(96, 96):
+			if with_expressions and part_name == "Head" and material.albedo_texture.get_size() == Vector2(96, 96):
 				_face = material
 			else:
 				material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 				material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if with_expressions and not _bind_face(rig):
+		return false
+
+	_presenter = actor.render_presenter
+	name = skin_name + "Appearance"
+	process_priority = actor.process_priority + 1
+	hide()
+	actor.add_child(self)
+	set_process(false)
+	return true
+
+
+func _bind_face(rig: Skeleton3D) -> bool:
 	if _face == null:
 		return false
 	_face.uv1_scale = Vector3(TILE_SIZE, TILE_SIZE, 1.0)
@@ -67,13 +79,6 @@ func setup(actor: CharacterBody3D) -> bool:
 			return false
 		_eyes.append(bone)
 		_eye_rest_inverses.append(rig.get_bone_rest(bone).affine_inverse())
-
-	_presenter = actor.render_presenter
-	name = "HankAppearance"
-	process_priority = actor.process_priority + 1
-	hide()
-	actor.add_child(self)
-	set_process(false)
 	return true
 
 
@@ -89,6 +94,8 @@ func _process(_delta: float) -> void:
 		return
 	for part in meshes.size():
 		meshes[part].global_transform = Transform3D(_presenter.display_world[_part_bones[part]]) * _bind_offsets[part]
+	if _face == null:
+		return
 	var offset := Vector3(_eye_state(0) * TILE_SIZE, _eye_state(2) * TILE_SIZE, 0.0)
 	if _face.uv1_offset != offset:
 		_face.uv1_offset = offset
