@@ -459,6 +459,7 @@ var _next_surface_landing_voice := 0
 var _player_hurt_voice: AudioStreamPlayer
 var _player_defeat_voice: AudioStreamPlayer
 var _zombie_idle_voice: AudioStreamPlayer3D
+var _zombie_idle_playing_swing := false
 var _zombie_idle_points := PackedVector3Array()
 var _zombie_idle_pitch := RandomNumberGenerator.new()
 var _zombie_vocal_pitch := RandomNumberGenerator.new()
@@ -859,8 +860,22 @@ func _play_zombie_cues(pending: ZombieCueBatch, ear: Vector3, gain: float) -> vo
 		if not still_pending.is_valid() or not still_pending.call():
 			pending.points[index] = Vector3.INF
 	for i in _closest_audible_points(pending.points, ear, SPATIAL_VOICE_DISTANCE, VOICES_PER_POOL):
-		_play(pending.groups[i], pending.points[i], gain)
+		var group := pending.groups[i]
+		var point := pending.points[i]
+		if _play(group, point, gain) == null and group == &"baby_swing":
+			_play_swing_on_idle_voice(point, ear)
 	pending.clear()
+
+func _play_swing_on_idle_voice(point: Vector3, ear: Vector3) -> void:
+	var voice := _zombie_idle_voice
+	if voice == null or (_zombie_idle_playing_swing and voice.playing) \
+			or point.distance_squared_to(ear) >= ZOMBIE_IDLE_DISTANCE * ZOMBIE_IDLE_DISTANCE:
+		return
+	var stream := _next_stream(&"baby_swing")
+	if stream != null:
+		# A nearby swing can use the ambient voice while the attack pool is busy.
+		_zombie_idle_playing_swing = true
+		_start_spatial_voice(voice, stream, point, BABY_SWING_GAIN_DB)
 
 func _zombie_listener_position() -> Vector3:
 	return zombie_listener.global_position if is_instance_valid(zombie_listener) else Vector3.INF
@@ -901,11 +916,10 @@ func flush_zombie_idle() -> void:
 		_zombie_idle_points.clear()
 		return
 	var voice := _zombie_idle_voice
-	voice.stream = _next_stream(&"zombie_idle")
-	voice.global_position = _zombie_idle_points[nearest[0]]
+	var stream := _next_stream(&"zombie_idle")
 	var cents := _zombie_idle_pitch.randf_range(ZOMBIE_PITCH_MIN_CENTS, ZOMBIE_PITCH_MAX_CENTS)
-	voice.pitch_scale = pow(2.0, cents / 1200.0)
-	voice.play()
+	_zombie_idle_playing_swing = false
+	_start_spatial_voice(voice, stream, _zombie_idle_points[nearest[0]], ZOMBIE_IDLE_GAIN_DB, pow(2.0, cents / 1200.0))
 	_zombie_idle_points.clear()
 
 func queue_zombie_step(point: Vector3) -> void:
@@ -951,6 +965,7 @@ func reset() -> void:
 	_reaction_deaths.clear()
 	_reaction_hurts.clear()
 	_zombie_idle_points.clear()
+	_zombie_idle_playing_swing = false
 	if _zombie_idle_voice != null:
 		_zombie_idle_voice.stop()
 		_zombie_idle_voice.stream = null
