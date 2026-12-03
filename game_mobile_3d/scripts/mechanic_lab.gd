@@ -2360,6 +2360,17 @@ func _on_melee_contact_visual(zombie: CharacterBody3D, point: Vector3, serial: i
 	else:
 		_combat_audio.zombie_reaction(point, visual.remaining <= 0, zombie.is_baby)
 
+func _aerial_spark_view_rank(point: Vector3) -> ContactSparks.ContactView:
+	var view := camera.get_viewport().get_visible_rect()
+	var span := view.size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else view.size.x
+	var padding := span * AERIAL_SPARK_VIEW_PADDING / camera.size
+	var screen := camera.unproject_position(point)
+	if camera.is_position_behind(point) or not view.grow(padding).has_point(screen):
+		return ContactSparks.ContactView.OUT_OF_FRAME
+	if not view.has_point(screen):
+		return ContactSparks.ContactView.FRAME_EDGE
+	return ContactSparks.ContactView.IN_FRAME
+
 func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: int, sample_time := -1.0,
 		capsule := Vector2.ZERO, weapon_points := PackedVector3Array(), punch_axis := Vector3.ZERO,
 		splash := false, spark_priority_distance_squared := -1.0, sparse_splash := false,
