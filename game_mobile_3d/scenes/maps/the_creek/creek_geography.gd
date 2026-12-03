@@ -135,6 +135,10 @@ const RIDGE_TRAIL: Array[Vector2] = [
 	Vector2(67.3,-25.5), Vector2(71.5,-29.2), Vector2(73.9,-34.3),
 	Vector2(74.8,-40.2), Vector2(72.5,-45.5), Vector2(68.0,-48.7), Vector2(62.7,-49.8),
 ]
+const RIDGE_NEIGHBORHOOD_LINK: Array[Vector2] = [
+	Vector2(45.2,-25.65), Vector2(47.85,-25.45), Vector2(51.65,-26.2),
+	Vector2(55.7,-25.85), Vector2(60.35,-25.1), Vector2(63.,-24.25), Vector2(66.5,-24.77),
+]
 const RIDGE_BOUNDS := Rect2(36.0,-55.8,44.0,32.8)
 const PLOWED_FIELD := Rect2(8, 34, 25, 17)
 const HARVEST_FIELD := Rect2(35, 34, 29, 17)
@@ -405,6 +409,13 @@ static func sample(world: Vector2) -> Vector4:
 			surface = Surface.RIDGE_PATH
 		elif z < -23.0 and distance < width+2.5 and surface == Surface.GRASS:
 			height *= smoothstep(width,width+2.5,distance)
+	if x > 45.0 and x < 68.0 and z > -28.9 and z < -22.0 and surface != Surface.ROAD and surface != Surface.SIDEWALK:
+		var distance := sqrt(_path_distance_squared(point,RIDGE_NEIGHBORHOOD_LINK))
+		if distance <= 1.13:
+			height = 0.0
+			surface = Surface.RIDGE_PATH
+		elif distance < 2.55 and surface == Surface.GRASS:
+			height *= smoothstep(1.13,2.55,distance)
 	if not TOWN_CORE.grow(-13.0).has_point(world):
 		for trail: Array in OUTLYING_TRAILS:
 			var distance := sqrt(_path_distance_squared(point,trail))

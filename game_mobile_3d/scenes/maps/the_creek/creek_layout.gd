@@ -18,6 +18,7 @@ const REVIEW_POINTS := {
 	"Motel Parking": Vector2(34.7,-12.65),
 	"East Service Road": Vector2(36.4,Geography.EAST_SERVICE_BACK_Z),
 	"East Cottage Garage": Vector2(59.3,-13.75),
+	"Ridge Footpath": Vector2(54.5,-26.0),
 	"Church": Vector2(-69, -35),
 	"Farms": Vector2(31, 27),
 	"Farm Pond": Vector2(72.4,36.65),
