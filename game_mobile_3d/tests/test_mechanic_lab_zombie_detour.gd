@@ -1131,7 +1131,52 @@ func check_windup_tracking() -> void:
 	await check_windup_turn(false, 32, true)
 
 
+func check_elevated_melee(style: bool, block_contact: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	await physics_frame
+	await physics_frame
+	var group := lab.get_node("Zombies") as Node3D
+	group.set_actions_stuff_animation(style)
+	if not lab._select_arena_layout(3) or not group.spawn(lab.player, Basis.IDENTITY,
+			lab.get_node("CombatEffects"), true):
+		failures.append("The elevated melee replay requires the public stone step and an adult zombie")
+		lab.free()
+		return
+	lab.player.set_physics_process(false)
+	lab.player.position = Vector3(-1.8, 1.001, -3.14)
+	var zombie := group.get_child(0) as ZOMBIE
+	zombie.position = Vector3(-1.8, 0.02, 2.3)
+	var hits: Array[int] = []
+	zombie.melee_hit.connect(func(amount: int): hits.append(amount))
+	var wound_up := false
+	var cover: PhysicsBody3D
+	for i in 180:
+		await physics_frame
+		if not wound_up and zombie.telegraph_serial > 0:
+			wound_up = true
+			if block_contact:
+				cover = add_wall(lab, Vector3(-1.8, 1.75, -2.4), Vector3(1.5, 1.5, 0.15), 0.0)
+		if wound_up and (not hits.is_empty() or (block_contact and not zombie.can_play_telegraph(1))):
+			break
+	var expected: Array[int] = [] if block_contact else [ZOMBIE.MELEE_DAMAGE]
+	if not wound_up or hits != expected or absf(zombie.position.x + 1.8) > 0.04 \
+			or not is_zero_approx(maxf(0.0, zombie.position.y - 0.005)):
+		failures.append("An adult should attack a visible player on the step from the lower ground, with sight at contact")
+	print("LAB_ELEVATED_MELEE actions=", style, " occluded=", block_contact, " windup=", wound_up,
+		" hits=", hits, " position=", zombie.position)
+	lab.free()
+
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--elevated-melee"):
+		await check_elevated_melee(false, false)
+		await check_elevated_melee(true, false)
+		await check_elevated_melee(true, true)
+		print("LAB_ELEVATED_MELEE_DONE failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--windup-return"):
 		await check_windup_tracking()
 		print("LAB_WINDUP_TRACKING failures=", failures)
@@ -1197,6 +1242,8 @@ func run() -> void:
 		return
 	await check_open_back_recess(1, 0.0)
 	await check_open_back_recess(100, deg_to_rad(31.0), true)
+	await check_elevated_melee(false, false)
+	await check_elevated_melee(true, true)
 	await check_recess_after_occlusion(1, 0.0, false)
 	await check_recess_after_occlusion(100, deg_to_rad(31.0), true)
 	await check_recess_after_occlusion(100, deg_to_rad(-17.0), true)
