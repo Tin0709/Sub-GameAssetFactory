@@ -233,8 +233,8 @@ func _correct_physical_pose() -> void:
 		var track_wall_entry := lab_floor and not _terrain_poses.is_empty() \
 			and frame - _launch_frame <= roundi(WALL_SHOULDER_SLIDE_WINDOW * Engine.physics_ticks_per_second)
 		# A rotating arm may enter the wall one tick before its first contact manifold.
-		if track_wall_entry and _has_unreported_shoulder_penetration():
-			_rewind_swept_terrain_pose()
+		if track_wall_entry:
+			_rewind_unreported_shoulder_entry(frame)
 		var soften_shoulders := _should_soften_corner_shoulders(frame)
 		super._correct_physical_pose()
 		if soften_shoulders:
@@ -302,22 +302,43 @@ func _attack_shoulders_start_aligned() -> bool:
 			return false
 	return true
 
-func _has_unreported_shoulder_penetration() -> bool:
+func _rewind_unreported_shoulder_entry(frame: int) -> void:
+	var check_first_entry := not sweep_baby_attack_handoff and frame == _launch_frame + 1
+	var shallow_entry := false
 	for name: String in ["Arm.L", "Arm.R"]:
 		var arm: PhysicalBone3D = bodies[name]
 		var state := PhysicsServer3D.body_get_direct_state(arm.get_rid())
-		if state != null and state.get_contact_count() == 0 and _shoulder_overlaps_wall_deeply(arm, state):
-			return true
-	return false
+		if state == null or state.get_contact_count() != 0:
+			continue
+		var overlap := _shoulder_wall_penetration(arm, state)
+		if overlap > TERRAIN_DEEP_OVERLAP:
+			_rewind_swept_terrain_pose()
+			return
+		if check_first_entry and overlap > TERRAIN_DEEP_RESIDUAL:
+			shallow_entry = shallow_entry or _shoulder_stretched_before_chest_contact(name, state)
+	if shallow_entry:
+		# Return to the shallower pose before the first wall solve. The native
+		# contact supplies the impulse once the shoulder reaches the surface.
+		_rewind_swept_terrain_pose(TERRAIN_DEEP_RESIDUAL, false)
 
-func _shoulder_overlaps_wall_deeply(arm: PhysicalBone3D, state: PhysicsDirectBodyState3D) -> bool:
+func _shoulder_stretched_before_chest_contact(name: String, state: PhysicsDirectBodyState3D) -> bool:
+	var torso := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
+	if torso == null or torso.get_contact_count() != 0:
+		return false
+	var joint: Dictionary = source_joints[name]
+	var parent: Transform3D = torso.transform * joint.parent_frame
+	var child: Transform3D = state.transform * joint.child_frame
+	return parent.origin.distance_squared_to(child.origin) > (1.5 * SOURCE_ANCHOR_TOLERANCE) ** 2
+
+func _shoulder_wall_penetration(arm: PhysicalBone3D, state: PhysicsDirectBodyState3D) -> float:
 	var points := _terrain_contact_points(arm, state, Vector3.ZERO)
+	var overlap := 0.0
 	for i in range(0, points.size(), 2):
 		var offset := points[i + 1] - points[i]
 		var depth := offset.length()
-		if depth > TERRAIN_DEEP_OVERLAP and absf(offset.y) < depth * MAX_WALL_NORMAL_Y:
-			return true
-	return false
+		if depth > overlap and absf(offset.y) < depth * MAX_WALL_NORMAL_Y:
+			overlap = depth
+	return overlap
 
 func _test_free_anchor_motion(part: PhysicalPart, pose: Transform3D, motion: Vector3) -> bool:
 	if _anchor_terrain_bounds.is_empty() or part.body.collision_mask != HANDOFF_TERRAIN_MASK:
@@ -405,7 +426,8 @@ func _stabilize_early_shoulder_cones(frame: int) -> void:
 				bias = WALL_APPROACH_SHOULDER_BIAS
 			elif not _shoulders_contact_distinct_walls(state, other):
 				# The same cone can overshoot when one arm takes the first wall load.
-				if arm_free or torso.get_contact_count() != 0 or not _shoulder_overlaps_wall_deeply(arm, state):
+				if arm_free or torso.get_contact_count() != 0 \
+						or _shoulder_wall_penetration(arm, state) <= TERRAIN_DEEP_OVERLAP:
 					continue
 		_set_source_joint_bias(source_joint_rids[name], bias)
 

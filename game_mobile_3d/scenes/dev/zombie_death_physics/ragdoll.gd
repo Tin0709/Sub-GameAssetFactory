@@ -721,12 +721,12 @@ func _project_terrain_contact() -> void:
 	if has_deep_contact:
 		_rewind_swept_terrain_pose()
 
-func _rewind_swept_terrain_pose() -> void:
+func _rewind_swept_terrain_pose(trigger_depth := TERRAIN_DEEP_OVERLAP, resolve_contact := true) -> void:
 	if _terrain_poses.size() != bodies.size():
 		return
 	var present: Dictionary[String, Transform3D] = {}
 	var deepest := ""
-	var worst := TERRAIN_DEEP_OVERLAP
+	var worst := trigger_depth
 	for name: String in bodies:
 		var body: PhysicalBone3D = bodies[name]
 		var state := PhysicsServer3D.body_get_direct_state(body.get_rid())
@@ -776,7 +776,7 @@ func _rewind_swept_terrain_pose() -> void:
 		var body: PhysicalBone3D = bodies[name]
 		var state := PhysicsServer3D.body_get_direct_state(body.get_rid())
 		state.transform = best[name]
-	if not best.is_empty():
+	if resolve_contact and not best.is_empty():
 		_resolve_rewound_wall_contact()
 
 func _resolve_rewound_wall_contact() -> void:
