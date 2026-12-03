@@ -145,11 +145,11 @@ func check_hank(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: 
 	if head == null or arm == null:
 		return
 	var face: StandardMaterial3D = hank._face
-	check(face.albedo_texture.get_size() == Vector2(96, 96) and face.uv1_scale.x == 1.0 / 6.0
+	check(face.albedo_texture.get_size() == Vector2(96, 96) and is_equal_approx(face.uv1_scale.x, 1.0 / 6.0)
 		and face.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST,
 		"Hank samples the packed pixel-expression atlas")
 	check(head.material_overlay != null and arm.material_overlay != null, "Hank inherits an active damage flash")
-	var hit_screen := head.global_transform
+	var start_head_position := head.global_position
 	for i in 30:
 		await physics_frame
 	await process_frame
@@ -168,7 +168,7 @@ func check_hank(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: 
 	for i in 24:
 		await physics_frame
 		await process_frame
-	check(actor.current_speed > 2.0 and hit_screen.origin.distance_to(head.global_position) > 0.5,
+	check(actor.current_speed > 2.0 and start_head_position.distance_to(head.global_position) > 0.5,
 		"Hank follows the live running pose and player position")
 	var weapons := lab.get_node("HUD/Weapon") as OptionButton
 	weapons.select(lab.Weapon.SABRE)
