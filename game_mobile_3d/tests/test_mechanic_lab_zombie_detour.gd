@@ -1152,18 +1152,17 @@ func check_elevated_melee(style: bool, block_contact: bool) -> void:
 	var hits: Array[int] = []
 	zombie.melee_hit.connect(func(amount: int): hits.append(amount))
 	var wound_up := false
-	var cover: PhysicsBody3D
 	for i in 180:
 		await physics_frame
 		if not wound_up and zombie.telegraph_serial > 0:
 			wound_up = true
 			if block_contact:
-				cover = add_wall(lab, Vector3(-1.8, 1.75, -2.4), Vector3(1.5, 1.5, 0.15), 0.0)
+				add_wall(lab, Vector3(-1.8, 1.75, -2.4), Vector3(1.5, 1.5, 0.15), 0.0)
 		if wound_up and (not hits.is_empty() or (block_contact and not zombie.can_play_telegraph(1))):
 			break
-	var expected: Array[int] = [] if block_contact else [ZOMBIE.MELEE_DAMAGE]
+	var expected := [] if block_contact else [ZOMBIE.MELEE_DAMAGE]
 	if not wound_up or hits != expected or absf(zombie.position.x + 1.8) > 0.04 \
-			or not is_zero_approx(maxf(0.0, zombie.position.y - 0.005)):
+			or zombie.position.y > 0.005:
 		failures.append("An adult should attack a visible player on the step from the lower ground, with sight at contact")
 	print("LAB_ELEVATED_MELEE actions=", style, " occluded=", block_contact, " windup=", wound_up,
 		" hits=", hits, " position=", zombie.position)
