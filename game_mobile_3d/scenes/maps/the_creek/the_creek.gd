@@ -37,6 +37,7 @@ var _review_index := 0
 var _overview_fit_size := 0.0
 var _roofs: Array[Dictionary] = []
 var _doors: Array[Dictionary] = []
+var _shutters: Array[Dictionary] = []
 
 @onready var gameplay_camera: Camera3D = $Camera3D
 @onready var overview_camera: Camera3D = $OverviewCamera
@@ -308,11 +309,13 @@ func _register_door(mesh: MeshInstance3D) -> void:
 	var shutter := str(mesh.name).begins_with("Door_Shutter")
 	if bounds.size.y > 2.9 or bounds.size.y < 1.1 or (not shutter and (bounds.size.x > 2.6 or bounds.size.z > 2.6)):
 		return
+	if shutter:
+		_register_shutter(mesh)
+		return
 	var long_axis := 0 if bounds.size.x >= bounds.size.z else 2
 	var right_leaf := str(mesh.name).ends_with("_Right")
 	var hinge := bounds.get_center()
-	if not shutter:
-		hinge[long_axis] = bounds.end[long_axis] if right_leaf else bounds.position[long_axis]
+	hinge[long_axis] = bounds.end[long_axis] if right_leaf else bounds.position[long_axis]
 	hinge.y = bounds.position.y
 	var pivot := Node3D.new()
 	pivot.name = mesh.name + "Hinge"
@@ -321,9 +324,45 @@ func _register_door(mesh: MeshInstance3D) -> void:
 	old_parent.add_child(pivot)
 	pivot.position = hinge_position
 	mesh.reparent(pivot, true)
-	_doors.append({"pivot":pivot, "base":hinge_position, "shutter":shutter, "leaf":mesh,
-		"travel":bounds.size.y*.96,
-		"radius":2.35, "angle": -1.39 if (long_axis == 0) != right_leaf else 1.39})
+	_doors.append({"pivot":pivot,"radius":2.35,
+		"angle": -1.39 if (long_axis == 0) != right_leaf else 1.39})
+
+
+func _register_shutter(mesh: MeshInstance3D) -> void:
+	var closed_bounds := mesh.transform * mesh.get_aabb()
+	var body := AnimatableBody3D.new()
+	body.name = mesh.name + "Lift"
+	body.collision_mask = 0
+	body.sync_to_physics = false
+	body.position = Vector3(closed_bounds.get_center().x,closed_bounds.position.y,closed_bounds.get_center().z)
+	mesh.get_parent().add_child(body)
+	mesh.reparent(body,true)
+	var shape := BoxShape3D.new()
+	shape.size = closed_bounds.size
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	collider.position.y = closed_bounds.size.y * .5
+	body.add_child(collider)
+	_shutters.append({"body":body,"leaf":mesh,"collider":collider,
+		"closed_y":closed_bounds.position.y,"travel":closed_bounds.size.y * .96})
+
+
+func _physics_process(delta: float) -> void:
+	if not map_ready:
+		return
+	var spot := Vector2(player.global_position.x,player.global_position.z)
+	var blend := 1. - exp(-delta * 8.)
+	for shutter: Dictionary in _shutters:
+		var body: AnimatableBody3D = shutter.body
+		var here := Vector2(body.global_position.x,body.global_position.z)
+		var open := spot.distance_squared_to(here) < 2.35 * 2.35
+		var target: float = shutter.closed_y + (shutter.travel if open else 0.)
+		body.position.y = lerpf(body.position.y,target,blend)
+		var retracted: bool = body.position.y >= shutter.closed_y + shutter.travel * .92
+		shutter.leaf.visible = not retracted
+		var collider: CollisionShape3D = shutter.collider
+		if collider.disabled != retracted:
+			collider.set_deferred("disabled",retracted)
 
 
 func dressing_collision(parent: Node3D, size: Vector3, offset: Vector3) -> void:
@@ -437,13 +476,8 @@ func _process(delta: float) -> void:
 		var here := Vector2(pivot.global_position.x, pivot.global_position.z)
 		var opening: bool = spot.distance_squared_to(here) < item.radius * item.radius
 		var blend := 1. - exp(-delta * 8.)
-		if item.shutter:
-			var y: float = item.base.y + (item.travel if opening else 0.)
-			pivot.position.y = lerpf(pivot.position.y,y,blend)
-			item.leaf.visible = pivot.position.y < item.base.y + item.travel*.92
-		else:
-			var angle: float = item.angle if opening else 0.
-			pivot.rotation.y = lerpf(pivot.rotation.y, angle, blend)
+		var angle: float = item.angle if opening else 0.
+		pivot.rotation.y = lerpf(pivot.rotation.y, angle, blend)
 	dressing.update_access(spot)
 	if player.global_position.y < -8.:
 		move_player(Layout.from_reference(Layout.SPAWN))
