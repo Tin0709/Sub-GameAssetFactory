@@ -3952,8 +3952,9 @@ func _setup_impact_fx_controls() -> void:
 	debris.disabled = _movement_dust == null
 	debris.item_selected.connect(_apply_impact_fx_settings.unbind(1))
 	var bars := panel.get_node("Rows/HealthBarMode") as OptionButton
-	bars.add_item("Thanh máu · Đầy đủ", 0)
-	bars.add_item("Thanh máu · Vừa trúng chính", 1)
+	bars.add_item("Thanh máu · Đầy đủ", HealthBars.Mode.FULL)
+	bars.add_item("Thanh máu · Vừa trúng chính", HealthBars.Mode.FOCUSED)
+	bars.add_item("Thanh máu · Tự động theo đàn", HealthBars.Mode.AUTOMATIC)
 	bars.select(0)
 	bars.disabled = $Zombies.health_bars == null
 	bars.item_selected.connect(_apply_impact_fx_settings.unbind(1))
@@ -3964,7 +3965,8 @@ func _setup_impact_fx_controls() -> void:
 
 func _apply_impact_fx_settings() -> void:
 	if $Zombies.health_bars != null:
-		$Zombies.health_bars.set_focus_only($HUD/ImpactFxPanel/Rows/HealthBarMode.get_selected_id() == 1)
+		var mode: int = $HUD/ImpactFxPanel/Rows/HealthBarMode.get_selected_id()
+		$Zombies.health_bars.set_mode(mode as HealthBars.Mode)
 	var opacity: float = $HUD/ImpactFxPanel/Rows/Opacity/Slider.value
 	var duration: float = $HUD/ImpactFxPanel/Rows/Duration/Slider.value
 	var style_id: int = $HUD/ImpactFxPanel/Rows/CombatStyle.get_selected_id()

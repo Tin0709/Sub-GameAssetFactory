@@ -550,11 +550,11 @@ func check_focused_bar_small_view() -> void:
 	check(wide_scale > 1.8 and bars._focused_draw_index == target.bar_slot
 		and bars.focused_layout_index() == target.bar_slot,
 		"The wide view thickens the intended bar and reserves the same layout slot")
-	bars.set_focus_only(true)
+	bars.set_mode(HealthBars.Mode.FOCUSED)
 	check(bars._focused_draw_index == 0 and bars.focused_layout_index() == 0
 		and bars.positions_for_damage_layout().size() == 1,
 		"Focused mode maps the thicker bar to the first draw slot")
-	bars.set_focus_only(false)
+	bars.set_mode(HealthBars.Mode.FULL)
 	camera.size = 12.0
 	bars.advance_focus(0.0)
 	bars._process(0.0)

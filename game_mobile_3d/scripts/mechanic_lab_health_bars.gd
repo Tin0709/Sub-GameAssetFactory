@@ -14,9 +14,15 @@ const CULL_MIN_BARS := 32
 const CULL_MAX_CAMERA_SIZE := 12.0
 const BILLBOARD_CULL_MARGIN := Vector2(0.5, 0.5)
 
+enum Mode { FULL, FOCUSED, AUTOMATIC }
+
+const AUTO_FOCUS_ENTER := 32
+const AUTO_FOCUS_EXIT := 24
+
 var _owners: Array[Node3D] = []
 var _positions := PackedVector3Array()
 var _fills := PackedColorArray()
+var _mode := Mode.FULL
 var _focus_only := false
 var _recent_direct_owner: Node3D
 var _recent_direct_left := 0.0
@@ -72,7 +78,13 @@ func _finish_pipeline_sample() -> void:
 	elif not _compact_bars:
 		multimesh.visible_instance_count = _owners.size()
 
-func set_focus_only(enabled: bool) -> void:
+func set_mode(mode: Mode) -> void:
+	if mode == _mode:
+		return
+	_mode = mode
+	_set_focus_only(mode == Mode.FOCUSED or (mode == Mode.AUTOMATIC and _owners.size() >= AUTO_FOCUS_ENTER))
+
+func _set_focus_only(enabled: bool) -> void:
 	if _focus_only == enabled:
 		return
 	_focus_only = enabled
@@ -146,7 +158,9 @@ func add_bar(owner_node: Node3D) -> int:
 	_owners.append(owner_node)
 	_positions.append(_bar_position(owner_node))
 	_fills.append(Color(1.0, 1.0, 0.0, 1.0))
-	if not _focus_only and not _compact_bars:
+	if _mode == Mode.AUTOMATIC and not _focus_only and _owners.size() >= AUTO_FOCUS_ENTER:
+		_set_focus_only(true)
+	elif not _focus_only and not _compact_bars:
 		_write_bar(slot)
 		multimesh.visible_instance_count = _owners.size()
 	set_process(true)
@@ -167,7 +181,9 @@ func remove_bar(slot: int) -> void:
 	_owners.pop_back()
 	_positions.resize(last)
 	_fills.resize(last)
-	if _focus_only:
+	if _mode == Mode.AUTOMATIC and _focus_only and last <= AUTO_FOCUS_EXIT:
+		_set_focus_only(false)
+	elif _focus_only:
 		_draw_focused_bar()
 	elif not _compact_bars or last == 0:
 		multimesh.visible_instance_count = last
