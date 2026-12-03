@@ -65,6 +65,7 @@ func _ready() -> void:
 	add_child(terrain)
 	var materials := sources.landscape_materials()
 	terrain.build(materials, {&"grass": .83, &"dirt": .75, &"rock": 1.0, &"sidewalk": 1.8, &"farmland": 1.15})
+	district("Cliffs").add_child(terrain.north_hinterland(materials[&"grass"],materials[&"rock"]))
 	for item: Array in Layout.BUILDINGS:
 		_place_building(item)
 	dressing = Dressing.new()

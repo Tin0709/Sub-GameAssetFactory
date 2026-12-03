@@ -122,6 +122,65 @@ func build(materials_by_surface: Dictionary, uv_scale_by_surface: Dictionary = {
 			_build_chunk(x, z, materials, uv_scales)
 
 
+## Low, chunked terrain continues behind the walkable north ridge in the
+## gameplay camera. Its length and visibility are independent of the map grid.
+func north_hinterland(grass: Material, stone: Material) -> Node3D:
+	const CHUNK_WIDTH := 24
+	const SCENIC_DEPTH := 24
+	const BAND_DEPTH := 2
+	var rim := Node3D.new()
+	rim.name = "NorthHinterland"
+	for start_x in range(X_MIN,X_MAX,CHUNK_WIDTH):
+		var origin := Vector3(start_x,0.0,Z_MIN)
+		var top := ChunkSurface.new()
+		var sides := ChunkSurface.new()
+		for x in range(start_x,mini(start_x+CHUNK_WIDTH,X_MAX)):
+			for south in range(Z_MIN,Z_MIN-SCENIC_DEPTH,-BAND_DEPTH):
+				var north := south - BAND_DEPTH
+				var grade := _hinterland_grade(x,south)
+				var a := Vector3(x,grade,north)
+				var b := Vector3(x+1,grade,north)
+				var c := Vector3(x+1,grade,south)
+				var d := Vector3(x,grade,south)
+				_quad(top,a,b,c,d,Vector3.UP,origin,0.83)
+				if x+1 < X_MAX:
+					_hinterland_wall(sides,b,c,_hinterland_grade(x+1,south),Vector3.RIGHT,origin)
+				if north > Z_MIN-SCENIC_DEPTH:
+					_hinterland_wall(sides,a,b,_hinterland_grade(x,north),Vector3.FORWARD,origin)
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,_surface_arrays(top))
+		mesh.surface_set_material(0,grass)
+		if not sides.indices.is_empty():
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,_surface_arrays(sides))
+			mesh.surface_set_material(1,stone)
+		var chunk := MeshInstance3D.new()
+		chunk.name = "NorthSlope_%d" % start_x
+		chunk.mesh = mesh
+		chunk.position = origin
+		chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chunk.visibility_range_end = 64.0
+		rim.add_child(chunk)
+	return rim
+
+
+func _hinterland_grade(x: int,z: int) -> float:
+	var edge := height_at(x+0.5,Z_MIN+0.1)
+	var depth := float(Z_MIN-z)
+	var outer := 2.2 + sin(x*0.106+depth*0.093)*1.10 + cos(x*0.17-depth*0.12)*0.80
+	return snappedf(lerpf(edge,outer,smoothstep(1.0,16.0,depth)),Geography.BLOCK_HEIGHT)
+
+
+func _hinterland_wall(batch: ChunkSurface,a: Vector3,b: Vector3,adjacent: float,n: Vector3,origin: Vector3) -> void:
+	if is_equal_approx(a.y,adjacent):
+		return
+	var next_a := Vector3(a.x,adjacent,a.z)
+	var next_b := Vector3(b.x,adjacent,b.z)
+	if adjacent < a.y:
+		_quad(batch,next_a,next_b,b,a,n,origin,1.0)
+	else:
+		_quad(batch,b,a,next_a,next_b,-n,origin,1.0)
+
+
 func _ensure_grid() -> void:
 	if not _bed_heights.is_empty():
 		return
@@ -222,14 +281,7 @@ func _build_chunk(x_start: int, z_start: int, materials: Array[Material], uv_sca
 		var surface_batch := batch[index]
 		if surface_batch.indices.is_empty():
 			continue
-		var arrays: Array = []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = surface_batch.vertices
-		arrays[Mesh.ARRAY_NORMAL] = surface_batch.normals
-		arrays[Mesh.ARRAY_TANGENT] = surface_batch.tangents
-		arrays[Mesh.ARRAY_TEX_UV] = surface_batch.uvs
-		arrays[Mesh.ARRAY_INDEX] = surface_batch.indices
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,_surface_arrays(surface_batch))
 		var surface_index := mesh.get_surface_count() - 1
 		mesh.surface_set_name(surface_index, SURFACES[index])
 		mesh.surface_set_material(surface_index, materials[index])
@@ -404,6 +456,17 @@ func _quad(
 		batch.indices.append_array([base, base + 1, base + 2])
 	if a != d and c != d:
 		batch.indices.append_array([base, base + 2, base + 3])
+
+
+func _surface_arrays(surface: ChunkSurface) -> Array:
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = surface.vertices
+	arrays[Mesh.ARRAY_NORMAL] = surface.normals
+	arrays[Mesh.ARRAY_TANGENT] = surface.tangents
+	arrays[Mesh.ARRAY_TEX_UV] = surface.uvs
+	arrays[Mesh.ARRAY_INDEX] = surface.indices
+	return arrays
 
 
 func _world_cell(x: float, z: float) -> int:
