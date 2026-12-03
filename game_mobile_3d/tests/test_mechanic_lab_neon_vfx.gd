@@ -31,6 +31,7 @@ func run() -> void:
 		lab._show_tool_slam_ring(origin, "grass", lab.player.effects.clock)
 		check(large_radius >= 2.0 * lab._tool_slam_radius, "The Neon shockwave uses a larger covered mesh")
 		check(lab._apply_tuning(settings) and menu.get_selected_id() == 1, "The style restores from the saved tuning")
+	await check_palette_dispatch(lab)
 	print("LAB_NEON_VFX failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
@@ -56,3 +57,29 @@ func check_layers(lab, neon: bool) -> void:
 		check(weapon.neon_combat == neon, "Bow and Crossbow trails follow the selected style")
 		if weapon.impact_sparks != null:
 			check(weapon.impact_sparks.neon_combat == neon, "Projectile impacts follow the selected style")
+
+func check_palette_dispatch(lab) -> void:
+	await physics_frame
+	var ribbon := lab.player.effects.ribbon.material_override as ShaderMaterial
+	check(lab._select_weapon(lab.Weapon.SWORD), "Sword fixture equips")
+	check(ribbon.get_shader_parameter(&"neon_palette") == 1, "Sword ribbon uses the warm blade palette")
+	var sparks = lab._contact_sparks
+	if sparks != null:
+		sparks.clear()
+		sparks.queue_contact(Vector3.UP, Vector3.FORWARD, 1.0)
+	check(lab._select_weapon(lab.Weapon.SHOVEL), "Shovel fixture equips")
+	check(ribbon.get_shader_parameter(&"neon_palette") == 3, "Shovel ribbon uses the tool palette")
+	if sparks != null:
+		sparks._process(0.0)
+		check(sparks._streaks.visible_instance_count > 0
+			and is_equal_approx(sparks._streaks.get_instance_custom_data(0).a, 3.0),
+			"A queued Sword hit keeps its own palette after switching to Shovel")
+	lab._show_tool_slam_ring(Vector3(0, 0, 2), "grass", lab.player.effects.clock)
+	check(lab._tool_slam_material.get_shader_parameter(&"neon_palette") == 3,
+		"The impact wave takes the current tool palette")
+	if lab._bow != null and lab._crossbow != null:
+		var bow_trail := lab._bow._trail_renderer.material_override as ShaderMaterial
+		var crossbow_trail := lab._crossbow._trail_renderer.material_override as ShaderMaterial
+		check(bow_trail.get_shader_parameter(&"neon_palette") == 4
+			and crossbow_trail.get_shader_parameter(&"neon_palette") == 0,
+			"Bow and Cross Pollinator have distinct neon trails")
