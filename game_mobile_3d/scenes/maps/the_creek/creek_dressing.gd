@@ -2,6 +2,7 @@ extends Node3D
 
 const Layout = preload("res://scenes/maps/the_creek/creek_layout.gd")
 const Terrain = preload("res://scenes/maps/the_creek/creek_terrain.gd")
+const Geography = preload("res://scenes/maps/the_creek/creek_geography.gd")
 const TREE_SPACING := 4.4
 const TREE_CELL := 18.
 
@@ -220,18 +221,17 @@ func _creek_ambience() -> void:
 	var stream: AudioStreamOggVorbis = _world.sources.waterfall_audio()
 	if stream == null:
 		return
-	for p: Vector2 in [Vector2(-66.2,8.9),Vector2(-37.1,29.1),Vector2(-14.3,42.5)]:
-		var world := Layout.from_reference(p)
-		var player := AudioStreamPlayer3D.new()
-		player.name = "CreekCurrent"
-		player.stream = stream
-		player.unit_size = 6.
-		player.max_distance = 28.
-		player.volume_db = -18.
-		player.position = Vector3(world.x,-1.0,world.y)
-		_world.district("CreekValley").add_child(player)
-		_creek_audio.append(player)
-		player.play()
+	var riffle := Geography.site_to_world(Geography.UPPER_RIFFLE)
+	var player := AudioStreamPlayer3D.new()
+	player.name = "UpperRiffle"
+	player.stream = stream
+	player.unit_size = 5.0
+	player.max_distance = 24.0
+	player.volume_db = -18.0
+	player.position = Vector3(riffle.x,_terrain.water_height_at(riffle.x,riffle.y),riffle.y)
+	_world.district("CreekValley").add_child(player)
+	_creek_audio.append(player)
+	player.play()
 
 
 func _exit_tree() -> void:
@@ -260,21 +260,30 @@ func _water() -> void:
 						continue
 					var near_z := maxf(float(z)-.5,Terrain.Z_MIN)
 					var far_z := minf(float(z)+.5,Terrain.Z_MAX)
-					var corners: Array[Vector3] = [
-						Vector3(x,y,near_z), Vector3(x+1,y,near_z),
-						Vector3(x+1,y,far_z), Vector3(x,y,far_z),
-					]
 					var pond := _terrain.water_kind_at(x+.5,sample_z) == &"pond"
+					var center_grade := Geography.creek_grade(Vector2(x+.5,z)) if not pond else y
+					var level := y - center_grade
+					var near_y := y if pond else Geography.creek_grade(Vector2(x+.5,near_z)) + level
+					var far_y := y if pond else Geography.creek_grade(Vector2(x+.5,far_z)) + level
+					var corners: Array[Vector3] = [
+						Vector3(x,near_y,near_z), Vector3(x+1,near_y,near_z),
+						Vector3(x+1,far_y,far_z), Vector3(x,far_y,far_z),
+					]
+					var normal := (corners[3] - corners[0]).cross(corners[1] - corners[0]).normalized()
 					var fields: Array[Color] = []
 					for corner: Vector3 in corners:
-						fields.append(_water_fields(corner, channel, pond))
-					_water_quad(surface, corners, Vector3.UP, fields)
+						fields.append(_water_fields(corner, channel, pond, absf(normal.z)))
+					_water_quad(surface, corners, normal, fields)
 					var next_z := _terrain.water_height_at(x+.5,minf(z+1,Terrain.Z_MAX-0.1))
-					if is_finite(next_z) and absf(next_z-y)>.06:
-						_waterfall(surface,corners[3],corners[2],next_z,Vector3.BACK)
+					var delta_z := next_z - y
+					if not pond and z < Terrain.Z_MAX:
+						delta_z -= Geography.creek_grade(Vector2(x+.5,z+1)) - center_grade
+					if is_finite(delta_z) and absf(delta_z) > 0.22:
+						_waterfall(surface,corners[3],corners[2],delta_z,Vector3.BACK)
 					var next_x := _terrain.water_height_at(x+1.5,sample_z)
-					if is_finite(next_x) and absf(next_x-y)>.06:
-						_waterfall(surface,corners[1],corners[2],next_x,Vector3.RIGHT)
+					var delta_x := next_x - y
+					if is_finite(delta_x) and absf(delta_x) > 0.22:
+						_waterfall(surface,corners[1],corners[2],delta_x,Vector3.RIGHT)
 					has_water = true
 			if has_water:
 				surface.generate_tangents()
@@ -289,20 +298,22 @@ func _water() -> void:
 ## The water field is shared at cell corners inside each elevation. Red is
 ## exposed bank, green/blue encode X/Z current and alpha encodes acceleration.
 ## Pond (0), open creek (0.30–0.85) and falls (1) share an opaque material.
-func _water_fields(corner: Vector3, channel: PackedVector2Array, pond: bool) -> Color:
+func _water_fields(corner: Vector3, channel: PackedVector2Array, pond: bool, slope: float) -> Color:
 	var bank := 0.0
-	var rapids := 0.0
+	var rapids := slope * 3.4
 	for offset: Vector2 in [Vector2(-0.25,-0.25), Vector2(0.25,-0.25),
 			Vector2(-0.25,0.25), Vector2(0.25,0.25)]:
 		var x := clampf(corner.x + offset.x, Terrain.X_MIN + 0.1, Terrain.X_MAX - 0.1)
 		var z := clampf(corner.z + offset.y, Terrain.Z_MIN + 0.1, Terrain.Z_MAX - 0.1)
 		var adjacent := _terrain.water_height_at(x,z)
 		if not is_finite(adjacent):
-			bank += 0.34
-		elif adjacent > corner.y + 0.08:
+			bank += 0.27
+			continue
+		bank += (1.0 - smoothstep(0.22,0.97,_terrain.water_depth_at(x,z))) * 0.18
+		if adjacent > corner.y + 0.22:
 			rapids = 1.0
-		elif adjacent < corner.y - 0.08:
-			rapids = maxf(rapids, 0.26)
+		elif adjacent < corner.y - 0.22:
+			rapids = maxf(rapids, 0.32)
 	var flow := Vector2.ZERO if pond else _channel_direction(Vector2(corner.x,corner.z), channel)
 	return Color(minf(bank,1.0), flow.x * 0.5 + 0.5, flow.y * 0.5 + 0.5,
 			0.0 if pond else lerpf(0.30,0.85,rapids))
@@ -325,22 +336,22 @@ func _channel_direction(point: Vector2, channel: PackedVector2Array) -> Vector2:
 	return flow
 
 
-func _waterfall(s: SurfaceTool, a: Vector3, b: Vector3, next_y: float, normal: Vector3) -> void:
-	var corners: Array[Vector3] = [a,b,Vector3(b.x,next_y,b.z),Vector3(a.x,next_y,a.z)]
+func _waterfall(s: SurfaceTool, a: Vector3, b: Vector3, drop: float, normal: Vector3) -> void:
+	var corners: Array[Vector3] = [a,b,b+Vector3.UP*drop,a+Vector3.UP*drop]
 	var fall := Color(0.0,0.5,0.5,1.0)
-	_water_quad(s,corners,normal if a.y > next_y else -normal,[fall,fall,fall,fall])
+	_water_quad(s,corners,normal if drop < 0.0 else -normal,[fall,fall,fall,fall])
 
 
 func _water_quad(s: SurfaceTool, corners: Array[Vector3], n: Vector3, fields: Array[Color]) -> void:
-	var base := minf(corners[0].y,corners[2].y)
-	var height := absf(corners[0].y-corners[2].y)
+	var fall_base := minf(minf(corners[0].y,corners[1].y),minf(corners[2].y,corners[3].y))
+	var fall_height := maxf(maxf(corners[0].y,corners[1].y),maxf(corners[2].y,corners[3].y)) - fall_base
 	for i: int in [0,1,2,0,2,3]:
 		s.set_normal(n)
 		s.set_color(fields[i])
 		var point: Vector3 = corners[i]
 		var uv := Vector2(point.x,point.z)
-		if height > 0.0:
-			uv = Vector2(point.x if n.z != 0. else point.z, (point.y-base)/height)
+		if is_zero_approx(n.y):
+			uv = Vector2(point.x if n.z != 0. else point.z,(point.y-fall_base)/fall_height)
 		s.set_uv(uv)
 		s.add_vertex(point)
 

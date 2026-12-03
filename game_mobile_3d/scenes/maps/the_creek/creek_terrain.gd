@@ -92,6 +92,12 @@ func water_kind_at(x: float, z: float) -> StringName:
 	return &"" if cell < 0 else Geography.WATER_NAMES[_water_kinds[cell]]
 
 
+func water_depth_at(x: float, z: float) -> float:
+	_ensure_grid()
+	var cell := _world_cell(x, z)
+	return NAN if cell < 0 else _water_elevations[cell] - _bed_heights[cell]
+
+
 func build(materials_by_surface: Dictionary, uv_scale_by_surface: Dictionary = {}) -> void:
 	_ensure_grid()
 	if is_instance_valid(_chunks):
