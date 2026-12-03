@@ -422,9 +422,16 @@ func _paint(s: SurfaceTool, x: float,z: float,w: float,d: float,color: Color) ->
 func _road_paint() -> void:
 	var batch := SurfaceTool.new()
 	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var crossings := [-55.*Layout.REFERENCE_X_SCALE,-24.*Layout.REFERENCE_X_SCALE]
+	var crossings: Array[float] = [-55.0, -24.0, Geography.FARM_ENTRY_X]
+	for i in crossings.size():
+		crossings[i] *= Layout.REFERENCE_X_SCALE
 	for x in range(Terrain.X_MIN+3,Terrain.X_MAX-1,4):
-		if abs(x-crossings[0]) > 2 and abs(x-crossings[1]) > 2:
+		var crossed := false
+		for crossing: float in crossings:
+			if absf(x - crossing) <= 2.0:
+				crossed = true
+				break
+		if not crossed:
 			_paint(batch, x, Terrain.ROAD_Z, 1.72, .105, Color("daac3d"))
 	for x: float in crossings:
 		for i in range(11):

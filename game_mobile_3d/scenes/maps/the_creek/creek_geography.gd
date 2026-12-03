@@ -70,8 +70,9 @@ const CHURCH_BUTTRESSES: Array[Array] = [
 	[Vector2(-53.95,-39.5), Vector2(9.6,8.75),5.5],
 	[Vector2(-51.75,-33.75), Vector2(4.5,4.4),2.6],
 ]
+const FARM_ENTRY_X := 53.0
 const FARM_LANE: Array[Vector2] = [
-	Vector2(53, 0), Vector2(53, 6), Vector2(50, 9), Vector2(39, 13), Vector2(25, 14),
+	Vector2(FARM_ENTRY_X, 0), Vector2(FARM_ENTRY_X, 6), Vector2(50, 9), Vector2(39, 13), Vector2(25, 14),
 	Vector2(10, 16), Vector2(4, 20), Vector2(1, 27), Vector2(-4, 31.5),
 	Vector2(-13, 31.5), Vector2(-23, 31), Vector2(-31, 27), Vector2(-34, 21),
 	Vector2(-38, 14), Vector2(-42, 9), Vector2(-44, 1),
@@ -190,6 +191,7 @@ const FARM_FOUNDATIONS: Array[Rect2] = [
 ]
 const FARM_COURTS: Array[Array] = [
 	[Vector2(11.55,25.9),Vector2(4.8,3.7)],
+	[Vector2(18.4,26.9),Vector2(5.4,3.15)],
 	[Vector2(30.0,25.46),Vector2(8.05,4.4)],
 	[Vector2(23.95,27.75),Vector2(3.45,2.65)],
 	[Vector2(37.1,26.2),Vector2(4.1,3.0)],

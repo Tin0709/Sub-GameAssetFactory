@@ -90,9 +90,13 @@ func _verify() -> void:
 	var farm_route: Array[Vector2] = [
 		Vector2(53,0),Vector2(53,6),Vector2(50,9),Vector2(39,13),Vector2(31,14),
 	]
-	world.move_player(Layout.from_reference(Vector2(53,-7.3)))
+	world.move_player(Layout.from_reference(Vector2(53,-10.4)))
 	await _ticks(20)
 	await _walk_route(player,farm_route,"Main Street to Farms")
+	world.move_player(Layout.from_reference(Vector2(11.75,26.0)))
+	await _ticks(20)
+	await _walk_route(player,[Vector2(15.5,26.35),Vector2(19.0,26.75),Vector2(24.0,27.25)],
+		"Farmhouse through the shared court to Barn")
 	world.move_player(Layout.from_reference(Vector2(34.1,31.4)))
 	await _ticks(20)
 	await _walk_route(player,[Vector2(34.1,34.0),Vector2(34.1,43.5),Vector2(34.1,49.0)],"Farm court to field headland")
