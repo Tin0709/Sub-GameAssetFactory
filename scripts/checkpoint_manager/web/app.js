@@ -88,7 +88,7 @@ function renderRepositories(repos, busy) {
     const status = card.querySelector('[data-state]');
     status.className = 'state-label' + (info.issue ? ' alert' : info.enabled ? '' : ' off');
     status.textContent = info.issue ? 'Cần kiểm tra' : info.enabled ? 'Tự commit đang bật' :
-      info.changed === null ? 'Đang đọc…' : 'Đã tạm dừng';
+      info.changed === null ? 'Chưa quét' : 'Đã tạm dừng';
     status.title = info.message;
     const branch = card.querySelector('.branch');
     branch.textContent = branch.title = info.branch;
@@ -142,10 +142,10 @@ function render(state) {
   current = state;
   setTheme(state.theme);
   $('#hero-interval').textContent = state.interval;
-  $('#next-scan').textContent = state.busy ? '—' : state.remaining;
   renderRepositories(state.repos, state.busy);
   const repos = Object.values(state.repos);
   const enabled = repos.filter(repo => repo.enabled).length;
+  $('#next-scan').textContent = state.busy || !enabled ? '—' : state.remaining;
   const issues = repos.filter(repo => repo.issue).length;
   const total = name => repos.every(repo => repo[name] !== null) ? repos.reduce((sum, repo) => sum + repo[name], 0) : '—';
   $('#stat-enabled').textContent = enabled + '/' + repos.length;

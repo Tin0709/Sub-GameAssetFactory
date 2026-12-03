@@ -249,7 +249,7 @@ class WebWindow:
             self.browser_ready = True
             app.auto_start_pending = self.start_auto
             if self.start_auto and not app.busy:
-                app.refresh()
+                app.refresh_startup()
         while not self.ui.actions.empty():
             self._dispatch(self.ui.actions.get_nowait())
         self.ui.publish(self._snapshot())

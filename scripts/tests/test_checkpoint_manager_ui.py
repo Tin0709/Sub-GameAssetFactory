@@ -77,14 +77,38 @@ class DesktopTests(unittest.TestCase):
     def count(self, index):
         return int(subprocess.check_output(['git', '-C', str(self.configs[index].path), 'rev-list', '--count', 'HEAD']))
 
-    def test_startup_and_passive_scan_never_commit(self):
+    def test_paused_repository_can_be_refreshed_without_committing(self):
         (self.configs[0].path / 'work.txt').write_text('pending')
         self.now = 10
         self.app.tick()
         self.wait_idle()
         self.assertEqual(self.count(0), 1)
         self.assertTrue(all(not var.get() for var in self.app.auto_vars))
+        self.assertEqual(self.app.uncommitted_vars[0].get(), 'Chưa commit: 0 file')
+        self.app.refresh_repository(0)
+        self.wait_idle()
+        self.assertEqual(self.count(0), 1)
         self.assertEqual(self.app.uncommitted_vars[0].get(), 'Chưa commit: 1 file')
+
+    def test_timer_skips_paused_repository_and_waits_after_scan(self):
+        self.app.resume_repositories(('One',))
+        with patch.object(self.app.repositories[1], 'scan') as paused:
+            self.now = 10
+            self.app.tick()
+            self.assertTrue(self.app.busy)
+            self.now = 40
+            self.wait_idle()
+            self.app.tick()
+            self.assertFalse(self.app.busy)
+            paused.assert_not_called()
+
+    def test_timer_leaves_confirmation_open_without_starting_scan(self):
+        self.app.resume_all()
+        self.app.dialog.show_confirm('Push', 'Confirm Push?', lambda: None)
+        self.now = 10
+        self.app.tick()
+        self.assertTrue(self.app.dialog.active)
+        self.assertFalse(self.app.busy)
 
     def test_enabled_timer_commits_on_next_ten_second_tick(self):
         self.app.resume_all()
@@ -185,6 +209,7 @@ class DesktopTests(unittest.TestCase):
         self.open_app(start_auto=('Two',))
         self.wait_idle()
         self.assertEqual([v.get() for v in self.app.auto_vars], [False, True])
+        self.assertIsNone(self.app.snapshots[0])
         for config in self.configs:
             (config.path / 'work.txt').write_text('selected startup checkpoint')
         self.now = 10

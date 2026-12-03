@@ -161,7 +161,7 @@ class CheckpointApp:
         root.protocol('WM_DELETE_WINDOW', self.close)
         self.log('App đã mở ở trạng thái tạm dừng. Bật tự commit khi bạn đã sẵn sàng; Push luôn thủ công.')
         self.log('Tạm dừng tất cả trước khi session khác hoặc bạn tự chạy lệnh Git. App không khóa các công cụ Git khác.')
-        self.refresh()
+        self.refresh_startup()
         self.after_ids['poll'] = root.after(100, self._poll)
         self.after_ids['heartbeat'] = root.after(1000, self._heartbeat)
 
@@ -209,8 +209,10 @@ class CheckpointApp:
         for index in indices:
             repository = self.repositories[index]
             try:
-                allowed = auto_flags[index] and (permits is None or permits[index].is_set())
+                if permits is not None and not permits[index].is_set():
+                    continue
                 before = repository.scan(automatic=automatic)
+                allowed = auto_flags[index] and (permits is None or permits[index].is_set())
                 after = repository.checkpoint(expected_identity=anchors[index], automatic=automatic) if allowed else before
                 changed = after.head != before.head
                 rows.append((index, after, f'Checkpoint {after.head[:8]}' if changed else '', False, changed))
@@ -223,22 +225,34 @@ class CheckpointApp:
     def _anchors(self):
         return [snapshot.identity if snapshot else None for snapshot in self.snapshots]
 
-    def refresh(self):
-        self._submit(lambda: self._cycle(range(len(self.configs)), [False] * len(self.configs), self._anchors()))
+    def refresh(self, indices=None):
+        indices = tuple(range(len(self.configs))) if indices is None else tuple(indices)
+        self._submit(lambda: self._cycle(indices, [False] * len(self.configs), self._anchors()), indices=indices)
+
+    def refresh_startup(self):
+        requested = self.auto_start_pending
+        if requested and requested is not True:
+            self.refresh(i for i, config in enumerate(self.configs) if config.name in requested)
+        else:
+            self.refresh()
 
     def refresh_repository(self, index):
-        self._submit(lambda: self._cycle([index], [False] * len(self.configs), self._anchors()), indices=[index])
+        self.refresh([index])
 
     def tick(self):
         if self.closed or self.closing:
             return
-        remaining = max(0, self.schedule.last + self.schedule.interval - self.clock())
-        self.countdown_var.set(('Đang thực hiện thao tác Git…' if self.busy else f'Lượt quét tiếp theo: {remaining:.0f}s') + ' • Số commit dựa trên lần đồng bộ GitHub gần nhất')
-        if self.schedule.due(self.clock()) and not self.busy:
-            flags = [variable.get() for variable in self.auto_vars]
+        now = self.clock()
+        flags = [variable.get() for variable in self.auto_vars]
+        indices = [index for index, enabled in enumerate(flags) if enabled]
+        remaining = max(0, self.schedule.last + self.schedule.interval - now)
+        status = ('Đang thực hiện thao tác Git…' if self.busy else
+                  f'Lượt quét tiếp theo: {remaining:.0f}s' if indices else 'Đã tạm dừng quét tự động')
+        self.countdown_var.set(status + ' • Số commit dựa trên lần đồng bộ GitHub gần nhất')
+        if indices and self.schedule.due(now) and not self.busy and not self.dialog.active:
             anchors = self._anchors()
-            self._submit(lambda: self._cycle(range(len(self.configs)), flags, anchors, self.auto_permits))
-            self.schedule.consume(self.clock())
+            self._submit(lambda: self._cycle(indices, flags, anchors, self.auto_permits),
+                         kind='auto_cycle', indices=indices)
 
     def _heartbeat(self):
         if not self.closed:
@@ -255,6 +269,7 @@ class CheckpointApp:
             pass
         else:
             self.busy = False
+            self.schedule.consume(self.clock())
             if kind == 'error':
                 for index in self.busy_indices:
                     self.repo_issues[index] = True
@@ -335,7 +350,7 @@ class CheckpointApp:
 
     def _update_mode(self):
         count = sum(variable.get() for variable in self.auto_vars)
-        self.mode_var.set(f'TỰ COMMIT ĐANG BẬT: {count}/{len(self.configs)} REPO • Push vẫn thủ công' if count else 'ĐÃ TẠM DỪNG • Chỉ quét, không tự commit')
+        self.mode_var.set(f'TỰ COMMIT ĐANG BẬT: {count}/{len(self.configs)} REPO • Push vẫn thủ công' if count else 'ĐÃ TẠM DỪNG • Có thể làm mới thủ công')
         self.mode_badge.set_kind('success' if count else 'neutral')
         if not self.busy:
             self.activity_light.set('error' if any(self.repo_issues) else 'ok' if count else 'idle',
@@ -364,6 +379,11 @@ class CheckpointApp:
         self._update_mode()
 
     def resume_all(self):
+        unread = [i for i, snapshot in enumerate(self.snapshots) if snapshot is None and not self.repo_issues[i]]
+        if unread and not self.busy and not self.closed and not self.closing:
+            self.auto_start_pending = True
+            self.refresh(unread)
+            return
         self.resume_repositories(config.name for config in self.configs)
 
     def resume_repositories(self, names):
