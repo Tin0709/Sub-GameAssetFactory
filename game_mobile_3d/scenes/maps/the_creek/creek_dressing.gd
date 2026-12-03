@@ -65,23 +65,29 @@ func _places() -> void:
 func _access_ramps() -> void:
 	# Low sloped collision follows the visible thresholds and treads. This keeps
 	# the existing character controller and the approved stepped silhouettes.
-	_ramp("Town", -69.445, 1.07, -12.62, -.01, -13.06, .052)
-	_ramp("Town", -17.84, 2.15, -10.05, -.01, -10.74, .488)
+	_ramp("Town", -69.445, 1.07, -12.38, -.01, -12.77, .054, -13.05)
+	_ramp("Town", -17.84, 2.15, -9.31, -.01, -10.42, .490, -10.92)
 	_ramp("ChurchHill", -69.52, 2.83, -23.85, -.01, -33.0, 4.515)
-	_ramp("ChurchHill", -68.58, 1.84, -35.33, 4.49, -36.33, 4.895)
-	_ramp("Farms", 10.887, 1.05, 25.98, -.01, 25.23, .216)
+	_ramp("ChurchHill", -68.58, 1.84, -34.79, 4.49, -35.75, 4.895, -36.44)
+	_ramp("Farms", 10.887, 1.05, 26.30, -.01, 25.53, .218, 25.15)
 	_ramp("Farms", 30.955, 2.54, 24.04, -.01, 23.34, .113)
 	_ramp("Farms", 55.965, 1.78, 28.22, -.01, 27.58, .146)
 	_ramp("Farms", -24.995, .88, 25.3, -.01, 24.37, .176)
 
 
-func _ramp(district: String, x: float, width: float, low_z: float, low: float, high_z: float, high: float) -> void:
+func _ramp(district: String, x: float, width: float, low_z: float, low: float,
+		high_z: float, high: float, landing_z := INF) -> void:
 	var a := Vector3(x-width*.5,low,low_z)
 	var b := Vector3(x+width*.5,low,low_z)
 	var c := Vector3(x+width*.5,high,high_z)
 	var d := Vector3(x-width*.5,high,high_z)
 	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(PackedVector3Array([a,c,b,a,d,c]))
+	var faces := PackedVector3Array([a,c,b,a,d,c])
+	if is_finite(landing_z):
+		var e := Vector3(c.x,high,landing_z)
+		var f := Vector3(d.x,high,landing_z)
+		faces.append_array(PackedVector3Array([d,e,c,d,f,e]))
+	shape.set_faces(faces)
 	shape.backface_collision = true
 	var hitbox := CollisionShape3D.new()
 	hitbox.shape = shape

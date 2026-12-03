@@ -57,6 +57,60 @@ const RIDGE_TRAIL: Array[Vector2] = [
 	Vector2(61, -21), Vector2(70, -24), Vector2(76, -30),
 	Vector2(77, -40), Vector2(73, -46), Vector2(64, -48),
 ]
+const PLOWED_FIELD := Rect2(8, 34, 25, 17)
+const HARVEST_FIELD := Rect2(35, 34, 29, 17)
+const FURROW_HALF_WIDTH := 0.21
+const FURROW_SHOULDER := 0.16
+
+# The broad shelf is broken by upright blocks of differing height and depth.
+# Areas are grid-aligned and the tallest stamp owns each cell.
+const RIDGE_BLOCKS: Array[Array] = [
+	[Rect2(44, -42, 26, 11), 2.25, false],
+	[Rect2(46, -44, 23, 12), 3.0, false],
+	[Rect2(49, -44, 16, 9), 6.25, true],
+	[Rect2(51, -44, 11, 7), 7.75, true],
+	[Rect2(52, -45, 8, 5), 8.5, false],
+	[Rect2(54, -46, 4, 3), 9.0, true],
+	[Rect2(42, -38, 2, 3), 3.5, true],
+	[Rect2(44, -40, 3, 5), 4.5, true],
+	[Rect2(46, -39, 2, 5), 5.5, true],
+	[Rect2(47, -36, 2, 4), 4.25, true],
+	[Rect2(49, -37, 2, 6), 5.0, true],
+	[Rect2(51, -36, 2, 5), 6.5, true],
+	[Rect2(53, -37, 1, 4), 7.25, true],
+	[Rect2(54, -36, 2, 5), 5.75, true],
+	[Rect2(56, -37, 2, 5), 7.5, true],
+	[Rect2(58, -36, 2, 5), 6.75, true],
+	[Rect2(60, -35, 1, 5), 5.25, true],
+	[Rect2(61, -36, 2, 4), 7.0, true],
+	[Rect2(63, -36, 2, 5), 4.75, true],
+	[Rect2(65, -37, 2, 4), 6.0, true],
+	[Rect2(67, -36, 1, 4), 4.5, true],
+	[Rect2(68, -35, 2, 3), 3.75, true],
+	[Rect2(68, -40, 2, 3), 4.75, true],
+	[Rect2(66, -42, 3, 3), 5.75, true],
+	[Rect2(64, -43, 2, 4), 6.75, true],
+	[Rect2(50, -44, 2, 3), 8.0, true],
+	[Rect2(48, -44, 2, 3), 5.75, true],
+	[Rect2(45, -43, 2, 3), 3.5, true],
+	[Rect2(44, -33, 2, 3), 2.5, true],
+	[Rect2(47, -31, 2, 2), 2.75, true],
+	[Rect2(50, -30, 1, 2), 3.0, true],
+	[Rect2(52, -31, 2, 3), 3.5, true],
+	[Rect2(55, -30, 2, 2), 2.75, true],
+	[Rect2(58, -31, 2, 3), 3.75, true],
+	[Rect2(61, -30, 1, 2), 2.25, true],
+	[Rect2(63, -31, 2, 2), 3.75, true],
+	[Rect2(66, -31, 2, 3), 2.75, true],
+	[Rect2(69, -30, 2, 2), 2.5, true],
+	[Rect2(71, -35, 2, 2), 2.25, true],
+	[Rect2(42, -32, 1, 1), 1.5, true],
+	[Rect2(49, -27, 1, 1), 1.5, true],
+	[Rect2(56, -27, 2, 1), 1.5, true],
+	[Rect2(65, -27, 2, 1), 1.25, true],
+	[Rect2(71, -30, 1, 1), 1.75, true],
+]
+
 const FORECOURTS: Array[Rect2] = [
 	Rect2(-76, -12.5, 18, 4), Rect2(-54, -13, 29, 4),
 	Rect2(-20, -13, 16, 4), Rect2(-2, -14, 20, 5), Rect2(20, -14, 28, 5),
@@ -96,10 +150,10 @@ static func sample(point: Vector2) -> Vector4:
 
 	if _inside(point, Rect2(-29, 18.0, 12, 11.5)) or _inside(point, Rect2(2.5, 10.0, 70, 22.5)):
 		height = 0.0
-	if _inside(point, Rect2(8, 34.0, 25, 17)):
+	if _inside(point, PLOWED_FIELD):
 		height = 0.0
 		surface = Surface.FARMLAND
-	elif _inside(point, Rect2(35, 34.0, 29, 17)):
+	elif _inside(point, HARVEST_FIELD):
 		height = 0.0
 		surface = Surface.DIRT
 	if z >= 1.0 and (
@@ -113,8 +167,15 @@ static func sample(point: Vector2) -> Vector4:
 	if x < -20 and z > 30 and _path_distance_squared(point, CREEK_TRAIL) <= 1.65 * 1.65:
 		height = minf(height, snappedf(maxf(0.0, (-x - 28.0) * 0.037), 0.25))
 		surface = Surface.DIRT
+	if x >= 42.0 and x < 74.0 and z <= -27.0 and z >= -47.0:
+		for block: Array in RIDGE_BLOCKS:
+			var region: Rect2 = block[0]
+			var elevation: float = block[1]
+			if region.has_point(point) and elevation >= height:
+				height = elevation
+				surface = Surface.ROCK if block[2] else Surface.GRASS
 	if x > 60 and z < -18 and _path_distance_squared(point, RIDGE_TRAIL) <= 1.55 * 1.55:
-		height = minf(height, snappedf(maxf(0.0, -z - 21.0) * 0.15, 0.25))
+		height = snappedf(maxf(0.0, -z - 21.0) * 0.135, 0.25)
 		surface = Surface.DIRT
 
 	var water_height: float = NAN
@@ -148,6 +209,28 @@ static func sample(point: Vector2) -> Vector4:
 	return Vector4(height, surface, water_height, water)
 
 
+## The profile is independent of chunk edges. Two field beds share the terrain grid
+## with narrower cultivation marks within each metre.
+static func furrow_profile(x: float, z: int) -> Vector2:
+	var cell := Vector2(x, z)
+	var plowed := PLOWED_FIELD.has_point(cell)
+	if not plowed and not HARVEST_FIELD.has_point(cell):
+		return Vector2.ZERO
+	var parcel := PLOWED_FIELD if plowed else HARVEST_FIELD
+	var row := z - int(parcel.position.y)
+	var local_x := x - parcel.position.x
+	var start := 1 + (row * 3 + int(plowed)) % 4
+	var tail := 1 + (row * 7 + 2) % 3
+	var break_at := 9 + (row * 5) % 13
+	if local_x < start or local_x >= parcel.size.x - tail:
+		return Vector2.ZERO
+	if (row % 3 == 1 and absf(local_x - break_at) < 1.05) or (not plowed and row % 7 == 6 and local_x < 9):
+		return Vector2.ZERO
+	var offset := float((row * 5) % 3 - 1) * 0.067
+	var elevation := 0.128 + float((row * 7) % 4) * 0.006
+	return Vector2(offset, elevation)
+
+
 static func street_surface(z: float) -> int:
 	var distance := absf(z - ROAD_Z)
 	if distance < ROAD_HALF_WIDTH:
@@ -170,8 +253,8 @@ static func _natural_height(point: Vector2) -> float:
 	shape = maxf(shape, _mound(point, Vector2(-8, 12), Vector2(17, 12), 1.35))
 	shape = maxf(shape, _mound(point, Vector2(84, 18), Vector2(14, 26), 2.1))
 	shape = maxf(shape, _mound(point, Vector2(17, -42), Vector2(21, 12), 2.5))
-	shape = maxf(shape, _mound(point, Vector2(53, -37), Vector2(28, 18), 3.5))
-	shape += _cliff_terraces(point)
+	shape = maxf(shape, _mound(point, Vector2(55, -39), Vector2(28, 18), 2.35))
+
 	var undulation := sin(x * 0.174 + z * 0.114) * cos(z * 0.227 - x * 0.048) * 0.25
 	var seams := sin(x * 0.305 - z * 0.207) * sin(z * 0.21 + x * 0.05) * 0.16
 	return maxf(0.0, snappedf(shape + undulation + seams + 0.16, 0.25))
@@ -181,25 +264,6 @@ static func _mound(point: Vector2, center: Vector2, radius: Vector2, peak: float
 	var local := (point - center) / radius
 	var distance := pow(pow(absf(local.x), 3.0) + pow(absf(local.y), 3.0), 1.0 / 3.0)
 	return peak * maxf(0.0, 1.0 - distance)
-
-
-static func _cliff_terraces(point: Vector2) -> float:
-	if point.x < 26 or point.y > -21:
-		return 0.0
-	var shelves: Array[Vector4] = [
-		Vector4(54, -35, 20, 11), Vector4(51, -38, 16.5, 9),
-		Vector4(55, -39, 12.5, 6.4), Vector4(57, -43, 7.8, 4.6),
-	]
-	var value := 0.0
-	for i: int in shelves.size():
-		var shelf := shelves[i]
-		var dx := (point.x - shelf.x) / shelf.z
-		var dz := (point.y - shelf.y) / shelf.w
-		var edge := pow(absf(dx), 4.0) + pow(absf(dz), 4.0)
-		var irregularity := sin(point.x * 0.79 + i) * 0.10 + cos(point.y * 0.66 + i * 0.75) * 0.13
-		if edge + irregularity < 1.0:
-			value += 1.25 if i < 2 else 1.5
-	return value
 
 
 static func _creek_distance_from_bank(point: Vector2) -> float:
