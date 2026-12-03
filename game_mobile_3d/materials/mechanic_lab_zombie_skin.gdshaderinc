@@ -26,8 +26,15 @@ void fragment() {
 #ifdef ZOMBIE_HIT_FLASH
 	// Blend the existing unlit flash into the lit skin in Forward Mobile.
 	float opacity = hit_flash * 0.88;
-	AO = 1.0 - opacity;
 	AO_LIGHT_AFFECT = 1.0;
-	EMISSION = vec3(flash_red, 1.93, 0.70) * opacity;
+	if (neon_surface_flash) {
+		// Leave the shadowed texels darker and carry the skin color into the flash.
+		float lift = min(0.25 + gray * 0.85, 0.90);
+		AO = 1.0 - opacity * 0.45;
+		EMISSION = opacity * (vec3(flash_red, 1.70, 0.55) * lift + color * 1.05);
+	} else {
+		AO = 1.0 - opacity;
+		EMISSION = vec3(flash_red, 1.93, 0.70) * opacity;
+	}
 #endif
 }

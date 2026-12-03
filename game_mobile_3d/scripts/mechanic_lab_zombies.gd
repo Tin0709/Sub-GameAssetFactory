@@ -167,6 +167,8 @@ var _adult_landing: Zombie.ActionsStuff.LandingPose
 var _baby_landing: Zombie.ActionsStuff.LandingPose
 var _ragdoll_layout: Dictionary
 var _baby_visual: PackedScene
+var _surface_flash_neon := false
+var _surface_flash_materials: Dictionary[String, ShaderMaterial] = {}
 var baby_assets_preparing := false
 var _baby_ragdoll_layout: Dictionary
 var _baby_prepared_clips: Dictionary[String, Animation]
@@ -283,6 +285,20 @@ func present_lab_zombie_poses() -> void:
 
 func damage_digits() -> Array[Texture2D]:
 	return _digits
+
+func set_neon_surface_flash(enabled: bool) -> void:
+	if _surface_flash_neon == enabled:
+		return
+	_surface_flash_neon = enabled
+	# Each zombie type shares its prepared skin with every live instance.
+	for material in _surface_flash_materials.values():
+		material.set_shader_parameter(&"neon_surface_flash", enabled)
+
+func _prepare_lab_skin(model: Node, mesh_name: String) -> void:
+	var flash := Zombie.prepare_lab_skin(model, mesh_name)
+	if flash != null:
+		flash.set_shader_parameter(&"neon_surface_flash", _surface_flash_neon)
+		_surface_flash_materials[mesh_name] = flash
 
 func set_actions_stuff_animation(enabled: bool) -> void:
 	_actions_stuff_animation = enabled
@@ -981,7 +997,7 @@ func _load_assets() -> void:
 		_digits = Feedback.load_digits(digit_path)
 		var in_lab := get_node_or_null("../Ground/Collision") is CollisionShape3D
 		if in_lab:
-			Zombie.prepare_lab_skin(model)
+			_prepare_lab_skin(model, "SK_Zombie")
 			var skeleton := model.find_child("Skeleton3D", true, false) as Skeleton3D
 			Zombie.Gait.build(player.get_animation_library(&""), skeleton, player.get_animation(Zombie.WALK_CLIPS[0]),
 				Zombie.LAB_ROAM_SPEED, Zombie.CHASE_SPEED)
@@ -1165,7 +1181,7 @@ func _begin_baby_build() -> bool:
 	if layout.is_empty() or _digits.size() != 10:
 		model.free()
 		return false
-	Zombie.prepare_lab_skin(model, "SK_BabyZombie")
+	_prepare_lab_skin(model, "SK_BabyZombie")
 	_baby_build_model = model
 	_baby_build_layout = layout
 	if actions_stuff_available:

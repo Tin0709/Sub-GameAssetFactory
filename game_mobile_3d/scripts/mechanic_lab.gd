@@ -4072,6 +4072,7 @@ func _apply_impact_fx_settings() -> void:
 	var style_id: int = $HUD/ImpactFxPanel/Rows/CombatStyle.get_selected_id()
 	if style_id >= 0:
 		_neon_combat_fx = style_id == 1
+	$Zombies.set_neon_surface_flash(_neon_combat_fx)
 	var budget: int = $HUD/ImpactFxPanel/Rows/ContactSparkQuality.get_selected_id()
 	var spawn_scale: float = SPARK_SPAWN_SCALES.get(budget, 1.0)
 	_hit_sparks_enabled = spawn_scale > 0.0

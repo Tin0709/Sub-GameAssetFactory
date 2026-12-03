@@ -376,11 +376,11 @@ static var _sight_ray: PhysicsRayQueryParameters3D
 var _lab_path_sweep: PhysicsShapeQueryParameters3D
 var _path_floor_body := RID()
 
-static func prepare_lab_skin(model: Node, mesh_name := "SK_Zombie") -> void:
+static func prepare_lab_skin(model: Node, mesh_name := "SK_Zombie") -> ShaderMaterial:
 	var mesh := model.find_child(mesh_name, true, false) as MeshInstance3D
 	var skin := mesh.get_active_material(0) as StandardMaterial3D if mesh != null else null
 	if skin == null or skin.albedo_texture == null:
-		return
+		return null
 	# Pack the same material for the living and ragdoll states.
 	var material := ShaderMaterial.new()
 	material.shader = LAB_SKIN_SHADER
@@ -391,15 +391,17 @@ static func prepare_lab_skin(model: Node, mesh_name := "SK_Zombie") -> void:
 	fade.set_shader_parameter("living_skin", skin.albedo_texture)
 	fade.set_shader_parameter("corpse_skin", skin.albedo_texture)
 	material.set_meta(LAB_FADE_SKIN_META, fade)
+	var flash: ShaderMaterial
 	if RenderingServer.get_current_rendering_method() == &"mobile":
 		if DisplayServer.get_name() != "headless":
 			_share_mobile_skin_vertex_format(mesh)
-		var flash := ShaderMaterial.new()
+		flash = ShaderMaterial.new()
 		flash.shader = LAB_SKIN_FLASH_SHADER
 		flash.set_shader_parameter("living_skin", skin.albedo_texture)
 		flash.set_shader_parameter("corpse_skin", skin.albedo_texture)
 		material.set_meta(LAB_FLASH_SKIN_META, flash)
 	mesh.material_override = material
+	return flash
 
 static func _share_mobile_skin_vertex_format(mesh: MeshInstance3D) -> void:
 	var source := mesh.mesh as ArrayMesh
