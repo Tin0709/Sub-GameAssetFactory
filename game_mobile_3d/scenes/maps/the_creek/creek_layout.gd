@@ -63,8 +63,7 @@ const TREE_ANCHORS := [
 	Vector2(-31.8,-24.1),Vector2(-37.6,-19.8),Vector2(-10.5,-22.25),
 	Vector2(-76,6), Vector2(-68,12), Vector2(-43,9), Vector2(-27,13),
 	Vector2(-11,10), Vector2(4,7), Vector2(18,5), Vector2(27,4),
-	Vector2(67,4), Vector2(81,4), Vector2(-13,22), Vector2(-18,21),
-	Vector2(-11,27), Vector2(-19,26), Vector2(-15,17),
+	Vector2(67,4), Vector2(81,4),
 	# Windbreaks on the open farm slopes and trees framing the pond.
 	Vector2(13.35,12.15),Vector2(17.1,11.0),Vector2(20.25,10.1),
 	Vector2(33.1,10.2),Vector2(38.0,9.5),Vector2(42.1,9.4),
@@ -79,6 +78,11 @@ const TREE_ANCHORS := [
 	Vector2(63.2,-53.6),Vector2(67.1,-54.2),Vector2(70.7,-53.5),Vector2(74.5,-52.8),
 	Vector2(76.4,-45.8),Vector2(78.3,-42.8),
 	Vector2(79.2,-30.2),Vector2(82.0,-27.4),
+]
+
+const ORCHARD_TREES: Array[Vector2] = [
+	Vector2(-18.75,16.2), Vector2(-13.8,16.2), Vector2(-9.35,16.2),
+	Vector2(-18.75,24.15), Vector2(-13.8,24.15), Vector2(-9.35,24.15),
 ]
 
 ## Box proxies for large fixed contents. Coordinates are metres in each exported
@@ -176,6 +180,8 @@ static func planting_allowed(point: Vector2) -> bool:
 	if reference.y < 1. and reference.y > -24.:
 		return false
 	if reference.x > 3. and reference.y > 9. and reference.y < 53.:
+		return false
+	if Geography.ORCHARD_PLOT.grow(1.05).has_point(reference):
 		return false
 	# Keep the uphill gameplay view clear between the foot of the stairs and the church.
 	if Rect2(-69.2,-34.35,3.45,5.5).has_point(reference):

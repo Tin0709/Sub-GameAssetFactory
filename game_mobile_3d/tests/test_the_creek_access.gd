@@ -105,6 +105,11 @@ func _verify() -> void:
 	await _ticks(20)
 	await _walk_route(player,[Vector2(-23.0,31.0),Vector2(-23.0,28.0),Vector2(-24.65,28.05),
 		Vector2(-24.8,27.2),Vector2(-25.0,25.7)],"South bank across footbridge to Greenhouse")
+	world.move_player(Layout.from_reference(Vector2(-24.8,27.2)))
+	await _ticks(20)
+	await _walk_route(player,[Vector2(-22.0,26.0),Vector2(-21.3,22.9),Vector2(-20.0,19.9),
+		Vector2(-16.35,19.8),Vector2(-10.3,19.85),Vector2(-7.95,20.35),Vector2(-5.35,21.55),
+		Vector2(-1.9,23.65),Vector2(1.55,25.55)],"Greenhouse through Orchard to Farmstead")
 	world.move_player(Layout.from_reference(Vector2(64.2,-6.2)))
 	await _ticks(20)
 	player.requested_run = true

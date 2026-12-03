@@ -62,8 +62,8 @@ func _places() -> void:
 	_fence("Neighborhood", [Vector2(72,-11), Vector2(67,-11), Vector2(67,-24),
 		Vector2(85,-24), Vector2(85,-11), Vector2(81,-11)])
 	_fence("Farms", [Vector2(-32,16), Vector2(-32,25), Vector2(-27,28), Vector2(-25.9,27.88)])
-	_fence("Farms", [Vector2(-23.55,27.64), Vector2(-8,26),
-		Vector2(-5,22), Vector2(-7,15), Vector2(-17,15)])
+	_fence("Farms", [Vector2(-23.55,27.64), Vector2(-8,26), Vector2(-5.5,22.95)])
+	_fence("Farms", [Vector2(-5.85,20.07), Vector2(-7,15), Vector2(-17,15)])
 	_fence("Farms", [Vector2(46,17),Vector2(43,14),Vector2(49,9),Vector2(65,9),
 		Vector2(72,13),Vector2(71,18),Vector2(66,20),Vector2(52,18)])
 	_fence("Farms", [Vector2(16.1,33.85),Vector2(8.25,33.85),Vector2(8.25,50.9),
@@ -452,7 +452,8 @@ func _plant_oaks() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2418311
 	var anchors: Array[Vector2] = []
-	for reference: Vector2 in Layout.TREE_ANCHORS:
+	var planting_plan: Array = Layout.TREE_ANCHORS + Layout.ORCHARD_TREES
+	for reference: Vector2 in planting_plan:
 		var p := Layout.from_reference(reference)
 		if _plantable(p):
 			anchors.append(p)
