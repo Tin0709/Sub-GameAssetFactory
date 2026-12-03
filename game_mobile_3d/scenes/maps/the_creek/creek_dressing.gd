@@ -47,6 +47,7 @@ func _places() -> void:
 	for item: Array in Layout.PROPS:
 		place("kit", item[1], item[0], Vector2(item[2],item[3]), float(item[4]))
 	_churchyard()
+	_civic_service_yard()
 	var lights: Array[Vector2] = [
 		Vector2(-29.9,-16.3),Vector2(-23.65,-22.05),Vector2(-6.15,-20.45),Vector2(-35.0,-25.35),
 	]
@@ -79,6 +80,22 @@ func _places() -> void:
 		Vector2(32.6,50.9),Vector2(32.6,33.85),Vector2(19.3,33.85)])
 	_fence("Farms", [Vector2(47.15,33.85),Vector2(35.55,33.85),Vector2(35.55,50.7),
 		Vector2(63.75,50.7),Vector2(63.75,33.85),Vector2(50.65,33.85)])
+
+
+func _civic_service_yard() -> void:
+	# Place the service fixtures on the clinic side, clear of the through route.
+	var fixtures: Array[Array] = [
+		["civic_aid_sign", Vector2(-9.85,-10.75), Vector3(.97,.974,.53)],
+		["civic_relief_supplies", Vector2(-9.62,-15.85), Vector3(1.56,.927,1.02)],
+		["civic_service_waste", Vector2(-9.62,-18.85), Vector3(1.43,1.01,.84)],
+	]
+	for fixture: Array in fixtures:
+		var id: String = fixture[0]
+		var model := place("kit",id,"Town",fixture[1],0.0)
+		if model != null:
+			var size: Vector3 = fixture[2]
+			model.set_meta(&"civic_fixture",id)
+			_world.dressing_collision(model,size,Vector3(0.0,size.y*0.5,0.0))
 
 
 func _churchyard() -> void:
@@ -456,6 +473,9 @@ func _road_paint() -> void:
 			_paint(batch,x,Terrain.ROAD_Z - 3.15 + i*.63, 1.85,.20, Color("d4cdbb"))
 	for x in range(27,53,3):
 		_paint(batch,x,-10.29,.07,2.25,Color("d4cdbb"))
+	for x: float in [-12.72,-10.64,-8.56]:
+		var mark := Layout.from_reference(Vector2(x,-10.95))
+		_paint(batch,mark.x,mark.y,.067,4.18,Color("bfb29b"))
 	var north_crossing := Layout.from_reference(Vector2(-33.5,-28.0))
 	for i in range(-3,4):
 		_paint(batch,north_crossing.x,north_crossing.y+i*0.56,1.72,0.18,Color("d4cdbb"))

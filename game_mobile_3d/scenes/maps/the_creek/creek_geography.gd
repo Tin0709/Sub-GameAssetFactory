@@ -184,6 +184,7 @@ const PARK_POCKETS: Array[Array] = [
 	[Rect2(-29.2,-18.55,2.05,2.75), Surface.SIDEWALK],
 ]
 const CIVIC_REST_COURT := Rect2(-7.45,-21.65,3.4,2.55)
+const CIVIC_SERVICE_YARD := Rect2(-10.66,-20.25,2.56,6.0)
 const FARM_FOUNDATIONS: Array[Rect2] = [
 	Rect2(7.35,18.1,7.35,7.33), Rect2(24.8,15.7,12.55,8.3),
 	Rect2(50.75,20.2,10.6,9.35), Rect2(24.65,11.45,2.75,3.0),
@@ -267,8 +268,9 @@ static func sample(world: Vector2) -> Vector4:
 			):
 				surface = Surface.SIDEWALK
 				height = 0.0
-		if x > -10.0 and x < -2.2 and z > -28.6:
-			if CIVIC_REST_COURT.has_point(point) or _path_distance_squared(point,CIVIC_PASSAGE) <= 0.98 * 0.98:
+		if x > -10.67 and x < -2.2 and z > -28.6:
+			if CIVIC_SERVICE_YARD.has_point(point) or CIVIC_REST_COURT.has_point(point) \
+					or _path_distance_squared(point,CIVIC_PASSAGE) <= 0.98 * 0.98:
 				height = 0.0
 				surface = Surface.SIDEWALK
 
