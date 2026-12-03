@@ -24,7 +24,7 @@ func check_blocked_pose() -> void:
 	left.position = Vector3(-0.34, 0.02, -2.0)
 	right.position = Vector3(0.34, 0.02, -2.0)
 	follower.position = Vector3(0.0, 0.02, -3.8)
-	follower.animation.play(ZOMBIE.IDLE)
+	follower.animation.play(follower._living_clip(ZOMBIE.IDLE))
 	follower.animation.advance(0.0)
 	lab.camera.size = 30.0
 	for tick in 112:
@@ -40,7 +40,7 @@ func check_blocked_pose() -> void:
 	var stalled := follower.global_position.distance_to(origin) < 0.01
 	if not visible or not stalled:
 		failures.append("The blocked fixture must show a stationary zombie inside the wide camera")
-	if before in ZOMBIE.WALK_STEP_NOTIFIES or pose_progress < 0.05:
+	if follower._living_state(before) != ZOMBIE.IDLE or pose_progress < 0.05:
 		failures.append("A visible zombie blocked by the crowd should keep playing a standing animation")
 	var release := left if follower._blocking_zombie_id == right.get_instance_id() else right
 	release.global_position.x += signf(release.global_position.x) * 3.0
@@ -77,7 +77,7 @@ func check_camera_and_patrol() -> void:
 	near_adult.position = across * 8.0 + Vector3.UP * 0.02
 	for zombie in [far_baby, far_adult, near_adult]:
 		zombie._roam_wait = 30.0
-		zombie.animation.play(ZOMBIE.ActionsStuff.IDLE)
+		zombie.animation.play(zombie._living_clip(ZOMBIE.IDLE))
 		zombie.animation.advance(0.0)
 		zombie.set_physics_process(true)
 	camera.size = 4.5
@@ -155,12 +155,14 @@ func check_camera_and_patrol() -> void:
 			break
 		await physics_frame
 	var baby_buffer := far_baby._background_pose_seconds
+	var sample_age := far_baby._background_sample_seconds
 	camera.size = 30.0
 	zombies.present_lab_zombie_poses()
 	var baby_samples := far_baby.ragdoll.sample_count
 	far_baby.take_hit(far_baby.health, Vector3.FORWARD)
 	var up_to_date_handoff := baby_buffer > 0.0 and far_baby._background_pose_seconds == 0.0 \
-		and far_baby.ragdoll.sample_count > baby_samples and far_baby.health == 0
+		and far_baby.ragdoll.sample_count > baby_samples and far_baby.health == 0 \
+		and sample_age > 0.0 and is_equal_approx(far_baby.ragdoll.sample_delta, sample_age)
 	if not up_to_date_handoff:
 		failures.append("A lethal hit just after revealing the pose must capture the newly displayed skeleton")
 	print("LAB_BACKGROUND_CAMERA ", JSON.stringify({"close_pose_steps": counts, "wide_pose_steps": wide_steps,

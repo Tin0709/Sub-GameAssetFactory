@@ -1853,7 +1853,6 @@ func _process(delta: float) -> void:
 	var frame_height := _camera_support_height + close_zoom * CLOSE_CAMERA_HEADROOM
 	_camera_frame_height = move_toward(_camera_frame_height, frame_height, CAMERA_VERTICAL_SPEED * delta)
 	camera.position = CAMERA_OFFSET + Vector3(focus.x, _camera_frame_height, focus.z)
-	$Zombies.present_lab_zombie_poses()
 	if not _pending_melee_feedback.is_empty():
 		_present_melee_feedback(player.render_presenter.display_clock)
 	if not _pending_ground_surface_audio.is_empty():
@@ -1910,6 +1909,7 @@ func _process(delta: float) -> void:
 					mesh.set_instance_shader_parameter(&"player_hit_flash", weight)
 	if _shake_duration > 0.0 or not _camera_shake_cues.is_empty():
 		_present_camera_shake(delta)
+	$Zombies.present_lab_zombie_poses()
 	_present_contact_light(delta)
 
 func _prepare_combat_resource(early_crowd := false) -> bool:

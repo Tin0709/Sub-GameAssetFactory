@@ -299,6 +299,7 @@ var _stalled_gait_seconds := 0.0
 var _standing_while_blocked := false
 var _background_outside_view := false
 var _background_pose_seconds := 0.0
+var _background_sample_seconds := 0.0
 var _idle_audio_index := 0
 var _idle_audio_phase := 0.0
 var _idle_audio_period := 0.0
@@ -710,7 +711,12 @@ func _physics_process(delta: float) -> void:
 	var held_pose := _advance_animation(delta, travel)
 	if _actions_landing_time >= 0.0:
 		_advance_landing(delta)
-	ragdoll.sample(delta, (crowd or _background_outside_view) and held_pose)
+	# Ragdoll velocities use real physics time between evaluated poses, independent of the clip's speed.
+	if _background_pose_seconds > 0.0:
+		_background_sample_seconds += delta
+	else:
+		ragdoll.sample(delta + _background_sample_seconds, (crowd or _background_outside_view) and held_pose)
+		_background_sample_seconds = 0.0
 
 func _background_pose_tick() -> bool:
 	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / LAB_BACKGROUND_POSE_HZ))
@@ -1761,8 +1767,11 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 		push_duration := 0.0, flash_peak := 1.0, defer_visuals := false) -> Dictionary:
 	if health <= 0 or amount <= 0:
 		return {}
-	if flush_lab_background_pose():
-		ragdoll.sample(get_physics_process_delta_time())
+	flush_lab_background_pose()
+	# The camera can already have presented the pose while its physics sample is still pending.
+	if _background_sample_seconds > 0.0:
+		ragdoll.sample(_background_sample_seconds)
+		_background_sample_seconds = 0.0
 	_blocked_walk = false
 	health = maxi(0, health - amount)
 	_hit_index += 1
