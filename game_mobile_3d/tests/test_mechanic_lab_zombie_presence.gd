@@ -29,7 +29,7 @@ func check_blocked_pose() -> void:
 	for tick in 112:
 		await physics_frame
 	var phase_before := follower.animation.current_animation_position
-	var visible := lab.camera.is_position_in_frustum(follower.combat_center())
+	var visible: bool = lab.camera.is_position_in_frustum(follower.combat_center())
 	var before := follower.animation.current_animation
 	var origin := follower.global_position
 	for tick in 10:
