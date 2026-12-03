@@ -986,7 +986,8 @@ func check_aerial_contact_pose(lab) -> void:
 	sparks.process_mode = Node.PROCESS_MODE_DISABLED
 	for sample: Array in [[lab.Weapon.SABRE, false, false], [lab.Weapon.SWORD, false, false],
 			[lab.Weapon.CURVED_GREATSWORD, false, false], [lab.Weapon.AXE, false, false],
-			[lab.Weapon.SWORD, false, true], [lab.Weapon.CURVED_GREATSWORD, true, false]]:
+			[lab.Weapon.SWORD, false, true], [lab.Weapon.CURVED_GREATSWORD, true, false],
+			[lab.Weapon.CURVED_GREATSWORD, true, true]]:
 		var slot: int = sample[0]
 		var splash: bool = sample[1]
 		var baby: bool = sample[2]
@@ -1062,6 +1063,8 @@ func check_aerial_contact_pose(lab) -> void:
 			if splash:
 				check(points == 9 and birth.distance_to(contacts[0]) < 0.001,
 					"Splash sparks keep their impact origin even outside the blade path")
+				check(buried == 0, "Aerial splash streaks start outside the struck capsule (baby: %s, buried: %d)"
+					% [baby, buried])
 			elif points > 0:
 				check(buried == 0, "Direct aerial streaks start outside the capsule (slot: %d, baby: %s, buried: %d)"
 					% [slot, baby, buried])

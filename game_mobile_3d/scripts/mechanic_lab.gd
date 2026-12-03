@@ -2270,9 +2270,8 @@ func _on_melee_contact_visual(zombie: CharacterBody3D, point: Vector3, serial: i
 			contact.feedback = visual
 			if _grounded_impact_clock >= 0.0 and (player.effects.blade_trail_enabled or player.gauntlets_equipped):
 				contact.capsule = zombie.contact_capsule_dimensions()
-			elif contact.clip == "AirAttack" and not visual.splash and player.effects.blade_trail_enabled:
-				# Damage uses a lower visibility probe. The body spark instead
-				# uses the actual capsule and this strike's blade pose.
+			elif contact.clip == "AirAttack" and player.effects.blade_trail_enabled:
+				# Preserve the damage probe as a separate anchor from the body capsule.
 				contact.spark_center = zombie.combat_center()
 				contact.capsule = zombie.contact_capsule_dimensions()
 			if pose_ready:
@@ -2287,8 +2286,10 @@ func _on_melee_contact_visual(zombie: CharacterBody3D, point: Vector3, serial: i
 
 func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: int, sample_time := -1.0,
 		capsule := Vector2.ZERO, weapon_points := PackedVector3Array(), punch_axis := Vector3.ZERO,
-		splash := false, spark_priority_distance_squared := -1.0, sparse_splash := false) -> void:
-	var has_surface := capsule.x > 0.0 and not weapon_points.is_empty()
+		splash := false, spark_priority_distance_squared := -1.0, sparse_splash := false,
+		impact_anchor := Vector3.INF) -> void:
+	var aerial_splash := splash and clip == "AirAttack" and impact_anchor.is_finite()
+	var has_surface := capsule.x > 0.0 and not weapon_points.is_empty() and not aerial_splash
 	var punch := not punch_axis.is_zero_approx()
 	var blade_surface := has_surface and not punch
 	var blade_splash := blade_surface and clip != "AirAttack" and splash
@@ -2297,7 +2298,8 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 	var has_contact_sparks := not has_arrow_sparks and _contact_sparks != null
 	var use_contact_sparks := has_contact_sparks and _hit_sparks_enabled
 	var light_contact := _light_serial != serial and (clip != "AirAttack" or _equipped_weapon != Weapon.SABRE)
-	var effect_point := point
+	# Area hits keep their own anchor even when the blade never visits the target.
+	var effect_point := impact_anchor if aerial_splash else point
 	# Fists rank by the contact surface. Blade strikes can rank by their centre before resolving it.
 	if has_surface and punch:
 		effect_point = ContactSparks.contact_surface_point(point, capsule, weapon_points, direction)
@@ -2318,7 +2320,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			_sample_spark_walls(effect_point)
 		var sweep_axis := Vector3.ZERO
 		var splash_normal := Vector3.ZERO
-		var direct_capsule := capsule if accepted and blade_surface and not splash else Vector2.ZERO
+		var seed_capsule := capsule if accepted and (aerial_splash or (blade_surface and not splash)) else Vector2.ZERO
 		if accepted and has_surface and not splash and clip != "AirAttack" and weapon_points.size() == 2 \
 				and serial == _previous_blade_serial:
 			sweep_axis = _blade_sweep_direction(weapon_points, effect_point)
@@ -2334,7 +2336,7 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			if not blocker.is_empty():
 				effect_point = blocker.position + Vector3(blocker.normal) * 0.006
 				splash_normal = Vector3.ZERO
-				direct_capsule = Vector2.ZERO
+				seed_capsule = Vector2.ZERO
 		if accepted:
 			var near_feet := clip == "AirAttack" and has_surface and not punch \
 				and effect_point.y - (point.y - capsule.y - capsule.x) <= 0.10
@@ -2344,9 +2346,9 @@ func _show_contact_fx(point: Vector3, direction: Vector3, clip: String, serial: 
 			var travel_damping := 0.30 if sabre_direct else ContactSparks.DEFAULT_TRAVEL_DAMPING
 			_contact_sparks.queue_contact(effect_point, direction, priority_distance, sample_time, punch_axis,
 				near_feet, splash, sweep_axis, travel_damping, spark_index, splash_normal, blade_splash and sparse_splash,
-				point, direct_capsule)
+				point, seed_capsule)
 	elif _hit_sparks_enabled and not has_arrow_sparks and _contact_sparks == null:
-		player.effects.contact(effect_point if punch else point, direction, sample_time >= 0.0)
+		player.effects.contact(effect_point if punch or aerial_splash else point, direction, sample_time >= 0.0)
 	var finisher := clip in ["Attack3", "NativeFinisher", "NativeCurvedAttack3", "NativeGauntletAttack3",
 		"NativeCleaverAttack3", "NativeAxeAttack3"]
 	if light_contact:
@@ -3543,7 +3545,7 @@ func _publish_melee_contact(contact: Dictionary, sample_time: float, weapon_poin
 	var splash: bool = visual.get("splash", false)
 	_show_contact_fx(spark_center, contact.direction, contact.clip, contact.serial,
 		sample_time, capsule, weapon_points, punch_axis, splash,
-		visual.get("spark_priority_distance_squared", -1.0), visual.get("sparse_splash", false))
+		visual.get("spark_priority_distance_squared", -1.0), visual.get("sparse_splash", false), contact.point)
 
 func _present_melee_feedback(display_time: float) -> void:
 	# Size splash feedback per attack, including when a slow frame presents multiple strikes.
