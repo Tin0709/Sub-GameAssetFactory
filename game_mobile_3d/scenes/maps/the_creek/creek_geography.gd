@@ -477,7 +477,8 @@ static func _church_slope(point: Vector2, natural_height: float) -> Vector2:
 	if CHURCH_FORECOURT.has_point(point) or _path_distance_squared(point,CHURCHYARD_WALK) <= 0.83 * 0.83:
 		height = CHURCH_PLATFORM_HEIGHT
 		surface = Surface.SIDEWALK
-	if absf(point.x-CHURCH_ASCENT_START.x) < 1.61 and point.y >= -33.08 and point.y < -23.5:
+	# Leave the cell below the top of the ramp low enough for its landing.
+	if absf(point.x-CHURCH_ASCENT_START.x) < 1.61 and point.y >= -34.35 and point.y < -23.5:
 		var grade := inverse_lerp(CHURCH_ASCENT_START.y,CHURCH_ASCENT_END.y,point.y + 0.47)
 		height = floorf(clampf(grade,0.0,1.0) * CHURCH_PLATFORM_HEIGHT)
 		surface = Surface.SIDEWALK
