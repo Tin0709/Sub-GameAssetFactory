@@ -75,7 +75,7 @@ func _places() -> void:
 	for row: Array in [
 		["Farms","farm_tractor",24.,24.7,-34.], ["Farms","farm_well",48.,30.,0.],
 		["Farms","farm_water_tower",-36.,19.,0.], ["Farms","pasture_shelter",62.,13.,0.],
-		["Town","town_pickup",-62.4,-11.2,90.], ["Town","town_pickup",36.46,-16.16,0.],
+		["Town","town_pickup",-62.4,-11.2,90.], ["Town","town_pickup",35.75,-16.16,0.],
 		["Farms","farm_wagon",63.1,27.1,-14.], ["Farms","hay_bales",25.8,25.2,0.],
 		["Farms","hay_bales",43.8,40.7,0.], ["Farms","hay_bales",56.1,45.5,90.],
 		["Farms","hay_bales",49.4,48.0,90.],
