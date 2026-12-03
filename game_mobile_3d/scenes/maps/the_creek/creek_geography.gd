@@ -74,6 +74,7 @@ const CHURCH_BUTTRESSES: Array[Array] = [
 	[Vector2(-51.75,-33.75), Vector2(4.5,4.4),2.6],
 ]
 const FARM_ENTRY_X := 53.0
+const FARM_LANE_HALF_WIDTH := 1.70
 const FARM_VEHICLE_APPROACH_HALF_WIDTH := 2.38
 const FARM_SERVICE_LOOP_HALF_WIDTH := 2.02
 const FARM_LANE: Array[Vector2] = [
@@ -321,12 +322,13 @@ static func sample(world: Vector2) -> Vector4:
 	elif PLOWED_FIELD.grow(0.85).has_point(point) or HARVEST_FIELD.grow(0.85).has_point(point):
 		# Leave a working verge between the furrows and the fence posts.
 		height = 0.0
+	var farm_lane_width := FARM_VEHICLE_APPROACH_HALF_WIDTH if x > 35.0 and z < 16.0 else FARM_LANE_HALF_WIDTH
 	if z > 9.0 and z < 32.0 and x >= 5.0 and x < 67.0 and _farm_court(point):
 		height = 0.0
 		surface = Surface.FARM_COURT
 	elif z >= 1.0 and (
-		_path_distance_squared(point,FARM_LANE) <= (pow(FARM_VEHICLE_APPROACH_HALF_WIDTH,2) if x > 35.0 and z < 16.0 else 2.89)
-		or (x > 0.0 and z > 11.0 and _path_distance_squared(point,FARM_LOOP) <= pow(FARM_SERVICE_LOOP_HALF_WIDTH,2))
+		_path_distance_squared(point,FARM_LANE) <= farm_lane_width*farm_lane_width
+		or (x > 0.0 and z > 11.0 and _path_distance_squared(point,FARM_LOOP) <= FARM_SERVICE_LOOP_HALF_WIDTH*FARM_SERVICE_LOOP_HALF_WIDTH)
 	):
 		height = 0.0
 		surface = Surface.FARM_TRACK if x >= 2.5 else Surface.DIRT
