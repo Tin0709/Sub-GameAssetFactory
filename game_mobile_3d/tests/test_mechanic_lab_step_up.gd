@@ -49,6 +49,7 @@ func traverse(lab, label: String, options: Dictionary) -> void:
 	player.requested_run = options.get("run", false)
 	var highest := 0.0
 	var maximum_rise := 0.0
+	var maximum_lateral_speed := 0.0
 	var airborne := false
 	var seen_clips := {}
 	var reached := false
@@ -65,6 +66,7 @@ func traverse(lab, label: String, options: Dictionary) -> void:
 		if player.smooth_step_active:
 			steps += int(not was_stepping)
 			ascent_ticks += 1
+			maximum_lateral_speed = maxf(maximum_lateral_speed, absf(player.position.x - previous.x) * hz)
 			blocked_ticks += int(player.current_speed < 0.01)
 		airborne = airborne or player.active_clip.begins_with("Jump")
 		seen_clips[player.active_clip] = true
@@ -77,6 +79,9 @@ func traverse(lab, label: String, options: Dictionary) -> void:
 	if allow:
 		check(not seen_clips.has("Idle"), label + " preserves the active gait over the face")
 		check(blocked_ticks <= 1, label + " keeps moving horizontally during ascent")
+	if options.has("lateral_speed_limit"):
+		check(maximum_lateral_speed <= options.lateral_speed_limit,
+			label + " preserves travel speed parallel to the riser")
 	results.append({"case": label, "highest_m": highest, "max_rise_m": maximum_rise,
 		"ascent_ticks": ascent_ticks, "blocked_ticks": blocked_ticks, "reached": reached, "clips": seen_clips.keys()})
 	player._reset_map_actor_at(Vector3(0, 0.03, 0))
@@ -320,6 +325,15 @@ func run() -> void:
 	await traverse(lab, "actor layer", {"layer": 4, "should_climb": false})
 	await traverse(lab, "slow analog approach", {
 		"start": Vector3(0, 0.03, -1.05), "direction": Vector2.UP * 0.2})
+	var shallow_diagonal := Vector2.UP.rotated(deg_to_rad(60.0))
+	for hz in [30, 60, 120]:
+		Engine.physics_ticks_per_second = hz
+		await traverse(lab, "slow diagonal %d Hz" % hz, {
+			"width": 4.0, "start": Vector3(-0.55, 0.03, -1.05),
+			"direction": shallow_diagonal * 0.20, "lateral_speed_limit": 0.37})
+	Engine.physics_ticks_per_second = 60
+	await traverse(lab, "light directional nudge", {
+		"start": Vector3(0, 0.03, -1.05), "direction": Vector2.UP * 0.15, "should_climb": false})
 	await check_step_lifecycle(lab)
 	player.auto_step_enabled = false
 	await check_live_course(lab)
