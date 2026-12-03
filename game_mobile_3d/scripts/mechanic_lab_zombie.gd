@@ -136,6 +136,10 @@ const LAB_SIGHT_RADIUS_SQUARED := 10.0 * 10.0
 const LAB_SIGHT_DELAY := 0.4
 const LAB_SIGHT_LOSS_DELAY := 2.0
 const LAB_CROWD_SIGHT_HZ := 15.0
+const LAB_BACKGROUND_DISTANCE_SQUARED := 18.0 * 18.0
+const LAB_BACKGROUND_AI_HZ := 8.0
+const LAB_BACKGROUND_POSE_HZ := 15.0
+const LAB_POSE_FRUSTUM_MARGIN := 2.5
 const LAB_LAST_SEEN_STOP_DISTANCE := 0.10
 const LAB_SIGHTING_PROBE_DISTANCE := 1.25
 const LAB_ROAM_RADIUS := 10.0
@@ -288,10 +292,13 @@ var _roam_destination := Vector3.INF
 var _roam_wait := LAB_ROAM_DELAY
 var _roam_blocked_seconds := 0.0
 var _roam_rng := RandomNumberGenerator.new()
+var _roam_pause_index := 0
 var _stationary_gait_phase := -1.0
 var _gait_requested := false
 var _stalled_gait_seconds := 0.0
 var _standing_while_blocked := false
+var _background_outside_view := false
+var _background_pose_seconds := 0.0
 var _idle_audio_index := 0
 var _idle_audio_phase := 0.0
 var _idle_audio_period := 0.0
@@ -494,6 +501,8 @@ func contact_capsule_dimensions() -> Vector2:
 func _ready() -> void:
 	set_process(false)
 	_roam_origin = global_position
+	if is_instance_valid(_corpse_floor) and _roam_origin.distance_squared_to(target.global_position) > _sight_radius_squared:
+		_schedule_roam_pause()
 	health = max_health
 	var spawn_clip := _living_clip(SPAWN)
 	animation.play(spawn_clip)
@@ -642,9 +651,13 @@ func _physics_process(delta: float) -> void:
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	var in_lab := is_instance_valid(_corpse_floor)
 	var crowd: bool = in_lab and get_parent().has_living_crowd
+	var background := in_lab and not _target_aggressive and not _target_visible \
+		and position_now.distance_squared_to(target.global_position) > LAB_BACKGROUND_DISTANCE_SQUARED
+	_background_outside_view = background and get_parent().lab_zombie_outside_view(self)
 	var sample_ai := true
-	if crowd:
-		var stride := maxi(1, roundi(Engine.physics_ticks_per_second / LAB_CROWD_SIGHT_HZ))
+	if crowd or background:
+		var frequency := LAB_BACKGROUND_AI_HZ if background else LAB_CROWD_SIGHT_HZ
+		var stride := maxi(1, roundi(Engine.physics_ticks_per_second / frequency))
 		sample_ai = Engine.get_physics_frames() % stride == _crowd_slot % stride
 	var current_clip := animation.current_animation
 	_gait_requested = false
@@ -680,7 +693,7 @@ func _physics_process(delta: float) -> void:
 		# Spread collision retries across zombies. Keep animation and pose history
 		# on the full physics clock, including frames without a movement query.
 		_skipped_blocked_step = _wait_for_walk_retry(destination)
-	if not _skipped_blocked_step:
+	if not _skipped_blocked_step and not _defer_idle_floor_check(position_now, travel):
 		move_and_slide()
 		# Verify flat-floor support independently of the current combat animation.
 		if crowd and not pushed and controlled_time == delta and velocity.y <= 0.0 and not is_on_floor():
@@ -695,7 +708,45 @@ func _physics_process(delta: float) -> void:
 	var held_pose := _advance_animation(delta, travel)
 	if _actions_landing_time >= 0.0:
 		_advance_landing(delta)
-	ragdoll.sample(delta, crowd and held_pose)
+	ragdoll.sample(delta, (crowd or _background_outside_view) and held_pose)
+
+func _background_pose_tick() -> bool:
+	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / LAB_BACKGROUND_POSE_HZ))
+	return Engine.get_physics_frames() % stride == _crowd_slot % stride
+
+func _defer_idle_floor_check(position_now: Vector3, travel: Vector3) -> bool:
+	# Moving actors and actors near collision geometry always use the native step.
+	if not _background_outside_view or not travel.is_zero_approx() or not _knockback.is_zero_approx() \
+			or not is_on_floor() or is_on_wall() or _blocked_walk or _corpse_floor.disabled \
+			or not _is_background_loop(animation.current_animation, true) \
+			or not get_parent().has_only_lab_floor(_corpse_floor) or _background_pose_tick():
+		return false
+	var box := _corpse_floor.shape as BoxShape3D
+	if box == null or _corpse_floor.global_basis != Basis.IDENTITY:
+		return false
+	var point := position_now - _corpse_floor.global_position
+	var extent := box.size * 0.5
+	return absf(point.y - extent.y) <= safe_margin \
+		and absf(point.x) + _live_capsule.radius < extent.x and absf(point.z) + _live_capsule.radius < extent.z
+
+func _is_background_loop(clip: StringName, idle_only: bool) -> bool:
+	return clip == IDLE or clip == ActionsStuff.IDLE or (not idle_only and clip in WALK_STEP_NOTIFIES)
+
+func _take_background_pose_time() -> float:
+	var elapsed := _background_pose_seconds
+	if elapsed > 0.0:
+		_background_pose_seconds = 0.0
+		get_parent().finish_zombie_pose(self)
+	return elapsed
+
+func flush_lab_background_pose() -> bool:
+	var elapsed := _take_background_pose_time()
+	if elapsed == 0.0:
+		return false
+	animation.advance(elapsed)
+	if _idle_audio_period > 0.0 and _living_state(animation.current_animation) == IDLE:
+		_idle_audio_phase = fposmod(_idle_audio_phase + elapsed, _idle_audio_period)
+	return true
 
 func _recover_crowd_floor() -> void:
 	if _corpse_floor.disabled or not is_on_wall() or get_slide_collision_count() < max_slides \
@@ -841,6 +892,16 @@ func _advance_animation(delta: float, travel: Vector3) -> bool:
 				# a short final step and the lower speed along oblique walls.
 				var speed := CHASE_SPEED if clip == Gait.RUN else LAB_ROAM_SPEED
 				delta *= clampf(motion.dot(global_basis.z) / speed, 0.0, 1.0)
+		if delta > 0.0 and _background_outside_view and is_on_floor() and _actions_landing_time < 0.0 \
+				and _knockback.is_zero_approx() and _knockback_control_left <= 0.0 and _is_background_loop(clip, false):
+			if not _background_pose_tick():
+				if _background_pose_seconds == 0.0:
+					get_parent().defer_zombie_pose(self)
+				_background_pose_seconds += delta
+				return true
+			delta += _take_background_pose_time()
+		else:
+			flush_lab_background_pose()
 		var play_idle := state == IDLE and idle_audio.has_connections() \
 			and not (_standing_while_blocked and _target_aggressive)
 		var clip_drives_audio := play_steps or (play_idle and _idle_audio_period <= 0.0)
@@ -869,6 +930,7 @@ func _advance_animation(delta: float, travel: Vector3) -> bool:
 				_emit_idle_audio(previous_phase, animation.current_animation_position)
 		return held_pose
 	_stationary_gait_phase = -1.0
+	flush_lab_background_pose()
 	var before := animation.current_animation_position
 	var lab := is_instance_valid(_corpse_floor)
 	var montage_rate := LAB_MELEE_MONTAGE_RATE if lab and not is_baby else 1.0
@@ -1014,10 +1076,17 @@ func _windup_target_has_moved(point: Vector3) -> bool:
 func _reset_roam() -> void:
 	_roam_destination = Vector3.INF
 	_roam_wait = LAB_ROAM_DELAY
+	if not _target_aggressive:
+		_schedule_roam_pause()
 	_roam_blocked_seconds = 0.0
 	_sighting_probe = Vector3.INF
 	_partial_detour_origin = Vector3.INF
 	_clear_chase_detour()
+
+func _schedule_roam_pause() -> void:
+	var variation := float(posmod(hash(Vector2i(_crowd_slot, _roam_pause_index)), 1024)) / 1023.0
+	_roam_pause_index += 1
+	_roam_wait = lerpf(0.85, 1.8, variation)
 
 func _roam_velocity(delta: float, sample_ai: bool) -> Vector3:
 	if not is_on_floor() or _corpse_floor.disabled:
@@ -1503,6 +1572,7 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 			_play_loop(IDLE)
 			return Vector3.ZERO
 		_windup_target_start = target_position
+		flush_lab_background_pose()
 		animation.play(_living_clip(ATTACK), 0.1)
 		_attack_cooldown = MELEE_COOLDOWN
 		telegraph_serial += 1
@@ -1568,6 +1638,7 @@ func _play_loop(clip: StringName) -> void:
 		if previous == ActionsStuff.ALERT or previous == ActionsStuff.PURSUIT or previous == ActionsStuff.ALERT_EXIT:
 			clip = ActionsStuff.ALERT_EXIT
 	if previous != clip:
+		flush_lab_background_pose()
 		animation.play(clip, 0.13)
 		# Keep the authored gesture and breathing phase across clip boundaries.
 		if ((finished == ActionsStuff.SPAWN and clip == ActionsStuff.ALERT_ENTER)
@@ -1590,6 +1661,7 @@ func _play_gait() -> void:
 	var previous := animation.current_animation
 	if clip == previous:
 		return
+	flush_lab_background_pose()
 	if ((clip == ActionsStuff.MOVE and previous == ActionsStuff.PURSUIT)
 			or (clip == ActionsStuff.PURSUIT and previous == ActionsStuff.MOVE)):
 		# The source walk and pursuit have the same leg keys every 0.75 s.
@@ -1656,6 +1728,7 @@ func _update_air_animation(travel: Vector3) -> void:
 	elif velocity.y > 0.5 and current != ActionsStuff.FALL:
 		next = ActionsStuff.JUMP
 	if next != current:
+		flush_lab_background_pose()
 		animation.play(next, 0.16 if next == ActionsStuff.FALL else 0.24)
 
 func _advance_landing(delta: float) -> void:
@@ -1684,6 +1757,8 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 		push_duration := 0.0, flash_peak := 1.0, defer_visuals := false) -> Dictionary:
 	if health <= 0 or amount <= 0:
 		return {}
+	if flush_lab_background_pose():
+		ragdoll.sample(get_physics_process_delta_time())
 	_blocked_walk = false
 	health = maxi(0, health - amount)
 	_hit_index += 1
