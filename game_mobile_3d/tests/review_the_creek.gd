@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Map = preload("res://scenes/maps/the_creek/TheCreek.tscn")
+const Layout = preload("res://scenes/maps/the_creek/creek_layout.gd")
 const CASES := [
 	["01-main-street-noon",Vector2(-43,-.9),12.],
 	["02-shops-dawn",Vector2(-47,-7.95),6.],
@@ -39,7 +40,7 @@ func _run() -> void:
 	var readings: Array[Dictionary] = []
 	var quick := OS.get_cmdline_user_args().has("--quick")
 	for item: Array in CASES:
-		world.move_player(item[1])
+		world.move_player(Layout.from_reference(item[1]))
 		world.set_hour(item[2])
 		await _settle(30 if quick else 75)
 		await _save(item[0])
@@ -79,9 +80,10 @@ func _measure(name: String,world: Node3D,frames: int) -> Dictionary:
 		frame_ms.append(float(now-previous)/1000.)
 		previous=now
 	frame_ms.sort()
-	return {"view":name, "hour":world.hour,
-		"p50_ms":frame_ms[frames/2], "p95_ms":frame_ms[ceili(frames*.95)-1],
+	return {"view":name, "hour":world.hour, "frames":frames,
+		"p50_ms":frame_ms[floori(frames*.5)], "p95_ms":frame_ms[ceili(frames*.95)-1],
 		"draw_calls":root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		"primitives":root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+		"shadow_draw_calls":root.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		"video_bytes":Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED),
 		"post":world.graphics.finish_status()}

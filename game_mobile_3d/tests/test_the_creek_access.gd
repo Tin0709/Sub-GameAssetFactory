@@ -1,18 +1,19 @@
 extends SceneTree
 
 const Map := preload("res://scenes/maps/the_creek/TheCreek.tscn")
+const Layout := preload("res://scenes/maps/the_creek/creek_layout.gd")
 const DOORS := [
-	["Gas Station",Vector2(-69.445,-12.884)],
-	["Shops grocery",Vector2(-49.115,-10.58)],
-	["Shops diner",Vector2(-41.415,-10.58)],
-	["Clinic",Vector2(-17.84,-11.61)],
-	["Fire Station",Vector2(7.76,-10.38)],
-	["Small Motel 01",Vector2(28.02,-12.)],
-	["Church",Vector2(-68.58,-36.81)],
-	["Farmhouse",Vector2(10.887,24.415)],
-	["Barn",Vector2(30.955,23.70)],
-	["Workshop",Vector2(55.965,27.90)],
-	["Greenhouse",Vector2(-24.995,24.78)],
+	["Gas Station","gas_station",Vector2(-69.445,-12.884)],
+	["Shops grocery","shops",Vector2(-49.115,-10.58)],
+	["Shops diner","shops",Vector2(-41.415,-10.58)],
+	["Clinic","clinic",Vector2(-17.84,-11.61)],
+	["Fire Station","fire_station",Vector2(7.76,-10.38)],
+	["Small Motel 01","small_motel",Vector2(28.02,-12.)],
+	["Church","church",Vector2(-68.58,-36.81)],
+	["Farmhouse","farmhouse",Vector2(10.887,24.415)],
+	["Barn","barn",Vector2(30.955,23.70)],
+	["Workshop","workshop",Vector2(55.965,27.90)],
+	["Greenhouse","greenhouse",Vector2(-24.995,24.78)],
 ]
 
 var failures: Array[String] = []
@@ -33,7 +34,7 @@ func _verify() -> void:
 		return
 	player.scripted_input = true
 	for row: Array in DOORS:
-		var door: Vector2 = row[1]
+		var door: Vector2 = row[2] + Layout.building_delta(row[1])
 		var initial := door + Vector2(0,1.52)
 		world.move_player(initial)
 		await _ticks(37)
@@ -47,7 +48,7 @@ func _verify() -> void:
 				[row[0],destination,door.y,player.is_on_floor()])
 			_diagnose(world,player,door)
 		print("THE_CREEK_ENTRY ",row[0]," start=",initial," end=",destination," floor=",player.is_on_floor())
-	var bridge := Vector2(-23,31)
+	var bridge := Layout.from_reference(Vector2(-23,31))
 	world.move_player(bridge + Vector2(0,-3.0))
 	await _ticks(14)
 	player.requested_direction = Vector2.DOWN
