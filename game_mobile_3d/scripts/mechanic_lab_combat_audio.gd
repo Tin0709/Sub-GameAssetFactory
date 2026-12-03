@@ -295,6 +295,11 @@ const SLAM_GAIN_DB := -10.0
 const SURFACE_LANDING_GAIN_DB := -16.0
 const HURT_GAIN_DB := -20.0
 const DEATH_GAIN_DB := -14.0
+const CORPSE_IMPACT_DISTANCE := 14.0
+const CORPSE_IMPACT_VOICES := 2
+const CORPSE_IMPACT_RATE := 22050
+const CORPSE_IMPACT_DURATION := 0.18
+const CORPSE_IMPACT_SURFACES := [&"grass", &"dirt", &"stone"]
 const WEAPON_ONSET_SECONDS := 0.05
 const ZOMBIE_ONSET_SECONDS := 0.05
 const ZOMBIE_WINDUP_GAIN_DB := -16.0
@@ -475,6 +480,9 @@ var _attack_windups := ZombieCueBatch.new()
 var _attack_swings := ZombieCueBatch.new()
 var _reaction_deaths := ZombieCueBatch.new()
 var _reaction_hurts := ZombieCueBatch.new()
+var _corpse_impacts := ZombieCueBatch.new()
+var _corpse_impact_gains := PackedFloat32Array()
+var _corpse_impact_voices: Array[AudioStreamPlayer3D] = []
 var _step_points := PackedVector3Array()
 var _last_weapon_serial := -1
 var _master_was_muted := false
@@ -494,6 +502,8 @@ func set_enabled(value: bool, preview_point: Vector3, melee_tool := &"", preview
 		return
 	if _voices.is_empty():
 		_load_audio()
+	if _corpse_impact_voices.is_empty() and is_instance_valid(zombie_listener):
+		_prepare_corpse_impact_audio()
 	if not _voices.is_empty() and not _equipment_samples_queued:
 		_equipment_samples_queued = true
 		var root := _research_root()
@@ -840,6 +850,15 @@ func _queue_zombie_cue(group: StringName, point: Vector3, pending: ZombieCueBatc
 	pending.points.append(point)
 	pending.groups.append(group)
 
+func queue_corpse_impact(point: Vector3, surface: String, impulse: float) -> void:
+	if not enabled or _corpse_impact_voices.is_empty():
+		return
+	var group := StringName("body_fall_" + surface)
+	if not _groups.has(group):
+		return
+	_queue_zombie_cue(group, point, _corpse_impacts)
+	_corpse_impact_gains.append(-25.0 + clampf(linear_to_db(impulse / 10.0), -3.0, 6.0))
+
 func flush_zombie_combat_cues() -> void:
 	if not enabled:
 		return
@@ -849,6 +868,22 @@ func flush_zombie_combat_cues() -> void:
 	_play_zombie_cues(_attack_swings, ear, BABY_SWING_GAIN_DB)
 	_play_zombie_cues(_reaction_deaths, ear, DEATH_GAIN_DB)
 	_play_zombie_cues(_reaction_hurts, ear, HURT_GAIN_DB)
+	_flush_corpse_impacts(ear)
+
+func _flush_corpse_impacts(ear: Vector3) -> void:
+	if _corpse_impacts.points.is_empty():
+		return
+	var free_voices: Array[AudioStreamPlayer3D] = []
+	for voice in _corpse_impact_voices:
+		if not voice.playing:
+			free_voices.append(voice)
+	var selected := _closest_audible_points(_corpse_impacts.points, ear, CORPSE_IMPACT_DISTANCE, free_voices.size())
+	for i in selected.size():
+		var index := selected[i]
+		var stream := _next_stream(_corpse_impacts.groups[index])
+		_start_spatial_voice(free_voices[i], stream, _corpse_impacts.points[index], _corpse_impact_gains[index])
+	_corpse_impacts.clear()
+	_corpse_impact_gains.clear()
 
 func _play_zombie_cues(pending: ZombieCueBatch, ear: Vector3, gain: float) -> void:
 	if pending.points.is_empty():
@@ -964,6 +999,8 @@ func reset() -> void:
 	_attack_swings.clear()
 	_reaction_deaths.clear()
 	_reaction_hurts.clear()
+	_corpse_impacts.clear()
+	_corpse_impact_gains.clear()
 	_zombie_idle_points.clear()
 	_zombie_idle_playing_swing = false
 	if _zombie_idle_voice != null:
@@ -977,7 +1014,7 @@ func reset() -> void:
 	_last_weapon_serial = -1
 	_next_voice.fill(0)
 	_next_surface_landing_voice = 0
-	for voice in _voices + _surface_landing_voices:
+	for voice in _voices + _surface_landing_voices + _corpse_impact_voices:
 		voice.stop()
 		voice.stream = null
 	if _player_hurt_voice != null:
@@ -1077,6 +1114,41 @@ func _load_audio() -> void:
 		_zombie_idle_voice.name = "ZombieIdle"
 		_zombie_idle_voice.volume_db = ZOMBIE_IDLE_GAIN_DB
 		_zombie_idle_voice.max_db = ZOMBIE_IDLE_GAIN_DB
+
+func _prepare_corpse_impact_audio() -> void:
+	for surface_index in CORPSE_IMPACT_SURFACES.size():
+		var group := StringName("body_fall_" + String(CORPSE_IMPACT_SURFACES[surface_index]))
+		_groups[group] = [_make_corpse_impact(surface_index, 0), _make_corpse_impact(surface_index, 1)]
+	for i in CORPSE_IMPACT_VOICES:
+		var voice := _new_spatial_voice(CORPSE_IMPACT_DISTANCE, LabAudioMix.Layer.ZOMBIE)
+		voice.name = "CorpseImpact%d" % (i + 1)
+		_corpse_impact_voices.append(voice)
+
+static func _make_corpse_impact(surface_index: int, variant: int) -> AudioStreamWAV:
+	# Short original foley. A low descending thump carries the weight; the
+	# first few milliseconds of filtered texture distinguish the surfaces.
+	var frequencies := [62.0, 77.0, 98.0]
+	var grain_mix := [0.24, 0.17, 0.34]
+	var filter_response := [0.15, 0.11, 0.52]
+	var frequency: float = frequencies[surface_index] * (1.0 + 0.07 * variant)
+	var sample_count := roundi(CORPSE_IMPACT_DURATION * CORPSE_IMPACT_RATE)
+	var pcm := PackedByteArray()
+	pcm.resize(sample_count * 2)
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 701 + surface_index * 11 + variant
+	var grain := 0.0
+	for i in sample_count:
+		var time := float(i) / CORPSE_IMPACT_RATE
+		grain = lerpf(grain, noise.randf_range(-1.0, 1.0), filter_response[surface_index])
+		var thump := 0.52 * sin(TAU * frequency * (time - 1.3 * time * time)) * exp(-time * 34.0)
+		var texture := grain * grain_mix[surface_index] * exp(-time * 46.0)
+		var fade := minf(1.0, time * 850.0) * minf(1.0, (CORPSE_IMPACT_DURATION - time) * 90.0)
+		pcm.encode_s16(i * 2, roundi((thump + texture) * fade * 32767.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = CORPSE_IMPACT_RATE
+	stream.data = pcm
+	return stream
 
 func _create_voices(count: int) -> void:
 	for i in count:
