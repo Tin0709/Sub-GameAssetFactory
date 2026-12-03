@@ -22,6 +22,9 @@ from .blender_bridge import BlenderBridge, BridgeMonitor, BridgeStatus
 from .blender_views import BlenderViewLauncher, VIEW_LABELS
 
 
+GODOT_SCENE_LABELS = {'godot': 'gameplay chính', 'mechanic-lab': 'MechanicLab', 'the-creek': 'The Creek'}
+
+
 def godot_scene_path(key):
     project = ROOT / 'game_mobile_3d'
     if key == 'godot':
@@ -30,7 +33,7 @@ def godot_scene_path(key):
         if main is None:
             raise ValueError('Không tìm thấy scene mặc định trong project.godot.')
         resource = main.group(1)
-    elif key == 'mechanic-lab':
+    elif key in GODOT_SCENE_LABELS:
         resource = SCENES[key]
     else:
         raise ValueError('Lối tắt Godot không hợp lệ.')
@@ -155,6 +158,7 @@ class CheckpointApp:
         self.view_copy_buttons = {}
         self.gameplay_process = None
         self.mechanic_lab_process = None
+        self.the_creek_process = None
         self._build()
         self.bridge_monitor = BridgeMonitor(bridge or BlenderBridge(self.state_dir))
         root.protocol('WM_DELETE_WINDOW', self.close)
@@ -170,7 +174,9 @@ class CheckpointApp:
     def log(self, message):
         message = redact(message)
         stamp = datetime.now().strftime('%H:%M:%S')
-        if message.startswith(('Blender MCP:', 'Đã chạy gameplay', 'Đã chạy MechanicLab', 'Không mở được gameplay', 'Không mở được MechanicLab', 'Đã mở ', 'Đã copy path')):
+        if message.startswith(('Blender MCP:', 'Đã chạy gameplay', 'Đã chạy MechanicLab', 'Đã chạy The Creek',
+                               'Không mở được gameplay', 'Không mở được MechanicLab', 'Không mở được The Creek',
+                               'Đã mở ', 'Đã copy path')):
             kind = 'tool'
         elif any(message.startswith(config.name + ':') for config in self.configs) or 'tự commit' in message.lower():
             kind = 'git'
@@ -457,6 +463,11 @@ class CheckpointApp:
             'mechanic-lab', 'MechanicLab', 'godot-mechanic-lab.log', self.mechanic_lab_process
         )
 
+    def open_the_creek(self):
+        self.the_creek_process = self._launch_godot(
+            'the-creek', GODOT_SCENE_LABELS['the-creek'], 'godot-the-creek.log', self.the_creek_process
+        )
+
     def _launch_godot(self, scene, label, log_file, process):
         if self.closed or self.closing or self.dialog.active:
             return process
@@ -500,7 +511,7 @@ class CheckpointApp:
                         lambda: self.view_launcher.blend_path(key), browser=browser)
 
     def copy_godot_scene_path(self, key, *, browser=False):
-        label = 'gameplay chính' if key == 'godot' else 'MechanicLab'
+        label = GODOT_SCENE_LABELS.get(key, 'Godot')
         self._copy_path(label, 'Godot', lambda: godot_scene_path(key), browser=browser)
 
     def _copy_path(self, label, tool, get_path, *, browser):

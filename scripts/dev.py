@@ -23,6 +23,7 @@ VIEWERS = {
 }
 SCENES = {
     'mechanic-lab': 'res://scenes/dev/MechanicLab.tscn',
+    'the-creek': 'res://scenes/maps/the_creek/TheCreek.tscn',
     'combat': 'res://scenes/dev/ActionsStuffWalkRunTest.tscn',
     'overworld': 'res://scenes/dev/MD2OverworldFidelityTest.tscn',
     'snappy': 'res://scenes/dev/SnappyLocomotionFastJumpTest.tscn',
