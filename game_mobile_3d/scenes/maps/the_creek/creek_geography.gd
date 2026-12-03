@@ -354,11 +354,12 @@ static func sample(world: Vector2) -> Vector4:
 	var water_height: float = NAN
 	var water := Water.DRY
 	if x < 12.0 and z > -18.0:
-		var creek_distance := _creek_distance_from_bank(point)
-		var creek_y := creek_grade(world) + _creek_drop(point)
 		var bridge_offset := world - FOOTBRIDGE_CENTER
+		var near_bridge := absf(bridge_offset.x) < 5.8 and absf(bridge_offset.y) < 7.0
+		var creek_distance := _creek_distance_from_bank(point, near_bridge)
+		var creek_y := creek_grade(world) + _creek_drop(point)
 		# Constrict the water at the bridge to fit its existing deck in world metres.
-		if absf(bridge_offset.x) < 5.8 and absf(bridge_offset.y) < 7.0:
+		if near_bridge:
 			var full_channel := smoothstep(FOOTBRIDGE_DRY_LANDING_WIDTH, 5.8, absf(bridge_offset.x))
 			var throat := absf(bridge_offset.y - bridge_offset.x * 0.12) - 1.72
 			creek_distance = lerpf(throat / SITE_SCALE.y, creek_distance, full_channel)
@@ -468,8 +469,10 @@ static func _natural_height(point: Vector2) -> float:
 
 
 static func _mound(point: Vector2, center: Vector2, radius: Vector2, peak: float) -> float:
-	var local := (point - center) / radius
-	var distance := pow(pow(absf(local.x), 3.0) + pow(absf(local.y), 3.0), 1.0 / 3.0)
+	var local := ((point - center) / radius).abs()
+	if maxf(local.x, local.y) >= 1.0:
+		return 0.0
+	var distance := pow(pow(local.x, 3.0) + pow(local.y, 3.0), 1.0 / 3.0)
 	return peak * maxf(0.0, 1.0 - distance)
 
 
@@ -506,8 +509,10 @@ static func _church_slope(point: Vector2, natural_height: float) -> Vector2:
 static func _ridge_relief(point: Vector2) -> Vector2:
 	var peak := 0.0
 	for outcrop: Array in RIDGE_OUTCROPS:
-		var offset: Vector2 = (point - outcrop[0]) / outcrop[1]
-		var distance := pow(pow(absf(offset.x),2.5) + pow(absf(offset.y),2.5),0.4)
+		var offset := ((point - (outcrop[0] as Vector2)) / (outcrop[1] as Vector2)).abs()
+		if maxf(offset.x, offset.y) >= 1.0:
+			continue
+		var distance := pow(pow(offset.x,2.5) + pow(offset.y,2.5),0.4)
 		peak = maxf(peak,float(outcrop[2]) * maxf(0.0,1.0 - pow(distance,1.5)))
 	if peak < 0.8:
 		return Vector2.ZERO
@@ -526,14 +531,23 @@ static func _ridge_relief(point: Vector2) -> Vector2:
 	return Vector2(height,float(exposed))
 
 
-static func _creek_distance_from_bank(point: Vector2) -> float:
-	var best := INF
+static func _creek_distance_from_bank(point: Vector2, near_bridge: bool) -> float:
+	# Outside the bridge blend, only banks within 5 m affect the sampled cell.
+	# Allow for up to 0.45 m of erosion noise before testing each segment bounds.
+	var best := INF if near_bridge else 5.5
 	for index: int in range(CREEK_POINTS.size() - 1):
 		var a := CREEK_POINTS[index]
 		var b := CREEK_POINTS[index + 1]
+		var radius_a := CREEK_RADII[index]
+		var radius_b := CREEK_RADII[index + 1]
+		var reach := best + maxf(radius_a, radius_b)
+		if point.x < minf(a.x,b.x) - reach or point.x > maxf(a.x,b.x) + reach:
+			continue
+		if point.y < minf(a.y,b.y) - reach or point.y > maxf(a.y,b.y) + reach:
+			continue
 		var delta := b - a
 		var t := clampf((point - a).dot(delta) / delta.length_squared(), 0.0, 1.0)
-		best = minf(best, point.distance_to(a + delta * t) - lerpf(CREEK_RADII[index], CREEK_RADII[index + 1], t))
+		best = minf(best, point.distance_to(a + delta * t) - lerpf(radius_a, radius_b, t))
 	if point.y > 2.0:
 		best += 0.29 * sin(point.x * 0.81 + point.y * 0.68) + 0.16 * cos(point.x * 1.23 - point.y * 0.57)
 	return best
