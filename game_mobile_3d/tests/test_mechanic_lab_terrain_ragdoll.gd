@@ -1349,6 +1349,15 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			strike = Vector3(-0.76680463552475, 0.0, -0.641880452632904)
 			allowed_gap = 0.15
 			allowed_rig_gap = 0.15
+		&"early_single_wall_contact":
+			spawn_baby = false
+			serial = 2388
+			origin = Vector3(-3.15772295, 0.02, -3.47384238)
+			yaw = 2.71977210
+			phase = 0.36150518
+			strike = Vector3(-0.977608144, 0.0, -0.210433543)
+			allowed_gap = 0.175
+			allowed_rig_gap = 0.175
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1563,6 +1572,7 @@ func run() -> void:
 	if OS.get_cmdline_user_args().has("--adult-sabre-wall-entry"):
 		await check_sabre_corner_anchor(&"Arm.L", &"late_unreported_wall_entry")
 		await check_sabre_corner_anchor(&"Arm.L", &"first_unreported_wall_entry")
+		await check_sabre_corner_anchor(&"Arm.L", &"early_single_wall_contact")
 		print("LAB_SABRE_WALL_ENTRY failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -1786,6 +1796,7 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.L", &"two_face_shoulder_handoff")
 	await check_sabre_corner_anchor(&"Arm.L", &"late_unreported_wall_entry")
 	await check_sabre_corner_anchor(&"Arm.L", &"first_unreported_wall_entry")
+	await check_sabre_corner_anchor(&"Arm.L", &"early_single_wall_contact")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
