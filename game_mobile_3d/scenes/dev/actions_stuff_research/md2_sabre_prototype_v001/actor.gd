@@ -550,7 +550,10 @@ func _physics_process(delta:float)->void:
 	var taking_step:bool=combo.phase==&"step"
 	var before_move:=global_position
 	smooth_step_active = _move_actor(delta, stick, not jump_pressed and not combo.active() and review_clip.is_empty())
-	if measured_air_step and not smooth_step_active and not is_on_floor() and not is_on_ceiling():velocity.y=measured_end_velocity
+	# A cancelled step clears its own upward velocity. The airborne integrator
+	# must not restore that velocity from the previous tick.
+	if measured_air_step and not was_stepping and not smooth_step_active and not is_on_floor() and not is_on_ceiling():
+		velocity.y=measured_end_velocity
 	_grounded=smooth_step_active or (is_on_floor() and velocity.y<=0.)
 	# Spawn/reset may begin a few millimetres above support. Its first contact
 	# intentionally skips Landing, but must also retire that initial air state.
