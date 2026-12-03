@@ -71,6 +71,15 @@ func _ticks(count: int) -> void:
 func _diagnose(world: Node3D,player: CharacterBody3D,door: Vector2) -> void:
 	var space := world.get_world_3d().direct_space_state
 	var foot := player.global_position
+	var params := PhysicsTestMotionParameters3D.new()
+	params.from = player.global_transform
+	params.motion = Vector3.FORWARD * .46
+	params.max_collisions = 8
+	var result := PhysicsTestMotionResult3D.new()
+	if PhysicsServer3D.body_test_motion(player.get_rid(), params, result):
+		for i in range(result.get_collision_count()):
+			var collider := result.get_collider(i) as Node3D
+			print("  MOTION ",collider.get_path()," ",result.get_collision_point(i)," ",result.get_collision_normal(i))
 	for y: float in [.04,.16,.62,1.2]:
 		var from := foot + Vector3.UP*y
 		var trace := PhysicsRayQueryParameters3D.create(from,from + Vector3.FORWARD*1.9,1,[player.get_rid()])
