@@ -127,6 +127,51 @@ func check_sight_with_new_wall() -> void:
 			or not chaser._clear_sight_to(target):
 		failures.append("Only rays above the open arena floor qualify for the shortcut")
 
+	# Compare the live crowd sight path to the current physics geometry. These
+	# mutations deliberately leave the scene node and its resource unchanged.
+	chaser.position.y = 0.6
+	var body := floor.get_parent() as StaticBody3D
+	var rid := body.get_rid()
+	var floor_shape := PhysicsServer3D.body_get_shape(rid, 0)
+	var floor_pose: Transform3D = PhysicsServer3D.body_get_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM)
+	var local_pose := PhysicsServer3D.body_get_shape_transform(rid, 0)
+	var half_size: Vector3 = PhysicsServer3D.shape_get_data(floor_shape)
+	var blocker := BoxShape3D.new()
+	blocker.size = Vector3(3.0, 0.5, 3.0)
+	var ray := PhysicsRayQueryParameters3D.create(chaser.combat_center(),
+		target + Vector3.UP * (ZOMBIE.HEIGHT * 0.5), ZOMBIE.LEVEL_COLLISION_MASK)
+	ray.hit_from_inside = true
+	var space: PhysicsDirectSpaceState3D = lab.get_world_3d().direct_space_state
+	for edit: String in ["body pose", "shape pose", "shape size", "extra shape"]:
+		match edit:
+			"body pose":
+				PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM,
+					floor_pose.translated(Vector3.UP * 1.3))
+			"shape pose":
+				PhysicsServer3D.body_set_shape_transform(rid, 0, local_pose.translated(Vector3.UP * 1.3))
+			"shape size":
+				PhysicsServer3D.shape_set_data(floor_shape, Vector3(half_size.x, 1.8, half_size.z))
+			"extra shape":
+				PhysicsServer3D.body_add_shape(rid, blocker.get_rid(), Transform3D(Basis.IDENTITY, Vector3(0, 1.52, -0.6)))
+		var hit := space.intersect_ray(ray)
+		var saw_target := chaser._clear_sight_to(target)
+		if hit.get("rid") != rid or saw_target:
+			failures.append("Crowd sight must respect a same-tick floor change: " + edit)
+		print("LAB_OPEN_FLOOR_SIGHT edit=", edit, " native_blocked=", hit.get("rid") == rid,
+			" lab_blocked=", not saw_target)
+		match edit:
+			"body pose":
+				PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, floor_pose)
+			"shape pose":
+				PhysicsServer3D.body_set_shape_transform(rid, 0, local_pose)
+			"shape size":
+				PhysicsServer3D.shape_set_data(floor_shape, half_size)
+			"extra shape":
+				PhysicsServer3D.body_remove_shape(rid, 1)
+		if not space.intersect_ray(ray).is_empty() or not chaser._clear_sight_to(target):
+			failures.append("Restoring the floor should immediately reopen sight: " + edit)
+	chaser.position.y = 0.02
+
 	var wall := add_wall(lab, Vector3(0.0, 0.9, -2.0), Vector3(2.0, 2.0, 0.3), 0.0, false, 0)
 	if group.clear_sight_above_open_floor(0.5):
 		failures.append("A new body must disable the shortcut even before it joins the level layer")
@@ -944,6 +989,7 @@ func run() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--arena-sight"):
 		await check_sight_with_arena_fixtures()
+		await check_sight_with_new_wall()
 		print("LAB_ARENA_SIGHT failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
