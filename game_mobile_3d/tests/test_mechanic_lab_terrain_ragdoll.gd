@@ -1551,15 +1551,20 @@ func check_baby_sabre_step_release() -> void:
 	await ticks(2)
 	var player = lab.player
 	var group := lab.get_node("Zombies")
-	if not lab._select_arena_layout(3) or not group.spawn(player, Basis.IDENTITY,
-			lab.get_node("CombatEffects"), true, true):
-		check(false, "The one-block course and Baby Zombie assets are available")
+	if not lab._select_arena_layout(3):
+		check(false, "The one-block course is available")
 		lab.free()
 		return
 	group.corpse_lifetime = 1.2
 	var target := Vector3(-2.2, 1.003, -3.0)
 	var yaw := PI * 0.5 + deg_to_rad(25.0)
 	player._reset_map_actor_at(target - Vector3.BACK.rotated(Vector3.UP, yaw) * 0.86, yaw)
+	await ticks(10)
+	group._spawn_serial = 8
+	if not group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, true):
+		check(false, "Baby Zombie assets are available")
+		lab.free()
+		return
 	var zombie := group.get_child(0) as Zombie
 	zombie.set_physics_process(false)
 	zombie.position = target
@@ -1569,8 +1574,12 @@ func check_baby_sabre_step_release() -> void:
 	zombie.animation.advance(0.0)
 	zombie.animation.seek(0.285, true)
 	zombie.ragdoll.sample(1.0 / 60.0)
-	await ticks(12)
+	await ticks(2)
 	zombie.ragdoll.sample(1.0 / 60.0)
+	group.sabre_contact.connect(func(_point: Vector3, _direction: Vector3, _clip: String,
+			_index: int, _serial: int, dead: bool) -> void:
+		if dead:
+			zombie.set_physics_process(true))
 	var attack := InputEventKey.new()
 	attack.physical_keycode = KEY_E
 	attack.pressed = true
@@ -1583,7 +1592,6 @@ func check_baby_sabre_step_release() -> void:
 	root.push_input(attack, true)
 	check(player.is_on_floor() and zombie.health == 0 and zombie._death_strike == Zombie.DeathStrike.SABRE_GROUND,
 		"The first live Sabre strike launches a Baby Zombie from the one-block step")
-	zombie.set_physics_process(true)
 	var stone := lab.get_node("ArenaFixtures/StepPlatform/Collision") as CollisionShape3D
 	var floor := lab.get_node("Ground") as StaticBody3D
 	var lip_gravity := 0.0
