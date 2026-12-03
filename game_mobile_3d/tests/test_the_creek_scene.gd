@@ -128,8 +128,8 @@ func _check_hinterland(hinterland: Node3D) -> void:
 func _check_oak_grid(world: Node3D) -> void:
 	if world.sources.oak_variants == 0:
 		return
-	var trunks := world.dressing.find_children("OakTrunks*","StaticBody3D",false,false)
-	var visuals := world.dressing.find_children("MD2OakBatch*","MultiMeshInstance3D",false,false)
+	var trunks: Array[Node] = world.dressing.find_children("OakTrunks*","StaticBody3D",false,false)
+	var visuals: Array[Node] = world.dressing.find_children("MD2OakBatch*","MultiMeshInstance3D",false,false)
 	var locations := {}
 	var off_grid := 0
 	for body: StaticBody3D in trunks:
