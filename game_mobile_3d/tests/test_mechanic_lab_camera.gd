@@ -1185,6 +1185,9 @@ func check_aerial_floor_sparks(lab, point: Vector3, floor_time: float, slot: int
 	check(floor_count == 8, "One floor burst starts at the displayed floor impact in slot %d" % slot)
 
 func check_sabre_dive_presentation(lab) -> void:
+	check(lab._select_arena_layout(0), "The rendered Sabre dive starts in the empty arena")
+	lab._select_weapon(lab.Weapon.SABRE)
+	check(lab._equipped_weapon == lab.Weapon.SABRE, "The rendered dive equips Sabre")
 	lab.reset_player()
 	lab.set_process(true)
 	var landing: Array[int] = []
