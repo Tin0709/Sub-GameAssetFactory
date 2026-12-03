@@ -56,6 +56,7 @@ const SPLASH_NUMBER_UNDIMMED_COUNT := 12
 const SPLASH_NUMBER_MIN_OPACITY := 0.58
 const GROUND_SLAM_RADIUS := 0.68
 const COMPACT_GROUND_SLAM_RADIUS := 0.54
+const NEON_SLAM_SCALE := 2.25
 const GROUND_SLAM_MAX_NEIGHBORS := 8
 const GROUND_SLAM_DURATION := 0.23
 const GROUND_SLAM_MAX_CLIPS := 8
@@ -205,6 +206,7 @@ const PRESET_OPTIONS := {
 	"zombie_animation": ^"HUD/ZombieGait",
 	"render_scale": ^"HUD/RenderScale",
 	"frame_rate": ^"HUD/FrameRate",
+	"combat_fx_style": ^"HUD/ImpactFxPanel/Rows/CombatStyle",
 	"contact_spark_quality": ^"HUD/ImpactFxPanel/Rows/ContactSparkQuality",
 	"debris_quality": ^"HUD/ImpactFxPanel/Rows/DebrisQuality",
 	"health_bar_mode": ^"HUD/ImpactFxPanel/Rows/HealthBarMode",
@@ -286,6 +288,7 @@ var _tool_slam_ring: MeshInstance3D
 var _tool_slam_material: ShaderMaterial
 var _tool_slam_meshes: Dictionary[float, PlaneMesh] = {}
 var _tool_slam_radius := GROUND_SLAM_RADIUS
+var _neon_combat_fx := true
 var _ground_spark_material: ShaderMaterial
 var _landing_spark_origin := Vector3.INF
 var _blade_spark_origin := Vector3.INF
@@ -2495,6 +2498,13 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 	_slam_burst_normal = burst.normal
 	_slam_burst_serial = serial
 	_slam_burst_receiver_id = burst.receiver_id
+	if _neon_combat_fx and _tool_slam_opacity > 0.0:
+		var air_cues: Array = player.clips.get("AirAttack", {}).get("ground_effects", [])
+		if not air_cues.any(func(cue: Dictionary) -> bool: return cue.effect == MeleeTools.GroundEffect.SHOCKWAVE):
+			var support := _floor_landing_contact_at(point)
+			if not support.is_empty():
+				var contact_time: float = player.effects.clock + get_physics_process_delta_time()
+				_show_tool_slam_ring(support.position, support.surface, contact_time, support.normal, support.get("receiver"))
 	$Zombies.land_sabre(point, facing, serial, fall_height)
 	if player.gauntlets_equipped:
 		var support := _floor_landing_contact_at(point)
@@ -2667,7 +2677,7 @@ func _sample_arc_spark_cover(origin: Vector3, prefix := "") -> void:
 	var cover := {}
 	if origin.is_finite():
 		# The longest legacy spark lives for 0.3 s and travels under half a metre.
-		cover = _closest_effect_cover(origin, 0.50, MovementDust.COMBAT_PARTICLE_COVER_BOXES)
+		cover = _closest_effect_cover(origin, 0.61 if _neon_combat_fx else 0.50, MovementDust.COMBAT_PARTICLE_COVER_BOXES)
 	var axes: PackedVector4Array = cover.get("axes", PackedVector4Array())
 	_ground_spark_material.set_shader_parameter(prefix + "cover_count", axes.size() / 3)
 	_ground_spark_material.set_shader_parameter(prefix + "cover_cylinder_mask", cover.get("cylinder_mask", 0))
@@ -2676,7 +2686,8 @@ func _sample_arc_spark_cover(origin: Vector3, prefix := "") -> void:
 		_ground_spark_material.set_shader_parameter(prefix + "cover_axes", axes)
 
 func _setup_tool_slam_ring() -> void:
-	for radius: float in [GROUND_SLAM_RADIUS, COMPACT_GROUND_SLAM_RADIUS]:
+	for radius: float in [GROUND_SLAM_RADIUS, COMPACT_GROUND_SLAM_RADIUS,
+			GROUND_SLAM_RADIUS * NEON_SLAM_SCALE, COMPACT_GROUND_SLAM_RADIUS * NEON_SLAM_SCALE]:
 		var mesh := PlaneMesh.new()
 		mesh.size = Vector2.ONE * radius * 2.0
 		_tool_slam_meshes[radius] = mesh
@@ -2962,6 +2973,8 @@ static func _stone_caps_share_edge(cap: Rect2, next: Rect2) -> bool:
 func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, normal := Vector3.UP,
 		receiver: StaticBody3D = null, compact := false) -> void:
 	var radius := COMPACT_GROUND_SLAM_RADIUS if compact else GROUND_SLAM_RADIUS
+	if _neon_combat_fx:
+		radius *= NEON_SLAM_SCALE
 	var basis := Basis.looking_at(Vector3.BACK.slide(normal), normal, true)
 	var wave := Transform3D(basis, point + normal * GROUND_SLAM_HEIGHT)
 	var floor: CollisionShape3D = $Ground/Collision if receiver == null else receiver.get_node("Collision")
@@ -2974,6 +2987,7 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 			material = _tool_slam_material.duplicate() as ShaderMaterial
 	if not _sample_tool_slam_cover(point, wave, floor, material, radius):
 		return
+	material.set_shader_parameter(&"neon", _neon_combat_fx)
 	material.set_shader_parameter(&"tint", MovementDust.SURFACE_DUST[surface].lightened(0.36))
 	var duration := GROUND_SLAM_DURATION * _tool_slam_duration_scale
 	var receiver_id := receiver.get_instance_id() if receiver != null else 0
@@ -3234,7 +3248,7 @@ static func _join_slam_boxes(first: Dictionary, second: Dictionary) -> bool:
 func _sample_spark_walls(point := Vector3.INF) -> void:
 	var frame := Engine.get_physics_frames()
 	var has_contact := point.is_finite()
-	var contact_bounds := AABB(point, Vector3.ZERO).grow(ContactSparks.WALL_SEARCH_MARGIN) if has_contact else AABB()
+	var contact_bounds := AABB(point, Vector3.ZERO).grow(_contact_sparks.wall_search_margin()) if has_contact else AABB()
 	if _spark_wall_frame == frame:
 		if not has_contact or (_spark_wall_bounds.encloses(contact_bounds)
 				and (_spark_wall_origins.is_empty() or _spark_wall_origins.has(point))):
@@ -3903,6 +3917,11 @@ func _setup_impact_fx_controls() -> void:
 	if not button.visible:
 		return
 	button.toggled.connect(panel.set_visible)
+	var style := panel.get_node("Rows/CombatStyle") as OptionButton
+	style.add_item("Phong cách · Neon", 1)
+	style.add_item("Phong cách · Gốc", 0)
+	style.select(0)
+	style.item_selected.connect(_apply_impact_fx_settings.unbind(1))
 	var picker := panel.get_node("Rows/ContactSparkQuality") as OptionButton
 	picker.add_item("Số tia · Đầy đủ", SparkBudget.FULL)
 	picker.add_item("Số tia · Cân bằng", SparkBudget.BALANCED)
@@ -3933,6 +3952,9 @@ func _apply_impact_fx_settings() -> void:
 		$Zombies.health_bars.set_focus_only($HUD/ImpactFxPanel/Rows/HealthBarMode.get_selected_id() == 1)
 	var opacity: float = $HUD/ImpactFxPanel/Rows/Opacity/Slider.value
 	var duration: float = $HUD/ImpactFxPanel/Rows/Duration/Slider.value
+	var style_id: int = $HUD/ImpactFxPanel/Rows/CombatStyle.get_selected_id()
+	if style_id >= 0:
+		_neon_combat_fx = style_id == 1
 	var budget: int = $HUD/ImpactFxPanel/Rows/ContactSparkQuality.get_selected_id()
 	var spawn_scale: float = SPARK_SPAWN_SCALES.get(budget, 1.0)
 	_hit_sparks_enabled = spawn_scale > 0.0
@@ -3944,13 +3966,18 @@ func _apply_impact_fx_settings() -> void:
 	$HUD/ImpactFxPanel/Rows/Duration/Value.text = "Thời gian tia · %d%%" % roundi(duration)
 	if _ground_spark_material != null:
 		_ground_spark_material.set_shader_parameter(&"opacity_scale", opacity * 0.01)
+		_ground_spark_material.set_shader_parameter(&"neon", _neon_combat_fx)
+		player.effects.sparks.extra_cull_margin = 0.10 if _neon_combat_fx else 0.0
 	player.effects.spark_duration_scale = duration * 0.01
+	player.effects.neon_combat = _neon_combat_fx
 	if _contact_sparks != null:
+		_contact_sparks.set_neon_style(_neon_combat_fx)
 		_contact_sparks.set_opacity(opacity * 0.01)
 		_contact_sparks.duration_scale = duration * 0.01
 		_contact_sparks.set_budget_scale(spawn_scale)
 	for projectile: CrossPollinator in [_crossbow, _bow]:
 		if projectile != null:
+			projectile.set_neon_style(_neon_combat_fx)
 			projectile.set_impact_spark_quality(opacity * 0.01, duration * 0.01, spawn_scale)
 	_apply_weapon_vfx_settings()
 
@@ -3966,6 +3993,9 @@ func _apply_weapon_vfx_settings() -> void:
 	_tool_slam_opacity = slam * 0.01
 	if _tool_slam_material != null:
 		_tool_slam_material.set_shader_parameter(&"opacity_scale", _tool_slam_opacity)
+		_tool_slam_material.set_shader_parameter(&"neon", _neon_combat_fx)
+		if not _next_tool_slam.is_empty():
+			_next_tool_slam.material.set_shader_parameter(&"neon", _neon_combat_fx)
 		if _tool_slam_opacity == 0.0:
 			_tool_slam_ring.hide()
 	var trail_opacity := ribbon * 0.01
@@ -3975,6 +4005,7 @@ func _apply_weapon_vfx_settings() -> void:
 		var melee_material := blade_ribbon.material_override
 		if melee_material is ShaderMaterial:
 			melee_material.set_shader_parameter(&"opacity_scale", trail_opacity)
+			melee_material.set_shader_parameter(&"neon", _neon_combat_fx)
 		elif melee_material is StandardMaterial3D:
 			melee_material.albedo_color = Color(melee_material.albedo_color, trail_opacity)
 	for projectile: CrossPollinator in [_crossbow, _bow]:

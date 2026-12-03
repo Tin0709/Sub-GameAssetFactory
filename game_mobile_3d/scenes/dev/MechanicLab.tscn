@@ -286,6 +286,10 @@ theme_override_styles/panel = SubResource("defeat_card")
 layout_mode = 2
 theme_override_constants/separation = 4
 
+[node name="CombatStyle" type="OptionButton" parent="HUD/ImpactFxPanel/Rows"]
+layout_mode = 2
+focus_mode = 0
+
 [node name="ContactSparkQuality" type="OptionButton" parent="HUD/ImpactFxPanel/Rows"]
 layout_mode = 2
 focus_mode = 0
