@@ -7,6 +7,8 @@ const DOORS := [
 	["Gas Station","gas_station",Vector2(-69.445,-12.884)],
 	["Shops grocery","shops",Vector2(-49.115,-10.58)],
 	["Shops diner","shops",Vector2(-41.415,-10.58)],
+	["Shops garage west","shops",Vector2(-35.737,-10.59)],
+	["Shops garage east","shops",Vector2(-32.446,-10.59)],
 	["Clinic","clinic",Vector2(-17.84,-11.61)],
 	["Fire Station","fire_station",Vector2(7.76,-13.18)],
 	["Small Motel 01","small_motel",Vector2(28.02,-21.4)],
