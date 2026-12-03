@@ -65,6 +65,8 @@ func _check_water(water: Node) -> void:
 	var has_cascade := false
 	var has_cascade_turn := false
 	var has_rapids := false
+	var sloping_vertices := 0
+	var falling_vertices := 0
 	for child: MeshInstance3D in water.get_children():
 		var arrays: Array = child.mesh.surface_get_arrays(0)
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -74,10 +76,12 @@ func _check_water(water: Node) -> void:
 			if normals[i].y < 0.5:
 				has_cascade = has_cascade or field.a > 0.94
 				has_cascade_turn = has_cascade_turn or (field.a > 0.94 and absf(normals[i].x) > 0.9)
+				falling_vertices += int(field.a > 0.94)
 			elif field.a > 0.1:
 				directions[Vector2i(roundi(field.g * 8.0), roundi(field.b * 8.0))] = true
 				has_bank = has_bank or field.r > 0.49
 				has_rapids = has_rapids or field.a > 0.6
+				sloping_vertices += int(normals[i].y < 0.9997 and normals[i].y > 0.98)
 			else:
 				has_pond = has_pond or (absf(field.g - 0.5) < 0.01 and absf(field.b - 0.5) < 0.01)
 	check(directions.size() > 3, "The creek current should follow more than one bearing")
@@ -85,6 +89,8 @@ func _check_water(water: Node) -> void:
 	check(has_pond, "The pond should have no advected current")
 	check(has_rapids and has_cascade, "Rapids and descending water need their own motion")
 	check(has_cascade_turn, "Waterfall ledges should stagger across the channel")
+	check(sloping_vertices >= 45, "The current should follow long shallow grades between pools")
+	check(falling_vertices <= 82, "Most of the channel must flow without vertical waterfall sheets")
 
 
 func _check_fences(world: Node3D) -> void:
