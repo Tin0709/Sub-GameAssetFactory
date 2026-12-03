@@ -51,6 +51,8 @@ const WALL_APPROACH_SHOULDER_COS := 0.06
 const WALL_APPROACH_SHOULDER_BIAS := 0.04
 const SABRE_HANDOFF_SHOULDER_SWING_COS := cos(deg_to_rad(20.0))
 const BABY_ATTACK_HANDOFF_SWEEP_TICKS := 2
+const PURSUIT_HANDOFF_SWEEP := 0.16
+const PURSUIT_HANDOFF_SWEEP_MARGIN := 0.045
 const WALL_SLIDE_MIN_GAP := 4.0 * SOURCE_ANCHOR_TOLERANCE
 const FIRST_WALL_SHOULDER_SLIDE_MIN_GAP := 0.17
 const TUNED_LIMB_RECOVERY_GAP := 8.0 * SOURCE_ANCHOR_TOLERANCE
@@ -89,6 +91,7 @@ var _prepared_source_joints: Array[PhysicalPart]
 var _wall_handoff_frame := -1
 var _launch_frame := -1
 var _corner_shoulder_bias_started := false
+var pursuit_handoff_direction := Vector3.ZERO
 var _tuned_wall_poses: Dictionary[String, Vector3]
 var _baby_handoff_wall_entries: Dictionary[String, Dictionary]
 var joint_span_multiplier := 1.0
@@ -738,6 +741,9 @@ func _handoff_wall_clearance() -> Vector3:
 	var shoulder_blocked_by_wall := reconcile_attack_shoulders and (
 		not sweep_baby_attack_handoff or not _baby_shoulder_near_wall.is_empty()) and _fit_attack_shoulders()
 
+	if not pursuit_handoff_direction.is_zero_approx() and not only_lab_floor and not use_tuned_wall_sweep:
+		_fit_pursuit_handoff()
+
 	# Only skip the detailed queries when the entire captured rig clears terrain.
 	var bounds: AABB
 	var collision_mask := 0
@@ -891,6 +897,41 @@ func _clear_sabre_shoulder_handoff(space: PhysicsDirectSpaceState3D, wall: RID, 
 			return shift
 	return shift + clearance
 
+func _fit_pursuit_handoff() -> void:
+	var terrain := _lab_terrain_bounds_for_tick()
+	if terrain.size() < 2:
+		return
+	var travel := pursuit_handoff_direction * PURSUIT_HANDOFF_SWEEP
+	for name: String in ["Head", "Arm.L", "Arm.R"]:
+		var part: PhysicalBone3D = bodies[name]
+		var pose: Transform3D = current[name]
+		var joint: Dictionary = source_joints[name]
+		var gap: Vector3 = (current[joint.parent] * joint.parent_frame).origin - (pose * joint.child_frame).origin
+		var distance := gap.length()
+		if distance <= 2.5 * SOURCE_ANCHOR_TOLERANCE:
+			continue
+		var collider := part.get_child(0) as CollisionShape3D
+		var shape := collider.shape as BoxShape3D
+		if shape == null:
+			continue
+		var bounds := (pose * collider.transform) * AABB(-0.5 * shape.size, shape.size)
+		var reach := bounds.merge(AABB(bounds.position + travel, bounds.size)).grow(PURSUIT_HANDOFF_SWEEP_MARGIN)
+		var beside_wall := false
+		for index in range(1, terrain.size()):
+			if reach.intersects(terrain[index]):
+				beside_wall = true
+				break
+		if not beside_wall or not _test_projection_motion(part, pose, travel):
+			continue
+		var wall := _projection_hit.get_collider() as PhysicsBody3D
+		if not _is_fixed_wall(wall) or absf(_projection_hit.get_collision_normal().y) >= MAX_WALL_NORMAL_Y:
+			continue
+		# Leave the authored joint tolerance. Only apply a shift whose entire
+		# path is clear before the wall can load that limb on the first solve.
+		var motion := (gap * (1.0 - SOURCE_ANCHOR_TOLERANCE / distance)).limit_length(HANDOFF_MAX_SHIFT)
+		if not _test_projection_motion(part, pose, motion):
+			_translate_handoff_part(name, part, motion)
+
 func _fit_attack_shoulders(shift := Vector3.ZERO) -> bool:
 	# A&S can translate the shoulders during windup. Seat the MD2 joints
 	# before the first solve so the cone joints start from connected anchors.
@@ -921,13 +962,16 @@ func _fit_attack_shoulders(shift := Vector3.ZERO) -> bool:
 						blocked_by_wall = true
 						break
 				continue
-		var bone := arm.get_bone_id()
-		var parent_pose := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone))
-		skeleton.set_bone_pose_position(bone, skeleton.get_bone_pose_position(bone) + parent_pose.basis.inverse() * motion)
-		# Shift both samples so reseating the joint contributes no launch velocity.
-		current[name] = pose.translated(motion)
-		previous[name] = previous[name].translated(motion)
+		_translate_handoff_part(name, arm, motion)
 	return blocked_by_wall
+
+func _translate_handoff_part(name: String, part: PhysicalBone3D, motion: Vector3) -> void:
+	var bone := part.get_bone_id()
+	var parent_pose := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone))
+	skeleton.set_bone_pose_position(bone, skeleton.get_bone_pose_position(bone) + parent_pose.basis.inverse() * motion)
+	# Shift both samples so reseating the joint contributes no launch velocity.
+	current[name] = current[name].translated(motion)
+	previous[name] = previous[name].translated(motion)
 
 
 func _fit_shoulder_between_wall_faces(arm: PhysicalBone3D, space: PhysicsDirectSpaceState3D,

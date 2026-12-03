@@ -1953,6 +1953,8 @@ func _update_death(delta: float) -> void:
 		if is_baby:
 			launch_impulse *= BABY_DEATH_LAUNCH_SCALE
 		var direction := Vector3.FORWARD if _death_direction.is_zero_approx() else _death_direction
+		if lab_floor and source_rig and sabre_finisher and not is_baby +				and animation.assigned_animation == ActionsStuff.PURSUIT:
+			ragdoll.pursuit_handoff_direction = direction
 		var floor_impact_limb_share := 0.0
 		if sabre_finisher:
 			floor_impact_limb_share = SABRE_FINISHER_FLOOR_LIMB_SHARE
