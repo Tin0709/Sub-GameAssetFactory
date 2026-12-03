@@ -361,6 +361,7 @@ func _fit_overview() -> void:
 	var dimensions := get_viewport().get_visible_rect().size
 	var width := Terrain.X_MAX - Terrain.X_MIN
 	var depth := Terrain.Z_MAX - Terrain.Z_MIN
+	overview_camera.position.x = (Terrain.X_MIN + Terrain.X_MAX) * .5
 	overview_camera.size = maxf(depth*.95, (width+13.) / maxf(1.,dimensions.x / maxf(1.,dimensions.y)))
 
 
@@ -383,7 +384,8 @@ func _process(delta: float) -> void:
 		set_hour(DayNight.advance(hour, delta, Graphics.PROFILE.cycle_minutes * 60.))
 	_follow_camera(delta)
 	var spot := Vector2(player.global_position.x, player.global_position.z)
-	var near_edge := absf(spot.x) > Terrain.X_MAX-2.0 or absf(spot.y) > Terrain.Z_MAX-2.0
+	var near_edge := spot.x < Terrain.X_MIN+2.0 or spot.x > Terrain.X_MAX-2.0 \
+		or spot.y < Terrain.Z_MIN+2.0 or spot.y > Terrain.Z_MAX-2.0
 	$HUD/MapLimit.visible = near_edge and not _overview
 	for item: Dictionary in _roofs:
 		var difference: Vector2 = (spot - item.site).abs()

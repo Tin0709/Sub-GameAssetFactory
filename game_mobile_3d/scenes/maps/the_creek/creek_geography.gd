@@ -6,6 +6,10 @@ const ROAD_HALF_WIDTH := 3.5
 const SIDEWALK_WIDTH := 2.0
 const SITE_SCALE := Vector2(108.0 / 88.0, 1.2)
 const TOWN_CORE := Rect2(-108.0,-66.0,216.0,132.0)
+const EAST_TRAILHEAD_X := 142.75
+const EAST_TRAILHEAD_DRIVE_HALF_WIDTH := 2.4
+const EAST_STOREHOUSE_SITE := Vector2(146.7,-17.0)
+const EAST_TRAILHEAD_YARD := Rect2(140.9,-17.45,10.25,5.55)
 const POND_SITE := Vector2(74, 43)
 const FOOTBRIDGE_SITE := Vector2(-23, 31)
 const POND_CENTER := Vector2(POND_SITE.x * SITE_SCALE.x, ROAD_Z + (POND_SITE.y - ROAD_Z) * SITE_SCALE.y)
@@ -129,6 +133,18 @@ const OUTLYING_RISES := [
 	[Vector2(-59,71),Vector2(30,18),2.1], [Vector2(-20,-76),Vector2(31,13),2.35],
 	[Vector2(39,-70),Vector2(18,14),1.85], [Vector2(105,-51),Vector2(25,21),2.6],
 	[Vector2(116,39),Vector2(19,22),1.85], [Vector2(62,72),Vector2(25,19),2.1],
+	[Vector2(144,-38.6),Vector2(18,15),3.9], [Vector2(154.1,-58.2),Vector2(14,17),3.25],
+	[Vector2(153,24),Vector2(12,17),2.85], [Vector2(145,58),Vector2(15,20),3.8],
+]
+const EAST_NORTH_WALK: Array[Vector2] = [
+	Vector2(142.7,-15.55), Vector2(141.8,-19.0), Vector2(139.2,-23.8),
+	Vector2(135.0,-28.85), Vector2(130.5,-30.6), Vector2(123.9,-26.6),
+	Vector2(119.8,-19.4), Vector2(119.4,-10.0), Vector2(119.4,-8.05),
+]
+const EAST_FARM_WALK: Array[Vector2] = [
+	Vector2(EAST_TRAILHEAD_X,0.2), Vector2(142.65,7.1), Vector2(145.6,14.9),
+	Vector2(143.5,22.8), Vector2(138.8,29.5), Vector2(132.0,32.6),
+	Vector2(124.0,29.8), Vector2(117.0,25.0),
 ]
 const RIDGE_TRAIL: Array[Vector2] = [
 	Vector2(64.2,-8.0), Vector2(63.8,-17.0), Vector2(63.5,-22.0),
@@ -427,6 +443,21 @@ static func sample(world: Vector2) -> Vector4:
 				break
 			if distance < width+3.0:
 				height *= smoothstep(width,width+3.0,distance)
+	if x >= 115.2 and x <= 153.0 and z > -33.8 and z < 35.6:
+		var footpath := EAST_NORTH_WALK if z < -1.0 else EAST_FARM_WALK
+		var distance := sqrt(_path_distance_squared(point,footpath))
+		var width := 1.15 + .18*sin(x*.42+z*.67)
+		if distance <= width:
+			height = 0.0
+			surface = Surface.RIDGE_PATH if z < -1.0 else Surface.DIRT
+		elif distance < width+2.0 and surface == Surface.GRASS:
+			height *= smoothstep(width,width+2.0,distance)
+		if EAST_TRAILHEAD_YARD.has_point(point) or Rect2(142.8,-20.2,7.8,4.4).has_point(point):
+			height = 0.0
+			surface = Surface.GRAVEL
+		if z > -13.25 and z < -7.75 and absf(x-EAST_TRAILHEAD_X) <= EAST_TRAILHEAD_DRIVE_HALF_WIDTH:
+			height = 0.0
+			surface = Surface.ROAD
 
 	var water_height: float = NAN
 	var water := Water.DRY
@@ -515,7 +546,8 @@ static func street_surface(z: float, x: float = INF) -> int:
 		if z < ROAD_Z:
 			var site_x := x / SITE_SCALE.x
 			if absf(site_x - EAST_SERVICE_X) <= EAST_SERVICE_ROAD_HALF_WIDTH \
-					or absf(site_x - FIRE_APRON_EXIT_X) <= FIRE_APRON_EXIT_HALF_WIDTH:
+					or absf(site_x - FIRE_APRON_EXIT_X) <= FIRE_APRON_EXIT_HALF_WIDTH \
+					or absf(site_x - EAST_TRAILHEAD_X) <= EAST_TRAILHEAD_DRIVE_HALF_WIDTH:
 				return Surface.ROAD
 		return Surface.SIDEWALK
 	return -1

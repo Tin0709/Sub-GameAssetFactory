@@ -3,7 +3,8 @@ extends Node3D
 
 const Geography = preload("res://scenes/maps/the_creek/creek_geography.gd")
 const X_MIN := -160
-const X_MAX := 160
+const EAST_COUNTRYSIDE_START := 160
+const X_MAX := 192
 const Z_MIN := -96
 const Z_MAX := 96
 const CHUNK_SIZE := 16
@@ -215,7 +216,7 @@ func _scenic_chunk(edge: String, first: int, end: int, materials: Dictionary, wa
 				run_kind = kind
 			var outside_x := Vector2(box.end.x+.1,box.get_center().y)
 			var outside_z := Vector2(box.get_center().x,box.end.y+.1)
-			if absf(outside_x.x) <= X_MAX + SCENIC_DEPTH:
+			if outside_x.x <= X_MAX + SCENIC_DEPTH:
 				_hinterland_wall(surfaces[ScenicSurface.ROCK],b,c,_scenic_sample(outside_x).x,Vector3.RIGHT,origin)
 			if absf(outside_z.y) <= Z_MAX + SCENIC_DEPTH:
 				_hinterland_wall(surfaces[ScenicSurface.ROCK],c,d,_scenic_sample(outside_z).x,Vector3.BACK,origin)

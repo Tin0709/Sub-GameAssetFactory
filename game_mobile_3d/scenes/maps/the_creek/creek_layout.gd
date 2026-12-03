@@ -24,6 +24,7 @@ const REVIEW_POINTS := {
 	"Farm Pond": Vector2(72.4,36.65),
 	"Creek": Vector2(-25, 28),
 	"Cliffs": Vector2(69.2,-27.2),
+	"East Trailhead": Vector2(146.0,-12.05),
 }
 
 # Southern lips of the raised cottage plots in world metres.
@@ -50,6 +51,7 @@ const BUILDINGS := [
 	["Farms", "silo", "Silo", 26., 13., 3.1, 3.1, false],
 	["Farms", "workshop", "Farm Workshop", 56., 25., 11.2, 10., true],
 	["Farms", "greenhouse", "Greenhouse", -25., 22., 6.4, 6.4, true],
+	["Neighborhood", "east_trail_storehouse", "East Trail Storehouse", Geography.EAST_STOREHOUSE_SITE.x, Geography.EAST_STOREHOUSE_SITE.y, 7.0, 5.6, true],
 ]
 
 const PROPS := [
@@ -154,6 +156,10 @@ const INTERIOR_COLLISION := {
 		[Vector3(0.,.586,-1.77),Vector3(2.49,1.03,1.47)],
 		[Vector3(-1.29,.43,.51),Vector3(.98,.72,1.47)],
 		[Vector3(1.53,.38,-.50),Vector3(.59,.65,.99)],
+	],
+	"east_trail_storehouse":[
+		[Vector3(-2.12,.54,-1.39),Vector3(1.46,.94,.74)],
+		[Vector3(2.37,.86,-.55),Vector3(.55,1.56,2.58)],
 	],
 	"barn":[
 		[Vector3(-2.57,.70,-.17),Vector3(3.36,1.17,5.82)],
