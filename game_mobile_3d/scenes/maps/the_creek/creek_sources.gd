@@ -60,13 +60,17 @@ func _external_directory(key: String, defaults: String) -> String:
 
 
 func _verified_texture(path: String, digest: String) -> ImageTexture:
-	if not FileAccess.file_exists(path) or FileAccess.get_sha256(path) != digest:
+	if not _matches_digest(path,digest):
 		return null
 	var image := Image.load_from_file(path)
 	if image == null or image.is_empty():
 		return null
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
+
+
+func _matches_digest(path: String, digest: String) -> bool:
+	return FileAccess.file_exists(path) and FileAccess.get_sha256(path) == digest
 
 
 func landscape_materials() -> Dictionary:

@@ -100,8 +100,19 @@ func _check_water(water: Node) -> void:
 
 func _check_fences(world: Node3D) -> void:
 	var fences := world.find_children("FenceCollision*","StaticBody3D",true,false)
+	var graphics := world.find_children("FieldFence*","MultiMeshInstance3D",true,false)
 	var dry_panels := 0
 	var wet_panels := 0
+	var visible_panels := 0
+	for batch: MultiMeshInstance3D in graphics:
+		var source := batch.multimesh.mesh
+		visible_panels += batch.multimesh.instance_count
+		if world.sources.fence_verified:
+			check(source.get_aabb().size.is_equal_approx(Vector3(1.0,1.0,.25)),
+				"The preview must use the original PlainsA1 fence module")
+			var wood := source.surface_get_material(0) as StandardMaterial3D
+			check(wood != null and wood.albedo_texture != null,
+				"The local MD2 fence must include its source atlas")
 	for body: StaticBody3D in fences:
 		for collider: CollisionShape3D in body.get_children():
 			var box := collider.shape as BoxShape3D
@@ -115,6 +126,7 @@ func _check_fences(world: Node3D) -> void:
 				dry_panels += 1
 	check(dry_panels > 40, "Dry fence lines should retain panels and collision")
 	check(wet_panels == 0, "Fence panels must not hang into the creek")
+	check(visible_panels == dry_panels + wet_panels, "Each fence panel has matching collision")
 
 
 func _check_hinterland(hinterland: Node3D) -> void:

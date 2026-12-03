@@ -16,6 +16,7 @@ const OAK_BLOCK_OFFSETS: Array[Vector2] = [Vector2.ZERO,Vector2.LEFT,Vector2.RIG
 var tree_count := 0
 var _world: Node3D
 var _terrain: Terrain
+var _fence_mesh: Mesh
 var _lamp_data: Array[Dictionary] = []
 var _hour := 12.
 var _creek_audio: Array[AudioStreamPlayer3D] = []
@@ -24,6 +25,7 @@ var _creek_audio: Array[AudioStreamPlayer3D] = []
 func build(world: Node3D, stone_paving: Material) -> void:
 	_world = world
 	_terrain = world.terrain
+	_fence_mesh = _world.sources.fence_mesh()
 	_water()
 	_creek_ambience()
 	_road_paint()
@@ -206,21 +208,10 @@ func place(folder: String, id: String, district: String, p: Vector2, yaw: float)
 
 
 func _fence(district: String, points: Array[Vector2]) -> void:
-	var prefab: Node3D = _world.sources.model("kit","fence")
-	if prefab == null:
+	if _fence_mesh == null:
 		return
-	var view := prefab.find_child("*", true, false)
-	var mesh: Mesh
-	if view is MeshInstance3D:
-		mesh = view.mesh
-	for child: MeshInstance3D in prefab.find_children("*","MeshInstance3D",true,false):
-		mesh = child.mesh
-		break
-	if prefab is MeshInstance3D:
-		mesh = prefab.mesh
-	prefab.free()
-	if mesh == null:
-		return
+	var bounds := _fence_mesh.get_aabb()
+	var alignment := Vector3(-bounds.get_center().x,-bounds.position.y,-bounds.get_center().z)
 	var positions: Array[Transform3D] = []
 	var blockers := StaticBody3D.new()
 	blockers.name = "FenceCollision"
@@ -228,26 +219,26 @@ func _fence(district: String, points: Array[Vector2]) -> void:
 	for j in range(points.size()-1):
 		var first := Layout.from_reference(points[j])
 		var delta := Layout.from_reference(points[j+1]) - first
-		var count := maxi(1,roundi(delta.length()/2.37))
+		var count := maxi(1,roundi(delta.length()/bounds.size.x))
 		var length := delta.length()/float(count)
 		var angle := -delta.angle()
-		var basis := Basis(Vector3.UP,angle).scaled_local(Vector3(length/2.37,1.,1.))
+		var basis := Basis(Vector3.UP,angle).scaled_local(Vector3(length/bounds.size.x,1.,1.))
 		for i in range(count):
 			var point := first + delta * (float(i) + .5) / float(count)
 			var ground := _fence_ground(point, delta / count)
 			if not is_finite(ground):
 				continue
-			positions.append(Transform3D(basis,Vector3(point.x,ground,point.y)))
+			positions.append(Transform3D(basis,Vector3(point.x,ground,point.y) + basis * alignment))
 			var shape := BoxShape3D.new()
-			shape.size = Vector3(length,.93,.18)
+			shape.size = Vector3(length,bounds.size.y,bounds.size.z)
 			var collider := CollisionShape3D.new()
 			collider.shape = shape
-			collider.transform = Transform3D(Basis(Vector3.UP,angle),Vector3(point.x,ground+.47,point.y))
+			collider.transform = Transform3D(Basis(Vector3.UP,angle),Vector3(point.x,ground+bounds.size.y*.5,point.y))
 			blockers.add_child(collider)
 	if positions.is_empty():
 		blockers.free()
 		return
-	var batch := _multimesh(mesh,positions)
+	var batch := _multimesh(_fence_mesh,positions)
 	batch.name = "FieldFence"
 	_world.district(district).add_child(batch)
 	_world.district(district).add_child(blockers,true)
