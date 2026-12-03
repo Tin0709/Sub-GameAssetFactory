@@ -83,7 +83,8 @@ func traverse(lab, label: String, options: Dictionary) -> void:
 		check(maximum_lateral_speed <= options.lateral_speed_limit,
 			label + " preserves travel speed parallel to the riser")
 	results.append({"case": label, "highest_m": highest, "max_rise_m": maximum_rise,
-		"ascent_ticks": ascent_ticks, "blocked_ticks": blocked_ticks, "reached": reached, "clips": seen_clips.keys()})
+		"ascent_ticks": ascent_ticks, "blocked_ticks": blocked_ticks, "reached": reached, "clips": seen_clips.keys(),
+		"max_lateral_m_s": maximum_lateral_speed})
 	player._reset_map_actor_at(Vector3(0, 0.03, 0))
 	collider.free()
 	if ceiling != null:
