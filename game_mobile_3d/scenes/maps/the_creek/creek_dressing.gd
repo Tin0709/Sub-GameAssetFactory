@@ -42,9 +42,9 @@ func _places() -> void:
 			pole.add_child(light)
 			_lamp_data.append({"light":light, "point":point})
 	for row: Array in [
-		["Farms","tractor",25.,24.,-34.], ["Farms","hand_pump",48.,30.,0.],
-		["Farms","water_tower",-36.,19.,0.], ["Farms","pasture_shelter",62.,13.,0.],
-		["Neighborhood","detached_garage",59.,-19.,0.],
+		["Farms","farm_tractor",25.,24.,-34.], ["Farms","farm_well",48.,30.,0.],
+		["Farms","farm_water_tower",-36.,19.,0.], ["Farms","pasture_shelter",62.,13.,0.],
+		["Neighborhood","house_garage",59.,-19.,0.],
 	]:
 		place("buildings", row[1], row[0], Vector2(row[2], row[3]), row[4])
 	_fence("Neighborhood", [Vector2(-49,-30), Vector2(-49,-38), Vector2(-4,-38), Vector2(-4,-30)])

@@ -47,6 +47,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	var started := Time.get_ticks_msec()
+	DisplayServer.window_set_title("The Creek | GameAssetFactory")
 	get_viewport().msaa_3d = Viewport.MSAA_2X
 	for district: String in Layout.DISTRICTS:
 		var node := Node3D.new()

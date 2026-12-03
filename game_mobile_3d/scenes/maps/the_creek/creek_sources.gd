@@ -63,9 +63,11 @@ func landscape_materials() -> Dictionary:
 		if terrain_verified and TILE_LAYER.has(surface):
 			var index: int = TILE_LAYER[surface]
 			if not textures.has(index):
-				textures[index] = ImageTexture.create_from_image(tiles.get_layer_data(index))
-			material.albedo_texture = textures[index]
-			material.albedo_color = SURFACE_TINT[surface]
+				var image := tiles.get_layer_data(index)
+				textures[index] = ImageTexture.create_from_image(image) if image != null else null
+			if textures[index] != null:
+				material.albedo_texture = textures[index]
+				material.albedo_color = SURFACE_TINT[surface]
 		result[surface] = material
 	return result
 
