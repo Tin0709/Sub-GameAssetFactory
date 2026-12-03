@@ -301,6 +301,7 @@ var _tool_slam_pending := false
 var _tool_slam_receiver_id := 0
 var _next_tool_slam: Dictionary
 var _pending_melee_pipeline_samples: Array[Callable] = []
+var _pending_air_attack_pipeline_samples: Array[Callable] = []
 var _pending_crowd_feedback_samples: Array[Callable] = []
 var _tool_slam_duration := GROUND_SLAM_DURATION
 var _tool_slam_duration_scale := 1.0
@@ -1957,13 +1958,18 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 	var now := Time.get_ticks_usec()
 	var previous := _last_combat_preparation_frame_us
 	_last_combat_preparation_frame_us = now
-	if previous == 0 or not player.is_on_floor() \
-			or player.combat_requested or player.combo.active() or player.bow_busy():
+	if previous == 0:
 		_slow_renderer_idle_us = 0
 		return false
 	var frame_rate := Engine.max_fps if Engine.max_fps > 0 else Engine.physics_ticks_per_second
 	var elapsed := now - previous
 	var slow_frame := elapsed > 1500000.0 / frame_rate
+	if not player.is_on_floor():
+		_slow_renderer_idle_us = 0
+		return _prepare_air_attack_pipeline_sample() if not early_crowd and not slow_frame else false
+	if player.combat_requested or player.combo.active() or player.bow_busy():
+		_slow_renderer_idle_us = 0
+		return false
 	var prepare_crossbow_look: bool = has_crossbow_look and not early_crowd \
 		and _equipped_weapon == Weapon.CROSS_POLLINATOR and player.active_clip == "Idle" \
 		and player._idle_wait >= CROSSBOW_LOOK_PREPARE_IDLE_SECONDS and not player.combo.held \
@@ -1998,7 +2004,9 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 	elif prepare_crossbow_look:
 		_prepare_crossbow_look()
 	elif not _pending_melee_pipeline_samples.is_empty():
-		_prepare_pipeline_sample(_pending_melee_pipeline_samples.pop_front())
+		var sample: Callable = _pending_melee_pipeline_samples.pop_front()
+		_pending_air_attack_pipeline_samples.erase(sample)
+		_prepare_pipeline_sample(sample)
 	elif can_import_crossbow and not _pending_crossbow_mesh_loads.is_empty():
 		var mesh_name: StringName = _pending_crossbow_mesh_loads.keys().front()
 		var import_mesh := _pending_crossbow_mesh_loads[mesh_name]
@@ -2012,6 +2020,19 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 		player.prepare_gauntlet_clip(_pending_gauntlet_clips.pop_front())
 	else:
 		return false
+	return true
+
+func _prepare_air_attack_pipeline_sample() -> bool:
+	if _pending_air_attack_pipeline_samples.is_empty() or player.velocity.y >= 0.0 \
+			or player.combo.phase != &"air_attack" or player.combo.air_landing_started:
+		return false
+	# The first scene draws also prepare body cover and landing dust.
+	if not $CombatEffects.find_children("*PipelineSample", "Node3D", false, false).is_empty():
+		return false
+	var sample: Callable = _pending_air_attack_pipeline_samples.pop_front()
+	_pending_melee_pipeline_samples.erase(sample)
+	# The gameplay camera follows the last support height during a fall.
+	_prepare_pipeline_sample(sample, _camera_support_height)
 	return true
 
 func _player_still_for_preparation() -> bool:
@@ -2746,7 +2767,10 @@ func _setup_tool_slam_ring() -> void:
 func _queue_melee_pipeline_samples() -> void:
 	if RenderingServer.get_current_rendering_method() != &"mobile" or DisplayServer.get_name() == "headless":
 		return
-	_pending_melee_pipeline_samples.append(_make_ground_slam_pipeline_sample)
+	var ground_slam := _make_ground_slam_pipeline_sample
+	var ribbon: Callable = player.effects.make_ribbon_pipeline_sample
+	_pending_air_attack_pipeline_samples.append_array([ribbon, ground_slam])
+	_pending_melee_pipeline_samples.append(ground_slam)
 	_pending_crowd_feedback_samples.append(_make_player_hit_pipeline_sample.bind(_player_flash_meshes.duplicate()))
 	if _movement_dust != null:
 		_pending_melee_pipeline_samples.append(_movement_dust.make_ground_sprite_pipeline_sample)
@@ -2754,16 +2778,21 @@ func _queue_melee_pipeline_samples() -> void:
 		_pending_melee_pipeline_samples.append(_movement_wind.make_cover_pipeline_sample)
 	if _zombie_step_dust != null or _zombie_damage_numbers != null:
 		_pending_crowd_feedback_samples.append(_make_dust_and_damage_pipeline_sample)
-	_pending_melee_pipeline_samples.append(player.effects.make_ribbon_pipeline_sample)
+	_pending_melee_pipeline_samples.append(ribbon)
 	_pending_melee_pipeline_samples.append(_make_contact_light_pipeline_sample)
 	if _contact_sparks != null:
-		_pending_melee_pipeline_samples.append(_make_contact_batch_pipeline_sample.bind(
-			_contact_sparks.get_node("Streaks"), &"ContactSparksPipelineSample"))
+		var sparks := _make_contact_batch_pipeline_sample.bind(
+			_contact_sparks.get_node("Streaks"), &"ContactSparksPipelineSample")
+		_pending_melee_pipeline_samples.append(sparks)
+		_pending_air_attack_pipeline_samples.append(sparks)
 	if _zombie_damage_numbers != null:
-		_pending_melee_pipeline_samples.append(_make_contact_batch_pipeline_sample.bind(
-			_zombie_damage_numbers, &"DamageNumbersPipelineSample"))
-	_pending_melee_pipeline_samples.append(_make_contact_batch_pipeline_sample.bind(
-		player.effects.sparks, &"GroundSparksPipelineSample"))
+		var numbers := _make_contact_batch_pipeline_sample.bind(
+			_zombie_damage_numbers, &"DamageNumbersPipelineSample")
+		_pending_melee_pipeline_samples.append(numbers)
+		_pending_air_attack_pipeline_samples.append(numbers)
+	var ground_sparks := _make_contact_batch_pipeline_sample.bind(player.effects.sparks, &"GroundSparksPipelineSample")
+	_pending_melee_pipeline_samples.append(ground_sparks)
+	_pending_air_attack_pipeline_samples.append(ground_sparks)
 	# Include the first rendered frames of the Bow charge and shared arrow effects.
 	_pending_melee_pipeline_samples.append(Bow.make_charge_pipeline_sample)
 	_pending_melee_pipeline_samples.append(CrossPollinator.ImpactSparks.make_pipeline_sample)
@@ -2786,7 +2815,7 @@ func _prepare_landing_dust_pipeline_samples() -> void:
 	RenderingServer.frame_post_draw.connect(
 		_prepare_pipeline_sample.bind(_movement_dust.make_ground_sprite_pipeline_sample.bind(true)), CONNECT_ONE_SHOT)
 
-func _prepare_pipeline_sample(make_sample: Callable) -> void:
+func _prepare_pipeline_sample(make_sample: Callable, support_height := INF) -> void:
 	var sample := make_sample.call() as Node3D
 	if sample == null:
 		return
@@ -2801,7 +2830,10 @@ func _prepare_pipeline_sample(make_sample: Callable) -> void:
 	# Draw the sample for one frame without touching the live effect.
 	sample.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	$CombatEffects.add_child(sample)
-	sample.global_position = player.global_position + offset
+	var origin := player.global_position
+	if is_finite(support_height):
+		origin.y = support_height
+	sample.global_position = origin + offset
 	RenderingServer.frame_post_draw.connect(sample.queue_free, CONNECT_ONE_SHOT)
 
 func _make_player_hit_pipeline_sample(meshes: Array[MeshInstance3D]) -> Node3D:
@@ -3033,6 +3065,7 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 		_start_tool_slam(wave, material, sample_time, duration, receiver_id, radius)
 	if _tool_slam_opacity > 0.0:
 		_pending_melee_pipeline_samples.erase(_make_ground_slam_pipeline_sample)
+		_pending_air_attack_pipeline_samples.erase(_make_ground_slam_pipeline_sample)
 
 func _start_tool_slam(wave: Transform3D, material: ShaderMaterial, sample_time: float,
 		duration: float, receiver_id: int, radius: float) -> void:
