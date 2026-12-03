@@ -2,17 +2,17 @@ extends Node3D
 ## The Creek terrain. All queries use map-local metres and match the chunk meshes.
 
 const Geography = preload("res://scenes/maps/the_creek/creek_geography.gd")
-const X_MIN := -88
-const X_MAX := 88
-const Z_MIN := -55
-const Z_MAX := 55
+const X_MIN := -108
+const X_MAX := 108
+const Z_MIN := -66
+const Z_MAX := 66
 const CHUNK_SIZE := 16
 const ROAD_Z := Geography.ROAD_Z
 const POND_CENTER := Geography.POND_CENTER
 const FOOTBRIDGE_CENTER := Geography.FOOTBRIDGE_CENTER
 const CHURCH_PLATFORM_HEIGHT := Geography.CHURCH_PLATFORM_HEIGHT
 const HOME_PLATFORM_HEIGHT := Geography.HOME_PLATFORM_HEIGHT
-const CREEK_POINTS := Geography.CREEK_POINTS
+const CREEK_POINTS_SITE := Geography.CREEK_POINTS
 const SURFACES := Geography.SURFACES
 
 const _WIDTH := X_MAX - X_MIN
@@ -43,6 +43,21 @@ var _water_elevations := PackedFloat32Array()
 var _water_kinds := PackedByteArray()
 var _furrows := PackedVector2Array()
 var _chunks: Node3D
+
+
+static func site_to_world(point: Vector2) -> Vector2:
+	return Geography.site_to_world(point)
+
+
+static func world_to_site(point: Vector2) -> Vector2:
+	return Geography.world_to_site(point)
+
+
+static func creek_points_world() -> PackedVector2Array:
+	var world_points := PackedVector2Array()
+	for site_point: Vector2 in CREEK_POINTS_SITE:
+		world_points.append(site_to_world(site_point))
+	return world_points
 
 
 func height_at(x: float, z: float) -> float:
@@ -253,9 +268,8 @@ func _exposed_wall(
 	var water_bank := neighbor >= 0 and _water_kinds[neighbor] != Geography.Water.DRY
 	var soil := Geography.Surface.DIRT
 	var rock := Geography.Surface.ROCK
-	var world_x := x + X_MIN
-	var world_z := z + Z_MIN
-	var exposed_ridge := world_x >= 42 and world_x < 74 and world_z >= -47 and world_z <= -27
+	var site := world_to_site(Vector2(x + X_MIN + 0.5, z + Z_MIN))
+	var exposed_ridge := site.x >= 42.0 and site.x < 74.0 and site.y >= -47.0 and site.y <= -27.0
 	if exposed_ridge and (surface == rock or high - low >= 0.75):
 		_wall(batch[rock], x, z, low, high, face, origin, uv_scales[rock])
 		return

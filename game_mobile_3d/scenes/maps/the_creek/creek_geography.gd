@@ -4,9 +4,13 @@ extends RefCounted
 const ROAD_Z := -4.0
 const ROAD_HALF_WIDTH := 3.5
 const SIDEWALK_WIDTH := 2.0
-const POND_CENTER := Vector2(74, 43)
+const SITE_SCALE := Vector2(108.0 / 88.0, 1.2)
+const POND_SITE := Vector2(74, 43)
+const FOOTBRIDGE_SITE := Vector2(-23, 31)
+const POND_CENTER := Vector2(POND_SITE.x * SITE_SCALE.x, ROAD_Z + (POND_SITE.y - ROAD_Z) * SITE_SCALE.y)
+const FOOTBRIDGE_CENTER := Vector2(FOOTBRIDGE_SITE.x * SITE_SCALE.x, ROAD_Z + (FOOTBRIDGE_SITE.y - ROAD_Z) * SITE_SCALE.y)
 const POND_HEIGHT := -0.72
-const FOOTBRIDGE_CENTER := Vector2(-23, 31)
+const FOOTBRIDGE_DRY_LANDING_WIDTH := 2.35
 const CHURCH_PLATFORM_HEIGHT := 4.5
 const HOME_PLATFORM_HEIGHT := 0.5
 
@@ -117,7 +121,16 @@ const FORECOURTS: Array[Rect2] = [
 ]
 
 
-static func sample(point: Vector2) -> Vector4:
+static func site_to_world(point: Vector2) -> Vector2:
+	return Vector2(point.x * SITE_SCALE.x, ROAD_Z + (point.y - ROAD_Z) * SITE_SCALE.y)
+
+
+static func world_to_site(point: Vector2) -> Vector2:
+	return Vector2(point.x / SITE_SCALE.x, ROAD_Z + (point.y - ROAD_Z) / SITE_SCALE.y)
+
+
+static func sample(world: Vector2) -> Vector4:
+	var point := world_to_site(world)
 	var x := point.x
 	var z := point.y
 	var height := _natural_height(point)
@@ -130,7 +143,7 @@ static func sample(point: Vector2) -> Vector4:
 	elif _inside(point, Rect2(-59, -48.0, 10, 8.5)):
 		height = 4.0
 	if x >= -71.5 and x < -67.5 and z >= -35.5 and z < -23.5:
-		height = clampf((-z - 25.0) * 0.5, 0.0, CHURCH_PLATFORM_HEIGHT)
+		height = clampf(snappedf((-z - 25.0) * 0.5, 0.5), 0.0, CHURCH_PLATFORM_HEIGHT)
 		surface = Surface.SIDEWALK
 	elif _inside(point, Rect2(-72.5, -38, 7, 3)):
 		surface = Surface.SIDEWALK
@@ -182,6 +195,12 @@ static func sample(point: Vector2) -> Vector4:
 	var water := Water.DRY
 	if x < 12.0 and z > -18.0:
 		var creek_distance := _creek_distance_from_bank(point)
+		var bridge_offset := world - FOOTBRIDGE_CENTER
+		# Constrict the water at the bridge to fit its existing deck in world metres.
+		if absf(bridge_offset.x) < 5.8 and absf(bridge_offset.y) < 7.0:
+			var full_channel := smoothstep(FOOTBRIDGE_DRY_LANDING_WIDTH, 5.8, absf(bridge_offset.x))
+			var throat := absf(bridge_offset.y - bridge_offset.x * 0.12) - 1.72
+			creek_distance = lerpf(throat / SITE_SCALE.y, creek_distance, full_channel)
 		if creek_distance <= 0.0:
 			water = Water.CREEK
 			water_height = _creek_height(z)
@@ -191,9 +210,12 @@ static func sample(point: Vector2) -> Vector4:
 			height = minf(height, maxf(0.0 if z > 12 else 0.25, _creek_height(z) + 1.30))
 			if creek_distance < 1.0:
 				surface = Surface.DIRT
+		if water == Water.DRY and absf(bridge_offset.x) < FOOTBRIDGE_DRY_LANDING_WIDTH and absf(bridge_offset.y) <= 4.15:
+			height = 0.0
+			surface = Surface.DIRT
 
 	if x > 61 and z > 31:
-		var offset := point - POND_CENTER
+		var offset := point - POND_SITE
 		var pond_radius := pow(pow(absf(offset.x) / 9.25, 3.0) + pow(absf(offset.y) / 6.2, 3.0), 1.0 / 3.0)
 		var inlet := absf(x - 74) < 1.3 and z >= 33 and z <= 38
 		if pond_radius <= 1.0 or inlet:
@@ -212,13 +234,13 @@ static func sample(point: Vector2) -> Vector4:
 ## The profile is independent of chunk edges. Two field beds share the terrain grid
 ## with narrower cultivation marks within each metre.
 static func furrow_profile(x: float, z: int) -> Vector2:
-	var cell := Vector2(x, z)
+	var cell := world_to_site(Vector2(x, z))
 	var plowed := PLOWED_FIELD.has_point(cell)
 	if not plowed and not HARVEST_FIELD.has_point(cell):
 		return Vector2.ZERO
 	var parcel := PLOWED_FIELD if plowed else HARVEST_FIELD
-	var row := z - int(parcel.position.y)
-	var local_x := x - parcel.position.x
+	var row := z - ceili(site_to_world(parcel.position).y)
+	var local_x := cell.x - parcel.position.x
 	var start := 1 + (row * 3 + int(plowed)) % 4
 	var tail := 1 + (row * 7 + 2) % 3
 	var break_at := 9 + (row * 5) % 13
@@ -254,6 +276,10 @@ static func _natural_height(point: Vector2) -> float:
 	shape = maxf(shape, _mound(point, Vector2(84, 18), Vector2(14, 26), 2.1))
 	shape = maxf(shape, _mound(point, Vector2(17, -42), Vector2(21, 12), 2.5))
 	shape = maxf(shape, _mound(point, Vector2(55, -39), Vector2(28, 18), 2.35))
+	shape = maxf(shape, _mound(point, Vector2(-85, -51), Vector2(12, 9), 2.1))
+	shape = maxf(shape, _mound(point, Vector2(-77, 51), Vector2(16, 10), 1.65))
+	shape = maxf(shape, _mound(point, Vector2(84, 49), Vector2(11, 10), 1.15))
+	shape = maxf(shape, _mound(point, Vector2(27, -54), Vector2(17, 8), 2.05))
 
 	var undulation := sin(x * 0.174 + z * 0.114) * cos(z * 0.227 - x * 0.048) * 0.25
 	var seams := sin(x * 0.305 - z * 0.207) * sin(z * 0.21 + x * 0.05) * 0.16
