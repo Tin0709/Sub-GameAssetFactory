@@ -1,6 +1,7 @@
 extends SceneTree
 
 const ContactSparks := preload("res://scripts/mechanic_lab_contact_sparks.gd")
+const DamageNumbers := preload("res://scripts/mechanic_lab_damage_numbers.gd")
 const HealthBars := preload("res://scripts/mechanic_lab_health_bars.gd")
 const MovementDust := preload("res://scripts/mechanic_lab_movement_dust.gd")
 
@@ -298,6 +299,7 @@ func run() -> void:
 	await check_sparse_direct_damage_number_pop_clearance()
 	await check_direct_damage_number_viewport_edges()
 	await check_damage_number_bar_clearance()
+	await check_direct_damage_number_small_view()
 	await check_focused_health_bars()
 	check_health_bar_camera_compaction()
 	if DisplayServer.get_name() != "headless":
@@ -1249,6 +1251,41 @@ func check_damage_number_bar_clearance() -> void:
 		print("DAMAGE_BAR_CLEARANCE birth=", birth.intersection(bar_rect).get_area(),
 			" pop=", pop.intersection(bar_rect).get_area(), " offset=", offset)
 	lab.free()
+
+func check_direct_damage_number_small_view() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(640, 360)
+	root.add_child(viewport)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 30.0
+	viewport.add_child(camera)
+	camera.current = true
+	var numbers := DamageNumbers.new()
+	var glyph := ImageTexture.create_from_image(Image.create_empty(32, 32, false, Image.FORMAT_RGBA8))
+	var digits: Array[Texture2D] = []
+	digits.resize(10)
+	digits.fill(glyph)
+	numbers.setup(digits)
+	viewport.add_child(numbers)
+	await process_frame
+	numbers.add_number(14, Vector3(0, 0, -4), Vector3.ZERO)
+	numbers.add_number(11, Vector3(0, 0, -4), Vector3.ZERO, true)
+	var direct := numbers._numbers[0]
+	var splash := numbers._numbers[1]
+	numbers.present(0.0)
+	var birth_scale := direct.glyph_scale
+	check(birth_scale > 1.8 and splash.glyph_scale == 1.0
+		and direct.layout_extent.y > splash.layout_extent.y,
+		"A small zoomed-out viewport grows direct numbers and reserves their larger footprint")
+	camera.size = 4.5
+	numbers.add_number(23, Vector3(0.7, 0, -4), Vector3.ZERO)
+	var close_direct := numbers._numbers.back()
+	numbers.present(1.0 / 60.0)
+	check(close_direct.glyph_scale == 1.0 and direct.glyph_scale == birth_scale,
+		"Close hits use the regular size while numbers in flight keep their birth scale")
+	viewport.free()
+
 
 func damage_number_rectangles(numbers, camera: Camera3D) -> Array[Rect2]:
 	var rectangles: Array[Rect2] = []
