@@ -301,6 +301,7 @@ func run() -> void:
 	await check_damage_number_bar_clearance()
 	await check_direct_damage_number_small_view()
 	await check_focused_health_bars()
+	await check_automatic_health_bars()
 	await check_focused_bar_small_view()
 	check_health_bar_camera_compaction()
 	if DisplayServer.get_name() != "headless":
@@ -473,6 +474,53 @@ func check_focused_health_bars() -> void:
 	bars.free()
 
 
+
+func check_automatic_health_bars() -> void:
+	var lab := preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(8)
+	var picker := lab.get_node("HUD/ImpactFxPanel/Rows/HealthBarMode") as OptionButton
+	var auto := picker.get_item_index(2)
+	check(auto >= 0, "Lab offers automatic health bars alongside the manual modes")
+	if auto < 0:
+		lab.free()
+		return
+	var bars := lab.get_node("ZombieHealthBars") as HealthBars
+	var owners: Array[HealthBarOwner] = []
+	picker.select(auto)
+	picker.item_selected.emit(auto)
+	var saved: Dictionary = lab._capture_tuning()
+	for index in 32:
+		var owner := HealthBarOwner.new()
+		lab.add_child(owner)
+		owner.position.x = index * 0.1
+		owner.bar_slot = bars.add_bar(owner)
+		owners.append(owner)
+		if index == 30:
+			check(bars.multimesh.visible_instance_count == 31, "Auto shows the full small group")
+	check(bars.multimesh.visible_instance_count == 0 and bars.positions_for_damage_layout().is_empty(),
+		"Auto switches to the focused policy at 32 living targets")
+	bars.mark_direct_hit(owners.front())
+	bars.set_bar_health(0, 0.4, 0.7)
+	bars._process(0.0)
+	check(bars.multimesh.visible_instance_count == 1 and bars.positions_for_damage_layout().size() == 1,
+		"Auto submits and lays out only the recently hit target in the crowd")
+	for index in 8:
+		var owner: HealthBarOwner = owners.pop_back()
+		bars.remove_bar(owner.bar_slot)
+		owner.free()
+		if index == 0:
+			check(bars.multimesh.visible_instance_count == 1, "Losing one zombie does not switch modes back")
+	check(bars.multimesh.visible_instance_count == 24, "Auto returns to full bars at 24 living targets")
+	check(bars._fills[0].is_equal_approx(Color(0.4, 0.7, 0.0, 1.0)) and bars.focused_layout_index() == 0,
+		"Switching preserves the recent hit and both health values")
+	lab._apply_tuning({"health_bar_mode": 1})
+	check(bars.multimesh.visible_instance_count == 1, "Manual focus still applies below the auto threshold")
+	lab._apply_tuning(saved)
+	check(picker.get_selected_id() == 2 and bars.multimesh.visible_instance_count == 24,
+		"The automatic setting survives a tuning preset round trip")
+	lab.free()
 
 func check_focused_bar_small_view() -> void:
 	var viewport := SubViewport.new()
