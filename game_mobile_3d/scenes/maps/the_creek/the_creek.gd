@@ -116,27 +116,34 @@ func district(which: String) -> Node3D:
 
 func _place_building(item: Array) -> void:
 	var spot := Layout.building_site(item)
-	var model := sources.model("buildings", item[1])
+	var id: String = item[1]
+	var model: Node3D
+	var walk_in: bool = item[7]
+	if Layout.COTTAGE_BED_SIDE.has(id):
+		model = sources.model("furnished/buildings",id,true)
+		walk_in = model != null
+	if model == null:
+		model = sources.model("buildings",id)
 	if model == null:
 		return
 	model.name = str(item[2]).replace(" ", "")
 	model.position = Vector3(spot.x, terrain.height_at(spot.x, spot.y) + .017, spot.y)
-	model.set_meta("building_asset", item[1])
-	model.set_meta("walk_in", item[7])
+	model.set_meta("building_asset",id)
+	model.set_meta("walk_in",walk_in)
 	district(item[0]).add_child(model)
 	placed_buildings += 1
-	if item[7]:
+	if walk_in:
 		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			var label := str(mesh.name)
 			if label.begins_with("Shell_") or label.begins_with("Floor_"):
-				_attach_structure_collision(mesh, model, item[1])
+				_attach_structure_collision(mesh,model,id)
 			elif label.begins_with("Roof_"):
 				_roofs.append({"node":mesh, "site":spot, "radius":Vector2(item[5],item[6]) * .5})
 			elif label.begins_with("Interior_"):
 				mesh.visibility_range_end = 41.
 			elif label.begins_with("Door_"):
 				_register_door(mesh)
-		_attach_furnishing_collision(model,item[1])
+		_attach_furnishing_collision(model,id)
 	else:
 		dressing_collision(model, Vector3(minf(item[5] - .8, 5.6), 2.4, minf(item[6] - .7, 3.65)),
 			Vector3(0.,1.18,0.))
@@ -144,6 +151,14 @@ func _place_building(item: Array) -> void:
 
 func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 	var furniture: Array = Layout.INTERIOR_COLLISION.get(id, [])
+	if Layout.COTTAGE_BED_SIDE.has(id):
+		var side: float = Layout.COTTAGE_BED_SIDE[id]
+		furniture = [
+			[Vector3(1.66*side,.58,-.58),Vector3(1.31,.75,2.35)],
+			[Vector3(-1.46*side,.83,-1.14),Vector3(1.93,1.25,1.25)],
+			[Vector3(-1.46*side,.48,-.03),Vector3(.80,.55,.81)],
+			[Vector3(1.70*side,.44,.80),Vector3(.97,.48,.38)],
+		]
 	if furniture.is_empty():
 		return
 	var body := StaticBody3D.new()

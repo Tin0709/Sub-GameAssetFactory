@@ -208,12 +208,12 @@ func _extract_fence_mesh(object: Node3D) -> Mesh:
 	return mesh
 
 
-func model(folder: String, id: String) -> Node3D:
+func model(folder: String, id: String, optional := false) -> Node3D:
 	var key := folder.path_join(id)
 	if not _assets.has(key):
 		var root := _external_directory("GAF_THE_CREEK_ASSETS", "Desktop/Dev/Blender BackUp/The Creek/exports")
 		if root.is_empty():
-			if not missing.has(key):
+			if not optional and not missing.has(key):
 				missing.append(key)
 			return null
 		var object: Node3D
@@ -224,7 +224,7 @@ func model(folder: String, id: String) -> Node3D:
 		if object == null:
 			object = _read_glb(root.path_join(key + ".glb"),true)
 		if object == null:
-			if not missing.has(key):
+			if not optional and not missing.has(key):
 				missing.append(key)
 			return null
 		_assets[key] = object

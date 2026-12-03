@@ -56,6 +56,12 @@ const PROPS := [
 	["Farms","culvert",Geography.POND_CULVERT_SITE.x,Geography.POND_CULVERT_SITE.y,0.],
 ]
 
+# The four authored cottage rooms share the same furniture footprints.
+# A negative side places the bed left of the entry.
+const COTTAGE_BED_SIDE := {
+	"house_gray": -1.0, "house_red": -1.0, "house_charcoal": 1.0, "house_terracotta": -1.0,
+}
+
 const TREE_ANCHORS := [
 	Vector2(-84,-34), Vector2(-82,-49), Vector2(-61.25,-22.8), Vector2(-50.8,-43.8),
 	Vector2(-34,-45), Vector2(-19,-42), Vector2(-3,-43), Vector2(15,-42),
