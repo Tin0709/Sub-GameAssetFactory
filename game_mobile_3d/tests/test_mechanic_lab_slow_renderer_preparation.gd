@@ -142,6 +142,28 @@ func run() -> void:
 	check(player.get("_prepared_crossbow_clips").size() == ranged_cache_count,
 		"Selecting Gauntlets leaves Crossbow clips available")
 
+	var dive_samples := [0]
+	var dive_sample := func() -> Node3D:
+		dive_samples[0] += 1
+		return null
+	lab._pending_air_attack_pipeline_samples.assign([dive_sample])
+	lab._pending_melee_pipeline_samples.assign([dive_sample])
+	check(player.drop_for_lab(5.0), "The preparation fixture starts the Lab drop")
+	for i in 2:
+		await physics_frame
+	check(not fast_update(lab), "An ordinary fall keeps dive preparation queued")
+	player.attack(true)
+	for i in 2:
+		await physics_frame
+	check(player.combo.phase == &"air_attack" and not player.is_on_floor(),
+		"The player is performing an aerial attack before touchdown")
+	check(slow_updates(lab, 1) == 0 and not fast_update(lab, true) and dive_samples[0] == 0,
+		"Slow or crowd spawn frames leave the airborne effect sample queued")
+	check(fast_update(lab) and dive_samples[0] == 1
+		and lab._pending_air_attack_pipeline_samples.is_empty() and lab._pending_melee_pipeline_samples.is_empty(),
+		"An available frame in an active dive prepares one shared sample without queuing it twice")
+	player.attack(false)
+
 	Engine.max_fps = previous_cap
 	lab.free()
 	print("LAB_SLOW_RENDERER_PREPARATION failures=", failures)
