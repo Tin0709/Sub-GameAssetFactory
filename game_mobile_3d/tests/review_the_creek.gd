@@ -80,10 +80,10 @@ const MATERIAL_CASES := [
 ]
 const NEIGHBORHOOD_MATERIAL_CASES := [
 	["43-gas-station-noon",Vector2(-69.4,-8.8),12.0],
-	["44-motel-noon",Vector2(31.3,-8.6),12.0],
+	["44-motel-noon",Vector2(31.3,-15.8),12.0],
 	["45-north-cottages-morning",Vector2(-32.0,-29.15),9.0],
 	["46-east-cottages-noon",Vector2(55.15,-10.5),12.0],
-	["47-motel-dusk",Vector2(31.3,-8.6),18.6],
+	["47-motel-dusk",Vector2(31.3,-15.8),18.6],
 	["48-gas-station-dusk",Vector2(-69.4,-8.8),18.6],
 ]
 const INTERIOR_CASES := [

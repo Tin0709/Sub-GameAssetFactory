@@ -54,22 +54,28 @@ func _places() -> void:
 		place("kit", item[1], item[0], Vector2(item[2],item[3]), float(item[4]))
 	_churchyard()
 	_civic_service_yard()
-	var motel_bins := place("kit","civic_service_waste","Town",Vector2(38.22,-17.72),90.0)
+	var motel_sign := place("kit","motel_sign","Town",Vector2(17.96,-9.95),0.0)
+	if motel_sign != null:
+		motel_sign.name = "MotelSign"
+		_world.dressing_collision(motel_sign,Vector3(1.52,.76,.48),Vector3.UP*.38)
+	var motel_bins := place("kit","civic_service_waste","Town",Vector2(38.22,-27.08),90.0)
 	if motel_bins != null:
 		motel_bins.name = "MotelWasteCollection"
 		_world.dressing_collision(motel_bins,Vector3(1.43,1.01,.84),Vector3.UP*.505)
 	var lights: Array[Vector2] = [
 		Vector2(-29.9,-16.3),Vector2(-23.65,-22.05),Vector2(-6.15,-20.45),Vector2(-35.0,-25.35),
-		Vector2(23.4,-24.85),Vector2(36.8,-24.85),
+		Vector2(23.4,Geography.EAST_SERVICE_BACK_Z-2.85),
+		Vector2(36.8,Geography.EAST_SERVICE_BACK_Z-2.85),
+		Vector2(19.87,-19.75),Vector2(38.8,-19.48),
 	]
-	for x in [-78.,-61.,-46.,-26.,-9.,11.,24.,46.65,62.,81.]:
+	for x in [-78.,-61.,-46.,-26.,-7.45,11.,18.65,46.65,62.,81.]:
 		lights.append(Vector2(x,-8.55))
 	for point: Vector2 in lights:
 		_place_lamp("Town",point,point.y < -15.0)
 	for row: Array in [
 		["Farms","farm_tractor",24.,24.7,-34.], ["Farms","farm_well",48.,30.,0.],
 		["Farms","farm_water_tower",-36.,19.,0.], ["Farms","pasture_shelter",62.,13.,0.],
-		["Town","town_pickup",-62.4,-11.2,90.], ["Town","town_pickup",34.7,-9.65,-90.],
+		["Town","town_pickup",-62.4,-11.2,90.], ["Town","town_pickup",36.46,-16.16,0.],
 		["Farms","farm_wagon",63.1,27.1,-14.], ["Farms","hay_bales",25.8,25.2,0.],
 		["Farms","hay_bales",43.8,40.7,0.], ["Farms","hay_bales",56.1,45.5,90.],
 		["Farms","hay_bales",49.4,48.0,90.],
@@ -506,9 +512,13 @@ func _road_paint() -> void:
 	for x: float in crossings:
 		for i in range(11):
 			_paint(batch,x,Terrain.ROAD_Z - 3.15 + i*.63, 1.85,.20, Color("d4cdbb"))
-	# The final motel stall ends before the east service road.
-	for x in range(27,50,3):
-		_paint(batch,x,-10.29,.07,2.25,Color("d4cdbb"))
+	# Eight 5.4 m stalls, with a wider unloading bay and a clear aisle.
+	for x: float in [25.65,28.45,31.25,34.05,36.85,40.45,43.35,46.15,48.95]:
+		_paint(batch,x,-20.43,.09,1.58,Color("c4baa1"))
+		_paint(batch,x,-18.96,.082,1.23,Color("b4a992"))
+		_paint(batch,x,-17.26,.09,2.08,Color("c4baa1"))
+	for i in range(7):
+		_paint(batch,37.24,-20.81+i*.67,.58,.094,Color("b6a37b"))
 	# The clinic lot occupies five terrain cells across. Keep all three stripes on asphalt.
 	for x: float in [-14.85,-12.50,-10.15]:
 		_paint(batch,x,-13.08,.067,1.76,Color("9e9076"))
@@ -516,8 +526,13 @@ func _road_paint() -> void:
 	var east_junction := Layout.from_reference(Vector2(Geography.EAST_SERVICE_X,-10.40))
 	_paint(batch,east_junction.x-1.44,east_junction.y,2.32,.15,Color("c3b9a4"))
 	var crossing_z := Terrain.ROAD_Z - Geography.ROAD_HALF_WIDTH - Geography.SIDEWALK_WIDTH * .5
+	var fire_exit := Geography.FIRE_APRON_EXIT_X * Layout.REFERENCE_X_SCALE
 	for i in range(-3,4):
 		_paint(batch,east_junction.x+i*.71,crossing_z,.27,1.46,Color("c3b9a4"))
+		_paint(batch,fire_exit+i*.75,crossing_z,.23,1.46,Color("bdb49e"))
+	for side in [-1.0,1.0]:
+		for i in range(3):
+			_paint(batch,fire_exit+side*2.64,-10.18-i*1.21,.075,.89,Color("aa8541"))
 	var north_crossing := Layout.from_reference(Vector2(-33.5,-28.0))
 	for i in range(-3,4):
 		_paint(batch,north_crossing.x,north_crossing.y+i*0.56,1.72,0.18,Color("d4cdbb"))

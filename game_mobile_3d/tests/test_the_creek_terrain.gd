@@ -59,8 +59,8 @@ func _run() -> void:
 			_check(is_zero_approx(terrain.height_at(x + 0.5, z)), "Main Street must remain flat through the full map")
 			_check(terrain.surface_at(x + 0.5, z) == &"road", "Main Street must be 7 m wide and straight")
 		for z: float in [-9.49, -7.51, -0.49, 1.49]:
-			var service_entrance := z < -4.0 and x >= 49 and x <= 54
-			var expected: StringName = &"road" if service_entrance else &"sidewalk"
+			var driveway := z < -4.0 and ((x >= 49 and x <= 54) or (x >= 6 and x <= 11))
+			var expected: StringName = &"road" if driveway else &"sidewalk"
 			_check(terrain.surface_at(x + 0.5, z) == expected,
 				"Main Street sidewalk or its marked crossing at (%s, %s)" % [x + 0.5,z])
 
