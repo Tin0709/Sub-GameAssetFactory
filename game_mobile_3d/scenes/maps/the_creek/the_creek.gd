@@ -132,7 +132,9 @@ func _attach_structure_collision(visual: MeshInstance3D, id: String) -> void:
 			var b := visual.global_transform * source[i+1]
 			var c := visual.global_transform * source[i+2]
 			var mid := (a+b+c)/3.
-			var in_lintel := absf(mid.x-center.x) < .70 and absf(mid.z-center.z) < .35 +				and minf(a.y,minf(b.y,c.y)) > center.y-.165 +				and maxf(a.y,maxf(b.y,c.y)) < center.y+.31
+			var in_lintel := (absf(mid.x-center.x) < .70 and absf(mid.z-center.z) < .35
+				and minf(a.y,minf(b.y,c.y)) > center.y-.165
+				and maxf(a.y,maxf(b.y,c.y)) < center.y+.31)
 			if not in_lintel:
 				kept.append(source[i])
 				kept.append(source[i+1])
