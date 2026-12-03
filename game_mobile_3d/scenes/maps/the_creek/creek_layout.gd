@@ -82,7 +82,7 @@ const TREE_ANCHORS := [
 
 const ORCHARD_TREES: Array[Vector2] = [
 	Vector2(-18.75,16.2), Vector2(-13.8,16.2), Vector2(-9.35,16.2),
-	Vector2(-18.75,24.15), Vector2(-13.8,24.15), Vector2(-9.35,24.15),
+	Vector2(-18.75,24.95), Vector2(-13.8,24.95), Vector2(-9.35,24.95),
 ]
 
 ## Box proxies for large fixed contents. Coordinates are metres in each exported

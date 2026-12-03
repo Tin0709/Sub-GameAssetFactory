@@ -320,6 +320,11 @@ static func sample(world: Vector2) -> Vector4:
 	):
 		height = 0.0
 		surface = Surface.DIRT
+	if ORCHARD_PLOT.has_point(point) and z < 22.0:
+		# The raised planting row has a stepped shoulder with breaks in its edge.
+		var verge := 17.65 + 0.55 * sin(x * .82) + 0.28 * cos(x * 1.57)
+		if z > verge:
+			height = minf(height,0.0)
 	if x >= -26.0 and x <= 3.0 and z > 18.0 and z < 29.0 and (
 		_path_distance_squared(point,ORCHARD_WALK) <= 1.05 * 1.05
 	):
