@@ -4432,11 +4432,13 @@ func _present_player_damage() -> void:
 	if _player_damage_batches.is_empty():
 		return
 	var view := camera.global_basis
+	var pixel_size := DamageNumbers.NUMBER_PIXEL_SIZE * DamageNumbers.direct_glyph_scale(camera)
 	var same_frame := _player_damage_batches.size() > 1
 	var occupied: Array[Rect2] = []
 	for number: Node3D in _player_damage_numbers.get_children():
 		if not number.is_queued_for_deletion():
-			var bounds := _player_damage_footprint(int(number.get_meta("amount")), number.global_position, view)
+			var glyph := number.get_child(0) as Sprite3D
+			var bounds := _player_damage_footprint(int(number.get_meta("amount")), number.global_position, view, glyph.pixel_size)
 			# Earlier tweens can advance again before the new glyph gets its first draw.
 			occupied.append(bounds.grow(PLAYER_DAMAGE_IN_FLIGHT_MARGIN))
 	occupied.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y < b.position.y)
@@ -4446,28 +4448,28 @@ func _present_player_damage() -> void:
 		_player_hit_serial += 1
 		var origin: Vector3 = batch.origin
 		if same_frame or not occupied.is_empty():
-			origin = _separate_player_damage(batch.amount, origin, lateral, view, occupied, same_frame)
+			origin = _separate_player_damage(batch.amount, origin, lateral, view, occupied, same_frame, pixel_size)
 		var tween := DamageFeedback.spawn_number(batch.amount, glyphs, _player_damage_numbers,
-			origin, lateral, PLAYER_DAMAGE_TINT, PLAYER_DAMAGE_DRAW_PRIORITY)
+			origin, lateral, PLAYER_DAMAGE_TINT, PLAYER_DAMAGE_DRAW_PRIORITY, pixel_size)
 		if tween != null:
 			# The current frame's delta can include time before the hit.
 			tween.pause()
 			get_tree().process_frame.connect(tween.play, CONNECT_ONE_SHOT)
 	_player_damage_batches.clear()
 
-func _player_damage_footprint(amount: int, center: Vector3, view: Basis) -> Rect2:
+func _player_damage_footprint(amount: int, center: Vector3, view: Basis, pixel_size: float) -> Rect2:
 	var width := DamageFeedback.DamageNumbers.DIGIT_SIZE \
 		+ (str(amount).length() - 1) * DamageFeedback.DamageNumbers.DIGIT_ADVANCE
 	var size := Vector2(width, DamageFeedback.DamageNumbers.DIGIT_SIZE) \
-		* (DamageFeedback.DamageNumbers.NUMBER_PIXEL_SIZE * DamageFeedback.DamageNumbers.LAYOUT_POP_SCALE)
+		* (pixel_size * DamageNumbers.LAYOUT_POP_SCALE)
 	return Rect2(Vector2(center.dot(view.x), center.dot(view.y)) - size * 0.5, size)
 
 func _separate_player_damage(amount: int, origin: Vector3, lateral: Vector3, view: Basis,
-		occupied: Array[Rect2], same_frame: bool) -> Vector3:
+		occupied: Array[Rect2], same_frame: bool, pixel_size: float) -> Vector3:
 	# Place the new billboard without moving numbers already in flight.
 	var side := lateral.dot(view.x)
 	var center := origin + lateral * DamageFeedback.NUMBER_START_SIDE_OFFSET
-	var footprint := _player_damage_footprint(amount, center, view)
+	var footprint := _player_damage_footprint(amount, center, view, pixel_size)
 	var start := footprint.position
 	if same_frame:
 		footprint.position.x += side * (footprint.size.x * 0.5 + PLAYER_DAMAGE_GLYPH_GAP \

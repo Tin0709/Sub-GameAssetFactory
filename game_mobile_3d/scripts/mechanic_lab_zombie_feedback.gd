@@ -120,7 +120,8 @@ static func make_number_glyph(texture: Texture2D, tint: Color, draw_priority: in
 	return sprite
 
 static func spawn_number(amount: int, glyphs: Array[Texture2D], parent: Node3D,
-		origin: Vector3, lateral: Vector3, tint: Color = Color.WHITE, draw_priority := 1) -> Tween:
+		origin: Vector3, lateral: Vector3, tint: Color = Color.WHITE, draw_priority := 1,
+		pixel_size := DamageNumbers.NUMBER_PIXEL_SIZE) -> Tween:
 	if glyphs.size() != DamageNumbers.DIGIT_COUNT:
 		return null
 	var number := Node3D.new()
@@ -130,6 +131,7 @@ static func spawn_number(amount: int, glyphs: Array[Texture2D], parent: Node3D,
 	var sprites: Array[Sprite3D] = []
 	for i in text.length():
 		var sprite := make_number_glyph(glyphs[text.unicode_at(i) - 48], tint, draw_priority)
+		sprite.pixel_size = pixel_size
 		sprite.offset.x = (i - (text.length() - 1) * 0.5) * DamageNumbers.DIGIT_ADVANCE
 		number.add_child(sprite)
 		sprites.append(sprite)

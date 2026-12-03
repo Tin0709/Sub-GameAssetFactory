@@ -130,7 +130,7 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 			has_new_numbers = true
 			if not number.splash:
 				if direct_scale == 0.0:
-					direct_scale = _direct_glyph_scale(camera)
+					direct_scale = direct_glyph_scale(camera)
 				# Keep the chosen size and lane throughout this number's flight.
 				number.glyph_scale = direct_scale
 				number.glyph_size *= direct_scale
@@ -247,7 +247,7 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 		multimesh.buffer = _instance_buffer
 	multimesh.visible_instance_count = glyph_count
 
-func _direct_glyph_scale(camera: Camera3D) -> float:
+static func direct_glyph_scale(camera: Camera3D) -> float:
 	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
 		return 1.0
 	var basis := camera.global_basis
@@ -255,7 +255,7 @@ func _direct_glyph_scale(camera: Camera3D) -> float:
 	var end := start + basis.y * (DIGIT_SIZE * NUMBER_PIXEL_SIZE)
 	var span := camera.unproject_position(end) - camera.unproject_position(start)
 	# Camera projections use logical viewport coordinates under canvas stretching.
-	var pixels := get_viewport().get_final_transform().basis_xform(span).length()
+	var pixels := camera.get_viewport().get_final_transform().basis_xform(span).length()
 	if pixels <= 0.0:
 		return 1.0
 	return clampf(DIRECT_GLYPH_MIN_PIXELS / pixels, 1.0, DIRECT_GLYPH_MAX_SCALE)
@@ -274,7 +274,7 @@ func _player_popup_bounds(popups: Node3D, side: Vector3, up: Vector3) -> Array[R
 			continue
 		var centre := Vector2(popup.global_position.dot(side), popup.global_position.dot(up))
 		var width := DIGIT_SIZE + (popup.get_child_count() - 1) * DIGIT_ADVANCE
-		var extent := Vector2(width * popup.scale.x, DIGIT_SIZE * popup.scale.y) * (NUMBER_PIXEL_SIZE * weight * 0.5)
+		var extent := Vector2(width * popup.scale.x, DIGIT_SIZE * popup.scale.y) * (glyph.pixel_size * weight * 0.5)
 		bounds.append(Rect2(centre - extent, extent * 2.0).grow(0.055 * weight))
 	return bounds
 
