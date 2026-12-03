@@ -78,6 +78,14 @@ func _run() -> void:
 	wide.size = 46.
 	await _settle(36)
 	await _save("09-town-and-neighborhood")
+	if args.has("--ridge"):
+		var ridge := Layout.from_reference(Vector2(57.7,-39.1))
+		var crown := Vector3(ridge.x,0.8,ridge.y)
+		wide.position = crown + Vector3(30.0,41.0,45.0)
+		wide.look_at(crown)
+		wide.size = 27.0
+		await _settle(36)
+		await _save("17-ridge-overview")
 	var report := {"engine":Engine.get_version_info().string,
 		"renderer":RenderingServer.get_current_rendering_method(),
 		"gpu":RenderingServer.get_video_adapter_name(),
