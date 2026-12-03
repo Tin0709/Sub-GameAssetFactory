@@ -15,6 +15,7 @@ const REVIEW_POINTS := {
 	"Town Park": Vector2(-25.2,-23.5),
 	"Church": Vector2(-69, -35),
 	"Farms": Vector2(31, 27),
+	"Farm Pond": Vector2(72.4,36.65),
 	"Creek": Vector2(-25, 28),
 	"Cliffs": Vector2(69.2,-27.2),
 }
@@ -52,7 +53,7 @@ const PROPS := [
 	["Neighborhood","park_bench",-30.85,-25.15,180.],
 	["Town","park_bench",-5.68,-21.1,90.],
 	["CreekValley","picnic",-38.,12.,12.], ["CreekValley","footbridge",-23.,31.,-6.],
-	["Farms","culvert",73.,37.,0.],
+	["Farms","culvert",Geography.POND_CULVERT_SITE.x,Geography.POND_CULVERT_SITE.y,0.],
 ]
 
 const TREE_ANCHORS := [
@@ -64,6 +65,11 @@ const TREE_ANCHORS := [
 	Vector2(-11,10), Vector2(4,7), Vector2(18,5), Vector2(27,4),
 	Vector2(67,4), Vector2(81,4), Vector2(-13,22), Vector2(-18,21),
 	Vector2(-11,27), Vector2(-19,26), Vector2(-15,17),
+	# Windbreaks on the open farm slopes and trees framing the pond.
+	Vector2(13.35,12.15),Vector2(17.1,11.0),Vector2(20.25,10.1),
+	Vector2(33.1,10.2),Vector2(38.0,9.5),Vector2(42.1,9.4),
+	Vector2(66.65,17.1),Vector2(70.5,14.0),Vector2(74.05,13.5),
+	Vector2(81.05,33.1),Vector2(86.0,36.65),Vector2(85.95,49.95),
 	# The ridge is framed by a western grove and a tree line above its eastern
 	# trail, leaving the footpath and the faces in the central hollow visible.
 	Vector2(36.8,-35.1),Vector2(37.9,-39.7),Vector2(40.4,-43.8),

@@ -34,7 +34,7 @@ void fragment() {
 	}
 
 	vec3 deep = mix(vec3(0.022, 0.100, 0.115), vec3(0.024, 0.137, 0.184), creek);
-	vec3 shallow = mix(vec3(0.078, 0.215, 0.170), vec3(0.078, 0.298, 0.322), creek);
+	vec3 shallow = mix(vec3(0.115, 0.229, 0.148), vec3(0.078, 0.298, 0.322), creek);
 	float bright = smoothstep(0.48, 0.70, ripples);
 	vec3 water_color = mix(deep, shallow, clamp(bank * 0.76 + bright * 0.46, 0.0, 1.0));
 	float wisps = sin(detail_uv.x * 24.0 + detail_uv.y * 12.0 + perturb.x * 4.0) * 0.5 + 0.5;

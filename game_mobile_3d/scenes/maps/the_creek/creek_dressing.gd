@@ -80,8 +80,10 @@ func _places() -> void:
 		Vector2(-5,22), Vector2(-7,15), Vector2(-17,15)])
 	_fence("Farms", [Vector2(46,17),Vector2(43,14),Vector2(49,9),Vector2(65,9),
 		Vector2(72,13),Vector2(71,18),Vector2(66,20),Vector2(52,18)])
-	_fence("Farms", [Vector2(11,34), Vector2(6,39), Vector2(7,51), Vector2(57,51),
-		Vector2(62,34), Vector2(45,34)])
+	_fence("Farms", [Vector2(16.1,33.85),Vector2(8.25,33.85),Vector2(8.25,50.9),
+		Vector2(32.6,50.9),Vector2(32.6,33.85),Vector2(19.3,33.85)])
+	_fence("Farms", [Vector2(47.15,33.85),Vector2(35.55,33.85),Vector2(35.55,50.7),
+		Vector2(63.75,50.7),Vector2(63.75,33.85),Vector2(50.65,33.85)])
 
 
 func _access_ramps(stone_paving: Material) -> void:
@@ -162,6 +164,9 @@ func place(folder: String, id: String, district: String, p: Vector2, yaw: float)
 		var left := _terrain.height_at(p.x,p.y - 2.7)
 		var right := _terrain.height_at(p.x,p.y + 2.7)
 		y = minf(left,right) - .16
+	elif id == "culvert":
+		# Embed the sill in the ditch so the original 1.334 m deck meets the track.
+		y = -1.31
 	if not is_finite(y):
 		model.free()
 		return null

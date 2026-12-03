@@ -151,6 +151,8 @@ func _run() -> void:
 	_check(Terrain.POND_CENTER.is_equal_approx(pond), "Reported pond center matches expanded layout")
 	_check(terrain.water_kind_at(pond.x, pond.y) == &"pond", "A distinct pond occupies the southeastern basin")
 	_check(terrain.height_at(pond.x, pond.y) < terrain.water_height_at(pond.x, pond.y), "Pond bed stays below water")
+	_check(is_equal_approx(terrain.height_at(91.5,_site(0.0,36.65).y),-1.0), "The culvert has a shallow wetted sill under the crossing")
+	_check(terrain.water_kind_at(91.5,_site(0.0,37.38).y) == &"pond", "The ditch continues through the culvert")
 	_check(is_nan(terrain.water_height_at(0, -4)), "City road stays dry outside the crossing")
 	for x_offset: float in [-1.0, 0.0, 1.0]:
 		var bridge_x := check_point.x + x_offset
@@ -171,8 +173,8 @@ func _run() -> void:
 		[Vector2(-32, -19), &"sidewalk"], [Vector2(-37, -22.7), &"dirt"],
 		[Vector2(-26.8, -16.5), &"sidewalk"], [Vector2(-24, 4.5), &"dirt"],
 		[Vector2(-38, 12), &"gravel"], [Vector2(-28, 39), &"gravel"],
-		[Vector2(11, 26), &"gravel"], [Vector2(30, 26), &"gravel"],
-		[Vector2(45, 27), &"grass"], [Vector2(56, 28), &"gravel"],
+		[Vector2(11, 26), &"farm_court"], [Vector2(30, 26), &"farm_court"],
+		[Vector2(45, 27), &"grass"], [Vector2(56, 28), &"farm_court"],
 	]
 	for entry: Array in neighborhood_ground:
 		var expected_point := entry[0] as Vector2
