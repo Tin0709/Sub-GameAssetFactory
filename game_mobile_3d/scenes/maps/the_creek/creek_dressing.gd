@@ -7,6 +7,7 @@ const DayNight = preload("res://scripts/biome_day_night.gd")
 const Lighting = preload("res://assets/graphics/biomes/humid_woodland.tres")
 const TREE_SPACING := 4.4
 const TREE_CELL := 18.
+const ORCHARD_EXIT_VIEW := Rect2(-5.3,24.0,2.05,2.85)
 const OAK_ORIENTATIONS: Array[Basis] = [
 	Basis.IDENTITY,
 	Basis(Vector3.FORWARD,Vector3.UP,Vector3.RIGHT),
@@ -107,7 +108,8 @@ func _places() -> void:
 		Vector2(85,-24), Vector2(85,-11), Vector2(81,-11)])
 	_fence("Farms", [Vector2(-32,16), Vector2(-32,25), Vector2(-27,28), Vector2(-25.9,27.88)])
 	_fence("Farms", [Vector2(-23.55,27.64), Vector2(-8,26), Vector2(-5.5,22.95)])
-	_fence("Farms", [Vector2(-5.85,20.07), Vector2(-7,15), Vector2(-17,15)])
+	_fence("Farms", [Vector2(-8.75,18.35), Vector2(-8.62,15.04), Vector2(-17,15)])
+	_fence("Farms", [Vector2(-8.62,15.04), Vector2(-4.14,15.04)])
 	_fence("Farms", [Vector2(46,17),Vector2(43,14),Vector2(49,9),Vector2(65,9),
 		Vector2(72,13),Vector2(71,18),Vector2(66,20),Vector2(52,18)])
 	_fence("Farms", [Vector2(16.1,33.85),Vector2(8.25,33.85),Vector2(8.25,50.9),
@@ -650,6 +652,9 @@ func _plant_oaks(perimeter: Node3D) -> void:
 		var index := rng.randi_range(0,variants.size()-1)
 		var quarter_turn := floori(rng.randf_range(0.0,4.0)) % OAK_ORIENTATIONS.size()
 		if not p.is_finite():
+			continue
+		# Leave a sightline from the gameplay camera to the fork and sorting yard.
+		if ORCHARD_EXIT_VIEW.has_point(Layout.to_reference(p)):
 			continue
 		occupied[p] = true
 		var cell := Vector2i((p/TREE_CELL).floor())
