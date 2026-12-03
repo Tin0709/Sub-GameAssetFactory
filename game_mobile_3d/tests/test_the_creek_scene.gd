@@ -54,6 +54,7 @@ func _verify() -> void:
 	check(world.get_node("Districts/Cliffs/ScenicPerimeter").visible,
 		"The gameplay camera needs the scenic terrain")
 	check(world.get_node("Camera3D").current, "Switching back must restore gameplay camera")
+	_check_review_zoom(world)
 	await _check_lighting(world)
 	var player := world.get_node_or_null("Actors/Player") as CharacterBody3D
 	if player:
@@ -63,6 +64,48 @@ func _verify() -> void:
 	world.queue_free()
 	await process_frame
 	_finish()
+
+
+func _check_review_zoom(world: Node3D) -> void:
+	var gameplay := world.get_node("Camera3D") as Camera3D
+	var overview := world.get_node("OverviewCamera") as Camera3D
+	var gameplay_size := gameplay.size
+	var overview_size := overview.size
+	var overview_home := overview.position
+	var anchor := root.get_visible_rect().size * Vector2(.72,.29)
+	var wheel := InputEventMouseButton.new()
+	wheel.position = anchor
+	wheel.pressed = true
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	root.push_input(wheel,true)
+	check(gameplay.size < gameplay_size and overview.size == overview_size,
+		"The wheel zooms the active gameplay camera")
+	var close_size := gameplay.size
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	root.push_input(wheel,true)
+	check(gameplay.size > close_size, "Wheel down zooms out")
+	world.set_overview(true)
+	var point := overview.project_ray_origin(anchor)
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	root.push_input(wheel,true)
+	check(overview.size < overview_size and overview.project_ray_origin(anchor).distance_to(point) < .01,
+		"Overview zoom keeps the location under the cursor fixed")
+	for i in 32:
+		root.push_input(wheel,true)
+	check(overview.size >= 12.0, "Overview zoom is bounded")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_0
+	key.pressed = true
+	root.push_input(key,true)
+	check(is_equal_approx(overview.size,overview_size) and overview.position.is_equal_approx(overview_home),
+		"Zero restores the fitted overview")
+	world.set_overview(false)
+	key.physical_keycode = KEY_KP_ADD
+	root.push_input(key,true)
+	check(gameplay.size < gameplay_size, "Keypad Plus also zooms gameplay")
+	key.physical_keycode = KEY_0
+	root.push_input(key,true)
+	check(is_equal_approx(gameplay.size,gameplay_size), "Zero restores gameplay framing")
 
 
 func _check_lighting(world: Node3D) -> void:
