@@ -21,11 +21,13 @@ var _shape_path: NodePath
 var _continuation_radius_scale: float
 var _approach_reach: float
 var _entry_clearance := 0.0
+var _follow_approach: bool
 
-func _init(shape_path := ^"CollisionShape3D", continuation_radius_scale := 1.0, approach_reach := 0.0) -> void:
+func _init(shape_path := ^"CollisionShape3D", continuation_radius_scale := 1.0, approach_reach := 0.0, follow_approach := false) -> void:
 	_shape_path = shape_path
 	_continuation_radius_scale = continuation_radius_scale
 	_approach_reach = approach_reach
+	_follow_approach = follow_approach
 
 func reset() -> void:
 	active = false
@@ -98,6 +100,13 @@ func _limit_approach(body: CharacterBody3D, progress: float, delta: float) -> vo
 	var distance := (body.global_position - _front_point).dot(_front_normal)
 	var max_inward_speed := maxf(0.0, distance - rim - reserve - body.safe_margin * 2.0) / delta
 	var inward_speed := -body.velocity.dot(_front_normal)
+	if _follow_approach and inward_speed > max_inward_speed:
+		# Slowing only the normal component can carry a diagonal run off the
+		# side of a block before the capsule has risen past its front face.
+		var fraction := max_inward_speed / inward_speed
+		body.velocity.x *= fraction
+		body.velocity.z *= fraction
+		return
 	body.velocity += maxf(0.0, inward_speed - max_inward_speed) * _front_normal
 
 func after_move(body: CharacterBody3D, snap_to_top := false) -> void:
@@ -149,7 +158,12 @@ func _still_supported(body: CharacterBody3D) -> bool:
 	var candidate := Vector3(body.global_position.x, _support_y, body.global_position.z)
 	var signed_distance := (candidate - _front_point).dot(_front_normal)
 	var inset := _capsule_radius + 0.06
-	if signed_distance > -inset: candidate -= _front_normal * (signed_distance + inset)
+	if signed_distance > -inset:
+		var inside := signed_distance + inset
+		if _follow_approach:
+			candidate += _entry_direction * (inside / -_entry_direction.dot(_front_normal))
+		else:
+			candidate -= _front_normal * inside
 	var exclude: Array[RID] = [body.get_rid()]
 	# The full landing area is checked at entry. A smaller central footprint
 	# tolerates rounding the corner of a block while transferring to its top.
@@ -175,7 +189,9 @@ func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: fl
 	var approach: float = -front.normal.dot(direction)
 	var distance_to_plane: float = absf((front.position - low).dot(front.normal))
 	if distance_to_plane > capsule.radius + speed * delta * approach + 0.08 + _approach_reach: return 0.0
-	var landing: Vector3 = front.position - front.normal * (capsule.radius + 0.06)
+	var inset := capsule.radius + 0.06
+	var landing: Vector3 = front.position + direction * (inset / approach) if _follow_approach \
+		else front.position - front.normal * inset
 	var top := _ray(space, Vector3(landing.x, feet.y + maximum + 0.04, landing.z), Vector3(landing.x, feet.y + minimum - 0.01, landing.z), mask, exclude)
 	if top.is_empty() or top.normal.y < cos(body.floor_max_angle): return 0.0
 	var rise: float = top.position.y - feet.y

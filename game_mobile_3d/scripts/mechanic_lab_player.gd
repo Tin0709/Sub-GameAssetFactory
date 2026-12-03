@@ -34,7 +34,7 @@ const STEP_APPROACH_REACH := 0.075
 const STEP_ATTACK_TAP_SECONDS := 0.35
 
 var auto_step_enabled := false
-var _auto_step := SmoothStepUp.new(^"BodyCollision", 0.5, STEP_APPROACH_REACH)
+var _auto_step := SmoothStepUp.new(^"BodyCollision", 0.5, STEP_APPROACH_REACH, true)
 var _step_attack_left := -1.0
 var _step_attack_held := false
 var crossbow_equipped := false
