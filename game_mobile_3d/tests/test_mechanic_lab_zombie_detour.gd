@@ -1068,7 +1068,75 @@ func check_visible_wall_retargets() -> void:
 	await check_visible_wall_retarget(true, 100, deg_to_rad(26.0), -1.0)
 	await check_visible_wall_retarget(true, 1, 0.0, 1.0, false)
 
+func check_windup_turn(baby: bool, crowd: int, move_after_focus: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	var group := spawn_detour_group(lab, crowd, baby)
+	if group == null:
+		lab.free()
+		return
+	group.set_actions_stuff_animation(true)
+	var zombie := group.get_child(0) as ZOMBIE
+	var start: Vector3 = lab.player.global_position
+	zombie.global_position = start - Vector3(0.0, 0.0, 0.92 if baby else 1.23)
+	zombie.rotation.y = 0.0
+	zombie.animation.play(zombie._living_clip(ZOMBIE.IDLE), 0.0)
+	zombie.animation.advance(0.0)
+	var hits := [0]
+	zombie.melee_hit.connect(func(_amount: int): hits[0] += 1)
+	for i in 90:
+		await physics_frame
+		if zombie.telegraph_serial == 1:
+			break
+	if zombie.telegraph_serial != 1:
+		failures.append("The replay must reach the first real zombie windup")
+		lab.free()
+		return
+	var focus_end := zombie._attack_focus_end
+	if move_after_focus:
+		for i in 40:
+			if zombie.animation.current_animation_position >= focus_end:
+				break
+			await physics_frame
+	lab.player.global_position = start + Vector3.RIGHT * 0.9
+	var turned := false
+	if not move_after_focus:
+		for i in 40:
+			await physics_frame
+			if zombie.animation.current_animation_position >= focus_end * 0.57:
+				break
+		turned = absf(zombie.rotation.y) > deg_to_rad(16.0)
+		lab.player.global_position = start
+	for i in 54:
+		await physics_frame
+		if zombie.animation.current_animation_position > zombie._attack_contact or zombie.telegraph_serial > 1:
+			break
+	var angle := rad_to_deg(absf(zombie.rotation.y))
+	if move_after_focus:
+		if hits[0] != 0 or angle > 4.0:
+			failures.append("A sidestep after the focus marker still dodges the committed attack")
+	elif not turned or angle >= 15.0 or hits[0] != 1:
+		failures.append("Returning during windup must bring the zombie back into the melee cone")
+	print("LAB_WINDUP_TURN ", JSON.stringify({"baby": baby, "crowd": crowd,
+		"move_after_focus": move_after_focus, "turned_away": turned, "angle": angle, "hits": hits[0]}))
+	lab.free()
+
+
+func check_windup_tracking() -> void:
+	await check_windup_turn(false, 1, false)
+	await check_windup_turn(false, 32, false)
+	await check_windup_turn(true, 32, false)
+	await check_windup_turn(false, 32, true)
+
+
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--windup-return"):
+		await check_windup_tracking()
+		print("LAB_WINDUP_TRACKING failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--shifted-wall-shortcut"):
 		await check_shifted_wall_shortcuts()
 		print("LAB_SHIFTED_WALL_SHORTCUT_DONE failures=", failures)
@@ -1141,6 +1209,7 @@ func run() -> void:
 	await check_direct_approach_blocked_by_peer(true, deg_to_rad(27.0))
 	await check_shifted_wall_shortcuts()
 	await check_visible_wall_retargets()
+	await check_windup_tracking()
 	await check_detour(1, 0.0, false)
 	await check_detour(100, deg_to_rad(27.0), true)
 	await check_detour(100, deg_to_rad(27.0), true, false, false, true)
