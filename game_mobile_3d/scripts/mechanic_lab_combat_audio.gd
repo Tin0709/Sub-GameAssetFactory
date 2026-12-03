@@ -1118,7 +1118,12 @@ func _load_audio() -> void:
 func _prepare_corpse_impact_audio() -> void:
 	for surface_index in CORPSE_IMPACT_SURFACES.size():
 		var group := StringName("body_fall_" + String(CORPSE_IMPACT_SURFACES[surface_index]))
-		_groups[group] = [_make_corpse_impact(surface_index, 0), _make_corpse_impact(surface_index, 1)]
+		var samples: Array[AudioStreamWAV] = []
+		for variant in 2:
+			var sample := _make_corpse_impact(surface_index, variant)
+			sample.resource_name = "%s_variant%d" % [group, variant]
+			samples.append(sample)
+		_groups[group] = samples
 	for i in CORPSE_IMPACT_VOICES:
 		var voice := _new_spatial_voice(CORPSE_IMPACT_DISTANCE, LabAudioMix.Layer.ZOMBIE)
 		voice.name = "CorpseImpact%d" % (i + 1)

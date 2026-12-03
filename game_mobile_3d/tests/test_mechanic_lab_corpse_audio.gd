@@ -61,13 +61,19 @@ func check_step_drop(lab: Node3D, group: Node3D, enabled: bool) -> void:
 	await ticks(2)
 	zombie.ragdoll.sample(1.0 / 60.0)
 	var events: Array[Dictionary] = []
+	var started: Dictionary[StringName, Vector3] = {}
+	var audio := lab.get_node("CombatAudio")
 	var collect := func(point: Vector3, receiver: CollisionObject3D, impulse: float):
 		events.append({"point": point, "body": receiver.name, "impulse": impulse, "age": zombie._corpse_age})
 	group.connect(&"corpse_impact", collect)
 	zombie.take_hit(zombie.health, Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(25.0)),
 		Vector2.ZERO, 0.0, 500.0, ZOMBIE.DeathStrike.SABRE_GROUND)
 	zombie.set_physics_process(true)
-	await ticks(76)
+	for i in 76:
+		await physics_frame
+		for voice: AudioStreamPlayer3D in audio._corpse_impact_voices:
+			if voice.stream != null:
+				started[StringName(voice.stream.resource_name.get_slice("_variant", 0))] = voice.global_position
 	group.disconnect(&"corpse_impact", collect)
 	if enabled:
 		check(events.size() == 2, "The step fall produces one stone cue and one grass cue")
@@ -77,8 +83,10 @@ func check_step_drop(lab: Node3D, group: Node3D, enabled: bool) -> void:
 			check(events[1].body == &"Ground" and absf(events[1].point.y) < 0.02,
 				"The second cue comes from a contact with the lower grass")
 			check(events[1].age - events[0].age > 0.25, "The stone and grass cues come from separate landings")
+			check(started.get(&"body_fall_stone") == events[0].point and started.get(&"body_fall_grass") == events[1].point,
+				"Stone and grass use their own sounds at the corresponding collision points")
 	else:
-		check(events.is_empty(), "Muting combat audio skips ragdoll impact detection")
+		check(events.is_empty() and started.is_empty(), "Muting combat audio skips ragdoll impact detection and playback")
 	print("CORPSE_IMPACTS enabled=", enabled, " events=", events)
 
 func check_budget(lab: Node3D, audio: Node) -> void:
@@ -93,6 +101,14 @@ func check_budget(lab: Node3D, audio: Node) -> void:
 			distances.append(voice.global_position.distance_to(ear))
 	distances.sort()
 	check(distances == [1.0, 2.0], "The two nearest body impacts use independent voices")
+	var stream: AudioStreamWAV = audio._corpse_impact_voices[0].stream
+	if stream != null:
+		var pcm := stream.data
+		var peak := 0
+		for offset in range(0, pcm.size(), 2):
+			peak = maxi(peak, absi(pcm.decode_s16(offset)))
+		check(peak > 5000 and peak < 30000 and pcm.decode_s16(0) == 0
+			and pcm.decode_s16(pcm.size() - 2) == 0, "The generated body impact has level headroom and clean endpoints")
 	lab._set_combat_audio(false)
 	for voice: AudioStreamPlayer3D in audio._corpse_impact_voices:
 		check(voice.stream == null, "Muting clears every corpse impact voice")
