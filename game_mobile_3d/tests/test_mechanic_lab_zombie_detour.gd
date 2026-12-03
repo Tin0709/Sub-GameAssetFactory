@@ -1179,6 +1179,8 @@ func run() -> void:
 	if OS.get_cmdline_user_args().has("--mixed-blocker-escape"):
 		await check_mixed_blocker_escape(false)
 		await check_mixed_blocker_escape(true)
+		await check_mixed_blocker_escape(false, true)
+		await check_mixed_blocker_escape(true, true)
 		print("LAB_MIXED_BLOCKER_ESCAPE_DONE failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -1237,6 +1239,8 @@ func run() -> void:
 	await check_compound_detour()
 	await check_mixed_blocker_escape(false)
 	await check_mixed_blocker_escape(true)
+	await check_mixed_blocker_escape(false, true)
+	await check_mixed_blocker_escape(true, true)
 	await check_sight_after_crowd_dies()
 	await check_sight_with_new_wall()
 	await check_last_sighting_at_two_faces(1)
@@ -1595,14 +1599,18 @@ func check_compound_detour() -> void:
 	lab.free()
 	await physics_frame
 
-func check_mixed_blocker_escape(baby: bool) -> void:
+func check_mixed_blocker_escape(baby: bool, occluded := false) -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
 	current_scene = lab
 	lab.set_process(false)
 	lab._set_combat_audio(false)
 	lab.player.set_physics_process(false)
-	lab.player.position = Vector3(0.0, 0.02, 0.30)
+	var last_sighting := Vector3(0.0, 0.02, 0.30)
+	lab.player.position = last_sighting
+	if occluded:
+		lab.player.position.z = 3.0
+		add_wall(lab, Vector3(0.0, 1.25, 1.55), Vector3(4.0, 2.5, 0.25), 0.0)
 	var group := spawn_detour_group(lab, 100, baby)
 	if group == null:
 		lab.free()
@@ -1625,7 +1633,7 @@ func check_mixed_blocker_escape(baby: bool) -> void:
 	var contacts: Array[int] = []
 	chaser.melee_hit.connect(func(amount: int): contacts.append(amount))
 	# Make the narrow change after the actor has already cleared the control layout.
-	for trial in 2:
+	for trial in range(1 if occluded else 0, 2):
 		for i in wings.size():
 			var wing: PhysicsBody3D = wings[i]
 			wing.position.x = -wing_gap if i == 0 else wing_gap
@@ -1644,8 +1652,8 @@ func check_mixed_blocker_escape(baby: bool) -> void:
 		chaser._clear_chase_detour()
 		chaser._partial_detour_origin = Vector3.INF
 		chaser._target_aggressive = true
-		chaser._target_visible = true
-		chaser._last_seen_position = lab.player.global_position
+		chaser._target_visible = not occluded
+		chaser._last_seen_position = last_sighting
 		chaser._sight_state_seconds = 0.0
 		chaser._attack_cooldown = 0.0
 		chaser._blocked_walk = false
@@ -1670,12 +1678,15 @@ func check_mixed_blocker_escape(baby: bool) -> void:
 			for contact in collision.get_collision_count():
 				touches_peer = touches_peer or collision.get_collider(contact) == peer
 				touches_wall = touches_wall or collision.get_collider(contact) == wall
-		if not touches_peer or not touches_wall or not chaser._clear_sight_to(lab.player.global_position):
-			failures.append("The mixed-blocker fixture must touch both blockers while the player is visible")
+		if not touches_peer or not touches_wall or chaser._clear_sight_to(lab.player.global_position) == occluded:
+			failures.append("The mixed-blocker fixture must touch both blockers and establish the requested sight")
 
 		contacts.clear()
 		lab.player_health = 10000
 		chaser.set_physics_process(true)
+		if occluded:
+			await check_occluded_mixed_route(chaser, last_sighting, contacts)
+			break
 		var retreated := false
 		var hit_tick := -1
 		for tick in 300:
@@ -1692,3 +1703,24 @@ func check_mixed_blocker_escape(baby: bool) -> void:
 			" retreat=", retreated, " hit=", hit_tick, " damage=", contacts)
 	lab.free()
 	await physics_frame
+
+func check_occluded_mixed_route(chaser: ZOMBIE, last_sighting: Vector3, contacts: Array[int]) -> void:
+	var first_leg := INF
+	var nearest := INF
+	var remembered := true
+	var duration := roundi(2.0 * Engine.physics_ticks_per_second)
+	for tick in duration:
+		await physics_frame
+		if is_inf(first_leg) and chaser._chase_detour.is_finite():
+			first_leg = chaser.global_position.distance_to(chaser._chase_detour)
+		if chaser._target_aggressive:
+			nearest = minf(nearest, chaser.global_position.distance_to(last_sighting))
+			remembered = remembered and not chaser._target_visible and chaser._last_seen_position == last_sighting
+	for tick in 3:
+		await physics_frame
+	if not remembered or not contacts.is_empty() or chaser._target_aggressive:
+		failures.append("A wall flank must follow the last sighting and retain the sight-loss deadline")
+	if first_leg > 1.25 or (chaser.is_baby and nearest > 0.24):
+		failures.append("A wall flank must clear the peer with a short backstep and let the baby reach the last sighting")
+	print("LAB_MIXED_BLOCKER_OCCLUDED baby=", chaser.is_baby, " first_leg_m=", first_leg,
+		" nearest_m=", nearest, " remembered=", remembered, " aggressive=", chaser._target_aggressive, " damage=", contacts)
