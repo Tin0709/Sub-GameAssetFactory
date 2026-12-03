@@ -3,6 +3,7 @@ extends CharacterBody3D
 signal melee_hit(amount: int)
 signal living_changed(alive: bool)
 signal step_audio(point: Vector3)
+signal corpse_impact(point: Vector3, receiver: CollisionObject3D, impulse: float)
 signal idle_audio(point: Vector3)
 signal swing_audio(point: Vector3)
 
@@ -328,6 +329,9 @@ var _corpse_fade_active := false
 var _corpse_landed := false
 var _limb_support_age := 0.0
 var _corpse_parked := false
+var _corpse_impact_count := 0
+var _last_corpse_impact := RID()
+var _next_corpse_impact_age := 0.10
 var _corpse_color_finished := false
 var _settled_seconds := 0.0
 var _landing_age := INF
@@ -2008,10 +2012,22 @@ func _update_death(delta: float) -> void:
 					ragdoll.allow_tuned_launch(ragdoll_launch_multiplier, direction, is_baby)
 				ragdoll.start_skin_interpolation()
 		return
-	var contact := ragdoll.contact_motion(not _corpse_landed and is_instance_valid(_corpse_floor))
+	var lab_floor := is_instance_valid(_corpse_floor)
+	var measure_impact := lab_floor and _corpse_impact_count < 2 and _corpse_age >= _next_corpse_impact_age \
+		and get_parent().corpse_impact_audio_enabled
+	var minimum_impact := (4.0 if is_baby else 12.0) if measure_impact else INF
+	var contact := ragdoll.contact_motion(not _corpse_landed and lab_floor, minimum_impact, _last_corpse_impact)
 	if contact.is_empty():
 		_limb_support_age = 0.0
 		return
+	if contact.has("impact"):
+		var impact: Dictionary = contact.impact
+		var receiver := impact.receiver as CollisionObject3D
+		if receiver != null:
+			_last_corpse_impact = receiver.get_rid()
+			_corpse_impact_count += 1
+			_next_corpse_impact_age = _corpse_age + 0.10
+			corpse_impact.emit(impact.point, receiver, impact.impulse)
 	if not _corpse_landed:
 		# On a terrace, limbs can carry the body before the core reaches a surface.
 		# Require sustained support so a brief grazing hit keeps its flight response.

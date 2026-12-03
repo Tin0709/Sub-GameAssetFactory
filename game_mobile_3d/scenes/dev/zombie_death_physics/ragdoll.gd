@@ -1121,7 +1121,7 @@ func _preempt_floor_penetration(floor_half: Vector3, floor_inverse: Transform3D,
 					impulse -= unit * minf(tangent_speed / tangent_inverse_mass, normal_impulse * FLOOR_PREDICTION_FRICTION)
 			state.apply_impulse(impulse, lever + state.center_of_mass)
 
-func contact_motion(require_support := false) -> Dictionary:
+func contact_motion(require_support := false, minimum_impact := INF, excluded_receiver := RID()) -> Dictionary:
 	var contacts := 0
 	var core_contacts := 0
 	var supports := 0
@@ -1129,6 +1129,9 @@ func contact_motion(require_support := false) -> Dictionary:
 	var leg_supports := 0
 	var core_support_sum := Vector3.ZERO
 	var leg_support_sum := Vector3.ZERO
+	var impact_state: PhysicsDirectBodyState3D
+	var impact_index := -1
+	var strongest_impact := minimum_impact
 	for part in _physical_parts:
 		var direct := PhysicsServer3D.body_get_direct_state(part.rid)
 		var contact_count := direct.get_contact_count() if direct != null else 0
@@ -1140,7 +1143,8 @@ func contact_motion(require_support := false) -> Dictionary:
 				core_contacts += 1
 			for index in contact_count:
 				# The contact normal is reported in world axes by the lab backend.
-				if direct.get_contact_local_normal(index).y < MIN_SUPPORT_NORMAL_Y:
+				var normal := direct.get_contact_local_normal(index)
+				if normal.y < MIN_SUPPORT_NORMAL_Y:
 					continue
 				supports += 1
 				if is_core:
@@ -1149,6 +1153,12 @@ func contact_motion(require_support := false) -> Dictionary:
 				if is_leg:
 					leg_supports += 1
 					leg_support_sum += direct.get_contact_collider_position(index)
+				if minimum_impact < INF and direct.get_contact_collider(index) != excluded_receiver:
+					var impulse := absf(direct.get_contact_impulse(index).dot(normal))
+					if impulse >= strongest_impact and impulse >= part.body.mass * 1.5:
+						strongest_impact = impulse
+						impact_state = direct
+						impact_index = index
 				break
 	# Before landing, the Lab only needs motion data when a part has support.
 	if require_support and supports == 0:
@@ -1162,9 +1172,13 @@ func contact_motion(require_support := false) -> Dictionary:
 	var support_span := Vector3.ZERO
 	if core_supports > 0 and leg_supports > 0:
 		support_span = core_support_sum / core_supports - leg_support_sum / leg_supports
-	return {"contacts":contacts,"core_contacts":core_contacts,"supports":supports,
+	var motion := {"contacts":contacts,"core_contacts":core_contacts,"supports":supports,
 		"core_supports":core_supports,"leg_supported":leg_supports > 0,"support_span":support_span,
 		"linear":peak_linear,"angular":peak_angular}
+	if impact_index >= 0:
+		motion.impact = {"point": impact_state.get_contact_collider_position(impact_index),
+			"receiver": impact_state.get_contact_collider_object(impact_index), "impulse": strongest_impact}
+	return motion
 
 func is_braced_against_terrain() -> bool:
 	return terrain_support_margin(true) < 0.0

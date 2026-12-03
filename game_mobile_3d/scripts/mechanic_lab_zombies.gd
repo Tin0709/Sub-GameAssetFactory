@@ -6,6 +6,7 @@ const TARGET_OUTLINE_SHADER := preload("res://materials/mechanic_lab_target_outl
 signal sabre_contact(point: Vector3, direction: Vector3, clip: String, index: int, serial: int, lethal: bool)
 signal melee_contact_visual(zombie: Zombie, point: Vector3, serial: int, visual: Dictionary)
 signal sabre_landing(point: Vector3, serial: int)
+signal corpse_impact(point: Vector3, receiver: CollisionObject3D, impulse: float)
 signal player_hit(amount: int)
 signal zombie_attack_audio(point: Vector3, contact: bool)
 signal zombie_telegraph_audio(point: Vector3, baby: bool, still_pending: Callable)
@@ -146,6 +147,7 @@ var equipped_air_strike: Dictionary = {}
 var equipped_air_offset := 0.0
 var equipped_air_delay := 0.0
 var ragdoll_launch_multiplier := 1.0
+var corpse_impact_audio_enabled := false
 var ragdoll_gravity_multiplier := 1.0
 var ragdoll_mass_multiplier := 1.0
 var ragdoll_damping_multiplier := 1.0
@@ -480,6 +482,8 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 	zombie.actions_stuff_landing = _baby_landing if baby else _adult_landing
 	zombie.corpse_lifetime = corpse_lifetime
 	zombie.melee_hit.connect(player_hit.emit)
+	if corpse_floor != null:
+		zombie.corpse_impact.connect(corpse_impact.emit)
 	zombie.melee_audio.connect(_relay_melee_audio.bind(zombie))
 	if baby and zombie_swing_audio.has_connections():
 		zombie.swing_audio.connect(zombie_swing_audio.emit)

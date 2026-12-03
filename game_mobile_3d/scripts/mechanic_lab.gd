@@ -662,6 +662,7 @@ func _ready() -> void:
 		$Zombies.baby_attack_audio.connect(_combat_audio.zombie_attack.bind(true))
 		$Zombies.zombie_swing_audio.connect(_combat_audio.baby_swing)
 		$Zombies.zombie_reaction_audio.connect(_on_zombie_reaction_audio)
+		$Zombies.corpse_impact.connect(_on_corpse_impact)
 		$Zombies.zombie_step_audio.connect(_on_zombie_step)
 		$Zombies.zombie_idle_audio.connect(_combat_audio.queue_zombie_idle)
 		_setup_weapon_selector()
@@ -2117,6 +2118,11 @@ func _ground_surface_contact(body: CollisionObject3D, point: Vector3, normal: Ve
 		return {"position": point, "normal": normal, "surface": "stone", "receiver": body}
 	return {}
 
+func _on_corpse_impact(point: Vector3, receiver: CollisionObject3D, impulse: float) -> void:
+	var support := _ground_surface_contact(receiver, point, Vector3.UP)
+	if not support.is_empty():
+		_combat_audio.queue_corpse_impact(point, support.surface, impulse)
+
 func _floor_landing_contact_at(point: Vector3) -> Dictionary:
 	var tick := Engine.get_physics_frames()
 	if tick != _landing_contact_tick or point != _landing_contact_point:
@@ -2266,6 +2272,7 @@ func _set_combat_audio(enabled: bool) -> void:
 	var melee_tool: StringName = MELEE_AUDIO_NAMES.get(_equipped_weapon, &"")
 	var preview: StringName = WEAPON_AUDIO_PREVIEWS.get(_equipped_weapon, &"")
 	_combat_audio.set_enabled(enabled, player.global_position + Vector3.UP, melee_tool, preview)
+	$Zombies.corpse_impact_audio_enabled = _combat_audio.enabled
 
 func _on_sabre_contact(point: Vector3, direction: Vector3, clip: String, index: int, serial: int, _lethal: bool) -> void:
 	if _grounded_impact_clock >= 0.0:
