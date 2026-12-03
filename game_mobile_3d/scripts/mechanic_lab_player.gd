@@ -373,6 +373,12 @@ func clear_braking_contact() -> void:
 	_brake_incoming = Vector2.ZERO
 
 func _emit_surface_contact(soles: Array, landed: bool) -> void:
+	if smooth_step_active:
+		# The gait stays grounded during the lift, but its planted pose
+		# cannot supply a floor cue until the capsule reaches the top.
+		_surface_feet.fill(false)
+		clear_braking_contact()
+		return
 	super._emit_surface_contact(soles, landed)
 	if soles.size() != 2 or landed or not _grounded or is_on_wall() or is_dead \
 			or combo.active() or not review_clip.is_empty() or not _live_movement_input_enabled():
