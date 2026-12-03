@@ -15,15 +15,19 @@ const WATERFALL_AUDIO := "sfx_prop_waterMill_waterfall_lp_Play_00.ogg"
 const WATERFALL_SHA := "a1c2b68c3ec94e64db1ad3719ab7749b41c2c4bfd299d1f4880892e9918d7f29"
 
 const TILE_LAYER := {&"grass":0, &"dirt":3, &"rock":4, &"road":4, &"sidewalk":4,
-	&"farmland":2, &"gravel":4, &"streambed":4, &"ridge_stone":4, &"ridge_path":4}
+	&"farmland":2, &"gravel":4, &"streambed":4, &"ridge_stone":4, &"ridge_path":4,
+	&"farm_track":3, &"farm_court":4, &"harvest":3}
 const SURFACE_COLOR := {&"grass":Color("78914d"), &"dirt":Color("a87951"),
 	&"rock":Color("807e75"), &"road":Color("393c43"), &"sidewalk":Color("b0a498"),
 	&"farmland":Color("6e4731"), &"gravel":Color("8f8877"), &"streambed":Color("7b7770"),
-	&"ridge_stone":Color("a19782"), &"ridge_path":Color("a58e6c")}
+	&"ridge_stone":Color("a19782"), &"ridge_path":Color("a58e6c"),
+	&"farm_track":Color("9c7f58"), &"farm_court":Color("8b7e6e"), &"harvest":Color("a78956")}
 const SURFACE_TINT := {&"grass":Color.WHITE, &"dirt":Color.WHITE, &"road":Color("77747a"),
 	&"rock":Color("cbc5ba"), &"sidewalk":Color("d5cbc0"), &"farmland":Color("bd9b82"),
 	&"gravel":Color("b4a89c"), &"streambed":Color("8a9391"), &"ridge_stone":Color.WHITE,
-	&"ridge_path":Color("b8a581")}
+	&"ridge_path":Color("b8a581"), &"farm_track":Color.WHITE, &"farm_court":Color.WHITE,
+	&"harvest":Color.WHITE}
+const FARM_SURFACES: Array[StringName] = [&"farm_track",&"farm_court",&"farmland",&"harvest"]
 
 var _assets: Dictionary[String, Node3D] = {}
 var missing: PackedStringArray
@@ -86,6 +90,12 @@ func landscape_materials() -> Dictionary:
 			paving.set_shader_parameter("road",surface == &"road")
 			paving.set_shader_parameter("street_center_z",Geography.ROAD_Z)
 			result[surface] = paving
+		elif FARM_SURFACES.has(surface) and material.albedo_texture != null:
+			var farm_ground := ShaderMaterial.new()
+			farm_ground.shader = preload("res://scenes/maps/the_creek/creek_farm_ground.gdshader")
+			farm_ground.set_shader_parameter("source_tile",material.albedo_texture)
+			farm_ground.set_shader_parameter("ground_kind",FARM_SURFACES.find(surface))
+			result[surface] = farm_ground
 		elif surface in [&"ridge_stone",&"ridge_path"] and material.albedo_texture != null:
 			var bedrock := ShaderMaterial.new()
 			bedrock.shader = preload("res://scenes/maps/the_creek/creek_bedrock.gdshader")

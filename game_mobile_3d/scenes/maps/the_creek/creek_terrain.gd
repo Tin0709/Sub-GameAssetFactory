@@ -25,6 +25,7 @@ const _FACE_NORMALS: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK
 const _DEBUG_SURFACE_COLORS: Array[Color] = [
 	Color("#657235"), Color("#9c7c50"), Color("#66635b"), Color("#393638"),
 	Color("#7a7670"), Color("#574033"), Color("#787168"), Color("#504d43"), Color("#858276"), Color("#a08a6c"),
+	Color("#9a815a"), Color("#908371"), Color("#a78956"),
 ]
 
 
@@ -87,9 +88,6 @@ func surface_at(x: float, z: float) -> StringName:
 	if cell < 0:
 		return &""
 	var surface := _deck_surfaces[cell] if _deck_surfaces[cell] >= 0 else _bed_surfaces[cell]
-	var furrow := _furrows[cell]
-	if furrow.y > 0.0 and _furrow_distance(furrow, z) < Geography.FURROW_HALF_WIDTH:
-		surface = _disturbed_surface(surface)
 	return SURFACES[surface]
 
 
@@ -216,7 +214,7 @@ func _ensure_grid() -> void:
 			_water_kinds[cell] = int(sample.w)
 			_bed_heights[cell] = sample.x
 			_bed_surfaces[cell] = int(sample.y)
-			if not wet and (sample.y == Geography.Surface.FARMLAND or sample.y == Geography.Surface.DIRT):
+			if not wet and sample.y in [Geography.Surface.FARMLAND,Geography.Surface.HARVEST]:
 				_furrows[cell] = Geography.furrow_profile(x + X_MIN + 0.5, int(center_z))
 			if street_surface >= 0:
 				if wet:
@@ -367,10 +365,6 @@ func _furrow_distance(furrow: Vector2, z: float) -> float:
 	return absf(z - floorf(z + 0.5) - furrow.x)
 
 
-func _disturbed_surface(base_surface: int) -> int:
-	return Geography.Surface.DIRT if base_surface == Geography.Surface.FARMLAND else Geography.Surface.FARMLAND
-
-
 func _furrow_top(
 	batch: Array[ChunkSurface], x: int, x_end: int, z: int, height: float, surface: int,
 	furrow: Vector2, origin: Vector3, uv_scales: PackedFloat32Array
@@ -386,23 +380,21 @@ func _furrow_top(
 		center_1, center_1 + Geography.FURROW_SHOULDER, _z_edge(z + 1),
 	])
 	var grades := PackedFloat32Array([height, height, height + rise, height + rise, height, height])
-	var disturbed := _disturbed_surface(surface)
 	for i: int in range(edges.size() - 1):
-		var kind := disturbed if i == 2 else surface
 		var a := Vector3(x0, grades[i], edges[i])
 		var b := Vector3(x1, grades[i], edges[i])
 		var c := Vector3(x1, grades[i + 1], edges[i + 1])
 		var d := Vector3(x0, grades[i + 1], edges[i + 1])
 		var normal := (d - a).cross(b - a).normalized()
-		_quad(batch[kind], a, b, c, d, normal, origin, uv_scales[kind])
+		_quad(batch[surface],a,b,c,d,normal,origin,uv_scales[surface])
 		if absf(grades[i] - height) + absf(grades[i + 1] - height) < 0.005:
 			continue
 		if x <= 0 or _furrows[_cell(x - 1, z)] != furrow:
-			_quad(batch[kind], Vector3(x0, height, d.z), Vector3(x0, height, a.z),
-				a, d, Vector3.LEFT, origin, uv_scales[kind])
+			_quad(batch[surface],Vector3(x0,height,d.z),Vector3(x0,height,a.z),
+				a,d,Vector3.LEFT,origin,uv_scales[surface])
 		if x_end >= _WIDTH or _furrows[_cell(x_end, z)] != furrow:
-			_quad(batch[kind], Vector3(x1, height, b.z), Vector3(x1, height, c.z),
-				c, b, Vector3.RIGHT, origin, uv_scales[kind])
+			_quad(batch[surface],Vector3(x1,height,b.z),Vector3(x1,height,c.z),
+				c,b,Vector3.RIGHT,origin,uv_scales[surface])
 
 
 func _top(
