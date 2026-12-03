@@ -21,9 +21,9 @@ func run() -> void:
 	if picker == null:
 		quit(1)
 		return
-	check(picker.item_count == 3 and picker.get_item_text(0).contains("MD2")
-		and picker.get_item_text(1).contains("Kai") and picker.get_item_text(2).contains("Hank"),
-		"MD2, Kai and Hank are available in the selector")
+	check(picker.item_count == 4 and picker.get_item_text(0).contains("MD2")
+		and picker.get_item_text(1).contains("Kai") and picker.get_item_text(2).contains("Hank")
+		and picker.get_item_text(3).contains("Cole"), "MD2, Kai, Hank and Cole are available in the selector")
 	check(picker.selected == 0, "Lab still opens on the existing MD2 appearance")
 	var actor: CharacterBody3D = lab.player
 	var rig: Skeleton3D = actor.skeleton
@@ -121,6 +121,7 @@ func run() -> void:
 	lab.reset_player()
 	check(not picker.disabled and picker.selected == 1 and kai.visible, "Respawn keeps Kai and enables the skin selector")
 	await check_hank(lab, picker, actor, md2, kai)
+	await check_cole(lab, picker, actor, md2)
 	lab.free()
 	print("MECHANIC_LAB_SKIN failures=", failures)
 	quit(int(not failures.is_empty()))
@@ -189,6 +190,58 @@ func check_hank(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: 
 	check(actor.get_node_or_null("HankAppearance") == hank and actor.combo.serial == serial
 		and actor.combo.active(), "Re-selecting Hank reuses the appearance during the same attack")
 	actor.attack(false)
+
+
+func check_cole(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: MeshInstance3D) -> void:
+	var index := picker.get_item_index(lab.PlayerSkin.COLE)
+	check(index >= 0 and not picker.is_item_disabled(index), "The local Cole export enables the option")
+	if index < 0 or picker.is_item_disabled(index):
+		return
+	var hank := actor.get_node("HankAppearance") as Node3D
+	var health: int = lab.player_health
+	var serial: int = actor.combo.serial
+	var was_attacking: bool = actor.combo.active()
+	picker.select(index)
+	picker.item_selected.emit(index)
+	var cole := actor.get_node_or_null("ColeAppearance") as Node3D
+	check(cole != null and cole.is_visible_in_tree() and not hank.visible and not md2.visible,
+		"Cole replaces the previous appearance on the live player")
+	check(lab.player_health == health and actor.combo.serial == serial and actor.combo.active() == was_attacking,
+		"Cole preserves health and the current attack")
+	if cole == null:
+		return
+	var head := cole.find_child("ColeHead", true, false) as MeshInstance3D
+	var arm := cole.find_child("ColeRightArm", true, false) as MeshInstance3D
+	check(cole.find_children("*", "MeshInstance3D", true, false).size() == 6 and head != null and arm != null,
+		"Cole mounts all six Blender parts")
+	if head == null or arm == null:
+		return
+	var material := head.get_active_material(0) as StandardMaterial3D
+	check(material != null and material.albedo_texture.get_size() == Vector2(64, 64)
+		and material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST and material.uv1_scale == Vector3.ONE,
+		"Cole uses the original 64-pixel texture")
+	lab.reset_player()
+	var origin := head.global_position
+	var arm_rest := arm.global_basis.get_rotation_quaternion()
+	actor.requested_direction = Vector2(1, 0)
+	actor.requested_run = true
+	for tick in 24:
+		await physics_frame
+		await process_frame
+	check(actor.current_speed > 2.0 and head.global_position.distance_to(origin) > 0.5
+		and not arm_rest.is_equal_approx(arm.global_basis.get_rotation_quaternion()),
+		"Cole follows the running skeleton")
+	actor.requested_direction = Vector2.ZERO
+	actor.requested_run = false
+	actor.attack(true)
+	for tick in 3:
+		await physics_frame
+	check(actor.combo.active(), "Cole can attack with the equipped weapon")
+	actor.attack(false)
+	picker.select(0)
+	picker.item_selected.emit(0)
+	check(not cole.is_processing() and not head.is_visible_in_tree() and md2.is_visible_in_tree(),
+		"Switching to MD2 hides Cole")
 
 
 func deltas(values: Array[Quaternion]) -> float:
