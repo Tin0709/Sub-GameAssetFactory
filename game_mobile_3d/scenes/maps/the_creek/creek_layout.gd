@@ -6,7 +6,7 @@ const CHUNK_SIZE := 24
 const REFERENCE_X_SCALE := 108. / 88.
 const REFERENCE_Z_SCALE := 1.20
 const STREET_Z := -4.
-const SPAWN := Vector2(-43, -0.5)
+const SPAWN := Vector2(-42, -8.1)
 const DISTRICTS: Array[String] = ["Town", "Neighborhood", "Farms", "ChurchHill", "CreekValley", "Cliffs"]
 const REVIEW_POINTS := {
 	"Main Street": Vector2(-43, -1),
