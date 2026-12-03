@@ -248,8 +248,13 @@ func place(folder: String, id: String, district: String, p: Vector2, yaw: float)
 			if mesh.mesh != null:
 				mesh.create_trimesh_collision()
 	elif id in ["park_bench","park_notice"]:
-		var bounds := Vector3(1.66,0.55,0.57) if id == "park_bench" else Vector3(1.48,1.68,0.52)
-		_world.dressing_collision(model,bounds,Vector3(0.0,bounds.y*0.5,0.0))
+		if id == "park_bench":
+			for mesh: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
+				var aabb := mesh.transform * mesh.get_aabb()
+				var seat := Vector3(aabb.size.x,.55,aabb.size.z)
+				_world.dressing_collision(model,seat,Vector3(aabb.get_center().x,.275,aabb.get_center().z))
+		else:
+			_world.dressing_collision(model,Vector3(1.48,1.68,.52),Vector3(0.,.84,0.))
 	elif id in ["headstone_a","headstone_b"]:
 		_world.dressing_collision(model,Vector3(.70,.92,.98),Vector3(0.0,.46,0.0))
 	elif id in ["town_pickup", "farm_wagon", "hay_bales", "farm_tractor"]:
@@ -590,8 +595,16 @@ func _append_outlying_oaks(anchors: Array[Vector2]) -> void:
 			for woodland: Array in OUTLYING_WOODLANDS:
 				var relative: Vector2 = (p-woodland[0])/woodland[1]
 				density = maxf(density,.54*(1.0-smoothstep(.50,1.12,relative.length())))
-			if rng.randf() < density and Layout.planting_allowed(p) and _plantable(p):
+			if rng.randf() < density and Layout.planting_allowed(p) and _plantable(p) and _outlying_tree_clear(p):
 				anchors.append(p)
+
+
+func _outlying_tree_clear(point: Vector2) -> bool:
+	for direction: Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+		var toward_trail := point + direction * 2.7
+		if _terrain.surface_at(toward_trail.x,toward_trail.y) == &"dirt":
+			return false
+	return true
 
 
 func _plant_scenic_oaks(perimeter: Node3D, variants: Array[Array]) -> void:

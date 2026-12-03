@@ -218,7 +218,10 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 			return null
 		var object: Node3D
 		if OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
-			object = _read_glb(root.path_join("refined").path_join(key + ".glb"),true)
+			if folder == "kit":
+				object = _read_glb(root.path_join("calibrated").path_join(key + ".glb"),true)
+			if object == null:
+				object = _read_glb(root.path_join("refined").path_join(key + ".glb"),true)
 			if object != null and not refined_assets.has(key):
 				refined_assets.append(key)
 		if object == null:
