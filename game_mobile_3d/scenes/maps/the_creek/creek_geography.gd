@@ -373,7 +373,7 @@ static func sample(world: Vector2) -> Vector4:
 		elif z < -23.0 and distance < width+2.5 and surface == Surface.GRASS:
 			height *= smoothstep(width,width+2.5,distance)
 	if not TOWN_CORE.grow(-13.0).has_point(world):
-		for trail: Array[Vector2] in OUTLYING_TRAILS:
+		for trail: Array in OUTLYING_TRAILS:
 			var distance := sqrt(_path_distance_squared(point,trail))
 			var width := 1.12 + 0.18 * sin(x*.36+z*.62)
 			if distance <= width:
