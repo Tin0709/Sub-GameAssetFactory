@@ -10,6 +10,10 @@ const Presentation = preload("res://scripts/world_map_presentation.gd")
 const DayNight = preload("res://scripts/biome_day_night.gd")
 const CAMERA_OFFSET := Vector3(12, 15, 16)
 const REVIEW_HOURS := [6., 12., 18.5, 22.]
+const LINTEL_CLEARANCE := {
+	"gas_station": Vector3(-69.445,1.996,-12.884),
+	"farmhouse": Vector3(10.887,2.203,24.415),
+}
 
 var hour := 12.
 var cycle_enabled := false
@@ -105,14 +109,7 @@ func _place_building(item: Array) -> void:
 		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			var label := str(mesh.name)
 			if label.begins_with("Shell_") or label.begins_with("Floor_"):
-				if mesh.mesh != null:
-					mesh.create_trimesh_collision()
-					# Clockwise exterior faces and interior partitions share the same model.
-					var body := mesh.get_child(mesh.get_child_count() - 1)
-					if body is StaticBody3D:
-						var shape := body.get_child(0) as CollisionShape3D
-						if shape and shape.shape is ConcavePolygonShape3D:
-							shape.shape.backface_collision = true
+				_attach_structure_collision(mesh, item[1])
 			elif label.begins_with("Roof_"):
 				_roofs.append({"node":mesh, "site":spot, "radius":Vector2(item[5],item[6]) * .5})
 			elif label.begins_with("Door_"):
@@ -122,13 +119,48 @@ func _place_building(item: Array) -> void:
 			Vector3(0.,1.18,0.))
 
 
+func _attach_structure_collision(visual: MeshInstance3D, id: String) -> void:
+	if visual.mesh == null:
+		return
+	var shape: ConcavePolygonShape3D
+	if LINTEL_CLEARANCE.has(id) and str(visual.name).begins_with("Shell_Main"):
+		var center: Vector3 = LINTEL_CLEARANCE[id]
+		var source := visual.mesh.get_faces()
+		var kept := PackedVector3Array()
+		for i in range(0,source.size(),3):
+			var a := visual.global_transform * source[i]
+			var b := visual.global_transform * source[i+1]
+			var c := visual.global_transform * source[i+2]
+			var mid := (a+b+c)/3.
+			var in_lintel := absf(mid.x-center.x) < .70 and absf(mid.z-center.z) < .35 +				and minf(a.y,minf(b.y,c.y)) > center.y-.165 +				and maxf(a.y,maxf(b.y,c.y)) < center.y+.31
+			if not in_lintel:
+				kept.append(source[i])
+				kept.append(source[i+1])
+				kept.append(source[i+2])
+		shape = ConcavePolygonShape3D.new()
+		shape.set_faces(kept)
+	else:
+		shape = visual.mesh.create_trimesh_shape()
+	if shape == null:
+		return
+	shape.backface_collision = true
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	var body := StaticBody3D.new()
+	body.collision_mask = 0
+	body.add_child(collider)
+	visual.add_child(body)
+
+
 func _register_door(mesh: MeshInstance3D) -> void:
 	var bounds := mesh.get_aabb()
-	if bounds.size.y > 2.9 or bounds.size.y < 1.1 or bounds.size.x > 2.6 or bounds.size.z > 2.6:
+	var shutter := str(mesh.name).begins_with("Door_Shutter")
+	if bounds.size.y > 2.9 or bounds.size.y < 1.1 or (not shutter and (bounds.size.x > 2.6 or bounds.size.z > 2.6)):
 		return
 	var long_axis := 0 if bounds.size.x >= bounds.size.z else 2
+	var right_leaf := str(mesh.name).ends_with("_Right")
 	var hinge := bounds.get_center()
-	hinge[long_axis] = bounds.position[long_axis]
+	hinge[long_axis] = bounds.end[long_axis] if right_leaf else bounds.position[long_axis]
 	hinge.y = bounds.position.y
 	var pivot := Node3D.new()
 	pivot.name = mesh.name + "Hinge"
@@ -137,7 +169,9 @@ func _register_door(mesh: MeshInstance3D) -> void:
 	old_parent.add_child(pivot)
 	pivot.position = hinge_position
 	mesh.reparent(pivot, true)
-	_doors.append({"pivot":pivot, "radius":2.0, "angle": -1.39 if long_axis == 0 else 1.39})
+	_doors.append({"pivot":pivot, "base":hinge_position, "shutter":shutter, "leaf":mesh,
+		"travel":bounds.size.y*.96,
+		"radius":2.35, "angle": -1.39 if (long_axis == 0) != right_leaf else 1.39})
 
 
 func dressing_collision(parent: Node3D, size: Vector3, offset: Vector3) -> void:
@@ -206,8 +240,15 @@ func _process(delta: float) -> void:
 	for item: Dictionary in _doors:
 		var pivot: Node3D = item.pivot
 		var here := Vector2(pivot.global_position.x, pivot.global_position.z)
-		var angle: float = item.angle if spot.distance_squared_to(here) < item.radius * item.radius else 0.
-		pivot.rotation.y = lerpf(pivot.rotation.y, angle, 1. - exp(-delta * 8.))
+		var opening: bool = spot.distance_squared_to(here) < item.radius * item.radius
+		var blend := 1. - exp(-delta * 8.)
+		if item.shutter:
+			var y: float = item.base.y + (item.travel if opening else 0.)
+			pivot.position.y = lerpf(pivot.position.y,y,blend)
+			item.leaf.visible = pivot.position.y < item.base.y + item.travel*.92
+		else:
+			var angle: float = item.angle if opening else 0.
+			pivot.rotation.y = lerpf(pivot.rotation.y, angle, blend)
 	dressing.update_access(spot)
 	if player.global_position.y < -8.:
 		move_player(Layout.SPAWN)
