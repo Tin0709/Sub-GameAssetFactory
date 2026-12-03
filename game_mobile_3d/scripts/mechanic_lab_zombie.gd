@@ -66,6 +66,7 @@ const BABY_SPEED := 8.5
 const BABY_SIGHT_RADIUS_SQUARED := 15.0 * 15.0
 const BABY_MELEE_DAMAGE := 5
 const BABY_MELEE_REACH := 1.5
+const LAB_ELEVATED_SIGHT_HEIGHT_RATIO := 0.82
 const BABY_MELEE_APPROACH := 1.02
 const BABY_MAX_POISE := 50.0
 const BABY_ATTACK_RATE := 1.1
@@ -277,6 +278,7 @@ var _windup_target_start := Vector3.ZERO
 var _windup_tracking_target := false
 var telegraph_serial := 0
 var _target_visible := false
+var _elevated_sight_only := false
 var _target_aggressive := false
 var _sight_state_seconds := 0.0
 var _last_seen_position := Vector3.ZERO
@@ -1060,6 +1062,9 @@ func _clear_sight_to(point: Vector3) -> bool:
 			and get_parent().has_living_crowd \
 			and get_parent().can_skip_lab_sight_ray(origin, end):
 		return true
+	return _sight_ray_clear(origin, end)
+
+func _sight_ray_clear(origin: Vector3, end: Vector3) -> bool:
 	if _sight_ray == null:
 		_sight_ray = PhysicsRayQueryParameters3D.new()
 		_sight_ray.collision_mask = LEVEL_COLLISION_MASK
@@ -1073,12 +1078,14 @@ func _update_target_sight(delta: float, sample_ai: bool, position_now: Vector3, 
 		if _target_aggressive:
 			_reset_roam()
 		_target_visible = false
+		_elevated_sight_only = false
 		_target_aggressive = false
 		_sight_state_seconds = 0.0
 		return
 	var point := target.global_position
 	if position_now.distance_squared_to(point) > _sight_radius_squared:
 		_target_visible = false
+		_elevated_sight_only = false
 		_sighting_probe = Vector3.INF
 		_sighting_probe_attempted = true
 	elif sample_ai or _target_visible != _target_aggressive or _needs_windup_sight(point, current_clip):
@@ -1098,12 +1105,25 @@ func _update_target_sight(delta: float, sample_ai: bool, position_now: Vector3, 
 func _sample_target_sight(point: Vector3) -> void:
 	var was_visible := _target_visible
 	_target_visible = _clear_sight_to(point)
+	_elevated_sight_only = not _target_visible and _can_see_elevated_head(point)
+	_target_visible = _target_visible or _elevated_sight_only
 	if _target_visible:
 		_last_seen_travel = point - _last_seen_position if was_visible else Vector3.ZERO
 		_last_seen_position = point
 		if not was_visible:
 			_sighting_probe = Vector3.INF
 			_sighting_probe_attempted = false
+
+func _can_see_elevated_head(point: Vector3) -> bool:
+	if not is_baby or not is_instance_valid(_corpse_floor) or not is_on_floor() or not target.is_on_floor():
+		return false
+	var rise := point.y - global_position.y
+	if rise <= _live_capsule.radius or rise > _melee_reach:
+		return false
+	# A baby can see a head over a step even when the ledge masks the torso.
+	var eye := global_position + Vector3.UP * (_body_height * LAB_ELEVATED_SIGHT_HEIGHT_RATIO)
+	var head := point + Vector3.UP * (HEIGHT * LAB_ELEVATED_SIGHT_HEIGHT_RATIO)
+	return _sight_ray_clear(eye, head)
 
 func _needs_windup_sight(point: Vector3, current_clip: StringName) -> bool:
 	if (current_clip != ATTACK and current_clip != ActionsStuff.ATTACK) \
@@ -1578,10 +1598,11 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 	var needs_approach := distance > stop_distance + MELEE_RANGE_TOLERANCE
 	# A riser can block the preferred approach distance while the target
 	# above it is already inside the authored attack range.
-	var melee_from_riser := in_lab and target_visible and needs_approach \
+	var blocked_at_riser := in_lab and target_visible and needs_approach \
 		and point.y - position_now.y > _live_capsule.radius and height_delta <= _melee_reach \
 		and distance <= _melee_reach and _terrain_blocks_melee_approach(offset, distance)
-	needs_approach = needs_approach and not melee_from_riser
+	var melee_from_riser := blocked_at_riser and not _elevated_sight_only
+	needs_approach = needs_approach and not blocked_at_riser
 	if in_lab and not target_visible and is_on_floor() and not _corpse_floor.disabled:
 		if not needs_approach and sample_ai and not _sighting_probe_attempted:
 			_try_sighting_probe()
@@ -1614,7 +1635,7 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 			_play_gait()
 		return travel
 	# Complete the approach turn before locking the swing's heading.
-	if target_visible and _attack_cooldown <= 0.0 and height_delta <= _melee_reach \
+	if target_visible and (not in_lab or not _elevated_sight_only) and _attack_cooldown <= 0.0 and height_delta <= _melee_reach \
 			and _is_in_melee_cone(offset):
 		var target_position := target.global_position
 		if in_lab and (not sample_ai or melee_from_riser) \
@@ -1673,7 +1694,7 @@ func _confirm_windup_target(point: Vector3, melee_from_riser: bool) -> bool:
 	if offset.length_squared() > start_range ** 2 or not _is_in_melee_cone(offset):
 		return false
 	_sample_target_sight(point)
-	return _target_visible
+	return _target_visible and not _elevated_sight_only
 
 func _living_state(clip: StringName) -> StringName:
 	return LIVING_STATES.get(clip, clip)
