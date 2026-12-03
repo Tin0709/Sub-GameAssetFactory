@@ -6,6 +6,8 @@ const DIGIT_SIZE := 32
 const DIGIT_COUNT := 10
 const DIGIT_ADVANCE := 24.5
 const NUMBER_PIXEL_SIZE := 0.0144
+const DIRECT_GLYPH_MIN_PIXELS := 12.0
+const DIRECT_GLYPH_MAX_SCALE := 2.0
 const NUMBER_DURATION := 0.68
 const POP_DURATION := 0.11
 const POP_START_SCALE := 0.85
@@ -47,6 +49,7 @@ const LAYOUT_STEPS := [
 class DamageNumber:
 	var ascii_digits: PackedByteArray
 	var glyph_size: Vector2
+	var glyph_scale := 1.0
 	var layout_extent: Vector2
 	var origin: Vector3
 	var travel: Vector3
@@ -77,7 +80,7 @@ func setup(glyphs: Array[Texture2D]) -> void:
 	material.set_shader_parameter("digits", ImageTexture.create_from_image(atlas))
 	material_override = material
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	extra_cull_margin = DIGIT_SIZE * NUMBER_PIXEL_SIZE
+	extra_cull_margin = DIGIT_SIZE * NUMBER_PIXEL_SIZE * DIRECT_GLYPH_MAX_SCALE
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * DIGIT_SIZE * NUMBER_PIXEL_SIZE
 	multimesh = MultiMesh.new()
@@ -105,6 +108,7 @@ func add_number(amount: int, origin: Vector3, lateral: Vector3, splash := false,
 	number.ascii_digits = digits
 	# The digit count stays fixed until this number returns to the pool.
 	number.glyph_size = Vector2(DIGIT_SIZE + DIGIT_ADVANCE * (number.ascii_digits.size() - 1), DIGIT_SIZE)
+	number.glyph_scale = 1.0
 	number.layout_extent = number.glyph_size * (0.5 * NUMBER_PIXEL_SIZE * LAYOUT_POP_SCALE) + Vector2(0.035, 0.035)
 	number.origin = origin + lateral * 0.12
 	number.travel = Vector3.UP * (0.74 if splash else DIRECT_RISE_HEIGHT) + lateral * 0.32
@@ -113,6 +117,8 @@ func add_number(amount: int, origin: Vector3, lateral: Vector3, splash := false,
 func present(delta: float, player_popups: Node3D = null) -> void:
 	if _numbers.is_empty():
 		return
+	var camera := get_viewport().get_camera_3d()
+	var direct_scale := 0.0
 	var glyph_count := 0
 	var direct_glyph_count := 0
 	var has_new_numbers := false
@@ -122,6 +128,13 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 		if number.pending:
 			number.pending = false
 			has_new_numbers = true
+			if not number.splash:
+				if direct_scale == 0.0:
+					direct_scale = _direct_glyph_scale(camera)
+				# Keep the chosen size and lane throughout this number's flight.
+				number.glyph_scale = direct_scale
+				number.glyph_size *= direct_scale
+				number.layout_extent = number.glyph_size * (0.5 * NUMBER_PIXEL_SIZE * LAYOUT_POP_SCALE) + Vector2(0.035, 0.035)
 		else:
 			number.age += delta
 		var duration := NUMBER_DURATION if number.splash else DIRECT_DURATION
@@ -142,7 +155,6 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 	var upload_buffer := glyph_count >= BUFFER_UPLOAD_MIN_GLYPHS
 	if upload_buffer:
 		_instance_buffer.resize(multimesh.instance_count * INSTANCE_FLOATS)
-	var camera := get_viewport().get_camera_3d()
 	var camera_side := camera.global_basis.x if camera != null else Vector3.RIGHT
 	var camera_up := camera.global_basis.y if camera != null else Vector3.UP
 	var camera_back := camera.global_basis.z if camera != null else Vector3.BACK
@@ -203,7 +215,8 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 			var point := Vector2(centre.dot(camera_side), centre.dot(camera_up))
 			var extent := number.layout_extent * (scale / LAYOUT_POP_SCALE)
 			alpha *= _opacity_near_player_popup(Rect2(point - extent, extent * 2.0), player_bounds)
-		var spacing := camera_side * (DIGIT_ADVANCE * NUMBER_PIXEL_SIZE * scale)
+		var glyph_scale := scale * number.glyph_scale
+		var spacing := camera_side * (DIGIT_ADVANCE * NUMBER_PIXEL_SIZE * glyph_scale)
 		var digits := number.ascii_digits
 		var middle := (digits.size() - 1) * 0.5
 		var slot := splash_slot if number.splash else direct_slot
@@ -214,16 +227,16 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 			if upload_buffer:
 				# MultiMesh stores three row-major transform rows, then four custom floats.
 				var offset := slot * INSTANCE_FLOATS
-				_instance_buffer[offset] = scale
+				_instance_buffer[offset] = glyph_scale
 				_instance_buffer[offset + 3] = point.x
-				_instance_buffer[offset + 5] = scale
+				_instance_buffer[offset + 5] = glyph_scale
 				_instance_buffer[offset + 7] = point.y
-				_instance_buffer[offset + 10] = scale
+				_instance_buffer[offset + 10] = glyph_scale
 				_instance_buffer[offset + 11] = point.z
 				_instance_buffer[offset + 12] = digit
 				_instance_buffer[offset + 13] = alpha
 			else:
-				multimesh.set_instance_transform(slot, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * scale), point))
+				multimesh.set_instance_transform(slot, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * glyph_scale), point))
 				multimesh.set_instance_custom_data(slot, Color(digit, alpha, 0.0, 0.0))
 			slot += 1
 		if number.splash:
@@ -233,6 +246,19 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 	if upload_buffer:
 		multimesh.buffer = _instance_buffer
 	multimesh.visible_instance_count = glyph_count
+
+func _direct_glyph_scale(camera: Camera3D) -> float:
+	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return 1.0
+	var basis := camera.global_basis
+	var start := camera.global_position - basis.z * (camera.near + 1.0)
+	var end := start + basis.y * (DIGIT_SIZE * NUMBER_PIXEL_SIZE)
+	var span := camera.unproject_position(end) - camera.unproject_position(start)
+	# Camera projections use logical viewport coordinates under canvas stretching.
+	var pixels := get_viewport().get_final_transform().basis_xform(span).length()
+	if pixels <= 0.0:
+		return 1.0
+	return clampf(DIRECT_GLYPH_MIN_PIXELS / pixels, 1.0, DIRECT_GLYPH_MAX_SCALE)
 
 func _player_popup_bounds(popups: Node3D, side: Vector3, up: Vector3) -> Array[Rect2]:
 	var bounds: Array[Rect2] = []
@@ -554,7 +580,7 @@ func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array, indices: Pac
 	var grid_limit := mini(DENSE_LAYOUT_MAX_CELLS, indices.size() * DENSE_LAYOUT_CELLS_PER_LABEL)
 	var lower := Vector2(INF, INF)
 	var upper := -lower
-	var widest: DamageNumber
+	var extent := Vector2.ZERO
 	for i in indices:
 		var number := _numbers[i]
 		var point := Vector2(number.centre.dot(side), number.centre.dot(up))
@@ -563,9 +589,7 @@ func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array, indices: Pac
 		var span := (upper - lower) / LAYOUT_CELL + Vector2.ONE
 		if span.x * span.y > grid_limit:
 			return Rect2i()
-		if widest == null or number.ascii_digits.size() > widest.ascii_digits.size():
-			widest = number
-	var extent := widest.layout_extent
+		extent = extent.max(number.layout_extent)
 	var reach := Vector2(minf(extent.x * 2.0, 1.0), extent.y * 2.0)
 	var min_step := Vector2.ZERO
 	var max_step := Vector2.ZERO
