@@ -215,6 +215,7 @@ func _run() -> void:
 		"gpu":RenderingServer.get_video_adapter_name(),
 		"resolution":[root.size.x,root.size.y],
 		"building_instances":world.placed_buildings,"trees":world.dressing.tree_count,
+		"scenic_trees":world.dressing.scenic_tree_count,
 		"terrain_source":world.sources.terrain_verified,"water_source_inputs":world.sources.water_verified,
 		"caustics_source":world.sources.caustics_verified,
 		"refined_assets":world.sources.refined_assets,

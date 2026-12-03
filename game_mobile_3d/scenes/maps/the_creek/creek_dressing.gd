@@ -542,6 +542,11 @@ func _plant_scenic_oaks(perimeter: Node3D, variants: Array[Array]) -> void:
 				if rng.randf() > .70:
 					continue
 				var spot := Vector2(x+.5+rng.randi_range(-2,2),z+rng.randi_range(-2,2))
+				# Leave the camera-facing foreground clear at the south and east edges.
+				if spot.x > Terrain.X_MAX and spot.x < Terrain.X_MAX+8.0:
+					continue
+				if spot.y > Terrain.Z_MAX and spot.y < Terrain.Z_MAX+9.0:
+					continue
 				if absf(spot.y-Terrain.ROAD_Z) < 9.0:
 					continue
 				var height := _terrain.scenic_tree_height(spot)

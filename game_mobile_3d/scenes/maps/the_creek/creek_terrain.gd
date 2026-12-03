@@ -281,6 +281,8 @@ func _scenic_band_center(coord: float, low: int, high: int) -> float:
 
 
 func scenic_tree_height(point: Vector2) -> float:
+	if _world_cell(point.x,point.y) >= 0:
+		return NAN
 	var sample := _scenic_sample(point)
 	return sample.x if sample.y == ScenicSurface.GRASS else NAN
 
