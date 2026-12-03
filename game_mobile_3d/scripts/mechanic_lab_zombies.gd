@@ -193,6 +193,8 @@ var _corpse_release_frame := -1
 var _corpse_releases := 0
 var _sight_floor: CollisionShape3D
 var _sight_walls: Array[Node] = []
+var _ragdoll_terrain_tick := -1
+var _ragdoll_terrain_bounds: Array[AABB] = []
 
 func _init() -> void:
 	child_entered_tree.connect(_track_living_zombie)
@@ -254,6 +256,7 @@ func has_baby_spawn_assets() -> bool:
 	return _baby_visual != null
 
 func _watch_lab_sight_geometry() -> void:
+	_ragdoll_terrain_tick = -1
 	_sight_floor = get_node_or_null("../Ground/Collision") as CollisionShape3D
 	if _sight_floor == null:
 		return
@@ -320,6 +323,32 @@ func can_skip_lab_sight_ray(origin: Vector3, end: Vector3) -> bool:
 		if not wall.has_volume() or wall.intersects_segment(origin, end) != null:
 			return false
 	return true
+
+func lab_ragdoll_terrain_bounds(floor: CollisionShape3D) -> Array[AABB]:
+	# Use the same geometry whitelist as the Lab sight queries. An added
+	# obstacle invalidates it, so ragdolls will use native physics queries.
+	if not is_instance_valid(_sight_floor) or _sight_floor != floor \
+			or (_attacker.collision_layer & Zombie.LEVEL_COLLISION_MASK) != 0:
+		return []
+	var tick := Engine.get_physics_frames()
+	if tick == _ragdoll_terrain_tick:
+		return _ragdoll_terrain_bounds
+	_ragdoll_terrain_tick = tick
+	_ragdoll_terrain_bounds.clear()
+	var floor_box := _sight_box(floor.get_parent() as StaticBody3D)
+	if not floor_box.has_volume():
+		return _ragdoll_terrain_bounds
+	_ragdoll_terrain_bounds.append(floor_box)
+	for node in _sight_walls:
+		if not is_instance_valid(node):
+			_ragdoll_terrain_bounds.clear()
+			break
+		var wall_box := _sight_box(node as StaticBody3D)
+		if not wall_box.has_volume():
+			_ragdoll_terrain_bounds.clear()
+			break
+		_ragdoll_terrain_bounds.append(wall_box)
+	return _ragdoll_terrain_bounds
 
 static func _sight_box(body: StaticBody3D) -> AABB:
 	# Use collision server state so a wall move or resize in this tick cannot

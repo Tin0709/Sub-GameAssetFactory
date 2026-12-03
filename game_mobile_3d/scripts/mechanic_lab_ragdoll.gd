@@ -96,6 +96,7 @@ var use_tuned_wall_sweep := false
 var use_tuned_floor_support := false
 var use_baby_floor_anchors := false
 var only_lab_floor := false
+var _anchor_terrain_bounds: Array[AABB] = []
 var reconcile_attack_shoulders := false
 var sweep_baby_attack_handoff := false
 var _baby_attack_near_wall := false
@@ -215,6 +216,7 @@ func _correct_physical_pose() -> void:
 	# Every physical bone calls this, but pose correction already processes the whole rig.
 	if not running or _pose_correction_frame == frame:
 		return
+	_anchor_terrain_bounds = _lab_terrain_bounds_for_tick()
 	# Restore the original solver limit before reaching a wall or floor edge.
 	if _tuned_launch_footprint.has_volume():
 		var chest: PHYSICAL_PART = bodies.Chest
@@ -262,6 +264,27 @@ func _correct_physical_pose() -> void:
 		# corrected pose before saving the start of the next sweep.
 		_sweep_tuned_lab_walls()
 	_save_wall_sweep_positions()
+
+func _lab_terrain_bounds_for_tick() -> Array[AABB]:
+	if not is_instance_valid(_flat_floor):
+		return []
+	var group := get_parent().get_parent()
+	if not group.has_method("lab_ragdoll_terrain_bounds"):
+		return []
+	return group.lab_ragdoll_terrain_bounds(_flat_floor)
+
+func _test_free_anchor_motion(part: PhysicalPart, pose: Transform3D, motion: Vector3) -> bool:
+	if _anchor_terrain_bounds.is_empty() or part.body.collision_mask != HANDOFF_TERRAIN_MASK:
+		return _test_projection_motion(part.body, pose, motion)
+	# The body box stays inside its bounding sphere throughout this sweep.
+	var end := pose.origin + motion
+	var low := pose.origin.min(end)
+	var high := pose.origin.max(end)
+	var sweep := AABB(low, high - low).grow(part.radius)
+	for obstacle in _anchor_terrain_bounds:
+		if sweep.intersects(obstacle):
+			return _test_projection_motion(part.body, pose, motion)
+	return false
 
 func _should_soften_corner_shoulders(frame: int) -> bool:
 	if not reconcile_attack_shoulders or not _limit_first_contact_stretch or only_lab_floor \
@@ -667,6 +690,8 @@ func _handoff_wall_clearance() -> Vector3:
 		if floor_body != null and _is_floor_top_overlap(floor_body.get_rid(), bounds, true):
 			return Vector3.ZERO
 	var space := skeleton.get_world_3d().direct_space_state
+	if collision_mask == HANDOFF_TERRAIN_MASK and _clears_known_handoff_terrain(bounds):
+		return Vector3.ZERO
 	var overlaps := _query_handoff_bounds(space, bounds, collision_mask)
 	if sweep_baby_attack_handoff and not use_tuned_wall_sweep:
 		for overlap: Dictionary in overlaps:
@@ -713,6 +738,17 @@ func _handoff_wall_clearance() -> Vector3:
 		return shift
 	return _clear_sabre_shoulder_handoff(space, wall, shift)
 
+
+func _clears_known_handoff_terrain(bounds: AABB) -> bool:
+	var obstacles := _lab_terrain_bounds_for_tick()
+	if obstacles.is_empty():
+		return false
+	if obstacles[0].intersects(bounds) and not _is_floor_top_overlap(_flat_floor.get_parent().get_rid(), bounds):
+		return false
+	for i in range(1, obstacles.size()):
+		if obstacles[i].intersects(bounds):
+			return false
+	return true
 
 func _query_handoff_bounds(space: PhysicsDirectSpaceState3D, bounds: AABB, collision_mask: int) -> Array[Dictionary]:
 	if _handoff_bounds_query == null:

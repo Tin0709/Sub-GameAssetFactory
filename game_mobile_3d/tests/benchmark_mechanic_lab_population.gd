@@ -62,6 +62,7 @@ var frame_ms: Array[float] = []
 var physics_window_ms: Array[float] = []
 var physics_callbacks_ms: Array[float] = []
 var physics_remaining_ms: Array[float] = []
+var death_burst_callbacks_end_us := 0
 var render_cpu_ms: Array[float] = []
 var render_gpu_ms: Array[float] = []
 var draw_peak := 0
@@ -312,13 +313,20 @@ func run_population() -> void:
 	# This exercises damage, death, sound and VFX on the real living poses.
 	# The fixture deliberately bypasses melee targeting and range checks.
 	start_phase("death")
+	death_burst_callbacks_end_us = 0
 	var hit_started := Time.get_ticks_usec()
 	for zombie: Zombie in group.get_children():
 		group._apply_contact(zombie, zombie.combat_center(), "Attack3", 2,
 			group._spawn_serial, Zombies.SABRE_STRIKES[2], Vector3.RIGHT, false, lab.player.global_position)
-	var dispatch_ms := (Time.get_ticks_usec() - hit_started) / 1000.0
+	var hit_dispatched := Time.get_ticks_usec()
 	await physics_frame
-	var first_tick_ms := (Time.get_ticks_usec() - hit_started) / 1000.0
+	var next_tick := Time.get_ticks_usec()
+	var callbacks_split := death_burst_callbacks_end_us >= hit_dispatched and death_burst_callbacks_end_us <= next_tick
+	var activation_callbacks_ms: Variant = null
+	var after_callbacks_ms: Variant = null
+	if callbacks_split:
+		activation_callbacks_ms = (death_burst_callbacks_end_us - hit_dispatched) / 1000.0
+		after_callbacks_ms = (next_tick - death_burst_callbacks_end_us) / 1000.0
 	var first_tick_ragdolls := count_active_ragdolls()
 	if first_tick_ragdolls != population:
 		failures.append("%d: Only %d ragdolls ran on the first tick" % [population, first_tick_ragdolls])
@@ -330,7 +338,10 @@ func run_population() -> void:
 	var survivors := group.get_child_count()
 	print("POPULATION_DEATH ", JSON.stringify({
 		"population": population, "cycle": cycle, "prior_melee_hits": player_hits,
-		"hit_dispatch_ms": dispatch_ms, "until_next_physics_signal_ms": first_tick_ms,
+		"hit_dispatch_ms": (hit_dispatched - hit_started) / 1000.0,
+		"after_dispatch_to_callbacks_end_ms": activation_callbacks_ms,
+		"callbacks_end_to_next_physics_signal_ms": after_callbacks_ms,
+		"until_next_physics_signal_ms": (next_tick - hit_started) / 1000.0,
 		"first_tick_ragdolls": first_tick_ragdolls, "active_ragdoll_ticks": active_ragdoll_ticks,
 		"survivors": survivors,
 	}))
@@ -533,7 +544,10 @@ func sample_physics_start() -> void:
 
 func sample_physics_tail() -> void:
 	if not phase.is_empty():
-		physics_callbacks_in_frame_us += Time.get_ticks_usec() - maxi(physics_tick_started_us, phase_started_us)
+		var now := Time.get_ticks_usec()
+		physics_callbacks_in_frame_us += now - maxi(physics_tick_started_us, phase_started_us)
+		if phase == "death" and Engine.get_physics_frames() == phase_started_tick:
+			death_burst_callbacks_end_us = now
 
 func sample_frame() -> void:
 	var us := Time.get_ticks_usec()

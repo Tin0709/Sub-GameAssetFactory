@@ -594,7 +594,7 @@ func _project_source_anchors() -> void:
 				_project_contacting_anchor(child, state, motion.limit_length(CONTACT_ANCHOR_RECOVERY_MAX_SHIFT))
 			continue
 		motion = _constrain_free_anchor_motion(child, state, motion)
-		if _test_projection_motion(child, state.transform, motion):
+		if _test_free_anchor_motion(projection, state.transform, motion):
 			var safe_fraction := _projection_hit.get_collision_safe_fraction()
 			if is_zero_approx(safe_fraction) and can_project_contact:
 				# Shape overlap can precede the next solver contact. Test the
@@ -605,6 +605,9 @@ func _project_source_anchors() -> void:
 			motion *= safe_fraction
 		if not motion.is_zero_approx():
 			state.transform = state.transform.translated(motion)
+
+func _test_free_anchor_motion(part: PhysicalPart, pose: Transform3D, motion: Vector3) -> bool:
+	return _test_projection_motion(part.body, pose, motion)
 
 func _constrain_free_anchor_motion(_body: PhysicalBone3D, _state: PhysicsDirectBodyState3D,
 		motion: Vector3) -> Vector3:
