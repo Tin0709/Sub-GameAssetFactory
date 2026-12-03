@@ -147,6 +147,18 @@ func _place_building(item: Array) -> void:
 			elif label.begins_with("Door_"):
 				_register_door(mesh)
 		_attach_furnishing_collision(model,id)
+	elif id == "silo" and model.get_meta(&"calibrated_scale",false):
+		var shaft := CylinderShape3D.new()
+		shaft.radius = 1.47
+		shaft.height = 8.40
+		var collider := CollisionShape3D.new()
+		collider.shape = shaft
+		collider.position.y = shaft.height*0.5
+		var body := StaticBody3D.new()
+		body.name = "SiloShaft"
+		body.collision_mask = 0
+		body.add_child(collider)
+		model.add_child(body)
 	else:
 		dressing_collision(model, Vector3(minf(item[5] - .8, 5.6), 2.4, minf(item[6] - .7, 3.65)),
 			Vector3(0.,1.18,0.))
@@ -154,6 +166,14 @@ func _place_building(item: Array) -> void:
 
 func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 	var furniture: Array = Layout.INTERIOR_COLLISION.get(id, [])
+	if id == "barn" and model.get_meta(&"calibrated_scale",false):
+		var s := Layout.BARN_PLAN_SCALE
+		var portal := Layout.BARN_PORTAL_Z
+		var stalls: Array = furniture[0]
+		var center: Vector3 = stalls[0]
+		var size: Vector3 = stalls[1]
+		furniture = [[Vector3(center.x*s.x,center.y,portal+(center.z-portal)*s.y),
+			Vector3(size.x*s.x,size.y,size.z*s.y)]]
 	if id == "farmhouse":
 		var source_furniture := model.find_children("Interior_MD2_*","MeshInstance3D",true,false)
 		if not source_furniture.is_empty():

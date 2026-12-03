@@ -206,7 +206,7 @@ const PARK_POCKETS: Array[Array] = [
 const CIVIC_REST_COURT := Rect2(-7.45,-21.65,3.4,2.55)
 const CIVIC_SERVICE_YARD := Rect2(-10.66,-20.25,2.56,6.0)
 const FARM_FOUNDATIONS: Array[Rect2] = [
-	Rect2(7.35,18.1,7.35,7.33), Rect2(24.8,15.7,12.55,8.3),
+	Rect2(7.35,18.1,7.35,7.33), Rect2(24.8,14.6,16.15,10.08),
 	Rect2(50.75,20.2,10.6,9.35), Rect2(24.65,11.45,2.75,3.0),
 	Rect2(57.5,10.4,9.2,5.1),
 ]
@@ -216,6 +216,7 @@ const FARM_COURTS: Array[Array] = [
 	[Vector2(30.0,25.46),Vector2(8.05,4.4)],
 	[Vector2(23.95,27.75),Vector2(3.45,2.65)],
 	[Vector2(37.1,26.2),Vector2(4.1,3.0)],
+	[Vector2(38.0,23.4),Vector2(3.85,2.9)],
 	[Vector2(57.3,27.82),Vector2(7.05,3.65)],
 	[Vector2(62.45,13.2),Vector2(3.9,2.55)],
 ]

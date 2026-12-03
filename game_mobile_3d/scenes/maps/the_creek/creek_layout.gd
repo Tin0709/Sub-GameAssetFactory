@@ -8,6 +8,8 @@ const CHUNK_SIZE := 24
 const REFERENCE_X_SCALE := 108. / 88.
 const REFERENCE_Z_SCALE := 1.20
 const STREET_Z := -4.
+const BARN_PLAN_SCALE := Vector2(1.40,1.22)
+const BARN_PORTAL_Z := 3.70
 const SPAWN := Vector2(-42, -8.1)
 const DISTRICTS: Array[String] = ["Town", "Neighborhood", "Farms", "ChurchHill", "CreekValley", "Cliffs"]
 const REVIEW_POINTS := {
@@ -39,8 +41,8 @@ const BUILDINGS := [
 	["Neighborhood", "house_terracotta", "Terracotta Cottage", -10., -33., 8.5, 6.0, false],
 	["ChurchHill", "church", "Church", -70., -40., 9.5, 9.5, true],
 	["Farms", "farmhouse", "Farmhouse", 11., 22., 7.4, 7.0, true],
-	["Farms", "barn", "Red Barn", 31., 20., 13.7, 8.5, true],
-	["Farms", "silo", "Silo", 26., 13., 2.7, 2.7, false],
+	["Farms", "barn", "Red Barn", 31., 20., 18.4, 10.9, true],
+	["Farms", "silo", "Silo", 26., 13., 3.1, 3.1, false],
 	["Farms", "workshop", "Farm Workshop", 56., 25., 11.2, 10., true],
 	["Farms", "greenhouse", "Greenhouse", -25., 22., 6.4, 6.4, true],
 ]

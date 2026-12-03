@@ -62,11 +62,11 @@ func _places() -> void:
 	for point: Vector2 in lights:
 		_place_lamp("Town",point,point.y < -15.0)
 	for row: Array in [
-		["Farms","farm_tractor",25.,24.,-34.], ["Farms","farm_well",48.,30.,0.],
+		["Farms","farm_tractor",24.,24.7,-34.], ["Farms","farm_well",48.,30.,0.],
 		["Farms","farm_water_tower",-36.,19.,0.], ["Farms","pasture_shelter",62.,13.,0.],
 		["Neighborhood","house_garage",59.,-19.,0.],
 		["Town","town_pickup",-62.4,-11.2,90.], ["Town","town_pickup",34.7,-9.65,-90.],
-		["Farms","farm_wagon",63.1,27.1,-14.], ["Farms","hay_bales",26.9,24.8,0.],
+		["Farms","farm_wagon",63.1,27.1,-14.], ["Farms","hay_bales",25.8,25.2,0.],
 		["Farms","hay_bales",43.8,40.7,0.], ["Farms","hay_bales",56.1,45.5,90.],
 		["Farms","hay_bales",49.4,48.0,90.],
 		["CreekValley","pasture_shelter",-34.8,10.1,90.],
@@ -157,7 +157,9 @@ func _access_ramps(stone_paving: Material) -> void:
 	_stone_steps("ChurchHill","ChurchStoneSteps",start,end,2.83,church_grade,stone_paving)
 	_building_ramp("ChurchHill", "church", -68.58, 1.84, -34.79, church_grade-.01, -35.75, church_grade+.395, -36.44)
 	_building_ramp("Farms", "farmhouse", 10.887, 1.05, 26.30, -.01, 25.53, .218, 25.15)
-	_building_ramp("Farms", "barn", 30.955, 2.54, 24.04, -.01, 23.34, .113)
+	var barn := _world.district("Farms").get_node_or_null("RedBarn") as Node3D
+	var portal_scale := Layout.BARN_PLAN_SCALE.x if barn != null and barn.get_meta(&"calibrated_scale",false) else 1.0
+	_building_ramp("Farms", "barn", 31.0-.045*portal_scale, 2.54*portal_scale, 24.04, -.01, 23.34, .113)
 	_building_ramp("Farms", "workshop", 55.965, 1.78, 28.22, -.01, 27.58, .146)
 	_building_ramp("Farms", "greenhouse", -24.995, .88, 25.3, -.01, 24.37, .176)
 	var home_grade := Geography.HOME_PLATFORM_HEIGHT
