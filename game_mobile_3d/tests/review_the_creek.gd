@@ -11,6 +11,11 @@ const CASES := [
 	["06-church-dawn",Vector2(-69,-34.7),6.],
 	["07-cliffs-noon",Vector2(48,-30),12.],
 ]
+const WATER_CASES := [
+	["10-rapids-noon",Vector2(-27,26),12.],
+	["11-creek-bend-noon",Vector2(-51,17),12.],
+	["12-pond-noon",Vector2(70,36),12.],
+]
 
 var _output: String
 
@@ -40,8 +45,10 @@ func _run() -> void:
 	await _save("00-the-creek-overview")
 	world.set_overview(false)
 	var readings: Array[Dictionary] = []
-	var quick := OS.get_cmdline_user_args().has("--quick")
-	for item: Array in CASES:
+	var args := OS.get_cmdline_user_args()
+	var quick := args.has("--quick")
+	var cases := CASES + WATER_CASES if args.has("--water") else CASES
+	for item: Array in cases:
 		world.move_player(Layout.from_reference(item[1]))
 		world.set_hour(item[2])
 		await _settle(30 if quick else 75)
