@@ -143,6 +143,37 @@ func check_combat_view(lab: Node3D, weapon: OptionButton) -> void:
 	check(mode != null and health != null, "Combat view has a toggle and a separate health readout")
 	if mode == null or health == null:
 		return
+	for control in [weapon, lab.get_node("HUD/TuningPresets")]:
+		var popup: PopupMenu = control.get_popup()
+		var at: Vector2 = control.get_global_rect().get_center()
+		mouse(MOUSE_BUTTON_LEFT, at, true)
+		mouse(MOUSE_BUTTON_LEFT, at, false)
+		await ticks(2)
+		check(popup.visible, "%s opens before entering the combat view" % control.name)
+		var event := InputEventKey.new()
+		event.physical_keycode = KEY_F1
+		event.keycode = KEY_F1
+		event.pressed = true
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await ticks(2)
+		check(not popup.visible and not weapon.is_visible_in_tree()
+			and health.is_visible_in_tree() and lab.get_node("CombatHUD/LiveFPS").is_visible_in_tree(),
+			"F1 from %s closes the popup and keeps health and FPS visible" % control.name)
+		# Close any open popup before checking the usual toggle path.
+		popup.hide()
+		if not weapon.is_visible_in_tree():
+			key(KEY_F1, true)
+			key(KEY_F1, false)
+			await ticks(2)
+		event = InputEventKey.new()
+		event.physical_keycode = KEY_F1
+		event.keycode = KEY_F1
+		event.pressed = false
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		check(weapon.is_visible_in_tree() and weapon.selected == 1 and not lab.player.combo.active(),
+			"Closing %s preserves the equipped weapon and starts no attack" % control.name)
 	settings.button_pressed = true
 	check(panel.is_visible_in_tree(), "The effect panel is open before switching views")
 	key(KEY_F1, true)
