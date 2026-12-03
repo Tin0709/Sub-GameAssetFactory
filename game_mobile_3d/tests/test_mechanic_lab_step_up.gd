@@ -90,6 +90,51 @@ func press_key(code: Key, pressed: bool) -> void:
 	event.pressed = pressed
 	Input.parse_input_event(event)
 
+func check_step_lifecycle(lab) -> void:
+	var player = lab.player
+	var bottom := add_box(lab, Vector3(2, 1, 3), Vector3(0, 0.5, -3))
+	var top := add_box(lab, Vector3(2, 1, 1), Vector3(0, 1.5, -3.9))
+	player.auto_step_enabled = true
+	player.scripted_input = true
+	player._reset_map_actor_at(Vector3(0, 0.03, 0))
+	await tick(8)
+	player.requested_direction = Vector2.UP
+	var arrivals: Array[int] = []
+	for i in 140:
+		await physics_frame
+		if player.is_on_floor() and player.position.y > 0.98:
+			var level := roundi(player.position.y)
+			if level not in arrivals:
+				arrivals.append(level)
+		if arrivals.size() == 2:
+			break
+	check(arrivals == [1, 2], "Two individual risers can be climbed in sequence")
+	player._reset_map_actor_at(Vector3(0, 0.03, 0))
+	await tick(8)
+	player.requested_direction = Vector2.UP
+	for i in 65:
+		await physics_frame
+		if player.smooth_step_active and player.position.y > 0.22:
+			break
+	check(player.smooth_step_active, "Release case starts in the middle of an ascent")
+	var release_y: float = player.position.y
+	player.requested_direction = Vector2.ZERO
+	await tick(2)
+	check(not player.smooth_step_active and player.position.y <= release_y + 0.005,
+		"Releasing direction stops the upward assist")
+	await tick(25)
+	check(player.is_on_floor() and player.position.y < 0.005, "Gravity returns the player to the lower floor")
+	player._reset_map_actor_at(Vector3(0, 0.03, 0))
+	await tick(8)
+	player.requested_jump = true
+	await tick(1)
+	check(player.active_clip == "JumpTakeoff" and not player.smooth_step_active,
+		"Jump input on the ground uses the original takeoff")
+	player._reset_map_actor_at(Vector3(0, 0.03, 0))
+	bottom.free()
+	top.free()
+	await tick(2)
+
 func check_live_course(lab) -> void:
 	var picker: OptionButton = lab.get_node("HUD/ArenaLayout")
 	var player = lab.player
@@ -112,9 +157,11 @@ func check_live_course(lab) -> void:
 		press_key(KEY_W, true)
 		var on_platform := false
 		var airborne := false
+		var camera_tracks_step := false
 		for i in 100:
 			await physics_frame
 			airborne = airborne or player.active_clip.begins_with("Jump")
+			camera_tracks_step = camera_tracks_step or (player.smooth_step_active and lab._camera_support_height > 0.1)
 			if player.is_on_floor() and player.position.y >= 0.985:
 				on_platform = true
 				break
@@ -122,6 +169,8 @@ func check_live_course(lab) -> void:
 		if key != KEY_NONE:
 			press_key(key, false)
 		check(on_platform and not airborne, ("W + Shift" if key != KEY_NONE else "W") + " reaches the platform")
+		check(camera_tracks_step, "The camera follows the climb before the player reaches the top")
+	lab.reset_player()
 	picker.item_selected.emit(0)
 	check(picker.selected == 0 and not player.auto_step_enabled
 		and lab.get_node_or_null("ArenaFixtures/StepPlatform") == null, "Returning to the empty arena turns off auto-step")
@@ -148,6 +197,7 @@ func run() -> void:
 	await traverse(lab, "low ceiling", {"ceiling": true, "should_climb": false})
 	await traverse(lab, "narrow object", {"width": 0.35, "should_climb": false})
 	await traverse(lab, "actor layer", {"layer": 4, "should_climb": false})
+	await check_step_lifecycle(lab)
 	player.auto_step_enabled = false
 	await check_live_course(lab)
 	print("MECHANIC_LAB_STEP_UP ", JSON.stringify({"checks": checks, "failures": failures, "trials": results}))
