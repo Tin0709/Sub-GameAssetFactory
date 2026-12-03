@@ -3,6 +3,7 @@ extends RefCounted
 const APPROACH_RELEASE_PROGRESS := 0.66
 const MAX_STEP_TRANSFER_SECONDS := 1.25
 const MIN_STEP_TRANSFER_SPEED := 0.08
+const MIN_DIAGONAL_ENTRY_CLEARANCE := 0.025
 
 var active := false
 var _elapsed := 0.0
@@ -194,7 +195,8 @@ func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: fl
 	var landing: Vector3 = front.position - front.normal * inset
 	var floor_normal_minimum := cos(body.floor_max_angle)
 	var rise := _landing_rise(space, landing, feet.y, direction, capsule.radius, minimum, maximum, floor_normal_minimum, mask, exclude)
-	var diagonal := rise == 0.0 and _allow_diagonal_landing and approach < 0.999
+	var diagonal := rise == 0.0 and _allow_diagonal_landing and approach < 0.999 \
+		and distance_to_plane > capsule.radius + MIN_DIAGONAL_ENTRY_CLEARANCE
 	if diagonal:
 		# The normal inset can miss the standing area when entering near a
 		# corner. Test the point the player's current heading actually reaches.
