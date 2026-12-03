@@ -9,6 +9,10 @@ uniform sampler2D water_normals : hint_normal, filter_linear_mipmap, repeat_enab
 uniform sampler2D caustics_map : filter_nearest_mipmap, repeat_enable, hint_default_black;
 varying vec3 world_point;
 
+float fallback_ripple(vec2 point) {
+	return sin(point.x * 14.0 + sin(point.y * 5.0) + point.y * 12.0) * 0.5 + 0.5;
+}
+
 void vertex() {
 	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -26,25 +30,26 @@ void fragment() {
 		ripple_uv = vec2(UV.x * 0.82, UV.y * 0.30 + TIME * 1.18);
 	}
 	vec2 distortion = vec2(0.0);
-	float ripple = sin(ripple_uv.x * 14.0 + sin(ripple_uv.y * 5.0) + ripple_uv.y * 12.0) * 0.5 + 0.5;
+	// Offset phases keep the UVs from stretching over time in bends.
+	float phase = fract(TIME / 8.0);
+	float secondary_phase = fract(phase + 0.5);
+	vec2 run = current * 2.88 * (1.0 - cascade);
+	float phase_blend = abs(phase * 2.0 - 1.0) * creek * (1.0 - cascade);
+	vec2 first_uv = ripple_uv - run * phase;
+	vec2 second_uv = ripple_uv - run * secondary_phase + vec2(0.28, 0.42);
+	float ripple;
 	if (source_ready) {
 		distortion = texture(flow_map, ripple_uv * 0.54).rg * 0.18;
-		vec2 detail_uv = ripple_uv + distortion;
-		vec3 normal_detail;
+		vec3 normal_detail = texture(water_normals, first_uv + distortion).rgb;
 		if (creek > 0.5 && cascade < 0.5) {
-			// Two offset phases keep the UVs from stretching over time in bends.
-			float phase = fract(TIME / 8.0);
-			float secondary_phase = fract(phase + 0.5);
-			vec2 run = current * 2.88;
-			vec3 first = texture(water_normals, detail_uv - run * phase).rgb;
-			vec3 second = texture(water_normals, detail_uv - run * secondary_phase + vec2(0.28, 0.42)).rgb;
-			normal_detail = mix(first, second, abs(phase * 2.0 - 1.0));
-		} else {
-			normal_detail = texture(water_normals, detail_uv).rgb;
+			vec3 second = texture(water_normals, second_uv + distortion).rgb;
+			normal_detail = mix(normal_detail, second, phase_blend);
 		}
 		ripple = normal_detail.g;
 		NORMAL_MAP = normal_detail;
 		NORMAL_MAP_DEPTH = mix(0.15, 0.31, creek) + 0.10 * rapids;
+	} else {
+		ripple = mix(fallback_ripple(first_uv), fallback_ripple(second_uv), phase_blend);
 	}
 
 	// Depth is measured against the shaped riverbed, including the zero-depth
