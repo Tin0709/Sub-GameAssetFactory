@@ -70,9 +70,13 @@ func before_move(body: CharacterBody3D, intent: Vector3, delta: float, enabled: 
 
 func after_move(body: CharacterBody3D, snap_to_top := false) -> void:
 	if active and body.global_position.y >= _target_y - 0.02:
-		if snap_to_top:
+		# Wait for the capsule centre to cross the riser before snapping.
+		# Snapping to the rounded capsule contact at the lip creates a
+		# false ramp, which can launch the body upward on the next move.
+		var over_top := (body.global_position - _front_point).dot(_front_normal) <= -0.01
+		if snap_to_top and over_top:
 			body.apply_floor_snap()
-		if body.is_on_floor():
+		if body.is_on_floor() and (not snap_to_top or over_top):
 			reset()
 	_last_position = body.global_position
 	_has_last_position = true
