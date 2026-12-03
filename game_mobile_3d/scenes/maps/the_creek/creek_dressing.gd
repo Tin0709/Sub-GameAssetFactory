@@ -247,14 +247,15 @@ func _water() -> void:
 	var water := Node3D.new()
 	water.name = "Water"
 	add_child(water)
-	for start_z in range(Terrain.Z_MIN,Terrain.Z_MAX,24):
+	for start_z in range(Terrain.Z_MIN,Terrain.Z_MAX+1,24):
 		for start_x in range(Terrain.X_MIN,Terrain.X_MAX,24):
 			var surface := SurfaceTool.new()
 			surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 			var has_water := false
-			for z in range(start_z,mini(start_z+24,Terrain.Z_MAX)):
+			for z in range(start_z,mini(start_z+24,Terrain.Z_MAX+1)):
+				var sample_z := minf(z,Terrain.Z_MAX-0.1)
 				for x in range(start_x,mini(start_x+24,Terrain.X_MAX)):
-					var y := _terrain.water_height_at(x+.5,z)
+					var y := _terrain.water_height_at(x+.5,sample_z)
 					if not is_finite(y):
 						continue
 					var near_z := maxf(float(z)-.5,Terrain.Z_MIN)
@@ -263,15 +264,15 @@ func _water() -> void:
 						Vector3(x,y,near_z), Vector3(x+1,y,near_z),
 						Vector3(x+1,y,far_z), Vector3(x,y,far_z),
 					]
-					var pond := _terrain.water_kind_at(x+.5,z) == &"pond"
+					var pond := _terrain.water_kind_at(x+.5,sample_z) == &"pond"
 					var fields: Array[Color] = []
 					for corner: Vector3 in corners:
 						fields.append(_water_fields(corner, channel, pond))
 					_water_quad(surface, corners, Vector3.UP, fields)
-					var next_z := _terrain.water_height_at(x+.5,z+1)
+					var next_z := _terrain.water_height_at(x+.5,minf(z+1,Terrain.Z_MAX-0.1))
 					if is_finite(next_z) and absf(next_z-y)>.06:
 						_waterfall(surface,corners[3],corners[2],next_z,Vector3.BACK)
-					var next_x := _terrain.water_height_at(x+1.5,z)
+					var next_x := _terrain.water_height_at(x+1.5,sample_z)
 					if is_finite(next_x) and absf(next_x-y)>.06:
 						_waterfall(surface,corners[1],corners[2],next_x,Vector3.RIGHT)
 					has_water = true

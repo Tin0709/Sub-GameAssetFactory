@@ -1368,6 +1368,27 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			strike = Vector3(-0.971590698, 0.0, -0.236667275)
 			allowed_gap = 0.22
 			allowed_rig_gap = 0.22
+		&"pursuit_between_walls":
+			# A loose shoulder enters the rear face before the opposite arm can follow.
+			spawn_baby = false
+			serial = 1844
+			origin = Vector3(-2.9932222366333, 0.02, -3.59242343902588)
+			yaw = -1.44385886192322
+			phase = 0.243495091795921
+			strike = Vector3(-0.628688216209412, 0.0, -0.777657389640808)
+			clip = Zombie.ActionsStuff.PURSUIT
+			allowed_gap = 0.11
+			allowed_rig_gap = 0.11
+		&"pursuit_rear_wall":
+			spawn_baby = false
+			serial = 2300
+			origin = Vector3(-2.20653247833252, 0.02, -3.44481086730957)
+			yaw = 2.24648928642273
+			phase = 0.296572089195251
+			strike = Vector3(-0.232186049222946, 0.0, -0.972671389579773)
+			clip = Zombie.ActionsStuff.PURSUIT
+			allowed_gap = 0.11
+			allowed_rig_gap = 0.11
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1579,6 +1600,11 @@ func check_ranged_attack_handoff() -> void:
 
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--sabre-pursuit-handoff"):
+		await check_sabre_corner_anchor(&"Arm.L", &"pursuit_between_walls")
+		await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_wall")
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--adult-sabre-wall-entry"):
 		await check_sabre_corner_anchor(&"Arm.L", &"late_unreported_wall_entry")
 		await check_sabre_corner_anchor(&"Arm.L", &"first_unreported_wall_entry")
@@ -1809,6 +1835,8 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.L", &"first_unreported_wall_entry")
 	await check_sabre_corner_anchor(&"Arm.L", &"early_single_wall_contact")
 	await check_sabre_corner_anchor(&"Arm.L", &"first_wall_subthreshold")
+	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_between_walls")
+	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_wall")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
