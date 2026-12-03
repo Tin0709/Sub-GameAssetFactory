@@ -16,6 +16,7 @@ func build(world: Node3D) -> void:
 	_world = world
 	_terrain = world.terrain
 	_water()
+	_creek_ambience()
 	_road_paint()
 	_places()
 	_access_ramps()
@@ -46,6 +47,11 @@ func _places() -> void:
 		["Farms","farm_tractor",25.,24.,-34.], ["Farms","farm_well",48.,30.,0.],
 		["Farms","farm_water_tower",-36.,19.,0.], ["Farms","pasture_shelter",62.,13.,0.],
 		["Neighborhood","house_garage",59.,-19.,0.],
+		["Town","town_pickup",-62.4,-11.2,90.], ["Town","town_pickup",34.7,-9.65,-90.],
+		["Farms","farm_wagon",63.1,27.1,-14.], ["Farms","hay_bales",26.9,24.8,0.],
+		["Farms","hay_bales",43.8,40.7,0.], ["Farms","hay_bales",56.1,45.5,90.],
+		["Farms","hay_bales",49.4,48.0,90.],
+		["CreekValley","pasture_shelter",-34.8,10.1,90.],
 	]:
 		place("buildings", row[1], row[0], Vector2(row[2], row[3]), row[4])
 	_fence("Neighborhood", [Vector2(-49,-30), Vector2(-49,-38), Vector2(-4,-38), Vector2(-4,-30)])
@@ -69,7 +75,7 @@ func _access_ramps() -> void:
 	_building_ramp("Town", "clinic", -17.84, 2.15, -9.31, -.01, -10.42, .490, -10.92)
 	var start := Layout.from_reference(Vector2(-69.52,-23.85))
 	var end := Layout.from_reference(Vector2(-69.52,-33.0))
-	_ramp("ChurchHill",start.x,2.83,start.y,-.01,end.y,4.515)
+	_ramp("ChurchHill",start.x,2.83,start.y,-.01,end.y,4.515,Layout.from_reference(Vector2(0,-35.4)).y)
 	_building_ramp("ChurchHill", "church", -68.58, 1.84, -34.79, 4.49, -35.75, 4.895, -36.44)
 	_building_ramp("Farms", "farmhouse", 10.887, 1.05, 26.30, -.01, 25.53, .218, 25.15)
 	_building_ramp("Farms", "barn", 30.955, 2.54, 24.04, -.01, 23.34, .113)
@@ -126,6 +132,11 @@ func place(folder: String, id: String, district: String, p: Vector2, yaw: float)
 		for mesh: MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
 			if mesh.mesh != null:
 				mesh.create_trimesh_collision()
+	elif id in ["town_pickup", "farm_wagon", "hay_bales", "farm_tractor"]:
+		var size := Vector3(2.,1.48,4.34) if id=="town_pickup" else Vector3(1.04,.81,2.28)
+		if id=="hay_bales":
+			size=Vector3(.79,.88,.69)
+		_world.dressing_collision(model,size,Vector3(0,size.y*.5,0))
 	return model
 
 
@@ -183,6 +194,23 @@ func _multimesh(mesh: Mesh, transforms: Array[Transform3D]) -> MultiMeshInstance
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = grouped
 	return node
+
+
+func _creek_ambience() -> void:
+	var stream: AudioStreamOggVorbis = _world.sources.waterfall_audio()
+	if stream == null:
+		return
+	for p: Vector2 in [Vector2(-66.2,8.9),Vector2(-37.1,29.1),Vector2(-14.3,42.5)]:
+		var world := Layout.from_reference(p)
+		var player := AudioStreamPlayer3D.new()
+		player.name = "CreekCurrent"
+		player.stream = stream
+		player.unit_size = 6.
+		player.max_distance = 28.
+		player.volume_db = -18.
+		player.position = Vector3(world.x,-1.0,world.y)
+		_world.district("CreekValley").add_child(player)
+		player.play()
 
 
 func _water() -> void:

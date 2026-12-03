@@ -9,6 +9,9 @@ const WATER_FLOW := "Materials/Master/EnvironmentProps/Water/Textures/T_Spicewoo
 const FLOW_SHA := "ef15dc05d70b4241082fd33cfca624506f8e127556859bd43a9f230d649ee92d"
 const WATER_NORMAL := "Materials/Common/T_WaterNormalShallow.png"
 const NORMAL_SHA := "b06be72b9ac55780c713f51629f56a2f0116aa1d150a624443cdd50b0d3a134d"
+const AUDIO_EDITION := "extracted/2026-10-26 12-46-42/Game/Spicewood/Audio/Wwise/"
+const WATERFALL_AUDIO := "sfx_prop_waterMill_waterfall_lp_Play_00.ogg"
+const WATERFALL_SHA := "a1c2b68c3ec94e64db1ad3719ab7749b41c2c4bfd299d1f4880892e9918d7f29"
 
 const TILE_LAYER := {&"grass":0, &"dirt":3, &"rock":4, &"road":4, &"sidewalk":4,
 	&"farmland":2, &"gravel":4, &"streambed":4}
@@ -68,8 +71,27 @@ func landscape_materials() -> Dictionary:
 			if textures[index] != null:
 				material.albedo_texture = textures[index]
 				material.albedo_color = SURFACE_TINT[surface]
-		result[surface] = material
+		if surface == &"grass" and material.albedo_texture != null:
+			var meadow := ShaderMaterial.new()
+			meadow.shader = preload("res://scenes/maps/the_creek/creek_meadow.gdshader")
+			meadow.set_shader_parameter("source_tile",material.albedo_texture)
+			result[surface] = meadow
+		else:
+			result[surface] = material
 	return result
+
+
+func waterfall_audio() -> AudioStreamOggVorbis:
+	var root := _external_directory("MD2_RESEARCH_ROOT", "Desktop/MD2 Research")
+	if root.is_empty():
+		return null
+	var file := root.path_join(AUDIO_EDITION).path_join(WATERFALL_AUDIO)
+	if not FileAccess.file_exists(file) or FileAccess.get_sha256(file) != WATERFALL_SHA:
+		return null
+	var stream := AudioStreamOggVorbis.load_from_file(file)
+	if stream != null:
+		stream.loop = true
+	return stream
 
 
 func water_material() -> ShaderMaterial:
