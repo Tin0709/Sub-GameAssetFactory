@@ -17,11 +17,11 @@ const HOME_PLATFORM_HEIGHT := 1.0
 const CHURCH_ASCENT_START := Vector2(-69.52,-23.85)
 const CHURCH_ASCENT_END := Vector2(-69.52,-33.0)
 
-enum Surface { GRASS, DIRT, ROCK, ROAD, SIDEWALK, FARMLAND, GRAVEL, STREAMBED }
+enum Surface { GRASS, DIRT, ROCK, ROAD, SIDEWALK, FARMLAND, GRAVEL, STREAMBED, RIDGE_STONE }
 enum Water { DRY, CREEK, POND }
 
 const SURFACES: Array[StringName] = [
-	&"grass", &"dirt", &"rock", &"road", &"sidewalk", &"farmland", &"gravel", &"streambed",
+	&"grass", &"dirt", &"rock", &"road", &"sidewalk", &"farmland", &"gravel", &"streambed", &"ridge_stone",
 ]
 const WATER_NAMES: Array[StringName] = [&"", &"creek", &"pond"]
 
@@ -64,61 +64,37 @@ const CREEK_TRAIL: Array[Vector2] = [
 	Vector2(-53, 48), Vector2(-67, 43), Vector2(-74, 43),
 ]
 const RIDGE_TRAIL: Array[Vector2] = [
-	Vector2(61, -21), Vector2(70, -24), Vector2(76, -30),
-	Vector2(77, -40), Vector2(73, -46), Vector2(64, -48),
+	Vector2(64.2,-8.0), Vector2(63.8,-17.0), Vector2(63.5,-22.0),
+	Vector2(67.3,-25.5), Vector2(71.5,-29.2), Vector2(73.9,-34.3),
+	Vector2(74.8,-40.2), Vector2(72.5,-45.5), Vector2(68.0,-48.7), Vector2(62.7,-49.8),
 ]
+const RIDGE_BOUNDS := Rect2(36.0,-53.0,44.0,30.0)
 const PLOWED_FIELD := Rect2(8, 34, 25, 17)
 const HARVEST_FIELD := Rect2(35, 34, 29, 17)
 const FURROW_HALF_WIDTH := 0.21
 const FURROW_SHOULDER := 0.16
 
-# The broad shelf is broken by upright blocks of differing height and depth.
-# Areas are grid-aligned and the tallest stamp owns each cell.
-const RIDGE_BLOCKS: Array[Array] = [
-	[Rect2(44, -42, 26, 11), 2.25, false],
-	[Rect2(46, -44, 23, 12), 3.0, false],
-	[Rect2(49, -44, 16, 9), 6.25, true],
-	[Rect2(51, -44, 11, 7), 7.75, true],
-	[Rect2(52, -45, 8, 5), 8.5, false],
-	[Rect2(54, -46, 4, 3), 9.0, true],
-	[Rect2(42, -38, 2, 3), 3.5, true],
-	[Rect2(44, -40, 3, 5), 4.5, true],
-	[Rect2(46, -39, 2, 5), 5.5, true],
-	[Rect2(47, -36, 2, 4), 4.25, true],
-	[Rect2(49, -37, 2, 6), 5.0, true],
-	[Rect2(51, -36, 2, 5), 6.5, true],
-	[Rect2(53, -37, 1, 4), 7.25, true],
-	[Rect2(54, -36, 2, 5), 5.75, true],
-	[Rect2(56, -37, 2, 5), 7.5, true],
-	[Rect2(58, -36, 2, 5), 6.75, true],
-	[Rect2(60, -35, 1, 5), 5.25, true],
-	[Rect2(61, -36, 2, 4), 7.0, true],
-	[Rect2(63, -36, 2, 5), 4.75, true],
-	[Rect2(65, -37, 2, 4), 6.0, true],
-	[Rect2(67, -36, 1, 4), 4.5, true],
-	[Rect2(68, -35, 2, 3), 3.75, true],
-	[Rect2(68, -40, 2, 3), 4.75, true],
-	[Rect2(66, -42, 3, 3), 5.75, true],
-	[Rect2(64, -43, 2, 4), 6.75, true],
-	[Rect2(50, -44, 2, 3), 8.0, true],
-	[Rect2(48, -44, 2, 3), 5.75, true],
-	[Rect2(45, -43, 2, 3), 3.5, true],
-	[Rect2(44, -33, 2, 3), 2.5, true],
-	[Rect2(47, -31, 2, 2), 2.75, true],
-	[Rect2(50, -30, 1, 2), 3.0, true],
-	[Rect2(52, -31, 2, 3), 3.5, true],
-	[Rect2(55, -30, 2, 2), 2.75, true],
-	[Rect2(58, -31, 2, 3), 3.75, true],
-	[Rect2(61, -30, 1, 2), 2.25, true],
-	[Rect2(63, -31, 2, 2), 3.75, true],
-	[Rect2(66, -31, 2, 3), 2.75, true],
-	[Rect2(69, -30, 2, 2), 2.5, true],
-	[Rect2(71, -35, 2, 2), 2.25, true],
-	[Rect2(42, -32, 1, 1), 1.5, true],
-	[Rect2(49, -27, 1, 1), 1.5, true],
-	[Rect2(56, -27, 2, 1), 1.5, true],
-	[Rect2(65, -27, 2, 1), 1.25, true],
-	[Rect2(71, -30, 1, 1), 1.75, true],
+# Main crowns, the lower spurs that connect them, and a few exposed pieces of
+# talus at their feet. Each profile is sampled on the one-metre terrain grid.
+const RIDGE_OUTCROPS: Array[Array] = [
+	[Vector2(50,-40.7),Vector2(9.2,7.0),7.3],
+	[Vector2(58.6,-42.6),Vector2(10.1,7.3),9.4],
+	[Vector2(66.1,-39.2),Vector2(7.0,7.5),7.5],
+	[Vector2(46.8,-35.6),Vector2(5.5,5.5),4.0],
+	[Vector2(52.6,-34.4),Vector2(5.4,6.2),5.1],
+	[Vector2(60.7,-35.6),Vector2(5.5,6.9),5.7],
+	[Vector2(67.8,-34.4),Vector2(5.2,5.0),4.6],
+	[Vector2(70.85,-37.7),Vector2(3.2,4.0),3.55],
+	[Vector2(51.3,-30.1),Vector2(2.0,2.55),2.5],
+	[Vector2(55.4,-30.7),Vector2(2.8,2.25),2.55],
+	[Vector2(63.2,-29.2),Vector2(2.9,2.4),2.37],
+	[Vector2(42.7,-35.7),Vector2(1.4,2.0),2.45],
+	[Vector2(70.2,-31.05),Vector2(1.9,1.65),2.3],
+]
+const RIDGE_GULLIES: Array[Array] = [
+	[Vector2(48.8,-31),Vector2(49.0,-35.5),Vector2(53.0,-40.8)],
+	[Vector2(56.3,-29),Vector2(57.9,-34.7),Vector2(58.2,-39.2)],
+	[Vector2(67.25,-30.0),Vector2(65.5,-34.8),Vector2(63.85,-40.9)],
 ]
 
 # The north sidewalk stays continuous, with individual pedestrian and vehicle
@@ -280,16 +256,19 @@ static func sample(world: Vector2) -> Vector4:
 		if creek_ground >= 0:
 			height = 0.0
 			surface = creek_ground
-	if x >= 42.0 and x < 74.0 and z <= -27.0 and z >= -47.0:
-		for block: Array in RIDGE_BLOCKS:
-			var region: Rect2 = block[0]
-			var elevation: float = block[1]
-			if region.has_point(point) and elevation >= height:
-				height = elevation
-				surface = Surface.ROCK if block[2] else Surface.GRASS
-	if x > 60 and z < -18 and _path_distance_squared(point, RIDGE_TRAIL) <= 0.95 * 0.95:
-		height = 0.0
-		surface = Surface.DIRT
+	if RIDGE_BOUNDS.has_point(point):
+		var relief := _ridge_relief(point)
+		if relief.x >= height + 0.45:
+			height = relief.x
+			surface = Surface.RIDGE_STONE if relief.y > 0.0 else Surface.GRASS
+	if x > 60 and x < 78 and z < -7.5 and z > -52:
+		var distance := sqrt(_path_distance_squared(point,RIDGE_TRAIL))
+		var width := 1.04 + 0.14 * sin(z*0.42+x*0.77)
+		if distance <= width:
+			height = 0.0
+			surface = Surface.GRAVEL if z < -25.0 and sin(z*0.49-x*0.72) > 0.66 else Surface.DIRT
+		elif z < -23.0 and distance < width+2.5 and surface == Surface.GRASS:
+			height *= smoothstep(width,width+2.5,distance)
 
 	var water_height: float = NAN
 	var water := Water.DRY
@@ -397,6 +376,26 @@ static func _mound(point: Vector2, center: Vector2, radius: Vector2, peak: float
 	var local := (point - center) / radius
 	var distance := pow(pow(absf(local.x), 3.0) + pow(absf(local.y), 3.0), 1.0 / 3.0)
 	return peak * maxf(0.0, 1.0 - distance)
+
+
+static func _ridge_relief(point: Vector2) -> Vector2:
+	var peak := 0.0
+	for outcrop: Array in RIDGE_OUTCROPS:
+		var offset: Vector2 = (point - outcrop[0]) / outcrop[1]
+		var distance := pow(pow(absf(offset.x),2.5) + pow(absf(offset.y),2.5),0.4)
+		peak = maxf(peak,float(outcrop[2]) * maxf(0.0,1.0 - pow(distance,1.5)))
+	if peak < 0.8:
+		return Vector2.ZERO
+	var joints := sin(point.x*1.12+point.y*0.32) * cos(point.y*0.95-point.x*0.20)
+	var shelves := sin(point.x*0.59-point.y*0.88)
+	var cut := 0.0
+	for gulley: Array in RIDGE_GULLIES:
+		var axis: Array[Vector2] = []
+		axis.assign(gulley)
+		cut = maxf(cut,1.55 * (1.0 - smoothstep(0.18,1.73,sqrt(_path_distance_squared(point,axis)))))
+	var height := peak + 0.42*joints + 0.23*shelves - cut
+	var exposed := height >= 3.5 or height >= 1.75 and shelves + joints*0.45 >= -0.58
+	return Vector2(height,float(exposed))
 
 
 static func _creek_distance_from_bank(point: Vector2) -> float:
