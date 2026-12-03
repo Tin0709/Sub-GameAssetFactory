@@ -144,6 +144,10 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 		for name: String in ["Arm.L", "Arm.R"]:
 			var body: PhysicalBone3D = bodies[name]
 			_tuned_wall_poses[name] = body.global_position
+	elif reconcile_attack_shoulders and _limit_first_contact_stretch and not only_lab_floor \
+			and _wall_handoff_frame < 0 and _attack_shoulders_start_aligned():
+		for name: String in bodies:
+			_terrain_poses[name] = bodies[name].global_transform
 	return true
 
 func prepare_pose_correction() -> void:
@@ -225,6 +229,12 @@ func _correct_physical_pose() -> void:
 			_tuned_launch_footprint = AABB()
 			_set_tuned_launch_limit(DEFAULT_LAUNCH_SPEED_LIMIT)
 	if _tuned_wall_poses.is_empty():
+		var lab_floor := is_instance_valid(_flat_floor) and not _flat_floor.disabled
+		var track_wall_entry := lab_floor and not _terrain_poses.is_empty() \
+			and frame - _launch_frame <= roundi(WALL_SHOULDER_SLIDE_WINDOW * Engine.physics_ticks_per_second)
+		# A rotating arm may enter the wall one tick before its first contact manifold.
+		if track_wall_entry and _has_unreported_shoulder_penetration():
+			_rewind_swept_terrain_pose()
 		var soften_shoulders := _should_soften_corner_shoulders(frame)
 		super._correct_physical_pose()
 		if soften_shoulders:
@@ -233,6 +243,13 @@ func _correct_physical_pose() -> void:
 		else:
 			_stabilize_early_shoulder_cones(frame)
 			_soften_free_shoulder_during_first_wall_rebound(frame)
+		if track_wall_entry:
+			for name: String in bodies:
+				var state := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
+				if state != null:
+					_terrain_poses[name] = state.transform
+		elif not _terrain_poses.is_empty() and is_instance_valid(_flat_floor):
+			_terrain_poses.clear()
 		return
 	if not use_tuned_wall_sweep:
 		var first_solve := frame <= _launch_frame + 1
@@ -272,6 +289,32 @@ func _lab_terrain_bounds_for_tick() -> Array[AABB]:
 	if not group.has_method("lab_ragdoll_terrain_bounds"):
 		return []
 	return group.lab_ragdoll_terrain_bounds(_flat_floor)
+
+func _attack_shoulders_start_aligned() -> bool:
+	# Launches with shoulders already adjusted by wall clearance keep their handoff path.
+	var torso: PhysicalBone3D = bodies.Chest
+	for name: String in ["Arm.L", "Arm.R"]:
+		var joint: Dictionary = source_joints[name]
+		var arm: PhysicalBone3D = bodies[name]
+		var parent_pose: Transform3D = torso.global_transform * joint.parent_frame
+		var child_pose: Transform3D = arm.global_transform * joint.child_frame
+		if parent_pose.origin.distance_squared_to(child_pose.origin) > PROJECTION_COLLISION_MARGIN ** 2:
+			return false
+	return true
+
+func _has_unreported_shoulder_penetration() -> bool:
+	for name: String in ["Arm.L", "Arm.R"]:
+		var arm: PhysicalBone3D = bodies[name]
+		var state := PhysicsServer3D.body_get_direct_state(arm.get_rid())
+		if state == null or state.get_contact_count() != 0:
+			continue
+		var points := _terrain_contact_points(arm, state, Vector3.ZERO)
+		for i in range(0, points.size(), 2):
+			var offset := points[i + 1] - points[i]
+			var depth := offset.length()
+			if depth > TERRAIN_DEEP_OVERLAP and absf(offset.y) < depth * MAX_WALL_NORMAL_Y:
+				return true
+	return false
 
 func _test_free_anchor_motion(part: PhysicalPart, pose: Transform3D, motion: Vector3) -> bool:
 	if _anchor_terrain_bounds.is_empty() or part.body.collision_mask != HANDOFF_TERRAIN_MASK:
