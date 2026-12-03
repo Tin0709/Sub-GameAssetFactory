@@ -176,6 +176,7 @@ func check_live_course(lab) -> void:
 		and lab.get_node_or_null("ArenaFixtures/StepPlatform") == null, "Returning to the empty arena turns off auto-step")
 
 func check_step_surface_feedback(lab) -> void:
+	await tick(2)
 	if not lab._select_arena_layout(3):
 		check(false, "The surface feedback fixture has a stone step")
 		return

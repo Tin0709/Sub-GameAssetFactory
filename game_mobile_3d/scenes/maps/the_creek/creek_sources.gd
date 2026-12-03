@@ -33,6 +33,7 @@ const FARM_SURFACES: Array[StringName] = [&"farm_track",&"farm_court",&"farmland
 
 var _assets: Dictionary[String, Node3D] = {}
 var missing: PackedStringArray
+var refined_assets: PackedStringArray
 var terrain_verified := false
 var oak_variants := 0
 var water_verified := false
@@ -154,8 +155,13 @@ func model(folder: String, id: String) -> Node3D:
 			if not missing.has(key):
 				missing.append(key)
 			return null
-		var file := root.path_join(key + ".glb")
-		var object := _read_glb(file)
+		var object: Node3D
+		if OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
+			object = _read_glb(root.path_join("refined").path_join(key + ".glb"))
+			if object != null:
+				refined_assets.append(key)
+		if object == null:
+			object = _read_glb(root.path_join(key + ".glb"))
 		if object == null:
 			if not missing.has(key):
 				missing.append(key)
@@ -226,3 +232,4 @@ func release() -> void:
 	for object: Node3D in _assets.values():
 		object.free()
 	_assets.clear()
+	refined_assets.clear()

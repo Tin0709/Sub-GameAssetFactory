@@ -145,6 +145,7 @@ func _run() -> void:
 		"building_instances":world.placed_buildings,"trees":world.dressing.tree_count,
 		"terrain_source":world.sources.terrain_verified,"water_source_inputs":world.sources.water_verified,
 		"caustics_source":world.sources.caustics_verified,
+		"refined_assets":world.sources.refined_assets,
 		"build_ms":world.build_msec,"recordings":readings,
 		"scope":"Desktop camera stops. GPU and render CPU times are Godot viewport measurements. Callback intervals can be shorter than total frame latency."}
 	FileAccess.open(_output.path_join("desktop-performance.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"\t"))
