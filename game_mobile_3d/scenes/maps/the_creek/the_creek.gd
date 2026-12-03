@@ -11,8 +11,8 @@ const DayNight = preload("res://scripts/biome_day_night.gd")
 const CAMERA_OFFSET := Vector3(12, 15, 16)
 const REVIEW_HOURS := [6., 12., 18.5, 22.]
 const LINTEL_CLEARANCE := {
-	"gas_station": AABB(Vector3(-69.904,1.889,-13.31),Vector3(.918,.30,.68)),
-	"farmhouse": AABB(Vector3(10.415,2.119,24.15),Vector3(.944,.27,.55)),
+	"gas_station": AABB(Vector3(-1.904,1.872,-.31),Vector3(.918,.30,.68)),
+	"farmhouse": AABB(Vector3(-.585,2.102,2.15),Vector3(.944,.27,.55)),
 }
 
 var hour := 12.
@@ -79,7 +79,7 @@ func _ready() -> void:
 		presentation.setup()
 	set_overview(false)
 	set_hour(hour)
-	move_player(Layout.SPAWN)
+	move_player(Layout.from_reference(Layout.SPAWN))
 	build_msec = Time.get_ticks_msec() - started
 	map_ready = true
 	sources.release()
@@ -97,7 +97,7 @@ func district(which: String) -> Node3D:
 
 
 func _place_building(item: Array) -> void:
-	var spot := Vector2(item[3], item[4])
+	var spot := Layout.building_site(item)
 	var model := sources.model("buildings", item[1])
 	if model == null:
 		return
@@ -111,7 +111,7 @@ func _place_building(item: Array) -> void:
 		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			var label := str(mesh.name)
 			if label.begins_with("Shell_") or label.begins_with("Floor_"):
-				_attach_structure_collision(mesh, item[1])
+				_attach_structure_collision(mesh, model, item[1])
 			elif label.begins_with("Roof_"):
 				_roofs.append({"node":mesh, "site":spot, "radius":Vector2(item[5],item[6]) * .5})
 			elif label.begins_with("Door_"):
@@ -121,7 +121,7 @@ func _place_building(item: Array) -> void:
 			Vector3(0.,1.18,0.))
 
 
-func _attach_structure_collision(visual: MeshInstance3D, id: String) -> void:
+func _attach_structure_collision(visual: MeshInstance3D, model: Node3D, id: String) -> void:
 	if visual.mesh == null:
 		return
 	var shape: ConcavePolygonShape3D
@@ -129,11 +129,12 @@ func _attach_structure_collision(visual: MeshInstance3D, id: String) -> void:
 		var opening: AABB = LINTEL_CLEARANCE[id]
 		var source := visual.mesh.get_faces()
 		var kept := PackedVector3Array()
-		var back_to_mesh := visual.global_transform.affine_inverse()
+		var to_building := model.global_transform.affine_inverse() * visual.global_transform
+		var back_to_mesh := to_building.affine_inverse()
 		for i in range(0,source.size(),3):
-			var a := visual.global_transform * source[i]
-			var b := visual.global_transform * source[i+1]
-			var c := visual.global_transform * source[i+2]
+			var a := to_building * source[i]
+			var b := to_building * source[i+1]
+			var c := to_building * source[i+2]
 			var triangle_bounds := AABB(a,Vector3.ZERO).expand(b).expand(c)
 			if not opening.grow(.001).intersects(triangle_bounds):
 				kept.append(source[i])
@@ -267,7 +268,9 @@ func _overview_environment() -> void:
 
 func _fit_overview() -> void:
 	var dimensions := get_viewport().get_visible_rect().size
-	overview_camera.size = maxf(110., 189. / maxf(1.,dimensions.x / maxf(1.,dimensions.y)))
+	var width := Terrain.X_MAX - Terrain.X_MIN
+	var depth := Terrain.Z_MAX - Terrain.Z_MIN
+	overview_camera.size = maxf(depth*.95, (width+13.) / maxf(1.,dimensions.x / maxf(1.,dimensions.y)))
 
 
 func _set_review_title() -> void:
@@ -306,7 +309,7 @@ func _process(delta: float) -> void:
 			pivot.rotation.y = lerpf(pivot.rotation.y, angle, blend)
 	dressing.update_access(spot)
 	if player.global_position.y < -8.:
-		move_player(Layout.SPAWN)
+		move_player(Layout.from_reference(Layout.SPAWN))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -317,6 +320,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_T: _roof_cutaway = not _roof_cutaway
 		KEY_Y: set_hour(DayNight.next_hour(hour, REVIEW_HOURS))
 		KEY_U: cycle_enabled = not cycle_enabled
-		KEY_R: move_player(Layout.SPAWN)
+		KEY_R: move_player(Layout.from_reference(Layout.SPAWN))
 		_: return
 	get_viewport().set_input_as_handled()

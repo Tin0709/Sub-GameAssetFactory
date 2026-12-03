@@ -3,6 +3,9 @@ extends RefCounted
 ## Footprints use the assembled, unscaled Godot dimensions.
 
 const CHUNK_SIZE := 24
+const REFERENCE_X_SCALE := 108. / 88.
+const REFERENCE_Z_SCALE := 1.20
+const STREET_Z := -4.
 const SPAWN := Vector2(-43, -0.5)
 const DISTRICTS: Array[String] = ["Town", "Neighborhood", "Farms", "ChurchHill", "CreekValley", "Cliffs"]
 const REVIEW_POINTS := {
@@ -52,19 +55,39 @@ const TREE_ANCHORS := [
 ]
 
 
+static func from_reference(point: Vector2) -> Vector2:
+	return Vector2(point.x*REFERENCE_X_SCALE, STREET_Z+(point.y-STREET_Z)*REFERENCE_Z_SCALE)
+
+
+static func to_reference(point: Vector2) -> Vector2:
+	return Vector2(point.x/REFERENCE_X_SCALE, STREET_Z+(point.y-STREET_Z)/REFERENCE_Z_SCALE)
+
+
+static func building_site(item: Array) -> Vector2:
+	return from_reference(Vector2(item[3],item[4])).snapped(Vector2(.25,.25))
+
+
+static func building_delta(id: String) -> Vector2:
+	for item: Array in BUILDINGS:
+		if item[1] == id:
+			return building_site(item)-Vector2(item[3],item[4])
+	return Vector2.ZERO
+
+
 static func building_clearance(point: Vector2) -> bool:
 	for entry: Array in BUILDINGS:
-		var delta := (point - Vector2(entry[3], entry[4])).abs()
+		var delta := (point - building_site(entry)).abs()
 		if delta.x < entry[5] * .5 + 2. and delta.y < entry[6] * .5 + 3.:
 			return false
 	return true
 
 
 static func planting_allowed(point: Vector2) -> bool:
-	if point.y < 1. and point.y > -24.:
+	var reference := to_reference(point)
+	if reference.y < 1. and reference.y > -24.:
 		return false
-	if point.x > 3. and point.y > 9. and point.y < 53.:
+	if reference.x > 3. and reference.y > 9. and reference.y < 53.:
 		return false
-	if Rect2(-64,-46,15,12).has_point(point) or Rect2(-46,-27,28,10).has_point(point):
+	if Rect2(-64,-46,15,12).has_point(reference) or Rect2(-46,-27,28,10).has_point(reference):
 		return false
 	return building_clearance(point)
