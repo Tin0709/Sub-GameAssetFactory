@@ -845,7 +845,7 @@ func _select_clip()->String:
 	if not _jump_stage.is_empty():return _jump_stage
 	# Input intent alone cannot hold a running pose against a blocked capsule.
 	# These are local physics equivalents; native boolean thresholds remain unknown.
-	var eligible:=_move_requested and (not (_ground_graph_enabled() and _grounded) or current_speed>.001)
+	var eligible:=_move_requested and (not (_ground_graph_enabled() and _grounded) or current_speed>.001 or smooth_step_active)
 	if eligible:
 		if combat_requested:
 			if using_original_source and _run_requested:return "CombatRun"

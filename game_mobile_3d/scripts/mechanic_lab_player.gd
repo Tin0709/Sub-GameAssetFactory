@@ -32,7 +32,7 @@ const STEP_MAX_HEIGHT := 1.002
 const STEP_DURATION := 0.24
 
 var auto_step_enabled := false
-var _auto_step := SmoothStepUp.new(^"BodyCollision")
+var _auto_step := SmoothStepUp.new(^"BodyCollision", 0.5)
 var crossbow_equipped := false
 var crossbow_can_fire: Callable
 var crossbow_release_pose_time := 0.0
@@ -358,7 +358,7 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		auto_step_enabled and allow_step and (_auto_step.active or following_intent),
 		STEP_MIN_HEIGHT, STEP_MAX_HEIGHT, STEP_DURATION)
 	move_and_slide()
-	_auto_step.after_move(self)
+	_auto_step.after_move(self, stepping)
 	if stepping and not _auto_step.active and is_on_floor():
 		velocity.y = minf(0.0, velocity.y)
 	return stepping and _auto_step.active

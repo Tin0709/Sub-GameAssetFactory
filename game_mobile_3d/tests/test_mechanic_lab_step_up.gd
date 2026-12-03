@@ -74,6 +74,8 @@ func traverse(lab, label: String, options: Dictionary) -> void:
 	check(reached == allow and steps == int(allow), label + " accepts only valid steps")
 	check(highest <= (height + 0.015 if allow else 0.02), label + " has no height overshoot")
 	check(maximum_rise <= 6.5 / hz and not airborne, label + " interpolates without entering jump clips")
+	if allow:
+		check(not seen_clips.has("Idle"), label + " preserves the active gait over the face")
 	results.append({"case": label, "highest_m": highest, "max_rise_m": maximum_rise,
 		"ascent_ticks": ascent_ticks, "blocked_ticks": blocked_ticks, "reached": reached, "clips": seen_clips.keys()})
 	player._reset_map_actor_at(Vector3(0, 0.03, 0))

@@ -14,9 +14,11 @@ var _grounded_frames := 0
 var _has_last_position := false
 var _last_position := Vector3.ZERO
 var _shape_path: NodePath
+var _continuation_radius_scale: float
 
-func _init(shape_path := ^"CollisionShape3D") -> void:
+func _init(shape_path := ^"CollisionShape3D", continuation_radius_scale := 1.0) -> void:
 	_shape_path = shape_path
+	_continuation_radius_scale = continuation_radius_scale
 
 func reset() -> void:
 	active = false
@@ -66,9 +68,12 @@ func before_move(body: CharacterBody3D, intent: Vector3, delta: float, enabled: 
 	body.velocity.y = clampf((desired_y - body.global_position.y) / maxf(delta, 0.001), 0.0, maximum_speed)
 	return true
 
-func after_move(body: CharacterBody3D) -> void:
-	if active and body.is_on_floor() and body.global_position.y >= _target_y - 0.02:
-		reset()
+func after_move(body: CharacterBody3D, snap_to_top := false) -> void:
+	if active and body.global_position.y >= _target_y - 0.02:
+		if snap_to_top:
+			body.apply_floor_snap()
+		if body.is_on_floor():
+			reset()
 	_last_position = body.global_position
 	_has_last_position = true
 
@@ -110,7 +115,10 @@ func _still_supported(body: CharacterBody3D) -> bool:
 	var inset := _capsule_radius + 0.06
 	if signed_distance > -inset: candidate -= _front_normal * (signed_distance + inset)
 	var exclude: Array[RID] = [body.get_rid()]
-	return _supported(body.get_world_3d().direct_space_state, candidate, _entry_direction, _capsule_radius, cos(body.floor_max_angle), body.collision_mask & 1, exclude)
+	# The full landing area is checked at entry. A smaller central footprint
+	# tolerates rounding the corner of a block while transferring to its top.
+	var radius := _capsule_radius * _continuation_radius_scale
+	return _supported(body.get_world_3d().direct_space_state, candidate, _entry_direction, radius, cos(body.floor_max_angle), body.collision_mask & 1, exclude)
 
 func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: float, maximum: float) -> float:
 	var collision := body.get_node_or_null(_shape_path) as CollisionShape3D
