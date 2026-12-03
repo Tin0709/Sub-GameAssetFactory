@@ -278,6 +278,7 @@ static func sample(world: Vector2) -> Vector4:
 	var water := Water.DRY
 	if x < 12.0 and z > -18.0:
 		var creek_distance := _creek_distance_from_bank(point)
+		var creek_y := _creek_height(z)
 		var bridge_offset := world - FOOTBRIDGE_CENTER
 		# Constrict the water at the bridge to fit its existing deck in world metres.
 		if absf(bridge_offset.x) < 5.8 and absf(bridge_offset.y) < 7.0:
@@ -286,12 +287,19 @@ static func sample(world: Vector2) -> Vector4:
 			creek_distance = lerpf(throat / SITE_SCALE.y, creek_distance, full_channel)
 		if creek_distance <= 0.0:
 			water = Water.CREEK
-			water_height = _creek_height(z)
+			water_height = creek_y
 			height = minf(height, water_height - (0.65 if creek_distance > -1.05 else 1.0))
 			surface = Surface.STREAMBED
 		elif creek_distance < 2.35:
-			height = minf(height, maxf(0.0 if z > 12 else 0.25, _creek_height(z) + 1.30))
-			if creek_distance < 1.0:
+			# The uncultivated stretches expose staggered stone shelves at water level.
+			# Keep the crossing, trails and authored yards at their walking grades.
+			var shelf_width := 0.78 + 0.47 * sin(floorf(world.y * 0.39) * 0.83 + floorf(world.x * 0.38))
+			if surface == Surface.GRASS and z > 5.0 and absf(bridge_offset.x) > 6.2 and creek_distance < shelf_width:
+				height = snappedf(creek_y + 0.64 + 0.12 * cos(floorf(world.x) * 1.4),0.25)
+				surface = Surface.ROCK
+			else:
+				height = minf(height, maxf(0.0 if z > 12 else 0.25, creek_y + 1.30))
+			if surface == Surface.GRASS and creek_distance < 1.0:
 				surface = Surface.DIRT
 		if water == Water.DRY and absf(bridge_offset.x) < FOOTBRIDGE_DRY_LANDING_WIDTH and absf(bridge_offset.y) <= 4.15:
 			height = 0.0

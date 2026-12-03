@@ -170,19 +170,36 @@ func _fence(district: String, points: Array[Vector2]) -> void:
 		var basis := Basis(Vector3.UP,angle).scaled_local(Vector3(length/2.37,1.,1.))
 		for i in range(count):
 			var point := first + delta * (float(i) + .5) / float(count)
-			var ground := _terrain.height_at(point.x,point.y)
-			if is_finite(ground):
-				positions.append(Transform3D(basis,Vector3(point.x,ground,point.y)))
-				var shape := BoxShape3D.new()
-				shape.size = Vector3(length,.93,.18)
-				var collider := CollisionShape3D.new()
-				collider.shape = shape
-				collider.transform = Transform3D(Basis(Vector3.UP,angle),Vector3(point.x,ground+.47,point.y))
-				blockers.add_child(collider)
+			var ground := _fence_ground(point, delta / count)
+			if not is_finite(ground):
+				continue
+			positions.append(Transform3D(basis,Vector3(point.x,ground,point.y)))
+			var shape := BoxShape3D.new()
+			shape.size = Vector3(length,.93,.18)
+			var collider := CollisionShape3D.new()
+			collider.shape = shape
+			collider.transform = Transform3D(Basis(Vector3.UP,angle),Vector3(point.x,ground+.47,point.y))
+			blockers.add_child(collider)
+	if positions.is_empty():
+		blockers.free()
+		return
 	var batch := _multimesh(mesh,positions)
 	batch.name = "FieldFence"
 	_world.district(district).add_child(batch)
-	_world.district(district).add_child(blockers)
+	_world.district(district).add_child(blockers,true)
+
+
+func _fence_ground(point: Vector2, span: Vector2) -> float:
+	var bottom := INF
+	var top := -INF
+	for fraction: float in [-0.5,-0.43,-0.25,0.0,0.25,0.43,0.5]:
+		var sample := point + span * fraction
+		var height := _terrain.height_at(sample.x,sample.y)
+		if not is_finite(height) or is_finite(_terrain.water_height_at(sample.x,sample.y)):
+			return NAN
+		bottom = minf(bottom,height)
+		top = maxf(top,height)
+	return bottom if top - bottom <= 0.35 else NAN
 
 
 func _multimesh(mesh: Mesh, transforms: Array[Transform3D]) -> MultiMeshInstance3D:
@@ -230,15 +247,15 @@ func _water() -> void:
 	var water := Node3D.new()
 	water.name = "Water"
 	add_child(water)
-	for start_z in range(Terrain.Z_MIN,Terrain.Z_MAX+1,24):
+	for start_z in range(Terrain.Z_MIN,Terrain.Z_MAX,24):
 		for start_x in range(Terrain.X_MIN,Terrain.X_MAX,24):
 			var surface := SurfaceTool.new()
 			surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 			var has_water := false
-			for z in range(start_z,mini(start_z+24,Terrain.Z_MAX+1)):
+			for z in range(start_z,mini(start_z+24,Terrain.Z_MAX)):
 				for x in range(start_x,mini(start_x+24,Terrain.X_MAX)):
 					var y := _terrain.water_height_at(x+.5,z)
-					if not is_finite(y) or z == Terrain.Z_MAX:
+					if not is_finite(y):
 						continue
 					var near_z := maxf(float(z)-.5,Terrain.Z_MIN)
 					var far_z := minf(float(z)+.5,Terrain.Z_MAX)
