@@ -9,6 +9,7 @@ extends SceneTree
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
 ## Add --hide-contact-sparks to measure the same simulated bursts without drawing them.
 ## Add --frame-trace=user://population-frames.json to save per-frame timing after the run.
+## Add --hash-state in a separate diagnostic run to compare simulation state at each physics tick.
 
 class PhysicsCallbackTail extends Node:
 	var sample: Callable
@@ -92,6 +93,8 @@ var refill_us := 0
 var refills := 0
 var contacts_this_frame := 0
 var deaths_this_frame := 0
+var state_hasher: HashingContext
+var state_samples := 0
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -194,6 +197,9 @@ func run() -> void:
 	group.player_hit.connect(func(_damage: int): player_hits += 1)
 	viewport = root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
+	if "--hash-state" in args:
+		state_hasher = HashingContext.new()
+		physics_frame.connect(sample_state_hash)
 	physics_frame.connect(sample_physics_start)
 	process_frame.connect(sample_frame)
 	var physics_tail := PhysicsCallbackTail.new()
@@ -545,6 +551,9 @@ func start_phase(name: String) -> void:
 	phase_started_us = Time.get_ticks_usec()
 	phase_started_tick = Engine.get_physics_frames()
 	phase = name
+	if state_hasher != null:
+		state_hasher.start(HashingContext.HASH_SHA256)
+		state_samples = 0
 	if not frame_trace_path.is_empty():
 		frame_trace_phase_index = frame_trace_phases.find(name)
 		if frame_trace_phase_index < 0:
@@ -555,6 +564,24 @@ func sample_physics_start() -> void:
 	physics_tick_started_us = Time.get_ticks_usec()
 	if first_physics_us == 0:
 		first_physics_us = physics_tick_started_us
+
+func sample_state_hash() -> void:
+	if phase.is_empty():
+		return
+	var sample: Array = [lab.player.global_transform, lab.player.velocity, lab.player_health, group.get_child_count()]
+	for zombie: Zombie in group.get_children():
+		var rig = zombie.ragdoll
+		sample.append_array([zombie.global_transform, zombie.velocity, zombie.get_real_velocity(),
+			zombie.is_on_floor(), zombie.is_on_wall(), zombie.health, zombie.animation.assigned_animation,
+			zombie.animation.current_animation_position, zombie._last_seen_position, zombie._chase_detour,
+			zombie._target_aggressive, zombie._target_visible, zombie._corpse_age, rig.running])
+		for bone in rig.skeleton.get_bone_count():
+			sample.append(rig.skeleton.get_bone_pose(bone))
+		if rig.running:
+			for body: PhysicalBone3D in rig.bodies.values():
+				sample.append_array([body.global_transform, body.linear_velocity, body.angular_velocity])
+	state_hasher.update(var_to_bytes(sample))
+	state_samples += 1
 
 func sample_physics_tail() -> void:
 	if not phase.is_empty():
@@ -682,6 +709,11 @@ func finish_phase() -> void:
 		"peak_zombie_dust": dust_peak, "peak_contact_sparks": sparks_peak, "peak_damage_glyphs": damage_glyph_peak,
 		"peak_shared_combat_voices": voices_peak, "nodes": get_node_count(),
 	}))
+	if state_hasher != null:
+		print("POPULATION_STATE ", JSON.stringify({
+			"cycle": cycle, "population": population, "phase": phase, "samples": state_samples,
+			"sha256": state_hasher.finish().hex_encode(),
+		}))
 	phase = ""
 
 func stats(samples: Array[float]) -> Dictionary:
