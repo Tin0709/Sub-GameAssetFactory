@@ -62,7 +62,7 @@ func _verify() -> void:
 	world.move_player(church_route)
 	await _ticks(18)
 	player.requested_direction = Vector2.UP
-	await _ticks(385)
+	await _ticks(461)
 	player.requested_direction = Vector2.ZERO
 	await _ticks(10)
 	print("THE_CREEK_HILL player=",player.global_position," floor=",player.is_on_floor())
