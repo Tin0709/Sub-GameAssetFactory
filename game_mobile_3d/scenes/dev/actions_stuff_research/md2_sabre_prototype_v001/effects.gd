@@ -470,8 +470,9 @@ func _add_ribbon_strip(a: Dictionary, b: Dictionary, inner_u: float, ages: Vecto
 	var start_a := Vector3(a.base).lerp(a.tip, inner.x / outer.x)
 	var start_b := Vector3(b.base).lerp(b.tip, inner.y / outer.y)
 	# Keep the thin marker strip on the steel. The broad light extends beyond it.
-	var tip_a: Vector3 = _visible_ribbon_tip(a) if inner_u == 0.0 else a.tip
-	var tip_b: Vector3 = _visible_ribbon_tip(b) if inner_u == 0.0 else b.tip
+	var extend_glow := inner_u == 0.0 and not ribbon_has_cover
+	var tip_a: Vector3 = displayed_ribbon_tip(a) if extend_glow else a.tip
+	var tip_b: Vector3 = displayed_ribbon_tip(b) if extend_glow else b.tip
 	var points := [start_a, tip_a, tip_b, start_a, tip_b, start_b]
 	var historical_cover := _ribbon_cover_actor != null
 	var origin_a := Vector2.ZERO
@@ -512,14 +513,6 @@ func displayed_ribbon_tip(sample: Dictionary) -> Vector3:
 		return tip
 	var blade := tip - Vector3(sample.base)
 	return tip + (blade * 0.75).limit_length(0.85)
-
-func _visible_ribbon_tip(sample: Dictionary) -> Vector3:
-	var tip := displayed_ribbon_tip(sample)
-	if ribbon_has_cover and tip != sample.tip:
-		var base: Vector3 = sample.base
-		var fraction := float(presented_blade_fraction.call(base, tip, sample.cover_origin))
-		return base.lerp(tip, fraction) if fraction >= 0.0 else sample.tip
-	return tip
 
 func _set_ribbon_style(style: Dictionary) -> void:
 	var material := ribbon.material_override as ShaderMaterial if ribbon != null else null
