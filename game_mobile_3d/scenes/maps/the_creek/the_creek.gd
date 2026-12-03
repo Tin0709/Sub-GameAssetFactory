@@ -119,11 +119,12 @@ func _place_building(item: Array) -> void:
 	var id: String = item[1]
 	var model: Node3D
 	var walk_in: bool = item[7]
-	if Layout.COTTAGE_ROOMS.has(id):
-		model = sources.model("furnished/buildings",id,true)
-		walk_in = model != null
-	elif id == "farmhouse" and OS.get_environment("GAF_THE_CREEK_FURNITURE") != "authored":
+	if id in ["farmhouse","house_charcoal"] and OS.get_environment("GAF_THE_CREEK_FURNITURE") != "authored":
 		model = sources.model("md2_preview/buildings",id,true)
+	if Layout.COTTAGE_ROOMS.has(id):
+		if model == null:
+			model = sources.model("furnished/buildings",id,true)
+		walk_in = model != null
 	if model == null:
 		model = sources.model("buildings",id)
 	if model == null:
@@ -169,6 +170,11 @@ func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 			[Vector3(-1.46*side,.48,-.03),Vector3(.80,.55,.81)],
 			[Vector3(1.70*side,.44,.80),Vector3(.97,.48,.38)],
 		]
+		var source_bed := model.find_child("Interior_MD2_SM_Bed_Red",true,false) as MeshInstance3D
+		if source_bed:
+			var to_building := model.global_transform.affine_inverse()
+			var bounds := (to_building * source_bed.global_transform) * source_bed.get_aabb()
+			furniture[0] = [bounds.get_center(),bounds.size]
 	if furniture.is_empty():
 		return
 	var body := StaticBody3D.new()
