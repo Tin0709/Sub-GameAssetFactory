@@ -114,6 +114,36 @@ func water_depth_at(x: float, z: float) -> float:
 	return NAN if cell < 0 else _water_elevations[cell] - _bed_heights[cell]
 
 
+## Bake the local shoreline once. R stores reach and G stores the water level
+## multiplied by reach, so interpolation across a dry texel preserves the level.
+func shoreline_image() -> Image:
+	_ensure_grid()
+	var field := PackedByteArray()
+	field.resize(_WIDTH*_DEPTH*2)
+	var kernel: Array[Vector3i] = []
+	for dz: int in range(-2,3):
+		for dx: int in range(-2,3):
+			var distance := Vector2(dx,dz).length()
+			var reach := roundi(255.0*(1.0-smoothstep(0.0,2.65,distance)))
+			if reach > 0:
+				kernel.append(Vector3i(dx,dz,reach))
+	for z: int in _DEPTH:
+		for x: int in _WIDTH:
+			var cell := _cell(x,z)
+			if _water_kinds[cell] == Geography.Water.DRY:
+				continue
+			var encoded_level := clampf((_water_elevations[cell]+8.0)/16.0,0.0,1.0)
+			for stamp: Vector3i in kernel:
+				var target := _cell(x+stamp.x,z+stamp.y)
+				if target < 0:
+					continue
+				var offset := target*2
+				if field[offset] < stamp.z:
+					field[offset] = stamp.z
+					field[offset+1] = roundi(encoded_level*stamp.z)
+	return Image.create_from_data(_WIDTH,_DEPTH,false,Image.FORMAT_RG8,field)
+
+
 func build(materials_by_surface: Dictionary, uv_scale_by_surface: Dictionary = {}) -> void:
 	_ensure_grid()
 	if is_instance_valid(_chunks):

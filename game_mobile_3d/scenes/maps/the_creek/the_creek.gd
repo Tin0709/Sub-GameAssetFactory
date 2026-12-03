@@ -63,7 +63,7 @@ func _ready() -> void:
 	terrain = Terrain.new()
 	terrain.name = "Terrain"
 	add_child(terrain)
-	var materials := sources.landscape_materials()
+	var materials := sources.landscape_materials(terrain)
 	terrain.build(materials, {&"grass": .83, &"dirt": .75, &"rock": 1.0, &"sidewalk": 1.8, &"farmland": 1.15})
 	for item: Array in Layout.BUILDINGS:
 		_place_building(item)

@@ -2,6 +2,7 @@ extends RefCounted
 ## Local preview assets stay outside the project and aren't available to exports.
 
 const TerrainSources = preload("res://scripts/world_map_source_terrain.gd")
+const CreekTerrain = preload("res://scenes/maps/the_creek/creek_terrain.gd")
 const Grove = preload("res://scripts/world_map_grove.gd")
 const Geography = preload("res://scenes/maps/the_creek/creek_geography.gd")
 const OAK_MATERIAL := preload("res://materials/world_map_grove.gdshader")
@@ -34,6 +35,7 @@ const SURFACE_TINT := {&"grass":Color.WHITE, &"dirt":Color.WHITE, &"road":Color(
 	&"ridge_path":Color("b8a581"), &"farm_track":Color.WHITE, &"farm_court":Color.WHITE,
 	&"harvest":Color.WHITE}
 const FARM_SURFACES: Array[StringName] = [&"farm_track",&"farm_court",&"farmland",&"harvest"]
+const SHORE_SURFACES: Array[StringName] = [&"dirt",&"gravel",&"rock",&"streambed"]
 
 var _assets: Dictionary[String, Node3D] = {}
 var _embedded_color_textures: Dictionary[PackedByteArray, Texture2D] = {}
@@ -75,10 +77,15 @@ func _matches_digest(path: String, digest: String) -> bool:
 	return FileAccess.file_exists(path) and FileAccess.get_sha256(path) == digest
 
 
-func landscape_materials() -> Dictionary:
+func landscape_materials(terrain: CreekTerrain) -> Dictionary:
 	var tiles := TerrainSources.load_tiles()
 	terrain_verified = tiles != null and tiles.get_layers() >= 5
-	var textures: Dictionary[int, ImageTexture] = {}
+	var textures: Array[ImageTexture] = []
+	var shoreline: ImageTexture
+	if terrain_verified:
+		for index: int in range(5):
+			textures.append(ImageTexture.create_from_image(tiles.get_layer_data(index)))
+		shoreline = ImageTexture.create_from_image(terrain.shoreline_image())
 	var result := {}
 	for surface: StringName in SURFACE_COLOR:
 		var material := StandardMaterial3D.new()
@@ -86,18 +93,13 @@ func landscape_materials() -> Dictionary:
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 		material.albedo_color = SURFACE_COLOR[surface]
 		if terrain_verified and TILE_LAYER.has(surface):
-			var index: int = TILE_LAYER[surface]
-			if not textures.has(index):
-				var image := tiles.get_layer_data(index)
-				textures[index] = ImageTexture.create_from_image(image) if image != null else null
-			if textures[index] != null:
-				material.albedo_texture = textures[index]
-				material.albedo_color = SURFACE_TINT[surface]
+			material.albedo_texture = textures[TILE_LAYER[surface]]
+			material.albedo_color = SURFACE_TINT[surface]
 		if surface == &"grass" and material.albedo_texture != null:
 			var meadow := ShaderMaterial.new()
 			meadow.shader = preload("res://scenes/maps/the_creek/creek_meadow.gdshader")
 			meadow.set_shader_parameter("source_tile",material.albedo_texture)
-			meadow.set_shader_parameter("source_side",ImageTexture.create_from_image(tiles.get_layer_data(1)))
+			meadow.set_shader_parameter("source_side",textures[1])
 			result[surface] = meadow
 		elif surface in [&"road",&"sidewalk"] and material.albedo_texture != null:
 			var paving := ShaderMaterial.new()
@@ -112,13 +114,23 @@ func landscape_materials() -> Dictionary:
 			farm_ground.set_shader_parameter("source_tile",material.albedo_texture)
 			farm_ground.set_shader_parameter("ground_kind",FARM_SURFACES.find(surface))
 			result[surface] = farm_ground
+		elif SHORE_SURFACES.has(surface) and material.albedo_texture != null:
+			var bank := ShaderMaterial.new()
+			bank.shader = preload("res://scenes/maps/the_creek/creek_ground_finish.gdshader")
+			bank.set_shader_parameter("source_tile",material.albedo_texture)
+			bank.set_shader_parameter("soil_tile",textures[2])
+			bank.set_shader_parameter("shoreline",shoreline)
+			bank.set_shader_parameter("grid_origin",Vector2(CreekTerrain.X_MIN,CreekTerrain.Z_MIN-0.5))
+			bank.set_shader_parameter("grid_size",Vector2(shoreline.get_size()))
+			bank.set_shader_parameter("surface_kind",SHORE_SURFACES.find(surface))
+			result[surface] = bank
 		elif surface in [&"ridge_stone",&"ridge_path"] and material.albedo_texture != null:
 			var bedrock := ShaderMaterial.new()
 			bedrock.shader = preload("res://scenes/maps/the_creek/creek_bedrock.gdshader")
 			bedrock.set_shader_parameter("source_tile",material.albedo_texture)
 			if surface == &"ridge_path":
 				bedrock.set_shader_parameter("worn_path",true)
-				bedrock.set_shader_parameter("source_dirt",textures.get(TILE_LAYER[&"dirt"]))
+				bedrock.set_shader_parameter("source_dirt",textures[TILE_LAYER[&"dirt"]])
 			result[surface] = bedrock
 		else:
 			result[surface] = material
