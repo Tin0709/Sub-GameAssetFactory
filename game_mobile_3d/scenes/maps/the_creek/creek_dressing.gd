@@ -204,7 +204,9 @@ func _place_lamp(district: String, point: Vector2, pedestrian: bool) -> void:
 func _access_ramps(stone_paving: Material) -> void:
 	# Low sloped collision follows the visible thresholds and treads. This keeps
 	# the existing character controller and the approved stepped silhouettes.
-	_building_ramp("Town", "gas_station", -69.445, 1.07, -12.38, -.01, -12.77, .054, -13.05)
+	var gas := _world.district("Town").get_node_or_null("GasStation") as Node3D
+	var entrance_width := 1.27 if gas != null and gas.get_meta("roadside_clearance",false) else 1.07
+	_building_ramp("Town", "gas_station", -69.445, entrance_width, -12.38, -.01, -12.77, .054, -13.05)
 	_building_ramp("Town", "clinic", -17.84, 2.15, -9.31, -.01, -10.42, .490, -10.92)
 	var storehouse := _world.district("Neighborhood").get_node_or_null("EastTrailStorehouse") as Node3D
 	if storehouse != null:

@@ -137,6 +137,12 @@ func _place_building(item: Array) -> void:
 		if model == null:
 			model = sources.model("furnished/buildings",id,true)
 		walk_in = model != null
+	if model == null and id in ["gas_station","small_motel"] \
+			and OS.get_environment("GAF_THE_CREEK_ROADSIDE") != "baseline" \
+			and OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
+		model = sources.model("roadside_clearance/buildings",id,true)
+		if model != null:
+			model.set_meta("roadside_clearance",true)
 	if model == null:
 		model = sources.model("buildings",id)
 	if model == null:
@@ -182,6 +188,8 @@ func _place_building(item: Array) -> void:
 
 func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 	var furniture: Array = Layout.INTERIOR_COLLISION.get(id, [])
+	if id == "gas_station" and model.get_meta("roadside_clearance",false):
+		furniture = Layout.GAS_STATION_WIDER_AISLE_COLLISION
 	if id == "barn" and model.get_meta(&"calibrated_scale",false):
 		var s := Layout.BARN_PLAN_SCALE
 		var portal := Layout.BARN_PORTAL_Z
@@ -231,7 +239,8 @@ func _attach_structure_collision(visual: MeshInstance3D, model: Node3D, id: Stri
 	if visual.mesh == null:
 		return
 	var shape: ConcavePolygonShape3D
-	if LINTEL_CLEARANCE.has(id) and str(visual.name).begins_with("Shell_"):
+	if LINTEL_CLEARANCE.has(id) and str(visual.name).begins_with("Shell_") \
+			and not model.get_meta("roadside_clearance",false):
 		var opening: AABB = LINTEL_CLEARANCE[id]
 		var source := visual.mesh.get_faces()
 		var kept := PackedVector3Array()

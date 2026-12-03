@@ -112,6 +112,11 @@ const FARMHOUSE_KITCHEN_COLLISION := [
 	[Vector3(-1.19,.67,-1.77),Vector3(2.24,.98,.63)],
 	[Vector3(-2.04,.55,.22),Vector3(.61,.78,.70)],
 ]
+const GAS_STATION_WIDER_AISLE_COLLISION := [
+	[Vector3(-1.477,.56,-1.546),Vector3(.512,1.05,1.375)],
+	[Vector3(.053,.604,-1.633),Vector3(.551,1.148,1.561)],
+	[Vector3(1.451,.604,-1.633),Vector3(.551,1.148,1.561)],
+]
 const INTERIOR_COLLISION := {
 	"gas_station":[
 		[Vector3(-1.30,.54,-1.25),Vector3(.48,.99,1.29)],
