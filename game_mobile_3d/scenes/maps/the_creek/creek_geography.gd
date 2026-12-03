@@ -10,6 +10,8 @@ const FOOTBRIDGE_SITE := Vector2(-23, 31)
 const POND_CENTER := Vector2(POND_SITE.x * SITE_SCALE.x, ROAD_Z + (POND_SITE.y - ROAD_Z) * SITE_SCALE.y)
 const FOOTBRIDGE_CENTER := Vector2(FOOTBRIDGE_SITE.x * SITE_SCALE.x, ROAD_Z + (FOOTBRIDGE_SITE.y - ROAD_Z) * SITE_SCALE.y)
 const POND_HEIGHT := -0.72
+const POND_INLET_X := 91.5
+const POND_CULVERT_SITE := Vector2(POND_INLET_X / SITE_SCALE.x,36.65)
 const FOOTBRIDGE_DRY_LANDING_WIDTH := 2.35
 const BLOCK_HEIGHT := 1.0
 const CHURCH_PLATFORM_HEIGHT := 5.0
@@ -17,12 +19,16 @@ const HOME_PLATFORM_HEIGHT := 1.0
 const CHURCH_ASCENT_START := Vector2(-69.52,-23.85)
 const CHURCH_ASCENT_END := Vector2(-69.52,-33.0)
 
-enum Surface { GRASS, DIRT, ROCK, ROAD, SIDEWALK, FARMLAND, GRAVEL, STREAMBED, RIDGE_STONE, RIDGE_PATH }
+enum Surface {
+	GRASS, DIRT, ROCK, ROAD, SIDEWALK, FARMLAND, GRAVEL, STREAMBED, RIDGE_STONE, RIDGE_PATH,
+	FARM_TRACK, FARM_COURT, HARVEST,
+}
 enum Water { DRY, CREEK, POND }
 
 const SURFACES: Array[StringName] = [
 	&"grass", &"dirt", &"rock", &"road", &"sidewalk", &"farmland", &"gravel", &"streambed",
 	&"ridge_stone", &"ridge_path",
+	&"farm_track", &"farm_court", &"harvest",
 ]
 const WATER_NAMES: Array[StringName] = [&"", &"creek", &"pond"]
 
@@ -59,6 +65,16 @@ const FARM_LOOP: Array[Vector2] = [
 	Vector2(3, 23), Vector2(11, 29), Vector2(25, 31), Vector2(40, 31),
 	Vector2(54, 30), Vector2(65, 30), Vector2(71, 26), Vector2(71, 22),
 	Vector2(64, 19), Vector2(51, 18), Vector2(39, 13),
+]
+const FARM_FIELD_WALK: Array[Vector2] = [
+	Vector2(34.0,31.0), Vector2(34.1,34.0), Vector2(34.1,47.0),
+	Vector2(34.3,51.1), Vector2(36.0,53.05),
+]
+const FARM_POND_WALK: Array[Vector2] = [
+	Vector2(64.6,30.0), Vector2(65.9,32.7), Vector2(69.0,35.5), Vector2(72.9,36.65),
+	Vector2(78.0,36.65), Vector2(81.4,39.6), Vector2(84.55,43.0),
+	Vector2(84.6,47.05), Vector2(81.0,50.9), Vector2(77.15,51.55),
+	Vector2(70.6,51.3), Vector2(64.9,50.9),
 ]
 const CREEK_TRAIL: Array[Vector2] = [
 	Vector2(-23, 31), Vector2(-27, 37.5), Vector2(-34, 43), Vector2(-42, 47),
@@ -152,13 +168,17 @@ const PARK_POCKETS: Array[Array] = [
 	[Rect2(-29.2,-18.55,2.05,2.75), Surface.SIDEWALK],
 ]
 const CIVIC_REST_COURT := Rect2(-7.45,-21.65,3.4,2.55)
-const FARM_YARDS: Array[Array] = [
-	[Rect2(8.2, 24.2, 7.0, 3.8), Surface.GRAVEL], # Farmhouse
-	[Rect2(10.0, 27.4, 2.75, 2.6), Surface.DIRT],
-	[Rect2(23.65, 22.5, 15.4, 6.4), Surface.GRAVEL], # Barn and tractor court
-	[Rect2(25.0, 28.9, 8.6, 2.3), Surface.DIRT],
-	[Rect2(51.7, 26.0, 10.3, 4.0), Surface.GRAVEL], # Workshop
-	[Rect2(55.2, 29.6, 4.7, 1.7), Surface.DIRT],
+const FARM_FOUNDATIONS: Array[Rect2] = [
+	Rect2(7.35,18.1,7.35,7.33), Rect2(24.8,15.7,12.55,8.3),
+	Rect2(50.75,20.2,10.6,9.35), Rect2(24.65,11.45,2.75,3.0),
+	Rect2(57.5,10.4,9.2,5.1),
+]
+const FARM_COURTS: Array[Array] = [
+	[Vector2(11.55,25.9),Vector2(4.8,3.7)],
+	[Vector2(30.0,25.46),Vector2(8.05,4.4)],
+	[Vector2(37.1,26.2),Vector2(4.1,3.0)],
+	[Vector2(57.3,27.82),Vector2(7.05,3.65)],
+	[Vector2(62.45,13.2),Vector2(3.9,2.55)],
 ]
 const CREEK_PATH_WEST: Array[Vector2] = [
 	Vector2(-55.0, 0.8), Vector2(-54.6, 4.5), Vector2(-51.1, 7.45),
@@ -238,24 +258,34 @@ static func sample(world: Vector2) -> Vector4:
 				height = 0.0
 				surface = Surface.SIDEWALK
 
-	if _inside(point, Rect2(-29, 18.0, 12, 11.5)) or _inside(point, Rect2(2.5, 10.0, 70, 22.5)):
+	if _inside(point, Rect2(-29,18.0,12,11.5)):
 		height = 0.0
+	if x > 6.0 and x < 68.0 and z >= 10.0 and z <= 30.8:
+		for foundation: Rect2 in FARM_FOUNDATIONS:
+			if foundation.has_point(point):
+				height = 0.0
+				break
 	if _inside(point, PLOWED_FIELD):
 		height = 0.0
 		surface = Surface.FARMLAND
 	elif _inside(point, HARVEST_FIELD):
 		height = 0.0
-		surface = Surface.DIRT
-	if z >= 1.0 and (
+		surface = Surface.HARVEST
+	if z > 9.0 and z < 32.0 and x >= 5.0 and x < 67.0 and _farm_court(point):
+		height = 0.0
+		surface = Surface.FARM_COURT
+	elif z >= 1.0 and (
 		_path_distance_squared(point, FARM_LANE) <= 1.70 * 1.70
-		or _path_distance_squared(point, FARM_LOOP) <= 1.60 * 1.60
+		or (x > 0.0 and z > 11.0 and _path_distance_squared(point,FARM_LOOP) <= 1.48 * 1.48)
 	):
 		height = 0.0
-		surface = Surface.DIRT
-	if z > 22.0 and z < 32.0 and x >= 8.0 and x < 63.0:
-		var farm_ground := _ground_patch(point, FARM_YARDS)
-		if farm_ground >= 0:
-			surface = farm_ground
+		surface = Surface.FARM_TRACK if x >= 2.5 else Surface.DIRT
+	if z >= 30.0 and (
+		(x >= 32.0 and x <= 37.5 and _path_distance_squared(point,FARM_FIELD_WALK) <= 1.04 * 1.04)
+		or (x >= 63.0 and _path_distance_squared(point,FARM_POND_WALK) <= 1.12 * 1.12)
+	):
+		height = 0.0
+		surface = Surface.FARM_TRACK
 	if z > 0.0 and z < 14.5 and x > -57.0 and x < -22.0 and (
 		_path_distance_squared(point, CREEK_PATH_WEST) <= 1.22 * 1.22
 		or _path_distance_squared(point, CREEK_PATH_EAST) <= 1.18 * 1.18
@@ -317,16 +347,19 @@ static func sample(world: Vector2) -> Vector4:
 
 	if x > 61 and z > 31:
 		var offset := point - POND_SITE
-		var pond_radius := pow(pow(absf(offset.x) / 9.25, 3.0) + pow(absf(offset.y) / 6.2, 3.0), 1.0 / 3.0)
-		var inlet := absf(x - 74) < 1.3 and z >= 33 and z <= 38
+		var radius := Vector2(9.15 + 0.66*sin(offset.y*0.55),6.35 + 0.49*cos(offset.x*0.71))
+		var shore := (offset + Vector2(offset.y*0.13,offset.x*0.07)).abs() / radius
+		var pond_radius := pow(pow(shore.x,2.65)+pow(shore.y,2.65),1.0/2.65)
+		pond_radius += 0.065 * sin(offset.x*1.05-offset.y*0.64)
+		var inlet := absf(world.x-POND_INLET_X) < 0.51 and z >= 33.8 and z <= 39.4
 		if pond_radius <= 1.0 or inlet:
 			water = Water.POND
 			water_height = POND_HEIGHT
-			height = water_height - (0.55 if pond_radius > 0.76 else 1.15)
+			height = -1.0 if pond_radius > 0.76 else -2.0
 			surface = Surface.STREAMBED
-		elif pond_radius <= 1.20:
+		elif pond_radius <= 1.19 and surface == Surface.GRASS:
 			height = minf(height, 0.0)
-			surface = Surface.DIRT
+			surface = Surface.GRAVEL if sin(offset.x*1.1+offset.y*0.5) > 0.58 else Surface.DIRT
 
 	# All solid block surfaces use whole metre levels. Water keeps its
 	# independent grade, and a wet cell's bed always remains below it.
@@ -344,6 +377,8 @@ static func furrow_profile(x: float, z: int) -> Vector2:
 	if not plowed and not HARVEST_FIELD.has_point(cell):
 		return Vector2.ZERO
 	var parcel := PLOWED_FIELD if plowed else HARVEST_FIELD
+	if absf(cell.y-parcel.get_center().y) >= parcel.size.y*0.5-0.5:
+		return Vector2.ZERO
 	var row := z - ceili(site_to_world(parcel.position).y)
 	var local_x := cell.x - parcel.position.x
 	var start := 1 + (row * 3 + int(plowed)) % 4
@@ -354,7 +389,7 @@ static func furrow_profile(x: float, z: int) -> Vector2:
 	if (row % 3 == 1 and absf(local_x - break_at) < 1.05) or (not plowed and row % 7 == 6 and local_x < 9):
 		return Vector2.ZERO
 	var offset := float((row * 5) % 3 - 1) * 0.067
-	var elevation := 0.128 + float((row * 7) % 4) * 0.006
+	var elevation := (0.113 if plowed else 0.08) + float((row * 7) % 5) * 0.009
 	return Vector2(offset, elevation)
 
 
@@ -379,6 +414,9 @@ static func _natural_height(point: Vector2) -> float:
 	shape = maxf(shape, _mound(point, Vector2(-47, 11), Vector2(18, 10), 1.35))
 	shape = maxf(shape, _mound(point, Vector2(-8, 12), Vector2(17, 12), 1.35))
 	shape = maxf(shape, _mound(point, Vector2(84, 18), Vector2(14, 26), 2.1))
+	shape = maxf(shape, _mound(point, Vector2(63.35,9.7),Vector2(12.5,6.2),1.63))
+	shape = maxf(shape, _mound(point, Vector2(43.2,18.3),Vector2(7.55,8.2),1.54))
+	shape = maxf(shape, _mound(point, Vector2(52.0,53.3),Vector2(18.0,5.2),1.38))
 	shape = maxf(shape, _mound(point, Vector2(17, -42), Vector2(21, 12), 2.5))
 	shape = maxf(shape, _mound(point, Vector2(55, -39), Vector2(28, 18), 2.35))
 	shape = maxf(shape, _mound(point, Vector2(67.1,-55.5),Vector2(10.5,6.1),3.1))
@@ -397,6 +435,14 @@ static func _mound(point: Vector2, center: Vector2, radius: Vector2, peak: float
 	var local := (point - center) / radius
 	var distance := pow(pow(absf(local.x), 3.0) + pow(absf(local.y), 3.0), 1.0 / 3.0)
 	return peak * maxf(0.0, 1.0 - distance)
+
+
+static func _farm_court(point: Vector2) -> bool:
+	var chipped_edge := 0.10 + 0.065 * sin(point.x*0.76+point.y*1.36)
+	for court: Array in FARM_COURTS:
+		if _mound(point,court[0],court[1],1.0) > chipped_edge:
+			return true
+	return false
 
 
 static func _ridge_relief(point: Vector2) -> Vector2:
