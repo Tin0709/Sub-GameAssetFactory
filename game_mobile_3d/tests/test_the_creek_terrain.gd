@@ -38,12 +38,13 @@ func _run() -> void:
 	_check(terrain.site_to_world(Vector2(-23, 31)).is_equal_approx(check_point), "Site-to-world transform agrees with layout")
 	_check(terrain.world_to_site(check_point).is_equal_approx(Vector2(-23, 31)), "World-to-site transform inverts layout exactly")
 	var off_grid: Array[Vector3] = []
-	for z in range(-66,66):
+	for z in range(-66,67):
 		for x in range(-108,108):
 			# Sample at the cell edge, beyond any shallow cultivation furrows.
-			var height := terrain.height_at(x+0.5,z+0.49)
+			var sample_z := minf(z+0.49,65.9)
+			var height := terrain.height_at(x+0.5,sample_z)
 			if not is_equal_approx(height,roundf(height)) and off_grid.size() < 10:
-				off_grid.append(Vector3(x+0.5,height,z+0.49))
+				off_grid.append(Vector3(x+0.5,height,sample_z))
 	_check(off_grid.is_empty(), "Terrain elevations must obey the one-metre block grid: %s" % [off_grid])
 
 	for x: int in range(-108, 108):
