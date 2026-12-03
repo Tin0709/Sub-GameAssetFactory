@@ -1463,14 +1463,18 @@ func check_tool_ground_effects(lab, dust: Node3D) -> void:
 			var side := Vector3.UP.cross(forward)
 			var box := BoxShape3D.new()
 			box.size = Vector3(0.024, 0.07, 0.024)
+			# Keep the posts inside the wave's bounding square but beyond the
+			# disc in both combat styles. Neon expands the compact Pickaxe ring.
+			var style_scale: float = lab.NEON_SLAM_SCALE if lab._neon_combat_fx else 1.0
+			var radius: float = lab.COMPACT_GROUND_SLAM_RADIUS * style_scale
 			for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
 				for i in 3:
 					var post := StaticBody3D.new()
 					var collision := CollisionShape3D.new()
 					collision.shape = box
 					post.add_child(collision)
-					var forward_offset := 1.5 + corner.y * (0.55 + i * 0.043)
-					post.position = forward * forward_offset + side * corner.x * 0.59 + Vector3.UP * 0.035
+					var forward_offset := 1.5 + corner.y * radius * (0.8 + i * 0.06)
+					post.position = forward * forward_offset + side * corner.x * radius * 0.8 + Vector3.UP * 0.035
 					overhang.add_child(post)
 		elif fixture in ["round_post", "tilted_round_post", "mixed_round_post", "round_overhang"]:
 			obstacle = StaticBody3D.new()
