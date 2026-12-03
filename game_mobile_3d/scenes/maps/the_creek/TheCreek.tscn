@@ -1,0 +1,50 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/maps/the_creek/the_creek.gd" id="creek"]
+[ext_resource type="Environment" path="res://environment/GameplayMap.tres" id="environment"]
+
+[node name="TheCreek" type="Node3D"]
+script = ExtResource("creek")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-50, -38, 0)
+shadow_enabled = true
+shadow_bias = 0.12
+shadow_normal_bias = 1.2
+directional_shadow_max_distance = 88.0
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(12, 15, 16)
+rotation_degrees = Vector3(-36.315886, 36.869898, 0)
+projection = 1
+size = 14.5
+near = 0.1
+far = 110.0
+current = true
+
+[node name="OverviewCamera" type="Camera3D" parent="."]
+position = Vector3(0, 141, 80)
+rotation_degrees = Vector3(-59.86, 0, 0)
+projection = 1
+size = 111.0
+far = 365.0
+
+[node name="Actors" type="Node3D" parent="."]
+
+[node name="Districts" type="Node3D" parent="."]
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Help" type="Label" parent="HUD"]
+offset_left = 20.0
+offset_top = 14.0
+offset_right = 828.0
+offset_bottom = 80.0
+theme_override_colors/font_shadow_color = Color(0.045, 0.038, 0.03, 0.92)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+text = "The Creek   ·   WASD / Shift   ·   V Tổng thể   ·   Y Giờ trong ngày   ·   U Chạy thời gian   ·   T Mái   ·   R Về phố"
+mouse_filter = 2

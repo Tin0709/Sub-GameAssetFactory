@@ -1,0 +1,225 @@
+extends Node3D
+
+const Layout = preload("res://scenes/maps/the_creek/creek_layout.gd")
+const Terrain = preload("res://scenes/maps/the_creek/creek_terrain.gd")
+const Sources = preload("res://scenes/maps/the_creek/creek_sources.gd")
+const Graphics = preload("res://scenes/maps/the_creek/creek_graphics.gd")
+const Dressing = preload("res://scenes/maps/the_creek/creek_dressing.gd")
+const PlayerFactory = preload("res://scripts/world_map_player_factory.gd")
+const Presentation = preload("res://scripts/world_map_presentation.gd")
+const DayNight = preload("res://scripts/biome_day_night.gd")
+const CAMERA_OFFSET := Vector3(12, 15, 16)
+const REVIEW_HOURS := [6., 12., 18.5, 22.]
+
+var hour := 12.
+var cycle_enabled := false
+var map_ready := false
+var build_msec := 0
+var placed_buildings := 0
+var review_enabled := true
+var terrain: Terrain
+var presentation: Presentation
+var player: CharacterBody3D
+var sources := Sources.new()
+var graphics: Graphics
+var dressing: Dressing
+var _districts: Dictionary[String, Node3D] = {}
+var _overview := false
+var _raised_focus := 0.
+var _roof_cutaway := false
+var _roofs: Array[Dictionary] = []
+var _doors: Array[Dictionary] = []
+
+@onready var gameplay_camera: Camera3D = $Camera3D
+@onready var overview_camera: Camera3D = $OverviewCamera
+
+
+func _enter_tree() -> void:
+	presentation = Presentation.new()
+	presentation.name = "RenderPresentation"
+	add_child(presentation)
+	presentation.begin(self)
+	var private_player := PlayerFactory.uses_private_player() and OS.has_feature("editor")
+	player = PlayerFactory.create(private_player)
+	player.name = "Player"
+	$Actors.add_child(player)
+
+
+func _ready() -> void:
+	var started := Time.get_ticks_msec()
+	get_viewport().msaa_3d = Viewport.MSAA_2X
+	for district: String in Layout.DISTRICTS:
+		var node := Node3D.new()
+		node.name = district
+		$Districts.add_child(node)
+		_districts[district] = node
+	terrain = Terrain.new()
+	terrain.name = "Terrain"
+	add_child(terrain)
+	var materials := sources.landscape_materials()
+	terrain.build(materials, {&"grass": .83, &"dirt": .75, &"rock": 1.0, &"sidewalk": 1.8, &"farmland": 1.15})
+	for item: Array in Layout.BUILDINGS:
+		_place_building(item)
+	dressing = Dressing.new()
+	dressing.name = "LandscapeDetails"
+	add_child(dressing)
+	dressing.build(self)
+	graphics = Graphics.new()
+	graphics.name = "MapGraphics"
+	add_child(graphics)
+	graphics.setup($Sun, $WorldEnvironment, gameplay_camera)
+	if is_instance_valid(player.get("visual")):
+		presentation.setup()
+	set_overview(false)
+	set_hour(hour)
+	move_player(Layout.SPAWN)
+	build_msec = Time.get_ticks_msec() - started
+	map_ready = true
+	sources.release()
+	print("THE_CREEK_READY districts=%d buildings=%d oak_variants=%d trees=%d terrain_md2=%s water_md2_inputs=%s time_ms=%d missing=%s" %
+			[_districts.size(), placed_buildings, sources.oak_variants, dressing.tree_count, sources.terrain_verified,
+			sources.water_verified, build_msec, sources.missing])
+
+
+func surface_height(x: float, z: float) -> float:
+	return terrain.height_at(x,z)
+
+
+func district(which: String) -> Node3D:
+	return _districts[which]
+
+
+func _place_building(item: Array) -> void:
+	var spot := Vector2(item[3], item[4])
+	var model := sources.model("buildings", item[1])
+	if model == null:
+		return
+	model.name = str(item[2]).replace(" ", "")
+	model.position = Vector3(spot.x, terrain.height_at(spot.x, spot.y) + .017, spot.y)
+	model.set_meta("building_asset", item[1])
+	model.set_meta("walk_in", item[7])
+	district(item[0]).add_child(model)
+	placed_buildings += 1
+	if item[7]:
+		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			var label := str(mesh.name)
+			if label.begins_with("Shell_") or label.begins_with("Floor_"):
+				if mesh.mesh != null:
+					mesh.create_trimesh_collision()
+					# Clockwise exterior faces and interior partitions share the same model.
+					var body := mesh.get_child(mesh.get_child_count() - 1)
+					if body is StaticBody3D:
+						var shape := body.get_child(0) as CollisionShape3D
+						if shape and shape.shape is ConcavePolygonShape3D:
+							shape.shape.backface_collision = true
+			elif label.begins_with("Roof_"):
+				_roofs.append({"node":mesh, "site":spot, "radius":Vector2(item[5],item[6]) * .5})
+			elif label.begins_with("Door_"):
+				_register_door(mesh)
+	else:
+		dressing_collision(model, Vector3(minf(item[5] - .8, 5.6), 2.4, minf(item[6] - .7, 3.65)),
+			Vector3(0.,1.18,0.))
+
+
+func _register_door(mesh: MeshInstance3D) -> void:
+	var bounds := mesh.get_aabb()
+	if bounds.size.y > 2.9 or bounds.size.y < 1.1 or bounds.size.x > 2.6 or bounds.size.z > 2.6:
+		return
+	var long_axis := 0 if bounds.size.x >= bounds.size.z else 2
+	var hinge := bounds.get_center()
+	hinge[long_axis] = bounds.position[long_axis]
+	hinge.y = bounds.position.y
+	var pivot := Node3D.new()
+	pivot.name = mesh.name + "Hinge"
+	var old_parent := mesh.get_parent() as Node3D
+	var hinge_position := mesh.transform * hinge
+	old_parent.add_child(pivot)
+	pivot.position = hinge_position
+	mesh.reparent(pivot, true)
+	_doors.append({"pivot":pivot, "radius":2.0, "angle": -1.39 if long_axis == 0 else 1.39})
+
+
+func dressing_collision(parent: Node3D, size: Vector3, offset: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.collision_mask = 0
+	body.position = offset
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	body.add_child(collider)
+	parent.add_child(body)
+
+
+func move_player(spot: Vector2) -> void:
+	var ground := surface_height(spot.x, spot.y)
+	if not is_finite(ground):
+		return
+	var target := Vector3(spot.x,ground + .12,spot.y)
+	if player.has_method("_reset_map_actor_at") and is_instance_valid(player.get("visual")):
+		player._reset_map_actor_at(target)
+	else:
+		player.global_position = target
+		player.velocity = Vector3.ZERO
+		player.reset_physics_interpolation()
+	_raised_focus = ground
+	_follow_camera(0.)
+
+
+func set_hour(next: float) -> void:
+	hour = fposmod(next,24.)
+	if is_instance_valid(graphics):
+		graphics.apply_hour(hour)
+	if is_instance_valid(dressing):
+		dressing.set_hour(hour)
+
+
+func set_overview(active: bool) -> void:
+	_overview = active
+	if active:
+		overview_camera.make_current()
+	else:
+		gameplay_camera.make_current()
+	if is_instance_valid(graphics):
+		graphics.apply_hour(hour)
+
+
+func _follow_camera(delta: float) -> void:
+	var jump_active: bool = player.get("jump_active") == true
+	if delta > 0. and player.is_on_floor() and not jump_active:
+		_raised_focus = lerpf(_raised_focus, player.global_position.y, 1. - exp(-delta / .16))
+	var focus := presentation.player_position() if presentation.enabled else player.global_position
+	gameplay_camera.position = Vector3(focus.x, _raised_focus, focus.z) + CAMERA_OFFSET
+
+
+func _process(delta: float) -> void:
+	if not map_ready:
+		return
+	if cycle_enabled:
+		set_hour(DayNight.advance(hour, delta, Graphics.PROFILE.cycle_minutes * 60.))
+	_follow_camera(delta)
+	var spot := Vector2(player.global_position.x, player.global_position.z)
+	for item: Dictionary in _roofs:
+		var difference: Vector2 = (spot - item.site).abs()
+		item.node.visible = not (_roof_cutaway and difference.x < item.radius.x and difference.y < item.radius.y)
+	for item: Dictionary in _doors:
+		var pivot: Node3D = item.pivot
+		var here := Vector2(pivot.global_position.x, pivot.global_position.z)
+		var angle: float = item.angle if spot.distance_squared_to(here) < item.radius * item.radius else 0.
+		pivot.rotation.y = lerpf(pivot.rotation.y, angle, 1. - exp(-delta * 8.))
+	dressing.update_access(spot)
+	if player.global_position.y < -8.:
+		move_player(Layout.SPAWN)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not review_enabled or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	match event.physical_keycode:
+		KEY_V: set_overview(not _overview)
+		KEY_T: _roof_cutaway = not _roof_cutaway
+		KEY_Y: set_hour(DayNight.next_hour(hour, REVIEW_HOURS))
+		KEY_U: cycle_enabled = not cycle_enabled
+		KEY_R: move_player(Layout.SPAWN)
+		_: return
+	get_viewport().set_input_as_handled()
