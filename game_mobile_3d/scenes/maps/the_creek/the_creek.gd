@@ -9,6 +9,7 @@ const PlayerFactory = preload("res://scripts/world_map_player_factory.gd")
 const Presentation = preload("res://scripts/world_map_presentation.gd")
 const DayNight = preload("res://scripts/biome_day_night.gd")
 const CAMERA_OFFSET := Vector3(12, 15, 16)
+const CAMERA_ZOOM_STEP := 0.84
 const REVIEW_HOURS := [6., 12., 18.5, 22.]
 const LINTEL_CLEARANCE := {
 	"gas_station": AABB(Vector3(-1.904,1.872,-.31),Vector3(.918,.30,.68)),
@@ -33,11 +34,14 @@ var _overview := false
 var _raised_focus := 0.
 var _roof_cutaway := false
 var _review_index := 0
+var _overview_fit_size := 0.0
 var _roofs: Array[Dictionary] = []
 var _doors: Array[Dictionary] = []
 
 @onready var gameplay_camera: Camera3D = $Camera3D
 @onready var overview_camera: Camera3D = $OverviewCamera
+@onready var _gameplay_size := gameplay_camera.size
+@onready var _overview_home := overview_camera.position
 
 
 func _enter_tree() -> void:
@@ -361,8 +365,24 @@ func _fit_overview() -> void:
 	var dimensions := get_viewport().get_visible_rect().size
 	var width := Terrain.X_MAX - Terrain.X_MIN
 	var depth := Terrain.Z_MAX - Terrain.Z_MIN
-	overview_camera.position.x = (Terrain.X_MIN + Terrain.X_MAX) * .5
-	overview_camera.size = maxf(depth*.95, (width+13.) / maxf(1.,dimensions.x / maxf(1.,dimensions.y)))
+	_overview_home.x = (Terrain.X_MIN + Terrain.X_MAX) * .5
+	_overview_fit_size = maxf(depth*.95, (width+13.) / maxf(1.,dimensions.x / maxf(1.,dimensions.y)))
+	overview_camera.position = _overview_home
+	overview_camera.size = _overview_fit_size
+
+
+func _zoom_camera(steps: float, screen_point: Vector2) -> void:
+	var factor := pow(CAMERA_ZOOM_STEP, steps)
+	if not _overview:
+		gameplay_camera.size = clampf(gameplay_camera.size * factor, _gameplay_size * .36, _gameplay_size * 1.85)
+		return
+	var next := clampf(overview_camera.size * factor, _overview_fit_size * .10, _overview_fit_size * 1.15)
+	if is_equal_approx(overview_camera.size,next):
+		return
+	# Keep the pointed-at location under the cursor as the orthographic frame changes.
+	var anchor := overview_camera.project_ray_origin(screen_point)
+	overview_camera.size = next
+	overview_camera.position += anchor - overview_camera.project_ray_origin(screen_point)
 
 
 func _set_review_title() -> void:
@@ -408,10 +428,26 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not review_enabled or not event is InputEventKey or not event.pressed or event.echo:
+	if not map_ready or not review_enabled:
+		return
+	if event is InputEventMouseButton and event.pressed:
+		var wheel_up := event.button_index == MOUSE_BUTTON_WHEEL_UP
+		if wheel_up or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			var steps: float = event.factor if event.factor > 0.0 else 1.0
+			_zoom_camera(steps if wheel_up else -steps,event.position)
+			get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	match event.physical_keycode:
 		KEY_V: set_overview(not _overview)
+		KEY_EQUAL, KEY_KP_ADD: _zoom_camera(1.0,get_viewport().get_visible_rect().get_center())
+		KEY_MINUS, KEY_KP_SUBTRACT: _zoom_camera(-1.0,get_viewport().get_visible_rect().get_center())
+		KEY_0:
+			if _overview:
+				_fit_overview()
+			else:
+				gameplay_camera.size = _gameplay_size
 		KEY_T: _roof_cutaway = not _roof_cutaway
 		KEY_Y: set_hour(DayNight.next_hour(hour, REVIEW_HOURS))
 		KEY_U: cycle_enabled = not cycle_enabled

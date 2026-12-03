@@ -13,6 +13,7 @@ func run() -> void:
 	sample_step()
 	sample_physics_start()
 	start_phase("held_combo")
+	last_frame_us = phase_started_us - 5000
 	sample_physics_tail()
 	sample_step()
 	sample_frame()
@@ -20,6 +21,10 @@ func run() -> void:
 	var physics_column := FRAME_TRACE_COLUMNS.find("physics_us")
 	if frame_trace_values[steps_column] != 2 or max_physics_ticks_per_frame != 2 or physics_window_ms.size() != 1:
 		failures.append("Only the two callbacks inside the new phase should count")
+	var interval_column := FRAME_TRACE_COLUMNS.find("process_interval_us")
+	var frame_column := FRAME_TRACE_COLUMNS.find("frame_us")
+	if interval_column < 0 or frame_trace_values[interval_column] - frame_trace_values[frame_column] != 5000:
+		failures.append("The full process interval must retain time before the current phase began")
 
 	# A phase that begins after all physics steps has no physics time in that frame.
 	sample_step()
