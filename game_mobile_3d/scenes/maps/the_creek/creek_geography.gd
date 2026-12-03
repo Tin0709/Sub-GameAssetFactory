@@ -532,8 +532,8 @@ static func _ridge_relief(point: Vector2) -> Vector2:
 
 
 static func _creek_distance_from_bank(point: Vector2, near_bridge: bool) -> float:
-	# Outside the bridge blend, only banks within 5 m affect the sampled cell.
-	# Allow for up to 0.45 m of erosion noise before testing each segment bounds.
+	# Outside the bridge blend, distances beyond 5 site units do not affect the cell.
+	# Include the 0.45 unit erosion noise envelope in the segment bounds.
 	var best := INF if near_bridge else 5.5
 	for index: int in range(CREEK_POINTS.size() - 1):
 		var a := CREEK_POINTS[index]
