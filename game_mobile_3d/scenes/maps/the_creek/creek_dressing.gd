@@ -22,15 +22,17 @@ var _hour := 12.
 var _creek_audio: Array[AudioStreamPlayer3D] = []
 
 
-func build(world: Node3D, stone_paving: Material) -> void:
+func build(world: Node3D, materials: Dictionary) -> void:
 	_world = world
 	_terrain = world.terrain
 	_fence_mesh = _world.sources.fence_mesh()
-	_water()
+	var water := _world.sources.water_material() as ShaderMaterial
+	_water(water)
+	_world.district("Cliffs").add_child(_terrain.scenic_perimeter(materials,water))
 	_creek_ambience()
 	_road_paint()
 	_places()
-	_access_ramps(stone_paving)
+	_access_ramps(materials[&"sidewalk"])
 	_plant_oaks()
 
 
@@ -295,8 +297,7 @@ func _exit_tree() -> void:
 			player.stream = null
 
 
-func _water() -> void:
-	var material: ShaderMaterial = _world.sources.water_material()
+func _water(material: ShaderMaterial) -> void:
 	var channel := Terrain.creek_points_world()
 	var water := Node3D.new()
 	water.name = "Water"
@@ -425,7 +426,7 @@ func _road_paint() -> void:
 	var crossings: Array[float] = [-55.0, -24.0, Geography.FARM_ENTRY_X]
 	for i in crossings.size():
 		crossings[i] *= Layout.REFERENCE_X_SCALE
-	for x in range(Terrain.X_MIN+3,Terrain.X_MAX-1,4):
+	for x in range(Terrain.X_MIN-Terrain.SCENIC_DEPTH+3,Terrain.X_MAX+Terrain.SCENIC_DEPTH-1,4):
 		var crossed := false
 		for crossing: float in crossings:
 			if absf(x - crossing) <= 2.0:

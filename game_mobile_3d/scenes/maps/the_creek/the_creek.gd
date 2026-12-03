@@ -65,13 +65,13 @@ func _ready() -> void:
 	add_child(terrain)
 	var materials := sources.landscape_materials()
 	terrain.build(materials, {&"grass": .83, &"dirt": .75, &"rock": 1.0, &"sidewalk": 1.8, &"farmland": 1.15})
-	district("Cliffs").add_child(terrain.north_hinterland(materials[&"grass"],materials[&"rock"]))
 	for item: Array in Layout.BUILDINGS:
 		_place_building(item)
 	dressing = Dressing.new()
 	dressing.name = "LandscapeDetails"
 	add_child(dressing)
-	dressing.build(self,materials[&"sidewalk"])
+	dressing.build(self,materials)
+	_build_map_limits()
 	graphics = Graphics.new()
 	graphics.name = "MapGraphics"
 	add_child(graphics)
@@ -89,6 +89,21 @@ func _ready() -> void:
 	print("THE_CREEK_READY districts=%d buildings=%d oak_variants=%d trees=%d terrain_md2=%s water_md2_inputs=%s time_ms=%d missing=%s" %
 			[_districts.size(), placed_buildings, sources.oak_variants, dressing.tree_count, sources.terrain_verified,
 			sources.water_verified, build_msec, sources.missing])
+
+
+func _build_map_limits() -> void:
+	var limits := StaticBody3D.new()
+	limits.name = "PlayableBoundary"
+	limits.collision_mask = 0
+	add_child(limits)
+	for edge: Vector3 in [Vector3(Terrain.X_MIN,0,0), Vector3(Terrain.X_MAX,0,0),
+			Vector3(0,0,Terrain.Z_MIN), Vector3(0,0,Terrain.Z_MAX)]:
+		var outside := edge.normalized()
+		var shape := WorldBoundaryShape3D.new()
+		shape.plane = Plane(-outside, -edge.length())
+		var collision := CollisionShape3D.new()
+		collision.shape = shape
+		limits.add_child(collision)
 
 
 func surface_height(x: float, z: float) -> float:
@@ -272,6 +287,7 @@ func set_hour(next: float) -> void:
 
 func set_overview(active: bool) -> void:
 	_overview = active
+	district("Cliffs").get_node("ScenicPerimeter").visible = not active
 	if active:
 		overview_camera.make_current()
 	else:
@@ -315,6 +331,8 @@ func _process(delta: float) -> void:
 		set_hour(DayNight.advance(hour, delta, Graphics.PROFILE.cycle_minutes * 60.))
 	_follow_camera(delta)
 	var spot := Vector2(player.global_position.x, player.global_position.z)
+	var near_edge := absf(spot.x) > Terrain.X_MAX-2.0 or absf(spot.y) > Terrain.Z_MAX-2.0
+	$HUD/MapLimit.visible = near_edge and not _overview
 	for item: Dictionary in _roofs:
 		var difference: Vector2 = (spot - item.site).abs()
 		item.node.visible = not (_roof_cutaway and difference.x < item.radius.x and difference.y < item.radius.y)

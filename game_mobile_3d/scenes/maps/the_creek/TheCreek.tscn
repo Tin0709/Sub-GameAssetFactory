@@ -48,3 +48,18 @@ theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 text = "The Creek   ·   WASD / Shift   ·   V Tổng thể   ·   M Đổi khu   ·   Y Giờ trong ngày   ·   U Chạy thời gian   ·   T Mái   ·   R Về phố"
 mouse_filter = 2
+
+[node name="MapLimit" type="Label" parent="HUD"]
+visible = false
+anchor_left = 0.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -58.0
+offset_bottom = -22.0
+theme_override_colors/font_shadow_color = Color(0.045, 0.038, 0.03, 0.92)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+text = "Rìa khu khám phá"
+horizontal_alignment = 1
+mouse_filter = 2

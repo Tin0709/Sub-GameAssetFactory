@@ -7,6 +7,7 @@ const X_MAX := 108
 const Z_MIN := -66
 const Z_MAX := 66
 const CHUNK_SIZE := 16
+const SCENIC_DEPTH := 24
 const ROAD_Z := Geography.ROAD_Z
 const POND_CENTER := Geography.POND_CENTER
 const FOOTBRIDGE_CENTER := Geography.FOOTBRIDGE_CENTER
@@ -34,6 +35,7 @@ class ChunkSurface extends RefCounted:
 	var normals := PackedVector3Array()
 	var tangents := PackedFloat32Array()
 	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
 
 
@@ -133,52 +135,118 @@ func build(materials_by_surface: Dictionary, uv_scale_by_surface: Dictionary = {
 			_build_chunk(x, z, materials, uv_scales)
 
 
-## Low, chunked terrain continues behind the walkable north ridge in the
-## gameplay camera. Its length and visibility are independent of the map grid.
-func north_hinterland(grass: Material, stone: Material) -> Node3D:
-	const CHUNK_WIDTH := 24
-	const SCENIC_DEPTH := 24
-	const BAND_DEPTH := 2
+## The outer terrain is only a visual continuation of the playable grid.
+## It shares the current grass, road, stone and water materials.
+func scenic_perimeter(materials: Dictionary, water: Material) -> Node3D:
+	const SCENIC_CHUNK := 24
 	var rim := Node3D.new()
-	rim.name = "NorthHinterland"
-	for start_x in range(X_MIN,X_MAX,CHUNK_WIDTH):
-		var origin := Vector3(start_x,0.0,Z_MIN)
-		var top := ChunkSurface.new()
-		var sides := ChunkSurface.new()
-		for x in range(start_x,mini(start_x+CHUNK_WIDTH,X_MAX)):
-			for south in range(Z_MIN,Z_MIN-SCENIC_DEPTH,-BAND_DEPTH):
-				var north := south - BAND_DEPTH
-				var grade := _hinterland_grade(x,south)
-				var a := Vector3(x,grade,north)
-				var b := Vector3(x+1,grade,north)
-				var c := Vector3(x+1,grade,south)
-				var d := Vector3(x,grade,south)
-				_quad(top,a,b,c,d,Vector3.UP,origin,0.83)
-				if x+1 < X_MAX:
-					_hinterland_wall(sides,b,c,_hinterland_grade(x+1,south),Vector3.RIGHT,origin)
-				if north > Z_MIN-SCENIC_DEPTH:
-					_hinterland_wall(sides,a,b,_hinterland_grade(x,north),Vector3.FORWARD,origin)
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,_surface_arrays(top))
-		mesh.surface_set_material(0,grass)
-		if not sides.indices.is_empty():
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,_surface_arrays(sides))
-			mesh.surface_set_material(1,stone)
-		var chunk := MeshInstance3D.new()
-		chunk.name = "NorthSlope_%d" % start_x
-		chunk.mesh = mesh
-		chunk.position = origin
-		chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		chunk.visibility_range_end = 64.0
-		rim.add_child(chunk)
+	rim.name = "ScenicPerimeter"
+	for edge: String in ["North", "South", "West", "East"]:
+		var section := Node3D.new()
+		section.name = edge + "Hinterland"
+		rim.add_child(section)
+		var horizontal := edge == "North" or edge == "South"
+		var first := X_MIN if horizontal else Z_MIN - SCENIC_DEPTH
+		var end := X_MAX if horizontal else Z_MAX + SCENIC_DEPTH + 1
+		for along in range(first, end, SCENIC_CHUNK):
+			section.add_child(_scenic_chunk(edge, along, mini(along+SCENIC_CHUNK,end), materials, water))
 	return rim
 
 
-func _hinterland_grade(x: int,z: int) -> float:
-	var edge := height_at(x+0.5,Z_MIN+0.1)
-	var depth := float(Z_MIN-z)
-	var outer := 2.2 + sin(x*0.106+depth*0.093)*1.10 + cos(x*0.17-depth*0.12)*0.80
-	return snappedf(lerpf(edge,outer,smoothstep(1.0,16.0,depth)),Geography.BLOCK_HEIGHT)
+func _scenic_chunk(edge: String, first: int, end: int, materials: Dictionary, water: Material) -> MeshInstance3D:
+	var kinds: Array[StringName] = [&"grass", &"rock", &"road", &"sidewalk", &"streambed"]
+	var surfaces: Array[ChunkSurface] = []
+	for kind: StringName in kinds:
+		surfaces.append(ChunkSurface.new())
+	var water_faces := ChunkSurface.new()
+	var origin_2d := _scenic_rect(edge,first,0).position
+	var origin := Vector3(origin_2d.x,0.0,origin_2d.y)
+	for band: int in range(0, SCENIC_DEPTH, 2):
+		for along in range(first, end):
+			var rect := _scenic_rect(edge,along,band)
+			var values := _scenic_sample(rect.get_center())
+			var box := Rect2(rect.position,rect.size)
+			var a := Vector3(box.position.x,values.x,box.position.y)
+			var b := Vector3(box.end.x,values.x,box.position.y)
+			var c := Vector3(box.end.x,values.x,box.end.y)
+			var d := Vector3(box.position.x,values.x,box.end.y)
+			var kind := int(values.y)
+			var scale := .83 if kind == 0 else 1.8 if kind == 3 else 1.0
+			_quad(surfaces[kind],a,b,c,d,Vector3.UP,origin,scale)
+			var outside_x := Vector2(box.end.x+.1,box.get_center().y)
+			var outside_z := Vector2(box.get_center().x,box.end.y+.1)
+			if absf(outside_x.x) <= X_MAX + SCENIC_DEPTH:
+				_hinterland_wall(surfaces[1],b,c,_scenic_sample(outside_x).x,Vector3.RIGHT,origin)
+			if absf(outside_z.y) <= Z_MAX + SCENIC_DEPTH:
+				_hinterland_wall(surfaces[1],d,c,_scenic_sample(outside_z).x,Vector3.BACK,origin)
+			if is_finite(values.z) and kind == 4:
+				var west := edge == "West"
+				var flow := Vector2(0.93,0.37) if west else Vector2(0.30,0.95)
+				var field := Color(clampf((values.z-values.x)*0.5,0.0,1.0),
+					flow.x*0.5+0.5,flow.y*0.5+0.5,0.30)
+				a.y = values.z
+				b.y = values.z
+				c.y = values.z
+				d.y = values.z
+				_quad(water_faces,a,b,c,d,Vector3.UP,origin,1.0)
+				water_faces.colors.append_array([field,field,field,field])
+	var mesh := ArrayMesh.new()
+	for index: int in kinds.size():
+		if not surfaces[index].indices.is_empty():
+			_add_scenic_surface(mesh, surfaces[index], materials[kinds[index]], kinds[index])
+	if not water_faces.indices.is_empty():
+		_add_scenic_surface(mesh, water_faces, water, &"creek")
+	var chunk := MeshInstance3D.new()
+	chunk.name = edge + "Slope_%d" % first
+	chunk.position = origin
+	chunk.mesh = mesh
+	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chunk.visibility_range_end = 64.0
+	return chunk
+
+
+func _add_scenic_surface(mesh: ArrayMesh, batch: ChunkSurface, material: Material, title: StringName) -> void:
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,_surface_arrays(batch))
+	var index := mesh.get_surface_count() - 1
+	mesh.surface_set_material(index,material)
+	mesh.surface_set_name(index,title)
+
+
+func _scenic_rect(edge: String, along: int, band: int) -> Rect2:
+	match edge:
+		"North": return Rect2(along,Z_MIN-band-2,1,2)
+		"South": return Rect2(along,Z_MAX+band,1,2)
+	var z0 := maxf(along-.5,Z_MIN-SCENIC_DEPTH)
+	var z1 := minf(along+.5,Z_MAX+SCENIC_DEPTH)
+	var x := X_MIN-band-2 if edge == "West" else X_MAX+band
+	return Rect2(x,z0,2,z1-z0)
+
+
+func _scenic_sample(point: Vector2) -> Vector3:
+	var core := Rect2(X_MIN,Z_MIN,X_MAX-X_MIN,Z_MAX-Z_MIN)
+	if core.has_point(point):
+		return Vector3(height_at(point.x,point.y),0.0,NAN)
+	var edge := point.clamp(core.position,core.end)
+	var distance := (point-edge).abs()
+	var depth := maxf(distance.x,distance.y)
+	var west_drift := roundf(maxf(0.0,X_MIN-point.x-1.0)*0.39)
+	var south_drift := roundf(maxf(0.0,point.y-Z_MAX-1.0)*0.33)
+	var anchor := (edge + Vector2(-south_drift,west_drift)).clamp(core.position+Vector2(.1,.1),core.end-Vector2(.1,.1))
+	var water := water_height_at(anchor.x,anchor.y)
+	var street := Geography.street_surface(point.y)
+	if distance.x > 0.0 and street >= 0:
+		return Vector3(0.,2.0 if street == Geography.Surface.ROAD else 3.0,NAN)
+	var height := roundf(height_at(anchor.x,anchor.y))
+	if is_finite(water):
+		var bed := minf(height,floorf(water-0.2))
+		return Vector3(bed,4.,water)
+	var blend := smoothstep(1.0,15.0,depth)
+	var rolling := 1.65 + sin(point.x*.106 + point.y*.093)*1.1 + cos(point.x*.17-point.y*.12)*.80
+	if distance.x > 0.0:
+		rolling *= smoothstep(6.0,11.0,absf(point.y-ROAD_Z))
+	var ground := surface_at(anchor.x,anchor.y)
+	var rocky := depth < 4.0 and ground in [&"rock",&"gravel",&"streambed",&"ridge_stone"]
+	return Vector3(roundf(lerpf(height,rolling,blend)),1.0 if rocky else 0.0,NAN)
 
 
 func _hinterland_wall(batch: ChunkSurface,a: Vector3,b: Vector3,adjacent: float,n: Vector3,origin: Vector3) -> void:
@@ -474,6 +542,8 @@ func _surface_arrays(surface: ChunkSurface) -> Array:
 	arrays[Mesh.ARRAY_NORMAL] = surface.normals
 	arrays[Mesh.ARRAY_TANGENT] = surface.tangents
 	arrays[Mesh.ARRAY_TEX_UV] = surface.uvs
+	if not surface.colors.is_empty():
+		arrays[Mesh.ARRAY_COLOR] = surface.colors
 	arrays[Mesh.ARRAY_INDEX] = surface.indices
 	return arrays
 
