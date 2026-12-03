@@ -177,11 +177,15 @@ const CREEK_PATH_EAST: Array[Vector2] = [
 	Vector2(-24.0, 0.8), Vector2(-24.0, 4.85), Vector2(-27.2, 7.1),
 	Vector2(-32.1, 7.8), Vector2(-36.4, 10.2), Vector2(-39.6, 12.6),
 ]
+const GREENHOUSE_WALK: Array[Vector2] = [
+	Vector2(-25.0,25.0), Vector2(-24.8,27.2), Vector2(-24.5,28.6), Vector2(-24.2,30.8),
+]
 const CREEK_POCKETS: Array[Array] = [
 	[Rect2(-40.0, 10.4, 3.85, 3.4), Surface.GRAVEL],
 	[Rect2(-39.45, 9.85, 2.9, 4.45), Surface.GRAVEL],
 	[Rect2(-29.75, 37.75, 3.2, 2.7), Surface.GRAVEL],
 	[Rect2(-29.15, 37.2, 2.6, 3.55), Surface.GRAVEL],
+	[Rect2(-26.95, 24.55, 4.3, 2.5), Surface.GRAVEL],
 ]
 
 
@@ -261,7 +265,12 @@ static func sample(world: Vector2) -> Vector4:
 	if x < -20 and z > 30 and _path_distance_squared(point, CREEK_TRAIL) <= 1.65 * 1.65:
 		height = minf(height, snappedf(maxf(0.0, (-x - 28.0) * 0.037), 0.25))
 		surface = Surface.DIRT
-	if x > -41.0 and x < -26.0 and z > 9.0 and z < 41.0:
+	if z > 24.0 and z < 33.0 and x > -27.0 and x < -22.0 and (
+		_path_distance_squared(point,GREENHOUSE_WALK) <= 0.88 * 0.88
+	):
+		height = 0.0
+		surface = Surface.DIRT
+	if x > -41.0 and x < -22.0 and z > 9.0 and z < 41.0:
 		var creek_ground := _ground_patch(point, CREEK_POCKETS)
 		if creek_ground >= 0:
 			height = 0.0

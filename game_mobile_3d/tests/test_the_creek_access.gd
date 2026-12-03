@@ -90,6 +90,9 @@ func _verify() -> void:
 	world.move_player(Layout.from_reference(Vector2(53,-7.3)))
 	await _ticks(20)
 	await _walk_route(player,farm_route,"Main Street to Farms")
+	world.move_player(Layout.from_reference(Vector2(-23.9,30.8)))
+	await _ticks(20)
+	await _walk_route(player,[Vector2(-24.5,28.6),Vector2(-24.8,27.2),Vector2(-25.0,25.7)],"Footbridge to Greenhouse")
 	for failure in failures:
 		push_error(failure)
 	print("The Creek access checks, failures=",failures.size())
