@@ -124,8 +124,10 @@ func _place_building(item: Array) -> void:
 	var model: Node3D
 	var walk_in: bool = item[7]
 	var use_md2_furniture := OS.get_environment("GAF_THE_CREEK_FURNITURE") != "authored"
+	var use_scale_study := OS.get_environment("GAF_THE_CREEK_COTTAGES") != "baseline" \
+		and OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original"
 	var deeper_cottage := false
-	if id in Layout.DEEPER_COTTAGES and OS.get_environment("GAF_THE_CREEK_COTTAGES") != "baseline":
+	if id in Layout.DEEPER_COTTAGES and use_scale_study:
 		if id != "house_charcoal" or use_md2_furniture:
 			model = sources.model("cottage_scale/buildings",id,true)
 			deeper_cottage = model != null
