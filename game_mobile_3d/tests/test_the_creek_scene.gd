@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MAP := "res://scenes/maps/the_creek/TheCreek.tscn"
+const Layout = preload("res://scenes/maps/the_creek/creek_layout.gd")
 
 var failures: Array[String] = []
 
@@ -161,6 +162,12 @@ func _check_oak_grid(world: Node3D) -> void:
 					"Each tree trunk must be supported by its entire terrain block")
 	check(locations.size() == world.dressing.tree_count, "Verify a trunk collision for every oak")
 	check(off_grid == 0, "The oak trunks must be at full block centers")
+	for reference: Vector2 in Layout.ORCHARD_TREES:
+		var intended := Layout.from_reference(reference)
+		var planted := false
+		for spot: Vector2 in locations:
+			planted = planted or spot.distance_squared_to(intended) < 1.15 * 1.15
+		check(planted, "Every place in the two orchard rows should have a rooted tree")
 	if DisplayServer.get_name() == "headless":
 		return
 	var base_by_mesh := {}
