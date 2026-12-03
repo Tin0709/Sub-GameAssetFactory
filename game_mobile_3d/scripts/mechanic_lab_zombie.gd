@@ -158,6 +158,8 @@ const BLOCKED_CHASE_RETRY_HZ := 30.0
 const PACKED_WALK_RETRY_HZ := 15.0
 const BLOCKED_WALK_MAX_SPEED_SQUARED := 0.01
 const STALLED_GAIT_IDLE_DELAY := 0.22
+const STALLED_GAIT_TRAVEL_SQUARED := 0.035 * 0.035
+const STALLED_GAIT_CLEAR_SPEED_SQUARED := 0.5 * 0.5
 const BLOCKER_MOVE_DISTANCE_SQUARED := 0.025 * 0.025
 const WALK_DESTINATION_MOVE_DISTANCE_SQUARED := 0.10 * 0.10
 const MELEE_RANGE := 1.36
@@ -297,6 +299,7 @@ var _roam_pause_index := 0
 var _stationary_gait_phase := -1.0
 var _gait_requested := false
 var _stalled_gait_seconds := 0.0
+var _stalled_gait_anchor := Vector2.INF
 var _standing_while_blocked := false
 var _background_outside_view := false
 var _background_pose_seconds := 0.0
@@ -1717,12 +1720,22 @@ func _play_gait() -> void:
 func _update_stalled_gait(delta: float) -> void:
 	if not _gait_requested or not is_on_floor() or _is_air_clip(animation.assigned_animation):
 		_stalled_gait_seconds = 0.0
+		_stalled_gait_anchor = Vector2.INF
 		_standing_while_blocked = false
 		return
 	var motion := get_real_velocity()
-	var moving := not _skipped_blocked_step and Vector2(motion.x, motion.z).length_squared() >= BLOCKED_WALK_MAX_SPEED_SQUARED
+	var current := global_position
+	var point := Vector2(current.x, current.z)
+	if not _stalled_gait_anchor.is_finite():
+		_stalled_gait_anchor = point
+	# Small collision corrections can report motion for one tick while the
+	# capsule stays in place. Require net travel or an unobstructed stride.
+	var clear_stride := not is_on_wall() and Vector2(motion.x, motion.z).length_squared() >= STALLED_GAIT_CLEAR_SPEED_SQUARED
+	var moving := not _skipped_blocked_step and (clear_stride
+		or point.distance_squared_to(_stalled_gait_anchor) >= STALLED_GAIT_TRAVEL_SQUARED)
 	if moving:
 		_stalled_gait_seconds = 0.0
+		_stalled_gait_anchor = point
 		if _standing_while_blocked:
 			_standing_while_blocked = false
 			_play_gait()
