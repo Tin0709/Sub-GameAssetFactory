@@ -153,10 +153,12 @@ func check_sight_with_new_wall() -> void:
 				PhysicsServer3D.shape_set_data(floor_shape, Vector3(half_size.x, 1.8, half_size.z))
 			"extra shape":
 				PhysicsServer3D.body_add_shape(rid, blocker.get_rid(), Transform3D(Basis.IDENTITY, Vector3(0, 1.52, -0.6)))
+				# A newly attached shape enters the native broad phase on sync.
+				await physics_frame
 		var hit := space.intersect_ray(ray)
 		var saw_target := chaser._clear_sight_to(target)
 		if hit.get("rid") != rid or saw_target:
-			failures.append("Crowd sight must respect a same-tick floor change: " + edit)
+			failures.append("Crowd sight must respect the active floor collider: " + edit)
 		print("LAB_OPEN_FLOOR_SIGHT edit=", edit, " native_blocked=", hit.get("rid") == rid,
 			" lab_blocked=", not saw_target)
 		match edit:
@@ -168,6 +170,7 @@ func check_sight_with_new_wall() -> void:
 				PhysicsServer3D.shape_set_data(floor_shape, half_size)
 			"extra shape":
 				PhysicsServer3D.body_remove_shape(rid, 1)
+				await physics_frame
 		if not space.intersect_ray(ray).is_empty() or not chaser._clear_sight_to(target):
 			failures.append("Restoring the floor should immediately reopen sight: " + edit)
 	chaser.position.y = 0.02

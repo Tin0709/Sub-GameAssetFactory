@@ -297,24 +297,17 @@ func set_lab_spawn_obstacles(bounds: Array[AABB], walls: Array[Node]) -> void:
 	_watch_lab_sight_geometry()
 
 func clear_sight_above_open_floor(ray_bottom: float) -> bool:
-	if not _sight_walls.is_empty() or not is_instance_valid(_sight_floor) or not _sight_floor.is_inside_tree() \
+	return _sight_walls.is_empty() and _ray_clears_sight_floor(ray_bottom)
+
+func _ray_clears_sight_floor(ray_bottom: float) -> bool:
+	if not is_instance_valid(_sight_floor) or not _sight_floor.is_inside_tree() \
 			or _sight_floor.disabled or (_attacker.collision_layer & Zombie.LEVEL_COLLISION_MASK) != 0:
 		return false
-	var shape := _sight_floor.shape as BoxShape3D
-	if shape == null:
-		return false
-	var pose := _sight_floor.global_transform
-	return pose.basis == Basis.IDENTITY and ray_bottom > pose.origin.y + shape.size.y * 0.5 + 0.01
+	var floor := _sight_box(_sight_floor.get_parent() as StaticBody3D)
+	return floor.has_volume() and ray_bottom > floor.end.y
 
 func can_skip_lab_sight_ray(origin: Vector3, end: Vector3) -> bool:
-	var ray_bottom := minf(origin.y, end.y)
-	if _sight_walls.is_empty():
-		return clear_sight_above_open_floor(ray_bottom)
-	if not is_instance_valid(_sight_floor) or not _sight_floor.is_inside_tree() \
-			or (_attacker.collision_layer & Zombie.LEVEL_COLLISION_MASK) != 0:
-		return false
-	var floor := _sight_box(_sight_floor.get_parent() as StaticBody3D)
-	if not floor.has_volume() or ray_bottom <= floor.end.y:
+	if not _ray_clears_sight_floor(minf(origin.y, end.y)):
 		return false
 	for node in _sight_walls:
 		if not is_instance_valid(node):
