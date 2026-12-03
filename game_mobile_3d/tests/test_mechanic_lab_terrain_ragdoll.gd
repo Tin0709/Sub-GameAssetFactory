@@ -1543,6 +1543,79 @@ func check_sabre_stone_cap_release() -> void:
 	lab.free()
 
 
+func check_baby_sabre_step_release() -> void:
+	var lab := reference_lab(true)
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	await ticks(2)
+	var player = lab.player
+	var group := lab.get_node("Zombies")
+	if not lab._select_arena_layout(3) or not group.spawn(player, Basis.IDENTITY,
+			lab.get_node("CombatEffects"), true, true):
+		check(false, "The one-block course and Baby Zombie assets are available")
+		lab.free()
+		return
+	group.corpse_lifetime = 1.2
+	var target := Vector3(-2.2, 1.003, -3.0)
+	var yaw := PI * 0.5 + deg_to_rad(25.0)
+	player._reset_map_actor_at(target - Vector3.BACK.rotated(Vector3.UP, yaw) * 0.86, yaw)
+	var zombie := group.get_child(0) as Zombie
+	zombie.set_physics_process(false)
+	zombie.position = target
+	zombie.rotation.y = 0.09
+	zombie.reset_physics_interpolation()
+	zombie.animation.play(Zombie.ActionsStuff.ATTACK, 0.0)
+	zombie.animation.advance(0.0)
+	zombie.animation.seek(0.285, true)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	await ticks(12)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	var attack := InputEventKey.new()
+	attack.physical_keycode = KEY_E
+	attack.pressed = true
+	root.push_input(attack, true)
+	for frame in 40:
+		await physics_frame
+		if zombie.health == 0:
+			break
+	attack.pressed = false
+	root.push_input(attack, true)
+	check(player.is_on_floor() and zombie.health == 0 and zombie._death_strike == Zombie.DeathStrike.SABRE_GROUND,
+		"The first live Sabre strike launches a Baby Zombie from the one-block step")
+	zombie.set_physics_process(true)
+	var stone := lab.get_node("ArenaFixtures/StepPlatform/Collision") as CollisionShape3D
+	var floor := lab.get_node("Ground") as StaticBody3D
+	var lip_gravity := 0.0
+	var flight_gravity := 0.0
+	var drop_speed := 0.0
+	var grass_contact := false
+	for frame in 80:
+		await physics_frame
+		if not is_instance_valid(zombie):
+			break
+		if not zombie.ragdoll.running:
+			continue
+		var chest: PhysicalBone3D = zombie.ragdoll.bodies.Chest
+		var near_stone := zombie.ragdoll._is_near_support_box(stone, Zombie.DEATH_FLOOR_CONTACT_MARGIN)
+		if zombie._corpse_age >= 0.622 and zombie._corpse_age <= 0.654 and near_stone:
+			lip_gravity = maxf(lip_gravity, chest.gravity_scale)
+		if zombie._corpse_age >= 0.666 and zombie._corpse_age <= 0.74 and not near_stone:
+			flight_gravity = maxf(flight_gravity, chest.gravity_scale)
+			drop_speed = maxf(drop_speed, -chest.linear_velocity.y)
+		if zombie._corpse_age >= 0.72:
+			for body: PhysicalBone3D in zombie.ragdoll.bodies.values():
+				grass_contact = grass_contact or Zombie.Ragdoll._body_supported_by(body, floor)
+	check(lip_gravity > 0.0 and lip_gravity <= 1.2,
+		"The normal Sabre strike retains landing gravity while the baby still grazes the stone lip")
+	check(flight_gravity >= 4.9 and drop_speed > 3.0 and grass_contact,
+		"The baby resumes flight gravity after the lip and reaches the lower grass")
+	check(not is_instance_valid(zombie), "The baby corpse expires after the step fall")
+	print("LAB_BABY_SABRE_STEP lip_gravity=", lip_gravity, " flight_gravity=", flight_gravity,
+		" descent_mps=", drop_speed, " grass_contact=", grass_contact)
+	lab.free()
+
+
 func check_ranged_attack_handoff() -> void:
 	var lab := reference_lab(true)
 	root.add_child(lab)
@@ -1688,6 +1761,7 @@ func run() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--arena-stone-cap"):
 		await check_sabre_stone_cap_release()
+		await check_baby_sabre_step_release()
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--arena-layout"):
@@ -1852,5 +1926,6 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_deep_corner")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
+	await check_baby_sabre_step_release()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
