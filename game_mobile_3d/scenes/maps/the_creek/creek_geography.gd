@@ -19,6 +19,8 @@ const CHURCH_PLATFORM_HEIGHT := 5.0
 const HOME_PLATFORM_HEIGHT := 1.0
 const CHURCH_ASCENT_START := Vector2(-69.52,-23.85)
 const CHURCH_ASCENT_END := Vector2(-69.52,-33.0)
+const CHURCH_FORECOURT := Rect2(-74.25,-38.0,9.9,4.94)
+const CHURCHYARD := Rect2(-65.4,-44.1,12.65,9.65)
 
 enum Surface {
 	GRASS, DIRT, ROCK, ROAD, SIDEWALK, FARMLAND, GRAVEL, STREAMBED, RIDGE_STONE, RIDGE_PATH,
@@ -52,9 +54,21 @@ const NEIGHBORHOOD_ROAD: Array[Vector2] = [
 	Vector2(-56, -8), Vector2(-56, -25), Vector2(-40, -25), Vector2(-40, -28),
 	Vector2(-3, -28), Vector2(-3, -25), Vector2(12, -25), Vector2(12, -15),
 ]
-const CHURCH_TRAIL: Array[Vector2] = [
-	Vector2(-69, -23), Vector2(-64, -27), Vector2(-54, -30), Vector2(-53, -35),
-	Vector2(-52, -39), Vector2(-58, -44),
+const CHURCH_APPROACH: Array[Vector2] = [
+	Vector2(-59.3,-7.7), Vector2(-59.3,-12.25), Vector2(-60.6,-15.9),
+	Vector2(-64.25,-18.6), Vector2(-67.8,-21.0), Vector2(-69.52,-23.65),
+]
+const CHURCHYARD_WALK: Array[Vector2] = [
+	Vector2(-68.15,-34.9), Vector2(-64.8,-35.15), Vector2(-63.9,-38.45),
+	Vector2(-54.25,-38.45),
+]
+const CHURCH_BUTTRESSES: Array[Array] = [
+	[Vector2(-76.2,-36.85), Vector2(11.6,10.6),5.8],
+	[Vector2(-72.75,-30.4), Vector2(7.25,8.55),3.05],
+	[Vector2(-66.55,-31.7), Vector2(5.8,7.4),3.65],
+	[Vector2(-60.4,-36.75), Vector2(9.25,7.75),5.15],
+	[Vector2(-53.95,-39.5), Vector2(9.6,8.75),5.5],
+	[Vector2(-51.75,-33.75), Vector2(4.5,4.4),2.6],
 ]
 const FARM_LANE: Array[Vector2] = [
 	Vector2(53, 0), Vector2(53, 6), Vector2(50, 9), Vector2(39, 13), Vector2(25, 14),
@@ -219,20 +233,10 @@ static func sample(world: Vector2) -> Vector4:
 
 	if _inside(point, Rect2(-86, -24, 172, 25.5)):
 		height = 0.0
-	if _inside(point, Rect2(-81, -48.5, 23, 14.0)):
-		height = CHURCH_PLATFORM_HEIGHT
-	elif _inside(point, Rect2(-59, -48.0, 10, 8.5)):
-		height = 4.0
-	if x >= -71.5 and x < -67.5 and z >= -35.5 and z < -23.5:
-		var tread_z := z + 0.47
-		var grade := inverse_lerp(CHURCH_ASCENT_START.y,CHURCH_ASCENT_END.y,tread_z)
-		height = floorf(clampf(grade,0.0,1.0) * CHURCH_PLATFORM_HEIGHT)
-		surface = Surface.SIDEWALK
-	elif _inside(point, Rect2(-72.5, -38, 7, 3)):
-		surface = Surface.SIDEWALK
-	elif x < -51.0 and z < -24 and _path_distance_squared(point, CHURCH_TRAIL) <= 1.55 * 1.55:
-		height = maxf(height, clampf(snappedf((-z - 24.0) * 0.22, 0.25), 0.0, 4.0))
-		surface = Surface.DIRT
+	if x < -49.0 and z < -22.0 and z > -51.0:
+		var hillside := _church_slope(point,height)
+		height = hillside.x
+		surface = int(hillside.y) as Surface
 
 	if _inside(point, Rect2(-49, -39, 45, 13)):
 		height = HOME_PLATFORM_HEIGHT
@@ -259,6 +263,12 @@ static func sample(world: Vector2) -> Vector4:
 			if CIVIC_REST_COURT.has_point(point) or _path_distance_squared(point,CIVIC_PASSAGE) <= 0.98 * 0.98:
 				height = 0.0
 				surface = Surface.SIDEWALK
+
+	if x < -57.8 and x > -73.0 and z > -24.25 and z < -7.75:
+		var at_stairs := Rect2(-71.85,-24.25,4.65,2.85).has_point(point)
+		if at_stairs or _path_distance_squared(point,CHURCH_APPROACH) <= 1.13 * 1.13:
+			height = 0.0
+			surface = Surface.SIDEWALK
 
 	if _inside(point, Rect2(-29,18.0,12,11.5)):
 		height = 0.0
@@ -451,6 +461,27 @@ static func _farm_court(point: Vector2) -> bool:
 		if _mound(point,court[0],court[1],1.0) > chipped_edge:
 			return true
 	return false
+
+
+static func _church_slope(point: Vector2, natural_height: float) -> Vector2:
+	var height := natural_height
+	var surface := Surface.GRASS
+	for spur: Array in CHURCH_BUTTRESSES:
+		height = maxf(height,_mound(point,spur[0],spur[1],spur[2]))
+	if height > 1.6 and sin(point.x * 1.31 + point.y * 0.86) + cos(point.y * 0.95) > 0.81:
+		surface = Surface.RIDGE_STONE
+	# The church and burial plots sit on level shoulders of the same hill.
+	if Rect2(-75.25,-45.4,10.6,10.6).has_point(point) or CHURCHYARD.has_point(point):
+		height = CHURCH_PLATFORM_HEIGHT
+		surface = Surface.GRASS
+	if CHURCH_FORECOURT.has_point(point) or _path_distance_squared(point,CHURCHYARD_WALK) <= 0.83 * 0.83:
+		height = CHURCH_PLATFORM_HEIGHT
+		surface = Surface.SIDEWALK
+	if absf(point.x-CHURCH_ASCENT_START.x) < 1.61 and point.y >= -33.08 and point.y < -23.5:
+		var grade := inverse_lerp(CHURCH_ASCENT_START.y,CHURCH_ASCENT_END.y,point.y + 0.47)
+		height = floorf(clampf(grade,0.0,1.0) * CHURCH_PLATFORM_HEIGHT)
+		surface = Surface.SIDEWALK
+	return Vector2(height,surface)
 
 
 static func _ridge_relief(point: Vector2) -> Vector2:
