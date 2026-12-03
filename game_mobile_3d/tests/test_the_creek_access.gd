@@ -45,6 +45,7 @@ func _verify() -> void:
 		if destination.z >= door.y - .23 or not player.is_on_floor():
 			failures.append("%s entry blocked: %s (door z %.2f; on_floor=%s)" %
 				[row[0],destination,door.y,player.is_on_floor()])
+			_diagnose(world,player,door)
 		print("THE_CREEK_ENTRY ",row[0]," start=",initial," end=",destination," floor=",player.is_on_floor())
 	var bridge := Vector2(-23,31)
 	world.move_player(bridge + Vector2(0,-3.0))
@@ -65,3 +66,22 @@ func _verify() -> void:
 func _ticks(count: int) -> void:
 	for i in count:
 		await physics_frame
+
+
+func _diagnose(world: Node3D,player: CharacterBody3D,door: Vector2) -> void:
+	var space := world.get_world_3d().direct_space_state
+	var foot := player.global_position
+	for y: float in [.04,.16,.62,1.2]:
+		var from := foot + Vector3.UP*y
+		var trace := PhysicsRayQueryParameters3D.create(from,from + Vector3.FORWARD*1.9,1,[player.get_rid()])
+		var hit := space.intersect_ray(trace)
+		if not hit.is_empty():
+			print("  HIT ",y," ",hit.collider.get_parent().name," ",hit.position)
+	var floor: Array = []
+	for i in range(9):
+		var z := door.y+1.6-i*.24
+		var trace := PhysicsRayQueryParameters3D.create(Vector3(door.x,foot.y+1.25,z),
+			Vector3(door.x,foot.y-1.8,z),1,[player.get_rid()])
+		var hit := space.intersect_ray(trace)
+		floor.append([snappedf(z,.001),"none"] if hit.is_empty() else [snappedf(z,.001),snappedf(hit.position.y,.001),str(hit.collider.get_parent().name)])
+	print("  FLOORS ",floor)
