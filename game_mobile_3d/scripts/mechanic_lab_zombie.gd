@@ -731,7 +731,8 @@ func _defer_idle_floor_check(position_now: Vector3, travel: Vector3) -> bool:
 		and absf(point.x) + _live_capsule.radius < extent.x and absf(point.z) + _live_capsule.radius < extent.z
 
 func _is_background_loop(clip: StringName, idle_only: bool) -> bool:
-	return clip == IDLE or clip == ActionsStuff.IDLE or (not idle_only and clip in WALK_STEP_NOTIFIES)
+	return clip == IDLE or clip == ActionsStuff.IDLE or clip == ActionsStuff.ALERT \
+		or (not idle_only and clip in WALK_STEP_NOTIFIES)
 
 func _take_background_pose_time() -> float:
 	var elapsed := _background_pose_seconds
