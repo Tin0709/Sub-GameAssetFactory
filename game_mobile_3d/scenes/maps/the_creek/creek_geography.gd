@@ -24,24 +24,19 @@ const WATER_NAMES: Array[StringName] = [&"", &"creek", &"pond"]
 
 const CREEK_POINTS: Array[Vector2] = [
 	Vector2(-91, -13), Vector2(-86, -10), Vector2(-81, -6), Vector2(-79, 0),
-	Vector2(-75, 4), Vector2(-69, 7), Vector2(-63, 11), Vector2(-58, 12),
-	Vector2(-55, 16), Vector2(-53, 22), Vector2(-48, 25), Vector2(-43, 28),
-	Vector2(-37, 29), Vector2(-30, 29), Vector2(-23, 31), Vector2(-18, 33),
-	Vector2(-17, 38), Vector2(-13, 43), Vector2(-9, 47), Vector2(-2, 50),
+	Vector2(-76, 5.1), Vector2(-69.5, 8.2), Vector2(-63, 11), Vector2(-58.4, 12.6),
+	Vector2(-55, 16), Vector2(-53, 22), Vector2(-47.3, 24.7), Vector2(-43, 28.6),
+	Vector2(-37, 30.0), Vector2(-30, 28.5), Vector2(-23, 31), Vector2(-18, 33.4),
+	Vector2(-17, 39), Vector2(-13, 43), Vector2(-8.4, 48), Vector2(-2, 50),
 	Vector2(4.5, 56),
 ]
 const CREEK_RADII: Array[float] = [
-	2.4, 2.8, 2.6, 2.4, 2.5, 2.8, 3.2, 2.7, 2.8, 2.4, 2.7,
-	2.6, 3.2, 3.0, 2.35, 2.2, 2.75, 3.3, 3.0, 3.15, 3.25,
+	2.4, 2.8, 2.6, 2.4, 2.1, 3.6, 3.8, 2.85, 1.7, 2.0, 3.5,
+	2.3, 3.75, 2.65, 2.35, 2.15, 3.5, 2.5, 3.85, 2.5, 3.25,
 ]
-# X/Z center of each ledge and its cross-channel slope. Sampling on the
-# metre grid keeps the cascades stepped even as the channel turns.
-const CREEK_LEDGES: Array[Vector3] = [
-	Vector3(-67.75, 8.0, 0.60), Vector3(-54.75, 17.0, 0.46),
-	Vector3(-45.0, 27.0, 0.68), Vector3(-15.75, 40.0, 0.48),
-	Vector3(-6.0, 48.0, 0.58),
-]
-const POOL_LEVELS: Array[float] = [-1.04, -1.62, -2.13, -2.61, -2.95, -3.25]
+# Rock sill at the upper narrows. The rest of the elevation falls along the
+# stream's shallow reaches, without repeating the same dam shape.
+const UPPER_RIFFLE := Vector2(-54.8,17.8)
 const NEIGHBORHOOD_ROAD: Array[Vector2] = [
 	Vector2(-56, -8), Vector2(-56, -25), Vector2(-40, -25), Vector2(-40, -28),
 	Vector2(-3, -28), Vector2(-3, -25), Vector2(12, -25), Vector2(12, -15),
@@ -286,7 +281,7 @@ static func sample(world: Vector2) -> Vector4:
 	var water := Water.DRY
 	if x < 12.0 and z > -18.0:
 		var creek_distance := _creek_distance_from_bank(point)
-		var creek_y := _creek_height(point)
+		var creek_y := creek_grade(world) + _creek_drop(point)
 		var bridge_offset := world - FOOTBRIDGE_CENTER
 		# Constrict the water at the bridge to fit its existing deck in world metres.
 		if absf(bridge_offset.x) < 5.8 and absf(bridge_offset.y) < 7.0:
@@ -296,19 +291,14 @@ static func sample(world: Vector2) -> Vector4:
 		if creek_distance <= 0.0:
 			water = Water.CREEK
 			water_height = creek_y
-			height = minf(height, water_height - (0.65 if creek_distance > -1.05 else 1.0))
+			var scour := 0.20 * sin(point.x * 0.47 + point.y * 0.28)
+			var depth := lerpf(0.31,1.32+scour,smoothstep(0.2,2.65,-creek_distance))
+			height = snappedf(water_height - depth,0.125)
 			surface = Surface.STREAMBED
-		elif creek_distance < 2.35:
-			# The uncultivated stretches expose staggered stone shelves at water level.
-			# Keep the crossing, trails and authored yards at their walking grades.
-			var shelf_width := 0.78 + 0.47 * sin(floorf(world.y * 0.39) * 0.83 + floorf(world.x * 0.38))
-			if surface == Surface.GRASS and z > 5.0 and absf(bridge_offset.x) > 6.2 and creek_distance < shelf_width:
-				height = snappedf(creek_y + 0.64 + 0.12 * cos(floorf(world.x) * 1.4),0.25)
-				surface = Surface.ROCK
-			else:
-				height = minf(height, maxf(0.0 if z > 12 else 0.25, creek_y + 1.30))
-			if surface == Surface.GRASS and creek_distance < 1.0:
-				surface = Surface.DIRT
+		elif creek_distance < 5.0 and surface == Surface.GRASS:
+			var bank := _creek_bank(point,creek_distance,creek_y,height)
+			height = bank.x
+			surface = int(bank.y) as Surface
 		if water == Water.DRY and absf(bridge_offset.x) < FOOTBRIDGE_DRY_LANDING_WIDTH and absf(bridge_offset.y) <= 4.15:
 			height = 0.0
 			surface = Surface.DIRT
@@ -399,16 +389,35 @@ static func _creek_distance_from_bank(point: Vector2) -> float:
 		var delta := b - a
 		var t := clampf((point - a).dot(delta) / delta.length_squared(), 0.0, 1.0)
 		best = minf(best, point.distance_to(a + delta * t) - lerpf(CREEK_RADII[index], CREEK_RADII[index + 1], t))
+	if point.y > 2.0:
+		best += 0.29 * sin(point.x * 0.81 + point.y * 0.68) + 0.16 * cos(point.x * 1.23 - point.y * 0.57)
 	return best
 
 
-static func _creek_height(point: Vector2) -> float:
-	for index in CREEK_LEDGES.size():
-		var ledge := CREEK_LEDGES[index]
-		var cross := clampf(point.x - ledge.x,-3.5,3.5)
-		if point.y + cross * ledge.z < ledge.y:
-			return POOL_LEVELS[index]
-	return POOL_LEVELS[-1]
+static func creek_grade(world: Vector2) -> float:
+	var z := world_to_site(world).y
+	return -1.04 - 0.34 * smoothstep(1.0,14.0,z) - 0.62 * smoothstep(19.0,37.0,z) +		- 0.66 * smoothstep(37.0,56.0,z)
+
+
+static func _creek_drop(point: Vector2) -> float:
+	var sill := point - UPPER_RIFFLE
+	return -0.56 if sill.y + clampf(sill.x,-2.4,2.4) * 0.51 >= 0.0 else 0.0
+
+
+## Cross-sections alternate between narrow ledges and wider low gravel bars.
+## The terrain mesh exposes the erosion in discretized stone and soil treads.
+static func _creek_bank(point: Vector2, distance: float, water_y: float, natural: float) -> Vector2:
+	var shelf := 0.75 + 0.48 * sin(point.x * 0.53 + point.y * 0.43)
+	var bank_width := 3.35 + 1.25 * sin(point.x * 0.18 - point.y * 0.41)
+	var exposed := 0.28 + 0.14 * sin(point.x * 0.88 - point.y * 0.53)
+	var grade := smoothstep(shelf,bank_width+0.8,distance)
+	var height := minf(natural,snappedf(lerpf(water_y+exposed,natural,grade),0.25))
+	if distance < shelf + 0.35:
+		var ground := Surface.GRAVEL if sin(point.x*0.37+point.y*0.36) > -0.1 else Surface.ROCK
+		return Vector2(height,ground)
+	if distance < bank_width - 0.6 and height < natural - 0.5 and floori(point.x-point.y) % 5 != 0:
+		return Vector2(height,Surface.DIRT)
+	return Vector2(height,Surface.GRASS)
 
 
 static func _ground_patch(point: Vector2, patches: Array[Array]) -> int:
