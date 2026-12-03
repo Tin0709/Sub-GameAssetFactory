@@ -1493,23 +1493,11 @@ func _retreat_detour(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, norma
 		if travel.length_squared() <= LAB_DETOUR_MIN_LENGTH ** 2:
 			continue
 		var length := travel.length() + maxf(0.0, (approach - travel).length() - stop_distance)
-		if (_target_visible and (length >= best_length or is_equal_approx(length, best_length))) \
-				or not _lab_path_end_clear(space, travel):
+		if length >= best_length or is_equal_approx(length, best_length) or not _lab_path_end_clear(space, travel):
 			continue
 		if _detour_reaches_approach(space, travel, approach, stop_distance):
-			if not _target_visible:
-				# Reuse the clear first sweep and check closer turning points
-				# before committing to the far end of the lane.
-				for fraction in [0.35, 0.60]:
-					var shortcut: Vector3 = travel * fraction
-					if shortcut.length_squared() > LAB_DETOUR_MIN_LENGTH ** 2 and _lab_path_end_clear(space, shortcut) \
-							and _detour_reaches_approach(space, shortcut, approach, stop_distance):
-						travel = shortcut
-						length = travel.length() + maxf(0.0, (approach - travel).length() - stop_distance)
-						break
-			if length < best_length and not is_equal_approx(length, best_length):
-				best = origin + travel
-				best_length = length
+			best = origin + travel
+			best_length = length
 	_lab_path_sweep.transform = start
 	if best.is_finite():
 		_chase_detour_next = best
