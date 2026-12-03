@@ -81,7 +81,8 @@ func check_camera_and_patrol() -> void:
 		zombie.animation.advance(0.0)
 		zombie.set_physics_process(true)
 	camera.size = 4.5
-	for tick in 10:
+	# Let their authored landing finish before measuring steady idle cadence.
+	for tick in 75:
 		await physics_frame
 	var counts := [0, 0, 0]
 	var tracked := [far_baby, far_adult, near_adult]
