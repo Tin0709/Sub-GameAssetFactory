@@ -311,11 +311,14 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 					object = _read_pigmented_glb(file,"Cottages - ")
 				if object != null and id in ["house_gray", "house_charcoal", "house_red"] \
 						and OS.get_environment("GAF_THE_CREEK_COTTAGE_EAVES") != "baseline":
-					_install_cottage_eaves(object, root.path_join("cottage_eaves/buildings").path_join(id + ".glb"))
+					_replace_roof(object, root.path_join("cottage_eaves/buildings").path_join(id + ".glb"), "Cottages - ")
 			elif folder == "gas_forecourt/buildings":
 				object = _read_pigmented_glb(file,"Gas Forecourt - ")
 			else:
 				object = _read_glb(file,true)
+			if object != null and key == "motel_guest_rooms/buildings/small_motel" \
+					and OS.get_environment("GAF_THE_CREEK_MOTEL_ROOF") != "baseline":
+				_replace_roof(object, root.path_join("motel_roof/buildings/small_motel.glb"), "Small Motel - ")
 		if object == null:
 			if not optional and not missing.has(key):
 				missing.append(key)
@@ -324,11 +327,11 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 	return _assets[key].duplicate() as Node3D
 
 
-func _install_cottage_eaves(cottage: Node3D, file: String) -> void:
-	var roofs := cottage.find_children("Roof_*", "MeshInstance3D", true, false)
+func _replace_roof(building: Node3D, file: String, material_prefix: String) -> void:
+	var roofs := building.find_children("Roof_*", "MeshInstance3D", true, false)
 	if roofs.size() != 1:
 		return
-	var variant := _read_pigmented_glb(file, "Cottages - ")
+	var variant := _read_pigmented_glb(file, material_prefix)
 	if variant == null:
 		return
 	var replacement := variant as MeshInstance3D
