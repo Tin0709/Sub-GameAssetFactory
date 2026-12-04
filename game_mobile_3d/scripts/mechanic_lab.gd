@@ -626,6 +626,7 @@ func _ready() -> void:
 		player.combo.use_sabre_air_sections = true
 		player.attack_accepted_timed.disconnect(player.reference_audio.trigger_attack)
 		player.attack_accepted_timed.connect(_on_attack_accepted_timed)
+		player.reference_audio.present_sample = _queue_reference_swing
 		var bars := HealthBars.new()
 		bars.name = "ZombieHealthBars"
 		add_child(bars)
@@ -2247,6 +2248,12 @@ func _heavy_debris_delay() -> float:
 	return 0.0
 
 func _on_attack_accepted_timed(index: int, clip: String, serial: int, at: float) -> void:
+	if not _combat_audio.enabled:
+		return
+	var step := get_physics_process_delta_time()
+	var age := clampf(player.simulation_clock - at, 0.0, step)
+	var sample_time: float = player.effects.clock + step - age
+	var point: Vector3 = player.global_position + Vector3.UP
 	if MELEE_AUDIO_NAMES.has(_equipped_weapon):
 		var airborne := clip == "AirAttack"
 		if airborne and player.clips.AirAttack.has("flight_audio_time"):
@@ -2254,15 +2261,20 @@ func _on_attack_accepted_timed(index: int, clip: String, serial: int, at: float)
 		if not airborne and player.combo.native_enabled and player.combo.native_windows[index].has("swing_audio_time"):
 			# A notify at zero belongs to the accepted attack, before the clip advances.
 			if player.combo.native_windows[index].swing_audio_time <= 0.0:
-				var step := get_physics_process_delta_time()
-				var age := clampf(player.simulation_clock - at, 0.0, step)
-				_on_tool_swing_audio_cue(index, false, player.effects.clock + step - age)
+				_on_tool_swing_audio_cue(index, false, sample_time)
 			return
-		_combat_audio.tool_swung(MELEE_AUDIO_NAMES[_equipped_weapon], player.global_position + Vector3.UP, index, airborne)
+		_queue_attack_audio(_combat_audio.tool_swung.bind(MELEE_AUDIO_NAMES[_equipped_weapon], point, index, airborne),
+			sample_time)
 	elif _equipped_weapon == Weapon.GAUNTLETS:
-		_combat_audio.gauntlet_swung(player.global_position + Vector3.UP, index, clip == "AirAttack")
+		_queue_attack_audio(_combat_audio.gauntlet_swung.bind(point, index, clip == "AirAttack"), sample_time)
 	elif clip != "AirAttack" or _equipped_weapon != Weapon.SABRE:
 		player.reference_audio.trigger_attack(index, clip, serial, at)
+
+func _queue_reference_swing(stream: AudioStream, event_time: float) -> void:
+	# The source scheduler checks the attack in physics. Translate the accepted
+	# sample time into the pose timeline before committing it to presentation.
+	var sample_time: float = player.effects.clock + event_time - player.simulation_clock
+	_queue_attack_audio(player.reference_audio.play_sample.bind(stream), sample_time)
 
 func _on_tool_swing_audio_cue(index: int, airborne: bool, sample_time: float) -> void:
 	if not _combat_audio.enabled:

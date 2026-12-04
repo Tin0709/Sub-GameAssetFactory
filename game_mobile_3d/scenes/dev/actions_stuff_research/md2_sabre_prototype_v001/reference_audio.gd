@@ -10,6 +10,7 @@ var clip_aliases:Dictionary={} # Explicit prototype sample mapping for new sourc
 var pending:Array[Dictionary]=[]
 var is_event_valid:Callable
 var timeline_provider:Callable
+var present_sample: Callable
 var available_count:=0
 var rejected_count:=0
 var event_count:=0
@@ -90,9 +91,21 @@ func advance(delta:float)->void:
 	for event:Dictionary in pending:
 		if not enabled or (is_event_valid.is_valid() and not is_event_valid.call(int(event.serial))):continue
 		if float(event.at)>clock+.0000001:future.append(event);continue
-		var player:AudioStreamPlayer=voices[_voice];_voice=(_voice+1)%voices.size()
-		player.stop();player.stream=event.entry.stream;player.play();played_count+=1
+		if present_sample.is_valid():
+			present_sample.call(event.entry.stream, float(event.at))
+		else:
+			play_sample(event.entry.stream)
 	pending=future
+
+func play_sample(stream: AudioStream) -> void:
+	if not enabled:
+		return
+	var player := voices[_voice]
+	_voice = (_voice + 1) % voices.size()
+	player.stop()
+	player.stream = stream
+	player.play()
+	played_count += 1
 
 func reset()->void:
 	for player:AudioStreamPlayer in voices:player.stop();player.stream=null
