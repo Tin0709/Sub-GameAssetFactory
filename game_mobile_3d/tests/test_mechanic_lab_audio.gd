@@ -612,6 +612,19 @@ func check_weapon_swing_onset(audio: Node, bus: int, capture: AudioEffectCapture
 	print("MELEE_SWING_VOICE peak=", peak)
 	swing.bus = old_bus
 	audio.reset()
+	for i in COMBAT_AUDIO.VOICES_PER_POOL:
+		audio.crossbow_impact(point)
+	audio.gauntlet_swung(point, 2, false)
+	check(audio._voice_groups.has(&"gauntlet_swing_2") and audio._voice_groups.count(&"crossbow_hit") == 2,
+		"A new swing can reclaim an ordinary transient when the weapon pool is full")
+	audio.reset()
+	audio.gauntlet_swung(point, 2, false)
+	audio.crossbow_fired(point)
+	audio.weapon_contact(point, 711)
+	audio.weapon_contact(point, 712)
+	check(audio._voice_groups.has(&"crossbow_fire") and audio._voice_groups.count(&"hit") == 2,
+		"A confirmed contact can reclaim a swing when all other voices have protected onsets")
+	audio.reset()
 	audio.set_enabled(false, point)
 
 func check_overlapping_heavy_landings(audio: Node, bus: int, capture: AudioEffectCapture) -> void:
