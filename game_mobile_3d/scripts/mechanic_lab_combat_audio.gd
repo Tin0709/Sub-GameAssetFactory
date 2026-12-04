@@ -580,7 +580,7 @@ func take_weapon_contact_group(serial: int, clip: String, tool: StringName) -> S
 
 func play_weapon_contact(point: Vector3, group: StringName) -> void:
 	if enabled and group != &"":
-		_play_weapon_cue(group, point, HIT_GAIN_DB, true)
+		_play_weapon_cue(group, point, HIT_GAIN_DB, WeaponCue.CONTACT)
 
 func zombie_reaction(point: Vector3, lethal: bool, baby := false) -> void:
 	if not enabled:
@@ -669,7 +669,7 @@ static func _tool_group(tool: StringName, slot: int) -> StringName:
 func tool_swung(tool: StringName, point: Vector3, index: int, airborne: bool) -> void:
 	if enabled:
 		var group := _tool_group(tool, 3 if airborne else index)
-		_play_weapon_cue(group, point, HIT_GAIN_DB, false, WeaponCue.SWING)
+		_play_weapon_cue(group, point, HIT_GAIN_DB, WeaponCue.SWING)
 
 func tool_landed(tool: StringName, point: Vector3) -> void:
 	if enabled:
@@ -679,7 +679,7 @@ func tool_landed(tool: StringName, point: Vector3) -> void:
 
 func tool_landing_accent(tool: StringName, point: Vector3) -> void:
 	if enabled:
-		_play_weapon_cue(_tool_group(tool, TOOL_LANDING_ACCENT_SLOT), point, SURFACE_LANDING_GAIN_DB, true)
+		_play_weapon_cue(_tool_group(tool, TOOL_LANDING_ACCENT_SLOT), point, SURFACE_LANDING_GAIN_DB, WeaponCue.CONTACT)
 
 func melee_switched(weapon: StringName, equipped: bool, point: Vector3) -> void:
 	if not enabled or _voices.is_empty() or weapon.is_empty():
@@ -711,10 +711,9 @@ func _finish_weapon_samples(group: StringName) -> void:
 		job.call()
 	_weapon_sample_jobs.erase(group)
 
-func _play_weapon_cue(group: StringName, point: Vector3, gain: float, contact_onset := false,
-		cue: WeaponCue = WeaponCue.TRANSIENT) -> void:
+func _play_weapon_cue(group: StringName, point: Vector3, gain: float, cue: WeaponCue = WeaponCue.TRANSIENT) -> void:
 	_finish_weapon_samples(group)
-	_play(group, point, gain, -1, contact_onset, false, cue)
+	_play(group, point, gain, -1, false, false, cue)
 
 func crossbow_switched(equipped: bool, point: Vector3) -> void:
 	if enabled:
@@ -764,11 +763,11 @@ func _physics_process(_delta: float) -> void:
 func gauntlet_swung(point: Vector3, index: int, airborne: bool) -> void:
 	if enabled:
 		var group := &"gauntlet_jump" if airborne else StringName("gauntlet_swing_%d" % index)
-		_play_weapon_cue(group, point, HIT_GAIN_DB, false, WeaponCue.SWING)
+		_play_weapon_cue(group, point, HIT_GAIN_DB, WeaponCue.SWING)
 
 func gauntlet_slam_landed(point: Vector3) -> void:
 	if enabled:
-		_play_weapon_cue(&"gauntlet_slam", point, SLAM_GAIN_DB, true)
+		_play_weapon_cue(&"gauntlet_slam", point, SLAM_GAIN_DB, WeaponCue.CONTACT)
 		_play_weapon_cue(&"mauler_dive", point, SLAM_GAIN_DB)
 
 func slam_landed(point: Vector3, surface: String = "grass") -> void:
