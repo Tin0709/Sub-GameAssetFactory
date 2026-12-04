@@ -378,7 +378,8 @@ func _prepare_crowd_push_off(delta: float) -> void:
 	if has_ground_support() and velocity.y <= 0.0:
 		_crowd_push_off_available = true
 		return
-	if not using_original_source or not _crowd_push_off_available +			or _crowd_support.is_zero_approx() or velocity.y > 0.0 or smooth_step_active:
+	if (not using_original_source or not _crowd_push_off_available
+			or _crowd_support.is_zero_approx() or velocity.y > 0.0 or smooth_step_active):
 		return
 	var jump_down := requested_jump if scripted_input else _live_movement_input_enabled() and Input.is_action_pressed("jump")
 	if jump_down and not _jump_held:
