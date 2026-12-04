@@ -1534,6 +1534,18 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			allowed_gap = 0.11
 			allowed_rig_gap = 0.11
 			allowed_rebound = 0.025
+		&"pursuit_rear_then_side":
+			# The right arm touches the rear wall first and turns the free left arm into the side wall.
+			spawn_baby = false
+			serial = 2234
+			origin = Vector3(-2.66732358932, 0.02, -3.35593199730)
+			yaw = -2.32515001297
+			phase = 0.05341964215
+			strike = Vector3(-0.37068837881, 0.0, -0.92875725031)
+			clip = Zombie.ActionsStuff.PURSUIT
+			allowed_gap = 0.125
+			allowed_rig_gap = 0.125
+			allowed_rebound = 0.035
 		&"pursuit_shoulder_after_contact":
 			spawn_baby = false
 			serial = 2426
@@ -1854,6 +1866,7 @@ func run() -> void:
 		await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_wall")
 		await check_sabre_corner_anchor(&"Arm.L", &"pursuit_deep_corner")
 		await check_sabre_corner_anchor(&"Arm.R", &"pursuit_shoulder_leaving_wall")
+		await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_then_side")
 		await check_sabre_corner_anchor(&"Arm.L", &"pursuit_shoulder_after_contact")
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -2109,6 +2122,7 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_wall")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_deep_corner")
 	await check_sabre_corner_anchor(&"Arm.R", &"pursuit_shoulder_leaving_wall")
+	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_then_side")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_shoulder_after_contact")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
