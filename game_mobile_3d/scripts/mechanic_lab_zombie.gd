@@ -1327,18 +1327,27 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 					_chase_detour_time = LAB_DETOUR_TIMEOUT
 					return (_chase_detour - global_position).slide(Vector3.UP).normalized() * _chase_speed
 				if trying_second:
-					return _back_out_from_peer(bounds, peer_normal, offset, stop_distance)
+					var other_peer_normal := normal if living_blocker and first_blocker is CharacterBody3D else Vector3.ZERO
+					return _back_out_from_peer(bounds, peer_normal, offset, stop_distance, other_peer_normal)
 				first_blocker = obstacle
 				first_normal = normal.normalized()
 	return _back_out_from_peer(bounds, peer_normal, offset, stop_distance)
 
-func _back_out_from_peer(bounds: BoxShape3D, normal: Vector3, offset: Vector3, stop_distance: float) -> Vector3:
+func _back_out_from_peer(bounds: BoxShape3D, normal: Vector3, offset: Vector3, stop_distance: float,
+		other_peer_normal := Vector3.ZERO) -> Vector3:
 	if normal.is_zero_approx() or not _target_visible:
 		return Vector3.ZERO
 	# When both sides are closed, only back out if the retreat connects to a
 	# flank that can reach the melee approach around the current blockers.
 	var space := get_world_3d().direct_space_state
 	_chase_detour = _retreat_detour(space, bounds, normal, offset, stop_distance, INF, true)
+	if not _chase_detour.is_finite() and not other_peer_normal.is_zero_approx():
+		# Moving away from just one peer can aim the retreat into the other.
+		var first := normal.normalized()
+		var second := other_peer_normal.normalized()
+		var away := (first + second).normalized()
+		if away.dot(first) > 0.35 and away.dot(second) > 0.35:
+			_chase_detour = _retreat_detour(space, bounds, away, offset, stop_distance, INF, true)
 	if not _chase_detour.is_finite():
 		return Vector3.ZERO
 	_chase_detour_time = LAB_DETOUR_TIMEOUT
