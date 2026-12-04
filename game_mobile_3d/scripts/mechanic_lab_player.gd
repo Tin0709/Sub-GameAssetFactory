@@ -97,6 +97,7 @@ func _ready() -> void:
 	super._ready()
 	effects.trail_end_fraction = _blade_trail_end_fraction
 	effects.presented_blade_fraction = _presented_blade_fraction
+	effects.rounded_ribbon_clearance = _rounded_ribbon_clears_boxes
 
 func _blade_trail_end_fraction(base: Vector3, tip: Vector3) -> float:
 	var span := base.distance_to(tip)
@@ -118,6 +119,17 @@ func _blade_trail_end_fraction(base: Vector3, tip: Vector3) -> float:
 		if not wall.is_empty() and absf(wall.normal.y) < wall_normal_limit:
 			return 0.0
 	return blade_fraction
+
+func _rounded_ribbon_clears_boxes(bounds: AABB) -> bool:
+	var padded := bounds.grow(BLADE_TRAIL_WALL_GAP)
+	if presented_blade_boxes.is_empty() or not presented_blade_bounds.encloses(padded):
+		return false
+	for box in presented_blade_boxes:
+		var pose: Transform3D = box.transform
+		var size: Vector3 = box.size
+		if padded.intersects(pose * AABB(-size * 0.5, size)):
+			return false
+	return true
 
 func _presented_blade_fraction(base: Vector3, tip: Vector3, origin: Vector2) -> float:
 	# Reuse the complete set of nearby static boxes found on the physics tick.

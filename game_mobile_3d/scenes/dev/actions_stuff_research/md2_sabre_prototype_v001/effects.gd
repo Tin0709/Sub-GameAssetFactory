@@ -29,6 +29,7 @@ var enabled:=true
 var blade_trail_enabled := true
 var neon_combat := false
 var ribbon_has_cover := false
+var rounded_ribbon_clearance: Callable
 var trail_end_fraction: Callable
 var presented_blade_fraction: Callable
 var ribbon_sample_capacity := MAX_SAMPLES
@@ -391,12 +392,12 @@ func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=nu
 		# Each sample keeps the same opacity on the quads that meet at it.
 		var alpha_scale := intensity * 0.58 * float(a.opacity_scale)
 		var opacity := Vector2(1.0 - age_a, 1.0 - (age_b if smooth_ribbon_opacity else age_a)) * alpha_scale
-		if neon_combat and not ribbon_has_cover and a.tip_u == 1.0 and b.tip_u == 1.0:
+		if neon_combat and a.tip_u == 1.0 and b.tip_u == 1.0:
 			var starts := i == 1 or not _ribbon_samples_join(shown[i - 2], a)
 			var ends := i == shown.size() - 1 or not _ribbon_samples_join(b, shown[i + 1])
-			_add_rounded_span(a, b, ages, opacity, starts, ends)
-		else:
-			_add_ribbon_span(a, b, a, ages, opacity)
+			if _add_rounded_span(a, b, ages, opacity, starts, ends):
+				continue
+		_add_ribbon_span(a, b, a, ages, opacity)
 	if not shown.is_empty():
 		var latest: Dictionary = shown[-1]
 		if is_finite(float(latest.thrust_glint_started)):
@@ -470,7 +471,7 @@ static func _ribbon_samples_join(a: Dictionary, b: Dictionary) -> bool:
 	return a.section == b.section and a.tip_u > 0.0 and b.tip_u > 0.0
 
 func _add_rounded_span(a: Dictionary, b: Dictionary, ages: Vector2, opacity: Vector2,
-		starts: bool, ends: bool) -> void:
+		starts: bool, ends: bool) -> bool:
 	# The arc rotates around the moving grip. Only the end spans need extra
 	# subdivisions to describe the rounded caps.
 	var steps := 4 if starts or ends else 2
@@ -478,6 +479,8 @@ func _add_rounded_span(a: Dictionary, b: Dictionary, ages: Vector2, opacity: Vec
 	var base_b: Vector3 = b.base
 	var span_a: Vector3 = Vector3(a.tip) - base_a
 	var span_b: Vector3 = Vector3(b.tip) - base_b
+	if ribbon_has_cover and not _rounded_span_clears_cover(a, b, steps):
+		return false
 	var previous := a
 	var age := ages.x
 	var alpha := opacity.x
@@ -496,26 +499,50 @@ func _add_rounded_span(a: Dictionary, b: Dictionary, ages: Vector2, opacity: Vec
 		if starts and ends:
 			distance *= 2.0
 		var next_width := sqrt(distance * (2.0 - distance))
-		_add_ribbon_span(previous, next, a, Vector2(age, next_age), Vector2(alpha, next_alpha), Vector2(width, next_width))
+		_add_ribbon_span(previous, next, a, Vector2(age, next_age), Vector2(alpha, next_alpha),
+			Vector2(width, next_width), true)
 		previous = next
 		age = next_age
 		alpha = next_alpha
 		width = next_width
+	return true
+
+func _rounded_span_clears_cover(a: Dictionary, b: Dictionary, steps: int) -> bool:
+	if not rounded_ribbon_clearance.is_valid() or _ribbon_cover_actor == null:
+		return false
+	var base_a: Vector3 = a.base
+	var base_b: Vector3 = b.base
+	var span_a: Vector3 = Vector3(a.tip) - base_a
+	var span_b: Vector3 = Vector3(b.tip) - base_b
+	var bounds := AABB(base_a, Vector3.ZERO).expand(base_b)
+	bounds = bounds.expand(displayed_ribbon_tip(a)).expand(displayed_ribbon_tip(b))
+	for step in range(1, steps):
+		var progress := float(step) / steps
+		var base := base_a.lerp(base_b, progress)
+		var blade := span_a.slerp(span_b, progress)
+		bounds = bounds.expand(base).expand(_extended_ribbon_tip(base, blade))
+	# The shader traces at the height of the ribbon from the historical
+	# player origin. Include both ends of that horizontal origin field.
+	var height := bounds.get_center().y
+	for sample in [a, b]:
+		var origin: Vector2 = sample.cover_origin
+		bounds = bounds.expand(Vector3(origin.x, height, origin.y))
+	return rounded_ribbon_clearance.call(bounds)
 
 func _add_ribbon_span(a: Dictionary, b: Dictionary, style: Dictionary, ages: Vector2,
-		opacity: Vector2, cap_widths := Vector2.ONE) -> void:
-	_add_ribbon_strip(a, b, 0.0, ages, style.tint, opacity, cap_widths)
+		opacity: Vector2, cap_widths := Vector2.ONE, clear_curve := false) -> void:
+	var extend_glow := clear_curve or not ribbon_has_cover
+	_add_ribbon_strip(a, b, 0.0, ages, style.tint, opacity, cap_widths, extend_glow)
 	if a.tip_u > 0.86 or b.tip_u > 0.86:
-		_add_ribbon_strip(a, b, 0.86, ages, style.edge_tint, opacity * 0.8, cap_widths)
+		# Keep the thinner edge strip on the steel.
+		_add_ribbon_strip(a, b, 0.86, ages, style.edge_tint, opacity * 0.8, cap_widths, false)
 
 func _add_ribbon_strip(a: Dictionary, b: Dictionary, inner_u: float, ages: Vector2, tint: Color,
-		opacity: Vector2, cap_widths: Vector2) -> void:
+		opacity: Vector2, cap_widths: Vector2, extend_glow: bool) -> void:
 	var inner := Vector2(minf(inner_u, a.tip_u), minf(inner_u, b.tip_u))
 	var outer := Vector2(a.tip_u, b.tip_u)
 	var start_a := Vector3(a.base).lerp(a.tip, inner.x / outer.x)
 	var start_b := Vector3(b.base).lerp(b.tip, inner.y / outer.y)
-	# Keep the thin marker strip on the steel. The broad light extends beyond it.
-	var extend_glow := inner_u == 0.0 and not ribbon_has_cover
 	var tip_a: Vector3 = displayed_ribbon_tip(a) if extend_glow else a.tip
 	var tip_b: Vector3 = displayed_ribbon_tip(b) if extend_glow else b.tip
 	if cap_widths != Vector2.ONE:
@@ -563,8 +590,11 @@ func displayed_ribbon_tip(sample: Dictionary) -> Vector3:
 	var tip: Vector3 = sample.tip
 	if not neon_combat or sample.tip_u < 0.999:
 		return tip
-	var blade := tip - Vector3(sample.base)
-	return tip + (blade * 0.75).limit_length(0.85)
+	var base: Vector3 = sample.base
+	return _extended_ribbon_tip(base, tip - base)
+
+static func _extended_ribbon_tip(base: Vector3, blade: Vector3) -> Vector3:
+	return base + blade + (blade * 0.75).limit_length(0.85)
 
 func _set_ribbon_style(style: Dictionary) -> void:
 	var material := ribbon.material_override as ShaderMaterial if ribbon != null else null
