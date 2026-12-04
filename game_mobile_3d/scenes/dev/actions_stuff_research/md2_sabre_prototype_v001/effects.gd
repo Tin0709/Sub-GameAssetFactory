@@ -14,7 +14,6 @@ const RIBBON_U := [0.0, 1.0, 1.0, 0.0, 1.0, 0.0]
 const RIBBON_SAMPLE := [0, 0, 1, 0, 1, 1]
 const RIBBON_LIFETIME := 0.14
 const NEON_ARC_CENTER := 0.64
-const NEON_CAP_LENGTH := 0.24
 const NEON_ARC_UV_OFFSET := 2.0
 const COVER_EDGE_STEPS := 6
 const RIBBON_TINT := Color(1.0, 0.73, 0.23)
@@ -512,12 +511,10 @@ func _add_rounded_span(a: Dictionary, b: Dictionary, ages: Vector2, opacity: Vec
 		if not entry.is_empty() or not exit.is_empty():
 			middle = _rounded_blade_midpoint(a, b)
 			steps = 2 * clampi(ceili(steps / 2.0), 2, 4)
-	# Cap length follows distance along the trail, independent of sampling rate.
-	var cap_length := maxf(0.001, minf(NEON_CAP_LENGTH, (distance_a.x + distance_a.y) * 0.48))
 	var previous := _round_blade_join(entry, a, middle, 0.5) if not entry.is_empty() else a
 	var age := ages.x
 	var alpha := opacity.x
-	var cap := (distance_a / cap_length).clamp(Vector2.ZERO, Vector2.ONE)
+	var cap := _rounded_cap_distances(distance_a, previous)
 	for step in range(1, steps + 1):
 		var progress := float(step) / steps
 		var next := b
@@ -530,7 +527,7 @@ func _add_rounded_span(a: Dictionary, b: Dictionary, ages: Vector2, opacity: Vec
 			next = {"base": base, "tip": base + span_a.slerp(span_b, progress), "tip_u": 1.0}
 		var next_age := lerpf(ages.x, ages.y, progress)
 		var next_alpha := lerpf(opacity.x, opacity.y, progress)
-		var next_cap := (distance_a.lerp(distance_b, progress) / cap_length).clamp(Vector2.ZERO, Vector2.ONE)
+		var next_cap := _rounded_cap_distances(distance_a.lerp(distance_b, progress), next)
 		_add_ribbon_strip(previous, next, 0.0, Vector2(age, next_age), a.tint,
 			Vector2(alpha, next_alpha), true, Vector4(cap.x, cap.y, next_cap.x, next_cap.y))
 		previous = next
@@ -538,6 +535,13 @@ func _add_rounded_span(a: Dictionary, b: Dictionary, ages: Vector2, opacity: Vec
 		alpha = next_alpha
 		cap = next_cap
 	return true
+
+func _rounded_cap_distances(distances: Vector2, blade: Dictionary) -> Vector2:
+	# Match the radius across the lit band, so wide trails also curve along their ends.
+	var half_width := Vector3(blade.base).distance_to(displayed_ribbon_tip(blade)) * (1.0 - NEON_ARC_CENTER)
+	# Leave space between caps even while a swing has only just started to appear.
+	var cap_length := maxf(0.001, minf(half_width, (distances.x + distances.y) * 0.48))
+	return (distances / cap_length).clamp(Vector2.ZERO, Vector2.ONE)
 
 static func _rounded_blade_midpoint(a: Dictionary, b: Dictionary) -> Dictionary:
 	var base_a: Vector3 = a.base
