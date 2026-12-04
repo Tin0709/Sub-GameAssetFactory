@@ -580,10 +580,15 @@ func _toggle_house_comparison() -> void:
 		$HUD/Help.text = _review_help + "   ·   K So tỷ lệ nhà MD2"
 		return
 	var reference := sources.town_house_scale_reference()
-	if reference == null:
+	var visual := reference as MeshInstance3D
+	if reference != null and visual == null:
+		var meshes := reference.find_children("*", "MeshInstance3D", true, false)
+		visual = meshes.front() as MeshInstance3D if not meshes.is_empty() else null
+	if visual == null:
+		if reference != null:
+			reference.free()
 		$HUD/Help.text = _review_help + "\nK Thử lại đối chiếu MD2 · Thiếu file mẫu đã xác thực"
 		return
-	var visual := reference.get_node("Model") as MeshInstance3D
 	var bounds := visual.get_aabb()
 	var ground := surface_height(MD2_HOUSE_PLOT.x, MD2_HOUSE_PLOT.y)
 	var cottage := district("Neighborhood").get_node("EastFarmCottage") as Node3D
