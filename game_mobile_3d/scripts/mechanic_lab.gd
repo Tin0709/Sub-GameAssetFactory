@@ -855,7 +855,7 @@ func _add_weapon_option(label: String, icon: Texture2D) -> void:
 func _select_weapon(index: int) -> void:
 	if index == _equipped_weapon:
 		return
-	if player_health == 0 or not player.is_on_floor() or player.smooth_step_active \
+	if player_health == 0 or not player.has_ground_support() or player.smooth_step_active \
 			or player.combo.active() or player.combo.held or player.bow_busy():
 		$HUD/Weapon.select(_equipped_weapon)
 		$HUD/SpawnStatus.text = "Chờ đứng trên đất và kết thúc đòn để đổi vũ khí."
@@ -1864,7 +1864,7 @@ func _present_aim_outline() -> void:
 	var display_time: float = player.render_presenter.display_clock
 	var serial: int = player.combo.serial
 	var awaiting_ground_contact := serial == _ground_outline_contact_serial 		and display_time + ContactSparks.CONTACT_TIME_EPSILON < _ground_outline_contact_time
-	var ground_windup: bool = player.is_on_floor() and player.combo.ground_windup_active()
+	var ground_windup: bool = player.has_ground_support() and player.combo.ground_windup_active()
 	var ground_serial := serial if ground_windup or awaiting_ground_contact else -1
 	var waiting_for_bow_release: bool = is_finite(player.bow_release_pose_time) 		and display_time + 0.000001 < player.bow_release_pose_time
 	# The input may be released before the displayed draw pose lets the arrow go.
@@ -1910,7 +1910,7 @@ func _process(delta: float) -> void:
 	# Keep the last support level during a jump and leave headroom for hits at close zoom.
 	if player.smooth_step_active:
 		_camera_support_height = focus.y
-	elif player.is_on_floor():
+	elif player.has_ground_support():
 		var standing_height: float = player.global_position.y
 		_camera_support_height = standing_height if absf(standing_height) >= 0.05 else 0.0
 	var close_zoom := clampf(inverse_lerp(CLOSE_CAMERA_FRAMING_SIZE, MIN_CAMERA_SIZE, camera.size), 0.0, 1.0)
@@ -1993,7 +1993,7 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 	var frame_rate := Engine.max_fps if Engine.max_fps > 0 else Engine.physics_ticks_per_second
 	var elapsed := now - previous
 	var slow_frame := elapsed > 1500000.0 / frame_rate
-	if not player.is_on_floor():
+	if not player.has_ground_support():
 		_slow_renderer_idle_us = 0
 		return _prepare_air_attack_pipeline_sample() if not early_crowd and not slow_frame else false
 	if player.combat_requested or player.combo.active() or player.bow_busy():
@@ -3575,7 +3575,7 @@ func _show_tool_ground_cues() -> void:
 				waiting += 1
 				continue
 			var same_grounded_strike: bool = player.combo.serial == event.serial \
-				and player.combo.phase == &"attack" and player.is_on_floor()
+				and player.combo.phase == &"attack" and player.has_ground_support()
 			if same_grounded_strike:
 				pose = _grounded_cue_pose_at(sample_time)
 			elif event.has("notify_pose"):
@@ -4354,10 +4354,10 @@ func _prepare_preset_trial(settings: Dictionary, fixture: Dictionary) -> String:
 		if settings.has(key) and settings[key] != get_node(PRESET_OPTIONS[key]).get_selected_id():
 			return "Thiết lập đã lưu hiện không khả dụng."
 	for tick in 20:
-		if player.is_on_floor():
+		if player.has_ground_support():
 			break
 		await get_tree().physics_frame
-	if not player.is_on_floor():
+	if not player.has_ground_support():
 		return "Player chưa chạm đất."
 	var weapon: Variant = fixture.get("weapon", Weapon.SABRE)
 	if not (weapon is int and weapon >= 0 and weapon < $HUD/Weapon.item_count):

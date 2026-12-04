@@ -375,13 +375,13 @@ func _physics_process(delta: float) -> void:
 func _bow_locks_ground_movement() -> bool:
 	# The MD2 controller input tree runs ranged aim instead of PlayerMove
 	# while the ranged input is held. Release hands control back to movement.
-	return bow_equipped and _bow_drawing and not _bow_release_pending and _has_ground_support()
+	return bow_equipped and _bow_drawing and not _bow_release_pending and has_ground_support()
 
 func _live_movement_input_enabled() -> bool:
 	return not _bow_locks_ground_movement() and super._live_movement_input_enabled()
 
-func _has_ground_support() -> bool:
-	return super._has_ground_support() and _crowd_support.is_zero_approx()
+func has_ground_support() -> bool:
+	return super.has_ground_support() and _crowd_support.is_zero_approx()
 
 func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	_leave_crowd_support(delta, intent)
@@ -400,7 +400,7 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		_auto_step.after_move(self, stepping)
 	_crowd_support = _crowd_support_direction()
 	_crowd_slide_left -= maxf(0.0, get_position_delta().dot(_crowd_slide))
-	if _has_ground_support():
+	if has_ground_support():
 		_clear_crowd_slide()
 	if stepping and not _auto_step.active and is_on_floor():
 		velocity.y = minf(0.0, velocity.y)
@@ -603,7 +603,7 @@ func _advance_step_attack(delta: float) -> void:
 	if is_dead or not auto_step_enabled or (_step_attack_left == 0.0 and not _step_attack_held):
 		_clear_step_attack()
 		return
-	if not smooth_step_active and is_on_floor():
+	if not smooth_step_active and has_ground_support():
 		var held := _step_attack_held
 		_clear_step_attack()
 		attack(true)

@@ -157,7 +157,7 @@ func enter_lab_defeat() -> void:
 	_reset_map_actor_at(global_position, visual.rotation.y)
 
 func drop_for_lab(height: float) -> bool:
-	if not is_on_floor():
+	if not has_ground_support():
 		return false
 	_reset_map_actor_at(global_position + Vector3.UP * height, visual.rotation.y)
 	_floor_initialized = true

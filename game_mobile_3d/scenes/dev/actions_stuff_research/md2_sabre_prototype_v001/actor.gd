@@ -468,7 +468,7 @@ func _retarget_private_clip(path: String, duration: float) -> Animation:
 func _live_movement_input_enabled() -> bool:
 	return true
 
-func _has_ground_support() -> bool:
+func has_ground_support() -> bool:
 	return is_on_floor()
 
 func _move_actor(_delta: float, _intent: Vector2, _allow_step: bool) -> bool:
@@ -491,7 +491,7 @@ func _physics_process(delta:float)->void:
 	_move_requested=not stick.is_zero_approx();_run_requested=(sprint if scripted_input or not using_original_source else not sprint) and _move_requested
 	if _move_requested:_last_run_gait=_run_requested
 	if _move_requested or jump_pressed:resume_gameplay()
-	var was_grounded:=_has_ground_support() and velocity.y<=0.
+	var was_grounded:=has_ground_support() and velocity.y<=0.
 	var was_stepping := smooth_step_active
 	# A controlled step can lift the capsule off its floor while it still walks or runs.
 	var ground_motion := was_grounded or was_stepping
@@ -559,7 +559,7 @@ func _physics_process(delta:float)->void:
 	# must not restore that velocity from the previous tick.
 	if measured_air_step and not was_stepping and not smooth_step_active and not is_on_floor() and not is_on_ceiling():
 		velocity.y=measured_end_velocity
-	_grounded=smooth_step_active or (_has_ground_support() and velocity.y<=0.)
+	_grounded=smooth_step_active or (has_ground_support() and velocity.y<=0.)
 	# Spawn/reset may begin a few millimetres above support. Its first contact
 	# intentionally skips Landing, but must also retire that initial air state.
 	if _grounded and not _floor_initialized and _jump_stage=="JumpAirborne":
