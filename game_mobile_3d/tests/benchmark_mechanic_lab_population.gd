@@ -9,6 +9,8 @@ extends SceneTree
 ## Use --crowd-release=right for the same input toward the other side.
 ## Add --death-burst=25 with --population=100 to defeat 25 in one tick while the other 75 stay active.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
+## Add --camera-size=30 to set the initial orthographic zoom.
+## Add --view-audit to count living zombie centers and outstanding poses before each draw.
 ## Add --hud-spawn to measure the real paced Spawn button before the combat workload.
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
 ## Add --hide-contact-sparks to measure the same simulated bursts without drawing them.
@@ -104,6 +106,11 @@ var deaths_this_frame := 0
 var state_hasher: HashingContext
 var state_samples := 0
 var step_arena := false
+var view_audit := false
+var view_samples := 0
+var peak_zombies_in_frustum := 0
+var full_population_frames := 0
+var visible_pending_poses := 0
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -115,6 +122,7 @@ func run() -> void:
 	var frame_rate := "app"
 	var spark_budget := "full"
 	var arena_layout := "open"
+	var camera_size := 0.0
 	for arg in args:
 		if arg.begins_with("--population="):
 			counts = [arg.trim_prefix("--population=").to_int()]
@@ -146,6 +154,13 @@ func run() -> void:
 				return
 		elif arg.begins_with("--render-fps="):
 			frame_rate = arg.trim_prefix("--render-fps=")
+		elif arg.begins_with("--camera-size="):
+			var size := arg.trim_prefix("--camera-size=")
+			camera_size = size.to_float()
+			if not size.is_valid_float() or camera_size < MechanicLab.MIN_CAMERA_SIZE or camera_size > MechanicLab.MAX_CAMERA_SIZE:
+				printerr("--camera-size must be in the MechanicLab zoom range, 4.5 to 30 meters")
+				quit(2)
+				return
 		elif arg.begins_with("--spark-budget="):
 			spark_budget = arg.trim_prefix("--spark-budget=")
 		elif arg.begins_with("--arena="):
@@ -179,6 +194,11 @@ func run() -> void:
 	var audio_enabled := "--combat-audio" in args
 	var hide_contact_sparks := "--hide-contact-sparks" in args
 	use_hud_spawn = "--hud-spawn" in args
+	view_audit = "--view-audit" in args
+	if view_audit and DisplayServer.get_name() == "headless":
+		printerr("--view-audit requires a rendered viewport")
+		quit(2)
+		return
 	if audio_enabled and AudioServer.get_driver_name() != "Dummy":
 		printerr("The audio workload requires --audio-driver Dummy")
 		quit(2)
@@ -187,6 +207,8 @@ func run() -> void:
 	root.add_child(lab)
 	current_scene = lab
 	root.size = RENDER_SIZE
+	if camera_size > 0.0:
+		lab.camera.size = camera_size
 	var fps_picker := lab.get_node("HUD/FrameRate") as OptionButton
 	var fps_index := fps_picker.get_item_index(FRAME_RATES[frame_rate])
 	fps_picker.select(fps_index)
@@ -235,6 +257,8 @@ func run() -> void:
 	physics_tail.process_physics_priority = 2147483647
 	physics_tail.sample = sample_physics_tail
 	lab.add_child(physics_tail)
+	if view_audit:
+		RenderingServer.frame_pre_draw.connect(sample_view)
 	if not frame_trace_path.is_empty():
 		RenderingServer.frame_pre_draw.connect(mark_pre_draw)
 		RenderingServer.frame_post_draw.connect(mark_post_draw)
@@ -279,6 +303,8 @@ func run() -> void:
 	quit(0 if failures.is_empty() else 1)
 
 func release_lab(audio_enabled: bool) -> void:
+	if RenderingServer.frame_pre_draw.is_connected(sample_view):
+		RenderingServer.frame_pre_draw.disconnect(sample_view)
 	lab.free()
 	if not audio_enabled:
 		return
@@ -691,6 +717,10 @@ func start_phase(name: String) -> void:
 	phase_started_us = Time.get_ticks_usec()
 	phase_started_tick = Engine.get_physics_frames()
 	phase = name
+	view_samples = 0
+	peak_zombies_in_frustum = 0
+	full_population_frames = 0
+	visible_pending_poses = 0
 	if state_hasher != null:
 		state_hasher.start(HashingContext.HASH_SHA256)
 		state_samples = 0
@@ -774,6 +804,20 @@ func sample_frame() -> void:
 func mark_pre_draw() -> void:
 	pre_draw_us = Time.get_ticks_usec()
 
+func sample_view() -> void:
+	if phase.is_empty():
+		return
+	var camera: Camera3D = lab.camera
+	var in_frustum := 0
+	for zombie: Zombie in group.get_children():
+		if zombie.health <= 0 or not zombie.is_visible_in_tree() or not camera.is_position_in_frustum(zombie.combat_center()):
+			continue
+		in_frustum += 1
+		visible_pending_poses += int(zombie._background_pose_seconds > 0.0)
+	view_samples += 1
+	peak_zombies_in_frustum = maxi(peak_zombies_in_frustum, in_frustum)
+	full_population_frames += int(in_frustum == population)
+
 func mark_post_draw() -> void:
 	post_draw_us = Time.get_ticks_usec()
 
@@ -851,6 +895,12 @@ func finish_phase() -> void:
 		"peak_zombie_dust": dust_peak, "peak_contact_sparks": sparks_peak, "peak_damage_glyphs": damage_glyph_peak,
 		"peak_shared_combat_voices": voices_peak, "nodes": get_node_count(),
 	}))
+	if view_audit:
+		print("POPULATION_VIEW ", JSON.stringify({
+			"cycle": cycle, "population": population, "phase": phase, "draw_samples": view_samples,
+			"camera_size": lab.camera.size, "peak_centers_in_frustum": peak_zombies_in_frustum,
+			"full_population_frames": full_population_frames, "visible_pending_pose_samples": visible_pending_poses,
+		}))
 	if state_hasher != null:
 		print("POPULATION_STATE ", JSON.stringify({
 			"cycle": cycle, "population": population, "phase": phase, "samples": state_samples,
