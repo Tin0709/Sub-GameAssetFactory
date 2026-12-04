@@ -51,6 +51,7 @@ const WALL_APPROACH_SHOULDER_COS := 0.06
 const WALL_APPROACH_SHOULDER_BIAS := 0.04
 const SABRE_HANDOFF_SHOULDER_SWING_COS := cos(deg_to_rad(20.0))
 const BABY_ATTACK_HANDOFF_SWEEP_TICKS := 2
+const BABY_SHOULDER_LAUNCH_LOOKAHEAD := 1.5
 const PURSUIT_HANDOFF_SWEEP := 0.16
 const PURSUIT_HANDOFF_SWEEP_MARGIN := 0.045
 const PURSUIT_BRACED_SHOULDER_COS := 0.10
@@ -151,6 +152,8 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 			var body: PhysicalBone3D = bodies[name]
 			_tuned_wall_poses[name] = body.global_position
 	elif sweep_baby_attack_handoff:
+		if _limit_first_contact_stretch and not only_lab_floor and _wall_handoff_frame < 0:
+			_soften_baby_shoulder_before_wall_contact()
 		for name: String in ["Arm.L", "Arm.R"]:
 			var body: PhysicalBone3D = bodies[name]
 			_tuned_wall_poses[name] = body.global_position
@@ -159,6 +162,34 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 		for name: String in bodies:
 			_terrain_poses[name] = bodies[name].global_transform
 	return true
+
+func _soften_baby_shoulder_before_wall_contact() -> void:
+	var floor := _flat_floor.get_parent() as StaticBody3D
+	if floor == null:
+		return
+	var torso: Transform3D = current.Chest
+	for name: String in ["Arm.L", "Arm.R"]:
+		var joint_rid: RID = source_joint_rids[name]
+		if _source_joint_biases.has(joint_rid):
+			continue
+		var arm: PhysicalBone3D = bodies[name]
+		var spec: Dictionary = source_joints[name]
+		var parent: Transform3D = torso * spec.parent_frame
+		var child: Transform3D = current[name] * spec.child_frame
+		if parent.basis.x.dot(child.basis.x) > 0.0 \
+				or parent.origin.distance_squared_to(child.origin) <= SOURCE_ANCHOR_TOLERANCE ** 2:
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(arm.get_rid())
+		if state == null:
+			continue
+		# The server has the launch velocity, but its pose can still precede handoff.
+		var travel := state.linear_velocity * (BABY_SHOULDER_LAUNCH_LOOKAHEAD * get_physics_process_delta_time())
+		if not _test_projection_motion(arm, arm.global_transform, travel, floor.get_rid()) \
+				or absf(_projection_hit.get_collision_normal().y) >= MAX_WALL_NORMAL_Y \
+				or not _is_fixed_wall(_projection_hit.get_collider()) \
+				or travel.dot(_projection_hit.get_collision_normal()) >= 0.0:
+			continue
+		_set_source_joint_bias(joint_rid, CONE_OVERSHOOT_BIAS)
 
 func prepare_pose_correction() -> void:
 	if _pose_correction_gate != null:
