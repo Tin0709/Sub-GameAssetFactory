@@ -597,6 +597,7 @@ func _toggle_house_comparison() -> void:
 	add_child(_house_comparison)
 	_house_comparison.add_child(reference)
 	reference.position = Vector3(MD2_HOUSE_PLOT.x, ground - bounds.position.y, MD2_HOUSE_PLOT.y)
+	reference.rotation.y = PI
 	visual.create_trimesh_collision()
 	_add_house_comparison_label("The Creek · Terracotta Cottage", cottage.position + Vector3(0., .06, 4.15))
 	_add_house_comparison_label("MD2 · Town House D", Vector3(MD2_HOUSE_PLOT.x, ground + .06, MD2_HOUSE_PLOT.y + 4.15))
@@ -613,7 +614,7 @@ func _add_house_comparison_label(caption: String, where: Vector3) -> void:
 	var label := Label3D.new()
 	label.text = caption
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.pixel_size = .006
+	label.pixel_size = .0085
 	label.position = where + Vector3.UP * .38
 	_house_comparison.add_child(label)
 
@@ -623,7 +624,8 @@ func _follow_camera(delta: float) -> void:
 	if delta > 0. and player.is_on_floor() and not jump_active:
 		_raised_focus = lerpf(_raised_focus, player.global_position.y, 1. - exp(-delta / .16))
 	var focus := presentation.player_position() if presentation.enabled else player.global_position
-	gameplay_camera.position = Vector3(focus.x, _raised_focus, focus.z) + CAMERA_OFFSET
+	var height := _raised_focus + (2.3 if is_instance_valid(_house_comparison) else 0.)
+	gameplay_camera.position = Vector3(focus.x, height, focus.z) + CAMERA_OFFSET
 
 
 func _process(delta: float) -> void:
