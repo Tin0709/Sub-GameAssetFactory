@@ -15,6 +15,7 @@ func run() -> void:
 	await check_drop(lab, "Stone step", [], false, 1.0)
 	step.free()
 	await check_supported_jump(lab)
+	await check_push_off_attack(lab)
 	print("PLAYER_CROWD_LANDING checks=", checks, " failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
@@ -56,20 +57,7 @@ func check_drop(lab, label: String, positions: Array, baby: bool, floor_height :
 func check_supported_jump(lab) -> void:
 	var player = lab.player
 	var group := lab.get_node("Zombies") as Node
-	player.scripted_input = true
-	player._reset_map_actor_at(Vector3(0.0, 0.03, 0.0))
-	await tick(8)
-	check(player.drop_for_lab(3.0), "The push-off fixture drops from real floor support")
-	for x in [-0.42, 0.42]:
-		var created: bool = group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, false)
-		check(created, "The push-off fixture has an adult capsule")
-		if created:
-			var zombie := group.get_child(group.get_child_count() - 1) as CharacterBody3D
-			zombie.position = Vector3(x, 0.0, 0.0)
-			zombie.reset_physics_interpolation()
-			zombie.set_physics_process(false)
-
-	check(await wait_for_crowd_support(player), "The adults catch the player above the level floor")
+	await prepare_crowd_support(lab)
 	var height: float = player.global_position.y
 	check(height > 1.0 and not player.has_ground_support(), "Capsule support remains distinct from level support")
 	player.requested_jump = true
@@ -94,6 +82,55 @@ func check_supported_jump(lab) -> void:
 	check(player.has_ground_support(), "The player regains real floor support")
 	check(player._crowd_push_off_available, "Real floor support rearms the next crowd push-off")
 	player.scripted_input = false
+
+func check_push_off_attack(lab) -> void:
+	var player = lab.player
+	var group := lab.get_node("Zombies") as Node
+	for tapped in [true, false]:
+		await prepare_crowd_support(lab)
+		player.scripted_input = false
+		var clips: Array[String] = []
+		var record := func(_index, clip, _serial): clips.append(clip)
+		player.attack_accepted.connect(record)
+		if tapped:
+			send_melee(true)
+			send_melee(false)
+		Input.action_press(&"jump")
+		if not tapped:
+			send_melee(true)
+		await tick(3)
+		check(clips == ["AirAttack"] and player.combo.phase == &"air_attack"
+			and player.combo.held == not tapped and not player.is_on_floor(),
+			"Exactly one fresh aerial strike survives the push-off (released tap: %s)" % tapped)
+		Input.action_release(&"jump")
+		if not tapped:
+			send_melee(false)
+		player.attack_accepted.disconnect(record)
+		for zombie in group.get_children():
+			zombie.free()
+
+func send_melee(pressed: bool) -> void:
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_E
+	key.pressed = pressed
+	root.push_input(key, true)
+
+func prepare_crowd_support(lab) -> void:
+	var player = lab.player
+	var group := lab.get_node("Zombies") as Node
+	player.scripted_input = true
+	player._reset_map_actor_at(Vector3(0.0, 0.03, 0.0))
+	await tick(8)
+	check(player.drop_for_lab(3.0), "The push-off fixture drops from real floor support")
+	for x in [-0.42, 0.42]:
+		var created: bool = group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, false)
+		check(created, "The push-off fixture has an adult capsule")
+		if created:
+			var zombie := group.get_child(group.get_child_count() - 1) as CharacterBody3D
+			zombie.position = Vector3(x, 0.0, 0.0)
+			zombie.reset_physics_interpolation()
+			zombie.set_physics_process(false)
+	check(await wait_for_crowd_support(player), "The adults catch the player above the level floor")
 
 func wait_for_crowd_support(player) -> bool:
 	for i in 100:
