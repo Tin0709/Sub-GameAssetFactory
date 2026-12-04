@@ -380,6 +380,7 @@ func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=nu
 	var time:=clock if display_time<0. else minf(display_time,clock)
 	var shown: Array = samples if display_time < 0.0 else samples_at(time, blade_base, blade_tip)
 	var distances := _ribbon_end_distances(shown) if neon_combat else PackedVector2Array()
+	var clear_run := _clear_rounded_run(shown) if neon_combat and ribbon_has_cover else []
 	_mesh.clear_surfaces()
 	var has_surface := false
 	for i in range(1, shown.size()):
@@ -397,9 +398,15 @@ func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=nu
 		var alpha_scale := intensity * 0.58 * float(a.opacity_scale)
 		var opacity := Vector2(1.0 - age_a, 1.0 - (age_b if smooth_ribbon_opacity else age_a)) * alpha_scale
 		if neon_combat and a.tip_u == 1.0 and b.tip_u == 1.0:
-			var before: Dictionary = shown[i - 2] if i >= 2 else {}
-			var after: Dictionary = shown[i + 1] if i + 1 < shown.size() else {}
-			if _add_rounded_span(a, b, ages, opacity, distances[i - 1], distances[i], before, after):
+			var poses: Array[Dictionary]
+			if not clear_run.is_empty():
+				poses = clear_run[i]
+			else:
+				var before: Dictionary = shown[i - 2] if not ribbon_has_cover and i >= 2 else {}
+				var after: Dictionary = shown[i + 1] if not ribbon_has_cover and i + 1 < shown.size() else {}
+				poses = _rounded_span_poses(a, b, before, after)
+			if not ribbon_has_cover or not clear_run.is_empty() or _rounded_poses_clear(poses, a, b):
+				_add_rounded_span(poses, ages, opacity, a.tint, distances[i - 1], distances[i])
 				continue
 		_add_ribbon_span(a, b, a, ages, opacity)
 	if not shown.is_empty():
@@ -489,33 +496,26 @@ func _ribbon_end_distances(shown: Array) -> PackedVector2Array:
 			distances[i] = Vector2(distances[i].x, distances[i + 1].x + distances[i + 1].y - distances[i].x)
 	return distances
 
-func _add_rounded_span(a: Dictionary, b: Dictionary, ages: Vector2, opacity: Vector2,
-		distance_a: Vector2, distance_b: Vector2, before: Dictionary, after: Dictionary) -> bool:
+func _rounded_span_poses(a: Dictionary, b: Dictionary, before: Dictionary, after: Dictionary) -> Array[Dictionary]:
 	var base_a: Vector3 = a.base
 	var base_b: Vector3 = b.base
 	var span_a: Vector3 = Vector3(a.tip) - base_a
 	var span_b: Vector3 = Vector3(b.tip) - base_b
 	# Give the geometry more samples where the blade turns sharply.
 	var steps := clampi(ceili(span_a.angle_to(span_b) / deg_to_rad(12.0)), 2, 8)
-	if ribbon_has_cover and not _rounded_span_clears_cover(a, b, steps):
-		return false
 	# Fillet each joint from the midpoint of the incoming sweep to the midpoint
 	# of the outgoing sweep. Open ends stay on their original blade markers.
 	var entry := {}
 	var exit := {}
 	var middle := {}
-	if not ribbon_has_cover:
-		if not before.is_empty() and before.tip_u == 1.0 and _ribbon_samples_join(before, a):
-			entry = _rounded_blade_midpoint(before, a)
-		if not after.is_empty() and after.tip_u == 1.0 and _ribbon_samples_join(b, after):
-			exit = _rounded_blade_midpoint(b, after)
-		if not entry.is_empty() or not exit.is_empty():
-			middle = _rounded_blade_midpoint(a, b)
-			steps = 2 * clampi(ceili(steps / 2.0), 2, 4)
-	var previous := _round_blade_join(entry, a, middle, 0.5) if not entry.is_empty() else a
-	var age := ages.x
-	var alpha := opacity.x
-	var cap := _rounded_cap_distances(distance_a, previous)
+	if not before.is_empty() and before.tip_u == 1.0 and _ribbon_samples_join(before, a):
+		entry = _rounded_blade_midpoint(before, a)
+	if not after.is_empty() and after.tip_u == 1.0 and _ribbon_samples_join(b, after):
+		exit = _rounded_blade_midpoint(b, after)
+	if not entry.is_empty() or not exit.is_empty():
+		middle = _rounded_blade_midpoint(a, b)
+		steps = 2 * clampi(ceili(steps / 2.0), 2, 4)
+	var poses: Array[Dictionary] = [_round_blade_join(entry, a, middle, 0.5) if not entry.is_empty() else a]
 	for step in range(1, steps + 1):
 		var progress := float(step) / steps
 		var next := b
@@ -526,16 +526,25 @@ func _add_rounded_span(a: Dictionary, b: Dictionary, ages: Vector2, opacity: Vec
 		elif step < steps:
 			var base := base_a.lerp(base_b, progress)
 			next = {"base": base, "tip": base + span_a.slerp(span_b, progress), "tip_u": 1.0}
+		poses.append(next)
+	return poses
+
+func _add_rounded_span(poses: Array[Dictionary], ages: Vector2, opacity: Vector2, tint: Color,
+		distance_a: Vector2, distance_b: Vector2) -> void:
+	var age := ages.x
+	var alpha := opacity.x
+	var cap := _rounded_cap_distances(distance_a, poses[0])
+	for step in range(1, poses.size()):
+		var progress := float(step) / (poses.size() - 1)
+		var next := poses[step]
 		var next_age := lerpf(ages.x, ages.y, progress)
 		var next_alpha := lerpf(opacity.x, opacity.y, progress)
 		var next_cap := _rounded_cap_distances(distance_a.lerp(distance_b, progress), next)
-		_add_ribbon_strip(previous, next, 0.0, Vector2(age, next_age), a.tint,
+		_add_ribbon_strip(poses[step - 1], next, 0.0, Vector2(age, next_age), tint,
 			Vector2(alpha, next_alpha), true, Vector4(cap.x, cap.y, next_cap.x, next_cap.y))
-		previous = next
 		age = next_age
 		alpha = next_alpha
 		cap = next_cap
-	return true
 
 func _rounded_cap_distances(distances: Vector2, blade: Dictionary) -> Vector2:
 	# Match the radius across the lit band, so wide trails also curve along their ends.
@@ -562,20 +571,36 @@ static func _round_blade_join(start: Dictionary, corner: Dictionary, end: Dictio
 	var blade := start_blade.slerp(corner_blade, t).slerp(corner_blade.slerp(end_blade, t), t)
 	return {"base": base, "tip": base + blade, "tip_u": 1.0}
 
-func _rounded_span_clears_cover(a: Dictionary, b: Dictionary, steps: int) -> bool:
+func _clear_rounded_run(shown: Array) -> Array:
+	if shown.size() < 3 or not rounded_ribbon_clearance.is_valid() or _ribbon_cover_actor == null:
+		return []
+	# Certify the complete sweep together, so both sides of a fillet use the
+	# same pose. A clipped or separate section keeps the per-span cover path.
+	var spans := []
+	spans.resize(shown.size())
+	var bounds := AABB(shown[0].base, Vector3.ZERO)
+	for i in range(1, shown.size()):
+		var a: Dictionary = shown[i - 1]
+		var b: Dictionary = shown[i]
+		if a.tip_u != 1.0 or b.tip_u != 1.0 or not _ribbon_samples_join(a, b):
+			return []
+		var before: Dictionary = shown[i - 2] if i >= 2 else {}
+		var after: Dictionary = shown[i + 1] if i + 1 < shown.size() else {}
+		var poses := _rounded_span_poses(a, b, before, after)
+		spans[i] = poses
+		for pose in poses:
+			bounds = bounds.expand(pose.base).expand(displayed_ribbon_tip(pose))
+	for sample: Dictionary in shown:
+		var origin: Vector2 = sample.cover_origin
+		bounds = bounds.expand(Vector3(origin.x, bounds.position.y, origin.y))
+	return spans if rounded_ribbon_clearance.call(bounds) else []
+
+func _rounded_poses_clear(poses: Array[Dictionary], a: Dictionary, b: Dictionary) -> bool:
 	if not rounded_ribbon_clearance.is_valid() or _ribbon_cover_actor == null:
 		return false
-	var base_a: Vector3 = a.base
-	var base_b: Vector3 = b.base
-	var span_a: Vector3 = Vector3(a.tip) - base_a
-	var span_b: Vector3 = Vector3(b.tip) - base_b
-	var bounds := AABB(base_a, Vector3.ZERO).expand(base_b)
-	bounds = bounds.expand(displayed_ribbon_tip(a)).expand(displayed_ribbon_tip(b))
-	for step in range(1, steps):
-		var progress := float(step) / steps
-		var base := base_a.lerp(base_b, progress)
-		var blade := span_a.slerp(span_b, progress)
-		bounds = bounds.expand(base).expand(_extended_ribbon_tip(base, base + blade))
+	var bounds := AABB(a.base, Vector3.ZERO)
+	for pose in poses:
+		bounds = bounds.expand(pose.base).expand(displayed_ribbon_tip(pose))
 	# The shader traces at the height of the ribbon from the historical
 	# player origin. Include both ends of that horizontal origin field.
 	var height := bounds.get_center().y
