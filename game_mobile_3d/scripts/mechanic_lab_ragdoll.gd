@@ -936,8 +936,19 @@ func _fit_pursuit_handoff() -> void:
 		# Leave the authored joint tolerance. Only apply a shift whose entire
 		# path is clear before the wall can load that limb on the first solve.
 		var motion := (gap * (1.0 - SOURCE_ANCHOR_TOLERANCE / distance)).limit_length(HANDOFF_MAX_SHIFT)
-		if not _test_projection_motion(part, pose, motion):
-			_translate_handoff_part(name, part, motion)
+		if _test_projection_motion(part, pose, motion):
+			var normal := _projection_hit.get_collision_normal()
+			if name == "Head" or not is_zero_approx(_projection_hit.get_collision_safe_fraction()) \
+					or absf(normal.y) >= MAX_WALL_NORMAL_Y or not _is_fixed_wall(_projection_hit.get_collider()):
+				continue
+			# A shallow starting overlap can hide a clear path out of the wall.
+			# Sweep the retreat and then the rest of the intended shift.
+			var retreat := _wall_overlap_retreat(part, pose, shape.size * 0.5, motion, normal)
+			if retreat.is_zero_approx() \
+					or retreat.length_squared() > (HANDOFF_WALL_REST_OVERLAP + 2.0 * PROJECTION_COLLISION_MARGIN) ** 2 \
+					or _test_projection_motion(part, pose.translated(retreat), motion - retreat):
+				continue
+		_translate_handoff_part(name, part, motion)
 
 func _fit_attack_shoulders(shift := Vector3.ZERO) -> bool:
 	# A&S can translate the shoulders during windup. Seat the MD2 joints
