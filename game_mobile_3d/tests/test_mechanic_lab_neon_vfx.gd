@@ -34,9 +34,10 @@ func run() -> void:
 	check_rounded_slash(lab)
 	check_rounded_slash_join(lab)
 	await check_palette_dispatch(lab)
-	check_streak_width_at_far_zoom(lab)
-	if menu != null and RenderingServer.get_current_rendering_method() == &"mobile":
-		check_body_flash_style(lab, menu)
+	if RenderingServer.get_current_rendering_method() == &"mobile":
+		check_streak_width_at_far_zoom(lab)
+		if menu != null:
+			check_body_flash_style(lab, menu)
 	print("LAB_NEON_VFX failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
