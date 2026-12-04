@@ -2732,7 +2732,7 @@ func check_timed_projectile_impact_audio() -> void:
 	target.position = Vector3(3.0, 0.0, 0.0)
 	var audio = lab._combat_audio
 	for is_bow in [false, true]:
-		for fixture: String in ["target", "wall", "muzzle", "mute"]:
+		for fixture: String in ["target", "wall", "muzzle", "mute", "saturated_target", "saturated_wall"]:
 			lab._select_weapon(lab.Weapon.BOW if is_bow else lab.Weapon.CROSS_POLLINATOR)
 			lab._set_combat_audio(true)
 			audio.reset()
@@ -2746,7 +2746,8 @@ func check_timed_projectile_impact_audio() -> void:
 			weapon.bolt_ended.connect(record_end)
 			for tick in 3:
 				await physics_frame
-			var hits_target := fixture == "target"
+			var hits_target := fixture in ["target", "saturated_target"]
+			var saturated := fixture.begins_with("saturated_")
 			var blocked_at_launch := fixture == "muzzle"
 			var cue: StringName = (&"bow_hit_target" if hits_target else &"bow_hit_stone") if is_bow else &"crossbow_hit"
 			audio._next_choice[cue] = 0
@@ -2776,8 +2777,13 @@ func check_timed_projectile_impact_audio() -> void:
 				lab._set_combat_audio(true)
 			# Let the interpolation clock cross the contact before presenting it.
 			await physics_frame
+			if saturated:
+				for i in audio.VOICES_PER_POOL:
+					audio.crossbow_switched(true, Vector3.FORWARD)
+				check(audio._voice_groups.count(&"crossbow_equip") == audio.VOICES_PER_POOL,
+					"The %s fixture fills all weapon voices with ordinary cues" % label)
 			weapon.present_projectiles(INF)
-			var expected_choice := int(fixture != "mute")
+			var expected_choice := int(fixture not in ["mute", "saturated_wall"])
 			var after: int = audio._next_choice.get(cue, 0)
 			weapon.present_projectiles(INF)
 			check(after == expected_choice and audio._next_choice.get(cue, 0) == after
@@ -2794,6 +2800,12 @@ func check_timed_projectile_impact_audio() -> void:
 					var voice: AudioStreamPlayer3D = audio._voices[slot]
 					var stream := voice.stream
 					var point := voice.global_position
+					if saturated:
+						audio.weapon_contact(point, 1501)
+						audio.weapon_contact(point, 1502)
+						check(voice.playing and voice.stream == stream
+							and audio._voice_groups.count(&"crossbow_equip") == 0,
+							"The %s keeps its onset alongside launch and melee contact" % label)
 					var menu := lab.get_node("HUD/Weapon") as OptionButton
 					menu.select(lab.Weapon.SABRE)
 					menu.item_selected.emit(lab.Weapon.SABRE)
