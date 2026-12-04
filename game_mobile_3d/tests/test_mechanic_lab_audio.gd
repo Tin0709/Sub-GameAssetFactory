@@ -2853,8 +2853,15 @@ func check_melee_swings_follow_presentation(weapon: int, discard := false) -> vo
 		return audio._next_choice.get(group, 0) if gauntlet else reference.played_count
 	var before: int = dispatched.call()
 	var accepted: Array[int] = []
-	player.attack_accepted_timed.connect(func(_index: int, _clip: String, serial: int, _at: float):
-		accepted.append(serial))
+	var expected_onsets: Array[float] = []
+	player.attack_accepted_timed.connect(func(_index: int, _clip: String, serial: int, at: float):
+		accepted.append(serial)
+		if gauntlet:
+			expected_onsets.append(at)
+		else:
+			for sample: Dictionary in reference.pending:
+				if sample.serial == serial:
+					expected_onsets.append(sample.at))
 	lab.set_process(false)
 	player.set_process(false)
 	push_melee_attack(true)
@@ -2864,6 +2871,9 @@ func check_melee_swings_follow_presentation(weapon: int, discard := false) -> vo
 		await physics_frame
 	check(accepted.size() == 1, "One E tap accepts a single swing with the presentation held")
 	check(dispatched.call() == before, "Weapon %d waits for the displayed swing pose" % weapon)
+	check(expected_onsets.size() == 1 and lab._pending_attack_audio.size() == 1
+		and absf(float(lab._pending_attack_audio.front().time) - expected_onsets[0]) <= 0.000001,
+		"Weapon %d retains its precise substep and sample timing" % weapon)
 	if discard:
 		lab._set_combat_audio(false)
 		lab._set_combat_audio(true)
