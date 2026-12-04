@@ -328,11 +328,11 @@ func samples_at(display_time: float, blade_base: Variant = null, blade_tip: Vari
 		var origin := Vector2.ZERO
 		if _ribbon_cover_actor != null:
 			origin = Vector2(previous.cover_origin).lerp(point.cover_origin, weight)
+		var can_clip_pose := align_ribbon_head and _ribbon_cover_actor != null and presented_blade_fraction.is_valid()
 		var exact_cover := false
-		if not full_span and align_ribbon_head and _ribbon_cover_actor != null \
-				and blade_base != null and blade_tip != null and presented_blade_fraction.is_valid():
+		if can_clip_pose and (not full_span or ribbon_has_cover) and blade_base != null and blade_tip != null:
 			var fraction := float(presented_blade_fraction.call(blade_base, blade_tip, origin))
-			if fraction >= 0.0:
+			if fraction >= 0.0 and (not full_span or fraction < 1.0):
 				exact_cover = true
 				head_base = blade_base
 				head_tip = head_base.lerp(blade_tip, fraction)
@@ -345,11 +345,12 @@ func samples_at(display_time: float, blade_base: Variant = null, blade_tip: Vari
 			adjusted.tip = previous_tip + (head_tip - tip) * (1.0 - weight)
 			if exact_cover:
 				adjusted.tip_u = lerpf(head_u, previous.tip_u, weight)
-				if elapsed > 0.0:
-					var fraction := float(presented_blade_fraction.call(adjusted.base, adjusted.tip, previous.cover_origin))
-					if fraction >= 0.0 and fraction < 1.0:
-						adjusted.tip = Vector3(adjusted.base).lerp(adjusted.tip, fraction)
-						adjusted.tip_u *= fraction
+			# Even two clear stored poses can move this adjusted segment into a wall.
+			if elapsed > 0.0 and can_clip_pose and (ribbon_has_cover or exact_cover):
+				var fraction := float(presented_blade_fraction.call(adjusted.base, adjusted.tip, previous.cover_origin))
+				if fraction >= 0.0 and fraction < 1.0:
+					adjusted.tip = Vector3(adjusted.base).lerp(adjusted.tip, fraction)
+					adjusted.tip_u *= fraction
 			result[-1] = adjusted
 		if elapsed > 0.0:
 			var head := {
