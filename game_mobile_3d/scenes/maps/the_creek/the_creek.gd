@@ -148,6 +148,10 @@ func _place_building(item: Array) -> void:
 	if model == null and id in ["gas_station","small_motel"] \
 			and OS.get_environment("GAF_THE_CREEK_ROADSIDE") != "baseline" \
 			and OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
+		if id == "gas_station" and OS.get_environment("GAF_THE_CREEK_GAS_STORE") != "baseline":
+			model = sources.model("gas_store_scale/buildings",id,true)
+			if model != null:
+				model.set_meta(&"gas_store_extended",true)
 		if id == "small_motel" and OS.get_environment("GAF_THE_CREEK_MOTEL") != "baseline":
 			if OS.get_environment("GAF_THE_CREEK_MOTEL_FLOOR") != "baseline":
 				if OS.get_environment("GAF_THE_CREEK_MOTEL_ROOMS") != "baseline":
@@ -196,6 +200,8 @@ func _place_building(item: Array) -> void:
 			rear_extension = Layout.CHURCH_NAVE_EXTENSION
 		if model.get_meta(&"farmhouse_extended",false):
 			rear_extension = Layout.FARMHOUSE_DEPTH_EXTENSION
+		if model.get_meta(&"gas_store_extended",false):
+			rear_extension = Layout.GAS_STORE_DEPTH_EXTENSION
 		var roof_site := spot - Vector2(0.0,rear_extension * .5)
 		var roof_radius := Vector2(item[5],item[6] + rear_extension) * .5
 		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -246,6 +252,8 @@ func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 		furniture.append([Vector3(2.823,.179,1.270),Vector3(.623,.297,.539)])
 	if id == "gas_station" and model.get_meta("roadside_clearance",false):
 		furniture = Layout.GAS_STATION_WIDER_AISLE_COLLISION
+		if model.get_meta(&"gas_store_extended",false):
+			furniture = furniture + Layout.GAS_STORE_REAR_FURNITURE_COLLISION
 	if model.get_meta(&"clinic_rooms",false):
 		furniture = furniture + Layout.CLINIC_COUCH_COLLISION
 	if model.get_meta(&"fire_clearances",false):

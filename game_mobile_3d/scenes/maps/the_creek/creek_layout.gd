@@ -130,6 +130,14 @@ const GAS_STATION_WIDER_AISLE_COLLISION := [
 	[Vector3(.053,.604,-1.633),Vector3(.551,1.148,1.561)],
 	[Vector3(1.451,.604,-1.633),Vector3(.551,1.148,1.561)],
 ]
+const GAS_STORE_DEPTH_EXTENSION := 1.10
+const GAS_STORE_REAR_FURNITURE_COLLISION := [
+	[Vector3(-2.047,.886,-3.674),Vector3(.547,1.691,1.300)], # Coolers
+	[Vector3(-.316,.709,-4.180),Vector3(1.442,1.365,.491)], # Stock rack
+	[Vector3(-1.349,.604,-4.133),Vector3(.324,1.161,.584)], # Hand truck
+	[Vector3(.631,.181,-4.158),Vector3(.302,.316,.276)], # Mop bucket
+	[Vector3(2.834,.446,-1.006),Vector3(.649,.808,1.002)], # Chest freezer
+]
 const INTERIOR_COLLISION := {
 	"gas_station":[
 		[Vector3(-1.30,.54,-1.25),Vector3(.48,.99,1.29)],
