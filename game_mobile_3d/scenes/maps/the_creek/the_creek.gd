@@ -5,6 +5,7 @@ const Terrain = preload("res://scenes/maps/the_creek/creek_terrain.gd")
 const Sources = preload("res://scenes/maps/the_creek/creek_sources.gd")
 const Graphics = preload("res://scenes/maps/the_creek/creek_graphics.gd")
 const Dressing = preload("res://scenes/maps/the_creek/creek_dressing.gd")
+const ShadowCull = preload("res://scenes/maps/the_creek/creek_shadow_cull.gd")
 const ShutterMaterial = preload("res://scenes/maps/the_creek/creek_shutter.gdshader")
 const PlayerFactory = preload("res://scripts/world_map_player_factory.gd")
 const Presentation = preload("res://scripts/world_map_presentation.gd")
@@ -46,9 +47,11 @@ var _house_comparison: Node3D
 var _comparison_return := Vector2.ZERO
 var _comparison_zoom := 0.
 var _comparison_overview := false
+var _shadow_cull: ShadowCull
 
 @onready var gameplay_camera: Camera3D = $Camera3D
 @onready var overview_camera: Camera3D = $OverviewCamera
+@onready var _sun: DirectionalLight3D = $Sun
 @onready var _gameplay_size := gameplay_camera.size
 @onready var _overview_home := overview_camera.position
 @onready var _review_help: String = $HUD/Help.text
@@ -67,6 +70,9 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	var started := Time.get_ticks_msec()
+	if RenderingServer.get_current_rendering_method() == "mobile" \
+			and OS.get_environment("GAF_THE_CREEK_SHADOW_CULL") != "baseline":
+		_shadow_cull = ShadowCull.new()
 	_set_review_title.call_deferred()
 	get_viewport().msaa_3d = Viewport.MSAA_2X
 	for district: String in Layout.DISTRICTS:
@@ -255,6 +261,8 @@ func _place_building(item: Array) -> void:
 	else:
 		dressing_collision(model, Vector3(minf(item[5] - .8, 5.6), 2.4, minf(item[6] - .7, 3.65)),
 			Vector3(0.,1.18,0.))
+	if _shadow_cull != null:
+		_shadow_cull.add_building(model)
 
 
 func _attach_furnishing_collision(model: Node3D, id: String) -> void:
@@ -635,6 +643,11 @@ func _process(delta: float) -> void:
 	if cycle_enabled:
 		set_hour(DayNight.advance(hour, delta, Graphics.PROFILE.cycle_minutes * 60.))
 	_follow_camera(delta)
+	if _shadow_cull != null:
+		if gameplay_camera.is_current():
+			_shadow_cull.update(gameplay_camera, _sun)
+		else:
+			_shadow_cull.restore()
 	var spot := Vector2(player.global_position.x, player.global_position.z)
 	var near_edge := spot.x < Terrain.X_MIN+2.0 or spot.x > Terrain.X_MAX-2.0 \
 		or spot.y < Terrain.Z_MIN+2.0 or spot.y > Terrain.Z_MAX-2.0

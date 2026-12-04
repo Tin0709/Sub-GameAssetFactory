@@ -31,6 +31,7 @@ func _run() -> void:
 	camera.size = 10.
 	var sun := DirectionalLight3D.new()
 	root.add_child(sun)
+	sun.shadow_enabled = true
 	sun.rotation_degrees = Vector3(-90.,0.,0.)
 	var nearby := _building(Vector3.ZERO)
 	var upstream := _building(Vector3(-40.,4.,0.))
