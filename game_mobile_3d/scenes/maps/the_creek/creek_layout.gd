@@ -169,6 +169,20 @@ const SHOPS_ROOM_COLLISION := [
 	[Vector3(10.575,.240,2.510),Vector3(.682,.338,.640)],
 ]
 
+const WORKSHOP_COLLISION := [
+	[Vector3(-.710,.627,-2.361),Vector3(4.690,1.016,.991)], # Workbench
+	[Vector3(2.614,1.262,-2.342),Vector3(1.530,2.286,1.304)], # Main shelving
+	[Vector3(-2.735,.337,2.164),Vector3(.577,.500,.637)], # Left front crate
+	[Vector3(-3.085,.394,.951),Vector3(.628,.566,.677)],
+	[Vector3(2.655,.360,2.213),Vector3(.647,.493,.718)], # Right front crate
+	[Vector3(5.054,1.090,-1.250),Vector3(1.618,1.942,.760)], # Side shelving
+	[Vector3(5.537,.343,1.510),Vector3(.594,.448,.625)], # Moved side crate
+	[Vector3(5.615,.382,.574),Vector3(.677,.526,.663)],
+	[Vector3(5.545,.306,-.180),Vector3(.387,.374,.364)], # Barrel
+	[Vector3(5.661,.448,2.244),Vector3(.391,.614,.284)], # Fuel can
+	[Vector3(4.090,.564,4.758),Vector3(1.990,.994,1.246)], # Yard wagon
+]
+
 const INTERIOR_COLLISION := {
 	"gas_station":[
 		[Vector3(-1.30,.54,-1.25),Vector3(.48,.99,1.29)],
