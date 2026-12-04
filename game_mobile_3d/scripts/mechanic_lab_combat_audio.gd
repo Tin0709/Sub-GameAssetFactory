@@ -770,7 +770,7 @@ func gauntlet_swung(point: Vector3, index: int, airborne: bool) -> void:
 func gauntlet_slam_landed(point: Vector3) -> void:
 	if enabled:
 		_play_weapon_cue(&"gauntlet_slam", point, SLAM_GAIN_DB, WeaponCue.CONTACT)
-		_play_weapon_cue(&"mauler_dive", point, SLAM_GAIN_DB)
+		_play_weapon_cue(&"mauler_dive", point, SLAM_GAIN_DB, WeaponCue.CONTACT)
 
 func slam_landed(point: Vector3, surface: String = "grass") -> void:
 	if not enabled:
