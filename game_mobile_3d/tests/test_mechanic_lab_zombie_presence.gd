@@ -4,6 +4,7 @@ func run() -> void:
 	await check_blocked_pose()
 	await check_camera_and_patrol()
 	await check_idle_floor_deferral_near_fixtures()
+	await check_idle_contact_on_open_floor()
 	print("LAB_ZOMBIE_PRESENCE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
 
@@ -245,5 +246,43 @@ func check_idle_floor_deferral_near_fixtures() -> void:
 	print("LAB_BACKGROUND_FLOOR ",
 		JSON.stringify({"deferred": deferred, "peer": defers_near_peer, "wall": defers_near_moved_wall,
 			"restored": defers_after_restore, "unknown": defers_with_unknown_geometry}))
+	lab.free()
+	await physics_frame
+
+func check_idle_contact_on_open_floor() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	lab.camera.size = 4.5
+	var group := spawn_detour_group(lab, 2, true)
+	if group == null:
+		lab.free()
+		return
+	var baby := group.get_child(0) as ZOMBIE
+	var adult := group.get_child(1) as ZOMBIE
+	for zombie in [baby, adult]:
+		zombie._roam_wait = 30.0
+		zombie.animation.play(zombie._living_clip(ZOMBIE.IDLE), 0.0)
+		zombie.animation.advance(0.0)
+		zombie.set_physics_process(true)
+	for tick in 80:
+		await physics_frame
+	baby.set_physics_process(false)
+	adult.set_physics_process(false)
+	var before := baby.global_position
+	adult.global_position = before + Vector3.RIGHT * 0.40
+	await physics_frame
+	await physics_frame
+	while baby._background_pose_tick():
+		await physics_frame
+	var deferred := baby._defer_idle_floor_check(before, Vector3.ZERO)
+	baby._physics_process(baby.get_physics_process_delta_time())
+	var recovered := before.x - baby.global_position.x
+	if not baby._background_outside_view or not group.has_only_lab_floor(lab.get_node("Ground/Collision")):
+		failures.append("The idle contact fixture requires an offscreen actor on the open floor")
+	if deferred or recovered < 0.02:
+		failures.append("An offscreen zombie must recover a peer overlap even in the open arena")
+	print("LAB_OPEN_IDLE_CONTACT deferred=", deferred, " recovered_m=", recovered)
 	lab.free()
 	await physics_frame
