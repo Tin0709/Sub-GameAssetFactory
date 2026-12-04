@@ -14,6 +14,7 @@ const RIBBON_U := [0.0, 1.0, 1.0, 0.0, 1.0, 0.0]
 const RIBBON_SAMPLE := [0, 0, 1, 0, 1, 1]
 const RIBBON_LIFETIME := 0.14
 const NEON_ARC_CENTER := 0.64
+const NEON_ARC_END_RADIUS := 0.20
 const NEON_ARC_UV_OFFSET := 2.0
 const NEON_ARC_ANGULAR_STEP := PI / 24.0
 const COVER_EDGE_STEPS := 6
@@ -81,6 +82,7 @@ func _ready()->void:
 func use_private_slash_material() -> void:
 	var material := ShaderMaterial.new()
 	material.shader = RIBBON_SHADER
+	material.set_shader_parameter(&"neon_arc_band", Vector2(NEON_ARC_CENTER, NEON_ARC_END_RADIUS))
 	var slash := EffectSource.load_image(SLASH_TEXTURE, SLASH_TEXTURE_SHA256, Vector2i(128, 128))
 	if slash != null:
 		material.set_shader_parameter(&"source_slash", ImageTexture.create_from_image(slash))
@@ -548,8 +550,8 @@ func _add_rounded_span(poses: Array[Dictionary], ages: Vector2, opacity: Vector2
 		cap = next_cap
 
 func _rounded_cap_distances(distances: Vector2, blade: Dictionary) -> Vector2:
-	# Match the radius across the lit band, so wide trails also curve along their ends.
-	var half_width := Vector3(blade.base).distance_to(displayed_ribbon_tip(blade)) * (1.0 - NEON_ARC_CENTER)
+	# The end distance and the visible half-width use the same world-space radius.
+	var half_width := Vector3(blade.base).distance_to(displayed_ribbon_tip(blade)) * NEON_ARC_END_RADIUS
 	# Leave space between caps even while a swing has only just started to appear.
 	var cap_length := maxf(0.001, minf(half_width, (distances.x + distances.y) * 0.48))
 	# Clamp in the shader, after rasterization interpolates the distances.
