@@ -1479,8 +1479,8 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			yaw = 2.71977210
 			phase = 0.36150518
 			strike = Vector3(-0.977608144, 0.0, -0.210433543)
-			allowed_gap = 0.175
-			allowed_rig_gap = 0.175
+			allowed_gap = 0.14
+			allowed_rig_gap = 0.14
 		&"first_wall_subthreshold":
 			# The arm has already crossed the face but the solver has yet to report it.
 			spawn_baby = false
