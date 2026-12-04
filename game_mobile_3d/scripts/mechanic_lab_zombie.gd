@@ -759,12 +759,10 @@ func _defer_idle_floor_check(position_now: Vector3, travel: Vector3) -> bool:
 			or absf(point.z) + _live_capsule.radius >= extent.z:
 		return false
 	var group := get_parent()
-	if group.has_only_lab_floor(_corpse_floor):
-		return true
 	if travel != Vector3.ZERO or not group.has_verified_lab_floor(_corpse_floor):
 		return false
-	# A stationary capsule can still be pushed away from a wall or another
-	# zombie. Check current overlaps before omitting the native slide step.
+	# Even the open arena can have overlapping live capsules. Check current
+	# contacts before omitting the native slide step for a resting zombie.
 	var floor_body := _corpse_floor.get_parent() as StaticBody3D
 	if floor_body == null or PhysicsServer3D.body_get_shape_count(floor_body.get_rid()) != 1:
 		return false
