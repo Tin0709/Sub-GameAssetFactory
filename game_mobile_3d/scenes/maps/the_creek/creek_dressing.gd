@@ -606,13 +606,13 @@ func _road_paint(perimeter: Node3D) -> void:
 	for x: float in crossings:
 		for i in range(11):
 			_paint(batch,x,Terrain.ROAD_Z - 3.15 + i*.63, 1.85,.20, Color("d4cdbb"))
-	# Eight 5.4 m stalls, with a wider unloading bay and a clear aisle.
-	for x: float in [25.05,27.77,30.49,33.21,35.93,39.79,42.51,45.23,47.95]:
+	# The striped gap beside the unloading stall leads onto the guest walk.
+	for x: float in [25.05,27.77,30.49,33.21,35.93,37.07,39.79,42.51,45.23,47.95]:
 		_paint(batch,x,-20.43,.09,1.58,Color("c4baa1"))
 		_paint(batch,x,-18.96,.082,1.23,Color("b4a992"))
 		_paint(batch,x,-17.26,.09,2.08,Color("c4baa1"))
 	for i in range(7):
-		_paint(batch,36.34,-20.81+i*.67,.58,.094,Color("b6a37b"))
+		_paint(batch,36.50,-20.81+i*.67,1.04,.094,Color("b6a37b"))
 	# The clinic lot occupies five terrain cells across. Keep all three stripes on asphalt.
 	for x: float in [-14.85,-12.50,-10.15]:
 		_paint(batch,x,-13.08,.067,1.76,Color("9e9076"))
