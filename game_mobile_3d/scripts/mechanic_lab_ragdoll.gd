@@ -529,6 +529,9 @@ func _soften_shoulder_entering_corner() -> void:
 	# The arm and head can load different wall faces before the first contact
 	# manifold. Soften the shoulder for the upcoming solve without moving the rig.
 	for name: String in ["Arm.L", "Arm.R"]:
+		var joint: RID = source_joint_rids[name]
+		if _source_joint_biases.get(joint, _initial_source_joint_bias) <= CORNER_ENTRY_SHOULDER_BIAS:
+			continue
 		var arm: PhysicalBone3D = bodies[name]
 		var state := PhysicsServer3D.body_get_direct_state(arm.get_rid())
 		if state == null or state.get_contact_count() != 0:
@@ -541,7 +544,7 @@ func _soften_shoulder_entering_corner() -> void:
 					or state.linear_velocity.dot(separation) >= 0.0:
 				continue
 			if _head_overlaps_other_wall(separation / depth):
-				_set_source_joint_bias(source_joint_rids[name], CORNER_ENTRY_SHOULDER_BIAS)
+				_set_source_joint_bias(joint, CORNER_ENTRY_SHOULDER_BIAS)
 				break
 
 
