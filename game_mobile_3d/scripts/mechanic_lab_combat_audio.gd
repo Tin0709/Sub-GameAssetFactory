@@ -284,7 +284,7 @@ const REACTION_POOL := 1
 const ATTACK_POOL := 2
 const STEP_POOL := 3
 const FLIGHT_POOL := 4
-enum WeaponCue { TRANSIENT, LAUNCH, CONTACT }
+enum WeaponCue { TRANSIENT, LAUNCH, CONTACT, SWING }
 # Fast successive dives can land 16 ticks apart at 60 Hz, within the 0.57 s samples.
 const SURFACE_LANDING_VOICE_COUNT := 3
 const SPATIAL_VOICE_DISTANCE := 35.0
@@ -669,8 +669,7 @@ static func _tool_group(tool: StringName, slot: int) -> StringName:
 func tool_swung(tool: StringName, point: Vector3, index: int, airborne: bool) -> void:
 	if enabled:
 		var group := _tool_group(tool, 3 if airborne else index)
-		_finish_weapon_samples(group)
-		_play(group, point, HIT_GAIN_DB)
+		_play_weapon_cue(group, point, HIT_GAIN_DB, false, WeaponCue.SWING)
 
 func tool_landed(tool: StringName, point: Vector3) -> void:
 	if enabled:
@@ -712,9 +711,10 @@ func _finish_weapon_samples(group: StringName) -> void:
 		job.call()
 	_weapon_sample_jobs.erase(group)
 
-func _play_weapon_cue(group: StringName, point: Vector3, gain: float, contact_onset := false) -> void:
+func _play_weapon_cue(group: StringName, point: Vector3, gain: float, contact_onset := false,
+		cue: WeaponCue = WeaponCue.TRANSIENT) -> void:
 	_finish_weapon_samples(group)
-	_play(group, point, gain, -1, contact_onset)
+	_play(group, point, gain, -1, contact_onset, false, cue)
 
 func crossbow_switched(equipped: bool, point: Vector3) -> void:
 	if enabled:
@@ -763,7 +763,8 @@ func _physics_process(_delta: float) -> void:
 
 func gauntlet_swung(point: Vector3, index: int, airborne: bool) -> void:
 	if enabled:
-		_play_weapon_cue(&"gauntlet_jump" if airborne else StringName("gauntlet_swing_%d" % index), point, HIT_GAIN_DB)
+		var group := &"gauntlet_jump" if airborne else StringName("gauntlet_swing_%d" % index)
+		_play_weapon_cue(group, point, HIT_GAIN_DB, false, WeaponCue.SWING)
 
 func gauntlet_slam_landed(point: Vector3) -> void:
 	if enabled:
@@ -1224,7 +1225,7 @@ func _next_stream(group: StringName, advance := true) -> AudioStream:
 	return choices[choice]
 
 func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
-		contact_onset := false, preview := false) -> AudioStreamPlayer3D:
+		contact_onset := false, preview := false, weapon_cue: WeaponCue = WeaponCue.TRANSIENT) -> AudioStreamPlayer3D:
 	if not _groups.has(group):
 		return null
 	# Separate enemy attack and reaction budgets keep the weapon tails audible.
@@ -1249,7 +1250,8 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 			slot = candidate
 			break
 	var frame := Engine.get_physics_frames() if event_frame < 0 else event_frame
-	var weapon_cue := WeaponCue.CONTACT if contact_onset else WeaponCue.TRANSIENT
+	if contact_onset:
+		weapon_cue = WeaponCue.CONTACT
 	if not preview and (group == &"crossbow_fire" or group == &"bow_fire"):
 		weapon_cue = WeaponCue.LAUNCH
 	if slot == -1:
@@ -1259,7 +1261,7 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 			ATTACK_POOL:
 				slot = _replace_attack_slot(first, start, group, frame, point)
 			WEAPON_POOL:
-				slot = _replace_weapon_slot(start, weapon_cue != WeaponCue.TRANSIENT, frame)
+				slot = _replace_weapon_slot(start, weapon_cue, frame)
 			FLIGHT_POOL:
 				# A regular Bow tail can yield to the charged or crossbow cue.
 				if group != &"bow_flight":
@@ -1296,22 +1298,37 @@ func _start_spatial_voice(voice: AudioStreamPlayer3D, stream: AudioStream, point
 	voice.pitch_scale = pitch
 	voice.play()
 
-func _replace_weapon_slot(start: int, onset: bool, frame: int) -> int:
+func _replace_weapon_slot(start: int, cue: WeaponCue, frame: int) -> int:
 	if _weapon_cues.is_empty():
 		return start # Surface-only audio uses round-robin.
-	var older_slot := -1
+	var priority := cue == WeaponCue.CONTACT or cue == WeaponCue.LAUNCH
+	var replacement := -1
+	var best_rank := 4
 	for offset in VOICES_PER_POOL:
 		var slot := (start + offset) % VOICES_PER_POOL
-		var playing_onset := _weapon_cues[slot] != WeaponCue.TRANSIENT
-		if onset and not playing_onset:
-			return slot
-		if older_slot >= 0 or onset != playing_onset or _started_frames[slot] >= frame:
-			continue
-		# Physics may advance several ticks before the mixer starts a queued voice.
-		if onset and _voices[slot].get_playback_position() < WEAPON_ONSET_SECONDS:
-			continue
-		older_slot = slot
-	return older_slot
+		var older := _started_frames[slot] < frame
+		var rank := 0
+		match _weapon_cues[slot]:
+			WeaponCue.TRANSIENT:
+				if cue == WeaponCue.TRANSIENT and not older:
+					continue
+				return slot
+			WeaponCue.SWING:
+				if cue == WeaponCue.TRANSIENT:
+					continue
+				var pending := not older or _voices[slot].get_playback_position() < WEAPON_ONSET_SECONDS
+				if pending and not priority:
+					continue
+				# A confirmed event can reclaim a pending swing if no tail can yield.
+				rank = 3 if pending else 1
+			_:
+				if not priority or not older or _voices[slot].get_playback_position() < WEAPON_ONSET_SECONDS:
+					continue
+				rank = 2
+		if rank < best_rank:
+			best_rank = rank
+			replacement = slot
+	return replacement
 
 func _replace_attack_slot(first: int, start: int, group: StringName, frame: int, point: Vector3) -> int:
 	# Confirmed hits can always reclaim a swing. Distant windups wait for its onset.
