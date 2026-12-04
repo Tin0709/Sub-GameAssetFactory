@@ -1272,11 +1272,11 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 				# Reject a crowded endpoint before spending a sweep on the approach.
 				direct_clear = _lab_path_end_clear(space, approach) and _lab_path_fraction(space, approach) >= 1.0 \
 					and not _shortcut_enters_terrain(space, approach)
-			if not direct_clear and distance <= _chase_peer_shortcut_distance \
-					and _target_visible and not _chase_detour_next.is_finite():
-				_chase_peer_shortcut_distance = 0.0
-				travel = _try_peer_flank_shortcut(space, travel, offset, stop_distance)
-				distance = travel.length()
+				if not direct_clear and distance <= _chase_peer_shortcut_distance \
+						and _target_visible and not _chase_detour_next.is_finite():
+					_chase_peer_shortcut_distance = 0.0
+					travel = _try_peer_flank_shortcut(space, travel, offset, stop_distance)
+					distance = travel.length()
 				if not direct_clear and _reconsider_wall_detour(space, travel, offset, stop_distance):
 					travel = (_chase_detour - global_position).slide(Vector3.UP)
 					distance = travel.length()
