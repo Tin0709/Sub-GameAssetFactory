@@ -2731,6 +2731,11 @@ func check_timed_projectile_impact_audio() -> void:
 	target.set_physics_process(false)
 	target.position = Vector3(3.0, 0.0, 0.0)
 	var audio = lab._combat_audio
+	AudioServer.add_bus()
+	var monitor := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(monitor, "ProjectileContactMonitor")
+	var capture := AudioEffectCapture.new()
+	AudioServer.add_bus_effect(monitor, capture)
 	for is_bow in [false, true]:
 		for fixture: String in ["target", "wall", "muzzle", "mute", "saturated_target", "saturated_wall"]:
 			lab._select_weapon(lab.Weapon.BOW if is_bow else lab.Weapon.CROSS_POLLINATOR)
@@ -2813,11 +2818,25 @@ func check_timed_projectile_impact_audio() -> void:
 						and voice.stream == stream and voice.global_position == point
 						and audio._next_choice[cue] == after,
 						"The %s impact keeps playing from the original contact after an equipment change" % label)
+					if saturated:
+						var old_bus := voice.bus
+						voice.bus = AudioServer.get_bus_name(monitor)
+						capture.clear_buffer()
+						var peak := 0.0
+						var deadline := Time.get_ticks_msec() + 500
+						while peak <= 0.001 and Time.get_ticks_msec() < deadline:
+							await process_frame
+							for frame in capture.get_buffer(capture.get_frames_available()):
+								peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
+						voice.bus = old_bus
+						check(peak > 0.001 and peak < 0.95, "The %s reaches the isolated Dummy mix" % label)
+						print("PROJECTILE_CONTACT_PCM ", label, " peak=", peak)
 					lab._set_combat_audio(false)
 					check(not voice.playing and voice.stream == null, "Muting still stops the retained %s impact" % label)
 			weapon.bolt_impact.disconnect(record_hit)
 			weapon.bolt_ended.disconnect(record_end)
 			weapon.reset()
+	AudioServer.remove_bus(monitor)
 	lab.free()
 	await create_timer(0.14).timeout
 
