@@ -17,6 +17,10 @@ const FENCE_MESH := "Art/Environment/PlainsA1/Props/Fence/SM_Fence_Straight.glb"
 const FENCE_SHA := "b9d970918f988775c2b51d7b7dcda485297ccc97329f3c21703f7176fa8f3104"
 const FENCE_ATLAS := "Materials/Master/Lovika/Overrides/Textures/Overworld/T_OverworldAtlas_D.png"
 const FENCE_ATLAS_SHA := "4db8d16e986366be22626ae82e1a9af5382f6987eff0f782ab5a72805292f397"
+const TOWN_HOUSE_MESH := "Art/Environment/Town/Architecture/Houses/SM_Town_GenericHouseD.glb"
+const TOWN_HOUSE_SHA := "6fbfecd492721cec699183956505464c44268ca05450eddd1e3553ee731e2205"
+const TOWN_HOUSE_ATLAS := "Art/Environment/Town/Architecture/VillageMerchant/T_VillageMerchantShop.png"
+const TOWN_HOUSE_ATLAS_SHA := "7e856adc66908ab6847fb1c4fe0fb80b96ff9fbd16d4f41e07be1a03db87a1eb"
 const AUDIO_EDITION := "extracted/2026-10-26 12-46-42/Game/Spicewood/Audio/Wwise/"
 const WATERFALL_AUDIO := "sfx_prop_waterMill_waterfall_lp_Play_00.ogg"
 const WATERFALL_SHA := "a1c2b68c3ec94e64db1ad3719ab7749b41c2c4bfd299d1f4880892e9918d7f29"
@@ -210,6 +214,18 @@ func fence_mesh() -> Mesh:
 					fence_verified = true
 					return imported
 	return _extract_fence_mesh(model("kit","fence"))
+
+
+func town_house_scale_reference() -> Node3D:
+	var root := _external_directory("MD2_RESEARCH_ROOT", "Desktop/MD2 Research")
+	if root.is_empty():
+		return null
+	var edition := root.path_join("extracted").path_join(SOURCE_EDITION)
+	var file := edition.path_join(TOWN_HOUSE_MESH)
+	if not _matches_digest(file, TOWN_HOUSE_SHA) \
+			or not _matches_digest(edition.path_join(TOWN_HOUSE_ATLAS), TOWN_HOUSE_ATLAS_SHA):
+		return null
+	return _read_glb(file)
 
 
 func _extract_fence_mesh(object: Node3D) -> Mesh:

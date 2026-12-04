@@ -12,6 +12,8 @@ const DayNight = preload("res://scripts/biome_day_night.gd")
 const CAMERA_OFFSET := Vector3(12, 15, 16)
 const CAMERA_ZOOM_STEP := 0.84
 const REVIEW_HOURS := [6., 12., 18.5, 22.]
+const MD2_HOUSE_PLOT := Vector2(109.5, -18.5)
+const MD2_HOUSE_VIEW := Vector2(102., -14.)
 const LINTEL_CLEARANCE := {
 	"gas_station": AABB(Vector3(-1.904,1.872,-.31),Vector3(.918,.30,.68)),
 	"farmhouse": AABB(Vector3(-.585,2.102,2.15),Vector3(.944,.27,.55)),
@@ -39,11 +41,16 @@ var _overview_fit_size := 0.0
 var _roofs: Array[Dictionary] = []
 var _doors: Array[Dictionary] = []
 var _shutters: Array[Dictionary] = []
+var _house_comparison: Node3D
+var _comparison_return := Vector2.ZERO
+var _comparison_zoom := 0.
+var _comparison_overview := false
 
 @onready var gameplay_camera: Camera3D = $Camera3D
 @onready var overview_camera: Camera3D = $OverviewCamera
 @onready var _gameplay_size := gameplay_camera.size
 @onready var _overview_home := overview_camera.position
+@onready var _review_help: String = $HUD/Help.text
 
 
 func _enter_tree() -> void:
@@ -92,6 +99,8 @@ func _ready() -> void:
 	build_msec = Time.get_ticks_msec() - started
 	map_ready = true
 	sources.release()
+	if review_enabled and OS.has_feature("editor"):
+		$HUD/Help.text = _review_help + "   ·   K So tỷ lệ nhà MD2"
 	print("THE_CREEK_READY districts=%d buildings=%d oak_variants=%d trees=%d terrain_md2=%s water_md2_inputs=%s time_ms=%d missing=%s" %
 			[_districts.size(), placed_buildings, sources.oak_variants, dressing.tree_count, sources.terrain_verified,
 			sources.water_verified, build_msec, sources.missing])
@@ -558,6 +567,52 @@ func _set_review_title() -> void:
 	DisplayServer.window_set_title("The Creek | GameAssetFactory")
 
 
+func _toggle_house_comparison() -> void:
+	if not OS.has_feature("editor"):
+		return
+	if is_instance_valid(_house_comparison):
+		remove_child(_house_comparison)
+		_house_comparison.queue_free()
+		_house_comparison = null
+		gameplay_camera.size = _comparison_zoom
+		move_player(_comparison_return)
+		set_overview(_comparison_overview)
+		$HUD/Help.text = _review_help + "   ·   K So tỷ lệ nhà MD2"
+		return
+	var reference := sources.town_house_scale_reference()
+	if reference == null:
+		$HUD/Help.text = _review_help + "\nK Thử lại đối chiếu MD2 · Thiếu file mẫu đã xác thực"
+		return
+	var visual := reference.get_node("Model") as MeshInstance3D
+	var bounds := visual.get_aabb()
+	var ground := surface_height(MD2_HOUSE_PLOT.x, MD2_HOUSE_PLOT.y)
+	var cottage := district("Neighborhood").get_node("EastFarmCottage") as Node3D
+	_house_comparison = Node3D.new()
+	_house_comparison.name = "MD2HouseScaleComparison"
+	add_child(_house_comparison)
+	_house_comparison.add_child(reference)
+	reference.position = Vector3(MD2_HOUSE_PLOT.x, ground - bounds.position.y, MD2_HOUSE_PLOT.y)
+	visual.create_trimesh_collision()
+	_add_house_comparison_label("The Creek · Terracotta Cottage", cottage.position + Vector3(0., .06, 4.15))
+	_add_house_comparison_label("MD2 · Town House D", Vector3(MD2_HOUSE_PLOT.x, ground + .06, MD2_HOUSE_PLOT.y + 4.15))
+	_comparison_return = Vector2(player.position.x, player.position.z)
+	_comparison_zoom = gameplay_camera.size
+	_comparison_overview = _overview
+	set_overview(false)
+	gameplay_camera.size = 18.
+	move_player(MD2_HOUSE_VIEW)
+	$HUD/Help.text = _review_help + "   ·   K Kết thúc đối chiếu"
+
+
+func _add_house_comparison_label(caption: String, where: Vector3) -> void:
+	var label := Label3D.new()
+	label.text = caption
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.pixel_size = .006
+	label.position = where + Vector3.UP * .38
+	_house_comparison.add_child(label)
+
+
 func _follow_camera(delta: float) -> void:
 	var jump_active: bool = player.get("jump_active") == true
 	if delta > 0. and player.is_on_floor() and not jump_active:
@@ -615,6 +670,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_T: _roof_cutaway = not _roof_cutaway
 		KEY_Y: set_hour(DayNight.next_hour(hour, REVIEW_HOURS))
 		KEY_U: cycle_enabled = not cycle_enabled
+		KEY_K:
+			if not OS.has_feature("editor"):
+				return
+			_toggle_house_comparison()
 		KEY_M:
 			_review_index = (_review_index + 1) % Layout.REVIEW_POINTS.size()
 			var site: Vector2 = Layout.REVIEW_POINTS.values()[_review_index]
