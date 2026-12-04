@@ -1224,6 +1224,11 @@ func check_elevated_baby_sight() -> void:
 	lab.free()
 
 func run() -> void:
+	if "--paired-retreat" in OS.get_cmdline_user_args():
+		await check_paired_retreat_pockets()
+		print("LAB_PAIRED_RETREAT failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--peer-pocket" in OS.get_cmdline_user_args():
 		await check_peer_pockets()
 		print("LAB_PEER_POCKET failures=", failures)
@@ -1342,6 +1347,7 @@ func run() -> void:
 	await check_detour_between_live_blockers(3)
 	await check_detour_between_live_blockers(100)
 	await check_peer_pockets()
+	await check_paired_retreat_pockets()
 	await check_live_route_replan()
 	await check_floor_edge_pursuit(1, 0.0, false)
 	await check_floor_edge_pursuit(100, deg_to_rad(27.0), true)
@@ -1364,6 +1370,82 @@ func check_peer_pockets() -> void:
 	await check_peer_pocket(100, false)
 	await check_peer_pocket(200, true)
 	await check_peer_pocket(100, false, true)
+
+func check_paired_retreat_pockets() -> void:
+	await check_paired_retreat_pocket(false, false)
+	await check_paired_retreat_pocket(true, false)
+	await check_paired_retreat_pocket(false, true)
+
+
+func check_paired_retreat_pocket(baby: bool, rear_blocked: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player.set_physics_process(false)
+	var target := Vector3(2.901604414, 0.02, -1.123481750) if baby else Vector3(-2.872777462, 0.02, 0.635471582)
+	lab.player.global_position = target
+	var group := spawn_detour_group(lab, 100 if baby else 200, baby)
+	if group == null:
+		lab.free()
+		return
+	group.get_child(0).free()
+	if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, baby):
+		failures.append("Could not spawn the two-contact chaser")
+		lab.free()
+		return
+	var chaser := group.get_children().back() as ZOMBIE
+	chaser.set_physics_process(false)
+	var origin := Vector3(0.0, 0.02, 0.0)
+	var towards := (target - origin).normalized()
+	chaser.global_position = origin
+	chaser.rotation.y = atan2(towards.x, towards.z)
+	chaser.reset_physics_interpolation()
+	var points: Array[Vector3] = [
+		Vector3(0.631555736, 0.02, 0.314937234),
+		Vector3(0.325372875, 0.02, -0.622984886),
+		Vector3(-0.182626337, 0.02, 0.839701593),
+		Vector3(-0.542689145, 0.02, -0.824233234),
+	] if baby else [
+		Vector3(-0.705749273, 0.02, -0.522698879),
+		Vector3(-0.657756805, 0.02, 0.677336752),
+		Vector3(0.058245938, 0.02, -1.087762237),
+		Vector3(0.519829690, 0.02, 0.949020922),
+	]
+	if rear_blocked:
+		points.append(origin - towards * 0.89)
+	for i in points.size():
+		var peer := group.get_child(i) as ZOMBIE
+		peer.global_position = points[i]
+		peer.reset_physics_interpolation()
+	for i in 4:
+		await physics_frame
+	chaser._target_aggressive = true
+	chaser._target_visible = true
+	chaser._last_seen_position = target
+	chaser.animation.play(chaser._living_clip(ZOMBIE.IDLE), 0.0)
+	chaser.animation.advance(0.0)
+	chaser.set_physics_process(true)
+	var damage: Array[int] = []
+	chaser.melee_hit.connect(func(amount: int): damage.append(amount))
+	var retreat := 0.0
+	var hit_tick := -1
+	for tick in 300:
+		await physics_frame
+		retreat = maxf(retreat, (origin - chaser.global_position).dot(towards))
+		if not damage.is_empty():
+			hit_tick = tick + 1
+			break
+	if rear_blocked:
+		if retreat > 0.12 or not damage.is_empty():
+			failures.append("A rear blocker must close the two-contact retreat")
+	elif retreat < 0.35 or damage != [ZOMBIE.BABY_MELEE_DAMAGE if baby else ZOMBIE.MELEE_DAMAGE]:
+		failures.append("The chaser should find the shared retreat and reach melee (baby: %s)" % baby)
+	print("LAB_PAIRED_RETREAT_CASE baby=", baby, " rear_blocked=", rear_blocked,
+		" retreat_m=", retreat, " hit_tick=", hit_tick, " damage=", damage)
+	lab.free()
+	await physics_frame
+
 
 func check_peer_pocket(member_count: int, baby: bool, closed := false) -> void:
 	var lab := LAB.instantiate()
