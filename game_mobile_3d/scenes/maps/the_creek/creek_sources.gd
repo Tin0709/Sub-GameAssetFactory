@@ -290,6 +290,9 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 					object = _read_glb(root.path_join("shops_rooms").path_join(key + ".glb"),true)
 					if object != null:
 						object.set_meta(&"shops_rooms",true)
+						if OS.get_environment("GAF_THE_CREEK_SHOPS_WALLS") != "baseline":
+							var walls := root.path_join("shops_wall_finish").path_join(key + ".glb")
+							_replace_building_mesh(object,walls,"Shell_Interior_Walls",&"wall_source_glb")
 				if object == null:
 					object = _read_glb(root.path_join("retail_materials").path_join(key + ".glb"),true)
 			if folder == "buildings" and id in ["barn","workshop"] \
@@ -322,7 +325,8 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 					object = _read_pigmented_glb(file,"Cottages - ")
 				if object != null and id in ["house_gray", "house_charcoal", "house_red"] \
 						and OS.get_environment("GAF_THE_CREEK_COTTAGE_EAVES") != "baseline":
-					_replace_roof(object, root.path_join("cottage_eaves/buildings").path_join(id + ".glb"), "Cottages - ")
+					var roof := root.path_join("cottage_eaves/buildings").path_join(id + ".glb")
+					_replace_building_mesh(object,roof,"Roof_*",&"roof_source_glb","Cottages - ")
 			elif folder == "gas_forecourt/buildings":
 				object = _read_pigmented_glb(file,"Gas Forecourt - ")
 			elif folder == "clinic_approach/kit":
@@ -331,7 +335,8 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 				object = _read_glb(file,true)
 			if object != null and key == "motel_guest_rooms/buildings/small_motel" \
 					and OS.get_environment("GAF_THE_CREEK_MOTEL_ROOF") != "baseline":
-				_replace_roof(object, root.path_join("motel_roof/buildings/small_motel.glb"), "Small Motel - ")
+			var roof := root.path_join("motel_roof/buildings/small_motel.glb")
+			_replace_building_mesh(object,roof,"Roof_*",&"roof_source_glb","Small Motel - ")
 		if object == null:
 			if not optional and not missing.has(key):
 				missing.append(key)
@@ -340,22 +345,23 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 	return _assets[key].duplicate() as Node3D
 
 
-func _replace_roof(building: Node3D, file: String, material_prefix: String) -> void:
-	var roofs := building.find_children("Roof_*", "MeshInstance3D", true, false)
-	if roofs.size() != 1:
+func _replace_building_mesh(building: Node3D, file: String, mesh_pattern: String,
+		source_key: StringName, material_prefix := "") -> void:
+	var matches := building.find_children(mesh_pattern,"MeshInstance3D",true,false)
+	if matches.size() != 1:
 		return
-	var variant := _read_pigmented_glb(file, material_prefix)
+	var variant := _read_glb(file,true) if material_prefix.is_empty() else _read_pigmented_glb(file,material_prefix)
 	if variant == null:
 		return
 	var replacement := variant as MeshInstance3D
 	if replacement == null:
-		var meshes := variant.find_children("Roof_*", "MeshInstance3D", true, false)
+		var meshes := variant.find_children(mesh_pattern,"MeshInstance3D",true,false)
 		if meshes.size() == 1:
 			replacement = meshes[0] as MeshInstance3D
-	var roof := roofs[0] as MeshInstance3D
-	if replacement != null and replacement.mesh != null and roof.transform.is_equal_approx(replacement.transform):
-		roof.mesh = replacement.mesh
-		roof.set_meta(&"roof_source_glb", file)
+	var visual := matches[0] as MeshInstance3D
+	if replacement != null and replacement.mesh != null and visual.transform.is_equal_approx(replacement.transform):
+		visual.mesh = replacement.mesh
+		visual.set_meta(source_key,file)
 	variant.free()
 
 
