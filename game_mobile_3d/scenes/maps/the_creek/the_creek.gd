@@ -152,7 +152,12 @@ func _place_building(item: Array) -> void:
 			and OS.get_environment("GAF_THE_CREEK_ROADSIDE") != "baseline" \
 			and OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
 		if id == "gas_station" and OS.get_environment("GAF_THE_CREEK_GAS_STORE") != "baseline":
-			model = sources.model("gas_store_scale/buildings",id,true)
+			if OS.get_environment("GAF_THE_CREEK_GAS_FORECOURT") != "baseline":
+				model = sources.model("gas_forecourt/buildings",id,true)
+				if model != null:
+					model.set_meta(&"gas_forecourt",true)
+			if model == null:
+				model = sources.model("gas_store_scale/buildings",id,true)
 			if model != null:
 				model.set_meta(&"gas_store_extended",true)
 		if id == "small_motel" and OS.get_environment("GAF_THE_CREEK_MOTEL") != "baseline":
@@ -220,6 +225,8 @@ func _place_building(item: Array) -> void:
 				if model.get_meta(&"clinic_rooms",false):
 					room_swing = Layout.CLINIC_SWINGS.get(label,0.)
 				elif model.get_meta(&"fire_clearances",false) and label == "Door_Office_Passage":
+					room_swing = -1.39
+				elif model.get_meta(&"gas_forecourt",false) and label == "Door_Rear":
 					room_swing = -1.39
 				_register_door(mesh,room_swing,model.get_meta(&"fire_clearances",false))
 		_attach_furnishing_collision(model,id)

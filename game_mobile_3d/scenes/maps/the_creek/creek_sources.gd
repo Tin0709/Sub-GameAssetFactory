@@ -284,6 +284,8 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 			var file := root.path_join(key + ".glb")
 			if folder == "cottage_frontages/buildings":
 				object = _read_pigmented_glb(file,"Cottages - ")
+			elif folder == "gas_forecourt/buildings":
+				object = _read_pigmented_glb(file,"Gas Forecourt - ")
 			else:
 				object = _read_glb(file,true)
 		if object == null:
