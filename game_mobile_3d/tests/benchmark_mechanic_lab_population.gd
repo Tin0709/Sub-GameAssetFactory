@@ -8,6 +8,7 @@ extends SceneTree
 ## Add --crowd-release to measure the crowd's response to a jump and run to the left.
 ## Use --crowd-release=right for the same input toward the other side.
 ## Add --death-burst=25 with --population=100 to defeat 25 in one tick while the other 75 stay active.
+## Use --death-burst=0 to measure the same window with the whole crowd still active.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
 ## Add --camera-size=30 to set the initial orthographic zoom.
 ## Add --view-audit to count living zombie centers and outstanding poses before each draw.
@@ -15,6 +16,7 @@ extends SceneTree
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
 ## Add --hide-contact-sparks to measure the same simulated bursts without drawing them.
 ## Add --frame-trace=user://population-frames.json to save per-frame timing after the run.
+## On rendered runs, the frame trace also times the first draw after the burst callbacks.
 ## Add --hash-state in a separate diagnostic run to compare simulation state at each physics tick.
 
 class PhysicsCallbackTail extends Node:
@@ -77,6 +79,8 @@ var physics_window_ms: Array[float] = []
 var physics_callbacks_ms: Array[float] = []
 var physics_remaining_ms: Array[float] = []
 var death_burst_callbacks_end_us := 0
+var death_first_draw_start_us := 0
+var death_first_draw_end_us := 0
 var render_cpu_ms: Array[float] = []
 var render_gpu_ms: Array[float] = []
 var draw_peak := 0
@@ -89,7 +93,7 @@ var voices_peak := 0
 var player_hits := 0
 var combo_weapon := ""
 var combo_seconds := COMBO_SECONDS
-var death_burst_size := 0
+var death_burst_size := -1
 var crowd_release_direction := ""
 var use_hud_spawn := false
 var failures: Array[String] = []
@@ -139,8 +143,8 @@ func run() -> void:
 			combo_seconds = float(seconds.to_int())
 		elif arg.begins_with("--death-burst="):
 			var count := arg.trim_prefix("--death-burst=")
-			if not count.is_valid_int() or count.to_int() < 1:
-				printerr("--death-burst expects a positive integer")
+			if not count.is_valid_int() or count.to_int() < 0:
+				printerr("--death-burst expects a nonnegative integer")
 				quit(2)
 				return
 			death_burst_size = count.to_int()
@@ -175,7 +179,7 @@ func run() -> void:
 		printerr("Choose a combo workload from ", COMBO_WEAPONS.keys())
 		quit(2)
 		return
-	if death_burst_size > 0 and (death_burst_size > counts.min() or not combo_weapon.is_empty()):
+	if death_burst_size >= 0 and (death_burst_size > counts.min() or not combo_weapon.is_empty()):
 		printerr("--death-burst must fit every selected population and uses the simultaneous defeat workload")
 		quit(2)
 		return
@@ -386,11 +390,13 @@ func run_population() -> void:
 	# Inject a simultaneous burst at the Lab's confirmed-contact entry point.
 	# This exercises damage, death, sound and VFX on the real living poses.
 	# The fixture deliberately bypasses melee targeting and range checks.
-	var burst_size := death_burst_size if death_burst_size > 0 else population
+	var burst_size := death_burst_size if death_burst_size >= 0 else population
 	var targets := group.get_children()
 	var prior_melee_hits := player_hits
 	start_phase("death")
 	death_burst_callbacks_end_us = 0
+	death_first_draw_start_us = 0
+	death_first_draw_end_us = 0
 	var hit_started := Time.get_ticks_usec()
 	for i in burst_size:
 		var zombie := targets[i] as Zombie
@@ -426,9 +432,15 @@ func run_population() -> void:
 		"first_tick_ragdolls": first_tick_ragdolls, "active_ragdoll_ticks": active_ragdoll_ticks,
 		"survivors": living,
 	}
-	if death_burst_size > 0:
+	if death_burst_size >= 0:
 		result["burst_size"] = burst_size
 		result["survivor_melee_hits"] = player_hits - prior_melee_hits
+	if not frame_trace_path.is_empty() and DisplayServer.get_name() != "headless":
+		if death_first_draw_start_us < hit_started or death_first_draw_end_us < death_first_draw_start_us:
+			failures.append("%d: The first draw after the burst was not measured" % population)
+		else:
+			result["hit_to_first_draw_end_ms"] = (death_first_draw_end_us - hit_started) / 1000.0
+			result["first_draw_window_ms"] = (death_first_draw_end_us - death_first_draw_start_us) / 1000.0
 	print("POPULATION_DEATH ", JSON.stringify(result))
 	var expected_survivors := population - burst_size
 	if living != expected_survivors or remaining.size() != expected_survivors:
@@ -803,6 +815,8 @@ func sample_frame() -> void:
 
 func mark_pre_draw() -> void:
 	pre_draw_us = Time.get_ticks_usec()
+	if phase == "death" and death_burst_callbacks_end_us > 0 and death_first_draw_start_us == 0:
+		death_first_draw_start_us = pre_draw_us
 
 func sample_view() -> void:
 	if phase.is_empty():
@@ -820,6 +834,8 @@ func sample_view() -> void:
 
 func mark_post_draw() -> void:
 	post_draw_us = Time.get_ticks_usec()
+	if phase == "death" and death_first_draw_start_us > 0 and death_first_draw_end_us == 0:
+		death_first_draw_end_us = post_draw_us
 
 func record_frame_trace(now_us: int, frame_start_us: int) -> void:
 	if not phase.is_empty() and last_frame_us > 0:
