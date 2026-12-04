@@ -86,6 +86,8 @@ func landscape_materials(terrain: CreekTerrain) -> Dictionary:
 	terrain_verified = tiles != null and tiles.get_layers() >= 5
 	var textures: Array[ImageTexture] = []
 	var shoreline: ImageTexture
+	var ridge_tread: ImageTexture
+	var ridge_bounds := CreekTerrain.ridge_tread_bounds()
 	if terrain_verified:
 		for index: int in range(5):
 			var tile := tiles.get_layer_data(index)
@@ -95,6 +97,8 @@ func landscape_materials(terrain: CreekTerrain) -> Dictionary:
 			textures.append(ImageTexture.create_from_image(tile))
 	if terrain_verified:
 		shoreline = ImageTexture.create_from_image(terrain.shoreline_image())
+		if OS.get_environment("GAF_THE_CREEK_RIDGE_FINISH") != "baseline":
+			ridge_tread = ImageTexture.create_from_image(CreekTerrain.ridge_tread_image())
 	var result := {}
 	for surface: StringName in SURFACE_COLOR:
 		var material := StandardMaterial3D.new()
@@ -150,9 +154,16 @@ func landscape_materials(terrain: CreekTerrain) -> Dictionary:
 			var bedrock := ShaderMaterial.new()
 			bedrock.shader = preload("res://scenes/maps/the_creek/creek_bedrock.gdshader")
 			bedrock.set_shader_parameter("source_tile",material.albedo_texture)
+			if ridge_tread != null:
+				bedrock.set_shader_parameter("ridge_detail", true)
+				bedrock.set_shader_parameter("ridge_domain", Vector4(ridge_bounds.position.x,
+					ridge_bounds.position.y,ridge_bounds.size.x,ridge_bounds.size.y))
 			if surface == &"ridge_path":
 				bedrock.set_shader_parameter("worn_path",true)
 				bedrock.set_shader_parameter("source_dirt",textures[TILE_LAYER[&"dirt"]])
+				if ridge_tread != null:
+					bedrock.set_shader_parameter("ridge_tread",ridge_tread)
+					bedrock.set_shader_parameter("ridge_tread_range",CreekTerrain.RIDGE_TREAD_RANGE)
 			result[surface] = bedrock
 		else:
 			result[surface] = material

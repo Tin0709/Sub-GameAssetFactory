@@ -9,6 +9,8 @@ const Z_MIN := -96
 const Z_MAX := 96
 const CHUNK_SIZE := 16
 const SCENIC_DEPTH := 24
+const RIDGE_TREAD_RANGE := 3.0
+const RIDGE_TREAD_TEXELS_PER_METRE := 2.0
 const _SCENIC_MATERIALS: Array[StringName] = [&"grass", &"rock", &"road", &"sidewalk", &"streambed"]
 const _SCENIC_UV := [0.83, 1.0, 1.0, 1.8, 1.0]
 enum ScenicSurface { GRASS, ROCK, ROAD, SIDEWALK, STREAMBED }
@@ -65,6 +67,41 @@ static func creek_points_world() -> PackedVector2Array:
 	for site_point: Vector2 in CREEK_POINTS_SITE:
 		world_points.append(site_to_world(site_point))
 	return world_points
+
+
+static func ridge_tread_bounds() -> Rect2:
+	var start := Geography.site_to_world(Geography.RIDGE_BOUNDS.position).floor()
+	var end_site := Vector2(Geography.RIDGE_BOUNDS.end.x, Geography.RIDGE_TRAIL[0].y)
+	var end := Geography.site_to_world(end_site).ceil()
+	return Rect2(start, end-start).grow(RIDGE_TREAD_RANGE)
+
+
+## A small distance field anchored to the same routes used to shape the terrain.
+static func ridge_tread_image() -> Image:
+	var bounds := ridge_tread_bounds()
+	var size := Vector2i(bounds.size * RIDGE_TREAD_TEXELS_PER_METRE)
+	var image_rect := Rect2i(Vector2i.ZERO, size)
+	var pixels := PackedByteArray()
+	pixels.resize(size.x * size.y)
+	pixels.fill(255)
+	for path: Array in [Geography.RIDGE_TRAIL, Geography.RIDGE_NEIGHBORHOOD_LINK]:
+		for index: int in range(1,path.size()):
+			var a := Geography.site_to_world(path[index-1])
+			var b := Geography.site_to_world(path[index])
+			var lo := (a.min(b)-bounds.position-Vector2.ONE*RIDGE_TREAD_RANGE) * RIDGE_TREAD_TEXELS_PER_METRE
+			var hi := (a.max(b)-bounds.position+Vector2.ONE*RIDGE_TREAD_RANGE) * RIDGE_TREAD_TEXELS_PER_METRE
+			var stamp := Rect2i(Vector2i(lo.floor()), Vector2i(hi.ceil()-lo.floor())).intersection(image_rect)
+			var segment := b-a
+			var inverse_length_squared := 1.0/segment.length_squared()
+			for y: int in range(stamp.position.y,stamp.end.y):
+				for x: int in range(stamp.position.x,stamp.end.x):
+					var point := bounds.position+(Vector2(x,y)+Vector2(0.5,0.5))/RIDGE_TREAD_TEXELS_PER_METRE
+					var fraction := clampf((point-a).dot(segment)*inverse_length_squared,0.,1.)
+					var distance_m := point.distance_to(a+segment*fraction)
+					var encoded := roundi(255.0*minf(distance_m/RIDGE_TREAD_RANGE,1.0))
+					var cell := x+y*size.x
+					pixels[cell] = mini(pixels[cell],encoded)
+	return Image.create_from_data(size.x,size.y,false,Image.FORMAT_R8,pixels)
 
 
 ## Half cells at the north and south map edges cannot support a full block.
