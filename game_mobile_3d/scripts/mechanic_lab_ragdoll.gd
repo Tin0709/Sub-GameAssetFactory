@@ -3115,9 +3115,13 @@ func _slide_wall_shoulder_anchors() -> void:
 		var spec: Dictionary = source_joints[name]
 		var gap: Vector3 = (core.transform * spec.parent_frame).origin - (state.transform * spec.child_frame).origin
 		var distance := gap.length()
-		if distance <= min_gap:
+		# Start the existing wall slide sooner when the launch keeps loading the trapped arm.
+		var early_inward_contact := initial_collision and _limit_first_contact_stretch and reconcile_attack_shoulders \
+			and not sweep_baby_attack_handoff and not use_tuned_wall_sweep \
+			and distance > 3.0 * SOURCE_ANCHOR_TOLERANCE and distance <= min_gap
+		if distance <= min_gap and not early_inward_contact:
 			continue
-		if initial_collision and not use_tuned_wall_sweep and _restore_arm_across_wall(limb, state, core, gap):
+		if not early_inward_contact and initial_collision and not use_tuned_wall_sweep and _restore_arm_across_wall(limb, state, core, gap):
 			continue
 		var contacts := state.get_contact_count()
 		var free_torso := core.get_contact_count() == 0
@@ -3136,6 +3140,9 @@ func _slide_wall_shoulder_anchors() -> void:
 			var wall := (_projection_hit.get_collider() if swept else state.get_contact_collider_object(i)) as PhysicsBody3D
 			var normal := _projection_hit.get_collision_normal() if swept else state.get_contact_local_normal(i)
 			if not _is_fixed_wall(wall) or absf(normal.y) >= MAX_WALL_NORMAL_Y:
+				continue
+			if early_inward_contact and (swept or not free_torso or state.linear_velocity.dot(normal) >= 0.0 \
+					or _shoulder_wall_penetration(limb, state) <= TERRAIN_DEEP_OVERLAP):
 				continue
 			var normal_gap := gap.dot(normal)
 			if swept and not use_tuned_wall_sweep and normal_gap > 0.0 \
