@@ -242,6 +242,8 @@ func _place_building(item: Array) -> void:
 
 func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 	var furniture: Array = Layout.INTERIOR_COLLISION.get(id, [])
+	if model.get_meta(&"shops_rooms",false):
+		furniture = Layout.SHOPS_ROOM_COLLISION
 	if model.get_meta(&"motel_circulation",false):
 		furniture = furniture.duplicate()
 		furniture[1] = [Vector3(-1.183,.559,-1.730),Vector3(1.500,1.071,2.258)]

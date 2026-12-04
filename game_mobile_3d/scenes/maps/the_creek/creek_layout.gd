@@ -138,6 +138,37 @@ const GAS_STORE_REAR_FURNITURE_COLLISION := [
 	[Vector3(.631,.181,-4.158),Vector3(.302,.316,.276)], # Mop bucket
 	[Vector3(2.834,.446,-1.006),Vector3(.649,.808,1.002)], # Chest freezer
 ]
+const SHOPS_ROOM_COLLISION := [
+	# Grocery display runs and both legs of the checkout.
+	[Vector3(-7.395,.818,-.100),Vector3(.863,1.494,2.885)],
+	[Vector3(-4.855,.819,-.100),Vector3(.863,1.496,2.885)],
+	[Vector3(-10.582,1.16,-.740),Vector3(.684,2.18,2.994)], # Refrigerators
+	[Vector3(-9.325,.500,2.550),Vector3(2.85,.858,.730)],
+	[Vector3(-10.425,.500,1.915),Vector3(.650,.858,.730)],
+	[Vector3(-9.745,.965,-2.853),Vector3(1.68,1.788,.592)], # Stock shelves
+	[Vector3(-6.410,.965,-2.853),Vector3(1.66,1.788,.592)],
+	[Vector3(-9.865,.451,-2.010),Vector3(.592,.760,.592)], # Service cart
+	# Diner booths, stools, counter and cook line.
+	[Vector3(-1.555,.557,2.120),Vector3(1.508,.972,1.808)],
+	[Vector3(-1.555,.557,.300),Vector3(1.508,.972,1.808)],
+	[Vector3(.605,.415,2.105),Vector3(.396,.690,.396)],
+	[Vector3(.605,.415,1.300),Vector3(.396,.690,.396)],
+	[Vector3(.605,.415,.490),Vector3(.396,.690,.396)],
+	[Vector3(1.155,.561,1.419),Vector3(.635,.980,2.918)],
+	[Vector3(1.728,.561,2.506),Vector3(.716,.980,.744)],
+	[Vector3(2.665,.545,-.480),Vector3(.812,.948,.897)], # Range
+	[Vector3(2.665,2.050,-.476),Vector3(.926,.503,1.048)], # Range hood
+	[Vector3(2.763,.490,1.307),Vector3(.710,.838,1.640)], # Prep and sink
+	# Garage lift columns are separate. Leave a drivable lane between them.
+	[Vector3(5.315,1.149,1.390),Vector3(.271,2.154,.300)],
+	[Vector3(7.485,1.149,1.390),Vector3(.271,2.154,.300)],
+	[Vector3(8.385,.579,-.710),Vector3(2.22,1.016,.603)],
+	[Vector3(10.215,1.013,-.650),Vector3(1.302,1.884,.620)],
+	[Vector3(10.495,.600,.240),Vector3(.778,1.058,.487)],
+	[Vector3(10.455,.146,1.780),Vector3(.708,.150,.708)],
+	[Vector3(10.575,.240,2.510),Vector3(.682,.338,.640)],
+]
+
 const INTERIOR_COLLISION := {
 	"gas_station":[
 		[Vector3(-1.30,.54,-1.25),Vector3(.48,.99,1.29)],
