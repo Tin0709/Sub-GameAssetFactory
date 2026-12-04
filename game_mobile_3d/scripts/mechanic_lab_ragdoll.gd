@@ -1094,7 +1094,7 @@ static func _is_fixed_wall(body: Object) -> bool:
 
 func _handoff_arm_needs_clearance(space: PhysicsDirectSpaceState3D, overlaps: Array[Dictionary]) -> bool:
 	var wall_shapes := 0
-	var floor_body := _flat_floor.get_parent() as PhysicsBody3D
+	var floor_body := _flat_floor.get_parent()
 	for hit in overlaps:
 		var blocker: Object = hit.collider
 		if blocker != floor_body and _is_fixed_wall(blocker):
@@ -2394,7 +2394,7 @@ func _stabilize_baby_contact_leg_cones() -> void:
 	var upper_wall_contact := false
 	var floor_contact := false
 	var contacts_checked := false
-	var floor_body := _flat_floor.get_parent()
+	var floor_body := _flat_floor.get_parent() as PhysicsBody3D
 	for joint in _source_anchor_projections:
 		if joint.name not in ["Leg.L", "Leg.R"]:
 			continue
@@ -2411,7 +2411,9 @@ func _stabilize_baby_contact_leg_cones() -> void:
 			_set_source_joint_bias(joint.joint, INVERTED_CONE_BIAS)
 			continue
 		var predicted := alignment >= CONE_SUPPORT_OVERSHOOT_COS
-		var hip_opening_near_limit := predicted and alignment <= BABY_WALL_HIP_APPROACH_COS +			and core.get_contact_count() == 0 and state.get_contact_count() == 0 +			and parent_frame.origin.distance_squared_to(child_frame.origin) > BABY_WALL_HIP_APPROACH_GAP ** 2
+		var hip_opening_near_limit := predicted and alignment <= BABY_WALL_HIP_APPROACH_COS \
+			and core.get_contact_count() == 0 and state.get_contact_count() == 0 \
+			and parent_frame.origin.distance_squared_to(child_frame.origin) > BABY_WALL_HIP_APPROACH_GAP ** 2
 		var approaching_limit := false
 		var separating := false
 		if predicted:
@@ -2458,7 +2460,9 @@ func _stabilize_baby_contact_leg_cones() -> void:
 				if not hip_opening_near_limit or not upper_wall_contact or floor_body == null:
 					continue
 				var travel := state.linear_velocity * (2.0 * state.step)
-				if not _test_projection_motion(joint.body, state.transform, travel, floor_body.get_rid()) +						or absf(_projection_hit.get_collision_normal().y) >= MAX_WALL_NORMAL_Y +						or not _is_fixed_wall(_projection_hit.get_collider()):
+				if not _test_projection_motion(joint.body, state.transform, travel, floor_body.get_rid()) \
+						or absf(_projection_hit.get_collision_normal().y) >= MAX_WALL_NORMAL_Y \
+						or not _is_fixed_wall(_projection_hit.get_collider()):
 					continue
 		_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
 
