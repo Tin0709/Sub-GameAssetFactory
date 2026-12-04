@@ -1441,6 +1441,8 @@ func check_paired_retreat_pocket(baby: bool, rear_blocked: bool) -> void:
 			failures.append("A rear blocker must close the two-contact retreat")
 	elif retreat < 0.35 or damage != [ZOMBIE.BABY_MELEE_DAMAGE if baby else ZOMBIE.MELEE_DAMAGE]:
 		failures.append("The chaser should find the shared retreat and reach melee (baby: %s)" % baby)
+	elif not baby and hit_tick >= 200:
+		failures.append("The adult should turn toward melee before reaching the far end of the flank")
 	print("LAB_PAIRED_RETREAT_CASE baby=", baby, " rear_blocked=", rear_blocked,
 		" retreat_m=", retreat, " hit_tick=", hit_tick, " damage=", damage)
 	lab.free()
