@@ -53,6 +53,7 @@ const SABRE_HANDOFF_SHOULDER_SWING_COS := cos(deg_to_rad(20.0))
 const BABY_ATTACK_HANDOFF_SWEEP_TICKS := 2
 const BABY_SHOULDER_LAUNCH_LOOKAHEAD := 1.5
 const PURSUIT_HANDOFF_SWEEP := 0.16
+const PURSUIT_RAISED_SHOULDER_SWEEP := 0.25
 const PURSUIT_HANDOFF_SWEEP_MARGIN := 0.045
 const PURSUIT_BRACED_SHOULDER_COS := 0.10
 const PURSUIT_BRACED_SHOULDER_BIAS := 0.16
@@ -951,6 +952,9 @@ func _fit_pursuit_handoff() -> void:
 	if terrain.size() < 2:
 		return
 	var travel := pursuit_handoff_direction * PURSUIT_HANDOFF_SWEEP
+	var late_travel := pursuit_handoff_direction * PURSUIT_RAISED_SHOULDER_SWEEP
+	var left_pose: Transform3D = current["Arm.L"]
+	var right_pose: Transform3D = current["Arm.R"]
 	for name: String in ["Head", "Arm.L", "Arm.R"]:
 		var part: PhysicalBone3D = bodies[name]
 		var pose: Transform3D = current[name]
@@ -964,14 +968,25 @@ func _fit_pursuit_handoff() -> void:
 		if shape == null:
 			continue
 		var bounds := (pose * collider.transform) * AABB(-0.5 * shape.size, shape.size)
-		var reach := bounds.merge(AABB(bounds.position + travel, bounds.size)).grow(PURSUIT_HANDOFF_SWEEP_MARGIN)
+		var raised_shoulder := name != "Head" and gap.y < -SOURCE_ANCHOR_TOLERANCE
+		var reach_travel := late_travel if raised_shoulder else travel
+		var reach := bounds.merge(AABB(bounds.position + reach_travel, bounds.size)).grow(PURSUIT_HANDOFF_SWEEP_MARGIN)
 		var beside_wall := false
 		for index in range(1, terrain.size()):
 			if reach.intersects(terrain[index]):
 				beside_wall = true
 				break
-		if not beside_wall or not _test_projection_motion(part, pose, travel):
+		if not beside_wall:
 			continue
+		var late_contact := not _test_projection_motion(part, pose, travel)
+		if late_contact:
+			if not raised_shoulder:
+				continue
+			# Leave the existing fit in charge if the opposite arm has an earlier contact.
+			var other: PhysicalBone3D = bodies["Arm.R" if name == "Arm.L" else "Arm.L"]
+			var other_pose := right_pose if name == "Arm.L" else left_pose
+			if _test_projection_motion(other, other_pose, travel) or not _test_projection_motion(part, pose, late_travel):
+				continue
 		var wall := _projection_hit.get_collider() as PhysicsBody3D
 		if not _is_fixed_wall(wall) or absf(_projection_hit.get_collision_normal().y) >= MAX_WALL_NORMAL_Y:
 			continue
@@ -990,6 +1005,8 @@ func _fit_pursuit_handoff() -> void:
 					or retreat.length_squared() > (HANDOFF_WALL_REST_OVERLAP + 2.0 * PROJECTION_COLLISION_MARGIN) ** 2 \
 					or _test_projection_motion(part, pose.translated(retreat), motion - retreat):
 				continue
+		if late_contact and _test_projection_motion(part, pose.translated(motion), late_travel):
+			continue
 		_translate_handoff_part(name, part, motion)
 
 func _fit_attack_shoulders(shift := Vector3.ZERO) -> bool:
