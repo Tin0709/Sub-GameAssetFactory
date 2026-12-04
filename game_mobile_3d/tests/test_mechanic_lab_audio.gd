@@ -2139,10 +2139,7 @@ func check_tool_montage_audio() -> void:
 				swing_cues[index] = cue
 		var record_zero_swing := func(index: int, clip: String, _serial: int, at: float) -> void:
 			if clip != "AirAttack" and times[index] == 0.0 and not swing_cues.has(index):
-				var step := 1.0 / Engine.physics_ticks_per_second
-				var age := clampf(player.simulation_clock - at, 0.0, step)
-				var sample: float = player.effects.clock + step - age
-				swing_cues[index] = {"clip": 0.0, "rate": player.combo.playback_rate(), "clock": sample, "sample": sample}
+				swing_cues[index] = {"clip": 0.0, "rate": player.combo.playback_rate(), "clock": at, "sample": at}
 		player.tool_swing_audio_cue.connect(record_swing)
 		player.attack_accepted_timed.connect(record_zero_swing)
 		push_melee_attack(true)
