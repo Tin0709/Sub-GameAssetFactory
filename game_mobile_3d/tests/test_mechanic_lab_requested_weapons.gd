@@ -1343,7 +1343,9 @@ func check_projectile_spark_wall_fragments(lab: Node3D) -> void:
 	var saved_size := camera.size
 	var processing := lab.is_processing()
 	lab.set_process(false)
-	var size := Vector3(3.0, 2.8, 0.006)
+	# Keep the receiver thin while covering the whole burst from the oblique
+	# camera. Shot-side sparks can legitimately be visible around a short wall.
+	var size := Vector3(8.0, 2.8, 0.006)
 	var wall := add_spark_fixture_wall(lab, Vector3(20.0, 1.4, 2.5), size)
 	var target := Vector3(20.0, 1.3, 2.5)
 	camera.size = 1.95
@@ -1382,14 +1384,16 @@ func check_projectile_spark_wall_fragments(lab: Node3D) -> void:
 		check(crossing and hits[0].collider == wall, "A projectile quad crosses the thin wall before fragment clipping")
 		if crossing:
 			paused = true
-			for i in 4:
-				await RenderingServer.frame_post_draw
-			var shown := root.get_texture().get_image().get_data()
+			var far := await read_spark_fixture_pixels()
 			sparks.hide()
-			for i in 4:
-				await RenderingServer.frame_post_draw
-			check(root.get_texture().get_image().get_data() == shown, "The far side of the wall shows no spark fragments")
+			check((await read_spark_fixture_pixels()) == far,
+				"The receiver covers every spark pixel from the far side for %s" % weapon.name)
+			wall.hide()
+			var unobstructed := await read_spark_fixture_pixels()
 			sparks.show()
+			check((await read_spark_fixture_pixels()) != unobstructed,
+				"The frozen %s burst draws when the receiver mesh is hidden" % weapon.name)
+			wall.show()
 			paused = false
 		weapon.bolt_impact.disconnect(record)
 		weapon.reset()
