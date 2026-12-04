@@ -1251,7 +1251,8 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 		# The next leg was swept from the planned turn. Get closer to that
 		# point before cutting back toward the blockers.
 		var arrival_margin := LAB_RETREAT_TURN_ARRIVAL if _chase_detour_next.is_finite() else LAB_WAYPOINT_ARRIVAL
-		if _chase_detour_time > 0.0 and distance <= arrival_margin + LAB_WAYPOINT_ROUNDING +				and _chase_detour_next.is_finite():
+		if (_chase_detour_time > 0.0 and distance <= arrival_margin + LAB_WAYPOINT_ROUNDING
+				and _chase_detour_next.is_finite()):
 			_chase_detour = _chase_detour_next
 			_chase_detour_next = Vector3.INF
 			_chase_detour_time = LAB_DETOUR_TIMEOUT
