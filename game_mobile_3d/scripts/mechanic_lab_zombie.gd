@@ -155,6 +155,7 @@ const LAB_DETOUR_LENGTH := 3.0
 const LAB_DETOUR_MIN_LENGTH := 0.6
 const LAB_DETOUR_TIMEOUT := 1.4
 const LAB_DETOUR_WALL_CLEARANCE := 0.035
+const LAB_PEER_RETREAT_LENGTH := 1.05
 const CROWD_RETRY_MIN_ZOMBIES := 32
 const BLOCKED_CHASE_RETRY_HZ := 30.0
 const PACKED_WALK_RETRY_HZ := 15.0
@@ -1293,6 +1294,7 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 		return Vector3.ZERO
 	var first_blocker: CollisionObject3D
 	var first_normal := Vector3.ZERO
+	var peer_normal := Vector3.ZERO
 	# Preserve the priority of each slide's main contact. A compound slide
 	# may also hold the other peer or wall face needed to find a flank.
 	for start_contact: int in [0, 1]:
@@ -1318,15 +1320,29 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 					if not allow_pair or (living_blocker and obstacle == first_blocker) \
 							or normal.normalized().dot(first_normal) > 0.98:
 						continue
+				if living_blocker and peer_normal.is_zero_approx():
+					peer_normal = normal
 				_chase_detour = _find_contact_detour(bounds, normal, offset, stop_distance, fixed_blocker)
 				if _chase_detour.is_finite():
 					_chase_detour_time = LAB_DETOUR_TIMEOUT
 					return (_chase_detour - global_position).slide(Vector3.UP).normalized() * _chase_speed
 				if trying_second:
-					return Vector3.ZERO
+					return _back_out_from_peer(bounds, peer_normal, offset, stop_distance)
 				first_blocker = obstacle
 				first_normal = normal.normalized()
-	return Vector3.ZERO
+	return _back_out_from_peer(bounds, peer_normal, offset, stop_distance)
+
+func _back_out_from_peer(bounds: BoxShape3D, normal: Vector3, offset: Vector3, stop_distance: float) -> Vector3:
+	if normal.is_zero_approx() or not _target_visible:
+		return Vector3.ZERO
+	# When both sides are closed, only back out if the retreat connects to a
+	# flank that can reach the melee approach around the current blockers.
+	var space := get_world_3d().direct_space_state
+	_chase_detour = _retreat_detour(space, bounds, normal, offset, stop_distance, INF, true)
+	if not _chase_detour.is_finite():
+		return Vector3.ZERO
+	_chase_detour_time = LAB_DETOUR_TIMEOUT
+	return (_chase_detour - global_position).slide(Vector3.UP).normalized() * _chase_speed
 
 func _shortcut_enters_terrain(space: PhysicsDirectSpaceState3D, approach: Vector3) -> bool:
 	# The cast ignores shapes overlapping its origin. Only reject a shortcut
@@ -1490,12 +1506,13 @@ func _detour_floor_travel(origin: Vector3, travel: Vector3, extent: Vector3) -> 
 	return (_corpse_floor.to_global(local) - origin).slide(Vector3.UP)
 
 func _retreat_detour(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal: Vector3,
-		target_offset: Vector3, stop_distance: float, distance_budget: float) -> Vector3:
+		target_offset: Vector3, stop_distance: float, distance_budget: float, include_peers := false) -> Vector3:
 	# The two legs must fit in the remaining sight-loss window when following a
 	# remembered target. Both still require a checked connection to its approach.
 	_prepare_lab_path_sweep(true)
 	var extent := bounds.size * 0.5 - Vector3.ONE * _live_capsule.radius
-	var retreat_distance := minf(LAB_DETOUR_LENGTH, distance_budget - LAB_DETOUR_MIN_LENGTH)
+	var retreat_limit := LAB_PEER_RETREAT_LENGTH if include_peers else LAB_DETOUR_LENGTH
+	var retreat_distance := minf(retreat_limit, distance_budget - LAB_DETOUR_MIN_LENGTH)
 	var retreat := _detour_floor_travel(global_position, normal.normalized() * retreat_distance, extent)
 	retreat *= _lab_path_fraction(space, retreat)
 	if retreat.length_squared() <= LAB_DETOUR_MIN_LENGTH ** 2 or not _lab_path_end_clear(space, retreat):
@@ -1519,7 +1536,7 @@ func _retreat_detour(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, norma
 		var length := travel.length() + maxf(0.0, (approach - travel).length() - stop_distance)
 		if length >= best_length or is_equal_approx(length, best_length) or not _lab_path_end_clear(space, travel):
 			continue
-		if _detour_reaches_approach(space, travel, approach, stop_distance):
+		if _detour_reaches_approach(space, travel, approach, stop_distance, include_peers):
 			best = origin + travel
 			best_length = length
 	_lab_path_sweep.transform = start
@@ -1529,7 +1546,7 @@ func _retreat_detour(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, norma
 	return Vector3.INF
 
 func _detour_reaches_approach(space: PhysicsDirectSpaceState3D, detour: Vector3,
-		target_offset: Vector3, stop_distance: float) -> bool:
+		target_offset: Vector3, stop_distance: float, include_peers := false) -> bool:
 	var approach := target_offset - detour
 	var distance := approach.length()
 	if distance <= stop_distance:
@@ -1537,10 +1554,11 @@ func _detour_reaches_approach(space: PhysicsDirectSpaceState3D, detour: Vector3,
 	approach *= (distance - stop_distance) / distance
 	var start := _lab_path_sweep.transform
 	var mask := _lab_path_sweep.collision_mask
-	# Test the remainder against terrain. Other zombies can move by the
-	# time the current chaser reaches the waypoint.
+	# Ordinary detours test the remainder against terrain. A retreat from a
+	# crowd pocket needs an approach that also clears the current peers.
 	_lab_path_sweep.transform = start.translated(detour)
-	_lab_path_sweep.collision_mask = LEVEL_COLLISION_MASK
+	if not include_peers:
+		_lab_path_sweep.collision_mask = LEVEL_COLLISION_MASK
 	var clear := _lab_path_fraction(space, approach) >= 1.0 and _lab_path_end_clear(space, approach)
 	_lab_path_sweep.transform = start
 	_lab_path_sweep.collision_mask = mask
