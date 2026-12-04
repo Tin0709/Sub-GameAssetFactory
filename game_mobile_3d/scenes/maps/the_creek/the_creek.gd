@@ -148,7 +148,12 @@ func _place_building(item: Array) -> void:
 	if model == null and id in ["gas_station","small_motel"] \
 			and OS.get_environment("GAF_THE_CREEK_ROADSIDE") != "baseline" \
 			and OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
-		model = sources.model("roadside_clearance/buildings",id,true)
+		if id == "small_motel" and OS.get_environment("GAF_THE_CREEK_MOTEL") != "baseline":
+			model = sources.model("motel_circulation/buildings",id,true)
+			if model != null:
+				model.set_meta(&"motel_circulation",true)
+		if model == null:
+			model = sources.model("roadside_clearance/buildings",id,true)
 		if model != null:
 			model.set_meta("roadside_clearance",true)
 	if id == "church" and OS.get_environment("GAF_THE_CREEK_CHURCH") != "baseline" \
@@ -220,6 +225,11 @@ func _place_building(item: Array) -> void:
 
 func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 	var furniture: Array = Layout.INTERIOR_COLLISION.get(id, [])
+	if model.get_meta(&"motel_circulation",false):
+		furniture = furniture.duplicate()
+		furniture[1] = [Vector3(-1.183,.559,-1.730),Vector3(1.500,1.071,2.258)]
+		furniture.append([Vector3(-1.681,.327,.178),Vector3(.488,.607,.507)])
+		furniture.append([Vector3(-1.423,.498,1.286),Vector3(.444,.950,.399)])
 	if id == "gas_station" and model.get_meta("roadside_clearance",false):
 		furniture = Layout.GAS_STATION_WIDER_AISLE_COLLISION
 	if model.get_meta(&"clinic_rooms",false):
