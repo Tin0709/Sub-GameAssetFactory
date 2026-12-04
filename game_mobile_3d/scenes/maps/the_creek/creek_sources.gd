@@ -335,8 +335,8 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 				object = _read_glb(file,true)
 			if object != null and key == "motel_guest_rooms/buildings/small_motel" \
 					and OS.get_environment("GAF_THE_CREEK_MOTEL_ROOF") != "baseline":
-			var roof := root.path_join("motel_roof/buildings/small_motel.glb")
-			_replace_building_mesh(object,roof,"Roof_*",&"roof_source_glb","Small Motel - ")
+				var roof := root.path_join("motel_roof/buildings/small_motel.glb")
+				_replace_building_mesh(object,roof,"Roof_*",&"roof_source_glb","Small Motel - ")
 		if object == null:
 			if not optional and not missing.has(key):
 				missing.append(key)
