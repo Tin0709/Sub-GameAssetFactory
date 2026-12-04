@@ -51,6 +51,7 @@ const BLADE_WALL_POSE_MARGIN := 0.06
 const SPLASH_FLASH_UNDIMMED_COUNT := 6
 const SPLASH_FLASH_SMALL_GROUP_COUNT := 2
 const SPLASH_FLASH_SMALL_GROUP_PEAK := 0.68
+const SPLASH_FLASH_BODY_MARGIN := 0.12
 const SPLASH_FLASH_MIN_SCALE := 0.45
 const SPLASH_NUMBER_UNDIMMED_COUNT := 12
 const SPLASH_NUMBER_MIN_OPACITY := 0.58
@@ -3719,15 +3720,24 @@ func _publish_melee_contact(contact: Dictionary, sample_time: float, weapon_poin
 		visual.get("spark_priority_distance_squared", -1.0), visual.get("sparse_splash", false), contact.point)
 
 func _present_melee_feedback(display_time: float) -> void:
+	if _pending_melee_feedback.is_empty():
+		return
 	# Size splash feedback per attack, including when a slow frame presents multiple strikes.
 	var ready_time := display_time + ContactSparks.CONTACT_TIME_EPSILON
 	var splashes_by_strike: Dictionary[int, int] = {}
+	var visible_splashes_by_strike: Dictionary[int, float] = {}
+	var measure_view := (_pending_melee_feedback.size() > 1 and _neon_combat_fx
+		and camera.size < CLOSE_CAMERA_FRAMING_SIZE and camera.projection == Camera3D.PROJECTION_ORTHOGONAL)
+	var view := camera.get_viewport().get_visible_rect() if measure_view else Rect2()
 	if _pending_melee_feedback.size() > 1:
 		for visual in _pending_melee_feedback:
 			if visual.time > ready_time:
 				break
 			if visual.splash and is_instance_valid(visual.zombie) and not visual.zombie.is_queued_for_deletion():
 				splashes_by_strike[visual.serial] = splashes_by_strike.get(visual.serial, 0) + 1
+				if measure_view:
+					var weight := _visible_splash_area(visual.zombie, view)
+					visible_splashes_by_strike[visual.serial] = visible_splashes_by_strike.get(visual.serial, 0.0) + weight
 	var presented := 0
 	for visual in _pending_melee_feedback:
 		if visual.time > ready_time:
@@ -3741,12 +3751,15 @@ func _present_melee_feedback(display_time: float) -> void:
 			var number_opacity := 1.0
 			if visual.splash:
 				var count: int = splashes_by_strike.get(visual.serial, 0)
-				if count > SPLASH_FLASH_UNDIMMED_COUNT:
-					var scale := sqrt(float(SPLASH_FLASH_UNDIMMED_COUNT) / count)
+				# Offscreen bodies don't add glare. Number opacity still follows
+				# the whole strike because the labels move across the frame.
+				var flash_count: float = visible_splashes_by_strike.get(visual.serial, float(count))
+				if flash_count > SPLASH_FLASH_UNDIMMED_COUNT:
+					var scale := sqrt(float(SPLASH_FLASH_UNDIMMED_COUNT) / flash_count)
 					visual.peak *= maxf(SPLASH_FLASH_MIN_SCALE, scale)
 				elif visual.peak > 0.0:
 					# Small cleaves have readable contact flashes without crowd-wide glare.
-					var crowd_weight := smoothstep(SPLASH_FLASH_SMALL_GROUP_COUNT, SPLASH_FLASH_UNDIMMED_COUNT, count)
+					var crowd_weight := smoothstep(SPLASH_FLASH_SMALL_GROUP_COUNT, SPLASH_FLASH_UNDIMMED_COUNT, flash_count)
 					visual.peak = lerpf(maxf(visual.peak, SPLASH_FLASH_SMALL_GROUP_PEAK), visual.peak, crowd_weight)
 				if count > SPLASH_NUMBER_UNDIMMED_COUNT:
 					number_opacity = maxf(SPLASH_NUMBER_MIN_OPACITY, sqrt(float(SPLASH_NUMBER_UNDIMMED_COUNT) / count))
@@ -3756,6 +3769,21 @@ func _present_melee_feedback(display_time: float) -> void:
 		_pending_melee_feedback.clear()
 	elif presented > 0:
 		_pending_melee_feedback = _pending_melee_feedback.slice(presented)
+
+func _visible_splash_area(zombie: LabZombie, view: Rect2) -> float:
+	var center := zombie.combat_center()
+	if camera.is_position_behind(center) or not view.has_area():
+		return 0.0
+	var span := view.size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else view.size.x
+	var pixels_per_meter := span / camera.size
+	var dimensions := zombie.contact_capsule_dimensions()
+	var projected_up := Vector2(absf(camera.global_basis.x.y), absf(camera.global_basis.y.y))
+	var extent := (Vector2.ONE * (dimensions.x + SPLASH_FLASH_BODY_MARGIN) + projected_up * dimensions.y) * pixels_per_meter
+	var screen := camera.unproject_position(center)
+	var bounds := Rect2(screen - extent, extent * 2.0)
+	if view.encloses(bounds):
+		return 1.0
+	return bounds.intersection(view).get_area() / bounds.get_area()
 
 func _weapon_contact_audio_position(visual: Dictionary, index: int) -> Vector3:
 	var point: Vector3 = visual.audio_point
