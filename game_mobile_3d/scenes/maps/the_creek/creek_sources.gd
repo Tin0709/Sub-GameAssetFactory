@@ -237,7 +237,9 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 			return null
 		var object: Node3D
 		if OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
-			if key in ["kit/lamppost","kit/park_notice","buildings/farm_wagon"] \
+			var trail_scale := key in ["buildings/east_trail_storehouse","kit/east_trail_notice"] \
+				and OS.get_environment("GAF_THE_CREEK_TRAIL_SCALE") != "baseline"
+			if (trail_scale or key in ["kit/lamppost","kit/park_notice","buildings/farm_wagon"]) \
 					and OS.get_environment("GAF_THE_CREEK_TOWN_SCALE") != "baseline":
 				object = _read_glb(root.path_join("town_scale").path_join(key + ".glb"),true)
 				if object != null:

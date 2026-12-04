@@ -139,7 +139,8 @@ func _orchard_harvest() -> void:
 func _east_trailhead() -> void:
 	var marker := place("kit","east_trail_notice","Neighborhood",Vector2(146.65,-9.59),0.0)
 	if marker != null:
-		_world.dressing_collision(marker,Vector3(1.42,1.5,.24),Vector3.UP*.75)
+		var height := 2.0 if marker.get_meta(&"town_scale_calibrated",false) else 1.5
+		_world.dressing_collision(marker,Vector3(1.42,height,.24),Vector3.UP*(height*.5))
 	place("buildings","farm_wagon","Neighborhood",Vector2(149.5,-12.92),90.0)
 	place("kit","park_bench","Neighborhood",Vector2(135.0,-27.15),0.0)
 	_fence("Neighborhood",[Vector2(151.05,-12.65),Vector2(151.05,-19.15),Vector2(149.65,-19.65)])
