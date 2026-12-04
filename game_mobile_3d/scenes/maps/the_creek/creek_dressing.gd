@@ -208,6 +208,11 @@ func _access_ramps(stone_paving: Material) -> void:
 	var entrance_width := 1.27 if gas != null and gas.get_meta("roadside_clearance",false) else 1.07
 	_building_ramp("Town", "gas_station", -69.445, entrance_width, -12.38, -.01, -12.77, .054, -13.05)
 	_building_ramp("Town", "clinic", -17.84, 2.15, -9.31, -.01, -10.42, .490, -10.92)
+	var fire := _world.district("Town").get_node_or_null("FireStation") as Node3D
+	if fire != null and fire.get_meta(&"fire_clearances",false):
+		var entry := fire.position
+		_ramp("Town",entry.x+8.17,1.30,entry.z+7.20,
+			_terrain.height_at(entry.x+8.17,entry.z+7.20)-.01,entry.z+6.60,entry.y+.107,entry.z+5.91)
 	var storehouse := _world.district("Neighborhood").get_node_or_null("EastTrailStorehouse") as Node3D
 	if storehouse != null:
 		var entry := storehouse.position
