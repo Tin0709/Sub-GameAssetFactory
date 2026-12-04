@@ -2835,6 +2835,48 @@ func check_timed_melee_contact_audio() -> void:
 		await process_frame
 	await create_timer(0.14).timeout
 
+func check_melee_swings_follow_presentation(weapon: int, discard := false) -> void:
+	var lab := preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	for i in 14:
+		await physics_frame
+	lab._set_combat_audio(true)
+	lab._select_weapon(weapon)
+	check(lab._equipped_weapon == weapon, "The swing timing fixture equips its weapon")
+	var player = lab.player
+	var audio: COMBAT_AUDIO = lab._combat_audio
+	var reference = player.reference_audio
+	var group := &"gauntlet_swing_0"
+	var gauntlet := weapon == LAB_SCRIPT.Weapon.GAUNTLETS
+	var dispatched := func() -> int:
+		return audio._next_choice.get(group, 0) if gauntlet else reference.played_count
+	var before: int = dispatched.call()
+	var accepted: Array[int] = []
+	player.attack_accepted_timed.connect(func(_index: int, _clip: String, serial: int, _at: float):
+		accepted.append(serial))
+	lab.set_process(false)
+	player.set_process(false)
+	push_melee_attack(true)
+	await physics_frame
+	push_melee_attack(false)
+	for i in 22:
+		await physics_frame
+	check(accepted.size() == 1, "One E tap accepts a single swing with the presentation held")
+	check(dispatched.call() == before, "Weapon %d waits for the displayed swing pose" % weapon)
+	if discard:
+		lab._set_combat_audio(false)
+		lab._set_combat_audio(true)
+	lab.set_process(true)
+	player.set_process(true)
+	for i in 4:
+		await process_frame
+	check(dispatched.call() == before + (0 if discard else 1),
+		"Weapon %d plays one displayed cue, or none if audio was muted" % weapon)
+	lab.free()
+	await process_frame
+
+
 func check_melee_contact_survives_weapon_switch() -> void:
 	var lab := preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -3041,6 +3083,15 @@ func check_queued_zombie_telegraphs() -> void:
 
 
 func run() -> void:
+	if "--timed-melee-swing" in OS.get_cmdline_user_args():
+		for weapon in [LAB_SCRIPT.Weapon.SABRE, LAB_SCRIPT.Weapon.SWORD,
+				LAB_SCRIPT.Weapon.CURVED_GREATSWORD, LAB_SCRIPT.Weapon.GAUNTLETS]:
+			await check_melee_swings_follow_presentation(weapon)
+		await check_melee_swings_follow_presentation(LAB_SCRIPT.Weapon.SABRE, true)
+		await check_melee_swings_follow_presentation(LAB_SCRIPT.Weapon.GAUNTLETS, true)
+		print("MELEE_SWING_PRESENTATION checks=", checks, " failures=", failures)
+		quit(int(not failures.is_empty()))
+		return
 	if "--melee-contact-switch" in OS.get_cmdline_user_args():
 		await check_melee_contact_survives_weapon_switch()
 		print("MELEE_CONTACT_SWITCH checks=", checks, " failures=", failures)
