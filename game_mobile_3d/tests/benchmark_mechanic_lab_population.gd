@@ -5,7 +5,8 @@ extends SceneTree
 ## Add --arena=step to climb the stone platform and fight from the upper floor.
 ## Add --combo=prime-gauntlets or --combo=curved-greatsword for a held-E workload.
 ## Add --combo-seconds=180 to keep fighting the replenished crowd for three simulated minutes.
-## Add --crowd-release to measure the crowd's response when the player jumps and runs out of melee.
+## Add --crowd-release to measure the crowd's response to a jump and run to the left.
+## Use --crowd-release=right for the same input toward the other side.
 ## Add --death-burst=25 with --population=100 to defeat 25 in one tick while the other 75 stay active.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
 ## Add --hud-spawn to measure the real paced Spawn button before the combat workload.
@@ -87,6 +88,7 @@ var player_hits := 0
 var combo_weapon := ""
 var combo_seconds := COMBO_SECONDS
 var death_burst_size := 0
+var crowd_release_direction := ""
 var use_hud_spawn := false
 var failures: Array[String] = []
 var frame_trace_path := ""
@@ -134,6 +136,14 @@ func run() -> void:
 				quit(2)
 				return
 			death_burst_size = count.to_int()
+		elif arg == "--crowd-release":
+			crowd_release_direction = "left"
+		elif arg.begins_with("--crowd-release="):
+			crowd_release_direction = arg.trim_prefix("--crowd-release=")
+			if crowd_release_direction not in ["left", "right"]:
+				printerr("Choose --crowd-release=left or right")
+				quit(2)
+				return
 		elif arg.begins_with("--render-fps="):
 			frame_rate = arg.trim_prefix("--render-fps=")
 		elif arg.begins_with("--spark-budget="):
@@ -330,7 +340,7 @@ func run_population() -> void:
 	if group.get_child_count() != population or player_hits == 0:
 		failures.append("%d: Expected a complete live crowd and at least one melee hit" % population)
 		return
-	if "--crowd-release" in OS.get_cmdline_user_args():
+	if not crowd_release_direction.is_empty():
 		await run_crowd_release()
 	if not combo_weapon.is_empty():
 		await run_held_combo()
@@ -413,21 +423,23 @@ func run_crowd_release() -> void:
 		if zombie._target_aggressive and zombie.global_position.distance_squared_to(start) > 2.0 ** 2 \
 				and zombie.get_real_velocity().slide(Vector3.UP).length_squared() <= 0.10 ** 2:
 			waiting[zombie] = zombie.global_position
-	var initial_waiting := waiting.size()
+	var starting_positions := waiting.duplicate()
 	var resume_ticks: Array[float] = []
 	var visible_chase_ticks := 0
 	var blocked_walk_ticks := 0
 	var input_ticks := Engine.physics_ticks_per_second
+	var side_action := &"move_right" if crowd_release_direction == "right" else &"move_left"
+	var window_ticks := 2 * input_ticks
 	start_phase("crowd_release")
-	Input.action_press("move_left")
+	Input.action_press(side_action)
 	Input.action_press("move_forward")
 	Input.action_press("jump")
-	for tick in range(1, 2 * input_ticks + 1):
+	for tick in range(1, window_ticks + 1):
 		await physics_frame
 		if tick == 3:
 			Input.action_release("jump")
 		if tick == input_ticks + 1:
-			Input.action_release("move_left")
+			Input.action_release(side_action)
 			Input.action_release("move_forward")
 		for zombie: Zombie in actors:
 			if zombie._target_aggressive and zombie._target_visible:
@@ -439,11 +451,23 @@ func run_crowd_release() -> void:
 					resume_ticks.append(tick)
 					waiting.erase(zombie)
 	finish_phase()
+	var finish: Vector3 = lab.player.global_position
+	var closer := 0
+	for zombie: Zombie in starting_positions:
+		var before: Vector3 = (starting_positions[zombie] - finish).slide(Vector3.UP)
+		var after := (zombie.global_position - finish).slide(Vector3.UP)
+		closer += int(before.length() - after.length() > 0.15)
+	var capped_resume_total := float(waiting.size() * window_ticks)
+	for resumed_at: float in resume_ticks:
+		capped_resume_total += resumed_at
+	var capped_resume_mean := capped_resume_total / maxi(1, starting_positions.size())
 	print("POPULATION_CROWD_RELEASE ", JSON.stringify({
-		"population": population, "cycle": cycle, "initial_waiting": initial_waiting,
+		"population": population, "cycle": cycle, "direction": crowd_release_direction,
+		"initial_waiting": starting_positions.size(), "window_ticks": window_ticks,
 		"resumed": resume_ticks.size(), "resume_ticks": stats(resume_ticks),
+		"resume_ticks_mean_capped": capped_resume_mean, "closer_to_player_at_end": closer,
 		"visible_chase_actor_ticks": visible_chase_ticks, "blocked_walk_actor_ticks": blocked_walk_ticks,
-		"player_travel_m": (lab.player.global_position - start).slide(Vector3.UP).length(),
+		"player_travel_m": (finish - start).slide(Vector3.UP).length(),
 		"player_damage": health_before - lab.player_health,
 	}))
 
