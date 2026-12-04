@@ -2250,9 +2250,8 @@ func _heavy_debris_delay() -> float:
 func _on_attack_accepted_timed(index: int, clip: String, serial: int, at: float) -> void:
 	if not _combat_audio.enabled:
 		return
-	var step := get_physics_process_delta_time()
-	var age := clampf(player.simulation_clock - at, 0.0, step)
-	var sample_time: float = player.effects.clock + step - age
+	# Accepted attacks already have a substep timestamp. The Lab's pose and
+	# simulation clocks start together and advance by the same substeps.
 	var point: Vector3 = player.global_position + Vector3.UP
 	if MELEE_AUDIO_NAMES.has(_equipped_weapon):
 		var airborne := clip == "AirAttack"
@@ -2261,12 +2260,12 @@ func _on_attack_accepted_timed(index: int, clip: String, serial: int, at: float)
 		if not airborne and player.combo.native_enabled and player.combo.native_windows[index].has("swing_audio_time"):
 			# A notify at zero belongs to the accepted attack, before the clip advances.
 			if player.combo.native_windows[index].swing_audio_time <= 0.0:
-				_on_tool_swing_audio_cue(index, false, sample_time)
+				_on_tool_swing_audio_cue(index, false, at)
 			return
 		_queue_attack_audio(_combat_audio.tool_swung.bind(MELEE_AUDIO_NAMES[_equipped_weapon], point, index, airborne),
-			sample_time)
+			at)
 	elif _equipped_weapon == Weapon.GAUNTLETS:
-		_queue_attack_audio(_combat_audio.gauntlet_swung.bind(point, index, clip == "AirAttack"), sample_time)
+		_queue_attack_audio(_combat_audio.gauntlet_swung.bind(point, index, clip == "AirAttack"), at)
 	elif clip != "AirAttack" or _equipped_weapon != Weapon.SABRE:
 		player.reference_audio.trigger_attack(index, clip, serial, at)
 
