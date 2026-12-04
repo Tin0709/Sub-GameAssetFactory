@@ -730,7 +730,7 @@ func check_projectile_contact_order(older_first: bool) -> void:
 			break
 	check(contacts.size() == 2 and contacts[0][1] == contacts[1][1],
 		"Two timed bolts reach their targets within the same physics tick")
-	var order: Array[int] = [900, 901] if older_first else [901, 900]
+	var order := [900, 901] if older_first else [901, 900]
 	check(contacts.size() == 2 and contacts[0][0] == order[0] and contacts[0][2] < contacts[1][2],
 		"The first swept hit is dispatched before the second hit in the same tick")
 	weapon.present_projectiles(INF)
