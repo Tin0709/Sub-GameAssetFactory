@@ -1118,6 +1118,72 @@ func check_sabre_shoulder_slide(attack_phase := 0.19, gap_limit := 0.17,
 	lab.free()
 
 
+func check_baby_sabre_first_hit(corner: bool) -> void:
+	var lab := reference_lab(true)
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab._select_arena_layout(2 if corner else 0)
+	var player = lab.player
+	player.global_position = Vector3(8.0, 0.02, 8.0)
+	var group := lab.get_node("Zombies")
+	group.corpse_lifetime = 1.2
+	await ticks(12)
+	group._spawn_serial = 1845 if corner else 1881
+	lab.get_node("HUD/SpawnBabyZombie").pressed.emit()
+	var zombie := group.get_child(0) as Zombie
+	zombie.set_physics_process(false)
+	var target := Vector3(-2.587220192, 0.02, -3.589538574) if corner else Vector3(-2.793167114, 0.02, -3.147044659)
+	var forward := Vector3(-0.889508247, 0.0, -0.456918925) if corner else Vector3(-0.410388857, 0.0, -0.911910653)
+	zombie.position = target
+	zombie.rotation.y = -1.799657226 if corner else 0.483996391
+	zombie.reset_physics_interpolation()
+	await ticks(2)
+	zombie.animation.stop()
+	zombie.ragdoll.skeleton.reset_bone_poses()
+	zombie.animation.play(Zombie.ActionsStuff.MOVE, 0.0)
+	zombie.animation.advance(0.0)
+	zombie.animation.seek(0.211674422 if corner else 0.255645245, true)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	player._reset_map_actor_at(target - forward * 1.55, atan2(forward.x, forward.z))
+	player.reset_physics_interpolation()
+	await ticks(18)
+	var lethal: Array[int] = []
+	group.sabre_contact.connect(func(_point: Vector3, _direction: Vector3, _clip: String,
+			index: int, _serial: int, dead: bool) -> void:
+		if dead:
+			lethal.append(index)
+			zombie.set_physics_process(true))
+	zombie.health = 12
+	var attack := InputEventKey.new()
+	attack.physical_keycode = KEY_E
+	attack.pressed = true
+	root.push_input(attack, true)
+	for frame in 72:
+		await physics_frame
+		if not lethal.is_empty():
+			break
+	attack.pressed = false
+	root.push_input(attack, true)
+	check(lethal == [0] and zombie.health == 0 and zombie._death_strike == Zombie.DeathStrike.SABRE_GROUND,
+		"The first live Sabre strike kills the baby zombie in the landing fixture")
+	var peak_gap := 0.0
+	var landed := false
+	for frame in 90:
+		await physics_frame
+		if not is_instance_valid(zombie):
+			break
+		landed = landed or zombie._corpse_landed
+		if zombie.ragdoll.running:
+			peak_gap = maxf(peak_gap, zombie.ragdoll.max_anchor_error())
+	check(landed and not is_instance_valid(zombie), "The baby lands and expires after the first Sabre strike")
+	check(peak_gap > 0.0 and peak_gap < (0.12 if corner else 0.085),
+		"The first Sabre strike keeps the baby rig connected (corner=%s, gap %.3f m)" % [corner, peak_gap])
+	print("LAB_BABY_SABRE_FIRST corner=", corner, " gap_m=", peak_gap, " landed=", landed)
+	lab.free()
+
+
 func check_baby_sabre_wall_roll(attack_handoff := false) -> void:
 	var lab := reference_lab(true)
 	root.add_child(lab)
@@ -1769,6 +1835,11 @@ func check_ranged_attack_handoff() -> void:
 
 
 func run() -> void:
+	if "--baby-sabre-first-contact" in OS.get_cmdline_user_args():
+		await check_baby_sabre_first_hit(true)
+		await check_baby_sabre_first_hit(false)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--sabre-pursuit-handoff"):
 		await check_sabre_corner_anchor(&"Arm.L", &"pursuit_between_walls")
 		await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_wall")
@@ -1995,6 +2066,8 @@ func run() -> void:
 	await check_sabre_shoulder_slide(0.28, 0.21, 5, 1.25)
 	await check_baby_sabre_wall_roll()
 	await check_baby_sabre_wall_roll(true)
+	await check_baby_sabre_first_hit(true)
+	await check_baby_sabre_first_hit(false)
 	await check_sabre_corner_anchor(&"Leg.R")
 	await check_sabre_corner_anchor(&"Head")
 	await check_sabre_corner_anchor(&"Leg.L")
