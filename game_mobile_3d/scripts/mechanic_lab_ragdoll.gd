@@ -2410,7 +2410,7 @@ func _recover_first_wall_shoulder(joint: PhysicalPart, state: PhysicsDirectBodyS
 	return true
 
 
-func _stabilize_baby_contact_leg_cones(predict_only: bool) -> void:
+func _stabilize_baby_contact_leg_cones() -> void:
 	var torso := bodies.Chest as PHYSICAL_PART
 	var core := PhysicsServer3D.body_get_direct_state(torso.get_rid())
 	if core == null:
@@ -2420,6 +2420,7 @@ func _stabilize_baby_contact_leg_cones(predict_only: bool) -> void:
 	var floor_contact := false
 	var contacts_checked := false
 	var floor_body := _flat_floor.get_parent() as PhysicsBody3D
+	var ordinary_landing := not _limit_first_contact_stretch
 	for joint in _source_anchor_projections:
 		if joint.name not in ["Leg.L", "Leg.R"]:
 			continue
@@ -2429,8 +2430,8 @@ func _stabilize_baby_contact_leg_cones(predict_only: bool) -> void:
 		var parent_frame := core.transform * joint.parent_frame
 		var child_frame := state.transform * joint.child_frame
 		var alignment := parent_frame.basis.x.dot(child_frame.basis.x)
-		if predict_only and alignment < CONE_SUPPORT_OVERSHOOT_COS:
-			# Leave an already overshot hip with the ordinary contact solver.
+		if ordinary_landing and alignment <= 0.0:
+			# Retain the ordinary solver bias after the joint axis has flipped.
 			continue
 		if alignment <= 0.0:
 			# Past perpendicular, Godot flips the swing axis. Keep a smaller
@@ -2470,7 +2471,7 @@ func _stabilize_baby_contact_leg_cones(predict_only: bool) -> void:
 			separating = separation_step > SOURCE_ANCHOR_TOLERANCE * 0.5
 		# A falling torso can reach the wall a step before its contact is reported.
 		# Keep the hip from pulling that torso and the leg apart on the same solve.
-		if predict_only and approaching_limit and alignment <= BABY_WALL_HIP_APPROACH_COS \
+		if ordinary_landing and approaching_limit and alignment <= BABY_WALL_HIP_APPROACH_COS \
 				and not only_lab_floor and floor_body != null \
 				and _test_projection_motion(torso, core.transform, core.linear_velocity * state.step, floor_body.get_rid()) \
 				and absf(_projection_hit.get_collision_normal().y) < MAX_WALL_NORMAL_Y \
@@ -2498,6 +2499,10 @@ func _stabilize_baby_contact_leg_cones(predict_only: bool) -> void:
 			# the swinging leg and wall have no contact manifold.
 			if not wall_contact and not floor_contact:
 				return
+		# A free leg can still wrench the hip after the other leg takes the floor load.
+		# If the torso is braced against a wall or the leg has landed, keep that support.
+		if ordinary_landing and not predicted and (upper_wall_contact or not floor_contact or state.get_contact_count() > 0):
+			continue
 		if predicted:
 			var floor_brace := approaching_limit and floor_contact and (not separating or upper_wall_contact)
 			if not floor_brace and not (floor_contact and wall_pinned_leg):
@@ -2664,7 +2669,7 @@ func _project_source_anchors() -> void:
 	if use_baby_floor_anchors:
 		_recover_baby_floor_anchors()
 		if lab_floor and not use_tuned_wall_sweep and (not _limit_first_contact_stretch or not only_lab_floor):
-			_stabilize_baby_contact_leg_cones(not _limit_first_contact_stretch)
+			_stabilize_baby_contact_leg_cones()
 	# The head box can touch the wall before its center reaches the wall sweep.
 	if use_baby_floor_anchors and use_tuned_wall_sweep and _baby_neck_needs_wall_recovery():
 		use_baby_floor_anchors = false
