@@ -44,6 +44,7 @@ const WALL_NECK_BRACE_MIN_GAP := 2.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_LANDING_BLEND_END := 0.5
 const WALL_SHOULDER_SLIDE_WINDOW := 5.0 / 60.0
 const CORNER_SHOULDER_BIAS := 0.025
+const CORNER_ENTRY_SHOULDER_BIAS := 0.16
 const INVERTED_CONE_BIAS := 0.04
 const CORNER_SHOULDER_OPEN_COS := 0.5
 const CORNER_SHOULDER_NORMAL_DOT := 0.35
@@ -285,6 +286,8 @@ func _correct_physical_pose() -> void:
 		else:
 			_stabilize_early_shoulder_cones(frame)
 			_soften_free_shoulder_during_first_wall_rebound(frame)
+			if lab_floor and frame == _launch_frame + 1:
+				_soften_shoulder_entering_corner()
 		if track_wall_entry:
 			for name: String in bodies:
 				var state := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
@@ -514,6 +517,47 @@ func _soften_free_shoulder_during_first_wall_rebound(frame: int) -> void:
 			if slide.length_squared() > SOURCE_ANCHOR_TOLERANCE ** 2:
 				_set_source_joint_bias(source_joint_rids[opposite_name], CORNER_SHOULDER_BIAS)
 				break
+
+
+func _soften_shoulder_entering_corner() -> void:
+	if not reconcile_attack_shoulders or not _limit_first_contact_stretch or only_lab_floor \
+			or sweep_baby_attack_handoff or use_tuned_wall_sweep:
+		return
+	var torso := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
+	if torso == null or torso.get_contact_count() != 0:
+		return
+	# The arm and head can load different wall faces before the first contact
+	# manifold. Soften the shoulder for the upcoming solve without moving the rig.
+	for name: String in ["Arm.L", "Arm.R"]:
+		var arm: PhysicalBone3D = bodies[name]
+		var state := PhysicsServer3D.body_get_direct_state(arm.get_rid())
+		if state == null or state.get_contact_count() != 0:
+			continue
+		var points := _terrain_contacts_at(arm, state.get_space_state(), state.transform)
+		for i in range(0, points.size(), 2):
+			var separation := points[i + 1] - points[i]
+			var depth := separation.length()
+			if depth <= TERRAIN_DEEP_RESIDUAL or absf(separation.y) >= depth * MAX_WALL_NORMAL_Y \
+					or state.linear_velocity.dot(separation) >= 0.0:
+				continue
+			if _head_overlaps_other_wall(separation / depth):
+				_set_source_joint_bias(source_joint_rids[name], CORNER_ENTRY_SHOULDER_BIAS)
+				break
+
+
+func _head_overlaps_other_wall(normal: Vector3) -> bool:
+	var head: PhysicalBone3D = bodies.Head
+	var state := PhysicsServer3D.body_get_direct_state(head.get_rid())
+	if state == null:
+		return false
+	var points := _terrain_contacts_at(head, state.get_space_state(), state.transform)
+	for i in range(0, points.size(), 2):
+		var separation := points[i + 1] - points[i]
+		var depth := separation.length()
+		if depth > PROJECTION_COLLISION_MARGIN and absf(separation.y) < depth * MAX_WALL_NORMAL_Y \
+				and absf(separation.dot(normal)) < depth * CORNER_SHOULDER_NORMAL_DOT:
+			return true
+	return false
 
 
 func _shoulder_reaches_wall(arm: PhysicalBone3D, state: PhysicsDirectBodyState3D) -> bool:
