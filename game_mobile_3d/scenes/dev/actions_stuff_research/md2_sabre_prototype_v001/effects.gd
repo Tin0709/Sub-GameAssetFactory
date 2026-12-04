@@ -520,7 +520,7 @@ func _rounded_span_clears_cover(a: Dictionary, b: Dictionary, steps: int) -> boo
 		var progress := float(step) / steps
 		var base := base_a.lerp(base_b, progress)
 		var blade := span_a.slerp(span_b, progress)
-		bounds = bounds.expand(base).expand(_extended_ribbon_tip(base, blade))
+		bounds = bounds.expand(base).expand(_extended_ribbon_tip(base, base + blade))
 	# The shader traces at the height of the ribbon from the historical
 	# player origin. Include both ends of that horizontal origin field.
 	var height := bounds.get_center().y
@@ -591,10 +591,10 @@ func displayed_ribbon_tip(sample: Dictionary) -> Vector3:
 	if not neon_combat or sample.tip_u < 0.999:
 		return tip
 	var base: Vector3 = sample.base
-	return _extended_ribbon_tip(base, tip - base)
+	return _extended_ribbon_tip(base, tip)
 
-static func _extended_ribbon_tip(base: Vector3, blade: Vector3) -> Vector3:
-	return base + blade + (blade * 0.75).limit_length(0.85)
+static func _extended_ribbon_tip(base: Vector3, tip: Vector3) -> Vector3:
+	return tip + ((tip - base) * 0.75).limit_length(0.85)
 
 func _set_ribbon_style(style: Dictionary) -> void:
 	var material := ribbon.material_override as ShaderMaterial if ribbon != null else null
