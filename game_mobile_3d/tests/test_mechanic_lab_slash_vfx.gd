@@ -857,7 +857,9 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 					wall.transform = Transform3D(basis,
 						forward * (wall_face + 0.1) + Vector3.UP * 2.5)
 					var shape := BoxShape3D.new()
-					shape.size = Vector3(4.0, 5.0, 0.2)
+					# The plane assertion below needs a wall wider than the swing.
+					# Narrow posts and their visible sides are checked separately.
+					shape.size = Vector3(8.0, 5.0, 0.2)
 					var collider := CollisionShape3D.new()
 					collider.shape = shape
 					wall.add_child(collider)
@@ -928,6 +930,9 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 				if wall != null:
 					if is_zero_approx(tilt):
 						check(furthest <= wall_face + 0.0001, "The ribbon ends on the player's side of the wall for %s" % context)
+					if slot == lab.Weapon.SABRE and not airborne and is_equal_approx(wall_face, 0.6):
+						lab.reset_player()
+						await check_wall_ribbon_interpolation(actor, forward, wall_face)
 					wall.free()
 				elif airborne and slot == 10:
 					check(nearest > 0.52 and nearest < 0.9 and furthest > 1.35,
@@ -937,6 +942,38 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 					lab.reset_player()
 					check(blade_wall_material.get_shader_parameter("blade_blocker_count") == 0,
 						"Reset immediately removes any stale wall mask from the displayed blade")
+
+func check_wall_ribbon_interpolation(actor: CharacterBody3D, forward: Vector3, wall_face: float) -> void:
+	var effects = actor.effects
+	var presenter = actor.render_presenter
+	var bone: int = actor._weapon_attachment.bone_idx
+	var base_offset: Transform3D = presenter.marker_offset(actor.marker_base)
+	var tip_offset: Transform3D = presenter.marker_offset(actor.marker_tip)
+	var sampled := 0
+	var furthest := -INF
+	for i in 8:
+		await physics_frame
+	attack(true)
+	await physics_frame
+	attack(false)
+	for i in Engine.physics_ticks_per_second:
+		await physics_frame
+		if effects.samples.is_empty():
+			continue
+		var start: float = presenter.previous.clock
+		var end: float = presenter.current.clock
+		for step in range(1, 32):
+			var at := lerpf(start, end, step / 32.0)
+			var pose: Transform3D = presenter.attachment_pose_at(bone, at)
+			effects.present(at, (pose * base_offset).origin, (pose * tip_offset).origin)
+			var mesh: Mesh = effects.ribbon.mesh
+			if mesh.get_surface_count() == 0:
+				continue
+			sampled += 1
+			for point: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				furthest = maxf(furthest, point.dot(forward))
+	check(sampled > 100 and furthest <= wall_face + 0.0001,
+		"Sabre display interpolation keeps the ribbon in front of the wall (furthest %f m)" % furthest)
 					check(int(ribbon_material.get_shader_parameter("blade_blocker_count")) == 0,
 						"Reset immediately removes any stale wall mask from the ribbon")
 					check(held_blade.material_override == equipped_override,
