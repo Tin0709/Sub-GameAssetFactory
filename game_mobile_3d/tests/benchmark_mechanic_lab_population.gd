@@ -6,6 +6,7 @@ extends SceneTree
 ## Add --combo=prime-gauntlets or --combo=curved-greatsword for a held-E workload.
 ## Add --combo-seconds=180 to keep fighting the replenished crowd for three simulated minutes.
 ## Add --crowd-release to measure the crowd's response when the player jumps and runs out of melee.
+## Add --death-burst=25 with --population=100 to defeat 25 in one tick while the other 75 stay active.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
 ## Add --hud-spawn to measure the real paced Spawn button before the combat workload.
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
@@ -85,6 +86,7 @@ var voices_peak := 0
 var player_hits := 0
 var combo_weapon := ""
 var combo_seconds := COMBO_SECONDS
+var death_burst_size := 0
 var use_hud_spawn := false
 var failures: Array[String] = []
 var frame_trace_path := ""
@@ -125,6 +127,13 @@ func run() -> void:
 				quit(2)
 				return
 			combo_seconds = float(seconds.to_int())
+		elif arg.begins_with("--death-burst="):
+			var count := arg.trim_prefix("--death-burst=")
+			if not count.is_valid_int() or count.to_int() < 1:
+				printerr("--death-burst expects a positive integer")
+				quit(2)
+				return
+			death_burst_size = count.to_int()
 		elif arg.begins_with("--render-fps="):
 			frame_rate = arg.trim_prefix("--render-fps=")
 		elif arg.begins_with("--spark-budget="):
@@ -139,6 +148,10 @@ func run() -> void:
 		return
 	if not combo_weapon.is_empty() and not COMBO_WEAPONS.has(combo_weapon):
 		printerr("Choose a combo workload from ", COMBO_WEAPONS.keys())
+		quit(2)
+		return
+	if death_burst_size > 0 and (death_burst_size > counts.min() or not combo_weapon.is_empty()):
+		printerr("--death-burst must fit every selected population and uses the simultaneous defeat workload")
 		quit(2)
 		return
 	if not FRAME_RATES.has(frame_rate):
@@ -337,10 +350,13 @@ func run_population() -> void:
 	# Inject a simultaneous burst at the Lab's confirmed-contact entry point.
 	# This exercises damage, death, sound and VFX on the real living poses.
 	# The fixture deliberately bypasses melee targeting and range checks.
+	var burst_size := death_burst_size if death_burst_size > 0 else population
+	var targets := group.get_children()
 	start_phase("death")
 	death_burst_callbacks_end_us = 0
 	var hit_started := Time.get_ticks_usec()
-	for zombie: Zombie in group.get_children():
+	for i in burst_size:
+		var zombie := targets[i] as Zombie
 		group._apply_contact(zombie, zombie.combat_center(), "Attack3", 2,
 			group._spawn_serial, Zombies.SABRE_STRIKES[2], Vector3.RIGHT, false, lab.player.global_position)
 	var hit_dispatched := Time.get_ticks_usec()
@@ -353,26 +369,38 @@ func run_population() -> void:
 		activation_callbacks_ms = (death_burst_callbacks_end_us - hit_dispatched) / 1000.0
 		after_callbacks_ms = (next_tick - death_burst_callbacks_end_us) / 1000.0
 	var first_tick_ragdolls := count_active_ragdolls()
-	if first_tick_ragdolls != population:
-		failures.append("%d: Only %d ragdolls ran on the first tick" % [population, first_tick_ragdolls])
+	if first_tick_ragdolls != burst_size:
+		failures.append("%d: Expected %d ragdolls on the first tick, got %d" % [population, burst_size, first_tick_ragdolls])
 	var active_ragdoll_ticks := first_tick_ragdolls
 	for i in 119:
 		await physics_frame
 		active_ragdoll_ticks += count_active_ragdolls()
 	finish_phase()
-	var survivors := group.get_child_count()
-	print("POPULATION_DEATH ", JSON.stringify({
+	var remaining := group.get_children()
+	var living := 0
+	for zombie: Zombie in remaining:
+		living += int(zombie.health > 0)
+	var result := {
 		"population": population, "cycle": cycle, "prior_melee_hits": player_hits,
 		"hit_dispatch_ms": (hit_dispatched - hit_started) / 1000.0,
 		"after_dispatch_to_callbacks_end_ms": activation_callbacks_ms,
 		"callbacks_end_to_next_physics_signal_ms": after_callbacks_ms,
 		"until_next_physics_signal_ms": (next_tick - hit_started) / 1000.0,
 		"first_tick_ragdolls": first_tick_ragdolls, "active_ragdoll_ticks": active_ragdoll_ticks,
-		"survivors": survivors,
-	}))
+		"survivors": living,
+	}
+	if death_burst_size > 0:
+		result["burst_size"] = burst_size
+	print("POPULATION_DEATH ", JSON.stringify(result))
+	var expected_survivors := population - burst_size
+	if living != expected_survivors or remaining.size() != expected_survivors:
+		failures.append("%d: Expected %d living survivors and no corpses, got %d living of %d actors"
+			% [population, expected_survivors, living, remaining.size()])
+	for zombie in remaining:
+		zombie.queue_free()
 	await measure("cleanup", 120)
-	if survivors != 0:
-		failures.append("%d: %d actors remain after the death phase" % [population, survivors])
+	if group.get_child_count() != 0:
+		failures.append("%d: Actors remain after the cleanup phase" % population)
 
 func run_crowd_release() -> void:
 	var start: Vector3 = lab.player.global_position
