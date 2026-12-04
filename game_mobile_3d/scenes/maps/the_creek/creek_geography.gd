@@ -57,8 +57,13 @@ const CREEK_RADII: Array[float] = [
 # Rock sill at the upper narrows. The rest of the elevation falls along the
 # stream's shallow reaches, without repeating the same dam shape.
 const UPPER_RIFFLE := Vector2(-54.8,17.8)
+const WEST_JUNCTION_X := -56.0
+const NEIGHBORHOOD_ROAD_HALF_WIDTH := 2.1
+const WEST_MAIN_CROSSING_X := -52.4
+const WEST_SIDE_CROSSING_Z := -11.65
+const PARK_MAIN_CROSSING_X := -24.0
 const NEIGHBORHOOD_ROAD: Array[Vector2] = [
-	Vector2(-56, -8), Vector2(-56, -25), Vector2(-40, -25), Vector2(-40, -28),
+	Vector2(WEST_JUNCTION_X, -8), Vector2(WEST_JUNCTION_X, -25), Vector2(-40, -25), Vector2(-40, -28),
 	Vector2(-3, -28), Vector2(11.1, -28.4),
 ]
 const EAST_SERVICE_X := 42.7
@@ -198,6 +203,8 @@ const TOWN_GROUND: Array[Array] = [
 	[Rect2(-72.4, -13.65, 8.0, 1.75), Surface.SIDEWALK], # Pump island to shop door
 	[Rect2(-77, -15.8, 4.5, 7.7), Surface.ROAD],
 	[Rect2(-63.5, -12.4, 4.7, 3.4), Surface.GRAVEL],
+	[Rect2(WEST_MAIN_CROSSING_X-1.49, -16.7, 2.70, 8.65), Surface.SIDEWALK],
+	[Rect2(-60.0, WEST_SIDE_CROSSING_Z-1.0, 2.04, 2.0), Surface.SIDEWALK],
 	[Rect2(-51.8, -10.8, 18.9, 2.2), Surface.SIDEWALK], # Shops market court
 	[Rect2(-42.4, -10.4, 12.6, 1.85), Surface.SIDEWALK],
 	[Rect2(-32.3, -13.7, 6.1, 4.9), Surface.ROAD],
@@ -224,7 +231,7 @@ const TOWN_GROUND: Array[Array] = [
 	[Rect2(76.0, -14.1, 2.25, 5.75), Surface.SIDEWALK],
 ]
 const PARK_TOWN_WALK: Array[Vector2] = [
-	Vector2(-24.0,-8.0), Vector2(-24.0,-11.9), Vector2(-26.1,-14.55),
+	Vector2(PARK_MAIN_CROSSING_X,-8.0), Vector2(PARK_MAIN_CROSSING_X,-11.9), Vector2(-26.1,-14.55),
 	Vector2(-26.8,-16.8), Vector2(-26.5,-18.7), Vector2(-25.6,-20.6),
 	Vector2(-25.2,-23.5), Vector2(-27.0,-25.55),
 	Vector2(-33.5,-26.05), Vector2(-33.5,-29.1),
@@ -263,13 +270,15 @@ const FARM_COURTS: Array[Array] = [
 	[Vector2(62.45,13.2),Vector2(3.9,2.55)],
 ]
 const CREEK_PATH_WEST: Array[Vector2] = [
-	Vector2(-55.0, 0.8), Vector2(-54.6, 4.5), Vector2(-51.1, 7.45),
+	Vector2(WEST_MAIN_CROSSING_X, 0.6), Vector2(-53.1, 2.65), Vector2(-54.6, 4.5), Vector2(-51.1, 7.45),
 	Vector2(-46.8, 8.0), Vector2(-42.2, 9.8), Vector2(-39.6, 12.6),
 ]
 const CREEK_PATH_EAST: Array[Vector2] = [
-	Vector2(-24.0, 0.8), Vector2(-24.0, 4.85), Vector2(-27.2, 7.1),
+	Vector2(PARK_MAIN_CROSSING_X, 0.8), Vector2(-24.0, 4.85), Vector2(-27.2, 7.1),
 	Vector2(-32.1, 7.8), Vector2(-36.4, 10.2), Vector2(-39.6, 12.6),
 ]
+const WEST_TRAIL_LANDING := Rect2(WEST_MAIN_CROSSING_X-1.05, 0.45, 2.1, 1.8)
+const PARK_TRAIL_LANDING := Rect2(PARK_MAIN_CROSSING_X-1.05, 0.45, 2.1, 1.8)
 const GREENHOUSE_WALK: Array[Vector2] = [
 	Vector2(-25.0,25.0), Vector2(-24.8,27.2), Vector2(-24.5,28.6), Vector2(-24.2,30.8),
 ]
@@ -316,7 +325,8 @@ static func sample(world: Vector2) -> Vector4:
 
 	if _inside(point, Rect2(-49, -39, 45, 13)):
 		height = HOME_PLATFORM_HEIGHT
-	if z < -7.5 and z > -31 and x > -60 and x < 15 and _path_distance_squared(point, NEIGHBORHOOD_ROAD) <= 2.1 * 2.1:
+	if z < -7.5 and z > -31 and x > -60 and x < 15 \
+			and _path_distance_squared(point, NEIGHBORHOOD_ROAD) <= NEIGHBORHOOD_ROAD_HALF_WIDTH * NEIGHBORHOOD_ROAD_HALF_WIDTH:
 		height = 0.0
 		surface = Surface.ROAD
 	if z < -8.0 and z > -32.0 and x > -80.0 and x < 81.0:
@@ -388,7 +398,10 @@ static func sample(world: Vector2) -> Vector4:
 	if z >= 30.0 and (field_walk or pond_walk):
 		height = 0.0
 		surface = Surface.FARM_TRACK
-	if z > 0.0 and z < 14.5 and x > -57.0 and x < -22.0 and (
+	if WEST_TRAIL_LANDING.has_point(point) or PARK_TRAIL_LANDING.has_point(point):
+		height = 0.0
+		surface = Surface.SIDEWALK
+	elif z > 0.0 and z < 14.5 and x > -57.0 and x < -22.0 and (
 		_path_distance_squared(point, CREEK_PATH_WEST) <= 1.22 * 1.22
 		or _path_distance_squared(point, CREEK_PATH_EAST) <= 1.18 * 1.18
 	):
@@ -554,7 +567,8 @@ static func street_surface(z: float, x: float = INF) -> int:
 	if distance < ROAD_HALF_WIDTH + SIDEWALK_WIDTH:
 		if z < ROAD_Z:
 			var site_x := x / SITE_SCALE.x
-			if absf(site_x - EAST_SERVICE_X) <= EAST_SERVICE_ROAD_HALF_WIDTH \
+			if absf(site_x - WEST_JUNCTION_X) <= NEIGHBORHOOD_ROAD_HALF_WIDTH \
+					or absf(site_x - EAST_SERVICE_X) <= EAST_SERVICE_ROAD_HALF_WIDTH \
 					or absf(site_x - FIRE_APRON_EXIT_X) <= FIRE_APRON_EXIT_HALF_WIDTH \
 					or absf(site_x - EAST_TRAILHEAD_X) <= EAST_TRAILHEAD_DRIVE_HALF_WIDTH:
 				return Surface.ROAD

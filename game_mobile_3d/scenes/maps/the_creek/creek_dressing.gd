@@ -609,7 +609,8 @@ func _paint(s: SurfaceTool, x: float,z: float,w: float,d: float,color: Color) ->
 func _road_paint(perimeter: Node3D) -> void:
 	var batch := SurfaceTool.new()
 	batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var crossings: Array[float] = [-55.0, -24.0, Geography.FARM_ENTRY_X, Geography.EAST_TRAILHEAD_X]
+	var crossings: Array[float] = [Geography.WEST_MAIN_CROSSING_X, Geography.PARK_MAIN_CROSSING_X,
+		Geography.FARM_ENTRY_X, Geography.EAST_TRAILHEAD_X]
 	for i in crossings.size():
 		crossings[i] *= Layout.REFERENCE_X_SCALE
 	for x in range(Terrain.X_MIN+3,Terrain.X_MAX-1,4):
@@ -637,8 +638,11 @@ func _road_paint(perimeter: Node3D) -> void:
 	var east_junction := Layout.from_reference(Vector2(Geography.EAST_SERVICE_X,-10.40))
 	_paint(batch,east_junction.x-1.44,east_junction.y,2.32,.15,Color("c3b9a4"))
 	var crossing_z := Terrain.ROAD_Z - Geography.ROAD_HALF_WIDTH - Geography.SIDEWALK_WIDTH * .5
+	var west_junction := Layout.from_reference(Vector2(Geography.WEST_JUNCTION_X,Geography.WEST_SIDE_CROSSING_Z))
 	var fire_exit := Geography.FIRE_APRON_EXIT_X * Layout.REFERENCE_X_SCALE
 	for i in range(-3,4):
+		_paint(batch,west_junction.x+i*.68,crossing_z,.24,1.46,Color("bdb49e"))
+		_paint(batch,west_junction.x+i*.68,west_junction.y,.24,1.66,Color("bdb49e"))
 		_paint(batch,east_junction.x+i*.71,crossing_z,.27,1.46,Color("c3b9a4"))
 		_paint(batch,fire_exit+i*.75,crossing_z,.23,1.46,Color("bdb49e"))
 	var trailhead_x := Geography.EAST_TRAILHEAD_X * Layout.REFERENCE_X_SCALE

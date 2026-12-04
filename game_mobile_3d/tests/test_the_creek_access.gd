@@ -130,6 +130,15 @@ func _verify() -> void:
 		Vector2(67.3,-25.5),Vector2(71.5,-29.2),Vector2(73.9,-34.3),Vector2(74.8,-40.2),
 		Vector2(72.5,-45.5),Vector2(68.0,-48.7),Vector2(62.7,-49.8)],"Main Street through Eastern Ridge")
 	player.requested_run = false
+	world.move_player(Layout.from_reference(Vector2(-53.65,3.5)))
+	await _ticks(20)
+	await _walk_route(player,[Vector2(-52.4,1.25),Vector2(-52.4,-3.8),Vector2(-52.4,-9.0),
+		Vector2(-52.4,-11.65),Vector2(-59.3,-11.65),Vector2(-60.6,-15.9)],
+		"Creek trail across Main Street and the west side street towards Church Hill")
+	world.move_player(Layout.from_reference(Vector2(-24.0,3.0)))
+	await _ticks(20)
+	await _walk_route(player,[Vector2(-24.0,1.25),Vector2(-24.0,-3.8),Vector2(-24.0,-7.5)],
+		"East creek trail across Main Street to Town Park")
 	world.move_player(Layout.from_reference(Vector2(-24.0,-7.5)))
 	await _ticks(20)
 	await _walk_route(player,[Vector2(-24.0,-11.9),Vector2(-26.1,-14.55),Vector2(-26.8,-16.8),Vector2(-26.5,-18.7),
