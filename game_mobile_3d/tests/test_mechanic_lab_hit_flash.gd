@@ -288,6 +288,7 @@ func run() -> void:
 	await check_body_flash_release()
 	await check_splash_flash_strength()
 	await check_crowd_splash_visibility()
+	await check_splash_flash_at_camera_edge()
 	await check_landing_spark_focus()
 	await check_landing_spark_support(18.0, false)
 	await check_landing_spark_support(-18.0, false)
@@ -2269,6 +2270,37 @@ func check_crowd_splash_visibility() -> void:
 				"The %d-target sweep has a legible secondary flash" % size)
 			print("CROWD_FLASH_PEAK actors=", size, " direct=", peaks.max(), " splash=", peaks.min())
 		lab.free()
+
+
+func check_splash_flash_at_camera_edge() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	await ticks(12)
+	var camera: Camera3D = lab.camera
+	camera.size = 4.5
+	var group = lab.get_node("Zombies")
+	var in_view: Array[CharacterBody3D] = []
+	for i in 14:
+		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, i == 1):
+			check(false, "The camera-edge flash fixture spawns its targets")
+			lab.free()
+			return
+		var zombie: CharacterBody3D = group.get_child(i)
+		zombie.set_physics_process(false)
+		var x := 0.8 if i < 2 else camera.size * 2.2
+		zombie.global_position = lab.player.global_position + camera.global_basis.x * x
+		if i < 2:
+			in_view.append(zombie)
+		var visual: Dictionary = zombie.take_hit(1, Vector3.RIGHT, Vector2.ZERO, 0.0, 0.0,
+			0, 0.0, 1.0 if i == 0 else 0.3, true)
+		visual.merge({"zombie": zombie, "serial": 2300, "time": 0.0, "splash": i != 0})
+		lab._pending_melee_feedback.append(visual)
+	lab._present_melee_feedback(0.0)
+	check(is_equal_approx(in_view[0]._flash_peak, 1.0), "The direct hit keeps its full pulse")
+	check(is_equal_approx(in_view[1]._flash_peak, 0.68), "Offscreen splash hits leave the visible baby flash legible")
+	lab.free()
 
 
 func check_landing_spark_focus() -> void:
