@@ -23,7 +23,9 @@ uniform vec2 actor_xz;
 uniform bool use_historical_cover_origin = false;
 
 void fragment() {
-	if (blade_blocker_count > 0) {
+	// Rounded spans are only submitted after their clearance is established.
+	bool rounded_arc = UV.y >= 2.0;
+	if (blade_blocker_count > 0 && !rounded_arc) {
 		// Even two unobstructed blade samples can span a thin post.
 		vec3 point = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		// UV2 stores the horizontal attack origin of each ribbon sample.
@@ -36,12 +38,12 @@ void fragment() {
 			}
 		}
 	}
-	if (neon && UV.y >= 2.0) {
+	if (neon && rounded_arc) {
 		float age = UV.y - 2.0;
 		float leading = 1.0 - smoothstep(0.04, 0.68, age);
 		// Follow a continuous curved core with an elliptical fade at each end.
 		float across = (UV.x - 0.64) / 0.36;
-		float end = 1.0 - min(COLOR.r, COLOR.g);
+		float end = 1.0 - min(UV2.x, UV2.y);
 		float profile = length(vec2(across, end));
 		float core = (1.0 - smoothstep(0.07, 0.37, profile)) * mix(0.47, 1.0, leading);
 		float halo = 1.0 - smoothstep(0.15, 0.99, profile);
@@ -117,7 +119,7 @@ void fragment() {
 		float halo = smoothstep(0.0, 0.60, center) * smoothstep(0.08, 0.65, UV.x);
 		ALBEDO = mix(lab_neon_hue(neon_palette, 0.95), vec3(2.4, 2.28, 2.14), core);
 		ALPHA = min(max(ALPHA * 1.55, COLOR.a * halo * 1.45), 0.93);
-	} else if (neon && UV.y < 2.0) {
+	} else if (neon && !rounded_arc) {
 		float leading = 1.0 - smoothstep(0.04, 0.68, UV.y);
 		float core = (1.0 - smoothstep(0.025, 0.14, abs(UV.x - 0.65))) * mix(0.35, 1.0, leading);
 		float wash = smoothstep(0.10, 0.48, UV.x) * (1.0 - smoothstep(0.78, 1.0, UV.x));

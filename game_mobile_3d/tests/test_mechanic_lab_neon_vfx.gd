@@ -138,7 +138,7 @@ func check_rounded_slash(lab) -> void:
 	var data: Array = effects.ribbon.mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 	var uvs: PackedVector2Array = data[Mesh.ARRAY_TEX_UV]
-	var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
+	var distances: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
 	var curved_tip := Vector3(1, 0, 1).normalized() * 1.75
 	check(vertices.size() > 12,
 		"A clear Neon slash has geometry between the two blade samples")
@@ -148,10 +148,10 @@ func check_rounded_slash(lab) -> void:
 	var one_profile := true
 	for i in vertices.size():
 		var point := vertices[i]
-		var color := colors[i]
-		on_arc = on_arc or (point.distance_to(curved_tip) < 0.003 and color.r == 1.0 and color.g == 1.0)
-		start_cap = start_cap or (point.is_equal_approx(Vector3.RIGHT * 1.75) and color.r == 0.0 and color.g == 1.0)
-		end_cap = end_cap or (point.is_equal_approx(Vector3.BACK * 1.75) and color.r == 1.0 and color.g == 0.0)
+		var distance := distances[i]
+		on_arc = on_arc or (point.distance_to(curved_tip) < 0.003 and distance == Vector2.ONE)
+		start_cap = start_cap or (point.is_equal_approx(Vector3.RIGHT * 1.75) and distance == Vector2.DOWN)
+		end_cap = end_cap or (point.is_equal_approx(Vector3.BACK * 1.75) and distance == Vector2.RIGHT)
 		one_profile = one_profile and uvs[i].y >= 2.0 and (uvs[i].x == 0.0 or uvs[i].x == 1.0)
 	check(on_arc, "The midpoint follows the arc instead of cutting the inside chord")
 	check(start_cap and end_cap and one_profile,

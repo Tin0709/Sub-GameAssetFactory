@@ -559,23 +559,24 @@ func _add_ribbon_strip(a: Dictionary, b: Dictionary, inner_u: float, ages: Vecto
 	var tip_a: Vector3 = displayed_ribbon_tip(a) if extend_glow else a.tip
 	var tip_b: Vector3 = displayed_ribbon_tip(b) if extend_glow else b.tip
 	var points := [start_a, tip_a, tip_b, start_a, tip_b, start_b]
-	var colors := [Color(tint, opacity.x), Color(tint, opacity.y)]
-	if caps.x >= 0.0:
-		# The Neon profile uses the color channels for each end's distance.
-		ages += Vector2.ONE * NEON_ARC_UV_OFFSET
-		colors = [Color(caps.x, caps.y, 0.0, opacity.x), Color(caps.z, caps.w, 0.0, opacity.y)]
 	var historical_cover := _ribbon_cover_actor != null
-	var origin_a := Vector2.ZERO
-	var origin_b := Vector2.ZERO
-	if historical_cover:
-		origin_a = a.cover_origin
-		origin_b = b.cover_origin
+	var rounded_arc := caps.x >= 0.0
+	var extra_a := Vector2.ZERO
+	var extra_b := Vector2.ZERO
+	if rounded_arc:
+		# Clearance is already established. Repurpose the cover UV for the cap distances.
+		ages += Vector2.ONE * NEON_ARC_UV_OFFSET
+		extra_a = Vector2(caps.x, caps.y)
+		extra_b = Vector2(caps.z, caps.w)
+	elif historical_cover:
+		extra_a = a.cover_origin
+		extra_b = b.cover_origin
 	for corner in points.size():
 		var sample_index: int = RIBBON_SAMPLE[corner]
 		_mesh.surface_set_uv(Vector2(lerpf(inner[sample_index], outer[sample_index], RIBBON_U[corner]), ages[sample_index]))
-		if historical_cover:
-			_mesh.surface_set_uv2(origin_a if sample_index == 0 else origin_b)
-		_mesh.surface_set_color(colors[sample_index])
+		if historical_cover or rounded_arc:
+			_mesh.surface_set_uv2(extra_a if sample_index == 0 else extra_b)
+		_mesh.surface_set_color(Color(tint, opacity[sample_index]))
 		_mesh.surface_add_vertex(points[corner])
 
 func _add_thrust_glint(point: Dictionary, opacity: float) -> void:
