@@ -164,5 +164,24 @@ func check_rounded_slash(lab) -> void:
 	var original: PackedVector3Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	check(covered == original and original.size() == 12, "Cover keeps the exact original clipped geometry")
 	effects.neon_combat = true
+	lab.player.presented_blade_bounds = AABB(Vector3(-3, -1, -3), Vector3(6, 2, 6))
+	lab.player.presented_blade_boxes.assign([{"transform": Transform3D(Basis.IDENTITY, Vector3(-1, 0, -1)),
+		"size": Vector3(0.25, 1, 0.25)}])
+	effects.present()
+	var near_clear: PackedVector3Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(near_clear == vertices, "A box behind the swing preserves the full rounded glow")
+
+	lab.player.presented_blade_boxes[0].transform.origin = Vector3(0.75, 0, 0.75)
+	effects.present()
+	var near_blocked: PackedVector3Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(near_blocked == original, "A box in the interpolated swing keeps the original clipped geometry")
+
+	lab.player.presented_blade_boxes[0].transform.origin = Vector3(-1, 0, -1)
+	lab.player.presented_blade_bounds = AABB(Vector3(-1.01, -1, -1.01), Vector3(2.2, 2, 2.2))
+	effects.present()
+	var outside_probe: PackedVector3Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(outside_probe == original, "Without complete coverage for the glow, use the clipped path")
+	lab.player.presented_blade_boxes.clear()
+	effects.neon_combat = true
 	effects.ribbon_has_cover = false
 	effects.clear_blade_trail()
