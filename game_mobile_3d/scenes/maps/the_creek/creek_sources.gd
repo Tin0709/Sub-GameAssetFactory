@@ -239,7 +239,12 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 		if OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
 			if folder == "kit" and id in ["footbridge", "culvert", "picnic"] \
 					and OS.get_environment("GAF_THE_CREEK_CROSSINGS") != "baseline":
-				object = _read_crossing(root.path_join("crossing_materials").path_join(key + ".glb"))
+				object = _read_pigmented_glb(root.path_join("crossing_materials").path_join(key + ".glb"),"The Creek - ")
+			if folder == "buildings" and id in ["greenhouse","silo","pasture_shelter"] \
+					and OS.get_environment("GAF_THE_CREEK_FARM_UTILITIES") != "baseline":
+				object = _read_pigmented_glb(root.path_join("farm_utilities").path_join(key + ".glb"),"Farm Utilities - ")
+				if object != null and id == "silo":
+					object.set_meta(&"calibrated_scale",true)
 			if folder == "buildings" and id == "shops" \
 					and OS.get_environment("GAF_THE_CREEK_SHOPS") != "baseline":
 				object = _read_glb(root.path_join("retail_materials").path_join(key + ".glb"),true)
@@ -268,15 +273,17 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 	return _assets[key].duplicate() as Node3D
 
 
-func _read_crossing(file: String) -> Node3D:
+func _read_pigmented_glb(file: String, material_prefix: String) -> Node3D:
 	var scene := _read_glb(file, true)
 	if scene == null:
 		return null
 	# The imported first material can have COLOR_0 data with the albedo flag off.
 	for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		if mesh.mesh == null:
+			continue
 		for index in mesh.mesh.get_surface_count():
 			var material := mesh.get_active_material(index) as StandardMaterial3D
-			if material != null:
+			if material != null and material.resource_name.begins_with(material_prefix):
 				material.vertex_color_use_as_albedo = true
 	return scene
 
