@@ -239,7 +239,8 @@ func check_spark_off_budget() -> void:
 
 func run() -> void:
 	if OS.get_cmdline_user_args().has("--projectile-contact-order"):
-		await check_projectile_contact_order()
+		await check_projectile_contact_order(true)
+		await check_projectile_contact_order(false)
 		print("LAB_PROJECTILE_CONTACT_ORDER failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -281,7 +282,8 @@ func run() -> void:
 	await check_hit(false)
 	await check_hit(true)
 	await check_melee_feedback_order()
-	await check_projectile_contact_order()
+	await check_projectile_contact_order(true)
+	await check_projectile_contact_order(false)
 	await check_crowd_sparks()
 	await check_splash_surface_sparks()
 	await check_spark_wall_reach()
@@ -684,7 +686,7 @@ func read_viewport(viewport: Viewport) -> Image:
 	await RenderingServer.frame_post_draw
 	return viewport.get_texture().get_image()
 
-func check_projectile_contact_order() -> void:
+func check_projectile_contact_order(older_first: bool) -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -698,7 +700,7 @@ func check_projectile_contact_order() -> void:
 	var origin := Vector3(20.0, 1.25, 0.0)
 	var step := Crossbow.BOLT_SPEED / Engine.physics_ticks_per_second
 	var period := ceili(Crossbow.ATTACK_PERIOD * Engine.physics_ticks_per_second)
-	var depths := [period + 4.25, 4.75]
+	var depths := [period + 4.25, 4.75] if older_first else [period + 4.75, 4.25]
 	for i in 2:
 		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false):
 			failures.append("Could not spawn the two-shot fixture")
@@ -728,10 +730,11 @@ func check_projectile_contact_order() -> void:
 			break
 	check(contacts.size() == 2 and contacts[0][1] == contacts[1][1],
 		"Two timed bolts reach their targets within the same physics tick")
-	check(contacts.size() == 2 and contacts[0][0] == 900 and contacts[0][2] < contacts[1][2],
+	var order: Array[int] = [900, 901] if older_first else [901, 900]
+	check(contacts.size() == 2 and contacts[0][0] == order[0] and contacts[0][2] < contacts[1][2],
 		"The first swept hit is dispatched before the second hit in the same tick")
 	weapon.present_projectiles(INF)
-	check(draws == [900, 901], "The impact frame presents two bolts in swept order")
+	check(draws == order, "The impact frame presents two bolts in swept order")
 	check(not last_point.is_empty() and lab._impact_light.global_position.is_equal_approx(last_point[0]),
 		"The latest displayed hit owns the shared contact light")
 	print("LAB_TWO_BOLT_IMPACTS physics=", contacts, " presented=", draws)
