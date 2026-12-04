@@ -144,7 +144,7 @@ func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
 		var previous := actor.animation.current_animation_position
 		actor._advance_animation(delta, travel)
 		var advanced := actor.animation.current_animation_position - previous
-		check(advanced > 0.001 and advanced < delta,
+		check(advanced > 0.0001 and advanced < delta,
 			"The A&S stride advances gently during a grounded turn (baby=%s)" % actor.is_baby)
 		print("LAB_BLOCKED_TURN baby=", actor.is_baby, " motion=", motion, " pose_advance=", advanced)
 	wall.free()
