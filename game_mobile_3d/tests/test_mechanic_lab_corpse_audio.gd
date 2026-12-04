@@ -128,6 +128,13 @@ func check_budget(lab: Node3D, audio: Node) -> void:
 	lab._set_combat_audio(false)
 	for voice: AudioStreamPlayer3D in audio._corpse_impact_voices:
 		check(voice.stream == null, "Muting clears every corpse impact voice")
+	# Give the real mixer time to release the muted playback before removing its bus.
+	capture.clear_buffer()
+	deadline = Time.get_ticks_msec() + 1500
+	while capture.get_frames_available() < AudioServer.get_mix_rate() / 10 and Time.get_ticks_msec() < deadline:
+		await process_frame
+	check(capture.get_frames_available() >= AudioServer.get_mix_rate() / 10,
+		"The mixer drains stopped playback before the isolated bus is removed")
 	AudioServer.remove_bus(bus)
 
 
