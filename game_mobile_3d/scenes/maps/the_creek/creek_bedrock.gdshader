@@ -36,12 +36,11 @@ vec3 ridge_stone(vec3 base, vec3 pixel, float vertical, float fine) {
 	return stone * mix(vec3(1.0),vec3(0.93,0.96,0.72),patina*mix(0.66,0.42,vertical)*fine);
 }
 
-vec3 ridge_path(vec3 stone, vec2 coords, vec3 pixel, float fine) {
+vec3 ridge_path(vec3 stone, vec3 dirt, vec2 coords, vec3 pixel, float fine) {
 	float edge = texture(ridge_tread,coords).r * ridge_tread_range;
 	float grit = hash(floor(pixel*vec3(5.9,15.9,6.4)));
 	float shoulder = smoothstep(0.54,1.17,edge+(grit-0.5)*0.14*fine);
 	float packed = 1.0 - smoothstep(0.31,0.65,edge);
-	vec3 dirt = texture(source_dirt,UV).rgb;
 	vec3 dust = dirt * mix(vec3(0.71,0.65,0.53),vec3(0.90,0.81,0.67),packed);
 	float stone_mix = 0.12 + shoulder*0.44 + smoothstep(0.87,0.98,grit)*0.20*fine;
 	return mix(dust,stone*vec3(1.04,1.01,0.90),stone_mix);
@@ -55,12 +54,15 @@ void fragment() {
 	float footprint = max(length(dFdx(world_point)),length(dFdy(world_point)));
 	float fine = 1.0-smoothstep(0.046,0.17,footprint);
 	vec3 pixel = (floor(rock_coords*16.0)+0.5)/16.0;
+	vec2 uv_dx = dFdx(UV);
+	vec2 uv_dy = dFdy(UV);
 	if (worn_path && refined) {
-		ALBEDO = ridge_path(stone,region,pixel,fine);
+		vec3 dirt = textureGrad(source_dirt,UV,uv_dx,uv_dy).rgb;
+		ALBEDO = ridge_path(stone,dirt,region,pixel,fine);
 	} else if (worn_path) {
 		float ledge = hash(floor(vec3(rock_coords.xz * 0.38, rock_coords.y * 0.72)));
 		float grain = hash(floor(rock_coords * 9.0));
-		vec3 dirt = texture(source_dirt, UV * 0.83).rgb;
+		vec3 dirt = textureGrad(source_dirt,UV*0.83,uv_dx*0.83,uv_dy*0.83).rgb;
 		vec2 pixels = floor(rock_coords.xz * 13.0) / 13.0;
 		float wear = smoothstep(0.33, 0.78, sin(pixels.x*1.43+pixels.y*0.81) * 0.32 + ledge * 0.52);
 		float grit = smoothstep(0.68, 0.98, grain * 0.73 + wear * 0.44);
