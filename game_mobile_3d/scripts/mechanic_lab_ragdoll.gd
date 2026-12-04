@@ -53,6 +53,7 @@ const SABRE_HANDOFF_SHOULDER_SWING_COS := cos(deg_to_rad(20.0))
 const BABY_ATTACK_HANDOFF_SWEEP_TICKS := 2
 const PURSUIT_HANDOFF_SWEEP := 0.16
 const PURSUIT_HANDOFF_SWEEP_MARGIN := 0.045
+const PURSUIT_BRACED_SHOULDER_COS := 0.10
 const WALL_SLIDE_MIN_GAP := 4.0 * SOURCE_ANCHOR_TOLERANCE
 const FIRST_WALL_SHOULDER_SLIDE_MIN_GAP := 0.17
 const TUNED_LIMB_RECOVERY_GAP := 8.0 * SOURCE_ANCHOR_TOLERANCE
@@ -403,7 +404,8 @@ func _should_soften_corner_shoulders(frame: int) -> bool:
 	return true
 
 func _stabilize_early_shoulder_cones(frame: int) -> void:
-	if not reconcile_attack_shoulders or not _limit_first_contact_stretch or sweep_baby_attack_handoff \
+	var pursuit_contact := not reconcile_attack_shoulders and not pursuit_handoff_direction.is_zero_approx()
+	if (not reconcile_attack_shoulders and not pursuit_contact) or not _limit_first_contact_stretch or sweep_baby_attack_handoff \
 			or use_tuned_wall_sweep or only_lab_floor \
 			or frame - _launch_frame > roundi(WALL_SHOULDER_SLIDE_WINDOW * Engine.physics_ticks_per_second):
 		return
@@ -421,6 +423,14 @@ func _stabilize_early_shoulder_cones(frame: int) -> void:
 		var parent_axis: Vector3 = (torso.transform * joint.parent_frame).basis.x
 		var alignment := parent_axis.dot(child_axis)
 		if alignment >= CONE_SUPPORT_OVERSHOOT_COS:
+			continue
+		if pursuit_contact:
+			# A deeply pinned arm can wrench the joint as the free torso turns
+			# through the near-perpendicular cone angle on its next solve.
+			if alignment <= PURSUIT_BRACED_SHOULDER_COS and torso.get_contact_count() == 0 and _has_fixed_wall_contact(state) \
+					and _shoulder_wall_penetration(arm, state) > TERRAIN_DEEP_OVERLAP:
+				_set_source_joint_bias(source_joint_rids[name],
+					INVERTED_CONE_BIAS if alignment <= 0.0 else CONE_OVERSHOOT_BIAS)
 			continue
 		# The opposite arm can load this shoulder through the chest before
 		# this arm has a contact of its own.
