@@ -149,7 +149,10 @@ func _place_building(item: Array) -> void:
 			and OS.get_environment("GAF_THE_CREEK_ROADSIDE") != "baseline" \
 			and OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
 		if id == "small_motel" and OS.get_environment("GAF_THE_CREEK_MOTEL") != "baseline":
-			model = sources.model("motel_circulation/buildings",id,true)
+			if OS.get_environment("GAF_THE_CREEK_MOTEL_FLOOR") != "baseline":
+				model = sources.model("motel_floor_materials/buildings",id,true)
+			if model == null:
+				model = sources.model("motel_circulation/buildings",id,true)
 			if model != null:
 				model.set_meta(&"motel_circulation",true)
 		if model == null:
