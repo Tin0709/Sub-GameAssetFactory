@@ -741,13 +741,14 @@ func bow_aim_point(reach: float, movement: Vector3, clear_launch := Callable()) 
 	return target.combat_center() if target != null else null
 
 func strike_bolt(hit: Dictionary, direction: Vector3, serial: int,
-		strike := CrossPollinator.STRIKE, clip := CrossPollinator.SHOT) -> void:
+		strike := CrossPollinator.STRIKE, clip := CrossPollinator.SHOT) -> bool:
 	var zombie := hit.get("collider") as Zombie
 	if zombie == null or zombie.health <= 0 or zombie.is_queued_for_deletion():
-		return
+		return false
 	var horizontal := Vector3(direction.x, 0.0, direction.z).normalized()
 	_apply_contact(zombie, hit.position, clip, 0, serial, strike, horizontal, false, hit.position, true,
 		hit.get("defer_feedback", false))
+	return true
 
 func strike_sabre(index: int, clip: String, serial: int, manual_aim := false) -> void:
 	if serial == _attack_serial:

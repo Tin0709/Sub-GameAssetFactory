@@ -725,9 +725,12 @@ func crossbow_fired(point: Vector3) -> void:
 	if enabled:
 		_play_weapon_cue(&"crossbow_fire", point, HIT_GAIN_DB)
 
-func crossbow_impact(point: Vector3) -> void:
+func crossbow_impact(point: Vector3, hit_target := false) -> void:
+	play_projectile_impact(&"crossbow_hit", point, HIT_GAIN_DB, hit_target)
+
+func play_projectile_impact(group: StringName, point: Vector3, gain: float, hit_target: bool) -> void:
 	if enabled:
-		_play_weapon_cue(&"crossbow_hit", point, HIT_GAIN_DB)
+		_play_weapon_cue(group, point, gain, WeaponCue.CONTACT if hit_target else WeaponCue.TRANSIENT)
 
 func start_projectile_flight(bolt: Node3D, group: StringName) -> void:
 	if not enabled:

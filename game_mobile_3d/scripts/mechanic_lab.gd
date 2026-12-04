@@ -1235,7 +1235,6 @@ func _load_crossbow(root: String) -> bool:
 	return true
 
 func _on_crossbow_impact(hit: Dictionary, direction: Vector3, serial: int) -> void:
-	_queue_projectile_impact_audio(hit)
 	_strike_projectile(hit, direction, serial, CrossPollinator.STRIKE, CrossPollinator.SHOT)
 
 func _load_gauntlets(root: String, basic := false) -> bool:
@@ -1584,13 +1583,13 @@ func _on_bow_impact(hit: Dictionary, direction: Vector3, serial: int, strike: Di
 	if hit.collider is StaticBody3D:
 		surface = _floor_surface if hit.collider == $Ground else "stone"
 	hit.impact_surface = surface
-	_queue_projectile_impact_audio(hit)
 	_strike_projectile(hit, direction, serial, strike, Bow.ACTION)
 
-func _queue_projectile_impact_audio(hit: Dictionary) -> void:
+func _queue_projectile_impact_audio(hit: Dictionary, hit_target: bool) -> void:
 	if not _combat_audio.enabled:
 		return
 	hit.audio_generation = _impact_audio_generation
+	hit.audio_target_contact = hit_target
 	if not hit.get("presentation_pending", false):
 		_play_projectile_impact_audio(hit)
 
@@ -1598,10 +1597,12 @@ func _play_projectile_impact_audio(hit: Dictionary) -> void:
 	if hit.get("audio_generation", -1) != _impact_audio_generation:
 		return
 	hit.erase("audio_generation")
+	var hit_target := bool(hit.get("audio_target_contact", false))
+	hit.erase("audio_target_contact")
 	if hit.has("impact_surface"):
-		_bow.play_impact(hit.position, hit.impact_surface)
+		_bow.play_impact(hit.position, hit.impact_surface, hit_target)
 	else:
-		_combat_audio.crossbow_impact(hit.position)
+		_combat_audio.crossbow_impact(hit.position, hit_target)
 	var reaction: Array = hit.get("reaction_audio", [])
 	if not reaction.is_empty():
 		_combat_audio.zombie_reaction(hit.position, reaction[0], reaction[1])
@@ -1620,8 +1621,9 @@ func _strike_projectile(hit: Dictionary, direction: Vector3, serial: int, strike
 	# this impact until the projectile renderer reaches the swept contact.
 	if hit.get("defer_feedback", false):
 		_projectile_contact = hit
-	$Zombies.strike_bolt(hit, direction, serial, strike, clip)
+	var hit_target: bool = $Zombies.strike_bolt(hit, direction, serial, strike, clip)
 	_projectile_contact = {}
+	_queue_projectile_impact_audio(hit, hit_target)
 
 func _present_projectile_contact(hit: Dictionary, direction: Vector3, serial: int, clip: String) -> void:
 	var feedback: Dictionary = hit.get("feedback", {})

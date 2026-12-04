@@ -235,8 +235,9 @@ func _flight_audio_group(charged: bool) -> StringName:
 func play_charge(point: Vector3) -> void:
 	_play_audio(&"bow_draw", point, -15.0)
 
-func play_impact(point: Vector3, surface: String) -> void:
-	_play_audio(StringName("bow_hit_" + surface), point, -11.0)
+func play_impact(point: Vector3, surface: String, hit_target := false) -> void:
+	if is_instance_valid(_combat_audio):
+		_combat_audio.play_projectile_impact(StringName("bow_hit_" + surface), point, -11.0, hit_target)
 
 func play_switch(equipped: bool, point: Vector3) -> void:
 	if not equipped:
