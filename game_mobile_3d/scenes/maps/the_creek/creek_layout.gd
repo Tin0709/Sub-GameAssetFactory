@@ -113,6 +113,15 @@ const FARMHOUSE_KITCHEN_COLLISION := [
 	[Vector3(-1.19,.67,-1.77),Vector3(2.24,.98,.63)],
 	[Vector3(-2.04,.55,.22),Vector3(.61,.78,.70)],
 ]
+const CLINIC_COUCH_COLLISION := [
+	[Vector3(-4.337,.919,-1.776),Vector3(.816,.934,2.094)],
+	[Vector3(2.716,.919,-1.629),Vector3(.816,.934,2.094)],
+]
+const CLINIC_SWINGS := {
+	"Door_Exam": 1.39,
+	"Door_Treatment": -1.39,
+	"Door_Supply": -1.39,
+}
 const GAS_STATION_WIDER_AISLE_COLLISION := [
 	[Vector3(-1.477,.56,-1.546),Vector3(.512,1.05,1.375)],
 	[Vector3(.053,.604,-1.633),Vector3(.551,1.148,1.561)],

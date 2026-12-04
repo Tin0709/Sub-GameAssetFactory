@@ -149,6 +149,11 @@ func _place_building(item: Array) -> void:
 		model = sources.model("church_nave/buildings",id,true)
 		if model != null:
 			model.set_meta(&"nave_extended",true)
+	if id == "clinic" and OS.get_environment("GAF_THE_CREEK_CLINIC") != "baseline" \
+			and OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
+		model = sources.model("clinic_rooms/buildings",id,true)
+		if model != null:
+			model.set_meta(&"clinic_rooms",true)
 	if model == null:
 		model = sources.model("buildings",id)
 	if model == null:
@@ -175,7 +180,10 @@ func _place_building(item: Array) -> void:
 			elif label.begins_with("Interior_"):
 				mesh.visibility_range_end = 41.
 			elif label.begins_with("Door_"):
-				_register_door(mesh)
+				var room_swing := 0.0
+				if model.get_meta(&"clinic_rooms",false):
+					room_swing = Layout.CLINIC_SWINGS.get(label,0.)
+				_register_door(mesh,room_swing)
 		_attach_furnishing_collision(model,id)
 	elif id == "silo" and model.get_meta(&"calibrated_scale",false):
 		var shaft := CylinderShape3D.new()
@@ -198,6 +206,8 @@ func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 	var furniture: Array = Layout.INTERIOR_COLLISION.get(id, [])
 	if id == "gas_station" and model.get_meta("roadside_clearance",false):
 		furniture = Layout.GAS_STATION_WIDER_AISLE_COLLISION
+	if model.get_meta(&"clinic_rooms",false):
+		furniture = furniture + Layout.CLINIC_COUCH_COLLISION
 	if id == "church" and model.get_meta(&"nave_extended",false):
 		furniture = furniture.duplicate()
 		var altar: Array = furniture[-1]
@@ -315,7 +325,7 @@ func _append_around_opening(faces: PackedVector3Array,remaining: Array[Vector3],
 			remaining = inside
 
 
-func _register_door(mesh: MeshInstance3D) -> void:
+func _register_door(mesh: MeshInstance3D, room_swing := 0.0) -> void:
 	var bounds := mesh.get_aabb()
 	var shutter := str(mesh.name).begins_with("Door_Shutter")
 	if bounds.size.y > 2.9 or bounds.size.y < 1.1 or (not shutter and (bounds.size.x > 2.6 or bounds.size.z > 2.6)):
@@ -326,7 +336,8 @@ func _register_door(mesh: MeshInstance3D) -> void:
 	var long_axis := 0 if bounds.size.x >= bounds.size.z else 2
 	var right_leaf := str(mesh.name).ends_with("_Right")
 	var hinge := bounds.get_center()
-	hinge[long_axis] = bounds.end[long_axis] if right_leaf else bounds.position[long_axis]
+	var far_edge := right_leaf or room_swing != 0.
+	hinge[long_axis] = bounds.end[long_axis] if far_edge else bounds.position[long_axis]
 	hinge.y = bounds.position.y
 	var pivot := Node3D.new()
 	pivot.name = mesh.name + "Hinge"
@@ -335,8 +346,8 @@ func _register_door(mesh: MeshInstance3D) -> void:
 	old_parent.add_child(pivot)
 	pivot.position = hinge_position
 	mesh.reparent(pivot, true)
-	_doors.append({"pivot":pivot,"radius":2.35,
-		"angle": -1.39 if (long_axis == 0) != right_leaf else 1.39})
+	var angle := -1.39 if (long_axis == 0) != right_leaf else 1.39
+	_doors.append({"pivot":pivot,"radius":2.35,"angle":room_swing if room_swing != 0. else angle})
 
 
 func _register_shutter(mesh: MeshInstance3D) -> void:
