@@ -11,6 +11,8 @@ func run() -> void:
 	await check_drop(lab, "Two adults by a wall", [Vector3(-0.42, 0.0, 0.0),
 		Vector3(0.42, 0.0, 0.0)], false)
 	wall.free()
+	await check_short_crowd_descent(lab, true)
+	await check_short_crowd_descent(lab, false)
 	var step := add_box(lab, Vector3(2.0, 1.0, 2.0), Vector3(0.0, 0.5, 0.0))
 	await check_drop(lab, "Stone step", [], false, 1.0)
 	step.free()
@@ -54,6 +56,36 @@ func check_drop(lab, label: String, positions: Array, baby: bool, floor_height :
 	check(grounded_tick > 0 and grounded_tick <= 66, label + " reaches the real floor promptly")
 	for zombie in group.get_children():
 		zombie.free()
+
+func check_short_crowd_descent(lab, has_exit: bool) -> void:
+	var walls := Node3D.new()
+	lab.add_child(walls)
+	for x in [-0.79, 0.79]:
+		add_box(walls, Vector3(0.10, 3.0, 2.8), Vector3(x, 1.5, 0.0))
+	add_box(walls, Vector3(1.7, 3.0, 0.10), Vector3(0.0, 1.5, -0.52))
+	var front := 1.02 if has_exit else 0.74
+	add_box(walls, Vector3(1.7, 3.0, 0.10), Vector3(0.0, 1.5, front))
+	await prepare_crowd_support(lab)
+	var player = lab.player
+	var start: Vector3 = player.global_position
+	var floor_tick := -1
+	for i in 90:
+		await physics_frame
+		if player.has_ground_support():
+			floor_tick = i + 1
+			break
+	var travel: float = player.global_position.z - start.z
+	if has_exit:
+		check(floor_tick > 0 and floor_tick <= 60 and travel > 0.5 and travel <= front - 0.33,
+			"The supported player uses a short descent while respecting the end wall")
+	else:
+		check(floor_tick < 0 and absf(travel) < 0.02,
+			"The player holds position when the short passage only leads to another capsule")
+	print("PLAYER_SHORT_CROWD_DESCENT exit=", has_exit, " floor_tick=", floor_tick, " travel_m=", travel)
+	for zombie in lab.get_node("Zombies").get_children():
+		zombie.free()
+	walls.free()
+	player.scripted_input = false
 
 func check_supported_jump(lab) -> void:
 	var player = lab.player
