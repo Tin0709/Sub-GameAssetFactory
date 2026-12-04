@@ -7,6 +7,7 @@ const DayNight = preload("res://scripts/biome_day_night.gd")
 const Lighting = preload("res://assets/graphics/biomes/humid_woodland.tres")
 const TREE_SPACING := 4.4
 const TREE_CELL := 18.
+const CIVIC_LAMPS := [Vector2(-7.45,-8.55), Vector2(-6.15,-20.45)]
 const ORCHARD_EXIT_VIEW := Rect2(-5.3,24.0,2.05,2.85)
 const OAK_ORIENTATIONS: Array[Basis] = [
 	Basis.IDENTITY,
@@ -43,7 +44,9 @@ var _terrain: Terrain
 var _fence_mesh: Mesh
 var _lamp_data: Array[Dictionary] = []
 var _lamp_phase := -1.0
+var _civic_lamp_phase := -1.0
 var _lamp_glass: StandardMaterial3D
+var _civic_lamp_glass: StandardMaterial3D
 var _lit_glass_color := Color.WHITE
 var _lit_glass_energy := 0.0
 var _creek_audio: Array[AudioStreamPlayer3D] = []
@@ -179,6 +182,8 @@ func _place_lamp(district: String, point: Vector2, pedestrian: bool) -> void:
 	var pole := place("kit","lamppost",district,point,0.)
 	if pole == null:
 		return
+	var civic := district == "Town" and point in CIVIC_LAMPS \
+		and OS.get_environment("GAF_THE_CREEK_CIVIC_LIGHTS") != "baseline"
 	for mesh: MeshInstance3D in pole.find_children("*","MeshInstance3D",true,false):
 		for index: int in mesh.mesh.get_surface_count():
 			var surface := mesh.mesh.surface_get_material(index) as StandardMaterial3D
@@ -188,7 +193,9 @@ func _place_lamp(district: String, point: Vector2, pedestrian: bool) -> void:
 				_lamp_glass = surface.duplicate() as StandardMaterial3D
 				_lit_glass_color = surface.albedo_color
 				_lit_glass_energy = surface.emission_energy_multiplier
-			mesh.set_surface_override_material(index,_lamp_glass)
+			if civic and _civic_lamp_glass == null:
+				_civic_lamp_glass = surface.duplicate() as StandardMaterial3D
+			mesh.set_surface_override_material(index,_civic_lamp_glass if civic else _lamp_glass)
 	var light := OmniLight3D.new()
 	light.position = Vector3(.08,2.69,0.)
 	light.light_color = Color("ffc47c")
@@ -198,7 +205,7 @@ func _place_lamp(district: String, point: Vector2, pedestrian: bool) -> void:
 	light.visible = false
 	pole.add_child(light)
 	_lamp_data.append({"light":light,"point":Vector2(pole.position.x,pole.position.z),
-		"night_energy":1.04 if pedestrian else 0.63})
+		"night_energy":1.04 if pedestrian else 0.63,"civic":civic})
 
 
 func _access_ramps(stone_paving: Material) -> void:
@@ -818,19 +825,30 @@ func _plantable(p: Vector2) -> bool:
 
 func set_hour(value: float) -> void:
 	var phase := clampf(DayNight.sample_curve(Lighting.path_fixture_by_hour,value/24.0,0.0),0.0,1.0)
-	if is_equal_approx(phase,_lamp_phase):
+	var civic_phase := phase
+	if _civic_lamp_glass != null:
+		var early_dusk := smoothstep(17.95,18.75,value) * (1.0-smoothstep(20.25,20.9,value))
+		civic_phase = maxf(phase,0.72*early_dusk)
+	if is_equal_approx(phase,_lamp_phase) and is_equal_approx(civic_phase,_civic_lamp_phase):
 		return
 	_lamp_phase = phase
-	if _lamp_glass != null:
-		var unlit := _lit_glass_color * Color(0.53,0.51,0.48)
-		_lamp_glass.albedo_color = unlit.lerp(_lit_glass_color,phase)
-		_lamp_glass.emission_energy_multiplier = _lit_glass_energy*phase
+	_civic_lamp_phase = civic_phase
+	_apply_lamp_glass(_lamp_glass,phase)
+	_apply_lamp_glass(_civic_lamp_glass,civic_phase)
 	for lamp: Dictionary in _lamp_data:
 		var light: OmniLight3D = lamp.light
-		light.light_energy = phase * float(lamp.night_energy)
+		light.light_energy = (civic_phase if lamp.civic else phase) * float(lamp.night_energy)
+
+
+func _apply_lamp_glass(glass: StandardMaterial3D, phase: float) -> void:
+	if glass != null:
+		var unlit := _lit_glass_color * Color(0.53,0.51,0.48)
+		glass.albedo_color = unlit.lerp(_lit_glass_color,phase)
+		glass.emission_energy_multiplier = _lit_glass_energy*phase
 
 
 func update_access(spot: Vector2) -> void:
 	for lamp: Dictionary in _lamp_data:
 		var light: OmniLight3D = lamp.light
-		light.visible = _lamp_phase > .02 and spot.distance_squared_to(lamp.point) < 400.
+		var phase := _civic_lamp_phase if lamp.civic else _lamp_phase
+		light.visible = phase > .02 and spot.distance_squared_to(lamp.point) < 400.

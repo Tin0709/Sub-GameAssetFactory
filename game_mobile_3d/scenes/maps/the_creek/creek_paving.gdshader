@@ -64,7 +64,7 @@ vec3 civic_stone(vec2 p, float lane, bool court, bool yard, vec2 ground_dx, vec2
 	// Tumbled edge blocks follow the path from the street round the dogleg.
 	float edging = smoothstep(0.74, 0.82, lane) * (1.0 - smoothstep(1.04, 1.19, lane));
 	float cap_seam = 1.0 - smoothstep(0.016, 0.05, mod(p.y, 0.625));
-	vec3 rim = source * vec3(0.80, 0.74, 0.63) * (1.0 - 0.16 * cap_seam);
+	vec3 rim = source * vec3(0.92, 0.82, 0.69) * (1.0 - 0.16 * cap_seam);
 	return mix(stone, rim, edging * (court || yard ? 0.38 : 0.83));
 }
 
