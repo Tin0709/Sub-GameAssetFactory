@@ -211,4 +211,18 @@ func check_rounded_slash_join(lab) -> void:
 	check(vertices.has(Vector3.LEFT + Vector3.UP * 1.75)
 		and vertices.has(Vector3.RIGHT + Vector3.UP * 1.75),
 		"Rounding the join keeps both endpoints attached to the blade poses")
+	effects.ribbon_has_cover = true
+	lab.player.presented_blade_bounds = AABB(Vector3(-4, -4, -4), Vector3(8, 8, 8))
+	lab.player.presented_blade_boxes.assign([{"transform": Transform3D(Basis.IDENTITY, Vector3(0, 0, -2)),
+		"size": Vector3(0.3, 4, 0.3)}])
+	effects.present()
+	var clear_with_box: PackedVector3Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(clear_with_box == vertices, "A nearby box outside the complete slash keeps the rounded join")
+	lab.player.presented_blade_boxes[0].transform.origin = Vector3(0, 0.6, 0.8)
+	effects.present()
+	var blocked: PackedVector2Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+	check(blocked.size() > 0 and blocked[0].y < 2.0,
+		"A box across the join routes those spans through the fragment occlusion")
+	lab.player.presented_blade_boxes.clear()
+	effects.ribbon_has_cover = false
 	effects.clear_blade_trail()
