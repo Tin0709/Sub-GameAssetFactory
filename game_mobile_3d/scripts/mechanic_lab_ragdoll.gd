@@ -53,6 +53,7 @@ const WALL_APPROACH_SHOULDER_BIAS := 0.04
 const SABRE_HANDOFF_SHOULDER_SWING_COS := cos(deg_to_rad(20.0))
 const BABY_ATTACK_HANDOFF_SWEEP_TICKS := 2
 const BABY_SHOULDER_LAUNCH_LOOKAHEAD := 1.5
+const BABY_BLENDED_SHOULDER_LOOKAHEAD := 3.5
 const PURSUIT_HANDOFF_SWEEP := 0.16
 const PURSUIT_RAISED_SHOULDER_SWEEP := 0.25
 const PURSUIT_HANDOFF_SWEEP_MARGIN := 0.045
@@ -115,6 +116,7 @@ var reconcile_attack_shoulders := false
 var sweep_baby_attack_handoff := false
 var _baby_attack_near_wall := false
 var _baby_shoulder_near_wall := &""
+var _blended_attack_wall_travel := Vector3.ZERO
 var _baby_wall_anchors := false
 var _baby_waiting_for_wall_contact := false
 var wall_handoff_animation: AnimationPlayer
@@ -145,6 +147,18 @@ func _make_body_shape(size: Vector3) -> BoxShape3D:
 func begin(profile: Resource, direction: Vector3, location: String, distance: float, gravity: float,
 		flat_floor: CollisionShape3D = null, floor_impact_limb_share := 0.0, limit_first_contact_stretch := false,
 		linear_override := INF, upward_override := INF) -> bool:
+	_blended_attack_wall_travel = Vector3.ZERO
+	if use_baby_floor_anchors and not source_joints.is_empty() and not sweep_baby_attack_handoff \
+			and not only_lab_floor and not use_tuned_wall_sweep:
+		# Test the captured shoulder along the shared transport from the incoming hit.
+		# A nearby wall off the path does not need the extra fit for a blended pose.
+		var mass := 0.0
+		for body: PhysicalBone3D in bodies.values():
+			mass += body.mass
+		var impulse: float = profile.linear_impulse if linear_override == INF else linear_override
+		var speed: float = impulse * clampf(profile.transport_fraction, 0.0, 0.98) * profile.strength_at(distance) / mass
+		_blended_attack_wall_travel = direction.normalized() * speed \
+			* (BABY_BLENDED_SHOULDER_LOOKAHEAD * get_physics_process_delta_time())
 	if not super.begin(profile, direction, location, distance, gravity,
 			flat_floor, floor_impact_limb_share, limit_first_contact_stretch, linear_override, upward_override):
 		return false
@@ -837,7 +851,7 @@ func _handoff_wall_clearance() -> Vector3:
 	var detect_blended_baby_pose := use_baby_floor_anchors and not sweep_baby_attack_handoff
 	if ((reconcile_attack_shoulders and sweep_baby_attack_handoff) or detect_blended_baby_pose) \
 			and not use_tuned_wall_sweep and not only_lab_floor:
-		_baby_shoulder_near_wall = _find_baby_shoulder_near_wall()
+		_baby_shoulder_near_wall = _find_baby_shoulder_near_wall(_blended_attack_wall_travel)
 	if detect_blended_baby_pose and not _baby_shoulder_near_wall.is_empty():
 		sweep_baby_attack_handoff = true
 	var shoulder_blocked_by_wall := (
@@ -942,7 +956,7 @@ func _query_handoff_bounds(space: PhysicsDirectSpaceState3D, bounds: AABB, colli
 	return space.intersect_shape(_handoff_bounds_query, 2)
 
 
-func _find_baby_shoulder_near_wall() -> StringName:
+func _find_baby_shoulder_near_wall(travel := Vector3.ZERO) -> StringName:
 	var shoulder := &""
 	var space := skeleton.get_world_3d().direct_space_state
 	var reach := DEFAULT_LAUNCH_SPEED_LIMIT * get_physics_process_delta_time()
@@ -957,6 +971,10 @@ func _find_baby_shoulder_near_wall() -> StringName:
 		if child.origin.distance_squared_to(parent.origin) <= (2.0 * SOURCE_ANCHOR_TOLERANCE) ** 2:
 			continue
 		var arm: PhysicalBone3D = bodies[name]
+		if not travel.is_zero_approx() and (not _test_projection_motion(arm, pose, travel)
+				or not _is_fixed_wall(_projection_hit.get_collider())
+				or absf(_projection_hit.get_collision_normal().y) >= MAX_WALL_NORMAL_Y):
+			continue
 		var collider := arm.get_child(0) as CollisionShape3D
 		var shape := collider.shape as BoxShape3D
 		var bounds := (pose * collider.transform) * AABB(-shape.size * 0.5, shape.size)
