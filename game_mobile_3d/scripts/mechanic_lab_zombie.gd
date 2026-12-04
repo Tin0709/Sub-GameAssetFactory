@@ -147,6 +147,7 @@ const LAB_SIGHTING_PROBE_DISTANCE := 1.25
 const LAB_ROAM_RADIUS := 10.0
 const LAB_ROAM_DELAY := 1.0
 const LAB_WAYPOINT_ARRIVAL := 0.10
+const LAB_RETREAT_TURN_ARRIVAL := 0.025
 const LAB_WAYPOINT_ROUNDING := 0.00001
 const LAB_WALL_STALL_TIME := 0.25
 const MIN_WALL_PROGRESS_SPEED := LAB_ROAM_SPEED * 0.10
@@ -1247,20 +1248,21 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 		_chase_detour_time -= delta
 		var travel := (_chase_detour - global_position).slide(Vector3.UP)
 		var distance := travel.length()
-		# Travel stops at the arrival margin. World-space rounding can leave
-		# the capsule just outside it, preventing the next leg from starting.
-		var arrival := LAB_WAYPOINT_ARRIVAL + LAB_WAYPOINT_ROUNDING
-		if _chase_detour_time > 0.0 and distance <= arrival and _chase_detour_next.is_finite():
+		# The next leg was swept from the planned turn. Get closer to that
+		# point before cutting back toward the blockers.
+		var arrival_margin := LAB_RETREAT_TURN_ARRIVAL if _chase_detour_next.is_finite() else LAB_WAYPOINT_ARRIVAL
+		if _chase_detour_time > 0.0 and distance <= arrival_margin + LAB_WAYPOINT_ROUNDING +				and _chase_detour_next.is_finite():
 			_chase_detour = _chase_detour_next
 			_chase_detour_next = Vector3.INF
 			_chase_detour_time = LAB_DETOUR_TIMEOUT
 			_chase_stalled_seconds = 0.0
 			travel = (_chase_detour - global_position).slide(Vector3.UP)
 			distance = travel.length()
+			arrival_margin = LAB_WAYPOINT_ARRIVAL
 		var stalled := is_on_wall() and get_real_velocity().dot(travel) < MIN_WALL_PROGRESS_SPEED * distance
 		_chase_stalled_seconds = _chase_stalled_seconds + delta if stalled else 0.0
 		retry_stalled_detour = _chase_stalled_seconds >= LAB_WALL_STALL_TIME
-		if _chase_detour_time > 0.0 and distance > arrival and not retry_stalled_detour:
+		if _chase_detour_time > 0.0 and distance > arrival_margin + LAB_WAYPOINT_ROUNDING and not retry_stalled_detour:
 			var direct_clear := false
 			if sample_ai:
 				var space := get_world_3d().direct_space_state
@@ -1281,7 +1283,7 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 					travel = (_chase_detour - global_position).slide(Vector3.UP)
 					distance = travel.length()
 			if not direct_clear:
-				return travel * (minf(_chase_speed, (distance - LAB_WAYPOINT_ARRIVAL) / delta) / distance)
+				return travel * (minf(_chase_speed, (distance - arrival_margin) / delta) / distance)
 			_partial_detour_origin = Vector3.INF
 		_clear_chase_detour()
 
