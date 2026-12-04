@@ -638,11 +638,10 @@ func _road_paint(perimeter: Node3D) -> void:
 	var east_junction := Layout.from_reference(Vector2(Geography.EAST_SERVICE_X,-10.40))
 	_paint(batch,east_junction.x-1.44,east_junction.y,2.32,.15,Color("c3b9a4"))
 	var crossing_z := Terrain.ROAD_Z - Geography.ROAD_HALF_WIDTH - Geography.SIDEWALK_WIDTH * .5
-	var west_junction := Layout.from_reference(Vector2(Geography.WEST_JUNCTION_X,Geography.WEST_SIDE_CROSSING_Z))
+	var west_junction_x := Geography.WEST_JUNCTION_X * Layout.REFERENCE_X_SCALE
 	var fire_exit := Geography.FIRE_APRON_EXIT_X * Layout.REFERENCE_X_SCALE
 	for i in range(-3,4):
-		_paint(batch,west_junction.x+i*.68,crossing_z,.24,1.46,Color("bdb49e"))
-		_paint(batch,west_junction.x+i*.68,west_junction.y,.24,1.66,Color("bdb49e"))
+		_paint(batch,west_junction_x+i*.68,crossing_z,.24,1.46,Color("bdb49e"))
 		_paint(batch,east_junction.x+i*.71,crossing_z,.27,1.46,Color("c3b9a4"))
 		_paint(batch,fire_exit+i*.75,crossing_z,.23,1.46,Color("bdb49e"))
 	var trailhead_x := Geography.EAST_TRAILHEAD_X * Layout.REFERENCE_X_SCALE

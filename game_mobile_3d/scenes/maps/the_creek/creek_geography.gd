@@ -60,7 +60,6 @@ const UPPER_RIFFLE := Vector2(-54.8,17.8)
 const WEST_JUNCTION_X := -56.0
 const NEIGHBORHOOD_ROAD_HALF_WIDTH := 2.1
 const WEST_MAIN_CROSSING_X := -52.4
-const WEST_SIDE_CROSSING_Z := -11.65
 const PARK_MAIN_CROSSING_X := -24.0
 const NEIGHBORHOOD_ROAD: Array[Vector2] = [
 	Vector2(WEST_JUNCTION_X, -8), Vector2(WEST_JUNCTION_X, -25), Vector2(-40, -25), Vector2(-40, -28),
@@ -203,8 +202,7 @@ const TOWN_GROUND: Array[Array] = [
 	[Rect2(-72.4, -13.65, 8.0, 1.75), Surface.SIDEWALK], # Pump island to shop door
 	[Rect2(-77, -15.8, 4.5, 7.7), Surface.ROAD],
 	[Rect2(-63.5, -12.4, 4.7, 3.4), Surface.GRAVEL],
-	[Rect2(WEST_MAIN_CROSSING_X-1.49, -16.7, 2.70, 8.65), Surface.SIDEWALK],
-	[Rect2(-60.0, WEST_SIDE_CROSSING_Z-1.0, 2.04, 2.0), Surface.SIDEWALK],
+	[Rect2(WEST_MAIN_CROSSING_X-1.49, -13.0, 2.70, 4.95), Surface.SIDEWALK], # Shops corner
 	[Rect2(-51.8, -10.8, 18.9, 2.2), Surface.SIDEWALK], # Shops market court
 	[Rect2(-42.4, -10.4, 12.6, 1.85), Surface.SIDEWALK],
 	[Rect2(-32.3, -13.7, 6.1, 4.9), Surface.ROAD],

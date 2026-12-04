@@ -69,7 +69,7 @@ func _run() -> void:
 				"Main Street sidewalk or its marked crossing at (%s, %s)" % [x + 0.5,z])
 
 	for landing: Vector2 in [
-		Vector2(-52.4,-10.5), Vector2(-52.4,-13.9), Vector2(-59.3,-11.65),
+		Vector2(-52.4,-10.5), Vector2(-52.4,-12.2), Vector2(-59.3,-9.65),
 		Vector2(-52.4,1.25), Vector2(-24.0,1.25),
 	]:
 		var world := _site(landing.x,landing.y)
@@ -77,7 +77,7 @@ func _run() -> void:
 				and terrain.surface_at(world.x,world.y) == &"sidewalk",
 			"A level landing should join the walking route at %s" % landing)
 
-	var side_street := _site(-56.0,-11.65)
+	var side_street := _site(-56.0,-7.75)
 	for i: int in range(-3,4):
 		var stripe_x := side_street.x + i * .68
 		_check(terrain.surface_at(stripe_x,side_street.y) == &"road",
