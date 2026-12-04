@@ -94,7 +94,7 @@ var hitstop_seconds := 0.0:
 			_pending_hitstop_serial = -1
 			combo.impact_pause_left = 0.0
 var _pending_hitstop_serial := -1
-var _takeoff_melee_pressed := false
+var _takeoff_attack_pressed := false
 var _brake_run_motion := Vector2.ZERO
 var _brake_run_seconds := 0.0
 var _brake_incoming := Vector2.ZERO
@@ -339,9 +339,9 @@ func _post_landing_step_interval() -> float:
 
 func _physics_process(delta: float) -> void:
 	var was_grounded := _grounded
-	var melee_pressed := _takeoff_melee_pressed
-	var keep_melee_held: bool = combo.held
-	_takeoff_melee_pressed = false
+	var attack_pressed := _takeoff_attack_pressed
+	var keep_attack_held: bool = combo.held
+	_takeoff_attack_pressed = false
 	if crossbow_equipped and combo.held and not _crossbow_has_ammo():
 		# Let the final shot recover while the physical trigger stays held.
 		combo.attack(false)
@@ -356,13 +356,13 @@ func _physics_process(delta: float) -> void:
 	var crowd_push_off := _prepare_crowd_push_off(delta)
 	super._physics_process(delta)
 	_advance_step_attack(delta)
-	var attack_on_takeoff := melee_pressed and (was_grounded or crowd_push_off)
+	var attack_on_takeoff := attack_pressed and (was_grounded or crowd_push_off)
 	if attack_on_takeoff and not _grounded and _jump_stage == "JumpTakeoff" and not combo.active():
 		# Jump cancels the current combo. Carry a fresh press into the air
 		# after takeoff physics, including a tap released before this tick.
-		super.attack(true)
-		if not keep_melee_held:
-			super.attack(false)
+		_dispatch_attack(true)
+		if not keep_attack_held:
+			_dispatch_attack(false)
 	if _pending_hitstop_serial >= 0:
 		# Movement was already forecast for the contact tick. Start the hold
 		# on the next tick so capsule, montage and buffered input stay in sync.
@@ -600,21 +600,25 @@ func attack(value: bool) -> void:
 			_bow_release_pending = true
 		_bow_down = value
 		return
-	if crossbow_equipped:
-		if value:
-			if not _crossbow_has_ammo():
-				return
-			resume_gameplay()
-		# The crossbow uses the same action in the air and on the ground.
-		# Using the aerial melee phase would start the heavy-slam gravity path.
-		combo.attack(value, false)
-		if novelty_jump != null and combo.active():
-			novelty_jump.cancel()
+	_dispatch_attack(value, true)
+
+func _dispatch_attack(value: bool, remember_takeoff := false) -> void:
+	if value and crossbow_equipped and not _crossbow_has_ammo():
 		return
-	if (value and not combo.held and aerial_melee_enabled and not is_dead
+	if (remember_takeoff and value and not combo.held and not is_dead
+			and (crossbow_equipped or aerial_melee_enabled)
 			and (_grounded or not _crowd_support.is_zero_approx())):
-		_takeoff_melee_pressed = true
-	super.attack(value)
+		_takeoff_attack_pressed = true
+	if not crossbow_equipped:
+		super.attack(value)
+		return
+	if value:
+		resume_gameplay()
+	# The crossbow uses the same action in the air and on the ground.
+	# Using the aerial melee phase would start the heavy-slam gravity path.
+	combo.attack(value, false)
+	if novelty_jump != null and combo.active():
+		novelty_jump.cancel()
 
 func _advance_step_attack(delta: float) -> void:
 	if _step_attack_left < 0.0:
@@ -659,7 +663,7 @@ func _begin_bow_draw() -> void:
 
 
 func release_inputs() -> void:
-	_takeoff_melee_pressed = false
+	_takeoff_attack_pressed = false
 	_clear_step_attack()
 	# Touch cancellation can bypass the key-up and mouse-up handlers.
 	# Clear the input that can re-arm the Crossbow after its ammo returns.

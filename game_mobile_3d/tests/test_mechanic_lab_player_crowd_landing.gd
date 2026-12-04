@@ -94,18 +94,18 @@ func check_push_off_attack(lab) -> void:
 		var record := func(_index, clip, _serial): clips.append(clip)
 		player.attack_accepted.connect(record)
 		if tapped:
-			send_melee(true)
-			send_melee(false)
+			send_attack_key(true)
+			send_attack_key(false)
 		Input.action_press(&"jump")
 		if not tapped:
-			send_melee(true)
+			send_attack_key(true)
 		await tick(3)
 		check(clips == ["AirAttack"] and player.combo.phase == &"air_attack"
 			and player.combo.held == not tapped and not player.is_on_floor(),
 			"Exactly one fresh aerial strike survives the push-off (released tap: %s)" % tapped)
 		Input.action_release(&"jump")
 		if not tapped:
-			send_melee(false)
+			send_attack_key(false)
 		for zombie in group.get_children():
 			zombie.free()
 		check(group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, false),
@@ -124,7 +124,7 @@ func check_push_off_attack(lab) -> void:
 			target.free()
 		player.attack_accepted.disconnect(record)
 
-func send_melee(pressed: bool) -> void:
+func send_attack_key(pressed: bool) -> void:
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_E
 	key.pressed = pressed
@@ -145,8 +145,8 @@ func check_push_off_crossbow(lab) -> void:
 	var clips: Array[String] = []
 	var record := func(_index, clip, _serial): clips.append(clip)
 	player.attack_accepted.connect(record)
-	send_melee(true)
-	send_melee(false)
+	send_attack_key(true)
+	send_attack_key(false)
 	Input.action_press(&"jump")
 	await tick(3)
 	Input.action_release(&"jump")
