@@ -13,6 +13,9 @@ const GROUND_SPARK_SIZE := Vector2(0.035, 0.07)
 const RIBBON_U := [0.0, 1.0, 1.0, 0.0, 1.0, 0.0]
 const RIBBON_SAMPLE := [0, 0, 1, 0, 1, 1]
 const RIBBON_LIFETIME := 0.14
+const NEON_ARC_CENTER := 0.64
+const NEON_CAP_LENGTH := 0.24
+const NEON_ARC_UV_OFFSET := 2.0
 const COVER_EDGE_STEPS := 6
 const RIBBON_TINT := Color(1.0, 0.73, 0.23)
 const RIBBON_EDGE_TINT := Color(1.0, 0.97, 0.82)
@@ -376,6 +379,7 @@ func particle_at(index:int,display_time:float)->Dictionary:
 func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=null)->void:
 	var time:=clock if display_time<0. else minf(display_time,clock)
 	var shown: Array = samples if display_time < 0.0 else samples_at(time, blade_base, blade_tip)
+	var distances := _ribbon_end_distances(shown) if neon_combat else PackedVector2Array()
 	_mesh.clear_surfaces()
 	var has_surface := false
 	for i in range(1, shown.size()):
@@ -393,9 +397,7 @@ func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=nu
 		var alpha_scale := intensity * 0.58 * float(a.opacity_scale)
 		var opacity := Vector2(1.0 - age_a, 1.0 - (age_b if smooth_ribbon_opacity else age_a)) * alpha_scale
 		if neon_combat and a.tip_u == 1.0 and b.tip_u == 1.0:
-			var starts := i == 1 or not _ribbon_samples_join(shown[i - 2], a)
-			var ends := i == shown.size() - 1 or not _ribbon_samples_join(b, shown[i + 1])
-			if _add_rounded_span(a, b, ages, opacity, starts, ends):
+			if _add_rounded_span(a, b, ages, opacity, distances[i - 1], distances[i]):
 				continue
 		_add_ribbon_span(a, b, a, ages, opacity)
 	if not shown.is_empty():
@@ -470,21 +472,37 @@ func _has_more_spark_samples() -> bool:
 static func _ribbon_samples_join(a: Dictionary, b: Dictionary) -> bool:
 	return a.section == b.section and a.tip_u > 0.0 and b.tip_u > 0.0
 
+func _ribbon_end_distances(shown: Array) -> PackedVector2Array:
+	var distances := PackedVector2Array()
+	distances.resize(shown.size())
+	var previous_center := Vector3.ZERO
+	for i in shown.size():
+		var sample: Dictionary = shown[i]
+		var center := Vector3(sample.base).lerp(displayed_ribbon_tip(sample), NEON_ARC_CENTER)
+		if i > 0 and _ribbon_samples_join(shown[i - 1], sample):
+			distances[i] = Vector2(distances[i - 1].x + previous_center.distance_to(center), 0.0)
+		previous_center = center
+	for i in range(shown.size() - 2, -1, -1):
+		if _ribbon_samples_join(shown[i], shown[i + 1]):
+			distances[i] = Vector2(distances[i].x, distances[i + 1].x + distances[i + 1].y - distances[i].x)
+	return distances
+
 func _add_rounded_span(a: Dictionary, b: Dictionary, ages: Vector2, opacity: Vector2,
-		starts: bool, ends: bool) -> bool:
-	# The arc rotates around the moving grip. Only the end spans need extra
-	# subdivisions to describe the rounded caps.
-	var steps := 4 if starts or ends else 2
+		distance_a: Vector2, distance_b: Vector2) -> bool:
 	var base_a: Vector3 = a.base
 	var base_b: Vector3 = b.base
 	var span_a: Vector3 = Vector3(a.tip) - base_a
 	var span_b: Vector3 = Vector3(b.tip) - base_b
+	# Give the geometry more samples where the blade turns sharply.
+	var steps := clampi(ceili(span_a.angle_to(span_b) / deg_to_rad(12.0)), 2, 8)
 	if ribbon_has_cover and not _rounded_span_clears_cover(a, b, steps):
 		return false
+	# Cap length follows distance along the trail, independent of sampling rate.
+	var cap_length := maxf(0.001, minf(NEON_CAP_LENGTH, (distance_a.x + distance_a.y) * 0.48))
 	var previous := a
 	var age := ages.x
 	var alpha := opacity.x
-	var width := 0.0 if starts else 1.0
+	var cap := (distance_a / cap_length).clamp(Vector2.ZERO, Vector2.ONE)
 	for step in range(1, steps + 1):
 		var progress := float(step) / steps
 		var next := b
@@ -495,16 +513,13 @@ func _add_rounded_span(a: Dictionary, b: Dictionary, ages: Vector2, opacity: Vec
 				next.cover_origin = Vector2(a.cover_origin).lerp(b.cover_origin, progress)
 		var next_age := lerpf(ages.x, ages.y, progress)
 		var next_alpha := lerpf(opacity.x, opacity.y, progress)
-		var distance := minf(progress if starts else 1.0, 1.0 - progress if ends else 1.0)
-		if starts and ends:
-			distance *= 2.0
-		var next_width := sqrt(distance * (2.0 - distance))
-		_add_ribbon_span(previous, next, a, Vector2(age, next_age), Vector2(alpha, next_alpha),
-			Vector2(width, next_width), true)
+		var next_cap := (distance_a.lerp(distance_b, progress) / cap_length).clamp(Vector2.ZERO, Vector2.ONE)
+		_add_ribbon_strip(previous, next, 0.0, Vector2(age, next_age), a.tint,
+			Vector2(alpha, next_alpha), true, Vector4(cap.x, cap.y, next_cap.x, next_cap.y))
 		previous = next
 		age = next_age
 		alpha = next_alpha
-		width = next_width
+		cap = next_cap
 	return true
 
 func _rounded_span_clears_cover(a: Dictionary, b: Dictionary, steps: int) -> bool:
@@ -529,30 +544,26 @@ func _rounded_span_clears_cover(a: Dictionary, b: Dictionary, steps: int) -> boo
 		bounds = bounds.expand(Vector3(origin.x, height, origin.y))
 	return rounded_ribbon_clearance.call(bounds)
 
-func _add_ribbon_span(a: Dictionary, b: Dictionary, style: Dictionary, ages: Vector2,
-		opacity: Vector2, cap_widths := Vector2.ONE, clear_curve := false) -> void:
-	var extend_glow := clear_curve or not ribbon_has_cover
-	_add_ribbon_strip(a, b, 0.0, ages, style.tint, opacity, cap_widths, extend_glow)
+func _add_ribbon_span(a: Dictionary, b: Dictionary, style: Dictionary, ages: Vector2, opacity: Vector2) -> void:
+	_add_ribbon_strip(a, b, 0.0, ages, style.tint, opacity, not ribbon_has_cover)
 	if a.tip_u > 0.86 or b.tip_u > 0.86:
 		# Keep the thinner edge strip on the steel.
-		_add_ribbon_strip(a, b, 0.86, ages, style.edge_tint, opacity * 0.8, cap_widths, false)
+		_add_ribbon_strip(a, b, 0.86, ages, style.edge_tint, opacity * 0.8, false)
 
 func _add_ribbon_strip(a: Dictionary, b: Dictionary, inner_u: float, ages: Vector2, tint: Color,
-		opacity: Vector2, cap_widths: Vector2, extend_glow: bool) -> void:
+		opacity: Vector2, extend_glow: bool, caps := Vector4(-1.0, 0.0, 0.0, 0.0)) -> void:
 	var inner := Vector2(minf(inner_u, a.tip_u), minf(inner_u, b.tip_u))
 	var outer := Vector2(a.tip_u, b.tip_u)
 	var start_a := Vector3(a.base).lerp(a.tip, inner.x / outer.x)
 	var start_b := Vector3(b.base).lerp(b.tip, inner.y / outer.y)
 	var tip_a: Vector3 = displayed_ribbon_tip(a) if extend_glow else a.tip
 	var tip_b: Vector3 = displayed_ribbon_tip(b) if extend_glow else b.tip
-	if cap_widths != Vector2.ONE:
-		var center_a := Vector3(a.base).lerp(displayed_ribbon_tip(a), 0.63)
-		var center_b := Vector3(b.base).lerp(displayed_ribbon_tip(b), 0.63)
-		start_a = center_a.lerp(start_a, cap_widths.x)
-		tip_a = center_a.lerp(tip_a, cap_widths.x)
-		start_b = center_b.lerp(start_b, cap_widths.y)
-		tip_b = center_b.lerp(tip_b, cap_widths.y)
 	var points := [start_a, tip_a, tip_b, start_a, tip_b, start_b]
+	var colors := [Color(tint, opacity.x), Color(tint, opacity.y)]
+	if caps.x >= 0.0:
+		# The Neon profile uses the color channels for each end's distance.
+		ages += Vector2.ONE * NEON_ARC_UV_OFFSET
+		colors = [Color(caps.x, caps.y, 0.0, opacity.x), Color(caps.z, caps.w, 0.0, opacity.y)]
 	var historical_cover := _ribbon_cover_actor != null
 	var origin_a := Vector2.ZERO
 	var origin_b := Vector2.ZERO
@@ -564,7 +575,7 @@ func _add_ribbon_strip(a: Dictionary, b: Dictionary, inner_u: float, ages: Vecto
 		_mesh.surface_set_uv(Vector2(lerpf(inner[sample_index], outer[sample_index], RIBBON_U[corner]), ages[sample_index]))
 		if historical_cover:
 			_mesh.surface_set_uv2(origin_a if sample_index == 0 else origin_b)
-		_mesh.surface_set_color(Color(tint, opacity[sample_index]))
+		_mesh.surface_set_color(colors[sample_index])
 		_mesh.surface_add_vertex(points[corner])
 
 func _add_thrust_glint(point: Dictionary, opacity: float) -> void:
