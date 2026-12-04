@@ -206,12 +206,15 @@ class DesktopTests(unittest.TestCase):
 
     def test_named_auto_launch_only_enables_requested_repository(self):
         self.cleanup_root()
+        for config in self.configs:
+            (config.path / 'work.txt').write_text('selected startup checkpoint')
         self.open_app(start_auto=('Two',))
         self.wait_idle()
         self.assertEqual([v.get() for v in self.app.auto_vars], [False, True])
-        self.assertIsNone(self.app.snapshots[0])
-        for config in self.configs:
-            (config.path / 'work.txt').write_text('selected startup checkpoint')
+        self.assertEqual([snapshot.branch if snapshot else None for snapshot in self.app.snapshots],
+                         ['test', 'test'])
+        self.assertEqual([v.get() for v in self.app.uncommitted_vars], ['Chưa commit: 1 file'] * 2)
+        self.assertEqual([self.count(0), self.count(1)], [1, 1])
         self.now = 10
         self.app.tick()
         self.wait_idle()

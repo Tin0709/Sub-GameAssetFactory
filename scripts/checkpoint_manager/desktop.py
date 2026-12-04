@@ -235,11 +235,8 @@ class CheckpointApp:
         self._submit(lambda: self._cycle(indices, [False] * len(self.configs), self._anchors()), indices=indices)
 
     def refresh_startup(self):
-        requested = self.auto_start_pending
-        if requested and requested is not True:
-            self.refresh(i for i, config in enumerate(self.configs) if config.name in requested)
-        else:
-            self.refresh()
+        # Populate every configured card before applying the requested auto-commit selection.
+        self.refresh()
 
     def refresh_repository(self, index):
         self.refresh([index])
