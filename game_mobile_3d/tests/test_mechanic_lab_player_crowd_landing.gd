@@ -16,6 +16,7 @@ func run() -> void:
 	step.free()
 	await check_supported_jump(lab)
 	await check_push_off_attack(lab)
+	await check_push_off_crossbow(lab)
 	print("PLAYER_CROWD_LANDING checks=", checks, " failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
@@ -128,6 +129,33 @@ func send_melee(pressed: bool) -> void:
 	key.physical_keycode = KEY_E
 	key.pressed = pressed
 	root.push_input(key, true)
+
+func check_push_off_crossbow(lab) -> void:
+	var menu := lab.get_node("HUD/Weapon") as OptionButton
+	var index := menu.get_item_index(lab.Weapon.CROSS_POLLINATOR)
+	menu.select(index)
+	menu.item_selected.emit(index)
+	check(lab.player.crossbow_equipped, "Cross Pollinator equips for the push-off fixture")
+	if not lab.player.crossbow_equipped:
+		return
+	await prepare_crowd_support(lab)
+	var player = lab.player
+	player.scripted_input = false
+	var ammo: int = lab._crossbow.ammo
+	var clips: Array[String] = []
+	var record := func(_index, clip, _serial): clips.append(clip)
+	player.attack_accepted.connect(record)
+	send_melee(true)
+	send_melee(false)
+	Input.action_press(&"jump")
+	await tick(3)
+	Input.action_release(&"jump")
+	check(not player.is_on_floor() and clips.size() == 1 and clips[0] != "AirAttack" and not player.combo.held,
+		"A released Cross Pollinator tap survives push-off as a ranged action")
+	await tick(45)
+	check(lab._crossbow.ammo == ammo - 1 and clips.size() == 1,
+		"The Cross Pollinator push-off tap releases one bolt")
+	player.attack_accepted.disconnect(record)
 
 func prepare_crowd_support(lab) -> void:
 	var player = lab.player
