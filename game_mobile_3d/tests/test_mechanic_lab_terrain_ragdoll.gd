@@ -1491,6 +1491,17 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			strike = Vector3(-0.971590698, 0.0, -0.236667275)
 			allowed_gap = 0.22
 			allowed_rig_gap = 0.22
+		&"shoulder_and_head_enter_corner":
+			# The shoulder and head enter perpendicular faces before contacts are reported.
+			spawn_baby = false
+			serial = 2262
+			origin = Vector3(-3.196700335, 0.02, -3.811148167)
+			yaw = 1.215708971
+			phase = 0.158501446
+			strike = Vector3(-0.407167912, 0.0, -0.913353324)
+			allowed_gap = 0.15
+			allowed_rig_gap = 0.15
+			allowed_rebound = 0.02
 		&"pursuit_between_walls":
 			# A loose shoulder enters the rear face before the opposite arm can follow.
 			spawn_baby = false
@@ -1875,6 +1886,7 @@ func run() -> void:
 		await check_sabre_corner_anchor(&"Arm.L", &"first_unreported_wall_entry")
 		await check_sabre_corner_anchor(&"Arm.L", &"early_single_wall_contact")
 		await check_sabre_corner_anchor(&"Arm.L", &"first_wall_subthreshold")
+		await check_sabre_corner_anchor(&"Arm.L", &"shoulder_and_head_enter_corner")
 		await check_sabre_corner_anchor(&"Arm.L", &"seated_shoulder_wall_overlap")
 		print("LAB_SABRE_WALL_ENTRY failures=", failures)
 		quit(0 if failures.is_empty() else 1)
@@ -2117,6 +2129,7 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.L", &"first_unreported_wall_entry")
 	await check_sabre_corner_anchor(&"Arm.L", &"early_single_wall_contact")
 	await check_sabre_corner_anchor(&"Arm.L", &"first_wall_subthreshold")
+	await check_sabre_corner_anchor(&"Arm.L", &"shoulder_and_head_enter_corner")
 	await check_sabre_corner_anchor(&"Arm.L", &"seated_shoulder_wall_overlap")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_between_walls")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_wall")
