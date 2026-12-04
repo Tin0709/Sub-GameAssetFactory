@@ -309,6 +309,9 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 					object = _read_pigmented_glb(roof_variant,"Cottages - ")
 				if object == null:
 					object = _read_pigmented_glb(file,"Cottages - ")
+				if object != null and id in ["house_gray", "house_charcoal", "house_red"] \
+						and OS.get_environment("GAF_THE_CREEK_COTTAGE_EAVES") != "baseline":
+					_install_cottage_eaves(object, root.path_join("cottage_eaves/buildings").path_join(id + ".glb"))
 			elif folder == "gas_forecourt/buildings":
 				object = _read_pigmented_glb(file,"Gas Forecourt - ")
 			else:
@@ -321,12 +324,34 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 	return _assets[key].duplicate() as Node3D
 
 
+func _install_cottage_eaves(cottage: Node3D, file: String) -> void:
+	var roofs := cottage.find_children("Roof_*", "MeshInstance3D", true, false)
+	if roofs.size() != 1:
+		return
+	var variant := _read_pigmented_glb(file, "Cottages - ")
+	if variant == null:
+		return
+	var replacement := variant as MeshInstance3D
+	if replacement == null:
+		var meshes := variant.find_children("Roof_*", "MeshInstance3D", true, false)
+		if meshes.size() == 1:
+			replacement = meshes[0] as MeshInstance3D
+	var roof := roofs[0] as MeshInstance3D
+	if replacement != null and replacement.mesh != null and roof.transform.is_equal_approx(replacement.transform):
+		roof.mesh = replacement.mesh
+		roof.set_meta(&"roof_source_glb", file)
+	variant.free()
+
+
 func _read_pigmented_glb(file: String, material_prefix: String) -> Node3D:
 	var scene := _read_glb(file, true)
 	if scene == null:
 		return null
 	# The imported first material can have COLOR_0 data with the albedo flag off.
-	for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+	var instances := scene.find_children("*", "MeshInstance3D", true, false)
+	if scene is MeshInstance3D:
+		instances.append(scene)
+	for mesh: MeshInstance3D in instances:
 		if mesh.mesh == null:
 			continue
 		for index in mesh.mesh.get_surface_count():
