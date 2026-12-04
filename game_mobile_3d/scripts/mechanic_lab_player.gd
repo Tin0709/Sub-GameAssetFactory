@@ -43,6 +43,7 @@ const FLOOR_ANGLE_TOLERANCE := 0.01
 var auto_step_enabled := false
 var _auto_step := LabStepUp.new(^"BodyCollision", 0.5, STEP_APPROACH_REACH, true)
 var _crowd_support := Vector3.ZERO
+var _crowd_push_off_available := true
 var _crowd_slide := Vector3.ZERO
 var _crowd_slide_left := 0.0
 var _crowd_slide_retry := 0.0
@@ -351,6 +352,7 @@ func _physics_process(delta: float) -> void:
 		requested_jump = false
 		velocity.x = 0.0
 		velocity.z = 0.0
+	_prepare_crowd_push_off(delta)
 	super._physics_process(delta)
 	_advance_step_attack(delta)
 	if attack_on_takeoff and not _grounded and _jump_stage == "JumpTakeoff" and not combo.active():
@@ -371,6 +373,19 @@ func _physics_process(delta: float) -> void:
 	if crossbow_equipped and not is_dead and (_left or _e) and not combo.held and _step_attack_left < 0.0:
 		# Re-arm a held trigger after jumping or when ammunition returns.
 		attack(true)
+
+func _prepare_crowd_push_off(delta: float) -> void:
+	if has_ground_support() and velocity.y <= 0.0:
+		_crowd_push_off_available = true
+		return
+	if not using_original_source or not _crowd_push_off_available +			or _crowd_support.is_zero_approx() or velocity.y > 0.0 or smooth_step_active:
+		return
+	var jump_down := requested_jump if scripted_input else _live_movement_input_enabled() and Input.is_action_pressed("jump")
+	if jump_down and not _jump_held:
+		# Feed the normal jump gate without turning a living capsule into level support.
+		# The base controller adds this tick before checking its coyote window.
+		_time_since_grounded = -delta
+		_crowd_push_off_available = false
 
 func _bow_locks_ground_movement() -> bool:
 	# The MD2 controller input tree runs ranged aim instead of PlayerMove
@@ -488,6 +503,7 @@ func _find_crowd_slide() -> Vector3:
 func reset_actor() -> void:
 	_auto_step.reset()
 	_crowd_support = Vector3.ZERO
+	_crowd_push_off_available = true
 	_clear_crowd_slide()
 	super.reset_actor()
 
