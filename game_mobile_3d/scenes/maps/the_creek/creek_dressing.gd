@@ -80,8 +80,9 @@ func _places() -> void:
 		var raised := motel_sign.get_meta(&"town_scale_calibrated",false) == true
 		var post_x := .707 if raised else .56
 		var board_bottom := 1.85 if raised else 1.375
-		_place_sign_collision(motel_sign,post_x,board_bottom,2.12 if raised else 1.68,
-			.757 if raised else .60,.30,.35 if raised else .28,.40,.162)
+		var panel := Vector3(2.12,.757,.30) if raised else Vector3(1.68,.60,.30)
+		var footing := Vector3(.35,.162,.40) if raised else Vector3(.28,.162,.40)
+		_place_sign_collision(motel_sign,post_x,board_bottom,panel,footing)
 	var motel_bins := place("kit","civic_service_waste","Town",Vector2(38.22,-27.08),90.0)
 	if motel_bins != null:
 		motel_bins.name = "MotelWasteCollection"
@@ -135,7 +136,7 @@ func _orchard_harvest() -> void:
 	var sign := place("kit","orchard_wayfinding","Farms",Vector2(-21.65,28.23),0.0)
 	if sign != null:
 		var bottom := 1.454 if sign.get_meta(&"town_scale_calibrated",false) else 1.052
-		_place_sign_collision(sign,.51,bottom,1.56,.386,.17,.18,.206,.15)
+		_place_sign_collision(sign,.51,bottom,Vector3(1.56,.386,.17),Vector3(.18,.15,.206))
 	var picked := place("kit","orchard_picked_crate","Farms",Vector2(-23.65,24.52),0.0)
 	if picked != null:
 		_world.dressing_collision(picked,Vector3(.63,.35,.48),Vector3.UP*.175)
@@ -368,14 +369,13 @@ func place(folder: String, id: String, district: String, p: Vector2, yaw: float)
 	return model
 
 
-func _place_sign_collision(model: Node3D, post_x: float, bottom: float, width: float,
-		height: float, depth: float, foot_width: float, foot_depth: float, foot_height: float) -> void:
-	_world.dressing_collision(model,Vector3(width,height,depth),Vector3.UP*(bottom+height*.5))
+func _place_sign_collision(model: Node3D, post_x: float, bottom: float,
+		panel: Vector3, footing: Vector3) -> void:
+	_world.dressing_collision(model,panel,Vector3.UP*(bottom+panel.y*.5))
 	for x: float in [-post_x,post_x]:
-		_world.dressing_collision(model,Vector3(foot_width,foot_height,foot_depth),
-			Vector3(x,foot_height*.5,0.))
-		_world.dressing_collision(model,Vector3(.14,bottom-foot_height,.14),
-			Vector3(x,(bottom+foot_height)*.5,0.))
+		_world.dressing_collision(model,footing,Vector3(x,footing.y*.5,0.))
+		_world.dressing_collision(model,Vector3(.14,bottom-footing.y,.14),
+			Vector3(x,(bottom+footing.y)*.5,0.))
 
 
 func _fence(district: String, points: Array[Vector2]) -> void:
