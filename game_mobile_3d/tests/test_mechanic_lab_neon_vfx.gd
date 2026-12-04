@@ -32,6 +32,7 @@ func run() -> void:
 		check(large_radius >= 2.0 * lab._tool_slam_radius, "The Neon shockwave uses a larger covered mesh")
 		check(lab._apply_tuning(settings) and menu.get_selected_id() == 1, "The style restores from the saved tuning")
 	check_rounded_slash(lab)
+	check_rounded_slash_join(lab)
 	await check_palette_dispatch(lab)
 	if menu != null and RenderingServer.get_current_rendering_method() == &"mobile":
 		check_body_flash_style(lab, menu)
@@ -185,4 +186,22 @@ func check_rounded_slash(lab) -> void:
 	lab.player.presented_blade_boxes.clear()
 	effects.neon_combat = true
 	effects.ribbon_has_cover = false
+	effects.clear_blade_trail()
+
+func check_rounded_slash_join(lab) -> void:
+	var effects = lab.player.effects
+	for base in [Vector3.LEFT, Vector3.BACK, Vector3.RIGHT]:
+		effects.samples.append({"base": base, "tip": base + Vector3.UP, "tip_u": 1.0,
+			"time": effects.clock - 0.01, "lifetime": 0.14, "section": 1, "opacity_scale": 1.0,
+			"tint": Color.WHITE, "edge_tint": Color.WHITE, "cover_origin": Vector2.ZERO,
+			"thrust_glint_started": INF})
+	effects.present()
+	var vertices: PackedVector3Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var apex := 0.0
+	for point in vertices:
+		apex = maxf(apex, point.z)
+	check(is_equal_approx(apex, 0.75), "Two angular spans meet in a rounded join")
+	check(vertices.has(Vector3.LEFT + Vector3.UP * 1.75)
+		and vertices.has(Vector3.RIGHT + Vector3.UP * 1.75),
+		"Rounding the join keeps both endpoints attached to the blade poses")
 	effects.clear_blade_trail()

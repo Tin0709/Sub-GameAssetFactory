@@ -205,7 +205,7 @@ func _place_lamp(district: String, point: Vector2, pedestrian: bool) -> void:
 	light.visible = false
 	pole.add_child(light)
 	_lamp_data.append({"light":light,"point":Vector2(pole.position.x,pole.position.z),
-		"night_energy":1.04 if pedestrian else 0.63,"civic":civic})
+		"night_energy":1.04 if pedestrian else 0.63,"night_range":light.omni_range,"civic":civic})
 
 
 func _access_ramps(stone_paving: Material) -> void:
@@ -838,6 +838,9 @@ func set_hour(value: float) -> void:
 	for lamp: Dictionary in _lamp_data:
 		var light: OmniLight3D = lamp.light
 		light.light_energy = (civic_phase if lamp.civic else phase) * float(lamp.night_energy)
+		if lamp.civic:
+			# Before the regular night schedule, keep these pools on the footway.
+			light.omni_range = lerpf(4.4,float(lamp.night_range),smoothstep(.18,.65,phase))
 
 
 func _apply_lamp_glass(glass: StandardMaterial3D, phase: float) -> void:
