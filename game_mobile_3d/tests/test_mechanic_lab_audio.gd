@@ -2873,8 +2873,20 @@ func check_melee_swings_follow_presentation(weapon: int, discard := false) -> vo
 		await process_frame
 	check(dispatched.call() == before + (0 if discard else 1),
 		"Weapon %d plays one displayed cue, or none if audio was muted" % weapon)
+	lab._set_combat_audio(false)
 	lab.free()
 	await process_frame
+
+
+func check_timed_melee_swings() -> void:
+	for weapon in [LAB_SCRIPT.Weapon.SABRE, LAB_SCRIPT.Weapon.SWORD,
+			LAB_SCRIPT.Weapon.CURVED_GREATSWORD, LAB_SCRIPT.Weapon.GAUNTLETS]:
+		await check_melee_swings_follow_presentation(weapon)
+	await check_melee_swings_follow_presentation(LAB_SCRIPT.Weapon.SABRE, true)
+	await check_melee_swings_follow_presentation(LAB_SCRIPT.Weapon.GAUNTLETS, true)
+	var drain_until := Time.get_ticks_msec() + 140
+	while Time.get_ticks_msec() < drain_until:
+		await process_frame
 
 
 func check_melee_contact_survives_weapon_switch() -> void:
@@ -3084,11 +3096,7 @@ func check_queued_zombie_telegraphs() -> void:
 
 func run() -> void:
 	if "--timed-melee-swing" in OS.get_cmdline_user_args():
-		for weapon in [LAB_SCRIPT.Weapon.SABRE, LAB_SCRIPT.Weapon.SWORD,
-				LAB_SCRIPT.Weapon.CURVED_GREATSWORD, LAB_SCRIPT.Weapon.GAUNTLETS]:
-			await check_melee_swings_follow_presentation(weapon)
-		await check_melee_swings_follow_presentation(LAB_SCRIPT.Weapon.SABRE, true)
-		await check_melee_swings_follow_presentation(LAB_SCRIPT.Weapon.GAUNTLETS, true)
+		await check_timed_melee_swings()
 		print("MELEE_SWING_PRESENTATION checks=", checks, " failures=", failures)
 		quit(int(not failures.is_empty()))
 		return
@@ -3250,6 +3258,7 @@ func run() -> void:
 	await check_timed_projectile_impact_audio()
 	await check_timed_projectile_launch_audio()
 	await check_timed_melee_contact_audio()
+	await check_timed_melee_swings()
 	await check_melee_contact_survives_weapon_switch()
 	await check_dive_contact_audio_position()
 	await check_local_melee_hit_audio(bus, capture)
