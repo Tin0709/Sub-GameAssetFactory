@@ -197,7 +197,8 @@ func _place_lamp(district: String, point: Vector2, pedestrian: bool) -> void:
 				_civic_lamp_glass = surface.duplicate() as StandardMaterial3D
 			mesh.set_surface_override_material(index,_civic_lamp_glass if civic else _lamp_glass)
 	var light := OmniLight3D.new()
-	light.position = Vector3(.08,2.69,0.)
+	var glass_y := 3.246 if pole.get_meta(&"town_scale_calibrated",false) else 2.69
+	light.position = Vector3(.08,glass_y,0.)
 	light.light_color = Color("ffc47c")
 	light.light_energy = .0
 	light.omni_range = 6.2 if pedestrian else 6.8
@@ -335,11 +336,15 @@ func place(folder: String, id: String, district: String, p: Vector2, yaw: float)
 				var seat := Vector3(aabb.size.x,.55,aabb.size.z)
 				_world.dressing_collision(model,seat,Vector3(aabb.get_center().x,.275,aabb.get_center().z))
 		else:
-			_world.dressing_collision(model,Vector3(1.48,1.68,.52),Vector3(0.,.84,0.))
+			var notice := Vector3(1.656,2.138,.52) if model.get_meta(&"town_scale_calibrated",false) \
+				else Vector3(1.48,1.68,.52)
+			_world.dressing_collision(model,notice,Vector3(0.,notice.y*.5,0.))
 	elif id in ["headstone_a","headstone_b"]:
 		_world.dressing_collision(model,Vector3(.70,.92,.98),Vector3(0.0,.46,0.0))
 	elif id in ["town_pickup", "farm_wagon", "hay_bales", "farm_tractor"]:
 		var size := Vector3(2.,1.48,4.34) if id=="town_pickup" else Vector3(1.04,.81,2.28)
+		if id=="farm_wagon" and model.get_meta(&"town_scale_calibrated",false):
+			size=Vector3(1.16,1.20,2.28)
 		if id=="hay_bales":
 			size=Vector3(.79,.88,.69)
 		_world.dressing_collision(model,size,Vector3(0,size.y*.5,0))

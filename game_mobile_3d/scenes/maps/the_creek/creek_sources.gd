@@ -237,6 +237,11 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 			return null
 		var object: Node3D
 		if OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
+			if key in ["kit/lamppost","kit/park_notice","buildings/farm_wagon"] \
+					and OS.get_environment("GAF_THE_CREEK_TOWN_SCALE") != "baseline":
+				object = _read_glb(root.path_join("town_scale").path_join(key + ".glb"),true)
+				if object != null:
+					object.set_meta(&"town_scale_calibrated",true)
 			if folder == "kit" and id in ["footbridge", "culvert", "picnic"] \
 					and OS.get_environment("GAF_THE_CREEK_CROSSINGS") != "baseline":
 				object = _read_pigmented_glb(root.path_join("crossing_materials").path_join(key + ".glb"),"The Creek - ")
