@@ -1340,15 +1340,15 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			strike = Vector3(-0.853543937, 0.0, -0.521020830)
 			allowed_gap = 0.15
 			allowed_rig_gap = 0.15
-	&"shoulder_about_to_hit_wall":
-		serial = 2233
-		origin = Vector3(-2.53595018386841, 0.02, -4.00243854522705)
-		yaw = -2.9569935798645
-		phase = 0.0837578251957893
-		strike = Vector3(-0.311683744192123, 0.0, -0.950185894966125)
-		allowed_gap = 0.09
-		allowed_rig_gap = 0.09
-		allowed_rebound = 0.05
+		&"shoulder_about_to_hit_wall":
+			serial = 2233
+			origin = Vector3(-2.53595018386841, 0.02, -4.00243854522705)
+			yaw = -2.9569935798645
+			phase = 0.0837578251957893
+			strike = Vector3(-0.311683744192123, 0.0, -0.950185894966125)
+			allowed_gap = 0.09
+			allowed_rig_gap = 0.09
+			allowed_rebound = 0.05
 		&"rear_wall_shoulder":
 			spawn_baby = false
 			serial = 2670
