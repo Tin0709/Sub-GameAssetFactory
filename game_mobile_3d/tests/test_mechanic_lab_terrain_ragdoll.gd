@@ -1,9 +1,27 @@
 extends SceneTree
 
 enum CornerFixture { NONE, SUPPORT_BEVEL, PINCHED_ARM, PINCHED_ARM_FROZEN_WALLS, FROZEN_WALLS }
+enum BabyBladePose { ATTACK, MOVE, STAGGER_HANDOFF }
 
 const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
 const MeleeTools := preload("res://scripts/mechanic_lab_melee_tools.gd")
+const BABY_BLADE_POSES := {
+	BabyBladePose.ATTACK: {
+		"serial": 1951, "target": Vector3(-3.043469667, 0.02, -3.656720400),
+		"direction": Vector3(-0.710954547, 0.0, -0.703237891), "yaw": -2.628902912,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.125853717, "gap_limit": 0.15,
+	},
+	BabyBladePose.MOVE: {
+		"serial": 1929, "target": Vector3(-3.001122475, 0.02, -3.470363379),
+		"direction": Vector3(-0.910524845, 0.0, -0.413454264), "yaw": -0.498921156,
+		"clip": Zombie.ActionsStuff.MOVE, "phase": 0.352127641, "gap_limit": 0.10,
+	},
+	BabyBladePose.STAGGER_HANDOFF: {
+		"serial": 1897, "target": Vector3(-2.710701466, 0.02, -3.902592421),
+		"direction": Vector3(-0.787149191, 0.0, -0.616762638), "yaw": 1.972476721,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.449530751, "gap_limit": 0.12,
+	},
+}
 
 var failures: Array[String] = []
 
@@ -1184,7 +1202,8 @@ func check_baby_sabre_first_hit(corner: bool) -> void:
 	lab.free()
 
 
-func check_baby_blade_finisher_at_wall(curved: bool, moving := false) -> void:
+func check_baby_blade_finisher_at_wall(curved: bool, pose_id := BabyBladePose.ATTACK) -> void:
+	var pose: Dictionary = BABY_BLADE_POSES[pose_id]
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1195,7 +1214,7 @@ func check_baby_blade_finisher_at_wall(curved: bool, moving := false) -> void:
 	var group := lab.get_node("Zombies")
 	group.corpse_lifetime = 1.2
 	await ticks(12)
-	group._spawn_serial = 1929 if moving else 1951
+	group._spawn_serial = pose.serial
 	lab.get_node("HUD/SpawnBabyZombie").pressed.emit()
 	if group.get_child_count() != 1:
 		check(false, "A baby zombie is available for the blade finisher fixture")
@@ -1203,17 +1222,17 @@ func check_baby_blade_finisher_at_wall(curved: bool, moving := false) -> void:
 		return
 	var zombie := group.get_child(0) as Zombie
 	zombie.set_physics_process(false)
-	var target := Vector3(-3.001122475, 0.02, -3.470363379) if moving else Vector3(-3.043469667, 0.02, -3.656720400)
-	var forward := Vector3(-0.910524845, 0.0, -0.413454264) if moving else Vector3(-0.710954547, 0.0, -0.703237891)
+	var target: Vector3 = pose.target
+	var forward: Vector3 = pose.direction
 	zombie.position = target
-	zombie.rotation.y = -0.498921156 if moving else -2.628902912
+	zombie.rotation.y = pose.yaw
 	zombie.reset_physics_interpolation()
 	await ticks(2)
 	zombie.animation.stop()
 	zombie.ragdoll.skeleton.reset_bone_poses()
-	zombie.animation.play(Zombie.ActionsStuff.MOVE if moving else Zombie.ActionsStuff.ATTACK, 0.0)
+	zombie.animation.play(pose.clip, 0.0)
 	zombie.animation.advance(0.0)
-	zombie.animation.seek(0.352127641 if moving else 0.125853717, true)
+	zombie.animation.seek(pose.phase, true)
 	zombie.ragdoll.sample(1.0 / 60.0)
 	zombie.ragdoll.sample(1.0 / 60.0)
 	lab._select_weapon(lab.Weapon.CURVED_GREATSWORD if curved else lab.Weapon.SWORD)
@@ -1221,10 +1240,12 @@ func check_baby_blade_finisher_at_wall(curved: bool, moving := false) -> void:
 	player.reset_physics_interpolation()
 	await ticks(18)
 	var lethal: Array[int] = []
+	var lethal_clip: Array[StringName] = []
 	group.sabre_contact.connect(func(_point: Vector3, _direction: Vector3, _clip: String,
 			index: int, _serial: int, dead: bool):
 		if dead:
 			lethal.append(index)
+			lethal_clip.append(zombie.animation.assigned_animation)
 			zombie.set_physics_process(true))
 	zombie.health = 0
 	for strike: Dictionary in (group.CURVED_STRIKES if curved else group.SWORD_STRIKES):
@@ -1242,6 +1263,9 @@ func check_baby_blade_finisher_at_wall(curved: bool, moving := false) -> void:
 	root.push_input(attack, true)
 	check(lethal == [2] and zombie.health == 0 and is_equal_approx(zombie._death_strength, 800.0),
 		"The original blade finisher launches the baby through live input")
+	if pose_id == BabyBladePose.STAGGER_HANDOFF:
+		check(lethal_clip == [Zombie.ActionsStuff.STAGGER],
+			"The fatal hit interrupts stagger while the sampled shoulders are still raised")
 	var peak_gap := 0.0
 	var floor_overlap := 0.0
 	var landed := false
@@ -1255,10 +1279,11 @@ func check_baby_blade_finisher_at_wall(curved: bool, moving := false) -> void:
 			floor_overlap = maxf(floor_overlap, -zombie.ragdoll.minimum_corner_y())
 	check(landed and not is_instance_valid(zombie) and floor_overlap < 0.014,
 		"The blade finisher corpse lands without excessive floor overlap and expires")
-	check(peak_gap > 0.0 and peak_gap < (0.10 if moving else 0.15),
-		"The baby hip stays connected through a blade finisher (curved=%s, moving=%s, gap %.3f m)"
-		% [curved, moving, peak_gap])
-	print("BABY_BLADE_FINISHER curved=", curved, " moving=", moving, " gap=", peak_gap, " landed=", landed)
+	var pose_name: String = BabyBladePose.keys()[pose_id]
+	check(peak_gap > 0.0 and peak_gap < pose.gap_limit,
+		"The baby joints stay connected through a blade finisher (curved=%s, pose=%s, gap %.3f m)"
+		% [curved, pose_name, peak_gap])
+	print("BABY_BLADE_FINISHER curved=", curved, " pose=", pose_name, " gap=", peak_gap, " landed=", landed)
 	lab.free()
 
 func check_baby_sabre_wall_roll(attack_handoff := false) -> void:
@@ -1947,7 +1972,9 @@ func run() -> void:
 	if "--baby-blade-finisher-hip" in OS.get_cmdline_user_args():
 		await check_baby_blade_finisher_at_wall(false)
 		await check_baby_blade_finisher_at_wall(true)
-		await check_baby_blade_finisher_at_wall(true, true)
+		await check_baby_blade_finisher_at_wall(true, BabyBladePose.MOVE)
+		await check_baby_blade_finisher_at_wall(false, BabyBladePose.STAGGER_HANDOFF)
+		await check_baby_blade_finisher_at_wall(true, BabyBladePose.STAGGER_HANDOFF)
 		print("LAB_BABY_BLADE_FINISHER failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -2226,6 +2253,8 @@ func run() -> void:
 	await check_baby_sabre_step_release()
 	await check_baby_blade_finisher_at_wall(false)
 	await check_baby_blade_finisher_at_wall(true)
-	await check_baby_blade_finisher_at_wall(true, true)
+	await check_baby_blade_finisher_at_wall(true, BabyBladePose.MOVE)
+	await check_baby_blade_finisher_at_wall(false, BabyBladePose.STAGGER_HANDOFF)
+	await check_baby_blade_finisher_at_wall(true, BabyBladePose.STAGGER_HANDOFF)
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
