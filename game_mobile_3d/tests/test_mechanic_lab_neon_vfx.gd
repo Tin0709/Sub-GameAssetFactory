@@ -144,10 +144,14 @@ func check_streak_width_at_far_zoom(lab) -> void:
 	sparks._process(0.0)
 	var batch: MultiMesh = sparks._streaks
 	check(batch.visible_instance_count > 1, "The zoom fixture emits a contact core and streaks")
+	for spark in sparks._particles:
+		if spark.age < spark.lifetime and not spark.burst_core:
+			spark.age = spark.lifetime * 0.85
+	sparks._process(0.0)
 	var minimum_far := INF
 	for slot in range(1, batch.visible_instance_count):
 		minimum_far = minf(minimum_far, batch.get_instance_transform(slot).basis.x.length())
-	check(minimum_far >= 0.10, "Small-window Neon streaks retain a readable width at far zoom")
+	check(minimum_far >= 0.115, "Small-window Neon streaks retain a readable width at far zoom")
 	var core_at_far := batch.get_instance_transform(0)
 	lab.camera.size = 4.5
 	sparks._process(0.0)
