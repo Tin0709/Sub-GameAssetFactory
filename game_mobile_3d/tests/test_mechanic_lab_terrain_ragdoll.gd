@@ -1221,7 +1221,7 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 		&"attack_hip_after_corner":
 			serial = 2035
 			origin = Vector3(-2.53596687316895, 0.02, -3.21402406692505)
-			yaw = -1.81705474853516
+			yaw = -2.54297566413879
 			phase = 0.175958126783371
 			strike = Vector3(-0.608133554458618, 0.0, -0.793834686279297)
 			allowed_gap = 0.12
