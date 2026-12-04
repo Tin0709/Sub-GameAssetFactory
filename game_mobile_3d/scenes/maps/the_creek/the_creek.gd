@@ -189,6 +189,8 @@ func _place_building(item: Array) -> void:
 				var room_swing := 0.0
 				if model.get_meta(&"clinic_rooms",false):
 					room_swing = Layout.CLINIC_SWINGS.get(label,0.)
+				elif model.get_meta(&"fire_clearances",false) and label == "Door_Office_Passage":
+					room_swing = -1.39
 				_register_door(mesh,room_swing,model.get_meta(&"fire_clearances",false))
 		_attach_furnishing_collision(model,id)
 	elif id == "silo" and model.get_meta(&"calibrated_scale",false):
