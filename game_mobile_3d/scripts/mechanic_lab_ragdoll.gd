@@ -832,10 +832,17 @@ func _handoff_wall_clearance() -> Vector3:
 	if not is_instance_valid(_flat_floor):
 		return super._handoff_wall_clearance()
 	_baby_shoulder_near_wall = &""
-	if reconcile_attack_shoulders and sweep_baby_attack_handoff and not use_tuned_wall_sweep and not only_lab_floor:
+	# A stagger can be queued while the last evaluated attack pose still has
+	# raised shoulders. Check the sampled body and wall before the first solve.
+	var detect_blended_baby_pose := use_baby_floor_anchors and not sweep_baby_attack_handoff
+	if ((reconcile_attack_shoulders and sweep_baby_attack_handoff) or detect_blended_baby_pose) \
+			and not use_tuned_wall_sweep and not only_lab_floor:
 		_baby_shoulder_near_wall = _find_baby_shoulder_near_wall()
-	var shoulder_blocked_by_wall := reconcile_attack_shoulders and (
-		not sweep_baby_attack_handoff or not _baby_shoulder_near_wall.is_empty()) and _fit_attack_shoulders()
+	if detect_blended_baby_pose and not _baby_shoulder_near_wall.is_empty():
+		sweep_baby_attack_handoff = true
+	var shoulder_blocked_by_wall := (
+		(reconcile_attack_shoulders and not sweep_baby_attack_handoff)
+		or not _baby_shoulder_near_wall.is_empty()) and _fit_attack_shoulders()
 
 	if not pursuit_handoff_direction.is_zero_approx() and not only_lab_floor and not use_tuned_wall_sweep:
 		_fit_pursuit_handoff()
