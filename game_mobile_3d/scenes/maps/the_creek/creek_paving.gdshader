@@ -33,9 +33,9 @@ float distance_to_segment(vec2 p, vec4 segment) {
 	return length(offset - delta * clamp(dot(delta, offset) / dot(delta, delta), 0.0, 1.0));
 }
 
-vec3 civic_stone(vec2 p, float lane, bool court, bool yard, vec2 pixel_width) {
+vec3 civic_stone(vec2 p, float lane, bool court, bool yard, vec2 ground_dx, vec2 ground_dy) {
 	// Terrain swatch is 16 by 16. One world metre repeats one source swatch.
-	vec3 source = texture(source_tile, p).rgb;
+	vec3 source = textureGrad(source_tile, p, ground_dx, ground_dy).rgb;
 	vec2 cell_size = court ? vec2(11.0) : vec2(13.0, 9.0);
 	vec2 pixels = p * 16.0;
 	vec2 pattern = pixels;
@@ -46,6 +46,7 @@ vec3 civic_stone(vec2 p, float lane, bool court, bool yard, vec2 pixel_width) {
 	vec2 local = mod(pattern, cell_size);
 	float block = scatter(slab);
 	float stone_edge = min(local.x, local.y);
+	vec2 pixel_width = (abs(ground_dx) + abs(ground_dy)) * 16.0;
 	float antialias = max(pixel_width.x, pixel_width.y);
 	float grout = 1.0 - smoothstep(0.42, max(0.65, antialias), stone_edge);
 	vec2 whole = floor(local);
@@ -108,7 +109,8 @@ void fragment() {
 		float curb_end = min(fract(world_ground.x/0.84),1.0-fract(world_ground.x/0.84));
 		vec3 rim = source * vec3(0.65,0.63,0.57) * (0.73 + 0.27*smoothstep(0.011,0.035,curb_end));
 		ALBEDO = mix(stone * (1.0 - 0.32*grout*top_facing),rim,curb*top_facing);
-		vec2 pixel_width = fwidth(world_ground) * 16.0;
+		vec2 ground_dx = dFdx(world_ground);
+		vec2 ground_dy = dFdy(world_ground);
 		if (civic_refinement && top_facing > 0.9 &&
 				world_ground.x >= civic_yard.x - 0.18 && world_ground.x <= civic_turn.z + 1.30 &&
 				world_ground.y >= civic_turn.w - 1.24 && world_ground.y <= civic_lane.y + 0.55) {
@@ -118,7 +120,7 @@ void fragment() {
 			bool yard = inside_rect(world_ground, civic_yard);
 			float paint = court || yard ? 1.0 : 1.0 - smoothstep(1.13, 1.34, lane);
 			if (paint > 0.0) {
-				ALBEDO = mix(ALBEDO, civic_stone(world_ground, lane, court, yard, pixel_width), paint);
+				ALBEDO = mix(ALBEDO, civic_stone(world_ground, lane, court, yard, ground_dx, ground_dy), paint);
 			}
 		}
 	}
