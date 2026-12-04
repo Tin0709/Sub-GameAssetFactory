@@ -696,6 +696,9 @@ func run() -> void:
 	check(ammo.text.contains("24 / 25"), "One projectile consumes one arrow")
 	await ticks(115)
 	check(ammo.text.contains("25 / 25"), "Ammo refills")
+	# The fixture checks the next surface sample with a free voice. Fixed
+	# simulation ticks can finish the reload before Dummy drains shot one.
+	combat_audio.reset()
 
 	var barrier := StaticBody3D.new()
 	var collider := CollisionShape3D.new()
