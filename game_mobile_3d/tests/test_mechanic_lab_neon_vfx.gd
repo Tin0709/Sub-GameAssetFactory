@@ -34,6 +34,7 @@ func run() -> void:
 	check_rounded_slash(lab)
 	check_rounded_slash_join(lab)
 	await check_palette_dispatch(lab)
+	check_streak_width_at_far_zoom(lab)
 	if menu != null and RenderingServer.get_current_rendering_method() == &"mobile":
 		check_body_flash_style(lab, menu)
 	print("LAB_NEON_VFX failures=", failures)
@@ -126,6 +127,36 @@ func check_body_flash_style(lab, menu: OptionButton) -> void:
 		"Restoring Neon updates both prepared skins")
 	check(adult._flash_peak == 1.0 and baby._flash_peak == 0.68,
 		"Switching look preserves the direct and splash peaks")
+
+func check_streak_width_at_far_zoom(lab) -> void:
+	var sparks = lab._contact_sparks
+	if sparks == null:
+		check(false, "Contact sparks are available for the zoom fixture")
+		return
+	var previous_size := root.size
+	var previous_scale := root.scaling_3d_scale
+	var previous_zoom: float = lab.camera.size
+	root.size = Vector2i(640, 360)
+	root.scaling_3d_scale = 0.75
+	lab.camera.size = 30.0
+	sparks.clear()
+	sparks.queue_contact(Vector3.UP, Vector3.FORWARD, 1.0)
+	sparks._process(0.0)
+	var batch: MultiMesh = sparks._streaks
+	check(batch.visible_instance_count > 1, "The zoom fixture emits a contact core and streaks")
+	var minimum_far := INF
+	for slot in range(1, batch.visible_instance_count):
+		minimum_far = minf(minimum_far, batch.get_instance_transform(slot).basis.x.length())
+	check(minimum_far >= 0.10, "Small-window Neon streaks retain a readable width at far zoom")
+	var core_at_far := batch.get_instance_transform(0)
+	lab.camera.size = 4.5
+	sparks._process(0.0)
+	check(batch.get_instance_transform(0).is_equal_approx(core_at_far),
+		"Zoom compensation preserves the size of the hit core")
+	sparks.clear()
+	lab.camera.size = previous_zoom
+	root.scaling_3d_scale = previous_scale
+	root.size = previous_size
 
 func check_rounded_slash(lab) -> void:
 	var effects = lab.player.effects
