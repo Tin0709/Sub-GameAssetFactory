@@ -314,6 +314,8 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 					_replace_roof(object, root.path_join("cottage_eaves/buildings").path_join(id + ".glb"), "Cottages - ")
 			elif folder == "gas_forecourt/buildings":
 				object = _read_pigmented_glb(file,"Gas Forecourt - ")
+			elif folder == "clinic_approach/kit":
+				object = _read_pigmented_glb(file, "Clinic Approach - ")
 			else:
 				object = _read_glb(file,true)
 			if object != null and key == "motel_guest_rooms/buildings/small_motel" \

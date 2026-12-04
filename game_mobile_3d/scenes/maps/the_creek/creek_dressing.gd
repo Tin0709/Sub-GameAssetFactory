@@ -223,6 +223,7 @@ func _access_ramps(stone_paving: Material) -> void:
 	var entrance_width := 1.27 if gas != null and gas.get_meta("roadside_clearance",false) else 1.07
 	_building_ramp("Town", "gas_station", -69.445, entrance_width, -12.38, -.01, -12.77, .054, -13.05)
 	_building_ramp("Town", "clinic", -17.84, 2.15, -9.31, -.01, -10.42, .490, -10.92)
+	_clinic_side_approach()
 	var fire := _world.district("Town").get_node_or_null("FireStation") as Node3D
 	if fire != null and fire.get_meta(&"fire_clearances",false):
 		var entry := fire.position
@@ -266,6 +267,22 @@ func _access_ramps(stone_paving: Material) -> void:
 		var floor_y := home.position.y + .202
 		_ramp("Neighborhood",entry.x,1.18,entry.y+.83,_terrain.height_at(entry.x,entry.y+.83)-.01,
 			entry.y+.085,floor_y,entry.y-.29)
+
+
+func _clinic_side_approach() -> void:
+	var town := _world.district("Town") as Node3D
+	var clinic := town.get_node_or_null("Clinic") as Node3D
+	if clinic == null or not clinic.get_meta(&"clinic_rooms", false) \
+			or OS.get_environment("GAF_THE_CREEK_CLINIC_APPROACH") == "baseline":
+		return
+	var approach := _world.sources.model("clinic_approach/kit", "clinic_side_ramp", true) as Node3D
+	if approach == null:
+		return
+	approach.name = "ClinicSideApproach"
+	approach.transform = clinic.transform
+	town.add_child(approach)
+	for mesh: MeshInstance3D in approach.find_children("*", "MeshInstance3D", true, false):
+		mesh.create_trimesh_collision()
 
 
 func _stone_steps(district: String, label: String, start: Vector2, end: Vector2,
