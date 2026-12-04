@@ -5,6 +5,7 @@ extends SceneTree
 ## Add --arena=step to climb the stone platform and fight from the upper floor.
 ## Add --combo=prime-gauntlets or --combo=curved-greatsword for a held-E workload.
 ## Add --combo-seconds=180 to keep fighting the replenished crowd for three simulated minutes.
+## Add --crowd-release to measure the crowd's response when the player jumps and runs out of melee.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
 ## Add --hud-spawn to measure the real paced Spawn button before the combat workload.
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
@@ -316,6 +317,8 @@ func run_population() -> void:
 	if group.get_child_count() != population or player_hits == 0:
 		failures.append("%d: Expected a complete live crowd and at least one melee hit" % population)
 		return
+	if "--crowd-release" in OS.get_cmdline_user_args():
+		await run_crowd_release()
 	if not combo_weapon.is_empty():
 		await run_held_combo()
 		start_phase("cleanup")
@@ -370,6 +373,49 @@ func run_population() -> void:
 	await measure("cleanup", 120)
 	if survivors != 0:
 		failures.append("%d: %d actors remain after the death phase" % [population, survivors])
+
+func run_crowd_release() -> void:
+	var start: Vector3 = lab.player.global_position
+	var health_before: int = lab.player_health
+	var actors := group.get_children()
+	var waiting: Dictionary[Zombie, Vector3] = {}
+	for zombie: Zombie in actors:
+		if zombie._target_aggressive and zombie.global_position.distance_squared_to(start) > 2.0 ** 2 \
+				and zombie.get_real_velocity().slide(Vector3.UP).length_squared() <= 0.10 ** 2:
+			waiting[zombie] = zombie.global_position
+	var initial_waiting := waiting.size()
+	var resume_ticks: Array[float] = []
+	var visible_chase_ticks := 0
+	var blocked_walk_ticks := 0
+	var input_ticks := Engine.physics_ticks_per_second
+	start_phase("crowd_release")
+	Input.action_press("move_left")
+	Input.action_press("move_forward")
+	Input.action_press("jump")
+	for tick in range(1, 2 * input_ticks + 1):
+		await physics_frame
+		if tick == 3:
+			Input.action_release("jump")
+		if tick == input_ticks + 1:
+			Input.action_release("move_left")
+			Input.action_release("move_forward")
+		for zombie: Zombie in actors:
+			if zombie._target_aggressive and zombie._target_visible:
+				visible_chase_ticks += 1
+				blocked_walk_ticks += int(zombie._blocked_walk)
+			if waiting.has(zombie):
+				var displacement := (zombie.global_position - waiting[zombie]).slide(Vector3.UP)
+				if displacement.length_squared() > 0.15 ** 2:
+					resume_ticks.append(tick)
+					waiting.erase(zombie)
+	finish_phase()
+	print("POPULATION_CROWD_RELEASE ", JSON.stringify({
+		"population": population, "cycle": cycle, "initial_waiting": initial_waiting,
+		"resumed": resume_ticks.size(), "resume_ticks": stats(resume_ticks),
+		"visible_chase_actor_ticks": visible_chase_ticks, "blocked_walk_actor_ticks": blocked_walk_ticks,
+		"player_travel_m": (lab.player.global_position - start).slide(Vector3.UP).length(),
+		"player_damage": health_before - lab.player_health,
+	}))
 
 func climb_stone_step() -> bool:
 	var bounds := ArenaFixtures.BOUNDS[ArenaFixtures.STEP_LAYOUT - 1]
