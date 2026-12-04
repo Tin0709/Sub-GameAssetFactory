@@ -8,6 +8,7 @@ const LabLocomotion := preload("res://scripts/mechanic_lab_locomotion.gd")
 const Bow := preload("res://scripts/mechanic_lab_bow.gd")
 const LabCombo := preload("res://scripts/mechanic_lab_combo.gd")
 const LabStepUp := preload("res://scripts/mechanic_lab_step_up.gd")
+const LabZombie := preload("res://scripts/mechanic_lab_zombie.gd")
 
 signal bow_drawn
 signal bow_released(serial: int, charged: bool, target: Variant)
@@ -33,9 +34,17 @@ const STEP_MAX_HEIGHT := 1.002
 const STEP_DURATION := 0.24
 const STEP_APPROACH_REACH := 0.075
 const STEP_ATTACK_TAP_SECONDS := 0.35
+const CROWD_SLIDE_SPEED := 2.2
+const CROWD_SLIDE_ACCELERATION := 20.0
+const CROWD_SLIDE_RETRY := 0.15
+const CROWD_SLIDE_REACH := 1.1
 
 var auto_step_enabled := false
 var _auto_step := LabStepUp.new(^"BodyCollision", 0.5, STEP_APPROACH_REACH, true)
+var _crowd_support := Vector3.ZERO
+var _crowd_slide := Vector3.ZERO
+var _crowd_slide_retry := 0.0
+var _crowd_slide_probe := KinematicCollision3D.new()
 var _step_attack_left := -1.0
 var _step_attack_held := false
 var crossbow_equipped := false
@@ -364,28 +373,96 @@ func _physics_process(delta: float) -> void:
 func _bow_locks_ground_movement() -> bool:
 	# The MD2 controller input tree runs ranged aim instead of PlayerMove
 	# while the ranged input is held. Release hands control back to movement.
-	return bow_equipped and _bow_drawing and not _bow_release_pending and is_on_floor()
+	return bow_equipped and _bow_drawing and not _bow_release_pending and _has_ground_support()
 
 func _live_movement_input_enabled() -> bool:
 	return not _bow_locks_ground_movement() and super._live_movement_input_enabled()
 
+func _has_ground_support() -> bool:
+	return super._has_ground_support() and _crowd_support.is_zero_approx()
+
 func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
-	if not auto_step_enabled and not _auto_step.active:
-		return super._move_actor(delta, intent, allow_step)
+	_leave_crowd_support(delta, intent)
 	var direction := Vector3(intent.x, 0.0, intent.y)
 	var movement := Vector3(velocity.x, 0.0, velocity.z)
 	var following_intent := movement.normalized().dot(direction.normalized()) >= 0.9
-	var stepping := _auto_step.before_move(self, direction, delta,
-		auto_step_enabled and allow_step and (_auto_step.active or following_intent),
-		STEP_MIN_HEIGHT, STEP_MAX_HEIGHT, STEP_DURATION)
+	var stepping := false
+	if auto_step_enabled or _auto_step.active:
+		stepping = _auto_step.before_move(self, direction, delta,
+			auto_step_enabled and allow_step and _crowd_support.is_zero_approx() \
+				and (_auto_step.active or following_intent),
+			STEP_MIN_HEIGHT, STEP_MAX_HEIGHT, STEP_DURATION)
 	move_and_slide()
-	_auto_step.after_move(self, stepping)
+	_crowd_support = _crowd_support_direction()
+	if _crowd_support.is_zero_approx():
+		_crowd_slide = Vector3.ZERO
+		_crowd_slide_retry = 0.0
+	if auto_step_enabled or _auto_step.active or stepping:
+		_auto_step.after_move(self, stepping)
 	if stepping and not _auto_step.active and is_on_floor():
 		velocity.y = minf(0.0, velocity.y)
 	return stepping and _auto_step.active
 
+func _crowd_support_direction() -> Vector3:
+	if not is_on_floor():
+		return Vector3.ZERO
+	var contact_on_zombie := false
+	var outward := Vector3.ZERO
+	var floor_limit := cos(floor_max_angle)
+	for index in get_slide_collision_count():
+		var hit := get_slide_collision(index)
+		for contact in hit.get_collision_count():
+			var normal := hit.get_normal(contact)
+			if normal.dot(up_direction) < floor_limit:
+				continue
+			var zombie := hit.get_collider(contact) as LabZombie
+			if zombie == null or zombie.health <= 0:
+				return Vector3.ZERO
+			contact_on_zombie = true
+			outward += normal.slide(up_direction)
+	if not contact_on_zombie:
+		return Vector3.ZERO
+	return visual.global_basis.z.slide(up_direction).normalized() \
+		if outward.length_squared() < 0.01 else outward.normalized()
+
+func _leave_crowd_support(delta: float, intent: Vector2) -> void:
+	# Keep player steering when there is input. The assist only settles a fall
+	# that would otherwise balance on top of one or more round mob capsules.
+	if _crowd_support.is_zero_approx() or not intent.is_zero_approx() or velocity.y > 0.0:
+		return
+	_crowd_slide_retry -= delta
+	if _crowd_slide_retry <= 0.0 and (_crowd_slide.is_zero_approx() or current_speed < 0.25):
+		_crowd_slide = _find_crowd_slide()
+		_crowd_slide_retry = CROWD_SLIDE_RETRY
+	var planar := velocity.slide(up_direction).move_toward(_crowd_slide * CROWD_SLIDE_SPEED,
+		CROWD_SLIDE_ACCELERATION * delta)
+	velocity = planar + up_direction * velocity.dot(up_direction)
+
+func _find_crowd_slide() -> Vector3:
+	# Search from the actor's actual height with a small probe clearance.
+	# The chosen movement still goes through move_and_slide.
+	var from := global_transform
+	from.origin += up_direction * 0.025
+	var best := Vector3.ZERO
+	var best_drop := 0.12
+	for angle in [0.0, PI / 4.0, -PI / 4.0, PI / 2.0, -PI / 2.0, PI * 0.75, -PI * 0.75, PI]:
+		var direction := _crowd_support.rotated(up_direction, angle)
+		var offset := direction * CROWD_SLIDE_REACH
+		if test_move(from, offset):
+			continue
+		if not test_move(from.translated(offset), -up_direction * 2.5, _crowd_slide_probe):
+			continue
+		var drop := -_crowd_slide_probe.get_travel().dot(up_direction)
+		if drop > best_drop + 0.01:
+			best_drop = drop
+			best = direction
+	return best
+
 func reset_actor() -> void:
 	_auto_step.reset()
+	_crowd_support = Vector3.ZERO
+	_crowd_slide = Vector3.ZERO
+	_crowd_slide_retry = 0.0
 	super.reset_actor()
 
 func clear_braking_contact() -> void:
