@@ -1200,6 +1200,24 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			strike = Vector3(-0.850193083, 0.0, -0.526470959)
 			clip = Zombie.ActionsStuff.MOVE
 	match fixture:
+		&"idle_hip_after_wall":
+			serial = 2225
+			origin = Vector3(-2.60199928283691, 0.02, -3.92413210868835)
+			yaw = -2.81970310211182
+			phase = 0.151533409953117
+			strike = Vector3(-0.18166196346283, 0.0, -0.983361005783081)
+			clip = Zombie.ActionsStuff.IDLE
+			allowed_gap = 0.09
+			allowed_rig_gap = 0.09
+		&"move_hip_after_wall":
+			serial = 2391
+			origin = Vector3(-2.33552074432373, 0.02, -3.83309054374695)
+			yaw = 2.51005911827087
+			phase = 0.378754645586014
+			strike = Vector3(-0.924769997596741, 0.0, -0.380526691675186)
+			clip = Zombie.ActionsStuff.MOVE
+			allowed_gap = 0.09
+			allowed_rig_gap = 0.09
 		&"release":
 			# The lead leg catches both the floor and the side wall.
 			serial = 2603
@@ -1751,6 +1769,11 @@ func run() -> void:
 		await check_sabre_corner_anchor(&"Leg.L")
 		quit(0 if failures.is_empty() else 1)
 		return
+	if OS.get_cmdline_user_args().has("--baby-sabre-wall-hip"):
+		await check_sabre_corner_anchor(&"Leg.L", &"idle_hip_after_wall")
+		await check_sabre_corner_anchor(&"Leg.L", &"move_hip_after_wall")
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-corner-release"):
 		await check_sabre_corner_anchor(&"Leg.R", &"release")
 		quit(0 if failures.is_empty() else 1)
@@ -1922,6 +1945,8 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Leg.R")
 	await check_sabre_corner_anchor(&"Head")
 	await check_sabre_corner_anchor(&"Leg.L")
+	await check_sabre_corner_anchor(&"Leg.L", &"idle_hip_after_wall")
+	await check_sabre_corner_anchor(&"Leg.L", &"move_hip_after_wall")
 	await check_sabre_corner_anchor(&"Leg.R", &"release")
 	await check_sabre_corner_anchor(&"Leg.R", &"floor_idle")
 	await check_sabre_corner_anchor(&"Leg.R", &"floor_swing")
