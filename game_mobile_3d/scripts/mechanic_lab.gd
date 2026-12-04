@@ -972,12 +972,15 @@ func _select_weapon(index: int) -> void:
 	var switch_point := player.global_position + Vector3.UP
 	if _combat_audio.enabled and MELEE_AUDIO_NAMES.has(index):
 		_combat_audio.prepare_melee_tool(WeaponSource.research_root(), MELEE_AUDIO_NAMES[index])
+	# Give the selected weapon first use of the remaining switch voices.
+	_combat_audio.melee_switched(MELEE_EQUIPMENT_NAMES.get(index, &""), true, switch_point)
+	if crossbow_equipped and not was_crossbow:
+		_combat_audio.crossbow_switched(true, switch_point)
 	_combat_audio.melee_switched(MELEE_EQUIPMENT_NAMES.get(previous, &""), false, switch_point)
-	if crossbow_equipped != was_crossbow:
-		_combat_audio.crossbow_switched(crossbow_equipped, switch_point)
+	if was_crossbow and not crossbow_equipped:
+		_combat_audio.crossbow_switched(false, switch_point)
 	if bow_equipped != was_bow:
 		_bow.play_switch(bow_equipped, switch_point)
-	_combat_audio.melee_switched(MELEE_EQUIPMENT_NAMES.get(index, &""), true, switch_point)
 	player.active_clip = ""
 	# Switching out of a special locomotion profile restores the source slots first.
 	player.crossbow_equipped = crossbow_equipped

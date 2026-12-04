@@ -2098,6 +2098,8 @@ func check_special_weapon_preparation() -> void:
 	menu.item_selected.emit(3)
 	check(menu.selected == 3 and audio._voice_groups.has(&"crossbow_equip"),
 		"Crossbow can play its equip cue before preparation finishes")
+	check(audio._voice_groups.has(&"gauntlet_slam") and audio._voice_groups.has(&"mauler_dive"),
+		"The incoming equip cue uses the last voice while both confirmed impacts keep playing")
 	audio.reset()
 	audio.crossbow_fired(point)
 	audio.crossbow_impact(point)
