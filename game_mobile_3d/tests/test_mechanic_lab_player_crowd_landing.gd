@@ -105,9 +105,23 @@ func check_push_off_attack(lab) -> void:
 		Input.action_release(&"jump")
 		if not tapped:
 			send_melee(false)
-		player.attack_accepted.disconnect(record)
 		for zombie in group.get_children():
 			zombie.free()
+		check(group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, false),
+			"The push-off dive has one grounded target")
+		if group.get_child_count() > 0:
+			var target := group.get_child(0) as CharacterBody3D
+			var target_position: Vector3 = player.global_position + player.visual.global_basis.z * 1.5
+			target_position.y = 0.0
+			target.global_position = target_position
+			target.reset_physics_interpolation()
+			target.set("health", 100)
+			target.set_physics_process(false)
+			await tick(90)
+			check(clips == ["AirAttack"] and target.get("health") == 80,
+				"The Sabre dive from crowd support deals 20 damage once")
+			target.free()
+		player.attack_accepted.disconnect(record)
 
 func send_melee(pressed: bool) -> void:
 	var key := InputEventKey.new()
