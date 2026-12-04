@@ -62,10 +62,26 @@ func _run() -> void:
 			_check(is_zero_approx(terrain.height_at(x + 0.5, z)), "Main Street must remain flat through the full map")
 			_check(terrain.surface_at(x + 0.5, z) == &"road", "Main Street must be 7 m wide and straight")
 		for z: float in [-9.49, -7.51, -0.49, 1.49]:
-			var driveway := z < -4.0 and ((x >= 49 and x <= 54) or (x >= 6 and x <= 11) or (x >= 172 and x <= 177))
+			var driveway := z < -4.0 and ((x >= -71 and x <= -67) or (x >= 49 and x <= 54)
+				or (x >= 6 and x <= 11) or (x >= 172 and x <= 177))
 			var expected: StringName = &"road" if driveway else &"sidewalk"
 			_check(terrain.surface_at(x + 0.5, z) == expected,
 				"Main Street sidewalk or its marked crossing at (%s, %s)" % [x + 0.5,z])
+
+	for landing: Vector2 in [
+		Vector2(-52.4,-10.5), Vector2(-52.4,-13.9), Vector2(-59.3,-11.65),
+		Vector2(-52.4,1.25), Vector2(-24.0,1.25),
+	]:
+		var world := _site(landing.x,landing.y)
+		_check(is_zero_approx(terrain.height_at(world.x,world.y))
+				and terrain.surface_at(world.x,world.y) == &"sidewalk",
+			"A level landing should join the walking route at %s" % landing)
+
+	var side_street := _site(-56.0,-11.65)
+	for i: int in range(-3,4):
+		var stripe_x := side_street.x + i * .68
+		_check(terrain.surface_at(stripe_x,side_street.y) == &"road",
+			"Each side street crossing stripe should be on asphalt")
 
 	for landmark: Vector3 in [
 		Vector3(-70.0, 5.0, -40.0), Vector3(-29.0, 1.0, -33.0),
