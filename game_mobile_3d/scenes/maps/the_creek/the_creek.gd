@@ -131,7 +131,10 @@ func _place_building(item: Array) -> void:
 	var deeper_cottage := false
 	if id in Layout.DEEPER_COTTAGES and use_scale_study:
 		if id != "house_charcoal" or use_md2_furniture:
-			model = sources.model("cottage_scale/buildings",id,true)
+			if OS.get_environment("GAF_THE_CREEK_COTTAGE_FRONTAGES") != "baseline":
+				model = sources.model("cottage_frontages/buildings",id,true)
+			if model == null:
+				model = sources.model("cottage_scale/buildings",id,true)
 			deeper_cottage = model != null
 	if id == "farmhouse" and use_md2_furniture \
 			and OS.get_environment("GAF_THE_CREEK_FARMHOUSE") != "baseline" \

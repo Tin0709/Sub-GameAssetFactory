@@ -275,7 +275,11 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 			if object != null and not refined_assets.has(key):
 				refined_assets.append(key)
 		if object == null:
-			object = _read_glb(root.path_join(key + ".glb"),true)
+			var file := root.path_join(key + ".glb")
+			if folder == "cottage_frontages/buildings":
+				object = _read_pigmented_glb(file,"Cottages - ")
+			else:
+				object = _read_glb(file,true)
 		if object == null:
 			if not optional and not missing.has(key):
 				missing.append(key)
