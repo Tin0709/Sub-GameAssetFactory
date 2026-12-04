@@ -942,6 +942,10 @@ func check_wall_ribbons(lab, selector: OptionButton) -> void:
 					lab.reset_player()
 					check(blade_wall_material.get_shader_parameter("blade_blocker_count") == 0,
 						"Reset immediately removes any stale wall mask from the displayed blade")
+					check(int(ribbon_material.get_shader_parameter("blade_blocker_count")) == 0,
+						"Reset immediately removes any stale wall mask from the ribbon")
+					check(held_blade.material_override == equipped_override,
+						"Ending the wall mask restores the equipped material")
 
 func check_wall_ribbon_interpolation(actor: CharacterBody3D, forward: Vector3, wall_face: float) -> void:
 	var effects = actor.effects
@@ -974,10 +978,6 @@ func check_wall_ribbon_interpolation(actor: CharacterBody3D, forward: Vector3, w
 				furthest = maxf(furthest, point.dot(forward))
 	check(sampled > 100 and furthest <= wall_face + 0.0001,
 		"Sabre display interpolation keeps the ribbon in front of the wall (furthest %f m)" % furthest)
-					check(int(ribbon_material.get_shader_parameter("blade_blocker_count")) == 0,
-						"Reset immediately removes any stale wall mask from the ribbon")
-					check(held_blade.material_override == equipped_override,
-						"Ending the wall mask restores the equipped material")
 
 func check_extended_blade_cover(lab, selector: OptionButton) -> void:
 	var fixtures := {lab.Weapon.SWORD: 2.47, lab.Weapon.CURVED_GREATSWORD: 2.57}
