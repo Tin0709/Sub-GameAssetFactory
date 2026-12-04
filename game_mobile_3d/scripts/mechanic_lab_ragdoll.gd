@@ -54,6 +54,7 @@ const BABY_ATTACK_HANDOFF_SWEEP_TICKS := 2
 const PURSUIT_HANDOFF_SWEEP := 0.16
 const PURSUIT_HANDOFF_SWEEP_MARGIN := 0.045
 const PURSUIT_BRACED_SHOULDER_COS := 0.10
+const PURSUIT_BRACED_SHOULDER_BIAS := 0.16
 const WALL_SLIDE_MIN_GAP := 4.0 * SOURCE_ANCHOR_TOLERANCE
 const FIRST_WALL_SHOULDER_SLIDE_MIN_GAP := 0.17
 const TUNED_LIMB_RECOVERY_GAP := 8.0 * SOURCE_ANCHOR_TOLERANCE
@@ -430,7 +431,7 @@ func _stabilize_early_shoulder_cones(frame: int) -> void:
 			if alignment <= PURSUIT_BRACED_SHOULDER_COS and torso.get_contact_count() == 0 and _has_fixed_wall_contact(state) \
 					and _shoulder_wall_penetration(arm, state) > TERRAIN_DEEP_OVERLAP:
 				_set_source_joint_bias(source_joint_rids[name],
-					INVERTED_CONE_BIAS if alignment <= 0.0 else CONE_OVERSHOOT_BIAS)
+					INVERTED_CONE_BIAS if alignment <= 0.0 else PURSUIT_BRACED_SHOULDER_BIAS)
 			continue
 		# The opposite arm can load this shoulder through the chest before
 		# this arm has a contact of its own.
