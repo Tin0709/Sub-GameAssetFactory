@@ -299,6 +299,8 @@ const CORPSE_IMPACT_DISTANCE := 14.0
 const CORPSE_IMPACT_VOICES := 2
 const CORPSE_IMPACT_RATE := 22050
 const CORPSE_IMPACT_DURATION := 0.18
+const CORPSE_IMPACT_TAIL_SECONDS := 0.09
+const CORPSE_IMPACT_REPLACEMENT_GAP := 1.5
 const CORPSE_IMPACT_SURFACES := [&"grass", &"dirt", &"stone"]
 const WEAPON_ONSET_SECONDS := 0.05
 const ZOMBIE_ONSET_SECONDS := 0.05
@@ -873,17 +875,33 @@ func flush_zombie_combat_cues() -> void:
 func _flush_corpse_impacts(ear: Vector3) -> void:
 	if _corpse_impacts.points.is_empty():
 		return
-	var free_voices: Array[AudioStreamPlayer3D] = []
-	for voice in _corpse_impact_voices:
-		if not voice.playing:
-			free_voices.append(voice)
-	var selected := _closest_audible_points(_corpse_impacts.points, ear, CORPSE_IMPACT_DISTANCE, free_voices.size())
-	for i in selected.size():
-		var index := selected[i]
+	var available := _corpse_impact_voices.duplicate()
+	var selected := _closest_audible_points(_corpse_impacts.points, ear, CORPSE_IMPACT_DISTANCE, available.size())
+	for index in selected:
+		var point := _corpse_impacts.points[index]
+		var voice := _corpse_impact_voice(available, ear, point)
+		if voice == null:
+			continue
+		available.erase(voice)
 		var stream := _next_stream(_corpse_impacts.groups[index])
-		_start_spatial_voice(free_voices[i], stream, _corpse_impacts.points[index], _corpse_impact_gains[index])
+		_start_spatial_voice(voice, stream, point, _corpse_impact_gains[index])
 	_corpse_impacts.clear()
 	_corpse_impact_gains.clear()
+
+func _corpse_impact_voice(available: Array[AudioStreamPlayer3D], ear: Vector3,
+		point: Vector3) -> AudioStreamPlayer3D:
+	var farthest := (point.distance_to(ear) + CORPSE_IMPACT_REPLACEMENT_GAP) ** 2
+	var replacement: AudioStreamPlayer3D
+	for voice in available:
+		if not voice.playing:
+			return voice
+		var distance := voice.global_position.distance_squared_to(ear)
+		# Leave the audible part intact. The generated impacts are already quiet here.
+		if distance > farthest and voice.get_playback_position() >= CORPSE_IMPACT_TAIL_SECONDS:
+			replacement = voice
+			farthest = distance
+	return replacement
+
 
 func _play_zombie_cues(pending: ZombieCueBatch, ear: Vector3, gain: float) -> void:
 	if pending.points.is_empty():
