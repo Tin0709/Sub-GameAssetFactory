@@ -14,6 +14,7 @@ const CAMERA_ZOOM_STEP := 0.84
 const REVIEW_HOURS := [6., 12., 18.5, 22.]
 const MD2_HOUSE_PLOT := Vector2(109.5, -18.5)
 const MD2_HOUSE_VIEW := Vector2(102., -14.)
+const MD2_HOUSE_HELP := "   ·   K So tỷ lệ nhà MD2"
 const LINTEL_CLEARANCE := {
 	"gas_station": AABB(Vector3(-1.904,1.872,-.31),Vector3(.918,.30,.68)),
 	"farmhouse": AABB(Vector3(-.585,2.102,2.15),Vector3(.944,.27,.55)),
@@ -100,7 +101,7 @@ func _ready() -> void:
 	map_ready = true
 	sources.release()
 	if review_enabled and OS.has_feature("editor"):
-		$HUD/Help.text = _review_help + "   ·   K So tỷ lệ nhà MD2"
+		$HUD/Help.text = _review_help + MD2_HOUSE_HELP
 	print("THE_CREEK_READY districts=%d buildings=%d oak_variants=%d trees=%d terrain_md2=%s water_md2_inputs=%s time_ms=%d missing=%s" %
 			[_districts.size(), placed_buildings, sources.oak_variants, dressing.tree_count, sources.terrain_verified,
 			sources.water_verified, build_msec, sources.missing])
@@ -577,7 +578,7 @@ func _toggle_house_comparison() -> void:
 		gameplay_camera.size = _comparison_zoom
 		move_player(_comparison_return)
 		set_overview(_comparison_overview)
-		$HUD/Help.text = _review_help + "   ·   K So tỷ lệ nhà MD2"
+		$HUD/Help.text = _review_help + MD2_HOUSE_HELP
 		return
 	var reference := sources.town_house_scale_reference()
 	var visual := reference as MeshInstance3D
@@ -624,7 +625,7 @@ func _follow_camera(delta: float) -> void:
 	if delta > 0. and player.is_on_floor() and not jump_active:
 		_raised_focus = lerpf(_raised_focus, player.global_position.y, 1. - exp(-delta / .16))
 	var focus := presentation.player_position() if presentation.enabled else player.global_position
-	var height := _raised_focus + (2.3 if is_instance_valid(_house_comparison) else 0.)
+	var height := _raised_focus + (3.35 if is_instance_valid(_house_comparison) else 0.)
 	gameplay_camera.position = Vector3(focus.x, height, focus.z) + CAMERA_OFFSET
 
 
