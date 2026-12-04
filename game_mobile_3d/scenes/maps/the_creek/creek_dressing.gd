@@ -77,7 +77,7 @@ func _places() -> void:
 	var motel_sign := place("kit","motel_sign","Town",Vector2(17.96,-9.95),0.0)
 	if motel_sign != null:
 		motel_sign.name = "MotelSign"
-		var raised := motel_sign.get_meta(&"town_scale_calibrated",false) == true
+		var raised: bool = motel_sign.get_meta(&"town_scale_calibrated",false)
 		var post_x := .707 if raised else .56
 		var board_bottom := 1.85 if raised else 1.375
 		var panel := Vector3(2.12,.757,.30) if raised else Vector3(1.68,.60,.30)
