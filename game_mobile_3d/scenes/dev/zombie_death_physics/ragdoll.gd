@@ -949,12 +949,10 @@ func _project_floor_contact() -> void:
 	var floor_inverse := floor_pose.affine_inverse()
 	var lift := 0.0
 	var landing_blended := not source_joint_rids.is_empty() and floor_landing_blended
-	if _floor_impact_limb_share > 0.0 and not _flat_floor_has_contact:
-		var floor_body := _flat_floor.get_parent()
-		for body: PhysicalBone3D in bodies.values():
-			if _body_supported_by(body, floor_body):
-				_flat_floor_has_contact = true
-				break
+	var floor_to_check := _flat_floor.get_parent() if _floor_impact_limb_share > 0.0 and not _flat_floor_has_contact else null
+	# A later body can report the first support. Keep depths measured earlier
+	# in this pass so they can still take their share of the correction.
+	var collect_depths := landing_blended or _flat_floor_has_contact or floor_to_check != null
 	var min_depth := FLOOR_REST_SLOP if landing_blended else FLOOR_CONTACT_SLOP
 	var depths: Dictionary[PhysicalBone3D, float] = {}
 	var slow := true
@@ -963,6 +961,13 @@ func _project_floor_contact() -> void:
 		var state := PhysicsServer3D.body_get_direct_state(part.rid)
 		if state == null:
 			continue
+		if floor_to_check != null:
+			for index in state.get_contact_count():
+				if state.get_contact_local_normal(index).y >= MIN_SUPPORT_NORMAL_Y \
+						and state.get_contact_collider_object(index) == floor_to_check:
+					_flat_floor_has_contact = true
+					floor_to_check = null
+					break
 		slow = slow and state.linear_velocity.length_squared() < 0.6 * 0.6 \
 			and state.angular_velocity.length_squared() < 2.0 * 2.0
 		var pose := floor_inverse * state.transform
@@ -977,8 +982,11 @@ func _project_floor_contact() -> void:
 		var extent_z := rows.z.abs().dot(half)
 		if absf(pose.origin.x) + extent_x <= floor_half.x and absf(pose.origin.z) + extent_z <= floor_half.z:
 			lift = maxf(lift, depth)
-			if landing_blended or _flat_floor_has_contact:
+			if collect_depths:
 				depths[body] = depth
+	if floor_to_check != null and not landing_blended:
+		# Overlap by itself is insufficient for a per-limb lift.
+		depths.clear()
 	# The tighter flight clearance can repeatedly lift grounded limbs out of
 	# contact. Keep the resting tolerance through small solver velocity spikes.
 	var slop := FLOOR_REST_SLOP if slow or landing_blended else FLOOR_CONTACT_SLOP
