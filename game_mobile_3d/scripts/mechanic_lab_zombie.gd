@@ -691,7 +691,8 @@ func _physics_process(delta: float) -> void:
 		travel += _chase_velocity(controlled_time, in_lab, sample_ai, position_now, current_clip) * (controlled_time / delta)
 	velocity.x = travel.x
 	velocity.z = travel.z
-	if is_on_floor():
+	var was_grounded := is_on_floor()
+	if was_grounded:
 		velocity.y = 0.0
 	else:
 		velocity += get_gravity() * _gravity_scale(ZOMBIE_GRAVITY) * delta
@@ -723,7 +724,7 @@ func _physics_process(delta: float) -> void:
 			_update_walk_blocker(destination)
 	_update_air_animation(travel)
 	if in_lab:
-		_update_stalled_gait(delta)
+		_update_stalled_gait(delta, was_grounded)
 	var held_pose := _advance_animation(delta, travel)
 	if _actions_landing_time >= 0.0:
 		_advance_landing(delta)
@@ -932,11 +933,11 @@ func _advance_animation(delta: float, travel: Vector3) -> bool:
 			if source_stride:
 				var speed := BABY_SPEED if _has_source_baby_stride() else ActionsStuff.SOURCE_STRIDE_SPEED * _body_height / 2.0
 				var stride_speed := motion.dot(global_basis.z)
-				if _gait_requested and is_on_floor() and is_on_wall() and (stride_speed <= 0.0 \
+				if _gait_requested and is_on_floor() and (stride_speed <= 0.0 \
 						or stride_speed * stride_speed < 0.25 * motion.length_squared()):
-					# The capsule can take a real step around a peer while the body
-					# is still turning. Count progress along the requested path
-					# lightly until the source forward stride takes over again.
+					# The body can still be turning after the capsule clears a peer.
+					# Count progress along the requested path lightly until the
+					# source forward stride takes over again.
 					var progress := motion.dot(travel.normalized()) - MIN_WALL_PROGRESS_SPEED
 					stride_speed = maxf(stride_speed, progress * 0.50)
 				delta *= maxf(stride_speed / speed, 0.0)
@@ -1834,8 +1835,15 @@ func _play_gait() -> void:
 	animation.play(clip, 0.13)
 	animation.seek(phase * animation.current_animation_length)
 
-func _update_stalled_gait(delta: float) -> void:
-	if not _gait_requested or not is_on_floor() or _is_air_clip(animation.assigned_animation):
+func _update_stalled_gait(delta: float, was_grounded: bool) -> void:
+	var grounded := is_on_floor()
+	var air_clip := _is_air_clip(animation.assigned_animation)
+	if _gait_requested and not grounded and was_grounded and is_on_wall() and not air_clip \
+			and is_zero_approx(get_real_velocity().y):
+		# A pinned capsule can lose the floor flag for one neutral tick.
+		# Continue measuring once support is confirmed again.
+		return
+	if not _gait_requested or not grounded or air_clip:
 		_stalled_gait_seconds = 0.0
 		_stalled_gait_anchor = Vector2.INF
 		_standing_while_blocked = false
