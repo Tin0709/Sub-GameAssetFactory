@@ -1224,6 +1224,11 @@ func check_elevated_baby_sight() -> void:
 	lab.free()
 
 func run() -> void:
+	if "--peer-pocket" in OS.get_cmdline_user_args():
+		await check_peer_pockets()
+		print("LAB_PEER_POCKET failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--elevated-baby-sight"):
 		await check_elevated_baby_sight()
 		print("LAB_ELEVATED_BABY_SIGHT_DONE failures=", failures)
@@ -1336,6 +1341,7 @@ func run() -> void:
 	await check_living_blocker(100, deg_to_rad(-27.0), true)
 	await check_detour_between_live_blockers(3)
 	await check_detour_between_live_blockers(100)
+	await check_peer_pockets()
 	await check_live_route_replan()
 	await check_floor_edge_pursuit(1, 0.0, false)
 	await check_floor_edge_pursuit(100, deg_to_rad(27.0), true)
@@ -1353,6 +1359,63 @@ func run() -> void:
 	await check_last_sighting_at_two_faces(1)
 	print("LAB_ZOMBIE_DETOUR failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_peer_pockets() -> void:
+	await check_peer_pocket(100, false)
+	await check_peer_pocket(200, true)
+	await check_peer_pocket(100, false, true)
+
+func check_peer_pocket(member_count: int, baby: bool, closed := false) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player.set_physics_process(false)
+	lab.player.position = Vector3(0.0, 0.02, 0.7)
+	var group := spawn_detour_group(lab, member_count, baby)
+	if group == null:
+		lab.free()
+		return
+	var chaser := group.get_child(0) as ZOMBIE
+	chaser.set_physics_process(false)
+	var origin := Vector3(0.0, 0.02, -2.0)
+	chaser.position = origin
+	var directions := [Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]
+	if closed:
+		directions.append(Vector3.FORWARD)
+	for i in directions.size():
+		var blocker := group.get_child(i + 1) as ZOMBIE
+		var clearance := chaser._live_capsule.radius + blocker._live_capsule.radius + 0.008
+		blocker.position = origin + Vector3(directions[i]) * clearance
+	for i in 10:
+		await physics_frame
+	chaser._target_aggressive = true
+	chaser._target_visible = true
+	chaser._last_seen_position = lab.player.position
+	chaser.animation.play(chaser._living_clip(ZOMBIE.IDLE), 0.0)
+	chaser.animation.advance(0.0)
+	chaser.set_physics_process(true)
+	var damage: Array[int] = []
+	chaser.melee_hit.connect(func(amount: int): damage.append(amount))
+	var max_retreat := 0.0
+	var queued_flank := false
+	var hit_tick := -1
+	for tick in 300:
+		await physics_frame
+		max_retreat = maxf(max_retreat, origin.z - chaser.position.z)
+		queued_flank = queued_flank or chaser._chase_detour_next.is_finite()
+		if not damage.is_empty():
+			hit_tick = tick + 1
+			break
+	if closed:
+		if queued_flank or max_retreat > 0.06 or not damage.is_empty():
+			failures.append("A closed pocket must keep the zombie blocked by its peers")
+	elif not queued_flank or max_retreat < 0.35 or damage != [ZOMBIE.BABY_MELEE_DAMAGE if baby else ZOMBIE.MELEE_DAMAGE]:
+		failures.append("A chaser must back out of an open peer pocket and reach melee through the flank")
+	print("LAB_PEER_POCKET_CASE count=", member_count, " baby=", baby, " closed=", closed,
+		" queued=", queued_flank, " retreat_m=", max_retreat, " tick=", hit_tick, " damage=", damage)
+	lab.free()
+	await physics_frame
 
 func check_living_blocker(member_count: int, yaw: float, opens := false) -> void:
 	var lab := LAB.instantiate()
