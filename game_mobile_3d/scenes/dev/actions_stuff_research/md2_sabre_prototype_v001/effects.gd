@@ -15,6 +15,7 @@ const RIBBON_SAMPLE := [0, 0, 1, 0, 1, 1]
 const RIBBON_LIFETIME := 0.14
 const NEON_ARC_CENTER := 0.64
 const NEON_ARC_UV_OFFSET := 2.0
+const NEON_ARC_ANGULAR_STEP := PI / 24.0
 const COVER_EDGE_STEPS := 6
 const RIBBON_TINT := Color(1.0, 0.73, 0.23)
 const RIBBON_EDGE_TINT := Color(1.0, 0.97, 0.82)
@@ -502,7 +503,7 @@ func _rounded_span_poses(a: Dictionary, b: Dictionary, before: Dictionary, after
 	var span_a: Vector3 = Vector3(a.tip) - base_a
 	var span_b: Vector3 = Vector3(b.tip) - base_b
 	# Give the geometry more samples where the blade turns sharply.
-	var steps := clampi(ceili(span_a.angle_to(span_b) / deg_to_rad(12.0)), 2, 8)
+	var steps := clampi(ceili(span_a.angle_to(span_b) / NEON_ARC_ANGULAR_STEP), 2, 12)
 	# Fillet each joint from the midpoint of the incoming sweep to the midpoint
 	# of the outgoing sweep. Open ends stay on their original blade markers.
 	var entry := {}
@@ -514,7 +515,7 @@ func _rounded_span_poses(a: Dictionary, b: Dictionary, before: Dictionary, after
 		exit = _rounded_blade_midpoint(b, after)
 	if not entry.is_empty() or not exit.is_empty():
 		middle = _rounded_blade_midpoint(a, b)
-		steps = 2 * clampi(ceili(steps / 2.0), 2, 4)
+		steps = 2 * maxi(ceili(steps / 2.0), 3)
 	var poses: Array[Dictionary] = [_round_blade_join(entry, a, middle, 0.5) if not entry.is_empty() else a]
 	for step in range(1, steps + 1):
 		var progress := float(step) / steps
@@ -551,7 +552,8 @@ func _rounded_cap_distances(distances: Vector2, blade: Dictionary) -> Vector2:
 	var half_width := Vector3(blade.base).distance_to(displayed_ribbon_tip(blade)) * (1.0 - NEON_ARC_CENTER)
 	# Leave space between caps even while a swing has only just started to appear.
 	var cap_length := maxf(0.001, minf(half_width, (distances.x + distances.y) * 0.48))
-	return (distances / cap_length).clamp(Vector2.ZERO, Vector2.ONE)
+	# Clamp in the shader, after rasterization interpolates the distances.
+	return distances / cap_length
 
 static func _rounded_blade_midpoint(a: Dictionary, b: Dictionary) -> Dictionary:
 	var base_a: Vector3 = a.base

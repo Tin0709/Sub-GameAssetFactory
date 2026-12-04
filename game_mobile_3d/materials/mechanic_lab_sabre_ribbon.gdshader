@@ -42,10 +42,11 @@ void fragment() {
 		float age = UV.y - 2.0;
 		float leading = 1.0 - smoothstep(0.04, 0.68, age);
 		// Follow a continuous curved core with an elliptical fade at each end.
-		float across = (UV.x - 0.64) / 0.36;
-		float end = 1.0 - min(UV2.x, UV2.y);
+		float width = 0.36 * mix(0.68, 1.0, leading);
+		float across = (UV.x - 0.64) / width;
+		float end = max(0.0, 1.0 - min(UV2.x, UV2.y));
 		float profile = length(vec2(across, end));
-		float core = (1.0 - smoothstep(0.07, 0.37, profile)) * mix(0.47, 1.0, leading);
+		float core = (1.0 - smoothstep(0.06, 0.31, profile)) * mix(0.47, 1.0, leading);
 		float halo = 1.0 - smoothstep(0.15, 0.99, profile);
 		vec3 tint = lab_neon_hue(neon_palette, leading);
 		ALBEDO = mix(tint, vec3(2.4, 2.34, 2.26), core * 0.92);
