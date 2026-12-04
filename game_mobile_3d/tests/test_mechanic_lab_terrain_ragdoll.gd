@@ -1218,6 +1218,14 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 			clip = Zombie.ActionsStuff.MOVE
 			allowed_gap = 0.09
 			allowed_rig_gap = 0.09
+		&"attack_hip_after_corner":
+			serial = 2035
+			origin = Vector3(-2.53596687316895, 0.02, -3.21402406692505)
+			yaw = -1.81705474853516
+			phase = 0.175958126783371
+			strike = Vector3(-0.608133554458618, 0.0, -0.793834686279297)
+			allowed_gap = 0.12
+			allowed_rig_gap = 0.12
 		&"release":
 			# The lead leg catches both the floor and the side wall.
 			serial = 2603
@@ -1466,6 +1474,8 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 	var floor_overlap := 0.0
 	var wall_ticks := 0
 	var landed := false
+	var lowest_landed_chest := INF
+	var landed_rebound := 0.0
 	for i in 75:
 		await physics_frame
 		if not is_instance_valid(zombie) or zombie._corpse_parked:
@@ -1482,6 +1492,9 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 		rig_gap_peak = maxf(rig_gap_peak, rag.max_anchor_error())
 		floor_overlap = maxf(floor_overlap, -rag.minimum_corner_y())
 		landed = landed or zombie._corpse_landed
+		if landed:
+			lowest_landed_chest = minf(lowest_landed_chest, chest.global_position.y)
+			landed_rebound = maxf(landed_rebound, chest.global_position.y - lowest_landed_chest)
 		var limb_only := part == &"Leg.R" and fixture in [&"", &"release"]
 		var observed: Array = [limb] if limb_only else rag.bodies.values()
 		for body: PhysicalBone3D in observed:
@@ -1492,8 +1505,10 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 		"The ragdoll still meets the wall and completes the fall on the floor")
 	check(gap_peak > 0.0 and gap_peak < allowed_gap and rig_gap_peak < allowed_rig_gap,
 		"The fall keeps %s near its chest anchor (%.3f m, whole rig %.3f m)" % [part, gap_peak, rig_gap_peak])
+	if fixture == &"attack_hip_after_corner":
+		check(landed_rebound < 0.03, "The Baby Zombie's chest settles after the Sabre wall fall")
 	print("LAB_SABRE_CORNER_ANCHOR baby=", spawn_baby, " part=", part, " fixture=", fixture, " gap_m=", gap_peak, " rig_gap_m=", rig_gap_peak,
-		" wall_ticks=", wall_ticks, " floor_overlap_m=", floor_overlap)
+		" wall_ticks=", wall_ticks, " floor_overlap_m=", floor_overlap, " landed_rebound_m=", landed_rebound)
 	lab.free()
 
 
@@ -1772,6 +1787,7 @@ func run() -> void:
 	if OS.get_cmdline_user_args().has("--baby-sabre-wall-hip"):
 		await check_sabre_corner_anchor(&"Leg.L", &"idle_hip_after_wall")
 		await check_sabre_corner_anchor(&"Leg.L", &"move_hip_after_wall")
+		await check_sabre_corner_anchor(&"Leg.R", &"attack_hip_after_corner")
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--baby-sabre-corner-release"):
@@ -1947,6 +1963,7 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Leg.L")
 	await check_sabre_corner_anchor(&"Leg.L", &"idle_hip_after_wall")
 	await check_sabre_corner_anchor(&"Leg.L", &"move_hip_after_wall")
+	await check_sabre_corner_anchor(&"Leg.R", &"attack_hip_after_corner")
 	await check_sabre_corner_anchor(&"Leg.R", &"release")
 	await check_sabre_corner_anchor(&"Leg.R", &"floor_idle")
 	await check_sabre_corner_anchor(&"Leg.R", &"floor_swing")
