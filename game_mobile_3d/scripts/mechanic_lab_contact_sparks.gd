@@ -15,6 +15,8 @@ const WALL_SEARCH_MARGIN := 1.45
 # Half the diagonal of the largest streak is under 15 cm in any billboard orientation.
 const STREAK_BOUNDS_MARGIN := 0.15
 const NEON_STREAK_SCALE := Vector2(2.8, 2.2)
+const NEON_STREAK_MIN_PIXELS := 1.1
+const NEON_STREAK_MAX_WIDTH := 0.24
 const NEON_CORE_SIZE := 0.86
 const CONTACT_TIME_EPSILON := 0.000000001
 const DEFAULT_TRAVEL_DAMPING := 0.42
@@ -394,7 +396,15 @@ func _process(delta: float) -> void:
 			contact.travel_damping, peak_opacity, contact.splash_normal, contact.sparse_splash,
 			contact.body_center, contact.body_capsule, contact.palette)
 		_pending.remove_at(pending_index)
-	var camera := get_viewport().get_camera_3d()
+	var viewport := get_viewport()
+	var camera := viewport.get_camera_3d()
+	var minimum_width := 0.0
+	if neon_combat and camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		# Convert the logical viewport size to 3D render pixels, including canvas stretch.
+		var render_size := viewport.get_visible_rect().size * viewport.get_stretch_transform().get_scale()
+		var axis_pixels := render_size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else render_size.x
+		var render_pixels := maxf(1.0, axis_pixels * viewport.scaling_3d_scale)
+		minimum_width = minf(NEON_STREAK_MAX_WIDTH, NEON_STREAK_MIN_PIXELS * camera.size / render_pixels)
 	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
 	var count := 0
 	var bounds := AABB()
@@ -410,7 +420,8 @@ func _process(delta: float) -> void:
 			up = view.y
 		var side := up.cross(view.z)
 		var size := 1.0 - 0.58 * progress
-		var basis := Basis(side * spark.width * size * streak_scale.x, up * spark.length * size * streak_scale.y, view.z)
+		var width := maxf(minimum_width, spark.width * size * streak_scale.x)
+		var basis := Basis(side * width, up * spark.length * size * streak_scale.y, view.z)
 		var core := neon_combat and spark.burst_core
 		if core:
 			# Dedicate one of the direct hit's existing slots to the impact at its origin.
