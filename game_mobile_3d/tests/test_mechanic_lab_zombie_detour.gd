@@ -1430,8 +1430,20 @@ func check_paired_retreat_pocket(baby: bool, rear_blocked: bool) -> void:
 	chaser.melee_hit.connect(func(amount: int): damage.append(amount))
 	var retreat := 0.0
 	var hit_tick := -1
+	var turn_clearance := -1.0
+	var turn_query := PhysicsShapeQueryParameters3D.new()
+	turn_query.shape = chaser._live_capsule
+	turn_query.collision_mask = ZOMBIE.LEVEL_COLLISION_MASK | ZOMBIE.LIVING_ZOMBIE_LAYER
+	turn_query.exclude = [chaser.get_rid(), chaser._corpse_floor.get_parent().get_rid()]
 	for tick in 300:
+		var follow_on := chaser._chase_detour_next
+		var start_center := chaser.combat_center()
 		await physics_frame
+		if turn_clearance < 0.0 and follow_on.is_finite() and chaser._chase_detour == follow_on:
+			turn_query.transform = Transform3D(Basis.IDENTITY, start_center)
+			turn_query.motion = (follow_on - start_center).slide(Vector3.UP)
+			var fractions := chaser.get_world_3d().direct_space_state.cast_motion(turn_query)
+			turn_clearance = fractions[0] if not fractions.is_empty() else 0.0
 		retreat = maxf(retreat, (origin - chaser.global_position).dot(towards))
 		if not damage.is_empty():
 			hit_tick = tick + 1
@@ -1443,8 +1455,10 @@ func check_paired_retreat_pocket(baby: bool, rear_blocked: bool) -> void:
 		failures.append("The chaser should find the shared retreat and reach melee (baby: %s)" % baby)
 	elif not baby and hit_tick >= 200:
 		failures.append("The adult should turn toward melee before reaching the far end of the flank")
+	if not rear_blocked and turn_clearance < 0.99:
+		failures.append("The second leg must be clear at the actual turn (baby: %s)" % baby)
 	print("LAB_PAIRED_RETREAT_CASE baby=", baby, " rear_blocked=", rear_blocked,
-		" retreat_m=", retreat, " hit_tick=", hit_tick, " damage=", damage)
+		" retreat_m=", retreat, " hit_tick=", hit_tick, " damage=", damage, " turn_clearance=", turn_clearance)
 	lab.free()
 	await physics_frame
 
