@@ -112,7 +112,9 @@ func check_stationary_run(actor: Zombie) -> void:
 	actor.animation.mixer_applied.disconnect(count_sample)
 
 func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
+	const WALL_ONLY_LAYER := 1 << 19
 	var wall := StaticBody3D.new()
+	wall.collision_layer |= WALL_ONLY_LAYER
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(0.2, 2.5, 12.0)
 	var collider := CollisionShape3D.new()
@@ -147,6 +149,32 @@ func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
 		check(advanced > 0.0001 and advanced < delta,
 			"The A&S stride advances gently during a grounded turn (baby=%s)" % actor.is_baby)
 		print("LAB_BLOCKED_TURN baby=", actor.is_baby, " motion=", motion, " pose_advance=", advanced)
+
+		var mask := actor.collision_mask
+		actor.collision_mask = WALL_ONLY_LAYER
+		actor._last_seen_position = actor.global_position + Vector3.RIGHT * 4.0
+		lab.player.global_position = actor._last_seen_position
+		actor._stalled_gait_seconds = 0.12
+		# On this tick the solver reports the side contact and omits the floor.
+		actor._physics_process(delta)
+		check(not actor.is_on_floor() and actor.is_on_wall() and is_zero_approx(actor.get_real_velocity().y),
+			"The compressed turn fixture loses its floor flag without falling")
+		check(is_equal_approx(actor._stalled_gait_seconds, 0.12),
+			"A neutral floor-flag gap preserves the pause timer (baby=%s)" % actor.is_baby)
+		actor.collision_mask = mask
+
+		actor.global_position.x -= 2.0
+		actor.global_rotation = Vector3.ZERO
+		actor._play_gait()
+		var clear_travel := Vector3.FORWARD * 2.0
+		actor.velocity = clear_travel + Vector3.DOWN * 3.0
+		actor.move_and_slide()
+		check(actor.is_on_floor() and not actor.is_on_wall() and actor.get_real_velocity().z < -0.9,
+			"The released turn fixture moves on clear ground")
+		previous = actor.animation.current_animation_position
+		actor._advance_animation(delta, clear_travel)
+		check(actor.animation.current_animation_position - previous > 0.0001,
+			"The A&S stride resumes when the wall clears before the body turns (baby=%s)" % actor.is_baby)
 	wall.free()
 
 func check_stagger_stance(actor: Zombie, resting_clip: StringName) -> void:
