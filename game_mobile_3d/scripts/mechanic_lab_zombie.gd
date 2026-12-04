@@ -288,6 +288,7 @@ var _sighting_probe := Vector3.INF
 var _sighting_probe_attempted := false
 var _chase_detour := Vector3.INF
 var _chase_detour_next := Vector3.INF
+var _chase_peer_shortcut_distance := 0.0
 var _chase_detour_time := 0.0
 var _chase_detour_wall_normal := Vector3.ZERO
 var _chase_detour_target := Vector3.ZERO
@@ -1234,6 +1235,7 @@ func _lab_path_end_clear(space: PhysicsDirectSpaceState3D, travel: Vector3) -> b
 func _clear_chase_detour() -> void:
 	_chase_detour = Vector3.INF
 	_chase_detour_next = Vector3.INF
+	_chase_peer_shortcut_distance = 0.0
 	_chase_detour_time = 0.0
 	_chase_detour_wall_normal = Vector3.ZERO
 	_chase_stalled_seconds = 0.0
@@ -1270,6 +1272,11 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 				# Reject a crowded endpoint before spending a sweep on the approach.
 				direct_clear = _lab_path_end_clear(space, approach) and _lab_path_fraction(space, approach) >= 1.0 \
 					and not _shortcut_enters_terrain(space, approach)
+			if not direct_clear and distance <= _chase_peer_shortcut_distance \
+					and _target_visible and not _chase_detour_next.is_finite():
+				_chase_peer_shortcut_distance = 0.0
+				travel = _try_peer_flank_shortcut(space, travel, offset, stop_distance)
+				distance = travel.length()
 				if not direct_clear and _reconsider_wall_detour(space, travel, offset, stop_distance):
 					travel = (_chase_detour - global_position).slide(Vector3.UP)
 					distance = travel.length()
@@ -1348,10 +1355,31 @@ func _back_out_from_peer(bounds: BoxShape3D, normal: Vector3, offset: Vector3, s
 		var away := (first + second).normalized()
 		if away.dot(first) > 0.35 and away.dot(second) > 0.35:
 			_chase_detour = _retreat_detour(space, bounds, away, offset, stop_distance, INF, true)
+			if _chase_detour.is_finite():
+				# Try once after following more than half of the lateral leg.
+				_chase_peer_shortcut_distance = _chase_detour.distance_to(_chase_detour_next) * 0.45
 	if not _chase_detour.is_finite():
 		return Vector3.ZERO
 	_chase_detour_time = LAB_DETOUR_TIMEOUT
 	return (_chase_detour - global_position).slide(Vector3.UP).normalized() * _chase_speed
+
+func _try_peer_flank_shortcut(space: PhysicsDirectSpaceState3D, flank: Vector3,
+		target_offset: Vector3, stop_distance: float) -> Vector3:
+	# From the current position, aim midway along the original approach.
+	# Confirm both legs with the live capsule before replacing the flank.
+	var approach := (target_offset - flank).move_toward(Vector3.ZERO, stop_distance) * 0.48
+	var diagonal := flank + approach
+	var distance := diagonal.length()
+	if distance < LAB_DETOUR_MIN_LENGTH or distance > _chase_speed * LAB_DETOUR_TIMEOUT \
+			or distance + 0.35 >= flank.length() + approach.length():
+		return flank
+	if not _lab_path_end_clear(space, diagonal) or not _lab_path_end_clear(space, Vector3.ZERO) \
+			or _lab_path_fraction(space, diagonal) < 1.0 \
+			or not _detour_reaches_approach(space, diagonal, target_offset, stop_distance, true):
+		return flank
+	_chase_detour = global_position + diagonal
+	_chase_detour_time = LAB_DETOUR_TIMEOUT
+	return diagonal
 
 func _shortcut_enters_terrain(space: PhysicsDirectSpaceState3D, approach: Vector3) -> bool:
 	# The cast ignores shapes overlapping its origin. Only reject a shortcut
