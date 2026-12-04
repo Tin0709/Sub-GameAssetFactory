@@ -150,7 +150,12 @@ func _place_building(item: Array) -> void:
 			and OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
 		if id == "small_motel" and OS.get_environment("GAF_THE_CREEK_MOTEL") != "baseline":
 			if OS.get_environment("GAF_THE_CREEK_MOTEL_FLOOR") != "baseline":
-				model = sources.model("motel_floor_materials/buildings",id,true)
+				if OS.get_environment("GAF_THE_CREEK_MOTEL_ROOMS") != "baseline":
+					model = sources.model("motel_guest_rooms/buildings",id,true)
+					if model != null:
+						model.set_meta(&"motel_guest_rooms",true)
+				if model == null:
+					model = sources.model("motel_floor_materials/buildings",id,true)
 			if model == null:
 				model = sources.model("motel_circulation/buildings",id,true)
 			if model != null:
@@ -233,6 +238,12 @@ func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 		furniture[1] = [Vector3(-1.183,.559,-1.730),Vector3(1.500,1.071,2.258)]
 		furniture.append([Vector3(-1.681,.327,.178),Vector3(.488,.607,.507)])
 		furniture.append([Vector3(-1.423,.498,1.286),Vector3(.444,.950,.399)])
+	if model.get_meta(&"motel_guest_rooms",false):
+		furniture[0] = [Vector3(-5.475,.559,-1.613),Vector3(1.500,1.071,2.258)]
+		furniture[2] = [Vector3(3.070,.559,-1.613),Vector3(1.500,1.071,2.258)]
+		furniture.append([Vector3(-5.981,.327,.188),Vector3(.488,.607,.507)])
+		furniture.append([Vector3(-4.623,.498,1.356),Vector3(.444,.950,.399)])
+		furniture.append([Vector3(2.823,.179,1.270),Vector3(.623,.297,.539)])
 	if id == "gas_station" and model.get_meta("roadside_clearance",false):
 		furniture = Layout.GAS_STATION_WIDER_AISLE_COLLISION
 	if model.get_meta(&"clinic_rooms",false):
