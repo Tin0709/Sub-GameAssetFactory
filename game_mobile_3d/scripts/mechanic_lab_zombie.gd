@@ -164,6 +164,8 @@ const BLOCKED_WALK_MAX_SPEED_SQUARED := 0.01
 const STALLED_GAIT_IDLE_DELAY := 0.22
 const STALLED_GAIT_TRAVEL_SQUARED := 0.035 * 0.035
 const STALLED_GAIT_CLEAR_SPEED_SQUARED := 0.5 * 0.5
+const STALLED_GAIT_RELEASE_MIN_PAUSE := 0.10
+const STALLED_GAIT_RELEASE_TURN_TIME := 0.06
 const BLOCKER_MOVE_DISTANCE_SQUARED := 0.025 * 0.025
 const WALK_DESTINATION_MOVE_DISTANCE_SQUARED := 0.10 * 0.10
 const MELEE_RANGE := 1.36
@@ -307,6 +309,7 @@ var _gait_requested := false
 var _stalled_gait_seconds := 0.0
 var _stalled_gait_anchor := Vector2.INF
 var _standing_while_blocked := false
+var _release_stride_left := 0.0
 var _background_outside_view := false
 var _background_pose_seconds := 0.0
 var _background_sample_seconds := 0.0
@@ -933,8 +936,8 @@ func _advance_animation(delta: float, travel: Vector3) -> bool:
 			if source_stride:
 				var speed := BABY_SPEED if _has_source_baby_stride() else ActionsStuff.SOURCE_STRIDE_SPEED * _body_height / 2.0
 				var stride_speed := motion.dot(global_basis.z)
-				if _gait_requested and is_on_floor() and (stride_speed <= 0.0 \
-						or stride_speed * stride_speed < 0.25 * motion.length_squared()):
+				if _gait_requested and is_on_floor() and (is_on_wall() or _release_stride_left > 0.0) \
+						and (stride_speed <= 0.0 or stride_speed * stride_speed < 0.25 * motion.length_squared()):
 					# The body can still be turning after the capsule clears a peer.
 					# Count progress along the requested path lightly until the
 					# source forward stride takes over again.
@@ -1836,6 +1839,7 @@ func _play_gait() -> void:
 	animation.seek(phase * animation.current_animation_length)
 
 func _update_stalled_gait(delta: float, was_grounded: bool) -> void:
+	_release_stride_left = maxf(0.0, _release_stride_left - delta)
 	var grounded := is_on_floor()
 	var air_clip := _is_air_clip(animation.assigned_animation)
 	if _gait_requested and not grounded and was_grounded and is_on_wall() and not air_clip \
@@ -1847,6 +1851,7 @@ func _update_stalled_gait(delta: float, was_grounded: bool) -> void:
 		_stalled_gait_seconds = 0.0
 		_stalled_gait_anchor = Vector2.INF
 		_standing_while_blocked = false
+		_release_stride_left = 0.0
 		return
 	var motion := get_real_velocity()
 	var current := global_position
@@ -1859,6 +1864,8 @@ func _update_stalled_gait(delta: float, was_grounded: bool) -> void:
 	var moving := not _skipped_blocked_step and (clear_stride
 		or point.distance_squared_to(_stalled_gait_anchor) >= STALLED_GAIT_TRAVEL_SQUARED)
 	if moving:
+		if clear_stride and _stalled_gait_seconds >= STALLED_GAIT_RELEASE_MIN_PAUSE:
+			_release_stride_left = STALLED_GAIT_RELEASE_TURN_TIME
 		_stalled_gait_seconds = 0.0
 		_stalled_gait_anchor = point
 		if _standing_while_blocked:

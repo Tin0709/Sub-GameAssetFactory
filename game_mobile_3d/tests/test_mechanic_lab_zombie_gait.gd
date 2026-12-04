@@ -171,6 +171,7 @@ func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
 		actor.move_and_slide()
 		check(actor.is_on_floor() and not actor.is_on_wall() and actor.get_real_velocity().z < -0.9,
 			"The released turn fixture moves on clear ground")
+		actor._update_stalled_gait(delta, false)
 		previous = actor.animation.current_animation_position
 		actor._advance_animation(delta, clear_travel)
 		check(actor.animation.current_animation_position - previous > 0.0001,
