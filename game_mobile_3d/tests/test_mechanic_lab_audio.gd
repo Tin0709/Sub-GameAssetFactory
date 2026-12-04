@@ -582,7 +582,10 @@ func check_weapon_onsets_under_mixed_impacts(audio: Node, bus: int, capture: Aud
 
 func check_weapon_swing_onset(audio: Node, bus: int, capture: AudioEffectCapture) -> void:
 	audio.set_enabled(true, Vector3.ZERO)
-	audio.queue_gauntlet_samples(audio._research_root())
+	if not audio._groups.has(&"gauntlet_swing_2") and not audio._weapon_sample_jobs.has(&"gauntlet_swing_2"):
+		audio.queue_gauntlet_samples(audio._research_root())
+	if not audio._groups.has(&"crossbow_hit") and not audio._weapon_sample_jobs.has(&"crossbow_hit"):
+		audio.queue_crossbow_samples(audio._research_root())
 	audio.reset()
 	var point := Vector3.FORWARD * 2.0
 	var swing := audio._voices[0] as AudioStreamPlayer3D
@@ -593,6 +596,7 @@ func check_weapon_swing_onset(audio: Node, bus: int, capture: AudioEffectCapture
 	var swing_stream := swing.stream
 	audio.crossbow_impact(point + Vector3.LEFT)
 	audio.crossbow_impact(point + Vector3.RIGHT)
+	check(audio._voice_groups.count(&"crossbow_hit") == 2, "Two bolt impacts fill the remaining weapon voices")
 	audio.weapon_contact(point, 710)
 	check(swing_stream in audio._groups.get(&"gauntlet_swing_2", []) and swing.stream == swing_stream,
 		"The confirmed melee hit keeps the pending swing when another voice can yield")
