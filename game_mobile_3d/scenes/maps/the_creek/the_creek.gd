@@ -461,10 +461,11 @@ func _physics_process(delta: float) -> void:
 			collider.set_deferred("disabled",retracted)
 
 
-func dressing_collision(parent: Node3D, size: Vector3, offset: Vector3) -> void:
+func dressing_collision(parent: Node3D, size: Vector3, offset: Vector3, yaw := 0.0) -> void:
 	var body := StaticBody3D.new()
 	body.collision_mask = 0
 	body.position = offset
+	body.rotation.y = yaw
 	var shape := BoxShape3D.new()
 	shape.size = size
 	var collider := CollisionShape3D.new()

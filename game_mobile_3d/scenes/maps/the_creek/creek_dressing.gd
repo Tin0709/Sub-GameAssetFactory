@@ -77,7 +77,11 @@ func _places() -> void:
 	var motel_sign := place("kit","motel_sign","Town",Vector2(17.96,-9.95),0.0)
 	if motel_sign != null:
 		motel_sign.name = "MotelSign"
-		_world.dressing_collision(motel_sign,Vector3(1.52,.76,.48),Vector3.UP*.38)
+		var raised := motel_sign.get_meta(&"town_scale_calibrated",false) == true
+		var post_x := .707 if raised else .56
+		var board_bottom := 1.85 if raised else 1.375
+		_place_sign_collision(motel_sign,post_x,board_bottom,2.12 if raised else 1.68,
+			.757 if raised else .60,.30,.35 if raised else .28,.40,.162)
 	var motel_bins := place("kit","civic_service_waste","Town",Vector2(38.22,-27.08),90.0)
 	if motel_bins != null:
 		motel_bins.name = "MotelWasteCollection"
@@ -130,7 +134,8 @@ func _orchard_harvest() -> void:
 		_world.dressing_collision(station,Vector3(.62,.36,.47),Vector3(.895,.18,-.44))
 	var sign := place("kit","orchard_wayfinding","Farms",Vector2(-21.65,28.23),0.0)
 	if sign != null:
-		_world.dressing_collision(sign,Vector3(1.56,1.44,.21),Vector3.UP*.72)
+		var bottom := 1.454 if sign.get_meta(&"town_scale_calibrated",false) else 1.052
+		_place_sign_collision(sign,.51,bottom,1.56,.386,.17,.18,.206,.15)
 	var picked := place("kit","orchard_picked_crate","Farms",Vector2(-23.65,24.52),0.0)
 	if picked != null:
 		_world.dressing_collision(picked,Vector3(.63,.35,.48),Vector3.UP*.175)
@@ -342,14 +347,35 @@ func place(folder: String, id: String, district: String, p: Vector2, yaw: float)
 			_world.dressing_collision(model,notice,Vector3(0.,notice.y*.5,0.))
 	elif id in ["headstone_a","headstone_b"]:
 		_world.dressing_collision(model,Vector3(.70,.92,.98),Vector3(0.0,.46,0.0))
-	elif id in ["town_pickup", "farm_wagon", "hay_bales", "farm_tractor"]:
-		var size := Vector3(2.,1.48,4.34) if id=="town_pickup" else Vector3(1.04,.81,2.28)
-		if id=="farm_wagon" and model.get_meta(&"town_scale_calibrated",false):
-			size=Vector3(1.16,1.20,2.28)
-		if id=="hay_bales":
-			size=Vector3(.79,.88,.69)
-		_world.dressing_collision(model,size,Vector3(0,size.y*.5,0))
+	elif id == "town_pickup":
+		_world.dressing_collision(model,Vector3(2.05,1.22,4.565),Vector3(0,.61,-.028))
+		_world.dressing_collision(model,Vector3(1.77,.79,1.59),Vector3(0,1.615,.034))
+	elif id == "farm_tractor":
+		# The mesh includes a baked diagonal yaw. Fit the wide rear axle and
+		# the narrower engine separately so the front corners stay passable.
+		var yaw := deg_to_rad(-37.815)
+		var axes := Basis(Vector3.UP,yaw)
+		_world.dressing_collision(model,Vector3(1.79,1.25,1.438),axes*Vector3(-.035,.625,-.495),yaw)
+		_world.dressing_collision(model,Vector3(1.263,1.22,1.345),axes*Vector3(-.035,.61,.85),yaw)
+	elif id == "farm_wagon":
+		var size := Vector3(1.16,1.20,2.28) if model.get_meta(&"town_scale_calibrated",false) \
+			else Vector3(1.04,.81,2.28)
+		_world.dressing_collision(model,size,Vector3.UP*size.y*.5)
+	elif id == "hay_bales":
+		var size := Vector3(1.,1.,.94) if model.get_meta(&"town_scale_calibrated",false) \
+			else Vector3(.79,.88,.69)
+		_world.dressing_collision(model,size,Vector3.UP*size.y*.5)
 	return model
+
+
+func _place_sign_collision(model: Node3D, post_x: float, bottom: float, width: float,
+		height: float, depth: float, foot_width: float, foot_depth: float, foot_height: float) -> void:
+	_world.dressing_collision(model,Vector3(width,height,depth),Vector3.UP*(bottom+height*.5))
+	for x: float in [-post_x,post_x]:
+		_world.dressing_collision(model,Vector3(foot_width,foot_height,foot_depth),
+			Vector3(x,foot_height*.5,0.))
+		_world.dressing_collision(model,Vector3(.14,bottom-foot_height,.14),
+			Vector3(x,(bottom+foot_height)*.5,0.))
 
 
 func _fence(district: String, points: Array[Vector2]) -> void:
