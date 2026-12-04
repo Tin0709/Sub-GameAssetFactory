@@ -42,17 +42,18 @@ void fragment() {
 	if (neon && rounded_arc) {
 		float age = UV.y - 2.0;
 		float leading = 1.0 - smoothstep(0.04, 0.68, age);
-		// Keep the band aligned with the blade's rotation. The small bulge
-		// eases in and out, meeting both rounded caps without a change in slope.
+		// Broaden the inner side through the middle of the sweep. The
+		// squared sine joins both round caps with zero slope.
 		float sweep = UV2.x / max(UV2.x + UV2.y, 0.001);
 		float belly = sin(PI * sweep);
 		belly *= belly;
-		float center = neon_arc_band.x + 0.045 * belly;
-		float width = neon_arc_band.y + 0.025 * belly;
+		float center = neon_arc_band.x + 0.025 * belly;
+		float width = neon_arc_band.y + 0.065 * belly;
 		float across = (UV.x - center) / width;
 		float end = max(0.0, 1.0 - min(UV2.x, UV2.y));
 		float profile = length(vec2(across, end));
-		float core = (1.0 - smoothstep(0.05, 0.32, profile)) * mix(0.53, 1.0, leading);
+		float core_radius = mix(0.24, 0.36, belly);
+		float core = (1.0 - smoothstep(0.05, core_radius, profile)) * mix(0.53, 1.0, leading);
 		float halo = 1.0 - smoothstep(0.18, 0.99, profile);
 		vec3 tint = lab_neon_hue(neon_palette, leading);
 		ALBEDO = mix(tint, vec3(2.4, 2.34, 2.26), core * 0.92);
