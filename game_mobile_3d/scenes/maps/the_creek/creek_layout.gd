@@ -122,7 +122,7 @@ const CLINIC_SWINGS := {
 	"Door_Treatment": -1.39,
 	"Door_Supply": -1.39,
 }
-const FIRE_ENGINE_COLLISION := [Vector3(-8.286,1.07,1.190),Vector3(3.054,2.13,7.236)]
+const FIRE_ENGINE_COLLISION := [Vector3(-8.286,1.07,.260),Vector3(3.054,2.13,7.236)]
 const GAS_STATION_WIDER_AISLE_COLLISION := [
 	[Vector3(-1.477,.56,-1.546),Vector3(.512,1.05,1.375)],
 	[Vector3(.053,.604,-1.633),Vector3(.551,1.148,1.561)],
