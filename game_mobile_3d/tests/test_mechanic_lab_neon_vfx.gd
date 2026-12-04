@@ -141,11 +141,13 @@ func check_rounded_slash(lab) -> void:
 	var uvs: PackedVector2Array = data[Mesh.ARRAY_TEX_UV]
 	var distances: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
 	var curved_tip := Vector3(1, 0, 1).normalized() * 1.75
+	var first_turn := Vector3.RIGHT.rotated(Vector3.DOWN, PI / 16.0) * 1.75
 	check(vertices.size() > 12,
 		"A clear Neon slash has geometry between the two blade samples")
 	var on_arc := false
 	var start_cap := false
 	var end_cap := false
+	var proportional_cap := false
 	var one_profile := true
 	for i in vertices.size():
 		var point := vertices[i]
@@ -153,10 +155,15 @@ func check_rounded_slash(lab) -> void:
 		on_arc = on_arc or (point.distance_to(curved_tip) < 0.003 and distance == Vector2.ONE)
 		start_cap = start_cap or (point.is_equal_approx(Vector3.RIGHT * 1.75) and distance == Vector2.DOWN)
 		end_cap = end_cap or (point.is_equal_approx(Vector3.BACK * 1.75) and distance == Vector2.RIGHT)
+		if point.is_equal_approx(first_turn):
+			# One eighth of the sampled trail length divided by the visible half-width.
+			var expected := (1.75 * 0.64 * sqrt(2.0) / 8.0) / (1.75 * 0.36)
+			proportional_cap = proportional_cap or is_equal_approx(distance.x, expected)
 		one_profile = one_profile and uvs[i].y >= 2.0 and (uvs[i].x == 0.0 or uvs[i].x == 1.0)
 	check(on_arc, "The midpoint follows the arc instead of cutting the inside chord")
 	check(start_cap and end_cap and one_profile,
 		"One Neon strip supplies independent distances for the shader to round both ends")
+	check(proportional_cap, "The Neon cap rounds over the width of the glow")
 
 	effects.ribbon_has_cover = true
 	effects.present()
