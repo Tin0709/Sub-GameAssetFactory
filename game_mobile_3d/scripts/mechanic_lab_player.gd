@@ -38,6 +38,8 @@ const CROWD_SLIDE_SPEED := 2.2
 const CROWD_SLIDE_ACCELERATION := 20.0
 const CROWD_SLIDE_RETRY := 0.15
 const CROWD_SLIDE_REACH := 1.1
+const CROWD_SLIDE_MIN_REACH := 0.18
+const CROWD_SLIDE_PROBE_CLEARANCE := 0.025
 const FLOOR_ANGLE_TOLERANCE := 0.01
 
 var auto_step_enabled := false
@@ -471,9 +473,8 @@ func _leave_crowd_support(delta: float, intent: Vector2) -> void:
 	_crowd_slide_retry -= delta
 	if not _crowd_support.is_zero_approx() and _crowd_slide_retry <= 0.0 \
 			and (_crowd_slide_left <= 0.0 or current_speed < 0.25):
-		_crowd_slide = _find_crowd_slide()
+		_pick_crowd_slide()
 		_crowd_slide_retry = CROWD_SLIDE_RETRY
-		_crowd_slide_left = CROWD_SLIDE_REACH if not _crowd_slide.is_zero_approx() else 0.0
 	if _crowd_slide_left <= 0.0:
 		return
 	var target_speed := minf(CROWD_SLIDE_SPEED, _crowd_slide_left / delta)
@@ -483,25 +484,45 @@ func _leave_crowd_support(delta: float, intent: Vector2) -> void:
 		CROWD_SLIDE_ACCELERATION * delta)
 	velocity = planar + up_direction * velocity.dot(up_direction)
 
-func _find_crowd_slide() -> Vector3:
+func _pick_crowd_slide() -> void:
 	# Search from the actor's actual height with a small probe clearance.
 	# The chosen movement still goes through move_and_slide.
 	var from := global_transform
-	from.origin += up_direction * 0.025
+	from.origin += up_direction * CROWD_SLIDE_PROBE_CLEARANCE
 	var best := Vector3.ZERO
 	var best_drop := 0.12
+	var short_path := Vector3.ZERO
+	var short_reach := 0.0
+	var short_drop := best_drop
+	var floor_limit := cos(floor_max_angle + FLOOR_ANGLE_TOLERANCE)
 	for angle in [0.0, PI / 4.0, -PI / 4.0, PI / 2.0, -PI / 2.0, PI * 0.75, -PI * 0.75, PI]:
 		var direction := _crowd_support.rotated(up_direction, angle)
-		var offset := direction * CROWD_SLIDE_REACH
-		if test_move(from, offset):
-			continue
+		var reach := CROWD_SLIDE_REACH
+		var blocked := test_move(from, direction * reach, _crowd_slide_probe)
+		if blocked:
+			if not best.is_zero_approx():
+				continue
+			reach = _crowd_slide_probe.get_travel().dot(direction) - CROWD_SLIDE_PROBE_CLEARANCE
+			if reach < CROWD_SLIDE_MIN_REACH:
+				continue
+		var offset := direction * reach
 		if not test_move(from.translated(offset), -up_direction * 2.5, _crowd_slide_probe):
 			continue
 		var drop := -_crowd_slide_probe.get_travel().dot(up_direction)
-		if drop > best_drop + 0.01:
+		if blocked:
+			# A short sweep can leave the crowd before it reaches a wall.
+			# Only follow it if the landing probe finds a walkable surface.
+			if drop > short_drop + CROWD_SLIDE_PROBE_CLEARANCE + 0.01 \
+					and not (_crowd_slide_probe.get_collider() is LabZombie) \
+					and _crowd_slide_probe.get_normal().dot(up_direction) >= floor_limit:
+				short_drop = drop - CROWD_SLIDE_PROBE_CLEARANCE
+				short_path = direction
+				short_reach = reach
+		elif drop > best_drop + 0.01:
 			best_drop = drop
 			best = direction
-	return best
+	_crowd_slide = short_path if best.is_zero_approx() else best
+	_crowd_slide_left = short_reach if best.is_zero_approx() else CROWD_SLIDE_REACH
 
 func reset_actor() -> void:
 	_auto_step.reset()
