@@ -124,7 +124,52 @@ func check_budget(lab: Node3D, audio: Node) -> void:
 		output_peak = maxf(output_peak, maxf(absf(frame.x), absf(frame.y)))
 	check(output_peak > 0.001 and output_peak < 0.25, "The two impact voices reach the mixer with headroom")
 	print("CORPSE_IMPACT_MIX_PEAK ", output_peak)
+	await check_tail_replacement(audio, capture, ear)
 	lab._set_combat_audio(false)
 	for voice: AudioStreamPlayer3D in audio._corpse_impact_voices:
 		check(voice.stream == null, "Muting clears every corpse impact voice")
 	AudioServer.remove_bus(bus)
+
+
+func check_tail_replacement(audio: Node, capture: AudioEffectCapture, ear: Vector3) -> void:
+	var first := ear + Vector3.RIGHT * 7.0
+	var second := ear + Vector3.RIGHT * 10.0
+	var nearby := ear + Vector3.LEFT * 2.0
+	for voice: AudioStreamPlayer3D in audio._corpse_impact_voices:
+		voice.stop()
+	for point in [first, second]:
+		audio.queue_corpse_impact(point, "grass", 14.0)
+	audio.flush_zombie_combat_cues()
+	var voices: Array[AudioStreamPlayer3D] = audio._corpse_impact_voices
+	var position := func(voice: AudioStreamPlayer3D): return voice.global_position
+	check(voices.map(position) == [first, second], "Both corpse impact channels are occupied")
+	var next_stone: int = audio._next_choice.get(&"body_fall_stone", 0)
+	audio.queue_corpse_impact(nearby, "stone", 20.0)
+	audio.flush_zombie_combat_cues()
+	check(voices.map(position) == [first, second] and audio._next_choice.get(&"body_fall_stone", 0) == next_stone,
+		"A nearer impact preserves both pending corpse impact onsets")
+	var deadline := Time.get_ticks_msec() + 1500
+	while voices[1].playing and voices[1].get_playback_position() < 0.09 and Time.get_ticks_msec() < deadline:
+		await process_frame
+	check(voices.all(func(voice): return voice.playing) and voices[1].get_playback_position() >= 0.09,
+		"The real mixer reaches a quiet tail while both voices are still occupied")
+	audio.queue_corpse_impact(ear + Vector3.RIGHT * 13.0, "stone", 20.0)
+	audio.flush_zombie_combat_cues()
+	check(voices.map(position) == [first, second] and audio._next_choice.get(&"body_fall_stone", 0) == next_stone,
+		"A farther impact preserves both tails without rotating the dropped sample")
+	capture.clear_buffer()
+	audio.queue_corpse_impact(nearby, "stone", 20.0)
+	audio.queue_corpse_impact(ear + Vector3.RIGHT * 9.0, "stone", 20.0)
+	audio.flush_zombie_combat_cues()
+	check(voices.map(position) == [first, nearby],
+		"A nearby impact reclaims only the farthest quiet tail")
+	check(audio._next_choice.get(&"body_fall_stone", 0) == (next_stone + 1) % 2,
+		"Only the selected near impact rotates the stone samples")
+	deadline = Time.get_ticks_msec() + 1500
+	while capture.get_frames_available() < AudioServer.get_mix_rate() / 12 and Time.get_ticks_msec() < deadline:
+		await process_frame
+	var peak := 0.0
+	for frame in capture.get_buffer(capture.get_frames_available()):
+		peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
+	check(peak > 0.01 and peak < 0.25, "The new impact reaches the mixer above the remaining tail")
+	print("CORPSE_TAIL_MIX_PEAK ", peak)
