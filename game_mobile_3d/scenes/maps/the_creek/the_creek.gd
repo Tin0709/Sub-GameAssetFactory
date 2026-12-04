@@ -5,6 +5,7 @@ const Terrain = preload("res://scenes/maps/the_creek/creek_terrain.gd")
 const Sources = preload("res://scenes/maps/the_creek/creek_sources.gd")
 const Graphics = preload("res://scenes/maps/the_creek/creek_graphics.gd")
 const Dressing = preload("res://scenes/maps/the_creek/creek_dressing.gd")
+const ShutterMaterial = preload("res://scenes/maps/the_creek/creek_shutter.gdshader")
 const PlayerFactory = preload("res://scripts/world_map_player_factory.gd")
 const Presentation = preload("res://scripts/world_map_presentation.gd")
 const DayNight = preload("res://scripts/biome_day_night.gd")
@@ -154,6 +155,11 @@ func _place_building(item: Array) -> void:
 		model = sources.model("clinic_rooms/buildings",id,true)
 		if model != null:
 			model.set_meta(&"clinic_rooms",true)
+	if id == "fire_station" and OS.get_environment("GAF_THE_CREEK_FIRE") != "baseline" \
+			and OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
+		model = sources.model("fire_clearances/buildings",id,true)
+		if model != null:
+			model.set_meta(&"fire_clearances",true)
 	if model == null:
 		model = sources.model("buildings",id)
 	if model == null:
@@ -183,7 +189,7 @@ func _place_building(item: Array) -> void:
 				var room_swing := 0.0
 				if model.get_meta(&"clinic_rooms",false):
 					room_swing = Layout.CLINIC_SWINGS.get(label,0.)
-				_register_door(mesh,room_swing)
+				_register_door(mesh,room_swing,model.get_meta(&"fire_clearances",false))
 		_attach_furnishing_collision(model,id)
 	elif id == "silo" and model.get_meta(&"calibrated_scale",false):
 		var shaft := CylinderShape3D.new()
@@ -208,6 +214,9 @@ func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 		furniture = Layout.GAS_STATION_WIDER_AISLE_COLLISION
 	if model.get_meta(&"clinic_rooms",false):
 		furniture = furniture + Layout.CLINIC_COUCH_COLLISION
+	if model.get_meta(&"fire_clearances",false):
+		furniture = furniture.duplicate()
+		furniture[0] = Layout.FIRE_ENGINE_COLLISION
 	if id == "church" and model.get_meta(&"nave_extended",false):
 		furniture = furniture.duplicate()
 		var altar: Array = furniture[-1]
@@ -325,13 +334,14 @@ func _append_around_opening(faces: PackedVector3Array,remaining: Array[Vector3],
 			remaining = inside
 
 
-func _register_door(mesh: MeshInstance3D, room_swing := 0.0) -> void:
+func _register_door(mesh: MeshInstance3D, room_swing := 0.0, behind_header := false) -> void:
 	var bounds := mesh.get_aabb()
 	var shutter := str(mesh.name).begins_with("Door_Shutter")
-	if bounds.size.y > 2.9 or bounds.size.y < 1.1 or (not shutter and (bounds.size.x > 2.6 or bounds.size.z > 2.6)):
+	var height_limit := 4.6 if shutter and behind_header else 2.9
+	if bounds.size.y > height_limit or bounds.size.y < 1.1 or (not shutter and (bounds.size.x > 2.6 or bounds.size.z > 2.6)):
 		return
 	if shutter:
-		_register_shutter(mesh)
+		_register_shutter(mesh,behind_header)
 		return
 	var long_axis := 0 if bounds.size.x >= bounds.size.z else 2
 	var right_leaf := str(mesh.name).ends_with("_Right")
@@ -350,8 +360,23 @@ func _register_door(mesh: MeshInstance3D, room_swing := 0.0) -> void:
 	_doors.append({"pivot":pivot,"radius":2.35,"angle":room_swing if room_swing != 0. else angle})
 
 
-func _register_shutter(mesh: MeshInstance3D) -> void:
+func _register_shutter(mesh: MeshInstance3D, behind_header: bool) -> void:
 	var closed_bounds := mesh.transform * mesh.get_aabb()
+	if behind_header:
+		var cutoff := (mesh.global_transform * mesh.get_aabb()).end.y + .012
+		for slot in mesh.mesh.get_surface_count():
+			var original := mesh.get_active_material(slot) as BaseMaterial3D
+			if original == null or original.albedo_texture == null:
+				continue
+			var material := ShaderMaterial.new()
+			material.shader = ShutterMaterial
+			material.set_shader_parameter("base_color",original.albedo_texture)
+			material.set_shader_parameter("tint",original.albedo_color)
+			material.set_shader_parameter("vertex_tint",original.vertex_color_use_as_albedo)
+			material.set_shader_parameter("roughness",original.roughness)
+			material.set_shader_parameter("metalness",original.metallic)
+			material.set_shader_parameter("header_world_y",cutoff)
+			mesh.set_surface_override_material(slot,material)
 	var body := AnimatableBody3D.new()
 	body.name = mesh.name + "Lift"
 	body.collision_mask = 0
