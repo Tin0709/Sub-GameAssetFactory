@@ -385,22 +385,23 @@ func _has_ground_support() -> bool:
 
 func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	_leave_crowd_support(delta, intent)
-	var direction := Vector3(intent.x, 0.0, intent.y)
-	var movement := Vector3(velocity.x, 0.0, velocity.z)
-	var following_intent := movement.normalized().dot(direction.normalized()) >= 0.9
 	var stepping := false
-	if auto_step_enabled or _auto_step.active:
+	var uses_step := auto_step_enabled or _auto_step.active
+	if uses_step:
+		var direction := Vector3(intent.x, 0.0, intent.y)
+		var movement := Vector3(velocity.x, 0.0, velocity.z)
+		var following_intent := movement.normalized().dot(direction.normalized()) >= 0.9
 		stepping = _auto_step.before_move(self, direction, delta,
 			auto_step_enabled and allow_step and _crowd_support.is_zero_approx() \
 				and (_auto_step.active or following_intent),
 			STEP_MIN_HEIGHT, STEP_MAX_HEIGHT, STEP_DURATION)
 	move_and_slide()
+	if uses_step:
+		_auto_step.after_move(self, stepping)
 	_crowd_support = _crowd_support_direction()
 	_crowd_slide_left -= maxf(0.0, get_position_delta().dot(_crowd_slide))
 	if _has_ground_support():
 		_clear_crowd_slide()
-	if auto_step_enabled or _auto_step.active or stepping:
-		_auto_step.after_move(self, stepping)
 	if stepping and not _auto_step.active and is_on_floor():
 		velocity.y = minf(0.0, velocity.y)
 	return stepping and _auto_step.active
@@ -411,8 +412,20 @@ func _crowd_support_direction() -> Vector3:
 	var contact_on_zombie := false
 	var outward := Vector3.ZERO
 	var floor_limit := cos(floor_max_angle + FLOOR_ANGLE_TOLERANCE)
-	for index in get_slide_collision_count():
-		var hit := get_slide_collision(index)
+	var collisions := get_slide_collision_count()
+	for index in range(collisions + 1):
+		var hit: KinematicCollision3D
+		if index < collisions:
+			hit = get_slide_collision(index)
+		else:
+			# Floor snap can retain support without recording a slide collision.
+			var descended := get_position_delta().dot(up_direction) < -safe_margin
+			if contact_on_zombie or (_crowd_support.is_zero_approx() and not descended):
+				break
+			var snap := maxf(floor_snap_length, safe_margin)
+			if not test_move(global_transform, -up_direction * snap, _crowd_slide_probe, safe_margin, true, 4):
+				break
+			hit = _crowd_slide_probe
 		for contact in hit.get_collision_count():
 			var normal := hit.get_normal(contact)
 			var up := normal.dot(up_direction)
