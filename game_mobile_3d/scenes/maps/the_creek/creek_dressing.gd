@@ -354,10 +354,10 @@ func place(folder: String, id: String, district: String, p: Vector2, yaw: float)
 	elif id == "farm_tractor":
 		# The mesh includes a baked diagonal yaw. Fit the wide rear axle and
 		# the narrower engine separately so the front corners stay passable.
-		var yaw := deg_to_rad(-37.815)
-		var axes := Basis(Vector3.UP,yaw)
-		_world.dressing_collision(model,Vector3(1.79,1.25,1.438),axes*Vector3(-.035,.625,-.495),yaw)
-		_world.dressing_collision(model,Vector3(1.263,1.22,1.345),axes*Vector3(-.035,.61,.85),yaw)
+		var axle_yaw := deg_to_rad(-37.815)
+		var axes := Basis(Vector3.UP,axle_yaw)
+		_world.dressing_collision(model,Vector3(1.79,1.25,1.438),axes*Vector3(-.035,.625,-.495),axle_yaw)
+		_world.dressing_collision(model,Vector3(1.263,1.22,1.345),axes*Vector3(-.035,.61,.85),axle_yaw)
 	elif id == "farm_wagon":
 		var size := Vector3(1.16,1.20,2.28) if model.get_meta(&"town_scale_calibrated",false) \
 			else Vector3(1.04,.81,2.28)
