@@ -1401,7 +1401,7 @@ func check_paired_retreat_pocket(baby: bool, rear_blocked: bool) -> void:
 	chaser.global_position = origin
 	chaser.rotation.y = atan2(towards.x, towards.z)
 	chaser.reset_physics_interpolation()
-	var points: Array[Vector3] = [
+	var points := [
 		Vector3(0.631555736, 0.02, 0.314937234),
 		Vector3(0.325372875, 0.02, -0.622984886),
 		Vector3(-0.182626337, 0.02, 0.839701593),
