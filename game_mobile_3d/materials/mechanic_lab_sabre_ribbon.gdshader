@@ -44,8 +44,8 @@ void fragment() {
 		// Keep the crescent shape in sweep space as the trail brightens and fades.
 		float sweep = UV2.x / max(UV2.x + UV2.y, 0.001);
 		float belly = 4.0 * sweep * (1.0 - sweep);
-		float center = mix(0.75, 0.64, belly);
-		float width = mix(0.12, 0.34, belly);
+		float center = mix(0.49, 0.71, belly);
+		float width = mix(0.13, 0.28, belly);
 		float across = (UV.x - center) / width;
 		float end = max(0.0, 1.0 - min(UV2.x, UV2.y));
 		float profile = length(vec2(across, end));
