@@ -137,24 +137,25 @@ func check_rounded_slash(lab) -> void:
 	effects.present()
 	var data: Array = effects.ribbon.mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = data[Mesh.ARRAY_TEX_UV]
+	var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
 	var curved_tip := Vector3(1, 0, 1).normalized() * 1.75
 	check(vertices.size() > 12,
 		"A clear Neon slash has geometry between the two blade samples")
 	var on_arc := false
-	for point in vertices:
-		on_arc = on_arc or point.distance_to(curved_tip) < 0.003
+	var start_cap := false
+	var end_cap := false
+	var one_profile := true
+	for i in vertices.size():
+		var point := vertices[i]
+		var color := colors[i]
+		on_arc = on_arc or (point.distance_to(curved_tip) < 0.003 and color.r == 1.0 and color.g == 1.0)
+		start_cap = start_cap or (point.is_equal_approx(Vector3.RIGHT * 1.75) and color.r == 0.0 and color.g == 1.0)
+		end_cap = end_cap or (point.is_equal_approx(Vector3.BACK * 1.75) and color.r == 1.0 and color.g == 0.0)
+		one_profile = one_profile and uvs[i].y >= 2.0 and (uvs[i].x == 0.0 or uvs[i].x == 1.0)
 	check(on_arc, "The midpoint follows the arc instead of cutting the inside chord")
-	var first_edge: Array[float] = []
-	var last_edge: Array[float] = []
-	for point in vertices:
-		if point.x > 0.001 and absf(point.z) < 0.001:
-			first_edge.append(point.x)
-		if point.z > 0.001 and absf(point.x) < 0.001:
-			last_edge.append(point.z)
-	check(not first_edge.is_empty() and not last_edge.is_empty()
-		and first_edge.min() > 0.5 and first_edge.max() < 1.3
-		and last_edge.min() > 0.5 and last_edge.max() < 1.3,
-		"The two terminal cross-sections taper to the inside of the sweep")
+	check(start_cap and end_cap and one_profile,
+		"One Neon strip supplies independent distances for the shader to round both ends")
 
 	effects.ribbon_has_cover = true
 	effects.present()
