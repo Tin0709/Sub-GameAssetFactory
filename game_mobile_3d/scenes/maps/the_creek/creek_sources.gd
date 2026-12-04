@@ -245,6 +245,10 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 				object = _read_pigmented_glb(root.path_join("farm_utilities").path_join(key + ".glb"),"Farm Utilities - ")
 				if object != null and id == "silo":
 					object.set_meta(&"calibrated_scale",true)
+			if folder == "fire_clearances/buildings" and id == "fire_station" \
+					and OS.get_environment("GAF_THE_CREEK_FIRE_MATERIALS") != "baseline":
+				var exterior := root.path_join("fire_materials/buildings/fire_station.glb")
+				object = _read_pigmented_glb(exterior,"Fire Exterior - ")
 			if folder == "buildings" and id == "shops" \
 					and OS.get_environment("GAF_THE_CREEK_SHOPS") != "baseline":
 				object = _read_glb(root.path_join("retail_materials").path_join(key + ".glb"),true)
