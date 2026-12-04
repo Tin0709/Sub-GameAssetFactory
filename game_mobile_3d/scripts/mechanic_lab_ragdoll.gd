@@ -74,6 +74,7 @@ const BABY_FLOOR_ANCHOR_CLEARANCE := 0.02
 const BABY_WALL_HIP_APPROACH_COS := cos(deg_to_rad(68.0))
 const BABY_WALL_HIP_APPROACH_GAP := 0.04
 const BABY_PINNED_HIP_APPROACH_COS := 0.5
+const BABY_BRACED_HIP_APPROACH_COS := cos(deg_to_rad(52.0))
 const BABY_PINNED_HIP_LOOKAHEAD := 1.5
 const BABY_PINNED_HIP_BIAS := (CONE_OVERSHOOT_BIAS + INVERTED_CONE_BIAS) * 0.5
 const BABY_BRACED_FOOT_MIN_AGE := 0.55
@@ -2534,10 +2535,15 @@ func _stabilize_baby_contact_leg_cones() -> void:
 			# as hard before the per-body speed limit runs.
 			_set_source_joint_bias(joint.joint, INVERTED_CONE_BIAS)
 			continue
+		var gap_squared := parent_frame.origin.distance_squared_to(child_frame.origin)
+		var can_soften_wall_hip := ordinary_landing and not only_lab_floor \
+			and gap_squared > (0.5 * SOURCE_ANCHOR_TOLERANCE) ** 2
+		var wall_braced_hip := can_soften_wall_hip and alignment <= BABY_BRACED_HIP_APPROACH_COS \
+			and _has_fixed_wall_contact(state)
 		var predicted := alignment >= CONE_SUPPORT_OVERSHOOT_COS
 		var hip_opening_near_limit := predicted and alignment <= BABY_WALL_HIP_APPROACH_COS \
 			and core.get_contact_count() == 0 and state.get_contact_count() == 0 \
-			and parent_frame.origin.distance_squared_to(child_frame.origin) > BABY_WALL_HIP_APPROACH_GAP ** 2
+			and gap_squared > BABY_WALL_HIP_APPROACH_GAP ** 2
 		var approaching_limit := false
 		var wall_pinned_leg := false
 		var separating := false
@@ -2553,9 +2559,9 @@ func _stabilize_baby_contact_leg_cones() -> void:
 			wall_pinned_leg = alignment <= BABY_PINNED_HIP_APPROACH_COS \
 				and alignment + alignment_rate * state.step * BABY_PINNED_HIP_LOOKAHEAD < CONE_SUPPORT_OVERSHOOT_COS \
 				and core.get_contact_count() == 0 and state.get_contact_count() > 0 \
-				and parent_frame.origin.distance_squared_to(child_frame.origin) > BABY_WALL_HIP_APPROACH_GAP ** 2 \
+				and gap_squared > BABY_WALL_HIP_APPROACH_GAP ** 2 \
 				and _has_fixed_wall_contact(state)
-			if not approaching_limit and not hip_opening_near_limit and not wall_pinned_leg:
+			if not approaching_limit and not hip_opening_near_limit and not wall_pinned_leg and not wall_braced_hip:
 				continue
 			var parent_offset := parent_frame.origin - core.transform.origin - core.center_of_mass
 			var child_offset := child_frame.origin - state.transform.origin - state.center_of_mass
@@ -2594,8 +2600,17 @@ func _stabilize_baby_contact_leg_cones() -> void:
 			# the swinging leg and wall have no contact manifold.
 			if not wall_contact and not floor_contact:
 				return
-		# A free leg can still wrench the hip after the other leg takes the floor load.
-		# If the torso is braced against a wall or the leg has landed, keep that support.
+		# A wall-braced leg and the resting foot can load the same hip before it reaches its limit.
+		if wall_braced_hip and floor_contact and predicted:
+			_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
+			continue
+		# A wall hit on the upper body can also load a free leg moving up as the torso falls.
+		var free_leg_rising := upper_wall_contact and not floor_contact and state.get_contact_count() == 0 \
+			and core.linear_velocity.y < 0.0 and state.linear_velocity.y > 0.0 \
+			and gap_squared > BABY_WALL_HIP_APPROACH_GAP ** 2
+		if can_soften_wall_hip and not predicted and (wall_braced_hip or free_leg_rising):
+			_set_source_joint_bias(joint.joint, BABY_PINNED_HIP_BIAS)
+			continue
 		if ordinary_landing and not predicted and (upper_wall_contact or not floor_contact or state.get_contact_count() > 0):
 			continue
 		if predicted:
