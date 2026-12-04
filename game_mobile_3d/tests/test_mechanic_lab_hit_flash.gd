@@ -4,6 +4,7 @@ const ContactSparks := preload("res://scripts/mechanic_lab_contact_sparks.gd")
 const DamageNumbers := preload("res://scripts/mechanic_lab_damage_numbers.gd")
 const HealthBars := preload("res://scripts/mechanic_lab_health_bars.gd")
 const MovementDust := preload("res://scripts/mechanic_lab_movement_dust.gd")
+const Crossbow := preload("res://scripts/mechanic_lab_cross_pollinator.gd")
 
 class HealthBarOwner extends Node3D:
 	var bar_slot := -1
@@ -237,6 +238,11 @@ func check_spark_off_budget() -> void:
 	await process_frame
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("--projectile-contact-order"):
+		await check_projectile_contact_order()
+		print("LAB_PROJECTILE_CONTACT_ORDER failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if OS.get_cmdline_user_args().has("--health-bar-camera"):
 		check_health_bar_camera_compaction()
 		print("LAB_HEALTH_BAR_CAMERA failures=", failures)
@@ -275,6 +281,7 @@ func run() -> void:
 	await check_hit(false)
 	await check_hit(true)
 	await check_melee_feedback_order()
+	await check_projectile_contact_order()
 	await check_crowd_sparks()
 	await check_splash_surface_sparks()
 	await check_spark_wall_reach()
@@ -676,6 +683,59 @@ func read_viewport(viewport: Viewport) -> Image:
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	return viewport.get_texture().get_image()
+
+func check_projectile_contact_order() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	await ticks(35)
+	lab._select_weapon(lab.Weapon.CROSS_POLLINATOR)
+	var weapon: Crossbow = lab._crossbow
+	lab.set_process(false)
+	var group := lab.get_node("Zombies")
+	var directions := [Vector3(-0.47, 0.0, 1.0).normalized(), Vector3(0.52, 0.0, 1.0).normalized()]
+	var origin := Vector3(20.0, 1.25, 0.0)
+	var step := Crossbow.BOLT_SPEED / Engine.physics_ticks_per_second
+	var period := ceili(Crossbow.ATTACK_PERIOD * Engine.physics_ticks_per_second)
+	var depths := [period + 4.25, 4.75]
+	for i in 2:
+		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false):
+			failures.append("Could not spawn the two-shot fixture")
+			lab.free()
+			return
+		var zombie = group.get_child(i)
+		zombie.set_physics_process(false)
+		zombie.health = 100
+		zombie.max_health = 100
+		var length: float = step * depths[i] + zombie.contact_capsule_dimensions().x + Crossbow.BOLT_RADIUS
+		zombie.global_position = origin + directions[i] * length - Vector3.UP * origin.y
+	await ticks(3)
+	var contacts: Array = []
+	var draws: Array[int] = []
+	var last_point := []
+	weapon.bolt_impact.connect(func(hit: Dictionary, _direction: Vector3, serial: int):
+		contacts.append([serial, Engine.get_physics_frames(), hit.motion_fraction]))
+	weapon.target_impact_presented.connect(func(hit: Dictionary, _direction: Vector3, serial: int):
+		draws.append(serial)
+		last_point.assign([hit.position]))
+	weapon.fire(origin, directions[0], 900, origin, lab.player.effects.clock)
+	await ticks(period)
+	weapon.fire(origin, directions[1], 901, origin, lab.player.effects.clock)
+	for tick in 20:
+		await physics_frame
+		if contacts.size() >= 2:
+			break
+	check(contacts.size() == 2 and contacts[0][1] == contacts[1][1],
+		"Two timed bolts reach their targets within the same physics tick")
+	check(contacts.size() == 2 and contacts[0][0] == 900 and contacts[0][2] < contacts[1][2],
+		"The first swept hit is dispatched before the second hit in the same tick")
+	weapon.present_projectiles(INF)
+	check(draws == [900, 901], "The impact frame presents two bolts in swept order")
+	check(not last_point.is_empty() and lab._impact_light.global_position.is_equal_approx(last_point[0]),
+		"The latest displayed hit owns the shared contact light")
+	print("LAB_TWO_BOLT_IMPACTS physics=", contacts, " presented=", draws)
+	lab.free()
 
 func check_projectile_feedback_presentation() -> void:
 	for is_bow: bool in [false, true]:
