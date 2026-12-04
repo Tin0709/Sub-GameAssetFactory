@@ -931,7 +931,15 @@ func _advance_animation(delta: float, travel: Vector3) -> bool:
 					and not travel.is_zero_approx()
 			if source_stride:
 				var speed := BABY_SPEED if _has_source_baby_stride() else ActionsStuff.SOURCE_STRIDE_SPEED * _body_height / 2.0
-				delta *= maxf(motion.dot(global_basis.z) / speed, 0.0)
+				var stride_speed := motion.dot(global_basis.z)
+				if _gait_requested and is_on_floor() and is_on_wall() and (stride_speed <= 0.0 \
+						or stride_speed * stride_speed < 0.25 * motion.length_squared()):
+					# The capsule can take a real step around a peer while the body
+					# is still turning. Count progress along the requested path
+					# lightly until the source forward stride takes over again.
+					var progress := motion.dot(travel.normalized()) - MIN_WALL_PROGRESS_SPEED
+					stride_speed = maxf(stride_speed, progress * 0.50)
+				delta *= maxf(stride_speed / speed, 0.0)
 			elif expressive:
 				# Keep the animated stance proportional to distance moved, including
 				# a short final step and the lower speed along oblique walls.
