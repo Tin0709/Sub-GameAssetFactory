@@ -133,6 +133,12 @@ func _place_building(item: Array) -> void:
 		if id != "house_charcoal" or use_md2_furniture:
 			model = sources.model("cottage_scale/buildings",id,true)
 			deeper_cottage = model != null
+	if id == "farmhouse" and use_md2_furniture \
+			and OS.get_environment("GAF_THE_CREEK_FARMHOUSE") != "baseline" \
+			and OS.get_environment("GAF_THE_CREEK_MATERIALS") != "original":
+		model = sources.model("farmhouse_scale/buildings",id,true)
+		if model != null:
+			model.set_meta(&"farmhouse_extended",true)
 	if model == null and id in ["farmhouse","house_charcoal","house_garage"] and use_md2_furniture:
 		model = sources.model("md2_preview/buildings",id,true)
 	if Layout.COTTAGE_ROOMS.has(id) or id == "house_garage":
@@ -175,6 +181,8 @@ func _place_building(item: Array) -> void:
 		var rear_extension := Layout.COTTAGE_DEPTH_EXTENSION if deeper_cottage else 0.0
 		if model.get_meta(&"nave_extended",false):
 			rear_extension = Layout.CHURCH_NAVE_EXTENSION
+		if model.get_meta(&"farmhouse_extended",false):
+			rear_extension = Layout.FARMHOUSE_DEPTH_EXTENSION
 		var roof_site := spot - Vector2(0.0,rear_extension * .5)
 		var roof_radius := Vector2(item[5],item[6] + rear_extension) * .5
 		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -235,6 +243,10 @@ func _attach_furnishing_collision(model: Node3D, id: String) -> void:
 		var source_furniture := model.find_children("Interior_MD2_*","MeshInstance3D",true,false)
 		if not source_furniture.is_empty():
 			furniture = Layout.FARMHOUSE_KITCHEN_COLLISION.duplicate()
+			if model.get_meta(&"farmhouse_extended",false):
+				var cabinet: Array = furniture[0]
+				furniture[0] = [cabinet[0]-Vector3(0.,0.,Layout.FARMHOUSE_DEPTH_EXTENSION),cabinet[1]]
+				furniture.append(Layout.FARMHOUSE_BED_COLLISION)
 			var to_building := model.global_transform.affine_inverse()
 			for mesh: MeshInstance3D in source_furniture:
 				var bounds := (to_building * mesh.global_transform) * mesh.get_aabb()

@@ -109,10 +109,12 @@ const ORCHARD_TREES: Array[Vector2] = [
 
 ## Box proxies for large fixed contents. Coordinates are metres in each exported
 ## building's local X/Y/Z frame. Each pair is center, then box dimensions.
+const FARMHOUSE_DEPTH_EXTENSION := 1.20
 const FARMHOUSE_KITCHEN_COLLISION := [
 	[Vector3(-1.19,.67,-1.77),Vector3(2.24,.98,.63)],
 	[Vector3(-2.04,.55,.22),Vector3(.61,.78,.70)],
 ]
+const FARMHOUSE_BED_COLLISION := [Vector3(1.462,.525,-2.285),Vector3(1.245,.71,1.778)]
 const CLINIC_COUCH_COLLISION := [
 	[Vector3(-4.337,.919,-1.776),Vector3(.816,.934,2.094)],
 	[Vector3(2.716,.919,-1.629),Vector3(.816,.934,2.094)],
