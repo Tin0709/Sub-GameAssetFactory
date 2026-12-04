@@ -38,11 +38,13 @@ const CROWD_SLIDE_SPEED := 2.2
 const CROWD_SLIDE_ACCELERATION := 20.0
 const CROWD_SLIDE_RETRY := 0.15
 const CROWD_SLIDE_REACH := 1.1
+const FLOOR_ANGLE_TOLERANCE := 0.01
 
 var auto_step_enabled := false
 var _auto_step := LabStepUp.new(^"BodyCollision", 0.5, STEP_APPROACH_REACH, true)
 var _crowd_support := Vector3.ZERO
 var _crowd_slide := Vector3.ZERO
+var _crowd_slide_left := 0.0
 var _crowd_slide_retry := 0.0
 var _crowd_slide_probe := KinematicCollision3D.new()
 var _step_attack_left := -1.0
@@ -394,9 +396,9 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 			STEP_MIN_HEIGHT, STEP_MAX_HEIGHT, STEP_DURATION)
 	move_and_slide()
 	_crowd_support = _crowd_support_direction()
-	if _crowd_support.is_zero_approx():
-		_crowd_slide = Vector3.ZERO
-		_crowd_slide_retry = 0.0
+	_crowd_slide_left -= maxf(0.0, get_position_delta().dot(_crowd_slide))
+	if _has_ground_support():
+		_clear_crowd_slide()
 	if auto_step_enabled or _auto_step.active or stepping:
 		_auto_step.after_move(self, stepping)
 	if stepping and not _auto_step.active and is_on_floor():
@@ -408,18 +410,20 @@ func _crowd_support_direction() -> Vector3:
 		return Vector3.ZERO
 	var contact_on_zombie := false
 	var outward := Vector3.ZERO
-	var floor_limit := cos(floor_max_angle)
+	var floor_limit := cos(floor_max_angle + FLOOR_ANGLE_TOLERANCE)
 	for index in get_slide_collision_count():
 		var hit := get_slide_collision(index)
 		for contact in hit.get_collision_count():
 			var normal := hit.get_normal(contact)
-			if normal.dot(up_direction) < floor_limit:
-				continue
+			var up := normal.dot(up_direction)
 			var zombie := hit.get_collider(contact) as LabZombie
 			if zombie == null or zombie.health <= 0:
-				return Vector3.ZERO
-			contact_on_zombie = true
-			outward += normal.slide(up_direction)
+				if up >= floor_limit:
+					return Vector3.ZERO
+			elif up > 0.02:
+				# Two steep capsule normals can combine into engine floor support.
+				contact_on_zombie = true
+				outward += normal.slide(up_direction)
 	if not contact_on_zombie:
 		return Vector3.ZERO
 	return visual.global_basis.z.slide(up_direction).normalized() \
@@ -428,13 +432,23 @@ func _crowd_support_direction() -> Vector3:
 func _leave_crowd_support(delta: float, intent: Vector2) -> void:
 	# Keep player steering when there is input. The assist only settles a fall
 	# that would otherwise balance on top of one or more round mob capsules.
-	if _crowd_support.is_zero_approx() or not intent.is_zero_approx() or velocity.y > 0.0:
+	if not intent.is_zero_approx() or velocity.y > 0.0:
+		_clear_crowd_slide()
+		return
+	if _crowd_support.is_zero_approx() and _crowd_slide_left <= 0.0:
 		return
 	_crowd_slide_retry -= delta
-	if _crowd_slide_retry <= 0.0 and (_crowd_slide.is_zero_approx() or current_speed < 0.25):
+	if not _crowd_support.is_zero_approx() and _crowd_slide_retry <= 0.0 \
+			and (_crowd_slide_left <= 0.0 or current_speed < 0.25):
 		_crowd_slide = _find_crowd_slide()
 		_crowd_slide_retry = CROWD_SLIDE_RETRY
-	var planar := velocity.slide(up_direction).move_toward(_crowd_slide * CROWD_SLIDE_SPEED,
+		_crowd_slide_left = CROWD_SLIDE_REACH if not _crowd_slide.is_zero_approx() else 0.0
+	if _crowd_slide_left <= 0.0:
+		return
+	var target_speed := minf(CROWD_SLIDE_SPEED, _crowd_slide_left / delta)
+	# The input integrator already decelerated the requested velocity. Ramp
+	# using the motion actually achieved on the previous physics tick.
+	var planar := get_real_velocity().slide(up_direction).move_toward(_crowd_slide * target_speed,
 		CROWD_SLIDE_ACCELERATION * delta)
 	velocity = planar + up_direction * velocity.dot(up_direction)
 
@@ -461,9 +475,13 @@ func _find_crowd_slide() -> Vector3:
 func reset_actor() -> void:
 	_auto_step.reset()
 	_crowd_support = Vector3.ZERO
-	_crowd_slide = Vector3.ZERO
-	_crowd_slide_retry = 0.0
+	_clear_crowd_slide()
 	super.reset_actor()
+
+func _clear_crowd_slide() -> void:
+	_crowd_slide = Vector3.ZERO
+	_crowd_slide_left = 0.0
+	_crowd_slide_retry = 0.0
 
 func clear_braking_contact() -> void:
 	_brake_run_motion = Vector2.ZERO
