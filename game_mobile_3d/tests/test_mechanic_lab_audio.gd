@@ -580,6 +580,36 @@ func check_weapon_onsets_under_mixed_impacts(audio: Node, bus: int, capture: Aud
 	audio.sword_equipped = false
 	audio.set_enabled(false, point)
 
+func check_weapon_swing_onset(audio: Node, bus: int, capture: AudioEffectCapture) -> void:
+	audio.set_enabled(true, Vector3.ZERO)
+	audio.queue_gauntlet_samples(audio._research_root())
+	audio.reset()
+	var point := Vector3.FORWARD * 2.0
+	var swing := audio._voices[0] as AudioStreamPlayer3D
+	var old_bus := swing.bus
+	swing.bus = AudioServer.get_bus_name(bus)
+	capture.clear_buffer()
+	audio.gauntlet_swung(point, 2, false)
+	var swing_stream := swing.stream
+	audio.crossbow_impact(point + Vector3.LEFT)
+	audio.crossbow_impact(point + Vector3.RIGHT)
+	audio.weapon_contact(point, 710)
+	check(swing_stream in audio._groups.get(&"gauntlet_swing_2", []) and swing.stream == swing_stream,
+		"The confirmed melee hit keeps the pending swing when another voice can yield")
+	check(audio._voice_groups.has(&"hit"), "The confirmed hit still claims a weapon voice")
+	var peak := 0.0
+	var deadline := Time.get_ticks_msec() + 400
+	while peak < 0.001 and Time.get_ticks_msec() < deadline:
+		await process_frame
+		for frame in capture.get_buffer(capture.get_frames_available()):
+			peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
+	check(swing.stream == swing_stream and peak > 0.001 and peak < 0.9,
+		"The preserved swing reaches the isolated Dummy mix")
+	print("MELEE_SWING_VOICE peak=", peak)
+	swing.bus = old_bus
+	audio.reset()
+	audio.set_enabled(false, point)
+
 func check_overlapping_heavy_landings(audio: Node, bus: int, capture: AudioEffectCapture) -> void:
 	audio.set_enabled(true, Vector3.ZERO)
 	audio.reset()
@@ -3256,6 +3286,7 @@ func run() -> void:
 	check(peak > 0.01 and peak < 0.9, "Simultaneous MD2 impact, slam and reactions have mix headroom")
 	await check_crossbow_fire_under_impact_burst(audio, bus, capture)
 	await check_weapon_onsets_under_mixed_impacts(audio, bus, capture)
+	await check_weapon_swing_onset(audio, bus, capture)
 	await check_overlapping_heavy_landings(audio, bus, capture)
 	await check_melee_tool_variants(audio, bus, capture)
 	audio.set_enabled(false, Vector3.ZERO)
