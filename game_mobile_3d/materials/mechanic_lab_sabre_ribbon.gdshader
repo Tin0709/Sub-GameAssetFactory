@@ -41,13 +41,16 @@ void fragment() {
 	if (neon && rounded_arc) {
 		float age = UV.y - 2.0;
 		float leading = 1.0 - smoothstep(0.04, 0.68, age);
-		// Follow a continuous curved core with an elliptical fade at each end.
-		float width = 0.36 * mix(0.68, 1.0, leading);
-		float across = (UV.x - 0.64) / width;
+		// Keep the crescent shape in sweep space as the trail brightens and fades.
+		float sweep = UV2.x / max(UV2.x + UV2.y, 0.001);
+		float belly = 4.0 * sweep * (1.0 - sweep);
+		float center = mix(0.75, 0.64, belly);
+		float width = mix(0.12, 0.34, belly);
+		float across = (UV.x - center) / width;
 		float end = max(0.0, 1.0 - min(UV2.x, UV2.y));
 		float profile = length(vec2(across, end));
-		float core = (1.0 - smoothstep(0.06, 0.31, profile)) * mix(0.47, 1.0, leading);
-		float halo = 1.0 - smoothstep(0.15, 0.99, profile);
+		float core = (1.0 - smoothstep(0.04, 0.25, profile)) * mix(0.53, 1.0, leading);
+		float halo = 1.0 - smoothstep(0.18, 0.99, profile);
 		vec3 tint = lab_neon_hue(neon_palette, leading);
 		ALBEDO = mix(tint, vec3(2.4, 2.34, 2.26), core * 0.92);
 		ALPHA = min(COLOR.a * (halo * 1.32 + core * 1.44), 0.96);
