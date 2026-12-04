@@ -429,6 +429,7 @@ func _physics_process(delta: float) -> void:
 	for trail in _trails:
 		if trail.stopped and not trail.has("stop_tick") and trail.stop_frame != render_frame:
 			trail.tail_age += delta
+	var finished: Array[Dictionary] = []
 	for index in range(_bolts.size() - 1, -1, -1):
 		var bolt := _bolts[index]
 		var node: MeshInstance3D = bolt.node
@@ -440,39 +441,27 @@ func _physics_process(delta: float) -> void:
 		var trail: Dictionary = bolt.trail
 		var direction: Vector3 = bolt.direction
 		bolt.life -= delta
-		if not hit.is_empty() or bolt.life <= 0.000001:
-			var endpoint: Vector3 = hit.get("position", end)
-			var travel := (endpoint - start).dot(direction)
-			var distance: float = trail.distance + clampf(travel, 0.0, start.distance_to(end) + BOLT_RADIUS)
-			# The final step can end at the swept sphere contact or partway
-			# through the tick when the projectile runs out of flight time.
-			var impact_step := delta - travel_time * float(hit.get("motion_fraction", 1.0))
-			_bolts.remove_at(index)
-			var terrain := not hit.is_empty() and _is_terrain_hit(hit)
-			if trail.timed:
-				var tick_start := float(Engine.get_physics_frames()) - 1.0
-				var impact_tick := tick_start + 1.0 - impact_step / delta
-				var impact := _queue_impact(hit, direction, trail.charged, terrain, impact_tick, impact_step)
-				impact.merge({"node": node, "trail": trail, "start": start, "tick_start": tick_start,
-					"distance_at_start": trail.distance, "distance": distance, "step_seconds": delta, "serial": bolt.serial})
-				node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-				if terrain:
-					_mask_flying_nose(node, hit.position, hit.normal)
-				elif not hit.is_empty():
-					hit.defer_feedback = true
-			else:
-				_stop_trail(trail, distance, hit, terrain, impact_step, render_frame)
-				_remove_bolt(node)
-				if terrain:
-					_embed_on_terrain(hit, direction, render_frame)
-				if not hit.is_empty():
-					_spawn_impact_sparks(hit, direction, impact_step, trail.charged)
-			if not hit.is_empty():
-				_report_impact(hit, direction, bolt.serial, bolt.strike)
-		else:
+		if hit.is_empty() and bolt.life > 0.000001:
 			node.global_position = end
 			trail.distance += start.distance_to(end)
 			_clip_flying_nose(node, direction, space)
+			continue
+		_bolts.remove_at(index)
+		var endpoint: Vector3 = hit.get("position", end)
+		var travel := (endpoint - start).dot(direction)
+		bolt.distance = trail.distance + clampf(travel, 0.0, start.distance_to(end) + BOLT_RADIUS)
+		# A sweep can hit early or end partway through a tick when its lifetime expires.
+		bolt.remainder = delta - travel_time * float(hit.get("motion_fraction", 1.0))
+		bolt.hit = hit
+		bolt.start = start
+		finished.append(bolt)
+	# Removing from the array in reverse is independent of the order in which
+	# the sweeps make contact. Use the swept time for damage and presentation.
+	if finished.size() > 1:
+		finished.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return a.serial < b.serial if a.remainder == b.remainder else a.remainder > b.remainder)
+	for bolt in finished:
+		_finish_projectile_flight(bolt, delta, render_frame)
 	if not _embedded_arrows.is_empty() and _embedded_arrows.any(func(arrow: Dictionary): return arrow.start_tick < 0.0):
 		_update_embedded_arrows(delta, render_frame)
 	# Untimed callers can inspect a trail directly after a physics step.
@@ -492,6 +481,35 @@ func _ammo_recharge_period() -> float:
 
 func _report_impact(hit: Dictionary, direction: Vector3, serial: int, _strike: Dictionary) -> void:
 	bolt_impact.emit(hit, direction, serial)
+
+func _finish_projectile_flight(bolt: Dictionary, delta: float, render_frame: int) -> void:
+	var hit: Dictionary = bolt.hit
+	var trail: Dictionary = bolt.trail
+	var node: MeshInstance3D = bolt.node
+	var direction: Vector3 = bolt.direction
+	var remainder: float = bolt.remainder
+	var distance: float = bolt.distance
+	var terrain := not hit.is_empty() and _is_terrain_hit(hit)
+	if trail.timed:
+		var tick_start := float(Engine.get_physics_frames()) - 1.0
+		var impact_tick := tick_start + 1.0 - remainder / delta
+		var impact := _queue_impact(hit, direction, trail.charged, terrain, impact_tick, remainder)
+		impact.merge({"node": node, "trail": trail, "start": bolt.start, "tick_start": tick_start,
+			"distance_at_start": trail.distance, "distance": distance, "step_seconds": delta, "serial": bolt.serial})
+		node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		if terrain:
+			_mask_flying_nose(node, hit.position, hit.normal)
+		elif not hit.is_empty():
+			hit.defer_feedback = true
+	else:
+		_stop_trail(trail, distance, hit, terrain, remainder, render_frame)
+		_remove_bolt(node)
+		if terrain:
+			_embed_on_terrain(hit, direction, render_frame)
+		if not hit.is_empty():
+			_spawn_impact_sparks(hit, direction, remainder, trail.charged)
+	if not hit.is_empty():
+		_report_impact(hit, direction, bolt.serial, bolt.strike)
 
 func set_impact_spark_quality(opacity: float, duration: float, scale: float) -> void:
 	if impact_sparks == null:
