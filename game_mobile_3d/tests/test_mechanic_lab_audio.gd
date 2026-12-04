@@ -2838,7 +2838,10 @@ func check_timed_projectile_impact_audio() -> void:
 			weapon.reset()
 	AudioServer.remove_bus(monitor)
 	lab.free()
-	await create_timer(0.14).timeout
+	# Dummy drains stopped playbacks on wall time, including at a fixed simulation FPS.
+	var drain_until := Time.get_ticks_msec() + 140
+	while Time.get_ticks_msec() < drain_until:
+		await process_frame
 
 func check_timed_melee_contact_audio() -> void:
 	for fixture: String in ["normal", "switch", "mute", "reset"]:
