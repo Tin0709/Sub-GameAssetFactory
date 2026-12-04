@@ -2410,7 +2410,7 @@ func _recover_first_wall_shoulder(joint: PhysicalPart, state: PhysicsDirectBodyS
 	return true
 
 
-func _stabilize_baby_contact_leg_cones() -> void:
+func _stabilize_baby_contact_leg_cones(predict_only: bool) -> void:
 	var torso := bodies.Chest as PHYSICAL_PART
 	var core := PhysicsServer3D.body_get_direct_state(torso.get_rid())
 	if core == null:
@@ -2429,6 +2429,9 @@ func _stabilize_baby_contact_leg_cones() -> void:
 		var parent_frame := core.transform * joint.parent_frame
 		var child_frame := state.transform * joint.child_frame
 		var alignment := parent_frame.basis.x.dot(child_frame.basis.x)
+		if predict_only and alignment < CONE_SUPPORT_OVERSHOOT_COS:
+			# Leave an already overshot hip with the ordinary contact solver.
+			continue
 		if alignment <= 0.0:
 			# Past perpendicular, Godot flips the swing axis. Keep a smaller
 			# angular correction here so the next solve cannot fling the hip
@@ -2465,6 +2468,15 @@ func _stabilize_baby_contact_leg_cones() -> void:
 			var gap_direction := (child_frame.origin - parent_frame.origin).normalized()
 			var separation_step := (child_speed - parent_speed).dot(gap_direction) * state.step
 			separating = separation_step > SOURCE_ANCHOR_TOLERANCE * 0.5
+		# A falling torso can reach the wall a step before its contact is reported.
+		# Keep the hip from pulling that torso and the leg apart on the same solve.
+		if predict_only and approaching_limit and alignment <= BABY_WALL_HIP_APPROACH_COS \
+				and not only_lab_floor and floor_body != null \
+				and _test_projection_motion(torso, core.transform, core.linear_velocity * state.step, floor_body.get_rid()) \
+				and absf(_projection_hit.get_collision_normal().y) < MAX_WALL_NORMAL_Y \
+				and _is_fixed_wall(_projection_hit.get_collider()):
+			_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
+			continue
 		if not contacts_checked:
 			contacts_checked = true
 			for part in _physical_parts:
@@ -2651,8 +2663,8 @@ func _project_source_anchors() -> void:
 	super._project_source_anchors()
 	if use_baby_floor_anchors:
 		_recover_baby_floor_anchors()
-		if sabre_floor and not use_tuned_wall_sweep and not only_lab_floor:
-			_stabilize_baby_contact_leg_cones()
+		if lab_floor and not use_tuned_wall_sweep and (not _limit_first_contact_stretch or not only_lab_floor):
+			_stabilize_baby_contact_leg_cones(not _limit_first_contact_stretch)
 	# The head box can touch the wall before its center reaches the wall sweep.
 	if use_baby_floor_anchors and use_tuned_wall_sweep and _baby_neck_needs_wall_recovery():
 		use_baby_floor_anchors = false

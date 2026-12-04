@@ -49,34 +49,35 @@ vec3 ridge_path(vec3 stone, vec2 coords, vec3 pixel, float fine) {
 
 void fragment() {
 	vec3 rock_coords = world_point - world_face * 0.02;
-	vec3 block = floor(rock_coords);
-	float cell = hash(block);
-	float ledge = hash(floor(vec3(rock_coords.xz * 0.38, rock_coords.y * 0.72)));
-	float grain = hash(floor(rock_coords * 9.0));
-	float vertical = 1.0 - abs(world_face.y);
-	float bedding_y = fract(rock_coords.y + step(0.65, cell) * 0.06);
-	float bedding = (1.0 - smoothstep(0.01, 0.105, bedding_y)) * vertical;
-	float stain = smoothstep(0.42, 0.83, ledge + grain * 0.18);
-	vec3 clean = mix(vec3(0.79, 0.82, 0.84), vec3(1.15, 1.10, 0.96), cell);
-	vec3 weathered = mix(clean, vec3(1.04, 0.91, 0.64), stain * 0.57);
 	vec3 stone = texture(source_tile, UV).rgb;
-	ALBEDO = stone * weathered * (0.82 + 0.20 * ledge) * (1.0 - bedding * 0.28);
-	if (worn_path) {
+	vec2 region = (world_point.xz-ridge_domain.xy)/ridge_domain.zw;
+	bool refined = ridge_detail && all(greaterThanEqual(region,vec2(0.0))) && all(lessThan(region,vec2(1.0)));
+	float footprint = max(length(dFdx(world_point)),length(dFdy(world_point)));
+	float fine = 1.0-smoothstep(0.046,0.17,footprint);
+	vec3 pixel = (floor(rock_coords*16.0)+0.5)/16.0;
+	if (worn_path && refined) {
+		ALBEDO = ridge_path(stone,region,pixel,fine);
+	} else if (worn_path) {
+		float ledge = hash(floor(vec3(rock_coords.xz * 0.38, rock_coords.y * 0.72)));
+		float grain = hash(floor(rock_coords * 9.0));
 		vec3 dirt = texture(source_dirt, UV * 0.83).rgb;
 		vec2 pixels = floor(rock_coords.xz * 13.0) / 13.0;
 		float wear = smoothstep(0.33, 0.78, sin(pixels.x*1.43+pixels.y*0.81) * 0.32 + ledge * 0.52);
 		float grit = smoothstep(0.68, 0.98, grain * 0.73 + wear * 0.44);
 		float stone_mix = 0.13 + 0.32 * wear + 0.47 * grit;
 		ALBEDO = mix(dirt * vec3(0.67,0.62,0.52), stone * vec3(1.13,1.05,0.89), stone_mix);
-	}
-	vec2 region = (world_point.xz-ridge_domain.xy)/ridge_domain.zw;
-	float pixel_footprint = max(length(dFdx(world_point)),length(dFdy(world_point)));
-	if (ridge_detail && all(greaterThanEqual(region,vec2(0.0))) && all(lessThan(region,vec2(1.0)))) {
-		vec3 pixel = (floor(rock_coords*16.0)+0.5)/16.0;
-		float fine = 1.0-smoothstep(0.046,0.17,pixel_footprint);
-		if (worn_path) {
-			ALBEDO = ridge_path(stone,region,pixel,fine);
-		} else {
+	} else {
+		float cell = hash(floor(rock_coords));
+		float ledge = hash(floor(vec3(rock_coords.xz * 0.38, rock_coords.y * 0.72)));
+		float grain = hash(floor(rock_coords * 9.0));
+		float vertical = 1.0 - abs(world_face.y);
+		float bedding_y = fract(rock_coords.y + step(0.65, cell) * 0.06);
+		float bedding = (1.0 - smoothstep(0.01, 0.105, bedding_y)) * vertical;
+		float stain = smoothstep(0.42, 0.83, ledge + grain * 0.18);
+		vec3 clean = mix(vec3(0.79, 0.82, 0.84), vec3(1.15, 1.10, 0.96), cell);
+		vec3 weathered = mix(clean, vec3(1.04, 0.91, 0.64), stain * 0.57);
+		ALBEDO = stone * weathered * (0.82 + 0.20 * ledge) * (1.0 - bedding * 0.28);
+		if (refined) {
 			ALBEDO = ridge_stone(ALBEDO,pixel,vertical,fine);
 		}
 	}
