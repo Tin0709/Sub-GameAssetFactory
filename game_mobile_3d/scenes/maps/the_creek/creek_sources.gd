@@ -115,6 +115,16 @@ func landscape_materials(terrain: CreekTerrain) -> Dictionary:
 			var lot_start := Geography.site_to_world(Geography.MOTEL_LOT.position)
 			var lot_end := Geography.site_to_world(Geography.MOTEL_LOT.end)
 			paving.set_shader_parameter("motel_lot",Vector4(lot_start.x,lot_start.y,lot_end.x,lot_end.y))
+			if surface == &"sidewalk" and OS.get_environment("GAF_THE_CREEK_CIVIC_PAVERS") != "baseline":
+				var entry := _site_segment(Geography.CIVIC_PASSAGE[0], Geography.CIVIC_PASSAGE[3])
+				var turn := _site_segment(Geography.CIVIC_PASSAGE[3], Geography.CIVIC_PASSAGE[5])
+				var yard := Geography.CIVIC_SERVICE_YARD
+				var court := Geography.CIVIC_REST_COURT
+				paving.set_shader_parameter("civic_refinement", true)
+				paving.set_shader_parameter("civic_lane", entry)
+				paving.set_shader_parameter("civic_turn", turn)
+				paving.set_shader_parameter("civic_yard", _site_segment(yard.position, yard.end))
+				paving.set_shader_parameter("civic_court", _site_segment(court.position, court.end))
 			result[surface] = paving
 		elif FARM_SURFACES.has(surface) and material.albedo_texture != null:
 			var farm_ground := ShaderMaterial.new()
@@ -143,6 +153,12 @@ func landscape_materials(terrain: CreekTerrain) -> Dictionary:
 		else:
 			result[surface] = material
 	return result
+
+
+func _site_segment(from: Vector2, to: Vector2) -> Vector4:
+	var start := Geography.site_to_world(from)
+	var end := Geography.site_to_world(to)
+	return Vector4(start.x, start.y, end.x, end.y)
 
 
 func waterfall_audio() -> AudioStreamOggVorbis:

@@ -4,6 +4,11 @@ uniform sampler2D source_tile : source_color, filter_nearest_mipmap, repeat_enab
 uniform bool road = false;
 uniform float street_center_z = -4.0;
 uniform vec4 motel_lot;
+uniform bool civic_refinement = false;
+uniform vec4 civic_lane;
+uniform vec4 civic_turn;
+uniform vec4 civic_yard;
+uniform vec4 civic_court;
 varying vec2 world_ground;
 varying float top_facing;
 
@@ -16,6 +21,50 @@ float scatter(vec2 p) {
 float patch_border(vec2 p, vec2 center, vec2 half_size, float noise) {
 	vec2 edge = abs(p - center) - half_size;
 	return 1.0 - step(0.0, max(edge.x, edge.y) + (noise - 0.5) * 0.16);
+}
+
+bool inside_rect(vec2 p, vec4 bounds) {
+	return all(greaterThanEqual(p, bounds.xy)) && all(lessThan(p, bounds.zw));
+}
+
+float distance_to_segment(vec2 p, vec4 segment) {
+	vec2 delta = segment.zw - segment.xy;
+	vec2 offset = p - segment.xy;
+	return length(offset - delta * clamp(dot(delta, offset) / dot(delta, delta), 0.0, 1.0));
+}
+
+vec3 civic_stone(vec2 p, float lane, bool court, bool yard, vec2 pixel_width) {
+	// Terrain swatch is 16 by 16. One world metre repeats one source swatch.
+	vec3 source = texture(source_tile, p).rgb;
+	vec2 cell_size = court ? vec2(11.0) : vec2(13.0, 9.0);
+	vec2 pixels = p * 16.0;
+	vec2 pattern = pixels;
+	if (!court) {
+		pattern.x += 6.0 * mod(floor(pattern.y / cell_size.y), 2.0);
+	}
+	vec2 slab = floor(pattern / cell_size);
+	vec2 local = mod(pattern, cell_size);
+	float block = scatter(slab);
+	float stone_edge = min(local.x, local.y);
+	float antialias = max(pixel_width.x, pixel_width.y);
+	float grout = 1.0 - smoothstep(0.42, max(0.65, antialias), stone_edge);
+	vec2 whole = floor(local);
+	float chip = step(0.72, block) * step(whole.x, 2.0) * step(whole.y, 1.0);
+	float dry_scuff = (1.0 - smoothstep(1.0, 3.0, antialias))
+		* step(0.82, scatter(floor((floor(pixels) + vec2(0.0, 1.0)) * 0.5)));
+	vec3 pigment = mix(vec3(0.57, 0.52, 0.46), vec3(0.74, 0.68, 0.59), block);
+	if (court) {
+		pigment *= vec3(1.05, 0.98, 0.90);
+	} else if (yard) {
+		pigment *= vec3(0.81, 0.85, 0.84);
+	}
+	vec3 stone = source * pigment * (1.0 - 0.24 * max(grout, 0.55 * chip));
+	stone += vec3(0.012, 0.010, 0.006) * dry_scuff;
+	// Tumbled edge blocks follow the path from the street round the dogleg.
+	float edging = smoothstep(0.74, 0.82, lane) * (1.0 - smoothstep(1.04, 1.19, lane));
+	float cap_seam = 1.0 - smoothstep(0.016, 0.05, mod(p.y, 0.625));
+	vec3 rim = source * vec3(0.80, 0.74, 0.63) * (1.0 - 0.16 * cap_seam);
+	return mix(stone, rim, edging * (court || yard ? 0.38 : 0.83));
 }
 
 void vertex() {
@@ -59,6 +108,19 @@ void fragment() {
 		float curb_end = min(fract(world_ground.x/0.84),1.0-fract(world_ground.x/0.84));
 		vec3 rim = source * vec3(0.65,0.63,0.57) * (0.73 + 0.27*smoothstep(0.011,0.035,curb_end));
 		ALBEDO = mix(stone * (1.0 - 0.32*grout*top_facing),rim,curb*top_facing);
+		vec2 pixel_width = fwidth(world_ground) * 16.0;
+		if (civic_refinement && top_facing > 0.9 &&
+				world_ground.x >= civic_yard.x - 0.18 && world_ground.x <= civic_turn.z + 1.30 &&
+				world_ground.y >= civic_turn.w - 1.24 && world_ground.y <= civic_lane.y + 0.55) {
+			float lane = min(distance_to_segment(world_ground, civic_lane),
+				distance_to_segment(world_ground, civic_turn));
+			bool court = inside_rect(world_ground, civic_court);
+			bool yard = inside_rect(world_ground, civic_yard);
+			float paint = court || yard ? 1.0 : 1.0 - smoothstep(1.13, 1.34, lane);
+			if (paint > 0.0) {
+				ALBEDO = mix(ALBEDO, civic_stone(world_ground, lane, court, yard, pixel_width), paint);
+			}
+		}
 	}
 	ROUGHNESS = 0.96;
 	SPECULAR = 0.16;
