@@ -14,6 +14,7 @@ func run() -> void:
 	var step := add_box(lab, Vector3(2.0, 1.0, 2.0), Vector3(0.0, 0.5, 0.0))
 	await check_drop(lab, "Stone step", [], false, 1.0)
 	step.free()
+	await check_supported_jump(lab)
 	print("PLAYER_CROWD_LANDING checks=", checks, " failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
@@ -51,3 +52,51 @@ func check_drop(lab, label: String, positions: Array, baby: bool, floor_height :
 	check(grounded_tick > 0 and grounded_tick <= 66, label + " reaches the real floor promptly")
 	for zombie in group.get_children():
 		zombie.free()
+
+func check_supported_jump(lab) -> void:
+	var player = lab.player
+	var group := lab.get_node("Zombies") as Node
+	player.scripted_input = true
+	player._reset_map_actor_at(Vector3(0.0, 0.03, 0.0))
+	await tick(8)
+	check(player.drop_for_lab(3.0), "The push-off fixture drops from real floor support")
+	for x in [-0.42, 0.42]:
+		var created: bool = group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, false)
+		check(created, "The push-off fixture has an adult capsule")
+		if created:
+			var zombie := group.get_child(group.get_child_count() - 1) as CharacterBody3D
+			zombie.position = Vector3(x, 0.0, 0.0)
+			zombie.reset_physics_interpolation()
+			zombie.set_physics_process(false)
+
+	check(await wait_for_crowd_support(player), "The adults catch the player above the level floor")
+	var height: float = player.global_position.y
+	check(height > 1.0 and not player.has_ground_support(), "Capsule support remains distinct from level support")
+	player.requested_jump = true
+	await tick(2)
+	var pushed_off: bool = player.global_position.y > height + 0.15 and player._jump_stage == "JumpTakeoff"
+	check(pushed_off, "A fresh jump press pushes off the living capsules through the normal jump pose")
+	player.requested_jump = false
+	if pushed_off:
+		check(await wait_for_crowd_support(player), "The player can return to the capsules before touching the level")
+		height = player.global_position.y
+		player.requested_jump = true
+		await tick(2)
+		check(player.global_position.y < height + 0.08 and player._jump_stage != "JumpTakeoff",
+			"A second jump press on the same crowd cannot launch again")
+		player.requested_jump = false
+	for zombie in group.get_children():
+		zombie.free()
+	for i in 120:
+		if player.has_ground_support():
+			break
+		await physics_frame
+	check(player.has_ground_support(), "The player regains real floor support")
+	player.scripted_input = false
+
+func wait_for_crowd_support(player) -> bool:
+	for i in 100:
+		if not player._crowd_support.is_zero_approx():
+			return true
+		await physics_frame
+	return false
