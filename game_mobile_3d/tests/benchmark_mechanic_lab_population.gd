@@ -352,6 +352,7 @@ func run_population() -> void:
 	# The fixture deliberately bypasses melee targeting and range checks.
 	var burst_size := death_burst_size if death_burst_size > 0 else population
 	var targets := group.get_children()
+	var prior_melee_hits := player_hits
 	start_phase("death")
 	death_burst_callbacks_end_us = 0
 	var hit_started := Time.get_ticks_usec()
@@ -381,7 +382,7 @@ func run_population() -> void:
 	for zombie: Zombie in remaining:
 		living += int(zombie.health > 0)
 	var result := {
-		"population": population, "cycle": cycle, "prior_melee_hits": player_hits,
+		"population": population, "cycle": cycle, "prior_melee_hits": prior_melee_hits,
 		"hit_dispatch_ms": (hit_dispatched - hit_started) / 1000.0,
 		"after_dispatch_to_callbacks_end_ms": activation_callbacks_ms,
 		"callbacks_end_to_next_physics_signal_ms": after_callbacks_ms,
@@ -391,6 +392,7 @@ func run_population() -> void:
 	}
 	if death_burst_size > 0:
 		result["burst_size"] = burst_size
+		result["survivor_melee_hits"] = player_hits - prior_melee_hits
 	print("POPULATION_DEATH ", JSON.stringify(result))
 	var expected_survivors := population - burst_size
 	if living != expected_survivors or remaining.size() != expected_survivors:
