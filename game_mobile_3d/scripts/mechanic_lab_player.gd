@@ -94,7 +94,7 @@ var hitstop_seconds := 0.0:
 			_pending_hitstop_serial = -1
 			combo.impact_pause_left = 0.0
 var _pending_hitstop_serial := -1
-var _ground_melee_pressed := false
+var _takeoff_melee_pressed := false
 var _brake_run_motion := Vector2.ZERO
 var _brake_run_seconds := 0.0
 var _brake_incoming := Vector2.ZERO
@@ -338,9 +338,10 @@ func _post_landing_step_interval() -> float:
 	return POST_LANDING_STEP_INTERVAL
 
 func _physics_process(delta: float) -> void:
-	var attack_on_takeoff := _ground_melee_pressed and _grounded
+	var was_grounded := _grounded
+	var melee_pressed := _takeoff_melee_pressed
 	var keep_melee_held: bool = combo.held
-	_ground_melee_pressed = false
+	_takeoff_melee_pressed = false
 	if crossbow_equipped and combo.held and not _crossbow_has_ammo():
 		# Let the final shot recover while the physical trigger stays held.
 		combo.attack(false)
@@ -352,11 +353,12 @@ func _physics_process(delta: float) -> void:
 		requested_jump = false
 		velocity.x = 0.0
 		velocity.z = 0.0
-	_prepare_crowd_push_off(delta)
+	var crowd_push_off := _prepare_crowd_push_off(delta)
 	super._physics_process(delta)
 	_advance_step_attack(delta)
+	var attack_on_takeoff := melee_pressed and (was_grounded or crowd_push_off)
 	if attack_on_takeoff and not _grounded and _jump_stage == "JumpTakeoff" and not combo.active():
-		# Jump cancels the ground combo. Carry a fresh press into the air
+		# Jump cancels the current combo. Carry a fresh press into the air
 		# after takeoff physics, including a tap released before this tick.
 		super.attack(true)
 		if not keep_melee_held:
@@ -374,16 +376,18 @@ func _physics_process(delta: float) -> void:
 		# Re-arm a held trigger after jumping or when ammunition returns.
 		attack(true)
 
-func _prepare_crowd_push_off(delta: float) -> void:
+func _prepare_crowd_push_off(delta: float) -> bool:
 	if (not using_original_source or not _crowd_push_off_available
 			or _crowd_support.is_zero_approx() or velocity.y > 0.0 or smooth_step_active):
-		return
+		return false
 	var jump_down := requested_jump if scripted_input else _live_movement_input_enabled() and Input.is_action_pressed("jump")
-	if jump_down and not _jump_held:
-		# Feed the normal jump gate without turning a living capsule into level support.
-		# The base controller adds this tick before checking its coyote window.
-		_time_since_grounded = -delta
-		_crowd_push_off_available = false
+	if not jump_down or _jump_held:
+		return false
+	# Feed the normal jump gate without turning a living capsule into level support.
+	# The base controller adds this tick before checking its coyote window.
+	_time_since_grounded = -delta
+	_crowd_push_off_available = false
+	return true
 
 func _bow_locks_ground_movement() -> bool:
 	# The MD2 controller input tree runs ranged aim instead of PlayerMove
@@ -607,8 +611,9 @@ func attack(value: bool) -> void:
 		if novelty_jump != null and combo.active():
 			novelty_jump.cancel()
 		return
-	if value and not combo.held and _grounded and aerial_melee_enabled and not is_dead:
-		_ground_melee_pressed = true
+	if (value and not combo.held and aerial_melee_enabled and not is_dead
+			and (_grounded or not _crowd_support.is_zero_approx())):
+		_takeoff_melee_pressed = true
 	super.attack(value)
 
 func _advance_step_attack(delta: float) -> void:
@@ -654,7 +659,7 @@ func _begin_bow_draw() -> void:
 
 
 func release_inputs() -> void:
-	_ground_melee_pressed = false
+	_takeoff_melee_pressed = false
 	_clear_step_attack()
 	# Touch cancellation can bypass the key-up and mouse-up handlers.
 	# Clear the input that can re-arm the Crossbow after its ammo returns.
