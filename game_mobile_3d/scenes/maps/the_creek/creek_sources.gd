@@ -304,7 +304,11 @@ func model(folder: String, id: String, optional := false) -> Node3D:
 		if object == null:
 			var file := root.path_join(key + ".glb")
 			if folder == "cottage_frontages/buildings":
-				object = _read_pigmented_glb(file,"Cottages - ")
+				if id == "house_terracotta" and OS.get_environment("GAF_THE_CREEK_TERRACOTTA_EAVES") != "baseline":
+					var roof_variant := root.path_join("terracotta_eaves/buildings").path_join(id + ".glb")
+					object = _read_pigmented_glb(roof_variant,"Cottages - ")
+				if object == null:
+					object = _read_pigmented_glb(file,"Cottages - ")
 			elif folder == "gas_forecourt/buildings":
 				object = _read_pigmented_glb(file,"Gas Forecourt - ")
 			else:

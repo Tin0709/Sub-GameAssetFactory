@@ -92,6 +92,7 @@ func check_supported_jump(lab) -> void:
 			break
 		await physics_frame
 	check(player.has_ground_support(), "The player regains real floor support")
+	check(player._crowd_push_off_available, "Real floor support rearms the next crowd push-off")
 	player.scripted_input = false
 
 func wait_for_crowd_support(player) -> bool:

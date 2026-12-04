@@ -375,9 +375,6 @@ func _physics_process(delta: float) -> void:
 		attack(true)
 
 func _prepare_crowd_push_off(delta: float) -> void:
-	if has_ground_support() and velocity.y <= 0.0:
-		_crowd_push_off_available = true
-		return
 	if (not using_original_source or not _crowd_push_off_available
 			or _crowd_support.is_zero_approx() or velocity.y > 0.0 or smooth_step_active):
 		return
@@ -417,6 +414,7 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	_crowd_support = _crowd_support_direction()
 	_crowd_slide_left -= maxf(0.0, get_position_delta().dot(_crowd_slide))
 	if has_ground_support():
+		_crowd_push_off_available = true
 		_clear_crowd_slide()
 	if stepping and not _auto_step.active and is_on_floor():
 		velocity.y = minf(0.0, velocity.y)
