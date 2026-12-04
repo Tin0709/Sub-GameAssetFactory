@@ -111,6 +111,44 @@ func check_stationary_run(actor: Zombie) -> void:
 	check(samples[0] > after_restart, "Replaying the held clip refreshes its pose even at the same phase")
 	actor.animation.mixer_applied.disconnect(count_sample)
 
+func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
+	var wall := StaticBody3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.2, 2.5, 12.0)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	wall.add_child(collider)
+	wall.position = Vector3(-22.0, 1.25, 13.0)
+	lab.add_child(wall)
+	for i in actors.size():
+		var actor := actors[i]
+		actor.set_physics_process(false)
+		actor.global_rotation = Vector3.ZERO
+		actor.global_position = Vector3(wall.position.x - 0.1 - actor.contact_capsule_dimensions().x - 0.008,
+			0.015, wall.position.z + i * 2.0)
+		actor._target_aggressive = true
+		actor._standing_while_blocked = false
+		actor._skipped_blocked_step = false
+		actor._play_gait()
+		actor.animation.seek(0.13, true)
+	await physics_frame
+	await physics_frame
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	var travel := Vector3(3.0, 0.0, -2.0)
+	for actor in actors:
+		actor.velocity = travel + Vector3.DOWN * 3.0
+		actor.move_and_slide()
+		var motion := actor.get_real_velocity().slide(Vector3.UP)
+		check(actor.is_on_floor() and actor.is_on_wall() and motion.z < -0.9
+			and motion.dot(travel) > 0.9, "The blocked-turn fixture moves along the wall")
+		var previous := actor.animation.current_animation_position
+		actor._advance_animation(delta, travel)
+		var advanced := actor.animation.current_animation_position - previous
+		check(advanced > 0.001 and advanced < delta,
+			"The A&S stride advances gently during a grounded turn (baby=%s)" % actor.is_baby)
+		print("LAB_BLOCKED_TURN baby=", actor.is_baby, " motion=", motion, " pose_advance=", advanced)
+	wall.free()
+
 func check_stagger_stance(actor: Zombie, resting_clip: StringName) -> void:
 	var skeleton := actor.ragdoll.skeleton
 	var arm := skeleton.find_bone(&"J_R_Arm")
@@ -389,5 +427,6 @@ func run() -> void:
 	if full:
 		lab.player.position = Vector3(-25.0, 0.0, -25.0)
 		await check_airborne(lab, group)
+		await check_blocked_turn_stride(lab, actors)
 	print("MECHANIC_LAB_ZOMBIE_GAIT failures=", failures, " footsteps=", steps.size())
 	quit(0 if failures == 0 else 1)
