@@ -150,6 +150,7 @@ const LAB_WAYPOINT_ARRIVAL := 0.10
 const LAB_RETREAT_TURN_ARRIVAL := 0.025
 const LAB_WAYPOINT_ROUNDING := 0.00001
 const LAB_WALL_STALL_TIME := 0.25
+const LAB_WALL_RECHECK_INTERVAL := 0.15
 const MIN_WALL_PROGRESS_SPEED := LAB_ROAM_SPEED * 0.10
 const LAB_ROAM_ATTEMPTS := 4
 const LAB_DETOUR_LENGTH := 3.0
@@ -295,6 +296,7 @@ var _chase_peer_shortcut_distance := 0.0
 var _chase_detour_time := 0.0
 var _chase_detour_wall_normal := Vector3.ZERO
 var _chase_detour_target := Vector3.ZERO
+var _wall_recheck_at_time_left := INF
 var _partial_detour_origin := Vector3.INF
 var _partial_detour_target := Vector3.INF
 var _chase_stalled_seconds := 0.0
@@ -1249,6 +1251,7 @@ func _clear_chase_detour() -> void:
 	_chase_peer_shortcut_distance = 0.0
 	_chase_detour_time = 0.0
 	_chase_detour_wall_normal = Vector3.ZERO
+	_wall_recheck_at_time_left = INF
 	_chase_stalled_seconds = 0.0
 
 func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distance: float,
@@ -1432,7 +1435,8 @@ func _find_contact_detour(bounds: BoxShape3D, normal: Vector3, offset: Vector3, 
 
 func _reconsider_wall_detour(space: PhysicsDirectSpaceState3D, travel: Vector3,
 		offset: Vector3, stop_distance: float) -> bool:
-	if not _target_visible or _chase_detour_wall_normal.is_zero_approx():
+	if not _target_visible or _chase_detour_wall_normal.is_zero_approx() \
+			or _chase_detour_time > _wall_recheck_at_time_left:
 		return false
 	# Keep the current flank for small movements and while the target remains on that side.
 	var lateral := _chase_detour_wall_normal.cross(Vector3.UP)
@@ -1441,8 +1445,9 @@ func _reconsider_wall_detour(space: PhysicsDirectSpaceState3D, travel: Vector3,
 	if (offset.dot(along_route) >= 0.0
 			or (target_position - _chase_detour_target).dot(along_route) > -LAB_DETOUR_MIN_LENGTH):
 		return false
-	_chase_detour_target = target_position
 	if _detour_reaches_approach(space, travel, offset, stop_distance):
+		_chase_detour_target = target_position
+		_wall_recheck_at_time_left = INF
 		return false
 	var bounds := _corpse_floor.shape as BoxShape3D
 	if bounds == null:
@@ -1456,7 +1461,12 @@ func _reconsider_wall_detour(space: PhysicsDirectSpaceState3D, travel: Vector3,
 			waypoint = _choose_detour_waypoint(space, bounds, _chase_detour_wall_normal,
 				offset, stop_distance, false, true, reach, -along_route)
 	if not waypoint.is_finite():
+		# A peer may leave the alternate flank. Keep the last checked target
+		# until a route connects, and pace retries with the current route clock.
+		_wall_recheck_at_time_left = _chase_detour_time - LAB_WALL_RECHECK_INTERVAL
 		return false
+	_chase_detour_target = target_position
+	_wall_recheck_at_time_left = INF
 	_chase_detour = waypoint
 	_chase_detour_time = LAB_DETOUR_TIMEOUT
 	_chase_stalled_seconds = 0.0
