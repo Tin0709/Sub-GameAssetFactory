@@ -125,6 +125,7 @@ func check_budget(lab: Node3D, audio: Node) -> void:
 	check(output_peak > 0.001 and output_peak < 0.25, "The two impact voices reach the mixer with headroom")
 	print("CORPSE_IMPACT_MIX_PEAK ", output_peak)
 	await check_tail_replacement(audio, capture, ear)
+	await check_impact_strength_priority(audio, capture, ear)
 	lab._set_combat_audio(false)
 	for voice: AudioStreamPlayer3D in audio._corpse_impact_voices:
 		check(voice.stream == null, "Muting clears every corpse impact voice")
@@ -180,3 +181,48 @@ func check_tail_replacement(audio: Node, capture: AudioEffectCapture, ear: Vecto
 		peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
 	check(peak > 0.01 and peak < 0.25, "The new impact reaches the mixer above the remaining tail")
 	print("CORPSE_TAIL_MIX_PEAK ", peak)
+
+
+func check_impact_strength_priority(audio: Node, capture: AudioEffectCapture, ear: Vector3) -> void:
+	var voices: Array[AudioStreamPlayer3D] = audio._corpse_impact_voices
+	var near := ear + Vector3.RIGHT
+	var neighboring := ear + Vector3.RIGHT * 2.0
+	var heavy := ear + Vector3.RIGHT * 3.0
+	var second_heavy := ear + Vector3.RIGHT * 5.5
+	var position := func(voice: AudioStreamPlayer3D): return voice.global_position
+	for voice in voices:
+		voice.stop()
+	capture.clear_buffer()
+	audio.queue_corpse_impact(near, "grass", 4.0)
+	audio.queue_corpse_impact(neighboring, "grass", 5.0)
+	audio.queue_corpse_impact(heavy, "stone", 30.0)
+	audio.queue_corpse_impact(second_heavy, "dirt", 20.0)
+	audio.queue_corpse_impact(ear + Vector3.RIGHT * 13.8, "dirt", 100.0)
+	audio.queue_corpse_impact(ear + Vector3.RIGHT * 15.0, "grass", 100.0)
+	audio.flush_zombie_combat_cues()
+	check(voices.map(position) == [heavy, second_heavy],
+		"The two more audible impacts win over nearer low-impulse contacts")
+	var deadline := Time.get_ticks_msec() + 1500
+	while capture.get_frames_available() < AudioServer.get_mix_rate() / 4 and Time.get_ticks_msec() < deadline:
+		await process_frame
+	var peak := 0.0
+	for sample in capture.get_buffer(capture.get_frames_available()):
+		peak = maxf(peak, maxf(absf(sample.x), absf(sample.y)))
+	print("CORPSE_STRENGTH_VOICES positions=", voices.map(position), " peak=", peak)
+	for voice in voices:
+		voice.stop()
+	audio.queue_corpse_impact(near, "grass", 4.0)
+	audio.queue_corpse_impact(neighboring, "grass", 5.0)
+	audio.flush_zombie_combat_cues()
+	audio.queue_corpse_impact(heavy, "stone", 30.0)
+	audio.flush_zombie_combat_cues()
+	check(voices.map(position) == [near, neighboring], "A stronger impact preserves both pending onsets")
+	deadline = Time.get_ticks_msec() + 1500
+	while voices[1].playing and voices[1].get_playback_position() < 0.09 and Time.get_ticks_msec() < deadline:
+		await process_frame
+	check(voices.all(func(voice): return voice.playing) and voices[1].get_playback_position() >= 0.09,
+		"Both weak impact channels reached their tails")
+	audio.queue_corpse_impact(heavy, "stone", 30.0)
+	audio.flush_zombie_combat_cues()
+	check(voices.map(position) == [near, heavy],
+		"A heavier impact can reclaim the quietest eligible tail even from slightly farther away")
