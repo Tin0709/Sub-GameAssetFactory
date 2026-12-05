@@ -1495,8 +1495,9 @@ func check_zombie_steps(bus: int, capture: AudioEffectCapture) -> void:
 	audio.flush_zombie_steps()
 	for entry in [[dirt_point, dirt_samples, "dirt"], [grass_point, step_samples, "grass"],
 			[stone_point, stone_samples, "stone"]]:
-		check(voices.any(func(voice): return voice.playing and voice.global_position.is_equal_approx(entry[0])
-			and voice.stream in entry[1]), "The mixed zombie step batch uses its original %s support and sample" % entry[2])
+		var matched := voices.any(func(voice):
+			return voice.playing and voice.global_position.is_equal_approx(entry[0]) and voice.stream in entry[1])
+		check(matched, "The mixed zombie step batch uses its original %s support and sample" % entry[2])
 	check(audio._voices.size() == 4 * COMBAT_AUDIO.VOICES_PER_POOL, "Surface steps share the existing zombie voice budget")
 	print("MECHANIC_LAB_ZOMBIE_STEP_AUDIO phases=", phases, " peak=", peak)
 	lab.free()
