@@ -1777,17 +1777,17 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 	lab.free()
 
 
-func check_sabre_stone_cap_release() -> void:
+func check_sabre_stone_cap_release(baby := false) -> void:
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
 	lab.get_node("HUD").hide()
 	lab._set_combat_audio(false)
-	lab.get_node("HUD/ArenaLayout").item_selected.emit(2)
+	lab.get_node("HUD/ArenaLayout").item_selected.emit(3 if baby else 2)
 	lab.get_node("HUD/RagdollLifetime/Slider").value = 1.2
 	var player = lab.player
-	var target := Vector3(0.25, 2.52, -4.875)
-	player._reset_map_actor_at(target - Vector3.RIGHT * 1.90, PI * 0.5)
+	var target := Vector3(-2.96, 1.003, -3.0) if baby else Vector3(0.25, 2.52, -4.875)
+	player._reset_map_actor_at(target - Vector3.RIGHT * (0.24 if baby else 1.90), PI * 0.5)
 	player.reset_physics_interpolation()
 	await ticks(18)
 	var attack := InputEventKey.new()
@@ -1802,17 +1802,20 @@ func check_sabre_stone_cap_release() -> void:
 		"Holding E reaches the grounded Sabre finisher")
 	var group := lab.get_node("Zombies")
 	group._spawn_serial = 8
-	lab.get_node("HUD/SpawnZombie").pressed.emit()
+	var spawn_path := "HUD/SpawnBabyZombie" if baby else "HUD/SpawnZombie"
+	lab.get_node(spawn_path).pressed.emit()
 	var zombie := group.get_child(0) as Zombie
 	zombie.set_physics_process(false)
 	zombie.position = target
 	zombie.rotation.y = 0.09
-	zombie.health = 22
+	zombie.health = 9 if baby else 22
 	zombie.reset_physics_interpolation()
 	zombie.animation.play(Zombie.ActionsStuff.ATTACK, 0.0)
 	zombie.animation.advance(0.0)
 	zombie.animation.seek(0.285, true)
 	zombie.ragdoll.sample(1.0 / 60.0)
+	if baby:
+		await ticks(2)
 	zombie.ragdoll.sample(1.0 / 60.0)
 	group.sabre_contact.connect(func(_point: Vector3, _direction: Vector3, _clip: String,
 			_index: int, _serial: int, dead: bool) -> void:
@@ -1826,6 +1829,11 @@ func check_sabre_stone_cap_release() -> void:
 	root.push_input(attack, true)
 	check(zombie.health == 0 and zombie._death_strike == Zombie.DeathStrike.SABRE_FINISHER,
 		"The live Sabre finisher launches the zombie from the stone cap")
+	var max_gap := 0.0
+	var first_roll_low := INF
+	var first_roll_bounce := 0.0
+	var grass_contact := false
+	var floor := lab.get_node("Ground") as StaticBody3D
 	var lip_gravity := 0.0
 	var release_gravity := 0.0
 	var release_speed := 0.0
@@ -1836,18 +1844,33 @@ func check_sabre_stone_cap_release() -> void:
 		if not zombie.ragdoll.running:
 			continue
 		var chest: PhysicalBone3D = zombie.ragdoll.bodies.Chest
+		if baby:
+			max_gap = maxf(max_gap, zombie.ragdoll.max_anchor_error())
+			if zombie._corpse_age >= 0.28 and zombie._corpse_age <= 0.36:
+				first_roll_low = minf(first_roll_low, chest.global_position.y)
+				first_roll_bounce = maxf(first_roll_bounce, chest.global_position.y - first_roll_low)
+			grass_contact = grass_contact or Zombie.Ragdoll._body_supported_by(chest, floor) \
+				or Zombie.Ragdoll._body_supported_by(zombie.ragdoll.bodies.Head, floor)
+			continue
 		if zombie._corpse_age >= 0.525 and zombie._corpse_age <= 0.551:
 			lip_gravity = maxf(lip_gravity, chest.gravity_scale)
 		if zombie._corpse_age >= 0.555 and zombie._corpse_age <= 0.65:
 			release_gravity = maxf(release_gravity, chest.gravity_scale)
 			release_speed = maxf(release_speed, -chest.linear_velocity.y)
-	check(lip_gravity > 0.0 and lip_gravity <= 1.2,
-		"The Sabre roll retains landing gravity when the stone lip is still underneath it")
-	check(release_gravity >= 4.9 and release_speed > 2.0,
-		"The Sabre roll resumes full falling gravity after leaving the stone lip")
-	check(not is_instance_valid(zombie), "The Sabre corpse expires after the stone-cap fall")
-	print("LAB_SABRE_STONE_CAP lip_gravity=", lip_gravity, " release_gravity=", release_gravity,
-		" release_speed=", release_speed)
+	if baby:
+		check(max_gap > 0.0 and max_gap < 0.15 and first_roll_bounce < 0.035,
+			"The baby Sabre finisher keeps the hip together without a sharp rebound on the step")
+		check(grass_contact and not is_instance_valid(zombie), "The baby reaches the lower grass and the corpse expires")
+		print("LAB_BABY_SABRE_STEP_FINISHER gap_m=", max_gap, " rise_m=", first_roll_bounce,
+			" grass_contact=", grass_contact)
+	else:
+		check(lip_gravity > 0.0 and lip_gravity <= 1.2,
+			"The Sabre roll retains landing gravity when the stone lip is still underneath it")
+		check(release_gravity >= 4.9 and release_speed > 2.0,
+			"The Sabre roll resumes full falling gravity after leaving the stone lip")
+		check(not is_instance_valid(zombie), "The Sabre corpse expires after the stone-cap fall")
+		print("LAB_SABRE_STONE_CAP lip_gravity=", lip_gravity, " release_gravity=", release_gravity,
+			" release_speed=", release_speed)
 	lab.free()
 
 
@@ -2107,6 +2130,7 @@ func run() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--arena-stone-cap"):
 		await check_sabre_stone_cap_release()
+		await check_sabre_stone_cap_release(true)
 		await check_baby_sabre_step_release()
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -2286,6 +2310,7 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_shoulder_after_contact")
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
+	await check_sabre_stone_cap_release(true)
 	await check_baby_sabre_step_release()
 	await check_baby_blade_finisher_at_wall(false)
 	await check_baby_blade_finisher_at_wall(true)
