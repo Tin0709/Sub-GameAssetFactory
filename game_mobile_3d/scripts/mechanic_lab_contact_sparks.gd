@@ -18,8 +18,10 @@ const NEON_STREAK_SCALE := Vector2(2.8, 2.2)
 const NEON_STREAK_MIN_PIXELS := 1.1
 const NEON_STREAK_MAX_WIDTH := 0.24
 const NEON_CORE_SIZE := 0.86
+const NEON_CORE_START_SCALE := 0.62
 const NEON_CORE_MIN_PIXELS := 7.5
 const NEON_CORE_MAX_SIZE := 1.10
+const NEON_CORE_MAX_DEPTH_LIFT := 0.24
 const CONTACT_TIME_EPSILON := 0.000000001
 const DEFAULT_TRAVEL_DAMPING := 0.42
 const SPLASH_PEAK_OPACITY := 0.68
@@ -411,6 +413,12 @@ func _process(delta: float) -> void:
 		minimum_width = minf(NEON_STREAK_MAX_WIDTH, NEON_STREAK_MIN_PIXELS * meters_per_pixel)
 		minimum_core_size = minf(NEON_CORE_MAX_SIZE, NEON_CORE_MIN_PIXELS * meters_per_pixel)
 	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
+	var core_lift := Vector3.ZERO
+	if _wall_box_count == 0 and minimum_core_size > NEON_CORE_SIZE * NEON_CORE_START_SCALE:
+		# Pull the distant glow forward along the view axis to clear shallow body
+		# overlap. Keep its projected position and the physical emitter anchor.
+		var dissolve := smoothstep(NEON_CORE_SIZE * NEON_CORE_START_SCALE, NEON_CORE_SIZE * 0.92, minimum_core_size)
+		core_lift = view.z * NEON_CORE_MAX_DEPTH_LIFT * dissolve
 	var count := 0
 	var bounds := AABB()
 	var streak_scale := NEON_STREAK_SCALE if neon_combat else Vector2.ONE
@@ -430,8 +438,8 @@ func _process(delta: float) -> void:
 		var core := neon_combat and spark.burst_core
 		if core:
 			# Dedicate one of the direct hit's existing slots to the impact at its origin.
-			point = spark.contact_point
-			var pulse_size := NEON_CORE_SIZE * lerpf(0.62, 1.0, smoothstep(0.0, 0.28, progress))
+			point = spark.contact_point + core_lift
+			var pulse_size := NEON_CORE_SIZE * lerpf(NEON_CORE_START_SCALE, 1.0, smoothstep(0.0, 0.28, progress))
 			var core_size := maxf(pulse_size, minimum_core_size)
 			basis = Basis(view.x * core_size, view.y * core_size, view.z)
 		var local_point := to_local(point)
