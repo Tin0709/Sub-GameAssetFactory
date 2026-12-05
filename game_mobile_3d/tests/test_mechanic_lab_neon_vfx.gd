@@ -227,6 +227,12 @@ func check_rounded_slash(lab) -> void:
 	var near_clear: PackedVector3Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	check(near_clear == vertices, "A box behind the swing preserves the full rounded glow")
 
+	var rotated := Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(-0.25, 0, -0.25))
+	lab.player.presented_blade_boxes[0] = {"transform": rotated, "size": Vector3(1.45, 1.0, 0.12)}
+	effects.present()
+	var rotated_clear: PackedVector3Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(rotated_clear == vertices, "The empty corner of a rotated post's world bounds preserves the rounded glow")
+
 	lab.player.presented_blade_boxes[0].transform.origin = Vector3(0.75, 0, 0.75)
 	effects.present()
 	var near_blocked: PackedVector3Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
