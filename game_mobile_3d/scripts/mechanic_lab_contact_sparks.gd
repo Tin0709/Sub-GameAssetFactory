@@ -417,8 +417,8 @@ func _process(delta: float) -> void:
 	if _wall_box_count == 0 and minimum_core_size > NEON_CORE_SIZE * NEON_CORE_START_SCALE:
 		# Pull the distant glow forward along the view axis to clear shallow body
 		# overlap. Keep its projected position and the physical emitter anchor.
-		var dissolve := smoothstep(NEON_CORE_SIZE * NEON_CORE_START_SCALE, NEON_CORE_SIZE * 0.92, minimum_core_size)
-		core_lift = view.z * NEON_CORE_MAX_DEPTH_LIFT * dissolve
+		var lift_weight := smoothstep(NEON_CORE_SIZE * NEON_CORE_START_SCALE, NEON_CORE_SIZE * 0.92, minimum_core_size)
+		core_lift = view.z * NEON_CORE_MAX_DEPTH_LIFT * lift_weight
 	var count := 0
 	var bounds := AABB()
 	var streak_scale := NEON_STREAK_SCALE if neon_combat else Vector2.ONE
