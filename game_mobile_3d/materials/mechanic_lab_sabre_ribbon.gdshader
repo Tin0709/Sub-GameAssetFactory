@@ -47,13 +47,17 @@ void fragment() {
 		float arc_length = UV2.x + UV2.y;
 		float sweep = UV2.x / max(arc_length, 0.001);
 		float belly = 4.0 * sweep * (1.0 - sweep);
+		float fullness = belly * belly;
 		float body = belly * smoothstep(2.1, 4.2, arc_length);
 		float center = neon_arc_band.x + 0.155 * body;
-		float width = neon_arc_band.y;
+		// Taper both bands toward the ends. Shorten each cap with its width
+		// so the end stays round even when the visible sweep is short.
+		float width_scale = mix(0.62, 1.0, fullness);
+		float width = neon_arc_band.y * width_scale;
 		float across = (UV.x - center) / width;
-		float end = max(0.0, 1.0 - min(UV2.x, UV2.y));
+		float end = max(0.0, 1.0 - min(UV2.x, UV2.y) / width_scale);
 		float profile = length(vec2(across, end));
-		float core_radius = mix(0.27, 0.42, belly);
+		float core_radius = mix(0.26, 0.46, fullness);
 		// Seat the smaller core caps closer to the ends of the halo.
 		// Each core cap keeps its own radius and fades inside the halo.
 		float core_end = max(0.0, end - (1.0 - core_radius) * 0.8);
