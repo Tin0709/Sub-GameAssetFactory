@@ -8,6 +8,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 varying vec4 spark_color;
 varying float receiver_distance;
 varying flat int cover_slot;
+varying flat int contact_glint;
 varying vec3 spark_world;
 uniform float opacity_scale = 1.0;
 uniform bool neon = false;
@@ -19,7 +20,9 @@ uniform vec4 cover_axes[150];
 void vertex() {
 	spark_color = INSTANCE_CUSTOM;
 	receiver_distance = dot(COLOR.rg * 2.0 - 1.0, VERTEX.xy) + COLOR.b;
-	cover_slot = int(round(COLOR.a * 255.0));
+	int effect = int(round(COLOR.a * 255.0));
+	contact_glint = effect >= 128 && effect < 255 ? 1 : 0;
+	cover_slot = effect - contact_glint * 128;
 	spark_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -47,10 +50,22 @@ void fragment() {
 	ALPHA = spark_color.a * opacity_scale;
 	if (neon) {
 		vec2 p = abs(UV * 2.0 - 1.0);
-		float taper = 1.0 - smoothstep(0.52, 1.0, p.y + p.x * 0.35);
-		float core = 1.0 - smoothstep(0.10, 0.69, p.x);
-		vec3 tint = lab_neon_hue(neon_palette, UV.y);
-		ALBEDO = mix(tint, vec3(2.1, 2.3, 2.68), core * taper);
-		ALPHA *= taper * (0.48 + 0.95 * core);
+		if (contact_glint != 0) {
+			float diamond = p.x + p.y;
+			float ray = max(p.x, p.y) + min(p.x, p.y) * 4.0;
+			float rim = 1.0 - smoothstep(0.02, 0.15, abs(diamond - 0.60));
+			float cross = 1.0 - smoothstep(0.12, 0.91, ray);
+			float core = 1.0 - smoothstep(0.08, 0.48, diamond);
+			float halo = 1.0 - smoothstep(0.12, 0.98, length(p));
+			vec3 tint = lab_neon_hue(neon_palette, 0.85);
+			ALBEDO = mix(tint, vec3(2.10, 2.30, 2.68), core);
+			ALPHA *= max(max(core, cross * 0.78), max(rim * 0.70, halo * 0.36));
+		} else {
+			float taper = 1.0 - smoothstep(0.52, 1.0, p.y + p.x * 0.35);
+			float core = 1.0 - smoothstep(0.10, 0.69, p.x);
+			vec3 tint = lab_neon_hue(neon_palette, UV.y);
+			ALBEDO = mix(tint, vec3(2.1, 2.3, 2.68), core * taper);
+			ALPHA *= taper * (0.48 + 0.95 * core);
+		}
 	}
 }

@@ -10,6 +10,8 @@ const CAPACITY := 250
 const COVER_IMPACT_LIMIT := 25
 const COVER_BOXES_PER_IMPACT := 2
 const NO_COVER_SLOT := 255
+const NO_COVER_GLINT := 254
+const GLINT_COVER_BIT := 128
 const COLOR_DIVISOR := 250.0
 const COLOR_CURVE_SAMPLES := 128
 const SIZE_CURVE_SAMPLES := 103
@@ -18,6 +20,8 @@ const SIZE_CURVE_SAMPLES := 103
 const CHARGED_ACCENT_RGB := Vector3(0.058977, 0.587809, 1.0)
 const SURFACE_GAP := 0.003
 const OPEN_SPRITE := Color(0.5, 0.5, 1.0)
+const GLINT_MIN_PIXELS := 7.5
+const GLINT_MAX_SIZE := 1.10
 
 class ContactCapsule:
 	var bottom: Vector3
@@ -47,6 +51,7 @@ class Spark:
 	var colors: PackedFloat32Array
 	var surface := Plane()
 	var cover: Dictionary
+	var glint_point := Vector3.INF
 
 var _particles: Array[Spark] = []
 var _draw_sparks: Array[Spark] = []
@@ -175,7 +180,8 @@ func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: floa
 	for i in forward_count:
 		var velocity := _cone_direction(axis, 0.2) * _random.randf_range(11.0, 20.0)
 		_spawn(outside, velocity, -axis * 1.5, Vector2(_random.randf_range(0.08, 0.13), 0.08),
-			_random.randf_range(0.2, 0.4), 9.0, forward_colors, first_step, birth_frame, surface, cover, shown_tick)
+			_random.randf_range(0.2, 0.4), 9.0, forward_colors, first_step, birth_frame, surface, cover,
+			shown_tick, i == 0 and not on_terrain and living_capsule != null)
 	var sphere_count := int(_random.randi_range(4, 5) * spawn_count_scale)
 	for i in sphere_count:
 		var offset := _cone_direction(Vector3.UP, 1.0) * (0.30 * pow(_random.randf(), 1.0 / 3.0))
@@ -208,7 +214,7 @@ func _cone_direction(axis: Vector3, spread: float) -> Vector3:
 
 func _spawn(point: Vector3, velocity: Vector3, acceleration: Vector3, size: Vector2,
 		lifetime: float, drag: float, colors: PackedFloat32Array, first_step: float, birth_frame: int,
-		surface: Plane, cover: Dictionary, shown_tick: float) -> void:
+		surface: Plane, cover: Dictionary, shown_tick: float, contact_glint := false) -> void:
 	var spark := _particles[_slot]
 	_first_slot = mini(_first_slot, _slot)
 	_last_slot = maxi(_last_slot, _slot)
@@ -229,6 +235,7 @@ func _spawn(point: Vector3, velocity: Vector3, acceleration: Vector3, size: Vect
 	spark.colors = colors
 	spark.surface = surface
 	spark.cover = cover
+	spark.glint_point = point if contact_glint else Vector3.INF
 	_active_count = mini(CAPACITY, _active_count + 1)
 
 static func _step_velocity(spark: Spark, step: float) -> Vector3:
@@ -327,8 +334,15 @@ func present(shown_tick := -1.0) -> void:
 		multimesh.custom_aabb = AABB()
 		multimesh.visible_instance_count = 0
 		return
-	var camera := get_viewport().get_camera_3d()
+	var viewport := get_viewport()
+	var camera := viewport.get_camera_3d()
 	var view := camera.global_basis if camera != null else Basis.IDENTITY
+	var minimum_glint_size := 0.0
+	if neon_combat and camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		var render_size := viewport.get_visible_rect().size * viewport.get_stretch_transform().get_scale()
+		var axis_pixels := render_size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else render_size.x
+		var render_pixels := maxf(1.0, axis_pixels * viewport.scaling_3d_scale)
+		minimum_glint_size = minf(GLINT_MAX_SIZE, GLINT_MIN_PIXELS * camera.size / render_pixels)
 	var inverse := global_transform.affine_inverse()
 	var cover_slots: Dictionary[int, int] = {}
 	var covers: Array[Dictionary] = []
@@ -389,6 +403,14 @@ func present(shown_tick := -1.0) -> void:
 			length_axis = view.y
 		var width_axis := length_axis.cross(view.z)
 		var sprite := Basis(width_axis * size.x, length_axis * size.y, view.z)
+		var glint := neon_combat and spark.glint_point.is_finite()
+		if glint:
+			# Use one forward sprite as a short, stationary living-contact cue.
+			point = spark.glint_point
+			var pulse := lerpf(0.55, 0.82, smoothstep(0.0, 0.22, life_fraction))
+			var width := maxf(pulse, minimum_glint_size)
+			sprite = Basis(view.x * width, view.y * width, view.z)
+			color.a = 1.0 - smoothstep(0.06, 0.45, life_fraction)
 		var plane_data := OPEN_SPRITE
 		if not spark.surface.normal.is_zero_approx():
 			var normal := spark.surface.normal
@@ -400,6 +422,7 @@ func present(shown_tick := -1.0) -> void:
 				# Keep the Niagara palette in INSTANCE_CUSTOM.
 				slope /= span
 				plane_data = Color(0.5 + 0.5 * slope.x, 0.5 + 0.5 * slope.y, clearance / span)
+		var cover_index := NO_COVER_SLOT
 		if not spark.cover.is_empty() and not spark.cover.axes.is_empty():
 			var id: int = spark.cover.id
 			var slot: int = cover_slots.get(id, NO_COVER_SLOT)
@@ -407,7 +430,11 @@ func present(shown_tick := -1.0) -> void:
 				slot = covers.size()
 				cover_slots[id] = slot
 				covers.append(spark.cover)
-			plane_data.a = float(slot) / NO_COVER_SLOT
+			cover_index = slot
+		if glint:
+			# Keep the existing cover lookup while encoding the glint in the same byte.
+			cover_index = NO_COVER_GLINT if cover_index == NO_COVER_SLOT else cover_index + GLINT_COVER_BIT
+		plane_data.a = float(cover_index) / NO_COVER_SLOT
 		var pose := inverse * Transform3D(sprite, point)
 		var sprite_bounds := pose * mesh_bounds
 		bounds = sprite_bounds if visible_count == 0 else bounds.merge(sprite_bounds)
