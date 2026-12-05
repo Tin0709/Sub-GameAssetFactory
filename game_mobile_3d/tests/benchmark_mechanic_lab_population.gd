@@ -12,7 +12,7 @@ extends SceneTree
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
 ## Add --camera-size=30 to set the initial orthographic zoom.
 ## Add --view-audit to count living zombie centers and outstanding poses before each draw.
-## Add --peer-chain-audit to sample which live blockers terminate stalled pursuit chains.
+## Add --peer-chain-audit to sample pursuit motion and trace chains of live blockers.
 ## Add --hud-spawn to measure the real paced Spawn button before the combat workload.
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
 ## Add --hide-contact-sparks to measure the same simulated bursts without drawing them.
@@ -116,6 +116,7 @@ var peer_chain_interval_ticks := 0
 var peer_chain_sample_ticks := 0
 var peer_chain_samples := 0
 var peer_chain_counts: Dictionary[String, int] = {}
+var pursuit_motion_counts: Dictionary[String, int] = {}
 var view_audit := false
 var view_samples := 0
 var peak_zombies_in_frustum := 0
@@ -750,6 +751,7 @@ func start_phase(name: String) -> void:
 	phase_started_tick = Engine.get_physics_frames()
 	phase = name
 	peer_chain_counts.clear()
+	pursuit_motion_counts.clear()
 	peer_chain_sample_ticks = 0
 	peer_chain_samples = 0
 	view_samples = 0
@@ -807,9 +809,19 @@ func sample_peer_chains() -> void:
 	var visited: Dictionary[int, bool] = {}
 	var target_position: Vector3 = lab.player.global_position
 	for origin: Zombie in group.get_children():
-		if origin.health <= 0 or not origin._target_aggressive or not origin._target_visible \
-				or not origin._blocked_walk or origin._blocking_zombie_id == 0 \
-				or origin.get_real_velocity().slide(Vector3.UP).length_squared() >= 0.10 ** 2:
+		if origin.health <= 0 or not origin._target_aggressive or not origin._target_visible:
+			continue
+		var moving := origin.get_real_velocity().slide(Vector3.UP).length_squared() >= 0.10 ** 2
+		var peer_blocked := origin._blocked_walk and origin._blocking_zombie_id != 0
+		var offset_to_sighting := (origin._last_seen_position - origin.global_position).slide(Vector3.UP)
+		var approach := origin._melee_approach + origin.MELEE_RANGE_TOLERANCE
+		var state := origin._living_state(origin.animation.current_animation)
+		if offset_to_sighting.length_squared() > approach * approach \
+				and state != Zombie.ATTACK and state != Zombie.STAGGER and state != Zombie.SPAWN:
+			# Count stationary pursuers even when they have stopped requesting motion.
+			var motion := "moving" if moving else ("still_with_peer_blocker" if peer_blocked else "still_other")
+			pursuit_motion_counts[motion] = pursuit_motion_counts.get(motion, 0) + 1
+		if moving or not peer_blocked:
 			continue
 		var actor := origin
 		var depth := 0
@@ -1007,6 +1019,7 @@ func finish_phase() -> void:
 		print("POPULATION_PEER_CHAINS ", JSON.stringify({
 			"cycle": cycle, "population": population, "phase": phase, "sample_ticks": peer_chain_sample_ticks,
 			"samples": peer_chain_samples, "endpoints_by_depth": peer_chain_counts,
+			"pursuit_motion": pursuit_motion_counts,
 		}))
 	if state_hasher != null:
 		print("POPULATION_STATE ", JSON.stringify({
