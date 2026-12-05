@@ -2838,7 +2838,7 @@ func check_timed_projectile_impact_audio() -> void:
 						check(slot >= pool_start and slot < pool_start + audio.VOICES_PER_POOL
 							and audio._voice_groups.slice(0, audio.VOICES_PER_POOL).count(&"sword_hit") == audio.VOICES_PER_POOL
 							and ongoing_flight != null and ongoing_flight.playing
-							and voice.bus == audio._output_bus(lab._audio_mix.Layer.WEAPON),
+							and voice.bus == audio._output_bus(lab._lab_audio_mix.Layer.WEAPON),
 							"The %s keeps every protected onset and uses the spare voice on the weapon bus" % label)
 						audio.play_weapon_contact(clearance, &"hit")
 						check(audio._voice_groups.count(&"hit") == 0, "Only one confirmed hit can borrow a flight voice")
@@ -2889,7 +2889,7 @@ func check_timed_projectile_impact_audio() -> void:
 					lab._set_combat_audio(false)
 					check(not voice.playing and voice.stream == null, "Muting still stops the retained %s impact" % label)
 						if full_flight:
-							check(voice.bus == audio._output_bus(lab._audio_mix.Layer.ZOMBIE),
+							check(voice.bus == audio._output_bus(lab._lab_audio_mix.Layer.ZOMBIE),
 								"Stopping a borrowed step voice restores its original bus")
 			weapon.bolt_impact.disconnect(record_hit)
 			weapon.bolt_ended.disconnect(record_end)
