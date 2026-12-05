@@ -143,7 +143,11 @@ void fragment() {
 		float echo_gaps = mix(0.24, 1.0, step(1.0, mod(sector + 12.0, 3.0)));
 		float hue = clamp(front * 0.86 + core * 0.14, 0.0, 1.0);
 		vec3 rim = lab_neon_hue(neon_palette, hue);
-		ALBEDO = mix(rim, vec3(2.42, 2.36, 2.23), core * 0.72);
+		// The leading rim keeps the weapon colour. The wake takes its tint
+		// from the surface sampled at the instant of impact.
+		float surface_weight = smoothstep(0.055, 0.135, -distance_from_front);
+		vec3 wake = mix(rim, tint.rgb * 1.35, surface_weight);
+		ALBEDO = mix(wake, vec3(2.42, 2.36, 2.23), core * 0.72);
 		strength = clamp(max(front * 0.64, echo * echo_gaps * 0.56) + skirt * 0.18 + core * 0.36, 0.0, 1.0);
 	}
 	ALPHA = strength * (1.0 - smoothstep(0.05, 1.0, progress)) * opacity_scale;
