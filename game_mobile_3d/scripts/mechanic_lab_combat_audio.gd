@@ -1025,7 +1025,7 @@ func register_zombie_step_surface(surface: String, samples: Array) -> void:
 	if ZOMBIE_STEP_SURFACE_GROUPS.has(surface) and not samples.is_empty():
 		_groups[ZOMBIE_STEP_SURFACE_GROUPS[surface]] = samples
 
-func queue_zombie_step(point: Vector3, surface: String) -> void:
+func queue_zombie_step(point: Vector3, surface := "grass") -> void:
 	if not enabled or not is_instance_valid(zombie_listener):
 		return
 	var group: StringName = ZOMBIE_STEP_SURFACE_GROUPS.get(surface, &"zombie_step")
