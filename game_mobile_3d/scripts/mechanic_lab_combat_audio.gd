@@ -715,7 +715,21 @@ func _finish_weapon_samples(group: StringName) -> void:
 
 func _play_weapon_cue(group: StringName, point: Vector3, gain: float, cue: WeaponCue = WeaponCue.TRANSIENT) -> void:
 	_finish_weapon_samples(group)
-	_play(group, point, gain, -1, false, false, cue)
+	if _play(group, point, gain, -1, false, false, cue) != null or cue != WeaponCue.CONTACT:
+		return
+	# A confirmed contact can use one idle flight voice on the same weapon bus.
+	# Keep the other flight slots available and leave pending flight ownership intact.
+	var slot := (FLIGHT_POOL + 1) * VOICES_PER_POOL - 1
+	if _voices.size() <= slot:
+		return
+	var voice := _voices[slot]
+	if voice.playing or _flight_targets.has(voice):
+		return
+	var stream := _next_stream(group)
+	if stream != null:
+		_started_frames[slot] = Engine.get_physics_frames()
+		_voice_groups[slot] = group
+		_start_spatial_voice(voice, stream, point, gain)
 
 func crossbow_switched(equipped: bool, point: Vector3) -> void:
 	if enabled:
