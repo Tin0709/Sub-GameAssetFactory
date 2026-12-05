@@ -1068,6 +1068,64 @@ func check_visible_wall_retargets() -> void:
 	await check_visible_wall_retarget(true, 100, deg_to_rad(26.0), -1.0)
 	await check_visible_wall_retarget(true, 1, 0.0, 1.0, false)
 
+func check_reopened_wall_flank(baby: bool, keep_blocked := false) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	var player: CharacterBody3D = lab.player
+	player.set_physics_process(false)
+	var height := 0.4 if baby else 0.7
+	add_wall(lab, Vector3.UP * height * 0.5, Vector3(2.8, height, 0.3), 0.0)
+	var group := spawn_detour_group(lab, 100, baby)
+	if group == null:
+		lab.free()
+		return
+	group.set_actions_stuff_animation(true)
+	var chaser := group.get_child(0) as ZOMBIE
+	chaser.position = Vector3(0.0, 0.02, -2.2)
+	player.position = Vector3(0.35 if baby else 0.8, 0.02, 1.15 if baby else 1.65)
+	var blockers: Array[Node3D] = []
+	for i in 3:
+		var blocker := group.get_child(i + 1) as Node3D
+		blocker.position = Vector3(-0.75 - i * 0.65, 0.02, -0.52)
+		blockers.append(blocker)
+	var hits: Array[int] = []
+	chaser.melee_hit.connect(func(damage): hits.append(damage))
+	var picked_first := -1
+	var opened := -1
+	var switched := -1
+	var hit_tick := -1
+	var lost_sight := false
+	for tick in 260:
+		await physics_frame
+		var waypoint := chaser._chase_detour
+		if picked_first < 0:
+			if not waypoint.is_finite() or waypoint.x <= 0.3:
+				continue
+			picked_first = tick
+			player.position.x = -1.8
+		if tick - picked_first == 12 and not keep_blocked:
+			for blocker in blockers:
+				blocker.global_position.z -= 3.0
+			opened = tick
+		if switched < 0 and waypoint.is_finite() and waypoint.x < -0.3:
+			switched = tick
+		lost_sight = lost_sight or not chaser._target_visible
+		if not hits.is_empty():
+			hit_tick = tick
+			break
+	var expected_damage := ZOMBIE.BABY_MELEE_DAMAGE if baby else ZOMBIE.MELEE_DAMAGE
+	if picked_first < 0 or hit_tick < 0 or hits != [expected_damage] or lost_sight:
+		failures.append("The reopened flank fixture should keep sight and reach melee with normal damage")
+	if keep_blocked and switched >= 0:
+		failures.append("The zombie should retain its first route while the other flank stays closed")
+	elif not keep_blocked and (opened < 0 or switched <= opened or switched - opened > 8):
+		failures.append("The zombie should take the reopened flank without another change in target position")
+	print("LAB_REOPENED_FLANK baby=", baby, " keep_blocked=", keep_blocked,
+		" first=", picked_first, " open=", opened, " switch=", switched, " hit=", hit_tick, " damage=", hits)
+	lab.free()
+	await physics_frame
+
 func check_windup_turn(baby: bool, crowd: int, move_after_focus: bool) -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
@@ -1258,6 +1316,9 @@ func run() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--visible-wall-retarget"):
 		await check_visible_wall_retargets()
+		await check_reopened_wall_flank(false)
+		await check_reopened_wall_flank(true)
+		await check_reopened_wall_flank(false, true)
 		print("LAB_VISIBLE_WALL_RETARGET_DONE failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -1328,6 +1389,9 @@ func run() -> void:
 	await check_direct_approach_blocked_by_peer(true, deg_to_rad(27.0))
 	await check_shifted_wall_shortcuts()
 	await check_visible_wall_retargets()
+	await check_reopened_wall_flank(false)
+	await check_reopened_wall_flank(true)
+	await check_reopened_wall_flank(false, true)
 	await check_windup_tracking()
 	await check_detour(1, 0.0, false)
 	await check_detour(100, deg_to_rad(27.0), true)
