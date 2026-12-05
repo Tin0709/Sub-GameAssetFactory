@@ -2592,6 +2592,39 @@ func _recover_first_wall_shoulder(joint: PhysicalPart, state: PhysicsDirectBodyS
 	return true
 
 
+func _stabilize_baby_step_hip() -> void:
+	if only_lab_floor or use_tuned_floor_support or not _limit_first_contact_stretch \
+			or floor_impact_blend <= 0.0 or floor_impact_blend >= EARLY_FLOOR_LIFT_BLEND_END:
+		return
+	var core := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
+	if core == null or core.get_contact_count() != 0:
+		return
+	var floor := _flat_floor.get_parent() as StaticBody3D
+	if floor == null:
+		return
+	for joint in _source_anchor_projections:
+		if joint.name not in ["Leg.L", "Leg.R"]:
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(joint.rid)
+		if state == null or state.get_contact_count() != 0 or state.linear_velocity.y >= 0.0:
+			continue
+		var parent_frame := core.transform * joint.parent_frame
+		var child_frame := state.transform * joint.child_frame
+		var alignment := parent_frame.basis.x.dot(child_frame.basis.x)
+		if alignment <= 0.0 or alignment > BABY_PINNED_HIP_APPROACH_COS \
+				or parent_frame.origin.distance_squared_to(child_frame.origin) <= SOURCE_ANCHOR_TOLERANCE ** 2:
+			continue
+		# A descending leg can reach the raised surface before the solver
+		# reports its contact. Confirm the other foot is already loaded there.
+		if not _test_projection_motion(joint.body, state.transform, state.linear_velocity * state.step, floor.get_rid()) \
+				or _projection_hit.get_collision_normal().y < MIN_SUPPORT_NORMAL_Y:
+			continue
+		var raised := _projection_hit.get_collider() as StaticBody3D
+		var other: PhysicalBone3D = bodies["Leg.R" if joint.name == "Leg.L" else "Leg.L"]
+		if raised != null and _body_supported_by(other, raised):
+			_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
+
+
 func _head_supported_on_other_terrain(floor_body: PhysicsBody3D) -> bool:
 	var head: PhysicalBone3D = bodies.Head
 	var state := PhysicsServer3D.body_get_direct_state(head.get_rid())
@@ -2888,6 +2921,7 @@ func _project_source_anchors() -> void:
 		_recover_baby_floor_anchors()
 		if lab_floor and not use_tuned_wall_sweep and (not _limit_first_contact_stretch or not only_lab_floor):
 			_stabilize_baby_contact_leg_cones()
+			_stabilize_baby_step_hip()
 	# The head box can touch the wall before its center reaches the wall sweep.
 	if use_baby_floor_anchors and use_tuned_wall_sweep and _baby_neck_needs_wall_recovery():
 		use_baby_floor_anchors = false
