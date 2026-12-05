@@ -653,7 +653,7 @@ func _ready() -> void:
 			_zombie_damage_numbers.health_bars = bars
 			$CombatEffects.add_child(_zombie_damage_numbers)
 			$Zombies.damage_numbers = _zombie_damage_numbers
-		player.grounded_melee_aim = $Zombies.aim_sabre
+		player.grounded_melee_aim = _aim_grounded_attack
 		player.bow_target = $Zombies.track_bow_aim
 		player.bow_drawn.connect(_on_bow_drawn)
 		player.bow_released.connect(_on_bow_released)
@@ -1662,12 +1662,17 @@ func _set_bow_ammo(amount: int) -> void:
 	if _equipped_weapon == Weapon.BOW:
 		$CombatHUD/CrossbowAmmo.text = "Mũi tên  %d / %d" % [amount, Bow.AMMO_LIMIT]
 
+func _aim_grounded_attack(index: int, serial: int, movement: Vector3) -> Vector3:
+	if player.keeps_manual_melee_aim(serial):
+		return player.visual.global_basis.z.slide(Vector3.UP)
+	return $Zombies.aim_sabre(index, serial, movement)
+
 func _on_grounded_attack(index: int, clip: String, serial: int, sample_time: float) -> void:
 	_ground_outline_contact_serial = serial
 	_ground_outline_contact_time = player.crossbow_release_pose_time if clip == CrossPollinator.SHOT else sample_time
 	if clip != CrossPollinator.SHOT:
 		_grounded_impact_clock = sample_time
-		$Zombies.strike_sabre(index, clip, serial, player.combat_requested)
+		$Zombies.strike_sabre(index, clip, serial, player.combat_requested or player.keeps_manual_melee_aim(serial))
 		_grounded_impact_clock = -1.0
 		return
 	var forward: Vector3 = player.visual.global_basis.z.normalized()
@@ -1880,7 +1885,8 @@ func _update_time_label() -> void:
 	$HUD/TimeOfDay.text = "%02d:%02d  ·  T đổi giờ" % [floori(minutes / 60.0), minutes % 60]
 
 func _present_aim_outline() -> void:
-	if player.is_dead or player.combat_requested or not player.review_clip.is_empty():
+	if player.is_dead or player.combat_requested or not player.review_clip.is_empty() \
+			or player.keeps_manual_melee_aim(player.combo.serial):
 		$Zombies.present_target_outline(-1, false)
 		return
 	var display_time: float = player.render_presenter.display_clock

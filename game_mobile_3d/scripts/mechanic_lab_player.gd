@@ -100,6 +100,7 @@ var hitstop_seconds := 0.0:
 			_pending_hitstop_serial = -1
 			combo.impact_pause_left = 0.0
 var _pending_hitstop_serial := -1
+var _manual_melee_serial := -1
 var _takeoff_attack_pressed := false
 var _brake_run_motion := Vector2.ZERO
 var _brake_run_seconds := 0.0
@@ -345,6 +346,10 @@ func _post_landing_step_interval() -> float:
 
 func _physics_process(delta: float) -> void:
 	var was_grounded := _grounded
+	# Preserve a deliberate turn through this impact after the turn key is released.
+	if was_grounded and combo.ground_windup_active() and not bow_equipped and not crossbow_equipped \
+			and (_q != _c or _right):
+		_manual_melee_serial = combo.serial
 	var attack_pressed := _takeoff_attack_pressed
 	var keep_attack_held: bool = combo.held
 	_takeoff_attack_pressed = false
@@ -565,11 +570,15 @@ func _pick_crowd_slide() -> void:
 	_crowd_slide_left = short_reach if best.is_zero_approx() else CROWD_SLIDE_REACH
 
 func reset_actor() -> void:
+	_manual_melee_serial = -1
 	_auto_step.reset()
 	_crowd_support = Vector3.ZERO
 	_crowd_push_off_available = true
 	_clear_crowd_slide()
 	super.reset_actor()
+
+func keeps_manual_melee_aim(serial: int) -> bool:
+	return serial == _manual_melee_serial and not bow_equipped and not crossbow_equipped
 
 func _clear_crowd_slide() -> void:
 	_crowd_slide = Vector3.ZERO
