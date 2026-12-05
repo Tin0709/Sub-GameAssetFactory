@@ -146,7 +146,10 @@ func _rounded_ribbon_clears_boxes(bounds: AABB) -> bool:
 	for box in presented_blade_boxes:
 		var pose: Transform3D = box.transform
 		var size: Vector3 = box.size
-		if padded.intersects(pose * AABB(-size * 0.5, size)):
+		var local_box := AABB(-size * 0.5, size)
+		# World bounds include empty corners around a rotated box. Require
+		# overlap in its own axes as well before falling back to fragment clipping.
+		if padded.intersects(pose * local_box) and (pose.affine_inverse() * padded).intersects(local_box):
 			return false
 	return true
 
