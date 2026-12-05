@@ -231,8 +231,26 @@ func check_run_to_walk_dust(lab, dust) -> void:
 		print("RUN_TO_WALK surface=", lab.FLOOR_SURFACES[floor_index], " changed_at=", change_tick, " events=", events)
 		Input.action_release("move_forward")
 		Input.action_release("sprint")
-	player.braking_foot_contact.disconnect(record)
 	lab._select_floor_surface(0)
+	lab.reset_player()
+	events.clear()
+	for i in 15:
+		await physics_frame
+	Input.action_press("move_forward")
+	for i in 45:
+		await physics_frame
+	Input.action_press("move_forward", 0.90)
+	for i in 20:
+		await physics_frame
+	check(events.is_empty() and player.current_speed > 5.0, "A small change in analog input keeps the run without a braking puff")
+	Input.action_press("move_forward", 0.50)
+	for i in 25:
+		await physics_frame
+	check(events.size() == 1 and player.current_speed < 4.0,
+		"A sharp drop in analog input emits one braking puff while continuing forward")
+	print("RUN_TO_WALK analog events=", events)
+	Input.action_release("move_forward")
+	player.braking_foot_contact.disconnect(record)
 	lab.reset_player()
 	await physics_frame
 
