@@ -1353,7 +1353,8 @@ func check_baby_sabre_wall_roll(attack_handoff := false) -> void:
 	lab.free()
 
 
-func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
+func check_sabre_corner_anchor(part: StringName, fixture := &"",
+		death_strike := Zombie.DeathStrike.SABRE_FINISHER, strike_strength := 800.0) -> void:
 	var serial := 1951
 	var origin := Vector3(-3.04346967, 0.02, -3.65672040)
 	var yaw := -2.62890291
@@ -1731,8 +1732,7 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 	zombie.animation.seek(phase, true)
 	zombie.ragdoll.sample(1.0 / 60.0)
 	zombie.ragdoll.sample(1.0 / 60.0)
-	zombie.take_hit(100, strike, Vector2.ZERO, 0.0,
-		800.0, Zombie.DeathStrike.SABRE_FINISHER)
+	zombie.take_hit(100, strike, Vector2.ZERO, 0.0, strike_strength, death_strike)
 	zombie.set_physics_process(true)
 	var gap_peak := 0.0
 	var rig_gap_peak := 0.0
@@ -1773,7 +1773,8 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 	if is_finite(allowed_rebound):
 		check(landed_rebound < allowed_rebound, "The zombie's chest settles after the Sabre wall fall")
 	print("LAB_SABRE_CORNER_ANCHOR baby=", spawn_baby, " part=", part, " fixture=", fixture, " gap_m=", gap_peak, " rig_gap_m=", rig_gap_peak,
-		" wall_ticks=", wall_ticks, " floor_overlap_m=", floor_overlap, " landed_rebound_m=", landed_rebound)
+		" wall_ticks=", wall_ticks, " floor_overlap_m=", floor_overlap, " landed_rebound_m=", landed_rebound,
+		" strike=", death_strike, " strength=", strike_strength)
 	lab.free()
 
 
@@ -2039,6 +2040,13 @@ func check_ranged_attack_handoff() -> void:
 
 
 func run() -> void:
+	if "--seated-shoulder-wall-overlap" in OS.get_cmdline_user_args():
+		await check_sabre_corner_anchor(&"Arm.L", &"seated_shoulder_wall_overlap", Zombie.DeathStrike.GROUND, 500.0)
+		await check_sabre_corner_anchor(&"Arm.L", &"seated_shoulder_wall_overlap", Zombie.DeathStrike.GROUND)
+		await check_sabre_corner_anchor(&"Arm.L", &"seated_shoulder_wall_overlap")
+		print("LAB_SEATED_SHOULDER_WALL failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--baby-blade-finisher-hip" in OS.get_cmdline_user_args():
 		await check_baby_blade_finisher_at_wall(false)
 		await check_baby_blade_finisher_at_wall(true)
@@ -2319,6 +2327,8 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.R", &"loaded_rear_shoulder")
 	await check_sabre_corner_anchor(&"Arm.L", &"shoulder_and_head_enter_corner")
 	await check_sabre_corner_anchor(&"Arm.L", &"seated_shoulder_wall_overlap")
+	await check_sabre_corner_anchor(&"Arm.L", &"seated_shoulder_wall_overlap", Zombie.DeathStrike.GROUND, 500.0)
+	await check_sabre_corner_anchor(&"Arm.L", &"seated_shoulder_wall_overlap", Zombie.DeathStrike.GROUND)
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_between_walls")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_wall")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_deep_corner")
