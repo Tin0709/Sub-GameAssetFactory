@@ -218,8 +218,11 @@ func run() -> void:
 	old_preset.set_value("preset", "settings", {"launch": 100.0})
 	old_preset.save(folder.path_join("b.cfg"))
 	select_frame_rate(lab, 60)
+	check(lab._select_arena_layout(3) and lab.player.auto_step_enabled, "The live Lab starts on the step arena")
 	select_action(lab, 3)
 	check(Engine.max_fps == 75, "Loading a preset saved before the FPS control inherits the app cap")
+	check(lab.get_node("ArenaFixtures").get_child_count() == 0 and not lab.player.auto_step_enabled,
+		"Loading a preset without an arena restores the default open floor")
 	check(values_match(lab, baseline, 100, false), "Older presets use reference physics values for the added controls")
 	check(lab.get_node("HUD/CrowdComposition").get_selected_id() == 0, "Older presets use the default adult crowd")
 	check_impact_values(lab, 100.0, 100.0)
@@ -230,6 +233,7 @@ func run() -> void:
 	Engine.max_fps = 45
 	lab.free()
 	check(Engine.max_fps == 45, "Leaving a Lab preserves a newer external cap change")
+	await check_bad_retry_fixture()
 	await check_preset_trials()
 	Engine.max_fps = starting_cap
 	for file in ["a.cfg", "b.cfg"]:
@@ -237,6 +241,26 @@ func run() -> void:
 	DirAccess.remove_absolute(folder)
 	print("MECHANIC_LAB_PRESETS ", JSON.stringify({"failures": failures}))
 	quit(int(not failures.is_empty()))
+
+func check_bad_retry_fixture() -> void:
+	var lab := make_lab()
+	current_scene = lab
+	lab._spawn_zombie()
+	for fixture in [{"weapon": -1}, {"skin": -1}, "invalid"]:
+		var config := ConfigFile.new()
+		config.set_value("preset", "settings", {"crowd_count": 10})
+		config.set_value("preset", "trial", fixture)
+		config.save(folder.path_join("b.cfg"))
+		select_action(lab, 6)
+		await process_frame
+		var retained := is_instance_valid(lab) and current_scene == lab
+		check(retained and lab.get_node("Zombies").get_child_count() == 1,
+			"Retrying a malformed fixture keeps the current Lab and crowd (%s)" % fixture)
+		if not retained:
+			await process_frame
+			break
+	if is_instance_valid(current_scene):
+		current_scene.free()
 
 func check_preset_trials() -> void:
 	var lab := make_lab()
@@ -282,7 +306,7 @@ func check_preset_trials() -> void:
 		check(first.hour == 16.5 and first.zoom == 12.0 and first.player_hp == 100 and first.living_enabled
 			and not first.audio, "Retry A restores the view and releases a healthy player and active zombies in silence")
 		check(first.skin == hank and first.hank_visible, "Retry A restores the saved Hank appearance")
-	var second := await retry_trial(lab, 5)
+	var second := await retry_trial(lab, 5, true)
 	check(not first.is_empty() and first == second, "Two retries of A start with identical transforms and HP")
 	lab = current_scene
 	var sabre: int = lab.Weapon.SABRE
@@ -298,11 +322,12 @@ func check_preset_trials() -> void:
 	if is_instance_valid(current_scene):
 		current_scene.free()
 
-func retry_trial(lab: Node3D, index: int) -> Dictionary:
+func retry_trial(lab: Node3D, index: int, perturb_controls := false) -> Dictionary:
 	var start: Dictionary = {}
 	var lab_id := lab.get_instance_id()
 	select_action(lab, index)
 	var replacement: Node3D
+	var attempted := false
 	for frame in 900:
 		await process_frame
 		if not start.is_empty():
@@ -328,7 +353,22 @@ func retry_trial(lab: Node3D, index: int) -> Dictionary:
 					"launch": group.ragdoll_launch_multiplier, "player": replacement.player.global_transform,
 					"audio": replacement.get_node("HUD/CombatAudioToggle").button_pressed,
 				}), CONNECT_ONE_SHOT)
+		if perturb_controls and not attempted and is_instance_valid(replacement) and replacement._crowd_spawns_left > 0:
+			attempted = true
+			var prior_hour: float = replacement.showcase.hour
+			var prior_zoom: float = replacement.camera.size
+			var time_key := InputEventKey.new()
+			time_key.physical_keycode = KEY_T
+			time_key.pressed = true
+			root.push_input(time_key)
+			var zoom_event := InputEventMouseButton.new()
+			zoom_event.button_index = MOUSE_BUTTON_WHEEL_UP
+			zoom_event.pressed = true
+			root.push_input(zoom_event)
+			check(replacement.showcase.hour == prior_hour and replacement.camera.size == prior_zoom,
+				"User input cannot change time or zoom while the saved crowd is being created")
 	check(not is_instance_valid(lab), "Retry replaced the old Lab scene")
+	check(not perturb_controls or attempted, "The retry test exercised actual input during preparation")
 	if start.is_empty() and is_instance_valid(replacement):
 		failures.append("Retry failed to become ready: " + replacement.get_node("HUD/SpawnStatus").text)
 	return start
