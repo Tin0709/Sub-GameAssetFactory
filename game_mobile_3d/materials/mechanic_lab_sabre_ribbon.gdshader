@@ -47,12 +47,12 @@ void fragment() {
 		float sweep = UV2.x / max(UV2.x + UV2.y, 0.001);
 		float belly = sin(PI * sweep);
 		belly *= belly;
-		float center = neon_arc_band.x + 0.025 * belly;
-		float width = neon_arc_band.y + 0.065 * belly;
+		float center = neon_arc_band.x + 0.015 * belly;
+		float width = neon_arc_band.y + 0.090 * belly;
 		float across = (UV.x - center) / width;
 		float end = max(0.0, 1.0 - min(UV2.x, UV2.y));
 		float profile = length(vec2(across, end));
-		float core_radius = mix(0.24, 0.36, belly);
+		float core_radius = mix(0.27, 0.42, belly);
 		float core = (1.0 - smoothstep(0.05, core_radius, profile)) * mix(0.53, 1.0, leading);
 		float halo = 1.0 - smoothstep(0.18, 0.99, profile);
 		vec3 tint = lab_neon_hue(neon_palette, leading);

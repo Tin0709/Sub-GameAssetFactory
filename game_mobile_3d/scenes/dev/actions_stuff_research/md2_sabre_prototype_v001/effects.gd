@@ -382,8 +382,11 @@ func particle_at(index:int,display_time:float)->Dictionary:
 func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=null)->void:
 	var time:=clock if display_time<0. else minf(display_time,clock)
 	var shown: Array = samples if display_time < 0.0 else samples_at(time, blade_base, blade_tip)
-	var rounded_spans := _rounded_ribbon_spans(shown) if neon_combat and shown.size() > 1 else []
-	var distances := _ribbon_end_distances(shown, rounded_spans) if not rounded_spans.is_empty() else PackedVector2Array()
+	var rounded_spans: Array[Dictionary] = []
+	var distances := PackedVector2Array()
+	if neon_combat and shown.size() > 1:
+		rounded_spans = _rounded_ribbon_spans(shown)
+		distances = _ribbon_end_distances(shown, rounded_spans)
 	_mesh.clear_surfaces()
 	var has_surface := false
 	for i in range(1, shown.size()):
