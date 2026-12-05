@@ -34,6 +34,7 @@ const STEP_MAX_HEIGHT := 1.002
 const STEP_DURATION := 0.24
 const STEP_APPROACH_REACH := 0.075
 const STEP_ATTACK_TAP_SECONDS := 0.35
+const CROWD_PUSH_OFF_BUFFER_SECONDS := 0.08
 const CROWD_SLIDE_SPEED := 2.2
 const CROWD_SLIDE_ACCELERATION := 20.0
 const CROWD_SLIDE_RETRY := 0.15
@@ -46,6 +47,8 @@ var auto_step_enabled := false
 var _auto_step := LabStepUp.new(^"BodyCollision", 0.5, STEP_APPROACH_REACH, true)
 var _crowd_support := Vector3.ZERO
 var _crowd_push_off_available := true
+var _crowd_push_off_buffer_left := 0.0
+var _crowd_push_off_this_tick := false
 var _crowd_slide := Vector3.ZERO
 var _crowd_slide_left := 0.0
 var _crowd_slide_retry := 0.0
@@ -355,10 +358,10 @@ func _physics_process(delta: float) -> void:
 		requested_jump = false
 		velocity.x = 0.0
 		velocity.z = 0.0
-	var crowd_push_off := _prepare_crowd_push_off(delta)
+	_crowd_push_off_this_tick = false
 	super._physics_process(delta)
 	_advance_step_attack(delta)
-	var attack_on_takeoff := attack_pressed and (was_grounded or crowd_push_off)
+	var attack_on_takeoff := attack_pressed and (was_grounded or _crowd_push_off_this_tick)
 	if attack_on_takeoff and not _grounded and _jump_stage == "JumpTakeoff" and not combo.active():
 		# Jump cancels the current combo. Carry a fresh press into the air
 		# after takeoff physics, including a tap released before this tick.
@@ -378,17 +381,28 @@ func _physics_process(delta: float) -> void:
 		# Re-arm a held trigger after jumping or when ammunition returns.
 		attack(true)
 
-func _prepare_crowd_push_off(delta: float) -> bool:
-	if (not using_original_source or not _crowd_push_off_available
-			or _crowd_support.is_zero_approx() or velocity.y > 0.0 or smooth_step_active):
+func _resolve_jump_press(pressed: bool, input_enabled: bool, delta: float) -> bool:
+	if not pressed and _crowd_push_off_buffer_left <= 0.0:
 		return false
-	var jump_down := requested_jump if scripted_input else _live_movement_input_enabled() and Input.is_action_pressed("jump")
-	if not jump_down or _jump_held:
+	if (not using_original_source or not input_enabled or not _crowd_push_off_available
+			or velocity.y > 0.0 or smooth_step_active):
+		_crowd_push_off_buffer_left = 0.0
+		return pressed
+	_crowd_push_off_buffer_left = maxf(0.0, _crowd_push_off_buffer_left - delta)
+	if _crowd_support.is_zero_approx() or _crowd_support_direction().is_zero_approx():
+		# Keep a fresh tap on descent long enough for the next capsule contact.
+		if (pressed and _jump_stage == "JumpAirborne" and not has_ground_support()
+				and _time_since_grounded + delta > coyote_time):
+			_crowd_push_off_buffer_left = CROWD_PUSH_OFF_BUFFER_SECONDS
+		return pressed
+	if not pressed and _crowd_push_off_buffer_left <= 0.0:
 		return false
 	# Feed the normal jump gate without turning a living capsule into level support.
 	# The base controller adds this tick before checking its coyote window.
 	_time_since_grounded = -delta
 	_crowd_push_off_available = false
+	_crowd_push_off_buffer_left = 0.0
+	_crowd_push_off_this_tick = true
 	return true
 
 func _bow_locks_ground_movement() -> bool:
@@ -429,6 +443,7 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	_crowd_slide_left -= maxf(0.0, get_position_delta().dot(_crowd_slide))
 	if has_ground_support():
 		_crowd_push_off_available = true
+		_crowd_push_off_buffer_left = 0.0
 		_clear_crowd_slide()
 	if stepping and not _auto_step.active and is_on_floor():
 		velocity.y = minf(0.0, velocity.y)
@@ -709,6 +724,7 @@ func _begin_bow_draw() -> void:
 
 func release_inputs() -> void:
 	_takeoff_attack_pressed = false
+	_crowd_push_off_buffer_left = 0.0
 	_clear_step_attack()
 	# Touch cancellation can bypass the key-up and mouse-up handlers.
 	# Clear the input that can re-arm the Crossbow after its ammo returns.

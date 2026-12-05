@@ -475,6 +475,9 @@ func _move_actor(_delta: float, _intent: Vector2, _allow_step: bool) -> bool:
 	move_and_slide()
 	return false
 
+func _resolve_jump_press(pressed: bool, _input_enabled: bool, _delta: float) -> bool:
+	return pressed
+
 func _physics_process(delta:float)->void:
 	_apply_jump_settings()
 	if foot_placement!=null:foot_placement.restore()
@@ -485,7 +488,8 @@ func _physics_process(delta:float)->void:
 	if not scripted_input:stick=_movement_right*stick.x+_movement_back*stick.y
 	var sprint:=requested_run if scripted_input else live_input and Input.is_action_pressed("sprint")
 	var jump_down:=requested_jump if scripted_input else live_input and Input.is_action_pressed("jump")
-	var jump_pressed:=jump_down and not _jump_held;_jump_held=jump_down
+	var jump_pressed := _resolve_jump_press(jump_down and not _jump_held, scripted_input or live_input, delta)
+	_jump_held = jump_down
 	# Human source controls use ordinary full-speed movement, with Shift as a
 	# slow study modifier. Explicit scripted Walk/Run and authored controls stay stable.
 	_move_requested=not stick.is_zero_approx();_run_requested=(sprint if scripted_input or not using_original_source else not sprint) and _move_requested
