@@ -7,6 +7,13 @@ const LAB_SCRIPT = preload("res://scripts/mechanic_lab.gd")
 var failures: Array[String] = []
 var checks := 0
 
+class BeforeAudioDispatch extends Node:
+	var hit: Callable
+
+	func _physics_process(_delta: float) -> void:
+		set_physics_process(false)
+		hit.call()
+
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -3266,7 +3273,87 @@ func check_queued_zombie_telegraphs() -> void:
 	await check_queued_zombie_telegraph(true, "confirmed")
 
 
+func check_dispatched_zombie_warning(baby: bool, interrupt: bool) -> void:
+	var lab := preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(true)
+	var audio: COMBAT_AUDIO = lab._combat_audio
+	var group := lab.get_node("Zombies")
+	group.set_actions_stuff_animation(true)
+	var player: CharacterBody3D = lab.player
+	var spawned: bool = group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, baby)
+	check(spawned, "The spatial warning fixture spawns its zombie")
+	if not spawned:
+		lab.free()
+		return
+	var zombie := group.get_child(0) as ZOMBIE
+	var forward: Vector3 = lab.player.visual.global_basis.z
+	zombie.global_position = player.global_position + forward * (1.15 if baby else 1.45)
+	zombie.look_at(player.global_position, Vector3.UP, true)
+	zombie.reset_physics_interpolation()
+	zombie.health = 1
+	var windup := {"began": false}
+	zombie.melee_audio.connect(func(_point: Vector3, contact: bool) -> void:
+		if not contact and not windup.began:
+			windup.began = true
+			lab.set_process(false))
+	var bus := AudioServer.bus_count
+	var monitor := &"PendingWindupProbe"
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(bus, monitor)
+	var capture := AudioEffectCapture.new()
+	AudioServer.add_bus_effect(bus, capture)
+	for slot in COMBAT_AUDIO.VOICES_PER_POOL:
+		audio._voices[COMBAT_AUDIO.ATTACK_POOL * COMBAT_AUDIO.VOICES_PER_POOL + slot].bus = monitor
+	for tick in 160:
+		await process_frame
+		if windup.began:
+			break
+	var label := "%s %s" % ["Baby" if baby else "Adult", "cancelled" if interrupt else "continuing"]
+	check(windup.began and audio._attack_windups.points.size() == 1, label + " queues a real warning")
+	capture.clear_buffer()
+	var submitted := Engine.get_physics_frames()
+	audio.flush_zombie_combat_cues()
+	var warning := &"baby_windup" if baby else &"zombie_windup"
+	check(audio._voice_groups.has(warning), label + " has a voice reserved before the physics dispatch")
+	var struck := {"tick": -1}
+	if interrupt:
+		var contact := BeforeAudioDispatch.new()
+		contact.process_physics_priority = -1
+		contact.hit = func() -> void:
+			struck.tick = Engine.get_physics_frames()
+			group._apply_contact(zombie, zombie.combat_center(), "Attack3", 2, 190,
+				group.SABRE_STRIKES[2], Vector3.RIGHT, false, player.global_position)
+		lab.add_child(contact)
+	var deadline := Time.get_ticks_msec() + 190
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+	var frames := capture.get_buffer(capture.get_frames_available())
+	var peak := 0.0
+	for sample in frames:
+		peak = maxf(peak, maxf(absf(sample.x), absf(sample.y)))
+	check(frames.size() >= 3000, label + " captures real mixer buffers")
+	if interrupt:
+		check(zombie.health == 0 and struck.tick == submitted + 1, label + " dies on the dispatch tick")
+		check(peak <= 0.000001, label + " warning never reaches the mixer")
+		check(not audio._voice_groups.has(warning), label + " releases the reserved voice")
+	else:
+		check(peak >= 0.001 and peak < 0.9, label + " warning plays normally")
+	print("DISPATCHED_WARNING_SAMPLE case=", label, " frames=", frames.size(), " peak=", peak)
+	lab._set_combat_audio(false)
+	AudioServer.remove_bus(bus)
+	lab.free()
+
+
 func run() -> void:
+	if "--dispatched-zombie-warning" in OS.get_cmdline_user_args():
+		await check_dispatched_zombie_warning(false, true)
+		await check_dispatched_zombie_warning(true, true)
+		await check_dispatched_zombie_warning(false, false)
+		print("DISPATCHED_ZOMBIE_WARNING checks=", checks, " failures=", failures)
+		quit(int(not failures.is_empty()))
+		return
 	if "--timed-melee-swing" in OS.get_cmdline_user_args():
 		await check_timed_melee_swings()
 		print("MELEE_SWING_PRESENTATION checks=", checks, " failures=", failures)
