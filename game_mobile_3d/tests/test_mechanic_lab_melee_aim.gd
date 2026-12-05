@@ -41,8 +41,62 @@ func run() -> void:
 		await replay_manual_aim(lab, true)
 		await replay_manual_aim(lab, false, true)
 		await replay_manual_aim(lab, true, true)
+		await replay_released_manual_aim(lab)
 	print("MECHANIC_LAB_MELEE_AIM ", JSON.stringify({"hz": Engine.physics_ticks_per_second, "failures": failures}))
 	quit(0 if failures.is_empty() else 1)
+
+
+func replay_released_manual_aim(lab: Node3D) -> void:
+	lab.reset_player()
+	lab._select_weapon(lab.Weapon.SABRE)
+	var rate := Engine.physics_ticks_per_second
+	for frame in roundi(0.20 * rate):
+		await physics_frame
+	var player: CharacterBody3D = lab.player
+	var group := lab.get_node("Zombies")
+	var origin := player.global_position
+	var targets: Array[CharacterBody3D] = []
+	for offset: Vector3 in [Vector3(-0.16, 0.0, 1.20), Vector3(0.16, 0.0, 1.60)]:
+		lab.get_node("HUD/SpawnZombie").pressed.emit()
+		var target: CharacterBody3D = group.get_children().back()
+		target.set_physics_process(false)
+		target.global_position = origin + offset
+		target.health = 100
+		targets.append(target)
+	player.visual.rotation.y = atan2(-0.16, 1.20)
+	attack(true)
+	await physics_frame
+	attack(false)
+	check(group._aim_target == targets[0], "A tap starts on the closer automatically targeted zombie")
+	var turn := InputEventKey.new()
+	turn.physical_keycode = KEY_Q
+	turn.pressed = true
+	root.push_input(turn, true)
+	for frame in roundi(0.066 * rate):
+		await physics_frame
+	check(targets.all(func(target): return target.health == 100), "The player releases Q before the Sabre strike hits")
+	var heading: Vector3 = player.visual.global_basis.z
+	turn.pressed = false
+	root.push_input(turn, true)
+	for frame in roundi(0.21 * rate):
+		await physics_frame
+		if targets.any(func(target): return target.health < 100):
+			break
+	var hp := [targets[0].health, targets[1].health]
+	var turn_error: float = heading.angle_to(player.visual.global_basis.z)
+	check(hp == [96, 88] and turn_error < deg_to_rad(0.1),
+		"The current strike still follows the direction set before releasing Q")
+	print("RELEASED_MANUAL_SABRE hp=", hp, " yaw_change_deg=", rad_to_deg(turn_error))
+	for frame in rate:
+		await physics_frame
+	attack(true)
+	await physics_frame
+	attack(false)
+	check(group._aim_target == targets[0], "The next strike can auto-aim again")
+	for frame in rate:
+		await physics_frame
+	for target in targets:
+		target.free()
 
 
 func replay_manual_aim(lab: Node3D, covered: bool, crowd := false) -> void:
