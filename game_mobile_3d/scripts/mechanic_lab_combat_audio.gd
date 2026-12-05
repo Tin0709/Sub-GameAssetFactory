@@ -717,17 +717,20 @@ func _play_weapon_cue(group: StringName, point: Vector3, gain: float, cue: Weapo
 	_finish_weapon_samples(group)
 	if _play(group, point, gain, -1, false, false, cue) != null or cue != WeaponCue.CONTACT:
 		return
-	# A confirmed contact can use one idle flight voice on the same weapon bus.
-	# Keep the other flight slots available and leave pending flight ownership intact.
+	# A confirmed contact can use one flight voice on the same weapon bus.
+	# Leave actual flights and the onset of a borrowed contact intact.
 	var slot := (FLIGHT_POOL + 1) * VOICES_PER_POOL - 1
 	if _voices.size() <= slot:
 		return
 	var voice := _voices[slot]
-	if voice.playing or _flight_targets.has(voice):
+	if _flight_targets.has(voice):
+		return
+	var frame := Engine.get_physics_frames()
+	if voice.playing and (_started_frames[slot] >= frame or voice.get_playback_position() < WEAPON_ONSET_SECONDS):
 		return
 	var stream := _next_stream(group)
 	if stream != null:
-		_started_frames[slot] = Engine.get_physics_frames()
+		_started_frames[slot] = frame
 		_voice_groups[slot] = group
 		_start_spatial_voice(voice, stream, point, gain)
 
