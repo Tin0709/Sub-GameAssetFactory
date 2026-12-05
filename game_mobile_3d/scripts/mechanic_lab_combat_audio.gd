@@ -312,6 +312,7 @@ const PLAYER_HURT_ONSET_SECONDS := 0.05
 const PLAYER_DEFEAT_GAIN_DB := -16.0
 const ZOMBIE_STEP_GAIN_DB := -21.0
 const ZOMBIE_STEP_DISTANCE := 12.0
+const ZOMBIE_STEP_SURFACE_GROUPS := {"dirt": &"zombie_step_dirt", "stone": &"zombie_step_stone"}
 const ZOMBIE_IDLE_GAIN_DB := -24.0
 const ZOMBIE_IDLE_DISTANCE := 12.0
 # Inferred from the ordinary zombie's cooked event durations and raw wave lengths.
@@ -488,6 +489,7 @@ var _corpse_impacts := ZombieCueBatch.new()
 var _corpse_impact_gains := PackedFloat32Array()
 var _corpse_impact_voices: Array[AudioStreamPlayer3D] = []
 var _step_points := PackedVector3Array()
+var _step_groups: Array[StringName] = []
 var _last_weapon_serial := -1
 var _master_was_muted := false
 
@@ -1019,9 +1021,19 @@ func flush_zombie_idle() -> void:
 	_start_spatial_voice(voice, stream, _zombie_idle_points[nearest[0]], ZOMBIE_IDLE_GAIN_DB, pow(2.0, cents / 1200.0))
 	_zombie_idle_points.clear()
 
-func queue_zombie_step(point: Vector3) -> void:
-	if enabled and _groups.has(&"zombie_step") and is_instance_valid(zombie_listener):
+func register_zombie_step_surface(surface: String, samples: Array) -> void:
+	if ZOMBIE_STEP_SURFACE_GROUPS.has(surface) and not samples.is_empty():
+		_groups[ZOMBIE_STEP_SURFACE_GROUPS[surface]] = samples
+
+func queue_zombie_step(point: Vector3, surface: String) -> void:
+	if not enabled or not is_instance_valid(zombie_listener):
+		return
+	var group: StringName = ZOMBIE_STEP_SURFACE_GROUPS.get(surface, &"zombie_step")
+	if not _groups.has(group):
+		group = &"zombie_step"
+	if _groups.has(group):
 		_step_points.append(point)
+		_step_groups.append(group)
 
 func flush_zombie_steps() -> void:
 	if _step_points.is_empty():
@@ -1030,8 +1042,9 @@ func flush_zombie_steps() -> void:
 	for slot in VOICES_PER_POOL:
 		available += int(not _voices[STEP_POOL * VOICES_PER_POOL + slot].playing)
 	for i in _closest_audible_points(_step_points, _zombie_listener_position(), ZOMBIE_STEP_DISTANCE, available):
-		_play(&"zombie_step", _step_points[i], ZOMBIE_STEP_GAIN_DB)
+		_play(_step_groups[i], _step_points[i], ZOMBIE_STEP_GAIN_DB)
 	_step_points.clear()
+	_step_groups.clear()
 
 func clear_weapon_cues() -> void:
 	_last_weapon_serial = -1
@@ -1069,6 +1082,7 @@ func reset() -> void:
 		_zombie_idle_voice.stop()
 		_zombie_idle_voice.stream = null
 	_step_points.clear()
+	_step_groups.clear()
 	_started_frames.fill(-1)
 	_voice_groups.fill(&"")
 	_weapon_cues.fill(WeaponCue.TRANSIENT)
@@ -1297,7 +1311,7 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 			pool = REACTION_POOL
 		&"zombie_windup", &"zombie_hit", &"baby_windup", &"baby_hit", &"baby_swing":
 			pool = ATTACK_POOL
-		&"zombie_step":
+		&"zombie_step", &"zombie_step_dirt", &"zombie_step_stone":
 			pool = STEP_POOL
 		&"crossbow_flight", &"bow_charged_flight", &"bow_flight":
 			pool = FLIGHT_POOL

@@ -1735,10 +1735,17 @@ func _select_floor_surface(index: int) -> void:
 func _prepare_surface_audio(surface: String) -> void:
 	if _combat_audio != null:
 		_combat_audio.queue_landing_surface(WeaponSource.research_root(), surface)
-	if _movement_audio != null and not _movement_audio.groups.has(surface):
+	if _movement_audio == null:
+		return
+	if not _movement_audio.groups.has(surface):
 		var bundle := PrivateOverworldBundle.new()
 		if _use_local_movement_bank(bundle, surface):
 			_movement_audio.load_surface_bank(surface, bundle)
+	if _combat_audio != null and surface != "grass":
+		# Share the verified material samples with player movement. The zombie
+		# bank still owns its playback gain, spatial range and mixer budget.
+		var rows: Array = _movement_audio.groups.get(surface, [])
+		_combat_audio.register_zombie_step_surface(surface, rows.map(func(row: Dictionary) -> AudioStream: return row.stream))
 
 func _setup_arena_layout() -> void:
 	var picker: OptionButton = $HUD/ArenaLayout
@@ -2242,7 +2249,7 @@ func _on_zombie_step(sole: Vector3, actor: CharacterBody3D = null) -> void:
 		return
 	if _zombie_step_dust != null:
 		_zombie_step_dust.burst(support.position, support.surface)
-	_combat_audio.queue_zombie_step(support.position)
+	_combat_audio.queue_zombie_step(support.position, support.surface)
 
 func _heavy_debris_delay() -> float:
 	if _equipped_weapon == Weapon.SABRE:
