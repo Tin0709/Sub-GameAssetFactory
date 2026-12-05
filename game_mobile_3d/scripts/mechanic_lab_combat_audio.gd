@@ -476,6 +476,8 @@ var _flight_targets: Dictionary[AudioStreamPlayer3D, Node3D]
 var _started_frames: PackedInt64Array
 var _voice_groups: Array[StringName] = []
 var _weapon_cues: Array[WeaponCue] = []
+var _borrowed_contact_slot := -1
+var _borrowed_contact_bus: StringName
 var _player_hurt_frame := -1
 var _attack_contacts := ZombieCueBatch.new()
 var _attack_windups := ZombieCueBatch.new()
@@ -717,22 +719,39 @@ func _play_weapon_cue(group: StringName, point: Vector3, gain: float, cue: Weapo
 	_finish_weapon_samples(group)
 	if _play(group, point, gain, -1, false, false, cue) != null or cue != WeaponCue.CONTACT:
 		return
-	# A confirmed contact can use one flight voice on the same weapon bus.
-	# Leave actual flights and the onset of a borrowed contact intact.
-	var slot := (FLIGHT_POOL + 1) * VOICES_PER_POOL - 1
-	if _voices.size() <= slot:
-		return
-	var voice := _voices[slot]
-	if _flight_targets.has(voice):
-		return
+	_play_borrowed_contact(group, point, gain)
+
+func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> void:
+	# Borrow at most one voice. Active flights, footsteps and fresh onsets keep their channels.
+	var slot := _borrowed_contact_slot
 	var frame := Engine.get_physics_frames()
+	if slot == -1:
+		slot = (FLIGHT_POOL + 1) * VOICES_PER_POOL - 1
+		if not _can_borrow_contact_slot(slot):
+			slot = (STEP_POOL + 1) * VOICES_PER_POOL - 1
+			if not _can_borrow_contact_slot(slot):
+				return
+	var voice := _voices[slot]
 	if voice.playing and (_started_frames[slot] >= frame or voice.get_playback_position() < WEAPON_ONSET_SECONDS):
 		return
 	var stream := _next_stream(group)
-	if stream != null:
-		_started_frames[slot] = frame
-		_voice_groups[slot] = group
-		_start_spatial_voice(voice, stream, point, gain)
+	if stream == null:
+		return
+	if _borrowed_contact_slot == -1:
+		_borrowed_contact_slot = slot
+		_borrowed_contact_bus = voice.bus
+		voice.bus = _output_bus(LabAudioMix.Layer.WEAPON)
+	_started_frames[slot] = frame
+	_voice_groups[slot] = group
+	_start_spatial_voice(voice, stream, point, gain)
+
+func _can_borrow_contact_slot(slot: int) -> bool:
+	return slot < _voices.size() and not _voices[slot].playing and not _flight_targets.has(_voices[slot])
+
+func _restore_contact_bus() -> void:
+	if _borrowed_contact_slot >= 0:
+		_voices[_borrowed_contact_slot].bus = _borrowed_contact_bus
+		_borrowed_contact_slot = -1
 
 func crossbow_switched(equipped: bool, point: Vector3) -> void:
 	if enabled:
@@ -1055,6 +1074,7 @@ func reset() -> void:
 	for voice in _voices + _surface_landing_voices + _corpse_impact_voices:
 		voice.stop()
 		voice.stream = null
+	_restore_contact_bus()
 	if _player_hurt_voice != null:
 		_player_hurt_voice.stop()
 		_player_hurt_voice.stream = null
@@ -1312,6 +1332,8 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 	var stream := _next_stream(group, not preview)
 	var voice_index := first + slot
 	var voice := _voices[voice_index]
+	if voice_index == _borrowed_contact_slot:
+		_restore_contact_bus()
 	_next_voice[pool] = (slot + 1) % VOICES_PER_POOL
 	if voice_index < _started_frames.size():
 		_started_frames[voice_index] = frame
