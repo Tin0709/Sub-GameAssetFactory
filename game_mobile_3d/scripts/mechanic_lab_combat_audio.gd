@@ -300,7 +300,8 @@ const CORPSE_IMPACT_VOICES := 2
 const CORPSE_IMPACT_RATE := 22050
 const CORPSE_IMPACT_DURATION := 0.18
 const CORPSE_IMPACT_TAIL_SECONDS := 0.09
-const CORPSE_IMPACT_REPLACEMENT_GAP := 1.5
+const CORPSE_IMPACT_TAIL_LEVEL_RATIO := 0.7071 # Leave about 3 dB between the old and new cues.
+const SPATIAL_UNIT_SIZE := 4.5
 const CORPSE_IMPACT_SURFACES := [&"grass", &"dirt", &"stone"]
 const WEAPON_ONSET_SECONDS := 0.05
 const ZOMBIE_ONSET_SECONDS := 0.05
@@ -922,10 +923,25 @@ func _flush_corpse_impacts(ear: Vector3) -> void:
 	if _corpse_impacts.points.is_empty():
 		return
 	var available := _corpse_impact_voices.duplicate()
-	var selected := _closest_audible_points(_corpse_impacts.points, ear, CORPSE_IMPACT_DISTANCE, available.size())
-	for index in selected:
+	var selected: Array[int] = []
+	var levels: Array[float] = []
+	for index in _corpse_impacts.points.size():
+		var level := _corpse_impact_level(_corpse_impacts.points[index].distance_to(ear), _corpse_impact_gains[index])
+		if level <= 0.0:
+			continue
+		var rank := levels.size()
+		while rank > 0 and level > levels[rank - 1]:
+			rank -= 1
+		if rank < available.size():
+			selected.insert(rank, index)
+			levels.insert(rank, level)
+			if selected.size() > available.size():
+				selected.pop_back()
+				levels.pop_back()
+	for rank in selected.size():
+		var index := selected[rank]
 		var point := _corpse_impacts.points[index]
-		var voice := _corpse_impact_voice(available, ear, point)
+		var voice := _corpse_impact_voice(available, ear, levels[rank])
 		if voice == null:
 			continue
 		available.erase(voice)
@@ -934,18 +950,25 @@ func _flush_corpse_impacts(ear: Vector3) -> void:
 	_corpse_impacts.clear()
 	_corpse_impact_gains.clear()
 
+static func _corpse_impact_level(distance: float, gain: float) -> float:
+	# Match the voices' capped inverse-distance attenuation and linear range fade.
+	var falloff := maxf(0.0, 1.0 - distance / CORPSE_IMPACT_DISTANCE)
+	return db_to_linear(gain) * falloff * (SPATIAL_UNIT_SIZE / maxf(SPATIAL_UNIT_SIZE, distance))
+
 func _corpse_impact_voice(available: Array[AudioStreamPlayer3D], ear: Vector3,
-		point: Vector3) -> AudioStreamPlayer3D:
-	var farthest := (point.distance_to(ear) + CORPSE_IMPACT_REPLACEMENT_GAP) ** 2
+		incoming_level: float) -> AudioStreamPlayer3D:
+	var quietest := incoming_level * CORPSE_IMPACT_TAIL_LEVEL_RATIO
 	var replacement: AudioStreamPlayer3D
 	for voice in available:
 		if not voice.playing:
 			return voice
-		var distance := voice.global_position.distance_squared_to(ear)
 		# Leave the audible part intact. The generated impacts are already quiet here.
-		if distance > farthest and voice.get_playback_position() >= CORPSE_IMPACT_TAIL_SECONDS:
+		if voice.get_playback_position() < CORPSE_IMPACT_TAIL_SECONDS:
+			continue
+		var level := _corpse_impact_level(voice.global_position.distance_to(ear), voice.volume_db)
+		if level < quietest:
 			replacement = voice
-			farthest = distance
+			quietest = level
 	return replacement
 
 
@@ -1245,7 +1268,7 @@ func _output_bus(layer: int) -> StringName:
 func _new_spatial_voice(max_distance: float, layer: int) -> AudioStreamPlayer3D:
 	var voice := AudioStreamPlayer3D.new()
 	voice.bus = _output_bus(layer)
-	voice.unit_size = 4.5
+	voice.unit_size = SPATIAL_UNIT_SIZE
 	voice.max_distance = max_distance
 	# Preserve the source transient spectrum with distance and panning.
 	voice.attenuation_filter_db = 0.0
