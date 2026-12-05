@@ -403,7 +403,7 @@ func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=nu
 		if rounded_spans.is_empty() or rounded_spans[i].is_empty():
 			_add_ribbon_span(a, b, a, ages, opacity)
 		else:
-			_add_rounded_span(rounded_spans[i], ages, opacity, a.tint, distances[i - 1])
+			_add_rounded_span(rounded_spans[i], ages, opacity, a.tint, distances[i - 1], distances[i])
 	if not shown.is_empty():
 		var latest: Dictionary = shown[-1]
 		if is_finite(float(latest.thrust_glint_started)):
@@ -532,7 +532,7 @@ func _rounded_span_poses(a: Dictionary, b: Dictionary, before: Dictionary, after
 	var span_a: Vector3 = Vector3(a.tip) - base_a
 	var span_b: Vector3 = Vector3(b.tip) - base_b
 	# Give the geometry more samples where the blade turns sharply.
-	var steps := clampi(ceili(span_a.angle_to(span_b) / NEON_ARC_ANGULAR_STEP), 2, 24)
+	var half_steps := clampi(ceili(span_a.angle_to(span_b) / (2.0 * NEON_ARC_ANGULAR_STEP)), 1, 12)
 	# Fillet each joint from the midpoint of the incoming sweep to the midpoint
 	# of the outgoing sweep. Open ends stay on their original blade markers.
 	var entry := {}
@@ -544,7 +544,8 @@ func _rounded_span_poses(a: Dictionary, b: Dictionary, before: Dictionary, after
 		exit = _rounded_blade_midpoint(b, after)
 	if not entry.is_empty() or not exit.is_empty():
 		middle = _rounded_blade_midpoint(a, b)
-		steps = 2 * maxi(ceili(steps / 2.0), 3)
+		half_steps = maxi(half_steps, 3)
+	var steps := half_steps * 2
 	var poses: Array[Dictionary] = [_round_blade_join(entry, a, middle, 0.5) if not entry.is_empty() else a]
 	for step in range(1, steps + 1):
 		var progress := float(step) / steps
@@ -560,7 +561,7 @@ func _rounded_span_poses(a: Dictionary, b: Dictionary, before: Dictionary, after
 	return poses
 
 func _add_rounded_span(span: Dictionary, ages: Vector2, opacity: Vector2, tint: Color,
-		distance_a: Vector2) -> void:
+		distance_a: Vector2, distance_b: Vector2) -> void:
 	var poses: Array[Dictionary] = span.poses
 	var distance_along: PackedFloat32Array = span.distance_along
 	var age := ages.x
@@ -571,7 +572,8 @@ func _add_rounded_span(span: Dictionary, ages: Vector2, opacity: Vector2, tint: 
 		var next := poses[step]
 		var next_age := lerpf(ages.x, ages.y, progress)
 		var next_alpha := lerpf(opacity.x, opacity.y, progress)
-		var end_distances := distance_a + Vector2(1.0, -1.0) * distance_along[step]
+		var end_distances := distance_b if step == poses.size() - 1 \
+			else distance_a + Vector2(1.0, -1.0) * distance_along[step]
 		var next_cap := _rounded_cap_distances(end_distances, next)
 		_add_ribbon_strip(poses[step - 1], next, 0.0, Vector2(age, next_age), tint,
 			Vector2(alpha, next_alpha), true, Vector4(cap.x, cap.y, next_cap.x, next_cap.y))

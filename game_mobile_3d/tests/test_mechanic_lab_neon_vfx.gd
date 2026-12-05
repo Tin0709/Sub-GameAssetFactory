@@ -177,13 +177,13 @@ func check_rounded_slash(lab) -> void:
 	var uvs: PackedVector2Array = data[Mesh.ARRAY_TEX_UV]
 	var distances: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
 	var curved_tip := Vector3(1, 0, 1).normalized() * 1.75
-	var first_turn := Vector3.RIGHT.rotated(Vector3.DOWN, PI / 24.0) * 1.75
 	check(vertices.size() > 12,
 		"A clear Neon slash has geometry between the two blade samples")
 	var on_arc := false
 	var start_cap := false
 	var end_cap := false
-	var proportional_cap := false
+	var first_angle := INF
+	var first_cap_distance := 0.0
 	var one_profile := true
 	var outer_angles := PackedFloat32Array()
 	for i in vertices.size():
@@ -193,21 +193,23 @@ func check_rounded_slash(lab) -> void:
 		start_cap = start_cap or (point.is_equal_approx(Vector3.RIGHT * 1.75) and distance.x == 0.0 and distance.y >= 1.0)
 		end_cap = end_cap or (point.is_equal_approx(Vector3.BACK * 1.75) and distance.y == 0.0 and distance.x >= 1.0)
 		if uvs[i].x == 1.0:
-			outer_angles.append(atan2(point.z, point.x))
-		if point.is_equal_approx(first_turn):
-			var expected := 0.64 * 2.0 * sin(PI / 48.0) / 0.20
-			proportional_cap = proportional_cap or is_equal_approx(distance.x, expected)
+			var angle := atan2(point.z, point.x)
+			outer_angles.append(angle)
+			if angle > 0.0 and angle < first_angle:
+				first_angle = angle
+				first_cap_distance = distance.x
 		one_profile = one_profile and uvs[i].y >= 2.0 and (uvs[i].x == 0.0 or uvs[i].x == 1.0)
 	outer_angles.sort()
 	var max_angle := 0.0
 	for i in range(1, outer_angles.size()):
 		max_angle = maxf(max_angle, outer_angles[i] - outer_angles[i - 1])
-	check(not outer_angles.is_empty() and max_angle <= deg_to_rad(7.51),
+	check(not outer_angles.is_empty() and max_angle <= deg_to_rad(5.01),
 		"A 90 degree sweep has no long straight facets on its outer edge")
 	check(on_arc, "The midpoint follows the arc instead of cutting the inside chord")
 	check(start_cap and end_cap and one_profile,
 		"One Neon strip supplies independent distances for the shader to round both ends")
-	check(proportional_cap, "The Neon cap radius is measured along the rendered arc")
+	var expected_distance := 0.64 * 2.0 * sin(first_angle * 0.5) / 0.20
+	check(is_equal_approx(first_cap_distance, expected_distance), "The Neon cap radius is measured along the rendered arc")
 	check(distances[0].y > 2.0, "The shader receives unclamped end distances for interpolation")
 
 	effects.ribbon_has_cover = true
