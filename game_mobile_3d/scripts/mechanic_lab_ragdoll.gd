@@ -79,6 +79,8 @@ const BABY_PINNED_HIP_APPROACH_COS := 0.5
 const BABY_BRACED_HIP_APPROACH_COS := cos(deg_to_rad(52.0))
 const BABY_PINNED_HIP_LOOKAHEAD := 1.5
 const BABY_PINNED_HIP_BIAS := (CONE_OVERSHOOT_BIAS + INVERTED_CONE_BIAS) * 0.5
+const BABY_NECK_APPROACH_COS := 0.5
+const BABY_NECK_APPROACH_GAP := 0.04
 const BABY_BRACED_FOOT_MIN_AGE := 0.55
 const BABY_WALL_LIMB_SHIFT := 0.35
 const BABY_WALL_CHEST_SHIFT := 0.10
@@ -2592,6 +2594,42 @@ func _recover_first_wall_shoulder(joint: PhysicalPart, state: PhysicsDirectBodyS
 	return true
 
 
+func _stabilize_baby_floor_neck() -> void:
+	if _limit_first_contact_stretch or _floor_impact_limb_share <= 0.0 or not _flat_floor_has_contact:
+		return
+	var head: PhysicalBone3D = bodies.Head
+	var chest: PhysicalBone3D = bodies.Chest
+	var state := PhysicsServer3D.body_get_direct_state(head.get_rid())
+	var parent := PhysicsServer3D.body_get_direct_state(chest.get_rid())
+	if state == null or parent == null or state.get_contact_count() > 0 or parent.get_contact_count() > 0 \
+			or state.linear_velocity.y >= 0.0:
+		return
+	var floor_body := _flat_floor.get_parent() as StaticBody3D
+	if floor_body == null:
+		return
+	var spec: Dictionary = source_joints.Head
+	var anchor: Transform3D = parent.transform * spec.parent_frame
+	var neck: Transform3D = state.transform * spec.child_frame
+	var alignment := anchor.basis.x.dot(neck.basis.x)
+	if alignment <= 0.0 or alignment > BABY_NECK_APPROACH_COS \
+			or anchor.origin.distance_squared_to(neck.origin) < BABY_NECK_APPROACH_GAP ** 2:
+		return
+	# Anticipate the cone's swing-axis reversal while another limb is
+	# carrying the impact. Keep the head's normal contact response.
+	var parent_angular := parent.angular_velocity.limit_length(chest.maximum_angular_speed)
+	var head_angular := state.angular_velocity.limit_length(head.maximum_angular_speed)
+	var rate := (parent_angular - head_angular).dot(anchor.basis.x.cross(neck.basis.x))
+	if alignment + rate * state.step >= CONE_SUPPORT_OVERSHOOT_COS:
+		return
+	if not (_body_supported_by(bodies["Arm.L"], floor_body) or _body_supported_by(bodies["Arm.R"], floor_body)):
+		return
+	if not _test_projection_motion(head, state.transform, state.linear_velocity * state.step) \
+			or _projection_hit.get_collider() != floor_body \
+			or _projection_hit.get_collision_normal().y < MIN_SUPPORT_NORMAL_Y:
+		return
+	_set_source_joint_bias(source_joint_rids.Head, INVERTED_CONE_BIAS)
+
+
 func _stabilize_baby_step_hip() -> void:
 	if only_lab_floor or use_tuned_floor_support or not _limit_first_contact_stretch \
 			or floor_impact_blend <= 0.0 or floor_impact_blend >= EARLY_FLOOR_LIFT_BLEND_END:
@@ -2922,6 +2960,7 @@ func _project_source_anchors() -> void:
 		if lab_floor and not use_tuned_wall_sweep and (not _limit_first_contact_stretch or not only_lab_floor):
 			_stabilize_baby_contact_leg_cones()
 			_stabilize_baby_step_hip()
+			_stabilize_baby_floor_neck()
 	# The head box can touch the wall before its center reaches the wall sweep.
 	if use_baby_floor_anchors and use_tuned_wall_sweep and _baby_neck_needs_wall_recovery():
 		use_baby_floor_anchors = false
