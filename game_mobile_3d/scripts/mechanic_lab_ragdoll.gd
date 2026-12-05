@@ -59,6 +59,7 @@ const PURSUIT_RAISED_SHOULDER_SWEEP := 0.25
 const PURSUIT_HANDOFF_SWEEP_MARGIN := 0.045
 const PURSUIT_BRACED_SHOULDER_COS := 0.10
 const PURSUIT_BRACED_SHOULDER_BIAS := 0.16
+const PURSUIT_EMBEDDED_SHOULDER_IDLE_WEIGHT := 0.15
 const WALL_SLIDE_MIN_GAP := 4.0 * SOURCE_ANCHOR_TOLERANCE
 const FIRST_WALL_SHOULDER_SLIDE_MIN_GAP := 0.17
 const TUNED_LIMB_RECOVERY_GAP := 8.0 * SOURCE_ANCHOR_TOLERANCE
@@ -925,6 +926,9 @@ func _handoff_wall_clearance() -> Vector3:
 		_handoff_box_snapshot.clear()
 		return shift
 	var shift := super._handoff_wall_clearance()
+	if not pursuit_handoff_direction.is_zero_approx() and _limit_first_contact_stretch and not use_tuned_wall_sweep \
+			and is_equal_approx(shift.length_squared(), HANDOFF_MAX_SHIFT ** 2):
+		_blend_embedded_pursuit_shoulder(space, shift)
 	if shift.is_zero_approx() or not reconcile_attack_shoulders or not _limit_first_contact_stretch \
 			or use_tuned_wall_sweep or overlaps.size() != 1:
 		return shift
@@ -1081,6 +1085,63 @@ func _fit_pursuit_handoff() -> void:
 		if late_contact and _test_projection_motion(part, pose.translated(motion), late_travel):
 			continue
 		_translate_handoff_part(name, part, motion)
+
+func _blend_embedded_pursuit_shoulder(space: PhysicsDirectSpaceState3D, shift: Vector3) -> void:
+	if wall_handoff_idle_pose.size() != skeleton.get_bone_count():
+		return
+	var wall_normal := shift.normalized()
+	for name: String in ["Arm.L", "Arm.R"]:
+		var arm: PhysicalBone3D = bodies[name]
+		var captured: Transform3D = current[name]
+		var depth := _deepest_contact(_terrain_contacts_at(arm, space, captured.translated(shift)))
+		# This local blend only fits an arm within the ordinary retreat range.
+		if depth <= 2.0 * SOURCE_ANCHOR_TOLERANCE or depth > HANDOFF_MAX_SHIFT:
+			continue
+		var bone := arm.get_bone_id()
+		var parent_pose := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone))
+		var idle := parent_pose * wall_handoff_idle_pose[bone] * arm.body_offset
+		var fit := captured.interpolate_with(idle, PURSUIT_EMBEDDED_SHOULDER_IDLE_WEIGHT)
+		var points := _terrain_contacts_at(arm, space, fit.translated(shift))
+		var side_recovery := Vector3.ZERO
+		for i in range(0, points.size(), 2):
+			var separation := points[i + 1] - points[i]
+			var amount := separation.length()
+			if amount <= HANDOFF_WALL_REST_OVERLAP or absf(separation.y) >= amount * MAX_WALL_NORMAL_Y:
+				continue
+			if absf(separation.dot(wall_normal)) < amount * CORNER_SHOULDER_NORMAL_DOT \
+					and separation.length_squared() > side_recovery.length_squared():
+				side_recovery = separation
+		if side_recovery.is_zero_approx() or side_recovery.length_squared() > SOURCE_ANCHOR_TOLERANCE ** 2:
+			continue
+		fit.origin += side_recovery
+		var midway := captured.interpolate_with(fit, 0.5)
+		# The common retreat has reached its limit. Verify that blending this
+		# arm reduces the remaining overlap without deepening a neighboring contact.
+		if not _pursuit_shoulder_pose_fits(arm, space, midway.translated(shift), wall_normal, depth) \
+				or not _pursuit_shoulder_pose_fits(arm, space, fit.translated(shift), wall_normal, depth - FLOOR_CONTACT_SLOP):
+			continue
+		skeleton.set_bone_global_pose(bone, skeleton.global_transform.affine_inverse() * fit * arm.body_offset.affine_inverse())
+		current[name] = fit
+		# Apply the same world translation and local rotation to the older pose.
+		# The difference between the two samples still gives the inherited velocity.
+		var older: Transform3D = previous[name]
+		older.origin += fit.origin - captured.origin
+		older.basis *= captured.basis.inverse() * fit.basis
+		previous[name] = older
+
+
+func _pursuit_shoulder_pose_fits(arm: PhysicalBone3D, space: PhysicsDirectSpaceState3D,
+		pose: Transform3D, wall_normal: Vector3, max_depth: float) -> bool:
+	var points := _terrain_contacts_at(arm, space, pose)
+	for i in range(0, points.size(), 2):
+		var separation := points[i + 1] - points[i]
+		var depth := separation.length()
+		if depth > PROJECTION_COLLISION_MARGIN \
+				and (depth > max_depth or (depth > HANDOFF_WALL_REST_OVERLAP \
+				and separation.dot(wall_normal) < depth - PROJECTION_COLLISION_MARGIN)):
+			return false
+	return true
+
 
 func _fit_attack_shoulders(shift := Vector3.ZERO) -> bool:
 	# A&S can translate the shoulders during windup. Seat the MD2 joints
