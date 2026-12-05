@@ -42,13 +42,16 @@ void fragment() {
 	if (neon && rounded_arc) {
 		float age = UV.y - 2.0;
 		float leading = 1.0 - smoothstep(0.04, 0.68, age);
-		// Broaden the inner side through the middle of the sweep. The
-		// squared sine joins both round caps with zero slope.
-		float sweep = UV2.x / max(UV2.x + UV2.y, 0.001);
+		// Bow the luminous center toward the blade tip through the middle
+		// of the sweep. The offset meets each rounded cap with zero slope.
+		float arc_length = UV2.x + UV2.y;
+		float sweep = UV2.x / max(arc_length, 0.001);
 		float belly = sin(PI * sweep);
 		belly *= belly;
-		float center = neon_arc_band.x + 0.015 * belly;
-		float width = neon_arc_band.y + 0.090 * belly;
+		// Leave short newborn trails to grow before bending their center.
+		float body = belly * smoothstep(2.1, 4.2, arc_length);
+		float center = neon_arc_band.x + 0.115 * body;
+		float width = neon_arc_band.y + 0.045 * body;
 		float across = (UV.x - center) / width;
 		float end = max(0.0, 1.0 - min(UV2.x, UV2.y));
 		float profile = length(vec2(across, end));
