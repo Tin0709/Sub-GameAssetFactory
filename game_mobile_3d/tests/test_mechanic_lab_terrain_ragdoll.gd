@@ -1874,7 +1874,7 @@ func check_sabre_stone_cap_release(baby := false, pose_time := 0.285) -> void:
 	lab.free()
 
 
-func check_baby_sabre_step_release() -> void:
+func check_baby_sabre_step_release(head_first := false) -> void:
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1887,8 +1887,8 @@ func check_baby_sabre_step_release() -> void:
 		lab.free()
 		return
 	group.corpse_lifetime = 1.2
-	var target := Vector3(-2.2, 1.003, -3.0)
-	var yaw := PI * 0.5 + deg_to_rad(25.0)
+	var target := Vector3(-1.3 if head_first else -2.2, 1.003, -3.0)
+	var yaw := PI * 0.5 + (0.0 if head_first else deg_to_rad(25.0))
 	player._reset_map_actor_at(target - Vector3.BACK.rotated(Vector3.UP, yaw) * 0.86, yaw)
 	await ticks(10)
 	group._spawn_serial = 8
@@ -1903,7 +1903,7 @@ func check_baby_sabre_step_release() -> void:
 	zombie.reset_physics_interpolation()
 	zombie.animation.play(Zombie.ActionsStuff.ATTACK, 0.0)
 	zombie.animation.advance(0.0)
-	zombie.animation.seek(0.285, true)
+	zombie.animation.seek(0.48 if head_first else 0.285, true)
 	zombie.ragdoll.sample(1.0 / 60.0)
 	await ticks(2)
 	zombie.ragdoll.sample(1.0 / 60.0)
@@ -1928,6 +1928,9 @@ func check_baby_sabre_step_release() -> void:
 	var lip_gravity := 0.0
 	var flight_gravity := 0.0
 	var drop_speed := 0.0
+	var impact_gap := 0.0
+	var first_impact_low := INF
+	var first_impact_rise := 0.0
 	var grass_contact := false
 	for frame in 80:
 		await physics_frame
@@ -1936,6 +1939,13 @@ func check_baby_sabre_step_release() -> void:
 		if not zombie.ragdoll.running:
 			continue
 		var chest: PhysicalBone3D = zombie.ragdoll.bodies.Chest
+		if head_first:
+			impact_gap = maxf(impact_gap, zombie.ragdoll.max_anchor_error())
+			if zombie._corpse_age >= 0.33 and zombie._corpse_age <= 0.51:
+				first_impact_low = minf(first_impact_low, chest.global_position.y)
+				first_impact_rise = maxf(first_impact_rise, chest.global_position.y - first_impact_low)
+			grass_contact = grass_contact or Zombie.Ragdoll._body_supported_by(zombie.ragdoll.bodies.Head, floor)
+			continue
 		var near_stone := zombie.ragdoll._is_near_support_box(stone, Zombie.DEATH_FLOOR_CONTACT_MARGIN)
 		if zombie._corpse_age >= 0.622 and zombie._corpse_age <= 0.654 and near_stone:
 			lip_gravity = maxf(lip_gravity, chest.gravity_scale)
@@ -1945,13 +1955,19 @@ func check_baby_sabre_step_release() -> void:
 		if zombie._corpse_age >= 0.72:
 			for body: PhysicalBone3D in zombie.ragdoll.bodies.values():
 				grass_contact = grass_contact or Zombie.Ragdoll._body_supported_by(body, floor)
-	check(lip_gravity > 0.0 and lip_gravity <= 1.2,
-		"The normal Sabre strike retains landing gravity while the baby still grazes the stone lip")
-	check(flight_gravity >= 4.9 and drop_speed > 3.0 and grass_contact,
-		"The baby resumes flight gravity after the lip and reaches the lower grass")
-	check(not is_instance_valid(zombie), "The baby corpse expires after the step fall")
-	print("LAB_BABY_SABRE_STEP lip_gravity=", lip_gravity, " flight_gravity=", flight_gravity,
-		" descent_mps=", drop_speed, " grass_contact=", grass_contact)
+	if head_first:
+		check(grass_contact and impact_gap > 0.0 and impact_gap < 0.10 and first_impact_rise < 0.12,
+			"The head-first Sabre step fall reaches the grass without a sharp neck rebound")
+		print("LAB_BABY_SABRE_TURF_NECK gap_m=", impact_gap, " rise_m=", first_impact_rise,
+			" grass_contact=", grass_contact)
+	else:
+		check(lip_gravity > 0.0 and lip_gravity <= 1.2,
+			"The normal Sabre strike retains landing gravity while the baby still grazes the stone lip")
+		check(flight_gravity >= 4.9 and drop_speed > 3.0 and grass_contact,
+			"The baby resumes flight gravity after the lip and reaches the lower grass")
+		check(not is_instance_valid(zombie), "The baby corpse expires after the step fall")
+		print("LAB_BABY_SABRE_STEP lip_gravity=", lip_gravity, " flight_gravity=", flight_gravity,
+			" descent_mps=", drop_speed, " grass_contact=", grass_contact)
 	lab.free()
 
 
@@ -2133,6 +2149,7 @@ func run() -> void:
 		await check_sabre_stone_cap_release(true)
 		await check_sabre_stone_cap_release(true, 0.48)
 		await check_baby_sabre_step_release()
+		await check_baby_sabre_step_release(true)
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--arena-layout"):
@@ -2314,6 +2331,7 @@ func run() -> void:
 	await check_sabre_stone_cap_release(true)
 	await check_sabre_stone_cap_release(true, 0.48)
 	await check_baby_sabre_step_release()
+	await check_baby_sabre_step_release(true)
 	await check_baby_blade_finisher_at_wall(false)
 	await check_baby_blade_finisher_at_wall(true)
 	await check_baby_blade_finisher_at_wall(true, BabyBladePose.MOVE)
