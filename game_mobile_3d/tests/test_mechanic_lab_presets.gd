@@ -213,6 +213,14 @@ func run() -> void:
 	invalid.save(folder.path_join("b.cfg"))
 	select_action(lab, 3)
 	check(values_match(lab, b, 25, false), "Invalid stored settings leave the live configuration intact")
+	var floor_picker := lab.get_node("HUD/FloorSurface") as OptionButton
+	floor_picker.set_item_disabled(1, true)
+	invalid.set_value("preset", "settings", {"launch": 900.0, "floor_surface": 1})
+	invalid.save(folder.path_join("b.cfg"))
+	select_action(lab, 3)
+	check(values_match(lab, b, 25, false) and floor_picker.selected == 2,
+		"An unavailable saved surface prevents a partial load into the live Lab")
+	floor_picker.set_item_disabled(1, false)
 	check(not lab.get_node("HUD/CombatAudioToggle").button_pressed, "Preset actions keep the session silent")
 	var old_preset := ConfigFile.new()
 	old_preset.set_value("preset", "settings", {"launch": 100.0})
@@ -246,7 +254,10 @@ func check_bad_retry_fixture() -> void:
 	var lab := make_lab()
 	current_scene = lab
 	lab._spawn_zombie()
-	for fixture in [{"weapon": -1}, {"skin": -1}, "invalid"]:
+	var skins := lab.get_node("HUD/PlayerSkin") as OptionButton
+	var cole: int = lab.PlayerSkin.COLE
+	skins.set_item_disabled(cole, true)
+	for fixture in [{"weapon": -1}, {"skin": -1}, {"skin": cole}, "invalid"]:
 		var config := ConfigFile.new()
 		config.set_value("preset", "settings", {"crowd_count": 10})
 		config.set_value("preset", "trial", fixture)
@@ -309,6 +320,11 @@ func check_preset_trials() -> void:
 	var second := await retry_trial(lab, 5, true)
 	check(not first.is_empty() and first == second, "Two retries of A start with identical transforms and HP")
 	lab = current_scene
+	var previous_hour: float = lab.showcase.hour
+	var previous_zoom: float = lab.camera.size
+	send_view_input()
+	check(lab.showcase.hour != previous_hour and lab.camera.size != previous_zoom,
+		"Time and zoom controls work again as soon as the saved crowd is ready")
 	var sabre: int = lab.Weapon.SABRE
 	var md2: int = lab.PlayerSkin.MD2
 	var old_slot := ConfigFile.new()
@@ -357,14 +373,7 @@ func retry_trial(lab: Node3D, index: int, perturb_controls := false) -> Dictiona
 			attempted = true
 			var prior_hour: float = replacement.showcase.hour
 			var prior_zoom: float = replacement.camera.size
-			var time_key := InputEventKey.new()
-			time_key.physical_keycode = KEY_T
-			time_key.pressed = true
-			root.push_input(time_key)
-			var zoom_event := InputEventMouseButton.new()
-			zoom_event.button_index = MOUSE_BUTTON_WHEEL_UP
-			zoom_event.pressed = true
-			root.push_input(zoom_event)
+			send_view_input()
 			check(replacement.showcase.hour == prior_hour and replacement.camera.size == prior_zoom,
 				"User input cannot change time or zoom while the saved crowd is being created")
 	check(not is_instance_valid(lab), "Retry replaced the old Lab scene")
@@ -372,6 +381,16 @@ func retry_trial(lab: Node3D, index: int, perturb_controls := false) -> Dictiona
 	if start.is_empty() and is_instance_valid(replacement):
 		failures.append("Retry failed to become ready: " + replacement.get_node("HUD/SpawnStatus").text)
 	return start
+
+func send_view_input() -> void:
+	var time_key := InputEventKey.new()
+	time_key.physical_keycode = KEY_T
+	time_key.pressed = true
+	root.push_input(time_key)
+	var zoom_event := InputEventMouseButton.new()
+	zoom_event.button_index = MOUSE_BUTTON_WHEEL_UP
+	zoom_event.pressed = true
+	root.push_input(zoom_event)
 
 func check_impact_values(lab: Node3D, opacity: float, duration: float) -> void:
 	var rows := lab.get_node("HUD/ImpactFxPanel/Rows")
