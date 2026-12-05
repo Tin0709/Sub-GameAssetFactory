@@ -44,6 +44,63 @@ func equip(menu: OptionButton, index: int) -> void:
 	menu.select(index)
 	menu.item_selected.emit(index)
 
+func check_shovel_combo_resume(lab: Node3D) -> void:
+	var menu := lab.get_node("HUD/Weapon") as OptionButton
+	await ticks(12)
+	equip(menu, lab.Weapon.SHOVEL)
+	check(lab._equipped_weapon == lab.Weapon.SHOVEL, "The combo-resume fixture equips Shovel")
+	if lab._equipped_weapon != lab.Weapon.SHOVEL:
+		return
+	var group := lab.get_node("Zombies")
+	lab.get_node("HUD/SpawnZombie").pressed.emit()
+	var target := group.get_child(0) as CharacterBody3D
+	if target == null:
+		check(false, "The combo-resume fixture has a living target")
+		return
+	target.set_physics_process(false)
+	target.global_position = lab.player.global_position + Vector3.BACK * 1.55
+	target.health = 200
+	target.max_health = 200
+	await ticks(2)
+	var accepted: Array[String] = []
+	var damage: Array[int] = []
+	var record_attack := func(_index: int, clip: String, _serial: int):
+		accepted.append(clip)
+	var record_hit := func(_point, _direction, _clip, _index, _serial, _lethal):
+		damage.append(target.health)
+	lab.player.attack_accepted.connect(record_attack)
+	group.sabre_contact.connect(record_hit)
+	await tap_attack()
+	await ticks(2 * Engine.physics_ticks_per_second - 2)
+	check(not lab.player.combo.active(), "The first Shovel recovery finishes before the second tap")
+	await tap_attack()
+	await ticks(roundi(2.90 * Engine.physics_ticks_per_second) - 2)
+	check(not lab.player.combo.active(), "The second Shovel recovery finishes before the last tap")
+	await tap_attack()
+	await ticks(roundi(3.10 * Engine.physics_ticks_per_second) - 2)
+	await tap_attack()
+	await ticks(Engine.physics_ticks_per_second)
+	check(accepted == ["NativeShovelAttack1", "NativeShovelAttack2", "NativeShovelAttack3", "NativeShovelAttack1"],
+		"Shovel taps inside three seconds resume the combo, and taps after three seconds restart it")
+	check(damage == [185, 170, 110, 95], "The resumed Shovel finisher deals its normal damage")
+	equip(menu, lab.Weapon.AXE)
+	equip(menu, lab.Weapon.SHOVEL)
+	await tap_attack()
+	await ticks(Engine.physics_ticks_per_second)
+	check(accepted.back() == "NativeShovelAttack1", "Switching out and back clears the saved Shovel combo")
+	lab.reset_player()
+	await ticks(3)
+	await tap_attack()
+	await ticks(Engine.physics_ticks_per_second)
+	check(accepted.back() == "NativeShovelAttack1", "Resetting the Lab clears the saved Shovel combo")
+	lab.player.attack_accepted.disconnect(record_attack)
+	group.sabre_contact.disconnect(record_hit)
+	target.free()
+	lab.reset_player()
+	await ticks(3)
+	equip(menu, lab.Weapon.SABRE)
+	print("LAB_SHOVEL_COMBO_RESUME clips=", accepted, " hp=", damage)
+
 func check_new_weapons(lab: Node3D, menu: OptionButton, target: Node3D) -> void:
 	var weapon_mesh := lab._weapon_mesh as MeshInstance3D
 	for sample: Array in [[5, 13, "NativeCleaverAttack1", 20, 0.0], [7, 9, "NativeGauntletAttack1", 22, 1.25],
@@ -553,6 +610,11 @@ func run() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
+	if OS.get_cmdline_user_args().has("--shovel-combo-resume"):
+		await check_shovel_combo_resume(lab)
+		lab.free()
+		quit(0 if failures == 0 else 1)
+		return
 	if OS.get_cmdline_user_args().has("--crossbow-idle-prepare"):
 		await check_crossbow_idle_preparation(lab)
 		print("MECHANIC_LAB_CROSSBOW_IDLE_PREPARATION failures=", failures)
@@ -618,6 +680,7 @@ func run() -> void:
 		"Equipping Crossbow consumes and frees every prepared source scene")
 	await check_weapon_idle(lab, menu)
 	await check_shovel_run(lab, menu)
+	await check_shovel_combo_resume(lab)
 	await check_basic_gauntlets_run(lab, menu)
 	await check_bow_movement(lab, menu)
 	await check_crossbow_settle(lab, menu)
