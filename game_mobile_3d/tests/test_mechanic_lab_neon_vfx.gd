@@ -159,8 +159,11 @@ func check_projectile_contact_glints(lab) -> void:
 			"One existing ranged spark marks the living contact")
 		if has_renderer:
 			var contact_pose := batch.get_instance_transform(0)
+			var contact := point + Vector3.FORWARD * 0.003
+			var shown := sparks.to_global(contact_pose.origin)
 			check(int(round(batch.get_instance_color(0).a * 255.0)) == (128 if covered else 254)
-				and contact_pose.origin.is_equal_approx(sparks.to_local(point + Vector3.FORWARD * 0.003))
+				and lab.camera.unproject_position(shown).distance_to(lab.camera.unproject_position(contact)) < 0.001
+				and (not covered or shown.is_equal_approx(contact))
 				and is_equal_approx(contact_pose.basis.x.length(), contact_pose.basis.y.length()),
 				"The contact glint retains its cover slot and projected location")
 		sparks.set_neon_style(false, palette)

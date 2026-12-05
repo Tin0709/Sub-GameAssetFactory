@@ -22,6 +22,7 @@ const SURFACE_GAP := 0.003
 const OPEN_SPRITE := Color(0.5, 0.5, 1.0)
 const GLINT_MIN_PIXELS := 7.5
 const GLINT_MAX_SIZE := 1.10
+const GLINT_SURFACE_CLEARANCE := 0.05
 
 class ContactCapsule:
 	var bottom: Vector3
@@ -52,6 +53,7 @@ class Spark:
 	var surface := Plane()
 	var cover: Dictionary
 	var glint_point := Vector3.INF
+	var glint_capsule: ContactCapsule
 
 var _particles: Array[Spark] = []
 var _draw_sparks: Array[Spark] = []
@@ -181,7 +183,7 @@ func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: floa
 		var velocity := _cone_direction(axis, 0.2) * _random.randf_range(11.0, 20.0)
 		_spawn(outside, velocity, -axis * 1.5, Vector2(_random.randf_range(0.08, 0.13), 0.08),
 			_random.randf_range(0.2, 0.4), 9.0, forward_colors, first_step, birth_frame, surface, cover,
-			shown_tick, i == 0 and not on_terrain and living_capsule != null)
+			shown_tick, living_capsule if i == 0 and not on_terrain else null)
 	var sphere_count := int(_random.randi_range(4, 5) * spawn_count_scale)
 	for i in sphere_count:
 		var offset := _cone_direction(Vector3.UP, 1.0) * (0.30 * pow(_random.randf(), 1.0 / 3.0))
@@ -214,7 +216,7 @@ func _cone_direction(axis: Vector3, spread: float) -> Vector3:
 
 func _spawn(point: Vector3, velocity: Vector3, acceleration: Vector3, size: Vector2,
 		lifetime: float, drag: float, colors: PackedFloat32Array, first_step: float, birth_frame: int,
-		surface: Plane, cover: Dictionary, shown_tick: float, contact_glint := false) -> void:
+		surface: Plane, cover: Dictionary, shown_tick: float, glint_capsule: ContactCapsule = null) -> void:
 	var spark := _particles[_slot]
 	_first_slot = mini(_first_slot, _slot)
 	_last_slot = maxi(_last_slot, _slot)
@@ -235,7 +237,8 @@ func _spawn(point: Vector3, velocity: Vector3, acceleration: Vector3, size: Vect
 	spark.colors = colors
 	spark.surface = surface
 	spark.cover = cover
-	spark.glint_point = point if contact_glint else Vector3.INF
+	spark.glint_point = point if glint_capsule != null else Vector3.INF
+	spark.glint_capsule = glint_capsule
 	_active_count = mini(CAPACITY, _active_count + 1)
 
 static func _step_velocity(spark: Spark, step: float) -> Vector3:
@@ -407,6 +410,9 @@ func present(shown_tick := -1.0) -> void:
 		if glint:
 			# Use one forward sprite as a short, stationary living-contact cue.
 			point = spark.glint_point
+			if camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL \
+					and (spark.cover.is_empty() or spark.cover.axes.is_empty()):
+				point = _visible_glint_point(point, view.z, spark.glint_capsule)
 			var pulse := lerpf(0.55, 0.82, smoothstep(0.0, 0.22, life_fraction))
 			var width := maxf(pulse, minimum_glint_size)
 			sprite = Basis(view.x * width, view.y * width, view.z)
@@ -455,6 +461,16 @@ func present(shown_tick := -1.0) -> void:
 		_first_slot = CAPACITY
 		_last_slot = -1
 
+static func _visible_glint_point(point: Vector3, view_axis: Vector3, capsule: ContactCapsule) -> Vector3:
+	# Intersect the view line with the rounded shell at the hit. Moving only
+	# in camera depth keeps the projected impact on the arrow's contact.
+	var section := Geometry3D.get_closest_point_to_segment(point, capsule.bottom, capsule.top)
+	var offset := point - section
+	var depth := offset.dot(view_axis)
+	var radius := capsule.radius + GLINT_SURFACE_CLEARANCE
+	var front := sqrt(maxf(0.0, radius * radius - offset.slide(view_axis).length_squared()))
+	return point + view_axis * maxf(0.0, front - depth)
+
 func _upload_cover(covers: Array[Dictionary]) -> void:
 	var emitters := PackedVector4Array()
 	var rows := PackedVector4Array()
@@ -480,6 +496,7 @@ func clear() -> void:
 	for spark in _particles:
 		spark.age = spark.lifetime
 		spark.cover.clear()
+		spark.glint_capsule = null
 	_slot = 0
 	_active_count = 0
 	_first_slot = CAPACITY
