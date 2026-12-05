@@ -197,6 +197,8 @@ func check_peer_stall_alert(actors: Array[Zombie]) -> void:
 		actor._stalled_gait_seconds = 0.0
 		actor._stalled_gait_anchor = Vector2(actor.global_position.x, actor.global_position.z)
 		actor._play_gait()
+		var moving_clip := actor.animation.current_animation
+		check(moving_clip in [STYLED_WALK, STYLED_RUN], "The peer fixture starts in the active A&S gait")
 		var alert_tick := -1
 		for tick in range(1, 10):
 			actor.velocity = Vector3(0.0, -1.0, 3.0)
@@ -218,7 +220,7 @@ func check_peer_stall_alert(actors: Array[Zombie]) -> void:
 		actor.move_and_slide()
 		actor._update_stalled_gait(delta, true)
 		check(actor.is_on_floor() and not actor.is_on_wall() and not actor._standing_while_blocked
-			and actor.animation.current_animation == STYLED_RUN,
+			and actor.animation.current_animation == moving_clip,
 			"A zombie resumes pursuit on the first unobstructed stride (baby=%s)" % actor.is_baby)
 		print("LAB_PEER_STALL_ALERT baby=", actor.is_baby, " alert_tick=", alert_tick,
 			" clear_speed=", actor.get_real_velocity().z)
