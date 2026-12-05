@@ -17,6 +17,10 @@ func run() -> void:
 	await check_drop(lab, "Stone step", [], false, 1.0)
 	step.free()
 	await check_supported_jump(lab)
+	await check_buffered_push_off(lab, "Tap before capsule contact", 10, true)
+	await check_buffered_push_off(lab, "Tap too early", 3, false)
+	await check_buffered_push_off(lab, "Cancelled tap", 10, false, false, true)
+	await check_buffered_push_off(lab, "Tap before level contact", 17, false, true)
 	await check_push_off_attack(lab)
 	await check_push_off_crossbow(lab)
 	print("PLAYER_CROWD_LANDING checks=", checks, " failures=", failures)
@@ -189,13 +193,50 @@ func check_push_off_crossbow(lab) -> void:
 		"The Cross Pollinator push-off tap releases one bolt")
 	player.attack_accepted.disconnect(record)
 
+func check_buffered_push_off(lab, label: String, press_tick: int, expect_launch: bool,
+		level_only := false, cancel_inputs := false) -> void:
+	await start_crowd_drop(lab, level_only)
+	var player = lab.player
+	player.scripted_input = false
+	await tick(press_tick)
+	check(player.velocity.y < 0.0 and not player.is_on_floor(), label + " starts on the descent")
+	Input.action_press(&"jump")
+	await tick(1)
+	Input.action_release(&"jump")
+	check(player._crowd_support.is_zero_approx() and not player.has_ground_support(),
+		label + " releases before support")
+	if cancel_inputs:
+		player.release_inputs()
+	var saw_capsule := false
+	var launch_count := 0
+	var was_taking_off := false
+	for i in 60:
+		await physics_frame
+		saw_capsule = saw_capsule or not player._crowd_support.is_zero_approx()
+		var taking_off: bool = player._jump_stage == "JumpTakeoff"
+		if taking_off and not was_taking_off:
+			launch_count += 1
+			check(saw_capsule, label + " launches after living capsule contact")
+		was_taking_off = taking_off
+	check(saw_capsule != level_only, label + " reaches the intended support")
+	check(launch_count == int(expect_launch), label + " consumes one eligible press and expires otherwise")
+	print("PLAYER_BUFFERED_PUSH_OFF ", label, " launches=", launch_count, " saw_capsule=", saw_capsule)
+	for zombie in lab.get_node("Zombies").get_children():
+		zombie.free()
+
 func prepare_crowd_support(lab) -> void:
+	await start_crowd_drop(lab)
+	check(await wait_for_crowd_support(lab.player), "The adults catch the player above the level floor")
+
+func start_crowd_drop(lab, level_only := false) -> void:
 	var player = lab.player
 	var group := lab.get_node("Zombies") as Node
 	player.scripted_input = true
 	player._reset_map_actor_at(Vector3(0.0, 0.03, 0.0))
 	await tick(8)
 	check(player.drop_for_lab(3.0), "The push-off fixture drops from real floor support")
+	if level_only:
+		return
 	for x in [-0.42, 0.42]:
 		var created: bool = group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, false)
 		check(created, "The push-off fixture has an adult capsule")
@@ -204,7 +245,6 @@ func prepare_crowd_support(lab) -> void:
 			zombie.position = Vector3(x, 0.0, 0.0)
 			zombie.reset_physics_interpolation()
 			zombie.set_physics_process(false)
-	check(await wait_for_crowd_support(player), "The adults catch the player above the level floor")
 
 func wait_for_crowd_support(player) -> bool:
 	for i in 100:
