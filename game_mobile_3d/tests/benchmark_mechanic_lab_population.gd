@@ -822,14 +822,17 @@ func sample_peer_chains() -> void:
 			if not actor._blocked_walk or actor._blocking_zombie_id == 0:
 				var offset := target_position - actor.global_position
 				var radius := actor._melee_approach + actor.MELEE_RANGE_TOLERANCE
-				if offset.slide(Vector3.UP).length_squared() <= radius * radius \
+				var clip := actor._living_state(actor.animation.current_animation)
+				if clip == Zombie.ATTACK:
+					endpoint = "attack_recovery" if actor.animation.current_animation_position >= actor._attack_contact else "attack_windup"
+				elif offset.slide(Vector3.UP).length_squared() <= radius * radius \
 						and absf(offset.y) <= actor._melee_reach:
 					endpoint = "at_approach_radius"
 				elif actor.get_real_velocity().slide(Vector3.UP).length_squared() > 0.10 ** 2:
 					endpoint = "moving_peer"
 				elif not actor._target_visible:
 					endpoint = "lost_sight"
-				elif actor.is_on_wall():
+				elif actor.is_on_wall() and has_fixed_wall_contact(actor):
 					endpoint = "at_wall"
 				else:
 					endpoint = "stationary_peer"
@@ -842,6 +845,20 @@ func sample_peer_chains() -> void:
 		var key := "%s:%d" % [endpoint, depth]
 		peer_chain_counts[key] = peer_chain_counts.get(key, 0) + 1
 		peer_chain_samples += 1
+
+
+func has_fixed_wall_contact(actor: Zombie) -> bool:
+	# Godot's wall flag includes side contacts with other characters.
+	var wall_limit := cos(actor.floor_max_angle)
+	for index in actor.get_slide_collision_count():
+		var slide := actor.get_slide_collision(index)
+		for contact in slide.get_collision_count():
+			var collider := slide.get_collider(contact)
+			if not (collider is StaticBody3D or (collider is RigidBody3D and collider.freeze)):
+				continue
+			if absf(slide.get_normal(contact).dot(actor.up_direction)) < wall_limit:
+				return true
+	return false
 
 
 func sample_frame() -> void:
