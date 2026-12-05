@@ -53,7 +53,11 @@ void fragment() {
 		float end = max(0.0, 1.0 - min(UV2.x, UV2.y));
 		float profile = length(vec2(across, end));
 		float core_radius = mix(0.27, 0.42, belly);
-		float core = (1.0 - smoothstep(0.05, core_radius, profile)) * mix(0.53, 1.0, leading);
+		// Seat the smaller core caps closer to the ends of the halo.
+		// Each core cap keeps its own radius and fades inside the halo.
+		float core_end = max(0.0, end - (1.0 - core_radius) * 0.8);
+		float core_profile = length(vec2(across, core_end));
+		float core = (1.0 - smoothstep(0.05, core_radius, core_profile)) * mix(0.53, 1.0, leading);
 		float halo = 1.0 - smoothstep(0.18, 0.99, profile);
 		vec3 tint = lab_neon_hue(neon_palette, leading);
 		ALBEDO = mix(tint, vec3(2.4, 2.34, 2.26), core * 0.92);
