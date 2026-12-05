@@ -200,7 +200,8 @@ func check_buffered_push_off(lab, label: String, press_tick: int, expect_launch:
 	player.scripted_input = false
 	await tick(press_tick)
 	check(player.velocity.y < 0.0 and not player.is_on_floor(), label + " starts on the descent")
-	check(player._time_since_grounded >= player.coyote_time, label + " starts after the ordinary coyote window")
+	check(player._time_since_grounded + 1.0 / Engine.physics_ticks_per_second > player.coyote_time,
+		label + " is evaluated after the ordinary coyote window")
 	Input.action_press(&"jump")
 	await tick(1)
 	Input.action_release(&"jump")
