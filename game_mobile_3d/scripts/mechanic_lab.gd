@@ -221,6 +221,9 @@ const FLOOR_SURFACES := ["grass", "dirt", "stone"]
 
 enum Weapon { SABRE, SWORD, CURVED_GREATSWORD, CROSS_POLLINATOR, GAUNTLETS,
 	CLEAVER, BOW, BASIC_GAUNTLETS, PICKAXE, SHOVEL, AXE }
+# DT_MeleePropertyDefinition: the current melee profiles share this
+# AttackVariantsResetSeconds value except Shovel, whose profile overrides it.
+const MELEE_VARIANT_RESET_SECONDS := 1.15
 enum DebrisMode { LIGHT, COLLIDING, OFF }
 # These values select the authored families in mechanic_lab_neon_palette.gdshaderinc.
 enum NeonPalette { ELECTRIC, AMBER, CORAL, JADE, VIOLET }
@@ -836,7 +839,7 @@ func _setup_weapon_selector() -> void:
 	var finisher_trail: Dictionary = finisher.get("trail_style", {})
 	finisher_trail["sabre_spin_head"] = true
 	finisher["trail_style"] = finisher_trail
-	player.combo.native_windows[2]["trail_style"] = finisher_trail.duplicate()
+	_configure_weapon_combo(Weapon.SABRE)
 	_sabre_air_clip = player.clips.AirAttack
 	player.sabre_landing_cues = SABRE_LANDING_CUES
 	_default_idle_novelty = player.clips.InspectWeapon
@@ -865,8 +868,8 @@ func _select_weapon(index: int) -> void:
 		$HUD/Weapon.select(_equipped_weapon)
 		$HUD/SpawnStatus.text = "Không tải được dữ liệu %s đã xác minh trong MD2 Research." % $HUD/Weapon.get_item_text(index)
 		return
-	if not player.combo.configure_native(_weapon_profile(index)):
-		player.combo.configure_native(_weapon_profile(_equipped_weapon))
+	if not _configure_weapon_combo(index):
+		_configure_weapon_combo(_equipped_weapon)
 		$HUD/Weapon.select(_equipped_weapon)
 		$HUD/SpawnStatus.text = "Không thể tải combo của vũ khí này."
 		return
@@ -1111,6 +1114,12 @@ func _keep_idle_face_tracks_invertible(clip: Dictionary) -> void:
 			if scale != original:
 				animation.track_set_key_value(track, frame, scale)
 	animation.set_meta(&"lab_safe_face_scale", true)
+
+func _configure_weapon_combo(index: int) -> bool:
+	var profile := _weapon_profile(index)
+	if index != Weapon.BOW and index != Weapon.CROSS_POLLINATOR:
+		profile = profile.merged({"variant_reset_seconds": MELEE_VARIANT_RESET_SECONDS})
+	return player.combo.configure_native(profile)
 
 func _weapon_profile(index: int) -> Dictionary:
 	if _tools.has(index):
