@@ -3222,7 +3222,18 @@ func _slide_wall_shoulder_anchors() -> void:
 		# Start the existing wall slide sooner when the launch keeps loading the trapped arm.
 		var early_inward_contact := initial_collision and _limit_first_contact_stretch and reconcile_attack_shoulders \
 			and not sweep_baby_attack_handoff and not use_tuned_wall_sweep \
-			and distance > 3.0 * SOURCE_ANCHOR_TOLERANCE and distance <= min_gap
+			and distance > 2.5 * SOURCE_ANCHOR_TOLERANCE and distance <= min_gap
+		var slide_limit := WALL_SLIDE_MAX
+		if early_inward_contact and distance <= 3.0 * SOURCE_ANCHOR_TOLERANCE:
+			# Forecast where the anchors are moving before the next contact solve.
+			# Use a smaller slide before the current gap reaches the usual threshold.
+			slide_limit *= 0.5
+			var core_lever: Vector3 = core.transform.basis * spec.parent_frame.origin - core.center_of_mass
+			var limb_lever: Vector3 = state.transform.basis * spec.child_frame.origin - state.center_of_mass
+			var core_velocity := core.linear_velocity + core.angular_velocity.cross(core_lever)
+			var limb_velocity := state.linear_velocity + state.angular_velocity.cross(limb_lever)
+			var closing_gap := gap + (core_velocity - limb_velocity) * state.step
+			early_inward_contact = closing_gap.length_squared() > (3.0 * SOURCE_ANCHOR_TOLERANCE) ** 2
 		if distance <= min_gap and not early_inward_contact:
 			continue
 		if not early_inward_contact and initial_collision and not use_tuned_wall_sweep and _restore_arm_across_wall(limb, state, core, gap):
@@ -3270,7 +3281,7 @@ func _slide_wall_shoulder_anchors() -> void:
 				continue
 			# Sweep against the other geometry, then verify that sliding along
 			# the contact face does not deepen the starting overlap.
-			_slide_along_wall(limb, state, gap, normal, wall_rid)
+			_slide_along_wall(limb, state, gap, normal, wall_rid, slide_limit)
 			break
 
 
@@ -3366,8 +3377,8 @@ func _slide_rebounding_legs() -> void:
 				break
 
 func _slide_along_wall(limb: PhysicalBone3D, state: PhysicsDirectBodyState3D,
-		gap: Vector3, normal: Vector3, wall: RID) -> bool:
-	var motion := gap.slide(normal).limit_length(WALL_SLIDE_MAX)
+		gap: Vector3, normal: Vector3, wall: RID, limit := WALL_SLIDE_MAX) -> bool:
+	var motion := gap.slide(normal).limit_length(limit)
 	if _test_projection_motion(limb, state.transform, motion, wall):
 		return false
 	var start := _deepest_contact(_terrain_contact_points(limb, state, Vector3.ZERO))
