@@ -53,22 +53,24 @@ func check_shovel_combo_resume(lab: Node3D) -> void:
 		return
 	var group := lab.get_node("Zombies")
 	lab.get_node("HUD/SpawnZombie").pressed.emit()
-	var target := group.get_child(0) as CharacterBody3D
-	if target == null:
+	if group.get_child_count() != 1:
 		check(false, "The combo-resume fixture has a living target")
 		return
+	var target := group.get_child(0) as CharacterBody3D
 	target.set_physics_process(false)
 	target.global_position = lab.player.global_position + Vector3.BACK * 1.55
 	target.health = 200
 	target.max_health = 200
 	await ticks(2)
 	var accepted: Array[String] = []
+	var accepted_at: Array[float] = []
 	var damage: Array[int] = []
-	var record_attack := func(_index: int, clip: String, _serial: int):
+	var record_attack := func(_index: int, clip: String, _serial: int, at: float):
 		accepted.append(clip)
+		accepted_at.append(at)
 	var record_hit := func(_point, _direction, _clip, _index, _serial, _lethal):
 		damage.append(target.health)
-	lab.player.attack_accepted.connect(record_attack)
+	lab.player.attack_accepted_timed.connect(record_attack)
 	group.sabre_contact.connect(record_hit)
 	await tap_attack()
 	await ticks(2 * Engine.physics_ticks_per_second - 2)
@@ -83,7 +85,12 @@ func check_shovel_combo_resume(lab: Node3D) -> void:
 	check(accepted == ["NativeShovelAttack1", "NativeShovelAttack2", "NativeShovelAttack3", "NativeShovelAttack1"],
 		"Shovel taps inside three seconds resume the combo, and taps after three seconds restart it")
 	check(damage == [185, 170, 110, 95], "The resumed Shovel finisher deals its normal damage")
+	var intervals: Array[float] = []
+	for index in range(1, accepted_at.size()):
+		intervals.append(snappedf(accepted_at[index] - accepted_at[index - 1], 0.001))
+	check(intervals == [2.0, 2.90, 3.10], "The accepted taps cross the configured combo deadline")
 	equip(menu, lab.Weapon.AXE)
+	check(lab._equipped_weapon == lab.Weapon.AXE, "The weapon-switch fixture equips Axe between Shovel swings")
 	equip(menu, lab.Weapon.SHOVEL)
 	await tap_attack()
 	await ticks(Engine.physics_ticks_per_second)
@@ -93,13 +100,13 @@ func check_shovel_combo_resume(lab: Node3D) -> void:
 	await tap_attack()
 	await ticks(Engine.physics_ticks_per_second)
 	check(accepted.back() == "NativeShovelAttack1", "Resetting the Lab clears the saved Shovel combo")
-	lab.player.attack_accepted.disconnect(record_attack)
+	lab.player.attack_accepted_timed.disconnect(record_attack)
 	group.sabre_contact.disconnect(record_hit)
 	target.free()
 	lab.reset_player()
 	await ticks(3)
 	equip(menu, lab.Weapon.SABRE)
-	print("LAB_SHOVEL_COMBO_RESUME clips=", accepted, " hp=", damage)
+	print("LAB_SHOVEL_COMBO_RESUME clips=", accepted, " hp=", damage, " intervals_s=", intervals)
 
 func check_new_weapons(lab: Node3D, menu: OptionButton, target: Node3D) -> void:
 	var weapon_mesh := lab._weapon_mesh as MeshInstance3D
