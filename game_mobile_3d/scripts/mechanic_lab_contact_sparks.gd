@@ -18,6 +18,8 @@ const NEON_STREAK_SCALE := Vector2(2.8, 2.2)
 const NEON_STREAK_MIN_PIXELS := 1.1
 const NEON_STREAK_MAX_WIDTH := 0.24
 const NEON_CORE_SIZE := 0.86
+const NEON_CORE_MIN_PIXELS := 7.5
+const NEON_CORE_MAX_SIZE := 1.10
 const CONTACT_TIME_EPSILON := 0.000000001
 const DEFAULT_TRAVEL_DAMPING := 0.42
 const SPLASH_PEAK_OPACITY := 0.68
@@ -399,12 +401,15 @@ func _process(delta: float) -> void:
 	var viewport := get_viewport()
 	var camera := viewport.get_camera_3d()
 	var minimum_width := 0.0
+	var minimum_core_size := 0.0
 	if neon_combat and camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
 		# Convert the logical viewport size to 3D render pixels, including canvas stretch.
 		var render_size := viewport.get_visible_rect().size * viewport.get_stretch_transform().get_scale()
 		var axis_pixels := render_size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else render_size.x
 		var render_pixels := maxf(1.0, axis_pixels * viewport.scaling_3d_scale)
-		minimum_width = minf(NEON_STREAK_MAX_WIDTH, NEON_STREAK_MIN_PIXELS * camera.size / render_pixels)
+		var meters_per_pixel := camera.size / render_pixels
+		minimum_width = minf(NEON_STREAK_MAX_WIDTH, NEON_STREAK_MIN_PIXELS * meters_per_pixel)
+		minimum_core_size = minf(NEON_CORE_MAX_SIZE, NEON_CORE_MIN_PIXELS * meters_per_pixel)
 	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
 	var count := 0
 	var bounds := AABB()
@@ -426,7 +431,8 @@ func _process(delta: float) -> void:
 		if core:
 			# Dedicate one of the direct hit's existing slots to the impact at its origin.
 			point = spark.contact_point
-			var core_size := NEON_CORE_SIZE * lerpf(0.62, 1.0, smoothstep(0.0, 0.28, progress))
+			var pulse_size := NEON_CORE_SIZE * lerpf(0.62, 1.0, smoothstep(0.0, 0.28, progress))
+			var core_size := maxf(pulse_size, minimum_core_size)
 			basis = Basis(view.x * core_size, view.y * core_size, view.z)
 		var local_point := to_local(point)
 		bounds = AABB(local_point, Vector3.ZERO) if count == 0 else bounds.expand(local_point)
@@ -444,7 +450,8 @@ func _process(delta: float) -> void:
 		_streaks.set_instance_color(count, color)
 		count += 1
 	# Supply bounds for the new burst before it becomes visible to the culler.
-	var draw_margin := NEON_CORE_SIZE * 0.71 if neon_combat else STREAK_BOUNDS_MARGIN
+	var core_max_size := maxf(NEON_CORE_SIZE, minimum_core_size)
+	var draw_margin := core_max_size * 0.71 if neon_combat else STREAK_BOUNDS_MARGIN
 	_streaks.custom_aabb = bounds.grow(draw_margin) if count > 0 else AABB()
 	_streaks.visible_instance_count = count
 	set_process(count > 0 or not _pending.is_empty())
