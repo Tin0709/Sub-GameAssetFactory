@@ -2592,6 +2592,19 @@ func _recover_first_wall_shoulder(joint: PhysicalPart, state: PhysicsDirectBodyS
 	return true
 
 
+func _head_supported_on_other_terrain(floor_body: PhysicsBody3D) -> bool:
+	var head: PhysicalBone3D = bodies.Head
+	var state := PhysicsServer3D.body_get_direct_state(head.get_rid())
+	if state == null:
+		return false
+	for index in state.get_contact_count():
+		var collider := state.get_contact_collider_object(index)
+		if collider is StaticBody3D and collider != floor_body \
+				and state.get_contact_local_normal(index).y >= MIN_SUPPORT_NORMAL_Y:
+			return true
+	return false
+
+
 func _stabilize_baby_contact_leg_cones() -> void:
 	var torso := bodies.Chest as PHYSICAL_PART
 	var core := PhysicsServer3D.body_get_direct_state(torso.get_rid())
@@ -2622,6 +2635,15 @@ func _stabilize_baby_contact_leg_cones() -> void:
 			_set_source_joint_bias(joint.joint, INVERTED_CONE_BIAS)
 			continue
 		var gap_squared := parent_frame.origin.distance_squared_to(child_frame.origin)
+		# A head resting on raised stone loads the free hip before the leg
+		# touches down. Use the existing gentler bias near the cone limit.
+		if not only_lab_floor and not use_tuned_floor_support and _limit_first_contact_stretch \
+				and floor_impact_blend <= 0.0 and alignment < CONE_SUPPORT_OVERSHOOT_COS \
+				and gap_squared > BABY_WALL_HIP_APPROACH_GAP ** 2 \
+				and core.get_contact_count() == 0 and state.get_contact_count() == 0 \
+				and _head_supported_on_other_terrain(floor_body):
+			_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
+			continue
 		var can_soften_wall_hip := ordinary_landing and not only_lab_floor \
 			and gap_squared > (0.5 * SOURCE_ANCHOR_TOLERANCE) ** 2
 		var wall_braced_hip := can_soften_wall_hip and alignment <= BABY_BRACED_HIP_APPROACH_COS \
