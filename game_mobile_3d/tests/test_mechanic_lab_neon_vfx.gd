@@ -161,8 +161,25 @@ func check_streak_width_at_far_zoom(lab) -> void:
 	var core_at_near := batch.get_instance_transform(0)
 	check(is_equal_approx(core_at_near.basis.x.length(), 0.86 * 0.62),
 		"The close camera keeps the authored impact pulse")
-	check(core_at_far.origin.is_equal_approx(core_at_near.origin),
-		"Zoom compensation keeps the core on the same contact point")
+	lab.camera.size = 30.0
+	var far_screen: Vector2 = lab.camera.unproject_position(sparks.to_global(core_at_far.origin))
+	var contact_screen: Vector2 = lab.camera.unproject_position(sparks.to_global(core_at_near.origin))
+	check(far_screen.distance_to(contact_screen) < 0.001
+		and is_equal_approx(core_at_far.origin.distance_to(core_at_near.origin), 0.24),
+		"At far zoom the open contact can lift along the view axis without drifting on screen")
+	var emitter_offset := batch.get_instance_custom_data(0)
+	sparks.set_wall_boxes(PackedVector4Array([Vector4(1, 0, 0, 12), Vector4(0, 1, 0, 12), Vector4(0, 0, 1, 12)]))
+	sparks._process(0.0)
+	check(batch.get_instance_transform(0).origin.is_equal_approx(core_at_near.origin),
+		"With nearby cover the far core uses its physical contact depth")
+	sparks.set_wall_boxes(PackedVector4Array())
+	root.scaling_3d_scale = 0.25
+	sparks._process(0.0)
+	var capped := batch.get_instance_transform(0)
+	check(is_equal_approx(capped.basis.x.length(), 1.10), "The far glow caps its world size at low resolution")
+	check(batch.custom_aabb.has_point(capped * Vector3(0.5, 0.5, 0))
+		and batch.custom_aabb.has_point(capped * Vector3(-0.5, -0.5, 0)),
+		"The culling bounds include the boosted glow")
 	sparks.clear()
 	lab.camera.size = previous_zoom
 	root.scaling_3d_scale = previous_scale
