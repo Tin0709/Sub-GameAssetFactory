@@ -135,6 +135,7 @@ func check_body_flash_style(lab, menu: OptionButton) -> void:
 func check_projectile_contact_glints(lab) -> void:
 	var point := Vector3(0, 1, 2)
 	var capsule := ProjectileImpact.ContactCapsule.new(point + Vector3.BACK * 0.4, Vector2(0.4, 0.5))
+	var has_renderer := DisplayServer.get_name() != "headless"
 	for weapon in [lab._bow, lab._crossbow]:
 		if weapon == null or weapon.impact_sparks == null:
 			check(false, "The projectile fixture loads its impact batch")
@@ -151,23 +152,29 @@ func check_projectile_contact_glints(lab) -> void:
 			cover.axes = PackedVector4Array([Vector4(1, 0, 0, 12), Vector4(0, 1, 0, 12), Vector4(0, 0, 1, 12)])
 		sparks.burst(point, Vector3.BACK, Vector3.FORWARD, 0.0, false, false, cover, true, -1.0, {}, capsule)
 		sparks.advance(0.0)
-		var count := batch.visible_instance_count
-		var contact_pose := batch.get_instance_transform(0)
-		check(int(round(batch.get_instance_color(0).a * 255.0)) == (128 if covered else 254)
-			and contact_pose.origin.is_equal_approx(sparks.to_local(point + Vector3.FORWARD * 0.003))
-			and is_equal_approx(contact_pose.basis.x.length(), contact_pose.basis.y.length()),
-			"One existing ranged spark becomes a contact glint and retains its cover slot")
+		var count := sparks._active_count
+		var contact_marks := sparks._particles.filter(func(spark):
+			return spark.age < spark.lifetime and spark.glint_point.is_finite())
+		check(contact_marks.size() == 1 and contact_marks[0].glint_point.is_equal_approx(point + Vector3.FORWARD * 0.003),
+			"One existing ranged spark marks the living contact")
+		if has_renderer:
+			var contact_pose := batch.get_instance_transform(0)
+			check(int(round(batch.get_instance_color(0).a * 255.0)) == (128 if covered else 254)
+				and contact_pose.origin.is_equal_approx(sparks.to_local(point + Vector3.FORWARD * 0.003))
+				and is_equal_approx(contact_pose.basis.x.length(), contact_pose.basis.y.length()),
+				"The contact glint retains its cover slot and projected location")
 		sparks.set_neon_style(false, palette)
 		sparks.advance(0.0)
-		check(batch.visible_instance_count == count
-			and is_equal_approx(batch.get_instance_color(0).a, 0.0 if covered else 1.0),
+		check(sparks._active_count == count
+			and (not has_renderer or is_equal_approx(batch.get_instance_color(0).a, 0.0 if covered else 1.0)),
 			"Original impacts use the same number of regular sparks")
 		sparks.clear()
 		sparks._random.state = seed
 		sparks.set_neon_style(true, palette)
 		sparks.burst(point, Vector3.BACK, Vector3.FORWARD, 0.0, true, false, {}, true)
 		sparks.advance(0.0)
-		check(batch.visible_instance_count == count and is_equal_approx(batch.get_instance_color(0).a, 1.0),
+		check(sparks._active_count == count and not sparks._particles[0].glint_point.is_finite()
+			and (not has_renderer or is_equal_approx(batch.get_instance_color(0).a, 1.0)),
 			"Terrain retains the regular directional burst")
 		sparks.clear()
 
