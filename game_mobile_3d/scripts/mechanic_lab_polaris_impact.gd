@@ -468,7 +468,10 @@ static func _visible_glint_point(point: Vector3, view_axis: Vector3, capsule: Co
 	var offset := point - section
 	var depth := offset.dot(view_axis)
 	var radius := capsule.radius + GLINT_SURFACE_CLEARANCE
-	var front := sqrt(maxf(0.0, radius * radius - offset.slide(view_axis).length_squared()))
+	var depth_squared := radius * radius - offset.slide(view_axis).length_squared()
+	if depth_squared <= 0.0:
+		return point
+	var front := sqrt(depth_squared)
 	return point + view_axis * maxf(0.0, front - depth)
 
 func _upload_cover(covers: Array[Dictionary]) -> void:
