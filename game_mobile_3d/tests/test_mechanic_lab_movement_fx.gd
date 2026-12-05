@@ -48,6 +48,12 @@ func run() -> void:
 		lab.free()
 		quit(0 if failures.is_empty() else 1)
 		return
+	if "--run-to-walk-dust" in args:
+		await check_run_to_walk_dust(lab, dust)
+		print("RUN_TO_WALK_DUST failures=", failures)
+		lab.free()
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--tool-ground-heading" in args:
 		await check_ground_cue_heading(lab)
 		print("GROUND_CUE_TURN failures=", failures)
@@ -80,6 +86,7 @@ func run() -> void:
 		return
 	await check_stone_wall_steps(lab, dust, wind)
 	await check_running_wake_wall(lab, wind, dust)
+	await check_run_to_walk_dust(lab, dust)
 	var contacts: Array[bool] = []
 	lab.player.surface_contact.connect(func(_position: Vector3, landed: bool): contacts.append(landed))
 	for i in 25:
@@ -183,6 +190,51 @@ func run() -> void:
 		" contacts=", contacts.size(), " failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
+
+
+func check_run_to_walk_dust(lab, dust) -> void:
+	var player: CharacterBody3D = lab.player
+	var events: Array[Dictionary] = []
+	var record := func(sole: Vector3, incoming: Vector3):
+		var tick := Engine.get_physics_frames()
+		var ground: Dictionary = lab._player_foot_contact_at(sole)
+		var puffs := 0
+		for particle in dust._particles:
+			if particle.sprite.visible and particle.contact_tick == tick \
+					and is_equal_approx(particle.duration, 0.20) and particle.sprite.frame == 9:
+				puffs += 1
+		events.append({"tick": tick, "puffs": puffs, "surface": ground.get("surface", ""),
+			"incoming": incoming.length(), "speed": player.get_real_velocity().slide(Vector3.UP).length(),
+			"planted": player._surface_feet.has(true)})
+	player.braking_foot_contact.connect(record)
+	for floor_index in [0, 1, 2]:
+		lab.reset_player()
+		lab._select_floor_surface(floor_index)
+		events.clear()
+		for i in 15:
+			await physics_frame
+		Input.action_press("move_forward")
+		for i in 45:
+			await physics_frame
+		check(events.is_empty() and player.current_speed > 6.5, "The player finishes a steady run with no braking cue")
+		var change_tick := Engine.get_physics_frames()
+		Input.action_press("sprint")
+		for i in 30:
+			await physics_frame
+		check(player.current_speed > 1.8 and player.current_speed < 2.2, "Shift slows the actor to a walk without releasing direction")
+		check(events.size() == 1, "One braking puff accompanies sustained run to walk on " + lab.FLOOR_SURFACES[floor_index])
+		for event in events:
+			check(event.planted and event.surface == lab.FLOOR_SURFACES[floor_index] and event.puffs == 1,
+				"The braking puff comes from a planted foot and uses the active surface")
+			check(event.tick >= change_tick and event.tick <= change_tick + 8 and event.speed <= event.incoming * 0.65,
+				"The braking puff waits for the slowdown without chasing a stale run")
+		print("RUN_TO_WALK surface=", lab.FLOOR_SURFACES[floor_index], " changed_at=", change_tick, " events=", events)
+		Input.action_release("move_forward")
+		Input.action_release("sprint")
+	player.braking_foot_contact.disconnect(record)
+	lab._select_floor_surface(0)
+	lab.reset_player()
+	await physics_frame
 
 
 func check_running_wake_wall(lab, wind, dust) -> void:
