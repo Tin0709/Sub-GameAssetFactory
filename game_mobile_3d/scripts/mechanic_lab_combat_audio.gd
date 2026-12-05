@@ -475,6 +475,7 @@ var _zombie_vocal_pitch := RandomNumberGenerator.new()
 var _next_choice: Dictionary[StringName, int] = {}
 var _next_voice: Array[int] = [0, 0, 0, 0, 0]
 var _flight_targets: Dictionary[AudioStreamPlayer3D, Node3D]
+var _queued_windup_validators: Dictionary[AudioStreamPlayer3D, Callable]
 var _started_frames: PackedInt64Array
 var _voice_groups: Array[StringName] = []
 var _weapon_cues: Array[WeaponCue] = []
@@ -495,7 +496,7 @@ var _last_weapon_serial := -1
 var _master_was_muted := false
 
 func _ready() -> void:
-	# Projectiles move at the default physics priority before their flight voices follow.
+	# Follow projectiles and confirm pending warnings after gameplay advances.
 	process_physics_priority = 1
 	set_physics_process(false)
 
@@ -795,10 +796,19 @@ func stop_projectile_flight(bolt: Node3D) -> void:
 		return
 	slot.stop()
 	_flight_targets.erase(slot)
-	if _flight_targets.is_empty():
+	if _flight_targets.is_empty() and _queued_windup_validators.is_empty():
 		set_physics_process(false)
 
 func _physics_process(_delta: float) -> void:
+	for voice: AudioStreamPlayer3D in _queued_windup_validators:
+		var still_pending := _queued_windup_validators[voice]
+		if not still_pending.is_valid() or not still_pending.call():
+			voice.stop()
+			voice.stream = null
+			var slot := _voices.find(voice)
+			_started_frames[slot] = -1
+			_voice_groups[slot] = &""
+	_queued_windup_validators.clear()
 	for voice: AudioStreamPlayer3D in _flight_targets.keys():
 		var bolt: Variant = _flight_targets[voice]
 		if not is_instance_valid(bolt) or bolt.is_queued_for_deletion() or not voice.playing:
@@ -984,7 +994,11 @@ func _play_zombie_cues(pending: ZombieCueBatch, ear: Vector3, gain: float) -> vo
 	for i in _closest_audible_points(pending.points, ear, SPATIAL_VOICE_DISTANCE, VOICES_PER_POOL):
 		var group := pending.groups[i]
 		var point := pending.points[i]
-		if _play(group, point, gain) == null and group == &"baby_swing":
+		var voice := _play(group, point, gain)
+		if voice != null and pending.telegraphs.has(i):
+			_queued_windup_validators[voice] = pending.telegraphs[i]
+			set_physics_process(true)
+		elif voice == null and group == &"baby_swing":
 			_play_swing_on_idle_voice(point, ear)
 	pending.clear()
 
@@ -1091,6 +1105,7 @@ func clear_weapon_cues() -> void:
 func reset() -> void:
 	playback_generation += 1
 	_flight_targets.clear()
+	_queued_windup_validators.clear()
 	set_physics_process(false)
 	_attack_contacts.clear()
 	_attack_windups.clear()
@@ -1260,7 +1275,12 @@ func _create_voices(count: int) -> void:
 		var index := _voices.size()
 		var weapon := index < VOICES_PER_POOL or index >= FLIGHT_POOL * VOICES_PER_POOL
 		var layer := LabAudioMix.Layer.WEAPON if weapon else LabAudioMix.Layer.ZOMBIE
-		_voices.append(_new_spatial_voice(SPATIAL_VOICE_DISTANCE, layer))
+		var voice := _new_spatial_voice(SPATIAL_VOICE_DISTANCE, layer)
+		if index / VOICES_PER_POOL == ATTACK_POOL:
+			# Spatial play dispatches on a physics tick. Give the validator
+			# that tick's gameplay state before the voice submits the warning.
+			voice.process_physics_priority = process_physics_priority + 1
+		_voices.append(voice)
 
 func _output_bus(layer: int) -> StringName:
 	return lab_mix.bus_name(layer) if lab_mix != null else &"Master"
@@ -1374,6 +1394,8 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 	var stream := _next_stream(group, not preview)
 	var voice_index := first + slot
 	var voice := _voices[voice_index]
+	if pool == ATTACK_POOL:
+		_queued_windup_validators.erase(voice)
 	if voice_index == _borrowed_contact_slot:
 		_restore_contact_bus()
 	_next_voice[pool] = (slot + 1) % VOICES_PER_POOL
