@@ -214,6 +214,7 @@ func run() -> void:
 	select_action(lab, 3)
 	check(values_match(lab, b, 25, false), "Invalid stored settings leave the live configuration intact")
 	var floor_picker := lab.get_node("HUD/FloorSurface") as OptionButton
+	select_floor(lab, 2)
 	floor_picker.set_item_disabled(1, true)
 	invalid.set_value("preset", "settings", {"launch": 900.0, "floor_surface": 1})
 	invalid.save(folder.path_join("b.cfg"))
@@ -223,12 +224,19 @@ func run() -> void:
 	floor_picker.set_item_disabled(1, false)
 	check(not lab.get_node("HUD/CombatAudioToggle").button_pressed, "Preset actions keep the session silent")
 	var old_preset := ConfigFile.new()
-	old_preset.set_value("preset", "settings", {"launch": 100.0})
+	old_preset.set_value("preset", "settings", {"launch": 100.0, "render_scale": -1})
 	old_preset.save(folder.path_join("b.cfg"))
 	select_frame_rate(lab, 60)
+	var render_picker := lab.get_node("HUD/RenderScale") as OptionButton
+	if render_picker.item_count > 0:
+		var render_index := render_picker.get_item_index(75)
+		render_picker.select(render_index)
+		render_picker.item_selected.emit(render_index)
 	check(lab._select_arena_layout(3) and lab.player.auto_step_enabled, "The live Lab starts on the step arena")
 	select_action(lab, 3)
 	check(Engine.max_fps == 75, "Loading a preset saved before the FPS control inherits the app cap")
+	check(render_picker.item_count == 0 or render_picker.get_selected_id() == 0,
+		"Presets saved without render scaling restore the local renderer's default")
 	check(lab.get_node("ArenaFixtures").get_child_count() == 0 and not lab.player.auto_step_enabled,
 		"Loading a preset without an arena restores the default open floor")
 	check(values_match(lab, baseline, 100, false), "Older presets use reference physics values for the added controls")
