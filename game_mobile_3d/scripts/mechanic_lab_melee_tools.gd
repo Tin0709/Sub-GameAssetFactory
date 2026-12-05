@@ -325,6 +325,9 @@ static func combat_profile(root: String, tool: int) -> Dictionary:
 	var result := Source.profile()
 	result.blend_seconds = 0.05
 	result.input.airborne_press_interrupts_ground = true
+	if tool == Tool.SHOVEL:
+		# Shovel's AttackVariantsResetSeconds in DT_MeleePropertyDefinition.
+		result.variant_reset_seconds = 3.0
 	var prefix: String = "Native" + NAMES[tool]
 	for i in 3:
 		var attack := _clip(root, ATTACKS[tool][i], prefix + "Attack%d" % (i + 1), "attack")

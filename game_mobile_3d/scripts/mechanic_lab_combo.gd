@@ -5,6 +5,23 @@ const MAX_IMPACT_PAUSE := 0.060
 
 var impact_pause_left := 0.0
 var _paused_serial := -1
+var _variant_reset_seconds := 0.0
+var _variant_reset_at := -INF
+
+func configure_native(config: Variant) -> bool:
+	_variant_reset_seconds = 0.0
+	_variant_reset_at = -INF
+	if not super.configure_native(config):
+		return false
+	var seconds: Variant = config.get("variant_reset_seconds", 0.0)
+	if (seconds is float or seconds is int) and is_finite(float(seconds)):
+		_variant_reset_seconds = maxf(0.0, float(seconds))
+	return true
+
+func _start_attack(which: int, airborne := false) -> void:
+	super._start_attack(which, airborne)
+	# Count from the accepted ground strike on the same clock as input.
+	_variant_reset_at = clock + _variant_reset_seconds if not airborne and _variant_reset_seconds > 0.0 else -INF
 
 func pause_after_contact(attack_serial: int, seconds: float) -> void:
 	if seconds > 0.0 and phase == &"attack" and serial == attack_serial and _paused_serial != serial:
@@ -30,6 +47,9 @@ func movement_plan(delta: float) -> Array[Dictionary]:
 	return plan
 
 func request_attack(airborne := false) -> void:
+	if not airborne and phase == &"ready" and clock < _variant_reset_at:
+		_start_attack((index + 1) % native_windows.size())
+		return
 	if phase == &"air_attack" and native_enabled and native_tap_buffer_seconds > 0.0:
 		# A fresh ground press may queue during recovery. The press that
 		# started the dive and any taps while airborne are already spent.
@@ -67,4 +87,5 @@ func advance(delta: float, hold_air_pose := false) -> void:
 
 func cancel() -> void:
 	impact_pause_left = 0.0
+	_variant_reset_at = -INF
 	super.cancel()
