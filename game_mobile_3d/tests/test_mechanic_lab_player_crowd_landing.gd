@@ -18,7 +18,7 @@ func run() -> void:
 	step.free()
 	await check_supported_jump(lab)
 	await check_buffered_push_off(lab, "Tap before capsule contact", 10, true)
-	await check_buffered_push_off(lab, "Tap too early", 3, false)
+	await check_buffered_push_off(lab, "Tap too early", 12, false, false, false, 5.0)
 	await check_buffered_push_off(lab, "Cancelled tap", 10, false, false, true)
 	await check_buffered_push_off(lab, "Tap before level contact", 17, false, true)
 	await check_push_off_attack(lab)
@@ -194,12 +194,13 @@ func check_push_off_crossbow(lab) -> void:
 	player.attack_accepted.disconnect(record)
 
 func check_buffered_push_off(lab, label: String, press_tick: int, expect_launch: bool,
-		level_only := false, cancel_inputs := false) -> void:
-	await start_crowd_drop(lab, level_only)
+		level_only := false, cancel_inputs := false, drop_height := 3.0) -> void:
+	await start_crowd_drop(lab, level_only, drop_height)
 	var player = lab.player
 	player.scripted_input = false
 	await tick(press_tick)
 	check(player.velocity.y < 0.0 and not player.is_on_floor(), label + " starts on the descent")
+	check(player._time_since_grounded >= player.coyote_time, label + " starts after the ordinary coyote window")
 	Input.action_press(&"jump")
 	await tick(1)
 	Input.action_release(&"jump")
@@ -218,7 +219,7 @@ func check_buffered_push_off(lab, label: String, press_tick: int, expect_launch:
 			launch_count += 1
 			check(saw_capsule, label + " launches after living capsule contact")
 		was_taking_off = taking_off
-	check(saw_capsule != level_only, label + " reaches the intended support")
+	check(saw_capsule == (not level_only), label + " reaches the intended support")
 	check(launch_count == int(expect_launch), label + " consumes one eligible press and expires otherwise")
 	print("PLAYER_BUFFERED_PUSH_OFF ", label, " launches=", launch_count, " saw_capsule=", saw_capsule)
 	for zombie in lab.get_node("Zombies").get_children():
@@ -228,13 +229,13 @@ func prepare_crowd_support(lab) -> void:
 	await start_crowd_drop(lab)
 	check(await wait_for_crowd_support(lab.player), "The adults catch the player above the level floor")
 
-func start_crowd_drop(lab, level_only := false) -> void:
+func start_crowd_drop(lab, level_only := false, drop_height := 3.0) -> void:
 	var player = lab.player
 	var group := lab.get_node("Zombies") as Node
 	player.scripted_input = true
 	player._reset_map_actor_at(Vector3(0.0, 0.03, 0.0))
 	await tick(8)
-	check(player.drop_for_lab(3.0), "The push-off fixture drops from real floor support")
+	check(player.drop_for_lab(drop_height), "The push-off fixture drops from real floor support")
 	if level_only:
 		return
 	for x in [-0.42, 0.42]:
