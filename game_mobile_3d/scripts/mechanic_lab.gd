@@ -4286,33 +4286,54 @@ func _capture_tuning() -> Dictionary:
 		settings[key] = (get_node(PRESET_OPTIONS[key]) as OptionButton).get_selected_id()
 	return settings
 
-func _apply_tuning(settings: Dictionary) -> bool:
+func _merged_tuning(settings: Dictionary) -> Dictionary:
 	var values := _default_tuning.merged(settings, true)
-	var arena: Variant = values.arena_layout
-	if not _preset_index_available($HUD/ArenaLayout, arena):
-		$HUD/SpawnStatus.text = "Bố cục sân đã lưu hiện không khả dụng."
+	# A preset saved without the Mobile renderer has no render-scale selection.
+	if values.render_scale == -1:
+		values.render_scale = _default_tuning.render_scale
+	return values
+
+func _apply_tuning(settings: Dictionary) -> bool:
+	var values := _merged_tuning(settings)
+	var problem := _tuning_problem(values)
+	if not problem.is_empty():
+		$HUD/SpawnStatus.text = problem
 		return false
-	if not _select_arena_layout(arena):
+	if not _select_arena_layout(values.arena_layout):
 		return false
 	for key: String in PRESET_RANGES:
-		var value: Variant = values[key]
-		if (value is float or value is int) and is_finite(float(value)):
-			(get_node(PRESET_RANGES[key]) as Range).value = float(value)
+		(get_node(PRESET_RANGES[key]) as Range).value = float(values[key])
 	for key: String in PRESET_OPTIONS:
-		var id: Variant = values[key]
-		if id is int:
-			var picker := get_node(PRESET_OPTIONS[key]) as OptionButton
-			var index := picker.get_item_index(id)
-			if index >= 0 and not picker.is_item_disabled(index):
-				picker.select(index)
-				picker.item_selected.emit(index)
-	var base_zombie: Variant = values.base_zombie
-	if base_zombie is bool:
-		$HUD/BaseZombieToggle.button_pressed = base_zombie
+		var picker := get_node(PRESET_OPTIONS[key]) as OptionButton
+		if picker.item_count == 0:
+			continue
+		var index := picker.get_item_index(values[key])
+		picker.select(index)
+		picker.item_selected.emit(index)
+	$HUD/BaseZombieToggle.button_pressed = values.base_zombie
 	return true
 
 func _preset_index_available(picker: OptionButton, index: Variant) -> bool:
 	return index is int and index >= 0 and index < picker.item_count and not picker.is_item_disabled(index)
+
+func _tuning_problem(values: Dictionary) -> String:
+	if not _preset_index_available($HUD/ArenaLayout, values.arena_layout):
+		return "Bố cục sân đã lưu hiện không khả dụng."
+	if not values.base_zombie is bool:
+		return "Thiết lập zombie trong preset không hợp lệ."
+	for key: String in PRESET_RANGES:
+		var value: Variant = values[key]
+		if not (value is float or value is int) or not is_finite(float(value)):
+			return "Preset có giá trị điều chỉnh không hợp lệ."
+	for key: String in PRESET_OPTIONS:
+		var picker := get_node(PRESET_OPTIONS[key]) as OptionButton
+		if picker.item_count == 0:
+			continue
+		var id: Variant = values[key]
+		var index := picker.get_item_index(id) if id is int else -1
+		if not _preset_index_available(picker, index):
+			return "Một tùy chọn trong preset hiện không khả dụng."
+	return ""
 
 func _preset_trial_problem(settings: Dictionary, fixture: Variant) -> String:
 	if not fixture is Dictionary:
@@ -4321,14 +4342,7 @@ func _preset_trial_problem(settings: Dictionary, fixture: Variant) -> String:
 		return "Vũ khí đã lưu hiện không khả dụng."
 	if not _preset_index_available($HUD/PlayerSkin, fixture.get("skin", PlayerSkin.MD2)):
 		return "Thiếu skin đã lưu."
-	if not _preset_index_available($HUD/ArenaLayout, settings.get("arena_layout", _default_tuning.arena_layout)):
-		return "Bố cục sân đã lưu hiện không khả dụng."
-	for key in ["crowd_count", "crowd_composition", "zombie_animation", "floor_surface"]:
-		var picker := get_node(PRESET_OPTIONS[key]) as OptionButton
-		var id: Variant = settings.get(key, _default_tuning[key])
-		if not id is int or not _preset_index_available(picker, picker.get_item_index(id)):
-			return "Thiết lập đàn hoặc mặt sân đã lưu hiện không khả dụng."
-	return ""
+	return _tuning_problem(_merged_tuning(settings))
 
 func _apply_preset_action(action: int) -> void:
 	if not _preset_trial.is_empty():
