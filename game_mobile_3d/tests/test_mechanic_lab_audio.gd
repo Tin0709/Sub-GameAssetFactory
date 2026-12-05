@@ -2856,6 +2856,20 @@ func check_timed_projectile_impact_audio() -> void:
 						voice.bus = old_bus
 						check(peak > 0.001 and peak < 0.95, "The %s reaches the isolated Dummy mix" % label)
 						print("PROJECTILE_CONTACT_PCM ", label, " peak=", peak)
+						if protected_contact:
+							var tail_deadline := Time.get_ticks_msec() + 500
+							while voice.playing and voice.get_playback_position() < audio.WEAPON_ONSET_SECONDS \
+									and Time.get_ticks_msec() < tail_deadline:
+								await process_frame
+							check(voice.playing and voice.get_playback_position() >= audio.WEAPON_ONSET_SECONDS,
+								"The %s reaches a replaceable tail" % label)
+							for i in audio.VOICES_PER_POOL:
+								audio._voices[i].stop()
+							for i in audio.VOICES_PER_POOL:
+								audio.play_weapon_contact(point, &"sword_hit")
+							audio.play_weapon_contact(point, &"hit")
+							check(voice.playing and voice.stream in audio._groups[&"hit"],
+								"A new confirmed contact can reuse the borrowed voice after its onset")
 					lab._set_combat_audio(false)
 					check(not voice.playing and voice.stream == null, "Muting still stops the retained %s impact" % label)
 			weapon.bolt_impact.disconnect(record_hit)
