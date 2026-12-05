@@ -2741,8 +2741,15 @@ func check_timed_projectile_impact_audio() -> void:
 	var flying := Node3D.new()
 	lab.add_child(flying)
 	flying.position = Vector3(-2.0, 1.0, 0.0)
+	var older_flights: Array[Node3D] = [flying]
+	for i in 2:
+		var older := Node3D.new()
+		lab.add_child(older)
+		older.position = flying.position + Vector3.BACK * float(i + 1)
+		older_flights.append(older)
 	for is_bow in [false, true]:
-		for fixture: String in ["target", "wall", "muzzle", "mute", "saturated_target", "saturated_wall", "protected_target"]:
+		for fixture: String in ["target", "wall", "muzzle", "mute", "saturated_target", "saturated_wall",
+				"protected_target", "full_flight_target"]:
 			lab._select_weapon(lab.Weapon.BOW if is_bow else lab.Weapon.CROSS_POLLINATOR)
 			lab._set_combat_audio(true)
 			audio.reset()
@@ -2756,9 +2763,10 @@ func check_timed_projectile_impact_audio() -> void:
 			weapon.bolt_ended.connect(record_end)
 			for tick in 3:
 				await physics_frame
-			var hits_target := fixture in ["target", "saturated_target", "protected_target"]
+			var full_flight := fixture == "full_flight_target"
+			var protected_contact := fixture == "protected_target" or full_flight
+			var hits_target := fixture in ["target", "saturated_target"] or protected_contact
 			var saturated := fixture.begins_with("saturated_")
-			var protected_contact := fixture == "protected_target"
 			var blocked_at_launch := fixture == "muzzle"
 			var cue: StringName = (&"bow_hit_target" if hits_target else &"bow_hit_stone") if is_bow else &"crossbow_hit"
 			audio._next_choice[cue] = 0
@@ -2791,6 +2799,11 @@ func check_timed_projectile_impact_audio() -> void:
 			var ongoing_flight: AudioStreamPlayer3D
 			if protected_contact:
 				audio.start_projectile_flight(flying, &"bow_flight" if is_bow else &"crossbow_flight")
+				if full_flight:
+					for older in older_flights.slice(1):
+						audio.start_projectile_flight(older, &"bow_flight" if is_bow else &"crossbow_flight")
+					check(audio._flight_targets.size() == audio.VOICES_PER_POOL,
+						"The %s fixture occupies all flight voices" % label)
 				ongoing_flight = audio._flight_targets.find_key(flying)
 				check(ongoing_flight != null and ongoing_flight.playing, "The %s fixture has an older projectile in flight" % label)
 				for i in audio.VOICES_PER_POOL:
@@ -2821,13 +2834,16 @@ func check_timed_projectile_impact_audio() -> void:
 					var stream := voice.stream
 					var point := voice.global_position
 					if protected_contact:
-						check(slot >= audio.FLIGHT_POOL * audio.VOICES_PER_POOL
+						var pool_start: int = (audio.STEP_POOL if full_flight else audio.FLIGHT_POOL) * audio.VOICES_PER_POOL
+						check(slot >= pool_start and slot < pool_start + audio.VOICES_PER_POOL
 							and audio._voice_groups.slice(0, audio.VOICES_PER_POOL).count(&"sword_hit") == audio.VOICES_PER_POOL
-							and ongoing_flight != null and ongoing_flight.playing,
-							"The %s keeps every protected onset and borrows a free flight voice" % label)
+							and ongoing_flight != null and ongoing_flight.playing
+							and voice.bus == audio._output_bus(lab._audio_mix.Layer.WEAPON),
+							"The %s keeps every protected onset and uses the spare voice on the weapon bus" % label)
 						audio.play_weapon_contact(clearance, &"hit")
 						check(audio._voice_groups.count(&"hit") == 0, "Only one confirmed hit can borrow a flight voice")
-						audio.stop_projectile_flight(flying)
+						for older in older_flights:
+							audio.stop_projectile_flight(older)
 						check(voice.playing and voice.stream == stream,
 							"Ending the older flight leaves the confirmed impact at its own contact")
 					if saturated:
@@ -2872,6 +2888,9 @@ func check_timed_projectile_impact_audio() -> void:
 								"A new confirmed contact can reuse the borrowed voice after its onset")
 					lab._set_combat_audio(false)
 					check(not voice.playing and voice.stream == null, "Muting still stops the retained %s impact" % label)
+						if full_flight:
+							check(voice.bus == audio._output_bus(lab._audio_mix.Layer.ZOMBIE),
+								"Stopping a borrowed step voice restores its original bus")
 			weapon.bolt_impact.disconnect(record_hit)
 			weapon.bolt_ended.disconnect(record_end)
 			weapon.reset()
