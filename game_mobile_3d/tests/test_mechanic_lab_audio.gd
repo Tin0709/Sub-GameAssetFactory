@@ -2798,10 +2798,11 @@ func check_timed_projectile_impact_audio() -> void:
 			await physics_frame
 			var ongoing_flight: AudioStreamPlayer3D
 			if protected_contact:
-				audio.start_projectile_flight(flying, &"bow_flight" if is_bow else &"crossbow_flight")
+				var flight_group := &"bow_charged_flight" if is_bow else &"crossbow_flight"
+				audio.start_projectile_flight(flying, flight_group)
 				if full_flight:
 					for older in older_flights.slice(1):
-						audio.start_projectile_flight(older, &"bow_flight" if is_bow else &"crossbow_flight")
+						audio.start_projectile_flight(older, flight_group)
 					check(audio._flight_targets.size() == audio.VOICES_PER_POOL,
 						"The %s fixture occupies all flight voices" % label)
 				ongoing_flight = audio._flight_targets.find_key(flying)
@@ -2841,7 +2842,7 @@ func check_timed_projectile_impact_audio() -> void:
 							and voice.bus == audio._output_bus(lab._lab_audio_mix.Layer.WEAPON),
 							"The %s keeps every protected onset and uses the spare voice on the weapon bus" % label)
 						audio.play_weapon_contact(clearance, &"hit")
-						check(audio._voice_groups.count(&"hit") == 0, "Only one confirmed hit can borrow a flight voice")
+						check(audio._voice_groups.count(&"hit") == 0, "Only one confirmed hit can borrow a voice")
 						for older in older_flights:
 							audio.stop_projectile_flight(older)
 						check(voice.playing and voice.stream == stream,
