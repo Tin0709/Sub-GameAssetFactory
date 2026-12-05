@@ -54,12 +54,12 @@ void fragment() {
 			float diamond = p.x + p.y;
 			float ray = max(p.x, p.y) + min(p.x, p.y) * 4.0;
 			float rim = 1.0 - smoothstep(0.02, 0.15, abs(diamond - 0.60));
-			float cross = 1.0 - smoothstep(0.12, 0.91, ray);
+			float arms = 1.0 - smoothstep(0.12, 0.91, ray);
 			float core = 1.0 - smoothstep(0.08, 0.48, diamond);
 			float halo = 1.0 - smoothstep(0.12, 0.98, length(p));
 			vec3 tint = lab_neon_hue(neon_palette, 0.85);
 			ALBEDO = mix(tint, vec3(2.10, 2.30, 2.68), core);
-			ALPHA *= max(max(core, cross * 0.78), max(rim * 0.70, halo * 0.36));
+			ALPHA *= max(max(core, arms * 0.78), max(rim * 0.70, halo * 0.36));
 		} else {
 			float taper = 1.0 - smoothstep(0.52, 1.0, p.y + p.x * 0.35);
 			float core = 1.0 - smoothstep(0.10, 0.69, p.x);
