@@ -154,6 +154,7 @@ func check_streak_width_at_far_zoom(lab) -> void:
 		minimum_far = minf(minimum_far, batch.get_instance_transform(slot).basis.x.length())
 	check(minimum_far >= 0.115, "Small-window Neon streaks retain a readable width at far zoom")
 	var core_at_far := batch.get_instance_transform(0)
+	var far_custom := batch.get_instance_custom_data(0)
 	check(core_at_far.basis.x.length() >= 0.83,
 		"The first-frame impact core remains readable at far zoom")
 	lab.camera.size = 4.5
@@ -167,7 +168,8 @@ func check_streak_width_at_far_zoom(lab) -> void:
 	check(far_screen.distance_to(contact_screen) < 0.001
 		and is_equal_approx(core_at_far.origin.distance_to(core_at_near.origin), 0.24),
 		"At far zoom the open contact can lift along the view axis without drifting on screen")
-	var emitter_offset := batch.get_instance_custom_data(0)
+	check((core_at_far.origin - Vector3(far_custom.r, far_custom.g, far_custom.b)).is_equal_approx(core_at_near.origin),
+		"The spark occlusion origin stays at the physical contact")
 	sparks.set_wall_boxes(PackedVector4Array([Vector4(1, 0, 0, 12), Vector4(0, 1, 0, 12), Vector4(0, 0, 1, 12)]))
 	sparks._process(0.0)
 	check(batch.get_instance_transform(0).origin.is_equal_approx(core_at_near.origin),
