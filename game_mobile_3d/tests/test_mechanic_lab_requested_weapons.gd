@@ -61,19 +61,27 @@ func check_melee_combo_resume(lab: Node3D) -> void:
 			accepted_at.append(at)
 		lab.player.attack_accepted_timed.connect(record_attack)
 		await tap_attack()
-		await ticks(roundi(1.10 * rate) - 2)
-		var inside_ready: bool = not lab.player.combo.active()
-		await tap_attack()
 		await ticks(roundi(1.20 * rate) - 2)
 		var outside_ready: bool = not lab.player.combo.active()
 		await tap_attack()
+		await ticks(roundi(1.10 * rate) - 2)
+		var inside_ready: bool = not lab.player.combo.active()
+		await tap_attack()
+		if weapon == lab.Weapon.CURVED_GREATSWORD:
+			await ticks(roundi(1.20 * rate) - 2)
+			check(lab.player.combo.phase == &"recovery",
+				"The second Greatsword hit is still in its authored recovery after 1.20 s")
+			await tap_attack()
 		await ticks(2 * rate)
 		var intervals: Array[float] = []
 		for index in range(1, accepted_at.size()):
 			intervals.append(snappedf(accepted_at[index] - accepted_at[index - 1], 0.001))
-		check(inside_ready and outside_ready and intervals == [1.10, 1.20],
+		var expected_intervals := [1.20, 1.10, 1.20] if weapon == lab.Weapon.CURVED_GREATSWORD else [1.20, 1.10]
+		var expected_variants := [1, 1, 2, 3] if weapon == lab.Weapon.CURVED_GREATSWORD else [1, 1, 2]
+		check(inside_ready and outside_ready and intervals == expected_intervals,
 			"%s receives both taps from idle on opposite sides of the deadline" % label)
-		check(variants == [1, 2, 1], "%s resumes before 1.15 s and restarts after it" % label)
+		check(variants == expected_variants,
+			"%s follows the idle combo deadline and any remaining active recovery" % label)
 		print("LAB_MELEE_COMBO_RESUME weapon=", label, " variants=", variants,
 			" ready=", [inside_ready, outside_ready], " intervals_s=", intervals)
 		lab.player.attack_accepted_timed.disconnect(record_attack)
@@ -729,6 +737,7 @@ func run() -> void:
 	await check_weapon_idle(lab, menu)
 	await check_shovel_run(lab, menu)
 	await check_shovel_combo_resume(lab)
+	await check_melee_combo_resume(lab)
 	await check_basic_gauntlets_run(lab, menu)
 	await check_bow_movement(lab, menu)
 	await check_crossbow_settle(lab, menu)
