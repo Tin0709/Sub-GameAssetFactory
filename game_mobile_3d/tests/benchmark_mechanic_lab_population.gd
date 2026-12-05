@@ -465,6 +465,9 @@ func run_crowd_release() -> void:
 	var resume_ticks: Array[float] = []
 	var visible_chase_ticks := 0
 	var blocked_walk_ticks := 0
+	var player_left_floor := false
+	var player_floor_recovered_tick := -1
+	var player_capsule_support_ticks := 0
 	var input_ticks := Engine.physics_ticks_per_second
 	var side_action := &"move_right" if crowd_release_direction == "right" else &"move_left"
 	var window_ticks := 2 * input_ticks
@@ -474,6 +477,12 @@ func run_crowd_release() -> void:
 	Input.action_press("jump")
 	for tick in range(1, window_ticks + 1):
 		await physics_frame
+		var player_on_level: bool = lab.player.has_ground_support()
+		if not player_on_level:
+			player_left_floor = true
+			player_capsule_support_ticks += int(lab.player.is_on_floor())
+		elif player_left_floor and player_floor_recovered_tick < 0:
+			player_floor_recovered_tick = tick
 		if tick == 3:
 			Input.action_release("jump")
 		if tick == input_ticks + 1:
@@ -505,6 +514,8 @@ func run_crowd_release() -> void:
 		"resumed": resume_ticks.size(), "resume_ticks": stats(resume_ticks),
 		"resume_ticks_mean_capped": capped_resume_mean, "closer_to_player_at_end": closer,
 		"visible_chase_actor_ticks": visible_chase_ticks, "blocked_walk_actor_ticks": blocked_walk_ticks,
+		"player_floor_recovered_tick": player_floor_recovered_tick,
+		"player_capsule_support_ticks": player_capsule_support_ticks,
 		"player_travel_m": (finish - start).slide(Vector3.UP).length(),
 		"player_damage": health_before - lab.player_health,
 	}))
