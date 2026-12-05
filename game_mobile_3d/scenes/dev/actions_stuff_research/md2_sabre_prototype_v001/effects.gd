@@ -16,7 +16,7 @@ const RIBBON_LIFETIME := 0.14
 const NEON_ARC_CENTER := 0.64
 const NEON_ARC_END_RADIUS := 0.20
 const NEON_ARC_UV_OFFSET := 2.0
-const NEON_ARC_ANGULAR_STEP := PI / 24.0
+const NEON_ARC_ANGULAR_STEP := PI / 36.0
 const COVER_EDGE_STEPS := 6
 const RIBBON_TINT := Color(1.0, 0.73, 0.23)
 const RIBBON_EDGE_TINT := Color(1.0, 0.97, 0.82)
@@ -382,8 +382,8 @@ func particle_at(index:int,display_time:float)->Dictionary:
 func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=null)->void:
 	var time:=clock if display_time<0. else minf(display_time,clock)
 	var shown: Array = samples if display_time < 0.0 else samples_at(time, blade_base, blade_tip)
-	var distances := _ribbon_end_distances(shown) if neon_combat else PackedVector2Array()
-	var clear_run := _clear_rounded_run(shown) if neon_combat and ribbon_has_cover else []
+	var rounded_spans := _rounded_ribbon_spans(shown) if neon_combat and shown.size() > 1 else []
+	var distances := _ribbon_end_distances(shown, rounded_spans) if not rounded_spans.is_empty() else PackedVector2Array()
 	_mesh.clear_surfaces()
 	var has_surface := false
 	for i in range(1, shown.size()):
@@ -400,18 +400,10 @@ func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=nu
 		# Each sample keeps the same opacity on the quads that meet at it.
 		var alpha_scale := intensity * 0.58 * float(a.opacity_scale)
 		var opacity := Vector2(1.0 - age_a, 1.0 - (age_b if smooth_ribbon_opacity else age_a)) * alpha_scale
-		if neon_combat and a.tip_u == 1.0 and b.tip_u == 1.0:
-			var poses: Array[Dictionary]
-			if not clear_run.is_empty():
-				poses = clear_run[i]
-			else:
-				var before: Dictionary = shown[i - 2] if not ribbon_has_cover and i >= 2 else {}
-				var after: Dictionary = shown[i + 1] if not ribbon_has_cover and i + 1 < shown.size() else {}
-				poses = _rounded_span_poses(a, b, before, after)
-			if not ribbon_has_cover or not clear_run.is_empty() or _rounded_poses_clear(poses, a, b):
-				_add_rounded_span(poses, ages, opacity, a.tint, distances[i - 1], distances[i])
-				continue
-		_add_ribbon_span(a, b, a, ages, opacity)
+		if rounded_spans.is_empty() or rounded_spans[i].is_empty():
+			_add_ribbon_span(a, b, a, ages, opacity)
+		else:
+			_add_rounded_span(rounded_spans[i], ages, opacity, a.tint, distances[i - 1])
 	if not shown.is_empty():
 		var latest: Dictionary = shown[-1]
 		if is_finite(float(latest.thrust_glint_started)):
@@ -484,15 +476,50 @@ func _has_more_spark_samples() -> bool:
 static func _ribbon_samples_join(a: Dictionary, b: Dictionary) -> bool:
 	return a.section == b.section and a.tip_u > 0.0 and b.tip_u > 0.0
 
-func _ribbon_end_distances(shown: Array) -> PackedVector2Array:
+func _rounded_ribbon_spans(shown: Array) -> Array[Dictionary]:
+	var clear_run := _clear_rounded_run(shown) if ribbon_has_cover else []
+	var spans: Array[Dictionary] = []
+	spans.resize(shown.size())
+	for i in range(1, shown.size()):
+		var a: Dictionary = shown[i - 1]
+		var b: Dictionary = shown[i]
+		if a.tip_u != 1.0 or b.tip_u != 1.0 or not _ribbon_samples_join(a, b):
+			continue
+		var poses: Array[Dictionary]
+		if not clear_run.is_empty():
+			poses = clear_run[i]
+		else:
+			var before: Dictionary = shown[i - 2] if not ribbon_has_cover and i >= 2 else {}
+			var after: Dictionary = shown[i + 1] if not ribbon_has_cover and i + 1 < shown.size() else {}
+			poses = _rounded_span_poses(a, b, before, after)
+			if ribbon_has_cover and not _rounded_poses_clear(poses, a, b):
+				continue
+		var distance_along := PackedFloat32Array()
+		distance_along.resize(poses.size())
+		var center := _ribbon_center(poses[0])
+		var length := 0.0
+		for step in range(1, poses.size()):
+			var next_center := _ribbon_center(poses[step])
+			length += center.distance_to(next_center)
+			distance_along[step] = length
+			center = next_center
+		spans[i] = {"poses": poses, "distance_along": distance_along}
+	return spans
+
+func _ribbon_center(pose: Dictionary) -> Vector3:
+	return Vector3(pose.base).lerp(displayed_ribbon_tip(pose), NEON_ARC_CENTER)
+
+func _ribbon_end_distances(shown: Array, spans: Array[Dictionary]) -> PackedVector2Array:
 	var distances := PackedVector2Array()
 	distances.resize(shown.size())
 	var previous_center := Vector3.ZERO
 	for i in shown.size():
 		var sample: Dictionary = shown[i]
-		var center := Vector3(sample.base).lerp(displayed_ribbon_tip(sample), NEON_ARC_CENTER)
+		var center := _ribbon_center(sample)
 		if i > 0 and _ribbon_samples_join(shown[i - 1], sample):
-			distances[i] = Vector2(distances[i - 1].x + previous_center.distance_to(center), 0.0)
+			var span := spans[i]
+			var length := previous_center.distance_to(center) if span.is_empty() else float(span.distance_along[-1])
+			distances[i] = Vector2(distances[i - 1].x + length, 0.0)
 		previous_center = center
 	for i in range(shown.size() - 2, -1, -1):
 		if _ribbon_samples_join(shown[i], shown[i + 1]):
@@ -505,7 +532,7 @@ func _rounded_span_poses(a: Dictionary, b: Dictionary, before: Dictionary, after
 	var span_a: Vector3 = Vector3(a.tip) - base_a
 	var span_b: Vector3 = Vector3(b.tip) - base_b
 	# Give the geometry more samples where the blade turns sharply.
-	var steps := clampi(ceili(span_a.angle_to(span_b) / NEON_ARC_ANGULAR_STEP), 2, 12)
+	var steps := clampi(ceili(span_a.angle_to(span_b) / NEON_ARC_ANGULAR_STEP), 2, 24)
 	# Fillet each joint from the midpoint of the incoming sweep to the midpoint
 	# of the outgoing sweep. Open ends stay on their original blade markers.
 	var entry := {}
@@ -532,8 +559,10 @@ func _rounded_span_poses(a: Dictionary, b: Dictionary, before: Dictionary, after
 		poses.append(next)
 	return poses
 
-func _add_rounded_span(poses: Array[Dictionary], ages: Vector2, opacity: Vector2, tint: Color,
-		distance_a: Vector2, distance_b: Vector2) -> void:
+func _add_rounded_span(span: Dictionary, ages: Vector2, opacity: Vector2, tint: Color,
+		distance_a: Vector2) -> void:
+	var poses: Array[Dictionary] = span.poses
+	var distance_along: PackedFloat32Array = span.distance_along
 	var age := ages.x
 	var alpha := opacity.x
 	var cap := _rounded_cap_distances(distance_a, poses[0])
@@ -542,7 +571,8 @@ func _add_rounded_span(poses: Array[Dictionary], ages: Vector2, opacity: Vector2
 		var next := poses[step]
 		var next_age := lerpf(ages.x, ages.y, progress)
 		var next_alpha := lerpf(opacity.x, opacity.y, progress)
-		var next_cap := _rounded_cap_distances(distance_a.lerp(distance_b, progress), next)
+		var end_distances := distance_a + Vector2(1.0, -1.0) * distance_along[step]
+		var next_cap := _rounded_cap_distances(end_distances, next)
 		_add_ribbon_strip(poses[step - 1], next, 0.0, Vector2(age, next_age), tint,
 			Vector2(alpha, next_alpha), true, Vector4(cap.x, cap.y, next_cap.x, next_cap.y))
 		age = next_age
