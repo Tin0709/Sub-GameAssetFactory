@@ -44,6 +44,41 @@ func equip(menu: OptionButton, index: int) -> void:
 	menu.select(index)
 	menu.item_selected.emit(index)
 
+func check_melee_combo_resume(lab: Node3D) -> void:
+	var menu := lab.get_node("HUD/Weapon") as OptionButton
+	var rate := Engine.physics_ticks_per_second
+	await ticks(12)
+	for weapon: int in [lab.Weapon.SABRE, lab.Weapon.SWORD, lab.Weapon.CURVED_GREATSWORD,
+			lab.Weapon.GAUNTLETS, lab.Weapon.BASIC_GAUNTLETS, lab.Weapon.CLEAVER,
+			lab.Weapon.PICKAXE, lab.Weapon.AXE]:
+		var label := menu.get_item_text(weapon)
+		equip(menu, weapon)
+		check(lab._equipped_weapon == weapon, "The combo-resume fixture equips " + label)
+		var variants: Array[int] = []
+		var accepted_at: Array[float] = []
+		var record_attack := func(index: int, _clip: String, _serial: int, at: float):
+			variants.append(index + 1)
+			accepted_at.append(at)
+		lab.player.attack_accepted_timed.connect(record_attack)
+		await tap_attack()
+		await ticks(roundi(1.10 * rate) - 2)
+		var inside_ready: bool = not lab.player.combo.active()
+		await tap_attack()
+		await ticks(roundi(1.20 * rate) - 2)
+		var outside_ready: bool = not lab.player.combo.active()
+		await tap_attack()
+		await ticks(2 * rate)
+		var intervals: Array[float] = []
+		for index in range(1, accepted_at.size()):
+			intervals.append(snappedf(accepted_at[index] - accepted_at[index - 1], 0.001))
+		check(inside_ready and outside_ready and intervals == [1.10, 1.20],
+			"%s receives both taps from idle on opposite sides of the deadline" % label)
+		check(variants == [1, 2, 1], "%s resumes before 1.15 s and restarts after it" % label)
+		print("LAB_MELEE_COMBO_RESUME weapon=", label, " variants=", variants,
+			" ready=", [inside_ready, outside_ready], " intervals_s=", intervals)
+		lab.player.attack_accepted_timed.disconnect(record_attack)
+	equip(menu, lab.Weapon.SABRE)
+
 func check_shovel_combo_resume(lab: Node3D) -> void:
 	var menu := lab.get_node("HUD/Weapon") as OptionButton
 	await ticks(12)
@@ -617,6 +652,12 @@ func run() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
+	if OS.get_cmdline_user_args().has("--melee-combo-resume"):
+		await check_melee_combo_resume(lab)
+		print("MECHANIC_LAB_MELEE_COMBO_RESUME failures=", failures)
+		lab.free()
+		quit(0 if failures == 0 else 1)
+		return
 	if OS.get_cmdline_user_args().has("--shovel-combo-resume"):
 		await check_shovel_combo_resume(lab)
 		lab.free()
