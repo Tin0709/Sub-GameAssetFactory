@@ -4012,6 +4012,10 @@ func _physics_process(_delta: float) -> void:
 		_pending_ground_surface_audio.append({"tick": frame,
 			"point": _slam_audio_point, "surface": _slam_audio_surface})
 
+func _input(_event: InputEvent) -> void:
+	if not _preset_trial.is_empty():
+		get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _handle_combat_view_shortcut(event, get_viewport()):
 		return
@@ -4283,10 +4287,13 @@ func _capture_tuning() -> Dictionary:
 	return settings
 
 func _apply_tuning(settings: Dictionary) -> bool:
-	var arena: Variant = settings.get("arena_layout")
-	if arena is int and arena >= 0 and arena < $HUD/ArenaLayout.item_count and not _select_arena_layout(arena):
-		return false
 	var values := _default_tuning.merged(settings, true)
+	var arena: Variant = values.arena_layout
+	if not _preset_index_available($HUD/ArenaLayout, arena):
+		$HUD/SpawnStatus.text = "Bố cục sân đã lưu hiện không khả dụng."
+		return false
+	if not _select_arena_layout(arena):
+		return false
 	for key: String in PRESET_RANGES:
 		var value: Variant = values[key]
 		if (value is float or value is int) and is_finite(float(value)):
@@ -4303,6 +4310,25 @@ func _apply_tuning(settings: Dictionary) -> bool:
 	if base_zombie is bool:
 		$HUD/BaseZombieToggle.button_pressed = base_zombie
 	return true
+
+func _preset_index_available(picker: OptionButton, index: Variant) -> bool:
+	return index is int and index >= 0 and index < picker.item_count and not picker.is_item_disabled(index)
+
+func _preset_trial_problem(settings: Dictionary, fixture: Variant) -> String:
+	if not fixture is Dictionary:
+		return "Không thể đọc thiết lập lượt thử."
+	if not _preset_index_available($HUD/Weapon, fixture.get("weapon", Weapon.SABRE)):
+		return "Vũ khí đã lưu hiện không khả dụng."
+	if not _preset_index_available($HUD/PlayerSkin, fixture.get("skin", PlayerSkin.MD2)):
+		return "Thiếu skin đã lưu."
+	if not _preset_index_available($HUD/ArenaLayout, settings.get("arena_layout", _default_tuning.arena_layout)):
+		return "Bố cục sân đã lưu hiện không khả dụng."
+	for key in ["crowd_count", "crowd_composition", "zombie_animation", "floor_surface"]:
+		var picker := get_node(PRESET_OPTIONS[key]) as OptionButton
+		var id: Variant = settings.get(key, _default_tuning[key])
+		if not id is int or not _preset_index_available(picker, picker.get_item_index(id)):
+			return "Thiết lập đàn hoặc mặt sân đã lưu hiện không khả dụng."
+	return ""
 
 func _apply_preset_action(action: int) -> void:
 	if not _preset_trial.is_empty():
@@ -4340,8 +4366,12 @@ func _apply_preset_action(action: int) -> void:
 			if get_tree().current_scene != self:
 				return
 			var trial: Variant = config.get_value("preset", "trial", {})
+			var problem := _preset_trial_problem(settings, trial)
+			if not problem.is_empty():
+				$HUD/SpawnStatus.text = "Ô %s · %s" % [slot, problem]
+				return
 			_preset_trial = {
-				"slot": slot, "settings": settings, "fixture": trial if trial is Dictionary else {},
+				"slot": slot, "settings": settings, "fixture": trial,
 				"audio": $HUD/CombatAudioToggle.button_pressed,
 			}
 			_restart_preset_trial.call_deferred()
@@ -4400,15 +4430,14 @@ func _prepare_preset_trial(settings: Dictionary, fixture: Dictionary) -> String:
 	if not player.has_ground_support():
 		return "Player chưa chạm đất."
 	var weapon: Variant = fixture.get("weapon", Weapon.SABRE)
-	if not (weapon is int and weapon >= 0 and weapon < $HUD/Weapon.item_count):
+	if not _preset_index_available($HUD/Weapon, weapon):
 		return "Vũ khí đã lưu hiện không khả dụng."
 	$HUD/Weapon.select(weapon)
 	_select_weapon(weapon)
 	if _equipped_weapon != weapon:
 		return "Không tải được vũ khí đã lưu."
 	var skin: Variant = fixture.get("skin", PlayerSkin.MD2)
-	if not (skin is int and skin >= 0 and skin < $HUD/PlayerSkin.item_count) \
-			or $HUD/PlayerSkin.is_item_disabled(skin):
+	if not _preset_index_available($HUD/PlayerSkin, skin):
 		return "Thiếu skin đã lưu."
 	$HUD/PlayerSkin.select(skin)
 	_select_skin(skin)
