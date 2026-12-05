@@ -726,10 +726,10 @@ func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> v
 	var slot := _borrowed_contact_slot
 	var frame := Engine.get_physics_frames()
 	if slot == -1:
-		slot = (FLIGHT_POOL + 1) * VOICES_PER_POOL - 1
-		if not _can_borrow_contact_slot(slot):
-			slot = (STEP_POOL + 1) * VOICES_PER_POOL - 1
-			if not _can_borrow_contact_slot(slot):
+		slot = _idle_contact_slot(FLIGHT_POOL)
+		if slot == -1:
+			slot = _idle_contact_slot(STEP_POOL)
+			if slot == -1:
 				return
 	var voice := _voices[slot]
 	if voice.playing and (_started_frames[slot] >= frame or voice.get_playback_position() < WEAPON_ONSET_SECONDS):
@@ -745,8 +745,13 @@ func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> v
 	_voice_groups[slot] = group
 	_start_spatial_voice(voice, stream, point, gain)
 
-func _can_borrow_contact_slot(slot: int) -> bool:
-	return slot < _voices.size() and not _voices[slot].playing and not _flight_targets.has(_voices[slot])
+func _idle_contact_slot(pool: int) -> int:
+	var first := pool * VOICES_PER_POOL
+	for slot in range(mini(first + VOICES_PER_POOL, _voices.size()) - 1, first - 1, -1):
+		var voice := _voices[slot]
+		if not voice.playing and not _flight_targets.has(voice):
+			return slot
+	return -1
 
 func _restore_contact_bus() -> void:
 	if _borrowed_contact_slot >= 0:
