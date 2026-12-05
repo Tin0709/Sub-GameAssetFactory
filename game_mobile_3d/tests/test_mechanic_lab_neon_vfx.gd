@@ -195,7 +195,7 @@ func check_rounded_slash(lab) -> void:
 		if uvs[i].x == 1.0:
 			outer_angles.append(atan2(point.z, point.x))
 		if point.is_equal_approx(first_turn):
-			var expected := (0.64 * sqrt(2.0) / 12.0) / 0.20
+			var expected := 0.64 * 2.0 * sin(PI / 48.0) / 0.20
 			proportional_cap = proportional_cap or is_equal_approx(distance.x, expected)
 		one_profile = one_profile and uvs[i].y >= 2.0 and (uvs[i].x == 0.0 or uvs[i].x == 1.0)
 	outer_angles.sort()
@@ -207,7 +207,7 @@ func check_rounded_slash(lab) -> void:
 	check(on_arc, "The midpoint follows the arc instead of cutting the inside chord")
 	check(start_cap and end_cap and one_profile,
 		"One Neon strip supplies independent distances for the shader to round both ends")
-	check(proportional_cap, "The Neon cap radius matches the end of the visible band")
+	check(proportional_cap, "The Neon cap radius is measured along the rendered arc")
 	check(distances[0].y > 2.0, "The shader receives unclamped end distances for interpolation")
 
 	effects.ribbon_has_cover = true
