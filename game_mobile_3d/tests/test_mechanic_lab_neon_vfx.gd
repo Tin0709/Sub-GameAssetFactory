@@ -154,10 +154,15 @@ func check_streak_width_at_far_zoom(lab) -> void:
 		minimum_far = minf(minimum_far, batch.get_instance_transform(slot).basis.x.length())
 	check(minimum_far >= 0.115, "Small-window Neon streaks retain a readable width at far zoom")
 	var core_at_far := batch.get_instance_transform(0)
+	check(core_at_far.basis.x.length() >= 0.83,
+		"The first-frame impact core remains readable at far zoom")
 	lab.camera.size = 4.5
 	sparks._process(0.0)
-	check(batch.get_instance_transform(0).is_equal_approx(core_at_far),
-		"Zoom compensation preserves the size of the hit core")
+	var core_at_near := batch.get_instance_transform(0)
+	check(is_equal_approx(core_at_near.basis.x.length(), 0.86 * 0.62),
+		"The close camera keeps the authored impact pulse")
+	check(core_at_far.origin.is_equal_approx(core_at_near.origin),
+		"Zoom compensation keeps the core on the same contact point")
 	sparks.clear()
 	lab.camera.size = previous_zoom
 	root.scaling_3d_scale = previous_scale
