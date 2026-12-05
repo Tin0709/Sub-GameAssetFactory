@@ -145,17 +145,22 @@ func check_projectile_contact_glints(lab) -> void:
 		var batch := sparks.multimesh
 		sparks.clear()
 		var seed := sparks._random.state
-		sparks.burst(point, Vector3.BACK, Vector3.FORWARD, 0.0, false, false, {}, true, -1.0, {}, capsule)
+		var covered: bool = weapon == lab._crossbow
+		var cover := {}
+		if covered:
+			cover.axes = PackedVector4Array([Vector4(1, 0, 0, 12), Vector4(0, 1, 0, 12), Vector4(0, 0, 1, 12)])
+		sparks.burst(point, Vector3.BACK, Vector3.FORWARD, 0.0, false, false, cover, true, -1.0, {}, capsule)
 		sparks.advance(0.0)
 		var count := batch.visible_instance_count
 		var contact_pose := batch.get_instance_transform(0)
-		check(int(round(batch.get_instance_color(0).a * 255.0)) == 254
+		check(int(round(batch.get_instance_color(0).a * 255.0)) == (128 if covered else 254)
 			and contact_pose.origin.is_equal_approx(sparks.to_local(point + Vector3.FORWARD * 0.003))
 			and is_equal_approx(contact_pose.basis.x.length(), contact_pose.basis.y.length()),
-			"One existing ranged spark becomes a square glint at the living contact")
+			"One existing ranged spark becomes a contact glint and retains its cover slot")
 		sparks.set_neon_style(false, palette)
 		sparks.advance(0.0)
-		check(batch.visible_instance_count == count and is_equal_approx(batch.get_instance_color(0).a, 1.0),
+		check(batch.visible_instance_count == count
+			and is_equal_approx(batch.get_instance_color(0).a, 0.0 if covered else 1.0),
 			"Original impacts use the same number of regular sparks")
 		sparks.clear()
 		sparks._random.state = seed
