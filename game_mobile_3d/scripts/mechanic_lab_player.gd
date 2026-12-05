@@ -414,7 +414,15 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 			auto_step_enabled and allow_step and _crowd_support.is_zero_approx() \
 				and (_auto_step.active or following_intent),
 			STEP_MIN_HEIGHT, STEP_MAX_HEIGHT, STEP_DURATION)
+	# Two rounded mob capsules can register both floor and wall. Let directed
+	# movement use the normal contact slide while the side contacts are mobs.
+	var slide_off_crowd := floor_block_on_wall and velocity.y <= 0.0 \
+		and not intent.is_zero_approx() and _has_crowd_walls_only()
+	if slide_off_crowd:
+		floor_block_on_wall = false
 	move_and_slide()
+	if slide_off_crowd:
+		floor_block_on_wall = true
 	if uses_step:
 		_auto_step.after_move(self, stepping)
 	_crowd_support = _crowd_support_direction()
@@ -425,6 +433,22 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	if stepping and not _auto_step.active and is_on_floor():
 		velocity.y = minf(0.0, velocity.y)
 	return stepping and _auto_step.active
+
+func _has_crowd_walls_only() -> bool:
+	if _crowd_support.is_zero_approx() or not is_on_wall():
+		return false
+	var floor_limit := cos(floor_max_angle + FLOOR_ANGLE_TOLERANCE)
+	var crowd_wall := false
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		for j in hit.get_collision_count():
+			if absf(hit.get_normal(j).dot(up_direction)) >= floor_limit:
+				continue
+			var zombie := hit.get_collider(j) as LabZombie
+			if zombie == null or zombie.health <= 0:
+				return false
+			crowd_wall = true
+	return crowd_wall
 
 func _crowd_support_direction() -> Vector3:
 	if not is_on_floor():
