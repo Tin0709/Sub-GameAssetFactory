@@ -383,6 +383,7 @@ static var _baby_capsule: CapsuleShape3D
 # These main-thread queries run synchronously and store no results.
 static var _sight_ray: PhysicsRayQueryParameters3D
 var _lab_path_sweep: PhysicsShapeQueryParameters3D
+var _shortcut_blocker_id := 0
 var _path_floor_body := RID()
 
 static func prepare_lab_skin(model: Node, mesh_name := "SK_Zombie") -> ShaderMaterial:
@@ -1246,6 +1247,40 @@ func _lab_path_end_clear(space: PhysicsDirectSpaceState3D, travel: Vector3) -> b
 	_lab_path_sweep.transform = start
 	return clear
 
+func _shortcut_endpoint_clear(space: PhysicsDirectSpaceState3D, approach: Vector3) -> bool:
+	var endpoint := _lab_path_sweep.transform.translated(approach)
+	if _known_peer_blocks_endpoint(endpoint.origin):
+		return false
+	var start := _lab_path_sweep.transform
+	_lab_path_sweep.transform = endpoint
+	var hits := space.intersect_shape(_lab_path_sweep, 1)
+	_lab_path_sweep.transform = start
+	_shortcut_blocker_id = 0
+	if not hits.is_empty():
+		var peer := hits[0].collider as CharacterBody3D
+		if peer != null and peer.get_script() == get_script() and peer.get_parent() == get_parent():
+			_shortcut_blocker_id = peer.get_instance_id()
+	return hits.is_empty()
+
+func _known_peer_blocks_endpoint(center: Vector3) -> bool:
+	if _shortcut_blocker_id == 0:
+		return false
+	var peer := instance_from_id(_shortcut_blocker_id) as CharacterBody3D
+	if peer == null or peer.get_parent() != get_parent() \
+			or (peer.collision_layer & LIVING_ZOMBIE_LAYER) == 0:
+		return false
+	# Match the live physics pose. Scene transforms can lead physics in a crowd tick.
+	var pose: Transform3D = PhysicsServer3D.body_get_state(peer.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM)
+	if not pose.basis.y.is_equal_approx(Vector3.UP) or not pose.basis.is_conformal() \
+			or not is_equal_approx(pose.basis.x.length_squared(), 1.0):
+		return false
+	var peer_capsule: Vector2 = peer.contact_capsule_dimensions()
+	var offset := center - (pose.origin + Vector3.UP * (peer_capsule.x + peer_capsule.y))
+	offset.y = maxf(0.0, absf(offset.y) - (_live_capsule.mid_height * 0.5 + peer_capsule.y))
+	# Leave near-touching capsules to the physics query.
+	var overlap_radius := _live_capsule.radius + peer_capsule.x - 0.015
+	return offset.length_squared() < overlap_radius * overlap_radius
+
 func _clear_chase_detour() -> void:
 	_chase_detour = Vector3.INF
 	_chase_detour_next = Vector3.INF
@@ -1287,7 +1322,7 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 				# has no room for this zombie's capsule.
 				var approach := offset.move_toward(Vector3.ZERO, stop_distance)
 				# Reject a crowded endpoint before spending a sweep on the approach.
-				direct_clear = _lab_path_end_clear(space, approach) and _lab_path_fraction(space, approach) >= 1.0 \
+				direct_clear = _shortcut_endpoint_clear(space, approach) and _lab_path_fraction(space, approach) >= 1.0 \
 					and not _shortcut_enters_terrain(space, approach)
 				if not direct_clear and distance <= _chase_peer_shortcut_distance \
 						and _target_visible and not _chase_detour_next.is_finite():
