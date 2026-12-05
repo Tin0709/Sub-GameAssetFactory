@@ -27,6 +27,7 @@ const BRAKE_MIN_SPEED := 5.0
 const BRAKE_MIN_RUN_SECONDS := 0.15
 const BRAKE_SUPPORT_WINDOW := 0.12
 const BRAKE_TURN_DOT := 0.17
+const BRAKE_SPEED_RETENTION := 0.65
 const POST_LANDING_STEP_INTERVAL := 0.10
 const BLADE_TRAIL_WALL_GAP := 0.012
 const STEP_MIN_HEIGHT := 0.12
@@ -592,12 +593,15 @@ func _emit_surface_contact(soles: Array, landed: bool) -> void:
 			or combo.active() or not review_clip.is_empty() or not _live_movement_input_enabled():
 		clear_braking_contact()
 		return
-	var intent := _movement_effect_intent().normalized()
+	var movement := _movement_effect_intent()
+	var intent := movement.normalized()
+	var requested_speed := movement.length() * (run_speed if _run_requested else walk_speed)
 	var actual := get_real_velocity()
 	var motion := Vector2(actual.x, actual.z)
 	# Arm the cue from sustained running. Short taps and walking cannot arm it.
 	var held_heading := intent.dot(_brake_run_motion.normalized())
-	if _brake_run_seconds >= BRAKE_MIN_RUN_SECONDS and held_heading <= BRAKE_TURN_DOT:
+	if _brake_run_seconds >= BRAKE_MIN_RUN_SECONDS and (held_heading <= BRAKE_TURN_DOT \
+			or requested_speed <= _brake_run_motion.length() * BRAKE_SPEED_RETENTION):
 		_brake_incoming = _brake_run_motion
 		_brake_expires = simulation_clock + BRAKE_SUPPORT_WINDOW
 	if _run_requested and motion.length_squared() >= BRAKE_MIN_SPEED * BRAKE_MIN_SPEED \
@@ -612,11 +616,13 @@ func _emit_surface_contact(soles: Array, landed: bool) -> void:
 	if _brake_incoming.is_zero_approx():
 		return
 	var incoming_direction := _brake_incoming.normalized()
-	if simulation_clock > _brake_expires or intent.dot(incoming_direction) > BRAKE_TURN_DOT:
+	var braking_speed := _brake_incoming.length() * BRAKE_SPEED_RETENTION
+	if simulation_clock > _brake_expires or (intent.dot(incoming_direction) > BRAKE_TURN_DOT \
+			and requested_speed > braking_speed):
 		_brake_incoming = Vector2.ZERO
 		return
 	# Wait for lost forward momentum and a planted sole in the evaluated pose.
-	if motion.dot(incoming_direction) > _brake_incoming.length() * 0.65:
+	if motion.dot(incoming_direction) > braking_speed:
 		return
 	var foot := -1
 	for side in 2:
