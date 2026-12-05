@@ -917,11 +917,11 @@ func _handoff_wall_clearance() -> Vector3:
 						var size: Vector3 = (collider.shape as BoxShape3D).size
 						_handoff_box_snapshot[body] = AABB(-0.5 * size, size)
 		var shift := _blend_wall_handoff(space, collision_mask, overlaps, bounds)
-		if reconcile_attack_shoulders and not sweep_baby_attack_handoff \
-				and _limit_first_contact_stretch and not use_tuned_wall_sweep:
-			# The blend can free an arm while leaving its translated shoulder high.
-			# Retry the anchor fit on the cleared launch pose.
-			_fit_attack_shoulders(shift)
+		if reconcile_attack_shoulders and not sweep_baby_attack_handoff and not use_tuned_wall_sweep:
+			if _limit_first_contact_stretch:
+				# The blend can free an arm while leaving its translated shoulder high.
+				# Retry the anchor fit on the cleared launch pose.
+				_fit_attack_shoulders(shift)
 			if shoulder_blocked_by_wall and shift.is_zero_approx() and overlaps.size() == 1:
 				_clear_seated_handoff_shoulders(space, overlaps[0].rid)
 		_handoff_query_snapshot.clear()
@@ -1160,7 +1160,9 @@ func _fit_attack_shoulders(shift := Vector3.ZERO) -> bool:
 		var launch_pose := pose.translated(shift)
 		var motion := gap
 		if _test_projection_motion(arm, launch_pose, gap):
-			motion = _shoulder_handoff_slide(arm, space, launch_pose, gap)
+			motion = Vector3.ZERO
+			if _limit_first_contact_stretch:
+				motion = _shoulder_handoff_slide(arm, space, launch_pose, gap)
 			if motion.is_zero_approx() and _limit_first_contact_stretch and not sweep_baby_attack_handoff \
 					and not use_tuned_wall_sweep:
 				motion = _fit_shoulder_between_wall_faces(arm, space, launch_pose, gap)
@@ -1268,7 +1270,7 @@ func _fit_shoulder_between_wall_faces(arm: PhysicalBone3D, space: PhysicsDirectS
 
 func _shoulder_handoff_slide(arm: PhysicalBone3D, space: PhysicsDirectSpaceState3D, pose: Transform3D,
 		gap: Vector3) -> Vector3:
-	if not _limit_first_contact_stretch or _projection_hit.get_collision_count() == 0:
+	if _projection_hit.get_collision_count() == 0:
 		return Vector3.ZERO
 	var wall := _projection_hit.get_collider() as PhysicsBody3D
 	var wall_rid := _projection_hit.get_collider_rid()
