@@ -178,6 +178,51 @@ func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
 			"The A&S stride resumes when the wall clears before the body turns (baby=%s)" % actor.is_baby)
 	wall.free()
 
+func check_peer_stall_alert(actors: Array[Zombie]) -> void:
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	for index in actors.size():
+		var actor := actors[index]
+		var blocker := actors[1 - index]
+		var spacing := actor.contact_capsule_dimensions().x + blocker.contact_capsule_dimensions().x + 0.01
+		actor.set_physics_process(false)
+		blocker.set_physics_process(false)
+		actor.global_position = Vector3(21.0, 0.02, 14.0)
+		actor.global_rotation = Vector3.ZERO
+		blocker.global_position = actor.global_position + Vector3.BACK * spacing
+		await physics_frame
+		await physics_frame
+		var destination := actor.global_position + Vector3.BACK * 4.0
+		actor._target_aggressive = true
+		actor._standing_while_blocked = false
+		actor._stalled_gait_seconds = 0.0
+		actor._stalled_gait_anchor = Vector2(actor.global_position.x, actor.global_position.z)
+		actor._play_gait()
+		var alert_tick := -1
+		for tick in range(1, 10):
+			actor.velocity = Vector3(0.0, -1.0, 3.0)
+			actor.move_and_slide()
+			actor._blocked_walk = actor.is_on_floor() and actor.is_on_wall()
+			actor._update_walk_blocker(destination)
+			actor._update_stalled_gait(delta, true)
+			if actor.animation.current_animation == STYLED_ALERT:
+				alert_tick = tick
+				break
+			await physics_frame
+		check(actor._blocking_zombie_id == blocker.get_instance_id() and alert_tick == 8,
+			"A grounded zombie switches to alert after a confirmed peer stalls its gait (baby=%s)" % actor.is_baby)
+
+		blocker.global_position.x += 2.0
+		await physics_frame
+		await physics_frame
+		actor.velocity = Vector3(0.0, -1.0, 3.0)
+		actor.move_and_slide()
+		actor._update_stalled_gait(delta, true)
+		check(actor.is_on_floor() and not actor.is_on_wall() and not actor._standing_while_blocked
+			and actor.animation.current_animation == STYLED_RUN,
+			"A zombie resumes pursuit on the first unobstructed stride (baby=%s)" % actor.is_baby)
+		print("LAB_PEER_STALL_ALERT baby=", actor.is_baby, " alert_tick=", alert_tick,
+			" clear_speed=", actor.get_real_velocity().z)
+
 func check_stagger_stance(actor: Zombie, resting_clip: StringName) -> void:
 	var skeleton := actor.ragdoll.skeleton
 	var arm := skeleton.find_bone(&"J_R_Arm")
@@ -457,5 +502,6 @@ func run() -> void:
 		lab.player.position = Vector3(-25.0, 0.0, -25.0)
 		await check_airborne(lab, group)
 		await check_blocked_turn_stride(lab, actors)
+		await check_peer_stall_alert(actors)
 	print("MECHANIC_LAB_ZOMBIE_GAIT failures=", failures, " footsteps=", steps.size())
 	quit(0 if failures == 0 else 1)
