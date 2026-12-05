@@ -12,6 +12,7 @@ extends SceneTree
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
 ## Add --camera-size=30 to set the initial orthographic zoom.
 ## Add --view-audit to count living zombie centers and outstanding poses before each draw.
+## Add --peer-chain-audit to sample which live blockers terminate stalled pursuit chains.
 ## Add --hud-spawn to measure the real paced Spawn button before the combat workload.
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
 ## Add --hide-contact-sparks to measure the same simulated bursts without drawing them.
@@ -110,6 +111,11 @@ var deaths_this_frame := 0
 var state_hasher: HashingContext
 var state_samples := 0
 var step_arena := false
+var peer_chain_audit := false
+var peer_chain_interval_ticks := 0
+var peer_chain_sample_ticks := 0
+var peer_chain_samples := 0
+var peer_chain_counts: Dictionary[String, int] = {}
 var view_audit := false
 var view_samples := 0
 var peak_zombies_in_frustum := 0
@@ -121,6 +127,9 @@ func _initialize() -> void:
 
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
+	peer_chain_audit = "--peer-chain-audit" in args
+	if peer_chain_audit:
+		peer_chain_interval_ticks = maxi(1, roundi(Engine.physics_ticks_per_second / 4.0))
 	var counts := POPULATIONS.duplicate()
 	var cycles := 1
 	var frame_rate := "app"
@@ -740,6 +749,9 @@ func start_phase(name: String) -> void:
 	phase_started_us = Time.get_ticks_usec()
 	phase_started_tick = Engine.get_physics_frames()
 	phase = name
+	peer_chain_counts.clear()
+	peer_chain_sample_ticks = 0
+	peer_chain_samples = 0
 	view_samples = 0
 	peak_zombies_in_frustum = 0
 	full_population_frames = 0
@@ -785,6 +797,52 @@ func sample_physics_tail() -> void:
 		physics_callbacks_in_frame_us += now - maxi(physics_tick_started_us, phase_started_us)
 		if phase == "death" and Engine.get_physics_frames() == phase_started_tick:
 			death_burst_callbacks_end_us = now
+		if peer_chain_audit and phase in ["chase", "melee", "crowd_release", "held_combo"]:
+			var elapsed_ticks := Engine.get_physics_frames() - phase_started_tick + 1
+			if elapsed_ticks % peer_chain_interval_ticks == 0:
+				sample_peer_chains()
+
+func sample_peer_chains() -> void:
+	peer_chain_sample_ticks += 1
+	var visited: Dictionary[int, bool] = {}
+	var target_position: Vector3 = lab.player.global_position
+	for origin: Zombie in group.get_children():
+		if origin.health <= 0 or not origin._target_aggressive or not origin._target_visible \
+				or not origin._blocked_walk or origin._blocking_zombie_id == 0 \
+				or origin.get_real_velocity().slide(Vector3.UP).length_squared() >= 0.10 ** 2:
+			continue
+		var actor := origin
+		var depth := 0
+		var endpoint := "cycle"
+		visited.clear()
+		# Follow the recorded primary capsule contact. Chains are snapshots
+		# and can terminate differently on the next sample.
+		while not visited.has(actor.get_instance_id()):
+			visited[actor.get_instance_id()] = true
+			if not actor._blocked_walk or actor._blocking_zombie_id == 0:
+				var offset := target_position - actor.global_position
+				var radius := actor._melee_approach + actor.MELEE_RANGE_TOLERANCE
+				if offset.slide(Vector3.UP).length_squared() <= radius * radius \
+						and absf(offset.y) <= actor._melee_reach:
+					endpoint = "at_approach_radius"
+				elif actor.get_real_velocity().slide(Vector3.UP).length_squared() > 0.10 ** 2:
+					endpoint = "moving_peer"
+				elif not actor._target_visible:
+					endpoint = "lost_sight"
+				elif actor.is_on_wall():
+					endpoint = "at_wall"
+				else:
+					endpoint = "stationary_peer"
+				break
+			depth += 1
+			actor = instance_from_id(actor._blocking_zombie_id) as Zombie
+			if actor == null or actor.health <= 0 or actor.is_queued_for_deletion():
+				endpoint = "gone"
+				break
+		var key := "%s:%d" % [endpoint, depth]
+		peer_chain_counts[key] = peer_chain_counts.get(key, 0) + 1
+		peer_chain_samples += 1
+
 
 func sample_frame() -> void:
 	var us := Time.get_ticks_usec()
@@ -927,6 +985,11 @@ func finish_phase() -> void:
 			"cycle": cycle, "population": population, "phase": phase, "draw_samples": view_samples,
 			"camera_size": lab.camera.size, "peak_centers_in_frustum": peak_zombies_in_frustum,
 			"full_population_frames": full_population_frames, "visible_pending_pose_samples": visible_pending_poses,
+		}))
+	if peer_chain_sample_ticks > 0:
+		print("POPULATION_PEER_CHAINS ", JSON.stringify({
+			"cycle": cycle, "population": population, "phase": phase, "sample_ticks": peer_chain_sample_ticks,
+			"samples": peer_chain_samples, "endpoints_by_depth": peer_chain_counts,
 		}))
 	if state_hasher != null:
 		print("POPULATION_STATE ", JSON.stringify({
