@@ -1777,7 +1777,7 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"") -> void:
 	lab.free()
 
 
-func check_sabre_stone_cap_release(baby := false) -> void:
+func check_sabre_stone_cap_release(baby := false, pose_time := 0.285) -> void:
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1812,7 +1812,7 @@ func check_sabre_stone_cap_release(baby := false) -> void:
 	zombie.reset_physics_interpolation()
 	zombie.animation.play(Zombie.ActionsStuff.ATTACK, 0.0)
 	zombie.animation.advance(0.0)
-	zombie.animation.seek(0.285, true)
+	zombie.animation.seek(pose_time, true)
 	zombie.ragdoll.sample(1.0 / 60.0)
 	if baby:
 		await ticks(2)
@@ -1861,7 +1861,7 @@ func check_sabre_stone_cap_release(baby := false) -> void:
 		check(max_gap > 0.0 and max_gap < 0.15 and first_roll_bounce < 0.035,
 			"The baby Sabre finisher keeps the hip together without a sharp rebound on the step")
 		check(grass_contact and not is_instance_valid(zombie), "The baby reaches the lower grass and the corpse expires")
-		print("LAB_BABY_SABRE_STEP_FINISHER gap_m=", max_gap, " rise_m=", first_roll_bounce,
+		print("LAB_BABY_SABRE_STEP_FINISHER pose=", pose_time, " gap_m=", max_gap, " rise_m=", first_roll_bounce,
 			" grass_contact=", grass_contact)
 	else:
 		check(lip_gravity > 0.0 and lip_gravity <= 1.2,
@@ -2131,6 +2131,7 @@ func run() -> void:
 	if OS.get_cmdline_user_args().has("--arena-stone-cap"):
 		await check_sabre_stone_cap_release()
 		await check_sabre_stone_cap_release(true)
+		await check_sabre_stone_cap_release(true, 0.48)
 		await check_baby_sabre_step_release()
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -2311,6 +2312,7 @@ func run() -> void:
 	await check_ranged_attack_handoff()
 	await check_sabre_stone_cap_release()
 	await check_sabre_stone_cap_release(true)
+	await check_sabre_stone_cap_release(true, 0.48)
 	await check_baby_sabre_step_release()
 	await check_baby_blade_finisher_at_wall(false)
 	await check_baby_blade_finisher_at_wall(true)
