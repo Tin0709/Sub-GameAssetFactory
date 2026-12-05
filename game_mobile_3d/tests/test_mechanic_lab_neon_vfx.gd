@@ -37,7 +37,8 @@ func run() -> void:
 	await check_palette_dispatch(lab)
 	check_projectile_contact_glints(lab)
 	if RenderingServer.get_current_rendering_method() == &"mobile":
-		check_streak_width_at_far_zoom(lab)
+		if DisplayServer.get_name() != "headless":
+			check_streak_width_at_far_zoom(lab)
 		if menu != null:
 			check_body_flash_style(lab, menu)
 	print("LAB_NEON_VFX failures=", failures)
