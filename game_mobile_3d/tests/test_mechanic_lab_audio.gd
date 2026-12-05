@@ -2886,8 +2886,8 @@ func check_timed_projectile_impact_audio() -> void:
 							audio.play_weapon_contact(point, &"hit")
 							check(voice.playing and voice.stream in audio._groups[&"hit"],
 								"A new confirmed contact can reuse the borrowed voice after its onset")
-					lab._set_combat_audio(false)
-					check(not voice.playing and voice.stream == null, "Muting still stops the retained %s impact" % label)
+						lab._set_combat_audio(false)
+						check(not voice.playing and voice.stream == null, "Muting still stops the retained %s impact" % label)
 						if full_flight:
 							check(voice.bus == audio._output_bus(lab._lab_audio_mix.Layer.ZOMBIE),
 								"Stopping a borrowed step voice restores its original bus")
