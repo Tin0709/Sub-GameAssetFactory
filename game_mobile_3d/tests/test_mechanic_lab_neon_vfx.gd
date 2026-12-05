@@ -1,6 +1,7 @@
 extends SceneTree
 
 const LAB := preload("res://scenes/dev/MechanicLab.tscn")
+const ProjectileImpact := preload("res://scripts/mechanic_lab_polaris_impact.gd")
 
 var failures: Array[String] = []
 
@@ -34,6 +35,7 @@ func run() -> void:
 	check_rounded_slash(lab)
 	check_rounded_slash_join(lab)
 	await check_palette_dispatch(lab)
+	check_projectile_contact_glints(lab)
 	if RenderingServer.get_current_rendering_method() == &"mobile":
 		check_streak_width_at_far_zoom(lab)
 		if menu != null:
@@ -128,6 +130,40 @@ func check_body_flash_style(lab, menu: OptionButton) -> void:
 		"Restoring Neon updates both prepared skins")
 	check(adult._flash_peak == 1.0 and baby._flash_peak == 0.68,
 		"Switching look preserves the direct and splash peaks")
+
+func check_projectile_contact_glints(lab) -> void:
+	var point := Vector3(0, 1, 2)
+	var capsule := ProjectileImpact.ContactCapsule.new(point + Vector3.BACK * 0.4, Vector2(0.4, 0.5))
+	for weapon in [lab._bow, lab._crossbow]:
+		if weapon == null or weapon.impact_sparks == null:
+			check(false, "The projectile fixture loads its impact batch")
+			continue
+		var sparks: ProjectileImpact = weapon.impact_sparks
+		var material := sparks.multimesh.mesh.material as ShaderMaterial
+		var palette: int = material.get_shader_parameter(&"neon_palette")
+		var batch := sparks.multimesh
+		sparks.clear()
+		var seed := sparks._random.state
+		sparks.burst(point, Vector3.BACK, Vector3.FORWARD, 0.0, false, false, {}, true, -1.0, {}, capsule)
+		sparks.advance(0.0)
+		var count := batch.visible_instance_count
+		var contact_pose := batch.get_instance_transform(0)
+		check(int(round(batch.get_instance_color(0).a * 255.0)) == 254
+			and contact_pose.origin.is_equal_approx(sparks.to_local(point + Vector3.FORWARD * 0.003))
+			and is_equal_approx(contact_pose.basis.x.length(), contact_pose.basis.y.length()),
+			"One existing ranged spark becomes a square glint at the living contact")
+		sparks.set_neon_style(false, palette)
+		sparks.advance(0.0)
+		check(batch.visible_instance_count == count and is_equal_approx(batch.get_instance_color(0).a, 1.0),
+			"Original impacts use the same number of regular sparks")
+		sparks.clear()
+		sparks._random.state = seed
+		sparks.set_neon_style(true, palette)
+		sparks.burst(point, Vector3.BACK, Vector3.FORWARD, 0.0, true, false, {}, true)
+		sparks.advance(0.0)
+		check(batch.visible_instance_count == count and is_equal_approx(batch.get_instance_color(0).a, 1.0),
+			"Terrain retains the regular directional burst")
+		sparks.clear()
 
 func check_streak_width_at_far_zoom(lab) -> void:
 	var sparks = lab._contact_sparks
