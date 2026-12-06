@@ -22,7 +22,8 @@ static func model_path(relative_file: String = MODEL) -> String:
 		directory = ProjectSettings.globalize_path("res://").path_join(LOCAL_EXPORTS).simplify_path()
 	return directory.path_join(relative_file)
 
-func load_model(relative_file: String = MODEL, lights: Array = [], include_clinic_lights := true) -> Error:
+func load_model(relative_file: String = MODEL, lights: Array = [], include_clinic_lights := true,
+		light_height := 3.42, upper_lights: Array = []) -> Error:
 	var path := model_path(relative_file)
 	if not FileAccess.file_exists(path):
 		return ERR_FILE_NOT_FOUND
@@ -54,7 +55,9 @@ func load_model(relative_file: String = MODEL, lights: Array = [], include_clini
 		interior.name = "RoomLighting"
 		add_child(interior)
 		for light: Vector4 in lights:
-			_add_light(interior, light.x, light.y, light.z, light.w)
+			_add_light(interior, light.x, light.y, light.z, light.w, light_height)
+		for light: Vector4 in upper_lights:
+			_add_light(interior, light.x, light.y, light.z, light.w, light_height + 2.78)
 	return OK
 
 func set_cutaway(enabled: bool) -> void:
@@ -110,9 +113,9 @@ func _light_rooms() -> void:
 		for column in CORRIDOR_COLUMNS:
 			_add_light(interior, column, row, 5.0, 0.95)
 
-func _add_light(parent: Node3D, x: float, y: float, reach: float, energy: float) -> void:
+func _add_light(parent: Node3D, x: float, y: float, reach: float, energy: float, height := 3.42) -> void:
 	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(x, 3.42, -y)
+	lamp.position = Vector3(x, height, -y)
 	lamp.light_color = Color(1.0, 0.92, 0.80)
 	lamp.light_energy = energy
 	lamp.omni_range = reach

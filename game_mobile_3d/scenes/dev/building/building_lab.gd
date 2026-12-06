@@ -13,6 +13,8 @@ const CLOSEUP_FOV := 30.0
 const FOOT_SPEED := 4.35
 const SPRINT_SPEED := 7.0
 const MOUSE_SPEED := 0.0025
+const HOME_LIGHTS := [Vector4(-2.38, -1.24, 3.9, 1.06), Vector4(2.42, -1.15, 3.9, 1.04),
+	Vector4(-1.64, 2.52, 3.9, 1.17), Vector4(2.67, 2.63, 3.8, 1.10)]
 const BUILDINGS := [
 	{
 		"id": "clinic", "title": "Creek Clinic", "file": "Creek Clinic.glb",
@@ -48,6 +50,33 @@ const BUILDINGS := [
 	{
 		"id": "cemetery", "title": "Nghĩa trang", "file": "Churchyard/Churchyard.glb",
 		"spawn": Vector3(0.0, 0.20, 6.90), "overview_size": 22.0,
+	},
+	{
+		"id": "red_cottage", "title": "Nhà Red Cottage", "file": "Red Cottage/Red Cottage.glb",
+		"spawn": Vector3(-1.05, 0.2, 6.64), "overview_size": 20.0,
+		"lights": HOME_LIGHTS, "light_height": 2.43,
+	},
+	{
+		"id": "grey_cottage", "title": "Nhà Grey Cottage", "file": "Grey Cottage/Grey Cottage.glb",
+		"spawn": Vector3(1.53, 0.2, 6.64), "overview_size": 20.0,
+		"lights": HOME_LIGHTS, "light_height": 2.43,
+	},
+	{
+		"id": "charcoal_cottage", "title": "Nhà Charcoal hai tầng", "file": "Charcoal Cottage/Charcoal Cottage.glb",
+		"spawn": Vector3(.36, 0.2, 6.64), "overview_size": 20.5,
+		"lights": HOME_LIGHTS, "light_height": 2.43,
+		"upper_lights": [Vector4(-2.46, -1.36, 4.5, 1.29), Vector4(-2.24, 2.48, 4.5, 1.24),
+			Vector4(1.01, .43, 4.0, 1.14), Vector4(2.36, 3.41, 3.46, 1.10)],
+	},
+	{
+		"id": "terracotta_cottage", "title": "Nhà Terracotta Cottage", "file": "Terracotta Cottage/Terracotta Cottage.glb",
+		"spawn": Vector3(-.22, 0.2, 6.64), "overview_size": 20.0,
+		"lights": HOME_LIGHTS, "light_height": 2.43,
+	},
+	{
+		"id": "east_farm_cottage", "title": "Nhà East Farm Cottage", "file": "East Farm Cottage/East Farm Cottage.glb",
+		"spawn": Vector3(-.75, 0.2, 6.64), "overview_size": 21.0,
+		"lights": HOME_LIGHTS, "light_height": 2.43,
 	},
 ]
 
@@ -106,7 +135,8 @@ func _select_building(index: int) -> Error:
 	var imported := ClinicSource.new()
 	var file: String = entry["file"]
 	var is_clinic: bool = entry["id"] == "clinic"
-	var model_error := imported.load_model(file, entry.get("lights", []), is_clinic)
+	var model_error := imported.load_model(file, entry.get("lights", []), is_clinic,
+		entry.get("light_height", 3.42), entry.get("upper_lights", []))
 	if model_error != OK:
 		imported.free()
 		building_picker.select(_active_building)
