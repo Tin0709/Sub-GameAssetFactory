@@ -879,13 +879,12 @@ func surface_impact(point: Vector3, surface: String) -> void:
 	for offset in _surface_landing_voices.size():
 		var candidate := (_next_surface_landing_voice + offset) % _surface_landing_voices.size()
 		var voice := _surface_landing_voices[candidate]
-		if voice == _landing_weapon_voice and voice.playing:
-			continue
-		if slot == -1:
-			slot = candidate
 		if not voice.playing:
 			slot = candidate
 			break
+		# Keep a freshly submitted ground impact until the mixer delivers its onset.
+		if slot == -1 and voice != _landing_weapon_voice and voice.get_playback_position() >= WEAPON_ONSET_SECONDS:
+			slot = candidate
 	if slot == -1:
 		return
 	var stream := _next_stream(group)
