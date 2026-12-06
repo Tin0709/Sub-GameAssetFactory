@@ -394,8 +394,9 @@ static func prepare_lab_skin(model: Node, mesh_name := "SK_Zombie") -> ShaderMat
 		return null
 	if RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
 		_share_mobile_skin_vertex_format(mesh)
-	mesh.material_override = make_lab_skin(skin.albedo_texture)
-	return mesh.material_override.get_meta(LAB_FLASH_SKIN_META, null)
+	var material := make_lab_skin(skin.albedo_texture)
+	mesh.material_override = material
+	return material.get_meta(LAB_FLASH_SKIN_META) if material.has_meta(LAB_FLASH_SKIN_META) else null
 
 static func make_lab_skin(texture: Texture2D, eye_emission := 0.0) -> ShaderMaterial:
 	# Pack the same material for the living and ragdoll states.

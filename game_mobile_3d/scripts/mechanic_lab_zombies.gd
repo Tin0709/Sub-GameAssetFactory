@@ -24,6 +24,13 @@ const HealthBars := preload("res://scripts/mechanic_lab_health_bars.gd")
 const DamageNumbers := preload("res://scripts/mechanic_lab_damage_numbers.gd")
 const CrossPollinator := preload("res://scripts/mechanic_lab_cross_pollinator.gd")
 const Gauntlets := preload("res://scripts/mechanic_lab_gauntlets.gd")
+const SourceFilePath := preload("res://scripts/source_file_path.gd")
+const ADULT_SKIN_NAMES := [
+	"canning-worker", "clinic-orderly", "coldroom-packer", "kiln-stoker", "night-courier",
+	"orchard-hand", "quarry-drifter", "rainwalker", "reed-fisher", "transit-driver",
+]
+const ADULT_SKIN_SIZE := Vector2i(64, 64)
+const ADULT_SKIN_EYE_EMISSION := 0.16
 const SOURCE_DIR := "extracted/2026-10-25 19-26-25/Game/Spicewood"
 const ZOMBIE_DIR := "Art/Characters/Enemies/Zombie"
 const BABY_DIR := "Art/Characters/Enemies/BabyZombie"
@@ -169,6 +176,10 @@ var _ragdoll_layout: Dictionary
 var _baby_visual: PackedScene
 var _surface_flash_neon := false
 var _surface_flash_materials: Dictionary[String, ShaderMaterial] = {}
+var _adult_skin_mesh: ArrayMesh
+var _adult_skins: Array[ShaderMaterial] = []
+var _remaining_adult_skins: Array[ShaderMaterial] = []
+var _skin_rng := RandomNumberGenerator.new()
 var baby_assets_preparing := false
 var _baby_ragdoll_layout: Dictionary
 var _baby_prepared_clips: Dictionary[String, Animation]
@@ -299,6 +310,93 @@ func _prepare_lab_skin(model: Node, mesh_name: String) -> void:
 	if flash != null:
 		flash.set_shader_parameter(&"neon_surface_flash", _surface_flash_neon)
 		_surface_flash_materials[mesh_name] = flash
+
+func _load_lab_adult_skins(model: Node3D) -> void:
+	if not OS.has_feature("editor"):
+		return
+	var folder := OS.get_environment("GAF_ZOMBIE_SKINS_ROOT")
+	if folder.is_empty():
+		var home := OS.get_environment("USERPROFILE")
+		if home.is_empty():
+			home = OS.get_environment("HOME")
+		folder = home.path_join("Desktop/Dev/Blender BackUp/Zombies/MechanicLab Skins")
+	var textures: Array[ImageTexture] = []
+	for slug: String in ADULT_SKIN_NAMES:
+		var path := SourceFilePath.resolve_private_file(folder, slug + ".png")
+		if path.is_empty() or not FileAccess.file_exists(path):
+			return
+		var image := Image.load_from_file(path)
+		if image == null or image.get_size() != ADULT_SKIN_SIZE or image.get_format() != Image.FORMAT_RGBA8:
+			return
+		textures.append(ImageTexture.create_from_image(image))
+	var mesh := model.find_child("SK_Zombie", true, false) as MeshInstance3D
+	var skeleton := model.find_child("Skeleton3D", true, false) as Skeleton3D
+	_adult_skin_mesh = _remap_lab_adult_skin_mesh(mesh, skeleton)
+	if _adult_skin_mesh == null:
+		return
+	for i in textures.size():
+		var material := Zombie.make_lab_skin(textures[i], ADULT_SKIN_EYE_EMISSION)
+		material.resource_name = ADULT_SKIN_NAMES[i]
+		_adult_skins.append(material)
+		if material.has_meta(Zombie.LAB_FLASH_SKIN_META):
+			var flash := material.get_meta(Zombie.LAB_FLASH_SKIN_META) as ShaderMaterial
+			flash.set_shader_parameter(&"neon_surface_flash", _surface_flash_neon)
+			_surface_flash_materials[material.resource_name] = flash
+
+static func _remap_lab_adult_skin_mesh(mesh: MeshInstance3D, skeleton: Skeleton3D) -> ArrayMesh:
+	var source := mesh.mesh as ArrayMesh if mesh != null else null
+	if source == null or mesh.skin == null or skeleton == null or source.get_surface_count() != 1 +			or source.get_blend_shape_count() != 0 or source.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
+		return null
+	var arrays := source.surface_get_arrays(0)
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var format := source.surface_get_format(0)
+	var lanes := 8 if (format & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS) != 0 else 4
+	var has_face_plane := PackedByteArray()
+	has_face_plane.resize(uv.size())
+	for i in uv.size():
+		var start := i * lanes
+		var strongest := start
+		for j in range(start + 1, start + lanes):
+			if weights[j] > weights[strongest]:
+				strongest = j
+		var bind := joints[strongest]
+		var bone := mesh.skin.get_bind_name(bind)
+		if bone.is_empty():
+			bone = skeleton.get_bone_name(mesh.skin.get_bind_bone(bind))
+		# The native atlas mirrors the left limbs. Their custom pixels have
+		# separate islands in the lower half of the 64 px atlas.
+		match bone:
+			&"J_L_Arm":
+				uv[i] += Vector2(-8, 32) / 64.0
+			&"J_L_Leg":
+				uv[i] += Vector2(16, 32) / 64.0
+			&"J_L_EyeIris", &"J_R_EyeIris", &"J_Mouth":
+				has_face_plane[i] = 1
+	# The custom expressions are painted on the head. Keep the native rig and
+	# weights, omitting only the three facial overlays that cover that artwork.
+	var visible_indices := PackedInt32Array()
+	for i in range(0, indices.size(), 3):
+		if has_face_plane[indices[i]] == 0 or has_face_plane[indices[i + 1]] == 0 or has_face_plane[indices[i + 2]] == 0:
+			visible_indices.append_array(indices.slice(i, i + 3))
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_INDEX] = visible_indices
+	var adapted := ArrayMesh.new()
+	adapted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
+	return adapted
+
+func _next_adult_skin() -> ShaderMaterial:
+	if _adult_skins.is_empty():
+		return null
+	if _remaining_adult_skins.is_empty():
+		_remaining_adult_skins.assign(_adult_skins)
+	var choice := _skin_rng.randi_range(0, _remaining_adult_skins.size() - 1)
+	var material := _remaining_adult_skins[choice]
+	_remaining_adult_skins[choice] = _remaining_adult_skins.back()
+	_remaining_adult_skins.pop_back()
+	return material
 
 func set_actions_stuff_animation(enabled: bool) -> void:
 	_actions_stuff_animation = enabled
@@ -495,7 +593,13 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 	var corpse_floor := get_node_or_null("../Ground/Collision") as CollisionShape3D
 	var scene := _baby_visual if baby else _visual
 	var layout := _baby_ragdoll_layout if baby else _ragdoll_layout
-	zombie.configure(scene.instantiate(), player, effects, _digits, _spawn_serial, layout,
+	var model := scene.instantiate()
+	var skin := _next_adult_skin() if not baby else null
+	if skin != null:
+		var mesh := model.find_child("SK_Zombie", true, false) as MeshInstance3D
+		mesh.mesh = _adult_skin_mesh
+		mesh.material_override = skin
+	zombie.configure(model, player, effects, _digits, _spawn_serial, layout,
 		corpse_floor, health_bars, damage_numbers, baby)
 	zombie.actions_stuff_animation = _actions_stuff_animation
 	zombie.actions_stuff_landing = _baby_landing if baby else _adult_landing
@@ -999,6 +1103,7 @@ func _load_assets() -> void:
 		var in_lab := get_node_or_null("../Ground/Collision") is CollisionShape3D
 		if in_lab:
 			_prepare_lab_skin(model, "SK_Zombie")
+			_load_lab_adult_skins(model)
 			var skeleton := model.find_child("Skeleton3D", true, false) as Skeleton3D
 			Zombie.Gait.build(player.get_animation_library(&""), skeleton, player.get_animation(Zombie.WALK_CLIPS[0]),
 				Zombie.LAB_ROAM_SPEED, Zombie.CHASE_SPEED)
