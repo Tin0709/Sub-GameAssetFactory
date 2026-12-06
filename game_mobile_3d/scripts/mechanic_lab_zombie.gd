@@ -1231,6 +1231,10 @@ func _roam_velocity(delta: float, sample_ai: bool) -> Vector3:
 		_play_loop(IDLE)
 		return Vector3.ZERO
 	_face_target(offset, delta)
+	if stalled and _living_state(animation.current_animation) == IDLE:
+		# Floor contact can flicker when the capsule is pinned at a wall.
+		# Keep the resting pose until a movement retry produces a stride.
+		_standing_while_blocked = true
 	_play_gait()
 	return offset * (minf(_roam_speed, (distance - LAB_WAYPOINT_ARRIVAL) / delta) / distance)
 
