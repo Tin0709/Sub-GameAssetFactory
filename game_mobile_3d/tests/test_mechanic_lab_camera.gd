@@ -981,8 +981,13 @@ func check_weapon_impact_support(lab, slot: int) -> void:
 		check(damage_centres.size() == 1 and lab._light_sample_time >= 0.0,
 			"An aerial attack emits both combat and presentation cues for %s" % context)
 		if slot == lab.Weapon.SABRE:
-			check((lab._tool_slam_time >= 0.0) == (fixture == "flat") and lab._next_tool_slam.is_empty(),
-				"The Sabre shockwave appears when its source point is reachable for %s" % context)
+			check((lab._tool_slam_time >= 0.0) == (fixture != "ledge") and lab._next_tool_slam.is_empty(),
+				"The Sabre shockwave uses the valid surface for %s" % context)
+			if fixture == "wall" and lab._tool_slam_time >= 0.0:
+				var ring: MeshInstance3D = lab._tool_slam_ring
+				check(ring.global_position.distance_to(lab._slam_burst_point + Vector3.UP * lab.GROUND_SLAM_HEIGHT) < 0.002
+					and is_equal_approx(lab._tool_slam_time, lab._light_sample_time),
+					"The wall redirects the Sabre wave to the impact on its near side")
 		if slot == lab.Weapon.SWORD:
 			if fixture == "ledge":
 				check(lab._tool_slam_time < 0.0, "An unclassified ledge emits no Sword wave below it")

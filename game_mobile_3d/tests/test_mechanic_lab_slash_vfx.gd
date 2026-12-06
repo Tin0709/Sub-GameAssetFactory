@@ -534,7 +534,8 @@ func check_aerial_tool_effects(lab, selector: OptionButton) -> void:
 		var sections := {}
 		var flight_count := 0
 		var landing_count := 0
-		var ring_seen := false
+		var ring_was_visible := false
+		var ring_starts := 0
 		var mixed_palette_seen := false
 		for i in Engine.physics_ticks_per_second * 3:
 			await physics_frame
@@ -574,7 +575,13 @@ func check_aerial_tool_effects(lab, selector: OptionButton) -> void:
 						blue = blue or color.b > color.r
 						red = red or color.r > 4.0 * color.b and color.r > 4.0 * color.g
 					mixed_palette_seen = blue and red
-			ring_seen = ring_seen or lab._tool_slam_ring.visible
+			var ring: MeshInstance3D = lab._tool_slam_ring
+			if ring.visible and not ring_was_visible:
+				ring_starts += 1
+				if wall != null:
+					var local := wall.to_local(ring.global_position)
+					check(local.z < -0.10, "The aerial wave starts before the wall's near face")
+			ring_was_visible = ring.visible
 			if actor.combo.air_landing_started and actor.combo.phase != &"air_attack":
 				break
 		var context := "%s from %.0f m" % [selector.get_item_text(slot), fixture.y]
@@ -585,7 +592,7 @@ func check_aerial_tool_effects(lab, selector: OptionButton) -> void:
 		for index in mini(cue_times.size(), expected[slot].size()):
 			check(absf(cue_times[index] - float(expected[slot][index])) < 0.00001,
 				"%s layer %d uses the authored source timestamp" % [context, index + 1])
-		check(ring_seen == (wall == null), "%s shows the shockwave only on unobstructed ground" % context)
+		check(ring_starts == 1, "%s shows exactly one shockwave on its supporting ground" % context)
 		check(landing_count == (0 if slot == lab.Weapon.SHOVEL else 1),
 			"%s has the correct number of landing strips" % context)
 		check(flight_count >= (2 if fixture.y > 5 else 1) if slot == lab.Weapon.PICKAXE else flight_count == 0,

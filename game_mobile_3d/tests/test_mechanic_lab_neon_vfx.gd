@@ -65,9 +65,8 @@ func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 		for neon: bool in [true, false]:
 			menu.select(menu.get_item_index(int(neon)))
 			menu.item_selected.emit(menu.selected)
-			var weapons := edge_weapons if raised else melee_weapons
 			var measured: Dictionary[int, Vector2] = {}
-			for slot: int in weapons:
+			for slot: int in melee_weapons:
 				lab.reset_player()
 				lab._select_weapon(slot)
 				if cap != null:
