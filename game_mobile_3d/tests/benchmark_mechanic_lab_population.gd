@@ -11,7 +11,7 @@ extends SceneTree
 ## Use --death-burst=0 to measure the same window with the whole crowd still active.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
 ## Add --camera-size=30 to set the initial orthographic zoom.
-## Add --view-audit to count living zombie centers and outstanding poses before each draw.
+## Add --view-audit to count living zombie centers, outstanding poses and visible playback holds.
 ## Add --peer-chain-audit to sample pursuit motion and trace chains of live blockers.
 ## Add --hud-spawn to measure the real paced Spawn button before the combat workload.
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
@@ -25,6 +25,12 @@ class PhysicsCallbackTail extends Node:
 
 	func _physics_process(_delta: float) -> void:
 		sample.call()
+
+class VisiblePlayback:
+	var clip: StringName
+	var position := 0.0
+	var last_draw := -2
+	var unchanged_since_tick := 0
 
 const LAB := preload("res://scenes/dev/MechanicLab.tscn")
 const MechanicLab := preload("res://scripts/mechanic_lab.gd")
@@ -122,6 +128,10 @@ var view_samples := 0
 var peak_zombies_in_frustum := 0
 var full_population_frames := 0
 var visible_pending_poses := 0
+var visible_playback: Dictionary[int, VisiblePlayback] = {}
+var longest_visible_hold_ticks := 0
+var longest_visible_hold_clip: StringName
+var longest_visible_hold_zombie := -1
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -758,6 +768,10 @@ func start_phase(name: String) -> void:
 	peak_zombies_in_frustum = 0
 	full_population_frames = 0
 	visible_pending_poses = 0
+	visible_playback.clear()
+	longest_visible_hold_ticks = 0
+	longest_visible_hold_clip = &""
+	longest_visible_hold_zombie = -1
 	if state_hasher != null:
 		state_hasher.start(HashingContext.HASH_SHA256)
 		state_samples = 0
@@ -920,15 +934,38 @@ func sample_view() -> void:
 	if phase.is_empty():
 		return
 	var camera: Camera3D = lab.camera
+	var tick := Engine.get_physics_frames()
 	var in_frustum := 0
 	for zombie: Zombie in group.get_children():
 		if zombie.health <= 0 or not zombie.is_visible_in_tree() or not camera.is_position_in_frustum(zombie.combat_center()):
 			continue
 		in_frustum += 1
 		visible_pending_poses += int(zombie._background_pose_seconds > 0.0)
+		sample_visible_playback(zombie, tick)
 	view_samples += 1
 	peak_zombies_in_frustum = maxi(peak_zombies_in_frustum, in_frustum)
 	full_population_frames += int(in_frustum == population)
+
+func sample_visible_playback(zombie: Zombie, tick: int) -> void:
+	var id := zombie.get_instance_id()
+	var playback := visible_playback.get(id) as VisiblePlayback
+	if playback == null:
+		playback = VisiblePlayback.new()
+		visible_playback[id] = playback
+	var clip := StringName(zombie.animation.current_animation)
+	var position := zombie.animation.current_animation_position if clip != &"" else 0.0
+	# Consecutive draws can share a physics tick. Reset on a visibility gap
+	# so time spent outside the camera never counts as an on-screen hold.
+	if playback.last_draw != view_samples - 1 or playback.clip != clip or playback.position != position:
+		playback.unchanged_since_tick = tick
+	playback.last_draw = view_samples
+	playback.clip = clip
+	playback.position = position
+	var held_ticks := tick - playback.unchanged_since_tick
+	if held_ticks > longest_visible_hold_ticks:
+		longest_visible_hold_ticks = held_ticks
+		longest_visible_hold_clip = clip
+		longest_visible_hold_zombie = zombie._crowd_slot
 
 func mark_post_draw() -> void:
 	post_draw_us = Time.get_ticks_usec()
@@ -1014,6 +1051,9 @@ func finish_phase() -> void:
 			"cycle": cycle, "population": population, "phase": phase, "draw_samples": view_samples,
 			"camera_size": lab.camera.size, "peak_centers_in_frustum": peak_zombies_in_frustum,
 			"full_population_frames": full_population_frames, "visible_pending_pose_samples": visible_pending_poses,
+			"longest_visible_hold_ticks": longest_visible_hold_ticks,
+			"longest_visible_hold_clip": longest_visible_hold_clip,
+			"longest_visible_hold_zombie": longest_visible_hold_zombie,
 		}))
 	if peer_chain_sample_ticks > 0:
 		print("POPULATION_PEER_CHAINS ", JSON.stringify({
