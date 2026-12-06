@@ -983,9 +983,16 @@ func check_weapon_impact_support(lab, slot: int) -> void:
 		if slot == lab.Weapon.SABRE:
 			check((lab._tool_slam_time >= 0.0) == (fixture == "flat") and lab._next_tool_slam.is_empty(),
 				"The Sabre shockwave appears when its source point is reachable for %s" % context)
-		if slot == lab.Weapon.SWORD and fixture == "flat" and lab._neon_combat_fx:
-			check(lab._tool_slam_time >= 0.0 and lab._next_tool_slam.is_empty(),
-				"Sword retains its single Neon touchdown shockwave")
+		if slot == lab.Weapon.SWORD:
+			if fixture == "ledge":
+				check(lab._tool_slam_time < 0.0, "An unclassified ledge emits no Sword wave below it")
+			else:
+				var ring: MeshInstance3D = lab._tool_slam_ring
+				var flash: Vector3 = lab._impact_light.global_position - Vector3.UP * 0.60
+				check(ring.global_position.distance_to(flash + Vector3.UP * lab.GROUND_SLAM_HEIGHT) < 0.002
+					and is_equal_approx(lab._tool_slam_time, lab._light_sample_time)
+					and lab._next_tool_slam.is_empty(),
+					"The Sword ring shares the blade flash anchor and time for " + context)
 		if not damage_centres.is_empty():
 			var light: Vector3 = lab._impact_light.global_position
 			var origin: Vector3 = lab.player.global_position
