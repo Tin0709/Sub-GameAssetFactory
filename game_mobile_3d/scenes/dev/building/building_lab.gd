@@ -1,0 +1,136 @@
+extends Node3D
+
+const ClinicSource = preload("res://scenes/dev/building/building_lab_clinic.gd")
+const CAMERA_OFFSET := Vector3(12.0, 15.0, 16.0)
+const SPAWN := Vector3(0.0, 0.20, 7.6)
+const DEFAULT_SIZE := 69.0
+const FOOT_SPEED := 4.35
+const SPRINT_SPEED := 7.0
+const MOUSE_SPEED := 0.0025
+
+var clinic: ClinicSource
+var _first_person := false
+var _cutaway := false
+var _yaw := 0.0
+var _pitch := 0.0
+var _gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
+
+@onready var reviewer: CharacterBody3D = $Reviewer
+@onready var marker: Node3D = $Reviewer/Marker
+@onready var eye: Camera3D = $Reviewer/Eye
+@onready var overview: Camera3D = $Overview
+@onready var overview_button: Button = $HUD/Panel/Margin/Content/Views/OverviewButton
+@onready var eye_button: Button = $HUD/Panel/Margin/Content/Views/EyeButton
+@onready var roof_button: Button = $HUD/Panel/Margin/Content/Views/RoofButton
+@onready var help: Label = $HUD/Panel/Margin/Content/Help
+@onready var crosshair: Label = $HUD/Crosshair
+@onready var status: Label = $HUD/Status
+
+func _ready() -> void:
+	DisplayServer.window_set_title("Building - Creek Clinic")
+	overview_button.pressed.connect(set_first_person.bind(false))
+	eye_button.pressed.connect(set_first_person.bind(true))
+	roof_button.pressed.connect(toggle_roof)
+	var imported := ClinicSource.new()
+	imported.name = "Clinic"
+	if imported.load_model() == OK:
+		clinic = imported
+		add_child(clinic)
+	else:
+		imported.free()
+		status.text = "Không tải được Creek Clinic. Kiểm tra tệp GLB tại:\n" + ClinicSource.model_path()
+		status.show()
+	reset_reviewer()
+	set_first_person(false)
+
+func set_first_person(enabled: bool) -> void:
+	_first_person = enabled
+	marker.visible = not enabled
+	crosshair.visible = enabled
+	overview_button.set_pressed_no_signal(not enabled)
+	eye_button.set_pressed_no_signal(enabled)
+	roof_button.disabled = enabled
+	_apply_roof()
+	if enabled:
+		eye.make_current()
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		help.text = "WASD đi  ·  Chuột nhìn  ·  Shift chạy  ·  Space nhảy\nTab đổi góc  ·  Esc thả chuột  ·  R về lối vào"
+	else:
+		_update_overview()
+		overview.make_current()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		help.text = "WASD di chuyển  ·  Lăn chuột zoom  ·  0 đặt lại zoom\nTab đổi góc  ·  T ẩn/hiện mái  ·  R về lối vào"
+
+func toggle_roof() -> void:
+	if not _first_person:
+		_cutaway = not _cutaway
+		_apply_roof()
+
+func reset_reviewer() -> void:
+	reviewer.global_position = SPAWN
+	reviewer.velocity = Vector3.ZERO
+	_yaw = 0.0
+	_pitch = 0.0
+	_rotate_eye()
+	_update_overview()
+
+func _apply_roof() -> void:
+	roof_button.set_pressed_no_signal(_cutaway)
+	if clinic != null:
+		clinic.set_cutaway(_cutaway and not _first_person)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_TAB:
+				set_first_person(not _first_person)
+			KEY_ESCAPE:
+				if _first_person:
+					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			KEY_T:
+				toggle_roof()
+			KEY_R:
+				reset_reviewer()
+			KEY_0:
+				overview.size = DEFAULT_SIZE
+	if event is InputEventMouseMotion and _first_person and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_yaw = wrapf(_yaw - event.relative.x * MOUSE_SPEED, -PI, PI)
+		_pitch = clampf(_pitch - event.relative.y * MOUSE_SPEED, -1.45, 1.45)
+		_rotate_eye()
+	if event is InputEventMouseButton and event.pressed:
+		if _first_person and event.button_index == MOUSE_BUTTON_LEFT:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		elif not _first_person and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var factor := 0.86 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.16
+			overview.size = clampf(overview.size * factor, 10.0, 112.0)
+
+func _physics_process(delta: float) -> void:
+	if not reviewer.is_on_floor():
+		reviewer.velocity.y -= _gravity * delta
+	elif Input.is_action_just_pressed("jump"):
+		reviewer.velocity.y = 4.15
+	var axes := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var basis := reviewer.global_basis if _first_person else overview.global_basis
+	var forward := -basis.z
+	forward.y = 0.0
+	var direction := basis.x * axes.x - forward.normalized() * axes.y
+	var speed := SPRINT_SPEED if Input.is_physical_key_pressed(KEY_SHIFT) else FOOT_SPEED
+	reviewer.velocity.x = direction.x * speed
+	reviewer.velocity.z = direction.z * speed
+	reviewer.move_and_slide()
+	if reviewer.global_position.y < -3.0:
+		reset_reviewer()
+
+func _process(_delta: float) -> void:
+	if not _first_person:
+		_update_overview()
+
+func _rotate_eye() -> void:
+	reviewer.rotation.y = _yaw
+	eye.rotation.x = _pitch
+
+func _update_overview() -> void:
+	var distance := clampf(overview.size / 26.0, 1.0, 4.0)
+	var focus := reviewer.global_position + Vector3(0.0, 0.75, -minf(overview.size * 0.18, 12.0))
+	overview.look_at_from_position(focus + CAMERA_OFFSET * distance, focus)
+

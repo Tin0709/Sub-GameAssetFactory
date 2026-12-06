@@ -1,0 +1,93 @@
+extends Node3D
+
+const MODEL := "Creek Clinic.glb"
+const LOCAL_EXPORTS := "../../Blender Back Up/Building/Godot Building Lab"
+const ROOM_LIGHTS := [
+	Vector2(-17.5, 3.5), Vector2(-17.5, 8.5), Vector2(-4, 5.5), Vector2(8.5, 5.5), Vector2(17.5, 5.5),
+	Vector2(-18, 20), Vector2(-11.5, 20), Vector2(-5.5, 20), Vector2(6, 20), Vector2(13, 20), Vector2(18.5, 20),
+	Vector2(-17, 32), Vector2(-8.5, 32), Vector2(-0.5, 32), Vector2(7, 32), Vector2(13, 32), Vector2(18, 32),
+]
+const CORRIDOR_ROWS := [12.7, 26.35]
+const CORRIDOR_COLUMNS := [-17.0, -8.5, 0.0, 8.5, 17.0]
+
+var geometry_count := 0
+var roof: Node3D
+var _cutaway_layers: Array[Node3D] = []
+var _materials: Dictionary = {}
+
+static func model_path() -> String:
+	var directory := OS.get_environment("GAF_BUILDING_LAB_ASSETS")
+	if directory.is_empty():
+		directory = ProjectSettings.globalize_path("res://").path_join(LOCAL_EXPORTS).simplify_path()
+	return directory.path_join(MODEL)
+
+func load_model() -> Error:
+	var path := model_path()
+	if not FileAccess.file_exists(path):
+		return ERR_FILE_NOT_FOUND
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	var result := document.append_from_file(path, state)
+	if result != OK:
+		return result
+	var model := document.generate_scene(state) as Node3D
+	if model == null:
+		return ERR_FILE_CORRUPT
+	for name in ["Roof", "UpperWalls", "Ceilings"]:
+		var layer := model.find_child(name, true, false) as Node3D
+		if layer == null:
+			model.free()
+			return ERR_FILE_CORRUPT
+		_cutaway_layers.append(layer)
+	roof = _cutaway_layers.front()
+	_apply_geometry(model)
+	add_child(model)
+	_light_rooms()
+	return OK
+
+func set_cutaway(enabled: bool) -> void:
+	for layer in _cutaway_layers:
+		layer.visible = not enabled
+
+func _apply_geometry(node: Node, decorative := false) -> void:
+	decorative = decorative or String(node.name).ends_with("Decor")
+	if node is MeshInstance3D and node.mesh != null:
+		geometry_count += 1
+		for index in range(node.mesh.get_surface_count()):
+			var material := node.mesh.surface_get_material(index) as StandardMaterial3D
+			if material != null and not _materials.has(material):
+				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+				_materials[material] = true
+		if not decorative:
+			var shape := node.mesh.create_trimesh_shape()
+			if shape != null:
+				shape.backface_collision = true
+				var body := StaticBody3D.new()
+				body.name = "Solid"
+				var collider := CollisionShape3D.new()
+				collider.shape = shape
+				body.add_child(collider)
+				node.add_child(body)
+	for child in node.get_children():
+		if child is Node3D and not child is StaticBody3D:
+			_apply_geometry(child, decorative)
+
+func _light_rooms() -> void:
+	var interior := Node3D.new()
+	interior.name = "RoomLighting"
+	add_child(interior)
+	for location in ROOM_LIGHTS:
+		_add_light(interior, location.x, location.y, 6.5, 1.35)
+	for row in CORRIDOR_ROWS:
+		for column in CORRIDOR_COLUMNS:
+			_add_light(interior, column, row, 5.0, 0.95)
+
+func _add_light(parent: Node3D, x: float, y: float, reach: float, energy: float) -> void:
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(x, 3.42, -y)
+	lamp.light_color = Color(1.0, 0.92, 0.80)
+	lamp.light_energy = energy
+	lamp.omni_range = reach
+	lamp.omni_attenuation = 1.65
+	parent.add_child(lamp)
+

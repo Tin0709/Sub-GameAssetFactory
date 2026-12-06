@@ -1,0 +1,191 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/dev/building/building_lab.gd" id="lab"]
+
+[sub_resource type="Environment" id="air"]
+background_mode = 1
+background_color = Color(0.62, 0.74, 0.82, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.78, 0.84, 0.92, 1)
+ambient_light_energy = 0.73
+reflected_light_source = 2
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="terrain"]
+albedo_color = Color(0.27, 0.35, 0.25, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="land"]
+material = SubResource("terrain")
+size = Vector3(112, 0.35, 112)
+
+[sub_resource type="BoxShape3D" id="land_bounds"]
+size = Vector3(112, 0.35, 112)
+
+[sub_resource type="CapsuleShape3D" id="body"]
+radius = 0.27
+height = 1.78
+
+[sub_resource type="StandardMaterial3D" id="coat"]
+albedo_color = Color(0.12, 0.35, 0.53, 1)
+
+[sub_resource type="StandardMaterial3D" id="head"]
+albedo_color = Color(0.78, 0.62, 0.47, 1)
+
+[sub_resource type="StandardMaterial3D" id="boots"]
+albedo_color = Color(0.10, 0.13, 0.19, 1)
+
+[sub_resource type="BoxMesh" id="torso"]
+material = SubResource("coat")
+size = Vector3(0.61, 0.77, 0.35)
+
+[sub_resource type="BoxMesh" id="face"]
+material = SubResource("head")
+size = Vector3(0.46, 0.46, 0.44)
+
+[sub_resource type="BoxMesh" id="feet"]
+material = SubResource("boots")
+size = Vector3(0.47, 0.58, 0.31)
+
+[sub_resource type="StyleBoxFlat" id="panel"]
+bg_color = Color(0.05, 0.084, 0.108, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.31, 0.43, 0.48, 0.8)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_left = 12
+corner_radius_bottom_right = 12
+
+[node name="Building" type="Node3D"]
+script = ExtResource("lab")
+
+[node name="World" type="WorldEnvironment" parent="."]
+environment = SubResource("air")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-60, 27, 0)
+light_color = Color(1, 0.95, 0.83, 1)
+light_energy = 1.0
+shadow_enabled = true
+shadow_bias = 0.065
+shadow_normal_bias = 1.05
+directional_shadow_max_distance = 130.0
+
+[node name="Ground" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.228, -6)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("land")
+
+[node name="Bounds" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("land_bounds")
+
+[node name="Reviewer" type="CharacterBody3D" parent="."]
+position = Vector3(0, 0.20, 7.6)
+floor_snap_length = 0.30
+
+[node name="Bounds" type="CollisionShape3D" parent="Reviewer"]
+position = Vector3(0, 0.89, 0)
+shape = SubResource("body")
+
+[node name="Eye" type="Camera3D" parent="Reviewer"]
+position = Vector3(0, 1.65, 0)
+fov = 72.0
+near = 0.035
+far = 195.0
+
+[node name="Marker" type="Node3D" parent="Reviewer"]
+
+[node name="Feet" type="MeshInstance3D" parent="Reviewer/Marker"]
+position = Vector3(0, 0.32, 0)
+mesh = SubResource("feet")
+
+[node name="Torso" type="MeshInstance3D" parent="Reviewer/Marker"]
+position = Vector3(0, 0.95, 0)
+mesh = SubResource("torso")
+
+[node name="Head" type="MeshInstance3D" parent="Reviewer/Marker"]
+position = Vector3(0, 1.51, 0)
+mesh = SubResource("face")
+
+[node name="Overview" type="Camera3D" parent="."]
+projection = 1
+size = 69.0
+near = 0.10
+far = 245.0
+current = true
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="PanelContainer" parent="HUD"]
+offset_left = 19.0
+offset_top = 19.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("panel")
+
+[node name="Margin" type="MarginContainer" parent="HUD/Panel"]
+mouse_filter = 2
+theme_override_constants/margin_left = 15
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 15
+theme_override_constants/margin_bottom = 12
+
+[node name="Content" type="VBoxContainer" parent="HUD/Panel/Margin"]
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="HUD/Panel/Margin/Content"]
+theme_override_font_sizes/font_size = 21
+text = "Building  /  Creek Clinic"
+
+[node name="Views" type="HBoxContainer" parent="HUD/Panel/Margin/Content"]
+theme_override_constants/separation = 8
+
+[node name="OverviewButton" type="Button" parent="HUD/Panel/Margin/Content/Views"]
+focus_mode = 0
+toggle_mode = true
+text = "Từ trên xuống"
+
+[node name="EyeButton" type="Button" parent="HUD/Panel/Margin/Content/Views"]
+focus_mode = 0
+toggle_mode = true
+text = "Góc thứ nhất"
+
+[node name="RoofButton" type="Button" parent="HUD/Panel/Margin/Content/Views"]
+focus_mode = 0
+toggle_mode = true
+text = "Ẩn mái"
+
+[node name="Help" type="Label" parent="HUD/Panel/Margin/Content"]
+theme_override_colors/font_color = Color(0.68, 0.78, 0.84, 1)
+theme_override_font_sizes/font_size = 13
+
+[node name="Crosshair" type="Label" parent="HUD"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -12.0
+offset_top = -14.0
+offset_right = 12.0
+offset_bottom = 14.0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0.05, 0.07, 0.10, 0.9)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 20
+text = "+"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Status" type="Label" parent="HUD"]
+visible = false
+offset_left = 22.0
+offset_top = 178.0
+theme_override_colors/font_color = Color(1.0, 0.75, 0.34, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.04, 0.06, 1)
+theme_override_constants/outline_size = 5
+
