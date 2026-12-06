@@ -33,12 +33,14 @@ func _ready() -> void:
 	roof_button.pressed.connect(toggle_roof)
 	var imported := ClinicSource.new()
 	imported.name = "Clinic"
-	if imported.load_model() == OK:
+	var model_error := imported.load_model()
+	if model_error == OK:
 		clinic = imported
 		add_child(clinic)
 	else:
 		imported.free()
-		status.text = "Không tải được Creek Clinic. Kiểm tra tệp GLB tại:\n" + ClinicSource.model_path()
+		status.text = "Không tải được Creek Clinic (%s). Tệp GLB:
+%s" % [error_string(model_error), ClinicSource.model_path()]
 		status.show()
 	reset_reviewer()
 	set_first_person(false)

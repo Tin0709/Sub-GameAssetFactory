@@ -34,6 +34,7 @@ func _run() -> void:
 	_check(ground.size.x >= 100.0 and ground.size.z >= 100.0, "flat ground at least 100×100")
 	_check(lab.clinic != null and lab.clinic.geometry_count > 450, "full Creek Clinic model loaded")
 	if lab.clinic == null:
+		print(lab.get_node("HUD/Status").text)
 		_finish()
 		return
 	_check(overview.current and overview.projection == Camera3D.PROJECTION_ORTHOGONAL, "normal top-down default")
