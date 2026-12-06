@@ -72,16 +72,17 @@ func check_post_defeat_patrol(actions_stuff: bool) -> void:
 		for actor in actors:
 			if actor._roam_destination.is_finite() and not starts.has(actor):
 				starts[actor] = tick
-	var distinct_starts: Array = []
-	for tick in starts.values():
-		if not distinct_starts.has(tick):
-			distinct_starts.append(tick)
-	distinct_starts.sort()
+	var adult_starts: Dictionary[int, bool] = {}
+	var baby_starts: Dictionary[int, bool] = {}
+	for actor in starts:
+		var by_age := baby_starts if actor.is_baby else adult_starts
+		by_age[starts[actor]] = true
 	scheduled.sort()
-	if scheduled.size() < 5 or distinct_starts.size() < 5 or starts.size() != actors.size():
+	if scheduled.size() < 5 or adult_starts.size() < 3 or baby_starts.size() < 3 or starts.size() != actors.size():
 		failures.append("Both zombie sizes should resume patrol at varied times after defeat")
 	print("LAB_POST_DEFEAT_PATROL actions_stuff=", actions_stuff,
-		" pauses=", scheduled, " starts=", distinct_starts, " roaming=", starts.size())
+		" pauses=", scheduled, " adult_starts=", adult_starts.keys(), " baby_starts=", baby_starts.keys(),
+		" roaming=", starts.size())
 	lab.free()
 	await physics_frame
 
