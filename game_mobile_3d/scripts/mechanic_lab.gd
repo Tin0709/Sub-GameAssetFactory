@@ -221,6 +221,18 @@ const FLOOR_SURFACES := ["grass", "dirt", "stone"]
 
 enum Weapon { SABRE, SWORD, CURVED_GREATSWORD, CROSS_POLLINATOR, GAUNTLETS,
 	CLEAVER, BOW, BASIC_GAUNTLETS, PICKAXE, SHOVEL, AXE }
+# Each pair is the Original wave's mesh radius in metres and its lifetime in seconds.
+const AERIAL_SLAM_PROFILES := {
+	Weapon.SABRE: Vector2(GROUND_SLAM_RADIUS, GROUND_SLAM_DURATION),
+	Weapon.SWORD: Vector2(0.72, 0.23),
+	Weapon.CURVED_GREATSWORD: Vector2(0.96, 0.30),
+	Weapon.GAUNTLETS: Vector2(0.72, 0.21),
+	Weapon.CLEAVER: Vector2(0.80, 0.25),
+	Weapon.BASIC_GAUNTLETS: Vector2(0.68, 0.19),
+	Weapon.PICKAXE: Vector2(0.78, 0.23),
+	Weapon.SHOVEL: Vector2(0.88, 0.28),
+	Weapon.AXE: Vector2(0.90, 0.26),
+}
 # DT_MeleePropertyDefinition: the current melee profiles share this
 # AttackVariantsResetSeconds value except Shovel, whose profile overrides it.
 const MELEE_VARIANT_RESET_SECONDS := 1.15
@@ -2647,7 +2659,8 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 			var support := _floor_landing_contact_at(point)
 			if not support.is_empty():
 				var contact_time: float = player.effects.clock + get_physics_process_delta_time()
-				_show_tool_slam_ring(support.position, support.surface, contact_time, support.normal, support.get("receiver"))
+				_show_tool_slam_ring(support.position, support.surface, contact_time, support.normal,
+					support.get("receiver"), false, true)
 	$Zombies.land_sabre(point, facing, serial, fall_height)
 	if player.gauntlets_equipped:
 		var support := _floor_landing_contact_at(point)
@@ -2691,7 +2704,8 @@ func _show_gauntlet_ground_impact(touchdown: Vector3, facing: Vector3, surface: 
 	var anchor: Vector3 = debris_contact.position
 	if _tool_slam_opacity > 0.0:
 		var sample_time: float = player.effects.clock + get_physics_process_delta_time()
-		_show_tool_slam_ring(anchor, debris_contact.surface, sample_time, debris_contact.normal, debris_contact.get("receiver"))
+		_show_tool_slam_ring(anchor, debris_contact.surface, sample_time, debris_contact.normal,
+			debris_contact.get("receiver"), false, true)
 	if _movement_dust != null:
 		var puff_contact := _tool_ground_contact(Vector2(0.0, MovementDust.GAUNTLET_IMPACT_DUST_FORWARD), facing, touchdown, support)
 		var puff: Vector3 = puff_contact.get("position", touchdown)
@@ -2799,7 +2813,8 @@ func _show_landing_burst(point: Vector3, serial: int, sample_time: float, landin
 	if contact.is_empty() or absf(contact.position.y - point.y) > 0.06:
 		return
 	if _tool_slam_opacity > 0.0:
-		_show_tool_slam_ring(contact.position, contact.surface, sample_time, contact.normal, contact.get("receiver"))
+		_show_tool_slam_ring(contact.position, contact.surface, sample_time, contact.normal,
+			contact.get("receiver"), false, true)
 	if _equipped_weapon == Weapon.AXE:
 		if _movement_dust != null:
 			_movement_dust.emit_heavy_ground_contact(contact.position, contact.surface, contact.normal)
@@ -2837,11 +2852,15 @@ func _sample_arc_spark_cover(origin: Vector3, prefix := "") -> void:
 		_ground_spark_material.set_shader_parameter(prefix + "cover_axes", axes)
 
 func _setup_tool_slam_ring() -> void:
-	for radius: float in [GROUND_SLAM_RADIUS, COMPACT_GROUND_SLAM_RADIUS,
-			GROUND_SLAM_RADIUS * NEON_SLAM_SCALE, COMPACT_GROUND_SLAM_RADIUS * NEON_SLAM_SCALE]:
-		var mesh := PlaneMesh.new()
-		mesh.size = Vector2.ONE * radius * 2.0
-		_tool_slam_meshes[radius] = mesh
+	var radii: Array[float] = [GROUND_SLAM_RADIUS, COMPACT_GROUND_SLAM_RADIUS]
+	for profile: Vector2 in AERIAL_SLAM_PROFILES.values():
+		if profile.x not in radii:
+			radii.append(profile.x)
+	for base_radius in radii:
+		for radius: float in [base_radius, base_radius * NEON_SLAM_SCALE]:
+			var mesh := PlaneMesh.new()
+			mesh.size = Vector2.ONE * radius * 2.0
+			_tool_slam_meshes[radius] = mesh
 	_tool_slam_material = ShaderMaterial.new()
 	_tool_slam_material.shader = GROUND_SLAM_SHADER
 	_tool_slam_ring = MeshInstance3D.new()
@@ -3132,8 +3151,11 @@ static func _stone_caps_share_edge(cap: Rect2, next: Rect2) -> bool:
 	return false
 
 func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, normal := Vector3.UP,
-		receiver: StaticBody3D = null, compact := false) -> void:
-	var radius := COMPACT_GROUND_SLAM_RADIUS if compact else GROUND_SLAM_RADIUS
+		receiver: StaticBody3D = null, compact := false, aerial := false) -> void:
+	var profile := Vector2(COMPACT_GROUND_SLAM_RADIUS if compact else GROUND_SLAM_RADIUS, GROUND_SLAM_DURATION)
+	if aerial and not compact:
+		profile = AERIAL_SLAM_PROFILES.get(_equipped_weapon, profile)
+	var radius := profile.x
 	if _neon_combat_fx:
 		radius *= NEON_SLAM_SCALE
 	var basis := Basis.looking_at(Vector3.BACK.slide(normal), normal, true)
@@ -3151,7 +3173,7 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 	material.set_shader_parameter(&"neon", _neon_combat_fx)
 	material.set_shader_parameter(&"tint", MovementDust.SURFACE_DUST[surface].lightened(0.36))
 	material.set_shader_parameter(&"neon_palette", MELEE_NEON_PALETTES.get(_equipped_weapon, NeonPalette.ELECTRIC))
-	var duration := GROUND_SLAM_DURATION * _tool_slam_duration_scale
+	var duration := profile.y * _tool_slam_duration_scale
 	var receiver_id := receiver.get_instance_id() if receiver != null else 0
 	if wait_for_display:
 		# Keep the most recent cue when a stalled display still has an update waiting.
@@ -3635,7 +3657,7 @@ func _show_tool_ground_cues() -> void:
 		match cue.effect:
 			MeleeTools.GroundEffect.SHOCKWAVE:
 				_show_tool_slam_ring(contact.position, contact.surface, sample_time, contact.normal, receiver,
-					cue.get("compact", false))
+					cue.get("compact", false), event.landing)
 			MeleeTools.GroundEffect.DEBRIS:
 				# Pickaxe and Cleaver author the crack and debris in the same notify.
 				if cue.get("mark", false):
