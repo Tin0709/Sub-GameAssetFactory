@@ -91,6 +91,7 @@ const BABY_NECK_APPROACH_GAP := 0.04
 const BABY_BRACED_FOOT_MIN_AGE := 0.55
 const BABY_WALL_LIMB_SHIFT := 0.35
 const BABY_WALL_CHEST_SHIFT := 0.10
+const BABY_CORNER_ANCHOR_RECOVERY_GAP := 3.0 * SOURCE_ANCHOR_TOLERANCE
 const FLOOR_WALL_MAX_RECOVERY_TRAVEL := 0.20
 
 static var _initial_source_joint_bias := INF
@@ -2979,6 +2980,21 @@ func _baby_torso_reaches_wall(torso: PhysicalBone3D, core: PhysicsDirectBodyStat
 		and _is_fixed_wall(_projection_hit.get_collider()))
 
 
+func _baby_corner_needs_anchor_recovery() -> bool:
+	var head := PhysicsServer3D.body_get_direct_state(bodies.Head.get_rid())
+	if head == null or not _has_fixed_wall_contact(head):
+		return false
+	var core := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
+	if core == null:
+		return false
+	for part in _source_anchor_projections:
+		var state := PhysicsServer3D.body_get_direct_state(part.rid)
+		if state != null and (core.transform * part.parent_frame).origin.distance_squared_to(
+				(state.transform * part.child_frame).origin) > BABY_CORNER_ANCHOR_RECOVERY_GAP ** 2:
+			return true
+	return false
+
+
 func _recover_baby_wall_anchors() -> void:
 	if not is_instance_valid(_flat_floor) or _flat_floor.disabled:
 		return
@@ -3151,6 +3167,11 @@ func _project_source_anchors() -> void:
 			_recover_rebounding_wall_legs()
 	_recover_early_floor_arm_gap()
 	_recover_floor_blocked_hip()
+	if lab_floor and use_baby_floor_anchors and not _limit_first_contact_stretch \
+			and not only_lab_floor and not use_tuned_wall_sweep and _baby_corner_needs_anchor_recovery():
+		# A blocked anchor can load other joints through the chest on the next solve.
+		# Recover the rig together while keeping the floor and wall constraints.
+		_recover_baby_wall_anchors()
 	if not recent_handoff and not sabre_flight and not early_wall_landing:
 		return
 
