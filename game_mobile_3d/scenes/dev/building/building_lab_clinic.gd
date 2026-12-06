@@ -78,6 +78,8 @@ func _light_rooms() -> void:
 	add_child(interior)
 	for location in ROOM_LIGHTS:
 		_add_light(interior, location.x, location.y, 6.5, 1.35)
+	# Fill from the waiting room's ceiling fixtures reaches the outboard seat rows.
+	_add_light(interior, -8.2, 5.35, 8.0, 1.52)
 	for row in CORRIDOR_ROWS:
 		for column in CORRIDOR_COLUMNS:
 			_add_light(interior, column, row, 5.0, 0.95)
