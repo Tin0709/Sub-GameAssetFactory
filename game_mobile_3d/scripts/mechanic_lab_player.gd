@@ -114,6 +114,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	super._ready()
+	attack_accepted.connect(_on_melee_aim_attack_accepted)
 	effects.trail_end_fraction = _blade_trail_end_fraction
 	effects.presented_blade_fraction = _presented_blade_fraction
 	effects.rounded_ribbon_clearance = _rounded_ribbon_clears_boxes
@@ -349,6 +350,8 @@ func _post_landing_step_interval() -> float:
 
 func _physics_process(delta: float) -> void:
 	var was_grounded := _grounded
+	if was_grounded and combo.ground_windup_active():
+		_remember_manual_melee_aim(combo.serial)
 	var attack_pressed := _takeoff_attack_pressed
 	var keep_attack_held: bool = combo.held
 	_takeoff_attack_pressed = false
@@ -366,11 +369,6 @@ func _physics_process(delta: float) -> void:
 	_crowd_push_off_this_tick = false
 	super._physics_process(delta)
 	_advance_step_attack(delta)
-	# A new strike can start during this tick. Keep its manual heading if
-	# the turn input is released before the next tick.
-	if (was_grounded or _grounded) and combo.ground_windup_active() and not bow_equipped and not crossbow_equipped \
-			and (_q != _c or _right):
-		_manual_melee_serial = combo.serial
 	var attack_on_takeoff := attack_pressed and (was_grounded or _crowd_push_off_this_tick)
 	if attack_on_takeoff and not _grounded and _jump_stage == "JumpTakeoff" and not combo.active():
 		# Jump cancels the current combo. Carry a fresh press into the air
@@ -583,6 +581,15 @@ func reset_actor() -> void:
 
 func keeps_manual_melee_aim(serial: int) -> bool:
 	return serial == _manual_melee_serial and not bow_equipped and not crossbow_equipped
+
+func _on_melee_aim_attack_accepted(_index: int, clip: String, serial: int) -> void:
+	# The combo may start a strike after this tick's facing update.
+	if _grounded and clip != "AirAttack":
+		_remember_manual_melee_aim(serial)
+
+func _remember_manual_melee_aim(serial: int) -> void:
+	if not bow_equipped and not crossbow_equipped and (_q != _c or _right):
+		_manual_melee_serial = serial
 
 func _clear_crowd_slide() -> void:
 	_crowd_slide = Vector3.ZERO
