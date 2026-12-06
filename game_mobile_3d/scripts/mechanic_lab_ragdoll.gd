@@ -43,6 +43,7 @@ const WALL_ARM_HANDOFF_MIN_GAP := 3.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_BRACE_MIN_GAP := 2.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_LANDING_BLEND_END := 0.5
 const WALL_SHOULDER_SLIDE_WINDOW := 5.0 / 60.0
+const STAGGER_SHOULDER_TANGENT_FIT := 0.6
 const WALL_ENTRY_FLOOR_LIMB_SHARE := 0.6
 const CORNER_SHOULDER_BIAS := 0.025
 const CORNER_ENTRY_SHOULDER_BIAS := 0.16
@@ -123,6 +124,7 @@ var use_baby_floor_anchors := false
 var only_lab_floor := false
 var _anchor_terrain_bounds: Array[AABB] = []
 var reconcile_attack_shoulders := false
+var reconcile_stagger_shoulders := false
 var sweep_baby_attack_handoff := false
 var _baby_attack_near_wall := false
 var _baby_shoulder_near_wall := &""
@@ -995,6 +997,8 @@ func _handoff_wall_clearance() -> Vector3:
 		_handoff_box_snapshot.clear()
 		return shift
 	var shift := super._handoff_wall_clearance()
+	if reconcile_stagger_shoulders and not shift.is_zero_approx() and not only_lab_floor and not use_tuned_wall_sweep:
+		_fit_stagger_shoulders_at_wall(space, shift)
 	if not pursuit_handoff_direction.is_zero_approx() and _limit_first_contact_stretch and not use_tuned_wall_sweep \
 			and is_equal_approx(shift.length_squared(), HANDOFF_MAX_SHIFT ** 2):
 		_blend_embedded_pursuit_shoulder(space, shift)
@@ -1246,6 +1250,29 @@ func _fit_attack_shoulders(shift := Vector3.ZERO) -> bool:
 				continue
 		_translate_handoff_part(name, arm, motion)
 	return blocked_by_wall
+
+func _fit_stagger_shoulders_at_wall(space: PhysicsDirectSpaceState3D, shift: Vector3) -> void:
+	# The last evaluated pose can still hold an arm high after the stagger starts.
+	# Work from the displaced launch pose so a shallow wall overlap can clear.
+	for name: String in ["Arm.L", "Arm.R"]:
+		var joint: Dictionary = source_joints[name]
+		var arm: PhysicalBone3D = bodies[name]
+		var pose: Transform3D = current[name]
+		var gap: Vector3 = (current[joint.parent] * joint.parent_frame).origin - (pose * joint.child_frame).origin
+		if gap.y >= 0.0 or gap.length_squared() <= (2.0 * SOURCE_ANCHOR_TOLERANCE) ** 2:
+			continue
+		var launch_pose := pose.translated(shift)
+		if not _test_projection_motion(arm, launch_pose, gap) or _projection_hit.get_collision_count() == 0 \
+				or _projection_hit.get_collision_safe_fraction() > 0.0:
+			continue
+		var wall_normal := _projection_hit.get_collision_normal()
+		var motion := _shoulder_handoff_slide(arm, space, launch_pose, gap)
+		if motion.is_zero_approx() or motion.dot(wall_normal) > SOURCE_ANCHOR_TOLERANCE:
+			continue
+		# Complete the retreat from the wall while leaving part of the arm height for the solver.
+		motion = motion.project(wall_normal) + motion.slide(wall_normal) * STAGGER_SHOULDER_TANGENT_FIT
+		_translate_handoff_part(name, arm, motion)
+
 
 func _clear_seated_handoff_shoulders(space: PhysicsDirectSpaceState3D, wall: RID) -> void:
 	# The anchored pose can still overlap the wall by the allowed rest depth.
