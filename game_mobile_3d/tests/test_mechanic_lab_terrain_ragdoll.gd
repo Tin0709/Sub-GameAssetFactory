@@ -4,7 +4,7 @@ enum CornerFixture { NONE, SUPPORT_BEVEL, PINCHED_ARM, PINCHED_ARM_FROZEN_WALLS,
 enum BladeFinisherPose {
 	ATTACK, MOVE, STAGGER_HANDOFF, GLANCING_STAGGER_HANDOFF, ADULT_STAGGER_HANDOFF,
 	BABY_CORNER_ROLL, BABY_CORNER_FLOOR_LIFT, BABY_CORNER_REPORTED_WALL, BABY_CORNER_FOLDED_HIPS,
-	BABY_CORNER_BRACED_FOOT
+	BABY_CORNER_BRACED_FOOT, BABY_CORNER_FOOT_WITHOUT_CONTACT
 }
 
 const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
@@ -66,6 +66,12 @@ const BLADE_FINISHER_POSES := {
 		"direction": Vector3(-0.9824954961724293, 0.0, -0.18628655116795653), "yaw": -0.42987721219772046,
 		"clip": Zombie.ActionsStuff.MOVE, "phase": 0.02156056865386107, "gap_limit": 0.12,
 		"landing_tick_limit": 45, "rise_limit": 0.21,
+	},
+	BladeFinisherPose.BABY_CORNER_FOOT_WITHOUT_CONTACT: {
+		"serial": 2085, "target": Vector3(-2.2740073603788162, 0.0199999995529652, -3.523096616223497),
+		"direction": Vector3(-0.9765143825329813, 0.0, -0.21545240041065952), "yaw": -0.5062207315522546,
+		"clip": Zombie.ActionsStuff.MOVE, "phase": 0.03706066838717362, "gap_limit": 0.11,
+		"landing_tick_limit": 47, "rise_limit": 0.16,
 	},
 }
 
@@ -1300,7 +1306,7 @@ func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATT
 		zombie.health += int(strike.damage)
 	if not baby or pose_id in [BladeFinisherPose.BABY_CORNER_ROLL, BladeFinisherPose.BABY_CORNER_FLOOR_LIFT,
 			BladeFinisherPose.BABY_CORNER_REPORTED_WALL, BladeFinisherPose.BABY_CORNER_FOLDED_HIPS,
-			BladeFinisherPose.BABY_CORNER_BRACED_FOOT]:
+			BladeFinisherPose.BABY_CORNER_BRACED_FOOT, BladeFinisherPose.BABY_CORNER_FOOT_WITHOUT_CONTACT]:
 		zombie.health = int(group.CURVED_STRIKES[0].damage) + int(group.CURVED_STRIKES[1].damage) + 1
 	zombie.max_health = zombie.health
 	var attack := InputEventKey.new()
@@ -2246,6 +2252,7 @@ func run() -> void:
 		await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_REPORTED_WALL)
 		await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FOLDED_HIPS)
 		await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_BRACED_FOOT)
+		await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FOOT_WITHOUT_CONTACT)
 		print("LAB_BABY_BLADE_FINISHER failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -2555,6 +2562,7 @@ func run() -> void:
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_REPORTED_WALL)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FOLDED_HIPS)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_BRACED_FOOT)
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FOOT_WITHOUT_CONTACT)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_HANDOFF)
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
