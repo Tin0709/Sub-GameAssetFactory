@@ -80,6 +80,8 @@ const BABY_PINNED_HIP_APPROACH_COS := 0.5
 const BABY_BRACED_HIP_APPROACH_COS := cos(deg_to_rad(52.0))
 const BABY_PINNED_HIP_LOOKAHEAD := 1.5
 const BABY_PINNED_HIP_BIAS := (CONE_OVERSHOOT_BIAS + INVERTED_CONE_BIAS) * 0.5
+const BABY_WALL_HIP_MIN_CLOSING_STEP := 0.05
+const BABY_WALL_HIP_FLOOR_LOOKAHEAD := 2.0
 const BABY_NECK_APPROACH_COS := 0.5
 const BABY_NECK_APPROACH_GAP := 0.04
 const BABY_BRACED_FOOT_MIN_AGE := 0.55
@@ -2777,7 +2779,11 @@ func _stabilize_baby_contact_leg_cones() -> void:
 		var child_frame := state.transform * joint.child_frame
 		var alignment := parent_frame.basis.x.dot(child_frame.basis.x)
 		if ordinary_landing and alignment <= 0.0:
-			# Retain the ordinary solver bias after the joint axis has flipped.
+			# A leg turning farther past perpendicular near the floor can
+			# receive a strong correction as the torso meets the corner.
+			if not only_lab_floor and _baby_hip_turning_into_corner(torso, core, joint, state,
+					parent_frame.basis.x.cross(child_frame.basis.x), floor_body):
+				_set_source_joint_bias(joint.joint, INVERTED_CONE_BIAS)
 			continue
 		if alignment <= 0.0:
 			# Past perpendicular, Godot flips the swing axis. Keep a smaller
@@ -2889,6 +2895,30 @@ func _stabilize_baby_contact_leg_cones() -> void:
 					continue
 		var bias := BABY_PINNED_HIP_BIAS if floor_contact and wall_pinned_leg else CONE_OVERSHOOT_BIAS
 		_set_source_joint_bias(joint.joint, bias)
+
+
+func _baby_hip_turning_into_corner(torso: PHYSICAL_PART, core: PhysicsDirectBodyState3D, joint: PhysicalPart,
+		state: PhysicsDirectBodyState3D, axis: Vector3, floor: PhysicsBody3D) -> bool:
+	if core.linear_velocity.y >= 0.0 or state.linear_velocity.y >= 0.0:
+		return false
+	var floor_box := _flat_floor.shape as BoxShape3D
+	if floor_box == null or not _flat_floor.global_basis.y.is_equal_approx(Vector3.UP):
+		return false
+	var pose := state.transform
+	var foot_bottom := pose.origin.y - pose.basis.transposed().y.abs().dot(joint.half_size)
+	var gap_to_floor := foot_bottom - _flat_floor.global_position.y - floor_box.size.y * 0.5
+	if gap_to_floor > FLOOR_REST_SLOP - state.linear_velocity.y * state.step * BABY_WALL_HIP_FLOOR_LOOKAHEAD:
+		return false
+	var leg := joint.body as PHYSICAL_PART
+	var angular_difference := core.angular_velocity.limit_length(torso.maximum_angular_speed) \
+		- state.angular_velocity.limit_length(leg.maximum_angular_speed)
+	if angular_difference.dot(axis) * state.step >= -BABY_WALL_HIP_MIN_CLOSING_STEP:
+		return false
+	for part in _physical_parts:
+		var support := PhysicsServer3D.body_get_direct_state(part.rid)
+		if support != null and _has_fixed_wall_contact(support):
+			return true
+	return floor != null and _floor_roll_nears_obstacle(floor.get_rid(), true)
 
 
 func _baby_torso_reaches_wall(torso: PhysicalBone3D, core: PhysicsDirectBodyState3D, floor: PhysicsBody3D) -> bool:
