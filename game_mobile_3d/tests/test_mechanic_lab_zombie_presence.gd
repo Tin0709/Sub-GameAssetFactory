@@ -1,13 +1,61 @@
 extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 
 func run() -> void:
+	if "--open-ground-turn" in OS.get_cmdline_user_args():
+		await check_open_ground_turn(false)
+		await check_open_ground_turn(true)
+		print("LAB_OPEN_GROUND_TURN failures=", failures)
+		quit(int(not failures.is_empty()))
+		return
 	await check_blocked_pose()
 	await check_camera_and_patrol()
 	await check_offscreen_pursuit()
+	await check_open_ground_turn(false)
+	await check_open_ground_turn(true)
 	await check_idle_floor_deferral_near_fixtures()
 	await check_idle_contact_on_open_floor()
 	print("LAB_ZOMBIE_PRESENCE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_open_ground_turn(baby: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	var player: CharacterBody3D = lab.player
+	player.set_physics_process(false)
+	player.position = Vector3(0, 0.02, 4.0)
+	lab.camera.size = 14.0
+	var group := spawn_detour_group(lab, 1, baby)
+	if group == null:
+		lab.free()
+		return
+	group.set_actions_stuff_animation(true)
+	var actor := group.get_child(0) as ZOMBIE
+	actor.position = Vector3(0, 0.02, 0.0)
+	actor.animation.play(actor._living_clip(ZOMBIE.IDLE), 0.0)
+	actor.animation.advance(0.0)
+	for i in 24:
+		await physics_frame
+	player.global_position = actor.global_position + Vector3(0.10, 0.0, -4.5)
+	PhysicsServer3D.body_set_state(player.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, player.global_transform)
+	var phase := actor.animation.current_animation_position
+	var turning := 0
+	var held := 0
+	for i in 10:
+		await physics_frame
+		var current_phase := actor.animation.current_animation_position
+		var motion := actor.get_real_velocity().slide(Vector3.UP)
+		if actor.is_on_floor() and not actor.is_on_wall() and motion.length_squared() > 1.0 \
+				and motion.dot(actor.global_basis.z) < 0.0 and actor.animation.current_animation in ZOMBIE.WALK_STEP_NOTIFIES \
+				and lab.camera.is_position_in_frustum(actor.combat_center()):
+			turning += 1
+			held += int(is_equal_approx(phase, current_phase))
+		phase = current_phase
+	if turning < 2 or held > 0:
+		failures.append("The visible A&S stride should advance on an open ground reversal (baby=%s)" % baby)
+	print("LAB_OPEN_GROUND_STRIDE baby=", baby, " turning_ticks=", turning, " held_ticks=", held)
+	lab.free()
+	await physics_frame
 
 func check_blocked_pose() -> void:
 	var lab := LAB.instantiate()
