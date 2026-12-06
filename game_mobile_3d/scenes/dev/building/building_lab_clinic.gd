@@ -16,6 +16,7 @@ var _cutaway_layers: Array[Node3D] = []
 var _upper_storey: Node3D
 var _overhead_slats: Array[Node] = []
 var _materials: Dictionary = {}
+var _mesh_shapes: Dictionary[Mesh, ConcavePolygonShape3D] = {}
 
 static func model_path(relative_file: String = MODEL) -> String:
 	var directory := OS.get_environment("GAF_BUILDING_LAB_ASSETS")
@@ -85,9 +86,13 @@ func _apply_geometry(node: Node, decorative := false) -> void:
 			if material != null and not _materials.has(material):
 				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
 				_materials[material] = true
-		var shape: ConcavePolygonShape3D = node.mesh.create_trimesh_shape()
+		var shape: ConcavePolygonShape3D = _mesh_shapes.get(node.mesh)
+		if shape == null:
+			shape = node.mesh.create_trimesh_shape()
+			if shape != null:
+				shape.backface_collision = true
+				_mesh_shapes[node.mesh] = shape
 		if shape != null:
-			shape.backface_collision = true
 			var body := StaticBody3D.new()
 			body.name = "ReviewSurface" if decorative else "Solid"
 			# Layer 2 lets the review ray identify signs and small details without blocking walking.
