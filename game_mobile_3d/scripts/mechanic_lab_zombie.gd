@@ -1707,14 +1707,14 @@ func _pass_box_edge(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal
 	if wall == null or not pose.basis.y.is_equal_approx(Vector3.UP) or not pose.basis.is_conformal():
 		return Vector3.INF
 	var to_wall := pose.affine_inverse()
-	var position := to_wall * global_position
+	var local_start := to_wall * global_position
 	var face := (to_wall.basis * normal).normalized()
 	var depth := 0 if absf(face.x) > absf(face.z) else 2
 	var side := 2 - depth
 	var near_sign := signf(face[depth])
 	var half := wall.size * 0.5
-	var target_in_wall := position + to_wall.basis * target_offset
-	if absf(face[depth]) < 0.99 or position[depth] * near_sign < half[depth] 			or target_in_wall[depth] * near_sign >= -half[depth]:
+	var target_in_wall := local_start + to_wall.basis * target_offset
+	if absf(face[depth]) < 0.99 or local_start[depth] * near_sign < half[depth] 			or target_in_wall[depth] * near_sign >= -half[depth]:
 		return Vector3.INF
 
 	# When a direct approach from either flank is blocked by a second wall,
@@ -1728,16 +1728,18 @@ func _pass_box_edge(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal
 	var best_exit := Vector3.INF
 	var best_cost := INF
 	for direction: float in [-1.0, 1.0]:
-		var turn := position
+		var turn := local_start
 		turn[side] = direction * (half[side] + clearance)
-		turn[depth] = near_sign * maxf(absf(position[depth]), half[depth] + clearance)
+		turn[depth] = near_sign * maxf(absf(local_start[depth]), half[depth] + clearance)
 		var exit := turn
 		exit[depth] = -near_sign * (half[depth] + clearance + LAB_WAYPOINT_ARRIVAL)
 		var approach := (pose * turn - global_position).slide(Vector3.UP)
 		var passage := (pose.basis * (exit - turn)).slide(Vector3.UP)
 		var finish := approach + passage
-		var cost := approach.length() + passage.length() + (target_offset - finish).length()
-		if cost >= best_cost or approach.length() <= LAB_RETREAT_TURN_ARRIVAL 				or approach.length() >= max_leg or passage.length() >= max_leg:
+		var approach_length := approach.length()
+		var passage_length := passage.length()
+		var cost := approach_length + passage_length + (target_offset - finish).length()
+		if cost >= best_cost or approach_length <= LAB_RETREAT_TURN_ARRIVAL 				or approach_length >= max_leg or passage_length >= max_leg:
 			continue
 		if not _detour_floor_travel(global_position, finish, extent).is_equal_approx(finish) 				or not _detour_floor_travel(global_position, approach, extent).is_equal_approx(approach) 				or _lab_path_fraction(space, approach) < 1.0 or not _lab_path_end_clear(space, approach):
 			continue
