@@ -349,10 +349,6 @@ func _post_landing_step_interval() -> float:
 
 func _physics_process(delta: float) -> void:
 	var was_grounded := _grounded
-	# Preserve a deliberate turn through this impact after the turn key is released.
-	if was_grounded and combo.ground_windup_active() and not bow_equipped and not crossbow_equipped \
-			and (_q != _c or _right):
-		_manual_melee_serial = combo.serial
 	var attack_pressed := _takeoff_attack_pressed
 	var keep_attack_held: bool = combo.held
 	_takeoff_attack_pressed = false
@@ -370,6 +366,11 @@ func _physics_process(delta: float) -> void:
 	_crowd_push_off_this_tick = false
 	super._physics_process(delta)
 	_advance_step_attack(delta)
+	# A new strike can start during this tick. Keep its manual heading if
+	# the turn input is released before the next tick.
+	if (was_grounded or _grounded) and combo.ground_windup_active() and not bow_equipped and not crossbow_equipped \
+			and (_q != _c or _right):
+		_manual_melee_serial = combo.serial
 	var attack_on_takeoff := attack_pressed and (was_grounded or _crowd_push_off_this_tick)
 	if attack_on_takeoff and not _grounded and _jump_stage == "JumpTakeoff" and not combo.active():
 		# Jump cancels the current combo. Carry a fresh press into the air
