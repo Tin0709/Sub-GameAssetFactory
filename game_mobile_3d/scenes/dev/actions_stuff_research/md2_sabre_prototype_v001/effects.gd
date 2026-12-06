@@ -531,7 +531,7 @@ func _ribbon_end_distances(shown: Array, spans: Array[Dictionary]) -> PackedVect
 	return distances
 
 func _ribbon_circle(shown: Array) -> Dictionary:
-	if shown.size() < 4:
+	if shown.size() < 3:
 		return {}
 	var start := _ribbon_center(shown[0])
 	var chord := _ribbon_center(shown[-1]) - start
