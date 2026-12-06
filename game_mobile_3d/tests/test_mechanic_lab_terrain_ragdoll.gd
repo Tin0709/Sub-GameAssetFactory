@@ -1576,6 +1576,10 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"",
 			strike = Vector3(-0.387591361999512, 0.0, -0.921831250190735)
 			allowed_gap = 0.15
 			allowed_rig_gap = 0.15
+			if death_strike == Zombie.DeathStrike.GROUND:
+				allowed_gap = 0.17
+				allowed_rig_gap = 0.17
+				allowed_rebound = 0.04
 		&"idle_shoulder_wall_entry":
 			# The arm reaches the rear wall several ticks after a clean launch.
 			spawn_baby = false
@@ -1783,7 +1787,8 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"",
 	check(gap_peak > 0.0 and gap_peak < allowed_gap and rig_gap_peak < allowed_rig_gap,
 		"The fall keeps %s near its chest anchor (%.3f m, whole rig %.3f m)" % [part, gap_peak, rig_gap_peak])
 	if is_finite(allowed_rebound):
-		check(landed_rebound < allowed_rebound, "The zombie's chest settles after the Sabre wall fall")
+		check(landed_rebound < allowed_rebound,
+			"The zombie's chest settles after the wall fall (%s, %.3f m)" % [fixture, landed_rebound])
 	print("LAB_SABRE_CORNER_ANCHOR baby=", spawn_baby, " part=", part, " fixture=", fixture, " gap_m=", gap_peak, " rig_gap_m=", rig_gap_peak,
 		" wall_ticks=", wall_ticks, " floor_overlap_m=", floor_overlap, " landed_rebound_m=", landed_rebound,
 		" strike=", death_strike, " strength=", strike_strength)
@@ -2054,6 +2059,7 @@ func check_ranged_attack_handoff() -> void:
 func run() -> void:
 	if "--ordinary-shoulder-wall-entry" in OS.get_cmdline_user_args():
 		await check_sabre_corner_anchor(&"Arm.L", &"idle_shoulder_wall_entry", Zombie.DeathStrike.GROUND)
+		await check_sabre_corner_anchor(&"Arm.L", &"late_unreported_wall_entry", Zombie.DeathStrike.GROUND)
 		print("LAB_ORDINARY_SHOULDER_WALL failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -2347,6 +2353,7 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.L", &"seated_shoulder_wall_overlap", Zombie.DeathStrike.GROUND, 500.0)
 	await check_sabre_corner_anchor(&"Arm.L", &"seated_shoulder_wall_overlap", Zombie.DeathStrike.GROUND)
 	await check_sabre_corner_anchor(&"Arm.L", &"idle_shoulder_wall_entry", Zombie.DeathStrike.GROUND)
+	await check_sabre_corner_anchor(&"Arm.L", &"late_unreported_wall_entry", Zombie.DeathStrike.GROUND)
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_between_walls")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_wall")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_deep_corner")
