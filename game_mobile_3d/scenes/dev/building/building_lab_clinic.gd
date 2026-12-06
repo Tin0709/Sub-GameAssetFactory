@@ -13,6 +13,7 @@ const CORRIDOR_COLUMNS := [-17.0, -8.5, 0.0, 8.5, 17.0]
 var geometry_count := 0
 var roof: Node3D
 var _cutaway_layers: Array[Node3D] = []
+var _upper_storey: Node3D
 var _overhead_slats: Array[Node] = []
 var _materials: Dictionary = {}
 
@@ -41,9 +42,11 @@ func load_model(relative_file: String = MODEL, lights: Array = [], include_clini
 			model.free()
 			return ERR_FILE_CORRUPT
 		_cutaway_layers.append(layer)
-	var upper_storey := model.find_child("UpperStorey", true, false) as Node3D
-	if upper_storey != null:
-		_cutaway_layers.append(upper_storey)
+	_upper_storey = model.find_child("UpperStorey", true, false) as Node3D
+	if _upper_storey != null:
+		var high_walls := _upper_storey.find_child("UpperStoreyHighWalls", true, false) as Node3D
+		if high_walls != null:
+			_cutaway_layers.append(high_walls)
 	roof = _cutaway_layers.front()
 	_overhead_slats = model.find_children("DoorLift__*", "Node3D", true, false)
 	_apply_geometry(model)
@@ -60,9 +63,14 @@ func load_model(relative_file: String = MODEL, lights: Array = [], include_clini
 			_add_light(interior, light.x, light.y, light.z, light.w, light_height + 2.78)
 	return OK
 
-func set_cutaway(enabled: bool) -> void:
+func has_upper_storey() -> bool:
+	return _upper_storey != null
+
+func set_cutaway(enabled: bool, show_upper := false) -> void:
 	for layer in _cutaway_layers:
 		layer.visible = not enabled
+	if _upper_storey != null:
+		_upper_storey.visible = not enabled or show_upper
 	for slat: Node3D in _overhead_slats:
 		slat.visible = not enabled or absf(slat.basis.y.y) > 0.5
 

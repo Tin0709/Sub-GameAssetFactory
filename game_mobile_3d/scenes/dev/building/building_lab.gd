@@ -107,6 +107,7 @@ var _door_notice_timer := 0.0
 var _previous_msaa: Viewport.MSAA
 var _first_person := false
 var _cutaway := false
+var _show_upper_storey := false
 var _yaw := 0.0
 var _pitch := 0.0
 var _gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
@@ -121,6 +122,7 @@ var _gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 @onready var overview_button: Button = $HUD/Panel/Margin/Content/Views/OverviewButton
 @onready var eye_button: Button = $HUD/Panel/Margin/Content/Views/EyeButton
 @onready var roof_button: Button = $HUD/Panel/Margin/Content/Views/RoofButton
+@onready var upper_floor_button: Button = $HUD/Panel/Margin/Content/Views/UpperFloorButton
 @onready var help: Label = $HUD/Panel/Margin/Content/Help
 @onready var crosshair: Label = $HUD/Crosshair
 @onready var status: Label = $HUD/Status
@@ -131,6 +133,7 @@ func _ready() -> void:
 	overview_button.pressed.connect(set_first_person.bind(false))
 	eye_button.pressed.connect(set_first_person.bind(true))
 	roof_button.pressed.connect(toggle_roof)
+	upper_floor_button.pressed.connect(toggle_upper_storey)
 	set_first_person(false)
 	for item: Dictionary in BUILDINGS:
 		building_picker.add_item(item["title"])
@@ -167,6 +170,7 @@ func _select_building(index: int) -> Error:
 	doors = DoorControl.new()
 	add_child(doors)
 	clinic = imported
+	_show_upper_storey = false
 	clinic.name = "Clinic" if is_clinic else "BuildingAsset"
 	add_child(clinic)
 	doors.index_clinic(clinic)
@@ -232,7 +236,15 @@ func set_first_person(enabled: bool) -> void:
 func toggle_roof() -> void:
 	if not _first_person:
 		_cutaway = not _cutaway
+		_show_upper_storey = false
 		_apply_roof()
+
+func toggle_upper_storey() -> void:
+	if _first_person or clinic == null or not clinic.has_upper_storey():
+		return
+	_show_upper_storey = not _show_upper_storey
+	_cutaway = true
+	_apply_roof()
 
 func reset_reviewer() -> void:
 	reviewer.global_position = _spawn
@@ -244,8 +256,11 @@ func reset_reviewer() -> void:
 
 func _apply_roof() -> void:
 	roof_button.set_pressed_no_signal(_cutaway)
+	upper_floor_button.visible = clinic != null and clinic.has_upper_storey()
+	upper_floor_button.disabled = _first_person
+	upper_floor_button.set_pressed_no_signal(_show_upper_storey)
 	if clinic != null:
-		clinic.set_cutaway(_cutaway and not _first_person)
+		clinic.set_cutaway(_cutaway and not _first_person, _show_upper_storey)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
