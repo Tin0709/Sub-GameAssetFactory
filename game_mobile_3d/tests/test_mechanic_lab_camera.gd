@@ -728,7 +728,8 @@ func check_shockwave_render_hitch(lab) -> void:
 			check(not ring.visible, "The shockwave waits for its montage pose")
 			presenter.display_clock = cue + delay
 			lab._process(delay)
-			var progress: float = material.get_shader_parameter(&"progress")
+			var stored_progress = material.get_shader_parameter(&"progress")
+			var progress := float(stored_progress) if stored_progress != null else -1.0
 			var visible_age := clampf(delay, 0.0, step)
 			check(ring.visible and is_equal_approx(progress, visible_age / seconds),
 				"The %d percent shockwave starts near its inner radius at a %.3f s delay" % [preset, delay])
