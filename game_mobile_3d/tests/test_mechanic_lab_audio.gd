@@ -734,6 +734,21 @@ func check_heavy_landing_weapon_priority(audio: COMBAT_AUDIO) -> void:
 			audio.tool_landing_accent(&"shovel", point)
 			check(slot >= 0 and audio._voice_groups[slot] == group,
 				"The Shovel dirt accent yields to the primary landing when the reserve is busy")
+		audio.reset()
+		for index in COMBAT_AUDIO.VOICES_PER_POOL:
+			audio._play(&"hit", point + Vector3.RIGHT * (index + 1), -9.0, -1, true)
+			audio._play(&"zombie_step", point + Vector3.LEFT * (index + 1), -9.0)
+		var steps := audio._voices.slice(COMBAT_AUDIO.STEP_POOL * COMBAT_AUDIO.VOICES_PER_POOL)
+		check(steps.size() == COMBAT_AUDIO.VOICES_PER_POOL and steps.all(func(voice): return voice.playing),
+			"The crowded landing has no flight voices and three active footsteps")
+		landings[group].call()
+		audio.surface_impact(point, "grass")
+		var layers := audio._surface_landing_voices.filter(func(voice): return voice.playing)
+		check(layers.size() == 2 and layers.any(func(voice): return voice.stream in audio._groups[group])
+			and layers.any(func(voice): return voice.stream in audio._groups[&"slam_grass"]),
+			"The %s contact and surface layer coexist when the weapon and step pools are full" % group)
+		check(steps.all(func(voice): return voice.playing and voice.stream in audio._groups[&"zombie_step"]),
+			"The %s landing leaves the existing footsteps playing" % group)
 	audio.set_enabled(false, point)
 
 func check_sabre_debris_audio(bus: int, capture: AudioEffectCapture) -> void:
