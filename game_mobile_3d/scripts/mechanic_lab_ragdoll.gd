@@ -291,11 +291,15 @@ func _correct_physical_pose() -> void:
 			_set_tuned_launch_limit(DEFAULT_LAUNCH_SPEED_LIMIT)
 	if _tuned_wall_poses.is_empty():
 		var lab_floor := is_instance_valid(_flat_floor) and not _flat_floor.disabled
-		var track_wall_entry := lab_floor and not _terrain_poses.is_empty() \
+		var early_wall_flight := lab_floor \
 			and frame - _launch_frame <= roundi(WALL_SHOULDER_SLIDE_WINDOW * Engine.physics_ticks_per_second)
+		var track_wall_entry := early_wall_flight and not _terrain_poses.is_empty()
 		# A rotating arm may enter the wall one tick before its first contact manifold.
 		if track_wall_entry:
 			_rewind_unreported_shoulder_entry(frame)
+		elif early_wall_flight and not only_lab_floor and not _limit_first_contact_stretch and not use_baby_floor_anchors \
+				and not use_tuned_wall_sweep and _wall_handoff_frame < 0:
+			_recover_ordinary_shoulder_entry()
 		var soften_shoulders := _should_soften_corner_shoulders(frame)
 		super._correct_physical_pose()
 		if soften_shoulders:
@@ -402,6 +406,56 @@ func _shoulder_wall_penetration(arm: PhysicalBone3D, state: PhysicsDirectBodySta
 		if depth > overlap and absf(offset.y) < depth * MAX_WALL_NORMAL_Y:
 			overlap = depth
 	return overlap
+
+func _recover_ordinary_shoulder_entry() -> void:
+	# A deep overlap before the first reported contact can kick the arm
+	# away while the chest is still approaching. Reduce the penetration
+	# along the wall normal and let the solver supply the contact impulse.
+	var motion := Vector3.ZERO
+	var deepest := TERRAIN_DEEP_OVERLAP
+	var shoulder: PhysicalBone3D
+	var shoulder_pose := Transform3D.IDENTITY
+	for part in _source_anchor_projections:
+		if part.name != "Arm.L" and part.name != "Arm.R":
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(part.rid)
+		if state == null or state.get_contact_count() > 0:
+			continue
+		var arm := part.body
+		if arm.collision_mask == HANDOFF_TERRAIN_MASK and not _anchor_terrain_bounds.is_empty():
+			var collider := arm.get_child(0) as CollisionShape3D
+			var pose := state.transform * collider.transform
+			var bounds := pose * AABB(-part.half_size, part.half_size * 2.0)
+			if _clears_known_handoff_terrain(bounds.grow(PROJECTION_COLLISION_MARGIN)):
+				continue
+		var points := _terrain_contact_points(arm, state, Vector3.ZERO)
+		for i in range(0, points.size(), 2):
+			var offset := points[i + 1] - points[i]
+			var depth := offset.length()
+			if depth <= deepest or absf(offset.y) >= depth * MAX_WALL_NORMAL_Y:
+				continue
+			var normal := offset / depth
+			var lever := points[i] - state.transform.origin - state.center_of_mass
+			if (state.linear_velocity + state.angular_velocity.cross(lever)).dot(normal) >= 0.0:
+				continue
+			motion = normal * (depth - TERRAIN_RESIDUAL_OVERLAP)
+			shoulder = arm
+			shoulder_pose = state.transform
+			deepest = depth
+	if shoulder == null or not _test_projection_motion(shoulder, shoulder_pose, Vector3.ZERO) \
+			or _projection_hit.get_collision_count() == 0 \
+			or not _is_fixed_wall(_projection_hit.get_collider()) \
+			or _projection_hit.get_collision_normal().dot(motion.normalized()) < 0.95:
+		return
+	# Keep the solver's existing response when several parts are already
+	# embedded. A full-body correction would also redirect those contacts.
+	for body: PhysicalBone3D in bodies.values():
+		if body == shoulder:
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(body.get_rid())
+		if state == null or _deepest_contact(_terrain_contact_points(body, state, Vector3.ZERO)) > PROJECTION_COLLISION_MARGIN:
+			return
+	_try_terrain_translation(motion.limit_length(WALL_SLIDE_MAX), shoulder)
 
 func _test_free_anchor_motion(part: PhysicalPart, pose: Transform3D, motion: Vector3) -> bool:
 	if _anchor_terrain_bounds.is_empty() or part.body.collision_mask != HANDOFF_TERRAIN_MASK:
