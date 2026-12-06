@@ -89,6 +89,17 @@ class BlenderViewTests(unittest.TestCase):
                                  [str(self.blender), '--factory-startup', '--disable-autoexec', str(blend)])
                 self.assertEqual(launch.call_args.kwargs['cwd'], blend.parent)
 
+    def test_building_opens_with_user_preferences_for_the_asset_browser(self):
+        blend = self.root / 'Blender BackUp/Building/Building.blend'
+        blend.parent.mkdir(parents=True)
+        blend.touch()
+        self.assertEqual(self.launcher.blend_path('building'), blend)
+        with patch('subprocess.Popen') as launch:
+            launch.return_value.pid = 4321
+            self.assertEqual(self.launcher.open('building'), 4321)
+        self.assertEqual(launch.call_args.args[0], [str(self.blender), '--disable-autoexec', str(blend)])
+        self.assertEqual(launch.call_args.kwargs['cwd'], blend.parent)
+
     def test_each_view_opens_its_existing_blend_with_matching_ui_script(self):
         expected = {
             'animation': ['blender/MD2_Animation_Library_BrowserFixed.blend', 'scripts/md2_blender_library.py'],

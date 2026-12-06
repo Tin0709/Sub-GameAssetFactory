@@ -49,20 +49,21 @@ class LocalUITests(unittest.TestCase):
             self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
             self.assertEqual(self.ui.actions.get_nowait(), payload)
 
-    def test_zombies_shortcut_is_listed_and_routes_open_and_copy(self):
+    def test_local_library_shortcuts_route_open_and_copy(self):
         headers = {'X-Checkpoint-Token': self.ui.token, 'Content-Type': 'application/json',
                    'Origin': self.ui.origin}
         status, html = self.request('GET', '/')
         self.assertEqual(status, 200)
-        for action in ('shortcut', 'copy-shortcut'):
-            with self.subTest(action=action):
-                self.assertIn(f'data-action="{action}" data-name="Zombies"'.encode(), html)
-                payload = {'action': action, 'view': 'zombies'}
-                self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
-                self.assertEqual(self.ui.actions.get_nowait(), payload)
         status, script = self.request('GET', '/app.js')
         self.assertEqual(status, 200)
-        self.assertIn(b"'Zombies': 'zombies'", script)
+        for label, key in (('Zombies', 'zombies'), ('Building', 'building')):
+            self.assertIn(f"'{label}': '{key}'".encode(), script)
+            for action in ('shortcut', 'copy-shortcut'):
+                with self.subTest(view=key, action=action):
+                    self.assertIn(f'data-action="{action}" data-name="{label}"'.encode(), html)
+                    payload = {'action': action, 'view': key}
+                    self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
+                    self.assertEqual(self.ui.actions.get_nowait(), payload)
 
     def test_assets_do_not_include_the_session_token(self):
         status, body = self.request('GET', '/')

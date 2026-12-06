@@ -5,7 +5,8 @@ import subprocess
 
 VIEW_LABELS = {'animation': 'Animation MD2', 'sabre': 'Valorie + Sabre', 'grass': 'Cỏ MD2', 'showcase': 'Animation Showcase',
                'actions_stuff': 'Actions & Stuff', 'actions_stuff_113': 'Actions & Stuff 1.13',
-               'tacz': 'TaCZ · Gun Animations', 'building_asset': 'Building Asset', 'skin': 'Skin', 'zombies': 'Zombies'}
+               'tacz': 'TaCZ · Gun Animations', 'building': 'Building', 'building_asset': 'Building Asset',
+               'skin': 'Skin', 'zombies': 'Zombies'}
 
 
 class BlenderViewLauncher:
@@ -29,6 +30,7 @@ class BlenderViewLauncher:
                                   self.project_root.parent / 'ACT-Research-1.13/scripts/bootstrap.py'),
             'tacz': (self.project_root.parent / 'TaCZ-Research/blender/TaCZ_Animation_Library.blend',
                      self.project_root.parent / 'TaCZ-Research/scripts/bootstrap.py'),
+            'building': (self.project_root.parent / 'Blender BackUp/Building/Building.blend', None),
             'building_asset': (self.project_root.parent / 'Blender BackUp/Building Asset/Building Asset.blend', None),
             'skin': (self.project_root.parent / 'Blender BackUp/Skin/Skin.blend', None),
             'zombies': (self.project_root.parent / 'Blender BackUp/Zombies/Zombies.blend', None),
@@ -55,6 +57,9 @@ class BlenderViewLauncher:
             if key in ('showcase', 'actions_stuff', 'actions_stuff_113', 'tacz', 'building_asset', 'skin', 'zombies'):
                 # Match each library's explicit launcher without global autoexec.
                 args += ['--factory-startup', '--disable-autoexec']
+            elif key == 'building':
+                # Use the user's Asset Browser preferences for the Building library.
+                args.append('--disable-autoexec')
             args.append(str(blend))
             if script is not None:
                 args += ['--python', str(script)]
