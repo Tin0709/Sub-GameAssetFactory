@@ -142,15 +142,19 @@ void fragment() {
 		}
 	}
 	// Average each band across the pixel so a narrow rim keeps its coverage at far zoom.
+	// When Original's rim is less than a render pixel thick, widen it inward
+	// so its leading edge and terrain clipping still follow the authored radius.
+	const float thin_rim_threshold = 0.065;
+	float extra_width = neon ? 0.0 : clamp(pixel_width - thin_rim_threshold, 0.0, min(0.16, radius * 0.5));
 	vec4 band_distances = vec4(distance_from_front) + vec4(0.0, 0.08, 0.0, 0.21);
-	const vec4 solid_width = vec4(0.023, 0.0, 0.020, 0.018);
+	band_distances.x += extra_width * 0.5;
+	vec4 solid_width = vec4(0.023 + extra_width * 0.5, 0.0, 0.020, 0.018);
 	const vec4 fade_width = vec4(0.062, 0.18, 0.027, 0.057);
 	vec4 bands = clamp((ring_profile_area(band_distances + half_pixel, solid_width, fade_width)
 			- ring_profile_area(band_distances - half_pixel, solid_width, fade_width)) / pixel_width, 0.0, 1.0);
 	float front = bands.x;
 	float skirt = bands.y;
-	ALBEDO = tint.rgb;
-	float strength = max(front * 0.44, skirt * 0.20);
+	float strength;
 	if (neon) {
 		float core = bands.z;
 		float echo = bands.w;
@@ -162,6 +166,10 @@ void fragment() {
 		vec3 wake = mix(rim, tint.rgb * 1.35, surface_weight);
 		ALBEDO = mix(wake, vec3(2.42, 2.36, 2.23), core * 0.72);
 		strength = clamp(max(front * 0.64, echo * 0.56) + skirt * 0.18 + core * 0.36, 0.0, 1.0);
+	} else {
+		float thin_rim = smoothstep(thin_rim_threshold, 0.18, pixel_width);
+		ALBEDO = mix(tint.rgb, vec3(0.97, 0.91, 0.77), thin_rim * 0.55 * front);
+		strength = max(front * mix(0.44, 0.66, thin_rim), skirt * 0.20);
 	}
 	ALPHA = strength * (1.0 - smoothstep(0.05, 1.0, progress)) * opacity_scale;
 }
