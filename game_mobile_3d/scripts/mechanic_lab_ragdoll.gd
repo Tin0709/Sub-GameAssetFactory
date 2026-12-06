@@ -43,7 +43,7 @@ const WALL_ARM_HANDOFF_MIN_GAP := 3.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_BRACE_MIN_GAP := 2.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_LANDING_BLEND_END := 0.5
 const WALL_SHOULDER_SLIDE_WINDOW := 5.0 / 60.0
-const WALL_ENTRY_FLOOR_LIMB_SHARE := 0.5
+const WALL_ENTRY_FLOOR_LIMB_SHARE := 0.6
 const CORNER_SHOULDER_BIAS := 0.025
 const CORNER_ENTRY_SHOULDER_BIAS := 0.16
 const INVERTED_CONE_BIAS := 0.04
@@ -2122,15 +2122,22 @@ func _project_floor_contact() -> void:
 			_project_sloped_floor_contact(floor_pose, floor_box.size * 0.5)
 		return
 	var floor_limb_share := _floor_impact_limb_share
-	if _recovered_early_wall_entry and not floor_landing_blended:
+	var recovering_wall_landing := _recovered_early_wall_entry and not floor_landing_blended
+	if recovering_wall_landing:
 		var chest := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
 		if chest != null and not _has_fixed_wall_contact(chest):
-			# A limb meeting the ground during the rebound can lift the entire
-			# falling body. Share less of the excess lift during the hard descent.
-			var falling := smoothstep(3.0, 5.0, -chest.linear_velocity.y)
-			_floor_impact_limb_share = maxf(floor_limb_share, WALL_ENTRY_FLOOR_LIMB_SHARE * falling)
+			# A slow chest can still have a fast-moving foot or arm. Keep
+			# correcting the penetrating limb through the first roll.
+			_floor_impact_limb_share = maxf(floor_limb_share, WALL_ENTRY_FLOOR_LIMB_SHARE)
 	super._project_floor_contact()
 	_floor_impact_limb_share = floor_limb_share
+	if recovering_wall_landing and _flat_floor_has_contact:
+		var floor_box := _flat_floor.shape as BoxShape3D
+		if floor_box != null and floor_pose.basis.get_scale().is_equal_approx(Vector3.ONE):
+			# Anticipate a rotating corner entering the floor again, after
+			# the engine has already reported the first real support.
+			var half := floor_box.size * 0.5
+			_preempt_floor_penetration(half, floor_pose.affine_inverse(), floor_pose.origin.y + half.y)
 	# Late in a baby Sabre fall, both feet can catch while the upper body is
 	# braced against a wall. Suppress the repeated rebounds in that position.
 	if _limit_first_contact_stretch and use_baby_floor_anchors and not use_tuned_wall_sweep and not only_lab_floor \
