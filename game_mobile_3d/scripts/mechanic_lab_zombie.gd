@@ -1129,10 +1129,10 @@ func _sight_ray_clear(origin: Vector3, end: Vector3) -> bool:
 func _update_target_sight(delta: float, sample_ai: bool, position_now: Vector3, current_clip: StringName) -> void:
 	if target.get("is_dead") == true:
 		if _target_aggressive:
+			_target_aggressive = false
 			_reset_roam()
 		_target_visible = false
 		_elevated_sight_only = false
-		_target_aggressive = false
 		_sight_state_seconds = 0.0
 		return
 	var point := target.global_position
