@@ -741,6 +741,7 @@ func check_heavy_landing_weapon_priority(audio: COMBAT_AUDIO) -> void:
 		var steps := audio._voices.slice(COMBAT_AUDIO.STEP_POOL * COMBAT_AUDIO.VOICES_PER_POOL)
 		check(steps.size() == COMBAT_AUDIO.VOICES_PER_POOL and steps.all(func(voice): return voice.playing),
 			"The crowded landing has no flight voices and three active footsteps")
+		var original_bus := audio._surface_landing_voices[0].bus
 		landings[group].call()
 		audio.surface_impact(point, "grass")
 		var layers := audio._surface_landing_voices.filter(func(voice): return voice.playing)
@@ -749,6 +750,14 @@ func check_heavy_landing_weapon_priority(audio: COMBAT_AUDIO) -> void:
 			"The %s contact and surface layer coexist when the weapon and step pools are full" % group)
 		check(steps.all(func(voice): return voice.playing and voice.stream in audio._groups[&"zombie_step"]),
 			"The %s landing leaves the existing footsteps playing" % group)
+		var landing := audio._landing_weapon_voice
+		audio.surface_impact(point + Vector3.RIGHT, "grass")
+		audio.surface_impact(point + Vector3.LEFT, "grass")
+		check(landing != null and landing.playing and landing.stream in audio._groups[group],
+			"The surface pool wraps without cutting off the active %s landing" % group)
+		audio.reset()
+		check(landing != null and landing.bus == original_bus and audio._landing_weapon_voice == null,
+			"Reset returns the borrowed %s voice to its surface bus" % group)
 	audio.set_enabled(false, point)
 
 func check_sabre_debris_audio(bus: int, capture: AudioEffectCapture) -> void:
