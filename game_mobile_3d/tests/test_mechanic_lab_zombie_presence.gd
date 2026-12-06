@@ -1,6 +1,12 @@
 extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 
 func run() -> void:
+	if "--post-defeat-patrol" in OS.get_cmdline_user_args():
+		await check_post_defeat_patrol(false)
+		await check_post_defeat_patrol(true)
+		print("LAB_POST_DEFEAT_PATROL failures=", failures)
+		quit(int(not failures.is_empty()))
+		return
 	if "--open-ground-turn" in OS.get_cmdline_user_args():
 		await check_open_ground_turn(false)
 		await check_open_ground_turn(true)
@@ -10,6 +16,8 @@ func run() -> void:
 	await check_blocked_pose()
 	await check_camera_and_patrol()
 	await check_offscreen_pursuit()
+	await check_post_defeat_patrol(false)
+	await check_post_defeat_patrol(true)
 	await check_open_ground_turn(false)
 	await check_open_ground_turn(true)
 	await check_peer_pressure_pose(false)
@@ -18,6 +26,65 @@ func run() -> void:
 	await check_idle_contact_on_open_floor()
 	print("LAB_ZOMBIE_PRESENCE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_post_defeat_patrol(actions_stuff: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player.set_physics_process(false)
+	lab.camera.size = 4.5
+	var group := lab.get_node("Zombies")
+	group.set_actions_stuff_animation(actions_stuff)
+	var actors: Array[ZOMBIE] = []
+	for i in 8:
+		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, i % 2 == 1):
+			failures.append("Could not spawn the post-defeat patrol fixture")
+			lab.free()
+			return
+		var actor := group.get_child(i) as ZOMBIE
+		var angle := TAU * i / 8.0
+		actor.position = Vector3(cos(angle) * 7.5, 0.02, sin(angle) * 7.5)
+		actor._roam_origin = actor.position
+		actor.reset_physics_interpolation()
+		actors.append(actor)
+	for i in 105:
+		await physics_frame
+		if actors.all(func(actor): return actor._target_aggressive and actor.is_on_floor() \
+				and actor.animation.current_animation in ZOMBIE.WALK_STEP_NOTIFIES):
+			break
+	if not actors.all(func(actor): return actor._target_aggressive and actor.animation.current_animation in ZOMBIE.WALK_STEP_NOTIFIES):
+		failures.append("The whole patrol fixture should be chasing before defeat")
+	lab._on_player_hit(lab.player_health)
+	await physics_frame
+	if not lab.player.is_dead or actors.any(func(actor): return actor._target_aggressive or actor._target_visible):
+		failures.append("The chasing zombies should drop their target when the player is defeated")
+	var scheduled: Array[int] = []
+	for actor in actors:
+		var ticks := roundi(actor._roam_wait * Engine.physics_ticks_per_second)
+		if not scheduled.has(ticks):
+			scheduled.append(ticks)
+	var starts: Dictionary[ZOMBIE, int] = {}
+	for tick in 135:
+		if tick == 12:
+			lab.camera.size = 30.0
+		await physics_frame
+		for actor in actors:
+			if actor._roam_destination.is_finite() and not starts.has(actor):
+				starts[actor] = tick
+	var distinct_starts: Array = []
+	for tick in starts.values():
+		if not distinct_starts.has(tick):
+			distinct_starts.append(tick)
+	distinct_starts.sort()
+	scheduled.sort()
+	if scheduled.size() < 5 or distinct_starts.size() < 5 or starts.size() != actors.size():
+		failures.append("Both zombie sizes should resume patrol at varied times after defeat")
+	print("LAB_POST_DEFEAT_PATROL actions_stuff=", actions_stuff,
+		" pauses=", scheduled, " starts=", distinct_starts, " roaming=", starts.size())
+	lab.free()
+	await physics_frame
+
 
 func check_open_ground_turn(baby: bool) -> void:
 	var lab := LAB.instantiate()
