@@ -1426,6 +1426,10 @@ func check_gauntlet_impact_marks(lab) -> void:
 		else:
 			check(appeared != null and lab.player.is_on_floor(), "The %s Gauntlets dive leaves its mark on touchdown" % fixture)
 			if appeared != null:
+				var wave := lab.get_node("CombatEffects/ToolGroundSlam") as MeshInstance3D
+				var wave_offset := (wave.global_position - appeared.global_position).slide(Vector3.UP)
+				check(lab._tool_slam_time >= 0.0 and wave_offset.length() < 0.02,
+					"The %s Gauntlets shockwave uses the same impact point as its crack" % fixture)
 				var reach := appeared.global_position.dot(forward)
 				var expected := 0.0 if fixture.begins_with("stone") else 1.8
 				var at_impact: bool = reach > 1.45 and reach + marks.PROJECTION_SIZE.x * 0.5 < wall_face \
@@ -2845,7 +2849,9 @@ func check_ground_impact_presentation(lab, dust: Node3D, weapon: int) -> void:
 			frames[2] = frame
 		if frames[3] < 0 and audio._next_choice.get(&"slam", 0) != before_sword:
 			frames[3] = frame
-	var frames: Array[int] = [-1, -1, -1, -1]
+		if frames[4] < 0 and lab._tool_slam_ring.visible:
+			frames[4] = frame
+	var frames: Array[int] = [-1, -1, -1, -1, -1]
 	var render_callback := observe_render.bind(frames)
 	var axe: bool = weapon == lab.Weapon.AXE
 	if axe:
@@ -2868,6 +2874,8 @@ func check_ground_impact_presentation(lab, dust: Node3D, weapon: int) -> void:
 	if axe:
 		check(physics == [false] and frames[2] == frames[0],
 			"The Axe surface cue waits for the dust and flash after physics contact")
+		check(frames[4] == frames[0],
+			"The Axe shockwave first appears with the blade dust and flash (%d versus %d)" % [frames[4], frames[0]])
 	if weapon == lab.Weapon.SWORD:
 		check(frames[3] == frames[0] and frames[2] == frames[0],
 			"The Sword impact accent appears with the ground sound, dust and flash")
@@ -2945,7 +2953,13 @@ func check_axe_ground_contact_dust(lab, dust: Node3D) -> void:
 		var tolerance := 0.0001
 		if fixture == "ledge":
 			check(dust_tick == -1 and sound_tick == -1, "An unclassified ledge emits no terrain dust or surface sound")
+			check(lab._tool_slam_time < 0.0, "An unclassified ledge emits no shockwave below it")
 		else:
+			var wave: MeshInstance3D = lab._tool_slam_ring
+			check(lab._tool_slam_time >= 0.0
+				and wave.global_position.is_equal_approx(point + normal * lab.GROUND_SLAM_HEIGHT)
+				and wave.global_basis.y.is_equal_approx(normal),
+				"The %s/%s Axe shockwave follows the blade contact and normal" % [surface, fixture])
 			check(dust_tick == contact_tick and sound_tick >= contact_tick and first_particles.size() == dust.HEAVY_PARTICLE_COUNT,
 				"The %s/%s Axe keeps the ten dust particles and plays its surface cue after contact" % [surface, fixture])
 			var tint: Color = dust.SURFACE_DUST[surface]
