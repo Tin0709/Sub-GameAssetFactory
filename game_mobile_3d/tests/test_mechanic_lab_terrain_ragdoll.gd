@@ -1606,6 +1606,18 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"",
 			allowed_gap = 0.08
 			allowed_rig_gap = 0.08
 			allowed_rebound = 0.05
+		&"baby_torso_reaching_wall":
+			# One leg has floor contact as the already-open hip and torso
+			# approach another wall during the Curved Greatsword fall.
+			serial = 2085
+			origin = Vector3(-2.30729866027832, 0.02, -3.48633098602295)
+			yaw = -0.379712343215942
+			phase = 0.0294831804931164
+			strike = Vector3(-0.978745460510254, 0.0, -0.205078989267349)
+			clip = Zombie.ActionsStuff.MOVE
+			allowed_gap = 0.08
+			allowed_rig_gap = 0.09
+			allowed_rebound = 0.08
 		&"first_unreported_wall_entry":
 			spawn_baby = false
 			serial = 2274
@@ -1771,6 +1783,8 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"",
 	var landed := false
 	var lowest_landed_chest := INF
 	var landed_rebound := 0.0
+	var previous_height := INF
+	var max_airborne_rise := 0.0
 	for i in 75:
 		await physics_frame
 		if not is_instance_valid(zombie) or zombie._corpse_parked:
@@ -1787,6 +1801,9 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"",
 		rig_gap_peak = maxf(rig_gap_peak, rag.max_anchor_error())
 		floor_overlap = maxf(floor_overlap, -rag.minimum_corner_y())
 		landed = landed or zombie._corpse_landed
+		if not landed and is_finite(previous_height):
+			max_airborne_rise = maxf(max_airborne_rise, chest.global_position.y - previous_height)
+		previous_height = chest.global_position.y
 		if landed:
 			lowest_landed_chest = minf(lowest_landed_chest, chest.global_position.y)
 			landed_rebound = maxf(landed_rebound, chest.global_position.y - lowest_landed_chest)
@@ -1803,6 +1820,9 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"",
 	if is_finite(allowed_rebound):
 		check(landed_rebound < allowed_rebound,
 			"The zombie's chest settles after the wall fall (%s, %.3f m)" % [fixture, landed_rebound])
+	if fixture == &"baby_torso_reaching_wall":
+		check(max_airborne_rise < 0.16,
+			"The baby torso avoids a sudden lift at the wall (%.3f m per tick)" % max_airborne_rise)
 	print("LAB_SABRE_CORNER_ANCHOR baby=", spawn_baby, " part=", part, " fixture=", fixture, " gap_m=", gap_peak, " rig_gap_m=", rig_gap_peak,
 		" wall_ticks=", wall_ticks, " floor_overlap_m=", floor_overlap, " landed_rebound_m=", landed_rebound,
 		" strike=", death_strike, " strength=", strike_strength)
@@ -2086,6 +2106,7 @@ func run() -> void:
 		quit(0 if failures.is_empty() else 1)
 		return
 	if "--baby-blade-finisher-hip" in OS.get_cmdline_user_args():
+		await check_sabre_corner_anchor(&"Leg.L", &"baby_torso_reaching_wall", Zombie.DeathStrike.GROUND)
 		await check_baby_blade_finisher_at_wall(false)
 		await check_baby_blade_finisher_at_wall(true)
 		await check_baby_blade_finisher_at_wall(true, BabyBladePose.MOVE)
@@ -2370,6 +2391,7 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.L", &"idle_shoulder_wall_entry", Zombie.DeathStrike.GROUND)
 	await check_sabre_corner_anchor(&"Arm.L", &"late_unreported_wall_entry", Zombie.DeathStrike.GROUND)
 	await check_sabre_corner_anchor(&"Arm.L", &"repeated_floor_recovery", Zombie.DeathStrike.GROUND)
+	await check_sabre_corner_anchor(&"Leg.L", &"baby_torso_reaching_wall", Zombie.DeathStrike.GROUND)
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_between_walls")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_wall")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_deep_corner")
