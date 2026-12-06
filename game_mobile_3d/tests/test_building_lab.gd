@@ -1,0 +1,84 @@
+extends SceneTree
+
+const SCENE := "res://scenes/dev/building/Building.tscn"
+const DOORS := [
+	Vector4(0, 0.5, 0, 1), Vector4(-21.5, 13, 1, 0), Vector4(21.5, 13, -1, 0),
+	Vector4(21.5, 27, -1, 0), Vector4(-12.5, 3, -1, 0), Vector4(-12.5, 8, -1, 0),
+	Vector4(0, 10.5, 0, -1), Vector4(9, 10.5, 0, -1), Vector4(17, 10.5, 0, -1),
+	Vector4(-18, 15.5, 0, 1), Vector4(-12, 15.5, 0, 1), Vector4(-6, 15.5, 0, 1),
+	Vector4(6, 15.5, 0, 1), Vector4(13, 15.5, 0, 1), Vector4(18, 15.5, 0, 1),
+	Vector4(0, 15.5, 0, 1), Vector4(0, 24.5, 0, 1), Vector4(-17, 28.5, 0, 1),
+	Vector4(-9, 28.5, 0, 1), Vector4(0, 28.5, 0, 1), Vector4(7, 28.5, 0, 1),
+	Vector4(13, 28.5, 0, 1), Vector4(18, 28.5, 0, 1),
+]
+
+var failures := PackedStringArray()
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var scene := load(SCENE) as PackedScene if ResourceLoader.exists(SCENE) else null
+	if scene == null:
+		push_error("Building review scene did not load")
+		quit(1)
+		return
+	var lab = scene.instantiate()
+	root.add_child(lab)
+	for i in range(4):
+		await physics_frame
+	var body := lab.get_node("Reviewer") as CharacterBody3D
+	var overview := lab.get_node("Overview") as Camera3D
+	var eye := body.get_node("Eye") as Camera3D
+	var ground := lab.get_node("Ground/Bounds").shape as BoxShape3D
+	_check(ground.size.x >= 100.0 and ground.size.z >= 100.0, "flat ground at least 100×100")
+	_check(lab.clinic != null and lab.clinic.geometry_count > 450, "full Creek Clinic model loaded")
+	if lab.clinic == null:
+		_finish()
+		return
+	_check(overview.current and overview.projection == Camera3D.PROJECTION_ORTHOGONAL, "normal top-down default")
+	var prior_position := body.position
+	lab.set_first_person(true)
+	_check(eye.current and eye.position.is_equal_approx(Vector3(0, 1.65, 0)), "eye-level perspective")
+	_check(body.position.is_equal_approx(prior_position), "camera preserves position")
+	lab.set_first_person(false)
+	lab.toggle_roof()
+	_check(not lab.clinic.roof.visible, "top-down roof cutaway")
+	lab.set_first_person(true)
+	_check(lab.clinic.roof.visible, "first-person restores roof")
+	lab.set_first_person(false)
+	_check(not lab.clinic.roof.visible, "cutaway preference survives camera switch")
+
+	# Test the physical player capsule sweeping across all surveyed door thresholds.
+	for i in range(DOORS.size()):
+		var door: Vector4 = DOORS[i]
+		var midpoint := Vector3(door.x, 0.34, -door.y)
+		var motion := Vector3(door.z, 0, -door.w)
+		var outside := Transform3D(Basis.IDENTITY, midpoint - motion * 0.76)
+		_check(not body.test_move(outside, motion * 1.52, null, 0.001, true), "door %02d clear" % [i + 1])
+	var wall_probe := Transform3D(Basis.IDENTITY, Vector3(3.0, 0.30, 1.0))
+	_check(body.test_move(wall_probe, Vector3(0, 0, -2.5)), "front wall blocks player")
+	lab.reset_reviewer()
+	lab.set_first_person(true)
+	Input.action_press("move_up")
+	for i in range(190):
+		await physics_frame
+	Input.action_release("move_up")
+	_check(body.position.z < -4.5, "player walks in from site through main entrance")
+	_check(body.is_on_floor(), "player stands on clinic floor")
+	lab.set_first_person(false)
+	_check(overview.current and body.position.z < -4.5, "mode switch keeps player inside")
+	_finish()
+
+func _check(condition: bool, evidence: String) -> void:
+	if not condition:
+		failures.append(evidence)
+
+func _finish() -> void:
+	if failures.is_empty():
+		print("BUILDING LAB PASS: 23 doors, full clinic, flat plot, both cameras, roof cutaway, grounded walk")
+	else:
+		for failure in failures:
+			push_error("Building Lab check failed: " + failure)
+	quit(0 if failures.is_empty() else 1)
+
