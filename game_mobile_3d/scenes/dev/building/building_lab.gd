@@ -133,8 +133,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					overview.size = DEFAULT_SIZE
 	if event is InputEventMouseMotion and _first_person and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_yaw = wrapf(_yaw - event.relative.x * MOUSE_SPEED, -PI, PI)
-		_pitch = clampf(_pitch - event.relative.y * MOUSE_SPEED, -1.45, 1.45)
+		var turn_speed := MOUSE_SPEED * eye.fov / DEFAULT_FOV
+		_yaw = wrapf(_yaw - event.relative.x * turn_speed, -PI, PI)
+		_pitch = clampf(_pitch - event.relative.y * turn_speed, -1.45, 1.45)
 		_rotate_eye()
 	if event is InputEventMouseButton and event.pressed:
 		if _first_person and event.button_index == MOUSE_BUTTON_LEFT:
