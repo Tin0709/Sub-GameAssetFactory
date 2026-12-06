@@ -1956,7 +1956,8 @@ func _process(delta: float) -> void:
 			cue.play.call()
 	if _combat_audio != null:
 		_combat_audio.flush_zombie_combat_cues()
-	if not _next_tool_slam.is_empty() and player.render_presenter.display_clock >= _next_tool_slam.time:
+	if not _next_tool_slam.is_empty() \
+			and player.render_presenter.display_clock + ContactSparks.CONTACT_TIME_EPSILON >= _next_tool_slam.time:
 		var next := _next_tool_slam
 		_next_tool_slam = {}
 		if next.receiver_id == 0 or is_instance_id_valid(next.receiver_id):
@@ -1968,6 +1969,9 @@ func _process(delta: float) -> void:
 	if _tool_slam_time >= 0.0:
 		var display_time: float = player.render_presenter.display_clock
 		var age := display_time - _tool_slam_time
+		# Dust and the mark can already be visible at the same sampled frame.
+		if absf(age) <= ContactSparks.CONTACT_TIME_EPSILON:
+			age = 0.0
 		if _tool_slam_pending and age >= 0.0:
 			_tool_slam_pending = false
 			# Preserve interpolation on normal frames. After a hitch, the
