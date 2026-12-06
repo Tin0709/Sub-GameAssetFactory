@@ -42,9 +42,73 @@ func run() -> void:
 			check_streak_width_at_far_zoom(lab)
 		if menu != null:
 			check_body_flash_style(lab, menu)
+	if menu != null:
+		await check_aerial_shockwave_coverage(lab, menu)
 	print("LAB_NEON_VFX failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
+
+func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
+	var actor: CharacterBody3D = lab.player
+	var ring: MeshInstance3D = lab._tool_slam_ring
+	var fallback_weapons := [lab.Weapon.SWORD, lab.Weapon.GAUNTLETS, lab.Weapon.BASIC_GAUNTLETS, lab.Weapon.AXE]
+	for raised: bool in [false, true]:
+		lab.reset_player()
+		await physics_frame
+		if raised and not lab._select_arena_layout(1):
+			check(false, "The aerial shockwave fixture installs its stone cap")
+			return
+		var receiver := lab.get_node_or_null("ArenaFixtures/RearWall") as StaticBody3D
+		var cap := receiver.get_node("Collision") as CollisionShape3D if receiver != null else null
+		for neon: bool in [true, false]:
+			menu.select(menu.get_item_index(int(neon)))
+			menu.item_selected.emit(menu.selected)
+			var weapons := fallback_weapons if raised else fallback_weapons + [lab.Weapon.SABRE]
+			for slot: int in weapons:
+				lab.reset_player()
+				lab._select_weapon(slot)
+				if cap != null:
+					var box := cap.shape as BoxShape3D
+					var edge := Vector3(0.0, box.size.y * 0.5 + 0.03, box.size.z * 0.5 - 0.22)
+					actor.global_position = cap.to_global(edge)
+					actor.reset_physics_interpolation()
+				for tick in 12:
+					await physics_frame
+				var context := "weapon %d, neon %s, stone edge %s" % [slot, neon, raised]
+				check(lab._equipped_weapon == slot and actor.is_on_floor(), "Ready to jump for " + context)
+				var landings: Array[Vector3] = []
+				actor.heavy_jump_landed.connect(func(point, _facing, _serial, _height):
+					landings.append(point), CONNECT_ONE_SHOT)
+				Input.action_press("jump")
+				for tick in 5:
+					await physics_frame
+				Input.action_release("jump")
+				check(not actor.is_on_floor(), "Jump reached the air for " + context)
+				var attack := InputEventKey.new()
+				attack.physical_keycode = KEY_E
+				attack.pressed = true
+				root.push_input(attack, true)
+				await physics_frame
+				attack.pressed = false
+				root.push_input(attack, true)
+				var starts := 0
+				var was_visible := false
+				for tick in ceili(Engine.physics_ticks_per_second * 1.5):
+					await process_frame
+					if ring.visible and not was_visible:
+						starts += 1
+						check(landings.size() == 1 and lab._tool_slam_material.get_shader_parameter("neon") == neon,
+							"The aerial wave follows a landing and uses its selected style for " + context)
+						if raised:
+							check(lab._tool_slam_receiver_id == receiver.get_instance_id()
+								and lab._tool_slam_material.get_shader_parameter("clip_count") > 0,
+								"The stone cap clips its aerial wave at the edge for " + context)
+					was_visible = ring.visible
+				check(landings.size() == 1 and starts == 1, "Exactly one aerial shockwave for " + context)
+				print("AERIAL_SHOCKWAVE ", context, " landings=", landings.size(), " waves=", starts)
+	lab.reset_player()
+	lab._select_arena_layout(0)
+
 
 func check_layers(lab, neon: bool) -> void:
 	var ribbon := lab.player.effects.ribbon.material_override as ShaderMaterial
