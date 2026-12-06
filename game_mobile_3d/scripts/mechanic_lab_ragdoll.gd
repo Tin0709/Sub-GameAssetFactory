@@ -82,7 +82,7 @@ const BABY_PINNED_HIP_LOOKAHEAD := 1.5
 const BABY_PINNED_HIP_BIAS := (CONE_OVERSHOOT_BIAS + INVERTED_CONE_BIAS) * 0.5
 const BABY_WALL_HIP_MIN_CLOSING_STEP := 0.05
 const BABY_WALL_HIP_FLOOR_LOOKAHEAD := 2.0
-const BABY_WALL_HIP_DEEP_TURN_COS := -0.5
+const BABY_WALL_HIP_DEEP_TURN_COS := cos(deg_to_rad(112.0))
 const BABY_NECK_APPROACH_COS := 0.5
 const BABY_NECK_APPROACH_GAP := 0.04
 const BABY_BRACED_FOOT_MIN_AGE := 0.55
@@ -2784,6 +2784,7 @@ func _stabilize_baby_contact_leg_cones() -> void:
 			# receive a strong correction as the torso meets the corner.
 			if not only_lab_floor and _baby_hip_turning_into_corner(torso, core, joint, state,
 					parent_frame.basis.x.cross(child_frame.basis.x), floor_body):
+				# Deep turns need more recovery torque to settle before the fade.
 				var bias := BABY_PINNED_HIP_BIAS if alignment <= BABY_WALL_HIP_DEEP_TURN_COS else INVERTED_CONE_BIAS
 				_set_source_joint_bias(joint.joint, bias)
 			continue
