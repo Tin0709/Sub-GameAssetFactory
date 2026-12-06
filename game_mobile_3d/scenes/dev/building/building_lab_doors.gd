@@ -69,6 +69,8 @@ func _aimed_rig(camera: Camera3D, hit: Dictionary) -> Node3D:
 		var gate := local_origin + local_axis * distance
 		var frame := rig.find_child("Blue steel door frame*", false, false) as MeshInstance3D
 		if frame == null:
+			frame = rig.find_child("Door frame*", false, false) as MeshInstance3D
+		if frame == null:
 			frame = rig.find_child("Timber door frame*", false, false) as MeshInstance3D
 		if frame == null:
 			continue

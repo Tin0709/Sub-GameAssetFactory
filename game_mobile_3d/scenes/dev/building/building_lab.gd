@@ -82,7 +82,7 @@ func _select_building(index: int) -> Error:
 	var entry: Dictionary = BUILDINGS[index]
 	var imported := ClinicSource.new()
 	var file: String = entry["file"]
-	var is_clinic := entry["id"] == "clinic"
+	var is_clinic: bool = entry["id"] == "clinic"
 	var model_error := imported.load_model(file, entry.get("lights", []), is_clinic)
 	if model_error != OK:
 		imported.free()
