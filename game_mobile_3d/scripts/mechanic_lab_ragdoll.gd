@@ -43,6 +43,7 @@ const WALL_ARM_HANDOFF_MIN_GAP := 3.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_BRACE_MIN_GAP := 2.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_LANDING_BLEND_END := 0.5
 const WALL_SHOULDER_SLIDE_WINDOW := 5.0 / 60.0
+const WALL_ENTRY_FLOOR_LIMB_SHARE := 0.5
 const CORNER_SHOULDER_BIAS := 0.025
 const CORNER_ENTRY_SHOULDER_BIAS := 0.16
 const INVERTED_CONE_BIAS := 0.04
@@ -105,6 +106,7 @@ var _source_joint_biases: Dictionary[RID, float]
 var _prepared_source_joints: Array[PhysicalPart]
 var _wall_handoff_frame := -1
 var _launch_frame := -1
+var _recovered_early_wall_entry := false
 var _corner_shoulder_bias_started := false
 var pursuit_handoff_direction := Vector3.ZERO
 var _tuned_wall_poses: Dictionary[String, Vector3]
@@ -166,6 +168,7 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 			flat_floor, floor_impact_limb_share, limit_first_contact_stretch, linear_override, upward_override):
 		return false
 	_launch_frame = Engine.get_physics_frames()
+	_recovered_early_wall_entry = false
 	_corner_shoulder_bias_started = false
 	if use_tuned_wall_sweep:
 		for name: String in bodies:
@@ -414,6 +417,7 @@ func _recover_ordinary_shoulder_entry() -> void:
 	var motion := Vector3.ZERO
 	var deepest := TERRAIN_DEEP_OVERLAP
 	var shoulder: PhysicalBone3D
+	var shoulder_state: PhysicsDirectBodyState3D
 	var shoulder_pose := Transform3D.IDENTITY
 	for part in _source_anchor_projections:
 		if part.name != "Arm.L" and part.name != "Arm.R":
@@ -440,6 +444,7 @@ func _recover_ordinary_shoulder_entry() -> void:
 				continue
 			motion = normal * (depth - TERRAIN_RESIDUAL_OVERLAP)
 			shoulder = arm
+			shoulder_state = state
 			shoulder_pose = state.transform
 			deepest = depth
 	if shoulder == null or not _test_projection_motion(shoulder, shoulder_pose, Vector3.ZERO) \
@@ -456,6 +461,8 @@ func _recover_ordinary_shoulder_entry() -> void:
 		if state == null or _deepest_contact(_terrain_contact_points(body, state, Vector3.ZERO)) > PROJECTION_COLLISION_MARGIN:
 			return
 	_try_terrain_translation(motion.limit_length(WALL_SLIDE_MAX), shoulder)
+	if shoulder_state.transform != shoulder_pose:
+		_recovered_early_wall_entry = true
 
 func _test_free_anchor_motion(part: PhysicalPart, pose: Transform3D, motion: Vector3) -> bool:
 	if _anchor_terrain_bounds.is_empty() or part.body.collision_mask != HANDOFF_TERRAIN_MASK:
@@ -2114,7 +2121,16 @@ func _project_floor_contact() -> void:
 				and floor_pose.basis.get_scale().is_equal_approx(Vector3.ONE):
 			_project_sloped_floor_contact(floor_pose, floor_box.size * 0.5)
 		return
+	var floor_limb_share := _floor_impact_limb_share
+	if _recovered_early_wall_entry and not floor_landing_blended:
+		var chest := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
+		if chest != null:
+			# A limb meeting the ground during the rebound can lift the entire
+			# falling body. Share less of the excess lift during the hard descent.
+			var falling := smoothstep(1.5, 3.5, -chest.linear_velocity.y)
+			_floor_impact_limb_share = maxf(floor_limb_share, WALL_ENTRY_FLOOR_LIMB_SHARE * falling)
 	super._project_floor_contact()
+	_floor_impact_limb_share = floor_limb_share
 	# Late in a baby Sabre fall, both feet can catch while the upper body is
 	# braced against a wall. Suppress the repeated rebounds in that position.
 	if _limit_first_contact_stretch and use_baby_floor_anchors and not use_tuned_wall_sweep and not only_lab_floor \
