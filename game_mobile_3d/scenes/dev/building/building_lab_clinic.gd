@@ -40,6 +40,9 @@ func load_model(relative_file: String = MODEL, lights: Array = [], include_clini
 			model.free()
 			return ERR_FILE_CORRUPT
 		_cutaway_layers.append(layer)
+	var upper_storey := model.find_child("UpperStorey", true, false) as Node3D
+	if upper_storey != null:
+		_cutaway_layers.append(upper_storey)
 	roof = _cutaway_layers.front()
 	_overhead_slats = model.find_children("DoorLift__*", "Node3D", true, false)
 	_apply_geometry(model)
@@ -64,6 +67,8 @@ func _apply_geometry(node: Node, decorative := false) -> void:
 	decorative = decorative or String(node.name).ends_with("Decor")
 	if node is MeshInstance3D and node.mesh != null:
 		geometry_count += 1
+		if String(node.name).begins_with("Stair collision"):
+			node.hide()
 		for index in range(node.mesh.get_surface_count()):
 			var material := node.mesh.surface_get_material(index) as StandardMaterial3D
 			if material != null and not _materials.has(material):
