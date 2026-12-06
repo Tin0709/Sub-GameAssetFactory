@@ -41,10 +41,10 @@ func _run() -> void:
 	for name in ["Waiting - row seat", "Waiting - courtesy wheelchair", "Waiting - literature table",
 			"Exam 01 - examination couch", "Treatment - patient transfer stretcher", "Reception - workstation"]:
 		_check(_has_transparency(lab.clinic, name, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR), name + " writes depth")
-		_check(not _has_transparency(lab.clinic, name, BaseMaterial3D.TRANSPARENCY_ALPHA), name + " avoids blend sorting")
-	_check(_has_transparency(lab.clinic, "Sliding entry glazing", BaseMaterial3D.TRANSPARENCY_ALPHA), "entrance glass stays translucent")
-	_check(_has_transparency(lab.clinic, "Lab - petri dish", BaseMaterial3D.TRANSPARENCY_ALPHA), "Petri dish stays translucent")
-	_check(_has_transparency(lab.clinic, "Lab - specimen rack", BaseMaterial3D.TRANSPARENCY_ALPHA), "test tube glass stays translucent")
+		_check(not _has_transparency(lab.clinic, name, BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), name + " avoids blend sorting")
+	_check(_has_transparency(lab.clinic, "Sliding entry glazing", BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), "entrance glass stays translucent")
+	_check(_has_transparency(lab.clinic, "Lab - petri dish", BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), "Petri dish stays translucent")
+	_check(_has_transparency(lab.clinic, "Lab - specimen rack", BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), "test tube glass stays translucent")
 	_check(_has_transparency(lab.clinic, "Lab - specimen rack", BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR), "test tube rack writes depth")
 	_check(overview.current and overview.projection == Camera3D.PROJECTION_ORTHOGONAL, "normal top-down default")
 	var environment := (lab.get_node("World") as WorldEnvironment).environment
