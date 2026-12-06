@@ -2155,8 +2155,13 @@ func _project_floor_contact() -> void:
 				and floor_pose.basis.get_scale().is_equal_approx(Vector3.ONE):
 			_project_sloped_floor_contact(floor_pose, floor_box.size * 0.5)
 		return
+	var repair_corner := not floor_landing_blended and use_baby_floor_anchors and not _limit_first_contact_stretch \
+		and not only_lab_floor and not use_tuned_wall_sweep and _baby_corner_needs_anchor_recovery(true)
+	if repair_corner:
+		# Reseat the trapped limb before its floor overlap lifts the entire rig.
+		_recover_baby_wall_anchors()
 	var floor_limb_share := _floor_impact_limb_share
-	var recovering_wall_landing := _recovered_early_wall_entry and not floor_landing_blended
+	var recovering_wall_landing := repair_corner or (_recovered_early_wall_entry and not floor_landing_blended)
 	if recovering_wall_landing:
 		var chest := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
 		if chest != null and not _has_fixed_wall_contact(chest):
@@ -2980,9 +2985,13 @@ func _baby_torso_reaches_wall(torso: PhysicalBone3D, core: PhysicsDirectBodyStat
 		and _is_fixed_wall(_projection_hit.get_collider()))
 
 
-func _baby_corner_needs_anchor_recovery() -> bool:
-	var head := PhysicsServer3D.body_get_direct_state(bodies.Head.get_rid())
-	if head == null or not _has_fixed_wall_contact(head):
+func _baby_corner_needs_anchor_recovery(allow_overlap := false) -> bool:
+	var head: PhysicalBone3D = bodies.Head
+	var head_state := PhysicsServer3D.body_get_direct_state(head.get_rid())
+	if head_state == null:
+		return false
+	var wall_contact := _has_fixed_wall_contact(head_state)
+	if not wall_contact and not allow_overlap:
 		return false
 	var core := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
 	if core == null:
@@ -2991,7 +3000,14 @@ func _baby_corner_needs_anchor_recovery() -> bool:
 		var state := PhysicsServer3D.body_get_direct_state(part.rid)
 		if state != null and (core.transform * part.parent_frame).origin.distance_squared_to(
 				(state.transform * part.child_frame).origin) > BABY_CORNER_ANCHOR_RECOVERY_GAP ** 2:
-			return true
+			if wall_contact:
+				return true
+			# The head can overlap the wall between two solver contact reports.
+			var floor: RID = _flat_floor.get_parent().get_rid()
+			return (_test_projection_motion(head, head_state.transform, Vector3.ZERO, floor)
+				and _projection_hit.get_collision_count() > 0
+				and absf(_projection_hit.get_collision_normal().y) < MAX_WALL_NORMAL_Y
+				and _is_fixed_wall(_projection_hit.get_collider()))
 	return false
 
 
