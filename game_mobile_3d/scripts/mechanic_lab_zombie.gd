@@ -952,10 +952,10 @@ func _advance_animation(delta: float, travel: Vector3) -> bool:
 				# a short final step and the lower speed along oblique walls.
 				var speed := CHASE_SPEED if clip == Gait.RUN else LAB_ROAM_SPEED
 				delta *= clampf(motion.dot(global_basis.z) / speed, 0.0, 1.0)
-		var can_defer_pose := delta > 0.0 and is_on_floor() and _actions_landing_time < 0.0 \
-			and _knockback.is_zero_approx() and _knockback_control_left <= 0.0
-		var offscreen_pursuit := can_defer_pose and source_stride and _can_defer_offscreen_pursuit()
-		if can_defer_pose and (offscreen_pursuit or (_background_outside_view and _is_background_loop(clip, false))):
+		var offscreen_pursuit := delta > 0.0 and source_stride and _can_defer_offscreen_pursuit()
+		if delta > 0.0 and (offscreen_pursuit or _background_outside_view) and is_on_floor() \
+				and _actions_landing_time < 0.0 and _knockback.is_zero_approx() and _knockback_control_left <= 0.0 \
+				and (offscreen_pursuit or _is_background_loop(clip, false)):
 			# A pursuit pose can wait, but its next source footfall still needs
 			# the current tick's contact position for audio and dust.
 			if not _background_pose_tick() and (not offscreen_pursuit or not step_audio.has_connections() \
