@@ -28,6 +28,7 @@ func run() -> void:
 	var lab = Lab.instantiate()
 	root.add_child(lab)
 	current_scene = lab
+	lab._set_combat_audio(false)
 	var slider := lab.get_node_or_null("HUD/Hitstop/Slider") as HSlider
 	check(slider != null, "The Lab exposes the hitstop control")
 	if slider == null:
@@ -52,6 +53,10 @@ func run() -> void:
 	var normal_miss: Dictionary = await replay(lab, slider, 0.0, false)
 	check(miss.held_ticks == 0 and miss.clips == normal_miss.clips
 		and miss.end_tick == normal_miss.end_tick, "Whiffs advance at normal speed")
+	for hitstop: float in [0.0, 60.0]:
+		var tapped: Dictionary = await replay(lab, slider, hitstop, true, true)
+		check(tapped.clips == baseline.clips.slice(0, 2) and tapped.hits == [2, 2],
+			"A released tap on confirmed contact plays exactly one follow-up at %.0f ms" % hitstop)
 	check_clock_partition(lab.player.combo)
 	await check_turn_during_hitstop(lab, slider)
 	print("MECHANIC_LAB_HITSTOP ", JSON.stringify({"failures": failures, "baseline": baseline, "tuned": tuned}))
@@ -130,7 +135,8 @@ func check_turn_during_hitstop(lab, slider: HSlider) -> void:
 	check(is_equal_approx(turned, player.ground_turn_rate * open_time),
 		"Turning resumes on the unpaused part of the tick without a full-frame snap")
 
-func replay(lab: Node3D, slider: HSlider, milliseconds: float, has_targets: bool) -> Dictionary:
+func replay(lab: Node3D, slider: HSlider, milliseconds: float, has_targets: bool,
+		tap_after_hit := false) -> Dictionary:
 	var weapon := lab.get_node("HUD/Weapon") as OptionButton
 	var group := lab.get_node("Zombies")
 	for actor in group.get_children():
@@ -171,7 +177,11 @@ func replay(lab: Node3D, slider: HSlider, milliseconds: float, has_targets: bool
 	var combo_matches_pose := true
 	var world_advanced := true
 	var end_tick := 0
+	var did_tap := false
+	var expected_links := 2 if tap_after_hit else 3
 	attack(true)
+	if tap_after_hit:
+		attack(false)
 	for tick in 245:
 		var prior: float = lab.player.combo.time
 		var prior_pose: float = lab.player.animation_player.current_animation_position
@@ -190,7 +200,11 @@ func replay(lab: Node3D, slider: HSlider, milliseconds: float, has_targets: bool
 			world_advanced = world_advanced and lab.player.simulation_clock > prior_simulation
 			if is_instance_valid(victim) and victim.ragdoll.running and victim._corpse_age > prior_age:
 				corpse_ticks += 1
-		if clips.size() == 3:
+		if tap_after_hit and not did_tap and not contacts.is_empty():
+			attack(true)
+			attack(false)
+			did_tap = true
+		if clips.size() == expected_links:
 			attack(false)
 			if not lab.player.combo.active():
 				end_tick = tick
