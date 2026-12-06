@@ -13,6 +13,7 @@ const CORRIDOR_COLUMNS := [-17.0, -8.5, 0.0, 8.5, 17.0]
 var geometry_count := 0
 var roof: Node3D
 var _cutaway_layers: Array[Node3D] = []
+var _overhead_slats: Array[Node] = []
 var _materials: Dictionary = {}
 
 static func model_path(relative_file: String = MODEL) -> String:
@@ -40,6 +41,7 @@ func load_model(relative_file: String = MODEL, lights: Array = [], include_clini
 			return ERR_FILE_CORRUPT
 		_cutaway_layers.append(layer)
 	roof = _cutaway_layers.front()
+	_overhead_slats = model.find_children("DoorLift__*", "Node3D", true, false)
 	_apply_geometry(model)
 	add_child(model)
 	if include_clinic_lights:
@@ -55,6 +57,8 @@ func load_model(relative_file: String = MODEL, lights: Array = [], include_clini
 func set_cutaway(enabled: bool) -> void:
 	for layer in _cutaway_layers:
 		layer.visible = not enabled
+	for slat: Node3D in _overhead_slats:
+		slat.visible = not enabled or absf(slat.basis.y.y) > 0.5
 
 func _apply_geometry(node: Node, decorative := false) -> void:
 	decorative = decorative or String(node.name).ends_with("Decor")
