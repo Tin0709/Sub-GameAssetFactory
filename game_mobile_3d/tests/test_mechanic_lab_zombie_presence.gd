@@ -12,6 +12,8 @@ func run() -> void:
 	await check_offscreen_pursuit()
 	await check_open_ground_turn(false)
 	await check_open_ground_turn(true)
+	await check_peer_pressure_pose(false)
+	await check_peer_pressure_pose(true)
 	await check_idle_floor_deferral_near_fixtures()
 	await check_idle_contact_on_open_floor()
 	print("LAB_ZOMBIE_PRESENCE failures=", failures)
@@ -65,6 +67,66 @@ func check_open_ground_turn(baby: bool) -> void:
 	if turning < 2 or held > 0:
 		failures.append("The visible A&S stride should advance on an open ground reversal (baby=%s)" % baby)
 	print("LAB_OPEN_GROUND_STRIDE baby=", baby, " turning_ticks=", turning, " held_ticks=", held)
+	lab.free()
+	await physics_frame
+
+func check_peer_pressure_pose(baby: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	lab.player.position = Vector3(0.0, 0.02, 1.2)
+	lab.camera.size = 13.0
+	var group := spawn_detour_group(lab, 3, baby)
+	if group == null:
+		lab.free()
+		return
+	group.set_actions_stuff_animation(true)
+	var actor := group.get_child(0) as ZOMBIE
+	var peer := group.get_child(1) as ZOMBIE
+	actor.set_physics_process(false)
+	actor.global_position = Vector3(0.0, 0.02, -3.6)
+	actor.global_rotation = Vector3.ZERO
+	var spacing := actor.contact_capsule_dimensions().x + peer.contact_capsule_dimensions().x + 0.014
+	peer.global_position = actor.global_position + Vector3.BACK * spacing
+	for side in [-1.0, 1.0]:
+		add_wall(lab, Vector3(side * 0.67, 0.23, -2.9), Vector3(0.18, 0.46, 5.2), 0.0)
+	actor.animation.play(actor._living_clip(ZOMBIE.IDLE), 0.0)
+	actor.animation.advance(0.0)
+	for i in 6:
+		await physics_frame
+	actor._target_visible = true
+	actor._target_aggressive = true
+	actor._last_seen_position = lab.player.global_position
+	actor.set_physics_process(true)
+	for i in 65:
+		await physics_frame
+		if actor._standing_while_blocked:
+			break
+	var initial_alert := actor._standing_while_blocked
+	var start := actor.global_position
+	var pushed_ticks := 0
+	var alert_ticks := 0
+	for i in 9:
+		peer.global_position.z -= 0.058
+		PhysicsServer3D.body_set_state(peer.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, peer.global_transform)
+		await physics_frame
+		if actor.is_on_floor() and actor.is_on_wall() and actor.get_real_velocity().z < -0.5:
+			pushed_ticks += 1
+			alert_ticks += int(actor._standing_while_blocked and actor._living_state(actor.animation.current_animation) == ZOMBIE.IDLE)
+	var retreat := start.z - actor.global_position.z
+	if not initial_alert or pushed_ticks < 6 or retreat < 0.3 or alert_ticks != pushed_ticks:
+		failures.append("Peer pressure must not restart the visible gait while the actor is pushed back (baby=%s)" % baby)
+	peer.global_position.x += 7.0
+	PhysicsServer3D.body_set_state(peer.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, peer.global_transform)
+	var resumed := false
+	for i in 4:
+		await physics_frame
+		resumed = resumed or actor.get_real_velocity().z > 0.5 and actor.animation.current_animation in ZOMBIE.WALK_STEP_NOTIFIES
+	if not resumed:
+		failures.append("A real step must immediately resume the gait when the peer leaves (baby=%s)" % baby)
+	print("LAB_PEER_PRESSURE baby=", baby, " pushed_ticks=", pushed_ticks, " alert_ticks=", alert_ticks,
+		" retreat_m=", retreat, " resumed=", resumed)
 	lab.free()
 	await physics_frame
 
