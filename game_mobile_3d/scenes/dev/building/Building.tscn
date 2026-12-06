@@ -155,7 +155,7 @@ visible = false
 focus_mode = 0
 toggle_mode = true
 text = "Tầng 2"
-tooltip_text = "Đổi giữa mặt bằng tầng trệt và tầng 2"
+tooltip_text = "Bấm để lần lượt xem mặt bằng từng tầng"
 
 [node name="GraphicsButton" type="Button" parent="HUD/Panel/Margin/Content"]
 focus_mode = 0

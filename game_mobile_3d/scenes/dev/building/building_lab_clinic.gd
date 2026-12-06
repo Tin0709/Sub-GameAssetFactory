@@ -13,7 +13,7 @@ const CORRIDOR_COLUMNS := [-17.0, -8.5, 0.0, 8.5, 17.0]
 var geometry_count := 0
 var roof: Node3D
 var _cutaway_layers: Array[Node3D] = []
-var _upper_storey: Node3D
+var _upper_storeys: Array[Node3D] = []
 var _overhead_slats: Array[Node] = []
 var _materials: Dictionary = {}
 var _mesh_shapes: Dictionary[Mesh, ConcavePolygonShape3D] = {}
@@ -25,7 +25,8 @@ static func model_path(relative_file: String = MODEL) -> String:
 	return directory.path_join(relative_file)
 
 func load_model(relative_file: String = MODEL, lights: Array = [], include_clinic_lights := true,
-		light_height := 3.42, upper_lights: Array = []) -> Error:
+		light_height := 3.42, upper_lights: Array = [], storey_height := 2.78,
+		third_lights: Array = []) -> Error:
 	var path := model_path(relative_file)
 	if not FileAccess.file_exists(path):
 		return ERR_FILE_NOT_FOUND
@@ -43,9 +44,12 @@ func load_model(relative_file: String = MODEL, lights: Array = [], include_clini
 			model.free()
 			return ERR_FILE_CORRUPT
 		_cutaway_layers.append(layer)
-	_upper_storey = model.find_child("UpperStorey", true, false) as Node3D
-	if _upper_storey != null:
-		var high_walls := _upper_storey.find_child("UpperStoreyHighWalls", true, false) as Node3D
+	for name in ["UpperStorey","ThirdStorey"]:
+		var storey := model.find_child(name,true,false) as Node3D
+		if storey == null:
+			continue
+		_upper_storeys.append(storey)
+		var high_walls := storey.find_child(name+"HighWalls", true, false) as Node3D
 		if high_walls != null:
 			_cutaway_layers.append(high_walls)
 	roof = _cutaway_layers.front()
@@ -61,17 +65,19 @@ func load_model(relative_file: String = MODEL, lights: Array = [], include_clini
 		for light: Vector4 in lights:
 			_add_light(interior, light.x, light.y, light.z, light.w, light_height)
 		for light: Vector4 in upper_lights:
-			_add_light(interior, light.x, light.y, light.z, light.w, light_height + 2.78)
+		_add_light(interior, light.x, light.y, light.z, light.w, light_height + storey_height)
+	for light: Vector4 in third_lights:
+		_add_light(interior, light.x, light.y, light.z, light.w, light_height + 2.0*storey_height)
 	return OK
 
-func has_upper_storey() -> bool:
-	return _upper_storey != null
+func storey_count() -> int:
+	return 1 + _upper_storeys.size()
 
-func set_cutaway(enabled: bool, show_upper := false) -> void:
+func set_cutaway(enabled: bool, storey_index := 0) -> void:
 	for layer in _cutaway_layers:
 		layer.visible = not enabled
-	if _upper_storey != null:
-		_upper_storey.visible = not enabled or show_upper
+	for index in _upper_storeys.size():
+		_upper_storeys[index].visible = not enabled or index < storey_index
 	for slat: Node3D in _overhead_slats:
 		slat.visible = not enabled or absf(slat.basis.y.y) > 0.5
 

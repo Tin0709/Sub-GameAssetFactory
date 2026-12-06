@@ -126,7 +126,7 @@ var _inspection_daylight: Environment
 var _owns_shadow_atlas := false
 var _first_person := false
 var _cutaway := false
-var _show_upper_storey := false
+var _review_storey := 0
 var _yaw := 0.0
 var _pitch := 0.0
 var _gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
@@ -175,7 +175,8 @@ func _select_building(index: int) -> Error:
 	var file: String = entry["file"]
 	var is_clinic: bool = entry["id"] == "clinic"
 	var model_error := imported.load_model(file, entry.get("lights", []), is_clinic,
-		entry.get("light_height", 3.42), entry.get("upper_lights", []))
+		entry.get("light_height", 3.42), entry.get("upper_lights", []),
+		entry.get("storey_height", 2.78), entry.get("third_lights", []))
 	if model_error != OK:
 		imported.free()
 		building_picker.select(_active_building)
@@ -191,7 +192,7 @@ func _select_building(index: int) -> Error:
 	doors = DoorControl.new()
 	add_child(doors)
 	clinic = imported
-	_show_upper_storey = false
+	_review_storey = 0
 	clinic.name = "Clinic" if is_clinic else "BuildingAsset"
 	add_child(clinic)
 	doors.index_clinic(clinic)
@@ -293,13 +294,13 @@ func set_first_person(enabled: bool) -> void:
 func toggle_roof() -> void:
 	if not _first_person:
 		_cutaway = not _cutaway
-		_show_upper_storey = false
+		_review_storey = 0
 		_apply_roof()
 
 func toggle_upper_storey() -> void:
-	if _first_person or clinic == null or not clinic.has_upper_storey():
+	if _first_person or clinic == null or clinic.storey_count() < 2:
 		return
-	_show_upper_storey = not _show_upper_storey
+	_review_storey = (_review_storey + 1) % clinic.storey_count()
 	_cutaway = true
 	_apply_roof()
 
@@ -313,11 +314,12 @@ func reset_reviewer() -> void:
 
 func _apply_roof() -> void:
 	roof_button.set_pressed_no_signal(_cutaway)
-	upper_floor_button.visible = clinic != null and clinic.has_upper_storey()
+	upper_floor_button.visible = clinic != null and clinic.storey_count() > 1
 	upper_floor_button.disabled = _first_person
-	upper_floor_button.set_pressed_no_signal(_show_upper_storey)
+	upper_floor_button.set_pressed_no_signal(_review_storey > 0)
+	upper_floor_button.text = "Tầng %d" % (_review_storey + 1) if _cutaway else "Tầng 2"
 	if clinic != null:
-		clinic.set_cutaway(_cutaway and not _first_person, _show_upper_storey)
+		clinic.set_cutaway(_cutaway and not _first_person, _review_storey)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
