@@ -108,6 +108,8 @@ func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 							"The circular wave mesh matches its physics cover radius for " + context)
 						check(landings.size() == 1 and lab._tool_slam_material.get_shader_parameter("neon") == neon,
 							"The aerial wave follows a landing and uses its selected style for " + context)
+						check(lab._tool_slam_material.get_shader_parameter("stone_receiver") == raised,
+							"The aerial rim uses the sampled surface for " + context)
 						if raised:
 							check(lab._tool_slam_receiver_id == receiver.get_instance_id()
 								and lab._tool_slam_material.get_shader_parameter("clip_count") > 0,

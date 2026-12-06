@@ -3177,6 +3177,7 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 		return
 	material.set_shader_parameter(&"neon", _neon_combat_fx)
 	material.set_shader_parameter(&"aerial", aerial)
+	material.set_shader_parameter(&"stone_receiver", surface == "stone")
 	material.set_shader_parameter(&"tint", MovementDust.SURFACE_DUST[surface].lightened(0.36))
 	material.set_shader_parameter(&"neon_palette", MELEE_NEON_PALETTES.get(_equipped_weapon, NeonPalette.ELECTRIC))
 	var duration := lifetime * _tool_slam_duration_scale

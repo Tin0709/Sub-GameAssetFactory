@@ -10,6 +10,7 @@ uniform float progress = 0.0;
 uniform float opacity_scale = 1.0;
 uniform bool neon = false;
 uniform bool aerial = false;
+uniform bool stone_receiver = false;
 uniform int neon_palette = 0;
 uniform int clip_count = 0;
 uniform vec3 clip_planes[8];
@@ -173,7 +174,9 @@ void fragment() {
 		if (aerial) {
 			// Keep the rim visible through the late expansion when it covers few render pixels.
 			float visibility = smoothstep(0.045, 0.115, pixel_width);
-			ALBEDO = mix(tint.rgb, vec3(1.45, 1.23, 0.87), visibility * 0.72 * front);
+			// A neutral dust tint has little contrast against the stone cap.
+			float rim_tint = max(visibility * 0.72, stone_receiver ? 0.65 : 0.0);
+			ALBEDO = mix(tint.rgb, vec3(1.45, 1.23, 0.87), rim_tint * front);
 			fade_start = mix(fade_start, 0.33, visibility);
 		} else {
 			ALBEDO = mix(tint.rgb, vec3(0.97, 0.91, 0.77), thin_rim * 0.55 * front);
