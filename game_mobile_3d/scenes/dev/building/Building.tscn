@@ -157,6 +157,12 @@ toggle_mode = true
 text = "Tầng 2"
 tooltip_text = "Đổi giữa mặt bằng tầng trệt và tầng 2"
 
+[node name="GraphicsButton" type="Button" parent="HUD/Panel/Margin/Content"]
+focus_mode = 0
+toggle_mode = true
+text = "Soi chi tiết"
+tooltip_text = "Bật ánh sáng trung tính và MSAA 4× để xem vật liệu. Tắt để dùng đồ họa gameplay."
+
 [node name="Help" type="Label" parent="HUD/Panel/Margin/Content"]
 theme_override_colors/font_color = Color(0.68, 0.78, 0.84, 1)
 theme_override_font_sizes/font_size = 13
