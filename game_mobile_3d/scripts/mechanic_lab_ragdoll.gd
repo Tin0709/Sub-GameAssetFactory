@@ -2896,6 +2896,14 @@ func _stabilize_baby_contact_leg_cones() -> void:
 			# the swinging leg and wall have no contact manifold.
 			if not wall_contact and not floor_contact:
 				return
+		# During a corner roll the planted foot can lose its floor manifold
+		# for a tick while the upper body and a leg still load the hip.
+		if can_soften_wall_hip and approaching_limit and upper_wall_contact \
+				and alignment <= BABY_PINNED_HIP_APPROACH_COS and core.linear_velocity.y < 0.0 \
+				and state.linear_velocity.y < 0.0 and gap_squared > BABY_WALL_HIP_APPROACH_GAP ** 2 \
+				and _baby_hip_braced_at_floor(joint, state):
+			_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
+			continue
 		# A wall-braced leg and the resting foot can load the same hip before it reaches its limit.
 		if wall_braced_hip and floor_contact and predicted:
 			_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
@@ -2929,6 +2937,14 @@ func _stabilize_baby_contact_leg_cones() -> void:
 					continue
 		var bias := BABY_PINNED_HIP_BIAS if floor_contact and wall_pinned_leg else CONE_OVERSHOOT_BIAS
 		_set_source_joint_bias(joint.joint, bias)
+
+
+func _baby_hip_braced_at_floor(joint: PhysicalPart, state: PhysicsDirectBodyState3D) -> bool:
+	var other_name := "Leg.L" if joint.name == "Leg.R" else "Leg.R"
+	var other := bodies[other_name] as PhysicalBone3D
+	var support := PhysicsServer3D.body_get_direct_state(other.get_rid())
+	return support != null and (_has_fixed_wall_contact(state) or _has_fixed_wall_contact(support)) \
+		and _is_at_flat_floor(other, support.transform)
 
 
 func _baby_hip_turning_into_corner(torso: PHYSICAL_PART, core: PhysicsDirectBodyState3D, joint: PhysicalPart,
