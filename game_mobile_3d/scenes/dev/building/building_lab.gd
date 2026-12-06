@@ -81,7 +81,7 @@ const BUILDINGS := [
 ]
 
 var clinic: ClinicSource
-var doors := DoorControl.new()
+var doors: DoorControl
 var _active_building := 0
 var _spawn := SPAWN
 var _overview_size := DEFAULT_SIZE
@@ -116,7 +116,6 @@ func _ready() -> void:
 	eye_button.pressed.connect(set_first_person.bind(true))
 	roof_button.pressed.connect(toggle_roof)
 	set_first_person(false)
-	add_child(doors)
 	for item: Dictionary in BUILDINGS:
 		building_picker.add_item(item["title"])
 	building_picker.item_selected.connect(_select_building)
@@ -146,8 +145,9 @@ func _select_building(index: int) -> Error:
 	if is_instance_valid(clinic):
 		remove_child(clinic)
 		clinic.queue_free()
-	remove_child(doors)
-	doors.queue_free()
+	if is_instance_valid(doors):
+		remove_child(doors)
+		doors.queue_free()
 	doors = DoorControl.new()
 	add_child(doors)
 	clinic = imported
