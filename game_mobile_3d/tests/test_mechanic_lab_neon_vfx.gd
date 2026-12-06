@@ -34,6 +34,7 @@ func run() -> void:
 		check(lab._apply_tuning(settings) and menu.get_selected_id() == 1, "The style restores from the saved tuning")
 	check_rounded_slash(lab)
 	check_rounded_slash_join(lab)
+	check_circular_slash(lab)
 	await check_palette_dispatch(lab)
 	check_projectile_contact_glints(lab)
 	if RenderingServer.get_current_rendering_method() == &"mobile":
@@ -322,6 +323,32 @@ func check_rounded_slash(lab) -> void:
 	lab.player.presented_blade_boxes.clear()
 	effects.neon_combat = true
 	effects.ribbon_has_cover = false
+	effects.clear_blade_trail()
+
+func check_circular_slash(lab) -> void:
+	var effects = lab.player.effects
+	var endpoints := [Vector3(-1.5, 0, 0), Vector3(1.5, 0, 0)]
+	for base in [endpoints[0], Vector3(-0.65, 0, 0.50), Vector3(0.30, 0, 0.48),
+			Vector3(0.95, 0, 0.35), endpoints[1]]:
+		effects.samples.append({"base": base, "tip": base + Vector3.UP, "tip_u": 1.0,
+			"time": effects.clock - 0.01, "lifetime": 0.14, "section": 1, "opacity_scale": 1.0,
+			"tint": Color.WHITE, "edge_tint": Color.WHITE, "cover_origin": Vector2.ZERO,
+			"thrust_glint_started": INF})
+	var original: Array = effects.samples.duplicate(true)
+	effects.present()
+	var vertices: PackedVector3Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var apex := 0.0
+	for point in vertices:
+		apex = maxf(apex, point.z)
+	check(apex > 0.79 and apex < 0.86, "The visible sweep forms a deeper circular arc across the blade samples")
+	var center_z := (apex * apex - 1.50 * 1.50) / (2.0 * maxf(apex, 0.001))
+	var radius := apex - center_z
+	var circle_error := 0.0
+	for point in vertices:
+		circle_error = maxf(circle_error, absf(Vector2(point.x, point.z - center_z).length() - radius))
+	check(circle_error < 0.025, "The unobstructed sweep follows one smooth circle across the entire stroke")
+	check(vertices.has(endpoints[0]) and vertices.has(endpoints[1]) and effects.samples == original,
+		"Shaping a visible sweep leaves the recorded blade poses and both ends intact")
 	effects.clear_blade_trail()
 
 func check_rounded_slash_join(lab) -> void:
