@@ -45,6 +45,8 @@ const WALL_NECK_BRACE_MIN_GAP := 2.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_LANDING_BLEND_END := 0.5
 const WALL_SHOULDER_SLIDE_WINDOW := 5.0 / 60.0
 const STAGGER_SHOULDER_TANGENT_FIT := 0.6
+const UNSHIFTED_STAGGER_SHOULDER_FIT := 0.55
+const UNSHIFTED_STAGGER_CONTACT_FRACTION := 0.25
 const WALL_ENTRY_FLOOR_LIMB_SHARE := 0.6
 const CORNER_SHOULDER_BIAS := 0.025
 const CORNER_ENTRY_SHOULDER_BIAS := 0.16
@@ -965,7 +967,7 @@ func _handoff_wall_clearance() -> Vector3:
 			return Vector3.ZERO
 	var space := skeleton.get_world_3d().direct_space_state
 	if collision_mask == HANDOFF_TERRAIN_MASK and _clears_known_handoff_terrain(bounds):
-		return Vector3.ZERO
+		return _fit_stagger_without_body_shift(space)
 	var overlaps := _query_handoff_bounds(space, bounds, collision_mask)
 	if sweep_baby_attack_handoff and not use_tuned_wall_sweep:
 		for overlap: Dictionary in overlaps:
@@ -973,9 +975,9 @@ func _handoff_wall_clearance() -> Vector3:
 				_baby_attack_near_wall = true
 				break
 	if overlaps.is_empty():
-		return Vector3.ZERO
+		return _fit_stagger_without_body_shift(space)
 	if overlaps.size() == 1 and _is_floor_top_overlap(overlaps[0].rid, bounds):
-		return Vector3.ZERO
+		return _fit_stagger_without_body_shift(space)
 	var wall_tolerance := PROJECTION_COLLISION_MARGIN if use_tuned_wall_sweep else SOURCE_ANCHOR_TOLERANCE
 	if wall_handoff_animation != null and (shoulder_blocked_by_wall or _handoff_straddles_wall(
 			space, collision_mask, Vector3.ZERO, wall_tolerance, {})
@@ -1006,7 +1008,9 @@ func _handoff_wall_clearance() -> Vector3:
 		_handoff_box_snapshot.clear()
 		return shift
 	var shift := super._handoff_wall_clearance()
-	if reconcile_stagger_shoulders and not shift.is_zero_approx() and not only_lab_floor and not use_tuned_wall_sweep:
+	if shift.is_zero_approx():
+		_fit_stagger_without_body_shift(space)
+	elif reconcile_stagger_shoulders and not only_lab_floor and not use_tuned_wall_sweep:
 		_fit_stagger_shoulders_at_wall(space, shift)
 	if not pursuit_handoff_direction.is_zero_approx() and _limit_first_contact_stretch and not use_tuned_wall_sweep \
 			and is_equal_approx(shift.length_squared(), HANDOFF_MAX_SHIFT ** 2):
@@ -1260,6 +1264,14 @@ func _fit_attack_shoulders(shift := Vector3.ZERO) -> bool:
 		_translate_handoff_part(name, arm, motion)
 	return blocked_by_wall
 
+func _fit_stagger_without_body_shift(space: PhysicsDirectSpaceState3D) -> Vector3:
+	# A raised shoulder may need clearance even when the whole rig can stay in place.
+	if not reconcile_stagger_shoulders or only_lab_floor or use_tuned_wall_sweep:
+		return Vector3.ZERO
+	_fit_stagger_shoulders_at_wall(space, Vector3.ZERO)
+	return Vector3.ZERO
+
+
 func _fit_stagger_shoulders_at_wall(space: PhysicsDirectSpaceState3D, shift: Vector3) -> void:
 	# The last evaluated pose can still hold an arm high after the stagger starts.
 	# Work from the displaced launch pose so a shallow wall overlap can clear.
@@ -1271,8 +1283,15 @@ func _fit_stagger_shoulders_at_wall(space: PhysicsDirectSpaceState3D, shift: Vec
 		if gap.y >= 0.0 or gap.length_squared() <= (2.0 * SOURCE_ANCHOR_TOLERANCE) ** 2:
 			continue
 		var launch_pose := pose.translated(shift)
-		if not _test_projection_motion(arm, launch_pose, gap) or _projection_hit.get_collision_count() == 0 \
-				or _projection_hit.get_collision_safe_fraction() > 0.0:
+		if not _test_projection_motion(arm, launch_pose, gap) or _projection_hit.get_collision_count() == 0:
+			continue
+		var initial_contact_limit := UNSHIFTED_STAGGER_CONTACT_FRACTION if shift.is_zero_approx() else 0.0
+		if _projection_hit.get_collision_safe_fraction() > initial_contact_limit:
+			continue
+		if shift.is_zero_approx():
+			var clear_motion := _fit_unshifted_stagger_arm(arm, space, launch_pose, gap)
+			if not clear_motion.is_zero_approx():
+				_translate_handoff_part(name, arm, clear_motion)
 			continue
 		var wall_normal := _projection_hit.get_collision_normal()
 		var motion := _shoulder_handoff_slide(arm, space, launch_pose, gap)
@@ -1281,6 +1300,69 @@ func _fit_stagger_shoulders_at_wall(space: PhysicsDirectSpaceState3D, shift: Vec
 		# Complete the retreat from the wall while leaving part of the arm height for the solver.
 		motion = motion.project(wall_normal) + motion.slide(wall_normal) * STAGGER_SHOULDER_TANGENT_FIT
 		_translate_handoff_part(name, arm, motion)
+
+
+func _fit_unshifted_stagger_arm(arm: PhysicalBone3D, space: PhysicsDirectSpaceState3D,
+		pose: Transform3D, gap: Vector3) -> Vector3:
+	var wall_normal := _projection_hit.get_collision_normal()
+	if not _is_fixed_wall(_projection_hit.get_collider()) or absf(wall_normal.y) >= MAX_WALL_NORMAL_Y:
+		return Vector3.ZERO
+	var target_motion := gap * UNSHIFTED_STAGGER_SHOULDER_FIT
+	var free_distance := maxf(-gap.dot(wall_normal), 0.0) * _projection_hit.get_collision_safe_fraction()
+	var points := _terrain_contacts_at(arm, space, pose)
+	if _deepest_contact(points) > 2.0 * HANDOFF_WALL_REST_OVERLAP:
+		return Vector3.ZERO
+	var depth := 0.0
+	for i in range(0, points.size(), 2):
+		var offset := points[i + 1] - points[i]
+		var amount := offset.length()
+		if amount <= PROJECTION_COLLISION_MARGIN:
+			continue
+		var plane := offset / amount
+		if plane.dot(wall_normal) < 0.98:
+			return _fit_shoulder_between_wall_faces(arm, space, pose, target_motion)
+		depth = maxf(depth, amount)
+	if depth <= PROJECTION_COLLISION_MARGIN:
+		if free_distance > 2.0 * PROJECTION_COLLISION_MARGIN:
+			return Vector3.ZERO
+		var slide := _shoulder_handoff_slide(arm, space, pose, gap)
+		return slide.project(wall_normal) + slide.slide(wall_normal) * UNSHIFTED_STAGGER_SHOULDER_FIT
+	var shift := depth + 2.0 * PROJECTION_COLLISION_MARGIN - target_motion.dot(wall_normal)
+	if shift > SOURCE_ANCHOR_TOLERANCE or target_motion.dot(wall_normal) <= depth:
+		return Vector3.ZERO
+	var motion := target_motion + wall_normal * maxf(shift, 0.0)
+	var target := pose.translated(motion)
+	# The first retreat can enter the other face of a tight corner.
+	var other_points := _terrain_contacts_at(arm, space, target)
+	var side_normal := Vector3.ZERO
+	var side_depth := 0.0
+	for i in range(0, other_points.size(), 2):
+		var offset := other_points[i + 1] - other_points[i]
+		var amount := offset.length()
+		if amount <= PROJECTION_COLLISION_MARGIN:
+			continue
+		var plane := offset / amount
+		if absf(plane.y) >= MAX_WALL_NORMAL_Y or absf(plane.dot(wall_normal)) > 0.1 \
+				or amount + 2.0 * PROJECTION_COLLISION_MARGIN > SOURCE_ANCHOR_TOLERANCE:
+			return Vector3.ZERO
+		if side_depth > 0.0 and side_normal.dot(plane) < 0.99:
+			return Vector3.ZERO
+		side_normal = plane
+		side_depth = maxf(side_depth, amount)
+	if side_depth > 0.0:
+		motion += side_normal * (side_depth + 2.0 * PROJECTION_COLLISION_MARGIN)
+		target = pose.translated(motion)
+		if _deepest_contact(_terrain_contacts_at(arm, space, target)) > PROJECTION_COLLISION_MARGIN:
+			return Vector3.ZERO
+	var separation := motion.dot(wall_normal)
+	if separation <= depth:
+		return Vector3.ZERO
+	# The reverse sweep may reach the original overlap but must otherwise stay clear.
+	if _test_projection_motion(arm, target, -motion):
+		var excess := (1.0 - _projection_hit.get_collision_unsafe_fraction() - depth / separation) * motion.length()
+		if excess > 2.0 * PROJECTION_COLLISION_MARGIN:
+			return Vector3.ZERO
+	return motion
 
 
 func _clear_seated_handoff_shoulders(space: PhysicsDirectSpaceState3D, wall: RID) -> void:

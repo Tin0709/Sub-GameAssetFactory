@@ -4,7 +4,8 @@ enum CornerFixture { NONE, SUPPORT_BEVEL, PINCHED_ARM, PINCHED_ARM_FROZEN_WALLS,
 enum BladeFinisherPose {
 	ATTACK, MOVE, STAGGER_HANDOFF, GLANCING_STAGGER_HANDOFF, ADULT_STAGGER_HANDOFF,
 	BABY_CORNER_ROLL, BABY_CORNER_FLOOR_LIFT, BABY_CORNER_REPORTED_WALL, BABY_CORNER_FOLDED_HIPS,
-	BABY_CORNER_BRACED_FOOT, BABY_CORNER_FOOT_WITHOUT_CONTACT, ADULT_SHOULDER_FLIGHT
+	BABY_CORNER_BRACED_FOOT, BABY_CORNER_FOOT_WITHOUT_CONTACT, ADULT_SHOULDER_FLIGHT,
+	ADULT_STAGGER_SIDE_WALL, ADULT_STAGGER_NEAR_WALL, ADULT_STAGGER_TWO_WALLS
 }
 
 const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
@@ -42,6 +43,24 @@ const BLADE_FINISHER_POSES := {
 		"direction": Vector3(-0.866235613822937, 0.0, -0.49963566660881), "yaw": 2.48422265052795,
 		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.469062626361847, "gap_limit": 0.135,
 		"landing_tick_limit": 56,
+	},
+	BladeFinisherPose.ADULT_STAGGER_SIDE_WALL: {
+		"serial": 2112, "target": Vector3(-2.980086005699136, 0.0199999995529652, -3.916746459035202),
+		"direction": Vector3(-0.1603010052163368, 0, -0.9870681595247979), "yaw": -1.513778547627982,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3871002277006774, "gap_limit": 0.19,
+		"landing_tick_limit": 40, "rebound_limit": 0.075,
+	},
+	BladeFinisherPose.ADULT_STAGGER_NEAR_WALL: {
+		"serial": 2112, "target": Vector3(-2.967934215121952, 0.0199999995529652, -3.914083693320338),
+		"direction": Vector3(-0.1066864073933302, 0, -0.9942927005155695), "yaw": -1.493804004197014,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3816980717516005, "gap_limit": 0.19,
+		"landing_tick_limit": 40, "rebound_limit": 0.075,
+	},
+	BladeFinisherPose.ADULT_STAGGER_TWO_WALLS: {
+		"serial": 2112, "target": Vector3(-3.008730480210047, 0.0199999995529652, -3.928166967901768),
+		"direction": Vector3(-0.1476067373880573, 0, -0.9890461136361098), "yaw": -1.485541092502543,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3777073786960368, "gap_limit": 0.19,
+		"landing_tick_limit": 40, "rebound_limit": 0.075,
 	},
 	BladeFinisherPose.BABY_CORNER_ROLL: {
 		"serial": 2085, "target": Vector3(-2.281550619759237, 0.02, -3.522723855711843),
@@ -1262,7 +1281,9 @@ func check_baby_sabre_first_hit(corner: bool) -> void:
 
 func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATTACK) -> void:
 	var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
-	var baby := pose_id not in [BladeFinisherPose.ADULT_STAGGER_HANDOFF, BladeFinisherPose.ADULT_SHOULDER_FLIGHT]
+	var unshifted_stagger := pose_id in [BladeFinisherPose.ADULT_STAGGER_SIDE_WALL,
+		BladeFinisherPose.ADULT_STAGGER_NEAR_WALL, BladeFinisherPose.ADULT_STAGGER_TWO_WALLS]
+	var baby := not unshifted_stagger and pose_id not in [BladeFinisherPose.ADULT_STAGGER_HANDOFF, BladeFinisherPose.ADULT_SHOULDER_FLIGHT]
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -1327,7 +1348,7 @@ func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATT
 	root.push_input(attack, true)
 	check(lethal == [2] and zombie.health == 0 and is_equal_approx(zombie._death_strength, 800.0),
 		"The original blade finisher launches the zombie through live input")
-	if pose_id in [BladeFinisherPose.STAGGER_HANDOFF, BladeFinisherPose.GLANCING_STAGGER_HANDOFF,
+	if unshifted_stagger or pose_id in [BladeFinisherPose.STAGGER_HANDOFF, BladeFinisherPose.GLANCING_STAGGER_HANDOFF,
 			BladeFinisherPose.ADULT_STAGGER_HANDOFF]:
 		check(lethal_clip == [Zombie.ActionsStuff.STAGGER],
 			"The fatal hit interrupts stagger while the sampled shoulders are still raised")
@@ -1336,6 +1357,8 @@ func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATT
 	var landing_tick := -1
 	var previous_chest_height := INF
 	var peak_chest_rise := 0.0
+	var landed_low := INF
+	var rebound := 0.0
 	for frame in 90:
 		await physics_frame
 		if not is_instance_valid(zombie):
@@ -1349,12 +1372,17 @@ func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATT
 			if is_finite(previous_chest_height):
 				peak_chest_rise = maxf(peak_chest_rise, height - previous_chest_height)
 			previous_chest_height = height
+			if zombie._corpse_landed:
+				landed_low = minf(landed_low, height)
+				rebound = maxf(rebound, height - landed_low)
 	check(landing_tick >= 0 and not is_instance_valid(zombie) and floor_overlap < 0.014,
 		"The blade finisher corpse lands without excessive floor overlap and expires")
 	var pose_name: String = BladeFinisherPose.keys()[pose_id]
 	if pose.has("landing_tick_limit"):
 		check(landing_tick >= 0 and landing_tick <= pose.landing_tick_limit,
 			"The wall finisher leaves time for a floor roll (landed at tick %d)" % landing_tick)
+	if pose.has("rebound_limit"):
+		check(rebound < pose.rebound_limit, "The corpse rolls without a large rebound (%.3f m)" % rebound)
 	if pose.has("rise_limit"):
 		check(peak_chest_rise < pose.rise_limit,
 			"A cornered leg cannot lift the whole rig in one tick (%.3f m)" % peak_chest_rise)
@@ -2219,7 +2247,18 @@ func check_ranged_attack_handoff() -> void:
 	lab.free()
 
 
+func check_unshifted_stagger_handoff() -> void:
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_SIDE_WALL)
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_NEAR_WALL)
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_TWO_WALLS)
+
+
 func run() -> void:
+	if "--adult-stagger-unshifted-wall" in OS.get_cmdline_user_args():
+		await check_unshifted_stagger_handoff()
+		print("LAB_STAGGER_UNSHIFTED_WALL failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--adult-shoulder-flight" in OS.get_cmdline_user_args():
 		await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_SHOULDER_FLIGHT)
 		print("LAB_ADULT_SHOULDER_FLIGHT failures=", failures)
@@ -2576,5 +2615,6 @@ func run() -> void:
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FOOT_WITHOUT_CONTACT)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_HANDOFF)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_SHOULDER_FLIGHT)
+	await check_unshifted_stagger_handoff()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
