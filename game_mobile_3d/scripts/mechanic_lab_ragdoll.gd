@@ -40,6 +40,7 @@ const WALL_CHEST_MAX_SHIFT := 0.03
 const WALL_ARM_REBOUND_MAX_SHIFT := 0.045
 const WALL_ARM_HANDOFF_MAX_SHIFT := 0.06
 const WALL_ARM_HANDOFF_MIN_GAP := 3.5 * SOURCE_ANCHOR_TOLERANCE
+const ORDINARY_WALL_SHOULDER_MIN_GAP := 2.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_BRACE_MIN_GAP := 2.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_LANDING_BLEND_END := 0.5
 const WALL_SHOULDER_SLIDE_WINDOW := 5.0 / 60.0
@@ -3252,7 +3253,9 @@ func _project_source_anchors() -> void:
 		# A blocked anchor can load other joints through the chest on the next solve.
 		# Recover the rig together while keeping the floor and wall constraints.
 		_recover_baby_wall_anchors()
-	if not recent_handoff and not sabre_flight and not early_wall_landing:
+	var ordinary_wall_flight := lab_floor and not sabre_floor and floor_impact_blend <= 0.0 \
+		and not only_lab_floor and not use_baby_floor_anchors and not use_tuned_wall_sweep
+	if not recent_handoff and not sabre_flight and not early_wall_landing and not ordinary_wall_flight:
 		return
 
 	# All five source joints share the chest. A side contact can block a
@@ -3268,13 +3271,15 @@ func _project_source_anchors() -> void:
 	if not recent_handoff:
 		# The first contact can pin an arm before the solver turns it around.
 		# Allow the ordinary positional shift on that tick with a free torso.
-		var first_contact := Engine.get_physics_frames() == _launch_frame + 1 \
-			and chest_state.get_contact_count() == 0
+		var free_torso := chest_state.get_contact_count() == 0
+		if ordinary_wall_flight and not free_torso:
+			return
+		var first_contact := Engine.get_physics_frames() == _launch_frame + 1 and free_torso
 		for name in ["Head", "Arm.L", "Arm.R"]:
 			var is_arm: bool = name != "Head"
 			# A wall can still pin the descending head during the first part
 			# of the floor roll. Only a free chest can follow it.
-			if early_wall_landing and (is_arm or chest_state.get_contact_count() > 0):
+			if (early_wall_landing and (is_arm or not free_torso)) or (ordinary_wall_flight and not is_arm):
 				continue
 			var limb: PhysicalBone3D = bodies[name]
 			var state := PhysicsServer3D.body_get_direct_state(limb.get_rid())
@@ -3299,7 +3304,16 @@ func _project_source_anchors() -> void:
 				elif first_wall_window and chest_state.get_contact_count() == 0 \
 						and _slide_contacting_shoulder(limb, state, gap):
 					continue
-			var shift := _wall_anchor_motion(state, gap, not is_arm or not first_contact, is_arm)
+			var follow_blocked_arm := is_arm and (first_contact or ordinary_wall_flight)
+			var shift := _wall_anchor_motion(state, gap, not follow_blocked_arm, is_arm and not ordinary_wall_flight)
+			if ordinary_wall_flight:
+				# The arm can pin against a wall while the torso is still closing on it.
+				# Follow it only for a large gap along a single face normal.
+				if distance <= ORDINARY_WALL_SHOULDER_MIN_GAP or chest_state.linear_velocity.dot(shift) >= 0.0:
+					continue
+				var normal := shift.normalized()
+				if gap.slide(normal).length_squared() > SOURCE_ANCHOR_TOLERANCE ** 2 or not _has_single_wall_face(state, normal):
+					continue
 			if early_wall_landing and not shift.is_zero_approx():
 				var toward_anchor := gap * (1.0 - SOURCE_ANCHOR_TOLERANCE / distance)
 				if not _test_projection_motion(limb, state.transform, toward_anchor) \
@@ -3902,6 +3916,13 @@ func _reduce_chest_wall_overlap(chest: PhysicalBone3D, state: PhysicsDirectBodyS
 			or end > maxf(depth - distance, 0.0) + 2.0 * PROJECTION_COLLISION_MARGIN:
 		return false
 	state.transform = start.translated(motion)
+	return true
+
+func _has_single_wall_face(state: PhysicsDirectBodyState3D, normal: Vector3) -> bool:
+	var wall := state.get_contact_collider(0)
+	for index in state.get_contact_count():
+		if state.get_contact_collider(index) != wall or state.get_contact_local_normal(index).dot(normal) < 0.95:
+			return false
 	return true
 
 func _wall_anchor_motion(state: PhysicsDirectBodyState3D, gap: Vector3, require_rebound: bool,
