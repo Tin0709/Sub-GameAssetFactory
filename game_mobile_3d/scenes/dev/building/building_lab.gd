@@ -1,6 +1,7 @@
 extends Node3D
 
 const ClinicSource = preload("res://scenes/dev/building/building_lab_clinic.gd")
+const DoorControl = preload("res://scenes/dev/building/building_lab_doors.gd")
 const WORLD_MAP_DAYLIGHT = preload("res://assets/graphics/meadow_daylight_v5/preset.tres")
 const WORLD_MAP_DAY_GRADE = preload("res://assets/graphics/meadow_daylight_v5/day_balanced.res")
 const WALK_SHADOW_DISTANCE := 29.0
@@ -14,6 +15,9 @@ const SPRINT_SPEED := 7.0
 const MOUSE_SPEED := 0.0025
 
 var clinic: ClinicSource
+var doors := DoorControl.new()
+var _door_use_pending := false
+var _door_notice_timer := 0.0
 var _previous_msaa: Viewport.MSAA
 var _first_person := false
 var _cutaway := false
@@ -46,9 +50,12 @@ func _ready() -> void:
 	if model_error == OK:
 		clinic = imported
 		add_child(clinic)
+		add_child(doors)
+		doors.index_clinic(clinic)
 		print("Building Lab ready: Creek Clinic (%d meshes)" % clinic.geometry_count)
 	else:
 		imported.free()
+		doors.free()
 		status.text = "Không tải được Creek Clinic (%s). Tệp GLB:
 %s" % [error_string(model_error), ClinicSource.model_path()]
 		status.show()
@@ -90,7 +97,7 @@ func set_first_person(enabled: bool) -> void:
 		sun.directional_shadow_max_distance = WALK_SHADOW_DISTANCE
 		eye.make_current()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		help.text = "WASD đi  ·  Chuột nhìn  ·  Shift chạy  ·  Space nhảy\nLăn chuột zoom  ·  0 đặt lại zoom  ·  Esc thả chuột\nTab đổi góc  ·  R về lối vào"
+		help.text = "WASD đi  ·  Chuột nhìn  ·  Shift chạy  ·  Space nhảy\nLăn chuột zoom  ·  0 đặt lại zoom  ·  Esc thả chuột\nTab đổi góc  ·  E đóng/mở cửa  ·  R về lối vào"
 	else:
 		_update_overview()
 		overview.make_current()
@@ -123,6 +130,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				if _first_person:
 					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			KEY_E:
+				_door_use_pending = _first_person and clinic != null
 			KEY_T:
 				toggle_roof()
 			KEY_R:
@@ -166,7 +175,18 @@ func _physics_process(delta: float) -> void:
 	var camera := eye if _first_person else overview
 	var viewport := get_viewport()
 	var pixel := viewport.get_visible_rect().get_center() if _first_person else viewport.get_mouse_position()
-	coordinates.update_readout(camera, pixel, reviewer)
+	var hit: Dictionary = coordinates.update_readout(camera, pixel, reviewer)
+	if _door_use_pending:
+		_door_use_pending = false
+		var hint := doors.use_aimed(eye, reviewer, hit)
+		if not hint.is_empty():
+			status.text = hint
+			status.show()
+			_door_notice_timer = 1.8
+	if _door_notice_timer > 0.0:
+		_door_notice_timer -= delta
+		if _door_notice_timer <= 0.0:
+			status.hide()
 
 func _process(_delta: float) -> void:
 	if not _first_person:
