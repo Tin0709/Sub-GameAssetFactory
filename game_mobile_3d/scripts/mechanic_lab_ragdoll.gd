@@ -2127,7 +2127,7 @@ func _project_floor_contact() -> void:
 		if chest != null and not _has_fixed_wall_contact(chest):
 			# A limb meeting the ground during the rebound can lift the entire
 			# falling body. Share less of the excess lift during the hard descent.
-			var falling := smoothstep(1.5, 3.5, -chest.linear_velocity.y)
+			var falling := smoothstep(3.0, 5.0, -chest.linear_velocity.y)
 			_floor_impact_limb_share = maxf(floor_limb_share, WALL_ENTRY_FLOOR_LIMB_SHARE * falling)
 	super._project_floor_contact()
 	_floor_impact_limb_share = floor_limb_share
