@@ -1296,7 +1296,76 @@ func check_elevated_baby_sight() -> void:
 		" player_y=", player.position.y)
 	lab.free()
 
+func check_offset_doors(baby: bool, members: int, gap: float, shift: float, yaw: float) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player.set_physics_process(false)
+	var group := spawn_detour_group(lab, members, baby)
+	if group == null:
+		lab.free()
+		return
+	var chaser := group.get_child(0) as ZOMBIE
+	var heading := Basis(Vector3.UP, yaw)
+	chaser.global_position = heading * Vector3(2.1, 0.02, -2.5)
+	chaser.reset_physics_interpolation()
+	lab.player.global_position = heading * Vector3(shift + 0.9, 0.02, 4.35)
+	chaser.animation.play(chaser._living_clip(ZOMBIE.IDLE), 0.0)
+	chaser.animation.advance(0.0)
+	var width := 20.0 if gap < 0.86 else 6.4
+	var height := 0.42 if baby else 0.70
+	for row: int in 2:
+		for side: float in [-1.0, 1.0]:
+			var wall := Vector3(row * shift + side * (gap + width) * 0.5, height * 0.5, row * 2.0)
+			add_wall(lab, heading * wall, Vector3(width, height, 0.38), yaw)
+	var hits: Array[int] = []
+	chaser.melee_hit.connect(func(damage: int): hits.append(damage))
+	var crossed_first := -1
+	var crossed_second := -1
+	var hit_tick := -1
+	var sight_ticks := 0
+	var inverse := heading.inverse()
+	for tick in 420:
+		await physics_frame
+		var point := inverse * chaser.global_position
+		sight_ticks += int(chaser._target_visible)
+		if crossed_first < 0 and point.z > 0.61:
+			crossed_first = tick
+		if crossed_second < 0 and point.z > 2.43:
+			crossed_second = tick
+		if not hits.is_empty():
+			hit_tick = tick
+			break
+	var context := "baby=%s crowd=%d gap=%.2f shift=%.2f" % [baby, members, gap, shift]
+	var can_fit := gap > 2.0 * chaser._live_capsule.radius
+	if can_fit:
+		var damage := ZOMBIE.BABY_MELEE_DAMAGE if baby else ZOMBIE.MELEE_DAMAGE
+		if crossed_first < 0 or crossed_second <= crossed_first or hits != [damage]:
+			failures.append("Reach the target through both offset openings, with normal melee damage (%s)" % context)
+	elif crossed_first >= 0 or not hits.is_empty():
+		failures.append("Do not pass an opening narrower than the live capsule (%s)" % context)
+	if sight_ticks < 30:
+		failures.append("The offset openings fixture keeps the target in sight (%s)" % context)
+	print("LAB_OFFSET_DOORS ", context, " first=", crossed_first, " second=", crossed_second,
+		" hit=", hit_tick, " damage=", hits, " visible_ticks=", sight_ticks)
+	lab.free()
+	await physics_frame
+
+
+func check_offset_door_routes() -> void:
+	await check_offset_doors(false, 1, 1.12, 1.75, 0.0)
+	await check_offset_doors(true, 100, 1.12, 1.75, deg_to_rad(25.0))
+	await check_offset_doors(false, 100, 1.12, -1.75, deg_to_rad(-25.0))
+	await check_offset_doors(false, 1, 0.8, 1.75, 0.0)
+
+
 func run() -> void:
+	if "--offset-doors" in OS.get_cmdline_user_args():
+		await check_offset_door_routes()
+		print("LAB_OFFSET_DOORS failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--wall-exit-clearance" in OS.get_cmdline_user_args():
 		await check_wall_exit_clearance()
 		print("LAB_WALL_EXIT_CLEARANCE failures=", failures)
@@ -1390,6 +1459,7 @@ func run() -> void:
 		print("LAB_LAST_SIGHTING_TWO_FACES failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
+	await check_offset_door_routes()
 	await check_open_back_recess(1, 0.0)
 	await check_open_back_recess(100, deg_to_rad(31.0), true)
 	await check_elevated_melee(false, false)
