@@ -1421,7 +1421,8 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 						continue
 				if living_blocker and peer_normal.is_zero_approx():
 					peer_normal = normal
-				_chase_detour = _find_contact_detour(bounds, normal, offset, stop_distance, fixed_blocker)
+				var wall_shape := collision.get_collider_shape(contact) as CollisionShape3D if fixed_blocker else null
+				_chase_detour = _find_contact_detour(bounds, normal, offset, stop_distance, fixed_blocker, wall_shape)
 				if _chase_detour.is_finite():
 					_chase_detour_time = LAB_DETOUR_TIMEOUT
 					return (_chase_detour - global_position).slide(Vector3.UP).normalized() * _chase_speed
@@ -1539,15 +1540,17 @@ func _shortcut_enters_terrain(space: PhysicsDirectSpaceState3D, approach: Vector
 	return false
 
 func _find_contact_detour(bounds: BoxShape3D, normal: Vector3, offset: Vector3, stop_distance: float,
-		fixed_blocker: bool) -> Vector3:
+		fixed_blocker: bool, wall_shape: CollisionShape3D) -> Vector3:
 	var space := get_world_3d().direct_space_state
 	var packed_blocker: bool = not fixed_blocker and get_parent().has_living_crowd
-	var waypoint := _choose_detour_waypoint(space, bounds, normal, offset, stop_distance, packed_blocker, fixed_blocker)
+	var waypoint := _choose_detour_waypoint(space, bounds, normal, offset, stop_distance, packed_blocker,
+		fixed_blocker, LAB_DETOUR_LENGTH, Vector3.ZERO, wall_shape)
 	if not fixed_blocker:
 		return waypoint
 	if waypoint.is_finite():
-		_chase_detour_wall_normal = normal.normalized()
-		_chase_detour_target = global_position + offset
+		if not _chase_detour_next.is_finite():
+			_chase_detour_wall_normal = normal.normalized()
+			_chase_detour_target = global_position + offset
 		return waypoint
 	if not _target_visible:
 		# Bound the extended search by the time left on the last sighting.
@@ -1602,7 +1605,7 @@ func _reconsider_wall_detour(space: PhysicsDirectSpaceState3D, travel: Vector3,
 
 func _choose_detour_waypoint(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal: Vector3,
 		target_offset: Vector3, stop_distance: float, packed_blocker: bool, fixed_blocker: bool,
-		search_distance := LAB_DETOUR_LENGTH, required_direction := Vector3.ZERO) -> Vector3:
+		search_distance := LAB_DETOUR_LENGTH, required_direction := Vector3.ZERO, wall_shape: CollisionShape3D = null) -> Vector3:
 	_prepare_lab_path_sweep(true)
 	# Open a small gap beside the wall before testing the two legs.
 	# A shape cast can omit contacts already touching its start.
@@ -1670,10 +1673,17 @@ func _choose_detour_waypoint(space: PhysicsDirectSpaceState3D, bounds: BoxShape3
 			best_remaining = remaining
 			best_route_length = route_length
 			best_connects = connects
-	if not fixed_blocker or search_distance != LAB_DETOUR_LENGTH or not best.is_finite():
+	if not fixed_blocker or search_distance != LAB_DETOUR_LENGTH:
 		return best
 	if best_connects:
 		_partial_detour_origin = Vector3.INF
+		return best
+	if _target_visible and wall_shape != null:
+		var turn := _pass_box_edge(space, bounds, normal, target_offset, wall_shape)
+		if turn.is_finite():
+			_partial_detour_origin = Vector3.INF
+			return turn
+	if not best.is_finite():
 		return best
 	# A partial leg can return the zombie to the same corner. Give a repeated
 	# attempt its full reachable distance while keeping the same swept checks.
@@ -1689,6 +1699,59 @@ func _choose_detour_waypoint(space: PhysicsDirectSpaceState3D, bounds: BoxShape3
 		if longer.is_finite() and longer.distance_squared_to(global_position) > best.distance_squared_to(global_position):
 			return longer
 	return best
+
+func _pass_box_edge(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal: Vector3,
+		target_offset: Vector3, wall_shape: CollisionShape3D) -> Vector3:
+	var wall := wall_shape.shape as BoxShape3D
+	var pose := wall_shape.global_transform
+	if wall == null or not pose.basis.y.is_equal_approx(Vector3.UP) or not pose.basis.is_conformal():
+		return Vector3.INF
+	var to_wall := pose.affine_inverse()
+	var position := to_wall * global_position
+	var face := (to_wall.basis * normal).normalized()
+	var depth := 0 if absf(face.x) > absf(face.z) else 2
+	var side := 2 - depth
+	var near_sign := signf(face[depth])
+	var half := wall.size * 0.5
+	var target_in_wall := position + to_wall.basis * target_offset
+	if absf(face[depth]) < 0.99 or position[depth] * near_sign < half[depth] 			or target_in_wall[depth] * near_sign >= -half[depth]:
+		return Vector3.INF
+
+	# When a direct approach from either flank is blocked by a second wall,
+	# first cross the current edge, then plan again from the space beyond it.
+	_prepare_lab_path_sweep(true)
+	var start := _lab_path_sweep.transform
+	var extent := bounds.size * 0.5 - Vector3.ONE * _live_capsule.radius
+	var clearance := _live_capsule.radius + LAB_DETOUR_WALL_CLEARANCE
+	var max_leg := _chase_speed * LAB_DETOUR_TIMEOUT
+	var best_turn := Vector3.INF
+	var best_exit := Vector3.INF
+	var best_cost := INF
+	for direction: float in [-1.0, 1.0]:
+		var turn := position
+		turn[side] = direction * (half[side] + clearance)
+		turn[depth] = near_sign * maxf(absf(position[depth]), half[depth] + clearance)
+		var exit := turn
+		exit[depth] = -near_sign * (half[depth] + clearance + LAB_WAYPOINT_ARRIVAL)
+		var approach := (pose * turn - global_position).slide(Vector3.UP)
+		var passage := (pose.basis * (exit - turn)).slide(Vector3.UP)
+		var finish := approach + passage
+		var cost := approach.length() + passage.length() + (target_offset - finish).length()
+		if cost >= best_cost or approach.length() <= LAB_RETREAT_TURN_ARRIVAL 				or approach.length() >= max_leg or passage.length() >= max_leg:
+			continue
+		if not _detour_floor_travel(global_position, finish, extent).is_equal_approx(finish) 				or not _detour_floor_travel(global_position, approach, extent).is_equal_approx(approach) 				or _lab_path_fraction(space, approach) < 1.0 or not _lab_path_end_clear(space, approach):
+			continue
+		_lab_path_sweep.transform = start.translated(approach)
+		var clear := _lab_path_fraction(space, passage) >= 1.0 and _lab_path_end_clear(space, passage)
+		_lab_path_sweep.transform = start
+		if clear:
+			best_turn = global_position + approach
+			best_exit = global_position + finish
+			best_cost = cost
+	if best_turn.is_finite():
+		_chase_detour_next = best_exit
+	return best_turn
+
 
 func _detour_floor_travel(origin: Vector3, travel: Vector3, extent: Vector3) -> Vector3:
 	var local := _corpse_floor.to_local(origin + travel)
