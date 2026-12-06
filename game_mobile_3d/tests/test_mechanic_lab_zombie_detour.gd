@@ -339,7 +339,7 @@ func check_connected_side(member_count: int, yaw: float, side: float) -> void:
 	await physics_frame
 
 func check_short_static_detour(member_count: int, yaw: float, wall_width: float,
-		target_offset: Vector3, latest_hit_tick: int) -> void:
+		target_offset: Vector3, latest_hit_tick: int, peers: Array[Vector3] = [], side := -1.0) -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -351,6 +351,11 @@ func check_short_static_detour(member_count: int, yaw: float, wall_width: float,
 		lab.free()
 		return
 	add_wall(lab, heading * Vector3(0.0, 0.35, -2.25), Vector3(wall_width, 0.7, 0.3), yaw)
+	for index in peers.size():
+		var peer := zombies.get_child(index + 1) as ZOMBIE
+		peer.position = heading * peers[index]
+		peer.animation.play(ZOMBIE.IDLE, 0.0)
+		peer.animation.advance(0.0)
 	var chaser := zombies.get_child(0) as ZOMBIE
 	chaser.position = heading * Vector3(0.0, 0.02, -4.2)
 	chaser.animation.play(ZOMBIE.IDLE)
@@ -370,13 +375,23 @@ func check_short_static_detour(member_count: int, yaw: float, wall_width: float,
 		if not hits.is_empty():
 			hit_tick = tick
 			break
-	if chosen_x >= 0.0 or crossing_x >= -wall_width * 0.5 or hits != [ZOMBIE.MELEE_DAMAGE] \
-			or hit_tick > latest_hit_tick:
-		failures.append("The nearer side of the %s m static wall should lead to a timely melee hit" % wall_width)
+	if not is_finite(chosen_x) or chosen_x * side <= 0.0 or not is_finite(crossing_x) \
+			or crossing_x * side <= wall_width * 0.5 or hits != [ZOMBIE.MELEE_DAMAGE] or hit_tick > latest_hit_tick:
+		failures.append("The %s m wall with %d peers should use side %s and hit by tick %d" %
+			[wall_width, peers.size(), side, latest_hit_tick])
 	print("LAB_SHORT_STATIC_DETOUR members=", member_count, " width=", wall_width,
 		" chosen_x=", chosen_x, " cross_x=", crossing_x, " hit_tick=", hit_tick, " hits=", hits)
 	lab.free()
 	await physics_frame
+
+func check_wall_exit_clearance() -> void:
+	var left := Vector3(-2.1, 0.02, -1.95)
+	var target := Vector3(-0.55, 0.02, 0.60)
+	await check_short_static_detour(3, 0.0, 2.2, target, 210, [left], 1.0)
+	await check_short_static_detour(100, -0.48, 2.2, target, 215, [left], 1.0)
+	# Keep the short side when an earlier turn still clears the peer, or when both exits are occupied.
+	await check_short_static_detour(3, 0.0, 2.0, Vector3(-0.4, 0.02, 0.60), 178, [Vector3(-2.35, 0.02, -1.76)])
+	await check_short_static_detour(3, 0.0, 2.2, target, 235, [left, Vector3(2.1, 0.02, -1.95)])
 
 func check_route_to_last_sighting(member_count: int, yaw: float, baby_chaser: bool,
 		wall_width := 1.4, target_distance := 0.0) -> void:
@@ -1282,6 +1297,11 @@ func check_elevated_baby_sight() -> void:
 	lab.free()
 
 func run() -> void:
+	if "--wall-exit-clearance" in OS.get_cmdline_user_args():
+		await check_wall_exit_clearance()
+		print("LAB_WALL_EXIT_CLEARANCE failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--paired-retreat" in OS.get_cmdline_user_args():
 		await check_paired_retreat_pockets()
 		print("LAB_PAIRED_RETREAT failures=", failures)
@@ -1383,6 +1403,7 @@ func run() -> void:
 	await check_v_corner_escape(100)
 	await check_short_static_detour(1, 0.0, 2.5, Vector3(-1.25, 0.02, 3.5), 232)
 	await check_short_static_detour(1, 0.0, 4.1, Vector3(-0.8, 0.02, 0.0), 225)
+	await check_wall_exit_clearance()
 	await check_direct_approach_after_cover_opens(1, 0.0)
 	await check_direct_approach_after_cover_opens(100, deg_to_rad(27.0))
 	await check_direct_approach_blocked_by_peer(false, 0.0)
