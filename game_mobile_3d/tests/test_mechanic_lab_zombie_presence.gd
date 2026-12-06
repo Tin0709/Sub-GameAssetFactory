@@ -1,6 +1,11 @@
 extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 
 func run() -> void:
+	if "--patrol-waypoint-arrival" in OS.get_cmdline_user_args():
+		await check_patrol_waypoint_arrival()
+		print("LAB_PATROL_WAYPOINT_ARRIVAL failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--post-defeat-patrol" in OS.get_cmdline_user_args():
 		await check_post_defeat_patrol(false)
 		await check_post_defeat_patrol(true)
@@ -15,6 +20,7 @@ func run() -> void:
 		return
 	await check_blocked_pose()
 	await check_camera_and_patrol()
+	await check_patrol_waypoint_arrival()
 	await check_offscreen_pursuit()
 	await check_post_defeat_patrol(false)
 	await check_post_defeat_patrol(true)
@@ -83,6 +89,60 @@ func check_post_defeat_patrol(actions_stuff: bool) -> void:
 	print("LAB_POST_DEFEAT_PATROL actions_stuff=", actions_stuff,
 		" pauses=", scheduled, " adult_starts=", adult_starts.keys(), " baby_starts=", baby_starts.keys(),
 		" roaming=", starts.size())
+	lab.free()
+	await physics_frame
+
+
+func check_patrol_waypoint_arrival() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player.set_physics_process(false)
+	lab.player.position = Vector3(32, 0.02, 0)
+	var group := lab.get_node("Zombies")
+	var actors: Array[ZOMBIE] = []
+	for i in 2:
+		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, i == 1):
+			failures.append("Could not spawn the patrol arrival fixture")
+			lab.free()
+			return
+		var actor := group.get_child(i) as ZOMBIE
+		actor.position = Vector3(8, 0.02, -4.0 if i == 0 else 4.0)
+		actor._roam_origin = actor.position
+		actor._roam_wait = 30.0
+		actor.reset_physics_interpolation()
+		actors.append(actor)
+	for tick in 90:
+		await physics_frame
+	var goals: Array[Vector3] = []
+	for actor in actors:
+		var offset := ZOMBIE.LAB_WAYPOINT_ARRIVAL + ZOMBIE.LAB_WAYPOINT_ROUNDING * 0.01
+		var goal := actor.global_position + Vector3.RIGHT * offset
+		var distance := goal.distance_to(actor.global_position)
+		if not actor.is_on_floor() or actor._target_aggressive or distance <= ZOMBIE.LAB_WAYPOINT_ARRIVAL \
+				or distance > ZOMBIE.LAB_WAYPOINT_ARRIVAL + ZOMBIE.LAB_WAYPOINT_ROUNDING:
+			failures.append("The grounded patrol must start just beyond the exact arrival radius")
+		actor._roam_destination = goal
+		goals.append(goal)
+	await physics_frame
+	await physics_frame
+	var pauses: Array[float] = []
+	for actor in actors:
+		if actor._roam_destination.is_finite() or actor._roam_wait < 0.75:
+			failures.append("A patrol should complete its rounded waypoint and schedule its next pause")
+		pauses.append(actor._roam_wait)
+	var resumed: Array[bool] = [false, false]
+	for tick in 145:
+		await physics_frame
+		for i in actors.size():
+			var actor := actors[i]
+			if actor._roam_destination.is_finite() and actor._roam_destination != goals[i] \
+					and actor.animation.current_animation in ZOMBIE.WALK_STEP_NOTIFIES:
+				resumed[i] = true
+	if resumed != [true, true]:
+		failures.append("Both zombie sizes should take a new patrol leg after the pause")
+	print("LAB_PATROL_ROUNDING pauses=", pauses, " resumed=", resumed)
 	lab.free()
 	await physics_frame
 
