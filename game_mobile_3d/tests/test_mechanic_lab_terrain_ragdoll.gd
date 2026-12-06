@@ -1592,6 +1592,18 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"",
 			allowed_gap = 0.14
 			allowed_rig_gap = 0.14
 			allowed_rebound = 0.05
+		&"repeated_floor_recovery":
+			# The first floor impacts slow the torso while alternating feet dig in.
+			spawn_baby = false
+			serial = 1888
+			origin = Vector3(-2.59509325027466, 0.02, -2.97644519805908)
+			yaw = 3.10698962211609
+			phase = 0.149753078818321
+			strike = Vector3(-0.940503120422363, 0.0, -0.339785009622574)
+			clip = Zombie.ActionsStuff.IDLE
+			allowed_gap = 0.08
+			allowed_rig_gap = 0.08
+			allowed_rebound = 0.05
 		&"first_unreported_wall_entry":
 			spawn_baby = false
 			serial = 2274
@@ -2060,6 +2072,7 @@ func run() -> void:
 	if "--ordinary-shoulder-wall-entry" in OS.get_cmdline_user_args():
 		await check_sabre_corner_anchor(&"Arm.L", &"idle_shoulder_wall_entry", Zombie.DeathStrike.GROUND)
 		await check_sabre_corner_anchor(&"Arm.L", &"late_unreported_wall_entry", Zombie.DeathStrike.GROUND)
+		await check_sabre_corner_anchor(&"Arm.L", &"repeated_floor_recovery", Zombie.DeathStrike.GROUND)
 		print("LAB_ORDINARY_SHOULDER_WALL failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -2354,6 +2367,7 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Arm.L", &"seated_shoulder_wall_overlap", Zombie.DeathStrike.GROUND)
 	await check_sabre_corner_anchor(&"Arm.L", &"idle_shoulder_wall_entry", Zombie.DeathStrike.GROUND)
 	await check_sabre_corner_anchor(&"Arm.L", &"late_unreported_wall_entry", Zombie.DeathStrike.GROUND)
+	await check_sabre_corner_anchor(&"Arm.L", &"repeated_floor_recovery", Zombie.DeathStrike.GROUND)
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_between_walls")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_wall")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_deep_corner")
