@@ -1326,14 +1326,19 @@ func check_offset_doors(baby: bool, members: int, gap: float, shift: float, yaw:
 	var hit_tick := -1
 	var sight_ticks := 0
 	var inverse := heading.inverse()
+	var previous := inverse * chaser.global_position
+	var passed_first_wall := false
 	for tick in 420:
 		await physics_frame
 		var point := inverse * chaser.global_position
 		sight_ticks += int(chaser._target_visible)
-		if crossed_first < 0 and point.z > 0.61:
-			crossed_first = tick
-		if crossed_second < 0 and point.z > 2.43:
+		if previous.z <= 0.0 and point.z > 0.0:
+			passed_first_wall = true
+			if crossed_first < 0 and crosses_offset_opening(previous, point, 0.0, 0.0, gap):
+				crossed_first = tick
+		if crossed_first >= 0 and crossed_second < 0 and crosses_offset_opening(previous, point, 2.0, shift, gap):
 			crossed_second = tick
+		previous = point
 		if not hits.is_empty():
 			hit_tick = tick
 			break
@@ -1343,7 +1348,7 @@ func check_offset_doors(baby: bool, members: int, gap: float, shift: float, yaw:
 		var damage := ZOMBIE.BABY_MELEE_DAMAGE if baby else ZOMBIE.MELEE_DAMAGE
 		if crossed_first < 0 or crossed_second <= crossed_first or hits != [damage]:
 			failures.append("Reach the target through both offset openings, with normal melee damage (%s)" % context)
-	elif crossed_first >= 0 or not hits.is_empty():
+	elif passed_first_wall or not hits.is_empty():
 		failures.append("Do not pass an opening narrower than the live capsule (%s)" % context)
 	if sight_ticks < 30:
 		failures.append("The offset openings fixture keeps the target in sight (%s)" % context)
@@ -1351,6 +1356,13 @@ func check_offset_doors(baby: bool, members: int, gap: float, shift: float, yaw:
 		" hit=", hit_tick, " damage=", hits, " visible_ticks=", sight_ticks)
 	lab.free()
 	await physics_frame
+
+
+func crosses_offset_opening(previous: Vector3, current: Vector3, plane: float, center: float, gap: float) -> bool:
+	if previous.z > plane or current.z <= plane:
+		return false
+	var x := lerpf(previous.x, current.x, (plane - previous.z) / (current.z - previous.z))
+	return absf(x - center) <= gap * 0.5
 
 
 func check_offset_door_routes() -> void:
