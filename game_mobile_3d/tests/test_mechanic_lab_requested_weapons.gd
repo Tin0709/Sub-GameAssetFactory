@@ -660,6 +660,15 @@ func run() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
+	if "--bow-recovery-taps" in OS.get_cmdline_user_args():
+		await ticks(14)
+		lab._select_weapon(lab.Weapon.BOW)
+		check(lab._equipped_weapon == lab.Weapon.BOW, "The recovery fixture equips Bow")
+		await check_bow_recovery_taps(lab)
+		print("BOW_RECOVERY_TAPS failures=", failures)
+		lab.free()
+		quit(int(failures > 0))
+		return
 	if OS.get_cmdline_user_args().has("--melee-combo-resume"):
 		await check_melee_combo_resume(lab)
 		print("MECHANIC_LAB_MELEE_COMBO_RESUME failures=", failures)
@@ -2593,6 +2602,7 @@ func check_bow_movement(lab: Node3D, menu: OptionButton) -> void:
 	check(player.global_position.distance_to(live_position) > 0.3 and bow.ammo == 14,
 		"Still-held live movement resumes after the shot")
 	await check_bow_redraw_after_recovery(lab)
+	await check_bow_recovery_taps(lab)
 	lab.reset_player()
 	await ticks(12)
 	equip(menu, 0)
@@ -2636,6 +2646,47 @@ func check_bow_redraw_after_recovery(lab: Node3D) -> void:
 	attack(false)
 	await ticks(30)
 	check(lab._bow.ammo == ammo - 1, "A press released before recovery does not start a second draw")
+
+
+func check_bow_recovery_taps(lab: Node3D) -> void:
+	var player = lab.player
+	for fixture in ["late", "early", "focus", "tap_then_hold"]:
+		lab.reset_player()
+		await ticks(12)
+		var ammo: int = lab._bow.ammo
+		var arrows: Array[Dictionary] = []
+		var record := func(_serial: int, charged: bool, _target: Variant) -> void:
+			arrows.append({"time": player.effects.clock, "charged": charged})
+		player.bow_released.connect(record)
+		await tap_attack()
+		var edge := 0.27 if fixture == "early" else 0.125
+		for frame in Engine.physics_ticks_per_second:
+			await physics_frame
+			if player._bow_recovery > 0.0 and player._bow_recovery <= edge:
+				break
+		var earliest_release: float = player.effects.clock + player._bow_recovery + player.BOW_MIN_DRAW_SECONDS
+		check(player._bow_recovery > 0.07 and lab._bow.ammo == ammo - 1,
+			"The recovery tap arrives after the first arrow")
+		await tap_attack()
+		if fixture == "focus":
+			player.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		if fixture == "tap_then_hold":
+			attack(true)
+			for frame in Engine.physics_ticks_per_second:
+				await physics_frame
+				if player._bow_drawing and player._bow_held_seconds >= 0.37:
+					break
+			attack(false)
+		await ticks(Engine.physics_ticks_per_second)
+		player.bow_released.disconnect(record)
+		var expected := 3 if fixture == "tap_then_hold" else 2 if fixture == "late" else 1
+		check(arrows.size() == expected and lab._bow.ammo == ammo - expected,
+			"Bow consumes each eligible recovery tap once (%s)" % fixture)
+		if expected >= 2 and arrows.size() >= 2:
+			check(not arrows[1].charged and arrows[1].time >= earliest_release - 0.00001,
+				"The recovery tap fires a regular arrow after a full draw")
+		if fixture == "tap_then_hold" and arrows.size() == 3:
+			check(arrows[2].charged, "Holding the next press charges after the queued tap has fired")
 
 
 func check_weapon_idle(lab: Node3D, menu: OptionButton) -> void:
