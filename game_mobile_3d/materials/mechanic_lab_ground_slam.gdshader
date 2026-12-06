@@ -93,9 +93,22 @@ bool has_cap_path(vec2 point) {
 	return false;
 }
 
+vec4 ring_profile_area(vec4 distance_from_band, vec4 solid_width, vec4 fade_width) {
+	vec4 distance_from_center = abs(distance_from_band);
+	vec4 t = clamp((distance_from_center - solid_width) / fade_width, 0.0, 1.0);
+	// Integral of the solid core followed by 1 - smoothstep through the fade.
+	return sign(distance_from_band) * (min(distance_from_center, solid_width)
+			+ fade_width * (t - t * t * t * (1.0 - 0.5 * t)));
+}
+
 void fragment() {
-	vec2 offset = UV * 2.0 - 1.0;
-	if (neon && dot(offset, offset) > 1.0) {
+	float radial_distance = length(UV * 2.0 - 1.0);
+	float radius = mix(0.20, 0.90, 1.0 - pow(1.0 - progress, 2.0));
+	float distance_from_front = radial_distance - radius;
+	// Measure one render pixel before the terrain tests diverge between fragments.
+	float pixel_width = max(length(vec2(dFdx(radial_distance), dFdy(radial_distance))), 0.0001);
+	float half_pixel = 0.5 * pixel_width;
+	if (distance_from_front > 0.10 + half_pixel) {
 		discard;
 	}
 	bool outside_support = false;
@@ -128,15 +141,19 @@ void fragment() {
 			discard;
 		}
 	}
-	float radius = mix(0.20, 0.90, 1.0 - pow(1.0 - progress, 2.0));
-	float distance_from_front = length(offset) - radius;
-	float front = 1.0 - smoothstep(0.023, 0.085, abs(distance_from_front));
-	float skirt = 1.0 - smoothstep(0.0, 0.18, abs(distance_from_front + 0.08));
+	// Average each band across the pixel so a narrow rim keeps its coverage at far zoom.
+	vec4 band_distances = vec4(distance_from_front) + vec4(0.0, 0.08, 0.0, 0.21);
+	const vec4 solid_width = vec4(0.023, 0.0, 0.020, 0.018);
+	const vec4 fade_width = vec4(0.062, 0.18, 0.027, 0.057);
+	vec4 bands = clamp((ring_profile_area(band_distances + half_pixel, solid_width, fade_width)
+			- ring_profile_area(band_distances - half_pixel, solid_width, fade_width)) / pixel_width, 0.0, 1.0);
+	float front = bands.x;
+	float skirt = bands.y;
 	ALBEDO = tint.rgb;
 	float strength = max(front * 0.44, skirt * 0.20);
 	if (neon) {
-		float core = 1.0 - smoothstep(0.020, 0.047, abs(distance_from_front));
-		float echo = 1.0 - smoothstep(0.018, 0.075, abs(distance_from_front + 0.21));
+		float core = bands.z;
+		float echo = bands.w;
 		float hue = clamp(front * 0.86 + core * 0.14, 0.0, 1.0);
 		vec3 rim = lab_neon_hue(neon_palette, hue);
 		// The leading rim keeps the weapon colour. The wake takes its tint
