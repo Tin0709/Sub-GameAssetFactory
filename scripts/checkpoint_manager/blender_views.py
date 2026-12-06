@@ -30,8 +30,8 @@ class BlenderViewLauncher:
             'tacz': (self.project_root.parent / 'TaCZ-Research/blender/TaCZ_Animation_Library.blend',
                      self.project_root.parent / 'TaCZ-Research/scripts/bootstrap.py'),
             'building_asset': (self.project_root.parent / 'Blender BackUp/Building Asset/Building Asset.blend', None),
-            'skin': (self.project_root.parent / 'Blender Back Up/Skin/Skin.blend', None),
-            'zombies': (self.project_root.parent / 'Blender Back Up/Zombies/Zombies.blend', None),
+            'skin': (self.project_root.parent / 'Blender BackUp/Skin/Skin.blend', None),
+            'zombies': (self.project_root.parent / 'Blender BackUp/Zombies/Zombies.blend', None),
         }
 
     def _view(self, key):
