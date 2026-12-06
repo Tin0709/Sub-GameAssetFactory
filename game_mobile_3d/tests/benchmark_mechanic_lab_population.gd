@@ -11,7 +11,7 @@ extends SceneTree
 ## Use --death-burst=0 to measure the same window with the whole crowd still active.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
 ## Add --camera-size=30 to set the initial orthographic zoom.
-## Add --view-audit to count living zombie centers, outstanding poses and visible playback holds.
+## Add --view-audit to count living centers, active ragdoll centers and pending living poses.
 ## Add --peer-chain-audit to sample pursuit motion and trace chains of live blockers.
 ## Add --hud-spawn to measure the real paced Spawn button before the combat workload.
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
@@ -127,6 +127,9 @@ var view_audit := false
 var view_samples := 0
 var peak_zombies_in_frustum := 0
 var full_population_frames := 0
+var all_living_in_view_frames := 0
+var peak_ragdolls_in_frustum := 0
+var peak_living_and_ragdolls_in_frustum := 0
 var visible_pending_poses := 0
 var visible_playback: Dictionary[int, VisiblePlayback] = {}
 var longest_visible_hold_ticks := 0
@@ -767,6 +770,9 @@ func start_phase(name: String) -> void:
 	view_samples = 0
 	peak_zombies_in_frustum = 0
 	full_population_frames = 0
+	all_living_in_view_frames = 0
+	peak_ragdolls_in_frustum = 0
+	peak_living_and_ragdolls_in_frustum = 0
 	visible_pending_poses = 0
 	visible_playback.clear()
 	longest_visible_hold_ticks = 0
@@ -935,16 +941,28 @@ func sample_view() -> void:
 		return
 	var camera: Camera3D = lab.camera
 	var tick := Engine.get_physics_frames()
-	var in_frustum := 0
+	var living := 0
+	var living_in_frustum := 0
+	var ragdolls_in_frustum := 0
 	for zombie: Zombie in group.get_children():
-		if zombie.health <= 0 or not zombie.is_visible_in_tree() or not camera.is_position_in_frustum(zombie.combat_center()):
+		if zombie.health <= 0:
+			if zombie.ragdoll.running and zombie.is_visible_in_tree():
+				# The living capsule stays at the hit location while the corpse moves.
+				var chest: PhysicalBone3D = zombie.ragdoll.bodies.Chest
+				ragdolls_in_frustum += int(camera.is_position_in_frustum(chest.get_global_transform_interpolated().origin))
 			continue
-		in_frustum += 1
+		living += 1
+		if not zombie.is_visible_in_tree() or not camera.is_position_in_frustum(zombie.combat_center()):
+			continue
+		living_in_frustum += 1
 		visible_pending_poses += int(zombie._background_pose_seconds > 0.0)
 		sample_visible_playback(zombie, tick)
 	view_samples += 1
-	peak_zombies_in_frustum = maxi(peak_zombies_in_frustum, in_frustum)
-	full_population_frames += int(in_frustum == population)
+	peak_zombies_in_frustum = maxi(peak_zombies_in_frustum, living_in_frustum)
+	full_population_frames += int(living_in_frustum == population)
+	all_living_in_view_frames += int(living > 0 and living_in_frustum == living)
+	peak_ragdolls_in_frustum = maxi(peak_ragdolls_in_frustum, ragdolls_in_frustum)
+	peak_living_and_ragdolls_in_frustum = maxi(peak_living_and_ragdolls_in_frustum, living_in_frustum + ragdolls_in_frustum)
 
 func sample_visible_playback(zombie: Zombie, tick: int) -> void:
 	var id := zombie.get_instance_id()
@@ -1051,6 +1069,9 @@ func finish_phase() -> void:
 			"cycle": cycle, "population": population, "phase": phase, "draw_samples": view_samples,
 			"camera_size": lab.camera.size, "peak_centers_in_frustum": peak_zombies_in_frustum,
 			"full_population_frames": full_population_frames, "visible_pending_pose_samples": visible_pending_poses,
+			"all_living_in_view_frames": all_living_in_view_frames,
+			"peak_ragdoll_centers_in_frustum": peak_ragdolls_in_frustum,
+			"peak_living_and_ragdoll_centers_in_frustum": peak_living_and_ragdolls_in_frustum,
 			"longest_visible_hold_ticks": longest_visible_hold_ticks,
 			"longest_visible_hold_clip": longest_visible_hold_clip,
 			"longest_visible_hold_zombie": longest_visible_hold_zombie,
