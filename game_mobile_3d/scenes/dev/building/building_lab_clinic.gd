@@ -1,7 +1,7 @@
 extends Node3D
 
 const MODEL := "Creek Clinic.glb"
-const LOCAL_EXPORTS := "../../Blender Back Up/Building/Godot Building Lab"
+const LOCAL_EXPORTS := "../../Blender BackUp/Building/Godot Building Lab"
 const ROOM_LIGHTS := [
 	Vector2(-17.5, 3.5), Vector2(-17.5, 8.5), Vector2(-4, 5.5), Vector2(8.5, 5.5), Vector2(17.5, 5.5),
 	Vector2(-18, 20), Vector2(-11.5, 20), Vector2(-5.5, 20), Vector2(6, 20), Vector2(13, 20), Vector2(18.5, 20),

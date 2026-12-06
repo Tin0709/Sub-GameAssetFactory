@@ -39,11 +39,11 @@ class LocalUITests(unittest.TestCase):
             self.assertEqual(self.request('POST', '/action', headers, {'action': action, 'repo': 'MD2 Research'})[0], 400)
         self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
         self.assertEqual(self.ui.actions.get_nowait(), payload)
-        for action in ('mechanic-lab', 'the-creek'):
+        for action in ('mechanic-lab', 'the-creek', 'building-lab'):
             payload = {'action': action}
             self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
             self.assertEqual(self.ui.actions.get_nowait(), payload)
-        for action in ('copy-godot', 'copy-mechanic-lab', 'copy-the-creek'):
+        for action in ('copy-godot', 'copy-mechanic-lab', 'copy-the-creek', 'copy-building-lab'):
             payload = {'action': action}
             self.assertEqual(self.request('POST', '/action', headers, dict(payload, path='ignored'))[0], 400)
             self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
@@ -74,6 +74,8 @@ class LocalUITests(unittest.TestCase):
         self.assertIn(b'data-action="copy-godot"', body)
         self.assertIn(b'data-action="the-creek"', body)
         self.assertIn(b'data-action="copy-the-creek"', body)
+        self.assertIn(b'data-action="building-lab"', body)
+        self.assertIn(b'data-action="copy-building-lab"', body)
         self.assertNotIn(b'data-repo="md2"', body)
         self.assertIn(b'data-name="Animation MD2"', body)
         self.assertNotIn(self.ui.token.encode(), body)
