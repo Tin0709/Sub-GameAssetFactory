@@ -42,7 +42,7 @@ func _run() -> void:
 			"Exam 01 - examination couch", "Treatment - patient transfer stretcher", "Reception - workstation"]:
 		_check(_has_transparency(lab.clinic, name, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR), name + " writes depth")
 		_check(not _has_transparency(lab.clinic, name, BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), name + " avoids blend sorting")
-	_check(_has_transparency(lab.clinic, "Sliding entry glazing", BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), "entrance glass stays translucent")
+	_check(_has_transparency(lab.clinic, "Timber door leaf - entrance 1", BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), "entrance glass stays translucent")
 	_check(_has_transparency(lab.clinic, "Lab - petri dish", BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), "Petri dish stays translucent")
 	_check(_has_transparency(lab.clinic, "Lab - specimen rack", BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), "test tube glass stays translucent")
 	_check(_has_transparency(lab.clinic, "Lab - specimen rack", BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR), "test tube rack writes depth")
@@ -73,6 +73,7 @@ func _run() -> void:
 		var motion := Vector3(door.z, 0, -door.w)
 		var outside := Transform3D(Basis.IDENTITY, midpoint - motion * 0.76)
 		_check(not body.test_move(outside, motion * 1.52, null, 0.001, true), "door %02d clear" % [i + 1])
+	await _check_door_assemblies(lab, body, eye)
 	var wall_probe := Transform3D(Basis.IDENTITY, Vector3(3.0, 0.30, 1.0))
 	_check(body.test_move(wall_probe, Vector3(0, 0, -2.5)), "front wall blocks player")
 	lab.reset_reviewer()
@@ -91,6 +92,50 @@ func _run() -> void:
 		await _check_coordinates(lab, coordinates, body, overview, eye)
 
 	_finish()
+
+func _check_door_assemblies(lab: Node, body: CharacterBody3D, eye: Camera3D) -> void:
+	_check(lab.doors.assemblies.size() == 21, "21 fitted timber assemblies")
+	for rig: Node3D in lab.doors.assemblies.values():
+		for panel: MeshInstance3D in rig.find_children("Timber door leaf*", "MeshInstance3D", true, false):
+			var has_timber := false
+			for slot in range(panel.mesh.get_surface_count()):
+				has_timber = has_timber or panel.get_active_material(slot).resource_name.ends_with("block/carved_wooden_board")
+			_check(has_timber, String(panel.name) + " uses the shared timber")
+		lab.doors.set_open(rig, false, true)
+	for i in range(3):
+		await physics_frame
+	for index in range(DOORS.size()):
+		var door: Vector4 = DOORS[index]
+		var direction := Vector3(door.z, 0, -door.w)
+		var floor_center := Vector3(door.x, 0.34, -door.y)
+		var start := Transform3D(Basis.IDENTITY, floor_center - direction * .76)
+		var stops_body := body.test_move(start, direction * 1.52, null, .001, true)
+		_check(stops_body != (index in [6, 15]), "closed door blocks its fitted opening %02d" % [index+1])
+		var above := floor_center + Vector3.UP * 2.57
+		var query := PhysicsRayQueryParameters3D.create(above-direction*.90, above+direction*.90, 1)
+		query.exclude = [body.get_rid()]
+		_check(not body.get_world_3d().direct_space_state.intersect_ray(query).is_empty(), "head of portal %02d is solid" % [index+1])
+	for rig: Node3D in lab.doors.assemblies.values():
+		lab.doors.set_open(rig, true, true)
+	var records: Node3D = lab.doors.assemblies["admin"]
+	lab.set_physics_process(false)
+	lab.set_first_person(true)
+	body.position = Vector3(-9, .06, -26.65)
+	eye.look_at(Vector3(-9, 1.52, -28.50))
+	await physics_frame
+	var message: String = lab.doors.use_aimed(eye, body, {})
+	_check(message.is_empty() and not bool(records.get_meta("door_open")), "aim through open Records doorway and close it")
+	for i in range(27):
+		await physics_frame
+	var pivot := records.find_child("DoorPivot__admin__1", true, false) as Node3D
+	_check(absf(pivot.rotation.y) < .001, "Records door swings into its frame")
+	lab.doors.set_open(records, true, true)
+	body.position = Vector3(-9.25,.03,-28.58)
+	eye.look_at(Vector3(-9,1.48,-28.18))
+	await physics_frame
+	var protected_message: String = lab.doors.use_aimed(eye, body, {"position": eye.global_position, "object": pivot})
+	_check(not protected_message.is_empty() and bool(records.get_meta("door_open")), "door does not swing through the reviewer")
+	lab.set_physics_process(true)
 
 func _check_coordinates(lab: Node, coordinates: Node, body: CharacterBody3D,
 		overview: Camera3D, eye: Camera3D) -> void:
@@ -144,7 +189,7 @@ func _check(condition: bool, evidence: String) -> void:
 
 func _finish() -> void:
 	if failures.is_empty():
-		print("BUILDING LAB PASS: 23 doors, full clinic, flat plot, both cameras, roof cutaway, grounded walk, coordinate hit tests and inspection zoom")
+		print("BUILDING LAB PASS: 23 doors, full clinic, flat plot, both cameras, roof cutaway, grounded walk, coordinate hit tests, inspection zoom and 21 fitted timber doors")
 	else:
 		for failure in failures:
 			push_error("Building Lab check failed: " + failure)

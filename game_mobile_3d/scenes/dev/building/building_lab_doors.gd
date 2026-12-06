@@ -13,7 +13,7 @@ func index_clinic(clinic: Node3D) -> void:
 	for rig: Node3D in clinic.find_children("DoorAssembly__*", "Node3D", true, false):
 		assemblies[String(rig.name).trim_prefix(RIG_PREFIX)] = rig
 		rig.set_meta("door_open", true)
-		for pivot in _pivots(rig):
+		for pivot: Node3D in _pivots(rig):
 			_open_angles[pivot] = pivot.rotation.y
 
 func set_open(rig: Node3D, opening: bool, immediate := false) -> void:
@@ -22,13 +22,13 @@ func set_open(rig: Node3D, opening: bool, immediate := false) -> void:
 		previous.kill()
 	rig.set_meta("door_open", opening)
 	if immediate:
-		for pivot in _pivots(rig):
+		for pivot: Node3D in _pivots(rig):
 			pivot.rotation.y = _open_angles[pivot] if opening else 0.0
 		return
 	var motion := create_tween().set_parallel().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	motion.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_animations[rig] = motion
-	for pivot in _pivots(rig):
+	for pivot: Node3D in _pivots(rig):
 		var angle: float = _open_angles[pivot] if opening else 0.0
 		motion.tween_property(pivot, "rotation:y", angle, SWING_TIME)
 
@@ -58,7 +58,7 @@ func _aimed_rig(camera: Camera3D, hit: Dictionary) -> Node3D:
 				target = target.get_parent_node_3d()
 		limit = minf(limit, distance + 0.24)
 	var selected: Node3D
-	for rig in assemblies.values():
+	for rig: Node3D in assemblies.values():
 		var local_origin := rig.to_local(origin)
 		var local_axis := rig.global_basis.inverse() * direction
 		if absf(local_axis.z) < 0.001:
@@ -76,7 +76,7 @@ func _aimed_rig(camera: Camera3D, hit: Dictionary) -> Node3D:
 
 func _reviewer_in_swing(rig: Node3D, position: Vector3) -> bool:
 	var local := rig.to_local(position)
-	for pivot in _pivots(rig):
+	for pivot: Node3D in _pivots(rig):
 		var movement := local - pivot.position
 		var into_opening := -movement.x * signf(pivot.position.x)
 		var swing_side := movement.z * signf(pivot.position.z)
