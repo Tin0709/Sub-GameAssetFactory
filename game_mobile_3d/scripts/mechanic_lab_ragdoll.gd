@@ -2124,7 +2124,7 @@ func _project_floor_contact() -> void:
 	var floor_limb_share := _floor_impact_limb_share
 	if _recovered_early_wall_entry and not floor_landing_blended:
 		var chest := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
-		if chest != null:
+		if chest != null and not _has_fixed_wall_contact(chest):
 			# A limb meeting the ground during the rebound can lift the entire
 			# falling body. Share less of the excess lift during the hard descent.
 			var falling := smoothstep(1.5, 3.5, -chest.linear_velocity.y)
