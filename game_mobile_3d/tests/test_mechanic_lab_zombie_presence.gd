@@ -195,9 +195,11 @@ func check_offscreen_pursuit() -> void:
 			failures.append("Deferred pursuit should emit the same footsteps on the same physics ticks")
 		if narrow.positions != wide.positions or not narrow.presented:
 			failures.append("Zooming out should reveal the current chase pose without changing the physics trajectory")
+		if not narrow.hit_used_current_pose:
+			failures.append("A lethal hit during deferred pursuit should sample the current pose immediately")
 		print("LAB_PURSUIT_CAMERA ", JSON.stringify({"baby": baby, "narrow": narrow.steps, "wide": wide.steps,
 			"contacts": narrow.contacts, "presented": narrow.presented, "hidden": narrow.hidden,
-			"physics_matches": narrow.positions == wide.positions}))
+			"physics_matches": narrow.positions == wide.positions, "hit_used_current_pose": narrow.hit_used_current_pose}))
 
 func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 	var lab := LAB.instantiate()
@@ -241,6 +243,7 @@ func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 		positions.append(actor.global_position)
 		hidden = hidden and not camera.is_position_in_frustum(actor.combat_center())
 	var presented := false
+	var hit_used_current_pose := false
 	if narrow:
 		for tick in 4:
 			if actor._background_pose_seconds > 0.0:
@@ -259,12 +262,25 @@ func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 			and camera.is_position_in_frustum(actor.combat_center()) and actor.global_transform == pose \
 			and actor.animation.current_animation == clip \
 			and is_equal_approx(actor.animation.current_animation_position, expected)
-	# Ignore any extra ticks used to reach a pending sample before the zoom check.
+		camera.size = 4.5
+		for tick in 6:
+			lab.player.global_position += travel
+			camera.global_position += travel
+			await physics_frame
+			if actor._background_pose_seconds > 0.0:
+				break
+		var sample_age := actor._background_sample_seconds
+		var samples := actor.ragdoll.sample_count
+		actor.take_hit(actor.health, Vector3.FORWARD)
+		hit_used_current_pose = sample_age > 0.0 and actor._background_pose_seconds == 0.0 \
+			and actor.ragdoll.sample_count > samples and actor.health == 0 \
+			and is_equal_approx(actor.ragdoll.sample_delta, sample_age)
+	# Ignore extra ticks used to reach buffered samples for zoom and hit checks.
 	var measured_contacts := contacts.filter(func(tick: int) -> bool: return tick <= ticks)
 	lab.free()
 	await physics_frame
 	return {"steps": evaluations, "ticks": ticks, "hidden": hidden, "positions": positions,
-		"contacts": measured_contacts, "presented": presented}
+		"contacts": measured_contacts, "presented": presented, "hit_used_current_pose": hit_used_current_pose}
 
 func check_idle_floor_deferral_near_fixtures() -> void:
 	var lab := LAB.instantiate()

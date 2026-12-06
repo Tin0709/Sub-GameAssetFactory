@@ -733,7 +733,7 @@ func _physics_process(delta: float) -> void:
 	_update_air_animation(travel)
 	if in_lab:
 		_update_stalled_gait(delta, was_grounded)
-	var held_pose := _advance_animation(delta, travel)
+	var held_pose := _advance_animation(delta, travel, in_lab)
 	if _actions_landing_time >= 0.0:
 		_advance_landing(delta)
 	# Ragdoll velocities use real physics time between evaluated poses, independent of the clip's speed.
@@ -916,7 +916,7 @@ func _integrate_knockback(delta: float) -> Vector3:
 	# the moving part of the step so the push distance is independent of tick rate.
 	return direction * ((speed + end_speed) * 0.5 * moving_time / delta)
 
-func _advance_animation(delta: float, travel: Vector3) -> bool:
+func _advance_animation(delta: float, travel: Vector3, allow_pursuit_deferral := false) -> bool:
 	var clip := animation.current_animation
 	var state := _living_state(clip)
 	if state != IDLE:
@@ -952,7 +952,8 @@ func _advance_animation(delta: float, travel: Vector3) -> bool:
 				# a short final step and the lower speed along oblique walls.
 				var speed := CHASE_SPEED if clip == Gait.RUN else LAB_ROAM_SPEED
 				delta *= clampf(motion.dot(global_basis.z) / speed, 0.0, 1.0)
-		var offscreen_pursuit := delta > 0.0 and source_stride and _can_defer_offscreen_pursuit()
+		var offscreen_pursuit := allow_pursuit_deferral and delta > 0.0 and source_stride \
+			and _can_defer_offscreen_pursuit()
 		if delta > 0.0 and (offscreen_pursuit or _background_outside_view) and is_on_floor() \
 				and _actions_landing_time < 0.0 and _knockback.is_zero_approx() and _knockback_control_left <= 0.0 \
 				and (offscreen_pursuit or _is_background_loop(clip, false)):
@@ -1022,7 +1023,7 @@ func _invalidate_stationary_gait(_clip := &"") -> void:
 	_stationary_gait_phase = -1.0
 
 func _can_defer_offscreen_pursuit() -> bool:
-	return _target_aggressive and is_instance_valid(_corpse_floor) \
+	return _target_aggressive \
 		and global_position.distance_squared_to(target.global_position) > LAB_OFFSCREEN_PURSUIT_DISTANCE_SQUARED \
 		and get_parent().lab_zombie_outside_view(self) and animation.get_playing_speed() == 1.0
 
