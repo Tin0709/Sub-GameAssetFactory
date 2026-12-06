@@ -681,9 +681,7 @@ func tool_swung(tool: StringName, point: Vector3, index: int, airborne: bool) ->
 
 func tool_landed(tool: StringName, point: Vector3) -> void:
 	if enabled:
-		var group := _tool_group(tool, 4)
-		_finish_weapon_samples(group)
-		_play(group, point, SLAM_GAIN_DB, -1, true)
+		_play_weapon_cue(_tool_group(tool, 4), point, SLAM_GAIN_DB, WeaponCue.CONTACT)
 
 func tool_landing_accent(tool: StringName, point: Vector3) -> void:
 	if enabled:
@@ -838,7 +836,7 @@ func slam_landed(point: Vector3, surface: String = "grass") -> void:
 
 func sword_landing_impact(point: Vector3) -> void:
 	if enabled:
-		_play(&"slam", point, SLAM_GAIN_DB, -1, true)
+		_play_weapon_cue(&"slam", point, SLAM_GAIN_DB, WeaponCue.CONTACT)
 
 func surface_impact(point: Vector3, surface: String) -> void:
 	if not enabled or surface.is_empty():
