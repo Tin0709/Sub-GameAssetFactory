@@ -65,9 +65,9 @@ func load_model(relative_file: String = MODEL, lights: Array = [], include_clini
 		for light: Vector4 in lights:
 			_add_light(interior, light.x, light.y, light.z, light.w, light_height)
 		for light: Vector4 in upper_lights:
-		_add_light(interior, light.x, light.y, light.z, light.w, light_height + storey_height)
-	for light: Vector4 in third_lights:
-		_add_light(interior, light.x, light.y, light.z, light.w, light_height + 2.0*storey_height)
+			_add_light(interior, light.x, light.y, light.z, light.w, light_height + storey_height)
+		for light: Vector4 in third_lights:
+			_add_light(interior, light.x, light.y, light.z, light.w, light_height + 2.0*storey_height)
 	return OK
 
 func storey_count() -> int:
