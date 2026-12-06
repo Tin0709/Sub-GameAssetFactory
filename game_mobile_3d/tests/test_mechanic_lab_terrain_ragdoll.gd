@@ -1,7 +1,9 @@
 extends SceneTree
 
 enum CornerFixture { NONE, SUPPORT_BEVEL, PINCHED_ARM, PINCHED_ARM_FROZEN_WALLS, FROZEN_WALLS }
-enum BladeFinisherPose { ATTACK, MOVE, STAGGER_HANDOFF, GLANCING_STAGGER_HANDOFF, ADULT_STAGGER_HANDOFF }
+enum BladeFinisherPose {
+	ATTACK, MOVE, STAGGER_HANDOFF, GLANCING_STAGGER_HANDOFF, ADULT_STAGGER_HANDOFF, BABY_CORNER_ROLL
+}
 
 const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
 const MeleeTools := preload("res://scripts/mechanic_lab_melee_tools.gd")
@@ -32,6 +34,12 @@ const BLADE_FINISHER_POSES := {
 		"direction": Vector3(-0.138373851776123, 0.0, -0.990380048751831), "yaw": -1.54760313034058,
 		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.372446596622467, "gap_limit": 0.16,
 		"landing_tick_limit": 36,
+	},
+	BladeFinisherPose.BABY_CORNER_ROLL: {
+		"serial": 2085, "target": Vector3(-2.281550619759237, 0.02, -3.522723855711843),
+		"direction": Vector3(-0.9791815393401351, 0.0, -0.20298657590745695), "yaw": -0.446351836729859,
+		"clip": Zombie.ActionsStuff.MOVE, "phase": 0.027399020468364732, "gap_limit": 0.13,
+		"landing_tick_limit": 50,
 	},
 }
 
@@ -1264,7 +1272,7 @@ func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATT
 	zombie.health = 0
 	for strike: Dictionary in (group.CURVED_STRIKES if curved else group.SWORD_STRIKES):
 		zombie.health += int(strike.damage)
-	if not baby:
+	if not baby or pose_id == BladeFinisherPose.BABY_CORNER_ROLL:
 		zombie.health = int(group.CURVED_STRIKES[0].damage) + int(group.CURVED_STRIKES[1].damage) + 1
 	zombie.max_health = zombie.health
 	var attack := InputEventKey.new()
@@ -2195,6 +2203,7 @@ func run() -> void:
 		await check_blade_finisher_at_wall(false, BladeFinisherPose.STAGGER_HANDOFF)
 		await check_blade_finisher_at_wall(true, BladeFinisherPose.STAGGER_HANDOFF)
 		await check_blade_finisher_at_wall(true, BladeFinisherPose.GLANCING_STAGGER_HANDOFF)
+		await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_ROLL)
 		print("LAB_BABY_BLADE_FINISHER failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -2499,6 +2508,7 @@ func run() -> void:
 	await check_blade_finisher_at_wall(false, BladeFinisherPose.STAGGER_HANDOFF)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.STAGGER_HANDOFF)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.GLANCING_STAGGER_HANDOFF)
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_ROLL)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_HANDOFF)
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
