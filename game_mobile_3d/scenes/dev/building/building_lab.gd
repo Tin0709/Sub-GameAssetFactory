@@ -7,6 +7,8 @@ const WALK_SHADOW_DISTANCE := 29.0
 const CAMERA_OFFSET := Vector3(12.0, 15.0, 16.0)
 const SPAWN := Vector3(0.0, 0.20, 7.6)
 const DEFAULT_SIZE := 69.0
+const DEFAULT_FOV := 72.0
+const CLOSEUP_FOV := 30.0
 const FOOT_SPEED := 4.35
 const SPRINT_SPEED := 7.0
 const MOUSE_SPEED := 0.0025
@@ -30,6 +32,7 @@ var _gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 @onready var help: Label = $HUD/Panel/Margin/Content/Help
 @onready var crosshair: Label = $HUD/Crosshair
 @onready var status: Label = $HUD/Status
+@onready var coordinates = $HUD/Coordinates
 
 func _ready() -> void:
 	get_window().set_deferred("title", "Building - Creek Clinic")
@@ -54,12 +57,12 @@ func _ready() -> void:
 
 func _apply_world_map_daylight() -> void:
 	_previous_msaa = get_viewport().msaa_3d
-	get_viewport().msaa_3d = Viewport.MSAA_2X
+	get_viewport().msaa_3d = Viewport.MSAA_4X
 	var environment := WORLD_MAP_DAYLIGHT.environment.duplicate() as Environment
-	# Match the current WorldMap daytime reading and keep the shared resource reusable.
+	# Keep the WorldMap day grade with softer, more neutral fill for close inspection.
 	environment.background_color = Color(0.57, 0.68, 0.69)
-	environment.ambient_light_color = Color(0.3919, 0.6395, 1.0)
-	environment.ambient_light_energy = 0.1930774
+	environment.ambient_light_color = Color(0.69, 0.75, 0.83)
+	environment.ambient_light_energy = 0.41
 	environment.adjustment_enabled = true
 	environment.adjustment_color_correction = WORLD_MAP_DAY_GRADE
 	environment.glow_enabled = false
@@ -87,7 +90,7 @@ func set_first_person(enabled: bool) -> void:
 		sun.directional_shadow_max_distance = WALK_SHADOW_DISTANCE
 		eye.make_current()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		help.text = "WASD đi  ·  Chuột nhìn  ·  Shift chạy  ·  Space nhảy\nTab đổi góc  ·  Esc thả chuột  ·  R về lối vào"
+		help.text = "WASD đi  ·  Chuột nhìn  ·  Shift chạy  ·  Space nhảy\nLăn chuột zoom  ·  0 đặt lại zoom  ·  Esc thả chuột\nTab đổi góc  ·  R về lối vào"
 	else:
 		_update_overview()
 		overview.make_current()
@@ -125,7 +128,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_R:
 				reset_reviewer()
 			KEY_0:
-				overview.size = DEFAULT_SIZE
+				if _first_person:
+					eye.fov = DEFAULT_FOV
+				else:
+					overview.size = DEFAULT_SIZE
 	if event is InputEventMouseMotion and _first_person and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_yaw = wrapf(_yaw - event.relative.x * MOUSE_SPEED, -PI, PI)
 		_pitch = clampf(_pitch - event.relative.y * MOUSE_SPEED, -1.45, 1.45)
@@ -133,9 +139,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if _first_person and event.button_index == MOUSE_BUTTON_LEFT:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		elif not _first_person and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			var factor := 0.86 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.16
-			overview.size = clampf(overview.size * factor, 10.0, 112.0)
+		elif event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var factor := 0.86 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 0.86
+			if _first_person:
+				eye.fov = clampf(eye.fov * factor, CLOSEUP_FOV, DEFAULT_FOV)
+			else:
+				overview.size = clampf(overview.size * factor, 10.0, 112.0)
 
 func _physics_process(delta: float) -> void:
 	if not reviewer.is_on_floor():
@@ -153,6 +162,10 @@ func _physics_process(delta: float) -> void:
 	reviewer.move_and_slide()
 	if reviewer.global_position.y < -3.0:
 		reset_reviewer()
+	var camera := eye if _first_person else overview
+	var viewport := get_viewport()
+	var pixel := viewport.get_visible_rect().get_center() if _first_person else viewport.get_mouse_position()
+	coordinates.update_readout(camera, pixel, reviewer)
 
 func _process(_delta: float) -> void:
 	if not _first_person:

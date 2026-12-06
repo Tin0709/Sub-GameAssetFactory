@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scenes/dev/building/building_lab.gd" id="lab"]
+[ext_resource type="Script" path="res://scenes/dev/building/building_lab_coordinates.gd" id="coordinates"]
 
 [sub_resource type="StandardMaterial3D" id="terrain"]
 albedo_color = Color(0.27, 0.35, 0.25, 1)
@@ -49,6 +50,9 @@ corner_radius_top_left = 12
 corner_radius_top_right = 12
 corner_radius_bottom_left = 12
 corner_radius_bottom_right = 12
+
+[sub_resource type="SystemFont" id="coordinate_font"]
+font_names = PackedStringArray("Consolas", "DejaVu Sans Mono")
 
 [node name="Building" type="Node3D"]
 script = ExtResource("lab")
@@ -145,6 +149,47 @@ text = "Ẩn mái"
 [node name="Help" type="Label" parent="HUD/Panel/Margin/Content"]
 theme_override_colors/font_color = Color(0.68, 0.78, 0.84, 1)
 theme_override_font_sizes/font_size = 13
+
+[node name="Coordinates" type="PanelContainer" parent="HUD"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -352.0
+offset_top = 19.0
+offset_right = -19.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("panel")
+script = ExtResource("coordinates")
+
+[node name="Margin" type="MarginContainer" parent="HUD/Coordinates"]
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="Readout" type="VBoxContainer" parent="HUD/Coordinates/Margin"]
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="HUD/Coordinates/Margin/Readout"]
+theme_override_colors/font_color = Color(0.74, 0.87, 0.91, 1)
+theme_override_font_sizes/font_size = 13
+text = "Tọa độ Godot · Y là cao độ"
+
+[node name="Position" type="Label" parent="HUD/Coordinates/Margin/Readout"]
+theme_override_fonts/font = SubResource("coordinate_font")
+theme_override_font_sizes/font_size = 13
+
+[node name="Aim" type="Label" parent="HUD/Coordinates/Margin/Readout"]
+theme_override_colors/font_color = Color(0.74, 0.90, 0.99, 1)
+theme_override_fonts/font = SubResource("coordinate_font")
+theme_override_font_sizes/font_size = 13
+
+[node name="Object" type="Label" parent="HUD/Coordinates/Margin/Readout"]
+theme_override_colors/font_color = Color(0.68, 0.79, 0.86, 1)
+theme_override_font_sizes/font_size = 12
+text_overrun_behavior = 3
 
 [node name="Crosshair" type="Label" parent="HUD"]
 anchors_preset = 8

@@ -56,18 +56,20 @@ func _apply_geometry(node: Node, decorative := false) -> void:
 		for index in range(node.mesh.get_surface_count()):
 			var material := node.mesh.surface_get_material(index) as StandardMaterial3D
 			if material != null and not _materials.has(material):
-				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
 				_materials[material] = true
-		if not decorative:
-			var shape: ConcavePolygonShape3D = node.mesh.create_trimesh_shape()
-			if shape != null:
-				shape.backface_collision = true
-				var body := StaticBody3D.new()
-				body.name = "Solid"
-				var collider := CollisionShape3D.new()
-				collider.shape = shape
-				body.add_child(collider)
-				node.add_child(body)
+		var shape: ConcavePolygonShape3D = node.mesh.create_trimesh_shape()
+		if shape != null:
+			shape.backface_collision = true
+			var body := StaticBody3D.new()
+			body.name = "ReviewSurface" if decorative else "Solid"
+			# Layer 2 lets the review ray identify signs and small details without blocking walking.
+			body.collision_layer = 2 if decorative else 1
+			body.collision_mask = 0
+			var collider := CollisionShape3D.new()
+			collider.shape = shape
+			body.add_child(collider)
+			node.add_child(body)
 	for child in node.get_children():
 		if child is Node3D and not child is StaticBody3D:
 			_apply_geometry(child, decorative)
