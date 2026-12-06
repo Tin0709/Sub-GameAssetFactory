@@ -214,11 +214,13 @@ func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 	var camera: Camera3D = lab.camera
 	var heading := camera.global_basis.x.slide(Vector3.UP).normalized()
 	camera.size = 4.5 if narrow else 30.0
-	actor.global_position = lab.player.global_position - heading * (11.0 if baby else 8.75) + Vector3.UP * 0.02
+	actor.global_position = lab.player.global_position - heading * (13.5 if baby else 8.75) + Vector3.UP * 0.02
 	actor.rotation.y = atan2(heading.x, heading.z)
 	var travel := heading * actor._chase_speed / float(Engine.physics_ticks_per_second)
 	for tick in 6:
 		await physics_frame
+	# Keep the fixture camera on the input path independently of camera damping.
+	lab.set_process(false)
 	actor._target_aggressive = true
 	actor._target_visible = true
 	actor._last_seen_position = lab.player.global_position
@@ -232,6 +234,7 @@ func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 	var positions := PackedVector3Array()
 	for tick in ticks:
 		lab.player.global_position += travel
+		camera.global_position += travel
 		var before := actor.animation.current_animation_position
 		await physics_frame
 		evaluations += int(not is_equal_approx(before, actor.animation.current_animation_position))
@@ -243,6 +246,7 @@ func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 			if actor._background_pose_seconds > 0.0:
 				break
 			lab.player.global_position += travel
+			camera.global_position += travel
 			await physics_frame
 		var pending := actor._background_pose_seconds
 		var clip := actor.animation.current_animation
