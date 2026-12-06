@@ -42,21 +42,16 @@ void fragment() {
 	if (neon && rounded_arc) {
 		float age = UV.y - 2.0;
 		float leading = 1.0 - smoothstep(0.04, 0.68, age);
-		// Bow the band along a circular segment as the sweep gains length.
-		float arc_length = UV2.x + UV2.y;
-		float sweep = UV2.x / max(arc_length, 0.001);
-		float chord = 2.0 * clamp(sweep, 0.0, 1.0) - 1.0;
-		float bow = 2.0 * sqrt(1.0 - 0.75 * chord * chord) - 1.0;
-		float arc_weight = smoothstep(2.1, 4.2, arc_length);
-		float center = neon_arc_band.x + mix(-0.14, 0.155, bow) * arc_weight;
-		// Keep some width at each end to let the rounded caps read on screen.
-		float width_scale = mix(0.72, 1.0, smoothstep(0.0, 1.0, bow));
+		// Geometry supplies the circular centerline. Keep the glowing band
+		// centered on it and give the two caps the same radial profile.
+		float middle = smoothstep(0.0, 1.5, min(UV2.x, UV2.y));
+		float width_scale = mix(0.80, 1.0, middle);
 		float width = neon_arc_band.y * width_scale;
-		float across = (UV.x - center) / width;
+		float across = (UV.x - neon_arc_band.x) / width;
 		float end = max(0.0, 1.0 - min(UV2.x, UV2.y) / width_scale);
 		float profile = length(vec2(across, end));
 		// The core and halo share cap centers, with a smaller radius for the core.
-		float core_radius = mix(0.38, 0.46, bow);
+		float core_radius = mix(0.38, 0.46, middle);
 		float core = (1.0 - smoothstep(core_radius * 0.38, core_radius, profile)) * mix(0.53, 1.0, leading);
 		float halo = 1.0 - smoothstep(0.18, 0.99, profile);
 		vec3 tint = lab_neon_hue(neon_palette, leading);

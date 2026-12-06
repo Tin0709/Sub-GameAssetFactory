@@ -480,7 +480,8 @@ static func _ribbon_samples_join(a: Dictionary, b: Dictionary) -> bool:
 	return a.section == b.section and a.tip_u > 0.0 and b.tip_u > 0.0
 
 func _rounded_ribbon_spans(shown: Array) -> Array[Dictionary]:
-	var clear_run := _clear_rounded_run(shown) if ribbon_has_cover else []
+	var circle := _ribbon_circle(shown)
+	var clear_run := _clear_rounded_run(shown, circle) if ribbon_has_cover else []
 	var spans: Array[Dictionary] = []
 	spans.resize(shown.size())
 	for i in range(1, shown.size()):
@@ -494,7 +495,7 @@ func _rounded_ribbon_spans(shown: Array) -> Array[Dictionary]:
 		else:
 			var before: Dictionary = shown[i - 2] if not ribbon_has_cover and i >= 2 else {}
 			var after: Dictionary = shown[i + 1] if not ribbon_has_cover and i + 1 < shown.size() else {}
-			poses = _rounded_span_poses(a, b, before, after)
+			poses = _rounded_span_poses(a, b, before, after, {} if ribbon_has_cover else circle)
 			if ribbon_has_cover and not _rounded_poses_clear(poses, a, b):
 				continue
 		var distance_along := PackedFloat32Array()
@@ -529,7 +530,57 @@ func _ribbon_end_distances(shown: Array, spans: Array[Dictionary]) -> PackedVect
 			distances[i] = Vector2(distances[i].x, distances[i + 1].x + distances[i + 1].y - distances[i].x)
 	return distances
 
-func _rounded_span_poses(a: Dictionary, b: Dictionary, before: Dictionary, after: Dictionary) -> Array[Dictionary]:
+func _ribbon_circle(shown: Array) -> Dictionary:
+	if shown.size() < 4:
+		return {}
+	var start := _ribbon_center(shown[0])
+	var chord := _ribbon_center(shown[-1]) - start
+	var length := chord.length()
+	if length < 0.35:
+		return {}
+	var along := chord / length
+	var outward := Vector3.ZERO
+	var centers := PackedVector3Array()
+	var furthest := 0.0
+	var backtrack := 0.0
+	for i in shown.size():
+		var pose: Dictionary = shown[i]
+		if pose.tip_u != 1.0 or (i > 0 and not _ribbon_samples_join(shown[i - 1], pose)):
+			return {}
+		var offset := _ribbon_center(pose) - start
+		var distance := offset.dot(along)
+		furthest = maxf(furthest, distance)
+		backtrack = maxf(backtrack, furthest - distance)
+		var lateral := offset - along * distance
+		if lateral.length_squared() > outward.length_squared():
+			outward = lateral
+		centers.append(lateral)
+	var bow := outward.length()
+	if bow < 0.065 * length:
+		return {}
+	outward /= bow
+	var off_plane := 0.0
+	for lateral in centers:
+		var height := lateral.dot(outward)
+		off_plane = maxf(off_plane, (lateral - outward * maxf(0.0, height)).length())
+	# Ease in as a coherent sweep forms. Loops and reversing/corkscrew poses
+	# keep their original curved trail instead of folding across its chord.
+	var ratio := bow / length
+	var weight := smoothstep(0.35, 1.25, length) * smoothstep(0.065, 0.145, ratio)
+	weight *= 1.0 - smoothstep(0.38, 0.48, ratio)
+	weight *= 1.0 - smoothstep(0.015, 0.095, backtrack / length)
+	weight *= 1.0 - smoothstep(0.04, 0.12, off_plane / length)
+	if weight <= 0.0:
+		return {}
+	var sagitta := clampf(ratio * 1.38, 0.28, 0.43) * length
+	var half_chord := length * 0.5
+	var center_height := (sagitta * sagitta - half_chord * half_chord) / (2.0 * sagitta)
+	var radius := sagitta - center_height
+	return {"start": start, "along": along, "outward": outward, "length": length,
+		"center_height": center_height, "radius_squared": radius * radius, "weight": weight}
+
+func _rounded_span_poses(a: Dictionary, b: Dictionary, before: Dictionary, after: Dictionary,
+		circle: Dictionary) -> Array[Dictionary]:
 	var base_a: Vector3 = a.base
 	var base_b: Vector3 = b.base
 	var span_a: Vector3 = Vector3(a.tip) - base_a
@@ -561,6 +612,23 @@ func _rounded_span_poses(a: Dictionary, b: Dictionary, before: Dictionary, after
 			var base := base_a.lerp(base_b, progress)
 			next = {"base": base, "tip": base + span_a.slerp(span_b, progress), "tip_u": 1.0}
 		poses.append(next)
+	if not circle.is_empty():
+		# Offset both markers together, leaving the recorded animation, the
+		# blade width, and the two ends of the visible sweep intact.
+		var origin: Vector3 = circle.start
+		var along: Vector3 = circle.along
+		var outward: Vector3 = circle.outward
+		var length: float = circle.length
+		for i in poses.size():
+			var pose := poses[i]
+			var center := _ribbon_center(pose) - origin
+			var distance := center.dot(along)
+			if distance <= 0.0001 or distance >= length - 0.0001:
+				continue
+			var x := distance - length * 0.5
+			var height := float(circle.center_height) + sqrt(maxf(0.0, float(circle.radius_squared) - x * x))
+			var shift := outward * clampf(height - center.dot(outward), -0.42, 0.42) * float(circle.weight)
+			poses[i] = {"base": Vector3(pose.base) + shift, "tip": Vector3(pose.tip) + shift, "tip_u": 1.0}
 	return poses
 
 func _add_rounded_span(span: Dictionary, ages: Vector2, opacity: Vector2, tint: Color,
@@ -610,7 +678,7 @@ static func _round_blade_join(start: Dictionary, corner: Dictionary, end: Dictio
 	var blade := start_blade.slerp(corner_blade, t).slerp(corner_blade.slerp(end_blade, t), t)
 	return {"base": base, "tip": base + blade, "tip_u": 1.0}
 
-func _clear_rounded_run(shown: Array) -> Array:
+func _clear_rounded_run(shown: Array, circle: Dictionary) -> Array:
 	if shown.size() < 3 or not rounded_ribbon_clearance.is_valid() or _ribbon_cover_actor == null:
 		return []
 	# Certify the complete sweep together, so both sides of a fillet use the
@@ -625,7 +693,7 @@ func _clear_rounded_run(shown: Array) -> Array:
 			return []
 		var before: Dictionary = shown[i - 2] if i >= 2 else {}
 		var after: Dictionary = shown[i + 1] if i + 1 < shown.size() else {}
-		var poses := _rounded_span_poses(a, b, before, after)
+		var poses := _rounded_span_poses(a, b, before, after, circle)
 		spans[i] = poses
 		for pose in poses:
 			bounds = bounds.expand(pose.base).expand(displayed_ribbon_tip(pose))
