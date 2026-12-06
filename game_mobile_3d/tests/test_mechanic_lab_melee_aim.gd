@@ -42,8 +42,70 @@ func run() -> void:
 		await replay_manual_aim(lab, false, true)
 		await replay_manual_aim(lab, true, true)
 		await replay_released_manual_aim(lab)
+		await replay_manual_combo_handoff(lab)
 	print("MECHANIC_LAB_MELEE_AIM ", JSON.stringify({"hz": Engine.physics_ticks_per_second, "failures": failures}))
 	quit(0 if failures.is_empty() else 1)
+
+
+
+func replay_manual_combo_handoff(lab: Node3D) -> void:
+	lab.reset_player()
+	lab._select_weapon(lab.Weapon.SABRE)
+	var rate := Engine.physics_ticks_per_second
+	for frame in ceili(rate * 0.20):
+		await physics_frame
+	var group := lab.get_node("Zombies")
+	var player: CharacterBody3D = lab.player
+	var origin := player.global_position
+	var targets: Array[CharacterBody3D] = []
+	for offset: Vector3 in [Vector3(-0.16, 0, 1.20), Vector3(0.30, 0, 1.70)]:
+		lab.get_node("HUD/SpawnZombie").pressed.emit()
+		var target: CharacterBody3D = group.get_children().back()
+		target.set_physics_process(false)
+		target.global_position = origin + offset
+		target.health = 100
+		targets.append(target)
+	player.visual.rotation.y = atan2(-0.16, 1.20)
+	attack(true)
+	await physics_frame
+	var first_serial: int = player.combo.serial
+	for frame in rate:
+		await physics_frame
+		if targets[0].health < 100:
+			break
+	check(targets[0].health == 88, "The first Sabre strike lands on the automatic target")
+	var turn := InputEventKey.new()
+	turn.physical_keycode = KEY_Q
+	turn.pressed = true
+	root.push_input(turn, true)
+	for frame in rate:
+		await physics_frame
+		if player.combo.serial != first_serial:
+			break
+	var chained_serial: int = player.combo.serial
+	var heading: Vector3 = player.visual.global_basis.z
+	var windup: bool = player.combo.ground_windup_active()
+	check(chained_serial != first_serial and windup and player.combat_requested,
+		"Q stays down until the second Sabre strike is accepted")
+	targets[1].global_position = origin + heading * 1.70
+	targets[0].health = 100
+	targets[1].health = 100
+	turn.pressed = false
+	root.push_input(turn, true)
+	attack(false)
+	var held_after_release: bool = player.keeps_manual_melee_aim(chained_serial)
+	for frame in rate:
+		await physics_frame
+		if targets[0].health < 100 or targets[1].health < 100:
+			break
+	var heading_error := rad_to_deg(heading.angle_to(player.visual.global_basis.z))
+	var hp := [targets[0].health, targets[1].health]
+	print("MANUAL_CHAIN_AIM ", JSON.stringify({"hz": rate, "first_serial": first_serial,
+		"chained_serial": chained_serial, "manual_aim": held_after_release, "hp": hp, "turn_deg": heading_error}))
+	check(held_after_release and heading_error < 0.1 and hp[1] == 86,
+		"The new strike keeps the manual heading sampled when the combo advanced")
+	for target in targets:
+		target.free()
 
 
 func replay_released_manual_aim(lab: Node3D) -> void:
