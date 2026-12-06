@@ -2829,9 +2829,9 @@ func _stabilize_baby_contact_leg_cones() -> void:
 					parent_frame.basis.x.cross(child_frame.basis.x), floor_body, alignment <= 0.0):
 				# Deep turns need more recovery torque to settle before the fade.
 				var bias := BABY_PINNED_HIP_BIAS if alignment <= BABY_WALL_HIP_DEEP_TURN_COS else INVERTED_CONE_BIAS
-				if alignment <= BABY_WALL_HIP_FOLDED_COS and _other_baby_hip_is_folded(core, joint):
+				if alignment <= BABY_WALL_HIP_FOLDED_COS:
 					# Both cones can push against the same braced chest in one solve.
-					bias *= 0.5
+					bias *= _baby_folded_hip_bias_scale(core, joint, floor_body)
 				_set_source_joint_bias(joint.joint, bias)
 				continue
 			if alignment <= 0.0:
@@ -2956,17 +2956,23 @@ func _stabilize_baby_contact_leg_cones() -> void:
 		_set_source_joint_bias(joint.joint, bias)
 
 
-func _other_baby_hip_is_folded(core: PhysicsDirectBodyState3D, hip: PhysicalPart) -> bool:
+func _baby_folded_hip_bias_scale(core: PhysicsDirectBodyState3D, hip: PhysicalPart, floor: PhysicsBody3D) -> float:
 	for joint in _source_anchor_projections:
 		if joint == hip or (joint.name != "Leg.L" and joint.name != "Leg.R"):
 			continue
 		var state := PhysicsServer3D.body_get_direct_state(joint.rid)
 		if state == null:
-			return false
+			break
 		var parent_axis := core.transform.basis * joint.parent_frame.basis.x
 		var child_axis := state.transform.basis * joint.child_frame.basis.x
-		return parent_axis.dot(child_axis) <= BABY_WALL_HIP_FOLDED_COS
-	return false
+		var alignment := parent_axis.dot(child_axis)
+		if alignment <= BABY_WALL_HIP_FOLDED_COS:
+			return 0.5
+		# A supporting foot can also transfer the other hip's correction into the corner.
+		if alignment <= BABY_WALL_HIP_DEEP_TURN_COS and floor != null and _body_supported_by(joint.body, floor):
+			return 0.55
+		break
+	return 1.0
 
 
 func _baby_hip_braced_at_floor(joint: PhysicalPart, state: PhysicsDirectBodyState3D) -> bool:
