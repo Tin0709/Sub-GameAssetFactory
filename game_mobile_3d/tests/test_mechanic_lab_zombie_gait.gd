@@ -178,14 +178,18 @@ func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
 			"The A&S stride resumes when the wall clears before the body turns (baby=%s)" % actor.is_baby)
 	wall.free()
 
-func check_peer_stall_alert(actors: Array[Zombie]) -> void:
+func check_stall_alert(actors: Array[Zombie], wall: StaticBody3D = null) -> void:
 	var delta := 1.0 / Engine.physics_ticks_per_second
 	for index in actors.size():
 		var actor := actors[index]
-		var blocker := actors[1 - index]
-		var spacing := actor.contact_capsule_dimensions().x + blocker.contact_capsule_dimensions().x + 0.01
+		var peer := actors[1 - index]
+		var blocker: Node3D = peer if wall == null else wall
+		var half_depth := peer.contact_capsule_dimensions().x if wall == null else 0.2
+		var spacing := actor.contact_capsule_dimensions().x + half_depth + 0.01
 		actor.set_physics_process(false)
-		blocker.set_physics_process(false)
+		peer.set_physics_process(false)
+		if wall != null:
+			peer.global_position = Vector3(-21, 0.02, 14)
 		actor.global_position = Vector3(21.0, 0.02, 14.0)
 		actor.global_rotation = Vector3.ZERO
 		blocker.global_position = actor.global_position + Vector3.BACK * spacing
@@ -198,9 +202,9 @@ func check_peer_stall_alert(actors: Array[Zombie]) -> void:
 		actor._stalled_gait_anchor = Vector2(actor.global_position.x, actor.global_position.z)
 		actor._play_gait()
 		var moving_clip := actor.animation.current_animation
-		check(moving_clip in [STYLED_WALK, STYLED_RUN], "The peer fixture starts in the active A&S gait")
+		check(moving_clip in [STYLED_WALK, STYLED_RUN], "The obstruction fixture starts in the active A&S gait")
 		var alert_tick := -1
-		for tick in range(1, 10):
+		for tick in range(1, 17):
 			actor.velocity = Vector3(0.0, -1.0, 3.0)
 			actor.move_and_slide()
 			actor._blocked_walk = actor.is_on_floor() and actor.is_on_wall()
@@ -210,10 +214,12 @@ func check_peer_stall_alert(actors: Array[Zombie]) -> void:
 				alert_tick = tick
 				break
 			await physics_frame
-		check(actor._blocking_zombie_id == blocker.get_instance_id() and alert_tick == 8,
-			"A grounded zombie switches to alert after a confirmed peer stalls its gait (baby=%s)" % actor.is_baby)
+		var expected_peer := blocker.get_instance_id() if wall == null else 0
+		var kind := "peer" if wall == null else "wall"
+		check(actor._blocked_walk and actor._blocking_zombie_id == expected_peer and alert_tick == 8,
+			"A grounded zombie settles promptly when blocked by a %s (baby=%s, tick=%d)" % [kind, actor.is_baby, alert_tick])
 
-		blocker.global_position.x += 2.0
+		blocker.global_position.x += 4.0
 		await physics_frame
 		await physics_frame
 		actor.velocity = Vector3(0.0, -1.0, 3.0)
@@ -222,8 +228,21 @@ func check_peer_stall_alert(actors: Array[Zombie]) -> void:
 		check(actor.is_on_floor() and not actor.is_on_wall() and not actor._standing_while_blocked
 			and actor.animation.current_animation == moving_clip,
 			"A zombie resumes pursuit on the first unobstructed stride (baby=%s)" % actor.is_baby)
-		print("LAB_PEER_STALL_ALERT baby=", actor.is_baby, " alert_tick=", alert_tick,
+		print("LAB_STALL_ALERT blocker=", kind, " baby=", actor.is_baby, " alert_tick=", alert_tick,
 			" clear_speed=", actor.get_real_velocity().z)
+
+func check_wall_stall_alert(lab: Node3D, actors: Array[Zombie]) -> void:
+	var wall := StaticBody3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(3.0, 2.0, 0.4)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	collider.position.y = 0.8
+	wall.add_child(collider)
+	lab.add_child(wall)
+	await check_stall_alert(actors, wall)
+	wall.free()
+
 
 func check_stagger_stance(actor: Zombie, resting_clip: StringName) -> void:
 	var skeleton := actor.ragdoll.skeleton
@@ -504,6 +523,7 @@ func run() -> void:
 		lab.player.position = Vector3(-25.0, 0.0, -25.0)
 		await check_airborne(lab, group)
 		await check_blocked_turn_stride(lab, actors)
-		await check_peer_stall_alert(actors)
+		await check_stall_alert(actors)
+		await check_wall_stall_alert(lab, actors)
 	print("MECHANIC_LAB_ZOMBIE_GAIT failures=", failures, " footsteps=", steps.size())
 	quit(0 if failures == 0 else 1)
