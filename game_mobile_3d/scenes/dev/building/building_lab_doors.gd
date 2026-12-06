@@ -7,6 +7,7 @@ const PLAYER_CLEARANCE := 0.34
 
 var assemblies: Dictionary[String, Node3D] = {}
 var _open_angles: Dictionary[Node3D, float] = {}
+var _open_lift_poses: Dictionary[Node3D, Transform3D] = {}
 var _animations: Dictionary[Node3D, Tween] = {}
 
 func index_clinic(clinic: Node3D) -> void:
@@ -15,6 +16,8 @@ func index_clinic(clinic: Node3D) -> void:
 		rig.set_meta("door_open", true)
 		for pivot: Node3D in _pivots(rig):
 			_open_angles[pivot] = pivot.rotation.y
+		for panel: Node3D in _lift_panels(rig):
+			_open_lift_poses[panel] = panel.transform
 
 func set_open(rig: Node3D, opening: bool, immediate := false) -> void:
 	var previous: Tween = _animations.get(rig)
@@ -24,6 +27,8 @@ func set_open(rig: Node3D, opening: bool, immediate := false) -> void:
 	if immediate:
 		for pivot: Node3D in _pivots(rig):
 			pivot.rotation.y = _open_angles[pivot] if opening else 0.0
+		for panel: Node3D in _lift_panels(rig):
+			panel.transform = _lift_target(rig, panel, opening)
 		return
 	var motion := create_tween().set_parallel().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	motion.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -31,6 +36,10 @@ func set_open(rig: Node3D, opening: bool, immediate := false) -> void:
 	for pivot: Node3D in _pivots(rig):
 		var angle: float = _open_angles[pivot] if opening else 0.0
 		motion.tween_property(pivot, "rotation:y", angle, SWING_TIME)
+	for panel: Node3D in _lift_panels(rig):
+		var target := _lift_target(rig, panel, opening)
+		motion.tween_property(panel, "position", target.origin, 0.57)
+		motion.tween_property(panel, "quaternion", target.basis.get_rotation_quaternion(), 0.57)
 
 func use_aimed(camera: Camera3D, reviewer: Node3D, hit: Dictionary) -> String:
 	var rig := _aimed_rig(camera, hit)
@@ -82,6 +91,9 @@ func _aimed_rig(camera: Camera3D, hit: Dictionary) -> Node3D:
 
 func _reviewer_in_swing(rig: Node3D, position: Vector3) -> bool:
 	var local := rig.to_local(position)
+	if not _lift_panels(rig).is_empty():
+		var frame := rig.find_child("Door frame*", false, false) as MeshInstance3D
+		return frame != null and absf(local.x) < frame.get_aabb().size.x * 0.5 + PLAYER_CLEARANCE and absf(local.z) < 0.62
 	for pivot: Node3D in _pivots(rig):
 		var movement := local - pivot.position
 		var into_opening := -movement.x * signf(pivot.position.x)
@@ -94,4 +106,13 @@ func _reviewer_in_swing(rig: Node3D, position: Vector3) -> bool:
 
 func _pivots(rig: Node3D) -> Array[Node]:
 	return rig.find_children("DoorPivot__*", "Node3D", false, false)
+
+func _lift_panels(rig: Node3D) -> Array[Node]:
+	return rig.find_children("DoorLift__*", "Node3D", false, false)
+
+func _lift_target(rig: Node3D, panel: Node3D, opening: bool) -> Transform3D:
+	if opening:
+		return _open_lift_poses[panel]
+	var suffix := String(panel.name).trim_prefix("DoorLift__")
+	return (rig.get_node("DoorLiftClosed__" + suffix) as Node3D).transform
 
