@@ -1225,7 +1225,8 @@ func _roam_velocity(delta: float, sample_ai: bool) -> Vector3:
 	# A wall slide can have speed without making meaningful progress to the goal.
 	var stalled := is_on_wall() and get_real_velocity().dot(offset) < MIN_WALL_PROGRESS_SPEED * distance
 	_roam_blocked_seconds = _roam_blocked_seconds + delta if stalled else 0.0
-	if distance <= LAB_WAYPOINT_ARRIVAL or _roam_blocked_seconds >= LAB_WALL_STALL_TIME:
+	# The final capped step can round back to the previous world position.
+	if distance <= LAB_WAYPOINT_ARRIVAL + LAB_WAYPOINT_ROUNDING or _roam_blocked_seconds >= LAB_WALL_STALL_TIME:
 		_reset_roam()
 		_play_loop(IDLE)
 		return Vector3.ZERO
