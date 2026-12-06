@@ -80,7 +80,7 @@ const BUILDINGS := [
 	},
 	{
 		"id": "supermarket", "title": "Siêu thị Creek Foods", "file": "Creek Foods/Creek Foods.glb",
-		"spawn": Vector3(-18, 0.2, 24.6), "overview_size": 69.0, "light_height": 3.82,
+		"spawn": Vector3(-18, 0.2, 24.6), "overview_size": 78.0, "light_height": 3.82,
 		"lights": [Vector4(-21.5, -10.5, 8.1, 2.15), Vector4(-12, -11.7, 8.0, 2.0),
 			Vector4(-4, -12, 8.4, 2.0), Vector4(4.5, -11.5, 8.3, 2.0),
 			Vector4(14, -11, 8.4, 2.0), Vector4(22, -11, 8.4, 2.0),
