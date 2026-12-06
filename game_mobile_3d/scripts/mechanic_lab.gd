@@ -221,17 +221,17 @@ const FLOOR_SURFACES := ["grass", "dirt", "stone"]
 
 enum Weapon { SABRE, SWORD, CURVED_GREATSWORD, CROSS_POLLINATOR, GAUNTLETS,
 	CLEAVER, BOW, BASIC_GAUNTLETS, PICKAXE, SHOVEL, AXE }
-# Each pair is the Original wave's mesh radius in metres and its lifetime in seconds.
+# Mesh radius in metres for Original style and lifetime in seconds.
 const AERIAL_SLAM_PROFILES := {
-	Weapon.SABRE: Vector2(GROUND_SLAM_RADIUS, GROUND_SLAM_DURATION),
-	Weapon.SWORD: Vector2(0.72, 0.23),
-	Weapon.CURVED_GREATSWORD: Vector2(0.96, 0.30),
-	Weapon.GAUNTLETS: Vector2(0.72, 0.21),
-	Weapon.CLEAVER: Vector2(0.80, 0.25),
-	Weapon.BASIC_GAUNTLETS: Vector2(0.68, 0.19),
-	Weapon.PICKAXE: Vector2(0.78, 0.23),
-	Weapon.SHOVEL: Vector2(0.88, 0.28),
-	Weapon.AXE: Vector2(0.90, 0.26),
+	Weapon.SABRE: {"radius": GROUND_SLAM_RADIUS, "duration": GROUND_SLAM_DURATION},
+	Weapon.SWORD: {"radius": 0.72, "duration": 0.23},
+	Weapon.CURVED_GREATSWORD: {"radius": 0.96, "duration": 0.30},
+	Weapon.GAUNTLETS: {"radius": 0.72, "duration": 0.21},
+	Weapon.CLEAVER: {"radius": 0.80, "duration": 0.25},
+	Weapon.BASIC_GAUNTLETS: {"radius": 0.68, "duration": 0.19},
+	Weapon.PICKAXE: {"radius": 0.78, "duration": 0.23},
+	Weapon.SHOVEL: {"radius": 0.88, "duration": 0.28},
+	Weapon.AXE: {"radius": 0.90, "duration": 0.26},
 }
 # DT_MeleePropertyDefinition: the current melee profiles share this
 # AttackVariantsResetSeconds value except Shovel, whose profile overrides it.
@@ -2853,9 +2853,10 @@ func _sample_arc_spark_cover(origin: Vector3, prefix := "") -> void:
 
 func _setup_tool_slam_ring() -> void:
 	var radii: Array[float] = [GROUND_SLAM_RADIUS, COMPACT_GROUND_SLAM_RADIUS]
-	for profile: Vector2 in AERIAL_SLAM_PROFILES.values():
-		if profile.x not in radii:
-			radii.append(profile.x)
+	for profile: Dictionary in AERIAL_SLAM_PROFILES.values():
+		var radius: float = profile.radius
+		if radius not in radii:
+			radii.append(radius)
 	for base_radius in radii:
 		for radius: float in [base_radius, base_radius * NEON_SLAM_SCALE]:
 			var mesh := PlaneMesh.new()
@@ -3152,10 +3153,12 @@ static func _stone_caps_share_edge(cap: Rect2, next: Rect2) -> bool:
 
 func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, normal := Vector3.UP,
 		receiver: StaticBody3D = null, compact := false, aerial := false) -> void:
-	var profile := Vector2(COMPACT_GROUND_SLAM_RADIUS if compact else GROUND_SLAM_RADIUS, GROUND_SLAM_DURATION)
+	var radius := COMPACT_GROUND_SLAM_RADIUS if compact else GROUND_SLAM_RADIUS
+	var lifetime := GROUND_SLAM_DURATION
 	if aerial and not compact:
-		profile = AERIAL_SLAM_PROFILES.get(_equipped_weapon, profile)
-	var radius := profile.x
+		var profile: Dictionary = AERIAL_SLAM_PROFILES.get(_equipped_weapon, {})
+		radius = profile.get("radius", radius)
+		lifetime = profile.get("duration", lifetime)
 	if _neon_combat_fx:
 		radius *= NEON_SLAM_SCALE
 	var basis := Basis.looking_at(Vector3.BACK.slide(normal), normal, true)
@@ -3173,7 +3176,7 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 	material.set_shader_parameter(&"neon", _neon_combat_fx)
 	material.set_shader_parameter(&"tint", MovementDust.SURFACE_DUST[surface].lightened(0.36))
 	material.set_shader_parameter(&"neon_palette", MELEE_NEON_PALETTES.get(_equipped_weapon, NeonPalette.ELECTRIC))
-	var duration := profile.y * _tool_slam_duration_scale
+	var duration := lifetime * _tool_slam_duration_scale
 	var receiver_id := receiver.get_instance_id() if receiver != null else 0
 	if wait_for_display:
 		# Keep the most recent cue when a stalled display still has an update waiting.
