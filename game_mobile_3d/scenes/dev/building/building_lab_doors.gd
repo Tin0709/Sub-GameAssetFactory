@@ -67,7 +67,11 @@ func _aimed_rig(camera: Camera3D, hit: Dictionary) -> Node3D:
 		if distance <= 0.1 or distance > limit:
 			continue
 		var gate := local_origin + local_axis * distance
-		var frame := rig.find_child("Timber door frame*", false, false) as MeshInstance3D
+		var frame := rig.find_child("Blue steel door frame*", false, false) as MeshInstance3D
+		if frame == null:
+			frame = rig.find_child("Timber door frame*", false, false) as MeshInstance3D
+		if frame == null:
+			continue
 		var half_width := frame.get_aabb().size.x * 0.5
 		if absf(gate.x) <= half_width and gate.y >= 0.0 and gate.y <= frame.get_aabb().end.y:
 			limit = distance

@@ -42,7 +42,7 @@ func _run() -> void:
 			"Exam 01 - examination couch", "Treatment - patient transfer stretcher", "Reception - workstation"]:
 		_check(_has_transparency(lab.clinic, name, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR), name + " writes depth")
 		_check(not _has_transparency(lab.clinic, name, BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), name + " avoids blend sorting")
-	_check(_has_transparency(lab.clinic, "Timber door leaf - entrance 1", BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), "entrance glass stays translucent")
+	_check(_has_transparency(lab.clinic, "Blue steel door leaf - entrance 1", BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), "entrance glass stays translucent")
 	_check(_has_transparency(lab.clinic, "Lab - petri dish", BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), "Petri dish stays translucent")
 	_check(_has_transparency(lab.clinic, "Lab - specimen rack", BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS), "test tube glass stays translucent")
 	_check(_has_transparency(lab.clinic, "Lab - specimen rack", BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR), "test tube rack writes depth")
@@ -73,6 +73,7 @@ func _run() -> void:
 		var motion := Vector3(door.z, 0, -door.w)
 		var outside := Transform3D(Basis.IDENTITY, midpoint - motion * 0.76)
 		_check(not body.test_move(outside, motion * 1.52, null, 0.001, true), "door %02d clear" % [i + 1])
+	_check(lab.clinic.find_children("Exam ?? - clinical waste bin*", "MeshInstance3D", true, false).is_empty(), "exam rooms have no wheelie bins")
 	await _check_door_assemblies(lab, body, eye)
 	var wall_probe := Transform3D(Basis.IDENTITY, Vector3(3.0, 0.30, 1.0))
 	_check(body.test_move(wall_probe, Vector3(0, 0, -2.5)), "front wall blocks player")
@@ -94,14 +95,16 @@ func _run() -> void:
 	_finish()
 
 func _check_door_assemblies(lab: Node, body: CharacterBody3D, eye: Camera3D) -> void:
-	_check(lab.doors.assemblies.size() == 21, "21 fitted timber assemblies")
+	_check(lab.doors.assemblies.size() == 21, "21 fitted steel door assemblies")
+	var leaf_count := 0
 	for rig: Node3D in lab.doors.assemblies.values():
-		for panel: MeshInstance3D in rig.find_children("Timber door leaf*", "MeshInstance3D", true, false):
-			var has_timber := false
-			for slot in range(panel.mesh.get_surface_count()):
-				has_timber = has_timber or panel.get_active_material(slot).resource_name.ends_with("block/carved_wooden_board")
-			_check(has_timber, String(panel.name) + " uses the shared timber")
+		var frame := rig.find_child("Blue steel door frame*", false, false) as MeshInstance3D
+		_check(_has_blue_steel(frame), String(rig.name) + " has a blue steel frame")
+		for panel: MeshInstance3D in rig.find_children("Blue steel door leaf*", "MeshInstance3D", true, false):
+			leaf_count += 1
+			_check(_has_blue_steel(panel), String(panel.name) + " uses the shared blue steel")
 		lab.doors.set_open(rig, false, true)
+	_check(leaf_count == 25, "25 blue steel door leaves")
 	for i in range(3):
 		await physics_frame
 	for index in range(DOORS.size()):
@@ -138,6 +141,15 @@ func _check_door_assemblies(lab: Node, body: CharacterBody3D, eye: Camera3D) -> 
 	var protected_message: String = lab.doors.use_aimed(eye, body, {"position": eye.global_position, "object": pivot})
 	_check(not protected_message.is_empty() and bool(records.get_meta("door_open")), "door does not swing through the reviewer")
 	lab.set_physics_process(true)
+
+func _has_blue_steel(mesh_instance: MeshInstance3D) -> bool:
+	if mesh_instance == null:
+		return false
+	for slot in range(mesh_instance.mesh.get_surface_count()):
+		var material := mesh_instance.get_active_material(slot) as StandardMaterial3D
+		if material != null and material.resource_name == "Clinic blue door steel":
+			return material.metallic > 0.95 and material.albedo_color.b > material.albedo_color.g and material.albedo_color.g > material.albedo_color.r
+	return false
 
 func _check_coordinates(lab: Node, coordinates: Node, body: CharacterBody3D,
 		overview: Camera3D, eye: Camera3D) -> void:
