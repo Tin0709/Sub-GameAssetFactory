@@ -2156,7 +2156,7 @@ func _project_floor_contact() -> void:
 			_project_sloped_floor_contact(floor_pose, floor_box.size * 0.5)
 		return
 	var repair_corner := not floor_landing_blended and use_baby_floor_anchors and not _limit_first_contact_stretch \
-		and not only_lab_floor and not use_tuned_wall_sweep and _baby_corner_needs_anchor_recovery(true)
+		and not only_lab_floor and not use_tuned_wall_sweep and _baby_corner_needs_anchor_recovery(false)
 	if repair_corner:
 		# Reseat the trapped limb before its floor overlap lifts the entire rig.
 		_recover_baby_wall_anchors()
@@ -2985,13 +2985,14 @@ func _baby_torso_reaches_wall(torso: PhysicalBone3D, core: PhysicsDirectBodyStat
 		and _is_fixed_wall(_projection_hit.get_collider()))
 
 
-func _baby_corner_needs_anchor_recovery(allow_overlap := false) -> bool:
+func _baby_corner_needs_anchor_recovery(reported_contact := true) -> bool:
 	var head: PhysicalBone3D = bodies.Head
 	var head_state := PhysicsServer3D.body_get_direct_state(head.get_rid())
 	if head_state == null:
 		return false
 	var wall_contact := _has_fixed_wall_contact(head_state)
-	if not wall_contact and not allow_overlap:
+	# Reported contacts keep the correction after the floor solve.
+	if wall_contact != reported_contact:
 		return false
 	var core := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
 	if core == null:
