@@ -9,6 +9,7 @@ uniform vec4 tint : source_color = vec4(0.9, 0.79, 0.58, 1.0);
 uniform float progress = 0.0;
 uniform float opacity_scale = 1.0;
 uniform bool neon = false;
+uniform bool aerial = false;
 uniform int neon_palette = 0;
 uniform int clip_count = 0;
 uniform vec3 clip_planes[8];
@@ -154,6 +155,7 @@ void fragment() {
 			- ring_profile_area(band_distances - half_pixel, solid_width, fade_width)) / pixel_width, 0.0, 1.0);
 	float front = bands.x;
 	float skirt = bands.y;
+	float fade_start = 0.05;
 	float strength;
 	if (neon) {
 		float core = bands.z;
@@ -168,8 +170,15 @@ void fragment() {
 		strength = clamp(max(front * 0.64, echo * 0.56) + skirt * 0.18 + core * 0.36, 0.0, 1.0);
 	} else {
 		float thin_rim = smoothstep(thin_rim_threshold, 0.18, pixel_width);
-		ALBEDO = mix(tint.rgb, vec3(0.97, 0.91, 0.77), thin_rim * 0.55 * front);
+		if (aerial) {
+			// Keep the rim visible through the late expansion when it covers few render pixels.
+			float visibility = smoothstep(0.045, 0.115, pixel_width);
+			ALBEDO = mix(tint.rgb, vec3(1.45, 1.23, 0.87), visibility * 0.72 * front);
+			fade_start = mix(fade_start, 0.33, visibility);
+		} else {
+			ALBEDO = mix(tint.rgb, vec3(0.97, 0.91, 0.77), thin_rim * 0.55 * front);
+		}
 		strength = max(front * mix(0.44, 0.66, thin_rim), skirt * 0.20);
 	}
-	ALPHA = strength * (1.0 - smoothstep(0.05, 1.0, progress)) * opacity_scale;
+	ALPHA = strength * (1.0 - smoothstep(fade_start, 1.0, progress)) * opacity_scale;
 }
