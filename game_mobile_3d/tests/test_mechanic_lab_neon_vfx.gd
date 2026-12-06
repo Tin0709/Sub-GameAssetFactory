@@ -349,6 +349,18 @@ func check_circular_slash(lab) -> void:
 	check(circle_error < 0.025, "The unobstructed sweep follows one smooth circle across the entire stroke")
 	check(vertices.has(endpoints[0]) and vertices.has(endpoints[1]) and effects.samples == original,
 		"Shaping a visible sweep leaves the recorded blade poses and both ends intact")
+	effects.ribbon_has_cover = true
+	lab.player.presented_blade_bounds = AABB(Vector3(-4, -4, -4), Vector3(8, 8, 8))
+	lab.player.presented_blade_boxes.assign([{"transform": Transform3D(Basis.IDENTITY, Vector3(0, 0.6, 0.83)),
+		"size": Vector3(0.3, 4, 0.10)}])
+	effects.present()
+	var covered: PackedVector3Array = effects.ribbon.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var covered_apex := 0.0
+	for point in covered:
+		covered_apex = maxf(covered_apex, point.z)
+	check(covered_apex <= 0.501, "Cover at the deeper arc's edge keeps the original clear blade path")
+	lab.player.presented_blade_boxes.clear()
+	effects.ribbon_has_cover = false
 	effects.clear_blade_trail()
 
 func check_rounded_slash_join(lab) -> void:
