@@ -1799,6 +1799,7 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"",
 	var floor_overlap := 0.0
 	var wall_ticks := 0
 	var landed := false
+	var landing_tick := -1
 	var lowest_landed_chest := INF
 	var landed_rebound := 0.0
 	var previous_height := INF
@@ -1818,7 +1819,9 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"",
 		gap_peak = maxf(gap_peak, parent_anchor.origin.distance_to(child_anchor.origin))
 		rig_gap_peak = maxf(rig_gap_peak, rag.max_anchor_error())
 		floor_overlap = maxf(floor_overlap, -rag.minimum_corner_y())
-		landed = landed or zombie._corpse_landed
+		if not landed and zombie._corpse_landed:
+			landed = true
+			landing_tick = i
 		if not landed and is_finite(previous_height):
 			max_airborne_rise = maxf(max_airborne_rise, chest.global_position.y - previous_height)
 		previous_height = chest.global_position.y
@@ -1841,6 +1844,9 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"",
 	if fixture == &"baby_torso_reaching_wall":
 		check(max_airborne_rise < 0.16,
 			"The baby torso avoids a sudden lift at the wall (%.3f m per tick)" % max_airborne_rise)
+	elif fixture == &"baby_hip_turn_against_wall":
+		check(landing_tick >= 0 and landing_tick <= 45,
+			"The deeply turned baby hip still reaches the floor promptly (tick %d)" % landing_tick)
 	print("LAB_SABRE_CORNER_ANCHOR baby=", spawn_baby, " part=", part, " fixture=", fixture, " gap_m=", gap_peak, " rig_gap_m=", rig_gap_peak,
 		" wall_ticks=", wall_ticks, " floor_overlap_m=", floor_overlap, " landed_rebound_m=", landed_rebound,
 		" strike=", death_strike, " strength=", strike_strength)
