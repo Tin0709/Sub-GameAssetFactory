@@ -55,6 +55,8 @@ const SPLASH_FLASH_BODY_MARGIN := 0.12
 const SPLASH_FLASH_MIN_SCALE := 0.45
 const SPLASH_NUMBER_UNDIMMED_COUNT := 12
 const SPLASH_NUMBER_MIN_OPACITY := 0.58
+const AERIAL_NUMBER_FOCUS_MIN_HITS := 4
+const AERIAL_SECONDARY_NUMBER_OPACITY := 0.78
 const GROUND_SLAM_RADIUS := 0.68
 const COMPACT_GROUND_SLAM_RADIUS := 0.54
 const NEON_SLAM_SCALE := 2.25
@@ -3817,6 +3819,8 @@ func _present_melee_feedback(display_time: float) -> void:
 	var ready_time := display_time + ContactSparks.CONTACT_TIME_EPSILON
 	var splashes_by_strike: Dictionary[int, int] = {}
 	var visible_splashes_by_strike: Dictionary[int, float] = {}
+	var aerial_full_hits: Dictionary[int, int] = {}
+	var closest_aerial_hit: Dictionary[int, Dictionary] = {}
 	var measure_view := (_pending_melee_feedback.size() > 1 and _neon_combat_fx
 		and camera.size < CLOSE_CAMERA_FRAMING_SIZE and camera.projection == Camera3D.PROJECTION_ORTHOGONAL)
 	var view := camera.get_viewport().get_visible_rect() if measure_view else Rect2()
@@ -3824,11 +3828,19 @@ func _present_melee_feedback(display_time: float) -> void:
 		for visual in _pending_melee_feedback:
 			if visual.time > ready_time:
 				break
-			if visual.splash and is_instance_valid(visual.zombie) and not visual.zombie.is_queued_for_deletion():
+			if not is_instance_valid(visual.zombie) or visual.zombie.is_queued_for_deletion():
+				continue
+			if visual.splash:
 				splashes_by_strike[visual.serial] = splashes_by_strike.get(visual.serial, 0) + 1
 				if measure_view:
 					var weight := _visible_splash_area(visual.zombie, view)
 					visible_splashes_by_strike[visual.serial] = visible_splashes_by_strike.get(visual.serial, 0.0) + weight
+			elif visual.has("spark_priority_distance_squared"):
+				# The aerial contact supplies its distance from the centre of impact.
+				aerial_full_hits[visual.serial] = aerial_full_hits.get(visual.serial, 0) + 1
+				var closest: Dictionary = closest_aerial_hit.get(visual.serial, {})
+				if closest.is_empty() or visual.spark_priority_distance_squared < closest.spark_priority_distance_squared:
+					closest_aerial_hit[visual.serial] = visual
 	var presented := 0
 	for visual in _pending_melee_feedback:
 		if visual.time > ready_time:
@@ -3854,7 +3866,14 @@ func _present_melee_feedback(display_time: float) -> void:
 					visual.peak = lerpf(maxf(visual.peak, SPLASH_FLASH_SMALL_GROUP_PEAK), visual.peak, crowd_weight)
 				if count > SPLASH_NUMBER_UNDIMMED_COUNT:
 					number_opacity = maxf(SPLASH_NUMBER_MIN_OPACITY, sqrt(float(SPLASH_NUMBER_UNDIMMED_COUNT) / count))
-			visual.zombie.show_deferred_hit(visual, number_opacity)
+			# In a dense dive, let the central number linger and show every other
+			# hit on its original target with the shorter popup.
+			var short_number: bool = not visual.splash and visual.has("spark_priority_distance_squared") \
+					and aerial_full_hits.get(visual.serial, 0) >= AERIAL_NUMBER_FOCUS_MIN_HITS \
+					and visual.zombie != closest_aerial_hit[visual.serial].zombie
+			if short_number:
+				number_opacity = AERIAL_SECONDARY_NUMBER_OPACITY
+			visual.zombie.show_deferred_hit(visual, number_opacity, short_number)
 		presented += 1
 	if presented == _pending_melee_feedback.size():
 		_pending_melee_feedback.clear()

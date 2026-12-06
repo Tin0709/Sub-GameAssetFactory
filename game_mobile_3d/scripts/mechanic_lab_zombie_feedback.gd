@@ -43,12 +43,12 @@ func _create_individual_bar() -> void:
 	bar.position.y = HealthBars.BAR_HEIGHT
 
 func show_hit(amount: int, remaining: int, maximum: int, hit_index: int, origin: Vector3,
-		splash := false, number_opacity := 1.0, splash_anchor := Vector3.INF) -> void:
+		splash := false, number_opacity := 1.0, splash_anchor := Vector3.INF, short_number := false) -> void:
 	var latest := hit_index > _health_hit_index
 	show_hit_health(remaining, maximum, hit_index)
 	if latest and not splash and health_bars != null:
 		health_bars.mark_direct_hit(self if remaining > 0 else null)
-	_spawn_number(amount, origin, splash, number_opacity, splash_anchor)
+	_spawn_number(amount, origin, splash or short_number, number_opacity, splash_anchor)
 
 func show_hit_health(remaining: int, maximum: int, hit_index: int) -> void:
 	# A projectile can present a newer hit while a melee pose is still in flight.
