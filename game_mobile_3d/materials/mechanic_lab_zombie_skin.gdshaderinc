@@ -1,5 +1,6 @@
 uniform sampler2D living_skin : source_color, filter_nearest, repeat_enable;
 uniform sampler2D corpse_skin : source_color, filter_nearest, repeat_disable;
+uniform float skin_eye_emission = 0.0;
 // Preserve the corpse tint across skin swaps. Flash uses slot zero.
 instance uniform float desaturation : instance_index(1) = 0.0;
 
@@ -18,11 +19,14 @@ void fragment() {
 		discard;
 	}
 #endif
-	vec3 color = desaturation > 0.0 ? texture(corpse_skin, UV).rgb : texture(living_skin, UV).rgb;
+	vec4 skin = desaturation > 0.0 ? texture(corpse_skin, UV) : texture(living_skin, UV);
+	vec3 color = skin.rgb;
 	float gray = dot(color, vec3(0.2126, 0.7152, 0.0722));
 	ALBEDO = mix(color, vec3(gray), desaturation);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.5;
+	// In the custom atlas, alpha marks the texels that glow in the Blender skin.
+	EMISSION = skin_eye_emission * skin.a * color * (1.0 - desaturation);
 #ifdef ZOMBIE_HIT_FLASH
 	// Blend the existing unlit flash into the lit skin in Forward Mobile.
 	float opacity = hit_flash * 0.88;
@@ -31,10 +35,10 @@ void fragment() {
 		// Leave the shadowed texels darker and carry the skin color into the flash.
 		float lift = min(0.25 + gray * 0.85, 0.90);
 		AO = 1.0 - opacity * 0.45;
-		EMISSION = opacity * (vec3(flash_red, 1.70, 0.55) * lift + color * 1.05);
+		EMISSION += opacity * (vec3(flash_red, 1.70, 0.55) * lift + color * 1.05);
 	} else {
 		AO = 1.0 - opacity;
-		EMISSION = vec3(flash_red, 1.93, 0.70) * opacity;
+		EMISSION += vec3(flash_red, 1.93, 0.70) * opacity;
 	}
 #endif
 }

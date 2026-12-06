@@ -392,27 +392,29 @@ static func prepare_lab_skin(model: Node, mesh_name := "SK_Zombie") -> ShaderMat
 	var skin := mesh.get_active_material(0) as StandardMaterial3D if mesh != null else null
 	if skin == null or skin.albedo_texture == null:
 		return null
+	if RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
+		_share_mobile_skin_vertex_format(mesh)
+	mesh.material_override = make_lab_skin(skin.albedo_texture)
+	return mesh.material_override.get_meta(LAB_FLASH_SKIN_META, null)
+
+static func make_lab_skin(texture: Texture2D, eye_emission := 0.0) -> ShaderMaterial:
 	# Pack the same material for the living and ragdoll states.
-	var material := ShaderMaterial.new()
-	material.shader = LAB_SKIN_SHADER
-	material.set_shader_parameter("living_skin", skin.albedo_texture)
-	material.set_shader_parameter("corpse_skin", skin.albedo_texture)
-	var fade := ShaderMaterial.new()
-	fade.shader = LAB_SKIN_FADE_SHADER
-	fade.set_shader_parameter("living_skin", skin.albedo_texture)
-	fade.set_shader_parameter("corpse_skin", skin.albedo_texture)
+	var material := _make_lab_skin_material(LAB_SKIN_SHADER, texture, eye_emission)
+	var fade := _make_lab_skin_material(LAB_SKIN_FADE_SHADER, texture, eye_emission)
 	material.set_meta(LAB_FADE_SKIN_META, fade)
-	var flash: ShaderMaterial
 	if RenderingServer.get_current_rendering_method() == &"mobile":
-		if DisplayServer.get_name() != "headless":
-			_share_mobile_skin_vertex_format(mesh)
-		flash = ShaderMaterial.new()
-		flash.shader = LAB_SKIN_FLASH_SHADER
-		flash.set_shader_parameter("living_skin", skin.albedo_texture)
-		flash.set_shader_parameter("corpse_skin", skin.albedo_texture)
+		var flash := _make_lab_skin_material(LAB_SKIN_FLASH_SHADER, texture, eye_emission)
 		material.set_meta(LAB_FLASH_SKIN_META, flash)
-	mesh.material_override = material
-	return flash
+	return material
+
+static func _make_lab_skin_material(shader: Shader, texture: Texture2D, eye_emission: float) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter(&"living_skin", texture)
+	material.set_shader_parameter(&"corpse_skin", texture)
+	if eye_emission > 0.0:
+		material.set_shader_parameter(&"skin_eye_emission", eye_emission)
+	return material
 
 static func _share_mobile_skin_vertex_format(mesh: MeshInstance3D) -> void:
 	var source := mesh.mesh as ArrayMesh
