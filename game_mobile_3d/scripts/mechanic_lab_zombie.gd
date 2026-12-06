@@ -737,7 +737,7 @@ func _physics_process(delta: float) -> void:
 			_update_walk_blocker(destination)
 	_update_air_animation(travel)
 	if in_lab:
-		_update_stalled_gait(delta, was_grounded)
+		_update_stalled_gait(delta, was_grounded, Vector3.ZERO if pushed else travel)
 	var held_pose := _advance_animation(delta, travel, in_lab)
 	if _actions_landing_time >= 0.0:
 		_advance_landing(delta)
@@ -2012,7 +2012,7 @@ func _play_gait() -> void:
 	animation.play(clip, 0.13)
 	animation.seek(phase * animation.current_animation_length)
 
-func _update_stalled_gait(delta: float, was_grounded: bool) -> void:
+func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZERO) -> void:
 	_release_stride_left = maxf(0.0, _release_stride_left - delta)
 	var grounded := is_on_floor()
 	var air_clip := _is_air_clip(animation.assigned_animation)
@@ -2031,6 +2031,11 @@ func _update_stalled_gait(delta: float, was_grounded: bool) -> void:
 	var current := global_position
 	var point := Vector2(current.x, current.z)
 	if not _stalled_gait_anchor.is_finite():
+		_stalled_gait_anchor = point
+	if not _skipped_blocked_step and is_on_wall() \
+			and motion.dot(travel) < -MIN_WALL_PROGRESS_SPEED * travel.length():
+		# A contact can push the capsule backward while the zombie is trying to
+		# move forward. Rebase the anchor so that displacement cannot restart its gait.
 		_stalled_gait_anchor = point
 	# Small collision corrections can report motion for one tick while the
 	# capsule stays in place. Require net travel or an unobstructed stride.
