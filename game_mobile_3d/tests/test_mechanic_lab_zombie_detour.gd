@@ -1439,9 +1439,10 @@ func check_paired_retreat_pockets() -> void:
 	await check_paired_retreat_pocket(false, false)
 	await check_paired_retreat_pocket(true, false)
 	await check_paired_retreat_pocket(false, true)
+	await check_paired_retreat_pocket(false, false, true)
 
 
-func check_paired_retreat_pocket(baby: bool, rear_blocked: bool) -> void:
+func check_paired_retreat_pocket(baby: bool, rear_blocked: bool, moving_blocker := false) -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -1495,6 +1496,8 @@ func check_paired_retreat_pocket(baby: bool, rear_blocked: bool) -> void:
 	var retreat := 0.0
 	var hit_tick := -1
 	var turn_clearance := -1.0
+	var blocker_moved := false
+	var intercepting_peer := group.get_child(points.size()) as ZOMBIE
 	var turn_query := PhysicsShapeQueryParameters3D.new()
 	turn_query.shape = chaser._live_capsule
 	turn_query.collision_mask = ZOMBIE.LEVEL_COLLISION_MASK | ZOMBIE.LIVING_ZOMBIE_LAYER
@@ -1502,6 +1505,14 @@ func check_paired_retreat_pocket(baby: bool, rear_blocked: bool) -> void:
 	for tick in 300:
 		var follow_on := chaser._chase_detour_next
 		var start_center := chaser.combat_center()
+		if moving_blocker and not blocker_moved and follow_on.is_finite() \
+				and chaser.global_position.distance_squared_to(chaser._chase_detour) < 0.16 ** 2:
+			# Occupy a leg the chaser has already planned just before it reaches the turn.
+			var intercept := chaser._chase_detour.lerp(follow_on, 0.32)
+			intercepting_peer.global_position = Vector3(intercept.x, 0.02, intercept.z)
+			PhysicsServer3D.body_set_state(intercepting_peer.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM,
+				intercepting_peer.global_transform)
+			blocker_moved = true
 		await physics_frame
 		if turn_clearance < 0.0 and follow_on.is_finite() and chaser._chase_detour == follow_on:
 			turn_query.transform = Transform3D(Basis.IDENTITY, start_center)
@@ -1517,12 +1528,15 @@ func check_paired_retreat_pocket(baby: bool, rear_blocked: bool) -> void:
 			failures.append("A rear blocker must close the two-contact retreat")
 	elif retreat < 0.35 or damage != [ZOMBIE.BABY_MELEE_DAMAGE if baby else ZOMBIE.MELEE_DAMAGE]:
 		failures.append("The chaser should find the shared retreat and reach melee (baby: %s)" % baby)
-	elif not baby and hit_tick >= 200:
+	elif not baby and not moving_blocker and hit_tick >= 200:
 		failures.append("The adult should turn toward melee before reaching the far end of the flank")
+	if moving_blocker and (not blocker_moved or hit_tick < 0 or hit_tick >= 260):
+		failures.append("The adult should find a clear way around a peer that entered its second leg")
 	if not rear_blocked and turn_clearance < 0.99:
 		failures.append("The second leg must be clear at the actual turn (baby: %s)" % baby)
 	print("LAB_PAIRED_RETREAT_CASE baby=", baby, " rear_blocked=", rear_blocked,
-		" retreat_m=", retreat, " hit_tick=", hit_tick, " damage=", damage, " turn_clearance=", turn_clearance)
+		" moving_blocker=", moving_blocker, " retreat_m=", retreat, " hit_tick=", hit_tick,
+		" damage=", damage, " turn_clearance=", turn_clearance)
 	lab.free()
 	await physics_frame
 
