@@ -148,7 +148,8 @@ func _has_blue_steel(mesh_instance: MeshInstance3D) -> bool:
 	for slot in range(mesh_instance.mesh.get_surface_count()):
 		var material := mesh_instance.get_active_material(slot) as StandardMaterial3D
 		if material != null and material.resource_name == "Clinic blue door steel":
-			return material.metallic > 0.95 and material.albedo_color.b > material.albedo_color.g and material.albedo_color.g > material.albedo_color.r
+			var paint := material.albedo_color
+			return paint.b > paint.g and paint.g > paint.r and material.roughness < 0.6
 	return false
 
 func _check_coordinates(lab: Node, coordinates: Node, body: CharacterBody3D,
@@ -203,7 +204,7 @@ func _check(condition: bool, evidence: String) -> void:
 
 func _finish() -> void:
 	if failures.is_empty():
-		print("BUILDING LAB PASS: 23 doors, full clinic, flat plot, both cameras, roof cutaway, grounded walk, coordinate hit tests, inspection zoom and 21 fitted timber doors")
+		print("BUILDING LAB PASS: 23 traversable openings, 21 fitted blue steel assemblies, 25 door leaves, both cameras, roof cutaway, grounded walk, coordinates and zoom")
 	else:
 		for failure in failures:
 			push_error("Building Lab check failed: " + failure)
