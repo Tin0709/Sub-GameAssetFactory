@@ -3615,6 +3615,29 @@ func _grounded_cue_pose_at(sample_time: float) -> Transform3D:
 			heading -= previous_axis.signed_angle_to(current_axis, Vector3.UP) * (1.0 - alpha)
 	return Transform3D(Basis(Vector3.UP, heading), origin)
 
+func _aerial_wave_support(support: Dictionary, serial: int) -> Dictionary:
+	if support.is_empty() or _slam_burst_serial != serial or not _impact_receiver_exists(_slam_burst_receiver_id):
+		return {}
+	if support.has("receiver") and not is_instance_valid(support.receiver):
+		return {}
+	var landing_cap := support.get("receiver") as StaticBody3D
+	if landing_cap != null and landing_cap.is_queued_for_deletion():
+		return {}
+	# The original cue can overrun the floor or point into a wall. The sampled
+	# ground burst already accounts for the wall and can share its valid contact.
+	var body := instance_from_id(_slam_burst_receiver_id) as CollisionObject3D if _slam_burst_receiver_id != 0 else null
+	var contact := _ground_surface_contact(body, _slam_burst_point, _slam_burst_normal)
+	if contact.is_empty():
+		return support
+	var impact_cap := contact.get("receiver") as StaticBody3D
+	if impact_cap == landing_cap:
+		contact.surface = support.surface
+		return contact
+	if _ground_cue_crosses_stone_caps(landing_cap, impact_cap, support.position, contact.position):
+		return contact
+	return support
+
+
 func _show_tool_ground_cues() -> void:
 	var clock: float = player.effects.clock
 	var waiting := 0
@@ -3652,6 +3675,8 @@ func _show_tool_ground_cues() -> void:
 		var forward: Vector3 = _tool_touchdown.forward if event.landing else pose.basis.z
 		var support: Dictionary = _tool_touchdown.surface_contact if event.landing else _floor_landing_contact_at(origin)
 		var contact := _tool_ground_contact(cue.offset, forward, origin, support)
+		if contact.is_empty() and event.landing and cue.effect == MeleeTools.GroundEffect.SHOCKWAVE:
+			contact = _aerial_wave_support(support, event.serial)
 		if contact.is_empty():
 			continue
 		var elapsed_ticks: float = (clock - sample_time) / get_physics_process_delta_time()
