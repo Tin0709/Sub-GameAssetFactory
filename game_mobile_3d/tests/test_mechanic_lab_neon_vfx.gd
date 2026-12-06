@@ -51,7 +51,9 @@ func run() -> void:
 func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 	var actor: CharacterBody3D = lab.player
 	var ring: MeshInstance3D = lab._tool_slam_ring
-	var fallback_weapons := [lab.Weapon.SWORD, lab.Weapon.GAUNTLETS, lab.Weapon.BASIC_GAUNTLETS, lab.Weapon.AXE]
+	var edge_weapons := [lab.Weapon.SWORD, lab.Weapon.GAUNTLETS, lab.Weapon.BASIC_GAUNTLETS, lab.Weapon.AXE]
+	var melee_weapons := edge_weapons + [lab.Weapon.SABRE, lab.Weapon.CURVED_GREATSWORD,
+		lab.Weapon.CLEAVER, lab.Weapon.PICKAXE, lab.Weapon.SHOVEL]
 	for raised: bool in [false, true]:
 		lab.reset_player()
 		await physics_frame
@@ -63,7 +65,8 @@ func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 		for neon: bool in [true, false]:
 			menu.select(menu.get_item_index(int(neon)))
 			menu.item_selected.emit(menu.selected)
-			var weapons := fallback_weapons if raised else fallback_weapons + [lab.Weapon.SABRE]
+			var weapons := edge_weapons if raised else melee_weapons
+			var measured: Dictionary[int, Vector2] = {}
 			for slot: int in weapons:
 				lab.reset_player()
 				lab._select_weapon(slot)
@@ -98,6 +101,12 @@ func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 					await process_frame
 					if ring.visible and not was_visible:
 						starts += 1
+						var plane := ring.mesh as PlaneMesh
+						var radius := plane.size.x * 0.5
+						measured[slot] = Vector2(radius, lab._tool_slam_duration)
+						check(is_equal_approx(radius, lab._tool_slam_radius)
+							and is_equal_approx(plane.size.y * 0.5, radius),
+							"The circular wave mesh matches its physics cover radius for " + context)
 						check(landings.size() == 1 and lab._tool_slam_material.get_shader_parameter("neon") == neon,
 							"The aerial wave follows a landing and uses its selected style for " + context)
 						if raised:
@@ -106,7 +115,17 @@ func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 								"The stone cap clips its aerial wave at the edge for " + context)
 					was_visible = ring.visible
 				check(landings.size() == 1 and starts == 1, "Exactly one aerial shockwave for " + context)
-				print("AERIAL_SHOCKWAVE ", context, " landings=", landings.size(), " waves=", starts)
+				print("AERIAL_SHOCKWAVE ", context, " landings=", landings.size(), " waves=", starts,
+					" radius_and_life=", measured.get(slot, Vector2.ZERO))
+			if not raised and measured.size() == melee_weapons.size():
+				var basic: Vector2 = measured[lab.Weapon.BASIC_GAUNTLETS]
+				var sword: Vector2 = measured[lab.Weapon.SWORD]
+				var axe: Vector2 = measured[lab.Weapon.AXE]
+				var curved: Vector2 = measured[lab.Weapon.CURVED_GREATSWORD]
+				check(basic.y < sword.y and sword.y < axe.y and axe.y < curved.y,
+					"Light and heavy aerial strikes have distinct lifetimes (Neon: %s)" % neon)
+				check(axe.x > sword.x * 1.20 and curved.x > axe.x,
+					"Heavy blades produce a broader ring than the Sword (Neon: %s)" % neon)
 	lab.reset_player()
 	lab._select_arena_layout(0)
 
