@@ -47,18 +47,21 @@ func check_open_ground_turn(baby: bool) -> void:
 	player.global_position = actor.global_position + Vector3(0.10, 0.0, -4.5)
 	PhysicsServer3D.body_set_state(player.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, player.global_transform)
 	var phase := actor.animation.current_animation_position
+	var pose := pursuit_bone_poses(actor)
 	var turning := 0
 	var held := 0
 	for i in 10:
 		await physics_frame
 		var current_phase := actor.animation.current_animation_position
+		var current_pose := pursuit_bone_poses(actor)
 		var motion := actor.get_real_velocity().slide(Vector3.UP)
 		if actor.is_on_floor() and not actor.is_on_wall() and motion.length_squared() > 1.0 \
 				and motion.dot(actor.global_basis.z) < 0.0 and actor.animation.current_animation in ZOMBIE.WALK_STEP_NOTIFIES \
 				and lab.camera.is_position_in_frustum(actor.combat_center()):
 			turning += 1
-			held += int(is_equal_approx(phase, current_phase))
+			held += int(is_equal_approx(phase, current_phase) or current_pose == pose)
 		phase = current_phase
+		pose = current_pose
 	if turning < 2 or held > 0:
 		failures.append("The visible A&S stride should advance on an open ground reversal (baby=%s)" % baby)
 	print("LAB_OPEN_GROUND_STRIDE baby=", baby, " turning_ticks=", turning, " held_ticks=", held)
