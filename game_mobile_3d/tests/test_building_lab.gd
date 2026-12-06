@@ -37,6 +37,15 @@ func _run() -> void:
 		print(lab.get_node("HUD/Status").text)
 		_finish()
 		return
+	# Texture alpha on solid Doomsday props is cutout coverage. Only real glass uses blending.
+	for name in ["Waiting - row seat", "Waiting - courtesy wheelchair", "Waiting - literature table",
+			"Exam 01 - examination couch", "Treatment - patient transfer stretcher", "Reception - workstation"]:
+		_check(_has_transparency(lab.clinic, name, BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR), name + " writes depth")
+		_check(not _has_transparency(lab.clinic, name, BaseMaterial3D.TRANSPARENCY_ALPHA), name + " avoids blend sorting")
+	_check(_has_transparency(lab.clinic, "Sliding entry glazing", BaseMaterial3D.TRANSPARENCY_ALPHA), "entrance glass stays translucent")
+	_check(_has_transparency(lab.clinic, "Lab - petri dish", BaseMaterial3D.TRANSPARENCY_ALPHA), "Petri dish stays translucent")
+	_check(_has_transparency(lab.clinic, "Lab - specimen rack", BaseMaterial3D.TRANSPARENCY_ALPHA), "test tube glass stays translucent")
+	_check(_has_transparency(lab.clinic, "Lab - specimen rack", BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR), "test tube rack writes depth")
 	_check(overview.current and overview.projection == Camera3D.PROJECTION_ORTHOGONAL, "normal top-down default")
 	var environment := (lab.get_node("World") as WorldEnvironment).environment
 	var sun := lab.get_node("Sun") as DirectionalLight3D
@@ -77,6 +86,16 @@ func _run() -> void:
 	lab.set_first_person(false)
 	_check(overview.current and body.position.z < -4.5, "mode switch keeps player inside")
 	_finish()
+
+func _has_transparency(clinic: Node, name: String, mode: BaseMaterial3D.Transparency) -> bool:
+	var instance := clinic.find_child(name, true, false) as MeshInstance3D
+	if instance == null:
+		return false
+	for index in range(instance.mesh.get_surface_count()):
+		var surface := instance.get_active_material(index) as StandardMaterial3D
+		if surface != null and surface.transparency == mode:
+			return true
+	return false
 
 func _check(condition: bool, evidence: String) -> void:
 	if not condition:
