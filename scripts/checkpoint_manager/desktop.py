@@ -22,7 +22,7 @@ from .blender_bridge import BlenderBridge, BridgeMonitor, BridgeStatus
 from .blender_views import BlenderViewLauncher, VIEW_LABELS
 
 
-GODOT_SCENE_LABELS = {'godot': 'gameplay chính', 'mechanic-lab': 'MechanicLab', 'the-creek': 'The Creek'}
+GODOT_SCENE_LABELS = {'godot': 'gameplay chính', 'mechanic-lab': 'MechanicLab', 'the-creek': 'The Creek', 'building-lab': 'Building'}
 
 
 def godot_scene_path(key):
@@ -159,6 +159,7 @@ class CheckpointApp:
         self.gameplay_process = None
         self.mechanic_lab_process = None
         self.the_creek_process = None
+        self.building_lab_process = None
         self._build()
         self.bridge_monitor = BridgeMonitor(bridge or BlenderBridge(self.state_dir))
         root.protocol('WM_DELETE_WINDOW', self.close)
@@ -174,8 +175,8 @@ class CheckpointApp:
     def log(self, message):
         message = redact(message)
         stamp = datetime.now().strftime('%H:%M:%S')
-        if message.startswith(('Blender MCP:', 'Đã chạy gameplay', 'Đã chạy MechanicLab', 'Đã chạy The Creek',
-                               'Không mở được gameplay', 'Không mở được MechanicLab', 'Không mở được The Creek',
+        if message.startswith(('Blender MCP:', 'Đã chạy gameplay', 'Đã chạy MechanicLab', 'Đã chạy The Creek', 'Đã chạy Building',
+                               'Không mở được gameplay', 'Không mở được MechanicLab', 'Không mở được The Creek', 'Không mở được Building',
                                'Đã mở ', 'Đã copy path')):
             kind = 'tool'
         elif any(message.startswith(config.name + ':') for config in self.configs) or 'tự commit' in message.lower():
@@ -463,6 +464,11 @@ class CheckpointApp:
     def open_the_creek(self):
         self.the_creek_process = self._launch_godot(
             'the-creek', GODOT_SCENE_LABELS['the-creek'], 'godot-the-creek.log', self.the_creek_process
+        )
+
+    def open_building_lab(self):
+        self.building_lab_process = self._launch_godot(
+            'building-lab', GODOT_SCENE_LABELS['building-lab'], 'godot-building-lab.log', self.building_lab_process
         )
 
     def _launch_godot(self, scene, label, log_file, process):

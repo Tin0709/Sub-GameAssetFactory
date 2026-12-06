@@ -24,8 +24,9 @@ ROUTES = {'/': ('index.html', 'text/html; charset=utf-8'),
           '/devdock.png': ('../assets/devdock-64.png', 'image/png'),
           '/devdock.ico': ('../assets/devdock-transparent.ico', 'image/x-icon')}
 REPO_ACTIONS = {'repo-refresh', 'changes', 'commit', 'push'}
-GODOT_COPY_ACTIONS = {'copy-godot': 'godot', 'copy-mechanic-lab': 'mechanic-lab', 'copy-the-creek': 'the-creek'}
-SIMPLE_ACTIONS = {'godot', 'mechanic-lab', 'the-creek', 'start-mcp', 'check-mcp', 'refresh', 'all-on', 'all-off'}
+GODOT_COPY_ACTIONS = {'copy-godot': 'godot', 'copy-mechanic-lab': 'mechanic-lab', 'copy-the-creek': 'the-creek',
+                      'copy-building-lab': 'building-lab'}
+SIMPLE_ACTIONS = {'godot', 'mechanic-lab', 'the-creek', 'building-lab', 'start-mcp', 'check-mcp', 'refresh', 'all-on', 'all-off'}
 REPO_NAMES = {'gaf': 'GameAssetFactory', 'tacz': 'TaCZ Research'}
 
 
@@ -317,7 +318,8 @@ class WebWindow:
         app = self.app
         action = data['action']
         simple = {'godot': app.open_main_gameplay, 'mechanic-lab': app.open_mechanic_lab,
-                  'the-creek': app.open_the_creek, 'start-mcp': app.start_blender,
+                  'the-creek': app.open_the_creek, 'building-lab': app.open_building_lab,
+                  'start-mcp': app.start_blender,
                   'check-mcp': app.refresh_blender, 'all-on': app.resume_all, 'all-off': app.pause_all}
         if action in simple:
             simple[action]()
