@@ -32,7 +32,7 @@ var _gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 @onready var status: Label = $HUD/Status
 
 func _ready() -> void:
-	DisplayServer.window_set_title("Building - Creek Clinic")
+	get_window().set_deferred("title", "Building - Creek Clinic")
 	_apply_world_map_daylight()
 	overview_button.pressed.connect(set_first_person.bind(false))
 	eye_button.pressed.connect(set_first_person.bind(true))
@@ -43,6 +43,7 @@ func _ready() -> void:
 	if model_error == OK:
 		clinic = imported
 		add_child(clinic)
+		print("Building Lab ready: Creek Clinic (%d meshes)" % clinic.geometry_count)
 	else:
 		imported.free()
 		status.text = "Không tải được Creek Clinic (%s). Tệp GLB:
