@@ -38,10 +38,17 @@ func _run() -> void:
 		_finish()
 		return
 	_check(overview.current and overview.projection == Camera3D.PROJECTION_ORTHOGONAL, "normal top-down default")
+	var environment := (lab.get_node("World") as WorldEnvironment).environment
+	var sun := lab.get_node("Sun") as DirectionalLight3D
+	_check(root.msaa_3d == Viewport.MSAA_2X, "WorldMap 2x MSAA")
+	_check(environment.adjustment_color_correction == preload("res://assets/graphics/meadow_daylight_v5/day_balanced.res"), "WorldMap daylight LUT")
+	_check(environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC and is_equal_approx(environment.tonemap_exposure, 0.96), "WorldMap tone mapping")
+	_check(sun.shadow_enabled and sun.directional_shadow_max_distance > 70.0, "overview shadow coverage")
 	var prior_position := body.position
 	lab.set_first_person(true)
 	_check(eye.current and eye.position.is_equal_approx(Vector3(0, 1.65, 0)), "eye-level perspective")
 	_check(body.position.is_equal_approx(prior_position), "camera preserves position")
+	_check(is_equal_approx(sun.directional_shadow_max_distance, 29.0), "WorldMap walking shadow range")
 	lab.set_first_person(false)
 	lab.toggle_roof()
 	_check(not lab.clinic.roof.visible, "top-down roof cutaway")
