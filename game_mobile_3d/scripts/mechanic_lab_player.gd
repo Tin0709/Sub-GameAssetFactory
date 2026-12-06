@@ -21,6 +21,8 @@ signal tool_recovery_landing_cue(serial: int, sample_time: float)
 
 const BOW_MIN_DRAW_SECONDS := 0.10
 const BOW_DRAW_BLEND_SECONDS := 0.12
+const BOW_RECOVERY_TAP_SECONDS := 0.16
+enum BowRecoveryInput { NONE, PRESSED, RELEASED }
 const IDLE_GESTURE_BLEND_SECONDS := 0.18
 const MIN_WALL_STEP_PROGRESS := 0.10
 const BRAKE_MIN_SPEED := 5.0
@@ -87,6 +89,7 @@ var _bow_held_seconds := 0.0
 var _bow_charge_ready_time := INF
 var _bow_draw_seconds := 0.0
 var _bow_recovery := 0.0
+var _bow_recovery_input := BowRecoveryInput.NONE
 var _bow_action_time := 0.0
 var _bow_aim_tick := -1
 var _bow_aim: Variant
@@ -679,11 +682,17 @@ func attack(value: bool) -> void:
 		_step_attack_held = value and _step_attack_left >= 0.0
 		return
 	if bow_equipped:
-		if value and not bow_busy():
-			_begin_bow_draw()
-		elif not value and _bow_drawing:
+		if value:
+			if not bow_busy():
+				_begin_bow_draw()
+			elif not _bow_down and _bow_recovery > 0.0 and _bow_recovery <= BOW_RECOVERY_TAP_SECONDS \
+					and _bow_recovery_input == BowRecoveryInput.NONE:
+				_bow_recovery_input = BowRecoveryInput.PRESSED
+		elif _bow_drawing:
 			# The next press can start a later draw, but cannot undo this release.
 			_bow_release_pending = true
+		elif _bow_recovery_input == BowRecoveryInput.PRESSED:
+			_bow_recovery_input = BowRecoveryInput.RELEASED
 		_bow_down = value
 		return
 	_dispatch_attack(value, true)
@@ -760,6 +769,7 @@ func release_inputs() -> void:
 	_bow_drawing = false
 	_bow_release_pending = false
 	_bow_recovery = 0.0
+	_bow_recovery_input = BowRecoveryInput.NONE
 	_bow_charge_ready_time = INF
 	bow_release_pose_time = INF
 	super.release_inputs()
@@ -899,8 +909,14 @@ func _animate(delta: float) -> void:
 			_bow_recovery -= recovery_step
 			_bow_action_time = minf(Bow.RELEASE_END, _bow_action_time + recovery_step)
 			draw_step -= recovery_step
-			if _bow_recovery <= 0.0 and _bow_down:
-				_begin_bow_draw()
+			if _bow_recovery <= 0.0:
+				var tapped := _bow_recovery_input == BowRecoveryInput.RELEASED
+				_bow_recovery_input = BowRecoveryInput.NONE
+				if _bow_down or tapped:
+					_begin_bow_draw()
+					# A later press may be held through the queued tap. The tap's
+					# release still belongs to this arrow.
+					_bow_release_pending = tapped and _bow_drawing
 		if _bow_drawing:
 			_bow_draw_seconds += draw_step
 			if not _bow_release_pending:
