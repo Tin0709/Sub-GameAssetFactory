@@ -411,9 +411,9 @@ func _shoulder_wall_penetration(arm: PhysicalBone3D, state: PhysicsDirectBodySta
 	return overlap
 
 func _recover_ordinary_shoulder_entry() -> void:
-	# A deep overlap before the first reported contact can kick the arm
-	# away while the chest is still approaching. Reduce the penetration
-	# along the wall normal and let the solver supply the contact impulse.
+	# A deep overlap can kick the arm away while the chest is still approaching.
+	# A shoulder that was corrected in flight can still enter the wall on its
+	# first reported contact. Let the solver supply the impulse in both cases.
 	var motion := Vector3.ZERO
 	var deepest := TERRAIN_DEEP_OVERLAP
 	var shoulder: PhysicalBone3D
@@ -423,7 +423,8 @@ func _recover_ordinary_shoulder_entry() -> void:
 		if part.name != "Arm.L" and part.name != "Arm.R":
 			continue
 		var state := PhysicsServer3D.body_get_direct_state(part.rid)
-		if state == null or state.get_contact_count() > 0:
+		if state == null or (state.get_contact_count() > 0
+				and (not _recovered_early_wall_entry or not _has_fixed_wall_contact(state))):
 			continue
 		var arm := part.body
 		if arm.collision_mask == HANDOFF_TERRAIN_MASK and not _anchor_terrain_bounds.is_empty():
