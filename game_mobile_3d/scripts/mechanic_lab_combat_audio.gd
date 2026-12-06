@@ -465,6 +465,8 @@ var _base_samples_queued := false
 var _voices: Array[AudioStreamPlayer3D] = []
 var _surface_landing_voices: Array[AudioStreamPlayer3D] = []
 var _next_surface_landing_voice := 0
+var _landing_weapon_voice: AudioStreamPlayer3D
+var _landing_weapon_bus: StringName
 var _player_hurt_voice: AudioStreamPlayer
 var _player_defeat_voice: AudioStreamPlayer
 var _zombie_idle_voice: AudioStreamPlayer3D
@@ -681,7 +683,7 @@ func tool_swung(tool: StringName, point: Vector3, index: int, airborne: bool) ->
 
 func tool_landed(tool: StringName, point: Vector3) -> void:
 	if enabled:
-		_play_weapon_cue(_tool_group(tool, 4), point, SLAM_GAIN_DB, WeaponCue.CONTACT)
+		_play_landing_weapon_cue(_tool_group(tool, 4), point)
 
 func tool_landing_accent(tool: StringName, point: Vector3) -> void:
 	if enabled:
@@ -717,13 +719,13 @@ func _finish_weapon_samples(group: StringName) -> void:
 		job.call()
 	_weapon_sample_jobs.erase(group)
 
-func _play_weapon_cue(group: StringName, point: Vector3, gain: float, cue: WeaponCue = WeaponCue.TRANSIENT) -> void:
+func _play_weapon_cue(group: StringName, point: Vector3, gain: float, cue: WeaponCue = WeaponCue.TRANSIENT) -> bool:
 	_finish_weapon_samples(group)
-	if _play(group, point, gain, -1, false, false, cue) != null or cue != WeaponCue.CONTACT:
-		return
-	_play_borrowed_contact(group, point, gain)
+	if _play(group, point, gain, -1, false, false, cue) != null:
+		return true
+	return cue == WeaponCue.CONTACT and _play_borrowed_contact(group, point, gain)
 
-func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> void:
+func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> bool:
 	# Borrow at most one voice. Active flights, footsteps and fresh onsets keep their channels.
 	var slot := _borrowed_contact_slot
 	var frame := Engine.get_physics_frames()
@@ -732,13 +734,13 @@ func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> v
 		if slot == -1:
 			slot = _idle_contact_slot(STEP_POOL)
 			if slot == -1:
-				return
+				return false
 	var voice := _voices[slot]
 	if voice.playing and (_started_frames[slot] >= frame or voice.get_playback_position() < WEAPON_ONSET_SECONDS):
-		return
+		return false
 	var stream := _next_stream(group)
 	if stream == null:
-		return
+		return false
 	if _borrowed_contact_slot == -1:
 		_borrowed_contact_slot = slot
 		_borrowed_contact_bus = voice.bus
@@ -746,6 +748,7 @@ func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> v
 	_started_frames[slot] = frame
 	_voice_groups[slot] = group
 	_start_spatial_voice(voice, stream, point, gain)
+	return true
 
 func _idle_contact_slot(pool: int) -> int:
 	var first := pool * VOICES_PER_POOL
@@ -836,7 +839,32 @@ func slam_landed(point: Vector3, surface: String = "grass") -> void:
 
 func sword_landing_impact(point: Vector3) -> void:
 	if enabled:
-		_play_weapon_cue(&"slam", point, SLAM_GAIN_DB, WeaponCue.CONTACT)
+		_play_landing_weapon_cue(&"slam", point)
+
+func _play_landing_weapon_cue(group: StringName, point: Vector3) -> void:
+	if _play_weapon_cue(group, point, SLAM_GAIN_DB, WeaponCue.CONTACT):
+		return
+	if _landing_weapon_voice != null and _landing_weapon_voice.playing:
+		return
+	# Melee-only sessions may have no flight voices and all footsteps active.
+	# Borrow at most one idle ground voice and keep its mix on the weapon bus.
+	for voice in _surface_landing_voices:
+		if voice.playing:
+			continue
+		var stream := _next_stream(group)
+		if stream == null:
+			return
+		_restore_landing_weapon_bus()
+		_landing_weapon_voice = voice
+		_landing_weapon_bus = voice.bus
+		voice.bus = _output_bus(LabAudioMix.Layer.WEAPON)
+		_start_spatial_voice(voice, stream, point, SLAM_GAIN_DB)
+		return
+
+func _restore_landing_weapon_bus() -> void:
+	if _landing_weapon_voice != null:
+		_landing_weapon_voice.bus = _landing_weapon_bus
+		_landing_weapon_voice = null
 
 func surface_impact(point: Vector3, surface: String) -> void:
 	if not enabled or surface.is_empty():
@@ -846,18 +874,28 @@ func surface_impact(point: Vector3, surface: String) -> void:
 	if _surface_landing_voices.is_empty():
 		_play(group, point, SURFACE_LANDING_GAIN_DB)
 		return
+	# Ground contacts have independent spatial tails, even during weapon bursts.
+	var slot := -1
+	for offset in _surface_landing_voices.size():
+		var candidate := (_next_surface_landing_voice + offset) % _surface_landing_voices.size()
+		var voice := _surface_landing_voices[candidate]
+		if voice == _landing_weapon_voice and voice.playing:
+			continue
+		if slot == -1:
+			slot = candidate
+		if not voice.playing:
+			slot = candidate
+			break
+	if slot == -1:
+		return
 	var stream := _next_stream(group)
 	if stream == null:
 		return
-	# Ground contacts have independent spatial tails, even during weapon bursts.
-	var slot := _next_surface_landing_voice
-	for offset in _surface_landing_voices.size():
-		var candidate := (slot + offset) % _surface_landing_voices.size()
-		if not _surface_landing_voices[candidate].playing:
-			slot = candidate
-			break
+	var voice := _surface_landing_voices[slot]
+	if voice == _landing_weapon_voice:
+		_restore_landing_weapon_bus()
 	_next_surface_landing_voice = (slot + 1) % _surface_landing_voices.size()
-	_start_spatial_voice(_surface_landing_voices[slot], stream, point, SURFACE_LANDING_GAIN_DB)
+	_start_spatial_voice(voice, stream, point, SURFACE_LANDING_GAIN_DB)
 
 func player_hurt() -> void:
 	if not enabled or _player_hurt_voice == null:
@@ -1130,6 +1168,7 @@ func reset() -> void:
 		voice.stop()
 		voice.stream = null
 	_restore_contact_bus()
+	_restore_landing_weapon_bus()
 	if _player_hurt_voice != null:
 		_player_hurt_voice.stop()
 		_player_hurt_voice.stream = null
