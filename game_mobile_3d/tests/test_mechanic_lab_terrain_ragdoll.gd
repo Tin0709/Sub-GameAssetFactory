@@ -2,7 +2,8 @@ extends SceneTree
 
 enum CornerFixture { NONE, SUPPORT_BEVEL, PINCHED_ARM, PINCHED_ARM_FROZEN_WALLS, FROZEN_WALLS }
 enum BladeFinisherPose {
-	ATTACK, MOVE, STAGGER_HANDOFF, GLANCING_STAGGER_HANDOFF, ADULT_STAGGER_HANDOFF, BABY_CORNER_ROLL
+	ATTACK, MOVE, STAGGER_HANDOFF, GLANCING_STAGGER_HANDOFF, ADULT_STAGGER_HANDOFF,
+	BABY_CORNER_ROLL, BABY_CORNER_FLOOR_LIFT
 }
 
 const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
@@ -40,6 +41,12 @@ const BLADE_FINISHER_POSES := {
 		"direction": Vector3(-0.9791815393401351, 0.0, -0.20298657590745695), "yaw": -0.446351836729859,
 		"clip": Zombie.ActionsStuff.MOVE, "phase": 0.027399020468364732, "gap_limit": 0.13,
 		"landing_tick_limit": 50,
+	},
+	BladeFinisherPose.BABY_CORNER_FLOOR_LIFT: {
+		"serial": 2085, "target": Vector3(-2.2963936953, 0.02, -3.5094034491),
+		"direction": Vector3(-0.9788899076, 0.0, -0.2043884812), "yaw": -0.4283225590,
+		"clip": Zombie.ActionsStuff.MOVE, "phase": 0.0179391078, "gap_limit": 0.15,
+		"landing_tick_limit": 56, "rise_limit": 0.14,
 	},
 }
 
@@ -1272,7 +1279,7 @@ func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATT
 	zombie.health = 0
 	for strike: Dictionary in (group.CURVED_STRIKES if curved else group.SWORD_STRIKES):
 		zombie.health += int(strike.damage)
-	if not baby or pose_id == BladeFinisherPose.BABY_CORNER_ROLL:
+	if not baby or pose_id in [BladeFinisherPose.BABY_CORNER_ROLL, BladeFinisherPose.BABY_CORNER_FLOOR_LIFT]:
 		zombie.health = int(group.CURVED_STRIKES[0].damage) + int(group.CURVED_STRIKES[1].damage) + 1
 	zombie.max_health = zombie.health
 	var attack := InputEventKey.new()
@@ -1294,6 +1301,8 @@ func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATT
 	var peak_gap := 0.0
 	var floor_overlap := 0.0
 	var landing_tick := -1
+	var previous_chest_height := INF
+	var peak_chest_rise := 0.0
 	for frame in 90:
 		await physics_frame
 		if not is_instance_valid(zombie):
@@ -1303,16 +1312,24 @@ func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATT
 		if zombie.ragdoll.running:
 			peak_gap = maxf(peak_gap, zombie.ragdoll.max_anchor_error())
 			floor_overlap = maxf(floor_overlap, -zombie.ragdoll.minimum_corner_y())
+			var height: float = zombie.ragdoll.bodies.Chest.global_position.y
+			if is_finite(previous_chest_height):
+				peak_chest_rise = maxf(peak_chest_rise, height - previous_chest_height)
+			previous_chest_height = height
 	check(landing_tick >= 0 and not is_instance_valid(zombie) and floor_overlap < 0.014,
 		"The blade finisher corpse lands without excessive floor overlap and expires")
 	var pose_name: String = BladeFinisherPose.keys()[pose_id]
 	if pose.has("landing_tick_limit"):
 		check(landing_tick >= 0 and landing_tick <= pose.landing_tick_limit,
 			"The wall finisher leaves time for a floor roll (landed at tick %d)" % landing_tick)
+	if pose.has("rise_limit"):
+		check(peak_chest_rise < pose.rise_limit,
+			"A cornered leg cannot lift the whole rig in one tick (%.3f m)" % peak_chest_rise)
 	check(peak_gap > 0.0 and peak_gap < pose.gap_limit,
 		"The zombie joints stay connected through a blade finisher (curved=%s, pose=%s, gap %.3f m)"
 		% [curved, pose_name, peak_gap])
-	print("BLADE_FINISHER baby=", baby, " curved=", curved, " pose=", pose_name, " gap=", peak_gap, " landing_tick=", landing_tick)
+	print("BLADE_FINISHER baby=", baby, " curved=", curved, " pose=", pose_name, " gap=", peak_gap,
+		" landing_tick=", landing_tick, " peak_rise_m=", peak_chest_rise)
 	lab.free()
 
 func check_baby_sabre_wall_roll(attack_handoff := false) -> void:
@@ -2204,6 +2221,7 @@ func run() -> void:
 		await check_blade_finisher_at_wall(true, BladeFinisherPose.STAGGER_HANDOFF)
 		await check_blade_finisher_at_wall(true, BladeFinisherPose.GLANCING_STAGGER_HANDOFF)
 		await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_ROLL)
+		await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FLOOR_LIFT)
 		print("LAB_BABY_BLADE_FINISHER failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -2509,6 +2527,7 @@ func run() -> void:
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.STAGGER_HANDOFF)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.GLANCING_STAGGER_HANDOFF)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_ROLL)
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FLOOR_LIFT)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_HANDOFF)
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
