@@ -1,6 +1,9 @@
 extends Node3D
 
 const ClinicSource = preload("res://scenes/dev/building/building_lab_clinic.gd")
+const WORLD_MAP_DAYLIGHT = preload("res://assets/graphics/meadow_daylight_v5/preset.tres")
+const WORLD_MAP_DAY_GRADE = preload("res://assets/graphics/meadow_daylight_v5/day_balanced.res")
+const WALK_SHADOW_DISTANCE := 29.0
 const CAMERA_OFFSET := Vector3(12.0, 15.0, 16.0)
 const SPAWN := Vector3(0.0, 0.20, 7.6)
 const DEFAULT_SIZE := 69.0
@@ -9,12 +12,14 @@ const SPRINT_SPEED := 7.0
 const MOUSE_SPEED := 0.0025
 
 var clinic: ClinicSource
+var _previous_msaa: Viewport.MSAA
 var _first_person := false
 var _cutaway := false
 var _yaw := 0.0
 var _pitch := 0.0
 var _gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 
+@onready var sun: DirectionalLight3D = $Sun
 @onready var reviewer: CharacterBody3D = $Reviewer
 @onready var marker: Node3D = $Reviewer/Marker
 @onready var eye: Camera3D = $Reviewer/Eye
@@ -28,6 +33,7 @@ var _gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Building - Creek Clinic")
+	_apply_world_map_daylight()
 	overview_button.pressed.connect(set_first_person.bind(false))
 	eye_button.pressed.connect(set_first_person.bind(true))
 	roof_button.pressed.connect(toggle_roof)
@@ -45,6 +51,29 @@ func _ready() -> void:
 	reset_reviewer()
 	set_first_person(false)
 
+func _apply_world_map_daylight() -> void:
+	_previous_msaa = get_viewport().msaa_3d
+	get_viewport().msaa_3d = Viewport.MSAA_2X
+	var environment := WORLD_MAP_DAYLIGHT.environment.duplicate() as Environment
+	# Match the current WorldMap daytime reading and keep the shared resource reusable.
+	environment.background_color = Color(0.57, 0.68, 0.69)
+	environment.ambient_light_color = Color(0.3919, 0.6395, 1.0)
+	environment.ambient_light_energy = 0.1930774
+	environment.adjustment_enabled = true
+	environment.adjustment_color_correction = WORLD_MAP_DAY_GRADE
+	environment.glow_enabled = false
+	environment.fog_density = 0.0
+	$World.environment = environment
+	for property: String in WORLD_MAP_DAYLIGHT.sun_settings:
+		sun.set(property, WORLD_MAP_DAYLIGHT.sun_settings[property])
+	sun.light_color = Color(0.9833, 1.0, 0.8971)
+	sun.light_energy = 1.998142
+	sun.shadow_blur = 1.08
+	sun.shadow_normal_bias = 0.76
+
+func _exit_tree() -> void:
+	get_viewport().msaa_3d = _previous_msaa
+
 func set_first_person(enabled: bool) -> void:
 	_first_person = enabled
 	marker.visible = not enabled
@@ -54,6 +83,7 @@ func set_first_person(enabled: bool) -> void:
 	roof_button.disabled = enabled
 	_apply_roof()
 	if enabled:
+		sun.directional_shadow_max_distance = WALK_SHADOW_DISTANCE
 		eye.make_current()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		help.text = "WASD đi  ·  Chuột nhìn  ·  Shift chạy  ·  Space nhảy\nTab đổi góc  ·  Esc thả chuột  ·  R về lối vào"
@@ -135,4 +165,5 @@ func _update_overview() -> void:
 	var distance := clampf(overview.size / 26.0, 1.0, 4.0)
 	var focus := reviewer.global_position + Vector3(0.0, 0.75, -minf(overview.size * 0.18, 12.0))
 	overview.look_at_from_position(focus + CAMERA_OFFSET * distance, focus)
+	sun.directional_shadow_max_distance = maxf(WALK_SHADOW_DISTANCE, distance * CAMERA_OFFSET.length() + overview.size * 0.7)
 
