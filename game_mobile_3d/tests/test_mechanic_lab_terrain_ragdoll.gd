@@ -4,7 +4,7 @@ enum CornerFixture { NONE, SUPPORT_BEVEL, PINCHED_ARM, PINCHED_ARM_FROZEN_WALLS,
 enum BladeFinisherPose {
 	ATTACK, MOVE, STAGGER_HANDOFF, GLANCING_STAGGER_HANDOFF, ADULT_STAGGER_HANDOFF,
 	BABY_CORNER_ROLL, BABY_CORNER_FLOOR_LIFT, BABY_CORNER_REPORTED_WALL, BABY_CORNER_FOLDED_HIPS,
-	BABY_CORNER_BRACED_FOOT, BABY_CORNER_FOOT_WITHOUT_CONTACT
+	BABY_CORNER_BRACED_FOOT, BABY_CORNER_FOOT_WITHOUT_CONTACT, ADULT_SHOULDER_FLIGHT
 }
 
 const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
@@ -36,6 +36,12 @@ const BLADE_FINISHER_POSES := {
 		"direction": Vector3(-0.138373851776123, 0.0, -0.990380048751831), "yaw": -1.54760313034058,
 		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.372446596622467, "gap_limit": 0.16,
 		"landing_tick_limit": 36,
+	},
+	BladeFinisherPose.ADULT_SHOULDER_FLIGHT: {
+		"serial": 2082, "target": Vector3(-2.81709051132202, 0.02, -3.30408430099487),
+		"direction": Vector3(-0.866235613822937, 0.0, -0.49963566660881), "yaw": 2.48422265052795,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.469062626361847, "gap_limit": 0.135,
+		"landing_tick_limit": 56,
 	},
 	BladeFinisherPose.BABY_CORNER_ROLL: {
 		"serial": 2085, "target": Vector3(-2.281550619759237, 0.02, -3.522723855711843),
@@ -1256,7 +1262,7 @@ func check_baby_sabre_first_hit(corner: bool) -> void:
 
 func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATTACK) -> void:
 	var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
-	var baby := pose_id != BladeFinisherPose.ADULT_STAGGER_HANDOFF
+	var baby := pose_id not in [BladeFinisherPose.ADULT_STAGGER_HANDOFF, BladeFinisherPose.ADULT_SHOULDER_FLIGHT]
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
@@ -2214,6 +2220,11 @@ func check_ranged_attack_handoff() -> void:
 
 
 func run() -> void:
+	if "--adult-shoulder-flight" in OS.get_cmdline_user_args():
+		await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_SHOULDER_FLIGHT)
+		print("LAB_ADULT_SHOULDER_FLIGHT failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--adult-blade-finisher-stagger" in OS.get_cmdline_user_args():
 		await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_HANDOFF)
 		print("LAB_ADULT_BLADE_FINISHER failures=", failures)
@@ -2564,5 +2575,6 @@ func run() -> void:
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_BRACED_FOOT)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FOOT_WITHOUT_CONTACT)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_HANDOFF)
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_SHOULDER_FLIGHT)
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
