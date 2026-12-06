@@ -128,10 +128,8 @@ void fragment() {
 			discard;
 		}
 	}
-	float sector = floor(atan(offset.y, offset.x) * 3.81972);
-	float step_edge = mod(sector * sector + 3.0 * sector, 5.0) * 0.012;
 	float radius = mix(0.20, 0.90, 1.0 - pow(1.0 - progress, 2.0));
-	float distance_from_front = length(offset) - radius + step_edge;
+	float distance_from_front = length(offset) - radius;
 	float front = 1.0 - smoothstep(0.023, 0.085, abs(distance_from_front));
 	float skirt = 1.0 - smoothstep(0.0, 0.18, abs(distance_from_front + 0.08));
 	ALBEDO = tint.rgb;
@@ -139,8 +137,6 @@ void fragment() {
 	if (neon) {
 		float core = 1.0 - smoothstep(0.020, 0.047, abs(distance_from_front));
 		float echo = 1.0 - smoothstep(0.018, 0.075, abs(distance_from_front + 0.21));
-		// Keep the moving rim continuous. Break only the trailing energy into facets.
-		float echo_gaps = mix(0.24, 1.0, step(1.0, mod(sector + 12.0, 3.0)));
 		float hue = clamp(front * 0.86 + core * 0.14, 0.0, 1.0);
 		vec3 rim = lab_neon_hue(neon_palette, hue);
 		// The leading rim keeps the weapon colour. The wake takes its tint
@@ -148,7 +144,7 @@ void fragment() {
 		float surface_weight = smoothstep(0.055, 0.135, -distance_from_front);
 		vec3 wake = mix(rim, tint.rgb * 1.35, surface_weight);
 		ALBEDO = mix(wake, vec3(2.42, 2.36, 2.23), core * 0.72);
-		strength = clamp(max(front * 0.64, echo * echo_gaps * 0.56) + skirt * 0.18 + core * 0.36, 0.0, 1.0);
+		strength = clamp(max(front * 0.64, echo * 0.56) + skirt * 0.18 + core * 0.36, 0.0, 1.0);
 	}
 	ALPHA = strength * (1.0 - smoothstep(0.05, 1.0, progress)) * opacity_scale;
 }
