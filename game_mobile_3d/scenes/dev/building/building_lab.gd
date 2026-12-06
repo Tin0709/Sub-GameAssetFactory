@@ -16,6 +16,12 @@ const SPRINT_SPEED := 7.0
 const MOUSE_SPEED := 0.0025
 const HOME_LIGHTS := [Vector4(-2.38, -1.24, 3.9, 1.06), Vector4(2.42, -1.15, 3.9, 1.04),
 	Vector4(-1.64, 2.52, 3.9, 1.17), Vector4(2.67, 2.63, 3.8, 1.10)]
+const COURT_LIGHTS := [Vector4(-16.8,-3.9,4.9,1.16),Vector4(-12.1,-.8,5.2,1.42),
+	Vector4(-6.9,-3.9,4.9,1.16),Vector4(-2.2,-.8,5.2,1.42),
+	Vector4(3.,-3.9,4.9,1.16),Vector4(7.7,-.8,5.2,1.42),
+	Vector4(12.9,-3.9,4.9,1.16),Vector4(17.6,-.8,5.2,1.42),
+	Vector4(-22.4,.45,5.6,1.31),Vector4(22.2,.45,5.6,1.31),
+	Vector4(-9.1,4.69,5.0,1.01),Vector4(.4,5.39,5.1,1.10),Vector4(10.7,4.82,5.0,1.01)]
 const BUILDINGS := [
 	{
 		"id": "clinic", "title": "Creek Clinic", "file": "Creek Clinic.glb",
@@ -109,6 +115,11 @@ const BUILDINGS := [
 			Vector4(-24.2, 9.25, 7.0, 1.62), Vector4(9.3, 9.3, 7.0, 1.62),
 			Vector4(-14.2, .12, 8.0, 1.62), Vector4(1.8, .12, 8.0, 1.60),
 			Vector4(16.1, -6.1, 9.0, 2.12), Vector4(20.2, 2.5, 9.0, 2.15), Vector4(17.4, 9.8, 8.6, 2.06)],
+	},
+	{
+		"id": "creek_court", "title": "Căn hộ Creek Court", "file": "Creek Court/Creek Court.glb",
+		"spawn": Vector3(0,0.2,-15.0), "overview_size": 62.0, "light_height": 2.61, "storey_height": 3.06,
+		"lights": COURT_LIGHTS, "upper_lights": COURT_LIGHTS, "third_lights": COURT_LIGHTS,
 	},
 ]
 
