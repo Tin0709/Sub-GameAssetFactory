@@ -1064,12 +1064,19 @@ func check_removed_landing_support(lab) -> void:
 		lab.get_node("HUD/ArenaLayout").item_selected.emit(1 if keep_receiver else 0)
 		var sparks_on_cap := false
 		var light_on_cap := false
+		var wave_seen := false
+		var wave_on_cap := false
 		for i in 16:
 			await physics_frame
 			actor.render_presenter.prepare(1.0)
 			lab._process(0.0)
 			sparks_on_cap = sparks_on_cap or (lab._landing_spark_origin.is_finite() and lab._landing_spark_origin.y > 2.5)
 			light_on_cap = light_on_cap or (lab._impact_light.visible and lab._impact_light.global_position.y > 2.5)
+			if lab._tool_slam_ring.visible:
+				wave_seen = true
+				wave_on_cap = wave_on_cap or lab._tool_slam_ring.global_position.y > 2.5
+		check(wave_seen == keep_receiver and wave_on_cap == keep_receiver,
+			"The wave follows the receiving cap without jumping to the floor (%s)" % stage)
 		check(sparks_on_cap == keep_receiver and light_on_cap == keep_receiver,
 			"The waiting sparks and flash follow the actual receiving cap (%s)" % stage)
 		print("REMOVED_LANDING_CAP stage=", stage, " sparks=", sparks_on_cap, " flash=", light_on_cap)

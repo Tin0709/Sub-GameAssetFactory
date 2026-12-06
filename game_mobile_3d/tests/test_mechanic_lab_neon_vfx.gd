@@ -51,9 +51,9 @@ func run() -> void:
 func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 	var actor: CharacterBody3D = lab.player
 	var ring: MeshInstance3D = lab._tool_slam_ring
-	var edge_weapons := [lab.Weapon.SWORD, lab.Weapon.GAUNTLETS, lab.Weapon.BASIC_GAUNTLETS, lab.Weapon.AXE]
-	var melee_weapons := edge_weapons + [lab.Weapon.SABRE, lab.Weapon.CURVED_GREATSWORD,
-		lab.Weapon.CLEAVER, lab.Weapon.PICKAXE, lab.Weapon.SHOVEL]
+	var melee_weapons := [lab.Weapon.SWORD, lab.Weapon.GAUNTLETS, lab.Weapon.BASIC_GAUNTLETS,
+		lab.Weapon.AXE, lab.Weapon.SABRE, lab.Weapon.CURVED_GREATSWORD, lab.Weapon.CLEAVER,
+		lab.Weapon.PICKAXE, lab.Weapon.SHOVEL]
 	for raised: bool in [false, true]:
 		lab.reset_player()
 		await physics_frame
