@@ -86,6 +86,7 @@ const BABY_WALL_HIP_FAST_CLOSING_STEP := 0.25
 const BABY_WALL_HIP_FLOOR_LOOKAHEAD := 2.0
 const BABY_WALL_HIP_NEAR_PERP_COS := cos(deg_to_rad(80.0))
 const BABY_WALL_HIP_DEEP_TURN_COS := cos(deg_to_rad(112.0))
+const BABY_WALL_HIP_FOLDED_COS := cos(deg_to_rad(120.0))
 const BABY_NECK_APPROACH_COS := 0.5
 const BABY_NECK_APPROACH_GAP := 0.04
 const BABY_BRACED_FOOT_MIN_AGE := 0.55
@@ -2828,6 +2829,9 @@ func _stabilize_baby_contact_leg_cones() -> void:
 					parent_frame.basis.x.cross(child_frame.basis.x), floor_body, alignment <= 0.0):
 				# Deep turns need more recovery torque to settle before the fade.
 				var bias := BABY_PINNED_HIP_BIAS if alignment <= BABY_WALL_HIP_DEEP_TURN_COS else INVERTED_CONE_BIAS
+				if alignment <= BABY_WALL_HIP_FOLDED_COS and _other_baby_hip_is_folded(core, joint):
+					# Both cones can push against the same braced chest in one solve.
+					bias *= 0.5
 				_set_source_joint_bias(joint.joint, bias)
 				continue
 			if alignment <= 0.0:
@@ -2950,6 +2954,19 @@ func _stabilize_baby_contact_leg_cones() -> void:
 					continue
 		var bias := BABY_PINNED_HIP_BIAS if floor_contact and wall_pinned_leg else CONE_OVERSHOOT_BIAS
 		_set_source_joint_bias(joint.joint, bias)
+
+
+func _other_baby_hip_is_folded(core: PhysicsDirectBodyState3D, hip: PhysicalPart) -> bool:
+	for joint in _source_anchor_projections:
+		if joint == hip or (joint.name != "Leg.L" and joint.name != "Leg.R"):
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(joint.rid)
+		if state == null:
+			return false
+		var parent_axis := core.transform.basis * joint.parent_frame.basis.x
+		var child_axis := state.transform.basis * joint.child_frame.basis.x
+		return parent_axis.dot(child_axis) <= BABY_WALL_HIP_FOLDED_COS
+	return false
 
 
 func _baby_hip_braced_at_floor(joint: PhysicalPart, state: PhysicsDirectBodyState3D) -> bool:
