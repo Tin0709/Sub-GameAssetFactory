@@ -93,7 +93,8 @@ func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 				root.push_input(attack, true)
 				var starts := 0
 				var was_visible := false
-				for tick in ceili(Engine.physics_ticks_per_second * 1.5):
+				var end_frame := Engine.get_physics_frames() + ceili(Engine.physics_ticks_per_second * 1.5)
+				while Engine.get_physics_frames() < end_frame:
 					await process_frame
 					if ring.visible and not was_visible:
 						starts += 1
