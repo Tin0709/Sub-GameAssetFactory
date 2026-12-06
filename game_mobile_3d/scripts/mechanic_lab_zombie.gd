@@ -1741,10 +1741,13 @@ func _pass_box_edge(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal
 		var cost := approach_length + passage_length + (target_offset - finish).length()
 		if cost >= best_cost or approach_length <= LAB_RETREAT_TURN_ARRIVAL 				or approach_length >= max_leg or passage_length >= max_leg:
 			continue
-		if not _detour_floor_travel(global_position, finish, extent).is_equal_approx(finish) 				or not _detour_floor_travel(global_position, approach, extent).is_equal_approx(approach) 				or _lab_path_fraction(space, approach) < 1.0 or not _lab_path_end_clear(space, approach):
+		# A blocked endpoint already rules out this full-length leg.
+		if not _detour_floor_travel(global_position, finish, extent).is_equal_approx(finish) \
+				or not _detour_floor_travel(global_position, approach, extent).is_equal_approx(approach) \
+				or not _lab_path_end_clear(space, approach) or _lab_path_fraction(space, approach) < 1.0:
 			continue
 		_lab_path_sweep.transform = start.translated(approach)
-		var clear := _lab_path_fraction(space, passage) >= 1.0 and _lab_path_end_clear(space, passage)
+		var clear := _lab_path_end_clear(space, passage) and _lab_path_fraction(space, passage) >= 1.0
 		_lab_path_sweep.transform = start
 		if clear:
 			best_turn = global_position + approach
