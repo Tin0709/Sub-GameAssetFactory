@@ -241,7 +241,47 @@ func check_wall_stall_alert(lab: Node3D, actors: Array[Zombie]) -> void:
 	wall.add_child(collider)
 	lab.add_child(wall)
 	await check_stall_alert(actors, wall)
+	await check_blocked_patrol_start(actors, wall)
 	wall.free()
+
+
+func check_blocked_patrol_start(actors: Array[Zombie], wall: StaticBody3D) -> void:
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	for index in actors.size():
+		var actor := actors[index]
+		var peer := actors[1 - index]
+		peer.global_position = Vector3(-21, 0.02, 14)
+		actor.global_position = Vector3(21, 0.02, 14)
+		actor.global_rotation = Vector3.ZERO
+		wall.global_position = actor.global_position + Vector3.BACK * (actor.contact_capsule_dimensions().x + 0.21)
+		await physics_frame
+		await physics_frame
+		for tick in 4:
+			actor.velocity = Vector3(0, -1, 3)
+			actor.move_and_slide()
+			await physics_frame
+		check(actor.is_on_floor() and actor.is_on_wall(), "The patrol fixture regained floor beside a wall")
+		actor._target_aggressive = false
+		actor._standing_while_blocked = false
+		actor._stalled_gait_seconds = 0.0
+		actor._stalled_gait_anchor = Vector2.INF
+		actor._roam_blocked_seconds = 0.0
+		actor._roam_destination = actor.global_position + Vector3.BACK * 4.0
+		var resting_clip := STYLED_ALERT if actor.is_baby else STYLED_IDLE
+		actor.animation.play(resting_clip)
+		var travel := actor._roam_velocity(delta, false)
+		check(travel.z > 0.0 and actor.animation.current_animation == resting_clip,
+			"A new patrol attempt stays in its resting clip while the wall still pins it (baby=%s)" % actor.is_baby)
+
+		wall.global_position.x += 4.0
+		await physics_frame
+		await physics_frame
+		actor.velocity = travel - Vector3.UP
+		actor.move_and_slide()
+		actor._update_stalled_gait(delta, true, travel)
+		check(actor.is_on_floor() and actor.get_real_velocity().z > 0.5
+			and actor.animation.current_animation == STYLED_WALK,
+			"The patrol returns to the walk on its first clear stride (baby=%s)" % actor.is_baby)
 
 
 func check_stagger_stance(actor: Zombie, resting_clip: StringName) -> void:
