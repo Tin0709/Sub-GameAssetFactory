@@ -2640,8 +2640,8 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 	_slam_burst_normal = burst.normal
 	_slam_burst_serial = serial
 	_slam_burst_receiver_id = burst.receiver_id
-	# Axe and Gauntlets place the wave with their existing ground impact.
-	if _tool_slam_opacity > 0.0 and _equipped_weapon != Weapon.AXE and not player.gauntlets_equipped:
+	# Axe, Sword and Gauntlets place the wave with their existing ground impact.
+	if _tool_slam_opacity > 0.0 and _equipped_weapon not in [Weapon.AXE, Weapon.SWORD] and not player.gauntlets_equipped:
 		var air_cues: Array = player.air_ground_effect_cues()
 		if not air_cues.any(func(cue: Dictionary) -> bool: return cue.effect == MeleeTools.GroundEffect.SHOCKWAVE):
 			var support := _floor_landing_contact_at(point)
@@ -2793,17 +2793,20 @@ func _show_landing_burst(point: Vector3, serial: int, sample_time: float, landin
 		_start_contact_light(point + Vector3.UP * 0.60, serial, 2.3, sample_time, receiver_id)
 	if landing_audio.is_valid():
 		_queue_attack_audio(landing_audio, sample_time)
-	if has_receiver and _equipped_weapon == Weapon.AXE:
-		var contact := _floor_contact_at(point, true)
-		if not contact.is_empty() and absf(contact.position.y - point.y) <= 0.06:
-			if _tool_slam_opacity > 0.0:
-				_show_tool_slam_ring(contact.position, contact.surface, sample_time, contact.normal, contact.get("receiver"))
-			if _movement_dust != null:
-				_movement_dust.emit_heavy_ground_contact(contact.position, contact.surface, contact.normal)
-			if _combat_audio.enabled:
-				# The dust pool reveals this burst on the contact render tick.
-				_pending_ground_surface_audio.append({"tick": Engine.get_physics_frames(),
-					"point": contact.position, "surface": contact.surface})
+	if not has_receiver or _equipped_weapon not in [Weapon.AXE, Weapon.SWORD]:
+		return
+	var contact := _floor_contact_at(point, true)
+	if contact.is_empty() or absf(contact.position.y - point.y) > 0.06:
+		return
+	if _tool_slam_opacity > 0.0:
+		_show_tool_slam_ring(contact.position, contact.surface, sample_time, contact.normal, contact.get("receiver"))
+	if _equipped_weapon == Weapon.AXE:
+		if _movement_dust != null:
+			_movement_dust.emit_heavy_ground_contact(contact.position, contact.surface, contact.normal)
+		if _combat_audio.enabled:
+			# The dust pool reveals this burst on the contact render tick.
+			_pending_ground_surface_audio.append({"tick": Engine.get_physics_frames(),
+				"point": contact.position, "surface": contact.surface})
 
 static func _impact_receiver_exists(receiver_id: int) -> bool:
 	if receiver_id == 0:
