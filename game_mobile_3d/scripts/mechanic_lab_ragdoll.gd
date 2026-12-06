@@ -136,6 +136,7 @@ var only_lab_floor := false
 var _anchor_terrain_bounds: Array[AABB] = []
 var reconcile_attack_shoulders := false
 var reconcile_stagger_shoulders := false
+var _unshifted_stagger_shoulder_fitted := false
 var sweep_baby_attack_handoff := false
 var _baby_attack_near_wall := false
 var _baby_shoulder_near_wall := &""
@@ -171,6 +172,7 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 		flat_floor: CollisionShape3D = null, floor_impact_limb_share := 0.0, limit_first_contact_stretch := false,
 		linear_override := INF, upward_override := INF) -> bool:
 	_blended_attack_wall_travel = Vector3.ZERO
+	_unshifted_stagger_shoulder_fitted = false
 	if use_baby_floor_anchors and not source_joints.is_empty() and not sweep_baby_attack_handoff \
 			and not only_lab_floor and not use_tuned_wall_sweep:
 		# Test the captured shoulder along the shared transport from the incoming hit.
@@ -1292,6 +1294,7 @@ func _fit_stagger_shoulders_at_wall(space: PhysicsDirectSpaceState3D, shift: Vec
 			var clear_motion := _fit_unshifted_stagger_arm(arm, space, launch_pose, gap)
 			if not clear_motion.is_zero_approx():
 				_translate_handoff_part(name, arm, clear_motion)
+				_unshifted_stagger_shoulder_fitted = true
 			continue
 		var wall_normal := _projection_hit.get_collision_normal()
 		var motion := _shoulder_handoff_slide(arm, space, launch_pose, gap)
@@ -2252,7 +2255,9 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 		# Reseat the trapped limb before its floor overlap lifts the entire rig.
 		_recover_baby_wall_anchors()
 	var floor_limb_share := _floor_impact_limb_share
-	var recovering_wall_landing := repair_corner or (_recovered_early_wall_entry and not floor_landing_blended)
+	# A shoulder reseated before launch can leave a limb swinging into the floor during the first roll.
+	var recovering_wall_landing := repair_corner or (
+		(_recovered_early_wall_entry or _unshifted_stagger_shoulder_fitted) and not floor_landing_blended)
 	if recovering_wall_landing:
 		var chest := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
 		if chest != null and not _has_fixed_wall_contact(chest):
