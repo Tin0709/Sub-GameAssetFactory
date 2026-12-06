@@ -107,16 +107,26 @@ func check_peer_pressure_pose(baby: bool) -> void:
 	var start := actor.global_position
 	var pushed_ticks := 0
 	var alert_ticks := 0
+	var phase := actor.animation.current_animation_position
 	for i in 9:
 		peer.global_position.z -= 0.058
 		PhysicsServer3D.body_set_state(peer.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, peer.global_transform)
 		await physics_frame
+		var next_phase := actor.animation.current_animation_position
 		if actor.is_on_floor() and actor.is_on_wall() and actor.get_real_velocity().z < -0.5:
 			pushed_ticks += 1
-			alert_ticks += int(actor._standing_while_blocked and actor._living_state(actor.animation.current_animation) == ZOMBIE.IDLE)
+			alert_ticks += int(actor._standing_while_blocked and actor._living_state(actor.animation.current_animation) == ZOMBIE.IDLE
+				and not is_equal_approx(phase, next_phase) and lab.camera.is_position_in_frustum(actor.combat_center()))
+		phase = next_phase
 	var retreat := start.z - actor.global_position.z
 	if not initial_alert or pushed_ticks < 6 or retreat < 0.3 or alert_ticks != pushed_ticks:
 		failures.append("Peer pressure must not restart the visible gait while the actor is pushed back (baby=%s)" % baby)
+	var stayed_alert := true
+	for i in 6:
+		await physics_frame
+		stayed_alert = stayed_alert and actor._standing_while_blocked
+	if not stayed_alert:
+		failures.append("A peer that stops moving but still blocks the route should not restart the gait (baby=%s)" % baby)
 	peer.global_position.x += 7.0
 	PhysicsServer3D.body_set_state(peer.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, peer.global_transform)
 	var resumed := false
