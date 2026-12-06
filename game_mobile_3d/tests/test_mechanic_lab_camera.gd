@@ -721,7 +721,7 @@ func check_shockwave_render_hitch(lab) -> void:
 		lab.reset_player()
 		duration.value = preset
 		var seconds: float = lab.GROUND_SLAM_DURATION * preset / 100.0
-		for delay in [step * 0.5, 0.25]:
+		for delay in [-ContactSparks.CONTACT_TIME_EPSILON * 0.5, step * 0.5, 0.25]:
 			var cue: float = presenter.display_clock + step
 			lab._show_tool_slam_ring(Vector3.ZERO, "grass", cue)
 			lab._process(0.0)
@@ -729,7 +729,7 @@ func check_shockwave_render_hitch(lab) -> void:
 			presenter.display_clock = cue + delay
 			lab._process(delay)
 			var progress: float = material.get_shader_parameter(&"progress")
-			var visible_age := minf(delay, step)
+			var visible_age := clampf(delay, 0.0, step)
 			check(ring.visible and is_equal_approx(progress, visible_age / seconds),
 				"The %d percent shockwave starts near its inner radius at a %.3f s delay" % [preset, delay])
 			presenter.display_clock += step
