@@ -709,6 +709,33 @@ func check_overlapping_heavy_landings(audio: Node, bus: int, capture: AudioEffec
 		weapon_voices[i].bus = weapon_buses[i]
 	print("MECHANIC_LAB_HEAVY_SURFACE layers=", layers.size(), " peaks=", surface_peaks, " mix_peak=", peak)
 
+func check_heavy_landing_weapon_priority(audio: COMBAT_AUDIO) -> void:
+	var point := Vector3.FORWARD * 2.0
+	audio.set_enabled(true, point)
+	audio.prepare_melee_tool(audio._research_root(), &"shovel")
+	var landings := {
+		&"slam": audio.sword_landing_impact.bind(point),
+		&"tool_shovel_4": audio.tool_landed.bind(&"shovel", point),
+	}
+	for group: StringName in landings:
+		audio.reset()
+		for slot in COMBAT_AUDIO.VOICES_PER_POOL:
+			audio._play(&"hit", point + Vector3.RIGHT * (slot + 1), -9.0, -1, true)
+		var initial_groups := audio._voice_groups.slice(0, COMBAT_AUDIO.VOICES_PER_POOL)
+		landings[group].call()
+		var slot := audio._borrowed_contact_slot
+		check(slot >= COMBAT_AUDIO.VOICES_PER_POOL and audio._voice_groups[slot] == group
+			and audio._voices[slot].playing and audio._voices[slot].global_position == point,
+			"The %s landing uses the idle reserve at the impact position" % group)
+		check(initial_groups.count(&"hit") == COMBAT_AUDIO.VOICES_PER_POOL
+			and audio._voice_groups.slice(0, COMBAT_AUDIO.VOICES_PER_POOL) == initial_groups,
+			"The %s landing keeps the three protected weapon onsets" % group)
+		if group == &"tool_shovel_4":
+			audio.tool_landing_accent(&"shovel", point)
+			check(slot >= 0 and audio._voice_groups[slot] == group,
+				"The Shovel dirt accent yields to the primary landing when the reserve is busy")
+	audio.set_enabled(false, point)
+
 func check_sabre_debris_audio(bus: int, capture: AudioEffectCapture) -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -3511,6 +3538,7 @@ func run() -> void:
 	await check_weapon_swing_onset(audio, bus, capture)
 	await check_overlapping_heavy_landings(audio, bus, capture)
 	await check_melee_tool_variants(audio, bus, capture)
+	check_heavy_landing_weapon_priority(audio)
 	audio.set_enabled(false, Vector3.ZERO)
 	await create_timer(0.08).timeout
 	await check_bow_fire_during_crossbow_impacts(bus, capture)
