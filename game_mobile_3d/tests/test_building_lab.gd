@@ -111,10 +111,12 @@ func _check_door_assemblies(lab: Node, body: CharacterBody3D, eye: Camera3D) -> 
 		var start := Transform3D(Basis.IDENTITY, floor_center - direction * .76)
 		var stops_body := body.test_move(start, direction * 1.52, null, .001, true)
 		_check(stops_body != (index in [6, 15]), "closed door blocks its fitted opening %02d" % [index+1])
-		var above := floor_center + Vector3.UP * 2.57
+		var above := floor_center + Vector3.UP * 2.88
 		var query := PhysicsRayQueryParameters3D.create(above-direction*.90, above+direction*.90, 1)
 		query.exclude = [body.get_rid()]
-		_check(not body.get_world_3d().direct_space_state.intersect_ray(query).is_empty(), "head of portal %02d is solid" % [index+1])
+		var top_hit := body.get_world_3d().direct_space_state.intersect_ray(query)
+		var top_body := top_hit.get("collider") as Node3D
+		_check(top_body != null and String(top_body.get_parent().name).begins_with("Lintel and wall"), "head of portal %02d is solid wall" % [index+1])
 	for rig: Node3D in lab.doors.assemblies.values():
 		lab.doors.set_open(rig, true, true)
 	var records: Node3D = lab.doors.assemblies["admin"]
