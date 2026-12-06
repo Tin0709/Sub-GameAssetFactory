@@ -26,6 +26,19 @@ const BUILDINGS := [
 			Vector4(8.2, -2.7, 5.5, 1.65), Vector4(8.2, 2.5, 5.5, 1.65),
 			Vector4(7.5, 6.1, 5.2, 1.25), Vector4(9.5, 7.6, 4, 1.15)],
 	},
+	{
+		"id": "shops", "title": "Shops · Market & Diner", "file": "Shops/Shops.glb",
+		"spawn": Vector3(-3.8, 0.20, 7.2), "overview_size": 25.5,
+		"lights": [Vector4(-5.9, -1.9, 5.2, 1.36), Vector4(-2.2, 1.25, 5.3, 1.4),
+			Vector4(-5.6, 3.72, 4.2, 1.15), Vector4(2.0, -1.62, 5.2, 1.4),
+			Vector4(5.8, .75, 5.4, 1.45), Vector4(1.32, 3.82, 4.0, 1.08)],
+	},
+	{
+		"id": "garage", "title": "Garage sửa xe", "file": "Auto Repair/Auto Repair.glb",
+		"spawn": Vector3(2.60, 0.20, 7.2), "overview_size": 20.0,
+		"lights": [Vector4(-1.25, -1.9, 5.6, 1.52), Vector4(-1.0, 2.55, 6.0, 1.65),
+			Vector4(2.8, -2.2, 4.5, 1.31), Vector4(2.7, 2.48, 4.7, 1.16)],
+	},
 ]
 
 var clinic: ClinicSource
