@@ -1410,6 +1410,10 @@ func _refresh_peer_turn(follow_on: Vector3, offset: Vector3, stop_distance: floa
 	if _shortcut_endpoint_clear(space, approach) and _lab_path_fraction(space, approach) >= 1.0 \
 			and not _shortcut_enters_terrain(space, approach):
 		return Vector3.INF
+	# Motion casts ignore overlap at the start. A new flank must start
+	# clear so it cannot plan through the capsule already touching us.
+	if not _lab_path_end_clear(space, Vector3.ZERO):
+		return follow_on
 
 	var forward := travel.normalized()
 	var short_leg := travel * fraction - forward * LAB_DETOUR_WALL_CLEARANCE
@@ -1418,7 +1422,7 @@ func _refresh_peer_turn(follow_on: Vector3, offset: Vector3, stop_distance: floa
 		return global_position + short_leg
 
 	var floor_box := _corpse_floor.shape as BoxShape3D
-	if not endpoint_clear or floor_box == null or not _lab_path_end_clear(space, Vector3.ZERO):
+	if not endpoint_clear or floor_box == null:
 		return follow_on
 	# Keep the destination if a side step can reconnect to it and the
 	# approach from there still clears the live capsules.
