@@ -345,7 +345,9 @@ func _load_lab_adult_skins(model: Node3D) -> void:
 
 static func _remap_lab_adult_skin_mesh(mesh: MeshInstance3D, skeleton: Skeleton3D) -> ArrayMesh:
 	var source := mesh.mesh as ArrayMesh if mesh != null else null
-	if source == null or mesh.skin == null or skeleton == null or source.get_surface_count() != 1 +			or source.get_blend_shape_count() != 0 or source.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
+	if (source == null or mesh.skin == null or skeleton == null or source.get_surface_count() != 1
+			or source.get_blend_shape_count() != 0
+			or source.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES):
 		return null
 	var arrays := source.surface_get_arrays(0)
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
