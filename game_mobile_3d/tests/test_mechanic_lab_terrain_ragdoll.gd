@@ -1577,8 +1577,10 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"",
 			allowed_gap = 0.15
 			allowed_rig_gap = 0.15
 			if death_strike == Zombie.DeathStrike.GROUND:
-				allowed_gap = 0.17
-				allowed_rig_gap = 0.17
+				# The shoulder is still moving into the rear wall on the first
+				# reported contact, after an earlier correction in open flight.
+				allowed_gap = 0.135
+				allowed_rig_gap = 0.135
 				allowed_rebound = 0.04
 		&"idle_shoulder_wall_entry":
 			# The arm reaches the rear wall several ticks after a clean launch.
