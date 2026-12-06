@@ -206,8 +206,11 @@ static func _nearest_blade_box_entry(nearest: Vector2, bounds: AABB, from: Vecto
 	var normal := normal_from_local[face.max_axis_index()].normalized()
 	return Vector2(fraction, absf(normal.y))
 
-func confirm_melee_hitstop(serial: int) -> void:
-	if hitstop_seconds > 0.0 and _grounded and review_clip.is_empty():
+func confirm_ground_melee_contact(serial: int) -> void:
+	if not _grounded or not review_clip.is_empty():
+		return
+	combo.confirm_ground_contact(serial)
+	if hitstop_seconds > 0.0:
 		_pending_hitstop_serial = serial
 
 func source_step_dust_size() -> float:

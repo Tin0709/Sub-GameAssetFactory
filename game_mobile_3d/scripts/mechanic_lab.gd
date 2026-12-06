@@ -2387,7 +2387,7 @@ func _set_combat_audio(enabled: bool) -> void:
 
 func _on_sabre_contact(point: Vector3, direction: Vector3, clip: String, index: int, serial: int, _lethal: bool) -> void:
 	if _grounded_impact_clock >= 0.0:
-		player.confirm_melee_hitstop(serial)
+		player.confirm_ground_melee_contact(serial)
 	var tool_hit: StringName = MELEE_AUDIO_NAMES.get(_equipped_weapon, &"") if clip != Bow.ACTION and clip != CrossPollinator.SHOT else &""
 	if not _projectile_contact.is_empty():
 		return

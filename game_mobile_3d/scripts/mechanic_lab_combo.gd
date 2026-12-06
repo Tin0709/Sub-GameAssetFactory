@@ -5,10 +5,12 @@ const MAX_IMPACT_PAUSE := 0.060
 
 var impact_pause_left := 0.0
 var _paused_serial := -1
+var _ground_contact_serial := -1
 var _variant_reset_seconds := 0.0
 var _variant_reset_at := -INF
 
 func configure_native(config: Variant) -> bool:
+	_ground_contact_serial = -1
 	_variant_reset_seconds = 0.0
 	_variant_reset_at = -INF
 	if not super.configure_native(config):
@@ -22,6 +24,11 @@ func _start_attack(which: int, airborne := false) -> void:
 	super._start_attack(which, airborne)
 	# Count from the accepted ground strike on the same clock as input.
 	_variant_reset_at = clock + _variant_reset_seconds if not airborne and _variant_reset_seconds > 0.0 else -INF
+
+func confirm_ground_contact(attack_serial: int) -> void:
+	if phase == &"attack" and serial == attack_serial:
+		_ground_contact_serial = attack_serial
+
 
 func pause_after_contact(attack_serial: int, seconds: float) -> void:
 	if seconds > 0.0 and phase == &"attack" and serial == attack_serial and _paused_serial != serial:
@@ -63,6 +70,12 @@ func request_attack(airborne := false) -> void:
 	elif native_input_policy != "live_hold" or native_tap_buffer_seconds > 0.0:
 		var window := native_tap_buffer_seconds if native_input_policy == "live_hold" else buffer_seconds
 		buffer_until = clock + window
+	if not airborne and native_enabled and native_input_policy == "live_hold" \
+			and phase == &"attack" and serial == _ground_contact_serial and buffer_until >= clock:
+		# A fresh tap after contact can wait for this weapon's chain gate.
+		# The original tap window still applies before impact and on a miss.
+		var until_chain := minf(remaining(), maxf(0.0, chain_source_gate() - time)) / playback_rate()
+		buffer_until = maxf(buffer_until, clock + until_chain)
 
 
 func _finish() -> void:
@@ -86,6 +99,7 @@ func advance(delta: float, hold_air_pose := false) -> void:
 		super.advance(delta - paused, hold_air_pose)
 
 func cancel() -> void:
+	_ground_contact_serial = -1
 	impact_pause_left = 0.0
 	_variant_reset_at = -INF
 	super.cancel()
