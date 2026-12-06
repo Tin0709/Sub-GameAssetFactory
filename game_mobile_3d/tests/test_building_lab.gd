@@ -49,9 +49,17 @@ func _run() -> void:
 	_check(overview.current and overview.projection == Camera3D.PROJECTION_ORTHOGONAL, "normal top-down default")
 	var environment := (lab.get_node("World") as WorldEnvironment).environment
 	var sun := lab.get_node("Sun") as DirectionalLight3D
-	_check(root.msaa_3d == Viewport.MSAA_4X, "4x MSAA for detail review")
+	_check(root.msaa_3d == Viewport.MSAA_2X, "gameplay MSAA default")
 	_check(environment.adjustment_color_correction == preload("res://assets/graphics/meadow_daylight_v5/day_balanced.res"), "WorldMap daylight LUT")
 	_check(environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC and is_equal_approx(environment.tonemap_exposure, 0.96), "WorldMap tone mapping")
+	_check(is_equal_approx(environment.adjustment_contrast, 0.95) and is_equal_approx(environment.adjustment_saturation, 1.08), "gameplay contrast and saturation")
+	var position_before_review: Vector3 = body.position
+	lab.graphics_button.button_pressed = true
+	var detail := (lab.get_node("World") as WorldEnvironment).environment
+	_check(root.msaa_3d == Viewport.MSAA_4X and detail.ambient_light_energy > environment.ambient_light_energy, "detail review has stronger fill and 4x MSAA")
+	_check(overview.current and body.position.is_equal_approx(position_before_review), "graphics toggle preserves camera and player")
+	lab.graphics_button.button_pressed = false
+	_check(root.msaa_3d == Viewport.MSAA_2X and (lab.get_node("World") as WorldEnvironment).environment == environment, "gameplay environment restores exactly")
 	_check(sun.shadow_enabled and sun.directional_shadow_max_distance > 70.0, "overview shadow coverage")
 	var prior_position := body.position
 	lab.set_first_person(true)
