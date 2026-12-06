@@ -166,7 +166,7 @@ const BLOCKED_CHASE_RETRY_HZ := 30.0
 const PACKED_WALK_RETRY_HZ := 15.0
 const BLOCKED_WALK_MAX_SPEED_SQUARED := 0.01
 const STALLED_GAIT_IDLE_DELAY := 0.22
-const PEER_BLOCKED_GAIT_IDLE_DELAY := 0.12
+const BLOCKED_GAIT_IDLE_DELAY := 0.12
 const STALLED_GAIT_TRAVEL_SQUARED := 0.035 * 0.035
 const STALLED_GAIT_CLEAR_SPEED_SQUARED := 0.5 * 0.5
 const STALLED_GAIT_RELEASE_MIN_PAUSE := 0.10
@@ -2125,10 +2125,9 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 			_play_loop(IDLE)
 		return
 	_stalled_gait_seconds += delta
-	# A confirmed peer already accounts for the halted capsule. Settle out
-	# of the held stride sooner while the same movement retries continue.
-	var idle_delay := PEER_BLOCKED_GAIT_IDLE_DELAY if _blocked_walk and _blocking_zombie_id != 0 \
-		else STALLED_GAIT_IDLE_DELAY
+	# A side collision with no progress confirms the stop before the
+	# general stall timeout. The movement retry continues through the blend.
+	var idle_delay := BLOCKED_GAIT_IDLE_DELAY if _blocked_walk else STALLED_GAIT_IDLE_DELAY
 	if _stalled_gait_seconds >= idle_delay:
 		# Keep the blocked movement retries active while the visible pose settles.
 		_standing_while_blocked = true
