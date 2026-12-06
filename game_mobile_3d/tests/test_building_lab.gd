@@ -60,10 +60,10 @@ func _run() -> void:
 	_check(body.test_move(wall_probe, Vector3(0, 0, -2.5)), "front wall blocks player")
 	lab.reset_reviewer()
 	lab.set_first_person(true)
-	Input.action_press("move_up")
+	Input.action_press("move_forward")
 	for i in range(190):
 		await physics_frame
-	Input.action_release("move_up")
+	Input.action_release("move_forward")
 	_check(body.position.z < -4.5, "player walks in from site through main entrance")
 	_check(body.is_on_floor(), "player stands on clinic floor")
 	lab.set_first_person(false)

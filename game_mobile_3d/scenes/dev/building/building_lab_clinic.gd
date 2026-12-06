@@ -59,7 +59,7 @@ func _apply_geometry(node: Node, decorative := false) -> void:
 				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 				_materials[material] = true
 		if not decorative:
-			var shape := node.mesh.create_trimesh_shape()
+			var shape: ConcavePolygonShape3D = node.mesh.create_trimesh_shape()
 			if shape != null:
 				shape.backface_collision = true
 				var body := StaticBody3D.new()

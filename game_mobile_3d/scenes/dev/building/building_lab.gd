@@ -109,7 +109,7 @@ func _physics_process(delta: float) -> void:
 		reviewer.velocity.y -= _gravity * delta
 	elif Input.is_action_just_pressed("jump"):
 		reviewer.velocity.y = 4.15
-	var axes := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var axes := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 	var basis := reviewer.global_basis if _first_person else overview.global_basis
 	var forward := -basis.z
 	forward.y = 0.0
