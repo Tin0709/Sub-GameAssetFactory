@@ -3,6 +3,7 @@ extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 func run() -> void:
 	await check_blocked_pose()
 	await check_camera_and_patrol()
+	await check_offscreen_pursuit()
 	await check_idle_floor_deferral_near_fixtures()
 	await check_idle_contact_on_open_floor()
 	print("LAB_ZOMBIE_PRESENCE failures=", failures)
@@ -181,6 +182,85 @@ func check_camera_and_patrol() -> void:
 		"handoff_sample_seconds": far_baby.ragdoll.sample_delta}))
 	lab.free()
 	await physics_frame
+
+func check_offscreen_pursuit() -> void:
+	for baby in [false, true]:
+		var wide := await replay_pursuit_pose(baby, false)
+		var narrow := await replay_pursuit_pose(baby, true)
+		if wide.is_empty() or narrow.is_empty():
+			continue
+		if not narrow.hidden or wide.steps != wide.ticks or narrow.steps >= narrow.ticks * 0.75:
+			failures.append("Only offscreen pursuit should defer source locomotion poses")
+		if narrow.contacts != wide.contacts or narrow.contacts.is_empty():
+			failures.append("Deferred pursuit should emit the same footsteps on the same physics ticks")
+		if narrow.positions != wide.positions or not narrow.presented:
+			failures.append("Zooming out should reveal the current chase pose without changing the physics trajectory")
+		print("LAB_PURSUIT_CAMERA ", JSON.stringify({"baby": baby, "narrow": narrow.steps, "wide": wide.steps,
+			"contacts": narrow.contacts, "presented": narrow.presented, "hidden": narrow.hidden,
+			"physics_matches": narrow.positions == wide.positions}))
+
+func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player.set_physics_process(false)
+	var group := spawn_detour_group(lab, 1, baby)
+	if group == null:
+		lab.free()
+		return {}
+	group.set_actions_stuff_animation(true)
+	var actor := group.get_child(0) as ZOMBIE
+	var camera: Camera3D = lab.camera
+	var heading := camera.global_basis.x.slide(Vector3.UP).normalized()
+	camera.size = 4.5 if narrow else 30.0
+	actor.global_position = lab.player.global_position - heading * (11.0 if baby else 8.75) + Vector3.UP * 0.02
+	actor.rotation.y = atan2(heading.x, heading.z)
+	var travel := heading * actor._chase_speed / float(Engine.physics_ticks_per_second)
+	for tick in 6:
+		await physics_frame
+	actor._target_aggressive = true
+	actor._target_visible = true
+	actor._last_seen_position = lab.player.global_position
+	actor._play_gait()
+	var phase_tick := Engine.get_physics_frames()
+	var contacts: Array[int] = []
+	actor.step_audio.connect(func(_point: Vector3): contacts.append(Engine.get_physics_frames() - phase_tick))
+	var ticks := 84
+	var evaluations := 0
+	var hidden := true
+	var positions := PackedVector3Array()
+	for tick in ticks:
+		lab.player.global_position += travel
+		var before := actor.animation.current_animation_position
+		await physics_frame
+		evaluations += int(not is_equal_approx(before, actor.animation.current_animation_position))
+		positions.append(actor.global_position)
+		hidden = hidden and not camera.is_position_in_frustum(actor.combat_center())
+	var presented := false
+	if narrow:
+		for tick in 4:
+			if actor._background_pose_seconds > 0.0:
+				break
+			lab.player.global_position += travel
+			await physics_frame
+		var pending := actor._background_pose_seconds
+		var clip := actor.animation.current_animation
+		var phase := actor.animation.current_animation_position
+		var expected := fposmod(phase + pending, actor.animation.current_animation_length)
+		var pose := actor.global_transform
+		camera.size = 30.0
+		group.present_lab_zombie_poses()
+		presented = pending > 0.0 and actor._background_pose_seconds == 0.0 \
+			and camera.is_position_in_frustum(actor.combat_center()) and actor.global_transform == pose \
+			and actor.animation.current_animation == clip \
+			and is_equal_approx(actor.animation.current_animation_position, expected)
+	# Ignore any extra ticks used to reach a pending sample before the zoom check.
+	var measured_contacts := contacts.filter(func(tick: int) -> bool: return tick <= ticks)
+	lab.free()
+	await physics_frame
+	return {"steps": evaluations, "ticks": ticks, "hidden": hidden, "positions": positions,
+		"contacts": measured_contacts, "presented": presented}
 
 func check_idle_floor_deferral_near_fixtures() -> void:
 	var lab := LAB.instantiate()
