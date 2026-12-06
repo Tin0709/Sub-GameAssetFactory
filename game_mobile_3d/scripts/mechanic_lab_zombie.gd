@@ -141,6 +141,7 @@ const LAB_CROWD_SIGHT_HZ := 15.0
 const LAB_BACKGROUND_DISTANCE_SQUARED := 18.0 * 18.0
 const LAB_BACKGROUND_AI_HZ := 8.0
 const LAB_BACKGROUND_POSE_HZ := 15.0
+const LAB_OFFSCREEN_PURSUIT_DISTANCE_SQUARED := 6.0 * 6.0
 const LAB_POSE_FRUSTUM_MARGIN := 2.5
 const LAB_LAST_SEEN_STOP_DISTANCE := 0.10
 const LAB_SIGHTING_PROBE_DISTANCE := 1.25
@@ -951,9 +952,14 @@ func _advance_animation(delta: float, travel: Vector3) -> bool:
 				# a short final step and the lower speed along oblique walls.
 				var speed := CHASE_SPEED if clip == Gait.RUN else LAB_ROAM_SPEED
 				delta *= clampf(motion.dot(global_basis.z) / speed, 0.0, 1.0)
-		if delta > 0.0 and _background_outside_view and is_on_floor() and _actions_landing_time < 0.0 \
-				and _knockback.is_zero_approx() and _knockback_control_left <= 0.0 and _is_background_loop(clip, false):
-			if not _background_pose_tick():
+		var can_defer_pose := delta > 0.0 and is_on_floor() and _actions_landing_time < 0.0 \
+			and _knockback.is_zero_approx() and _knockback_control_left <= 0.0
+		var offscreen_pursuit := can_defer_pose and source_stride and _can_defer_offscreen_pursuit()
+		if can_defer_pose and (offscreen_pursuit or (_background_outside_view and _is_background_loop(clip, false))):
+			# A pursuit pose can wait, but its next source footfall still needs
+			# the current tick's contact position for audio and dust.
+			if not _background_pose_tick() and (not offscreen_pursuit or not step_audio.has_connections() \
+					or not _source_step_due(clip, delta + _background_pose_seconds)):
 				if _background_pose_seconds == 0.0:
 					get_parent().defer_zombie_pose(self)
 				_background_pose_seconds += delta
@@ -1014,6 +1020,26 @@ func _advance_animation(delta: float, travel: Vector3) -> bool:
 
 func _invalidate_stationary_gait(_clip := &"") -> void:
 	_stationary_gait_phase = -1.0
+
+func _can_defer_offscreen_pursuit() -> bool:
+	return _target_aggressive and is_instance_valid(_corpse_floor) \
+		and global_position.distance_squared_to(target.global_position) > LAB_OFFSCREEN_PURSUIT_DISTANCE_SQUARED \
+		and get_parent().lab_zombie_outside_view(self) and animation.get_playing_speed() == 1.0
+
+func _source_step_due(clip: StringName, elapsed: float) -> bool:
+	var phase := animation.current_animation_position
+	var end := phase + elapsed + 0.000001
+	# Let AnimationPlayer resolve the loop boundary on its own tick.
+	if end >= animation.current_animation_length:
+		return true
+	var baby_stride := _has_source_baby_stride()
+	var contacts: Array = ActionsStuff.BABY_CONTACTS if baby_stride else WALK_STEP_NOTIFIES[clip]
+	var stride := ActionsStuff.BABY_STRIDE_SECONDS if baby_stride else ActionsStuff.STRIDE_SECONDS
+	for contact: Vector3 in contacts:
+		var next_step := contact.x + (floorf((phase - contact.x) / stride) + 1.0) * stride
+		if next_step <= end:
+			return true
+	return false
 
 func _emit_idle_audio(previous_phase: float, phase: float) -> void:
 	var crossed := IDLE_AUDIO_NOTIFY_TIME > previous_phase and IDLE_AUDIO_NOTIFY_TIME <= phase
@@ -1117,6 +1143,8 @@ func _update_target_sight(delta: float, sample_ai: bool, position_now: Vector3, 
 		var delay := LAB_SIGHT_LOSS_DELAY if _target_aggressive else _sight_delay
 		_sight_state_seconds += delta
 		if _sight_state_seconds >= delay - 0.000001:
+			if _target_visible and _background_pose_seconds > 0.0:
+				flush_lab_background_pose()
 			_target_aggressive = _target_visible
 			_sight_state_seconds = 0.0
 			_reset_roam()
