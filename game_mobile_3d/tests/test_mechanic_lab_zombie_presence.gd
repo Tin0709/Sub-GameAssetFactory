@@ -31,10 +31,18 @@ func check_open_ground_turn(baby: bool) -> void:
 		return
 	group.set_actions_stuff_animation(true)
 	var actor := group.get_child(0) as ZOMBIE
+	actor.set_physics_process(false)
 	actor.position = Vector3(0, 0.02, 0.0)
+	actor.rotation.y = 0.0
 	actor.animation.play(actor._living_clip(ZOMBIE.IDLE), 0.0)
 	actor.animation.advance(0.0)
-	for i in 24:
+	for i in 10:
+		await physics_frame
+	actor._target_visible = true
+	actor._target_aggressive = true
+	actor._last_seen_position = player.position
+	actor.set_physics_process(true)
+	for i in 15:
 		await physics_frame
 	player.global_position = actor.global_position + Vector3(0.10, 0.0, -4.5)
 	PhysicsServer3D.body_set_state(player.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, player.global_transform)
