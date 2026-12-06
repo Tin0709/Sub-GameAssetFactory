@@ -1302,13 +1302,17 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 		var arrival_margin := LAB_RETREAT_TURN_ARRIVAL if _chase_detour_next.is_finite() else LAB_WAYPOINT_ARRIVAL
 		if (_chase_detour_time > 0.0 and distance <= arrival_margin + LAB_WAYPOINT_ROUNDING
 				and _chase_detour_next.is_finite()):
-			_chase_detour = _chase_detour_next
+			var next := _chase_detour_next
 			_chase_detour_next = Vector3.INF
+			_chase_detour = _refresh_peer_turn(next, offset, stop_distance) if _target_visible else next
+			if not _chase_detour.is_finite():
+				_clear_chase_detour()
+				return Vector3.ZERO
 			_chase_detour_time = LAB_DETOUR_TIMEOUT
 			_chase_stalled_seconds = 0.0
 			travel = (_chase_detour - global_position).slide(Vector3.UP)
 			distance = travel.length()
-			arrival_margin = LAB_WAYPOINT_ARRIVAL
+			arrival_margin = LAB_RETREAT_TURN_ARRIVAL if _chase_detour_next.is_finite() else LAB_WAYPOINT_ARRIVAL
 		var stalled := is_on_wall() and get_real_velocity().dot(travel) < MIN_WALL_PROGRESS_SPEED * distance
 		_chase_stalled_seconds = _chase_stalled_seconds + delta if stalled else 0.0
 		retry_stalled_detour = _chase_stalled_seconds >= LAB_WALL_STALL_TIME
@@ -1391,6 +1395,54 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 				first_blocker = obstacle
 				first_normal = normal.normalized()
 	return _back_out_from_peer(bounds, peer_normal, offset, stop_distance)
+
+func _refresh_peer_turn(follow_on: Vector3, offset: Vector3, stop_distance: float) -> Vector3:
+	# A peer can enter the flank while this zombie backs up to the turn.
+	var space := get_world_3d().direct_space_state
+	_prepare_lab_path_sweep(true)
+	var travel := (follow_on - global_position).slide(Vector3.UP)
+	var fraction := _lab_path_fraction(space, travel)
+	var endpoint_clear := _lab_path_end_clear(space, travel)
+	if fraction >= 1.0 and endpoint_clear:
+		return follow_on
+
+	var approach := offset.move_toward(Vector3.ZERO, stop_distance)
+	if _shortcut_endpoint_clear(space, approach) and _lab_path_fraction(space, approach) >= 1.0 \
+			and not _shortcut_enters_terrain(space, approach):
+		return Vector3.INF
+
+	var forward := travel.normalized()
+	var short_leg := travel * fraction - forward * LAB_DETOUR_WALL_CLEARANCE
+	if short_leg.dot(forward) >= LAB_DETOUR_MIN_LENGTH and _lab_path_end_clear(space, short_leg) \
+			and _detour_reaches_approach(space, short_leg, offset, stop_distance, true):
+		return global_position + short_leg
+
+	var floor_box := _corpse_floor.shape as BoxShape3D
+	if not endpoint_clear or floor_box == null or not _lab_path_end_clear(space, Vector3.ZERO):
+		return follow_on
+	# Keep the destination if a side step can reconnect to it and the
+	# approach from there still clears the live capsules.
+	var extent := floor_box.size * 0.5 - Vector3.ONE * _live_capsule.radius
+	var lateral := forward.cross(Vector3.UP)
+	if lateral.dot(offset) < 0.0:
+		lateral = -lateral
+	var start := _lab_path_sweep.transform
+	for side in [lateral, -lateral]:
+		for width in [LAB_PEER_RETREAT_LENGTH, LAB_PEER_RETREAT_LENGTH + _live_capsule.radius]:
+			var shift := _detour_floor_travel(global_position, side * width, extent)
+			if shift.length_squared() < LAB_DETOUR_MIN_LENGTH ** 2 \
+					or _lab_path_fraction(space, shift) < 1.0 or not _lab_path_end_clear(space, shift):
+				continue
+			var next_leg := travel - shift
+			_lab_path_sweep.transform = start.translated(shift)
+			var open := _lab_path_fraction(space, next_leg) >= 1.0 \
+				and _detour_reaches_approach(space, next_leg, offset - shift, stop_distance, true)
+			_lab_path_sweep.transform = start
+			if open:
+				_chase_detour_next = follow_on
+				return global_position + shift
+	return follow_on
+
 
 func _back_out_from_peer(bounds: BoxShape3D, normal: Vector3, offset: Vector3, stop_distance: float,
 		other_peer_normal := Vector3.ZERO) -> Vector3:
