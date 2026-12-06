@@ -921,7 +921,7 @@ func _integrate_knockback(delta: float) -> Vector3:
 	# the moving part of the step so the push distance is independent of tick rate.
 	return direction * ((speed + end_speed) * 0.5 * moving_time / delta)
 
-func _advance_animation(delta: float, travel: Vector3, allow_pursuit_deferral := false) -> bool:
+func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 	var clip := animation.current_animation
 	var state := _living_state(clip)
 	if state != IDLE:
@@ -944,11 +944,13 @@ func _advance_animation(delta: float, travel: Vector3, allow_pursuit_deferral :=
 			if source_stride:
 				var speed := BABY_SPEED if _has_source_baby_stride() else ActionsStuff.SOURCE_STRIDE_SPEED * _body_height / 2.0
 				var stride_speed := motion.dot(global_basis.z)
-				if _gait_requested and is_on_floor() and (is_on_wall() or _release_stride_left > 0.0) \
-						and (stride_speed <= 0.0 or stride_speed * stride_speed < 0.25 * motion.length_squared()):
-					# The body can still be turning after the capsule clears a peer.
-					# Count progress along the requested path lightly until the
-					# source forward stride takes over again.
+				var motion_squared := motion.length_squared()
+				var moving_on_open_ground := in_lab and motion_squared >= STALLED_GAIT_CLEAR_SPEED_SQUARED
+				if _gait_requested and is_on_floor() \
+						and (stride_speed <= 0.0 or stride_speed * stride_speed < 0.25 * motion_squared) \
+						and (moving_on_open_ground or is_on_wall() or _release_stride_left > 0.0):
+					# The capsule can be moving in the new direction before the
+					# body finishes turning. Let that progress drive a lighter stride.
 					var progress := motion.dot(travel.normalized()) - MIN_WALL_PROGRESS_SPEED
 					stride_speed = maxf(stride_speed, progress * 0.50)
 				delta *= maxf(stride_speed / speed, 0.0)
@@ -957,7 +959,7 @@ func _advance_animation(delta: float, travel: Vector3, allow_pursuit_deferral :=
 				# a short final step and the lower speed along oblique walls.
 				var speed := CHASE_SPEED if clip == Gait.RUN else LAB_ROAM_SPEED
 				delta *= clampf(motion.dot(global_basis.z) / speed, 0.0, 1.0)
-		var offscreen_pursuit := allow_pursuit_deferral and delta > 0.0 and source_stride \
+		var offscreen_pursuit := in_lab and delta > 0.0 and source_stride \
 			and _can_defer_offscreen_pursuit()
 		if delta > 0.0 and (offscreen_pursuit or _background_outside_view) and is_on_floor() \
 				and _actions_landing_time < 0.0 and _knockback.is_zero_approx() and _knockback_control_left <= 0.0 \
