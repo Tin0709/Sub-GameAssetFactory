@@ -55,8 +55,8 @@ const BLADE_FINISHER_POSES := {
 		"landing_tick_limit": 48, "rise_limit": 0.23,
 	},
 	BladeFinisherPose.BABY_CORNER_FOLDED_HIPS: {
-		"serial": 2085, "target": Vector3(-2.24197745323181, 0.02, -3.51909923553467),
-		"direction": Vector3(-0.987145483493805, 0.0, -0.159824579954147), "yaw": -0.511, 
+		"serial": 2085, "target": Vector3(-2.2419775343121047, 0.02, -3.51909923942441),
+		"direction": Vector3(-0.9871454713372376, 0.0, -0.15982457431467698), "yaw": -0.5073027831992132,
 		"clip": Zombie.ActionsStuff.MOVE, "phase": 0.0503073751335155, "gap_limit": 0.15,
 		"landing_tick_limit": 48, "rise_limit": 0.19,
 	},
