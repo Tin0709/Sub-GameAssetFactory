@@ -1756,7 +1756,26 @@ func _detour_reaches_approach(space: PhysicsDirectSpaceState3D, detour: Vector3,
 func _wall_detour_exit_blocked(space: PhysicsDirectSpaceState3D, detour: Vector3,
 		target_offset: Vector3, stop_distance: float) -> bool:
 	# A peer just around a corner can block the turn even when both terrain legs are clear.
-	# Check only the mouth of the route so a crowd at melee range cannot veto the flank.
+	if not _wall_exit_has_peer(space, detour, target_offset, stop_distance):
+		return false
+	# A long lateral leg can pass a usable earlier turn. Find that turn against
+	# terrain first, then check the nearby parts of the exit for live capsules.
+	var near_turn := detour.move_toward(Vector3.ZERO, LAB_DETOUR_MIN_LENGTH * 3.0)
+	var clear_turn := detour
+	for step in 4:
+		var middle := near_turn.lerp(clear_turn, 0.5)
+		if _detour_reaches_approach(space, middle, target_offset, stop_distance):
+			clear_turn = middle
+		else:
+			near_turn = middle
+	for turn: Vector3 in [clear_turn, clear_turn.move_toward(detour, 0.25)]:
+		if _lab_path_end_clear(space, turn) and not _wall_exit_has_peer(space, turn, target_offset, stop_distance):
+			return false
+	return true
+
+func _wall_exit_has_peer(space: PhysicsDirectSpaceState3D, detour: Vector3,
+		target_offset: Vector3, stop_distance: float) -> bool:
+	# A crowd at the far end of the approach should not veto the turn.
 	var exit := (target_offset - detour).move_toward(Vector3.ZERO, stop_distance).limit_length(LAB_WALL_EXIT_PROBE_DISTANCE)
 	if exit.is_zero_approx():
 		return false
