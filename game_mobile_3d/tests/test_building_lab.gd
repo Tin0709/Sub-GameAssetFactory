@@ -49,7 +49,7 @@ func _run() -> void:
 	_check(overview.current and overview.projection == Camera3D.PROJECTION_ORTHOGONAL, "normal top-down default")
 	var environment := (lab.get_node("World") as WorldEnvironment).environment
 	var sun := lab.get_node("Sun") as DirectionalLight3D
-	_check(root.msaa_3d == Viewport.MSAA_2X, "WorldMap 2x MSAA")
+	_check(root.msaa_3d == Viewport.MSAA_4X, "4x MSAA for detail review")
 	_check(environment.adjustment_color_correction == preload("res://assets/graphics/meadow_daylight_v5/day_balanced.res"), "WorldMap daylight LUT")
 	_check(environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC and is_equal_approx(environment.tonemap_exposure, 0.96), "WorldMap tone mapping")
 	_check(sun.shadow_enabled and sun.directional_shadow_max_distance > 70.0, "overview shadow coverage")
@@ -85,7 +85,47 @@ func _run() -> void:
 	_check(body.is_on_floor(), "player stands on clinic floor")
 	lab.set_first_person(false)
 	_check(overview.current and body.position.z < -4.5, "mode switch keeps player inside")
+	var coordinates := lab.get_node_or_null("HUD/Coordinates")
+	_check(coordinates != null, "screenshot coordinates overlay")
+	if coordinates != null:
+		await _check_coordinates(lab, coordinates, body, overview, eye)
+
 	_finish()
+
+func _check_coordinates(lab: Node, coordinates: Node, body: CharacterBody3D,
+		overview: Camera3D, eye: Camera3D) -> void:
+	lab.set_physics_process(false)
+	lab.set_first_person(true)
+	body.position = Vector3(-3.32, 0.06, -5.07)
+	var seat := lab.clinic.find_child("Waiting - row seat_009", true, false) as MeshInstance3D
+	var center: Vector3 = seat.to_global(seat.get_aabb().get_center())
+	eye.look_at(center)
+	await physics_frame
+	await physics_frame
+	var center_pixel := root.get_visible_rect().get_center()
+	var hit: Dictionary = coordinates.update_readout(eye, center_pixel, body)
+	_check(not hit.is_empty() and String(hit.get("name", "")).begins_with("Waiting - row seat"), "crosshair identifies waiting seat")
+	_check(coordinates.get_node("Margin/Readout/Position").text.contains("X -3.32"), "readable position in screenshot")
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	lab._unhandled_input(wheel)
+	_check(eye.fov < 72.0 and is_equal_approx(overview.size, 69.0), "first-person zoom is independent")
+	var reset := InputEventKey.new()
+	reset.physical_keycode = KEY_0
+	reset.pressed = true
+	lab._unhandled_input(reset)
+	_check(is_equal_approx(eye.fov, 72.0), "first-person zoom reset")
+	lab.set_first_person(false)
+	overview.look_at_from_position(Vector3(6, 30, -20), Vector3(6, 0, -20), Vector3.FORWARD)
+	await process_frame
+	var roof_hit: Dictionary = coordinates.update_readout(overview, center_pixel, body)
+	_check(not roof_hit.is_empty() and roof_hit["position"].y > 3.9, "overview cursor hits visible roof")
+	lab.set_process(false)
+	lab.toggle_roof()
+	overview.look_at_from_position(Vector3(6, 30, -20), Vector3(6, 0, -20), Vector3.FORWARD)
+	var open_hit: Dictionary = coordinates.update_readout(overview, center_pixel, body)
+	_check(not open_hit.is_empty() and open_hit["position"].y < 3.0, "cursor ignores roof and ceiling in cutaway")
 
 func _has_transparency(clinic: Node, name: String, mode: BaseMaterial3D.Transparency) -> bool:
 	var instance := clinic.find_child(name, true, false) as MeshInstance3D
