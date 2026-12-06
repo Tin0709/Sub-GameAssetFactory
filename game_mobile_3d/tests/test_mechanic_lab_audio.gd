@@ -671,6 +671,8 @@ func check_overlapping_heavy_landings(audio: Node, bus: int, capture: AudioEffec
 	var contacts := [point, point + Vector3.RIGHT, point + Vector3.LEFT]
 	for contact in contacts:
 		audio.slam_landed(contact)
+	var overflow := point + Vector3.RIGHT * 2.0
+	audio.slam_landed(overflow)
 	var layers := audio.get_children().filter(func(child):
 		return child is AudioStreamPlayer3D and child.playing and child.stream in grass_samples)
 	var samples_at: Dictionary[Vector3, AudioStream] = {}
@@ -680,7 +682,9 @@ func check_overlapping_heavy_landings(audio: Node, bus: int, capture: AudioEffec
 	for i in contacts.size():
 		var expected: AudioStream = grass_samples[(first_choice + i) % grass_samples.size()]
 		positions_preserved = positions_preserved and samples_at.get(contacts[i]) == expected
-	check(positions_preserved, "Three recent ground contacts reach separate voices with their original positions")
+	check(positions_preserved, "A fourth ground contact cannot replace the three pending surface onsets")
+	check(audio._next_choice[&"slam_grass"] == (first_choice + contacts.size()) % grass_samples.size(),
+		"An overflow above the surface voice budget does not consume a sample")
 	check(weapon_voices.all(func(voice): return voice != null and voice.playing and voice.stream in audio._groups[&"hit"]),
 		"The ground contacts preserve the three pending weapon onsets")
 	# The audio clock can finish a short voice before a slow frame resumes.
@@ -698,6 +702,13 @@ func check_overlapping_heavy_landings(audio: Node, bus: int, capture: AudioEffec
 			break
 	check(surface_peaks.size() == contacts.size() and surface_peaks.all(func(value): return value > 0.001)
 		and peak > 0.001 and peak < 0.9, "Heavy landing debris alone reaches the silent mixer")
+	var deadline := Time.get_ticks_msec() + 1000
+	while Time.get_ticks_msec() < deadline and surface_voices.all(func(voice):
+			return voice.playing and voice.get_playback_position() < COMBAT_AUDIO.WEAPON_ONSET_SECONDS):
+		await process_frame
+	audio.slam_landed(overflow)
+	check(surface_voices.any(func(voice): return voice.playing and voice.global_position == overflow),
+		"A surface contact can reuse a voice once its onset has reached the mixer")
 	audio.set_enabled(false, point)
 	check(layers.all(func(voice): return not voice.playing and voice.stream == null),
 		"Mute clears every active heavy ground contact")
@@ -3398,6 +3409,23 @@ func check_dispatched_zombie_warning(baby: bool, interrupt: bool) -> void:
 
 
 func run() -> void:
+	if "--surface-onset-budget" in OS.get_cmdline_user_args():
+		var camera := Camera3D.new()
+		root.add_child(camera)
+		camera.make_current()
+		var audio := COMBAT_AUDIO.new()
+		root.add_child(audio)
+		AudioServer.add_bus()
+		var bus := AudioServer.bus_count - 1
+		var capture := AudioEffectCapture.new()
+		AudioServer.add_bus_effect(bus, capture)
+		await check_overlapping_heavy_landings(audio, bus, capture)
+		AudioServer.remove_bus(bus)
+		audio.free()
+		camera.free()
+		print("SURFACE_ONSET_BUDGET checks=", checks, " failures=", failures)
+		quit(int(not failures.is_empty()))
+		return
 	if "--dispatched-zombie-warning" in OS.get_cmdline_user_args():
 		await check_dispatched_zombie_warning(false, true)
 		await check_dispatched_zombie_warning(true, true)
