@@ -158,6 +158,8 @@ const LAB_DETOUR_LENGTH := 3.0
 const LAB_DETOUR_MIN_LENGTH := 0.6
 const LAB_DETOUR_TIMEOUT := 1.4
 const LAB_DETOUR_WALL_CLEARANCE := 0.035
+const LAB_WALL_EXIT_PROBE_DISTANCE := 1.0
+const LAB_BLOCKED_WALL_EXIT_COST := 1.2
 const LAB_PEER_RETREAT_LENGTH := 1.05
 const CROWD_RETRY_MIN_ZOMBIES := 32
 const BLOCKED_CHASE_RETRY_HZ := 30.0
@@ -1620,6 +1622,7 @@ func _choose_detour_waypoint(space: PhysicsDirectSpaceState3D, bounds: BoxShape3
 	var best_route_length := INF
 	var best_connects := false
 	var approach := target_offset - clearance
+	var inspect_exit := fixed_blocker and _target_visible and get_parent().get_child_count() > 1
 	for direction in [lateral, -lateral]:
 		if direction.dot(required_direction) < 0.0:
 			continue
@@ -1651,6 +1654,8 @@ func _choose_detour_waypoint(space: PhysicsDirectSpaceState3D, bounds: BoxShape3
 		var connects := _detour_reaches_approach(space, travel, approach, stop_distance)
 		var better_leg := distance > best_distance
 		if fixed_blocker and connects:
+			if inspect_exit and _wall_detour_exit_blocked(space, travel, approach, stop_distance):
+				route_length += LAB_BLOCKED_WALL_EXIT_COST
 			better_leg = route_length < best_route_length
 		elif fixed_blocker and is_equal_approx(distance, best_distance):
 			# Equal partial legs favor the side that leaves less distance to the target.
@@ -1747,6 +1752,22 @@ func _detour_reaches_approach(space: PhysicsDirectSpaceState3D, detour: Vector3,
 	_lab_path_sweep.transform = start
 	_lab_path_sweep.collision_mask = mask
 	return clear
+
+func _wall_detour_exit_blocked(space: PhysicsDirectSpaceState3D, detour: Vector3,
+		target_offset: Vector3, stop_distance: float) -> bool:
+	# A peer just around a corner can block the turn even when both terrain legs are clear.
+	# Check only the mouth of the route so a crowd at melee range cannot veto the flank.
+	var exit := (target_offset - detour).move_toward(Vector3.ZERO, stop_distance).limit_length(LAB_WALL_EXIT_PROBE_DISTANCE)
+	if exit.is_zero_approx():
+		return false
+	var start := _lab_path_sweep.transform
+	var mask := _lab_path_sweep.collision_mask
+	_lab_path_sweep.transform = start.translated(detour)
+	_lab_path_sweep.collision_mask = LIVING_ZOMBIE_LAYER
+	var blocked := _lab_path_fraction(space, exit) < 1.0 or not _lab_path_end_clear(space, exit)
+	_lab_path_sweep.transform = start
+	_lab_path_sweep.collision_mask = mask
+	return blocked
 
 func _is_in_melee_cone(planar_offset: Vector3) -> bool:
 	return global_basis.z.dot(planar_offset) >= planar_offset.length() * MELEE_HALF_ANGLE_COS
