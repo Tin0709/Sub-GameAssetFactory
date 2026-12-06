@@ -78,8 +78,16 @@ func _light_rooms() -> void:
 	add_child(interior)
 	for location in ROOM_LIGHTS:
 		_add_light(interior, location.x, location.y, 6.5, 1.35)
-	# Fill from the waiting room's ceiling fixtures reaches the outboard seat rows.
-	_add_light(interior, -8.2, 5.35, 8.0, 1.52)
+	var waiting_fill := SpotLight3D.new()
+	waiting_fill.name = "WaitingRoomFill"
+	waiting_fill.position = Vector3(-8.2, 3.60, -5.35)
+	waiting_fill.rotation_degrees.x = -90.0
+	waiting_fill.light_color = Color(1.0, 0.96, 0.89)
+	waiting_fill.light_energy = 1.45
+	waiting_fill.spot_range = 8.0
+	waiting_fill.spot_angle = 79.0
+	waiting_fill.spot_angle_attenuation = 0.60
+	interior.add_child(waiting_fill)
 	for row in CORRIDOR_ROWS:
 		for column in CORRIDOR_COLUMNS:
 			_add_light(interior, column, row, 5.0, 0.95)
