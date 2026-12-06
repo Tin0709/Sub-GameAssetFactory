@@ -2832,10 +2832,7 @@ func _stabilize_baby_contact_leg_cones() -> void:
 		# A falling torso can reach the wall a step before its contact is reported.
 		# Keep the hip from pulling that torso and the leg apart on the same solve.
 		if ordinary_landing and approaching_limit and alignment <= BABY_WALL_HIP_APPROACH_COS \
-				and not only_lab_floor and floor_body != null \
-				and _test_projection_motion(torso, core.transform, core.linear_velocity * state.step, floor_body.get_rid()) \
-				and absf(_projection_hit.get_collision_normal().y) < MAX_WALL_NORMAL_Y \
-				and _is_fixed_wall(_projection_hit.get_collider()):
+				and not only_lab_floor and _baby_torso_reaches_wall(torso, core, floor_body):
 			_set_source_joint_bias(joint.joint, CONE_OVERSHOOT_BIAS)
 			continue
 		if not contacts_checked:
@@ -2870,6 +2867,13 @@ func _stabilize_baby_contact_leg_cones() -> void:
 		if can_soften_wall_hip and not predicted and (wall_braced_hip or free_leg_rising):
 			_set_source_joint_bias(joint.joint, BABY_PINNED_HIP_BIAS)
 			continue
+		# The planted foot and upper-body wall contact can load a descending
+		# free leg whose hip is already open, before the torso meets the wall.
+		if can_soften_wall_hip and not predicted and upper_wall_contact and floor_contact \
+				and core.get_contact_count() == 0 and state.get_contact_count() == 0 and state.linear_velocity.y < 0.0 \
+				and _baby_torso_reaches_wall(torso, core, floor_body):
+			_set_source_joint_bias(joint.joint, INVERTED_CONE_BIAS)
+			continue
 		if ordinary_landing and not predicted and (upper_wall_contact or not floor_contact or state.get_contact_count() > 0):
 			continue
 		if predicted:
@@ -2885,6 +2889,13 @@ func _stabilize_baby_contact_leg_cones() -> void:
 					continue
 		var bias := BABY_PINNED_HIP_BIAS if floor_contact and wall_pinned_leg else CONE_OVERSHOOT_BIAS
 		_set_source_joint_bias(joint.joint, bias)
+
+
+func _baby_torso_reaches_wall(torso: PhysicalBone3D, core: PhysicsDirectBodyState3D, floor: PhysicsBody3D) -> bool:
+	return (floor != null
+		and _test_projection_motion(torso, core.transform, core.linear_velocity * core.step, floor.get_rid())
+		and absf(_projection_hit.get_collision_normal().y) < MAX_WALL_NORMAL_Y
+		and _is_fixed_wall(_projection_hit.get_collider()))
 
 
 func _recover_baby_wall_anchors() -> void:
