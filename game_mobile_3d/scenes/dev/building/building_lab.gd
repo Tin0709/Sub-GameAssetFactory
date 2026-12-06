@@ -78,6 +78,22 @@ const BUILDINGS := [
 		"spawn": Vector3(-.75, 0.2, 6.64), "overview_size": 21.0,
 		"lights": HOME_LIGHTS, "light_height": 2.43,
 	},
+	{
+		"id": "supermarket", "title": "Siêu thị Creek Foods", "file": "Creek Foods/Creek Foods.glb",
+		"spawn": Vector3(-18, 0.2, 24.6), "overview_size": 69.0, "light_height": 3.82,
+		"lights": [Vector4(-21.5, -10.5, 8.1, 2.15), Vector4(-12, -11.7, 8.0, 2.0),
+			Vector4(-4, -12, 8.4, 2.0), Vector4(4.5, -11.5, 8.3, 2.0),
+			Vector4(14, -11, 8.4, 2.0), Vector4(22, -11, 8.4, 2.0),
+			Vector4(-22, -.8, 8.8, 2.0), Vector4(-13, .8, 9.0, 2.10),
+			Vector4(-4, -.6, 9, 2.25), Vector4(5.1, .6, 9, 2.18),
+			Vector4(14, .40, 9, 2.2), Vector4(22, .50, 8.8, 2.10),
+			Vector4(-22.5, 8.9, 7.4, 1.8), Vector4(-10, 8, 7.4, 1.8),
+			Vector4(1, 8, 7.4, 1.8), Vector4(12, 8, 7.4, 1.87), Vector4(22, 8.4, 7.4, 1.8),
+			Vector4(-23, 16.8, 6.3, 1.60), Vector4(-15, 16.8, 6.2, 1.55),
+			Vector4(-6, 17.1, 6.2, 1.50), Vector4(2.1, 17, 6, 1.55),
+			Vector4(9.3, 17, 6.2, 1.52), Vector4(15.2, 16.4, 7.5, 2.0),
+			Vector4(23, 16.3, 8.0, 2.05)],
+	},
 ]
 
 var clinic: ClinicSource
