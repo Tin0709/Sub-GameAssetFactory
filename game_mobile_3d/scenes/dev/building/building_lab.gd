@@ -13,9 +13,27 @@ const CLOSEUP_FOV := 30.0
 const FOOT_SPEED := 4.35
 const SPRINT_SPEED := 7.0
 const MOUSE_SPEED := 0.0025
+const BUILDINGS := [
+	{
+		"id": "clinic", "title": "Creek Clinic", "file": "Creek Clinic.glb",
+		"spawn": SPAWN, "overview_size": DEFAULT_SIZE,
+	},
+	{
+		"id": "fire_station", "title": "Trạm cứu hỏa", "file": "Fire Station/Fire Station.glb",
+		"spawn": Vector3(8.4, 0.2, 10.2), "overview_size": 33.0,
+		"lights": [Vector4(-8, -1, 7, 1.65), Vector4(-2, -1, 7, 1.65),
+			Vector4(3, 3.6, 7, 1.55), Vector4(-7, 6.2, 7, 1.4),
+			Vector4(8.2, -2.7, 5.5, 1.65), Vector4(8.2, 2.5, 5.5, 1.65),
+			Vector4(7.5, 6.1, 5.2, 1.25), Vector4(9.5, 7.6, 4, 1.15)],
+	},
+]
 
 var clinic: ClinicSource
 var doors := DoorControl.new()
+var _active_building := 0
+var _spawn := SPAWN
+var _overview_size := DEFAULT_SIZE
+var _keep_overview_on_site := false
 var _door_use_pending := false
 var _door_notice_timer := 0.0
 var _previous_msaa: Viewport.MSAA
@@ -30,6 +48,8 @@ var _gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 @onready var marker: Node3D = $Reviewer/Marker
 @onready var eye: Camera3D = $Reviewer/Eye
 @onready var overview: Camera3D = $Overview
+@onready var title: Label = $HUD/Panel/Margin/Content/Title
+@onready var building_picker: OptionButton = $HUD/Panel/Margin/Content/BuildingPicker
 @onready var overview_button: Button = $HUD/Panel/Margin/Content/Views/OverviewButton
 @onready var eye_button: Button = $HUD/Panel/Margin/Content/Views/EyeButton
 @onready var roof_button: Button = $HUD/Panel/Margin/Content/Views/RoofButton
@@ -39,28 +59,64 @@ var _gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 @onready var coordinates = $HUD/Coordinates
 
 func _ready() -> void:
-	get_window().set_deferred("title", "Building - Creek Clinic")
 	_apply_world_map_daylight()
 	overview_button.pressed.connect(set_first_person.bind(false))
 	eye_button.pressed.connect(set_first_person.bind(true))
 	roof_button.pressed.connect(toggle_roof)
-	var imported := ClinicSource.new()
-	imported.name = "Clinic"
-	var model_error := imported.load_model()
-	if model_error == OK:
-		clinic = imported
-		add_child(clinic)
-		add_child(doors)
-		doors.index_clinic(clinic)
-		print("Building Lab ready: Creek Clinic (%d meshes)" % clinic.geometry_count)
-	else:
-		imported.free()
-		doors.free()
-		status.text = "Không tải được Creek Clinic (%s). Tệp GLB:
-%s" % [error_string(model_error), ClinicSource.model_path()]
-		status.show()
-	reset_reviewer()
 	set_first_person(false)
+	add_child(doors)
+	for item: Dictionary in BUILDINGS:
+		building_picker.add_item(item["title"])
+	building_picker.item_selected.connect(_select_building)
+	select_building("clinic")
+
+func select_building(building_id: String) -> Error:
+	for index in range(BUILDINGS.size()):
+		if BUILDINGS[index]["id"] == building_id:
+			return _select_building(index)
+	return ERR_DOES_NOT_EXIST
+
+func _select_building(index: int) -> Error:
+	if clinic != null and index == _active_building:
+		return OK
+	var entry: Dictionary = BUILDINGS[index]
+	var imported := ClinicSource.new()
+	var file: String = entry["file"]
+	var is_clinic := entry["id"] == "clinic"
+	var model_error := imported.load_model(file, entry.get("lights", []), is_clinic)
+	if model_error != OK:
+		imported.free()
+		building_picker.select(_active_building)
+		status.text = "Không tải được %s (%s).\n%s" % [entry["title"], error_string(model_error), ClinicSource.model_path(file)]
+		status.show()
+		return model_error
+	if is_instance_valid(clinic):
+		remove_child(clinic)
+		clinic.queue_free()
+	remove_child(doors)
+	doors.queue_free()
+	doors = DoorControl.new()
+	add_child(doors)
+	clinic = imported
+	clinic.name = "Clinic" if is_clinic else "BuildingAsset"
+	add_child(clinic)
+	doors.index_clinic(clinic)
+	_active_building = index
+	_spawn = entry["spawn"]
+	_overview_size = entry["overview_size"]
+	_keep_overview_on_site = not is_clinic
+	overview.size = _overview_size
+	eye.fov = DEFAULT_FOV
+	building_picker.select(index)
+	title.text = "Building  /  " + entry["title"]
+	get_window().set_deferred("title", "Building - " + entry["title"])
+	_door_use_pending = false
+	_door_notice_timer = 0.0
+	status.hide()
+	reset_reviewer()
+	_apply_roof()
+	print("Building Lab ready: %s (%d meshes)" % [entry["title"], clinic.geometry_count])
+	return OK
 
 func _apply_world_map_daylight() -> void:
 	_previous_msaa = get_viewport().msaa_3d
@@ -110,7 +166,7 @@ func toggle_roof() -> void:
 		_apply_roof()
 
 func reset_reviewer() -> void:
-	reviewer.global_position = SPAWN
+	reviewer.global_position = _spawn
 	reviewer.velocity = Vector3.ZERO
 	_yaw = 0.0
 	_pitch = 0.0
@@ -140,7 +196,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _first_person:
 					eye.fov = DEFAULT_FOV
 				else:
-					overview.size = DEFAULT_SIZE
+					overview.size = _overview_size
 	if event is InputEventMouseMotion and _first_person and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var turn_speed := MOUSE_SPEED * eye.fov / DEFAULT_FOV
 		_yaw = wrapf(_yaw - event.relative.x * turn_speed, -PI, PI)
@@ -199,6 +255,8 @@ func _rotate_eye() -> void:
 func _update_overview() -> void:
 	var distance := clampf(overview.size / 26.0, 1.0, 4.0)
 	var focus := reviewer.global_position + Vector3(0.0, 0.75, -minf(overview.size * 0.18, 12.0))
+	if _keep_overview_on_site:
+		focus = Vector3(0.0, 0.75, -1.5).lerp(focus, 0.44)
 	overview.look_at_from_position(focus + CAMERA_OFFSET * distance, focus)
 	sun.directional_shadow_max_distance = maxf(WALK_SHADOW_DISTANCE, distance * CAMERA_OFFSET.length() + overview.size * 0.7)
 

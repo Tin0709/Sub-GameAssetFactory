@@ -15,14 +15,14 @@ var roof: Node3D
 var _cutaway_layers: Array[Node3D] = []
 var _materials: Dictionary = {}
 
-static func model_path() -> String:
+static func model_path(relative_file: String = MODEL) -> String:
 	var directory := OS.get_environment("GAF_BUILDING_LAB_ASSETS")
 	if directory.is_empty():
 		directory = ProjectSettings.globalize_path("res://").path_join(LOCAL_EXPORTS).simplify_path()
-	return directory.path_join(MODEL)
+	return directory.path_join(relative_file)
 
-func load_model() -> Error:
-	var path := model_path()
+func load_model(relative_file: String = MODEL, lights: Array = [], include_clinic_lights := true) -> Error:
+	var path := model_path(relative_file)
 	if not FileAccess.file_exists(path):
 		return ERR_FILE_NOT_FOUND
 	var document := GLTFDocument.new()
@@ -42,7 +42,14 @@ func load_model() -> Error:
 	roof = _cutaway_layers.front()
 	_apply_geometry(model)
 	add_child(model)
-	_light_rooms()
+	if include_clinic_lights:
+		_light_rooms()
+	elif not lights.is_empty():
+		var interior := Node3D.new()
+		interior.name = "RoomLighting"
+		add_child(interior)
+		for light: Vector4 in lights:
+			_add_light(interior, light.x, light.y, light.z, light.w)
 	return OK
 
 func set_cutaway(enabled: bool) -> void:

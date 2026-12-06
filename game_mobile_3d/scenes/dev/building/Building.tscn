@@ -128,6 +128,10 @@ theme_override_constants/separation = 8
 theme_override_font_sizes/font_size = 21
 text = "Building  /  Creek Clinic"
 
+[node name="BuildingPicker" type="OptionButton" parent="HUD/Panel/Margin/Content"]
+focus_mode = 0
+tooltip_text = "Chọn công trình để kiểm tra"
+
 [node name="Views" type="HBoxContainer" parent="HUD/Panel/Margin/Content"]
 theme_override_constants/separation = 8
 
