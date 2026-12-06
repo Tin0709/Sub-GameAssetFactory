@@ -193,13 +193,18 @@ func check_offscreen_pursuit() -> void:
 			failures.append("Only offscreen pursuit should defer source locomotion poses")
 		if narrow.contacts != wide.contacts or narrow.contacts.is_empty():
 			failures.append("Deferred pursuit should emit the same footsteps on the same physics ticks")
-		if narrow.positions != wide.positions or not narrow.presented:
+		var reference: Array[Transform3D] = wide.poses[narrow.reveal_tick]
+		var matching_bones := true
+		for bone in reference.size():
+			matching_bones = matching_bones and reference[bone].is_equal_approx(narrow.revealed_pose[bone])
+		if narrow.positions != wide.positions or not narrow.presented or not matching_bones:
 			failures.append("Zooming out should reveal the current chase pose without changing the physics trajectory")
 		if not narrow.hit_used_current_pose:
 			failures.append("A lethal hit during deferred pursuit should sample the current pose immediately")
 		print("LAB_PURSUIT_CAMERA ", JSON.stringify({"baby": baby, "narrow": narrow.steps, "wide": wide.steps,
 			"contacts": narrow.contacts, "presented": narrow.presented, "hidden": narrow.hidden,
-			"physics_matches": narrow.positions == wide.positions, "hit_used_current_pose": narrow.hit_used_current_pose}))
+			"physics_matches": narrow.positions == wide.positions, "pose_matches": matching_bones,
+			"hit_used_current_pose": narrow.hit_used_current_pose}))
 
 func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 	var lab := LAB.instantiate()
@@ -244,6 +249,9 @@ func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 		hidden = hidden and not camera.is_position_in_frustum(actor.combat_center())
 	var presented := false
 	var hit_used_current_pose := false
+	var reveal_tick := 0
+	var revealed_pose: Array[Transform3D] = []
+	var poses: Array[Array] = []
 	if narrow:
 		for tick in 4:
 			if actor._background_pose_seconds > 0.0:
@@ -251,6 +259,7 @@ func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 			lab.player.global_position += travel
 			camera.global_position += travel
 			await physics_frame
+			reveal_tick += 1
 		var pending := actor._background_pose_seconds
 		var clip := actor.animation.current_animation
 		var phase := actor.animation.current_animation_position
@@ -258,6 +267,7 @@ func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 		var pose := actor.global_transform
 		camera.size = 30.0
 		group.present_lab_zombie_poses()
+		revealed_pose = pursuit_bone_poses(actor)
 		presented = pending > 0.0 and actor._background_pose_seconds == 0.0 \
 			and camera.is_position_in_frustum(actor.combat_center()) and actor.global_transform == pose \
 			and actor.animation.current_animation == clip \
@@ -275,12 +285,27 @@ func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 		hit_used_current_pose = sample_age > 0.0 and actor._background_pose_seconds == 0.0 \
 			and actor.ragdoll.sample_count > samples and actor.health == 0 \
 			and is_equal_approx(actor.ragdoll.sample_delta, sample_age)
+	else:
+		poses.append(pursuit_bone_poses(actor))
+		for tick in 4:
+			lab.player.global_position += travel
+			camera.global_position += travel
+			await physics_frame
+			poses.append(pursuit_bone_poses(actor))
 	# Ignore extra ticks used to reach buffered samples for zoom and hit checks.
 	var measured_contacts := contacts.filter(func(tick: int) -> bool: return tick <= ticks)
 	lab.free()
 	await physics_frame
 	return {"steps": evaluations, "ticks": ticks, "hidden": hidden, "positions": positions,
-		"contacts": measured_contacts, "presented": presented, "hit_used_current_pose": hit_used_current_pose}
+		"contacts": measured_contacts, "presented": presented, "hit_used_current_pose": hit_used_current_pose,
+		"poses": poses, "revealed_pose": revealed_pose, "reveal_tick": reveal_tick}
+
+func pursuit_bone_poses(actor: ZOMBIE) -> Array[Transform3D]:
+	var skeleton := actor.ragdoll.skeleton
+	var poses: Array[Transform3D] = []
+	for bone in skeleton.get_bone_count():
+		poses.append(skeleton.get_bone_pose(bone))
+	return poses
 
 func check_idle_floor_deferral_near_fixtures() -> void:
 	var lab := LAB.instantiate()
