@@ -939,7 +939,7 @@ func _deepest_contact(points: Array[Vector3]) -> float:
 		deepest = maxf(deepest, points[i].distance_to(points[i + 1]))
 	return deepest
 
-func _project_floor_contact() -> void:
+func _project_floor_contact(share_verified_overlap := false) -> void:
 	var floor_box := _flat_floor.shape as BoxShape3D
 	var floor_pose := _flat_floor.global_transform
 	if floor_box == null or not floor_pose.basis.y.is_equal_approx(Vector3.UP) \
@@ -952,7 +952,7 @@ func _project_floor_contact() -> void:
 	var floor_to_check := _flat_floor.get_parent() if _floor_impact_limb_share > 0.0 and not _flat_floor_has_contact else null
 	# A later body can report the first support. Keep depths measured earlier
 	# in this pass so they can still take their share of the correction.
-	var collect_depths := landing_blended or _flat_floor_has_contact or floor_to_check != null
+	var collect_depths := landing_blended or _flat_floor_has_contact or share_verified_overlap or floor_to_check != null
 	var min_depth := FLOOR_REST_SLOP if landing_blended else FLOOR_CONTACT_SLOP
 	var depths: Dictionary[PhysicalBone3D, float] = {}
 	var slow := true
@@ -984,8 +984,8 @@ func _project_floor_contact() -> void:
 			lift = maxf(lift, depth)
 			if collect_depths:
 				depths[body] = depth
-	if floor_to_check != null and not landing_blended:
-		# Overlap by itself is insufficient for a per-limb lift.
+	if floor_to_check != null and not landing_blended and not share_verified_overlap:
+		# Use the solver's support unless the caller verified a deep overlap.
 		depths.clear()
 	# The tighter flight clearance can repeatedly lift grounded limbs out of
 	# contact. Keep the resting tolerance through small solver velocity spikes.
@@ -993,7 +993,7 @@ func _project_floor_contact() -> void:
 	lift -= slop
 	if lift > 0.0:
 		var shared_lift := 0.0 if landing_blended else lift
-		if not landing_blended and _flat_floor_has_contact:
+		if not landing_blended and (_flat_floor_has_contact or share_verified_overlap):
 			# Keep more of a deep floor correction on the limb that penetrated.
 			shared_lift -= maxf(0.0, lift - FLOOR_SHARED_LIFT_THRESHOLD) * _floor_impact_limb_share
 			# During the roll, bound the extra local correction to limit joint separation.

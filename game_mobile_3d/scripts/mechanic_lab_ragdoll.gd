@@ -92,6 +92,9 @@ const BABY_BRACED_FOOT_MIN_AGE := 0.55
 const BABY_WALL_LIMB_SHIFT := 0.35
 const BABY_WALL_CHEST_SHIFT := 0.10
 const BABY_CORNER_ANCHOR_RECOVERY_GAP := 3.0 * SOURCE_ANCHOR_TOLERANCE
+const BABY_CORNER_DEEP_FLOOR_OVERLAP := 2.0 * BABY_FLOOR_ANCHOR_GAP
+const BABY_CORNER_SHARED_LIFT_OVERLAP := 0.20
+const BABY_CORNER_UNREPORTED_LIMB_SHARE := 0.25
 const FLOOR_WALL_MAX_RECOVERY_TRAVEL := 0.20
 
 static var _initial_source_joint_bias := INF
@@ -2146,7 +2149,7 @@ func _limit_floor_anchor_stretch(lifts: Dictionary[PhysicalBone3D, float], depth
 	if reduced_lift < shared_lift:
 		_distribute_floor_lift(lifts, depths, shared_lift, slop, reduced_lift, anchor_limit)
 
-func _project_floor_contact() -> void:
+func _project_floor_contact(_share_verified_overlap := false) -> void:
 	var floor_pose := _flat_floor.global_transform
 	if not floor_pose.basis.y.is_equal_approx(Vector3.UP):
 		var floor_box := _flat_floor.shape as BoxShape3D
@@ -2156,7 +2159,7 @@ func _project_floor_contact() -> void:
 			_project_sloped_floor_contact(floor_pose, floor_box.size * 0.5)
 		return
 	var repair_corner := not floor_landing_blended and use_baby_floor_anchors and not _limit_first_contact_stretch \
-		and not only_lab_floor and not use_tuned_wall_sweep and _baby_corner_needs_anchor_recovery(false)
+		and not only_lab_floor and not use_tuned_wall_sweep and _baby_corner_needs_anchor_recovery(true)
 	if repair_corner:
 		# Reseat the trapped limb before its floor overlap lifts the entire rig.
 		_recover_baby_wall_anchors()
@@ -2167,8 +2170,12 @@ func _project_floor_contact() -> void:
 		if chest != null and not _has_fixed_wall_contact(chest):
 			# A slow chest can still have a fast-moving foot or arm. Keep
 			# correcting the penetrating limb through the first roll.
-			_floor_impact_limb_share = maxf(floor_limb_share, WALL_ENTRY_FLOOR_LIMB_SHARE)
-	super._project_floor_contact()
+			var share := BABY_CORNER_UNREPORTED_LIMB_SHARE if repair_corner and not _flat_floor_has_contact \
+				else WALL_ENTRY_FLOOR_LIMB_SHARE
+			_floor_impact_limb_share = maxf(floor_limb_share, share)
+	# Split the remaining lift when a foot is deeply below the verified floor
+	# plane. The native contact flag still comes from the solver.
+	super._project_floor_contact(repair_corner and _has_buried_baby_foot())
 	_floor_impact_limb_share = floor_limb_share
 	if recovering_wall_landing and _flat_floor_has_contact:
 		var floor_box := _flat_floor.shape as BoxShape3D
@@ -2985,14 +2992,32 @@ func _baby_torso_reaches_wall(torso: PhysicalBone3D, core: PhysicsDirectBodyStat
 		and _is_fixed_wall(_projection_hit.get_collider()))
 
 
-func _baby_corner_needs_anchor_recovery(reported_contact := true) -> bool:
+func _flat_floor_overlap(part: PhysicalPart, state: PhysicsDirectBodyState3D) -> float:
+	var floor := _flat_floor.shape as BoxShape3D
+	if floor == null:
+		return 0.0
+	var plane := _flat_floor.global_position.y + floor.size.y * 0.5
+	var low := state.transform.origin.y - state.transform.basis.transposed().y.abs().dot(part.half_size)
+	return plane - low
+
+
+func _has_buried_baby_foot() -> bool:
+	for part in _source_anchor_projections:
+		if part.name != "Leg.L" and part.name != "Leg.R":
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(part.rid)
+		if state != null and _flat_floor_overlap(part, state) > BABY_CORNER_SHARED_LIFT_OVERLAP:
+			return true
+	return false
+
+
+func _baby_corner_needs_anchor_recovery(before_floor := false) -> bool:
 	var head: PhysicalBone3D = bodies.Head
 	var head_state := PhysicsServer3D.body_get_direct_state(head.get_rid())
 	if head_state == null:
 		return false
 	var wall_contact := _has_fixed_wall_contact(head_state)
-	# Reported contacts keep the correction after the floor solve.
-	if wall_contact != reported_contact:
+	if not before_floor and not wall_contact:
 		return false
 	var core := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
 	if core == null:
@@ -3002,7 +3027,9 @@ func _baby_corner_needs_anchor_recovery(reported_contact := true) -> bool:
 		if state != null and (core.transform * part.parent_frame).origin.distance_squared_to(
 				(state.transform * part.child_frame).origin) > BABY_CORNER_ANCHOR_RECOVERY_GAP ** 2:
 			if wall_contact:
-				return true
+				if not before_floor or _flat_floor_overlap(part, state) > BABY_CORNER_DEEP_FLOOR_OVERLAP:
+					return true
+				continue
 			# The head can overlap the wall between two solver contact reports.
 			var floor: RID = _flat_floor.get_parent().get_rid()
 			return (_test_projection_motion(head, head_state.transform, Vector3.ZERO, floor)
