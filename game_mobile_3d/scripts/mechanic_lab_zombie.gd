@@ -1975,9 +1975,9 @@ func _update_stalled_gait(delta: float, was_grounded: bool) -> void:
 	var grounded := is_on_floor()
 	var air_clip := _is_air_clip(animation.assigned_animation)
 	if _gait_requested and not grounded and was_grounded and is_on_wall() and not air_clip \
-			and is_zero_approx(get_real_velocity().y):
-		# A pinned capsule can lose the floor flag for one neutral tick.
-		# Continue measuring once support is confirmed again.
+			and absf(get_position_delta().y) <= safe_margin:
+		# A pinned capsule can lose the floor flag for a tick while moving
+		# within its recovery margin. Preserve the wait until support returns.
 		return
 	if not _gait_requested or not grounded or air_clip:
 		_stalled_gait_seconds = 0.0
