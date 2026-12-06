@@ -39,6 +39,16 @@ const BUILDINGS := [
 		"lights": [Vector4(-1.25, -1.9, 5.6, 1.52), Vector4(-1.0, 2.55, 6.0, 1.65),
 			Vector4(2.8, -2.2, 4.5, 1.31), Vector4(2.7, 2.48, 4.7, 1.16)],
 	},
+	{
+		"id": "church", "title": "Nhà thờ Creek", "file": "Church/Church.glb",
+		"spawn": Vector3(1.25, 0.20, 7.15), "overview_size": 24.0,
+		"lights": [Vector4(1.23, -2.30, 5.5, 1.14), Vector4(1.22, 2.5, 6.1, 1.21),
+			Vector4(1.25, 5.9, 5.4, 1.26), Vector4(-3.73, -1.70, 3.8, 1.06)],
+	},
+	{
+		"id": "cemetery", "title": "Nghĩa trang", "file": "Churchyard/Churchyard.glb",
+		"spawn": Vector3(0.0, 0.20, 6.90), "overview_size": 22.0,
+	},
 ]
 
 var clinic: ClinicSource
