@@ -1636,6 +1636,24 @@ func check_sabre_corner_anchor(part: StringName, fixture := &"",
 				yaw = -0.451901853084564
 				phase = 0.030649702064693
 				strike = Vector3(-0.9855015873909, 0.0, -0.169666349887848)
+		&"baby_hip_turn_with_braced_arm", &"baby_hip_turn_with_braced_head":
+			# A wall braces the upper body as the hip turns rapidly toward
+			# perpendicular and the leg falls toward the floor.
+			serial = 2085
+			clip = Zombie.ActionsStuff.MOVE
+			allowed_gap = 0.12
+			allowed_rig_gap = 0.13
+			allowed_rebound = 0.08
+			if fixture == &"baby_hip_turn_with_braced_arm":
+				origin = Vector3(-2.27134227752686, 0.02, -3.48572278022766)
+				yaw = -0.418523341417313
+				phase = 0.0198789779096842
+				strike = Vector3(-0.992729246616364, 0.0, -0.120369143784046)
+			else:
+				origin = Vector3(-2.35689735412598, 0.02, -3.44044828414917)
+				yaw = -0.331562340259552
+				phase = 0.0376897295936942
+				strike = Vector3(-0.960738599300385, 0.0, -0.27745532989502)
 		&"first_unreported_wall_entry":
 			spawn_baby = false
 			serial = 2274
@@ -2133,6 +2151,8 @@ func run() -> void:
 		await check_sabre_corner_anchor(&"Leg.L", &"baby_torso_reaching_wall", Zombie.DeathStrike.GROUND)
 		await check_sabre_corner_anchor(&"Leg.R", &"baby_hip_turn_against_wall", Zombie.DeathStrike.GROUND)
 		await check_sabre_corner_anchor(&"Leg.L", &"baby_hip_turn_before_wall", Zombie.DeathStrike.GROUND)
+		await check_sabre_corner_anchor(&"Leg.L", &"baby_hip_turn_with_braced_arm", Zombie.DeathStrike.GROUND)
+		await check_sabre_corner_anchor(&"Leg.R", &"baby_hip_turn_with_braced_head", Zombie.DeathStrike.GROUND)
 		await check_baby_blade_finisher_at_wall(false)
 		await check_baby_blade_finisher_at_wall(true)
 		await check_baby_blade_finisher_at_wall(true, BabyBladePose.MOVE)
@@ -2420,6 +2440,8 @@ func run() -> void:
 	await check_sabre_corner_anchor(&"Leg.L", &"baby_torso_reaching_wall", Zombie.DeathStrike.GROUND)
 	await check_sabre_corner_anchor(&"Leg.R", &"baby_hip_turn_against_wall", Zombie.DeathStrike.GROUND)
 	await check_sabre_corner_anchor(&"Leg.L", &"baby_hip_turn_before_wall", Zombie.DeathStrike.GROUND)
+	await check_sabre_corner_anchor(&"Leg.L", &"baby_hip_turn_with_braced_arm", Zombie.DeathStrike.GROUND)
+	await check_sabre_corner_anchor(&"Leg.R", &"baby_hip_turn_with_braced_head", Zombie.DeathStrike.GROUND)
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_between_walls")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_rear_wall")
 	await check_sabre_corner_anchor(&"Arm.L", &"pursuit_deep_corner")
