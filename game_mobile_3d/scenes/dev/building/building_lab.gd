@@ -118,7 +118,8 @@ const BUILDINGS := [
 	},
 	{
 		"id": "creek_court", "title": "Căn hộ Creek Court", "file": "Creek Court/Creek Court.glb",
-		"spawn": Vector3(0,0.2,-15.0), "overview_size": 62.0, "light_height": 2.61, "storey_height": 3.06,
+		"spawn": Vector3(0,0.2,-15.0), "spawn_yaw": PI, "overview_size": 62.0,
+		"light_height": 2.61, "storey_height": 3.06,
 		"lights": COURT_LIGHTS, "upper_lights": COURT_LIGHTS, "third_lights": COURT_LIGHTS,
 	},
 ]
@@ -127,6 +128,7 @@ var clinic: ClinicSource
 var doors: DoorControl
 var _active_building := 0
 var _spawn := SPAWN
+var _spawn_yaw := 0.0
 var _overview_size := DEFAULT_SIZE
 var _keep_overview_on_site := false
 var _door_use_pending := false
@@ -209,6 +211,7 @@ func _select_building(index: int) -> Error:
 	doors.index_clinic(clinic)
 	_active_building = index
 	_spawn = entry["spawn"]
+	_spawn_yaw = entry.get("spawn_yaw", 0.0)
 	_overview_size = entry["overview_size"]
 	_keep_overview_on_site = not is_clinic
 	overview.size = _overview_size
@@ -318,7 +321,7 @@ func toggle_upper_storey() -> void:
 func reset_reviewer() -> void:
 	reviewer.global_position = _spawn
 	reviewer.velocity = Vector3.ZERO
-	_yaw = 0.0
+	_yaw = _spawn_yaw
 	_pitch = 0.0
 	_rotate_eye()
 	_update_overview()
