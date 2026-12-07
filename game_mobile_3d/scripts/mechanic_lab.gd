@@ -3163,9 +3163,14 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 		lifetime = profile.get("duration", lifetime)
 	if _neon_combat_fx:
 		radius *= NEON_SLAM_SCALE
+	var floor: CollisionShape3D = $Ground/Collision if receiver == null else receiver.get_node("Collision")
+	var box := floor.shape as BoxShape3D
+	if aerial and box != null and is_equal_approx(floor.to_local(point).y, box.size.y * 0.5):
+		# An overhanging capsule can report a diagonal normal at the rim of a flat cap.
+		# Spread the wave on the receiving face so the shader can clip it at that rim.
+		normal = floor.global_basis.y.normalized()
 	var basis := Basis.looking_at(Vector3.BACK.slide(normal), normal, true)
 	var wave := Transform3D(basis, point + normal * GROUND_SLAM_HEIGHT)
-	var floor: CollisionShape3D = $Ground/Collision if receiver == null else receiver.get_node("Collision")
 	# Sample support on the physics tick without overwriting a wave already on screen.
 	var wait_for_display: bool = _tool_slam_time >= 0.0 and sample_time > player.render_presenter.display_clock
 	var material := _tool_slam_material
