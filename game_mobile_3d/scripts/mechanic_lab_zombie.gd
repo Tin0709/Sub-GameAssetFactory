@@ -167,6 +167,7 @@ const PACKED_WALK_RETRY_HZ := 15.0
 const BLOCKED_WALK_MAX_SPEED_SQUARED := 0.01
 const STALLED_GAIT_IDLE_DELAY := 0.22
 const BLOCKED_GAIT_IDLE_DELAY := 0.12
+const DEFERRED_GAIT_IDLE_DELAY := 0.075
 const STALLED_GAIT_TRAVEL_SQUARED := 0.035 * 0.035
 const STALLED_GAIT_CLEAR_SPEED_SQUARED := 0.5 * 0.5
 const STALLED_GAIT_RELEASE_MIN_PAUSE := 0.10
@@ -2131,7 +2132,10 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 	_stalled_gait_seconds += delta
 	# A side collision with no progress confirms the stop before the
 	# general stall timeout. The movement retry continues through the blend.
-	var idle_delay := BLOCKED_GAIT_IDLE_DELAY if _blocked_walk else STALLED_GAIT_IDLE_DELAY
+	var idle_delay := STALLED_GAIT_IDLE_DELAY
+	if _blocked_walk:
+		# The capsule already failed to advance and is waiting for its next retry.
+		idle_delay = DEFERRED_GAIT_IDLE_DELAY if _skipped_blocked_step else BLOCKED_GAIT_IDLE_DELAY
 	if _stalled_gait_seconds >= idle_delay:
 		# Keep the blocked movement retries active while the visible pose settles.
 		_standing_while_blocked = true
