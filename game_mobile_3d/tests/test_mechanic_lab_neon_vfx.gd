@@ -196,7 +196,6 @@ func check_layers(lab, neon: bool) -> void:
 	check(lab.player.effects.displayed_ribbon_tip(sample) == sample.tip, "A clipped blade sample retains its covered edge")
 	check(lab._ground_spark_material.get_shader_parameter("neon") == neon,
 		"Air and blade spark billboards follow the selected style")
-	check(lab._tool_slam_material.get_shader_parameter("neon") == neon, "The shockwave uses the selected style")
 	if lab._contact_sparks != null:
 		check(lab._contact_sparks.neon_combat == neon and lab._contact_sparks._streaks.instance_count == 45,
 			"Melee keeps its existing spark budget when changing style")

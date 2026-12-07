@@ -4270,10 +4270,8 @@ func _apply_weapon_vfx_settings() -> void:
 	_tool_slam_duration_scale = duration * 0.01
 	_tool_slam_opacity = slam * 0.01
 	if _tool_slam_material != null:
+		# A wave takes its style, radius and cover together when it is spawned.
 		_tool_slam_material.set_shader_parameter(&"opacity_scale", _tool_slam_opacity)
-		_tool_slam_material.set_shader_parameter(&"neon", _neon_combat_fx)
-		if not _next_tool_slam.is_empty():
-			_next_tool_slam.material.set_shader_parameter(&"neon", _neon_combat_fx)
 		if _tool_slam_opacity == 0.0:
 			_tool_slam_ring.hide()
 	var trail_opacity := ribbon * 0.01
