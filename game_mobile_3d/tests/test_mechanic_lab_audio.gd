@@ -724,9 +724,11 @@ func check_heavy_landing_weapon_priority(audio: COMBAT_AUDIO) -> void:
 	var point := Vector3.FORWARD * 2.0
 	audio.set_enabled(true, point)
 	audio.prepare_melee_tool(audio._research_root(), &"shovel")
+	audio.queue_gauntlet_samples(audio._research_root())
 	var landings := {
 		&"slam": audio.sword_landing_impact.bind(point),
 		&"tool_shovel_4": audio.tool_landed.bind(&"shovel", point),
+		&"gauntlet_slam": audio.gauntlet_slam_landed.bind(point),
 	}
 	for group: StringName in landings:
 		audio.reset()
