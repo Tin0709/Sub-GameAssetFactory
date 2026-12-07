@@ -54,14 +54,17 @@ func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 	var melee_weapons := [lab.Weapon.SWORD, lab.Weapon.GAUNTLETS, lab.Weapon.BASIC_GAUNTLETS,
 		lab.Weapon.AXE, lab.Weapon.SABRE, lab.Weapon.CURVED_GREATSWORD, lab.Weapon.CLEAVER,
 		lab.Weapon.PICKAXE, lab.Weapon.SHOVEL]
-	for raised: bool in [false, true]:
+	for fixture: String in ["grass", "grass_overhang", "stone_edge", "stone_overhang"]:
 		lab.reset_player()
 		await physics_frame
+		var raised := fixture.begins_with("stone")
+		var overhang := fixture.ends_with("_overhang")
 		if raised and not lab._select_arena_layout(1):
 			check(false, "The aerial shockwave fixture installs its stone cap")
 			return
-		var receiver := lab.get_node_or_null("ArenaFixtures/RearWall") as StaticBody3D
-		var cap := receiver.get_node("Collision") as CollisionShape3D if receiver != null else null
+		var receiver := lab.get_node("ArenaFixtures/RearWall" if raised else "Ground") as StaticBody3D
+		var cap := receiver.get_node("Collision") as CollisionShape3D
+		var half := (cap.shape as BoxShape3D).size * 0.5
 		for neon: bool in [true, false]:
 			menu.select(menu.get_item_index(int(neon)))
 			menu.item_selected.emit(menu.selected)
@@ -69,14 +72,16 @@ func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 			for slot: int in melee_weapons:
 				lab.reset_player()
 				lab._select_weapon(slot)
-				if cap != null:
-					var box := cap.shape as BoxShape3D
-					var edge := Vector3(0.0, box.size.y * 0.5 + 0.03, box.size.z * 0.5 - 0.22)
+				if overhang:
+					# The capsule still touches the cap with its centre beyond the edge.
+					actor._reset_map_actor_at(cap.to_global(Vector3(half.x + 0.08, half.y + 0.03, 0.0)), PI * 0.5)
+				elif raised:
+					var edge := Vector3(0.0, half.y + 0.03, half.z - 0.22)
 					actor.global_position = cap.to_global(edge)
 					actor.reset_physics_interpolation()
 				for tick in 12:
 					await physics_frame
-				var context := "weapon %d, neon %s, stone edge %s" % [slot, neon, raised]
+				var context := "weapon %d, neon %s, %s" % [slot, neon, fixture]
 				check(lab._equipped_weapon == slot and actor.is_on_floor(), "Ready to jump for " + context)
 				var landings: Array[Vector3] = []
 				actor.heavy_jump_landed.connect(func(point, _facing, _serial, _height):
@@ -110,15 +115,22 @@ func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 							"The aerial wave follows a landing and uses its selected style for " + context)
 						check(lab._tool_slam_material.get_shader_parameter("stone_receiver") == raised,
 							"The aerial rim uses the sampled surface for " + context)
-						if raised:
-							check(lab._tool_slam_receiver_id == receiver.get_instance_id()
+						if raised or overhang:
+							var wave_y := cap.to_local(ring.global_position).y
+							check(absf(wave_y - half.y - lab.GROUND_SLAM_HEIGHT) < 0.002
+								and ring.global_basis.y.is_equal_approx(cap.global_basis.y.normalized())
 								and lab._tool_slam_material.get_shader_parameter("clip_count") > 0,
-								"The stone cap clips its aerial wave at the edge for " + context)
+								"The aerial wave stays flat on the cap and is clipped at its edge for " + context)
+						if raised:
+							check(lab._tool_slam_receiver_id == receiver.get_instance_id(),
+								"The stone cap still owns its aerial wave for " + context)
 					was_visible = ring.visible
 				check(landings.size() == 1 and starts == 1, "Exactly one aerial shockwave for " + context)
+				if overhang and landings.size() == 1:
+					check(cap.to_local(landings[0]).x > half.x, "The capsule lands over the edge for " + context)
 				print("AERIAL_SHOCKWAVE ", context, " landings=", landings.size(), " waves=", starts,
 					" radius_and_life=", measured.get(slot, Vector2.ZERO))
-			if not raised and measured.size() == melee_weapons.size():
+			if fixture == "grass" and measured.size() == melee_weapons.size():
 				var basic: Vector2 = measured[lab.Weapon.BASIC_GAUNTLETS]
 				var sword: Vector2 = measured[lab.Weapon.SWORD]
 				var axe: Vector2 = measured[lab.Weapon.AXE]
