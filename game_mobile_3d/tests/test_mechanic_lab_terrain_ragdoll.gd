@@ -123,7 +123,7 @@ const BLADE_FINISHER_POSES := {
 	BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT: {
 		"serial": 2112, "target": Vector3(-2.932840725092, 0.019999999553, -3.871462628915),
 		"direction": Vector3(-0.337682850171, 0.000000000000, -0.941259930371), "yaw": -1.505260290977,
-		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3638986094233, "gap_limit": 0.28,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3638986094233, "gap_limit": 0.18,
 		"landing_tick_limit": 42, "rebound_limit": 0.08,
 	},
 	BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL: {
