@@ -289,8 +289,24 @@ func check_blocked_pose() -> void:
 	follower.animation.play(follower._living_clip(ZOMBIE.IDLE))
 	follower.animation.advance(0.0)
 	lab.camera.size = 30.0
+	var held_gait := 0
+	var peak_held_gait := 0
+	var saw_retry_wait := false
+	var last_clip := follower.animation.current_animation
+	var last_phase := follower.animation.current_animation_position
 	for tick in 112:
 		await physics_frame
+		var clip_now := follower.animation.current_animation
+		var phase_now := follower.animation.current_animation_position
+		var held := follower._blocked_walk and clip_now in ZOMBIE.WALK_STEP_NOTIFIES \
+			and clip_now == last_clip and phase_now == last_phase
+		saw_retry_wait = saw_retry_wait or (held and follower._skipped_blocked_step)
+		held_gait = held_gait + 1 if held else 0
+		peak_held_gait = maxi(peak_held_gait, held_gait)
+		last_clip = clip_now
+		last_phase = phase_now
+	if not saw_retry_wait or peak_held_gait > 5:
+		failures.append("A visibly blocked zombie should blend out of its stride while waiting to retry")
 	var phase_before := follower.animation.current_animation_position
 	var visible: bool = lab.camera.is_position_in_frustum(follower.combat_center())
 	var before := follower.animation.current_animation
@@ -315,7 +331,8 @@ func check_blocked_pose() -> void:
 	if not resumed_gait or progress < 0.10:
 		failures.append("Opening a route should resume movement and locomotion quickly")
 	print("LAB_BLOCKED_VISIBLE ", JSON.stringify({"visible": visible, "stalled": stalled,
-		"clip": before, "pose_progress": pose_progress, "resumed": resumed_gait, "movement_m": progress}))
+		"clip": before, "pose_progress": pose_progress, "resumed": resumed_gait, "movement_m": progress,
+		"peak_held_gait_ticks": peak_held_gait}))
 	lab.free()
 	await physics_frame
 
