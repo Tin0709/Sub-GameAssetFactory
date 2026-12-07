@@ -47,6 +47,10 @@ const WALL_SHOULDER_SLIDE_WINDOW := 5.0 / 60.0
 const STAGGER_SHOULDER_TANGENT_FIT := 0.6
 const UNSHIFTED_STAGGER_SHOULDER_FIT := 0.55
 const UNSHIFTED_STAGGER_CONTACT_FRACTION := 0.25
+const STAGGER_SIDE_ENTRY_STEP_FRACTION := 0.25
+const STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT := 0.85
+const STAGGER_WALL_ENTRY_FIT := 0.65
+const STAGGER_CORNER_SECOND_FACE_FRACTION := 0.5
 const WALL_ENTRY_FLOOR_LIMB_SHARE := 0.6
 const CORNER_SHOULDER_BIAS := 0.025
 const CORNER_ENTRY_SHOULDER_BIAS := 0.16
@@ -136,7 +140,10 @@ var only_lab_floor := false
 var _anchor_terrain_bounds: Array[AABB] = []
 var reconcile_attack_shoulders := false
 var reconcile_stagger_shoulders := false
-var _unshifted_stagger_shoulder_fitted := false
+var _stagger_wall_shoulder_fitted := false
+var _stagger_launch_touched_wall := false
+var floor_landing_confirmed := false
+var _stagger_wall_arm_poses: Dictionary[String, Transform3D]
 var sweep_baby_attack_handoff := false
 var _baby_attack_near_wall := false
 var _baby_shoulder_near_wall := &""
@@ -172,8 +179,12 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 		flat_floor: CollisionShape3D = null, floor_impact_limb_share := 0.0, limit_first_contact_stretch := false,
 		linear_override := INF, upward_override := INF) -> bool:
 	_blended_attack_wall_travel = Vector3.ZERO
-	_unshifted_stagger_shoulder_fitted = false
-	if use_baby_floor_anchors and not source_joints.is_empty() and not sweep_baby_attack_handoff \
+	_stagger_wall_shoulder_fitted = false
+	_stagger_launch_touched_wall = false
+	floor_landing_confirmed = false
+	_stagger_wall_arm_poses.clear()
+	var blended_baby_attack := use_baby_floor_anchors and not sweep_baby_attack_handoff
+	if (blended_baby_attack or reconcile_stagger_shoulders) and not source_joints.is_empty() \
 			and not only_lab_floor and not use_tuned_wall_sweep:
 		# Test the captured shoulder along the shared transport from the incoming hit.
 		# A nearby wall off the path does not need the extra fit for a blended pose.
@@ -182,8 +193,9 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 			mass += body.mass
 		var impulse: float = profile.linear_impulse if linear_override == INF else linear_override
 		var speed: float = impulse * clampf(profile.transport_fraction, 0.0, 0.98) * profile.strength_at(distance) / mass
+		var lookahead := BABY_BLENDED_SHOULDER_LOOKAHEAD if blended_baby_attack else 1.0
 		_blended_attack_wall_travel = direction.normalized() * speed \
-			* (BABY_BLENDED_SHOULDER_LOOKAHEAD * get_physics_process_delta_time())
+			* (lookahead * get_physics_process_delta_time())
 	if not super.begin(profile, direction, location, distance, gravity,
 			flat_floor, floor_impact_limb_share, limit_first_contact_stretch, linear_override, upward_override):
 		return false
@@ -204,6 +216,9 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 			and _wall_handoff_frame < 0 and _attack_shoulders_start_aligned():
 		for name: String in bodies:
 			_terrain_poses[name] = bodies[name].global_transform
+	if reconcile_stagger_shoulders and not only_lab_floor and not use_tuned_wall_sweep:
+		for name: String in ["Arm.L", "Arm.R"]:
+			_stagger_wall_arm_poses[name] = bodies[name].global_transform
 	return true
 
 func _soften_baby_shoulder_before_wall_contact() -> void:
@@ -323,6 +338,10 @@ func _correct_physical_pose() -> void:
 		elif early_wall_flight and not only_lab_floor and not _limit_first_contact_stretch and not use_baby_floor_anchors \
 				and not use_tuned_wall_sweep and _wall_handoff_frame < 0:
 			_recover_ordinary_shoulder_entry()
+		if early_wall_flight:
+			_rewind_stagger_corner_arms()
+		else:
+			_stagger_wall_arm_poses.clear()
 		var soften_shoulders := _should_soften_corner_shoulders(frame)
 		super._correct_physical_pose()
 		if soften_shoulders:
@@ -333,6 +352,10 @@ func _correct_physical_pose() -> void:
 			_soften_free_shoulder_during_first_wall_rebound(frame)
 			if lab_floor and frame == _launch_frame + 1:
 				_soften_shoulder_entering_corner()
+		for name: String in _stagger_wall_arm_poses:
+			var state := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
+			if state != null:
+				_stagger_wall_arm_poses[name] = state.transform
 		if track_wall_entry:
 			for name: String in bodies:
 				var state := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
@@ -379,6 +402,61 @@ func _lab_terrain_bounds_for_tick() -> Array[AABB]:
 	if not group.has_method("lab_ragdoll_terrain_bounds"):
 		return []
 	return group.lab_ragdoll_terrain_bounds(_flat_floor)
+
+func _has_opposed_deep_wall_contacts(points: Array[Vector3]) -> bool:
+	for i in range(0, points.size(), 2):
+		var offset := points[i + 1] - points[i]
+		var depth := offset.length()
+		if depth <= TERRAIN_DEEP_OVERLAP or absf(offset.y) >= MAX_WALL_NORMAL_Y * depth:
+			continue
+		for other in range(0, points.size(), 2):
+			var edge := points[other + 1] - points[other]
+			var edge_depth := edge.length()
+			if edge_depth > PROJECTION_COLLISION_MARGIN and absf(edge.y) < MAX_WALL_NORMAL_Y * edge_depth \
+					and offset.dot(edge) < -0.85 * depth * edge_depth:
+				return true
+	return false
+
+
+func _rewind_stagger_corner_arms() -> void:
+	# Solver recovery can push a deeply pinned arm through the seam between
+	# fixed walls. Follow the sampled motion back to a less embedded pose.
+	for name: String in _stagger_wall_arm_poses:
+		var limb: PhysicalBone3D = bodies[name]
+		var state := PhysicsServer3D.body_get_direct_state(limb.get_rid())
+		if state == null or not _has_fixed_wall_contact(state):
+			continue
+		var points := _terrain_contact_points(limb, state, Vector3.ZERO)
+		if not _has_opposed_deep_wall_contacts(points):
+			continue
+		var space := state.get_space_state()
+		var obstacles := space.intersect_shape(_terrain_query, 3)
+		if obstacles.size() != 2 or not _is_fixed_wall(obstacles[0].collider) \
+				or not _is_fixed_wall(obstacles[1].collider) or obstacles[0].rid == obstacles[1].rid:
+			continue
+		var previous_pose: Transform3D = _stagger_wall_arm_poses[name]
+		var start := state.transform
+		if start.origin.distance_squared_to(previous_pose.origin) > TERRAIN_POSE_REWIND_LIMIT ** 2 \
+				or _deepest_contact(_terrain_contacts_at(limb, space, previous_pose)) > TERRAIN_DEEP_OVERLAP:
+			continue
+		for sample in range(1, 5):
+			var pose := start.interpolate_with(previous_pose, float(sample) * 0.25)
+			var remaining := _terrain_contacts_at(limb, space, pose)
+			if _has_opposed_deep_wall_contacts(remaining) or _deepest_contact(remaining) > TERRAIN_DEEP_OVERLAP:
+				continue
+			var new_obstacle := false
+			for contact in space.intersect_shape(_terrain_query, 3):
+				if not _same_wall_shape(contact, obstacles[0]) and not _same_wall_shape(contact, obstacles[1]):
+					new_obstacle = true
+					break
+			if new_obstacle:
+				continue
+			state.transform = pose
+			# Cancel travel back into the seam while retaining the vertical motion and spin.
+			var departure := (pose.origin - start.origin).slide(Vector3.UP).normalized()
+			state.linear_velocity -= departure * minf(state.linear_velocity.dot(departure), 0.0)
+			break
+
 
 func _attack_shoulders_start_aligned() -> bool:
 	# Launches with shoulders already adjusted by wall clearance keep their handoff path.
@@ -1285,24 +1363,98 @@ func _fit_stagger_shoulders_at_wall(space: PhysicsDirectSpaceState3D, shift: Vec
 		if gap.y >= 0.0 or gap.length_squared() <= (2.0 * SOURCE_ANCHOR_TOLERANCE) ** 2:
 			continue
 		var launch_pose := pose.translated(shift)
-		if not _test_projection_motion(arm, launch_pose, gap) or _projection_hit.get_collision_count() == 0:
-			continue
-		var initial_contact_limit := UNSHIFTED_STAGGER_CONTACT_FRACTION if shift.is_zero_approx() else 0.0
-		if _projection_hit.get_collision_safe_fraction() > initial_contact_limit:
-			continue
+		var gap_blocked := _test_projection_motion(arm, launch_pose, gap) and _projection_hit.get_collision_count() > 0
 		if shift.is_zero_approx():
-			var clear_motion := _fit_unshifted_stagger_arm(arm, space, launch_pose, gap)
+			var clear_motion := Vector3.ZERO
+			if gap_blocked and _projection_hit.get_collision_safe_fraction() <= UNSHIFTED_STAGGER_CONTACT_FRACTION:
+				clear_motion = _fit_unshifted_stagger_arm(arm, space, launch_pose, gap)
+			if clear_motion.is_zero_approx():
+				# A clear anchor path can still hit a wall during the first transport step.
+				clear_motion = _fit_approaching_stagger_arm(arm, space, launch_pose, gap)
 			if not clear_motion.is_zero_approx():
 				_translate_handoff_part(name, arm, clear_motion)
-				_unshifted_stagger_shoulder_fitted = true
+				_stagger_wall_shoulder_fitted = true
+			continue
+		if not gap_blocked or _projection_hit.get_collision_safe_fraction() > 0.0:
 			continue
 		var wall_normal := _projection_hit.get_collision_normal()
 		var motion := _shoulder_handoff_slide(arm, space, launch_pose, gap)
 		if motion.is_zero_approx() or motion.dot(wall_normal) > SOURCE_ANCHOR_TOLERANCE:
+			var clear_motion := _fit_approaching_stagger_arm(arm, space, launch_pose, gap, false)
+			if not clear_motion.is_zero_approx():
+				_translate_handoff_part(name, arm, clear_motion)
+				_stagger_wall_shoulder_fitted = true
 			continue
 		# Complete the retreat from the wall while leaving part of the arm height for the solver.
 		motion = motion.project(wall_normal) + motion.slide(wall_normal) * STAGGER_SHOULDER_TANGENT_FIT
 		_translate_handoff_part(name, arm, motion)
+
+
+func _fit_approaching_stagger_arm(arm: PhysicalBone3D, space: PhysicsDirectSpaceState3D,
+		pose: Transform3D, gap: Vector3, allow_direct := true) -> Vector3:
+	var travel := _blended_attack_wall_travel
+	if travel.is_zero_approx() or not _test_projection_motion(arm, pose, travel) \
+			or _projection_hit.get_collision_count() == 0:
+		return Vector3.ZERO
+	var wall_normal := _projection_hit.get_collision_normal()
+	var fraction := _projection_hit.get_collision_safe_fraction()
+	if not _is_fixed_wall(_projection_hit.get_collider()) \
+			or absf(wall_normal.y) >= MAX_WALL_NORMAL_Y:
+		return Vector3.ZERO
+	var facing := travel.normalized().dot(wall_normal)
+	if facing >= -CORNER_SHOULDER_NORMAL_DOT and (not allow_direct or fraction <= STAGGER_SIDE_ENTRY_STEP_FRACTION):
+		return _fit_stagger_corner_approach(arm, space, pose, gap, travel, wall_normal)
+	if not allow_direct or facing > -STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT or fraction <= 0.0:
+		return Vector3.ZERO
+	# The transport sweep already limits direct impacts to the first physics step.
+	# Seat part of the raised shoulder along the wall before that impact.
+	var motion := (gap - wall_normal * minf(gap.dot(wall_normal), 0.0)) * STAGGER_WALL_ENTRY_FIT
+	if _test_projection_motion(arm, pose, motion):
+		motion *= _projection_hit.get_collision_safe_fraction()
+	if (gap - motion).length_squared() >= gap.length_squared() \
+			or _deepest_contact(_terrain_contacts_at(arm, space, pose.translated(motion))) > PROJECTION_COLLISION_MARGIN:
+		return Vector3.ZERO
+	return motion
+
+
+func _fit_stagger_corner_approach(arm: PhysicalBone3D, space: PhysicsDirectSpaceState3D,
+		pose: Transform3D, gap: Vector3, travel: Vector3, side_normal: Vector3) -> Vector3:
+	var side := _projection_hit.get_collider_rid()
+	var direction := travel.normalized()
+	if not _is_single_box(side):
+		return Vector3.ZERO
+	# Look past the shallow side contact for a second face in the direction of the throw.
+	if not _test_projection_motion(arm, pose, travel, side) or _projection_hit.get_collision_count() == 0:
+		return Vector3.ZERO
+	var wall_normal := _projection_hit.get_collision_normal()
+	var fraction := _projection_hit.get_collision_safe_fraction()
+	if fraction <= 0.0 or fraction > STAGGER_CORNER_SECOND_FACE_FRACTION or not _is_fixed_wall(_projection_hit.get_collider()) \
+			or absf(wall_normal.y) >= MAX_WALL_NORMAL_Y or absf(side_normal.dot(wall_normal)) >= CORNER_SHOULDER_NORMAL_DOT \
+			or direction.dot(wall_normal) > -STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT:
+		return Vector3.ZERO
+	var points := _terrain_contacts_at(arm, space, pose)
+	var depth := 0.0
+	for i in range(0, points.size(), 2):
+		var offset := points[i + 1] - points[i]
+		var amount := offset.length()
+		if amount <= PROJECTION_COLLISION_MARGIN:
+			continue
+		if amount > 3.0 * HANDOFF_WALL_REST_OVERLAP or offset.dot(side_normal) < 0.98 * amount:
+			return Vector3.ZERO
+		depth = maxf(depth, amount)
+	var motion := (gap - wall_normal * minf(gap.dot(wall_normal), 0.0)) * STAGGER_WALL_ENTRY_FIT
+	var side_exit := motion.dot(side_normal)
+	var target := pose.translated(motion)
+	if side_exit <= depth \
+			or _deepest_contact(_terrain_contacts_at(arm, space, target)) > PROJECTION_COLLISION_MARGIN:
+		return Vector3.ZERO
+	# Sweep back so the arm can leave the known shallow overlap without crossing a new obstacle.
+	if _test_projection_motion(arm, target, -motion):
+		var excess := (1.0 - _projection_hit.get_collision_unsafe_fraction() - depth / side_exit) * motion.length()
+		if _projection_hit.get_collision_count() == 0 or _projection_hit.get_collider_rid() != side \
+				or excess > 2.0 * PROJECTION_COLLISION_MARGIN:
+			return Vector3.ZERO
+	return motion
 
 
 func _fit_unshifted_stagger_arm(arm: PhysicalBone3D, space: PhysicsDirectSpaceState3D,
@@ -2255,9 +2407,10 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 		# Reseat the trapped limb before its floor overlap lifts the entire rig.
 		_recover_baby_wall_anchors()
 	var floor_limb_share := _floor_impact_limb_share
-	# A shoulder reseated before launch can leave a limb swinging into the floor during the first roll.
-	var recovering_wall_landing := repair_corner or (
-		(_recovered_early_wall_entry or _unshifted_stagger_shoulder_fitted) and not floor_landing_blended)
+	# A wall strike can leave a limb swinging into the floor during the first roll.
+	var recovering_wall_landing := repair_corner or (not floor_landing_blended and (
+		_recovered_early_wall_entry or _stagger_wall_shoulder_fitted
+		or (_stagger_had_wall_contact() and floor_landing_confirmed)))
 	if recovering_wall_landing:
 		var chest := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
 		if chest != null and not _has_fixed_wall_contact(chest):
@@ -2310,6 +2463,19 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 		var added_acceleration := -state.total_gravity.y - default_gravity
 		if added_acceleration > 0.0:
 			PhysicsServer3D.body_apply_central_force(part.rid, Vector3.UP * added_acceleration * part.body.mass)
+
+
+func _stagger_had_wall_contact() -> bool:
+	if not reconcile_stagger_shoulders or only_lab_floor or use_tuned_wall_sweep:
+		return false
+	# Contact with the wall can end before a limb first reaches the floor.
+	if not _stagger_launch_touched_wall:
+		for part in _physical_parts:
+			var state := PhysicsServer3D.body_get_direct_state(part.rid)
+			if state != null and _has_fixed_wall_contact(state):
+				_stagger_launch_touched_wall = true
+				break
+	return _stagger_launch_touched_wall
 
 
 func _project_sloped_floor_contact(floor_pose: Transform3D, floor_half: Vector3) -> void:

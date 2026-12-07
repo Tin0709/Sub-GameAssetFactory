@@ -6,7 +6,9 @@ enum BladeFinisherPose {
 	BABY_CORNER_ROLL, BABY_CORNER_FLOOR_LIFT, BABY_CORNER_REPORTED_WALL, BABY_CORNER_FOLDED_HIPS,
 	BABY_CORNER_BRACED_FOOT, BABY_CORNER_FOOT_WITHOUT_CONTACT, ADULT_SHOULDER_FLIGHT,
 	ADULT_STAGGER_SIDE_WALL, ADULT_STAGGER_NEAR_WALL, ADULT_STAGGER_TWO_WALLS,
-	ADULT_STAGGER_REAR_WALL_ROLL, ADULT_STAGGER_CORNER_ROLL
+	ADULT_STAGGER_REAR_WALL_ROLL, ADULT_STAGGER_CORNER_ROLL, ADULT_STAGGER_WALL_ENTRY,
+	ADULT_STAGGER_CLEAR_ANCHOR_PATH, ADULT_STAGGER_GRAZING_CORNER, ADULT_STAGGER_SHIFTED_CORNER, ADULT_STAGGER_LATE_FIRST_STEP,
+	ADULT_STAGGER_PINCHED_CORNER, ADULT_STAGGER_UNADJUSTED_PINCH, ADULT_STAGGER_WALL_FLOOR_LIFT
 }
 
 const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
@@ -74,6 +76,54 @@ const BLADE_FINISHER_POSES := {
 		"direction": Vector3(-0.1765530518893479, 0, -0.9842911071881107), "yaw": -1.478745380568378,
 		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3801819055820326, "gap_limit": 0.205,
 		"landing_tick_limit": 40, "rebound_limit": 0.08,
+	},
+	BladeFinisherPose.ADULT_STAGGER_WALL_ENTRY: {
+		"serial": 2112, "target": Vector3(-2.977825148207063, 0.0199999995529652, -3.909628021852835),
+		"direction": Vector3(-0.08801722121959828, 0.0, -0.9961189349619954), "yaw": -1.459661336817337,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3758334616659643, "gap_limit": 0.205,
+		"landing_tick_limit": 40, "rebound_limit": 0.085,
+	},
+	BladeFinisherPose.ADULT_STAGGER_CLEAR_ANCHOR_PATH: {
+		"serial": 2112, "target": Vector3(-2.952725560337, 0.019999999553, -3.893971879538),
+		"direction": Vector3(-0.177884420298, 0.000000000000, -0.984051369003), "yaw": -1.443358655825,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3774693669183, "gap_limit": 0.20,
+		"landing_tick_limit": 38, "rebound_limit": 0.075,
+	},
+	BladeFinisherPose.ADULT_STAGGER_GRAZING_CORNER: {
+		"serial": 2112, "target": Vector3(-2.977010750686, 0.019999999553, -3.899799550462),
+		"direction": Vector3(-0.141829473904, 0.000000000000, -0.989891087016), "yaw": -1.498874261004,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3830485002620, "gap_limit": 0.19,
+		"landing_tick_limit": 38, "rebound_limit": 0.075,
+	},
+	BladeFinisherPose.ADULT_STAGGER_SHIFTED_CORNER: {
+		"serial": 2112, "target": Vector3(-2.965689734734, 0.019999999553, -3.897941681131),
+		"direction": Vector3(-0.185633823388, 0.000000000000, -0.982618973680), "yaw": -1.432775359973,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3889997590620, "gap_limit": 0.19,
+		"landing_tick_limit": 38, "rebound_limit": 0.075,
+	},
+	BladeFinisherPose.ADULT_STAGGER_LATE_FIRST_STEP: {
+		"serial": 2112, "target": Vector3(-2.943718992275, 0.019999999553, -3.881003478481),
+		"direction": Vector3(-0.224788637113, 0.000000000000, -0.974407528935), "yaw": -1.455717257923,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3779092842193, "gap_limit": 0.20,
+		"landing_tick_limit": 38, "rebound_limit": 0.06,
+	},
+	BladeFinisherPose.ADULT_STAGGER_PINCHED_CORNER: {
+		"serial": 2112, "target": Vector3(-2.976147833287, 0.019999999553, -3.859375657654),
+		"direction": Vector3(-0.082676782542, 0.000000000000, -0.996576396193), "yaw": -1.550662831923,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3715412065075, "gap_limit": 0.22,
+		"landing_tick_limit": 45, "rebound_limit": 0.12,
+	},
+	BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH: {
+		"serial": 2112, "target": Vector3(-2.917184922794, 0.019999999553, -3.858497921021),
+		"direction": Vector3(-0.238070829404, 0.000000000000, -0.971247776835), "yaw": -1.568102536575,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3663759177141, "gap_limit": 0.22,
+		"landing_tick_limit": 45, "rebound_limit": 0.12,
+	},
+	BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT: {
+		"serial": 2112, "target": Vector3(-2.932840725092, 0.019999999553, -3.871462628915),
+		"direction": Vector3(-0.337682850171, 0.000000000000, -0.941259930371), "yaw": -1.505260290977,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3638986094233, "gap_limit": 0.28,
+		"landing_tick_limit": 42, "rebound_limit": 0.08,
 	},
 	BladeFinisherPose.BABY_CORNER_ROLL: {
 		"serial": 2085, "target": Vector3(-2.281550619759237, 0.02, -3.522723855711843),
@@ -1296,7 +1346,12 @@ func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATT
 	var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
 	var unshifted_stagger := pose_id in [BladeFinisherPose.ADULT_STAGGER_SIDE_WALL,
 		BladeFinisherPose.ADULT_STAGGER_NEAR_WALL, BladeFinisherPose.ADULT_STAGGER_TWO_WALLS,
-		BladeFinisherPose.ADULT_STAGGER_REAR_WALL_ROLL, BladeFinisherPose.ADULT_STAGGER_CORNER_ROLL]
+		BladeFinisherPose.ADULT_STAGGER_REAR_WALL_ROLL, BladeFinisherPose.ADULT_STAGGER_CORNER_ROLL,
+		BladeFinisherPose.ADULT_STAGGER_WALL_ENTRY, BladeFinisherPose.ADULT_STAGGER_CLEAR_ANCHOR_PATH,
+		BladeFinisherPose.ADULT_STAGGER_GRAZING_CORNER, BladeFinisherPose.ADULT_STAGGER_SHIFTED_CORNER,
+		BladeFinisherPose.ADULT_STAGGER_LATE_FIRST_STEP,
+		BladeFinisherPose.ADULT_STAGGER_PINCHED_CORNER, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH,
+		BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT]
 	var baby := not unshifted_stagger and pose_id not in [BladeFinisherPose.ADULT_STAGGER_HANDOFF, BladeFinisherPose.ADULT_SHOULDER_FLIGHT]
 	var lab := reference_lab(true)
 	root.add_child(lab)
@@ -2267,12 +2322,28 @@ func check_unshifted_stagger_handoff() -> void:
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_TWO_WALLS)
 
 
+func check_stagger_wall_entry() -> void:
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_WALL_ENTRY)
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_CLEAR_ANCHOR_PATH)
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_GRAZING_CORNER)
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_SHIFTED_CORNER)
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_LATE_FIRST_STEP)
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_PINCHED_CORNER)
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH)
+
+
 func check_stagger_wall_landing() -> void:
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_REAR_WALL_ROLL)
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_CORNER_ROLL)
+	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT)
 
 
 func run() -> void:
+	if "--adult-stagger-wall-entry" in OS.get_cmdline_user_args():
+		await check_stagger_wall_entry()
+		print("LAB_STAGGER_WALL_ENTRY failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--adult-stagger-wall-landing" in OS.get_cmdline_user_args():
 		await check_stagger_wall_landing()
 		print("LAB_STAGGER_WALL_LANDING failures=", failures)
@@ -2641,5 +2712,6 @@ func run() -> void:
 	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_SHOULDER_FLIGHT)
 	await check_unshifted_stagger_handoff()
 	await check_stagger_wall_landing()
+	await check_stagger_wall_entry()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)

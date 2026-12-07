@@ -105,7 +105,9 @@ vec4 ring_profile_area(vec4 distance_from_band, vec4 solid_width, vec4 fade_widt
 
 void fragment() {
 	float radial_distance = length(UV * 2.0 - 1.0);
-	float radius = mix(0.20, 0.90, 1.0 - pow(1.0 - progress, 2.0));
+	// The small aerial rim clears the impact pose earlier while keeping both radius endpoints.
+	float expansion_exponent = aerial && !neon ? 3.45 : 2.0;
+	float radius = mix(0.20, 0.90, 1.0 - pow(1.0 - progress, expansion_exponent));
 	float distance_from_front = radial_distance - radius;
 	// Measure one render pixel before the terrain tests diverge between fragments.
 	float pixel_width = max(length(vec2(dFdx(radial_distance), dFdy(radial_distance))), 0.0001);

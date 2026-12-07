@@ -2413,6 +2413,7 @@ func _update_death(delta: float) -> void:
 		_limb_support_age = _limb_support_age + delta if limbs_supporting else 0.0
 	if not _corpse_landed and (contact.core_supports > 0 or _limb_support_age >= DEATH_LIMB_SUPPORT_DURATION - 0.00001):
 		_corpse_landed = true
+		ragdoll.floor_landing_confirmed = lab_floor
 		_landing_age = 0.0
 		ragdoll.set_physics_process(false)
 		for body: PhysicalBone3D in ragdoll.bodies.values():
