@@ -799,6 +799,7 @@ func check_sabre_debris_audio(bus: int, capture: AudioEffectCapture) -> void:
 		else:
 			lab.get_node("HUD/DropMedium").pressed.emit()
 		var before_swing: int = swing.played_count
+		var before_swing_events: int = swing.event_count
 		for i in 2:
 			await physics_frame
 		var attack := InputEventKey.new()
@@ -833,12 +834,15 @@ func check_sabre_debris_audio(bus: int, capture: AudioEffectCapture) -> void:
 		var dust_tick := -1.0
 		var dust_draw_frame := -1
 		var swing_frame := -1
+		var swing_notify_frame := -1
 		var debris_frame := landings[attempt] + ceili(0.045126423 * Engine.physics_ticks_per_second)
 		for i in 18:
 			await physics_frame
 			if attempt == 0 and Engine.get_physics_frames() == debris_frame:
 				for cue in COMBAT_AUDIO.VOICES_PER_POOL:
 					audio._play(&"hit", touchdown_points[attempt], -9.0, -1, true)
+			if swing_notify_frame < 0 and swing.event_count > before_swing_events:
+				swing_notify_frame = Engine.get_physics_frames() - 1
 			if swing_frame < 0 and swing.played_count > before_swing:
 				swing_frame = Engine.get_physics_frames() - 1
 			if playback_frame < 0 and audio._next_choice.get(&"slam_grass", 0) != before:
@@ -853,8 +857,10 @@ func check_sabre_debris_audio(bus: int, capture: AudioEffectCapture) -> void:
 						break
 		if attempt == 0:
 			var swing_ticks := ceili(0.033083633 * Engine.physics_ticks_per_second)
-			check(swing_frame == landings[attempt] + swing_ticks and swing.played_count == before_swing + 1,
-				"Sabre plays one swing at the first authored post-audio key after landing")
+			check(swing_notify_frame == landings[attempt] + swing_ticks and swing.event_count == before_swing_events + 1,
+				"Sabre schedules one swing at the authored post-audio key after landing")
+			check(swing_frame >= swing_notify_frame and swing.played_count == before_swing + 1,
+				"Sabre plays the landing swing once presentation reaches the notify")
 			var touchdown := touchdown_points[attempt]
 			var grass_voices: Array = audio.get_children().filter(func(voice):
 				return voice is AudioStreamPlayer3D and voice.stream in audio._groups[&"slam_grass"])
