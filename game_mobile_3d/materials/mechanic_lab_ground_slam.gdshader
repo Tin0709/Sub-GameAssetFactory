@@ -180,7 +180,10 @@ void fragment() {
 			float visibility = smoothstep(0.045, 0.115, pixel_width);
 			// A neutral dust tint has little contrast against the stone cap.
 			float rim_tint = max(visibility * 0.72, stone_receiver ? 0.65 : 0.0);
-			ALBEDO = mix(tint.rgb, vec3(1.45, 1.23, 0.87), rim_tint * front);
+			// Keep the warm edge legible when a render pixel only partly covers it.
+			float rim_coverage = front * (1.0 + visibility * (1.0 - front));
+			vec3 rim_color = mix(vec3(1.45, 1.23, 0.87), vec3(1.98, 1.65, 1.16), visibility);
+			ALBEDO = mix(tint.rgb, rim_color, rim_tint * rim_coverage);
 			fade_start = mix(fade_start, 0.33, visibility);
 		} else {
 			ALBEDO = mix(tint.rgb, vec3(0.97, 0.91, 0.77), thin_rim * 0.55 * front);
