@@ -10,6 +10,7 @@ uniform float progress = 0.0;
 uniform float opacity_scale = 1.0;
 uniform bool neon = false;
 uniform bool aerial = false;
+uniform vec2 original_aerial_radius_range = vec2(1.0);
 uniform bool stone_receiver = false;
 uniform int neon_palette = 0;
 uniform int clip_count = 0;
@@ -104,7 +105,9 @@ vec4 ring_profile_area(vec4 distance_from_band, vec4 solid_width, vec4 fade_widt
 }
 
 void fragment() {
-	float radial_distance = length(UV * 2.0 - 1.0);
+	float radius_ratio = mix(original_aerial_radius_range.x, original_aerial_radius_range.y,
+			smoothstep(0.12, 0.50, progress));
+	float radial_distance = length(UV * 2.0 - 1.0) / radius_ratio;
 	// Measure one render pixel before the terrain tests diverge between fragments.
 	float pixel_width = max(length(vec2(dFdx(radial_distance), dFdy(radial_distance))), 0.0001);
 	float small_neon_rim = 0.0;

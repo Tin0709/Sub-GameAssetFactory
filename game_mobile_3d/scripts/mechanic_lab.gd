@@ -223,16 +223,17 @@ const FLOOR_SURFACES := ["grass", "dirt", "stone"]
 
 enum Weapon { SABRE, SWORD, CURVED_GREATSWORD, CROSS_POLLINATOR, GAUNTLETS,
 	CLEAVER, BOW, BASIC_GAUNTLETS, PICKAXE, SHOVEL, AXE }
-# Mesh radius in metres for Original style and lifetime in seconds.
+# Base radius in metres and lifetime in seconds. Some Original rims can spread
+# farther when their base footprint covers only a few render pixels.
 const AERIAL_SLAM_PROFILES := {
-	Weapon.SABRE: {"radius": GROUND_SLAM_RADIUS, "duration": GROUND_SLAM_DURATION},
+	Weapon.SABRE: {"radius": GROUND_SLAM_RADIUS, "duration": GROUND_SLAM_DURATION, "wide_radius": 0.94},
 	Weapon.SWORD: {"radius": 0.72, "duration": 0.23},
 	Weapon.CURVED_GREATSWORD: {"radius": 0.96, "duration": 0.30},
 	Weapon.GAUNTLETS: {"radius": 0.72, "duration": 0.21},
 	Weapon.CLEAVER: {"radius": 0.80, "duration": 0.25},
 	Weapon.BASIC_GAUNTLETS: {"radius": 0.68, "duration": 0.19},
 	Weapon.PICKAXE: {"radius": 0.78, "duration": 0.23},
-	Weapon.SHOVEL: {"radius": 0.88, "duration": 0.28},
+	Weapon.SHOVEL: {"radius": 0.88, "duration": 0.28, "wide_radius": 1.10},
 	Weapon.AXE: {"radius": 0.90, "duration": 0.26},
 }
 # DT_MeleePropertyDefinition: the current melee profiles share this
@@ -2864,6 +2865,12 @@ func _setup_tool_slam_ring() -> void:
 			var mesh := PlaneMesh.new()
 			mesh.size = Vector2.ONE * radius * 2.0
 			_tool_slam_meshes[radius] = mesh
+	for profile: Dictionary in AERIAL_SLAM_PROFILES.values():
+		if profile.has("wide_radius"):
+			var wide_radius: float = profile.wide_radius
+			var mesh := PlaneMesh.new()
+			mesh.size = Vector2.ONE * wide_radius * 2.0
+			_tool_slam_meshes[wide_radius] = mesh
 	_tool_slam_material = ShaderMaterial.new()
 	_tool_slam_material.shader = GROUND_SLAM_SHADER
 	_tool_slam_ring = MeshInstance3D.new()
@@ -3157,12 +3164,22 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 		receiver: StaticBody3D = null, compact := false, aerial := false) -> void:
 	var radius := COMPACT_GROUND_SLAM_RADIUS if compact else GROUND_SLAM_RADIUS
 	var lifetime := GROUND_SLAM_DURATION
+	var wide_radius := 0.0
 	if aerial and not compact:
 		var profile: Dictionary = AERIAL_SLAM_PROFILES.get(_equipped_weapon, {})
 		radius = profile.get("radius", radius)
 		lifetime = profile.get("duration", lifetime)
+		if not _neon_combat_fx:
+			wide_radius = profile.get("wide_radius", 0.0)
 	if _neon_combat_fx:
 		radius *= NEON_SLAM_SCALE
+	var spread := 0.0
+	if wide_radius > radius and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
+		var viewport := get_viewport()
+		var view := viewport.get_visible_rect().size
+		var span := view.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else view.x
+		var diameter := 2.0 * radius * span * viewport.scaling_3d_scale / camera.size
+		spread = 1.0 - smoothstep(24.0, 44.0, diameter)
 	var floor: CollisionShape3D = $Ground/Collision if receiver == null else receiver.get_node("Collision")
 	var box := floor.shape as BoxShape3D
 	if aerial and box != null and is_equal_approx(floor.to_local(point).y, box.size.y * 0.5):
@@ -3178,10 +3195,16 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 		material = _next_tool_slam.get("material") as ShaderMaterial
 		if material == null:
 			material = _tool_slam_material.duplicate() as ShaderMaterial
-	if not _sample_tool_slam_cover(point, wave, floor, material, radius):
+	var radius_range := Vector2.ONE
+	if spread > 0.0 and _sample_tool_slam_cover(point, wave, floor, material, wide_radius):
+		# Keep the contact-sized start and lock the spread for this wave.
+		radius_range = Vector2(radius, lerpf(radius, wide_radius, spread)) / wide_radius
+		radius = wide_radius
+	elif not _sample_tool_slam_cover(point, wave, floor, material, radius):
 		return
 	material.set_shader_parameter(&"neon", _neon_combat_fx)
 	material.set_shader_parameter(&"aerial", aerial)
+	material.set_shader_parameter(&"original_aerial_radius_range", radius_range)
 	material.set_shader_parameter(&"stone_receiver", surface == "stone")
 	material.set_shader_parameter(&"tint", MovementDust.SURFACE_DUST[surface].lightened(0.36))
 	material.set_shader_parameter(&"neon_palette", MELEE_NEON_PALETTES.get(_equipped_weapon, NeonPalette.ELECTRIC))
