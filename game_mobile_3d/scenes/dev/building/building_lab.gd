@@ -140,6 +140,7 @@ var _jump_speed := 4.15
 var _overview_size := DEFAULT_SIZE
 var _keep_overview_on_site := false
 var _door_use_pending := false
+var _door_click := Vector2.ZERO
 var _door_notice_timer := 0.0
 var _previous_msaa: Viewport.MSAA
 var _gameplay_daylight: Environment
@@ -297,6 +298,7 @@ func _exit_tree() -> void:
 			int(ProjectSettings.get_setting_with_override(settings + "soft_shadow_filter_quality")) as RenderingServer.ShadowQuality)
 
 func set_first_person(enabled: bool) -> void:
+	_door_use_pending = false
 	_first_person = enabled
 	marker.visible = not enabled
 	crosshair.visible = enabled
@@ -308,12 +310,12 @@ func set_first_person(enabled: bool) -> void:
 		sun.directional_shadow_max_distance = WALK_SHADOW_DISTANCE
 		eye.make_current()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		help.text = "WASD đi  ·  Chuột nhìn  ·  Shift chạy  ·  Space nhảy\nLăn chuột zoom  ·  0 đặt lại zoom  ·  Esc thả chuột\nTab đổi góc  ·  E đóng/mở cửa  ·  R về lối vào"
+		help.text = "WASD đi  ·  Chuột nhìn  ·  Shift chạy  ·  Space nhảy\nLăn chuột zoom  ·  0 đặt lại zoom  ·  Esc thả chuột\nTab đổi góc  ·  Chuột phải hoặc E mở/đóng cửa  ·  R về lối vào"
 	else:
 		_update_overview()
 		overview.make_current()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		help.text = "WASD di chuyển  ·  Lăn chuột zoom  ·  0 đặt lại zoom\nTab đổi góc  ·  T ẩn/hiện mái  ·  R về lối vào"
+		help.text = "WASD di chuyển  ·  Lăn chuột zoom  ·  0 đặt lại zoom\nTab đổi góc  ·  T ẩn/hiện mái  ·  R về lối vào\nChuột phải vào cánh cửa để mở/đóng"
 
 func toggle_roof() -> void:
 	if not _first_person:
@@ -372,6 +374,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if _first_person and event.button_index == MOUSE_BUTTON_LEFT:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_door_click = event.position
+			_door_use_pending = clinic != null
 		elif event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			var factor := 0.86 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 0.86
 			if _first_person:
@@ -400,10 +405,12 @@ func _physics_process(delta: float) -> void:
 	var camera := eye if _first_person else overview
 	var viewport := get_viewport()
 	var pixel := viewport.get_visible_rect().get_center() if _first_person else viewport.get_mouse_position()
+	if _door_use_pending and not _first_person:
+		pixel = _door_click
 	var hit: Dictionary = coordinates.update_readout(camera, pixel, reviewer)
 	if _door_use_pending:
 		_door_use_pending = false
-		var hint := doors.use_aimed(eye, reviewer, hit)
+		var hint := doors.use_aimed(eye, reviewer, hit) if _first_person else doors.use_pointed(reviewer, hit)
 		if not hint.is_empty():
 			status.text = hint
 			status.show()
