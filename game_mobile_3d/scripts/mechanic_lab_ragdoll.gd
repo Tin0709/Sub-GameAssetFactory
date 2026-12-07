@@ -52,6 +52,7 @@ const STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT := 0.85
 const STAGGER_WALL_ENTRY_FIT := 0.65
 const STAGGER_CORNER_SECOND_FACE_FRACTION := 0.5
 const FLOOR_ROLL_LIMB_SHARE := 0.6
+const FLOOR_ROLL_HEAD_DOWN_DOT := 0.55
 const CORNER_SHOULDER_BIAS := 0.025
 const CORNER_ENTRY_SHOULDER_BIAS := 0.16
 const INVERTED_CONE_BIAS := 0.04
@@ -2390,6 +2391,12 @@ func _limit_floor_anchor_stretch(lifts: Dictionary[PhysicalBone3D, float], depth
 	if reduced_lift < shared_lift:
 		_distribute_floor_lift(lifts, depths, shared_lift, slop, reduced_lift, anchor_limit)
 
+func _can_recover_first_ground_roll() -> bool:
+	# Let a head-first impact tip into a roll before sharing its floor correction.
+	var toward_head: Vector3 = bodies.Head.global_position - bodies.Chest.global_position
+	return toward_head.y >= -FLOOR_ROLL_HEAD_DOWN_DOT * toward_head.length()
+
+
 func _project_floor_contact(_share_verified_overlap := false) -> void:
 	var floor_pose := _flat_floor.global_transform
 	if not floor_pose.basis.y.is_equal_approx(Vector3.UP):
@@ -2409,7 +2416,7 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 	# Distribute the first roll's floor recovery between the body and the penetrating limbs.
 	var recovering_floor_roll := repair_corner or (not floor_landing_blended and (
 		_recovered_early_wall_entry or _stagger_wall_shoulder_fitted
-		or (use_ground_roll_recovery and floor_landing_confirmed)))
+		or (use_ground_roll_recovery and floor_landing_confirmed and _can_recover_first_ground_roll())))
 	if recovering_floor_roll:
 		var chest := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
 		if chest != null and not _has_fixed_wall_contact(chest):

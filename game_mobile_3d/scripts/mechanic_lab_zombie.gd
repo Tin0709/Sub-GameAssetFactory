@@ -2319,7 +2319,7 @@ func _update_death(delta: float) -> void:
 		ragdoll.use_tuned_wall_sweep = lab_floor and (
 			ragdoll_launch_multiplier > 1.0 or ragdoll_gravity_multiplier > 1.0)
 		ragdoll.use_ground_roll_recovery = lab_floor and source_rig and not is_baby and not ragdoll.use_tuned_wall_sweep \
-				and (_death_strike == DeathStrike.GROUND)
+				and (_death_strike == DeathStrike.GROUND or _death_strike == DeathStrike.SABRE_GROUND)
 		ragdoll.use_baby_floor_anchors = is_baby and lab_floor
 		var mass := 0.0
 		for body: PhysicalBone3D in ragdoll.bodies.values():
