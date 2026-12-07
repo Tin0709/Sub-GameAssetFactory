@@ -122,6 +122,12 @@ const BUILDINGS := [
 		"light_height": 2.61, "storey_height": 3.06,
 		"lights": COURT_LIGHTS, "upper_lights": COURT_LIGHTS, "third_lights": COURT_LIGHTS,
 	},
+	{
+		"id": "testing_house", "title": "Testing House · Suburban Family Farmhouse",
+		"file": "Testing House/Testing House.glb",
+		"spawn": Vector3(24.2, 0.16, 21.0), "spawn_yaw": PI / 2.0, "overview_size": 96.0,
+		"step_height": 0.6, "jump_speed": 4.9,
+	},
 ]
 
 var clinic: ClinicSource
@@ -129,6 +135,8 @@ var doors: DoorControl
 var _active_building := 0
 var _spawn := SPAWN
 var _spawn_yaw := 0.0
+var _step_height := 0.0
+var _jump_speed := 4.15
 var _overview_size := DEFAULT_SIZE
 var _keep_overview_on_site := false
 var _door_use_pending := false
@@ -212,6 +220,8 @@ func _select_building(index: int) -> Error:
 	_active_building = index
 	_spawn = entry["spawn"]
 	_spawn_yaw = entry.get("spawn_yaw", 0.0)
+	_step_height = entry.get("step_height", 0.0)
+	_jump_speed = entry.get("jump_speed", 4.15)
 	_overview_size = entry["overview_size"]
 	_keep_overview_on_site = not is_clinic
 	overview.size = _overview_size
@@ -373,7 +383,7 @@ func _physics_process(delta: float) -> void:
 	if not reviewer.is_on_floor():
 		reviewer.velocity.y -= _gravity * delta
 	elif Input.is_action_just_pressed("jump"):
-		reviewer.velocity.y = 4.15
+		reviewer.velocity.y = _jump_speed
 	var axes := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 	var basis := reviewer.global_basis if _first_person else overview.global_basis
 	var forward := -basis.z
@@ -382,6 +392,8 @@ func _physics_process(delta: float) -> void:
 	var speed := SPRINT_SPEED if Input.is_physical_key_pressed(KEY_SHIFT) else FOOT_SPEED
 	reviewer.velocity.x = direction.x * speed
 	reviewer.velocity.z = direction.z * speed
+	if _step_height > 0.0:
+		_step_up(delta)
 	reviewer.move_and_slide()
 	if reviewer.global_position.y < -3.0:
 		reset_reviewer()
@@ -400,6 +412,26 @@ func _physics_process(delta: float) -> void:
 		_door_notice_timer -= delta
 		if _door_notice_timer <= 0.0:
 			status.hide()
+
+func _step_up(delta: float) -> void:
+	if not reviewer.is_on_floor() or reviewer.velocity.y > 0.0:
+		return
+	var motion := Vector3(reviewer.velocity.x, 0.0, reviewer.velocity.z) * delta
+	if motion.is_zero_approx():
+		return
+	var origin := reviewer.global_transform
+	if not reviewer.test_move(origin, motion):
+		return
+	var lift := Vector3.UP * _step_height
+	if reviewer.test_move(origin, lift) or reviewer.test_move(origin.translated(lift), motion):
+		return
+	var support := KinematicCollision3D.new()
+	if not reviewer.test_move(origin.translated(lift + motion), Vector3.DOWN * (_step_height + 0.05), support):
+		return
+	var height := _step_height + support.get_travel().y
+	if height > 0.05 and support.get_normal().dot(Vector3.UP) >= cos(reviewer.floor_max_angle):
+		reviewer.global_position.y += height + 0.002
+
 
 func _process(_delta: float) -> void:
 	if not _first_person:

@@ -85,7 +85,7 @@ func _apply_geometry(node: Node, decorative := false) -> void:
 	decorative = decorative or String(node.name).ends_with("Decor")
 	if node is MeshInstance3D and node.mesh != null:
 		geometry_count += 1
-		if String(node.name).begins_with("Stair collision"):
+		if String(node.name).begins_with("Stair collision") or String(node.name).begins_with("Native collision"):
 			node.hide()
 		for index in range(node.mesh.get_surface_count()):
 			var material := node.mesh.surface_get_material(index) as StandardMaterial3D
