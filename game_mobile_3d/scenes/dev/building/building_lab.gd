@@ -423,14 +423,16 @@ func _step_up(delta: float) -> void:
 	if not reviewer.test_move(origin, motion):
 		return
 	var lift := Vector3.UP * _step_height
-	if reviewer.test_move(origin, lift) or reviewer.test_move(origin.translated(lift), motion):
+	# Sample past the capsule edge to find the top of the next slab.
+	var ledge := motion + motion.normalized() * 0.30
+	if reviewer.test_move(origin, lift) or reviewer.test_move(origin.translated(lift), ledge):
 		return
 	var support := KinematicCollision3D.new()
-	if not reviewer.test_move(origin.translated(lift + motion), Vector3.DOWN * (_step_height + 0.05), support):
+	if not reviewer.test_move(origin.translated(lift + ledge), Vector3.DOWN * (_step_height + 0.05), support):
 		return
 	var height := _step_height + support.get_travel().y
 	if height > 0.05 and support.get_normal().dot(Vector3.UP) >= cos(reviewer.floor_max_angle):
-		reviewer.global_position.y += height + 0.002
+		reviewer.global_position += ledge + Vector3.UP * (height + 0.002)
 
 
 func _process(_delta: float) -> void:
