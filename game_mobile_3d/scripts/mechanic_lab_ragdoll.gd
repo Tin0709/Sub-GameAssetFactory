@@ -51,7 +51,7 @@ const STAGGER_SIDE_ENTRY_STEP_FRACTION := 0.25
 const STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT := 0.85
 const STAGGER_WALL_ENTRY_FIT := 0.65
 const STAGGER_CORNER_SECOND_FACE_FRACTION := 0.5
-const WALL_ENTRY_FLOOR_LIMB_SHARE := 0.6
+const FLOOR_ROLL_LIMB_SHARE := 0.6
 const CORNER_SHOULDER_BIAS := 0.025
 const CORNER_ENTRY_SHOULDER_BIAS := 0.16
 const INVERTED_CONE_BIAS := 0.04
@@ -141,7 +141,7 @@ var _anchor_terrain_bounds: Array[AABB] = []
 var reconcile_attack_shoulders := false
 var reconcile_stagger_shoulders := false
 var _stagger_wall_shoulder_fitted := false
-var _stagger_launch_touched_wall := false
+var use_ground_roll_recovery := false
 var floor_landing_confirmed := false
 var _stagger_wall_arm_poses: Dictionary[String, Transform3D]
 var sweep_baby_attack_handoff := false
@@ -180,7 +180,6 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 		linear_override := INF, upward_override := INF) -> bool:
 	_blended_attack_wall_travel = Vector3.ZERO
 	_stagger_wall_shoulder_fitted = false
-	_stagger_launch_touched_wall = false
 	floor_landing_confirmed = false
 	_stagger_wall_arm_poses.clear()
 	var blended_baby_attack := use_baby_floor_anchors and not sweep_baby_attack_handoff
@@ -2407,17 +2406,17 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 		# Reseat the trapped limb before its floor overlap lifts the entire rig.
 		_recover_baby_wall_anchors()
 	var floor_limb_share := _floor_impact_limb_share
-	# A wall strike can leave a limb swinging into the floor during the first roll.
-	var recovering_wall_landing := repair_corner or (not floor_landing_blended and (
+	# Distribute the first roll's floor recovery between the body and the penetrating limbs.
+	var recovering_floor_roll := repair_corner or (not floor_landing_blended and (
 		_recovered_early_wall_entry or _stagger_wall_shoulder_fitted
-		or (_stagger_had_wall_contact() and floor_landing_confirmed)))
-	if recovering_wall_landing:
+		or (use_ground_roll_recovery and floor_landing_confirmed)))
+	if recovering_floor_roll:
 		var chest := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
 		if chest != null and not _has_fixed_wall_contact(chest):
 			# A slow chest can still have a fast-moving foot or arm. Keep
 			# correcting the penetrating limb through the first roll.
 			var share := BABY_CORNER_UNREPORTED_LIMB_SHARE if repair_corner and not _flat_floor_has_contact \
-				else WALL_ENTRY_FLOOR_LIMB_SHARE
+				else FLOOR_ROLL_LIMB_SHARE
 			_floor_impact_limb_share = maxf(floor_limb_share, share)
 	# Split the remaining lift when a foot is deeply below the verified floor
 	# plane. The native contact flag still comes from the solver.
@@ -2430,7 +2429,7 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 			_floor_impact_limb_share = maxf(_floor_impact_limb_share, BABY_CORNER_LOCAL_LIMB_SHARE)
 	super._project_floor_contact(deep_foot)
 	_floor_impact_limb_share = floor_limb_share
-	if recovering_wall_landing and _flat_floor_has_contact:
+	if recovering_floor_roll and _flat_floor_has_contact:
 		var floor_box := _flat_floor.shape as BoxShape3D
 		if floor_box != null and floor_pose.basis.get_scale().is_equal_approx(Vector3.ONE):
 			# Anticipate a rotating corner entering the floor again, after
@@ -2463,19 +2462,6 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 		var added_acceleration := -state.total_gravity.y - default_gravity
 		if added_acceleration > 0.0:
 			PhysicsServer3D.body_apply_central_force(part.rid, Vector3.UP * added_acceleration * part.body.mass)
-
-
-func _stagger_had_wall_contact() -> bool:
-	if not reconcile_stagger_shoulders or only_lab_floor or use_tuned_wall_sweep:
-		return false
-	# Contact with the wall can end before a limb first reaches the floor.
-	if not _stagger_launch_touched_wall:
-		for part in _physical_parts:
-			var state := PhysicsServer3D.body_get_direct_state(part.rid)
-			if state != null and _has_fixed_wall_contact(state):
-				_stagger_launch_touched_wall = true
-				break
-	return _stagger_launch_touched_wall
 
 
 func _project_sloped_floor_contact(floor_pose: Transform3D, floor_half: Vector3) -> void:

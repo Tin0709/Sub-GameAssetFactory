@@ -8,7 +8,7 @@ enum BladeFinisherPose {
 	ADULT_STAGGER_SIDE_WALL, ADULT_STAGGER_NEAR_WALL, ADULT_STAGGER_TWO_WALLS,
 	ADULT_STAGGER_REAR_WALL_ROLL, ADULT_STAGGER_CORNER_ROLL, ADULT_STAGGER_WALL_ENTRY,
 	ADULT_STAGGER_CLEAR_ANCHOR_PATH, ADULT_STAGGER_GRAZING_CORNER, ADULT_STAGGER_SHIFTED_CORNER, ADULT_STAGGER_LATE_FIRST_STEP,
-	ADULT_STAGGER_PINCHED_CORNER, ADULT_STAGGER_UNADJUSTED_PINCH, ADULT_STAGGER_WALL_FLOOR_LIFT
+	ADULT_STAGGER_PINCHED_CORNER, ADULT_STAGGER_UNADJUSTED_PINCH, ADULT_STAGGER_WALL_FLOOR_LIFT, ADULT_PURSUIT_FLOOR_ROLL
 }
 
 const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
@@ -124,6 +124,12 @@ const BLADE_FINISHER_POSES := {
 		"direction": Vector3(-0.337682850171, 0.000000000000, -0.941259930371), "yaw": -1.505260290977,
 		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.3638986094233, "gap_limit": 0.28,
 		"landing_tick_limit": 42, "rebound_limit": 0.08,
+	},
+	BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL: {
+		"serial": 2006, "target": Vector3(-2.596941232681, 0.019999999553, -3.314095735550),
+		"direction": Vector3(-0.166007906199, 0.000000000000, -0.986124396324), "yaw": 2.436682462692,
+		"clip": Zombie.ActionsStuff.PURSUIT, "phase": 0.3051419854164, "gap_limit": 0.11,
+		"landing_tick_limit": 35, "rebound_limit": 0.08,
 	},
 	BladeFinisherPose.BABY_CORNER_ROLL: {
 		"serial": 2085, "target": Vector3(-2.281550619759237, 0.02, -3.522723855711843),
@@ -1342,7 +1348,7 @@ func check_baby_sabre_first_hit(corner: bool) -> void:
 	lab.free()
 
 
-func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATTACK) -> void:
+func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, arena_layout := 2) -> void:
 	var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
 	var unshifted_stagger := pose_id in [BladeFinisherPose.ADULT_STAGGER_SIDE_WALL,
 		BladeFinisherPose.ADULT_STAGGER_NEAR_WALL, BladeFinisherPose.ADULT_STAGGER_TWO_WALLS,
@@ -1352,12 +1358,14 @@ func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATT
 		BladeFinisherPose.ADULT_STAGGER_LATE_FIRST_STEP,
 		BladeFinisherPose.ADULT_STAGGER_PINCHED_CORNER, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH,
 		BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT]
-	var baby := not unshifted_stagger and pose_id not in [BladeFinisherPose.ADULT_STAGGER_HANDOFF, BladeFinisherPose.ADULT_SHOULDER_FLIGHT]
+	var pursuit_roll := pose_id == BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL
+	var baby := not pursuit_roll and not unshifted_stagger \
+		and pose_id not in [BladeFinisherPose.ADULT_STAGGER_HANDOFF, BladeFinisherPose.ADULT_SHOULDER_FLIGHT]
 	var lab := reference_lab(true)
 	root.add_child(lab)
 	current_scene = lab
 	lab._set_combat_audio(false)
-	lab._select_arena_layout(2)
+	lab._select_arena_layout(arena_layout)
 	var player = lab.player
 	player.global_position = Vector3(8.0, 0.02, 8.0)
 	var group := lab.get_node("Zombies")
@@ -1404,6 +1412,9 @@ func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATT
 			BladeFinisherPose.BABY_CORNER_REPORTED_WALL, BladeFinisherPose.BABY_CORNER_FOLDED_HIPS,
 			BladeFinisherPose.BABY_CORNER_BRACED_FOOT, BladeFinisherPose.BABY_CORNER_FOOT_WITHOUT_CONTACT]:
 		zombie.health = int(group.CURVED_STRIKES[0].damage) + int(group.CURVED_STRIKES[1].damage) + 1
+	var second_sword_hit := pursuit_roll and not curved
+	if second_sword_hit:
+		zombie.health = int(group.SWORD_STRIKES[2].damage)
 	zombie.max_health = zombie.health
 	var attack := InputEventKey.new()
 	attack.physical_keycode = KEY_E
@@ -1415,8 +1426,10 @@ func check_blade_finisher_at_wall(curved: bool, pose_id := BladeFinisherPose.ATT
 			break
 	attack.pressed = false
 	root.push_input(attack, true)
-	check(lethal == [2] and zombie.health == 0 and is_equal_approx(zombie._death_strength, 800.0),
-		"The original blade finisher launches the zombie through live input")
+	var expected_strike := 1 if second_sword_hit else 2
+	var expected_strength := 500.0 if second_sword_hit else 800.0
+	check(lethal == [expected_strike] and zombie.health == 0 and is_equal_approx(zombie._death_strength, expected_strength),
+		"The expected blade strike launches the zombie through live input")
 	if unshifted_stagger or pose_id in [BladeFinisherPose.STAGGER_HANDOFF, BladeFinisherPose.GLANCING_STAGGER_HANDOFF,
 			BladeFinisherPose.ADULT_STAGGER_HANDOFF]:
 		check(lethal_clip == [Zombie.ActionsStuff.STAGGER],
@@ -2317,25 +2330,27 @@ func check_ranged_attack_handoff() -> void:
 
 
 func check_unshifted_stagger_handoff() -> void:
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_SIDE_WALL)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_NEAR_WALL)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_TWO_WALLS)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_SIDE_WALL)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_NEAR_WALL)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_TWO_WALLS)
 
 
 func check_stagger_wall_entry() -> void:
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_WALL_ENTRY)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_CLEAR_ANCHOR_PATH)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_GRAZING_CORNER)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_SHIFTED_CORNER)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_LATE_FIRST_STEP)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_PINCHED_CORNER)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_ENTRY)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_CLEAR_ANCHOR_PATH)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_GRAZING_CORNER)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_SHIFTED_CORNER)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_LATE_FIRST_STEP)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_PINCHED_CORNER)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH)
 
 
 func check_stagger_wall_landing() -> void:
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_REAR_WALL_ROLL)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_CORNER_ROLL)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_REAR_WALL_ROLL)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_CORNER_ROLL)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT)
+	await check_blade_ragdoll(false, BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL, 0)
 
 
 func run() -> void:
@@ -2355,12 +2370,12 @@ func run() -> void:
 		quit(0 if failures.is_empty() else 1)
 		return
 	if "--adult-shoulder-flight" in OS.get_cmdline_user_args():
-		await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_SHOULDER_FLIGHT)
+		await check_blade_ragdoll(true, BladeFinisherPose.ADULT_SHOULDER_FLIGHT)
 		print("LAB_ADULT_SHOULDER_FLIGHT failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
 	if "--adult-blade-finisher-stagger" in OS.get_cmdline_user_args():
-		await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_HANDOFF)
+		await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_HANDOFF)
 		print("LAB_ADULT_BLADE_FINISHER failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -2386,18 +2401,18 @@ func run() -> void:
 		await check_sabre_corner_anchor(&"Leg.R", &"baby_hip_turn_with_braced_head", Zombie.DeathStrike.GROUND)
 		await check_sabre_corner_anchor(&"Leg.R", &"baby_hip_braced_as_opposite_foot_touches_down", Zombie.DeathStrike.GROUND)
 		await check_sabre_corner_anchor(&"Leg.L", &"baby_hip_braced_as_free_leg_touches_down", Zombie.DeathStrike.GROUND)
-		await check_blade_finisher_at_wall(false)
-		await check_blade_finisher_at_wall(true)
-		await check_blade_finisher_at_wall(true, BladeFinisherPose.MOVE)
-		await check_blade_finisher_at_wall(false, BladeFinisherPose.STAGGER_HANDOFF)
-		await check_blade_finisher_at_wall(true, BladeFinisherPose.STAGGER_HANDOFF)
-		await check_blade_finisher_at_wall(true, BladeFinisherPose.GLANCING_STAGGER_HANDOFF)
-		await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_ROLL)
-		await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FLOOR_LIFT)
-		await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_REPORTED_WALL)
-		await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FOLDED_HIPS)
-		await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_BRACED_FOOT)
-		await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FOOT_WITHOUT_CONTACT)
+		await check_blade_ragdoll(false)
+		await check_blade_ragdoll(true)
+		await check_blade_ragdoll(true, BladeFinisherPose.MOVE)
+		await check_blade_ragdoll(false, BladeFinisherPose.STAGGER_HANDOFF)
+		await check_blade_ragdoll(true, BladeFinisherPose.STAGGER_HANDOFF)
+		await check_blade_ragdoll(true, BladeFinisherPose.GLANCING_STAGGER_HANDOFF)
+		await check_blade_ragdoll(true, BladeFinisherPose.BABY_CORNER_ROLL)
+		await check_blade_ragdoll(true, BladeFinisherPose.BABY_CORNER_FLOOR_LIFT)
+		await check_blade_ragdoll(true, BladeFinisherPose.BABY_CORNER_REPORTED_WALL)
+		await check_blade_ragdoll(true, BladeFinisherPose.BABY_CORNER_FOLDED_HIPS)
+		await check_blade_ragdoll(true, BladeFinisherPose.BABY_CORNER_BRACED_FOOT)
+		await check_blade_ragdoll(true, BladeFinisherPose.BABY_CORNER_FOOT_WITHOUT_CONTACT)
 		print("LAB_BABY_BLADE_FINISHER failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -2696,20 +2711,20 @@ func run() -> void:
 	await check_sabre_stone_cap_release(true, 0.48)
 	await check_baby_sabre_step_release()
 	await check_baby_sabre_step_release(true)
-	await check_blade_finisher_at_wall(false)
-	await check_blade_finisher_at_wall(true)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.MOVE)
-	await check_blade_finisher_at_wall(false, BladeFinisherPose.STAGGER_HANDOFF)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.STAGGER_HANDOFF)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.GLANCING_STAGGER_HANDOFF)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_ROLL)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FLOOR_LIFT)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_REPORTED_WALL)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FOLDED_HIPS)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_BRACED_FOOT)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.BABY_CORNER_FOOT_WITHOUT_CONTACT)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_STAGGER_HANDOFF)
-	await check_blade_finisher_at_wall(true, BladeFinisherPose.ADULT_SHOULDER_FLIGHT)
+	await check_blade_ragdoll(false)
+	await check_blade_ragdoll(true)
+	await check_blade_ragdoll(true, BladeFinisherPose.MOVE)
+	await check_blade_ragdoll(false, BladeFinisherPose.STAGGER_HANDOFF)
+	await check_blade_ragdoll(true, BladeFinisherPose.STAGGER_HANDOFF)
+	await check_blade_ragdoll(true, BladeFinisherPose.GLANCING_STAGGER_HANDOFF)
+	await check_blade_ragdoll(true, BladeFinisherPose.BABY_CORNER_ROLL)
+	await check_blade_ragdoll(true, BladeFinisherPose.BABY_CORNER_FLOOR_LIFT)
+	await check_blade_ragdoll(true, BladeFinisherPose.BABY_CORNER_REPORTED_WALL)
+	await check_blade_ragdoll(true, BladeFinisherPose.BABY_CORNER_FOLDED_HIPS)
+	await check_blade_ragdoll(true, BladeFinisherPose.BABY_CORNER_BRACED_FOOT)
+	await check_blade_ragdoll(true, BladeFinisherPose.BABY_CORNER_FOOT_WITHOUT_CONTACT)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_HANDOFF)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_SHOULDER_FLIGHT)
 	await check_unshifted_stagger_handoff()
 	await check_stagger_wall_landing()
 	await check_stagger_wall_entry()
