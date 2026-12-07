@@ -107,8 +107,15 @@ void fragment() {
 	float radial_distance = length(UV * 2.0 - 1.0);
 	// Measure one render pixel before the terrain tests diverge between fragments.
 	float pixel_width = max(length(vec2(dFdx(radial_distance), dFdy(radial_distance))), 0.0001);
-	// Let the thin aerial rim clear the impact pose earlier without changing either radius endpoint.
-	float small_neon_rim = aerial && neon ? smoothstep(0.065, 0.12, pixel_width) : 0.0;
+	float small_neon_rim = 0.0;
+	if (aerial && neon) {
+		// The orthographic footprint is constant across the plane. Keep the
+		// radial derivative for antialiasing so it cannot skew the expansion.
+		vec2 ground_dx = dFdx(UV * 2.0);
+		vec2 ground_dy = dFdy(UV * 2.0);
+		float footprint = sqrt(max(dot(ground_dx, ground_dx), dot(ground_dy, ground_dy)));
+		small_neon_rim = smoothstep(0.065, 0.12, footprint);
+	}
 	float expansion_exponent = aerial && !neon ? 3.45 : mix(2.0, 2.72, small_neon_rim);
 	float radius = mix(0.20, 0.90, 1.0 - pow(1.0 - progress, expansion_exponent));
 	float distance_from_front = radial_distance - radius;
