@@ -32,6 +32,7 @@ func run() -> void:
 		lab._show_tool_slam_ring(origin, "grass", lab.player.effects.clock)
 		check(large_radius >= 2.0 * lab._tool_slam_radius, "The Neon shockwave uses a larger covered mesh")
 		check(lab._apply_tuning(settings) and menu.get_selected_id() == 1, "The style restores from the saved tuning")
+		check_shockwave_style_handoff(lab, menu)
 	check_rounded_slash(lab)
 	check_rounded_slash_join(lab)
 	check_circular_slash(lab)
@@ -47,6 +48,47 @@ func run() -> void:
 	print("LAB_NEON_VFX failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
+
+func check_shockwave_style_handoff(lab, menu: OptionButton) -> void:
+	var presenter = lab.player.render_presenter
+	var saved_clock: float = presenter.display_clock
+	var step: float = lab.get_physics_process_delta_time()
+	var ring: MeshInstance3D = lab._tool_slam_ring
+	var point := Vector3(0.0, 0.0, 2.0)
+	for starting_style: int in [0, 1]:
+		lab.reset_player()
+		menu.select(menu.get_item_index(starting_style))
+		menu.item_selected.emit(menu.selected)
+		lab._show_tool_slam_ring(point, "grass", saved_clock, Vector3.UP, null, false, true)
+		presenter.display_clock = saved_clock + step
+		lab._process(step)
+		var displayed := ring.material_override as ShaderMaterial
+		var displayed_mesh := ring.mesh
+		var next_style := 1 - starting_style
+		menu.select(menu.get_item_index(next_style))
+		menu.item_selected.emit(menu.selected)
+		check(ring.visible and displayed.get_shader_parameter("neon") == bool(starting_style)
+			and ring.mesh == displayed_mesh, "A displayed aerial wave keeps its style and footprint")
+		var next_time := saved_clock + step * 2.0
+		lab._show_tool_slam_ring(point + Vector3.RIGHT, "grass", next_time, Vector3.UP, null, false, true)
+		var waiting: Dictionary = lab._next_tool_slam
+		check(not waiting.is_empty(), "The next aerial cue waits for its presentation time")
+		if not waiting.is_empty():
+			menu.select(menu.get_item_index(starting_style))
+			menu.item_selected.emit(menu.selected)
+			presenter.display_clock = next_time
+			lab._process(step)
+			var following := ring.material_override as ShaderMaterial
+			var radius_ratio: float = (ring.mesh as PlaneMesh).size.x / (displayed_mesh as PlaneMesh).size.x
+			check(ring.visible and following.get_shader_parameter("neon") == bool(next_style)
+				and is_equal_approx(radius_ratio, lab.NEON_SLAM_SCALE if next_style else 1.0 / lab.NEON_SLAM_SCALE),
+				"A queued aerial wave keeps the style and footprint captured at contact")
+			print("AERIAL_STYLE_HANDOFF first=", starting_style, " next=", next_style,
+				" rendered=", following.get_shader_parameter("neon"), " radius_ratio=", radius_ratio)
+		presenter.display_clock = saved_clock
+	lab.reset_player()
+	menu.select(menu.get_item_index(1))
+	menu.item_selected.emit(menu.selected)
 
 func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 	var actor: CharacterBody3D = lab.player
