@@ -8,7 +8,8 @@ enum BladeFinisherPose {
 	ADULT_STAGGER_SIDE_WALL, ADULT_STAGGER_NEAR_WALL, ADULT_STAGGER_TWO_WALLS,
 	ADULT_STAGGER_REAR_WALL_ROLL, ADULT_STAGGER_CORNER_ROLL, ADULT_STAGGER_WALL_ENTRY,
 	ADULT_STAGGER_CLEAR_ANCHOR_PATH, ADULT_STAGGER_GRAZING_CORNER, ADULT_STAGGER_SHIFTED_CORNER, ADULT_STAGGER_LATE_FIRST_STEP,
-	ADULT_STAGGER_PINCHED_CORNER, ADULT_STAGGER_UNADJUSTED_PINCH, ADULT_STAGGER_WALL_FLOOR_LIFT, ADULT_PURSUIT_FLOOR_ROLL
+	ADULT_STAGGER_PINCHED_CORNER, ADULT_STAGGER_UNADJUSTED_PINCH, ADULT_STAGGER_WALL_FLOOR_LIFT,
+	ADULT_PURSUIT_FLOOR_ROLL, ADULT_SABRE_FLOOR_ROLL
 }
 
 const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
@@ -130,6 +131,12 @@ const BLADE_FINISHER_POSES := {
 		"direction": Vector3(-0.166007906199, 0.000000000000, -0.986124396324), "yaw": 2.436682462692,
 		"clip": Zombie.ActionsStuff.PURSUIT, "phase": 0.3051419854164, "gap_limit": 0.11,
 		"landing_tick_limit": 35, "rebound_limit": 0.08,
+	},
+	BladeFinisherPose.ADULT_SABRE_FLOOR_ROLL: {
+		"serial": 1998, "target": Vector3(-2.914373874664, 0.02, -3.531010389328),
+		"direction": Vector3(-0.783549606800, 0.0, -0.621329247952), "yaw": 2.638421297073,
+		"clip": Zombie.ActionsStuff.ATTACK, "phase": 0.196229442954, "gap_limit": 0.10,
+		"landing_tick_limit": 38, "rebound_limit": 0.10,
 	},
 	BladeFinisherPose.BABY_CORNER_ROLL: {
 		"serial": 2085, "target": Vector3(-2.281550619759237, 0.02, -3.522723855711843),
@@ -1358,8 +1365,9 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 		BladeFinisherPose.ADULT_STAGGER_LATE_FIRST_STEP,
 		BladeFinisherPose.ADULT_STAGGER_PINCHED_CORNER, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH,
 		BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT]
-	var pursuit_roll := pose_id == BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL
-	var baby := not pursuit_roll and not unshifted_stagger \
+	var sabre_roll := pose_id == BladeFinisherPose.ADULT_SABRE_FLOOR_ROLL
+	var adult_roll := sabre_roll or pose_id == BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL
+	var baby := not adult_roll and not unshifted_stagger \
 		and pose_id not in [BladeFinisherPose.ADULT_STAGGER_HANDOFF, BladeFinisherPose.ADULT_SHOULDER_FLIGHT]
 	var lab := reference_lab(true)
 	root.add_child(lab)
@@ -1393,7 +1401,10 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 	zombie.animation.seek(pose.phase, true)
 	zombie.ragdoll.sample(1.0 / 60.0)
 	zombie.ragdoll.sample(1.0 / 60.0)
-	lab._select_weapon(lab.Weapon.CURVED_GREATSWORD if curved else lab.Weapon.SWORD)
+	if sabre_roll:
+		lab._select_weapon(lab.Weapon.SABRE)
+	else:
+		lab._select_weapon(lab.Weapon.CURVED_GREATSWORD if curved else lab.Weapon.SWORD)
 	player._reset_map_actor_at(target - forward * 1.55, atan2(forward.x, forward.z))
 	player.reset_physics_interpolation()
 	await ticks(18)
@@ -1412,9 +1423,10 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 			BladeFinisherPose.BABY_CORNER_REPORTED_WALL, BladeFinisherPose.BABY_CORNER_FOLDED_HIPS,
 			BladeFinisherPose.BABY_CORNER_BRACED_FOOT, BladeFinisherPose.BABY_CORNER_FOOT_WITHOUT_CONTACT]:
 		zombie.health = int(group.CURVED_STRIKES[0].damage) + int(group.CURVED_STRIKES[1].damage) + 1
-	var second_sword_hit := pursuit_roll and not curved
-	if second_sword_hit:
-		zombie.health = int(group.SWORD_STRIKES[2].damage)
+	var second_hit := adult_roll and not curved
+	if second_hit:
+		var strikes: Array = group.SABRE_STRIKES if sabre_roll else group.SWORD_STRIKES
+		zombie.health = int(strikes[0].damage) + 1 if sabre_roll else int(strikes[2].damage)
 	zombie.max_health = zombie.health
 	var attack := InputEventKey.new()
 	attack.physical_keycode = KEY_E
@@ -1426,10 +1438,13 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 			break
 	attack.pressed = false
 	root.push_input(attack, true)
-	var expected_strike := 1 if second_sword_hit else 2
-	var expected_strength := 500.0 if second_sword_hit else 800.0
+	var expected_strike := 1 if second_hit else 2
+	var expected_strength := 500.0 if second_hit else 800.0
 	check(lethal == [expected_strike] and zombie.health == 0 and is_equal_approx(zombie._death_strength, expected_strength),
 		"The expected blade strike launches the zombie through live input")
+	if sabre_roll:
+		check(zombie._death_strike == Zombie.DeathStrike.SABRE_GROUND,
+			"The normal Sabre swing uses its ground death profile")
 	if unshifted_stagger or pose_id in [BladeFinisherPose.STAGGER_HANDOFF, BladeFinisherPose.GLANCING_STAGGER_HANDOFF,
 			BladeFinisherPose.ADULT_STAGGER_HANDOFF]:
 		check(lethal_clip == [Zombie.ActionsStuff.STAGGER],
@@ -1472,7 +1487,7 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 		"The zombie joints stay connected through a blade finisher (curved=%s, pose=%s, gap %.3f m)"
 		% [curved, pose_name, peak_gap])
 	print("BLADE_FINISHER baby=", baby, " curved=", curved, " pose=", pose_name, " gap=", peak_gap,
-		" landing_tick=", landing_tick, " peak_rise_m=", peak_chest_rise)
+		" landing_tick=", landing_tick, " peak_rise_m=", peak_chest_rise, " rebound_m=", rebound)
 	lab.free()
 
 func check_baby_sabre_wall_roll(attack_handoff := false) -> void:
@@ -2351,6 +2366,7 @@ func check_stagger_wall_landing() -> void:
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT)
 	await check_blade_ragdoll(false, BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL, 0)
+	await check_blade_ragdoll(false, BladeFinisherPose.ADULT_SABRE_FLOOR_ROLL)
 
 
 func run() -> void:
