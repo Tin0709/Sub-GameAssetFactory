@@ -26,7 +26,7 @@ static func model_path(relative_file: String = MODEL) -> String:
 
 func load_model(relative_file: String = MODEL, lights: Array = [], include_clinic_lights := true,
 		light_height := 3.42, upper_lights: Array = [], storey_height := 2.78,
-		third_lights: Array = []) -> Error:
+		third_lights: Array = [], vertex_tints := false) -> Error:
 	var path := model_path(relative_file)
 	if not FileAccess.file_exists(path):
 		return ERR_FILE_NOT_FOUND
@@ -54,7 +54,7 @@ func load_model(relative_file: String = MODEL, lights: Array = [], include_clini
 			_cutaway_layers.append(high_walls)
 	roof = _cutaway_layers.front()
 	_overhead_slats = model.find_children("DoorLift__*", "Node3D", true, false)
-	_apply_geometry(model)
+	_apply_geometry(model, false, vertex_tints)
 	add_child(model)
 	if include_clinic_lights:
 		_light_rooms()
@@ -81,7 +81,7 @@ func set_cutaway(enabled: bool, storey_index := 0) -> void:
 	for slat: Node3D in _overhead_slats:
 		slat.visible = not enabled or absf(slat.basis.y.y) > 0.5
 
-func _apply_geometry(node: Node, decorative := false) -> void:
+func _apply_geometry(node: Node, decorative := false, vertex_tints := false) -> void:
 	decorative = decorative or String(node.name).ends_with("Decor")
 	if node is MeshInstance3D and node.mesh != null:
 		geometry_count += 1
@@ -91,6 +91,8 @@ func _apply_geometry(node: Node, decorative := false) -> void:
 			var material := node.mesh.surface_get_material(index) as StandardMaterial3D
 			if material != null and not _materials.has(material):
 				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
+				if vertex_tints:
+					material.vertex_color_use_as_albedo = true
 				_materials[material] = true
 		var shape: ConcavePolygonShape3D = _mesh_shapes.get(node.mesh)
 		if shape == null:
@@ -110,7 +112,7 @@ func _apply_geometry(node: Node, decorative := false) -> void:
 			node.add_child(body)
 	for child in node.get_children():
 		if child is Node3D and not child is StaticBody3D:
-			_apply_geometry(child, decorative)
+			_apply_geometry(child, decorative, vertex_tints)
 
 func _light_rooms() -> void:
 	var interior := Node3D.new()

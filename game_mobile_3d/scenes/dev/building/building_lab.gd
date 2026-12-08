@@ -132,7 +132,7 @@ const BUILDINGS := [
 		"id": "testing_grass", "title": "Testing Grass",
 		"file": "Testing Grass/Testing Grass.glb",
 		"spawn": Vector3(0.5, 3.2, 8.5), "overview_size": 30.0,
-		"has_roof": false,
+		"has_roof": false, "vertex_tints": true,
 	},
 ]
 
@@ -204,7 +204,7 @@ func _select_building(index: int) -> Error:
 	var is_clinic: bool = entry["id"] == "clinic"
 	var model_error := imported.load_model(file, entry.get("lights", []), is_clinic,
 		entry.get("light_height", 3.42), entry.get("upper_lights", []),
-		entry.get("storey_height", 2.78), entry.get("third_lights", []))
+		entry.get("storey_height", 2.78), entry.get("third_lights", []), entry.get("vertex_tints", false))
 	if model_error != OK:
 		imported.free()
 		building_picker.select(_active_building)
