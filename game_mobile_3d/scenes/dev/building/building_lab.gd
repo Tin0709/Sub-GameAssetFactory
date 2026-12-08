@@ -227,6 +227,7 @@ func _select_building(index: int) -> Error:
 		_animate_firefly_glow()
 	doors.index_clinic(clinic)
 	_active_building = index
+	_update_help()
 	_spawn = entry["spawn"]
 	_spawn_yaw = entry.get("spawn_yaw", 0.0)
 	_step_height = entry.get("step_height", 0.0)
@@ -339,11 +340,21 @@ func set_first_person(enabled: bool) -> void:
 		sun.directional_shadow_max_distance = WALK_SHADOW_DISTANCE
 		eye.make_current()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		help.text = "WASD đi  ·  Chuột nhìn  ·  Shift chạy  ·  Space nhảy\nLăn chuột zoom  ·  0 đặt lại zoom  ·  Esc thả chuột\nTab đổi góc  ·  Chuột phải hoặc E mở/đóng cửa  ·  R về lối vào"
 	else:
 		_update_overview()
 		overview.make_current()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_update_help()
+
+func _update_help() -> void:
+	if BUILDINGS[_active_building]["id"] == "testing_grass":
+		if _first_person:
+			help.text = "WASD đi  ·  Chuột nhìn  ·  Shift chạy  ·  Space nhảy\nLăn chuột zoom  ·  0 đặt lại zoom  ·  Esc thả chuột\nTab đổi góc  ·  R về điểm xuất phát"
+		else:
+			help.text = "WASD di chuyển  ·  Lăn chuột zoom  ·  0 đặt lại zoom\nTab đổi góc  ·  R về điểm xuất phát"
+	elif _first_person:
+		help.text = "WASD đi  ·  Chuột nhìn  ·  Shift chạy  ·  Space nhảy\nLăn chuột zoom  ·  0 đặt lại zoom  ·  Esc thả chuột\nTab đổi góc  ·  Chuột phải hoặc E mở/đóng cửa  ·  R về lối vào"
+	else:
 		help.text = "WASD di chuyển  ·  Lăn chuột zoom  ·  0 đặt lại zoom\nTab đổi góc  ·  T ẩn/hiện mái  ·  R về lối vào\nChuột phải vào cánh cửa để mở/đóng"
 
 func toggle_roof() -> void:
