@@ -2118,9 +2118,16 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 		_stalled_gait_anchor = point
 	# Small collision corrections can report motion for one tick while the
 	# capsule stays in place. Require net travel or an unobstructed stride.
-	var clear_stride := not is_on_wall() and Vector2(motion.x, motion.z).length_squared() >= STALLED_GAIT_CLEAR_SPEED_SQUARED
+	var on_wall := is_on_wall()
+	var clear_stride := not on_wall and Vector2(motion.x, motion.z).length_squared() >= STALLED_GAIT_CLEAR_SPEED_SQUARED
 	var moving := not _skipped_blocked_step and (clear_stride
 		or point.distance_squared_to(_stalled_gait_anchor) >= STALLED_GAIT_TRAVEL_SQUARED)
+	if moving and on_wall:
+		var heading := Vector2(travel.x, travel.z)
+		if (point - _stalled_gait_anchor).dot(heading) < -safe_margin * heading.length():
+			# Slow pressure can build up a step's worth of retreat across ticks.
+			_stalled_gait_anchor = point
+			moving = false
 	if moving:
 		if clear_stride and _stalled_gait_seconds >= STALLED_GAIT_RELEASE_MIN_PAUSE:
 			_release_stride_left = STALLED_GAIT_RELEASE_TURN_TIME

@@ -232,6 +232,13 @@ func check_peer_pressure_pose(baby: bool) -> void:
 		if actor._standing_while_blocked:
 			break
 	var initial_alert := actor._standing_while_blocked
+	# A slow retreat exceeding the stride threshold can end in a stopped tick.
+	var position := actor.global_position
+	actor._stalled_gait_anchor = Vector2(position.x, position.z + 0.04)
+	actor._skipped_blocked_step = false
+	actor._update_stalled_gait(1.0 / Engine.physics_ticks_per_second, true, Vector3.BACK * 3.0)
+	if not actor._standing_while_blocked:
+		failures.append("Slow net retreat must not restart pursuit (baby=%s)" % baby)
 	var start := actor.global_position
 	var pushed_ticks := 0
 	var alert_ticks := 0
