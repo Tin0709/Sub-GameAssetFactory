@@ -223,6 +223,8 @@ func _select_building(index: int) -> Error:
 	_review_storey = 0
 	clinic.name = "Clinic" if is_clinic else "BuildingAsset"
 	add_child(clinic)
+	if entry["id"] == "testing_grass":
+		_animate_firefly_glow()
 	doors.index_clinic(clinic)
 	_active_building = index
 	_spawn = entry["spawn"]
@@ -243,6 +245,28 @@ func _select_building(index: int) -> Error:
 	_apply_roof()
 	print("Building Lab ready: %s (%d meshes)" % [entry["title"], clinic.geometry_count])
 	return OK
+
+func _animate_firefly_glow() -> void:
+	var glow := clinic.find_child("Firefly glow", true, false) as MeshInstance3D
+	if glow == null:
+		return
+	var material := glow.mesh.surface_get_material(0) as StandardMaterial3D
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var path := ClinicSource.model_path("Testing Grass/Firefly Glow.png")
+	if not FileAccess.file_exists(path):
+		return
+	var sheet := Image.load_from_file(path)
+	if sheet == null or sheet.get_size() != Vector2i(16, 160):
+		return
+	var animation := AnimatedTexture.new()
+	animation.frames = 10
+	for index in range(animation.frames):
+		var frame := sheet.get_region(Rect2i(0, index * 16, 16, 16))
+		frame.generate_mipmaps()
+		animation.set_frame_texture(index, ImageTexture.create_from_image(frame))
+		animation.set_frame_duration(index, 3.0 / 20.0)
+	material.albedo_texture = animation
+	material.emission_texture = animation
 
 func _apply_world_map_daylight() -> void:
 	_previous_msaa = get_viewport().msaa_3d
