@@ -48,15 +48,7 @@ func setup(actor:CharacterBody3D,reader:RefCounted)->void:
 	print("OVERWORLD_FIELD_READY ",JSON.stringify(snapshot()))
 
 func _grass_top_uv()->Vector4:
-	var entry:Dictionary={}
-	for candidate:Dictionary in bundle.data.assets:
-		if candidate.name=="MD2 RECON | Grass block 1":entry=candidate;break
-	var lo:=Vector2.ONE;var hi:=Vector2.ZERO
-	for s:Dictionary in entry.get("surfaces",[]):
-		for i in int(s.normals.size()/3):
-			if float(s.normals[i*3+1])>.99:
-				var uv:=Vector2(s.uv[i*2],s.uv[i*2+1]);lo=lo.min(uv);hi=hi.max(uv)
-	return Vector4(lo.x,lo.y,hi.x,hi.y)
+	return bundle.grass_top_uv()
 
 func _place(asset:String,position:Vector3,yaw:float=0.,scale_factor:float=1.,flower_index:int=-1)->void:
 	if not bundle.meshes.has(asset):push_error("Missing meadow species "+asset);return

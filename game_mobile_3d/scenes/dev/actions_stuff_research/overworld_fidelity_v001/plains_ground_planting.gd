@@ -19,10 +19,9 @@ func setup(world: Node3D, bundle: RefCounted) -> void:
 		return
 	if recipe.get("layout_sha256") != FileAccess.get_sha256(world.map_layout_path):
 		return
-	var path: String = bundle.root.path_join(MANIFEST)
-	if not bundle.permitted(path) or not FileAccess.file_exists(path) or FileAccess.get_sha256(path) != MANIFEST_SHA:
+	var manifest := _verified_manifest(bundle)
+	if manifest.is_empty():
 		return
-	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var directory: String = bundle.root.path_join(manifest.source_directory)
 	var atlas_materials: Dictionary[String, ShaderMaterial] = {}
 	var variants: Dictionary[int, Dictionary] = {}
@@ -39,7 +38,28 @@ func setup(world: Node3D, bundle: RefCounted) -> void:
 			cells[cell] = row
 	_source = bundle
 
-func _load_variant(bundle: RefCounted, directory: String, row: Dictionary, atlas_rows: Dictionary,
+static func load_species(bundle: RefCounted, ids: PackedStringArray) -> Dictionary:
+	var result := {}
+	var manifest := _verified_manifest(bundle)
+	if manifest.is_empty():
+		return result
+	var directory: String = bundle.root.path_join(manifest.source_directory)
+	var materials: Dictionary[String, ShaderMaterial] = {}
+	for row: Dictionary in manifest.meshes:
+		if row.id in ids:
+			var variant := _load_variant(bundle, directory, row, manifest.atlases, materials)
+			if not variant.is_empty():
+				result[row.id] = variant.asset
+	return result
+
+static func _verified_manifest(bundle: RefCounted) -> Dictionary:
+	var path: String = bundle.root.path_join(MANIFEST)
+	if not bundle.permitted(path) or not FileAccess.file_exists(path) or FileAccess.get_sha256(path) != MANIFEST_SHA:
+		return {}
+	var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return manifest if manifest is Dictionary else {}
+
+static func _load_variant(bundle: RefCounted, directory: String, row: Dictionary, atlas_rows: Dictionary,
 		materials: Dictionary[String, ShaderMaterial]) -> Dictionary:
 	var kind: String = row.atlas
 	if not materials.has(kind):
@@ -86,7 +106,7 @@ func _load_variant(bundle: RefCounted, directory: String, row: Dictionary, atlas
 	bundle.meshes[asset] = mesh
 	return {"asset":asset,"kind":kind,"flower":String(row.color)}
 
-func _foliage_color_mips(source: Image) -> ImageTexture:
+static func _foliage_color_mips(source: Image) -> ImageTexture:
 	# Premultiply linear RGB so discarded texels cannot bleed into small petals.
 	var mip := Image.create_empty(source.get_width(), source.get_height(), false, Image.FORMAT_RGBA8)
 	for y in source.get_height():
@@ -97,7 +117,7 @@ func _foliage_color_mips(source: Image) -> ImageTexture:
 		return null
 	return ImageTexture.create_from_image(mip)
 
-func _checked_asset(bundle: RefCounted, directory: String, row: Dictionary, extension: String) -> String:
+static func _checked_asset(bundle: RefCounted, directory: String, row: Dictionary, extension: String) -> String:
 	var relative: String = row.relative
 	return NativePlant.checked_file(bundle, directory.path_join(relative.get_base_dir()),
 		{"file":relative.get_file(),"sha256":row.sha256},extension)

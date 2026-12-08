@@ -119,10 +119,10 @@ func _coverage_texture(atlas: Texture2D) -> Texture2D:
 	_edge_mipmaps[atlas] = texture
 	return texture
 
-func apply(materials:Array[ShaderMaterial],enabled:bool,edge_sampling:bool)->void:
+func apply(materials:Array[ShaderMaterial],enabled:bool,edge_sampling:bool, standalone_profile: Resource = null)->void:
 	restore()
 	if not enabled or not supported():return
-	var profile: Resource = world.showcase._biome_profile
+	var profile: Resource = standalone_profile if standalone_profile != null else world.showcase._biome_profile
 	var shrub_edge := float(profile.shrub_lantern_edge) if profile != null else 0.
 	shrub_edge = clampf(shrub_edge, 0., 1.) if is_finite(shrub_edge) else 0.
 	for material:ShaderMaterial in materials:
@@ -174,9 +174,10 @@ func apply(materials:Array[ShaderMaterial],enabled:bool,edge_sampling:bool)->voi
 			_flower_materials.append(material)
 	active=not _records.is_empty()
 	edge_sampling_active=active and edge_sampling
-	if world.terrain_light != null:
-		bind_regional_sky(world.terrain_light)
-	sync()
+	if standalone_profile == null:
+		if world.terrain_light != null:
+			bind_regional_sky(world.terrain_light)
+		sync()
 
 func bind_regional_sky(transport: Node) -> void:
 	for row in _records:

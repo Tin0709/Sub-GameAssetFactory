@@ -47,8 +47,8 @@ static func load_into(bundle: RefCounted) -> Array[String]:
 	bundle.materials.append(material)
 	return names
 
-static func load_forest_fern(bundle: RefCounted) -> String:
-	if ResearchRoot.research_root().is_empty() or RenderingServer.get_rendering_device() == null:
+static func load_forest_fern(bundle: RefCounted, require_mobile := true) -> String:
+	if require_mobile and (ResearchRoot.research_root().is_empty() or RenderingServer.get_rendering_device() == null):
 		return ""
 	var directory: String = bundle.root.path_join(ENVIRONMENT)
 	var atlas_path := checked_file(bundle, directory.path_join(FOREST_ATLAS), FOREST_ATLAS_ENTRY, "png")

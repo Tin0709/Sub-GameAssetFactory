@@ -71,6 +71,22 @@ func read(path:String)->Dictionary:
 		meshes[entry.name]=mesh
 	return data
 
+func grass_top_uv() -> Vector4:
+	var entry: Dictionary = {}
+	for candidate: Dictionary in data.assets:
+		if candidate.name == "MD2 RECON | Grass block 1":
+			entry = candidate
+			break
+	var lo := Vector2.ONE
+	var hi := Vector2.ZERO
+	for surface: Dictionary in entry.get("surfaces", []):
+		for index in int(surface.normals.size() / 3):
+			if float(surface.normals[index * 3 + 1]) > .99:
+				var uv := Vector2(surface.uv[index * 2], surface.uv[index * 2 + 1])
+				lo = lo.min(uv)
+				hi = hi.max(uv)
+	return Vector4(lo.x, lo.y, hi.x, hi.y)
+
 func read_audio(path: String, group := "") -> bool:
 	if not permitted(path) or not FileAccess.file_exists(path):
 		error = "Private ambience manifest unavailable"

@@ -26,7 +26,7 @@ static func model_path(relative_file: String = MODEL) -> String:
 
 func load_model(relative_file: String = MODEL, lights: Array = [], include_clinic_lights := true,
 		light_height := 3.42, upper_lights: Array = [], storey_height := 2.78,
-		third_lights: Array = [], vertex_tints := false) -> Error:
+		third_lights: Array = [], vertex_tints := false, omitted_meshes := PackedStringArray()) -> Error:
 	var path := model_path(relative_file)
 	if not FileAccess.file_exists(path):
 		return ERR_FILE_NOT_FOUND
@@ -54,6 +54,10 @@ func load_model(relative_file: String = MODEL, lights: Array = [], include_clini
 			_cutaway_layers.append(high_walls)
 	roof = _cutaway_layers.front()
 	_overhead_slats = model.find_children("DoorLift__*", "Node3D", true, false)
+	for name: String in omitted_meshes:
+		var mesh := model.find_child(name, true, false) as MeshInstance3D
+		if mesh != null:
+			mesh.free()
 	_apply_geometry(model, false, vertex_tints)
 	add_child(model)
 	if include_clinic_lights:

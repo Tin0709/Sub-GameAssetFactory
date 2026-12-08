@@ -3,6 +3,7 @@ extends Node3D
 const ClinicSource = preload("res://scenes/dev/building/building_lab_clinic.gd")
 const DoorControl = preload("res://scenes/dev/building/building_lab_doors.gd")
 const WorldGraphics = preload("res://scenes/dev/building/building_lab_graphics.gd")
+const ForestPlants = preload("res://scenes/dev/building/testing_grass_plants.gd")
 const WALK_SHADOW_DISTANCE := 29.0
 const CAMERA_OFFSET := Vector3(12.0, 15.0, 16.0)
 const SPAWN := Vector3(0.0, 0.20, 7.6)
@@ -200,9 +201,11 @@ func _select_building(index: int) -> Error:
 	var imported := ClinicSource.new()
 	var file: String = entry["file"]
 	var is_clinic: bool = entry["id"] == "clinic"
+	var is_testing_grass: bool = entry["id"] == "testing_grass"
 	var model_error := imported.load_model(file, entry.get("lights", []), is_clinic,
 		entry.get("light_height", 3.42), entry.get("upper_lights", []),
-		entry.get("storey_height", 2.78), entry.get("third_lights", []), entry.get("vertex_tints", false))
+		entry.get("storey_height", 2.78), entry.get("third_lights", []), entry.get("vertex_tints", false),
+		PackedStringArray(ForestPlants.ORIGINAL_MESHES) if is_testing_grass else PackedStringArray())
 	if model_error != OK:
 		imported.free()
 		building_picker.select(_active_building)
@@ -221,8 +224,6 @@ func _select_building(index: int) -> Error:
 	_review_storey = 0
 	clinic.name = "Clinic" if is_clinic else "BuildingAsset"
 	add_child(clinic)
-	if entry["id"] == "testing_grass":
-		_animate_firefly_glow()
 	doors.index_clinic(clinic)
 	_active_building = index
 	_update_help()
@@ -241,31 +242,17 @@ func _select_building(index: int) -> Error:
 	_door_notice_timer = 0.0
 	status.hide()
 	reset_reviewer()
+	if is_testing_grass:
+		var plants := ForestPlants.new()
+		plants.name = "MD2ForestPlants"
+		clinic.add_child(plants)
+		var message := plants.configure(clinic, reviewer)
+		if not message.is_empty():
+			status.text = message
+			status.show()
 	_apply_roof()
 	print("Building Lab ready: %s (%d meshes)" % [entry["title"], clinic.geometry_count])
 	return OK
-
-func _animate_firefly_glow() -> void:
-	var glow := clinic.find_child("Firefly glow", true, false) as MeshInstance3D
-	if glow == null:
-		return
-	var material := glow.mesh.surface_get_material(0) as StandardMaterial3D
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var path := ClinicSource.model_path("Testing Grass/Firefly Glow.png")
-	if not FileAccess.file_exists(path):
-		return
-	var sheet := Image.load_from_file(path)
-	if sheet == null or sheet.get_size() != Vector2i(16, 160):
-		return
-	var animation := AnimatedTexture.new()
-	animation.frames = 10
-	for index in range(animation.frames):
-		var frame := sheet.get_region(Rect2i(0, index * 16, 16, 16))
-		frame.generate_mipmaps()
-		animation.set_frame_texture(index, ImageTexture.create_from_image(frame))
-		animation.set_frame_duration(index, 3.0 / 20.0)
-	material.albedo_texture = animation
-	material.emission_texture = animation
 
 func set_detail_graphics(enabled: bool) -> void:
 	_graphics.set_detail(enabled)
