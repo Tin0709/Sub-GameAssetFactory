@@ -13,6 +13,7 @@ func run() -> void:
 	wall.free()
 	await check_short_crowd_descent(lab, true)
 	await check_short_crowd_descent(lab, false)
+	await check_short_crowd_descent(lab, false, true)
 	var step := add_box(lab, Vector3(2.0, 1.0, 2.0), Vector3(0.0, 0.5, 0.0))
 	await check_drop(lab, "Stone step", [], false, 1.0)
 	step.free()
@@ -61,15 +62,15 @@ func check_drop(lab, label: String, positions: Array, baby: bool, floor_height :
 	for zombie in group.get_children():
 		zombie.free()
 
-func check_short_crowd_descent(lab, has_exit: bool) -> void:
+func check_short_crowd_descent(lab, has_exit: bool, baby := false) -> void:
 	var walls := Node3D.new()
 	lab.add_child(walls)
 	for x in [-0.79, 0.79]:
 		add_box(walls, Vector3(0.10, 3.0, 2.8), Vector3(x, 1.5, 0.0))
 	add_box(walls, Vector3(1.7, 3.0, 0.10), Vector3(0.0, 1.5, -0.52))
 	var front := 1.02 if has_exit else 0.74
-	add_box(walls, Vector3(1.7, 3.0, 0.10), Vector3(0.0, 1.5, front))
-	await prepare_crowd_support(lab)
+	var end_wall := add_box(walls, Vector3(1.7, 3.0, 0.10), Vector3(0.0, 1.5, front))
+	await prepare_crowd_support(lab, baby)
 	var player = lab.player
 	var start: Vector3 = player.global_position
 	var floor_tick := -1
@@ -85,6 +86,29 @@ func check_short_crowd_descent(lab, has_exit: bool) -> void:
 	else:
 		check(floor_tick < 0 and absf(travel) < 0.02,
 			"The player holds position when the short passage only leads to another capsule")
+		var original_mask: int = player.collision_mask
+		player.requested_direction = Vector2(0.0, 1.0)
+		var steer_floor_tick := -1
+		var farthest := 0.0
+		for i in 65:
+			await physics_frame
+			farthest = maxf(farthest, player.global_position.z)
+			if player.has_ground_support() and steer_floor_tick < 0:
+				steer_floor_tick = i + 1
+		check(steer_floor_tick > 0 and steer_floor_tick <= 50,
+			"Holding a direction frees the player from the live capsule support")
+		check(farthest < front - 0.33 and player.collision_mask == original_mask,
+			"The descent respects the solid end wall and preserves the collision mask")
+		end_wall.free()
+		await tick(32)
+		check(player.global_position.z > 1.35 and not player._crowd_descent_active,
+			"The player can leave the crowd and resumes normal collision after clearing it")
+		player.requested_direction = Vector2(0.0, -1.0)
+		await tick(36)
+		check(player.global_position.z > 0.18 and player.has_ground_support(),
+			"Approaching the same zombies on foot is blocked normally")
+		player.requested_direction = Vector2.ZERO
+		print("PLAYER_CROWD_STEER baby=", baby, " floor_tick=", steer_floor_tick, " wall_limit=", farthest)
 	print("PLAYER_SHORT_CROWD_DESCENT exit=", has_exit, " floor_tick=", floor_tick, " travel_m=", travel)
 	for zombie in lab.get_node("Zombies").get_children():
 		zombie.free()
@@ -226,11 +250,11 @@ func check_buffered_push_off(lab, label: String, press_tick: int, expect_launch:
 	for zombie in lab.get_node("Zombies").get_children():
 		zombie.free()
 
-func prepare_crowd_support(lab) -> void:
-	await start_crowd_drop(lab)
-	check(await wait_for_crowd_support(lab.player), "The adults catch the player above the level floor")
+func prepare_crowd_support(lab, baby := false) -> void:
+	await start_crowd_drop(lab, false, 3.0, baby)
+	check(await wait_for_crowd_support(lab.player), "Living zombie capsules catch the player above the level floor")
 
-func start_crowd_drop(lab, level_only := false, drop_height := 3.0) -> void:
+func start_crowd_drop(lab, level_only := false, drop_height := 3.0, baby := false) -> void:
 	var player = lab.player
 	var group := lab.get_node("Zombies") as Node
 	player.scripted_input = true
@@ -240,11 +264,11 @@ func start_crowd_drop(lab, level_only := false, drop_height := 3.0) -> void:
 	if level_only:
 		return
 	for x in [-0.42, 0.42]:
-		var created: bool = group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, false)
-		check(created, "The push-off fixture has an adult capsule")
+		var created: bool = group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, baby)
+		check(created, "The push-off fixture has a live capsule")
 		if created:
 			var zombie := group.get_child(group.get_child_count() - 1) as CharacterBody3D
-			zombie.position = Vector3(x, 0.0, 0.0)
+			zombie.position = Vector3(x * (0.6 if baby else 1.0), 0.0, 0.0)
 			zombie.reset_physics_interpolation()
 			zombie.set_physics_process(false)
 

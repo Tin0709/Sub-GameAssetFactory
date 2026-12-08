@@ -450,7 +450,7 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 			STEP_MIN_HEIGHT, STEP_MAX_HEIGHT, STEP_DURATION)
 	# Two rounded mob capsules can register both floor and wall. Let directed
 	# movement use the normal contact slide while the side contacts are mobs.
-	var slide_off_crowd := floor_block_on_wall and velocity.y <= 0.0 \
+	var slide_off_crowd := not free_descent and floor_block_on_wall and velocity.y <= 0.0 \
 		and not intent.is_zero_approx() and _has_crowd_walls_only()
 	var movement_mask := collision_mask
 	if free_descent:
