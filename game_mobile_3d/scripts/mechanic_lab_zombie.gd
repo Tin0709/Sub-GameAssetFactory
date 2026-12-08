@@ -1025,6 +1025,11 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 		swing_audio.emit(combat_center())
 	if before < _attack_contact and after >= _attack_contact:
 		_check_melee_contact()
+	if lab and health > 0 and _knockback_control_left > 0.000001 and is_on_floor() \
+			and not animation.is_playing():
+		# A light hit can leave movement locked after the full swing ends.
+		# Resume the standing animation while the knockback timer runs out.
+		_play_loop(IDLE)
 	return false
 
 func _invalidate_stationary_gait(_clip := &"") -> void:
