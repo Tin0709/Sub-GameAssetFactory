@@ -14,6 +14,8 @@ func run() -> void:
 	await check_short_crowd_descent(lab, true)
 	await check_short_crowd_descent(lab, false)
 	await check_short_crowd_descent(lab, false, true)
+	await check_steer_from_capsule_pocket(lab, false)
+	await check_steer_from_capsule_pocket(lab, true)
 	var step := add_box(lab, Vector3(2.0, 1.0, 2.0), Vector3(0.0, 0.5, 0.0))
 	await check_drop(lab, "Stone step", [], false, 1.0)
 	step.free()
@@ -114,6 +116,44 @@ func check_short_crowd_descent(lab, has_exit: bool, baby := false) -> void:
 		zombie.free()
 	walls.free()
 	player.scripted_input = false
+
+func check_steer_from_capsule_pocket(lab, near_wall: bool) -> void:
+	var player = lab.player
+	var group := lab.get_node("Zombies") as Node
+	var wall: StaticBody3D
+	if near_wall:
+		wall = add_box(lab, Vector3(0.1, 3.5, 5.0), Vector3(0.62, 1.75, 0.0))
+	player.scripted_input = true
+	player._reset_map_actor_at(Vector3(0.0, 3.03, 0.0))
+	for x: float in [-0.33, 0.33]:
+		for z: float in [-0.33, 0.33]:
+			check(group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, true),
+				"The pocket has a baby zombie")
+			var zombie := group.get_child(-1) as CharacterBody3D
+			zombie.position = Vector3(x, 0.0, z)
+			zombie.reset_physics_interpolation()
+			zombie.set_physics_process(false)
+	check(await wait_for_crowd_support(player), "The player lands between the four capsules")
+	var start: Vector3 = player.global_position
+	player.requested_direction = Vector2.DOWN
+	player.requested_run = true
+	var floor_tick := 0
+	for i in 65:
+		await physics_frame
+		if player.has_ground_support() and player.global_position.y < 0.05:
+			floor_tick = i + 1
+			break
+	var travel: float = player.global_position.z - start.z
+	print("PLAYER_CAPSULE_POCKET wall=", near_wall, " floor_tick=", floor_tick, " travel=", travel)
+	check(floor_tick > 0 and travel > 0.65,
+		"Holding movement leaves the capsule pocket without a second jump (wall: %s)" % near_wall)
+	player.requested_direction = Vector2.ZERO
+	player.requested_run = false
+	player.scripted_input = false
+	for zombie in group.get_children():
+		zombie.free()
+	if wall != null:
+		wall.free()
 
 func check_supported_jump(lab) -> void:
 	var player = lab.player
