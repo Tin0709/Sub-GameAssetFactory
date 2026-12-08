@@ -72,6 +72,7 @@ func run() -> void:
 		zombie.free()
 	await check_turned_zombie(lab)
 	await check_melee_montage_clock(lab)
+	await check_melee_recovery_during_knockback(lab)
 	await check_melee_focus(lab)
 	await check_melee_height(lab)
 	await check_zombie_perception(lab)
@@ -137,6 +138,50 @@ func check_melee_montage_clock(lab) -> void:
 		"The zombie leaves the accelerated telegraph at frame 13 and advances at the montage rate")
 	print("MECHANIC_LAB_ZOMBIE_MONTAGE ticks=", attack_ticks, " contact_source=", source_positions)
 	zombie.free()
+	lab.reset_player()
+
+func check_melee_recovery_during_knockback(lab) -> void:
+	var group := lab.get_node("Zombies") as Node
+	var original_style: bool = group.get("_actions_stuff_animation")
+	group.set_actions_stuff_animation(true)
+	for baby: bool in [false, true]:
+		lab.reset_player()
+		await ticks(5)
+		check(group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, baby),
+			"The recovery fixture spawns a living zombie")
+		var zombie := group.get_child(0) as ZOMBIE
+		zombie.global_position = Vector3(0.0, 0.02, -1.33)
+		zombie.rotation.y = 0.0
+		var animator := zombie.animation
+		animator.play(zombie._living_clip(ZOMBIE.IDLE), 0.0)
+		animator.advance(0.0)
+		var contacts: Array[int] = []
+		zombie.melee_hit.connect(func(amount: int): contacts.append(amount))
+		var attack := zombie._living_clip(ZOMBIE.ATTACK)
+		for frame in 220:
+			await physics_frame
+			if animator.current_animation == attack \
+					and animator.current_animation_length - animator.current_animation_position <= 0.11:
+				break
+		check(animator.current_animation == attack and contacts.size() == 1,
+			"The swing made contact before receiving the light hit")
+		zombie.take_hit(1, Vector3.LEFT, Vector2(50.0, 0.0), 1.0)
+		check(animator.current_animation == attack and zombie._knockback_control_left > 0.3,
+			"The light hit locks movement while the swing continues")
+		var recovery := zombie._living_clip(ZOMBIE.IDLE)
+		var after_swing: Array[float] = []
+		var stopped_ticks := 0
+		for frame in 17:
+			await physics_frame
+			stopped_ticks += int(not animator.is_playing())
+			if animator.current_animation == recovery:
+				after_swing.append(animator.current_animation_position)
+		check(stopped_ticks == 0 and after_swing.size() >= 4 and after_swing[-1] > after_swing[0],
+			"The grounded zombie returns to an advancing standing pose after the swing (baby: %s)" % baby)
+		check(zombie._knockback_control_left > 0.0 and contacts == [5 if baby else 6],
+			"The standing pose resumes during the movement lock without repeating the hit")
+		zombie.free()
+	group.set_actions_stuff_animation(original_style)
 	lab.reset_player()
 
 func check_melee_focus(lab) -> void:
