@@ -820,15 +820,7 @@ func _recover_crowd_floor() -> void:
 				and (peer.collision_layer & LIVING_ZOMBIE_LAYER) != 0 and absf(hit.get_normal(contact).y) <= 0.05:
 			blocked_by_peer = true
 			break
-	if not blocked_by_peer:
-		return
-	var box := _corpse_floor.shape as BoxShape3D
-	if box == null or not _corpse_floor.global_basis.is_equal_approx(Basis.IDENTITY):
-		return
-	var foot := _corpse_floor.to_local(global_position)
-	var half := box.size * 0.5
-	if absf(foot.y - half.y) > safe_margin or absf(foot.x) + _live_capsule.radius > half.x \
-			or absf(foot.z) + _live_capsule.radius > half.z:
+	if not blocked_by_peer or not _within_flat_floor_margin():
 		return
 	# A packed capsule can spend every slide on a neighboring zombie while its
 	# feet stay within the flat floor's margin. Check the floor without peers.
@@ -838,6 +830,15 @@ func _recover_crowd_floor() -> void:
 	collision_mask = movement_mask
 	if is_on_floor():
 		velocity.y = 0.0
+
+func _within_flat_floor_margin() -> bool:
+	var box := _corpse_floor.shape as BoxShape3D
+	if box == null or not _corpse_floor.global_basis.is_equal_approx(Basis.IDENTITY):
+		return false
+	var foot := _corpse_floor.to_local(global_position)
+	var half := box.size * 0.5
+	return absf(foot.y - half.y) <= safe_margin and absf(foot.x) + _live_capsule.radius <= half.x \
+			and absf(foot.z) + _live_capsule.radius <= half.z
 
 func _wait_for_walk_retry(destination: Vector3) -> bool:
 	var retry_hz := BLOCKED_CHASE_RETRY_HZ if _blocking_zombie_id == 0 else PACKED_WALK_RETRY_HZ
@@ -2095,11 +2096,14 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 	_release_stride_left = maxf(0.0, _release_stride_left - delta)
 	var grounded := is_on_floor()
 	var air_clip := _is_air_clip(animation.assigned_animation)
-	if _gait_requested and not grounded and was_grounded and is_on_wall() and not air_clip \
-			and absf(get_position_delta().y) <= safe_margin:
-		# A pinned capsule can lose the floor flag for a tick while moving
-		# within its recovery margin. Preserve the wait until support returns.
-		return
+	if _gait_requested and not grounded and was_grounded and is_on_wall() and not air_clip:
+		var vertical_step := get_position_delta().y
+		# The solver can also correct a capsule upward from slight penetration.
+		# Keep the pose timer if that correction ends within the floor margin.
+		if absf(vertical_step) <= safe_margin or (vertical_step > 0.0 and is_instance_valid(_corpse_floor) \
+				and not _corpse_floor.disabled and (collision_mask & LEVEL_COLLISION_MASK) != 0 \
+				and _within_flat_floor_margin()):
+			return
 	if not _gait_requested or not grounded or air_clip:
 		_stalled_gait_seconds = 0.0
 		_stalled_gait_anchor = Vector2.INF
