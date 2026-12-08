@@ -20,9 +20,14 @@ var _mesh_shapes: Dictionary[Mesh, ConcavePolygonShape3D] = {}
 
 static func model_path(relative_file: String = MODEL) -> String:
 	var directory := OS.get_environment("GAF_BUILDING_LAB_ASSETS")
-	if directory.is_empty():
-		directory = ProjectSettings.globalize_path("res://").path_join(LOCAL_EXPORTS).simplify_path()
-	return directory.path_join(relative_file)
+	if not directory.is_empty():
+		return directory.path_join(relative_file)
+	var project := ProjectSettings.globalize_path("res://")
+	var current := project.path_join(LOCAL_EXPORTS).simplify_path()
+	var legacy := project.path_join(LEGACY_EXPORTS).simplify_path()
+	if not DirAccess.dir_exists_absolute(current) and DirAccess.dir_exists_absolute(legacy):
+		return legacy.path_join(relative_file)
+	return current.path_join(relative_file)
 
 func load_model(relative_file: String = MODEL, lights: Array = [], include_clinic_lights := true,
 		light_height := 3.42, upper_lights: Array = [], storey_height := 2.78,
