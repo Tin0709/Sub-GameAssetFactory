@@ -29,7 +29,7 @@ func _trace_visible(camera: Camera3D, screen_point: Vector2, reviewer: Collision
 			return {}
 		var object := hit["collider"] as Node3D
 		if object != null and object.is_visible_in_tree():
-			var mesh := object.get_parent() as MeshInstance3D
+			var mesh := object.get_parent() as GeometryInstance3D
 			var object_name := String(mesh.name) if mesh != null else "Mặt đất"
 			return {"position": hit["position"], "name": object_name, "object": object}
 		excluded.append(hit["rid"])
