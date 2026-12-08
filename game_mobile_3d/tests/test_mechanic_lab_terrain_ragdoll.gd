@@ -2382,6 +2382,14 @@ func check_stagger_wall_landing() -> void:
 			"landing_tick_limit": 42,
 			"rebound_limit": 0.08,
 		})
+	for yaw_offset in [-0.035, 0.035]:
+		await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH, 2, {
+			"target": pinch.target + Vector3(-0.016, 0.0, 0.012),
+			"direction": (pinch.direction as Vector3).rotated(Vector3.UP, yaw_offset),
+			"gap_limit": 0.18,
+			"landing_tick_limit": 40,
+			"rebound_limit": 0.08,
+		})
 	await check_blade_ragdoll(false, BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL, 0)
 	await check_blade_ragdoll(false, BladeFinisherPose.ADULT_SABRE_FLOOR_ROLL)
