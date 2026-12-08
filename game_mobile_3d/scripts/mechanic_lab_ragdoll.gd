@@ -49,6 +49,7 @@ const UNSHIFTED_STAGGER_SHOULDER_FIT := 0.55
 const BRACED_STAGGER_SHOULDER_FIT := 0.7
 const BRACED_STAGGER_MIN_WALL_SLIDE := 0.30
 const EMBEDDED_STAGGER_SHOULDER_FIT := 0.40
+const EMBEDDED_STAGGER_DIRECT_HORIZONTAL_FIT := 0.30
 const EMBEDDED_STAGGER_WALL_CLEARANCE := 0.014
 const UNSHIFTED_STAGGER_CONTACT_FRACTION := 0.25
 const STAGGER_SIDE_ENTRY_STEP_FRACTION := 0.25
@@ -1493,9 +1494,14 @@ func _fit_unshifted_stagger_arm(arm: PhysicalBone3D, space: PhysicsDirectSpaceSt
 	if depth > HANDOFF_WALL_REST_OVERLAP:
 		# Free the raised arm from a single wall before a direct throw. Leave
 		# part of the anchor correction to the solver so the arm can still swing.
-		if _blended_attack_wall_travel.normalized().dot(wall_normal) > -STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT:
+		var travel := _blended_attack_wall_travel.normalized()
+		if travel.dot(wall_normal) > -STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT:
 			return Vector3.ZERO
 		target_motion = gap * EMBEDDED_STAGGER_SHOULDER_FIT
+		if travel.slide(wall_normal).length_squared() < BRACED_STAGGER_MIN_WALL_SLIDE ** 2:
+			# With little sideways travel, keep the raised arm closer to its
+			# original horizontal position so the first wall hit can tip the rig.
+			target_motion -= gap.slide(Vector3.UP) * (EMBEDDED_STAGGER_SHOULDER_FIT - EMBEDDED_STAGGER_DIRECT_HORIZONTAL_FIT)
 		clearance += EMBEDDED_STAGGER_WALL_CLEARANCE
 	elif target_motion.dot(wall_normal) <= depth:
 		# A raised arm can already graze a wall when the throw carries it
