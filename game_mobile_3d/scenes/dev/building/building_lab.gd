@@ -2,9 +2,7 @@ extends Node3D
 
 const ClinicSource = preload("res://scenes/dev/building/building_lab_clinic.gd")
 const DoorControl = preload("res://scenes/dev/building/building_lab_doors.gd")
-const WORLD_MAP_DAYLIGHT = preload("res://assets/graphics/meadow_daylight_v5/preset.tres")
-const WORLD_MAP_DAY_GRADE = preload("res://assets/graphics/meadow_daylight_v5/day_balanced.res")
-const WORLD_MAP_AMBIENT = preload("res://materials/world_map_ambient.gdshader")
+const WorldGraphics = preload("res://scenes/dev/building/building_lab_graphics.gd")
 const WALK_SHADOW_DISTANCE := 29.0
 const CAMERA_OFFSET := Vector3(12.0, 15.0, 16.0)
 const SPAWN := Vector3(0.0, 0.20, 7.6)
@@ -148,10 +146,7 @@ var _keep_overview_on_site := false
 var _door_use_pending := false
 var _door_click := Vector2.ZERO
 var _door_notice_timer := 0.0
-var _previous_msaa: Viewport.MSAA
-var _gameplay_daylight: Environment
-var _inspection_daylight: Environment
-var _owns_shadow_atlas := false
+var _graphics: WorldGraphics
 var _first_person := false
 var _cutaway := false
 var _review_storey := 0
@@ -177,7 +172,10 @@ var _gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 @onready var coordinates = $HUD/Coordinates
 
 func _ready() -> void:
-	_apply_world_map_daylight()
+	_graphics = WorldGraphics.new()
+	_graphics.name = "WorldMapGraphics"
+	add_child(_graphics)
+	_graphics.setup($World, sun)
 	overview_button.pressed.connect(set_first_person.bind(false))
 	eye_button.pressed.connect(set_first_person.bind(true))
 	roof_button.pressed.connect(toggle_roof)
@@ -269,64 +267,9 @@ func _animate_firefly_glow() -> void:
 	material.albedo_texture = animation
 	material.emission_texture = animation
 
-func _apply_world_map_daylight() -> void:
-	_previous_msaa = get_viewport().msaa_3d
-	_inspection_daylight = WORLD_MAP_DAYLIGHT.environment.duplicate() as Environment
-	_inspection_daylight.background_color = Color(0.57, 0.68, 0.69)
-	_inspection_daylight.ambient_light_color = Color(0.69, 0.75, 0.83)
-	_inspection_daylight.ambient_light_energy = 0.41
-	_inspection_daylight.adjustment_enabled = true
-	_inspection_daylight.adjustment_color_correction = WORLD_MAP_DAY_GRADE
-	_inspection_daylight.glow_enabled = false
-	_inspection_daylight.fog_density = 0.0
-	_gameplay_daylight = _inspection_daylight.duplicate() as Environment
-	# The main WorldMap's noon lighting is the reference for this fixed review stage.
-	_gameplay_daylight.ambient_light_color = Color(0.3919, 0.6395, 1.0)
-	_gameplay_daylight.ambient_light_energy = 0.1930774
-	_gameplay_daylight.adjustment_contrast = 0.95
-	_gameplay_daylight.adjustment_saturation = 1.08
-	var device := RenderingServer.get_rendering_device()
-	if device != null and RenderingServer.get_current_rendering_method() == "mobile":
-		var field := ShaderMaterial.new()
-		field.shader = WORLD_MAP_AMBIENT
-		var center := Vector3(0.024575, 0.070787, 0.193077)
-		field.set_shader_parameter("center", center)
-		field.set_shader_parameter("vertical", center * Vector3(0.15, 0.25, 0.45))
-		field.set_shader_parameter("horizontal", center * 0.18)
-		var sky := Sky.new()
-		sky.sky_material = field
-		sky.radiance_size = Sky.RADIANCE_SIZE_32
-		sky.process_mode = Sky.PROCESS_MODE_QUALITY
-		_gameplay_daylight.sky = sky
-		_gameplay_daylight.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		_gameplay_daylight.ambient_light_sky_contribution = 1.0
-		var usage := RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT
-		var depth_16bit := device.texture_is_format_supported_for_usage(RenderingDevice.DATA_FORMAT_D16_UNORM, usage)
-		RenderingServer.directional_shadow_atlas_set_size(WORLD_MAP_DAYLIGHT.shadow_atlas_size, depth_16bit)
-		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
-		_owns_shadow_atlas = true
-	for property: String in WORLD_MAP_DAYLIGHT.sun_settings:
-		sun.set(property, WORLD_MAP_DAYLIGHT.sun_settings[property])
-	sun.light_color = Color(0.9833, 1.0, 0.8971)
-	sun.light_energy = 1.998142
-	sun.shadow_blur = 1.08
-	sun.shadow_normal_bias = 0.76
-	set_detail_graphics(false)
-
 func set_detail_graphics(enabled: bool) -> void:
-	$World.environment = _inspection_daylight if enabled else _gameplay_daylight
-	get_viewport().msaa_3d = Viewport.MSAA_4X if enabled else Viewport.MSAA_2X
+	_graphics.set_detail(enabled)
 	graphics_button.set_pressed_no_signal(enabled)
-
-func _exit_tree() -> void:
-	get_viewport().msaa_3d = _previous_msaa
-	if _owns_shadow_atlas:
-		var settings := "rendering/lights_and_shadows/directional_shadow/"
-		RenderingServer.directional_shadow_atlas_set_size(
-			int(ProjectSettings.get_setting_with_override(settings + "size")),
-			bool(ProjectSettings.get_setting_with_override(settings + "16_bits")))
-		RenderingServer.directional_soft_shadow_filter_set_quality(
-			int(ProjectSettings.get_setting_with_override(settings + "soft_shadow_filter_quality")) as RenderingServer.ShadowQuality)
 
 func set_first_person(enabled: bool) -> void:
 	_door_use_pending = false

@@ -32,6 +32,10 @@ const LANTERN_SHADOW_ATLAS_SIZE := 1024
 const LOCAL_EXPOSURE_STRENGTH:=.12
 # User-directed art adjustment; recovered Forest profiles stay untouched.
 const GENTLE_NOON_DIRECT_SCALE:=.82
+const NOON_SKY_TINT := Vector3(.83, 1., 1.42)
+const FOREST_FOG_DEPTH_CURVE := .8
+const FOREST_GLOW_THRESHOLD := .86
+const DEFAULT_BLOOM_LOCAL_RESPONSE := .65
 const PREVIEW_DAY_SECONDS := 300.
 const FOREST_DAY_SECONDS := 1200.
 const TIME_SHORTCUT_HOURS := [7.0, 12.0, 16.5, 22.0]
@@ -908,7 +912,7 @@ func _apply_noon_sky_chroma(env: Environment) -> void:
 	var color := env.ambient_light_color.srgb_to_linear()
 	var source := Vector3(color.r, color.g, color.b)
 	# Forest PIX establishes the cool fill target. Calibrate its strength in Godot's diffuse light.
-	var tint := Vector3.ONE.lerp(Vector3(.83, 1., 1.42), amount)
+	var tint := Vector3.ONE.lerp(NOON_SKY_TINT, amount)
 	var rgb := source * tint
 	rgb *= source.dot(KEY_LUMA) / maxf(rgb.dot(KEY_LUMA), .000001)
 	var peak := maxf(1., rgb[rgb.max_axis_index()])
@@ -2719,7 +2723,7 @@ func _lighting_scale_default(effect: StringName) -> float:
 	if effect in [&"actor_view_fill_chroma", &"actor_twilight_view_fill"]:
 		return .60
 	if effect == &"bloom_local_response":
-		return .65
+		return DEFAULT_BLOOM_LOCAL_RESPONSE
 	if effect == &"world_outline_width":
 		return 1.
 	if effect == &"stone_dusk_sky_chroma":
@@ -4706,11 +4710,11 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 		var fog:Vector3=p.fog_color
 		RenderSettings.apply_depth_fog(env, Color(fog.x, fog.y, fog.z), p.fog_opacity, p.fog_begin, p.fog_end)
 		env.fog_light_energy *= _lighting_scale(&"scatter")
-		env.fog_depth_curve=.8
+		env.fog_depth_curve=FOREST_FOG_DEPTH_CURVE
 		RenderSettings.apply_grade(env, float(_day.adjustment_contrast) * p.contrast_scale,
 			env.adjustment_saturation * p.saturation_scale)
 		RenderSettings.apply_bloom(env, true, float(_day.glow_intensity) * p.glow_scale * _lighting_scale(&"bloom"),
-			float(_day.glow_bloom) * p.bloom_scale, .86)
+			float(_day.glow_bloom) * p.bloom_scale, FOREST_GLOW_THRESHOLD)
 	if _vignette!=null:
 		_vignette.visible=atmosphere_review in ["haze","combined"]
 	_sync_atmosphere_vignette(p.vignette)

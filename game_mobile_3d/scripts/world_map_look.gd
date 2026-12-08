@@ -39,6 +39,8 @@ const ATMOSPHERE_FOG := {
 	"fog_light_energy": 0.84,
 }
 const ATMOSPHERE_BACKDROP := Color(0.57, 0.68, 0.69)
+const DAYLIGHT_POCKET_SUN_COLOR := Color(1., .963, .865)
+const DAYLIGHT_POCKET_SUN_ENERGY := 1.72
 const BASE_CLOUD_SHAPE:=Vector4(13.,.50,.73,.20)
 const POCKET_CLOUD_SHAPE:=Vector4(1.35,.40,.65,.49)
 const DEEPER_POCKET_CLOUD_SHAPE := Vector4(1.35,.39,.56,.72)
@@ -1039,8 +1041,8 @@ func _apply_daylight_pockets() -> void:
 		refresh_grove_lighting()
 	if stage==2:
 		var sun: DirectionalLight3D=level.get_node("Sun")
-		sun.light_color=Color(1.,.963,.865) if pockets else PRESET.sun_settings.light_color
-		sun.light_energy=1.72 if pockets else PRESET.sun_settings.light_energy
+		sun.light_color=DAYLIGHT_POCKET_SUN_COLOR if pockets else PRESET.sun_settings.light_color
+		sun.light_energy=DAYLIGHT_POCKET_SUN_ENERGY if pockets else PRESET.sun_settings.light_energy
 
 func _daylight_cloud_shape() -> Vector4:
 	var showcase = level.get("showcase")

@@ -41,19 +41,30 @@ func _eligible(environment: Environment) -> bool:
 		and environment.ambient_light_source == Environment.AMBIENT_SOURCE_COLOR \
 		and environment.reflected_light_source in [Environment.REFLECTION_SOURCE_SKY, Environment.REFLECTION_SOURCE_DISABLED]
 
+static func create_sky() -> Sky:
+	var material := ShaderMaterial.new()
+	material.shader = FIELD
+	var sky := Sky.new()
+	sky.sky_material = material
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	return sky
+
+static func update_sky(material: ShaderMaterial, color: Color, energy: float) -> void:
+	# In Mobile the sky radiance owns ambient energy at full sky contribution.
+	var linear := color.srgb_to_linear()
+	var mean := Vector3(linear.r, linear.g, linear.b) * energy
+	material.set_shader_parameter("center", mean)
+	material.set_shader_parameter("vertical", mean * Vector3(0.15, 0.25, 0.45))
+	material.set_shader_parameter("horizontal", mean * 0.18)
+
 func _update_field() -> void:
 	var color := _environment.ambient_light_color
 	var energy := _environment.ambient_light_energy
 	if color == _color and energy == _energy: return
 	_color = color
 	_energy = energy
-	# Full sky contribution bypasses Environment ambient energy in Mobile.
-	# Bake that energy into the original linear radiance, not into display RGB.
-	var linear := color.srgb_to_linear()
-	var mean := Vector3(linear.r, linear.g, linear.b) * energy
-	_material.set_shader_parameter("center", mean)
-	_material.set_shader_parameter("vertical", mean * Vector3(0.15, 0.25, 0.45))
-	_material.set_shader_parameter("horizontal", mean * 0.18)
+	update_sky(_material, color, energy)
 
 func refresh() -> void:
 	var candidate: Environment
@@ -78,12 +89,8 @@ func refresh() -> void:
 	else:
 		if not _eligible(candidate): return
 		if _sky == null:
-			_material = ShaderMaterial.new()
-			_material.shader = FIELD
-			_sky = Sky.new()
-			_sky.sky_material = _material
-			_sky.radiance_size = Sky.RADIANCE_SIZE_32
-			_sky.process_mode = Sky.PROCESS_MODE_QUALITY
+			_sky = create_sky()
+			_material = _sky.sky_material
 		_environment = candidate
 		for field: String in OWNED: _previous[field] = candidate.get(field)
 		_applied = {
