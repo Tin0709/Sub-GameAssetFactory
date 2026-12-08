@@ -161,7 +161,19 @@ func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
 			"The compressed turn fixture loses its floor flag without falling")
 		check(is_equal_approx(actor._stalled_gait_seconds, 0.12),
 			"A neutral floor-flag gap preserves the pause timer (baby=%s)" % actor.is_baby)
+		# Exercise the same side hit while recovering from just below the cap.
+		actor.global_position.y = -0.006
+		actor.velocity = Vector3(3.0, 0.4, 0.0)
+		actor.move_and_slide()
 		actor.collision_mask = mask
+		check(not actor.is_on_floor() and actor.is_on_wall()
+			and actor.get_position_delta().y > actor.safe_margin and absf(actor.global_position.y) <= actor.safe_margin,
+			"The compound contact rises back to the level floor margin")
+		actor._gait_requested = true
+		actor._stalled_gait_seconds = 0.12
+		actor._update_stalled_gait(delta, true, Vector3.RIGHT * 3.0)
+		check(is_equal_approx(actor._stalled_gait_seconds, 0.12),
+			"An upward correction ending within the floor margin preserves the pause timer")
 
 		actor.global_position.x -= 2.0
 		actor.global_rotation = Vector3.ZERO
