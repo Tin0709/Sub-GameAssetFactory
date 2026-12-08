@@ -2373,6 +2373,15 @@ func check_stagger_wall_landing() -> void:
 			"direction": (pose.direction as Vector3).rotated(Vector3.UP, -0.035),
 			"gap_limit": 0.18,
 		})
+	var pinch: Dictionary = BLADE_FINISHER_POSES[BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH]
+	for rear_offset in [-0.012, 0.0]:
+		await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH, 2, {
+			"target": pinch.target + Vector3(0.0, 0.0, rear_offset),
+			"direction": (pinch.direction as Vector3).rotated(Vector3.UP, -0.035),
+			"gap_limit": 0.18,
+			"landing_tick_limit": 42,
+			"rebound_limit": 0.08,
+		})
 	await check_blade_ragdoll(false, BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL, 0)
 	await check_blade_ragdoll(false, BladeFinisherPose.ADULT_SABRE_FLOOR_ROLL)
