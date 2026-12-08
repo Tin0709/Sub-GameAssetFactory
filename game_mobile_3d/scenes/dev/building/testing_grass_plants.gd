@@ -157,7 +157,7 @@ func _make_batch(asset_name: String, mesh: Mesh, group: Dictionary, wind: Forest
 		instances.set_instance_transform(index, poses[index])
 		instances.set_instance_custom_data(index, Color(group.phases[index], 0., 0., 1.))
 	var batch := MultiMeshInstance3D.new()
-	batch.name = asset_name.replace(" | ", " Â· ")
+	batch.name = asset_name.replace(" | ", " · ")
 	batch.multimesh = instances
 	batch.extra_cull_margin = wind.margin(instances, Basis.IDENTITY)
 	var material := mesh.surface_get_material(0) as ShaderMaterial
@@ -209,4 +209,3 @@ func _process(_delta: float) -> void:
 			material.set_shader_parameter("interaction_previous", _contact.previous_texture)
 		material.set_shader_parameter("interaction_alpha", fraction)
 		material.set_shader_parameter("wind_time", _clock)
-
