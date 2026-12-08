@@ -44,6 +44,8 @@ const CROWD_SLIDE_RETRY := 0.15
 const CROWD_SLIDE_REACH := 1.1
 const CROWD_SLIDE_MIN_REACH := 0.18
 const CROWD_SLIDE_PROBE_CLEARANCE := 0.025
+const CROWD_STEER_STALL_SECONDS := 0.10
+const CROWD_STEER_MIN_SPEED := 0.20
 const FLOOR_ANGLE_TOLERANCE := 0.01
 
 var auto_step_enabled := false
@@ -56,6 +58,9 @@ var _crowd_slide := Vector3.ZERO
 var _crowd_slide_left := 0.0
 var _crowd_slide_retry := 0.0
 var _crowd_slide_probe := KinematicCollision3D.new()
+var _crowd_steer_stall := 0.0
+var _crowd_descent_active := false
+var _crowd_descent_probe: PhysicsShapeQueryParameters3D
 var _step_attack_left := -1.0
 var _step_attack_held := false
 var crossbow_equipped := false
@@ -432,6 +437,7 @@ func has_ground_support() -> bool:
 
 func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	_leave_crowd_support(delta, intent)
+	var free_descent := _needs_crowd_descent(delta, intent)
 	var stepping := false
 	var uses_step := auto_step_enabled or _auto_step.active
 	if uses_step:
@@ -439,21 +445,26 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		var movement := Vector3(velocity.x, 0.0, velocity.z)
 		var following_intent := movement.normalized().dot(direction.normalized()) >= 0.9
 		stepping = _auto_step.before_move(self, direction, delta,
-			auto_step_enabled and allow_step and _crowd_support.is_zero_approx() \
+			auto_step_enabled and allow_step and not free_descent and _crowd_support.is_zero_approx() \
 				and (_auto_step.active or following_intent),
 			STEP_MIN_HEIGHT, STEP_MAX_HEIGHT, STEP_DURATION)
 	# Two rounded mob capsules can register both floor and wall. Let directed
 	# movement use the normal contact slide while the side contacts are mobs.
 	var slide_off_crowd := floor_block_on_wall and velocity.y <= 0.0 \
 		and not intent.is_zero_approx() and _has_crowd_walls_only()
+	var movement_mask := collision_mask
+	if free_descent:
+		collision_mask = movement_mask & ~LabZombie.LIVING_ZOMBIE_LAYER
 	if slide_off_crowd:
 		floor_block_on_wall = false
 	move_and_slide()
+	if free_descent:
+		collision_mask = movement_mask
 	if slide_off_crowd:
 		floor_block_on_wall = true
 	if uses_step:
 		_auto_step.after_move(self, stepping)
-	_crowd_support = _crowd_support_direction()
+	_crowd_support = Vector3.ZERO if free_descent else _crowd_support_direction()
 	_crowd_slide_left -= maxf(0.0, get_position_delta().dot(_crowd_slide))
 	if has_ground_support():
 		_crowd_push_off_available = true
@@ -462,6 +473,35 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	if stepping and not _auto_step.active and is_on_floor():
 		velocity.y = minf(0.0, velocity.y)
 	return stepping and _auto_step.active
+
+func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
+	if _crowd_descent_active:
+		# Keep the escape open until the body can safely collide with mobs again.
+		var body := $BodyCollision as CollisionShape3D
+		if _crowd_descent_probe == null:
+			_crowd_descent_probe = PhysicsShapeQueryParameters3D.new()
+			_crowd_descent_probe.collision_mask = LabZombie.LIVING_ZOMBIE_LAYER
+			_crowd_descent_probe.margin = maxf(safe_margin, 0.02)
+		_crowd_descent_probe.shape = body.shape
+		_crowd_descent_probe.transform = body.global_transform
+		_crowd_descent_active = not get_world_3d().direct_space_state.intersect_shape(_crowd_descent_probe, 1).is_empty()
+		return _crowd_descent_active
+	if _crowd_support.is_zero_approx() or intent.is_zero_approx() or velocity.y > 0.0:
+		_crowd_steer_stall = 0.0
+		return false
+	var motion := get_real_velocity()
+	var direction := Vector3(intent.x, 0.0, intent.y).normalized()
+	if motion.dot(direction) >= CROWD_STEER_MIN_SPEED or motion.dot(up_direction) < -CROWD_STEER_MIN_SPEED:
+		_crowd_steer_stall = 0.0
+		return false
+	_crowd_steer_stall += delta
+	if _crowd_steer_stall < CROWD_STEER_STALL_SECONDS:
+		return false
+	# Sustained steering can break a perch when every normal slide is blocked.
+	# Only the living mob layer is omitted from the player's movement solve.
+	_crowd_steer_stall = 0.0
+	_crowd_descent_active = true
+	return true
 
 func _has_crowd_walls_only() -> bool:
 	if _crowd_support.is_zero_approx() or not is_on_wall():
@@ -581,6 +621,8 @@ func reset_actor() -> void:
 	_manual_melee_serial = -1
 	_auto_step.reset()
 	_crowd_support = Vector3.ZERO
+	_crowd_steer_stall = 0.0
+	_crowd_descent_active = false
 	_crowd_push_off_available = true
 	_clear_crowd_slide()
 	super.reset_actor()
