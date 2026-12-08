@@ -128,6 +128,12 @@ const BUILDINGS := [
 		"spawn": Vector3(24.2, 0.16, 21.0), "spawn_yaw": PI / 2.0, "overview_size": 96.0,
 		"step_height": 0.6, "jump_speed": 4.9,
 	},
+	{
+		"id": "testing_grass", "title": "Testing Grass",
+		"file": "Testing Grass/Testing Grass.glb",
+		"spawn": Vector3(0.5, 3.2, 8.5), "overview_size": 30.0,
+		"has_roof": false,
+	},
 ]
 
 var clinic: ClinicSource
@@ -304,7 +310,6 @@ func set_first_person(enabled: bool) -> void:
 	crosshair.visible = enabled
 	overview_button.set_pressed_no_signal(not enabled)
 	eye_button.set_pressed_no_signal(enabled)
-	roof_button.disabled = enabled
 	_apply_roof()
 	if enabled:
 		sun.directional_shadow_max_distance = WALK_SHADOW_DISTANCE
@@ -318,7 +323,7 @@ func set_first_person(enabled: bool) -> void:
 		help.text = "WASD di chuyển  ·  Lăn chuột zoom  ·  0 đặt lại zoom\nTab đổi góc  ·  T ẩn/hiện mái  ·  R về lối vào\nChuột phải vào cánh cửa để mở/đóng"
 
 func toggle_roof() -> void:
-	if not _first_person:
+	if not roof_button.disabled:
 		_cutaway = not _cutaway
 		_review_storey = 0
 		_apply_roof()
@@ -339,6 +344,7 @@ func reset_reviewer() -> void:
 	_update_overview()
 
 func _apply_roof() -> void:
+	roof_button.disabled = _first_person or not BUILDINGS[_active_building].get("has_roof", true)
 	roof_button.set_pressed_no_signal(_cutaway)
 	upper_floor_button.visible = clinic != null and clinic.storey_count() > 1
 	upper_floor_button.disabled = _first_person
