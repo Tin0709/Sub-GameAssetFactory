@@ -1355,8 +1355,9 @@ func check_baby_sabre_first_hit(corner: bool) -> void:
 	lab.free()
 
 
-func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, arena_layout := 2) -> void:
-	var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
+func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, arena_layout := 2,
+		pose_overrides := {}) -> void:
+	var pose: Dictionary = BLADE_FINISHER_POSES[pose_id].merged(pose_overrides, true)
 	var unshifted_stagger := pose_id in [BladeFinisherPose.ADULT_STAGGER_SIDE_WALL,
 		BladeFinisherPose.ADULT_STAGGER_NEAR_WALL, BladeFinisherPose.ADULT_STAGGER_TWO_WALLS,
 		BladeFinisherPose.ADULT_STAGGER_REAR_WALL_ROLL, BladeFinisherPose.ADULT_STAGGER_CORNER_ROLL,
@@ -2364,6 +2365,14 @@ func check_stagger_wall_landing() -> void:
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_REAR_WALL_ROLL)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_CORNER_ROLL)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT)
+	for pose_id in [BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH]:
+		var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
+		var offset := Vector3(0.0 if pose_id == BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT else -0.016, 0.0, -0.012)
+		await check_blade_ragdoll(true, pose_id, 2, {
+			"target": pose.target + offset,
+			"direction": (pose.direction as Vector3).rotated(Vector3.UP, -0.035),
+			"gap_limit": 0.18,
+		})
 	await check_blade_ragdoll(false, BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL, 0)
 	await check_blade_ragdoll(false, BladeFinisherPose.ADULT_SABRE_FLOOR_ROLL)
