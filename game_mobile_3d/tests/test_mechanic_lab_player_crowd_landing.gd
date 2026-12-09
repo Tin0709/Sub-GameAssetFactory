@@ -14,6 +14,8 @@ func run() -> void:
 	await check_short_crowd_descent(lab, true)
 	await check_short_crowd_descent(lab, false)
 	await check_short_crowd_descent(lab, false, true)
+	await check_unsteered_jump(lab, false)
+	await check_unsteered_jump(lab, true)
 	await check_steer_from_capsule_pocket(lab, false)
 	await check_steer_from_capsule_pocket(lab, true)
 	var step := add_box(lab, Vector3(2.0, 1.0, 2.0), Vector3(0.0, 0.5, 0.0))
@@ -75,19 +77,18 @@ func check_short_crowd_descent(lab, has_exit: bool, baby := false) -> void:
 	await prepare_crowd_support(lab, baby)
 	var player = lab.player
 	var start: Vector3 = player.global_position
-	var floor_tick := -1
-	for i in 90:
-		await physics_frame
-		if player.has_ground_support():
-			floor_tick = i + 1
-			break
-	var travel: float = player.global_position.z - start.z
 	if has_exit:
+		var floor_tick := -1
+		for i in 90:
+			await physics_frame
+			if player.has_ground_support():
+				floor_tick = i + 1
+				break
+		var travel: float = player.global_position.z - start.z
 		check(floor_tick > 0 and floor_tick <= 60 and travel > 0.5 and travel <= front - 0.33,
 			"The supported player uses a short descent while respecting the end wall")
+		print("PLAYER_SHORT_CROWD_DESCENT floor_tick=", floor_tick, " travel_m=", travel)
 	else:
-		check(floor_tick < 0 and absf(travel) < 0.02,
-			"The player holds position when the short passage only leads to another capsule")
 		var original_mask: int = player.collision_mask
 		player.requested_direction = Vector2(0.0, 1.0)
 		var steer_floor_tick := -1
@@ -111,11 +112,52 @@ func check_short_crowd_descent(lab, has_exit: bool, baby := false) -> void:
 			"Approaching the same zombies on foot is blocked normally")
 		player.requested_direction = Vector2.ZERO
 		print("PLAYER_CROWD_STEER baby=", baby, " floor_tick=", steer_floor_tick, " wall_limit=", farthest)
-	print("PLAYER_SHORT_CROWD_DESCENT exit=", has_exit, " floor_tick=", floor_tick, " travel_m=", travel)
 	for zombie in lab.get_node("Zombies").get_children():
 		zombie.free()
 	walls.free()
 	player.scripted_input = false
+
+func check_unsteered_jump(lab, baby: bool) -> void:
+	var walls := Node3D.new()
+	lab.add_child(walls)
+	for x in [-0.79, 0.79]:
+		add_box(walls, Vector3(0.10, 3.0, 2.8), Vector3(x, 1.5, 0.0))
+	add_box(walls, Vector3(1.7, 3.0, 0.10), Vector3(0.0, 1.5, -0.52))
+	add_box(walls, Vector3(1.7, 3.0, 0.10), Vector3(0.0, 1.5, 0.74))
+	var player = lab.player
+	var group := lab.get_node("Zombies") as Node
+	player._reset_map_actor_at(Vector3(0.0, 0.03, 0.0))
+	player.scripted_input = false
+	await tick(8)
+	Input.action_press(&"jump")
+	await tick(4)
+	Input.action_release(&"jump")
+	check(player._jump_stage == "JumpTakeoff", "Space launches the unsteered jump")
+	await tick(17)
+	for x: float in [-0.42, 0.42]:
+		check(group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, baby),
+			"The unsteered jump has a live capsule")
+		var zombie := group.get_child(-1) as CharacterBody3D
+		zombie.position = Vector3(x * (0.6 if baby else 1.0), 0.0, 0.0)
+		zombie.reset_physics_interpolation()
+		zombie.set_physics_process(false)
+	check(await wait_for_crowd_support(player), "The unsteered jump contacts the live capsules")
+	var floor_tick := 0
+	var before: Vector3 = player.global_position
+	for i in 60:
+		await physics_frame
+		if player.has_ground_support() and player.global_position.y < 0.05:
+			floor_tick = i + 1
+			break
+	print("PLAYER_UNSTEERED_JUMP baby=", baby, " floor_tick=", floor_tick,
+		" before=", before, " end=", player.global_position)
+	check(floor_tick > 0 and floor_tick <= 40,
+		"The unsteered jump reaches the terrain without pressing Space again (baby: %s)" % baby)
+	check(absf(player.global_position.x) < 0.42 and player.global_position.z < 0.41,
+		"The unsteered descent respects the stone walls")
+	for zombie in group.get_children():
+		zombie.free()
+	walls.free()
 
 func check_steer_from_capsule_pocket(lab, near_wall: bool) -> void:
 	var player = lab.player
