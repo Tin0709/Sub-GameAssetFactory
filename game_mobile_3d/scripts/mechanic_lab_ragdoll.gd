@@ -48,6 +48,8 @@ const STAGGER_SHOULDER_TANGENT_FIT := 0.6
 const UNSHIFTED_STAGGER_SHOULDER_FIT := 0.55
 const BRACED_STAGGER_SHOULDER_FIT := 0.7
 const BRACED_STAGGER_MIN_WALL_SLIDE := 0.30
+const SHALLOW_STAGGER_VERTICAL_FIT := 0.60
+const SHALLOW_STAGGER_HORIZONTAL_FIT := 0.33
 const EMBEDDED_STAGGER_SHOULDER_FIT := 0.40
 const EMBEDDED_STAGGER_DIRECT_HORIZONTAL_FIT := 0.30
 const EMBEDDED_STAGGER_WALL_CLEARANCE := 0.014
@@ -1467,6 +1469,7 @@ func _fit_unshifted_stagger_arm(arm: PhysicalBone3D, space: PhysicsDirectSpaceSt
 	var wall_normal := _projection_hit.get_collision_normal()
 	if not _is_fixed_wall(_projection_hit.get_collider()) or absf(wall_normal.y) >= MAX_WALL_NORMAL_Y:
 		return Vector3.ZERO
+	var starting_wall := _projection_hit.get_collider_rid()
 	var target_motion := gap * UNSHIFTED_STAGGER_SHOULDER_FIT
 	var free_distance := maxf(-gap.dot(wall_normal), 0.0) * _projection_hit.get_collision_safe_fraction()
 	var points := _terrain_contacts_at(arm, space, pose)
@@ -1504,12 +1507,21 @@ func _fit_unshifted_stagger_arm(arm: PhysicalBone3D, space: PhysicsDirectSpaceSt
 			target_motion -= gap.slide(Vector3.UP) * (EMBEDDED_STAGGER_SHOULDER_FIT - EMBEDDED_STAGGER_DIRECT_HORIZONTAL_FIT)
 		clearance += EMBEDDED_STAGGER_WALL_CLEARANCE
 	elif target_motion.dot(wall_normal) <= depth:
-		# A raised arm can already graze a wall when the throw carries it
-		# along that face. Clear the shallow overlap before lowering the arm.
 		var travel := _blended_attack_wall_travel.normalized()
-		if travel.dot(wall_normal) > -STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT \
-				or travel.slide(wall_normal).length_squared() < BRACED_STAGGER_MIN_WALL_SLIDE ** 2:
+		if travel.dot(wall_normal) > -STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT:
 			return Vector3.ZERO
+		if travel.slide(wall_normal).length_squared() < BRACED_STAGGER_MIN_WALL_SLIDE ** 2:
+			# Retain the shallow first contact so the wall still helps tip the rig.
+			var motion := (Vector3.UP * gap.y * SHALLOW_STAGGER_VERTICAL_FIT \
+				+ gap.slide(Vector3.UP) * SHALLOW_STAGGER_HORIZONTAL_FIT).slide(wall_normal)
+			if not _is_single_box(starting_wall) or _test_projection_motion(arm, pose, motion, starting_wall):
+				return Vector3.ZERO
+			for fraction in [0.5, 1.0]:
+				var points_at_pose := _terrain_contacts_at(arm, space, pose.translated(motion * fraction))
+				if _deepest_contact(points_at_pose) > depth + PROJECTION_COLLISION_MARGIN:
+					return Vector3.ZERO
+			return motion
+		# Clear the shallow overlap when the throw also travels along the wall.
 		target_motion = gap * BRACED_STAGGER_SHOULDER_FIT
 	var shift := depth + clearance - target_motion.dot(wall_normal)
 	if shift > SOURCE_ANCHOR_TOLERANCE:
