@@ -2395,6 +2395,15 @@ func check_stagger_wall_landing() -> void:
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_REAR_WALL_ROLL)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_CORNER_ROLL)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.91028499603271, 0.0199999995529652, -3.86563444137573),
+		"direction": Vector3(-0.35411724448204, 0.0, -0.935200989246368),
+		"yaw": -1.55433857440948,
+		"phase": 0.360912808589066,
+		"gap_limit": 0.18,
+		"landing_tick_limit": 34,
+		"rebound_limit": 0.05,
+	})
 	for pose_id in [BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH]:
 		var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
 		var offset := Vector3(0.0 if pose_id == BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT else -0.016, 0.0, -0.012)
