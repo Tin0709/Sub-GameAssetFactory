@@ -44,8 +44,8 @@ const CROWD_SLIDE_RETRY := 0.15
 const CROWD_SLIDE_REACH := 1.1
 const CROWD_SLIDE_MIN_REACH := 0.18
 const CROWD_SLIDE_PROBE_CLEARANCE := 0.025
-const CROWD_STEER_STALL_SECONDS := 0.10
-const CROWD_STEER_MIN_SPEED := 0.20
+const CROWD_STALL_SECONDS := 0.10
+const CROWD_ESCAPE_MIN_SPEED := 0.20
 const FLOOR_ANGLE_TOLERANCE := 0.01
 
 var auto_step_enabled := false
@@ -58,8 +58,8 @@ var _crowd_slide := Vector3.ZERO
 var _crowd_slide_left := 0.0
 var _crowd_slide_retry := 0.0
 var _crowd_slide_probe := KinematicCollision3D.new()
-var _crowd_steer_stall := 0.0
-var _crowd_steer_start := Vector3.ZERO
+var _crowd_stall_time := 0.0
+var _crowd_stall_start := Vector3.ZERO
 var _crowd_descent_active := false
 var _crowd_descent_probe: PhysicsShapeQueryParameters3D
 var _step_attack_left := -1.0
@@ -468,7 +468,7 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	_crowd_support = Vector3.ZERO if free_descent else _crowd_support_direction()
 	_crowd_slide_left -= maxf(0.0, get_position_delta().dot(_crowd_slide))
 	if has_ground_support():
-		_crowd_steer_stall = 0.0
+		_crowd_stall_time = 0.0
 		_crowd_push_off_available = true
 		_crowd_push_off_buffer_left = 0.0
 		_clear_crowd_slide()
@@ -478,24 +478,27 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 
 func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 	if not _crowd_descent_active:
-		if intent.is_zero_approx() or (_jump_stage == "JumpTakeoff" and velocity.y > 0.0):
-			_crowd_steer_stall = 0.0
+		if _jump_stage == "JumpTakeoff" and velocity.y > 0.0:
+			_crowd_stall_time = 0.0
 			return false
-		if _crowd_steer_stall == 0.0:
+		if _crowd_stall_time == 0.0:
 			if _crowd_support.is_zero_approx():
 				return false
-			_crowd_steer_start = global_position
+			_crowd_stall_start = global_position
 		# Adjacent capsules can alternate between floor and wall contacts while
 		# pushing the player back to the same spot. Measure net travel across the
 		# whole window so a single recovery movement cannot reset it.
-		_crowd_steer_stall += delta
-		if _crowd_steer_stall < CROWD_STEER_STALL_SECONDS:
+		_crowd_stall_time += delta
+		if _crowd_stall_time < CROWD_STALL_SECONDS:
 			return false
-		var travel := global_position - _crowd_steer_start
+		var travel := global_position - _crowd_stall_start
 		var direction := Vector3(intent.x, 0.0, intent.y).normalized()
-		var minimum_travel := CROWD_STEER_MIN_SPEED * _crowd_steer_stall
-		_crowd_steer_stall = 0.0
-		if travel.dot(direction) >= minimum_travel or travel.dot(up_direction) < -minimum_travel:
+		# Without input, an assisted slide still counts as progress toward the floor.
+		var planar_travel := travel.slide(up_direction)
+		var progress := planar_travel.length() if direction.is_zero_approx() else planar_travel.dot(direction)
+		var minimum_travel := CROWD_ESCAPE_MIN_SPEED * _crowd_stall_time
+		_crowd_stall_time = 0.0
+		if progress >= minimum_travel or travel.dot(up_direction) < -minimum_travel:
 			return false
 	# Confirm the stall still involves a living capsule. Restore normal
 	# collision as soon as the player has room, including after hitting ground.
@@ -627,7 +630,7 @@ func reset_actor() -> void:
 	_manual_melee_serial = -1
 	_auto_step.reset()
 	_crowd_support = Vector3.ZERO
-	_crowd_steer_stall = 0.0
+	_crowd_stall_time = 0.0
 	_crowd_descent_active = false
 	_crowd_push_off_available = true
 	_clear_crowd_slide()
