@@ -2368,15 +2368,26 @@ func check_stagger_wall_entry() -> void:
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_LATE_FIRST_STEP)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_PINCHED_CORNER)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH)
+	var corner_target := Vector3(-2.96780443191528, 0.0199999995529652, -3.83805418014526)
+	var corner_direction := Vector3(-0.303933650255203, 0.0, -0.952693164348602)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
-		"target": Vector3(-2.96780443191528, 0.0199999995529652, -3.83805418014526),
-		"direction": Vector3(-0.303933650255203, 0.0, -0.952693164348602),
+		"target": corner_target,
+		"direction": corner_direction,
 		"yaw": -1.40643036365509,
 		"phase": 0.372073662607005,
 		"gap_limit": 0.19,
 		"landing_tick_limit": 34,
 		"rebound_limit": 0.05,
 		"first_shoulder_overlap_limit": 0.14,
+	})
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": corner_target + Vector3(-0.012, 0.0, 0.012),
+		"direction": corner_direction.rotated(Vector3.UP, 0.035),
+		"yaw": -1.40643036365509,
+		"phase": 0.376073662607005,
+		"gap_limit": 0.19,
+		"landing_tick_limit": 34,
+		"rebound_limit": 0.06,
 	})
 
 
