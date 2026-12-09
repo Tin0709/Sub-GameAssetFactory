@@ -1457,6 +1457,7 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 	var peak_chest_rise := 0.0
 	var landed_low := INF
 	var rebound := 0.0
+	var first_shoulder_overlap := -1.0
 	for frame in 90:
 		await physics_frame
 		if not is_instance_valid(zombie):
@@ -1466,6 +1467,11 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 		if zombie.ragdoll.running:
 			peak_gap = maxf(peak_gap, zombie.ragdoll.max_anchor_error())
 			floor_overlap = maxf(floor_overlap, -zombie.ragdoll.minimum_corner_y())
+			if first_shoulder_overlap < 0.0 and pose.has("first_shoulder_overlap_limit"):
+				var shoulder := zombie.ragdoll.bodies["Arm.R"] as PhysicalBone3D
+				var state := PhysicsServer3D.body_get_direct_state(shoulder.get_rid())
+				if state != null:
+					first_shoulder_overlap = zombie.ragdoll._shoulder_wall_penetration(shoulder, state)
 			var height: float = zombie.ragdoll.bodies.Chest.global_position.y
 			if is_finite(previous_chest_height):
 				peak_chest_rise = maxf(peak_chest_rise, height - previous_chest_height)
@@ -1484,6 +1490,9 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 	if pose.has("rise_limit"):
 		check(peak_chest_rise < pose.rise_limit,
 			"A cornered leg cannot lift the whole rig in one tick (%.3f m)" % peak_chest_rise)
+	if pose.has("first_shoulder_overlap_limit"):
+		check(first_shoulder_overlap >= 0.0 and first_shoulder_overlap < pose.first_shoulder_overlap_limit,
+			"The first shoulder step limits entry into the corner (%.3f m)" % first_shoulder_overlap)
 	check(peak_gap > 0.0 and peak_gap < pose.gap_limit,
 		"The zombie joints stay connected through a blade finisher (curved=%s, pose=%s, gap %.3f m)"
 		% [curved, pose_name, peak_gap])
@@ -2359,6 +2368,16 @@ func check_stagger_wall_entry() -> void:
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_LATE_FIRST_STEP)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_PINCHED_CORNER)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH)
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.96780443191528, 0.0199999995529652, -3.83805418014526),
+		"direction": Vector3(-0.303933650255203, 0.0, -0.952693164348602),
+		"yaw": -1.40643036365509,
+		"phase": 0.372073662607005,
+		"gap_limit": 0.19,
+		"landing_tick_limit": 34,
+		"rebound_limit": 0.05,
+		"first_shoulder_overlap_limit": 0.14,
+	})
 
 
 func check_stagger_wall_landing() -> void:
