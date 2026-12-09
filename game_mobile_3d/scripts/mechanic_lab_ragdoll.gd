@@ -58,6 +58,9 @@ const STAGGER_SIDE_ENTRY_STEP_FRACTION := 0.25
 const STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT := 0.85
 const STAGGER_WALL_ENTRY_FIT := 0.65
 const STAGGER_CORNER_SECOND_FACE_FRACTION := 0.5
+const STAGGER_CORNER_PAIRED_CONTACT_WINDOW := 0.10
+const STAGGER_CORNER_LATE_PAIR_FIT := 0.40
+const STAGGER_CORNER_LATE_SECOND_FIT := 0.50
 const FLOOR_ROLL_LIMB_SHARE := 0.6
 const FLOOR_ROLL_HEAD_DOWN_DOT := 0.55
 const CORNER_SHOULDER_BIAS := 0.025
@@ -1409,8 +1412,9 @@ func _fit_approaching_stagger_arm(arm: PhysicalBone3D, space: PhysicsDirectSpace
 			or absf(wall_normal.y) >= MAX_WALL_NORMAL_Y:
 		return Vector3.ZERO
 	var facing := travel.normalized().dot(wall_normal)
-	if facing >= -CORNER_SHOULDER_NORMAL_DOT and (not allow_direct or fraction <= STAGGER_SIDE_ENTRY_STEP_FRACTION):
-		return _fit_stagger_corner_approach(arm, space, pose, gap, travel, wall_normal)
+	if facing >= -CORNER_SHOULDER_NORMAL_DOT:
+		var late_side_entry := allow_direct and fraction > STAGGER_SIDE_ENTRY_STEP_FRACTION
+		return _fit_stagger_corner_approach(arm, space, pose, gap, travel, wall_normal, late_side_entry)
 	if not allow_direct or facing > -STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT or fraction <= 0.0:
 		return Vector3.ZERO
 	# The transport sweep already limits direct impacts to the first physics step.
@@ -1425,8 +1429,9 @@ func _fit_approaching_stagger_arm(arm: PhysicalBone3D, space: PhysicsDirectSpace
 
 
 func _fit_stagger_corner_approach(arm: PhysicalBone3D, space: PhysicsDirectSpaceState3D,
-		pose: Transform3D, gap: Vector3, travel: Vector3, side_normal: Vector3) -> Vector3:
+		pose: Transform3D, gap: Vector3, travel: Vector3, side_normal: Vector3, late_side_entry: bool) -> Vector3:
 	var side := _projection_hit.get_collider_rid()
+	var side_fraction := _projection_hit.get_collision_safe_fraction()
 	var direction := travel.normalized()
 	if not _is_single_box(side):
 		return Vector3.ZERO
@@ -1435,11 +1440,16 @@ func _fit_stagger_corner_approach(arm: PhysicalBone3D, space: PhysicsDirectSpace
 		return Vector3.ZERO
 	var wall_normal := _projection_hit.get_collision_normal()
 	var fraction := _projection_hit.get_collision_safe_fraction()
-	if fraction <= 0.0 or fraction > STAGGER_CORNER_SECOND_FACE_FRACTION or not _is_fixed_wall(_projection_hit.get_collider()) \
+	if fraction <= 0.0 or not _is_fixed_wall(_projection_hit.get_collider()) \
 			or absf(wall_normal.y) >= MAX_WALL_NORMAL_Y or absf(side_normal.dot(wall_normal)) >= CORNER_SHOULDER_NORMAL_DOT \
 			or direction.dot(wall_normal) > -STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT:
 		return Vector3.ZERO
+	# A later side hit needs a second face at almost the same point in this step.
+	if late_side_entry and absf(fraction - side_fraction) > STAGGER_CORNER_PAIRED_CONTACT_WINDOW:
+		return Vector3.ZERO
 	var points := _terrain_contacts_at(arm, space, pose)
+	if late_side_entry and _deepest_contact(points) > PROJECTION_COLLISION_MARGIN:
+		return Vector3.ZERO
 	var depth := 0.0
 	for i in range(0, points.size(), 2):
 		var offset := points[i + 1] - points[i]
@@ -1449,7 +1459,12 @@ func _fit_stagger_corner_approach(arm: PhysicalBone3D, space: PhysicsDirectSpace
 		if amount > 3.0 * HANDOFF_WALL_REST_OVERLAP or offset.dot(side_normal) < 0.98 * amount:
 			return Vector3.ZERO
 		depth = maxf(depth, amount)
-	var motion := (gap - wall_normal * minf(gap.dot(wall_normal), 0.0)) * STAGGER_WALL_ENTRY_FIT
+	var fit := STAGGER_WALL_ENTRY_FIT
+	if late_side_entry:
+		fit = STAGGER_CORNER_LATE_PAIR_FIT
+	elif fraction > STAGGER_CORNER_SECOND_FACE_FRACTION:
+		fit = STAGGER_CORNER_LATE_SECOND_FIT
+	var motion := (gap - wall_normal * minf(gap.dot(wall_normal), 0.0)) * fit
 	var side_exit := motion.dot(side_normal)
 	var target := pose.translated(motion)
 	if side_exit <= depth \
