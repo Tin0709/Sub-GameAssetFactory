@@ -12,11 +12,16 @@ static func cutout_mask(material: BaseMaterial3D) -> Array:
 	var size := image.get_size()
 	if size.x == 0 or size.y == 0:
 		return []
+	image.convert(Image.FORMAT_RGBA8)
+	var rgba := image.get_data()
+	var alpha := material.albedo_color.a
+	var first_opaque := 0
+	while first_opaque < 256 and Color8(0, 0, 0, first_opaque).a * alpha < ALPHA_SCISSOR:
+		first_opaque += 1
 	var mask := PackedByteArray()
 	mask.resize(size.x * size.y)
-	for y in size.y:
-		for x in size.x:
-			mask[y * size.x + x] = int(image.get_pixel(x, y).a * material.albedo_color.a >= ALPHA_SCISSOR)
+	for pixel in mask.size():
+		mask[pixel] = int(rgba[pixel * 4 + 3] >= first_opaque)
 	return [size, mask]
 
 static func signature(geometry: Node3D) -> String:
@@ -36,9 +41,12 @@ static func signature(geometry: Node3D) -> String:
 			hash.update(var_to_bytes([part.transform, mesh.get_surface_count()]))
 			for index in mesh.get_surface_count():
 				var material := mesh.surface_get_material(index) as BaseMaterial3D
-				if not material_masks.has(material):
-					material_masks[material] = cutout_mask(material)
-				var mask: Array = material_masks[material]
+				if material == null:
+					return ""
+				var key := [material.albedo_texture, material.albedo_color.a]
+				if not material_masks.has(key):
+					material_masks[key] = cutout_mask(material)
+				var mask: Array = material_masks[key]
 				if mask.is_empty():
 					return ""
 				var arrays := mesh.surface_get_arrays(index)
