@@ -185,6 +185,8 @@ So 0% và 100% ở bậc đá hoặc mép bóng cây. Thanh này dùng cùng mã
 
 Preset **Rìa rừng ẩm** mở rộng vùng chuyển ở mép bóng nắng bằng bộ lọc đang có của Godot. Mở **Cài đặt → Đồ họa bản đồ → Độ mềm mép bóng theo giờ** và so 0% với 100% ở bậc đá lúc 07:00 hoặc 16:30. Mức mặc định nhân bán kính lọc với 1,32 ở buổi sáng và 1,16 ở buổi chiều, giữ độ đậm bóng theo biome. Hiệu ứng về trung tính ở 12:00, 19:30 và 22:00.
 
+**Shadow Zoom Stability By Hour** giữ bề rộng mép bóng gần như ổn định theo mét khi cuộn zoom, tính từ góc chơi mặc định 14,5 m. Dùng cùng thanh **Độ mềm mép bóng theo giờ** để điều chỉnh. Rìa rừng ẩm bật ở các pha nắng sáng và chiều. Có thể dùng curve này trên mọi map chạy Forward Mobile với camera trực giao và một cascade bóng định hướng. Khi thiếu curve, map dùng bán kính lọc đã đặt theo giờ.
+
 Map Litematica áp dụng khi chọn **Rìa rừng ẩm** hoặc preset riêng có **Shadow Edge Blur By Hour**. Đường cong dùng giờ chia cho 24 trên trục ngang và phần tăng bán kính trên trục dọc. Hiệu chỉnh dùng trực tiếp shadow map của layout đang mở, kể cả map chưa có bake ánh sáng. Map có bake mép bóng phù hợp tiếp tục dùng được thanh **Mép bóng đá buổi chiều** để điều chỉnh riêng phần bù cục bộ. Preset đã lưu trước v259 thiếu thanh mới mở ở 0% để giữ diện mạo đã lưu.
 
 Trong **Biome Graphics → Lighting**, **Shadow Blur** và **Shadow Opacity** chỉnh bán kính lọc và độ đậm bóng nắng. Trong **Atmosphere and fog**, **Fog Depth Curve** chỉnh phân bố sương giữa hai mốc khoảng cách, **Fog Light Energy** chỉnh độ sáng của sương tích hợp. Spatial Mist vẫn dùng các tham số truyền sáng và tán xạ của vùng sương. Mức Nhẹ giữ đường cong và độ sáng của sương tích hợp.
