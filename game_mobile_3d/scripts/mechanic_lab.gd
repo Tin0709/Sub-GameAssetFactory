@@ -331,6 +331,7 @@ var _landing_spark_origin := Vector3.INF
 var _blade_spark_origin := Vector3.INF
 var _tool_slam_footprint := PhysicsShapeQueryParameters3D.new()
 var _tool_slam_time := -1.0
+var _grass_slam_needs_cover := false
 var _tool_slam_pending := false
 var _tool_slam_receiver_id := 0
 var _next_tool_slam: Dictionary
@@ -2018,7 +2019,18 @@ func _process(delta: float) -> void:
 		if age >= _tool_slam_duration:
 			_tool_slam_time = -1.0
 		elif age >= 0.0:
-			_tool_slam_material.set_shader_parameter(&"progress", age / _tool_slam_duration)
+			var progress := age / _tool_slam_duration
+			_tool_slam_material.set_shader_parameter(&"progress", progress)
+			if _tool_slam_ring.visible and _lab_grass != null and _lab_grass.visible \
+					and _tool_slam_material.get_shader_parameter(&"aerial"):
+				if _grass_slam_needs_cover:
+					var open_floor := _tool_slam_receiver_id == 0 and $Zombies.has_only_lab_floor($Ground/Collision)
+					_lab_grass.bind_shockwave(_tool_slam_ring.global_transform, _tool_slam_material,
+						_tool_slam_radius, GROUND_SLAM_HEIGHT, open_floor)
+					_grass_slam_needs_cover = false
+				_lab_grass.present_shockwave(progress, camera)
+	if _lab_grass != null and not _tool_slam_ring.visible:
+		_lab_grass.clear_shockwave()
 	# Age the focus after hits are presented so glyphs avoid only the bars drawn this frame.
 	var health_bars: HealthBars = $Zombies.health_bars
 	if health_bars != null:
@@ -3239,6 +3251,9 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 
 func _start_tool_slam(wave: Transform3D, material: ShaderMaterial, sample_time: float,
 		duration: float, receiver_id: int, radius: float) -> void:
+	_grass_slam_needs_cover = true
+	if _lab_grass != null:
+		_lab_grass.clear_shockwave()
 	if _tool_slam_material != material:
 		_tool_slam_material = material
 		material.set_shader_parameter(&"opacity_scale", _tool_slam_opacity)
@@ -3254,6 +3269,7 @@ func _start_tool_slam(wave: Transform3D, material: ShaderMaterial, sample_time: 
 	_tool_slam_pending = true
 
 func _refresh_tool_slam_cover() -> void:
+	_grass_slam_needs_cover = true
 	if not _next_tool_slam.is_empty() and not _resample_tool_slam_cover(
 			_next_tool_slam.wave, _next_tool_slam.receiver_id, _next_tool_slam.material, _next_tool_slam.radius):
 		_next_tool_slam.clear()

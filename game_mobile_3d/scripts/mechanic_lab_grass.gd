@@ -1,8 +1,18 @@
 extends "res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_plants.gd"
 
+const SLAM_COVER_PARAMETERS := [
+	&"clip_count", &"clip_planes", &"support_plane_count", &"neighbor_count", &"wave_to_support",
+	&"support_caps", &"cylinder_count", &"blocker_count", &"blocker_axes",
+]
+
 var _ground_bounds: AABB
 var _support_bounds: Array[AABB] = []
 var _cap_batches: Array[MultiMeshInstance3D] = []
+var _slam_rim := Vector2.ZERO
+var _slam_normal := Vector3.UP
+var _slam_radius := 0.0
+var _slam_radius_range := Vector2.ONE
+var _slam_neon := false
 
 
 func setup_lab(lab: Node3D, ground: CollisionShape3D) -> bool:
@@ -42,7 +52,11 @@ func setup_lab(lab: Node3D, ground: CollisionShape3D) -> bool:
 	_build_native_patches()
 	_plant_surface(ground, true)
 	_prepare_materials()
+	var foliage_shader := Shader.new()
+	foliage_shader.code = READER.PlantShader.code.replace("shader_type spatial;",
+		"shader_type spatial;\n#define GAF_LAB_GRASS_SLAM")
 	for material: ShaderMaterial in materials:
+		material.shader = foliage_shader
 		material.set_shader_parameter("ground_mask_enabled", false)
 	_refresh_grass_lighting()
 	_flush_cell_batches()
@@ -60,6 +74,63 @@ func set_grass_visible(value: bool) -> void:
 	set_physics_process(value)
 	if value:
 		reset()
+	else:
+		clear_shockwave()
+
+
+func reset() -> void:
+	clear_shockwave()
+	super.reset()
+
+
+func bind_shockwave(wave: Transform3D, source: ShaderMaterial, radius: float, lift: float, open_floor: bool) -> void:
+	_slam_normal = wave.basis.y
+	_slam_radius = radius
+	_slam_radius_range = source.get_shader_parameter(&"original_aerial_radius_range")
+	_slam_neon = source.get_shader_parameter(&"neon")
+	var inverse := Projection(wave.affine_inverse())
+	# Only extend the leading bend beyond the sampled disc on a verified
+	# unobstructed floor. Fixtures use the same coverage as the ring.
+	var extent := radius + 0.78 if open_floor else radius
+	for material: ShaderMaterial in materials:
+		material.set_shader_parameter(&"lab_grass_slam_to_wave", inverse)
+		material.set_shader_parameter(&"lab_grass_slam_origin", wave.origin)
+		material.set_shader_parameter(&"lab_grass_slam_bounds", Vector2(extent, lift))
+		for parameter: StringName in SLAM_COVER_PARAMETERS:
+			var value: Variant = source.get_shader_parameter(parameter)
+			if value != null:
+				material.set_shader_parameter(parameter, value)
+
+
+func present_shockwave(progress: float, camera: Camera3D) -> void:
+	var exponent := 3.45
+	if _slam_neon:
+		var viewport := get_viewport()
+		var size := viewport.get_visible_rect().size
+		var span := size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else size.x
+		# Use the larger of the two render-pixel footprints in the wave plane,
+		# matching the Neon expansion rule used by the ring shader.
+		var view := camera.get_camera_transform().basis
+		var facing := maxf(0.001, absf(view.z.dot(_slam_normal)))
+		var slope := maxf(absf(view.x.dot(_slam_normal)), absf(view.y.dot(_slam_normal))) / facing
+		var pixel_width := camera.size * sqrt(1.0 + slope * slope) / (span * viewport.scaling_3d_scale)
+		exponent = lerpf(2.0, 2.72, smoothstep(0.065, 0.12, pixel_width / _slam_radius))
+	var ratio := lerpf(_slam_radius_range.x, _slam_radius_range.y, smoothstep(0.12, 0.50, progress))
+	var front := lerpf(0.20, 0.90, 1.0 - pow(1.0 - progress, exponent))
+	var strength := smoothstep(0.0, 0.14, progress) * (1.0 - smoothstep(0.70, 0.98, progress))
+	_set_shockwave_rim(Vector2(_slam_radius * ratio * front, strength))
+
+
+func clear_shockwave() -> void:
+	_set_shockwave_rim(Vector2.ZERO)
+
+
+func _set_shockwave_rim(value: Vector2) -> void:
+	if _slam_rim == value:
+		return
+	_slam_rim = value
+	for material: ShaderMaterial in materials:
+		material.set_shader_parameter(&"lab_grass_slam_rim", value)
 
 
 func refresh_caps(fixtures: Node3D) -> void:

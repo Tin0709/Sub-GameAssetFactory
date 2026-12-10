@@ -9,6 +9,9 @@ render_mode cull_disabled, diffuse_burley, specular_disabled;
 #endif
 #include "res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_grass_splay.gdshaderinc"
 #include "res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_grass_wind.gdshaderinc"
+#ifdef GAF_LAB_GRASS_SLAM
+#include "res://materials/mechanic_lab_grass_slam.gdshaderinc"
+#endif
 uniform bool tinted_grass=false;
 #ifdef GAF_REFERENCE_GRASS_LIGHTING
 #include "res://materials/world_map_replay_bounce.gdshaderinc"
@@ -186,6 +189,10 @@ void vertex(){
 		target.xz=clamp(target.xz,INSTANCE_CUSTOM.gb-vec2(0.48),INSTANCE_CUSTOM.gb+vec2(0.48));
 		world_offset=target-(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 	}
+#ifdef GAF_LAB_GRASS_SLAM
+	float blade_height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y + world_offset.y - root.y;
+	world_offset += lab_grass_slam_bend(root, blade_height);
+#endif
 	VERTEX+=(inverse(MODEL_MATRIX)*vec4(world_offset,0.0)).xyz;
 #ifdef GAF_REFERENCE_GRASS_LIGHTING
 	// Only the orthographic shadow draw uses the corrected blade height.
