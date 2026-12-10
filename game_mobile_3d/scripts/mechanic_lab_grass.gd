@@ -105,7 +105,8 @@ func _process(delta: float) -> void:
 	var bounds := (view * ribbon_pose) * local_bounds
 	var world_bounds := ribbon_pose * local_bounds
 	var toward_camera := camera_pose.basis.z * SLASH_CLEAR_DEPTH
-	var area := world_bounds.merge(world_bounds.translated(toward_camera)).grow(0.5)
+	var foreground := AABB(world_bounds.position + toward_camera, world_bounds.size)
+	var area := world_bounds.merge(foreground).grow(0.5)
 	var window := Vector4(bounds.position.x, bounds.position.y, bounds.end.x, bounds.end.y)
 	var footprint := Vector4(area.position.x, area.position.z, area.end.x, area.end.z)
 	for material: ShaderMaterial in materials:
