@@ -1,5 +1,7 @@
 extends "res://scenes/dev/zombie_death_physics/ragdoll.gd"
 
+enum StaggerRollContact { FORECAST, ARM, HEAD }
+
 class CorpseSkinInterpolation extends SkeletonModifier3D:
 	var bodies: Array[PhysicalBone3D] = []
 	var bone_ids := PackedInt32Array()
@@ -172,7 +174,7 @@ var _localize_stagger_floor_lift := false
 var _stagger_roll_contact_frame := -2
 var _stagger_roll_contact_wall := RID()
 var _stagger_roll_contact_normal := Vector3.ZERO
-var _stagger_roll_contact_reported := false
+var _stagger_roll_contact_kind := StaggerRollContact.FORECAST
 var _stagger_roll_brace_frame := -10
 var _stagger_roll_brace_wall := RID()
 var _stagger_roll_brace_normal := Vector3.ZERO
@@ -221,6 +223,7 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 	_stagger_wall_arm_poses.clear()
 	_stagger_roll_contact_frame = -2
 	_stagger_roll_contact_wall = RID()
+	_stagger_roll_contact_kind = StaggerRollContact.FORECAST
 	_stagger_roll_brace_frame = -10
 	_stagger_roll_brace_wall = RID()
 	var blended_baby_attack := use_baby_floor_anchors and not sweep_baby_attack_handoff
@@ -2562,7 +2565,7 @@ func _stagger_roll_braced_at_wall() -> bool:
 			# Give that contact a step to develop before adjusting the floor roll.
 			var direct := not previous_contact and absf(normal.dot(launch)) >= STAGGER_WALL_ROLL_GLANCING_DOT
 			var braced := sustained or retained or direct
-			_record_stagger_roll_wall(frame, wall, normal, true, braced)
+			_record_stagger_roll_wall(frame, wall, normal, StaggerRollContact.ARM, braced)
 			return braced
 	# A foot can take load before the wall manifold exists. Look ahead for a
 	# slide along a wall or a fast descent, and keep close continuations of a brace.
@@ -2577,23 +2580,41 @@ func _stagger_roll_braced_at_wall() -> bool:
 			continue
 		var wall: RID = _projection_hit.get_collider_rid()
 		var normal: Vector3 = _projection_hit.get_collision_normal()
-		var continues_arm_contact := previous_contact and _stagger_roll_contact_reported \
+		var continues_wall_contact := previous_contact and _stagger_roll_contact_kind != StaggerRollContact.FORECAST \
 			and wall == _stagger_roll_contact_wall \
 			and normal.dot(_stagger_roll_contact_normal) >= STAGGER_WALL_ROLL_SAME_FACE_DOT
-		var imminent: bool = (name == "Head" or continues_arm_contact) \
+		var imminent: bool = (name == "Head" or continues_wall_contact) \
 			and _projection_hit.get_travel().length_squared() <= STAGGER_WALL_ROLL_NEAR_CONTACT ** 2
-		if imminent or absf(normal.dot(launch)) < STAGGER_WALL_ROLL_GLANCING_DOT \
+		# One step of continuity lets the approaching arm take over from a head
+		# that was still touching this face as the supported body rolled away.
+		var transfers_to_arm: bool = continues_wall_contact and _stagger_roll_contact_kind == StaggerRollContact.HEAD \
+			and name.begins_with("Arm.") and planar.dot(normal) < 0.0
+		if imminent or transfers_to_arm or absf(normal.dot(launch)) < STAGGER_WALL_ROLL_GLANCING_DOT \
 				or chest.linear_velocity.y < STAGGER_WALL_ROLL_FAST_DESCENT:
-			_record_stagger_roll_wall(frame, wall, normal, false, true)
+			var head_on_wall: bool = name == "Head" and _stagger_head_touches_wall(head, wall, normal)
+			var kind := StaggerRollContact.HEAD if head_on_wall else StaggerRollContact.FORECAST
+			_record_stagger_roll_wall(frame, wall, normal, kind, true)
 			return true
 	return false
 
 
-func _record_stagger_roll_wall(frame: int, wall: RID, normal: Vector3, reported: bool, braced: bool) -> void:
+func _stagger_head_touches_wall(head: PhysicalBone3D, wall: RID, normal: Vector3) -> bool:
+	var state := PhysicsServer3D.body_get_direct_state(head.get_rid())
+	if state == null:
+		return false
+	for index in state.get_contact_count():
+		if state.get_contact_collider(index) == wall \
+				and normal.dot(state.get_contact_local_normal(index)) >= STAGGER_WALL_ROLL_SAME_FACE_DOT:
+			return true
+	return false
+
+
+func _record_stagger_roll_wall(frame: int, wall: RID, normal: Vector3,
+		kind: StaggerRollContact, braced: bool) -> void:
 	_stagger_roll_contact_frame = frame
 	_stagger_roll_contact_wall = wall
 	_stagger_roll_contact_normal = normal
-	_stagger_roll_contact_reported = reported
+	_stagger_roll_contact_kind = kind
 	if braced:
 		_stagger_roll_brace_frame = frame
 		_stagger_roll_brace_wall = wall
