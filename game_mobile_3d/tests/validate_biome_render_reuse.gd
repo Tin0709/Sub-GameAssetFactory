@@ -350,6 +350,7 @@ func run() -> void:
 	check(map.terrain_irradiance_path.is_empty() and map.terrain_light.cache == null,
 		"An imported map without a bake does not load Forest irradiance data")
 	check(map.get_node_or_null("PlayableBoulder") == null, "A second map keeps its own placement data")
+	check_portable_recipe(map)
 	var gameplay_size := camera.size
 	map.set_review_view("overview")
 	var low: Array = map.runtime.border.min
@@ -651,6 +652,50 @@ func run() -> void:
 		await check_meadow_irradiance()
 	print("BIOME_SHARED_CHECKS ", checks, " failures=", failures)
 	quit(int(not failures.is_empty()))
+
+func check_portable_recipe(map: Node3D) -> void:
+	var graphics = map.biome_controller
+	var review = map.showcase
+	var woodland: Resource = graphics._profile
+	var initial_quality: int = graphics.quality
+	var recipe_path := "user://biome_recipe_validation_%d.cfg" % OS.get_process_id()
+	review.set_hour(16.5)
+	review.set_weather(.6, 0.)
+	graphics.set_quality(graphics.Quality.BALANCED)
+	review.set_lighting_scale(&"source_grass_root_match", .4)
+	check(review.save_lighting_mix(recipe_path) == OK, "Portable mix saves to a test slot")
+	graphics.set_profile(MEADOW)
+	graphics.set_quality(graphics.Quality.ESSENTIAL)
+	review.set_lighting_scale(&"source_grass_root_match", .8)
+	review.set_hour(19.5)
+	var before: Dictionary = review._mix_snapshot(true)
+	check(review.load_lighting_mix(recipe_path) == OK, "Portable mix loads from a test slot")
+	check(graphics._profile == woodland and graphics.quality == graphics.Quality.BALANCED,
+		"Loading a portable mix restores its selectable biome and quality")
+	check(is_equal_approx(review._lighting_scale(&"source_grass_root_match"), .4), "Mix restores its slider values")
+	check(is_equal_approx(review.hour, 19.5) and is_equal_approx(graphics.weather_weight, .6),
+		"Loading a look preserves the live clock and weather")
+	review._remember_mix_edit(before)
+	review._settings._undo_last()
+	check(graphics._profile == MEADOW and graphics.quality == graphics.Quality.ESSENTIAL
+		and is_equal_approx(review._lighting_scale(&"source_grass_root_match"), .8),
+		"Undo restores the biome, quality and slider values preceding a load")
+	var config := ConfigFile.new()
+	check(config.load(recipe_path) == OK, "The portable recipe can be inspected")
+	config.set_value("biome", "profile", "res://assets/graphics/biomes/forest_reference.tres")
+	check(config.save(recipe_path) == OK and review.load_lighting_mix(recipe_path) == OK
+		and graphics._profile == MEADOW and graphics.quality == graphics.Quality.ESSENTIAL,
+		"An unavailable biome leaves the receiving map's selection and quality in place")
+	config.erase_section("biome")
+	check(config.save(recipe_path) == OK and review.load_lighting_mix(recipe_path) == OK
+		and graphics._profile == MEADOW and graphics.quality == graphics.Quality.ESSENTIAL,
+		"Slider-only recipes keep their original behavior")
+	DirAccess.remove_absolute(recipe_path)
+	graphics.set_profile(woodland)
+	graphics.set_quality(initial_quality)
+	review.reset_lighting_mix()
+	review.set_weather(0., 0.)
+	review.set_hour(12.)
 
 func check_meadow_irradiance() -> void:
 	var map = PORTABLE_SCENE.instantiate()
