@@ -5,8 +5,9 @@ extends Resource
 @export var origin := Vector3.ZERO
 @export var spacing := Vector3.ONE
 @export var layout_sha256 := ""
+@export var cutout_canopy_signature := ""
 
-func binding_for_layout(path: String) -> Dictionary:
+func binding_for_layout(path: String, geometry: Node3D = null) -> Dictionary:
 	if texture == null or layout_sha256.length() != 64 or not origin.is_finite() or not spacing.is_finite():
 		return {}
 	var dimensions := Vector3(texture.get_width(), texture.get_height(), texture.get_depth())
@@ -14,5 +15,8 @@ func binding_for_layout(path: String) -> Dictionary:
 		return {}
 	if FileAccess.get_sha256(path) != layout_sha256:
 		return {}
+	if not cutout_canopy_signature.is_empty():
+		if geometry == null or geometry.baked_canopy_source_identity() != cutout_canopy_signature:
+			return {}
 	return {"texture": texture, "origin": origin, "step": spacing, "dimensions": dimensions,
 		"valid": false, "ambient_floor": 1.}

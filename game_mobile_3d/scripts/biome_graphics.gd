@@ -472,7 +472,7 @@ func _load_terrain_mist_visibility() -> void:
 		return
 	var field := load(path) as TerrainMistVisibility
 	if field != null:
-		_mist_light_binding = field.binding_for_layout(_world.map_layout_path)
+		_mist_light_binding = field.binding_for_layout(_world.map_layout_path, _world.geometry)
 
 func _mist_visibility_available() -> bool:
 	return (not _mist_light_binding.is_empty() and quality != Quality.ESSENTIAL and _profile.spatial_mist

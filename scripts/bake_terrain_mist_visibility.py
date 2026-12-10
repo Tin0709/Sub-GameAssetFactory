@@ -44,8 +44,8 @@ def stack_sky(grid, start, ground_y, canopy=None, offset=(0., 0., 0.)):
     blocked = np.zeros((ys.size, *xx.shape), dtype=np.float32)
     if planes:
         samples = (np.arange(6) + .5) / 6.
-        yy, zz, x3 = np.meshgrid(ys, z, x, indexing="ij")
-        points = np.stack([x3, yy, zz], axis=-1).reshape(-1, 3) + offset
+        yy, grid_z, grid_x = np.meshgrid(ys, z, x, indexing="ij")
+        points = np.stack([grid_x, yy, grid_z], axis=-1).reshape(-1, 3) + offset
         leaf_blocked = np.zeros(blocked.size, dtype=float)
     for i in range(AZIMUTHS):
         phi = 2 * math.pi * (i + .25) / AZIMUTHS
@@ -57,8 +57,25 @@ def stack_sky(grid, start, ground_y, canopy=None, offset=(0., 0., 0.)):
             height = np.where(inside, grid[iz.clip(0,grid.shape[0]-1), ix.clip(0,grid.shape[1]-1)], -1e5)
             slope = (height[None,:,:] - ys[:,None,None]) / t
             np.maximum(slopes, slope, out=slopes)
-        blocked += slopes / np.sqrt(1 + slopes**2)
-    sky = np.clip(1 - blocked/AZIMUTHS, 0, 1)
+        horizon = slopes / np.sqrt(1 + slopes**2)
+        blocked += horizon
+        if planes:
+            # The height field accounts for the arc below the terrain horizon.
+            # Integrate leaf coverage over only the remaining visible arc.
+            minimum = horizon.ravel()
+            visible_share = 1 - minimum
+            for first in range(0, len(points), 1024):
+                batch = slice(first, first+1024)
+                elevation = minimum[batch, None] + visible_share[batch, None] * samples
+                horizontal = np.sqrt(1 - elevation**2)
+                rays = np.stack([math.cos(phi)*horizontal, elevation, math.sin(phi)*horizontal], axis=-1)
+                origins = np.repeat(points[batch], len(samples), axis=0)
+                transmission = shell_transmission(origins, rays.reshape(-1, 3), planes, offset)
+                leaf_blocked[batch] += (1 - transmission.reshape(-1, len(samples)).mean(axis=1)) * visible_share[batch]
+    sky = 1 - blocked/AZIMUTHS
+    if planes:
+        sky = sky - leaf_blocked.reshape(blocked.shape)/AZIMUTHS
+    sky = np.clip(sky, 0, 1)
     # ImageTexture3D consumes one data plane per Z coordinate.
     # The shader squares this R8 quantity to recover hemispherical visibility.
     image = np.rint(np.sqrt(sky.transpose(1,0,2)) * 255).astype(np.uint8)
@@ -68,15 +85,26 @@ def main():
     cli = argparse.ArgumentParser(description="Bake visible upper hemisphere from the map's terrain height field.")
     cli.add_argument("layout", type=Path)
     cli.add_argument("output", type=Path)
+    cli.add_argument("--cutout-export", type=Path, help="metadata.json from a terrain export with --cutout-canopy")
     config = cli.parse_args()
     raw = config.layout.read_bytes()
     data = json.loads(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    canopy = {}
+    if config.cutout_export:
+        exported = json.loads(config.cutout_export.read_text(encoding="utf-8"))
+        if exported.get("source_runtime_sha256") != digest:
+            cli.error("The canopy export must come from the same layout.")
+        canopy = exported.get("cutout_canopy", {})
+        has_leaves = any(data["palette"][row[3]]["category"] == "leaf" for row in data["cells"])
+        if has_leaves and (not canopy.get("cells") or len(canopy.get("source_signature", "")) != 64):
+            cli.error("Export the map with --cutout-canopy to include its measured leaves.")
     terrain, start, heights = surface_grid(data)
-    image, origin = stack_sky(terrain, start, heights)
+    image, origin = stack_sky(terrain, start, heights, canopy.get("cells"), data["offset"])
     payload = image.tobytes()
     config.output.with_suffix(".r8").write_bytes(payload)
     meta = {
-        "layout_sha256": hashlib.sha256(raw).hexdigest(),
+        "layout_sha256": digest,
         "payload_sha256": hashlib.sha256(payload).hexdigest(),
         "origin": [i+j for i,j in zip(origin,data["offset"])],
         "dimensions": list(reversed(image.shape)),
@@ -84,6 +112,8 @@ def main():
         "bytes": len(payload),
         "nonwhite_fraction": float((image < 255).mean())
     }
+    if canopy:
+        meta["cutout_canopy_signature"] = canopy["source_signature"]
     config.output.with_suffix(".json").write_text(json.dumps(meta,indent=2),encoding="utf-8")
     print(json.dumps(meta))
 

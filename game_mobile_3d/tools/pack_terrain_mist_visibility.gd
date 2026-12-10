@@ -40,6 +40,7 @@ func _initialize() -> void:
 	field.origin = vector(metadata.origin)
 	field.spacing = vector(metadata.spacing)
 	field.layout_sha256 = metadata.layout_sha256
+	field.cutout_canopy_signature = metadata.get("cutout_canopy_signature", "")
 	quit(ResourceSaver.save(field, args[1], ResourceSaver.FLAG_COMPRESS))
 
 func vector(values: Array) -> Vector3:

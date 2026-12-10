@@ -29,6 +29,7 @@ var _leaf_cluster_roots: Dictionary[Vector3i, float] = {}
 var _parts: Dictionary = {}
 var _terrain_sources: Dictionary = {}
 var _leaf_sources: Dictionary = {}
+var _canopy_source_identity: Variant = null
 var _leaf_variants: Dictionary = {}
 var _cutaway_chunks: Array[Dictionary] = []
 
@@ -113,6 +114,7 @@ func _clear_geometry() -> void:
 	_parts.clear()
 	_terrain_sources.clear()
 	_leaf_sources.clear()
+	_canopy_source_identity = null
 	_leaf_variants.clear()
 	_cutaway_chunks.clear()
 	terrain_chunks.clear()
@@ -155,6 +157,12 @@ func _index_leaf_clusters() -> void:
 					pending.append(neighbour)
 		for owner: Vector3i in owners:
 			_leaf_cluster_roots[owner] = minimum_y * 0.5 + _offset.y
+
+
+func baked_canopy_source_identity() -> String:
+	if _canopy_source_identity == null:
+		_canopy_source_identity = preload("res://scripts/world_map_canopy_source.gd").signature(self)
+	return _canopy_source_identity
 
 
 func _leaf_contact_mask(cell: Vector3i, entry: Dictionary) -> int:
