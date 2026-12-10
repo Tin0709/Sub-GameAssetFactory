@@ -93,6 +93,7 @@ func check_shockwave_style_handoff(lab, menu: OptionButton) -> void:
 func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 	var actor: CharacterBody3D = lab.player
 	var ring: MeshInstance3D = lab._tool_slam_ring
+	var grass: Node3D = lab._lab_grass
 	var melee_weapons := [lab.Weapon.SWORD, lab.Weapon.GAUNTLETS, lab.Weapon.BASIC_GAUNTLETS,
 		lab.Weapon.AXE, lab.Weapon.SABRE, lab.Weapon.CURVED_GREATSWORD, lab.Weapon.CLEAVER,
 		lab.Weapon.PICKAXE, lab.Weapon.SHOVEL]
@@ -142,9 +143,12 @@ func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 				root.push_input(attack, true)
 				var starts := 0
 				var was_visible := false
+				var grass_bent := false
 				var end_frame := Engine.get_physics_frames() + ceili(Engine.physics_ticks_per_second * 1.5)
 				while Engine.get_physics_frames() < end_frame:
 					await process_frame
+					if grass != null and grass._slam_rim.y > 0.0:
+						grass_bent = grass_bent or ring.visible
 					if ring.visible and not was_visible:
 						starts += 1
 						var plane := ring.mesh as PlaneMesh
@@ -168,6 +172,9 @@ func check_aerial_shockwave_coverage(lab, menu: OptionButton) -> void:
 								"The stone cap still owns its aerial wave for " + context)
 					was_visible = ring.visible
 				check(landings.size() == 1 and starts == 1, "Exactly one aerial shockwave for " + context)
+				if grass != null:
+					check(grass_bent and grass._slam_rim == Vector2.ZERO,
+						"The grass follows the visible aerial ring and recovers after it fades for " + context)
 				if overhang and landings.size() == 1:
 					check(cap.to_local(landings[0]).x > half.x, "The capsule lands over the edge for " + context)
 				print("AERIAL_SHOCKWAVE ", context, " landings=", landings.size(), " waves=", starts,
