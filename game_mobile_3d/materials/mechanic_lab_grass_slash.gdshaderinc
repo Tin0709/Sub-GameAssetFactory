@@ -18,7 +18,7 @@ float lab_grass_slash_transmission(vec3 point) {
 		float along = clamp(dot(point.xy - a.xy, vector) / max(dot(vector, vector), 0.00001), 0.0, 1.0);
 		vec4 center = mix(a, b, along);
 		float ahead = point.z - center.z;
-		float depth = smoothstep(-0.035, 0.0, ahead) * (1.0 - smoothstep(2.2, 2.8, ahead));
+		float depth = smoothstep(-0.035, 0.0, ahead);
 		float edge = 1.0 - smoothstep(max(0.0, center.w - 0.045), center.w + 0.045, distance(point.xy, center.xy));
 		coverage = max(coverage, edge * depth);
 		if (coverage >= 1.0) {

@@ -349,7 +349,11 @@ void fragment(){
 	}
 #ifdef GAF_LAB_GRASS_SLASH
 	if (lab_grass_slash_weight > 0.0 && !IN_SHADOW_PASS && ALPHA >= ALPHA_SCISSOR_THRESHOLD) {
-		ALPHA *= lab_grass_slash_transmission(VERTEX);
+		float transmission = lab_grass_slash_transmission(VERTEX);
+		if (transmission < 0.35) {
+			discard;
+		}
+		ALPHA *= transmission;
 	}
 #endif
 	ROUGHNESS=1.0;SPECULAR=0.0;
