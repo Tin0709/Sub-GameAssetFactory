@@ -134,7 +134,7 @@ Map Litematica chọn **Rìa rừng ẩm** cũng có **Chân cỏ theo mặt n�
 
 Thanh **Ánh trời theo địa hình** điều khiển cả nền và cỏ khi gói bake có dữ liệu cho hai loại mặt nhận. Mức 0% và curve vùng trưa đều trả về vật liệu gốc. Cỏ vẫn nhận bóng nắng động riêng. Bake lại sau khi thay bố cục hoặc đổi mesh và texture cắt alpha của lá. Map dùng gói cũ tiếp tục nhận ánh trời theo terrain.
 
-Trong **MeadowBiomeReview**, mở **Cài đặt → Địa hình & cây cỏ → Đá và mặt đất → Ánh trời theo địa hình**. So 0% và 100% gần X = 4,5, Z = −9,5 lúc 07:00 hoặc 16:30. Mức 100% dùng curve của preset Rìa rừng ẩm, giữ 0 quanh 12:00. Mức Cân bằng và Đầy đủ trên Mobile sử dụng bake. Khi so preset, Đồng cỏ dùng đường ánh môi trường thông thường vì chưa đặt curve.
+Trong **MeadowBiomeReview**, mở **Cài đặt → Đồ họa bản đồ → Ánh trời theo địa hình**. So 0% và 100% gần X = 4,5, Z = −9,5 lúc 07:00 hoặc 16:30. Mức 100% dùng curve của preset Rìa rừng ẩm, giữ 0 quanh 12:00. Mức Cân bằng và Đầy đủ trên Mobile sử dụng bake. Khi so preset, Đồng cỏ dùng đường ánh môi trường thông thường vì chưa đặt curve.
 
 ### Kiểm tra map mới trước khi chỉnh riêng
 

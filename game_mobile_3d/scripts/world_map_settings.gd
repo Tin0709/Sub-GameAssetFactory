@@ -433,6 +433,7 @@ func _rebuild(_text: String = "") -> void:
 			_add_row(biome, "display_edge_strength")
 			_add_row(biome, "night_soft_bloom")
 			_add_row(biome, "stone_foot_fill")
+			_add_row(biome, "portable_terrain_irradiance")
 			_add_row(biome, "terrain_mist_visibility")
 			_add_row(biome, "portable_sunlit_mist")
 			_add_row(biome, "mist_depth_sampling")
