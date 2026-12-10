@@ -947,14 +947,21 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 				var speed := BABY_SPEED if _has_source_baby_stride() else ActionsStuff.SOURCE_STRIDE_SPEED * _body_height / 2.0
 				var stride_speed := motion.dot(global_basis.z)
 				var motion_squared := motion.length_squared()
-				var moving_on_open_ground := in_lab and motion_squared >= STALLED_GAIT_CLEAR_SPEED_SQUARED
+				var meaningful_motion := in_lab and motion_squared >= STALLED_GAIT_CLEAR_SPEED_SQUARED
 				if _gait_requested and is_on_floor() \
 						and (stride_speed <= 0.0 or stride_speed * stride_speed < 0.25 * motion_squared) \
-						and (moving_on_open_ground or is_on_wall() or _release_stride_left > 0.0):
+						and (meaningful_motion or is_on_wall() or _release_stride_left > 0.0):
 					# The capsule can be moving in the new direction before the
 					# body finishes turning. Let that progress drive a lighter stride.
 					var progress := motion.dot(travel.normalized()) - MIN_WALL_PROGRESS_SPEED
 					stride_speed = maxf(stride_speed, progress * 0.50)
+					if meaningful_motion and is_on_wall() and _knockback.is_zero_approx():
+						# A shallow slide can cover ground even when most of the
+						# requested velocity points into the blocker.
+						var tangent := Vector3.UP.cross(get_wall_normal()).normalized()
+						var requested := travel.dot(tangent)
+						var moved := signf(requested) * motion.dot(tangent)
+						stride_speed = maxf(stride_speed, minf(moved, absf(requested)) * 0.50)
 				delta *= maxf(stride_speed / speed, 0.0)
 			elif expressive:
 				# Keep the animated stance proportional to distance moved, including

@@ -188,6 +188,31 @@ func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
 		actor._advance_animation(delta, clear_travel)
 		check(actor.animation.current_animation_position - previous > 0.0001,
 			"The A&S stride resumes when the wall clears before the body turns (baby=%s)" % actor.is_baby)
+
+		# The capsule makes useful progress along the wall while the request
+		# points mostly into it and the body has not finished turning.
+		actor.global_position = Vector3(wall.position.x - 0.1 - actor.contact_capsule_dimensions().x - 0.008,
+			0.015, wall.position.z + 2.0 * actors.find(actor))
+		actor.global_rotation.y = PI * 0.5
+		await physics_frame
+		await physics_frame
+		var shallow_slide := Vector3(3.0, 0.0, -0.86)
+		actor.velocity = shallow_slide + Vector3.DOWN * 3.0
+		actor.move_and_slide()
+		motion = actor.get_real_velocity().slide(Vector3.UP)
+		check(actor.is_on_floor() and actor.is_on_wall() and motion.z < -0.6
+			and motion.dot(shallow_slide.normalized()) < Zombie.MIN_WALL_PROGRESS_SPEED
+			and motion.dot(actor.global_basis.z) < 0.05, "Useful wall-tangent motion has little forward projection")
+		actor._release_stride_left = 0.0
+		actor.animation.seek(0.13, true)
+		actor._advance_animation(delta, shallow_slide, true)
+		var tangent_advance := actor.animation.current_animation_position - 0.13
+		check(tangent_advance > 0.0007 and tangent_advance < delta * 0.25,
+			"Confirmed wall-tangent motion advances a light stride (baby=%s)" % actor.is_baby)
+		actor._advance_animation(delta, Vector3.RIGHT, true)
+		check(is_equal_approx(actor.animation.current_animation_position - 0.13, tangent_advance),
+			"Unrequested sideways deflection does not advance the stride (baby=%s)" % actor.is_baby)
+		print("LAB_TANGENT_STRIDE baby=", actor.is_baby, " motion=", motion, " phase_step=", tangent_advance)
 	wall.free()
 
 func check_stall_alert(actors: Array[Zombie], wall: StaticBody3D = null) -> void:
