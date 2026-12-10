@@ -1,8 +1,7 @@
 extends "res://scenes/dev/building/testing_grass_plants.gd"
 
-const BUSHY_SOURCE := "SM_PlainsBush_02"
 const PATCH_SIZES := {
-	"lawn": Vector2(.98, .44),
+	"lawn": Vector2(.87, .43),
 	"short": Vector2(1.18, 0.66),
 	"tall": Vector2(1.23, 0.90),
 }
@@ -19,10 +18,6 @@ func configure_roots(path: String, reviewer: CharacterBody3D) -> String:
 	var bundle := _read_bundle()
 	if bundle == null or ForestCover.load_into(bundle).is_empty():
 		return "Thiếu mẫu cỏ bụi MD2 Forest trong MD2 Research."
-	var shrub := PlainsPlanting.load_species(bundle, PackedStringArray([BUSHY_SOURCE]))
-	if not shrub.has(BUSHY_SOURCE):
-		return "Thiếu mẫu cỏ bụi MD2 cho Red Summer House."
-	var bushy_asset: String = shrub[BUSHY_SOURCE]
 	_reviewer = reviewer
 	var groups := {}
 	var rng := RandomNumberGenerator.new()
@@ -37,14 +32,11 @@ func configure_roots(path: String, reviewer: CharacterBody3D) -> String:
 		var spread := Vector3(cos(angle), 0., sin(angle)) * .16 if lawn else Vector3.ZERO
 		var start := rng.randi_range(0, COVER.size() - 1)
 		for index in (2 if lawn else 1):
-			# The native shrub has angled leaves that stay visible from the overview.
-			var species: String = bushy_asset if index == 0 else COVER[start]
+			var species: String = COVER[(start + index) % COVER.size()]
 			var mesh: Mesh = bundle.meshes[species]
 			var offset := spread if index == 0 else -spread
 			var patch_size := size * rng.randf_range(.88, 1.12)
-			if index > 0:
-				patch_size *= Vector2(.7, .78)
-			var pose := _patch_pose(mesh, position + offset, angle + index * 1.16, patch_size)
+			var pose := _patch_pose(mesh, position + offset, angle + index * 1.88, patch_size)
 			if not groups.has(species):
 				groups[species] = {"poses": [], "phases": []}
 			groups[species].poses.append(pose)
@@ -59,7 +51,9 @@ func _patch_pose(mesh: Mesh, root: Vector3, yaw: float, size: Vector2) -> Transf
 	var horizontal := size.x / width
 	var scale := Vector3(horizontal, size.y / bounds.size.y, horizontal)
 	var rotation := Basis(Vector3.UP, yaw)
-	var basis := rotation * Basis.from_scale(scale)
+	# Lean the cards from their roots so their native leaf silhouettes also read from above.
+	var lean := Basis(Vector3.RIGHT, Vector3(.74, 1., -.46), Vector3.BACK)
+	var basis := rotation * lean * Basis.from_scale(scale)
 	var pivot := bounds.get_center()
 	pivot.y = bounds.position.y
 	return Transform3D(basis, root - basis * pivot)
