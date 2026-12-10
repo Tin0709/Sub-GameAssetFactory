@@ -2029,7 +2029,7 @@ func _process(delta: float) -> void:
 						_tool_slam_radius, GROUND_SLAM_HEIGHT, open_floor)
 					_grass_slam_needs_cover = false
 				_lab_grass.present_shockwave(progress, camera)
-	if _lab_grass != null and not _tool_slam_ring.visible:
+	if _lab_grass != null and (_tool_slam_ring == null or not _tool_slam_ring.visible):
 		_lab_grass.clear_shockwave()
 	# Age the focus after hits are presented so glyphs avoid only the bars drawn this frame.
 	var health_bars: HealthBars = $Zombies.health_bars
