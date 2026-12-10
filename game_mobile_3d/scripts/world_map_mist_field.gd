@@ -26,7 +26,9 @@ var east_directional_grid: ImageTexture3D
 var directional_region := false
 var directional_ambient_limit := false
 var directional_provider: Callable
+var directional_response_provider: Callable
 var _directional_parameters := PackedByteArray()
+var _directional_response_parameters := PackedByteArray()
 var _parameters:=PackedByteArray()
 var _path_parameters := PackedByteArray()
 var _local_mist_parameters := PackedByteArray()
@@ -77,6 +79,7 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 		path_bytes.resize(PATH_SOURCE_BYTES)
 		path_bytes.fill(0)
 	var directional_bytes := PackedByteArray()
+	var directional_response_bytes := PackedByteArray()
 	if directional_grid != null:
 		if directional_provider.is_valid():
 			var values: PackedFloat32Array = directional_provider.call()
@@ -85,6 +88,9 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 		if directional_bytes.size() != expected:
 			directional_bytes.resize(expected)
 			directional_bytes.fill(0)
+		if directional_response_provider.is_valid():
+			var response: Vector2 = directional_response_provider.call()
+			directional_response_bytes = PackedFloat32Array([response.x, response.y, 0., 0.]).to_byte_array()
 	var local_bytes := local_mist.to_byte_array()
 	if local_bytes.size() != LOCAL_MIST_BYTES:
 		local_bytes.resize(LOCAL_MIST_BYTES)
@@ -120,6 +126,7 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 	_parameters=parameters.duplicate()
 	_path_parameters = path_bytes
 	_directional_parameters = directional_bytes
+	_directional_response_parameters = directional_response_bytes
 	_local_mist_parameters = local_bytes
 	_additional_mist_parameters = additional_bytes
 	_depth_scatter_parameters = depth_bytes
@@ -170,6 +177,8 @@ func _ensure_pipeline(rd: RenderingDevice) -> bool:
 			defines += "\n#define GAF_EAST_DIRECTIONAL_AIR"
 		if directional_region:
 			defines += "\n#define GAF_DIRECTIONAL_REGION"
+		if directional_response_provider.is_valid():
+			defines += "\n#define GAF_DIRECTIONAL_RESPONSE"
 		elif directional_ambient_limit:
 			defines += "\n#define GAF_DIRECTIONAL_AMBIENT_LIMIT"
 	# Dimensions affect the volume storage. The shader only depends on the input layout.
@@ -211,6 +220,8 @@ func _build(rd:RenderingDevice,size:Vector2i,noise:RID,light:RID)->bool:
 		return false
 	var parameter_size := GPU_PARAMETER_BYTES + 2 * LOCAL_MIST_BYTES + DEPTH_SCATTER_BYTES + GROUND_HAZE_BYTES + REAR_AMBIENT_BYTES \
 		+ _directional_byte_count() + NEAR_CLEARANCE_BYTES
+	if directional_grid != null and directional_response_provider.is_valid():
+		parameter_size += 16
 	if sky_grid != null:
 		parameter_size += SKY_AIR_BYTES
 	_buffer=_keep(rd.uniform_buffer_create(parameter_size))
@@ -281,6 +292,7 @@ func _render_callback(kind:int,data:RenderData)->void:
 	var parameters := _parameters.duplicate()
 	var path_parameters := _path_parameters
 	var directional_parameters := _directional_parameters
+	var directional_response_parameters := _directional_response_parameters
 	var local_parameters := _local_mist_parameters
 	var additional_parameters := _additional_mist_parameters
 	var depth_scatter_parameters := _depth_scatter_parameters
@@ -299,6 +311,7 @@ func _render_callback(kind:int,data:RenderData)->void:
 		return
 	parameters.append_array(path_parameters)
 	parameters.append_array(directional_parameters)
+	parameters.append_array(directional_response_parameters)
 	parameters.append_array(local_parameters)
 	parameters.append_array(additional_parameters)
 	parameters.append_array(depth_scatter_parameters)

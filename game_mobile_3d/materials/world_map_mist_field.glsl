@@ -51,6 +51,9 @@ layout(std140,set=0,binding=2) uniform Parameters{
  vec4 east_tile_columns;
  vec4 east_gain;
 #endif
+#ifdef GAF_DIRECTIONAL_RESPONSE
+ vec4 directional_response; // ambient-relative limit, blend, padding
+#endif
 #endif
  vec4 local_center_strength; // authored world XYZ and peak extinction per meter
  vec4 local_radii;
@@ -164,7 +167,14 @@ vec3 directional_air(vec3 point){
 }
 vec3 directional_incoming(vec3 point, vec3 existing_air){
  vec3 sunlight=directional_air(point);
-#ifdef GAF_DIRECTIONAL_AMBIENT_LIMIT
+#ifdef GAF_DIRECTIONAL_RESPONSE
+ if(p.directional_response.y>0.){
+  const vec3 luma=vec3(.2126,.7152,.0722);
+  float limit=max(0.,dot(existing_air,luma))*p.directional_response.x;
+  vec3 limited=sunlight*(limit/max(limit+dot(sunlight,luma),.00001));
+  sunlight=mix(sunlight,limited,p.directional_response.y);
+ }
+#elif defined(GAF_DIRECTIONAL_AMBIENT_LIMIT)
  if(p.directional_tile.w>0.){
   const vec3 luma=vec3(.2126,.7152,.0722);
   float limit=max(0.,dot(existing_air,luma))*p.directional_tile.w;

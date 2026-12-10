@@ -307,6 +307,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"night_cliff_mist": ["Night cliff mist", 1.],
 	&"forest_near_scatter": ["Forest mist depth light", 1.],
 	&"sunlit_mist": ["Canopy sunlight in mist", DirectionalAir.MAX_GAIN],
+	&"sunlit_mist_response": ["Cân nắng trong sương", 1.],
 	&"basin_sunlit_mist": ["Nắng trong sương bậc đá", 1.],
 	&"east_sunlit_mist": ["Nắng trong sương phía đông", 1.],
 	&"scatter": ["Fog brightness", 2.],
@@ -419,7 +420,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 254
+const LIGHTING_MIX_VERSION := 255
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -642,6 +643,8 @@ func setup(world:Node3D)->void:
 			mist.effect.directional_grid = directional_air.texture
 			mist.effect.directional_region = directional_air.region_available()
 			mist.effect.directional_provider = directional_air.volume_parameters
+			if _biome_profile != null and _biome_profile.sunlit_mist_response_by_hour != null:
+				mist.effect.directional_response_provider = _directional_mist_response
 	player_contact = PlayerContact.new()
 	add_child(player_contact)
 	player_contact.setup(level)
@@ -1350,6 +1353,13 @@ func _mist_depth_sampling_available() -> bool:
 	return not _flat_lab and not _balanced_preview and _biome_profile != null \
 		and _biome_profile.mist_depth_sampling_by_hour != null \
 		and RenderingServer.get_current_rendering_method() == &"mobile"
+
+func _directional_mist_response() -> Vector2:
+	if _biome_profile == null or not forest_active() or atmosphere_review != "combined" or _balanced_preview:
+		return Vector2.ZERO
+	var weight := DayNight.sample_curve(_biome_profile.sunlit_mist_response_by_hour, hour / 24., 0.)
+	var scale := _lighting_scale(&"sunlit_mist_response")
+	return Vector2(_biome_profile.sunlit_mist_ambient_limit, clampf(weight * scale, 0., 1.))
 
 func _has_mist_sky_scatter(dusk := false) -> bool:
 	if mist == null or not mist.has_sky_field() or _biome_profile == null:
@@ -3620,6 +3630,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 111 and effect == &"sunlit_mist":
 			missing_value = 0. if version < 30 else .24
+		if version < 255 and effect == &"sunlit_mist_response":
+			missing_value = 0.
 		if version < 103 and effect == &"foot_contact":
 			missing_value = 0.
 		if version < 33 and effect == &"projected_sun":
@@ -4086,7 +4098,9 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		button.disabled = _balanced_preview
 	for effect: StringName in _lighting_sliders:
 		var slider: HSlider = _lighting_sliders[effect]
-		slider.editable = not _balanced_preview and (effect != &"sunlit_mist" or directional_air.available())
+		slider.editable = not _balanced_preview and (effect not in [&"sunlit_mist", &"sunlit_mist_response"] or directional_air.available())
+		if effect == &"sunlit_mist_response":
+			slider.editable = slider.editable and _biome_profile != null and _biome_profile.sunlit_mist_response_by_hour != null
 		if effect == &"ground_shadow_fill_reduction":
 			slider.editable = _ground_shadow_fill_available()
 		if effect == &"path_sun_response":
@@ -4423,7 +4437,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect in [&"forest_path_beam", &"lantern_grass_tone"]:
 		_publish_point_cutoff()
 		return
-	if changed_effect in [&"forest_path_air", &"forest_path_air_beam", &"sunlit_mist", &"basin_sunlit_mist", &"east_sunlit_mist"]:
+	if changed_effect in [&"forest_path_air", &"forest_path_air_beam", &"sunlit_mist", &"sunlit_mist_response",
+			&"basin_sunlit_mist", &"east_sunlit_mist"]:
 		return # The volume reads the live fixture and mix immediately before dispatch.
 	if changed_effect in [&"", &"foot_contact"] and player_contact != null:
 		player_contact.refresh()
