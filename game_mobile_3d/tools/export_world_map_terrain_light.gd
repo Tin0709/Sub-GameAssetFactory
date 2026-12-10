@@ -1,6 +1,7 @@
 extends SceneTree
 ## Authoring tool: existing GAF map and authored colors only, no MD2 inputs.
 const AmbientRecipe := preload("res://scripts/world_map_ambient_recipe.gd")
+const CanopyAuthoring := preload("res://tools/world_map_canopy_authoring.gd")
 func _initialize()->void:call_deferred("run")
 static func original_chunk_transform(chunk:Node3D,chunk_size:int)->bool:
 	var parts:=str(chunk.name).split("_")
@@ -30,9 +31,13 @@ func mean_color(source:BaseMaterial3D,grade:int,contrast:float)->Vector3:
 	return mean/float(im.get_width()*im.get_height())
 func run()->void:
 	var args:=OS.get_cmdline_user_args()
-	if (args.size() not in [1, 2] or not args[0].is_absolute_path()
+	if (args.size() not in [1, 2, 3] or not args[0].is_absolute_path()
 			or DirAccess.dir_exists_absolute(args[0])):quit(2);return
-	var scene_path := args[1] if args.size() == 2 else "res://scenes/WorldMap.tscn"
+	var use_canopy := args.size() == 3
+	if use_canopy and args[2] != "--cutout-canopy":
+		quit(2)
+		return
+	var scene_path := args[1] if args.size() >= 2 else "res://scenes/WorldMap.tscn"
 	var source_scene := load(scene_path) as PackedScene
 	if source_scene == null:
 		quit(2)
@@ -50,6 +55,19 @@ func run()->void:
 		return
 	w.showcase.set_hour(12.)
 	w.showcase.set_weather(0., 0.)
+	var canopy := {}
+	if use_canopy:
+		if not w._uses_portable_biome():
+			push_error("Cutout canopy export requires a portable biome.")
+			w.free()
+			quit(2)
+			return
+		canopy = CanopyAuthoring.describe(w)
+		if canopy.is_empty():
+			push_error("Could not measure the imported leaf materials.")
+			w.free()
+			quit(2)
+			return
 	var out := args[0]
 	if DirAccess.make_dir_recursive_absolute(out) != OK:
 		w.free()
@@ -93,6 +111,8 @@ func run()->void:
 	var meta={"rows":rows,"count":count,"occupied":occupied,"side_colors":side,"top_colors":top,"offset":w.runtime.offset,"source_runtime_sha256":FileAccess.get_sha256(w.map_layout_path),"material_fingerprints":fingerprints,"surface_recipe_sha256":FileAccess.get_sha256("res://materials/world_map_surface_v5.gdshaderinc"),"sun_direction":[dir.x,dir.y,dir.z],"sky_mean":[mean.x,mean.y,mean.z],"ambient_srgb":[env.ambient_light_color.r,env.ambient_light_color.g,env.ambient_light_color.b],"ambient_energy":env.ambient_light_energy,"scope":"Original GAF generated terrain, solid grid and face-average authored albedo"}
 	if w._uses_portable_biome():
 		meta["receiver_encoding"] = "portable-sky-transfer/1"
+	if not canopy.is_empty() and not canopy.cells.is_empty():
+		meta["cutout_canopy"] = canopy
 	meta["ambient_recipe_identity"] = AmbientRecipe.identity()
 	FileAccess.open(out.path_join("vertices.bin"),FileAccess.WRITE).store_buffer(data.to_byte_array())
 	FileAccess.open(out.path_join("metadata.json"),FileAccess.WRITE).store_string(JSON.stringify(meta))

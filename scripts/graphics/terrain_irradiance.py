@@ -136,6 +136,33 @@ def integrate(scene,points,rays,sun_direction,sky_mean,trace_sun=True):
     return result
 
 
+def bake_canopy(scene, unique, origins, canopy, directions, mean):
+    # Keep the scene's original diffuse bounce. Apply the extra leaf
+    # transmission only to the relative open-sky component.
+    if __package__:
+        from .canopy_irradiance import diffuse_ratio, exposed_faces
+    else:
+        from canopy_irradiance import diffuse_ratio, exposed_faces
+    faces = list(exposed_faces(canopy["cells"], scene.offset))
+    ratio = diffuse_ratio(scene, origins, unique[:, 3:], directions, incident_sky(directions, mean), faces)
+
+    receivers = {}
+    for x, y, z, kind in canopy["grass"]:
+        receivers[(x, y, z, kind)] = (x, y, z)
+    keys = list(receivers)
+    if not keys:
+        return ratio, []
+    centers = np.array(list(receivers.values()))
+    normals = np.tile([0., 1., 0.], (len(centers), 1))
+    grass_directions = sphere(1024)
+    grass_directions = grass_directions[grass_directions[:, 1] > 0.]
+    grass_sky = incident_sky(grass_directions, mean)
+    root = diffuse_ratio(scene, centers + [0., .03, 0.], normals, grass_directions, grass_sky, faces).min(1)
+    tips = diffuse_ratio(scene, centers + [0., .245, 0.], normals, grass_directions, grass_sky, faces).min(1)
+    grass = [[*key, float(low), float(high)] for key, low, high in zip(keys, root, tips) if min(low, high) < .99]
+    return ratio, grass
+
+
 def bake(source,output,rays):
     source=Path(source);output=Path(output);output.mkdir()
     meta=json.loads((source/'metadata.json').read_text());points=np.fromfile(source/'vertices.bin','<f4').reshape(-1,6)
@@ -149,14 +176,21 @@ def bake(source,output,rays):
     portable = meta.get('receiver_encoding') == 'portable-sky-transfer/1'
     started=time.monotonic()
     result=integrate(scene,unique,rays,meta['sun_direction'],meta['sky_mean'],trace_sun=not portable)
+    grass = []
     if portable:
         directions = sphere(rays)
         clear = (np.maximum(unique[:, 3:] @ directions.T, 0) * (4.0/rays)) @ incident_sky(directions, meta['sky_mean'])
         result['sky'] = np.clip(result['sky'] / np.maximum(clear, 1e-6), 0.0, 1.0)
+        if meta.get('cutout_canopy'):
+            transmission, grass = bake_canopy(scene, unique, origins,
+                                              meta['cutout_canopy'], directions, meta['sky_mean'])
+            result['sky'] *= transmission
     for name in (['sky'] if portable else ['sky','sun']):
         result[name][inverse].astype('<f4').tofile(output/(name+'.bin'))
-    info={k:v for k,v in meta.items() if k not in ['occupied','side_colors','top_colors']}
+    info={k:v for k,v in meta.items() if k not in ['occupied','side_colors','top_colors','cutout_canopy']}
     info.update(rays=rays,unique_receivers=len(unique),receiver_origin_policy='empty_tangent_neighbourhood_v2',repaired_receivers=repaired,seconds=time.monotonic()-started,sky_min=float(result['sky'].min()),sky_max=float(result['sky'].max()),visibility_mean=float(result['visibility'].mean()),scope='Original GAF static diffuse transport; not native Lumen')
+    if grass:
+        info['plant_sky_receivers'] = grass
     if 'sun' in result:
         info['sun_max'] = float(result['sun'].max())
     (output/'metadata.json').write_text(json.dumps(info,indent=2));print(json.dumps({k:v for k,v in info.items() if k!='rows'}))
