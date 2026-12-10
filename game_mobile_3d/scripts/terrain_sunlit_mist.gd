@@ -44,6 +44,8 @@ func parameters(sun: DirectionalLight3D, hour: float, gain: float, ambient_limit
 	var high := clampi(hours.bsearch(hour), 1, hours.size() - 1)
 	var low := high - 1
 	var weight := inverse_lerp(hours[low], hours[high], hour)
+	if hours[high] - hours[low] > .75 and weight > 0. and weight < 1.:
+		return PackedFloat32Array(ZERO)
 	var expected := directions[low].slerp(directions[high], weight)
 	var error := expected.angle_to(sun.global_basis.z.normalized())
 	gain *= 1. - smoothstep(deg_to_rad(.7), deg_to_rad(2.), error)
