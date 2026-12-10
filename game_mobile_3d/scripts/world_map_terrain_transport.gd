@@ -1,6 +1,7 @@
 extends Node
 ## Original static GAF diffuse transport, not Lumen. Never owns global light/player.
 const AmbientRecipe := preload("res://scripts/world_map_ambient_recipe.gd")
+const CanopySource := preload("res://scripts/world_map_canopy_source.gd")
 const PlantSky := preload("res://scripts/world_map_portable_plant_sky.gd")
 const BRDF=preload("res://assets/graphics/world_map_air_light_v001/brdf.res")
 const SKY_HOURS := preload("res://scripts/world_map_sky_response.gd").HOURS
@@ -95,6 +96,10 @@ func _install()->bool:
 	if cache.get_meta("surface_recipe_sha256","")!=FileAccess.get_sha256("res://materials/world_map_surface_v5.gdshaderinc"):return reject("Albedo recipe changed")
 	if not AmbientRecipe.matches(cache.get_meta("ambient_recipe_identity", "")):
 		return reject("Ambient recipe changed")
+	if cache.has_meta(&"cutout_canopy_signature"):
+		var signature: Variant = cache.get_meta(&"cutout_canopy_signature")
+		if not signature is String or signature.is_empty() or signature != CanopySource.signature(level.geometry):
+			return reject("Canopy source changed")
 	var fingerprints:Dictionary=cache.get_meta("material_fingerprints",{})
 	for row in level.look.terrain_materials:
 		if not preload("res://scripts/world_map_terrain_material.gd").supported(row[2]):return reject("Unsupported diffuse material")
