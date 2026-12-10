@@ -69,7 +69,6 @@ const STAGGER_WALL_BRACE_SECONDS := 0.08
 const STAGGER_WALL_BRACE_MAX_VERTICAL_SPEED := 0.48
 const STAGGER_WALL_BRACE_HEAD_HEIGHT := 0.17
 const STAGGER_WALL_BRACE_HEAD_FRICTION_SCALE := 0.30
-const STAGGER_FLOOR_ANCHOR_DEPTH := 2.0 * FLOOR_CONTACT_SLOP
 const STAGGER_FLOOR_ANCHOR_LIFT_SHARE := 0.10
 const STAGGER_FLOOR_ANCHOR_MAX_TURN := 0.18
 const STAGGER_SLIP_DELAY := 22.0 / 60.0
@@ -3851,7 +3850,7 @@ func _project_stagger_anchors_above_floor() -> void:
 		if leg == null:
 			continue
 		var overlap := _flat_floor_overlap(joint, leg)
-		var limit := maxf(depths[joint.rid], STAGGER_FLOOR_ANCHOR_DEPTH)
+		var limit := maxf(depths[joint.rid], FLOOR_REST_SLOP)
 		if overlap <= limit + PROJECTION_COLLISION_MARGIN:
 			continue
 		var foot_box := AABB(-joint.half_size, joint.half_size * 2.0)
