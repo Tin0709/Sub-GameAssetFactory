@@ -514,8 +514,11 @@ func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 		if travel.dot(up_direction) < -minimum_travel:
 			_crowd_stall_time = 0.0
 			return false
-		# A moving crowd can carry the player sideways without offering a way down.
-		if progress >= minimum_travel and _crowd_stall_time < CROWD_MAX_STALL_SECONDS:
+		# A zombie can carry the player in the requested direction while still
+		# holding them above the terrain. On its head, require descent when steering.
+		var steering_on_zombie := not direction.is_zero_approx() and not _crowd_support.is_zero_approx()
+		if not steering_on_zombie and progress >= minimum_travel \
+				and _crowd_stall_time < CROWD_MAX_STALL_SECONDS:
 			return false
 		_crowd_stall_time = 0.0
 	# Confirm the stall still involves a living capsule. After descent,
