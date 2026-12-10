@@ -766,7 +766,7 @@ func _release_effects_outside_budget() -> void:
 func _release_inactive(effect: CompositorEffect) -> void:
 	RenderingServer.call_on_render_thread(func() -> void:
 		if not effect.enabled:
-			effect.release_on_render_thread()
+			effect.release_frame_resources_on_render_thread()
 	)
 
 func set_weather(overcast: float, seconds: float = 2.5) -> void:

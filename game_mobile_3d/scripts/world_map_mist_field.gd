@@ -331,6 +331,12 @@ func _render_callback(kind:int,data:RenderData)->void:
 	_state.additional_mist_gain=additional_parameters.decode_float(12)
 	_state.sky_air_gain=sky_parameters.decode_float(12) if not sky_parameters.is_empty() else 0.
 	_mutex.unlock()
+func release_frame_resources_on_render_thread() -> void:
+	var rd := RenderingServer.get_rendering_device()
+	if rd != null:
+		_release_grid(rd)
+
+
 func release_on_render_thread():
 	var rd:=RenderingServer.get_rendering_device()
 	if rd!=null:_release(rd)

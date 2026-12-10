@@ -562,6 +562,12 @@ func _render_callback(kind: int, data: RenderData) -> void:
 	_state.frames += 1
 	_guard.unlock()
 
+func release_frame_resources_on_render_thread() -> void:
+	var rd := RenderingServer.get_rendering_device()
+	if rd != null:
+		_release(rd)
+
+
 func release_on_render_thread() -> void:
 	var rd := RenderingServer.get_rendering_device()
 	if rd == null: return
