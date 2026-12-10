@@ -79,6 +79,10 @@ const STAGGER_SLIP_SETTLING_DISTANCE := 0.045
 const STAGGER_SLIP_MIN_SUPPORT_OFFSET := 0.43
 const STAGGER_SLIP_SUPPORT_HYSTERESIS := 0.055
 const STAGGER_SLIP_MIN_CHEST_HEIGHT := 0.47
+const STAGGER_CORNER_SLIP_DELAY := 0.53
+const STAGGER_CORNER_SLIP_CHEST_HEIGHT := 0.94
+const STAGGER_CORNER_SLIP_FACE_DOT := 0.60
+const STAGGER_CORNER_SLIP_FOOT_OFFSET := 0.09
 const STAGGER_SLIP_RESTORE_CHEST_HEIGHT := 0.42
 const STAGGER_SLIP_MIN_HEAD_RISE := 0.23
 const STAGGER_SLIP_MAX_VERTICAL_SPEED := 2.7
@@ -189,6 +193,8 @@ var reconcile_stagger_shoulders := false
 var _stagger_wall_shoulder_fitted := false
 var _stagger_wall_brace_age := 0.0
 var _stagger_slip_support_age := 0.0
+var _stagger_corner_support_age := 0.0
+var _stagger_corner_start_chest_height := 0.0
 var _stagger_slip_friction_restored_frame := -1
 var _localize_slipping_foot_lift := false
 var _stagger_slip_start_chest_height := 0.0
@@ -497,7 +503,8 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 			or not is_instance_valid(_flat_floor) or _flat_floor.disabled:
 		return
 	var step := 1.0 / Engine.physics_ticks_per_second
-	if (frame - _launch_frame) * step < STAGGER_SLIP_DELAY - 0.00001:
+	var age := (frame - _launch_frame) * step
+	if age < STAGGER_SLIP_DELAY - 0.00001:
 		return
 	var floor_box := _flat_floor.shape as BoxShape3D
 	if floor_box == null or not _flat_floor.global_basis.y.is_equal_approx(Vector3.UP):
@@ -515,40 +522,81 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 			or head.global_position.y - chest.global_position.y < STAGGER_SLIP_MIN_HEAD_RISE \
 			or absf(chest.linear_velocity.y) > STAGGER_SLIP_MAX_VERTICAL_SPEED:
 		_stagger_slip_support_age = 0.0
+		_stagger_corner_support_age = 0.0
 		return
+	var test_corner := age >= STAGGER_CORNER_SLIP_DELAY and chest_height > STAGGER_CORNER_SLIP_CHEST_HEIGHT \
+		and absf(chest.linear_velocity.y) < STAGGER_WALL_BRACE_MAX_VERTICAL_SPEED
 	var braced := false
+	var cross_braced := false
+	var first_normal := Vector3.ZERO
 	for name in ["Head", "Chest", "Arm.L", "Arm.R"]:
 		var state := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
-		if state != null and _has_fixed_wall_contact(state):
+		if state == null:
+			continue
+		if not test_corner:
+			if _has_fixed_wall_contact(state):
+				braced = true
+				break
+			continue
+		for index in state.get_contact_count():
+			var normal := state.get_contact_local_normal(index)
+			if absf(normal.y) >= MAX_WALL_NORMAL_Y or not _is_fixed_wall(state.get_contact_collider_object(index)):
+				continue
 			braced = true
-			break
+			if first_normal == Vector3.ZERO:
+				first_normal = normal
+			elif absf(normal.dot(first_normal)) < STAGGER_CORNER_SLIP_FACE_DOT:
+				cross_braced = true
 	var support_offset_squared := _stagger_support_offset_squared(floor) if braced else 0.0
+	var corner := cross_braced and support_offset_squared >= STAGGER_CORNER_SLIP_FOOT_OFFSET ** 2
+	if not _confirm_stagger_slip(support_offset_squared, chest_height, chest.linear_velocity.y, step) \
+			and not _confirm_stagger_corner_slip(corner, chest_height, step):
+		return
+	# Give way at the existing contacts until the torso itself can take the load.
+	for name: String in ["Arm.L", "Arm.R", "Leg.L", "Leg.R"]:
+		var part: PhysicalBone3D = bodies[name]
+		_stagger_slip_original_friction[name] = part.friction
+		part.friction *= STAGGER_SLIP_FOOT_FRICTION_SCALE if name.begins_with("Leg.") else STAGGER_SLIP_ARM_FRICTION_SCALE
+
+
+func _confirm_stagger_slip(support_offset_squared: float, chest_height: float,
+		vertical_speed: float, step: float) -> bool:
 	var outside_feet := support_offset_squared >= STAGGER_SLIP_MIN_SUPPORT_OFFSET ** 2
 	# A correction can lift the torso even while its velocity points down.
 	# Let a brief foot transfer continue the check in that case.
-	var supporting_lift := _stagger_slip_support_age > 0.0 and chest.linear_velocity.y <= 0.0 \
+	var supporting_lift := _stagger_slip_support_age > 0.0 and vertical_speed <= 0.0 \
 		and chest_height > _stagger_slip_start_chest_height + FLOOR_REST_SLOP
 	var transfer_offset := STAGGER_SLIP_MIN_SUPPORT_OFFSET - STAGGER_SLIP_SUPPORT_HYSTERESIS
 	if not outside_feet and not (supporting_lift and support_offset_squared >= transfer_offset ** 2):
 		# A foot can alternate contacts while the limb correction is still active.
 		_stagger_slip_support_age = maxf(0.0, _stagger_slip_support_age - step)
-		return
+		return false
 	if _stagger_slip_support_age == 0.0:
 		_stagger_slip_start_chest_height = chest_height
 	_stagger_slip_support_age += step
 	# The ordinary support threshold still has to be met when releasing grip.
 	if not outside_feet or _stagger_slip_support_age + 0.00001 < STAGGER_SLIP_CONFIRM_SECONDS:
-		return
+		return false
 	# Keep the ordinary contacts while the torso is already descending.
 	if chest_height < _stagger_slip_start_chest_height - STAGGER_SLIP_SETTLING_DISTANCE:
 		_stagger_slip_support_age = 0.0
-		return
-	# The wall still carries the upper body well outside the planted feet.
-	# Let the limbs give under its weight until the torso reaches the floor.
-	for name: String in ["Arm.L", "Arm.R", "Leg.L", "Leg.R"]:
-		var part: PhysicalBone3D = bodies[name]
-		_stagger_slip_original_friction[name] = part.friction
-		part.friction *= STAGGER_SLIP_FOOT_FRICTION_SCALE if name.begins_with("Leg.") else STAGGER_SLIP_ARM_FRICTION_SCALE
+		return false
+	return true
+
+
+func _confirm_stagger_corner_slip(can_release: bool, chest_height: float, step: float) -> bool:
+	# Two faces can hold a mostly upright torso with much less distance from
+	# the feet. Keep this confirmation independent of the ordinary support check.
+	if not can_release:
+		_stagger_corner_support_age = maxf(0.0, _stagger_corner_support_age - step)
+		return false
+	if _stagger_corner_support_age <= 0.0:
+		_stagger_corner_start_chest_height = chest_height
+	_stagger_corner_support_age += step
+	if chest_height < _stagger_corner_start_chest_height - STAGGER_SLIP_SETTLING_DISTANCE:
+		_stagger_corner_support_age = 0.0
+		return false
+	return _stagger_corner_support_age + 0.00001 >= STAGGER_SLIP_CONFIRM_SECONDS
 
 
 func _stagger_support_offset_squared(floor: Node) -> float:
@@ -590,6 +638,7 @@ func _restore_stagger_slip_friction() -> void:
 		bodies[name].friction = _stagger_slip_original_friction[name]
 	_stagger_slip_original_friction.clear()
 	_stagger_slip_support_age = 0.0
+	_stagger_corner_support_age = 0.0
 
 
 func _lab_terrain_bounds_for_tick() -> Array[AABB]:
