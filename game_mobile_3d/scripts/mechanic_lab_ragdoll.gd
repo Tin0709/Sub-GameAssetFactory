@@ -56,6 +56,8 @@ const EMBEDDED_STAGGER_WALL_CLEARANCE := 0.014
 const STAGGER_BRACE_TANGENT_FIT := 0.30
 const STAGGER_BRACE_OVERLAP := 3.0 * PROJECTION_COLLISION_MARGIN
 const STAGGER_FLOOR_PREDICTION_PASSES := 2
+const STAGGER_WALL_ROLL_LOOKAHEAD := 0.13
+const STAGGER_WALL_ROLL_SHARED_LIFT := 0.018
 const STAGGER_WALL_BRACE_SECONDS := 0.08
 const STAGGER_WALL_BRACE_MAX_VERTICAL_SPEED := 0.48
 const STAGGER_WALL_BRACE_HEAD_HEIGHT := 0.17
@@ -161,6 +163,7 @@ var reconcile_stagger_shoulders := false
 var _stagger_wall_shoulder_fitted := false
 var _stagger_wall_brace_age := 0.0
 var _stagger_wall_brace_head_friction := -1.0
+var _localize_stagger_floor_lift := false
 var use_ground_roll_recovery := false
 var floor_landing_confirmed := false
 var _stagger_wall_arm_poses: Dictionary[String, Transform3D]
@@ -2512,6 +2515,33 @@ func _can_recover_first_ground_roll() -> bool:
 	return toward_head.y >= -FLOOR_ROLL_HEAD_DOWN_DOT * toward_head.length()
 
 
+func _stagger_roll_braced_at_wall() -> bool:
+	if not reconcile_stagger_shoulders or only_lab_floor or use_tuned_wall_sweep or floor_landing_confirmed:
+		return false
+	var chest: PhysicalBone3D = bodies.Chest
+	var head: PhysicalBone3D = bodies.Head
+	var floor := _flat_floor.get_parent() as StaticBody3D
+	if floor == null or absf(chest.linear_velocity.y) > 4.0 or head.global_position.y < chest.global_position.y + 0.28 \
+			or not (_body_supported_by(bodies["Leg.L"], floor) or _body_supported_by(bodies["Leg.R"], floor)):
+		return false
+	for name in ["Arm.L", "Arm.R"]:
+		var arm: PhysicalBone3D = bodies[name]
+		var state := PhysicsServer3D.body_get_direct_state(arm.get_rid())
+		if state != null and arm.global_position.y > chest.global_position.y - 0.30 and _has_fixed_wall_contact(state):
+			return true
+	# The first foot contact can precede the wall manifold by several ticks.
+	var floor_rid := floor.get_rid()
+	for name in ["Head", "Chest", "Arm.L", "Arm.R"]:
+		var part: PhysicalBone3D = bodies[name]
+		var planar := part.linear_velocity.slide(Vector3.UP)
+		if (planar.length_squared() > 0.3
+				and _test_projection_motion(part, part.global_transform, planar * STAGGER_WALL_ROLL_LOOKAHEAD, floor_rid)
+				and absf(_projection_hit.get_collision_normal().y) < MAX_WALL_NORMAL_Y
+				and _is_fixed_wall(_projection_hit.get_collider())):
+			return true
+	return false
+
+
 func _project_floor_contact(_share_verified_overlap := false) -> void:
 	var floor_pose := _flat_floor.global_transform
 	if not floor_pose.basis.y.is_equal_approx(Vector3.UP):
@@ -2549,9 +2579,15 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 		if _has_buried_baby_foot(BABY_CORNER_LOCAL_LIFT_DEPTH):
 			deep_foot = true
 			_floor_impact_limb_share = maxf(_floor_impact_limb_share, BABY_CORNER_LOCAL_LIMB_SHARE)
-	super._project_floor_contact(deep_foot)
+	var stagger_wall_roll := _stagger_roll_braced_at_wall()
+	_localize_stagger_floor_lift = stagger_wall_roll
+	var limit_first_contact := _limit_first_contact_stretch
+	_limit_first_contact_stretch = limit_first_contact or stagger_wall_roll
+	super._project_floor_contact(deep_foot or stagger_wall_roll)
+	_limit_first_contact_stretch = limit_first_contact
+	_localize_stagger_floor_lift = false
 	_floor_impact_limb_share = floor_limb_share
-	if recovering_floor_roll and _flat_floor_has_contact:
+	if stagger_wall_roll or (recovering_floor_roll and _flat_floor_has_contact):
 		var floor_box := _flat_floor.shape as BoxShape3D
 		if floor_box != null and floor_pose.basis.get_scale().is_equal_approx(Vector3.ONE):
 			# Anticipate a rotating corner entering the floor again, after
@@ -2560,7 +2596,7 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 			# After a stagger hits real support, recalculate which corner
 			# can cross the floor after the preceding impulse changes the spin.
 			var passes := 1
-			if _stagger_wall_shoulder_fitted and floor_landing_confirmed and not use_tuned_wall_sweep:
+			if stagger_wall_roll or (_stagger_wall_shoulder_fitted and floor_landing_confirmed and not use_tuned_wall_sweep):
 				passes = STAGGER_FLOOR_PREDICTION_PASSES
 			_preempt_floor_penetration(half, floor_pose.affine_inverse(), floor_pose.origin.y + half.y, Vector3.UP, passes)
 	# Late in a baby Sabre fall, both feet can catch while the upper body is
@@ -2648,6 +2684,9 @@ func _project_sloped_floor_contact(floor_pose: Transform3D, floor_half: Vector3)
 func _resolve_floor_anchor_lifts(lifts: Dictionary[PhysicalBone3D, float], depths: Dictionary[PhysicalBone3D, float],
 		shared_lift: float, slop: float, landing_blended: bool) -> void:
 	super._resolve_floor_anchor_lifts(lifts, depths, shared_lift, slop, landing_blended)
+	if _localize_stagger_floor_lift and shared_lift > STAGGER_WALL_ROLL_SHARED_LIFT:
+		# A buried foot should not lift a torso that is already clear.
+		_distribute_floor_lift(lifts, depths, shared_lift, slop, STAGGER_WALL_ROLL_SHARED_LIFT, FIRST_CONTACT_ANCHOR_LIMIT)
 	if (landing_blended or not _flat_floor_has_contact or floor_impact_blend <= HEAD_ROLL_LIFT_BLEND_START
 			or floor_impact_blend >= HEAD_ROLL_LIFT_BLEND_END or shared_lift <= FLOOR_SINGLE_PART_SHARED_LIFT or depths.size() < 2):
 		return
