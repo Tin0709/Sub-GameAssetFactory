@@ -10,6 +10,7 @@ const ActorGroundLight = preload("res://scripts/world_map_actor_ground_light.gd"
 const Palette = preload("res://scripts/world_map_showcase_palette.gd")
 const MistVolume = preload("res://scripts/world_map_atmosphere_volume.gd")
 const TerrainMistVisibility = preload("res://scripts/terrain_mist_visibility.gd")
+const TerrainSunlitMist = preload("res://scripts/terrain_sunlit_mist.gd")
 const TerrainPenumbra = preload("res://scripts/portable_terrain_penumbra.gd")
 const LocalExposure = preload("res://scripts/world_map_local_exposure.gd")
 const PathFixture = preload("res://scripts/world_map_forest_path_light.gd")
@@ -66,6 +67,10 @@ var _mist: MistVolume
 var _mist_light_binding: Dictionary = {}
 var _mist_visibility_slider: HSlider
 var _mist_visibility_before := 1.
+var _sunlit_mist: TerrainSunlitMist
+var _mist_sun: DirectionalLight3D
+var _sunlit_mist_slider: HSlider
+var _sunlit_mist_before := 1.
 var _mist_front_slider: HSlider
 var _mist_front_drag_before := 1.
 var _mist_clearance_slider: HSlider
@@ -108,6 +113,7 @@ func setup(world: Node3D, profile: Profile, alternatives: Array[Profile]) -> voi
 		if choice != null and not choice.use_forest_reference and not _choices.has(choice):
 			_choices.append(choice)
 	_load_terrain_mist_visibility()
+	_load_sunlit_mist()
 	if not world.terrain_penumbra_path.is_empty():
 		var penumbra := TerrainPenumbra.new()
 		if penumbra.load_field(world.terrain_penumbra_path, world.map_layout_path, world.look.terrain_materials):
@@ -315,6 +321,21 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 					&"terrain_mist_visibility", _mist_visibility_before)))
 		parent.add_child(_mist_visibility_slider)
 
+	if _sunlit_mist != null:
+		_sunlit_mist_slider = HSlider.new()
+		_sunlit_mist_slider.name = "PortableSunlitMist"
+		_sunlit_mist_slider.max_value = 1.
+		_sunlit_mist_slider.step = .05
+		_sunlit_mist_slider.value_changed.connect(func(value: float):
+			_world.showcase.set_lighting_scale(&"portable_sunlit_mist", value))
+		_sunlit_mist_slider.drag_started.connect(func():
+			_sunlit_mist_before = _world.showcase._lighting_scale(&"portable_sunlit_mist"))
+		_sunlit_mist_slider.drag_ended.connect(func(changed: bool):
+			if changed:
+				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
+					&"portable_sunlit_mist", _sunlit_mist_before)))
+		parent.add_child(_sunlit_mist_slider)
+
 	if _choices.any(_has_mist_front):
 		_mist_front_slider = HSlider.new()
 		_mist_front_slider.name = "PortableMistFrontTransfer"
@@ -428,6 +449,10 @@ func _refresh_settings() -> void:
 		_mist_visibility_slider.set_value_no_signal(_world.showcase._lighting_scale(&"terrain_mist_visibility"))
 		_mist_visibility_slider.editable = _mist_visibility_available()
 
+	if _sunlit_mist_slider != null:
+		_sunlit_mist_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_sunlit_mist"))
+		_sunlit_mist_slider.editable = _sunlit_mist_available()
+
 	if _mist_front_slider != null:
 		_mist_front_slider.set_value_no_signal(_world.showcase._lighting_scale(&"mist_front_transfer"))
 		_mist_front_slider.editable = is_instance_valid(_mist) and _mist.visible and _has_mist_front(_profile)
@@ -477,6 +502,29 @@ func _load_terrain_mist_visibility() -> void:
 func _mist_visibility_available() -> bool:
 	return (not _mist_light_binding.is_empty() and quality != Quality.ESSENTIAL and _profile.spatial_mist
 		and _profile.terrain_mist_visibility_by_hour != null and _world.look.stage == 2)
+
+func _load_sunlit_mist() -> void:
+	var path: String = _world.terrain_sunlit_mist_path
+	if (path.is_empty() or RenderingServer.get_current_rendering_method() != "mobile"
+			or RenderingServer.get_rendering_device() == null or not ResourceLoader.exists(path)
+			or not _choices.any(func(profile: Profile) -> bool: return profile.sunlit_mist_by_hour != null)):
+		return
+	var field := load(path) as TerrainSunlitMist
+	if field != null and field.matches_layout(_world.map_layout_path, _world.geometry):
+		_sunlit_mist = field
+		_mist_sun = _world.get_node("Sun") as DirectionalLight3D
+
+func _sunlit_mist_available() -> bool:
+	return (is_instance_valid(_mist) and _mist.visible and _sunlit_mist != null
+		and _profile.sunlit_mist_by_hour != null)
+
+func _sunlit_mist_parameters() -> PackedFloat32Array:
+	if not _sunlit_mist_available():
+		return PackedFloat32Array(TerrainSunlitMist.ZERO)
+	var hour: float = _world.showcase.hour
+	var gain := clampf(DayNight.sample_curve(_profile.sunlit_mist_by_hour, hour / 24., 0.), 0., .42)
+	gain *= _world.showcase._lighting_scale(&"portable_sunlit_mist")
+	return _sunlit_mist.parameters(_mist_sun, hour, gain, maxf(.05, _profile.sunlit_mist_ambient_limit))
 
 func refresh_mist_visibility() -> void:
 	_refresh_settings()
@@ -945,6 +993,10 @@ func _prepare_spatial_mist(env: Environment, clear_fog_color: Color, time: float
 		camera.add_child(_mist)
 		_mist.setup()
 		_mist.set_sky_field(_world.mist_sky_field)
+		if _sunlit_mist != null:
+			_mist.effect.directional_grid = _sunlit_mist.texture
+			_mist.effect.directional_ambient_limit = true
+			_mist.effect.directional_provider = _sunlit_mist_parameters
 		_mist.material_provider = _mist_materials
 		if not _mist_light_binding.is_empty():
 			_mist.light_provider = func() -> Dictionary: return _mist_light_binding
@@ -1034,6 +1086,8 @@ func _update_spatial_mist() -> void:
 		_mist.publish(_mist_sample, position, near_layer.z, _world.look.elapsed, true, 0.)
 	if _mist_front_slider != null:
 		_mist_front_slider.editable = _mist.visible and _has_mist_front(_profile)
+	if _sunlit_mist_slider != null:
+		_sunlit_mist_slider.editable = _sunlit_mist_available()
 	if _mist_clearance_slider != null:
 		_mist_clearance_slider.editable = _mist.visible and _profile.mist_midground_clearance_by_hour != null
 	if _mist_depth_slider != null:

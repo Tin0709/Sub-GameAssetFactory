@@ -38,6 +38,8 @@ const CanopyPlayerCue = preload("res://scripts/world_map_canopy_player_cue.gd")
 @export var mist_rear_ambient_region := Vector4.ZERO
 ## Optional terrain visibility for portable mist. Loaded only by that renderer path.
 @export_file("*.res") var terrain_mist_visibility_path := ""
+## Optional directional mist light for the imported terrain and leaf layout.
+@export_file("*.res") var terrain_sunlit_mist_path := ""
 @export_file("*.res") var terrain_penumbra_path := ""
 @export_file("*.res") var terrain_irradiance_path := ""
 @export var comparison_biomes: Array[BiomeGraphicsProfile] = []

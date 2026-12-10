@@ -205,6 +205,10 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var mist_entry_scatter_by_hour: Curve
 ## Portion of ambient in-scattering subject to static terrain visibility.
 @export var terrain_mist_visibility_by_hour: Curve
+## Strength of directional sunlight in the fog, sampled by normalized hour.
+@export var sunlit_mist_by_hour: Curve
+## Maximum added light relative to the current fog source.
+@export_range(.05, 1., .01) var sunlit_mist_ambient_limit := .6
 ## Fraction of entry lighting shifted deeper into the same medium.
 @export_range(0., 1., .01) var mist_entry_depth_balance := 0.
 @export var mist_front_transfer_by_hour: Curve

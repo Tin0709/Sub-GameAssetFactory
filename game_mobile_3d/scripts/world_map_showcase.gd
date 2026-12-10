@@ -212,6 +212,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"portable_stone_penumbra": ["Mép bóng đá buổi chiều", 1.],
 	&"portable_terrain_irradiance": ["Ánh trời theo địa hình", 1.],
 	&"terrain_mist_visibility": ["Ánh sương theo địa hình", 1.],
+	&"portable_sunlit_mist": ["Nắng trong sương", 1.],
 	&"actor_ground_light": ["Ánh hắt từ nền", 1.],
 	&"stone_top_shadow_fill": ["Chiều sâu bóng trên bậc đá", 1.],
 	&"stone_tread_sky_headroom": ["Ánh trời trên mặt bậc đá", 1.],
@@ -4050,7 +4051,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			or _biome_profile == null or _biome_profile.afternoon_direction_hour(hour, 1.0) == hour):
 		return
 	if changed_effect in [&"", &"mist_front_transfer", &"mist_midground_clearance", &"mist_depth_sampling",
-			&"twilight_ground_haze"] and level.biome_controller != null:
+			&"twilight_ground_haze", &"portable_sunlit_mist"] and level.biome_controller != null:
 		level.biome_controller.refresh_mist_settings()
 		if changed_effect != &"":
 			return
