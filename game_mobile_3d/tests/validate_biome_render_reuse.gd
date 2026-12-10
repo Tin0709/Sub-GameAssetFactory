@@ -614,6 +614,7 @@ func run() -> void:
 				await RenderingServer.frame_post_draw
 			check(graphics._mist.effect.snapshot().bytes > 0 and graphics._finish_effect.snapshot().bytes > 0,
 				"Woodland allocates both effects before comparing biomes")
+			var programs := await compositor_programs(graphics._mist.effect, graphics._finish_effect)
 			graphics.set_profile(MEADOW)
 			check(not graphics._mist.visible and graphics._mist_sample.is_empty(),
 				"Switching preset cannot leave the previous medium active")
@@ -624,6 +625,8 @@ func run() -> void:
 				"Meadow releases the unused spatial mist grid even at Full quality")
 			check(graphics._finish_effect.snapshot().bytes == 0,
 				"Meadow releases the unused adaptive bloom textures even at Full quality")
+			check(await compositor_programs(graphics._mist.effect, graphics._finish_effect) == programs,
+				"Meadow releases frame resources while keeping reusable compositor programs")
 			check(env.fog_density > 0. and env.glow_enabled and is_equal_approx(map.showcase.hour, 19.5),
 				"Meadow keeps built-in fog and glow and the current time")
 			graphics.set_profile(woodland)
@@ -632,6 +635,8 @@ func run() -> void:
 				await RenderingServer.frame_post_draw
 			check(graphics._mist.effect.snapshot().ready and graphics._finish_effect.snapshot().bytes > 0,
 				"Returning to Woodland rebuilds both effects on the existing camera")
+			check(await compositor_programs(graphics._mist.effect, graphics._finish_effect) == programs,
+				"Returning to Woodland reuses the original mist and bloom pipelines")
 			graphics.set_quality(0)
 			await process_frame
 			await RenderingServer.frame_post_draw
@@ -655,6 +660,16 @@ func run() -> void:
 		await check_meadow_irradiance()
 	print("BIOME_SHARED_CHECKS ", checks, " failures=", failures)
 	quit(int(not failures.is_empty()))
+
+func compositor_programs(mist: CompositorEffect, finish: CompositorEffect) -> Dictionary:
+	var receipt := {}
+	RenderingServer.call_on_render_thread(func() -> void:
+		receipt["mist"] = mist._pipeline
+		receipt["finish"] = finish._programs.duplicate(true)
+	)
+	await RenderingServer.frame_post_draw
+	return receipt
+
 
 func check_portable_recipe(map: Node3D) -> void:
 	var graphics = map.biome_controller
