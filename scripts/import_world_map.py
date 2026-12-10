@@ -368,9 +368,9 @@ def import_source(source, output, *, border_mode="markers", new_output=False):
     return runtime, manifest
 
 
-def require_portable_biome(biome):
+def require_portable_biome(biome, option="--biome"):
     if not re.fullmatch(r"[A-Za-z0-9_]+", biome):
-        raise ValueError("--biome requires a preset file name without .tres or a directory")
+        raise ValueError(f"{option} requires a preset file name without .tres or a directory")
     directory = (GODOT_PROJECT / BIOME_DIRECTORY).resolve()
     path = directory / f"{biome}.tres"
     if path.resolve().parent != directory:
@@ -459,6 +459,8 @@ def main():
     parser.add_argument("--scene", type=Path, help="Create a new playable Godot scene under game_mobile_3d/scenes/maps")
     parser.add_argument("--stone-shelf", action="store_true", help="Bake a layout-bound stone shelf texture for the new scene")
     parser.add_argument("--biome", metavar="PRESET", help=f"Portable .tres file name in {BIOME_DIRECTORY} (default: meadow)")
+    parser.add_argument("--compare-biome", metavar="PRESET",
+                        help="Portable preset to offer beside the starting biome in the graphics menu")
     parser.add_argument("--quality", choices=BIOME_QUALITY, help="Override Biome Quality on the new scene")
     parser.add_argument("--start-hour", type=float, help="Override the starting hour from 0 to 24")
     parser.add_argument("--start-overcast", type=float, help="Override the starting cloud coverage from 0 to 1")
@@ -487,6 +489,8 @@ def main():
         parser.error("--border bounds requires a separate map --output")
     if args.biome is not None and not args.scene:
         parser.error("--biome requires --scene")
+    if args.compare_biome is not None and not args.scene:
+        parser.error("--compare-biome requires --scene")
     if args.stone_shelf and not args.scene:
         parser.error("--stone-shelf requires --scene")
     scene_info = {}
@@ -502,13 +506,17 @@ def main():
         if scene.exists() or output.exists():
             parser.error("--scene and --output must both be new to preserve any existing map work")
         biome = DEFAULT_BIOME if args.biome is None else args.biome
+        comparison = args.compare_biome
+        if comparison is None:
+            comparison = "humid_woodland" if biome == DEFAULT_BIOME else DEFAULT_BIOME
+        if comparison == biome:
+            parser.error("--compare-biome must differ from --biome")
         try:
             require_portable_biome(biome)
-            comparison = "humid_woodland" if biome == DEFAULT_BIOME else DEFAULT_BIOME
-            require_portable_biome(comparison)
+            require_portable_biome(comparison, "--compare-biome")
         except ValueError as error:
             parser.error(str(error))
-        scene_info = {"scene": str(scene), "biome": biome}
+        scene_info = {"scene": str(scene), "biome": biome, "comparison_biome": comparison}
         if overrides:
             scene_info["graphics_overrides"] = overrides
     shelf = None
