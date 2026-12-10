@@ -13,6 +13,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var source_grass_atlas_tiles := Vector4i(-1, -1, -1, -1)
 ## Blend from the primary tiles over normalized time of day.
 @export var source_grass_atlas_blend_by_hour: Curve
+## Scale the alternate grass coverage on horizontal tops independently of the sides.
+@export_range(1., 3., .01) var source_grass_top_atlas_scale := 1.
 ## Optional ground tiles in the verified local atlas. XY is the path, ZW is the stone.
 @export var source_ground_atlas_tiles := Vector4i(-1, -1, -1, -1)
 ## Native path contribution in the replacement tile, prepared in linear color.

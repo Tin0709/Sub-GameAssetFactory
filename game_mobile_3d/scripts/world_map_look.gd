@@ -58,6 +58,7 @@ var _stone_twilight_color := 0.0
 var _stone_detail_softness := 0.0
 var _source_path_edge_filter := 0.0
 var _source_grass_atlas_blend := 0.0
+var _source_grass_top_atlas_blend := 0.0
 var _source_ground_atlas_blend := Vector2.ZERO
 var _terrain_outline := Vector2(0.0, 1.0)
 var plant_meshes: Array[Array]=[]
@@ -703,14 +704,18 @@ func set_stone_detail_softness(strength: float) -> void:
 func _publish_stone_detail_softness() -> void:
 	_set_terrain_color(&"stone_detail_mip", _stone_detail_softness * .9 if stage == 2 else 0.)
 
-func set_source_grass_atlas_blend(strength: float) -> void:
-	if strength == _source_grass_atlas_blend:
+func set_source_grass_atlas_blend(strength: float, top_strength := -1.) -> void:
+	if top_strength < 0.:
+		top_strength = strength
+	if strength == _source_grass_atlas_blend and top_strength == _source_grass_top_atlas_blend:
 		return
 	_source_grass_atlas_blend = strength
+	_source_grass_top_atlas_blend = top_strength
 	_publish_source_grass_atlas_blend()
 
 func _publish_source_grass_atlas_blend() -> void:
 	_publish_source_atlas(&"source_grass_atlas_blend", _source_grass_atlas_blend if stage == 2 else 0.)
+	_publish_source_atlas(&"source_grass_top_atlas_blend", _source_grass_top_atlas_blend if stage == 2 else 0.)
 
 func set_source_ground_atlas_blend(amount: Vector2) -> void:
 	if amount == _source_ground_atlas_blend:
@@ -1367,7 +1372,7 @@ func set_stage(value: int) -> void:
 		_publish_stone_detail_softness()
 	if _source_path_edge_filter > 0.0:
 		_publish_source_path_edge_filter()
-	if _source_grass_atlas_blend > 0.:
+	if _source_grass_atlas_blend > 0. or _source_grass_top_atlas_blend > 0.:
 		_publish_source_grass_atlas_blend()
 	if _source_ground_atlas_blend != Vector2.ZERO:
 		_publish_source_ground_atlas_blend()

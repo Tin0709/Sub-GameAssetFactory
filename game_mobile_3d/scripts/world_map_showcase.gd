@@ -238,6 +238,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"stone_texture_stability": ["Ổn định vân đá", 1.],
 	&"source_path_edge_filter": ["Ổn định mép lối đất", 1.],
 	&"source_grass_atlas_blend": ["Phối texture khối cỏ", 1.],
+	&"source_grass_top_match": ["Texture mặt trên khối cỏ", 1.],
 	&"source_path_atlas_blend": ["Vân lối đất", 1.],
 	&"source_stone_atlas_blend": ["Vân đá theo atlas", 1.],
 	&"night_spatial_sky": ["Night terrain bounce (preview)", 1.],
@@ -420,7 +421,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 255
+const LIGHTING_MIX_VERSION := 256
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -2661,6 +2662,9 @@ func set_source_terrain(enabled: bool) -> bool:
 	var grass_atlas_blend: HSlider = _lighting_sliders.get(&"source_grass_atlas_blend")
 	if grass_atlas_blend != null:
 		grass_atlas_blend.editable = _source_grass_atlas_blend_available()
+	var grass_top_match: HSlider = _lighting_sliders.get(&"source_grass_top_match")
+	if grass_top_match != null:
+		grass_top_match.editable = _source_grass_top_match_available()
 	for entry: Array in [[&"source_path_atlas_blend", &"alternate_path"], [&"source_stone_atlas_blend", &"alternate_stone"]]:
 		var slider: HSlider = _lighting_sliders.get(entry[0])
 		if slider != null:
@@ -4031,6 +4035,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 249 and effect == &"source_grass_atlas_blend":
 			missing_value = 0.
+		if version < 256 and effect == &"source_grass_top_match":
+			missing_value = 0.
 		if version < 250 and effect in [&"source_path_atlas_blend", &"source_stone_atlas_blend"]:
 			missing_value = 0.
 		if version < 251 and effect == &"turf_afternoon_sun_balance":
@@ -4342,6 +4348,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = _stone_texture_stability_available()
 		if effect == &"source_grass_atlas_blend":
 			slider.editable = slider.editable and _source_grass_atlas_blend_available()
+		if effect == &"source_grass_top_match":
+			slider.editable = slider.editable and _source_grass_top_match_available()
 		if effect == &"source_path_atlas_blend":
 			slider.editable = slider.editable and _source_ground_atlas_blend_available(&"alternate_path")
 		if effect == &"source_stone_atlas_blend":
@@ -4381,7 +4389,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		_sync_stone_texture_filter()
 		if changed_effect != &"":
 			return
-	if changed_effect in [&"", &"source_grass_atlas_blend"]:
+	if changed_effect in [&"", &"source_grass_atlas_blend", &"source_grass_top_match"]:
 		_sync_source_grass_atlas_blend()
 		if changed_effect != &"":
 			return
@@ -5193,13 +5201,21 @@ func _source_grass_atlas_blend_available() -> bool:
 		return false
 	return _biome_profile.source_grass_atlas_blend_by_hour != null and _source_terrain_tiles.has_meta(&"alternate_grass_side")
 
+func _source_grass_top_match_available() -> bool:
+	return _source_grass_atlas_blend_available() and _biome_profile.source_grass_top_atlas_scale > 1.
+
 func _sync_source_grass_atlas_blend() -> void:
 	if level == null or level.look == null:
 		return
 	var amount := 0.
+	var top_amount := 0.
 	if _source_grass_atlas_blend_available() and not _balanced_preview and atmosphere_review == "combined" and level.look.stage == 2:
-		amount = _biome_profile.sample_source_grass_atlas_blend(hour) * _lighting_scale(&"source_grass_atlas_blend")
-	level.look.set_source_grass_atlas_blend(amount)
+		var authored := _biome_profile.sample_source_grass_atlas_blend(hour)
+		var strength := _lighting_scale(&"source_grass_atlas_blend")
+		var matched := minf(1., authored * _biome_profile.source_grass_top_atlas_scale)
+		amount = authored * strength
+		top_amount = lerpf(authored, matched, _lighting_scale(&"source_grass_top_match")) * strength
+	level.look.set_source_grass_atlas_blend(amount, top_amount)
 
 func _source_ground_atlas_blend_available(tile: StringName) -> bool:
 	if not source_terrain_active or _source_terrain_tiles == null or _biome_profile == null:

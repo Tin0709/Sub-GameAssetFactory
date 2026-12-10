@@ -239,6 +239,7 @@ day_grass_shadow_compactness = 2.0
 source_path_edge_filter = 1.0
 source_grass_atlas_tiles = Vector4i(48, 800, 32, 800)
 source_grass_atlas_blend_by_hour = SubResource("ForestGrassAtlasBlend")
+source_grass_top_atlas_scale = 1.82
 source_ground_atlas_tiles = Vector4i(640, 800, 464, 800)
 source_path_atlas_mix = 0.55
 source_ground_atlas_blend_by_hour = SubResource("ForestGroundAtlasBlend")

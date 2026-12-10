@@ -5,6 +5,7 @@ uniform bool use_clamped_grass_side = false;
 uniform sampler2D source_grass_side : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D source_alternate_grass_side : source_color, filter_linear_mipmap, repeat_enable;
 uniform float source_grass_atlas_blend = 0.0;
+uniform float source_grass_top_atlas_blend = -1.0;
 uniform vec2 source_ground_atlas_blend = vec2(0.0);
 uniform float night_path_chroma = 0.0;
 uniform float source_path_chroma = 0.0;
@@ -32,7 +33,8 @@ vec3 grade_night_path(vec3 albedo, float top) {
 }
 
 vec3 source_terrain_sample(vec2 uv, float layer) {
-	float amount = layer == 0.0 ? source_grass_atlas_blend :
+	float grass_top = source_grass_top_atlas_blend < 0.0 ? source_grass_atlas_blend : source_grass_top_atlas_blend;
+	float amount = layer == 0.0 ? grass_top :
 		(layer == 3.0 ? source_ground_atlas_blend.x : (layer == 4.0 ? source_ground_atlas_blend.y : 0.0));
 	float alternate_layer = layer == 0.0 ? 5.0 : layer + 3.0;
 	float primary_layer = amount >= 1.0 ? alternate_layer : layer;
