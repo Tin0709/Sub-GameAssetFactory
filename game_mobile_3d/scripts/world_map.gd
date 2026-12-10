@@ -305,6 +305,8 @@ func _ready() -> void:
 	_setup_movement_effects()
 	terrain_light=load("res://scripts/world_map_terrain_transport.gd").new()
 	terrain_light.name="TerrainColoredTransport";add_child(terrain_light);terrain_light.setup(self)
+	if biome_controller != null and terrain_light.uses_portable_encoding():
+		biome_controller.refresh_stone_lighting()
 	player_light=load("res://scripts/world_map_player_transport.gd").new()
 	player_light.name="PlayerColoredTransport";add_child(player_light);player_light.setup(self)
 	showcase.air_light.setup(self)
