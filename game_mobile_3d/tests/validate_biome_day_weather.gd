@@ -558,6 +558,14 @@ func verify_portable_surface_sun(world: Node, light: DirectionalLight3D, env: En
 			"Surface sunlight keeps fog and ambient settings independent")
 		review._settings._undo_button.pressed.emit()
 		check(slider.value == 1. and is_equal_approx(light.light_energy, enabled), "Undo restores surface sunlight")
+	var path := "user://portable_surface_sun_validation_%d.cfg" % OS.get_process_id()
+	slider.value = .35
+	check(review.save_lighting_mix(path) == OK, "Save the shared sunlight strength from an imported map")
+	slider.value = 0.
+	check(review.load_lighting_mix(path) == OK and is_equal_approx(slider.value, .35),
+		"Loading a mix restores its sunlight strength")
+	DirAccess.remove_absolute(path)
+	slider.value = 1.
 	var selected = graphics._profile
 	graphics.set_profile(MEADOW)
 	check(not slider.editable, "A biome without a surface sunlight curve keeps its existing light")
