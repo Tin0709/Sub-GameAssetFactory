@@ -81,6 +81,7 @@ const STAGGER_SLIP_FOOT_FRICTION_SCALE := 0.05
 const STAGGER_SLIP_ARM_FRICTION_SCALE := 0.25
 const STAGGER_SLIP_FOOT_OVERLAP := 0.03
 const STAGGER_SLIP_LIFT_RELEASE_SECONDS := 0.10
+const STAGGER_SLIP_LANDED_LIFT_TAIL := 2.0 / 60.0
 const STAGGER_SLIP_FAST_RELEASE_SPEED := 4.2
 const UNSHIFTED_STAGGER_CONTACT_FRACTION := 0.25
 const STAGGER_SIDE_ENTRY_STEP_FRACTION := 0.25
@@ -2772,10 +2773,12 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 			deep_foot = true
 			_floor_impact_limb_share = maxf(_floor_impact_limb_share, BABY_CORNER_LOCAL_LIMB_SHARE)
 	var stagger_wall_roll := _stagger_roll_braced_at_wall()
-	# A foot can still be clearing the floor just after the usual grip returns.
+	# Once the torso has landed, give the trailing foot time to finish the roll.
+	var lift_release_seconds := STAGGER_SLIP_LIFT_RELEASE_SECONDS \
+		+ (STAGGER_SLIP_LANDED_LIFT_TAIL if floor_landing_confirmed else 0.0)
 	var grip_just_restored := _stagger_slip_friction_restored_frame >= _launch_frame \
 		and Engine.get_physics_frames() - _stagger_slip_friction_restored_frame \
-			<= roundi(STAGGER_SLIP_LIFT_RELEASE_SECONDS * Engine.physics_ticks_per_second)
+			<= roundi(lift_release_seconds * Engine.physics_ticks_per_second)
 	_localize_slipping_foot_lift = grip_just_restored and _has_buried_foot(STAGGER_SLIP_FOOT_OVERLAP)
 	_localize_stagger_floor_lift = stagger_wall_roll
 	var limit_first_contact := _limit_first_contact_stretch

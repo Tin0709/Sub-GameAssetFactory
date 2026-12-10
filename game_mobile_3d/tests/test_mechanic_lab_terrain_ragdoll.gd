@@ -2546,6 +2546,18 @@ func check_stagger_wall_landing() -> void:
 	await check_blade_ragdoll(false, BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL)
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_PURSUIT_FLOOR_ROLL, 0)
 	await check_blade_ragdoll(false, BladeFinisherPose.ADULT_SABRE_FLOOR_ROLL)
+	# The far foot can still load the floor after the torso begins its first roll.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.27720141410828, 0.0199999995529652, -2.93312287330627),
+		"direction": Vector3(-0.990449190139771, 0.0, -0.13787853717804),
+		"yaw": 2.09097027778625,
+		"phase": 0.496509939432144,
+		"clip": &"Zombie_AS_Pursuit",
+		"gap_limit": 0.14,
+		"landing_tick_limit": 68,
+		"end_height_limit": 0.28,
+		"rebound_limit": 0.020,
+	})
 
 
 func run() -> void:
