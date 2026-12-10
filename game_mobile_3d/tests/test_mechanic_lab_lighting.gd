@@ -94,7 +94,7 @@ func check_md2_grass(lab: Node3D) -> void:
 	check(not toggle.button_pressed and not grass.visible and not grass.is_processing()
 		and not grass.is_physics_processing(), "G switches off grass rendering and processing")
 	var saved: Dictionary = lab._capture_tuning()
-	var have_stone := lab._select_arena_layout(3)
+	var have_stone: bool = lab._select_arena_layout(3)
 	if have_stone:
 		check(grass.instance_count > 10000 and not grass.visible, "The stepped arena updates its cap grass while hidden")
 	toggle.button_pressed = true
