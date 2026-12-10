@@ -87,7 +87,15 @@ Khi chuyển sang preset không dùng spatial mist hoặc bloom thích ứng, re
 
 Với map đã import và dùng preset portable, bake tính phần ánh trời tới từng góc mặt khối dựa trên đá, đất và bậc địa hình xung quanh. Shader nhận màu và cường độ ánh môi trường của biome theo giờ và thời tiết khi chơi. Biome đặt mức ảnh hưởng trong **Biome Graphics → Lighting → Terrain Irradiance By Hour**. Shader dùng ánh môi trường thông thường nếu thiếu bake, bake sai layout hoặc vật liệu đã đổi, preset thiếu curve, hoặc chạy mức Nhẹ hay Compatibility.
 
-Từ thư mục `GameAssetFactory`, chạy với Python có NumPy. `$godot` trỏ tới tệp thực thi Godot và `$bakeWork` là một thư mục mới ở ngoài repo.
+Từ thư mục `GameAssetFactory`, chạy với Python có NumPy. `$godot` trỏ tới tệp thực thi Godot.
+
+```powershell
+python scripts/graphics/bake_map_irradiance.py --godot-bin $godot --scene res://scenes/maps/MapMoi.tscn --output res://assets/maps/map_moi/terrain_irradiance-v1.local.res
+```
+
+Gán đường dẫn đầu ra vào **Terrain Irradiance Path** của node gốc. Chọn tên mới để bake lại sau khi sửa layout. Tệp đầu ra được giữ local. Lệnh tự dọn các buffer trung gian và từ chối ghi đè gói đã có. Thêm `--cutout-canopy` nếu map cần bake độ che từ các khối lá.
+
+Khi cần giữ riêng dữ liệu export để bake sương theo tán, dùng ba bước dưới đây với `$bakeWork` trỏ đến một thư mục mới ngoài repo.
 
 ```powershell
 $bakeWork = 'C:/Research/MapMoi-irradiance-v1'
@@ -95,8 +103,6 @@ $bakeWork = 'C:/Research/MapMoi-irradiance-v1'
 python scripts/graphics/terrain_irradiance.py --source "$bakeWork/layout" --output "$bakeWork/bake"
 & $godot --headless --path game_mobile_3d --script res://tools/pack_world_map_terrain_light.gd -- "$bakeWork/bake" res://assets/maps/map_moi/terrain_irradiance-v1.local.res
 ```
-
-Gán `res://assets/maps/map_moi/terrain_irradiance-v1.local.res` vào **Terrain Irradiance Path** của node gốc. Dùng tên mới nếu bake lại sau khi sửa layout. Giữ tệp `.res` này ở local.
 
 Map có khối lá import có thể thêm `--cutout-canopy` **sau đường dẫn scene** ở lệnh export. Bộ export lấy độ phủ alpha từ vật liệu lá và tọa độ cụm cỏ từ chính map. Bộ bake dùng các dữ liệu đó để tính ánh trời ở mặt đất, gốc cỏ và một điểm cao hơn trên lá. Lệnh Python và lệnh pack giữ nguyên. Chỉ map có gói bake tương ứng mới nhận phần ánh này.
 
