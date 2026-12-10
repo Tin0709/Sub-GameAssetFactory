@@ -58,6 +58,7 @@ func run() -> void:
 	check(floor_shape.size == Vector3(100.0, 1.0, 100.0), "The lab keeps its flat 100 × 100 collision floor")
 	check(lab.showcase.projected_sun._weight == 0.0 and lab.showcase._dawn_turf_color == 0.0,
 		"Noon restores the neutral sunlight projection and turf color")
+	check_md2_grass(lab)
 	if mobile and scale_picker != null:
 		scale_picker.select(1)
 		scale_picker.item_selected.emit(1)
@@ -66,6 +67,39 @@ func run() -> void:
 		"Exiting the Lab restores the inherited viewport settings")
 	print("MECHANIC_LAB_LIGHTING failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_md2_grass(lab: Node3D) -> void:
+	var toggle := lab.get_node_or_null("HUD/MD2GrassToggle") as CheckButton
+	var grass := lab.get_node_or_null("MD2Grass")
+	check(toggle != null, "The Lab has a dedicated MD2 grass toggle")
+	if toggle == null:
+		return
+	if grass == null:
+		check(toggle.disabled and not OS.get_cmdline_user_args().has("--require-md2-grass"),
+			"The MD2 grass toggle requires its verified private source bundle")
+		return
+	check(toggle.button_pressed and grass.visible and grass.instance_count == 10000,
+		"MD2 grass starts visible on the full floor")
+	check(grass.find_children("*", "CollisionObject3D", true, false).is_empty(),
+		"Grass cards don't affect movement or combat collisions")
+	var floor := lab.get_node("HUD/FloorSurface") as OptionButton
+	for index in floor.item_count:
+		if not floor.is_item_disabled(index):
+			floor.item_selected.emit(index)
+			check(grass.visible and grass.instance_count == 10000, "Grass stays visible in every floor style")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_G
+	key.pressed = true
+	root.push_input(key, true)
+	check(not toggle.button_pressed and not grass.visible and not grass.is_processing()
+		and not grass.is_physics_processing(), "G switches off grass rendering and processing")
+	var saved: Dictionary = lab._capture_tuning()
+	var have_stone := lab._select_arena_layout(3)
+	if have_stone:
+		check(grass.instance_count > 10000 and not grass.visible, "The stepped arena updates its cap grass while hidden")
+	toggle.button_pressed = true
+	check(grass.visible and lab._apply_tuning(saved) and not grass.visible and grass.instance_count == 10000,
+		"Restoring a preset without fixtures removes cap grass and restores the saved visibility")
 
 func settle() -> void:
 	for i in 24:
