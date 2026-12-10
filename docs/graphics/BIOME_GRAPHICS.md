@@ -120,6 +120,8 @@ Forest F5 dùng **Sunlit Mist Response By Hour** với atlas hướng nắng đ�
 
 Biome dùng atlas địa hình đã xác minh có thể đặt **Source Grass Top Atlas Scale** để tăng tỷ lệ dùng tile thay thế trên mặt cỏ hướng lên. Mặt bên dùng curve phối atlas hiện có. Forest F5 dùng tile mặt trên đã đối chiếu PIX ở mức 100% lúc 07:00 và 16:30. Giờ trưa và tối tiếp tục dùng bảng màu đã duyệt. Xem riêng hiệu ứng qua **Cài đặt → Địa hình & cây cỏ → Đá và mặt đất → Texture mặt trên khối cỏ**. Thanh **Phối texture khối cỏ** vẫn điều khiển mức chung. Preset trước v256 thiếu thanh mới mở ở 0%.
 
+**Chân cỏ theo mặt nền** trong **Địa hình & cây cỏ → Cỏ, hoa và tương tác** dùng chung atlas và đường cong phối mặt trên của biome. Trong resource, đặt **Source Grass Root Contact Ev** để chọn mức tối ở chỗ chân lá chạm đất. Forest dùng 0,31 EV ở mức tối đa rồi giảm dần từ gốc lên ngọn. Mức 0% trên thanh chỉnh giữ màu gốc cũ. Map cần adapter vật liệu cỏ và tile mặt trên thay thế hợp lệ để bật. Map thiếu atlas, preset không khai báo hiệu ứng và recipe trước v257 thiếu thanh này dùng màu gốc cũ.
+
 Thanh **Ánh trời theo địa hình** điều khiển cả nền và cỏ khi gói bake có dữ liệu cho hai loại mặt nhận. Mức 0% và curve vùng trưa đều trả về vật liệu gốc. Cỏ vẫn nhận bóng nắng động riêng. Bake lại sau khi thay bố cục hoặc đổi mesh và texture cắt alpha của lá. Map dùng gói cũ tiếp tục nhận ánh trời theo terrain.
 
 Trong **MeadowBiomeReview**, mở **Cài đặt → Địa hình & cây cỏ → Đá và mặt đất → Ánh trời theo địa hình**. So 0% và 100% gần X = 4,5, Z = −9,5 lúc 07:00 hoặc 16:30. Mức 100% dùng curve của preset Rìa rừng ẩm, giữ 0 quanh 12:00. Mức Cân bằng và Đầy đủ trên Mobile sử dụng bake. Khi so preset, Đồng cỏ dùng đường ánh môi trường thông thường vì chưa đặt curve.
