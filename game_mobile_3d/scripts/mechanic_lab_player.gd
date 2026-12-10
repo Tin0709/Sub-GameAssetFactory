@@ -382,8 +382,8 @@ func _physics_process(delta: float) -> void:
 		velocity.z = 0.0
 	_crowd_push_off_this_tick = false
 	super._physics_process(delta)
-	if _crowd_steep_contact:
-		var fall_speed := get_real_velocity().y
+	if _crowd_steep_contact and _crowd_stall_time > 0.0 and _crowd_stall_time + delta >= CROWD_STALL_SECONDS:
+		var fall_speed := (global_position.y - _crowd_stall_start.y) / _crowd_stall_time
 		if fall_speed >= -CROWD_ESCAPE_MIN_SPEED:
 			# A wedge can stop the fall without setting Godot's floor flag.
 			# Discard velocity already absorbed by the contact before releasing it.
