@@ -31,6 +31,34 @@ func run() -> void:
 				failures.append("%s uses weight %s, expected %s" % [at, actual, item[1]])
 	else:
 		failures.append("The cutaway does not evaluate upper-body occlusion.")
+	var wall := Vector3(44.5, world.surface_height(44.5, 34.5) + .02, 34.5)
+	var view := wall + Vector3(12., 15., 16.)
+	for weight: float in [.75, 0., 0., .35]:
+		geometry.update_cutaway(wall, view, true, weight)
+		geometry.update_cloud_time(weight)
+		var revealed := 0
+		for item: Dictionary in geometry._cutaway_chunks:
+			var expected_cast := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if item.active \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if item.caster.visible != item.active or item.visual.cast_shadow != expected_cast:
+				failures.append("The terrain and its shadow caster disagree at weight %s" % weight)
+				break
+			if not item.active:
+				continue
+			revealed += 1
+			for material: ShaderMaterial in item.materials:
+				var cloud: float = material.get_shader_parameter("cloud_time")
+				var blend: float = material.get_shader_parameter("cutaway_weight")
+				if not is_equal_approx(cloud, weight) or not is_equal_approx(blend, weight):
+					failures.append("Cloud time or cutaway weight was stale after revealing terrain")
+		if (revealed > 0) != (weight > 0.):
+			failures.append("The cutaway did not enter or leave the revealed state at weight %s" % weight)
+	geometry.reset_cutaway_materials()
+	geometry.update_cloud_time(5.)
+	for item: Dictionary in geometry._cutaway_chunks:
+		if item.active or item.caster.visible or not item.materials.is_empty():
+			failures.append("Reset kept an active cutaway material or caster")
+			break
 	print("TERRAIN_REVEAL cases=", GATE_CASES.size(), " failures=", failures)
 	world.free()
 	quit(0 if failures.is_empty() else 1)
