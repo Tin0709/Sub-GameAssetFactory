@@ -2404,6 +2404,16 @@ func check_stagger_wall_landing() -> void:
 		"landing_tick_limit": 34,
 		"rebound_limit": 0.05,
 	})
+	# A second floor correction tends to lift the whole torso in this roll.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.92228499603271, 0.0199999995529652, -3.8726344413757303),
+		"direction": Vector3(-0.38200972513543513, 0.0, -0.9241582564847255),
+		"yaw": -1.55433857440948,
+		"phase": 0.363912808589066,
+		"gap_limit": 0.20,
+		"landing_tick_limit": 34,
+		"rebound_limit": 0.055,
+	})
 	for pose_id in [BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH]:
 		var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
 		var offset := Vector3(0.0 if pose_id == BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT else -0.016, 0.0, -0.012)
