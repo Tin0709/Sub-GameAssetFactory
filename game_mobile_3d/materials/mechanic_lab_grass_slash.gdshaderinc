@@ -1,26 +1,29 @@
-uniform mat4 lab_grass_slash_view;
 uniform vec4 lab_grass_slash_window;
-uniform vec4 lab_grass_slash_footprint;
-uniform vec2 lab_grass_slash_depth;
+uniform vec4 lab_grass_slash_start[24];
+uniform vec4 lab_grass_slash_end[24];
+uniform int lab_grass_slash_count = 0;
 uniform float lab_grass_slash_weight = 0.0;
 
-vec3 lab_grass_slash_bend(vec3 root, vec3 blade) {
-	if (any(lessThan(root.xz, lab_grass_slash_footprint.xy)) ||
-			any(greaterThan(root.xz, lab_grass_slash_footprint.zw))) {
-		return vec3(0.0);
+float lab_grass_slash_transmission(vec3 point) {
+	vec2 feather = vec2(0.08);
+	if (any(lessThan(point.xy, lab_grass_slash_window.xy - feather)) ||
+			any(greaterThan(point.xy, lab_grass_slash_window.zw + feather))) {
+		return 1.0;
 	}
-	float height = max(blade.y - root.y, 0.0);
-	vec3 top = (lab_grass_slash_view * vec4(blade, 1.0)).xyz;
-	vec3 base = (lab_grass_slash_view * vec4(root, 1.0)).xyz;
-	// Fold the blade only if its projected height can overlap the ribbon,
-	// and it lies on the camera side of the ribbon's far edge.
-	vec2 lower = vec2(top.x, max(top.y, base.y));
-	vec2 upper = vec2(top.x, min(top.y, base.y));
-	vec2 feather = vec2(0.27, 0.19);
-	vec2 coverage = smoothstep(lab_grass_slash_window.xy - feather, lab_grass_slash_window.xy, lower)
-		* (vec2(1.0) - smoothstep(lab_grass_slash_window.zw, lab_grass_slash_window.zw + feather, upper));
-	float depth = smoothstep(lab_grass_slash_depth.x - 0.08, lab_grass_slash_depth.x, max(top.z, base.z))
-		* (1.0 - smoothstep(lab_grass_slash_depth.y - 0.6, lab_grass_slash_depth.y, min(top.z, base.z)));
-	float fold = lab_grass_slash_weight * coverage.x * coverage.y * depth;
-	return vec3(0.0, -height * 0.96 * fold, 0.0);
+	float coverage = 0.0;
+	for (int i = 0; i < lab_grass_slash_count; i++) {
+		vec4 a = lab_grass_slash_start[i];
+		vec4 b = lab_grass_slash_end[i];
+		vec2 vector = b.xy - a.xy;
+		float along = clamp(dot(point.xy - a.xy, vector) / max(dot(vector, vector), 0.00001), 0.0, 1.0);
+		vec4 center = mix(a, b, along);
+		float ahead = point.z - center.z;
+		float depth = smoothstep(-0.035, 0.0, ahead) * (1.0 - smoothstep(2.2, 2.8, ahead));
+		float edge = 1.0 - smoothstep(max(0.0, center.w - 0.045), center.w + 0.045, distance(point.xy, center.xy));
+		coverage = max(coverage, edge * depth);
+		if (coverage >= 1.0) {
+			break;
+		}
+	}
+	return 1.0 - coverage * lab_grass_slash_weight;
 }

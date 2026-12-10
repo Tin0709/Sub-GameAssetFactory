@@ -4,7 +4,8 @@ const SLAM_COVER_PARAMETERS := [
 	&"clip_count", &"clip_planes", &"support_plane_count", &"neighbor_count", &"wave_to_support",
 	&"support_caps", &"cylinder_count", &"blocker_count", &"blocker_axes",
 ]
-const SLASH_CLEAR_DEPTH := 2.8
+const SLASH_SPAN_LIMIT := 24
+const SLASH_SPAN_LENGTH := 0.34
 const SLASH_RECOVERY_SECONDS := 0.10
 
 var _ground_bounds: AABB
@@ -100,21 +101,60 @@ func _process(delta: float) -> void:
 	# Use the mesh presented this frame, including the clipped head, older tail and glint.
 	var camera_pose := camera.get_camera_transform()
 	var view := camera_pose.affine_inverse()
-	var local_bounds := ribbon.get_aabb()
-	var ribbon_pose := ribbon.global_transform
-	var bounds := (view * ribbon_pose) * local_bounds
-	var world_bounds := ribbon_pose * local_bounds
-	var toward_camera := camera_pose.basis.z * SLASH_CLEAR_DEPTH
-	var foreground := AABB(world_bounds.position + toward_camera, world_bounds.size)
-	var area := world_bounds.merge(foreground).grow(0.5)
+	var ribbon_to_view := view * ribbon.global_transform
+	var bounds := ribbon_to_view * ribbon.get_aabb()
 	var window := Vector4(bounds.position.x, bounds.position.y, bounds.end.x, bounds.end.y)
-	var footprint := Vector4(area.position.x, area.position.z, area.end.x, area.end.z)
+	var spans := _slash_spans(ribbon.mesh, ribbon_to_view)
+	var count := spans[0].size()
+	if count == 0:
+		_set_slash_weight(move_toward(_slash_weight, 0.0, delta / SLASH_RECOVERY_SECONDS))
+		return
+	spans[0].resize(SLASH_SPAN_LIMIT)
+	spans[1].resize(SLASH_SPAN_LIMIT)
 	for material: ShaderMaterial in materials:
-		material.set_shader_parameter(&"lab_grass_slash_view", Projection(view))
 		material.set_shader_parameter(&"lab_grass_slash_window", window)
-		material.set_shader_parameter(&"lab_grass_slash_depth", Vector2(bounds.position.z, bounds.end.z + SLASH_CLEAR_DEPTH))
-		material.set_shader_parameter(&"lab_grass_slash_footprint", footprint)
+		material.set_shader_parameter(&"lab_grass_slash_start", spans[0])
+		material.set_shader_parameter(&"lab_grass_slash_end", spans[1])
+		material.set_shader_parameter(&"lab_grass_slash_count", count)
 	_set_slash_weight(1.0)
+
+
+func _slash_spans(mesh: Mesh, ribbon_to_view: Transform3D) -> Array[PackedVector4Array]:
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var starts := PackedVector4Array()
+	var ends := PackedVector4Array()
+	# The blade effect emits each section as two triangles in strip order.
+	for i in range(0, vertices.size() - 5, 6):
+		var rounded := uv[i].y >= 2.0
+		var glint := uv[i].y < 0.0
+		if not rounded and not glint and uv[i].x >= 0.85:
+			continue # The steel highlight is already covered by the underlying strip.
+		var inner_a := ribbon_to_view * vertices[i]
+		var outer_a := ribbon_to_view * vertices[i + 1]
+		var outer_b := ribbon_to_view * vertices[i + 2]
+		var inner_b := ribbon_to_view * vertices[i + 5]
+		var center := 0.64 if rounded else (0.50 if glint else 0.61)
+		var half_width := 0.29 if rounded else (0.52 if glint else 0.48)
+		var a := _slash_cross_section(inner_a, outer_a, center, half_width)
+		var b := _slash_cross_section(inner_b, outer_b, center, half_width)
+		if not ends.is_empty() and ends[-1].distance_to(a) < 0.035 \
+				and starts[-1].distance_to(b) < SLASH_SPAN_LENGTH:
+			starts[-1].w = maxf(a.w, starts[-1].w)
+			ends[-1] = b
+		else:
+			if starts.size() == SLASH_SPAN_LIMIT:
+				break
+			starts.append(a)
+			ends.append(b)
+	return [starts, ends]
+
+
+static func _slash_cross_section(inner: Vector3, outer: Vector3, center: float, width: float) -> Vector4:
+	var position := inner.lerp(outer, center)
+	var projected := Vector2(outer.x - inner.x, outer.y - inner.y).length()
+	return Vector4(position.x, position.y, minf(inner.z, outer.z), projected * width + 0.035)
 
 
 func _set_slash_weight(value: float) -> void:

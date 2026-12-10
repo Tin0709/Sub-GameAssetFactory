@@ -198,12 +198,6 @@ void vertex(){
 		world_offset += lab_grass_slam_bend(root, blade_height);
 	}
 #endif
-#ifdef GAF_LAB_GRASS_SLASH
-	if (lab_grass_slash_weight > 0.0) {
-		vec3 blade = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_offset;
-		world_offset += lab_grass_slash_bend(root, blade);
-	}
-#endif
 	VERTEX+=(inverse(MODEL_MATRIX)*vec4(world_offset,0.0)).xyz;
 #ifdef GAF_REFERENCE_GRASS_LIGHTING
 	// Only the orthographic shadow draw uses the corrected blade height.
