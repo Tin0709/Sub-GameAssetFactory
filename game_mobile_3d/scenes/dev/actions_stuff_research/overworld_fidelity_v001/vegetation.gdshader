@@ -12,6 +12,9 @@ render_mode cull_disabled, diffuse_burley, specular_disabled;
 #ifdef GAF_LAB_GRASS_SLAM
 #include "res://materials/mechanic_lab_grass_slam.gdshaderinc"
 #endif
+#ifdef GAF_LAB_GRASS_SLASH
+#include "res://materials/mechanic_lab_grass_slash.gdshaderinc"
+#endif
 uniform bool tinted_grass=false;
 #ifdef GAF_REFERENCE_GRASS_LIGHTING
 #include "res://materials/world_map_replay_bounce.gdshaderinc"
@@ -193,6 +196,12 @@ void vertex(){
 	if (lab_grass_slam_rim.y > 0.0) {
 		float blade_height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y + world_offset.y - root.y;
 		world_offset += lab_grass_slam_bend(root, blade_height);
+	}
+#endif
+#ifdef GAF_LAB_GRASS_SLASH
+	if (lab_grass_slash_weight > 0.0) {
+		vec3 blade = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + world_offset;
+		world_offset += lab_grass_slash_bend(root, blade);
 	}
 #endif
 	VERTEX+=(inverse(MODEL_MATRIX)*vec4(world_offset,0.0)).xyz;

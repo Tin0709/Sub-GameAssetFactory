@@ -4,6 +4,8 @@ const SLAM_COVER_PARAMETERS := [
 	&"clip_count", &"clip_planes", &"support_plane_count", &"neighbor_count", &"wave_to_support",
 	&"support_caps", &"cylinder_count", &"blocker_count", &"blocker_axes",
 ]
+const SLASH_CLEAR_DEPTH := 2.8
+const SLASH_RECOVERY_SECONDS := 0.10
 
 var _ground_bounds: AABB
 var _support_bounds: Array[AABB] = []
@@ -13,6 +15,7 @@ var _slam_normal := Vector3.UP
 var _slam_radius := 0.0
 var _slam_radius_range := Vector2.ONE
 var _slam_neon := false
+var _slash_weight := 0.0
 
 
 func setup_lab(lab: Node3D, ground: CollisionShape3D) -> bool:
@@ -54,7 +57,7 @@ func setup_lab(lab: Node3D, ground: CollisionShape3D) -> bool:
 	_prepare_materials()
 	var foliage_shader := Shader.new()
 	foliage_shader.code = READER.PlantShader.code.replace("shader_type spatial;",
-		"shader_type spatial;\n#define GAF_LAB_GRASS_SLAM")
+		"shader_type spatial;\n#define GAF_LAB_GRASS_SLAM\n#define GAF_LAB_GRASS_SLASH")
 	for material: ShaderMaterial in materials:
 		material.shader = foliage_shader
 		material.set_shader_parameter("ground_mask_enabled", false)
@@ -76,11 +79,49 @@ func set_grass_visible(value: bool) -> void:
 		reset()
 	else:
 		clear_shockwave()
+		_set_slash_weight(0.0)
 
 
 func reset() -> void:
 	clear_shockwave()
+	_set_slash_weight(0.0)
 	super.reset()
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	var ribbon := player.effects.ribbon as MeshInstance3D
+	var camera := get_viewport().get_camera_3d()
+	if (camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL
+			or ribbon == null or not ribbon.is_visible_in_tree() or ribbon.mesh == null
+			or ribbon.mesh.get_surface_count() == 0):
+		_set_slash_weight(move_toward(_slash_weight, 0.0, delta / SLASH_RECOVERY_SECONDS))
+		return
+	# Use the mesh presented this frame, including the clipped head, older tail and glint.
+	var camera_pose := camera.get_camera_transform()
+	var view := camera_pose.affine_inverse()
+	var local_bounds := ribbon.get_aabb()
+	var ribbon_pose := ribbon.global_transform
+	var bounds := (view * ribbon_pose) * local_bounds
+	var world_bounds := ribbon_pose * local_bounds
+	var toward_camera := camera_pose.basis.z * SLASH_CLEAR_DEPTH
+	var area := world_bounds.merge(world_bounds.translated(toward_camera)).grow(0.5)
+	var window := Vector4(bounds.position.x, bounds.position.y, bounds.end.x, bounds.end.y)
+	var footprint := Vector4(area.position.x, area.position.z, area.end.x, area.end.z)
+	for material: ShaderMaterial in materials:
+		material.set_shader_parameter(&"lab_grass_slash_view", Projection(view))
+		material.set_shader_parameter(&"lab_grass_slash_window", window)
+		material.set_shader_parameter(&"lab_grass_slash_depth", Vector2(bounds.position.z, bounds.end.z + SLASH_CLEAR_DEPTH))
+		material.set_shader_parameter(&"lab_grass_slash_footprint", footprint)
+	_set_slash_weight(1.0)
+
+
+func _set_slash_weight(value: float) -> void:
+	if _slash_weight == value:
+		return
+	_slash_weight = value
+	for material: ShaderMaterial in materials:
+		material.set_shader_parameter(&"lab_grass_slash_weight", value)
 
 
 func bind_shockwave(wave: Transform3D, source: ShaderMaterial, radius: float, lift: float, open_floor: bool) -> void:
