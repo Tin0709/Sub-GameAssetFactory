@@ -55,6 +55,7 @@ const EMBEDDED_STAGGER_DIRECT_HORIZONTAL_FIT := 0.30
 const EMBEDDED_STAGGER_WALL_CLEARANCE := 0.014
 const STAGGER_BRACE_TANGENT_FIT := 0.30
 const STAGGER_BRACE_OVERLAP := 3.0 * PROJECTION_COLLISION_MARGIN
+const STAGGER_FLOOR_PREDICTION_PASSES := 3
 const UNSHIFTED_STAGGER_CONTACT_FRACTION := 0.25
 const STAGGER_SIDE_ENTRY_STEP_FRACTION := 0.25
 const STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT := 0.85
@@ -2521,7 +2522,12 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 			# Anticipate a rotating corner entering the floor again, after
 			# the engine has already reported the first real support.
 			var half := floor_box.size * 0.5
-			_preempt_floor_penetration(half, floor_pose.affine_inverse(), floor_pose.origin.y + half.y)
+			# After a stagger hits real support, recalculate which corner
+			# can cross the floor after the preceding impulse changes the spin.
+			var passes := 1
+			if _stagger_wall_shoulder_fitted and floor_landing_confirmed and not use_tuned_wall_sweep:
+				passes = STAGGER_FLOOR_PREDICTION_PASSES
+			_preempt_floor_penetration(half, floor_pose.affine_inverse(), floor_pose.origin.y + half.y, Vector3.UP, passes)
 	# Late in a baby Sabre fall, both feet can catch while the upper body is
 	# braced against a wall. Suppress the repeated rebounds in that position.
 	if _limit_first_contact_stretch and use_baby_floor_anchors and not use_tuned_wall_sweep and not only_lab_floor \
