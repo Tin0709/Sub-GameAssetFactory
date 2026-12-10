@@ -668,7 +668,7 @@ func check_portable_recipe(map: Node3D) -> void:
 	graphics.set_quality(graphics.Quality.ESSENTIAL)
 	review.set_lighting_scale(&"source_grass_root_match", .8)
 	review.set_hour(19.5)
-	var before: Dictionary = review._mix_snapshot()
+	var before: Dictionary = review._mix_snapshot(true)
 	check(review.load_lighting_mix(recipe_path) == OK, "Portable mix loads from a test slot")
 	check(graphics._profile == woodland and graphics.quality == graphics.Quality.BALANCED,
 		"Loading a portable mix restores its selectable biome and quality")

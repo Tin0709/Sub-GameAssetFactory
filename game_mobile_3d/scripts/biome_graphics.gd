@@ -666,6 +666,23 @@ func refresh_finish_settings() -> void:
 func surface_sky_scale(hour: float, strength: float) -> float:
 	return _profile.surface_sky_scale(hour, weather_weight, strength) if _profile != null else 1.
 
+func recipe_selection() -> Dictionary:
+	return {"profile": _profile.resource_path, "quality": int(quality)}
+
+func apply_recipe_selection(selection: Dictionary) -> void:
+	var path: Variant = selection.get("profile", "")
+	var saved_quality: Variant = selection.get("quality", -1)
+	if not path is String or path.is_empty() or not saved_quality is int \
+			or saved_quality < Quality.ESSENTIAL or saved_quality > Quality.FULL:
+		return
+	for profile: Profile in _choices:
+		if profile.resource_path != path:
+			continue
+		if profile != _profile or saved_quality != quality:
+			quality = saved_quality as Quality
+			set_profile(profile)
+		return
+
 func set_profile(profile: Profile) -> void:
 	if profile == null or profile.use_forest_reference:
 		return

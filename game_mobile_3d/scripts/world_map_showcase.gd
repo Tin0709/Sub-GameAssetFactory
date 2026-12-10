@@ -3526,19 +3526,24 @@ func reset_lighting_mix() -> void:
 	_lighting_mix.clear()
 	_refresh_lighting_mix()
 
-func _mix_snapshot() -> Dictionary:
+func _mix_snapshot(include_biome := false) -> Dictionary:
 	var strengths := {}
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
 		strengths[effect] = float(_lighting_mix.get(effect, _lighting_scale_default(effect)))
-	return {"strengths": strengths, "balanced": _balanced_preview}
+	var snapshot := {"strengths": strengths, "balanced": _balanced_preview}
+	if include_biome and level.biome_controller != null:
+		snapshot["biome"] = level.biome_controller.recipe_selection()
+	return snapshot
 
 func _remember_mix_edit(before: Dictionary) -> void:
-	if before != _mix_snapshot():
+	if before != _mix_snapshot(before.has("biome")):
 		_settings.remember_edit(_restore_mix_snapshot.bind(before))
 
 func _restore_mix_snapshot(snapshot: Dictionary) -> void:
 	_lighting_mix = snapshot.strengths.duplicate()
 	_balanced_preview = snapshot.balanced
+	if snapshot.has("biome") and level.biome_controller != null:
+		level.biome_controller.apply_recipe_selection(snapshot.biome)
 	_refresh_lighting_mix()
 
 func _begin_mix_drag() -> void:
@@ -3567,6 +3572,11 @@ func apply_scene_lighting_mix(preset: SceneLightingMix) -> bool:
 func save_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 	var config := ConfigFile.new()
 	config.set_value("recipe", "version", LIGHTING_MIX_VERSION)
+	if level.biome_controller != null:
+		var selection: Dictionary = level.biome_controller.recipe_selection()
+		if not selection.profile.is_empty():
+			config.set_value("biome", "profile", selection.profile)
+			config.set_value("biome", "quality", selection.quality)
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
 		config.set_value("strengths", String(effect), float(_lighting_mix.get(effect, _lighting_scale_default(effect))))
 	var temporary_path := path + ".tmp"
@@ -4065,6 +4075,11 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 		restored[effect] = float(value)
 	_lighting_mix = restored
 	_balanced_preview = false
+	if level.biome_controller != null and config.has_section("biome"):
+		level.biome_controller.apply_recipe_selection({
+			"profile": config.get_value("biome", "profile", ""),
+			"quality": config.get_value("biome", "quality", -1),
+		})
 	_refresh_lighting_mix()
 	return OK
 
@@ -5419,13 +5434,13 @@ func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) ->
 	_save_mix_button = save
 	save.name = "LightingMixSave"
 	save.text = "Save mix"
-	save.tooltip_text = "Save your current slider values to the selected preset."
+	save.tooltip_text = "Save the current mix. On imported maps, this also saves biome and quality."
 	save.focus_mode = Control.FOCUS_NONE
 	actions.add_child(save)
 	var load_button := Button.new()
 	load_button.name = "LightingMixLoad"
 	load_button.text = "Load mix"
-	load_button.tooltip_text = "Apply the selected preset's slider values to the current time."
+	load_button.tooltip_text = "Apply the saved mix at the current time. Restore its biome and quality if available here."
 	load_button.focus_mode = Control.FOCUS_NONE
 	actions.add_child(load_button)
 	var reset := Button.new()
@@ -5463,7 +5478,7 @@ func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) ->
 		message.text = "Preset %d saved on this device." % preset.get_selected_id() if error == OK else "Could not save mix: " + error_string(error)
 		message.show())
 	load_button.pressed.connect(func():
-		var before := _mix_snapshot()
+		var before := _mix_snapshot(true)
 		var error := load_lighting_mix(preset_path.call())
 		if error == OK:
 			_remember_mix_edit(before)
