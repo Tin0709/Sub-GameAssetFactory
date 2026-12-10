@@ -4,7 +4,7 @@ const SLAM_COVER_PARAMETERS := [
 	&"clip_count", &"clip_planes", &"support_plane_count", &"neighbor_count", &"wave_to_support",
 	&"support_caps", &"cylinder_count", &"blocker_count", &"blocker_axes",
 ]
-const SLASH_SPAN_LIMIT := 24
+const SLASH_SPAN_LIMIT := 32
 const SLASH_SPAN_LENGTH := 0.34
 const SLASH_RECOVERY_SECONDS := 0.10
 
@@ -104,6 +104,8 @@ func _process(delta: float) -> void:
 	var ribbon_to_view := view * ribbon.global_transform
 	var bounds := ribbon_to_view * ribbon.get_aabb()
 	var window := Vector4(bounds.position.x, bounds.position.y, bounds.end.x, bounds.end.y)
+	var world_bounds := ribbon.global_transform * ribbon.get_aabb()
+	var height_range := Vector2(world_bounds.position.y - 2.0, world_bounds.end.y + 2.0)
 	var spans := _slash_spans(ribbon.mesh, ribbon_to_view)
 	var count := spans[0].size()
 	if count == 0:
@@ -113,6 +115,7 @@ func _process(delta: float) -> void:
 	spans[1].resize(SLASH_SPAN_LIMIT)
 	for material: ShaderMaterial in materials:
 		material.set_shader_parameter(&"lab_grass_slash_window", window)
+		material.set_shader_parameter(&"lab_grass_slash_height", height_range)
 		material.set_shader_parameter(&"lab_grass_slash_start", spans[0])
 		material.set_shader_parameter(&"lab_grass_slash_end", spans[1])
 		material.set_shader_parameter(&"lab_grass_slash_count", count)
@@ -141,7 +144,7 @@ func _slash_spans(mesh: Mesh, ribbon_to_view: Transform3D) -> Array[PackedVector
 		var b := _slash_cross_section(inner_b, outer_b, center, half_width)
 		if not ends.is_empty() and ends[-1].distance_to(a) < 0.035 \
 				and starts[-1].distance_to(b) < SLASH_SPAN_LENGTH:
-			starts[-1].w = maxf(a.w, starts[-1].w)
+			starts[-1].z = maxf(a.z, starts[-1].z)
 			ends[-1] = b
 		else:
 			if starts.size() == SLASH_SPAN_LIMIT:
@@ -154,7 +157,7 @@ func _slash_spans(mesh: Mesh, ribbon_to_view: Transform3D) -> Array[PackedVector
 static func _slash_cross_section(inner: Vector3, outer: Vector3, center: float, width: float) -> Vector4:
 	var position := inner.lerp(outer, center)
 	var projected := Vector2(outer.x - inner.x, outer.y - inner.y).length()
-	return Vector4(position.x, position.y, minf(inner.z, outer.z), projected * width + 0.035)
+	return Vector4(position.x, position.y, projected * width + 0.035, 0.0)
 
 
 func _set_slash_weight(value: float) -> void:

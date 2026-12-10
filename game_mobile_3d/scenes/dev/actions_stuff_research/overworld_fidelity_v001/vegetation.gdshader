@@ -349,7 +349,8 @@ void fragment(){
 	}
 #ifdef GAF_LAB_GRASS_SLASH
 	if (lab_grass_slash_weight > 0.0 && !IN_SHADOW_PASS && ALPHA >= ALPHA_SCISSOR_THRESHOLD) {
-		float transmission = lab_grass_slash_transmission(VERTEX);
+		// Reduce leaf coverage behind the bright band as well as in front of it.
+		float transmission = lab_grass_slash_transmission(VERTEX.xy, foliage_world.y);
 		if (transmission < 0.35) {
 			discard;
 		}
