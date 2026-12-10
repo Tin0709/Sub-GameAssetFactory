@@ -2768,12 +2768,11 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 			deep_foot = true
 			_floor_impact_limb_share = maxf(_floor_impact_limb_share, BABY_CORNER_LOCAL_LIMB_SHARE)
 	var stagger_wall_roll := _stagger_roll_braced_at_wall()
-	var slipping := not _stagger_slip_original_friction.is_empty()
 	# A foot can still be clearing the floor just after the usual grip returns.
 	var grip_just_restored := _stagger_slip_friction_restored_frame >= _launch_frame \
 		and Engine.get_physics_frames() - _stagger_slip_friction_restored_frame \
 			<= roundi(STAGGER_SLIP_LIFT_RELEASE_SECONDS * Engine.physics_ticks_per_second)
-	_localize_slipping_foot_lift = (slipping or grip_just_restored) and _has_buried_foot(STAGGER_SLIP_FOOT_OVERLAP)
+	_localize_slipping_foot_lift = grip_just_restored and _has_buried_foot(STAGGER_SLIP_FOOT_OVERLAP)
 	_localize_stagger_floor_lift = stagger_wall_roll
 	var limit_first_contact := _limit_first_contact_stretch
 	_limit_first_contact_stretch = limit_first_contact or stagger_wall_roll or _localize_slipping_foot_lift
@@ -2782,7 +2781,7 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 	_localize_stagger_floor_lift = false
 	_localize_slipping_foot_lift = false
 	_floor_impact_limb_share = floor_limb_share
-	if slipping or stagger_wall_roll or (recovering_floor_roll and _flat_floor_has_contact):
+	if stagger_wall_roll or (recovering_floor_roll and _flat_floor_has_contact):
 		var floor_box := _flat_floor.shape as BoxShape3D
 		if floor_box != null and floor_pose.basis.get_scale().is_equal_approx(Vector3.ONE):
 			# Anticipate a rotating corner entering the floor again, after
