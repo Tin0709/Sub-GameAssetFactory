@@ -41,6 +41,8 @@ var _sun_course_slider: HSlider
 var _sun_course_drag_before := 1.
 var _day_shadow_slider: HSlider
 var _day_shadow_drag_before := 1.
+var _shadow_edge_slider: HSlider
+var _shadow_edge_drag_before := 1.
 var _ambient_tint_slider: HSlider
 var _ambient_tint_drag_before := 1.
 var _actor_ground_slider: HSlider
@@ -183,6 +185,21 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
 					&"day_shadow_shape", _day_shadow_drag_before)))
 		parent.add_child(_day_shadow_slider)
+
+	if _choices.any(func(profile: Profile) -> bool: return profile.shadow_edge_blur_by_hour != null):
+		_shadow_edge_slider = HSlider.new()
+		_shadow_edge_slider.name = "PortableShadowEdge"
+		_shadow_edge_slider.max_value = 1.
+		_shadow_edge_slider.step = .05
+		_shadow_edge_slider.value_changed.connect(func(value: float):
+			_world.showcase.set_lighting_scale(&"portable_shadow_edge", value))
+		_shadow_edge_slider.drag_started.connect(func():
+			_shadow_edge_drag_before = _world.showcase._lighting_scale(&"portable_shadow_edge"))
+		_shadow_edge_slider.drag_ended.connect(func(changed: bool):
+			if changed:
+				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
+					&"portable_shadow_edge", _shadow_edge_drag_before)))
+		parent.add_child(_shadow_edge_slider)
 
 	if _choices.any(func(profile: Profile) -> bool: return profile.ambient_tint_by_hour != null):
 		_ambient_tint_slider = HSlider.new()
@@ -436,6 +453,9 @@ func _refresh_settings() -> void:
 	if _day_shadow_slider != null:
 		_day_shadow_slider.set_value_no_signal(_world.showcase._lighting_scale(&"day_shadow_shape"))
 		_day_shadow_slider.editable = _profile.day_shadow_shape_by_hour != null and _world.look.stage == 2
+	if _shadow_edge_slider != null:
+		_shadow_edge_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_shadow_edge"))
+		_shadow_edge_slider.editable = _profile.shadow_edge_blur_by_hour != null and _world.look.stage == 2
 	if _ambient_tint_slider != null:
 		_ambient_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 		_ambient_tint_slider.editable = _profile.ambient_tint_by_hour != null and _world.look.stage == 2
@@ -818,7 +838,7 @@ func refresh() -> void:
 	var shadow_shape: float = clampf(DayNight.sample_curve(_profile.day_shadow_shape_by_hour, time, 0.), 0., 1.) \
 		* _world.showcase._lighting_scale(&"day_shadow_shape")
 	var blur := _weather.shadow_blur(_profile.overcast, _profile.shadow_blur, hour)
-	blur *= _profile.shadow_edge_blur_hour_scale(hour)
+	blur *= _profile.shadow_edge_blur_hour_scale(hour, _world.showcase._lighting_scale(&"portable_shadow_edge"))
 	var opacity := _weather.shadow_opacity(_profile.overcast, _profile.shadow_opacity, hour)
 	sun.shadow_blur = blur * (1. + _profile.day_shadow_blur_gain * shadow_shape)
 	sun.shadow_opacity = lerpf(opacity, 1., _profile.day_shadow_opacity_mix * shadow_shape)

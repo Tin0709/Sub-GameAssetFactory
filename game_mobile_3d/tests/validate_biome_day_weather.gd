@@ -165,6 +165,7 @@ func verify() -> void:
 	profile.overcast = FOREST.overcast
 	graphics.set_weather(1., 0.)
 	world.showcase.set_hour(16.5)
+	world.showcase.set_lighting_scale(&"portable_shadow_edge", 0.)
 	world.showcase.set_lighting_scale(&"day_shadow_shape", 0.)
 	check(is_equal_approx(light.shadow_blur, 2.1 * 1.6) and is_equal_approx(light.shadow_opacity, .66),
 		"The imported map can opt into the shared cloudy blur independently of opacity")
@@ -442,6 +443,7 @@ func verify_portable_sun_course(world: Node, light: DirectionalLight3D, env: Env
 func verify_portable_day_shadows(world: Node, profile: Resource, light: DirectionalLight3D,
 		env: Environment) -> void:
 	const EFFECT := &"day_shadow_shape"
+	world.showcase.set_lighting_scale(&"portable_shadow_edge", 0.)
 	world.showcase.set_hour(16.5)
 	var slider := world.showcase._settings._widgets.get(String(EFFECT)) as HSlider
 	check(slider != null and slider.value == 1. and slider.editable,

@@ -359,6 +359,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"afternoon_key_response": ["Nắng cuối chiều", 1.],
 	&"sun_course_adjustment": ["Hướng nắng sáng và chiều", 1.],
 	&"day_shadow_shape": ["Độ sâu và mép bóng ban ngày", 1.],
+	&"portable_shadow_edge": ["Độ mềm mép bóng theo giờ", 1.],
 	&"sunrise_key_response": ["Nắng chuyển lúc bình minh", 1.],
 	&"sunrise_elevation": ["Góc nắng rạng sáng", 1.],
 	&"forest_accents": ["Forest glow accents", 1.375],
@@ -422,7 +423,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 258
+const LIGHTING_MIX_VERSION := 259
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -4062,6 +4063,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 254 and effect == &"twilight_far_air_red":
 			missing_value = 0.
+		if version < 259 and effect == &"portable_shadow_edge":
+			missing_value = 0.
 		var value: Variant = config.get_value("strengths", String(effect), missing_value)
 		var maximum: float = LIGHTING_MIX_CONTROLS[effect][1]
 		if not (value is int or value is float) or not is_finite(value) or value < 0. or value > maximum:
@@ -4087,7 +4090,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect == &"source_grass_root_match" and level.biome_controller != null:
 		level.biome_controller.refresh_grass_root_contact_settings()
 		return
-	if changed_effect in [&"", &"ambient_tint_by_hour", &"sun_course_adjustment", &"day_shadow_shape", &"surface_sun"] \
+	if changed_effect in [&"", &"ambient_tint_by_hour", &"sun_course_adjustment", &"day_shadow_shape",
+			&"portable_shadow_edge", &"surface_sun"] \
 			and level.biome_controller != null:
 		level.biome_controller.refresh()
 		if changed_effect != &"":
@@ -5492,7 +5496,7 @@ func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) ->
 func _build_lighting_mix(box: VBoxContainer) -> void:
 	_build_lighting_presets(box, true)
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
-		if effect in [&"actor_ground_light", &"mist_midground_clearance", &"day_shadow_shape",
+		if effect in [&"actor_ground_light", &"mist_midground_clearance", &"day_shadow_shape", &"portable_shadow_edge",
 				&"portable_stone_penumbra", &"portable_terrain_irradiance"]:
 			continue
 		if effect == &"sun_course_adjustment" and (_biome_profile == null or not _biome_profile.has_afternoon_zenith_pacing()):

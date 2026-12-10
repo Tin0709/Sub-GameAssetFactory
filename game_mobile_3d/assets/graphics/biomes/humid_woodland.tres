@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=30 format=3]
+[gd_resource type="Resource" load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -40,6 +40,10 @@ point_count = 6
 [sub_resource type="Curve" id="WoodlandDayShadowShape"]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.35), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.541666667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 8
+
+[sub_resource type="Curve" id="WoodlandShadowEdge"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.239583333, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.32), 0.0, 0.0, 0, 0, Vector2(0.354166667, 0.32), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.604166667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.16), 0.0, 0.0, 0, 0, Vector2(0.708333333, 0.16), 0.0, 0.0, 0, 0, Vector2(0.75, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 10
 
 [sub_resource type="Curve" id="AdaptiveBloomPhase"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.29166666, 1), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.5625, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
@@ -132,6 +136,7 @@ shadow_opacity = 0.74
 day_shadow_shape_by_hour = SubResource("WoodlandDayShadowShape")
 day_shadow_opacity_mix = 0.4
 day_shadow_blur_gain = 0.35
+shadow_edge_blur_by_hour = SubResource("WoodlandShadowEdge")
 local_diffuse_strength = 0.35
 local_diffuse_by_hour = SubResource("DiffuseHours")
 stone_ledge_occlusion_by_hour = SubResource("StoneLedgeOcclusionHours")
