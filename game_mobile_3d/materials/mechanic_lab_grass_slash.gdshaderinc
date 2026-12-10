@@ -17,8 +17,11 @@ float lab_grass_slash_transmission(vec3 point) {
 		vec2 vector = b.xy - a.xy;
 		float along = clamp(dot(point.xy - a.xy, vector) / max(dot(vector, vector), 0.00001), 0.0, 1.0);
 		vec4 center = mix(a, b, along);
-		float ahead = point.z - center.z;
-		float depth = smoothstep(-0.035, 0.0, ahead);
+		// Keep the slash legible against nearby overlapping leaves on both sides
+		// of the ribbon. The solid terrain and actors still depth-test the effect.
+		float relative_depth = point.z - center.z;
+		float depth = smoothstep(-2.25, -2.05, relative_depth) *
+			(1.0 - smoothstep(2.70, 2.95, relative_depth));
 		float edge = 1.0 - smoothstep(max(0.0, center.w - 0.045), center.w + 0.045, distance(point.xy, center.xy));
 		coverage = max(coverage, edge * depth);
 		if (coverage >= 1.0) {
