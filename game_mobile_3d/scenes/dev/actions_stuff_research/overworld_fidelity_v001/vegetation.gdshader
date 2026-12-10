@@ -347,6 +347,11 @@ void fragment(){
 #endif
 		ALPHA*=inside*(1.0-step(0.25,abs(kind-1.0)));
 	}
+#ifdef GAF_LAB_GRASS_SLASH
+	if (lab_grass_slash_weight > 0.0 && !IN_SHADOW_PASS && ALPHA >= ALPHA_SCISSOR_THRESHOLD) {
+		ALPHA *= lab_grass_slash_transmission(VERTEX);
+	}
+#endif
 	ROUGHNESS=1.0;SPECULAR=0.0;
 	if(has_mre){vec3 packed=texture(mre_map,UV).rgb;METALLIC=packed.r;ROUGHNESS=packed.g;}
 	// Inferred wrapped backlighting; no claim of matching native two-sided shader.
