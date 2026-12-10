@@ -15,6 +15,8 @@
 
 Map portable dùng chung các pass sương và bloom với WorldMap. Preset Forest tham chiếu còn nạp LUT riêng và các trường ánh sáng gắn với hình học, được xác minh theo map trước khi dùng.
 
+**Terrain Irradiance Path** là tùy chọn riêng của scene. Gán dữ liệu ánh hắt đã bake cho đúng layout và công thức radiance dùng chung. Để trống trên map mới để dùng ánh môi trường của biome. Forest gán dữ liệu của riêng scene này. Mã nhận dạng bake theo thông số radiance và shader bầu trời, còn các kiểm tra layout, mesh và vật liệu tiếp tục chạy khi nạp.
+
 `biome_render_settings.gd` áp cấu hình ánh sáng, depth fog, bloom và color grading trên cả hai map. `biome_day_night.gd` điều khiển đồng hồ và mốc giờ, `biome_weather.gd` điều khiển chuyển tiếp và phối hiệu ứng thời tiết lên pha ánh sáng hiện tại. `forest_overcast.tres`, `woodland_overcast.tres` và `meadow_overcast.tres` đặt độ dịu nắng, thay đổi ánh hắt, màu sương và mức bão hòa riêng. Forest mặc định trời quang. Ba preset mây là thiết kế của GameAssetFactory.
 
 **Ánh sáng → Mặt trời và bầu trời → Giữ sắc nắng theo giờ khi nhiều mây** ở mức 100% mặc định sẽ dùng các tham số màu của preset Forest Overcast. Preset giữ 50% sắc nguồn theo giờ và dịu 35% sắc ánh trời ở đỉnh đường cong, giữ nguyên luma tuyến tính của hai nguồn. Chọn **Trời nhiều mây**, đến bậc đá lúc 07:00, 16:30 hoặc 18:30 rồi so 0% và 100%. Đường cong **Phase Color By Hour** trong resource Weather đưa hiệu ứng về 0 quanh buổi trưa và ban đêm. Biome khác có thể đặt đường cong và mức riêng. Preset ánh sáng trước v164 thiếu thanh này sẽ mở ở 0%.

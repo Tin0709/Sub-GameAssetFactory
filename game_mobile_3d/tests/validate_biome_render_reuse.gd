@@ -3,6 +3,7 @@ extends SceneTree
 const FOREST_SCENE := preload("res://scenes/WorldMap.tscn")
 const PORTABLE_SCENE := preload("res://scenes/maps/m2_v1/MeadowBiomeReview.tscn")
 const MEADOW := preload("res://assets/graphics/biomes/meadow.tres")
+const AMBIENT_RECIPE := preload("res://scripts/world_map_ambient_recipe.gd")
 var failures: Array[String] = []
 var checks := 0
 
@@ -26,6 +27,11 @@ func run() -> void:
 	var showcase = forest.showcase
 	var forest_settings = forest.biome_graphics
 	check(forest.map_ready and forest_settings.use_forest_reference, "F5 uses Forest preset")
+	check(AMBIENT_RECIPE.matches(AMBIENT_RECIPE.identity()) and not AMBIENT_RECIPE.matches("")
+		and not AMBIENT_RECIPE.matches("gaf-ambient:unknown"), "Cache identity requires a known radiance recipe")
+	if RenderingServer.get_rendering_device() != null and RenderingServer.get_current_rendering_method() == &"mobile":
+		check(forest.terrain_light.installed and forest.player_light.cache_ready and showcase.air_light._grid_ready,
+			"Forest installs its verified terrain, actor and atmospheric lighting data")
 	var boulder = forest.get_node_or_null("PlayableBoulder")
 	if RenderingServer.get_rendering_device() != null and RenderingServer.get_current_rendering_method() == "mobile":
 		check(boulder != null and boulder.active, "F5 places the authored stone and enables its support")
@@ -340,6 +346,8 @@ func run() -> void:
 	var opened_compositor := camera.compositor
 	check(map.map_ready and map.geometry.cells.size() == 5632 and graphics != null,
 		"Second map uses imported geometry and portable controller")
+	check(map.terrain_irradiance_path.is_empty() and map.terrain_light.cache == null,
+		"An imported map without a bake does not load Forest irradiance data")
 	check(map.get_node_or_null("PlayableBoulder") == null, "A second map keeps its own placement data")
 	var gameplay_size := camera.size
 	map.set_review_view("overview")

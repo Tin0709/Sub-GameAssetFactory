@@ -50,6 +50,6 @@ static func matches(saved: Variant) -> bool:
 	if saved == current:
 		return true
 	# The former inline recipe and its first extraction produce the same sky.
-	var parts: PackedStringArray = saved.split(":", false, 2)
+	var parts: PackedStringArray = saved.split(":", true, 2)
 	return current == LEGACY_RECIPE and parts.size() == 2 \
 		and parts[0] in LEGACY_SCRIPTS and parts[1] == LEGACY_SHADER
