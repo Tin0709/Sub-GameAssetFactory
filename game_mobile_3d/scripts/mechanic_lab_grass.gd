@@ -77,9 +77,12 @@ func refresh_caps(fixtures: Node3D) -> void:
 		_support_bounds.append(_surface_bounds(collider))
 		_plant_surface(collider, false)
 	_flush_cell_batches()
+	var wind_active: bool = recovered_wind_enabled and grass_wind.configured
 	for index in range(floor_batches, get_child_count()):
-		_cap_batches.append(get_child(index) as MultiMeshInstance3D)
-	_refresh_grass_wind()
+		var batch := get_child(index) as MultiMeshInstance3D
+		_cap_batches.append(batch)
+		if wind_active and batch.get_meta("green_grass", false):
+			batch.extra_cull_margin = grass_wind.margin(batch.multimesh, batch.global_basis)
 
 
 func _plant_surface(collider: CollisionShape3D, allow_cover: bool) -> void:
@@ -110,8 +113,13 @@ func _plant_surface(collider: CollisionShape3D, allow_cover: bool) -> void:
 			var room := Vector2(half.x, half.z) - offset.abs()
 			var scale := minf(1.0, minf(room.x / maxf(0.01, reach.x), room.y / maxf(0.01, reach.z)))
 			var pose := Transform3D(axes * rotation.scaled(Vector3.ONE * scale), position)
-			var tile := Vector2i(floori(position.x / TILE), floori(position.z / TILE))
-			var batch: Dictionary = _groups.get_or_add(asset + "/" + str(tile), {"asset": asset, "transforms": [], "custom": []})
+			var key := asset
+			if asset not in forest_cover_species:
+				var tile := Vector2i(floori(position.x / TILE), floori(position.z / TILE))
+				key += "/" + str(tile)
+			if not _groups.has(key):
+				_groups[key] = {"asset": asset, "transforms": [], "custom": []}
+			var batch: Dictionary = _groups[key]
 			batch.transforms.append(pose)
 			batch.custom.append(Color(_rng.randf() * TAU, cell.x + 0.5, cell.y + 0.5, scale))
 			instance_count += 1
