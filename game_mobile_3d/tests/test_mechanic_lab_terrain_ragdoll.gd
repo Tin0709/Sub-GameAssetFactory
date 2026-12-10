@@ -1452,6 +1452,8 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 			"The fatal hit interrupts stagger while the sampled shoulders are still raised")
 	var peak_gap := 0.0
 	var floor_overlap := 0.0
+	var early_floor_overlap := 0.0
+	var early_floor_end_tick: int = pose.get("early_floor_end_tick", 0)
 	var landing_tick := -1
 	var previous_chest_height := INF
 	var peak_chest_rise := 0.0
@@ -1466,7 +1468,11 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 			landing_tick = frame
 		if zombie.ragdoll.running:
 			peak_gap = maxf(peak_gap, zombie.ragdoll.max_anchor_error())
-			floor_overlap = maxf(floor_overlap, -zombie.ragdoll.minimum_corner_y())
+			var overlap: float = -zombie.ragdoll.minimum_corner_y()
+			if frame < early_floor_end_tick:
+				early_floor_overlap = maxf(early_floor_overlap, overlap)
+			else:
+				floor_overlap = maxf(floor_overlap, overlap)
 			if first_shoulder_overlap < 0.0 and pose.has("first_shoulder_overlap_limit"):
 				var shoulder := zombie.ragdoll.bodies["Arm.R"] as PhysicalBone3D
 				var state := PhysicsServer3D.body_get_direct_state(shoulder.get_rid())
@@ -1481,6 +1487,9 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 				rebound = maxf(rebound, height - landed_low)
 	check(landing_tick >= 0 and not is_instance_valid(zombie) and floor_overlap < 0.014,
 		"The blade finisher corpse lands without excessive floor overlap and expires")
+	if early_floor_end_tick > 0:
+		check(early_floor_overlap < pose.early_floor_overlap_limit,
+			"The initial foot projection does not increase its existing floor overlap (%.3f m)" % early_floor_overlap)
 	var pose_name: String = BladeFinisherPose.keys()[pose_id]
 	if pose.has("landing_tick_limit"):
 		check(landing_tick >= 0 and landing_tick <= pose.landing_tick_limit,
@@ -2517,6 +2526,20 @@ func check_stagger_wall_landing() -> void:
 		"landing_tick_limit": 61,
 		"end_height_limit": 0.33,
 		"rebound_limit": 0.028,
+	})
+	# A brief change of supporting foot should not keep a rising torso pinned to the wall.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.47473126983643, 0.0199999995529652, -3.5334644317627),
+		"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+		"yaw": 0.586850166320801,
+		"phase": 0.5689098858833309,
+		"clip": &"Zombie_AS_Attack",
+		"gap_limit": 0.13,
+		"landing_tick_limit": 55,
+		"end_height_limit": 0.34,
+		"rebound_limit": 0.04,
+		"early_floor_end_tick": 23,
+		"early_floor_overlap_limit": 0.046,
 	})
 	for pose_id in [BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH]:
 		var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
