@@ -261,8 +261,9 @@ class ImportWorldMapTests(unittest.TestCase):
                             importer.main()
                             self.assertIn('res://assets/graphics/biomes/custom_valley.tres', scene.read_text())
                             self.assertIn('res://assets/graphics/biomes/meadow.tres', scene.read_text())
+                            self.assertIn("biome_atmosphere_base_y = 2.0", scene.read_text())
                             for property_name in ("biome_quality", "biome_start_hour",
-                                                  "biome_start_overcast", "biome_atmosphere_base_y"):
+                                                  "biome_start_overcast"):
                                 self.assertNotIn(f"{property_name} =", scene.read_text())
                             self.assertTrue(output.joinpath("runtime.json").exists())
                         else:
