@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=55 format=3]
+[gd_resource type="Resource" load_steps=56 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -225,6 +225,10 @@ point_count = 10
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 1), 0.0, 0.0, 0, 0, Vector2(0.34375, 1), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.5625, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(0.723958333, 1), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 10
 
+[sub_resource type="Curve" id="SunlitMistResponseHours"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.270833333, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.8), 0.0, 0.0, 0, 0, Vector2(0.3125, 0.8), 0.0, 0.0, 0, 0, Vector2(0.354166667, 0), 0.0, 0.0, 0, 0, Vector2(0.635416667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.8), 0.0, 0.0, 0, 0, Vector2(0.708333333, 0.8), 0.0, 0.0, 0, 0, Vector2(0.75, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 10
+
 [resource]
 script = ExtResource("profile")
 display_name = "Forest · Private reference"
@@ -378,6 +382,8 @@ mist_front_scatter_by_hour = SubResource("ForestMistFrontScatter")
 mist_rear_chroma = 0.58
 mist_rear_ambient_by_hour = SubResource("ForestMistRearAmbient")
 mist_sky_scatter_by_hour = SubResource("ForestMistSky")
+sunlit_mist_response_by_hour = SubResource("SunlitMistResponseHours")
+sunlit_mist_ambient_limit = 1.3
 mist_overcast_sky_scatter = 0.55
 mist_canopy_ambient_by_hour = SubResource("ForestMistCanopyAmbient")
 mist_dusk_sky_scatter_by_hour = SubResource("ForestDuskMistSky")

@@ -5577,6 +5577,9 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 			slider.editable = directional_air.east_available()
 		if effect == &"sunlit_mist":
 			slider.editable = directional_air.available()
+		if effect == &"sunlit_mist_response":
+			slider.editable = directional_air.available() and _biome_profile != null \
+				and _biome_profile.sunlit_mist_response_by_hour != null
 			slider.tooltip_text = "Compare the 33% default against 24% at 07:00 or 16:30. Adds scattered sunlight behind canopy gaps; fades to zero at noon and night." if slider.editable else "Requires the verified private canopy field and the Mobile renderer."
 		if effect == &"foot_contact":
 			slider.editable = player_contact.available()
