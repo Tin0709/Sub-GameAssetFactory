@@ -3873,7 +3873,8 @@ func _project_stagger_anchors_above_floor() -> void:
 		# arm braces on a wall, allow the turn to release a deeply pinned foot.
 		var centre := start.origin + leg.center_of_mass
 		var corner_velocity := leg.linear_velocity + leg.angular_velocity.cross(corner - centre)
-		if corner_velocity.y * leg.step < overlap - limit:
+		var pinned_foot := corner_velocity.y * leg.step < overlap - limit
+		if pinned_foot:
 			if overlap < STAGGER_BRACED_FOOT_OVERLAP:
 				continue
 			var arm_braced := false
@@ -3912,6 +3913,13 @@ func _project_stagger_anchors_above_floor() -> void:
 		if (_test_projection_motion(joint.body, midway, Vector3.ZERO, floor.get_rid())
 				or _test_projection_motion(joint.body, target, Vector3.ZERO, floor.get_rid())):
 			continue
+		if pinned_foot:
+			# Turning the leg moves the lever arm at the hip. Preserve part of
+			# the hip's vertical velocity so the next solve can continue the roll.
+			var lever := joint.child_frame.origin - leg.center_of_mass_local
+			var lever_change := leg.transform.basis * lever - target.basis * lever
+			var hip_velocity_change := leg.angular_velocity.cross(lever_change)
+			leg.linear_velocity += Vector3.UP * hip_velocity_change.y * 0.5
 		leg.transform = target
 
 
