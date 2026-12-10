@@ -537,7 +537,9 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 		return
 	var test_corner := age >= STAGGER_CORNER_SLIP_DELAY and chest_height > STAGGER_CORNER_SLIP_CHEST_HEIGHT \
 		and absf(chest.linear_velocity.y) < STAGGER_WALL_BRACE_MAX_VERTICAL_SPEED
-	var test_single := age >= STAGGER_SINGLE_SLIP_DELAY and chest_height > STAGGER_SINGLE_SLIP_CHEST_HEIGHT \
+	# Find the planted brace after the normal landing solve has accepted the floor support.
+	var test_single := floor_landing_confirmed and age >= STAGGER_SINGLE_SLIP_DELAY \
+		and chest_height > STAGGER_SINGLE_SLIP_CHEST_HEIGHT \
 		and absf(chest.linear_velocity.y) < STAGGER_SINGLE_SLIP_MAX_VERTICAL_SPEED
 	var braced := false
 	var cross_braced := false
