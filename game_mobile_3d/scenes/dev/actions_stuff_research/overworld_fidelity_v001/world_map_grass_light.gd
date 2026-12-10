@@ -178,9 +178,9 @@ func apply(materials:Array[ShaderMaterial],enabled:bool,edge_sampling:bool, stan
 			_flower_materials.append(material)
 	active=not _records.is_empty()
 	edge_sampling_active=active and edge_sampling
-	if standalone_profile == null:
-		if world.terrain_light != null:
-			bind_regional_sky(world.terrain_light)
+	var terrain: Node = world.get("terrain_light") if standalone_profile == null else null
+	if terrain != null:
+		bind_regional_sky(terrain)
 		sync()
 
 func bind_regional_sky(transport: Node) -> void:
@@ -212,7 +212,10 @@ func _flower_sky_tint(open_return: float, overcast: float) -> Vector4:
 
 func _sync_clouds() -> void:
 	var look: Node = world.look
-	var ground: ShaderMaterial = look.terrain_materials[0][3]
+	var ground: ShaderMaterial = look.materials.get(&"grass_block") if look.terrain_materials.is_empty() \
+		else look.terrain_materials[0][3]
+	if ground == null:
+		return
 	var enabled: bool = look.direct_clouds_active()
 	var field: Texture2D = ground.get_shader_parameter("cloud_field")
 	var shape: Variant = ground.get_shader_parameter("cloud_shape")
@@ -348,7 +351,7 @@ func sync_root_palette() -> void:
 		row.material.set_shader_parameter("study_grass_root_palette", palette)
 
 func _sync_ground_sky()->void:
-	var terrain=world.terrain_light
+	var terrain: Node = world.get("terrain_light")
 	var blend:float=world.showcase.grass_sky_fill_mix_scale()
 	var state:=Vector4.ZERO
 	if blend>0. and terrain!=null and terrain.is_active():

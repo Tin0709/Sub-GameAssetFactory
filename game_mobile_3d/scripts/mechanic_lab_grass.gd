@@ -1,0 +1,130 @@
+extends "res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_plants.gd"
+
+var _ground_bounds: AABB
+var _support_bounds: Array[AABB] = []
+var _cap_batches: Array[MultiMeshInstance3D] = []
+
+
+func setup_lab(lab: Node3D, ground: CollisionShape3D) -> bool:
+	if not ground.shape is BoxShape3D or not OS.has_feature("editor"):
+		return false
+	bundle = READER.new()
+	var path := READER.default_path()
+	var research := OS.get_environment("MD2_RESEARCH_ROOT")
+	if not research.is_empty():
+		path = research.path_join("godot_lab/overworld_fidelity_v001/bundle.private.json")
+	if bundle.read(path).is_empty():
+		return false
+	for name: String in MEDIUM + [GRASSES[0], GRASSES[1]]:
+		if not bundle.meshes.has(name):
+			return false
+	world = lab
+	player = lab.get_node("Actors/Player") as CharacterBody3D
+	process_physics_priority = 4
+	process_priority = 1
+	forest_cover_species = ForestCover.load_into(bundle)
+	for material: ShaderMaterial in bundle.materials:
+		_native_wind_intensities[material.get_instance_id()] = float(material.get_shader_parameter("wind_intensity"))
+	grass_splay = GRASS_SPLAY.new()
+	grass_splay.setup(bundle)
+	grass_wind = GRASS_WIND.new()
+	grass_wind.setup(bundle)
+	grass_light = GRASS_LIGHT.new()
+	grass_light.setup(world, bundle)
+	_ground_bounds = _surface_bounds(ground)
+	_support_bounds.append(_ground_bounds)
+	interaction = Spring.new(maxf(_ground_bounds.size.x, _ground_bounds.size.z) + 4.0, true)
+	interaction.reuse_previous_upload = true
+	interaction.surface_height_provider = _surface_height
+	_cluster.seed = 8291
+	_cluster.frequency = 0.075
+	_cluster.fractal_octaves = 2
+	_build_native_patches()
+	_plant_surface(ground, true)
+	_prepare_materials()
+	for material: ShaderMaterial in materials:
+		material.set_shader_parameter("ground_mask_enabled", false)
+	_refresh_grass_lighting()
+	_flush_cell_batches()
+	_refresh_grass_wind()
+	if player.has_signal(&"presentation_reset"):
+		player.connect(&"presentation_reset", reset)
+	return true
+
+
+func set_grass_visible(value: bool) -> void:
+	if visible == value:
+		return
+	visible = value
+	set_process(value)
+	set_physics_process(value)
+	if value:
+		reset()
+
+
+func refresh_caps(fixtures: Node3D) -> void:
+	for batch: MultiMeshInstance3D in _cap_batches:
+		instance_count -= batch.multimesh.instance_count
+		batch.free()
+	_cap_batches.clear()
+	_support_bounds.assign([_ground_bounds])
+	batch_count = get_child_count()
+	var floor_batches := batch_count
+	for fixture: Node in fixtures.get_children():
+		var collider := fixture.get_node_or_null("Collision") as CollisionShape3D
+		if collider == null or collider.disabled or not collider.shape is BoxShape3D:
+			continue
+		_support_bounds.append(_surface_bounds(collider))
+		_plant_surface(collider, false)
+	_flush_cell_batches()
+	for index in range(floor_batches, get_child_count()):
+		_cap_batches.append(get_child(index) as MultiMeshInstance3D)
+	_refresh_grass_wind()
+
+
+func _plant_surface(collider: CollisionShape3D, allow_cover: bool) -> void:
+	var box := collider.shape as BoxShape3D
+	var half := box.size * 0.5
+	var cells := Vector2i(ceili(box.size.x), ceili(box.size.z))
+	var cell_size := Vector2(box.size.x / cells.x, box.size.z / cells.y)
+	var frame := collider.global_transform
+	var axes := frame.basis.orthonormalized()
+	_rng.seed = hash(frame.origin) + 110826
+	for z in cells.y:
+		for x in cells.x:
+			var offset := (Vector2(x, z) + Vector2(0.5, 0.5)) * cell_size - Vector2(half.x, half.z)
+			offset += Vector2(_rng.randf_range(-0.09, 0.09), _rng.randf_range(-0.09, 0.09)) * cell_size
+			var position := frame * Vector3(offset.x, half.y, offset.y)
+			var cell := Vector2i(floori(position.x), floori(position.z))
+			var asset := _patch_name(_rng.randi_range(0, 5))
+			var yaw := _rng.randf() * TAU
+			if allow_cover and not forest_cover_species.is_empty():
+				var clustered := _cluster.get_noise_2dv(Vector2(cell)) > 0.08
+				if posmod(hash(cell), 1000) < (28 if clustered else 7):
+					asset = forest_cover_species[posmod(hash(cell + Vector2i(741, 129)), forest_cover_species.size())]
+					yaw = float(posmod(hash(cell + Vector2i(593, 827)), 4)) * PI * 0.5
+			var rotation := Basis(Vector3.UP, yaw)
+			var mesh: Mesh = bundle.meshes[asset]
+			var silhouette := Transform3D(rotation, Vector3.ZERO) * mesh.get_aabb()
+			var reach := silhouette.position.abs().max(silhouette.end.abs())
+			var room := Vector2(half.x, half.z) - offset.abs()
+			var scale := minf(1.0, minf(room.x / maxf(0.01, reach.x), room.y / maxf(0.01, reach.z)))
+			var pose := Transform3D(axes * rotation.scaled(Vector3.ONE * scale), position)
+			var tile := Vector2i(floori(position.x / TILE), floori(position.z / TILE))
+			var batch: Dictionary = _groups.get_or_add(asset + "/" + str(tile), {"asset": asset, "transforms": [], "custom": []})
+			batch.transforms.append(pose)
+			batch.custom.append(Color(_rng.randf() * TAU, cell.x + 0.5, cell.y + 0.5, scale))
+			instance_count += 1
+
+
+static func _surface_bounds(collider: CollisionShape3D) -> AABB:
+	var size := (collider.shape as BoxShape3D).size
+	return collider.global_transform * AABB(-size * 0.5, size)
+
+
+func _surface_height(x: float, z: float) -> float:
+	var height := -INF
+	for bounds: AABB in _support_bounds:
+		if x >= bounds.position.x and x <= bounds.end.x and z >= bounds.position.z and z <= bounds.end.z:
+			height = maxf(height, bounds.end.y)
+	return height

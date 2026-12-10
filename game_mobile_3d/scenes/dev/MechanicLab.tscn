@@ -163,6 +163,15 @@ offset_bottom = 218.0
 focus_mode = 0
 tooltip_text = "Đổi bề mặt để thử bụi, mảnh văng và tiếng chạm đất của đòn bổ."
 
+[node name="MD2GrassToggle" type="CheckButton" parent="HUD"]
+offset_left = 194.0
+offset_top = 184.0
+offset_right = 435.0
+offset_bottom = 218.0
+focus_mode = 0
+text = "Cỏ MD2"
+tooltip_text = "Bật hoặc tắt cỏ trên các mặt nền của Lab. Phím G."
+
 [node name="ArenaLayout" type="OptionButton" parent="HUD"]
 offset_left = 18.0
 offset_top = 244.0

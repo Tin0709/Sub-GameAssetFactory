@@ -73,6 +73,7 @@ const ZombieStepDust := preload("res://scripts/mechanic_lab_zombie_step_dust.gd"
 const LabZombie := preload("res://scripts/mechanic_lab_zombie.gd")
 const LabZombieGroup := preload("res://scripts/mechanic_lab_zombies.gd")
 const MovementWind := preload("res://scripts/mechanic_lab_movement_wind.gd")
+const LabGrass := preload("res://scripts/mechanic_lab_grass.gd")
 const PrivateOverworldBundle := preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/private_bundle.gd")
 const Sword := preload("res://scripts/mechanic_lab_sword.gd")
 const CurvedGreatsword := preload("res://scripts/mechanic_lab_curved_greatsword.gd")
@@ -316,6 +317,7 @@ var _lab_audio_mix: LabAudioMix
 var _zombie_step_dust: ZombieStepDust
 var _floor_snap_contact := KinematicCollision3D.new()
 var _floor_surface := "grass"
+var _lab_grass: LabGrass
 var _gauntlet_impact_marks: ImpactMarks
 var _movement_dust: MovementDust
 var _movement_wind: MovementWind
@@ -717,6 +719,7 @@ func _ready() -> void:
 	_setup_impact_fx_controls()
 	_setup_audio_mix_controls()
 	_setup_ragdoll_physics_controls()
+	_setup_md2_grass()
 	_setup_tuning_presets()
 	if is_instance_valid(showcase.mist):
 		showcase.mist.prepare_visible_receivers()
@@ -1743,6 +1746,20 @@ func _setup_floor_surfaces() -> Texture2DArray:
 		picker.item_selected.connect(_select_floor_surface)
 	return tiles
 
+func _setup_md2_grass() -> void:
+	var toggle: CheckButton = $HUD/MD2GrassToggle
+	var grass := LabGrass.new()
+	grass.name = "MD2Grass"
+	add_child(grass)
+	if not grass.setup_lab(self, $Ground/Collision):
+		grass.free()
+		toggle.disabled = true
+		toggle.tooltip_text = "Thiếu dữ liệu cỏ MD2 đã xác minh trong MD2 Research."
+		return
+	_lab_grass = grass
+	toggle.set_pressed_no_signal(true)
+	toggle.toggled.connect(_lab_grass.set_grass_visible)
+
 func _select_floor_surface(index: int) -> void:
 	var surface: String = FLOOR_SURFACES[index]
 	if surface == _floor_surface:
@@ -1803,6 +1820,8 @@ func _select_arena_layout(index: int) -> bool:
 			return false
 		var bounds: Array[AABB] = fixtures.active_bounds()
 		$Zombies.set_lab_spawn_obstacles(bounds, fixtures.get_children())
+		if _lab_grass != null:
+			_lab_grass.refresh_caps(fixtures)
 		if _zombie_step_dust != null:
 			_zombie_step_dust.set_wall_bounds(bounds)
 		_spark_wall_frame = -1
@@ -4143,6 +4162,11 @@ func _input(_event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _handle_combat_view_shortcut(event, get_viewport()):
 		return
+	if event is InputEventKey and event.physical_keycode == KEY_G and event.pressed and not event.echo \
+			and not event.shift_pressed and is_instance_valid(_lab_grass):
+		$HUD/MD2GrassToggle.button_pressed = not $HUD/MD2GrassToggle.button_pressed
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.physical_keycode == KEY_T and event.pressed and not event.echo:
 		var next_hour: float = TIME_PRESETS[0]
 		for preset: float in TIME_PRESETS:
@@ -4401,6 +4425,7 @@ func _capture_tuning() -> Dictionary:
 	var settings := {
 		"base_zombie": $HUD/BaseZombieToggle.button_pressed,
 		"arena_layout": $ArenaFixtures.get_child_count(),
+		"md2_grass": $HUD/MD2GrassToggle.button_pressed,
 	}
 	for key: String in PRESET_RANGES:
 		settings[key] = (get_node(PRESET_RANGES[key]) as Range).value
@@ -4433,6 +4458,8 @@ func _apply_tuning(settings: Dictionary) -> bool:
 		picker.select(index)
 		picker.item_selected.emit(index)
 	$HUD/BaseZombieToggle.button_pressed = values.base_zombie
+	if _lab_grass != null:
+		$HUD/MD2GrassToggle.button_pressed = values.md2_grass
 	return true
 
 func _preset_index_available(picker: OptionButton, index: Variant) -> bool:
@@ -4443,6 +4470,8 @@ func _tuning_problem(values: Dictionary) -> String:
 		return "Bố cục sân đã lưu hiện không khả dụng."
 	if not values.base_zombie is bool:
 		return "Thiết lập zombie trong preset không hợp lệ."
+	if not values.md2_grass is bool:
+		return "Thiết lập cỏ trong preset không hợp lệ."
 	for key: String in PRESET_RANGES:
 		var value: Variant = values[key]
 		if not (value is float or value is int) or not is_finite(float(value)):
