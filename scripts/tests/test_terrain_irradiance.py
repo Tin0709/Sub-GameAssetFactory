@@ -20,3 +20,9 @@ class TerrainTraceTests(unittest.TestCase):
         hits, normals = scene.trace(origins, directions)
         np.testing.assert_array_equal(hits, [0, 0, 0, -1, 0])
         np.testing.assert_array_equal(normals, [[0, 1, 0], [1, 0, 0], [0, 0, 0], [0, 0, 0], [0, -1, 0]])
+
+    def test_entry_at_a_shared_corner_uses_its_exposed_face(self):
+        scene = Scene([(0, 0, 0), (1, 0, 0), (2, 4, 0)], [0., 0., 0.], np.zeros((3, 3)))
+        hits, normals = scene.trace([[1., .5, .5]], [[3., -1., 0.]])
+        np.testing.assert_array_equal(hits, [1])
+        np.testing.assert_array_equal(normals, [[0, 1, 0]])
