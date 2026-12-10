@@ -30,9 +30,31 @@ func mean_color(source:BaseMaterial3D,grade:int,contrast:float)->Vector3:
 	return mean/float(im.get_width()*im.get_height())
 func run()->void:
 	var args:=OS.get_cmdline_user_args()
-	if args.size()!=1 or DirAccess.dir_exists_absolute(args[0]):quit(2);return
-	var out:=args[0];DirAccess.make_dir_recursive_absolute(out)
-	var w=load("res://scenes/WorldMap.tscn").instantiate();root.add_child(w)
+	if (args.size() not in [1, 2] or not args[0].is_absolute_path()
+			or DirAccess.dir_exists_absolute(args[0])):quit(2);return
+	var scene_path := args[1] if args.size() == 2 else "res://scenes/WorldMap.tscn"
+	var source_scene := load(scene_path) as PackedScene
+	if source_scene == null:
+		quit(2)
+		return
+	var w = source_scene.instantiate()
+	if not w.has_method("_uses_portable_biome"):
+		w.free()
+		quit(2)
+		return
+	w.terrain_irradiance_path = ""
+	root.add_child(w)
+	if not w.map_ready or w.look.terrain_materials.is_empty():
+		w.free()
+		quit(2)
+		return
+	w.showcase.set_hour(12.)
+	w.showcase.set_weather(0., 0.)
+	var out := args[0]
+	if DirAccess.make_dir_recursive_absolute(out) != OK:
+		w.free()
+		quit(2)
+		return
 	w.set_grove_visible(false,w.player.global_position)
 	var rows=[];var data:=PackedFloat32Array();var count:=0;var colors={};var fingerprints={}
 	for row in w.look.terrain_materials:
@@ -65,9 +87,12 @@ func run()->void:
 		for half in roundi(float(entry.height)*2.):
 			occupied.append([cell.x,cell.y*2+roundi(float(entry.base_y_offset)*2.)+half,cell.z]);side.append([a.x,a.y,a.z]);top.append([b.x,b.y,b.z])
 	var sun:DirectionalLight3D=w.get_node("Sun");var dir:=sun.global_basis.z.normalized()
-	var mean:Vector3=w.ambient._material.get_shader_parameter("center")
 	var env:Environment=w.get_node("WorldEnvironment").environment
-	var meta={"rows":rows,"count":count,"occupied":occupied,"side_colors":side,"top_colors":top,"offset":w.runtime.offset,"source_runtime_sha256":FileAccess.get_sha256(w.DATA),"material_fingerprints":fingerprints,"surface_recipe_sha256":FileAccess.get_sha256("res://materials/world_map_surface_v5.gdshaderinc"),"sun_direction":[dir.x,dir.y,dir.z],"sky_mean":[mean.x,mean.y,mean.z],"ambient_srgb":[env.ambient_light_color.r,env.ambient_light_color.g,env.ambient_light_color.b],"ambient_energy":env.ambient_light_energy,"scope":"Original GAF generated terrain, solid grid and face-average authored albedo"}
+	var linear := env.ambient_light_color.srgb_to_linear()
+	var mean := Vector3(linear.r, linear.g, linear.b) * env.ambient_light_energy
+	var meta={"rows":rows,"count":count,"occupied":occupied,"side_colors":side,"top_colors":top,"offset":w.runtime.offset,"source_runtime_sha256":FileAccess.get_sha256(w.map_layout_path),"material_fingerprints":fingerprints,"surface_recipe_sha256":FileAccess.get_sha256("res://materials/world_map_surface_v5.gdshaderinc"),"sun_direction":[dir.x,dir.y,dir.z],"sky_mean":[mean.x,mean.y,mean.z],"ambient_srgb":[env.ambient_light_color.r,env.ambient_light_color.g,env.ambient_light_color.b],"ambient_energy":env.ambient_light_energy,"scope":"Original GAF generated terrain, solid grid and face-average authored albedo"}
+	if w._uses_portable_biome():
+		meta["receiver_encoding"] = "portable-sky-transfer/1"
 	meta["ambient_recipe_identity"] = AmbientRecipe.identity()
 	FileAccess.open(out.path_join("vertices.bin"),FileAccess.WRITE).store_buffer(data.to_byte_array())
 	FileAccess.open(out.path_join("metadata.json"),FileAccess.WRITE).store_string(JSON.stringify(meta))

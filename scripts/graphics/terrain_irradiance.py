@@ -88,11 +88,15 @@ def receiver_origins(scene,points,epsilon=.01):
     raise ValueError('Receiver has no exposed origin in its tangential neighbourhood')
 
 
-def integrate(scene,points,rays,sun_direction,sky_mean):
+def incident_sky(dirs, mean):
+    return mean*(1+dirs[:,1,None]*np.array([.15,.25,.45])+.18*(dirs[:,0,None]*.616-dirs[:,2,None]*.788))
+
+
+def integrate(scene,points,rays,sun_direction,sky_mean,trace_sun=True):
     points=np.asarray(points,float);dirs=sphere(rays);mean=np.asarray(sky_mean,float)
     sun=np.asarray(sun_direction,float);sun=sun/np.linalg.norm(sun)
     if points.ndim!=2 or points.shape[1]!=6 or not np.isfinite(points).all() or not np.allclose(np.linalg.norm(points[:,3:],axis=1),1,atol=1e-4):raise ValueError('Finite unit-normal receivers required')
-    sky_radiance=mean*(1+dirs[:,1,None]*np.array([.15,.25,.45])+.18*(dirs[:,0,None]*.616-dirs[:,2,None]*.788))
+    sky_radiance=incident_sky(dirs,mean)
     origins=receiver_origins(scene,points)
     sky_out=[];sun_out=[];vis_out=[]
     for start in range(0,len(points),128):
@@ -109,6 +113,10 @@ def integrate(scene,points,rays,sun_direction,sky_mean):
         # Energy-bounded, original diffuse multibounce reserve. Zero incident
         # light remains zero, and black occluders contribute no colored reserve.
         sky/=np.maximum(1.-avg*(1.-visibility[:,None]),.05)
+        sky_out.append(sky)
+        vis_out.append(visibility)
+        if not trace_sun:
+            continue
         bounced=np.zeros((len(hit),3))
         lit=mask&(normal@sun>0)
         if np.any(lit):
@@ -121,8 +129,11 @@ def integrate(scene,points,rays,sun_direction,sky_mean):
             position=origin[lit]+direction*distance[:,None]+normal[lit]*.01
             shadow,_=scene.trace(position,np.broadcast_to(sun,position.shape))
             bounced[lit]=color[lit]*np.maximum(normal[lit]@sun,0)[:,None]*(shadow<0)[:,None]
-        sky_out.append(sky);sun_out.append((weight[:,:,None]*bounced.reshape(n,rays,3)).sum(1));vis_out.append(visibility)
-    return {'sky':np.concatenate(sky_out),'sun':np.concatenate(sun_out),'visibility':np.concatenate(vis_out)}
+        sun_out.append((weight[:,:,None]*bounced.reshape(n,rays,3)).sum(1))
+    result = {'sky':np.concatenate(sky_out),'visibility':np.concatenate(vis_out)}
+    if trace_sun:
+        result['sun'] = np.concatenate(sun_out)
+    return result
 
 
 def bake(source,output,rays):
@@ -135,10 +146,19 @@ def bake(source,output,rays):
     origins=receiver_origins(scene,unique)
     baseline=unique.astype(float)
     repaired=int(np.count_nonzero(np.linalg.norm(origins-(baseline[:,:3]+baseline[:,3:]*.01),axis=1)>1e-9))
-    started=time.monotonic();result=integrate(scene,unique,rays,meta['sun_direction'],meta['sky_mean'])
-    for name in ['sky','sun']:result[name][inverse].astype('<f4').tofile(output/(name+'.bin'))
+    portable = meta.get('receiver_encoding') == 'portable-sky-transfer/1'
+    started=time.monotonic()
+    result=integrate(scene,unique,rays,meta['sun_direction'],meta['sky_mean'],trace_sun=not portable)
+    if portable:
+        directions = sphere(rays)
+        clear = (np.maximum(unique[:, 3:] @ directions.T, 0) * (4.0/rays)) @ incident_sky(directions, meta['sky_mean'])
+        result['sky'] = np.clip(result['sky'] / np.maximum(clear, 1e-6), 0.0, 1.0)
+    for name in (['sky'] if portable else ['sky','sun']):
+        result[name][inverse].astype('<f4').tofile(output/(name+'.bin'))
     info={k:v for k,v in meta.items() if k not in ['occupied','side_colors','top_colors']}
-    info.update(rays=rays,unique_receivers=len(unique),receiver_origin_policy='empty_tangent_neighbourhood_v2',repaired_receivers=repaired,seconds=time.monotonic()-started,sky_min=float(result['sky'].min()),sky_max=float(result['sky'].max()),sun_max=float(result['sun'].max()),visibility_mean=float(result['visibility'].mean()),scope='Original GAF static diffuse transport; not native Lumen')
+    info.update(rays=rays,unique_receivers=len(unique),receiver_origin_policy='empty_tangent_neighbourhood_v2',repaired_receivers=repaired,seconds=time.monotonic()-started,sky_min=float(result['sky'].min()),sky_max=float(result['sky'].max()),visibility_mean=float(result['visibility'].mean()),scope='Original GAF static diffuse transport; not native Lumen')
+    if 'sun' in result:
+        info['sun_max'] = float(result['sun'].max())
     (output/'metadata.json').write_text(json.dumps(info,indent=2));print(json.dumps({k:v for k,v in info.items() if k!='rows'}))
 
 
