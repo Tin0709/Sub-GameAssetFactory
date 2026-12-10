@@ -7,6 +7,7 @@ import numpy as np
 
 
 GRID_SCALE = np.array([1., 2., 1.])
+TANGENT_AXES = ((1, 2), (0, 2), (0, 1))
 
 
 class LeafPlane(NamedTuple):
@@ -26,8 +27,7 @@ def index_shell(records, offset):
 
     grouped = defaultdict(list)
     for cell, clear in cells.items():
-        for axis in range(3):
-            tangent = tuple(index for index in range(3) if index != axis)
+        for axis, tangent in enumerate(TANGENT_AXES):
             for side in (-1, 1):
                 neighbor = list(cell)
                 neighbor[axis] += side
@@ -106,4 +106,3 @@ def diffuse_ratio(scene, origins, normals, directions, sky, planes):
         result[first:first+count] = np.divide(transmitted, open_terrain,
                                              out=np.ones_like(transmitted), where=open_terrain > 1e-9)
     return np.clip(result, 0., 1.)
-
