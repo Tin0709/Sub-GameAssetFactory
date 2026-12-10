@@ -18,6 +18,8 @@ var _grass_shade_color := Vector3.INF
 var _turf_ambient_color := Vector3.INF
 var _grass_root_tone := -1.
 var _grass_ground_tone := Vector2.INF
+var _grass_root_palette := Vector2.INF
+var _grass_root_tiles: Texture2DArray
 var _sky_height := -1.
 var _night_albedo := -1.
 var _twilight_ambient := -1.
@@ -75,6 +77,8 @@ func restore()->void:
 	_turf_ambient_color = Vector3.INF
 	_grass_root_tone = -1.
 	_grass_ground_tone = Vector2.INF
+	_grass_root_palette = Vector2.INF
+	_grass_root_tiles = null
 	_sky_height = -1.
 	_night_albedo = -1.
 	_twilight_ambient = -1.
@@ -160,7 +164,7 @@ func apply(materials:Array[ShaderMaterial],enabled:bool,edge_sampling:bool, stan
 			variants[features]=variant
 		var shader:Shader=variants[features]
 		_records.append({"material":material,"original":source,"variant":shader,
-			"night_turf_weight":material.get_meta("night_turf_weight",1.)})
+			"turf":turf,"night_turf_weight":material.get_meta("night_turf_weight",1.)})
 		material.shader=shader
 		if edge_sampling:
 			material.set_shader_parameter("edge_atlas", coverage if coverage != null else edge_atlas)
@@ -240,6 +244,7 @@ func sync()->void:
 	if not active:return
 	_sync_clouds()
 	_sync_ground_sky()
+	sync_root_palette()
 	if not _flower_materials.is_empty():
 		var sunlight: Vector4 = world.showcase.flower_sun_response()
 		if sunlight != _petal_sun:
@@ -324,6 +329,23 @@ func sync()->void:
 		_direct_light = direct_light
 		for row: Dictionary in _records:
 			row.material.set_shader_parameter("study_grass_direct_light", direct_light)
+
+func sync_root_palette() -> void:
+	if not active:
+		return
+	var palette: Vector2 = world.showcase.source_grass_root_palette()
+	var tiles: Texture2DArray = world.showcase._source_terrain_tiles if palette.x > 0. else null
+	var tiles_changed := tiles != _grass_root_tiles
+	if palette == _grass_root_palette and not tiles_changed:
+		return
+	_grass_root_palette = palette
+	_grass_root_tiles = tiles
+	for row: Dictionary in _records:
+		if not row.turf:
+			continue
+		if tiles_changed:
+			row.material.set_shader_parameter("study_grass_root_tiles", tiles)
+		row.material.set_shader_parameter("study_grass_root_palette", palette)
 
 func _sync_ground_sky()->void:
 	var terrain=world.terrain_light

@@ -239,6 +239,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"source_path_edge_filter": ["Ổn định mép lối đất", 1.],
 	&"source_grass_atlas_blend": ["Phối texture khối cỏ", 1.],
 	&"source_grass_top_match": ["Texture mặt trên khối cỏ", 1.],
+	&"source_grass_root_match": ["Chân cỏ theo mặt nền", 1.],
 	&"source_path_atlas_blend": ["Vân lối đất", 1.],
 	&"source_stone_atlas_blend": ["Vân đá theo atlas", 1.],
 	&"night_spatial_sky": ["Night terrain bounce (preview)", 1.],
@@ -421,7 +422,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 256
+const LIGHTING_MIX_VERSION := 257
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -2665,6 +2666,9 @@ func set_source_terrain(enabled: bool) -> bool:
 	var grass_top_match: HSlider = _lighting_sliders.get(&"source_grass_top_match")
 	if grass_top_match != null:
 		grass_top_match.editable = _source_grass_top_match_available()
+	var grass_root_match: HSlider = _lighting_sliders.get(&"source_grass_root_match")
+	if grass_root_match != null:
+		grass_root_match.editable = _source_grass_root_match_available()
 	for entry: Array in [[&"source_path_atlas_blend", &"alternate_path"], [&"source_stone_atlas_blend", &"alternate_stone"]]:
 		var slider: HSlider = _lighting_sliders.get(entry[0])
 		if slider != null:
@@ -4035,7 +4039,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 249 and effect == &"source_grass_atlas_blend":
 			missing_value = 0.
-		if version < 256 and effect == &"source_grass_top_match":
+		if (version < 256 and effect == &"source_grass_top_match") \
+				or (version < 257 and effect == &"source_grass_root_match"):
 			missing_value = 0.
 		if version < 250 and effect in [&"source_path_atlas_blend", &"source_stone_atlas_blend"]:
 			missing_value = 0.
@@ -4350,6 +4355,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and _source_grass_atlas_blend_available()
 		if effect == &"source_grass_top_match":
 			slider.editable = slider.editable and _source_grass_top_match_available()
+		if effect == &"source_grass_root_match":
+			slider.editable = slider.editable and _source_grass_root_match_available()
 		if effect == &"source_path_atlas_blend":
 			slider.editable = slider.editable and _source_ground_atlas_blend_available(&"alternate_path")
 		if effect == &"source_stone_atlas_blend":
@@ -4389,7 +4396,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		_sync_stone_texture_filter()
 		if changed_effect != &"":
 			return
-	if changed_effect in [&"", &"source_grass_atlas_blend", &"source_grass_top_match"]:
+	if changed_effect in [&"", &"source_grass_atlas_blend", &"source_grass_top_match", &"source_grass_root_match"]:
 		_sync_source_grass_atlas_blend()
 		if changed_effect != &"":
 			return
@@ -5204,6 +5211,17 @@ func _source_grass_atlas_blend_available() -> bool:
 func _source_grass_top_match_available() -> bool:
 	return _source_grass_atlas_blend_available() and _biome_profile.source_grass_top_atlas_scale > 1.
 
+func _source_grass_root_match_available() -> bool:
+	return _source_grass_atlas_blend_available() and plants != null and plants.grass_light != null \
+		and plants.grass_light.active and is_finite(_biome_profile.source_grass_root_contact_ev) \
+		and _biome_profile.source_grass_root_contact_ev > 0.
+
+func source_grass_root_palette() -> Vector2:
+	if not _source_grass_root_match_available():
+		return Vector2.ZERO
+	var amount := clampf(level.look._source_grass_top_atlas_blend * _lighting_scale(&"source_grass_root_match"), 0., 1.)
+	return Vector2(amount, amount * clampf(_biome_profile.source_grass_root_contact_ev, 0., .6))
+
 func _sync_source_grass_atlas_blend() -> void:
 	if level == null or level.look == null:
 		return
@@ -5216,6 +5234,8 @@ func _sync_source_grass_atlas_blend() -> void:
 		amount = authored * strength
 		top_amount = lerpf(authored, matched, _lighting_scale(&"source_grass_top_match")) * strength
 	level.look.set_source_grass_atlas_blend(amount, top_amount)
+	if plants != null and plants.grass_light != null:
+		plants.grass_light.sync_root_palette()
 
 func _source_ground_atlas_blend_available(tile: StringName) -> bool:
 	if not source_terrain_active or _source_terrain_tiles == null or _biome_profile == null:

@@ -32,6 +32,8 @@ uniform float study_twilight_ground_ambient = 1.0;
 uniform vec3 study_grass_shade_color = vec3(0.0);
 uniform float study_grass_root_tone = 0.0;
 uniform vec2 study_grass_ground_tone = vec2(0.0);
+uniform vec2 study_grass_root_palette = vec2(0.0);
+uniform sampler2DArray study_grass_root_tiles : source_color, filter_linear_mipmap, repeat_enable;
 uniform float study_grass_sky_height = 0.0;
 uniform float study_grass_night_albedo = 0.0;
 uniform float study_grass_shadow_height = 1.0;
@@ -206,7 +208,23 @@ void vertex(){
 	if(tinted_grass)NORMAL=normalize(NORMAL*0.35+vec3(0.0,0.65,0.0));
 #endif
 	wrapped_normal_world=normalize(MODEL_NORMAL_MATRIX*NORMAL);
-	root_color=textureLod(ground_atlas,mix(ground_uv.xy,ground_uv.zw,fract(vec2(root.x,-root.z))),0.0).rgb;
+	vec2 root_uv = vec2(root.x, -root.z);
+	float palette_mix = 0.0;
+#ifdef GAF_REFERENCE_GRASS_LIGHTING
+	if (tinted_grass && !IN_SHADOW_PASS) {
+		palette_mix = study_grass_root_palette.x;
+	}
+#endif
+	if (palette_mix < 1.0) {
+		root_color = textureLod(ground_atlas, mix(ground_uv.xy, ground_uv.zw, fract(root_uv)), 0.0).rgb;
+	}
+#ifdef GAF_REFERENCE_GRASS_LIGHTING
+	if (palette_mix > 0.0) {
+		// Layer 5 is the alternate grass top in the terrain array.
+		vec3 top_color = textureLod(study_grass_root_tiles, vec3(root_uv, 5.0), 0.0).rgb;
+		root_color = palette_mix >= 1.0 ? top_color : mix(root_color, top_color, palette_mix);
+	}
+#endif
 }
 void fragment(){
 	vec4 texel=texture(atlas,UV);
@@ -273,6 +291,9 @@ void fragment(){
 #ifdef GAF_REFERENCE_GRASS_LIGHTING
 	float dawn_turf = tinted_grass ? gaf_dawn_turf_weight(foliage_world, CAMERA_POSITION_WORLD) : 0.0;
 	color = gaf_dawn_turf_chroma(color, vec3(1.21, 1.0, 1.08), 0.68 * dawn_turf);
+	if (tinted_grass && study_grass_root_palette.y > 0.0 && !IN_SHADOW_PASS) {
+		color *= exp2(-study_grass_root_palette.y * (1.0 - smoothstep(0.04, 0.54, height_fraction)));
+	}
 #endif
 	ALBEDO=color;ALPHA=texel.a;ALPHA_SCISSOR_THRESHOLD=cutoff;
 #ifdef GAF_GRASS_EDGE_SAMPLING

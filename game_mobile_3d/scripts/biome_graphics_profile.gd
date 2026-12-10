@@ -15,6 +15,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var source_grass_atlas_blend_by_hour: Curve
 ## Scale the alternate grass coverage on horizontal tops independently of the sides.
 @export_range(1., 3., .01) var source_grass_top_atlas_scale := 1.
+## Root contact attenuation in EV, paired with the alternate top tile on the grass adapter.
+@export_range(0., .6, .01) var source_grass_root_contact_ev := 0.
 ## Optional ground tiles in the verified local atlas. XY is the path, ZW is the stone.
 @export var source_ground_atlas_tiles := Vector4i(-1, -1, -1, -1)
 ## Native path contribution in the replacement tile, prepared in linear color.
