@@ -62,17 +62,17 @@ class Scene:
             planes = cells + (steps < 0)
             entries = np.divide(planes - starts[missing], rates,
                                 out=np.full_like(rates, -np.inf), where=rates != 0.)
-            earliest = entries.max(axis=1)
-            contact = (earliest >= -1e-12) & (earliest <= 1e-8)
-            boundary = np.abs(entries - np.where(contact, earliest, 0.)[:, None]) <= 1e-12
+            cell_entry = entries.max(axis=1)
+            contact = (cell_entry >= -1e-12) & (cell_entry <= 1e-8)
+            boundary = np.abs(entries - np.where(contact, cell_entry, 0.)[:, None]) <= 1e-12
             neighbors = cells[:, None, :] - np.eye(3, dtype=int)[None, :, :] * steps[:, :, None]
             indices = neighbors - self.low
             inside = np.all((indices >= 0) & (indices < self.high - self.low), axis=2)
             occupied = np.zeros(inside.shape, bool)
             occupied[inside] = self.grid[tuple(indices[inside].T)] >= 0
-            exits = contact[:, None] & boundary & ~occupied
-            axis = np.where(exits, abs(rates), -1.).argmax(axis=1)
-            rows = np.flatnonzero(exits.any(axis=1))
+            exposed_entry = contact[:, None] & boundary & ~occupied
+            axis = np.where(exposed_entry, abs(rates), -1.).argmax(axis=1)
+            rows = np.flatnonzero(exposed_entry.any(axis=1))
             normal[missing[rows], axis[rows]] = -steps[rows, axis[rows]]
         return result,normal
 
