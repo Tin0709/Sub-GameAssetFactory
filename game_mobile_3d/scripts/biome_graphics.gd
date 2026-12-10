@@ -39,6 +39,8 @@ var _settings_quality: OptionButton
 var _actor_ground_light: ActorGroundLight
 var _sun_course_slider: HSlider
 var _sun_course_drag_before := 1.
+var _surface_sun_slider: HSlider
+var _surface_sun_drag_before := 1.
 var _day_shadow_slider: HSlider
 var _day_shadow_drag_before := 1.
 var _shadow_edge_slider: HSlider
@@ -171,6 +173,21 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
 					&"sun_course_adjustment", _sun_course_drag_before)))
 		parent.add_child(_sun_course_slider)
+
+	if _choices.any(func(profile: Profile) -> bool: return profile.surface_sun_gain_by_hour != null):
+		_surface_sun_slider = HSlider.new()
+		_surface_sun_slider.name = "PortableSurfaceSun"
+		_surface_sun_slider.max_value = 1.
+		_surface_sun_slider.step = .05
+		_surface_sun_slider.value_changed.connect(func(value: float):
+			_world.showcase.set_lighting_scale(&"surface_sun", value))
+		_surface_sun_slider.drag_started.connect(func():
+			_surface_sun_drag_before = _world.showcase._lighting_scale(&"surface_sun"))
+		_surface_sun_slider.drag_ended.connect(func(changed: bool):
+			if changed:
+				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
+					&"surface_sun", _surface_sun_drag_before)))
+		parent.add_child(_surface_sun_slider)
 
 	if _choices.any(func(profile: Profile) -> bool: return profile.day_shadow_shape_by_hour != null):
 		_day_shadow_slider = HSlider.new()
@@ -451,6 +468,9 @@ func _refresh_settings() -> void:
 	if _sun_course_slider != null:
 		_sun_course_slider.set_value_no_signal(_world.showcase._lighting_scale(&"sun_course_adjustment"))
 		_sun_course_slider.editable = _has_sun_course(_profile) and _world.look.stage == 2
+	if _surface_sun_slider != null:
+		_surface_sun_slider.set_value_no_signal(_world.showcase._lighting_scale(&"surface_sun"))
+		_surface_sun_slider.editable = _profile.surface_sun_gain_by_hour != null and _world.look.stage == 2
 	if _day_shadow_slider != null:
 		_day_shadow_slider.set_value_no_signal(_world.showcase._lighting_scale(&"day_shadow_shape"))
 		_day_shadow_slider.editable = _profile.day_shadow_shape_by_hour != null and _world.look.stage == 2
