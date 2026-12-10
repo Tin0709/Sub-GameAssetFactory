@@ -81,6 +81,23 @@ Quy trình trên đã chạy với `Testing.litematic` (50 × 50 m, 5.632 cell) 
 
 Khi chuyển sang preset không dùng spatial mist hoặc bloom thích ứng, renderer giải phóng bộ đệm riêng của hiệu ứng đó và dùng fog/glow tích hợp theo preset mới. Chuyển lại dựng lại hiệu ứng trên cùng camera. Với `Testing.litematic` ở 19:30 trên Forward Mobile/D3D12 (640 × 360), đổi sang Đồng cỏ giải phóng 2.017.840 byte bộ đệm do hai hiệu ứng quản lý. Quay lại Rìa rừng ẩm giữ giờ và khôi phục ảnh trùng từng pixel trong bài đo camera cố định.
 
+### Tạo bake ánh trời cho layout mới
+
+Với map đã import và dùng preset portable, bake tính phần ánh trời tới từng góc mặt khối dựa trên đá, đất và bậc địa hình xung quanh. Shader nhận màu và cường độ ánh môi trường của biome theo giờ và thời tiết khi chơi. Biome đặt mức ảnh hưởng trong **Biome Graphics → Lighting → Terrain Irradiance By Hour**. Shader dùng ánh môi trường thông thường nếu thiếu bake, bake sai layout hoặc vật liệu đã đổi, preset thiếu curve, hoặc chạy mức Nhẹ hay Compatibility.
+
+Từ thư mục `GameAssetFactory`, chạy với Python có NumPy. `$godot` trỏ tới tệp thực thi Godot và `$bakeWork` là một thư mục mới ở ngoài repo.
+
+```powershell
+$bakeWork = 'C:/Research/MapMoi-irradiance-v1'
+& $godot --headless --path game_mobile_3d --script res://tools/export_world_map_terrain_light.gd -- "$bakeWork/layout" res://scenes/maps/MapMoi.tscn
+python scripts/graphics/terrain_irradiance.py --source "$bakeWork/layout" --output "$bakeWork/bake"
+& $godot --headless --path game_mobile_3d --script res://tools/pack_world_map_terrain_light.gd -- "$bakeWork/bake" res://assets/maps/map_moi/terrain_irradiance-v1.local.res
+```
+
+Gán `res://assets/maps/map_moi/terrain_irradiance-v1.local.res` vào **Terrain Irradiance Path** của node gốc. Dùng tên mới nếu bake lại sau khi sửa layout. Giữ tệp `.res` này ở local.
+
+Trong **MeadowBiomeReview**, mở **Cài đặt → Địa hình & cây cỏ → Đá và mặt đất → Ánh trời theo địa hình**. So 0% và 100% gần X = 4,5, Z = −9,5 lúc 07:00 hoặc 16:30. Mức 100% dùng curve của preset Rìa rừng ẩm, giữ 0 quanh 12:00. Mức Cân bằng và Đầy đủ trên Mobile sử dụng bake. Khi so preset, Đồng cỏ dùng đường ánh môi trường thông thường vì chưa đặt curve.
+
 ### Kiểm tra map mới trước khi chỉnh riêng
 
 - Chạy scene vừa sinh và kiểm tra map với preset đã chọn, trước khi thêm đèn hoặc vùng sương. Rìa rừng ẩm có thể chạy spatial mist và adaptive bloom ngay từ scene do importer tạo. Dữ liệu bake của Forest thuộc bố cục Forest. Nếu map mới cần bake, dựng dữ liệu từ hình học của map đó.
