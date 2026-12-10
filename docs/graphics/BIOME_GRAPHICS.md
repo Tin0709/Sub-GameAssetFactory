@@ -171,6 +171,10 @@ Trong WorldMap, vào **L → Cài đặt → Sương & hiệu ứng → Sương 
 
 ## Độ mềm của bóng và chiều sâu không khí
 
+Preset **Rìa rừng ẩm** mở rộng vùng chuyển ở mép bóng nắng bằng bộ lọc đang có của Godot. Mở **Cài đặt → Đồ họa bản đồ → Độ mềm mép bóng theo giờ** và so 0% với 100% ở bậc đá lúc 07:00 hoặc 16:30. Mức mặc định nhân bán kính lọc với 1,32 ở buổi sáng và 1,16 ở buổi chiều, giữ độ đậm bóng theo biome. Hiệu ứng về trung tính ở 12:00, 19:30 và 22:00.
+
+Map Litematica áp dụng khi chọn **Rìa rừng ẩm** hoặc preset riêng có **Shadow Edge Blur By Hour**. Đường cong dùng giờ chia cho 24 trên trục ngang và phần tăng bán kính trên trục dọc. Hiệu chỉnh dùng trực tiếp shadow map của layout đang mở, kể cả map chưa có bake ánh sáng. Map có bake mép bóng phù hợp tiếp tục dùng được thanh **Mép bóng đá buổi chiều** để điều chỉnh riêng phần bù cục bộ. Preset đã lưu trước v259 thiếu thanh mới mở ở 0% để giữ diện mạo đã lưu.
+
 Trong **Biome Graphics → Lighting**, **Shadow Blur** và **Shadow Opacity** chỉnh bán kính lọc và độ đậm bóng nắng. Trong **Atmosphere and fog**, **Fog Depth Curve** chỉnh phân bố sương giữa hai mốc khoảng cách, **Fog Light Energy** chỉnh độ sáng của sương tích hợp. Spatial Mist vẫn dùng các tham số truyền sáng và tán xạ của vùng sương. Mức Nhẹ giữ đường cong và độ sáng của sương tích hợp.
 
 Map thử dùng cặp **1,55 / 0,74** cho bóng và **1,45 / 0,78** cho sương. Preset Đồng cỏ lưu hành vi cũ (**1,25 / 0,782** và **1,70 / 0,75**). Các giá trị của Rìa rừng ẩm là hiệu chỉnh GAF cho map thử. B và F8 có thể dùng để kiểm tra chính xác lúc nào preset đang điều khiển hình ảnh. Các phím thử nghiệm U/P của WorldMap thuộc chế độ tham chiếu Forest. [Thuộc tính sương Godot](https://docs.godotengine.org/en/stable/classes/class_environment.html#class-environment-property-fog-depth-curve) · [Thuộc tính bóng Godot](https://docs.godotengine.org/en/stable/classes/class_light3d.html#class-light3d-property-shadow-blur).
