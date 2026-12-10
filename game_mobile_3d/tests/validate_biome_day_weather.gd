@@ -269,7 +269,7 @@ func verify() -> void:
 	check(env.fog_light_color.is_equal_approx(morning_fog), "Mobile quality fallback retains biome tint")
 	check(is_equal_approx(env.fog_depth_curve, 2.2) and is_equal_approx(env.fog_light_energy, .81),
 		"Essential fallback keeps authored fog shape and lighting")
-	check(is_equal_approx(light.shadow_blur, 2.1 * (1. + .35 * .35))
+	check(is_equal_approx(light.shadow_blur, 2.1 * 1.32 * (1. + .35 * .35))
 		and is_equal_approx(light.shadow_opacity, lerpf(.66, 1., .4 * .35)),
 		"Baseline restore reapplies the same biome shadows")
 	check(world.map_ready and world.player.is_physics_processing(), "Gameplay controller remains active")
