@@ -2506,6 +2506,18 @@ func check_stagger_wall_landing() -> void:
 		"end_height_limit": 0.36,
 		"rebound_limit": 0.065,
 	})
+	# A trailing foot can still meet the floor after normal grip returns.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.9077907502394287, 0.0199999995529652, -3.8705675512551876),
+		"direction": Vector3(-0.376556042843048, 0, -0.9263938398966093),
+		"yaw": -1.5502774479569301,
+		"phase": 0.36361387626912406,
+		"clip": &"Zombie_AS_Attack",
+		"gap_limit": 0.21,
+		"landing_tick_limit": 61,
+		"end_height_limit": 0.33,
+		"rebound_limit": 0.028,
+	})
 	for pose_id in [BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH]:
 		var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
 		var offset := Vector3(0.0 if pose_id == BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT else -0.016, 0.0, -0.012)

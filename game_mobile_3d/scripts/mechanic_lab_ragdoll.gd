@@ -79,6 +79,8 @@ const STAGGER_SLIP_MIN_HEAD_RISE := 0.23
 const STAGGER_SLIP_MAX_VERTICAL_SPEED := 2.7
 const STAGGER_SLIP_FOOT_FRICTION_SCALE := 0.05
 const STAGGER_SLIP_ARM_FRICTION_SCALE := 0.25
+const STAGGER_SLIP_FOOT_OVERLAP := 0.03
+const STAGGER_SLIP_LIFT_RELEASE_SECONDS := 0.10
 const UNSHIFTED_STAGGER_CONTACT_FRACTION := 0.25
 const STAGGER_SIDE_ENTRY_STEP_FRACTION := 0.25
 const STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT := 0.85
@@ -180,6 +182,8 @@ var reconcile_stagger_shoulders := false
 var _stagger_wall_shoulder_fitted := false
 var _stagger_wall_brace_age := 0.0
 var _stagger_slip_support_age := 0.0
+var _stagger_slip_friction_restored_frame := -1
+var _localize_slipping_foot_lift := false
 var _stagger_slip_start_chest_height := 0.0
 var _stagger_slip_original_friction: Dictionary[String, float]
 var _stagger_wall_brace_head_friction := -1.0
@@ -235,6 +239,7 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 	floor_landing_confirmed = false
 	_stagger_wall_arm_poses.clear()
 	_restore_stagger_slip_friction()
+	_stagger_slip_friction_restored_frame = -1
 	_stagger_roll_contact_frame = -2
 	_stagger_roll_contact_wall = RID()
 	_stagger_roll_contact_kind = StaggerRollContact.FORECAST
@@ -561,6 +566,8 @@ func _stagger_weight_is_outside_feet(floor: Node) -> bool:
 
 
 func _restore_stagger_slip_friction() -> void:
+	if not _stagger_slip_original_friction.is_empty():
+		_stagger_slip_friction_restored_frame = Engine.get_physics_frames()
 	for name in _stagger_slip_original_friction:
 		bodies[name].friction = _stagger_slip_original_friction[name]
 	_stagger_slip_original_friction.clear()
@@ -2753,22 +2760,29 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 			_floor_impact_limb_share = maxf(floor_limb_share, share)
 	# Split the remaining lift when a foot is deeply below the verified floor
 	# plane. The native contact flag still comes from the solver.
-	var deep_foot := repair_corner and _has_buried_baby_foot()
+	var deep_foot := repair_corner and _has_buried_foot(BABY_CORNER_SHARED_LIFT_OVERLAP)
 	if early_baby_corner and Engine.get_physics_frames() - _last_baby_head_wall_contact_frame <= 1:
 		# A brief gap in the wall manifold can leave a deeply buried foot
 		# lifting the rest of the body during the first roll.
-		if _has_buried_baby_foot(BABY_CORNER_LOCAL_LIFT_DEPTH):
+		if _has_buried_foot(BABY_CORNER_LOCAL_LIFT_DEPTH):
 			deep_foot = true
 			_floor_impact_limb_share = maxf(_floor_impact_limb_share, BABY_CORNER_LOCAL_LIMB_SHARE)
 	var stagger_wall_roll := _stagger_roll_braced_at_wall()
+	var slipping := not _stagger_slip_original_friction.is_empty()
+	# A foot can still be clearing the floor just after the usual grip returns.
+	var grip_just_restored := _stagger_slip_friction_restored_frame >= _launch_frame \
+		and Engine.get_physics_frames() - _stagger_slip_friction_restored_frame \
+			<= roundi(STAGGER_SLIP_LIFT_RELEASE_SECONDS * Engine.physics_ticks_per_second)
+	_localize_slipping_foot_lift = (slipping or grip_just_restored) and _has_buried_foot(STAGGER_SLIP_FOOT_OVERLAP)
 	_localize_stagger_floor_lift = stagger_wall_roll
 	var limit_first_contact := _limit_first_contact_stretch
-	_limit_first_contact_stretch = limit_first_contact or stagger_wall_roll
-	super._project_floor_contact(deep_foot or stagger_wall_roll)
+	_limit_first_contact_stretch = limit_first_contact or stagger_wall_roll or _localize_slipping_foot_lift
+	super._project_floor_contact(deep_foot or stagger_wall_roll or _localize_slipping_foot_lift)
 	_limit_first_contact_stretch = limit_first_contact
 	_localize_stagger_floor_lift = false
+	_localize_slipping_foot_lift = false
 	_floor_impact_limb_share = floor_limb_share
-	if stagger_wall_roll or (recovering_floor_roll and _flat_floor_has_contact):
+	if slipping or stagger_wall_roll or (recovering_floor_roll and _flat_floor_has_contact):
 		var floor_box := _flat_floor.shape as BoxShape3D
 		if floor_box != null and floor_pose.basis.get_scale().is_equal_approx(Vector3.ONE):
 			# Anticipate a rotating corner entering the floor again, after
@@ -2865,8 +2879,10 @@ func _project_sloped_floor_contact(floor_pose: Transform3D, floor_half: Vector3)
 func _resolve_floor_anchor_lifts(lifts: Dictionary[PhysicalBone3D, float], depths: Dictionary[PhysicalBone3D, float],
 		shared_lift: float, slop: float, landing_blended: bool) -> void:
 	super._resolve_floor_anchor_lifts(lifts, depths, shared_lift, slop, landing_blended)
-	if _localize_stagger_floor_lift and shared_lift > STAGGER_WALL_ROLL_SHARED_LIFT:
-		# A buried foot should not lift a torso that is already clear.
+	var slipping_foot_needs_clearance := _localize_slipping_foot_lift \
+		and maxf(depths.get(bodies["Leg.L"], 0.0), depths.get(bodies["Leg.R"], 0.0)) >= shared_lift + slop - FLOOR_CONTACT_SLOP
+	if (_localize_stagger_floor_lift or slipping_foot_needs_clearance) and shared_lift > STAGGER_WALL_ROLL_SHARED_LIFT:
+		# Keep the lift local when a foot is buried and the upper body can keep falling.
 		_distribute_floor_lift(lifts, depths, shared_lift, slop, STAGGER_WALL_ROLL_SHARED_LIFT, FIRST_CONTACT_ANCHOR_LIMIT)
 	if (landing_blended or not _flat_floor_has_contact or floor_impact_blend <= HEAD_ROLL_LIFT_BLEND_START
 			or floor_impact_blend >= HEAD_ROLL_LIFT_BLEND_END or shared_lift <= FLOOR_SINGLE_PART_SHARED_LIFT or depths.size() < 2):
@@ -3622,7 +3638,7 @@ func _flat_floor_overlap(part: PhysicalPart, state: PhysicsDirectBodyState3D) ->
 	return plane - low
 
 
-func _has_buried_baby_foot(minimum := BABY_CORNER_SHARED_LIFT_OVERLAP) -> bool:
+func _has_buried_foot(minimum: float) -> bool:
 	for part in _source_anchor_projections:
 		if part.name != "Leg.L" and part.name != "Leg.R":
 			continue
