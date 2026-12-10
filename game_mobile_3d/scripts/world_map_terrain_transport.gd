@@ -416,7 +416,7 @@ func available()->bool:
 	if not installed or not level.ambient.is_active() or level.look.stage!=2:return false
 	if ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading") or ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units",false):return false
 	if _portable_encoding:
-		return not level.terrain_sky.enabled and level.view_mode == "gameplay" \
+		return not level.terrain_sky.is_active() and level.view_mode == "gameplay" \
 			and level.biome_controller != null and level.biome_controller.terrain_irradiance_gain() > 0.
 	if level.terrain_sky.enabled or not level.look.direct_clouds_active() or not level.look.day_finish_active() or not level.look.day_composition_active():return false
 	var forest_sky:bool=level.showcase.forest_spatial_sky_context()
