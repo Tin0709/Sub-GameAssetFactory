@@ -73,6 +73,7 @@ const STAGGER_SLIP_DELAY := 22.0 / 60.0
 const STAGGER_SLIP_CONFIRM_SECONDS := 0.05
 const STAGGER_SLIP_SETTLING_DISTANCE := 0.045
 const STAGGER_SLIP_MIN_SUPPORT_OFFSET := 0.43
+const STAGGER_SLIP_SUPPORT_HYSTERESIS := 0.055
 const STAGGER_SLIP_MIN_CHEST_HEIGHT := 0.47
 const STAGGER_SLIP_RESTORE_CHEST_HEIGHT := 0.42
 const STAGGER_SLIP_MIN_HEAD_RISE := 0.23
@@ -517,14 +518,22 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 		if state != null and _has_fixed_wall_contact(state):
 			braced = true
 			break
-	if not braced or not _stagger_weight_is_outside_feet(floor):
+	var support_offset_squared := _stagger_support_offset_squared(floor) if braced else 0.0
+	var outside_feet := support_offset_squared >= STAGGER_SLIP_MIN_SUPPORT_OFFSET ** 2
+	# A correction can lift the torso even while its velocity points down.
+	# Let a brief foot transfer continue the check in that case.
+	var supporting_lift := _stagger_slip_support_age > 0.0 and chest.linear_velocity.y <= 0.0 \
+		and chest_height > _stagger_slip_start_chest_height + FLOOR_REST_SLOP
+	var transfer_offset := STAGGER_SLIP_MIN_SUPPORT_OFFSET - STAGGER_SLIP_SUPPORT_HYSTERESIS
+	if not outside_feet and not (supporting_lift and support_offset_squared >= transfer_offset ** 2):
 		# A foot can alternate contacts while the limb correction is still active.
 		_stagger_slip_support_age = maxf(0.0, _stagger_slip_support_age - step)
 		return
 	if _stagger_slip_support_age == 0.0:
 		_stagger_slip_start_chest_height = chest_height
 	_stagger_slip_support_age += step
-	if _stagger_slip_support_age + 0.00001 < STAGGER_SLIP_CONFIRM_SECONDS:
+	# The ordinary support threshold still has to be met when releasing grip.
+	if not outside_feet or _stagger_slip_support_age + 0.00001 < STAGGER_SLIP_CONFIRM_SECONDS:
 		return
 	# Keep the ordinary contacts while the torso is already descending.
 	if chest_height < _stagger_slip_start_chest_height - STAGGER_SLIP_SETTLING_DISTANCE:
@@ -538,7 +547,7 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 		part.friction *= STAGGER_SLIP_FOOT_FRICTION_SCALE if name.begins_with("Leg.") else STAGGER_SLIP_ARM_FRICTION_SCALE
 
 
-func _stagger_weight_is_outside_feet(floor: Node) -> bool:
+func _stagger_support_offset_squared(floor: Node) -> float:
 	var minimum := Vector2(INF, INF)
 	var maximum := Vector2(-INF, -INF)
 	for name in ["Leg.L", "Leg.R"]:
@@ -553,18 +562,18 @@ func _stagger_weight_is_outside_feet(floor: Node) -> bool:
 			minimum = minimum.min(contact)
 			maximum = maximum.max(contact)
 	if not minimum.is_finite():
-		return false
+		return 0.0
 	var center := Vector3.ZERO
 	var mass := 0.0
 	for part in _physical_parts:
 		var state := PhysicsServer3D.body_get_direct_state(part.rid)
 		if state == null:
-			return false
+			return 0.0
 		center += (state.transform.origin + state.center_of_mass) * part.body.mass
 		mass += part.body.mass
 	var projected := Vector2(center.x, center.z) / mass
 	# Use a conservative footprint so a center between two contacts remains supported.
-	return projected.distance_squared_to(projected.clamp(minimum, maximum)) >= STAGGER_SLIP_MIN_SUPPORT_OFFSET ** 2
+	return projected.distance_squared_to(projected.clamp(minimum, maximum))
 
 
 func _restore_stagger_slip_friction() -> void:
