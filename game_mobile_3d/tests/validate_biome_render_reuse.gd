@@ -349,6 +349,9 @@ func run() -> void:
 		"Second map uses imported geometry and portable controller")
 	check(map.terrain_irradiance_path.is_empty() and map.terrain_light.cache == null,
 		"An imported map without a bake does not load Forest irradiance data")
+	if graphics != null and graphics._penumbra != null:
+		check(graphics._penumbra._variants.size() == 1 and graphics._penumbra._native.is_empty(),
+			"Penumbra prepares the native stone variant without changing the Noon materials")
 	check(map.get_node_or_null("PlayableBoulder") == null, "A second map keeps its own placement data")
 	check_portable_recipe(map)
 	var gameplay_size := camera.size
@@ -706,6 +709,9 @@ func check_meadow_irradiance() -> void:
 	root.add_child(map)
 	current_scene = map
 	var graphics = map.biome_controller
+	if graphics._penumbra != null:
+		check(graphics._penumbra._variants.size() == 2 and graphics._penumbra._native.is_empty(),
+			"Penumbra prepares both stone receiver variants before the first afternoon")
 	map.showcase.set_hour(7.)
 	await process_frame
 	var slider := map.find_child("PortableTerrainIrradiance", true, false) as HSlider
@@ -722,6 +728,9 @@ func check_meadow_irradiance() -> void:
 	await process_frame
 	check(not map.terrain_light.is_active(), "The authored curve protects Noon from terrain sky attenuation")
 	map.showcase.set_hour(16.5)
+	if graphics._penumbra != null:
+		check(graphics._penumbra._variants.size() == 2 and not graphics._penumbra._native.is_empty(),
+			"First afternoon reuses the prepared baked stone variant")
 	graphics.set_quality(1)
 	await process_frame
 	check(map.terrain_light.is_active(), "Balanced retains the bake with the tuned biome")
