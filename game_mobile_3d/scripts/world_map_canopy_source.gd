@@ -12,16 +12,22 @@ static func cutout_mask(material: BaseMaterial3D) -> Array:
 	var size := image.get_size()
 	if size.x == 0 or size.y == 0:
 		return []
-	image.convert(Image.FORMAT_RGBA8)
-	var rgba := image.get_data()
 	var alpha := material.albedo_color.a
-	var first_opaque := 0
-	while first_opaque < 256 and Color8(0, 0, 0, first_opaque).a * alpha < ALPHA_SCISSOR:
-		first_opaque += 1
+	if not is_finite(alpha):
+		return []
 	var mask := PackedByteArray()
 	mask.resize(size.x * size.y)
-	for pixel in mask.size():
-		mask[pixel] = int(rgba[pixel * 4 + 3] >= first_opaque)
+	if image.get_format() == Image.FORMAT_RGBA8:
+		var rgba := image.get_data()
+		var first_opaque := 0
+		while first_opaque < 256 and Color8(0, 0, 0, first_opaque).a * alpha < ALPHA_SCISSOR:
+			first_opaque += 1
+		for pixel in mask.size():
+			mask[pixel] = int(rgba[pixel * 4 + 3] >= first_opaque)
+	else:
+		for y in size.y:
+			for x in size.x:
+				mask[y * size.x + x] = int(image.get_pixel(x, y).a * alpha >= ALPHA_SCISSOR)
 	return [size, mask]
 
 static func signature(geometry: Node3D) -> String:
