@@ -501,9 +501,9 @@ func refresh_stone_lighting() -> void:
 	_refresh_settings()
 	_update_stone_ledge()
 	_update_stone_shelf()
-	_update_stone_penumbra()
 	if _world.terrain_light != null:
 		_world.terrain_light.refresh()
+	_update_stone_penumbra()
 
 func terrain_irradiance_gain() -> float:
 	if _profile == null or quality == Quality.ESSENTIAL or _world.showcase._balanced_preview:
