@@ -2530,18 +2530,6 @@ func check_stagger_wall_landing() -> void:
 		"end_height_limit": 0.34,
 		"rebound_limit": 0.04,
 	})
-	# The loaded arm can hold the torso while a hip correction pushes its foot down.
-	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
-		"target": Vector3(-2.48373126983643, 0.0199999995529652, -3.5334644317627),
-		"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
-		"yaw": 0.564850166320801,
-		"phase": 0.5689098858833309,
-		"clip": &"Zombie_AS_Attack",
-		"gap_limit": 0.13,
-		"landing_tick_limit": 68,
-		"end_height_limit": 0.50,
-		"rebound_limit": 0.04,
-	})
 	for pose_id in [BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH]:
 		var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
 		var offset := Vector3(0.0 if pose_id == BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT else -0.016, 0.0, -0.012)
@@ -2584,6 +2572,21 @@ func check_stagger_wall_landing() -> void:
 	})
 
 
+func check_braced_foot_turn() -> void:
+	# The loaded arm can hold the torso while a hip correction pushes its foot down.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.48373126983643, 0.0199999995529652, -3.5334644317627),
+		"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+		"yaw": 0.564850166320801,
+		"phase": 0.5689098858833309,
+		"clip": &"Zombie_AS_Attack",
+		"gap_limit": 0.13,
+		"landing_tick_limit": 68,
+		"end_height_limit": 0.50,
+		"rebound_limit": 0.04,
+	})
+
+
 func run() -> void:
 	if "--adult-stagger-wall-entry" in OS.get_cmdline_user_args():
 		await check_stagger_wall_entry()
@@ -2592,6 +2595,7 @@ func run() -> void:
 		return
 	if "--adult-stagger-wall-landing" in OS.get_cmdline_user_args():
 		await check_stagger_wall_landing()
+		await check_braced_foot_turn()
 		print("LAB_STAGGER_WALL_LANDING failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -2959,5 +2963,6 @@ func run() -> void:
 	await check_unshifted_stagger_handoff()
 	await check_stagger_wall_landing()
 	await check_stagger_wall_entry()
+	await check_braced_foot_turn()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
