@@ -46,11 +46,13 @@ const CROWD_SLIDE_MIN_REACH := 0.18
 const CROWD_SLIDE_PROBE_CLEARANCE := 0.025
 const CROWD_STALL_SECONDS := 0.10
 const CROWD_ESCAPE_MIN_SPEED := 0.20
+const CROWD_MIN_SUPPORT_DOT := 0.02
 const FLOOR_ANGLE_TOLERANCE := 0.01
 
 var auto_step_enabled := false
 var _auto_step := LabStepUp.new(^"BodyCollision", 0.5, STEP_APPROACH_REACH, true)
 var _crowd_support := Vector3.ZERO
+var _crowd_steep_contact := false
 var _crowd_push_off_available := true
 var _crowd_push_off_buffer_left := 0.0
 var _crowd_push_off_this_tick := false
@@ -380,6 +382,12 @@ func _physics_process(delta: float) -> void:
 		velocity.z = 0.0
 	_crowd_push_off_this_tick = false
 	super._physics_process(delta)
+	if _crowd_steep_contact:
+		var fall_speed := get_real_velocity().y
+		if fall_speed >= -CROWD_ESCAPE_MIN_SPEED:
+			# A wedge can stop the fall without setting Godot's floor flag.
+			# Discard velocity already absorbed by the contact before releasing it.
+			velocity.y = maxf(velocity.y, minf(0.0, fall_speed))
 	_advance_step_attack(delta)
 	var attack_on_takeoff := attack_pressed and (was_grounded or _crowd_push_off_this_tick)
 	if attack_on_takeoff and not _grounded and _jump_stage == "JumpTakeoff" and not combo.active():
@@ -466,6 +474,8 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	if uses_step:
 		_auto_step.after_move(self, stepping)
 	_crowd_support = Vector3.ZERO if free_descent else _crowd_support_direction()
+	_crowd_steep_contact = not free_descent and not stepping and velocity.y <= 0.0 \
+		and _has_steep_crowd_contact()
 	_crowd_slide_left -= maxf(0.0, get_position_delta().dot(_crowd_slide))
 	if has_ground_support():
 		_crowd_stall_time = 0.0
@@ -482,7 +492,7 @@ func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 			_crowd_stall_time = 0.0
 			return false
 		if _crowd_stall_time == 0.0:
-			if _crowd_support.is_zero_approx():
+			if _crowd_support.is_zero_approx() and not _crowd_steep_contact:
 				return false
 			_crowd_stall_start = global_position
 		# Adjacent capsules can alternate between floor and wall contacts while
@@ -511,6 +521,21 @@ func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 	_crowd_descent_probe.transform = body.global_transform
 	_crowd_descent_active = not get_world_3d().direct_space_state.intersect_shape(_crowd_descent_probe, 1).is_empty()
 	return _crowd_descent_active
+
+func _has_steep_crowd_contact() -> bool:
+	# A rounded zombie cap can catch the player against terrain without
+	# meeting the floor angle. It still counts for fall recovery, not push-off.
+	if not is_on_wall() or is_on_floor():
+		return false
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		for contact in hit.get_collision_count():
+			if hit.get_normal(contact).dot(up_direction) <= CROWD_MIN_SUPPORT_DOT:
+				continue
+			var zombie := hit.get_collider(contact) as LabZombie
+			if zombie != null and zombie.health > 0:
+				return true
+	return false
 
 func _has_crowd_walls_only() -> bool:
 	if _crowd_support.is_zero_approx() or not is_on_wall():
@@ -555,7 +580,7 @@ func _crowd_support_direction() -> Vector3:
 			if zombie == null or zombie.health <= 0:
 				if up >= floor_limit:
 					return Vector3.ZERO
-			elif up > 0.02:
+			elif up > CROWD_MIN_SUPPORT_DOT:
 				# Two steep capsule normals can combine into engine floor support.
 				contact_on_zombie = true
 				outward += normal.slide(up_direction)
@@ -630,6 +655,7 @@ func reset_actor() -> void:
 	_manual_melee_serial = -1
 	_auto_step.reset()
 	_crowd_support = Vector3.ZERO
+	_crowd_steep_contact = false
 	_crowd_stall_time = 0.0
 	_crowd_descent_active = false
 	_crowd_push_off_available = true
