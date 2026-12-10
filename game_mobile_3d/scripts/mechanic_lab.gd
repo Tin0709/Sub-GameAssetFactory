@@ -3131,34 +3131,31 @@ func _stone_cap_candidates(receiver: Node, to_floor: Transform3D, top: float) ->
 	return caps
 
 static func _stone_cap_path_crosses(cap: Rect2, next: Rect2, from: Vector2, to: Vector2) -> bool:
+	if not _stone_caps_connect(cap, next):
+		return false
+	var lower := cap.position.max(next.position)
+	var upper := cap.end.min(next.end).max(lower)
 	var path := to - from
+	var entry := 0.0
+	var exit := 1.0
+	# Intersect the finite path with the shared footprint, including areas
+	# where level caps overlap and edges where they meet without a gap.
 	for axis in 2:
 		if absf(path[axis]) <= GROUND_SLAM_SEAM_EPSILON:
+			if from[axis] < lower[axis] or from[axis] > upper[axis]:
+				return false
 			continue
-		var edge := cap.end[axis] if path[axis] > 0.0 else cap.position[axis]
-		var entry := next.position[axis] if path[axis] > 0.0 else next.end[axis]
-		if absf(edge - entry) > GROUND_SLAM_SEAM_EPSILON:
-			continue
-		var along := 1 - axis
-		var low := maxf(cap.position[along], next.position[along])
-		var high := minf(cap.end[along], next.end[along])
-		var fraction := (edge - from[axis]) / path[axis]
-		var crossing := lerpf(from[along], to[along], fraction)
-		if high - low > GROUND_SLAM_SEAM_EPSILON and fraction >= 0.0 and fraction <= 1.0 \
-				and crossing >= low and crossing <= high:
-			return true
-	return false
+		var first := (lower[axis] - from[axis]) / path[axis]
+		var last := (upper[axis] - from[axis]) / path[axis]
+		entry = maxf(entry, minf(first, last))
+		exit = minf(exit, maxf(first, last))
+	return entry <= exit
 
-static func _stone_caps_share_edge(cap: Rect2, next: Rect2) -> bool:
-	for axis in 2:
-		if absf(cap.end[axis] - next.position[axis]) > GROUND_SLAM_SEAM_EPSILON \
-				and absf(next.end[axis] - cap.position[axis]) > GROUND_SLAM_SEAM_EPSILON:
-			continue
-		var along := 1 - axis
-		if minf(cap.end[along], next.end[along]) - maxf(cap.position[along], next.position[along]) \
-				> GROUND_SLAM_SEAM_EPSILON:
-			return true
-	return false
+static func _stone_caps_connect(cap: Rect2, next: Rect2) -> bool:
+	var overlap := cap.end.min(next.end) - cap.position.max(next.position)
+	# Contact at only one corner is not a continuous receiving surface.
+	return minf(overlap.x, overlap.y) >= -GROUND_SLAM_SEAM_EPSILON \
+		and maxf(overlap.x, overlap.y) > GROUND_SLAM_SEAM_EPSILON
 
 func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, normal := Vector3.UP,
 		receiver: StaticBody3D = null, compact := false, aerial := false) -> void:
@@ -3315,7 +3312,7 @@ func _set_neighbor_cap_clip(point: Vector3, basis: Basis, floor: CollisionShape3
 			else first.position.y < second.position.y)
 	while reachable.size() <= GROUND_SLAM_MAX_NEIGHBORS:
 		var index := candidates.find_custom(func(candidate: Dictionary) -> bool:
-			return reachable.any(func(cap: Rect2) -> bool: return _stone_caps_share_edge(cap, candidate.bounds)))
+			return reachable.any(func(cap: Rect2) -> bool: return _stone_caps_connect(cap, candidate.bounds)))
 		if index < 0:
 			break
 		reachable.append(candidates[index].bounds)

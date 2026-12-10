@@ -29,28 +29,31 @@ void vertex() {
 	floor_position = VERTEX.xz;
 }
 
-bool crosses_cap_edge(vec4 cap, vec4 next_cap, vec2 point) {
+bool crosses_shared_cap(vec4 cap, vec4 next_cap, vec2 point) {
 	const float epsilon = 0.00001;
+	vec2 lower = max(cap.xy, next_cap.xy);
+	vec2 upper = min(cap.zw, next_cap.zw);
+	vec2 overlap = upper - lower;
+	if (min(overlap.x, overlap.y) < -epsilon || max(overlap.x, overlap.y) <= epsilon) {
+		return false;
+	}
+	upper = max(upper, lower);
+	float entry = 0.0;
+	float exit = 1.0;
 	for (int axis = 0; axis < 2; axis++) {
 		float distance = point[axis];
 		if (abs(distance) <= epsilon) {
+			if (lower[axis] > 0.0 || upper[axis] < 0.0) {
+				return false;
+			}
 			continue;
 		}
-		float edge = distance > 0.0 ? cap[axis + 2] : cap[axis];
-		float entry = distance > 0.0 ? next_cap[axis] : next_cap[axis + 2];
-		if (abs(edge - entry) > epsilon) {
-			continue;
-		}
-		int along = 1 - axis;
-		float low = max(cap[along], next_cap[along]);
-		float high = min(cap[along + 2], next_cap[along + 2]);
-		float fraction = edge / distance;
-		float crossing = point[along] * fraction;
-		if (high - low > epsilon && fraction >= 0.0 && fraction <= 1.0 && crossing >= low && crossing <= high) {
-			return true;
-		}
+		float first = lower[axis] / distance;
+		float last = upper[axis] / distance;
+		entry = max(entry, min(first, last));
+		exit = min(exit, max(first, last));
 	}
-	return false;
+	return entry <= exit;
 }
 
 bool has_cap_path(vec2 point) {
@@ -58,7 +61,7 @@ bool has_cap_path(vec2 point) {
 	for (int i = 1; i <= neighbor_count; i++) {
 		vec4 cap = support_caps[i];
 		if (all(greaterThanEqual(point, cap.xy)) && all(lessThanEqual(point, cap.zw))) {
-			if (crosses_cap_edge(support_caps[0], cap, point)) {
+			if (crosses_shared_cap(support_caps[0], cap, point)) {
 				return true;
 			}
 			targets |= 1 << i;
@@ -68,7 +71,7 @@ bool has_cap_path(vec2 point) {
 		return false;
 	}
 	// A level cap can receive the wave only along a continuous radial path.
-	// Visit each cap once, following only the shared edges crossed by this ray.
+	// Visit each cap once, following only shared footprints crossed by this ray.
 	int pending = 1;
 	int reached = 1;
 	for (int pass = 0; pass < neighbor_count && pending != 0; pass++) {
@@ -83,7 +86,7 @@ bool has_cap_path(vec2 point) {
 				continue;
 			}
 			vec4 cap = support_caps[i];
-			if (!crosses_cap_edge(support_caps[current], cap, point)) {
+			if (!crosses_shared_cap(support_caps[current], cap, point)) {
 				continue;
 			}
 			if ((targets & bit) != 0) {

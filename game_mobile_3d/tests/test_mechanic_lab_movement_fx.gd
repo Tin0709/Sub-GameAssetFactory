@@ -545,7 +545,7 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 	var ring := lab.get_node("CombatEffects/ToolGroundSlam") as MeshInstance3D
 	var material := ring.material_override as ShaderMaterial
 	for setup in ["joined", "crossed", "turned_neighbor", "turned_receiver", "turned_half", "turned_gap",
-			"gap", "step", "multiple", "chain"]:
+			"gap", "step", "multiple", "chain", "overlap", "overlap_crossed", "corner_only"]:
 		lab.reset_player()
 		for frame in 3:
 			await physics_frame
@@ -554,7 +554,7 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 		check(rear != null, "The cap fixture installs both arena walls at reset")
 		if rear == null:
 			return
-		var crossed: bool = setup in ["crossed", "turned_receiver"]
+		var crossed: bool = setup in ["crossed", "turned_receiver", "overlap_crossed"]
 		var bridge: StaticBody3D
 		var extra: StaticBody3D
 		if setup in ["turned_neighbor", "turned_receiver", "turned_half", "turned_gap"]:
@@ -574,6 +574,10 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 				mesh.mesh = visual
 			if setup == "turned_gap":
 				rear.position.z -= 0.12
+		elif setup in ["overlap", "overlap_crossed"]:
+			rear.position.z += 0.12
+		elif setup == "corner_only":
+			rear.position.x += 0.75
 		elif setup == "gap":
 			rear.position.z -= 0.12
 		elif setup == "step":
@@ -625,7 +629,8 @@ func check_joined_stone_caps(lab: Node3D) -> void:
 		if ring.visible:
 			check(receiver != null and receiver.name == (&"RearWall" if crossed else &"SideWall"),
 				"The %s shockwave belongs to the cap that receives the impact" % setup)
-			var expected := {"gap": 0, "turned_gap": 0, "step": 0, "multiple": 2, "chain": 3}.get(setup, 1) as int
+			var expected := {"gap": 0, "turned_gap": 0, "step": 0, "corner_only": 0,
+				"multiple": 2, "chain": 3}.get(setup, 1) as int
 			check(neighbors == expected, "The shockwave uses every reachable %s seam" % setup)
 			if setup == "crossed":
 				var started: float = lab._tool_slam_time
