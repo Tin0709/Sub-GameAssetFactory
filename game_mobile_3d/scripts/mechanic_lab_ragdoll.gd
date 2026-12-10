@@ -81,6 +81,7 @@ const STAGGER_SLIP_FOOT_FRICTION_SCALE := 0.05
 const STAGGER_SLIP_ARM_FRICTION_SCALE := 0.25
 const STAGGER_SLIP_FOOT_OVERLAP := 0.03
 const STAGGER_SLIP_LIFT_RELEASE_SECONDS := 0.10
+const STAGGER_SLIP_FAST_RELEASE_SPEED := 4.2
 const UNSHIFTED_STAGGER_CONTACT_FRACTION := 0.25
 const STAGGER_SIDE_ENTRY_STEP_FRACTION := 0.25
 const STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT := 0.85
@@ -567,7 +568,10 @@ func _stagger_weight_is_outside_feet(floor: Node) -> bool:
 
 func _restore_stagger_slip_friction() -> void:
 	if not _stagger_slip_original_friction.is_empty():
-		_stagger_slip_friction_restored_frame = Engine.get_physics_frames()
+		var chest: PhysicalBone3D = bodies.Chest
+		# Let a slow, already supported roll use the ordinary floor correction.
+		_stagger_slip_friction_restored_frame = Engine.get_physics_frames() \
+			if chest.linear_velocity.y < -STAGGER_SLIP_FAST_RELEASE_SPEED else -1
 	for name in _stagger_slip_original_friction:
 		bodies[name].friction = _stagger_slip_original_friction[name]
 	_stagger_slip_original_friction.clear()
