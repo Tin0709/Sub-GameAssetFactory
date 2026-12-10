@@ -4087,11 +4087,14 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 	return OK
 
 func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
+	if changed_effect == &"portable_shadow_edge":
+		if level.biome_controller != null:
+			level.biome_controller.refresh()
+		return
 	if changed_effect == &"source_grass_root_match" and level.biome_controller != null:
 		level.biome_controller.refresh_grass_root_contact_settings()
 		return
-	if changed_effect in [&"", &"ambient_tint_by_hour", &"sun_course_adjustment", &"day_shadow_shape",
-			&"portable_shadow_edge", &"surface_sun"] \
+	if changed_effect in [&"", &"ambient_tint_by_hour", &"sun_course_adjustment", &"day_shadow_shape", &"surface_sun"] \
 			and level.biome_controller != null:
 		level.biome_controller.refresh()
 		if changed_effect != &"":
