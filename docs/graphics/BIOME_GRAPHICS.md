@@ -177,7 +177,7 @@ Trong WorldMap, vào **L → Cài đặt → Sương & hiệu ứng → Sương 
 
 ## Độ mềm của bóng và chiều sâu không khí
 
-**Cài đặt → Đồ họa bản đồ → Nắng trên bề mặt** dùng đường cong **Surface Sun Gain By Hour** trong preset. **Rìa rừng ẩm** tăng cường độ nắng trực tiếp trên bề mặt 10% lúc 07:00 và 16:30. Trời nhiều mây vẫn giảm nắng theo preset thời tiết. Đường cong về 0 trước 10:30, từ 10:30 đến 14:00 và sau 18:15. Phần nắng trong sương đọc cường độ theo giờ và thời tiết trước khi nhân hệ số bề mặt.
+**Cài đặt → Đồ họa bản đồ → Nắng trên bề mặt** dùng đường cong **Surface Sun Gain By Hour** trong preset. **Rìa rừng ẩm** tăng cường độ nắng trực tiếp trên bề mặt 10% lúc 07:00 và 16:30. Trời nhiều mây vẫn giảm nắng theo preset thời tiết. Đường cong về 0 từ 10:30 đến 14:00 và từ 18:15 đến 05:45 hôm sau. Phần nắng trong sương đọc cường độ theo giờ và thời tiết trước khi nhân hệ số bề mặt.
 
 So 0% và 100% ở bậc đá hoặc mép bóng cây. Thanh này dùng cùng mã lưu preset và Hoàn tác với mục **Nắng trên bề mặt** của Forest. Map chưa bake sương vẫn nhận hiệu chỉnh ánh sáng trên bề mặt. Preset không có curve giữ cường độ gốc.
 
