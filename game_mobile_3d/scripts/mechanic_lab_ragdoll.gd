@@ -53,6 +53,8 @@ const SHALLOW_STAGGER_HORIZONTAL_FIT := 0.33
 const EMBEDDED_STAGGER_SHOULDER_FIT := 0.40
 const EMBEDDED_STAGGER_DIRECT_HORIZONTAL_FIT := 0.30
 const EMBEDDED_STAGGER_WALL_CLEARANCE := 0.014
+const STAGGER_BRACE_TANGENT_FIT := 0.30
+const STAGGER_BRACE_OVERLAP := 3.0 * PROJECTION_COLLISION_MARGIN
 const UNSHIFTED_STAGGER_CONTACT_FRACTION := 0.25
 const STAGGER_SIDE_ENTRY_STEP_FRACTION := 0.25
 const STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT := 0.85
@@ -1540,6 +1542,8 @@ func _fit_unshifted_stagger_arm(arm: PhysicalBone3D, space: PhysicsDirectSpaceSt
 		target_motion = gap * BRACED_STAGGER_SHOULDER_FIT
 	var shift := depth + clearance - target_motion.dot(wall_normal)
 	if shift > SOURCE_ANCHOR_TOLERANCE:
+		if depth > HANDOFF_WALL_REST_OVERLAP:
+			return _fit_stagger_arm_on_wall(arm, space, pose, gap, starting_wall, wall_normal, depth)
 		return Vector3.ZERO
 	var motion := target_motion + wall_normal * maxf(shift, 0.0)
 	var target := pose.translated(motion)
@@ -1573,6 +1577,25 @@ func _fit_unshifted_stagger_arm(arm: PhysicalBone3D, space: PhysicsDirectSpaceSt
 		var excess := (1.0 - _projection_hit.get_collision_unsafe_fraction() - depth / separation) * motion.length()
 		if excess > 2.0 * PROJECTION_COLLISION_MARGIN:
 			return Vector3.ZERO
+	return motion
+
+
+func _fit_stagger_arm_on_wall(arm: PhysicalBone3D, space: PhysicsDirectSpaceState3D,
+		pose: Transform3D, gap: Vector3, wall: RID, normal: Vector3, depth: float) -> Vector3:
+	# Keep a shallow brace when fully extracting the arm would exceed its
+	# retreat allowance. The native contact can still tip the body into a fall.
+	var retreat := depth - STAGGER_BRACE_OVERLAP
+	var motion := gap.slide(normal) * STAGGER_BRACE_TANGENT_FIT + normal * retreat
+	if not _is_single_box(wall) or _test_projection_motion(arm, pose, motion, wall):
+		return Vector3.ZERO
+	for fraction in [0.5, 1.0]:
+		var points := _terrain_contacts_at(arm, space, pose.translated(motion * fraction))
+		var allowed_depth := depth - retreat * fraction + 2.0 * PROJECTION_COLLISION_MARGIN
+		for i in range(0, points.size(), 2):
+			var offset := points[i + 1] - points[i]
+			var amount := offset.length()
+			if amount > PROJECTION_COLLISION_MARGIN and (offset.dot(normal) < 0.98 * amount or amount > allowed_depth):
+				return Vector3.ZERO
 	return motion
 
 
