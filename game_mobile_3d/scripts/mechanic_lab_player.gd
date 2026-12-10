@@ -488,6 +488,9 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	return stepping and _auto_step.active
 
 func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
+	# Complete an escaping fall so adjacent capsules cannot catch it again.
+	if _crowd_descent_active and velocity.y <= 0.0 and not has_ground_support():
+		return true
 	if not _crowd_descent_active:
 		if _jump_stage == "JumpTakeoff" and velocity.y > 0.0:
 			_crowd_stall_time = 0.0
@@ -515,8 +518,8 @@ func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 		if progress >= minimum_travel and _crowd_stall_time < CROWD_MAX_STALL_SECONDS:
 			return false
 		_crowd_stall_time = 0.0
-	# Confirm the stall still involves a living capsule. Restore normal
-	# collision as soon as the player has room, including after hitting ground.
+	# Confirm the stall still involves a living capsule. After descent,
+	# restore normal collision as soon as the player has room.
 	var body := $BodyCollision as CollisionShape3D
 	if _crowd_descent_probe == null:
 		_crowd_descent_probe = PhysicsShapeQueryParameters3D.new()
