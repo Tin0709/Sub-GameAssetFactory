@@ -20,6 +20,8 @@ func run() -> void:
 	await check_steer_from_capsule_pocket(lab, true)
 	await check_steep_capsule_landing(lab, false)
 	await check_steep_capsule_landing(lab, true)
+	await check_moving_crowd_landing(lab)
+	await check_side_capsule_stall(lab)
 	var step := add_box(lab, Vector3(2.0, 1.0, 2.0), Vector3(0.0, 0.5, 0.0))
 	await check_drop(lab, "Stone step", [], false, 1.0)
 	step.free()
@@ -256,6 +258,115 @@ func check_steep_capsule_landing(lab, baby: bool) -> void:
 	walls.free()
 	player.requested_direction = Vector2.ZERO
 	player.scripted_input = false
+
+func check_moving_crowd_landing(lab) -> void:
+	var room := Node3D.new()
+	lab.add_child(room)
+	var half_width := 0.542952299118042
+	for x: float in [-half_width, half_width]:
+		add_box(room, Vector3(0.10, 3.8, 5.5), Vector3(x, 1.9, 0.0))
+	add_box(room, Vector3(2.7, 3.8, 0.10), Vector3(0.0, 1.9, 0.59))
+	var player = lab.player
+	var group := lab.get_node("Zombies") as Node3D
+	player.scripted_input = true
+	player.requested_direction = Vector2.ZERO
+	player.requested_run = true
+	player._reset_map_actor_at(Vector3(-0.053911060094833, 0.03, -1.379836559295654))
+	await tick(4)
+	var original_health: int = lab.player_health
+	lab.player_health = 100000
+	var spawn_offset := 0.138228058815002
+	var spacing := half_width - 0.35
+	var starts: Array[Vector3] = [
+		Vector3(spawn_offset + 0.23, 0.001, 0.01), Vector3(spawn_offset - 0.28, 0.001, 0.16),
+		Vector3(-spacing, 0.001, 0.36), Vector3(spacing, 0.001, 0.36),
+	]
+	for index in starts.size():
+		check(group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, index == 1),
+			"The chasing-crowd jump has a live zombie")
+		var zombie := group.get_child(-1) as CharacterBody3D
+		zombie.position = starts[index]
+		zombie.reset_physics_interpolation()
+	player.requested_jump = true
+	player.requested_direction = Vector2(0.195260658860207, 0.980751395225525)
+	await tick(4)
+	player.requested_jump = false
+	var floor_tick := 0
+	var saw_capsule_support := false
+	var crossed_wall := false
+	for i in 70:
+		await physics_frame
+		saw_capsule_support = saw_capsule_support or not player._crowd_support.is_zero_approx()
+		crossed_wall = crossed_wall or absf(player.global_position.x) > 0.21 or player.global_position.z > 0.25
+		if player.has_ground_support() and player.global_position.y < 0.05:
+			floor_tick = i + 1
+			break
+	print("PLAYER_MOVING_CROWD floor_tick=", floor_tick, " end=", player.global_position)
+	check(saw_capsule_support, "The jump meets support from the chasing crowd")
+	check(floor_tick > 0 and not crossed_wall,
+		"Holding movement over the chasing crowd lands within 70 ticks on the correct side of the walls")
+	player.requested_direction = Vector2.ZERO
+	player.requested_run = false
+	player.scripted_input = false
+	lab.player_health = original_health
+	for zombie in group.get_children():
+		zombie.free()
+	room.free()
+
+func check_side_capsule_stall(lab) -> void:
+	var room := Node3D.new()
+	lab.add_child(room)
+	for x: float in [-0.487, 0.557]:
+		add_box(room, Vector3(0.10, 3.0, 4.0), Vector3(x, 1.5, 0.0))
+	for z: float in [-0.70, 0.552]:
+		add_box(room, Vector3(4.0, 3.0, 0.10), Vector3(0.0, 1.5, z))
+	add_box(room, Vector3(2.4, 0.12, 2.2), Vector3(0.0, 3.29, 0.0))
+	var player = lab.player
+	var group := lab.get_node("Zombies") as Node3D
+	player.scripted_input = true
+	player.requested_direction = Vector2.ZERO
+	player._reset_map_actor_at(Vector3(0.0, 0.03, 0.0))
+	await tick(4)
+	player.requested_jump = true
+	await tick(4)
+	player.requested_jump = false
+	await tick(6)
+	# Recreate live capsules entering from below while the player starts to fall.
+	for spot: Vector3 in [Vector3(0.0555, 0.0, -0.30449), Vector3(-0.57734, 0.0, 0.34351)]:
+		check(group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true),
+			"The low-ceiling jump has a live zombie")
+		var zombie := group.get_child(-1) as CharacterBody3D
+		zombie.position = spot
+		zombie.reset_physics_interpolation()
+		zombie.set_physics_process(false)
+	var floor_tick := 0
+	var saw_wall_only := false
+	var max_drop := 0.0
+	for i in 55:
+		var before_y: float = player.global_position.y
+		await physics_frame
+		saw_wall_only = saw_wall_only or (player.is_on_wall() and not player.is_on_floor()
+			and player.global_position.y > 0.5)
+		max_drop = maxf(max_drop, before_y - player.global_position.y)
+		if i == 13:
+			player.requested_direction = Vector2(0.554, 0.833)
+		if player.has_ground_support() and player.global_position.y < 0.05:
+			floor_tick = i + 1
+			break
+	print("PLAYER_SIDE_CAPSULE floor_tick=", floor_tick, " max_drop=", max_drop, " end=", player.global_position)
+	check(saw_wall_only, "The low ceiling produces capsule side contact in the air")
+	check(floor_tick > 0 and max_drop < 0.23,
+		"The player drops out of side contacts without saving up a fall impulse")
+	# Contact recovery can start already overlapping a side wall due to the
+	# deliberately wedged spawn, but it must land on the playable side.
+	check(player.global_position.x > -0.14 and player.global_position.x < 0.23
+		and player.global_position.z > -0.38 and player.global_position.z < 0.24,
+		"The side-contact recovery lands inside the solid walls")
+	player.requested_direction = Vector2.ZERO
+	player.scripted_input = false
+	for zombie in group.get_children():
+		zombie.free()
+	room.free()
 
 func check_supported_jump(lab) -> void:
 	var player = lab.player

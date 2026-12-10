@@ -45,6 +45,7 @@ const CROWD_SLIDE_REACH := 1.1
 const CROWD_SLIDE_MIN_REACH := 0.18
 const CROWD_SLIDE_PROBE_CLEARANCE := 0.025
 const CROWD_STALL_SECONDS := 0.10
+const CROWD_MAX_STALL_SECONDS := 0.26
 const CROWD_ESCAPE_MIN_SPEED := 0.20
 const CROWD_MIN_SUPPORT_DOT := 0.02
 const FLOOR_ANGLE_TOLERANCE := 0.01
@@ -52,7 +53,7 @@ const FLOOR_ANGLE_TOLERANCE := 0.01
 var auto_step_enabled := false
 var _auto_step := LabStepUp.new(^"BodyCollision", 0.5, STEP_APPROACH_REACH, true)
 var _crowd_support := Vector3.ZERO
-var _crowd_steep_contact := false
+var _crowd_wall_contact := false
 var _crowd_push_off_available := true
 var _crowd_push_off_buffer_left := 0.0
 var _crowd_push_off_this_tick := false
@@ -382,7 +383,7 @@ func _physics_process(delta: float) -> void:
 		velocity.z = 0.0
 	_crowd_push_off_this_tick = false
 	super._physics_process(delta)
-	if _crowd_steep_contact and _crowd_stall_time > 0.0 and _crowd_stall_time + delta >= CROWD_STALL_SECONDS:
+	if _crowd_wall_contact and _crowd_stall_time > 0.0 and _crowd_stall_time + delta >= CROWD_STALL_SECONDS:
 		var fall_speed := (global_position.y - _crowd_stall_start.y) / _crowd_stall_time
 		if fall_speed >= -CROWD_ESCAPE_MIN_SPEED:
 			# A wedge can stop the fall without setting Godot's floor flag.
@@ -474,8 +475,8 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	if uses_step:
 		_auto_step.after_move(self, stepping)
 	_crowd_support = Vector3.ZERO if free_descent else _crowd_support_direction()
-	_crowd_steep_contact = not free_descent and not stepping and velocity.y <= 0.0 \
-		and _has_steep_crowd_contact()
+	_crowd_wall_contact = not free_descent and not stepping and velocity.y <= 0.0 \
+		and _has_crowd_wall_contact()
 	_crowd_slide_left -= maxf(0.0, get_position_delta().dot(_crowd_slide))
 	if has_ground_support():
 		_crowd_stall_time = 0.0
@@ -492,7 +493,7 @@ func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 			_crowd_stall_time = 0.0
 			return false
 		if _crowd_stall_time == 0.0:
-			if _crowd_support.is_zero_approx() and not _crowd_steep_contact:
+			if _crowd_support.is_zero_approx() and not _crowd_wall_contact:
 				return false
 			_crowd_stall_start = global_position
 		# Adjacent capsules can alternate between floor and wall contacts while
@@ -507,9 +508,13 @@ func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 		var planar_travel := travel.slide(up_direction)
 		var progress := planar_travel.length() if direction.is_zero_approx() else planar_travel.dot(direction)
 		var minimum_travel := CROWD_ESCAPE_MIN_SPEED * _crowd_stall_time
-		_crowd_stall_time = 0.0
-		if progress >= minimum_travel or travel.dot(up_direction) < -minimum_travel:
+		if travel.dot(up_direction) < -minimum_travel:
+			_crowd_stall_time = 0.0
 			return false
+		# A moving crowd can carry the player sideways without offering a way down.
+		if progress >= minimum_travel and _crowd_stall_time < CROWD_MAX_STALL_SECONDS:
+			return false
+		_crowd_stall_time = 0.0
 	# Confirm the stall still involves a living capsule. Restore normal
 	# collision as soon as the player has room, including after hitting ground.
 	var body := $BodyCollision as CollisionShape3D
@@ -522,15 +527,15 @@ func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 	_crowd_descent_active = not get_world_3d().direct_space_state.intersect_shape(_crowd_descent_probe, 1).is_empty()
 	return _crowd_descent_active
 
-func _has_steep_crowd_contact() -> bool:
-	# A rounded zombie cap can catch the player against terrain without
-	# meeting the floor angle. It still counts for fall recovery, not push-off.
+func _has_crowd_wall_contact() -> bool:
+	# A descending capsule can be wedged against the side of a zombie.
+	# Even an almost horizontal normal can block downward travel in a crowd.
 	if not is_on_wall() or is_on_floor():
 		return false
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
 		for contact in hit.get_collision_count():
-			if hit.get_normal(contact).dot(up_direction) <= CROWD_MIN_SUPPORT_DOT:
+			if hit.get_normal(contact).dot(up_direction) < -CROWD_MIN_SUPPORT_DOT:
 				continue
 			var zombie := hit.get_collider(contact) as LabZombie
 			if zombie != null and zombie.health > 0:
@@ -655,7 +660,7 @@ func reset_actor() -> void:
 	_manual_melee_serial = -1
 	_auto_step.reset()
 	_crowd_support = Vector3.ZERO
-	_crowd_steep_contact = false
+	_crowd_wall_contact = false
 	_crowd_stall_time = 0.0
 	_crowd_descent_active = false
 	_crowd_push_off_available = true
