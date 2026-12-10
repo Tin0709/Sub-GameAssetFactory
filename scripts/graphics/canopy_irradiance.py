@@ -15,7 +15,9 @@ class LeafPlane(NamedTuple):
     depth: float
     tangent: tuple[int, int]
     first: np.ndarray
-    extent: np.ndarray
+    low: np.ndarray
+    high: np.ndarray
+    stride: int
     keys: np.ndarray
     clear: np.ndarray
 
@@ -44,9 +46,20 @@ def index_shell(records, offset):
         keys = relative[:, 0] * extent[1] + relative[:, 1]
         order = np.argsort(keys)
         clear = np.asarray([row[2] for row in faces])
+        scale = GRID_SCALE[list(tangent)]
+        base = offset[list(tangent)]
         planes.append(LeafPlane(axis, depth / GRID_SCALE[axis] + offset[axis], tangent,
-                                first, extent, keys[order], clear[order]))
+                                first, first / scale + base, (first + extent) / scale + base,
+                                int(extent[1]), keys[order], clear[order]))
     return planes
+
+
+def _half_open_cell(points, offset, scale):
+    cell = np.floor((points - offset) * scale).astype(np.int64)
+    # Match world-space lower/upper comparisons at shared grid edges.
+    cell -= points < cell / scale + offset
+    cell += points >= (cell + 1) / scale + offset
+    return cell
 
 
 def shell_transmission(origins, directions, planes, offset):
@@ -55,26 +68,19 @@ def shell_transmission(origins, directions, planes, offset):
         denominator = directions[:, plane.axis]
         distance = np.divide(plane.depth - origins[:, plane.axis], denominator,
                              out=np.zeros(len(origins)), where=np.abs(denominator) > 1e-10)
-        hits = np.flatnonzero(distance > 1e-6)
+        u, v = plane.tangent
+        point_u = origins[:, u] + distance * directions[:, u]
+        hits = np.flatnonzero((distance > 1e-6) & (point_u >= plane.low[0]) & (point_u < plane.high[0]))
         if not len(hits):
             continue
-
-        tangent = list(plane.tangent)
-        points = origins[np.ix_(hits, tangent)] + distance[hits, None] * directions[np.ix_(hits, tangent)]
-        scale = GRID_SCALE[tangent]
-        base = offset[tangent]
-        low = plane.first / scale + base
-        high = (plane.first + plane.extent) / scale + base
-        bounded = np.all((points >= low) & (points < high), axis=1)
+        point_v = origins[hits, v] + distance[hits] * directions[hits, v]
+        bounded = (point_v >= plane.low[1]) & (point_v < plane.high[1])
         if not np.any(bounded):
             continue
-        hits, points = hits[bounded], points[bounded]
-        cell = np.floor((points - base) * scale).astype(np.int64)
-        # Match the original half-open world bounds at shared tile edges.
-        cell -= points < cell / scale + base
-        cell += points >= (cell + 1) / scale + base
-        relative = cell - plane.first
-        keys = relative[:, 0] * plane.extent[1] + relative[:, 1]
+        hits = hits[bounded]
+        grid_u = _half_open_cell(point_u[hits], offset[u], GRID_SCALE[u]) - plane.first[0]
+        grid_v = _half_open_cell(point_v[bounded], offset[v], GRID_SCALE[v]) - plane.first[1]
+        keys = grid_u * plane.stride + grid_v
         rows = np.searchsorted(plane.keys, keys).clip(max=len(plane.keys) - 1)
         matched = plane.keys[rows] == keys
         transmission[hits[matched]] *= plane.clear[rows[matched]]
