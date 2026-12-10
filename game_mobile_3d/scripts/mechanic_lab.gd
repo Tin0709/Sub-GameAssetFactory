@@ -2024,7 +2024,7 @@ func _process(delta: float) -> void:
 			if _tool_slam_ring.visible and _lab_grass != null and _lab_grass.visible \
 					and _tool_slam_material.get_shader_parameter(&"aerial"):
 				if _grass_slam_needs_cover:
-					var open_floor := _tool_slam_receiver_id == 0 and $Zombies.has_only_lab_floor($Ground/Collision)
+					var open_floor: bool = _tool_slam_receiver_id == 0 and $Zombies.has_only_lab_floor($Ground/Collision)
 					_lab_grass.bind_shockwave(_tool_slam_ring.global_transform, _tool_slam_material,
 						_tool_slam_radius, GROUND_SLAM_HEIGHT, open_floor)
 					_grass_slam_needs_cover = false

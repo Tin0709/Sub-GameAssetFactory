@@ -6,7 +6,7 @@ uniform vec2 lab_grass_slam_bounds;
 uniform vec2 lab_grass_slam_rim = vec2(0.0);
 
 vec3 lab_grass_slam_bend(vec3 root, float height) {
-	if (lab_grass_slam_rim.y <= 0.0 || height <= 0.0) {
+	if (height <= 0.0) {
 		return vec3(0.0);
 	}
 	vec3 wave = (lab_grass_slam_to_wave * vec4(root, 1.0)).xyz;
