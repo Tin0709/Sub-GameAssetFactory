@@ -32,6 +32,7 @@ var _leaf_sources: Dictionary = {}
 var _canopy_source_identity: Variant = null
 var _leaf_variants: Dictionary = {}
 var _cutaway_chunks: Array[Dictionary] = []
+var _active_cutaway_chunks: Array[Dictionary] = []
 
 
 func build(runtime: Dictionary, batch_sparse_vegetation: bool = false) -> void:
@@ -117,6 +118,7 @@ func _clear_geometry() -> void:
 	_canopy_source_identity = null
 	_leaf_variants.clear()
 	_cutaway_chunks.clear()
+	_active_cutaway_chunks.clear()
 	terrain_chunks.clear()
 	vegetation_batches.clear()
 	accent_batches.clear()
@@ -619,10 +621,15 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 	var weight_changed := weight != _cutaway_weight
 	_cutaway_weight = weight
 	var start := player_position + Vector3(0, 0.9, 0)
-	for item: Dictionary in _cutaway_chunks:
+	var candidates := _cutaway_chunks if enabled else _active_cutaway_chunks
+	if enabled:
+		_active_cutaway_chunks.clear()
+	for item: Dictionary in candidates:
 		var visual: MeshInstance3D = item.visual
-		var bounds: AABB = visual.global_transform * visual.mesh.get_aabb()
-		var active := enabled and bounds.end.y > player_position.y + 0.15 and bounds.grow(3.4).intersects_segment(start, camera_position) != null
+		var active := false
+		if enabled:
+			var bounds: AABB = visual.global_transform * visual.mesh.get_aabb()
+			active = bounds.end.y > player_position.y + 0.15 and bounds.grow(3.4).intersects_segment(start, camera_position) != null
 		if active and item.materials.is_empty():
 			for surface in visual.mesh.get_surface_count():
 				item.materials.append(_make_cutaway_material(visual.mesh.surface_get_material(surface)))
@@ -634,6 +641,7 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 			item.caster.visible = active
 			item.active = active
 		if active:
+			_active_cutaway_chunks.append(item)
 			for material: ShaderMaterial in item.materials:
 				if activation_changed:
 					material.set_shader_parameter("cloud_time", _current_cloud_time)
@@ -641,6 +649,8 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 					material.set_shader_parameter("cutaway_weight", weight)
 				material.set_shader_parameter("cutaway_start", start)
 				material.set_shader_parameter("cutaway_end", camera_position)
+	if not enabled:
+		_active_cutaway_chunks.clear()
 
 
 func _make_cutaway_material(native: Material) -> ShaderMaterial:
@@ -692,13 +702,14 @@ func update_cloud_style(texture: Texture2D, shape: Vector4) -> void:
 
 func update_cloud_time(time: float) -> void:
 	_current_cloud_time=time
-	for item: Dictionary in _cutaway_chunks:
-		if item.active:
-			for material: ShaderMaterial in item.materials:material.set_shader_parameter("cloud_time",time)
+	for item: Dictionary in _active_cutaway_chunks:
+		for material: ShaderMaterial in item.materials:
+			material.set_shader_parameter("cloud_time",time)
 
 
 func reset_cutaway_materials() -> void:
 	# Scene-local A/B material edits must also invalidate any cached fade copies.
+	_active_cutaway_chunks.clear()
 	for item: Dictionary in _cutaway_chunks:
 		var visual: MeshInstance3D = item.visual
 		for surface in visual.mesh.get_surface_count():
