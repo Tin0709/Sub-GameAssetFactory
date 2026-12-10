@@ -204,6 +204,7 @@ func verify() -> void:
 	verify_portable_ambient_tint(world, profile, light, env)
 	verify_portable_sun_course(world, light, env)
 	verify_portable_day_shadows(world, profile, light, env)
+	verify_portable_shadow_edge(world, light, env)
 	verify_portable_twilight_haze(world)
 	verify_perimeter_mist(world)
 	world.showcase.set_hour(7.)
@@ -486,6 +487,48 @@ func verify_portable_day_shadows(world: Node, profile: Resource, light: Directio
 			"Existing recipes retain their earlier shadow shape")
 	DirAccess.remove_absolute(path)
 	world.showcase.reset_lighting_mix()
+
+
+func verify_portable_shadow_edge(world: Node, light: DirectionalLight3D, env: Environment) -> void:
+	const EFFECT := &"portable_shadow_edge"
+	var review = world.showcase
+	review.set_weather(0., 0.)
+	review.set_hour(7.)
+	var slider := review._settings._widgets.get(String(EFFECT)) as HSlider
+	check(slider != null and slider.value == 1. and slider.editable,
+		"Woodland exposes the independent shadow edge control at its default strength")
+	if slider == null:
+		return
+	for row: Vector2 in [Vector2(7.,1.32), Vector2(12.,1.), Vector2(16.5,1.16),
+		Vector2(19.5,1.), Vector2(22.,1.)]:
+		review.set_hour(row.x)
+		slider.value = 1.
+		var widened := light.shadow_blur
+		var lighting := [light.rotation_degrees, light.light_color, light.light_energy, light.shadow_opacity,
+			env.ambient_light_color, env.ambient_light_energy, env.fog_density, env.fog_light_color]
+		slider.drag_started.emit()
+		slider.value = 0.
+		slider.drag_ended.emit(true)
+		check(is_equal_approx(widened,light.shadow_blur*row.y), "Expected radius multiplier at hour %s" % row.x)
+		check(lighting == [light.rotation_degrees, light.light_color, light.light_energy, light.shadow_opacity,
+			env.ambient_light_color, env.ambient_light_energy, env.fog_density, env.fog_light_color],
+			"The edge control changes only shadow radius")
+		review._settings._undo_button.pressed.emit()
+		check(is_equal_approx(light.shadow_blur,widened) and slider.value == 1., "Undo restores the shadow radius")
+	var path := "user://portable_shadow_edge_validation_%d.cfg" % OS.get_process_id()
+	review.set_hour(16.5)
+	slider.value = .35
+	check(review.save_lighting_mix(path) == OK, "The recipe saves portable shadow softness")
+	slider.value = 0.
+	check(review.load_lighting_mix(path) == OK and is_equal_approx(slider.value,.35), "Loading restores portable shadow softness")
+	var older := ConfigFile.new()
+	if older.load(path) == OK and older.has_section_key("strengths",String(EFFECT)):
+		older.set_value("recipe","version",258)
+		older.erase_section_key("strengths",String(EFFECT))
+		check(older.save(path) == OK and review.load_lighting_mix(path) == OK and slider.value == 0.,
+			"Older recipes keep their authored shadow softness")
+	DirAccess.remove_absolute(path)
+	review.reset_lighting_mix()
 
 
 func verify_portable_twilight_haze(world: Node) -> void:
