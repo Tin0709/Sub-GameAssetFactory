@@ -1,6 +1,6 @@
 extends Node
 ## Original diffuse fill, not spatial GI. Owns only this map's sky bindings.
-const FIELD = preload("res://materials/world_map_ambient.gdshader")
+const RECIPE := preload("res://scripts/world_map_ambient_recipe.gd")
 const OWNED := ["sky", "ambient_light_source", "ambient_light_sky_contribution", "reflected_light_source"]
 var level: Node3D
 var enabled := true
@@ -42,21 +42,10 @@ func _eligible(environment: Environment) -> bool:
 		and environment.reflected_light_source in [Environment.REFLECTION_SOURCE_SKY, Environment.REFLECTION_SOURCE_DISABLED]
 
 static func create_sky() -> Sky:
-	var material := ShaderMaterial.new()
-	material.shader = FIELD
-	var sky := Sky.new()
-	sky.sky_material = material
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	sky.process_mode = Sky.PROCESS_MODE_QUALITY
-	return sky
+	return RECIPE.create_sky()
 
 static func update_sky(material: ShaderMaterial, color: Color, energy: float) -> void:
-	# In Mobile the sky radiance owns ambient energy at full sky contribution.
-	var linear := color.srgb_to_linear()
-	var mean := Vector3(linear.r, linear.g, linear.b) * energy
-	material.set_shader_parameter("center", mean)
-	material.set_shader_parameter("vertical", mean * Vector3(0.15, 0.25, 0.45))
-	material.set_shader_parameter("horizontal", mean * 0.18)
+	RECIPE.update_sky(material, color, energy)
 
 func _update_field() -> void:
 	var color := _environment.ambient_light_color

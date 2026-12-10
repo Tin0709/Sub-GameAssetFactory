@@ -3,6 +3,7 @@ extends RefCounted
 const FILE="godot_lab/world_map_unified_showcase_v001/environment_light_integration_v002/scatter.private.json"
 const SHA="4d6ad7d275e37c692bd1978e8664a724477ac586ae9c3e3ab2076cdc3a46384d"
 const GRID="res://assets/graphics/world_map_air_light_v001/visibility.res"
+const AmbientRecipe := preload("res://scripts/world_map_ambient_recipe.gd")
 var source_ready:=false
 var source_rgb:=Vector3.ZERO
 var level:Node3D
@@ -57,7 +58,8 @@ func setup(world:Node3D):
  _grid_ready=texture.create(Image.FORMAT_R8,dimensions.x,dimensions.y,dimensions.z,false,slices)==OK
 func context_matches()->bool:
  if cache==null or level==null or level.get("terrain_light")==null or not level.terrain_light.installed:return false
- for key in ["ambient_recipe_identity","material_fingerprints","surface_recipe_sha256","sun_direction"]:
+ if not AmbientRecipe.matches(cache.get_meta("ambient_recipe_identity", "")):return false
+ for key in ["material_fingerprints","surface_recipe_sha256","sun_direction"]:
   if not cache.has_meta(key)or cache.get_meta(key)!=level.terrain_light.cache.get_meta(key,null):return false
  return true
 func shadow_available()->bool:

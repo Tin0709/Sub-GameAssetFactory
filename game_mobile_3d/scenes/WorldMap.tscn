@@ -85,6 +85,7 @@ alternate_mist_region = SubResource("WestGroveMist")
 additional_mist_region = ExtResource("cliff_mist")
 night_mist_region = ExtResource("night_mist")
 regional_sky_region = ExtResource("regional_sky")
+terrain_irradiance_path = "res://assets/graphics/world_map_terrain_transport_v001/transport.res"
 local_diffuse_region = SubResource("CliffDiffuse")
 additional_local_diffuse_region = SubResource("BasinDiffuse")
 local_diffuse_field = SubResource("WestDiffuseField")

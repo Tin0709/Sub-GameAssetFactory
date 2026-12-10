@@ -3,6 +3,7 @@ extends Node
 const SAMPLER=preload("res://scripts/world_map_actor_irradiance.gd")
 const PATH="res://assets/graphics/world_map_actor_light_v001/field.res"
 const RenderSettings = preload("res://scripts/biome_render_settings.gd")
+const AmbientRecipe := preload("res://scripts/world_map_ambient_recipe.gd")
 var level:Node3D
 var field=SAMPLER.new()
 var cache:Resource
@@ -39,7 +40,8 @@ func context_matches()->bool:
  if cache==null or level.get("terrain_light")==null or not level.terrain_light.installed:return false
  # Compare against the independently validated terrain recipe. Matching map
  # bytes alone cannot establish colors, sky normalization or sun orientation.
- for key in ["ambient_srgb","ambient_energy","sun_direction","material_fingerprints","surface_recipe_sha256","ambient_recipe_identity"]:
+ if not AmbientRecipe.matches(cache.get_meta("ambient_recipe_identity", "")):return false
+ for key in ["ambient_srgb","ambient_energy","sun_direction","material_fingerprints","surface_recipe_sha256"]:
   if not cache.has_meta(key)or cache.get_meta(key)!=level.terrain_light.cache.get_meta(key,null):return false
  return true
 func available()->bool:

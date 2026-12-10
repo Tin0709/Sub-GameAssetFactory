@@ -1,5 +1,6 @@
 extends SceneTree
 ## Authoring tool: existing GAF map and authored colors only, no MD2 inputs.
+const AmbientRecipe := preload("res://scripts/world_map_ambient_recipe.gd")
 func _initialize()->void:call_deferred("run")
 static func original_chunk_transform(chunk:Node3D,chunk_size:int)->bool:
 	var parts:=str(chunk.name).split("_")
@@ -67,7 +68,7 @@ func run()->void:
 	var mean:Vector3=w.ambient._material.get_shader_parameter("center")
 	var env:Environment=w.get_node("WorldEnvironment").environment
 	var meta={"rows":rows,"count":count,"occupied":occupied,"side_colors":side,"top_colors":top,"offset":w.runtime.offset,"source_runtime_sha256":FileAccess.get_sha256(w.DATA),"material_fingerprints":fingerprints,"surface_recipe_sha256":FileAccess.get_sha256("res://materials/world_map_surface_v5.gdshaderinc"),"sun_direction":[dir.x,dir.y,dir.z],"sky_mean":[mean.x,mean.y,mean.z],"ambient_srgb":[env.ambient_light_color.r,env.ambient_light_color.g,env.ambient_light_color.b],"ambient_energy":env.ambient_light_energy,"scope":"Original GAF generated terrain, solid grid and face-average authored albedo"}
-	meta["ambient_recipe_identity"]=FileAccess.get_sha256("res://scripts/world_map_ambient.gd")+":"+FileAccess.get_sha256("res://materials/world_map_ambient.gdshader")
+	meta["ambient_recipe_identity"] = AmbientRecipe.identity()
 	FileAccess.open(out.path_join("vertices.bin"),FileAccess.WRITE).store_buffer(data.to_byte_array())
 	FileAccess.open(out.path_join("metadata.json"),FileAccess.WRITE).store_string(JSON.stringify(meta))
 	print("TERRAIN_TRANSPORT_EXPORT vertices=",count," rows=",rows.size()," cells=",occupied.size());w.free();quit()

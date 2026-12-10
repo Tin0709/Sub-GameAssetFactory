@@ -1,6 +1,6 @@
 extends Node
 ## Original static GAF diffuse transport, not Lumen. Never owns global light/player.
-const PATH="res://assets/graphics/world_map_terrain_transport_v001/transport.res"
+const AmbientRecipe := preload("res://scripts/world_map_ambient_recipe.gd")
 const BRDF=preload("res://assets/graphics/world_map_air_light_v001/brdf.res")
 const SKY_HOURS := preload("res://scripts/world_map_sky_response.gd").HOURS
 const RegionalSkyRegion = preload("res://scripts/regional_sky_region.gd")
@@ -67,8 +67,11 @@ static func material_digest(source:BaseMaterial3D,m:ShaderMaterial)->String:
 	return h.finish().hex_encode()
 func setup(world:Node3D)->void:
 	level=world;process_priority=20
-	if RenderingServer.get_current_rendering_method()=="mobile" and RenderingServer.get_rendering_device()!=null and ResourceLoader.exists(PATH):
-		cache=load(PATH);installed=_install()
+	var path: String = world.terrain_irradiance_path
+	if not path.is_empty() and RenderingServer.get_current_rendering_method() == &"mobile" \
+			and RenderingServer.get_rendering_device() != null and ResourceLoader.exists(path):
+		cache = ResourceLoader.load(path)
+		installed = cache != null and _install()
 	refresh()
 func reject(message:String)->bool:error=message;return false
 func _install()->bool:
@@ -84,7 +87,8 @@ func _install()->bool:
 	if absf(Vector3(d[0],d[1],d[2]).length()-1.)>.0001:return reject("Invalid normalization profile")
 	if cache.get_meta("source_runtime_sha256","")!=FileAccess.get_sha256(level.map_layout_path):return reject("Map changed")
 	if cache.get_meta("surface_recipe_sha256","")!=FileAccess.get_sha256("res://materials/world_map_surface_v5.gdshaderinc"):return reject("Albedo recipe changed")
-	if cache.get_meta("ambient_recipe_identity","")!=FileAccess.get_sha256("res://scripts/world_map_ambient.gd")+":"+FileAccess.get_sha256("res://materials/world_map_ambient.gdshader"):return reject("Ambient recipe changed")
+	if not AmbientRecipe.matches(cache.get_meta("ambient_recipe_identity", "")):
+		return reject("Ambient recipe changed")
 	var fingerprints:Dictionary=cache.get_meta("material_fingerprints",{})
 	for row in level.look.terrain_materials:
 		if not preload("res://scripts/world_map_terrain_material.gd").supported(row[2]):return reject("Unsupported diffuse material")
@@ -116,7 +120,7 @@ func _install()->bool:
 	if next*3!=sky.size():return reject("Coverage count mismatch")
 	var ids := PackedFloat32Array()
 	if level.regional_sky_region != null and level.showcase.private_primary:
-		ids = level.regional_sky_region.read_ids(PATH, next)
+		ids = level.regional_sky_region.read_ids(level.terrain_irradiance_path, next)
 	var has_ids := not ids.is_empty()
 	var replacements={};var candidates={}
 	for name:String in chunks:
