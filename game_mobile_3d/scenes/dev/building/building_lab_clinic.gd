@@ -18,7 +18,18 @@ var _overhead_slats: Array[Node] = []
 var _materials: Dictionary = {}
 var _mesh_shapes: Dictionary[Mesh, ConcavePolygonShape3D] = {}
 
-static func model_path(relative_file: String = MODEL) -> String:
+static func model_path(relative_file: String = MODEL, private_md2 := false) -> String:
+	if private_md2:
+		if not OS.has_feature("editor"):
+			return ""
+		var research := OS.get_environment("MD2_RESEARCH_ROOT")
+		if research.is_empty():
+			research = OS.get_environment("USERPROFILE").path_join("Desktop/MD2 Research")
+		var path := research.path_join("godot_lab").path_join(relative_file).simplify_path()
+		var project := ProjectSettings.globalize_path("res://").simplify_path().replace("\\", "/").to_lower()
+		if not path.is_absolute_path() or path.replace("\\", "/").to_lower().begins_with(project):
+			return ""
+		return path
 	var directory := OS.get_environment("GAF_BUILDING_LAB_ASSETS")
 	if directory.is_empty():
 		directory = ProjectSettings.globalize_path("res://").path_join(LOCAL_EXPORTS).simplify_path()
@@ -26,8 +37,9 @@ static func model_path(relative_file: String = MODEL) -> String:
 
 func load_model(relative_file: String = MODEL, lights: Array = [], include_clinic_lights := true,
 		light_height := 3.42, upper_lights: Array = [], storey_height := 2.78,
-		third_lights: Array = [], vertex_tints := false, omitted_meshes := PackedStringArray()) -> Error:
-	var path := model_path(relative_file)
+		third_lights: Array = [], vertex_tints := false, omitted_meshes := PackedStringArray(),
+		private_md2 := false) -> Error:
+	var path := model_path(relative_file, private_md2)
 	if not FileAccess.file_exists(path):
 		return ERR_FILE_NOT_FOUND
 	var document := GLTFDocument.new()
