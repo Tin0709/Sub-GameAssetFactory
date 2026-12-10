@@ -647,5 +647,42 @@ func run() -> void:
 				"Compatibility renderer uses depth fog without compositor allocations")
 	map.free()
 	await process_frame
+	if mobile:
+		await check_meadow_irradiance()
 	print("BIOME_SHARED_CHECKS ", checks, " failures=", failures)
 	quit(int(not failures.is_empty()))
+
+func check_meadow_irradiance() -> void:
+	var map = PORTABLE_SCENE.instantiate()
+	if not ResourceLoader.exists(map.terrain_irradiance_path):
+		map.free()
+		return
+	root.add_child(map)
+	current_scene = map
+	var graphics = map.biome_controller
+	map.showcase.set_hour(7.)
+	await process_frame
+	var slider := map.find_child("PortableTerrainIrradiance", true, false) as HSlider
+	check(map.terrain_light.uses_portable_encoding() and map.terrain_light.is_active(),
+		"The present Meadow bake applies in gameplay at dawn")
+	check(slider != null and slider.editable and slider.value == 1.,
+		"The valid bake exposes its default gameplay strength")
+	map.showcase.set_lighting_scale(&"portable_terrain_irradiance", 0.)
+	check(not map.terrain_light.is_active(), "Zero strength restores the native ambient path")
+	map.showcase.set_lighting_scale(&"portable_terrain_irradiance", 1.)
+	map.showcase.set_hour(12.)
+	await process_frame
+	check(not map.terrain_light.is_active(), "The authored curve protects Noon from terrain sky attenuation")
+	map.showcase.set_hour(16.5)
+	graphics.set_quality(1)
+	await process_frame
+	check(map.terrain_light.is_active(), "Balanced retains the bake with the tuned biome")
+	graphics.set_quality(0)
+	await process_frame
+	check(not map.terrain_light.is_active(), "Essential uses the native ambient path")
+	graphics.set_quality(2)
+	graphics.set_profile(MEADOW)
+	await process_frame
+	check(not map.terrain_light.is_active(), "A biome with no terrain curve uses the native ambient path")
+	map.free()
+	await process_frame
