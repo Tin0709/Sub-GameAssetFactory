@@ -1485,6 +1485,9 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 	if pose.has("landing_tick_limit"):
 		check(landing_tick >= 0 and landing_tick <= pose.landing_tick_limit,
 			"The wall finisher leaves time for a floor roll (landed at tick %d)" % landing_tick)
+	if pose.has("end_height_limit"):
+		check(previous_chest_height < pose.end_height_limit,
+			"The corpse descends into a low roll before expiry (chest height %.3f m)" % previous_chest_height)
 	if pose.has("rebound_limit"):
 		check(rebound < pose.rebound_limit, "The corpse rolls without a large rebound (%.3f m)" % rebound)
 	if pose.has("rise_limit"):
@@ -2413,6 +2416,17 @@ func check_stagger_wall_landing() -> void:
 		"gap_limit": 0.20,
 		"landing_tick_limit": 34,
 		"rebound_limit": 0.055,
+	})
+	# A planted foot and a head against the wall can delay the falling torso.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.893338834594986, 0.0199999995529652, -3.8563286529488456),
+		"direction": Vector3(-0.3432377019523269, 0, -0.93924857197575),
+		"yaw": -1.5693071923152995,
+		"phase": 0.36231919957291925,
+		"gap_limit": 0.19,
+		"landing_tick_limit": 70,
+		"end_height_limit": 0.50,
+		"rebound_limit": 0.06,
 	})
 	for pose_id in [BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH]:
 		var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
