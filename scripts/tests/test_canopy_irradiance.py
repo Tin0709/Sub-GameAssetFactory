@@ -59,4 +59,3 @@ class CanopyPlaneTests(unittest.TestCase):
             index_shell([(0, 0, 0, .5), (0, 0, 0, .7)], np.zeros(3))
         with self.assertRaises(ValueError):
             index_shell([(0, 0, 0, np.nan)], np.zeros(3))
-
