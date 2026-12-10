@@ -713,6 +713,8 @@ func check_meadow_irradiance() -> void:
 		"The present Meadow bake applies in gameplay at dawn")
 	check(slider != null and slider.editable and slider.value == 1.,
 		"The valid bake exposes its default gameplay strength")
+	check(slider != null and map.showcase._settings._body.is_ancestor_of(slider),
+		"The terrain skylight slider appears on the imported map's default settings page")
 	map.showcase.set_lighting_scale(&"portable_terrain_irradiance", 0.)
 	check(not map.terrain_light.is_active(), "Zero strength restores the native ambient path")
 	map.showcase.set_lighting_scale(&"portable_terrain_irradiance", 1.)
