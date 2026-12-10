@@ -334,7 +334,7 @@ func _sync_ground_sky()->void:
 			_ground_sky_checked=true
 			if ResourceLoader.exists(GROUND_SKY_PATH):
 				var field:=load(GROUND_SKY_PATH) as Texture2D
-				if field!=null and field.get_meta("origin",null) is Vector2 and field.get_meta("terrain_sha256","")==FileAccess.get_sha256(terrain.PATH):
+				if field!=null and field.get_meta("origin",null) is Vector2 and field.get_meta("terrain_sha256","")==FileAccess.get_sha256(terrain.cache.resource_path):
 					_ground_sky=field
 		if _ground_sky!=null:
 			var env:Environment=world.get_node("WorldEnvironment").environment
