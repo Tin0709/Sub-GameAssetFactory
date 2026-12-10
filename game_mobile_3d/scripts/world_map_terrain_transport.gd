@@ -1,6 +1,7 @@
 extends Node
 ## Original static GAF diffuse transport, not Lumen. Never owns global light/player.
 const AmbientRecipe := preload("res://scripts/world_map_ambient_recipe.gd")
+const PlantSky := preload("res://scripts/world_map_portable_plant_sky.gd")
 const BRDF=preload("res://assets/graphics/world_map_air_light_v001/brdf.res")
 const SKY_HOURS := preload("res://scripts/world_map_sky_response.gd").HOURS
 const RegionalSkyRegion = preload("res://scripts/regional_sky_region.gd")
@@ -11,6 +12,7 @@ var installed:=false
 var error:=""
 var _applied:=false
 var _portable_encoding := false
+var portable_plant_sky := PlantSky.new()
 var _portable_last := Vector4(-1., -1., -1., -1.)
 var _last_key:=Vector3.INF
 var _last_scale:=-1.
@@ -74,6 +76,8 @@ func setup(world:Node3D)->void:
 			and RenderingServer.get_rendering_device() != null and ResourceLoader.exists(path):
 		cache = ResourceLoader.load(path)
 		installed = cache != null and _install()
+		if uses_portable_encoding() and cache.has_meta(&"plant_sky_receivers"):
+			portable_plant_sky.install(world, cache.get_meta(&"plant_sky_receivers"))
 	refresh()
 func reject(message:String)->bool:error=message;return false
 func _install()->bool:
@@ -538,6 +542,8 @@ func _bind_portable(force: bool) -> void:
 	_portable_last = state
 	for material: ShaderMaterial in _receiver_materials():
 		material.set_shader_parameter(&"portable_terrain_sky_state", state)
+	for material: ShaderMaterial in portable_plant_sky.materials:
+		material.set_shader_parameter(&"portable_plant_sky_gain", gain)
 func _process(_delta:float)->void:
 	refresh()
 	_refresh_regional_sky()

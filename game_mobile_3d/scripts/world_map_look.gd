@@ -769,7 +769,7 @@ func toggle_leaf_sampling() -> void:
 	_leaf_sampling_requested = not _leaf_sampling_requested
 	_apply_review_shaders()
 
-func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool = false, grove_coverage: bool = false, grove_cue: bool = false) -> Shader:
+func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool = false, grove_coverage: bool = false, grove_cue: bool = false, plant_sky: bool = false) -> Shader:
 	var terrain_receiver := original in [PRESET.ground_shader, PRESET.cutaway_shader]
 	var portable_irradiance: bool = terrain_receiver and terrain_spatial_active() and level.terrain_light.uses_portable_encoding()
 	var spatial := direct and terrain_receiver and terrain_spatial_active() and not portable_irradiance
@@ -781,9 +781,9 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 		and level._uses_portable_biome() and level.stone_shelf_corners != null \
 		and RenderingServer.get_current_rendering_method() == "mobile" \
 		and original in [PRESET.ground_shader, PRESET.cutaway_shader]
-	if not (direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance): return original
+	if not (direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance or plant_sky): return original
 	var flat_turf := _flat_lab and direct and original == PRESET.ground_shader
-	var key := Vector4i(int(direct), int(canopy), int(foliage), int(filtered_leaves) | (int(bounce) << 1) | (int(terrain_sky) << 2) | (int(spatial)<<3) | (int(grove_coverage) << 4) | (int(tree_sky) << 5) | (int(grove_cue) << 6) | (int(flat_turf) << 7) | (int(portable_shelf) << 8) | (int(portable_irradiance) << 9))
+	var key := Vector4i(int(direct), int(canopy), int(foliage), int(filtered_leaves) | (int(bounce) << 1) | (int(terrain_sky) << 2) | (int(spatial)<<3) | (int(grove_coverage) << 4) | (int(tree_sky) << 5) | (int(grove_cue) << 6) | (int(flat_turf) << 7) | (int(portable_shelf) << 8) | (int(portable_irradiance) << 9) | (int(plant_sky) << 10))
 	var variants: Dictionary = _shader_variants.get_or_add(original, {})
 	if not variants.has(key):
 		var shader := Shader.new()
@@ -811,6 +811,8 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 		if spatial:defines+="\n#define GAF_WORLD_SPATIAL_TERRAIN"
 		if portable_irradiance:
 			defines += "\n#define GAF_WORLD_PORTABLE_IRRADIANCE"
+		if plant_sky:
+			defines += "\n#define GAF_WORLD_PORTABLE_PLANT_SKY"
 		if flat_turf:defines+="\n#define GAF_WORLD_FLAT_TURF"
 		if portable_shelf:
 			defines += "\n#define GAF_PORTABLE_STONE_SHELF"
@@ -837,12 +839,16 @@ func _apply_review_shaders() -> void:
 	var canopy := canopy_contact_active()
 	var foliage := foliage_light_active()
 	level.geometry.cutaway_shader = _review_variant(PRESET.cutaway_shader, direct, canopy)
+	var plants: Dictionary = {}
+	if level.get("terrain_light") != null and level.terrain_light.uses_portable_encoding() and terrain_spatial_active():
+		plants = level.terrain_light.portable_plant_sky.materials
 	for material: ShaderMaterial in _review_shaders:
 		var native: Shader = _review_shaders[material]
 		var plant_kind: int = int(material.get_shader_parameter("plant_kind")) if native == PRESET.plants_shader else -1
 		var leaves := native == PRESET.leaves_shader
 		var transmit := foliage and (leaves or plant_kind in [0, 2])
-		var target := _review_variant(native, direct, canopy and not leaves, transmit)
+		var target := _review_variant(native, direct, canopy and not leaves, transmit,
+			false, false, plants.has(material))
 		if target == material.shader: continue
 		var params: Dictionary = {}
 		for row: Dictionary in native.get_shader_uniform_list():

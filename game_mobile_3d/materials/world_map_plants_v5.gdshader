@@ -18,7 +18,16 @@ uniform vec4 albedo_tint : source_color = vec4(1.0);
 uniform float short_height_scale = 0.72;
 varying vec3 plant_root;
 varying float tip;
+#ifdef GAF_WORLD_PORTABLE_PLANT_SKY
+uniform float portable_plant_sky_gain = 0.;
+varying vec2 portable_plant_sky_transfer;
+#endif
 void vertex() {
+#ifdef GAF_WORLD_PORTABLE_PLANT_SKY
+	// Materials can be shared with batches that have no baked receiver data.
+	float encoded = step(abs(INSTANCE_CUSTOM.b - .625), .0001);
+	portable_plant_sky_transfer = mix(vec2(1.), INSTANCE_CUSTOM.rg, encoded);
+#endif
 	vec3 local_root=vec3(UV2.x-0.5,0.0,UV2.y-0.5);
 	plant_root=(MODEL_MATRIX*vec4(local_root,1.0)).xyz;
 	tip=plant_kind==0 ? COLOR.g : UV.x;
@@ -109,6 +118,12 @@ void fragment() {
 	NORMAL=normalize(mix(face,up,soft));
 	ROUGHNESS=1.0;
 	SPECULAR=0.0;
+#ifdef GAF_WORLD_PORTABLE_PLANT_SKY
+	float blade_sky = mix(portable_plant_sky_transfer.r, portable_plant_sky_transfer.g, smoothstep(.1, .9, tip));
+	float previous_ao = AO;
+	AO *= mix(1., max(.52, blade_sky), portable_plant_sky_gain);
+	AO_LIGHT_AFFECT *= (1. - previous_ao) / max(1. - AO, .00001);
+#endif
 	EMISSION += gaf_local_environment_delta(ALBEDO, 0.0, plant_root, vec3(0., 1., 0.)) * AO;
 #ifdef GAF_SHARED_MIST
 	FOG = gaf_surface_mist(SCREEN_UV, -VERTEX.z, INV_VIEW_MATRIX[3].xyz, -INV_VIEW_MATRIX[2].xyz,
