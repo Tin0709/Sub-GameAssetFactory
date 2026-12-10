@@ -94,6 +94,16 @@ func load_field(path: String, layout: String, terrain_materials: Array) -> bool:
 func supports_hour(hour: float) -> bool:
 	return hour > _hours.x and hour < _hours.y
 
+func prepare_shaders(bases: Array[Shader], mist: Node) -> void:
+	for base in bases:
+		var variant := _variant(base)
+		if variant == null:
+			continue
+		variant.get_rid()
+		if is_instance_valid(mist):
+			mist.material_variant(variant).get_rid()
+
+
 func sync(direction: Vector3, gain: float, mist: Node) -> void:
 	if gain <= 0.:
 		restore(mist)

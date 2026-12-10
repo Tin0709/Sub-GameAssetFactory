@@ -645,6 +645,12 @@ func terrain_irradiance_gain() -> float:
 	var gain := DayNight.sample_curve(_profile.terrain_irradiance_by_hour, _world.showcase.hour / 24., 0.)
 	return clampf(gain, 0., 1.) * _world.showcase._lighting_scale(&"portable_terrain_irradiance")
 
+func prepare_stone_penumbra_shaders() -> void:
+	if _penumbra != null and quality == Quality.FULL \
+			and _choices.any(func(profile: Profile) -> bool: return profile.stone_penumbra_strength > 0.):
+		_penumbra.prepare_shaders(_world.look.penumbra_receiver_shaders(), _mist)
+
+
 func _update_stone_penumbra() -> void:
 	if _penumbra == null:
 		return

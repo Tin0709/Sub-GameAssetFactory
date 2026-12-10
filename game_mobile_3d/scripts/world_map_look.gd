@@ -792,9 +792,21 @@ func toggle_leaf_sampling() -> void:
 	_leaf_sampling_requested = not _leaf_sampling_requested
 	_apply_review_shaders()
 
-func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool = false, grove_coverage: bool = false, grove_cue: bool = false, plant_sky: bool = false) -> Shader:
+func penumbra_receiver_shaders() -> Array[Shader]:
+	var canopy := canopy_contact_active()
+	var ground := PRESET.ground_shader
+	var variants: Array[Shader] = [_review_variant(ground, false, canopy, false, false, false, false, false)]
+	if level.terrain_light.uses_portable_encoding():
+		variants.append(_review_variant(ground, false, canopy, false, false, false, false, true))
+	return variants
+
+
+func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool = false, grove_coverage: bool = false, grove_cue: bool = false, plant_sky: bool = false, portable_irradiance_override: Variant = null) -> Shader:
 	var terrain_receiver := original in [PRESET.ground_shader, PRESET.cutaway_shader]
-	var portable_irradiance: bool = terrain_receiver and terrain_spatial_active() and level.terrain_light.uses_portable_encoding()
+	var portable_irradiance := false
+	if terrain_receiver:
+		portable_irradiance = bool(portable_irradiance_override) if portable_irradiance_override != null \
+			else terrain_spatial_active() and level.terrain_light.uses_portable_encoding()
 	var spatial := direct and terrain_receiver and terrain_spatial_active() and not portable_irradiance
 	var filtered_leaves := original == PRESET.leaves_shader and leaf_sampling_active()
 	var bounce := ground_bounce_active() and original in [PRESET.ground_shader, PRESET.cutaway_shader]
