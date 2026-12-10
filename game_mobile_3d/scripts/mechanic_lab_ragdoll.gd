@@ -69,6 +69,9 @@ const STAGGER_WALL_BRACE_SECONDS := 0.08
 const STAGGER_WALL_BRACE_MAX_VERTICAL_SPEED := 0.48
 const STAGGER_WALL_BRACE_HEAD_HEIGHT := 0.17
 const STAGGER_WALL_BRACE_HEAD_FRICTION_SCALE := 0.30
+const STAGGER_FLOOR_ANCHOR_DEPTH := 2.0 * FLOOR_CONTACT_SLOP
+const STAGGER_FLOOR_ANCHOR_LIFT_SHARE := 0.10
+const STAGGER_FLOOR_ANCHOR_MAX_TURN := 0.18
 const STAGGER_SLIP_DELAY := 22.0 / 60.0
 const STAGGER_SLIP_CONFIRM_SECONDS := 0.05
 const STAGGER_SLIP_SETTLING_DISTANCE := 0.045
@@ -3820,6 +3823,89 @@ func _wall_overlap_retreat(body: PhysicalBone3D, pose: Transform3D, half_size: V
 	_projection_query.exclude_bodies = []
 	return Vector3.ZERO if blocked else retreat
 
+
+func _project_stagger_anchors_above_floor() -> void:
+	var floor_box := _flat_floor.shape as BoxShape3D
+	var floor_pose := _flat_floor.global_transform
+	var floor := _flat_floor.get_parent() as PhysicsBody3D
+	if floor_box == null or floor == null or not floor_pose.basis.y.is_equal_approx(Vector3.UP) \
+			or not floor_pose.basis.get_scale().is_equal_approx(Vector3.ONE):
+		super._project_source_anchors()
+		return
+
+	var depths: Dictionary[RID, float] = {}
+	for joint in _source_anchor_projections:
+		if joint.name != "Leg.L" and joint.name != "Leg.R":
+			continue
+		var leg := PhysicsServer3D.body_get_direct_state(joint.rid)
+		if leg != null:
+			depths[joint.rid] = _flat_floor_overlap(joint, leg)
+	super._project_source_anchors()
+
+	var floor_inverse := floor_pose.affine_inverse()
+	var floor_half := floor_box.size * 0.5
+	for joint in _source_anchor_projections:
+		if not depths.has(joint.rid):
+			continue
+		var leg := PhysicsServer3D.body_get_direct_state(joint.rid)
+		if leg == null:
+			continue
+		var overlap := _flat_floor_overlap(joint, leg)
+		var limit := maxf(depths[joint.rid], STAGGER_FLOOR_ANCHOR_DEPTH)
+		if overlap <= limit + PROJECTION_COLLISION_MARGIN:
+			continue
+		var foot_box := AABB(-joint.half_size, joint.half_size * 2.0)
+		var bounds := (floor_inverse * leg.transform) * foot_box
+		if bounds.position.x < -floor_half.x or bounds.end.x > floor_half.x \
+				or bounds.position.z < -floor_half.z or bounds.end.z > floor_half.z:
+			continue
+		# Spend only a small part of the clearance on lifting the joint.
+		# Lift the rest of the foot by turning it about its hip anchor.
+		var lift := (overlap - limit) * STAGGER_FLOOR_ANCHOR_LIFT_SHARE
+		var start := leg.transform.translated(Vector3.UP * lift)
+		var anchor := (start * joint.child_frame).origin
+		var down := start.basis.transposed() * Vector3.DOWN
+		var corner := start * (joint.half_size * down.sign())
+		var axis := (corner - anchor).cross(Vector3.UP).normalized()
+		if axis.is_zero_approx():
+			continue
+		# Advance only a turn the foot is already making. A pinned or
+		# descending corner keeps the normal hip and contact solver response.
+		var centre := start.origin + leg.center_of_mass
+		var corner_velocity := leg.linear_velocity + leg.angular_velocity.cross(corner - centre)
+		if corner_velocity.y * leg.step < overlap - limit:
+			continue
+		var floor_y := corner.y + overlap - lift
+		var lo := 0.0
+		var hi := STAGGER_FLOOR_ANCHOR_MAX_TURN
+		var target := start
+		for sample in 8:
+			var angle := hi if sample == 0 else (lo + hi) * 0.5
+			var turned := Basis(axis, angle) * start.basis
+			var pose := Transform3D(turned, anchor - turned * joint.child_frame.origin)
+			var low := pose.origin.y - pose.basis.transposed().y.abs().dot(joint.half_size)
+			if floor_y - low <= limit:
+				hi = angle
+				target = pose
+			elif sample == 0:
+				break
+			else:
+				lo = angle
+		if target == start:
+			continue
+		var target_bounds := (floor_inverse * target) * foot_box
+		if target_bounds.position.x < -floor_half.x or target_bounds.end.x > floor_half.x \
+				or target_bounds.position.z < -floor_half.z or target_bounds.end.z > floor_half.z:
+			continue
+		# The slope-free floor is handled above. Check the turn against
+		# other terrain before applying either the lift or the rotation.
+		var midway := leg.transform.interpolate_with(target, 0.5)
+		if (_test_projection_motion(joint.body, midway, Vector3.ZERO, floor.get_rid())
+				or _test_projection_motion(joint.body, target, Vector3.ZERO, floor.get_rid())):
+			continue
+		leg.transform = target
+
+
 func _project_source_anchors() -> void:
 	var has_lab_floor := is_instance_valid(_flat_floor) and not _flat_floor.disabled
 	var recent_handoff := _wall_handoff_frame >= 0 and Engine.get_physics_frames() - _wall_handoff_frame \
@@ -3840,7 +3926,11 @@ func _project_source_anchors() -> void:
 		and floor_impact_blend <= WALL_NECK_LANDING_BLEND_END
 	if sabre_flight:
 		_recover_leading_head_wall_overlap()
-	super._project_source_anchors()
+	if lab_floor and reconcile_stagger_shoulders and not only_lab_floor \
+			and not use_tuned_wall_sweep and not floor_landing_confirmed:
+		_project_stagger_anchors_above_floor()
+	else:
+		super._project_source_anchors()
 	if use_baby_floor_anchors:
 		_recover_baby_floor_anchors()
 		if lab_floor and not use_tuned_wall_sweep and (not _limit_first_contact_stretch or not only_lab_floor):
