@@ -1,52 +1,109 @@
 """Bake sky transmission from exposed half-cell faces of imported leaves."""
 
+from collections import defaultdict
+from typing import NamedTuple
+
 import numpy as np
 
 
-def exposed_faces(records, offset):
-    scale = np.array([1., 2., 1.])
+GRID_SCALE = np.array([1., 2., 1.])
+
+
+class LeafPlane(NamedTuple):
+    axis: int
+    depth: float
+    tangent: tuple[int, int]
+    first: np.ndarray
+    extent: np.ndarray
+    keys: np.ndarray
+    clear: np.ndarray
+
+
+def index_shell(records, offset):
     cells = {(x, y, z): clear for x, y, z, clear in records}
     if len(cells) != len(records) or any(not 0. <= value <= 1. for value in cells.values()):
         raise ValueError("Invalid leaf coverage")
+
+    grouped = defaultdict(list)
     for cell, clear in cells.items():
-        low = np.asarray(cell) / scale + offset
-        high = (np.asarray(cell) + 1) / scale + offset
         for axis in range(3):
+            tangent = tuple(index for index in range(3) if index != axis)
             for side in (-1, 1):
                 neighbor = list(cell)
                 neighbor[axis] += side
                 if tuple(neighbor) not in cells:
-                    yield (axis, high[axis] if side > 0 else low[axis], low, high, clear)
+                    plane = cell[axis] + int(side > 0)
+                    grouped[(axis, plane, tangent)].append((cell[tangent[0]], cell[tangent[1]], clear))
+
+    planes = []
+    for (axis, depth, tangent), faces in grouped.items():
+        tiles = np.asarray([row[:2] for row in faces], dtype=np.int64)
+        first = tiles.min(axis=0)
+        extent = tiles.max(axis=0) - first + 1
+        relative = tiles - first
+        keys = relative[:, 0] * extent[1] + relative[:, 1]
+        order = np.argsort(keys)
+        clear = np.asarray([row[2] for row in faces])
+        planes.append(LeafPlane(axis, depth / GRID_SCALE[axis] + offset[axis], tangent,
+                                first, extent, keys[order], clear[order]))
+    return planes
 
 
-def shell_transmission(origins, directions, faces):
+def shell_transmission(origins, directions, planes, offset):
     transmission = np.ones(len(origins))
-    for axis, plane, low, high, clear in faces:
-        denominator = directions[:, axis]
-        crossing = np.divide(plane - origins[:, axis], denominator,
+    for plane in planes:
+        denominator = directions[:, plane.axis]
+        distance = np.divide(plane.depth - origins[:, plane.axis], denominator,
                              out=np.zeros(len(origins)), where=np.abs(denominator) > 1e-10)
-        inside = crossing > 1e-6
-        for side_axis in range(3):
-            if side_axis != axis:
-                intersection = origins[:, side_axis] + crossing * directions[:, side_axis]
-                inside &= (intersection >= low[side_axis]) & (intersection < high[side_axis])
-        transmission[inside] *= clear
+        hits = np.flatnonzero(distance > 1e-6)
+        if not len(hits):
+            continue
+
+        tangent = list(plane.tangent)
+        points = origins[np.ix_(hits, tangent)] + distance[hits, None] * directions[np.ix_(hits, tangent)]
+        scale = GRID_SCALE[tangent]
+        base = offset[tangent]
+        low = plane.first / scale + base
+        high = (plane.first + plane.extent) / scale + base
+        bounded = np.all((points >= low) & (points < high), axis=1)
+        if not np.any(bounded):
+            continue
+        hits, points = hits[bounded], points[bounded]
+        cell = np.floor((points - base) * scale).astype(np.int64)
+        # Match the original half-open world bounds at shared tile edges.
+        cell -= points < cell / scale + base
+        cell += points >= (cell + 1) / scale + base
+        relative = cell - plane.first
+        keys = relative[:, 0] * plane.extent[1] + relative[:, 1]
+        rows = np.searchsorted(plane.keys, keys).clip(max=len(plane.keys) - 1)
+        matched = plane.keys[rows] == keys
+        transmission[hits[matched]] *= plane.clear[rows[matched]]
     return transmission
 
 
-def diffuse_ratio(scene, origins, normals, directions, sky, faces):
+def diffuse_ratio(scene, origins, normals, directions, sky, planes):
     result = np.ones((len(origins), 3))
     stride = len(directions)
     for first in range(0, len(origins), 128):
         batch = origins[first:first+128]
         count = len(batch)
-        ray_start = np.repeat(batch, stride, axis=0)
-        ray_direction = np.tile(directions, (count, 1))
+        cosine = np.maximum(normals[first:first+count] @ directions.T, 0.).reshape(-1)
+        positive = np.flatnonzero(cosine > 0.)
+        if not len(positive):
+            continue
+        ray_start = batch[positive // stride]
+        ray_direction = directions[positive % stride]
         hit, _ = scene.trace(ray_start, ray_direction)
-        weight = np.maximum(normals[first:first+count] @ directions.T, 0.) * (hit < 0).reshape(count, stride)
-        transmission = shell_transmission(ray_start, ray_direction, faces).reshape(count, stride)
+        visible = hit < 0
+        cosine[positive[~visible]] = 0.
+        transmission = np.ones(len(cosine))
+        transmission[positive[visible]] = shell_transmission(
+            ray_start[visible], ray_direction[visible], planes, scene.offset
+        )
+        weight = cosine.reshape(count, stride)
         open_terrain = weight @ sky
-        transmitted = (weight * transmission) @ sky
+        transmitted = (weight * transmission.reshape(count, stride)) @ sky
         result[first:first+count] = np.divide(transmitted, open_terrain,
                                              out=np.ones_like(transmitted), where=open_terrain > 1e-9)
     return np.clip(result, 0., 1.)
+

@@ -140,11 +140,11 @@ def bake_canopy(scene, unique, origins, canopy, directions, mean):
     # Keep the scene's original diffuse bounce. Apply the extra leaf
     # transmission only to the relative open-sky component.
     if __package__:
-        from .canopy_irradiance import diffuse_ratio, exposed_faces
+        from .canopy_irradiance import diffuse_ratio, index_shell
     else:
-        from canopy_irradiance import diffuse_ratio, exposed_faces
-    faces = list(exposed_faces(canopy["cells"], scene.offset))
-    ratio = diffuse_ratio(scene, origins, unique[:, 3:], directions, incident_sky(directions, mean), faces)
+        from canopy_irradiance import diffuse_ratio, index_shell
+    planes = index_shell(canopy["cells"], scene.offset)
+    ratio = diffuse_ratio(scene, origins, unique[:, 3:], directions, incident_sky(directions, mean), planes)
 
     receivers = {}
     for x, y, z, kind in canopy["grass"]:
@@ -157,8 +157,8 @@ def bake_canopy(scene, unique, origins, canopy, directions, mean):
     grass_directions = sphere(1024)
     grass_directions = grass_directions[grass_directions[:, 1] > 0.]
     grass_sky = incident_sky(grass_directions, mean)
-    root = diffuse_ratio(scene, centers + [0., .03, 0.], normals, grass_directions, grass_sky, faces).min(1)
-    tips = diffuse_ratio(scene, centers + [0., .245, 0.], normals, grass_directions, grass_sky, faces).min(1)
+    root = diffuse_ratio(scene, centers + [0., .03, 0.], normals, grass_directions, grass_sky, planes).min(1)
+    tips = diffuse_ratio(scene, centers + [0., .245, 0.], normals, grass_directions, grass_sky, planes).min(1)
     grass = [[*key, float(low), float(high)] for key, low, high in zip(keys, root, tips) if min(low, high) < .99]
     return ratio, grass
 
