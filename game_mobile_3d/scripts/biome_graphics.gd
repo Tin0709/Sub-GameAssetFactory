@@ -73,6 +73,7 @@ var _mist_visibility_slider: HSlider
 var _mist_visibility_before := 1.
 var _sunlit_mist: TerrainSunlitMist
 var _mist_sun: DirectionalLight3D
+var _mist_sun_energy := 0.
 var _sunlit_mist_slider: HSlider
 var _sunlit_mist_before := 1.
 var _mist_front_slider: HSlider
@@ -583,7 +584,7 @@ func _sunlit_mist_parameters() -> PackedFloat32Array:
 	var hour: float = _world.showcase.hour
 	var gain := clampf(DayNight.sample_curve(_profile.sunlit_mist_by_hour, hour / 24., 0.), 0., .42)
 	gain *= _world.showcase._lighting_scale(&"portable_sunlit_mist")
-	return _sunlit_mist.parameters(_mist_sun, hour, gain, maxf(.05, _profile.sunlit_mist_ambient_limit))
+	return _sunlit_mist.parameters(_mist_sun, _mist_sun_energy, hour, gain, maxf(.05, _profile.sunlit_mist_ambient_limit))
 
 func refresh_mist_visibility() -> void:
 	_refresh_settings()
@@ -878,6 +879,7 @@ func refresh() -> void:
 	RenderSettings.apply_bloom(env, _profile.glow_intensity > 0.,
 		_profile.glow_intensity, _profile.glow_bloom, _profile.glow_hdr_threshold)
 	_weather.apply_lighting(_profile.overcast, sun, env, hour)
+	_mist_sun_energy = sun.light_energy
 	sun.light_energy *= _profile.surface_sun_scale(hour, _world.showcase._lighting_scale(&"surface_sun"))
 	env.ambient_light_color = _profile.tint_ambient(hour, env.ambient_light_color,
 		_world.showcase._lighting_scale(&"ambient_tint_by_hour"))

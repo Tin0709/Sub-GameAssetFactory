@@ -37,9 +37,9 @@ func matches_layout(path: String, geometry: Node3D) -> bool:
 	return (is_valid() and geometry != null and layout_sha256 == FileAccess.get_sha256(path)
 		and cutout_canopy_signature == geometry.baked_canopy_source_identity())
 
-func parameters(sun: DirectionalLight3D, hour: float, gain: float, ambient_limit: float) -> PackedFloat32Array:
+func parameters(sun: DirectionalLight3D, energy: float, hour: float, gain: float, ambient_limit: float) -> PackedFloat32Array:
 	if (gain <= 0. or hour < hours[0] or hour > hours[hours.size() - 1] or not sun.is_visible_in_tree()
-			or not sun.shadow_enabled or sun.light_energy <= 0.):
+			or not sun.shadow_enabled or minf(energy, sun.light_energy) <= 0.):
 		return PackedFloat32Array(ZERO)
 	var high := clampi(hours.bsearch(hour), 1, hours.size() - 1)
 	var low := high - 1
@@ -52,6 +52,5 @@ func parameters(sun: DirectionalLight3D, hour: float, gain: float, ambient_limit
 	if gain <= 0.:
 		return PackedFloat32Array(ZERO)
 	var color := sun.light_color.srgb_to_linear()
-	var energy := sun.light_energy
 	return PackedFloat32Array([color.r * energy, color.g * energy, color.b * energy, gain,
 		low, high, weight, columns, origin.x, origin.y, origin.z, spacing, tile.x, tile.y, tile.z, ambient_limit])
