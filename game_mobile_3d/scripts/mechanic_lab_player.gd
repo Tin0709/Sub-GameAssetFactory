@@ -517,8 +517,13 @@ func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 		# A zombie can carry the player in the requested direction while still
 		# holding them above the terrain. On its head, require descent when steering.
 		var steering_on_zombie := not direction.is_zero_approx() and not _crowd_support.is_zero_approx()
-		if not steering_on_zombie and progress >= minimum_travel \
-				and _crowd_stall_time < CROWD_MAX_STALL_SECONDS:
+		if steering_on_zombie:
+			# The last move already confirmed living support. An overlap query
+			# can miss the small gap left by collision recovery or floor snap.
+			_crowd_stall_time = 0.0
+			_crowd_descent_active = true
+			return true
+		if progress >= minimum_travel and _crowd_stall_time < CROWD_MAX_STALL_SECONDS:
 			return false
 		_crowd_stall_time = 0.0
 	# Confirm the stall still involves a living capsule. After descent,
