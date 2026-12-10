@@ -58,6 +58,11 @@ const STAGGER_BRACE_OVERLAP := 3.0 * PROJECTION_COLLISION_MARGIN
 const STAGGER_FLOOR_PREDICTION_PASSES := 2
 const STAGGER_WALL_ROLL_LOOKAHEAD := 0.13
 const STAGGER_WALL_ROLL_SHARED_LIFT := 0.018
+const STAGGER_WALL_ROLL_GLANCING_DOT := 0.40
+const STAGGER_WALL_ROLL_FAST_DESCENT := -3.0
+const STAGGER_WALL_ROLL_NEAR_CONTACT := 0.012
+const STAGGER_WALL_ROLL_CONTACT_HOLD_FRAMES := 3
+const STAGGER_WALL_ROLL_SAME_FACE_DOT := 0.98
 const STAGGER_WALL_BRACE_SECONDS := 0.08
 const STAGGER_WALL_BRACE_MAX_VERTICAL_SPEED := 0.48
 const STAGGER_WALL_BRACE_HEAD_HEIGHT := 0.17
@@ -164,6 +169,13 @@ var _stagger_wall_shoulder_fitted := false
 var _stagger_wall_brace_age := 0.0
 var _stagger_wall_brace_head_friction := -1.0
 var _localize_stagger_floor_lift := false
+var _stagger_roll_contact_frame := -2
+var _stagger_roll_contact_wall := RID()
+var _stagger_roll_contact_normal := Vector3.ZERO
+var _stagger_roll_contact_reported := false
+var _stagger_roll_brace_frame := -10
+var _stagger_roll_brace_wall := RID()
+var _stagger_roll_brace_normal := Vector3.ZERO
 var use_ground_roll_recovery := false
 var floor_landing_confirmed := false
 var _stagger_wall_arm_poses: Dictionary[String, Transform3D]
@@ -207,6 +219,10 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 	_stagger_wall_brace_head_friction = -1.0
 	floor_landing_confirmed = false
 	_stagger_wall_arm_poses.clear()
+	_stagger_roll_contact_frame = -2
+	_stagger_roll_contact_wall = RID()
+	_stagger_roll_brace_frame = -10
+	_stagger_roll_brace_wall = RID()
 	var blended_baby_attack := use_baby_floor_anchors and not sweep_baby_attack_handoff
 	if (blended_baby_attack or reconcile_stagger_shoulders) and not source_joints.is_empty() \
 			and not only_lab_floor and not use_tuned_wall_sweep:
@@ -2524,22 +2540,64 @@ func _stagger_roll_braced_at_wall() -> bool:
 	if floor == null or absf(chest.linear_velocity.y) > 4.0 or head.global_position.y < chest.global_position.y + 0.28 \
 			or not (_body_supported_by(bodies["Leg.L"], floor) or _body_supported_by(bodies["Leg.R"], floor)):
 		return false
+	var launch := _blended_attack_wall_travel.normalized()
+	var frame := Engine.get_physics_frames()
+	var previous_contact := _stagger_roll_contact_frame == frame - 1
 	for name in ["Arm.L", "Arm.R"]:
 		var arm: PhysicalBone3D = bodies[name]
 		var state := PhysicsServer3D.body_get_direct_state(arm.get_rid())
-		if state != null and arm.global_position.y > chest.global_position.y - 0.30 and _has_fixed_wall_contact(state):
-			return true
-	# The first foot contact can precede the wall manifold by several ticks.
+		if state == null or arm.global_position.y <= chest.global_position.y - 0.30:
+			continue
+		for index in state.get_contact_count():
+			var normal := state.get_contact_local_normal(index)
+			if absf(normal.y) >= MAX_WALL_NORMAL_Y or not _is_fixed_wall(state.get_contact_collider_object(index)):
+				continue
+			var wall := state.get_contact_collider(index)
+			var sustained := previous_contact and wall == _stagger_roll_contact_wall \
+				and normal.dot(_stagger_roll_contact_normal) >= STAGGER_WALL_ROLL_SAME_FACE_DOT
+			var retained := frame - _stagger_roll_brace_frame <= STAGGER_WALL_ROLL_CONTACT_HOLD_FRAMES \
+				and wall == _stagger_roll_brace_wall \
+				and normal.dot(_stagger_roll_brace_normal) >= STAGGER_WALL_ROLL_SAME_FACE_DOT
+			# A brief brush or a change of wall face can redirect the fall by itself.
+			# Give that contact a step to develop before adjusting the floor roll.
+			var direct := not previous_contact and absf(normal.dot(launch)) >= STAGGER_WALL_ROLL_GLANCING_DOT
+			var braced := sustained or retained or direct
+			_record_stagger_roll_wall(frame, wall, normal, true, braced)
+			return braced
+	# A foot can take load before the wall manifold exists. Look ahead for a
+	# slide along a wall or a fast descent, and keep close continuations of a brace.
 	var floor_rid := floor.get_rid()
 	for name in ["Head", "Chest", "Arm.L", "Arm.R"]:
 		var part: PhysicalBone3D = bodies[name]
 		var planar := part.linear_velocity.slide(Vector3.UP)
-		if (planar.length_squared() > 0.3
-				and _test_projection_motion(part, part.global_transform, planar * STAGGER_WALL_ROLL_LOOKAHEAD, floor_rid)
-				and absf(_projection_hit.get_collision_normal().y) < MAX_WALL_NORMAL_Y
-				and _is_fixed_wall(_projection_hit.get_collider())):
+		if (planar.length_squared() <= 0.3
+				or not _test_projection_motion(part, part.global_transform, planar * STAGGER_WALL_ROLL_LOOKAHEAD, floor_rid)
+				or absf(_projection_hit.get_collision_normal().y) >= MAX_WALL_NORMAL_Y
+				or not _is_fixed_wall(_projection_hit.get_collider())):
+			continue
+		var wall: RID = _projection_hit.get_collider_rid()
+		var normal: Vector3 = _projection_hit.get_collision_normal()
+		var continues_arm_contact := previous_contact and _stagger_roll_contact_reported \
+			and wall == _stagger_roll_contact_wall \
+			and normal.dot(_stagger_roll_contact_normal) >= STAGGER_WALL_ROLL_SAME_FACE_DOT
+		var imminent: bool = (name == "Head" or continues_arm_contact) \
+			and _projection_hit.get_travel().length_squared() <= STAGGER_WALL_ROLL_NEAR_CONTACT ** 2
+		if imminent or absf(normal.dot(launch)) < STAGGER_WALL_ROLL_GLANCING_DOT \
+				or chest.linear_velocity.y < STAGGER_WALL_ROLL_FAST_DESCENT:
+			_record_stagger_roll_wall(frame, wall, normal, false, true)
 			return true
 	return false
+
+
+func _record_stagger_roll_wall(frame: int, wall: RID, normal: Vector3, reported: bool, braced: bool) -> void:
+	_stagger_roll_contact_frame = frame
+	_stagger_roll_contact_wall = wall
+	_stagger_roll_contact_normal = normal
+	_stagger_roll_contact_reported = reported
+	if braced:
+		_stagger_roll_brace_frame = frame
+		_stagger_roll_brace_wall = wall
+		_stagger_roll_brace_normal = normal
 
 
 func _project_floor_contact(_share_verified_overlap := false) -> void:
