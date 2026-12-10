@@ -18,6 +18,8 @@ func run() -> void:
 	await check_unsteered_jump(lab, true)
 	await check_steer_from_capsule_pocket(lab, false)
 	await check_steer_from_capsule_pocket(lab, true)
+	await check_steep_capsule_landing(lab, false)
+	await check_steep_capsule_landing(lab, true)
 	var step := add_box(lab, Vector3(2.0, 1.0, 2.0), Vector3(0.0, 0.5, 0.0))
 	await check_drop(lab, "Stone step", [], false, 1.0)
 	step.free()
@@ -196,6 +198,64 @@ func check_steer_from_capsule_pocket(lab, near_wall: bool) -> void:
 		zombie.free()
 	if wall != null:
 		wall.free()
+
+func check_steep_capsule_landing(lab, baby: bool) -> void:
+	var walls := Node3D.new()
+	lab.add_child(walls)
+	var side := -0.402028 if baby else -0.579135
+	var front := 0.443588 if baby else 0.597379
+	add_box(walls, Vector3(0.10, 3.0, 4.0), Vector3(side, 1.5, 0.0))
+	add_box(walls, Vector3(4.0, 3.0, 0.10), Vector3(0.0, 1.5, -0.70))
+	add_box(walls, Vector3(4.0, 3.0, 0.10), Vector3(0.0, 1.5, front))
+	var player = lab.player
+	var group := lab.get_node("Zombies") as Node3D
+	player.scripted_input = true
+	player.requested_direction = Vector2.ZERO
+	player._reset_map_actor_at(Vector3(0.0, 0.03, 0.0))
+	await tick(4)
+	check(player.has_ground_support(), "The steep capsule jump starts on the level floor")
+	player.requested_jump = true
+	await tick(4)
+	player.requested_jump = false
+	await tick(16)
+	check(not player.has_ground_support() and player.velocity.y < 0.0,
+		"The player reaches the capsule on the descent of a normal jump")
+	check(group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, baby),
+		"The steep landing has a live zombie")
+	var zombie := group.get_child(-1) as CharacterBody3D
+	zombie.position = Vector3(0.174201, 0.0, -0.393886) if baby else Vector3(0.147023, 0.0, -0.22)
+	zombie.reset_physics_interpolation()
+	zombie.set_physics_process(false)
+	var floor_tick := 0
+	var saw_wall_only := false
+	var false_landings := 0
+	var max_fall_step := 0.0
+	var crossed_wall := false
+	for i in 70:
+		var before_y: float = player.global_position.y
+		await physics_frame
+		max_fall_step = maxf(max_fall_step, before_y - player.global_position.y)
+		saw_wall_only = saw_wall_only or (player.is_on_wall() and not player.is_on_floor()
+			and player.global_position.y > 0.10)
+		crossed_wall = crossed_wall or player.global_position.z > front - 0.33 \
+			or player.global_position.x < side + 0.33 or player.global_position.z < -0.37
+		if i == 13:
+			player.requested_direction = Vector2(-0.717461, -0.696598) if baby else Vector2(0.848471, -0.529242)
+		if player.has_ground_support():
+			if player.global_position.y < 0.05:
+				floor_tick = i + 1
+				break
+			false_landings += 1
+	print("PLAYER_STEEP_CAPSULE baby=", baby, " floor_tick=", floor_tick, " max_fall_step=", max_fall_step)
+	check(saw_wall_only, "The live capsule wedges the falling player without Godot floor contact")
+	check(floor_tick > 0 and floor_tick <= 45, "The player escapes the steep zombie contact (baby: %s)" % baby)
+	check(false_landings == 0 and not crossed_wall,
+		"Escaping the steep capsule preserves terrain collision and only lands on level geometry")
+	check(max_fall_step <= 0.23, "The player leaves the wedge without a sudden drop")
+	zombie.free()
+	walls.free()
+	player.requested_direction = Vector2.ZERO
+	player.scripted_input = false
 
 func check_supported_jump(lab) -> void:
 	var player = lab.player
