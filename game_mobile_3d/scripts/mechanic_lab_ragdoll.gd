@@ -1590,7 +1590,7 @@ func _fit_stagger_arm_on_wall(arm: PhysicalBone3D, space: PhysicsDirectSpaceStat
 		return Vector3.ZERO
 	for fraction in [0.5, 1.0]:
 		var points := _terrain_contacts_at(arm, space, pose.translated(motion * fraction))
-		var allowed_depth := depth - retreat * fraction + 2.0 * PROJECTION_COLLISION_MARGIN
+		var allowed_depth: float = depth - retreat * fraction + 2.0 * PROJECTION_COLLISION_MARGIN
 		for i in range(0, points.size(), 2):
 			var offset := points[i + 1] - points[i]
 			var amount := offset.length()
