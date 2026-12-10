@@ -2428,6 +2428,17 @@ func check_stagger_wall_landing() -> void:
 		"end_height_limit": 0.50,
 		"rebound_limit": 0.06,
 	})
+	# A side wall can catch the torso while the feet still carry its weight.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.48373126983643, 0.0199999995529652, -3.5334644317627),
+		"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+		"yaw": 0.586850166320801,
+		"phase": 0.566409885883331,
+		"gap_limit": 0.15,
+		"landing_tick_limit": 64,
+		"end_height_limit": 0.70,
+		"rebound_limit": 0.06,
+	})
 	for pose_id in [BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH]:
 		var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
 		var offset := Vector3(0.0 if pose_id == BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT else -0.016, 0.0, -0.012)
