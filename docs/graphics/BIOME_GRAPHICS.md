@@ -116,6 +116,10 @@ Gán gói đầu ra vào **Terrain Sunlit Mist Path**. Preset **Rìa rừng ẩm
 
 Forest F5 dùng **Sunlit Mist Response By Hour** với atlas hướng nắng đã có. **Cài đặt → Sương & hiệu ứng → Sương cục bộ → Cân nắng trong sương** cho phép so mức cân mặc định với 0%. Phần nắng tán xạ ở sáng sớm và chiều giảm dần theo độ sáng của nguồn sương tại mỗi điểm. Thử ở lối tây hoặc bậc bắc. Preset trước v255 thiếu thanh cân mở ở 0%. Preset mới lưu mức đã chọn.
 
+### Texture mặt trên khối cỏ
+
+Biome dùng atlas địa hình đã xác minh có thể đặt **Source Grass Top Atlas Scale** để tăng tỷ lệ dùng tile thay thế trên mặt cỏ hướng lên. Mặt bên dùng curve phối atlas hiện có. Forest F5 dùng tile mặt trên đã đối chiếu PIX ở mức 100% lúc 07:00 và 16:30. Giờ trưa và tối tiếp tục dùng bảng màu đã duyệt. Xem riêng hiệu ứng qua **Cài đặt → Địa hình & cây cỏ → Đá và mặt đất → Texture mặt trên khối cỏ**. Thanh **Phối texture khối cỏ** vẫn điều khiển mức chung. Preset trước v256 thiếu thanh mới mở ở 0%.
+
 Thanh **Ánh trời theo địa hình** điều khiển cả nền và cỏ khi gói bake có dữ liệu cho hai loại mặt nhận. Mức 0% và curve vùng trưa đều trả về vật liệu gốc. Cỏ vẫn nhận bóng nắng động riêng. Bake lại sau khi thay bố cục hoặc đổi mesh và texture cắt alpha của lá. Map dùng gói cũ tiếp tục nhận ánh trời theo terrain.
 
 Trong **MeadowBiomeReview**, mở **Cài đặt → Địa hình & cây cỏ → Đá và mặt đất → Ánh trời theo địa hình**. So 0% và 100% gần X = 4,5, Z = −9,5 lúc 07:00 hoặc 16:30. Mức 100% dùng curve của preset Rìa rừng ẩm, giữ 0 quanh 12:00. Mức Cân bằng và Đầy đủ trên Mobile sử dụng bake. Khi so preset, Đồng cỏ dùng đường ánh môi trường thông thường vì chưa đặt curve.
