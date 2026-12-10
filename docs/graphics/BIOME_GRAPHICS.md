@@ -98,6 +98,8 @@ Gán `res://assets/maps/map_moi/terrain_irradiance-v1.local.res` vào **Terrain 
 
 Map có khối lá import có thể thêm `--cutout-canopy` **sau đường dẫn scene** ở lệnh export. Bộ export lấy độ phủ alpha từ vật liệu lá và tọa độ cụm cỏ từ chính map. Bộ bake dùng các dữ liệu đó để tính ánh trời ở mặt đất, gốc cỏ và một điểm cao hơn trên lá. Lệnh Python và lệnh pack giữ nguyên. Chỉ map có gói bake tương ứng mới nhận phần ánh này.
 
+Bake có tán lá mới lưu chữ ký của hình học, UV và phần alpha dùng để che ánh trời. Đổi riêng màu RGB vẫn dùng được bake. Nếu nguồn che sáng thay đổi, map dùng ánh môi trường của biome cho đến khi bake lại. Gói bake cũ vẫn mở được. Bake lại gói cũ nếu muốn xác minh nguồn lá khi mở map.
+
 Thanh **Ánh trời theo địa hình** điều khiển cả nền và cỏ khi gói bake có dữ liệu cho hai loại mặt nhận. Mức 0% và curve vùng trưa đều trả về vật liệu gốc. Cỏ vẫn nhận bóng nắng động riêng. Bake lại sau khi thay bố cục hoặc đổi mesh và texture cắt alpha của lá. Map dùng gói cũ tiếp tục nhận ánh trời theo terrain.
 
 Trong **MeadowBiomeReview**, mở **Cài đặt → Địa hình & cây cỏ → Đá và mặt đất → Ánh trời theo địa hình**. So 0% và 100% gần X = 4,5, Z = −9,5 lúc 07:00 hoặc 16:30. Mức 100% dùng curve của preset Rìa rừng ẩm, giữ 0 quanh 12:00. Mức Cân bằng và Đầy đủ trên Mobile sử dụng bake. Khi so preset, Đồng cỏ dùng đường ánh môi trường thông thường vì chưa đặt curve.
