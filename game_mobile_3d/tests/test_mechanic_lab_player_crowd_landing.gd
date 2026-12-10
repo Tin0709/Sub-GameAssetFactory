@@ -21,6 +21,7 @@ func run() -> void:
 	await check_steep_capsule_landing(lab, false)
 	await check_steep_capsule_landing(lab, true)
 	await check_moving_crowd_landing(lab)
+	await check_steering_over_moving_heads(lab)
 	await check_side_capsule_stall(lab)
 	var step := add_box(lab, Vector3(2.0, 1.0, 2.0), Vector3(0.0, 0.5, 0.0))
 	await check_drop(lab, "Stone step", [], false, 1.0)
@@ -309,6 +310,63 @@ func check_moving_crowd_landing(lab) -> void:
 	player.requested_run = false
 	player.scripted_input = false
 	lab.player_health = original_health
+	for zombie in group.get_children():
+		zombie.free()
+	room.free()
+
+func check_steering_over_moving_heads(lab) -> void:
+	var room := Node3D.new()
+	lab.add_child(room)
+	for x in [-0.786912, 0.786912]:
+		add_box(room, Vector3(0.10, 3.8, 5.5), Vector3(x, 1.9, 0.0))
+	var player = lab.player
+	var group := lab.get_node("Zombies") as Node3D
+	player.scripted_input = true
+	player._reset_map_actor_at(Vector3(-0.087717, 0.03, -1.112983))
+	player.requested_run = true
+	await tick(4)
+	var previous_health: int = lab.player_health
+	lab.player_health = 100000
+	var positions := [
+		Vector3(0.222673, 0.001, 0.22), Vector3(-0.287327, 0.001, 0.30),
+		Vector3(-0.36, 0.001, 0.44), Vector3(0.36, 0.001, 0.44),
+	]
+	for index in positions.size():
+		check(group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, index == 1),
+			"The head-stall replay has a chasing zombie")
+		var zombie := group.get_child(-1) as CharacterBody3D
+		zombie.position = positions[index]
+		zombie.reset_physics_interpolation()
+	player.requested_direction = Vector2(-0.23191, 0.972737)
+	player.requested_jump = true
+	await tick(4)
+	player.requested_jump = false
+	var stalled_ticks := 0
+	var longest_stall := 0
+	var grounded_tick := 0
+	var head_contact := false
+	var crossed_wall := false
+	for i in 70:
+		var before_y: float = player.position.y
+		await physics_frame
+		head_contact = head_contact or not player._crowd_support.is_zero_approx()
+		crossed_wall = crossed_wall or absf(player.position.x) > 0.44
+		if head_contact and player.position.y > 0.10 and before_y - player.position.y < 0.008:
+			stalled_ticks += 1
+			longest_stall = maxi(longest_stall, stalled_ticks)
+		else:
+			stalled_ticks = 0
+		if player.has_ground_support() and player.position.y < 0.02:
+			grounded_tick = i + 1
+			break
+	print("PLAYER_STEER_OVER_HEADS longest_stall=", longest_stall, " floor_tick=", grounded_tick)
+	check(head_contact, "The steered jump touches a living zombie head")
+	check(longest_stall <= 10, "Horizontal motion from the crowd does not prolong the pause on zombie heads")
+	check(grounded_tick > 0 and not crossed_wall, "The steered jump lands on grass inside the walls")
+	player.requested_direction = Vector2.ZERO
+	player.requested_run = false
+	player.scripted_input = false
+	lab.player_health = previous_health
 	for zombie in group.get_children():
 		zombie.free()
 	room.free()
