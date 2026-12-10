@@ -53,6 +53,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var day_shadow_blur_gain := 0.
 ## Additional directional filter radius by normalized hour. Zero keeps the base radius.
 @export var shadow_edge_blur_by_hour: Curve
+## Strength of world-space shadow radius stabilization while zooming, by normalized hour.
+@export var shadow_zoom_stability_by_hour: Curve
 ## Default strength of twilight diffuse attenuation on terrain and grass receivers that support it.
 @export_range(0., 1., .01) var twilight_ground_shade_strength := 1.
 ## Daylight caster adjustment for maps with the grass lighting adapter.

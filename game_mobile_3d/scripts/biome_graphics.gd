@@ -45,6 +45,10 @@ var _day_shadow_slider: HSlider
 var _day_shadow_drag_before := 1.
 var _shadow_edge_slider: HSlider
 var _shadow_edge_drag_before := 1.
+var _shadow_blur_sun: DirectionalLight3D
+var _shadow_blur_base := 0.
+var _shadow_zoom_weight := 0.
+var _shadow_zoom_supported := false
 var _ambient_tint_slider: HSlider
 var _ambient_tint_drag_before := 1.
 var _actor_ground_slider: HSlider
@@ -115,6 +119,8 @@ func setup(world: Node3D, profile: Profile, alternatives: Array[Profile]) -> voi
 		_stone_shelf_field = _world.validated_stone_shelf_corners()
 	RenderingServer.global_shader_parameter_set("gaf_stone_shelf_field", _stone_shelf_field)
 	quality = world.biome_quality
+	_shadow_zoom_supported = RenderingServer.get_current_rendering_method() == &"mobile" \
+		and RenderingServer.get_rendering_device() != null
 	_choices.append(profile)
 	for choice in alternatives:
 		if choice != null and not choice.use_forest_reference and not _choices.has(choice):
@@ -204,7 +210,7 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 					&"day_shadow_shape", _day_shadow_drag_before)))
 		parent.add_child(_day_shadow_slider)
 
-	if _choices.any(func(profile: Profile) -> bool: return profile.shadow_edge_blur_by_hour != null):
+	if _choices.any(_has_shadow_edge):
 		_shadow_edge_slider = HSlider.new()
 		_shadow_edge_slider.name = "PortableShadowEdge"
 		_shadow_edge_slider.max_value = 1.
@@ -476,7 +482,7 @@ func _refresh_settings() -> void:
 		_day_shadow_slider.editable = _profile.day_shadow_shape_by_hour != null and _world.look.stage == 2
 	if _shadow_edge_slider != null:
 		_shadow_edge_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_shadow_edge"))
-		_shadow_edge_slider.editable = _profile.shadow_edge_blur_by_hour != null and _world.look.stage == 2
+		_shadow_edge_slider.editable = _has_shadow_edge(_profile) and _world.look.stage == 2
 	if _ambient_tint_slider != null:
 		_ambient_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 		_ambient_tint_slider.editable = _profile.ambient_tint_by_hour != null and _world.look.stage == 2
@@ -772,6 +778,8 @@ func _process(delta: float) -> void:
 	if weather_changed:
 		refresh()
 		return
+	if _shadow_zoom_weight > 0.:
+		_update_shadow_zoom()
 	if _path_lamppost.support != null and _path_lamppost.fixture.visible and _path_lamppost.support.collision_layer == 0:
 		_update_fixture(_world.showcase.hour / 24.)
 	_update_local_diffuse()
@@ -781,6 +789,29 @@ func _process(delta: float) -> void:
 
 func _has_sun_course(profile: Profile) -> bool:
 	return profile.day_night != null and profile.day_night.has_sun_course_offsets()
+
+func _has_shadow_edge(profile: Profile) -> bool:
+	return profile.shadow_edge_blur_by_hour != null \
+		or (_shadow_zoom_supported and profile.shadow_zoom_stability_by_hour != null)
+
+func _update_shadow_zoom() -> void:
+	var blur := _shadow_blur_base
+	if _shadow_zoom_weight > 0. and _world.view_mode == "gameplay" \
+			and _shadow_blur_sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL:
+		var viewport := _world.get_viewport()
+		var camera := viewport.get_camera_3d()
+		var extent := viewport.get_visible_rect().size
+		if camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL and extent.x > 0. and extent.y > 0.:
+			var aspect := extent.aspect()
+			var span := Vector2(aspect, 1.) if camera.keep_aspect == Camera3D.KEEP_HEIGHT else Vector2(1., 1. / aspect)
+			var depth := camera.far - camera.near
+			var anchor: float = _world.CAMERA_SIZE_DEFAULT
+			# A single directional shadow map covers the bounding sphere of the orthographic view volume.
+			var reference_squared := (anchor * span).length_squared() + depth * depth
+			var current_squared := (camera.size * span).length_squared() + depth * depth
+			blur *= lerpf(1., sqrt(reference_squared / current_squared), _shadow_zoom_weight)
+	if not is_equal_approx(_shadow_blur_sun.shadow_blur, blur):
+		_shadow_blur_sun.shadow_blur = blur
 
 func _has_actor_ground_settings() -> bool:
 	if not ActorGroundLight.available() or _world.player.get("using_original_source") == true:
@@ -842,6 +873,7 @@ func refresh() -> void:
 		_exterior_ground.set_mist_edge_weight(DayNight.sample_curve(_profile.exterior_mist_edge_by_hour, hour / 24., 0.))
 		_exterior_ground.set_tread_contact_weight(DayNight.sample_curve(_profile.exterior_tread_contact_by_hour, hour / 24., 0.))
 	if _world.look.stage != 2:
+		_shadow_zoom_weight = 0.
 		_world.showcase.sync_cliff_vista(false)
 		_update_local_diffuse()
 		_update_fixture(0.)
@@ -859,9 +891,14 @@ func refresh() -> void:
 	var shadow_shape: float = clampf(DayNight.sample_curve(_profile.day_shadow_shape_by_hour, time, 0.), 0., 1.) \
 		* _world.showcase._lighting_scale(&"day_shadow_shape")
 	var blur := _weather.shadow_blur(_profile.overcast, _profile.shadow_blur, hour)
-	blur *= _profile.shadow_edge_blur_hour_scale(hour, _world.showcase._lighting_scale(&"portable_shadow_edge"))
+	var edge_strength: float = _world.showcase._lighting_scale(&"portable_shadow_edge")
+	blur *= _profile.shadow_edge_blur_hour_scale(hour, edge_strength)
 	var opacity := _weather.shadow_opacity(_profile.overcast, _profile.shadow_opacity, hour)
-	sun.shadow_blur = blur * (1. + _profile.day_shadow_blur_gain * shadow_shape)
+	_shadow_blur_sun = sun
+	_shadow_blur_base = blur * (1. + _profile.day_shadow_blur_gain * shadow_shape)
+	_shadow_zoom_weight = clampf(DayNight.sample_curve(_profile.shadow_zoom_stability_by_hour, time, 0.), 0., 1.) \
+		* edge_strength if _shadow_zoom_supported else 0.
+	_update_shadow_zoom()
 	sun.shadow_opacity = lerpf(opacity, 1., _profile.day_shadow_opacity_mix * shadow_shape)
 	var sky := _profile.noon_sky_color * Color(p.sky) / Color(_noon.sky)
 	var fog_color := _profile.noon_fog_color * Color(p.fog) / Color(_noon.fog)
