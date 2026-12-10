@@ -110,6 +110,8 @@ Map có khối lá import có thể thêm `--cutout-canopy` **sau đường dẫ
 
 Bake có tán lá mới lưu chữ ký của hình học, UV và phần alpha dùng để che ánh trời. Đổi riêng màu RGB vẫn dùng được bake. Nếu nguồn che sáng thay đổi, map dùng ánh môi trường của biome cho đến khi bake lại. Gói bake cũ vẫn mở được. Bake lại gói cũ nếu muốn xác minh nguồn lá khi mở map.
 
+Khi tạo gói mới, bộ truy tia phân biệt mặt trên và mặt bên ngay cả khi tia bắt đầu trên đường chia voxel. Chọn đầu ra `.local.res` mới để giữ gói cũ làm đối chứng.
+
 ### Nắng trong sương theo tán và địa hình
 
 Với map import có khối lá, dùng cùng bản export `--cutout-canopy` để bake ánh nắng trong sương. Làm trong thư mục làm việc mới. Ví dụ dưới đây dùng `$mapScene` và `$runtime` của cùng layout đã import.
