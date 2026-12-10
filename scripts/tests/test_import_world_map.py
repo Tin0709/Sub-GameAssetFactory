@@ -228,6 +228,7 @@ class ImportWorldMapTests(unittest.TestCase):
                 '[ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]\n\n' \
                 '[resource]\nscript = ExtResource("profile")\n'
             (presets / "custom_valley.tres").write_text(template, encoding="utf-8")
+            (presets / "custom_twilight.tres").write_text(template, encoding="utf-8")
             (presets / "meadow.tres").write_text(template, encoding="utf-8")
             (presets / "private_valley.tres").write_text(
                 template + "use_forest_reference = true\n", encoding="utf-8")
@@ -289,6 +290,35 @@ class ImportWorldMapTests(unittest.TestCase):
                             self.assertFalse(output.exists())
                             self.assertFalse(scene.exists())
 
+            comparisons = {
+                "custom_twilight": None,
+                "custom_valley": "must differ from --biome",
+                "private_valley": "requires private reference data",
+                "broken_valley": "has an unavailable dependency",
+                "missing_profile": "Cannot read biome preset",
+            }
+            for index, (comparison, expected_error) in enumerate(comparisons.items()):
+                with self.subTest(comparison=comparison), patch.object(importer, "GODOT_PROJECT", project), \
+                        patch("sys.stdout", new_callable=io.StringIO) as report, \
+                        patch("sys.stderr", new_callable=io.StringIO) as errors:
+                    output = project / "assets/maps" / f"comparison_{index}"
+                    scene = project / "scenes/maps" / f"Comparison{index}.tscn"
+                    args = ["import_world_map.py", str(source), "--border", "bounds", "--output", str(output),
+                            "--scene", str(scene), "--biome", "custom_valley", "--compare-biome", comparison]
+                    with patch.object(sys, "argv", args):
+                        if expected_error is None:
+                            importer.main()
+                            self.assertEqual(json.loads(report.getvalue())["comparison_biome"], comparison)
+                            self.assertIn('path="res://assets/graphics/biomes/custom_twilight.tres" id="comparison"',
+                                          scene.read_text(encoding="utf-8"))
+                            self.assertTrue(output.joinpath("runtime.json").is_file())
+                        else:
+                            with self.assertRaises(SystemExit):
+                                importer.main()
+                            self.assertIn(expected_error, errors.getvalue())
+                            self.assertFalse(output.exists())
+                            self.assertFalse(scene.exists())
+
     def test_scene_rejects_nonportable_biome_and_paths_before_import(self):
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary) / "game_mobile_3d"
@@ -299,6 +329,7 @@ class ImportWorldMapTests(unittest.TestCase):
                                   ["--scene", str(project / "WrongFolder.tscn")],
                                   ["--scene", str(scene.with_name("Invalid Scene.tscn"))],
                                   ["--biome", "meadow"],
+                                  ["--compare-biome", "humid_woodland"],
                                   ["--quality", "balanced"],
                                   ["--start-hour", "7"],
                                   ["--start-overcast", "0"],
