@@ -26,23 +26,22 @@ def install_local_resource(source, destination):
         dir=destination.parent, suffix=".local.res", delete=False
     ) as temporary:
         staged = Path(temporary.name)
-        try:
-            with source.open("rb") as resource:
-                shutil.copyfileobj(resource, temporary)
-            temporary.close()
-            if os.name == "nt":
-                # Windows rename fails rather than overwriting an existing destination.
-                staged.rename(destination)
-            else:
-                os.link(staged, destination)
-        finally:
-            temporary.close()
-            staged.unlink(missing_ok=True)
+    try:
+        shutil.copyfile(source, staged)
+        if os.name == "nt":
+            # Windows rename fails rather than overwriting an existing destination.
+            staged.rename(destination)
+        else:
+            os.link(staged, destination)
+    finally:
+        staged.unlink(missing_ok=True)
 
 
 def bake(godot, scene, output, cutout_canopy):
     engine = [godot, "--headless", "--path", str(PROJECT), "--script"]
-    scene_argument = "res://" + scene.relative_to(PROJECT).as_posix() if scene.is_relative_to(PROJECT) else scene.as_posix()
+    scene_argument = scene.as_posix()
+    if scene.is_relative_to(PROJECT):
+        scene_argument = "res://" + scene.relative_to(PROJECT).as_posix()
     with tempfile.TemporaryDirectory(prefix="gaf-map-irradiance-") as work:
         exported = Path(work) / "layout"
         solved = Path(work) / "bake"
