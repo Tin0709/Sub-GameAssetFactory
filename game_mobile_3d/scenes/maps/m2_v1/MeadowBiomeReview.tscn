@@ -41,6 +41,7 @@ additional_mist_region = SubResource("StoneGardenMist")
 local_diffuse_region = SubResource("StoneGardenDiffuse")
 biome_graphics = ExtResource("woodland")
 terrain_mist_visibility_path = "res://assets/maps/meadow_biome_review/mist_visibility.res"
+terrain_irradiance_path = "res://assets/maps/meadow_biome_review/terrain_irradiance.local.res"
 terrain_penumbra_path = "res://assets/maps/meadow_biome_review/stone_penumbra.local.res"
 biome_path_fixture_xz = Vector2(4.5, -4.5)
 comparison_biomes = Array[ExtResource("profile")]([ExtResource("look")])

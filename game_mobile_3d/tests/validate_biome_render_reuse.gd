@@ -333,6 +333,7 @@ func run() -> void:
 	forest.free()
 	await process_frame
 	var map = PORTABLE_SCENE.instantiate()
+	map.terrain_irradiance_path = ""
 	root.add_child(map)
 	current_scene = map
 	await process_frame

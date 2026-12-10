@@ -38,6 +38,7 @@ const NAMED := {
 	"StoneLedgeOcclusion": "stone_foot_fill",
 	"StoneShelfRedistribution": "stone_top_shadow_fill",
 	"WoodlandStonePenumbra": "portable_stone_penumbra",
+	"PortableTerrainIrradiance": "portable_terrain_irradiance",
 	"TerrainMistVisibility": "terrain_mist_visibility",
 	"PortableMistFrontTransfer": "mist_front_transfer",
 	"PortableMistDepthSampling": "mist_depth_sampling",

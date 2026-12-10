@@ -210,6 +210,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"ground_shadow_fill_reduction": ["Chiều sâu bóng trên cỏ và mặt đá", 1.],
 	&"stone_foot_fill": ["Chiều sâu chân bậc đá", 1.],
 	&"portable_stone_penumbra": ["Mép bóng đá buổi chiều", 1.],
+	&"portable_terrain_irradiance": ["Ánh trời theo địa hình", 1.],
 	&"terrain_mist_visibility": ["Ánh sương theo địa hình", 1.],
 	&"actor_ground_light": ["Ánh hắt từ nền", 1.],
 	&"stone_top_shadow_fill": ["Chiều sâu bóng trên bậc đá", 1.],
@@ -4061,7 +4062,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		level.biome_controller.refresh_mist_visibility()
 		if changed_effect == &"terrain_mist_visibility":
 			return
-	if changed_effect in [&"", &"stone_foot_fill", &"stone_top_shadow_fill", &"portable_stone_penumbra"] and level.biome_controller != null:
+	if changed_effect in [&"", &"stone_foot_fill", &"stone_top_shadow_fill", &"portable_stone_penumbra",
+			&"portable_terrain_irradiance"] and level.biome_controller != null:
 		level.biome_controller.refresh_stone_lighting()
 		if changed_effect != &"":
 			return
@@ -5416,7 +5418,8 @@ func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) ->
 func _build_lighting_mix(box: VBoxContainer) -> void:
 	_build_lighting_presets(box, true)
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
-		if effect in [&"actor_ground_light", &"mist_midground_clearance", &"day_shadow_shape", &"portable_stone_penumbra"]:
+		if effect in [&"actor_ground_light", &"mist_midground_clearance", &"day_shadow_shape",
+				&"portable_stone_penumbra", &"portable_terrain_irradiance"]:
 			continue
 		if effect == &"sun_course_adjustment" and (_biome_profile == null or not _biome_profile.has_afternoon_zenith_pacing()):
 			continue

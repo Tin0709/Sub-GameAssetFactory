@@ -52,6 +52,8 @@ var _stone_ledge_slider: HSlider
 var _penumbra: TerrainPenumbra
 var _penumbra_sun: DirectionalLight3D
 var _penumbra_slider: HSlider
+var _terrain_irradiance_slider: HSlider
+var _terrain_irradiance_before := 1.
 var _penumbra_before := 1.
 var _stone_ledge_drag_before := 1.
 var _stone_ledge_occlusion := 0.
@@ -281,6 +283,23 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 					&"portable_stone_penumbra", _penumbra_before)))
 		parent.add_child(_penumbra_slider)
 
+	if (_choices.any(func(profile: Profile) -> bool: return profile.terrain_irradiance_by_hour != null)
+			and RenderingServer.get_current_rendering_method() == &"mobile"
+			and not _world.terrain_irradiance_path.is_empty() and ResourceLoader.exists(_world.terrain_irradiance_path)):
+		_terrain_irradiance_slider = HSlider.new()
+		_terrain_irradiance_slider.name = "PortableTerrainIrradiance"
+		_terrain_irradiance_slider.max_value = 1.
+		_terrain_irradiance_slider.step = .05
+		_terrain_irradiance_slider.value_changed.connect(func(value: float):
+			_world.showcase.set_lighting_scale(&"portable_terrain_irradiance", value))
+		_terrain_irradiance_slider.drag_started.connect(func():
+			_terrain_irradiance_before = _world.showcase._lighting_scale(&"portable_terrain_irradiance"))
+		_terrain_irradiance_slider.drag_ended.connect(func(changed: bool):
+			if changed:
+				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
+					&"portable_terrain_irradiance", _terrain_irradiance_before)))
+		parent.add_child(_terrain_irradiance_slider)
+
 	if not _mist_light_binding.is_empty():
 		_mist_visibility_slider = HSlider.new()
 		_mist_visibility_slider.name = "TerrainMistVisibility"
@@ -426,6 +445,10 @@ func _refresh_settings() -> void:
 	if _penumbra_slider != null:
 		_penumbra_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_stone_penumbra"))
 		_penumbra_slider.editable = _profile.stone_penumbra_strength > 0. and quality == Quality.FULL
+	if _terrain_irradiance_slider != null:
+		_terrain_irradiance_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_terrain_irradiance"))
+		_terrain_irradiance_slider.editable = _profile.terrain_irradiance_by_hour != null and quality != Quality.ESSENTIAL \
+			and _world.terrain_light != null and _world.terrain_light.uses_portable_encoding()
 
 func _twilight_haze_available() -> bool:
 	return is_instance_valid(_mist) and _mist.visible and _profile.twilight_ground_haze != null
@@ -479,6 +502,14 @@ func refresh_stone_lighting() -> void:
 	_update_stone_ledge()
 	_update_stone_shelf()
 	_update_stone_penumbra()
+	if _world.terrain_light != null:
+		_world.terrain_light.refresh()
+
+func terrain_irradiance_gain() -> float:
+	if _profile == null or quality == Quality.ESSENTIAL or _world.showcase._balanced_preview:
+		return 0.
+	var gain := DayNight.sample_curve(_profile.terrain_irradiance_by_hour, _world.showcase.hour / 24., 0.)
+	return clampf(gain, 0., 1.) * _world.showcase._lighting_scale(&"portable_terrain_irradiance")
 
 func _update_stone_penumbra() -> void:
 	if _penumbra == null:
@@ -487,7 +518,8 @@ func _update_stone_penumbra() -> void:
 	if (not DiffuseRegion.owns(self) or _profile == null or _profile.stone_penumbra_strength <= 0.
 			or quality != Quality.FULL or _world.look.stage != 2 or _world.view_mode != "gameplay"
 			or not _penumbra.supports_hour(_world.showcase.hour) or _world.look.direct_clouds_active()
-			or (_world.terrain_light != null and _world.terrain_light.is_active())
+			or (_world.terrain_light != null and _world.terrain_light.is_active()
+				and not _world.terrain_light.uses_portable_encoding())
 			or sun == null or not sun.visible or not sun.shadow_enabled
 			or sun.light_energy <= 0. or sun.light_angular_distance >= .0001):
 		_penumbra.restore(_mist)
