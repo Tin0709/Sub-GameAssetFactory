@@ -2530,6 +2530,18 @@ func check_stagger_wall_landing() -> void:
 		"end_height_limit": 0.34,
 		"rebound_limit": 0.04,
 	})
+	# The loaded arm can hold the torso while a hip correction pushes its foot down.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.48373126983643, 0.0199999995529652, -3.5334644317627),
+		"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+		"yaw": 0.564850166320801,
+		"phase": 0.5689098858833309,
+		"clip": &"Zombie_AS_Attack",
+		"gap_limit": 0.13,
+		"landing_tick_limit": 68,
+		"end_height_limit": 0.50,
+		"rebound_limit": 0.04,
+	})
 	for pose_id in [BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH]:
 		var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
 		var offset := Vector3(0.0 if pose_id == BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT else -0.016, 0.0, -0.012)

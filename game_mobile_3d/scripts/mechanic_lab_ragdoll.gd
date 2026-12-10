@@ -71,6 +71,7 @@ const STAGGER_WALL_BRACE_HEAD_HEIGHT := 0.17
 const STAGGER_WALL_BRACE_HEAD_FRICTION_SCALE := 0.30
 const STAGGER_FLOOR_ANCHOR_LIFT_SHARE := 0.10
 const STAGGER_FLOOR_ANCHOR_MAX_TURN := 0.18
+const STAGGER_BRACED_FOOT_OVERLAP := 0.026
 const STAGGER_SLIP_DELAY := 22.0 / 60.0
 const STAGGER_SLIP_CONFIRM_SECONDS := 0.05
 const STAGGER_SLIP_SETTLING_DISTANCE := 0.045
@@ -3868,12 +3869,21 @@ func _project_stagger_anchors_above_floor() -> void:
 		var axis := (corner - anchor).cross(Vector3.UP).normalized()
 		if axis.is_zero_approx():
 			continue
-		# Apply the clearance only when the corner would rise this far in
-		# the next step with its current velocity.
+		# Normally the corner must already be rising far enough. When an
+		# arm braces on a wall, allow the turn to release a deeply pinned foot.
 		var centre := start.origin + leg.center_of_mass
 		var corner_velocity := leg.linear_velocity + leg.angular_velocity.cross(corner - centre)
 		if corner_velocity.y * leg.step < overlap - limit:
-			continue
+			if overlap < STAGGER_BRACED_FOOT_OVERLAP:
+				continue
+			var arm_braced := false
+			for name in ["Arm.L", "Arm.R"]:
+				var arm := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
+				if arm != null and _has_fixed_wall_contact(arm):
+					arm_braced = true
+					break
+			if not arm_braced:
+				continue
 		var floor_y := corner.y + overlap - lift
 		var lo := 0.0
 		var hi := STAGGER_FLOOR_ANCHOR_MAX_TURN
