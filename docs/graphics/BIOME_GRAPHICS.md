@@ -177,6 +177,10 @@ Trong WorldMap, vào **L → Cài đặt → Sương & hiệu ứng → Sương 
 
 ## Độ mềm của bóng và chiều sâu không khí
 
+**Cài đặt → Đồ họa bản đồ → Nắng trên bề mặt** dùng đường cong **Surface Sun Gain By Hour** trong preset. **Rìa rừng ẩm** tăng cường độ nắng trực tiếp trên bề mặt 10% lúc 07:00 và 16:30. Trời nhiều mây vẫn giảm nắng theo preset thời tiết. Đường cong về 0 trước 10:30, từ 10:30 đến 14:00 và sau 18:15. Phần nắng trong sương đọc cường độ theo giờ và thời tiết trước khi nhân hệ số bề mặt.
+
+So 0% và 100% ở bậc đá hoặc mép bóng cây. Thanh này dùng cùng mã lưu preset và Hoàn tác với mục **Nắng trên bề mặt** của Forest. Map chưa bake sương vẫn nhận hiệu chỉnh ánh sáng trên bề mặt. Preset không có curve giữ cường độ gốc.
+
 Preset **Rìa rừng ẩm** mở rộng vùng chuyển ở mép bóng nắng bằng bộ lọc đang có của Godot. Mở **Cài đặt → Đồ họa bản đồ → Độ mềm mép bóng theo giờ** và so 0% với 100% ở bậc đá lúc 07:00 hoặc 16:30. Mức mặc định nhân bán kính lọc với 1,32 ở buổi sáng và 1,16 ở buổi chiều, giữ độ đậm bóng theo biome. Hiệu ứng về trung tính ở 12:00, 19:30 và 22:00.
 
 Map Litematica áp dụng khi chọn **Rìa rừng ẩm** hoặc preset riêng có **Shadow Edge Blur By Hour**. Đường cong dùng giờ chia cho 24 trên trục ngang và phần tăng bán kính trên trục dọc. Hiệu chỉnh dùng trực tiếp shadow map của layout đang mở, kể cả map chưa có bake ánh sáng. Map có bake mép bóng phù hợp tiếp tục dùng được thanh **Mép bóng đá buổi chiều** để điều chỉnh riêng phần bù cục bộ. Preset đã lưu trước v259 thiếu thanh mới mở ở 0% để giữ diện mạo đã lưu.
