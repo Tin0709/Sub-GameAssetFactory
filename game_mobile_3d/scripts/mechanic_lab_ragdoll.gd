@@ -3868,8 +3868,8 @@ func _project_stagger_anchors_above_floor() -> void:
 		var axis := (corner - anchor).cross(Vector3.UP).normalized()
 		if axis.is_zero_approx():
 			continue
-		# Advance only a turn the foot is already making. A pinned or
-		# descending corner keeps the normal hip and contact solver response.
+		# Apply the clearance only when the corner would rise this far in
+		# the next step with its current velocity.
 		var centre := start.origin + leg.center_of_mass
 		var corner_velocity := leg.linear_velocity + leg.angular_velocity.cross(corner - centre)
 		if corner_velocity.y * leg.step < overlap - limit:
@@ -3896,7 +3896,7 @@ func _project_stagger_anchors_above_floor() -> void:
 		if target_bounds.position.x < -floor_half.x or target_bounds.end.x > floor_half.x \
 				or target_bounds.position.z < -floor_half.z or target_bounds.end.z > floor_half.z:
 			continue
-		# The slope-free floor is handled above. Check the turn against
+		# The flat floor plane is handled above. Check the turn against
 		# other terrain before applying either the lift or the rotation.
 		var midway := leg.transform.interpolate_with(target, 0.5)
 		if (_test_projection_motion(joint.body, midway, Vector3.ZERO, floor.get_rid())
