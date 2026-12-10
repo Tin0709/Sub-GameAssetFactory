@@ -4,6 +4,7 @@ const ClinicSource = preload("res://scenes/dev/building/building_lab_clinic.gd")
 const DoorControl = preload("res://scenes/dev/building/building_lab_doors.gd")
 const WorldGraphics = preload("res://scenes/dev/building/building_lab_graphics.gd")
 const ForestPlants = preload("res://scenes/dev/building/testing_grass_plants.gd")
+const BushyGrass = preload("res://scenes/dev/building/red_summer_grass.gd")
 const WALK_SHADOW_DISTANCE := 29.0
 const CAMERA_OFFSET := Vector3(12.0, 15.0, 16.0)
 const SPAWN := Vector3(0.0, 0.20, 7.6)
@@ -133,6 +134,13 @@ const BUILDINGS := [
 		"spawn": Vector3(0.5, 3.2, 8.5), "overview_size": 30.0,
 		"has_roof": false, "vertex_tints": true,
 	},
+	{
+		"id": "red_summer_house", "title": "Red Summer House",
+		"file": "building_red_summer_v001/Red Summer House.glb", "private_md2": true,
+		"grass_roots": "Grass roots.json", "vertex_tints": true,
+		"spawn": Vector3(1.5, 0.18, 6.5), "overview_size": 49.0,
+		"step_height": 0.6, "jump_speed": 4.9,
+	},
 ]
 
 var clinic: ClinicSource
@@ -202,14 +210,15 @@ func _select_building(index: int) -> Error:
 	var file: String = entry["file"]
 	var is_clinic: bool = entry["id"] == "clinic"
 	var is_testing_grass: bool = entry["id"] == "testing_grass"
+	var private_md2: bool = entry.get("private_md2", false)
 	var model_error := imported.load_model(file, entry.get("lights", []), is_clinic,
 		entry.get("light_height", 3.42), entry.get("upper_lights", []),
 		entry.get("storey_height", 2.78), entry.get("third_lights", []), entry.get("vertex_tints", false),
-		PackedStringArray(ForestPlants.ORIGINAL_MESHES) if is_testing_grass else PackedStringArray())
+		PackedStringArray(ForestPlants.ORIGINAL_MESHES) if is_testing_grass else PackedStringArray(), private_md2)
 	if model_error != OK:
 		imported.free()
 		building_picker.select(_active_building)
-		status.text = "Không tải được %s (%s).\n%s" % [entry["title"], error_string(model_error), ClinicSource.model_path(file)]
+		status.text = "Không tải được %s (%s).\n%s" % [entry["title"], error_string(model_error), ClinicSource.model_path(file, private_md2)]
 		status.show()
 		return model_error
 	if is_instance_valid(clinic):
@@ -247,6 +256,15 @@ func _select_building(index: int) -> Error:
 		plants.name = "MD2ForestPlants"
 		clinic.add_child(plants)
 		var message := plants.configure(clinic, reviewer)
+		if not message.is_empty():
+			status.text = message
+			status.show()
+	elif entry.has("grass_roots"):
+		var plants := BushyGrass.new()
+		plants.name = "MD2BushyGrass"
+		clinic.add_child(plants)
+		var roots_path := ClinicSource.model_path(file, private_md2).get_base_dir().path_join(entry["grass_roots"])
+		var message := plants.configure_roots(roots_path, reviewer)
 		if not message.is_empty():
 			status.text = message
 			status.show()

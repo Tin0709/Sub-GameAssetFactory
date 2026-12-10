@@ -1,0 +1,57 @@
+extends "res://scenes/dev/building/testing_grass_plants.gd"
+
+const PATCH_SIZES := {
+	"lawn": Vector2(1.16, 0.42),
+	"short": Vector2(1.18, 0.66),
+	"tall": Vector2(1.23, 0.90),
+}
+
+var _root_heights: Dictionary[Vector2i, float] = {}
+
+
+func configure_roots(path: String, reviewer: CharacterBody3D) -> String:
+	if not FileAccess.file_exists(path):
+		return "Thiếu sơ đồ vị trí cỏ của Red Summer House."
+	var layout: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not layout is Dictionary or layout.get("schema") != 1 or not layout.get("roots") is Array:
+		return "Sơ đồ cỏ Red Summer House không hợp lệ."
+	var bundle := _read_bundle()
+	if bundle == null or ForestCover.load_into(bundle).is_empty():
+		return "Thiếu mẫu cỏ bụi MD2 Forest trong MD2 Research."
+	_reviewer = reviewer
+	var groups := {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 30713
+	for row: Array in layout.roots:
+		var size: Vector2 = PATCH_SIZES[row[3]]
+		var position := Vector3(row[0], row[1], row[2])
+		var cell := Vector2i(floori(position.x), floori(position.z))
+		_root_heights[cell] = maxf(position.y, _root_heights.get(cell, -INF))
+		if row[3] == "lawn":
+			position.x += rng.randf_range(-.15, .15)
+			position.z += rng.randf_range(-.15, .15)
+		var species: String = COVER[rng.randi_range(0, COVER.size() - 1)]
+		var mesh: Mesh = bundle.meshes[species]
+		var pose := _patch_pose(mesh, position, rng.randf_range(0., TAU), size * rng.randf_range(.88, 1.12))
+		if not groups.has(species):
+			groups[species] = {"poses": [], "phases": []}
+		groups[species].poses.append(pose)
+		groups[species].phases.append(rng.randf_range(0., TAU))
+	_configure_batches(bundle, groups, 52.)
+	return ""
+
+
+func _patch_pose(mesh: Mesh, root: Vector3, yaw: float, size: Vector2) -> Transform3D:
+	var bounds := mesh.get_aabb()
+	var width := maxf(bounds.size.x, bounds.size.z)
+	var horizontal := size.x / width
+	var scale := Vector3(horizontal, size.y / bounds.size.y, horizontal)
+	var rotation := Basis(Vector3.UP, yaw)
+	var basis := rotation * Basis.from_scale(scale)
+	var pivot := bounds.get_center()
+	pivot.y = bounds.position.y
+	return Transform3D(basis, root - basis * pivot)
+
+
+func _surface_height(x: float, z: float) -> float:
+	return _root_heights.get(Vector2i(floori(x), floori(z)), -INF)

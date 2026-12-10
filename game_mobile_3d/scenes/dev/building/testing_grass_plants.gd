@@ -55,13 +55,8 @@ func configure(site: Node3D, reviewer: CharacterBody3D) -> String:
 		return "KÃ­ch thÆ°á»›c máº·t Ä‘áº¥t Testing Grass khÃ¡c sÆ¡ Ä‘á»“ cÃ¢y."
 	_reviewer = reviewer
 
-	var bundle := Bundle.new()
-	var research := OS.get_environment("MD2_RESEARCH_ROOT")
-	var path := Bundle.default_path()
-	if not research.is_empty():
-		path = research.path_join("godot_lab/overworld_fidelity_v001/bundle.private.json")
-	if bundle.read(path).is_empty():
-		push_warning(bundle.error)
+	var bundle := _read_bundle()
+	if bundle == null:
 		return "Thiáº¿u dá»¯ liá»‡u cÃ¢y MD2 Ä‘Ã£ xÃ¡c minh. Kiá»ƒm tra thÆ° má»¥c MD2 Research."
 
 	ForestCover.load_into(bundle)
@@ -92,13 +87,30 @@ func configure(site: Node3D, reviewer: CharacterBody3D) -> String:
 
 	if groups.is_empty():
 		return "ChÆ°a tÃ¬m tháº¥y cÃ¢y MD2 Ä‘Ã£ xÃ¡c minh cho Testing Grass."
+	_configure_batches(bundle, groups, 34.)
+	return "" if missing == 0 else "Thiáº¿u asset MD2 Ä‘Ã£ xÃ¡c minh cho %d vá»‹ trÃ­ cÃ¢y." % missing
+
+
+func _read_bundle() -> Bundle:
+	var bundle := Bundle.new()
+	var research := OS.get_environment("MD2_RESEARCH_ROOT")
+	var path := Bundle.default_path()
+	if not research.is_empty():
+		path = research.path_join("godot_lab/overworld_fidelity_v001/bundle.private.json")
+	if bundle.read(path).is_empty():
+		push_warning(bundle.error)
+		return null
+	return bundle
+
+
+func _configure_batches(bundle: Bundle, groups: Dictionary, contact_extent: float) -> void:
 	for name: String in groups:
 		var mesh: Mesh = bundle.meshes[name]
 		var material := mesh.surface_get_material(0) as ShaderMaterial
 		if material != null and not _materials.has(material):
 			_materials.append(material)
 
-	_contact = ContactField.new(34., true)
+	_contact = ContactField.new(contact_extent, true)
 	_contact.reuse_previous_upload = true
 	_contact.surface_height_provider = _surface_height
 	var root_texture: Texture2D = bundle.textures[bundle.data.materials[GROUND_MATERIAL].texture]
@@ -118,7 +130,6 @@ func configure(site: Node3D, reviewer: CharacterBody3D) -> String:
 	wind.apply(_materials, true)
 	for name: String in groups:
 		_make_batch(name, bundle.meshes[name], groups[name], wind, lighting.active)
-	return "" if missing == 0 else "Thiáº¿u asset MD2 Ä‘Ã£ xÃ¡c minh cho %d vá»‹ trÃ­ cÃ¢y." % missing
 
 
 func _species(tag: String, cell: Vector2i, fern: String, plains: Dictionary) -> String:
