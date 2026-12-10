@@ -41,7 +41,7 @@ layout(std140,set=0,binding=2) uniform Parameters{
  vec4 directional_rgb_gain;
  vec4 directional_slots;
  vec4 directional_origin_step;
- vec4 directional_tile; // original tile XYZ, optional region strength
+ vec4 directional_tile; // tile XYZ, region strength or ambient-relative source limit
 #ifdef GAF_DIRECTIONAL_REGION
  vec4 region_origin_offset; // region world origin XYZ, Z offset in atlas
  vec4 region_tile_columns; // tile dimensions XYZ, atlas columns
@@ -161,6 +161,17 @@ vec3 directional_air(vec3 point){
  if(any(lessThan(cell,vec3(0)))||any(greaterThan(cell,tile-1.)))return vec3(0.);
  float visibility=phased_directional_visibility(directional_field,cell,columns,tile.xy,offset);
  return p.directional_rgb_gain.rgb*(gain*visibility);
+}
+vec3 directional_incoming(vec3 point, vec3 existing_air){
+ vec3 sunlight=directional_air(point);
+#ifdef GAF_DIRECTIONAL_AMBIENT_LIMIT
+ if(p.directional_tile.w>0.){
+  const vec3 luma=vec3(.2126,.7152,.0722);
+  float limit=max(0.,dot(existing_air,luma))*p.directional_tile.w;
+  sunlight*=limit/max(limit+dot(sunlight,luma),.00001);
+ }
+#endif
+ return sunlight;
 }
 #endif
 float distant_optical_gain(float depth_m) {
@@ -322,7 +333,7 @@ void main(){
    light+=canopy.rgb;
 #endif
 #ifdef GAF_DIRECTIONAL_AIR
-   light+=directional_air(point);
+   light+=directional_incoming(point,light);
 #endif
    float local_depth=local_optical(local_chord,max(previous,entry),min(d,near_z),ray_length,p.local_center_strength.w);
    include_local_medium(local_depth,local_light,nearby,light);
@@ -352,7 +363,7 @@ void main(){
    light+=canopy.rgb;
 #endif
 #ifdef GAF_DIRECTIONAL_AIR
-   light+=directional_air(point);
+   light+=directional_incoming(point,light);
 #endif
    // A world-space pocket may cross the camera-relative start of the far bank.
    if(local_in_far){

@@ -24,6 +24,7 @@ var sky_grid: Texture3D
 var directional_grid: ImageTexture3D
 var east_directional_grid: ImageTexture3D
 var directional_region := false
+var directional_ambient_limit := false
 var directional_provider: Callable
 var _directional_parameters := PackedByteArray()
 var _parameters:=PackedByteArray()
@@ -169,6 +170,8 @@ func _ensure_pipeline(rd: RenderingDevice) -> bool:
 			defines += "\n#define GAF_EAST_DIRECTIONAL_AIR"
 		if directional_region:
 			defines += "\n#define GAF_DIRECTIONAL_REGION"
+		elif directional_ambient_limit:
+			defines += "\n#define GAF_DIRECTIONAL_AMBIENT_LIMIT"
 	# Dimensions affect the volume storage. The shader only depends on the input layout.
 	if _pipeline.is_valid() and defines == _pipeline_defines:
 		return true
