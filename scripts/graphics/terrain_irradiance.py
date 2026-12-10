@@ -32,6 +32,7 @@ class Scene:
         slab=np.minimum(a,b);enter=np.maximum(slab.max(1),0.)
         leave=np.maximum(a,b).min(1)
         valid=(leave>enter)&np.all((d!=0)|((o>=self.low)&(o<self.high)),axis=1)
+        starts = o
         o=o+d*np.where(valid,enter+1e-8,0.)[:,None]
         cell=np.floor(o).astype(np.int32);step=np.sign(d).astype(np.int32)
         delta=np.divide(1.,abs(d),out=np.full_like(d,np.inf),where=d!=0)
@@ -51,6 +52,28 @@ class Scene:
             tmax[active]=np.where(axes,tmax[active]+delta[active],tmax[active])
             active=active[np.all((cell[active]>=self.low)&(cell[active]<self.high),axis=1)]
         normal[result<0]=0
+        # The entry nudge can already cross a voxel face when a ray starts
+        # on the interior grid. Recover that face without changing the hit.
+        missing = np.flatnonzero((result >= 0) & ~np.any(normal, axis=1))
+        if len(missing):
+            cells = self.cells[result[missing]]
+            rates = d[missing]
+            steps = step[missing]
+            planes = cells + (steps < 0)
+            entries = np.divide(planes - starts[missing], rates,
+                                out=np.full_like(rates, -np.inf), where=rates != 0.)
+            earliest = entries.max(axis=1)
+            contact = (earliest >= -1e-12) & (earliest <= 1e-8)
+            boundary = np.abs(entries - np.where(contact, earliest, 0.)[:, None]) <= 1e-12
+            neighbors = cells[:, None, :] - np.eye(3, dtype=int)[None, :, :] * steps[:, :, None]
+            indices = neighbors - self.low
+            inside = np.all((indices >= 0) & (indices < self.high - self.low), axis=2)
+            occupied = np.zeros(inside.shape, bool)
+            occupied[inside] = self.grid[tuple(indices[inside].T)] >= 0
+            exits = contact[:, None] & boundary & ~occupied
+            axis = np.where(exits, abs(rates), -1.).argmax(axis=1)
+            rows = np.flatnonzero(exits.any(axis=1))
+            normal[missing[rows], axis[rows]] = -steps[rows, axis[rows]]
         return result,normal
 
 
