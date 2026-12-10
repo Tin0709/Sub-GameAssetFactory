@@ -206,6 +206,7 @@ func verify() -> void:
 	verify_portable_sun_course(world, light, env)
 	verify_portable_day_shadows(world, profile, light, env)
 	verify_portable_shadow_edge(world, light, env)
+	verify_portable_shadow_zoom(world, light)
 	verify_portable_surface_sun(world, light, env)
 	verify_portable_twilight_haze(world)
 	verify_perimeter_mist(world)
@@ -532,6 +533,47 @@ func verify_portable_shadow_edge(world: Node, light: DirectionalLight3D, env: En
 			"Older recipes keep their authored shadow softness")
 	DirAccess.remove_absolute(path)
 	review.reset_lighting_mix()
+
+
+func verify_portable_shadow_zoom(world: Node, light: DirectionalLight3D) -> void:
+	var profile = world.biome_graphics
+	check(profile.get("shadow_zoom_stability_by_hour") is Curve, "Woodland authors a shadow zoom stability schedule")
+	if not profile.get("shadow_zoom_stability_by_hour") is Curve:
+		return
+	var review = world.showcase
+	var graphics = world.biome_controller
+	var camera := world.get_node("Camera3D") as Camera3D
+	var previous_size := camera.size
+	review.set_hour(16.5)
+	camera.size = 14.5
+	graphics.refresh()
+	var original_blur := light.shadow_blur
+	var direction := light.global_transform
+	var opacity := light.shadow_opacity
+	camera.size = 42.
+	graphics._process(0.)
+	var extent := world.get_viewport().get_visible_rect().size
+	var aspect := extent.x / extent.y
+	var span := Vector2(aspect, 1.) if camera.keep_aspect == Camera3D.KEEP_HEIGHT else Vector2(1., 1. / aspect)
+	var depth := camera.far - camera.near
+	var width := span.length_squared()
+	var mobile := RenderingServer.get_current_rendering_method() == &"mobile" and RenderingServer.get_rendering_device() != null
+	var expected := sqrt((14.5 * 14.5 * width + depth * depth) / (42. * 42. * width + depth * depth)) if mobile else 1.
+	check(is_equal_approx(light.shadow_blur, original_blur * expected), "Live zoom updates the shadow footprint in world units")
+	check(light.shadow_opacity == opacity and light.global_transform == direction, "Zoom correction keeps shadow opacity and direction")
+	review.set_lighting_scale(&"portable_shadow_edge", 0.)
+	var off := light.shadow_blur
+	camera.size = 14.5
+	graphics._process(0.)
+	check(is_equal_approx(light.shadow_blur, off), "Shadow zoom correction respects the existing slider at zero")
+	review.set_lighting_scale(&"portable_shadow_edge", 1.)
+	review.set_hour(12.)
+	var noon := light.shadow_blur
+	camera.size = 42.
+	graphics._process(0.)
+	check(is_equal_approx(light.shadow_blur, noon), "Noon keeps its authored shadow blur through zoom")
+	camera.size = previous_size
+	graphics.refresh()
 
 
 func verify_portable_surface_sun(world: Node, light: DirectionalLight3D, env: Environment) -> void:
