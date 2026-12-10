@@ -3,6 +3,7 @@ import unittest
 
 import numpy as np
 
+from scripts.bake_terrain_mist_visibility import stack_sky
 from scripts.graphics.canopy_irradiance import index_shell, shell_transmission
 
 
@@ -59,3 +60,15 @@ class CanopyPlaneTests(unittest.TestCase):
             index_shell([(0, 0, 0, .5), (0, 0, 0, .7)], np.zeros(3))
         with self.assertRaises(ValueError):
             index_shell([(0, 0, 0, np.nan)], np.zeros(3))
+
+    def test_mist_field_reuses_lattice_and_respects_cutout(self):
+        terrain = np.ones((4, 4), dtype=np.float32)
+        baseline, origin = stack_sky(terrain, (0, 0), (1., 1.))
+        transparent, transparent_origin = stack_sky(terrain, (0, 0), (1., 1.), [(1, 3, 1, 1.)])
+        canopy, canopy_origin = stack_sky(terrain, (0, 0), (1., 1.), [(1, 3, 1, .3)])
+        np.testing.assert_array_equal(transparent, baseline)
+        self.assertEqual(origin, transparent_origin)
+        self.assertEqual(origin, canopy_origin)
+        self.assertEqual(canopy.shape, baseline.shape)
+        self.assertTrue(np.all(canopy <= baseline))
+        self.assertGreater(np.count_nonzero(canopy != baseline), 0)

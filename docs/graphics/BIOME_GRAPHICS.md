@@ -98,6 +98,8 @@ Gán `res://assets/maps/map_moi/terrain_irradiance-v1.local.res` vào **Terrain 
 
 Map có khối lá import có thể thêm `--cutout-canopy` **sau đường dẫn scene** ở lệnh export. Bộ export lấy độ phủ alpha từ vật liệu lá và tọa độ cụm cỏ từ chính map. Bộ bake dùng các dữ liệu đó để tính ánh trời ở mặt đất, gốc cỏ và một điểm cao hơn trên lá. Lệnh Python và lệnh pack giữ nguyên. Chỉ map có gói bake tương ứng mới nhận phần ánh này.
 
+Để phần **Ánh sương theo địa hình** cùng tính độ che của tán, chạy `python scripts/bake_terrain_mist_visibility.py <runtime.json> <duong-dan-moi/sky> --cutout-export <layout/metadata.json>`. Tham số cuối trỏ đến JSON của bước export `--cutout-canopy` ở trên. Pack `sky.json` bằng `res://tools/pack_terrain_mist_visibility.gd` trong một phiên Godot có renderer, rồi gán `.res` vào **Terrain Mist Visibility Path**. Bản bake dùng cùng lưới và texture R8, chỉ điều chỉnh ánh trời chiếu vào sương. Thanh chỉnh hiện có và curve của biome áp dụng cho gói này.
+
 Bake có tán lá mới lưu chữ ký của hình học, UV và phần alpha dùng để che ánh trời. Đổi riêng màu RGB vẫn dùng được bake. Nếu nguồn che sáng thay đổi, map dùng ánh môi trường của biome cho đến khi bake lại. Gói bake cũ vẫn mở được. Bake lại gói cũ nếu muốn xác minh nguồn lá khi mở map.
 
 Thanh **Ánh trời theo địa hình** điều khiển cả nền và cỏ khi gói bake có dữ liệu cho hai loại mặt nhận. Mức 0% và curve vùng trưa đều trả về vật liệu gốc. Cỏ vẫn nhận bóng nắng động riêng. Bake lại sau khi thay bố cục hoặc đổi mesh và texture cắt alpha của lá. Map dùng gói cũ tiếp tục nhận ánh trời theo terrain.
