@@ -3632,6 +3632,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0. if version < 30 else .24
 		if version < 255 and effect == &"sunlit_mist_response":
 			missing_value = 0.
+		if version < 255 and effect == &"portable_sunlit_mist":
+			missing_value = 1.
 		if version < 103 and effect == &"foot_contact":
 			missing_value = 0.
 		if version < 33 and effect == &"projected_sun":

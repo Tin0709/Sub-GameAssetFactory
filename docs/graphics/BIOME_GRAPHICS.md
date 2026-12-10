@@ -114,6 +114,8 @@ python scripts/bake_terrain_mist_sunlight.py $runtime "$bakeWork/layout/metadata
 
 Gán gói đầu ra vào **Terrain Sunlit Mist Path**. Preset **Rìa rừng ẩm** đặt **Sunlit Mist By Hour** vào sáng sớm và chiều, với giới hạn sáng tương đối 0,60. Trong **Cài đặt → Đồ họa bản đồ → Nắng trong sương**, so 0% và 100% tại 07:00 hoặc 16:30. Preset lưu trong gameplay giữ mức thanh chỉnh. Map thiếu gói, layout hoặc alpha lá đã đổi, giờ thiếu mẫu hướng nắng, chất lượng Nhẹ và Compatibility dùng ánh sáng sương hiện có. File bake nhị phân được lưu local.
 
+Forest F5 dùng **Sunlit Mist Response By Hour** với atlas hướng nắng đã có. **Cài đặt → Sương & hiệu ứng → Sương cục bộ → Cân nắng trong sương** cho phép so mức cân mặc định với 0%. Phần nắng tán xạ ở sáng sớm và chiều giảm dần theo độ sáng của nguồn sương tại mỗi điểm. Thử ở lối tây hoặc bậc bắc. Preset trước v255 thiếu thanh cân mở ở 0%. Preset mới lưu mức đã chọn.
+
 Thanh **Ánh trời theo địa hình** điều khiển cả nền và cỏ khi gói bake có dữ liệu cho hai loại mặt nhận. Mức 0% và curve vùng trưa đều trả về vật liệu gốc. Cỏ vẫn nhận bóng nắng động riêng. Bake lại sau khi thay bố cục hoặc đổi mesh và texture cắt alpha của lá. Map dùng gói cũ tiếp tục nhận ánh trời theo terrain.
 
 Trong **MeadowBiomeReview**, mở **Cài đặt → Địa hình & cây cỏ → Đá và mặt đất → Ánh trời theo địa hình**. So 0% và 100% gần X = 4,5, Z = −9,5 lúc 07:00 hoặc 16:30. Mức 100% dùng curve của preset Rìa rừng ẩm, giữ 0 quanh 12:00. Mức Cân bằng và Đầy đủ trên Mobile sử dụng bake. Khi so preset, Đồng cỏ dùng đường ánh môi trường thông thường vì chưa đặt curve.
