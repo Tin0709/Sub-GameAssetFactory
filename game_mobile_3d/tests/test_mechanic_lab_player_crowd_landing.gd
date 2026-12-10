@@ -319,6 +319,7 @@ func check_steering_over_moving_heads(lab) -> void:
 	lab.add_child(room)
 	for x in [-0.786912, 0.786912]:
 		add_box(room, Vector3(0.10, 3.8, 5.5), Vector3(x, 1.9, 0.0))
+	add_box(room, Vector3(2.7, 3.8, 0.1), Vector3(0.0, 1.9, 0.947248))
 	var player = lab.player
 	var group := lab.get_node("Zombies") as Node3D
 	player.scripted_input = true
