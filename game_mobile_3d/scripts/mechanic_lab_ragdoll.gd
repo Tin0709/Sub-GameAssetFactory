@@ -72,6 +72,7 @@ const STAGGER_WALL_BRACE_HEAD_FRICTION_SCALE := 0.30
 const STAGGER_FLOOR_ANCHOR_LIFT_SHARE := 0.10
 const STAGGER_FLOOR_ANCHOR_MAX_TURN := 0.18
 const STAGGER_BRACED_FOOT_OVERLAP := 0.026
+const STAGGER_BRACED_HIP_MIN_FALL_SPEED := 0.60
 const STAGGER_SLIP_DELAY := 22.0 / 60.0
 const STAGGER_SLIP_CONFIRM_SECONDS := 0.05
 const STAGGER_SLIP_SETTLING_DISTANCE := 0.045
@@ -3914,12 +3915,17 @@ func _project_stagger_anchors_above_floor() -> void:
 				or _test_projection_motion(joint.body, target, Vector3.ZERO, floor.get_rid())):
 			continue
 		if pinned_foot:
-			# Turning the leg moves the lever arm at the hip. Preserve part of
-			# the hip's vertical velocity so the next solve can continue the roll.
-			var lever := joint.child_frame.origin - leg.center_of_mass_local
-			var lever_change := leg.transform.basis * lever - target.basis * lever
-			var hip_velocity_change := leg.angular_velocity.cross(lever_change)
-			leg.linear_velocity += Vector3.UP * hip_velocity_change.y * 0.5
+			var torso := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
+			if torso != null:
+				var torso_lever := torso.transform.basis * joint.parent_frame.origin - torso.center_of_mass
+				var torso_hip_velocity := torso.linear_velocity + torso.angular_velocity.cross(torso_lever)
+				if torso_hip_velocity.y < -STAGGER_BRACED_HIP_MIN_FALL_SPEED:
+					# Turning the leg moves the lever at the hip. Preserve part of
+					# its vertical speed while the torso is already rolling down.
+					var lever := joint.child_frame.origin - leg.center_of_mass_local
+					var lever_change := leg.transform.basis * lever - target.basis * lever
+					var hip_velocity_change := leg.angular_velocity.cross(lever_change)
+					leg.linear_velocity += Vector3.UP * hip_velocity_change.y * 0.5
 		leg.transform = target
 
 
