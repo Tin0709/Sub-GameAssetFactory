@@ -56,6 +56,10 @@ const EMBEDDED_STAGGER_WALL_CLEARANCE := 0.014
 const STAGGER_BRACE_TANGENT_FIT := 0.30
 const STAGGER_BRACE_OVERLAP := 3.0 * PROJECTION_COLLISION_MARGIN
 const STAGGER_FLOOR_PREDICTION_PASSES := 2
+const STAGGER_WALL_BRACE_SECONDS := 0.08
+const STAGGER_WALL_BRACE_MAX_VERTICAL_SPEED := 0.48
+const STAGGER_WALL_BRACE_HEAD_HEIGHT := 0.17
+const STAGGER_WALL_BRACE_HEAD_FRICTION_SCALE := 0.30
 const UNSHIFTED_STAGGER_CONTACT_FRACTION := 0.25
 const STAGGER_SIDE_ENTRY_STEP_FRACTION := 0.25
 const STAGGER_WALL_ENTRY_MIN_HEAD_ON_DOT := 0.85
@@ -155,6 +159,8 @@ var _anchor_terrain_bounds: Array[AABB] = []
 var reconcile_attack_shoulders := false
 var reconcile_stagger_shoulders := false
 var _stagger_wall_shoulder_fitted := false
+var _stagger_wall_brace_age := 0.0
+var _stagger_wall_brace_head_friction := -1.0
 var use_ground_roll_recovery := false
 var floor_landing_confirmed := false
 var _stagger_wall_arm_poses: Dictionary[String, Transform3D]
@@ -194,6 +200,8 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 		linear_override := INF, upward_override := INF) -> bool:
 	_blended_attack_wall_travel = Vector3.ZERO
 	_stagger_wall_shoulder_fitted = false
+	_stagger_wall_brace_age = 0.0
+	_stagger_wall_brace_head_friction = -1.0
 	floor_landing_confirmed = false
 	_stagger_wall_arm_poses.clear()
 	var blended_baby_attack := use_baby_floor_anchors and not sweep_baby_attack_handoff
@@ -357,6 +365,7 @@ func _correct_physical_pose() -> void:
 			_stagger_wall_arm_poses.clear()
 		var soften_shoulders := _should_soften_corner_shoulders(frame)
 		super._correct_physical_pose()
+		_ease_stagger_wall_brace()
 		if soften_shoulders:
 			for name: String in ["Arm.L", "Arm.R"]:
 				_set_source_joint_bias(source_joint_rids[name], CORNER_SHOULDER_BIAS)
@@ -407,6 +416,32 @@ func _correct_physical_pose() -> void:
 		# corrected pose before saving the start of the next sweep.
 		_sweep_tuned_lab_walls()
 	_save_wall_sweep_positions()
+
+func _ease_stagger_wall_brace() -> void:
+	if not reconcile_stagger_shoulders or use_tuned_wall_sweep or not is_instance_valid(_flat_floor) or _flat_floor.disabled:
+		return
+	var head: PhysicalBone3D = bodies.Head
+	var chest: PhysicalBone3D = bodies.Chest
+	var floor_body := _flat_floor.get_parent()
+	var planted := not floor_landing_confirmed \
+		and absf(chest.linear_velocity.y) < STAGGER_WALL_BRACE_MAX_VERTICAL_SPEED \
+		and head.global_position.y > chest.global_position.y + STAGGER_WALL_BRACE_HEAD_HEIGHT \
+		and (_body_supported_by(bodies["Leg.L"], floor_body) or _body_supported_by(bodies["Leg.R"], floor_body))
+	var head_state := PhysicsServer3D.body_get_direct_state(head.get_rid()) if planted else null
+	var braced := head_state != null and _has_fixed_wall_contact(head_state)
+	var step := 1.0 / Engine.physics_ticks_per_second
+	# A one-tick break in the manifold need not restart the whole brace check.
+	_stagger_wall_brace_age = _stagger_wall_brace_age + step if braced \
+		else move_toward(_stagger_wall_brace_age, 0.0, 2.0 * step)
+	if braced and _stagger_wall_brace_age >= STAGGER_WALL_BRACE_SECONDS:
+		if _stagger_wall_brace_head_friction < 0.0:
+			_stagger_wall_brace_head_friction = head.friction
+			head.friction *= STAGGER_WALL_BRACE_HEAD_FRICTION_SCALE
+	elif _stagger_wall_brace_head_friction >= 0.0:
+		# Restore ordinary grip once the body is dropping or the head leaves the wall.
+		head.friction = _stagger_wall_brace_head_friction
+		_stagger_wall_brace_head_friction = -1.0
+
 
 func _lab_terrain_bounds_for_tick() -> Array[AABB]:
 	if not is_instance_valid(_flat_floor):
