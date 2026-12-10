@@ -206,6 +206,7 @@ func verify() -> void:
 	verify_portable_sun_course(world, light, env)
 	verify_portable_day_shadows(world, profile, light, env)
 	verify_portable_shadow_edge(world, light, env)
+	verify_portable_surface_sun(world, light, env)
 	verify_portable_twilight_haze(world)
 	verify_perimeter_mist(world)
 	world.showcase.set_hour(7.)
@@ -531,6 +532,37 @@ func verify_portable_shadow_edge(world: Node, light: DirectionalLight3D, env: En
 			"Older recipes keep their authored shadow softness")
 	DirAccess.remove_absolute(path)
 	review.reset_lighting_mix()
+
+
+func verify_portable_surface_sun(world: Node, light: DirectionalLight3D, env: Environment) -> void:
+	const EFFECT := &"surface_sun"
+	var review = world.showcase
+	var graphics = world.biome_controller
+	var slider := review._settings._widgets.get(String(EFFECT)) as HSlider
+	check(slider != null and slider.value == 1. and slider.editable,
+		"Woodland exposes the shared surface sunlight control at full strength")
+	if slider == null:
+		return
+	for phase: Vector2 in [Vector2(7., 1.10), Vector2(12., 1.), Vector2(16.5, 1.10),
+		Vector2(19.5, 1.), Vector2(22., 1.)]:
+		review.set_weather(.75 if phase.x == 16.5 else 0., 0.)
+		review.set_hour(phase.x)
+		var enabled := light.light_energy
+		var air := [env.fog_light_color, env.fog_density, env.ambient_light_color, env.ambient_light_energy]
+		slider.drag_started.emit()
+		slider.value = 0.
+		slider.drag_ended.emit(true)
+		check(is_equal_approx(enabled, light.light_energy * phase.y),
+			"Surface sunlight multiplier follows the biome at hour %s" % phase.x)
+		check(air == [env.fog_light_color, env.fog_density, env.ambient_light_color, env.ambient_light_energy],
+			"Surface sunlight keeps fog and ambient settings independent")
+		review._settings._undo_button.pressed.emit()
+		check(slider.value == 1. and is_equal_approx(light.light_energy, enabled), "Undo restores surface sunlight")
+	var selected = graphics._profile
+	graphics.set_profile(MEADOW)
+	check(not slider.editable, "A biome without a surface sunlight curve keeps its existing light")
+	graphics.set_profile(selected)
+	review.set_weather(0., 0.)
 
 
 func verify_portable_twilight_haze(world: Node) -> void:
