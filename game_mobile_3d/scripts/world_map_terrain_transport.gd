@@ -10,6 +10,8 @@ var cache:Resource
 var installed:=false
 var error:=""
 var _applied:=false
+var _portable_encoding := false
+var _portable_last := Vector4(-1., -1., -1., -1.)
 var _last_key:=Vector3.INF
 var _last_scale:=-1.
 var _last_tint:=Vector3.INF
@@ -93,11 +95,18 @@ func _install()->bool:
 	for row in level.look.terrain_materials:
 		if not preload("res://scripts/world_map_terrain_material.gd").supported(row[2]):return reject("Unsupported diffuse material")
 		if fingerprints.get(row[2].resource_name,"")!=material_digest(row[2],row[3]) or row[2].metallic!=0. or row[2].emission_enabled:return reject("Original diffuse material changed")
+	var encoding: String = cache.get_meta(&"receiver_encoding", "")
+	if (encoding not in ["", "portable-sky-transfer/1"]
+			or (encoding == "portable-sky-transfer/1") != level._uses_portable_biome()):
+		return reject("Irradiance encoding does not match the biome pipeline")
+	_portable_encoding = not encoding.is_empty()
 	var sky:PackedFloat32Array=cache.get_meta("sky",PackedFloat32Array());var sun:PackedFloat32Array=cache.get_meta("sun",PackedFloat32Array())
-	if sky.size()!=int(cache.get_meta("count",0))*3 or sky.size()!=sun.size():return reject("Cache length mismatch")
+	if sky.size() != int(cache.get_meta("count", 0)) * 3 or sun.size() != (0 if _portable_encoding else sky.size()):
+		return reject("Cache length mismatch")
+	var maximum := 1. if _portable_encoding else 4.
 	for values in [sky,sun]:
 		for v in values:
-			if not is_finite(v) or v<0. or v>4.:return reject("Invalid irradiance")
+			if not is_finite(v) or v<0. or v>maximum:return reject("Invalid irradiance")
 	var chunks={};var expected:=0
 	for chunk:MeshInstance3D in level.geometry.terrain_chunks:chunks[str(chunk.name)]=chunk;expected+=chunk.mesh.get_surface_count()
 	var rows:Array=cache.get_meta("rows",[])
@@ -128,8 +137,12 @@ func _install()->bool:
 		for s in old.get_surface_count():
 			var a:=old.surface_get_arrays(s);var row:Dictionary=indexed[name+":"+str(s)]
 			var begin:=int(row.start)*3;var end:=begin+int(row.count)*3
-			a[Mesh.ARRAY_CUSTOM1]=sky.slice(begin,end);a[Mesh.ARRAY_CUSTOM2]=sun.slice(begin,end)
-			var flags:=old.surface_get_format(s)|Mesh.ARRAY_FORMAT_CUSTOM1|Mesh.ARRAY_FORMAT_CUSTOM2|(Mesh.ARRAY_CUSTOM_RGB_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)|(Mesh.ARRAY_CUSTOM_RGB_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+			a[Mesh.ARRAY_CUSTOM1] = sky.slice(begin, end)
+			var flags := old.surface_get_format(s) | Mesh.ARRAY_FORMAT_CUSTOM1 \
+				| (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+			if not _portable_encoding:
+				a[Mesh.ARRAY_CUSTOM2] = sun.slice(begin, end)
+				flags |= Mesh.ARRAY_FORMAT_CUSTOM2 | (Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
 			if has_ids:
 				var count := int(row.count)
 				var start := int(row.start)
@@ -402,6 +415,9 @@ func available()->bool:
 	if not _transforms_valid:return false
 	if not installed or not level.ambient.is_active() or level.look.stage!=2:return false
 	if ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_vertex_shading") or ProjectSettings.get_setting("rendering/lights_and_shadows/use_physical_light_units",false):return false
+	if _portable_encoding:
+		return not level.terrain_sky.enabled and level.view_mode == "gameplay" \
+			and level.biome_controller != null and level.biome_controller.terrain_irradiance_gain() > 0.
 	if level.terrain_sky.enabled or not level.look.direct_clouds_active() or not level.look.day_finish_active() or not level.look.day_composition_active():return false
 	var forest_sky:bool=level.showcase.forest_spatial_sky_context()
 	if level.showcase.private_primary and not level.showcase.is_day_anchor() and not forest_sky:return false
@@ -417,11 +433,17 @@ func available()->bool:
 	var matches:bool=env.ambient_light_color.is_equal_approx(source) or level.showcase.terrain_ambient_matches(env.ambient_light_color,source)
 	return matches and is_finite(env.ambient_light_energy) and env.ambient_light_energy>=0.
 func is_active()->bool:return available() and level.look.terrain_review in ["lighting","combined"]
+
+func uses_portable_encoding() -> bool:
+	return installed and _portable_encoding
+
 func refresh()->void:
 	var active:=is_active()
 	if active!=_applied:
 		_applied=active;level.look._refresh_ground_bounce()
-	bind()
+	bind(active and _portable_encoding and _portable_last.w < 0.)
+	if not active and _portable_encoding:
+		_portable_last.w = -1.
 
 func ambient_scale(env:Environment)->float:
 	return env.ambient_light_energy/float(cache.get_meta("ambient_energy"))
@@ -434,6 +456,9 @@ func ambient_tint(env:Environment)->Vector3:
 
 func bind(force:bool=false)->void:
 	if not is_active():return
+	if _portable_encoding:
+		_bind_portable(force)
+		return
 	var sun: DirectionalLight3D = level.get_node("Sun")
 	var key := Vector3.ZERO
 	if level.look._ground_bounce_requested:
@@ -475,11 +500,7 @@ func bind(force:bool=false)->void:
 	_last_stone_day_sky = stone_day_sky
 	_last_stone_wall_sky = stone_wall_sky
 	_last_stone_top_sky = stone_top_sky
-	var materials={}
-	for row in level.look.terrain_materials:materials[row[3]]=true
-	for chunk in level.geometry._cutaway_chunks:
-		for m in chunk.materials:materials[m]=true
-	for m:ShaderMaterial in materials:
+	for m:ShaderMaterial in _receiver_materials():
 		if (wall_sky_changed or top_sky_changed) and m.get_shader_parameter("ground_grade") == 3:
 			if wall_sky_changed:
 				m.set_shader_parameter("stone_wall_sky", stone_wall_sky.x)
@@ -496,6 +517,27 @@ func bind(force:bool=false)->void:
 		m.set_shader_parameter("stone_day_sky", stone_day_sky)
 		var compatible:bool=dielectric and is_zero_approx(float(m.get_shader_parameter("native_metallic")))
 		m.set_shader_parameter("terrain_dielectric_response",compatible);m.set_shader_parameter("terrain_rough_reflection",compatible);m.set_shader_parameter("terrain_env_brdf",BRDF)
+
+func _receiver_materials() -> Dictionary:
+	var materials := {}
+	for row in level.look.terrain_materials:
+		materials[row[3]] = true
+	for chunk in level.geometry._cutaway_chunks:
+		for material in chunk.materials:
+			materials[material] = true
+	return materials
+
+func _bind_portable(force: bool) -> void:
+	var env: Environment = level.get_node("WorldEnvironment").environment
+	var color := env.ambient_light_color.srgb_to_linear()
+	var ambient := Vector3(color.r, color.g, color.b) * env.ambient_light_energy
+	var gain: float = level.biome_controller.terrain_irradiance_gain()
+	var state := Vector4(ambient.x, ambient.y, ambient.z, gain)
+	if not force and state == _portable_last:
+		return
+	_portable_last = state
+	for material: ShaderMaterial in _receiver_materials():
+		material.set_shader_parameter(&"portable_terrain_sky_state", state)
 func _process(_delta:float)->void:
 	refresh()
 	_refresh_regional_sky()

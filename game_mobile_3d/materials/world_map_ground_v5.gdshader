@@ -37,6 +37,9 @@ render_mode cull_disabled, diffuse_burley;
 #endif
 #endif
 #include "res://materials/world_map_local_diffuse.gdshaderinc"
+#ifdef GAF_WORLD_PORTABLE_IRRADIANCE
+#include "res://materials/world_map_portable_irradiance.gdshaderinc"
+#endif
 #ifdef GAF_WORLD_GROUND_BOUNCE
 #include "res://materials/world_map_ground_bounce.gdshaderinc"
 #endif
@@ -59,6 +62,9 @@ uniform float native_roughness = 1.0;
 uniform float native_metallic = 0.0;
 uniform float native_specular = 0.0;
 void vertex() {
+#ifdef GAF_WORLD_PORTABLE_IRRADIANCE
+	gaf_portable_sky_transfer = CUSTOM1.rgb;
+#endif
 #ifdef GAF_WORLD_SPATIAL_TERRAIN
 	vec3 world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	int receiver = int(CUSTOM1.a);
@@ -185,6 +191,9 @@ void fragment() {
 	float ledge_visibility = portable_ledge_visibility(surface_world, surface_normal) * tread.y;
 	if (ledge_visibility != 1.0) AO_LIGHT_AFFECT = 0.0;
 	AO *= ledge_visibility;
+#endif
+#ifdef GAF_WORLD_PORTABLE_IRRADIANCE
+	gaf_apply_portable_sky(ALBEDO, METALLIC, AO, AO_LIGHT_AFFECT, EMISSION);
 #endif
 	EMISSION += gaf_local_environment_delta(ALBEDO, METALLIC, surface_world, surface_normal) * AO;
 #endif
