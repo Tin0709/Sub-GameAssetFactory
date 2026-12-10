@@ -17,6 +17,7 @@ import math
 from pathlib import Path
 import re
 import shutil
+from statistics import median
 from tempfile import TemporaryDirectory
 
 
@@ -291,6 +292,23 @@ def centre_ground_candidates(cells, palette, offset):
     return sorted(candidates, key=lambda row: (row["centre_distance_squared"], -row["ground_y"], row["source_cell_xz"]))[:16]
 
 
+def terrain_atmosphere_base(runtime):
+    """Choose a fixed fog height from the top opaque surface of each map column."""
+    low = runtime["border"]["source_min"]
+    high = runtime["border"]["source_max"]
+    tops = {}
+    for x, y, z, palette_id in runtime["cells"]:
+        entry = runtime["palette"][palette_id]
+        if entry["category"] != "terrain" or not (low[0] <= x <= high[0] and low[2] <= z <= high[2]):
+            continue
+        top = y + entry["base_y_offset"] + entry["height"]
+        column = (x, z)
+        tops[column] = max(top, tops.get(column, top))
+    if not tops:
+        return None
+    return float(median(tops.values())) + runtime["offset"][1]
+
+
 def import_source(source, output, *, border_mode="markers", new_output=False):
     source, output = Path(source).resolve(), Path(output).resolve()
     root, source_hash = read_source(source)
@@ -444,7 +462,8 @@ def main():
     parser.add_argument("--quality", choices=BIOME_QUALITY, help="Override Biome Quality on the new scene")
     parser.add_argument("--start-hour", type=float, help="Override the starting hour from 0 to 24")
     parser.add_argument("--start-overcast", type=float, help="Override the starting cloud coverage from 0 to 1")
-    parser.add_argument("--atmosphere-base-y", type=float, help="Override the height reference for fog in Godot metres")
+    parser.add_argument("--atmosphere-base-y", type=float,
+                        help="Override the terrain-derived fog height in Godot metres")
     args = parser.parse_args()
     overrides = {}
     if args.quality is not None:
@@ -508,7 +527,13 @@ def main():
     else:
         runtime, manifest = import_source(args.source, output, border_mode=args.border, new_output=bool(args.scene))
     if args.scene:
-        scene_source = map_scene_source(scene.stem, output / "runtime.json", biome, comparison, overrides, shelf)
+        scene_settings = dict(overrides)
+        if args.atmosphere_base_y is None:
+            base_y = terrain_atmosphere_base(runtime)
+            if base_y is not None:
+                scene_settings["biome_atmosphere_base_y"] = base_y
+                scene_info["atmosphere_base_y_from_terrain"] = base_y
+        scene_source = map_scene_source(scene.stem, output / "runtime.json", biome, comparison, scene_settings, shelf)
         scene.parent.mkdir(parents=True, exist_ok=True)
         with scene.open("x", encoding="utf-8", newline="\n") as handle:
             handle.write(scene_source)

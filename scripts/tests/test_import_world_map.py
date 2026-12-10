@@ -148,6 +148,22 @@ class ImportWorldMapTests(unittest.TestCase):
             with self.subTest(cells=cells):
                 self.assertEqual(importer.terrain_face_audit(cells, palette)["total_area_m2"], expected_area)
 
+    def test_terrain_atmosphere_base_samples_one_surface_per_playable_column(self):
+        runtime = {
+            "offset": [0, -11, 0],
+            "border": {"source_min": [0, -12, 0], "source_max": [2, 9, 0]},
+            "palette": [importer.map_state(state("stone")),
+                        importer.map_state(state("stone_slab", type="bottom", waterlogged="false")),
+                        importer.map_state(state("stone_slab", type="top", waterlogged="false")),
+                        importer.map_state(state("oak_leaves", persistent="true"))],
+            "cells": [[0, -12, 0, 0], [0, 0, 0, 0], [0, 9, 0, 3],
+                      [1, 1, 0, 0], [1, 2, 0, 1], [2, 4, 0, 2],
+                      [3, -12, 0, 0], [4, -12, 0, 0]],
+        }
+        self.assertEqual(importer.terrain_atmosphere_base(runtime), -8.5)
+        runtime["cells"] = [[0, 9, 0, 3], [3, -12, 0, 0]]
+        self.assertIsNone(importer.terrain_atmosphere_base(runtime))
+
     def test_metadata_count_mismatch_fails(self):
         root = root_with(packed_region((1, 1, 1), (0, 0, 0), [state("air"), state("stone")], [1]))
         root["Metadata"] = {"TotalBlocks": 2}
