@@ -2439,6 +2439,36 @@ func check_stagger_wall_landing() -> void:
 		"end_height_limit": 0.70,
 		"rebound_limit": 0.06,
 	})
+	# The arm brushes the rear face for a tick before the body reaches the side wall.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.25951528549194, 0.0199999995529652, -3.09917664527893),
+		"direction": Vector3(-0.947445392608643, 0.0, -0.319917470216751),
+		"yaw": -2.36203908920288,
+		"phase": 0.282305866479874,
+		"gap_limit": 0.25,
+		"landing_tick_limit": 42,
+		"rebound_limit": 0.06,
+	})
+	# A direct rear-wall strike keeps its existing roll.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-3.2059805393219, 0.0199999995529652, -3.5292980670929),
+		"direction": Vector3(-0.451004534959793, 0.0, -0.892521679401398),
+		"yaw": 0.18644842505455,
+		"phase": 0.358268594791301,
+		"gap_limit": 0.25,
+		"landing_tick_limit": 50,
+		"rebound_limit": 0.06,
+	})
+	# A projected direct impact must not disturb a roll supported by the legs.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.24450302124023, 0.0199999995529652, -2.86344623565674),
+		"direction": Vector3(-0.17617329955101, 0.0, -0.98435914516449),
+		"yaw": 2.85025000572205,
+		"phase": 0.577813923358917,
+		"gap_limit": 0.25,
+		"landing_tick_limit": 60,
+		"rebound_limit": 0.05,
+	})
 	for pose_id in [BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, BladeFinisherPose.ADULT_STAGGER_UNADJUSTED_PINCH]:
 		var pose: Dictionary = BLADE_FINISHER_POSES[pose_id]
 		var offset := Vector3(0.0 if pose_id == BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT else -0.016, 0.0, -0.012)
