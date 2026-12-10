@@ -1,7 +1,7 @@
 extends "res://scenes/dev/building/testing_grass_plants.gd"
 
 const PATCH_SIZES := {
-	"lawn": Vector2(1.16, 0.42),
+	"lawn": Vector2(.84, .38),
 	"short": Vector2(1.18, 0.66),
 	"tall": Vector2(1.23, 0.90),
 }
@@ -27,16 +27,19 @@ func configure_roots(path: String, reviewer: CharacterBody3D) -> String:
 		var position := Vector3(row[0], row[1], row[2])
 		var cell := Vector2i(floori(position.x), floori(position.z))
 		_root_heights[cell] = maxf(position.y, _root_heights.get(cell, -INF))
-		if row[3] == "lawn":
-			position.x += rng.randf_range(-.15, .15)
-			position.z += rng.randf_range(-.15, .15)
-		var species: String = COVER[rng.randi_range(0, COVER.size() - 1)]
-		var mesh: Mesh = bundle.meshes[species]
-		var pose := _patch_pose(mesh, position, rng.randf_range(0., TAU), size * rng.randf_range(.88, 1.12))
-		if not groups.has(species):
-			groups[species] = {"poses": [], "phases": []}
-		groups[species].poses.append(pose)
-		groups[species].phases.append(rng.randf_range(0., TAU))
+		var lawn: bool = row[3] == "lawn"
+		var angle := rng.randf_range(0., TAU)
+		var spread := Vector3(cos(angle), 0., sin(angle)) * .16 if lawn else Vector3.ZERO
+		var start := rng.randi_range(0, COVER.size() - 1)
+		for index in (2 if lawn else 1):
+			var species: String = COVER[(start + index) % COVER.size()]
+			var mesh: Mesh = bundle.meshes[species]
+			var offset := spread if index == 0 else -spread
+			var pose := _patch_pose(mesh, position + offset, angle + index * 1.16, size * rng.randf_range(.88, 1.12))
+			if not groups.has(species):
+				groups[species] = {"poses": [], "phases": []}
+			groups[species].poses.append(pose)
+			groups[species].phases.append(rng.randf_range(0., TAU))
 	_configure_batches(bundle, groups, 52.)
 	return ""
 
