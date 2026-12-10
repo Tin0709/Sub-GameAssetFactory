@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=29 format=3]
+[gd_resource type="Resource" load_steps=30 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -114,8 +114,14 @@ point_count = 10
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.270833333, 0), 0.0, 0.0, 0, 0, Vector2(0.289583333, 0.19), 0.0, 0.0, 0, 0, Vector2(0.310416667, 0.19), 0.0, 0.0, 0, 0, Vector2(0.333333333, 0), 0.0, 0.0, 0, 0, Vector2(0.645833333, 0), 0.0, 0.0, 0, 0, Vector2(0.675, 0.19), 0.0, 0.0, 0, 0, Vector2(0.7, 0.19), 0.0, 0.0, 0, 0, Vector2(0.729166667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 10
 
+[sub_resource type="Curve" id="GrassRootContactHours"]
+max_value = 0.6
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.235416667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.31), 0.0, 0.0, 0, 0, Vector2(0.364583333, 0.31), 0.0, 0.0, 0, 0, Vector2(0.425, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.31), 0.0, 0.0, 0, 0, Vector2(0.708333333, 0.31), 0.0, 0.0, 0, 0, Vector2(0.772916667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 10
+
 [resource]
 script = ExtResource("profile")
+grass_root_contact_by_hour = SubResource("GrassRootContactHours")
 display_name = "Rìa rừng ẩm"
 noon_sun_color = Color(1, 0.95, 0.83, 1)
 noon_sun_energy = 1.27

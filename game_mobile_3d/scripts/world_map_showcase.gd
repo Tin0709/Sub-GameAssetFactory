@@ -422,7 +422,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 257
+const LIGHTING_MIX_VERSION := 258
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -4060,6 +4060,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			return ERR_INVALID_DATA
 		if effect in [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista"] and value != roundf(value):
 			return ERR_INVALID_DATA
+		if version < 258 and effect == &"source_grass_root_match" and level.biome_controller != null:
+			value = 0.
 		restored[effect] = float(value)
 	_lighting_mix = restored
 	_balanced_preview = false
@@ -4067,6 +4069,9 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 	return OK
 
 func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
+	if changed_effect == &"source_grass_root_match" and level.biome_controller != null:
+		level.biome_controller.refresh_grass_root_contact_settings()
+		return
 	if changed_effect in [&"", &"ambient_tint_by_hour", &"sun_course_adjustment", &"day_shadow_shape", &"surface_sun"] \
 			and level.biome_controller != null:
 		level.biome_controller.refresh()

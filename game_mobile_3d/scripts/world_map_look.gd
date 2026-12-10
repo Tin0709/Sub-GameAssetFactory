@@ -48,6 +48,8 @@ var level: Node3D
 var _flat_lab := false
 var motion=MOTION.new()
 var wind_materials: Array[ShaderMaterial]=[]
+var _ground_blended_grass: Array[ShaderMaterial] = []
+var _grass_root_contact_ev := 0.
 var travelling_breeze := true
 var oak_crown_wind := true
 var segment_passage_height := true
@@ -508,9 +510,15 @@ func configure_path_materials() -> void:
 		material.set_shader_parameter("path_grass_atlas",grass)
 		material.set_shader_parameter("path_dirt_atlas",dirt)
 	# Short/tall grass adopt the ground palette; flower colors stay unchanged.
+	_ground_blended_grass.clear()
+	var has_ground_palette := grass != null and dirt != null
 	for material: ShaderMaterial in wind_materials:
-		if material.shader!=PRESET.plants_shader or material.get_shader_parameter("plant_kind") not in [0,2]:continue
-		material.set_shader_parameter("ground_blending",grass!=null and dirt!=null)
+		if _review_shaders.get(material) != PRESET.plants_shader or material.get_shader_parameter("plant_kind") not in [0, 2]:
+			continue
+		material.set_shader_parameter("ground_blending", has_ground_palette)
+		material.set_shader_parameter("grass_root_contact_ev", _grass_root_contact_ev if has_ground_palette else 0.)
+		if has_ground_palette:
+			_ground_blended_grass.append(material)
 		material.set_shader_parameter("ground_grade",1)
 		material.set_shader_parameter("texture_contrast",.38)
 		material.set_shader_parameter("path_blending",grass!=null and dirt!=null)
@@ -519,6 +527,16 @@ func configure_path_materials() -> void:
 		material.set_shader_parameter("path_map_size",path_map_size)
 		material.set_shader_parameter("path_grass_atlas",grass)
 		material.set_shader_parameter("path_dirt_atlas",dirt)
+
+func grass_root_contact_ready() -> bool:
+	return not _ground_blended_grass.is_empty()
+
+func set_grass_root_contact_ev(contact: float) -> void:
+	if contact == _grass_root_contact_ev:
+		return
+	_grass_root_contact_ev = contact
+	for material: ShaderMaterial in _ground_blended_grass:
+		material.set_shader_parameter("grass_root_contact_ev", contact)
 
 func canopy_contact_active() -> bool:
 	return stage == 2 and _canopy_requested and level.get("vegetation_visible")!=false

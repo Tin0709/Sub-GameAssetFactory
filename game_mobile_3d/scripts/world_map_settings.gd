@@ -39,6 +39,7 @@ const NAMED := {
 	"StoneShelfRedistribution": "stone_top_shadow_fill",
 	"WoodlandStonePenumbra": "portable_stone_penumbra",
 	"PortableTerrainIrradiance": "portable_terrain_irradiance",
+	"PortableGrassRootContact": "source_grass_root_match",
 	"TerrainMistVisibility": "terrain_mist_visibility",
 	"PortableSunlitMist": "portable_sunlit_mist",
 	"PortableMistFrontTransfer": "mist_front_transfer",

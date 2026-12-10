@@ -55,6 +55,8 @@ var _penumbra_sun: DirectionalLight3D
 var _penumbra_slider: HSlider
 var _terrain_irradiance_slider: HSlider
 var _terrain_irradiance_before := 1.
+var _grass_root_contact_slider: HSlider
+var _grass_root_contact_before := 1.
 var _penumbra_before := 1.
 var _stone_ledge_drag_before := 1.
 var _stone_ledge_occlusion := 0.
@@ -306,6 +308,22 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 					&"portable_terrain_irradiance", _terrain_irradiance_before)))
 		parent.add_child(_terrain_irradiance_slider)
 
+	if RenderingServer.get_current_rendering_method() == &"mobile" and _world.look.grass_root_contact_ready() \
+			and _choices.any(func(profile: Profile) -> bool: return profile.grass_root_contact_by_hour != null):
+		_grass_root_contact_slider = HSlider.new()
+		_grass_root_contact_slider.name = "PortableGrassRootContact"
+		_grass_root_contact_slider.max_value = 1.
+		_grass_root_contact_slider.step = .05
+		_grass_root_contact_slider.value_changed.connect(func(value: float):
+			_world.showcase.set_lighting_scale(&"source_grass_root_match", value))
+		_grass_root_contact_slider.drag_started.connect(func():
+			_grass_root_contact_before = _world.showcase._lighting_scale(&"source_grass_root_match"))
+		_grass_root_contact_slider.drag_ended.connect(func(changed: bool):
+			if changed:
+				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
+					&"source_grass_root_match", _grass_root_contact_before)))
+		parent.add_child(_grass_root_contact_slider)
+
 	if not _mist_light_binding.is_empty():
 		_mist_visibility_slider = HSlider.new()
 		_mist_visibility_slider.name = "TerrainMistVisibility"
@@ -474,6 +492,27 @@ func _refresh_settings() -> void:
 		_terrain_irradiance_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_terrain_irradiance"))
 		_terrain_irradiance_slider.editable = _profile.terrain_irradiance_by_hour != null and quality != Quality.ESSENTIAL \
 			and _world.terrain_light != null and _world.terrain_light.uses_portable_encoding()
+
+	if _grass_root_contact_slider != null:
+		_grass_root_contact_slider.set_value_no_signal(_world.showcase._lighting_scale(&"source_grass_root_match"))
+		_grass_root_contact_slider.editable = _grass_root_contact_available()
+
+func _grass_root_contact_available() -> bool:
+	return _profile.grass_root_contact_by_hour != null and _world.look.stage == 2 \
+		and _world.view_mode == "gameplay" and _world.look.grass_root_contact_ready() \
+		and RenderingServer.get_current_rendering_method() == &"mobile"
+
+func _update_grass_root_contact() -> void:
+	var contact := 0.
+	if _grass_root_contact_available():
+		var hour: float = _world.showcase.hour
+		var amount := DayNight.sample_curve(_profile.grass_root_contact_by_hour, fposmod(hour, 24.) / 24., 0.)
+		contact = clampf(amount, 0., .6) * _world.showcase._lighting_scale(&"source_grass_root_match")
+	_world.look.set_grass_root_contact_ev(contact)
+
+func refresh_grass_root_contact_settings() -> void:
+	_update_grass_root_contact()
+	_refresh_settings()
 
 func _twilight_haze_available() -> bool:
 	return is_instance_valid(_mist) and _mist.visible and _profile.twilight_ground_haze != null
@@ -734,6 +773,7 @@ func _update_actor_fixture_source() -> void:
 func refresh() -> void:
 	var hour: float = _world.showcase.hour
 	_update_actor_ground_light(hour)
+	_update_grass_root_contact()
 	_refresh_settings()
 	_update_stone_ledge()
 	_update_stone_shelf()

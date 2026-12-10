@@ -10,7 +10,9 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 #endif
 #include "res://materials/world_map_surface_v5.gdshaderinc"
 #include "res://materials/world_map_local_diffuse.gdshaderinc"
+#include "res://materials/world_map_grass_contact.gdshaderinc"
 uniform bool ground_blending = false;
+uniform float grass_root_contact_ev = 0.0;
 uniform int plant_kind = 0; // short blades / flower / golden tall stems
 uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
 uniform bool use_albedo_texture = false;
@@ -124,6 +126,9 @@ void fragment() {
 	AO *= mix(1., max(.52, blade_sky), portable_plant_sky_gain);
 	AO_LIGHT_AFFECT *= (1. - previous_ao) / max(1. - AO, .00001);
 #endif
+	if (grass_root_contact_ev > 0.0 && ground_blending && (plant_kind == 0 || tall_green) && !IN_SHADOW_PASS) {
+		ALBEDO *= gaf_grass_root_attenuation(tip, grass_root_contact_ev);
+	}
 	EMISSION += gaf_local_environment_delta(ALBEDO, 0.0, plant_root, vec3(0., 1., 0.)) * AO;
 #ifdef GAF_SHARED_MIST
 	FOG = gaf_surface_mist(SCREEN_UV, -VERTEX.z, INV_VIEW_MATRIX[3].xyz, -INV_VIEW_MATRIX[2].xyz,

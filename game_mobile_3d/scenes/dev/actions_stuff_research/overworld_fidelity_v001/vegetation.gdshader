@@ -33,6 +33,7 @@ uniform vec3 study_grass_shade_color = vec3(0.0);
 uniform float study_grass_root_tone = 0.0;
 uniform vec2 study_grass_ground_tone = vec2(0.0);
 uniform vec2 study_grass_root_palette = vec2(0.0);
+#include "res://materials/world_map_grass_contact.gdshaderinc"
 uniform sampler2DArray study_grass_root_tiles : source_color, filter_linear_mipmap, repeat_enable;
 uniform float study_grass_sky_height = 0.0;
 uniform float study_grass_night_albedo = 0.0;
@@ -292,7 +293,7 @@ void fragment(){
 	float dawn_turf = tinted_grass ? gaf_dawn_turf_weight(foliage_world, CAMERA_POSITION_WORLD) : 0.0;
 	color = gaf_dawn_turf_chroma(color, vec3(1.21, 1.0, 1.08), 0.68 * dawn_turf);
 	if (tinted_grass && study_grass_root_palette.y > 0.0 && !IN_SHADOW_PASS) {
-		color *= exp2(-study_grass_root_palette.y * (1.0 - smoothstep(0.04, 0.54, height_fraction)));
+		color *= gaf_grass_root_attenuation(height_fraction, study_grass_root_palette.y);
 	}
 #endif
 	ALBEDO=color;ALPHA=texel.a;ALPHA_SCISSOR_THRESHOLD=cutoff;
