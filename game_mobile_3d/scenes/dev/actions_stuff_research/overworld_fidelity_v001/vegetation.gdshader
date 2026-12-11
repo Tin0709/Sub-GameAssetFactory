@@ -205,6 +205,10 @@ void vertex(){
 	}
 #endif
 	VERTEX+=(inverse(MODEL_MATRIX)*vec4(world_offset,0.0)).xyz;
+#ifdef GAF_LAB_GRASS_STENCIL
+	// Compensate for depth quantization between the two vegetation pipelines.
+	VERTEX += (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.001, 0.0)).xyz;
+#endif
 #ifdef GAF_REFERENCE_GRASS_LIGHTING
 	// Only the orthographic shadow draw uses the corrected blade height.
 	if (tinted_grass && IN_SHADOW_PASS && PROJECTION_MATRIX[3][3] > .5) {

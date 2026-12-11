@@ -150,6 +150,6 @@ void fragment() {
 	ALPHA *= opacity_scale;
 #ifdef GAF_LAB_SLASH_BEHIND_GRASS
 	// Foreground blades soften the glow slightly where they cross its path.
-	ALPHA *= 0.88;
+	ALPHA *= 0.98;
 #endif
 }
