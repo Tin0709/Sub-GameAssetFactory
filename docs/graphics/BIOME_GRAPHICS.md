@@ -107,6 +107,8 @@ python scripts/graphics/bake_map_irradiance.py --godot-bin $godot --scene res://
 
 Thêm `--sunlit-mist` khi map dùng preset có **Sunlit Mist By Hour**, chẳng hạn Rìa rừng ẩm. Vách đá, bậc và công trình đều có thể tạo mép nắng trong sương. Khi layout có khối lá, gói dùng thêm độ phủ alpha của tán. Bước này cần SciPy và dùng hướng nắng của biome đang gán cho scene. Godot Mobile mở cửa sổ ngắn để lưu texture 3D. Có thể thêm `--rendering-driver d3d12`, `vulkan` hoặc `metal` theo máy dùng để bake.
 
+Khi muốn có nắng trong sương vào giờ khác, chỉnh **Sunlit Mist By Hour** của biome trong Inspector rồi lưu scene và chạy lại bake vào thư mục mới. Trục giờ của curve đi từ 0 ở 00:00 đến 1 ở 24:00. Công cụ lấy mẫu những đoạn curve dương. Khoảng cách giữa các mẫu là 15 phút nếu vừa atlas, và có thể tăng lên 30 hoặc 45 phút với đường cong dài. Atlas giữ tối đa 32 mẫu. Dùng `--bundle-dir` mà bỏ `--sunlit-mist` nếu preset chưa cần lớp nắng này. Khi đổi preset hoặc chỉnh hướng nắng, trường cũ chỉ đóng góp ở những giờ có mẫu và khớp hướng. Chạy lại bake nếu muốn áp dụng các giờ hoặc hướng mới.
+
 Lệnh in đường dẫn để gán vào **Terrain Irradiance Path**, **Terrain Mist Visibility Path** và **Terrain Sunlit Mist Path** nếu có. Chọn một thư mục mới cho mỗi lần bake. Chỉ thư mục gói thành phẩm được giữ lại. Khi map chưa gán gói, layout đổi hoặc preset thiếu đường cong tương ứng, shader dùng đường ánh sáng và sương dự phòng hiện có. Giữ gói `.local.res` trên máy.
 
 ### Bake từng trường để phân tích

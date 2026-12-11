@@ -15,7 +15,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "bake_terrain_mist_sunlight.py"
 
 
 class TerrainMistSunlightTest(unittest.TestCase):
-    def bake_bridge(self, with_leaves, omit_coverage=False):
+    def bake_bridge(self, with_leaves, omit_coverage=False, *, width=12, samples=None):
         # Two levels of the same columns are occupied. The space between the
         # floor and the bridge is open to shallow rays arriving from the west.
         layout = {
@@ -24,8 +24,9 @@ class TerrainMistSunlightTest(unittest.TestCase):
                 {"category": "terrain", "height": 1, "base_y_offset": 0},
                 {"category": "terrain", "height": .5, "base_y_offset": .5},
             ],
-            "cells": [[x, -1, z, 0] for x in range(12) for z in range(12)]
-            + [[x, 3, z, 1] for x in range(3, 8) for z in range(3, 9)],
+            "cells": [[x, -1, z, 0] for x in range(width) for z in range(12)]
+            + [[x + offset, 3, z, 1]
+               for offset in sorted({0, width - 12}) for x in range(3, 8) for z in range(3, 9)],
         }
         covered = {"source_signature": "f" * 64, "cells": [[11, 9, 11, .35]]}
         if with_leaves:
@@ -46,7 +47,7 @@ class TerrainMistSunlightTest(unittest.TestCase):
             }), encoding="utf-8")
             track.write_text(json.dumps({
                 "layout_sha256": digest,
-                "samples": [
+                "samples": samples if samples is not None else [
                     {"hour": 7, "incoming": [-.96, .28, 0]},
                     {"hour": 16.5, "incoming": [0., 1., 0.]},
                 ],
@@ -73,7 +74,8 @@ class TerrainMistSunlightTest(unittest.TestCase):
                 np.array(meta["origin"]) + np.array([x, y, z]) * meta["step"], position
             )
             self.assertTrue(all(0 <= index < size for index, size in zip((x, y, z), meta["size"])))
-            return volume[z, y, x + tile * meta["size"][0]]
+            row, column = divmod(tile, meta["columns"])
+            return volume[z, y + row * meta["size"][1], x + column * meta["size"][0]]
 
         point = (3.5 - 6, 2.25 - 2, 4.75 - 6)
         self.assertGreater(sample(point, 0), 0, "low sun reaches the bridge opening")
@@ -91,6 +93,18 @@ class TerrainMistSunlightTest(unittest.TestCase):
 
     def test_leaf_layout_requires_measured_canopy(self):
         self.bake_bridge(with_leaves=True, omit_coverage=True)
+
+    def test_extra_daylight_samples_fit_on_a_wide_layout(self):
+        samples = [
+            {"hour": 6.5 + i / 4, "incoming": [-.96, .28, 0] if i % 2 == 0 else [0., 1., 0.]}
+            for i in range(22)
+        ]
+        meta, volume = self.bake_bridge(with_leaves=False, width=48, samples=samples)
+        self.assertGreater(meta["size"][0] * 8, 256)
+        self.assertLessEqual(max(meta["dimensions"]), 256)
+        self.assertEqual(len(meta["rows"]), 22)
+        self.assertEqual(meta["bytes"], int(np.prod(meta["size"])) * len(samples))
+        self.verify_bridge(meta, volume)
 
 
 if __name__ == "__main__":
