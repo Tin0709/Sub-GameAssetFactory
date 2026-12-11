@@ -14,6 +14,8 @@ global uniform vec4 gaf_local_mist_center;
 global uniform vec3 gaf_local_mist_radii;
 global uniform vec4 gaf_additional_mist_center;
 global uniform vec3 gaf_additional_mist_radii;
+global uniform vec4 gaf_overlap_mist_center;
+global uniform vec3 gaf_overlap_mist_radii;
 global uniform vec3 gaf_local_mist_origin;
 global uniform vec3 gaf_local_mist_dx;
 global uniform vec3 gaf_local_mist_dy;
@@ -48,13 +50,16 @@ vec4 gaf_surface_mist(vec2 uv,float view_depth,vec3 camera_position,vec3 directi
 	if (entry > 0.0) {
 		previous_slice = floor(gaf_mist_slice_at_depth(entry,gaf_mist_far,gaf_mist_depth_schedule));
 		next_depth = gaf_mist_depth_at_slice(previous_slice+1.0,gaf_mist_far,gaf_mist_depth_schedule);
-		if (view_depth < next_depth && (gaf_local_mist_center.w > 0.0 || gaf_additional_mist_center.w > 0.0)) {
+		if (view_depth < next_depth && (gaf_local_mist_center.w > 0.0 || gaf_additional_mist_center.w > 0.0 || gaf_overlap_mist_center.w > 0.0)) {
 			vec3 origin=gaf_local_mist_origin+gaf_local_mist_dx*uv.x+gaf_local_mist_dy*uv.y;
 			if (gaf_local_mist_center.w > 0.0) {
 				entry=gaf_local_mist_entry(origin,direction,entry,gaf_local_mist_center.xyz,gaf_local_mist_radii);
 			}
 			if (gaf_additional_mist_center.w > 0.0) {
 				entry=gaf_local_mist_entry(origin,direction,entry,gaf_additional_mist_center.xyz,gaf_additional_mist_radii);
+			}
+			if (gaf_overlap_mist_center.w > 0.0) {
+				entry=gaf_local_mist_entry(origin,direction,entry,gaf_overlap_mist_center.xyz,gaf_overlap_mist_radii);
 			}
 			previous_slice=floor(gaf_mist_slice_at_depth(entry,gaf_mist_far,gaf_mist_depth_schedule));
 			next_depth=gaf_mist_depth_at_slice(previous_slice+1.0,gaf_mist_far,gaf_mist_depth_schedule);

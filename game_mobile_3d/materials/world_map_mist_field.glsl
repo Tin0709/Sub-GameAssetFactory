@@ -73,6 +73,9 @@ layout(std140,set=0,binding=2) uniform Parameters{
  vec4 sky_air_spacing; // XYZ lattice spacing, W focus depth
 #endif
  vec4 near_clearance; // Base-layer extinction reduction in x, depth schedule in yzw.
+ vec4 overlap_center_strength;
+ vec4 overlap_radii;
+ vec4 overlap_scatter_multiplier;
 } p;
 const float FOREST_SCATTER_FULL_RADIUS_M = 6.0;
 const float FOREST_SCATTER_END_RADIUS_M = 15.0;
@@ -288,10 +291,12 @@ void main(){
  float entry=p.origin.w/ray_length;
  vec4 local_chord=local_intersection(origin,ray,p.local_center_strength,p.local_radii.xyz);
  vec4 additional_chord=local_intersection(origin,ray,p.additional_center_strength,p.additional_radii.xyz);
+ vec4 overlap_chord=local_intersection(origin,ray,p.overlap_center_strength,p.overlap_radii.xyz);
  bool local_in_far=local_chord.z>0. && local_chord.x+local_chord.w>near_z;
  bool additional_in_far=additional_chord.z>0. && additional_chord.x+additional_chord.w>near_z;
  vec3 local_light=p.scatter.rgb*p.scatter.w*p.local_scatter_multiplier.xyz;
  vec3 additional_light=p.scatter.rgb*p.scatter.w*p.additional_scatter_multiplier.xyz;
+ vec3 overlap_light=p.scatter.rgb*p.scatter.w*p.overlap_scatter_multiplier.xyz;
  vec3 scattered=vec3(0.0);float optical=0.0;
  vec3 schedule=p.near_clearance.yzw;
  float previous=schedule.x*schedule.z;
@@ -300,6 +305,7 @@ void main(){
  float empty_until=min(entry,near_z);
  if(local_chord.z>0.)empty_until=min(empty_until,local_chord.x-local_chord.w);
  if(additional_chord.z>0.)empty_until=min(empty_until,additional_chord.x-additional_chord.w);
+ if(overlap_chord.z>0.)empty_until=min(empty_until,overlap_chord.x-overlap_chord.w);
  imageStore(volume,ivec3(pixel,0),vec4(0.0,0.0,0.0,1.0));
  for(int i=1;i<32;i++){
   float d=gaf_mist_depth_at_slice(float(i),p.integration.y,schedule);
@@ -314,6 +320,10 @@ void main(){
   if(additional_early>0.){
    early_light=early>0.?(local_light*early+additional_light*additional_early)/(early+additional_early):additional_light;
    early+=additional_early;
+  }
+  if(overlap_chord.z>0.){
+   float overlap_early=local_optical(overlap_chord,previous,min(d,entry),ray_length,p.overlap_center_strength.w);
+   include_local_medium(overlap_early,overlap_light,early,early_light);
   }
   if(early>0.){
    scattered+=exp(-optical)*(1.-exp(-early))*early_light;
@@ -349,6 +359,10 @@ void main(){
    include_local_medium(local_depth,local_light,nearby,light);
    float additional_depth=local_optical(additional_chord,max(previous,entry),min(d,near_z),ray_length,p.additional_center_strength.w);
    include_local_medium(additional_depth,additional_light,nearby,light);
+   if(overlap_chord.z>0.){
+    float overlap_depth=local_optical(overlap_chord,max(previous,entry),min(d,near_z),ray_length,p.overlap_center_strength.w);
+    include_local_medium(overlap_depth,overlap_light,nearby,light);
+   }
    scattered+=exp(-optical)*(1.0-exp(-nearby))*light;optical+=nearby;
   }
   float start=max(previous,near_z);
@@ -381,6 +395,9 @@ void main(){
    }
    if(additional_in_far){
     include_local_medium(local_optical(additional_chord,start,d,ray_length,p.additional_center_strength.w),additional_light,tau,light);
+   }
+   if(overlap_chord.z>0. && overlap_chord.x+overlap_chord.w>near_z){
+    include_local_medium(local_optical(overlap_chord,start,d,ray_length,p.overlap_center_strength.w),overlap_light,tau,light);
    }
    scattered+=exp(-optical)*(1.0-exp(-tau))*light;optical+=tau;
   }
