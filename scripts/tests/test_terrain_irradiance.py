@@ -33,7 +33,7 @@ class TerrainTraceTests(unittest.TestCase):
             def run(name):
                 (source / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
                 output = Path(workspace) / name
-                bake(source, output, 128)
+                bake(source, output, 1024)
                 return json.loads((output / "metadata.json").read_text(encoding="utf-8"))
 
             solid = run("solid")
