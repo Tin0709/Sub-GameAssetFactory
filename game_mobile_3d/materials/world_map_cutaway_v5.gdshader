@@ -192,9 +192,11 @@ void fragment() {
 	if (ledge_visibility != 1.0) AO_LIGHT_AFFECT = 0.0;
 	AO *= ledge_visibility;
 #ifdef GAF_WORLD_PORTABLE_IRRADIANCE
-	gaf_apply_portable_sky(ALBEDO, METALLIC, AO, AO_LIGHT_AFFECT, EMISSION);
+	float local_visibility = gaf_apply_portable_sky(ALBEDO, METALLIC, surface_normal, AO, AO_LIGHT_AFFECT, EMISSION);
+#else
+	float local_visibility = AO;
 #endif
-	EMISSION += gaf_local_environment_delta(ALBEDO, METALLIC, cutaway_world, surface_normal) * AO;
+	EMISSION += gaf_local_environment_delta(ALBEDO, METALLIC, cutaway_world, surface_normal) * local_visibility;
 #endif
 #ifdef GAF_SHARED_MIST
 	FOG=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));

@@ -137,6 +137,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var stone_shelf_redistribution_by_hour: Curve
 ## Amount of baked ambient sky transfer on the imported layout.
 @export var terrain_irradiance_by_hour: Curve
+## Strength of the warmer baked skylight on stone walls facing the sun.
+@export var stone_wall_sky_tint_by_hour: Curve
 @export_range(0.0, 1.0, 0.01) var stone_penumbra_strength := 0.0
 ## Minimum stone texture filtering, keyed by normalized hour. Empty preserves the atlas sampling.
 @export var stone_texture_stability_by_hour: Curve

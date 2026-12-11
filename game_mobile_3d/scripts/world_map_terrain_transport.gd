@@ -14,6 +14,7 @@ var _applied:=false
 var _portable_encoding := false
 var portable_plant_sky := PlantSky.new()
 var _portable_last := Vector4(-1., -1., -1., -1.)
+var _portable_wall_sky_axis := Vector2.ZERO
 var _last_key:=Vector3.INF
 var _last_scale:=-1.
 var _last_tint:=Vector3.INF
@@ -541,11 +542,16 @@ func _bind_portable(force: bool) -> void:
 	var ambient := Vector3(color.r, color.g, color.b) * env.ambient_light_energy
 	var gain: float = level.biome_controller.terrain_irradiance_gain()
 	var state := Vector4(ambient.x, ambient.y, ambient.z, gain)
-	if not force and state == _portable_last:
+	var axis: Vector2 = level.biome_controller.terrain_wall_sky_axis()
+	if not force and state == _portable_last and axis == _portable_wall_sky_axis:
 		return
+	var axis_changed := force or axis != _portable_wall_sky_axis
 	_portable_last = state
+	_portable_wall_sky_axis = axis
 	for material: ShaderMaterial in _receiver_materials():
 		material.set_shader_parameter(&"portable_terrain_sky_state", state)
+		if axis_changed and material.get_shader_parameter(&"ground_grade") == 3:
+			material.set_shader_parameter(&"portable_wall_sky_axis", axis)
 	for material: ShaderMaterial in portable_plant_sky.materials:
 		material.set_shader_parameter(&"portable_plant_sky_gain", gain)
 func _process(_delta:float)->void:
