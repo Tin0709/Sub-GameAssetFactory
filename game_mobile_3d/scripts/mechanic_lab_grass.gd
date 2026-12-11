@@ -139,13 +139,15 @@ func _slash_spans(vertices: PackedVector3Array, styles: PackedByteArray,
 		var outer_a := ribbon_to_view * vertices[i + 1]
 		var outer_b := ribbon_to_view * vertices[i + 2]
 		var inner_b := ribbon_to_view * vertices[i + 3]
-		# The broad Original ribbon can light up across its entire blade row.
-		# Keep the tighter band for rounded Neon strips and cover both edges
-		# of a standard strip, even when adjacent rows turn toward the camera.
 		var center := 0.64 if rounded else 0.50
-		var half_width := 0.29 if rounded else (0.52 if glint else 0.56)
+		var half_width := 0.29 if rounded else (0.52 if glint else 0.50)
 		var a := _slash_cross_section(inner_a, outer_a, center, half_width)
 		var b := _slash_cross_section(inner_b, outer_b, center, half_width)
+		if not rounded:
+			# A wide projected row can overlap a much narrower row. Use a
+			# capsule that contains both, including the antialiased edge.
+			a.z = maxf(a.z, b.z) + 0.065
+			b.z = a.z
 		if not ends.is_empty() and ends[-1].distance_to(a) < 0.035 \
 				and starts[-1].distance_to(b) < SLASH_SPAN_LENGTH:
 			starts[-1].z = maxf(a.z, starts[-1].z)
