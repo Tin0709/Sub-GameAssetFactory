@@ -15,7 +15,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "bake_terrain_mist_sunlight.py"
 
 
 class TerrainMistSunlightTest(unittest.TestCase):
-    def bake_bridge(self, with_leaves):
+    def bake_bridge(self, with_leaves, omit_coverage=False):
         # Two levels of the same columns are occupied. The space between the
         # floor and the bridge is open to shallow rays arriving from the west.
         layout = {
@@ -42,7 +42,7 @@ class TerrainMistSunlightTest(unittest.TestCase):
             digest = sha256(payload).hexdigest()
             canopy.write_text(json.dumps({
                 "source_runtime_sha256": digest,
-                "cutout_canopy": covered if with_leaves else {},
+                "cutout_canopy": covered if with_leaves and not omit_coverage else {},
             }), encoding="utf-8")
             track.write_text(json.dumps({
                 "layout_sha256": digest,
@@ -55,6 +55,11 @@ class TerrainMistSunlightTest(unittest.TestCase):
                 [sys.executable, str(SCRIPT), str(runtime), str(canopy), str(track), str(output)],
                 capture_output=True, text=True,
             )
+            if with_leaves and omit_coverage:
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("--cutout-canopy", result.stderr)
+                self.assertFalse(output.with_suffix(".r8").exists())
+                return
             self.assertEqual(result.returncode, 0, result.stderr)
             meta = json.loads(output.with_suffix(".json").read_bytes())
             volume = np.fromfile(output.with_suffix(".r8"), dtype=np.uint8).reshape(meta["dimensions"][::-1])
@@ -83,6 +88,9 @@ class TerrainMistSunlightTest(unittest.TestCase):
         meta, volume = self.bake_bridge(with_leaves=False)
         self.assertEqual(meta["cutout_canopy_signature"], "")
         self.verify_bridge(meta, volume)
+
+    def test_leaf_layout_requires_measured_canopy(self):
+        self.bake_bridge(with_leaves=True, omit_coverage=True)
 
 
 if __name__ == "__main__":
