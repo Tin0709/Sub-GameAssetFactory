@@ -103,7 +103,7 @@ Gán đường dẫn đầu ra vào **Terrain Irradiance Path** của node gốc
 python scripts/graphics/bake_map_irradiance.py --godot-bin $godot --scene res://scenes/maps/MapMoi.tscn --bundle-dir res://assets/maps/map_moi/lighting-v1
 ```
 
-Thêm `--sunlit-mist` nếu map có khối lá và dùng preset có **Sunlit Mist By Hour**, chẳng hạn Rìa rừng ẩm. Bước này cần SciPy và dùng hướng nắng của biome đang gán cho scene. Godot Mobile mở cửa sổ ngắn để lưu texture 3D. Có thể thêm `--rendering-driver d3d12`, `vulkan` hoặc `metal` theo máy dùng để bake.
+Thêm `--sunlit-mist` khi map dùng preset có **Sunlit Mist By Hour**, chẳng hạn Rìa rừng ẩm. Vách đá, bậc và công trình đều có thể tạo mép nắng trong sương. Khi layout có khối lá, gói dùng thêm độ phủ alpha của tán. Bước này cần SciPy và dùng hướng nắng của biome đang gán cho scene. Godot Mobile mở cửa sổ ngắn để lưu texture 3D. Có thể thêm `--rendering-driver d3d12`, `vulkan` hoặc `metal` theo máy dùng để bake.
 
 Lệnh in đường dẫn để gán vào **Terrain Irradiance Path**, **Terrain Mist Visibility Path** và **Terrain Sunlit Mist Path** nếu có. Chọn một thư mục mới cho mỗi lần bake. Chỉ thư mục gói thành phẩm được giữ lại. Khi map chưa gán gói, layout đổi hoặc preset thiếu đường cong tương ứng, shader dùng đường ánh sáng và sương dự phòng hiện có. Giữ gói `.local.res` trên máy.
 
@@ -128,7 +128,7 @@ Khi tạo gói mới, bộ truy tia phân biệt mặt trên và mặt bên ngay
 
 ### Nắng trong sương theo tán và địa hình
 
-Với map import có khối lá, dùng cùng bản export `--cutout-canopy` để bake ánh nắng trong sương. Làm trong thư mục làm việc mới. Ví dụ dưới đây dùng `$mapScene` và `$runtime` của cùng layout đã import.
+Dùng bản export địa hình của chính map để bake ánh nắng trong sương. Với map có khối lá, tạo bản export bằng `--cutout-canopy` để đưa độ phủ lá vào phép tính. Làm trong thư mục làm việc mới. Ví dụ dưới đây dùng `$mapScene` và `$runtime` của cùng layout đã import.
 
 ```powershell
 & $godot --headless --path game_mobile_3d --script res://tools/export_portable_sun_directions.gd -- $mapScene "$bakeWork/sun-directions.json"
@@ -137,6 +137,8 @@ python scripts/bake_terrain_mist_sunlight.py $runtime "$bakeWork/layout/metadata
 ```
 
 Gán gói đầu ra vào **Terrain Sunlit Mist Path**. Preset **Rìa rừng ẩm** đặt **Sunlit Mist By Hour** vào sáng sớm và chiều, với giới hạn sáng tương đối 0,60. Trong **Cài đặt → Đồ họa bản đồ → Nắng trong sương**, so 0% và 100% tại 07:00 hoặc 16:30. Preset lưu trong gameplay giữ mức thanh chỉnh. Map thiếu gói, layout hoặc alpha lá đã đổi, giờ thiếu mẫu hướng nắng, chất lượng Nhẹ và Compatibility dùng ánh sáng sương hiện có. File bake nhị phân được lưu local.
+
+Gói chỉ có địa hình kiểm SHA-256 của layout và xác nhận map đang mở không có khối lá import. Nếu thêm khối lá sau khi bake, tạo gói mới để sương dùng đúng bóng tán.
 
 Bản bake nắng mới truy tia qua các nửa khối đặc. Ánh sáng có thể đi dưới cầu, mái nhô và slab đúng theo khoảng trống của layout. Định dạng texture và shader lúc chơi giữ nguyên. Gói cũ vẫn mở được. Chạy lại `--bundle-dir ... --sunlit-mist` vào thư mục mới nếu muốn cập nhật một layout có lối chui hoặc nhiều tầng.
 
