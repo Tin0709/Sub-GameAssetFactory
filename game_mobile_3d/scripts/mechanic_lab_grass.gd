@@ -5,7 +5,7 @@ const SLAM_COVER_PARAMETERS := [
 	&"clip_count", &"clip_planes", &"support_plane_count", &"neighbor_count", &"wave_to_support",
 	&"support_caps", &"cylinder_count", &"blocker_count", &"blocker_axes",
 ]
-const SLASH_SPAN_LIMIT := 32
+const SLASH_SPAN_LIMIT := 49
 const SLASH_SPAN_LENGTH := 0.34
 const SLASH_RECOVERY_SECONDS := 0.10
 
@@ -107,54 +107,66 @@ func _process(delta: float) -> void:
 	var view := camera_pose.affine_inverse()
 	var ribbon_to_view := view * ribbon.global_transform
 	var ribbon_bounds := ribbon.get_aabb()
-	var bounds := ribbon_to_view * ribbon_bounds
+	var viewport := get_viewport()
+	var size := viewport.get_visible_rect().size
+	var span := size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else size.x
+	var pixel_width := camera.size / maxf(1.0, span * viewport.scaling_3d_scale)
+	var feather := maxf(0.025, pixel_width * 1.5)
+	var bounds := (ribbon_to_view * ribbon_bounds).grow(feather * 2.0)
 	var window := Vector4(bounds.position.x, bounds.position.y, bounds.end.x, bounds.end.y)
 	var world_bounds := ribbon.global_transform * ribbon_bounds
 	var height_range := Vector2(world_bounds.position.y - 2.0, world_bounds.end.y + 2.0)
-	var spans := _slash_spans(effects.presented_ribbon_vertices, effects.presented_ribbon_styles, ribbon_to_view)
-	var count := spans[0].size()
+	var quads_a := PackedVector4Array()
+	var quads_b := PackedVector4Array()
+	var spans := _slash_spans(effects.presented_ribbon_vertices, effects.presented_ribbon_styles,
+			ribbon_to_view, quads_a, quads_b)
+	var quad_count := quads_a.size()
+	quads_a.append_array(spans[0])
+	quads_b.append_array(spans[1])
+	var count := mini(quads_a.size(), SLASH_SPAN_LIMIT)
 	if count == 0:
 		_set_slash_weight(move_toward(_slash_weight, 0.0, delta / SLASH_RECOVERY_SECONDS))
 		return
-	spans[0].resize(SLASH_SPAN_LIMIT)
-	spans[1].resize(SLASH_SPAN_LIMIT)
+	quads_a.resize(SLASH_SPAN_LIMIT)
+	quads_b.resize(SLASH_SPAN_LIMIT)
 	for material: ShaderMaterial in materials:
 		material.set_shader_parameter(&"lab_grass_slash_window", window)
 		material.set_shader_parameter(&"lab_grass_slash_height", height_range)
-		material.set_shader_parameter(&"lab_grass_slash_start", spans[0])
-		material.set_shader_parameter(&"lab_grass_slash_end", spans[1])
+		material.set_shader_parameter(&"lab_grass_slash_start", quads_a)
+		material.set_shader_parameter(&"lab_grass_slash_end", quads_b)
 		material.set_shader_parameter(&"lab_grass_slash_count", count)
+		material.set_shader_parameter(&"lab_grass_slash_quads", mini(quad_count, count))
+		material.set_shader_parameter(&"lab_grass_slash_feather", feather)
 	_set_slash_weight(1.0)
 
 
 func _slash_spans(vertices: PackedVector3Array, styles: PackedByteArray,
-		ribbon_to_view: Transform3D) -> Array[PackedVector4Array]:
+		ribbon_to_view: Transform3D, quads_a: PackedVector4Array,
+		quads_b: PackedVector4Array) -> Array[PackedVector4Array]:
 	var starts := PackedVector4Array()
 	var ends := PackedVector4Array()
 	for strip in styles.size():
 		var i := strip * 4
 		var rounded := styles[strip] == BladeEffects.RibbonStrip.ROUNDED
-		var glint := styles[strip] == BladeEffects.RibbonStrip.THRUST
 		var inner_a := ribbon_to_view * vertices[i]
 		var outer_a := ribbon_to_view * vertices[i + 1]
 		var outer_b := ribbon_to_view * vertices[i + 2]
 		var inner_b := ribbon_to_view * vertices[i + 3]
-		var center := 0.64 if rounded else 0.50
-		var half_width := 0.29 if rounded else (0.52 if glint else 0.50)
-		var a := _slash_cross_section(inner_a, outer_a, center, half_width)
-		var b := _slash_cross_section(inner_b, outer_b, center, half_width)
 		if not rounded:
-			# A wide projected row can overlap a much narrower row. Use a
-			# capsule that contains both, including the antialiased edge.
-			a.z = maxf(a.z, b.z) + 0.065
-			b.z = a.z
+			# The standard ribbon uses two triangles. Their projected outline
+			# follows the widening blade row and the thinning end of a strike.
+			quads_a.append(Vector4(inner_a.x, inner_a.y, outer_a.x, outer_a.y))
+			quads_b.append(Vector4(outer_b.x, outer_b.y, inner_b.x, inner_b.y))
+			continue
+		var a := _slash_cross_section(inner_a, outer_a, 0.64, 0.29)
+		var b := _slash_cross_section(inner_b, outer_b, 0.64, 0.29)
 		if not ends.is_empty() and ends[-1].distance_to(a) < 0.035 \
 				and starts[-1].distance_to(b) < SLASH_SPAN_LENGTH:
 			starts[-1].z = maxf(a.z, starts[-1].z)
 			ends[-1] = b
 		else:
 			if starts.size() == SLASH_SPAN_LIMIT:
-				break
+				continue
 			starts.append(a)
 			ends.append(b)
 	return [starts, ends]
