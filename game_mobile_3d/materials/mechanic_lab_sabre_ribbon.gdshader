@@ -1,10 +1,13 @@
 shader_type spatial;
 #ifdef GAF_LAB_SLASH_BEHIND_GRASS
-// Restore only depth-failed ribbon pixels whose foreground surface is foliage.
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, depth_test_inverted;
+// Composite the ribbon over the visible grass marked by the foliage pass.
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, depth_test_disabled;
 stencil_mode read, compare_equal, 123;
 #else
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+#ifdef GAF_LAB_SLASH_DEPTH
+stencil_mode read, compare_not_equal, 123;
+#endif
 #endif
 
 #include "res://materials/mechanic_lab_neon_palette.gdshaderinc"

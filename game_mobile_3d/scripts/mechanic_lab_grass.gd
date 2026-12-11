@@ -21,6 +21,8 @@ var _slash_markers: Dictionary[ShaderMaterial, ShaderMaterial] = {}
 var _active_slash_markers: Array[MultiMeshInstance3D] = []
 var _slash_ribbon: MeshInstance3D
 var _slash_ribbon_source: ShaderMaterial
+var _slash_ribbon_shader: Shader
+var _slash_ribbon_depth_shader: Shader
 var _slash_ribbon_overlay: ShaderMaterial
 var _slash_ribbon_uniforms: Array[StringName] = []
 
@@ -137,10 +139,12 @@ func _process(delta: float) -> void:
 			batch.material_overlay = null
 	_active_slash_markers = upcoming
 	if upcoming.is_empty():
-		_slash_ribbon.material_overlay = null
+		_clear_slash_overlay()
 		return
 	if _slash_ribbon_source != ribbon_material:
 		_slash_ribbon_source = ribbon_material
+		_slash_ribbon_shader = ribbon_material.shader
+		_slash_ribbon_depth_shader = _slash_variant(ribbon_material, "GAF_LAB_SLASH_DEPTH", 0).shader
 		_slash_ribbon_overlay = _slash_variant(ribbon_material, "GAF_LAB_SLASH_BEHIND_GRASS", 1)
 		_slash_ribbon_uniforms.clear()
 		for uniform in ribbon_material.shader.get_shader_uniform_list():
@@ -148,6 +152,7 @@ func _process(delta: float) -> void:
 	_sync_slash_uniforms(ribbon_material, _slash_ribbon_overlay, _slash_ribbon_uniforms)
 	if _slash_ribbon.material_overlay != _slash_ribbon_overlay:
 		_slash_ribbon.material_overlay = _slash_ribbon_overlay
+		ribbon_material.shader = _slash_ribbon_depth_shader
 
 
 func _register_slash_grass(first: int) -> void:
@@ -187,6 +192,7 @@ func _clear_slash_overlay() -> void:
 	_active_slash_markers.clear()
 	if _slash_ribbon != null and _slash_ribbon.material_overlay != null:
 		_slash_ribbon.material_overlay = null
+		_slash_ribbon_source.shader = _slash_ribbon_shader
 
 
 func bind_shockwave(wave: Transform3D, source: ShaderMaterial, radius: float, lift: float, open_floor: bool) -> void:
