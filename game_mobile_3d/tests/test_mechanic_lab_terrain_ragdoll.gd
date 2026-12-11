@@ -2631,6 +2631,29 @@ func check_braced_foot_turn() -> void:
 		"gap_limit": 0.14,
 		"landing_tick_limit": 63,
 	})
+	# Keep the torso descending when the planted legs take over from the wall.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.96350622177124, 0.0199999995529652, -3.81806206703186),
+		"direction": Vector3(-0.445359230041504, 0.0, -0.895352005958557),
+		"yaw": -0.226285457611084,
+		"phase": 0.00481494329869747,
+		"clip": &"Zombie_AS_Pursuit",
+		"gap_limit": 0.09,
+		"landing_tick_limit": 28,
+		"end_height_limit": 0.82,
+		"rebound_limit": 0.02,
+	})
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-3.20496439933777, 0.0199999995529652, -3.55324244499207),
+		"direction": Vector3(-0.444839388132095, 0.0, -0.895610392093658),
+		"yaw": 0.17023977637291,
+		"phase": 0.355585988137641,
+		"clip": &"Zombie_AS_Attack",
+		"gap_limit": 0.12,
+		"landing_tick_limit": 45,
+		"end_height_limit": 0.92,
+		"rebound_limit": 0.03,
+	})
 
 
 func run() -> void:
