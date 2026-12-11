@@ -552,6 +552,7 @@ func run() -> void:
 			primary_track.add_point(Vector2(1., 1.))
 			alternate_profile.local_mist_by_hour = primary_track
 			alternate_profile.alternate_mist_by_hour = alternate_track
+			var previous_alternate: Resource = map.alternate_mist_region
 			map.alternate_mist_region = map.local_mist_region.duplicate()
 			map.alternate_mist_region.center_m += Vector3(5., 0., -1.5)
 			graphics.set_profile(alternate_profile)
@@ -569,6 +570,7 @@ func run() -> void:
 			await RenderingServer.frame_post_draw
 			check(is_zero_approx(graphics._mist.effect.snapshot().get("overlap_mist_gain", -1.)),
 				"Moving the alternate to the primary slot clears its overlap")
+			map.alternate_mist_region = previous_alternate
 			graphics.set_profile(selected_profile)
 			map.showcase.set_hour(7.)
 			var attached_compositor := camera.compositor
