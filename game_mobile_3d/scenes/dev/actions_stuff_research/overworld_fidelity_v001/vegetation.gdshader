@@ -4,7 +4,11 @@ shader_type spatial;
 #endif
 #ifdef GAF_LAB_GRASS_STENCIL
 // Write just the visible leaf footprint after the opaque scene, with zero color.
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#ifdef GAF_GRASS_EDGE_SAMPLING
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled, fog_disabled, alpha_to_coverage_and_one;
+#else
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
+#endif
 stencil_mode write, compare_always, 123;
 uniform vec4 lab_grass_stencil_window;
 #elif defined(GAF_GRASS_EDGE_SAMPLING)
@@ -243,13 +247,7 @@ void vertex(){
 }
 void fragment(){
 	vec4 texel=texture(atlas,UV);
-#ifdef GAF_LAB_GRASS_STENCIL
-	if (any(lessThan(VERTEX.xy, lab_grass_stencil_window.xy)) ||
-			any(greaterThan(VERTEX.xy, lab_grass_stencil_window.zw)) || texel.a < cutoff) {
-		discard;
-	}
-	ALPHA = 0.0;
-#else
+
 	vec3 color=texel.rgb;
 #ifdef GAF_FOLIAGE_COLOR_MIPS
 	if (!IN_SHADOW_PASS) {
@@ -439,5 +437,12 @@ void fragment(){
 #ifdef GAF_SHARED_MIST
 	FOG=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
 #endif
+#ifdef GAF_LAB_GRASS_STENCIL
+	if (any(lessThan(VERTEX.xy, lab_grass_stencil_window.xy)) ||
+			any(greaterThan(VERTEX.xy, lab_grass_stencil_window.zw))) {
+		discard;
+	}
+	ALBEDO = vec3(0.0);
+	EMISSION = vec3(0.0);
 #endif
 }
