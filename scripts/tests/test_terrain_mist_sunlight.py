@@ -44,7 +44,7 @@ class TerrainMistSunlightTest(unittest.TestCase):
                 "layout_sha256": digest,
                 "samples": [
                     {"hour": 7, "incoming": [-.96, .28, 0]},
-                    {"hour": 16.5, "incoming": [0, 1, 0]},
+                    {"hour": 16.5, "incoming": [0., 1., 0.]},
                 ],
             }), encoding="utf-8")
             result = subprocess.run(
