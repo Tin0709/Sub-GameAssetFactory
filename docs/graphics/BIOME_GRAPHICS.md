@@ -95,6 +95,20 @@ python scripts/graphics/bake_map_irradiance.py --godot-bin $godot --scene res://
 
 Gán đường dẫn đầu ra vào **Terrain Irradiance Path** của node gốc. Chọn tên mới để bake lại sau khi sửa layout. Tệp đầu ra được giữ local. Lệnh tự dọn các buffer trung gian và từ chối ghi đè gói đã có. Thêm `--cutout-canopy` nếu map cần bake độ che từ các khối lá.
 
+### Tạo gói ánh sáng và sương cho cùng layout
+
+`--bundle-dir` thay `--output` khi muốn bake cả ánh trời đến bề mặt và ánh trời chiếu vào sương. Lệnh đọc layout từ scene và dùng chung bản export địa hình, gồm độ phủ alpha nếu có khối lá import.
+
+```powershell
+python scripts/graphics/bake_map_irradiance.py --godot-bin $godot --scene res://scenes/maps/MapMoi.tscn --bundle-dir res://assets/maps/map_moi/lighting-v1
+```
+
+Thêm `--sunlit-mist` nếu map có khối lá và dùng preset có **Sunlit Mist By Hour**, chẳng hạn Rìa rừng ẩm. Bước này cần SciPy và dùng hướng nắng của biome đang gán cho scene. Godot Mobile mở cửa sổ ngắn để lưu texture 3D. Có thể thêm `--rendering-driver d3d12`, `vulkan` hoặc `metal` theo máy dùng để bake.
+
+Lệnh in đường dẫn để gán vào **Terrain Irradiance Path**, **Terrain Mist Visibility Path** và **Terrain Sunlit Mist Path** nếu có. Chọn một thư mục mới cho mỗi lần bake. Chỉ thư mục gói thành phẩm được giữ lại. Khi map chưa gán gói, layout đổi hoặc preset thiếu đường cong tương ứng, shader dùng đường ánh sáng và sương dự phòng hiện có. Giữ gói `.local.res` trên máy.
+
+### Bake từng trường để phân tích
+
 Khi cần giữ riêng dữ liệu export để bake sương theo tán, dùng ba bước dưới đây với `$bakeWork` trỏ đến một thư mục mới ngoài repo.
 
 ```powershell
