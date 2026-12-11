@@ -112,6 +112,9 @@ func run()->void:
 	if w._uses_portable_biome():
 		meta["receiver_encoding"] = "portable-sky-transfer/1"
 		meta["source_runtime_path"] = w.map_layout_path
+		var grass := CanopyAuthoring.grass_receivers(w)
+		if not grass.is_empty():
+			meta["grass_receivers"] = grass
 	if not canopy.is_empty() and not canopy.cells.is_empty():
 		meta["cutout_canopy"] = canopy
 	meta["ambient_recipe_identity"] = AmbientRecipe.identity()

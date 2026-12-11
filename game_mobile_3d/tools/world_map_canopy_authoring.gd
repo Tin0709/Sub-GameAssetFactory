@@ -7,7 +7,6 @@ const PLANT_KINDS := ["short_grass", "tall_grass"]
 static func describe(world: Node3D) -> Dictionary:
 	var cells: Array = []
 	var fractions: Dictionary = {}
-	var grass: Array = []
 	for cell: Vector3i in world.geometry.cells:
 		var entry: Dictionary = world.runtime.palette[world.geometry.cells[cell]]
 		var kind: String = entry.kind
@@ -20,15 +19,22 @@ static func describe(world: Node3D) -> Dictionary:
 			var base := cell.y * 2 + roundi(float(entry.base_y_offset) * 2.)
 			for half in roundi(float(entry.height) * 2.):
 				cells.append([cell.x, base + half, cell.z, fractions[kind]])
-		elif kind in PLANT_KINDS:
+	var signature := CanopySource.signature(world.geometry)
+	if not cells.is_empty() and signature.is_empty():
+		return {}
+	return {"cells": cells, "source_signature": signature}
+
+static func grass_receivers(world: Node3D) -> Array:
+	var grass: Array = []
+	for cell: Vector3i in world.geometry.cells:
+		var entry: Dictionary = world.runtime.palette[world.geometry.cells[cell]]
+		var kind: String = entry.kind
+		if kind in PLANT_KINDS:
 			var origin: Vector3 = world.geometry._placement(cell, entry)
 			for part: Dictionary in world.geometry._parts[kind]:
 				var at: Vector3 = origin + part.transform.origin
 				grass.append([at.x, at.y, at.z, kind])
-	var signature := CanopySource.signature(world.geometry)
-	if not cells.is_empty() and signature.is_empty():
-		return {}
-	return {"cells": cells, "grass": grass, "source_signature": signature}
+	return grass
 
 static func _cutout_clear_fraction(parts: Array) -> float:
 	const SUBDIVISIONS := 48

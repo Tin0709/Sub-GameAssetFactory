@@ -8,6 +8,11 @@ from pathlib import Path
 import argparse, json, time
 import numpy as np
 
+if __package__:
+    from .canopy_irradiance import diffuse_ratio, index_shell
+else:
+    from canopy_irradiance import diffuse_ratio, index_shell
+
 
 def terrain_half_cells(layout):
     """Expand runtime terrain blocks into unit-XZ and half-Y solid cells."""
@@ -172,31 +177,25 @@ def integrate(scene,points,rays,sun_direction,sky_mean,trace_sun=True):
     return result
 
 
-def bake_canopy(scene, unique, origins, canopy, directions, mean):
-    # Keep the scene's original diffuse bounce. Apply the extra leaf
-    # transmission only to the relative open-sky component.
-    if __package__:
-        from .canopy_irradiance import diffuse_ratio, index_shell
-    else:
-        from canopy_irradiance import diffuse_ratio, index_shell
-    planes = index_shell(canopy["cells"], scene.offset)
-    ratio = diffuse_ratio(scene, origins, unique[:, 3:], directions, incident_sky(directions, mean), planes)
-
-    receivers = {}
-    for x, y, z, kind in canopy["grass"]:
-        receivers[(x, y, z, kind)] = (x, y, z)
-    keys = list(receivers)
-    if not keys:
-        return ratio, []
-    centers = np.array(list(receivers.values()))
-    normals = np.tile([0., 1., 0.], (len(centers), 1))
-    grass_directions = sphere(1024)
-    grass_directions = grass_directions[grass_directions[:, 1] > 0.]
-    grass_sky = incident_sky(grass_directions, mean)
-    root = diffuse_ratio(scene, centers + [0., .03, 0.], normals, grass_directions, grass_sky, planes).min(1)
-    tips = diffuse_ratio(scene, centers + [0., .245, 0.], normals, grass_directions, grass_sky, planes).min(1)
-    grass = [[*key, float(low), float(high)] for key, low, high in zip(keys, root, tips) if min(low, high) < .99]
-    return ratio, grass
+def bake_grass(scene, receivers, planes, directions, mean):
+    if not receivers:
+        return []
+    keys = list(dict.fromkeys(tuple(receiver) for receiver in receivers))
+    centers = np.array([key[:3] for key in keys])
+    origins = np.concatenate((centers + [0., .03, 0.], centers + [0., .245, 0.]))
+    normals = np.tile([0., 1., 0.], (len(origins), 1))
+    corners = np.column_stack((origins, normals))
+    rays = len(directions)
+    clear = (np.maximum(directions[:, 1], 0.) * (4. / rays)) @ incident_sky(directions, mean)
+    sky = integrate(scene, corners, rays, [0., 1., 0.], mean, trace_sun=False)["sky"]
+    transfer = np.clip(sky / np.maximum(clear, 1e-6), 0., 1.)
+    if planes:
+        leaf_directions = sphere(1024)
+        leaf_directions = leaf_directions[leaf_directions[:, 1] > 0.]
+        transfer *= diffuse_ratio(scene, origins, normals, leaf_directions,
+                                  incident_sky(leaf_directions, mean), planes)
+    root, tip = np.split(transfer.min(1), 2)
+    return [[*key, float(low), float(high)] for key, low, high in zip(keys, root, tip) if min(low, high) < .99]
 
 
 def bake(source,output,rays):
@@ -217,13 +216,16 @@ def bake(source,output,rays):
         directions = sphere(rays)
         clear = (np.maximum(unique[:, 3:] @ directions.T, 0) * (4.0/rays)) @ incident_sky(directions, meta['sky_mean'])
         result['sky'] = np.clip(result['sky'] / np.maximum(clear, 1e-6), 0.0, 1.0)
-        if meta.get('cutout_canopy'):
-            transmission, grass = bake_canopy(scene, unique, origins,
-                                              meta['cutout_canopy'], directions, meta['sky_mean'])
-            result['sky'] *= transmission
+        canopy = meta.get('cutout_canopy', {})
+        planes = index_shell(canopy.get('cells', []), scene.offset)
+        if planes:
+            result['sky'] *= diffuse_ratio(scene, origins, unique[:, 3:], directions,
+                                           incident_sky(directions, meta['sky_mean']), planes)
+        grass = bake_grass(scene, meta.get('grass_receivers', canopy.get('grass', [])),
+                           planes, directions, meta['sky_mean'])
     for name in (['sky'] if portable else ['sky','sun']):
         result[name][inverse].astype('<f4').tofile(output/(name+'.bin'))
-    intermediate = {'occupied', 'side_colors', 'top_colors', 'cutout_canopy', 'source_runtime_path'}
+    intermediate = {'occupied', 'side_colors', 'top_colors', 'cutout_canopy', 'grass_receivers', 'source_runtime_path'}
     info = {key: value for key, value in meta.items() if key not in intermediate}
     info.update(rays=rays,unique_receivers=len(unique),receiver_origin_policy='empty_tangent_neighbourhood_v2',repaired_receivers=repaired,seconds=time.monotonic()-started,sky_min=float(result['sky'].min()),sky_max=float(result['sky'].max()),visibility_mean=float(result['visibility'].mean()),scope='Original GAF static diffuse transport; not native Lumen')
     canopy_signature = meta.get('cutout_canopy', {}).get('source_signature')

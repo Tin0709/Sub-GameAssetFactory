@@ -150,7 +150,7 @@ def main():
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--output", help="New irradiance .local.res file, as a res:// or filesystem path")
     target.add_argument("--bundle-dir", help="New folder for irradiance and atmospheric fields")
-    parser.add_argument("--cutout-canopy", action="store_true", help="Include alpha-tested leaf blocks and grass receivers")
+    parser.add_argument("--cutout-canopy", action="store_true", help="Include measured shading from alpha-tested leaf blocks")
     parser.add_argument("--sunlit-mist", action="store_true", help="Also bake sunlight near canopy and terrain shadow edges")
     parser.add_argument("--rendering-driver", choices=("d3d12", "vulkan", "metal"),
                         help="Use this Godot Mobile driver when packing atmospheric textures")
