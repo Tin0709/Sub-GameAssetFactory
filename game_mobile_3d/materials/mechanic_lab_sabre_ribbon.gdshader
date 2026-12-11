@@ -3,6 +3,7 @@ shader_type spatial;
 // Composite the ribbon over the visible grass marked by the foliage pass.
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, depth_test_disabled;
 stencil_mode read, compare_equal, 123;
+uniform float lab_slash_floor_height;
 #else
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 #ifdef GAF_LAB_SLASH_DEPTH
@@ -35,15 +36,32 @@ uniform bool use_historical_cover_origin = false;
 void fragment() {
 	// Rounded spans are only submitted after their clearance is established.
 	bool rounded_arc = UV.y >= 2.0;
+#ifdef GAF_LAB_SLASH_BEHIND_GRASS
+	vec3 point = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (point.y < lab_slash_floor_height) {
+		discard;
+	}
+	// A grass tip may stand closer to the camera than a nearby fixture.
+	vec3 camera_ray_start = (INV_VIEW_MATRIX * vec4(VERTEX.xy, 0.0, 1.0)).xyz;
+	if (blade_blocker_count > 0) {
+#else
 	if (blade_blocker_count > 0 && !rounded_arc) {
-		// Even two unobstructed blade samples can span a thin post.
 		vec3 point = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#endif
+		// Even two unobstructed blade samples can span a thin post.
 		// UV2 stores the horizontal attack origin of each ribbon sample.
 		vec2 origin = use_historical_cover_origin ? UV2 : actor_xz;
 		for (int i = 0; i < blade_blocker_count; i++) {
-			if (lab_solid_occludes_melee(origin, point,
-					blocker_axes[3 * i], blocker_axes[3 * i + 1], blocker_axes[3 * i + 2],
-					(blade_blocker_cylinders & (1 << i)) != 0)) {
+			vec4 x = blocker_axes[3 * i];
+			vec4 y = blocker_axes[3 * i + 1];
+			vec4 z = blocker_axes[3 * i + 2];
+			bool cylinder = (blade_blocker_cylinders & (1 << i)) != 0;
+#ifdef GAF_LAB_SLASH_BEHIND_GRASS
+			if (lab_unit_solid_occludes(camera_ray_start, point, x, y, z, cylinder)) {
+				discard;
+			}
+#endif
+			if (!rounded_arc && lab_solid_occludes_melee(origin, point, x, y, z, cylinder)) {
 				discard;
 			}
 		}

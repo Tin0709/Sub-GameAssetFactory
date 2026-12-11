@@ -151,6 +151,7 @@ func _process(delta: float) -> void:
 		_slash_ribbon_overlay = ribbon_material.duplicate() as ShaderMaterial
 		_slash_ribbon_overlay.shader = _slash_shader(_slash_ribbon_shader, "GAF_LAB_SLASH_BEHIND_GRASS")
 		_slash_ribbon_overlay.render_priority = ribbon_material.render_priority + 1
+		_slash_ribbon_overlay.set_shader_parameter(&"lab_slash_floor_height", _ground_bounds.end.y)
 		_slash_ribbon_uniforms.clear()
 		for uniform in ribbon_material.shader.get_shader_uniform_list():
 			_slash_ribbon_uniforms.append(StringName(uniform.name))
