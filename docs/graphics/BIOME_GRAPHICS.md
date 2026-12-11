@@ -315,6 +315,8 @@ Bộ lọc chung cho Device Review và Forest F5 nội suy vị trí kết thúc
 
 **Ánh hắt từ nền** trong preset Rìa rừng ẩm dùng hai nguồn khuếch tán dành cho nhân vật portable. Khi mẫu ở xa rơi xuống một tầng thấp, hệ thống tìm mặt ngang gần cao độ chân hơn. Nếu phía đó thiếu điểm nền và có vách gần, hệ thống lấy nguồn nhẹ từ vách, giảm cường độ ở khoảng cách gần và chuyển dần khi nhân vật đi qua bậc. Mức Nhẹ và mốc trưa của preset giữ đường xử lý trước đó. Dùng thanh ở mục **Đồ họa bản đồ** để điều chỉnh.
 
+Trong Inspector của preset, **Actor Ground Light By Hour** tăng nhẹ ánh hắt lúc 19:30 và 22:00 để mặt và thân còn chi tiết trong vùng tối. Hiệu ứng lấy mẫu địa hình trực tiếp nên map Litematica mới dùng được ngay khi chọn Rìa rừng ẩm.
+
 ## Đèn môi trường trên map import
 
 Điền **Biome Path Fixture Xz** ở node map bằng tọa độ X/Z trong Godot. Đèn sẽ lấy cao độ từ địa hình ở điểm này. Trong preset, chọn **Path Fixture By Hour** để đặt giờ, **Path Fixture Energy** để chỉnh sáng bề mặt, và **Path Fixture Scatter** để chỉnh ánh sáng trong sương. Preset Rìa rừng ẩm có đèn từ chạng tối đến rạng sáng nếu map đặt tọa độ. Map thử dùng nguồn bếp lửa MD2 đã xác minh, đọc từ MD2 Research trong Godot chạy ở chế độ editor với Mobile. Thiếu nguồn hoặc sai hash thì scene bỏ qua fixture. Tài nguyên riêng không nằm trong bản phân phối.
