@@ -550,6 +550,8 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 	var aligned_contacts := true
 	var first_normal := Vector3.ZERO
 	var raised_arm_brace := false
+	var core_wall_contact := false
+	var arm_not_rising := false
 	for name in ["Head", "Chest", "Arm.L", "Arm.R"]:
 		var state := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
 		if state == null:
@@ -564,8 +566,12 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 			if absf(normal.y) >= MAX_WALL_NORMAL_Y or not _is_fixed_wall(state.get_contact_collider_object(index)):
 				continue
 			braced = true
-			if test_single and name.begins_with("Arm.") and state.get_contact_collider_position(index).y > high_arm_contact:
-				raised_arm_brace = true
+			if test_single:
+				if name == "Head" or name == "Chest":
+					core_wall_contact = true
+				elif state.get_contact_collider_position(index).y > high_arm_contact:
+					raised_arm_brace = true
+					arm_not_rising = arm_not_rising or state.linear_velocity.y <= 0.0
 			if first_normal == Vector3.ZERO:
 				first_normal = normal
 			elif absf(normal.dot(first_normal)) < STAGGER_CORNER_SLIP_FACE_DOT:
@@ -579,11 +585,13 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 	var toward_wall := -support_offset.dot(wall_normal)
 	var along_wall := absf(support_offset.cross(wall_normal))
 	# An arm caught high can carry the torso when its weight has shifted along
-	# the wall. Before landing confirmation, require the lateral lean to dominate
-	# so the ordinary foot-landing solve retains precedence on a direct impact.
-	var lateral := test_single and aligned_contacts and raised_arm_brace \
+	# the wall. Keep head and chest contacts under the ordinary brace solve.
+	# Before landing confirmation, the arm must also have stopped rising and the
+	# weight shift must be mostly along the wall.
+	var lateral := test_single and aligned_contacts and raised_arm_brace and not core_wall_contact \
 		and along_wall >= STAGGER_LATERAL_SLIP_MIN_OFFSET \
-		and (floor_landing_confirmed or along_wall >= absf(toward_wall) * STAGGER_LATERAL_SLIP_DIRECTION_RATIO)
+		and (floor_landing_confirmed or (arm_not_rising \
+			and along_wall >= absf(toward_wall) * STAGGER_LATERAL_SLIP_DIRECTION_RATIO))
 	var single := test_single and aligned_contacts \
 		and ((floor_landing_confirmed and toward_wall >= STAGGER_SINGLE_SLIP_FOOT_OFFSET) or lateral)
 	var release_upper_body := _confirm_stagger_slip(support_offset_squared, chest_height, chest.linear_velocity.y, step) \
