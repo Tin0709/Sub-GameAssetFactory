@@ -2609,6 +2609,18 @@ func check_braced_foot_turn() -> void:
 		"end_height_limit": 0.75,
 		"rebound_limit": 0.030,
 	})
+	# The arm can hold the chest up even when the weight is offset along the wall.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.49273126983643, 0.0199999995529652, -3.5264644317627),
+		"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+		"yaw": 0.564850166320801,
+		"phase": 0.566409885883331,
+		"clip": &"Zombie_AS_Attack",
+		"gap_limit": 0.13,
+		"landing_tick_limit": 49,
+		"end_height_limit": 0.75,
+		"rebound_limit": 0.035,
+	})
 
 
 func run() -> void:
