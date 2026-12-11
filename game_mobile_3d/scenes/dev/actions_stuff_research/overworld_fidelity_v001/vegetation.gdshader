@@ -2,7 +2,16 @@ shader_type spatial;
 #ifdef GAF_SHARED_MIST
 #include "res://materials/world_map_mist.gdshaderinc"
 #endif
+#ifdef GAF_LAB_GRASS_STENCIL
+// Write just the visible leaf footprint after the opaque scene, with zero color.
 #ifdef GAF_GRASS_EDGE_SAMPLING
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled, fog_disabled, alpha_to_coverage_and_one;
+#else
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
+#endif
+stencil_mode write, compare_always, 123;
+uniform vec4 lab_grass_stencil_window;
+#elif defined(GAF_GRASS_EDGE_SAMPLING)
 render_mode cull_disabled, diffuse_burley, specular_disabled, alpha_to_coverage_and_one;
 #else
 render_mode cull_disabled, diffuse_burley, specular_disabled;
@@ -11,9 +20,6 @@ render_mode cull_disabled, diffuse_burley, specular_disabled;
 #include "res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_grass_wind.gdshaderinc"
 #ifdef GAF_LAB_GRASS_SLAM
 #include "res://materials/mechanic_lab_grass_slam.gdshaderinc"
-#endif
-#ifdef GAF_LAB_GRASS_SLASH
-#include "res://materials/mechanic_lab_grass_slash.gdshaderinc"
 #endif
 uniform bool tinted_grass=false;
 #ifdef GAF_REFERENCE_GRASS_LIGHTING
@@ -347,16 +353,7 @@ void fragment(){
 #endif
 		ALPHA*=inside*(1.0-step(0.25,abs(kind-1.0)));
 	}
-#ifdef GAF_LAB_GRASS_SLASH
-	if (lab_grass_slash_weight > 0.0 && !IN_SHADOW_PASS && ALPHA >= ALPHA_SCISSOR_THRESHOLD) {
-		// Reduce leaf coverage behind the bright band as well as in front of it.
-		float transmission = lab_grass_slash_transmission(VERTEX.xy, foliage_world.y);
-		if (transmission < 0.35) {
-			discard;
-		}
-		ALPHA *= transmission;
-	}
-#endif
+
 	ROUGHNESS=1.0;SPECULAR=0.0;
 	if(has_mre){vec3 packed=texture(mre_map,UV).rgb;METALLIC=packed.r;ROUGHNESS=packed.g;}
 	// Inferred wrapped backlighting; no claim of matching native two-sided shader.
@@ -438,5 +435,13 @@ void fragment(){
 #endif
 #ifdef GAF_SHARED_MIST
 	FOG=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
+#endif
+#ifdef GAF_LAB_GRASS_STENCIL
+	if (any(lessThan(VERTEX.xy, lab_grass_stencil_window.xy)) ||
+			any(greaterThan(VERTEX.xy, lab_grass_stencil_window.zw))) {
+		discard;
+	}
+	ALBEDO = vec3(0.0);
+	EMISSION = vec3(0.0);
 #endif
 }

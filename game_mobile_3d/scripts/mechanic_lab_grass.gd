@@ -1,13 +1,12 @@
 extends "res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_plants.gd"
 
-const BladeEffects := preload("res://scenes/dev/actions_stuff_research/md2_sabre_prototype_v001/effects.gd")
 const SLAM_COVER_PARAMETERS := [
 	&"clip_count", &"clip_planes", &"support_plane_count", &"neighbor_count", &"wave_to_support",
 	&"support_caps", &"cylinder_count", &"blocker_count", &"blocker_axes",
 ]
-const SLASH_SPAN_LIMIT := 49
-const SLASH_SPAN_LENGTH := 0.34
-const SLASH_RECOVERY_SECONDS := 0.10
+const SLASH_GRASS_MOTION := [
+	&"wind_time", &"wind_intensity", &"interaction_alpha", &"interaction_strength", &"lab_grass_slam_rim",
+]
 
 var _ground_bounds: AABB
 var _support_bounds: Array[AABB] = []
@@ -17,7 +16,13 @@ var _slam_normal := Vector3.UP
 var _slam_radius := 0.0
 var _slam_radius_range := Vector2.ONE
 var _slam_neon := false
-var _slash_weight := 0.0
+var _slash_grass_batches: Dictionary[MultiMeshInstance3D, AABB] = {}
+var _slash_markers: Dictionary[ShaderMaterial, ShaderMaterial] = {}
+var _active_slash_markers: Array[MultiMeshInstance3D] = []
+var _slash_ribbon: MeshInstance3D
+var _slash_ribbon_source: ShaderMaterial
+var _slash_ribbon_overlay: ShaderMaterial
+var _slash_ribbon_uniforms: Array[StringName] = []
 
 
 func setup_lab(lab: Node3D, ground: CollisionShape3D) -> bool:
@@ -59,14 +64,15 @@ func setup_lab(lab: Node3D, ground: CollisionShape3D) -> bool:
 	_prepare_materials()
 	var foliage_shader := Shader.new()
 	foliage_shader.code = READER.PlantShader.code.replace("shader_type spatial;",
-		"shader_type spatial;\n#define GAF_LAB_GRASS_SLAM\n#define GAF_LAB_GRASS_SLASH")
+		"shader_type spatial;\n#define GAF_LAB_GRASS_SLAM")
 	for material: ShaderMaterial in materials:
 		material.shader = foliage_shader
 		material.set_shader_parameter("ground_mask_enabled", false)
 	_refresh_grass_lighting()
 	_flush_cell_batches()
 	_refresh_grass_wind()
-	player.effects.capture_ribbon_strips = true
+	_register_slash_grass(0)
+	_slash_ribbon = player.effects.ribbon
 	if player.has_signal(&"presentation_reset"):
 		player.connect(&"presentation_reset", reset)
 	return true
@@ -76,115 +82,111 @@ func set_grass_visible(value: bool) -> void:
 	if visible == value:
 		return
 	visible = value
-	player.effects.capture_ribbon_strips = value
 	set_process(value)
 	set_physics_process(value)
 	if value:
 		reset()
 	else:
 		clear_shockwave()
-		_set_slash_weight(0.0)
+		_clear_slash_overlay()
 
 
 func reset() -> void:
 	clear_shockwave()
-	_set_slash_weight(0.0)
+	_clear_slash_overlay()
 	super.reset()
 
 
 func _process(delta: float) -> void:
 	super._process(delta)
-	var effects := player.effects as BladeEffects
-	var ribbon := effects.ribbon
 	var camera := get_viewport().get_camera_3d()
 	if (camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL
-			or ribbon == null or not ribbon.is_visible_in_tree() or ribbon.mesh == null
-			or ribbon.mesh.get_surface_count() == 0):
-		_set_slash_weight(move_toward(_slash_weight, 0.0, delta / SLASH_RECOVERY_SECONDS))
+			or _slash_ribbon == null or not _slash_ribbon.is_visible_in_tree()
+			or _slash_ribbon.mesh == null or _slash_ribbon.mesh.get_surface_count() == 0):
+		_clear_slash_overlay()
 		return
-	# Project the same strips submitted for this frame's ribbon draw.
-	var camera_pose := camera.get_camera_transform()
-	var view := camera_pose.affine_inverse()
-	var ribbon_to_view := view * ribbon.global_transform
-	var ribbon_bounds := ribbon.get_aabb()
-	var viewport := get_viewport()
-	var size := viewport.get_visible_rect().size
-	var span := size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else size.x
-	var pixel_width := camera.size / maxf(1.0, span * viewport.scaling_3d_scale)
-	# Leave room for the soft glow at close range and for resampling at far zoom.
-	var feather := maxf(0.075, pixel_width * 1.5)
-	var bounds := (ribbon_to_view * ribbon_bounds).grow(feather * 2.0)
-	var window := Vector4(bounds.position.x, bounds.position.y, bounds.end.x, bounds.end.y)
-	var world_bounds := ribbon.global_transform * ribbon_bounds
-	var height_range := Vector2(world_bounds.position.y - 2.0, world_bounds.end.y + 2.0)
-	var quads_a := PackedVector4Array()
-	var quads_b := PackedVector4Array()
-	var spans := _slash_spans(effects.presented_ribbon_vertices, effects.presented_ribbon_styles,
-			ribbon_to_view, quads_a, quads_b)
-	var quad_count := quads_a.size()
-	quads_a.append_array(spans[0])
-	quads_b.append_array(spans[1])
-	var count := mini(quads_a.size(), SLASH_SPAN_LIMIT)
-	if count == 0:
-		_set_slash_weight(move_toward(_slash_weight, 0.0, delta / SLASH_RECOVERY_SECONDS))
+	var ribbon_material := _slash_ribbon.material_override as ShaderMaterial
+	if ribbon_material == null or ribbon_material.shader == null:
+		_clear_slash_overlay()
 		return
-	quads_a.resize(SLASH_SPAN_LIMIT)
-	quads_b.resize(SLASH_SPAN_LIMIT)
-	for material: ShaderMaterial in materials:
-		material.set_shader_parameter(&"lab_grass_slash_window", window)
-		material.set_shader_parameter(&"lab_grass_slash_height", height_range)
-		material.set_shader_parameter(&"lab_grass_slash_start", quads_a)
-		material.set_shader_parameter(&"lab_grass_slash_end", quads_b)
-		material.set_shader_parameter(&"lab_grass_slash_count", count)
-		material.set_shader_parameter(&"lab_grass_slash_quads", mini(quad_count, count))
-		material.set_shader_parameter(&"lab_grass_slash_feather", feather)
-	_set_slash_weight(1.0)
 
-
-func _slash_spans(vertices: PackedVector3Array, styles: PackedByteArray,
-		ribbon_to_view: Transform3D, quads_a: PackedVector4Array,
-		quads_b: PackedVector4Array) -> Array[PackedVector4Array]:
-	var starts := PackedVector4Array()
-	var ends := PackedVector4Array()
-	for strip in styles.size():
-		var i := strip * 4
-		var rounded := styles[strip] == BladeEffects.RibbonStrip.ROUNDED
-		var inner_a := ribbon_to_view * vertices[i]
-		var outer_a := ribbon_to_view * vertices[i + 1]
-		var outer_b := ribbon_to_view * vertices[i + 2]
-		var inner_b := ribbon_to_view * vertices[i + 3]
-		if not rounded:
-			# The standard ribbon uses two triangles. Their projected outline
-			# follows the widening blade row and the thinning end of a strike.
-			quads_a.append(Vector4(inner_a.x, inner_a.y, outer_a.x, outer_a.y))
-			quads_b.append(Vector4(outer_b.x, outer_b.y, inner_b.x, inner_b.y))
+	var view := camera.get_camera_transform().affine_inverse()
+	var ribbon_bounds := (view * _slash_ribbon.global_transform * _slash_ribbon.get_aabb()).grow(0.05)
+	var window := Vector4(ribbon_bounds.position.x, ribbon_bounds.position.y,
+			ribbon_bounds.end.x, ribbon_bounds.end.y)
+	var synced: Array[ShaderMaterial] = []
+	var upcoming: Array[MultiMeshInstance3D] = []
+	for batch: MultiMeshInstance3D in _slash_grass_batches:
+		var bounds := view * _slash_grass_batches[batch]
+		# Only grass in front of the potential sword trail can occlude it.
+		if (bounds.end.z < ribbon_bounds.position.z or bounds.position.x > window.z
+				or bounds.end.x < window.x or bounds.position.y > window.w or bounds.end.y < window.y):
 			continue
-		var a := _slash_cross_section(inner_a, outer_a, 0.64, 0.29)
-		var b := _slash_cross_section(inner_b, outer_b, 0.64, 0.29)
-		if not ends.is_empty() and ends[-1].distance_to(a) < 0.035 \
-				and starts[-1].distance_to(b) < SLASH_SPAN_LENGTH:
-			starts[-1].z = maxf(a.z, starts[-1].z)
-			ends[-1] = b
-		else:
-			if starts.size() == SLASH_SPAN_LIMIT:
-				continue
-			starts.append(a)
-			ends.append(b)
-	return [starts, ends]
+		var source := batch.multimesh.mesh.surface_get_material(0) as ShaderMaterial
+		var marker := _slash_marker_for(source)
+		if marker not in synced:
+			_sync_slash_uniforms(source, marker, SLASH_GRASS_MOTION)
+			marker.set_shader_parameter(&"lab_grass_stencil_window", window)
+			synced.append(marker)
+		if batch.material_overlay != marker:
+			batch.material_overlay = marker
+		upcoming.append(batch)
 
-
-static func _slash_cross_section(inner: Vector3, outer: Vector3, center: float, width: float) -> Vector4:
-	var position := inner.lerp(outer, center)
-	var projected := Vector2(outer.x - inner.x, outer.y - inner.y).length()
-	return Vector4(position.x, position.y, projected * width + 0.035, 0.0)
-
-
-func _set_slash_weight(value: float) -> void:
-	if _slash_weight == value:
+	for batch in _active_slash_markers:
+		if batch not in upcoming:
+			batch.material_overlay = null
+	_active_slash_markers = upcoming
+	if upcoming.is_empty():
+		_slash_ribbon.material_overlay = null
 		return
-	_slash_weight = value
-	for material: ShaderMaterial in materials:
-		material.set_shader_parameter(&"lab_grass_slash_weight", value)
+	if _slash_ribbon_source != ribbon_material:
+		_slash_ribbon_source = ribbon_material
+		_slash_ribbon_overlay = _slash_variant(ribbon_material, "GAF_LAB_SLASH_BEHIND_GRASS", 1)
+		_slash_ribbon_uniforms.clear()
+		for uniform in ribbon_material.shader.get_shader_uniform_list():
+			_slash_ribbon_uniforms.append(StringName(uniform.name))
+	_sync_slash_uniforms(ribbon_material, _slash_ribbon_overlay, _slash_ribbon_uniforms)
+	if _slash_ribbon.material_overlay != _slash_ribbon_overlay:
+		_slash_ribbon.material_overlay = _slash_ribbon_overlay
+
+
+func _register_slash_grass(first: int) -> void:
+	for index in range(first, get_child_count()):
+		var batch := get_child(index) as MultiMeshInstance3D
+		_slash_grass_batches[batch] = batch.get_aabb().grow(batch.extra_cull_margin)
+
+
+func _slash_marker_for(source: ShaderMaterial) -> ShaderMaterial:
+	var material := _slash_markers.get(source) as ShaderMaterial
+	if material == null or material.get_meta(&"authored_shader") != source.shader:
+		material = _slash_variant(source, "GAF_LAB_GRASS_STENCIL", -2)
+		material.set_meta(&"authored_shader", source.shader)
+		_slash_markers[source] = material
+	return material
+
+
+static func _slash_variant(source: ShaderMaterial, define: String, priority: int) -> ShaderMaterial:
+	var variant := source.duplicate() as ShaderMaterial
+	var shader := Shader.new()
+	shader.code = source.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define " + define)
+	variant.shader = shader
+	variant.render_priority = priority
+	return variant
+
+
+static func _sync_slash_uniforms(source: ShaderMaterial, target: ShaderMaterial, uniforms: Array) -> void:
+	for parameter: StringName in uniforms:
+		var value: Variant = source.get_shader_parameter(parameter)
+		if value != null:
+			target.set_shader_parameter(parameter, value)
+
+
+func _clear_slash_overlay() -> void:
+	for batch in _active_slash_markers:
+		batch.material_overlay = null
+	_active_slash_markers.clear()
+	if _slash_ribbon != null and _slash_ribbon.material_overlay != null:
+		_slash_ribbon.material_overlay = null
 
 
 func bind_shockwave(wave: Transform3D, source: ShaderMaterial, radius: float, lift: float, open_floor: bool) -> void:
@@ -196,7 +198,7 @@ func bind_shockwave(wave: Transform3D, source: ShaderMaterial, radius: float, li
 	# Only extend the leading bend beyond the sampled disc on a verified
 	# unobstructed floor. Fixtures use the same coverage as the ring.
 	var extent := radius + 0.78 if open_floor else radius
-	for material: ShaderMaterial in materials:
+	for material: ShaderMaterial in materials + _slash_markers.values():
 		material.set_shader_parameter(&"lab_grass_slam_to_wave", inverse)
 		material.set_shader_parameter(&"lab_grass_slam_origin", wave.origin)
 		material.set_shader_parameter(&"lab_grass_slam_bounds", Vector2(extent, lift))
@@ -238,7 +240,9 @@ func _set_shockwave_rim(value: Vector2) -> void:
 
 
 func refresh_caps(fixtures: Node3D) -> void:
+	_clear_slash_overlay()
 	for batch: MultiMeshInstance3D in _cap_batches:
+		_slash_grass_batches.erase(batch)
 		instance_count -= batch.multimesh.instance_count
 		batch.free()
 	_cap_batches.clear()
@@ -258,6 +262,7 @@ func refresh_caps(fixtures: Node3D) -> void:
 		_cap_batches.append(batch)
 		if wind_active and batch.get_meta("green_grass", false):
 			batch.extra_cull_margin = grass_wind.margin(batch.multimesh, batch.global_basis)
+	_register_slash_grass(floor_batches)
 
 
 func _plant_surface(collider: CollisionShape3D, allow_cover: bool) -> void:

@@ -1,5 +1,11 @@
 shader_type spatial;
+#ifdef GAF_LAB_SLASH_BEHIND_GRASS
+// Restore only depth-failed ribbon pixels whose foreground surface is foliage.
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, depth_test_inverted;
+stencil_mode read, compare_equal, 123;
+#else
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+#endif
 
 #include "res://materials/mechanic_lab_neon_palette.gdshaderinc"
 
@@ -139,4 +145,8 @@ void fragment() {
 		ALPHA = min(COLOR.a * (wash * 1.7 + core * 1.25 + echo * 0.72), 0.96);
 	}
 	ALPHA *= opacity_scale;
+#ifdef GAF_LAB_SLASH_BEHIND_GRASS
+	// Foreground blades soften the glow slightly where they cross its path.
+	ALPHA *= 0.88;
+#endif
 }
