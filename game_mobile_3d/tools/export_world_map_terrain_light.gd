@@ -111,6 +111,7 @@ func run()->void:
 	var meta={"rows":rows,"count":count,"occupied":occupied,"side_colors":side,"top_colors":top,"offset":w.runtime.offset,"source_runtime_sha256":FileAccess.get_sha256(w.map_layout_path),"material_fingerprints":fingerprints,"surface_recipe_sha256":FileAccess.get_sha256("res://materials/world_map_surface_v5.gdshaderinc"),"sun_direction":[dir.x,dir.y,dir.z],"sky_mean":[mean.x,mean.y,mean.z],"ambient_srgb":[env.ambient_light_color.r,env.ambient_light_color.g,env.ambient_light_color.b],"ambient_energy":env.ambient_light_energy,"scope":"Original GAF generated terrain, solid grid and face-average authored albedo"}
 	if w._uses_portable_biome():
 		meta["receiver_encoding"] = "portable-sky-transfer/1"
+		meta["source_runtime_path"] = w.map_layout_path
 	if not canopy.is_empty() and not canopy.cells.is_empty():
 		meta["cutout_canopy"] = canopy
 	meta["ambient_recipe_identity"] = AmbientRecipe.identity()
