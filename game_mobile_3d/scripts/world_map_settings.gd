@@ -41,6 +41,7 @@ const NAMED := {
 	"StoneShelfRedistribution": "stone_top_shadow_fill",
 	"WoodlandStonePenumbra": "portable_stone_penumbra",
 	"PortableTerrainIrradiance": "portable_terrain_irradiance",
+	"PortableWallSkyTint": "portable_wall_sky_tint",
 	"PortableGrassRootContact": "source_grass_root_match",
 	"TerrainMistVisibility": "terrain_mist_visibility",
 	"PortableSunlitMist": "portable_sunlit_mist",
@@ -436,6 +437,7 @@ func _rebuild(_text: String = "") -> void:
 			_add_row(biome, "night_soft_bloom")
 			_add_row(biome, "stone_foot_fill")
 			_add_row(biome, "portable_terrain_irradiance")
+			_add_row(biome, "portable_wall_sky_tint")
 			_add_row(biome, "terrain_mist_visibility")
 			_add_row(biome, "portable_sunlit_mist")
 			_add_row(biome, "mist_depth_sampling")

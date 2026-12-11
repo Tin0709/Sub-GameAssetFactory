@@ -62,6 +62,8 @@ var _penumbra: TerrainPenumbra
 var _penumbra_sun: DirectionalLight3D
 var _penumbra_slider: HSlider
 var _terrain_irradiance_slider: HSlider
+var _wall_sky_tint_slider: HSlider
+var _wall_sky_tint_before := 1.
 var _terrain_irradiance_before := 1.
 var _grass_root_contact_slider: HSlider
 var _grass_root_contact_before := 1.
@@ -348,6 +350,20 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
 					&"portable_terrain_irradiance", _terrain_irradiance_before)))
 		parent.add_child(_terrain_irradiance_slider)
+		if _choices.any(func(profile: Profile) -> bool: return profile.stone_wall_sky_tint_by_hour != null):
+			_wall_sky_tint_slider = HSlider.new()
+			_wall_sky_tint_slider.name = "PortableWallSkyTint"
+			_wall_sky_tint_slider.max_value = 1.
+			_wall_sky_tint_slider.step = .05
+			_wall_sky_tint_slider.value_changed.connect(func(value: float):
+				_world.showcase.set_lighting_scale(&"portable_wall_sky_tint", value))
+			_wall_sky_tint_slider.drag_started.connect(func():
+				_wall_sky_tint_before = _world.showcase._lighting_scale(&"portable_wall_sky_tint"))
+			_wall_sky_tint_slider.drag_ended.connect(func(changed: bool):
+				if changed:
+					_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
+						&"portable_wall_sky_tint", _wall_sky_tint_before)))
+			parent.add_child(_wall_sky_tint_slider)
 
 	if RenderingServer.get_current_rendering_method() == &"mobile" and _world.look.grass_root_contact_ready() \
 			and _choices.any(func(profile: Profile) -> bool: return profile.grass_root_contact_by_hour != null):
@@ -539,6 +555,9 @@ func _refresh_settings() -> void:
 		_terrain_irradiance_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_terrain_irradiance"))
 		_terrain_irradiance_slider.editable = _profile.terrain_irradiance_by_hour != null and quality != Quality.ESSENTIAL \
 			and _world.terrain_light != null and _world.terrain_light.uses_portable_encoding()
+	if _wall_sky_tint_slider != null:
+		_wall_sky_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_wall_sky_tint"))
+		_wall_sky_tint_slider.editable = _terrain_irradiance_slider.editable and _profile.stone_wall_sky_tint_by_hour != null
 
 	if _grass_root_contact_slider != null:
 		_grass_root_contact_slider.set_value_no_signal(_world.showcase._lighting_scale(&"source_grass_root_match"))
@@ -644,6 +663,17 @@ func terrain_irradiance_gain() -> float:
 		return 0.
 	var gain := DayNight.sample_curve(_profile.terrain_irradiance_by_hour, _world.showcase.hour / 24., 0.)
 	return clampf(gain, 0., 1.) * _world.showcase._lighting_scale(&"portable_terrain_irradiance")
+
+func terrain_wall_sky_axis() -> Vector2:
+	var phase: float = _world.showcase.hour / 24.
+	var gain := clampf(DayNight.sample_curve(_profile.stone_wall_sky_tint_by_hour, phase, 0.), 0., 1.)
+	gain *= _world.showcase._lighting_scale(&"portable_wall_sky_tint")
+	if gain <= 0.:
+		return Vector2.ZERO
+	var sun := _world.get_node("Sun") as DirectionalLight3D
+	var direction := sun.global_basis.z
+	var horizontal := Vector2(direction.x, direction.z)
+	return horizontal.normalized() * (gain * lerpf(1., .45, _weather.weight))
 
 func prepare_stone_penumbra_shaders() -> void:
 	if _penumbra != null and quality == Quality.FULL \

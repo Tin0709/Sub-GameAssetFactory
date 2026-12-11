@@ -211,6 +211,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"stone_foot_fill": ["Chiều sâu chân bậc đá", 1.],
 	&"portable_stone_penumbra": ["Mép bóng đá buổi chiều", 1.],
 	&"portable_terrain_irradiance": ["Ánh trời theo địa hình", 1.],
+	&"portable_wall_sky_tint": ["Sắc ánh trời trên vách đá", 1.],
 	&"terrain_mist_visibility": ["Ánh sương theo địa hình", 1.],
 	&"portable_sunlit_mist": ["Nắng trong sương", 1.],
 	&"actor_ground_light": ["Ánh hắt từ nền", 1.],
@@ -423,7 +424,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 259
+const LIGHTING_MIX_VERSION := 260
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -4065,6 +4066,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 259 and effect == &"portable_shadow_edge":
 			missing_value = 0.
+		if version < 260 and effect == &"portable_wall_sky_tint":
+			missing_value = 0.
 		var value: Variant = config.get_value("strengths", String(effect), missing_value)
 		var maximum: float = LIGHTING_MIX_CONTROLS[effect][1]
 		if not (value is int or value is float) or not is_finite(value) or value < 0. or value > maximum:
@@ -4116,7 +4119,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		if changed_effect == &"terrain_mist_visibility":
 			return
 	if changed_effect in [&"", &"stone_foot_fill", &"stone_top_shadow_fill", &"portable_stone_penumbra",
-			&"portable_terrain_irradiance"] and level.biome_controller != null:
+			&"portable_terrain_irradiance", &"portable_wall_sky_tint"] and level.biome_controller != null:
 		level.biome_controller.refresh_stone_lighting()
 		if changed_effect != &"":
 			return
@@ -5500,7 +5503,7 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 	_build_lighting_presets(box, true)
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
 		if effect in [&"actor_ground_light", &"mist_midground_clearance", &"day_shadow_shape", &"portable_shadow_edge",
-				&"portable_stone_penumbra", &"portable_terrain_irradiance"]:
+				&"portable_stone_penumbra", &"portable_terrain_irradiance", &"portable_wall_sky_tint"]:
 			continue
 		if effect == &"sun_course_adjustment" and (_biome_profile == null or not _biome_profile.has_afternoon_zenith_pacing()):
 			continue
