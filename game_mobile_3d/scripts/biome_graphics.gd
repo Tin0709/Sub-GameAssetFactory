@@ -16,6 +16,8 @@ const LocalExposure = preload("res://scripts/world_map_local_exposure.gd")
 const PathFixture = preload("res://scripts/world_map_forest_path_light.gd")
 const PathLamppost = preload("res://scripts/world_map_path_lamppost.gd")
 const ExteriorGround = preload("res://scripts/world_map_exterior_ground.gd")
+const MEADOW = preload("res://assets/graphics/biomes/meadow.tres")
+const HUMID_WOODLAND = preload("res://assets/graphics/biomes/humid_woodland.tres")
 const HOURS := [7., 12., 16.5, 18.5, 22.]
 const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 enum Quality { ESSENTIAL, BALANCED, FULL }
@@ -127,6 +129,9 @@ func setup(world: Node3D, profile: Profile, alternatives: Array[Profile]) -> voi
 	for choice in alternatives:
 		if choice != null and not choice.use_forest_reference and not _choices.has(choice):
 			_choices.append(choice)
+	# An Inspector reassignment can make the only authored comparison equal to the starting biome.
+	if _choices.size() == 1:
+		_choices.append(HUMID_WOODLAND if profile == MEADOW else MEADOW)
 	_load_terrain_mist_visibility()
 	_load_sunlit_mist()
 	if not world.terrain_penumbra_path.is_empty():
