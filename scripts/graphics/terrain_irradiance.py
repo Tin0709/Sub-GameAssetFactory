@@ -210,7 +210,8 @@ def bake(source,output,rays):
             result['sky'] *= transmission
     for name in (['sky'] if portable else ['sky','sun']):
         result[name][inverse].astype('<f4').tofile(output/(name+'.bin'))
-    info={k:v for k,v in meta.items() if k not in ['occupied','side_colors','top_colors','cutout_canopy']}
+    intermediate = {'occupied', 'side_colors', 'top_colors', 'cutout_canopy', 'source_runtime_path'}
+    info = {key: value for key, value in meta.items() if key not in intermediate}
     info.update(rays=rays,unique_receivers=len(unique),receiver_origin_policy='empty_tangent_neighbourhood_v2',repaired_receivers=repaired,seconds=time.monotonic()-started,sky_min=float(result['sky'].min()),sky_max=float(result['sky'].max()),visibility_mean=float(result['visibility'].mean()),scope='Original GAF static diffuse transport; not native Lumen')
     canopy_signature = meta.get('cutout_canopy', {}).get('source_signature')
     if canopy_signature:
