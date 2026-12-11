@@ -553,12 +553,22 @@ func run() -> void:
 			alternate_profile.local_mist_by_hour = primary_track
 			alternate_profile.alternate_mist_by_hour = alternate_track
 			map.alternate_mist_region = map.local_mist_region.duplicate()
+			map.alternate_mist_region.center_m += Vector3(5., 0., -1.5)
 			graphics.set_profile(alternate_profile)
 			check(graphics._mist._local_region == map.local_mist_region,
 				"A live primary region keeps its slot on an imported map")
+			await process_frame
+			await RenderingServer.frame_post_draw
+			var regions: Dictionary = graphics._mist.effect.snapshot()
+			check(regions.get("overlap_mist_gain", 0.) > 0. and regions.additional_mist_gain > 0.,
+				"All three authored mist regions contribute while their curves overlap")
 			map.showcase.set_hour(12.)
 			check(graphics._mist._local_region == map.alternate_mist_region and graphics._mist._local_gain > 0.,
 				"The alternate curve can fill the same slot on the imported map")
+			await process_frame
+			await RenderingServer.frame_post_draw
+			check(is_zero_approx(graphics._mist.effect.snapshot().get("overlap_mist_gain", -1.)),
+				"Moving the alternate to the primary slot clears its overlap")
 			graphics.set_profile(selected_profile)
 			map.showcase.set_hour(7.)
 			var attached_compositor := camera.compositor
