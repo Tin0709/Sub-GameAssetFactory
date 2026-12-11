@@ -50,6 +50,23 @@ def terrain_gaps(layout):
     return Scene(cells, offset, np.zeros((len(cells), 3))), Scene(gaps, offset, np.zeros((len(gaps), 3)))
 
 
+def gap_ceiling(gaps, x_samples, z_samples):
+    """Conservative local-space height bound for rays that can reach a gap."""
+    ceilings = {}
+    for x, y, z in gaps.cells:
+        ceilings[x, z] = max(ceilings.get((x, z), y), y)
+    result = np.full((len(z_samples), len(x_samples)), -np.inf)
+    reach = DISTANCES[-1]
+    for (x, z), y in ceilings.items():
+        left = x_samples.searchsorted(x - reach)
+        right = x_samples.searchsorted(x + 1 + reach, side="right")
+        near = z_samples.searchsorted(z - reach)
+        far = z_samples.searchsorted(z + 1 + reach, side="right")
+        nearby = result[near:far, left:right]
+        np.maximum(nearby, (y + 1) * .5, out=nearby)
+    return result
+
+
 def blocks_sky(scene, origins, rays):
     hits, _ = scene.trace(origins, rays)
     blocked = hits >= 0
@@ -100,10 +117,7 @@ def stack_sky(grid, start, ground_y, canopy=None, offset=(0., 0., 0.), gap_scene
         leaf_blocked = np.zeros(blocked.size, dtype=float)
     if gap_scenes is not None:
         solids, gaps = gap_scenes
-        lo = gaps.low / gaps.scale + offset
-        hi = gaps.high / gaps.scale + offset
-        margin = np.maximum(lo - points, points - hi)
-        near_gaps = (points[:, 1] < hi[1]) & np.all(margin[:, [0, 2]] <= DISTANCES[-1], axis=1)
+        near_gaps = (ys[:, None, None] < gap_ceiling(gaps, x, z)).ravel()
         gap_sky = np.zeros(blocked.size, dtype=float)
     for i in range(AZIMUTHS):
         phi = 2 * math.pi * (i + .25) / AZIMUTHS
