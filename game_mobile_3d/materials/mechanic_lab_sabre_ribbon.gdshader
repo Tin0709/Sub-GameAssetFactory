@@ -148,8 +148,4 @@ void fragment() {
 		ALPHA = min(COLOR.a * (wash * 1.7 + core * 1.25 + echo * 0.72), 0.96);
 	}
 	ALPHA *= opacity_scale;
-#ifdef GAF_LAB_SLASH_BEHIND_GRASS
-	// Foreground blades soften the glow slightly where they cross its path.
-	ALPHA *= 0.98;
-#endif
 }

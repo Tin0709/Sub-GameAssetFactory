@@ -22,7 +22,6 @@ const RIBBON_TINT := Color(1.0, 0.73, 0.23)
 const RIBBON_EDGE_TINT := Color(1.0, 0.97, 0.82)
 signal blade_sparks_born(point: Vector3)
 
-enum RibbonStrip { STANDARD, ROUNDED, THRUST }
 
 var samples:Array[Dictionary]=[]
 var particles:Array[Dictionary]=[]
@@ -30,9 +29,6 @@ var clock:=0.
 var serial:=-1
 var bursts:=0
 var ribbon:MeshInstance3D
-var capture_ribbon_strips := false
-var presented_ribbon_vertices := PackedVector3Array()
-var presented_ribbon_styles := PackedByteArray()
 var sparks:MultiMeshInstance3D
 var enabled:=true
 var blade_trail_enabled := true
@@ -393,9 +389,6 @@ func present(display_time:float=-1.,blade_base:Variant=null,blade_tip:Variant=nu
 		rounded_spans = _rounded_ribbon_spans(shown)
 		distances = _ribbon_end_distances(shown, rounded_spans)
 	_mesh.clear_surfaces()
-	if capture_ribbon_strips:
-		presented_ribbon_vertices.clear()
-		presented_ribbon_styles.clear()
 	var has_surface := false
 	for i in range(1, shown.size()):
 		var a: Dictionary = shown[i - 1]
@@ -663,8 +656,6 @@ func _add_rounded_span(span: Dictionary, ages: Vector2, opacity: Vector2, tint: 
 		var next_cap := _rounded_cap_distances(end_distances, points[row].distance_to(points[row + 1]))
 		var vertices := [points[row - 2], points[row - 1], points[row + 1],
 			points[row - 2], points[row + 1], points[row]]
-		if capture_ribbon_strips:
-			_record_ribbon_strip(RibbonStrip.ROUNDED, vertices[0], vertices[1], vertices[2], vertices[5])
 		for corner in vertices.size():
 			var first: bool = RIBBON_SAMPLE[corner] == 0
 			_mesh.surface_set_uv(Vector2(RIBBON_U[corner], age if first else next_age))
@@ -754,9 +745,6 @@ func _add_ribbon_strip(a: Dictionary, b: Dictionary, inner_u: float, ages: Vecto
 	var tip_a: Vector3 = displayed_ribbon_tip(a) if extend_glow else a.tip
 	var tip_b: Vector3 = displayed_ribbon_tip(b) if extend_glow else b.tip
 	var points := [start_a, tip_a, tip_b, start_a, tip_b, start_b]
-	if capture_ribbon_strips and inner.x < 0.85:
-		# The narrow steel highlight normally duplicates this strip's coverage.
-		_record_ribbon_strip(RibbonStrip.STANDARD, start_a, tip_a, tip_b, start_b)
 	var historical_cover := _ribbon_cover_actor != null
 	var extra_a := Vector2(a.cover_origin) if historical_cover else Vector2.ZERO
 	var extra_b := Vector2(b.cover_origin) if historical_cover else Vector2.ZERO
@@ -774,9 +762,6 @@ func _add_thrust_glint(point: Dictionary, opacity: float) -> void:
 	var end: Vector3 = point.tip
 	var start := Vector3(point.base).lerp(end, 0.42)
 	var half_height := displayed_thrust_half_height()
-	if capture_ribbon_strips:
-		var offset := Vector3.UP * half_height
-		_record_ribbon_strip(RibbonStrip.THRUST, start - offset, start + offset, end + offset, end - offset)
 	if _ribbon_cover_actor != null:
 		_mesh.surface_set_uv2(point.cover_origin)
 	for corner in RIBBON_SAMPLE.size():
@@ -787,15 +772,6 @@ func _add_thrust_glint(point: Dictionary, opacity: float) -> void:
 		_mesh.surface_set_color(Color(1.0, 1.0, 1.0, opacity))
 		var height := (across * 2.0 - 1.0) * half_height
 		_mesh.surface_add_vertex(start.lerp(end, along) + Vector3.UP * height)
-
-
-func _record_ribbon_strip(style: RibbonStrip, inner_a: Vector3, outer_a: Vector3,
-		outer_b: Vector3, inner_b: Vector3) -> void:
-	presented_ribbon_styles.append(style)
-	presented_ribbon_vertices.append(inner_a)
-	presented_ribbon_vertices.append(outer_a)
-	presented_ribbon_vertices.append(outer_b)
-	presented_ribbon_vertices.append(inner_b)
 
 
 func displayed_thrust_half_height() -> float:
@@ -825,8 +801,6 @@ func clear_blade_trail() -> void:
 	_ribbon_section = 0
 	serial = -1
 	_mesh.clear_surfaces()
-	presented_ribbon_vertices.clear()
-	presented_ribbon_styles.clear()
 
 func reset()->void:
 	clear_blade_trail()

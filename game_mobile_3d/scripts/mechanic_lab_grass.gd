@@ -17,6 +17,7 @@ var _slam_radius := 0.0
 var _slam_radius_range := Vector2.ONE
 var _slam_neon := false
 var _slash_grass_batches: Dictionary[MultiMeshInstance3D, AABB] = {}
+var _slash_stencil_shaders: Dictionary[Shader, Shader] = {}
 var _slash_markers: Dictionary[ShaderMaterial, ShaderMaterial] = {}
 var _active_slash_markers: Array[MultiMeshInstance3D] = []
 var _slash_ribbon: MeshInstance3D
@@ -73,8 +74,10 @@ func setup_lab(lab: Node3D, ground: CollisionShape3D) -> bool:
 	_refresh_grass_lighting()
 	_flush_cell_batches()
 	_refresh_grass_wind()
-	_register_slash_grass(0)
-	_slash_ribbon = player.effects.ribbon
+	# Match the stencil support of the lab's Mobile and Forward+ renderers.
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		_register_slash_grass(0)
+		_slash_ribbon = player.effects.ribbon
 	if player.has_signal(&"presentation_reset"):
 		player.connect(&"presentation_reset", reset)
 	return true
@@ -144,8 +147,10 @@ func _process(delta: float) -> void:
 	if _slash_ribbon_source != ribbon_material:
 		_slash_ribbon_source = ribbon_material
 		_slash_ribbon_shader = ribbon_material.shader
-		_slash_ribbon_depth_shader = _slash_variant(ribbon_material, "GAF_LAB_SLASH_DEPTH", 0).shader
-		_slash_ribbon_overlay = _slash_variant(ribbon_material, "GAF_LAB_SLASH_BEHIND_GRASS", 1)
+		_slash_ribbon_depth_shader = _slash_shader(_slash_ribbon_shader, "GAF_LAB_SLASH_DEPTH")
+		_slash_ribbon_overlay = ribbon_material.duplicate() as ShaderMaterial
+		_slash_ribbon_overlay.shader = _slash_shader(_slash_ribbon_shader, "GAF_LAB_SLASH_BEHIND_GRASS")
+		_slash_ribbon_overlay.render_priority = ribbon_material.render_priority + 1
 		_slash_ribbon_uniforms.clear()
 		for uniform in ribbon_material.shader.get_shader_uniform_list():
 			_slash_ribbon_uniforms.append(StringName(uniform.name))
@@ -164,19 +169,22 @@ func _register_slash_grass(first: int) -> void:
 func _slash_marker_for(source: ShaderMaterial) -> ShaderMaterial:
 	var material := _slash_markers.get(source) as ShaderMaterial
 	if material == null or material.get_meta(&"authored_shader") != source.shader:
-		material = _slash_variant(source, "GAF_LAB_GRASS_STENCIL", -2)
+		var shader := _slash_stencil_shaders.get(source.shader) as Shader
+		if shader == null:
+			shader = _slash_shader(source.shader, "GAF_LAB_GRASS_STENCIL")
+			_slash_stencil_shaders[source.shader] = shader
+		material = source.duplicate() as ShaderMaterial
+		material.shader = shader
+		material.render_priority = -2
 		material.set_meta(&"authored_shader", source.shader)
 		_slash_markers[source] = material
 	return material
 
 
-static func _slash_variant(source: ShaderMaterial, define: String, priority: int) -> ShaderMaterial:
-	var variant := source.duplicate() as ShaderMaterial
+static func _slash_shader(source: Shader, define: String) -> Shader:
 	var shader := Shader.new()
-	shader.code = source.shader.code.replace("shader_type spatial;", "shader_type spatial;\n#define " + define)
-	variant.shader = shader
-	variant.render_priority = priority
-	return variant
+	shader.code = source.code.replace("shader_type spatial;", "shader_type spatial;\n#define " + define)
+	return shader
 
 
 static func _sync_slash_uniforms(source: ShaderMaterial, target: ShaderMaterial, uniforms: Array) -> void:
@@ -192,6 +200,7 @@ func _clear_slash_overlay() -> void:
 	_active_slash_markers.clear()
 	if _slash_ribbon != null and _slash_ribbon.material_overlay != null:
 		_slash_ribbon.material_overlay = null
+	if _slash_ribbon_source != null and _slash_ribbon_source.shader == _slash_ribbon_depth_shader:
 		_slash_ribbon_source.shader = _slash_ribbon_shader
 
 
@@ -268,7 +277,8 @@ func refresh_caps(fixtures: Node3D) -> void:
 		_cap_batches.append(batch)
 		if wind_active and batch.get_meta("green_grass", false):
 			batch.extra_cull_margin = grass_wind.margin(batch.multimesh, batch.global_basis)
-	_register_slash_grass(floor_batches)
+	if _slash_ribbon != null:
+		_register_slash_grass(floor_batches)
 
 
 func _plant_surface(collider: CollisionShape3D, allow_cover: bool) -> void:
