@@ -138,6 +138,8 @@ python scripts/bake_terrain_mist_sunlight.py $runtime "$bakeWork/layout/metadata
 
 Gán gói đầu ra vào **Terrain Sunlit Mist Path**. Preset **Rìa rừng ẩm** đặt **Sunlit Mist By Hour** vào sáng sớm và chiều, với giới hạn sáng tương đối 0,60. Trong **Cài đặt → Đồ họa bản đồ → Nắng trong sương**, so 0% và 100% tại 07:00 hoặc 16:30. Preset lưu trong gameplay giữ mức thanh chỉnh. Map thiếu gói, layout hoặc alpha lá đã đổi, giờ thiếu mẫu hướng nắng, chất lượng Nhẹ và Compatibility dùng ánh sáng sương hiện có. File bake nhị phân được lưu local.
 
+Bản bake nắng mới truy tia qua các nửa khối đặc. Ánh sáng có thể đi dưới cầu, mái nhô và slab đúng theo khoảng trống của layout. Định dạng texture và shader lúc chơi giữ nguyên. Gói cũ vẫn mở được. Chạy lại `--bundle-dir ... --sunlit-mist` vào thư mục mới nếu muốn cập nhật một layout có lối chui hoặc nhiều tầng.
+
 Forest F5 dùng **Sunlit Mist Response By Hour** với atlas hướng nắng đã có. **Cài đặt → Sương & hiệu ứng → Sương cục bộ → Cân nắng trong sương** cho phép so mức cân mặc định với 0%. Phần nắng tán xạ ở sáng sớm và chiều giảm dần theo độ sáng của nguồn sương tại mỗi điểm. Thử ở lối tây hoặc bậc bắc. Preset trước v255 thiếu thanh cân mở ở 0%. Preset mới lưu mức đã chọn.
 
 ### Texture mặt trên khối cỏ
