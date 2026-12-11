@@ -129,6 +129,8 @@ const SABRE_SUSPENDED_DESCENT_MAX_SPEED := 1.50
 const SABRE_SUSPENDED_DESCENT_MIN_FALL_SPEED := 0.08
 const SABRE_SUSPENDED_DESCENT_GRAVITY_SHARE := 0.33
 const SABRE_BRACE_BLEND_TIME := 0.10
+const STAGGER_WALL_GRAVITY_MIN_AGE := 0.62
+const STAGGER_WALL_GRAVITY_BLEND_SHARE := 0.75
 const SABRE_ROLL_RESPONSE_TIME := 0.10
 const DEATH_LANDING_ANGULAR_SPEED_LIMIT := 16.0
 const HEIGHT := 1.95
@@ -2579,6 +2581,11 @@ func _update_landing_forces(delta: float, sabre_finisher: bool, supported: bool,
 		var core_speed := maxf(head.linear_velocity.length(), chest.linear_velocity.length())
 		var brace_speed := maxf(core_speed, motion.linear * SABRE_BRACE_LIMB_SPEED_SHARE)
 		brace_target = 1.0 - smoothstep(0.6, 1.6, brace_speed)
+	elif ragdoll.reconcile_stagger_shoulders and flat_floor and not wall_gravity \
+			and _corpse_age >= STAGGER_WALL_GRAVITY_MIN_AGE and contact_age >= gravity_blend_end * 0.5 \
+			and motion.core_supports == 0 and motion.leg_supported:
+		# Keep part of the flight gravity during the slow roll off a wall contact.
+		brace_target = STAGGER_WALL_GRAVITY_BLEND_SHARE * ragdoll.stagger_wall_descent_weight()
 	var flat_brace_weight := move_toward(_flat_brace_weight, brace_target, delta / SABRE_BRACE_BLEND_TIME)
 	var late_roll_damping := 0.0
 	if flat_sabre_finisher and contact_age >= DEATH_LANDING_BLEND_TIME and motion.leg_supported and motion.core_supports > 0:

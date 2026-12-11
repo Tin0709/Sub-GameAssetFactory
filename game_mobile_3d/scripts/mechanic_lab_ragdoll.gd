@@ -94,6 +94,11 @@ const STAGGER_LATERAL_SLIP_MIN_ARM_RISE := 0.15
 const STAGGER_LATERAL_SLIP_MIN_OFFSET := 0.13
 const STAGGER_LATERAL_SLIP_DIRECTION_RATIO := 1.2
 const STAGGER_LATERAL_SLIP_CONFIRM_SECONDS := 2.0 / 60.0
+const STAGGER_TALL_BRACE_HEIGHT := 0.94
+const STAGGER_TALL_BRACE_MAX_VERTICAL_SPEED := 0.25
+const STAGGER_TALL_BRACE_LATERAL_OFFSET := 0.05
+const STAGGER_WALL_DESCENT_HEIGHT := Vector2(0.72, 1.0)
+const STAGGER_WALL_DESCENT_SPEED := Vector2(0.28, 1.1)
 const STAGGER_SLIP_RESTORE_CHEST_HEIGHT := 0.42
 const STAGGER_SLIP_MIN_HEAD_RISE := 0.23
 const STAGGER_SLIP_MAX_VERTICAL_SPEED := 2.7
@@ -588,8 +593,11 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 	# the wall. Keep head and chest contacts under the ordinary brace solve.
 	# Before landing confirmation, the arm must also have stopped rising and the
 	# weight shift must be mostly along the wall.
+	var quiet_high_brace := floor_landing_confirmed and chest_height > STAGGER_TALL_BRACE_HEIGHT \
+		and absf(chest.linear_velocity.y) < STAGGER_TALL_BRACE_MAX_VERTICAL_SPEED
+	var lateral_limit := STAGGER_TALL_BRACE_LATERAL_OFFSET if quiet_high_brace else STAGGER_LATERAL_SLIP_MIN_OFFSET
 	var lateral := test_single and aligned_contacts and raised_arm_brace and not core_wall_contact \
-		and along_wall >= STAGGER_LATERAL_SLIP_MIN_OFFSET \
+		and along_wall >= lateral_limit \
 		and (floor_landing_confirmed or (arm_not_rising \
 			and along_wall >= absf(toward_wall) * STAGGER_LATERAL_SLIP_DIRECTION_RATIO))
 	var single := test_single and aligned_contacts \
@@ -2547,6 +2555,37 @@ func has_flat_wall_rest_support(core_grounded: bool) -> bool:
 					and _is_fixed_wall(state.get_contact_collider_object(contact)):
 				return true
 	return false
+
+func stagger_wall_descent_weight() -> float:
+	if only_lab_floor or use_tuned_wall_sweep or not is_instance_valid(_flat_floor) or _flat_floor.disabled:
+		return 0.0
+	var floor_box := _flat_floor.shape as BoxShape3D
+	if floor_box == null or not _flat_floor.global_basis.y.is_equal_approx(Vector3.UP):
+		return 0.0
+	var chest: PhysicalBone3D = bodies.Chest
+	var chest_y := chest.global_position.y
+	var height := chest_y - _flat_floor.global_position.y - floor_box.size.y * 0.5
+	var speed := absf(chest.linear_velocity.y)
+	if height <= STAGGER_WALL_DESCENT_HEIGHT.x or speed >= STAGGER_WALL_DESCENT_SPEED.y:
+		return 0.0
+	var height_weight := smoothstep(STAGGER_WALL_DESCENT_HEIGHT.x, STAGGER_WALL_DESCENT_HEIGHT.y, height)
+	var speed_weight := 1.0 - smoothstep(STAGGER_WALL_DESCENT_SPEED.x, STAGGER_WALL_DESCENT_SPEED.y, speed)
+	var legs_slipping := _stagger_slip_original_friction.has("Leg.L")
+	var high_arm_contact := chest_y + STAGGER_LATERAL_SLIP_MIN_ARM_RISE
+	for name in ["Head", "Arm.L", "Arm.R"]:
+		if name == "Head" and not legs_slipping:
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
+		if state == null:
+			continue
+		for index in state.get_contact_count():
+			var normal := state.get_contact_local_normal(index)
+			if absf(normal.y) >= MAX_WALL_NORMAL_Y or not _is_fixed_wall(state.get_contact_collider_object(index)):
+				continue
+			if name == "Head" or state.get_contact_collider_position(index).y > high_arm_contact:
+				return height_weight * speed_weight
+	return 0.0
+
 
 func has_unbalanced_single_wall_support(minimum_margin: float) -> bool:
 	if not _upper_body_on_single_wall():
