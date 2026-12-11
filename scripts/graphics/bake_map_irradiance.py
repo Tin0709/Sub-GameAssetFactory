@@ -116,8 +116,6 @@ def bake(godot, scene, output, cutout_canopy, *, bundle=False, sunlit_mist=False
         metadata = json.loads((exported / "metadata.json").read_text(encoding="utf-8"))
         if metadata.get("receiver_encoding") != "portable-sky-transfer/1":
             raise ValueError("The scene must use a portable biome.")
-        if sunlit_mist and not metadata.get("cutout_canopy", {}).get("cells"):
-            raise ValueError("Sunlit mist requires imported cutout leaf blocks. Omit --sunlit-mist for this layout.")
         subprocess.run([
             sys.executable, str(TOOLS / "terrain_irradiance.py"),
             "--source", str(exported), "--output", str(solved),

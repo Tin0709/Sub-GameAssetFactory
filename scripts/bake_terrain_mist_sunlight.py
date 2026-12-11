@@ -38,6 +38,9 @@ def transmitted_sun(solids, points, direction, planes):
             continue
         hits, _ = solids.trace(points, ray)
         clear = hits < 0
+        if not planes:
+            visible[clear] += .2
+            continue
         origins = points[clear]
         rays = np.broadcast_to(ray, origins.shape)
         visible[clear] += .2 * shell_transmission(origins, rays, planes, solids.offset)
@@ -51,12 +54,13 @@ def smooth(x):
 
 def bake(layout, cutout, samples):
     offset = np.asarray(layout["offset"])
-    planes = index_shell(cutout["cells"], offset)
+    leaves = cutout.get("cells", [])
+    planes = index_shell(leaves, offset)
     terrain, start, heights = surface_grid(layout)
     x0, z0 = start
     nx, nz = terrain.shape[::-1]
     y0, y1 = heights
-    top = max(y1, max(cell[1] for cell in cutout["cells"]) / 2 + .5)
+    top = max(y1, max((cell[1] / 2 + .5 for cell in leaves), default=y1))
     span = max(nx + 8, nz + 8, top - y0 + 6.5)
     spacing = max(1.25, np.ceil(span * 4 / 62) / 4)
     axes = [(x0 - 4, x0 + nx + 4), (y0 - 1.5, top + 5), (z0 - 4, z0 + nz + 4)]
@@ -120,11 +124,15 @@ def main():
     cutout_export = json.loads(args.cutout_export.read_bytes())
     track = json.loads(args.sun_directions.read_bytes())
     if cutout_export.get("source_runtime_sha256") != digest or track.get("layout_sha256") != digest:
-        parser.error("Leaf coverage and sun directions must come from the same layout")
+        parser.error("Terrain export and sun directions must come from the same layout")
+    layout = json.loads(original)
+    has_leaves = any(layout["palette"][row[3]]["category"] == "leaf" for row in layout["cells"])
     cutout = cutout_export.get("cutout_canopy", {})
     stamp = cutout.get("source_signature", "")
-    if len(stamp) != 64 or not cutout.get("cells"):
-        parser.error("Export the terrain with --cutout-canopy")
+    if has_leaves and (not isinstance(stamp, str) or len(stamp) != 64 or not cutout.get("cells")):
+        parser.error("Export the layout with --cutout-canopy to measure its leaf blocks")
+    if not has_leaves and (cutout.get("cells") or stamp != ""):
+        parser.error("The terrain export contains canopy coverage for a layout with no leaf blocks")
     samples = track["samples"]
     hours = np.array([row["hour"] for row in samples])
     rays = np.array([row["incoming"] for row in samples])
@@ -137,7 +145,7 @@ def main():
     metadata_path = args.output.with_suffix(".json")
     if raw_path.exists() or metadata_path.exists():
         parser.error("Choose a new output filename")
-    raw, meta = bake(json.loads(original), cutout, samples)
+    raw, meta = bake(layout, cutout, samples)
     meta.update({"sha256": hashlib.sha256(raw).hexdigest(), "layout_sha256": digest,
                  "cutout_canopy_signature": stamp, "rows": samples, "bytes": len(raw)})
     with raw_path.open("xb") as output:

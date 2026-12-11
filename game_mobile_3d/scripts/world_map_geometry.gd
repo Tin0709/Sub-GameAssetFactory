@@ -161,6 +161,10 @@ func _index_leaf_clusters() -> void:
 			_leaf_cluster_roots[owner] = minimum_y * 0.5 + _offset.y
 
 
+func has_imported_leaf_blocks() -> bool:
+	return not _leaf_halves.is_empty()
+
+
 func baked_canopy_source_identity() -> String:
 	if _canopy_source_identity == null:
 		_canopy_source_identity = preload("res://scripts/world_map_canopy_source.gd").signature(self)
