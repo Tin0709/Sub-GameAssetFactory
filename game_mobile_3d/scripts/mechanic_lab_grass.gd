@@ -1,5 +1,6 @@
 extends "res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_plants.gd"
 
+const BladeEffects := preload("res://scenes/dev/actions_stuff_research/md2_sabre_prototype_v001/effects.gd")
 const SLAM_COVER_PARAMETERS := [
 	&"clip_count", &"clip_planes", &"support_plane_count", &"neighbor_count", &"wave_to_support",
 	&"support_caps", &"cylinder_count", &"blocker_count", &"blocker_axes",
@@ -65,6 +66,7 @@ func setup_lab(lab: Node3D, ground: CollisionShape3D) -> bool:
 	_refresh_grass_lighting()
 	_flush_cell_batches()
 	_refresh_grass_wind()
+	player.effects.capture_ribbon_strips = true
 	if player.has_signal(&"presentation_reset"):
 		player.connect(&"presentation_reset", reset)
 	return true
@@ -74,6 +76,7 @@ func set_grass_visible(value: bool) -> void:
 	if visible == value:
 		return
 	visible = value
+	player.effects.capture_ribbon_strips = value
 	set_process(value)
 	set_physics_process(value)
 	if value:
@@ -91,22 +94,24 @@ func reset() -> void:
 
 func _process(delta: float) -> void:
 	super._process(delta)
-	var ribbon := player.effects.ribbon as MeshInstance3D
+	var effects := player.effects as BladeEffects
+	var ribbon := effects.ribbon
 	var camera := get_viewport().get_camera_3d()
 	if (camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL
 			or ribbon == null or not ribbon.is_visible_in_tree() or ribbon.mesh == null
 			or ribbon.mesh.get_surface_count() == 0):
 		_set_slash_weight(move_toward(_slash_weight, 0.0, delta / SLASH_RECOVERY_SECONDS))
 		return
-	# Use the mesh presented this frame, including the clipped head, older tail and glint.
+	# Project the same strips submitted for this frame's ribbon draw.
 	var camera_pose := camera.get_camera_transform()
 	var view := camera_pose.affine_inverse()
 	var ribbon_to_view := view * ribbon.global_transform
-	var bounds := ribbon_to_view * ribbon.get_aabb()
+	var ribbon_bounds := ribbon.get_aabb()
+	var bounds := ribbon_to_view * ribbon_bounds
 	var window := Vector4(bounds.position.x, bounds.position.y, bounds.end.x, bounds.end.y)
-	var world_bounds := ribbon.global_transform * ribbon.get_aabb()
+	var world_bounds := ribbon.global_transform * ribbon_bounds
 	var height_range := Vector2(world_bounds.position.y - 2.0, world_bounds.end.y + 2.0)
-	var spans := _slash_spans(ribbon.mesh, ribbon_to_view)
+	var spans := _slash_spans(effects.presented_ribbon_vertices, effects.presented_ribbon_styles, ribbon_to_view)
 	var count := spans[0].size()
 	if count == 0:
 		_set_slash_weight(move_toward(_slash_weight, 0.0, delta / SLASH_RECOVERY_SECONDS))
@@ -122,22 +127,18 @@ func _process(delta: float) -> void:
 	_set_slash_weight(1.0)
 
 
-func _slash_spans(mesh: Mesh, ribbon_to_view: Transform3D) -> Array[PackedVector4Array]:
-	var arrays := mesh.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+func _slash_spans(vertices: PackedVector3Array, styles: PackedByteArray,
+		ribbon_to_view: Transform3D) -> Array[PackedVector4Array]:
 	var starts := PackedVector4Array()
 	var ends := PackedVector4Array()
-	# The blade effect emits each section as two triangles in strip order.
-	for i in range(0, vertices.size() - 5, 6):
-		var rounded := uv[i].y >= 2.0
-		var glint := uv[i].y < 0.0
-		if not rounded and not glint and uv[i].x >= 0.85:
-			continue # The steel highlight is already covered by the underlying strip.
+	for strip in styles.size():
+		var i := strip * 4
+		var rounded := styles[strip] == BladeEffects.RibbonStrip.ROUNDED
+		var glint := styles[strip] == BladeEffects.RibbonStrip.THRUST
 		var inner_a := ribbon_to_view * vertices[i]
 		var outer_a := ribbon_to_view * vertices[i + 1]
 		var outer_b := ribbon_to_view * vertices[i + 2]
-		var inner_b := ribbon_to_view * vertices[i + 5]
+		var inner_b := ribbon_to_view * vertices[i + 3]
 		var center := 0.64 if rounded else (0.50 if glint else 0.61)
 		var half_width := 0.29 if rounded else (0.52 if glint else 0.48)
 		var a := _slash_cross_section(inner_a, outer_a, center, half_width)
