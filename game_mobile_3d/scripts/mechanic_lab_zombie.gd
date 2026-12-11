@@ -2133,7 +2133,8 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 	# Small collision corrections can report motion for one tick while the
 	# capsule stays in place. Require net travel or an unobstructed stride.
 	var on_wall := is_on_wall()
-	var clear_stride := not on_wall and Vector2(motion.x, motion.z).length_squared() >= STALLED_GAIT_CLEAR_SPEED_SQUARED
+	var planar_speed_squared := Vector2(motion.x, motion.z).length_squared()
+	var clear_stride := not on_wall and planar_speed_squared >= STALLED_GAIT_CLEAR_SPEED_SQUARED
 	var moving := not _skipped_blocked_step and (clear_stride
 		or point.distance_squared_to(_stalled_gait_anchor) >= STALLED_GAIT_TRAVEL_SQUARED)
 	if moving and on_wall:
@@ -2165,12 +2166,16 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 		if _skipped_blocked_step:
 			idle_delay = DEFERRED_GAIT_IDLE_DELAY
 		elif _blocking_zombie_id != 0 and get_parent().has_living_crowd \
-				and Vector2(motion.x, motion.z).length_squared() <= STEP_MIN_SPEED_SQUARED:
+				and planar_speed_squared <= STEP_MIN_SPEED_SQUARED:
 			# A planted zombie in the rear ranks can settle before its next retry.
 			var target_position := target.global_position
 			var target_point := Vector2(target_position.x, target_position.z)
 			if point.distance_squared_to(target_point) >= PACKED_GAIT_ALERT_DISTANCE_SQUARED:
 				idle_delay = DEFERRED_GAIT_IDLE_DELAY
+	elif on_wall and planar_speed_squared < BLOCKED_WALK_MAX_SPEED_SQUARED and not get_parent().has_living_crowd:
+		# Small groups never defer movement retries, but a planted capsule can
+		# still hold its stride against a wall or another zombie.
+		idle_delay = BLOCKED_GAIT_IDLE_DELAY
 	if _stalled_gait_seconds >= idle_delay:
 		# Keep the blocked movement retries active while the visible pose settles.
 		_standing_while_blocked = true
