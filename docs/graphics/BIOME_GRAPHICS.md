@@ -255,7 +255,7 @@ Trong **Atmosphere and fog → Spatial mist**, **Local Mist By Hour** và **Addi
 
 Vùng sương cục bộ được tính theo tâm và bán kính trong không gian thế giới. Nếu một tia nhìn đi qua vùng đó ở cả hai phía của mốc bắt đầu lớp sương xa, cả hai đoạn đều đóng góp vào độ truyền sáng và màu tán xạ. Bạn có thể đặt vùng sương phía sau bậc đá hoặc qua một lòng trũng, rồi đổi `Fog Depth M` theo biome.
 
-**Alternate Mist Region** cho phép đổi vị trí sương cục bộ theo giờ. Đặt vùng trên node map và thêm **Alternate Mist By Hour** trong preset. Vùng này dùng chung slot với **Local Mist Region** và chỉ chạy khi vùng chính không hoạt động. Để chuyển mượt, đặt hai curve về 0 tại giờ chuyển giao. **Additional Mist Region** có slot riêng. Trên WorldMap, chọn **Dùng nhanh → Sương chân cây · 20:15** rồi thử **Sương & hiệu ứng → Sương cục bộ → Sương chân cây sau chạng vạng** ở 42% và 0%.
+**Alternate Mist Region** cho phép chuyển giữa hai vùng sương theo giờ. Đặt tâm và bán kính trong node map rồi thêm **Alternate Mist By Hour** trong preset. Có thể cho đường cong vùng mới tăng dần khi **Local Mist By Hour** đang giảm. Trong khoảng chồng giờ, mỗi vùng giữ vị trí, màu tán xạ và mật độ riêng. **Additional Mist Region** vẫn hoạt động độc lập. Cả ba vùng nhận **Overcast Center Offset M** và đi qua cùng lượt tích phân sương trên Mobile. Trên WorldMap, chọn **Dùng nhanh → Sương chân cây · 20:15** rồi thử **Sương & hiệu ứng → Sương cục bộ → Sương chân cây sau chạng vạng** ở 42% và 0%.
 
 Các vị trí vùng sương và đèn, cùng dữ liệu ánh sáng đã bake theo hình học, thuộc về map. Cần đặt hoặc dựng lại khi đổi layout. Các tính năng cần texture/LUT PIX và cache chiếu sáng riêng của Forest vẫn chạy qua preset tham chiếu trên WorldMap. Map Litematica mới dùng cấu hình portable.
 
