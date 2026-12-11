@@ -184,10 +184,11 @@ def bake_grass(scene, receivers, planes, directions, mean):
     centers = np.array([key[:3] for key in keys])
     origins = np.concatenate((centers + [0., .03, 0.], centers + [0., .245, 0.]))
     normals = np.tile([0., 1., 0.], (len(origins), 1))
-    corners = np.column_stack((origins, normals))
+    points = np.column_stack((origins, normals))
     rays = len(directions)
+    # Use the same open-sky reference and terrain return as an upward terrain face.
     clear = (np.maximum(directions[:, 1], 0.) * (4. / rays)) @ incident_sky(directions, mean)
-    sky = integrate(scene, corners, rays, [0., 1., 0.], mean, trace_sun=False)["sky"]
+    sky = integrate(scene, points, rays, [0., 1., 0.], mean, trace_sun=False)["sky"]
     transfer = np.clip(sky / np.maximum(clear, 1e-6), 0., 1.)
     if planes:
         leaf_directions = sphere(1024)
