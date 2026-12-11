@@ -2583,6 +2583,11 @@ func stagger_wall_descent_weight() -> float:
 			if absf(normal.y) >= MAX_WALL_NORMAL_Y or not _is_fixed_wall(state.get_contact_collider_object(index)):
 				continue
 			if name == "Head" or state.get_contact_collider_position(index).y > high_arm_contact:
+				# The height is measured from this floor. A leg supported only
+				# by a raised fixture needs its usual terrain response.
+				var floor := _flat_floor.get_parent()
+				if not _body_supported_by(bodies["Leg.L"], floor) and not _body_supported_by(bodies["Leg.R"], floor):
+					return 0.0
 				return height_weight * speed_weight
 	return 0.0
 
