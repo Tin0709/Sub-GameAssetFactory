@@ -85,10 +85,16 @@ def bake(layout, cutout, samples):
     last = [min(int(axis.max()) + 2, extent) for axis, extent in zip(support, zz.shape)]
     crop = tuple(slice(a, b) for a, b in zip(first, last))
     dz, dy, dx = [b - a for a, b in zip(first, last)]
-    columns = 4 if len(samples) <= 16 else 8
-    row_count = (len(samples) + columns - 1) // columns
-    if max(dx * columns, dy * row_count, dz) > 256:
+    count = len(samples)
+    grids = [(columns, (count + columns - 1) // columns) for columns in range(1, min(8, count) + 1)]
+    fitting = [(columns, rows) for columns, rows in grids if max(dx * columns, dy * rows, dz) <= 256]
+    if not fitting:
         raise ValueError("Sunlit mist atlas exceeds the texture budget")
+    # Keep the original Woodland packing for its sixteen samples. Wider tracks
+    # fit by using more rows and can avoid unused tiles.
+    columns, row_count = (4, 4) if count == 16 and (4, 4) in fitting else min(
+        fitting, key=lambda grid: (grid[0] * grid[1], max(dx * grid[0], dy * grid[1]))
+    )
     atlas = np.zeros((dz, dy * row_count, dx * columns), dtype=np.uint8)
     for i, field in enumerate(fields):
         row, column = divmod(i, columns)
