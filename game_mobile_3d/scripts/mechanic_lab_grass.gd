@@ -111,7 +111,8 @@ func _process(delta: float) -> void:
 	var size := viewport.get_visible_rect().size
 	var span := size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else size.x
 	var pixel_width := camera.size / maxf(1.0, span * viewport.scaling_3d_scale)
-	var feather := maxf(0.025, pixel_width * 1.5)
+	# Leave room for the soft glow at close range and for resampling at far zoom.
+	var feather := maxf(0.075, pixel_width * 1.5)
 	var bounds := (ribbon_to_view * ribbon_bounds).grow(feather * 2.0)
 	var window := Vector4(bounds.position.x, bounds.position.y, bounds.end.x, bounds.end.y)
 	var world_bounds := ribbon.global_transform * ribbon_bounds
