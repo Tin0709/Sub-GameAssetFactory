@@ -168,6 +168,7 @@ const BLOCKED_WALK_MAX_SPEED_SQUARED := 0.01
 const STALLED_GAIT_IDLE_DELAY := 0.22
 const BLOCKED_GAIT_IDLE_DELAY := 0.12
 const DEFERRED_GAIT_IDLE_DELAY := 0.075
+const PACKED_GAIT_ALERT_DISTANCE_SQUARED := 6.0 * 6.0
 const STALLED_GAIT_TRAVEL_SQUARED := 0.035 * 0.035
 const STALLED_GAIT_CLEAR_SPEED_SQUARED := 0.5 * 0.5
 const STALLED_GAIT_RELEASE_MIN_PAUSE := 0.10
@@ -2158,7 +2159,16 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 	var idle_delay := STALLED_GAIT_IDLE_DELAY
 	if _blocked_walk:
 		# The capsule already failed to advance and is waiting for its next retry.
-		idle_delay = DEFERRED_GAIT_IDLE_DELAY if _skipped_blocked_step else BLOCKED_GAIT_IDLE_DELAY
+		idle_delay = BLOCKED_GAIT_IDLE_DELAY
+		if _skipped_blocked_step:
+			idle_delay = DEFERRED_GAIT_IDLE_DELAY
+		elif _blocking_zombie_id != 0 and get_parent().has_living_crowd \
+				and Vector2(motion.x, motion.z).length_squared() <= STEP_MIN_SPEED_SQUARED:
+			# A planted zombie in the rear ranks can settle before its next retry.
+			var target_position := target.global_position
+			var target_point := Vector2(target_position.x, target_position.z)
+			if point.distance_squared_to(target_point) >= PACKED_GAIT_ALERT_DISTANCE_SQUARED:
+				idle_delay = DEFERRED_GAIT_IDLE_DELAY
 	if _stalled_gait_seconds >= idle_delay:
 		# Keep the blocked movement retries active while the visible pose settles.
 		_standing_while_blocked = true
