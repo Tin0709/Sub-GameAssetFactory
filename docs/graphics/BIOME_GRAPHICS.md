@@ -122,6 +122,8 @@ Map có khối lá import có thể thêm `--cutout-canopy` **sau đường dẫ
 
 Để phần **Ánh sương theo địa hình** cùng tính độ che của tán, chạy `python scripts/bake_terrain_mist_visibility.py <runtime.json> <duong-dan-moi/sky> --cutout-export <layout/metadata.json>`. Tham số cuối trỏ đến JSON của bước export `--cutout-canopy` ở trên. Pack `sky.json` bằng `res://tools/pack_terrain_mist_visibility.gd` trong một phiên Godot có renderer, rồi gán `.res` vào **Terrain Mist Visibility Path**. Bản bake dùng cùng lưới và texture R8, chỉ điều chỉnh ánh trời chiếu vào sương. Thanh chỉnh hiện có và curve của biome áp dụng cho gói này.
 
+Khi một cột địa hình có khoảng rỗng giữa hai lớp khối, trường ánh trời kiểm lại các tia có thể đi qua phần rỗng đó. Tia gặp đá thật vẫn bị chặn, tia gặp lá giữ độ truyền qua tán. Cột đặc liên tục dùng đường tính cao độ hiện có. Bake lại bằng `--bundle-dir` vào thư mục mới nếu muốn áp dụng cho map có lối dưới cầu hoặc dưới mái.
+
 Bake có tán lá mới lưu chữ ký của hình học, UV và phần alpha dùng để che ánh trời. Đổi riêng màu RGB vẫn dùng được bake. Nếu nguồn che sáng thay đổi, map dùng ánh môi trường của biome cho đến khi bake lại. Gói bake cũ vẫn mở được. Bake lại gói cũ nếu muốn xác minh nguồn lá khi mở map.
 
 Khi tạo gói mới, bộ truy tia phân biệt mặt trên và mặt bên ngay cả khi tia bắt đầu trên đường chia voxel. Chọn đầu ra `.local.res` mới để giữ gói cũ làm đối chứng.
