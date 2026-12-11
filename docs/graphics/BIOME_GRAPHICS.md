@@ -152,6 +152,8 @@ Thanh **Ánh trời theo địa hình** điều khiển cả nền và cỏ khi 
 
 Trong **MeadowBiomeReview**, mở **Cài đặt → Đồ họa bản đồ → Ánh trời theo địa hình**. So 0% và 100% gần X = 4,5, Z = −9,5 lúc 07:00 hoặc 16:30. Mức 100% dùng curve của preset Rìa rừng ẩm, giữ 0 quanh 12:00. Mức Cân bằng và Đầy đủ trên Mobile sử dụng bake. Khi so preset, Đồng cỏ dùng đường ánh môi trường thông thường vì chưa đặt curve.
 
+**Sắc ánh trời trên vách đá** làm ấm nhẹ thành phần ánh gián tiếp của các mặt đá đứng hướng về phía nắng, ở cùng độ chói tuyến tính của thành phần đó. So 0% và 100% trong **Đồ họa bản đồ** trên map có gói ánh trời hợp lệ. **Stone Wall Sky Tint By Hour** trong preset đặt mức theo giờ. Rìa rừng ẩm đạt 0,60 lúc 07:00 và 16:30, giảm theo lượng mây và về 0 quanh buổi trưa và ban đêm. Hiệu ứng đọc cùng dữ liệu đỉnh, nên các gói ánh trời hợp lệ đã có dùng được ngay. Chất lượng Nhẹ, Compatibility và map chưa có bake dùng đường ánh môi trường hiện có. Lần chơi mới bật mặc định, preset đã lưu trước v260 mở thanh ở 0% khi thiếu khóa.
+
 ### Kiểm tra map mới trước khi chỉnh riêng
 
 - Chạy scene vừa sinh và kiểm tra map với preset đã chọn, trước khi thêm đèn hoặc vùng sương. Rìa rừng ẩm có thể chạy spatial mist và adaptive bloom ngay từ scene do importer tạo. Dữ liệu bake của Forest thuộc bố cục Forest. Nếu map mới cần bake, dựng dữ liệu từ hình học của map đó.
