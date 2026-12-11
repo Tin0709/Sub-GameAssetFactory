@@ -215,7 +215,7 @@ func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
 		print("LAB_TANGENT_STRIDE baby=", actor.is_baby, " motion=", motion, " phase_step=", tangent_advance)
 	wall.free()
 
-func check_stall_alert(actors: Array[Zombie], wall: StaticBody3D = null) -> void:
+func check_stall_alert(actors: Array[Zombie], wall: StaticBody3D = null, expected_tick := 8) -> void:
 	var delta := 1.0 / Engine.physics_ticks_per_second
 	for index in actors.size():
 		var actor := actors[index]
@@ -253,7 +253,7 @@ func check_stall_alert(actors: Array[Zombie], wall: StaticBody3D = null) -> void
 			await physics_frame
 		var expected_peer := blocker.get_instance_id() if wall == null else 0
 		var kind := "peer" if wall == null else "wall"
-		check(actor._blocked_walk and actor._blocking_zombie_id == expected_peer and alert_tick == 8,
+		check(actor._blocked_walk and actor._blocking_zombie_id == expected_peer and alert_tick == expected_tick,
 			"A grounded zombie settles promptly when blocked by a %s (baby=%s, tick=%d)" % [kind, actor.is_baby, alert_tick])
 
 		blocker.global_position.x += 4.0
@@ -602,5 +602,8 @@ func run() -> void:
 		await check_blocked_turn_stride(lab, actors)
 		await check_stall_alert(actors)
 		await check_wall_stall_alert(lab, actors)
+		group.has_living_crowd = true
+		await check_stall_alert(actors, null, 5)
+		group.has_living_crowd = false
 	print("MECHANIC_LAB_ZOMBIE_GAIT failures=", failures, " footsteps=", steps.size())
 	quit(0 if failures == 0 else 1)
