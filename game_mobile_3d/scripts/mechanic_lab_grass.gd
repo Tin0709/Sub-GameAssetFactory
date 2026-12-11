@@ -144,21 +144,64 @@ func _process(delta: float) -> void:
 	if upcoming.is_empty():
 		_clear_slash_overlay()
 		return
-	if _slash_ribbon_source != ribbon_material:
-		_slash_ribbon_source = ribbon_material
-		_slash_ribbon_shader = ribbon_material.shader
-		_slash_ribbon_depth_shader = _slash_shader(_slash_ribbon_shader, "GAF_LAB_SLASH_DEPTH")
-		_slash_ribbon_overlay = ribbon_material.duplicate() as ShaderMaterial
-		_slash_ribbon_overlay.shader = _slash_shader(_slash_ribbon_shader, "GAF_LAB_SLASH_BEHIND_GRASS")
-		_slash_ribbon_overlay.render_priority = ribbon_material.render_priority + 1
-		_slash_ribbon_overlay.set_shader_parameter(&"lab_slash_floor_height", _ground_bounds.end.y)
-		_slash_ribbon_uniforms.clear()
-		for uniform in ribbon_material.shader.get_shader_uniform_list():
-			_slash_ribbon_uniforms.append(StringName(uniform.name))
+	_prepare_slash_ribbon(ribbon_material)
 	_sync_slash_uniforms(ribbon_material, _slash_ribbon_overlay, _slash_ribbon_uniforms)
 	if _slash_ribbon.material_overlay != _slash_ribbon_overlay:
 		_slash_ribbon.material_overlay = _slash_ribbon_overlay
 		ribbon_material.shader = _slash_ribbon_depth_shader
+
+
+func _prepare_slash_ribbon(source: ShaderMaterial) -> void:
+	if _slash_ribbon_source == source:
+		return
+	_slash_ribbon_source = source
+	_slash_ribbon_shader = source.shader
+	_slash_ribbon_depth_shader = _slash_shader(_slash_ribbon_shader, "GAF_LAB_SLASH_DEPTH")
+	_slash_ribbon_overlay = source.duplicate() as ShaderMaterial
+	_slash_ribbon_overlay.shader = _slash_shader(_slash_ribbon_shader, "GAF_LAB_SLASH_BEHIND_GRASS")
+	_slash_ribbon_overlay.render_priority = source.render_priority + 1
+	_slash_ribbon_overlay.set_shader_parameter(&"lab_slash_floor_height", _ground_bounds.end.y)
+	_slash_ribbon_uniforms.clear()
+	for uniform in source.shader.get_shader_uniform_list():
+		_slash_ribbon_uniforms.append(StringName(uniform.name))
+
+
+func make_slash_pipeline_sample() -> Node3D:
+	if _slash_ribbon == null or not visible:
+		return null
+	var source := _slash_ribbon.material_override as ShaderMaterial
+	if source == null:
+		return null
+	var ribbon_sample: MeshInstance3D = player.effects.make_ribbon_pipeline_sample()
+	_prepare_slash_ribbon(source)
+	var material := ribbon_sample.material_override as ShaderMaterial
+	material.shader = _slash_ribbon_depth_shader
+	var overlay := _slash_ribbon_overlay.duplicate() as ShaderMaterial
+	overlay.set_shader_parameter(&"opacity_scale", 0.0)
+	ribbon_sample.material_overlay = overlay
+
+	var sample := Node3D.new()
+	sample.name = "GrassSlashPipelineSample"
+	sample.add_child(ribbon_sample)
+	var prepared: Array[Shader] = []
+	for batch: MultiMeshInstance3D in _slash_grass_batches:
+		var source_material := batch.multimesh.mesh.surface_get_material(0) as ShaderMaterial
+		var marker := _slash_marker_for(source_material)
+		if marker.shader in prepared:
+			continue
+		prepared.append(marker.shader)
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.use_custom_data = true
+		multimesh.mesh = batch.multimesh.mesh
+		multimesh.instance_count = 1
+		multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+		var patch := MultiMeshInstance3D.new()
+		patch.multimesh = multimesh
+		patch.material_override = marker
+		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sample.add_child(patch)
+	return sample
 
 
 func _register_slash_grass(first: int) -> void:
