@@ -15,7 +15,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "bake_terrain_mist_sunlight.py"
 
 
 class TerrainMistSunlightTest(unittest.TestCase):
-    def test_low_sun_can_reach_air_under_an_elevated_slab(self):
+    def bake_bridge(self, with_leaves):
         # Two levels of the same columns are occupied. The space between the
         # floor and the bridge is open to shallow rays arriving from the west.
         layout = {
@@ -27,6 +27,10 @@ class TerrainMistSunlightTest(unittest.TestCase):
             "cells": [[x, -1, z, 0] for x in range(12) for z in range(12)]
             + [[x, 3, z, 1] for x in range(3, 8) for z in range(3, 9)],
         }
+        covered = {"source_signature": "f" * 64, "cells": [[11, 9, 11, .35]]}
+        if with_leaves:
+            layout["palette"].append({"category": "leaf", "height": .5, "base_y_offset": .5})
+            layout["cells"].append([11, 4, 11, 2])
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             runtime = root / "runtime.json"
@@ -38,7 +42,7 @@ class TerrainMistSunlightTest(unittest.TestCase):
             digest = sha256(payload).hexdigest()
             canopy.write_text(json.dumps({
                 "source_runtime_sha256": digest,
-                "cutout_canopy": {"source_signature": "f" * 64, "cells": [[11, 9, 11, .35]]},
+                "cutout_canopy": covered if with_leaves else {},
             }), encoding="utf-8")
             track.write_text(json.dumps({
                 "layout_sha256": digest,
@@ -54,6 +58,9 @@ class TerrainMistSunlightTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             meta = json.loads(output.with_suffix(".json").read_bytes())
             volume = np.fromfile(output.with_suffix(".r8"), dtype=np.uint8).reshape(meta["dimensions"][::-1])
+        return meta, volume
+
+    def verify_bridge(self, meta, volume):
 
         def sample(position, tile):
             x, y, z = np.rint((np.array(position) - meta["origin"]) / meta["step"]).astype(int)
@@ -66,6 +73,16 @@ class TerrainMistSunlightTest(unittest.TestCase):
         point = (3.5 - 6, 2.25 - 2, 4.75 - 6)
         self.assertGreater(sample(point, 0), 0, "low sun reaches the bridge opening")
         self.assertEqual(sample(point, 1), 0, "the same slab still blocks overhead light")
+
+    def test_low_sun_can_reach_air_under_an_elevated_slab(self):
+        meta, volume = self.bake_bridge(with_leaves=True)
+        self.assertEqual(meta["cutout_canopy_signature"], "f" * 64)
+        self.verify_bridge(meta, volume)
+
+    def test_low_sun_uses_terrain_shadows_on_a_leaf_free_map(self):
+        meta, volume = self.bake_bridge(with_leaves=False)
+        self.assertEqual(meta["cutout_canopy_signature"], "")
+        self.verify_bridge(meta, volume)
 
 
 if __name__ == "__main__":
