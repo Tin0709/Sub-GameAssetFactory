@@ -60,6 +60,7 @@ class TerrainMistSunlightTest(unittest.TestCase):
             np.testing.assert_allclose(
                 np.array(meta["origin"]) + np.array([x, y, z]) * meta["step"], position
             )
+            self.assertTrue(all(0 <= index < size for index, size in zip((x, y, z), meta["size"])))
             return volume[z, y, x + tile * meta["size"][0]]
 
         point = (3.5 - 6, 2.25 - 2, 4.75 - 6)

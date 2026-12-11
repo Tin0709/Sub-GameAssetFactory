@@ -106,6 +106,7 @@ def bake(layout, cutout, samples):
         "dimensions": list(atlas.shape[::-1]),
         "step": float(spacing),
         "columns": columns,
+        "terrain_trace": "solid-half-voxel/1",
     }
 
 
