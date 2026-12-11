@@ -282,6 +282,7 @@ func verify() -> void:
 	world.set("biome_start_hour", 19.5)
 	world.set("biome_start_overcast", .65)
 	world.set("biome_atmosphere_base_y", 6.)
+	world.comparison_biomes.assign([world.biome_graphics, FOREST, null])
 	root.add_child(world)
 	current_scene = world
 	await process_frame
@@ -290,7 +291,14 @@ func verify() -> void:
 		"Imported map can choose first hour and weather without editing either biome resource")
 	check(is_equal_approx(world.biome_graphics.start_hour, 12.) and is_zero_approx(world.biome_graphics.start_overcast),
 		"Map overrides never mutate the shared preset")
-	graphics.set_profile(MEADOW)
+	var compare := world.showcase._settings._widgets.get("biome-preset") as OptionButton
+	check(compare != null and not compare.disabled and compare.item_count == 2,
+		"Changing the scene's biome to its only portable comparison keeps a usable selector")
+	var cycle_biome := InputEventKey.new()
+	cycle_biome.physical_keycode = KEY_F8
+	cycle_biome.pressed = true
+	world._input(cycle_biome)
+	check(graphics._profile == MEADOW, "F8 selects the other portable biome when the explicit comparison duplicates the start")
 	check(is_equal_approx(world.showcase.hour, 19.5) and is_equal_approx(graphics.weather_weight, .65),
 		"Switching biome does not reset map overrides into the running clock or weather")
 	graphics.set_profile(world.biome_graphics)
