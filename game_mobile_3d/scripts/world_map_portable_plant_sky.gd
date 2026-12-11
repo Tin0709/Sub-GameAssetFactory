@@ -49,9 +49,9 @@ func install(level: Node3D, samples: Variant) -> void:
 	# Leave the original instances untouched if a sampled placement is missing.
 	if matched.size() != transfer.size():
 		return
+	var sampled_batches: Dictionary = {}
 	for row: Dictionary in batches:
 		var instances: MultiMesh = row.instances
-		var mesh := instances.mesh
 		var visible_count := instances.visible_instance_count
 		instances.instance_count = 0
 		instances.use_custom_data = true
@@ -60,10 +60,8 @@ func install(level: Node3D, samples: Variant) -> void:
 		for index in instances.instance_count:
 			instances.set_instance_transform(index, row.transforms[index])
 			instances.set_instance_custom_data(index, row.colors[index])
-		for surface in mesh.get_surface_count():
-			var material := mesh.surface_get_material(surface) as ShaderMaterial
-			if material != null:
-				materials[material] = true
+		sampled_batches[instances] = true
+	materials = level.look.assign_plant_sky_materials(sampled_batches)
 
 static func _receiver_key(at: Vector3, kind: int) -> Vector4i:
 	var q := Vector3i((at * 1000.).round())

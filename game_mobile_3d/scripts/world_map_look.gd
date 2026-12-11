@@ -176,6 +176,35 @@ func setup(map: Node3D) -> void:
 	previous_position=level.player.position
 	set_stage(2)
 
+func assign_plant_sky_materials(sampled_batches: Dictionary) -> Dictionary:
+	var meshes: Dictionary[Mesh, Mesh] = {}
+	var copies: Dictionary[ShaderMaterial, ShaderMaterial] = {}
+	var receivers: Dictionary = {}
+	for entry: Array in plant_meshes:
+		var batch: MultiMesh = entry[0]
+		if not sampled_batches.has(batch):
+			continue
+		var original: Mesh = entry[2]
+		if not meshes.has(original):
+			var mesh := original.duplicate() as Mesh
+			for surface in mesh.get_surface_count():
+				var material := original.surface_get_material(surface) as ShaderMaterial
+				if not copies.has(material):
+					var copy := material.duplicate() as ShaderMaterial
+					copies[material] = copy
+					_review_shaders[copy] = _review_shaders[material]
+					materials["plant_sky:%d" % material.get_instance_id()] = copy
+					wind_materials.append(copy)
+					if _ground_blended_grass.has(material):
+						_ground_blended_grass.append(copy)
+					receivers[copy] = true
+				mesh.surface_set_material(surface, copies[material])
+			meshes[original] = mesh
+		entry[2] = meshes[original]
+		if stage != 0:
+			batch.mesh = entry[2]
+	return receivers
+
 func setup_flat_lab(map: Node3D, ground: ShaderMaterial) -> void:
 	level = map
 	_flat_lab = true
