@@ -33,6 +33,7 @@ var _parameters:=PackedByteArray()
 var _path_parameters := PackedByteArray()
 var _local_mist_parameters := PackedByteArray()
 var _additional_mist_parameters := PackedByteArray()
+var _overlap_mist_parameters := PackedByteArray()
 var _depth_scatter_parameters := PackedByteArray()
 var _ground_haze_parameters := PackedByteArray()
 var _rear_ambient_parameters := PackedByteArray()
@@ -42,7 +43,7 @@ var _size:=Vector2i.ZERO
 var _noise:=RID()
 var _light:=RID()
 var _allocated_light:=RID()
-var _state:={"ready":false,"error":"","frames":0,"rebuilds":0,"bytes":0,"local_mist_gain":0.,"additional_mist_gain":0.}
+var _state:={"ready":false,"error":"","frames":0,"rebuilds":0,"bytes":0,"local_mist_gain":0.,"additional_mist_gain":0.,"overlap_mist_gain":0.}
 var _resources:Array[RID]=[]
 var _allocated:=Vector2i.ZERO
 var _buffer:=RID()
@@ -71,7 +72,8 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 		depth_scatter_offset: float = DEPTH_SCATTER_START_M, morning_optical: float = 0.0,
 		depth_scatter_ramp: float = DEPTH_SCATTER_RAMP_M, ground_haze := PackedFloat32Array(),
 		entry_scatter_gain: float = 0., sky_air := PackedFloat32Array(), entry_depth_balance := 0.,
-		rear_ambient := PackedFloat32Array(), near_clearance := 0., depth_schedule := Vector3.ZERO) -> void:
+		rear_ambient := PackedFloat32Array(), near_clearance := 0., depth_schedule := Vector3.ZERO,
+		overlap_mist := PackedFloat32Array()) -> void:
 	var path_bytes := path_light.to_byte_array()
 	if path_bytes.size() == LEGACY_PATH_SOURCE_BYTES:
 		path_bytes.resize(PATH_SOURCE_BYTES)
@@ -99,6 +101,8 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 	if additional_bytes.size() != LOCAL_MIST_BYTES:
 		additional_bytes.resize(LOCAL_MIST_BYTES)
 		additional_bytes.fill(0)
+	var overlap_bytes := overlap_mist.to_byte_array() if overlap_mist.size() == 12 else PackedByteArray()
+	overlap_bytes.resize(LOCAL_MIST_BYTES)
 	var entry := parameters.decode_float(12) if parameters.size() >= 16 else 0.0
 	var gain := clampf(depth_scatter, 0.0, MAX_DEPTH_SCATTER_GAIN) if entry > 0.0 and is_finite(depth_scatter) else 0.0
 	var color := depth_color if gain > 0.0 and depth_color.is_finite() else Vector3.ZERO
@@ -129,6 +133,7 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 	_directional_response_parameters = directional_response_bytes
 	_local_mist_parameters = local_bytes
 	_additional_mist_parameters = additional_bytes
+	_overlap_mist_parameters = overlap_bytes
 	_depth_scatter_parameters = depth_bytes
 	_ground_haze_parameters = ground_haze_bytes
 	_rear_ambient_parameters = rear_ambient_bytes
@@ -150,6 +155,7 @@ func snapshot()->Dictionary:
 	if not enabled:
 		copy.local_mist_gain=0.
 		copy.additional_mist_gain=0.
+		copy.overlap_mist_gain=0.
 		copy.sky_air_gain=0.
 	return copy
 func near_entry_m() -> float:
@@ -218,7 +224,7 @@ func _build(rd:RenderingDevice,size:Vector2i,noise:RID,light:RID)->bool:
 	var volume:=_keep(rd.texture_create(shape,RDTextureView.new()))
 	if not _ensure_pipeline(rd):
 		return false
-	var parameter_size := GPU_PARAMETER_BYTES + 2 * LOCAL_MIST_BYTES + DEPTH_SCATTER_BYTES + GROUND_HAZE_BYTES + REAR_AMBIENT_BYTES \
+	var parameter_size := GPU_PARAMETER_BYTES + 3 * LOCAL_MIST_BYTES + DEPTH_SCATTER_BYTES + GROUND_HAZE_BYTES + REAR_AMBIENT_BYTES \
 		+ _directional_byte_count() + NEAR_CLEARANCE_BYTES
 	if directional_grid != null and directional_response_provider.is_valid():
 		parameter_size += 16
@@ -295,6 +301,7 @@ func _render_callback(kind:int,data:RenderData)->void:
 	var directional_response_parameters := _directional_response_parameters
 	var local_parameters := _local_mist_parameters
 	var additional_parameters := _additional_mist_parameters
+	var overlap_parameters := _overlap_mist_parameters
 	var depth_scatter_parameters := _depth_scatter_parameters
 	var ground_haze_parameters := _ground_haze_parameters
 	var rear_ambient_parameters := _rear_ambient_parameters
@@ -319,6 +326,7 @@ func _render_callback(kind:int,data:RenderData)->void:
 	parameters.append_array(rear_ambient_parameters)
 	parameters.append_array(sky_parameters)
 	parameters.append_array(near_clearance_parameters)
+	parameters.append_array(overlap_parameters)
 	rd.buffer_update(_buffer,0,parameters.size(),parameters)
 	var list:=rd.compute_list_begin();rd.compute_list_bind_compute_pipeline(list,_pipeline);rd.compute_list_bind_uniform_set(list,_uniform,0)
 	rd.compute_list_dispatch(list,ceili(size.x/8.),ceili(size.y/8.),1);rd.compute_list_end()
@@ -329,6 +337,7 @@ func _render_callback(kind:int,data:RenderData)->void:
 		near_clearance_parameters.decode_float(8), near_clearance_parameters.decode_float(12))
 	_state.local_mist_gain=local_parameters.decode_float(12)
 	_state.additional_mist_gain=additional_parameters.decode_float(12)
+	_state.overlap_mist_gain=overlap_parameters.decode_float(12)
 	_state.sky_air_gain=sky_parameters.decode_float(12) if not sky_parameters.is_empty() else 0.
 	_mutex.unlock()
 func release_frame_resources_on_render_thread() -> void:
