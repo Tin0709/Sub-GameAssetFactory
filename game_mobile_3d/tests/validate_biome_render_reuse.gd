@@ -736,6 +736,22 @@ func check_meadow_irradiance() -> void:
 		"The valid bake exposes its default gameplay strength")
 	check(slider != null and map.showcase._settings._body.is_ancestor_of(slider),
 		"The terrain skylight slider appears on the imported map's default settings page")
+	var wall_slider := map.find_child("PortableWallSkyTint", true, false) as HSlider
+	check(wall_slider != null and wall_slider.editable and wall_slider.value == 1.,
+		"Baked wall skylight exposes its default color control")
+	var stone: ShaderMaterial
+	for material: ShaderMaterial in map.terrain_light._receiver_materials():
+		if material.get_shader_parameter("ground_grade") == 3 and material.shader.code.contains("GAF_WORLD_PORTABLE_IRRADIANCE"):
+			stone = material
+			break
+	check(stone != null and stone.get_shader_parameter("portable_wall_sky_axis") is Vector2
+		and stone.get_shader_parameter("portable_wall_sky_axis") != Vector2.ZERO,
+		"Morning wall skylight receives the direction of the sun")
+	if wall_slider != null and stone != null:
+		wall_slider.value = 0.
+		check(map.terrain_light.is_active() and stone.get_shader_parameter("portable_wall_sky_axis") == Vector2.ZERO,
+			"Wall color can be disabled independently of the baked skylight")
+		wall_slider.value = 1.
 	map.showcase.set_lighting_scale(&"portable_terrain_irradiance", 0.)
 	check(not map.terrain_light.is_active(), "Zero strength restores the native ambient path")
 	map.showcase.set_lighting_scale(&"portable_terrain_irradiance", 1.)
