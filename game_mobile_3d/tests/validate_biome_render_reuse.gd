@@ -732,6 +732,15 @@ func check_meadow_irradiance() -> void:
 	var slider := map.find_child("PortableTerrainIrradiance", true, false) as HSlider
 	check(map.terrain_light.uses_portable_encoding() and map.terrain_light.is_active(),
 		"The present Meadow bake applies in gameplay at dawn")
+	if not map.terrain_light.portable_plant_sky.materials.is_empty():
+		for batch: MultiMeshInstance3D in map.geometry.vegetation_batches:
+			if batch.get_meta("kind", "") not in ["short_grass", "tall_grass"]:
+				continue
+			var instances := batch.multimesh
+			for surface in instances.mesh.get_surface_count():
+				var material := instances.mesh.surface_get_material(surface)
+				var uses_bake: bool = map.terrain_light.portable_plant_sky.materials.has(material)
+				check(uses_bake == instances.use_custom_data, "%s uses its own grass skylight material" % batch.name)
 	check(slider != null and slider.editable and slider.value == 1.,
 		"The valid bake exposes its default gameplay strength")
 	check(slider != null and map.showcase._settings._body.is_ancestor_of(slider),
