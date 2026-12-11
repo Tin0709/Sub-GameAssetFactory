@@ -312,6 +312,8 @@ var _previous_3d_scaling_mode: Viewport.Scaling3DMode
 var _render_scale_overridden := false
 var _previous_max_fps := 0
 var _frame_rate_override := 0
+var _previous_physics_step_limit := 0
+var _physics_step_limit_override := 0
 var _combat_audio: CombatAudio
 var _lab_audio_mix: LabAudioMix
 var _zombie_step_dust: ZombieStepDust
@@ -1902,11 +1904,25 @@ func _set_frame_rate(index: int) -> void:
 		_previous_max_fps = Engine.max_fps
 	_frame_rate_override = $HUD/FrameRate.get_item_id(index)
 	Engine.max_fps = _previous_max_fps if _frame_rate_override == 0 else _frame_rate_override
+	_restore_physics_step_limit()
+	if _frame_rate_override == 30:
+		# Leave one extra simulation step for catch-up after a late draw.
+		var frame_budget := ceili(float(Engine.physics_ticks_per_second) / _frame_rate_override) + 1
+		if frame_budget < Engine.max_physics_steps_per_frame:
+			_previous_physics_step_limit = Engine.max_physics_steps_per_frame
+			_physics_step_limit_override = frame_budget
+			Engine.max_physics_steps_per_frame = frame_budget
+
+func _restore_physics_step_limit() -> void:
+	if _physics_step_limit_override > 0 and Engine.max_physics_steps_per_frame == _physics_step_limit_override:
+		Engine.max_physics_steps_per_frame = _previous_physics_step_limit
+	_physics_step_limit_override = 0
 
 func _update_live_fps() -> void:
 	$CombatHUD/LiveFPS.text = "%d FPS" % Engine.get_frames_per_second()
 
 func _exit_tree() -> void:
+	_restore_physics_step_limit()
 	if _frame_rate_override > 0 and Engine.max_fps == _frame_rate_override:
 		Engine.max_fps = _previous_max_fps
 	# Drop the weapon overrides before Forward Mobile tears down the mount's dependencies.
