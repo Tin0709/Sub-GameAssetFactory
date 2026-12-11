@@ -10,9 +10,9 @@ from scripts.graphics.terrain_irradiance import Scene, bake
 
 class TerrainTraceTests(unittest.TestCase):
     def test_plant_sky_bakes_solid_cover_without_measured_leaves(self):
-        wall = [(1, y, z) for y in range(8) for z in range(-4, 5)]
+        wall = [(1, y, z) for y in range(3) for z in range(-4, 5)]
         cells = [(0, 0, 0), *wall]
-        near = [.85, .5, .5, "short_grass"]
+        near = [.6, .5, .5, "short_grass"]
         open_sky = [-40., .5, -40., "tall_grass"]
         metadata = {
             "count": 1,
@@ -29,6 +29,7 @@ class TerrainTraceTests(unittest.TestCase):
             source = Path(workspace) / "input"
             source.mkdir()
             np.array([[.5, .5, .5, 0, 1, 0]], dtype="<f4").tofile(source / "vertices.bin")
+
             def run(name):
                 (source / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
                 output = Path(workspace) / name
