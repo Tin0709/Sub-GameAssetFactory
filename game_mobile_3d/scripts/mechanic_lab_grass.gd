@@ -179,6 +179,7 @@ func make_slash_pipeline_sample() -> Node3D:
 	var overlay := _slash_ribbon_overlay.duplicate() as ShaderMaterial
 	overlay.set_shader_parameter(&"opacity_scale", 0.0)
 	ribbon_sample.material_overlay = overlay
+	ribbon_sample.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	var sample := Node3D.new()
 	sample.name = "GrassSlashPipelineSample"
@@ -198,7 +199,10 @@ func make_slash_pipeline_sample() -> Node3D:
 		multimesh.set_instance_transform(0, Transform3D.IDENTITY)
 		var patch := MultiMeshInstance3D.new()
 		patch.multimesh = multimesh
-		patch.material_override = marker
+		var marker_sample := marker.duplicate() as ShaderMaterial
+		# This draw compiles the pipeline with an empty stencil window.
+		marker_sample.set_shader_parameter(&"lab_grass_stencil_window", Vector4(1.0, 1.0, -1.0, -1.0))
+		patch.material_override = marker_sample
 		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sample.add_child(patch)
 	return sample
