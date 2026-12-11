@@ -6,6 +6,13 @@ from pathlib import Path
 
 import numpy as np
 
+if __package__:
+    from .graphics.canopy_irradiance import index_shell, shell_transmission
+    from .graphics.terrain_irradiance import Scene, terrain_half_cells
+else:
+    from graphics.canopy_irradiance import index_shell, shell_transmission
+    from graphics.terrain_irradiance import Scene, terrain_half_cells
+
 HORIZONTAL_STEP = 1.25
 VERTICAL_STEP = .75
 AZIMUTHS = 16
@@ -26,15 +33,58 @@ def surface_grid(data):
     np.maximum.at(grid, (cells[:, 2] - near, cells[:, 0] - left), y)
     return grid, (int(left), int(near)), (float(y.min()), float(y.max()))
 
-def stack_sky(grid, start, ground_y, canopy=None, offset=(0., 0., 0.)):
-    planes = []
-    if canopy:
-        if __package__:
-            from .graphics.canopy_irradiance import index_shell, shell_transmission
-        else:
-            from graphics.canopy_irradiance import index_shell, shell_transmission
-        offset = np.asarray(offset)
-        planes = index_shell(canopy, offset)
+def terrain_gaps(layout):
+    """Build ray scenes for the actual solids and the voids implied solid by the height field."""
+    cells = terrain_half_cells(layout)
+    columns = {}
+    for x, y, z in cells:
+        columns.setdefault((x, z), []).append(y)
+    gaps = []
+    for (x, z), levels in columns.items():
+        levels.sort()
+        gaps.extend((x, y, z) for low, high in zip(levels, levels[1:])
+                    for y in range(low + 1, high))
+    if not gaps:
+        return None
+    offset = layout["offset"]
+    return Scene(cells, offset, np.zeros((len(cells), 3))), Scene(gaps, offset, np.zeros((len(gaps), 3)))
+
+
+def blocks_sky(scene, origins, rays):
+    hits, _ = scene.trace(origins, rays)
+    blocked = hits >= 0
+    if not np.any(blocked):
+        return blocked
+    corners = scene.cells[hits[blocked]] / scene.scale + scene.offset
+    selected = rays[blocked]
+    entry = corners + np.where(selected < 0, 1. / scene.scale, 0.)
+    difference = entry - origins[blocked]
+    distance = np.divide(difference, selected, out=np.full_like(difference, -np.inf), where=selected != 0)
+    horizontal = np.linalg.norm(selected[:, [0, 2]], axis=1)
+    blocked[blocked] = np.maximum(distance.max(axis=1), 0.) * horizontal <= DISTANCES[-1]
+    return blocked
+
+
+def sky_through_gaps(total, points, near_gaps, horizon, phi, terrain, gaps, canopy, offset):
+    """Restore light only from the arc that was blocked by nonexistent solids."""
+    indices = np.flatnonzero(near_gaps & (horizon > 0.))
+    heights = (np.arange(8) + .5) / 8.
+    for base in range(0, len(indices), 1024):
+        batch = indices[base:base + 1024]
+        elevation = horizon[batch, None] * heights
+        horizontal = np.sqrt(1. - elevation ** 2)
+        rays = np.stack((math.cos(phi) * horizontal, elevation, math.sin(phi) * horizontal), axis=-1).reshape(-1, 3)
+        origins = np.repeat(points[batch], len(heights), axis=0)
+        candidate = np.flatnonzero(blocks_sky(gaps, origins, rays))
+        recovered = candidate[~blocks_sky(terrain, origins[candidate], rays[candidate])]
+        transmission = np.zeros(len(rays))
+        transmission[recovered] = shell_transmission(origins[recovered], rays[recovered], canopy, offset)
+        total[batch] += horizon[batch] * transmission.reshape(-1, len(heights)).mean(axis=1)
+
+
+def stack_sky(grid, start, ground_y, canopy=None, offset=(0., 0., 0.), gap_scenes=None):
+    offset = np.asarray(offset)
+    planes = index_shell(canopy, offset) if canopy else []
     x0, z0 = start
     y0, y1 = ground_y
     x = np.arange(x0-PAD, x0+grid.shape[1]+PAD+HORIZONTAL_STEP, HORIZONTAL_STEP, dtype=np.float32)
@@ -42,11 +92,19 @@ def stack_sky(grid, start, ground_y, canopy=None, offset=(0., 0., 0.)):
     ys = np.arange(y0-1.5, y1+1.5+VERTICAL_STEP, VERTICAL_STEP, dtype=np.float32)
     xx, zz = np.meshgrid(x, z)
     blocked = np.zeros((ys.size, *xx.shape), dtype=np.float32)
-    if planes:
-        samples = (np.arange(6) + .5) / 6.
+    if planes or gap_scenes is not None:
         yy, grid_z, grid_x = np.meshgrid(ys, z, x, indexing="ij")
         points = np.stack([grid_x, yy, grid_z], axis=-1).reshape(-1, 3) + offset
+    if planes:
+        samples = (np.arange(6) + .5) / 6.
         leaf_blocked = np.zeros(blocked.size, dtype=float)
+    if gap_scenes is not None:
+        solids, gaps = gap_scenes
+        lo = gaps.low / gaps.scale + offset
+        hi = gaps.high / gaps.scale + offset
+        margin = np.maximum(lo - points, points - hi)
+        near_gaps = (points[:, 1] < hi[1]) & np.all(margin[:, [0, 2]] <= DISTANCES[-1], axis=1)
+        gap_sky = np.zeros(blocked.size, dtype=float)
     for i in range(AZIMUTHS):
         phi = 2 * math.pi * (i + .25) / AZIMUTHS
         slopes = np.zeros_like(blocked)
@@ -59,6 +117,8 @@ def stack_sky(grid, start, ground_y, canopy=None, offset=(0., 0., 0.)):
             np.maximum(slopes, slope, out=slopes)
         horizon = slopes / np.sqrt(1 + slopes**2)
         blocked += horizon
+        if gap_scenes is not None:
+            sky_through_gaps(gap_sky, points, near_gaps, horizon.ravel(), phi, solids, gaps, planes, offset)
         if planes:
             # The height field accounts for the arc below the terrain horizon.
             # Integrate leaf coverage over only the remaining visible arc.
@@ -75,6 +135,8 @@ def stack_sky(grid, start, ground_y, canopy=None, offset=(0., 0., 0.)):
     sky = 1 - blocked/AZIMUTHS
     if planes:
         sky = sky - leaf_blocked.reshape(blocked.shape)/AZIMUTHS
+    if gap_scenes is not None:
+        sky = sky + gap_sky.reshape(blocked.shape)/AZIMUTHS
     sky = np.clip(sky, 0, 1)
     # ImageTexture3D consumes one data plane per Z coordinate.
     # The shader squares this R8 quantity to recover hemispherical visibility.
@@ -82,7 +144,7 @@ def stack_sky(grid, start, ground_y, canopy=None, offset=(0., 0., 0.)):
     return image, [float(x[0]), float(ys[0]), float(z[0])]
 
 def main():
-    cli = argparse.ArgumentParser(description="Bake visible upper hemisphere from the map's terrain height field.")
+    cli = argparse.ArgumentParser(description="Bake sky visibility for the map's atmospheric lighting.")
     cli.add_argument("layout", type=Path)
     cli.add_argument("output", type=Path)
     cli.add_argument("--cutout-export", type=Path, help="metadata.json from a terrain export with --cutout-canopy")
@@ -100,7 +162,8 @@ def main():
         if has_leaves and (not canopy.get("cells") or len(canopy.get("source_signature", "")) != 64):
             cli.error("Export the map with --cutout-canopy to include its measured leaves.")
     terrain, start, heights = surface_grid(data)
-    image, origin = stack_sky(terrain, start, heights, canopy.get("cells"), data["offset"])
+    gap_scenes = terrain_gaps(data)
+    image, origin = stack_sky(terrain, start, heights, canopy.get("cells"), data["offset"], gap_scenes)
     payload = image.tobytes()
     config.output.with_suffix(".r8").write_bytes(payload)
     meta = {
@@ -110,6 +173,7 @@ def main():
         "dimensions": list(reversed(image.shape)),
         "spacing": [HORIZONTAL_STEP, VERTICAL_STEP, HORIZONTAL_STEP],
         "bytes": len(payload),
+        "sky_trace": "height-field-and-voxel-gaps/1" if gap_scenes is not None else "height-field/1",
         "nonwhite_fraction": float((image < 255).mean())
     }
     if canopy:

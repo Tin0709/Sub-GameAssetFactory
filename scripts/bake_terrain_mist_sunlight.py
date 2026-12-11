@@ -10,19 +10,7 @@ from scipy.ndimage import gaussian_filter, maximum_filter
 
 from bake_terrain_mist_visibility import surface_grid
 from graphics.canopy_irradiance import index_shell, shell_transmission
-from graphics.terrain_irradiance import Scene
-
-
-def terrain_scene(layout, offset):
-    occupied = []
-    for x, y, z, index in layout["cells"]:
-        entry = layout["palette"][index]
-        if entry["category"] != "terrain":
-            continue
-        bottom = 2 * y + round(2 * entry.get("base_y_offset", 0))
-        height = round(2 * entry.get("height", 1))
-        occupied.extend((x, half, z) for half in range(bottom, bottom + height))
-    return Scene(occupied, offset, np.zeros((len(occupied), 3)))
+from graphics.terrain_irradiance import Scene, terrain_half_cells
 
 
 def transmitted_sun(solids, points, direction, planes):
@@ -67,7 +55,8 @@ def bake(layout, cutout, samples):
     x, y, z = (np.arange(lo, hi + spacing, spacing) for lo, hi in axes)
     zz, yy, xx = np.meshgrid(z, y, x, indexing="ij")
     points = np.stack((xx, yy, zz), axis=-1).reshape(-1, 3)
-    solids = terrain_scene(layout, offset)
+    cells = terrain_half_cells(layout)
+    solids = Scene(cells, offset, np.zeros((len(cells), 3)))
     world_points = points + offset
     low = np.array([x[0], y[0], z[0]])
     high = np.array([x[-1], y[-1], z[-1]])

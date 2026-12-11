@@ -9,6 +9,19 @@ import argparse, json, time
 import numpy as np
 
 
+def terrain_half_cells(layout):
+    """Expand runtime terrain blocks into unit-XZ and half-Y solid cells."""
+    occupied = []
+    for x, y, z, index in layout["cells"]:
+        entry = layout["palette"][index]
+        if entry["category"] != "terrain":
+            continue
+        bottom = 2 * y + round(2 * entry.get("base_y_offset", 0))
+        height = round(2 * entry.get("height", 1))
+        occupied.extend((x, half, z) for half in range(bottom, bottom + height))
+    return occupied
+
+
 class Scene:
     def __init__(self,cells,offset,colors,top_colors=None):
         cells=np.asarray(cells,int);self.offset=np.asarray(offset,float)
