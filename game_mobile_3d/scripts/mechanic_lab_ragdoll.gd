@@ -90,6 +90,10 @@ const STAGGER_SINGLE_SLIP_FACE_DOT := 0.96
 const STAGGER_SINGLE_SLIP_FOOT_OFFSET := 0.18
 const STAGGER_SINGLE_SLIP_CONFIRM_SECONDS := 0.066
 const STAGGER_SINGLE_SLIP_SETTLING_DISTANCE := 0.035
+const STAGGER_LATERAL_SLIP_MIN_ARM_RISE := 0.15
+const STAGGER_LATERAL_SLIP_MIN_OFFSET := 0.13
+const STAGGER_LATERAL_SLIP_DIRECTION_RATIO := 1.2
+const STAGGER_LATERAL_SLIP_CONFIRM_SECONDS := 2.0 / 60.0
 const STAGGER_SLIP_RESTORE_CHEST_HEIGHT := 0.42
 const STAGGER_SLIP_MIN_HEAD_RISE := 0.23
 const STAGGER_SLIP_MAX_VERTICAL_SPEED := 2.7
@@ -537,14 +541,15 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 		return
 	var test_corner := age >= STAGGER_CORNER_SLIP_DELAY and chest_height > STAGGER_CORNER_SLIP_CHEST_HEIGHT \
 		and absf(chest.linear_velocity.y) < STAGGER_WALL_BRACE_MAX_VERTICAL_SPEED
-	# Find the planted brace after the normal landing solve has accepted the floor support.
-	var test_single := floor_landing_confirmed and age >= STAGGER_SINGLE_SLIP_DELAY \
+	var test_single := age >= STAGGER_SINGLE_SLIP_DELAY \
 		and chest_height > STAGGER_SINGLE_SLIP_CHEST_HEIGHT \
 		and absf(chest.linear_velocity.y) < STAGGER_SINGLE_SLIP_MAX_VERTICAL_SPEED
+	var high_arm_contact := chest.global_position.y + STAGGER_LATERAL_SLIP_MIN_ARM_RISE
 	var braced := false
 	var cross_braced := false
 	var aligned_contacts := true
 	var first_normal := Vector3.ZERO
+	var raised_arm_brace := false
 	for name in ["Head", "Chest", "Arm.L", "Arm.R"]:
 		var state := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
 		if state == null:
@@ -559,6 +564,8 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 			if absf(normal.y) >= MAX_WALL_NORMAL_Y or not _is_fixed_wall(state.get_contact_collider_object(index)):
 				continue
 			braced = true
+			if test_single and name.begins_with("Arm.") and state.get_contact_collider_position(index).y > high_arm_contact:
+				raised_arm_brace = true
 			if first_normal == Vector3.ZERO:
 				first_normal = normal
 			elif absf(normal.dot(first_normal)) < STAGGER_CORNER_SLIP_FACE_DOT:
@@ -569,16 +576,24 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 	var support_offset_squared := support_offset.length_squared()
 	var corner := test_corner and cross_braced and support_offset_squared >= STAGGER_CORNER_SLIP_FOOT_OFFSET ** 2
 	var wall_normal := Vector2(first_normal.x, first_normal.z).normalized()
-	# A single face can hold the torso when the weight is outside the feet toward that wall.
+	var toward_wall := -support_offset.dot(wall_normal)
+	var along_wall := absf(support_offset.cross(wall_normal))
+	# An arm caught high can carry the torso when its weight has shifted along
+	# the wall. Before landing confirmation, require the lateral lean to dominate
+	# so the ordinary foot-landing solve retains precedence on a direct impact.
+	var lateral := test_single and aligned_contacts and raised_arm_brace \
+		and along_wall >= STAGGER_LATERAL_SLIP_MIN_OFFSET \
+		and (floor_landing_confirmed or along_wall >= absf(toward_wall) * STAGGER_LATERAL_SLIP_DIRECTION_RATIO)
 	var single := test_single and aligned_contacts \
-		and -support_offset.dot(wall_normal) >= STAGGER_SINGLE_SLIP_FOOT_OFFSET
+		and ((floor_landing_confirmed and toward_wall >= STAGGER_SINGLE_SLIP_FOOT_OFFSET) or lateral)
 	var release_upper_body := _confirm_stagger_slip(support_offset_squared, chest_height, chest.linear_velocity.y, step) \
 		or _confirm_stagger_corner_slip(corner, chest_height, step)
-	if not release_upper_body and not _confirm_stagger_single_slip(single, wall_normal, chest_height, step):
+	var single_hold := STAGGER_LATERAL_SLIP_CONFIRM_SECONDS if lateral else STAGGER_SINGLE_SLIP_CONFIRM_SECONDS
+	if not release_upper_body and not _confirm_stagger_single_slip(single, wall_normal, chest_height, step, single_hold):
 		return
 	# Give way at the existing contacts until the torso itself can take the load.
 	for name: String in ["Arm.L", "Arm.R", "Leg.L", "Leg.R"]:
-		if not release_upper_body and name.begins_with("Arm."):
+		if not release_upper_body and not lateral and name.begins_with("Arm."):
 			continue
 		var part: PhysicalBone3D = bodies[name]
 		_stagger_slip_original_friction[name] = part.friction
@@ -625,7 +640,8 @@ func _confirm_stagger_corner_slip(can_release: bool, chest_height: float, step: 
 	return _stagger_corner_support_age + 0.00001 >= STAGGER_SLIP_CONFIRM_SECONDS
 
 
-func _confirm_stagger_single_slip(supported: bool, wall_normal: Vector2, chest_height: float, step: float) -> bool:
+func _confirm_stagger_single_slip(supported: bool, wall_normal: Vector2, chest_height: float, step: float,
+		hold_seconds: float) -> bool:
 	if not supported:
 		_stagger_single_support_age = maxf(0.0, _stagger_single_support_age - step)
 		return false
@@ -638,7 +654,7 @@ func _confirm_stagger_single_slip(supported: bool, wall_normal: Vector2, chest_h
 	if chest_height < _stagger_single_start_chest_height - STAGGER_SINGLE_SLIP_SETTLING_DISTANCE:
 		_stagger_single_support_age = 0.0
 		return false
-	return _stagger_single_support_age + 0.00001 >= STAGGER_SINGLE_SLIP_CONFIRM_SECONDS
+	return _stagger_single_support_age + 0.00001 >= hold_seconds
 
 
 func _stagger_support_offset(floor: Node) -> Vector2:
