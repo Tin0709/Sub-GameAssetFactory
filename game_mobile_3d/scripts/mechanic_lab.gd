@@ -1760,6 +1760,10 @@ func _setup_md2_grass() -> void:
 	_lab_grass = grass
 	toggle.set_pressed_no_signal(true)
 	toggle.toggled.connect(_lab_grass.set_grass_visible)
+	if RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
+		# Prepare the extra foliage and ribbon draws before the first attack.
+		RenderingServer.frame_post_draw.connect(
+			_prepare_pipeline_sample.bind(grass.make_slash_pipeline_sample), CONNECT_ONE_SHOT)
 
 func _select_floor_surface(index: int) -> void:
 	var surface: String = FLOOR_SURFACES[index]
