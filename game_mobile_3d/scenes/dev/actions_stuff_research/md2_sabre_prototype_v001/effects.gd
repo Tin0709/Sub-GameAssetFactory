@@ -825,6 +825,8 @@ func clear_blade_trail() -> void:
 	_ribbon_section = 0
 	serial = -1
 	_mesh.clear_surfaces()
+	presented_ribbon_vertices.clear()
+	presented_ribbon_styles.clear()
 
 func reset()->void:
 	clear_blade_trail()
