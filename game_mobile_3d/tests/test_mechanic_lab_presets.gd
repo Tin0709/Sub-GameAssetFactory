@@ -81,6 +81,7 @@ func select_floor(lab: Node3D, index: int) -> void:
 	picker.item_selected.emit(index)
 
 func run() -> void:
+	check_physics_catchup_lifecycle()
 	var starting_cap := Engine.max_fps
 	var physics_hz := Engine.physics_ticks_per_second
 	Engine.max_fps = 75
@@ -257,6 +258,44 @@ func run() -> void:
 	DirAccess.remove_absolute(folder)
 	print("MECHANIC_LAB_PRESETS ", JSON.stringify({"failures": failures}))
 	quit(int(not failures.is_empty()))
+
+
+func check_physics_catchup_lifecycle() -> void:
+	var starting_steps := Engine.max_physics_steps_per_frame
+	var physics_rate := Engine.physics_ticks_per_second
+	var limit_at_30 := ceili(float(physics_rate) / 30.0) + 1
+	var app_steps := limit_at_30 + 3
+	Engine.max_physics_steps_per_frame = app_steps
+	var lab := make_lab()
+	check(Engine.max_physics_steps_per_frame == app_steps,
+		"The Lab inherits the physics step limit in the app mode")
+	select_frame_rate(lab, 30)
+	check(Engine.max_physics_steps_per_frame == limit_at_30 and Engine.physics_ticks_per_second == physics_rate,
+		"The 30 FPS mode allows one catch-up step without changing the physics rate")
+	select_frame_rate(lab, 60)
+	check(Engine.max_physics_steps_per_frame == app_steps,
+		"Switching from 30 to 60 FPS restores the app's physics step limit")
+	select_frame_rate(lab, 30)
+	select_frame_rate(lab, 0)
+	check(Engine.max_physics_steps_per_frame == app_steps,
+		"Switching back to app FPS restores the app's physics step limit")
+	select_frame_rate(lab, 30)
+	lab.free()
+	check(Engine.max_physics_steps_per_frame == app_steps,
+		"Leaving the Lab restores the physics step limit from before the override")
+	Engine.max_physics_steps_per_frame = limit_at_30 - 1
+	lab = make_lab()
+	select_frame_rate(lab, 30)
+	check(Engine.max_physics_steps_per_frame == limit_at_30 - 1,
+		"The 30 FPS mode keeps a lower step limit set by the app")
+	Engine.max_physics_steps_per_frame = app_steps
+	select_frame_rate(lab, 30)
+	Engine.max_physics_steps_per_frame = app_steps + 1
+	lab.free()
+	check(Engine.max_physics_steps_per_frame == app_steps + 1,
+		"Leaving a Lab preserves a newer external physics step limit")
+	Engine.max_physics_steps_per_frame = starting_steps
+
 
 func check_bad_retry_fixture() -> void:
 	var lab := make_lab()
