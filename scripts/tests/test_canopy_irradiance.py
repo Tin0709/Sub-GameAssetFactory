@@ -1,5 +1,10 @@
 """Check packed leaf planes against an independent per-face ray calculation."""
 import unittest
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 
 import numpy as np
 
@@ -34,6 +39,34 @@ def scan_faces(records, offset, origins, directions):
 
 
 class CanopyPlaneTests(unittest.TestCase):
+    def test_sky_reaches_air_between_terrain_layers(self):
+        script = Path(__file__).resolve().parents[1] / "bake_terrain_mist_visibility.py"
+        layout = {
+            "offset": [-6, -2, -6],
+            "palette": [
+                {"category": "terrain", "height": 1, "base_y_offset": 0},
+                {"category": "terrain", "height": .5, "base_y_offset": .5},
+            ],
+            "cells": [[x, -1, z, 0] for x in range(12) for z in range(12)]
+            + [[x, 3, z, 1] for x in range(3, 8) for z in range(3, 9)],
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "bridge.json"
+            output = Path(folder) / "sky"
+            source.write_text(json.dumps(layout), encoding="utf-8")
+            run = subprocess.run(
+                [sys.executable, str(script), str(source), str(output)], capture_output=True, text=True
+            )
+            self.assertEqual(run.returncode, 0, run.stderr)
+            meta = json.loads(output.with_suffix(".json").read_bytes())
+            volume = np.fromfile(output.with_suffix(".r8"), dtype=np.uint8).reshape(meta["dimensions"][::-1])
+
+        sample = np.array([4.5, 1.5, 5.75]) + layout["offset"]
+        origin, spacing = np.array(meta["origin"]), np.array(meta["spacing"])
+        x, y, z = np.rint((sample - origin) / spacing).astype(int)
+        np.testing.assert_allclose(origin + np.array([x, y, z]) * spacing, sample)
+        self.assertGreater((volume[z, y, x] / 255) ** 2, .25, "sky enters through the sides of the bridge")
+
     def test_adjacent_half_cells_have_no_shared_face(self):
         cells = [(0, 4, 0, .4), (0, 5, 0, .4), (2, 4, 0, .5)]
         offset = np.zeros(3)
