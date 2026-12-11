@@ -22,7 +22,7 @@ varying vec3 plant_root;
 varying float tip;
 #ifdef GAF_WORLD_PORTABLE_PLANT_SKY
 uniform float portable_plant_sky_gain = 0.;
-varying vec2 portable_plant_sky_transfer;
+varying flat vec2 portable_plant_sky_transfer;
 #endif
 void vertex() {
 #ifdef GAF_WORLD_PORTABLE_PLANT_SKY
@@ -121,10 +121,16 @@ void fragment() {
 	ROUGHNESS=1.0;
 	SPECULAR=0.0;
 #ifdef GAF_WORLD_PORTABLE_PLANT_SKY
-	float blade_sky = mix(portable_plant_sky_transfer.r, portable_plant_sky_transfer.g, smoothstep(.1, .9, tip));
-	float previous_ao = AO;
-	AO *= mix(1., max(.52, blade_sky), portable_plant_sky_gain);
-	AO_LIGHT_AFFECT *= (1. - previous_ao) / max(1. - AO, .00001);
+	if (portable_plant_sky_gain > 0. && min(portable_plant_sky_transfer.r, portable_plant_sky_transfer.g) < 1.) {
+		float blade_sky = mix(portable_plant_sky_transfer.r, portable_plant_sky_transfer.g, smoothstep(.1, .9, tip));
+#ifdef GAF_WORLD_CANOPY
+		float previous_ao = AO;
+#endif
+		AO *= mix(1., max(.52, blade_sky), portable_plant_sky_gain);
+#ifdef GAF_WORLD_CANOPY
+		AO_LIGHT_AFFECT *= (1. - previous_ao) / max(1. - AO, .00001);
+#endif
+	}
 #endif
 	if (grass_root_contact_ev > 0.0 && ground_blending && (plant_kind == 0 || tall_green) && !IN_SHADOW_PASS) {
 		ALBEDO *= gaf_grass_root_attenuation(tip, grass_root_contact_ev);
