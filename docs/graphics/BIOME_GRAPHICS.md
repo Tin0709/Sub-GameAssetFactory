@@ -95,7 +95,7 @@ Từ thư mục `GameAssetFactory`, chạy với Python có NumPy. `$godot` tr�
 python scripts/graphics/bake_map_irradiance.py --godot-bin $godot --scene res://scenes/maps/MapMoi.tscn --output res://assets/maps/map_moi/terrain_irradiance-v1.local.res
 ```
 
-Gán đường dẫn đầu ra vào **Terrain Irradiance Path** của node gốc. Chọn tên mới để bake lại sau khi sửa layout. Tệp đầu ra được giữ local. Lệnh tự dọn các buffer trung gian và từ chối ghi đè gói đã có. Thêm `--cutout-canopy` nếu map cần bake độ che từ các khối lá.
+Gán đường dẫn đầu ra vào **Terrain Irradiance Path** của node gốc. Chọn tên mới để bake lại sau khi sửa layout. Tệp đầu ra được giữ local. Lệnh tự dọn các buffer trung gian và từ chối ghi đè gói đã có. Gói mới tự tính độ che do vách và mái cho cỏ thấp và cỏ cao. Thêm `--cutout-canopy` nếu map cần tính thêm độ che từ các khối lá.
 
 ### Tạo gói ánh sáng và sương cho cùng layout
 
@@ -120,7 +120,7 @@ python scripts/graphics/terrain_irradiance.py --source "$bakeWork/layout" --outp
 & $godot --headless --path game_mobile_3d --script res://tools/pack_world_map_terrain_light.gd -- "$bakeWork/bake" res://assets/maps/map_moi/terrain_irradiance-v1.local.res
 ```
 
-Map có khối lá import có thể thêm `--cutout-canopy` **sau đường dẫn scene** ở lệnh export. Bộ export lấy độ phủ alpha từ vật liệu lá và tọa độ cụm cỏ từ chính map. Bộ bake dùng các dữ liệu đó để tính ánh trời ở mặt đất, gốc cỏ và một điểm cao hơn trên lá. Lệnh Python và lệnh pack giữ nguyên. Chỉ map có gói bake tương ứng mới nhận phần ánh này.
+Bộ export lấy tọa độ các cụm cỏ của map portable. Bộ bake lấy hai mẫu ánh trời, gần gốc và cao hơn trên lá, rồi tính độ che và phản xạ từ địa hình. Map có khối lá import có thể thêm `--cutout-canopy` **sau đường dẫn scene** ở lệnh export để đưa độ phủ alpha của vật liệu lá vào phép tính. Lệnh Python và lệnh pack giữ nguyên. **Ánh trời theo địa hình** điều chỉnh cả hai mẫu theo mức của biome và giờ hiện tại. Map chưa có gói dùng ánh sáng mặc định của biome. Gói cũ vẫn dùng được và có thể bake lại để thêm độ che của địa hình lên cỏ.
 
 Để phần **Ánh sương theo địa hình** cùng tính độ che của tán, chạy `python scripts/bake_terrain_mist_visibility.py <runtime.json> <duong-dan-moi/sky> --cutout-export <layout/metadata.json>`. Tham số cuối trỏ đến JSON của bước export `--cutout-canopy` ở trên. Pack `sky.json` bằng `res://tools/pack_terrain_mist_visibility.gd` trong một phiên Godot có renderer, rồi gán `.res` vào **Terrain Mist Visibility Path**. Bản bake dùng cùng lưới và texture R8, chỉ điều chỉnh ánh trời chiếu vào sương. Thanh chỉnh hiện có và curve của biome áp dụng cho gói này.
 
