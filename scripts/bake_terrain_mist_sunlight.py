@@ -10,44 +10,22 @@ from scipy.ndimage import gaussian_filter, maximum_filter
 
 from bake_terrain_mist_visibility import surface_grid
 from graphics.canopy_irradiance import index_shell, shell_transmission
+from graphics.terrain_irradiance import Scene
 
 
-def terrain_open(grid, start, points, ray):
-    """Step through crossed XZ cells until the ray is above the terrain."""
-    plane = points[:, [0, 2]]
-    horizontal = ray[[0, 2]]
-    cell_step = np.sign(horizontal).astype(int)
-    active_axis = np.abs(horizontal) > 1e-9
-    cell = np.floor(plane).astype(int)
-    shape = np.array(grid.shape[::-1])
-    boundary = cell + (cell_step > 0)
-    next_t = np.divide(boundary - plane, horizontal,
-                       out=np.full(plane.shape, np.inf), where=active_axis)
-    delta_t = np.divide(1., np.abs(horizontal), out=np.full(2, np.inf), where=active_axis)
-    travel = np.zeros(len(points))
-    clear = np.ones(len(points), dtype=bool)
-    roof = grid.max()
-    while True:
-        y = points[:, 1] + travel * ray[1]
-        ids = np.flatnonzero(clear & (y <= roof))
-        if not len(ids):
-            return clear
-        local = cell[ids] - start
-        inside = np.all((local >= 0) & (local < shape), axis=1)
-        occupied = local[inside]
-        tests = ids[inside]
-        clear[tests] &= y[tests] > grid[occupied[:, 1], occupied[:, 0]]
-        if not active_axis.any():
-            return clear
-        # A ray through a grid vertex enters the diagonal cell.
-        t = next_t[ids].min(axis=1)
-        crosses = next_t[ids] <= t[:, None] + 1e-9
-        cell[ids] += np.where(crosses, cell_step, 0)
-        next_t[ids] += np.where(crosses, delta_t, 0.)
-        travel[ids] = t
+def terrain_scene(layout, offset):
+    occupied = []
+    for x, y, z, index in layout["cells"]:
+        entry = layout["palette"][index]
+        if entry["category"] != "terrain":
+            continue
+        bottom = 2 * y + round(2 * entry.get("base_y_offset", 0))
+        height = round(2 * entry.get("height", 1))
+        occupied.extend((x, half, z) for half in range(bottom, bottom + height))
+    return Scene(occupied, offset, np.zeros((len(occupied), 3)))
 
 
-def transmitted_sun(grid, start, points, direction, planes, offset):
+def transmitted_sun(solids, points, direction, planes):
     # A narrow cone softens sampling across cell boundaries.
     side = np.cross(direction, [0, 1, 0])
     side /= max(np.linalg.norm(side), 1e-8)
@@ -58,10 +36,11 @@ def transmitted_sun(grid, start, points, direction, planes, offset):
         ray /= np.linalg.norm(ray)
         if ray[1] <= 0.:
             continue
-        clear = terrain_open(grid, start, points, ray)
-        origins = points[clear] + offset
+        hits, _ = solids.trace(points, ray)
+        clear = hits < 0
+        origins = points[clear]
         rays = np.broadcast_to(ray, origins.shape)
-        visible[clear] += .2 * shell_transmission(origins, rays, planes, offset)
+        visible[clear] += .2 * shell_transmission(origins, rays, planes, solids.offset)
     return visible
 
 
@@ -84,17 +63,25 @@ def bake(layout, cutout, samples):
     x, y, z = (np.arange(lo, hi + spacing, spacing) for lo, hi in axes)
     zz, yy, xx = np.meshgrid(z, y, x, indexing="ij")
     points = np.stack((xx, yy, zz), axis=-1).reshape(-1, 3)
+    solids = terrain_scene(layout, offset)
+    world_points = points + offset
     low = np.array([x[0], y[0], z[0]])
     high = np.array([x[-1], y[-1], z[-1]])
     margins = np.minimum(points - low, high - points)
     taper = np.prod(smooth(margins / [5., 3., 5.]), axis=1)
     local = np.floor(points[:, [0, 2]]).astype(int) - start
     sample = local.clip(0, np.array([nx, nz]) - 1)
-    floor = points[:, 1] > terrain[sample[:, 1], sample[:, 0]] + .2
+    # Use the actual floor below the sample, including under bridges. When
+    # there is no support underneath, keep the rim taper's terrain envelope.
+    down_hits, _ = solids.trace(world_points, [0., -1., 0.])
+    floor = terrain[sample[:, 1], sample[:, 0]]
+    supported = down_hits >= 0
+    floor[supported] = (solids.cells[down_hits[supported], 1] + 1) * .5
+    clear_of_floor = points[:, 1] > floor + .2
     fields = []
     for row in samples:
-        visible = transmitted_sun(terrain, start, points, np.asarray(row["incoming"]), planes, offset)
-        shade = ((1 - visible) * floor).reshape(zz.shape)
+        visible = transmitted_sun(solids, world_points, np.asarray(row["incoming"], dtype=float), planes)
+        shade = ((1 - visible) * clear_of_floor).reshape(zz.shape)
         nearby_shade = gaussian_filter(maximum_filter(shade, size=(5, 3, 5)), .65, mode="constant")
         source = smooth(nearby_shade.reshape(-1) * 1.1) * visible
         fields.append(np.rint(255 * taper * source).astype(np.uint8).reshape(zz.shape))
