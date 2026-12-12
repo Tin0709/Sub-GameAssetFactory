@@ -34,6 +34,8 @@ const NAMED := {
 	"PortableTwilightSky": "twilight_sky_chroma",
 	"PortableDuskFade": "dusk_key_fade",
 	"PortableEveningBalance": "evening_balance",
+	"PortableMoonBalance": "portable_moon_balance",
+	"PortablePoolAir": "lantern_air",
 	"PortableSunCourse": "sun_course_adjustment",
 	"PortableSurfaceSun": "surface_sun",
 	"PortableDayShadow": "day_shadow_shape",
@@ -442,6 +444,7 @@ func _rebuild(_text: String = "") -> void:
 			_add_row(biome, "twilight_sky_chroma")
 			_add_row(biome, "dusk_key_fade")
 			_add_row(biome, "evening_balance")
+			_add_row(biome, "portable_moon_balance")
 			_add_row(biome, "sun_course_adjustment")
 			_add_row(biome, "surface_sun")
 			_add_row(biome, "day_shadow_shape")
@@ -449,6 +452,7 @@ func _rebuild(_text: String = "") -> void:
 			_add_row(biome, "actor-ground-light")
 			_add_row(biome, "lantern")
 			_add_row(biome, "lantern_terrain_shadow")
+			_add_row(biome, "lantern_air")
 			_add_row(biome, "night_leaf_lamp_shoulder")
 			_add_row(biome, "portable_leaf_opening")
 			_add_row(biome, "display_edge_strength")

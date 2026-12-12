@@ -43,6 +43,8 @@ var _player_pool: OmniLight3D
 var _player_pool_sliders := {}
 var _leaf_lamp_slider: HSlider
 var _leaf_opening_slider: HSlider
+var _moon_balance_slider: HSlider
+var _pool_air_slider: HSlider
 var _leaf_radius := 0.
 var _leaf_lamp_strength := 0.
 var _pool_drag_before := 1.
@@ -267,11 +269,16 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 		_dusk_fade_slider = _mix_slider(parent, "PortableDuskFade", &"dusk_key_fade")
 	if _choices.any(func(profile: Profile) -> bool: return profile.has_evening_balance()):
 		_evening_balance_slider = _mix_slider(parent, "PortableEveningBalance", &"evening_balance")
+	if _choices.any(func(p: Profile) -> bool: return p.moon_balance_by_hour != null or p.player_pool_contrast_gain != 1.):
+		_moon_balance_slider = _mix_slider(parent, "PortableMoonBalance", &"portable_moon_balance")
 
 	if _mobile_renderer and _world.geometry.has_imported_leaf_blocks() \
 			and _choices.any(func(p: Profile) -> bool: return p.leaf_opening_radius > 0.):
 		_leaf_opening_slider = _mix_slider(parent, "PortableLeafOpening", &"portable_leaf_opening")
 	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
+		if _choices.any(func(p: Profile) -> bool: return p.player_pool_scatter > 0. and p.spatial_mist):
+			_pool_air_slider = _mix_slider(parent, "PortablePoolAir", &"lantern_air")
+			_pool_air_slider.max_value = 2.
 		if _world.geometry.has_imported_leaf_blocks() and _choices.any(_has_leaf_lamp):
 			_leaf_lamp_slider = _mix_slider(parent, "PortableLeafLamp", &"night_leaf_lamp_shoulder")
 		for effect: StringName in [&"lantern", &"lantern_terrain_shadow"]:
@@ -548,6 +555,12 @@ func _refresh_settings() -> void:
 	if _evening_balance_slider != null:
 		_evening_balance_slider.set_value_no_signal(_world.showcase._lighting_scale(&"evening_balance"))
 		_evening_balance_slider.editable = _profile.has_evening_balance() and _world.look.stage == 2
+	if _moon_balance_slider != null:
+		_moon_balance_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_moon_balance"))
+		_moon_balance_slider.editable = _world.look.stage == 2 and (_profile.moon_balance_by_hour != null \
+			or _profile.player_pool_contrast_gain != 1.)
+	if _pool_air_slider != null:
+		_pool_air_slider.set_value_no_signal(_world.showcase._lighting_scale(&"lantern_air"))
 	if _ambient_tint_slider != null:
 		_ambient_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 		_ambient_tint_slider.editable = _profile.ambient_tint_by_hour != null and _world.look.stage == 2
@@ -937,6 +950,7 @@ func _update_shadow_zoom() -> void:
 
 func refresh_player_pool() -> void:
 	_update_player_pool(_world.showcase.hour)
+	_update_spatial_mist()
 	_refresh_settings()
 
 
@@ -964,6 +978,9 @@ func _update_player_pool(hour: float) -> void:
 			and _world.look.stage == 2 and _world.view_mode == "gameplay":
 		power = clampf(DayNight.sample_curve(_profile.player_pool_by_hour, hour / 24., 0.), 0., 1.) \
 			* _profile.player_pool_energy * _world.showcase._lighting_scale(&"lantern")
+		if is_finite(_profile.player_pool_contrast_gain) and _profile.player_pool_contrast_gain != 1.:
+			power *= lerpf(1., clampf(_profile.player_pool_contrast_gain, 0., 2.),
+				_world.showcase._lighting_scale(&"portable_moon_balance"))
 	_leaf_lamp_strength = 0.
 	if not is_finite(power) or power <= 0.:
 		if _player_pool != null and _player_pool.visible:
@@ -1165,6 +1182,10 @@ func refresh() -> void:
 		_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 	env.ambient_light_color = _profile.evening_sky_color(hour, env.ambient_light_color,
 		_world.showcase._lighting_scale(&"evening_balance"))
+	if _profile.moon_balance_by_hour != null:
+		var moon := _profile.moon_balance_weight(hour, _world.showcase._lighting_scale(&"portable_moon_balance"))
+		sun.light_color = Profile.moon_light_color(sun.light_color, _profile.moon_key_rgb, moon)
+		env.ambient_light_color = Profile.moon_light_color(env.ambient_light_color, _profile.moon_sky_rgb, moon)
 	if _world.ambient != null:
 		_world.ambient.refresh()
 	# Keep the native fallback in the same density range as the spatial mist across the day.
@@ -1419,6 +1440,8 @@ func _owns_finish_compositor(compositor: Compositor) -> bool:
 	return compositor == _finish_compositor
 
 func _update_spatial_mist() -> void:
+	if _pool_air_slider != null:
+		_pool_air_slider.editable = false
 	if not is_instance_valid(_mist):
 		return
 	var camera: Camera3D = _mist.get_parent()
@@ -1446,7 +1469,23 @@ func _update_spatial_mist() -> void:
 			var canopy_ambient := DayNight.sample_curve(_profile.mist_canopy_ambient_by_hour, time, 0.)
 			_mist_sample.canopy_scatter_occlusion = Vector2(
 				canopy_ambient * _world.showcase._lighting_scale(&"mist_canopy_ambient"), subject_depth)
-		_mist.publish(_mist_sample, position, near_layer.z, _world.look.elapsed, true, 0.)
+		# The fog field evaluates point falloff even when the source is dark.
+		# Keep the radius positive and clear both parameters when switching biome or quality.
+		var scatter := _profile.player_pool_scatter
+		var lit: bool = is_finite(scatter) and scatter > 0. and _player_pool != null and _player_pool.visible
+		if _pool_air_slider != null:
+			_pool_air_slider.editable = lit
+		var warm := 0.
+		if lit:
+			warm = _player_pool.light_energy * minf(1., scatter) * _world.showcase._lighting_scale(&"lantern_air")
+		var color := _player_pool.light_color if warm > 0. else Color.BLACK
+		_mist_sample.player_light_color = Vector3(color.r, color.g, color.b)
+		_mist_sample.player_light_weight = warm
+		_mist.recovered_point_kernel = warm > 0.
+		_mist.publish(_mist_sample, position, near_layer.z, _world.look.elapsed, true,
+			_player_pool.omni_range if warm > 0. else 1.)
+		if warm > 0.:
+			_mist.set_warm_emitter(_world.showcase.overhead_light_origin())
 	if _mist_front_slider != null:
 		_mist_front_slider.editable = _mist.visible and _has_mist_front(_profile)
 	if _sunlit_mist_slider != null:
