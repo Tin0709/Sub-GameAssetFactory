@@ -340,9 +340,12 @@ void light() {
 #ifdef GAF_WORLD_TREE_IRRADIANCE
 		if (twilight_leaf_lamp_shoulder > 0.0 && crown_local_lamp_receiver > 0.5
 				&& point_transfer < 1.0 && gaf_is_player_point(LIGHT_IS_DIRECTIONAL, LIGHT_COLOR.b)) {
-			// This is a response of the leaf to the verified hip light.
-			float reflected = dot(incident * ALBEDO, vec3(.2126, .7152, .0722));
-			incident *= 1.0 - twilight_leaf_lamp_shoulder * smoothstep(.002, .025, reflected);
+			incident *= gaf_leaf_lamp_gain(incident, twilight_leaf_lamp_shoulder);
+		}
+#endif
+#ifdef GAF_WORLD_LEAF_BLOCK
+		if (!LIGHT_IS_DIRECTIONAL && leaf_player_lamp.w > 0.0) {
+			incident *= leaf_block_lamp_gain(incident, LIGHT, VERTEX, VIEW_MATRIX);
 		}
 #endif
 		vec3 diffuse_incident = incident;

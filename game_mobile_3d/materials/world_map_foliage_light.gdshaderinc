@@ -29,6 +29,11 @@ void light() {
 		// Foliage face comes from the view-facing normal before artistic smoothing.
 		response += world_foliage_lobe(foliage_face, LIGHT, VIEW, front, foliage_weight, foliage_transmission);
 	}
+#ifdef GAF_WORLD_LEAF_BLOCK
+	if (!LIGHT_IS_DIRECTIONAL && leaf_player_lamp.w > 0.0) {
+		irradiance *= leaf_block_lamp_gain(irradiance * response, LIGHT, VERTEX, VIEW_MATRIX);
+	}
+#endif
 	DIFFUSE_LIGHT += irradiance * response;
 }
 #endif

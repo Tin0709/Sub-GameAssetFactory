@@ -15,6 +15,12 @@ float gaf_path_beam_weight(vec3 to_source_world, vec3 axis) {
 bool gaf_is_player_point(bool directional, float light_blue) {
  return !directional && gaf_point_kernel.w > 0.0 && (!gaf_point_mixed || light_blue > 0.0);
 }
+// Compress incident light before applying the atlas. A brighter texel on the
+// same face keeps its ratio to a darker one, even right next to the lamp.
+float gaf_leaf_lamp_gain(vec3 incident, float strength) {
+ float energy = max(dot(incident, vec3(.2126, .7152, .0722)), 0.0);
+ return inversesqrt(1.0 + 96.0 * strength * energy);
+}
 // Apply the color difference to diffuse reflection at the original luminance.
 vec3 gaf_diffuse_chroma_scale(vec3 albedo, vec3 incident, vec3 factors, float strength) {
  vec3 reflected = albedo * incident;

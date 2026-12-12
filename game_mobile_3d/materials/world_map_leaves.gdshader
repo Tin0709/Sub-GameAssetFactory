@@ -26,6 +26,16 @@ void vertex() {
 	vec2 offset=(world_breeze(world)*0.048+world_passage(root)*0.55)*weight;
 	VERTEX+=inverse(mat3(MODEL_MATRIX))*vec3(offset.x,0.0,offset.y);
 }
+#define GAF_WORLD_LEAF_BLOCK
+#include "res://materials/world_map_point_kernel.gdshaderinc"
+// Map-local lamp position and strength. Match in view space after wind deformation.
+uniform vec4 leaf_player_lamp = vec4(0.0);
+float leaf_block_lamp_gain(vec3 incident, vec3 direction, vec3 position, mat4 view_matrix) {
+	vec3 offset = (view_matrix * vec4(leaf_player_lamp.xyz, 1.0)).xyz - position;
+	float d2 = dot(offset, offset);
+	if (d2 < .000001 || dot(direction, offset) < .9999 * sqrt(d2)) return 1.0;
+	return gaf_leaf_lamp_gain(incident, leaf_player_lamp.w);
+}
 #ifdef GAF_WORLD_FOLIAGE_LIGHT
 #include "res://materials/world_map_foliage_light.gdshaderinc"
 #else
