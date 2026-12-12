@@ -919,7 +919,7 @@ func _use_composed_gait(key: String) -> bool:
 	return key not in LabLocomotion.WALKS and super._use_composed_gait(key)
 
 func _composed_gait_period(key: String, speed: float, state: Dictionary) -> float:
-	if crossbow_equipped and key in LabLocomotion.RUNS and hybrid_motion != null:
+	if hybrid_motion != null and hybrid_motion.uses_crossbow_run(self, key):
 		return hybrid_motion.period(speed, 1.0)
 	if hybrid_motion != null and hybrid_motion.uses_shovel_run(self, key):
 		return hybrid_motion.period(speed, 1.0)
@@ -948,7 +948,7 @@ func _outgoing_locomotion_sampler(key: String, phase: float) -> Callable:
 		if basic_gauntlets_equipped and key in LabLocomotion.RUNS and hybrid_motion != null:
 			_outgoing_locomotion_state.balance_gauntlet_arms = true
 		return outgoing
-	var crossbow_run := crossbow_equipped and key in LabLocomotion.RUNS
+	var crossbow_run: bool = hybrid_motion != null and hybrid_motion.uses_crossbow_run(self, key)
 	var shovel_run: bool = hybrid_motion != null and hybrid_motion.uses_shovel_run(self, key)
 	var cursor := {"clip": key, "phase": phase}
 	_outgoing_locomotion_state = cursor

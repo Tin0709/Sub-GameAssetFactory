@@ -5,14 +5,14 @@ const WALKS := ["Walk", "StrafeLeft", "StrafeRight", "CombatWalk", "CombatStrafe
 const RUNS := ["Run", "CombatRun"]
 # Right-foot contact on the A&S cycle occurs just after the MD2 Walk seam.
 const CROSSBOW_RUN_PHASE_OFFSET := 0.05
-const CROSSBOW_ARM_SWAY_WEIGHT := 0.40
-const CROSSBOW_RUN_CARRY_DIP := PI / 45.0
+const CROSSBOW_UNIT := 1.0 / 16.0
 const SHOVEL_RUN := "PLayer_Shovel_Run"
 const ARM_MIRROR := Basis(Vector3.LEFT, Vector3.UP, Vector3.BACK)
 const Bow := preload("res://scripts/mechanic_lab_bow.gd")
 var _left_arm := -1
 var _right_arm := -1
 var _crossbow_carry: Array[Transform3D] = []
+var _neck := -1
 var _bow_leg_weight := 0.0
 
 func setup(skeleton: Skeleton3D, path: String, target_path: String) -> bool:
@@ -22,8 +22,9 @@ func setup(skeleton: Skeleton3D, path: String, target_path: String) -> bool:
 	_right_arm = rig.find_bone("J_R_Arm")
 	return _left_arm >= 0 and _right_arm >= 0
 
-func set_crossbow_carry(pose: Array[Transform3D]) -> void:
-	_crossbow_carry = pose
+func uses_crossbow_run(actor, key: String) -> bool:
+	return actor.review_clip.is_empty() and key in RUNS and (actor.crossbow_equipped \
+		or (actor.weapon_source_locomotion and actor.clips[key].source_name == "Player_Crossbow_Run"))
 
 func reset() -> void:
 	super.reset()
@@ -54,7 +55,7 @@ func apply(actor, key: String, delta: float) -> void:
 		last_kind = "ShovelActionsStuffRun"
 		_last_stage = actor._jump_stage
 		return
-	if actor.crossbow_equipped and actor.review_clip.is_empty() and key in RUNS:
+	if uses_crossbow_run(actor, key):
 		var duration: float = actor.clips[key].duration
 		phase = fposmod(actor.animation_player.current_animation_position / duration, 1.0)
 		phase_hz = actor._playback_speed / duration
@@ -142,22 +143,41 @@ func _apply_bow_stride(actor, delta: float) -> void:
 		var duration: float = actor.clips.Walk.duration
 		actor._dispatch_locomotion_events("Walk", before * duration, phase_advanced * duration, delta)
 
+func _prepare_crossbow_run() -> void:
+	# ACT grounded sprint + ordinary carry, mirrored for the Lab's J_L_Hand
+	# socket. Keep the rig's hand, scale and recoil helpers at rest.
+	_neck = rig.find_bone("J_Neck")
+	_crossbow_carry = _native_rest.duplicate()
+	_crossbow_carry[_left_arm] = _carry_arm(_left_arm, Vector3(-30, 15, -15), Vector3.ZERO)
+	_crossbow_carry[_right_arm] = _carry_arm(_right_arm, Vector3(-70, -56, -20), Vector3(0.3, 1.2, 0.3))
+	var item := rig.find_bone("J_L_Weapon")
+	_crossbow_carry[item].basis = Basis(Vector3.UP, deg_to_rad(-16.0))
+
+func _carry_arm(bone: int, angles: Vector3, offset: Vector3) -> Transform3D:
+	# Chest-local axes are lateral, forward and down. The ACT shoulder
+	# pivot is one pixel below the pivot on this skeleton.
+	var rotation := Basis.from_euler(angles * (PI / 180.0), EULER_ORDER_YZX)
+	var pivot := Vector3.BACK * CROSSBOW_UNIT
+	var origin := _native_rest[bone].origin + offset * CROSSBOW_UNIT + pivot - rotation * pivot
+	return Transform3D(rotation, origin)
+
 func crossbow_run_pose(cycle: float) -> Array[Transform3D]:
+	if _crossbow_carry.is_empty():
+		_prepare_crossbow_run()
 	var pose := run_pose(cycle)
-	# Transfer the alternating A&S arm swing to the paired MD2 grip.
-	# Rotate around the line through both shoulders. Each shoulder stays
-	# seated and the two hands share one rigid rotation with the weapon.
-	var left_axis := pose[_left_arm].basis.z
-	var right_axis := pose[_right_arm].basis.z
-	var swing := (atan2(right_axis.y, right_axis.z) - atan2(left_axis.y, left_axis.z)) * 0.5
-	# Keep both entire arm branches from the same MD2 carry frame. This
-	# keeps the hand and weapon helpers fixed relative to their paired grip.
+	# The hold cancels the alternating arm swings and keeps 20% of
+	# sprint yaw. Counter-rotate the neck to preserve the source gaze.
+	var chest := pose[_body_bone].basis
+	var yaw := atan2(chest.x.y, chest.x.x)
+	var carry := Basis(Vector3.BACK, deg_to_rad(-12.0) + yaw * 0.2)
+	pose[_body_bone].basis = carry
+	pose[_neck].basis = carry.transposed() * chest * pose[_neck].basis
 	for bone in _arm_bones:
 		pose[bone] = _crossbow_carry[bone]
-	var shoulder_axis := (pose[_left_arm].origin - pose[_right_arm].origin).normalized()
-	var sway := Basis(shoulder_axis, CROSSBOW_RUN_CARRY_DIP + swing * CROSSBOW_ARM_SWAY_WEIGHT)
-	for bone in [_left_arm, _right_arm]:
-		pose[bone].basis = sway * pose[bone].basis
+	# Both palms share the same vertical contact/rebound channel.
+	var lift := 0.5 * CROSSBOW_UNIT * cos(TAU * 2.0 * (cycle + CROSSBOW_RUN_PHASE_OFFSET))
+	pose[_left_arm].origin.z += lift
+	pose[_right_arm].origin.z += lift
 	return pose
 
 func run_pose(cycle: float) -> Array[Transform3D]:
