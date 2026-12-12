@@ -99,6 +99,7 @@ var _grove_coverage_applied := false
 var _leaf_sampling_applied := false
 var _leaf_source_textures: Dictionary[ShaderMaterial, Texture2D] = {}
 var _leaf_player_lamp := Vector4.ZERO
+var _leaf_opening := Vector4.ZERO
 var _oak_root_beds_requested := false
 var _oak_root_sites := PackedVector4Array()
 var _atmosphere_requested := false
@@ -914,6 +915,13 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 		variants[key] = shader
 	return variants[key]
 
+func set_leaf_opening(state: Vector4) -> void:
+	if state == _leaf_opening:
+		return
+	_leaf_opening = state
+	for material in _leaf_source_textures:
+		material.set_shader_parameter("leaf_opening", state)
+
 func set_leaf_player_lamp(state: Vector4) -> void:
 	if state == _leaf_player_lamp:
 		return
@@ -949,6 +957,8 @@ func _apply_review_shaders() -> void:
 			if params[parameter] != null: material.set_shader_parameter(parameter, params[parameter])
 		if leaves:
 			material.set_shader_parameter("leaf_player_lamp", _leaf_player_lamp)
+			if level._uses_portable_biome():
+				material.set_shader_parameter("leaf_opening", _leaf_opening)
 			material.set_shader_parameter("atlas", LEAF_SAMPLING_TEXTURE if _leaf_sampling_applied else _leaf_source_textures[material])
 		if transmit:
 			var strength := 0.2652 if leaves else (0.1248 if plant_kind == 0 else 0.1794)

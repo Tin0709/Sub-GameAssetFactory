@@ -590,6 +590,8 @@ func refresh_terrain_cutaway(focus: Vector3, delta: float = 0.) -> void:
 	var wanted: float = geometry.cutaway_visibility(focus, camera) if view_mode == "gameplay" else 0.
 	_cutaway_visibility = move_toward(_cutaway_visibility, wanted, delta * CUTAWAY_BLEND_SPEED) if delta > 0. else wanted
 	geometry.update_cutaway(focus, camera.global_position, true, _cutaway_visibility)
+	if biome_controller != null and geometry.has_imported_leaf_blocks():
+		biome_controller.follow_leaf_opening(focus, camera)
 
 
 func set_review_view(mode: String) -> void:

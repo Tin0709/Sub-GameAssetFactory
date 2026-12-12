@@ -393,6 +393,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"crown_ambient_depth": ["Chiều sâu bóng trên tán", 1.],
 	&"twilight_leaf_lamp_shoulder": ["Dịu ánh đèn hông trên lá lúc chạng vạng", 1.],
 	&"night_leaf_lamp_shoulder": ["Dịu ánh đèn hông trên lá ban đêm", 1.],
+	&"portable_leaf_opening": ["Mở tán lá trước nhân vật", 1.],
 	&"canopy_direct_softness": ["Dịu nắng trên tán cao", 1.],
 	&"dawn_canopy_response": ["Chiều sâu tán lá buổi sáng", 1.],
 	&"late_canopy_sun": ["Dịu nắng còn lại khi lên đèn", 1.],
@@ -430,7 +431,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 265
+const LIGHTING_MIX_VERSION := 266
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -4142,6 +4143,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 265 and effect == &"canopy_cue_shape":
 			missing_value = 0.
+		if version < 266 and effect == &"portable_leaf_opening":
+			missing_value = 0.
 		if version < 262 and effect == &"turf_sun_balance":
 			missing_value = 0.
 		if version < 261 and effect == &"grass_blade_color":
@@ -4173,7 +4176,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect in [&"lantern", &"lantern_terrain_shadow", &"night_leaf_lamp_shoulder"] and level.biome_controller != null:
 		level.biome_controller.refresh_player_pool()
 		return
-	if changed_effect == &"portable_shadow_edge":
+	if changed_effect in [&"portable_shadow_edge", &"portable_leaf_opening"]:
 		if level.biome_controller != null:
 			level.biome_controller.refresh()
 		return
@@ -5624,7 +5627,7 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 	_build_lighting_presets(box, true)
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
 		if effect in [&"actor_ground_light", &"mist_midground_clearance", &"day_shadow_shape", &"portable_shadow_edge",
-				&"portable_stone_penumbra", &"portable_terrain_irradiance", &"portable_wall_sky_tint"]:
+				&"portable_stone_penumbra", &"portable_terrain_irradiance", &"portable_wall_sky_tint", &"portable_leaf_opening"]:
 			continue
 		if effect == &"sun_course_adjustment" and (_biome_profile == null or not _biome_profile.has_afternoon_zenith_pacing()):
 			continue

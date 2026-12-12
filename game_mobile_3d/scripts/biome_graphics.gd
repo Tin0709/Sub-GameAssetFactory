@@ -42,6 +42,8 @@ var _actor_ground_light: ActorGroundLight
 var _player_pool: OmniLight3D
 var _player_pool_sliders := {}
 var _leaf_lamp_slider: HSlider
+var _leaf_opening_slider: HSlider
+var _leaf_radius := 0.
 var _leaf_lamp_strength := 0.
 var _pool_drag_before := 1.
 var _pool_shadow := 0.
@@ -266,6 +268,9 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 	if _choices.any(func(profile: Profile) -> bool: return profile.has_evening_balance()):
 		_evening_balance_slider = _mix_slider(parent, "PortableEveningBalance", &"evening_balance")
 
+	if _mobile_renderer and _world.geometry.has_imported_leaf_blocks() \
+			and _choices.any(func(p: Profile) -> bool: return p.leaf_opening_radius > 0.):
+		_leaf_opening_slider = _mix_slider(parent, "PortableLeafOpening", &"portable_leaf_opening")
 	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
 		if _world.geometry.has_imported_leaf_blocks() and _choices.any(_has_leaf_lamp):
 			_leaf_lamp_slider = _mix_slider(parent, "PortableLeafLamp", &"night_leaf_lamp_shoulder")
@@ -546,6 +551,10 @@ func _refresh_settings() -> void:
 	if _ambient_tint_slider != null:
 		_ambient_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 		_ambient_tint_slider.editable = _profile.ambient_tint_by_hour != null and _world.look.stage == 2
+	if _leaf_opening_slider != null:
+		_leaf_opening_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_leaf_opening"))
+		_leaf_opening_slider.editable = _profile.leaf_opening_radius > 0. and _world.look.stage == 2 \
+			and _world.view_mode == "gameplay"
 	if _leaf_lamp_slider != null:
 		_leaf_lamp_slider.set_value_no_signal(_world.showcase._lighting_scale(&"night_leaf_lamp_shoulder"))
 		_leaf_lamp_slider.editable = _has_leaf_lamp(_profile) and quality != Quality.ESSENTIAL and _world.look.stage == 2
@@ -931,6 +940,20 @@ func refresh_player_pool() -> void:
 	_refresh_settings()
 
 
+func follow_leaf_opening(focus: Vector3, camera: Camera3D) -> void:
+	var enabled := _leaf_radius > 0. and _world.view_mode == "gameplay" and camera.is_current()
+	_world.look.set_leaf_opening(Vector4(focus.x, focus.y + .92, focus.z, _leaf_radius) \
+		if enabled else Vector4.ZERO)
+
+func _refresh_leaf_opening() -> void:
+	if not _mobile_renderer or not _world.geometry.has_imported_leaf_blocks():
+		return
+	_leaf_radius = 0.
+	if _world.look.stage == 2 and is_finite(_profile.leaf_opening_radius):
+		_leaf_radius = clampf(_profile.leaf_opening_radius, 0., 1.) \
+			* _world.showcase._lighting_scale(&"portable_leaf_opening")
+	follow_leaf_opening(_world.presentation.player_position(), _world.get_node("Camera3D"))
+
 func _has_leaf_lamp(profile: Profile) -> bool:
 	return profile.player_pool_by_hour != null and is_finite(profile.night_leaf_lamp_shoulder_strength) \
 		and profile.night_leaf_lamp_shoulder_strength > 0.
@@ -1045,6 +1068,7 @@ func _ambient_rgb(hour: float) -> Vector3:
 
 func refresh() -> void:
 	var hour: float = _world.showcase.hour
+	_refresh_leaf_opening()
 	_update_actor_ground_light(hour)
 	_update_player_pool(hour)
 	_update_grass_root_contact()

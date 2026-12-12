@@ -16,7 +16,15 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D atlas : source_color, filter_nearest, repeat_disable;
 #endif
 uniform vec4 albedo_tint : source_color = vec4(1.0);
+#ifdef GAF_PORTABLE_LEAF_LAMP
+// Focus and opening radius in world units, independent of the night lamp.
+uniform vec4 leaf_opening = vec4(0.0);
+varying vec3 leaf_focus_view;
+#endif
 void vertex() {
+#ifdef GAF_PORTABLE_LEAF_LAMP
+	leaf_focus_view = (VIEW_MATRIX * vec4(leaf_opening.xyz, 1.0)).xyz;
+#endif
 	vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 	leaf_world=world;
 	// Same continuous field and base for all touching blocks, including half blocks.
@@ -58,6 +66,19 @@ void light() {
 void fragment() {
 	leaf_to_lamp = (VIEW_MATRIX * vec4(leaf_player_lamp.xyz, 1.0)).xyz - VERTEX;
 	vec4 source=texture(atlas,UV)*albedo_tint;
+#ifdef GAF_PORTABLE_LEAF_LAMP
+	// Compare depth against the upright body, not a single plane at its waist.
+	// Preserve the original shadow caster, rear leaves and all other geometry.
+	if (!IN_SHADOW_PASS && leaf_opening.w > 0.0) {
+		vec3 offset = VERTEX - leaf_focus_view;
+		vec3 up_view = VIEW_MATRIX[1].xyz;
+		float height = clamp(offset.y / max(up_view.y, 0.01), -0.48, 0.60);
+		offset -= up_view * height;
+		float radius = leaf_opening.w * smoothstep(0.02, 0.35, offset.z);
+		float r2 = radius * radius;
+		source.a *= smoothstep(0.5 * r2, r2 + 0.00001, dot(offset.xy, offset.xy));
+	}
+#endif
 	ALBEDO=source.rgb;
 #ifdef GAF_WORLD_DIRECT_CLOUD
 	cloud_transmission=world_cloud_shade(leaf_world);

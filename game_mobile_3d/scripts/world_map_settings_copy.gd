@@ -11,6 +11,7 @@ const TABS := [
 
 const ITEMS := {
 	"twilight_leaf_lamp_shoulder": ["Dịu ánh đèn hông trên lá lúc chạng vạng", "Soften lantern highlights on leaves at twilight", "Dịu phần sáng nhất do đèn hông chiếu lên lá. Đèn trên đất, đá, nhân vật và vỏ cây dùng đường chiếu sáng hiện có.", "Chọn 19:30 và đứng cạnh một cây thấp ở đồng cỏ. So 0% với 100% mặc định. Mức giảm về 0 ở trưa và chuyển dần sang thiết lập ban đêm."],
+	"portable_leaf_opening": ["Mở tán lá trước nhân vật", "Open leaves in front of the player", "Vén lá vừa đủ để thấy nhân vật đi sau bụi cây. Bóng lá trên mặt đất vẫn được giữ nguyên.", "Đứng sau bụi lá trên map nhập. Kéo về 0% để giữ nguyên tán, tăng dần nếu lá che mất thân người."],
 	"night_leaf_lamp_shoulder": ["Dịu ánh đèn hông trên lá ban đêm", "Soften lantern highlights on leaves at night", "Giảm phần sáng gắt trên tán cây gần nhân vật để thấy rõ vân lá. Đất, đá và nhân vật giữ ánh đèn hiện có.", "Chọn 22:00, đứng sát khối lá rồi kéo về 0% để so sánh. Trên map nhập, thanh này có tác dụng khi đèn nhân vật sáng."],
 	"actor_twilight_view_fill": ["Dịu ánh bù trên Valorie lúc chạng vạng", "Dusk character fill",
 		"Giảm nhẹ ánh bù hướng camera trên mặt khuất nắng để giữ chiều sâu. Phần đỉnh mũ vẫn nhận đủ ánh từ đèn hông.",
