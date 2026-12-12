@@ -379,7 +379,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"canopy_player_cue": ["Dáng nhân vật sau tán", 1.],
 	&"canopy_cue_day_tone": ["Dịu sắc dáng sau tán ban ngày", 1.],
 	&"canopy_cue_clarity": ["Độ rõ dáng sau tán ban ngày", 1.],
-	&"canopy_cue_shape": ["Khối sáng trên dáng sau tán", 1.],
+	&"canopy_cue_shape": ["Ánh sáng trên phần bị cây che", 1.],
 	&"canopy_cue_softness": ["Dịu dáng xanh khi nhìn gần", 1.],
 	&"player_sun_shoulder": ["Dịu nắng trên nhân vật", .4],
 	&"actor_sunset_sun_shoulder": ["Dịu nắng thấp trên nhân vật", 1.],
@@ -3108,8 +3108,12 @@ func canopy_cue_opacity_scale(zoom: float) -> float:
 func canopy_cue_clarity_weight() -> float:
 	return _lighting_scale(&"canopy_cue_clarity") * _canopy_cue_daylight_mix()
 
+func _has_canopy_cue_shape() -> bool:
+	return _biome_profile != null and _biome_profile.canopy_cue_shape_by_hour != null \
+		and _biome_profile.canopy_cue_shape_by_hour.point_count > 0
+
 func canopy_cue_shape_weight() -> float:
-	if _biome_profile == null or _balanced_preview or atmosphere_review != "combined":
+	if not _has_canopy_cue_shape() or _balanced_preview or atmosphere_review != "combined":
 		return 0.
 	var shape := DayNight.sample_curve(_biome_profile.canopy_cue_shape_by_hour, hour / 24., 0.)
 	return clampf(shape, 0., 1.) * _lighting_scale(&"canopy_cue_shape") if is_finite(shape) else 0.
@@ -4411,7 +4415,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		if effect == &"forest_replay_surface_bounce":
 			slider.editable = slider.editable and forest_replay.surface_available(level)
 		if effect in [&"canopy_player_cue", &"canopy_cue_day_tone", &"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape"]:
-			slider.editable = slider.editable and level.canopy_player_cue.available(level)
+			slider.editable = slider.editable and level.canopy_player_cue.available(level) \
+				and (effect != &"canopy_cue_shape" or _has_canopy_cue_shape())
 		if effect == &"forest_path_placement":
 			slider.editable = slider.editable and level.forest_path_light_offset.is_finite() \
 				and not level.forest_path_light_offset.is_zero_approx()
@@ -5666,7 +5671,8 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 		if effect == &"kai_twilight_ground_bounce":
 			slider.editable = not _balanced_preview and _kai_twilight_ground_bounce_editable()
 		if effect in [&"canopy_player_cue", &"canopy_cue_day_tone", &"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape"]:
-			slider.editable = level.canopy_player_cue.available(level)
+			slider.editable = level.canopy_player_cue.available(level) \
+				and (effect != &"canopy_cue_shape" or _has_canopy_cue_shape())
 		if effect == &"dawn_canopy_response":
 			slider.editable = not _balanced_preview and _dawn_canopy_available()
 		if effect == &"crown_ambient_depth":
