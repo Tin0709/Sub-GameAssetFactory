@@ -1440,15 +1440,19 @@ func _owns_finish_compositor(compositor: Compositor) -> bool:
 	return compositor == _finish_compositor
 
 func _update_spatial_mist() -> void:
-	if _pool_air_slider != null:
-		_pool_air_slider.editable = false
 	if not is_instance_valid(_mist):
+		if _pool_air_slider != null:
+			_pool_air_slider.editable = false
 		return
 	var camera: Camera3D = _mist.get_parent()
 	_mist.visible = _allow_spatial_mist and _fog_enabled and not _mist_sample.is_empty() \
 		and _world.look.stage == 2 and _world.view_mode == "gameplay" \
 		and camera.projection == Camera3D.PROJECTION_ORTHOGONAL and camera.is_current() \
 		and _mist.failure().is_empty()
+	var scatter := _profile.player_pool_scatter
+	var lit: bool = _mist.visible and is_finite(scatter) and scatter > 0. and _player_pool != null and _player_pool.visible
+	if _pool_air_slider != null:
+		_pool_air_slider.editable = lit
 	if _mist.visible:
 		var position: Vector3 = _world.presentation.player_position()
 		var subject_depth := -camera.global_basis.z.dot(position - camera.global_position)
@@ -1471,10 +1475,6 @@ func _update_spatial_mist() -> void:
 				canopy_ambient * _world.showcase._lighting_scale(&"mist_canopy_ambient"), subject_depth)
 		# The fog field evaluates point falloff even when the source is dark.
 		# Keep the radius positive and clear both parameters when switching biome or quality.
-		var scatter := _profile.player_pool_scatter
-		var lit: bool = is_finite(scatter) and scatter > 0. and _player_pool != null and _player_pool.visible
-		if _pool_air_slider != null:
-			_pool_air_slider.editable = lit
 		var warm := 0.
 		if lit:
 			warm = _player_pool.light_energy * minf(1., scatter) * _world.showcase._lighting_scale(&"lantern_air")
