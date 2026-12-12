@@ -76,7 +76,8 @@ void fragment() {
 		offset -= up_view * height;
 		float radius = leaf_opening.w * smoothstep(0.02, 0.35, offset.z);
 		float r2 = radius * radius;
-		source.a *= smoothstep(0.5 * r2, r2 + 0.00001, dot(offset.xy, offset.xy));
+		// Equal bias keeps the centre fully covered when the leaf is behind the player.
+		source.a *= smoothstep(0.5 * r2, r2 + 0.00001, dot(offset.xy, offset.xy) + 0.00001);
 	}
 #endif
 	ALBEDO=source.rgb;
