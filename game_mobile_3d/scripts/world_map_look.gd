@@ -859,9 +859,13 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 		and level._uses_portable_biome() and level.stone_shelf_corners != null \
 		and RenderingServer.get_current_rendering_method() == "mobile" \
 		and original in [PRESET.ground_shader, PRESET.cutaway_shader]
-	if not (direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance or plant_sky): return original
+	var portable_leaf_lamp := original == PRESET.leaves_shader and stage == 2 and not _flat_lab \
+		and RenderingServer.get_current_rendering_method() == &"mobile" and level._uses_portable_biome()
+	if not (direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance or plant_sky or portable_leaf_lamp): return original
 	var flat_turf := _flat_lab and direct and original == PRESET.ground_shader
 	var key := Vector4i(int(direct), int(canopy), int(foliage), int(filtered_leaves) | (int(bounce) << 1) | (int(terrain_sky) << 2) | (int(spatial)<<3) | (int(grove_coverage) << 4) | (int(tree_sky) << 5) | (int(grove_cue) << 6) | (int(flat_turf) << 7) | (int(portable_shelf) << 8) | (int(portable_irradiance) << 9) | (int(plant_sky) << 10))
+	if portable_leaf_lamp:
+		key.w |= 1 << 11
 	var variants: Dictionary = _shader_variants.get_or_add(original, {})
 	if not variants.has(key):
 		var shader := Shader.new()
@@ -874,6 +878,8 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 			defines += "\n#define GAF_WORLD_DIRECT_CLOUD"
 		if filtered_leaves:
 			defines += "\n#define GAF_WORLD_LEAF_SAMPLING"
+		if portable_leaf_lamp:
+			defines += "\n#define GAF_PORTABLE_LEAF_LAMP"
 		if grove_coverage:
 			defines += "\n#define GAF_GROVE_REVEAL_COVERAGE"
 		if grove_cue:

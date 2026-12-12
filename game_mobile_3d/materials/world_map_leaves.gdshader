@@ -41,6 +41,17 @@ float leaf_block_lamp_gain(vec3 incident, vec3 direction, vec3 position, mat4 vi
 #else
 #ifdef GAF_WORLD_DIRECT_CLOUD
 #include "res://materials/world_map_direct_cloud.gdshaderinc"
+#elif defined(GAF_PORTABLE_LEAF_LAMP)
+// The portable preset normally uses the built-in Lambert path without a
+// cloud or transmission pass. Keep that response for all other lights.
+void light() {
+	float front = max(dot(NORMAL, LIGHT), 0.0);
+	vec3 incident = LIGHT_COLOR * (ATTENUATION * front / PI);
+	if (!LIGHT_IS_DIRECTIONAL && leaf_player_lamp.w > 0.0) {
+		incident *= leaf_block_lamp_gain(incident, LIGHT, VERTEX, VIEW_MATRIX);
+	}
+	DIFFUSE_LIGHT += incident;
+}
 #endif
 #endif
 
