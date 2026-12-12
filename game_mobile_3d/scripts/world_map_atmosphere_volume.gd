@@ -26,6 +26,15 @@ var compositor_owned:Callable
 var medium_state:Callable
 var light_provider:Callable
 var path_light_provider: Callable
+var lantern_blockers: Callable
+var lantern_light: OmniLight3D
+
+func _lantern_grid() -> PackedByteArray:
+ if not is_instance_valid(lantern_light) or not lantern_light.shadow_enabled or not lantern_light.visible \
+   or not lantern_blockers.is_valid() or _profile.get("player_light_weight",0.)<=0.:
+  return PackedByteArray()
+ return lantern_blockers.call(_actor+Vector3.UP*1.4,lantern_light.shadow_opacity)
+
 var _variants:Dictionary={}
 var _bound_materials:Dictionary={}
 var _owned_compositor:Compositor
@@ -212,7 +221,7 @@ func _process(_delta:float)->void:
      _profile.get("ground_haze", PackedFloat32Array()) if near_layer.y > 0. else PackedFloat32Array(),
      _profile.get("entry_scatter_gain", 0.) if near_layer.y > 0. else 0.,
      _sky_parameters(), _profile.get("entry_depth_balance", 0.), _profile.get("rear_ambient", PackedFloat32Array()),
-     _profile.get("near_clearance", 0.), schedule, overlap)
+     _profile.get("near_clearance", 0.), schedule, overlap, _lantern_grid())
    else:
     effect.configure_with_mist_regions(data.to_byte_array(),size,noise.get_rid(),light_rid,path,local,additional)
   else:

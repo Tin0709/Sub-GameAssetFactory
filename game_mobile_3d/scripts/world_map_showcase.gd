@@ -796,6 +796,8 @@ func _setup_atmosphere() -> void:
 		_player_light.omni_range=forest.player_range;_player_light.omni_attenuation=2.;_player_light.position.y=1.4
 		level.player.add_child(_player_light)
 		mist=preload("res://scripts/world_map_atmosphere_volume.gd").new();level.get_node("Camera3D").add_child(mist);mist.setup();mist.material_provider=_mist_materials;mist.medium_state=_mist_state;mist.path_light_provider=_path_air_source;mist.compositor_owned=func(c):return c==level.look._exposure_compositor
+		mist.lantern_light = _player_light
+		mist.lantern_blockers = level.geometry.mist_blockers
 	grade_review=preload("res://scripts/world_map_grade_review.gd").new();add_child(grade_review);grade_review.setup(self)
 	phase_finish=PHASE_FINISH.new();add_child(phase_finish);phase_finish.setup(self)
 

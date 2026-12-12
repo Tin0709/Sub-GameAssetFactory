@@ -15,6 +15,7 @@ const GROUND_HAZE_BYTES := 32
 const REAR_AMBIENT_BYTES := 32
 const SKY_AIR_BYTES := 48
 const NEAR_CLEARANCE_BYTES := 16
+const LANTERN_GRID_BYTES := 16 + 36 * 16
 const MAX_NEAR_CLEARANCE := .85
 const MAX_DEPTH_SCATTER_GAIN := 6.0
 const MAX_DEPTH_OPTICAL_GAIN := .85
@@ -34,6 +35,7 @@ var _path_parameters := PackedByteArray()
 var _local_mist_parameters := PackedByteArray()
 var _additional_mist_parameters := PackedByteArray()
 var _overlap_mist_parameters := PackedByteArray()
+var _lantern_grid := PackedByteArray()
 var _depth_scatter_parameters := PackedByteArray()
 var _ground_haze_parameters := PackedByteArray()
 var _rear_ambient_parameters := PackedByteArray()
@@ -73,7 +75,7 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 		depth_scatter_ramp: float = DEPTH_SCATTER_RAMP_M, ground_haze := PackedFloat32Array(),
 		entry_scatter_gain: float = 0., sky_air := PackedFloat32Array(), entry_depth_balance := 0.,
 		rear_ambient := PackedFloat32Array(), near_clearance := 0., depth_schedule := Vector3.ZERO,
-		overlap_mist := PackedFloat32Array()) -> void:
+		overlap_mist := PackedFloat32Array(), lantern_grid := PackedByteArray()) -> void:
 	var path_bytes := path_light.to_byte_array()
 	if path_bytes.size() == LEGACY_PATH_SOURCE_BYTES:
 		path_bytes.resize(PATH_SOURCE_BYTES)
@@ -134,6 +136,7 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 	_local_mist_parameters = local_bytes
 	_additional_mist_parameters = additional_bytes
 	_overlap_mist_parameters = overlap_bytes
+	_lantern_grid = lantern_grid if lantern_grid.size() == LANTERN_GRID_BYTES else PackedByteArray()
 	_depth_scatter_parameters = depth_bytes
 	_ground_haze_parameters = ground_haze_bytes
 	_rear_ambient_parameters = rear_ambient_bytes
@@ -225,7 +228,7 @@ func _build(rd:RenderingDevice,size:Vector2i,noise:RID,light:RID)->bool:
 	if not _ensure_pipeline(rd):
 		return false
 	var parameter_size := GPU_PARAMETER_BYTES + 3 * LOCAL_MIST_BYTES + DEPTH_SCATTER_BYTES + GROUND_HAZE_BYTES + REAR_AMBIENT_BYTES \
-		+ _directional_byte_count() + NEAR_CLEARANCE_BYTES
+		+ _directional_byte_count() + NEAR_CLEARANCE_BYTES + LANTERN_GRID_BYTES
 	if directional_grid != null and directional_response_provider.is_valid():
 		parameter_size += 16
 	if sky_grid != null:
@@ -302,6 +305,7 @@ func _render_callback(kind:int,data:RenderData)->void:
 	var local_parameters := _local_mist_parameters
 	var additional_parameters := _additional_mist_parameters
 	var overlap_parameters := _overlap_mist_parameters
+	var lantern_grid := _lantern_grid
 	var depth_scatter_parameters := _depth_scatter_parameters
 	var ground_haze_parameters := _ground_haze_parameters
 	var rear_ambient_parameters := _rear_ambient_parameters
@@ -327,6 +331,11 @@ func _render_callback(kind:int,data:RenderData)->void:
 	parameters.append_array(sky_parameters)
 	parameters.append_array(near_clearance_parameters)
 	parameters.append_array(overlap_parameters)
+	if lantern_grid.is_empty():
+		# Zero the enable flag even after a previously lit frame.
+		parameters.resize(parameters.size() + 16)
+	else:
+		parameters.append_array(lantern_grid)
 	rd.buffer_update(_buffer,0,parameters.size(),parameters)
 	var list:=rd.compute_list_begin();rd.compute_list_bind_compute_pipeline(list,_pipeline);rd.compute_list_bind_uniform_set(list,_uniform,0)
 	rd.compute_list_dispatch(list,ceili(size.x/8.),ceili(size.y/8.),1);rd.compute_list_end()

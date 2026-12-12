@@ -1379,6 +1379,7 @@ func _prepare_spatial_mist(env: Environment, clear_fog_color: Color, time: float
 		_mist = MistVolume.new()
 		camera.add_child(_mist)
 		_mist.setup()
+		_mist.lantern_blockers = _world.geometry.mist_blockers
 		_mist.set_sky_field(_world.mist_sky_field)
 		if _sunlit_mist != null:
 			_mist.effect.directional_grid = _sunlit_mist.texture
@@ -1485,6 +1486,7 @@ func _update_spatial_mist() -> void:
 		_mist_sample.player_light_color = Vector3(color.r, color.g, color.b)
 		_mist_sample.player_light_weight = warm
 		_mist.recovered_point_kernel = warm > 0.
+		_mist.lantern_light = _player_pool if warm > 0. else null
 		_mist.publish(_mist_sample, position, near_layer.z, _world.look.elapsed, true,
 			_player_pool.omni_range if warm > 0. else 1.)
 		if warm > 0.:

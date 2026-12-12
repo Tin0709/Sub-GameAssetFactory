@@ -24,6 +24,8 @@ var build_errors: Array[String] = []
 var _palette: Array = []
 var _offset := Vector3.ZERO
 var _occupied_halves: Dictionary[Vector3i, bool] = {}
+var _mist_grid_center := Vector3i.ZERO
+var _mist_grid := PackedByteArray()
 var _leaf_halves: Dictionary[Vector3i, Vector3i] = {}
 var _leaf_cluster_roots: Dictionary[Vector3i, float] = {}
 var _parts: Dictionary = {}
@@ -110,6 +112,7 @@ func _clear_geometry() -> void:
 		child.queue_free()
 	cells.clear()
 	_occupied_halves.clear()
+	_mist_grid.clear()
 	_leaf_halves.clear()
 	_leaf_cluster_roots.clear()
 	_parts.clear()
@@ -573,6 +576,36 @@ func _build_multimeshes(chunk: Vector2i, origin: Vector3, kind: String, placemen
 var _current_cloud_time:=0.0
 var cutaway_shader: Shader = LOOK_PRESET.cutaway_shader
 var _cutaway_weight := 1.
+
+
+## One 24-bit column per square metre around the lantern. Only terrain casts
+## these shadows. Snap the cache, not the emitter, and leave a half metre guard.
+func mist_blockers(source: Vector3, strength: float) -> PackedByteArray:
+	if strength <= 0. or not is_finite(strength) or not source.is_finite() \
+			or _occupied_halves.is_empty() or not global_basis.is_equal_approx(Basis.IDENTITY):
+		return PackedByteArray()
+	var origin := global_position + _offset
+	var center := Vector3i((source - origin).round())
+	var first := center - Vector3i(6, 6, 6)
+	if _mist_grid.is_empty() or center != _mist_grid_center:
+		_mist_grid_center = center
+		_mist_grid.resize(16 + 144 * 4)
+		for z in 12:
+			for x in 12:
+				var flags := 0
+				var cell := Vector3i(first.x + x, first.y * 2, first.z + z)
+				for half in 24:
+					if _occupied_halves.has(cell):
+						flags |= 1 << half
+					cell.y += 1
+				_mist_grid.encode_u32(16 + (z * 12 + x) * 4, flags)
+	var corner := origin + Vector3(first)
+	var payload := _mist_grid.duplicate()
+	payload.encode_float(0, corner.x)
+	payload.encode_float(4, corner.y)
+	payload.encode_float(8, corner.z)
+	payload.encode_float(12, minf(strength, 1.))
+	return payload
 
 
 ## Limit an overhead emitter against the same solid half-blocks that cast shadows.
