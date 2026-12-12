@@ -228,6 +228,7 @@ var _stagger_roll_contact_frame := -2
 var _stagger_roll_contact_wall := RID()
 var _stagger_roll_contact_normal := Vector3.ZERO
 var _stagger_roll_contact_kind := StaggerRollContact.FORECAST
+var _stagger_hand_slide := false
 var _stagger_roll_brace_frame := -10
 var _stagger_roll_brace_wall := RID()
 var _stagger_roll_brace_normal := Vector3.ZERO
@@ -751,6 +752,7 @@ func _stagger_support_offset(floor: Node, measure_footprint := false) -> Vector2
 
 
 func _restore_stagger_slip_friction() -> void:
+	_stagger_hand_slide = false
 	if not _stagger_slip_original_friction.is_empty():
 		var chest: PhysicalBone3D = bodies.Chest
 		# Let a slow, already supported roll use the ordinary floor correction.
@@ -2940,6 +2942,22 @@ func _stagger_roll_braced_at_wall() -> bool:
 	return false
 
 
+# A hand sliding down a wall can hit the floor between solver contacts
+# while a foot still supports the body. Only accept a real side contact.
+func _sliding_hand_hit_floor() -> bool:
+	var floor := _flat_floor.get_parent() as StaticBody3D
+	if floor == null or not (_body_supported_by(bodies["Leg.L"], floor) or _body_supported_by(bodies["Leg.R"], floor)):
+		return false
+	for part in _source_anchor_projections:
+		if part.name != "Arm.L" and part.name != "Arm.R":
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(part.rid)
+		if state != null and state.linear_velocity.y < STAGGER_WALL_ROLL_FAST_DESCENT \
+				and _flat_floor_overlap(part, state) > STAGGER_SLIP_FOOT_OVERLAP and _has_fixed_wall_contact(state):
+			return true
+	return false
+
+
 # Keep a deep foot correction local for one step if the head is still
 # pinned to the same face, or the arm is transferring weight to the floor.
 # This never renews the wall brace or counts as landing.
@@ -3020,6 +3038,10 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 	if not stagger_wall_roll and not floor_landing_confirmed and not _stagger_slip_original_friction.is_empty() \
 			and _stagger_roll_brace_frame == Engine.get_physics_frames() - 1:
 		stagger_wall_roll = _continue_slipping_foot_projection()
+		if not stagger_wall_roll and not _stagger_hand_slide:
+			_stagger_hand_slide = _sliding_hand_hit_floor()
+	if floor_landing_confirmed:
+		_stagger_hand_slide = false
 	# Once the torso has landed, give the trailing foot time to finish the roll.
 	var lift_release_seconds := STAGGER_SLIP_LIFT_RELEASE_SECONDS \
 		+ (STAGGER_SLIP_LANDED_LIFT_TAIL if floor_landing_confirmed else 0.0)
@@ -3027,10 +3049,10 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 		and Engine.get_physics_frames() - _stagger_slip_friction_restored_frame \
 			<= roundi(lift_release_seconds * Engine.physics_ticks_per_second)
 	_localize_slipping_foot_lift = grip_just_restored and _has_buried_foot(STAGGER_SLIP_FOOT_OVERLAP)
-	_localize_stagger_floor_lift = stagger_wall_roll
+	_localize_stagger_floor_lift = stagger_wall_roll or _stagger_hand_slide
 	var limit_first_contact := _limit_first_contact_stretch
-	_limit_first_contact_stretch = limit_first_contact or stagger_wall_roll or _localize_slipping_foot_lift
-	super._project_floor_contact(deep_foot or stagger_wall_roll or _localize_slipping_foot_lift)
+	_limit_first_contact_stretch = limit_first_contact or _localize_stagger_floor_lift or _localize_slipping_foot_lift
+	super._project_floor_contact(deep_foot or _localize_stagger_floor_lift or _localize_slipping_foot_lift)
 	_limit_first_contact_stretch = limit_first_contact
 	_localize_stagger_floor_lift = false
 	_localize_slipping_foot_lift = false
@@ -3134,9 +3156,12 @@ func _resolve_floor_anchor_lifts(lifts: Dictionary[PhysicalBone3D, float], depth
 	super._resolve_floor_anchor_lifts(lifts, depths, shared_lift, slop, landing_blended)
 	var slipping_foot_needs_clearance := _localize_slipping_foot_lift \
 		and maxf(depths.get(bodies["Leg.L"], 0.0), depths.get(bodies["Leg.R"], 0.0)) >= shared_lift + slop - FLOOR_CONTACT_SLOP
-	if (_localize_stagger_floor_lift or slipping_foot_needs_clearance) and shared_lift > STAGGER_WALL_ROLL_SHARED_LIFT:
-		# Keep the lift local when a foot is buried and the upper body can keep falling.
-		_distribute_floor_lift(lifts, depths, shared_lift, slop, STAGGER_WALL_ROLL_SHARED_LIFT, FIRST_CONTACT_ANCHOR_LIMIT)
+	# During a hand slide, lift the chest only as much as its own clearance
+	# and the joint limits require. A shared offset can bounce it back up
+	# until the feet release. Keep the usual prediction and landing rules.
+	var lift_limit := 0.0 if _stagger_hand_slide else STAGGER_WALL_ROLL_SHARED_LIFT
+	if (_localize_stagger_floor_lift or slipping_foot_needs_clearance) and shared_lift > lift_limit:
+		_distribute_floor_lift(lifts, depths, shared_lift, slop, lift_limit, FIRST_CONTACT_ANCHOR_LIMIT)
 	if (landing_blended or not _flat_floor_has_contact or floor_impact_blend <= HEAD_ROLL_LIFT_BLEND_START
 			or floor_impact_blend >= HEAD_ROLL_LIFT_BLEND_END or shared_lift <= FLOOR_SINGLE_PART_SHARED_LIFT or depths.size() < 2):
 		return

@@ -2770,22 +2770,26 @@ func check_stagger_support_transfer() -> void:
 		})
 
 
-# In the focused landing sequence this launch reproduces a 16 mm foot
-# penetration. After the longer terrain sequence the solver instead takes
-# an unbraced roll, so run this contact regression in the focused sequence.
+# The first target can bury a foot or slide an arm down the wall,
+# depending on contact order. The adjacent target also exercises the
+# sliding arm in the focused run. Both must roll before the fade.
 func check_slipping_foot_clearance() -> void:
-	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
-		"target": Vector3(-2.4927315711975098, 0.02, -3.533464193344116),
-		"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
-		"yaw": 0.608850166320801,
-		"phase": 0.5689098858833309,
-		"clip": Zombie.ActionsStuff.ATTACK,
-		"gap_limit": 0.11,
-		"landing_tick_limit": 54,
-		"end_height_limit": 0.50,
-		"rebound_limit": 0.04,
-		"rise_limit": 0.085,
-	})
+	for target in [
+		Vector3(-2.4927315711975098, 0.02, -3.533464193344116),
+		Vector3(-2.4927315711975098, 0.02, -3.5334644317626953),
+	]:
+		await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+			"target": target,
+			"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+			"yaw": 0.608850166320801,
+			"phase": 0.5689098858833309,
+			"clip": Zombie.ActionsStuff.ATTACK,
+			"gap_limit": 0.11,
+			"landing_tick_limit": 54,
+			"end_height_limit": 0.50,
+			"rebound_limit": 0.04,
+			"rise_limit": 0.085,
+		})
 
 
 func run() -> void:
@@ -3170,5 +3174,6 @@ func run() -> void:
 	await check_braced_foot_turn()
 	await check_shifted_corner_shoulder()
 	await check_stagger_support_transfer()
+	await check_slipping_foot_clearance()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
