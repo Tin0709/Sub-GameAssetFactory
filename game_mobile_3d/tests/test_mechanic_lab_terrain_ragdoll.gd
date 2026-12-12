@@ -2679,6 +2679,42 @@ func check_braced_foot_turn() -> void:
 		"end_height_limit": 0.88,
 		"rebound_limit": 0.02,
 	})
+	# A falling right foot has no wall brace when the hip pulls it into the floor.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.4927312698364297, 0.02, -3.5334644317627),
+		"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+		"yaw": 0.608850166320801,
+		"phase": 0.5689098858833309,
+		"clip": &"Zombie_AS_Attack",
+		"gap_limit": 0.11,
+		"landing_tick_limit": 54,
+		"end_height_limit": 0.45,
+		"rebound_limit": 0.04,
+	})
+	# With an arm braced, small changes in clearance can delay landing before despawn.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.4927312698364297, 0.02, -3.5264644317627),
+		"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+		"yaw": 0.564850166320801,
+		"phase": 0.563909885883331,
+		"clip": &"Zombie_AS_Attack",
+		"gap_limit": 0.11,
+		"landing_tick_limit": 69,
+		"end_height_limit": 0.62,
+		"rebound_limit": 0.04,
+	})
+	# The opposite foot can be pulled below the floor one tick before landing.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-3.19696439933777, 0.02, -3.56124244499207),
+		"direction": Vector3(-0.444839388132095, 0.0, -0.895610392093658),
+		"yaw": 0.17023977637291,
+		"phase": 0.35158598813764097,
+		"clip": &"Zombie_AS_Attack",
+		"gap_limit": 0.11,
+		"landing_tick_limit": 45,
+		"end_height_limit": 0.48,
+		"rebound_limit": 0.04,
+	})
 
 
 func run() -> void:

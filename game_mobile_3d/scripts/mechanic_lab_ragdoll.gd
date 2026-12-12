@@ -4053,15 +4053,20 @@ func _project_stagger_anchors_above_floor() -> void:
 		var corner_velocity := leg.linear_velocity + leg.angular_velocity.cross(corner - centre)
 		var pinned_foot := corner_velocity.y * leg.step < overlap - limit
 		if pinned_foot:
-			if overlap < STAGGER_BRACED_FOOT_OVERLAP:
-				continue
 			var arm_braced := false
-			for name in ["Arm.L", "Arm.R"]:
-				var arm := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
-				if arm != null and _has_fixed_wall_contact(arm):
-					arm_braced = true
-					break
+			if overlap >= STAGGER_BRACED_FOOT_OVERLAP:
+				for name in ["Arm.L", "Arm.R"]:
+					var arm := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
+					if arm != null and _has_fixed_wall_contact(arm):
+						arm_braced = true
+						break
 			if not arm_braced:
+				# The hip constraint pushed the foot back through the floor.
+				# Undo only that excess, leaving a collision margin inside the
+				# resting tolerance. Keep the incoming angle and velocity.
+				var correction := Vector3.UP * (overlap - limit + PROJECTION_COLLISION_MARGIN)
+				if not _test_projection_motion(joint.body, leg.transform, correction, floor.get_rid()):
+					leg.transform = leg.transform.translated(correction)
 				continue
 		var floor_y := corner.y + overlap - lift
 		var lo := 0.0
