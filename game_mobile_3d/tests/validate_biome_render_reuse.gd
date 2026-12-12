@@ -695,6 +695,9 @@ func check_player_pool(map: Node3D) -> void:
 	var quality: int = graphics.quality
 	var slider := review._settings._widgets.get("lantern") as HSlider
 	var shade := review._settings._widgets.get("lantern_terrain_shadow") as HSlider
+	var leaves := review._settings._widgets.get("night_leaf_lamp_shoulder") as HSlider
+	check((leaves != null) == map.geometry.has_imported_leaf_blocks(),
+		"Woodland offers leaf response only for layouts with imported leaves")
 	check(slider != null and shade != null, "Imported map exposes both player light controls")
 	if slider == null or shade == null:
 		return
@@ -706,6 +709,10 @@ func check_player_pool(map: Node3D) -> void:
 	if lamp == null:
 		return
 	var energy := lamp.light_energy
+	check(graphics._has_leaf_lamp(profile) and not graphics._has_leaf_lamp(MEADOW),
+		"Only the woodland preset opts into the leaf response on this map")
+	if leaves == null:
+		check(map.look._leaf_player_lamp == Vector4.ZERO, "No leaf light binding on open ground")
 	var ground = graphics._actor_ground_light
 	if ground != null and ground.supported:
 		check(ground._player_pool == lamp and ground._player_pool_gain > 0., "Night lighting feeds the ground receivers")
@@ -828,6 +835,7 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_lighting_scale(&"grass_blade_color", .55)
 	review.set_lighting_scale(&"sky_blend", .6)
 	review.set_lighting_scale(&"lantern", .65)
+	review.set_lighting_scale(&"night_leaf_lamp_shoulder", .42)
 	check(review.save_lighting_mix(recipe_path) == OK, "Portable mix saves to a test slot")
 	graphics.set_profile(MEADOW)
 	graphics.set_quality(graphics.Quality.ESSENTIAL)
@@ -835,6 +843,7 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_lighting_scale(&"grass_blade_color", .25)
 	review.set_lighting_scale(&"sky_blend", .1)
 	review.set_lighting_scale(&"lantern", .35)
+	review.set_lighting_scale(&"night_leaf_lamp_shoulder", .15)
 	review.set_hour(19.5)
 	var before: Dictionary = review._mix_snapshot(true)
 	check(review.load_lighting_mix(recipe_path) == OK, "Portable mix loads from a test slot")
@@ -843,12 +852,15 @@ func check_portable_recipe(map: Node3D) -> void:
 	check(is_equal_approx(review._lighting_scale(&"sky_blend"), .6), "Mix restores sky blend strength")
 	check(is_equal_approx(review._lighting_scale(&"grass_blade_color"), .55), "Mix restores grass blade response")
 	check(is_equal_approx(review._lighting_scale(&"lantern"), .65), "Mix restores player light strength")
+	check(is_equal_approx(review._lighting_scale(&"night_leaf_lamp_shoulder"), .42),
+		"Leaf response survives a preset round trip independently of lamp energy")
 	check(is_equal_approx(review._lighting_scale(&"source_grass_root_match"), .4), "Mix restores its slider values")
 	check(is_equal_approx(review.hour, 19.5) and is_equal_approx(graphics.weather_weight, .6),
 		"Loading a look preserves the live clock and weather")
 	review._remember_mix_edit(before)
 	review._settings._undo_last()
 	check(graphics._profile == MEADOW and graphics.quality == graphics.Quality.ESSENTIAL
+		and is_equal_approx(review._lighting_scale(&"night_leaf_lamp_shoulder"), .15)
 		and is_equal_approx(review._lighting_scale(&"grass_blade_color"), .25)
 		and is_equal_approx(review._lighting_scale(&"source_grass_root_match"), .8),
 		"Undo restores the biome, quality and slider values preceding a load")

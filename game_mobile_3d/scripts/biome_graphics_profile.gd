@@ -171,6 +171,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .001) var twilight_crown_occlusion := 0.86
 ## Bright-leaf response to the supported player lamp at twilight.
 @export_range(0., 1., .01) var twilight_leaf_lamp_shoulder_strength := 0.
+## Compress strong player light on Grove crowns at night and on imported
+## leaf blocks while the map's Player Pool By Hour is active. Zero disables it.
 @export_range(0., 1., .01) var night_leaf_lamp_shoulder_strength := 0.
 ## Default strength and phase policy for optional, map-authored Sculk patches.
 @export_range(0., 1., .01) var sculk_surface_strength := 0.
