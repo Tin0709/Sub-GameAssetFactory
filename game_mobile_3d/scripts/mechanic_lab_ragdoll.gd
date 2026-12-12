@@ -3001,6 +3001,12 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 			deep_foot = true
 			_floor_impact_limb_share = maxf(_floor_impact_limb_share, BABY_CORNER_LOCAL_LIMB_SHARE)
 	var stagger_wall_roll := _stagger_roll_braced_at_wall()
+	# A slipping foot can cross the floor just as the arm leaves the wall.
+	# Keep the local lift and corner prediction for that one step only.
+	if not stagger_wall_roll and not floor_landing_confirmed and not _stagger_slip_original_friction.is_empty() \
+			and _stagger_roll_brace_frame == Engine.get_physics_frames() - 1 \
+			and _has_buried_foot(STAGGER_SLIP_FOOT_OVERLAP):
+		stagger_wall_roll = true
 	# Once the torso has landed, give the trailing foot time to finish the roll.
 	var lift_release_seconds := STAGGER_SLIP_LIFT_RELEASE_SECONDS \
 		+ (STAGGER_SLIP_LANDED_LIFT_TAIL if floor_landing_confirmed else 0.0)
@@ -3870,6 +3876,25 @@ func _flat_floor_overlap(part: PhysicalPart, state: PhysicsDirectBodyState3D) ->
 	var plane := _flat_floor.global_position.y + floor.size.y * 0.5
 	var low := state.transform.origin.y - state.transform.basis.transposed().y.abs().dot(part.half_size)
 	return plane - low
+
+
+func has_braced_foot_transfer(peak_speed: float, support_speed: float) -> bool:
+	# The wall brace already requires a real floor contact. A forecast or
+	# last tick's brace alone must never count toward landing.
+	if not reconcile_stagger_shoulders or _stagger_roll_brace_frame != Engine.get_physics_frames() \
+			or _stagger_roll_contact_kind != StaggerRollContact.ARM:
+		return false
+	# A sliding limb can move faster than the supported core.
+	var speed_limit := support_speed if _stagger_slip_original_friction.is_empty() else 2.0 * support_speed
+	if peak_speed >= speed_limit or absf(bodies.Chest.linear_velocity.y) > STAGGER_SLIP_MAX_VERTICAL_SPEED:
+		return false
+	for part in _source_anchor_projections:
+		if part.name != "Leg.L" and part.name != "Leg.R":
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(part.rid)
+		if state == null or _flat_floor_overlap(part, state) < -FLOOR_REST_SLOP:
+			return false
+	return true
 
 
 func _has_buried_foot(minimum: float) -> bool:

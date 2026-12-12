@@ -2452,6 +2452,12 @@ func _update_death(delta: float) -> void:
 			_absorb_late_foot_rebounds(contact)
 		if not limbs_supporting and contact.linear < DEATH_LIMB_SUPPORT_MAX_SPEED:
 			limbs_supporting = _has_tuned_wall_brace(contact)
+		# Two slow support steps must start the landing. While the arm
+		# bears weight on the wall, one foot can briefly take over from
+		# the other without restarting the whole confirmation window.
+		if not limbs_supporting and contact.leg_supported and _limb_support_age >= 2.0 * delta - 0.00001 \
+				and _corpse_age >= Ragdoll.STAGGER_SINGLE_SLIP_DELAY:
+			limbs_supporting = ragdoll.has_braced_foot_transfer(contact.linear, DEATH_LIMB_SUPPORT_MAX_SPEED)
 		if limbs_supporting:
 			_wall_landing_age = 0.0
 		elif sabre_finisher and source_rig and is_instance_valid(_corpse_floor) and not is_baby:

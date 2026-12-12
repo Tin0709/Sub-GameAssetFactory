@@ -2750,6 +2750,39 @@ func check_braced_foot_turn() -> void:
 		})
 
 
+func check_stagger_support_transfer() -> void:
+	# Adjacent float positions can switch which foot gets a contact
+	# on the same tick. Exercise both paths through the real combo.
+	for target in [
+		Vector3(-2.4927315711975098, 0.02, -3.5264644622802734),
+		Vector3(-2.4927315711975098, 0.02, -3.5264647006988525),
+	]:
+		await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+			"target": target,
+			"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+			"yaw": 0.564850166320801,
+			"phase": 0.566409885883331,
+			"clip": Zombie.ActionsStuff.ATTACK,
+			"gap_limit": 0.13,
+			"landing_tick_limit": 49,
+			"end_height_limit": 0.75,
+			"rebound_limit": 0.035,
+		})
+	# As the arm comes off the wall, a deep foot correction must not
+	# lift the whole torso out of contact again.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.4927315711975098, 0.02, -3.533464193344116),
+		"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+		"yaw": 0.608850166320801,
+		"phase": 0.5689098858833309,
+		"clip": Zombie.ActionsStuff.ATTACK,
+		"gap_limit": 0.11,
+		"landing_tick_limit": 54,
+		"end_height_limit": 0.50,
+		"rebound_limit": 0.04,
+	})
+
+
 func run() -> void:
 	if "--adult-stagger-wall-entry" in OS.get_cmdline_user_args():
 		await check_stagger_wall_entry()
@@ -2760,6 +2793,7 @@ func run() -> void:
 	if "--adult-stagger-wall-landing" in OS.get_cmdline_user_args():
 		await check_stagger_wall_landing()
 		await check_braced_foot_turn()
+		await check_stagger_support_transfer()
 		print("LAB_STAGGER_WALL_LANDING failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -3129,5 +3163,6 @@ func run() -> void:
 	await check_stagger_wall_entry()
 	await check_braced_foot_turn()
 	await check_shifted_corner_shoulder()
+	await check_stagger_support_transfer()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
