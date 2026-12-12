@@ -508,7 +508,10 @@ func verify_portable_ambient_tint(world: Node, profile: Resource, light: Directi
 			var expected := authored.srgb_to_linear() * Color(ratio.x, ratio.y, ratio.z)
 			check(env.ambient_light_color.is_equal_approx(expected.linear_to_srgb()),
 				"Night applies the moon palette once in linear space")
+			var night_saturation := env.adjustment_saturation
 			world.showcase.set_lighting_scale(&"portable_moon_balance", 0.)
+			check(is_equal_approx(night_saturation, env.adjustment_saturation * profile.moon_saturation_scale),
+				"Night grade leaves the base saturation available for comparison")
 		check(env.ambient_light_color.is_equal_approx(authored),
 			"Outside dusk the base ambient track remains intact at %s" % hour)
 	world.showcase.set_lighting_scale(&"portable_moon_balance", 1.)

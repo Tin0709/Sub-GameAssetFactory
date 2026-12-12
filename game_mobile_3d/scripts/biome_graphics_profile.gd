@@ -424,6 +424,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var moon_balance_by_hour: Curve
 @export var moon_key_rgb := Vector3.ONE
 @export var moon_sky_rgb := Vector3.ONE
+## Grade after the weather blend. Keeps neutral materials from looking neon.
+@export_range(0., 1., .01) var moon_saturation_scale := 1.
 ## Optional weight of the verified Forest direct-key sequence, in normalized hours.
 @export var afternoon_key_by_hour: Curve
 ## Start, centre and end in clock hours, followed by the slowdown at the centre.

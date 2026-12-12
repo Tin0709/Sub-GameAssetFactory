@@ -1182,8 +1182,9 @@ func refresh() -> void:
 		_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 	env.ambient_light_color = _profile.evening_sky_color(hour, env.ambient_light_color,
 		_world.showcase._lighting_scale(&"evening_balance"))
+	var moon := 0.
 	if _profile.moon_balance_by_hour != null:
-		var moon := _profile.moon_balance_weight(hour, _world.showcase._lighting_scale(&"portable_moon_balance"))
+		moon = _profile.moon_balance_weight(hour, _world.showcase._lighting_scale(&"portable_moon_balance"))
 		sun.light_color = Profile.moon_light_color(sun.light_color, _profile.moon_key_rgb, moon)
 		env.ambient_light_color = Profile.moon_light_color(env.ambient_light_color, _profile.moon_sky_rgb, moon)
 	if _world.ambient != null:
@@ -1197,6 +1198,8 @@ func refresh() -> void:
 			* lerpf(1., maxf(0., overcast_scale), _weather.weight)
 	env.fog_density *= fog_gain
 	_weather.apply_air(_profile.overcast, env, fog_gain)
+	if moon > 0. and is_finite(_profile.moon_saturation_scale):
+		env.adjustment_saturation *= lerpf(1., clampf(_profile.moon_saturation_scale, 0., 1.), moon)
 	env.fog_density = clampf(env.fog_density, 0., 1.)
 	_world.showcase.sync_cliff_vista(quality != Quality.ESSENTIAL)
 	_update_fixture(time)
