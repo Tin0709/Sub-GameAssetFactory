@@ -177,7 +177,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"projected_sun_openings": ["Projected sunlight openings", 1.],
 	&"moon": ["Moonlight", 2.],
 	&"sky": ["Ambient sky", 2.],
-	&"ambient_by_hour": ["Ánh trời sáng và chiều", 1.],
+	&"ambient_by_hour": ["Ánh trời theo giờ", 1.],
 	&"ambient_tint_by_hour": ["Sắc ánh trời theo giờ", 1.],
 	&"sky_chroma": ["Sky color", 1.],
 	&"noon_sky_chroma": ["Sắc ánh trời buổi trưa", 1.],
