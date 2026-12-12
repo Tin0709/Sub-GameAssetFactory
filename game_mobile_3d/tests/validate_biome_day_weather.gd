@@ -502,8 +502,23 @@ func verify_portable_ambient_tint(world: Node, profile: Resource, light: Directi
 		world.showcase.reset_lighting_mix()
 	for hour: float in [7.,12.,16.5,22.]:
 		world.showcase.set_hour(hour)
-		check(env.ambient_light_color.is_equal_approx(profile.day_night.ambient_color.sample(hour / 24.)),
-			"Outside dusk the authored ambient color stays neutral at %s" % hour)
+		var authored: Color = profile.day_night.ambient_color.sample(hour / 24.)
+		if hour == 22.:
+			var ratio: Vector3 = profile.moon_sky_rgb
+			var expected := authored.srgb_to_linear() * Color(ratio.x, ratio.y, ratio.z)
+			check(env.ambient_light_color.is_equal_approx(expected.linear_to_srgb()),
+				"Night applies the moon palette once in linear space")
+			world.showcase.set_lighting_scale(&"portable_moon_balance", 0.)
+		check(env.ambient_light_color.is_equal_approx(authored),
+			"Outside dusk the base ambient track remains intact at %s" % hour)
+	world.showcase.set_lighting_scale(&"portable_moon_balance", 1.)
+	check(profile.moon_balance_weight(0., 1.) == profile.moon_balance_weight(24., 1.)
+		and profile.moon_balance_weight(23.999, 1.) == profile.moon_balance_weight(.001, 1.),
+		"Moon balance wraps seamlessly at midnight")
+	check(profile.moon_balance_weight(19.5, 1.) == 0. and profile.moon_balance_weight(5.25, 1.) == 0.
+		and is_equal_approx(profile.moon_balance_weight(20.625, 1.), .5)
+		and is_equal_approx(profile.moon_balance_weight(3.75, 1.), .5),
+		"Moon color fades into both the evening and dawn tracks")
 
 
 func verify_portable_sun_course(world: Node, light: DirectionalLight3D, env: Environment) -> void:
