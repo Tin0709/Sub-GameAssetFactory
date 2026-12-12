@@ -47,6 +47,7 @@ const WALL_NECK_BRACE_MIN_GAP := 2.5 * SOURCE_ANCHOR_TOLERANCE
 const WALL_NECK_LANDING_BLEND_END := 0.5
 const WALL_SHOULDER_SLIDE_WINDOW := 5.0 / 60.0
 const STAGGER_SHOULDER_TANGENT_FIT := 0.6
+const STAGGER_CORNER_TANGENT_FIT := 0.8
 const UNSHIFTED_STAGGER_SHOULDER_FIT := 0.55
 const BRACED_STAGGER_SHOULDER_FIT := 0.7
 const BRACED_STAGGER_MIN_WALL_SLIDE := 0.30
@@ -1746,9 +1747,16 @@ func _fit_stagger_shoulders_at_wall(space: PhysicsDirectSpaceState3D, shift: Vec
 		if not gap_blocked or _projection_hit.get_collision_safe_fraction() > 0.0:
 			continue
 		var wall_normal := _projection_hit.get_collision_normal()
+		var shifted_along_wall := absf(shift.normalized().dot(wall_normal)) < CORNER_SHOULDER_NORMAL_DOT \
+			and absf(wall_normal.y) < MAX_WALL_NORMAL_Y and _is_fixed_wall(_projection_hit.get_collider())
 		var motion := _shoulder_handoff_slide(arm, space, launch_pose, gap)
 		if motion.is_zero_approx() or motion.dot(wall_normal) > SOURCE_ANCHOR_TOLERANCE:
 			var clear_motion := _fit_approaching_stagger_arm(arm, space, launch_pose, gap, false)
+			if clear_motion.is_zero_approx() and shifted_along_wall:
+				# The torso moved clear of one face, but the raised arm can still
+				# straddle both. Let the two-plane fit supply the wall clearance.
+				var tangent := gap.slide(wall_normal) * STAGGER_CORNER_TANGENT_FIT
+				clear_motion = _fit_shoulder_between_wall_faces(arm, space, launch_pose, tangent)
 			if not clear_motion.is_zero_approx():
 				_translate_handoff_part(name, arm, clear_motion)
 				_stagger_wall_shoulder_fitted = true

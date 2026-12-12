@@ -2401,6 +2401,19 @@ func check_stagger_wall_entry() -> void:
 		"landing_tick_limit": 34,
 		"rebound_limit": 0.06,
 	})
+	# The body shift clears the side wall while the arm still touches both faces.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-3.00688242912292, 0.02, -3.98095011711121),
+		"direction": Vector3(-0.147512659430504, 0.0, -0.989060163497925),
+		"yaw": -1.48423647880554,
+		"phase": 0.386023550297396,
+		"clip": Zombie.ActionsStuff.ATTACK,
+		"gap_limit": 0.16,
+		"first_shoulder_overlap_limit": 0.10,
+		"landing_tick_limit": 32,
+		"end_height_limit": 0.35,
+		"rebound_limit": 0.05,
+	})
 
 
 func check_stagger_wall_landing() -> void:
