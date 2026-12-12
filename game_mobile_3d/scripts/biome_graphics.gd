@@ -941,7 +941,7 @@ func refresh_player_pool() -> void:
 
 
 func follow_leaf_opening(focus: Vector3, camera: Camera3D) -> void:
-	var enabled := _leaf_radius > 0. and _world.view_mode == "gameplay" and camera.is_current()
+	var enabled: bool = _leaf_radius > 0. and _world.view_mode == "gameplay" and camera.is_current()
 	_world.look.set_leaf_opening(Vector4(focus.x, focus.y + .92, focus.z, _leaf_radius) \
 		if enabled else Vector4.ZERO)
 
