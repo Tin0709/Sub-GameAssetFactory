@@ -331,6 +331,10 @@ Tạo trường mới với `py -3 scripts/bake_terrain_mist_visibility.py <runt
 
 **Twilight Leaf Lamp Shoulder Strength** đặt độ dịu của phản sáng mạnh trên lá có atlas Grove hỗ trợ. Forest dùng 0,40 trong cửa sổ chạng vạng, có thanh **Địa hình & cây cỏ → Cây và tán rừng → Dịu ánh đèn hông trên lá**. 0% đối chiếu ở 19:30. Hiệu chỉnh chỉ tác động lên vật liệu lá có đường nhận đèn hông trên Forward Mobile. Preset v180 trở về trước dùng 0% khi thiếu trường này. Profile portable không có hiệu ứng mặc định.
 
+**Night Leaf Lamp Shoulder Strength** làm dịu phần ánh đèn mạnh trước khi nhân màu texture để giữ tương phản giữa các vân lá. Forest chuyển từ hệ số chạng vạng sang 0,30 ban đêm. Trên map nhập, chọn **Rìa rừng ẩm** và đặt khối lá trong layout. Khi **Player Pool By Hour** cấp ánh sáng, profile này dùng 0,30 cho lá. Có thể dùng ngay với preset, kể cả khi chưa tính dữ liệu ánh sáng riêng cho map. Profile đặt hệ số 0 hoặc thiếu đường cong đèn sẽ bỏ qua hiệu ứng.
+
+Trong **Đồ họa bản đồ**, chọn **Dịu ánh đèn hông trên lá ban đêm**. Thanh này chỉ xuất hiện nếu layout có lá và có biome hỗ trợ. Dùng mức Cân bằng hoặc Đầy đủ. Đứng sát lá, so 0% và 100% ở 19:30 và 22:00 rồi thử lưu, nạp và hoàn tác. Kiểm cả đoạn đèn mờ dần trước bình minh, lúc qua nửa đêm và khi sang chiều. Ở 07:00, 12:00 và 16:30, thay đổi thanh này trên preset mặc định phải giữ nguyên ánh sáng ban ngày. Đèn trên map được phân biệt với đèn nhân vật bằng hướng tới nguồn sáng, nên hai đèn gần như trùng hướng từ một điểm trên lá có thể bị nhận nhầm.
+
 ## Mức chất lượng theo map và thiết bị
 
 Chọn **Biome Quality** trong Inspector của map. **Đầy đủ** là mặc định. **Cân bằng** giữ spatial mist với lưới thưa hơn và dùng glow tích hợp. **Nhẹ** dùng depth fog và glow tích hợp. Tất cả dùng chung giờ, mây, màu, ánh sáng và tonemapping của biome. Với preset bật spatial mist, **Essential Fog Scale** chỉnh lượng depth fog dự phòng ở mức Nhẹ. So ba mức ngay trong map bằng **Shift+F7**. Phím này chỉ đổi mức của phiên đang chơi. Biome Quality áp dụng cho map portable. Forest vẫn đi qua cấu hình tham chiếu riêng.
