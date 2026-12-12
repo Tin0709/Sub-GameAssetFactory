@@ -13,6 +13,10 @@ func run() -> void:
 	root.add_child(lab)
 	current_scene = lab
 	await settle()
+	if lab.showcase.forest.available():
+		var lantern := lab.player.get_node_or_null("AtmospherePlayerLight") as OmniLight3D
+		check(lantern != null and is_zero_approx(lantern.rotation.y),
+			"The flat Lab initializes its player light with the original shadow orientation")
 	var scale_picker := lab.get_node_or_null("HUD/RenderScale") as OptionButton
 	var mobile := RenderingServer.get_current_rendering_method() == &"mobile"
 	check(is_equal_approx(root.scaling_3d_scale, inherited_scale), "Entering the Lab preserves its inherited render scale")

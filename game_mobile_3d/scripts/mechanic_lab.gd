@@ -296,6 +296,8 @@ var look: WorldLook
 var showcase: WorldShowcase
 # The flat lab has no forest canopy. The shared lighting expects this property.
 var grove: Node3D
+# Keep the original shadow split in the flat arena, independent of the map layout.
+var biome_lantern_shadow_yaw_degrees := 0.0
 var view_mode := "gameplay"
 var spawn_position := SPAWN
 var player_health := MAX_PLAYER_HEALTH
