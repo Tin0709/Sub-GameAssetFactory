@@ -345,7 +345,7 @@ void light() {
 #endif
 #ifdef GAF_WORLD_LEAF_BLOCK
 		if (!LIGHT_IS_DIRECTIONAL && leaf_player_lamp.w > 0.0) {
-			incident *= leaf_block_lamp_gain(incident, LIGHT, VERTEX, VIEW_MATRIX);
+			incident *= leaf_block_lamp_gain(incident, LIGHT, leaf_to_lamp);
 		}
 #endif
 		vec3 diffuse_incident = incident;

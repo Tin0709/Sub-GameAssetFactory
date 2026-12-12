@@ -31,7 +31,7 @@ void light() {
 	}
 #ifdef GAF_WORLD_LEAF_BLOCK
 	if (!LIGHT_IS_DIRECTIONAL && leaf_player_lamp.w > 0.0) {
-		irradiance *= leaf_block_lamp_gain(irradiance * response, LIGHT, VERTEX, VIEW_MATRIX);
+		irradiance *= leaf_block_lamp_gain(irradiance * response, LIGHT, leaf_to_lamp);
 	}
 #endif
 	DIFFUSE_LIGHT += irradiance * response;

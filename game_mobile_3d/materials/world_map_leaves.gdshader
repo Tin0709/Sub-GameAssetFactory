@@ -30,8 +30,8 @@ void vertex() {
 #include "res://materials/world_map_point_kernel.gdshaderinc"
 // Map-local lamp position and strength. Match in view space after wind deformation.
 uniform vec4 leaf_player_lamp = vec4(0.0);
-float leaf_block_lamp_gain(vec3 incident, vec3 direction, vec3 position, mat4 view_matrix) {
-	vec3 offset = (view_matrix * vec4(leaf_player_lamp.xyz, 1.0)).xyz - position;
+varying vec3 leaf_to_lamp;
+float leaf_block_lamp_gain(vec3 incident, vec3 direction, vec3 offset) {
 	float d2 = dot(offset, offset);
 	if (d2 < .000001 || dot(direction, offset) < .9999 * sqrt(d2)) return 1.0;
 	return gaf_leaf_lamp_gain(incident, leaf_player_lamp.w);
@@ -48,7 +48,7 @@ void light() {
 	float front = max(dot(NORMAL, LIGHT), 0.0);
 	vec3 incident = LIGHT_COLOR * (ATTENUATION * front / PI);
 	if (!LIGHT_IS_DIRECTIONAL && leaf_player_lamp.w > 0.0) {
-		incident *= leaf_block_lamp_gain(incident, LIGHT, VERTEX, VIEW_MATRIX);
+		incident *= leaf_block_lamp_gain(incident, LIGHT, leaf_to_lamp);
 	}
 	DIFFUSE_LIGHT += incident;
 }
@@ -56,6 +56,7 @@ void light() {
 #endif
 
 void fragment() {
+	leaf_to_lamp = (VIEW_MATRIX * vec4(leaf_player_lamp.xyz, 1.0)).xyz - VERTEX;
 	vec4 source=texture(atlas,UV)*albedo_tint;
 	ALBEDO=source.rgb;
 #ifdef GAF_WORLD_DIRECT_CLOUD
