@@ -2768,8 +2768,12 @@ func check_stagger_support_transfer() -> void:
 			"end_height_limit": 0.75,
 			"rebound_limit": 0.035,
 		})
-	# As the arm comes off the wall, a deep foot correction must not
-	# lift the whole torso out of contact again.
+
+
+# In the focused landing sequence this launch reproduces a 16 mm foot
+# penetration. After the longer terrain sequence the solver instead takes
+# an unbraced roll, so run this contact regression in the focused sequence.
+func check_slipping_foot_clearance() -> void:
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
 		"target": Vector3(-2.4927315711975098, 0.02, -3.533464193344116),
 		"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
@@ -2780,6 +2784,7 @@ func check_stagger_support_transfer() -> void:
 		"landing_tick_limit": 54,
 		"end_height_limit": 0.50,
 		"rebound_limit": 0.04,
+		"rise_limit": 0.085,
 	})
 
 
@@ -2794,6 +2799,7 @@ func run() -> void:
 		await check_stagger_wall_landing()
 		await check_braced_foot_turn()
 		await check_stagger_support_transfer()
+		await check_slipping_foot_clearance()
 		print("LAB_STAGGER_WALL_LANDING failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
