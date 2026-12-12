@@ -703,6 +703,21 @@ func check_player_pool(map: Node3D) -> void:
 	if lamp == null:
 		return
 	var energy := lamp.light_energy
+	var ground = graphics._actor_ground_light
+	if ground != null and ground.supported:
+		check(ground._player_pool == lamp and ground._player_pool_gain > 0., "Night lighting feeds the ground receivers")
+		review.set_lighting_scale(&"actor_ground_light", 0.)
+		check(ground._player_pool_gain == 0. and lamp.visible, "Ground comparison keeps direct lighting")
+		review.set_lighting_scale(&"actor_ground_light", 1.)
+	var other := OmniLight3D.new()
+	other.shadow_enabled = true
+	map.add_child(other)
+	graphics.refresh_player_pool()
+	check(not lamp.shadow_enabled and map.get_viewport().positional_shadow_atlas_size == atlas,
+		"Existing local shadow casters keep their original atlas")
+	other.free()
+	graphics.refresh_player_pool()
+	check(lamp.shadow_enabled, "The player can resume terrain shadows after the other light exits")
 	check(energy > 0. and lamp.global_position.is_equal_approx(map.presentation.player_position() + Vector3.UP * 2.71),
 		"Pool follows the rendered position, independent of the map origin")
 	shade.value = 0.
@@ -717,12 +732,18 @@ func check_player_pool(map: Node3D) -> void:
 	check(lamp.visible and lamp.shadow_enabled and is_equal_approx(lamp.light_energy, energy), "Undo restores both")
 	graphics.set_quality(graphics.Quality.BALANCED)
 	check(lamp.visible and not lamp.shadow_enabled and not shade.editable, "Balanced uses the unshadowed pool")
+	if ground != null:
+		check(ground._player_pool_gain == 0., "Balanced skips extra ground visibility rays")
 	graphics.set_quality(graphics.Quality.ESSENTIAL)
 	check(not lamp.visible and not slider.editable, "Essential skips player lighting")
 	graphics.set_quality(graphics.Quality.FULL)
 	graphics.set_profile(MEADOW)
 	check(not lamp.visible and not lamp.shadow_enabled and not slider.editable, "No curve means no player light")
 	graphics.set_profile(profile)
+	map.set_review_view("overview")
+	check(not lamp.visible and not lamp.shadow_enabled, "Overview keeps the map free of player lighting")
+	map.set_review_view("gameplay")
+	check(lamp.visible and lamp.shadow_enabled, "Gameplay restores the current lighting")
 	for hour: float in [0., 24., 19.5, 7., 12., 16.5]:
 		review.set_hour(hour)
 		check(lamp.visible == (hour in [0., 24., 19.5]), "Player light respects the biome at %s" % hour)
