@@ -241,6 +241,8 @@ Trong WorldMap, vào **L → Cài đặt → Sương & hiệu ứng → Sương 
 
 ## Độ mềm của bóng và chiều sâu không khí
 
+**Vệt sáng trên bậc thang dưới đèn hông** · Khi bật bóng địa hình cho đèn, hai nửa bản đồ bóng có thể tạo vệt sáng mảnh trên nền bị che. Trên node gốc của map, thử **Biome Lantern Shadow Yaw Degrees** ở 0° và 90° trước khi chạy. Tham số này chỉ xoay cách chiếu bóng của đèn đa hướng. Hướng chiếu sáng, vị trí treo và độ sáng không đổi. WorldMap dùng 90°. Map nhập mặc định 0°. Hãy so ở nhiều cao độ, dọc và ngang bậc, dưới cầu và cạnh vách lúc 22:00 rồi lưu góc phù hợp trong scene. Cách này không cần bake. Khi bóng đèn tắt, góc này không có tác dụng.
+
 **Cài đặt → Đồ họa bản đồ → Nắng và trăng trên bề mặt** dùng đường cong **Surface Sun Gain By Hour** trong preset. **Rìa rừng ẩm** tăng cường độ nắng trực tiếp trên bề mặt 10% lúc 07:00 và 16:30. Trời nhiều mây vẫn giảm nắng theo preset thời tiết. Đường cong của biome này về 0 từ 10:30 đến 14:00 và từ 18:15 đến 05:45 hôm sau. Sương đọc cường độ theo giờ và thời tiết trước khi nhân hệ số bề mặt.
 
 Trong **Forest**, đường cong giảm ánh chiếu trực tiếp sau khi pha nắng và trăng. Hiệu chỉnh bắt đầu lúc 19:30, đạt −53% từ 20:10 đến 20:40 rồi về 0 lúc 21:54. Thanh này giữ nguyên công suất đèn hông, hướng bóng, ánh trời hắt và nguồn tán xạ trong sương. Để chỉ so phần buổi tối, thử 0% và 100% lúc 20:10 tại bậc đá. Khi lưu preset, mức thanh áp dụng cho cả ngày.
