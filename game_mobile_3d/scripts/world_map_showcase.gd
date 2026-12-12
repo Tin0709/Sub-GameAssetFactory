@@ -85,6 +85,7 @@ var source_terrain_active := false
 var _source_terrain_toggle: CheckButton
 var forest := FOREST.new("", "")
 var _biome_profile: BiomeProfile
+var _legacy_twilight_profile: BiomeProfile
 var distant_terrain := DistantTerrain.new()
 var _cliff_vista_enabled := false
 var _cliff_relief_enabled := true
@@ -582,6 +583,7 @@ func setup(world:Node3D)->void:
 		cycle_enabled = _biome_profile.auto_cycle
 	elif private_primary and _biome_profile == null:
 		forest = FOREST.new()
+		_legacy_twilight_profile = BiomeProfile.new()
 	if not private_primary:
 		if level._uses_portable_biome():
 			if OS.get_environment("GAF_SHOWCASE_PLAYER") != "original":
@@ -949,9 +951,11 @@ func _apply_noon_sky_chroma(env: Environment) -> void:
 	env.ambient_light_energy *= peak
 
 func _apply_twilight_sky(env: Environment) -> void:
-	if not sky_response_active or _balanced_preview or _biome_profile == null or not sky_response.twilight_available():
+	if not sky_response_active or _balanced_preview or not sky_response.twilight_available():
 		return
-	_biome_profile.apply_twilight_sky(env, hour, _lighting_scale(&"twilight_sky_chroma"), sky_response.twilight_rgb_to_green)
+	var profile := _biome_profile if _biome_profile != null else _legacy_twilight_profile
+	if profile != null:
+		profile.apply_twilight_sky(env, hour, _lighting_scale(&"twilight_sky_chroma"), sky_response.twilight_rgb_to_green)
 
 func _apply_captured_key(sun:DirectionalLight3D)->void:
 	key_response_active=false

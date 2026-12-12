@@ -28,7 +28,47 @@ func check_tint(before: Color, after: Color, label: String, warm := false) -> vo
 		label + " shifts the existing sky in the expected direction")
 	check(absf(target.dot(LUMA) - source.dot(LUMA)) < 1e-6, label + " preserves linear luminance")
 
+func check_twilight_profile() -> void:
+	var env := Environment.new()
+	var original := Color(.6, .72, .83, .8)
+	var profile := MEADOW.duplicate()
+	var ratio := Vector3(1.42, 1., 1.9)
+	env.ambient_light_color = original
+	env.ambient_light_energy = .34
+	profile.apply_twilight_sky(env, 19.5, .5)
+	check(env.ambient_light_color == original, "Unconfigured twilight leaves the map unchanged")
+	profile.twilight_sky_ratio = ratio
+	for invalid in [Vector3(19., 19., 20.), Vector3(20., 19., 21.), Vector3(18., 20., 25.), Vector3(0., NAN, 21.)]:
+		profile.twilight_sky_hours = invalid
+		check(not profile.has_twilight_sky(), "Reject invalid twilight interval %s" % invalid)
+	profile.twilight_sky_hours = FOREST.twilight_sky_hours
+	check(profile.has_twilight_sky() and not profile.has_twilight_sky(Vector3(-1., 1., 1.)),
+		"Twilight accepts a valid local source and rejects negative channels")
+	for hour: float in [0., 7., 12., 16.5, 18.25, 20., 22., NAN]:
+		profile.apply_twilight_sky(env, hour, .5)
+		check(env.ambient_light_color == original, "Exact color outside twilight at %s" % hour)
+	var last := 0.
+	for minute in range(1095, 1201):
+		env.ambient_light_color = original
+		env.ambient_light_energy = .34
+		profile.apply_twilight_sky(env, minute / 60., .5)
+		var rgb := linear_rgb(env.ambient_light_color)
+		var shift := rgb.x - linear_rgb(original).x
+		check(absf(rgb.dot(LUMA) * env.ambient_light_energy - linear_rgb(original).dot(LUMA) * .34) < .000001,
+			"Twilight retains energy at minute %d" % minute)
+		check((shift >= last if minute <= 1170 else shift <= last) and absf(shift - last) < .01,
+			"Twilight enters and leaves the selected peak smoothly at minute %d" % minute)
+		if minute == 1140:
+			check(shift > .01, "Color starts changing before the previous 19:00 onset")
+		last = shift
+	env.ambient_light_color = Color.WHITE
+	env.ambient_light_energy = .4
+	profile.apply_twilight_sky(env, 19.5, 1.)
+	check(env.ambient_light_energy > .4 and absf(linear_rgb(env.ambient_light_color).dot(LUMA) * env.ambient_light_energy - .4) < .000001,
+		"HDR normalization compensates through ambient energy")
+
 func run() -> void:
+	check_twilight_profile()
 	check(FOREST.has_method("tint_ambient"), "Biome resources can tint the existing ambient source")
 	if FOREST.has_method("tint_ambient"):
 		var base := Color(.68, .73, .81, .6)
@@ -95,12 +135,29 @@ func run() -> void:
 	world.free()
 	await process_frame
 	var meadow = MEADOW_SCENE.instantiate()
+	var custom = meadow.biome_graphics.duplicate()
+	custom.twilight_sky_hours = FOREST.twilight_sky_hours
+	custom.twilight_sky_ratio = Vector3(1.42, 1., 1.9)
+	meadow.biome_graphics = custom
 	root.add_child(meadow)
 	current_scene = meadow
 	await process_frame
 	if FOREST.has_method("tint_ambient"):
 		var env: Environment = meadow.get_node("WorldEnvironment").environment
+		var twilight := meadow.showcase._settings._widgets.get("twilight_sky_chroma") as HSlider
+		check(twilight != null and twilight.editable and twilight.value == .5, "New map offers a 50% twilight comparison")
+		if twilight != null:
+			meadow.showcase.set_hour(19.)
+			var colored := env.ambient_light_color
+			var path := "user://test-twilight-%d.cfg" % OS.get_process_id()
+			check(meadow.showcase.save_lighting_mix(path) == OK, "Twilight saves in the map recipe")
+			twilight.value = 0.
+			check(colored != env.ambient_light_color, "Portable twilight slider changes the live sky")
+			check(meadow.showcase.load_lighting_mix(path) == OK and twilight.value == .5 and env.ambient_light_color == colored,
+				"Loading restores the sky color immediately")
+			DirAccess.remove_absolute(path)
 		meadow.biome_controller.set_profile(MEADOW)
+		check(twilight != null and not twilight.editable, "An unconfigured biome disables the control")
 		meadow.showcase.set_hour(7.)
 		var original := env.ambient_light_color
 		var profile := MEADOW.duplicate()
