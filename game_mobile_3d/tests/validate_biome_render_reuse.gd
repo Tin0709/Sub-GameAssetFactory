@@ -696,6 +696,9 @@ func check_player_pool(map: Node3D) -> void:
 	var slider := review._settings._widgets.get("lantern") as HSlider
 	var shade := review._settings._widgets.get("lantern_terrain_shadow") as HSlider
 	var leaves := review._settings._widgets.get("night_leaf_lamp_shoulder") as HSlider
+	var opening := review._settings._widgets.get("portable_leaf_opening") as HSlider
+	check((opening != null) == map.geometry.has_imported_leaf_blocks() and profile.leaf_opening_radius > 0.
+		and MEADOW.leaf_opening_radius == 0., "Woodland opens only imported foliage on supported layouts")
 	check((leaves != null) == map.geometry.has_imported_leaf_blocks(),
 		"Woodland offers leaf response only for layouts with imported leaves")
 	check(slider != null and shade != null, "Imported map exposes both player light controls")
@@ -838,6 +841,7 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_lighting_scale(&"sky_blend", .6)
 	review.set_lighting_scale(&"lantern", .65)
 	review.set_lighting_scale(&"night_leaf_lamp_shoulder", .42)
+	review.set_lighting_scale(&"portable_leaf_opening", .55)
 	check(review.save_lighting_mix(recipe_path) == OK, "Portable mix saves to a test slot")
 	graphics.set_profile(MEADOW)
 	graphics.set_quality(graphics.Quality.ESSENTIAL)
@@ -846,6 +850,7 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_lighting_scale(&"sky_blend", .1)
 	review.set_lighting_scale(&"lantern", .35)
 	review.set_lighting_scale(&"night_leaf_lamp_shoulder", .15)
+	review.set_lighting_scale(&"portable_leaf_opening", .25)
 	review.set_hour(19.5)
 	var before: Dictionary = review._mix_snapshot(true)
 	check(review.load_lighting_mix(recipe_path) == OK, "Portable mix loads from a test slot")
@@ -856,6 +861,8 @@ func check_portable_recipe(map: Node3D) -> void:
 	check(is_equal_approx(review._lighting_scale(&"lantern"), .65), "Mix restores player light strength")
 	check(is_equal_approx(review._lighting_scale(&"night_leaf_lamp_shoulder"), .42),
 		"Leaf response survives a preset round trip independently of lamp energy")
+	check(is_equal_approx(review._lighting_scale(&"portable_leaf_opening"), .55),
+		"Leaf opening survives a preset round trip independently of leaf lighting")
 	check(is_equal_approx(review._lighting_scale(&"source_grass_root_match"), .4), "Mix restores its slider values")
 	check(is_equal_approx(review.hour, 19.5) and is_equal_approx(graphics.weather_weight, .6),
 		"Loading a look preserves the live clock and weather")
@@ -863,6 +870,7 @@ func check_portable_recipe(map: Node3D) -> void:
 	review._settings._undo_last()
 	check(graphics._profile == MEADOW and graphics.quality == graphics.Quality.ESSENTIAL
 		and is_equal_approx(review._lighting_scale(&"night_leaf_lamp_shoulder"), .15)
+		and is_equal_approx(review._lighting_scale(&"portable_leaf_opening"), .25)
 		and is_equal_approx(review._lighting_scale(&"grass_blade_color"), .25)
 		and is_equal_approx(review._lighting_scale(&"source_grass_root_match"), .8),
 		"Undo restores the biome, quality and slider values preceding a load")
