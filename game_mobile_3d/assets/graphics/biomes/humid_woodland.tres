@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=34 format=3]
+[gd_resource type="Resource" load_steps=35 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
@@ -55,6 +55,10 @@ point_count = 8
 
 [sub_resource type="Curve" id="AdaptiveBloomPhase"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.29166666, 1), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.5625, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="WoodlandPlayerPool"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.14583333, 1), 0.0, 0.0, 0, 0, Vector2(0.20833333, 0), 0.0, 0.0, 0, 0, Vector2(0.75, 0), 0.0, 0.0, 0, 0, Vector2(0.875, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
 point_count = 6
 
 [sub_resource type="Curve" id="FixtureDusk"]
@@ -207,6 +211,8 @@ ambient_energy_by_hour = SubResource("WoodlandAmbientHours")
 ambient_tint_by_hour = SubResource("WoodlandDuskSkyTint")
 ambient_tint_ratio = Vector3(1.55, 0.85, 1.25)
 fog_density_by_hour = SubResource("WoodlandFog")
+player_pool_by_hour = SubResource("WoodlandPlayerPool")
+lantern_terrain_shadow = 0.86
 path_fixture_by_hour = SubResource("FixtureDusk")
 path_fixture_scatter = 0.25
 overcast = ExtResource("weather")

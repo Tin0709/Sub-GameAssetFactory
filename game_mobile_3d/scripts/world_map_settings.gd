@@ -35,6 +35,8 @@ const NAMED := {
 	"PortableDayShadow": "day_shadow_shape",
 	"PortableShadowEdge": "portable_shadow_edge",
 	"ActorGroundLightScale": "actor-ground-light",
+	"PortablePlayerPool": "lantern",
+	"PortablePlayerShadow": "lantern_terrain_shadow",
 	"DisplayEdgeStrength": "display_edge_strength",
 	"PortableNightBloom": "night_soft_bloom",
 	"StoneLedgeOcclusion": "stone_foot_fill",
@@ -433,6 +435,8 @@ func _rebuild(_text: String = "") -> void:
 			_add_row(biome, "day_shadow_shape")
 			_add_row(biome, "portable_shadow_edge")
 			_add_row(biome, "actor-ground-light")
+			_add_row(biome, "lantern")
+			_add_row(biome, "lantern_terrain_shadow")
 			_add_row(biome, "display_edge_strength")
 			_add_row(biome, "night_soft_bloom")
 			_add_row(biome, "stone_foot_fill")

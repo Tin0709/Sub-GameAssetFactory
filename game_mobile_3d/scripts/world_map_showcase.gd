@@ -753,20 +753,35 @@ func setup_flat_lab(world: Node3D) -> void:
 func _setup_point_lighting() -> void:
 	_point_kernel_owner = weakref(self)
 	RenderingServer.frame_pre_draw.connect(_sync_point_camera)
+	_watch_local_lights()
+
+
+func _watch_local_lights() -> void:
+	if get_tree().node_added.is_connected(_track_point_light):
+		return
 	get_tree().node_added.connect(_track_point_light)
 	for light in get_tree().root.find_children("*", "Light3D", true, false):
 		_track_point_light(light)
+
+func create_player_light() -> OmniLight3D:
+	_watch_local_lights()
+	var light := OmniLight3D.new()
+	light.name = "AtmospherePlayerLight"
+	light.shadow_caster_mask = TerrainGeometry.LANTERN_TERRAIN_LAYER
+	light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+	light.shadow_blur = 1.55
+	light.light_cull_mask = 1
+	light.hide()
+	return light
+
 
 func _setup_atmosphere() -> void:
 	if forest.available():
 		_evening_lantern_bounds = Vector2(forest.sample(point_response.EVENING_START).player_light_weight,
 			forest.sample(point_response.EVENING_END).player_light_weight)
-		_player_light=OmniLight3D.new();_player_light.name="AtmospherePlayerLight";_player_light.shadow_enabled=false
-		_player_light.shadow_caster_mask = TerrainGeometry.LANTERN_TERRAIN_LAYER
-		_player_light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
-		_player_light.shadow_blur = 1.55
+		_player_light = create_player_light()
 		_player_light.omni_range=forest.player_range;_player_light.omni_attenuation=2.;_player_light.position.y=1.4
-		level.player.add_child(_player_light);_player_light.hide()
+		level.player.add_child(_player_light)
 		mist=preload("res://scripts/world_map_atmosphere_volume.gd").new();level.get_node("Camera3D").add_child(mist);mist.setup();mist.material_provider=_mist_materials;mist.medium_state=_mist_state;mist.path_light_provider=_path_air_source;mist.compositor_owned=func(c):return c==level.look._exposure_compositor
 	grade_review=preload("res://scripts/world_map_grade_review.gd").new();add_child(grade_review);grade_review.setup(self)
 	phase_finish=PHASE_FINISH.new();add_child(phase_finish);phase_finish.setup(self)
@@ -1823,22 +1838,33 @@ func _sync_lantern_terrain_shadow() -> void:
 			and level.get_node("Camera3D").is_current() and view.positional_shadow_atlas_size > 0 \
 			and _player_light.visible and _player_light.light_energy > 0.:
 		weight = clampf(_biome_profile.lantern_terrain_shadow, 0., 1.) * _lighting_scale(&"lantern_terrain_shadow")
-		if weight > 0.:
-			for weak_light: WeakRef in _point_lights.values():
-				var other: Light3D = weak_light.get_ref()
-				if is_instance_valid(other) and other != _player_light and other.is_inside_tree() \
-						and other.get_world_3d() == level.get_world_3d() and other.is_visible_in_tree() \
-						and other.light_energy > 0. and other.shadow_enabled:
-					weight = 0.
-					break
+	apply_player_shadow(light, weight)
+
+
+# Shared atlas budget for the reference and portable player lights.
+func apply_player_shadow(light: OmniLight3D, weight: float) -> void:
+	var view := level.get_viewport() as Viewport
+	if view == null or view.positional_shadow_atlas_size <= 0 or not is_finite(weight):
+		weight = 0.
+	if weight > 0.:
+		for key in _point_lights.keys():
+			var other: Light3D = _point_lights[key].get_ref()
+			if other == null:
+				_point_lights.erase(key)
+				continue
+			if is_instance_valid(other) and other != light and other.is_inside_tree() \
+					and other.get_world_3d() == level.get_world_3d() and other.is_visible_in_tree() \
+					and other.light_energy > 0. and other.shadow_enabled:
+				weight = 0.
+				break
 	var enabled := weight > 0.
-	if _player_light.shadow_enabled != enabled:
-		_player_light.shadow_enabled = enabled
+	if light.shadow_enabled != enabled:
+		light.shadow_enabled = enabled
 	if weight <= 0.:
 		_release_lantern_shadow_atlas()
 		return
-	if not is_equal_approx(_player_light.shadow_opacity, weight):
-		_player_light.shadow_opacity = weight
+	if not is_equal_approx(light.shadow_opacity, weight):
+		light.shadow_opacity = weight
 	if _lantern_shadow_viewport == null and view.positional_shadow_atlas_size > LANTERN_SHADOW_ATLAS_SIZE:
 		_lantern_shadow_viewport = view
 		_lantern_shadow_original_size = view.positional_shadow_atlas_size
@@ -4090,6 +4116,9 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 	return OK
 
 func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
+	if changed_effect in [&"lantern", &"lantern_terrain_shadow"] and level.biome_controller != null:
+		level.biome_controller.refresh_player_pool()
+		return
 	if changed_effect == &"portable_shadow_edge":
 		if level.biome_controller != null:
 			level.biome_controller.refresh()

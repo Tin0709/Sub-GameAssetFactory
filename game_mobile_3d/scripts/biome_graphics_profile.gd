@@ -442,6 +442,13 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var day_path_chroma_by_hour: Curve
 @export var fog_density_by_hour: Curve
 
+@export_group("Player light")
+## Optional portable light, centered over the rendered player. Both ends should match.
+@export var player_pool_by_hour: Curve
+@export_range(0., 6., .05) var player_pool_energy := 2.65
+@export_color_no_alpha var player_pool_color := Color(1., .845, .56)
+@export_range(3., 12., .1) var player_pool_radius := 8.
+
 @export_group("Local path fixture")
 ## A missing curve disables the private fixture. Both ends of the curve should match.
 @export var path_fixture_by_hour: Curve
