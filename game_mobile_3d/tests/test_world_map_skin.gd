@@ -26,7 +26,7 @@ func check_canopy_shape(world) -> void:
 	for hour in [4.5, 7., 9., 12., 16.5, 18.5, 19.5, 22.]:
 		s.set_hour(hour)
 		world.sync_canopy_player_cue()
-		var expected := hour != 12. and hour < 19.5
+		var expected: bool = hour != 12. and hour < 19.5
 		check((cue.shape_weight > 0.) == expected, "Shading follows the biome and respects Noon at %s" % hour)
 		for mat in cue._cue_materials:
 			check(is_equal_approx(mat.get_shader_parameter("shape_weight"), cue.shape_weight),
