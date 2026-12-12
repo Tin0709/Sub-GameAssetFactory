@@ -143,7 +143,7 @@ point_count = 10
 [resource]
 script = ExtResource("profile")
 grass_blade_by_hour = ExtResource("blade_hours")
-grass_blade_rgb = Vector3(.98, .86, .93)
+grass_blade_rgb = Vector3(0.98, 0.86, 0.93)
 grass_root_contact_by_hour = SubResource("GrassRootContactHours")
 display_name = "Rìa rừng ẩm"
 noon_sun_color = Color(1, 0.95, 0.83, 1)

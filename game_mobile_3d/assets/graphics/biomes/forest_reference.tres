@@ -233,7 +233,7 @@ point_count = 10
 [resource]
 script = ExtResource("profile")
 grass_blade_by_hour = ExtResource("blade_hours")
-grass_blade_rgb = Vector3(.93, .77, .85)
+grass_blade_rgb = Vector3(0.93, 0.77, 0.85)
 display_name = "Forest · Private reference"
 use_forest_reference = true
 daylight_vignette_reduction_by_hour = SubResource("ForestDaylightVignetteReduction")

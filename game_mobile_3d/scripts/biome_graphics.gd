@@ -72,7 +72,7 @@ var _wall_sky_tint_slider: HSlider
 var _wall_sky_tint_before := 1.
 var _terrain_irradiance_before := 1.
 var _grass_root_contact_slider: HSlider
-var _grass_root_contact_before := 1.
+var _grass_blade_slider: HSlider
 var _penumbra_before := 1.
 var _stone_ledge_drag_before := 1.
 var _stone_ledge_occlusion := 0.
@@ -388,21 +388,11 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 						&"portable_wall_sky_tint", _wall_sky_tint_before)))
 			parent.add_child(_wall_sky_tint_slider)
 
-	if RenderingServer.get_current_rendering_method() == &"mobile" and _world.look.grass_root_contact_ready() \
-			and _choices.any(func(profile: Profile) -> bool: return profile.grass_root_contact_by_hour != null):
-		_grass_root_contact_slider = HSlider.new()
-		_grass_root_contact_slider.name = "PortableGrassRootContact"
-		_grass_root_contact_slider.max_value = 1.
-		_grass_root_contact_slider.step = .05
-		_grass_root_contact_slider.value_changed.connect(func(value: float):
-			_world.showcase.set_lighting_scale(&"source_grass_root_match", value))
-		_grass_root_contact_slider.drag_started.connect(func():
-			_grass_root_contact_before = _world.showcase._lighting_scale(&"source_grass_root_match"))
-		_grass_root_contact_slider.drag_ended.connect(func(changed: bool):
-			if changed:
-				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
-					&"source_grass_root_match", _grass_root_contact_before)))
-		parent.add_child(_grass_root_contact_slider)
+	if RenderingServer.get_current_rendering_method() == &"mobile" and _world.look.grass_root_contact_ready():
+		if _choices.any(func(profile: Profile) -> bool: return profile.grass_root_contact_by_hour != null):
+			_grass_root_contact_slider = _grass_slider(parent, "PortableGrassRootContact", &"source_grass_root_match")
+		if _choices.any(func(profile: Profile) -> bool: return profile.grass_blade_by_hour != null):
+			_grass_blade_slider = _grass_slider(parent, "PortableGrassBlade", &"grass_blade_color")
 
 	if not _mist_light_binding.is_empty():
 		_mist_visibility_slider = HSlider.new()
@@ -589,20 +579,39 @@ func _refresh_settings() -> void:
 
 	if _grass_root_contact_slider != null:
 		_grass_root_contact_slider.set_value_no_signal(_world.showcase._lighting_scale(&"source_grass_root_match"))
-		_grass_root_contact_slider.editable = _grass_root_contact_available()
+		_grass_root_contact_slider.editable = _grass_palette_available() and _profile.grass_root_contact_by_hour != null
+	if _grass_blade_slider != null:
+		_grass_blade_slider.set_value_no_signal(_world.showcase._lighting_scale(&"grass_blade_color"))
+		_grass_blade_slider.editable = _grass_palette_available() and _profile.grass_blade_by_hour != null
 
-func _grass_root_contact_available() -> bool:
-	return _profile.grass_root_contact_by_hour != null and _world.look.stage == 2 \
+func _grass_slider(parent: VBoxContainer, node_name: String, effect: StringName) -> HSlider:
+	var slider := HSlider.new()
+	slider.name = node_name
+	slider.max_value = 1.
+	slider.step = .05
+	slider.value_changed.connect(func(value: float): _world.showcase.set_lighting_scale(effect, value))
+	slider.drag_started.connect(func(): slider.set_meta(&"before", _world.showcase._lighting_scale(effect)))
+	slider.drag_ended.connect(func(changed: bool):
+		if changed:
+			_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
+				effect, slider.get_meta(&"before", 1.))))
+	parent.add_child(slider)
+	return slider
+
+func _grass_palette_available() -> bool:
+	return _world.look.stage == 2 \
 		and _world.view_mode == "gameplay" and _world.look.grass_root_contact_ready() \
 		and RenderingServer.get_current_rendering_method() == &"mobile"
 
 func _update_grass_root_contact() -> void:
 	var contact := 0.
-	if _grass_root_contact_available():
+	var blades := Vector3.ONE
+	if _grass_palette_available():
 		var hour: float = _world.showcase.hour
 		var amount := DayNight.sample_curve(_profile.grass_root_contact_by_hour, fposmod(hour, 24.) / 24., 0.)
 		contact = clampf(amount, 0., .6) * _world.showcase._lighting_scale(&"source_grass_root_match")
-	_world.look.set_grass_root_contact_ev(contact)
+		blades = _profile.grass_blade_gain(hour, _world.showcase._lighting_scale(&"grass_blade_color"))
+	_world.look.set_grass_palette(contact, blades)
 
 func refresh_grass_root_contact_settings() -> void:
 	_update_grass_root_contact()
