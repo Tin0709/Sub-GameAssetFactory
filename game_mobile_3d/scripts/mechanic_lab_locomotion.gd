@@ -148,10 +148,12 @@ func _prepare_crossbow_run() -> void:
 	# socket. Keep the rig's hand, scale and recoil helpers at rest.
 	_neck = rig.find_bone("J_Neck")
 	_crossbow_carry = _native_rest.duplicate()
-	_crossbow_carry[_left_arm] = _carry_arm(_left_arm, Vector3(-30, -15, 15), Vector3.ZERO)
-	_crossbow_carry[_right_arm] = _carry_arm(_right_arm, Vector3(-70, -20, -56), Vector3(0.3, 1.2, 0.3))
+	# Seat the rigid hands below the thicker Lab rail. The source pitches
+	# (-30, -70) put the support palm through the top of this mesh.
+	_crossbow_carry[_left_arm] = _carry_arm(_left_arm, Vector3(-35, -15, 15), Vector3.ZERO)
+	_crossbow_carry[_right_arm] = _carry_arm(_right_arm, Vector3(-60, -20, -56), Vector3(0.3, 1.2, 0.9))
 	var item := rig.find_bone("J_L_Weapon")
-	_crossbow_carry[item].basis = Basis(Vector3.UP, deg_to_rad(-16.0))
+	_crossbow_carry[item].basis = Basis(Vector3.UP, deg_to_rad(-16.0)) * Basis(Vector3.RIGHT, deg_to_rad(-9.0))
 
 func _carry_arm(bone: int, angles: Vector3, offset: Vector3) -> Transform3D:
 	# Chest-local axes are lateral, forward and down. The ACT shoulder
