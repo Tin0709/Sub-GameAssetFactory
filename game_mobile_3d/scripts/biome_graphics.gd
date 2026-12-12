@@ -890,6 +890,8 @@ func _update_player_pool(hour: float) -> void:
 			* _profile.player_pool_energy * _world.showcase._lighting_scale(&"lantern")
 	if not is_finite(power) or power <= 0.:
 		if _player_pool != null and _player_pool.visible:
+			if _actor_ground_light != null:
+				_actor_ground_light.set_player_pool(null, 0.)
 			_player_pool.hide()
 			_player_pool.light_energy = 0.
 			_world.showcase.apply_player_shadow(_player_pool, 0.)
@@ -900,6 +902,9 @@ func _update_player_pool(hour: float) -> void:
 		_player_pool.omni_attenuation = 1.
 		_player_pool.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(_player_pool)
+	if _actor_ground_light != null:
+		var gain: float = _profile.actor_player_pool_return * _world.showcase._lighting_scale(&"actor_ground_light")
+		_actor_ground_light.set_player_pool(_player_pool, gain if quality == Quality.FULL else 0.)
 	_player_pool.light_color = _profile.player_pool_color
 	_player_pool.light_energy = power
 	_player_pool.omni_range = clampf(_profile.player_pool_radius, 3., 12.)
@@ -935,6 +940,7 @@ func set_actor_ground_scale(value: float) -> void:
 
 func refresh_actor_ground_settings() -> void:
 	_update_actor_ground_light(_world.showcase.hour)
+	_update_player_pool(_world.showcase.hour)
 	_update_actor_fixture_source()
 	_refresh_settings()
 

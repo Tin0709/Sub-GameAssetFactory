@@ -213,6 +213,7 @@ ambient_tint_ratio = Vector3(1.55, 0.85, 1.25)
 fog_density_by_hour = SubResource("WoodlandFog")
 player_pool_by_hour = SubResource("WoodlandPlayerPool")
 lantern_terrain_shadow = 0.86
+actor_player_pool_return = 0.5
 path_fixture_by_hour = SubResource("FixtureDusk")
 path_fixture_scatter = 0.25
 overcast = ExtResource("weather")

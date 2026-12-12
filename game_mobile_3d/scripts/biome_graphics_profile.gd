@@ -448,6 +448,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 6., .05) var player_pool_energy := 2.65
 @export_color_no_alpha var player_pool_color := Color(1., .845, .56)
 @export_range(3., 12., .1) var player_pool_radius := 8.
+## Surface return through the existing actor ground receivers, Full quality only.
+@export_range(0., 1., .01) var actor_player_pool_return := 0.
 
 @export_group("Local path fixture")
 ## A missing curve disables the private fixture. Both ends of the curve should match.

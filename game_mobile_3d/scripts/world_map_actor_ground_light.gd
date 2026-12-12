@@ -25,6 +25,8 @@ var _power := 0.
 var _last := Vector3.INF
 var _fixture: OmniLight3D
 var _fixture_gain := 0.
+var _player_pool: OmniLight3D
+var _player_pool_gain := 0.
 var _fixture_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 
 
@@ -79,6 +81,11 @@ func set_fixture_source(source: OmniLight3D, gain: float) -> void:
 	_fixture_gain = maxf(0., gain)
 
 
+func set_player_pool(source: OmniLight3D, gain: float) -> void:
+	_player_pool = source
+	_player_pool_gain = clampf(gain, 0., 1.) if is_finite(gain) else 0.
+
+
 func _set_receiver_layers(enabled: bool) -> void:
 	for mesh in _receivers:
 		if is_instance_valid(mesh):
@@ -120,29 +127,29 @@ func _sample_reflectors(sole: Vector3) -> void:
 			_targets[i] = near
 
 
-func _sample_fixture_return(target: Dictionary) -> Vector3:
-	if _fixture_gain <= 0. or target.is_empty() or not is_instance_valid(_fixture):
+func _sample_light_return(target: Dictionary, lamp: OmniLight3D, gain: float) -> Vector3:
+	if gain <= 0. or target.is_empty() or not is_instance_valid(lamp):
 		return Vector3.ZERO
-	if not _fixture.is_visible_in_tree() or _fixture.light_energy <= 0.:
+	if not lamp.is_visible_in_tree() or lamp.light_energy <= 0.:
 		return Vector3.ZERO
 	var normal: Vector3 = target.get("normal", Vector3.UP)
 	var point: Vector3 = target.position + normal * .02
-	var path := _fixture.global_position - point
+	var path := lamp.global_position - point
 	var distance := path.length()
-	if distance < .03 or distance >= _fixture.omni_range:
+	if distance < .03 or distance >= lamp.omni_range:
 		return Vector3.ZERO
 	var incidence := normal.dot(path / distance)
 	if incidence <= 0.:
 		return Vector3.ZERO
-	var ray := PhysicsRayQueryParameters3D.create(point, _fixture.global_position, 1)
+	var ray := PhysicsRayQueryParameters3D.create(point, lamp.global_position, 1)
 	if not _world.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 		return Vector3.ZERO
 	# Match the native light's range falloff, with a lower bound for the
 	# distance to the sampled patch and a cap on the reconstructed return.
-	var edge := 1. - pow(distance / _fixture.omni_range, 4.)
-	var weight := _fixture_gain * _fixture.light_energy * incidence * edge * edge
-	weight /= pow(maxf(.7, distance), _fixture.omni_attenuation)
-	var source := _fixture.light_color.srgb_to_linear()
+	var edge := 1. - pow(distance / lamp.omni_range, 4.)
+	var weight := gain * lamp.light_energy * incidence * edge * edge
+	weight /= pow(maxf(.7, distance), lamp.omni_attenuation)
+	var source := lamp.light_color.srgb_to_linear()
 	return Vector3(source.r, source.g, source.b) * SURFACE_TINT.get(target.surface, Vector3.ONE) \
 		* minf(weight, MAX_FIXTURE_RETURN)
 
@@ -154,7 +161,13 @@ func _physics_process(delta: float) -> void:
 	if _sample_next or reset:
 		_sample_reflectors(sole)
 		for i in _targets.size():
-			_fixture_return[i] = _sample_fixture_return(_targets[i])
+			var reflected := _sample_light_return(_targets[i], _fixture, _fixture_gain)
+			if _player_pool_gain > 0.:
+				reflected += _sample_light_return(_targets[i], _player_pool, _player_pool_gain)
+				# Share the existing energy ceiling when both lamps hit the same patch.
+				var ceiling := MAX_FIXTURE_RETURN * 1.20
+				reflected /= maxf(1., reflected[reflected.max_axis_index()] / ceiling)
+			_fixture_return[i] = reflected
 	_sample_next = not _sample_next
 	var sky := _world_environment.environment.ambient_light_color.srgb_to_linear()
 	var sky_tint := Vector3(sky.r, sky.g, sky.b)
@@ -171,7 +184,7 @@ func _physics_process(delta: float) -> void:
 			var receiver_weight: float = (1. - smoothstep(.55, 2.20, sole.y - ground.y)) * target.get("gain", 1.)
 			power = _power * receiver_weight
 			var bounced := _fixture_return[i] * receiver_weight
-			if _fixture_gain > 0. and bounced.length_squared() > .00000001:
+			if (_fixture_gain > 0. or _player_pool_gain > 0.) and bounced.length_squared() > .00000001:
 				color = color * power + bounced
 				power = maxf(color.x, maxf(color.y, color.z))
 				color /= power
