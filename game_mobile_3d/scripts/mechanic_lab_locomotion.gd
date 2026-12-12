@@ -148,8 +148,8 @@ func _prepare_crossbow_run() -> void:
 	# socket. Keep the rig's hand, scale and recoil helpers at rest.
 	_neck = rig.find_bone("J_Neck")
 	_crossbow_carry = _native_rest.duplicate()
-	_crossbow_carry[_left_arm] = _carry_arm(_left_arm, Vector3(-30, 15, -15), Vector3.ZERO)
-	_crossbow_carry[_right_arm] = _carry_arm(_right_arm, Vector3(-70, -56, -20), Vector3(0.3, 1.2, 0.3))
+	_crossbow_carry[_left_arm] = _carry_arm(_left_arm, Vector3(-30, -15, 15), Vector3.ZERO)
+	_crossbow_carry[_right_arm] = _carry_arm(_right_arm, Vector3(-70, -20, -56), Vector3(0.3, 1.2, 0.3))
 	var item := rig.find_bone("J_L_Weapon")
 	_crossbow_carry[item].basis = Basis(Vector3.UP, deg_to_rad(-16.0))
 
