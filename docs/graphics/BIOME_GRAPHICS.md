@@ -247,7 +247,9 @@ Tại **Biome Graphics → Day and night**, mở **Day Night**. Preset Rìa rừ
 
 WorldMap Forest dùng **Afternoon Key By Hour** trên preset tham chiếu để phối dần màu và cường độ nắng từ các khung PIX cuối ngày. Trong **L → Cài đặt → Ánh sáng → Mặt trời và bầu trời**, kéo **Nắng cuối chiều** về 0% để so. Mức 100% dùng toàn bộ đường cong của preset, đạt tối đa 65% độ pha với chuỗi đo. Giờ xem được gán cho WorldMap và ảnh hưởng nằm trong 14:00–19:30. Giờ trưa và chạng vạng đã lưu giữ mốc cũ. Bản portable tiếp tục chỉnh màu nắng và cường độ qua **Day Night** và **Key Energy By Hour**.
 
-Trong preset Rìa rừng ẩm, **Day Night → Sun Pitch Offset Degrees** cũng giữ nguồn sáng cao hơn quanh 18:30 để bóng từ mái và bậc đá ít kéo dài đột ngột. Thử bằng **T** từ 16:30 rồi xem lúc 18:30. Thanh **Hướng nắng sáng và chiều** trong **Đồ họa bản đồ** điều chỉnh toàn bộ đường cong quỹ đạo của preset. Map mới nhận cùng hướng chiếu khi chọn preset, và bóng bám vào hình học của map.
+Trong preset **Rìa rừng ẩm**, **Day Night → Sun Pitch Offset Degrees** giữ nguồn sáng ở 5° trên đường chân trời lúc 05:00 và 18:30 để bóng từ mái và bậc đá bớt kéo dài. Đoạn bù lúc bình minh bắt đầu lúc 02:30 và nối lại quỹ đạo cũ lúc 06:30, ngay mẫu nắng đầu tiên của atlas sương. Map đang dùng bộ mẫu mặc định giữ nguyên dữ liệu bake. Nếu tự chỉnh quỹ đạo trong khoảng có nắng trong sương, hãy tạo lại atlas cho map.
+
+Chọn preset này trên map mới rồi thử **Đồ họa bản đồ → Hướng nắng sáng và chiều** ở 0% và 100% lúc 05:00. Quan sát bóng cột cầu hoặc bậc đá khi đồng hồ chạy qua bình minh. Kiểm lại lúc 07:00, 12:00 và 18:30 vì thanh này điều chỉnh toàn bộ quỹ đạo. Preset Forest tham chiếu có đường chuyển riêng.
 
 Điểm 0,5 là 12:00. Giữ điểm 0/1 bằng nhau cho các track vòng lặp và chọn nội suy tuyến tính hoặc cubic để màu chuyển dần giữa các mốc. Với yaw qua ±180°, nhập các giá trị liên tục như 170° → 190° để hướng nắng đi qua góc ngắn. Curve cường độ nắng hay mật độ sương vừa tạo mà chưa đặt điểm giữ hệ số 1. **Weather → Start Overcast** đặt mức mây lúc mở map. F8 giữ giờ và mức mây hiện tại khi hai preset đều có cấu hình Overcast. Không cần đổi shader để đổi những thông số này.
 
