@@ -76,6 +76,8 @@ layout(std140,set=0,binding=2) uniform Parameters{
  vec4 overlap_center_strength;
  vec4 overlap_radii;
  vec4 overlap_scatter_multiplier;
+ vec4 lamp_grid; // world minimum XYZ, terrain shadow opacity
+ uvec4 lamp_columns[36]; // 12 x 12 columns of 24 half-blocks, X fastest
 } p;
 const float FOREST_SCATTER_FULL_RADIUS_M = 6.0;
 const float FOREST_SCATTER_END_RADIUS_M = 15.0;
@@ -112,6 +114,26 @@ vec4 sky_air(vec3 point, float view_depth) {
 float local_point_weight(vec3 offset,float radius,bool recovered){
  float remaining=recovered?max(0.,1.-dot(offset,offset)/(radius*radius)):max(0.,1.-length(offset)/radius);
  return remaining*remaining;
+}
+float lantern_weight(vec3 point){
+ vec3 source=p.subject.xyz+vec3(0.,1.4,0.);
+ vec3 offset=point-source;
+ float weight=p.subject.w*local_point_weight(offset,p.warm.w,p.integration.w>.5);
+ if(weight<=0. || p.lamp_grid.w<=0.)return weight;
+ // Restrict the blocker search to the common interior of adjacent snapped
+ // grids. The falloff and ray direction still follow the continuous source.
+ float reach=min(length(offset),5.4);
+ vec3 step_world=offset*(reach*inversesqrt(max(dot(offset,offset),1e-8))/12.);
+ vec3 pos=source-p.lamp_grid.xyz;
+ float covered=0.;
+ for(int i=0;i<12;i++){
+  vec3 sample_pos=pos+(float(i)+.5)*step_world;
+  ivec3 cell=ivec3(floor(sample_pos*vec3(1.,2.,1.)));
+  int column=cell.z*12+cell.x;
+  uint mask=p.lamp_columns[column>>2][column&3];
+  covered+=float((mask>>uint(cell.y))&1u);
+ }
+ return weight*(1.-p.lamp_grid.w*smoothstep(.0,.48,covered*reach/12.));
 }
 vec3 path_light(vec3 point){
  if(p.path_rgb_gain.w<=0.)return vec3(0.);
@@ -335,7 +357,7 @@ void main(){
    nearby*=distant_optical_gain(middle*ray_length);
    if(p.near_clearance.x>0.0)near_base_optical+=nearby;
    vec3 point=origin+ray*middle;
-   float warmth=p.subject.w*local_point_weight(point-(p.subject.xyz+vec3(0.0,1.4,0.0)),p.warm.w,p.integration.w>.5);
+   float warmth=lantern_weight(point);
    vec3 light=ambient_depth_source(middle*ray_length,middle,point);
 #ifdef GAF_SKY_AIR
    vec4 canopy=sky_air(point,middle);
@@ -374,7 +396,7 @@ void main(){
    float n=textureLod(noise_field,(point.xz+vec2(p.medium.w*.045,-p.medium.w*.025))/256.0+.5,0.0).r;
    float bank=smoothstep(.30,.68,n);float variation=mix(1.0,bank*bank*1.8,p.integration.z);
    float tau=p.medium.x*height*variation*(d-start)*ray_length*distant_optical_gain((start+d)*.5*ray_length);
-   float warmth=p.subject.w*local_point_weight(point-(p.subject.xyz+vec3(0.0,1.4,0.0)),p.warm.w,p.integration.w>.5);
+   float warmth=lantern_weight(point);
    float middle=(start+d)*.5;
    vec3 light=ambient_depth_source(middle*ray_length,middle,point);
 #ifdef GAF_SKY_AIR

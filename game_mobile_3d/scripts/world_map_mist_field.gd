@@ -16,6 +16,7 @@ const REAR_AMBIENT_BYTES := 32
 const SKY_AIR_BYTES := 48
 const NEAR_CLEARANCE_BYTES := 16
 const LANTERN_GRID_BYTES := 16 + 36 * 16
+const EMPTY_LANTERN_HEADER := PackedByteArray([0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0])
 const MAX_NEAR_CLEARANCE := .85
 const MAX_DEPTH_SCATTER_GAIN := 6.0
 const MAX_DEPTH_OPTICAL_GAIN := .85
@@ -333,7 +334,7 @@ func _render_callback(kind:int,data:RenderData)->void:
 	parameters.append_array(overlap_parameters)
 	if lantern_grid.is_empty():
 		# Zero the enable flag even after a previously lit frame.
-		parameters.resize(parameters.size() + 16)
+		parameters.append_array(EMPTY_LANTERN_HEADER)
 	else:
 		parameters.append_array(lantern_grid)
 	rd.buffer_update(_buffer,0,parameters.size(),parameters)
