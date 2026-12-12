@@ -38,6 +38,10 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 			and level.player.is_visible_in_tree() and (level.grove.visible or level.grove.spruce_visible()):
 		var noon_distance: float = absf(level.showcase.hour - 12.0)
 		target = strength * smoothstep(0.0, 0.5, noon_distance)
+		# A continuously advanced clock can miss exact noon by a few ULPs.
+		# Don't submit the two proxy passes for a numerically invisible cue.
+		if target < 1e-12:
+			target = 0.0
 	# Attaching hidden proxies lets Mobile prepare their pipelines during scene setup.
 	if configured:
 		if not _attempted:

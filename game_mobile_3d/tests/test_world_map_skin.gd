@@ -23,10 +23,13 @@ func check_canopy_shape(world) -> void:
 	check(slider != null and slider.editable and slider.value == 1., "Canopy shading is available by default")
 	if slider == null:
 		return
-	for hour in [4.5, 7., 9., 12., 16.5, 18.5, 19.5, 22.]:
+	for hour in [4.5, 7., 9., 12., 12. + 1e-13, 16.5, 18.5, 19.5, 22.]:
 		s.set_hour(hour)
 		world.sync_canopy_player_cue()
-		var expected: bool = hour != 12. and hour < 19.5
+		var expected: bool = not is_equal_approx(hour, 12.) and hour < 19.5
+		if is_equal_approx(hour, 12.):
+			check(cue.weight == 0. and cue.meshes.all(func(proxy): return not proxy.visible),
+				"Clock drift at noon does not submit invisible proxies")
 		check((cue.shape_weight > 0.) == expected, "Shading follows the biome and respects Noon at %s" % hour)
 		for mat in cue._cue_materials:
 			check(is_equal_approx(mat.get_shader_parameter("shape_weight"), cue.shape_weight),
