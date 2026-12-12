@@ -9,6 +9,7 @@ uniform float cutoff = 0.0;
 uniform float cue_weight : hint_range(0.0, 1.0) = 0.0;
 uniform float day_tone_weight : hint_range(0.0, 1.0) = 0.0;
 uniform float clarity_weight : hint_range(0.0, 1.0) = 0.0;
+uniform float shape_weight : hint_range(0.0, 1.0) = 0.0;
 
 void vertex() {
 	vec4 view_vertex = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -25,5 +26,12 @@ void fragment() {
 	}
 	ALBEDO = mix(vec3(0.030, 0.047, 0.068), vec3(0.031, 0.044, 0.047), day_tone_weight);
 	ALBEDO *= mix(1.0, 1.35, clarity_weight);
-	ALPHA = mix(0.52, 0.64, clarity_weight) * cue_weight;
+	// Shade only the occluded proxy. Up follows the sky, grazing faces follow
+	// the orthographic view. Suppress leaf detail inside the same stencil.
+	float up = max(0.0, (mat3(INV_VIEW_MATRIX) * NORMAL).y);
+	float grazing = 1.0 - max(0.0, NORMAL.z);
+	float lift = up + 0.45 * grazing * grazing;
+	ALBEDO *= mix(vec3(1.0), vec3(0.95, 1.06, 1.27) + lift * vec3(0.95, 1.0, 1.18), shape_weight);
+	float opacity = mix(0.52, 0.64, clarity_weight);
+	ALPHA = mix(opacity, 1.0, 0.58 * shape_weight) * cue_weight;
 }

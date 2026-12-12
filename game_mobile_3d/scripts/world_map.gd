@@ -583,7 +583,7 @@ func sync_canopy_player_cue() -> void:
 	if canopy_player_cue != null:
 		canopy_player_cue.sync(self, showcase._lighting_scale(&"canopy_player_cue"),
 			showcase.canopy_cue_day_tone_weight(), showcase.canopy_cue_clarity_weight(),
-			showcase.canopy_cue_opacity_scale($Camera3D.size))
+			showcase.canopy_cue_opacity_scale($Camera3D.size), showcase.canopy_cue_shape_weight())
 
 func refresh_terrain_cutaway(focus: Vector3, delta: float = 0.) -> void:
 	var camera: Camera3D = $Camera3D

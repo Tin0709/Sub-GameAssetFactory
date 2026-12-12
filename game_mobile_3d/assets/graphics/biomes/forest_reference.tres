@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=58 format=3]
+[gd_resource type="Resource" load_steps=59 format=3]
 
 [ext_resource type="Curve" path="res://assets/graphics/biomes/grass_blade_daylight.tres" id="blade_hours"]
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
@@ -135,6 +135,10 @@ point_count = 8
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.766666667, 0), 0.0, 0.0, 0, 0, Vector2(0.808333333, 0.75), 0.0, 0.0, 0, 0, Vector2(0.875, 0.75), 0.0, 0.0, 0, 0, Vector2(0.895833333, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 6
 
+[sub_resource type="Curve" id="CanopyCueShape"]
+_data = [Vector2(0.15625, 0), 0.0, 0.0, 0, 0, Vector2(0.1875, 0.72), 0.0, 0.0, 0, 0, Vector2(0.27083333, 0.4), 0.0, 0.0, 0, 0, Vector2(0.375, 1), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(0.77083333, 0.72), 0.0, 0.0, 0, 0, Vector2(0.8125, 0), 0.0, 0.0, 0, 0]
+point_count = 7
+
 [sub_resource type="Curve" id="ForestBarkIrradiance"]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.6), 0.0, 0.0, 0, 0, Vector2(0.777777778, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 5
@@ -259,6 +263,7 @@ grass_direct_light_by_hour = SubResource("GrassDirectLight")
 day_grass_shadow_wind_reduction = 0.5
 day_grass_sunlight_stability = 0.5
 daylight_canopy_cue_opacity = 0.75
+canopy_cue_shape_by_hour = SubResource("CanopyCueShape")
 projected_opening_recovery_by_hour = SubResource("ProjectedOpeningRecovery")
 projected_sun_patch_contrast = 0.43
 projected_sun_patch_overcast_scale = 0.57

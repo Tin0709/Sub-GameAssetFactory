@@ -9,6 +9,7 @@ var tree_stencil_enabled := false
 var opacity_weight := 0.0
 var day_tone_weight := 0.0
 var clarity_weight := 0.0
+var shape_weight := 0.0
 var _cue_materials: Array[ShaderMaterial] = []
 var _attempted := false
 var _alternate: Node3D
@@ -26,7 +27,7 @@ func available(level: Node) -> bool:
 		and is_instance_valid(level.grove) and level.grove.source_oaks \
 		and level.player.get("using_original_source") == true and level.player.get("primary_ready") == true
 
-func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity_scale: float) -> void:
+func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity_scale: float, shape: float = 0.) -> void:
 	var target := 0.0
 	# Keep the tree writer bound while the cue is configured, even when its Noon weight is zero.
 	var configured: bool = strength > 0.0 and available(level) and level.showcase.forest_active()
@@ -58,8 +59,10 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 		target = 0.0
 	var tone := day_tone if target > 0.0 else 0.0
 	var clarity_target := clarity if target > 0.0 else 0.0
+	var shape_target := shape if target > 0.0 else 0.0
 	var opacity := target * opacity_scale
-	if target == weight and tone == day_tone_weight and clarity_target == clarity_weight and opacity == opacity_weight:
+	if target == weight and tone == day_tone_weight and clarity_target == clarity_weight \
+			and opacity == opacity_weight and shape_target == shape_weight:
 		return
 	if target != weight:
 		weight = target
@@ -70,6 +73,10 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 		opacity_weight = opacity
 		for material in _cue_materials:
 			material.set_shader_parameter("cue_weight", opacity)
+	if shape_target != shape_weight:
+		shape_weight = shape_target
+		for material in _cue_materials:
+			material.set_shader_parameter("shape_weight", shape_weight)
 	if tone != day_tone_weight or clarity_target != clarity_weight:
 		day_tone_weight = tone
 		clarity_weight = clarity_target
@@ -114,6 +121,7 @@ func _build(surfaces: Array[Array], sources: Array[MeshInstance3D], presenter: N
 		cue.set_shader_parameter("cue_weight", opacity_weight)
 		cue.set_shader_parameter("day_tone_weight", day_tone_weight)
 		cue.set_shader_parameter("clarity_weight", clarity_weight)
+		cue.set_shader_parameter("shape_weight", shape_weight)
 		mask.next_pass = cue
 		proxy.set_surface_override_material(row[1], mask)
 		_cue_materials.append(cue)

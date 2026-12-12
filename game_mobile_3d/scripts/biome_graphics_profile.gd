@@ -76,6 +76,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var daylight_canopy_cue_opacity := 1.
 ## Orthographic camera sizes that blend the silhouette back to full opacity.
 @export var canopy_cue_zoom_fade := Vector2(22., 36.)
+## Shading on the covered silhouette only. Time is normalized to one day.
+@export var canopy_cue_shape_by_hour: Curve
 ## Local diffuse response around a map-authored opening.
 @export_range(0., .65, .01) var local_diffuse_strength := 0.
 @export var local_diffuse_by_hour: Curve
