@@ -712,9 +712,21 @@ func check_blocked_chase(group: Node) -> void:
 	samples = zombie.ragdoll.sample_count
 	last_position = zombie.global_position
 	var packed_skips := 0
+	var alert_retries := 0
+	var held_retries := 0
 	for i in 40:
+		var alert_before: bool = zombie.animation.current_animation == ZOMBIE.ActionsStuff.ALERT
+		var phase_before: float = zombie.animation.current_animation_position
 		await physics_frame
 		packed_skips += int(zombie.get("_skipped_blocked_step") == true)
+		if alert_before and zombie._skipped_blocked_step and zombie.animation.current_animation == ZOMBIE.ActionsStuff.ALERT:
+			alert_retries += 1
+			if phase_before == zombie.animation.current_animation_position:
+				held_retries += 1
+	if zombie.actions_stuff_animation and zombie._actions_has_alert:
+		print("CROWD_ALERT retries=", alert_retries, " held=", held_retries)
+		if alert_retries < 20 or held_retries > 0:
+			failures.append("The packed A&S alert must keep animating between collision retries")
 	if packed_skips < 29 or packed_skips > 31 or zombie.ragdoll.sample_count - samples != 40:
 		failures.append("A crowd zombie blocked by another zombie retries at 15 Hz and samples every tick")
 	# Put a screen behind the blocker. Movement behind it should never

@@ -739,12 +739,22 @@ func _physics_process(delta: float) -> void:
 			and get_real_velocity().slide(Vector3.UP).length_squared() < BLOCKED_WALK_MAX_SPEED_SQUARED
 		if _blocked_walk or _blocking_zombie_id != 0:
 			_update_walk_blocker(destination)
-	_update_air_animation(travel)
-	if in_lab:
-		_update_stalled_gait(delta, was_grounded, Vector3.ZERO if pushed else travel)
-	var held_pose := _advance_animation(delta, travel, in_lab)
-	if _actions_landing_time >= 0.0:
-		_advance_landing(delta)
+	var held_pose := false
+	# A deferred retry has no new contacts, movement or footsteps. Keep the
+	# alert blend on the full clock, including the normal ragdoll sample below.
+	if _skipped_blocked_step and _standing_while_blocked and _target_aggressive \
+			and _actions_landing_time < 0.0 and _background_pose_seconds == 0.0 \
+			and animation.current_animation == ActionsStuff.ALERT:
+		_release_stride_left = maxf(0.0, _release_stride_left - delta)
+		_stationary_gait_phase = -1.0
+		animation.advance(delta)
+	else:
+		_update_air_animation(travel)
+		if in_lab:
+			_update_stalled_gait(delta, was_grounded, Vector3.ZERO if pushed else travel)
+		held_pose = _advance_animation(delta, travel, in_lab)
+		if _actions_landing_time >= 0.0:
+			_advance_landing(delta)
 	# Ragdoll velocities use real physics time between evaluated poses, independent of the clip's speed.
 	if _background_pose_seconds > 0.0:
 		_background_sample_seconds += delta
