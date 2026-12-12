@@ -105,6 +105,10 @@ const STAGGER_SLIP_MIN_HEAD_RISE := 0.23
 const STAGGER_SLIP_MAX_VERTICAL_SPEED := 2.7
 const STAGGER_SLIP_SKID_SPEED := 2.5
 const STAGGER_SLIP_GRIP_RAMP_SECONDS := 0.10
+# Give early rolls room to pivot. A late hand strike leaves less time
+# to arrest a shared skid before the body fades.
+const STAGGER_LATE_SKID_SECONDS := 0.80
+const STAGGER_LATE_GRIP_RAMP_SECONDS := 0.05
 const STAGGER_SLIP_FOOT_FRICTION_SCALE := 0.05
 const STAGGER_SLIP_ARM_FRICTION_SCALE := 0.25
 const STAGGER_SLIP_FOOT_OVERLAP := 0.03
@@ -230,7 +234,7 @@ var _stagger_roll_contact_frame := -2
 var _stagger_roll_contact_wall := RID()
 var _stagger_roll_contact_normal := Vector3.ZERO
 var _stagger_roll_contact_kind := StaggerRollContact.FORECAST
-var _stagger_sliding_arm := ""
+var _stagger_sliding_arm: PhysicalPart
 var _stagger_roll_brace_frame := -10
 var _stagger_roll_brace_wall := RID()
 var _stagger_roll_brace_normal := Vector3.ZERO
@@ -544,8 +548,8 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 		if chest_height < STAGGER_SLIP_RESTORE_CHEST_HEIGHT or _body_supported_by(chest, floor) \
 				or (head.global_position.y < chest.global_position.y and _body_supported_by(head, floor)):
 			_restore_stagger_slip_friction()
-		elif not floor_landing_confirmed and not _stagger_sliding_arm.is_empty():
-			_recover_skidding_feet(floor, step)
+		elif not floor_landing_confirmed and _stagger_sliding_arm != null:
+			_recover_skidding_feet(floor, step, age >= STAGGER_LATE_SKID_SECONDS)
 		return
 	if chest_height < STAGGER_SLIP_MIN_CHEST_HEIGHT \
 			or head.global_position.y - chest.global_position.y < STAGGER_SLIP_MIN_HEAD_RISE \
@@ -655,23 +659,39 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 		part.friction *= STAGGER_SLIP_FOOT_FRICTION_SCALE if name.begins_with("Leg.") else STAGGER_SLIP_ARM_FRICTION_SCALE
 
 
-# The low friction that frees a wall brace can carry the entire body
-# sideways once the hand reaches the floor. Keep a pivoting foot free
-# to roll and regain grip only while all three contacts bear the skid.
-func _recover_skidding_feet(floor: Node, step: float) -> void:
+# Reject opposing feet during a pivot. A shared skid needs both speed
+# and a common direction along the floor.
+func _feet_skid_together(left: PhysicalBone3D, right: PhysicalBone3D) -> bool:
+	var a := left.linear_velocity.slide(Vector3.UP)
+	var b := right.linear_velocity.slide(Vector3.UP)
+	return a.dot(b) > STAGGER_SLIP_SKID_SPEED ** 2
+
+
+func _recover_skidding_feet(floor: Node, step: float, late: bool) -> void:
 	var left: PhysicalBone3D = bodies["Leg.L"]
 	var right: PhysicalBone3D = bodies["Leg.R"]
-	if left.linear_velocity.slide(Vector3.UP).length_squared() <= STAGGER_SLIP_SKID_SPEED ** 2 \
+	if late:
+		if not _feet_skid_together(left, right):
+			return
+	elif left.linear_velocity.slide(Vector3.UP).length_squared() <= STAGGER_SLIP_SKID_SPEED ** 2 \
 			or right.linear_velocity.slide(Vector3.UP).length_squared() <= STAGGER_SLIP_SKID_SPEED ** 2:
 		return
-	if not _body_supported_by(bodies[_stagger_sliding_arm], floor) \
-			or not _body_supported_by(left, floor) or not _body_supported_by(right, floor):
+	if not _body_supported_by(left, floor) or not _body_supported_by(right, floor):
 		return
+	# Solver contacts can alternate between the feet and the sliding hand.
+	# Only use the actual overlap for grip, never to confirm a landing.
+	if not _body_supported_by(_stagger_sliding_arm.body, floor):
+		if not late:
+			return
+		var state := PhysicsServer3D.body_get_direct_state(_stagger_sliding_arm.rid)
+		if state == null or _flat_floor_overlap(_stagger_sliding_arm, state) < 0.0:
+			return
+	var ramp := STAGGER_LATE_GRIP_RAMP_SECONDS if late else STAGGER_SLIP_GRIP_RAMP_SECONDS
 	for foot: String in ["Leg.L", "Leg.R"]:
 		var leg: PhysicalBone3D = bodies[foot]
 		var original := _stagger_slip_original_friction[foot]
 		if leg.friction < original:
-			leg.friction = move_toward(leg.friction, original, original * step / STAGGER_SLIP_GRIP_RAMP_SECONDS)
+			leg.friction = move_toward(leg.friction, original, original * step / ramp)
 
 
 func _confirm_stagger_slip(support_offset_squared: float, chest_height: float,
@@ -780,7 +800,7 @@ func _stagger_support_offset(floor: Node, measure_footprint := false) -> Vector2
 
 
 func _restore_stagger_slip_friction() -> void:
-	_stagger_sliding_arm = ""
+	_stagger_sliding_arm = null
 	if not _stagger_slip_original_friction.is_empty():
 		var chest: PhysicalBone3D = bodies.Chest
 		# Let a slow, already supported roll use the ordinary floor correction.
@@ -2972,23 +2992,33 @@ func _stagger_roll_braced_at_wall() -> bool:
 
 # A hand sliding down a wall can hit the floor between solver contacts
 # while a foot still supports the body. Only accept a real side contact.
-func _begin_floor_hand_slide() -> String:
+func _begin_floor_hand_slide(recent_brace: bool, late: bool) -> PhysicalPart:
 	var floor := _flat_floor.get_parent() as StaticBody3D
 	if floor == null:
-		return ""
-	# A split stance leaves just one foot bearing the load.
-	if _body_supported_by(bodies["Leg.L"], floor) == _body_supported_by(bodies["Leg.R"], floor):
-		return ""
+		return null
+	var left: PhysicalBone3D = bodies["Leg.L"]
+	var right: PhysicalBone3D = bodies["Leg.R"]
+	var planted_left := _body_supported_by(left, floor)
+	var planted_right := _body_supported_by(right, floor)
+	if not planted_left and not planted_right:
+		return null
+	var minimum_depth := STAGGER_WALL_ROLL_SHARED_LIFT
+	# The hand may still be on the wall after the torso has left it,
+	# or both feet may already be down. Require a real wall hit below.
+	if not recent_brace or planted_left == planted_right:
+		if not late or not _feet_skid_together(left, right):
+			return null
+		minimum_depth = FLOOR_CONTACT_SLOP
 	for part in _source_anchor_projections:
 		if part.name != "Arm.L" and part.name != "Arm.R":
 			continue
 		var state := PhysicsServer3D.body_get_direct_state(part.rid)
 		if state != null and state.linear_velocity.y < STAGGER_WALL_ROLL_FAST_DESCENT \
-				and _flat_floor_overlap(part, state) > STAGGER_WALL_ROLL_SHARED_LIFT and _has_fixed_wall_contact(state):
+				and _flat_floor_overlap(part, state) > minimum_depth and _has_fixed_wall_contact(state):
 			if _stagger_slip_original_friction.has(part.name) and _hand_slipping_outward(part, state):
-				bodies[part.name].friction = 0.0
-			return part.name
-	return ""
+				part.body.friction = 0.0
+			return part
+	return null
 
 
 # Only release a widening brace. A hand already folding back towards the
@@ -3085,19 +3115,22 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 			deep_foot = true
 			_floor_impact_limb_share = maxf(_floor_impact_limb_share, BABY_CORNER_LOCAL_LIMB_SHARE)
 	var stagger_wall_roll := _stagger_roll_braced_at_wall()
-	if not floor_landing_confirmed and not _stagger_slip_original_friction.is_empty() \
-			and _stagger_roll_brace_frame >= Engine.get_physics_frames() - 1:
-		if not stagger_wall_roll:
+	if not floor_landing_confirmed and not _stagger_slip_original_friction.is_empty():
+		var recent_brace := _stagger_roll_brace_frame >= Engine.get_physics_frames() - 1
+		if recent_brace and not stagger_wall_roll:
 			stagger_wall_roll = _continue_slipping_foot_projection()
-		if _stagger_sliding_arm.is_empty():
-			_stagger_sliding_arm = _begin_floor_hand_slide()
-	if floor_landing_confirmed and not _stagger_sliding_arm.is_empty():
+		if _stagger_sliding_arm == null:
+			var age := float(Engine.get_physics_frames() - _launch_frame) / Engine.physics_ticks_per_second
+			var late := age >= STAGGER_LATE_SKID_SECONDS
+			if recent_brace or late:
+				_stagger_sliding_arm = _begin_floor_hand_slide(recent_brace, late)
+	if floor_landing_confirmed and _stagger_sliding_arm != null:
 		# Resume the usual sliding grip. Full support or retirement restores
 		# the original material through _restore_stagger_slip_friction().
-		if _stagger_slip_original_friction.has(_stagger_sliding_arm):
-			var original := _stagger_slip_original_friction[_stagger_sliding_arm]
-			bodies[_stagger_sliding_arm].friction = original * STAGGER_SLIP_ARM_FRICTION_SCALE
-		_stagger_sliding_arm = ""
+		if _stagger_slip_original_friction.has(_stagger_sliding_arm.name):
+			var original := _stagger_slip_original_friction[_stagger_sliding_arm.name]
+			_stagger_sliding_arm.body.friction = original * STAGGER_SLIP_ARM_FRICTION_SCALE
+		_stagger_sliding_arm = null
 	# Once the torso has landed, give the trailing foot time to finish the roll.
 	var lift_release_seconds := STAGGER_SLIP_LIFT_RELEASE_SECONDS \
 		+ (STAGGER_SLIP_LANDED_LIFT_TAIL if floor_landing_confirmed else 0.0)
@@ -3105,7 +3138,7 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 		and Engine.get_physics_frames() - _stagger_slip_friction_restored_frame \
 			<= roundi(lift_release_seconds * Engine.physics_ticks_per_second)
 	_localize_slipping_foot_lift = grip_just_restored and _has_buried_foot(STAGGER_SLIP_FOOT_OVERLAP)
-	_localize_stagger_floor_lift = stagger_wall_roll or not _stagger_sliding_arm.is_empty()
+	_localize_stagger_floor_lift = stagger_wall_roll or _stagger_sliding_arm != null
 	var limit_first_contact := _limit_first_contact_stretch
 	_limit_first_contact_stretch = limit_first_contact or _localize_stagger_floor_lift or _localize_slipping_foot_lift
 	super._project_floor_contact(deep_foot or _localize_stagger_floor_lift or _localize_slipping_foot_lift)
@@ -3215,7 +3248,7 @@ func _resolve_floor_anchor_lifts(lifts: Dictionary[PhysicalBone3D, float], depth
 	# During a hand slide, lift the chest only as much as its own clearance
 	# and the joint limits require. A shared offset can bounce it back up
 	# until the feet release. Keep the usual prediction and landing rules.
-	var lift_limit := 0.0 if not _stagger_sliding_arm.is_empty() else STAGGER_WALL_ROLL_SHARED_LIFT
+	var lift_limit := 0.0 if _stagger_sliding_arm != null else STAGGER_WALL_ROLL_SHARED_LIFT
 	if (_localize_stagger_floor_lift or slipping_foot_needs_clearance) and shared_lift > lift_limit:
 		_distribute_floor_lift(lifts, depths, shared_lift, slop, lift_limit, FIRST_CONTACT_ANCHOR_LIMIT)
 	if (landing_blended or not _flat_floor_has_contact or floor_impact_blend <= HEAD_ROLL_LIFT_BLEND_START
