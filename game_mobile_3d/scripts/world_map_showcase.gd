@@ -2487,7 +2487,11 @@ func _refresh_lantern_glow() -> void:
 		lantern.set_emission_gain(LANTERN_EMISSION_GAIN * _lantern_glass_scale())
 
 func _lantern_glass_scale() -> float:
-	return _lighting_scale(&"lantern_glow") * lerpf(1.0, .82, _night_glare_weight())
+	var gain := _lighting_scale(&"lantern_glow") * lerpf(1.0, .82, _night_glare_weight())
+	# Use the shared phase before the separate air, point and glass controls.
+	if _biome_profile != null and not _mist_sample.is_empty() and forest_active() and atmosphere_review == "combined":
+		gain *= _biome_profile.lantern_glass_scale(_mist_sample.player_light_weight)
+	return gain
 
 func _sync_kai_lantern_glass() -> void:
 	var original = level.player.get("lantern")
@@ -4796,11 +4800,14 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 	key_direction_active=false
 	sky_response_active=false
 	var p:=forest.sample(hour)
-	if captured_lantern_dawn and point_response.dawn_available() and hour<=float(point_response.dawn_profile.latest_source_hour):
-		var source:Dictionary=phase_air.sample(hour)
+	if captured_lantern_dawn and point_response.dawn_available() and hour < 12. and p.player_light_weight > 0.:
+		# Hold the last measured dawn sample until the authored morning reaches zero.
+		# Falling back just after the final anchor briefly relights the lamp.
+		var source_hour := minf(hour, point_response.dawn_profile.latest_source_hour)
+		var source:Dictionary=phase_air.sample(source_hour)
 		if not source.is_empty():
 			# Use the captured transition fraction, independent of the user's fog slider.
-			p.player_light_weight=point_response.dawn_gain(hour,source.density_ratio,p.player_light_weight)
+			p.player_light_weight=point_response.dawn_gain(source_hour,source.density_ratio,p.player_light_weight)
 	if not _balanced_preview and atmosphere_review == "combined":
 		var evening_mix := _lighting_scale(&"evening_lantern")
 		p.player_light_weight = point_response.evening_lantern_energy(hour, p.player_light_weight,
@@ -4887,6 +4894,7 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 	_forest_sun=sun.light_color;_forest_energy=sun.light_energy;_forest_hour=hour
 	_forest_shadow_opacity=sun.shadow_opacity
 	_mist_sample=p
+	_refresh_lantern_glow()
 	_sync_distant_terrain()
 	_sync_canopy_direct()
 
@@ -5186,7 +5194,8 @@ func apply_time(reuse_current_forest := false) -> void:
 	if use_forest and _forest_time_matches(env, sun):
 		_sync_canopy_direct()
 		return
-	_refresh_lantern_glow()
+	if not use_forest:
+		_refresh_lantern_glow()
 	if _time_applied:_restore_day()
 	if is_day_anchor() and (use_forest or _weather.weight <= 0.):
 		if use_forest:_apply_forest(env,sun);_time_applied=true

@@ -475,6 +475,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var fog_density_by_hour: Curve
 
 @export_group("Player light")
+## Fade fixture emission below this fraction of the phase light. Zero keeps the original glass.
+@export_range(0., 1., .01) var lantern_glass_fade_below := 0.
 ## Optional portable light, centered over the rendered player. Both ends should match.
 @export var player_pool_by_hour: Curve
 @export_range(0., 6., .05) var player_pool_energy := 2.65
@@ -492,6 +494,11 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_group("Weather")
 @export var overcast: Weather
 @export_range(0., 1., .01) var start_overcast := 0.
+
+func lantern_glass_scale(phase_energy: float) -> float:
+	if not is_finite(lantern_glass_fade_below) or lantern_glass_fade_below <= 0. or not is_finite(phase_energy):
+		return 1.
+	return smoothstep(0., minf(lantern_glass_fade_below, 1.), phase_energy)
 
 func has_afternoon_zenith_pacing() -> bool:
 	var window := afternoon_zenith_pacing
