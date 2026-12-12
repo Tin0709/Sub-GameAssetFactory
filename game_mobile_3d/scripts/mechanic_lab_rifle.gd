@@ -33,7 +33,7 @@ var _zombies
 var _socket: BoneAttachment3D
 var _target: Variant
 var _target_tick := -1
-var _streak := MeshInstance3D.new()
+var _streak: MeshInstance3D
 var _streak_left := 0.0
 var _status: Label
 
@@ -104,6 +104,7 @@ func setup(lab, entry: Dictionary) -> bool:
 	mat.emission = Color(1.0, 0.43, 0.09)
 	mat.emission_energy_multiplier = 2.5
 	line.material = mat
+	_streak = MeshInstance3D.new()
 	_streak.mesh = line
 	_streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_streak.hide()

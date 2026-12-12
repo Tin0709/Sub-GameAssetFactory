@@ -2,6 +2,7 @@ extends "res://scenes/dev/actions_stuff_research/md2_sabre_prototype_v001/world_
 ## MechanicLab-only weapon input, locomotion and attachments.
 
 const CrossPollinator := preload("res://scripts/mechanic_lab_cross_pollinator.gd")
+const Rifle := preload("res://scripts/mechanic_lab_rifle.gd")
 const CurvedGreatsword := preload("res://scripts/mechanic_lab_curved_greatsword.gd")
 const Gauntlets := preload("res://scripts/mechanic_lab_gauntlets.gd")
 const LabLocomotion := preload("res://scripts/mechanic_lab_locomotion.gd")
