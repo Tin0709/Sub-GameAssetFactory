@@ -2940,6 +2940,22 @@ func _stagger_roll_braced_at_wall() -> bool:
 	return false
 
 
+# Keep a deep foot correction local for one step if the head is still
+# pinned to the same face, or the arm is transferring weight to the floor.
+# This never renews the wall brace or counts as landing.
+func _continue_slipping_foot_projection() -> bool:
+	if not _has_buried_foot(STAGGER_SLIP_FOOT_OVERLAP):
+		return false
+	var floor := _flat_floor.get_parent() as StaticBody3D
+	if floor == null:
+		return false
+	if _stagger_head_touches_wall(bodies.Head, _stagger_roll_brace_wall, _stagger_roll_brace_normal):
+		return true
+	return absf(bodies.Chest.linear_velocity.y) <= STAGGER_SLIP_MAX_VERTICAL_SPEED \
+		and (_body_supported_by(bodies["Leg.L"], floor) or _body_supported_by(bodies["Leg.R"], floor)) \
+		and (_body_supported_by(bodies["Arm.L"], floor) or _body_supported_by(bodies["Arm.R"], floor))
+
+
 func _stagger_head_touches_wall(head: PhysicalBone3D, wall: RID, normal: Vector3) -> bool:
 	var state := PhysicsServer3D.body_get_direct_state(head.get_rid())
 	if state == null:
@@ -3001,12 +3017,9 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 			deep_foot = true
 			_floor_impact_limb_share = maxf(_floor_impact_limb_share, BABY_CORNER_LOCAL_LIMB_SHARE)
 	var stagger_wall_roll := _stagger_roll_braced_at_wall()
-	# A slipping foot can cross the floor just as the arm leaves the wall.
-	# Keep the local lift and corner prediction for that one step only.
 	if not stagger_wall_roll and not floor_landing_confirmed and not _stagger_slip_original_friction.is_empty() \
-			and _stagger_roll_brace_frame == Engine.get_physics_frames() - 1 \
-			and _has_buried_foot(STAGGER_SLIP_FOOT_OVERLAP):
-		stagger_wall_roll = true
+			and _stagger_roll_brace_frame == Engine.get_physics_frames() - 1:
+		stagger_wall_roll = _continue_slipping_foot_projection()
 	# Once the torso has landed, give the trailing foot time to finish the roll.
 	var lift_release_seconds := STAGGER_SLIP_LIFT_RELEASE_SECONDS \
 		+ (STAGGER_SLIP_LANDED_LIFT_TAIL if floor_landing_confirmed else 0.0)
