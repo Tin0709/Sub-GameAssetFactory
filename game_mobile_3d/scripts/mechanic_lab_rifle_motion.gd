@@ -83,8 +83,9 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 	var moving: bool = actor._grounded and actor.current_speed > 0.025 and actor._move_requested
 	var gait := "run" if actor._run_requested else "walk"
 	if moving:
-		var period: float = actor.hybrid_motion.period(actor.current_speed, 1.0) if gait == "run" else (
-			duration("walk") * actor.walk_stride_speed / actor.current_speed)
+		var period: float = duration("walk") * actor.walk_stride_speed / actor.current_speed
+		if gait == "run":
+			period = actor.hybrid_motion.period(actor.current_speed, 1.0) if actor.hybrid_motion != null else duration("run")
 		_stride = fposmod(_stride + delta / maxf(0.01, period), 1.0)
 	var base := gait if moving else ("idle" if actor._grounded else "air")
 	var mode := base + "/" + action

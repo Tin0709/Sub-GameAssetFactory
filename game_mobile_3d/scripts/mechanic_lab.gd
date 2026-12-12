@@ -893,6 +893,9 @@ func _select_weapon(index: int) -> void:
 		return
 	if not _load_weapon(index):
 		$HUD/Weapon.select(_equipped_weapon)
+		if index == Weapon.CINDER:
+			$HUD/SpawnStatus.text = "Thiếu hoặc sai dữ liệu Cinder trong Guns Animation/Cinder/MechanicLab."
+			return
 		$HUD/SpawnStatus.text = "Không tải được dữ liệu %s đã xác minh trong MD2 Research." % $HUD/Weapon.get_item_text(index)
 		return
 	if not _configure_weapon_combo(index):
@@ -3835,7 +3838,7 @@ func _sample_combat_fx() -> void:
 	_combat_pose_frame = Engine.get_physics_frames()
 	if _blade_wall_material != null or player.gauntlets_equipped:
 		_sample_weapon_wall_boxes()
-	if player.crossbow_equipped or player.bow_equipped:
+	if player.crossbow_equipped or player.bow_equipped or player.rifle != null:
 		_sample_ranged_wall_mask()
 	if not _pending_tool_ground_cues.is_empty():
 		_show_tool_ground_cues()

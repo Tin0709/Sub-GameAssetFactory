@@ -25,6 +25,7 @@ var held := false
 var _pressed := false
 var _cooldown := 0.0
 var _shot_age := INF
+var _pulse_frame := 0
 var _events: Array = []
 var _cue := 0
 var _serial := 100000000
@@ -124,10 +125,7 @@ func equip(active: bool, point: Vector3) -> void:
 
 func reset(refill: bool) -> void:
 	release()
-	_shot_age = INF
 	_cooldown = 0.0
-	_streak.hide()
-	_streak_left = 0.0
 	motion.reset()
 	if refill:
 		ammo = capacity
@@ -143,8 +141,14 @@ func release() -> void:
 	_target = null
 	_target_tick = -1
 	_shot_age = INF
+	_streak.hide()
+	_streak_left = 0.0
+	if mount.visible:
+		_update_label()
 
 func attack(pressed: bool) -> void:
+	if pressed and not held and ammo == 0:
+		_sound("dry_fire", mount.global_position)
 	if pressed and not held and reload_time < 0.0:
 		_pressed = true
 		_zombies.begin_bow_aim()
@@ -161,7 +165,8 @@ func begin_reload() -> void:
 	_update_label()
 
 func _update_label() -> void:
-	_status.text = ("Đang nạp  " if reload_time >= 0.0 else "Cinder  ") + "%d / %d" % [ammo, capacity]
+	var title: String = "Đang nạp" if reload_time >= 0.0 else profile.node
+	_status.text = "%s  %d / %d" % [title, ammo, capacity]
 
 func advance(actor, delta: float) -> void:
 	_streak_left -= delta
@@ -187,7 +192,9 @@ func advance(actor, delta: float) -> void:
 			_update_label()
 	else:
 		if (held or _pressed) and _cooldown <= 0.000001 and ammo > 0:
-			_cooldown = interval + (minf(_cooldown, 0.0) if _shot_age <= interval + delta else 0.0)
+			var continuing := _shot_age <= interval + delta + 0.000001
+			_cooldown = interval + (minf(_cooldown, 0.0) if continuing else 0.0)
+			_pulse_frame = (_pulse_frame + profile.pulse_frames) % profile.tail_frame if continuing else 0
 			_shot_age = 0.0
 			firing = true
 			_pressed = false
@@ -195,12 +202,12 @@ func advance(actor, delta: float) -> void:
 			shots += 1
 			_serial += 1
 			_update_label()
-		# Retime a single authored pulse to the profile. On release, continue
-		# at the authored recovery after the last pulse, never replay the burst.
+		# Cycle the authored variations at the profile cadence. Play only
+		# the recovery segment once the player stops firing.
 		if _shot_age < interval:
 			action = "fire"
-			frame = profile.pulse_frames * _shot_age / interval
-		elif _shot_age < interval + 0.34:
+			frame = _pulse_frame + profile.pulse_frames * _shot_age / interval
+		elif _shot_age < interval + (profile.clips.fire.count - profile.tail_frame) / profile.clips.fire.fps:
 			action = "fire"
 			frame = profile.tail_frame + (_shot_age - interval) * profile.clips.fire.fps
 		else:
