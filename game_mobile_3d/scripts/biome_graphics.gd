@@ -56,6 +56,7 @@ var _shadow_blur_base := 0.
 var _shadow_zoom_weight := 0.
 var _mobile_renderer := false
 var _ambient_tint_slider: HSlider
+var _sky_blend_slider: HSlider
 var _ambient_tint_drag_before := 1.
 var _actor_ground_slider: HSlider
 var _actor_ground_drag_before := 1.
@@ -251,6 +252,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
 					&"ambient_tint_by_hour", _ambient_tint_drag_before)))
 		parent.add_child(_ambient_tint_slider)
+	if _choices.any(func(profile: Profile) -> bool: return profile.has_sky_blend()):
+		_sky_blend_slider = _mix_slider(parent, "PortableSkyBlend", &"sky_blend")
 
 	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
 		for effect: StringName in [&"lantern", &"lantern_terrain_shadow"]:
@@ -391,11 +394,11 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 
 	if RenderingServer.get_current_rendering_method() == &"mobile" and _world.look.grass_root_contact_ready():
 		if _choices.any(func(profile: Profile) -> bool: return profile.grass_root_contact_by_hour != null):
-			_grass_root_contact_slider = _grass_slider(parent, "PortableGrassRootContact", &"source_grass_root_match")
+			_grass_root_contact_slider = _mix_slider(parent, "PortableGrassRootContact", &"source_grass_root_match")
 		if _choices.any(func(profile: Profile) -> bool: return profile.grass_blade_by_hour != null):
-			_grass_blade_slider = _grass_slider(parent, "PortableGrassBlade", &"grass_blade_color")
+			_grass_blade_slider = _mix_slider(parent, "PortableGrassBlade", &"grass_blade_color")
 		if _choices.any(func(profile: Profile) -> bool: return profile.has_turf_balance()):
-			_turf_balance_slider = _grass_slider(parent, "PortableTurfBalance", &"turf_sun_balance")
+			_turf_balance_slider = _mix_slider(parent, "PortableTurfBalance", &"turf_sun_balance")
 
 	if not _mist_light_binding.is_empty():
 		_mist_visibility_slider = HSlider.new()
@@ -515,6 +518,9 @@ func _refresh_settings() -> void:
 	if _shadow_edge_slider != null:
 		_shadow_edge_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_shadow_edge"))
 		_shadow_edge_slider.editable = _has_shadow_edge(_profile) and _world.look.stage == 2
+	if _sky_blend_slider != null:
+		_sky_blend_slider.set_value_no_signal(_world.showcase._lighting_scale(&"sky_blend"))
+		_sky_blend_slider.editable = _uses_sky_blend() and _world.look.stage == 2
 	if _ambient_tint_slider != null:
 		_ambient_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 		_ambient_tint_slider.editable = _profile.ambient_tint_by_hour != null and _world.look.stage == 2
@@ -590,7 +596,7 @@ func _refresh_settings() -> void:
 		_turf_balance_slider.set_value_no_signal(_world.showcase._lighting_scale(&"turf_sun_balance"))
 		_turf_balance_slider.editable = _grass_palette_available() and _profile.has_turf_balance()
 
-func _grass_slider(parent: VBoxContainer, node_name: String, effect: StringName) -> HSlider:
+func _mix_slider(parent: VBoxContainer, node_name: String, effect: StringName) -> HSlider:
 	var slider := HSlider.new()
 	slider.name = node_name
 	slider.max_value = 1.
@@ -989,6 +995,16 @@ func _update_actor_fixture_source() -> void:
 	_actor_ground_light.set_fixture_source(source, gain)
 
 
+func _uses_sky_blend() -> bool:
+	return _profile.has_sky_blend() and _profile.day_night != null \
+		and _profile.day_night.ambient_color != null and _profile.day_night.ambient_color.get_point_count() > 0
+
+
+func _ambient_rgb(hour: float) -> Vector3:
+	var linear := _profile.day_night.ambient_color.sample(hour / 24.).srgb_to_linear()
+	return Vector3(linear.r, linear.g, linear.b)
+
+
 func refresh() -> void:
 	var hour: float = _world.showcase.hour
 	_update_actor_ground_light(hour)
@@ -1038,6 +1054,12 @@ func refresh() -> void:
 	if day_night != null:
 		sun.light_color = day_night.sample_color(day_night.sun_color, time, sun.light_color)
 		env.ambient_light_color = day_night.sample_color(day_night.ambient_color, time, env.ambient_light_color)
+		if _uses_sky_blend():
+			var original := env.ambient_light_color.srgb_to_linear()
+			var current := Vector3(original.r, original.g, original.b)
+			var mixed := _profile.blend_sky(hour, current, _ambient_rgb, _world.showcase._lighting_scale(&"sky_blend"))
+			if mixed != current:
+				env.ambient_light_color = Color(mixed.x, mixed.y, mixed.z, original.a).linear_to_srgb()
 		sky = day_night.sample_color(day_night.sky_color, time, sky)
 		fog_color = day_night.sample_color(day_night.fog_color, time, fog_color)
 		var rotation := day_night.sample_sun_rotation(sun.rotation_degrees, time,

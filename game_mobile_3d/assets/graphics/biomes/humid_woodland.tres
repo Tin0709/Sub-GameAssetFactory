@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=36 format=3]
+[gd_resource type="Resource" load_steps=37 format=3]
 
 [ext_resource type="Curve" path="res://assets/graphics/biomes/grass_blade_daylight.tres" id="blade_hours"]
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
@@ -140,6 +140,10 @@ max_value = 0.6
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.235416667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.31), 0.0, 0.0, 0, 0, Vector2(0.364583333, 0.31), 0.0, 0.0, 0, 0, Vector2(0.425, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.31), 0.0, 0.0, 0, 0, Vector2(0.708333333, 0.31), 0.0, 0.0, 0, 0, Vector2(0.772916667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 10
 
+[sub_resource type="Curve" id="SkyBlend"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.1875, 0), 0.0, 0.0, 0, 0, Vector2(0.2083333333, 1), 0.0, 0.0, 0, 0, Vector2(0.2291666667, 1), 0.0, 0.0, 0, 0, Vector2(0.25, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 6
+
 [resource]
 script = ExtResource("profile")
 grass_blade_by_hour = ExtResource("blade_hours")
@@ -212,6 +216,7 @@ adaptive_bloom_spread = 0.82
 day_night = ExtResource("day_night")
 key_energy_by_hour = SubResource("WoodlandKey")
 ambient_energy_by_hour = SubResource("WoodlandAmbientHours")
+sky_blend_by_hour = SubResource("SkyBlend")
 ambient_tint_by_hour = SubResource("WoodlandDuskSkyTint")
 ambient_tint_ratio = Vector3(1.55, 0.85, 1.25)
 fog_density_by_hour = SubResource("WoodlandFog")

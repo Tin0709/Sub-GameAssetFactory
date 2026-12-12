@@ -178,6 +178,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"moon": ["Moonlight", 2.],
 	&"sky": ["Ambient sky", 2.],
 	&"ambient_by_hour": ["Ánh trời theo giờ", 1.],
+	&"sky_blend": ["Chuyển sắc ánh trời", 1.],
 	&"ambient_tint_by_hour": ["Sắc ánh trời theo giờ", 1.],
 	&"sky_chroma": ["Sky color", 1.],
 	&"noon_sky_chroma": ["Sắc ánh trời buổi trưa", 1.],
@@ -426,7 +427,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 262
+const LIGHTING_MIX_VERSION := 263
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -905,6 +906,8 @@ func _apply_captured_sky(env:Environment)->void:
 func _sample_sky_response() -> Vector3:
 	var reference := reference_hour()
 	var pinned: Vector3 = sky_response.sample(reference)
+	if not _balanced_preview and _biome_profile != null and not _flat_lab:
+		pinned = _biome_profile.blend_sky(reference, pinned, sky_response.sample, _lighting_scale(&"sky_blend"))
 	var strength := _lighting_scale(&"dawn_sky_transition")
 	if _balanced_preview or strength <= 0. or hour >= 4.5 or hour <= reference:
 		return pinned
@@ -4116,6 +4119,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 259 and effect == &"portable_shadow_edge":
 			missing_value = 0.
+		if version < 263 and effect == &"sky_blend":
+			missing_value = 0.
 		if version < 262 and effect == &"turf_sun_balance":
 			missing_value = 0.
 		if version < 261 and effect == &"grass_blade_color":
@@ -4154,7 +4159,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect in [&"source_grass_root_match", &"grass_blade_color", &"turf_sun_balance"] and level.biome_controller != null:
 		level.biome_controller.refresh_grass_root_contact_settings()
 		return
-	if changed_effect in [&"", &"ambient_tint_by_hour", &"sun_course_adjustment", &"day_shadow_shape", &"surface_sun"] \
+	if changed_effect in [&"", &"ambient_tint_by_hour", &"sky_blend", &"sun_course_adjustment", &"day_shadow_shape", &"surface_sun"] \
 			and level.biome_controller != null:
 		level.biome_controller.refresh()
 		if changed_effect != &"":
@@ -4302,6 +4307,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and point_response.evening_available()
 		if effect == &"pre_twilight_receiver":
 			slider.editable = slider.editable and sky_response.available() and not phase_air.evening_anchors.is_empty()
+		if effect == &"sky_blend":
+			slider.editable = slider.editable and sky_response.available() and _biome_profile != null and _biome_profile.has_sky_blend()
 		if effect in [&"twilight_sky_chroma", &"twilight_ambient", &"twilight_crown"]:
 			slider.editable = slider.editable and sky_response.twilight_available()
 		if effect == &"dawn_canopy_response":

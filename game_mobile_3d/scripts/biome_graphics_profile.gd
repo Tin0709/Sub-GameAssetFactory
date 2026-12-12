@@ -445,6 +445,10 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var ambient_energy_by_hour: Curve
 ## Signed ambient color weight in normalized hours.
 @export var ambient_tint_by_hour: Curve
+## Blend nearby sky samples in linear space. The curve uses normalized hours.
+## Empty curve or zero radius leaves the current sky sample unchanged.
+@export var sky_blend_by_hour: Curve
+@export_range(0., 60., 1.) var sky_blend_minutes := 30.
 ## Linear RGB channel ratios. The adjustment preserves the incoming luminance.
 @export var ambient_tint_ratio := Vector3.ONE
 ## Optional linear RGB ratios for negative weights. Zero uses the reciprocal of ambient_tint_ratio.
@@ -566,6 +570,26 @@ func ambient_hour_scale(hour: float, strength: float = 1.) -> float:
 	if is_equal_approx(authored, 1.):
 		return 1.
 	return lerpf(1., authored, clampf(strength, 0., 1.))
+
+func has_sky_blend() -> bool:
+	return sky_blend_by_hour != null and sky_blend_by_hour.point_count > 0 \
+		and is_finite(sky_blend_minutes) and sky_blend_minutes > 0.
+
+
+func blend_sky(hour: float, current: Vector3, sample_rgb: Callable, strength: float) -> Vector3:
+	if not has_sky_blend() or not is_finite(hour) or not is_finite(strength) or strength <= 0.:
+		return current
+	var weight := DayNight.sample_curve(sky_blend_by_hour, fposmod(hour, 24.) / 24., 0.)
+	if not is_finite(weight) or weight <= 0.:
+		return current
+	# Sample the authored timeline, independent of frame rate or previous camera state.
+	var radius := minf(sky_blend_minutes, 60.) / 60.
+	var before: Vector3 = sample_rgb.call(fposmod(hour - radius, 24.))
+	var after: Vector3 = sample_rgb.call(fposmod(hour + radius, 24.))
+	if not before.is_finite() or not after.is_finite():
+		return current
+	return current.lerp((before + current + after) / 3., clampf(weight * strength, 0., 1.))
+
 
 func tint_ambient(hour: float, color: Color, strength: float = 1.) -> Color:
 	if ambient_tint_by_hour == null or strength <= 0.:
