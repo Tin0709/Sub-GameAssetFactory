@@ -60,6 +60,7 @@ var _mobile_renderer := false
 var _ambient_tint_slider: HSlider
 var _sky_blend_slider: HSlider
 var _twilight_sky_slider: HSlider
+var _dusk_fade_slider: HSlider
 var _ambient_tint_drag_before := 1.
 var _actor_ground_slider: HSlider
 var _actor_ground_drag_before := 1.
@@ -259,6 +260,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 		_sky_blend_slider = _mix_slider(parent, "PortableSkyBlend", &"sky_blend")
 	if _choices.any(func(profile: Profile) -> bool: return profile.has_twilight_sky()):
 		_twilight_sky_slider = _mix_slider(parent, "PortableTwilightSky", &"twilight_sky_chroma")
+	if _choices.any(func(profile: Profile) -> bool: return profile.has_portable_dusk_fade()):
+		_dusk_fade_slider = _mix_slider(parent, "PortableDuskFade", &"dusk_key_fade")
 
 	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
 		if _world.geometry.has_imported_leaf_blocks() and _choices.any(_has_leaf_lamp):
@@ -531,6 +534,9 @@ func _refresh_settings() -> void:
 	if _twilight_sky_slider != null:
 		_twilight_sky_slider.set_value_no_signal(_world.showcase._lighting_scale(&"twilight_sky_chroma"))
 		_twilight_sky_slider.editable = _profile.has_twilight_sky() and _world.look.stage == 2
+	if _dusk_fade_slider != null:
+		_dusk_fade_slider.set_value_no_signal(_world.showcase._lighting_scale(&"dusk_key_fade"))
+		_dusk_fade_slider.editable = _profile.has_portable_dusk_fade() and _world.look.stage == 2
 	if _ambient_tint_slider != null:
 		_ambient_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 		_ambient_tint_slider.editable = _profile.ambient_tint_by_hour != null and _world.look.stage == 2
@@ -1095,6 +1101,8 @@ func refresh() -> void:
 		exposure = day_night.sample_curve(day_night.exposure, time, exposure)
 	var key_scale := DayNight.sample_curve(_profile.key_energy_by_hour, time, 1.)
 	sun.light_energy *= maxf(0., key_scale)
+	if _profile.dusk_key_departure_shape > 0.:
+		sun.light_energy *= _profile.portable_dusk_scale(hour, _world.showcase._lighting_scale(&"dusk_key_fade"))
 	if _profile.twilight_sky_ratio != Vector3.ZERO:
 		_profile.apply_twilight_sky(env, hour, _world.showcase._lighting_scale(&"twilight_sky_chroma"))
 	env.ambient_light_energy *= _profile.ambient_hour_scale(hour)

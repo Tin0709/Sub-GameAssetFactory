@@ -218,11 +218,7 @@ func _sunlight_fade(sun: DirectionalLight3D, hour: float, window: Vector2) -> fl
 	var incoming := sun.light_energy * Vector3(color.r, color.g, color.b).dot(LUMA)
 	var cutoff: float = key.dot(LUMA) * _review._lighting_scale(&"sun") * _review.noon_direct_scale(window.y)
 	var remaining := clampf(1. - cutoff * phase / maxf(incoming, .000001), 0., 1.)
-	var shape: float = _review._biome_profile.dusk_key_departure_shape
-	if is_finite(shape) and shape > 0.:
-		# Take more out of the last visible beam before turning its shadow.
-		remaining *= 1. - clampf(shape * fade_scale, 0., 1.) * phase
-	return remaining
+	return remaining * _review._biome_profile.dusk_departure_scale(phase, fade_scale)
 
 
 func _tilt(hour: float) -> float:

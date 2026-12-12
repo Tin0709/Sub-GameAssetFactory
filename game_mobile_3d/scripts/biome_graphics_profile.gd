@@ -429,6 +429,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var dusk_key_departure_shape := 0.
 ## Optional clock hours for fading the key, starting its turn and finishing the turn.
 ## The verified afternoon track supplies the defaults when this is zero.
+## Portable maps keep their own sun course. They can ease the beam down over X..Y
+## and restore their authored key from Z to the end of Dusk Key Fade Hours.
 @export var dusk_shadow_handoff_hours := Vector3.ZERO
 ## Blend the return of the direct light towards the dusk endpoint luminance.
 @export_range(0., 1., .01) var dusk_key_recovery_strength := 0.
@@ -516,6 +518,28 @@ func surface_sky_scale(hour: float, cloud: float, strength: float) -> float:
 	var reduction := DayNight.sample_curve(surface_sky_reduction_by_hour, fposmod(hour, 24.) / 24., 0.)
 	var weather_scale := lerpf(1., surface_sky_overcast_weight, clampf(cloud, 0., 1.))
 	return 1. - clampf(reduction * strength * weather_scale, 0., 1.)
+
+func dusk_departure_scale(phase: float, strength: float) -> float:
+	if not is_finite(dusk_key_departure_shape) or not is_finite(strength) or not is_finite(phase):
+		return 1.
+	return 1. - clampf(dusk_key_departure_shape * strength, 0., 1.) * clampf(phase, 0., 1.)
+
+
+func has_portable_dusk_fade() -> bool:
+	var h := dusk_shadow_handoff_hours
+	var fade := dusk_key_fade_hours
+	return is_finite(dusk_key_departure_shape) and dusk_key_departure_shape > 0. \
+		and h.is_finite() and fade.is_finite() and 12. <= fade.x and fade.x <= h.x \
+		and h.x < h.y and h.y <= h.z and h.z < fade.y and fade.y <= 24.
+
+
+func portable_dusk_scale(hour: float, strength: float) -> float:
+	var h := dusk_shadow_handoff_hours
+	if not has_portable_dusk_fade() or not is_finite(hour) or hour <= h.x or hour >= dusk_key_fade_hours.y:
+		return 1.
+	var phase := smoothstep(h.x, h.y, hour) * (1. - smoothstep(h.z, dusk_key_fade_hours.y, hour))
+	return dusk_departure_scale(phase, strength)
+
 
 func surface_sun_scale(hour: float, strength: float = 1.) -> float:
 	if surface_sun_gain_by_hour == null or strength <= 0.:
