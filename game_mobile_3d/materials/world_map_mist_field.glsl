@@ -128,7 +128,7 @@ float lantern_weight(vec3 point){
  float covered=0.;
  for(int i=0;i<12;i++){
   vec3 sample_pos=pos+(float(i)+.5)*step_world;
-  ivec3 cell=ivec3(floor(sample_pos*vec3(1.,2.,1.)));
+  ivec3 cell=clamp(ivec3(floor(sample_pos*vec3(1.,2.,1.))),ivec3(0),ivec3(11,23,11));
   int column=cell.z*12+cell.x;
   uint mask=p.lamp_columns[column>>2][column&3];
   covered+=float((mask>>uint(cell.y))&1u);

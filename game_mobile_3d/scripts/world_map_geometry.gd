@@ -588,17 +588,35 @@ func mist_blockers(source: Vector3, strength: float) -> PackedByteArray:
 	var center := Vector3i((source - origin).round())
 	var first := center - Vector3i(6, 6, 6)
 	if _mist_grid.is_empty() or center != _mist_grid_center:
-		_mist_grid_center = center
-		_mist_grid.resize(16 + 144 * 4)
+		# Reuse overlapping columns on steps and jumps. A one-block move
+		# only queries the incoming strip, not all 3,456 half-blocks.
+		var shift := center - _mist_grid_center
+		var next := PackedByteArray()
+		next.resize(16 + 144 * 4)
 		for z in 12:
 			for x in 12:
 				var flags := 0
+				var begin := 0
+				var end := 24
+				var sx := x + shift.x
+				var sz := z + shift.z
+				if not _mist_grid.is_empty() and sx >= 0 and sx < 12 and sz >= 0 and sz < 12 and absi(shift.y) < 12:
+					flags = _mist_grid.decode_u32(16 + (sz * 12 + sx) * 4)
+					if shift.y < 0:
+						end = -shift.y * 2
+						flags = (flags << end) & 0xffffff
+					else:
+						begin = 24 - shift.y * 2
+						flags >>= shift.y * 2
 				var cell := Vector3i(first.x + x, first.y * 2, first.z + z)
-				for half in 24:
+				cell.y += begin
+				for half in range(begin, end):
 					if _occupied_halves.has(cell):
 						flags |= 1 << half
 					cell.y += 1
-				_mist_grid.encode_u32(16 + (z * 12 + x) * 4, flags)
+				next.encode_u32(16 + (z * 12 + x) * 4, flags)
+		_mist_grid = next
+		_mist_grid_center = center
 	var corner := origin + Vector3(first)
 	var payload := _mist_grid.duplicate()
 	payload.encode_float(0, corner.x)

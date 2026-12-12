@@ -27,7 +27,7 @@ const ITEMS := {
 		"Ở gần bậc đá, lăn chuột ra xa rồi so 0% và 100%. Cần bật sương và Địa hình xa sau bậc đá."],
 	"zoom_exposure_blur": ["Giữ ánh sáng ổn định khi cuộn zoom", "Steadier local exposure during zoom", "Ổn định vùng đo sáng xung quanh bề mặt khi zoom xa. Buổi sáng ưu tiên giữ phạm vi đo theo mét. Từ chạng vạng, giảm nhẹ dao động quanh vùng đèn.", "So 0% và 100% lúc 07:00, 16:30 hoặc 22:00 rồi cuộn zoom ở lối rừng."],
 	"lantern_terrain_shadow": ["Địa hình chắn đèn hông", "Terrain shadows from the player lantern",
-		"Khối đất và đá chắn được ánh đèn, giúp bậc phía khuất giữ sắc lạnh khi nhân vật đi qua.",
+		"Đất và đá chắn ánh đèn trên bề mặt và trong sương gần nhân vật. Phía sau vách và phía trên mái sẽ giữ sắc lạnh.",
 		"Đứng cạnh bậc đá hoặc cột lúc 22:00 và so 0% với 100%. Trên map nhập, chọn chất lượng Đầy đủ."],
 	"lantern_exposure": ["Dịu rìa sáng đèn hông", "Soften the hip lantern's spill",
 		"Giảm phần bù sáng ở rìa vùng đèn trên cỏ và địa hình thấp. Hiệu ứng dựa vào độ sâu, nên nhân vật và tán cây cao giữ phần sáng của chúng.",
