@@ -222,8 +222,10 @@ const PRESET_OPTIONS := {
 }
 const FLOOR_SURFACES := ["grass", "dirt", "stone"]
 
+const Rifle := preload("res://scripts/mechanic_lab_rifle.gd")
 enum Weapon { SABRE, SWORD, CURVED_GREATSWORD, CROSS_POLLINATOR, GAUNTLETS,
-	CLEAVER, BOW, BASIC_GAUNTLETS, PICKAXE, SHOVEL, AXE }
+	CLEAVER, BOW, BASIC_GAUNTLETS, PICKAXE, SHOVEL, AXE, CINDER }
+var _rifle: Rifle
 # Base radius in metres and lifetime in seconds. Some Original rims can spread
 # farther when their base footprint covers only a few render pixels.
 const AERIAL_SLAM_PROFILES := {
@@ -274,6 +276,7 @@ const MELEE_HIT_FALLBACKS := {
 	],
 }
 const WEAPON_AUDIO_PREVIEWS := {
+	Weapon.CINDER: &"rifle_shoot",
 	Weapon.CROSS_POLLINATOR: &"crossbow_fire",
 	Weapon.GAUNTLETS: &"gauntlet_hit",
 	Weapon.BOW: &"bow_fire",
@@ -841,6 +844,7 @@ func _setup_weapon_selector() -> void:
 	_add_weapon_option("Pickaxe", MeleeTools.icon(MeleeTools.Tool.PICKAXE))
 	_add_weapon_option("Shovel", MeleeTools.icon(MeleeTools.Tool.SHOVEL))
 	_add_weapon_option("Axe", MeleeTools.icon(MeleeTools.Tool.AXE))
+	_add_weapon_option("Cinder", Rifle.icon(Rifle.CINDER))
 	_weapon_mesh = player.model.find_child("SabrePrototypeSabre", true, false) as MeshInstance3D
 	if _weapon_mesh == null or not player.combo.native_enabled:
 		return
@@ -905,6 +909,7 @@ func _select_weapon(index: int) -> void:
 	var tool: int = TOOL_TYPES.get(index, -1)
 	var tool_weapon: Dictionary = _tools.get(index, {})
 	var bow_equipped := index == Weapon.BOW
+	var rifle_equipped := index == Weapon.CINDER
 	var basic_gauntlets := index == Weapon.BASIC_GAUNTLETS
 	var gauntlets_equipped := index == Weapon.GAUNTLETS or basic_gauntlets
 	_weapon_mesh.transform = _sabre_mesh_transform
@@ -930,7 +935,7 @@ func _select_weapon(index: int) -> void:
 			blade_tip = blade_base
 			aliases = {}
 			rates = {}
-		Weapon.GAUNTLETS, Weapon.BASIC_GAUNTLETS, Weapon.BOW:
+		Weapon.GAUNTLETS, Weapon.BASIC_GAUNTLETS, Weapon.BOW, Weapon.CINDER:
 			blade_tip = blade_base
 			aliases = {}
 			rates = {}
@@ -948,7 +953,7 @@ func _select_weapon(index: int) -> void:
 	_clear_ranged_wall_mask()
 	var own_blade_material := tool >= 0 or index in [Weapon.SWORD, Weapon.CURVED_GREATSWORD]
 	_weapon_mesh.material_override = mesh.surface_get_material(0) if own_blade_material else null
-	_weapon_mesh.visible = index != Weapon.CROSS_POLLINATOR and not bow_equipped and not gauntlets_equipped
+	_weapon_mesh.visible = index != Weapon.CROSS_POLLINATOR and not bow_equipped and not gauntlets_equipped and not rifle_equipped
 	if _weapon_mesh.visible:
 		_weapon_mesh.mesh = mesh
 	if _crossbow_mount != null:
@@ -996,6 +1001,9 @@ func _select_weapon(index: int) -> void:
 			_pending_melee_pipeline_samples.remove_at(pending_trail)
 			_prepare_pipeline_sample(trail_sample)
 	var switch_point := player.global_position + Vector3.UP
+	if rifle_equipped or previous == Weapon.CINDER:
+		_rifle.equip(rifle_equipped, switch_point)
+		player.rifle = _rifle if rifle_equipped else null
 	if _combat_audio.enabled and MELEE_AUDIO_NAMES.has(index):
 		_combat_audio.prepare_melee_tool(WeaponSource.research_root(), MELEE_AUDIO_NAMES[index])
 	# Give the selected weapon first use of the remaining switch voices.
@@ -1043,12 +1051,12 @@ func _select_weapon(index: int) -> void:
 		$Zombies.equipped_air_strike = CurvedGreatsword.AIR_STRIKE
 		$Zombies.equipped_air_offset = CurvedGreatsword.AIR_OFFSET
 		$Zombies.equipped_air_delay = CurvedGreatsword.AIR_CONTACT_DELAY
-	$CombatHUD/CrossbowAmmo.visible = crossbow_equipped or bow_equipped
+	$CombatHUD/CrossbowAmmo.visible = crossbow_equipped or bow_equipped or rifle_equipped
 	if bow_equipped:
 		_set_bow_ammo(_bow.ammo)
 	elif crossbow_equipped:
 		_set_crossbow_ammo(_crossbow.ammo)
-	player.aerial_melee_enabled = (not curved_equipped or curved_air) and not bow_equipped
+	player.aerial_melee_enabled = (not curved_equipped or curved_air) and not bow_equipped and not rifle_equipped
 	player.set_weapon_locomotion({})
 	player.clips.InspectWeapon = _default_idle_novelty
 	player.set_weapon_locomotion(locomotion)
@@ -1065,6 +1073,8 @@ func _select_weapon(index: int) -> void:
 	elif gauntlets_equipped:
 		attack_hint = "đấm hoặc bổ trên không"
 	$HUD/Controls.text = (PRIVATE_CONTROLS % attack_hint) + " · Cuộn chuột để zoom"
+	if rifle_equipped:
+		$HUD/Controls.text = "WASD · Shift đi bộ · Space nhảy · Chuột trái / E bắn · Chuột phải ngắm · R nạp đạn · Shift + R về giữa"
 	$HUD/SpawnStatus.text = "Thiếu dữ liệu tư thế hai tay đã xác minh." if curved_equipped and _curved_locomotion.is_empty() else ""
 
 func _set_weapon_idle_novelty(index: int) -> void:
@@ -1163,6 +1173,17 @@ func _weapon_profile(index: int) -> Dictionary:
 	return _sabre_profile
 
 func _load_weapon(index: int) -> bool:
+	if index == Weapon.CINDER:
+		if _rifle != null:
+			return true
+		var candidate := Rifle.new()
+		if not candidate.setup(self, Rifle.CINDER):
+			candidate.free()
+			return false
+		_rifle = candidate
+		_rifle.name = "Cinder"
+		$CombatEffects.add_child(_rifle)
+		return true
 	if index == Weapon.SABRE or (index == Weapon.SWORD and _sword_mesh != null) \
 			or (index == Weapon.CURVED_GREATSWORD and not _curved_profile.is_empty()):
 		return true
@@ -1516,10 +1537,14 @@ func _clear_weapon_wall_mask() -> void:
 
 func _sample_ranged_wall_mask() -> void:
 	var mount := _bow_mount if player.bow_equipped else _crossbow_mount
+	if player.rifle != null:
+		mount = _rifle.mount
 	if mount == null or not mount.is_visible_in_tree() or not player.review_clip.is_empty():
 		_clear_ranged_wall_mask()
 		return
 	var index := _bow_display_mesh_index if player.bow_equipped else _crossbow_display_mesh_index
+	if player.rifle != null:
+		index = _rifle.mesh_index
 	var local_bounds := mount.mesh.get_aabb()
 	var sweep := mount.global_transform * local_bounds
 	var player_position: Vector3 = player.global_position
@@ -1839,7 +1864,7 @@ func _select_arena_layout(index: int) -> bool:
 			_sample_contact_shadows(_impact_light.global_position)
 		if _blade_wall_material != null or player.gauntlets_equipped:
 			_sample_weapon_wall_boxes()
-		if player.crossbow_equipped or player.bow_equipped:
+		if player.crossbow_equipped or player.bow_equipped or player.rifle != null:
 			_sample_ranged_wall_mask()
 		for ranged in [_crossbow, _bow]:
 			if ranged != null:
@@ -2440,6 +2465,9 @@ func _set_combat_audio(enabled: bool) -> void:
 	$Zombies.corpse_impact_audio_enabled = _combat_audio.enabled
 
 func _on_sabre_contact(point: Vector3, direction: Vector3, clip: String, index: int, serial: int, _lethal: bool) -> void:
+	if clip == Rifle.CLIP:
+		_show_contact_fx(point, direction, clip, serial)
+		return
 	if _grounded_impact_clock >= 0.0:
 		player.confirm_ground_melee_contact(serial)
 	var tool_hit: StringName = MELEE_AUDIO_NAMES.get(_equipped_weapon, &"") if clip != Bow.ACTION and clip != CrossPollinator.SHOT else &""
@@ -4216,6 +4244,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("reset_test"):
+		if player.rifle != null and player_health > 0 and event is InputEventKey and not event.shift_pressed:
+			_rifle.begin_reload()
+			get_viewport().set_input_as_handled()
+			return
 		reset_player()
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
@@ -4921,6 +4953,8 @@ func reset_player() -> void:
 		_zombie_step_dust.clear()
 	if _crossbow != null:
 		_crossbow.reset()
+	if _rifle != null:
+		_rifle.reset(true)
 	if _bow != null:
 		_bow.reset()
 	for zombie in $Zombies.get_children():

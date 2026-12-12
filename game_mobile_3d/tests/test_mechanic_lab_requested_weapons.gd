@@ -724,8 +724,8 @@ func run() -> void:
 	await ticks(12)
 	var menu := lab.get_node("HUD/Weapon") as OptionButton
 	var original_air: Dictionary = lab.player.clips.AirAttack
-	check(not menu.disabled and menu.item_count == 11, "All eleven weapons appear in the live selector")
-	if menu.item_count != 11:
+	check(not menu.disabled and menu.item_count == lab.Weapon.size(), "All weapons appear in the live selector")
+	if menu.item_count != lab.Weapon.size():
 		quit(1)
 		return
 	check(menu.get_item_text(3) == "The Cross Pollinator", "The Cross Pollinator is named correctly")

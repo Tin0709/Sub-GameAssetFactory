@@ -68,6 +68,7 @@ var _crowd_descent_probe: PhysicsShapeQueryParameters3D
 var _step_attack_left := -1.0
 var _step_attack_held := false
 var crossbow_equipped := false
+var rifle: Rifle
 var crossbow_can_fire: Callable
 var crossbow_release_pose_time := 0.0
 var gauntlets_equipped := false
@@ -277,6 +278,8 @@ func bow_charge_cue_age(display_time: float) -> float:
 
 func _refresh_markers() -> void:
 	super._refresh_markers()
+	if rifle != null:
+		rifle.sync_mount()
 	if bow_equipped and _bow_mount != null:
 		var in_action := active_clip == Bow.ACTION
 		var state := Bow.mesh_state(_bow_action_time) if in_action else 0
@@ -770,6 +773,10 @@ func accepts_step_during_wall_contact() -> bool:
 	return forward_speed >= requested_speed * MIN_WALL_STEP_PROGRESS
 
 func attack(value: bool) -> void:
+	if rifle != null:
+		if not is_dead:
+			rifle.attack(value)
+		return
 	if not bow_equipped and auto_step_enabled and (smooth_step_active or _step_attack_left >= 0.0):
 		# Starting a ground combo here would stop the lift while the capsule
 		# is still in front of the riser. Keep one press for the next support.
@@ -854,6 +861,8 @@ func _begin_bow_draw() -> void:
 
 
 func release_inputs() -> void:
+	if rifle != null:
+		rifle.release()
 	_takeoff_attack_pressed = false
 	_crowd_push_off_buffer_left = 0.0
 	_clear_step_attack()
@@ -926,6 +935,9 @@ func _composed_gait_period(key: String, speed: float, state: Dictionary) -> floa
 	return super._composed_gait_period(key, speed, state)
 
 func _select_clip() -> String:
+	if rifle != null:
+		_idle_wait = 0.0
+		_inspecting = false
 	if bow_equipped and (_bow_drawing or _bow_recovery > 0.0) and review_clip.is_empty():
 		_idle_wait = 0.0
 		_inspect_age = 0.0
@@ -1063,6 +1075,8 @@ func _animate(delta: float) -> void:
 		# advancing the effect clock to the end of this animation sample.
 		crossbow_release_pose_time = effects.clock + delta
 	super._animate(delta)
+	if rifle != null and review_clip.is_empty() and not is_dead:
+		rifle.advance(self, delta)
 	if review_clip.is_empty() and not _grounded and combo.phase == &"air_attack":
 		var cue_start := previous_time if combo.serial == previous_serial else 0.0
 		var flight_time: float = clips.AirAttack.get("flight_audio_time", 0.0)
