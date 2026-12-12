@@ -575,6 +575,38 @@ var cutaway_shader: Shader = LOOK_PRESET.cutaway_shader
 var _cutaway_weight := 1.
 
 
+## Limit an overhead emitter against the same solid half-blocks that cast shadows.
+## Sample adjacent undersides before entering the footprint, including diagonal corners.
+func overhead_light_height(feet: Vector3, requested: float) -> float:
+	const RADIUS := .75
+	const CLEARANCE := .17
+	const KNEE := .16
+	if requested <= REVEAL_CHEST_HEIGHT or _occupied_halves.is_empty():
+		return requested
+	var grid := to_local(feet) - _offset
+	var low := ceili((grid.y + REVEAL_CHEST_HEIGHT) * 2.)
+	var high := floori((grid.y + requested + CLEARANCE + KNEE) * 2.)
+	var result := requested
+	for z in range(floori(grid.z - RADIUS), floori(grid.z + RADIUS) + 1):
+		var dz := maxf(absf(grid.z - z - .5) - .5, 0.)
+		for x in range(floori(grid.x - RADIUS), floori(grid.x + RADIUS) + 1):
+			var dx := maxf(absf(grid.x - x - .5) - .5, 0.)
+			var distance_sq := dx * dx + dz * dz
+			if distance_sq >= RADIUS * RADIUS:
+				continue
+			for half in range(low, high + 1):
+				var cell := Vector3i(x, half, z)
+				if not _occupied_halves.has(cell) or _occupied_halves.has(cell + Vector3i.DOWN):
+					continue
+				# Round the vertical transition as a jump approaches the underside.
+				var cap := half * .5 - grid.y - CLEARANCE
+				var overlap := maxf(KNEE - absf(requested - cap), 0.)
+				var limited := minf(requested, cap) - overlap * overlap / (4. * KNEE)
+				result = minf(result, lerpf(limited, requested, smoothstep(0., RADIUS, sqrt(distance_sq))))
+				break
+	return result
+
+
 func cutaway_visibility(feet: Vector3, camera: Camera3D) -> float:
 	if camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
 		return 1.

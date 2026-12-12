@@ -2488,9 +2488,16 @@ func _night_glare_weight() -> float:
 func _lantern_light_origin(hip: Vector3) -> Vector3:
 	if not lantern_overhead:
 		return hip
-	var lift := LANTERN_OVERHEAD_LIFT_M * _lighting_scale(&"lantern_lift")
-	# The overhead pool follows the rendered player while the visible hip lantern swings.
-	return level.presentation.player_position() + Vector3.UP * (LANTERN_REST_HEIGHT_M + lift)
+	return overhead_light_origin(_lighting_scale(&"lantern_lift"))
+
+
+func overhead_light_origin(lift_scale := 1.) -> Vector3:
+	# Keep the direct source and the warm emitter in mist at the same rendered pose.
+	var feet: Vector3 = level.presentation.player_position()
+	var height := LANTERN_REST_HEIGHT_M + LANTERN_OVERHEAD_LIFT_M * lift_scale
+	if not _flat_lab and level.geometry != null:
+		height = level.geometry.overhead_light_height(feet, height)
+	return feet + Vector3.UP * height
 
 func _position_lantern_light(origin: Vector3) -> void:
 	if _player_light == null:

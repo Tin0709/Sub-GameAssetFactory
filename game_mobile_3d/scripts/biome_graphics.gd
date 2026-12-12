@@ -919,8 +919,7 @@ func _update_player_pool(hour: float) -> void:
 func _follow_player() -> void:
 	# Follow the final interpolated pose, including when both the clock and weather are paused.
 	var review = _world.showcase
-	_player_pool.global_position = _world.presentation.player_position() \
-		+ Vector3.UP * (review.LANTERN_REST_HEIGHT_M + review.LANTERN_OVERHEAD_LIFT_M)
+	_player_pool.global_position = review.overhead_light_origin()
 	var camera := _world.get_node("Camera3D") as Camera3D
 	review.apply_player_shadow(_player_pool, _pool_shadow if camera.is_current() else 0.)
 
