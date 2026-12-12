@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=37 format=3]
+[gd_resource type="Resource" load_steps=38 format=3]
 
 [ext_resource type="Curve" path="res://assets/graphics/biomes/grass_blade_daylight.tres" id="blade_hours"]
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
@@ -56,6 +56,10 @@ point_count = 8
 
 [sub_resource type="Curve" id="AdaptiveBloomPhase"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.29166666, 1), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.5625, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 6
+
+[sub_resource type="Curve" id="WoodlandMoonBalance"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.09375, 1), 0.0, 0.0, 0, 0, Vector2(0.21875, 0), 0.0, 0.0, 0, 0, Vector2(0.8125, 0), 0.0, 0.0, 0, 0, Vector2(0.90625, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
 point_count = 6
 
 [sub_resource type="Curve" id="WoodlandPlayerPool"]
@@ -221,6 +225,11 @@ ambient_tint_by_hour = SubResource("WoodlandDuskSkyTint")
 ambient_tint_ratio = Vector3(1.55, 0.85, 1.25)
 fog_density_by_hour = SubResource("WoodlandFog")
 player_pool_by_hour = SubResource("WoodlandPlayerPool")
+moon_balance_by_hour = SubResource("WoodlandMoonBalance")
+moon_sky_rgb = Vector3(0.39, 0.64, 1.26)
+moon_key_rgb = Vector3(0.44, 0.59, 0.90)
+player_pool_contrast_gain = 1.55
+player_pool_scatter = 0.15
 night_leaf_lamp_shoulder_strength = 0.30
 leaf_opening_radius = 0.48
 lantern_terrain_shadow = 0.86

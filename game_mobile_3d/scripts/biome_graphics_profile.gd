@@ -419,6 +419,11 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var day_night: DayNight
 ## Maps normalized time (0 to 1) to a multiplier. Match the midnight endpoints.
 @export var key_energy_by_hour: Curve
+## Optional night palette on imported maps. The time axis is hour / 24.
+## Match the two midnight endpoints. Ratios apply in linear light after weather.
+@export var moon_balance_by_hour: Curve
+@export var moon_key_rgb := Vector3.ONE
+@export var moon_sky_rgb := Vector3.ONE
 ## Optional weight of the verified Forest direct-key sequence, in normalized hours.
 @export var afternoon_key_by_hour: Curve
 ## Start, centre and end in clock hours, followed by the slowdown at the centre.
@@ -484,6 +489,10 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Optional portable light, centered over the rendered player. Both ends should match.
 @export var player_pool_by_hour: Curve
 @export_range(0., 6., .05) var player_pool_energy := 2.65
+## Contrast with the cooler sky. The lamp keeps its own fade timing.
+@export_range(0., 2., .05) var player_pool_contrast_gain := 1.
+## Warm source strength per unit of actual lamp energy in spatial mist.
+@export_range(0., 1., .01) var player_pool_scatter := 0.
 @export_color_no_alpha var player_pool_color := Color(1., .845, .56)
 @export_range(3., 12., .1) var player_pool_radius := 8.
 ## Surface return through the existing actor ground receivers, Full quality only.
@@ -574,6 +583,23 @@ func _evening_weight(hour: float, strength: float) -> float:
 		return 0.
 	var amount := smoothstep(h.x, h.y, hour) * (1. - smoothstep(h.z, h.w, hour))
 	return amount * clampf(strength, 0., 1.)
+
+
+func moon_balance_weight(hour: float, strength: float) -> float:
+	if moon_balance_by_hour == null or not is_finite(hour) or not is_finite(strength) or strength <= 0.:
+		return 0.
+	var value := DayNight.sample_curve(moon_balance_by_hour, fposmod(hour, 24.) / 24., 0.)
+	return clampf(value, 0., 1.) * minf(1., strength) if is_finite(value) else 0.
+
+
+static func moon_light_color(source: Color, rgb: Vector3, weight: float) -> Color:
+	if weight <= 0. or not is_finite(weight) or rgb == Vector3.ONE or not rgb.is_finite():
+		return source
+	if rgb.x < 0. or rgb.y < 0. or rgb.z < 0.:
+		return source
+	var gain := Vector3.ONE.lerp(rgb, minf(1., weight))
+	var linear := source.srgb_to_linear() * Color(gain.x, gain.y, gain.z)
+	return linear.clamp().linear_to_srgb()
 
 
 func evening_light_scale(hour: float, strength: float) -> Vector2:
