@@ -760,6 +760,26 @@ func verify_portable_surface_sun(world: Node, light: DirectionalLight3D, env: En
 	DirAccess.remove_absolute(path)
 	slider.value = 1.
 	var selected = graphics._profile
+	var custom = selected.duplicate()
+	var track := Curve.new()
+	track.min_value = -1.
+	track.add_point(Vector2(0., 0.))
+	track.add_point(Vector2(.8, 0.))
+	track.add_point(Vector2(.875, -.4))
+	track.add_point(Vector2(1., 0.))
+	custom.surface_sun_gain_by_hour = track
+	graphics.set_profile(custom)
+	review.set_hour(21.)
+	slider.value = 0.
+	var unscaled := light.light_energy
+	var medium: float = graphics._mist_sun_energy
+	slider.value = 1.
+	check(unscaled > 0. and is_equal_approx(light.light_energy, .6 * unscaled)
+		and graphics._mist_sun_energy == medium, "Imported map attenuates surfaces independently of mist")
+	check(custom.surface_sun_scale(NAN) == 1. and custom.surface_sun_scale(21., INF) == 1.,
+		"Invalid surface controls leave the source unchanged")
+	track.set_point_value(2, -1.)
+	check(is_equal_approx(custom.surface_sun_scale(21.), .25), "A negative track cannot extinguish the source")
 	graphics.set_profile(MEADOW)
 	check(not slider.editable, "A biome without a surface sunlight curve keeps its existing light")
 	graphics.set_profile(selected)

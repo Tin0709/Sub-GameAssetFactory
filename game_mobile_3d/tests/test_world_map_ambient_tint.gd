@@ -116,6 +116,26 @@ func check_evening_balance() -> void:
 	check(FOREST.evening_light_scale(20., .5).is_equal_approx(Vector2(.6, .805)),
 		"Half strength scales the remaining sun and sky independently")
 
+func check_surface_key(showcase, sun: DirectionalLight3D) -> void:
+	var slider := showcase._lighting_sliders.get(&"surface_sun") as HSlider
+	check(slider != null and slider.editable and slider.value == 1., "Forest enables the shared surface key")
+	if slider == null:
+		return
+	for phase: Vector2 in [Vector2(7., 1.15), Vector2(12., 1.), Vector2(16.5, 1.15),
+			Vector2(19.5, 1.), Vector2(19. + 50. / 60., .735), Vector2(20.5, .47),
+			Vector2(21. + 17. / 60., .735), Vector2(21.9, 1.), Vector2(22., 1.)]:
+		showcase.set_hour(phase.x)
+		slider.value = 0.
+		var source := sun.light_energy
+		var pose := [sun.rotation, showcase._player_light.light_energy]
+		for weight: float in [1., .5, 0., 1.]:
+			slider.value = weight
+			check(is_equal_approx(sun.light_energy, source * lerpf(1., phase.y, weight)),
+				"Surface gain does not compound at %s, weight %s" % [phase.x, weight])
+			check(showcase.mist_key_energy(sun.light_energy) == source, "Unmodified light feeds mist")
+			check(pose == [sun.rotation, showcase._player_light.light_energy], "Lamp and shadow direction stay fixed")
+
+
 func run() -> void:
 	check_evening_balance()
 	check_dusk_key()
@@ -150,6 +170,7 @@ func run() -> void:
 	if showcase.forest_active() and showcase.atmosphere_review == "combined":
 		var env: Environment = world.get_node("WorldEnvironment").environment
 		var sun: DirectionalLight3D = world.get_node("Sun")
+		check_surface_key(showcase, sun)
 		var slider := showcase._lighting_sliders.get(CONTROL) as HSlider
 		var evening := showcase._lighting_sliders.get(&"evening_balance") as HSlider
 		check(evening != null and evening.editable and evening.value == 1., "Forest enables evening balance")
