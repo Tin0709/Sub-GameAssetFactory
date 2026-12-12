@@ -268,6 +268,45 @@ func check_stall_alert(actors: Array[Zombie], wall: StaticBody3D = null, expecte
 		print("LAB_STALL_ALERT blocker=", kind, " baby=", actor.is_baby, " alert_tick=", alert_tick,
 			" clear_speed=", actor.get_real_velocity().z)
 
+func check_pinned_pursuit(actors: Array[Zombie]) -> void:
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	for index in actors.size():
+		var actor := actors[index]
+		actors[1 - index].global_position = Vector3(-21, 0.02, 14)
+		actor.global_position = Vector3(21, 0.02, 14)
+		await physics_frame
+		actor.velocity = Vector3.DOWN * 3.0
+		actor.move_and_slide()
+		actor.velocity = Vector3.DOWN
+		actor.move_and_slide()
+		check(actor.is_on_floor() and not actor.is_on_wall() and actor.get_real_velocity().slide(Vector3.UP).length() < 0.01,
+			"The pinned pursuit fixture has stationary feet and no wall report")
+		actor._blocked_walk = false
+		actor._skipped_blocked_step = false
+		actor._target_aggressive = true
+		for speed in [0.1, 3.0]:
+			actor._standing_while_blocked = false
+			actor._stalled_gait_seconds = 0.0
+			actor._stalled_gait_anchor = Vector2.INF
+			actor._play_gait()
+			var moving_clip := actor.animation.current_animation
+			var alert_tick := -1
+			# Replay a planted capsule separately from the requested pursuit speed.
+			for tick in range(1, 17):
+				actor._update_stalled_gait(delta, true, Vector3.BACK * speed)
+				if actor.animation.current_animation == STYLED_ALERT:
+					alert_tick = tick
+					break
+			check(alert_tick == (8 if speed == 3.0 else 14),
+				"Pinned pursuit settles early only for a full stride (baby=%s, speed=%s, tick=%d)" % [actor.is_baby, speed, alert_tick])
+			if speed == 3.0:
+				actor.velocity = Vector3(0.0, -1.0, 3.0)
+				actor.move_and_slide()
+				actor._update_stalled_gait(delta, true, Vector3.BACK * speed)
+				check(not actor._standing_while_blocked and actor.animation.current_animation == moving_clip,
+					"The first free step restores the pinned pursuit gait")
+
+
 func check_wall_stall_alert(lab: Node3D, actors: Array[Zombie]) -> void:
 	var wall := StaticBody3D.new()
 	var shape := BoxShape3D.new()
@@ -604,6 +643,7 @@ func run() -> void:
 		await check_wall_stall_alert(lab, actors)
 		group.has_living_crowd = true
 		await check_stall_alert(actors, null, 5)
+		await check_pinned_pursuit(actors)
 		group.has_living_crowd = false
 	print("MECHANIC_LAB_ZOMBIE_GAIT failures=", failures, " footsteps=", steps.size())
 	quit(0 if failures == 0 else 1)

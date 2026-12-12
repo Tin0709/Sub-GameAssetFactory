@@ -2182,6 +2182,10 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 			var target_point := Vector2(target_position.x, target_position.z)
 			if point.distance_squared_to(target_point) >= PACKED_GAIT_ALERT_DISTANCE_SQUARED:
 				idle_delay = DEFERRED_GAIT_IDLE_DELAY
+	elif not on_wall and _target_aggressive and planar_speed_squared < BLOCKED_WALK_MAX_SPEED_SQUARED \
+			and travel.length_squared() >= STALLED_GAIT_CLEAR_SPEED_SQUARED:
+		# A pursuit step can be pinned even when no wall contact is reported.
+		idle_delay = BLOCKED_GAIT_IDLE_DELAY
 	elif on_wall and planar_speed_squared < BLOCKED_WALK_MAX_SPEED_SQUARED and not get_parent().has_living_crowd:
 		# Small groups never defer movement retries, but a planted capsule can
 		# still hold its stride against a wall or another zombie.
