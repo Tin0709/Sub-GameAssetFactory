@@ -97,7 +97,30 @@ func verify_overhead_clearance() -> void:
 	terrain.free()
 
 
+func verify_grass_blade_color() -> void:
+	check(FOREST.has_method("grass_blade_gain"), "Grass blade gain must come from the biome")
+	if not FOREST.has_method("grass_blade_gain"):
+		return
+	for biome in [FOREST, preload("res://assets/graphics/biomes/humid_woodland.tres")]:
+		var full: Vector3 = biome.grass_blade_gain(7., 1.)
+		check(full.y < full.x and full.y < full.z, "Day grass follows the warmer ground palette")
+		check(biome.grass_blade_gain(16.5, .5).is_equal_approx(Vector3.ONE.lerp(full, .5)), "Half strength")
+		check(biome.grass_blade_gain(7., 0.) == Vector3.ONE, "Blade adjustment can be disabled")
+		for hour in [0., 12., 19.5, 22., 24., INF]:
+			check(biome.grass_blade_gain(hour, 1.) == Vector3.ONE, "Neutral blade gain at %s" % hour)
+		var peak := 0.
+		var previous := Vector3.ONE
+		for minute in range(1441):
+			var gain: Vector3 = biome.grass_blade_gain(minute / 60., 1.)
+			peak = maxf(peak, previous.distance_to(gain))
+			previous = gain
+		check(peak < .01, "No sudden change in blade color")
+	var empty = PROFILE.new()
+	check(empty.grass_blade_gain(7., 1.) == Vector3.ONE, "No biome curve leaves grass alone")
+
+
 func verify() -> void:
+	verify_grass_blade_color()
 	verify_overhead_clearance()
 	verify_forest_skylight_handoffs()
 	verify_weather_shadow()
