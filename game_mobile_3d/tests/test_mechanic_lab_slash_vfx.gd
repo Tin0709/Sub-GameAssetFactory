@@ -30,7 +30,8 @@ func run() -> void:
 		"MechanicLab loads the verified native slash texture into the ribbon material")
 	var selector := lab.get_node("HUD/Weapon") as OptionButton
 	if "--grass-stencil" in OS.get_cmdline_user_args():
-		await check_grass_stencil(lab, selector)
+		for weapon in [lab.Weapon.AXE, lab.Weapon.SABRE]:
+			await check_grass_stencil(lab, selector, weapon)
 		lab.free()
 		print("SLASH_GRASS_STENCIL failures=", failures)
 		quit(0 if failures.is_empty() else 1)
@@ -128,7 +129,7 @@ func run() -> void:
 	quit(0 if failures.is_empty() else 1)
 
 # Run on Mobile/Vulkan at --fixed-fps 60. A headless viewport has no stencil buffer.
-func check_grass_stencil(lab, selector: OptionButton) -> void:
+func check_grass_stencil(lab, selector: OptionButton, weapon: int) -> void:
 	var grass := lab.get_node_or_null("MD2Grass") as Node3D
 	if grass == null or DisplayServer.get_name() == "headless" or RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		check(false, "The grass test requires real Lab grass and a stencil-capable renderer")
@@ -143,7 +144,7 @@ func check_grass_stencil(lab, selector: OptionButton) -> void:
 	lab.reset_player()
 	for i in 8:
 		await physics_frame
-	selector.select(lab.Weapon.AXE)
+	selector.select(weapon)
 	selector.item_selected.emit(selector.selected)
 	var picker := lab.get_node("HUD/ImpactFxPanel/Rows/CombatStyle") as OptionButton
 	picker.select(picker.get_item_index(1))
@@ -165,7 +166,7 @@ func check_grass_stencil(lab, selector: OptionButton) -> void:
 		if frames == 5:
 			break
 	if frames < 5 or ribbon.material_overlay == null or grass._active_slash_markers.is_empty():
-		check(false, "Expected a visible Axe arc with grass under it")
+		check(false, "Expected a visible %s arc with grass under it" % selector.get_item_text(weapon))
 		return
 	paused = true
 	var center: Vector2 = lab.camera.unproject_position((ribbon.global_transform * ribbon.get_aabb()).get_center())
@@ -190,9 +191,21 @@ func check_grass_stencil(lab, selector: OptionButton) -> void:
 				break
 		if full[i+1] - depth_only[i+1] >= 24:
 			recovered += 1
-	print("GRASS_PIXELS changed=", changed, " recovered=", recovered)
+	print("GRASS_PIXELS changed=", changed, " recovered=", recovered, " weapon=", selector.get_item_text(weapon))
 	check(changed == 0, "The invisible marker must not darken grass around the slash")
 	check(recovered > 100, "The slash must recover bright pixels hidden by the grass")
+
+	# Let the ordinary update rebuild the overlays after the depth-only probe,
+	# then check cleanup before another swing can reuse these batches.
+	var restored := false
+	for i in 90:
+		await RenderingServer.frame_post_draw
+		if ribbon.material_overlay != null:
+			restored = true
+		elif restored and grass._active_slash_markers.is_empty():
+			break
+	check(restored and ribbon.material_overlay == null and grass._active_slash_markers.is_empty(),
+		"The slash must release all grass markers after the swing")
 
 func grass_pixels(crop: Rect2i) -> PackedByteArray:
 	for i in 2:

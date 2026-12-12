@@ -2401,6 +2401,9 @@ func check_stagger_wall_entry() -> void:
 		"landing_tick_limit": 34,
 		"rebound_limit": 0.06,
 	})
+
+
+func check_shifted_corner_shoulder() -> void:
 	# The body shift clears the side wall while the arm still touches both faces.
 	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
 		"target": Vector3(-3.00688242912292, 0.02, -3.98095011711121),
@@ -2750,6 +2753,7 @@ func check_braced_foot_turn() -> void:
 func run() -> void:
 	if "--adult-stagger-wall-entry" in OS.get_cmdline_user_args():
 		await check_stagger_wall_entry()
+		await check_shifted_corner_shoulder()
 		print("LAB_STAGGER_WALL_ENTRY failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -3124,5 +3128,6 @@ func run() -> void:
 	await check_stagger_wall_landing()
 	await check_stagger_wall_entry()
 	await check_braced_foot_turn()
+	await check_shifted_corner_shoulder()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
