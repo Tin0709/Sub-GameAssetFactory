@@ -2357,25 +2357,35 @@ func check_weapon_movement(lab: Node3D, menu: OptionButton) -> void:
 				lowest_muzzle = minf(lowest_muzzle, muzzle_height)
 				var palm: Vector3 = player.skeleton.to_global(player.skeleton.get_bone_global_pose(support_hand).origin)
 				support_drift = maxf(support_drift, grip.to_local(palm).distance_to(initial_palm))
-			check(highest_pitch - lowest_pitch > deg_to_rad(23.0),
-				"The crossbow follows the Actions & Stuff run sway")
+			check(highest_pitch - lowest_pitch > deg_to_rad(3.0) and highest_pitch - lowest_pitch < deg_to_rad(12.0)
+				and highest_muzzle - lowest_muzzle > 0.20,
+				"ACT crossbow bobs with the stride without inheriting the free-arm swing")
 			check(lowest_muzzle > 0.28 and highest_muzzle < 0.90,
 				"The running grip stays in a low carry while swaying (%.3f–%.3f m)" % [lowest_muzzle, highest_muzzle])
-			check(support_drift < 0.015,
-				"The support hand stays seated on the crossbow throughout the running sway")
+			check(support_drift < 0.015 and initial_palm.y < -0.05 and initial_palm.z > 0.08
+				and initial_palm.length() < 0.25,
+				"The supporting palm stays below the rail and ahead of the grip throughout the stride")
 			var motion = player.hybrid_motion
-			var walk_pose: Array[Transform3D] = player.source_gait.sample("Walk", 0.0)
-			var left_shoulder: Vector3 = walk_pose[motion._left_arm].origin
-			var right_shoulder: Vector3 = walk_pose[motion._right_arm].origin
+			var future := {"review_clip": "", "weapon_source_locomotion": true, "crossbow_equipped": false,
+				"clips": {"Run": {"source_name": "Player_Crossbow_Run"}}}
+			check(motion.uses_crossbow_run(future, "Run") and not motion.uses_crossbow_run(future, "Walk"),
+				"A future weapon using the common crossbow source inherits only the ACT run")
 			var carry_pose: Array[Transform3D] = motion.crossbow_run_pose(0.66)
 			var source_run: Array[Transform3D] = motion.run_pose(0.66)
-			for name: String in ["J_Hip", "J_Spine", "J_Shoulders", "J_Head", "J_L_Leg", "J_R_Leg"]:
+			for name: String in ["J_Hip", "J_Spine", "J_Head", "J_L_Leg", "J_R_Leg"]:
 				var run_bone: int = player.skeleton.find_bone(name)
 				check(carry_pose[run_bone].is_equal_approx(source_run[run_bone]),
 					"Crossbow run uses the full Actions & Stuff %s motion" % name)
-			check(carry_pose[motion._left_arm].origin.is_equal_approx(left_shoulder)
-				and carry_pose[motion._right_arm].origin.is_equal_approx(right_shoulder),
-				"The paired crossbow sway rotates at the two source shoulder anchors")
+			var chest: int = player.skeleton.find_bone("J_Shoulders")
+			var neck: int = player.skeleton.find_bone("J_Neck")
+			var yaw := rad_to_deg(atan2(carry_pose[chest].basis.x.y, carry_pose[chest].basis.x.x))
+			check(yaw > -17.0 and yaw < -7.0 and (carry_pose[chest] * carry_pose[neck]).basis.is_equal_approx(
+				(source_run[chest] * source_run[neck]).basis), "ACT carry turns the torso without turning the gaze")
+			var opposite: Array[Transform3D] = motion.crossbow_run_pose(0.16)
+			var seam: Array[Transform3D] = motion.crossbow_run_pose(1.66)
+			for arm: int in [motion._left_arm, motion._right_arm]:
+				check(carry_pose[arm].is_equal_approx(opposite[arm]) and carry_pose[arm].is_equal_approx(seam[arm]),
+					"The paired grip repeats on each footfall and across the loop")
 			var presenter = player.render_presenter
 			presenter.prepare(0.5)
 			var mesh_index: int = presenter.meshes.find(grip)
