@@ -126,8 +126,11 @@ void fragment() {
 	AO *= mix(1., max(.52, blade_sky), portable_plant_sky_gain);
 	AO_LIGHT_AFFECT *= (1. - previous_ao) / max(1. - AO, .00001);
 #endif
-	if (grass_root_contact_ev > 0.0 && ground_blending && (plant_kind == 0 || tall_green) && !IN_SHADOW_PASS) {
-		ALBEDO *= gaf_grass_root_attenuation(tip, grass_root_contact_ev);
+	if (ground_blending && (plant_kind == 0 || tall_green) && !IN_SHADOW_PASS) {
+		if (grass_root_contact_ev > 0.0) {
+			ALBEDO *= gaf_grass_root_attenuation(tip, grass_root_contact_ev);
+		}
+		ALBEDO *= gaf_grass_blade_color(tip);
 	}
 	EMISSION += gaf_local_environment_delta(ALBEDO, 0.0, plant_root, vec3(0., 1., 0.)) * AO;
 #ifdef GAF_SHARED_MIST

@@ -312,8 +312,11 @@ void fragment(){
 #ifdef GAF_REFERENCE_GRASS_LIGHTING
 	float dawn_turf = tinted_grass ? gaf_dawn_turf_weight(foliage_world, CAMERA_POSITION_WORLD) : 0.0;
 	color = gaf_dawn_turf_chroma(color, vec3(1.21, 1.0, 1.08), 0.68 * dawn_turf);
-	if (tinted_grass && study_grass_root_palette.y > 0.0 && !IN_SHADOW_PASS) {
-		color *= gaf_grass_root_attenuation(height_fraction, study_grass_root_palette.y);
+	if (tinted_grass && !IN_SHADOW_PASS) {
+		if (study_grass_root_palette.y > 0.0) {
+			color *= gaf_grass_root_attenuation(height_fraction, study_grass_root_palette.y);
+		}
+		color *= gaf_grass_blade_color(height_fraction);
 	}
 #endif
 	ALBEDO=color;ALPHA=texel.a;ALPHA_SCISSOR_THRESHOLD=cutoff;

@@ -1,5 +1,6 @@
-[gd_resource type="Resource" load_steps=35 format=3]
+[gd_resource type="Resource" load_steps=36 format=3]
 
+[ext_resource type="Curve" path="res://assets/graphics/biomes/grass_blade_daylight.tres" id="blade_hours"]
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
 [ext_resource type="Resource" path="res://assets/graphics/biomes/woodland_overcast.tres" id="weather"]
@@ -141,6 +142,8 @@ point_count = 10
 
 [resource]
 script = ExtResource("profile")
+grass_blade_by_hour = ExtResource("blade_hours")
+grass_blade_rgb = Vector3(.98, .86, .93)
 grass_root_contact_by_hour = SubResource("GrassRootContactHours")
 display_name = "Rìa rừng ẩm"
 noon_sun_color = Color(1, 0.95, 0.83, 1)

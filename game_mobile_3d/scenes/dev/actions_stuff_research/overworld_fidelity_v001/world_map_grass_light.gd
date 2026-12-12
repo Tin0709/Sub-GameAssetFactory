@@ -19,6 +19,7 @@ var _turf_ambient_color := Vector3.INF
 var _grass_root_tone := -1.
 var _grass_ground_tone := Vector2.INF
 var _grass_root_palette := Vector2.INF
+var _blade_gain := Vector3.INF
 var _grass_root_tiles: Texture2DArray
 var _sky_height := -1.
 var _night_albedo := -1.
@@ -78,6 +79,7 @@ func restore()->void:
 	_grass_root_tone = -1.
 	_grass_ground_tone = Vector2.INF
 	_grass_root_palette = Vector2.INF
+	_blade_gain = Vector3.INF
 	_grass_root_tiles = null
 	_sky_height = -1.
 	_night_albedo = -1.
@@ -339,9 +341,11 @@ func sync_root_palette() -> void:
 	var palette: Vector2 = world.showcase.source_grass_root_palette()
 	var tiles: Texture2DArray = world.showcase._source_terrain_tiles if palette.x > 0. else null
 	var tiles_changed := tiles != _grass_root_tiles
-	if palette == _grass_root_palette and not tiles_changed:
+	var blades: Vector3 = world.showcase.grass_blade_gain()
+	if palette == _grass_root_palette and blades == _blade_gain and not tiles_changed:
 		return
 	_grass_root_palette = palette
+	_blade_gain = blades
 	_grass_root_tiles = tiles
 	for row: Dictionary in _records:
 		if not row.turf:
@@ -349,6 +353,7 @@ func sync_root_palette() -> void:
 		if tiles_changed:
 			row.material.set_shader_parameter("study_grass_root_tiles", tiles)
 		row.material.set_shader_parameter("study_grass_root_palette", palette)
+		row.material.set_shader_parameter("grass_blade_gain", blades)
 
 func _sync_ground_sky()->void:
 	var terrain: Node = world.get("terrain_light")

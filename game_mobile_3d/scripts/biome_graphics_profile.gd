@@ -19,6 +19,10 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., .6, .01) var source_grass_root_contact_ev := 0.
 ## Grass-root attenuation in EV for imported terrain, sampled over normalized hours.
 @export var grass_root_contact_by_hour: Curve
+## Linear reflectance multiplier for green blades above the root. White is neutral.
+@export var grass_blade_rgb := Vector3.ONE
+## Blend weight over normalized time of day. Omit to preserve the original grass.
+@export var grass_blade_by_hour: Curve
 ## Optional ground tiles in the verified local atlas. XY is the path, ZW is the stone.
 @export var source_ground_atlas_tiles := Vector4i(-1, -1, -1, -1)
 ## Native path contribution in the replacement tile, prepared in linear color.
@@ -508,6 +512,15 @@ func shadow_edge_blur_hour_scale(hour: float, strength: float = 1.) -> float:
 		return 1.
 	var gain := DayNight.sample_curve(shadow_edge_blur_by_hour, fposmod(hour, 24.) / 24., 0.)
 	return 1. + clampf(gain * strength, 0., 1.)
+
+
+func grass_blade_gain(hour: float, strength: float) -> Vector3:
+	if grass_blade_by_hour == null or not is_finite(hour) or not is_finite(strength) or not grass_blade_rgb.is_finite():
+		return Vector3.ONE
+	var weight := DayNight.sample_curve(grass_blade_by_hour, fposmod(hour, 24.) / 24., 0.)
+	if not is_finite(weight):
+		return Vector3.ONE
+	return Vector3.ONE.lerp(grass_blade_rgb.clampf(0., 1.), clampf(weight * strength, 0., 1.))
 
 
 func sample_source_grass_atlas_blend(hour: float) -> float:
