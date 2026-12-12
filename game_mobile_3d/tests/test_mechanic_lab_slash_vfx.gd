@@ -29,6 +29,12 @@ func run() -> void:
 		and material.get_shader_parameter(&"use_source_slash") == true,
 		"MechanicLab loads the verified native slash texture into the ribbon material")
 	var selector := lab.get_node("HUD/Weapon") as OptionButton
+	if "--grass-shockwave" in OS.get_cmdline_user_args():
+		await check_grass_shockwave(lab)
+		lab.free()
+		print("SHOCKWAVE_GRASS failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--grass-stencil" in OS.get_cmdline_user_args():
 		for weapon in [lab.Weapon.AXE, lab.Weapon.SABRE]:
 			await check_grass_stencil(lab, selector, weapon)
@@ -223,6 +229,87 @@ func check_grass_stencil(lab, selector: OptionButton, weapon: int) -> void:
 			break
 	check(restored and ribbon.material_overlay == null and grass._active_slash_markers.is_empty(),
 		"The slash must release all grass markers after the swing")
+
+# Compare a single paused impact with the same frame on bare ground. Keep
+# grass processing frozen during the four renders, then exercise the real toggle.
+func check_grass_shockwave(lab) -> void:
+	var grass := lab.get_node_or_null("MD2Grass") as Node3D
+	if grass == null or DisplayServer.get_name() == "headless" or RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		check(false, "The shockwave test needs Lab grass and a stencil-capable renderer")
+		return
+	root.size = Vector2i(960, 540)
+	root.content_scale_size = root.size
+	root.scaling_3d_scale = 0.75
+	lab._set_combat_audio(false)
+	lab._set_camera_shake_intensity(0.0)
+	lab.get_node("HUD").hide()
+	lab.get_node("CombatHUD").hide()
+	lab.showcase.set_hour(12.0)
+	var ring: MeshInstance3D = lab._tool_slam_ring
+	var picker := lab.get_node("HUD/ImpactFxPanel/Rows/CombatStyle") as OptionButton
+	for style in [0, 1]:
+		lab.reset_player()
+		lab._select_weapon(lab.Weapon.SHOVEL if style == 0 else lab.Weapon.SABRE)
+		picker.select(picker.get_item_index(style))
+		picker.item_selected.emit(picker.selected)
+		lab.camera.size = 30.0
+		for i in 18:
+			await physics_frame
+		Input.action_press("jump")
+		for i in 5:
+			await physics_frame
+		Input.action_release("jump")
+		attack(true)
+		await physics_frame
+		attack(false)
+		var material := ring.material_override as ShaderMaterial
+		for i in 100:
+			await RenderingServer.frame_post_draw
+			material = ring.material_override as ShaderMaterial
+			if ring.visible and material.get_shader_parameter(&"progress") >= 0.35:
+				break
+		if not ring.visible:
+			check(false, "The jumping attack must produce a visible wave")
+			return
+		paused = true
+		var center := Vector2i(lab.camera.unproject_position(ring.global_position))
+		var crop := Rect2i(center - Vector2i(80, 80), Vector2i(160, 160))
+		var full := await grass_pixels(crop)
+		ring.hide()
+		var leaves := await grass_pixels(crop)
+		grass.hide()
+		var floor_only := await grass_pixels(crop)
+		ring.show()
+		var bare := await grass_pixels(crop)
+		grass.show()
+		paused = false
+		var reference := 0
+		var recovered := 0
+		for i in range(0, bare.size(), 4):
+			if not changed_pixel(bare, floor_only, i):
+				continue
+			reference += 1
+			if changed_pixel(full, leaves, i):
+				recovered += 1
+		print("GRASS_IMPACT style=", style, " recovered=", recovered, " reference=", reference)
+		check(reference > 60 and recovered * 3 >= reference * 2, "Grass must preserve most of the aerial rim")
+		grass.set_grass_visible(false)
+		check(ring.material_overlay == null and grass._active_slash_markers.is_empty(), "Grass off releases the stencil")
+		grass.set_grass_visible(true)
+		await RenderingServer.frame_post_draw
+		check(ring.visible and ring.material_overlay != null, "Re-enabling grass must restore the current wave")
+		for i in 60:
+			await RenderingServer.frame_post_draw
+			if not ring.visible and grass._active_slash_markers.is_empty():
+				break
+		check(not ring.visible and ring.material_overlay == null and grass._active_slash_markers.is_empty()
+			and material.shader == lab.GROUND_SLAM_SHADER, "The impact must release both stencil passes")
+
+func changed_pixel(a: PackedByteArray, b: PackedByteArray, i: int) -> bool:
+	for channel in 3:
+		if absi(a[i + channel] - b[i + channel]) >= 8:
+			return true
+	return false
 
 func grass_pixels(crop: Rect2i) -> PackedByteArray:
 	for i in 2:

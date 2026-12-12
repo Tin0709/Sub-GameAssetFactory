@@ -2045,7 +2045,7 @@ func _process(delta: float) -> void:
 			_tool_slam_material.set_shader_parameter(&"progress", progress)
 			if _tool_slam_ring.visible and _lab_grass != null and _lab_grass.visible \
 					and _tool_slam_material.get_shader_parameter(&"aerial"):
-				if _grass_slam_needs_cover:
+				if _grass_slam_needs_cover or not _lab_grass.has_bound_shockwave():
 					var open_floor: bool = _tool_slam_receiver_id == 0 and $Zombies.has_only_lab_floor($Ground/Collision)
 					_lab_grass.bind_shockwave(_tool_slam_ring.global_transform, _tool_slam_material,
 						_tool_slam_radius, GROUND_SLAM_HEIGHT, open_floor)
@@ -3245,6 +3245,8 @@ func _show_tool_slam_ring(point: Vector3, surface: String, sample_time: float, n
 		material = _next_tool_slam.get("material") as ShaderMaterial
 		if material == null:
 			material = _tool_slam_material.duplicate() as ShaderMaterial
+			# A queued impact must not inherit the live grass stencil variant.
+			material.shader = GROUND_SLAM_SHADER
 	var radius_range := Vector2.ONE
 	if spread > 0.0 and _sample_tool_slam_cover(point, wave, floor, material, wide_radius):
 		# Keep the contact-sized start and lock the spread for this wave.

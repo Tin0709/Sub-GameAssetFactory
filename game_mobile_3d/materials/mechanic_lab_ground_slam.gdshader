@@ -1,5 +1,15 @@
 shader_type spatial;
+#ifdef GAF_LAB_SLAM_ON_GRASS
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, depth_test_disabled;
+stencil_mode read, compare_equal, 123;
+uniform int lab_slam_box_count = 0;
+uniform vec3 lab_slam_boxes[6];
+#else
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+#ifdef GAF_LAB_SLAM_DEPTH
+stencil_mode read, compare_not_equal, 123;
+#endif
+#endif
 
 #include "res://materials/mechanic_lab_neon_palette.gdshaderinc"
 
@@ -54,6 +64,19 @@ void fragment() {
 	if (!lab_ground_slam_covers(floor_position)) {
 		discard;
 	}
+#ifdef GAF_LAB_SLAM_ON_GRASS
+	// The radial cover above clips the wave on the ground. Also test
+	// the orthographic view ray when the stencil selected a nearer leaf.
+	if (lab_slam_box_count > 0) {
+		vec3 point = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 to_view = INV_VIEW_MATRIX[2].xyz * -VERTEX.z;
+		for (int i = 0; i < lab_slam_box_count; i++) {
+			if (lab_box_occludes_segment(point - lab_slam_boxes[i * 2], to_view, lab_slam_boxes[i * 2 + 1])) {
+				discard;
+			}
+		}
+	}
+#endif
 	// Average each band across the pixel so a narrow rim keeps its coverage at far zoom.
 	// When Original's rim is less than a render pixel thick, widen it inward
 	// so its leading edge and terrain clipping still follow the authored radius.

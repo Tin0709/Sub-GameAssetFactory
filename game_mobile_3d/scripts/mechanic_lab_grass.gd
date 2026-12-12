@@ -8,6 +8,8 @@ const SLASH_GRASS_MOTION := [
 	&"wind_time", &"wind_intensity", &"interaction_alpha", &"interaction_strength", &"lab_grass_slam_rim",
 ]
 
+const MAX_SLAM_COVER_BOXES := 3
+
 var _ground_bounds: AABB
 var _support_bounds: Array[AABB] = []
 var _cap_batches: Array[MultiMeshInstance3D] = []
@@ -16,6 +18,12 @@ var _slam_normal := Vector3.UP
 var _slam_radius := 0.0
 var _slam_radius_range := Vector2.ONE
 var _slam_neon := false
+var _slam_ring: MeshInstance3D
+var _slam_over_grass := false
+var _slam_shader: Shader
+var _slam_depth_shader: Shader
+var _slam_overlay: ShaderMaterial
+var _slam_source: ShaderMaterial
 var _slash_grass_batches: Dictionary[MultiMeshInstance3D, AABB] = {}
 var _slash_stencil_shaders: Dictionary[Shader, Shader] = {}
 var _slash_markers: Dictionary[ShaderMaterial, ShaderMaterial] = {}
@@ -78,6 +86,7 @@ func setup_lab(lab: Node3D, ground: CollisionShape3D) -> bool:
 	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
 		_register_slash_grass(0)
 		_slash_ribbon = player.effects.ribbon
+		_slam_ring = lab.get_node_or_null("CombatEffects/ToolGroundSlam")
 	if player.has_signal(&"presentation_reset"):
 		player.connect(&"presentation_reset", reset)
 	return true
@@ -105,32 +114,41 @@ func reset() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	var camera := get_viewport().get_camera_3d()
-	if (camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL
-			or _slash_ribbon == null or not _slash_ribbon.is_visible_in_tree()
-			or _slash_ribbon.mesh == null or _slash_ribbon.mesh.get_surface_count() == 0):
+	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL or _slash_ribbon == null:
 		_clear_slash_overlay()
 		return
-	var ribbon_material := _slash_ribbon.material_override as ShaderMaterial
-	if ribbon_material == null or ribbon_material.shader == null:
+	var ribbon_material: ShaderMaterial
+	if _slash_ribbon.is_visible_in_tree() and _slash_ribbon.mesh != null and _slash_ribbon.mesh.get_surface_count() > 0:
+		ribbon_material = _slash_ribbon.material_override as ShaderMaterial
+	var slash := ribbon_material != null and ribbon_material.shader != null
+	var slam := _slam_over_grass and _slam_ring.is_visible_in_tree()
+	if not slash and not slam:
 		_clear_slash_overlay()
 		return
 
+	# A finishing trail and the first impact can share a frame. Mark each
+	# clump only once and keep the leaf mask identical for both effects.
 	var view := camera.get_camera_transform().affine_inverse()
-	var ribbon_bounds := (view * _slash_ribbon.global_transform * _slash_ribbon.get_aabb()).grow(0.05)
-	var window := Vector4(ribbon_bounds.position.x, ribbon_bounds.position.y,
-			ribbon_bounds.end.x, ribbon_bounds.end.y)
+	var region: AABB
+	if slash:
+		region = view * _slash_ribbon.global_transform * _slash_ribbon.get_aabb()
+	if slam:
+		var wave := view * _slam_ring.global_transform * _slam_ring.get_aabb()
+		region = region.merge(wave) if slash else wave
+	region = region.grow(0.05)
+	var window := Vector4(region.position.x, region.position.y, region.end.x, region.end.y)
 	var synced: Array[ShaderMaterial] = []
 	var upcoming: Array[MultiMeshInstance3D] = []
 	for batch: MultiMeshInstance3D in _slash_grass_batches:
 		var bounds := view * _slash_grass_batches[batch]
-		# Only grass in front of the potential sword trail can occlude it.
-		if (bounds.end.z < ribbon_bounds.position.z or bounds.position.x > window.z
+		# Skip clumps outside the projected effects or behind both.
+		if (bounds.end.z < region.position.z or bounds.position.x > window.z
 				or bounds.end.x < window.x or bounds.position.y > window.w or bounds.end.y < window.y):
 			continue
 		var source := batch.multimesh.mesh.surface_get_material(0) as ShaderMaterial
 		var marker := _slash_marker_for(source)
 		if marker not in synced:
-			_sync_slash_uniforms(source, marker, SLASH_GRASS_MOTION)
+			_sync_effect_uniforms(source, marker, SLASH_GRASS_MOTION)
 			marker.set_shader_parameter(&"lab_grass_stencil_window", window)
 			synced.append(marker)
 		if batch.material_overlay != marker:
@@ -144,8 +162,15 @@ func _process(delta: float) -> void:
 	if upcoming.is_empty():
 		_clear_slash_overlay()
 		return
+	if slam:
+		_show_slam_overlay()
+	else:
+		_hide_slam_overlay()
+	if not slash:
+		_hide_ribbon_overlay()
+		return
 	_prepare_slash_ribbon(ribbon_material)
-	_sync_slash_uniforms(ribbon_material, _slash_ribbon_overlay, _slash_ribbon_uniforms)
+	_sync_effect_uniforms(ribbon_material, _slash_ribbon_overlay, _slash_ribbon_uniforms)
 	if _slash_ribbon.material_overlay != _slash_ribbon_overlay:
 		_slash_ribbon.material_overlay = _slash_ribbon_overlay
 		ribbon_material.shader = _slash_ribbon_depth_shader
@@ -156,9 +181,9 @@ func _prepare_slash_ribbon(source: ShaderMaterial) -> void:
 		return
 	_slash_ribbon_source = source
 	_slash_ribbon_shader = source.shader
-	_slash_ribbon_depth_shader = _slash_shader(_slash_ribbon_shader, "GAF_LAB_SLASH_DEPTH")
+	_slash_ribbon_depth_shader = _grass_shader_variant(_slash_ribbon_shader, "GAF_LAB_SLASH_DEPTH")
 	_slash_ribbon_overlay = source.duplicate() as ShaderMaterial
-	_slash_ribbon_overlay.shader = _slash_shader(_slash_ribbon_shader, "GAF_LAB_SLASH_BEHIND_GRASS")
+	_slash_ribbon_overlay.shader = _grass_shader_variant(_slash_ribbon_shader, "GAF_LAB_SLASH_BEHIND_GRASS")
 	_slash_ribbon_overlay.render_priority = source.render_priority + 1
 	_slash_ribbon_overlay.set_shader_parameter(&"lab_slash_floor_height", _ground_bounds.end.y)
 	_slash_ribbon_uniforms.clear()
@@ -184,6 +209,20 @@ func make_slash_pipeline_sample() -> Node3D:
 	var sample := Node3D.new()
 	sample.name = "GrassSlashPipelineSample"
 	sample.add_child(ribbon_sample)
+	# Warm both passes without drawing a visible impact in the arena.
+	if _slam_ring != null:
+		_prepare_slam_overlay()
+		var ring := MeshInstance3D.new()
+		ring.mesh = _slam_ring.mesh
+		var depth := _slam_overlay.duplicate() as ShaderMaterial
+		depth.shader = _slam_depth_shader
+		depth.set_shader_parameter(&"opacity_scale", 0.0)
+		ring.material_override = depth
+		var light := _slam_overlay.duplicate() as ShaderMaterial
+		light.set_shader_parameter(&"opacity_scale", 0.0)
+		ring.material_overlay = light
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sample.add_child(ring)
 	var prepared: Array[Shader] = []
 	for batch: MultiMeshInstance3D in _slash_grass_batches:
 		var source_material := batch.multimesh.mesh.surface_get_material(0) as ShaderMaterial
@@ -219,7 +258,7 @@ func _slash_marker_for(source: ShaderMaterial) -> ShaderMaterial:
 	if material == null or material.get_meta(&"authored_shader") != source.shader:
 		var shader := _slash_stencil_shaders.get(source.shader) as Shader
 		if shader == null:
-			shader = _slash_shader(source.shader, "GAF_LAB_GRASS_STENCIL")
+			shader = _grass_shader_variant(source.shader, "GAF_LAB_GRASS_STENCIL")
 			_slash_stencil_shaders[source.shader] = shader
 		material = source.duplicate() as ShaderMaterial
 		material.shader = shader
@@ -229,13 +268,13 @@ func _slash_marker_for(source: ShaderMaterial) -> ShaderMaterial:
 	return material
 
 
-static func _slash_shader(source: Shader, define: String) -> Shader:
+static func _grass_shader_variant(source: Shader, define: String) -> Shader:
 	var shader := Shader.new()
 	shader.code = source.code.replace("shader_type spatial;", "shader_type spatial;\n#define " + define)
 	return shader
 
 
-static func _sync_slash_uniforms(source: ShaderMaterial, target: ShaderMaterial, uniforms: Array) -> void:
+static func _sync_effect_uniforms(source: ShaderMaterial, target: ShaderMaterial, uniforms: Array) -> void:
 	for parameter: StringName in uniforms:
 		var value: Variant = source.get_shader_parameter(parameter)
 		if value != null:
@@ -246,13 +285,78 @@ func _clear_slash_overlay() -> void:
 	for batch in _active_slash_markers:
 		batch.material_overlay = null
 	_active_slash_markers.clear()
+	_hide_slam_overlay()
+	_hide_ribbon_overlay()
+
+
+func _hide_ribbon_overlay() -> void:
 	if _slash_ribbon != null and _slash_ribbon.material_overlay != null:
 		_slash_ribbon.material_overlay = null
 	if _slash_ribbon_source != null and _slash_ribbon_source.shader == _slash_ribbon_depth_shader:
 		_slash_ribbon_source.shader = _slash_ribbon_shader
 
 
+func _prepare_slam_overlay() -> void:
+	if _slam_overlay != null:
+		return
+	var source := _slam_ring.material_override as ShaderMaterial
+	_slam_shader = source.shader
+	_slam_depth_shader = _grass_shader_variant(_slam_shader, "GAF_LAB_SLAM_DEPTH")
+	_slam_overlay = source.duplicate() as ShaderMaterial
+	_slam_overlay.shader = _grass_shader_variant(_slam_shader, "GAF_LAB_SLAM_ON_GRASS")
+	_slam_overlay.render_priority = source.render_priority + 1
+
+
+func _show_slam_overlay() -> void:
+	if _slam_ring.material_overlay != _slam_overlay:
+		_slam_source.shader = _slam_depth_shader
+		_slam_ring.material_overlay = _slam_overlay
+	_slam_overlay.set_shader_parameter(&"progress", _slam_source.get_shader_parameter(&"progress"))
+	_slam_overlay.set_shader_parameter(&"opacity_scale", _slam_source.get_shader_parameter(&"opacity_scale"))
+
+
+func _hide_slam_overlay() -> void:
+	if _slam_source != null and _slam_depth_shader != null and _slam_source.shader == _slam_depth_shader:
+		_slam_source.shader = _slam_shader
+		_slam_ring.material_overlay = null
+
+
+func has_bound_shockwave() -> bool:
+	return _slam_source != null
+
+
+# A foreground leaf can be closer than a wall between the wave and camera.
+# The Lab's three axis-aligned fixtures are also the grass support boxes.
+# Fall back to normal depth testing for unknown layouts.
+func _bind_slam_cover(wave: Transform3D, open_floor: bool) -> bool:
+	_prepare_slam_overlay()
+	if open_floor:
+		_slam_overlay.set_shader_parameter(&"lab_slam_box_count", 0)
+		return true
+	var count := _support_bounds.size() - 1
+	if count < 1 or count > MAX_SLAM_COVER_BOXES or count != world.get_node("ArenaFixtures").get_child_count():
+		return false
+	var boxes := PackedVector3Array()
+	for i in range(1, _support_bounds.size()):
+		var bounds := _support_bounds[i]
+		if bounds.end.y > wave.origin.y:
+			boxes.append(bounds.get_center())
+			boxes.append(bounds.size * 0.5)
+	_slam_overlay.set_shader_parameter(&"lab_slam_box_count", boxes.size() / 2)
+	if not boxes.is_empty():
+		boxes.resize(MAX_SLAM_COVER_BOXES * 2)
+		_slam_overlay.set_shader_parameter(&"lab_slam_boxes", boxes)
+	return true
+
+
 func bind_shockwave(wave: Transform3D, source: ShaderMaterial, radius: float, lift: float, open_floor: bool) -> void:
+	_hide_slam_overlay()
+	_slam_source = source
+	_slam_over_grass = _slam_ring != null and _bind_slam_cover(wave, open_floor)
+	if _slam_over_grass:
+		_sync_effect_uniforms(source, _slam_overlay, SLAM_COVER_PARAMETERS)
+		_sync_effect_uniforms(source, _slam_overlay, [&"tint", &"neon", &"aerial",
+				&"original_aerial_radius_range", &"stone_receiver", &"neon_palette"])
 	_slam_normal = wave.basis.y
 	_slam_radius = radius
 	_slam_radius_range = source.get_shader_parameter(&"original_aerial_radius_range")
@@ -291,6 +395,9 @@ func present_shockwave(progress: float, camera: Camera3D) -> void:
 
 
 func clear_shockwave() -> void:
+	_hide_slam_overlay()
+	_slam_over_grass = false
+	_slam_source = null
 	_set_shockwave_rim(Vector2.ZERO)
 
 
