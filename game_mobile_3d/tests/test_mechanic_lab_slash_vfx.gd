@@ -29,6 +29,12 @@ func run() -> void:
 		and material.get_shader_parameter(&"use_source_slash") == true,
 		"MechanicLab loads the verified native slash texture into the ribbon material")
 	var selector := lab.get_node("HUD/Weapon") as OptionButton
+	if "--grass-stencil" in OS.get_cmdline_user_args():
+		await check_grass_stencil(lab, selector)
+		lab.free()
+		print("SLASH_GRASS_STENCIL failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--historical-ribbon-cover" in OS.get_cmdline_user_args():
 		await check_historical_ribbon_cover(lab, selector)
 		lab.free()
@@ -120,6 +126,80 @@ func run() -> void:
 	historical_lab.free()
 	print("SABRE_SLASH_VFX failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+# Run on Mobile/Vulkan at --fixed-fps 60. A headless viewport has no stencil buffer.
+func check_grass_stencil(lab, selector: OptionButton) -> void:
+	var grass := lab.get_node_or_null("MD2Grass") as Node3D
+	if grass == null or DisplayServer.get_name() == "headless" or RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		check(false, "The grass test requires real Lab grass and a stencil-capable renderer")
+		return
+	root.size = Vector2i(960, 540)
+	root.content_scale_size = root.size
+	lab._set_combat_audio(false)
+	lab._set_camera_shake_intensity(0.0)
+	lab.get_node("HUD").hide()
+	lab.get_node("CombatHUD").hide()
+	lab.showcase.set_hour(12.0)
+	lab.reset_player()
+	for i in 8:
+		await physics_frame
+	selector.select(lab.Weapon.AXE)
+	selector.item_selected.emit(selector.selected)
+	var picker := lab.get_node("HUD/ImpactFxPanel/Rows/CombatStyle") as OptionButton
+	picker.select(picker.get_item_index(1))
+	picker.item_selected.emit(picker.selected)
+	lab.camera.size = 6.5
+	root.scaling_3d_scale = 0.75
+	root.msaa_3d = Viewport.MSAA_2X
+	for i in 22:
+		await physics_frame
+	var ribbon := lab.player.effects.ribbon as MeshInstance3D
+	attack(true)
+	await physics_frame
+	attack(false)
+	var frames := 0
+	for i in 60:
+		await RenderingServer.frame_post_draw
+		if ribbon.mesh.get_surface_count() > 0:
+			frames += 1
+		if frames == 5:
+			break
+	if frames < 5 or ribbon.material_overlay == null or grass._active_slash_markers.is_empty():
+		check(false, "Expected a visible Axe arc with grass under it")
+		return
+	paused = true
+	var center: Vector2 = lab.camera.unproject_position((ribbon.global_transform * ribbon.get_aabb()).get_center())
+	var crop := Rect2i(Vector2i(center) - Vector2i(175, 120), Vector2i(350, 240))
+	var full := await grass_pixels(crop)
+	ribbon.hide()
+	var marked := await grass_pixels(crop)
+	# Hiding the ribbon alone leaves the marker pass active on the grass.
+	for batch: MultiMeshInstance3D in grass._active_slash_markers:
+		batch.material_overlay = null
+	var clean := await grass_pixels(crop)
+	ribbon.material_overlay = null
+	ribbon.show()
+	var depth_only := await grass_pixels(crop)
+	paused = false
+	var changed := 0
+	var recovered := 0
+	for i in range(0, clean.size(), 4):
+		for c in 3:
+			if absi(clean[i+c] - marked[i+c]) >= 8:
+				changed += 1
+				break
+		if full[i+1] - depth_only[i+1] >= 24:
+			recovered += 1
+	print("GRASS_PIXELS changed=", changed, " recovered=", recovered)
+	check(changed == 0, "The invisible marker must not darken grass around the slash")
+	check(recovered > 100, "The slash must recover bright pixels hidden by the grass")
+
+func grass_pixels(crop: Rect2i) -> PackedByteArray:
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image().get_region(crop)
+	image.convert(Image.FORMAT_RGBA8)
+	return image.get_data()
 
 func check_ribbon_head_tracking(lab, selector: OptionButton) -> void:
 	lab.reset_player()
