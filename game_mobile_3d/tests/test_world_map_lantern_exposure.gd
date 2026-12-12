@@ -22,6 +22,27 @@ func active(finish: Node) -> bool:
 	var effect = finish.get("_native")
 	return effect != null and effect.has_method("lantern_exposure_status") and effect.lantern_exposure_status().active
 
+func check_dawn(showcase) -> void:
+	var light: OmniLight3D = showcase._player_light
+	var end: float = showcase.point_response.dawn_profile.latest_source_hour
+	var previous := INF
+	for hour in [5.5, 6.25, end - .00001, end, end + .00001, 6.75, 7., 12.]:
+		showcase.set_hour(hour)
+		check(light.light_energy <= previous, "Dawn power stays monotone at %s" % hour)
+		previous = light.light_energy
+		if hour >= end:
+			check(not light.visible and light.light_energy == 0. and not light.shadow_enabled
+				and showcase._mist_sample.player_light_weight == 0., "No lamp, shadow or warm mist after dawn at %s" % hour)
+		else:
+			check(light.visible and light.light_energy > 0., "Measured dawn still lights the world at %s" % hour)
+	showcase.set_hour(6.75)
+	showcase.set_captured_lantern_dawn(false)
+	check(is_equal_approx(light.light_energy, showcase.forest.sample(6.75).player_light_weight)
+		and light.visible, "Disabling the capture restores the authored morning")
+	showcase.set_captured_lantern_dawn(true)
+	check(not light.visible, "Returning to the measured fade while parked leaves the lamp off")
+	showcase.set_hour(12.)
+
 func run() -> void:
 	check(FOREST.get(String(CONTROL)) == .32, "Forest sets the validated 0.32 EV maximum")
 	check(MEADOW.get(String(CONTROL)) == 0., "Other biomes opt into the feature explicitly")
@@ -34,6 +55,8 @@ func run() -> void:
 	var native := RenderingServer.get_current_rendering_method() == &"mobile" and RenderingServer.get_rendering_device() != null
 	var slider := showcase._lighting_sliders.get(CONTROL) as HSlider
 	check(not active(finish), "Noon skips lantern exposure")
+	if native and showcase.point_response.dawn_available() and not showcase.phase_air.anchors.is_empty():
+		check_dawn(showcase)
 	showcase.set_hour(22.)
 	await settle(42)
 	if native:
