@@ -4818,6 +4818,10 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 				forest.sample(end_hour).player_light_weight, evening_mix, _evening_lantern_bounds)
 			p.player_light_weight = point_response.afternoon_lantern_energy(hour, p.player_light_weight,
 				_lighting_scale(&"afternoon_lantern"), endpoint)
+	# Clock accumulation can leave ~1e-13 energy at an off anchor. A positive
+	# value would still start the mesh animation and reserve a shadow atlas.
+	if p.player_light_weight < 1e-12:
+		p.player_light_weight = 0.
 	if atmosphere_review in ["lighting","combined"]:
 		var linear:=env.ambient_light_color.srgb_to_linear();var source:=Vector3(linear.r,linear.g,linear.b)
 		var tinted:Vector3=source*p.ambient_tint;var luma:=Vector3(.2126,.7152,.0722)

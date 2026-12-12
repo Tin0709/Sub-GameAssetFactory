@@ -48,6 +48,8 @@ func check_dawn(showcase) -> void:
 	showcase.set_captured_lantern_dawn(true)
 	check(not light.visible, "Returning to the measured fade while parked leaves the lamp off")
 	if showcase.point_response.evening_available():
+		showcase.set_hour(18.5 + 1e-13)
+		check(not light.visible and not light.shadow_enabled, "Clock drift cannot switch on shadows at dusk")
 		showcase.set_hour(18.55)
 		var rising: float = showcase._lantern_glass_scale()
 		showcase.set_hour(18.75)
