@@ -1455,6 +1455,7 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 	var landing_tick := -1
 	var previous_chest_height := INF
 	var peak_chest_rise := 0.0
+	var peak_late_rise := 0.0
 	var landed_low := INF
 	var rebound := 0.0
 	var brace_y := INF
@@ -1481,6 +1482,8 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 				brace_rise = maxf(brace_rise, height - brace_y)
 			if is_finite(previous_chest_height):
 				peak_chest_rise = maxf(peak_chest_rise, height - previous_chest_height)
+				if frame > 30:
+					peak_late_rise = maxf(peak_late_rise, height - previous_chest_height)
 			previous_chest_height = height
 			if zombie._corpse_landed:
 				landed_low = minf(landed_low, height)
@@ -1499,6 +1502,9 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 	if pose.has("brace_rise_limit"):
 		check(is_finite(brace_y) and brace_rise < pose.brace_rise_limit,
 			"The torso must not climb the wall during a foot transfer (rise %.3f m)" % brace_rise)
+	if pose.has("late_rise_limit"):
+		check(peak_late_rise < pose.late_rise_limit,
+			"A sliding hand must not lift the torso abruptly after descent (%.3f m)" % peak_late_rise)
 	if pose.has("rise_limit"):
 		check(peak_chest_rise < pose.rise_limit,
 			"A cornered leg cannot lift the whole rig in one tick (%.3f m)" % peak_chest_rise)
@@ -2789,6 +2795,25 @@ func check_slipping_foot_clearance() -> void:
 			"end_height_limit": 0.50,
 			"rebound_limit": 0.04,
 			"rise_limit": 0.085,
+		})
+	# The hand and the opposite foot reach the floor one step apart.
+	# Measure the rebound during descent independently of the launch.
+	for sample in [
+		[Vector3(-2.4918146054961885, 0.02, -3.533997568061433), 0.6091739988791793, 0.5691985211047295],
+		[Vector3(-2.4917296121405172, 0.02, -3.5352127653309524), 0.6073566587155048, 0.5690271045319601],
+		[Vector3(-2.491511091370507, 0.02, -3.5342938301003692), 0.6074504675129552, 0.5691862037343105],
+	]:
+		await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+			"target": sample[0],
+			"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+			"yaw": sample[1],
+			"phase": sample[2],
+			"clip": Zombie.ActionsStuff.ATTACK,
+			"gap_limit": 0.11,
+			"landing_tick_limit": 54,
+			"end_height_limit": 0.65,
+			"late_rise_limit": 0.04,
+			"rebound_limit": 0.06,
 		})
 
 

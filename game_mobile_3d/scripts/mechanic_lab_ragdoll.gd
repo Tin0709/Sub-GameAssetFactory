@@ -2946,14 +2946,17 @@ func _stagger_roll_braced_at_wall() -> bool:
 # while a foot still supports the body. Only accept a real side contact.
 func _sliding_hand_hit_floor() -> bool:
 	var floor := _flat_floor.get_parent() as StaticBody3D
-	if floor == null or not (_body_supported_by(bodies["Leg.L"], floor) or _body_supported_by(bodies["Leg.R"], floor)):
+	if floor == null:
+		return false
+	# A split stance leaves just one foot bearing the load.
+	if _body_supported_by(bodies["Leg.L"], floor) == _body_supported_by(bodies["Leg.R"], floor):
 		return false
 	for part in _source_anchor_projections:
 		if part.name != "Arm.L" and part.name != "Arm.R":
 			continue
 		var state := PhysicsServer3D.body_get_direct_state(part.rid)
 		if state != null and state.linear_velocity.y < STAGGER_WALL_ROLL_FAST_DESCENT \
-				and _flat_floor_overlap(part, state) > STAGGER_SLIP_FOOT_OVERLAP and _has_fixed_wall_contact(state):
+				and _flat_floor_overlap(part, state) > STAGGER_WALL_ROLL_SHARED_LIFT and _has_fixed_wall_contact(state):
 			return true
 	return false
 
@@ -3035,10 +3038,11 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 			deep_foot = true
 			_floor_impact_limb_share = maxf(_floor_impact_limb_share, BABY_CORNER_LOCAL_LIMB_SHARE)
 	var stagger_wall_roll := _stagger_roll_braced_at_wall()
-	if not stagger_wall_roll and not floor_landing_confirmed and not _stagger_slip_original_friction.is_empty() \
-			and _stagger_roll_brace_frame == Engine.get_physics_frames() - 1:
-		stagger_wall_roll = _continue_slipping_foot_projection()
-		if not stagger_wall_roll and not _stagger_hand_slide:
+	if not floor_landing_confirmed and not _stagger_slip_original_friction.is_empty() \
+			and _stagger_roll_brace_frame >= Engine.get_physics_frames() - 1:
+		if not stagger_wall_roll:
+			stagger_wall_roll = _continue_slipping_foot_projection()
+		if not _stagger_hand_slide:
 			_stagger_hand_slide = _sliding_hand_hit_floor()
 	if floor_landing_confirmed:
 		_stagger_hand_slide = false
