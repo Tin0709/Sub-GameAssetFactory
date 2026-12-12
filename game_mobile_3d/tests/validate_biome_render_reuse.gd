@@ -744,9 +744,11 @@ func check_player_pool(map: Node3D) -> void:
 	check(not lamp.visible and not lamp.shadow_enabled, "Overview keeps the map free of player lighting")
 	map.set_review_view("gameplay")
 	check(lamp.visible and lamp.shadow_enabled, "Gameplay restores the current lighting")
-	for hour: float in [0., 24., 19.5, 7., 12., 16.5]:
+	for hour: float in [0., 24., 3., 3.75, 4.5, 19.5, 7., 12., 16.5]:
 		review.set_hour(hour)
-		check(lamp.visible == (hour in [0., 24., 19.5]), "Player light respects the biome at %s" % hour)
+		check(lamp.visible == (hour in [0., 24., 3., 3.75, 19.5]), "Player light respects the biome at %s" % hour)
+		if hour == 3.75 or hour == 19.5:
+			check(is_equal_approx(lamp.light_energy, .5 * energy), "The handoff passes through half strength")
 	check(map.get_viewport().positional_shadow_atlas_size == atlas, "Daylight restores the original atlas")
 	graphics.set_quality(quality)
 	review.set_hour(12.)

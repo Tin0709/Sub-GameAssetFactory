@@ -58,7 +58,7 @@ _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.29166666, 1), 0.0, 0.0, 0, 0, 
 point_count = 6
 
 [sub_resource type="Curve" id="WoodlandPlayerPool"]
-_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.14583333, 1), 0.0, 0.0, 0, 0, Vector2(0.20833333, 0), 0.0, 0.0, 0, 0, Vector2(0.75, 0), 0.0, 0.0, 0, 0, Vector2(0.875, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.125, 1), 0.0, 0.0, 0, 0, Vector2(0.1875, 0), 0.0, 0.0, 0, 0, Vector2(0.75, 0), 0.0, 0.0, 0, 0, Vector2(0.875, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
 point_count = 6
 
 [sub_resource type="Curve" id="FixtureDusk"]
