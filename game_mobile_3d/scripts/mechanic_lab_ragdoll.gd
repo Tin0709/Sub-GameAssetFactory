@@ -2944,7 +2944,7 @@ func _stagger_roll_braced_at_wall() -> bool:
 
 # A hand sliding down a wall can hit the floor between solver contacts
 # while a foot still supports the body. Only accept a real side contact.
-func _sliding_arm_at_floor() -> String:
+func _begin_floor_hand_slide() -> String:
 	var floor := _flat_floor.get_parent() as StaticBody3D
 	if floor == null:
 		return ""
@@ -2957,8 +2957,27 @@ func _sliding_arm_at_floor() -> String:
 		var state := PhysicsServer3D.body_get_direct_state(part.rid)
 		if state != null and state.linear_velocity.y < STAGGER_WALL_ROLL_FAST_DESCENT \
 				and _flat_floor_overlap(part, state) > STAGGER_WALL_ROLL_SHARED_LIFT and _has_fixed_wall_contact(state):
+			if _stagger_slip_original_friction.has(part.name) and _hand_slipping_outward(part, state):
+				bodies[part.name].friction = 0.0
 			return part.name
 	return ""
+
+
+# Only release a widening brace. A hand already folding back towards the
+# legs needs its normal grip to roll the chest past the planted foot.
+func _hand_slipping_outward(part: PhysicalPart, state: PhysicsDirectBodyState3D) -> bool:
+	var chest := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
+	var legs: Vector3 = (bodies["Leg.L"].global_position + bodies["Leg.R"].global_position) * 0.5
+	var to_feet := (legs - chest.transform.origin).slide(Vector3.UP).normalized()
+	var down := state.transform.basis.transposed() * Vector3.DOWN
+	var contact := state.transform * (part.half_size * down.sign())
+	var to_hand := (contact - chest.transform.origin).slide(Vector3.UP).normalized()
+	# The chest must be nearly in line between the hand and feet.
+	if to_hand.dot(to_feet) > -cos(deg_to_rad(10.0)):
+		return false
+	var lever := contact - (state.transform.origin + state.center_of_mass)
+	var velocity := state.linear_velocity + state.angular_velocity.cross(lever)
+	return velocity.dot(to_hand) > 0.0
 
 
 # Keep a deep foot correction local for one step if the head is still
@@ -3043,11 +3062,7 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 		if not stagger_wall_roll:
 			stagger_wall_roll = _continue_slipping_foot_projection()
 		if _stagger_sliding_arm.is_empty():
-			_stagger_sliding_arm = _sliding_arm_at_floor()
-			# A hand wedged between the feet and the wall can hold the body
-			# upright. Let just that arm skim the floor until the first landing.
-			if _stagger_slip_original_friction.has(_stagger_sliding_arm):
-				bodies[_stagger_sliding_arm].friction = 0.0
+			_stagger_sliding_arm = _begin_floor_hand_slide()
 	if floor_landing_confirmed and not _stagger_sliding_arm.is_empty():
 		# Resume the usual sliding grip. Full support or retirement restores
 		# the original material through _restore_stagger_slip_friction().
