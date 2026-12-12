@@ -434,6 +434,11 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var dusk_shadow_handoff_hours := Vector3.ZERO
 ## Blend the return of the direct light towards the dusk endpoint luminance.
 @export_range(0., 1., .01) var dusk_key_recovery_strength := 0.
+## Clock hours for starting, reaching maximum reduction, leaving it and finishing.
+@export var evening_balance_hours := Vector4.ZERO
+## Fractions of the directional key (X) and diffuse sky (Y) to remove at peak.
+## In Forest the key is the remaining sunlight before the moon is mixed in.
+@export var evening_balance_reduction := Vector2.ZERO
 ## Blend the evening shadow direction with the continuous moon phase.
 @export_range(0., 1., .01) var moon_shadow_handoff_strength := 0.
 ## Fraction of the turn spent easing at each end. Zero uses the moonlight blend.
@@ -539,6 +544,21 @@ func portable_dusk_scale(hour: float, strength: float) -> float:
 		return 1.
 	var phase := smoothstep(h.x, h.y, hour) * (1. - smoothstep(h.z, dusk_key_fade_hours.y, hour))
 	return dusk_departure_scale(phase, strength)
+
+
+func has_evening_balance() -> bool:
+	var h := evening_balance_hours
+	var r := evening_balance_reduction
+	return h.is_finite() and 12. <= h.x and h.x < h.y and h.y <= h.z and h.z < h.w and h.w <= 24. \
+		and r.is_finite() and r != Vector2.ZERO and r.clamp(Vector2.ZERO, Vector2.ONE) == r
+
+
+func evening_light_scale(hour: float, strength: float) -> Vector2:
+	var h := evening_balance_hours
+	if hour <= h.x or hour >= h.w or not is_finite(hour) or not is_finite(strength) or not has_evening_balance():
+		return Vector2.ONE
+	var amount := smoothstep(h.x, h.y, hour) * (1. - smoothstep(h.z, h.w, hour))
+	return Vector2.ONE - evening_balance_reduction * (amount * clampf(strength, 0., 1.))
 
 
 func surface_sun_scale(hour: float, strength: float = 1.) -> float:

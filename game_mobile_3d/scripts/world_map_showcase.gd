@@ -359,6 +359,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"twilight_air_handoff": ["Chuyển ánh sương xa lúc chạng vạng", 1.],
 	&"pre_twilight_midair": ["Sương trung cảnh chiều muộn", 1.],
 	&"evening_key_response": ["Ánh trực tiếp lúc chạng vạng", 1.],
+	&"evening_balance": ["Cân bằng ánh sáng khi trăng lên", 1.],
 	&"dusk_key_fade": ["Tắt nắng dần lúc chạng vạng", 1.],
 	&"moon_shadow_handoff": ["Chuyển bóng dịu khi trăng lên và lặn", 1.],
 	&"afternoon_key_response": ["Nắng cuối chiều", 1.],
@@ -428,7 +429,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 263
+const LIGHTING_MIX_VERSION := 264
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -1081,9 +1082,9 @@ func _dawn_beam_gain(window: Vector4, mix: float) -> float:
 	return lerpf(1., beam, mix)
 
 
-func _apply_key_mix(sun: DirectionalLight3D, dawn: Vector4, dawn_mix: float) -> void:
+func _apply_key_mix(sun: DirectionalLight3D, dawn: Vector4, dawn_mix: float, solar_scale: float) -> void:
 	var weight:=moonlight_weight(hour) if moonlight_enabled else 0.
-	var sunlight:=_lighting_scale(&"sun")
+	var sunlight:=_lighting_scale(&"sun") * solar_scale
 	if weight<=0.:
 		sun.light_energy*=sunlight
 		return
@@ -4118,6 +4119,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 263 and effect == &"sky_blend":
 			missing_value = 0.
+		if version < 264 and effect == &"evening_balance":
+			missing_value = 0.
 		if version < 262 and effect == &"turf_sun_balance":
 			missing_value = 0.
 		if version < 261 and effect == &"grass_blade_color":
@@ -4157,7 +4160,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		level.biome_controller.refresh_grass_root_contact_settings()
 		return
 	if changed_effect in [&"", &"ambient_tint_by_hour", &"sky_blend", &"twilight_sky_chroma", &"dusk_key_fade",
-			&"sun_course_adjustment", &"day_shadow_shape", &"surface_sun"] \
+			&"evening_balance", &"sun_course_adjustment", &"day_shadow_shape", &"surface_sun"] \
 			and level.biome_controller != null:
 		level.biome_controller.refresh()
 		if changed_effect != &"":
@@ -4298,6 +4301,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and _moon_shadow_handoff_available()
 		if effect == &"evening_key_response":
 			slider.editable = slider.editable and key_response.evening_available()
+		if effect == &"evening_balance":
+			slider.editable = slider.editable and _biome_profile != null and _biome_profile.has_evening_balance()
 		if effect == &"afternoon_key_response":
 			slider.editable = slider.editable and key_response.evening_available() \
 				and _biome_profile != null and _biome_profile.afternoon_key_by_hour != null
@@ -4816,13 +4821,17 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 		_apply_captured_key(sun)
 		_apply_captured_direction(sun)
 		env.ambient_light_energy *= _lighting_scale(&"sky") * _night_sky_fill_multiplier()
+		var evening := Vector2.ONE
 		if _biome_profile != null and not _balanced_preview:
+			if moonlight_enabled:
+				evening = _biome_profile.evening_light_scale(hour, _lighting_scale(&"evening_balance"))
+				env.ambient_light_energy *= evening.y
 			env.ambient_light_energy *= _biome_profile.ambient_hour_scale(hour, _lighting_scale(&"ambient_by_hour"))
 		if sky_response_active:
 			env.ambient_light_energy *= lerpf(1.0, .75, _lighting_scale(&"twilight_ambient") * twilight_finish_weight())
 		var dawn := _dawn_handoff_window()
 		var dawn_mix := clampf(_lighting_scale(&"moon_shadow_handoff"), 0., 1.) if dawn != Vector4.ZERO else 0.
-		_apply_key_mix(sun, dawn, dawn_mix)
+		_apply_key_mix(sun, dawn, dawn_mix, evening.x)
 		_apply_sunrise_key(sun)
 		if dawn_mix > 0.:
 			sun.light_energy *= _dawn_beam_gain(dawn, dawn_mix)
