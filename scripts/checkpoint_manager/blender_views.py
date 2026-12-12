@@ -6,7 +6,7 @@ import subprocess
 VIEW_LABELS = {'animation': 'Animation MD2', 'sabre': 'Valorie + Sabre', 'grass': 'Cỏ MD2', 'showcase': 'Animation Showcase',
                'actions_stuff': 'Actions & Stuff', 'actions_stuff_113': 'Actions & Stuff 1.13',
                'tacz': 'TaCZ · Gun Animations', 'building': 'Building', 'building_asset': 'Building Asset',
-               'skin': 'Skin', 'player_asset': 'Player Asset', 'zombies': 'Zombies'}
+               'skin': 'Skin', 'player_asset': 'Player Asset', 'guns_animation': 'Guns Animation', 'zombies': 'Zombies'}
 
 
 class BlenderViewLauncher:
@@ -34,6 +34,7 @@ class BlenderViewLauncher:
             'building_asset': (self.project_root.parent / 'Blender BackUp/Building Asset/Building Asset.blend', None),
             'skin': (self.project_root.parent / 'Blender BackUp/Skin/Skin.blend', None),
             'player_asset': (self.project_root.parent / 'Blender BackUp/Player Asset/Player Asset.blend', None),
+            'guns_animation': (self.project_root.parent / 'Blender BackUp/Guns Animation/Guns Animation.blend', None),
             'zombies': (self.project_root.parent / 'Blender BackUp/Zombies/Zombies.blend', None),
         }
 
@@ -55,7 +56,7 @@ class BlenderViewLauncher:
         # console, no --background, and no saves or modifications to the blend.
         with (self.state_dir / f'blender-{key}-launch.log').open('ab') as output:
             args = [str(self.blender_exe)]
-            if key in ('showcase', 'actions_stuff', 'actions_stuff_113', 'tacz', 'building_asset', 'skin', 'player_asset', 'zombies'):
+            if key in ('showcase', 'actions_stuff', 'actions_stuff_113', 'tacz', 'building_asset', 'skin', 'player_asset', 'guns_animation', 'zombies'):
                 # Match each library's explicit launcher without global autoexec.
                 args += ['--factory-startup', '--disable-autoexec']
             elif key == 'building':
