@@ -439,6 +439,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Fractions of the directional key (X) and diffuse sky (Y) to remove at peak.
 ## In Forest the key is the remaining sunlight before the moon is mixed in.
 @export var evening_balance_reduction := Vector2.ZERO
+## Linear RGB transmission of the remaining sky at peak evening balance.
+## The neutral default keeps the existing energy-only response.
+@export var evening_sky_transmission := Vector3.ONE
 ## Blend the evening shadow direction with the continuous moon phase.
 @export_range(0., 1., .01) var moon_shadow_handoff_strength := 0.
 ## Fraction of the turn spent easing at each end. Zero uses the moonlight blend.
@@ -553,12 +556,29 @@ func has_evening_balance() -> bool:
 		and r.is_finite() and r != Vector2.ZERO and r.clamp(Vector2.ZERO, Vector2.ONE) == r
 
 
-func evening_light_scale(hour: float, strength: float) -> Vector2:
+func _evening_weight(hour: float, strength: float) -> float:
 	var h := evening_balance_hours
 	if hour <= h.x or hour >= h.w or not is_finite(hour) or not is_finite(strength) or not has_evening_balance():
-		return Vector2.ONE
+		return 0.
 	var amount := smoothstep(h.x, h.y, hour) * (1. - smoothstep(h.z, h.w, hour))
-	return Vector2.ONE - evening_balance_reduction * (amount * clampf(strength, 0., 1.))
+	return amount * clampf(strength, 0., 1.)
+
+
+func evening_light_scale(hour: float, strength: float) -> Vector2:
+	var weight := _evening_weight(hour, strength)
+	return Vector2.ONE if weight == 0. else Vector2.ONE - evening_balance_reduction * weight
+
+
+func evening_sky_color(hour: float, color: Color, strength: float) -> Color:
+	var t := evening_sky_transmission
+	if t == Vector3.ONE or not t.is_finite() or t.clamp(Vector3.ZERO, Vector3.ONE) != t:
+		return color
+	var weight := _evening_weight(hour, strength)
+	if weight == 0.:
+		return color
+	var linear := color.srgb_to_linear()
+	var rgb := Vector3(linear.r, linear.g, linear.b) * Vector3.ONE.lerp(t, weight)
+	return Color(rgb.x, rgb.y, rgb.z, color.a).linear_to_srgb()
 
 
 func surface_sun_scale(hour: float, strength: float = 1.) -> float:

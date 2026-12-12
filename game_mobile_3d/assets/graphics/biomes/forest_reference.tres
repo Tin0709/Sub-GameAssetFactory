@@ -273,6 +273,7 @@ dusk_shadow_handoff_hours = Vector3(18.65, 19.392, 19.412)
 dusk_key_recovery_strength = 1.0
 evening_balance_hours = Vector4(19.5, 20, 20.3, 21)
 evening_balance_reduction = Vector2(0.8, 0.39)
+evening_sky_transmission = Vector3(1, 0.47, 0.70)
 moon_shadow_handoff_strength = 1.0
 moon_shadow_turn_ramp = 0.12
 dawn_shadow_handoff_hours = Vector4(3.5, 3.75, 4, 4.5)

@@ -4867,6 +4867,9 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 		if _biome_profile != null and not _balanced_preview and not _flat_lab:
 			env.ambient_light_color = _biome_profile.tint_ambient(hour, env.ambient_light_color,
 				_lighting_scale(&"ambient_tint_by_hour"))
+			if moonlight_enabled:
+				env.ambient_light_color = _biome_profile.evening_sky_color(hour, env.ambient_light_color,
+					_lighting_scale(&"evening_balance"))
 		_apply_surface_sun(sun, sun.light_energy)
 	if atmosphere_review in ["haze", "combined"]:
 		if _weather.weight > 0.:
