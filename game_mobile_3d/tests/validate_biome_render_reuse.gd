@@ -353,6 +353,8 @@ func run() -> void:
 		check(graphics._penumbra._variants.size() == 1 and graphics._penumbra._native.is_empty(),
 			"Penumbra prepares the native stone variant without changing the Noon materials")
 	check(map.get_node_or_null("PlayableBoulder") == null, "A second map keeps its own placement data")
+	if mobile:
+		check_player_pool(map)
 	check_portable_recipe(map)
 	var gameplay_size := camera.size
 	map.set_review_view("overview")
@@ -683,6 +685,51 @@ func compositor_programs(mist: CompositorEffect, finish: CompositorEffect) -> Di
 	return receipt
 
 
+func check_player_pool(map: Node3D) -> void:
+	var graphics = map.biome_controller
+	var review = map.showcase
+	var profile: Resource = graphics._profile
+	var quality: int = graphics.quality
+	var slider := review._settings._widgets.get("lantern") as HSlider
+	var shade := review._settings._widgets.get("lantern_terrain_shadow") as HSlider
+	check(slider != null and shade != null, "Imported map exposes both player light controls")
+	if slider == null or shade == null:
+		return
+	var atlas := map.get_viewport().positional_shadow_atlas_size
+	graphics.set_quality(graphics.Quality.FULL)
+	review.set_hour(22.)
+	var lamp := graphics.get("_player_pool") as OmniLight3D
+	check(is_instance_valid(lamp) and lamp.visible and lamp.shadow_enabled, "Woodland player lights terrain at night")
+	if lamp == null:
+		return
+	var energy := lamp.light_energy
+	check(energy > 0. and lamp.global_position.is_equal_approx(map.presentation.player_position() + Vector3.UP * 2.71),
+		"Pool follows the rendered position, independent of the map origin")
+	shade.value = 0.
+	check(not lamp.shadow_enabled and lamp.visible and map.get_viewport().positional_shadow_atlas_size == atlas,
+		"Shadow comparison releases the atlas without hiding the pool")
+	shade.value = 1.
+	slider.drag_started.emit()
+	slider.value = 0.
+	slider.drag_ended.emit(true)
+	check(not lamp.visible and not lamp.shadow_enabled, "Zero intensity removes the light and its shadows")
+	review._settings._undo_last()
+	check(lamp.visible and lamp.shadow_enabled and is_equal_approx(lamp.light_energy, energy), "Undo restores both")
+	graphics.set_quality(graphics.Quality.BALANCED)
+	check(lamp.visible and not lamp.shadow_enabled and not shade.editable, "Balanced uses the unshadowed pool")
+	graphics.set_quality(graphics.Quality.ESSENTIAL)
+	check(not lamp.visible and not slider.editable, "Essential skips player lighting")
+	graphics.set_quality(graphics.Quality.FULL)
+	graphics.set_profile(MEADOW)
+	check(not lamp.visible and not lamp.shadow_enabled and not slider.editable, "No curve means no player light")
+	graphics.set_profile(profile)
+	for hour: float in [0., 24., 19.5, 7., 12., 16.5]:
+		review.set_hour(hour)
+		check(lamp.visible == (hour in [0., 24., 19.5]), "Player light respects the biome at %s" % hour)
+	check(map.get_viewport().positional_shadow_atlas_size == atlas, "Daylight restores the original atlas")
+	graphics.set_quality(quality)
+	review.set_hour(12.)
+
 func check_portable_recipe(map: Node3D) -> void:
 	var graphics = map.biome_controller
 	var review = map.showcase
@@ -693,15 +740,18 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_weather(.6, 0.)
 	graphics.set_quality(graphics.Quality.BALANCED)
 	review.set_lighting_scale(&"source_grass_root_match", .4)
+	review.set_lighting_scale(&"lantern", .65)
 	check(review.save_lighting_mix(recipe_path) == OK, "Portable mix saves to a test slot")
 	graphics.set_profile(MEADOW)
 	graphics.set_quality(graphics.Quality.ESSENTIAL)
 	review.set_lighting_scale(&"source_grass_root_match", .8)
+	review.set_lighting_scale(&"lantern", .35)
 	review.set_hour(19.5)
 	var before: Dictionary = review._mix_snapshot(true)
 	check(review.load_lighting_mix(recipe_path) == OK, "Portable mix loads from a test slot")
 	check(graphics._profile == woodland and graphics.quality == graphics.Quality.BALANCED,
 		"Loading a portable mix restores its selectable biome and quality")
+	check(is_equal_approx(review._lighting_scale(&"lantern"), .65), "Mix restores player light strength")
 	check(is_equal_approx(review._lighting_scale(&"source_grass_root_match"), .4), "Mix restores its slider values")
 	check(is_equal_approx(review.hour, 19.5) and is_equal_approx(graphics.weather_weight, .6),
 		"Loading a look preserves the live clock and weather")
