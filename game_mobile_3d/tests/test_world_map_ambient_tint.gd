@@ -87,7 +87,26 @@ func check_dusk_key() -> void:
 	check(profile.portable_dusk_scale(18.8, 0.) == 1. and profile.portable_dusk_scale(18.8, NAN) == 1.,
 		"Disabled and invalid strengths leave the sun intact")
 
+func check_evening_balance() -> void:
+	var profile := MEADOW.duplicate()
+	check(not profile.has_evening_balance(), "Unconfigured maps skip moonrise balance")
+	profile.evening_balance_reduction = Vector2(.2, .1)
+	for hours in [Vector4(19., 19., 20., 21.), Vector4(19., 20., 19., 21.),
+			Vector4(19., 20., 21., 21.), Vector4(19., NAN, 20., 21.)]:
+		profile.evening_balance_hours = hours
+		check(profile.evening_light_scale(19.5, 1.) == Vector2.ONE, "Invalid window %s is neutral" % hours)
+	profile.evening_balance_hours = Vector4(18., 19., 20., 22.)
+	for h: float in [18.5, 21.]:
+		check(profile.evening_light_scale(h, 1.).is_equal_approx(Vector2(.9, .95)), "Smooth ramps on both sides")
+	profile.evening_balance_reduction = Vector2(1.1, .2)
+	check(not profile.has_evening_balance(), "Out of range reduction cannot invert the light")
+	for h: float in [0., 7., 12., 16.5, 19.5, 21., 22., NAN]:
+		check(FOREST.evening_light_scale(h, 1.) == Vector2.ONE, "Moonrise leaves anchor %s unchanged" % h)
+	check(FOREST.evening_light_scale(20., .5).is_equal_approx(Vector2(.6, .805)),
+		"Half strength scales the remaining sun and sky independently")
+
 func run() -> void:
+	check_evening_balance()
 	check_dusk_key()
 	check_twilight_profile()
 	check(FOREST.has_method("tint_ambient"), "Biome resources can tint the existing ambient source")
@@ -121,6 +140,23 @@ func run() -> void:
 		var env: Environment = world.get_node("WorldEnvironment").environment
 		var sun: DirectionalLight3D = world.get_node("Sun")
 		var slider := showcase._lighting_sliders.get(CONTROL) as HSlider
+		var evening := showcase._lighting_sliders.get(&"evening_balance") as HSlider
+		check(evening != null and evening.editable and evening.value == 1., "Forest enables evening balance")
+		if evening != null:
+			showcase.set_hour(20.)
+			evening.value = 0.
+			var base := [sun.light_energy, env.ambient_light_energy]
+			var pose := [sun.rotation, showcase._player_light.light_energy]
+			evening.value = 1.
+			check(sun.light_energy < base[0] and is_equal_approx(env.ambient_light_energy, base[1] * .61),
+				"Live evening balance lowers the residual key and sky")
+			check(pose == [sun.rotation, showcase._player_light.light_energy], "Moon direction and lamp stay fixed")
+			showcase.set_lighting_scale(&"sun", 0.)
+			var moon := sun.light_energy
+			evening.value = 0.
+			check(moon > 0. and moon == sun.light_energy, "Isolated moonlight is unchanged")
+			showcase.set_lighting_scale(&"sun", 1.)
+			evening.value = 1.
 		check(slider != null and slider.value == 1., "WorldMap has a default-on live slider")
 		if slider != null:
 			for hour: float in [7., 9., 19. + 5. / 60.]:
@@ -162,6 +198,8 @@ func run() -> void:
 	custom.dusk_key_fade_hours = Vector2(18., 19.5)
 	custom.dusk_shadow_handoff_hours = Vector3(18., 18.75, 18.85)
 	custom.dusk_key_departure_shape = .18
+	custom.evening_balance_hours = Vector4(19.5, 20., 20.3, 21.)
+	custom.evening_balance_reduction = Vector2(.13, .09)
 	meadow.biome_graphics = custom
 	root.add_child(meadow)
 	current_scene = meadow
@@ -170,6 +208,29 @@ func run() -> void:
 		var env: Environment = meadow.get_node("WorldEnvironment").environment
 		var twilight := meadow.showcase._settings._widgets.get("twilight_sky_chroma") as HSlider
 		var fade := meadow.showcase._settings._widgets.get("dusk_key_fade") as HSlider
+		var evening := meadow.showcase._settings._widgets.get("evening_balance") as HSlider
+		check(evening != null and evening.editable and evening.value == 1., "Map offers its own moonrise settings")
+		if evening != null:
+			meadow.showcase.set_hour(20.)
+			evening.value = 0.
+			var sun: DirectionalLight3D = meadow.get_node("Sun")
+			var original_key := sun.light_energy
+			var original_sky := env.ambient_light_energy
+			evening.value = .5
+			check(is_equal_approx(sun.light_energy, original_key * .935)
+				and is_equal_approx(env.ambient_light_energy, original_sky * .955), "Portable reductions at half strength")
+			var path := "user://test-evening-%d.cfg" % OS.get_process_id()
+			check(meadow.showcase.save_lighting_mix(path) == OK, "Save moonrise setting")
+			evening.value = 1.
+			check(meadow.showcase.load_lighting_mix(path) == OK and evening.value == .5, "Reload moonrise setting")
+			var old := ConfigFile.new()
+			if old.load(path) == OK:
+				old.set_value("recipe", "version", 263)
+				old.erase_section_key("strengths", "evening_balance")
+				check(old.save(path) == OK and meadow.showcase.load_lighting_mix(path) == OK
+					and evening.value == 0. and sun.light_energy == original_key and env.ambient_light_energy == original_sky,
+					"Older recipes keep the previous beam and sky")
+			DirAccess.remove_absolute(path)
 		check(fade != null and fade.editable and fade.value == 1., "Portable dusk slider follows the configured biome")
 		if fade != null:
 			meadow.showcase.set_hour(18.8)
@@ -199,6 +260,7 @@ func run() -> void:
 		meadow.biome_controller.set_profile(MEADOW)
 		check(twilight != null and not twilight.editable, "An unconfigured biome disables the control")
 		check(fade != null and not fade.editable, "A biome without a fade disables the dusk slider")
+		check(evening != null and not evening.editable, "Map switching disables unused evening control")
 		meadow.showcase.set_hour(7.)
 		var original := env.ambient_light_color
 		var profile := MEADOW.duplicate()
