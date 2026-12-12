@@ -333,6 +333,8 @@ var _blocking_position := Vector3.ZERO
 var _blocking_peer_id := 0
 var _blocking_peer_position := Vector3.ZERO
 var _repeated_blocking_pair := false
+# Extra side contacts are rare. Keep them out of the fast path for a single peer or pair.
+var _other_walk_blockers: Dictionary[int, Vector3] = {}
 var _blocked_walk_destination := Vector3.ZERO
 var _skipped_blocked_step := false
 var _hit_index := 0
@@ -866,7 +868,12 @@ func _wait_for_walk_retry(destination: Vector3) -> bool:
 	if destination.distance_squared_to(_blocked_walk_destination) > WALK_DESTINATION_MOVE_DISTANCE_SQUARED \
 			or _walk_blocker_moved(_blocking_zombie_id, _blocking_position):
 		return false
-	return _blocking_peer_id == 0 or not _walk_blocker_moved(_blocking_peer_id, _blocking_peer_position)
+	if _blocking_peer_id != 0:
+		return not _walk_blocker_moved(_blocking_peer_id, _blocking_peer_position)
+	for id in _other_walk_blockers:
+		if _walk_blocker_moved(id, _other_walk_blockers[id]):
+			return false
+	return true
 
 func _walk_blocker_moved(id: int, position_at_contact: Vector3) -> bool:
 	var blocker := instance_from_id(id) as CharacterBody3D
@@ -879,13 +886,14 @@ func _update_walk_blocker(destination: Vector3) -> void:
 	_blocking_zombie_id = 0
 	_blocking_peer_id = 0
 	_repeated_blocking_pair = false
+	if not _other_walk_blockers.is_empty():
+		_other_walk_blockers.clear()
 	if not _blocked_walk:
 		return
 	var crowd_group := get_parent()
 	var wall_limit := cos(floor_max_angle)
 	var blocker: CharacterBody3D
 	var peer: CharacterBody3D
-	var more_peers := false
 	# One slide result can contain both side contacts as well as the floor.
 	# Prefer recent contacts and only slow a jam shared by exactly two peers.
 	for i in range(get_slide_collision_count() - 1, -1, -1):
@@ -901,28 +909,32 @@ func _update_walk_blocker(destination: Vector3) -> void:
 			elif peer == null:
 				peer = other
 			else:
-				more_peers = true
-				break
-		if more_peers:
-			break
+				var id := other.get_instance_id()
+				if not _other_walk_blockers.has(id):
+					_other_walk_blockers[id] = _walk_contact_position(other)
 	if blocker == null:
 		return
 	_blocking_zombie_id = blocker.get_instance_id()
-	# The node can move before the physics space sees its new position.
-	var collider_transform: Transform3D = PhysicsServer3D.body_get_state(
-		blocker.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM)
-	_blocking_position = collider_transform.origin
+	_blocking_position = _walk_contact_position(blocker)
 	# Retry when the destination changes, including on a new sighting.
 	_blocked_walk_destination = destination
-	if peer == null or more_peers:
+	if peer == null:
+		return
+	if not _other_walk_blockers.is_empty():
+		# Keep the normal retry interval for a larger group, even if the next
+		# slide reduces it to a pair that was part of this contact.
+		_other_walk_blockers[peer.get_instance_id()] = _walk_contact_position(peer)
 		return
 	_blocking_peer_id = peer.get_instance_id()
-	var peer_transform: Transform3D = PhysicsServer3D.body_get_state(
-		peer.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM)
-	_blocking_peer_position = peer_transform.origin
+	_blocking_peer_position = _walk_contact_position(peer)
 	# Only slow a repeat jam. Either peer can wake the existing collision test.
 	_repeated_blocking_pair = (previous_blocker == _blocking_zombie_id and previous_peer == _blocking_peer_id) \
 		or (previous_blocker == _blocking_peer_id and previous_peer == _blocking_zombie_id)
+
+static func _walk_contact_position(body: CharacterBody3D) -> Vector3:
+	# The node can move before the physics space sees its new position.
+	var pose: Transform3D = PhysicsServer3D.body_get_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM)
+	return pose.origin
 
 func _integrate_knockback(delta: float) -> Vector3:
 	var speed := _knockback.length()

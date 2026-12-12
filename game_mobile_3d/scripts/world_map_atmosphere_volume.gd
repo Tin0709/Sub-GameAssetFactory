@@ -29,12 +29,6 @@ var path_light_provider: Callable
 var lantern_blockers: Callable
 var lantern_light: OmniLight3D
 
-func _lantern_grid() -> PackedByteArray:
- if not is_instance_valid(lantern_light) or not lantern_light.shadow_enabled or not lantern_light.visible \
-   or not lantern_blockers.is_valid() or _profile.get("player_light_weight",0.)<=0.:
-  return PackedByteArray()
- return lantern_blockers.call(_actor+Vector3.UP*1.4,lantern_light.shadow_opacity)
-
 var _variants:Dictionary={}
 var _bound_materials:Dictionary={}
 var _owned_compositor:Compositor
@@ -102,6 +96,11 @@ func set_additional_local_region(region:LocalMistRegion,gain:float)->void:
  _additional_region=region;_additional_gain=gain
 func set_warm_emitter(point:Vector3)->void:
  if point.is_finite():_actor=point-Vector3.UP*1.4
+func _lantern_grid() -> PackedByteArray:
+ if not is_instance_valid(lantern_light) or not lantern_light.shadow_enabled or not lantern_light.visible \
+   or not lantern_blockers.is_valid() or _profile.get("player_light_weight",0.)<=0.:
+  return PackedByteArray()
+ return lantern_blockers.call(_actor+Vector3.UP*1.4,lantern_light.shadow_opacity)
 func _append(v:Vector3,values:PackedFloat32Array,w:float=0.)->void:values.append_array(PackedFloat32Array([v.x,v.y,v.z,w]))
 func _depth_schedule(origin: Vector3, ray: Vector3, overcast_weight: float) -> Vector3:
  var weight: float = _profile.get("depth_sampling_weight", 0.)

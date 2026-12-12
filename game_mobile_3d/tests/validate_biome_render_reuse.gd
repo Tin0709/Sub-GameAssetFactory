@@ -688,6 +688,28 @@ func compositor_programs(mist: CompositorEffect, finish: CompositorEffect) -> Di
 	return receipt
 
 
+func check_mist_blockers(geometry: Node3D, source: Vector3) -> void:
+	# Compare each sliding window to the uncompressed half-blocks, including
+	# movement in both vertical directions and a teleport without overlap.
+	var offsets := [Vector3.ZERO, Vector3(1, 1, -1), Vector3(-1, -2, 1), Vector3(14, 0, 0)]
+	for offset: Vector3 in offsets:
+		var grid: PackedByteArray = geometry.mist_blockers(source + offset, .75)
+		if grid.size() != 592:
+			check(false, "Lamp blocker grid must have a header and 144 columns")
+			return
+		var origin := Vector3(grid.decode_float(0), grid.decode_float(4), grid.decode_float(8))
+		var first := Vector3i((geometry.to_local(origin) - geometry._offset).round())
+		var matches := grid.decode_float(12) == .75
+		for column in 144:
+			var mask := grid.decode_u32(16 + 4 * column)
+			var cell := Vector3i(first.x + column % 12, first.y * 2, first.z + floori(column / 12.))
+			for half in 24:
+				if bool(mask & (1 << half)) != geometry._occupied_halves.has(cell):
+					matches = false
+				cell.y += 1
+		check(matches, "Lamp grid follows solid terrain at offset %s" % offset)
+
+
 func check_player_pool(map: Node3D) -> void:
 	var graphics = map.biome_controller
 	var review = map.showcase
@@ -711,6 +733,8 @@ func check_player_pool(map: Node3D) -> void:
 	check(is_instance_valid(lamp) and lamp.visible and lamp.shadow_enabled, "Woodland player lights terrain at night")
 	if lamp == null:
 		return
+	check_mist_blockers(map.geometry, lamp.global_position)
+	check(graphics._mist._lantern_grid().size() == 592, "Full quality provides terrain for mist shadows")
 	check(lamp.omni_shadow_mode == OmniLight3D.SHADOW_DUAL_PARABOLOID
 		and lamp.basis.z.is_equal_approx(Vector3.BACK), "Imported map keeps the default shadow projection")
 	var energy := lamp.light_energy
@@ -734,6 +758,7 @@ func check_player_pool(map: Node3D) -> void:
 		check(graphics._mist_sample.player_light_weight == 0. and graphics._mist_sample.volume_density == density
 			and lamp.light_energy == energy and ambient == sky.ambient_light_color and key == moon.light_color,
 			"Turning off scattered light leaves surface lighting and extinction alone")
+		check(graphics._mist._lantern_grid().is_empty(), "No blocker update when warm mist is off")
 		review._settings._undo_last()
 		check(graphics._mist_sample.player_light_weight > 0. and air.value == 1., "Undo restores scattered light")
 		balance.value = 0.
@@ -764,6 +789,7 @@ func check_player_pool(map: Node3D) -> void:
 	check(energy > 0. and lamp.global_position.is_equal_approx(map.presentation.player_position() + Vector3.UP * 2.71),
 		"Pool follows the rendered position, independent of the map origin")
 	shade.value = 0.
+	check(graphics._mist._lantern_grid().is_empty(), "Terrain shadow slider also releases the mist grid")
 	check(not lamp.shadow_enabled and lamp.visible and map.get_viewport().positional_shadow_atlas_size == atlas,
 		"Shadow comparison releases the atlas without hiding the pool")
 	shade.value = 1.
@@ -778,6 +804,7 @@ func check_player_pool(map: Node3D) -> void:
 	graphics.set_quality(graphics.Quality.BALANCED)
 	check(lamp.visible and not lamp.shadow_enabled and not shade.editable, "Balanced uses the unshadowed pool")
 	check(graphics._mist_sample.player_light_weight > 0., "Balanced uses the same mist emitter")
+	check(graphics._mist._lantern_grid().is_empty(), "Balanced does not request terrain samples")
 	if ground != null:
 		check(ground._player_pool_gain == 0., "Balanced skips extra ground visibility rays")
 	graphics.set_quality(graphics.Quality.ESSENTIAL)

@@ -1449,6 +1449,8 @@ func run() -> void:
 	if OS.get_cmdline_user_args().has("--compound-blocker-release"):
 		await check_compound_blocker_release(false)
 		await check_compound_blocker_release(true)
+		await check_packed_blocker_release(false)
+		await check_packed_blocker_release(true)
 		print("LAB_COMPOUND_BLOCKER_RELEASE failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -1522,6 +1524,8 @@ func run() -> void:
 	await check_paired_blocker_release()
 	await check_compound_blocker_release(false)
 	await check_compound_blocker_release(true)
+	await check_packed_blocker_release(false)
+	await check_packed_blocker_release(true)
 	await check_compound_detour()
 	await check_mixed_blocker_escape(false)
 	await check_mixed_blocker_escape(true)
@@ -1973,6 +1977,86 @@ func check_compound_blocker_release(baby: bool) -> void:
 	if not tracked or not waited or not woke:
 		failures.append("Moving the secondary peer in a compound contact must wake an off-schedule retry (baby: %s)" % baby)
 	print("LAB_COMPOUND_BLOCKER baby=", baby, " tracked=", tracked, " waited=", waited, " woke=", woke)
+	lab.free()
+	await physics_frame
+
+func check_packed_blocker_release(baby: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	var group := lab.get_node("Zombies")
+	var actors: Array[ZOMBIE] = []
+	# Three distinct side contacts at the same radius. The peers do not
+	# overlap one another and their order in the native result is immaterial.
+	var origin := Vector3(0.0, 0.00094, -3.0)
+	for i in 4:
+		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, baby):
+			failures.append("Could not spawn the packed contact fixture")
+			lab.free()
+			return
+		var actor := group.get_child(i) as ZOMBIE
+		actor.set_physics_process(false)
+		actor.position = origin + Vector3.RIGHT * (2.0 * i)
+		actors.append(actor)
+	await physics_frame
+	await physics_frame
+	var follower := actors.pop_front() as ZOMBIE
+	follower.velocity = Vector3.DOWN
+	follower.move_and_slide()
+	var contacts := {}
+	# Apply a short forward pressure until all three peers are part of the
+	# same native slide. A solver may report only the first pair initially.
+	for step in 6:
+		follower.position = origin
+		for i in actors.size():
+			var direction := Vector3.BACK.rotated(Vector3.UP, deg_to_rad(65.0 * (i - 1)))
+			actors[i].position = origin + direction * (2.0 * follower._live_capsule.radius) + Vector3.FORWARD * (0.001 * step)
+		await physics_frame
+		await physics_frame
+		follower.velocity = Vector3(0.0, -3.0, 3.0)
+		follower.move_and_slide()
+		contacts.clear()
+		for i in follower.get_slide_collision_count():
+			var slide := follower.get_slide_collision(i)
+			for j in slide.get_collision_count():
+				var other := slide.get_collider(j) as ZOMBIE
+				if other != null:
+					contacts[other] = true
+		if contacts.size() == 3 and follower.is_on_floor() and follower.is_on_wall():
+			break
+	if not follower.is_on_floor() or not follower.is_on_wall() or contacts.size() != 3:
+		failures.append("Expected three distinct peers in a grounded slide (baby %s)" % baby)
+		lab.free()
+		return
+	var destination: Vector3 = lab.player.global_position
+	follower._blocked_walk = true
+	follower._update_walk_blocker(destination)
+	follower._update_walk_blocker(destination)
+	# Pick a tick between scheduled retries and move each peer in isolation.
+	follower._crowd_slot = Engine.get_physics_frames() + 1
+	var waited := follower._wait_for_walk_retry(destination)
+	var releases := 0
+	var disabled := 0
+	for peer in actors:
+		var start := peer.global_position
+		peer.global_position += Vector3.RIGHT * 0.005
+		waited = waited and follower._wait_for_walk_retry(destination)
+		peer.global_position = start + Vector3.RIGHT
+		if not follower._wait_for_walk_retry(destination):
+			releases += 1
+		peer.global_position = start
+		var original_layer := peer.collision_layer
+		peer.collision_layer = 0
+		if not follower._wait_for_walk_retry(destination):
+			disabled += 1
+		peer.collision_layer = original_layer
+	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / ZOMBIE.PACKED_WALK_RETRY_HZ))
+	follower._crowd_slot = Engine.get_physics_frames() + stride
+	var scheduled := not follower._wait_for_walk_retry(destination)
+	if not waited or not scheduled or releases != actors.size() or disabled != actors.size():
+		failures.append("A packed group must wake for each moving peer and keep its normal retry interval")
+	print("PACKED_BLOCKER baby=", baby, " waited=", waited, " releases=", releases, " disabled=", disabled, " scheduled=", scheduled)
 	lab.free()
 	await physics_frame
 
