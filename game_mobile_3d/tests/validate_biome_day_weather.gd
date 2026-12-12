@@ -119,7 +119,29 @@ func verify_grass_blade_color() -> void:
 	check(empty.grass_blade_gain(7., 1.) == Vector3.ONE, "No biome curve leaves grass alone")
 
 
+func verify_turf_balance() -> void:
+	for profile in [FOREST, preload("res://assets/graphics/biomes/humid_woodland.tres")]:
+		var previous := 0.
+		var peak := 0.
+		for minute in range(1441):
+			var hour := minute / 60.
+			var amount: float = profile.turf_balance_weight(hour, 0., 1.)
+			var lift: float = profile.turf_balance_lift(hour, amount)
+			peak = maxf(peak, absf(previous - lift))
+			previous = lift
+		check(peak < .01 and previous == 0., "Ground sunlight blends across the day and midnight")
+		for hour in [7., 16.5]:
+			var full: float = profile.turf_balance_weight(hour, 0., 1.)
+			var cloudy: float = profile.turf_balance_weight(hour, 1., 1.)
+			check(full > cloudy and cloudy > 0. and profile.turf_balance_lift(hour, full) > 0., "Clouds reduce sun on turf")
+			check(profile.turf_balance_weight(hour, 0., 0.) == 0., "Ground light can be disabled")
+		for hour in [0., 5., 10.5, 12., 13.5, 19.5, 22., 24.]:
+			check(is_zero_approx(profile.turf_balance_weight(hour, 0., 1.)), "No change to midday or night")
+	check(PROFILE.new().turf_balance_weight(7., 0., 1.) == 0., "Unconfigured biome has no turf boost")
+
+
 func verify() -> void:
+	verify_turf_balance()
 	verify_grass_blade_color()
 	verify_overhead_clearance()
 	verify_forest_skylight_handoffs()

@@ -52,6 +52,7 @@ var _ground_blended_grass: Array[ShaderMaterial] = []
 var _grass_root_contact_ev := 0.
 var _grass_blade_gain := Vector3.ONE
 var _turf_direct_lift := 0.
+var _turf_materials: Array[ShaderMaterial] = []
 var travelling_breeze := true
 var oak_crown_wind := true
 var segment_passage_height := true
@@ -271,6 +272,9 @@ func make_material(native: BaseMaterial3D,kind: String) -> ShaderMaterial:
 		var name_lower:=native.resource_name.to_lower()
 		var grade:=3 if "stone" in name_lower else (1 if "grass" in name_lower else 2)
 		material.set_shader_parameter("ground_grade",grade)
+		if grade == 1:
+			_turf_materials.append(material)
+			material.set_shader_parameter("portable_turf_direct_lift", _turf_direct_lift)
 		material.set_shader_parameter("texture_contrast",.38 if grade!=3 else .42)
 		material.set_shader_parameter("use_vertex_color",native.vertex_color_use_as_albedo)
 	elif kind.begins_with("leaf"):
@@ -566,10 +570,8 @@ func grass_root_contact_ready() -> bool:
 func set_grass_palette(contact: float, blades: Vector3, lift: float) -> void:
 	if lift != _turf_direct_lift:
 		_turf_direct_lift = lift
-		for item: Array in terrain_materials:
-			var ground: ShaderMaterial = item[3]
-			if ground.get_shader_parameter("ground_grade") == 1:
-				ground.set_shader_parameter("portable_turf_direct_lift", lift)
+		for ground in _turf_materials:
+			ground.set_shader_parameter("portable_turf_direct_lift", lift)
 	if contact == _grass_root_contact_ev and blades == _grass_blade_gain:
 		return
 	_grass_root_contact_ev = contact

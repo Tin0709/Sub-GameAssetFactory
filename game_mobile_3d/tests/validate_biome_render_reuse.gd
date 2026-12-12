@@ -761,6 +761,19 @@ func check_grass_blades(map: Node3D) -> void:
 	if slider == null:
 		return
 	review.set_hour(16.5)
+	var turf := review._settings._sliders.get("turf_sun_balance") as HSlider
+	check(turf != null and turf.editable and map.look._turf_direct_lift > 0., "Woodland lights the ground under grass")
+	if turf != null:
+		var lift: float = map.look._turf_direct_lift
+		turf.drag_started.emit()
+		turf.value = 0.
+		turf.drag_ended.emit(true)
+		check(map.look._turf_direct_lift == 0., "Turf control can switch off in gameplay")
+		review._settings._undo_last()
+		check(is_equal_approx(map.look._turf_direct_lift, lift) and turf.value == 1., "Undo restores turf sunlight")
+		check(not map.look._turf_materials.is_empty(), "Portable grass ground materials exist")
+		for ground: ShaderMaterial in map.look._turf_materials:
+			check(is_equal_approx(ground.get_shader_parameter("portable_turf_direct_lift"), lift), "Turf receives the biome lift")
 	var full: Vector3 = map.biome_controller._profile.grass_blade_rgb
 	var contact: float = map.look._grass_root_contact_ev
 	check(map.look._grass_blade_gain == full, "Uses the biome's grass response at 16:30")
@@ -824,8 +837,10 @@ func check_portable_recipe(map: Node3D) -> void:
 		"Slider-only recipes keep their original behavior")
 	config.set_value("recipe", "version", 260)
 	config.erase_section_key("strengths", "grass_blade_color")
+	config.erase_section_key("strengths", "turf_sun_balance")
 	check(config.save(recipe_path) == OK and review.load_lighting_mix(recipe_path) == OK
-		and review._lighting_scale(&"grass_blade_color") == 0., "Older recipes preserve blade color")
+		and review._lighting_scale(&"grass_blade_color") == 0. and review._lighting_scale(&"turf_sun_balance") == 0.,
+		"Older recipes preserve blade color and turf balance")
 	DirAccess.remove_absolute(recipe_path)
 	graphics.set_profile(woodland)
 	graphics.set_quality(initial_quality)
