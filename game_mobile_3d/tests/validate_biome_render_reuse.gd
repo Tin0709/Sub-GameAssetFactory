@@ -355,6 +355,7 @@ func run() -> void:
 	check(map.get_node_or_null("PlayableBoulder") == null, "A second map keeps its own placement data")
 	if mobile:
 		check_player_pool(map)
+		check_grass_blades(map)
 	check_portable_recipe(map)
 	var gameplay_size := camera.size
 	map.set_review_view("overview")
@@ -753,6 +754,29 @@ func check_player_pool(map: Node3D) -> void:
 	graphics.set_quality(quality)
 	review.set_hour(12.)
 
+func check_grass_blades(map: Node3D) -> void:
+	var review = map.showcase
+	var slider := review._settings._sliders.get("grass_blade_color") as HSlider
+	check(slider != null and slider.editable, "Woodland exposes its blade palette")
+	if slider == null:
+		return
+	review.set_hour(16.5)
+	var full: Vector3 = map.biome_controller._profile.grass_blade_rgb
+	var contact: float = map.look._grass_root_contact_ev
+	check(map.look._grass_blade_gain == full, "Uses the biome's grass response at 16:30")
+	slider.drag_started.emit()
+	slider.value = 0.
+	slider.drag_ended.emit(true)
+	check(map.look._grass_blade_gain == Vector3.ONE and map.look._grass_root_contact_ev == contact,
+		"Blade control leaves ground contact alone")
+	review._settings._undo_last()
+	check(map.look._grass_blade_gain == full and slider.value == 1., "Undo restores the blade response")
+	for material: ShaderMaterial in map.look._ground_blended_grass:
+		check(material.get_shader_parameter("grass_blade_gain") == full, "Grass material uses the biome palette")
+	review.set_hour(12.)
+	check(map.look._grass_blade_gain == Vector3.ONE, "Noon clears the palette")
+
+
 func check_portable_recipe(map: Node3D) -> void:
 	var graphics = map.biome_controller
 	var review = map.showcase
@@ -763,17 +787,20 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_weather(.6, 0.)
 	graphics.set_quality(graphics.Quality.BALANCED)
 	review.set_lighting_scale(&"source_grass_root_match", .4)
+	review.set_lighting_scale(&"grass_blade_color", .55)
 	review.set_lighting_scale(&"lantern", .65)
 	check(review.save_lighting_mix(recipe_path) == OK, "Portable mix saves to a test slot")
 	graphics.set_profile(MEADOW)
 	graphics.set_quality(graphics.Quality.ESSENTIAL)
 	review.set_lighting_scale(&"source_grass_root_match", .8)
+	review.set_lighting_scale(&"grass_blade_color", .25)
 	review.set_lighting_scale(&"lantern", .35)
 	review.set_hour(19.5)
 	var before: Dictionary = review._mix_snapshot(true)
 	check(review.load_lighting_mix(recipe_path) == OK, "Portable mix loads from a test slot")
 	check(graphics._profile == woodland and graphics.quality == graphics.Quality.BALANCED,
 		"Loading a portable mix restores its selectable biome and quality")
+	check(is_equal_approx(review._lighting_scale(&"grass_blade_color"), .55), "Mix restores grass blade response")
 	check(is_equal_approx(review._lighting_scale(&"lantern"), .65), "Mix restores player light strength")
 	check(is_equal_approx(review._lighting_scale(&"source_grass_root_match"), .4), "Mix restores its slider values")
 	check(is_equal_approx(review.hour, 19.5) and is_equal_approx(graphics.weather_weight, .6),
@@ -781,6 +808,7 @@ func check_portable_recipe(map: Node3D) -> void:
 	review._remember_mix_edit(before)
 	review._settings._undo_last()
 	check(graphics._profile == MEADOW and graphics.quality == graphics.Quality.ESSENTIAL
+		and is_equal_approx(review._lighting_scale(&"grass_blade_color"), .25)
 		and is_equal_approx(review._lighting_scale(&"source_grass_root_match"), .8),
 		"Undo restores the biome, quality and slider values preceding a load")
 	var config := ConfigFile.new()
@@ -794,6 +822,10 @@ func check_portable_recipe(map: Node3D) -> void:
 	check(config.save(recipe_path) == OK and review.load_lighting_mix(recipe_path) == OK
 		and graphics._profile == MEADOW and graphics.quality == graphics.Quality.ESSENTIAL,
 		"Slider-only recipes keep their original behavior")
+	config.set_value("recipe", "version", 260)
+	config.erase_section_key("strengths", "grass_blade_color")
+	check(config.save(recipe_path) == OK and review.load_lighting_mix(recipe_path) == OK
+		and review._lighting_scale(&"grass_blade_color") == 0., "Older recipes preserve blade color")
 	DirAccess.remove_absolute(recipe_path)
 	graphics.set_profile(woodland)
 	graphics.set_quality(initial_quality)
