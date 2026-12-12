@@ -59,17 +59,17 @@ func run():
   grid.resize(592)
   for i in 144:grid.encode_u32(16+i*4,3<<14)
   return grid
- var signal: Array[float]=[]
+ var lamp_samples: Array[float]=[]
  for mode in [0,1,2,1]:
   parameters.player_light_weight=0. if mode==0 else 1.
   lamp.shadow_enabled=mode==2
   mist.publish(parameters,Vector3.ZERO,0.,0.,false,8.)
   for i in 8:await process_frame
   await RenderingServer.frame_post_draw
-  signal.append(vp.get_texture().get_image().get_pixelv(Vector2i(vp.size/2)).r)
- if signal[1]-signal[0]<.001 or absf(signal[2]-signal[0])>.4*(signal[1]-signal[0]) or signal[3]!=signal[1]:
-  failures.append("Terrain must occlude warm fog and release it again: "+str(signal))
- print("MIST_LANTERN ",signal)
+  lamp_samples.append(vp.get_texture().get_image().get_pixelv(Vector2i(vp.size/2)).r)
+ if lamp_samples[1]-lamp_samples[0]<.001 or absf(lamp_samples[2]-lamp_samples[0])>.4*(lamp_samples[1]-lamp_samples[0]) or lamp_samples[3]!=lamp_samples[1]:
+  failures.append("Terrain must occlude warm fog and release it again: "+str(lamp_samples))
+ print("MIST_LANTERN ",lamp_samples)
  lamp.free()
  mist.hide();world.environment.fog_density=.12;world.environment.fog_depth_begin=0.;world.environment.fog_depth_end=40.;world.environment.fog_light_color=Color(.7,.4,.2)
  surface.material_override=materials[0];background.hide()
