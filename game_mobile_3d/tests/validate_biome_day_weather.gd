@@ -49,7 +49,26 @@ func verify_weather_shadow_blur() -> void:
 	check(blend.shadow_blur(MEADOW.overcast, base, 7.) == base, "An unconfigured biome retains its blur")
 	check(blend.shadow_blur(null, base, 7.) == base, "Missing weather retains its blur")
 
+func verify_forest_skylight_handoffs() -> void:
+	# Preserve the calibrated daytime and twilight anchors on both sides of the ramps.
+	for hour: float in [0., 2.5, 3.5, 4.5, 5.5, 12., 18.75, 19.5, 22.]:
+		check(is_equal_approx(FOREST.ambient_hour_scale(hour), 1.),
+			"Forest skylight is neutral at %s" % hour)
+	for sample: Vector2 in [Vector2(245., .9), Vector2(1144., .895), Vector2(1162., 1.055)]:
+		var hour := sample.x / 60.
+		check(is_equal_approx(FOREST.ambient_hour_scale(hour), sample.y)
+			and is_equal_approx(FOREST.ambient_hour_scale(hour, .5), lerpf(1., sample.y, .5))
+			and FOREST.ambient_hour_scale(hour, 0.) == 1.,
+			"Forest sky handoff follows the ambient slider at minute %d" % sample.x)
+	for bounds in [Vector2i(210, 270), Vector2i(1125, 1170)]:
+		var previous := 1.
+		for minute in range(bounds.x, bounds.y + 1):
+			var gain: float = FOREST.ambient_hour_scale(minute / 60.)
+			check(absf(gain - previous) < .014, "Skylight changes smoothly at minute %d" % minute)
+			previous = gain
+
 func verify() -> void:
+	verify_forest_skylight_handoffs()
 	verify_weather_shadow()
 	verify_weather_shadow_blur()
 	check("day_night" in PROFILE.new(), "Biome must accept a day/night resource")
