@@ -241,6 +241,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"source_grass_atlas_blend": ["Phối texture khối cỏ", 1.],
 	&"source_grass_top_match": ["Texture mặt trên khối cỏ", 1.],
 	&"source_grass_root_match": ["Chân cỏ theo mặt nền", 1.],
+	&"grass_blade_color": ["Sắc lá cỏ theo giờ", 1.],
 	&"source_path_atlas_blend": ["Vân lối đất", 1.],
 	&"source_stone_atlas_blend": ["Vân đá theo atlas", 1.],
 	&"night_spatial_sky": ["Night terrain bounce (preview)", 1.],
@@ -424,7 +425,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 260
+const LIGHTING_MIX_VERSION := 261
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -2704,6 +2705,9 @@ func set_source_terrain(enabled: bool) -> bool:
 	var grass_root_match: HSlider = _lighting_sliders.get(&"source_grass_root_match")
 	if grass_root_match != null:
 		grass_root_match.editable = _source_grass_root_match_available()
+	var blades: HSlider = _lighting_sliders.get(&"grass_blade_color")
+	if blades != null:
+		blades.editable = _grass_blade_available()
 	for entry: Array in [[&"source_path_atlas_blend", &"alternate_path"], [&"source_stone_atlas_blend", &"alternate_stone"]]:
 		var slider: HSlider = _lighting_sliders.get(entry[0])
 		if slider != null:
@@ -4099,6 +4103,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 259 and effect == &"portable_shadow_edge":
 			missing_value = 0.
+		if version < 261 and effect == &"grass_blade_color":
+			missing_value = 0.
 		if version < 260 and effect == &"portable_wall_sky_tint":
 			missing_value = 0.
 		var value: Variant = config.get_value("strengths", String(effect), missing_value)
@@ -4130,7 +4136,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		if level.biome_controller != null:
 			level.biome_controller.refresh()
 		return
-	if changed_effect == &"source_grass_root_match" and level.biome_controller != null:
+	if changed_effect in [&"source_grass_root_match", &"grass_blade_color"] and level.biome_controller != null:
 		level.biome_controller.refresh_grass_root_contact_settings()
 		return
 	if changed_effect in [&"", &"ambient_tint_by_hour", &"sun_course_adjustment", &"day_shadow_shape", &"surface_sun"] \
@@ -4423,6 +4429,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and _source_grass_top_match_available()
 		if effect == &"source_grass_root_match":
 			slider.editable = slider.editable and _source_grass_root_match_available()
+		if effect == &"grass_blade_color":
+			slider.editable = slider.editable and _grass_blade_available()
 		if effect == &"source_path_atlas_blend":
 			slider.editable = slider.editable and _source_ground_atlas_blend_available(&"alternate_path")
 		if effect == &"source_stone_atlas_blend":
@@ -4462,7 +4470,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		_sync_stone_texture_filter()
 		if changed_effect != &"":
 			return
-	if changed_effect in [&"", &"source_grass_atlas_blend", &"source_grass_top_match", &"source_grass_root_match"]:
+	if changed_effect in [&"", &"source_grass_atlas_blend", &"source_grass_top_match", &"source_grass_root_match", &"grass_blade_color"]:
 		_sync_source_grass_atlas_blend()
 		if changed_effect != &"":
 			return
@@ -5281,6 +5289,15 @@ func _source_grass_root_match_available() -> bool:
 	return _source_grass_atlas_blend_available() and plants != null and plants.grass_light != null \
 		and plants.grass_light.active and is_finite(_biome_profile.source_grass_root_contact_ev) \
 		and _biome_profile.source_grass_root_contact_ev > 0.
+
+func _grass_blade_available() -> bool:
+	return _biome_profile != null and _biome_profile.grass_blade_by_hour != null \
+		and plants != null and plants.grass_light != null and plants.grass_light.active
+
+func grass_blade_gain() -> Vector3:
+	if not _grass_blade_available() or _balanced_preview or atmosphere_review != "combined" or level.look.stage != 2:
+		return Vector3.ONE
+	return _biome_profile.grass_blade_gain(hour, _lighting_scale(&"grass_blade_color"))
 
 func source_grass_root_palette() -> Vector2:
 	if not _source_grass_root_match_available():

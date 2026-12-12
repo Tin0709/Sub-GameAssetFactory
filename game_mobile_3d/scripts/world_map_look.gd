@@ -50,6 +50,7 @@ var motion=MOTION.new()
 var wind_materials: Array[ShaderMaterial]=[]
 var _ground_blended_grass: Array[ShaderMaterial] = []
 var _grass_root_contact_ev := 0.
+var _grass_blade_gain := Vector3.ONE
 var travelling_breeze := true
 var oak_crown_wind := true
 var segment_passage_height := true
@@ -546,6 +547,7 @@ func configure_path_materials() -> void:
 			continue
 		material.set_shader_parameter("ground_blending", has_ground_palette)
 		material.set_shader_parameter("grass_root_contact_ev", _grass_root_contact_ev if has_ground_palette else 0.)
+		material.set_shader_parameter("grass_blade_gain", _grass_blade_gain if has_ground_palette else Vector3.ONE)
 		if has_ground_palette:
 			_ground_blended_grass.append(material)
 		material.set_shader_parameter("ground_grade",1)
@@ -560,11 +562,13 @@ func configure_path_materials() -> void:
 func grass_root_contact_ready() -> bool:
 	return not _ground_blended_grass.is_empty()
 
-func set_grass_root_contact_ev(contact: float) -> void:
-	if contact == _grass_root_contact_ev:
+func set_grass_palette(contact: float, blades: Vector3) -> void:
+	if contact == _grass_root_contact_ev and blades == _grass_blade_gain:
 		return
 	_grass_root_contact_ev = contact
+	_grass_blade_gain = blades
 	for material: ShaderMaterial in _ground_blended_grass:
+		material.set_shader_parameter("grass_blade_gain", blades)
 		material.set_shader_parameter("grass_root_contact_ev", contact)
 
 func canopy_contact_active() -> bool:
