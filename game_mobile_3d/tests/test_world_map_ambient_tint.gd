@@ -96,12 +96,23 @@ func check_evening_balance() -> void:
 		profile.evening_balance_hours = hours
 		check(profile.evening_light_scale(19.5, 1.) == Vector2.ONE, "Invalid window %s is neutral" % hours)
 	profile.evening_balance_hours = Vector4(18., 19., 20., 22.)
+	var sky := Color(.64, .72, .84, .63)
+	check(profile.evening_sky_color(19., sky, 1.) == sky, "Energy-only biome keeps the sky color")
+	for invalid in [Vector3(NAN, 1., 1.), Vector3(1., -.2, 1.), Vector3(1., 1., 1.01)]:
+		profile.evening_sky_transmission = invalid
+		check(profile.evening_sky_color(19., sky, 1.) == sky, "Invalid sky transmission is neutral")
+	profile.evening_sky_transmission = Vector3(1., .4, .8)
+	check(profile.evening_sky_color(19., sky, 0.) == sky, "Moonrise color can be disabled")
 	for h: float in [18.5, 21.]:
 		check(profile.evening_light_scale(h, 1.).is_equal_approx(Vector2(.9, .95)), "Smooth ramps on both sides")
+		var tinted := profile.evening_sky_color(h, sky, 1.)
+		check(tinted.a == sky.a and linear_rgb(tinted).is_equal_approx(linear_rgb(sky) * Vector3(1., .7, .9)),
+			"Sky transmission follows the energy ramps in linear RGB")
 	profile.evening_balance_reduction = Vector2(1.1, .2)
 	check(not profile.has_evening_balance(), "Out of range reduction cannot invert the light")
 	for h: float in [0., 7., 12., 16.5, 19.5, 21., 22., NAN]:
 		check(FOREST.evening_light_scale(h, 1.) == Vector2.ONE, "Moonrise leaves anchor %s unchanged" % h)
+		check(FOREST.evening_sky_color(h, sky, 1.) == sky, "No color conversion outside moonrise at %s" % h)
 	check(FOREST.evening_light_scale(20., .5).is_equal_approx(Vector2(.6, .805)),
 		"Half strength scales the remaining sun and sky independently")
 
@@ -146,11 +157,14 @@ func run() -> void:
 			showcase.set_hour(20.)
 			evening.value = 0.
 			var base := [sun.light_energy, env.ambient_light_energy]
+			var sky := env.ambient_light_color
 			var pose := [sun.rotation, showcase._player_light.light_energy]
 			evening.value = 1.
 			check(sun.light_energy < base[0] and is_equal_approx(env.ambient_light_energy, base[1] * .61),
 				"Live evening balance lowers the residual key and sky")
 			check(pose == [sun.rotation, showcase._player_light.light_energy], "Moon direction and lamp stay fixed")
+			check(env.ambient_light_color == FOREST.evening_sky_color(20., sky, 1.) and env.ambient_light_color.g < sky.g,
+				"Forest reduces green sky fill when the lamp comes on")
 			showcase.set_lighting_scale(&"sun", 0.)
 			var moon := sun.light_energy
 			evening.value = 0.
@@ -200,6 +214,7 @@ func run() -> void:
 	custom.dusk_key_departure_shape = .18
 	custom.evening_balance_hours = Vector4(19.5, 20., 20.3, 21.)
 	custom.evening_balance_reduction = Vector2(.13, .09)
+	custom.evening_sky_transmission = Vector3(1., .69, .85)
 	meadow.biome_graphics = custom
 	root.add_child(meadow)
 	current_scene = meadow
@@ -216,6 +231,7 @@ func run() -> void:
 			var sun: DirectionalLight3D = meadow.get_node("Sun")
 			var original_key := sun.light_energy
 			var original_sky := env.ambient_light_energy
+			var original_color := env.ambient_light_color
 			evening.value = .5
 			check(is_equal_approx(sun.light_energy, original_key * .935)
 				and is_equal_approx(env.ambient_light_energy, original_sky * .955), "Portable reductions at half strength")
@@ -223,12 +239,15 @@ func run() -> void:
 			check(meadow.showcase.save_lighting_mix(path) == OK, "Save moonrise setting")
 			evening.value = 1.
 			check(meadow.showcase.load_lighting_mix(path) == OK and evening.value == .5, "Reload moonrise setting")
+			check(env.ambient_light_color == custom.evening_sky_color(20., original_color, .5),
+				"Loading the slider restores this biome's sky color")
 			var old := ConfigFile.new()
 			if old.load(path) == OK:
 				old.set_value("recipe", "version", 263)
 				old.erase_section_key("strengths", "evening_balance")
 				check(old.save(path) == OK and meadow.showcase.load_lighting_mix(path) == OK
-					and evening.value == 0. and sun.light_energy == original_key and env.ambient_light_energy == original_sky,
+					and evening.value == 0. and sun.light_energy == original_key and env.ambient_light_energy == original_sky
+					and env.ambient_light_color == original_color,
 					"Older recipes keep the previous beam and sky")
 			DirAccess.remove_absolute(path)
 		check(fade != null and fade.editable and fade.value == 1., "Portable dusk slider follows the configured biome")
