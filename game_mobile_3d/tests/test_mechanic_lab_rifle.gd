@@ -1,0 +1,137 @@
+extends SceneTree
+## Local media required. Run with --headless --audio-driver Dummy --fixed-fps 60.
+var failures := 0
+var cues := {}
+var lab
+var menu: OptionButton
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		failures += 1
+		printerr("FAIL ", label)
+
+func ticks(n: int) -> void:
+	for i in n:
+		await physics_frame
+		for key in lab._combat_audio._voice_groups:
+			if String(key).begins_with("rifle_"):
+				cues[key] = true
+
+func key(code: Key, pressed: bool, shift := false) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = pressed
+	event.shift_pressed = shift
+	root.push_input(event, true)
+
+func mouse(button: MouseButton, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	event.position = root.size * 0.6
+	root.push_input(event, true)
+
+func equip(index: int) -> void:
+	menu.select(index)
+	menu.item_selected.emit(index)
+
+func run() -> void:
+	lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(20)
+	menu = lab.get_node("HUD/Weapon")
+	var p = lab.player
+	var audio = lab._combat_audio
+	lab._set_combat_audio(true)
+	equip(lab.Weapon.CINDER)
+	var r = p.rifle
+	check(r != null and menu.get_item_text(menu.selected) == "Cinder", "selector + local media")
+	if r == null:
+		quit(1)
+		return
+	await ticks(15)
+	check(r.mount.visible and not lab._weapon_mesh.visible and r.mesh_index >= 0, "only rifle shown")
+	check(r.motion.clips.size() == 5 and r.motion._mode == "idle/", "five clips + carry")
+	check(r.ammo == 30 and is_equal_approx(r.interval, 0.1), "profile")
+	for sound in r.profile.sounds:
+		var group := StringName("rifle_" + sound)
+		check(audio._groups[group][0].get_length() > 0, "decoded " + sound)
+	lab.get_node("HUD/SpawnZombie").pressed.emit()
+	var target = lab.get_node("Zombies").get_child(0)
+	target.set_physics_process(false)
+	target.position = Vector3(0, 0, 4)
+	target.health = 500
+	key(KEY_E, true)
+	var history := []
+	for i in 180:
+		var old: int = r.shots
+		await ticks(1)
+		if r.shots != old:
+			history.append(i)
+	key(KEY_E, false)
+	check(r.shots == 30 and r.ammo == 0 and target.health == 320, "full mag + hits")
+	check(history == range(0, 180, 6), "shot ticks " + str(history))
+	check(r._pulse_frame == 12, "cycle all seven pulses")
+	await ticks(8)
+	check(r.action == "reload" and r.reload_time > 0.0, "automatic reload")
+	key(KEY_E, true)
+	key(KEY_E, false)
+	await ticks(136)
+	check(r.shots == 30 and r.ammo == 30 and r._cue == 9, "empty reload timeline")
+	mouse(MOUSE_BUTTON_RIGHT, true)
+	await ticks(14)
+	check(r.action == "aim", "manual aim")
+	mouse(MOUSE_BUTTON_LEFT, true)
+	mouse(MOUSE_BUTTON_LEFT, false)
+	await ticks(3)
+	check(r.ammo == 29 and r.action == "fire", "single tap")
+	mouse(MOUSE_BUTTON_RIGHT, false)
+	p.scripted_input = true
+	p.requested_direction = Vector2.RIGHT
+	p.requested_run = false
+	await ticks(60)
+	check(r.motion._mode == "walk/", "walk with rifle")
+	var before: Vector3 = p.position
+	key(KEY_R, true)
+	key(KEY_R, false)
+	await ticks(8)
+	check(r.motion._mode == "walk/reload" and p.position.distance_to(before) < 1.0, "R while walking")
+	p.requested_run = true
+	await ticks(32)
+	check(r.motion._mode == "run/reload", "running lower body")
+	await ticks(108)
+	check(r.motion._mode == "run/" and r.ammo == 30 and r._cue == 6, "partial reload + ACT run")
+	p.requested_direction = Vector2.ZERO
+	await ticks(18)
+	check(cues.has(&"rifle_shoot") and cues.has(&"rifle_flesh_hit"), "audio voices")
+	lab._set_combat_audio(false)
+	key(KEY_E, true)
+	await ticks(5)
+	key(KEY_E, false)
+	check(r.ammo == 29 and not audio._voice_groups.has(&"rifle_shoot"), "muted")
+	r.begin_reload()
+	await ticks(10)
+	equip(lab.Weapon.SABRE)
+	check(not r.mount.visible and p.rifle == null and r.reload_time < 0, "switch cancels reload")
+	equip(lab.Weapon.CINDER)
+	check(r.ammo == 29 and p.rifle == r, "persistent ammo")
+	key(KEY_R, true, true)
+	key(KEY_R, false, true)
+	await ticks(3)
+	check(r.ammo == 30 and p.position.length() < 0.5, "Shift + R")
+	key(KEY_E, true)
+	await ticks(2)
+	lab._on_player_hit(100)
+	await ticks(3)
+	check(not r.held and not r._streak.visible, "defeat releases fire")
+	key(KEY_R, true)
+	key(KEY_R, false)
+	await ticks(10)
+	check(r.ammo == 30 and lab.player_health == 100 and r.shots == 0, "revive")
+	print("CINDER_TEST failures=", failures, " audio=", cues.keys())
+	lab.free()
+	quit(int(failures != 0))
