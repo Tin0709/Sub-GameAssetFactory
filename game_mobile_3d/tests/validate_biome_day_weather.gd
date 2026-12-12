@@ -67,7 +67,38 @@ func verify_forest_skylight_handoffs() -> void:
 			check(absf(gain - previous) < .014, "Skylight changes smoothly at minute %d" % minute)
 			previous = gain
 
+func verify_overhead_clearance() -> void:
+	var terrain = preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(terrain)
+	terrain.position = Vector3(-8., 3., 5.)
+	terrain._offset = Vector3(10., -5., 7.)
+	var sole: Vector3 = terrain.to_global(terrain._offset + Vector3(-1.5, .5, -.5))
+	check(terrain.has_method("overhead_light_height"), "Imported terrain must provide overhead light clearance")
+	if terrain.has_method("overhead_light_height"):
+		# A half slab 2.5 m above the feet, with a solid column beside it.
+		terrain._occupied_halves[Vector3i(-2, 6, -1)] = true
+		for half in range(0, 9):
+			terrain._occupied_halves[Vector3i(-3, half, -1)] = true
+		var height: float = terrain.overhead_light_height(sole, 2.71)
+		check(height > 2. and height < 2.5, "A low slab leaves the light just above the actor")
+		check(terrain.overhead_light_height(sole, .65) == .65, "A low source never gets lifted")
+		check(terrain.overhead_light_height(sole + Vector3.UP * 3., 2.71) == 2.71,
+			"Walking atop the same bridge restores open sky")
+		check(terrain.overhead_light_height(sole + Vector3.RIGHT * 2., 2.71) == 2.71,
+			"An open path next to the bridge keeps its original light")
+		var previous := height
+		for step in 81:
+			var current: float = terrain.overhead_light_height(sole + Vector3.RIGHT * step * .02, 2.71)
+			check(current >= previous - .0001 and current - previous < .03, "Soft approach to a ceiling edge")
+			previous = current
+		check(is_equal_approx(previous, 2.71), "The light leaves the ceiling completely")
+		terrain._occupied_halves.erase(Vector3i(-2, 6, -1))
+		check(terrain.overhead_light_height(sole, 2.71) == 2.71, "A wall without a ceiling needs no adjustment")
+	terrain.free()
+
+
 func verify() -> void:
+	verify_overhead_clearance()
 	verify_forest_skylight_handoffs()
 	verify_weather_shadow()
 	verify_weather_shadow_blur()
