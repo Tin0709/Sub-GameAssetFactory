@@ -67,6 +67,7 @@ func run() -> void:
 	forest.set_review_view("gameplay")
 	check(forest_settings.overcast != null, "Forest needs its own overcast resource")
 	if RenderingServer.get_rendering_device() != null and RenderingServer.get_current_rendering_method() == "mobile":
+		check_sky_blend(forest, 5.5)
 		var leaf_material: ShaderMaterial = forest.grove._canopy_appearance
 		var leaf_control := showcase._lighting_sliders.get(&"night_leaf_lamp_shoulder") as HSlider
 		showcase.set_hour(22.)
@@ -356,6 +357,7 @@ func run() -> void:
 	if mobile:
 		check_player_pool(map)
 		check_grass_blades(map)
+		check_sky_blend(map, 5.)
 	check_portable_recipe(map)
 	var gameplay_size := camera.size
 	map.set_review_view("overview")
@@ -754,6 +756,29 @@ func check_player_pool(map: Node3D) -> void:
 	graphics.set_quality(quality)
 	review.set_hour(12.)
 
+func check_sky_blend(map: Node3D, hour: float) -> void:
+	var review = map.showcase
+	var slider := review._settings._sliders.get("sky_blend") as HSlider
+	check(slider != null and slider.editable and slider.value == 1., "Skylight blend starts enabled")
+	if slider == null:
+		return
+	var env: Environment = map.get_node("WorldEnvironment").environment
+	var sun := map.get_node("Sun") as DirectionalLight3D
+	var saved_hour: float = review.hour
+	review.set_hour(hour)
+	var before := env.ambient_light_color
+	var direct := sun.light_energy
+	var fog := env.fog_light_color
+	slider.drag_started.emit()
+	slider.value = 0.
+	slider.drag_ended.emit(true)
+	check(not env.ambient_light_color.is_equal_approx(before), "Sky changes immediately at dawn")
+	check(sun.light_energy == direct and env.fog_light_color == fog, "Sun and fog stay independent of sky smoothing")
+	review._settings._undo_last()
+	check(env.ambient_light_color.is_equal_approx(before) and slider.value == 1., "Undo restores sky tint")
+	review.set_hour(saved_hour)
+
+
 func check_grass_blades(map: Node3D) -> void:
 	var review = map.showcase
 	var slider := review._settings._sliders.get("grass_blade_color") as HSlider
@@ -801,18 +826,21 @@ func check_portable_recipe(map: Node3D) -> void:
 	graphics.set_quality(graphics.Quality.BALANCED)
 	review.set_lighting_scale(&"source_grass_root_match", .4)
 	review.set_lighting_scale(&"grass_blade_color", .55)
+	review.set_lighting_scale(&"sky_blend", .6)
 	review.set_lighting_scale(&"lantern", .65)
 	check(review.save_lighting_mix(recipe_path) == OK, "Portable mix saves to a test slot")
 	graphics.set_profile(MEADOW)
 	graphics.set_quality(graphics.Quality.ESSENTIAL)
 	review.set_lighting_scale(&"source_grass_root_match", .8)
 	review.set_lighting_scale(&"grass_blade_color", .25)
+	review.set_lighting_scale(&"sky_blend", .1)
 	review.set_lighting_scale(&"lantern", .35)
 	review.set_hour(19.5)
 	var before: Dictionary = review._mix_snapshot(true)
 	check(review.load_lighting_mix(recipe_path) == OK, "Portable mix loads from a test slot")
 	check(graphics._profile == woodland and graphics.quality == graphics.Quality.BALANCED,
 		"Loading a portable mix restores its selectable biome and quality")
+	check(is_equal_approx(review._lighting_scale(&"sky_blend"), .6), "Mix restores sky blend strength")
 	check(is_equal_approx(review._lighting_scale(&"grass_blade_color"), .55), "Mix restores grass blade response")
 	check(is_equal_approx(review._lighting_scale(&"lantern"), .65), "Mix restores player light strength")
 	check(is_equal_approx(review._lighting_scale(&"source_grass_root_match"), .4), "Mix restores its slider values")
@@ -838,9 +866,11 @@ func check_portable_recipe(map: Node3D) -> void:
 	config.set_value("recipe", "version", 260)
 	config.erase_section_key("strengths", "grass_blade_color")
 	config.erase_section_key("strengths", "turf_sun_balance")
+	config.erase_section_key("strengths", "sky_blend")
 	check(config.save(recipe_path) == OK and review.load_lighting_mix(recipe_path) == OK
 		and review._lighting_scale(&"grass_blade_color") == 0. and review._lighting_scale(&"turf_sun_balance") == 0.,
 		"Older recipes preserve blade color and turf balance")
+	check(review._lighting_scale(&"sky_blend") == 0., "Old recipes keep the unfiltered ambient source")
 	DirAccess.remove_absolute(recipe_path)
 	graphics.set_profile(woodland)
 	graphics.set_quality(initial_quality)

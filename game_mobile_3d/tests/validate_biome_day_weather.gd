@@ -140,7 +140,28 @@ func verify_turf_balance() -> void:
 	check(PROFILE.new().turf_balance_weight(7., 0., 1.) == 0., "Unconfigured biome has no turf boost")
 
 
+func verify_sky_blend() -> void:
+	var current := Vector3(.2, .4, .7)
+	var sampler := func(h: float) -> Vector3: return Vector3(h, 0., 0.)
+	var full: Vector3 = FOREST.blend_sky(5.5, current, sampler, 1.)
+	check(full.is_equal_approx((current + Vector3(11., 0., 0.)) / 3.), "Diffuse sky samples both sides of dawn")
+	check(FOREST.blend_sky(5.5, current, sampler, .5).is_equal_approx(current.lerp(full, .5)), "Half sky blend")
+	for hour in [0., 4.5, 5., 7., 12., 16.5, 19.5, 22.]:
+		check(FOREST.blend_sky(hour, current, Callable(), 1.) == current, "Outside dawn requires no extra sky samples")
+	check(PROFILE.new().blend_sky(5.5, current, Callable(), 1.) == current, "Empty biome keeps the current sky")
+	var profile = FOREST.duplicate()
+	profile.sky_blend_minutes = 0.
+	check(profile.blend_sky(5.5, current, Callable(), 1.) == current, "Zero radius keeps the source")
+	profile.sky_blend_minutes = 30.
+	profile.sky_blend_by_hour = Curve.new()
+	profile.sky_blend_by_hour.add_point(Vector2(0., 1.))
+	profile.sky_blend_by_hour.add_point(Vector2(1., 1.))
+	check(profile.blend_sky(0., current, sampler, 1.).is_equal_approx((current + Vector3(24., 0., 0.)) / 3.),
+		"Neighbor hours wrap at midnight")
+
+
 func verify() -> void:
+	verify_sky_blend()
 	verify_turf_balance()
 	verify_grass_blade_color()
 	verify_overhead_clearance()
