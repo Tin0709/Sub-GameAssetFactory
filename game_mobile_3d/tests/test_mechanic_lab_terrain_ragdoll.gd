@@ -2654,6 +2654,31 @@ func check_braced_foot_turn() -> void:
 		"end_height_limit": 0.92,
 		"rebound_limit": 0.03,
 	})
+	# The two planted feet are diagonal. Their bounding rectangle hides
+	# the lateral weight shift while an arm braces against the wall.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-3.21296439933777, 0.02, -3.54524244499207),
+		"direction": Vector3(-0.444839388132095, 0.0, -0.895610392093658),
+		"yaw": 0.17023977637291,
+		"phase": 0.351585988137641,
+		"clip": &"Zombie_AS_Attack",
+		"gap_limit": 0.12,
+		"landing_tick_limit": 28,
+		"end_height_limit": 0.74,
+		"rebound_limit": 0.03,
+	})
+	# The head can also stay on a single wall as the body leans along it.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.97150622177124, 0.02, -3.81006206703186),
+		"direction": Vector3(-0.445359230041504, 0.0, -0.895352005958557),
+		"yaw": -0.226285457611084,
+		"phase": 0.00881494329869747,
+		"clip": &"Zombie_AS_Pursuit",
+		"gap_limit": 0.09,
+		"landing_tick_limit": 30,
+		"end_height_limit": 0.88,
+		"rebound_limit": 0.02,
+	})
 
 
 func run() -> void:

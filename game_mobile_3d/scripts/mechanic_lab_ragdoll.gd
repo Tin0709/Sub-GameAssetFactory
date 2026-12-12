@@ -583,25 +583,29 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 				cross_braced = true
 			if normal.dot(first_normal) < STAGGER_SINGLE_SLIP_FACE_DOT:
 				aligned_contacts = false
-	var support_offset := _stagger_support_offset(floor) if braced else Vector2.ZERO
+	var quiet_high_brace := floor_landing_confirmed and chest_height > STAGGER_TALL_BRACE_HEIGHT \
+		and absf(chest.linear_velocity.y) < STAGGER_TALL_BRACE_MAX_VERTICAL_SPEED
+	# A rectangular footprint can hide a lateral lean between diagonal foot contacts.
+	var arm_only := test_single and aligned_contacts and raised_arm_brace and not core_wall_contact
+	var support_offset := _stagger_support_offset(floor, quiet_high_brace and arm_only) if braced else Vector2.ZERO
 	var support_offset_squared := support_offset.length_squared()
 	var corner := test_corner and cross_braced and support_offset_squared >= STAGGER_CORNER_SLIP_FOOT_OFFSET ** 2
 	var wall_normal := Vector2(first_normal.x, first_normal.z).normalized()
 	var toward_wall := -support_offset.dot(wall_normal)
 	var along_wall := absf(support_offset.cross(wall_normal))
 	# An arm caught high can carry the torso when its weight has shifted along
-	# the wall. Keep head and chest contacts under the ordinary brace solve.
+	# the wall. Check the arm separately when the core is clear of the wall.
 	# Before landing confirmation, the arm must also have stopped rising and the
 	# weight shift must be mostly along the wall.
-	var quiet_high_brace := floor_landing_confirmed and chest_height > STAGGER_TALL_BRACE_HEIGHT \
-		and absf(chest.linear_velocity.y) < STAGGER_TALL_BRACE_MAX_VERTICAL_SPEED
 	var lateral_limit := STAGGER_TALL_BRACE_LATERAL_OFFSET if quiet_high_brace else STAGGER_LATERAL_SLIP_MIN_OFFSET
-	var lateral := test_single and aligned_contacts and raised_arm_brace and not core_wall_contact \
-		and along_wall >= lateral_limit \
+	var lateral := arm_only and along_wall >= lateral_limit \
 		and (floor_landing_confirmed or (arm_not_rising \
 			and along_wall >= absf(toward_wall) * STAGGER_LATERAL_SLIP_DIRECTION_RATIO))
+	# Once landed, a high torso can pivot along a single wall while its
+	# head is still resting against it. Release the feet, keeping the arm grip.
+	var leaning_core := quiet_high_brace and core_wall_contact and along_wall > STAGGER_SINGLE_SLIP_FOOT_OFFSET
 	var single := test_single and aligned_contacts \
-		and ((floor_landing_confirmed and toward_wall >= STAGGER_SINGLE_SLIP_FOOT_OFFSET) or lateral)
+		and ((floor_landing_confirmed and toward_wall >= STAGGER_SINGLE_SLIP_FOOT_OFFSET) or lateral or leaning_core)
 	var release_upper_body := _confirm_stagger_slip(support_offset_squared, chest_height, chest.linear_velocity.y, step) \
 		or _confirm_stagger_corner_slip(corner, chest_height, step)
 	var single_hold := STAGGER_LATERAL_SLIP_CONFIRM_SECONDS if lateral else STAGGER_SINGLE_SLIP_CONFIRM_SECONDS
@@ -673,7 +677,8 @@ func _confirm_stagger_single_slip(supported: bool, wall_normal: Vector2, chest_h
 	return _stagger_single_support_age + 0.00001 >= hold_seconds
 
 
-func _stagger_support_offset(floor: Node) -> Vector2:
+func _stagger_support_offset(floor: Node, measure_footprint := false) -> Vector2:
+	var footprint := PackedVector2Array()
 	var minimum := Vector2(INF, INF)
 	var maximum := Vector2(-INF, -INF)
 	for name in ["Leg.L", "Leg.R"]:
@@ -685,6 +690,8 @@ func _stagger_support_offset(floor: Node) -> Vector2:
 				continue
 			var point := state.get_contact_collider_position(index)
 			var contact := Vector2(point.x, point.z)
+			if measure_footprint:
+				footprint.append(contact)
 			minimum = minimum.min(contact)
 			maximum = maximum.max(contact)
 	if not minimum.is_finite():
@@ -698,6 +705,16 @@ func _stagger_support_offset(floor: Node) -> Vector2:
 		center += (state.transform.origin + state.center_of_mass) * part.body.mass
 		mass += part.body.mass
 	var projected := Vector2(center.x, center.z) / mass
+	if footprint.size() > 1:
+		var hull := Geometry2D.convex_hull(footprint)
+		if hull.size() > 3 and Geometry2D.is_point_in_polygon(projected, hull):
+			return Vector2.ZERO
+		var nearest := projected - hull[0]
+		for i in range(1, hull.size()):
+			var edge := Geometry2D.get_closest_point_to_segment(projected, hull[i - 1], hull[i])
+			if projected.distance_squared_to(edge) < nearest.length_squared():
+				nearest = projected - edge
+		return nearest
 	# Use a conservative footprint so a center between two contacts remains supported.
 	return projected - projected.clamp(minimum, maximum)
 
