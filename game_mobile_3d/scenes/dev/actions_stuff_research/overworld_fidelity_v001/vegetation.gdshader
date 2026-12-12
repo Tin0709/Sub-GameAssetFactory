@@ -3,12 +3,9 @@ shader_type spatial;
 #include "res://materials/world_map_mist.gdshaderinc"
 #endif
 #ifdef GAF_LAB_GRASS_STENCIL
-// Write just the visible leaf footprint after the opaque scene, with zero color.
-#ifdef GAF_GRASS_EDGE_SAMPLING
-render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled, fog_disabled, alpha_to_coverage_and_one;
-#else
+// Keep the filtered leaf mask and depth test, but only the visible grass
+// should apply alpha-to-coverage. Reapplying it here darkens MSAA edges.
 render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
-#endif
 stencil_mode write, compare_always, 123;
 uniform vec4 lab_grass_stencil_window;
 #elif defined(GAF_GRASS_EDGE_SAMPLING)
