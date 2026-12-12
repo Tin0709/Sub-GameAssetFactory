@@ -714,6 +714,34 @@ func check_player_pool(map: Node3D) -> void:
 	check(lamp.omni_shadow_mode == OmniLight3D.SHADOW_DUAL_PARABOLOID
 		and lamp.basis.z.is_equal_approx(Vector3.BACK), "Imported map keeps the default shadow projection")
 	var energy := lamp.light_energy
+	var air := review._settings._widgets.get("lantern_air") as HSlider
+	var balance := review._settings._widgets.get("portable_moon_balance") as HSlider
+	var sky: Environment = map.get_node("WorldEnvironment").environment
+	var moon := map.get_node("Sun") as DirectionalLight3D
+	var key := moon.light_color
+	var ambient := sky.ambient_light_color
+	check(air != null and balance != null and air.editable and balance.editable,
+		"Portable night offers independent air and light controls")
+	if air != null and balance != null:
+		var density: float = graphics._mist_sample.volume_density
+		check(is_equal_approx(graphics._mist_sample.player_light_weight, energy * profile.player_pool_scatter)
+			and is_equal_approx(graphics._mist._radius, lamp.omni_range)
+			and (graphics._mist._actor + Vector3.UP * 1.4).is_equal_approx(lamp.global_position),
+			"Warm scattering and the real lamp use the same pose and range")
+		air.drag_started.emit()
+		air.value = 0.
+		air.drag_ended.emit(true)
+		check(graphics._mist_sample.player_light_weight == 0. and graphics._mist_sample.volume_density == density
+			and lamp.light_energy == energy and ambient == sky.ambient_light_color and key == moon.light_color,
+			"Turning off scattered light leaves surface lighting and extinction alone")
+		review._settings._undo_last()
+		check(graphics._mist_sample.player_light_weight > 0. and air.value == 1., "Undo restores scattered light")
+		balance.value = 0.
+		check(sky.ambient_light_color.g > ambient.g and moon.light_color.g > key.g
+			and is_equal_approx(lamp.light_energy, profile.player_pool_energy), "Zero restores previous night sources")
+		balance.value = 1.
+		check(sky.ambient_light_color == ambient and moon.light_color == key and lamp.light_energy == energy,
+			"Night source adjustment never accumulates")
 	check(graphics._has_leaf_lamp(profile) and not graphics._has_leaf_lamp(MEADOW),
 		"Only the woodland preset opts into the leaf response on this map")
 	if leaves == null:
@@ -743,17 +771,22 @@ func check_player_pool(map: Node3D) -> void:
 	slider.value = 0.
 	slider.drag_ended.emit(true)
 	check(not lamp.visible and not lamp.shadow_enabled, "Zero intensity removes the light and its shadows")
+	check(graphics._mist_sample.player_light_weight == 0. and graphics._mist._radius > 0.,
+		"Zero lamp strength clears scatter without a zero falloff denominator")
 	review._settings._undo_last()
 	check(lamp.visible and lamp.shadow_enabled and is_equal_approx(lamp.light_energy, energy), "Undo restores both")
 	graphics.set_quality(graphics.Quality.BALANCED)
 	check(lamp.visible and not lamp.shadow_enabled and not shade.editable, "Balanced uses the unshadowed pool")
+	check(graphics._mist_sample.player_light_weight > 0., "Balanced uses the same mist emitter")
 	if ground != null:
 		check(ground._player_pool_gain == 0., "Balanced skips extra ground visibility rays")
 	graphics.set_quality(graphics.Quality.ESSENTIAL)
 	check(not lamp.visible and not slider.editable, "Essential skips player lighting")
+	check(air != null and not air.editable and not graphics._mist.visible, "Essential skips the mist emitter")
 	graphics.set_quality(graphics.Quality.FULL)
 	graphics.set_profile(MEADOW)
 	check(not lamp.visible and not lamp.shadow_enabled and not slider.editable, "No curve means no player light")
+	check(balance != null and not balance.editable and air != null and not air.editable, "Neutral biome leaves night controls inactive")
 	graphics.set_profile(profile)
 	map.set_review_view("overview")
 	check(not lamp.visible and not lamp.shadow_enabled, "Overview keeps the map free of player lighting")
@@ -762,6 +795,8 @@ func check_player_pool(map: Node3D) -> void:
 	for hour: float in [0., 24., 3., 3.75, 4.5, 19.5, 7., 12., 16.5]:
 		review.set_hour(hour)
 		check(lamp.visible == (hour in [0., 24., 3., 3.75, 19.5]), "Player light respects the biome at %s" % hour)
+		check(is_equal_approx(graphics._mist_sample.player_light_weight, lamp.light_energy * profile.player_pool_scatter),
+			"Air follows the lamp fade at %s" % hour)
 		if hour == 3.75 or hour == 19.5:
 			check(is_equal_approx(lamp.light_energy, .5 * energy), "The handoff passes through half strength")
 	check(map.get_viewport().positional_shadow_atlas_size == atlas, "Daylight restores the original atlas")
@@ -842,6 +877,8 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_lighting_scale(&"lantern", .65)
 	review.set_lighting_scale(&"night_leaf_lamp_shoulder", .42)
 	review.set_lighting_scale(&"portable_leaf_opening", .55)
+	review.set_lighting_scale(&"portable_moon_balance", .75)
+	review.set_lighting_scale(&"lantern_air", .65)
 	check(review.save_lighting_mix(recipe_path) == OK, "Portable mix saves to a test slot")
 	graphics.set_profile(MEADOW)
 	graphics.set_quality(graphics.Quality.ESSENTIAL)
@@ -851,6 +888,8 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_lighting_scale(&"lantern", .35)
 	review.set_lighting_scale(&"night_leaf_lamp_shoulder", .15)
 	review.set_lighting_scale(&"portable_leaf_opening", .25)
+	review.set_lighting_scale(&"portable_moon_balance", .35)
+	review.set_lighting_scale(&"lantern_air", .5)
 	review.set_hour(19.5)
 	var before: Dictionary = review._mix_snapshot(true)
 	check(review.load_lighting_mix(recipe_path) == OK, "Portable mix loads from a test slot")
@@ -863,6 +902,8 @@ func check_portable_recipe(map: Node3D) -> void:
 		"Leaf response survives a preset round trip independently of lamp energy")
 	check(is_equal_approx(review._lighting_scale(&"portable_leaf_opening"), .55),
 		"Leaf opening survives a preset round trip independently of leaf lighting")
+	check(is_equal_approx(review._lighting_scale(&"portable_moon_balance"), .75)
+		and is_equal_approx(review._lighting_scale(&"lantern_air"), .65), "Night and mist settings survive a round trip")
 	check(is_equal_approx(review._lighting_scale(&"source_grass_root_match"), .4), "Mix restores its slider values")
 	check(is_equal_approx(review.hour, 19.5) and is_equal_approx(graphics.weather_weight, .6),
 		"Loading a look preserves the live clock and weather")
@@ -871,6 +912,8 @@ func check_portable_recipe(map: Node3D) -> void:
 	check(graphics._profile == MEADOW and graphics.quality == graphics.Quality.ESSENTIAL
 		and is_equal_approx(review._lighting_scale(&"night_leaf_lamp_shoulder"), .15)
 		and is_equal_approx(review._lighting_scale(&"portable_leaf_opening"), .25)
+		and is_equal_approx(review._lighting_scale(&"portable_moon_balance"), .35)
+		and is_equal_approx(review._lighting_scale(&"lantern_air"), .5)
 		and is_equal_approx(review._lighting_scale(&"grass_blade_color"), .25)
 		and is_equal_approx(review._lighting_scale(&"source_grass_root_match"), .8),
 		"Undo restores the biome, quality and slider values preceding a load")
@@ -886,6 +929,7 @@ func check_portable_recipe(map: Node3D) -> void:
 		and graphics._profile == MEADOW and graphics.quality == graphics.Quality.ESSENTIAL,
 		"Slider-only recipes keep their original behavior")
 	config.set_value("recipe", "version", 260)
+	config.erase_section_key("strengths", "portable_moon_balance")
 	config.erase_section_key("strengths", "grass_blade_color")
 	config.erase_section_key("strengths", "turf_sun_balance")
 	config.erase_section_key("strengths", "sky_blend")
@@ -893,6 +937,8 @@ func check_portable_recipe(map: Node3D) -> void:
 		and review._lighting_scale(&"grass_blade_color") == 0. and review._lighting_scale(&"turf_sun_balance") == 0.,
 		"Older recipes preserve blade color and turf balance")
 	check(review._lighting_scale(&"sky_blend") == 0., "Old recipes keep the unfiltered ambient source")
+	check(review._lighting_scale(&"portable_moon_balance") == 0. and review._lighting_scale(&"lantern_air") == 0.,
+		"Old portable recipes keep the earlier moon and unlit mist")
 	DirAccess.remove_absolute(recipe_path)
 	graphics.set_profile(woodland)
 	graphics.set_quality(initial_quality)
