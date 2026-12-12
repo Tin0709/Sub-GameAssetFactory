@@ -39,6 +39,10 @@ var _settings_status: Label
 var _settings_preset: OptionButton
 var _settings_quality: OptionButton
 var _actor_ground_light: ActorGroundLight
+var _player_pool: OmniLight3D
+var _player_pool_sliders := {}
+var _pool_drag_before := 1.
+var _pool_shadow := 0.
 var _sun_course_slider: HSlider
 var _sun_course_drag_before := 1.
 var _surface_sun_slider: HSlider
@@ -246,6 +250,20 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
 					&"ambient_tint_by_hour", _ambient_tint_drag_before)))
 		parent.add_child(_ambient_tint_slider)
+
+	if _shadow_zoom_supported and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
+		for effect: StringName in [&"lantern", &"lantern_terrain_shadow"]:
+			var slider := HSlider.new()
+			slider.name = "PortablePlayerPool" if effect == &"lantern" else "PortablePlayerShadow"
+			slider.max_value = 2. if effect == &"lantern" else 1.
+			slider.step = .05
+			slider.value_changed.connect(func(value: float): _world.showcase.set_lighting_scale(effect, value))
+			slider.drag_started.connect(func(): _pool_drag_before = _world.showcase._lighting_scale(effect))
+			slider.drag_ended.connect(func(changed: bool):
+				if changed:
+					_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(effect, _pool_drag_before)))
+			_player_pool_sliders[effect] = slider
+			parent.add_child(slider)
 
 	if _has_actor_ground_settings():
 		_actor_ground_slider = HSlider.new()
@@ -507,6 +525,11 @@ func _refresh_settings() -> void:
 	if _ambient_tint_slider != null:
 		_ambient_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 		_ambient_tint_slider.editable = _profile.ambient_tint_by_hour != null and _world.look.stage == 2
+	for effect: StringName in _player_pool_sliders:
+		var slider: HSlider = _player_pool_sliders[effect]
+		slider.set_value_no_signal(_world.showcase._lighting_scale(effect))
+		slider.editable = _profile.player_pool_by_hour != null and quality != Quality.ESSENTIAL \
+			and (effect == &"lantern" or (quality == Quality.FULL and _profile.lantern_terrain_shadow > 0.))
 	if _actor_ground_slider != null:
 		_actor_ground_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_ground_light"))
 		_actor_ground_slider.editable = quality != Quality.ESSENTIAL and _profile.actor_ground_light_by_hour != null \
@@ -854,6 +877,49 @@ func _update_shadow_zoom() -> void:
 	if not is_equal_approx(_shadow_blur_sun.shadow_blur, blur):
 		_shadow_blur_sun.shadow_blur = blur
 
+func refresh_player_pool() -> void:
+	_update_player_pool(_world.showcase.hour)
+	_refresh_settings()
+
+
+func _update_player_pool(hour: float) -> void:
+	var power := 0.
+	if _shadow_zoom_supported and _profile.player_pool_by_hour != null and quality != Quality.ESSENTIAL \
+			and _world.look.stage == 2 and _world.view_mode == "gameplay":
+		power = clampf(DayNight.sample_curve(_profile.player_pool_by_hour, hour / 24., 0.), 0., 1.) \
+			* _profile.player_pool_energy * _world.showcase._lighting_scale(&"lantern")
+	if not is_finite(power) or power <= 0.:
+		if _player_pool != null and _player_pool.visible:
+			_player_pool.hide()
+			_player_pool.light_energy = 0.
+			_world.showcase.apply_player_shadow(_player_pool, 0.)
+			RenderingServer.frame_pre_draw.disconnect(_follow_player)
+		return
+	if _player_pool == null:
+		_player_pool = _world.showcase.create_player_light()
+		_player_pool.omni_attenuation = 1.
+		_player_pool.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_player_pool)
+	_player_pool.light_color = _profile.player_pool_color
+	_player_pool.light_energy = power
+	_player_pool.omni_range = clampf(_profile.player_pool_radius, 3., 12.)
+	_pool_shadow = clampf(_profile.lantern_terrain_shadow, 0., 1.) \
+		* _world.showcase._lighting_scale(&"lantern_terrain_shadow") if quality == Quality.FULL else 0.
+	if not _player_pool.visible:
+		_player_pool.show()
+		RenderingServer.frame_pre_draw.connect(_follow_player)
+	_follow_player()
+
+
+func _follow_player() -> void:
+	# Follow the final interpolated pose, including when both the clock and weather are paused.
+	var review = _world.showcase
+	_player_pool.global_position = _world.presentation.player_position() \
+		+ Vector3.UP * (review.LANTERN_REST_HEIGHT_M + review.LANTERN_OVERHEAD_LIFT_M)
+	var camera := _world.get_node("Camera3D") as Camera3D
+	review.apply_player_shadow(_player_pool, _pool_shadow if camera.is_current() else 0.)
+
+
 func _has_actor_ground_settings() -> bool:
 	if not ActorGroundLight.available() or _world.player.get("using_original_source") == true:
 		return false
@@ -903,6 +969,7 @@ func _update_actor_fixture_source() -> void:
 func refresh() -> void:
 	var hour: float = _world.showcase.hour
 	_update_actor_ground_light(hour)
+	_update_player_pool(hour)
 	_update_grass_root_contact()
 	_refresh_settings()
 	_update_stone_ledge()
@@ -1117,6 +1184,8 @@ func _ensure_compositor(camera: Camera3D) -> void:
 	camera.compositor = _finish_compositor
 
 func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_follow_player):
+		RenderingServer.frame_pre_draw.disconnect(_follow_player)
 	if _penumbra != null:
 		_penumbra.restore(_mist)
 	if is_instance_valid(_exterior_ground):
