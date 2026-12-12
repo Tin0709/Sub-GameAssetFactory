@@ -26,10 +26,16 @@ func check_dawn(showcase) -> void:
 	var light: OmniLight3D = showcase._player_light
 	var end: float = showcase.point_response.dawn_profile.latest_source_hour
 	var previous := INF
+	var previous_glass := INF
 	for hour in [5.5, 6.25, end - .00001, end, end + .00001, 6.75, 7., 12.]:
 		showcase.set_hour(hour)
 		check(light.light_energy <= previous, "Dawn power stays monotone at %s" % hour)
 		previous = light.light_energy
+		var glass: float = showcase._lantern_glass_scale()
+		check(glass <= previous_glass and (hour < end or glass == 0.), "Glass fades with the dawn at %s" % hour)
+		if hour == 6.25:
+			check(glass > 0. and glass < previous_glass, "Glass dims before the light switches off")
+		previous_glass = glass
 		if hour >= end:
 			check(not light.visible and light.light_energy == 0. and not light.shadow_enabled
 				and showcase._mist_sample.player_light_weight == 0., "No lamp, shadow or warm mist after dawn at %s" % hour)
@@ -41,11 +47,20 @@ func check_dawn(showcase) -> void:
 		and light.visible, "Disabling the capture restores the authored morning")
 	showcase.set_captured_lantern_dawn(true)
 	check(not light.visible, "Returning to the measured fade while parked leaves the lamp off")
+	if showcase.point_response.evening_available():
+		showcase.set_hour(18.55)
+		var rising: float = showcase._lantern_glass_scale()
+		showcase.set_hour(18.75)
+		check(rising > 0. and rising < showcase._lantern_glass_scale(), "Dusk glass rises with the first light")
 	showcase.set_hour(12.)
 
 func run() -> void:
 	check(FOREST.get(String(CONTROL)) == .32, "Forest sets the validated 0.32 EV maximum")
 	check(MEADOW.get(String(CONTROL)) == 0., "Other biomes opt into the feature explicitly")
+	check(MEADOW.lantern_glass_scale(0.) == 1., "Presets without a fade preserve the original glass")
+	check(FOREST.lantern_glass_scale(0.) == 0. and is_equal_approx(FOREST.lantern_glass_scale(.05), .5)
+		and FOREST.lantern_glass_scale(.1) == 1., "Forest fades below ten percent of phase energy")
+	check(FOREST.lantern_glass_scale(NAN) == 1., "Invalid phase cannot poison emission")
 	var world = load("res://scenes/WorldMap.tscn").instantiate()
 	root.add_child(world)
 	current_scene = world
