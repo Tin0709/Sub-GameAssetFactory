@@ -859,7 +859,7 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 		and level._uses_portable_biome() and level.stone_shelf_corners != null \
 		and RenderingServer.get_current_rendering_method() == "mobile" \
 		and original in [PRESET.ground_shader, PRESET.cutaway_shader]
-	var portable_leaf_lamp := original == PRESET.leaves_shader and stage == 2 and not _flat_lab \
+	var portable_leaf_lamp: bool = original == PRESET.leaves_shader and stage == 2 and not _flat_lab \
 		and RenderingServer.get_current_rendering_method() == &"mobile" and level._uses_portable_biome()
 	if not (direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance or plant_sky or portable_leaf_lamp): return original
 	var flat_turf := _flat_lab and direct and original == PRESET.ground_shader
