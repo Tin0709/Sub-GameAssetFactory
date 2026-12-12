@@ -241,9 +241,11 @@ Trong WorldMap, vào **L → Cài đặt → Sương & hiệu ứng → Sương 
 
 ## Độ mềm của bóng và chiều sâu không khí
 
-**Cài đặt → Đồ họa bản đồ → Nắng trên bề mặt** dùng đường cong **Surface Sun Gain By Hour** trong preset. **Rìa rừng ẩm** tăng cường độ nắng trực tiếp trên bề mặt 10% lúc 07:00 và 16:30. Trời nhiều mây vẫn giảm nắng theo preset thời tiết. Đường cong về 0 từ 10:30 đến 14:00 và từ 18:15 đến 05:45 hôm sau. Phần nắng trong sương đọc cường độ theo giờ và thời tiết trước khi nhân hệ số bề mặt.
+**Cài đặt → Đồ họa bản đồ → Nắng và trăng trên bề mặt** dùng đường cong **Surface Sun Gain By Hour** trong preset. **Rìa rừng ẩm** tăng cường độ nắng trực tiếp trên bề mặt 10% lúc 07:00 và 16:30. Trời nhiều mây vẫn giảm nắng theo preset thời tiết. Đường cong của biome này về 0 từ 10:30 đến 14:00 và từ 18:15 đến 05:45 hôm sau. Sương đọc cường độ theo giờ và thời tiết trước khi nhân hệ số bề mặt.
 
-So 0% và 100% ở bậc đá hoặc mép bóng cây. Thanh này dùng cùng mã lưu preset và Hoàn tác với mục **Nắng trên bề mặt** của Forest. Map chưa bake sương vẫn nhận hiệu chỉnh ánh sáng trên bề mặt. Preset không có curve giữ cường độ gốc.
+Trong **Forest**, đường cong giảm ánh chiếu trực tiếp sau khi pha nắng và trăng. Hiệu chỉnh bắt đầu lúc 19:30, đạt −53% từ 20:10 đến 20:40 rồi về 0 lúc 21:54. Thanh này giữ nguyên công suất đèn hông, hướng bóng, ánh trời hắt và nguồn tán xạ trong sương. Để chỉ so phần buổi tối, thử 0% và 100% lúc 20:10 tại bậc đá. Khi lưu preset, mức thanh áp dụng cho cả ngày.
+
+Để thử trên map mới, chỉnh bản sao preset biome. Trục X là giờ chia 24. Đặt Min Value của đường cong xuống −0,75 để dùng được cả giá trị âm. Trục Y là phần thay đổi so với nguồn gốc, giới hạn hiệu dụng từ −0,75 đến +0,30. Đặt điểm 0 ở cả hai đầu đoạn muốn chỉnh với tiếp tuyến ngang. Thử khi trời quang và nhiều mây, kéo thanh qua lại, Hoàn tác và nạp lại preset. Map chưa bake sương vẫn nhận hiệu chỉnh ánh sáng trên bề mặt. Preset không có đường cong giữ cường độ gốc.
 
 Preset **Rìa rừng ẩm** mở rộng vùng chuyển ở mép bóng nắng bằng bộ lọc đang có của Godot. Mở **Cài đặt → Đồ họa bản đồ → Độ mềm mép bóng theo giờ** và so 0% với 100% ở bậc đá lúc 07:00 hoặc 16:30. Mức mặc định nhân bán kính lọc với 1,32 ở buổi sáng và 1,16 ở buổi chiều, giữ độ đậm bóng theo biome. Hiệu ứng về trung tính ở 12:00, 19:30 và 22:00.
 
