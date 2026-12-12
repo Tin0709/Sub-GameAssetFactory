@@ -119,7 +119,7 @@ func check_evening_balance() -> void:
 func check_surface_key(showcase, sun: DirectionalLight3D) -> void:
 	var lamp: OmniLight3D = showcase._player_light
 	check(lamp.omni_shadow_mode == OmniLight3D.SHADOW_DUAL_PARABOLOID
-		and lamp.global_basis.z.is_equal_approx(Vector3.DOWN), "Forest keeps the lantern shadow seam horizontal")
+		and lamp.global_basis.z.is_equal_approx(Vector3.RIGHT), "Forest orients its lantern shadow split along X")
 	var slider := showcase._lighting_sliders.get(&"surface_sun") as HSlider
 	check(slider != null and slider.editable and slider.value == 1., "Forest enables the shared surface key")
 	if slider == null:

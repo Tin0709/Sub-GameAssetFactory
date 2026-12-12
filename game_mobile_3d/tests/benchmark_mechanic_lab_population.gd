@@ -652,6 +652,12 @@ func run_held_combo() -> void:
 		if defeated:
 			failures.append("%d: Player defeated after %d of %d combo ticks" % [population, tick, combo_ticks])
 			break
+		# Losing focus clears the synthetic E press. A partial workload can
+		# already have enough kills to pass the damage checks below.
+		if not lab.player._e or not lab.player.combo.held:
+			failures.append("%d: Held %s interrupted at tick %d/%d (E=%s, combo=%s)" % [
+				population, combo_weapon, tick, combo_ticks, lab.player._e, lab.player.combo.held])
+			break
 	var elapsed_seconds := float(Engine.get_physics_frames() - phase_started_tick) / Engine.physics_ticks_per_second
 	press_attack(false)
 	finish_phase()

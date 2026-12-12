@@ -709,7 +709,7 @@ func check_player_pool(map: Node3D) -> void:
 	if lamp == null:
 		return
 	check(lamp.omni_shadow_mode == OmniLight3D.SHADOW_DUAL_PARABOLOID
-		and lamp.global_basis.z.is_equal_approx(Vector3.DOWN), "Keep the lantern shadow seam above the floor")
+		and lamp.basis.z.is_equal_approx(Vector3.BACK), "Imported map keeps the default shadow projection")
 	var energy := lamp.light_energy
 	check(graphics._has_leaf_lamp(profile) and not graphics._has_leaf_lamp(MEADOW),
 		"Only the woodland preset opts into the leaf response on this map")

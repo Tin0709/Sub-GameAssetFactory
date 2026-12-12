@@ -50,6 +50,9 @@ const CanopyPlayerCue = preload("res://scripts/world_map_canopy_player_cue.gd")
 ## Optional private ForestA1 lamppost placement and rotation. The biome controls the light phase.
 @export var biome_path_lamp_xz := Vector2.INF
 @export var biome_path_lamp_yaw_degrees := 0.
+## Rotate the two halves of the player shadow map to keep their join off visible stair treads.
+## This affects shadow projection only. Check the result on each layout at night.
+@export_range(0., 180., 1., "degrees") var biome_lantern_shadow_yaw_degrees := 0.
 @export_group("Biome map overrides", "biome_")
 ## Starting hour on portable maps. Use -1 to inherit the preset.
 @export_range(-1., 24., .25) var biome_start_hour := -1.
