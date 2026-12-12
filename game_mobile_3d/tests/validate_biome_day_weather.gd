@@ -448,6 +448,11 @@ func verify_portable_sun_course(world: Node, light: DirectionalLight3D, env: Env
 	check(dawn_rotation.x < light.rotation_degrees.x and is_equal_approx(dawn_rotation.y, light.rotation_degrees.y),
 		"The dawn lift changes only elevation before the original azimuth transition")
 	slider.value = 1.
+	# The first two directions in the existing sunlit mist atlas precede 07:00.
+	for sample: Vector2 in [Vector2(6.5, .20590134), Vector2(6.75, .24786066)]:
+		world.showcase.set_hour(sample.x)
+		check(is_equal_approx(light.global_basis.z.y, sample.y),
+			"Woodland rejoins the baked mist elevation at %s" % sample.x)
 	for hour: float in [0., 2.5, 12., 19.5, 22.]:
 		world.showcase.set_hour(hour)
 		var active_angle := light.rotation_degrees
