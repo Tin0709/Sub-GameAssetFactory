@@ -597,7 +597,12 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 	var previous_leg := _stagger_support_leg
 	var support_offset := _stagger_support_offset(floor, quiet_high_brace and arm_only) if braced else Vector2.ZERO
 	var support_offset_squared := support_offset.length_squared()
-	var corner := test_corner and cross_braced and support_offset_squared >= STAGGER_CORNER_SLIP_FOOT_OFFSET ** 2
+	# Below the tall corner threshold, a landed torso can still hang
+	# between two wall faces with its weight far beyond the planted feet.
+	var loaded_corner := floor_landing_confirmed and test_single and core_wall_contact \
+		and support_offset_squared >= STAGGER_SINGLE_SLIP_FOOT_OFFSET ** 2
+	var corner := cross_braced and (loaded_corner or (test_corner \
+		and support_offset_squared >= STAGGER_CORNER_SLIP_FOOT_OFFSET ** 2))
 	var wall_normal := Vector2(first_normal.x, first_normal.z).normalized()
 	var toward_wall := -support_offset.dot(wall_normal)
 	var along_wall := absf(support_offset.cross(wall_normal))

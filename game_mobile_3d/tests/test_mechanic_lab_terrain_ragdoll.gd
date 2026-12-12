@@ -2821,6 +2821,21 @@ func check_slipping_foot_clearance() -> void:
 		})
 
 
+func check_stagger_split_wall_support() -> void:
+	# Head and arm on different faces, both feet planted well outside
+	# the torso's load. Landing alone should not leave the chest upright.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.506285925390774, 0.02, -3.5111735353185605),
+		"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+		"yaw": 0.6327451982635303,
+		"phase": 0.5632564814469204,
+		"clip": &"Zombie_AS_Attack",
+		"gap_limit": 0.11,
+		"landing_tick_limit": 38,
+		"end_height_limit": 0.50,
+		"rebound_limit": 0.025,
+	})
+
 func run() -> void:
 	if "--adult-stagger-wall-entry" in OS.get_cmdline_user_args():
 		await check_stagger_wall_entry()
@@ -2833,6 +2848,7 @@ func run() -> void:
 		await check_braced_foot_turn()
 		await check_stagger_support_transfer()
 		await check_slipping_foot_clearance()
+		await check_stagger_split_wall_support()
 		print("LAB_STAGGER_WALL_LANDING failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -3204,5 +3220,6 @@ func run() -> void:
 	await check_shifted_corner_shoulder()
 	await check_stagger_support_transfer()
 	await check_slipping_foot_clearance()
+	await check_stagger_split_wall_support()
 	print("MECHANIC_LAB_TERRAIN_RAGDOLL failures=", failures)
 	quit(0 if failures.is_empty() else 1)
