@@ -426,7 +426,29 @@ func verify_portable_sun_course(world: Node, light: DirectionalLight3D, env: Env
 			and light.light_energy == base_energy and env.fog_light_color == base_fog and light.light_color == base_color,
 			"Morning direction toggles independently of fog and light power at %s" % sample.x)
 		slider.value = 1.
-	for hour: float in [5.25, 12., 19.5, 22.]:
+	# Bound the projected shadow of a unit post on level ground through both
+	# handoffs, including the minutes between the control points.
+	for window in [Vector2i(150, 420), Vector2i(1065, 1170)]:
+		var longest := 0.
+		var fastest := 0.
+		var previous := -1.
+		for minute in range(window.x, window.y + 1):
+			world.showcase.set_hour(minute / 60.)
+			var incoming := light.global_basis.z.normalized()
+			var length := Vector2(incoming.x, incoming.z).length() / maxf(.001, incoming.y)
+			longest = maxf(longest, length)
+			if previous >= 0.:
+				fastest = maxf(fastest, absf(length - previous))
+			previous = length
+		check(longest <= 12. and fastest < .2,
+			"Woodland shadow length and change per minute stay bounded in %s (%.2f, %.3f)" % [window, longest, fastest])
+	world.showcase.set_hour(5.25)
+	var dawn_rotation := light.rotation_degrees
+	slider.value = 0.
+	check(dawn_rotation.x < light.rotation_degrees.x and is_equal_approx(dawn_rotation.y, light.rotation_degrees.y),
+		"The dawn lift changes only elevation before the original azimuth transition")
+	slider.value = 1.
+	for hour: float in [0., 2.5, 12., 19.5, 22.]:
 		world.showcase.set_hour(hour)
 		var active_angle := light.rotation_degrees
 		slider.value = 0.
