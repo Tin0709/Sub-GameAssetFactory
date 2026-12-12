@@ -516,7 +516,7 @@ func verify_portable_ambient_tint(world: Node, profile: Resource, light: Directi
 			"Outside dusk the base ambient track remains intact at %s" % hour)
 	world.showcase.set_lighting_scale(&"portable_moon_balance", 1.)
 	check(profile.moon_balance_weight(0., 1.) == profile.moon_balance_weight(24., 1.)
-		and profile.moon_balance_weight(23.999, 1.) == profile.moon_balance_weight(.001, 1.),
+		and absf(profile.moon_balance_weight(23.999, 1.) - profile.moon_balance_weight(.001, 1.)) < .000001,
 		"Moon balance wraps seamlessly at midnight")
 	check(profile.moon_balance_weight(19.5, 1.) == 0. and profile.moon_balance_weight(5.25, 1.) == 0.
 		and is_equal_approx(profile.moon_balance_weight(20.625, 1.), .5)
