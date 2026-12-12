@@ -103,6 +103,8 @@ const STAGGER_WALL_DESCENT_SPEED := Vector2(0.28, 1.1)
 const STAGGER_SLIP_RESTORE_CHEST_HEIGHT := 0.42
 const STAGGER_SLIP_MIN_HEAD_RISE := 0.23
 const STAGGER_SLIP_MAX_VERTICAL_SPEED := 2.7
+const STAGGER_SLIP_SKID_SPEED := 2.5
+const STAGGER_SLIP_GRIP_RAMP_SECONDS := 0.10
 const STAGGER_SLIP_FOOT_FRICTION_SCALE := 0.05
 const STAGGER_SLIP_ARM_FRICTION_SCALE := 0.25
 const STAGGER_SLIP_FOOT_OVERLAP := 0.03
@@ -542,6 +544,8 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 		if chest_height < STAGGER_SLIP_RESTORE_CHEST_HEIGHT or _body_supported_by(chest, floor) \
 				or (head.global_position.y < chest.global_position.y and _body_supported_by(head, floor)):
 			_restore_stagger_slip_friction()
+		elif not floor_landing_confirmed and not _stagger_sliding_arm.is_empty():
+			_recover_skidding_feet(floor, step)
 		return
 	if chest_height < STAGGER_SLIP_MIN_CHEST_HEIGHT \
 			or head.global_position.y - chest.global_position.y < STAGGER_SLIP_MIN_HEAD_RISE \
@@ -649,6 +653,25 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 		var part: PhysicalBone3D = bodies[name]
 		_stagger_slip_original_friction[name] = part.friction
 		part.friction *= STAGGER_SLIP_FOOT_FRICTION_SCALE if name.begins_with("Leg.") else STAGGER_SLIP_ARM_FRICTION_SCALE
+
+
+# The low friction that frees a wall brace can carry the entire body
+# sideways once the hand reaches the floor. Keep a pivoting foot free
+# to roll and regain grip only while all three contacts bear the skid.
+func _recover_skidding_feet(floor: Node, step: float) -> void:
+	var left: PhysicalBone3D = bodies["Leg.L"]
+	var right: PhysicalBone3D = bodies["Leg.R"]
+	if left.linear_velocity.slide(Vector3.UP).length_squared() <= STAGGER_SLIP_SKID_SPEED ** 2 \
+			or right.linear_velocity.slide(Vector3.UP).length_squared() <= STAGGER_SLIP_SKID_SPEED ** 2:
+		return
+	if not _body_supported_by(bodies[_stagger_sliding_arm], floor) \
+			or not _body_supported_by(left, floor) or not _body_supported_by(right, floor):
+		return
+	for foot: String in ["Leg.L", "Leg.R"]:
+		var leg: PhysicalBone3D = bodies[foot]
+		var original := _stagger_slip_original_friction[foot]
+		if leg.friction < original:
+			leg.friction = move_toward(leg.friction, original, original * step / STAGGER_SLIP_GRIP_RAMP_SECONDS)
 
 
 func _confirm_stagger_slip(support_offset_squared: float, chest_height: float,

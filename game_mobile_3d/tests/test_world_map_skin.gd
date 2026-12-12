@@ -15,6 +15,44 @@ func draw(count: int) -> void:
 		if DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw
 
+func check_canopy_shape(world) -> void:
+	const KEY := &"canopy_cue_shape"
+	var cue = world.canopy_player_cue
+	var s = world.showcase
+	var slider := s._lighting_sliders.get(KEY) as HSlider
+	check(slider != null and slider.editable and slider.value == 1., "Canopy shading is available by default")
+	if slider == null:
+		return
+	for hour in [4.5, 7., 9., 12., 16.5, 18.5, 19.5, 22.]:
+		s.set_hour(hour)
+		world.sync_canopy_player_cue()
+		var expected := hour != 12. and hour < 19.5
+		check((cue.shape_weight > 0.) == expected, "Shading follows the biome and respects Noon at %s" % hour)
+		for mat in cue._cue_materials:
+			check(is_equal_approx(mat.get_shader_parameter("shape_weight"), cue.shape_weight),
+				"Both skins receive the same cue at %s" % hour)
+	s.set_hour(9.)
+	world.sync_canopy_player_cue()
+	var coverage: float = world.grove.player_cue_weight
+	slider.value = .5
+	check(is_equal_approx(cue.shape_weight, .5) and world.grove.player_cue_weight == coverage,
+		"Live slider shades the silhouette without changing the tree opening")
+	var path := "user://test-canopy-shape-%s.cfg" % OS.get_process_id()
+	check(s.save_lighting_mix(path) == OK, "Save the canopy slider")
+	slider.value = 0.
+	check(cue.shape_weight == 0. and cue.weight > 0., "Zero restores the flat cue")
+	check(s.load_lighting_mix(path) == OK and slider.value == .5, "Reload the canopy slider")
+	var cfg := ConfigFile.new()
+	if cfg.load(path) == OK:
+		cfg.set_value("recipe", "version", 264)
+		cfg.erase_section_key("strengths", String(KEY))
+		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and slider.value == 0.,
+			"Existing presets keep their original silhouette")
+	DirAccess.remove_absolute(path)
+	s.set_lighting_scale(KEY, 1.)
+	s.set_hour(12.)
+	world.sync_canopy_player_cue()
+
 func run() -> void:
 	var world = load("res://scenes/WorldMap.tscn").instantiate()
 	root.add_child(world)
@@ -168,6 +206,8 @@ func run() -> void:
 	picker.item_selected.emit(1)
 	check(actor.get_node_or_null("KaiAppearance") == kai and kai.visible and weapon.is_visible_in_tree(),
 		"Repeat selection uses the same rig")
+	if mobile and world.canopy_player_cue.available(world):
+		check_canopy_shape(world)
 	finish(world)
 
 func finish(world: Node) -> void:

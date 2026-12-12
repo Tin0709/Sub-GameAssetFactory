@@ -2835,6 +2835,19 @@ func check_stagger_split_wall_support() -> void:
 		"end_height_limit": 0.50,
 		"rebound_limit": 0.025,
 	})
+	# A slightly later pose plants a hand between the wall and both feet.
+	# The feet should recover grip before the body fades away.
+	await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+		"target": Vector3(-2.506285925390774, 0.02, -3.5111735353185605),
+		"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+		"yaw": 0.6327451982635303,
+		"phase": 0.5642564814469204,
+		"clip": &"Zombie_AS_Attack",
+		"gap_limit": 0.11,
+		"landing_tick_limit": 68,
+		"end_height_limit": 0.63,
+		"rebound_limit": 0.025,
+	})
 
 func run() -> void:
 	if "--adult-stagger-wall-entry" in OS.get_cmdline_user_args():
