@@ -41,6 +41,8 @@ var _settings_quality: OptionButton
 var _actor_ground_light: ActorGroundLight
 var _player_pool: OmniLight3D
 var _player_pool_sliders := {}
+var _leaf_lamp_slider: HSlider
+var _leaf_lamp_strength := 0.
 var _pool_drag_before := 1.
 var _pool_shadow := 0.
 var _sun_course_slider: HSlider
@@ -256,6 +258,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 		_sky_blend_slider = _mix_slider(parent, "PortableSkyBlend", &"sky_blend")
 
 	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
+		if _world.geometry.has_imported_leaf_blocks() and _choices.any(_has_leaf_lamp):
+			_leaf_lamp_slider = _mix_slider(parent, "PortableLeafLamp", &"night_leaf_lamp_shoulder")
 		for effect: StringName in [&"lantern", &"lantern_terrain_shadow"]:
 			var slider := HSlider.new()
 			slider.name = "PortablePlayerPool" if effect == &"lantern" else "PortablePlayerShadow"
@@ -524,6 +528,9 @@ func _refresh_settings() -> void:
 	if _ambient_tint_slider != null:
 		_ambient_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 		_ambient_tint_slider.editable = _profile.ambient_tint_by_hour != null and _world.look.stage == 2
+	if _leaf_lamp_slider != null:
+		_leaf_lamp_slider.set_value_no_signal(_world.showcase._lighting_scale(&"night_leaf_lamp_shoulder"))
+		_leaf_lamp_slider.editable = _has_leaf_lamp(_profile) and quality != Quality.ESSENTIAL and _world.look.stage == 2
 	for effect: StringName in _player_pool_sliders:
 		var slider: HSlider = _player_pool_sliders[effect]
 		slider.set_value_no_signal(_world.showcase._lighting_scale(effect))
@@ -906,14 +913,20 @@ func refresh_player_pool() -> void:
 	_refresh_settings()
 
 
+func _has_leaf_lamp(profile: Profile) -> bool:
+	return profile.player_pool_by_hour != null and is_finite(profile.night_leaf_lamp_shoulder_strength) \
+		and profile.night_leaf_lamp_shoulder_strength > 0.
+
 func _update_player_pool(hour: float) -> void:
 	var power := 0.
 	if _mobile_renderer and _profile.player_pool_by_hour != null and quality != Quality.ESSENTIAL \
 			and _world.look.stage == 2 and _world.view_mode == "gameplay":
 		power = clampf(DayNight.sample_curve(_profile.player_pool_by_hour, hour / 24., 0.), 0., 1.) \
 			* _profile.player_pool_energy * _world.showcase._lighting_scale(&"lantern")
+	_leaf_lamp_strength = 0.
 	if not is_finite(power) or power <= 0.:
 		if _player_pool != null and _player_pool.visible:
+			_world.look.set_leaf_player_lamp(Vector4.ZERO)
 			if _actor_ground_light != null:
 				_actor_ground_light.set_player_pool(null, 0.)
 			_player_pool.hide()
@@ -921,6 +934,9 @@ func _update_player_pool(hour: float) -> void:
 			_world.showcase.apply_player_shadow(_player_pool, 0.)
 			RenderingServer.frame_pre_draw.disconnect(_follow_player)
 		return
+	if _world.geometry.has_imported_leaf_blocks() and _has_leaf_lamp(_profile):
+		_leaf_lamp_strength = clampf(_profile.night_leaf_lamp_shoulder_strength, 0., 1.) \
+			* _world.showcase._lighting_scale(&"night_leaf_lamp_shoulder")
 	if _player_pool == null:
 		_player_pool = _world.showcase.create_player_light()
 		_player_pool.omni_attenuation = 1.
@@ -945,6 +961,10 @@ func _follow_player() -> void:
 	var review = _world.showcase
 	_player_pool.global_position = review.overhead_light_origin()
 	var camera := _world.get_node("Camera3D") as Camera3D
+	if _world.geometry.has_imported_leaf_blocks():
+		var pos := _player_pool.global_position
+		_world.look.set_leaf_player_lamp(Vector4(pos.x, pos.y, pos.z, _leaf_lamp_strength) \
+			if _leaf_lamp_strength > 0. and camera.is_current() else Vector4.ZERO)
 	review.apply_player_shadow(_player_pool, _pool_shadow if camera.is_current() else 0.)
 
 

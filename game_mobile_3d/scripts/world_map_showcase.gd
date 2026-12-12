@@ -4149,7 +4149,7 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 	return OK
 
 func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
-	if changed_effect in [&"lantern", &"lantern_terrain_shadow"] and level.biome_controller != null:
+	if changed_effect in [&"lantern", &"lantern_terrain_shadow", &"night_leaf_lamp_shoulder"] and level.biome_controller != null:
 		level.biome_controller.refresh_player_pool()
 		return
 	if changed_effect == &"portable_shadow_edge":
