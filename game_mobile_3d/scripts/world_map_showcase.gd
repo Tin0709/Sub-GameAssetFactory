@@ -775,6 +775,9 @@ func create_player_light() -> OmniLight3D:
 	light.name = "AtmospherePlayerLight"
 	light.shadow_caster_mask = TerrainGeometry.LANTERN_TERRAIN_LAYER
 	light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+	# Keep the hemisphere seam at lamp height, away from the ground and steps below.
+	# An omni light still emits in every direction.
+	light.rotation.x = PI * .5
 	light.shadow_blur = 1.55
 	light.light_cull_mask = 1
 	light.hide()
