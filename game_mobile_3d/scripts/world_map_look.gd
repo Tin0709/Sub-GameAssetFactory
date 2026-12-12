@@ -51,6 +51,7 @@ var wind_materials: Array[ShaderMaterial]=[]
 var _ground_blended_grass: Array[ShaderMaterial] = []
 var _grass_root_contact_ev := 0.
 var _grass_blade_gain := Vector3.ONE
+var _turf_direct_lift := 0.
 var travelling_breeze := true
 var oak_crown_wind := true
 var segment_passage_height := true
@@ -562,7 +563,13 @@ func configure_path_materials() -> void:
 func grass_root_contact_ready() -> bool:
 	return not _ground_blended_grass.is_empty()
 
-func set_grass_palette(contact: float, blades: Vector3) -> void:
+func set_grass_palette(contact: float, blades: Vector3, lift: float) -> void:
+	if lift != _turf_direct_lift:
+		_turf_direct_lift = lift
+		for item: Array in terrain_materials:
+			var ground: ShaderMaterial = item[3]
+			if ground.get_shader_parameter("ground_grade") == 1:
+				ground.set_shader_parameter("portable_turf_direct_lift", lift)
 	if contact == _grass_root_contact_ev and blades == _grass_blade_gain:
 		return
 	_grass_root_contact_ev = contact

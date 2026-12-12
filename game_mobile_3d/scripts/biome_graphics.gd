@@ -73,6 +73,7 @@ var _wall_sky_tint_before := 1.
 var _terrain_irradiance_before := 1.
 var _grass_root_contact_slider: HSlider
 var _grass_blade_slider: HSlider
+var _turf_balance_slider: HSlider
 var _penumbra_before := 1.
 var _stone_ledge_drag_before := 1.
 var _stone_ledge_occlusion := 0.
@@ -393,6 +394,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 			_grass_root_contact_slider = _grass_slider(parent, "PortableGrassRootContact", &"source_grass_root_match")
 		if _choices.any(func(profile: Profile) -> bool: return profile.grass_blade_by_hour != null):
 			_grass_blade_slider = _grass_slider(parent, "PortableGrassBlade", &"grass_blade_color")
+		if _choices.any(func(profile: Profile) -> bool: return profile.has_turf_balance()):
+			_turf_balance_slider = _grass_slider(parent, "PortableTurfBalance", &"turf_sun_balance")
 
 	if not _mist_light_binding.is_empty():
 		_mist_visibility_slider = HSlider.new()
@@ -583,6 +586,9 @@ func _refresh_settings() -> void:
 	if _grass_blade_slider != null:
 		_grass_blade_slider.set_value_no_signal(_world.showcase._lighting_scale(&"grass_blade_color"))
 		_grass_blade_slider.editable = _grass_palette_available() and _profile.grass_blade_by_hour != null
+	if _turf_balance_slider != null:
+		_turf_balance_slider.set_value_no_signal(_world.showcase._lighting_scale(&"turf_sun_balance"))
+		_turf_balance_slider.editable = _grass_palette_available() and _profile.has_turf_balance()
 
 func _grass_slider(parent: VBoxContainer, node_name: String, effect: StringName) -> HSlider:
 	var slider := HSlider.new()
@@ -606,12 +612,15 @@ func _grass_palette_available() -> bool:
 func _update_grass_root_contact() -> void:
 	var contact := 0.
 	var blades := Vector3.ONE
+	var lift := 0.
 	if _grass_palette_available():
 		var hour: float = _world.showcase.hour
 		var amount := DayNight.sample_curve(_profile.grass_root_contact_by_hour, fposmod(hour, 24.) / 24., 0.)
 		contact = clampf(amount, 0., .6) * _world.showcase._lighting_scale(&"source_grass_root_match")
 		blades = _profile.grass_blade_gain(hour, _world.showcase._lighting_scale(&"grass_blade_color"))
-	_world.look.set_grass_palette(contact, blades)
+		var weight := _profile.turf_balance_weight(hour, weather_weight, _world.showcase._lighting_scale(&"turf_sun_balance"))
+		lift = _profile.turf_balance_lift(hour, weight)
+	_world.look.set_grass_palette(contact, blades, lift)
 
 func refresh_grass_root_contact_settings() -> void:
 	_update_grass_root_contact()

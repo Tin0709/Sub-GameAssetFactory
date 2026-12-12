@@ -48,6 +48,9 @@ render_mode cull_disabled, diffuse_burley;
 #endif
 varying vec3 surface_world;
 varying float surface_top;
+#ifndef GAF_WORLD_SPATIAL_TERRAIN
+uniform float portable_turf_direct_lift = 0.0;
+#endif
 varying vec3 surface_normal;
 #ifdef GAF_WORLD_TERRAIN_SKY
 varying float terrain_sky_factor;
@@ -198,6 +201,16 @@ void fragment() {
 	float local_visibility = AO;
 #endif
 	EMISSION += gaf_local_environment_delta(ALBEDO, METALLIC, surface_world, surface_normal) * local_visibility;
+	if (portable_turf_direct_lift > 0.0 && ground_grade == 1 && surface_top > .998) {
+		// Preserve diffuse sky (albedo * AO) and existing contact attenuation.
+		// The standard light path still provides the shadow mask.
+		float green = smoothstep(1.08, 1.30, ALBEDO.g / max(.001, max(ALBEDO.r, ALBEDO.b)));
+		float gain = 1.0 + portable_turf_direct_lift * green;
+		float previous = AO;
+		ALBEDO *= gain;
+		AO /= gain;
+		AO_LIGHT_AFFECT *= (1.0 - previous) / max(1.0 - AO, .00001);
+	}
 #endif
 #ifdef GAF_SHARED_MIST
 	FOG=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));

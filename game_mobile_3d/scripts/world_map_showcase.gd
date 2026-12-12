@@ -260,6 +260,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"canopy_ground_fill": ["Chiều sâu bóng dưới tán", 1.],
 	&"near_wall_fill": ["Chiều sâu chân vách", 1.],
 	&"stone_wall_shadow_fill": ["Chiều sâu bóng trên vách đá", 1.],
+	&"turf_sun_balance": ["Cân nắng giữa nền và lá cỏ", 1.],
 	&"turf_sun_chroma": ["Sắc nắng trên cỏ và mặt cỏ", 1.],
 	&"turf_afternoon_sun_balance": ["Nắng chiều trên nền xanh", 1.],
 	&"grass_direct_light": ["Nắng trên lá cỏ", 1.],
@@ -425,7 +426,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 261
+const LIGHTING_MIX_VERSION := 262
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -1896,6 +1897,9 @@ func _sync_turf_sun_controls() -> void:
 	var previous: HSlider = _lighting_sliders.get(&"turf_sun_chroma")
 	if previous != null:
 		previous.editable = not _balanced_preview and _turf_sun_chroma_available()
+	var balance: HSlider = _lighting_sliders.get(&"turf_sun_balance")
+	if balance != null:
+		balance.editable = not _balanced_preview and _turf_sun_chroma_available() and _biome_profile.has_turf_balance()
 	var afternoon: HSlider = _lighting_sliders.get(&"turf_afternoon_sun_balance")
 	if afternoon != null:
 		afternoon.editable = not _balanced_preview and _turf_afternoon_sun_available()
@@ -1933,6 +1937,15 @@ func _sync_turf_sun_chroma() -> void:
 				var lift: Vector2 = _biome_profile.turf_afternoon_sun_lift.clamp(Vector2.ZERO, Vector2(.5, .5))
 				blue = blue.lerp(Vector2(target.y, target.w), weight)
 				lobe = lobe.lerp(Vector4(target.x, target.z, lift.x, lift.y), weight)
+			var balance: float = _biome_profile.turf_balance_weight(hour, _weather.weight, _lighting_scale(&"turf_sun_balance"))
+			if balance > 0.:
+				var offset: Vector4 = _biome_profile.turf_morning_chroma_offset.lerp(\
+					_biome_profile.turf_afternoon_chroma_offset, smoothstep(10.5, 13.5, hour))
+				if offset.is_finite():
+					blue = (blue + Vector2(offset.y, offset.w) * balance).clampf(.25, 2.)
+					lobe.x = clampf(lobe.x + offset.x * balance, .25, 2.)
+					lobe.y = clampf(lobe.y + offset.z * balance, .25, 2.)
+				lobe.z = minf(.5, lobe.z + _biome_profile.turf_balance_lift(hour, balance))
 	if state != _turf_sun_chroma:
 		_turf_sun_chroma = state
 		RenderingServer.global_shader_parameter_set("gaf_turf_sun_chroma", state)
@@ -4103,6 +4116,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 259 and effect == &"portable_shadow_edge":
 			missing_value = 0.
+		if version < 262 and effect == &"turf_sun_balance":
+			missing_value = 0.
 		if version < 261 and effect == &"grass_blade_color":
 			missing_value = 0.
 		if version < 260 and effect == &"portable_wall_sky_tint":
@@ -4136,7 +4151,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		if level.biome_controller != null:
 			level.biome_controller.refresh()
 		return
-	if changed_effect in [&"source_grass_root_match", &"grass_blade_color"] and level.biome_controller != null:
+	if changed_effect in [&"source_grass_root_match", &"grass_blade_color", &"turf_sun_balance"] and level.biome_controller != null:
 		level.biome_controller.refresh_grass_root_contact_settings()
 		return
 	if changed_effect in [&"", &"ambient_tint_by_hour", &"sun_course_adjustment", &"day_shadow_shape", &"surface_sun"] \
@@ -4395,6 +4410,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = _stone_bounce_focus_editable()
 		if effect == &"day_grass_ground_tone":
 			slider.editable = _grass_ground_tone_editable()
+		if effect == &"turf_sun_balance":
+			slider.editable = slider.editable and _turf_sun_chroma_available() and _biome_profile.has_turf_balance()
 		if effect == &"turf_sun_chroma":
 			slider.editable = slider.editable and _turf_sun_chroma_available()
 		if effect == &"turf_afternoon_sun_balance":
@@ -4614,7 +4631,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect in [&"canopy_direct_softness", &"late_canopy_sun"]:
 		_sync_canopy_direct()
 		return
-	if changed_effect in [&"turf_sun_chroma", &"turf_afternoon_sun_balance"]:
+	if changed_effect in [&"turf_sun_chroma", &"turf_afternoon_sun_balance", &"turf_sun_balance"]:
 		_sync_turf_sun_chroma()
 		return
 	if changed_effect in [&"stone_sun_warmth", &"stone_warmth_luma_trim", &"stone_afternoon_spectrum"]:

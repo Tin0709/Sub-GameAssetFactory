@@ -318,6 +318,12 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var turf_afternoon_sun_target := Vector4.ZERO
 ## Additional direct response per unit of visibility-weighted turf tint, for ground and blades.
 @export var turf_afternoon_sun_lift := Vector2.ZERO
+## Additional direct light on green ground at the morning and afternoon peaks.
+## Uses grass_blade_by_hour so the ground and blades fade together.
+@export var turf_sun_lift := Vector2.ZERO
+## Red and blue offsets for ground, then blades, on materials with separate sun lobes.
+@export var turf_morning_chroma_offset := Vector4.ZERO
+@export var turf_afternoon_chroma_offset := Vector4.ZERO
 ## Strength of the wider direct diffuse response on flower heads near midday.
 @export_range(0., 1., .01) var flower_sun_softness := 0.
 ## Rebalances the softened noon key toward sky and ground return on open flower heads.
@@ -512,6 +518,25 @@ func shadow_edge_blur_hour_scale(hour: float, strength: float = 1.) -> float:
 		return 1.
 	var gain := DayNight.sample_curve(shadow_edge_blur_by_hour, fposmod(hour, 24.) / 24., 0.)
 	return 1. + clampf(gain * strength, 0., 1.)
+
+
+func has_turf_balance() -> bool:
+	return grass_blade_by_hour != null and turf_sun_lift.is_finite() \
+		and maxf(turf_sun_lift.x, turf_sun_lift.y) > 0.
+
+
+func turf_balance_weight(hour: float, cloud: float, strength: float) -> float:
+	if not has_turf_balance() or not is_finite(hour) or not is_finite(cloud) or not is_finite(strength):
+		return 0.
+	var amount := DayNight.sample_curve(grass_blade_by_hour, fposmod(hour, 24.) / 24., 0.)
+	if not is_finite(amount):
+		return 0.
+	return clampf(amount * strength, 0., 1.) * lerpf(1., .65, clampf(cloud, 0., 1.))
+
+
+func turf_balance_lift(hour: float, weight: float) -> float:
+	var lift := lerpf(turf_sun_lift.x, turf_sun_lift.y, smoothstep(10.5, 13.5, fposmod(hour, 24.)))
+	return clampf(lift, 0., .5) * weight if is_finite(lift) else 0.
 
 
 func grass_blade_gain(hour: float, strength: float) -> Vector3:
