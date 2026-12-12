@@ -105,7 +105,7 @@ func check_evening_balance() -> void:
 	check(profile.evening_sky_color(19., sky, 0.) == sky, "Moonrise color can be disabled")
 	for h: float in [18.5, 21.]:
 		check(profile.evening_light_scale(h, 1.).is_equal_approx(Vector2(.9, .95)), "Smooth ramps on both sides")
-		var tinted := profile.evening_sky_color(h, sky, 1.)
+		var tinted: Color = profile.evening_sky_color(h, sky, 1.)
 		check(tinted.a == sky.a and linear_rgb(tinted).is_equal_approx(linear_rgb(sky) * Vector3(1., .7, .9)),
 			"Sky transmission follows the energy ramps in linear RGB")
 	profile.evening_balance_reduction = Vector2(1.1, .2)

@@ -244,7 +244,7 @@ const ITEMS := {
 		"Dàn nhịp bóng cây và đá khi trăng lên. Trước bình minh, ánh trực tiếp dịu xuống khi nguồn đổi từ trăng sang mặt trời.",
 		"So 0% với 100% từ 19:30 đến 21:00 hoặc 03:30 đến 04:30 trong Forest."],
 	"evening_balance": ["Cân bằng ánh sáng khi trăng lên", "Moonrise light balance",
-		"Giảm ánh sáng định hướng và ánh trời hắt theo giờ của biome để nền dịu hơn quanh vùng đèn. Độ sáng đèn hông giữ nguyên.",
+		"Điều chỉnh ánh sáng định hướng và màu ánh trời hắt theo giờ của biome. Trong Forest, nền cỏ dịu dần để vùng đèn ấm nổi rõ hơn. Công suất đèn hông giữ nguyên.",
 		"Trong Forest, so 0% và 100% lúc 20:10 ở bậc đá hoặc dưới tán cây. Quan sát từ 19:30 đến 21:00 khi trăng lên."],
 	"dusk_key_fade": ["Tắt nắng dần lúc chạng vạng", "Gradual sunset fade",
 		"Hạ ánh nắng trực tiếp khi trời tối dần. Preset Forest dùng cùng mức này để hướng ánh sáng trở lại về cường độ lúc 19:30 sau khi bóng xoay.",
