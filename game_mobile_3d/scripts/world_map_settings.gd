@@ -33,6 +33,7 @@ const NAMED := {
 	"PortableSkyBlend": "sky_blend",
 	"PortableTwilightSky": "twilight_sky_chroma",
 	"PortableDuskFade": "dusk_key_fade",
+	"PortableEveningBalance": "evening_balance",
 	"PortableSunCourse": "sun_course_adjustment",
 	"PortableSurfaceSun": "surface_sun",
 	"PortableDayShadow": "day_shadow_shape",
@@ -439,6 +440,7 @@ func _rebuild(_text: String = "") -> void:
 			_add_row(biome, "sky_blend")
 			_add_row(biome, "twilight_sky_chroma")
 			_add_row(biome, "dusk_key_fade")
+			_add_row(biome, "evening_balance")
 			_add_row(biome, "sun_course_adjustment")
 			_add_row(biome, "surface_sun")
 			_add_row(biome, "day_shadow_shape")

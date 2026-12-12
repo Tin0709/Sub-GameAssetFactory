@@ -61,6 +61,7 @@ var _ambient_tint_slider: HSlider
 var _sky_blend_slider: HSlider
 var _twilight_sky_slider: HSlider
 var _dusk_fade_slider: HSlider
+var _evening_balance_slider: HSlider
 var _ambient_tint_drag_before := 1.
 var _actor_ground_slider: HSlider
 var _actor_ground_drag_before := 1.
@@ -262,6 +263,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 		_twilight_sky_slider = _mix_slider(parent, "PortableTwilightSky", &"twilight_sky_chroma")
 	if _choices.any(func(profile: Profile) -> bool: return profile.has_portable_dusk_fade()):
 		_dusk_fade_slider = _mix_slider(parent, "PortableDuskFade", &"dusk_key_fade")
+	if _choices.any(func(profile: Profile) -> bool: return profile.has_evening_balance()):
+		_evening_balance_slider = _mix_slider(parent, "PortableEveningBalance", &"evening_balance")
 
 	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
 		if _world.geometry.has_imported_leaf_blocks() and _choices.any(_has_leaf_lamp):
@@ -537,6 +540,9 @@ func _refresh_settings() -> void:
 	if _dusk_fade_slider != null:
 		_dusk_fade_slider.set_value_no_signal(_world.showcase._lighting_scale(&"dusk_key_fade"))
 		_dusk_fade_slider.editable = _profile.has_portable_dusk_fade() and _world.look.stage == 2
+	if _evening_balance_slider != null:
+		_evening_balance_slider.set_value_no_signal(_world.showcase._lighting_scale(&"evening_balance"))
+		_evening_balance_slider.editable = _profile.has_evening_balance() and _world.look.stage == 2
 	if _ambient_tint_slider != null:
 		_ambient_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 		_ambient_tint_slider.editable = _profile.ambient_tint_by_hour != null and _world.look.stage == 2
@@ -1106,6 +1112,10 @@ func refresh() -> void:
 	if _profile.twilight_sky_ratio != Vector3.ZERO:
 		_profile.apply_twilight_sky(env, hour, _world.showcase._lighting_scale(&"twilight_sky_chroma"))
 	env.ambient_light_energy *= _profile.ambient_hour_scale(hour)
+	if _profile.evening_balance_reduction != Vector2.ZERO:
+		var evening := _profile.evening_light_scale(hour, _world.showcase._lighting_scale(&"evening_balance"))
+		sun.light_energy *= evening.x
+		env.ambient_light_energy *= evening.y
 	var fog_density := _profile.noon_fog_density * float(p.fog_amount) / float(_noon.fog_amount)
 	var fog_scale := DayNight.sample_curve(_profile.fog_density_by_hour, time, 1.)
 	fog_density *= maxf(0., fog_scale)
