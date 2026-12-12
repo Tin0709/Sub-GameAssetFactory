@@ -76,7 +76,8 @@ class BlenderViewTests(unittest.TestCase):
             launch.assert_not_called()
 
     def test_local_asset_libraries_open_without_bootstrap(self):
-        for key, label in (('building_asset', 'Building Asset'), ('skin', 'Skin'), ('zombies', 'Zombies')):
+        for key, label in (('building_asset', 'Building Asset'), ('skin', 'Skin'),
+                           ('player_asset', 'Player Asset'), ('zombies', 'Zombies')):
             with self.subTest(key=key):
                 blend = self.root / 'Blender BackUp' / label / f'{label}.blend'
                 blend.parent.mkdir(parents=True)

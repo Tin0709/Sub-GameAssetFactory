@@ -56,7 +56,7 @@ class LocalUITests(unittest.TestCase):
         self.assertEqual(status, 200)
         status, script = self.request('GET', '/app.js')
         self.assertEqual(status, 200)
-        for label, key in (('Zombies', 'zombies'), ('Building', 'building')):
+        for label, key in (('Zombies', 'zombies'), ('Building', 'building'), ('Player Asset', 'player_asset')):
             self.assertIn(f"'{label}': '{key}'".encode(), script)
             for action in ('shortcut', 'copy-shortcut'):
                 with self.subTest(view=key, action=action):
