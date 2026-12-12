@@ -49,7 +49,8 @@ func run() -> void:
 			press_time(true)
 			check(label != null and label.text.contains(hour), "Holding T does not skip phases")
 			if lab.showcase.forest_active():
-				check(lab.showcase.mist.effect.snapshot().ready and lab.showcase.phase_finish.active,
+				check(lab.showcase.mist != null and lab.showcase.phase_finish != null
+					and lab.showcase.mist.effect.snapshot().ready and lab.showcase.phase_finish.active,
 					"Night enables the same spatial mist and phase finishing as WorldMap")
 		if hour == "02:30" and lab.showcase.forest_active() and lab.showcase.sky_response.available():
 			var ground := lab.get_node("Ground/Mesh").material_override as ShaderMaterial
