@@ -1468,6 +1468,9 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 		if zombie._corpse_landed and landing_tick < 0:
 			landing_tick = frame
 		if zombie.ragdoll.running:
+			if pose.has("late_rise_limit") and frame == landing_tick + 2 and landing_tick >= 0:
+				for arm in ["Arm.L", "Arm.R"]:
+					check(zombie.ragdoll.bodies[arm].friction > 0.0, "Hand grip returns after the slide")
 			peak_gap = maxf(peak_gap, zombie.ragdoll.max_anchor_error())
 			floor_overlap = maxf(floor_overlap, -zombie.ragdoll.minimum_corner_y())
 			if first_shoulder_overlap < 0.0 and pose.has("first_shoulder_overlap_limit"):
@@ -2811,7 +2814,8 @@ func check_slipping_foot_clearance() -> void:
 			"clip": Zombie.ActionsStuff.ATTACK,
 			"gap_limit": 0.11,
 			"landing_tick_limit": 54,
-			"end_height_limit": 0.65,
+			# The hand should slide out rather than prop the torso on three points.
+			"end_height_limit": 0.50,
 			"late_rise_limit": 0.04,
 			"rebound_limit": 0.06,
 		})
