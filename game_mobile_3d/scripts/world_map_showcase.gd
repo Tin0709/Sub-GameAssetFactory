@@ -161,7 +161,7 @@ var _shadow_diffuse_tint := Vector3.ONE
 const LIGHTING_MIX_CONTROLS := {
 	&"day_cycle_pacing": ["Độ dài chu kỳ ngày / đêm", 1.],
 	&"sun": ["Direct sunlight", 2.],
-	&"surface_sun": ["Nắng trên bề mặt", 1.],
+	&"surface_sun": ["Nắng và trăng trên bề mặt", 1.],
 	&"surface_sky": ["Tương phản ánh trời trên nền", 1.],
 	&"overcast_phase_color": ["Giữ sắc nắng theo giờ khi nhiều mây", 1.],
 	&"overcast_shadow": ["Dịu bóng trưa nhiều mây", 1.],
@@ -1560,7 +1560,7 @@ func _apply_surface_sun(sun: DirectionalLight3D, source_energy: float) -> void:
 	var scale := 1.
 	if atmosphere_review == "combined" and _biome_profile != null and not _balanced_preview and not _flat_lab:
 		scale = _biome_profile.surface_sun_scale(hour, _lighting_scale(&"surface_sun"))
-		if scale > 1.:
+		if scale != 1.:
 			# Use the original key energy for both mist sources.
 			_forest_medium_key_energy = source_energy
 	sun.light_energy = source_energy * scale

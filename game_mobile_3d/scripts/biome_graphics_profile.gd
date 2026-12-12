@@ -40,7 +40,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var noon_sun_rotation := Vector3(-50., -38., 0.)
 @export var noon_sun_color := Color(1., .975, .925)
 @export_range(0., 4.) var noon_sun_energy := 1.5
-## Additional surface sunlight by normalized hour. Zero uses the authored key.
+## Signed directional gain on surfaces by normalized hour, after the sun/moon mix.
+## Zero keeps the authored light. Mist uses the unmodified source.
 @export var surface_sun_gain_by_hour: Curve
 ## Reduction in baked surface sky, by normalized hour. The light in the air is independent.
 @export var surface_sky_reduction_by_hour: Curve
@@ -582,10 +583,10 @@ func evening_sky_color(hour: float, color: Color, strength: float) -> Color:
 
 
 func surface_sun_scale(hour: float, strength: float = 1.) -> float:
-	if surface_sun_gain_by_hour == null or strength <= 0.:
+	if surface_sun_gain_by_hour == null or strength <= 0. or not is_finite(hour) or not is_finite(strength):
 		return 1.
 	var gain := DayNight.sample_curve(surface_sun_gain_by_hour, fposmod(hour, 24.) / 24., 0.)
-	return 1. + clampf(gain * strength, 0., .30)
+	return 1. + clampf(gain * strength, -.75, .30) if is_finite(gain) else 1.
 
 
 func shadow_edge_blur_hour_scale(hour: float, strength: float = 1.) -> float:
