@@ -149,7 +149,10 @@ func check_grass_stencil(lab, selector: OptionButton, weapon: int) -> void:
 	var picker := lab.get_node("HUD/ImpactFxPanel/Rows/CombatStyle") as OptionButton
 	picker.select(picker.get_item_index(1))
 	picker.item_selected.emit(picker.selected)
-	lab.camera.size = 6.5
+	# Catch the violet tail over grass once the Sabre arc has filled out.
+	var check_tail: bool = weapon == lab.Weapon.SABRE
+	var sample_frame := 7 if check_tail else 5
+	lab.camera.size = 8.5 if check_tail else 6.5
 	root.scaling_3d_scale = 0.75
 	root.msaa_3d = Viewport.MSAA_2X
 	for i in 22:
@@ -163,14 +166,15 @@ func check_grass_stencil(lab, selector: OptionButton, weapon: int) -> void:
 		await RenderingServer.frame_post_draw
 		if ribbon.mesh.get_surface_count() > 0:
 			frames += 1
-		if frames == 5:
+		if frames == sample_frame:
 			break
-	if frames < 5 or ribbon.material_overlay == null or grass._active_slash_markers.is_empty():
+	if frames < sample_frame or ribbon.material_overlay == null or grass._active_slash_markers.is_empty():
 		check(false, "Expected a visible %s arc with grass under it" % selector.get_item_text(weapon))
 		return
 	paused = true
 	var center: Vector2 = lab.camera.unproject_position((ribbon.global_transform * ribbon.get_aabb()).get_center())
-	var crop := Rect2i(Vector2i(center) - Vector2i(175, 120), Vector2i(350, 240))
+	var half := Vector2i(255, 170) if check_tail else Vector2i(175, 120)
+	var crop := Rect2i(Vector2i(center) - half, half * 2)
 	var full := await grass_pixels(crop)
 	ribbon.hide()
 	var marked := await grass_pixels(crop)
@@ -184,14 +188,27 @@ func check_grass_stencil(lab, selector: OptionButton, weapon: int) -> void:
 	paused = false
 	var changed := 0
 	var recovered := 0
+	var dimmed := 0
+	var bright := 0
 	for i in range(0, clean.size(), 4):
 		for c in 3:
 			if absi(clean[i+c] - marked[i+c]) >= 8:
 				changed += 1
 				break
+		# Approximate Rec.709 luma in the viewport's own 8-bit output.
+		# Compare against an unmarked scene so a tinted fringe counts too.
+		var gain := (54 * (int(full[i]) - clean[i])
+			+ 183 * (int(full[i+1]) - clean[i+1]) + 19 * (int(full[i+2]) - clean[i+2]))
+		if gain <= -4 * 256:
+			dimmed += 1
+		elif gain >= 65 * 256:
+			bright += 1
 		if full[i+1] - depth_only[i+1] >= 24:
 			recovered += 1
-	print("GRASS_PIXELS changed=", changed, " recovered=", recovered, " weapon=", selector.get_item_text(weapon))
+	print("GRASS_PIXELS dimmed=", dimmed, " bright=", bright, " changed=", changed, " recovered=", recovered, " weapon=", selector.get_item_text(weapon))
+	if check_tail:
+		check(bright > 750, "The Sabre sweep retains a readable bright core")
+		check(dimmed * 5 < bright, "The Sabre glow must not cast a dark sleeve on grass")
 	check(changed == 0, "The invisible marker must not darken grass around the slash")
 	check(recovered > 100, "The slash must recover bright pixels hidden by the grass")
 

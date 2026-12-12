@@ -76,17 +76,21 @@ void fragment() {
 		float chord = 2.0 * clamp(sweep, 0.0, 1.0) - 1.0;
 		float bow = 2.0 * sqrt(1.0 - 0.75 * chord * chord) - 1.0;
 		float width_scale = mix(0.76, 1.08, smoothstep(0.0, 1.0, bow));
+		// Narrow the fading tail without displacing the arc or flattening the caps.
+		width_scale *= 1.0 - 0.30 * smoothstep(0.22, 0.88, age);
 		float width = neon_arc_band.y * width_scale;
 		float across = (UV.x - neon_arc_band.x) / width;
 		float end = max(0.0, 1.0 - min(UV2.x, UV2.y) / width_scale);
 		float profile = length(vec2(across, end));
 		// The core and halo share cap centers, with a smaller radius for the core.
-		float core_radius = mix(0.38, 0.46, bow);
+		float core_radius = mix(0.38, 0.47, bow);
 		float core = (1.0 - smoothstep(core_radius * 0.38, core_radius, profile)) * mix(0.53, 1.0, leading);
-		float halo = 1.0 - smoothstep(0.18, 0.99, profile);
+		float halo = 1.0 - smoothstep(0.12, 0.94, profile);
 		vec3 tint = lab_neon_hue(neon_palette, leading);
-		ALBEDO = mix(tint, vec3(2.4, 2.34, 2.26), core * 0.92);
-		ALPHA = min(COLOR.a * (halo * 1.32 + core * 1.44), 0.96);
+		// Keep the luminous edge translucent so grass shows through the falloff.
+		float energy = halo * halo;
+		ALBEDO = mix(tint * 1.78, vec3(2.4, 2.34, 2.26), core * 0.92);
+		ALPHA = min(COLOR.a * (energy * 0.82 + core * 2.04), 0.96);
 	} else if (UV.y < 0.0 && use_source_stab) {
 		// Fit the padded alpha rectangle to the existing thrust quad.
 		// The crescent tip in the atlas points toward the blade tip (U = 1).

@@ -4724,6 +4724,9 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		return
 	if changed_effect == &"noon_sky_chroma" and (hour <= 10. or hour >= 15.):
 		return
+	if changed_effect == &"evening_balance" and (_biome_profile == null or not moonlight_enabled \
+			or _biome_profile.evening_light_scale(hour, 1.) == Vector2.ONE):
+		return
 	if changed_effect == &"overcast_phase_color":
 		if _weather_profile == null or _weather.weight <= 0. or DayNight.sample_curve(
 				_weather_profile.phase_color_by_hour, hour / 24., 1.) <= 0.:
