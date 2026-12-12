@@ -48,6 +48,29 @@ func run():
      observations.append({"size":str(size),"perspective":perspective,"mode":mode,"pixel":str(pixel),"expected":str(expected),"actual":str(c),"error":error,"opaque_parity":e})
      if error>.004 or e>.002:failures.append(observations[-1])
  # Regression: inactive shared medium must restore the real native fog path.
+ # The emitter lies below the plane. A solid layer across the grid at y=2
+ # should remove warm air above it without changing the unlit medium.
+ surface.material_override=materials[0];background.hide()
+ var lamp:=OmniLight3D.new()
+ mist.lantern_light=lamp
+ lamp.shadow_opacity=1.
+ mist.lantern_blockers=func(_source:Vector3,strength:float)->PackedByteArray:
+  var grid:=PackedFloat32Array([-6.,-5.,-6.,strength]).to_byte_array()
+  grid.resize(592)
+  for i in 144:grid.encode_u32(16+i*4,3<<14)
+  return grid
+ var signal: Array[float]=[]
+ for mode in [0,1,2,1]:
+  parameters.player_light_weight=0. if mode==0 else 1.
+  lamp.shadow_enabled=mode==2
+  mist.publish(parameters,Vector3.ZERO,0.,0.,false,8.)
+  for i in 8:await process_frame
+  await RenderingServer.frame_post_draw
+  signal.append(vp.get_texture().get_image().get_pixelv(Vector2i(vp.size/2)).r)
+ if signal[1]-signal[0]<.001 or absf(signal[2]-signal[0])>.4*(signal[1]-signal[0]) or signal[3]!=signal[1]:
+  failures.append("Terrain must occlude warm fog and release it again: "+str(signal))
+ print("MIST_LANTERN ",signal)
+ lamp.free()
  mist.hide();world.environment.fog_density=.12;world.environment.fog_depth_begin=0.;world.environment.fog_depth_end=40.;world.environment.fog_light_color=Color(.7,.4,.2)
  surface.material_override=materials[0];background.hide()
  for i in 12:await process_frame
