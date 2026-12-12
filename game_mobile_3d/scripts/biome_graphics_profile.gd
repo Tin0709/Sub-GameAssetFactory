@@ -455,6 +455,11 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var ambient_tint_ratio := Vector3.ONE
 ## Optional linear RGB ratios for negative weights. Zero uses the reciprocal of ambient_tint_ratio.
 @export var ambient_tint_negative_ratio := Vector3.ZERO
+## Start, peak and end of the indirect twilight color in local hours.
+@export var twilight_sky_hours := Vector3(19., 19.5, 20.)
+## Target linear RGB proportions before weather. Zero leaves portable skies unchanged.
+## The reference scene supplies its verified color separately.
+@export var twilight_sky_ratio := Vector3.ZERO
 @export var day_path_chroma_by_hour: Curve
 @export var fog_density_by_hour: Curve
 
@@ -591,6 +596,30 @@ func blend_sky(hour: float, current: Vector3, sample_rgb: Callable, strength: fl
 	if not before.is_finite() or not after.is_finite():
 		return current
 	return current.lerp((before + current + after) / 3., clampf(weight * strength, 0., 1.))
+
+
+func has_twilight_sky(ratio: Vector3 = twilight_sky_ratio) -> bool:
+	var h := twilight_sky_hours
+	return h.is_finite() and 0. <= h.x and h.x < h.y and h.y < h.z and h.z <= 24. \
+		and ratio.is_finite() and ratio[ratio.min_axis_index()] >= 0. and ratio.dot(LINEAR_LUMA) > .000001
+
+
+func apply_twilight_sky(env: Environment, hour: float, strength: float, ratio: Vector3 = twilight_sky_ratio) -> void:
+	var h := twilight_sky_hours
+	if hour <= h.x or hour >= h.z or not is_finite(hour) or not is_finite(strength) \
+			or strength <= 0. or not has_twilight_sky(ratio):
+		return
+	var weight := clampf(strength, 0., 1.) * smoothstep(h.x, h.y, hour) * (1. - smoothstep(h.y, h.z, hour))
+	var color := env.ambient_light_color.srgb_to_linear()
+	var rgb := Vector3(color.r, color.g, color.b)
+	var tint := ratio * (rgb.dot(LINEAR_LUMA) / ratio.dot(LINEAR_LUMA))
+	var adjusted := rgb.lerp(tint, weight)
+	if adjusted == rgb:
+		return
+	# Keep HDR energy when the normalized color would exceed the environment's color range.
+	var peak := maxf(1., adjusted[adjusted.max_axis_index()])
+	env.ambient_light_color = Color(adjusted.x / peak, adjusted.y / peak, adjusted.z / peak, color.a).linear_to_srgb()
+	env.ambient_light_energy *= peak
 
 
 func tint_ambient(hour: float, color: Color, strength: float = 1.) -> Color:

@@ -949,16 +949,9 @@ func _apply_noon_sky_chroma(env: Environment) -> void:
 	env.ambient_light_energy *= peak
 
 func _apply_twilight_sky(env: Environment) -> void:
-	if not sky_response_active or _balanced_preview or hour <= 19.0 or hour >= 20.0:
+	if not sky_response_active or _balanced_preview or _biome_profile == null or not sky_response.twilight_available():
 		return
-	var color := env.ambient_light_color.srgb_to_linear()
-	var rgb := Vector3(color.r, color.g, color.b)
-	var adjusted: Vector3 = sky_response.twilight_color(rgb, hour, _lighting_scale(&"twilight_sky_chroma"))
-	if adjusted == rgb:
-		return
-	var peak := maxf(1.0, adjusted[adjusted.max_axis_index()])
-	env.ambient_light_color = Color(adjusted.x / peak, adjusted.y / peak, adjusted.z / peak).linear_to_srgb()
-	env.ambient_light_energy *= peak
+	_biome_profile.apply_twilight_sky(env, hour, _lighting_scale(&"twilight_sky_chroma"), sky_response.twilight_rgb_to_green)
 
 func _apply_captured_key(sun:DirectionalLight3D)->void:
 	key_response_active=false

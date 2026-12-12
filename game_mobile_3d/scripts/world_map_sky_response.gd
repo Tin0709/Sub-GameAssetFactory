@@ -5,7 +5,6 @@ const SHA="a6b1e9c5111bcab8317d402ad8b0e1cc7987c1cf326e39f2da137f31bec8091b"
 const HOURS:=[0.,5.5,6.5,7.,8.,9.,10.,12.]
 const TWILIGHT_FILE := "graphics_vfx/forest_pix_capture_20261112/forest_twilight_color/twilight_sky.private.json"
 const TWILIGHT_SHA := "fbd91f0deb586b7f9d58b40e073504325e4fe5c97c568639b373cc686bd92c26"
-const LUMA := Vector3(.2126, .7152, .0722)
 var anchors:Array=[]
 var verified:=false
 var twilight_rgb_to_green := Vector3.ZERO
@@ -37,16 +36,6 @@ func available()->bool:return verified and anchors.size()==HOURS.size()
 
 func twilight_available() -> bool:
  return available() and twilight_rgb_to_green != Vector3.ZERO
-
-func twilight_color(rgb: Vector3, hour: float, strength: float) -> Vector3:
- if not twilight_available() or not is_finite(hour) or strength <= 0.0:
-  return rgb
- # WorldMap review times for the short-lived shift seen between PIX 07, 08 and 09.
- var weight := strength * smoothstep(19.0, 19.5, hour) * (1.0 - smoothstep(19.5, 20.0, hour))
- if weight <= 0.0:
-  return rgb
- var tint := twilight_rgb_to_green * (rgb.dot(LUMA) / twilight_rgb_to_green.dot(LUMA))
- return rgb.lerp(tint, weight)
 
 func sample(hour:float)->Vector3:
  if not available()or not is_finite(hour):return Vector3.ONE
