@@ -321,6 +321,17 @@ Bộ lọc chung cho Device Review và Forest F5 nội suy vị trí kết thúc
 
 **Adaptive Bloom Shadow Support By Hour** đặt tỷ lệ giữ lại ánh sáng từ các tông tối vừa trong bước lọc nguồn bloom. Mức **Đầy đủ** của preset **Rìa rừng ẩm** tăng từ 0 lúc 19:30 lên 0,54 lúc 22:00 và lùi về 0 lúc 05:15. Vào **Đồ họa bản đồ → Ánh tán mềm ban đêm** để so 0% và 100%. Lõi phát sáng mạnh và vùng gần đen giữ đường lọc gốc. Hiệu ứng dùng buffer bloom hiện hành. Profile không khai báo curve có giá trị 0.
 
+### Đèn quanh nhân vật trên map nhập
+
+Chọn preset **Rìa rừng ẩm** trong Inspector của map Litematica và chạy ở chế độ gameplay trên Godot Mobile. Đèn sáng dần từ 18:00 đến 21:00, giữ qua nửa đêm rồi tắt dần từ 03:30 đến 05:00. Độ cao nguồn sáng dùng chung với Forest ở thiết lập mặc định, cách chân nhân vật 2,71 m. Hệ thống bám tư thế hiển thị sau nội suy. Ánh sáng này hoạt động cả trên nhân vật portable chưa có mô hình đèn đeo hông.
+
+- Trong **Đồ họa bản đồ**, chỉnh **Ánh đèn quanh nhân vật** để thay cường độ hoặc kéo về 0 để xem cảnh trước khi thêm đèn. Dùng **Địa hình chắn đèn hông** để so bóng sau cột hoặc mép đá. Cả hai thanh dùng chung khóa lưu preset với Forest và hỗ trợ Hoàn tác.
+- **Đầy đủ** dùng bóng địa hình và thêm ánh đèn vào hai mẫu phản xạ nền sẵn có khi **Ánh hắt từ nền** hoạt động. Cỏ, đất và đá hắt màu riêng lên người. Nếu nguồn sáng cục bộ khác đang đổ bóng, hệ thống giữ atlas cho nguồn đó và tạm bỏ bóng của đèn người chơi.
+- **Cân bằng** giữ nguồn sáng trực tiếp, bỏ bóng đèn và phần dò tia bổ sung. **Nhẹ** và chế độ xem toàn map tắt nguồn sáng này.
+- Trong preset mới, đặt **Player Pool By Hour** theo giờ chia 24, hai đầu đường cong cùng giá trị. Chỉnh **Player Pool Energy**, **Player Pool Radius**, **Player Pool Color**, **Lantern Terrain Shadow** và **Actor Player Pool Return**. Để trống đường cong để tắt như Meadow. Phần hắt cần **Actor Ground Light By Hour**. Đèn dùng geometry và collision hiện tại, không cần tọa độ đặt đèn hoặc bake mới.
+
+Kiểm tra lúc 19:30 và 22:00, đi quanh vật cản, đổi thời tiết và chuyển sang Meadow rồi quay lại. So 07:00, 12:00, 16:30 với thanh cường độ ở 0 và 100%. Kiểm thêm lúc qua nửa đêm và bình minh bằng đồng hồ liên tục.
+
 **Ánh hắt từ nền** trong preset Rìa rừng ẩm dùng hai nguồn khuếch tán dành cho nhân vật portable. Khi mẫu ở xa rơi xuống một tầng thấp, hệ thống tìm mặt ngang gần cao độ chân hơn. Nếu phía đó thiếu điểm nền và có vách gần, hệ thống lấy nguồn nhẹ từ vách, giảm cường độ ở khoảng cách gần và chuyển dần khi nhân vật đi qua bậc. Mức Nhẹ và mốc trưa của preset giữ đường xử lý trước đó. Dùng thanh ở mục **Đồ họa bản đồ** để điều chỉnh.
 
 Trong Inspector của preset, **Actor Ground Light By Hour** tăng nhẹ ánh hắt lúc 19:30 và 22:00 để mặt và thân còn chi tiết trong vùng tối. Hiệu ứng lấy mẫu địa hình trực tiếp nên map Litematica mới dùng được ngay khi chọn Rìa rừng ẩm.
