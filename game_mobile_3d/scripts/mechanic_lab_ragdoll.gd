@@ -218,7 +218,6 @@ var _stagger_slip_friction_restored_frame := -1
 var _localize_slipping_foot_lift := false
 var _stagger_support_leg := RID()
 var _stagger_support_frame := -2
-var _stagger_transfer_frame := -2
 var _stagger_support_lean := Vector2.ZERO
 var _stagger_slip_start_chest_height := 0.0
 var _stagger_slip_original_friction: Dictionary[String, float]
@@ -277,7 +276,6 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 	_restore_stagger_slip_friction()
 	_stagger_slip_friction_restored_frame = -1
 	_stagger_support_frame = -2
-	_stagger_transfer_frame = -2
 	_stagger_roll_contact_frame = -2
 	_stagger_roll_contact_wall = RID()
 	_stagger_roll_contact_kind = StaggerRollContact.FORECAST
@@ -628,8 +626,6 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 		and support_offset_squared > STAGGER_SINGLE_SLIP_FOOT_OFFSET ** 2 \
 		and support_offset.normalized().dot(_stagger_support_lean.normalized()) >= STAGGER_WALL_ROLL_SAME_FACE_DOT \
 		and (_stagger_support_lean + support_offset).length_squared() >= (2.0 * STAGGER_SLIP_MIN_SUPPORT_OFFSET) ** 2
-	if transfer:
-		_stagger_transfer_frame = frame
 	_stagger_support_frame = frame if arm_brace else -2
 	_stagger_support_lean = support_offset
 	var release_upper_body := _confirm_stagger_slip(
@@ -638,11 +634,10 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 	var single_hold := STAGGER_LATERAL_SLIP_CONFIRM_SECONDS if lateral else STAGGER_SINGLE_SLIP_CONFIRM_SECONDS
 	if not release_upper_body and not _confirm_stagger_single_slip(single, wall_normal, chest_height, step, single_hold):
 		return
-	# While weight shifts between the feet, keep the arm on the wall.
-	# Releasing all four limbs at once can kick the torso up on impact.
-	var keep_arm_grip := (not release_upper_body and not lateral) or _stagger_transfer_frame == frame - 1
+	# Once the lean is confirmed, let the bracing arm slide with the
+	# feet. Keeping the arm planted can lift the chest on the next step.
 	for name: String in ["Arm.L", "Arm.R", "Leg.L", "Leg.R"]:
-		if keep_arm_grip and name.begins_with("Arm."):
+		if not release_upper_body and not lateral and name.begins_with("Arm."):
 			continue
 		var part: PhysicalBone3D = bodies[name]
 		_stagger_slip_original_friction[name] = part.friction

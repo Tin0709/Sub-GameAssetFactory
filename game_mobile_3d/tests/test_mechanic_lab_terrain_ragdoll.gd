@@ -1457,6 +1457,8 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 	var peak_chest_rise := 0.0
 	var landed_low := INF
 	var rebound := 0.0
+	var brace_y := INF
+	var brace_rise := 0.0
 	var first_shoulder_overlap := -1.0
 	for frame in 90:
 		await physics_frame
@@ -1473,6 +1475,10 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 				if state != null:
 					first_shoulder_overlap = zombie.ragdoll._shoulder_wall_penetration(shoulder, state)
 			var height: float = zombie.ragdoll.bodies.Chest.global_position.y
+			if pose.has("brace_rise_limit") and frame >= 24:
+				if not is_finite(brace_y):
+					brace_y = height
+				brace_rise = maxf(brace_rise, height - brace_y)
 			if is_finite(previous_chest_height):
 				peak_chest_rise = maxf(peak_chest_rise, height - previous_chest_height)
 			previous_chest_height = height
@@ -1490,6 +1496,9 @@ func check_blade_ragdoll(curved: bool, pose_id := BladeFinisherPose.ATTACK, aren
 			"The corpse descends into a low roll before expiry (chest height %.3f m)" % previous_chest_height)
 	if pose.has("rebound_limit"):
 		check(rebound < pose.rebound_limit, "The corpse rolls without a large rebound (%.3f m)" % rebound)
+	if pose.has("brace_rise_limit"):
+		check(is_finite(brace_y) and brace_rise < pose.brace_rise_limit,
+			"The torso must not climb the wall during a foot transfer (rise %.3f m)" % brace_rise)
 	if pose.has("rise_limit"):
 		check(peak_chest_rise < pose.rise_limit,
 			"A cornered leg cannot lift the whole rig in one tick (%.3f m)" % peak_chest_rise)
@@ -2717,7 +2726,9 @@ func check_braced_foot_turn() -> void:
 			"phase": 0.563909885883331,
 			"clip": &"Zombie_AS_Attack",
 			"gap_limit": 0.11,
-			"landing_tick_limit": 60,
+			# At step 24 the second foot has just taken the load.
+			"brace_rise_limit": 0.03,
+			"landing_tick_limit": 52,
 			"end_height_limit": 0.55,
 			"rebound_limit": 0.04,
 		})
