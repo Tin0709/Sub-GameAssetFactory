@@ -46,8 +46,9 @@ func run() -> void:
 			"The late-morning correction preserves the approved blue-to-green ratio")
 		check(legacy.call("tint_ambient", 7., base) == at_peak,
 			"The negative curve endpoint keeps the existing dawn color")
-		for hour in [0., 5.1, 10., 12., 16.5, 19.5, 22.]:
-			check(FOREST.call("tint_ambient", hour, base) == base, "Forest outside the morning curve is exact at %s" % hour)
+		check_tint(base, FOREST.tint_ambient(19. + 5. / 60., base), "Forest during sunset", true)
+		for hour in [0., 5.1, 10., 12., 16.5, 18.5, 19.5, 22.]:
+			check(FOREST.call("tint_ambient", hour, base) == base, "Forest outside the tint windows is exact at %s" % hour)
 		check(FOREST.call("tint_ambient", 7., base, 0.) == base, "A disabled strength is exact")
 		check(MEADOW.call("tint_ambient", 7., base) == base, "An unconfigured biome is exact")
 	var world = load("res://scenes/WorldMap.tscn").instantiate()
@@ -61,7 +62,7 @@ func run() -> void:
 		var slider := showcase._lighting_sliders.get(CONTROL) as HSlider
 		check(slider != null and slider.value == 1., "WorldMap has a default-on live slider")
 		if slider != null:
-			for hour: float in [7., 9.]:
+			for hour: float in [7., 9., 19. + 5. / 60.]:
 				for cloud: float in [0., 1.]:
 					showcase.set_weather(cloud, 0.)
 					showcase.set_hour(hour)
@@ -70,10 +71,10 @@ func run() -> void:
 					var energy := env.ambient_light_energy
 					var key := [sun.light_color, sun.light_energy, sun.rotation]
 					slider.value = 1.
-					check_tint(base, env.ambient_light_color, "Live Forest at %s, cloud %s" % [hour, cloud], hour == 9.)
+					check_tint(base, env.ambient_light_color, "Live Forest at %s, cloud %s" % [hour, cloud], hour > 7.)
 					check(env.ambient_light_energy == energy and key == [sun.light_color, sun.light_energy, sun.rotation],
 						"Live tint preserves source strength and direct key")
-			for hour: float in [12., 16.5, 19.5, 22.]:
+			for hour: float in [12., 16.5, 18.5, 19.5, 22.]:
 				showcase.set_hour(hour)
 				slider.value = 0.
 				var original := env.ambient_light_color
@@ -89,7 +90,7 @@ func run() -> void:
 				old.set_value("recipe", "version", 205)
 				old.erase_section_key("strengths", String(CONTROL))
 				check(old.save(path) == OK and showcase.load_lighting_mix(path) == OK and slider.value == 0.,
-					"Old presets retain their previous morning palette")
+					"Old presets retain their previous sky palette")
 			DirAccess.remove_absolute(path)
 	world.free()
 	await process_frame
@@ -112,6 +113,12 @@ func run() -> void:
 		original = env.ambient_light_color
 		meadow.biome_controller.set_profile(profile)
 		check_tint(original, env.ambient_light_color, "Portable Meadow route at 09:00", true)
+		meadow.biome_controller.set_profile(MEADOW)
+		meadow.showcase.set_hour(19. + 5. / 60.)
+		original = env.ambient_light_color
+		profile.ambient_tint_negative_ratio = FOREST.ambient_tint_negative_ratio
+		meadow.biome_controller.set_profile(profile)
+		check_tint(original, env.ambient_light_color, "Portable Meadow route during sunset", true)
 	meadow.free()
 	await process_frame
 	print("AMBIENT_TINT checks=", checks, " failures=", JSON.stringify(failures))
