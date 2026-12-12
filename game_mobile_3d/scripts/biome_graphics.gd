@@ -54,7 +54,7 @@ var _shadow_edge_drag_before := 1.
 var _shadow_blur_sun: DirectionalLight3D
 var _shadow_blur_base := 0.
 var _shadow_zoom_weight := 0.
-var _shadow_zoom_supported := false
+var _mobile_renderer := false
 var _ambient_tint_slider: HSlider
 var _ambient_tint_drag_before := 1.
 var _actor_ground_slider: HSlider
@@ -127,7 +127,7 @@ func setup(world: Node3D, profile: Profile, alternatives: Array[Profile]) -> voi
 		_stone_shelf_field = _world.validated_stone_shelf_corners()
 	RenderingServer.global_shader_parameter_set("gaf_stone_shelf_field", _stone_shelf_field)
 	quality = world.biome_quality
-	_shadow_zoom_supported = RenderingServer.get_current_rendering_method() == &"mobile" \
+	_mobile_renderer = RenderingServer.get_current_rendering_method() == &"mobile" \
 		and RenderingServer.get_rendering_device() != null
 	_choices.append(profile)
 	for choice in alternatives:
@@ -251,7 +251,7 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 					&"ambient_tint_by_hour", _ambient_tint_drag_before)))
 		parent.add_child(_ambient_tint_slider)
 
-	if _shadow_zoom_supported and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
+	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
 		for effect: StringName in [&"lantern", &"lantern_terrain_shadow"]:
 			var slider := HSlider.new()
 			slider.name = "PortablePlayerPool" if effect == &"lantern" else "PortablePlayerShadow"
@@ -856,7 +856,7 @@ func _has_sun_course(profile: Profile) -> bool:
 
 func _has_shadow_edge(profile: Profile) -> bool:
 	return profile.shadow_edge_blur_by_hour != null \
-		or (_shadow_zoom_supported and profile.shadow_zoom_stability_by_hour != null)
+		or (_mobile_renderer and profile.shadow_zoom_stability_by_hour != null)
 
 func _update_shadow_zoom() -> void:
 	var blur := _shadow_blur_base
@@ -884,7 +884,7 @@ func refresh_player_pool() -> void:
 
 func _update_player_pool(hour: float) -> void:
 	var power := 0.
-	if _shadow_zoom_supported and _profile.player_pool_by_hour != null and quality != Quality.ESSENTIAL \
+	if _mobile_renderer and _profile.player_pool_by_hour != null and quality != Quality.ESSENTIAL \
 			and _world.look.stage == 2 and _world.view_mode == "gameplay":
 		power = clampf(DayNight.sample_curve(_profile.player_pool_by_hour, hour / 24., 0.), 0., 1.) \
 			* _profile.player_pool_energy * _world.showcase._lighting_scale(&"lantern")
@@ -1005,7 +1005,7 @@ func refresh() -> void:
 	_shadow_blur_sun = sun
 	_shadow_blur_base = blur * (1. + _profile.day_shadow_blur_gain * shadow_shape)
 	_shadow_zoom_weight = clampf(DayNight.sample_curve(_profile.shadow_zoom_stability_by_hour, time, 0.), 0., 1.) \
-		* edge_strength if _shadow_zoom_supported else 0.
+		* edge_strength if _mobile_renderer else 0.
 	_update_shadow_zoom()
 	sun.shadow_opacity = lerpf(opacity, 1., _profile.day_shadow_opacity_mix * shadow_shape)
 	var sky := _profile.noon_sky_color * Color(p.sky) / Color(_noon.sky)

@@ -1838,7 +1838,7 @@ func _sync_lantern_terrain_shadow() -> void:
 			and level.get_node("Camera3D").is_current() and view.positional_shadow_atlas_size > 0 \
 			and _player_light.visible and _player_light.light_energy > 0.:
 		weight = clampf(_biome_profile.lantern_terrain_shadow, 0., 1.) * _lighting_scale(&"lantern_terrain_shadow")
-	apply_player_shadow(_player_light, weight
+	apply_player_shadow(_player_light, weight)
 
 
 # Shared atlas budget for the reference and portable player lights.
