@@ -247,7 +247,7 @@ const ITEMS := {
 		"Hạ ánh nắng trực tiếp khi trời tối dần. Preset Forest dùng cùng mức này để hướng ánh sáng trở lại về cường độ lúc 19:30 sau khi bóng xoay.",
 		"Ở lối rừng hoặc bậc đá, so 0% với 100%. Bật đồng hồ và quan sát tán cây từ 18:39 đến 19:30."],
 	"evening_key_response": ["Ánh trực tiếp lúc chạng vạng", "Twilight direct light", "Giảm phần ánh sáng định hướng còn sót lại khi chuyển sang đêm, theo các khung GPU Forest.", "Chọn Chạng vạng · 19:30. Kéo về 0% để xem ánh sáng trước khi chỉnh."],
-	"twilight_sky_chroma": ["Sắc ánh sáng hắt chạng vạng", "Twilight indirect tint", "Chuyển ánh sáng hắt sang tím dịu khi mặt trời vừa lặn, giữ độ sáng của nguồn.", "Chọn Chạng vạng · 19:30. So mặc định 50% với 0%."],
+	"twilight_sky_chroma": ["Sắc ánh sáng hắt chạng vạng", "Twilight indirect tint", "Đổi màu ánh trời hắt lên mặt khuất theo giờ của biome, giữ độ sáng của nguồn.", "Trong Forest, xem vùng dưới tán cây từ 18:30 đến 19:30. So mặc định 50% với 0%."],
 	"twilight_ambient": ["Hạ ánh nền chạng vạng", "Twilight ambient falloff", "Hạ nhẹ ánh sáng hắt khi trời chuyển tối để vùng đèn hông nổi rõ hơn.", "Chọn Chạng vạng · 19:30. So mức mặc định 100% với 0%."],
 	"twilight_soft_bloom": ["Ánh tán mềm chạng vạng", "Soft bloom at twilight", "Nới ánh sáng lan quanh vùng sáng khi trời vừa tối. Điều khiển Bloom chính vẫn chỉnh toàn bộ hiệu ứng.", "Chọn Chạng vạng · 19:30. So mức mặc định 100% với 0%."],
 	"night_far_air": ["Chiều sâu sương đêm", "Distant night haze", "Làm ánh sương hiện rõ hơn ở các lớp đá và cây phía xa vào ban đêm. Màu sương dịu dần lúc rạng sáng. Độ đục và ánh đèn hông có điều khiển riêng.", "Thử 0% và 100% tại 22:00 hoặc 02:30 trong chế độ Kết hợp."],

@@ -4152,7 +4152,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect in [&"source_grass_root_match", &"grass_blade_color", &"turf_sun_balance"] and level.biome_controller != null:
 		level.biome_controller.refresh_grass_root_contact_settings()
 		return
-	if changed_effect in [&"", &"ambient_tint_by_hour", &"sky_blend", &"sun_course_adjustment", &"day_shadow_shape", &"surface_sun"] \
+	if changed_effect in [&"", &"ambient_tint_by_hour", &"sky_blend", &"twilight_sky_chroma", &"sun_course_adjustment", &"day_shadow_shape", &"surface_sun"] \
 			and level.biome_controller != null:
 		level.biome_controller.refresh()
 		if changed_effect != &"":
