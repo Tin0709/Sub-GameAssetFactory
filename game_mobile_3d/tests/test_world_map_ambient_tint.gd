@@ -67,7 +67,28 @@ func check_twilight_profile() -> void:
 	check(env.ambient_light_energy > .4 and absf(linear_rgb(env.ambient_light_color).dot(LUMA) * env.ambient_light_energy - .4) < .000001,
 		"HDR normalization compensates through ambient energy")
 
+func check_dusk_key() -> void:
+	var profile := MEADOW.duplicate()
+	check(not profile.has_portable_dusk_fade(), "Meadow keeps its authored key curve by default")
+	profile.dusk_key_fade_hours = Vector2(18., 19.5)
+	profile.dusk_key_departure_shape = .18
+	for h in [Vector3(17., 18., 19.), Vector3(18., 18., 19.), Vector3(18., 19., 18.5),
+			Vector3(18., 19., 19.5), Vector3(18., NAN, 19.)]:
+		profile.dusk_shadow_handoff_hours = h
+		check(not profile.has_portable_dusk_fade() and profile.portable_dusk_scale(18.5, 1.) == 1.,
+			"Invalid dusk interval leaves the sun intact at %s" % h)
+	profile.dusk_shadow_handoff_hours = Vector3(18., 18.75, 18.85)
+	for hour: float in [0., 7., 12., 16.5, 18., 19.5, 22., NAN]:
+		check(profile.portable_dusk_scale(hour, 1.) == 1., "Unchanged sun outside dusk at %s" % hour)
+	check(is_equal_approx(profile.portable_dusk_scale(18.375, 1.), .91)
+		and is_equal_approx(profile.portable_dusk_scale(18.8, 1.), .82)
+		and is_equal_approx(profile.portable_dusk_scale(19.175, 1.), .91),
+		"Sun eases down, holds and returns to the authored curve")
+	check(profile.portable_dusk_scale(18.8, 0.) == 1. and profile.portable_dusk_scale(18.8, NAN) == 1.,
+		"Disabled and invalid strengths leave the sun intact")
+
 func run() -> void:
+	check_dusk_key()
 	check_twilight_profile()
 	check(FOREST.has_method("tint_ambient"), "Biome resources can tint the existing ambient source")
 	if FOREST.has_method("tint_ambient"):
@@ -138,6 +159,9 @@ func run() -> void:
 	var custom = meadow.biome_graphics.duplicate()
 	custom.twilight_sky_hours = FOREST.twilight_sky_hours
 	custom.twilight_sky_ratio = Vector3(1.42, 1., 1.9)
+	custom.dusk_key_fade_hours = Vector2(18., 19.5)
+	custom.dusk_shadow_handoff_hours = Vector3(18., 18.75, 18.85)
+	custom.dusk_key_departure_shape = .18
 	meadow.biome_graphics = custom
 	root.add_child(meadow)
 	current_scene = meadow
@@ -145,6 +169,22 @@ func run() -> void:
 	if FOREST.has_method("tint_ambient"):
 		var env: Environment = meadow.get_node("WorldEnvironment").environment
 		var twilight := meadow.showcase._settings._widgets.get("twilight_sky_chroma") as HSlider
+		var fade := meadow.showcase._settings._widgets.get("dusk_key_fade") as HSlider
+		check(fade != null and fade.editable and fade.value == 1., "Portable dusk slider follows the configured biome")
+		if fade != null:
+			meadow.showcase.set_hour(18.8)
+			var sun: DirectionalLight3D = meadow.get_node("Sun")
+			var before := sun.light_energy
+			var sky := [sun.rotation, env.ambient_light_color, env.ambient_light_energy]
+			var path := "user://test-dusk-key-%d.cfg" % OS.get_process_id()
+			check(meadow.showcase.save_lighting_mix(path) == OK, "Dusk strength saves in a preset")
+			fade.value = 0.
+			check(before > 0. and is_equal_approx(before, sun.light_energy * .82)
+				and sky == [sun.rotation, env.ambient_light_color, env.ambient_light_energy],
+				"Portable dusk changes only key strength without turning the sun")
+			check(meadow.showcase.load_lighting_mix(path) == OK and fade.value == 1. and sun.light_energy == before,
+				"Loading restores the dusk slider and sun immediately")
+			DirAccess.remove_absolute(path)
 		check(twilight != null and twilight.editable and twilight.value == .5, "New map offers a 50% twilight comparison")
 		if twilight != null:
 			meadow.showcase.set_hour(19.)
@@ -158,6 +198,7 @@ func run() -> void:
 			DirAccess.remove_absolute(path)
 		meadow.biome_controller.set_profile(MEADOW)
 		check(twilight != null and not twilight.editable, "An unconfigured biome disables the control")
+		check(fade != null and not fade.editable, "A biome without a fade disables the dusk slider")
 		meadow.showcase.set_hour(7.)
 		var original := env.ambient_light_color
 		var profile := MEADOW.duplicate()
