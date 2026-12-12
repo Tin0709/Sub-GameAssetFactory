@@ -216,6 +216,10 @@ var _stagger_single_start_chest_height := 0.0
 var _stagger_single_support_normal := Vector2.ZERO
 var _stagger_slip_friction_restored_frame := -1
 var _localize_slipping_foot_lift := false
+var _stagger_support_leg := RID()
+var _stagger_support_frame := -2
+var _stagger_transfer_frame := -2
+var _stagger_support_lean := Vector2.ZERO
 var _stagger_slip_start_chest_height := 0.0
 var _stagger_slip_original_friction: Dictionary[String, float]
 var _stagger_wall_brace_head_friction := -1.0
@@ -272,6 +276,8 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 	_stagger_wall_arm_poses.clear()
 	_restore_stagger_slip_friction()
 	_stagger_slip_friction_restored_frame = -1
+	_stagger_support_frame = -2
+	_stagger_transfer_frame = -2
 	_stagger_roll_contact_frame = -2
 	_stagger_roll_contact_wall = RID()
 	_stagger_roll_contact_kind = StaggerRollContact.FORECAST
@@ -587,6 +593,8 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 		and absf(chest.linear_velocity.y) < STAGGER_TALL_BRACE_MAX_VERTICAL_SPEED
 	# A rectangular footprint can hide a lateral lean between diagonal foot contacts.
 	var arm_only := test_single and aligned_contacts and raised_arm_brace and not core_wall_contact
+	# The footprint scan also records the sole supporting leg, if any.
+	var previous_leg := _stagger_support_leg
 	var support_offset := _stagger_support_offset(floor, quiet_high_brace and arm_only) if braced else Vector2.ZERO
 	var support_offset_squared := support_offset.length_squared()
 	var corner := test_corner and cross_braced and support_offset_squared >= STAGGER_CORNER_SLIP_FOOT_OFFSET ** 2
@@ -606,14 +614,35 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 	var leaning_core := quiet_high_brace and core_wall_contact and along_wall > STAGGER_SINGLE_SLIP_FOOT_OFFSET
 	var single := test_single and aligned_contacts \
 		and ((floor_landing_confirmed and toward_wall >= STAGGER_SINGLE_SLIP_FOOT_OFFSET) or lateral or leaning_core)
-	var release_upper_body := _confirm_stagger_slip(support_offset_squared, chest_height, chest.linear_velocity.y, step) \
-		or _confirm_stagger_corner_slip(corner, chest_height, step)
+
+	# A single arm can brace the fall while the loaded foot alternates.
+	# The two samples must keep leaning in the same direction. Carry the
+	# timer through that transfer only when the downward travel exceeds
+	# the shared floor lift. Release still needs an actual outside step.
+	var arm_brace := braced and not floor_landing_confirmed and _stagger_roll_brace_frame == frame \
+		and _stagger_roll_contact_kind == StaggerRollContact.ARM and chest.linear_velocity.y < 0.0 \
+		and _stagger_support_leg.is_valid()
+	var transfer := arm_brace and _stagger_support_frame == frame - 1 and previous_leg != _stagger_support_leg \
+		and -chest.linear_velocity.y * step > STAGGER_WALL_ROLL_SHARED_LIFT \
+		and _stagger_slip_support_age > 0.0 and support_offset_squared < STAGGER_SLIP_MIN_SUPPORT_OFFSET ** 2 \
+		and support_offset_squared > STAGGER_SINGLE_SLIP_FOOT_OFFSET ** 2 \
+		and support_offset.normalized().dot(_stagger_support_lean.normalized()) >= STAGGER_WALL_ROLL_SAME_FACE_DOT \
+		and (_stagger_support_lean + support_offset).length_squared() >= (2.0 * STAGGER_SLIP_MIN_SUPPORT_OFFSET) ** 2
+	if transfer:
+		_stagger_transfer_frame = frame
+	_stagger_support_frame = frame if arm_brace else -2
+	_stagger_support_lean = support_offset
+	var release_upper_body := _confirm_stagger_slip(
+		support_offset_squared, chest_height, chest.linear_velocity.y, step, transfer
+	) or _confirm_stagger_corner_slip(corner, chest_height, step)
 	var single_hold := STAGGER_LATERAL_SLIP_CONFIRM_SECONDS if lateral else STAGGER_SINGLE_SLIP_CONFIRM_SECONDS
 	if not release_upper_body and not _confirm_stagger_single_slip(single, wall_normal, chest_height, step, single_hold):
 		return
-	# Give way at the existing contacts until the torso itself can take the load.
+	# While weight shifts between the feet, keep the arm on the wall.
+	# Releasing all four limbs at once can kick the torso up on impact.
+	var keep_arm_grip := (not release_upper_body and not lateral) or _stagger_transfer_frame == frame - 1
 	for name: String in ["Arm.L", "Arm.R", "Leg.L", "Leg.R"]:
-		if not release_upper_body and not lateral and name.begins_with("Arm."):
+		if keep_arm_grip and name.begins_with("Arm."):
 			continue
 		var part: PhysicalBone3D = bodies[name]
 		_stagger_slip_original_friction[name] = part.friction
@@ -621,14 +650,14 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 
 
 func _confirm_stagger_slip(support_offset_squared: float, chest_height: float,
-		vertical_speed: float, step: float) -> bool:
+		vertical_speed: float, step: float, transfer: bool) -> bool:
 	var outside_feet := support_offset_squared >= STAGGER_SLIP_MIN_SUPPORT_OFFSET ** 2
 	# A correction can lift the torso even while its velocity points down.
 	# Let a brief foot transfer continue the check in that case.
 	var supporting_lift := _stagger_slip_support_age > 0.0 and vertical_speed <= 0.0 \
 		and chest_height > _stagger_slip_start_chest_height + FLOOR_REST_SLOP
 	var transfer_offset := STAGGER_SLIP_MIN_SUPPORT_OFFSET - STAGGER_SLIP_SUPPORT_HYSTERESIS
-	if not outside_feet and not (supporting_lift and support_offset_squared >= transfer_offset ** 2):
+	if not outside_feet and not transfer and not (supporting_lift and support_offset_squared >= transfer_offset ** 2):
 		# A foot can alternate contacts while the limb correction is still active.
 		_stagger_slip_support_age = maxf(0.0, _stagger_slip_support_age - step)
 		return false
@@ -681,8 +710,10 @@ func _stagger_support_offset(floor: Node, measure_footprint := false) -> Vector2
 	var footprint := PackedVector2Array()
 	var minimum := Vector2(INF, INF)
 	var maximum := Vector2(-INF, -INF)
+	_stagger_support_leg = RID()
 	for name in ["Leg.L", "Leg.R"]:
-		var state := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
+		var leg: RID = bodies[name].get_rid()
+		var state := PhysicsServer3D.body_get_direct_state(leg)
 		if state == null:
 			continue
 		for index in state.get_contact_count():
@@ -690,6 +721,10 @@ func _stagger_support_offset(floor: Node, measure_footprint := false) -> Vector2
 				continue
 			var point := state.get_contact_collider_position(index)
 			var contact := Vector2(point.x, point.z)
+			if not minimum.is_finite():
+				_stagger_support_leg = leg
+			elif _stagger_support_leg != leg:
+				_stagger_support_leg = RID()
 			if measure_footprint:
 				footprint.append(contact)
 			minimum = minimum.min(contact)

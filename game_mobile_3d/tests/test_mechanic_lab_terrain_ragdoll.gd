@@ -2703,6 +2703,24 @@ func check_braced_foot_turn() -> void:
 		"end_height_limit": 0.48,
 		"rebound_limit": 0.04,
 	})
+	# When the right arm braces, floor support can alternate between
+	# the two feet. A tiny spawn shift used to keep the torso climbing
+	# until the roll ran out of time. Exercise both contact sequences.
+	for target in [
+		Vector3(-2.4927312698364297, 0.02, -3.5264644317627),
+		Vector3(-2.49272926983643, 0.02, -3.5264624317627002),
+	]:
+		await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
+			"target": target,
+			"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
+			"yaw": 0.564850166320801,
+			"phase": 0.563909885883331,
+			"clip": &"Zombie_AS_Attack",
+			"gap_limit": 0.11,
+			"landing_tick_limit": 60,
+			"end_height_limit": 0.55,
+			"rebound_limit": 0.04,
+		})
 
 
 func run() -> void:
@@ -2714,19 +2732,6 @@ func run() -> void:
 	if "--adult-stagger-wall-landing" in OS.get_cmdline_user_args():
 		await check_stagger_wall_landing()
 		await check_braced_foot_turn()
-		# The long terrain sequence takes a different path here (no hip-induced
-		# overlap). Run this arm brace in the isolated wall suite to exercise it.
-		await check_blade_ragdoll(true, BladeFinisherPose.ADULT_STAGGER_WALL_FLOOR_LIFT, 2, {
-			"target": Vector3(-2.4927312698364297, 0.02, -3.5264644317627),
-			"direction": Vector3(-0.291275262832642, 0.0, -0.956639289855957),
-			"yaw": 0.564850166320801,
-			"phase": 0.563909885883331,
-			"clip": &"Zombie_AS_Attack",
-			"gap_limit": 0.11,
-			"landing_tick_limit": 69,
-			"end_height_limit": 0.62,
-			"rebound_limit": 0.04,
-		})
 		print("LAB_STAGGER_WALL_LANDING failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
