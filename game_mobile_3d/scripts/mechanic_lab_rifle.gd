@@ -322,21 +322,42 @@ func _fire(actor) -> void:
 		flat.y = 0.0
 		if not flat.is_zero_approx():
 			direction = flat.normalized()
-	var end := start + direction * REACH
-	# Cast from the character, so cover or a nearby enemy inside the prop
-	# silhouette cannot be skipped by the visual tip.
-	var query := PhysicsRayQueryParameters3D.create(start, end, 1 | 4, [actor.get_rid()])
+	var spread: float = stats.spread.move if actor.current_speed > 0.025 else stats.spread.stand
+	if actor.combat_requested:
+		spread = stats.spread.aim
+	var count := int(stats.rays)
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(start, start + direction * REACH, 1 | 4, [actor.get_rid()])
 	query.hit_from_inside = true
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	_sound("shoot", start, -11.0)
-	if not hit.is_empty():
-		end = hit.position
-		if _zombies.strike_bolt(hit, direction, _serial, profile.strike, CLIP):
-			_sound("flesh_hit", end, -15.0)
 	var tip := mount.to_global(profile.tip)
-	if (end - tip).dot(direction) <= 0.0:
-		return
-	_streak.global_position = (tip + end) * 0.5
-	_streak.global_basis = Basis.looking_at(end - tip, Vector3.UP).scaled_local(Vector3(1, 1, tip.distance_to(end)))
-	_streak.show()
+	# Sample the full fan before hit reactions change the collision scene.
+	# One contact, popup and impulse per zombie, with one audio accent per shot.
+	var contacts := {}
+	for i in count:
+		var path := Field.direction(direction, spread, shots, i, count)
+		query.to = start + path * REACH
+		var hit := space.intersect_ray(query)
+		var end := query.to
+		if not hit.is_empty():
+			end = hit.position
+			var id: int = hit.collider_id
+			if not contacts.has(id):
+				contacts[id] = {"hit": hit, "path": path, "total": 0.0}
+			contacts[id].total += Field.damage_at(stats, start.distance_to(end)) / count
+		var line := _streak if i == 0 else _extra_streaks[i - 1]
+		if (end - tip).dot(path) <= 0.0:
+			line.hide()
+			continue
+		line.global_position = (tip + end) * 0.5
+		line.global_basis = Basis.looking_at(end - tip, Vector3.UP).scaled_local(Vector3(1, 1, tip.distance_to(end)))
+		line.show()
+	var sounded := false
+	for id in contacts:
+		var contact: Dictionary = contacts[id]
+		var strike: Dictionary = profile.strike.duplicate()
+		strike.damage = maxi(1, roundi(contact.total))
+		if _zombies.strike_bolt(contact.hit, contact.path, _serial, strike, CLIP) and not sounded:
+			_sound("flesh_hit", contact.hit.position, -15.0)
+			sounded = true
 	_streak_left = 0.04
