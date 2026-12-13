@@ -47,9 +47,9 @@ func run() -> void:
 	var p = lab.player
 	var audio = lab._combat_audio
 	lab._set_combat_audio(true)
-	equip(lab.Weapon.CINDER)
+	equip(lab.Weapon.COPPER)
 	var r = p.rifle
-	check(r != null and menu.get_item_text(menu.selected) == "Cinder", "selector + local media")
+	check(r != null and menu.get_item_text(menu.selected) == "Copper", "selector + local media")
 	if r == null:
 		quit(1)
 		return
@@ -115,7 +115,7 @@ func run() -> void:
 	await ticks(4)
 	for sound in r.profile.sounds:
 		check(cues.has(StringName("rifle_" + sound)), "audio voice " + sound)
-	equip(lab.Weapon.CINDER)
+	equip(lab.Weapon.COPPER)
 	lab._set_combat_audio(false)
 	key(KEY_E, true)
 	await ticks(5)
@@ -125,7 +125,7 @@ func run() -> void:
 	await ticks(10)
 	equip(lab.Weapon.SABRE)
 	check(not r.mount.visible and p.rifle == null and r.reload_time < 0, "switch cancels reload")
-	equip(lab.Weapon.CINDER)
+	equip(lab.Weapon.COPPER)
 	check(r.ammo == 29 and p.rifle == r, "persistent ammo")
 	key(KEY_R, true, true)
 	key(KEY_R, false, true)
@@ -144,6 +144,6 @@ func run() -> void:
 	await ticks(331)
 	key(KEY_E, false)
 	check(r.shots == 32 and r.ammo == 28, "held fire resumes after reload")
-	print("CINDER_TEST failures=", failures, " audio=", cues.keys())
+	print("FIELD_SET_TEST failures=", failures, " audio=", cues.keys())
 	lab.free()
 	quit(int(failures != 0))

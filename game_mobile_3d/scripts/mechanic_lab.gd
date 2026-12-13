@@ -224,7 +224,11 @@ const FLOOR_SURFACES := ["grass", "dirt", "stone"]
 
 const Rifle := preload("res://scripts/mechanic_lab_rifle.gd")
 enum Weapon { SABRE, SWORD, CURVED_GREATSWORD, CROSS_POLLINATOR, GAUNTLETS,
-	CLEAVER, BOW, BASIC_GAUNTLETS, PICKAXE, SHOVEL, AXE, CINDER }
+	CLEAVER, BOW, BASIC_GAUNTLETS, PICKAXE, SHOVEL, AXE, FLINT, COPPER, BIRCH, MOSS, SLATE }
+const FIELD_SET := {
+	Weapon.FLINT: "Flint", Weapon.COPPER: "Copper", Weapon.BIRCH: "Birch",
+	Weapon.MOSS: "Moss", Weapon.SLATE: "Slate",
+}
 var _rifle: Rifle
 # Base radius in metres and lifetime in seconds. Some Original rims can spread
 # farther when their base footprint covers only a few render pixels.
@@ -276,7 +280,6 @@ const MELEE_HIT_FALLBACKS := {
 	],
 }
 const WEAPON_AUDIO_PREVIEWS := {
-	Weapon.CINDER: &"rifle_shoot",
 	Weapon.CROSS_POLLINATOR: &"crossbow_fire",
 	Weapon.GAUNTLETS: &"gauntlet_hit",
 	Weapon.BOW: &"bow_fire",
@@ -844,7 +847,9 @@ func _setup_weapon_selector() -> void:
 	_add_weapon_option("Pickaxe", MeleeTools.icon(MeleeTools.Tool.PICKAXE))
 	_add_weapon_option("Shovel", MeleeTools.icon(MeleeTools.Tool.SHOVEL))
 	_add_weapon_option("Axe", MeleeTools.icon(MeleeTools.Tool.AXE))
-	_add_weapon_option("Cinder", Rifle.icon(Rifle.CINDER))
+	var catalog := Rifle.manifest()
+	for label: String in FIELD_SET.values():
+		_add_weapon_option(label, Rifle.icon(catalog, label))
 	_weapon_mesh = player.model.find_child("SabrePrototypeSabre", true, false) as MeshInstance3D
 	if _weapon_mesh == null or not player.combo.native_enabled:
 		return
@@ -893,8 +898,8 @@ func _select_weapon(index: int) -> void:
 		return
 	if not _load_weapon(index):
 		$HUD/Weapon.select(_equipped_weapon)
-		if index == Weapon.CINDER:
-			$HUD/SpawnStatus.text = "Thiếu hoặc sai dữ liệu Cinder trong Guns Animation/Cinder/MechanicLab."
+		if FIELD_SET.has(index):
+			$HUD/SpawnStatus.text = "Thiếu hoặc sai dữ liệu %s trong Guns Animation/MechanicLab." % FIELD_SET[index]
 			return
 		$HUD/SpawnStatus.text = "Không tải được dữ liệu %s đã xác minh trong MD2 Research." % $HUD/Weapon.get_item_text(index)
 		return
@@ -912,7 +917,7 @@ func _select_weapon(index: int) -> void:
 	var tool: int = TOOL_TYPES.get(index, -1)
 	var tool_weapon: Dictionary = _tools.get(index, {})
 	var bow_equipped := index == Weapon.BOW
-	var rifle_equipped := index == Weapon.CINDER
+	var rifle_equipped := FIELD_SET.has(index)
 	var basic_gauntlets := index == Weapon.BASIC_GAUNTLETS
 	var gauntlets_equipped := index == Weapon.GAUNTLETS or basic_gauntlets
 	_weapon_mesh.transform = _sabre_mesh_transform
@@ -938,7 +943,7 @@ func _select_weapon(index: int) -> void:
 			blade_tip = blade_base
 			aliases = {}
 			rates = {}
-		Weapon.GAUNTLETS, Weapon.BASIC_GAUNTLETS, Weapon.BOW, Weapon.CINDER:
+		_ when gauntlets_equipped or bow_equipped or rifle_equipped:
 			blade_tip = blade_base
 			aliases = {}
 			rates = {}
@@ -1004,8 +1009,8 @@ func _select_weapon(index: int) -> void:
 			_pending_melee_pipeline_samples.remove_at(pending_trail)
 			_prepare_pipeline_sample(trail_sample)
 	var switch_point := player.global_position + Vector3.UP
-	if rifle_equipped or previous == Weapon.CINDER:
-		_rifle.equip(rifle_equipped, switch_point)
+	if rifle_equipped or FIELD_SET.has(previous):
+		_rifle.equip(FIELD_SET.get(index, ""), switch_point)
 		player.rifle = _rifle if rifle_equipped else null
 	if _combat_audio.enabled and MELEE_AUDIO_NAMES.has(index):
 		_combat_audio.prepare_melee_tool(WeaponSource.research_root(), MELEE_AUDIO_NAMES[index])
@@ -1176,15 +1181,15 @@ func _weapon_profile(index: int) -> Dictionary:
 	return _sabre_profile
 
 func _load_weapon(index: int) -> bool:
-	if index == Weapon.CINDER:
+	if FIELD_SET.has(index):
 		if _rifle != null:
-			return true
+			return _rifle.prepare_model(FIELD_SET[index])
 		var candidate := Rifle.new()
-		if not candidate.setup(self, Rifle.CINDER):
+		if not candidate.setup(self, FIELD_SET[index]):
 			candidate.free()
 			return false
 		_rifle = candidate
-		_rifle.name = "Cinder"
+		_rifle.name = "FieldSet"
 		$CombatEffects.add_child(_rifle)
 		return true
 	if index == Weapon.SABRE or (index == Weapon.SWORD and _sword_mesh != null) \
@@ -2463,7 +2468,7 @@ func _set_combat_audio(enabled: bool) -> void:
 		if not enabled:
 			_movement_audio.reset_contacts()
 	var melee_tool: StringName = MELEE_AUDIO_NAMES.get(_equipped_weapon, &"")
-	var preview: StringName = WEAPON_AUDIO_PREVIEWS.get(_equipped_weapon, &"")
+	var preview: StringName = &"rifle_shoot" if FIELD_SET.has(_equipped_weapon) else WEAPON_AUDIO_PREVIEWS.get(_equipped_weapon, &"")
 	_combat_audio.set_enabled(enabled, player.global_position + Vector3.UP, melee_tool, preview)
 	$Zombies.corpse_impact_audio_enabled = _combat_audio.enabled
 
