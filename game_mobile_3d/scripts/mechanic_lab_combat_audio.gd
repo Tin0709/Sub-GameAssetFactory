@@ -472,6 +472,7 @@ var _player_defeat_voice: AudioStreamPlayer
 var _zombie_idle_voice: AudioStreamPlayer3D
 var _zombie_idle_playing_swing := false
 var _zombie_idle_points := PackedVector3Array()
+var _idle_groups: Array[StringName] = []
 var _zombie_idle_pitch := RandomNumberGenerator.new()
 var _zombie_vocal_pitch := RandomNumberGenerator.new()
 var _next_choice: Dictionary[StringName, int] = {}
@@ -592,12 +593,14 @@ func play_weapon_contact(point: Vector3, group: StringName) -> void:
 	if enabled and group != &"":
 		_play_weapon_cue(group, point, HIT_GAIN_DB, WeaponCue.CONTACT)
 
-func zombie_reaction(point: Vector3, lethal: bool, baby := false) -> void:
+func zombie_reaction(point: Vector3, lethal: bool, baby := false, mossy := false) -> void:
 	if not enabled:
 		return
 	var reaction := &"death" if lethal else &"hurt"
 	if baby:
 		reaction = &"baby_death" if lethal else &"baby_hurt"
+	elif mossy and _groups.has(&"mossy_hurt"):
+		reaction = &"mossy_death" if lethal else &"mossy_hurt"
 	if not is_instance_valid(zombie_listener):
 		_play(reaction, point, DEATH_GAIN_DB if lethal else HURT_GAIN_DB)
 	else:
@@ -927,9 +930,45 @@ func zombie_attack(point: Vector3, contact: bool, baby := false) -> void:
 	if enabled:
 		_queue_zombie_cue(group, point, _attack_contacts if contact else _attack_windups)
 
-func zombie_telegraph(point: Vector3, baby: bool, still_pending: Callable) -> void:
+func prepare_mossy() -> bool:
+	if _groups.has(&"mossy_idle"):
+		return true
+	if not OS.has_feature("editor"):
+		return false
+	var folder := _research_root().path_join("combat_audio_cache/mossy-b-v1")
+	var path := folder.path_join("samples.json")
+	if not FileAccess.file_exists(path):
+		return false
+	var manifest = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not manifest is Dictionary:
+		return false
+	var loaded: Dictionary[StringName, Array] = {}
+	for event in ["idle", "aggro", "step", "attack", "hurt", "death"]:
+		var hashes = manifest.get(event)
+		if not hashes is Array or hashes.is_empty():
+			return false
+		var samples: Array = []
+		for i in hashes.size():
+			var file := folder.path_join("%s-%d.wav" % [event, i + 1])
+			if not FileAccess.file_exists(file) or FileAccess.get_sha256(file) != hashes[i]:
+				return false
+			var stream := AudioStreamWAV.load_from_file(file)
+			if stream == null or stream.stereo or stream.mix_rate != 24000:
+				return false
+			samples.append(stream)
+		loaded[StringName("mossy_" + event)] = samples
+	_groups.merge(loaded)
+	return true
+
+func mossy_alert(point: Vector3) -> void:
+	if enabled:
+		_queue_zombie_cue(&"mossy_aggro", point, _attack_windups)
+
+func zombie_telegraph(point: Vector3, baby: bool, still_pending: Callable, mossy := false) -> void:
 	if enabled:
 		var group := &"baby_windup" if baby else &"zombie_windup"
+		if mossy and _groups.has(&"mossy_attack"):
+			group = &"mossy_attack"
 		_queue_zombie_cue(group, point, _attack_windups, still_pending)
 
 func baby_swing(point: Vector3) -> void:
@@ -1074,10 +1113,11 @@ static func _closest_audible_points(points: PackedVector3Array, ear: Vector3, ra
 				closest.pop_back()
 	return closest
 
-func queue_zombie_idle(point: Vector3) -> void:
+func queue_zombie_idle(point: Vector3, mossy := false) -> void:
 	if not enabled or _zombie_idle_voice == null or _zombie_idle_voice.playing or not is_instance_valid(zombie_listener):
 		return
 	_zombie_idle_points.append(point)
+	_idle_groups.append(&"mossy_idle" if mossy and _groups.has(&"mossy_idle") else &"zombie_idle")
 
 func flush_zombie_idle() -> void:
 	if _zombie_idle_points.is_empty():
@@ -1085,22 +1125,26 @@ func flush_zombie_idle() -> void:
 	var nearest := _closest_audible_points(_zombie_idle_points, _zombie_listener_position(), ZOMBIE_IDLE_DISTANCE, 1)
 	if nearest.is_empty() or _zombie_idle_voice.playing:
 		_zombie_idle_points.clear()
+		_idle_groups.clear()
 		return
 	var voice := _zombie_idle_voice
-	var stream := _next_stream(&"zombie_idle")
+	var stream := _next_stream(_idle_groups[nearest[0]])
 	var cents := _zombie_idle_pitch.randf_range(ZOMBIE_PITCH_MIN_CENTS, ZOMBIE_PITCH_MAX_CENTS)
 	_zombie_idle_playing_swing = false
 	_start_spatial_voice(voice, stream, _zombie_idle_points[nearest[0]], ZOMBIE_IDLE_GAIN_DB, pow(2.0, cents / 1200.0))
 	_zombie_idle_points.clear()
+	_idle_groups.clear()
 
 func register_zombie_step_surface(surface: String, samples: Array) -> void:
 	if ZOMBIE_STEP_SURFACE_GROUPS.has(surface) and not samples.is_empty():
 		_groups[ZOMBIE_STEP_SURFACE_GROUPS[surface]] = samples
 
-func queue_zombie_step(point: Vector3, surface := "grass") -> void:
+func queue_zombie_step(point: Vector3, surface := "grass", mossy := false) -> void:
 	if not enabled or not is_instance_valid(zombie_listener):
 		return
 	var group: StringName = ZOMBIE_STEP_SURFACE_GROUPS.get(surface, &"zombie_step")
+	if mossy and _groups.has(&"mossy_step"):
+		group = &"mossy_step"
 	if not _groups.has(group):
 		group = &"zombie_step"
 	if _groups.has(group):
@@ -1150,6 +1194,7 @@ func reset() -> void:
 	_corpse_impacts.clear()
 	_corpse_impact_gains.clear()
 	_zombie_idle_points.clear()
+	_idle_groups.clear()
 	_zombie_idle_playing_swing = false
 	if _zombie_idle_voice != null:
 		_zombie_idle_voice.stop()
@@ -1386,11 +1431,11 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 	# Separate enemy attack and reaction budgets keep the weapon tails audible.
 	var pool := WEAPON_POOL
 	match group:
-		&"hurt", &"death", &"baby_hurt", &"baby_death":
+		&"hurt", &"death", &"baby_hurt", &"baby_death", &"mossy_hurt", &"mossy_death":
 			pool = REACTION_POOL
-		&"zombie_windup", &"zombie_hit", &"baby_windup", &"baby_hit", &"baby_swing":
+		&"zombie_windup", &"zombie_hit", &"baby_windup", &"baby_hit", &"baby_swing", &"mossy_attack", &"mossy_aggro":
 			pool = ATTACK_POOL
-		&"zombie_step", &"zombie_step_dirt", &"zombie_step_stone":
+		&"zombie_step", &"zombie_step_dirt", &"zombie_step_stone", &"mossy_step":
 			pool = STEP_POOL
 		&"crossbow_flight", &"bow_charged_flight", &"bow_flight":
 			pool = FLIGHT_POOL
@@ -1526,7 +1571,7 @@ func _replace_priority_slot(first: int, start: int, priority_group: StringName, 
 	# Each render flush submits the nearest cues first. Protect a nearby
 	# voice from later frames while the mixer starts its sample.
 	# Playback cues can share decoded waveforms and still have different priorities.
-	var priority := group == priority_group or group == secondary_priority
+	var priority := group == priority_group or group == secondary_priority or group == &"mossy_death"
 	var compare_onsets := is_instance_valid(zombie_listener)
 	var listener := zombie_listener.global_position if compare_onsets else Vector3.ZERO
 	var incoming_distance := point.distance_squared_to(listener)
@@ -1539,7 +1584,7 @@ func _replace_priority_slot(first: int, start: int, priority_group: StringName, 
 		var voice_index := first + slot
 		var voice := _voices[voice_index]
 		var playing_group := _voice_groups[voice_index]
-		var playing_priority := playing_group == priority_group or playing_group == secondary_priority
+		var playing_priority := playing_group == priority_group or playing_group == secondary_priority or playing_group == &"mossy_death"
 		if priority and not playing_priority:
 			if not compare_onsets:
 				return slot
