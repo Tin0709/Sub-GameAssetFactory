@@ -3429,9 +3429,11 @@ func run() -> void:
 		var capture := AudioEffectCapture.new()
 		AudioServer.add_bus_effect(bus, capture)
 		await check_overlapping_heavy_landings(audio, bus, capture)
-		AudioServer.remove_bus(bus)
 		audio.free()
 		camera.free()
+		# Match the full suite's teardown so the audio thread can release Ogg playbacks.
+		await create_timer(0.12).timeout
+		AudioServer.remove_bus(bus)
 		print("SURFACE_ONSET_BUDGET checks=", checks, " failures=", failures)
 		quit(int(not failures.is_empty()))
 		return
@@ -3439,6 +3441,7 @@ func run() -> void:
 		await check_dispatched_zombie_warning(false, true)
 		await check_dispatched_zombie_warning(true, true)
 		await check_dispatched_zombie_warning(false, false)
+		await create_timer(0.12).timeout
 		print("DISPATCHED_ZOMBIE_WARNING checks=", checks, " failures=", failures)
 		quit(int(not failures.is_empty()))
 		return
