@@ -1485,6 +1485,8 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 		_voice_groups[voice_index] = group
 	if pool == WEAPON_POOL and not _weapon_cues.is_empty():
 		_weapon_cues[slot] = weapon_cue
+	if pool == WEAPON_POOL:
+		gain += float(stream.get_meta(&"lab_trim_db", 0.0))
 	var pitch := 1.0
 	if group in PITCHED_ZOMBIE_VOCALS:
 		var cents := _zombie_vocal_pitch.randf_range(ZOMBIE_PITCH_MIN_CENTS, ZOMBIE_PITCH_MAX_CENTS)

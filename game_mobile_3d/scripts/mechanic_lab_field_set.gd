@@ -3,6 +3,12 @@ extends RefCounted
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const HASH := "c2d0428f391a24a01c4b12fd2b7566115252c3605e21dfa5abe26274ec461a5b"
 const SOUND_PREFIX := "rifle_"
+# Local, level-matched renders of the existing cues. Trim splits the difference
+# between single and repeated playback in the PESTBOUND B listening test.
+const SHOT_MIX := {
+	"Copper": {"sha256": "ebbf7808795c0e022565716c94a061dde31daa6776abaad4dc16c5302e2985ba", "trim_db": 4.0},
+	"Moss": {"sha256": "2b58d91be573cf7eed6c6d9ed408146bf65239f78b133aa5383314b775744a9f", "trim_db": 3.5},
+}
 var profiles: Dictionary
 var _folder: String
 var _streams := {}
@@ -18,6 +24,18 @@ func load_catalog(folder: String) -> bool:
 static func sound_group(label: String, cue: String) -> StringName:
 	return StringName(SOUND_PREFIX + label + "_" + cue)
 
+func _shot_mix(label: String) -> AudioStreamWAV:
+	if not SHOT_MIX.has(label):
+		return null
+	var mix: Dictionary = SHOT_MIX[label]
+	var file := Source.verified_path(_folder, "PESTBOUND B/" + label + ".wav", mix.sha256)
+	if file.is_empty():
+		return null
+	var stream := AudioStreamWAV.load_from_file(file)
+	if stream != null:
+		stream.set_meta(&"lab_trim_db", mix.trim_db)
+	return stream
+
 func load_sounds(label: String, audio) -> bool:
 	var groups := {}
 	for key: String in profiles[label].sounds:
@@ -27,11 +45,15 @@ func load_sounds(label: String, audio) -> bool:
 			var file := Source.verified_path(_folder, record[0], digest)
 			if file.is_empty():
 				return false
-			var stream := AudioStreamOggVorbis.load_from_file(file)
-			if stream == null:
-				return false
-			stream.loop = false
-			_streams[digest] = stream
+			var mix := _shot_mix(label) if key == "shoot" else null
+			if mix != null:
+				_streams[digest] = mix
+			else:
+				var stream := AudioStreamOggVorbis.load_from_file(file)
+				if stream == null:
+					return false
+				stream.loop = false
+				_streams[digest] = stream
 		groups[sound_group(label, key)] = [_streams[digest]]
 	audio._groups.merge(groups, true)
 	return true
