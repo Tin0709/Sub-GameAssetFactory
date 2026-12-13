@@ -9,7 +9,6 @@ const WorldLook := preload("res://scripts/world_map_look.gd")
 const WorldShowcase := preload("res://scripts/world_map_showcase.gd")
 const WorldAmbient := preload("res://scripts/world_map_ambient.gd")
 const CombatAudio := preload("res://scripts/mechanic_lab_combat_audio.gd")
-const MovementAudio := preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/environment_audio.gd")
 const STEP_DIRECTORY := "extracted/2026-10-26 12-46-42/Game/Spicewood/Audio/Wwise/Events/Spicewood/Mobs/Mob_Companion/Blub"
 # The same checksum-pinned families used by the private terrain ambience manifest.
 const FLOOR_STEP_BANKS := {
@@ -105,6 +104,7 @@ const DamageNumbers := preload("res://scripts/mechanic_lab_damage_numbers.gd")
 const PLAYER_HIT_FLASH_SHADER := preload("res://materials/mechanic_lab_player_hit_flash.gdshader")
 const ContactSparks := preload("res://scripts/mechanic_lab_contact_sparks.gd")
 const LabAudioMix := preload("res://scripts/mechanic_lab_audio_mix.gd")
+const MovementAudio := LabAudioMix.MovementAudio
 const CAMERA_OFFSET := Vector3(12.0, 15.0, 16.0)
 const SPAWN := Vector3(0.0, 0.03, 0.0)
 const MIN_CAMERA_SIZE := 4.5

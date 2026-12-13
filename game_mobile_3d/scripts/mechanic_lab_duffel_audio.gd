@@ -51,7 +51,8 @@ func _play(index: int, db: float) -> void:
 	var voice := _voices[_next]
 	_next = 1 - _next
 	voice.stream = _clips[index]
-	voice.volume_db = db
+	# Keep the close fabric layer behind the quieter strides and landings.
+	voice.volume_db = db - 3.5
 	voice.pitch_scale = PITCH[_variation]
 	_variation = (_variation + 1) % PITCH.size()
 	voice.play()

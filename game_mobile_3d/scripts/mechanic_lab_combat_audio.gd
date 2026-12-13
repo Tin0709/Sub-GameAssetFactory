@@ -754,6 +754,8 @@ func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> b
 		voice.bus = _output_bus(LabAudioMix.Layer.WEAPON)
 	_started_frames[slot] = frame
 	_voice_groups[slot] = group
+	if lab_mix != null:
+		gain += lab_mix.cue_trim_db(group)
 	_start_spatial_voice(voice, stream, point, gain)
 	return true
 
@@ -1161,8 +1163,13 @@ func flush_zombie_steps() -> void:
 	var available := 0
 	for slot in VOICES_PER_POOL:
 		available += int(not _voices[STEP_POOL * VOICES_PER_POOL + slot].playing)
-	for i in _closest_audible_points(_step_points, _zombie_listener_position(), ZOMBIE_STEP_DISTANCE, available):
-		_play(_step_groups[i], _step_points[i], ZOMBIE_STEP_GAIN_DB)
+	var selected := _closest_audible_points(_step_points, _zombie_listener_position(), ZOMBIE_STEP_DISTANCE, available)
+	var gain := ZOMBIE_STEP_GAIN_DB
+	# Share power across simultaneous footsteps, never across warning voices.
+	if lab_mix != null and selected.size() > 1:
+		gain -= linear_to_db(sqrt(float(selected.size())))
+	for i in selected:
+		_play(_step_groups[i], _step_points[i], gain)
 	_step_points.clear()
 	_step_groups.clear()
 
@@ -1493,6 +1500,8 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 		_weapon_cues[slot] = weapon_cue
 	if pool == WEAPON_POOL:
 		gain += float(stream.get_meta(&"lab_trim_db", 0.0))
+	if lab_mix != null and pool in [WEAPON_POOL, STEP_POOL]:
+		gain += lab_mix.cue_trim_db(group)
 	var pitch := 1.0
 	if group in PITCHED_ZOMBIE_VOCALS:
 		var cents := _zombie_vocal_pitch.randf_range(ZOMBIE_PITCH_MIN_CENTS, ZOMBIE_PITCH_MAX_CENTS)
