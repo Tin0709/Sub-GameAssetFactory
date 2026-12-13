@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
-signal melee_hit(amount: int)
+signal melee_hit(amount: float)
+signal mossy_alert(point: Vector3)
 signal living_changed(alive: bool)
 signal step_audio(point: Vector3)
 signal corpse_impact(point: Vector3, receiver: CollisionObject3D, impulse: float)
@@ -246,6 +247,7 @@ var health := TRAINING_HEALTH:
 		if alive != was_alive:
 			living_changed.emit(alive)
 var is_baby := false
+var is_mossy := false
 var expressive_gait := false
 var actions_stuff_animation := false
 var actions_stuff_landing: ActionsStuff.LandingPose
@@ -257,7 +259,7 @@ var _sight_radius_squared := LAB_SIGHT_RADIUS_SQUARED
 var _sight_delay := LAB_SIGHT_DELAY
 var _melee_approach := MELEE_RANGE
 var _melee_reach := MELEE_REACH
-var _melee_damage := MELEE_DAMAGE
+var _melee_damage := float(MELEE_DAMAGE)
 var _max_poise := MAX_POISE
 var _knockback_resistance := 1.0
 var _attack_contact := MELEE_CONTACT_TIME
@@ -407,13 +409,13 @@ static func prepare_lab_skin(model: Node, mesh_name := "SK_Zombie") -> ShaderMat
 	mesh.material_override = material
 	return material.get_meta(LAB_FLASH_SKIN_META) if material.has_meta(LAB_FLASH_SKIN_META) else null
 
-static func make_lab_skin(texture: Texture2D, eye_emission := 0.0) -> ShaderMaterial:
+static func make_lab_skin(texture: Texture2D, eye_emission := 0.0, mossy := false) -> ShaderMaterial:
 	# Pack the same material for the living and ragdoll states.
-	var material := _make_lab_skin_material(LAB_SKIN_SHADER, texture, eye_emission)
-	var fade := _make_lab_skin_material(LAB_SKIN_FADE_SHADER, texture, eye_emission)
+	var material := _make_lab_skin_material(preload("res://materials/mechanic_lab_mossy.gdshader") if mossy else LAB_SKIN_SHADER, texture, eye_emission)
+	var fade := _make_lab_skin_material(preload("res://materials/mechanic_lab_mossy_fade.gdshader") if mossy else LAB_SKIN_FADE_SHADER, texture, eye_emission)
 	material.set_meta(LAB_FADE_SKIN_META, fade)
 	if RenderingServer.get_current_rendering_method() == &"mobile":
-		var flash := _make_lab_skin_material(LAB_SKIN_FLASH_SHADER, texture, eye_emission)
+		var flash := _make_lab_skin_material(preload("res://materials/mechanic_lab_mossy_flash.gdshader") if mossy else LAB_SKIN_FLASH_SHADER, texture, eye_emission)
 		material.set_meta(LAB_FLASH_SKIN_META, flash)
 	return material
 
@@ -460,6 +462,9 @@ func configure(model: Node, player: CharacterBody3D, effects: Node3D, digits: Ar
 		serial: int, ragdoll_layout: Dictionary = {}, corpse_floor: CollisionShape3D = null,
 		health_bars: HealthBars = null, damage_numbers: DamageNumbers = null, baby := false) -> void:
 	is_baby = baby
+	if is_mossy:
+		max_health = roundi(max_health * 1.5)
+		_melee_damage = MELEE_DAMAGE * 1.25
 	if is_baby:
 		_body_height = BABY_HEIGHT
 		_chase_speed = BABY_SPEED
@@ -1194,6 +1199,8 @@ func _update_target_sight(delta: float, sample_ai: bool, position_now: Vector3, 
 			if _target_visible and _background_pose_seconds > 0.0:
 				flush_lab_background_pose()
 			_target_aggressive = _target_visible
+			if is_mossy and _target_aggressive:
+				mossy_alert.emit(combat_center())
 			_sight_state_seconds = 0.0
 			_reset_roam()
 

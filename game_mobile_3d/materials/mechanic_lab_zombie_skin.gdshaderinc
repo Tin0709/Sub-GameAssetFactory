@@ -20,6 +20,13 @@ void fragment() {
 	}
 #endif
 	vec4 skin = desaturation > 0.0 ? texture(corpse_skin, UV) : texture(living_skin, UV);
+#ifdef MOSSY_SKIN
+	// The right half contains double-sided foliage cards, the left half stores eye emission.
+	if (UV.x >= 0.5) {
+		if (skin.a < 0.5) { discard; }
+		skin.a = 0.0;
+	}
+#endif
 	vec3 color = skin.rgb;
 	float gray = dot(color, vec3(0.2126, 0.7152, 0.0722));
 	ALBEDO = mix(color, vec3(gray), desaturation);

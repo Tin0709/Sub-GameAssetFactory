@@ -51,19 +51,22 @@ func prepare(scene: PackedScene) -> bool:
 
 func _build(row: Dictionary, binds: Array[int]) -> bool:
 	var atlas := Marshalls.base64_to_raw(row.get("atlas", ""))
-	var vertices := Marshalls.base64_to_raw(row.get("positions", "")).to_vector3_array()
-	var normals := Marshalls.base64_to_raw(row.get("normals", "")).to_vector3_array()
-	var uv := Marshalls.base64_to_raw(row.get("uv", "")).to_vector2_array()
+	var xyz := Marshalls.base64_to_raw(row.get("positions", "")).to_float32_array()
+	var normals_raw := Marshalls.base64_to_raw(row.get("normals", "")).to_float32_array()
+	var uv_raw := Marshalls.base64_to_raw(row.get("uv", "")).to_float32_array()
 	var joints := Marshalls.base64_to_raw(row.get("binds", ""))
 	var indices := Marshalls.base64_to_raw(row.get("indices", "")).to_int32_array()
-	var n := vertices.size()
-	if n == 0 or normals.size() != n or uv.size() != n or joints.size() != n or atlas.size() != 128 * 64 * 4 \
+	var n := joints.size()
+	if n == 0 or normals_raw.size() != n*3 or uv_raw.size() != n*2 or xyz.size() != n*3 or atlas.size() != 128 * 64 * 4 \
 			or indices.is_empty() or indices.size() % 3 != 0:
 		return false
 	for idx in indices:
 		if idx < 0 or idx >= n:
 			return false
 	var bones := PackedInt32Array()
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uv := PackedVector2Array()
 	var weights := PackedFloat32Array()
 	bones.resize(n * 4)
 	weights.resize(n * 4)
@@ -71,6 +74,9 @@ func _build(row: Dictionary, binds: Array[int]) -> bool:
 		if joints[i] >= binds.size():
 			return false
 		bones[i * 4] = binds[joints[i]]
+		vertices.append(Vector3(xyz[i*3], xyz[i*3+1], xyz[i*3+2]))
+		normals.append(Vector3(normals_raw[i*3], normals_raw[i*3+1], normals_raw[i*3+2]))
+		uv.append(Vector2(uv_raw[i*2], uv_raw[i*2+1]))
 		weights[i * 4] = 1.0
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
