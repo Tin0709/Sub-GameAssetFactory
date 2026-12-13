@@ -131,7 +131,8 @@ func _master_step(actor, pose: Array[Transform3D]) -> void:
 		var run_basis := Basis(_run.rotation(run_bone, t))
 		if i != _legs[0]:
 			run_origin.x = -run_origin.x
-			run_basis = Basis.FLIP_X * run_basis * Basis.FLIP_X
+			var deformation := run_basis * rig.get_bone_rest(run_bone).basis.inverse()
+			run_basis = Basis.FLIP_X * deformation * Basis.FLIP_X * rest.basis
 		var origin: Vector3 = _walk.position(bone, walk_time).lerp(run_origin, _running)
 		var rotation: Quaternion = _walk.rotation(bone, walk_time).slerp(run_basis.get_rotation_quaternion(), _running)
 		var basis := swing * Basis(rotation) * rest.basis.inverse() * swing.inverse() * stance * rest.basis
