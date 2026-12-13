@@ -85,6 +85,7 @@ func check_field_set() -> void:
 
 func check_profiles(target) -> void:
 	var r = lab.player.rifle
+	lab._set_combat_audio(true)
 	var expected := {
 		lab.Weapon.FLINT: [36, 1, 1.21, 4.98],
 		lab.Weapon.COPPER: [9, 1, 2.0, 2.6],
@@ -101,6 +102,7 @@ func check_profiles(target) -> void:
 		equip(index)
 		lab.reset_player()
 		await ticks(12)
+		cues.clear()
 		var name: String = lab.FIELD_SET[index]
 		var row: Array = expected[index]
 		var group: StringName = r.preview_sound()
@@ -116,6 +118,7 @@ func check_profiles(target) -> void:
 		await ticks(34)
 		check(contacts.size() == row[1] and target.health == 500 - row[0] * row[1],
 			name + " contacts=" + str(contacts.size()) + " hp=" + str(target.health))
+		check(cues.has(group), name + " voice played")
 		check(r.ammo == r.capacity - row[1], name + " tap")
 		for kind in [2, 3]:
 			if kind == 3:
@@ -128,6 +131,8 @@ func check_profiles(target) -> void:
 			check(elapsed == ceili(row[kind] * 60.0 - 0.00001) and r.ammo == r.capacity,
 				name + " reload ticks=" + str(elapsed))
 			check(r._cue == r._events.size(), name + " complete cue schedule")
+			for event: Array in r._events:
+				check(cues.has(r.Field.sound_group(name, event[1])), name + " voice " + event[1])
 		if index == lab.Weapon.FLINT:
 			r.ammo = 0
 			r.begin_reload()
@@ -158,6 +163,7 @@ func check_profiles(target) -> void:
 			equip(lab.Weapon.SABRE)
 			equip(index)
 			check(r.mode == "semi" and r.ammo == 17, "per-model mode memory")
+	lab._set_combat_audio(false)
 
 func run() -> void:
 	lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
