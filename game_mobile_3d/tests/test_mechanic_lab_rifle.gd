@@ -40,6 +40,9 @@ func equip(index: int) -> void:
 
 func check_field_set() -> void:
 	var labels := ["Flint", "Copper", "Birch", "Moss", "Slate"]
+	var capacities := [5, 30, 10, 30, 20]
+	var spent := [1, 5, 1, 3, 10]
+	var modes := ["semi", "auto", "semi", "burst", "auto"]
 	var meshes := {}
 	var ammo := {}
 	var r = lab.player.rifle
@@ -53,7 +56,7 @@ func check_field_set() -> void:
 		check(menu.get_item_text(slot) == label and menu.get_item_icon(slot) != null, label + " card")
 		equip(slot)
 		await ticks(10)
-		check(lab.player.rifle == r and r.mount.visible and r.ammo == 30, label + " shared rig")
+		check(lab.player.rifle == r and r.mount.visible and r.ammo == capacities[i] and r.mode == modes[i], label + " shared rig")
 		check(not r.held and r.reload_time < 0 and hud.text.begins_with(label), label + " state")
 		var mesh: Mesh = r.mount.mesh
 		var mat := mesh.surface_get_material(0) as BaseMaterial3D
@@ -63,9 +66,9 @@ func check_field_set() -> void:
 		check(not meshes.values().has(mesh), label + " distinct geometry")
 		meshes[slot] = mesh
 		key(KEY_E, true)
-		await ticks(i * 6 + 1)
+		await ticks(30)
 		key(KEY_E, false)
-		ammo[slot] = 29 - i
+		ammo[slot] = capacities[i] - spent[i]
 		check(r.ammo == ammo[slot] and r.action == "fire", label + " action")
 		key(KEY_R, true)
 		key(KEY_R, false)
@@ -78,7 +81,7 @@ func check_field_set() -> void:
 	lab.reset_player()
 	for slot: int in meshes:
 		equip(slot)
-		check(r.ammo == 30, "reset slot %d" % slot)
+		check(r.ammo == capacities[slot - 11], "reset slot %d" % slot)
 
 func run() -> void:
 	lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
@@ -99,13 +102,13 @@ func run() -> void:
 	check(r.mount.visible and not lab._weapon_mesh.visible and r.mesh_index >= 0, "only rifle shown")
 	check(r.motion.clips.size() == 5 and r.motion._mode == "idle/", "five clips + carry")
 	check(r.ammo == 30 and is_equal_approx(r.interval, 0.1), "profile")
-	for sound in r.profile.sounds:
-		var group := StringName("rifle_" + sound)
+	for sound in r.stats.sounds:
+		var group := StringName("rifle_Copper_" + sound)
 		check(audio._groups[group][0].get_length() > 0, "decoded " + sound)
 	lab.get_node("HUD/SpawnZombie").pressed.emit()
 	var target = lab.get_node("Zombies").get_child(0)
 	target.set_physics_process(false)
-	target.position = Vector3(0, 0, 4)
+	target.position = Vector3(0, 0, 2)
 	target.health = 500
 	key(KEY_E, true)
 	var history := []
@@ -115,14 +118,14 @@ func run() -> void:
 		if r.shots != old:
 			history.append(i)
 	key(KEY_E, false)
-	check(r.shots == 30 and r.ammo == 0 and target.health == 320, "full mag + hits")
+	check(r.shots == 30 and r.ammo == 0 and target.health == 230, "full mag + hits")
 	check(history == range(0, 180, 6), "shot ticks " + str(history))
 	check(r._pulse_frame == 12, "cycle all seven pulses")
 	await ticks(8)
 	check(r.action == "reload" and r.reload_time > 0.0, "automatic reload")
 	key(KEY_E, true)
 	key(KEY_E, false)
-	await ticks(136)
+	await ticks(149)
 	check(r.shots == 30 and r.ammo == 30 and r._cue == 9, "empty reload timeline")
 	mouse(MOUSE_BUTTON_RIGHT, true)
 	await ticks(14)
@@ -153,16 +156,22 @@ func run() -> void:
 	mouse(MOUSE_BUTTON_RIGHT, false)
 	p.requested_direction = Vector2.ZERO
 	await ticks(18)
+	key(KEY_V, true)
+	key(KEY_V, false)
+	await ticks(4)
+	check(r.mode == "semi", "Copper mode cycle")
+	key(KEY_V, true)
+	key(KEY_V, false)
 	equip(lab.Weapon.SABRE)
 	await ticks(4)
-	for sound in r.profile.sounds:
-		check(cues.has(StringName("rifle_" + sound)), "audio voice " + sound)
+	for sound in r.stats.sounds:
+		check(cues.has(StringName("rifle_Copper_" + sound)), "audio voice " + sound)
 	equip(lab.Weapon.COPPER)
 	lab._set_combat_audio(false)
 	key(KEY_E, true)
 	await ticks(5)
 	key(KEY_E, false)
-	check(r.ammo == 29 and not audio._voice_groups.has(&"rifle_shoot"), "muted")
+	check(r.ammo == 29 and not audio._voice_groups.has(r.preview_sound()), "muted")
 	r.begin_reload()
 	await ticks(10)
 	equip(lab.Weapon.SABRE)
@@ -183,7 +192,7 @@ func run() -> void:
 	await ticks(10)
 	check(r.ammo == 30 and lab.player_health == 100 and r.shots == 0, "revive")
 	key(KEY_E, true)
-	await ticks(331)
+	await ticks(344)
 	key(KEY_E, false)
 	check(r.shots == 32 and r.ammo == 28, "held fire resumes after reload")
 	await check_field_set()
