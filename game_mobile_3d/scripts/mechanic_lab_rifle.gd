@@ -4,7 +4,14 @@ const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const Motion := preload("res://scripts/mechanic_lab_rifle_motion.gd")
 const Face := preload("res://scripts/mechanic_lab_rifle_face.gd")
 const Field := preload("res://scripts/mechanic_lab_field_set.gd")
-const MODEL_SCALE := 1.3
+# Longest local mesh axis / MD2 rest height. The reference spans are
+# Bow, Shovel, Sword and The Cross Pollinator, independent of animation or skin.
+const MD2_HEIGHT := 2.003417
+const SPAN_RATIOS := {
+	"Slate": 0.618, "Flint": 0.662, "Moss": 0.706,
+	"Copper": 0.772, # Midpoint between Sword and The Cross Pollinator.
+	"Birch": 0.838,
+}
 const UPPER_HASH := "96e2fc2811c55a2c94a011e1ee0e3c806c8bd405dc854d24e8c21c621831bfb8"
 # Shared local point baked into all five models by the Field Set exporter.
 const HAND_PIVOT := Vector3(0, -0.218, -0.032)
@@ -81,7 +88,7 @@ static func icon(catalog: Dictionary, label: String) -> Texture2D:
 func prepare_model(label: String) -> bool:
 	if _models.has(label):
 		return true
-	if not profile.models.has(label) or not field.profiles.has(label):
+	if not SPAN_RATIOS.has(label) or not profile.models.has(label) or not field.profiles.has(label):
 		return false
 	var path := Source.verified_path(library().path_join("MechanicLab"), label + ".glb", profile.models[label].sha256)
 	if path.is_empty():
@@ -92,12 +99,17 @@ func prepare_model(label: String) -> bool:
 	var node := model.find_child(label, true, false) as MeshInstance3D
 	var mesh := node.mesh if node != null else null
 	model.free()
-	if mesh == null or mesh.get_surface_count() != 1:
+	if mesh == null or mesh.get_surface_count() != 1 or mesh.get_aabb().size.is_zero_approx():
 		return false
 	if not field.load_sounds(label, _audio):
 		return false
 	_models[label] = mesh
 	return true
+
+func _display_offset(label: String) -> Transform3D:
+	var size: Vector3 = _models[label].get_aabb().size
+	var factor := MD2_HEIGHT * float(SPAN_RATIOS[label]) / size[size.max_axis_index()]
+	return Transform3D(Basis.from_scale(Vector3.ONE * factor), HAND_PIVOT * (1.0 - factor))
 
 func setup(lab, label: String) -> bool:
 	var folder := library().path_join("MechanicLab")
@@ -118,8 +130,7 @@ func setup(lab, label: String) -> bool:
 	_socket.name = "RifleSocket"
 	_socket.bone_name = "J_R_Weapon"
 	actor.skeleton.add_child(_socket)
-	var offset := Transform3D(Basis.from_scale(Vector3.ONE * MODEL_SCALE), HAND_PIVOT * (1.0 - MODEL_SCALE))
-	mount = lab._mount_weapon(_models[label], _socket, "LabRifle", offset, HAND_PIVOT)
+	mount = lab._mount_weapon(_models[label], _socket, "LabRifle", _display_offset(label), HAND_PIVOT)
 	mesh_index = actor.render_presenter.meshes.find(mount)
 	var line := BoxMesh.new()
 	line.size = Vector3(0.019, 0.019, 1.0)
@@ -168,6 +179,7 @@ func equip(label: String, point: Vector3) -> void:
 	if label.is_empty():
 		return
 	mount.mesh = _models[label]
+	mount.transform = _display_offset(label)
 	stats = field.profiles[label]
 	capacity = int(stats.capacity)
 	_set_mode(_modes.get(label, stats.modes[0]))
