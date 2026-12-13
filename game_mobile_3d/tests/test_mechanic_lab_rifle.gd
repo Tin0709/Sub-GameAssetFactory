@@ -280,6 +280,10 @@ func run() -> void:
 	check(r.shots == 32 and r.ammo == 28, "held fire resumes after reload")
 	await check_field_set()
 	await check_profiles(target)
-	print("FIELD_SET_TEST failures=", failures, " voices=", cues.size())
+	# The Dummy mixer releases stopped playback objects on its own wall clock.
+	var deadline := Time.get_ticks_msec() + 220
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+	print("FIELD_SET_TEST failures=", failures, " profiles=", r.field.profiles.size())
 	lab.free()
 	quit(int(failures != 0))
