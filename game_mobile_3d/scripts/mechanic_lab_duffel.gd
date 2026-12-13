@@ -2,6 +2,8 @@ extends MeshInstance3D
 ## MD2 Survivor • Berry Indigo. One surface for the bag, strap, loop and fittings.
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const Fabric := preload("res://scripts/mechanic_lab_duffel.gdshader")
+const DuffelAudio := preload("res://scripts/mechanic_lab_duffel_audio.gd")
+const CombatAudio := preload("res://scripts/mechanic_lab_combat_audio.gd")
 const HASH := "9ebde0a126ebbf22a16d48bb9e4d24ba7b6858eceae40bc89444067dce582475"
 var _actor: CharacterBody3D
 var _spine: int
@@ -13,8 +15,10 @@ var _jump := 54.0
 var _phase := 0.0
 var _clock := 0.0
 var _in_flight := false
+var _foley := DuffelAudio.new()
+var _audio: CombatAudio
 
-func setup(actor: CharacterBody3D) -> bool:
+func setup(actor: CharacterBody3D, audio: CombatAudio = null) -> bool:
 	var folder := OS.get_environment("MECHANIC_LAB_PLAYER_ASSET")
 	if folder.is_empty():
 		folder = OS.get_environment("USERPROFILE").path_join("Desktop/Dev/Blender BackUp/Player Asset")
@@ -34,6 +38,9 @@ func setup(actor: CharacterBody3D) -> bool:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	process_priority = actor.process_priority + 2
 	actor.add_child(self)
+	_audio = audio
+	if audio != null and audio.lab_mix != null:
+		_foley.setup(self, folder, audio.lab_mix)
 	actor.presentation_reset.connect(_reset)
 	set_worn(true)
 	return true
@@ -75,6 +82,7 @@ func _build(data: PackedByteArray) -> void:
 	material_override = _fabric
 
 func _reset() -> void:
+	_foley.reset()
 	_in_flight = false
 	_jump = 54.0
 	_air = 0.0
@@ -87,6 +95,8 @@ func set_worn(enabled: bool) -> void:
 	if enabled:
 		_reset()
 		_process(0.0)
+	else:
+		_foley.reset()
 
 func _pair(frame: float, start: int, count: int) -> Vector3:
 	var first := floori(frame) % count
@@ -101,6 +111,7 @@ func _process(_delta: float) -> void:
 	var dt := clampf(clock - _clock, 0.0, 0.1)
 	_clock = clock
 	var moving: bool = _actor._move_requested and _actor.current_speed > 0.025
+	var previous_phase := _phase
 	if moving and _actor._grounded:
 		if _actor.rifle != null:
 			_phase = _actor.rifle.motion._stride
@@ -108,6 +119,8 @@ func _process(_delta: float) -> void:
 			_phase = _actor.hybrid_motion.phase
 		else:
 			_phase = fposmod(_phase + dt * _actor.current_speed / (0.625 * _actor.run_stride_speed), 1.0)
+	_foley.update(_audio != null and _audio.enabled and not _actor.is_dead, dt, _phase,
+		previous_phase, moving, _actor._run_requested, _actor._grounded, _actor.velocity.y > 0.0)
 	var target := (1.0 if _actor._run_requested else 0.45) if moving else 0.0
 	_gait = move_toward(_gait, target, dt * 6.0)
 	# Blender contact is frame 33. Hold the falling pose on long drops and play the

@@ -179,7 +179,7 @@ func _select_tab(page: int) -> void:
 func _wear(enabled: bool) -> void:
 	if enabled and _bag == null:
 		var candidate := Duffel.new()
-		if not candidate.setup(get_parent().player):
+		if not candidate.setup(get_parent().player, get_parent()._combat_audio):
 			candidate.free()
 			$PinkDuffel.set_pressed_no_signal(false)
 			$SpawnStatus.text = "Không tìm thấy bản xuất túi hồng hợp lệ trong Player Asset/MechanicLab."
