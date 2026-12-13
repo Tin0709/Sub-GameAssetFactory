@@ -127,9 +127,11 @@ func _process(delta: float) -> void:
 	_old.material_override = _mount.material_override
 	_new.material_override = _mount.material_override
 	if t < RETURN:
-		_mount.mesh = _parts.body
+		if _mount.mesh != _parts.body:
+			_mount.mesh = _parts.body
 	else:
-		_mount.mesh = _parts.original
+		if _mount.mesh != _parts.original:
+			_mount.mesh = _parts.original
 		_new.hide()
 	if t < RELEASE:
 		_old.show()
@@ -153,8 +155,10 @@ func _process(delta: float) -> void:
 		if t < RETURN:
 			var weight := smoothstep(0.47, RETURN, t)
 			var pose := in_hand.interpolate_with(base, weight)
-			var reveal := smoothstep(RELEASE, 0.46, t)
+			var reveal := smoothstep(RELEASE, 0.47, t)
 			var anchor := pose * _parts.pivot
+			# The incoming silhouette emerges from behind the block hand.
+			anchor -= base.basis.x * (0.09 * (1.0 - reveal))
 			pose.basis = pose.basis.scaled(Vector3.ONE * maxf(0.01, reveal))
 			pose.origin = anchor - pose.basis * _parts.pivot
 			_new.global_transform = pose
