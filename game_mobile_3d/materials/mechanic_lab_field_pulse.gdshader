@@ -6,6 +6,7 @@ uniform bool neon = true;
 uniform int palette = 0;
 uniform float phase = 0.0;
 uniform float trail_opacity = 1.0;
+uniform float density = 1.0;
 uniform float flash_opacity = 1.0;
 varying flat float kind;
 
@@ -24,7 +25,7 @@ void fragment() {
 		float fade = (1.0 - smoothstep(0.0, 0.32, phase)) * 0.45 + 0.55;
 		light = pow(max(1.0 - x, 0.0), 2.0);
 		core = 1.0 - smoothstep(0.03, 0.22, x);
-		alpha = trail_opacity * fade * mix(0.18, 1.0, UV.y);
+		alpha = trail_opacity * density * fade * mix(0.18, 1.0, UV.y);
 	} else {
 		// Expanding star with an asymmetric secondary set of rays.
 		float d = length(p);

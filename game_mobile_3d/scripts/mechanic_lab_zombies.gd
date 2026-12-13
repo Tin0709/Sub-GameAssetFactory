@@ -1048,6 +1048,9 @@ func _apply_contact(zombie: Zombie, point: Vector3, clip: String, index: int, se
 		death_strike = Zombie.DeathStrike.SABRE_GROUND
 	if damage >= zombie.health:
 		zombie.death_motion = strike.get("death_motion", Vector2.ONE)
+		if zombie.is_baby and strike.has("death_motion"):
+			# The shorter rig travels farther after contact on the Lab floor.
+			zombie.death_motion.x *= 0.90
 		zombie.ragdoll_launch_multiplier = ragdoll_launch_multiplier
 		zombie.ragdoll_gravity_multiplier = ragdoll_gravity_multiplier
 	var stagger := float(strike.stagger) * float(strike.get("splash_stagger", 0.0)) if splash else float(strike.stagger)

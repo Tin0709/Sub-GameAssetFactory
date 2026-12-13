@@ -14,6 +14,10 @@ class Fleck:
 	var floor_y: float
 
 var _camera: Camera3D
+var _presenter: Node
+var _mesh_index: int
+var _local_point: Vector3
+var _ends := PackedVector3Array()
 var _material := ShaderMaterial.new()
 var _pulse: MultiMeshInstance3D
 var _debris: MultiMeshInstance3D
@@ -39,8 +43,11 @@ func _batch(source: Mesh, count: int, custom: bool) -> MultiMeshInstance3D:
 	add_child(batch)
 	return batch
 
-func setup(camera: Camera3D, count: int) -> void:
+func setup(camera: Camera3D, count: int, player: Node, mesh_index: int) -> void:
 	_camera = camera
+	_presenter = player.render_presenter
+	_mesh_index = mesh_index
+	process_priority = player.process_priority + 2
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_material.shader = Pulse
@@ -82,27 +89,32 @@ func _clear_debris() -> void:
 
 func clear() -> void:
 	_clear_debris()
+	_ends.clear()
+	set_process(false)
 	_pulse.hide()
 	_pulse.multimesh.visible_instance_count = 0
 	set_physics_process(false)
 
-func burst(point: Vector3, origin: Vector3, ground: float, seed_index: int, size: float) -> void:
+func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: int, size: float) -> void:
 	_age = 0.0
+	_local_point = local_point
+	_ends.clear()
 	_duration = clampf(0.095 * _scale, 0.045, 0.18)
 	var _burst_angle := fposmod(seed_index * 2.39996, TAU)
 	var view := _camera.global_basis
 	var zoom := clampf(_camera.size / 13.0, 1.0, 1.6)
-	_flash = Transform3D(view.rotated(view.z, _burst_angle).scaled(Vector3.ONE * size * zoom), point)
+	_flash = Transform3D(view.rotated(view.z, _burst_angle).scaled(Vector3.ONE * size * zoom), mount * local_point)
 	_pulse.multimesh.visible_instance_count = 1
 	_pulse.show()
 	_present_pulse(0.0)
+	set_process(true)
 	set_physics_process(true)
 	if _debris_mode == 2:
 		return
 	var item := _pool[_cursor]
 	_cursor = (_cursor + 1) % LIMIT
 	emitted += 1
-	item.position = origin
+	item.position = mount.origin
 	item.floor_y = ground + 0.04
 	item.age = 0.0
 	item.bounce = 0
@@ -113,10 +125,14 @@ func burst(point: Vector3, origin: Vector3, ground: float, seed_index: int, size
 	item.velocity = side * (2.5 + 0.5 * cos(_burst_angle)) + drift * sin(_burst_angle) + Vector3.UP * 2.8
 
 func trail(end: Vector3) -> void:
+	if _ends.size() < _pulse.multimesh.instance_count - 1:
+		_ends.append(end)
+
+func _draw_trail(end: Vector3) -> void:
 	var path := end - _flash.origin
 	var length := path.length()
 	var index := _pulse.multimesh.visible_instance_count
-	if length < 0.001 or index >= _pulse.multimesh.instance_count:
+	if length < 0.001:
 		return
 	var along := path / length
 	var side := along.cross(_camera.global_basis.z)
@@ -134,13 +150,22 @@ func _present_pulse(phase: float) -> void:
 	frame.basis = frame.basis.scaled(Vector3.ONE * (0.78 + 0.45 * phase))
 	_pulse.multimesh.set_instance_transform(0, frame)
 
+func _process(_delta: float) -> void:
+	# Match the pose drawn by the interpolated character while the contact stays fixed.
+	if _presenter.display_meshes.size() > _mesh_index:
+		_flash.origin = _presenter.display_meshes[_mesh_index] * _local_point
+	_present_pulse(_age / _duration)
+	_pulse.multimesh.visible_instance_count = 1
+	_material.set_shader_parameter("density", 1.0 / sqrt(maxi(1, _ends.size())))
+	for end in _ends:
+		_draw_trail(end)
+
 func _physics_process(delta: float) -> void:
 	if _pulse.visible:
 		_age += delta
 		if _age >= _duration:
 			_pulse.hide()
-		else:
-			_present_pulse(_age / _duration)
+			set_process(false)
 	var count := 0
 	for item in _pool:
 		if item.age >= LIFE:

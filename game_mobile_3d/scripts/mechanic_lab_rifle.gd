@@ -141,7 +141,7 @@ func setup(lab, label: String) -> bool:
 	for entry: Dictionary in field.profiles.values():
 		max_trails = maxi(max_trails, int(entry.rays))
 	add_child(fx)
-	fx.setup(lab.camera, max_trails)
+	fx.setup(lab.camera, max_trails, actor, mesh_index)
 	return true
 
 func _sound(key: String, point: Vector3, gain := -15.0) -> void:
@@ -344,7 +344,7 @@ func _fire(actor) -> void:
 	query.hit_from_inside = true
 	_sound("shoot", start, -11.0)
 	var tip := mount.to_global(profile.tip)
-	fx.burst(tip, mount.global_position, actor.global_position.y if actor._grounded else 0.0,
+	fx.burst(mount.global_transform, profile.tip, actor.global_position.y if actor._grounded else 0.0,
 		shots, DEATH_MOTION[_selected].x * 0.84)
 	# Sample the full fan before hit reactions change the collision scene.
 	# One contact, popup and impulse per zombie, with one audio accent per shot.
