@@ -83,6 +83,82 @@ func check_field_set() -> void:
 		equip(slot)
 		check(r.ammo == capacities[slot - 11], "reset slot %d" % slot)
 
+func check_profiles(target) -> void:
+	var r = lab.player.rifle
+	var expected := {
+		lab.Weapon.FLINT: [36, 1, 1.21, 4.98],
+		lab.Weapon.COPPER: [9, 1, 2.0, 2.6],
+		lab.Weapon.BIRCH: [11, 1, 2.19, 2.84],
+		lab.Weapon.MOSS: [8, 3, 1.85, 2.65],
+		lab.Weapon.SLATE: [7, 1, 2.53, 2.76],
+	}
+	var voices := {}
+	var contacts := []
+	lab.get_node("Zombies").sabre_contact.connect(func(_p, _v, clip, _n, serial, _dead):
+		if clip == r.CLIP:
+			contacts.append(serial))
+	for index: int in expected:
+		equip(index)
+		lab.reset_player()
+		await ticks(12)
+		var name: String = lab.FIELD_SET[index]
+		var row: Array = expected[index]
+		var group: StringName = r.preview_sound()
+		var source = lab._combat_audio._groups[group][0]
+		check(not voices.has(source), name + " unique sample")
+		voices[source] = true
+		check(lab.get_node("CombatHUD/CrossbowAmmo").get_combined_minimum_size().x <= 190, name + " HUD")
+		target.position = Vector3(0, 0, 1.75)
+		target.health = 500
+		contacts.clear()
+		key(KEY_E, true)
+		key(KEY_E, false)
+		await ticks(34)
+		check(contacts.size() == row[1] and target.health == 500 - row[0] * row[1],
+			name + " contacts=" + str(contacts.size()) + " hp=" + str(target.health))
+		check(r.ammo == r.capacity - row[1], name + " tap")
+		for kind in [2, 3]:
+			if kind == 3:
+				r.ammo = 0
+			r.begin_reload()
+			var elapsed := 0
+			while r.reload_time >= 0.0 and elapsed < 350:
+				await ticks(1)
+				elapsed += 1
+			check(elapsed == ceili(row[kind] * 60.0 - 0.00001) and r.ammo == r.capacity,
+				name + " reload ticks=" + str(elapsed))
+			check(r._cue == r._events.size(), name + " complete cue schedule")
+		if index == lab.Weapon.FLINT:
+			r.ammo = 0
+			r.begin_reload()
+			await ticks(80)
+			check(r.ammo == 0, "Flint first feed not early")
+			await ticks(2)
+			check(r.ammo == 1, "Flint first feed")
+			await ticks(62)
+			check(r.ammo == 2, "Flint second feed")
+			key(KEY_E, true)
+			key(KEY_E, false)
+			await ticks(2)
+			check(r.ammo == 1 and r.reload_time < 0.0, "Flint interrupts and keeps partial fill")
+		if index == lab.Weapon.SLATE:
+			key(KEY_V, true)
+			key(KEY_V, false)
+			key(KEY_E, true)
+			key(KEY_E, false)
+			await ticks(15)
+			check(r.mode == "burst" and r.ammo == 18, "Slate two-shot tap")
+			key(KEY_V, true)
+			key(KEY_V, false)
+			await ticks(18)
+			key(KEY_E, true)
+			await ticks(20)
+			key(KEY_E, false)
+			check(r.mode == "semi" and r.ammo == 17, "Slate semi hold")
+			equip(lab.Weapon.SABRE)
+			equip(index)
+			check(r.mode == "semi" and r.ammo == 17, "per-model mode memory")
+
 func run() -> void:
 	lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -196,6 +272,7 @@ func run() -> void:
 	key(KEY_E, false)
 	check(r.shots == 32 and r.ammo == 28, "held fire resumes after reload")
 	await check_field_set()
+	await check_profiles(target)
 	print("FIELD_SET_TEST failures=", failures, " audio=", cues.keys())
 	lab.free()
 	quit(int(failures != 0))
