@@ -44,7 +44,7 @@ def export_skin(name):
         mesh = o.data
         leaf = o == moss
         for face in mesh.polygons:
-            assert face.loop_total == 4
+            assert face.loop_total in (3, 4)
             for side in ([1, -1] if leaf else [1]):
                 base = len(pos)
                 for i in face.loop_indices:
@@ -60,7 +60,7 @@ def export_skin(name):
                     u, v = mesh.uv_layers.active.data[i].uv
                     uv.append(((u + int(leaf)) / 2, 1 - v))
                 order = [0, 2, 1, 0, 3, 2] if side == 1 else [0, 1, 2, 0, 2, 3]
-                indices.extend(base + i for i in order)
+                indices.extend(base + i for i in order[:3 * (face.loop_total - 2)])
     print(name, len(pos), len(indices) // 3, "triangles")
     return dict(name=name, atlas=packed(np.rint(atlas.clip(0, 1) * 255), "u1"),
                 positions=packed(pos, "<f4"), normals=packed(normals, "<f4"), uv=packed(uv, "<f4"),
