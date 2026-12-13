@@ -1,6 +1,7 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/mechanic_lab.gd" id="lab"]
+[ext_resource type="Script" path="res://scripts/mechanic_lab_hud.gd" id="hud"]
 [ext_resource type="Script" path="res://scripts/mechanic_lab_zombies.gd" id="zombies"]
 [ext_resource type="Script" path="res://scripts/mechanic_lab_arena_fixtures.gd" id="arena"]
 
@@ -67,6 +68,18 @@ size = 14.5
 far = 160.0
 
 [node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("hud")
+
+[node name="Settings" type="Button" parent="HUD"]
+toggle_mode = true
+focus_mode = 0
+text = "Tùy chỉnh  ▾"
+
+[node name="PinkDuffel" type="Button" parent="HUD"]
+toggle_mode = true
+focus_mode = 0
+text = "Đeo túi hồng"
+tooltip_text = "Đeo hoặc tháo túi vải màu hồng."
 
 [node name="Title" type="Label" parent="HUD"]
 offset_left = 18.0
@@ -465,7 +478,7 @@ theme_override_styles/panel = SubResource("defeat_card")
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="RagdollTuning" type="HBoxContainer" parent="HUD"]
+[node name="RagdollTuning" type="VBoxContainer" parent="HUD"]
 offset_left = 18.0
 offset_top = 108.0
 offset_right = 640.0

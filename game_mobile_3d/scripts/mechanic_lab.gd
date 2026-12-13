@@ -732,6 +732,7 @@ func _ready() -> void:
 	_setup_ragdoll_physics_controls()
 	_setup_md2_grass()
 	_setup_tuning_presets()
+	$HUD.setup(using_private and player_ready)
 	if is_instance_valid(showcase.mist):
 		showcase.mist.prepare_visible_receivers()
 	if _can_prepare_ranged_cover():
