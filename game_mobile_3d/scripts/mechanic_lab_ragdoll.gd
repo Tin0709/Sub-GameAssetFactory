@@ -213,6 +213,7 @@ var only_lab_floor := false
 var _anchor_terrain_bounds: Array[AABB] = []
 var reconcile_attack_shoulders := false
 var reconcile_stagger_shoulders := false
+var release_field_wall_brace := false
 var _stagger_wall_shoulder_fitted := false
 var _stagger_wall_brace_age := 0.0
 var _stagger_slip_support_age := 0.0
@@ -450,8 +451,11 @@ func _correct_physical_pose() -> void:
 			_stagger_wall_arm_poses.clear()
 		var soften_shoulders := _should_soften_corner_shoulders(frame)
 		super._correct_physical_pose()
-		_ease_stagger_wall_brace()
-		_ease_unbalanced_stagger_support(frame)
+		# Share the planted-foot and wall friction checks, not the stagger-specific
+		# shoulder fit. Keep the incoming Field Set pose and initial impulse intact.
+		if reconcile_stagger_shoulders or (release_field_wall_brace and use_ground_roll_recovery and not only_lab_floor):
+			_ease_stagger_wall_brace()
+			_ease_unbalanced_stagger_support(frame)
 		if soften_shoulders:
 			for name: String in ["Arm.L", "Arm.R"]:
 				_set_source_joint_bias(source_joint_rids[name], CORNER_SHOULDER_BIAS)
@@ -504,7 +508,7 @@ func _correct_physical_pose() -> void:
 	_save_wall_sweep_positions()
 
 func _ease_stagger_wall_brace() -> void:
-	if not reconcile_stagger_shoulders or use_tuned_wall_sweep or not is_instance_valid(_flat_floor) or _flat_floor.disabled:
+	if use_tuned_wall_sweep or not is_instance_valid(_flat_floor) or _flat_floor.disabled:
 		return
 	var head: PhysicalBone3D = bodies.Head
 	var chest: PhysicalBone3D = bodies.Chest
@@ -530,7 +534,7 @@ func _ease_stagger_wall_brace() -> void:
 
 
 func _ease_unbalanced_stagger_support(frame: int) -> void:
-	if not reconcile_stagger_shoulders or only_lab_floor or use_tuned_wall_sweep \
+	if only_lab_floor or use_tuned_wall_sweep \
 			or not is_instance_valid(_flat_floor) or _flat_floor.disabled:
 		return
 	var step := 1.0 / Engine.physics_ticks_per_second
@@ -3137,7 +3141,11 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 	var grip_just_restored := _stagger_slip_friction_restored_frame >= _launch_frame \
 		and Engine.get_physics_frames() - _stagger_slip_friction_restored_frame \
 			<= roundi(lift_release_seconds * Engine.physics_ticks_per_second)
-	_localize_slipping_foot_lift = grip_just_restored and _has_buried_foot(STAGGER_SLIP_FOOT_OVERLAP)
+	# A foot can rotate into the floor during the slide. Give that foot the
+	# correction within its joint limit instead of bouncing the torso back up.
+	var field_slide := release_field_wall_brace and not floor_landing_confirmed \
+		and not _stagger_slip_original_friction.is_empty()
+	_localize_slipping_foot_lift = (grip_just_restored or field_slide) and _has_buried_foot(STAGGER_SLIP_FOOT_OVERLAP)
 	_localize_stagger_floor_lift = stagger_wall_roll or _stagger_sliding_arm != null
 	var limit_first_contact := _limit_first_contact_stretch
 	_limit_first_contact_stretch = limit_first_contact or _localize_stagger_floor_lift or _localize_slipping_foot_lift

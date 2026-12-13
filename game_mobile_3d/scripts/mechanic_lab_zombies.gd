@@ -1067,6 +1067,8 @@ func _apply_contact(zombie: Zombie, point: Vector3, clip: String, index: int, se
 		death_strike = Zombie.DeathStrike.SABRE_GROUND
 	if damage >= zombie.health:
 		zombie.death_motion = strike.get("death_motion", Vector2.ONE)
+		# Field Set contacts can interrupt pursuit or an attack without a stagger pose.
+		zombie.ragdoll.release_field_wall_brace = strike.has("death_motion") and not zombie.is_baby
 		if zombie.is_baby and strike.has("death_motion"):
 			# The shorter rig travels farther after contact on the Lab floor.
 			zombie.death_motion.x *= 0.90
