@@ -31,7 +31,8 @@ func mouse(button: MouseButton, pressed: bool) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = button
 	event.pressed = pressed
-	event.position = root.size * 0.6
+	# push_input receives viewport coordinates. The headless window can be 64x64.
+	event.position = root.get_visible_rect().size * 0.6
 	root.push_input(event, true)
 
 func equip(index: int) -> void:
