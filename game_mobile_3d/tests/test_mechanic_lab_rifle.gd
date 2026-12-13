@@ -185,7 +185,8 @@ func run() -> void:
 	var target = lab.get_node("Zombies").get_child(0)
 	target.set_physics_process(false)
 	target.position = Vector3(0, 0, 2)
-	target.health = 500
+	# Keep the same live collision body through the sustained input trials.
+	target.health = 5000
 	key(KEY_E, true)
 	var history := []
 	for i in 180:
@@ -194,7 +195,7 @@ func run() -> void:
 		if r.shots != old:
 			history.append(i)
 	key(KEY_E, false)
-	check(r.shots == 30 and r.ammo == 0 and target.health == 230, "full mag + hits")
+	check(r.shots == 30 and r.ammo == 0 and target.health == 4730, "full mag + hits")
 	check(history == range(0, 180, 6), "shot ticks " + str(history))
 	check(r._pulse_frame == 12, "cycle all seven pulses")
 	await ticks(8)
@@ -273,6 +274,6 @@ func run() -> void:
 	check(r.shots == 32 and r.ammo == 28, "held fire resumes after reload")
 	await check_field_set()
 	await check_profiles(target)
-	print("FIELD_SET_TEST failures=", failures, " audio=", cues.keys())
+	print("FIELD_SET_TEST failures=", failures, " voices=", cues.size())
 	lab.free()
 	quit(int(failures != 0))
