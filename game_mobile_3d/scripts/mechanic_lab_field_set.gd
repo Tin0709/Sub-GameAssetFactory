@@ -1,0 +1,84 @@
+extends RefCounted
+## Verified private mod data. No media or game archive goes into the project.
+const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
+const HASH := "c2d0428f391a24a01c4b12fd2b7566115252c3605e21dfa5abe26274ec461a5b"
+const SOUND_PREFIX := "rifle_"
+var profiles: Dictionary
+var _folder: String
+var _streams := {}
+
+func load_catalog(folder: String) -> bool:
+	var path := Source.verified_path(folder, "field_set.json", HASH)
+	if path.is_empty():
+		return false
+	_folder = folder
+	profiles = JSON.parse_string(FileAccess.get_file_as_string(path)).profiles
+	return true
+
+static func sound_group(label: String, cue: String) -> StringName:
+	return StringName(SOUND_PREFIX + label + "_" + cue)
+
+func load_sounds(label: String, audio) -> bool:
+	var groups := {}
+	for key: String in profiles[label].sounds:
+		var record: Array = profiles[label].sounds[key]
+		var digest: String = record[1]
+		if not _streams.has(digest):
+			var file := Source.verified_path(_folder, record[0], digest)
+			if file.is_empty():
+				return false
+			var stream := AudioStreamOggVorbis.load_from_file(file)
+			if stream == null:
+				return false
+			stream.loop = false
+			_streams[digest] = stream
+		groups[sound_group(label, key)] = [_streams[digest]]
+	audio._groups.merge(groups, true)
+	return true
+
+static func _append_events(events: Array, cues: Array, start: float, duration: float) -> void:
+	for cue: Array in cues:
+		events.append([start + float(cue[0]) * duration, cue[1]])
+
+## The HUD changes at feed time. The remaining animation still owns the action.
+static func reload_plan(stats: Dictionary, ammo: int) -> Dictionary:
+	var events := []
+	var feeds := []
+	var duration := 0.0
+	if stats.has("incremental"):
+		var step: Dictionary = stats.incremental
+		var missing := int(stats.capacity) - ammo
+		duration = step.intro if ammo > 0 else step.intro_empty
+		var intro := "reload_intro" if ammo > 0 else "reload_intro_empty"
+		_append_events(events, stats.sequences[intro], 0.0, duration)
+		if ammo == 0:
+			feeds.append([step.intro_empty_feed, 1])
+			missing -= 1
+		for i in missing:
+			_append_events(events, stats.sequences.reload_loop, duration, step.loop)
+			feeds.append([duration + step.loop_feed, int(stats.capacity) - missing + i + 1])
+			duration += step.loop
+		_append_events(events, stats.sequences.reload_end, duration, step.ending)
+		duration += step.ending
+	else:
+		var kind := "empty" if ammo == 0 else "tactical"
+		var timing: Dictionary = stats.mag[kind]
+		duration = timing.cooldown
+		feeds.append([timing.feed, int(stats.capacity)])
+		_append_events(events, stats.sequences["reload_" + kind], 0.0, duration)
+	return {"events": events, "feeds": feeds, "duration": duration}
+
+static func damage_at(stats: Dictionary, distance: float) -> float:
+	for band: Dictionary in stats.falloff:
+		if band.distance is String or distance <= float(band.distance):
+			return band.damage
+	return stats.damage
+
+## A reproducible game-space pattern avoids consuming the AI or ragdoll RNG.
+## Multi-sample attacks distribute the listed total damage across the fan.
+static func direction(base: Vector3, spread: float, shot: int, index: int, count: int) -> Vector3:
+	var radius := sqrt(float(index) / float(count - 1)) if count > 1 else sqrt(fposmod(shot * 0.754877666, 1.0))
+	var phase := (shot + index) * 2.39996323
+	var side := base.cross(Vector3.UP).normalized()
+	var offset := side * cos(phase) + side.cross(base) * sin(phase)
+	return (base + offset * (radius * tan(deg_to_rad(spread)))).normalized()
