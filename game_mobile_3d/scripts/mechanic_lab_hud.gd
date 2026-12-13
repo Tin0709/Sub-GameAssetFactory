@@ -125,13 +125,14 @@ func setup(ready_player: bool) -> void:
 		panel.add_theme_stylebox_override("panel", background)
 		for picker in panel.find_children("*", "OptionButton", true, false):
 			_style(picker)
+			picker.custom_minimum_size.y = 38
 		move_child(panel, -1)
 	_toggle(false)
 
 func _build_page(page: int) -> void:
 	var y := 148
 	for row: Array in PAGES[page]:
-		var heading := not has_node(row[0])
+		var heading: bool = row[0] == row[0].to_upper()
 		var height := 27 if heading else (74 if row[0] == "RagdollTuning" else 40)
 		var width := 374 if row.size() == 1 else 183
 		for i in row.size():

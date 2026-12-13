@@ -109,7 +109,7 @@ func _process(_delta: float) -> void:
 			_phase = fposmod(_phase + dt * _actor.current_speed / (0.625 * _actor.run_stride_speed), 1.0)
 	var target := (1.0 if _actor._run_requested else 0.45) if moving else 0.0
 	_gait = move_toward(_gait, target, dt * 6.0)
-	# Blender contact is frame 33. Keep the apex during long drops and play the
+	# Blender contact is frame 33. Hold the falling pose on long drops and play the
 	# compression and rebound from actual floor contact, regardless of flight time.
 	if not _actor._grounded:
 		var launch := sqrt(2.0 * _actor.gravity * _actor.jump_height)
