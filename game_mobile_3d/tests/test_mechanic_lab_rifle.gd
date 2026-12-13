@@ -38,6 +38,48 @@ func equip(index: int) -> void:
 	menu.select(index)
 	menu.item_selected.emit(index)
 
+func check_field_set() -> void:
+	var labels := ["Flint", "Copper", "Birch", "Moss", "Slate"]
+	var meshes := {}
+	var ammo := {}
+	var r = lab.player.rifle
+	var hud: Label = lab.get_node("CombatHUD/CrossbowAmmo")
+	check(menu.item_count == 11 + labels.size(), "original slots plus five models")
+	lab.reset_player()
+	await ticks(5)
+	for i in labels.size():
+		var slot := i + 11
+		var label: String = labels[i]
+		check(menu.get_item_text(slot) == label and menu.get_item_icon(slot) != null, label + " card")
+		equip(slot)
+		await ticks(10)
+		check(lab.player.rifle == r and r.mount.visible and r.ammo == 30, label + " shared rig")
+		check(not r.held and r.reload_time < 0 and hud.text.begins_with(label), label + " state")
+		var mesh: Mesh = r.mount.mesh
+		var mat := mesh.surface_get_material(0) as BaseMaterial3D
+		check(mat != null and mat.albedo_texture != null and mat.roughness_texture != null
+			and mat.metallic_texture != null and mat.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST,
+			label + " packed pixel and surface maps")
+		check(not meshes.values().has(mesh), label + " distinct geometry")
+		meshes[slot] = mesh
+		key(KEY_E, true)
+		await ticks(i * 6 + 1)
+		key(KEY_E, false)
+		ammo[slot] = 29 - i
+		check(r.ammo == ammo[slot] and r.action == "fire", label + " action")
+		key(KEY_R, true)
+		key(KEY_R, false)
+		await ticks(12)
+		check(r.action == "reload", label + " reload")
+	equip(lab.Weapon.SABRE)
+	for slot: int in meshes:
+		equip(slot)
+		check(r.ammo == ammo[slot] and r.mount.mesh == meshes[slot], "restore slot %d" % slot)
+	lab.reset_player()
+	for slot: int in meshes:
+		equip(slot)
+		check(r.ammo == 30, "reset slot %d" % slot)
+
 func run() -> void:
 	lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -144,6 +186,7 @@ func run() -> void:
 	await ticks(331)
 	key(KEY_E, false)
 	check(r.shots == 32 and r.ammo == 28, "held fire resumes after reload")
+	await check_field_set()
 	print("FIELD_SET_TEST failures=", failures, " audio=", cues.keys())
 	lab.free()
 	quit(int(failures != 0))
