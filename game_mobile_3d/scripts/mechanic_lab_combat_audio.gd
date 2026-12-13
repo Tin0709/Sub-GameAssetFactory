@@ -482,6 +482,10 @@ var _queued_windup_validators: Dictionary[AudioStreamPlayer3D, Callable]
 var _started_frames: PackedInt64Array
 var _voice_groups: Array[StringName] = []
 var _weapon_cues: Array[WeaponCue] = []
+# Only the newest ambience and its fading predecessor can play together.
+var _space_current: AudioStreamPlayer3D
+var _space_previous: AudioStreamPlayer3D
+var _space_fade: Tween
 var _borrowed_contact_slot := -1
 var _borrowed_contact_bus: StringName
 var _player_hurt_frame := -1
@@ -1163,6 +1167,7 @@ func flush_zombie_steps() -> void:
 	_step_groups.clear()
 
 func clear_weapon_cues() -> void:
+	_clear_space()
 	_last_weapon_serial = -1
 	_next_voice[WEAPON_POOL] = 0
 	for slot in mini(VOICES_PER_POOL, _voices.size()):
@@ -1182,6 +1187,7 @@ func clear_weapon_cues() -> void:
 			_voice_groups[slot] = &""
 
 func reset() -> void:
+	_clear_space()
 	playback_generation += 1
 	_flight_targets.clear()
 	_queued_windup_validators.clear()
@@ -1492,7 +1498,39 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 		var cents := _zombie_vocal_pitch.randf_range(ZOMBIE_PITCH_MIN_CENTS, ZOMBIE_PITCH_MAX_CENTS)
 		pitch = pow(2.0, cents / 1200.0)
 	_start_spatial_voice(voice, stream, point, gain, pitch)
+	if pool == WEAPON_POOL and stream.has_meta(&"lab_space"):
+		_play_space(stream.get_meta(&"lab_space"), point, gain, voice.bus)
 	return voice
+
+func _play_space(space: AudioStreamWAV, point: Vector3, gain: float, bus: StringName) -> void:
+	# Start both stems on the same physics tick, outside the shared impact budget.
+	# Never schedule a delayed callback to guess which cue will end a sequence.
+	if _space_fade != null:
+		_space_fade.kill()
+		_space_fade = null
+	var free := _space_previous
+	_space_previous = _space_current
+	_space_current = free if free != null else _new_spatial_voice(SPATIAL_VOICE_DISTANCE, LabAudioMix.Layer.WEAPON)
+	_space_current.bus = bus
+	_start_spatial_voice(_space_current, space, point, gain)
+	if _space_previous != null and _space_previous.playing:
+		_space_fade = create_tween().set_ignore_time_scale(true)
+		_space_fade.tween_method(_fade_space.bind(_space_previous, _space_previous.volume_db), 1.0, 0.001, 0.070)
+		_space_fade.tween_callback(_space_previous.stop)
+
+func _fade_space(level: float, voice: AudioStreamPlayer3D, gain: float) -> void:
+	# At close range max_db clamps spatial gain, so follow both limits.
+	voice.volume_db = gain + linear_to_db(level)
+	voice.max_db = voice.volume_db
+
+func _clear_space() -> void:
+	if _space_fade != null:
+		_space_fade.kill()
+		_space_fade = null
+	for voice: AudioStreamPlayer3D in [_space_current, _space_previous]:
+		if voice != null:
+			voice.stop()
+			voice.stream = null
 
 func _start_spatial_voice(voice: AudioStreamPlayer3D, stream: AudioStream, point: Vector3,
 		gain: float, pitch := 1.0) -> void:

@@ -6,8 +6,18 @@ const SOUND_PREFIX := "rifle_"
 # Local, level-matched renders of the existing cues. Trim splits the difference
 # between single and repeated playback in the PESTBOUND B listening test.
 const SHOT_MIX := {
-	"Copper": {"sha256": "ebbf7808795c0e022565716c94a061dde31daa6776abaad4dc16c5302e2985ba", "trim_db": 4.0},
-	"Moss": {"sha256": "2b58d91be573cf7eed6c6d9ed408146bf65239f78b133aa5383314b775744a9f", "trim_db": 3.5},
+	"Copper": {
+		"sha256": "ebbf7808795c0e022565716c94a061dde31daa6776abaad4dc16c5302e2985ba",
+		"onset": "51a27a1031de14fb21b9d2f529a19d55bd48831eb5244f405fce1298612243d5",
+		"space": "729659e880e2fb2afff877dcf63414254386666fe55ba7149f7ea52b15121379",
+		"trim_db": 4.0,
+	},
+	"Moss": {
+		"sha256": "2b58d91be573cf7eed6c6d9ed408146bf65239f78b133aa5383314b775744a9f",
+		"onset": "4fd1979fce7e5372893b31ca0035ea48de4e5829711d6d2d39ef4f1ead0026ae",
+		"space": "6c289cdbb361cdd19676e2f875bf94eee10efa0671f0cc7d236ed281eacf12bc",
+		"trim_db": 3.5,
+	},
 }
 var profiles: Dictionary
 var _folder: String
@@ -28,10 +38,22 @@ func _shot_mix(label: String) -> AudioStreamWAV:
 	if not SHOT_MIX.has(label):
 		return null
 	var mix: Dictionary = SHOT_MIX[label]
-	var file := Source.verified_path(_folder, "PESTBOUND B/" + label + ".wav", mix.sha256)
-	if file.is_empty():
-		return null
-	var stream := AudioStreamWAV.load_from_file(file)
+	var base := "PESTBOUND B/" + label
+	# Complementary stems share sample zero and crossfade over 60–88 ms.
+	# A partial installation must never play the short onset by itself.
+	var head := Source.verified_path(_folder, base + " Onset.wav", mix.onset)
+	var tail := Source.verified_path(_folder, base + " Space.wav", mix.space)
+	var stream: AudioStreamWAV
+	if not head.is_empty() and not tail.is_empty():
+		var space := AudioStreamWAV.load_from_file(tail)
+		if space != null:
+			stream = AudioStreamWAV.load_from_file(head)
+			if stream != null:
+				stream.set_meta(&"lab_space", space)
+	if stream == null:
+		var file := Source.verified_path(_folder, base + ".wav", mix.sha256)
+		if not file.is_empty():
+			stream = AudioStreamWAV.load_from_file(file)
 	if stream != null:
 		stream.set_meta(&"lab_trim_db", mix.trim_db)
 	return stream
