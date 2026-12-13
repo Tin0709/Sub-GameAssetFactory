@@ -259,6 +259,11 @@ const MELEE_NEON_PALETTES := {
 	Weapon.SHOVEL: NeonPalette.JADE,
 	Weapon.AXE: NeonPalette.JADE,
 }
+const FIELD_PALETTES := {
+	Weapon.FLINT: NeonPalette.CORAL, Weapon.COPPER: NeonPalette.AMBER,
+	Weapon.BIRCH: NeonPalette.ELECTRIC, Weapon.MOSS: NeonPalette.JADE,
+	Weapon.SLATE: NeonPalette.VIOLET,
+}
 const TOOL_TYPES := {
 	Weapon.CLEAVER: MeleeTools.Tool.CLEAVER,
 	Weapon.PICKAXE: MeleeTools.Tool.PICKAXE,
@@ -993,6 +998,9 @@ func _select_weapon(index: int) -> void:
 	_equipped_weapon = index as Weapon
 	var sword_equipped := index == Weapon.SWORD
 	var palette: int = MELEE_NEON_PALETTES.get(index, NeonPalette.ELECTRIC)
+	if rifle_equipped:
+		palette = FIELD_PALETTES[index]
+		_apply_field_fx_settings()
 	var ribbon_material := player.effects.ribbon.material_override as ShaderMaterial
 	if ribbon_material != null:
 		ribbon_material.set_shader_parameter(&"sword_ribbon_head", sword_equipped)
@@ -4410,6 +4418,8 @@ func _apply_weapon_vfx_settings() -> void:
 		if _tool_slam_opacity == 0.0:
 			_tool_slam_ring.hide()
 	var trail_opacity := ribbon * 0.01
+	if FIELD_SET.has(_equipped_weapon):
+		_apply_field_fx_settings()
 	if player.effects != null and player.effects.ribbon != null:
 		var blade_ribbon: MeshInstance3D = player.effects.ribbon
 		blade_ribbon.visible = trail_opacity > 0.0
@@ -4422,6 +4432,12 @@ func _apply_weapon_vfx_settings() -> void:
 	for projectile: CrossPollinator in [_crossbow, _bow]:
 		if projectile != null:
 			projectile.set_trail_opacity(trail_opacity)
+
+func _apply_field_fx_settings() -> void:
+	var rows := $HUD/ImpactFxPanel/Rows
+	_rifle.fx.configure(_neon_combat_fx, FIELD_PALETTES[_equipped_weapon],
+		rows.get_node("Opacity/Slider").value * 0.01, rows.get_node("Duration/Slider").value * 0.01,
+		rows.get_node("RibbonOpacity/Slider").value * 0.01, rows.get_node("DebrisQuality").get_selected_id())
 
 func _setup_audio_mix_controls() -> void:
 	var button: Button = $HUD/AudioMixButton

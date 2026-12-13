@@ -41,7 +41,7 @@ var _feeds: Array = []
 var _feed := 0
 var _cycle_cue := 0
 var _pulse_seconds := 0.0
-var _extra_streaks: Array[MeshInstance3D] = []
+var fx := preload("res://scripts/mechanic_lab_field_fx.gd").new()
 var profile: Dictionary
 var _models: Dictionary[String, Mesh] = {}
 var _remaining: Dictionary[String, int] = {}
@@ -67,8 +67,6 @@ var _zombies
 var _socket: BoneAttachment3D
 var _target: Variant
 var _target_tick := -1
-var _streak: MeshInstance3D
-var _streak_left := 0.0
 var _status: Label
 
 static func library() -> String:
@@ -139,20 +137,11 @@ func setup(lab, label: String) -> bool:
 	actor.skeleton.add_child(_socket)
 	mount = lab._mount_weapon(_models[label], _socket, "LabRifle", _display_offset(label), HAND_PIVOT)
 	mesh_index = actor.render_presenter.meshes.find(mount)
-	var line := BoxMesh.new()
-	line.size = Vector3(0.019, 0.019, 1.0)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.75, 0.29)
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.43, 0.09)
-	mat.emission_energy_multiplier = 2.5
-	line.material = mat
-	_streak = MeshInstance3D.new()
-	_streak.mesh = line
-	_streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_streak.hide()
-	add_child(_streak)
+	var max_trails := 1
+	for entry: Dictionary in field.profiles.values():
+		max_trails = maxi(max_trails, int(entry.rays))
+	add_child(fx)
+	fx.setup(lab.camera, max_trails)
 	return true
 
 func _sound(key: String, point: Vector3, gain := -15.0) -> void:
@@ -192,10 +181,6 @@ func equip(label: String, point: Vector3) -> void:
 	capacity = int(stats.capacity)
 	_set_mode(_modes.get(label, stats.modes[0]))
 	motion.aim_seconds = stats.aim
-	while _extra_streaks.size() < int(stats.rays) - 1:
-		var line := _streak.duplicate() as MeshInstance3D
-		add_child(line)
-		_extra_streaks.append(line)
 	var edge: Array = profile.models[label].edge
 	profile.tip = Vector3(edge[0], edge[1], edge[2])
 	ammo = _remaining.get(label, capacity)
@@ -224,8 +209,7 @@ func release() -> void:
 	_target = null
 	_target_tick = -1
 	_shot_age = INF
-	_hide_streaks()
-	_streak_left = 0.0
+	fx.clear()
 	if mount.visible:
 		_update_label()
 
@@ -261,16 +245,7 @@ func _update_label() -> void:
 	var title := "Đang nạp" if reload_time >= 0.0 else _selected + " · " + style
 	_status.text = "%s  %d/%d" % [title, ammo, capacity]
 
-func _hide_streaks() -> void:
-	_streak.hide()
-	for line in _extra_streaks:
-		line.hide()
-
 func advance(actor, delta: float) -> void:
-	if _streak_left > 0.0:
-		_streak_left -= delta
-		if _streak_left <= 0.0:
-			_hide_streaks()
 	_shot_age += delta
 	_cooldown -= delta
 	if stats.has("incremental") and _shot_age < INF and ammo > 0:
@@ -369,6 +344,8 @@ func _fire(actor) -> void:
 	query.hit_from_inside = true
 	_sound("shoot", start, -11.0)
 	var tip := mount.to_global(profile.tip)
+	fx.burst(tip, mount.global_position, actor.global_position.y if actor._grounded else 0.0,
+		shots, DEATH_MOTION[_selected].x * 0.84)
 	# Sample the full fan before hit reactions change the collision scene.
 	# One contact, popup and impulse per zombie, with one audio accent per shot.
 	var contacts := {}
@@ -383,13 +360,8 @@ func _fire(actor) -> void:
 			if not contacts.has(id):
 				contacts[id] = {"hit": hit, "path": path, "total": 0.0}
 			contacts[id].total += Field.damage_at(stats, start.distance_to(end)) / count
-		var line := _streak if i == 0 else _extra_streaks[i - 1]
-		if (end - tip).dot(path) <= 0.0:
-			line.hide()
-			continue
-		line.global_position = (tip + end) * 0.5
-		line.global_basis = Basis.looking_at(end - tip, Vector3.UP).scaled_local(Vector3(1, 1, tip.distance_to(end)))
-		line.show()
+		if (end - tip).dot(path) > 0.0:
+			fx.trail(end)
 	var sounded := false
 	for id in contacts:
 		var contact: Dictionary = contacts[id]
@@ -398,4 +370,3 @@ func _fire(actor) -> void:
 		if _zombies.strike_bolt(contact.hit, contact.path, _serial, strike, CLIP) and not sounded:
 			_sound("flesh_hit", contact.hit.position, -15.0)
 			sounded = true
-	_streak_left = 0.04
