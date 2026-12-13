@@ -20,6 +20,7 @@ var _reload_duration := 0.0
 var _feeds: Array = []
 var _feed := 0
 var _cycle_cue := 0
+var _pulse_seconds := 0.0
 var _extra_streaks: Array[MeshInstance3D] = []
 var profile: Dictionary
 var _models: Dictionary[String, Mesh] = {}
@@ -203,7 +204,7 @@ func attack(pressed: bool) -> void:
 	if pressed and not held and reload_time >= 0.0 and stats.has("incremental") and ammo > 0:
 		reload_time = -1.0
 		_update_label()
-	if pressed and not held and reload_time < 0.0 and _burst_left == 0:
+	if pressed and not held and reload_time < 0.0 and _burst_left == 0 and _cooldown <= 0.12:
 		_pressed = true
 		_zombies.begin_bow_aim()
 	held = pressed
@@ -223,11 +224,11 @@ func begin_reload() -> void:
 	_update_label()
 
 func _update_label() -> void:
-	var style := "Tự động" if mode == "auto" else "Từng phát"
+	var style := "Tự động" if mode == "auto" else "Đơn"
 	if mode == "burst":
 		style = "Loạt %d" % int(stats.burst.count)
 	var title := "Đang nạp" if reload_time >= 0.0 else _selected + " · " + style
-	_status.text = "%s  %d / %d" % [title, ammo, capacity]
+	_status.text = "%s  %d/%d" % [title, ammo, capacity]
 
 func _hide_streaks() -> void:
 	_streak.hide()
@@ -235,9 +236,10 @@ func _hide_streaks() -> void:
 		line.hide()
 
 func advance(actor, delta: float) -> void:
-	_streak_left -= delta
-	if _streak_left <= 0.0 and _streak_left + delta > 0.0:
-		_hide_streaks()
+	if _streak_left > 0.0:
+		_streak_left -= delta
+		if _streak_left <= 0.0:
+			_hide_streaks()
 	_shot_age += delta
 	_cooldown -= delta
 	if stats.has("incremental") and _shot_age < INF and ammo > 0:
@@ -277,6 +279,9 @@ func advance(actor, delta: float) -> void:
 					_cooldown = maxf(_cooldown, stats.burst.min_interval)
 			_pulse_frame = (_pulse_frame + profile.pulse_frames) % profile.tail_frame if continuing else 0
 			_shot_age = 0.0
+			# Don't stretch a short pose over an entire slow cooldown or
+			# rescale a running pulse when the user switches modes.
+			_pulse_seconds = minf(interval, float(profile.pulse_frames) / profile.clips.fire.fps)
 			_cycle_cue = 0
 			firing = true
 			_pressed = false
@@ -286,12 +291,12 @@ func advance(actor, delta: float) -> void:
 			_update_label()
 		# Cycle the authored variations at the profile cadence. Play only
 		# the recovery segment once the player stops firing.
-		if _shot_age < interval:
+		if _shot_age < _pulse_seconds:
 			action = "fire"
-			frame = _pulse_frame + profile.pulse_frames * _shot_age / interval
-		elif _shot_age < interval + (profile.clips.fire.count - profile.tail_frame) / profile.clips.fire.fps:
+			frame = _pulse_frame + profile.pulse_frames * _shot_age / _pulse_seconds
+		elif _shot_age < _pulse_seconds + (profile.clips.fire.count - profile.tail_frame) / profile.clips.fire.fps:
 			action = "fire"
-			frame = profile.tail_frame + (_shot_age - interval) * profile.clips.fire.fps
+			frame = profile.tail_frame + (_shot_age - _pulse_seconds) * profile.clips.fire.fps
 		else:
 			action = "aim" if actor.combat_requested else ""
 		if action == "fire" and not actor.combat_requested:
