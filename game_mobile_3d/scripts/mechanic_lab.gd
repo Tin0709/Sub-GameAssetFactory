@@ -1084,7 +1084,8 @@ func _select_weapon(index: int) -> void:
 	$HUD/Controls.text = (PRIVATE_CONTROLS % attack_hint) + " · Cuộn chuột để zoom"
 	if rifle_equipped:
 		var modes := " · V đổi chế độ" if _rifle.stats.modes.size() > 1 else ""
-		$HUD/Controls.text = "WASD · Shift đi bộ · Space nhảy · Chuột trái / E bắn · Chuột phải ngắm%s · R nạp · Shift + R về giữa" % modes
+		var inspect := " · I xem súng" if _rifle.motion.clips.has("inspect") else ""
+		$HUD/Controls.text = "WASD · Shift đi bộ · Space nhảy · Chuột trái / E bắn · Chuột phải ngắm%s · R nạp%s · Shift + R về giữa" % [modes, inspect]
 	$HUD/SpawnStatus.text = "Thiếu dữ liệu tư thế hai tay đã xác minh." if curved_equipped and _curved_locomotion.is_empty() else ""
 
 func _set_weapon_idle_novelty(index: int) -> void:
@@ -4237,6 +4238,11 @@ func _input(_event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _handle_combat_view_shortcut(event, get_viewport()):
+		return
+	if event is InputEventKey and event.physical_keycode == KEY_I and event.pressed and not event.echo \
+			and player.rifle != null and player.rifle.action.is_empty() and player_health > 0:
+		if player.rifle.motion.request_inspection(player):
+			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.physical_keycode == KEY_G and event.pressed and not event.echo \
 			and not event.shift_pressed and is_instance_valid(_lab_grass):

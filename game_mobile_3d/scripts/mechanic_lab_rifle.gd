@@ -5,6 +5,7 @@ const Motion := preload("res://scripts/mechanic_lab_rifle_motion.gd")
 const Face := preload("res://scripts/mechanic_lab_rifle_face.gd")
 const Field := preload("res://scripts/mechanic_lab_field_set.gd")
 const MODEL_SCALE := 1.3
+const UPPER_HASH := "e3a3fe9e78b4deda264cfe2356dd20d0010fdc2e5e1f6525c0543adfcc03b951"
 # Shared local point baked into all five models by the Field Set exporter.
 const HAND_PIVOT := Vector3(0, -0.218, -0.032)
 const MANIFEST := "23c7a0294b956fd37caac3e68235c8826251adf44afefaac743975e316f9dc37"
@@ -105,7 +106,8 @@ func setup(lab, label: String) -> bool:
 	if profile.is_empty() or not field.load_catalog(folder):
 		return false
 	var poses := Source.verified_path(folder, "poses.bin", profile.sha256["poses.bin"])
-	if poses.is_empty() or not motion.setup(lab.player.skeleton, profile, poses) or not prepare_model(label):
+	var upper := Source.verified_path(folder, "Idle/upper.bin", UPPER_HASH)
+	if poses.is_empty() or not motion.setup(lab.player.skeleton, profile, poses, upper) or not prepare_model(label):
 		return false
 	profile.merge(SHARED)
 	var actor = lab.player
@@ -193,6 +195,7 @@ func reset(refill: bool) -> void:
 			_update_label()
 
 func release() -> void:
+	motion.cancel_inspection()
 	held = false
 	_pressed = false
 	_burst_left = 0

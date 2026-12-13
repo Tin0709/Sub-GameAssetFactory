@@ -189,7 +189,8 @@ func run() -> void:
 		return
 	await ticks(15)
 	check(r.mount.visible and not lab._weapon_mesh.visible and r.mesh_index >= 0, "only rifle shown")
-	check(r.motion.clips.size() == 5 and r.motion._mode == "idle/", "five clips + carry")
+	check(r.motion.clips.has_all(["walk", "run", "aim", "fire", "reload", "hold", "inspect"])
+		and r.motion._mode == "idle/", "full Field Set with upper-body idle and inspection")
 	check(r.ammo == 30 and is_equal_approx(r.interval, 0.1), "profile")
 	for sound in r.stats.sounds:
 		var group := StringName("rifle_Copper_" + sound)

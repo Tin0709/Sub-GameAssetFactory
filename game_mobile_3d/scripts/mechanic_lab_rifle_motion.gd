@@ -6,6 +6,12 @@ const Sampler := preload("res://scripts/animation_pose_sampler.gd")
 const RUN_TRAVEL := 3.0
 const WALK_TRAVEL := 1.733333
 const RUN_PHASE_OFFSET := -0.10
+const IDLE_FRAMES := 192
+const INSPECT_FRAMES := 240
+const INSPECT_DELAY := 6.0
+const REPEAT_PAUSE := 8.0
+var _idle_seconds := 0.0
+var inspect_time := -1.0
 var _walk: Sampler
 var _run: Sampler
 var _step_weight := 0.0
@@ -31,7 +37,7 @@ var _spine := 0
 var _arms := 0
 var _weapon := 0
 
-func setup(skeleton: Skeleton3D, profile: Dictionary, path: String) -> bool:
+func setup(skeleton: Skeleton3D, profile: Dictionary, path: String, idle_path := "") -> bool:
 	rig = skeleton
 	for name: String in profile.bones:
 		var id := rig.find_bone(name)
@@ -50,9 +56,20 @@ func setup(skeleton: Skeleton3D, profile: Dictionary, path: String) -> bool:
 		if parent >= 0 and ids.find(parent) < 0:
 			return false
 		parents.append(ids.find(parent))
+	if not _read_clips(path, profile.clips, parents):
+		return false
+	if idle_path.is_empty():
+		push_warning("Missing local TaCZ upper poses. Using the original carry.")
+		return true
+	return _read_clips(idle_path, {
+		"hold": {"count": IDLE_FRAMES, "fps": 60, "offset": 0},
+		"inspect": {"count": INSPECT_FRAMES, "fps": 60, "offset": (IDLE_FRAMES + 1) * ids.size() * CHANNELS * 4}
+	}, parents)
+
+func _read_clips(path: String, entries: Dictionary, parents: Array[int]) -> bool:
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
-	for key: String in profile.clips:
-		var info: Dictionary = profile.clips[key]
+	for key: String in entries:
+		var info: Dictionary = entries[key]
 		var offset := int(info.offset) >> 2
 		var count := int(info.count)
 		var frames: Array = []
@@ -77,6 +94,7 @@ func setup(skeleton: Skeleton3D, profile: Dictionary, path: String) -> bool:
 	return true
 
 func reset() -> void:
+	cancel_inspection()
 	_last.clear()
 	_from.clear()
 	_clock = 0.0
@@ -87,6 +105,37 @@ func reset() -> void:
 	_leg_phase = 0.0
 	_reverse = false
 	_mode = ""
+
+func cancel_inspection() -> void:
+	_idle_seconds = 0.0
+	inspect_time = -1.0
+
+func request_inspection(actor) -> bool:
+	if not clips.has("inspect") or inspect_time >= 0.0 or actor.is_dead or not actor.review_clip.is_empty():
+		return false
+	if not actor._grounded or actor._move_requested or actor.active_clip != "Idle" or actor.combat_requested:
+		return false
+	inspect_time = 0.0
+	return true
+
+func _idle_upper(actor, delta: float, pose: Array[Transform3D]) -> void:
+	_idle_seconds += delta
+	if inspect_time < 0.0 and _idle_seconds >= INSPECT_DELAY:
+		request_inspection(actor)
+	var take := "hold"
+	var t := fposmod(_clock, duration("hold"))
+	if inspect_time >= 0.0:
+		inspect_time += delta
+		if inspect_time >= duration("inspect"):
+			inspect_time = -1.0
+			_idle_seconds = -REPEAT_PAUSE
+		else:
+			take = "inspect"
+			t = inspect_time
+	var upper := sample(take, t * clips[take].fps)
+	# Leave the live MD2 idle, foot placement and facial branches in control.
+	for i in range(_spine, ids.size()):
+		pose[i] = upper[i]
 
 func duration(key: String) -> float:
 	return clips[key].count / float(clips[key].fps)
@@ -182,15 +231,20 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 	else:
 		_step_weight = 0.0
 	var base := gait if moving else ("idle" if actor._grounded else "air")
-	var mode := base + "/" + action
+	var resting: bool = base == "idle" and action == "" and actor.active_clip == "Idle" \
+			and not actor._move_requested and clips.has("hold")
+	if not resting:
+		cancel_inspection()
 	var pose: Array[Transform3D] = []
 	if moving:
 		pose = sample(gait, _stride * float(clips[gait].count))
 	else:
-		# No standalone idle in the library. Preserve breathing, feet, jump and face.
+		# Jump and the optional fallback continue to use the original arm carry.
 		var carry: Array = clips.walk.frames[0]
 		for i in ids.size():
 			pose.append(carry[i] if i >= _arms and i <= _weapon else rig.get_bone_pose(ids[i]))
+		if resting:
+			_idle_upper(actor, delta, pose)
 	if action != "":
 		if action == "aim":
 			frame = fposmod(_clock, duration("aim")) * clips.aim.fps
@@ -198,12 +252,15 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 		# Keep stepping during aim, fire and reload. Standing uses the entire take.
 		for i in range(_spine if moving or not actor._grounded else 0, ids.size()):
 			pose[i] = overlay[i]
+	var mode := base + "/" + ("inspect" if inspect_time >= 0.0 else action)
 	if mode != _mode:
 		_from = _last
 		_blend_age = 0.0
 		_mode = mode
 	_blend_age += delta
 	var transition := aim_seconds if action == "aim" else 0.14
+	if inspect_time >= 0.0:
+		transition = 0.22
 	var mix := smoothstep(0.0, 0.055 if action == "fire" else transition, _blend_age)
 	for i in ids.size():
 		if mix < 1.0 and not _from.is_empty():
