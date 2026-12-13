@@ -4858,7 +4858,7 @@ func _on_player_hit(amount: float) -> void:
 		return
 	var lost := minf(player_health, amount)
 	player_health -= lost
-	$CombatHUD/PlayerHealth.text = "%s / %d HP" % [String.num(player_health, 1), MAX_PLAYER_HEALTH]
+	$CombatHUD/PlayerHealth.text = "%s / %d HP" % [DamageFeedback.amount_text(player_health), MAX_PLAYER_HEALTH]
 	_combat_audio.player_hurt()
 	_show_player_hit(lost)
 	if player_health == 0:
@@ -4930,7 +4930,7 @@ func _present_player_damage() -> void:
 
 func _player_damage_footprint(amount: float, center: Vector3, view: Basis, pixel_size: float) -> Rect2:
 	var width := DamageFeedback.DamageNumbers.DIGIT_SIZE \
-		+ (String.num(amount, 1).length() - 1) * DamageFeedback.DamageNumbers.DIGIT_ADVANCE
+		+ (DamageFeedback.amount_text(amount).length() - 1) * DamageFeedback.DamageNumbers.DIGIT_ADVANCE
 	var size := Vector2(width, DamageFeedback.DamageNumbers.DIGIT_SIZE) \
 		* (pixel_size * DamageNumbers.LAYOUT_POP_SCALE)
 	return Rect2(Vector2(center.dot(view.x), center.dot(view.y)) - size * 0.5, size)

@@ -21,6 +21,7 @@ var _health_hit_index := 0
 var _serial := 0
 static var _bar_mesh: QuadMesh
 static var _bar_material: ShaderMaterial
+static var _decimal_point: Texture2D
 
 func _ready() -> void:
 	if health_bars != null:
@@ -119,6 +120,9 @@ static func make_number_glyph(texture: Texture2D, tint: Color, draw_priority: in
 	sprite.render_priority = draw_priority
 	return sprite
 
+static func amount_text(amount: float) -> String:
+	return str(int(amount)) if amount == floorf(amount) else String.num(amount, 1)
+
 static func spawn_number(amount: float, glyphs: Array[Texture2D], parent: Node3D,
 		origin: Vector3, lateral: Vector3, tint: Color = Color.WHITE, draw_priority := 1,
 		pixel_size := DamageNumbers.NUMBER_PIXEL_SIZE) -> Tween:
@@ -127,16 +131,18 @@ static func spawn_number(amount: float, glyphs: Array[Texture2D], parent: Node3D
 	var number := Node3D.new()
 	number.name = "DamageNumber"
 	number.set_meta("amount", amount)
-	var text := String.num(amount, 1)
+	var text := amount_text(amount)
 	var sprites: Array[Sprite3D] = []
 	for i in text.length():
 		var dot := text[i] == "."
 		var sprite := make_number_glyph(glyphs[0 if dot else text.unicode_at(i) - 48], tint, draw_priority)
 		if dot:
-			var mark := Image.create(7, 7, false, Image.FORMAT_RGBA8)
-			mark.fill(Color.BLACK)
-			mark.fill_rect(Rect2i(1, 1, 5, 5), Color.WHITE)
-			sprite.texture = ImageTexture.create_from_image(mark)
+			if _decimal_point == null:
+				var mark := Image.create(7, 7, false, Image.FORMAT_RGBA8)
+				mark.fill(Color.BLACK)
+				mark.fill_rect(Rect2i(1, 1, 5, 5), Color.WHITE)
+				_decimal_point = ImageTexture.create_from_image(mark)
+			sprite.texture = _decimal_point
 			sprite.offset.y = -9.0
 		sprite.pixel_size = pixel_size
 		sprite.offset.x = (i - (text.length() - 1) * 0.5) * DamageNumbers.DIGIT_ADVANCE

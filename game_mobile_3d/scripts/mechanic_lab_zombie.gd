@@ -506,6 +506,9 @@ func configure(model: Node, player: CharacterBody3D, effects: Node3D, digits: Ar
 	_feedback.health_bars = health_bars
 	_feedback.damage_numbers = damage_numbers
 	_feedback.position.y = _body_height - HEIGHT
+	if is_mossy:
+		# Clear the leaf tips without changing the capsule or eye height.
+		_feedback.position.y += maxf(0.14, _mesh.mesh.get_aabb().end.y - HEIGHT + 0.06)
 	add_child(_feedback)
 	if is_baby and _baby_capsule == null:
 		_baby_capsule = CapsuleShape3D.new()
