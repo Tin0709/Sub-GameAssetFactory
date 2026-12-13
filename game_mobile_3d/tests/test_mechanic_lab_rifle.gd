@@ -39,6 +39,23 @@ func equip(index: int) -> void:
 	menu.select(index)
 	menu.item_selected.emit(index)
 
+func check_hybrid_fx() -> void:
+	# Isolate display timing from gameplay and simulate overlapping frames at 30 FPS.
+	var fx = lab.player.rifle.fx
+	fx.clear()
+	var point: Vector3 = lab.player.global_position + lab.camera.global_basis.x * 18.0
+	for i in 2:
+		fx.burst(Transform3D.IDENTITY, Vector3.ZERO, 0.0, i, 1.0)
+		fx.trail(point, false)
+		fx._process(1.0 / 30.0)
+		fx._process(1.0 / 30.0)
+		check(fx._pulse.multimesh.visible_instance_count == i + 2, "overlapping dashes stay visible")
+		check(fx._smoke.multimesh.visible_instance_count == 3 * (i + 1), "independent wisps")
+	for i in 9:
+		fx._process(1.0 / 30.0)
+	check(not fx._pulse.visible and not fx._smoke.visible and not fx.is_processing(), "Hybrid fade")
+	fx.clear()
+
 func check_field_set() -> void:
 	var labels := ["Flint", "Copper", "Birch", "Moss", "Slate"]
 	# Longest local mesh axis relative to the unposed MD2 body.
@@ -303,6 +320,7 @@ func run() -> void:
 	check(r.shots == 32 and r.ammo == 28, "held fire resumes after reload")
 	await check_field_set()
 	await check_profiles(target)
+	check_hybrid_fx()
 	# The Dummy mixer releases stopped playback objects on its own wall clock.
 	var deadline := Time.get_ticks_msec() + 220
 	while Time.get_ticks_msec() < deadline:
