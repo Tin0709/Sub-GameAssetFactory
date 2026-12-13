@@ -6,11 +6,13 @@ const Sampler := preload("res://scripts/animation_pose_sampler.gd")
 const RUN_TRAVEL := 3.0
 const WALK_TRAVEL := 1.733333
 const RUN_PHASE_OFFSET := -0.10
-var _walk: RefCounted
-var _run: RefCounted
+var _walk: Sampler
+var _run: Sampler
 var _step_weight := 0.0
 var _running := 0.0
 var _heading := 0.0
+var _leg_phase := 0.0
+var _reverse := false
 var _legs: Array[int] = []
 var _hip := -1
 var _root := -1
@@ -82,6 +84,8 @@ func reset() -> void:
 	_step_weight = 0.0
 	_running = 0.0
 	_heading = 0.0
+	_leg_phase = 0.0
+	_reverse = false
 	_mode = ""
 
 func duration(key: String) -> float:
@@ -104,8 +108,8 @@ func _master_step(actor, pose: Array[Transform3D]) -> void:
 	if _walk == null:
 		_walk = Sampler.new(actor.source_gait.animations.Walk, rig)
 		_run = Sampler.new(actor.source_gait.animations.Run, rig)
-	var walk_time: float = _stride * _walk.clip.length
-	var run_time: float = fposmod(_stride + RUN_PHASE_OFFSET, 1.0) * _run.clip.length
+	var walk_time := _leg_phase * _walk.clip.length
+	var run_time := fposmod(_leg_phase + RUN_PHASE_OFFSET, 1.0) * _run.clip.length
 	var weight := smoothstep(0.0, 1.0, _step_weight)
 	var root := rig.get_bone_rest(ids[_root])
 	root.basis = Basis(_walk.rotation(ids[_root], walk_time).slerp(_run.rotation(ids[_root], run_time), _running))
@@ -139,26 +143,44 @@ func _master_step(actor, pose: Array[Transform3D]) -> void:
 		var target := Transform3D(basis, stance * rest.origin + swing * (origin - rest.origin))
 		pose[i] = pose[i].interpolate_with(target, weight)
 
+func _advance_step(actor, action: String, delta: float, period: float) -> void:
+	var stepping: bool = action in ["aim", "fire"] and actor.source_gait != null
+	if stepping:
+		var travel: Vector3 = actor.get_real_velocity()
+		var heading := atan2(travel.x, travel.z)
+		var target := smoothstep(actor.walk_speed, actor.run_speed, actor.current_speed)
+		if _step_weight == 0.0:
+			_heading = heading
+			_running = target
+			_reverse = false
+			_leg_phase = _stride
+		else:
+			# A quick left/right swap should retrace the planted step, not sweep
+			# the feet through a half turn. Keep bag and torso time moving forward.
+			if _reverse:
+				heading += PI
+			if cos(heading - _heading) < -0.7071:
+				_reverse = not _reverse
+				heading += PI
+			_heading = lerp_angle(_heading, heading, 1.0 - exp(-24.0 * delta))
+			_running = move_toward(_running, target, delta * 9.0)
+	_step_weight = move_toward(_step_weight, 1.0 if stepping else 0.0, delta * 10.0)
+	var cycles: float = actor.current_speed / lerpf(WALK_TRAVEL, RUN_TRAVEL, _running)
+	var advance := delta * lerpf(1.0 / maxf(0.01, period), cycles, _step_weight)
+	_stride = fposmod(_stride + advance, 1.0)
+	_leg_phase = fposmod(_leg_phase + (-advance if _reverse else advance), 1.0)
+
 func apply(actor, delta: float, action: String, frame: float) -> void:
 	_clock += delta
 	var moving: bool = actor._grounded and actor.current_speed > 0.025 and actor._move_requested
 	var gait := "run" if actor._run_requested else "walk"
-	var travel: Vector3 = actor.get_real_velocity()
-	travel.y = 0.0
-	var stepping: bool = moving and action in ["aim", "fire"] and actor.source_gait != null
-	if stepping:
-		var heading := atan2(travel.x, travel.z)
-		if travel.length_squared() > 0.000625:
-			_heading = heading if _step_weight == 0.0 else lerp_angle(_heading, heading, 1.0 - exp(-24.0 * delta))
-		var target := smoothstep(actor.walk_speed, actor.run_speed, travel.length())
-		_running = target if _step_weight == 0.0 else move_toward(_running, target, delta * 9.0)
-	_step_weight = move_toward(_step_weight, 1.0 if stepping else 0.0, delta * 10.0) if moving else 0.0
 	if moving:
 		var period: float = duration("walk") * actor.walk_stride_speed / actor.current_speed
 		if gait == "run":
 			period = actor.hybrid_motion.period(actor.current_speed, 1.0) if actor.hybrid_motion != null else duration("run")
-		var cycles := travel.length() / lerpf(WALK_TRAVEL, RUN_TRAVEL, _running)
-		_stride = fposmod(_stride + delta * lerpf(1.0 / maxf(0.01, period), cycles, _step_weight), 1.0)
+		_advance_step(actor, action, delta, period)
+	else:
+		_step_weight = 0.0
 	var base := gait if moving else ("idle" if actor._grounded else "air")
 	var mode := base + "/" + action
 	var pose: Array[Transform3D] = []
