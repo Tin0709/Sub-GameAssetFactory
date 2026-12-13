@@ -3,7 +3,7 @@ extends Node3D
 const Pulse := preload("res://materials/mechanic_lab_field_pulse.gdshader")
 const Polaris := preload("res://scripts/mechanic_lab_cross_pollinator.gd")
 const TRAIL_WIDTH := Polaris.TRAIL_WIDTH * 0.70
-const TRAIL_LENGTH := Polaris.BOLT_SPEED * Polaris.TRAIL_FADE_END_AGE * 0.30
+const TRAIL_LENGTH := Polaris.BOLT_SPEED * Polaris.TRAIL_FADE_END_AGE * 0.24
 const LIMIT := 16
 const LIFE := 0.78
 const WISP_LIFE := 0.24
@@ -70,14 +70,16 @@ static func _ribbon_mesh() -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var colors := PackedColorArray()
-	var ages := [0.0, 0.0, Polaris.TRAIL_ALPHA_BLEND_START, Polaris.TRAIL_ALPHA_BLEND_END, Polaris.TRAIL_ALPHA_END]
+	var ages := [0.0, 0.0, 0.0, Polaris.TRAIL_ALPHA_BLEND_START, Polaris.TRAIL_ALPHA_BLEND_END, Polaris.TRAIL_ALPHA_END]
 	for i in ages.size():
 		var age: float = ages[i]
-		var y := 0.5 if i == 0 else 0.41 - 0.91 * age / Polaris.TRAIL_ALPHA_END
+		var y := 0.5 if i == 0 else 0.40 - 0.90 * age / Polaris.TRAIL_ALPHA_END
 		var half_width := 0.5 * (1.0 - 0.5 * age)
 		for edge in [0.0, 1.0]:
+			# Sample the bright center of the ribbon on the short, square-ended tip.
+			var across := lerpf(0.36, 0.64, edge) if i < 2 else float(edge)
 			vertices.append(Vector3(lerpf(-half_width, half_width, edge), y, 0.0))
-			uvs.append(Vector2(edge, 0.0))
+			uvs.append(Vector2(across, 0.0))
 			colors.append(Color(1.0, 1.0, 1.0, Polaris._trail_opacity(age)))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -221,9 +223,10 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool) -> void:
 		return
 	side = side.normalized()
 	var progress := elapsed / flight
-	var tail := minf(length * minf(progress, 0.5), TRAIL_LENGTH)
+	var tail := minf(length * minf(progress * 0.72, 0.46), TRAIL_LENGTH)
 	var center := group.origin + along * (length * progress - tail * 0.5)
-	var axes := Basis(side * _ribbon_width, along * tail, side.cross(along))
+	var width := _ribbon_width * (0.65 if group.ends.size() > 1 else 1.0)
+	var axes := Basis(side * width, along * tail, side.cross(along))
 	var slot := _ribbons.multimesh.visible_instance_count
 	_ribbons.multimesh.set_instance_transform(slot, Transform3D(axes, center))
 	_ribbons.multimesh.visible_instance_count = slot + 1
