@@ -4,13 +4,15 @@ const Pulse := preload("res://materials/mechanic_lab_field_pulse.gdshader")
 const LIMIT := 16
 const LIFE := 0.78
 const WISP_LIFE := 0.24
-const WISP_GROUPS := 4
+const GROUPS := 4
 const GLINT_LIFE := 0.042
 
-class Wisp:
+class PulseGroup:
 	var origin: Vector3
 	var angle: float
 	var age := WISP_LIFE
+	var ends := PackedVector3Array()
+	var contacts := PackedByteArray()
 
 class Fleck:
 	var position: Vector3
@@ -25,21 +27,16 @@ var _camera: Camera3D
 var _presenter: Node
 var _mesh_index: int
 var _local_point: Vector3
-var _ends := PackedVector3Array()
-var _contacts := PackedByteArray()
-var _origin: Vector3
-var _first_frame := false
-var _angle := 0.0
 var _opacity := 1.0
 var _smoke: MultiMeshInstance3D
-var _wisps: Array[Wisp] = []
-var _next_wisp := 0
+var _groups: Array[PulseGroup] = []
+var _current := 0
+var _capacity: int
 var _material := ShaderMaterial.new()
 var _pulse: MultiMeshInstance3D
 var _debris: MultiMeshInstance3D
 var _pool: Array[Fleck] = []
 var _cursor := 0
-var _age := 0.0
 var _duration := 0.0
 var _flash := Transform3D.IDENTITY
 var _scale := 1.0
@@ -70,7 +67,8 @@ func setup(camera: Camera3D, count: int, player: Node, mesh_index: int) -> void:
 	_material.shader = Pulse
 	var quad := QuadMesh.new()
 	quad.material = _material
-	_pulse = _batch(quad, count + 1, true)
+	_capacity = count
+	_pulse = _batch(quad, GROUPS * count + 1, true)
 	var mist := StandardMaterial3D.new()
 	mist.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mist.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -78,9 +76,9 @@ func setup(camera: Camera3D, count: int, player: Node, mesh_index: int) -> void:
 	mist.render_priority = -1
 	var puff := BoxMesh.new()
 	puff.material = mist
-	_smoke = _batch(puff, WISP_GROUPS * 3, false, true)
-	for i in WISP_GROUPS:
-		_wisps.append(Wisp.new())
+	_smoke = _batch(puff, GROUPS * 3, false, true)
+	for i in GROUPS:
+		_groups.append(PulseGroup.new())
 	var voxel := BoxMesh.new()
 	voxel.size = Vector3(0.058, 0.13, 0.058)
 	var brass := ShaderMaterial.new()
@@ -110,10 +108,10 @@ func _clear_debris() -> void:
 
 func clear() -> void:
 	_clear_debris()
-	_ends.clear()
-	_contacts.clear()
-	for wisp in _wisps:
-		wisp.age = WISP_LIFE
+	for group in _groups:
+		group.age = WISP_LIFE
+		group.ends.clear()
+		group.contacts.clear()
 	_smoke.hide()
 	_smoke.multimesh.visible_instance_count = 0
 	set_process(false)
@@ -122,17 +120,19 @@ func clear() -> void:
 	set_physics_process(false)
 
 func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: int, size: float) -> void:
-	_age = 0.0
 	_local_point = local_point
-	_ends.clear()
-	_contacts.clear()
-	_first_frame = true
+	_current = (_current + 1) % GROUPS
+	var group := _groups[_current]
+	group.ends.clear()
+	group.contacts.clear()
+	group.age = -1.0 # Wait for the first interpolated display pose.
 	_duration = clampf(0.095 * _scale, 0.045, 0.18)
 	var burst_angle := fposmod(seed_index * 2.39996, TAU)
-	_angle = burst_angle
+	group.angle = burst_angle
 	var view := _camera.global_basis
 	var zoom := clampf(_camera.size / 13.0, 1.0, 1.6)
 	_flash = Transform3D(view.rotated(view.z, burst_angle).scaled(Vector3.ONE * size * zoom), mount * local_point)
+	group.origin = _flash.origin
 	_pulse.multimesh.visible_instance_count = 1
 	_pulse.show()
 	_present_pulse(0.0)
@@ -154,41 +154,41 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	item.velocity = side * (2.5 + 0.5 * cos(burst_angle)) + drift * sin(burst_angle) + Vector3.UP * 2.8
 
 func trail(end: Vector3, contact: bool) -> void:
-	if _ends.size() < _pulse.multimesh.instance_count - 1:
-		_ends.append(end)
-		_contacts.append(int(contact))
+	var group := _groups[_current]
+	if group.ends.size() < _capacity:
+		group.ends.append(end)
+		group.contacts.append(int(contact))
 
-func _draw_trail(end: Vector3, contact: bool) -> bool:
-	var path := end - _origin
+func _draw_trail(group: PulseGroup, end: Vector3, contact: bool) -> void:
+	var path := end - group.origin
 	var length := path.length()
 	var index := _pulse.multimesh.visible_instance_count
 	# Visual travel only. A tiny lead keeps the head distinct from the first flash.
 	var flight := minf(0.15, 0.025 + length * 0.0055)
-	var elapsed := _age + 0.011
+	var elapsed := group.age + 0.011
 	if elapsed >= flight or length < 0.15:
 		var fade := maxf(0.0, elapsed - flight) / GLINT_LIFE
 		if not contact or fade >= 1.0:
-			return false
+			return
 		var span := clampf(_camera.size * 0.06, 0.46, 0.92) * (1.0 + fade * 0.45)
-		var basis_hit := _camera.global_basis.rotated(_camera.global_basis.z, _angle)
+		var basis_hit := _camera.global_basis.rotated(_camera.global_basis.z, group.angle)
 		_pulse.multimesh.set_instance_custom_data(index, Color(2.0, fade, 0))
 		_pulse.multimesh.set_instance_transform(index, Transform3D(basis_hit.scaled(Vector3.ONE * span), end))
 		_pulse.multimesh.visible_instance_count = index + 1
-		return true
+		return
 	var along := path / length
 	var side := along.cross(_camera.global_basis.z)
 	if side.is_zero_approx():
-		return false
+		return
 	side = side.normalized()
 	var progress := elapsed / flight
 	var width := clampf(_camera.size * 0.016, 0.14, 0.30)
 	var tail := minf(length * minf(progress, 0.27), clampf(_camera.size * 0.078, 0.54, 0.96))
-	var center := _origin + along * (length * progress - tail * 0.5)
+	var center := group.origin + along * (length * progress - tail * 0.5)
 	var axes := Basis(side * width, along * tail, side.cross(along))
 	_pulse.multimesh.set_instance_custom_data(index, Color(1.0, progress, 0))
 	_pulse.multimesh.set_instance_transform(index, Transform3D(axes, center))
 	_pulse.multimesh.visible_instance_count = index + 1
-	return true
 
 func _present_pulse(phase: float) -> void:
 	_material.set_shader_parameter("phase", phase)
@@ -197,45 +197,39 @@ func _present_pulse(phase: float) -> void:
 	_pulse.multimesh.set_instance_transform(0, frame)
 
 func _process(delta: float) -> void:
+	for group in _groups:
+		if group.age < 0.0:
+			group.age = 0.0
+		elif group.age < WISP_LIFE:
+			group.age += delta
 	if _pulse.visible:
-		_update_light(delta)
-	_draw_wisps(delta)
+		_update_light()
+	_draw_wisps()
 	if not _pulse.visible and not _smoke.visible:
 		set_process(false)
 
-func _update_light(delta: float) -> void:
+func _update_light() -> void:
 	# Only the flash follows the interpolated pose. Wisps and dashes stay in world space.
 	if _presenter.display_meshes.size() > _mesh_index:
 		_flash.origin = _presenter.display_meshes[_mesh_index] * _local_point
-	if _first_frame:
-		_first_frame = false
-		_origin = _flash.origin
-		_material.set_shader_parameter("density", 1.0 / sqrt(maxi(1, _ends.size())))
-		if _opacity > 0.0:
-			var wisp := _wisps[_next_wisp]
-			_next_wisp = (_next_wisp + 1) % WISP_GROUPS
-			wisp.origin = _origin
-			wisp.age = 0.0
-			wisp.angle = _angle
-	else:
-		_age += delta
-	_present_pulse(minf(_age / _duration, 1.0))
+	var latest := _groups[_current]
+	if latest.age == 0.0:
+		latest.origin = _flash.origin
+		_material.set_shader_parameter("density", 1.0 / sqrt(maxi(1, latest.ends.size())))
+	_present_pulse(minf(latest.age / _duration, 1.0))
 	_pulse.multimesh.visible_instance_count = 1
-	var active := _age < _duration
-	for i in _ends.size():
-		if _draw_trail(_ends[i], _contacts[i] != 0):
-			active = true
-	_pulse.visible = active
-	if not active:
-		_ends.clear()
-		_contacts.clear()
-
-func _draw_wisps(delta: float) -> void:
-	var count := 0
-	for wisp in _wisps:
-		if wisp.age >= WISP_LIFE:
+	for group in _groups:
+		if group.age >= WISP_LIFE:
 			continue
-		wisp.age += delta
+		for i in group.ends.size():
+			_draw_trail(group, group.ends[i], group.contacts[i] != 0)
+	_pulse.visible = latest.age < _duration or _pulse.multimesh.visible_instance_count > 1
+
+func _draw_wisps() -> void:
+	var count := 0
+	for wisp in _groups:
+		if wisp.age >= WISP_LIFE or _opacity <= 0.0:
+			continue
 		var t := minf(wisp.age / WISP_LIFE, 1.0)
 		var alpha := _opacity * 0.23 * smoothstep(0.0, 0.24, t) * (1.0 - smoothstep(0.28, 1.0, t))
 		for i in 3:
