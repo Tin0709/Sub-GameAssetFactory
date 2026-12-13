@@ -103,6 +103,9 @@ func setup(camera: Camera3D, count: int, player: Node, mesh_index: int) -> void:
 	_capacity = count
 	_pulse = _batch(quad, GROUPS * count + 1, true)
 	_ribbon_material.shader = Polaris.TRAIL_SHADER
+	# Grass batches and the pooled trails have unrelated sorting origins.
+	# Composite after foliage while retaining the normal depth test for solid cover.
+	_ribbon_material.render_priority = 1
 	_ribbons = _batch(_ribbon_mesh(), GROUPS * count, false)
 	_ribbons.material_override = _ribbon_material
 	var mist := StandardMaterial3D.new()
