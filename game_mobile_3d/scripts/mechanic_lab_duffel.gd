@@ -1,8 +1,8 @@
 extends MeshInstance3D
-## Berry Indigo only. One animated surface for all 106 evaluated Blender parts.
+## MD2 Survivor • Berry Indigo. One surface for the bag, strap, loop and fittings.
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const Fabric := preload("res://scripts/mechanic_lab_duffel.gdshader")
-const HASH := "06a8bc731ab055290d7f6a78afaeb0fc11865d6bbd6be327f46b60c0999da7d4"
+const HASH := "9ebde0a126ebbf22a16d48bb9e4d24ba7b6858eceae40bc89444067dce582475"
 var _actor: CharacterBody3D
 var _spine: int
 var _bind: Transform3D
@@ -18,7 +18,7 @@ func setup(actor: CharacterBody3D) -> bool:
 	var folder := OS.get_environment("MECHANIC_LAB_PLAYER_ASSET")
 	if folder.is_empty():
 		folder = OS.get_environment("USERPROFILE").path_join("Desktop/Dev/Blender BackUp/Player Asset")
-	var path := Source.verified_path(folder, "MechanicLab/berry_duffel.bin", HASH)
+	var path := Source.verified_path(folder, "MechanicLab/survivor_berry.bin", HASH)
 	if path.is_empty():
 		return false
 	var raw := FileAccess.get_file_as_bytes(path)
@@ -40,37 +40,38 @@ func setup(actor: CharacterBody3D) -> bool:
 
 func _build(data: PackedByteArray) -> void:
 	var count := data.decode_u32(0)
-	var faces := data.decode_u32(4)
+	var index_count := data.decode_u32(4)
+	var points := data.decode_u32(8)
 	var frames := data.decode_u32(12)
-	var end := 16 + count * 28
+	# Each corner stores point index, UV and brass mask. The pose texture
+	# shares a single position across UV seams and uses one row per frame.
+	var end := 16 + count * 16
 	var corners := data.slice(16, end).to_float32_array()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	var vertices := PackedVector3Array()
-	var colors := PackedColorArray()
 	var uv := PackedVector2Array()
 	var lookup := PackedVector2Array()
-	var pixels := end + faces * 4 + 4096
-	for i in range(0, corners.size(), 7):
+	var atlas_start := end + index_count * 4
+	var pixels := atlas_start + 64 * 64 * 4
+	for i in range(0, corners.size(), 4):
 		var offset := pixels + int(corners[i]) * 8
 		vertices.append(Vector3(data.decode_half(offset), data.decode_half(offset + 2), data.decode_half(offset + 4)))
 		uv.append(Vector2(corners[i+1], corners[i+2]))
-		colors.append(Color(corners[i+3], corners[i+4], corners[i+5]))
-		lookup.append(Vector2(corners[i], corners[i+6]))
+		lookup.append(Vector2(corners[i], corners[i+3]))
 	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_TEX_UV] = uv
 	arrays[Mesh.ARRAY_TEX_UV2] = lookup
-	arrays[Mesh.ARRAY_INDEX] = data.slice(end, pixels - 4096).to_int32_array()
+	arrays[Mesh.ARRAY_INDEX] = data.slice(end, atlas_start).to_int32_array()
 	var surface := ArrayMesh.new()
 	surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh = surface
 	custom_aabb = AABB(Vector3(-0.55, 0.5, -0.8), Vector3(1.15, 1.25, 1.15))
 	_fabric.shader = Fabric
-	var positions := Image.create_from_data(2048, frames * 4, false, Image.FORMAT_RGBAH, data.slice(pixels))
-	var fabric := Image.create_from_data(64, 64, false, Image.FORMAT_R8, data.slice(pixels - 4096, pixels))
+	var positions := Image.create_from_data(points, frames, false, Image.FORMAT_RGBAH, data.slice(pixels))
+	var fabric := Image.create_from_data(64, 64, false, Image.FORMAT_RGBA8, data.slice(atlas_start, pixels))
 	_fabric.set_shader_parameter("poses", ImageTexture.create_from_image(positions))
-	_fabric.set_shader_parameter("weave", ImageTexture.create_from_image(fabric))
+	_fabric.set_shader_parameter("atlas", ImageTexture.create_from_image(fabric))
 	material_override = _fabric
 
 func _reset() -> void:
