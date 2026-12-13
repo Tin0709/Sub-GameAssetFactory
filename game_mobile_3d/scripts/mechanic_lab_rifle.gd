@@ -1,18 +1,19 @@
 extends Node3D
-## MechanicLab rifle prototype. Only the private editor cache supplies media.
+## Field Set shares one animation bank, audio pool and attachment across models.
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const Motion := preload("res://scripts/mechanic_lab_rifle_motion.gd")
-const CINDER := {
-	"folder": "Cinder/MechanicLab",
-	"hash": "f2004b820d5a68a358bbcdc2b832bc16b1f9d47f851f6fbf3c4906d34d51620c",
-	"mesh": "Cinder.glb", "node": "Cinder", "icon": "Cinder/Icon.png",
-	"tip": Vector3(0, 0.647, 0.034), "pulse_frames": 12, "tail_frame": 84,
+const MANIFEST := "23c7a0294b956fd37caac3e68235c8826251adf44afefaac743975e316f9dc37"
+const SHARED := {
+	"pulse_frames": 12, "tail_frame": 84,
 	"strike": {"damage": 6, "strength": 240.0, "angle": 20.0, "stagger": 4.0},
 }
 const REACH := 24.0
 const CLIP := "LabRifleFire"
 var motion := Motion.new()
 var profile: Dictionary
+var _models: Dictionary[String, Mesh] = {}
+var _remaining: Dictionary[String, int] = {}
+var _selected := ""
 var mount: MeshInstance3D
 var mesh_index := -1
 var capacity := 0
@@ -43,11 +44,15 @@ static func library() -> String:
 	return configured if not configured.is_empty() else OS.get_environment("USERPROFILE").path_join(
 		"Desktop/Dev/Blender BackUp/Guns Animation")
 
-static func icon(entry: Dictionary) -> Texture2D:
-	if not OS.has_feature("editor"):
+static func manifest() -> Dictionary:
+	var path := Source.verified_path(library().path_join("MechanicLab"), "profile.json", MANIFEST)
+	return {} if path.is_empty() else JSON.parse_string(FileAccess.get_file_as_string(path))
+
+static func icon(catalog: Dictionary, label: String) -> Texture2D:
+	if catalog.is_empty() or not catalog.models.has(label):
 		return null
-	var path := library().path_join(entry.icon)
-	if not FileAccess.file_exists(path):
+	var path := Source.verified_path(library().path_join("Field Set/Survivor"), label + " Icon.png", catalog.models[label].icon)
+	if path.is_empty():
 		return null
 	var image := Image.load_from_file(path)
 	if image == null:
@@ -55,16 +60,34 @@ static func icon(entry: Dictionary) -> Texture2D:
 	image.resize(24, 24, Image.INTERPOLATE_LANCZOS)
 	return ImageTexture.create_from_image(image)
 
-func setup(lab, entry: Dictionary) -> bool:
-	var folder := library().path_join(entry.folder)
-	var meta := Source.verified_path(folder, "profile.json", entry.hash)
-	if meta.is_empty():
+func prepare_model(label: String) -> bool:
+	if _models.has(label):
+		return true
+	if not profile.models.has(label):
 		return false
-	profile = JSON.parse_string(FileAccess.get_file_as_string(meta))
+	var path := Source.verified_path(library().path_join("MechanicLab"), label + ".glb", profile.models[label].sha256)
+	if path.is_empty():
+		return false
+	var model := Source._load_nearest_model(path)
+	if model == null:
+		return false
+	var node := model.find_child(label, true, false) as MeshInstance3D
+	var mesh := node.mesh if node != null else null
+	model.free()
+	if mesh == null or mesh.get_surface_count() != 1:
+		return false
+	_models[label] = mesh
+	return true
+
+func setup(lab, label: String) -> bool:
+	var folder := library().path_join("MechanicLab")
+	profile = manifest()
+	if profile.is_empty() or not prepare_model(label):
+		return false
 	for file: String in profile.sha256:
 		if Source.verified_path(folder, file, profile.sha256[file]).is_empty():
 			return false
-	profile.merge(entry)
+	profile.merge(SHARED)
 	var actor = lab.player
 	if not motion.setup(actor.skeleton, profile, folder.path_join("poses.bin")):
 		return false
@@ -75,14 +98,6 @@ func setup(lab, entry: Dictionary) -> bool:
 			return false
 		stream.loop = false
 		sounds[StringName("rifle_" + key)] = [stream]
-	var model := Source._load_nearest_model(folder.path_join(entry.mesh))
-	if model == null:
-		return false
-	var node := model.find_child(entry.node, true, false) as MeshInstance3D
-	var mesh := node.mesh if node != null else null
-	model.free()
-	if mesh == null or mesh.get_surface_count() != 1:
-		return false
 	_audio = lab.get_node("CombatAudio")
 	_audio._groups.merge(sounds, true)
 	_zombies = lab.get_node("Zombies")
@@ -91,7 +106,7 @@ func setup(lab, entry: Dictionary) -> bool:
 	_socket.name = "RifleSocket"
 	_socket.bone_name = "J_R_Weapon"
 	actor.skeleton.add_child(_socket)
-	mount = lab._mount_weapon(mesh, _socket, "LabRifle", Transform3D.IDENTITY)
+	mount = lab._mount_weapon(_models[label], _socket, "LabRifle", Transform3D.IDENTITY)
 	mesh_index = actor.render_presenter.meshes.find(mount)
 	capacity = int(profile.capacity)
 	ammo = capacity
@@ -116,18 +131,28 @@ func _sound(key: String, point: Vector3, gain := -15.0) -> void:
 	if _audio.enabled:
 		_audio._play_weapon_cue(StringName("rifle_" + key), point, gain)
 
-func equip(active: bool, point: Vector3) -> void:
+func equip(label: String, point: Vector3) -> void:
+	if not _selected.is_empty():
+		_remaining[_selected] = ammo
+		_sound("put_away", point)
 	reset(false)
-	mount.visible = active
-	_sound("draw" if active else "put_away", point)
-	if active:
-		_update_label()
+	_selected = label
+	mount.visible = not label.is_empty()
+	if label.is_empty():
+		return
+	mount.mesh = _models[label]
+	var edge: Array = profile.models[label].edge
+	profile.tip = Vector3(edge[0], edge[1], edge[2])
+	ammo = _remaining.get(label, capacity)
+	_sound("draw", point)
+	_update_label()
 
 func reset(refill: bool) -> void:
 	release()
 	_cooldown = 0.0
 	motion.reset()
 	if refill:
+		_remaining.clear()
 		ammo = capacity
 		shots = 0
 		if mount.visible:
@@ -165,7 +190,7 @@ func begin_reload() -> void:
 	_update_label()
 
 func _update_label() -> void:
-	var title: String = "Đang nạp" if reload_time >= 0.0 else profile.node
+	var title := "Đang nạp" if reload_time >= 0.0 else _selected
 	_status.text = "%s  %d / %d" % [title, ammo, capacity]
 
 func advance(actor, delta: float) -> void:
