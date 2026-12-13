@@ -4,6 +4,7 @@ const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const Mix := preload("res://scripts/mechanic_lab_audio_mix.gd")
 const HASH := "43953bc0254d43391f7cd2a85b50f2bab46a5e07efc7e7625f99134cb5352473"
 const SLOT_BYTES := 9600 * 2
+const PITCH := [1.0, 0.96, 1.035, 0.985, 1.02]
 enum Cue { BRUSH_A, BRUSH_B, SWAY_A, SWAY_B, LIFT, SETTLE }
 
 var _clips: Array[AudioStreamWAV] = []
@@ -51,8 +52,8 @@ func _play(index: int, db: float) -> void:
 	_next = 1 - _next
 	voice.stream = _clips[index]
 	voice.volume_db = db
-	voice.pitch_scale = [1.0, 0.96, 1.035, 0.985, 1.02][_variation]
-	_variation = (_variation + 1) % 5
+	voice.pitch_scale = PITCH[_variation]
+	_variation = (_variation + 1) % PITCH.size()
 	voice.play()
 	_cooldown = 0.19
 
@@ -68,12 +69,12 @@ func update(enabled: bool, dt: float, phase: float, previous: float, moving: boo
 	_cooldown -= dt
 	if not grounded:
 		if _air_time == 0.0 and rising:
-			_play(Cue.LIFT, -23.0)
+			_play(Cue.LIFT, -31.0)
 		_air_time += dt
 		_moving = false
 		return
 	if _air_time > 0.10:
-		_play(Cue.SETTLE, -19.0)
+		_play(Cue.SETTLE, -28.0)
 	_air_time = 0.0
 	var starting := moving and not _moving
 	_moving = moving
@@ -85,9 +86,11 @@ func update(enabled: bool, dt: float, phase: float, previous: float, moving: boo
 	var lead := 0.93 if running else 0.99
 	var outward := advance < 0.35 and fposmod(phase - lead, 1.0) < advance
 	var returning := advance < 0.35 and fposmod(phase - 0.35, 1.0) < advance
+	# The close cloth layer bypasses 3D attenuation. Running needs less gain
+	# per accent because both swings play in each cycle.
 	if starting:
-		_play(Cue.BRUSH_A, -24.0)
+		_play(Cue.BRUSH_A, -31.0)
 	elif running and (outward or returning):
-		_play(Cue.SWAY_A if outward else Cue.SWAY_B, -20.0 if outward else -22.5)
+		_play(Cue.SWAY_A if outward else Cue.SWAY_B, -32.5 if outward else -34.5)
 	elif outward:
-		_play(Cue.BRUSH_A if _variation % 2 == 0 else Cue.BRUSH_B, -24.0)
+		_play(Cue.BRUSH_A if _variation % 2 == 0 else Cue.BRUSH_B, -31.0)
