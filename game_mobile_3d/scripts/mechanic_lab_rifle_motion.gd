@@ -28,6 +28,7 @@ var clips := {}
 var _last: Array[Transform3D] = []
 var _from: Array[Transform3D] = []
 var _blend_age := 0.0
+var _blend_start := 0
 var _stride := 0.0
 var _clock := 0.0
 var aim_seconds := 0.14
@@ -254,6 +255,8 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 			pose[i] = overlay[i]
 	var mode := base + "/" + ("inspect" if inspect_time >= 0.0 else action)
 	if mode != _mode:
+		# The MD2 lower body is already playing continuously across both idle takes.
+		_blend_start = _spine if resting and _mode in ["idle/", "idle/inspect"] else 0
 		_from = _last
 		_blend_age = 0.0
 		_mode = mode
@@ -262,8 +265,8 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 	if inspect_time >= 0.0:
 		transition = 0.22
 	var mix := smoothstep(0.0, 0.055 if action == "fire" else transition, _blend_age)
-	for i in ids.size():
-		if mix < 1.0 and not _from.is_empty():
+	if mix < 1.0 and not _from.is_empty():
+		for i in range(_blend_start, ids.size()):
 			pose[i] = _from[i].interpolate_with(pose[i], mix)
 	if _step_weight > 0.0:
 		_master_step(actor, pose)
