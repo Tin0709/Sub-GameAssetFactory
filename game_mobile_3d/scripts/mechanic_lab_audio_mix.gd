@@ -13,8 +13,8 @@ const CUE_TRIM_DB := {
 }
 
 class MovementAudio extends "res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/environment_audio.gd":
-	const STEP_DB := {"grass": -4.0, "dirt": -7.0, "stone": -6.5}
-	const LAND_DB := {"land_grass": -5.5, "land_dirt": -3.0, "land_stone": -4.5}
+	const STEP_DB := {"grass": -3.5, "dirt": -7.0, "stone": -7.0}
+	const LAND_DB := {"land_grass": -6.5, "land_dirt": -3.5, "land_stone": -5.0}
 
 	func _play(key: String, voice: AudioStreamPlayer3D, point: Vector3, db: float, pitch: float) -> void:
 		# Follow actual motion through acceleration and braking. A touchdown is
@@ -42,9 +42,10 @@ func _ready() -> void:
 		AudioServer.set_bus_send(index, &"Master" if layer == Layer.MASTER else _buses[Layer.MASTER])
 		if layer == Layer.SURFACE:
 			# Soften the repeated grass hiss without dulling warning sounds.
-			var eq := AudioEffectEQ6.new()
-			eq.set_band_gain_db(4, -2.0)
-			eq.set_band_gain_db(5, -3.0)
+			var eq := AudioEffectHighShelfFilter.new()
+			eq.cutoff_hz = 3500.0
+			eq.gain = db_to_linear(-2.5)
+			eq.resonance = 0.5
 			AudioServer.add_bus_effect(index, eq)
 		_buses.append(bus)
 
