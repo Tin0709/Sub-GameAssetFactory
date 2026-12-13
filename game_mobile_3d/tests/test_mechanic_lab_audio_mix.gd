@@ -26,26 +26,28 @@ func read_peak(capture: AudioEffectCapture) -> float:
 		peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
 	return peak
 
-func check_balance(lab: Node3D, feet: Vector3) -> void:
+func check_balance(lab: Node3D, feet: Vector3, capture: AudioEffectCapture) -> void:
 	var movement = lab.get_node("MovementAudio")
 	var player = lab.get("player")
 	var speed: float = player.current_speed
 	for surface in ["grass", "dirt", "stone"]:
 		lab._prepare_surface_audio(surface)
-		var levels: Array[float] = []
+		# Landing and footstep recordings have different intrinsic levels.
+		# Compare their actual output instead of comparing voice settings.
+		var peaks: Array[float] = []
 		for contact_speed in [player.walk_speed, player.run_speed, 0.0]:
-			var slot: int = movement._step_index
-			player.current_speed = contact_speed
-			movement._on_surface_contact(feet, contact_speed == 0.0, surface)
-			var voice: AudioStreamPlayer3D = movement.step_voices[slot]
-			check(voice.playing, "Missing surface cue on " + surface)
-			levels.append(voice.volume_db)
-			movement.reset_contacts()
-		check(levels[0] <= levels[1] - 2.0 and levels[1] <= float(movement.config.footsteps_db) - 3.0,
+			var contact := func():
+				movement._random.seed = 281027
+				movement._last_choice.clear()
+				player.current_speed = contact_speed
+				movement._on_surface_contact(feet, contact_speed == 0.0, surface)
+				player.current_speed = speed
+			peaks.append(await cue_peak(lab, capture, contact))
+		print("LAB_STRIDE ", surface, " walk/run/landing=", peaks)
+		check(peaks[0] > 0.001 and peaks[0] < peaks[1] * 0.9 and peaks[1] < 0.1,
 			"Walk stays behind run and both leave room for combat on " + surface)
-		check(levels[2] > levels[1] and levels[2] <= float(movement.config.landing_db) - 3.0,
+		check(peaks[2] > peaks[1] and peaks[2] < 0.21,
 			"Touchdown remains distinct but controlled on " + surface)
-	player.current_speed = speed
 	var audio = lab.get_node("CombatAudio")
 	var powers: Array[float] = []
 	for count in [1, 3]:
@@ -102,7 +104,7 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	var feet: Vector3 = lab.get("player").global_position
-	check_balance(lab, feet)
+	await check_balance(lab, feet, capture)
 	var point := feet + Vector3.UP
 	var cues := {
 		"Weapon": func():
