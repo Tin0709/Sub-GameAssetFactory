@@ -100,10 +100,10 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	_local_point = local_point
 	_ends.clear()
 	_duration = clampf(0.095 * _scale, 0.045, 0.18)
-	var _burst_angle := fposmod(seed_index * 2.39996, TAU)
+	var burst_angle := fposmod(seed_index * 2.39996, TAU)
 	var view := _camera.global_basis
 	var zoom := clampf(_camera.size / 13.0, 1.0, 1.6)
-	_flash = Transform3D(view.rotated(view.z, _burst_angle).scaled(Vector3.ONE * size * zoom), mount * local_point)
+	_flash = Transform3D(view.rotated(view.z, burst_angle).scaled(Vector3.ONE * size * zoom), mount * local_point)
 	_pulse.multimesh.visible_instance_count = 1
 	_pulse.show()
 	_present_pulse(0.0)
@@ -118,11 +118,11 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	item.floor_y = ground + 0.04
 	item.age = 0.0
 	item.bounce = 0
-	item.rotation = _burst_angle
-	item.spin = 18.0 + 6.0 * sin(_burst_angle)
+	item.rotation = burst_angle
+	item.spin = 18.0 + 6.0 * sin(burst_angle)
 	var side := view.x.slide(Vector3.UP).normalized()
 	var drift := side.cross(Vector3.UP)
-	item.velocity = side * (2.5 + 0.5 * cos(_burst_angle)) + drift * sin(_burst_angle) + Vector3.UP * 2.8
+	item.velocity = side * (2.5 + 0.5 * cos(burst_angle)) + drift * sin(burst_angle) + Vector3.UP * 2.8
 
 func trail(end: Vector3) -> void:
 	if _ends.size() < _pulse.multimesh.instance_count - 1:
@@ -171,6 +171,8 @@ func _physics_process(delta: float) -> void:
 		if item.age >= LIFE:
 			continue
 		item.age += delta
+		if item.age >= LIFE:
+			continue
 		if item.bounce < 2:
 			_advance(item, delta)
 		var fade := 1.0 - smoothstep(0.54, LIFE, item.age)

@@ -4,6 +4,7 @@ const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const Motion := preload("res://scripts/mechanic_lab_rifle_motion.gd")
 const Face := preload("res://scripts/mechanic_lab_rifle_face.gd")
 const Field := preload("res://scripts/mechanic_lab_field_set.gd")
+const FieldFX := preload("res://scripts/mechanic_lab_field_fx.gd")
 # Longest local mesh axis / MD2 rest height. The reference spans are
 # Bow, Shovel, Sword and The Cross Pollinator, independent of animation or skin.
 const MD2_HEIGHT := 2.003417
@@ -41,7 +42,7 @@ var _feeds: Array = []
 var _feed := 0
 var _cycle_cue := 0
 var _pulse_seconds := 0.0
-var fx := preload("res://scripts/mechanic_lab_field_fx.gd").new()
+var fx: FieldFX
 var profile: Dictionary
 var _models: Dictionary[String, Mesh] = {}
 var _remaining: Dictionary[String, int] = {}
@@ -140,6 +141,7 @@ func setup(lab, label: String) -> bool:
 	var max_trails := 1
 	for entry: Dictionary in field.profiles.values():
 		max_trails = maxi(max_trails, int(entry.rays))
+	fx = FieldFX.new()
 	add_child(fx)
 	fx.setup(lab.camera, max_trails, actor, mesh_index)
 	return true

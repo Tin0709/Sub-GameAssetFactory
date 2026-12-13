@@ -78,9 +78,12 @@ func check_field_set() -> void:
 			label + " packed pixel and surface maps")
 		check(not meshes.values().has(mesh), label + " distinct geometry")
 		meshes[slot] = mesh
+		var previous: int = r.fx.emitted
 		key(KEY_E, true)
 		await ticks(30)
 		key(KEY_E, false)
+		check(r.fx.emitted - previous == spent[i], label + " one casing per visual pulse")
+		check(r.fx._debris.visible and r.fx._debris.multimesh.visible_instance_count <= r.fx.LIMIT, label + " pooled debris")
 		ammo[slot] = capacities[i] - spent[i]
 		check(r.ammo == ammo[slot] and r.action == "fire", label + " action")
 		key(KEY_R, true)
@@ -211,6 +214,7 @@ func run() -> void:
 	target.health = 5000
 	key(KEY_E, true)
 	var history := []
+	var emitted: int = r.fx.emitted
 	for i in 180:
 		var old: int = r.shots
 		await ticks(1)
@@ -218,6 +222,7 @@ func run() -> void:
 			history.append(i)
 	key(KEY_E, false)
 	check(r.shots == 30 and r.ammo == 0 and target.health == 4730, "full mag + hits")
+	check(r.fx.emitted - emitted == 30, "sustained visual event count")
 	check(history == range(0, 180, 6), "shot ticks " + str(history))
 	check(r._pulse_frame == 12, "cycle all seven pulses")
 	await ticks(8)
@@ -226,6 +231,7 @@ func run() -> void:
 	key(KEY_E, false)
 	await ticks(149)
 	check(r.shots == 30 and r.ammo == 30 and r._cue == 9, "empty reload timeline")
+	check(not r.fx.is_physics_processing() and not r.fx.is_processing(), "pooled effects sleep after fade")
 	mouse(MOUSE_BUTTON_RIGHT, true)
 	await ticks(14)
 	check(r.action == "aim", "manual aim")
