@@ -22,6 +22,13 @@ const SHARED := {
 }
 const REACH := 24.0
 const CLIP := "LabRifleFire"
+# Art-directed translation and tumble of the defeated character only.
+# Keep the live hit reaction and the Lab's physics controls independent.
+const DEATH_MOTION := {
+	"Flint": Vector2(1.28, 1.12), "Copper": Vector2(1.10, 1.04),
+	"Birch": Vector2(1.20, 0.94), "Moss": Vector2(1.03, 1.08),
+	"Slate": Vector2(0.92, 0.90),
+}
 var motion := Motion.new()
 var face := Face.new()
 var field := Field.new()
@@ -181,6 +188,7 @@ func equip(label: String, point: Vector3) -> void:
 	mount.mesh = _models[label]
 	mount.transform = _display_offset(label)
 	stats = field.profiles[label]
+	profile.strike = SHARED.strike.merged({"death_motion": DEATH_MOTION[label]})
 	capacity = int(stats.capacity)
 	_set_mode(_modes.get(label, stats.modes[0]))
 	motion.aim_seconds = stats.aim

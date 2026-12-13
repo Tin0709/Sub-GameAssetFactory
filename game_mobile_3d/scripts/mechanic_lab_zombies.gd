@@ -1047,6 +1047,7 @@ func _apply_contact(zombie: Zombie, point: Vector3, clip: String, index: int, se
 	elif sabre_ground:
 		death_strike = Zombie.DeathStrike.SABRE_GROUND
 	if damage >= zombie.health:
+		zombie.death_motion = strike.get("death_motion", Vector2.ONE)
 		zombie.ragdoll_launch_multiplier = ragdoll_launch_multiplier
 		zombie.ragdoll_gravity_multiplier = ragdoll_gravity_multiplier
 	var stagger := float(strike.stagger) * float(strike.get("splash_stagger", 0.0)) if splash else float(strike.stagger)

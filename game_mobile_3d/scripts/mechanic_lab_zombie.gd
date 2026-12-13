@@ -264,6 +264,7 @@ var _attack_contact := MELEE_CONTACT_TIME
 var _attack_focus_end := LAB_ATTACK_HIT_SECTION
 var _telegraph_rate := TELEGRAPH_RATE
 var ragdoll_launch_multiplier := 1.0
+var death_motion := Vector2.ONE
 var ragdoll_gravity_multiplier := 1.0
 var _death_reference_mass := 0.0
 var _death_damping_multiplier := 1.0
@@ -2411,6 +2412,7 @@ func _update_death(delta: float) -> void:
 		# Keep the strike's impulse constant as the same rig gets heavier or lighter.
 		var reference_mass := _death_reference_mass if _death_reference_mass > 0.0 else mass
 		var launch_impulse := _death_launch_speed(_death_strength) * reference_mass * ragdoll_launch_multiplier
+		launch_impulse *= death_motion.x
 		if is_baby:
 			launch_impulse *= BABY_DEATH_LAUNCH_SCALE
 		var direction := Vector3.FORWARD if _death_direction.is_zero_approx() else _death_direction
@@ -2441,7 +2443,7 @@ func _update_death(delta: float) -> void:
 				profile.limit_scale *= ragdoll.joint_span_multiplier
 		if ragdoll.begin(profile, direction, "Chest", 0.0, flight_gravity,
 				_corpse_floor, floor_impact_limb_share, sabre_finisher, cos(angle) * launch_impulse, sin(angle) * launch_impulse):
-			_apply_death_tumble(_death_spin(direction), mass)
+			_apply_death_tumble(_death_spin(direction) * death_motion.y, mass)
 			if lab_floor:
 				if ragdoll_launch_multiplier > Ragdoll.TUNED_LAUNCH_MIN_MULTIPLIER:
 					ragdoll.allow_tuned_launch(ragdoll_launch_multiplier, direction, is_baby)
