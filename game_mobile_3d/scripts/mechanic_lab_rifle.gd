@@ -3,6 +3,9 @@ extends Node3D
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const Motion := preload("res://scripts/mechanic_lab_rifle_motion.gd")
 const Field := preload("res://scripts/mechanic_lab_field_set.gd")
+const MODEL_SCALE := 1.3
+# Shared local point baked into all five models by the Field Set exporter.
+const HAND_PIVOT := Vector3(0, -0.218, -0.032)
 const MANIFEST := "23c7a0294b956fd37caac3e68235c8826251adf44afefaac743975e316f9dc37"
 const SHARED := {
 	"pulse_frames": 12, "tail_frame": 84,
@@ -110,7 +113,8 @@ func setup(lab, label: String) -> bool:
 	_socket.name = "RifleSocket"
 	_socket.bone_name = "J_R_Weapon"
 	actor.skeleton.add_child(_socket)
-	mount = lab._mount_weapon(_models[label], _socket, "LabRifle", Transform3D.IDENTITY)
+	var offset := Transform3D(Basis.from_scale(Vector3.ONE * MODEL_SCALE), HAND_PIVOT * (1.0 - MODEL_SCALE))
+	mount = lab._mount_weapon(_models[label], _socket, "LabRifle", offset, HAND_PIVOT)
 	mesh_index = actor.render_presenter.meshes.find(mount)
 	var line := BoxMesh.new()
 	line.size = Vector3(0.019, 0.019, 1.0)

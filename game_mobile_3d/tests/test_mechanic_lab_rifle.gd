@@ -59,6 +59,10 @@ func check_field_set() -> void:
 		check(lab.player.rifle == r and r.mount.visible and r.ammo == capacities[i] and r.mode == modes[i], label + " shared rig")
 		check(not r.held and r.reload_time < 0 and hud.text.begins_with(label), label + " state")
 		var mesh: Mesh = r.mount.mesh
+		var pivot := Vector3(0, -0.218, -0.032)
+		var offset: Transform3D = r.mount.transform
+		check((offset * mesh.get_aabb()).size.is_equal_approx(mesh.get_aabb().size * 1.3), label + " scale")
+		check((offset * pivot).is_equal_approx(pivot), label + " hand anchor")
 		var mat := mesh.surface_get_material(0) as BaseMaterial3D
 		check(mat != null and mat.albedo_texture != null and mat.roughness_texture != null
 			and mat.metallic_texture != null and mat.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST,
@@ -74,10 +78,12 @@ func check_field_set() -> void:
 		key(KEY_R, false)
 		await ticks(12)
 		check(r.action == "reload", label + " reload")
+		check(r.mount.transform.is_equal_approx(offset), label + " reload keeps scale")
 	equip(lab.Weapon.SABRE)
 	for slot: int in meshes:
 		equip(slot)
 		check(r.ammo == ammo[slot] and r.mount.mesh == meshes[slot], "restore slot %d" % slot)
+		check(r.mount.scale.is_equal_approx(Vector3.ONE * 1.3), "stable scale on repeated swaps")
 	lab.reset_player()
 	for slot: int in meshes:
 		equip(slot)
