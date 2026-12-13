@@ -123,8 +123,17 @@ func _master_step(actor, pose: Array[Transform3D]) -> void:
 	for i in _legs:
 		var bone := ids[i]
 		var rest := rig.get_bone_rest(bone)
-		var origin: Vector3 = _walk.position(bone, walk_time).lerp(_run.position(bone, run_time), _running)
-		var rotation: Quaternion = _walk.rotation(bone, walk_time).slerp(_run.rotation(bone, run_time), _running)
+		# Master Run's left foot grazes the ground on its forward swing.
+		# Mirror the clean right contact half a cycle later for equal clearance.
+		var run_bone := ids[_legs[0]]
+		var t: float = run_time if i == _legs[0] else fposmod(run_time + _run.clip.length * 0.5, _run.clip.length)
+		var run_origin: Vector3 = _run.position(run_bone, t)
+		var run_basis := Basis(_run.rotation(run_bone, t))
+		if i != _legs[0]:
+			run_origin.x = -run_origin.x
+			run_basis = Basis.FLIP_X * run_basis * Basis.FLIP_X
+		var origin: Vector3 = _walk.position(bone, walk_time).lerp(run_origin, _running)
+		var rotation: Quaternion = _walk.rotation(bone, walk_time).slerp(run_basis.get_rotation_quaternion(), _running)
 		var basis := swing * Basis(rotation) * rest.basis.inverse() * swing.inverse() * stance * rest.basis
 		var target := Transform3D(basis, stance * rest.origin + swing * (origin - rest.origin))
 		pose[i] = pose[i].interpolate_with(target, weight)
