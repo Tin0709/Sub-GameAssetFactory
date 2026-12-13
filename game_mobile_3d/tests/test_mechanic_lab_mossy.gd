@@ -1,0 +1,97 @@
+extends SceneTree
+## Requires local Mossy export, MD2 Research, and the Dummy audio driver.
+var failures: Array[String] = []
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(condition: bool, message: String) -> void:
+	if not condition:
+		failures.append(message)
+		printerr("FAIL ", message)
+
+func ticks(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+func run() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(26)
+	var group = lab.get_node("Zombies")
+	var gait = lab.get_node("HUD/ZombieGait")
+	var button = lab.get_node("HUD/SpawnMossy")
+	var base = lab.get_node("HUD/BaseZombieToggle")
+	var audio = lab._combat_audio
+	lab._set_combat_audio(true)
+	base.button_pressed = true
+	gait.select(0)
+	gait.item_selected.emit(0)
+	button.pressed.emit()
+	if group.get_child_count() != 1:
+		printerr("FAIL Mossy spawn: ", lab.get_node("HUD/SpawnStatus").text)
+		lab.free()
+		quit(1)
+		return
+	var z = group.get_child(0)
+	var original = z._mesh.mesh
+	check(z.is_mossy and not z.is_baby and z.health == 12 and z.max_health == 12, "base HP")
+	var names := [z._mesh.material_override.resource_name]
+	var bank := {"idle":3, "aggro":3, "step":5, "attack":7, "hurt":4, "death":3}
+	for event in bank:
+		var samples: Array = audio._groups.get(StringName("mossy_" + event), [])
+		check(samples.size() == bank[event], event + " samples")
+		for clip in samples:
+			check(clip.get_length() > 0.2 and not clip.stereo, "mono PCM " + event)
+	var observed := {}
+	for i in 220:
+		await physics_frame
+		if i == 30 or i == 44 or i == 57:
+			var mode := 0 if i == 44 else 1
+			gait.select(mode)
+			gait.item_selected.emit(mode)
+			check(z.actions_stuff_animation == (mode == 1), "live animation toggle")
+		observed[z.animation.current_animation] = true
+		if lab.player_health < 100:
+			break
+	print("live clips ", observed, " HP ", lab.player_health)
+	check(observed.keys().any(func(k): return str(k).begins_with("Zombie_Walk")), "MD2 chase")
+	check(observed.has(z.ActionsStuff.PURSUIT), "ACT chase")
+	check(z._mesh.mesh == original and z.health == 12, "state preserved")
+	check(lab.player_health == 92.5 and lab.get_node("CombatHUD/PlayerHealth").text.begins_with("92.5 "), "fractional hit")
+	await ticks(3)
+	var numbers := lab.get_node("CombatEffects/PlayerDamageNumbers")
+	check(numbers.get_child_count() == 1 and numbers.get_child(0).get_child_count() == 3, "7.5 popup")
+	for event in ["aggro","step","attack"]:
+		check(audio._next_choice.has(StringName("mossy_" + event)), "live cue " + event)
+	z.idle_audio.emit(z.combat_center())
+	audio.flush_zombie_idle()
+	check(audio._next_choice.has(&"mossy_idle"), "idle routing")
+	for damage in [3, 12]:
+		group.strike_bolt({"collider":z, "position":z.combat_center()}, Vector3.RIGHT, damage,
+			{"damage":damage, "strength":180.0, "angle":20.0, "stagger":2.0})
+		await ticks(4)
+		check(z.health == (9 if damage == 3 else 0), "reaction HP")
+		check(z._mesh.mesh == original, "same skinned model on hit and death")
+	check(audio._next_choice.has(&"mossy_death") and audio._next_choice.has(&"mossy_hurt"), "reaction routing")
+	await ticks(18)
+	check(z.ragdoll != null and z.health == 0, "ragdoll handoff")
+	lab.reset_player()
+	await ticks(4)
+	base.button_pressed = false
+	for i in 4:
+		button.pressed.emit()
+		var other = group.get_child(-1)
+		check(other.is_mossy and other.health == 72 and other.actions_stuff_animation, "training HP and gait")
+		check(not names.has(other._mesh.material_override.resource_name), "bag repeats")
+		names.append(other._mesh.material_override.resource_name)
+	lab.get_node("HUD/SpawnZombie").pressed.emit()
+	var normal = group.get_child(-1)
+	check(not normal.is_mossy and normal.health == 48 and normal._melee_damage == 6, "unmodified adult")
+	lab._set_combat_audio(false)
+	lab.reset_player()
+	await ticks(6)
+	print("MOSSY ", names, " failures=", failures)
+	lab.free()
+	quit(0 if failures.is_empty() else 1)
