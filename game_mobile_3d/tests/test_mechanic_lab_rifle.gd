@@ -291,7 +291,8 @@ func run() -> void:
 	await ticks(2)
 	lab._on_player_hit(100)
 	await ticks(3)
-	check(not r.held and not r.fx._pulse.visible and not r.fx._debris.visible, "defeat clears visuals")
+	check(not r.held and not r.fx._pulse.visible and not r.fx._debris.visible and not r.fx._smoke.visible,
+		"defeat clears visuals")
 	key(KEY_R, true)
 	key(KEY_R, false)
 	await ticks(10)

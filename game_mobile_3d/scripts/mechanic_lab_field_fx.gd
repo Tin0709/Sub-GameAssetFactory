@@ -163,8 +163,8 @@ func _draw_trail(end: Vector3, contact: bool) -> bool:
 	var length := path.length()
 	var index := _pulse.multimesh.visible_instance_count
 	# Visual travel only. A tiny lead keeps the head distinct from the first flash.
-	var flight := minf(0.15, 0.032 + length * 0.005)
-	var elapsed := _age + 0.010
+	var flight := minf(0.15, 0.025 + length * 0.0055)
+	var elapsed := _age + 0.011
 	if elapsed >= flight or length < 0.15:
 		var fade := maxf(0.0, elapsed - flight) / GLINT_LIFE
 		if not contact or fade >= 1.0:
@@ -182,7 +182,7 @@ func _draw_trail(end: Vector3, contact: bool) -> bool:
 	side = side.normalized()
 	var progress := elapsed / flight
 	var width := clampf(_camera.size * 0.016, 0.14, 0.30)
-	var tail := minf(length * minf(progress, 0.27), clampf(_camera.size * 0.085, 0.61, 1.05))
+	var tail := minf(length * minf(progress, 0.27), clampf(_camera.size * 0.078, 0.54, 0.96))
 	var center := _origin + along * (length * progress - tail * 0.5)
 	var axes := Basis(side * width, along * tail, side.cross(along))
 	_pulse.multimesh.set_instance_custom_data(index, Color(1.0, progress, 0))
@@ -197,12 +197,20 @@ func _present_pulse(phase: float) -> void:
 	_pulse.multimesh.set_instance_transform(0, frame)
 
 func _process(delta: float) -> void:
+	if _pulse.visible:
+		_update_light(delta)
+	_draw_wisps(delta)
+	if not _pulse.visible and not _smoke.visible:
+		set_process(false)
+
+func _update_light(delta: float) -> void:
 	# Only the flash follows the interpolated pose. Wisps and dashes stay in world space.
 	if _presenter.display_meshes.size() > _mesh_index:
 		_flash.origin = _presenter.display_meshes[_mesh_index] * _local_point
 	if _first_frame:
 		_first_frame = false
 		_origin = _flash.origin
+		_material.set_shader_parameter("density", 1.0 / sqrt(maxi(1, _ends.size())))
 		if _opacity > 0.0:
 			var wisp := _wisps[_next_wisp]
 			_next_wisp = (_next_wisp + 1) % WISP_GROUPS
@@ -213,7 +221,6 @@ func _process(delta: float) -> void:
 		_age += delta
 	_present_pulse(minf(_age / _duration, 1.0))
 	_pulse.multimesh.visible_instance_count = 1
-	_material.set_shader_parameter("density", 1.0 / sqrt(maxi(1, _ends.size())))
 	var active := _age < _duration
 	for i in _ends.size():
 		if _draw_trail(_ends[i], _contacts[i] != 0):
@@ -222,9 +229,6 @@ func _process(delta: float) -> void:
 	if not active:
 		_ends.clear()
 		_contacts.clear()
-	_draw_wisps(delta)
-	if not active and not _smoke.visible:
-		set_process(false)
 
 func _draw_wisps(delta: float) -> void:
 	var count := 0
@@ -233,12 +237,12 @@ func _draw_wisps(delta: float) -> void:
 			continue
 		wisp.age += delta
 		var t := minf(wisp.age / WISP_LIFE, 1.0)
-		var alpha := _opacity * 0.32 * smoothstep(0.0, 0.24, t) * (1.0 - smoothstep(0.28, 1.0, t))
+		var alpha := _opacity * 0.23 * smoothstep(0.0, 0.24, t) * (1.0 - smoothstep(0.28, 1.0, t))
 		for i in 3:
 			var angle := wisp.angle + i * 2.4
 			var drift := Vector3(cos(angle), 1.1 + 0.58 * i, sin(angle))
 			var center := wisp.origin + drift * (0.04 + t * 0.18)
-			var size := (0.11 + 0.17 * t) * (1.0 - 0.12 * i)
+			var size := (0.09 + 0.15 * t) * (1.0 - 0.12 * i)
 			var axes := Basis(Vector3.UP, angle + 0.3 * t).scaled(Vector3.ONE * size)
 			_smoke.multimesh.set_instance_transform(count, Transform3D(axes, center))
 			_smoke.multimesh.set_instance_color(count, Color(0.71, 0.66, 0.59, alpha))
