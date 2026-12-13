@@ -35,6 +35,8 @@ func run() -> void:
 		quit(1)
 		return
 	var z = group.get_child(0)
+	# Leave a full stride before contact so both live toggles and footsteps occur.
+	z.global_position = lab.player.global_position + Vector3(0, 0.002, 6.4)
 	var original = z._mesh.mesh
 	check(z.is_mossy and not z.is_baby and z.health == 12 and z.max_health == 12, "base HP")
 	var names := [z._mesh.material_override.resource_name]
@@ -47,7 +49,7 @@ func run() -> void:
 	var observed := {}
 	for i in 220:
 		await physics_frame
-		if i == 30 or i == 44 or i == 57:
+		if i == 30 or i == 44 or i == 65:
 			var mode := 0 if i == 44 else 1
 			gait.select(mode)
 			gait.item_selected.emit(mode)
@@ -92,6 +94,9 @@ func run() -> void:
 	lab._set_combat_audio(false)
 	lab.reset_player()
 	await ticks(6)
+	var deadline := Time.get_ticks_msec() + 240
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
 	print("MOSSY ", names, " failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
