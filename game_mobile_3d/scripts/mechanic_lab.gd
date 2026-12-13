@@ -1082,7 +1082,8 @@ func _select_weapon(index: int) -> void:
 		attack_hint = "đấm hoặc bổ trên không"
 	$HUD/Controls.text = (PRIVATE_CONTROLS % attack_hint) + " · Cuộn chuột để zoom"
 	if rifle_equipped:
-		$HUD/Controls.text = "WASD · Shift đi bộ · Space nhảy · Chuột trái / E bắn · Chuột phải ngắm · R nạp đạn · Shift + R về giữa"
+		var modes := " · V đổi chế độ" if _rifle.stats.modes.size() > 1 else ""
+		$HUD/Controls.text = "WASD · Shift đi bộ · Space nhảy · Chuột trái / E bắn · Chuột phải ngắm%s · R nạp · Shift + R về giữa" % modes
 	$HUD/SpawnStatus.text = "Thiếu dữ liệu tư thế hai tay đã xác minh." if curved_equipped and _curved_locomotion.is_empty() else ""
 
 func _set_weapon_idle_novelty(index: int) -> void:
@@ -2468,7 +2469,7 @@ func _set_combat_audio(enabled: bool) -> void:
 		if not enabled:
 			_movement_audio.reset_contacts()
 	var melee_tool: StringName = MELEE_AUDIO_NAMES.get(_equipped_weapon, &"")
-	var preview: StringName = &"rifle_shoot" if FIELD_SET.has(_equipped_weapon) else WEAPON_AUDIO_PREVIEWS.get(_equipped_weapon, &"")
+	var preview: StringName = _rifle.preview_sound() if FIELD_SET.has(_equipped_weapon) else WEAPON_AUDIO_PREVIEWS.get(_equipped_weapon, &"")
 	_combat_audio.set_enabled(enabled, player.global_position + Vector3.UP, melee_tool, preview)
 	$Zombies.corpse_impact_audio_enabled = _combat_audio.enabled
 
@@ -4249,6 +4250,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				break
 		showcase.set_hour(next_hour)
 		_update_time_label()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.physical_keycode == KEY_V and event.pressed and not event.echo \
+			and player.rifle != null and player_health > 0:
+		_rifle.cycle_mode()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("reset_test"):

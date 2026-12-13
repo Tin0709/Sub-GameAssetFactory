@@ -9,6 +9,7 @@ var _from: Array[Transform3D] = []
 var _blend_age := 0.0
 var _stride := 0.0
 var _clock := 0.0
+var aim_seconds := 0.14
 var _mode := ""
 var _moving := false
 var _spine := 0
@@ -109,7 +110,8 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 		_blend_age = 0.0
 		_mode = mode
 	_blend_age += delta
-	var mix := smoothstep(0.0, 0.055 if action == "fire" else 0.14, _blend_age)
+	var transition := aim_seconds if action == "aim" else 0.14
+	var mix := smoothstep(0.0, 0.055 if action == "fire" else transition, _blend_age)
 	for i in ids.size():
 		if mix < 1.0 and not _from.is_empty():
 			pose[i] = _from[i].interpolate_with(pose[i], mix)

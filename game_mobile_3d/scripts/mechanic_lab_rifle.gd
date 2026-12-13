@@ -2,14 +2,25 @@ extends Node3D
 ## Field Set shares one animation bank, audio pool and attachment across models.
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const Motion := preload("res://scripts/mechanic_lab_rifle_motion.gd")
+const Field := preload("res://scripts/mechanic_lab_field_set.gd")
 const MANIFEST := "23c7a0294b956fd37caac3e68235c8826251adf44afefaac743975e316f9dc37"
 const SHARED := {
 	"pulse_frames": 12, "tail_frame": 84,
-	"strike": {"damage": 6, "strength": 240.0, "angle": 20.0, "stagger": 4.0},
+	"strike": {"strength": 240.0, "angle": 20.0, "stagger": 4.0},
 }
 const REACH := 24.0
 const CLIP := "LabRifleFire"
 var motion := Motion.new()
+var field := Field.new()
+var stats: Dictionary
+var mode := ""
+var _modes := {}
+var _burst_left := 0
+var _reload_duration := 0.0
+var _feeds: Array = []
+var _feed := 0
+var _cycle_cue := 0
+var _extra_streaks: Array[MeshInstance3D] = []
 var profile: Dictionary
 var _models: Dictionary[String, Mesh] = {}
 var _remaining: Dictionary[String, int] = {}
@@ -63,7 +74,7 @@ static func icon(catalog: Dictionary, label: String) -> Texture2D:
 func prepare_model(label: String) -> bool:
 	if _models.has(label):
 		return true
-	if not profile.models.has(label):
+	if not profile.models.has(label) or not field.profiles.has(label):
 		return false
 	var path := Source.verified_path(library().path_join("MechanicLab"), label + ".glb", profile.models[label].sha256)
 	if path.is_empty():
@@ -76,30 +87,22 @@ func prepare_model(label: String) -> bool:
 	model.free()
 	if mesh == null or mesh.get_surface_count() != 1:
 		return false
+	if not field.load_sounds(label, _audio):
+		return false
 	_models[label] = mesh
 	return true
 
 func setup(lab, label: String) -> bool:
 	var folder := library().path_join("MechanicLab")
 	profile = manifest()
-	if profile.is_empty() or not prepare_model(label):
+	_audio = lab.get_node("CombatAudio")
+	if profile.is_empty() or not field.load_catalog(folder):
 		return false
-	for file: String in profile.sha256:
-		if Source.verified_path(folder, file, profile.sha256[file]).is_empty():
-			return false
+	var poses := Source.verified_path(folder, "poses.bin", profile.sha256["poses.bin"])
+	if poses.is_empty() or not motion.setup(lab.player.skeleton, profile, poses) or not prepare_model(label):
+		return false
 	profile.merge(SHARED)
 	var actor = lab.player
-	if not motion.setup(actor.skeleton, profile, folder.path_join("poses.bin")):
-		return false
-	var sounds := {}
-	for key: String in profile.sounds:
-		var stream := AudioStreamOggVorbis.load_from_file(folder.path_join(key + ".ogg"))
-		if stream == null:
-			return false
-		stream.loop = false
-		sounds[StringName("rifle_" + key)] = [stream]
-	_audio = lab.get_node("CombatAudio")
-	_audio._groups.merge(sounds, true)
 	_zombies = lab.get_node("Zombies")
 	_status = lab.get_node("CombatHUD/CrossbowAmmo")
 	_socket = BoneAttachment3D.new()
@@ -108,9 +111,6 @@ func setup(lab, label: String) -> bool:
 	actor.skeleton.add_child(_socket)
 	mount = lab._mount_weapon(_models[label], _socket, "LabRifle", Transform3D.IDENTITY)
 	mesh_index = actor.render_presenter.meshes.find(mount)
-	capacity = int(profile.capacity)
-	ammo = capacity
-	interval = 60.0 / float(profile.rpm)
 	var line := BoxMesh.new()
 	line.size = Vector3(0.019, 0.019, 1.0)
 	var mat := StandardMaterial3D.new()
@@ -129,7 +129,24 @@ func setup(lab, label: String) -> bool:
 
 func _sound(key: String, point: Vector3, gain := -15.0) -> void:
 	if _audio.enabled:
-		_audio._play_weapon_cue(StringName("rifle_" + key), point, gain)
+		_audio._play_weapon_cue(Field.sound_group(_selected, key), point, gain)
+
+func preview_sound() -> StringName:
+	return Field.sound_group(_selected, "shoot")
+
+func _set_mode(value: String) -> void:
+	mode = value
+	_modes[_selected] = mode
+	interval = 60.0 / float(stats.burst.bpm if mode == "burst" else stats.rpm)
+	if stats.has("incremental"):
+		interval = maxf(interval, stats.incremental.bolt_time)
+
+func cycle_mode() -> void:
+	if held or _burst_left > 0 or reload_time >= 0.0 or stats.modes.size() < 2:
+		return
+	_set_mode(stats.modes[(stats.modes.find(mode) + 1) % stats.modes.size()])
+	_sound("fire_select", mount.global_position)
+	_update_label()
 
 func equip(label: String, point: Vector3) -> void:
 	if not _selected.is_empty():
@@ -141,6 +158,14 @@ func equip(label: String, point: Vector3) -> void:
 	if label.is_empty():
 		return
 	mount.mesh = _models[label]
+	stats = field.profiles[label]
+	capacity = int(stats.capacity)
+	_set_mode(_modes.get(label, stats.modes[0]))
+	motion.aim_seconds = stats.aim
+	while _extra_streaks.size() < int(stats.rays) - 1:
+		var line := _streak.duplicate() as MeshInstance3D
+		add_child(line)
+		_extra_streaks.append(line)
 	var edge: Array = profile.models[label].edge
 	profile.tip = Vector3(edge[0], edge[1], edge[2])
 	ammo = _remaining.get(label, capacity)
@@ -161,12 +186,13 @@ func reset(refill: bool) -> void:
 func release() -> void:
 	held = false
 	_pressed = false
+	_burst_left = 0
 	action = ""
 	reload_time = -1.0
 	_target = null
 	_target_tick = -1
 	_shot_age = INF
-	_streak.hide()
+	_hide_streaks()
 	_streak_left = 0.0
 	if mount.visible:
 		_update_label()
@@ -174,53 +200,84 @@ func release() -> void:
 func attack(pressed: bool) -> void:
 	if pressed and not held and ammo == 0:
 		_sound("dry_fire", mount.global_position)
-	if pressed and not held and reload_time < 0.0:
+	if pressed and not held and reload_time >= 0.0 and stats.has("incremental") and ammo > 0:
+		reload_time = -1.0
+		_update_label()
+	if pressed and not held and reload_time < 0.0 and _burst_left == 0:
 		_pressed = true
 		_zombies.begin_bow_aim()
 	held = pressed
 
 func begin_reload() -> void:
-	if reload_time >= 0.0 or ammo == capacity:
+	if reload_time >= 0.0 or ammo == capacity or _burst_left > 0:
 		return
 	reload_time = 0.0
 	_pressed = false
 	_shot_age = INF
-	_events = profile.reload["reload_empty" if ammo == 0 else "reload_tactical"]
+	var plan := Field.reload_plan(stats, ammo)
+	_reload_duration = plan.duration
+	_events = plan.events
+	_feeds = plan.feeds
+	_feed = 0
 	_cue = 0
 	_update_label()
 
 func _update_label() -> void:
-	var title := "Đang nạp" if reload_time >= 0.0 else _selected
+	var style := "Tự động" if mode == "auto" else "Từng phát"
+	if mode == "burst":
+		style = "Loạt %d" % int(stats.burst.count)
+	var title := "Đang nạp" if reload_time >= 0.0 else _selected + " · " + style
 	_status.text = "%s  %d / %d" % [title, ammo, capacity]
+
+func _hide_streaks() -> void:
+	_streak.hide()
+	for line in _extra_streaks:
+		line.hide()
 
 func advance(actor, delta: float) -> void:
 	_streak_left -= delta
-	if _streak_left <= 0.0 and _streak.visible:
-		_streak.hide()
+	if _streak_left <= 0.0 and _streak_left + delta > 0.0:
+		_hide_streaks()
 	_shot_age += delta
 	_cooldown -= delta
+	if stats.has("incremental") and _shot_age < INF and ammo > 0:
+		var cycle: Array = stats.sequences.bolt
+		while _cycle_cue < cycle.size() and _shot_age >= cycle[_cycle_cue][0] * interval:
+			_sound(cycle[_cycle_cue][1], actor.global_position + Vector3.UP)
+			_cycle_cue += 1
 	if ammo == 0 and _cooldown <= 0.000001 and reload_time < 0.0:
 		begin_reload()
 	var frame := 0.0
 	var firing := false
 	if reload_time >= 0.0:
 		reload_time += delta
-		var fraction := reload_time / motion.duration("reload")
-		while _cue < _events.size() and _events[_cue][0] <= fraction:
+		var fraction := reload_time / _reload_duration
+		while _feed < _feeds.size() and _feeds[_feed][0] <= reload_time + 0.000001:
+			ammo = int(_feeds[_feed][1])
+			_feed += 1
+			_update_label()
+		while _cue < _events.size() and _events[_cue][0] <= reload_time + 0.000001:
 			_sound(_events[_cue][1], actor.global_position + Vector3.UP)
 			_cue += 1
 		action = "reload"
 		frame = fraction * profile.clips.reload.count
 		if fraction >= 0.999999:
-			ammo = capacity
 			reload_time = -1.0
 			_update_label()
 	else:
-		if (held or _pressed) and _cooldown <= 0.000001 and ammo > 0:
+		var wants_fire := _pressed or _burst_left > 0 or (held and mode == "auto")
+		if wants_fire and _cooldown <= 0.000001 and ammo > 0:
 			var continuing := _shot_age <= interval + delta + 0.000001
 			_cooldown = interval + (minf(_cooldown, 0.0) if continuing else 0.0)
+			if mode == "burst":
+				if _burst_left == 0:
+					_burst_left = mini(ammo, int(stats.burst.count))
+				_burst_left -= 1
+				if _burst_left == 0:
+					_cooldown = maxf(_cooldown, stats.burst.min_interval)
 			_pulse_frame = (_pulse_frame + profile.pulse_frames) % profile.tail_frame if continuing else 0
 			_shot_age = 0.0
+			_cycle_cue = 0
 			firing = true
 			_pressed = false
 			ammo -= 1
