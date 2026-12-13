@@ -373,7 +373,7 @@ func _fire(actor) -> void:
 				contacts[id] = {"hit": hit, "path": path, "total": 0.0}
 			contacts[id].total += Field.damage_at(stats, start.distance_to(end)) / count
 		if (end - tip).dot(path) > 0.0:
-			fx.trail(end)
+			fx.trail(end, not hit.is_empty())
 	var sounded := false
 	for id in contacts:
 		var contact: Dictionary = contacts[id]
