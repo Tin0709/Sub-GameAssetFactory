@@ -1,0 +1,128 @@
+extends MeshInstance3D
+## Berry Indigo only. One animated surface for all 106 evaluated Blender parts.
+const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
+const Fabric := preload("res://scripts/mechanic_lab_duffel.gdshader")
+const HASH := "06a8bc731ab055290d7f6a78afaeb0fc11865d6bbd6be327f46b60c0999da7d4"
+var _actor: CharacterBody3D
+var _spine: int
+var _bind: Transform3D
+var _fabric := ShaderMaterial.new()
+var _gait := 0.0
+var _air := 0.0
+var _jump := 54.0
+var _phase := 0.0
+var _clock := 0.0
+var _in_flight := false
+
+func setup(actor: CharacterBody3D) -> bool:
+	var folder := OS.get_environment("MECHANIC_LAB_PLAYER_ASSET")
+	if folder.is_empty():
+		folder = OS.get_environment("USERPROFILE").path_join("Desktop/Dev/Blender BackUp/Player Asset")
+	var path := Source.verified_path(folder, "MechanicLab/berry_duffel.bin", HASH)
+	if path.is_empty():
+		return false
+	var raw := FileAccess.get_file_as_bytes(path)
+	var data := raw.slice(4).decompress(raw.decode_u32(0), FileAccess.COMPRESSION_DEFLATE)
+	if data.is_empty():
+		return false
+	_actor = actor
+	_spine = actor.skeleton.find_bone("J_Spine")
+	_bind = actor.skeleton.get_bone_global_rest(_spine).affine_inverse()
+	_build(data)
+	name = "BerryDuffel"
+	top_level = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	process_priority = actor.process_priority + 2
+	actor.add_child(self)
+	actor.presentation_reset.connect(_reset)
+	set_worn(true)
+	return true
+
+func _build(data: PackedByteArray) -> void:
+	var count := data.decode_u32(0)
+	var faces := data.decode_u32(4)
+	var frames := data.decode_u32(12)
+	var end := 16 + count * 28
+	var corners := data.slice(16, end).to_float32_array()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	var uv := PackedVector2Array()
+	var lookup := PackedVector2Array()
+	var pixels := end + faces * 4 + 4096
+	for i in range(0, corners.size(), 7):
+		var offset := pixels + int(corners[i]) * 8
+		vertices.append(Vector3(data.decode_half(offset), data.decode_half(offset + 2), data.decode_half(offset + 4)))
+		uv.append(Vector2(corners[i+1], corners[i+2]))
+		colors.append(Color(corners[i+3], corners[i+4], corners[i+5]))
+		lookup.append(Vector2(corners[i], corners[i+6]))
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = lookup
+	arrays[Mesh.ARRAY_INDEX] = data.slice(end, pixels - 4096).to_int32_array()
+	var surface := ArrayMesh.new()
+	surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh = surface
+	custom_aabb = AABB(Vector3(-0.55, 0.5, -0.8), Vector3(1.15, 1.25, 1.15))
+	_fabric.shader = Fabric
+	var positions := Image.create_from_data(2048, frames * 4, false, Image.FORMAT_RGBAH, data.slice(pixels))
+	var fabric := Image.create_from_data(64, 64, false, Image.FORMAT_R8, data.slice(pixels - 4096, pixels))
+	_fabric.set_shader_parameter("poses", ImageTexture.create_from_image(positions))
+	_fabric.set_shader_parameter("weave", ImageTexture.create_from_image(fabric))
+	material_override = _fabric
+
+func _reset() -> void:
+	_in_flight = false
+	_jump = 54.0
+	_air = 0.0
+	_gait = 0.0
+	_clock = _actor.simulation_clock
+
+func set_worn(enabled: bool) -> void:
+	visible = enabled
+	set_process(enabled)
+	if enabled:
+		_reset()
+		_process(0.0)
+
+func _pair(frame: float, start: int, count: int) -> Vector3:
+	var first := floori(frame) % count
+	return Vector3(start + first, start + (first + 1) % count, frame - floorf(frame))
+
+func _process(_delta: float) -> void:
+	var presenter = _actor.render_presenter
+	if presenter.display_world.is_empty():
+		return
+	global_transform = presenter.display_world[_spine] * _bind
+	var clock: float = presenter.display_clock
+	var dt := clampf(clock - _clock, 0.0, 0.1)
+	_clock = clock
+	var moving: bool = _actor._move_requested and _actor.current_speed > 0.025
+	if moving and _actor._grounded:
+		if _actor.rifle != null:
+			_phase = _actor.rifle.motion._stride
+		elif _actor.hybrid_motion != null and _actor.hybrid_motion.phase_hz > 0.0:
+			_phase = _actor.hybrid_motion.phase
+		else:
+			_phase = fposmod(_phase + dt * _actor.current_speed / (0.625 * _actor.run_stride_speed), 1.0)
+	var target := (1.0 if _actor._run_requested else 0.45) if moving else 0.0
+	_gait = move_toward(_gait, target, dt * 6.0)
+	# Blender contact is frame 33. Keep the apex during long drops and play the
+	# compression and rebound from actual floor contact, regardless of flight time.
+	if not _actor._grounded:
+		var launch := sqrt(2.0 * _actor.gravity * _actor.jump_height)
+		_jump = clampf(16.5 * (1.0 - _actor.velocity.y / launch), 0.0, 32.0)
+		_in_flight = true
+	elif _in_flight:
+		_jump = 33.0
+		_in_flight = false
+	else:
+		_jump = minf(54.0, _jump + dt * 30.0)
+	_air = move_toward(_air, 1.0 if _jump < 45.0 else 0.0, dt * (12.0 if _jump < 45.0 else 3.5))
+	_fabric.set_shader_parameter("idle", _pair(clock * 30.0, 0, 80))
+	_fabric.set_shader_parameter("stride", _pair(_phase * 30.0, 80, 30))
+	_fabric.set_shader_parameter("airborne", _pair(_jump, 110, 54))
+	_fabric.set_shader_parameter("gait_mix", _gait)
+	_fabric.set_shader_parameter("jump_mix", _air)

@@ -2,7 +2,9 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D poses : filter_nearest, repeat_disable;
 uniform sampler2D weave : filter_nearest, repeat_enable;
-uniform vec3 ground;
+uniform vec3 idle;
+uniform vec3 stride;
+uniform float gait_mix;
 uniform vec3 airborne;
 uniform float jump_mix;
 
@@ -17,7 +19,10 @@ vec3 sample_take(ivec2 address, vec3 pair) {
 void vertex() {
 	int index = int(UV2.x + 0.5);
 	ivec2 address = ivec2(index % 2048, index / 2048);
-	VERTEX = sample_take(address, ground);
+	VERTEX = sample_take(address, idle);
+	if (gait_mix > 0.0) {
+		VERTEX = mix(VERTEX, sample_take(address, stride), gait_mix);
+	}
 	if (jump_mix > 0.0) {
 		VERTEX = mix(VERTEX, sample_take(address, airborne), jump_mix);
 	}
