@@ -1,0 +1,103 @@
+extends SceneTree
+## Real-time mixer check. Requires the private PESTBOUND B stems.
+## --headless --audio-driver Dummy --max-fps 120 -s res://tests/test_mechanic_lab_dynamic_tail.gd
+const Field = preload("res://scripts/mechanic_lab_field_set.gd")
+const Rifle = preload("res://scripts/mechanic_lab_rifle.gd")
+const Sound = preload("res://scripts/mechanic_lab_combat_audio.gd")
+const Mix = preload("res://scripts/mechanic_lab_audio_mix.gd")
+const POINT := Vector3.FORWARD * 2.0
+
+var failures: Array[String] = []
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures.append(message)
+
+func run() -> void:
+	if AudioServer.get_driver_name() != "Dummy":
+		printerr("Use the silent Dummy audio driver.")
+		quit(2)
+		return
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.make_current()
+	var mix := Mix.new()
+	root.add_child(mix)
+	var audio := Sound.new()
+	audio.lab_mix = mix
+	root.add_child(audio)
+	var field := Field.new()
+	if not field.load_catalog(Rifle.library().path_join("MechanicLab")):
+		printerr("Missing private Field Set catalog")
+		quit(2)
+		return
+	audio.set_enabled(true, POINT)
+	audio.reset()
+	var bus := AudioServer.get_bus_index(mix.bus_name(Mix.Layer.WEAPON))
+	var meter := AudioEffectCapture.new()
+	meter.buffer_length = 1.0
+	AudioServer.add_bus_effect(bus, meter)
+	var children := audio.get_child_count()
+	for label in ["Copper", "Moss", "Flint", "Birch", "Slate"]:
+		if not field.load_sounds(label, audio):
+			failures.append("Missing bank for " + label)
+			continue
+		var group := Field.sound_group(label, "shoot")
+		var source: AudioStream = audio._groups[group][0]
+		var has_tail := source.has_meta(&"lab_space")
+		check(has_tail == (label in ["Copper", "Moss"]), label + " tail selection")
+		if not has_tail:
+			continue
+		var gap := roundi(3600.0 / field.profiles[label].rpm)
+		var hit := Field.sound_group(label, "flesh_hit")
+		audio.reset()
+		for i in 8:
+			var old := audio._space_current
+			check(audio._play_weapon_cue(group, POINT, -11), label + " onset")
+			var current := audio._space_current
+			check(current != old and current.playing, label + " independent voice")
+			check(current.bus == mix.bus_name(Mix.Layer.WEAPON), label + " volume routing")
+			check(current.global_position.is_equal_approx(POINT), label + " spatial origin")
+			if i > 0:
+				check(old.playing, label + " previous tail starts fading")
+			check(audio._play_weapon_cue(hit, POINT, -15), label + " concurrent contact")
+			for frame in gap:
+				await physics_frame
+				check(current.playing, label + " contact must not steal current tail")
+		check(audio.get_child_count() == children + 2, label + " bounded voice count")
+		# Remove the onset and impact from the measurement window.
+		await create_timer(0.25).timeout
+		meter.clear_buffer()
+		await create_timer(0.22).timeout
+		var peak := 0.0
+		for sample in meter.get_buffer(meter.get_frames_available()):
+			peak = maxf(peak, sample.length())
+		print(label, " late peak ", peak)
+		check(peak > 0.001 and peak < 0.2, label + " audible final reflection")
+		check(not audio._space_previous.playing, label + " prior tail released")
+		await create_timer(1.25).timeout
+		check(not audio._space_current.playing, label + " natural end")
+		audio._play_weapon_cue(group, POINT, -11)
+		audio.clear_weapon_cues()
+		check(not audio._space_current.playing, label + " switch clears tail")
+		audio._play_weapon_cue(group, POINT, -11)
+		await physics_frame
+		audio._play_weapon_cue(group, POINT, -11)
+		audio.reset()
+		check(audio._space_current.stream == null and audio._space_previous.stream == null, label + " reset")
+		audio._play_weapon_cue(group, POINT, -11)
+		await create_timer(0.14).timeout
+		check(audio._space_current.playing, label + " no stale fade callback")
+		audio.set_enabled(false, POINT)
+		check(not audio._space_current.playing and not audio._space_previous.playing, label + " mute")
+		audio.set_enabled(true, POINT)
+	AudioServer.remove_bus_effect(bus, 0)
+	audio.free()
+	camera.free()
+	mix.free()
+	await create_timer(0.28).timeout
+	print("DYNAMIC_TAIL failures=", failures)
+	quit(int(not failures.is_empty()))
