@@ -5,6 +5,7 @@ const Motion := preload("res://scripts/mechanic_lab_rifle_motion.gd")
 const Face := preload("res://scripts/mechanic_lab_rifle_face.gd")
 const Field := preload("res://scripts/mechanic_lab_field_set.gd")
 const FieldFX := preload("res://scripts/mechanic_lab_field_fx.gd")
+const ReloadVisual := preload("res://scripts/mechanic_lab_reload_visual.gd")
 # Longest local mesh axis / MD2 rest height. The reference spans are
 # Bow, Shovel, Sword and The Cross Pollinator, independent of animation or skin.
 const MD2_HEIGHT := 2.003417
@@ -43,6 +44,7 @@ var _feed := 0
 var _cycle_cue := 0
 var _pulse_seconds := 0.0
 var fx: FieldFX
+var reload_visual: ReloadVisual
 var profile: Dictionary
 var _models: Dictionary[String, Mesh] = {}
 var _remaining: Dictionary[String, int] = {}
@@ -144,6 +146,9 @@ func setup(lab, label: String) -> bool:
 	fx = FieldFX.new()
 	add_child(fx)
 	fx.setup(lab.camera, max_trails, actor, mesh_index)
+	reload_visual = ReloadVisual.new()
+	add_child(reload_visual)
+	reload_visual.setup(actor, mount, mesh_index)
 	return true
 
 func _sound(key: String, point: Vector3, gain := -15.0) -> void:
@@ -178,6 +183,7 @@ func equip(label: String, point: Vector3) -> void:
 		return
 	mount.mesh = _models[label]
 	mount.transform = _display_offset(label)
+	reload_visual.select(label)
 	stats = field.profiles[label]
 	profile.strike = SHARED.strike.merged({"death_motion": DEATH_MOTION[label]})
 	capacity = int(stats.capacity)
@@ -203,6 +209,7 @@ func reset(refill: bool) -> void:
 
 func release() -> void:
 	motion.cancel_inspection()
+	reload_visual.clear()
 	held = false
 	_pressed = false
 	_burst_left = 0
@@ -321,6 +328,8 @@ func advance(actor, delta: float) -> void:
 	motion.apply(actor, delta, action, frame)
 	face.apply(delta, action != "reload" and (actor.combat_requested or held), _shot_age)
 	sync_mount()
+	reload_visual.advance(reload_time / _reload_duration if reload_time >= 0.0 else 0.0,
+		actor.global_position.y if actor._grounded else 0.0)
 	if firing:
 		_fire(actor)
 
