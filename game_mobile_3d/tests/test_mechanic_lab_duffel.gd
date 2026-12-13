@@ -54,6 +54,16 @@ func run() -> void:
 	if bag != null:
 		check(not player.combo.active(), "toolbar does not attack")
 		check(bag.mesh.get_surface_count() == 1, "one surface")
+		var poses: Texture2D = bag.material_override.get_shader_parameter("poses")
+		var atlas: Texture2D = bag.material_override.get_shader_parameter("atlas")
+		check(poses != null and poses.get_size() == Vector2(990, 80 + 30 + 54), "Survivor animation rows")
+		check(atlas != null and atlas.get_size() == Vector2(64, 64), "Berry Indigo atlas")
+		var lookup: PackedVector2Array = bag.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+		var brass := 0
+		for corner in lookup:
+			check(corner.x >= 0 and corner.x < 990, "animated point in range")
+			brass += int(corner.y > 0.5)
+		check(brass > 0 and brass < lookup.size(), "canvas and brass share one draw")
 		player.scripted_input = true
 		for index in [1,2,3,0]:
 			lab._select_skin(index)
