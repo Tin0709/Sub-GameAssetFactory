@@ -294,6 +294,8 @@ func check_sword_finisher_pulse(lab) -> void:
 	check(lab._equipped_weapon == lab.Weapon.SABRE, "The fixture restores Sabre")
 
 func check_shake_slider(lab) -> void:
+	lab.get_node("HUD/Settings").button_pressed = true
+	lab.get_node("HUD/Tab1").pressed.emit()
 	var slider := lab.get_node_or_null("HUD/CameraShake/Slider") as HSlider
 	check(slider != null and slider.is_visible_in_tree(), "Camera shake has a visible live control")
 	if slider == null:

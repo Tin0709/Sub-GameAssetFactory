@@ -75,8 +75,8 @@ func setup(ready_player: bool) -> void:
 	$PinkDuffel.toggled.connect(_wear)
 	$Settings.toggled.connect(_toggle)
 	var x := 176
-	for pair in [[$Settings,126], [$Weapon,236], [$PlayerSkin,148], [$PinkDuffel,136],
-			[$SpawnZombie,112], [$SpawnBabyZombie,94]]:
+	for pair in [[$Settings,120], [$Weapon,240], [$PlayerSkin,182], [$PinkDuffel,128],
+			[$SpawnZombie,100], [$SpawnBabyZombie,84]]:
 		var button: Button = pair[0]
 		_style(button, button == $SpawnZombie or button == $SpawnBabyZombie)
 		_place(button, x, 22, pair[1], 42)
@@ -91,8 +91,8 @@ func setup(ready_player: bool) -> void:
 	$"../CombatHUD/CrossbowAmmo".horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_style($"../CombatHUD/ViewMode")
 	$"../CombatHUD/ViewMode".add_theme_stylebox_override("normal", _box(Color("101c24cc")))
-	_place($SpawnStatus, 448, 115, 796, 54)
-	$SpawnStatus.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_place($SpawnStatus, 436, 80, 488, 70)
+	$SpawnStatus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	$SpawnStatus.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place($Controls, 134, 657, 914, 48)
 	$Controls.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -100,6 +100,9 @@ func setup(ready_player: bool) -> void:
 	$Controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$Controls.add_theme_stylebox_override("normal", _box(Color("101c24d9")))
 	$RagdollTuning.add_theme_constant_override("separation", 6)
+	for row in [$RagdollTuning/Launch, $RagdollTuning/Gravity, $Hitstop, $CameraShake, $RagdollLifetime]:
+		row.get_node("Value").custom_minimum_size.x = 182
+		row.get_node("Slider").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_drawer = _back("SettingsCard", 14, 82, 406, 500)
 	for label in ["Thế giới", "Combat", "Hệ thống"]:
 		var tab := Button.new()
@@ -115,11 +118,13 @@ func setup(ready_player: bool) -> void:
 		_build_page(page)
 	for key: String in EXTRAS:
 		var panel: PanelContainer = get_node(EXTRAS[key])
-		_place(panel, 430, 82, 396, 1)
+		_place(panel, 870, 120, 396, 1)
 		var background := _box(Color("101c24fa"), 12, 16)
 		background.content_margin_top = 14
 		background.content_margin_bottom = 14
 		panel.add_theme_stylebox_override("panel", background)
+		for picker in panel.find_children("*", "OptionButton", true, false):
+			_style(picker)
 		move_child(panel, -1)
 	_toggle(false)
 

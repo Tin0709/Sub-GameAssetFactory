@@ -144,6 +144,9 @@ func check_combat_view(lab: Node3D, weapon: OptionButton) -> void:
 	if mode == null or health == null:
 		return
 	for control in [weapon, lab.get_node("HUD/TuningPresets")]:
+		if control != weapon:
+			lab.get_node("HUD/Settings").button_pressed = true
+			lab.get_node("HUD/Tab2").pressed.emit()
 		var popup: PopupMenu = control.get_popup()
 		var at: Vector2 = control.get_global_rect().get_center()
 		mouse(MOUSE_BUTTON_LEFT, at, true)
@@ -174,6 +177,7 @@ func check_combat_view(lab: Node3D, weapon: OptionButton) -> void:
 		Input.flush_buffered_events()
 		check(weapon.is_visible_in_tree() and weapon.selected == 1 and not lab.player.combo.active(),
 			"Closing %s preserves the equipped weapon and starts no attack" % control.name)
+	lab.get_node("HUD/Tab1").pressed.emit()
 	settings.button_pressed = true
 	check(panel.is_visible_in_tree(), "The effect panel is open before switching views")
 	key(KEY_F1, true)

@@ -548,6 +548,8 @@ func check_spawn_batch_order(group: Node) -> void:
 		failures.append("Single spawn reuses an earlier spot vacated within the same tick")
 
 func spawn_crowd(group: Node) -> void:
+	lab.get_node("HUD/Settings").button_pressed = true
+	lab.get_node("HUD/Tab0").pressed.emit()
 	var button := lab.get_node_or_null("HUD/SpawnCrowd") as Button
 	if button == null or not button.is_visible_in_tree() or button.disabled:
 		failures.append("The Lab provides an enabled crowd spawn control")
@@ -555,6 +557,7 @@ func spawn_crowd(group: Node) -> void:
 	var base_health := lab.get_node("HUD/BaseZombieToggle") as CheckButton
 	base_health.button_pressed = true
 	frame_ms.clear()
+	lab.get_node("HUD/Settings").button_pressed = false
 	var started := Time.get_ticks_usec()
 	button.pressed.emit()
 	var immediate_count := group.get_child_count()

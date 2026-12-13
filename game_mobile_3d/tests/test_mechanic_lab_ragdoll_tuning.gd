@@ -19,6 +19,8 @@ func run() -> void:
 	root.size = Vector2i(1280, 720)
 	await process_frame
 	await process_frame
+	lab.get_node("HUD/Settings").button_pressed = true
+	lab.get_node("HUD/Tab1").pressed.emit()
 	await check_ragdoll_physics_controls(lab)
 	var launch := lab.get_node_or_null("HUD/RagdollTuning/Launch/Slider") as HSlider
 	var gravity := lab.get_node_or_null("HUD/RagdollTuning/Gravity/Slider") as HSlider
