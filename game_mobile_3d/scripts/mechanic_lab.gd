@@ -2258,6 +2258,9 @@ func _prepare_movement_audio(bundle: PrivateOverworldBundle) -> MovementAudio:
 	movement.allow_footstep_as_landing = false
 	for voice: AudioStreamPlayer3D in movement.step_voices:
 		voice.bus = _lab_audio_mix.bus_name(LabAudioMix.Layer.SURFACE)
+		# Quieter voices already lose highs through 3D attenuation. Retain
+		# some surface texture without filtering the bag or heavy impacts.
+		voice.attenuation_filter_db = -20.0
 	return movement
 
 func _use_local_movement_bank(bundle: PrivateOverworldBundle, surface := "grass") -> bool:

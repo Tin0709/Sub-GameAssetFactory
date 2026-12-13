@@ -26,6 +26,42 @@ func read_peak(capture: AudioEffectCapture) -> float:
 		peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
 	return peak
 
+func check_balance(lab: Node3D, feet: Vector3) -> void:
+	var movement = lab.get_node("MovementAudio")
+	var player = lab.get("player")
+	var speed: float = player.current_speed
+	for surface in ["grass", "dirt", "stone"]:
+		lab._prepare_surface_audio(surface)
+		var levels: Array[float] = []
+		for contact_speed in [player.walk_speed, player.run_speed, 0.0]:
+			var slot: int = movement._step_index
+			player.current_speed = contact_speed
+			movement._on_surface_contact(feet, contact_speed == 0.0, surface)
+			var voice: AudioStreamPlayer3D = movement.step_voices[slot]
+			check(voice.playing, "Missing surface cue on " + surface)
+			levels.append(voice.volume_db)
+			movement.reset_contacts()
+		check(levels[0] <= levels[1] - 2.0 and levels[1] <= float(movement.config.footsteps_db) - 3.0,
+			"Walk stays behind run and both leave room for combat on " + surface)
+		check(levels[2] > levels[1] and levels[2] <= float(movement.config.landing_db) - 3.0,
+			"Touchdown remains distinct but controlled on " + surface)
+	player.current_speed = speed
+	var audio = lab.get_node("CombatAudio")
+	var powers: Array[float] = []
+	for count in [1, 3]:
+		audio.reset()
+		for i in count:
+			audio.queue_zombie_step(feet + Vector3.RIGHT * i)
+		audio.flush_zombie_steps()
+		var power := 0.0
+		for voice in audio._voices:
+			if voice.playing:
+				power += db_to_linear(voice.volume_db) ** 2
+		powers.append(power)
+	check(powers[0] > 0.0 and is_equal_approx(powers[0], powers[1]),
+		"Simultaneous zombie steps share the solo step power budget")
+	audio.reset()
+
 func run() -> void:
 	if AudioServer.get_driver_name() != "Dummy":
 		printerr("The mix test requires the silent Dummy driver")
@@ -66,6 +102,7 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	var feet: Vector3 = lab.get("player").global_position
+	check_balance(lab, feet)
 	var point := feet + Vector3.UP
 	var cues := {
 		"Weapon": func():

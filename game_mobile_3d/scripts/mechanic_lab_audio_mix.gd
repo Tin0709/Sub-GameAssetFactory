@@ -40,13 +40,6 @@ func _ready() -> void:
 		var index := AudioServer.get_bus_count() - 1
 		AudioServer.set_bus_name(index, bus)
 		AudioServer.set_bus_send(index, &"Master" if layer == Layer.MASTER else _buses[Layer.MASTER])
-		if layer == Layer.SURFACE:
-			# Soften the repeated grass hiss without dulling warning sounds.
-			var eq := AudioEffectHighShelfFilter.new()
-			eq.cutoff_hz = 3500.0
-			eq.gain = db_to_linear(-2.5)
-			eq.resonance = 0.5
-			AudioServer.add_bus_effect(index, eq)
 		_buses.append(bus)
 
 func bus_name(layer: int) -> StringName:
