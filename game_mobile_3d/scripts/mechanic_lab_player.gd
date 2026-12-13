@@ -939,6 +939,11 @@ func _select_clip() -> String:
 	if rifle != null:
 		_idle_wait = 0.0
 		_inspecting = false
+		# Field Set layers an upright carry, fire or reload over the jump legs.
+		# Skip the full-body flip from takeoff, even if input arrives midair.
+		# Keep the chain counter and the player's novelty setting intact.
+		if novelty_jump != null and novelty_jump.flip and review_clip.is_empty():
+			novelty_jump.flip = false
 	if bow_equipped and (_bow_drawing or _bow_recovery > 0.0) and review_clip.is_empty():
 		_idle_wait = 0.0
 		_inspect_age = 0.0
