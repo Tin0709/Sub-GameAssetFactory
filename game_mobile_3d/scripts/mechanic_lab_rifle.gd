@@ -5,7 +5,7 @@ const Motion := preload("res://scripts/mechanic_lab_rifle_motion.gd")
 const Face := preload("res://scripts/mechanic_lab_rifle_face.gd")
 const Field := preload("res://scripts/mechanic_lab_field_set.gd")
 const MODEL_SCALE := 1.3
-const UPPER_HASH := "e3a3fe9e78b4deda264cfe2356dd20d0010fdc2e5e1f6525c0543adfcc03b951"
+const UPPER_HASH := "8847660d6baf3dad889f1c9d31c9e85359aa1e36dd9cea35b0282e602ed2c204"
 # Shared local point baked into all five models by the Field Set exporter.
 const HAND_PIVOT := Vector3(0, -0.218, -0.032)
 const MANIFEST := "23c7a0294b956fd37caac3e68235c8826251adf44afefaac743975e316f9dc37"
