@@ -7,12 +7,14 @@ signal sabre_contact(point: Vector3, direction: Vector3, clip: String, index: in
 signal melee_contact_visual(zombie: Zombie, point: Vector3, serial: int, visual: Dictionary)
 signal sabre_landing(point: Vector3, serial: int)
 signal corpse_impact(point: Vector3, receiver: CollisionObject3D, impulse: float)
-signal player_hit(amount: int)
+signal player_hit(amount: float)
+signal mossy_alert(point: Vector3)
+signal mossy_idle(point: Vector3)
 signal zombie_attack_audio(point: Vector3, contact: bool)
-signal zombie_telegraph_audio(point: Vector3, baby: bool, still_pending: Callable)
+signal zombie_telegraph_audio(point: Vector3, baby: bool, still_pending: Callable, mossy: bool)
 signal baby_attack_audio(point: Vector3, contact: bool)
 signal zombie_swing_audio(point: Vector3)
-signal zombie_reaction_audio(point: Vector3, lethal: bool, baby: bool)
+signal zombie_reaction_audio(point: Vector3, lethal: bool, baby: bool, mossy: bool)
 signal zombie_step_audio(point: Vector3, actor: CharacterBody3D)
 signal zombie_idle_audio(point: Vector3)
 signal _baby_preparation_frame
@@ -180,6 +182,7 @@ var _adult_skin_mesh: ArrayMesh
 var _adult_skins: Array[ShaderMaterial] = []
 var _remaining_adult_skins: Array[ShaderMaterial] = []
 var _skin_rng := RandomNumberGenerator.new()
+var _mossy := preload("res://scripts/mechanic_lab_mossy.gd").new()
 var baby_assets_preparing := false
 var _baby_ragdoll_layout: Dictionary
 var _baby_prepared_clips: Dictionary[String, Animation]
@@ -545,7 +548,9 @@ static func _sight_box(body: StaticBody3D) -> AABB:
 	var half_size: Vector3 = PhysicsServer3D.shape_get_data(shape)
 	return AABB(pose.origin - half_size, half_size * 2.0).grow(0.01)
 
-func spawn(player: CharacterBody3D, facing: Basis, effects: Node3D, base_zombie := false, baby := false) -> bool:
+func spawn(player: CharacterBody3D, facing: Basis, effects: Node3D, base_zombie := false, baby := false, mossy := false) -> bool:
+	if mossy and (baby or not has_node("../Ground/Collision")):
+		return false
 	if baby:
 		if _baby_visual == null:
 			_load_baby_assets()
@@ -561,7 +566,15 @@ func spawn(player: CharacterBody3D, facing: Basis, effects: Node3D, base_zombie 
 	var point := _find_spawn_point(floor_position, facing, search)
 	if not point.is_finite():
 		return false
-	_spawn_at(point, floor_position, player, effects, base_zombie, baby)
+	if mossy:
+		if not _mossy.prepare(_visual):
+			return false
+		for skin in _mossy.skins:
+			if skin.has_meta(Zombie.LAB_FLASH_SKIN_META):
+				var flash := skin.get_meta(Zombie.LAB_FLASH_SKIN_META) as ShaderMaterial
+				flash.set_shader_parameter(&"neon_surface_flash", _surface_flash_neon)
+				_surface_flash_materials[skin.resource_name] = flash
+	_spawn_at(point, floor_position, player, effects, base_zombie, baby, mossy)
 	_mark_spawn_position(search, point)
 	return true
 
@@ -587,17 +600,21 @@ func spawn_batch(player: CharacterBody3D, facing: Basis, effects: Node3D,
 	return {"count": count, "blocked": false}
 
 func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
-		effects: Node3D, base_zombie: bool, baby := false) -> void:
+		effects: Node3D, base_zombie: bool, baby := false, mossy := false) -> void:
 	var zombie := Zombie.new()
-	zombie.name = "BabyZombie" if baby else "Zombie"
+	zombie.is_mossy = mossy
+	zombie.name = "MossyZombie" if mossy else ("BabyZombie" if baby else "Zombie")
 	zombie.position = point
 	zombie.max_health = Zombie.BASE_HEALTH if baby or base_zombie else Zombie.TRAINING_HEALTH
 	var corpse_floor := get_node_or_null("../Ground/Collision") as CollisionShape3D
 	var scene := _baby_visual if baby else _visual
 	var layout := _baby_ragdoll_layout if baby else _ragdoll_layout
 	var model := scene.instantiate()
-	var skin := _next_adult_skin() if not baby else null
-	if skin != null:
+	var skin := _next_adult_skin() if not baby and not mossy else null
+	if mossy:
+		_mossy.apply(model.find_child("SK_Zombie", true, false))
+		zombie.mossy_alert.connect(mossy_alert.emit)
+	elif skin != null:
 		var mesh := model.find_child("SK_Zombie", true, false) as MeshInstance3D
 		mesh.mesh = _adult_skin_mesh
 		mesh.material_override = skin
@@ -614,7 +631,9 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 		zombie.swing_audio.connect(zombie_swing_audio.emit)
 	if zombie_step_audio.has_connections():
 		zombie.step_audio.connect(zombie_step_audio.emit.bind(zombie))
-	if zombie_idle_audio.has_connections():
+	if mossy:
+		zombie.idle_audio.connect(mossy_idle.emit)
+	elif zombie_idle_audio.has_connections():
 		zombie.idle_audio.connect(zombie_idle_audio.emit)
 	_spawn_serial += 1
 	add_child(zombie, true)
@@ -622,7 +641,7 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 
 func _relay_melee_audio(point: Vector3, contact: bool, zombie: Zombie) -> void:
 	if not contact and zombie_telegraph_audio.has_connections():
-		zombie_telegraph_audio.emit(point, zombie.is_baby, zombie.can_play_telegraph.bind(zombie.telegraph_serial))
+		zombie_telegraph_audio.emit(point, zombie.is_baby, zombie.can_play_telegraph.bind(zombie.telegraph_serial), zombie.is_mossy)
 	elif zombie.is_baby:
 		baby_attack_audio.emit(point, contact)
 	else:
@@ -1072,7 +1091,7 @@ func _apply_contact(zombie: Zombie, point: Vector3, clip: String, index: int, se
 		melee_contact_visual.emit(zombie, point, serial, visual)
 	# Deferred melee feedback carries the reaction with its display sample.
 	if projectile or visual.is_empty():
-		zombie_reaction_audio.emit(point, lethal, zombie.is_baby)
+		zombie_reaction_audio.emit(point, lethal, zombie.is_baby, zombie.is_mossy)
 
 func _private_research_root() -> String:
 	if not OS.has_feature("editor"):

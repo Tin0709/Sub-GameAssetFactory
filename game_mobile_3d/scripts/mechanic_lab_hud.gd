@@ -75,10 +75,10 @@ func setup(ready_player: bool) -> void:
 	$PinkDuffel.toggled.connect(_wear)
 	$Settings.toggled.connect(_toggle)
 	var x := 176
-	for pair in [[$Settings,120], [$Weapon,240], [$PlayerSkin,182], [$PinkDuffel,128],
-			[$SpawnZombie,100], [$SpawnBabyZombie,84]]:
+	for pair in [[$Settings,107], [$Weapon,209], [$PlayerSkin,158], [$PinkDuffel,118],
+			[$SpawnZombie,100], [$SpawnBabyZombie,80], [$SpawnMossy,90]]:
 		var button: Button = pair[0]
-		_style(button, button == $SpawnZombie or button == $SpawnBabyZombie)
+		_style(button, button in [$SpawnZombie, $SpawnBabyZombie, $SpawnMossy])
 		_place(button, x, 22, pair[1], 42)
 		x += pair[1] + 8
 	$PinkDuffel.add_theme_color_override("font_color", Color("ffbfd2"))

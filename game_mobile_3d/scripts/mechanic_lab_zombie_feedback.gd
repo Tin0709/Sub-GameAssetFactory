@@ -119,7 +119,7 @@ static func make_number_glyph(texture: Texture2D, tint: Color, draw_priority: in
 	sprite.render_priority = draw_priority
 	return sprite
 
-static func spawn_number(amount: int, glyphs: Array[Texture2D], parent: Node3D,
+static func spawn_number(amount: float, glyphs: Array[Texture2D], parent: Node3D,
 		origin: Vector3, lateral: Vector3, tint: Color = Color.WHITE, draw_priority := 1,
 		pixel_size := DamageNumbers.NUMBER_PIXEL_SIZE) -> Tween:
 	if glyphs.size() != DamageNumbers.DIGIT_COUNT:
@@ -127,10 +127,17 @@ static func spawn_number(amount: int, glyphs: Array[Texture2D], parent: Node3D,
 	var number := Node3D.new()
 	number.name = "DamageNumber"
 	number.set_meta("amount", amount)
-	var text := str(amount)
+	var text := String.num(amount, 1)
 	var sprites: Array[Sprite3D] = []
 	for i in text.length():
-		var sprite := make_number_glyph(glyphs[text.unicode_at(i) - 48], tint, draw_priority)
+		var dot := text[i] == "."
+		var sprite := make_number_glyph(glyphs[0 if dot else text.unicode_at(i) - 48], tint, draw_priority)
+		if dot:
+			var mark := Image.create(7, 7, false, Image.FORMAT_RGBA8)
+			mark.fill(Color.BLACK)
+			mark.fill_rect(Rect2i(1, 1, 5, 5), Color.WHITE)
+			sprite.texture = ImageTexture.create_from_image(mark)
+			sprite.offset.y = -9.0
 		sprite.pixel_size = pixel_size
 		sprite.offset.x = (i - (text.length() - 1) * 0.5) * DamageNumbers.DIGIT_ADVANCE
 		number.add_child(sprite)

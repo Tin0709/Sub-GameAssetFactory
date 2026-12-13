@@ -311,7 +311,7 @@ var grove: Node3D
 var biome_lantern_shadow_yaw_degrees := 0.0
 var view_mode := "gameplay"
 var spawn_position := SPAWN
-var player_health := MAX_PLAYER_HEALTH
+var player_health := float(MAX_PLAYER_HEALTH)
 var _crowd_spawns_left := 0
 var _crowd_spawn_total := 0
 var _crowd_base_health := false
@@ -479,7 +479,7 @@ var _player_flash_meshes: Array[MeshInstance3D] = []
 var _player_overlays: Dictionary[MeshInstance3D, Material] = {}
 var _player_damage_numbers: Node3D
 var _zombie_damage_numbers: DamageNumbers
-var _pending_player_damage := 0
+var _pending_player_damage := 0.0
 var _player_damage_batches: Array[Dictionary] = []
 var _player_damage_tick := -1
 var _player_damage_origin: Vector3
@@ -540,6 +540,7 @@ func _ready() -> void:
 	$HUD/Controls.text += " · Cuộn chuột để zoom"
 	$HUD/SpawnZombie.disabled = not (using_private and player_ready)
 	$HUD/SpawnBabyZombie.disabled = $HUD/SpawnZombie.disabled
+	$HUD/SpawnMossy.disabled = $HUD/SpawnZombie.disabled
 	$HUD/SpawnCrowd.disabled = $HUD/SpawnZombie.disabled
 	var crowd_picker: OptionButton = $HUD/CrowdSpawnCount
 	for count: int in CROWD_SPAWN_COUNTS:
@@ -719,6 +720,8 @@ func _ready() -> void:
 		$Zombies.corpse_impact.connect(_on_corpse_impact)
 		$Zombies.zombie_step_audio.connect(_on_zombie_step)
 		$Zombies.zombie_idle_audio.connect(_combat_audio.queue_zombie_idle)
+		$Zombies.mossy_idle.connect(_combat_audio.queue_zombie_idle.bind(true))
+		$Zombies.mossy_alert.connect(_combat_audio.mossy_alert)
 		_setup_weapon_selector()
 		if RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
 			# The Mobile renderer can spend a full frame creating a cold shader.
@@ -1682,16 +1685,16 @@ func _play_projectile_impact_audio(hit: Dictionary) -> void:
 		_combat_audio.crossbow_impact(hit.position, hit_target)
 	var reaction: Array = hit.get("reaction_audio", [])
 	if not reaction.is_empty():
-		_combat_audio.zombie_reaction(hit.position, reaction[0], reaction[1])
+		_combat_audio.zombie_reaction(hit.position, reaction[0], reaction[1], reaction.size() > 2 and reaction[2])
 		hit.erase("reaction_audio")
 
-func _on_zombie_reaction_audio(point: Vector3, lethal: bool, baby: bool) -> void:
+func _on_zombie_reaction_audio(point: Vector3, lethal: bool, baby: bool, mossy := false) -> void:
 	if not _combat_audio.enabled:
 		return
 	if _projectile_contact.is_empty():
-		_combat_audio.zombie_reaction(point, lethal, baby)
+		_combat_audio.zombie_reaction(point, lethal, baby, mossy)
 	else:
-		_projectile_contact.reaction_audio = [lethal, baby]
+		_projectile_contact.reaction_audio = [lethal, baby, mossy]
 
 func _strike_projectile(hit: Dictionary, direction: Vector3, serial: int, strike: Dictionary, clip: String) -> void:
 	# The damage signals are synchronous. Keep their display sample with
@@ -2378,7 +2381,7 @@ func _on_zombie_step(sole: Vector3, actor: CharacterBody3D = null) -> void:
 		return
 	if _zombie_step_dust != null:
 		_zombie_step_dust.burst(support.position, support.surface)
-	_combat_audio.queue_zombie_step(support.position, support.surface)
+	_combat_audio.queue_zombie_step(support.position, support.surface, actor is LabZombie and actor.is_mossy)
 
 func _heavy_debris_delay() -> float:
 	if _equipped_weapon == Weapon.SABRE:
@@ -2511,6 +2514,7 @@ func _on_melee_contact_visual(zombie: CharacterBody3D, point: Vector3, serial: i
 		visual.audio_generation = _impact_audio_generation
 		visual.audio_point = point
 		visual.audio_baby = zombie.is_baby
+		visual.audio_mossy = zombie.is_mossy
 	var pose_ready := _combat_pose_frame == Engine.get_physics_frames()
 	if not _pending_melee_contact_fx.is_empty():
 		var contact: Dictionary = _pending_melee_contact_fx.back()
@@ -3979,7 +3983,7 @@ func _present_melee_feedback(display_time: float) -> void:
 			var weapon_audio: StringName = visual.get("weapon_audio", &"")
 			if weapon_audio != &"":
 				_combat_audio.play_weapon_contact(_weapon_contact_audio_position(visual, presented), weapon_audio)
-			_combat_audio.zombie_reaction(visual.audio_point, visual.remaining <= 0, visual.audio_baby)
+			_combat_audio.zombie_reaction(visual.audio_point, visual.remaining <= 0, visual.audio_baby, visual.get("audio_mossy", false))
 		if is_instance_valid(visual.zombie) and not visual.zombie.is_queued_for_deletion():
 			var number_opacity := 1.0
 			if visual.splash:
@@ -4764,6 +4768,17 @@ func _can_prewarm_baby_zombie() -> bool:
 func _is_spawning_mixed_crowd() -> bool:
 	return _crowd_spawns_left > 0 and _crowd_mixed
 
+func _spawn_mossy() -> void:
+	if $HUD/SpawnMossy.disabled or player_health == 0:
+		return
+	var facing := Basis(Vector3.UP, player.visual.rotation.y)
+	if not $Zombies.spawn(player, facing, $CombatEffects, $HUD/BaseZombieToggle.button_pressed, false, true):
+		$HUD/SpawnStatus.text = "Kiểm tra bộ Mossy Zombie trong Blender BackUp và chỗ trống."
+	elif not _combat_audio.prepare_mossy():
+		$HUD/SpawnStatus.text = "Thiếu âm thanh Mossy B. Đang dùng âm thanh zombie thường."
+	elif _crowd_spawns_left == 0:
+		$HUD/SpawnStatus.text = ""
+
 func _spawn_baby_zombie() -> void:
 	if $HUD/SpawnBabyZombie.disabled or player_health == 0:
 		return
@@ -4838,12 +4853,12 @@ func _drop_player(height: float) -> void:
 	else:
 		$HUD/SpawnStatus.text = "Chờ player chạm đất để thử lại."
 
-func _on_player_hit(amount: int) -> void:
+func _on_player_hit(amount: float) -> void:
 	if player_health == 0 or amount <= 0:
 		return
-	var lost := mini(player_health, amount)
+	var lost := minf(player_health, amount)
 	player_health -= lost
-	$CombatHUD/PlayerHealth.text = "%d / %d HP" % [player_health, MAX_PLAYER_HEALTH]
+	$CombatHUD/PlayerHealth.text = "%s / %d HP" % [String.num(player_health, 1), MAX_PLAYER_HEALTH]
 	_combat_audio.player_hurt()
 	_show_player_hit(lost)
 	if player_health == 0:
@@ -4859,7 +4874,7 @@ func _on_player_hit(amount: int) -> void:
 		$HUD/PlayerSkin.disabled = true
 		$CombatHUD/Defeat.show()
 
-func _show_player_hit(lost: int) -> void:
+func _show_player_hit(lost: float) -> void:
 	if _player_overlays.is_empty():
 		for mesh: MeshInstance3D in _player_flash_meshes:
 			_player_overlays[mesh] = mesh.material_overlay
@@ -4894,7 +4909,7 @@ func _present_player_damage() -> void:
 	for number: Node3D in _player_damage_numbers.get_children():
 		if not number.is_queued_for_deletion():
 			var glyph := number.get_child(0) as Sprite3D
-			var bounds := _player_damage_footprint(int(number.get_meta("amount")), number.global_position, view, glyph.pixel_size)
+			var bounds := _player_damage_footprint(float(number.get_meta("amount")), number.global_position, view, glyph.pixel_size)
 			# Earlier tweens can advance again before the new glyph gets its first draw.
 			occupied.append(bounds.grow(PLAYER_DAMAGE_IN_FLIGHT_MARGIN))
 	occupied.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y < b.position.y)
@@ -4913,14 +4928,14 @@ func _present_player_damage() -> void:
 			get_tree().process_frame.connect(tween.play, CONNECT_ONE_SHOT)
 	_player_damage_batches.clear()
 
-func _player_damage_footprint(amount: int, center: Vector3, view: Basis, pixel_size: float) -> Rect2:
+func _player_damage_footprint(amount: float, center: Vector3, view: Basis, pixel_size: float) -> Rect2:
 	var width := DamageFeedback.DamageNumbers.DIGIT_SIZE \
-		+ (str(amount).length() - 1) * DamageFeedback.DamageNumbers.DIGIT_ADVANCE
+		+ (String.num(amount, 1).length() - 1) * DamageFeedback.DamageNumbers.DIGIT_ADVANCE
 	var size := Vector2(width, DamageFeedback.DamageNumbers.DIGIT_SIZE) \
 		* (pixel_size * DamageNumbers.LAYOUT_POP_SCALE)
 	return Rect2(Vector2(center.dot(view.x), center.dot(view.y)) - size * 0.5, size)
 
-func _separate_player_damage(amount: int, origin: Vector3, lateral: Vector3, view: Basis,
+func _separate_player_damage(amount: float, origin: Vector3, lateral: Vector3, view: Basis,
 		occupied: Array[Rect2], same_frame: bool, pixel_size: float) -> Vector3:
 	# Place the new billboard without moving numbers already in flight.
 	var side := lateral.dot(view.x)

@@ -160,6 +160,11 @@ focus_mode = 0
 text = "Spawn Baby Zombie"
 tooltip_text = "Tạo một Baby Zombie · 8 HP"
 
+[node name="SpawnMossy" type="Button" parent="HUD"]
+focus_mode = 0
+text = "+ Mossy"
+tooltip_text = "Thêm một trong 5 mẫu Mossy · 12/72 HP · 7,5 sát thương · dùng chung kiểu MD2/ACT"
+
 [node name="ZombieGait" type="OptionButton" parent="HUD"]
 offset_left = 194.0
 offset_top = 145.0
@@ -716,6 +721,7 @@ text = "Thử lại (R)"
 
 [connection signal="pressed" from="HUD/SpawnZombie" to="." method="_spawn_zombie"]
 [connection signal="pressed" from="HUD/SpawnBabyZombie" to="." method="_spawn_baby_zombie"]
+[connection signal="pressed" from="HUD/SpawnMossy" to="." method="_spawn_mossy"]
 [connection signal="pressed" from="HUD/SpawnCrowd" to="." method="_start_crowd_spawn"]
 [connection signal="toggled" from="HUD/CombatAudioToggle" to="." method="_set_combat_audio"]
 [connection signal="value_changed" from="HUD/RagdollTuning/Launch/Slider" to="." method="_set_ragdoll_launch"]
