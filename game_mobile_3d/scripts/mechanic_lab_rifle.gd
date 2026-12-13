@@ -2,6 +2,7 @@ extends Node3D
 ## Field Set shares one animation bank, audio pool and attachment across models.
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const Motion := preload("res://scripts/mechanic_lab_rifle_motion.gd")
+const Face := preload("res://scripts/mechanic_lab_rifle_face.gd")
 const Field := preload("res://scripts/mechanic_lab_field_set.gd")
 const MODEL_SCALE := 1.3
 # Shared local point baked into all five models by the Field Set exporter.
@@ -14,6 +15,7 @@ const SHARED := {
 const REACH := 24.0
 const CLIP := "LabRifleFire"
 var motion := Motion.new()
+var face := Face.new()
 var field := Field.new()
 var stats: Dictionary
 var mode := ""
@@ -107,6 +109,7 @@ func setup(lab, label: String) -> bool:
 		return false
 	profile.merge(SHARED)
 	var actor = lab.player
+	face.setup(actor)
 	_zombies = lab.get_node("Zombies")
 	_status = lab.get_node("CombatHUD/CrossbowAmmo")
 	_socket = BoneAttachment3D.new()
@@ -179,6 +182,7 @@ func equip(label: String, point: Vector3) -> void:
 
 func reset(refill: bool) -> void:
 	release()
+	face.reset()
 	_cooldown = 0.0
 	motion.reset()
 	if refill:
@@ -313,7 +317,9 @@ func advance(actor, delta: float) -> void:
 				actor.visual.rotation.y = yaw if firing else rotate_toward(actor.visual.rotation.y, yaw, actor.ground_turn_rate * delta)
 				if actor.hybrid_motion != null:
 					actor.hybrid_motion.facing.reset(actor.visual.rotation.y)
+	face.capture()
 	motion.apply(actor, delta, action, frame)
+	face.apply(delta, action != "reload" and (actor.combat_requested or held), _shot_age)
 	sync_mount()
 	if firing:
 		_fire(actor)

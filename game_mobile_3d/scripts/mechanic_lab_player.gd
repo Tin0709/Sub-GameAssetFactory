@@ -1075,6 +1075,8 @@ func _animate(delta: float) -> void:
 		# The base actor emits the shot after posing the mount but before
 		# advancing the effect clock to the end of this animation sample.
 		crossbow_release_pose_time = effects.clock + delta
+	if rifle != null:
+		rifle.face.restore()
 	super._animate(delta)
 	if rifle != null and review_clip.is_empty() and not is_dead:
 		rifle.advance(self, delta)
