@@ -58,13 +58,8 @@ func setup(camera: Camera3D, count: int, player: Node, mesh_index: int) -> void:
 		_pulse.multimesh.set_instance_custom_data(i, Color(0.0 if i == 0 else 1.0, 0, 0))
 	var voxel := BoxMesh.new()
 	voxel.size = Vector3(0.058, 0.13, 0.058)
-	var brass := StandardMaterial3D.new()
-	brass.albedo_color = Color("edaa47")
-	brass.metallic = 0.42
-	brass.roughness = 0.36
-	brass.emission_enabled = true
-	brass.emission = Color("ffaf36")
-	brass.emission_energy_multiplier = 0.72
+	var brass := ShaderMaterial.new()
+	brass.shader = preload("res://materials/mechanic_lab_field_fleck.gdshader")
 	voxel.material = brass
 	_debris = _batch(voxel, LIMIT, false)
 	for i in LIMIT:
