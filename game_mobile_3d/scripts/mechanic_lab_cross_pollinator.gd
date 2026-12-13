@@ -36,6 +36,7 @@ const EMBEDDED_SHADER := preload("res://materials/mechanic_lab_embedded_arrow.gd
 const ImpactSparks := preload("res://scripts/mechanic_lab_polaris_impact.gd")
 const TRAIL_LIFETIME := 0.30
 const TRAIL_WIDTH := 0.08
+const NEON_TRAIL_SCALE := 2.6
 const TRAIL_CONTACT_BLEND_DISTANCE := 2.0 * BOLT_RADIUS
 const CHARGED_TRAIL_WIDTH := 0.16
 const TRAIL_ALPHA_END := 0.60
@@ -708,7 +709,7 @@ func _update_trails(shown_tick := -1.0) -> void:
 		var charged: bool = trail.get("charged", false)
 		var half_width := (CHARGED_TRAIL_WIDTH if charged else TRAIL_WIDTH) * 0.5
 		if neon_combat:
-			half_width *= 2.6
+			half_width *= NEON_TRAIL_SCALE
 		var previous_width := half_width * (1.0 - 0.5 * age / TRAIL_LIFETIME)
 		var previous_alpha := _trail_opacity(age / TRAIL_LIFETIME)
 		var blend_start := clampf(TRAIL_ALPHA_BLEND_START * TRAIL_LIFETIME - age, 0.0, duration)

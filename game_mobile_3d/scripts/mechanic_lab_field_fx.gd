@@ -1,6 +1,9 @@
 extends Node3D
 ## Hybrid Field Set visuals. Pooled light, wisps and debris, independent of hit timing.
 const Pulse := preload("res://materials/mechanic_lab_field_pulse.gdshader")
+const Polaris := preload("res://scripts/mechanic_lab_cross_pollinator.gd")
+const TRAIL_WIDTH := Polaris.TRAIL_WIDTH * 0.70
+const TRAIL_LENGTH := Polaris.BOLT_SPEED * Polaris.TRAIL_FADE_END_AGE * 0.30
 const LIMIT := 16
 const LIFE := 0.78
 const WISP_LIFE := 0.24
@@ -34,6 +37,10 @@ var _current := 0
 var _capacity: int
 var _material := ShaderMaterial.new()
 var _pulse: MultiMeshInstance3D
+var _ribbons: MultiMeshInstance3D
+var _ribbon_material := ShaderMaterial.new()
+var _ribbon_width := TRAIL_WIDTH
+var _show_ribbons := true
 var _debris: MultiMeshInstance3D
 var _pool: Array[Fleck] = []
 var _cursor := 0
@@ -57,6 +64,30 @@ func _batch(source: Mesh, count: int, custom: bool, colors := false) -> MultiMes
 	add_child(batch)
 	return batch
 
+static func _ribbon_mesh() -> ArrayMesh:
+	# Bake the crossbow's width and opacity curve once. The small bright leading
+	# section travels with the ribbon, even when its tail is clipped at close range.
+	var vertices := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var ages := [0.0, 0.0, Polaris.TRAIL_ALPHA_BLEND_START, Polaris.TRAIL_ALPHA_BLEND_END, Polaris.TRAIL_ALPHA_END]
+	for i in ages.size():
+		var age: float = ages[i]
+		var y := 0.5 if i == 0 else 0.41 - 0.91 * age / Polaris.TRAIL_ALPHA_END
+		var half_width := 0.5 * (1.0 - 0.5 * age)
+		for edge in [0.0, 1.0]:
+			vertices.append(Vector3(lerpf(-half_width, half_width, edge), y, 0.0))
+			uvs.append(Vector2(edge, 0.0))
+			colors.append(Color(1.0, 1.0, 1.0, Polaris._trail_opacity(age)))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arrays)
+	return mesh
+
 func setup(camera: Camera3D, count: int, player: Node, mesh_index: int) -> void:
 	_camera = camera
 	_presenter = player.render_presenter
@@ -69,6 +100,9 @@ func setup(camera: Camera3D, count: int, player: Node, mesh_index: int) -> void:
 	quad.material = _material
 	_capacity = count
 	_pulse = _batch(quad, GROUPS * count + 1, true)
+	_ribbon_material.shader = Polaris.TRAIL_SHADER
+	_ribbons = _batch(_ribbon_mesh(), GROUPS * count, false)
+	_ribbons.material_override = _ribbon_material
 	var mist := StandardMaterial3D.new()
 	mist.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mist.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -93,7 +127,10 @@ func configure(neon: bool, palette: int, opacity: float, duration: float, trail:
 	_material.set_shader_parameter("neon", neon)
 	_material.set_shader_parameter("palette", palette)
 	_material.set_shader_parameter("flash_opacity", opacity)
-	_material.set_shader_parameter("trail_opacity", trail)
+	_ribbon_material.set_shader_parameter("neon", neon)
+	_ribbon_material.set_shader_parameter("opacity_scale", trail)
+	_ribbon_width = TRAIL_WIDTH * (Polaris.NEON_TRAIL_SCALE if neon else 1.0)
+	_show_ribbons = trail > 0.0
 	_scale = duration
 	_opacity = opacity
 	_debris_mode = debris
@@ -117,6 +154,8 @@ func clear() -> void:
 	set_process(false)
 	_pulse.hide()
 	_pulse.multimesh.visible_instance_count = 0
+	_ribbons.hide()
+	_ribbons.multimesh.visible_instance_count = 0
 	set_physics_process(false)
 
 func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: int, size: float) -> void:
@@ -182,13 +221,12 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool) -> void:
 		return
 	side = side.normalized()
 	var progress := elapsed / flight
-	var width := clampf(_camera.size * 0.016, 0.14, 0.30)
-	var tail := minf(length * minf(progress, 0.27), clampf(_camera.size * 0.078, 0.54, 0.96))
+	var tail := minf(length * minf(progress, 0.5), TRAIL_LENGTH)
 	var center := group.origin + along * (length * progress - tail * 0.5)
-	var axes := Basis(side * width, along * tail, side.cross(along))
-	_pulse.multimesh.set_instance_custom_data(index, Color(1.0, progress, 0))
-	_pulse.multimesh.set_instance_transform(index, Transform3D(axes, center))
-	_pulse.multimesh.visible_instance_count = index + 1
+	var axes := Basis(side * _ribbon_width, along * tail, side.cross(along))
+	var slot := _ribbons.multimesh.visible_instance_count
+	_ribbons.multimesh.set_instance_transform(slot, Transform3D(axes, center))
+	_ribbons.multimesh.visible_instance_count = slot + 1
 
 func _present_pulse(phase: float) -> void:
 	_material.set_shader_parameter("phase", phase)
@@ -218,12 +256,15 @@ func _update_light() -> void:
 		_material.set_shader_parameter("density", 1.0 / sqrt(maxi(1, latest.ends.size())))
 	_present_pulse(minf(latest.age / _duration, 1.0))
 	_pulse.multimesh.visible_instance_count = 1
+	_ribbons.multimesh.visible_instance_count = 0
 	for group in _groups:
 		if group.age >= WISP_LIFE:
 			continue
 		for i in group.ends.size():
 			_draw_trail(group, group.ends[i], group.contacts[i] != 0)
-	_pulse.visible = latest.age < _duration or _pulse.multimesh.visible_instance_count > 1
+	var in_flight := _ribbons.multimesh.visible_instance_count > 0
+	_ribbons.visible = _show_ribbons and in_flight
+	_pulse.visible = latest.age < _duration or _pulse.multimesh.visible_instance_count > 1 or in_flight
 
 func _draw_wisps() -> void:
 	var count := 0

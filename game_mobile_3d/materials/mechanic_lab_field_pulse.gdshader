@@ -5,7 +5,6 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
 uniform bool neon = true;
 uniform int palette = 0;
 uniform float phase = 0.0;
-uniform float trail_opacity = 1.0;
 uniform float density = 1.0;
 uniform float flash_opacity = 1.0;
 varying flat vec2 cue;
@@ -27,16 +26,6 @@ void fragment() {
 		vec3 hue = neon ? lab_neon_hue(palette, glow) : amber;
 		ALBEDO = hue * glow * (1.7 * rays + glow) + hot * (1.0 - smoothstep(0.0, 0.27, d));
 		ALPHA = flash_opacity * density * gain * (1.0 - cue.y);
-	} else if (cue.x > 0.5) {
-		// The positive Y edge of the moving quad leads. Narrow the amber tail behind it.
-		float u = UV.y;
-		float x = abs(p.x) / mix(1.0, 0.21, u);
-		float head = max(abs(p.x), abs(u - 0.12) * 4.0);
-		float core = 1.0 - smoothstep(0.23, 0.48, head);
-		float tail = (1.0 - smoothstep(0.08, 0.54, x)) * (1.0 - u);
-		float bloom = max(0.0, 1.0 - length(vec2(p.x, (u - 0.12) * 1.9)));
-		ALBEDO = hot * core + amber * (tail + 0.48 * bloom * bloom);
-		ALPHA = trail_opacity * gain * sqrt(density) * smoothstep(0.0, 0.055, u);
 	} else {
 		vec2 q = floor(p * 8.0 + 0.5);
 		vec2 a = abs(q);

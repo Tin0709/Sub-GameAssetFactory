@@ -49,11 +49,14 @@ func check_hybrid_fx() -> void:
 		fx.trail(point, false)
 		fx._process(1.0 / 30.0)
 		fx._process(1.0 / 30.0)
-		check(fx._pulse.multimesh.visible_instance_count == i + 2, "overlapping dashes stay visible")
+		check(fx._ribbons.visible and fx._ribbons.multimesh.visible_instance_count == i + 1, "overlapping ribbons stay visible")
+		check(fx._ribbon_material.shader == fx.Polaris.TRAIL_SHADER, "shared Polaris shader")
+		check(fx.TRAIL_WIDTH < fx.Polaris.TRAIL_WIDTH and fx.TRAIL_LENGTH < fx.Polaris.BOLT_SPEED * fx.Polaris.TRAIL_FADE_END_AGE,
+			"compact Polaris trail")
 		check(fx._smoke.multimesh.visible_instance_count == 3 * (i + 1), "independent wisps")
 	for i in 9:
 		fx._process(1.0 / 30.0)
-	check(not fx._pulse.visible and not fx._smoke.visible and not fx.is_processing(), "Hybrid fade")
+	check(not fx._pulse.visible and not fx._ribbons.visible and not fx._smoke.visible and not fx.is_processing(), "Hybrid fade")
 	fx.clear()
 
 func check_field_set() -> void:
