@@ -41,6 +41,11 @@ func equip(index: int) -> void:
 
 func check_field_set() -> void:
 	var labels := ["Flint", "Copper", "Birch", "Moss", "Slate"]
+	# Longest local mesh axis relative to the unposed MD2 body.
+	var ratios := [0.662, 0.772, 0.838, 0.706, 0.618]
+	var body := lab.player.model.find_child("SabrePrototypeBody", true, false) as MeshInstance3D
+	var height := body.mesh.get_aabb().size.y
+	var offsets := {}
 	var capacities := [5, 30, 10, 30, 20]
 	var spent := [1, 5, 1, 3, 10]
 	var modes := ["semi", "auto", "semi", "burst", "auto"]
@@ -62,7 +67,10 @@ func check_field_set() -> void:
 		var mesh: Mesh = r.mount.mesh
 		var pivot := Vector3(0, -0.218, -0.032)
 		var offset: Transform3D = r.mount.transform
-		check((offset * mesh.get_aabb()).size.is_equal_approx(mesh.get_aabb().size * 1.3), label + " scale")
+		var span := (offset * mesh.get_aabb()).size
+		check(absf(span[span.max_axis_index()] / height - ratios[i]) < 0.001, label + " MD2 relative size")
+		check(span.is_equal_approx(mesh.get_aabb().size * r.mount.scale.x), label + " uniform proportions")
+		offsets[slot] = offset
 		check((offset * pivot).is_equal_approx(pivot), label + " hand anchor")
 		var mat := mesh.surface_get_material(0) as BaseMaterial3D
 		check(mat != null and mat.albedo_texture != null and mat.roughness_texture != null
@@ -84,7 +92,7 @@ func check_field_set() -> void:
 	for slot: int in meshes:
 		equip(slot)
 		check(r.ammo == ammo[slot] and r.mount.mesh == meshes[slot], "restore slot %d" % slot)
-		check(r.mount.scale.is_equal_approx(Vector3.ONE * 1.3), "stable scale on repeated swaps")
+		check(r.mount.transform.is_equal_approx(offsets[slot]), "stable scale on repeated swaps")
 	lab.reset_player()
 	for slot: int in meshes:
 		equip(slot)
