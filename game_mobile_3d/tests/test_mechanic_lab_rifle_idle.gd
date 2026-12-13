@@ -21,6 +21,35 @@ func inspect_key() -> void:
 		key.pressed = pressed
 		root.push_input(key, true)
 
+func check_landing(p, label: String, run: bool, stop: bool) -> void:
+	var rig: Skeleton3D = p.skeleton
+	var arms := [rig.find_bone("J_L_Arm"), rig.find_bone("J_R_Arm")]
+	p.requested_direction = Vector2.RIGHT if run else Vector2.ZERO
+	p.requested_run = run
+	await ticks(18)
+	p.requested_jump = true
+	var airborne := false
+	var landed := false
+	var peak := 0.0
+	var previous := [rig.get_bone_pose_rotation(arms[0]), rig.get_bone_pose_rotation(arms[1])]
+	for tick in 65:
+		await physics_frame
+		p.requested_jump = false
+		if stop and tick == 16:
+			p.requested_direction = Vector2.ZERO
+		airborne = airborne or not p._grounded
+		landed = landed or (airborne and p._grounded)
+		for i in arms.size():
+			var rotation := rig.get_bone_pose_rotation(arms[i])
+			if landed:
+				peak = maxf(peak, rad_to_deg(rotation.angle_to(previous[i])))
+			previous[i] = rotation
+	var expected := "Run" if run and not stop else "Idle"
+	print("LAND ", label, " -> ", expected, " peak arm degrees/tick ", peak)
+	check(landed and p.active_clip == expected, label + " resumes " + expected)
+	check(peak < 8.0, label + " continuous arms after landing")
+	p.requested_direction = Vector2.ZERO
+
 func run() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -72,6 +101,10 @@ func run() -> void:
 		inspect_key()
 		check(m.inspect_time < 0, label + " no inspect while moving")
 		p.requested_direction = Vector2.ZERO
+		await check_landing(p, label, false, false)
+		if slot == lab.Weapon.COPPER:
+			await check_landing(p, label, true, true)
+			await check_landing(p, label, true, false)
 		print("IDLE ", label, " head angle ", rad_to_deg(tilt))
 	if p.rifle != null and p.rifle.motion.clips.has("inspect"):
 		lab.reset_player()

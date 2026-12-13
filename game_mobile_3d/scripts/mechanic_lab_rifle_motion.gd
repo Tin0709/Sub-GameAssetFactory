@@ -246,6 +246,16 @@ func apply(actor, delta: float, action: String, frame: float) -> void:
 			pose.append(carry[i] if i >= _arms and i <= _weapon else rig.get_bone_pose(ids[i]))
 		if resting:
 			_idle_upper(actor, delta, pose)
+		elif base == "idle" and action == "" and actor.active_clip == "JumpLanding" and clips.has("hold"):
+			# Ground contact and Idle share the same mode. Preserve the initial
+			# compression, then recover the upper body during the landing clip.
+			# The actor clears its jump clock on the last sample of that clip.
+			var duration_s: float = actor.clips.JumpLanding.duration
+			var elapsed: float = duration_s if actor._jump_stage.is_empty() else actor._jump_time
+			var weight := smoothstep(0.18 * duration_s, duration_s, elapsed)
+			var hold := sample("hold", fposmod(_clock, duration("hold")) * clips.hold.fps)
+			for i in range(_spine, ids.size()):
+				pose[i] = pose[i].interpolate_with(hold[i], weight)
 	if action != "":
 		if action == "aim":
 			frame = fposmod(_clock, duration("aim")) * clips.aim.fps
