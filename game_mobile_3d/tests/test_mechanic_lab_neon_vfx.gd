@@ -293,6 +293,8 @@ func check_spark_fan(lab) -> void:
 		check(false, "Contact sparks are available")
 		return
 	var saved_state: int = sparks._random.state
+	var saved_slot: int = sparks._next
+	var saved_budget: float = float(sparks._contact_budget) / sparks.CONTACTS_PER_FRAME
 	var axis: Vector3 = lab.camera.global_basis.x
 	for budget in [0.6, 0.8, 1.0]:
 		sparks.clear()
@@ -314,6 +316,8 @@ func check_spark_fan(lab) -> void:
 			"Reused slots do not spread direct streaks to splash targets")
 	sparks.clear()
 	sparks._random.state = saved_state
+	sparks.set_budget_scale(saved_budget)
+	sparks._next = saved_slot
 
 func check_projectile_contact_glints(lab) -> void:
 	var point := Vector3(0, 1, 2)
