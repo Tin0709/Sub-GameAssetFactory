@@ -268,10 +268,12 @@ func check_stall_alert(actors: Array[Zombie], wall: StaticBody3D = null, expecte
 		print("LAB_STALL_ALERT blocker=", kind, " baby=", actor.is_baby, " alert_tick=", alert_tick,
 			" clear_speed=", actor.get_real_velocity().z)
 
-func check_pinned_pursuit(actors: Array[Zombie]) -> void:
+func check_pinned_pursuit(actors: Array[Zombie], styled: bool) -> void:
 	var delta := 1.0 / Engine.physics_ticks_per_second
 	for index in actors.size():
 		var actor := actors[index]
+		actor.actions_stuff_animation = styled
+		var resting_clip := STYLED_ALERT if styled else Zombie.IDLE
 		actors[1 - index].global_position = Vector3(-21, 0.02, 14)
 		actor.global_position = Vector3(21, 0.02, 14)
 		await physics_frame
@@ -295,18 +297,23 @@ func check_pinned_pursuit(actors: Array[Zombie]) -> void:
 			var moving_clip := actor.animation.current_animation
 			var stride_length := actor.animation.current_animation_length
 			var planted_phase := stride_length * 0.63
+			if not styled:
+				check(moving_clip in Zombie.WALK_CLIPS, "MD2 pursuit uses the native walk")
+				var contacts: Array = Zombie.BABY_STEP_CONTACTS if actor.is_baby else Zombie.WALK_STEP_NOTIFIES[moving_clip]
+				planted_phase = contacts[1].x - delta * 0.5
 			actor.animation.seek(planted_phase, true)
 			var alert_tick := -1
 			# Replay a planted capsule separately from the requested pursuit speed.
 			for tick in range(1, 17):
 				actor._update_stalled_gait(delta, true, Vector3.BACK * speed)
-				if actor.animation.current_animation == STYLED_ALERT:
+				if actor.animation.current_animation == resting_clip:
 					alert_tick = tick
 					break
 			check(alert_tick == (8 if speed == 3.0 else 14),
 				"Pinned pursuit settles early only for a full stride (baby=%s, speed=%s, tick=%d)" % [actor.is_baby, speed, alert_tick])
 			if scenario != "cancel":
-				var wait_ticks := ceili(stride_length / delta) if scenario == "long_wait" else 2
+				var expiry := stride_length if styled else 0.40
+				var wait_ticks := ceili(expiry / delta) if scenario == "long_wait" else 2
 				for tick in wait_ticks:
 					await physics_frame
 					actor.animation.advance(delta)
@@ -317,7 +324,15 @@ func check_pinned_pursuit(actors: Array[Zombie]) -> void:
 					"The first free step restores the pinned pursuit gait")
 				var expected := planted_phase if scenario == "short_wait" else 0.0
 				check(is_equal_approx(actor.animation.current_animation_position, expected),
-					"Only a brief block preserves the leading foot (%s, baby=%s)" % [scenario, actor.is_baby])
+					"Only a brief block preserves the leading foot (%s, baby=%s, %s)" % [scenario, actor.is_baby, moving_clip])
+				if not styled and scenario == "short_wait":
+					var cues: Array[Vector3] = []
+					var record := func(point: Vector3): cues.append(point)
+					actor.step_audio.connect(record)
+					for tick in 2:
+						actor._advance_animation(delta, Vector3.BACK * speed, true)
+					actor.step_audio.disconnect(record)
+					check(cues.size() == 1, "MD2 resumes across its second contact exactly once")
 			else:
 				actor._gait_requested = false
 				actor._update_stalled_gait(delta, true)
@@ -699,7 +714,8 @@ func run() -> void:
 		await check_wall_stall_alert(lab, actors)
 		group.has_living_crowd = true
 		await check_stall_alert(actors, null, 5)
-		await check_pinned_pursuit(actors)
+		await check_pinned_pursuit(actors, false)
+		await check_pinned_pursuit(actors, true)
 		group.has_living_crowd = false
 		for actor in actors:
 			for rate in [30, 60, 120]:
