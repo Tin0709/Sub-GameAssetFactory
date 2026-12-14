@@ -56,7 +56,42 @@ func check_dawn(showcase) -> void:
 		check(rising > 0. and rising < showcase._lantern_glass_scale(), "Dusk glass rises with the first light")
 	showcase.set_hour(12.)
 
+func check_lantern_rise(showcase) -> void:
+	const KEY := &"lantern_rise"
+	var slider := showcase._lighting_sliders.get(KEY) as HSlider
+	check(slider != null and slider.editable and slider.value == 1., "Forest softens the onset by default")
+	if slider == null:
+		return
+	var lamp: OmniLight3D = showcase._player_light
+	var last := 0.
+	var monotone := true
+	for minute in range(1110, 1141):
+		showcase.set_hour(minute / 60.)
+		monotone = monotone and lamp.light_energy >= last and is_equal_approx(
+			lamp.light_energy, showcase._mist_sample.player_light_weight)
+		last = lamp.light_energy
+	check(monotone and is_equal_approx(last, .41298727), "Direct and mist rise together to the first measured key")
+	showcase.set_hour(18.75)
+	var soft := lamp.light_energy
+	slider.value = 0.
+	check(is_equal_approx(lamp.light_energy, .41298727 * .5) and soft > 0. and soft < lamp.light_energy,
+		"Zero returns to linear onset")
+	slider.value = 1.
+	check(is_equal_approx(lamp.light_energy, soft), "Restore without accumulating the curve")
+	for hour in [6., 7., 12., 16.5, 18.5, 19., 19.5, 20., 20.5, 22.]:
+		showcase.set_hour(hour)
+		var power := lamp.light_energy
+		slider.value = 0.
+		check(power == lamp.light_energy, "The slider respects the original anchor at %s" % hour)
+		slider.value = 1.
+
 func run() -> void:
+	check(FOREST.lantern_sample_hour(18.75, 1.) < 18.75 and MEADOW.lantern_sample_hour(18.75, 1.) == 18.75,
+		"Only presets with an onset interval opt in")
+	var temp = MEADOW.duplicate()
+	for span in [Vector2(19., 18.), Vector2(-1., 19.), Vector2(18., 25.), Vector2(18., NAN)]:
+		temp.lantern_rise_hours = span
+		check(temp.lantern_sample_hour(18.75, 1.) == 18.75, "Invalid intervals keep the authored time")
 	check(FOREST.get(String(CONTROL)) == .32, "Forest sets the validated 0.32 EV maximum")
 	check(MEADOW.get(String(CONTROL)) == 0., "Other biomes opt into the feature explicitly")
 	check(MEADOW.lantern_glass_scale(0.) == 1., "Presets without a fade preserve the original glass")
@@ -74,6 +109,8 @@ func run() -> void:
 	check(not active(finish), "Noon skips lantern exposure")
 	if native and showcase.point_response.dawn_available() and not showcase.phase_air.anchors.is_empty():
 		check_dawn(showcase)
+	if native and showcase.point_response.evening_available():
+		check_lantern_rise(showcase)
 	showcase.set_hour(22.)
 	await settle(42)
 	if native:
@@ -85,12 +122,19 @@ func run() -> void:
 			await settle()
 			check(is_equal_approx(finish._native.lantern_exposure_status().amount, before * .5), "Half-strength uploads half the trim")
 			var preset_path := "user://test-lantern-exposure-%d.cfg" % OS.get_process_id()
+			showcase.set_lighting_scale(&"lantern_rise", .65)
 			check(showcase.save_lighting_mix(preset_path) == OK, "The new control is saved with the lighting preset")
+			showcase.set_lighting_scale(&"lantern_rise", 1.)
 			slider.value = 1.
 			check(showcase.load_lighting_mix(preset_path) == OK and is_equal_approx(slider.value, .5),
 				"Loading restores the saved strength")
 			var cfg := ConfigFile.new()
+			check(is_equal_approx(showcase._lighting_scale(&"lantern_rise"), .65), "Restored onset strength")
 			check(cfg.load(preset_path) == OK, "Read the full saved preset for the migration fixture")
+			cfg.set_value("recipe", "version", 268)
+			cfg.erase_section_key("strengths", "lantern_rise")
+			check(cfg.save(preset_path) == OK and showcase.load_lighting_mix(preset_path) == OK
+				and showcase._lighting_scale(&"lantern_rise") == 0., "Version 268 preserves the linear rise")
 			cfg.set_value("recipe", "version", 204)
 			cfg.erase_section_key("strengths", String(CONTROL))
 			check(cfg.save(preset_path) == OK and showcase.load_lighting_mix(preset_path) == OK and slider.value == 0.,
