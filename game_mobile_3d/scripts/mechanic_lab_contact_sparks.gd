@@ -10,8 +10,8 @@ const SPARKS_PER_CONTACT := 9
 const CONTACTS_PER_FRAME := 5
 const CAPACITY := CONTACTS_PER_FRAME * SPARKS_PER_CONTACT
 const MAX_WALL_BOXES := 8
-# Include the widest half-quad and shallow depth offset of the contact fan.
-const WALL_SEARCH_MARGIN := Fan.MAX_REACH + 0.30
+# Retain the compact neighbourhood for the capped, high-clutter query.
+const WALL_SEARCH_MARGIN := 1.45
 const NEON_STREAK_SCALE := Vector2(2.8, 2.2)
 const NEON_STREAK_MIN_PIXELS := 1.1
 const NEON_STREAK_MAX_WIDTH := 0.24
@@ -59,6 +59,7 @@ var _random := RandomNumberGenerator.new()
 var _display_clock: Callable
 var _wall_box_count := 0
 var _wall_cylinder_mask := 0
+var _dense_cover := false
 var duration_scale := 1.0
 var neon_combat := false
 var neon_palette := 0
@@ -109,7 +110,7 @@ func set_neon_style(enabled: bool) -> void:
 	(_streaks.mesh.material as ShaderMaterial).set_shader_parameter(&"neon", enabled)
 
 func wall_search_margin() -> float:
-	return WALL_SEARCH_MARGIN
+	return Fan.MAX_REACH + 0.30
 
 func set_budget_scale(scale: float) -> void:
 	_contact_budget = ceili(CONTACTS_PER_FRAME * scale)
@@ -124,11 +125,14 @@ func set_budget_scale(scale: float) -> void:
 	if _pending.size() > _contact_budget:
 		_pending.resize(_contact_budget)
 
-func set_wall_boxes(axes: PackedVector4Array, cylinder_mask := 0) -> void:
+func set_wall_boxes(axes: PackedVector4Array, cylinder_mask := 0, dense := false) -> void:
 	var count := floori(axes.size() / 3.0)
-	if count == 0 and _wall_box_count == 0:
+	if count == 0 and _wall_box_count == 0 and dense == _dense_cover:
 		return
 	var material := _streaks.mesh.material as ShaderMaterial
+	if dense != _dense_cover:
+		_dense_cover = dense
+		material.set_shader_parameter(&"cover_limit", WALL_SEARCH_MARGIN if dense else 0.0)
 	if count != _wall_box_count:
 		_wall_box_count = count
 		material.set_shader_parameter(&"wall_box_count", _wall_box_count)
@@ -432,7 +436,7 @@ func _process(delta: float) -> void:
 		core_lift = view.z * NEON_CORE_MAX_DEPTH_LIFT * lift_weight
 	var count := 0
 	var bounds := AABB()
-	var draw_margin := 0.0
+	var diagonal_squared := 0.0
 	var streak_scale := NEON_STREAK_SCALE if neon_combat else Vector2.ONE
 	for spark in _particles:
 		if spark.age >= spark.lifetime:
@@ -462,7 +466,7 @@ func _process(delta: float) -> void:
 			width = maxf(minf(0.24, minimum_width * 2.4), (spark.width + 0.075) * size)
 			point = spark.contact_point + axis * span.x + core_lift
 			basis = Basis(up.cross(view.z) * width, up * span.y * projected.length(), view.z)
-		draw_margin = maxf(draw_margin, basis.x.length_squared() + basis.y.length_squared())
+		diagonal_squared = maxf(diagonal_squared, basis.x.length_squared() + basis.y.length_squared())
 		var local_point := to_local(point)
 		bounds = AABB(local_point, Vector3.ZERO) if count == 0 else bounds.expand(local_point)
 		_streaks.set_instance_transform(count, Transform3D(basis, local_point))
@@ -477,7 +481,7 @@ func _process(delta: float) -> void:
 		_streaks.set_instance_color(count, color)
 		count += 1
 	# Supply bounds for the new burst before it becomes visible to the culler.
-	_streaks.custom_aabb = bounds.grow(0.5 * sqrt(draw_margin) + 0.001) if count > 0 else AABB()
+	_streaks.custom_aabb = bounds.grow(0.5 * sqrt(diagonal_squared) + 0.001) if count > 0 else AABB()
 	_streaks.visible_instance_count = count
 	set_process(count > 0 or not _pending.is_empty())
 

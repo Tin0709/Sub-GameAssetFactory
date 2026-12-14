@@ -3603,10 +3603,11 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 		if spark_bounds.has_volume() and not spark_bounds.is_equal_approx(_spark_wall_bounds):
 			_spark_wall_bounds = spark_bounds
 			hits = _query_spark_walls(spark_bounds)
-		if spark_bounds.has_volume() and hits.size() == ContactSparks.MAX_WALL_BOXES:
-			# The capped physics query has no proximity ordering, even for one burst.
+		if spark_bounds.has_volume():
+			# Dense cover prioritizes the contact neighbourhood over distant tips.
 			_spark_wall_origins = _contact_sparks.wall_search_origins(point)
-			hits = _query_spark_walls(spark_bounds, SPARK_WALL_CANDIDATE_LIMIT)
+			if hits.size() == ContactSparks.MAX_WALL_BOXES:
+				hits = _query_spark_walls(spark_bounds, SPARK_WALL_CANDIDATE_LIMIT)
 	var obstacles: Array[Dictionary] = []
 	for hit in hits:
 		if not hit.collider is StaticBody3D:
@@ -3635,7 +3636,7 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 		if obstacle.get("cylinder", false):
 			cylinder_mask |= 1 << index
 		axes.append_array(_unit_box_axes(obstacle))
-	_contact_sparks.set_wall_boxes(axes, cylinder_mask)
+	_contact_sparks.set_wall_boxes(axes, cylinder_mask, not _spark_wall_origins.is_empty())
 
 func _query_spark_walls(bounds: AABB, limit := ContactSparks.MAX_WALL_BOXES) -> Array[Dictionary]:
 	var box := _spark_wall_probe.shape as BoxShape3D

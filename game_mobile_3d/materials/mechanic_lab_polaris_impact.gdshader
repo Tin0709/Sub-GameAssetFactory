@@ -54,6 +54,10 @@ void fragment() {
 	ALPHA = spark_color.a * opacity_scale;
 	if (spark_color.a >= 2.0) {
 		vec3 tint = neon ? lab_neon_hue(neon_palette, 1.0 - UV.y) * 1.55 : vec3(3.6, 0.49, 0.032);
+		// Preserve the brief blue accent of a charged arrow.
+		if (!neon && spark_color.b > spark_color.r) {
+			tint = spark_color.rgb * 5.0;
+		}
 		vec4 streak = lab_spark_fan(UV, tint);
 		ALBEDO = streak.rgb;
 		ALPHA = streak.a * mod(spark_color.a, 2.0) * opacity_scale;

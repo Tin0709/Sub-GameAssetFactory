@@ -10,6 +10,7 @@ uniform sampler2D streak_mask : filter_nearest, repeat_disable;
 uniform float opacity_scale = 1.0;
 uniform bool neon = false;
 uniform int wall_box_count = 0;
+uniform float cover_limit = 0.0;
 uniform int wall_cylinder_mask = 0;
 uniform vec4 wall_box_axes[24];
 
@@ -23,7 +24,7 @@ void vertex() {
 	effect_code = int(round(INSTANCE_CUSTOM.w));
 	// Only bias depth in open terrain. Keep the physical segment for cover
 	// tests and the original projected position in the Lab's ortho camera.
-	if (wall_box_count == 0 && (effect_code & 17) != 0 && PROJECTION_MATRIX[3].w == 1.0) {
+	if (wall_box_count == 0 && cover_limit == 0.0 && (effect_code & 17) != 0 && PROJECTION_MATRIX[3].w == 1.0) {
 		MODELVIEW_MATRIX[3].z += 1.65;
 	}
 }
@@ -46,6 +47,9 @@ void fragment() {
 		vec4 streak = lab_spark_fan(UV, tint);
 		ALBEDO = streak.rgb;
 		ALPHA = streak.a * COLOR.a;
+		if (cover_limit > 0.0) {
+			ALPHA *= 1.0 - smoothstep(cover_limit * 0.70, cover_limit, distance(spark_world, emitter_world));
+		}
 	} else if (neon || (effect_code & 1) != 0) {
 		vec2 p = abs(UV * 2.0 - 1.0);
 		int palette = effect_code >> 1;
