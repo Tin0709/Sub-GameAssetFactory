@@ -214,12 +214,17 @@ func check_retreating_target(baby: bool) -> void:
 		return
 	group.set_actions_stuff_animation(true)
 	var actor := group.get_child(0) as ZOMBIE
+	# Let the physics server move the other spawn capsules out of the lane.
+	actor.set_physics_process(false)
+	await physics_frame
+	await physics_frame
 	actor.position = Vector3(0.0, 0.001, -actor._melee_approach)
 	actor.rotation.y = 0.0
 	actor._target_aggressive = true
 	actor.animation.play(actor._living_clip(ZOMBIE.IDLE), 0.0)
 	actor.animation.advance(0.0)
 	actor._attack_cooldown = 1.0
+	actor.set_physics_process(true)
 	for tick in 6:
 		await physics_frame
 	var hz := Engine.physics_ticks_per_second
