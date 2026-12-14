@@ -653,6 +653,13 @@ func check_crowd_bar_layers() -> void:
 	owners[1].position = Vector3.BACK
 	bars._process(0.0)
 	check(bars._draw_slot(0) < bars._draw_slot(1), "Passing targets exchange depth priority")
+	var same_draw := bars._draw_slot(1)
+	owners[1].position.x += 0.35
+	bars._process(0.0)
+	if rendered:
+		check(bars._draw_slot(1) == same_draw
+				and bars.multimesh.get_instance_transform(same_draw).origin.is_equal_approx(bars._bar_position(owners[1])),
+			"A sideways step updates the bar even when its depth rank stays the same")
 	camera.rotation.y = PI
 	bars._process(0.0)
 	check(bars._draw_slot(1) < bars._draw_slot(0), "Camera rotation reorders stationary owners")
@@ -679,19 +686,32 @@ func check_crowd_bar_layers() -> void:
 	bars.remove_bar(owners[1].bar_slot)
 	bars._process(0.0)
 	check(owners[39].bar_slot == 1 and bars._focused_draw_index == 38, "Removal restores the displaced slot first")
+	owners[5].position.x = 14.0
 	camera.size = 6.5
 	bars._process(0.0)
-	check(bars.material_override.shader == HealthBars.BATCH_SHADER and bars._focused_draw_index == 0,
+	check(bars.material_override.shader == HealthBars.BATCH_SHADER and bars._focused_draw_index == 0
+			and bars.multimesh.visible_instance_count == 38,
 		"Close zoom uses opaque bars and the compact focus index")
+	bars.set_bar_health(5, 0.12, 0.75)
 	camera.size = 30.0
 	bars._process(0.0)
+	if rendered:
+		var revealed := bars._draw_slot(5)
+		check(bars.multimesh.visible_instance_count == 39
+				and bars.multimesh.get_instance_transform(revealed).origin.is_equal_approx(bars._bar_position(owners[5]))
+				and bars.multimesh.get_instance_custom_data(revealed).is_equal_approx(Color(0.12, 0.75, 0.0, 1.0)),
+			"Expanding a compact batch restores an offscreen owner's position and both fills")
 	bars.remove_bar(owners[0].bar_slot)
 	bars._process(0.0)
 	check(bars._focused_draw_index == -1 and owners[38].bar_slot == 0, "Removing the target clears its draw priority")
+	owners[5].position.x -= 0.25
 	anchor.position.x = 20.0
 	bars._process(0.0)
 	check(bars.material_override.shader == HealthBars.BATCH_SHADER and bars.multimesh.visible_instance_count == 38,
 		"A distant crowd cannot dim local bars")
+	if rendered:
+		check(bars.multimesh.get_instance_transform(5).origin.is_equal_approx(bars._bar_position(owners[5])),
+			"Leaving the crowd pass flushes motion even for an unchanged draw slot")
 	viewport.free()
 
 func check_health_bar_camera_compaction() -> void:
