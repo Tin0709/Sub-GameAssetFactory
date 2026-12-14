@@ -16,7 +16,12 @@ const STAGGER := &"Zombie_AS_Stagger"
 
 const STRIDE_SECONDS := 0.75
 const BABY_STRIDE_SECONDS := 0.4375
-const BABY_CONTACTS := [Vector3(0.1563, 0.0625, 0.17), Vector3(0.375, -0.0625, 0.17)]
+# The retargeted baby soles reach support just after the source swing.
+# Cue dust and audio together inside that window, half a stride apart.
+const BABY_CONTACTS := [
+	Vector3(BABY_STRIDE_SECONDS * 0.4, 0.0625, 0.17),
+	Vector3(BABY_STRIDE_SECONDS * 0.9, -0.0625, 0.17),
+]
 # The support foot sweeps backwards at roughly 4 m/s on the 0.675 m source leg.
 const SOURCE_STRIDE_SPEED := 4.0
 const SOURCE_LEG_HEIGHT := 0.675
