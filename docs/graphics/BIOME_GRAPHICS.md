@@ -393,6 +393,14 @@ Kiểm tra lúc 19:30 và 22:00, đi quanh vật cản, đổi thời tiết và
 
 Trong Inspector của preset, **Actor Ground Light By Hour** tăng nhẹ ánh hắt lúc 19:30 và 22:00 để mặt và thân còn chi tiết trong vùng tối. Hiệu ứng lấy mẫu địa hình trực tiếp nên map Litematica mới dùng được ngay khi chọn Rìa rừng ẩm.
 
+## Nhịp lên đèn khi trời tối
+
+Trong Forest, đèn hông sáng dần từ 18:30 đến 19:00. Phần đầu tăng nhẹ hơn để màu cỏ, đá, sương và ánh hắt lên người chuyển êm khi trời còn sáng. Giờ của mặt trời, thời tiết và các mốc sáng từ 19:00 được giữ nguyên. Mở **Cài đặt → Ánh sáng → Đèn và vật phát sáng → Đèn hông sáng dần** ở 18:40. So mức 0% (nhịp cũ) với 100% (mặc định). Công thức từ v268 trở về trước thiếu thanh này sẽ dùng 0% khi tải lại.
+
+Trên map nhập, đặt **Lantern Rise Hours** trong preset biome vào đoạn tăng đầu tiên của **Player Pool By Hour**. Dùng giờ thập phân trong cùng ngày, ví dụ (18, 19.5) cho 18:00 đến 19:30. Hai đầu giữ nguyên giá trị. Để (0, 0) nếu đường cong đã đủ dịu. Tính năng dùng chung cấu hình đèn của biome, không cần bake hay sửa layout. Kiểm tra ở mức Cân bằng hoặc Đầy đủ khi bật đèn nhân vật.
+
+Khi duyệt một biome, đối chiếu cả cảnh rộng và cận với góc cố định cho từng chuỗi ở 07:00, 12:00, 16:30, 19:30 và 22:00. Xem thêm hai đầu khoảng lên đèn, giữa khoảng và hai đoạn liền kề khi đồng hồ chạy, cả lúc quang lẫn nhiều mây. Kiểm tra lại khi đi qua rìa bóng cây. Giữ màu vật liệu, mặt và thân nhân vật dễ nhận ra khi ánh trời nhường chỗ cho đèn.
+
 ## Ánh đèn hắt từ nền lên nhân vật lúc chạng vạng
 
 Trên Forest, chọn 19:30 và mở **Cài đặt → Nhân vật → Ánh sáng trên nhân vật**. Hai thanh **Ánh hắt từ nền lên Valorie lúc lên đèn** và **Ánh hắt từ nền lên Kai lúc lên đèn** cùng dùng đường cong `lantern_ground_return_by_hour` của biome. 100% áp dụng mức của preset. Kéo về 0% để so sánh, ánh đèn chiếu xuống nền vẫn giữ nguyên. Preset đã lưu từ phiên bản 267 trở về trước giữ mức 0% cho Valorie nếu thiếu trường mới. Khi trăng lên đủ sáng, hai skin trở về thiết lập đêm riêng.
