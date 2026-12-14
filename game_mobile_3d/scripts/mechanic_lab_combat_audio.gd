@@ -1103,6 +1103,21 @@ func _play_swing_on_idle_voice(point: Vector3, ear: Vector3) -> void:
 func _zombie_listener_position() -> Vector3:
 	return zombie_listener.global_position if is_instance_valid(zombie_listener) else Vector3.INF
 
+# Lower costs win both within a batch and when replacing a previous reaction.
+static func _audibility_cost(point: Vector3, ear: Vector3, radius: float, acoustics: MobSound,
+		worst := INF) -> float:
+	var squared := point.distance_squared_to(ear)
+	if squared > radius * radius:
+		return INF
+	if acoustics == null or acoustics.walls.is_empty():
+		return squared
+	var meters := sqrt(squared)
+	var level := (1.0 - meters / radius) * SPATIAL_UNIT_SIZE / maxf(SPATIAL_UNIT_SIZE, meters)
+	# A blocked cue cannot improve on its unobstructed level.
+	if 1.0 - level >= worst:
+		return INF
+	return 1.0 - level * acoustics.transmission(point, ear)
+
 static func _closest_audible_points(points: PackedVector3Array, ear: Vector3, radius: float, limit: int,
 		acoustics: MobSound = null) -> Array[int]:
 	# Physics catch-up can move the listener between requests. Rank every
@@ -1111,28 +1126,26 @@ static func _closest_audible_points(points: PackedVector3Array, ear: Vector3, ra
 	if limit <= 0 or not ear.is_finite():
 		return closest
 	var radius_squared := radius * radius
-	var distances: Array[float] = []
+	var costs: Array[float] = []
 	var has_cover := acoustics != null and not acoustics.walls.is_empty()
 	for i in points.size():
-		var distance := points[i].distance_squared_to(ear)
-		if distance > radius_squared:
-			continue
+		var cost: float
 		if has_cover:
-			# Compare estimated direct levels before spending a limited voice.
-			# A blocked cue cannot improve on its unobstructed level.
-			var meters := sqrt(distance)
-			var level := (1.0 - meters / radius) * SPATIAL_UNIT_SIZE / maxf(SPATIAL_UNIT_SIZE, meters)
-			if distances.size() == limit and -level >= distances[-1]:
+			cost = _audibility_cost(points[i], ear, radius, acoustics, costs[-1] if costs.size() == limit else INF)
+			if cost == INF:
 				continue
-			distance = -level * acoustics.transmission(points[i], ear)
-		var rank := distances.size()
-		while rank > 0 and distance < distances[rank - 1]:
+		else:
+			cost = points[i].distance_squared_to(ear)
+			if cost > radius_squared:
+				continue
+		var rank := costs.size()
+		while rank > 0 and cost < costs[rank - 1]:
 			rank -= 1
 		if rank < limit:
-			distances.insert(rank, distance)
+			costs.insert(rank, cost)
 			closest.insert(rank, i)
 			if closest.size() > limit:
-				distances.pop_back()
+				costs.pop_back()
 				closest.pop_back()
 	return closest
 
@@ -1648,7 +1661,8 @@ func _replace_priority_slot(first: int, start: int, priority_group: StringName, 
 	var priority := group == priority_group or group == secondary_priority or group == &"mossy_death"
 	var compare_onsets := is_instance_valid(zombie_listener)
 	var listener := zombie_listener.global_position if compare_onsets else Vector3.ZERO
-	var incoming_distance := point.distance_squared_to(listener)
+	var cover := mob_sound if first == REACTION_POOL * VOICES_PER_POOL else null
+	var incoming_cost := _audibility_cost(point, listener, SPATIAL_VOICE_DISTANCE, cover)
 	var farthest_replaceable := -INF
 	var replaceable_slot := -1
 	var farthest_lower_priority := -INF
@@ -1664,21 +1678,21 @@ func _replace_priority_slot(first: int, start: int, priority_group: StringName, 
 				return slot
 			# Preserve the closest existing layers when a confirmed hit or
 			# death needs room in the shared pool.
-			var distance := voice.global_position.distance_squared_to(listener)
-			if distance > farthest_lower_priority:
-				farthest_lower_priority = distance
+			var cost := _audibility_cost(voice.global_position, listener, SPATIAL_VOICE_DISTANCE, cover)
+			if cost > farthest_lower_priority:
+				farthest_lower_priority = cost
 				lower_priority_slot = slot
 			continue
 		var age := frame - _started_frames[voice_index]
 		if priority != playing_priority or age <= 0:
 			continue
 		if compare_onsets:
-			var distance := voice.global_position.distance_squared_to(listener)
-			if distance <= farthest_replaceable:
+			var cost := _audibility_cost(voice.global_position, listener, SPATIAL_VOICE_DISTANCE, cover)
+			if cost <= farthest_replaceable:
 				continue
-			if distance <= incoming_distance and _zombie_onset_pending(voice, age):
+			if cost <= incoming_cost and _zombie_onset_pending(voice, age):
 				continue
-			farthest_replaceable = distance
+			farthest_replaceable = cost
 		elif replaceable_slot >= 0:
 			continue
 		# Preserve nearer voices when several peers are eligible to yield.
