@@ -84,6 +84,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Portable character ground return by normalized hour. An empty track disables it.
 @export var actor_ground_light_by_hour: Curve
 @export_range(0., 2., .01) var actor_ground_light_cloudy_scale := 1.
+## Indirect sunlight from exposed ground beside a shaded actor. Full quality.
+## Use zero during moonlight and when the underlying ground light is disabled.
+@export var actor_sun_return_by_hour: Curve
 ## Local fixture irradiance received by the ground samples around the actor.
 @export_range(0., 2., .01) var actor_fixture_return := 0.
 ## Optional normalized-hour blend towards stronger sunlight in openings of a map's projection.

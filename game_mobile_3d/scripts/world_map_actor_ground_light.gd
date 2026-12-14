@@ -17,6 +17,9 @@ const SURFACE_TINT := {
 var supported := false
 var _world: Node3D
 var _world_environment: WorldEnvironment
+var _sun: DirectionalLight3D
+var _sun_gain := 0.
+var _sun_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 var _receivers: Array[MeshInstance3D]
 var _spots: Array[OmniLight3D]
 var _targets: Array[Dictionary] = [{}, {}]
@@ -38,6 +41,7 @@ static func available() -> bool:
 func setup(world: Node3D) -> void:
 	_world = world
 	_world_environment = world.get_node("WorldEnvironment")
+	_sun = world.get_node("Sun")
 	process_physics_priority = 12
 	set_physics_process(false)
 	for node in world.find_children("*", "GeometryInstance3D", true, false):
@@ -74,6 +78,12 @@ func set_power(power: float) -> void:
 			light.light_energy = 0.
 		_last = Vector3.INF
 	set_physics_process(receives)
+
+
+func set_sun_gain(gain: float) -> void:
+	_sun_gain = clampf(gain, 0., 1.5) if supported and is_finite(gain) else 0.
+	if _sun_gain == 0.:
+		_sun_return.fill(Vector3.ZERO)
 
 
 func set_fixture_source(source: OmniLight3D, gain: float) -> void:
@@ -154,12 +164,45 @@ func _sample_light_return(target: Dictionary, lamp: OmniLight3D, gain: float) ->
 		* minf(weight, MAX_FIXTURE_RETURN)
 
 
+func _sample_sun_return(sole: Vector3) -> void:
+	_sun_return.fill(Vector3.ZERO)
+	if not _sun.shadow_enabled or not _sun.is_visible_in_tree() or _sun.light_energy <= 0.:
+		return
+	# Probe the local terrain along the actual key direction. Avoid the invisible
+	# physics border and avoid counting the character itself as a caster.
+	var direction := _sun.global_basis.z.normalized()
+	if direction.y <= 0.:
+		return
+	var ray := direction * 24.
+	var terrain = _world.geometry
+	var chest := sole + Vector3.UP * 1.1
+	var head := sole + Vector3.UP * 1.65
+	var shade := .5 if terrain.terrain_blocks_segment(chest, chest + ray) else 0.
+	if terrain.terrain_blocks_segment(head, head + ray):
+		shade += .5
+	if shade == 0.:
+		return
+	var key := _sun.light_color.srgb_to_linear()
+	var strength := minf(.48, _sun_gain * direction.y * _sun.light_energy) * shade
+	for i in _targets.size():
+		var target := _targets[i]
+		if target.is_empty() or target.has("normal"):
+			continue
+		var patch: Vector3 = target.position + Vector3.UP * .04
+		if terrain.terrain_blocks_segment(patch, patch + ray) or terrain.terrain_blocks_segment(patch, chest):
+			continue
+		var tint: Vector3 = SURFACE_TINT.get(target.surface, Vector3.ONE)
+		_sun_return[i] = Vector3(key.r, key.g, key.b) * tint * strength
+
+
 func _physics_process(delta: float) -> void:
 	var sole: Vector3 = _world.player.global_position
 	var reset := not _last.is_finite() or sole.distance_squared_to(_last) > 8.
 	_last = sole
 	if _sample_next or reset:
 		_sample_reflectors(sole)
+		if _sun_gain > 0.:
+			_sample_sun_return(sole)
 		for i in _targets.size():
 			var reflected := _sample_light_return(_targets[i], _fixture, _fixture_gain)
 			if _player_pool_gain > 0.:
@@ -183,8 +226,8 @@ func _physics_process(delta: float) -> void:
 			color /= maxf(maxf(color.x, color.y), color.z)
 			var receiver_weight: float = (1. - smoothstep(.55, 2.20, sole.y - ground.y)) * target.get("gain", 1.)
 			power = _power * receiver_weight
-			var bounced := _fixture_return[i] * receiver_weight
-			if (_fixture_gain > 0. or _player_pool_gain > 0.) and bounced.length_squared() > .00000001:
+			var bounced := (_fixture_return[i] + _sun_return[i]) * receiver_weight
+			if bounced.length_squared() > .00000001:
 				color = color * power + bounced
 				power = maxf(color.x, maxf(color.y, color.z))
 				color /= power

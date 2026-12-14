@@ -677,6 +677,18 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D) -> float:
 	return float(covered) / REVEAL_SHOULDER_OFFSETS.size()
 
 
+## World-space segment against solid terrain only. Map boundary colliders
+## constrain movement but must not cast shadows or block indirect light.
+func terrain_blocks_segment(start: Vector3, end: Vector3) -> bool:
+	var travel := end - start
+	var reach := travel.length()
+	if reach <= EPSILON or _occupied_halves.is_empty():
+		return false
+	var local_from_world := global_transform.affine_inverse()
+	var origin := (local_from_world * start - _offset) * HALF_CELL_SCALE
+	return _terrain_on_ray(origin, (local_from_world.basis * (travel / reach)) * HALF_CELL_SCALE, reach)
+
+
 func _terrain_on_ray(origin: Vector3, direction: Vector3, reach: float) -> bool:
 	var cell := Vector3i(origin.floor())
 	var step := Vector3i(direction.sign())
