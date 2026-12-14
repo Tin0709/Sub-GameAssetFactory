@@ -146,17 +146,23 @@ func _update_pose(blend_step: float) -> void:
 
 	var speed: float = _actor.current_speed if _actor.is_on_floor() and not _actor.is_dead else 0.0
 	_stride = move_toward(_stride, smoothstep(0.0, _actor.walk_speed * 0.8, speed), blend_step)
-	_run = move_toward(_run, smoothstep(_actor.walk_speed, _actor.run_speed * 0.9, speed), blend_step)
+	_run = move_toward(_run, smoothstep(_actor.walk_speed + 0.01, _actor.run_speed * 0.9, speed), blend_step)
 	var phase := fposmod(_actor._gait_resume_phase - _actor._gait_cycles_this_tick
 		* (1.0 - presenter.render_alpha), 1.0)
 	var idle_time := fposmod(presenter.display_clock, _clips[IDLE].length)
 	for bone in _extras:
-		var rotation := _rotation(IDLE, bone, idle_time)
-		if _stride > 0.0:
-			var moving := _rotation(WALK, bone, phase * _clips[WALK].length)
-			if _run > 0.0:
-				moving = moving.slerp(_rotation(RUN, bone, phase * _clips[RUN].length), _run)
-			rotation = rotation.slerp(moving, _stride)
+		var rotation: Quaternion
+		if _stride == 0.0:
+			rotation = _rotation(IDLE, bone, idle_time)
+		else:
+			if _run == 1.0:
+				rotation = _rotation(RUN, bone, phase * _clips[RUN].length)
+			else:
+				rotation = _rotation(WALK, bone, phase * _clips[WALK].length)
+				if _run > 0.0:
+					rotation = rotation.slerp(_rotation(RUN, bone, phase * _clips[RUN].length), _run)
+			if _stride < 1.0:
+				rotation = _rotation(IDLE, bone, idle_time).slerp(rotation, _stride)
 		_rig.set_bone_pose_rotation(bone, rotation)
 
 

@@ -283,7 +283,8 @@ func check_jade(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: 
 			await physics_frame
 			await process_frame
 			if tick >= 20:
-				hair_samples.append(rig.get_bone_pose_rotation(rig.find_bone("HairRoot")))
+				# The Blender idle and walk clips keep HairRoot stationary.
+				hair_samples.append(rig.get_bone_pose_rotation(rig.find_bone("HairFlow")))
 				sash_samples.append(rig.get_bone_pose_rotation(rig.find_bone("SashLong")))
 		check(deltas(hair_samples) > 0.003 and deltas(sash_samples) > 0.003,
 			"Hair and ties animate in " + state)
