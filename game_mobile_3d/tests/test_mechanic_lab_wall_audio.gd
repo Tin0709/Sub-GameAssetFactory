@@ -1,0 +1,120 @@
+extends SceneTree
+## PC only, real-time Dummy mixer. Requires the two private PESTBOUND B banks.
+const Lab := preload("res://scenes/dev/MechanicLab.tscn")
+const Mix := preload("res://scripts/mechanic_lab_audio_mix.gd")
+const NEAR := Vector3(-2.6, 0, -3.25)
+var failures: Array[String] = []
+var lab
+var audio
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(valid: bool, label: String) -> void:
+	if not valid:
+		failures.append(label)
+
+func active() -> int:
+	var count := 0
+	for voice in audio.reflections._voices:
+		count += int(voice.playing)
+	return count
+
+func play_at(feet: Vector3) -> void:
+	lab.player.global_position = feet
+	audio.reset()
+	check(audio._play_weapon_cue(lab._rifle.preview_sound(), feet + Vector3.UP * 1.25, -11), "onset")
+
+func key(pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_E
+	event.pressed = pressed
+	root.push_input(event, true)
+
+func run() -> void:
+	if AudioServer.get_driver_name() != "Dummy":
+		quit(2)
+		return
+	lab = Lab.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await create_timer(0.4).timeout
+	audio = lab._combat_audio
+	lab._set_combat_audio(true)
+	var meter := AudioEffectCapture.new()
+	meter.buffer_length = 2.0
+	var bus := AudioServer.get_bus_index(lab._lab_audio_mix.bus_name(Mix.Layer.WEAPON))
+	AudioServer.add_bus_effect(bus, meter)
+	for index in [lab.Weapon.COPPER, lab.Weapon.MOSS]:
+		lab.reset_player()
+		await create_timer(0.2).timeout
+		lab._select_weapon(index)
+		if lab._equipped_weapon != index:
+			printerr("Missing local Field Set media or failed to equip ", index)
+			quit(2)
+			return
+		var label: String = lab.FIELD_SET[index]
+		check(lab._select_arena_layout(0), "clear arena")
+		play_at(NEAR)
+		check(active() == 0, "no wall")
+		check(lab._select_arena_layout(1), "rear wall")
+		play_at(Vector3(0, 0, 6))
+		check(active() == 0, "distant wall")
+		play_at(Vector3(6, 0, -3))
+		check(active() == 0, "beyond edge")
+		play_at(NEAR + 2.5 * Vector3.UP)
+		check(active() == 0, "above wall")
+		play_at(NEAR)
+		check(active() == 1, "one reflection")
+		if active() == 1:
+			var voice = audio.reflections._voices[0]
+			check(voice.global_position.is_equal_approx(Vector3(-2.6, 1.4, -4.5)), "point on stone face")
+			check(voice.bus == AudioServer.get_bus_name(bus), "uses live weapon slider")
+		check(lab._select_arena_layout(2) and active() == 0, "layout clears old field")
+		play_at(NEAR)
+		check(active() == 2, "both faces at corner")
+		lab._set_combat_audio(false)
+		check(active() == 0, "mute")
+		lab._set_combat_audio(true)
+		check(active() == 0, "preview does not excite walls")
+		await create_timer(0.3).timeout
+		audio.reset()
+		await create_timer(0.12).timeout
+		meter.clear_buffer()
+		var before: int = lab._rifle.shots
+		key(true)
+		var peak_count := 0
+		for tick in 41:
+			await physics_frame
+			peak_count = maxi(peak_count, active())
+		key(false)
+		var count: int = lab._rifle.shots - before
+		var peak := 0.0
+		for frame in meter.get_buffer(meter.get_frames_available()):
+			peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
+		print(label, " events=", count, " wall voices=", peak_count, " mix peak=", peak)
+		check(count >= 3 and peak_count == 2 and audio.reflections._voices.size() == 2, "bounded live volley")
+		check(peak > 0.02 and peak < 0.95, "headroom")
+		await create_timer(0.32).timeout
+		check(active() == 0 and audio._space_current.playing, "only the late field remains")
+		play_at(NEAR)
+		lab.reset_player()
+		check(active() == 0, "presentation reset")
+		await create_timer(0.2).timeout
+		play_at(NEAR)
+		lab._select_weapon(lab.Weapon.SABRE)
+		check(active() == 0 and lab._equipped_weapon == lab.Weapon.SABRE, "switch")
+	# A low obstacle blocks the near side of the ray, but has no face at ear height.
+	var walls: Array[AABB] = [AABB(Vector3(-3,0,-4), Vector3(6,3,1)),
+		AABB(Vector3(-1,0,-1.5), Vector3(2,1.31,1))]
+	lab.reset_player()
+	await create_timer(0.2).timeout
+	lab._select_weapon(lab.Weapon.COPPER)
+	audio.reflections.set_walls(walls)
+	play_at(Vector3.ZERO)
+	check(active() == 0, "blocked return")
+	AudioServer.remove_bus_effect(bus, 0)
+	lab.free()
+	await create_timer(0.25).timeout
+	print("LAB_WALL_AUDIO failures=", failures)
+	quit(int(not failures.is_empty()))
