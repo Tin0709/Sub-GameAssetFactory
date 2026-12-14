@@ -10,6 +10,7 @@ var REFERENCE: Script
 var _source_reference: Script
 var requested:=true
 var active:=false
+var preparing_hour := false
 var edge_softening: bool:
  get: return showcase != null and showcase._lighting_scale(&"display_edge_strength") > 0.
 var source_order:=false
@@ -121,6 +122,26 @@ func _release_reference_programs() -> void:
 func _fail(message:String)->void:
  last_error=message;requested=false;release()
  if toggle!=null:toggle.set_pressed_no_signal(false)
+
+# A manual jump can need the full grade immediately. Let the existing
+# staggered exposure setup run at zero strength while noon is still visible.
+func prepare_hour_change(target: float) -> bool:
+ if phase_weight(showcase.hour) > 0. or phase_weight(target) <= 0. or not requested:
+  return false
+ preparing_hour = true
+ refresh()
+ return preparing_hour
+
+func waiting_for_hour() -> bool:
+ if not preparing_hour or _native == null or _effect == null:
+  return false
+ var state: Dictionary = _effect.snapshot()
+ var exposure: Dictionary = _native.snapshot()
+ return not _ready_for_grade(state, exposure)
+
+func _ready_for_grade(state: Dictionary, exposure: Dictionary) -> bool:
+ return state.get("finish_ready", false) and state.get("reference_ready", false) and exposure.frames > 0
+
 func refresh()->void:
  if showcase==null or showcase.level==null:return
  var level=showcase.level;var effect=level.look._exposure_effect
@@ -130,7 +151,9 @@ func refresh()->void:
  var compatible:bool=palette is Texture3D and palette.get_width()==32 and palette.get_height()==32 and palette.get_depth()==32
  var eligible:bool=requested and compatible and available()and showcase.forest_active()and showcase.atmosphere_review=="combined"and showcase.coupled_bloom and not env.glow_enabled and level.look.day_finish_active()and level.look.local_exposure_active()and level.get_viewport().use_hdr_2d and level.get_viewport().screen_space_aa==Viewport.SCREEN_SPACE_AA_DISABLED
  var compositor:Compositor=level.look._exposure_compositor
- var wanted := eligible and weight > 0.
+ if not eligible or weight > 0.:
+  preparing_hour = false
+ var wanted := eligible and (weight > 0. or preparing_hour)
  if _effect!=null and(not wanted or effect!=_effect or compositor!=_compositor):
   release(eligible and weight == 0. and effect == _effect and compositor == _compositor)
  elif not eligible and not _reference_programs_unclaimed:
@@ -163,7 +186,7 @@ func refresh()->void:
  var state:Dictionary=effect.snapshot();var native_state:Dictionary=_native.snapshot()
  var error:String=str(state.get("error",""))+str(state.get("reference_failure",""))+str(native_state.get("error",""))
  if not error.is_empty():_fail(error);return
- if not state.get("finish_ready",false)or not state.get("reference_ready",false)or native_state.frames==0:return
+ if preparing_hour or not _ready_for_grade(state, native_state):return
  if _environment==null:
   _environment=env
   for key in ["tonemap_mode","tonemap_exposure","adjustment_enabled"]:_saved[key]=env.get(key)

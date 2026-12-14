@@ -54,6 +54,7 @@ var unavailable_reason:=""
 var panel:PanelContainer
 var status:Label
 var hour:=12.
+var _queued_hour := INF
 var cycle_enabled:=false
 var _weather := Weather.new()
 var _weather_profile: WeatherProfile
@@ -4941,6 +4942,9 @@ func end_environment_edit()->void:
 func set_hour(value:float)->void:
 	if not is_finite(value):
 		return
+	_queued_hour = INF
+	if phase_finish != null:
+		phase_finish.preparing_hour = false
 	hour=fposmod(value,24.)
 	if not _flat_lab and level != null and level.get("biome_controller") != null:
 		level.biome_controller.refresh()
@@ -4953,11 +4957,15 @@ func set_hour(value:float)->void:
 		level.look._refresh_ground_bounce()
 
 func next_shortcut_hour() -> float:
-	return DayNight.next_hour(hour, TIME_SHORTCUT_HOURS)
+	return DayNight.next_hour(_queued_hour if is_finite(_queued_hour) else hour, TIME_SHORTCUT_HOURS)
 
 func _choose_hour(value: float) -> void:
-	if not is_equal_approx(hour, value):
-		_settings.remember_edit(set_hour.bind(hour))
+	var previous := _queued_hour if is_finite(_queued_hour) else hour
+	if not is_equal_approx(previous, value):
+		_settings.remember_edit(_choose_hour.bind(previous))
+	if not _flat_lab and phase_finish != null and phase_finish.prepare_hour_change(value):
+		_queued_hour = value
+		return
 	set_hour(value)
 
 func _publish_path_chroma() -> void:
@@ -5504,7 +5512,10 @@ func _process(delta:float)->void:
 		_fps_elapsed=0.
 		_fps_label.text="FPS: %d"%Engine.get_frames_per_second()
 	_elapsed+=delta
-	if cycle_enabled and level.look.stage == 2:
+	if is_finite(_queued_hour):
+		if not phase_finish.waiting_for_hour():
+			set_hour(_queued_hour)
+	elif cycle_enabled and level.look.stage == 2:
 		var profile = level.biome_graphics
 		var cycle_seconds := _day_cycle_seconds(_lighting_scale(&"day_cycle_pacing"))
 		if profile != null and profile.use_forest_reference:
