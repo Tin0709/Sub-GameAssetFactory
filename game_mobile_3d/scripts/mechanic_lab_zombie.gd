@@ -2375,8 +2375,15 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 			animation.advance(0.0)
 			ragdoll.sample_count = 0
 		animation.pause()
-		set_deferred("collision_layer", 0)
-		set_deferred("collision_mask", 0)
+		# A Lab follower can move again in this very tick. Retire the living
+		# capsule before it can block a slide or wake a stale queue contact.
+		# The separate ragdoll bodies keep their own terrain-only masks.
+		if is_instance_valid(_corpse_floor):
+			collision_layer = 0
+			collision_mask = 0
+		else:
+			set_deferred("collision_layer", 0)
+			set_deferred("collision_mask", 0)
 	elif stagger > 0.0:
 		_knockback = direction * launch_impulse.x / (80.0 * _knockback_resistance)
 		_knockback_deceleration = KNOCKBACK_DECELERATION

@@ -1447,6 +1447,8 @@ func run() -> void:
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--compound-blocker-release"):
+		await check_lethal_blocker_release(false)
+		await check_lethal_blocker_release(true)
 		await check_compound_blocker_release(false)
 		await check_compound_blocker_release(true)
 		await check_packed_blocker_release(false)
@@ -1526,6 +1528,8 @@ func run() -> void:
 	await check_compound_blocker_release(true)
 	await check_packed_blocker_release(false)
 	await check_packed_blocker_release(true)
+	await check_lethal_blocker_release(false)
+	await check_lethal_blocker_release(true)
 	await check_compound_detour()
 	await check_mixed_blocker_escape(false)
 	await check_mixed_blocker_escape(true)
@@ -1913,6 +1917,47 @@ func check_paired_blocker_release() -> void:
 		failures.append("After release the chaser should advance and land a normal hit")
 	print("LAB_PAIRED_BLOCKER skipped=", skipped, " pose_steps=", pose_steps, " woke=", woke,
 		" progress_m=", progress, " hits=", hits)
+	lab.free()
+	await physics_frame
+
+func check_lethal_blocker_release(baby: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player.set_physics_process(false)
+	var group := spawn_detour_group(lab, 2, baby)
+	if group == null:
+		lab.free()
+		return
+	var blocker := group.get_child(0) as ZOMBIE
+	var follower := group.get_child(1) as ZOMBIE
+	blocker.set_physics_process(false)
+	follower.position = Vector3(0.0, 0.00094, -3.0)
+	var spacing := follower._live_capsule.radius + blocker._live_capsule.radius + 0.005
+	blocker.position = follower.position + Vector3.BACK * spacing
+	await physics_frame
+	await physics_frame
+	blocker.take_hit(1, Vector3.RIGHT, Vector2.ZERO, 0.0)
+	follower.velocity = Vector3(0.0, -1.0, 3.0)
+	follower.move_and_slide()
+	follower._blocked_walk = follower.is_on_wall()
+	var destination: Vector3 = lab.player.global_position
+	follower._update_walk_blocker(destination)
+	follower._crowd_slot = Engine.get_physics_frames() + 1
+	if follower._blocking_zombie_id != blocker.get_instance_id() or not follower._wait_for_walk_retry(destination):
+		failures.append("A nonlethal hit must leave the living obstacle in the queue")
+	# A confirmed hit can precede subsequent physics callbacks in the same tick.
+	# Do not await a frame until the follower has actually tried to move.
+	blocker.take_hit(blocker.health, Vector3.RIGHT)
+	var woke := not follower._wait_for_walk_retry(destination)
+	var start := follower.global_position
+	follower.velocity = Vector3(0.0, -1.0, 3.0)
+	follower.move_and_slide()
+	var progress := follower.global_position.z - start.z
+	if not woke or progress < 2.9 / Engine.physics_ticks_per_second:
+		failures.append("A defeated zombie must release the next slide immediately (baby=%s)" % baby)
+	print("LAB_LETHAL_BLOCKER baby=", baby, " woke=", woke, " progress_m=", progress)
 	lab.free()
 	await physics_frame
 
