@@ -748,6 +748,8 @@ func _physics_process(delta: float) -> void:
 	var resting_offscreen := _background_outside_view and controlled_time == delta \
 		and _defer_idle_floor_check(position_now, travel)
 	if not _skipped_blocked_step and not resting_offscreen:
+		if in_lab and was_grounded and is_on_wall() and not pushed and controlled_time == delta and _gait_requested:
+			_limit_peer_rebound(position_now, travel, delta)
 		move_and_slide()
 		# Verify flat-floor support independently of the current combat animation.
 		if crowd and not pushed and controlled_time == delta and velocity.y <= 0.0 and not is_on_floor():
@@ -778,6 +780,25 @@ func _physics_process(delta: float) -> void:
 	else:
 		ragdoll.sample(delta + _background_sample_seconds, (crowd or _background_outside_view) and held_pose)
 		_background_sample_seconds = 0.0
+
+func _limit_peer_rebound(position_now: Vector3, travel: Vector3, delta: float) -> void:
+	# Two walkers can both reclaim the entire gap opened by collision recovery
+	# on the previous tick. Share that gap and preserve motion along the contact.
+	var normal := get_wall_normal()
+	var inward := -travel.dot(normal)
+	if inward <= MIN_WALL_PROGRESS_SPEED or absf(normal.y) > 0.05 \
+			or get_real_velocity().dot(normal) <= 0.5 or get_slide_collision_count() == 0:
+		return
+	var hit := get_slide_collision(0)
+	var other := hit.get_collider() as CharacterBody3D
+	if other == null or other.get_script() != get_script() or (other.collision_layer & LIVING_ZOMBIE_LAYER) == 0 \
+			or hit.get_normal().dot(normal) < 0.95:
+		return
+	var spacing := (_walk_contact_position(other) - position_now).slide(Vector3.UP).length()
+	var gap: float = spacing - _live_capsule.radius - other._live_capsule.radius
+	var share := maxf(safe_margin, gap * 0.5) / delta
+	if inward > share:
+		velocity += normal * (inward - share)
 
 func _background_pose_tick() -> bool:
 	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / LAB_BACKGROUND_POSE_HZ))

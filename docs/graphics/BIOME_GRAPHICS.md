@@ -168,6 +168,8 @@ Map Litematica chọn **Rìa rừng ẩm** cũng có **Chân cỏ theo mặt n�
 
 **Nhân vật sau tán cây** · Mở **Nhân vật → Ánh sáng trên nhân vật → Ánh sáng trên phần bị cây che**. So 0% với 100% lúc 09:00 và 16:30 khi đầu, vai đi qua vùng lá có nắng. Phần bị che có mặt trên và cạnh sáng nhẹ, còn phần lộ giữ vật liệu gốc. Hai skin dùng chung thanh này. Preset đã lưu từ v264 trở về trước thiếu trường mới sẽ dùng 0%.
 
+Khi thử **Dáng nhân vật sau tán**, đi từ sau tán ra trước rồi nhảy sát mép lá. Dáng phải còn hiện ở phần bị che cho đến khi nhân vật ra khỏi tán. Lượt vẽ phần nhìn thấy đánh dấu stencil 121 trước khi tô phần bị cây che ở 122. Shader chỉ dịch độ sâu 2,5 cm để tránh các bề mặt gần trùng nhau. Màu và độ đậm vẫn theo giờ và zoom. Đúng 12:00 Forest giữ cách mở tán sẵn có. Dùng `test_world_map_skin.gd` với Mobile D3D12 hoặc Vulkan để kiểm tra cả ba vị trí. Map dùng cùng cơ chế stencil không cần dữ liệu bake mới. Map nhập chỉ có block lá dùng **Mở tán lá trước nhân vật** của biome.
+
 - Trong preset biome, **Canopy Cue Shape By Hour** nhận giờ chia 24 và trọng số từ 0 đến 1. Không có đường cong thì giữ hình bóng cũ. Forest đạt mức cao nhất từ 09:00 đến 16:30. Cơ chế mở tán vẫn giảm hình bóng dần quanh trưa và tắt hẳn lúc 12:00. Hiệu ứng mới về 0 từ 19:30 đến 03:45.
 - Cần chế độ tổng hợp với cơ chế đánh dấu cây và phần người bị che đã hoạt động trên Godot Mobile D3D12 hoặc Vulkan. Không cần bake hoặc tọa độ map. Chỉ gán đường cong sẽ không tự tạo cơ chế này cho map Litematica chỉ có block lá. Trên map chưa hỗ trợ, giữ cách hiển thị cũ.
 - Kiểm thử bằng test_world_map_skin.gd, đối chiếu cả hai skin sau thân cây, sau lá và khi ra ngoài tán. Thử thêm trời nhiều mây, zoom xa, 12:00 và 22:00.
