@@ -1022,6 +1022,8 @@ func _flush_corpse_impacts(ear: Vector3) -> void:
 		var level := _corpse_impact_level(_corpse_impacts.points[index].distance_to(ear), _corpse_impact_gains[index])
 		if level <= 0.0:
 			continue
+		if not mob_sound.walls.is_empty():
+			level *= mob_sound.transmission(_corpse_impacts.points[index], ear)
 		var rank := levels.size()
 		while rank > 0 and level > levels[rank - 1]:
 			rank -= 1
@@ -1122,7 +1124,7 @@ static func _closest_audible_points(points: PackedVector3Array, ear: Vector3, ra
 			var level := (1.0 - meters / radius) * SPATIAL_UNIT_SIZE / maxf(SPATIAL_UNIT_SIZE, meters)
 			if distances.size() == limit and -level >= distances[-1]:
 				continue
-			distance = -level * db_to_linear(-MobSound.LOSS_DB * acoustics.cover(points[i], ear))
+			distance = -level * acoustics.transmission(points[i], ear)
 		var rank := distances.size()
 		while rank > 0 and distance < distances[rank - 1]:
 			rank -= 1
@@ -1178,11 +1180,12 @@ func flush_zombie_steps() -> void:
 	var available := 0
 	for slot in VOICES_PER_POOL:
 		available += int(not _voices[STEP_POOL * VOICES_PER_POOL + slot].playing)
-	var selected := _closest_audible_points(_step_points, _zombie_listener_position(), ZOMBIE_STEP_DISTANCE, available, mob_sound)
+	var ear := _zombie_listener_position()
+	var selected := _closest_audible_points(_step_points, ear, ZOMBIE_STEP_DISTANCE, available, mob_sound)
 	var gain := ZOMBIE_STEP_GAIN_DB
 	# Share power across simultaneous footsteps, never across warning voices.
 	if lab_mix != null and selected.size() > 1:
-		gain -= linear_to_db(sqrt(float(selected.size())))
+		gain -= linear_to_db(sqrt(mob_sound.step_power(_step_points, selected, ear)))
 	for i in selected:
 		_play(_step_groups[i], _step_points[i], gain)
 	_step_points.clear()

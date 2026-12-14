@@ -16,6 +16,22 @@ func set_walls(bounds: Array[AABB]) -> void:
 	walls = bounds
 	_ear = Vector3.INF
 
+func transmission(point: Vector3, ear: Vector3) -> float:
+	return db_to_linear(-LOSS_DB * cover(point, ear))
+
+func step_power(points: PackedVector3Array, selected: Array[int], ear: Vector3) -> float:
+	# A quiet step behind stone should not duck a clear one by a full 3 dB.
+	# Keep the original shared budget for equally obstructed steps.
+	if walls.is_empty():
+		return float(selected.size())
+	var power := 0.0
+	var strongest := 0.0
+	for i in selected:
+		var amplitude := transmission(points[i], ear)
+		power += amplitude * amplitude
+		strongest = maxf(strongest, amplitude)
+	return power / (strongest * strongest)
+
 func cover(point: Vector3, ear: Vector3) -> float:
 	# Lift the ray off the sole. A footstep on a stone cap must not occlude itself.
 	var origin := point + Vector3.UP * 0.04
