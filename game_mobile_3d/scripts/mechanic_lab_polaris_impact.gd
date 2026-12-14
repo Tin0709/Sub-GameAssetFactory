@@ -2,6 +2,7 @@ extends MultiMeshInstance3D
 ## MechanicLab adapter for the NS_ArrowHit_Generic velocity-aligned sprites.
 
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
+const Fan := preload("res://scripts/mechanic_lab_spark_fan.gd")
 const SHADER := preload("res://materials/mechanic_lab_polaris_impact.gdshader")
 const CURVE_PATH := "reports/depth/vfx/polaris-impact-curves.private.json"
 const CURVE_HASH := "015f9dceb8c6f2527dc79b457d296164135839fb4db3a15ad588deb9d05cd76e"
@@ -36,6 +37,8 @@ class ContactCapsule:
 		radius = dimensions.x
 
 class Spark:
+	var fan_origin := Vector3.ZERO
+	var fan_ray := Vector3.ZERO
 	var point: Vector3
 	var velocity: Vector3
 	var acceleration: Vector3
@@ -179,11 +182,16 @@ func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: floa
 	# Niagara's system update truncates the independently scaled burst counts.
 	var forward_count := int(_random.randi_range(4, 5) * spawn_count_scale)
 	var forward_colors := _charged_forward_colors if charged else _forward_colors
+	var camera := get_viewport().get_camera_3d()
+	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
+	var heading := axis if on_terrain else direction
 	for i in forward_count:
 		var velocity := _cone_direction(axis, 0.2) * _random.randf_range(11.0, 20.0)
-		_spawn(outside, velocity, -axis * 1.5, Vector2(_random.randf_range(0.08, 0.13), 0.08),
+		var spark := _spawn(outside, velocity, -axis * 1.5, Vector2(_random.randf_range(0.08, 0.13), 0.08),
 			_random.randf_range(0.2, 0.4), 9.0, forward_colors, first_step, birth_frame, surface, cover,
 			shown_tick, living_capsule if i == 0 and not on_terrain else null)
+		if i > 0:
+			_set_fan(spark, outside, view, heading, i - 1, surface)
 	var sphere_count := int(_random.randi_range(4, 5) * spawn_count_scale)
 	for i in sphere_count:
 		var offset := _cone_direction(Vector3.UP, 1.0) * (0.30 * pow(_random.randf(), 1.0 / 3.0))
@@ -203,8 +211,18 @@ func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: floa
 				# Keep the first partial step from immediately burying the corrected spark again.
 				if velocity.dot(outward) < 0.0:
 					velocity = velocity.bounce(outward)
-		_spawn(spawn_point, velocity, Vector3.DOWN * 1.5, Vector2(_random.randf_range(0.09, 0.13), 0.07),
+		var spark := _spawn(spawn_point, velocity, Vector3.DOWN * 1.5, Vector2(_random.randf_range(0.09, 0.13), 0.07),
 			_random.randf_range(0.2, 0.3), 4.0, _sphere_colors, first_step, birth_frame, surface, cover, shown_tick)
+		if i < sphere_count - 1:
+			_set_fan(spark, outside, view, heading, forward_count - 1 + i, surface)
+
+func _set_fan(spark: Spark, origin: Vector3, view: Basis, heading: Vector3, index: int, surface: Plane) -> void:
+	if index < 0 or index >= Fan.REACH.size():
+		return
+	spark.fan_origin = origin
+	spark.fan_ray = Fan.ray(heading, view, index, spark.velocity.normalized().dot(view.x))
+	if spark.fan_ray.dot(surface.normal) < 0.0:
+		spark.fan_ray = spark.fan_ray.bounce(surface.normal)
 
 func _cone_direction(axis: Vector3, spread: float) -> Vector3:
 	var minimum := cos(PI * _random.randf() * spread) if spread < 1.0 else -1.0
@@ -216,7 +234,7 @@ func _cone_direction(axis: Vector3, spread: float) -> Vector3:
 
 func _spawn(point: Vector3, velocity: Vector3, acceleration: Vector3, size: Vector2,
 		lifetime: float, drag: float, colors: PackedFloat32Array, first_step: float, birth_frame: int,
-		surface: Plane, cover: Dictionary, shown_tick: float, glint_capsule: ContactCapsule = null) -> void:
+		surface: Plane, cover: Dictionary, shown_tick: float, glint_capsule: ContactCapsule = null) -> Spark:
 	var spark := _particles[_slot]
 	_first_slot = mini(_first_slot, _slot)
 	_last_slot = maxi(_last_slot, _slot)
@@ -239,7 +257,9 @@ func _spawn(point: Vector3, velocity: Vector3, acceleration: Vector3, size: Vect
 	spark.cover = cover
 	spark.glint_point = point if glint_capsule != null else Vector3.INF
 	spark.glint_capsule = glint_capsule
+	spark.fan_ray = Vector3.ZERO
 	_active_count = mini(CAPACITY, _active_count + 1)
+	return spark
 
 static func _step_velocity(spark: Spark, step: float) -> Vector3:
 	# The cooked Niagara update divides the updated velocity by 1 + drag * dt.
@@ -341,7 +361,7 @@ func present(shown_tick := -1.0) -> void:
 	var camera := viewport.get_camera_3d()
 	var view := camera.global_basis if camera != null else Basis.IDENTITY
 	var minimum_glint_size := 0.0
-	if neon_combat and camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
+	if camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
 		var render_size := viewport.get_visible_rect().size * viewport.get_stretch_transform().get_scale()
 		var axis_pixels := render_size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else render_size.x
 		var render_pixels := maxf(1.0, axis_pixels * viewport.scaling_3d_scale)
@@ -417,6 +437,17 @@ func present(shown_tick := -1.0) -> void:
 			var width := maxf(pulse, minimum_glint_size)
 			sprite = Basis(view.x * width, view.y * width, view.z)
 			color.a = 1.0 - smoothstep(0.06, 0.45, life_fraction)
+		elif not spark.fan_ray.is_zero_approx():
+			# Use the same interpolated impact clock as the original emitter.
+			var span := Fan.span(age, spark.lifetime, spark.fan_ray.length(), size.y)
+			var axis := spark.fan_ray.normalized()
+			var projected := axis.slide(view.z)
+			length_axis = projected.normalized() if not projected.is_zero_approx() else view.y
+			var width := maxf(minf(0.24, minimum_glint_size * 0.35), (spark.size.x + 0.035) * (1.0 - life_fraction))
+			point = spark.fan_origin + axis * span.x
+			sprite = Basis(length_axis.cross(view.z) * width, length_axis * span.y * projected.length(), view.z)
+			# Reserve the [2,3] custom alpha range for the fan shader.
+			color.a = 2.0 + (1.0 - smoothstep(0.052, minf(spark.lifetime, 0.21), age))
 		var plane_data := OPEN_SPRITE
 		if not spark.surface.normal.is_zero_approx():
 			var normal := spark.surface.normal

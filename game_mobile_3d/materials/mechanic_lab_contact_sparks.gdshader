@@ -21,6 +21,11 @@ void vertex() {
 	spark_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	emitter_world = MODEL_MATRIX[3].xyz - INSTANCE_CUSTOM.xyz;
 	effect_code = int(round(INSTANCE_CUSTOM.w));
+	// Only bias depth in open terrain. Keep the physical segment for cover
+	// tests and the original projected position in the Lab's ortho camera.
+	if (wall_box_count == 0 && (effect_code & 17) != 0 && PROJECTION_MATRIX[3].w == 1.0) {
+		MODELVIEW_MATRIX[3].z += 1.65;
+	}
 }
 
 void fragment() {
