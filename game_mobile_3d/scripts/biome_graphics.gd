@@ -69,6 +69,7 @@ var _dusk_fade_slider: HSlider
 var _evening_balance_slider: HSlider
 var _ambient_tint_drag_before := 1.
 var _actor_ground_slider: HSlider
+var _actor_sun_slider: HSlider
 var _actor_ground_drag_before := 1.
 var _display_edge_slider: HSlider
 var _display_edge_drag_before := 0.
@@ -310,6 +311,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 			if changed:
 				_world.showcase._settings.remember_edit(set_actor_ground_scale.bind(_actor_ground_drag_before)))
 		parent.add_child(_actor_ground_slider)
+		if _choices.any(func(p: Profile) -> bool: return p.actor_sun_return_by_hour != null):
+			_actor_sun_slider = _mix_slider(parent, "ActorSunReturn", &"actor_sun_return")
 
 	if _choices.any(func(profile: Profile) -> bool: return profile.adaptive_bloom):
 		_display_edge_slider = HSlider.new()
@@ -587,6 +590,10 @@ func _refresh_settings() -> void:
 		_actor_ground_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_ground_light"))
 		_actor_ground_slider.editable = quality != Quality.ESSENTIAL and _profile.actor_ground_light_by_hour != null \
 			and _actor_ground_light != null and _actor_ground_light.supported
+		if _actor_sun_slider != null:
+			_actor_sun_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_sun_return"))
+			_actor_sun_slider.editable = _actor_ground_slider.editable and quality == Quality.FULL \
+				and _actor_ground_slider.value > 0. and _profile.actor_sun_return_by_hour != null
 
 	if _display_edge_slider != null:
 		_display_edge_slider.set_value_no_signal(_world.showcase._lighting_scale(&"display_edge_strength"))
@@ -1072,6 +1079,11 @@ func _update_actor_ground_light(hour: float) -> void:
 		power = DayNight.sample_curve(curve, hour / 24., 0.)
 		power *= lerpf(1., _profile.actor_ground_light_cloudy_scale, weather_weight)
 		power *= _world.showcase._lighting_scale(&"actor_ground_light")
+	var sun_gain := 0.
+	if power > 0. and quality == Quality.FULL and _profile.actor_sun_return_by_hour != null:
+		sun_gain = DayNight.sample_curve(_profile.actor_sun_return_by_hour, hour / 24., 0.)
+		sun_gain *= _world.showcase._lighting_scale(&"actor_ground_light") * _world.showcase._lighting_scale(&"actor_sun_return")
+	_actor_ground_light.set_sun_gain(sun_gain)
 	_actor_ground_light.set_power(power)
 
 

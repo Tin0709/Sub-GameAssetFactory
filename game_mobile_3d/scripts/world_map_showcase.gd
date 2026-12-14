@@ -219,6 +219,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"terrain_mist_visibility": ["Ánh sương theo địa hình", 1.],
 	&"portable_sunlit_mist": ["Nắng trong sương", 1.],
 	&"actor_ground_light": ["Ánh hắt từ nền", 1.],
+	&"actor_sun_return": ["Nắng hắt vào vùng râm", 1.],
 	&"stone_top_shadow_fill": ["Chiều sâu bóng trên bậc đá", 1.],
 	&"stone_tread_sky_headroom": ["Ánh trời trên mặt bậc đá", 1.],
 	&"path_sun_response": ["Tương phản nắng trên lối đất", 1.],
@@ -435,7 +436,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 269
+const LIGHTING_MIX_VERSION := 270
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -4011,6 +4012,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 269 and effect == &"lantern_rise":
 			missing_value = 0.
+		if version < 270 and effect == &"actor_sun_return":
+			missing_value = 0.
 		if version < 73 and effect == &"twilight_crown":
 			missing_value = 0.
 		if version < 74 and effect == &"twilight_ground_ambient":
@@ -4215,9 +4218,9 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		level.biome_controller.refresh_mist_settings()
 		if changed_effect != &"":
 			return
-	if changed_effect in [&"", &"actor_ground_light"] and level.biome_controller != null:
+	if changed_effect in [&"", &"actor_ground_light", &"actor_sun_return"] and level.biome_controller != null:
 		level.biome_controller.refresh_actor_ground_settings()
-		if changed_effect == &"actor_ground_light":
+		if changed_effect != &"":
 			return
 	if changed_effect in [&"", &"terrain_mist_visibility"] and level.biome_controller != null:
 		level.biome_controller.refresh_mist_visibility()
@@ -5668,7 +5671,7 @@ func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) ->
 func _build_lighting_mix(box: VBoxContainer) -> void:
 	_build_lighting_presets(box, true)
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
-		if effect in [&"actor_ground_light", &"mist_midground_clearance", &"day_shadow_shape", &"portable_shadow_edge",
+		if effect in [&"actor_ground_light", &"actor_sun_return", &"mist_midground_clearance", &"day_shadow_shape", &"portable_shadow_edge",
 				&"portable_stone_penumbra", &"portable_terrain_irradiance", &"portable_wall_sky_tint",
 				&"portable_leaf_opening", &"portable_moon_balance"]:
 			continue

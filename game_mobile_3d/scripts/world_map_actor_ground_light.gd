@@ -226,7 +226,8 @@ func _physics_process(delta: float) -> void:
 			color /= maxf(maxf(color.x, color.y), color.z)
 			var receiver_weight: float = (1. - smoothstep(.55, 2.20, sole.y - ground.y)) * target.get("gain", 1.)
 			power = _power * receiver_weight
-			var bounced := (_fixture_return[i] + _sun_return[i]) * receiver_weight
+			var local_return := _fixture_return[i] if _fixture_gain > 0. or _player_pool_gain > 0. else Vector3.ZERO
+			var bounced := (local_return + _sun_return[i]) * receiver_weight
 			if bounced.length_squared() > .00000001:
 				color = color * power + bounced
 				power = maxf(color.x, maxf(color.y, color.z))
