@@ -350,6 +350,7 @@ func _draw_close_batch(camera: Camera3D) -> void:
 	var view_from_world := camera.get_camera_transform().affine_inverse()
 	var local_from_world := global_transform.affine_inverse()
 	var head := Vector3.UP * BAR_HEIGHT
+	var batch := multimesh
 	var count := 0
 	var focused_slot := _focused_slot()
 	var focused_draw_index := -1
@@ -365,18 +366,18 @@ func _draw_close_batch(camera: Camera3D) -> void:
 		if count == _drawn_positions.size():
 			_drawn_positions.append(point)
 			_drawn_fills.append(fill)
-			multimesh.set_instance_transform(count, Transform3D(Basis.IDENTITY, point))
-			multimesh.set_instance_custom_data(count, fill)
+			batch.set_instance_transform(count, Transform3D(Basis.IDENTITY, point))
+			batch.set_instance_custom_data(count, fill)
 		else:
 			if point != _drawn_positions[count]:
 				_drawn_positions[count] = point
-				multimesh.set_instance_transform(count, Transform3D(Basis.IDENTITY, point))
+				batch.set_instance_transform(count, Transform3D(Basis.IDENTITY, point))
 			if fill != _drawn_fills[count]:
 				_drawn_fills[count] = fill
-				multimesh.set_instance_custom_data(count, fill)
+				batch.set_instance_custom_data(count, fill)
 		count += 1
-	if count != multimesh.visible_instance_count:
-		multimesh.visible_instance_count = count
+	if count != batch.visible_instance_count:
+		batch.visible_instance_count = count
 	_set_focused_draw_index(focused_draw_index)
 
 func focused_layout_index() -> int:
