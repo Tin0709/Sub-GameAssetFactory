@@ -1821,6 +1821,14 @@ func check_spark_wall_reach() -> void:
 	lab.add_child(lateral_wall)
 	sparks.set_process(false)
 	await ticks(2)
+	lab._spark_wall_frame = -1
+	lab._sample_spark_walls()
+	# Its centre is distant, but its near edge is only 2.55 m from the second hit.
+	check(sparks._wall_box_count == 2 and not sparks._dense_cover
+			and has_spark_cover_at(sparks, lateral_wall.global_position) and has_spark_cover_at(sparks, wall.global_position),
+		"The long fan retains both reachable walls when the broad search fills")
+	lateral_wall.position.x = 5.60
+	await ticks(2)
 	sparks.set_process(true)
 	lab._spark_wall_frame = -1
 	lab._sample_spark_walls()
@@ -1831,7 +1839,7 @@ func check_spark_wall_reach() -> void:
 		var centre := wall.global_position
 		var centre_point := Vector4(centre.x, centre.y, centre.z, 1.0)
 		check(absf(axes[2].dot(centre_point)) < 0.001, "The retained cover is the wall next to the impact")
-	lab._sample_spark_walls(Vector3(4.60, 0.8, 4.73))
+	lab._sample_spark_walls(Vector3(lateral_wall.position.x, 0.8, 4.73))
 	check(sparks._wall_box_count == 2, "A new contact outside the tight bounds keeps both nearby walls")
 	lateral_wall.free()
 	clutter.free()
