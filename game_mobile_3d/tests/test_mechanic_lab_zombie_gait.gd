@@ -326,7 +326,7 @@ func check_pinned_pursuit(actors: Array[Zombie]) -> void:
 					"Ending pursuit clears any saved step (baby=%s)" % actor.is_baby)
 
 
-func check_stride_contacts(actor: Zombie) -> void:
+func check_stride_contacts(actor: Zombie, rate: int) -> void:
 	var rig := actor.ragdoll.skeleton
 	var steps: Array[Vector3] = []
 	var record := func(point: Vector3): steps.append(point)
@@ -335,21 +335,31 @@ func check_stride_contacts(actor: Zombie) -> void:
 	actor.animation.stop()
 	actor.animation.play(clip, 0.0)
 	actor.rotation.y = 1.2
-	var times := [0.167, 0.383] if actor.is_baby else [0.307, 0.739]
-	for i in 2:
-		actor.animation.seek(times[i], true)
-		actor._emit_walk_step(clip, times[i] - 0.016)
-		check(steps.size() == i + 1, "Each source footfall produces exactly one cue")
-		if steps.size() != i + 1:
-			break
+	actor.animation.advance(0.0)
+	var delta := 1.0 / rate
+	for tick in ceili(2.0 * actor.animation.current_animation_length * rate):
+		var previous := actor.animation.current_animation_position
+		var count := steps.size()
+		actor.animation.advance(delta)
+		actor._emit_walk_step(clip, previous)
+		if steps.size() == count:
+			continue
+		var i := count % 2
 		# Only the adult has foot sockets. Both baby legs extend down local +Z.
 		var bone := rig.find_bone([&"J_L_Leg", &"J_R_Leg"][i] if actor.is_baby
 			else [&"J_L_Foot", &"J_R_Foot"][i])
 		var pose := rig.global_transform * rig.get_bone_global_pose(bone)
 		var sole := pose * Vector3(0, 0, 0.375) if actor.is_baby else pose.origin
+		if actor.is_baby:
+			# The sole is a 12.5 cm square in the local XY plane. At least one
+			# corner of the announced foot must have reached the floor.
+			var low := sole.y - 0.0625 * (absf(pose.basis.x.y) + absf(pose.basis.y.y))
+			check(low <= actor.global_position.y + 0.005,
+				"Baby step is grounded (rate=%d, side=%d, gap=%.4f)" % [rate, i, low - actor.global_position.y])
 		sole.y = actor.global_position.y
-		check(steps[i].distance_to(sole) < 0.002,
+		check(steps[count].distance_to(sole) < 0.002,
 			"Step follows the posed sole in world space (baby=%s, side=%d)" % [actor.is_baby, i])
+	check(steps.size() == 4, "Two source strides produce four steps at %d Hz" % rate)
 	actor.step_audio.disconnect(record)
 
 
@@ -692,6 +702,7 @@ func run() -> void:
 		await check_pinned_pursuit(actors)
 		group.has_living_crowd = false
 		for actor in actors:
-			check_stride_contacts(actor)
+			for rate in [30, 60, 120]:
+				check_stride_contacts(actor, rate)
 	print("MECHANIC_LAB_ZOMBIE_GAIT failures=", failures, " footsteps=", steps.size())
 	quit(0 if failures == 0 else 1)
