@@ -1,3 +1,29 @@
+// In an orthographic view, moving the billboard toward the camera changes
+// only its depth test. Stay within the local cover query even at full reach.
+float lab_spark_lift(mat4 model, vec3 eye, vec3 offset, float radius) {
+	float depth = dot(offset, eye);
+	vec3 far_xy = abs(offset - eye * depth) + 0.5 * (abs(model[0].xyz) + abs(model[1].xyz));
+	float limit = sqrt(max(0.0, radius * radius - dot(far_xy, far_xy)));
+	return clamp(limit - depth, 0.0, 1.65);
+}
+
+// Sweep the entire quad, not individual vertices, so the streak never
+// bends through a wall. The enclosing box is conservative for cylinders.
+float lab_spark_wall_lift(float lift, mat4 model, vec3 eye, vec4 x, vec4 y, vec4 z) {
+	mat3 axes = mat3(x.xyz, y.xyz, z.xyz);
+	vec3 center = model[3].xyz * axes + vec3(x.w, y.w, z.w);
+	vec3 half_size = vec3(1.0) + 0.5 * (abs(model[0].xyz * axes) + abs(model[1].xyz * axes));
+	vec3 dir = eye * axes;
+	vec3 inv = (step(vec3(0.0), dir) * 2.0 - 1.0) / max(abs(dir), vec3(0.000001));
+	vec3 a = (-half_size - center) * inv;
+	vec3 b = (half_size - center) * inv;
+	vec3 near_t = min(a, b);
+	vec3 far_t = max(a, b);
+	float entry = max(0.0, max(near_t.x, max(near_t.y, near_t.z)));
+	float exit_t = min(lift, min(far_t.x, min(far_t.y, far_t.z)));
+	return entry <= exit_t ? max(0.0, entry - 0.003) : lift;
+}
+
 // Pointed streak, a pale filament inside a wider colored rim. UV.y = 0 at
 // the moving tip. Keep subpixel tips connected at distant camera sizes.
 vec4 lab_spark_fan(vec2 uv, vec3 tint) {

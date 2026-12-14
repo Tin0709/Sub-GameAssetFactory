@@ -22,10 +22,16 @@ void vertex() {
 	spark_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	emitter_world = MODEL_MATRIX[3].xyz - INSTANCE_CUSTOM.xyz;
 	effect_code = int(round(INSTANCE_CUSTOM.w));
-	// Only bias depth in open terrain. Keep the physical segment for cover
-	// tests and the original projected position in the Lab's ortho camera.
-	if (wall_box_count == 0 && cover_limit == 0.0 && (effect_code & 17) != 0 && PROJECTION_MATRIX[3].w == 1.0) {
-		MODELVIEW_MATRIX[3].z += 1.65;
+	// Unrelated props in the shared wall list must not bury the whole fan.
+	// The dense fallback has an incomplete list, so keep physical depth there.
+	if (cover_limit == 0.0 && (effect_code & 17) != 0 && PROJECTION_MATRIX[3].w == 1.0) {
+		vec3 eye = INV_VIEW_MATRIX[2].xyz;
+		float lift = lab_spark_lift(MODEL_MATRIX, eye, INSTANCE_CUSTOM.xyz, 3.0);
+		for (int i = 0; i < wall_box_count && lift > 0.0; i++) {
+			lift = lab_spark_wall_lift(lift, MODEL_MATRIX, eye,
+				wall_box_axes[3 * i], wall_box_axes[3 * i + 1], wall_box_axes[3 * i + 2]);
+		}
+		MODELVIEW_MATRIX[3].z += lift;
 	}
 }
 

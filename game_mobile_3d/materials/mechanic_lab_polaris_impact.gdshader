@@ -25,8 +25,20 @@ void vertex() {
 	contact_glint = effect >= 128 && effect < 255 ? 1 : 0;
 	cover_slot = effect - contact_glint * 128;
 	spark_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	if (cover_slot >= 25 && spark_color.a >= 2.0 && spark_color.a < 4.0 && PROJECTION_MATRIX[3].w == 1.0) {
-		MODELVIEW_MATRIX[3].z += 1.65;
+	if (spark_color.a >= 2.0 && spark_color.a < 4.0 && PROJECTION_MATRIX[3].w == 1.0) {
+		float lift = 1.65;
+		if (cover_slot < 25) {
+			vec3 eye = INV_VIEW_MATRIX[2].xyz;
+			vec4 emitter = cover_emitters[cover_slot];
+			int count = int(emitter.w) & 3;
+			lift = lab_spark_lift(MODEL_MATRIX, eye, MODEL_MATRIX[3].xyz - emitter.xyz, 2.99);
+			for (int i = 0; i < count && lift > 0.0; i++) {
+				int base = 6 * cover_slot + 3 * i;
+				lift = lab_spark_wall_lift(lift, MODEL_MATRIX, eye,
+					cover_axes[base], cover_axes[base + 1], cover_axes[base + 2]);
+			}
+		}
+		MODELVIEW_MATRIX[3].z += lift;
 	}
 }
 
