@@ -36,7 +36,10 @@ var _recent_direct_left := 0.0
 var _recent_direct_pending := false
 var focused_height_scale := 1.0
 var _focused_draw_index := -1
-var _crowd_swap := -1
+var _crowd_keys := PackedInt64Array()
+var _crowd_draw_slots := PackedInt32Array()
+var _crowd_axis := Vector3.ZERO
+var _crowd_focus := -1
 var _compact_bars := false
 var _drawn_positions := PackedVector3Array()
 var _drawn_fills := PackedColorArray()
@@ -103,7 +106,7 @@ func _set_focus_only(enabled: bool) -> void:
 		return
 	_focus_only = enabled
 	if enabled:
-		_crowd_swap = -1
+		_crowd_draw_slots.clear()
 		_use_bar_material(_opaque_material)
 		_compact_bars = false
 		_drawn_positions.clear()
@@ -223,7 +226,7 @@ func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d() if _owners.size() > CROWD_START else null
 	var orthographic := camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
 	if orthographic and camera.size <= CULL_MAX_CAMERA_SIZE and _owners.size() >= CULL_MIN_BARS:
-		_crowd_swap = -1
+		_crowd_draw_slots.clear()
 		_use_bar_material(_opaque_material)
 		_draw_close_batch(camera)
 		return
@@ -235,6 +238,7 @@ func _process(_delta: float) -> void:
 	var wide := orthographic and camera.size > CULL_MAX_CAMERA_SIZE and is_instance_valid(crowd_anchor)
 	var center := crowd_anchor.global_position + head if wide else Vector3.ZERO
 	var nearby := 0
+	var moved := false
 	for slot in _owners.size():
 		var world_point := _owners[slot].global_transform * head
 		if wide and nearby < CROWD_FULL and world_point.distance_squared_to(center) < CROWD_RADIUS_SQUARED:
@@ -242,40 +246,54 @@ func _process(_delta: float) -> void:
 		var point := local_from_world * world_point
 		if point != _positions[slot]:
 			_positions[slot] = point
-			var draw := _draw_slot(slot) if _crowd_swap >= 0 else slot
+			moved = true
+			var draw := slot if _crowd_draw_slots.is_empty() else _crowd_draw_slots[slot]
 			multimesh.set_instance_transform(draw, Transform3D(Basis.IDENTITY, point))
-	# The translucent batch blends in instance order. Draw the direct target
-	# last without moving its gameplay slot or changing the layout of numbers.
-	var swap := focused if nearby > CROWD_START and focused != _owners.size() - 1 else -1
-	if swap != _crowd_swap:
-		_restore_crowd_order()
-		if swap >= 0:
-			_crowd_swap = swap
-			_write_bar(swap)
-			_write_bar(_owners.size() - 1)
-	_set_focused_draw_index(_draw_slot(focused))
 	if nearby > CROWD_START:
+		var axis := global_basis.transposed() * camera.get_camera_transform().basis.z
+		if moved or _crowd_draw_slots.is_empty() or axis != _crowd_axis or focused != _crowd_focus:
+			_order_crowd(axis, focused)
 		var weight := smoothstep(CROWD_START, CROWD_FULL, nearby) * smoothstep(CULL_MAX_CAMERA_SIZE, 24.0, camera.size)
 		_crowd_material.set_shader_parameter(&"crowd_center_weight", Vector4(center.x, center.y, center.z, weight))
 		_use_bar_material(_crowd_material)
 	else:
+		_restore_crowd_order()
 		_use_bar_material(_opaque_material)
+	_set_focused_draw_index(_draw_slot(focused))
+
+func _order_crowd(axis: Vector3, focused: int) -> void:
+	# Alpha blends in instance order. Sort far to near with the logical slot
+	# as a stable tie-breaker, keeping the direct hit above all neighbours.
+	_crowd_axis = axis
+	_crowd_focus = focused
+	var count := _owners.size()
+	if _crowd_draw_slots.is_empty():
+		_crowd_draw_slots.resize(count)
+		for slot in count:
+			_crowd_draw_slots[slot] = slot
+	_crowd_keys.resize(count)
+	for slot in count:
+		var depth := 0x7fffffff if slot == focused else roundi(_positions[slot].dot(axis) * 65536.0)
+		_crowd_keys[slot] = (depth << 32) | slot
+	_crowd_keys.sort()
+	for draw in count:
+		var slot := _crowd_keys[draw] & 0xffffffff
+		if _crowd_draw_slots[slot] != draw:
+			_crowd_draw_slots[slot] = draw
+			_write_bar(slot)
 
 func _draw_slot(slot: int) -> int:
-	if _crowd_swap < 0:
-		return slot
-	if slot == _crowd_swap:
-		return _owners.size() - 1
-	return _crowd_swap if slot == _owners.size() - 1 else slot
+	return slot if slot < 0 or _crowd_draw_slots.is_empty() else _crowd_draw_slots[slot]
 
 func _restore_crowd_order() -> void:
-	if _crowd_swap < 0:
+	if _crowd_draw_slots.is_empty():
 		return
-	var slot := _crowd_swap
-	_crowd_swap = -1
-	_write_bar(slot)
-	_write_bar(_owners.size() - 1)
-	_set_focused_draw_index(slot)
+	for slot in _crowd_draw_slots.size():
+		if _crowd_draw_slots[slot] != slot:
+			_crowd_draw_slots[slot] = slot
+			_write_bar(slot)
+	_crowd_draw_slots.clear()
+	_set_focused_draw_index(_focused_slot())
 
 func _use_bar_material(material: ShaderMaterial) -> void:
 	if material_override == material:
