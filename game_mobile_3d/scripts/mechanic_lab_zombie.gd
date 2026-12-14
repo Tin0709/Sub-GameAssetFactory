@@ -327,6 +327,7 @@ var _standing_while_blocked := false
 var _blocked_stride_clip := &""
 var _blocked_stride_phase := 0.0
 var _blocked_stride_tick := 0
+var _first_blocked_alert_tick := -1
 var _release_stride_left := 0.0
 var _background_outside_view := false
 var _background_pose_seconds := 0.0
@@ -2139,6 +2140,17 @@ func _play_loop(clip: StringName) -> void:
 				or (finished == ActionsStuff.ALERT_EXIT and clip == ActionsStuff.IDLE)):
 			var phase := fposmod(animation.get_animation(finished).length, animation.current_animation_length)
 			animation.seek(phase)
+		elif clip == ActionsStuff.ALERT and _standing_while_blocked and _target_aggressive \
+				and (previous == ActionsStuff.PURSUIT or previous == ActionsStuff.MOVE):
+			# Keep breathing through short steps in a queue. Stagger the first
+			# breath per actor without consuming the gameplay RNG or seeking the
+			# arm-raise, attack, or footstep clips.
+			if _first_blocked_alert_tick < 0:
+				_first_blocked_alert_tick = _blocked_stride_tick
+			var period := animation.current_animation_length
+			var offset := float(posmod(hash(Vector2i(_crowd_slot, 31)), 4096)) / 4096.0
+			var elapsed := float(_blocked_stride_tick - _first_blocked_alert_tick) / Engine.physics_ticks_per_second
+			animation.seek(fposmod(elapsed + offset * period, period))
 
 func _play_gait() -> void:
 	_gait_requested = true

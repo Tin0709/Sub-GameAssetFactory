@@ -286,6 +286,8 @@ func check_pinned_pursuit(actors: Array[Zombie], styled: bool) -> void:
 		actor._blocked_walk = false
 		actor._skipped_blocked_step = false
 		actor._target_aggressive = true
+		var previous_breath := 0.0
+		var previous_stop := 0
 		for scenario in ["cancel", "long_wait", "short_wait"]:
 			var speed := 0.1 if scenario == "cancel" else 3.0
 			actor.velocity = Vector3.DOWN
@@ -312,6 +314,16 @@ func check_pinned_pursuit(actors: Array[Zombie], styled: bool) -> void:
 			check(alert_tick == (8 if speed == 3.0 else 14),
 				"Pinned pursuit settles early only for a full stride (baby=%s, speed=%s, tick=%d)" % [actor.is_baby, speed, alert_tick])
 			if scenario != "cancel":
+				if styled:
+					var now := Engine.get_physics_frames()
+					var breath := actor.animation.current_animation_position
+					if scenario == "short_wait":
+						var elapsed := (now - previous_stop) * delta
+						var expected_breath := fposmod(previous_breath + elapsed, actor.animation.current_animation_length)
+						check(is_equal_approx(breath, expected_breath),
+							"Breathing continues across separate queues (baby=%s)" % actor.is_baby)
+					previous_breath = breath
+					previous_stop = now
 				var expiry := stride_length if styled else 0.40
 				var wait_ticks := ceili(expiry / delta) if scenario == "long_wait" else 2
 				for tick in wait_ticks:
