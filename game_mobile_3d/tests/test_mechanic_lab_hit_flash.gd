@@ -315,6 +315,7 @@ func run() -> void:
 	await check_focused_health_bars()
 	await check_automatic_health_bars()
 	await check_focused_bar_small_view()
+	await check_crowd_bar_layers()
 	check_health_bar_camera_compaction()
 	if DisplayServer.get_name() != "headless":
 		await check_health_bar_visibility()
@@ -597,6 +598,78 @@ func check_focused_bar_small_view() -> void:
 		"Expired focus clears both the draw index and the expanded layout")
 	viewport.free()
 
+
+func check_crowd_bar_layers() -> void:
+	var viewport := SubViewport.new()
+	viewport.own_world_3d = true
+	viewport.size = Vector2i(640, 360)
+	viewport.transparent_bg = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 30.0
+	camera.position = Vector3(0.0, HealthBars.BAR_HEIGHT, 10.0)
+	viewport.add_child(camera)
+	camera.make_current()
+	var bars := HealthBars.new()
+	viewport.add_child(bars)
+	var anchor := Node3D.new()
+	viewport.add_child(anchor)
+	bars.crowd_anchor = anchor
+	var owners: Array[HealthBarOwner] = []
+	for index in 40:
+		var owner := HealthBarOwner.new()
+		viewport.add_child(owner)
+		owner.position.x = 3.0 if index > 0 else 0.0
+		owner.bar_slot = bars.add_bar(owner)
+		owners.append(owner)
+	bars._process(0.0)
+	check(bars.material_override.shader == HealthBars.CROWD_SHADER and bars.multimesh.visible_instance_count == 40,
+		"Wide zoom keeps every bar when the local crowd surrounds the player")
+	var rendered := DisplayServer.get_name() != "headless"
+	var full := Color.TRANSPARENT
+	if rendered:
+		full = (await read_viewport(viewport)).get_pixel(320, 180)
+	bars.set_bar_health(0, 0.6, 0.8)
+	if rendered:
+		var wounded := (await read_viewport(viewport)).get_pixel(320, 180)
+		check(full.a > 0.2 and wounded.a > full.a and wounded.a < 0.9,
+			"Nearby wounded targets stay more legible than undamaged neighbours")
+	bars.mark_direct_hit(owners[0])
+	bars.advance_focus(0.0)
+	bars._process(0.0)
+	check(bars.focused_layout_index() == 0 and bars._focused_draw_index == 39,
+		"Draw order protects the target without moving the logical bar")
+	if rendered:
+		var focused := (await read_viewport(viewport)).get_pixel(320, 180)
+		owners[1].position = Vector3.FORWARD
+		bars.set_bar_health(1, 0.05, 0.1)
+		var overlap := (await read_viewport(viewport)).get_pixel(320, 180)
+		check(focused.a > 0.99 and focused.r > 0.5 and focused.is_equal_approx(overlap),
+			"A farther bar registered later cannot wash out the focused bar")
+		bars.set_bar_health(0, 0.4, 0.6)
+		bars.set_bar_health(39, 0.7, 0.9)
+		check(is_equal_approx(bars.multimesh.get_instance_custom_data(39).r, 0.4)
+				and is_equal_approx(bars.multimesh.get_instance_custom_data(0).r, 0.7),
+			"Damage and delayed fills continue to update both swapped slots")
+	bars.remove_bar(owners[1].bar_slot)
+	bars._process(0.0)
+	check(owners[39].bar_slot == 1 and bars._focused_draw_index == 38, "Removal restores the displaced slot first")
+	camera.size = 6.5
+	bars._process(0.0)
+	check(bars.material_override.shader == HealthBars.BATCH_SHADER and bars._focused_draw_index == 0,
+		"Close zoom uses opaque bars and the compact focus index")
+	camera.size = 30.0
+	bars._process(0.0)
+	bars.remove_bar(owners[0].bar_slot)
+	bars._process(0.0)
+	check(bars._focused_draw_index == -1 and owners[38].bar_slot == 0, "Removing the target clears its draw priority")
+	anchor.position.x = 20.0
+	bars._process(0.0)
+	check(bars.material_override.shader == HealthBars.BATCH_SHADER and bars.multimesh.visible_instance_count == 38,
+		"A distant crowd cannot dim local bars")
+	viewport.free()
 
 func check_health_bar_camera_compaction() -> void:
 	var viewport := SubViewport.new()
