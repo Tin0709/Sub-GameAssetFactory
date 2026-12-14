@@ -284,13 +284,17 @@ func check_pinned_pursuit(actors: Array[Zombie]) -> void:
 		actor._blocked_walk = false
 		actor._skipped_blocked_step = false
 		actor._target_aggressive = true
-		for speed in [0.1, 3.0]:
+		for scenario in ["cancel", "long_wait", "short_wait"]:
+			var speed := 0.1 if scenario == "cancel" else 3.0
+			actor.velocity = Vector3.DOWN
+			actor.move_and_slide()
 			actor._standing_while_blocked = false
 			actor._stalled_gait_seconds = 0.0
 			actor._stalled_gait_anchor = Vector2.INF
 			actor._play_gait()
 			var moving_clip := actor.animation.current_animation
-			var planted_phase := actor.animation.current_animation_length * 0.63
+			var stride_length := actor.animation.current_animation_length
+			var planted_phase := stride_length * 0.63
 			actor.animation.seek(planted_phase, true)
 			var alert_tick := -1
 			# Replay a planted capsule separately from the requested pursuit speed.
@@ -301,15 +305,19 @@ func check_pinned_pursuit(actors: Array[Zombie]) -> void:
 					break
 			check(alert_tick == (8 if speed == 3.0 else 14),
 				"Pinned pursuit settles early only for a full stride (baby=%s, speed=%s, tick=%d)" % [actor.is_baby, speed, alert_tick])
-			if speed == 3.0:
-				actor.animation.advance(delta)
+			if scenario != "cancel":
+				var wait_ticks := ceili(stride_length / delta) if scenario == "long_wait" else 2
+				for tick in wait_ticks:
+					await physics_frame
+					actor.animation.advance(delta)
 				actor.velocity = Vector3(0.0, -1.0, 3.0)
 				actor.move_and_slide()
 				actor._update_stalled_gait(delta, true, Vector3.BACK * speed)
 				check(not actor._standing_while_blocked and actor.animation.current_animation == moving_clip,
 					"The first free step restores the pinned pursuit gait")
-				check(is_equal_approx(actor.animation.current_animation_position, planted_phase),
-					"A brief block preserves the leading foot (baby=%s)" % actor.is_baby)
+				var expected := planted_phase if scenario == "short_wait" else 0.0
+				check(is_equal_approx(actor.animation.current_animation_position, expected),
+					"Only a brief block preserves the leading foot (%s, baby=%s)" % [scenario, actor.is_baby])
 			else:
 				actor._gait_requested = false
 				actor._update_stalled_gait(delta, true)
