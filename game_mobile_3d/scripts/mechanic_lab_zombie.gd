@@ -1123,7 +1123,7 @@ func _emit_walk_step(clip: StringName, previous_phase: float) -> void:
 		for contact: Vector3 in contacts:
 			var next_step := contact.x + (floorf((previous_phase - contact.x) / stride) + 1.0) * stride
 			if next_step <= end:
-				step_audio.emit(to_global(Vector3(contact.y, 0.0, contact.z) * size))
+				step_audio.emit(_source_step_point(contact, size))
 		return
 	var contacts: Array = BABY_STEP_CONTACTS if is_baby else WALK_STEP_NOTIFIES[clip]
 	# The Baby contacts are exact 30 FPS keys stored in float32 vectors.
@@ -1135,6 +1135,22 @@ func _emit_walk_step(clip: StringName, previous_phase: float) -> void:
 		var crossed := (after_previous or reached) if wrapped else (after_previous and reached)
 		if crossed:
 			step_audio.emit(to_global(Vector3(contact.y, 0.0, contact.z)))
+
+func _source_step_point(contact: Vector3, size: float) -> Vector3:
+	# A&S supplies the beat and side. During turns and alert blends the actual
+	# foot can be well behind its nominal position. Sample only on that beat.
+	if is_instance_valid(_corpse_floor) and ragdoll != null:
+		var rig := ragdoll.skeleton
+		var leg := rig.find_bone(&"J_L_Leg" if contact.y > 0.0 else &"J_R_Leg")
+		if leg >= 0:
+			# The baby has no foot sockets, and the adult right leg has a
+			# reversed bind axis. Project both rigid legs from the rest floor.
+			var rest := rig.get_bone_global_rest(leg)
+			var sole := rest.basis.inverse() * (Vector3.DOWN * rest.origin.y)
+			var point := rig.global_transform * (rig.get_bone_global_pose(leg) * sole)
+			point.y = global_position.y  # The Lab resolves the supporting surface.
+			return point
+	return to_global(Vector3(contact.y, 0.0, contact.z) * size)
 
 func _has_source_baby_stride() -> bool:
 	return is_baby and is_equal_approx(animation.current_animation_length, ActionsStuff.BABY_STRIDE_SECONDS)
