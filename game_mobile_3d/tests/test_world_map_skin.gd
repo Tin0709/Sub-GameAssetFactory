@@ -56,6 +56,56 @@ func check_canopy_shape(world) -> void:
 	s.set_hour(12.)
 	world.sync_canopy_player_cue()
 
+func check_lantern_return(world: Node) -> void:
+	const KEY := &"valorie_twilight_ground_bounce"
+	var s = world.showcase
+	var slider := s._lighting_sliders.get(KEY) as HSlider
+	check(slider != null and slider.editable and slider.value == 1., "Dusk return is adjustable on the original skin")
+	if slider == null:
+		return
+	s.set_hour(19.5)
+	await draw(12)
+	var original: ShaderMaterial
+	for m in world.look._direct_actor_materials:
+		if m != null and m.get_meta("verified_valorie", false):
+			original = m
+			break
+	check(original != null, "The original dusk receiver is present")
+	if original == null:
+		return
+	var lamp: OmniLight3D = s._player_light
+	var power := lamp.light_energy
+	var full: Vector4 = original.get_shader_parameter("kai_ground_bounce")
+	check(full.x > 0. and full.y > full.z, "Grass returns colored lantern light at dusk")
+	slider.value = 0.
+	check(original.get_shader_parameter("kai_ground_bounce") == Vector4.ZERO and lamp.light_energy == power,
+		"Turning off the ground return keeps the direct lamp")
+	slider.value = .5
+	var half_return: Vector4 = original.get_shader_parameter("kai_ground_bounce")
+	check(is_equal_approx(half_return.x, full.x * .5) and half_return.w == full.w,
+		"The live material scales irradiance and keeps the sampled floor height")
+	var path := "user://test-valorie-return-%s.cfg" % OS.get_process_id()
+	check(s.save_lighting_mix(path) == OK, "Save the ground return")
+	slider.value = 1.
+	check(s.load_lighting_mix(path) == OK and slider.value == .5, "Restore the ground return")
+	var cfg := ConfigFile.new()
+	if cfg.load(path) == OK:
+		cfg.set_value("recipe", "version", 267)
+		cfg.erase_section_key("strengths", String(KEY))
+		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and slider.value == 0.,
+			"Old presets preserve their original twilight lighting")
+	DirAccess.remove_absolute(path)
+	s.set_lighting_scale(KEY, 1.)
+	var curve: Curve = s._biome_profile.lantern_ground_return_by_hour
+	s._biome_profile.lantern_ground_return_by_hour = null
+	check(s.lantern_ground_return_weight(false) == 0., "Missing curve has a neutral fallback")
+	s._biome_profile.lantern_ground_return_by_hour = curve
+	for hour in [0., 7., 12., 16.5, 21., 22.]:
+		s.set_hour(hour)
+		await draw(2)
+		check(original.get_shader_parameter("kai_ground_bounce") == Vector4.ZERO,
+			"The dusk return leaves other phases alone at %s" % hour)
+
 func run() -> void:
 	var world = load("res://scenes/WorldMap.tscn").instantiate()
 	root.add_child(world)
@@ -73,6 +123,8 @@ func run() -> void:
 		return
 	check(picker.item_count == 2 and picker.selected == 0 and not picker.is_item_disabled(1),
 		"Both private skins are selectable and MD2 starts as the current look")
+	if RenderingServer.get_rendering_device() != null and RenderingServer.get_current_rendering_method() == &"mobile":
+		await check_lantern_return(world)
 	var spawn := actor.global_position
 	world.showcase.set_hour(22.)
 	await draw(24)
