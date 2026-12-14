@@ -1,6 +1,7 @@
 extends Node3D
 
 const EffectSource := preload("res://scripts/mechanic_lab_effect_source.gd")
+const Fan := preload("res://scripts/mechanic_lab_spark_fan.gd")
 const STREAK_SHADER := preload("res://materials/mechanic_lab_contact_sparks.gdshader")
 const SOURCE := "extracted/2026-10-25 19-26-25/Game/Spicewood/Materials/Common/T_PixelStreaksVertical.png"
 const SOURCE_SHA256 := "62965f5ebeead3815fc44ecb3b4f8de27b929d907980e8cae8178c1f260c0c00"
@@ -9,11 +10,8 @@ const SPARKS_PER_CONTACT := 9
 const CONTACTS_PER_FRAME := 5
 const CAPACITY := CONTACTS_PER_FRAME * SPARKS_PER_CONTACT
 const MAX_WALL_BOXES := 8
-# Cover spawn offset, flight and the largest billboard. Longer splash streaks
-# retain the splash damping, which keeps their flight within this reach too.
-const WALL_SEARCH_MARGIN := 1.45
-# Half the diagonal of the largest streak is under 15 cm in any billboard orientation.
-const STREAK_BOUNDS_MARGIN := 0.15
+# Include the widest half-quad and shallow depth offset of the contact fan.
+const WALL_SEARCH_MARGIN := Fan.MAX_REACH + 0.30
 const NEON_STREAK_SCALE := Vector2(2.8, 2.2)
 const NEON_STREAK_MIN_PIXELS := 1.1
 const NEON_STREAK_MAX_WIDTH := 0.24
@@ -44,6 +42,7 @@ class Spark:
 	var length := 0.0
 	var width := 0.0
 	var burst_core := false
+	var fan_ray := Vector3.ZERO
 	var neon_palette := 0
 
 var _streaks: MultiMesh
@@ -109,7 +108,7 @@ func set_neon_style(enabled: bool) -> void:
 	(_streaks.mesh.material as ShaderMaterial).set_shader_parameter(&"neon", enabled)
 
 func wall_search_margin() -> float:
-	return WALL_SEARCH_MARGIN + 0.30 if neon_combat else WALL_SEARCH_MARGIN
+	return WALL_SEARCH_MARGIN
 
 func set_budget_scale(scale: float) -> void:
 	_contact_budget = ceili(CONTACTS_PER_FRAME * scale)
@@ -330,6 +329,11 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 	var axis_start := body_center - body_axis
 	var axis_end := body_center + body_axis
 	var body_radius_squared := body_capsule.x * body_capsule.x
+	var camera := get_viewport().get_camera_3d()
+	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
+	var heading := bias if not bias.is_zero_approx() else attack_direction
+	# Keep the compact secondary splashes and the last free-moving fleck.
+	var fan_count := mini(_sparks_per_contact - 1, Fan.REACH.size()) if peak_opacity == 1.0 else 0
 	for i in _sparks_per_contact:
 		var yaw := angle + TAU * float(i) / _sparks_per_contact + _random.randf_range(-0.17, 0.17)
 		var outward := Vector3(cos(yaw), _random.randf_range(-0.42, 0.8), sin(yaw))
@@ -379,6 +383,12 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 		spark.length = spark_length
 		spark.width = spark_width
 		spark.burst_core = i == 0 and peak_opacity == 1.0
+		spark.fan_ray = Vector3.ZERO
+		if i > 0 and i <= fan_count:
+			var ray := Fan.ray(heading, view, i - 1, sin(yaw))
+			if near_feet and ray.y < 0.0:
+				ray = ray.bounce(Vector3.UP)
+			spark.fan_ray = ray * (0.58 if compact_punch else 1.0)
 		spark.neon_palette = palette
 
 func _process(delta: float) -> void:
@@ -404,7 +414,7 @@ func _process(delta: float) -> void:
 	var camera := viewport.get_camera_3d()
 	var minimum_width := 0.0
 	var minimum_core_size := 0.0
-	if neon_combat and camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
+	if camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
 		# Convert the logical viewport size to 3D render pixels, including canvas stretch.
 		var render_size := viewport.get_visible_rect().size * viewport.get_stretch_transform().get_scale()
 		var axis_pixels := render_size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else render_size.x
@@ -421,6 +431,7 @@ func _process(delta: float) -> void:
 		core_lift = view.z * NEON_CORE_MAX_DEPTH_LIFT * lift_weight
 	var count := 0
 	var bounds := AABB()
+	var draw_margin := 0.0
 	var streak_scale := NEON_STREAK_SCALE if neon_combat else Vector2.ONE
 	for spark in _particles:
 		if spark.age >= spark.lifetime:
@@ -435,22 +446,29 @@ func _process(delta: float) -> void:
 		var size := 1.0 - 0.58 * progress
 		var width := maxf(minimum_width, spark.width * size * streak_scale.x)
 		var basis := Basis(side * width, up * spark.length * size * streak_scale.y, view.z)
-		var core := neon_combat and spark.burst_core
+		var core := spark.burst_core and _sparks_per_contact > 1
 		if core:
 			# Dedicate one of the direct hit's existing slots to the impact at its origin.
 			point = spark.contact_point + core_lift
 			var pulse_size := NEON_CORE_SIZE * lerpf(NEON_CORE_START_SCALE, 1.0, smoothstep(0.0, 0.28, progress))
 			var core_size := maxf(pulse_size, minimum_core_size)
 			basis = Basis(view.x * core_size, view.y * core_size, view.z)
+		elif not spark.fan_ray.is_zero_approx():
+			var span := Fan.span(spark.age, spark.lifetime, spark.fan_ray.length(), spark.length * size)
+			var axis := spark.fan_ray.normalized()
+			var projected := axis.slide(view.z)
+			up = projected.normalized() if not projected.is_zero_approx() else view.y
+			width = maxf(minf(0.24, minimum_width * 2.4), (spark.width + 0.075) * size)
+			point = spark.contact_point + axis * span.x + core_lift
+			basis = Basis(up.cross(view.z) * width, up * span.y * projected.length(), view.z)
+		draw_margin = maxf(draw_margin, basis.x.length_squared() + basis.y.length_squared())
 		var local_point := to_local(point)
 		bounds = AABB(local_point, Vector3.ZERO) if count == 0 else bounds.expand(local_point)
 		_streaks.set_instance_transform(count, Transform3D(basis, local_point))
-		if _wall_box_count > 0 or neon_combat:
-			# A small offset retains precision in Compatibility multimeshes.
-			var offset := point - spark.contact_point
-			# Carry the palette and center flag together without another per-instance channel.
-			var effect_code := spark.neon_palette * 2 + int(core)
-			_streaks.set_instance_custom_data(count, Color(offset.x, offset.y, offset.z, float(effect_code)))
+		# A small offset retains precision in Compatibility multimeshes.
+		var offset := point - spark.contact_point
+		var effect_code := spark.neon_palette * 2 + int(core)
+		_streaks.set_instance_custom_data(count, Color(offset.x, offset.y, offset.z, float(effect_code)))
 		var color := HOT.lerp(COOL, smoothstep(0.42 if spark.lingering_tail else 0.22, 1.0, progress))
 		color.a = spark.peak_opacity * (1.0 - smoothstep(0.54 if spark.lingering_tail else 0.18, 1.0, progress))
 		if core:
@@ -458,9 +476,7 @@ func _process(delta: float) -> void:
 		_streaks.set_instance_color(count, color)
 		count += 1
 	# Supply bounds for the new burst before it becomes visible to the culler.
-	var core_max_size := maxf(NEON_CORE_SIZE, minimum_core_size)
-	var draw_margin := core_max_size * 0.71 if neon_combat else STREAK_BOUNDS_MARGIN
-	_streaks.custom_aabb = bounds.grow(draw_margin) if count > 0 else AABB()
+	_streaks.custom_aabb = bounds.grow(0.5 * sqrt(draw_margin) + 0.001) if count > 0 else AABB()
 	_streaks.visible_instance_count = count
 	set_process(count > 0 or not _pending.is_empty())
 
