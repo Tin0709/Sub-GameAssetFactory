@@ -21,10 +21,12 @@ func run() -> void:
 	if picker == null:
 		quit(1)
 		return
-	check(picker.item_count == 5 and picker.get_item_text(0).contains("MD2")
-		and picker.get_item_text(1).contains("Kai") and picker.get_item_text(2).contains("Hank")
-		and picker.get_item_text(3).contains("Cole") and picker.get_item_text(4).contains("Jade"),
-		"Jade is appended without changing existing skin IDs")
+	var names := ["MD2", "Jade", "Rex", "Jake", "Rowan", "Finn"]
+	var ids := [0, 4, 5, 6, 7, 8]
+	check(picker.item_count == names.size(), "The Lab exposes the six active skins")
+	for i in names.size():
+		check(picker.get_item_text(i) == "Skin · " + names[i] and picker.get_item_id(i) == ids[i],
+			"Stable ID for " + names[i])
 	check(picker.selected == 0, "Lab still opens on the existing MD2 appearance")
 	var actor: CharacterBody3D = lab.player
 	var rig: Skeleton3D = actor.skeleton
@@ -32,69 +34,25 @@ func run() -> void:
 	var weapon := actor.model.find_child("SabrePrototypeSabre", true, false) as MeshInstance3D
 	var md2_lantern := actor.get("lantern") as Node3D
 	check(md2_lantern != null and md2_lantern.visible, "The MD2 skin retains its original lantern presentation")
-	lab._on_player_hit(6)
-	var position_before := actor.global_position
-	var health_before: int = lab.player_health
-	var serial_before: int = actor.combo.serial
-	picker.select(1)
-	picker.item_selected.emit(1)
-	var kai := actor.get_node_or_null("KaiAppearance") as Node3D
-	check(kai != null and kai.is_visible_in_tree() and not md2.visible, "Selecting Kai swaps the live player meshes")
-	check(md2_lantern == null or not md2_lantern.is_visible_in_tree(), "Kai shows only his attached lantern")
-	if kai == null:
-		quit(1)
-		return
-	check(lab.player == actor and actor.skeleton == rig and weapon.is_visible_in_tree()
-		and actor.global_position == position_before and lab.player_health == health_before
-		and actor.combo.serial == serial_before, "Skin swap preserves actor, position, health, weapon and combo")
-	var kai_rig := kai.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	var kai_mesh := kai.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-	check(kai_mesh.material_overlay != null, "A skin loaded during a hit inherits the flash")
-	var head := kai_rig.find_bone("J_Head")
-	var lantern := kai_rig.find_bone("J_Kai_Lantern_Sway")
-	var tail := kai_rig.find_bone("J_Headband_Tail_A")
-	var tail_b := kai_rig.find_bone("J_Headband_Tail_B")
-	check(head >= 0 and lantern >= 0 and tail >= 0 and tail_b >= 0, "Kai keeps the rig and all three sway bones")
-	check(kai_rig.find_bone("J_Kai_Rope_Sway") < 0, "The old rope is removed from the Lab skin")
-	var lamp := kai.find_child("Kai Run | MD2 metal lantern", true, false) as MeshInstance3D
-	var clasp := kai.find_child("Kai Run | MD2 lantern clasp", true, false) as MeshInstance3D
-	var pouch := kai.find_child("Kai Right Hip Pouch", true, false) as MeshInstance3D
-	check(lamp != null and clasp != null and pouch != null, "The new lantern, clasp and fixed right-hip pouch are loaded")
-	if lamp != null:
-		var material := lamp.get_active_material(0) as BaseMaterial3D
-		check(material != null and material.emission_enabled and material.emission_texture != null
-			and material.albedo_texture != null, "The lantern uses textured yellow emission and its dark frame")
-	if pouch != null:
-		check(pouch.get_aabb().end.x < -0.23 and uses_bone(pouch, kai_rig, &"J_Shoulders")
-			and not uses_bone(pouch, kai_rig, &"J_Kai_Lantern_Sway"), "The large pouch sits on Kai's right and is fixed to the belt")
-	if lantern < 0 or tail < 0 or tail_b < 0:
-		quit(1)
-		return
 	actor.scripted_input = true
-	actor.requested_run = true
-	actor.requested_direction = Vector2(1, 0)
-	var lantern_samples: Array[Quaternion] = []
-	var tail_samples: Array[Quaternion] = []
-	var tail_b_samples: Array[Quaternion] = []
-	for i in 55:
-		await physics_frame
-		await process_frame
-		if i > 20:
-			lantern_samples.append(kai_rig.get_bone_pose_rotation(lantern))
-			tail_samples.append(kai_rig.get_bone_pose_rotation(tail))
-			tail_b_samples.append(kai_rig.get_bone_pose_rotation(tail_b))
-	check(lamp != null and uses_bone(lamp, kai_rig, &"J_Kai_Lantern_Sway"), "The lantern is skinned to the handle pivot")
-	check(actor.current_speed > 2.0 and deltas(lantern_samples) > 0.10
-		and deltas(tail_samples) > 0.10 and deltas(tail_b_samples) > 0.10, "Running drives all three accessories through a real gait")
-	check(kai_mesh.material_overlay == null, "The flash expires on Kai")
+	await check_survivor(lab, picker, actor, md2, "Rex", lab.PlayerSkin.REX, "NapeL", 34)
+	await check_survivor(lab, picker, actor, md2, "Jake", lab.PlayerSkin.JAKE, "", 32)
+	await check_survivor(lab, picker, actor, md2, "Rowan", lab.PlayerSkin.ROWAN, "NapeM", 35)
+	await check_survivor(lab, picker, actor, md2, "Finn", lab.PlayerSkin.FINN, "Tie", 33)
+	var finn := actor.get_node_or_null("FinnAppearance") as Node3D
+	if finn == null:
+		quit(1)
+		return
+	check(actor.skeleton == rig and not md2_lantern.visible, "The live player rig stays active without the MD2 lantern")
+	var finn_index := picker.get_item_index(lab.PlayerSkin.FINN)
 	picker.select(0)
 	picker.item_selected.emit(0)
-	check(not kai.visible and md2.is_visible_in_tree() and weapon.is_visible_in_tree(),
+	check(not finn.visible and md2.is_visible_in_tree() and weapon.is_visible_in_tree(),
 		"Switching back while moving restores MD2 and preserves the weapon")
 	check(md2_lantern != null and md2_lantern.visible, "Returning to MD2 restores its original lantern presentation")
-	picker.select(1)
-	picker.item_selected.emit(1)
-	check(actor.get_node_or_null("KaiAppearance") == kai and kai.is_visible_in_tree(), "Repeated swaps reuse one Kai rig")
+	picker.select(finn_index)
+	picker.item_selected.emit(finn_index)
+	check(actor.get_node_or_null("FinnAppearance") == finn and finn.is_visible_in_tree(), "Repeated swaps reuse one Finn rig")
 	actor.requested_direction = Vector2.ZERO
 	actor.requested_run = false
 	for i in 18:
@@ -102,151 +60,92 @@ func run() -> void:
 	var weapons := lab.get_node("HUD/Weapon") as OptionButton
 	weapons.select(lab.Weapon.CROSS_POLLINATOR)
 	weapons.item_selected.emit(lab.Weapon.CROSS_POLLINATOR)
-	check(actor.crossbow_equipped, "Kai retains the live Lab weapon selector")
+	check(actor.crossbow_equipped, "Finn retains the live Lab weapon selector")
 	actor.attack(true)
 	for i in 3:
 		await physics_frame
-	check(actor.combo.active(), "An equipped crossbow can fire on Kai")
+	check(actor.combo.active(), "An equipped crossbow can fire on Finn")
 	var shot_serial: int = actor.combo.serial
 	picker.select(0)
 	picker.item_selected.emit(0)
 	check(actor.combo.active() and actor.combo.serial == shot_serial and actor.crossbow_equipped,
 		"Changing skin mid-attack leaves the same shot active")
-	picker.select(1)
-	picker.item_selected.emit(1)
+	picker.select(finn_index)
+	picker.item_selected.emit(finn_index)
 	actor.attack(false)
 	for i in 15:
 		await physics_frame
 	lab._on_player_hit(999)
-	check(picker.disabled and kai.visible, "Defeat retains the chosen appearance")
+	check(picker.disabled and finn.visible, "Defeat retains the chosen appearance")
 	lab.reset_player()
-	check(not picker.disabled and picker.selected == 1 and kai.visible, "Respawn keeps Kai and enables the skin selector")
-	await check_hank(lab, picker, actor, md2, kai)
-	await check_cole(lab, picker, actor, md2)
+	check(not picker.disabled and picker.selected == finn_index and finn.visible, "Respawn keeps Finn and enables the skin selector")
 	await check_jade(lab, picker, actor, md2)
 	lab.free()
 	print("MECHANIC_LAB_SKIN failures=", failures)
 	quit(int(not failures.is_empty()))
 
 
-func check_hank(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: MeshInstance3D, kai: Node3D) -> void:
-	check(not picker.is_item_disabled(2), "The local Hank export enables the option")
-	lab._on_player_hit(6)
-	picker.select(2)
-	picker.item_selected.emit(2)
-	var hank := actor.get_node_or_null("HankAppearance") as Node3D
-	check(hank != null and hank.is_visible_in_tree() and not kai.visible and not md2.visible,
-		"Hank replaces Kai while using the live actor")
-	if hank == null:
-		return
-	var parts := hank.find_children("*", "MeshInstance3D", true, false)
-	check(parts.size() == 6, "Hank loads exactly the six Blender cuboids")
-	var head := hank.find_child("HankHead", true, false) as MeshInstance3D
-	var arm := hank.find_child("HankRightArm", true, false) as MeshInstance3D
-	check(head != null and arm != null and is_equal_approx(arm.get_aabb().size.x, 3.0 / 16.0),
-		"Hank keeps the original Slim arms")
-	if head == null or arm == null:
-		return
-	var face: StandardMaterial3D = hank._face
-	check(face.albedo_texture.get_size() == Vector2(96, 96) and is_equal_approx(face.uv1_scale.x, 1.0 / 6.0)
-		and face.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST,
-		"Hank samples the packed pixel-expression atlas")
-	check(head.material_overlay != null and arm.material_overlay != null, "Hank inherits an active damage flash")
-	var start_head_position := head.global_position
-	for i in 30:
-		await physics_frame
-	await process_frame
-	check(head.material_overlay == null, "Hank's damage flash expires")
-	var saw_blink := false
-	var saw_glance := false
-	for i in 170:
-		await physics_frame
-		await process_frame
-		saw_blink = saw_blink or maxf(face.uv1_offset.x, face.uv1_offset.y) >= 4.0 / 6.0 - 0.001
-		saw_glance = saw_glance or (face.uv1_offset.x > 0.15 and face.uv1_offset.x < 0.18)
-	check(saw_blink and saw_glance, "The native idle drives Hank's blink and glance tiles")
-
-	actor.requested_direction = Vector2(1, 0)
-	actor.requested_run = true
-	for i in 24:
-		await physics_frame
-		await process_frame
-	check(actor.current_speed > 2.0 and start_head_position.distance_to(head.global_position) > 0.5,
-		"Hank follows the live running pose and player position")
-	var weapons := lab.get_node("HUD/Weapon") as OptionButton
-	weapons.select(lab.Weapon.SABRE)
-	weapons.item_selected.emit(lab.Weapon.SABRE)
-	actor.requested_direction = Vector2.ZERO
-	actor.requested_run = false
-	actor.attack(true)
-	for i in 3:
-		await physics_frame
-	check(actor.combo.active(), "Hank can attack using the existing melee rig")
-	var serial: int = actor.combo.serial
-	picker.select(0)
-	picker.item_selected.emit(0)
-	check(not head.is_visible_in_tree() and not hank.is_processing() and md2.is_visible_in_tree(),
-		"Returning to MD2 hides and suspends Hank")
-	picker.select(2)
-	picker.item_selected.emit(2)
-	check(actor.get_node_or_null("HankAppearance") == hank and actor.combo.serial == serial
-		and actor.combo.active(), "Re-selecting Hank reuses the appearance during the same attack")
-	actor.attack(false)
-
-
-func check_cole(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: MeshInstance3D) -> void:
-	var index := picker.get_item_index(lab.PlayerSkin.COLE)
-	check(index >= 0 and not picker.is_item_disabled(index), "The local Cole export enables the option")
+func check_survivor(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: MeshInstance3D,
+		character: String, id: int, extra: String, joint_count: int) -> void:
+	var index := picker.get_item_index(id)
+	check(index >= 0 and not picker.is_item_disabled(index), character + " is available")
 	if index < 0 or picker.is_item_disabled(index):
 		return
-	var hank := actor.get_node("HankAppearance") as Node3D
+	lab.reset_player()
+	actor.scripted_input = true
+	lab._on_player_hit(6)
 	var health: int = lab.player_health
 	var serial: int = actor.combo.serial
-	var was_attacking: bool = actor.combo.active()
+	var before := actor.global_position
 	picker.select(index)
 	picker.item_selected.emit(index)
-	var cole := actor.get_node_or_null("ColeAppearance") as Node3D
-	check(cole != null and cole.is_visible_in_tree() and not hank.visible and not md2.visible,
-		"Cole replaces the previous appearance on the live player")
-	check(lab.player_health == health and actor.combo.serial == serial and actor.combo.active() == was_attacking,
-		"Cole preserves health and the current attack")
-	if cole == null:
+	var skin := actor.get_node_or_null(character + "Appearance") as Node3D
+	check(skin != null and skin.is_visible_in_tree() and not md2.visible and lab._selected_skin == id,
+		character + " replaces the visible body")
+	if skin == null:
 		return
-	var head := cole.find_child("ColeHead", true, false) as MeshInstance3D
-	var arm := cole.find_child("ColeRightArm", true, false) as MeshInstance3D
-	check(cole.find_children("*", "MeshInstance3D", true, false).size() == 6 and head != null and arm != null,
-		"Cole mounts all six Blender parts")
-	if head == null or arm == null:
-		return
-	var material := head.get_active_material(0) as StandardMaterial3D
-	check(material != null and material.albedo_texture.get_size() == Vector2(64, 64)
-		and material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST and material.uv1_scale == Vector3.ONE,
-		"Cole uses the original 64-pixel texture")
-	lab.reset_player()
-	await physics_frame
-	await process_frame
-	var head_center := head.get_aabb().get_center()
-	var origin := head.to_global(head_center)
-	var arm_rest := arm.global_basis.get_rotation_quaternion()
-	actor.requested_direction = Vector2(1, 0)
-	actor.requested_run = true
-	for tick in 24:
-		await physics_frame
-		await process_frame
-	check(actor.current_speed > 2.0 and head.to_global(head_center).distance_to(origin) > 0.5
-		and not arm_rest.is_equal_approx(arm.global_basis.get_rotation_quaternion()),
-		"Cole follows the running skeleton")
+	check(lab.player_health == health and actor.combo.serial == serial and actor.global_position == before,
+		character + " keeps the current player state")
+	var rig := skin.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var body := skin.find_child(character + "Body", true, false) as MeshInstance3D
+	var hair := skin.find_child(character + "Hair", true, false) as MeshInstance3D
+	var gear := skin.find_child(character + "Gear", true, false) as MeshInstance3D
+	check(rig.get_bone_count() == joint_count and uses_bone(body, rig, &"J_Mouth")
+		and uses_bone(hair, rig, &"J_Head") and uses_bone(gear, rig, &"J_R_Arm"),
+		character + " keeps the weighted face, hair and outfit")
+	for mesh: MeshInstance3D in [body, hair, gear]:
+		var mat := mesh.get_active_material(0) as StandardMaterial3D
+		check(mat.albedo_texture.get_size() == Vector2(64, 64) and mat.roughness_texture != null
+			and mat.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST, character + " pixel materials")
+		check(mesh.material_overlay != null, character + " inherits the damage flash")
+	if not extra.is_empty():
+		check(uses_bone(gear if extra == "Tie" else hair, rig, extra), character + " accessory weights")
+	for state in ["Idle", "Walk", "Run"]:
+		actor.requested_direction = Vector2.ZERO if state == "Idle" else Vector2.RIGHT
+		actor.requested_run = state == "Run"
+		var samples: Array[Quaternion] = []
+		for tick in 90:
+			await physics_frame
+			await process_frame
+			if tick >= 24 and not extra.is_empty():
+				samples.append(rig.get_bone_pose_rotation(rig.find_bone(extra)))
+		check(actor.active_clip == state and body.material_overlay == null, character + " " + state)
+		if not extra.is_empty() and (state == "Run" or character != "Rex"):
+			check(deltas(samples) > 0.003, character + " accessory movement in " + state)
+		var head := rig.get_bone_global_pose(rig.find_bone("J_Head"))
+		for side in ["L", "R"]:
+			var eye := rig.get_bone_global_pose(rig.find_bone("J_" + side + "_EyeIris"))
+			var relative := head.affine_inverse() * eye.origin
+			check(absf(relative.z + 0.09079) < 0.003 and absf(relative.y - 0.25581) < 0.003,
+				character + " eye follows Blender in " + state)
 	actor.requested_direction = Vector2.ZERO
 	actor.requested_run = false
-	actor.attack(true)
-	for tick in 3:
-		await physics_frame
-	check(actor.combo.active(), "Cole can attack with the equipped weapon")
-	actor.attack(false)
 	picker.select(0)
 	picker.item_selected.emit(0)
-	check(not cole.is_processing() and not head.is_visible_in_tree() and md2.is_visible_in_tree(),
-		"Switching to MD2 hides Cole")
+	check(not skin.visible and not skin.is_processing() and md2.visible, character + " suspends when hidden")
+	picker.select(index)
+	picker.item_selected.emit(index)
+	check(actor.get_node(character + "Appearance") == skin and skin.is_processing(), character + " reuses its rig")
 
 
 func check_jade(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: MeshInstance3D) -> void:
