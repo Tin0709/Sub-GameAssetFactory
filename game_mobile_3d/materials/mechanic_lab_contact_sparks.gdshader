@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 
 #include "res://materials/mechanic_lab_neon_palette.gdshaderinc"
+#include "res://materials/mechanic_lab_spark_fan.gdshaderinc"
 
 #include "res://materials/mechanic_lab_box_occlusion.gdshaderinc"
 
@@ -34,7 +35,13 @@ void fragment() {
 	float mask = texture(streak_mask, UV).a;
 	ALBEDO = COLOR.rgb * 3.0;
 	ALPHA = mask * COLOR.a;
-	if (neon) {
+	if ((effect_code & 16) != 0) {
+		int palette = (effect_code >> 1) & 7;
+		vec3 tint = neon ? lab_neon_hue(palette, 1.0 - UV.y) * 1.55 : vec3(3.6, 0.49, 0.032);
+		vec4 streak = lab_spark_fan(UV, tint);
+		ALBEDO = streak.rgb;
+		ALPHA = streak.a * COLOR.a;
+	} else if (neon || (effect_code & 1) != 0) {
 		vec2 p = abs(UV * 2.0 - 1.0);
 		int palette = effect_code >> 1;
 		if ((effect_code & 1) != 0) {
@@ -45,8 +52,9 @@ void fragment() {
 			float ring = 1.0 - smoothstep(0.017, 0.092, abs(facet_radius - 0.59));
 			float halo = 1.0 - smoothstep(0.10, 0.92, radius);
 			float core = 1.0 - smoothstep(0.08, 0.38, cross_ray);
-			ALBEDO = mix(lab_neon_hue(palette, 0.90), vec3(2.46, 2.42, 2.35), core);
-			ALPHA = COLOR.a * max(max(rays, ring * 0.62), halo * 0.48);
+			vec3 tint = neon ? lab_neon_hue(palette, 0.90) : vec3(3.5, 0.60, 0.05);
+			ALBEDO = mix(tint, vec3(4.8, 4.0, 2.4), core);
+			ALPHA = COLOR.a * max(max(rays, neon ? ring * 0.62 : 0.0), halo * 0.48);
 		} else {
 			float taper = 1.0 - smoothstep(0.72, 1.0, p.y);
 			float halo = (1.0 - smoothstep(0.10, 0.98, p.x)) * taper;

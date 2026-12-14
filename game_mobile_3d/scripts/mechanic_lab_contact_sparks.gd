@@ -467,7 +467,7 @@ func _process(delta: float) -> void:
 		_streaks.set_instance_transform(count, Transform3D(basis, local_point))
 		# A small offset retains precision in Compatibility multimeshes.
 		var offset := point - spark.contact_point
-		var effect_code := spark.neon_palette * 2 + int(core)
+		var effect_code := spark.neon_palette * 2 + int(core) + (16 if not spark.fan_ray.is_zero_approx() else 0)
 		_streaks.set_instance_custom_data(count, Color(offset.x, offset.y, offset.z, float(effect_code)))
 		var color := HOT.lerp(COOL, smoothstep(0.42 if spark.lingering_tail else 0.22, 1.0, progress))
 		color.a = spark.peak_opacity * (1.0 - smoothstep(0.54 if spark.lingering_tail else 0.18, 1.0, progress))
