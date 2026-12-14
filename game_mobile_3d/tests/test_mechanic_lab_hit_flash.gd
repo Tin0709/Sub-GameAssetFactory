@@ -636,6 +636,29 @@ func check_crowd_bar_layers() -> void:
 		var wounded := (await read_viewport(viewport)).get_pixel(320, 180)
 		check(full.a > 0.2 and wounded.a > full.a and wounded.a < 0.9,
 			"Nearby wounded targets stay more legible than undamaged neighbours")
+	owners[1].position = Vector3.FORWARD
+	bars.set_bar_health(1, 0.05, 0.1)
+	camera.size = 11.99
+	bars._process(0.0)
+	var near_fill := Color.TRANSPARENT
+	if rendered:
+		near_fill = (await read_viewport(viewport)).get_pixel(320, 180)
+	camera.size = 12.01
+	bars._process(0.0)
+	check(bars._draw_slot(1) < bars._draw_slot(0), "Far translucent bars draw first regardless of spawn order")
+	if rendered:
+		var wide_fill := (await read_viewport(viewport)).get_pixel(320, 180)
+		check(near_fill.r > 0.7 and absf(near_fill.r - wide_fill.r) < 0.02,
+			"Zooming into the crowd pass keeps the nearest health fill in front")
+	owners[1].position = Vector3.BACK
+	bars._process(0.0)
+	check(bars._draw_slot(0) < bars._draw_slot(1), "Passing targets exchange depth priority")
+	camera.rotation.y = PI
+	bars._process(0.0)
+	check(bars._draw_slot(1) < bars._draw_slot(0), "Camera rotation reorders stationary owners")
+	camera.rotation.y = 0.0
+	camera.size = 30.0
+	owners[1].position = Vector3.RIGHT * 3.0
 	bars.mark_direct_hit(owners[0])
 	bars.advance_focus(0.0)
 	bars._process(0.0)
@@ -643,16 +666,16 @@ func check_crowd_bar_layers() -> void:
 		"Draw order protects the target without moving the logical bar")
 	if rendered:
 		var focused := (await read_viewport(viewport)).get_pixel(320, 180)
-		owners[1].position = Vector3.FORWARD
-		bars.set_bar_health(1, 0.05, 0.1)
+		owners[1].position = Vector3.BACK
 		var overlap := (await read_viewport(viewport)).get_pixel(320, 180)
 		check(focused.a > 0.99 and focused.r > 0.5 and focused.is_equal_approx(overlap),
-			"A farther bar registered later cannot wash out the focused bar")
+			"A closer bar cannot wash out the focused bar")
 		bars.set_bar_health(0, 0.4, 0.6)
 		bars.set_bar_health(39, 0.7, 0.9)
 		check(is_equal_approx(bars.multimesh.get_instance_custom_data(39).r, 0.4)
-				and is_equal_approx(bars.multimesh.get_instance_custom_data(0).r, 0.7),
-			"Damage and delayed fills continue to update both swapped slots")
+				and is_equal_approx(bars.multimesh.get_instance_custom_data(bars._draw_slot(39)).r, 0.7)
+				and is_equal_approx(bars.multimesh.get_instance_custom_data(bars._draw_slot(39)).g, 0.9),
+			"Damage and delayed fills follow their owners after sorting")
 	bars.remove_bar(owners[1].bar_slot)
 	bars._process(0.0)
 	check(owners[39].bar_slot == 1 and bars._focused_draw_index == 38, "Removal restores the displaced slot first")
