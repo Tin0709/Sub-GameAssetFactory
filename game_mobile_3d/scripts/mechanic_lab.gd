@@ -3694,7 +3694,10 @@ func _closest_effect_cover(point: Vector3, radius: float, limit: int, receiver :
 		if shape.get("cylinder", false):
 			cylinder_mask |= 1 << index
 		axes.append_array(_unit_box_axes(shape, reference))
-	return {"axes": axes, "cylinder_mask": cylinder_mask} if not axes.is_empty() else {}
+	if axes.is_empty():
+		return {}
+	return {"axes": axes, "cylinder_mask": cylinder_mask,
+		"nearest_distance_squared": candidates[0].distance_squared}
 
 func _effect_cover_distance_squared(shape: Dictionary, point: Vector3) -> float:
 	var pose: Transform3D = shape.transform

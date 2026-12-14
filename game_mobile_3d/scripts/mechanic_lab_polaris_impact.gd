@@ -3,6 +3,7 @@ extends MultiMeshInstance3D
 
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const Fan := preload("res://scripts/mechanic_lab_spark_fan.gd")
+const COMPACT_FAN_SCALE := 0.46
 const SHADER := preload("res://materials/mechanic_lab_polaris_impact.gdshader")
 const CURVE_PATH := "reports/depth/vfx/polaris-impact-curves.private.json"
 const CURVE_HASH := "015f9dceb8c6f2527dc79b457d296164135839fb4db3a15ad588deb9d05cd76e"
@@ -186,13 +187,23 @@ func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: floa
 	var camera := get_viewport().get_camera_3d()
 	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
 	var heading := axis if on_terrain else direction
+	# A prop entering the 3 m query should not halve the entire burst.
+	# Use the nearest surface already measured by the cover selector. Pick
+	# the scale just once so that refreshing cover cannot teleport live tips.
+	var fan_scale := 1.0
+	if on_terrain:
+		fan_scale = COMPACT_FAN_SCALE
+	elif not cover.is_empty() and not cover.axes.is_empty():
+		var clearance := sqrt(float(obstacles.get("nearest_distance_squared", 0.0)))
+		var weight := smoothstep(Fan.MAX_REACH * COMPACT_FAN_SCALE, Fan.MAX_REACH, clearance)
+		fan_scale = lerpf(COMPACT_FAN_SCALE, 1.0, weight)
 	for i in forward_count:
 		var velocity := _cone_direction(axis, 0.2) * _random.randf_range(11.0, 20.0)
 		var spark := _spawn(outside, velocity, -axis * 1.5, Vector2(_random.randf_range(0.08, 0.13), 0.08),
 			_random.randf_range(0.2, 0.4), 9.0, forward_colors, first_step, birth_frame, surface, cover,
 			shown_tick, living_capsule if i == 0 and not on_terrain else null)
 		if i > 0:
-			_set_fan(spark, outside, view, heading, i - 1, surface)
+			_set_fan(spark, outside, view, heading, i - 1, fan_scale)
 	var sphere_count := int(_random.randi_range(4, 5) * spawn_count_scale)
 	for i in sphere_count:
 		var offset := _cone_direction(Vector3.UP, 1.0) * (0.30 * pow(_random.randf(), 1.0 / 3.0))
@@ -215,18 +226,15 @@ func burst(point: Vector3, direction: Vector3, normal: Vector3, first_step: floa
 		var spark := _spawn(spawn_point, velocity, Vector3.DOWN * 1.5, Vector2(_random.randf_range(0.09, 0.13), 0.07),
 			_random.randf_range(0.2, 0.3), 4.0, _sphere_colors, first_step, birth_frame, surface, cover, shown_tick)
 		if i < sphere_count - 1:
-			_set_fan(spark, outside, view, heading, forward_count - 1 + i, surface)
+			_set_fan(spark, outside, view, heading, forward_count - 1 + i, fan_scale)
 
-func _set_fan(spark: Spark, origin: Vector3, view: Basis, heading: Vector3, index: int, surface: Plane) -> void:
+func _set_fan(spark: Spark, origin: Vector3, view: Basis, heading: Vector3, index: int, scale_factor: float) -> void:
 	if index < 0 or index >= Fan.REACH.size():
 		return
 	spark.fan_origin = origin
-	spark.fan_ray = Fan.ray(heading, view, index, spark.velocity.normalized().dot(view.x))
-	# Keep ricochets compact by solid receivers and adjacent cover.
-	if not surface.normal.is_zero_approx() or (not spark.cover.is_empty() and not spark.cover.axes.is_empty()):
-		spark.fan_ray *= 0.46
-	if spark.fan_ray.dot(surface.normal) < 0.0:
-		spark.fan_ray = spark.fan_ray.bounce(surface.normal)
+	spark.fan_ray = Fan.ray(heading, view, index, spark.velocity.normalized().dot(view.x)) * scale_factor
+	if spark.fan_ray.dot(spark.surface.normal) < 0.0:
+		spark.fan_ray = spark.fan_ray.bounce(spark.surface.normal)
 
 func _cone_direction(axis: Vector3, spread: float) -> Vector3:
 	var minimum := cos(PI * _random.randf() * spread) if spread < 1.0 else -1.0
