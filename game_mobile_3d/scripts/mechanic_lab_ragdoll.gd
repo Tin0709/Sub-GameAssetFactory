@@ -2885,7 +2885,16 @@ func _limit_shared_first_contact_lift(lifts: Dictionary[PhysicalBone3D, float],
 
 func _limit_floor_anchor_stretch(lifts: Dictionary[PhysicalBone3D, float], depths: Dictionary[PhysicalBone3D, float],
 		shared_lift: float, slop: float, anchor_limit: float) -> void:
-	super._limit_floor_anchor_stretch(lifts, depths, shared_lift, slop, anchor_limit)
+	# A shared translation cannot stretch any joint. Keep the later
+	# roll redistribution even when the relative correction is zero.
+	var uniform := shared_lift > 0.0 and lifts.is_empty()
+	if uniform:
+		for part: PhysicalBone3D in depths:
+			if depths[part] - slop > shared_lift:
+				uniform = false
+				break
+	if not uniform:
+		super._limit_floor_anchor_stretch(lifts, depths, shared_lift, slop, anchor_limit)
 	if floor_landing_blended or floor_impact_blend <= 0.0 or floor_impact_blend >= EARLY_FLOOR_LIFT_BLEND_END \
 			or shared_lift <= LOCAL_FLOOR_LIFT_START:
 		return
@@ -4720,6 +4729,20 @@ func _swept_arm_hits_box(arm: Transform3D, arm_half: Vector3, motion: Vector3,
 	return true
 
 
+func _head_clear_of_terrain(head: PhysicalBone3D, pose: Transform3D) -> bool:
+	if _anchor_terrain_bounds.is_empty() or head.collision_mask != HANDOFF_TERRAIN_MASK:
+		return false
+	var collider := head.get_child(0) as CollisionShape3D
+	var box := collider.shape as BoxShape3D
+	if box == null:
+		return false
+	var size := box.size
+	var bounds := ((pose * collider.transform) * AABB(-0.5 * size, size)).grow(PROJECTION_COLLISION_MARGIN)
+	for obstacle in _anchor_terrain_bounds:
+		if bounds.intersects(obstacle):
+			return false
+	return true
+
 func _recover_leading_head_wall_overlap() -> void:
 	var head: PhysicalBone3D = bodies.Head
 	var state := PhysicsServer3D.body_get_direct_state(head.get_rid())
@@ -4728,6 +4751,8 @@ func _recover_leading_head_wall_overlap() -> void:
 	var velocity := state.linear_velocity
 	var travel := Vector2(velocity.x, velocity.z) * state.step
 	if travel.length_squared() <= TERRAIN_DEEP_OVERLAP ** 2:
+		return
+	if _head_clear_of_terrain(head, state.transform):
 		return
 	var chest: PhysicalBone3D = bodies.Chest
 	var core := PhysicsServer3D.body_get_direct_state(chest.get_rid())
