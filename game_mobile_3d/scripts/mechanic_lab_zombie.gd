@@ -176,6 +176,8 @@ const STALLED_GAIT_TRAVEL_SQUARED := 0.035 * 0.035
 const STALLED_GAIT_CLEAR_SPEED_SQUARED := 0.5 * 0.5
 const STALLED_GAIT_RELEASE_MIN_PAUSE := 0.10
 const STALLED_GAIT_RELEASE_TURN_TIME := 0.06
+# One baby walk cycle. Adult MD2 loops last over 1.5 s, well past a brief queue.
+const LAB_MD2_STEP_MEMORY := 0.40
 const BLOCKER_MOVE_DISTANCE_SQUARED := 0.025 * 0.025
 const WALK_DESTINATION_MOVE_DISTANCE_SQUARED := 0.10 * 0.10
 const MELEE_RANGE := 1.36
@@ -2221,10 +2223,11 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 			_standing_while_blocked = false
 			_play_gait()
 			# A short queue at a wall should not restart every actor on the same
-			# foot. Seek before the distance clock samples contacts for this tick.
+			# foot. Restore before sampling this tick's step contact interval.
 			if _blocked_stride_clip != &"" and animation.current_animation == _blocked_stride_clip:
 				var wait_ticks := Engine.get_physics_frames() - _blocked_stride_tick
-				if wait_ticks < animation.current_animation_length * Engine.physics_ticks_per_second:
+				var window := LAB_MD2_STEP_MEMORY if _blocked_stride_clip in WALK_CLIPS else animation.current_animation_length
+				if wait_ticks < window * Engine.physics_ticks_per_second:
 					animation.seek(_blocked_stride_phase)
 			_blocked_stride_clip = &""
 		return
@@ -2260,7 +2263,7 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 		# Keep the blocked movement retries active while the visible pose settles.
 		_standing_while_blocked = true
 		var clip := animation.current_animation
-		if clip == ActionsStuff.MOVE or clip == ActionsStuff.PURSUIT:
+		if clip == ActionsStuff.MOVE or clip == ActionsStuff.PURSUIT or clip in WALK_CLIPS:
 			flush_lab_background_pose()
 			_blocked_stride_clip = clip
 			_blocked_stride_phase = animation.current_animation_position
