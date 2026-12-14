@@ -78,7 +78,7 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 			if mix < 0.01:
 				continue
 			var delay := (path - source.distance_to(ear)) / SPEED
-			_emit(host, pulse, at, gain - 9.5 + linear_to_db(mix), bus, delay)
+			_emit(used, host, pulse, at, gain - 9.5 + linear_to_db(mix), bus, delay)
 			used += 1
 			if used >= MAX_RETURNS:
 				return
@@ -89,21 +89,18 @@ func _blocked(face: AABB, source: Vector3, ear: Vector3, at: Vector3) -> bool:
 			return true
 	return false
 
-func _emit(host: Node3D, pulse: AudioStreamWAV, at: Vector3, gain: float, bus: StringName, delay: float) -> void:
-	var voice: AudioStreamPlayer3D
-	for slot in _voices:
-		if not slot.playing:
-			voice = slot
-			break
-	if voice == null:
-		if _voices.size() >= MAX_RETURNS:
-			return
-		voice = AudioStreamPlayer3D.new()
-		voice.unit_size = 2.0
-		voice.max_distance = 10.0
-		voice.attenuation_filter_db = 0.0
-		host.add_child(voice)
-		_voices.append(voice)
+func _emit(slot: int, host: Node3D, pulse: AudioStreamWAV, at: Vector3, gain: float, bus: StringName, delay: float) -> void:
+	# The mixer can report the previous pulse as playing for another buffer.
+	# Assign each face its own slot this tick and prioritize the new onset.
+	if slot == _voices.size():
+		var player := AudioStreamPlayer3D.new()
+		player.unit_size = 2.0
+		player.max_distance = 10.0
+		player.attenuation_filter_db = 0.0
+		host.add_child(player)
+		_voices.append(player)
+	var voice := _voices[slot]
+	voice.stop()
 	voice.global_position = at
 	voice.stream = pulse
 	voice.bus = bus

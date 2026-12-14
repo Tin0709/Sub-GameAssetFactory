@@ -84,15 +84,20 @@ func run() -> void:
 		var before: int = lab._rifle.shots
 		key(true)
 		var peak_count := 0
+		var returns := {}
 		for tick in 41:
 			await physics_frame
 			peak_count = maxi(peak_count, active())
+			for voice in audio.reflections._voices:
+				if voice.playing and voice.has_stream_playback():
+					returns[voice.get_stream_playback().get_instance_id()] = true
 		key(false)
 		var count: int = lab._rifle.shots - before
 		var peak := 0.0
 		for frame in meter.get_buffer(meter.get_frames_available()):
 			peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
-		print(label, " events=", count, " wall voices=", peak_count, " mix peak=", peak)
+		print(label, " events=", count, " returns=", returns.size(), " wall voices=", peak_count, " mix peak=", peak)
+		check(returns.size() == 2 * count, label + " both returns start for every corner event")
 		check(count >= 3 and peak_count == 2 and audio.reflections._voices.size() == 2, "bounded live volley")
 		check(peak > 0.02 and peak < 0.95, "headroom")
 		await create_timer(0.32).timeout
