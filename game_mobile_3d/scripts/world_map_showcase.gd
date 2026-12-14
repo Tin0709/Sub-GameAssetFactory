@@ -4942,9 +4942,9 @@ func end_environment_edit()->void:
 func set_hour(value:float)->void:
 	if not is_finite(value):
 		return
-	_queued_hour = INF
-	if phase_finish != null:
-		phase_finish.preparing_hour = false
+	if is_finite(_queued_hour):
+		_queued_hour = INF
+		phase_finish.cancel_hour_change()
 	hour=fposmod(value,24.)
 	if not _flat_lab and level != null and level.get("biome_controller") != null:
 		level.biome_controller.refresh()
@@ -4960,10 +4960,12 @@ func next_shortcut_hour() -> float:
 	return DayNight.next_hour(_queued_hour if is_finite(_queued_hour) else hour, TIME_SHORTCUT_HOURS)
 
 func _choose_hour(value: float) -> void:
+	if not is_finite(value):
+		return
 	var previous := _queued_hour if is_finite(_queued_hour) else hour
 	if not is_equal_approx(previous, value):
 		_settings.remember_edit(_choose_hour.bind(previous))
-	if not _flat_lab and phase_finish != null and phase_finish.prepare_hour_change(value):
+	if not _flat_lab and phase_finish != null and is_processing() and phase_finish.prepare_hour_change(value):
 		_queued_hour = value
 		return
 	set_hour(value)

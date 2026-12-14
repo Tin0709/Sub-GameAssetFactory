@@ -10,7 +10,10 @@ var REFERENCE: Script
 var _source_reference: Script
 var requested:=true
 var active:=false
-var preparing_hour := false
+# The normal exposure setup spans three rendered frames. A suspended viewport
+# or a detached compositor must never hold a manual time selection indefinitely.
+const HOUR_PREPARE_LIMIT := 8
+var _preparation_deadline := -1
 var edge_softening: bool:
  get: return showcase != null and showcase._lighting_scale(&"display_edge_strength") > 0.
 var source_order:=false
@@ -120,6 +123,7 @@ func _release_reference_programs() -> void:
   RenderingServer.call_on_render_thread(func(): programs.release_on_render_thread())
   _reference_programs = null
 func _fail(message:String)->void:
+ cancel_hour_change()
  last_error=message;requested=false;release()
  if toggle!=null:toggle.set_pressed_no_signal(false)
 
@@ -128,12 +132,19 @@ func _fail(message:String)->void:
 func prepare_hour_change(target: float) -> bool:
  if phase_weight(showcase.hour) > 0. or phase_weight(target) <= 0. or not requested:
   return false
- preparing_hour = true
+ if _preparation_deadline >= 0:
+  return true
+ if _native != null or not is_processing():
+  return false
+ _preparation_deadline = Engine.get_process_frames() + HOUR_PREPARE_LIMIT
  refresh()
- return preparing_hour
+ return _preparation_deadline >= 0
+
+func cancel_hour_change() -> void:
+ _preparation_deadline = -1
 
 func waiting_for_hour() -> bool:
- if not preparing_hour or _native == null or _effect == null:
+ if Engine.get_process_frames() >= _preparation_deadline or _native == null or _effect == null:
   return false
  var state: Dictionary = _effect.snapshot()
  var exposure: Dictionary = _native.snapshot()
@@ -152,7 +163,8 @@ func refresh()->void:
  var eligible:bool=requested and compatible and available()and showcase.forest_active()and showcase.atmosphere_review=="combined"and showcase.coupled_bloom and not env.glow_enabled and level.look.day_finish_active()and level.look.local_exposure_active()and level.get_viewport().use_hdr_2d and level.get_viewport().screen_space_aa==Viewport.SCREEN_SPACE_AA_DISABLED
  var compositor:Compositor=level.look._exposure_compositor
  if not eligible or weight > 0.:
-  preparing_hour = false
+  cancel_hour_change()
+ var preparing_hour := _preparation_deadline >= 0
  var wanted := eligible and (weight > 0. or preparing_hour)
  if _effect!=null and(not wanted or effect!=_effect or compositor!=_compositor):
   release(eligible and weight == 0. and effect == _effect and compositor == _compositor)
