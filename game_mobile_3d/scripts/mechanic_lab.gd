@@ -3600,14 +3600,13 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 		# The player footprint can fill the shader slots with shapes the
 		# sparks cannot reach. Include both queued and already visible contacts.
 		var spark_bounds := _contact_sparks.extend_wall_search(contact_bounds)
-		if spark_bounds.has_volume() and not spark_bounds.is_equal_approx(_spark_wall_bounds):
+		if spark_bounds.has_volume():
 			_spark_wall_bounds = spark_bounds
-			hits = _query_spark_walls(spark_bounds)
-		if spark_bounds.has_volume() and not hits.is_empty():
-			# Dense cover prioritizes the contact neighbourhood over distant tips.
-			_spark_wall_origins = _contact_sparks.wall_search_origins(point)
-			if hits.size() == ContactSparks.MAX_WALL_BOXES:
-				hits = _query_spark_walls(spark_bounds, SPARK_WALL_CANDIDATE_LIMIT)
+			# Query past the shader limit once. A complete list can clip the
+			# long tips normally, even when it fills the last shader slot.
+			hits = _query_spark_walls(spark_bounds, SPARK_WALL_CANDIDATE_LIMIT)
+			if hits.size() > ContactSparks.MAX_WALL_BOXES:
+				_spark_wall_origins = _contact_sparks.wall_search_origins(point)
 	# A full broad query may just mean there is clutter near the player.
 	# Restrict the fan only when the shader cannot see all potential blockers.
 	var incomplete := hits.size() == SPARK_WALL_CANDIDATE_LIMIT
