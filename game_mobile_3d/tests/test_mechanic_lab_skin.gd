@@ -279,14 +279,16 @@ func check_jade(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: 
 		actor.requested_run = state == "Run"
 		var hair_samples: Array[Quaternion] = []
 		var sash_samples: Array[Quaternion] = []
-		for tick in 64:
+		# Sample a whole loop after the transition, including the quiet idle hold.
+		var seconds := 80.0 / 30.0 if state == "Idle" else 1.0
+		for tick in 20 + ceili(seconds * Engine.physics_ticks_per_second):
 			await physics_frame
 			await process_frame
 			if tick >= 20:
 				# The Blender idle and walk clips keep HairRoot stationary.
 				hair_samples.append(rig.get_bone_pose_rotation(rig.find_bone("HairFlow")))
 				sash_samples.append(rig.get_bone_pose_rotation(rig.find_bone("SashLong")))
-		check(deltas(hair_samples) > 0.003 and deltas(sash_samples) > 0.003,
+		check(actor.active_clip == state and deltas(hair_samples) > 0.003 and deltas(sash_samples) > 0.003,
 			"Hair and ties animate in " + state)
 		var head := rig.get_bone_global_pose(rig.find_bone("J_Head"))
 		for side in ["L", "R"]:
