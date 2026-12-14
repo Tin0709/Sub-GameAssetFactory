@@ -21,9 +21,10 @@ func run() -> void:
 	if picker == null:
 		quit(1)
 		return
-	check(picker.item_count == 4 and picker.get_item_text(0).contains("MD2")
+	check(picker.item_count == 5 and picker.get_item_text(0).contains("MD2")
 		and picker.get_item_text(1).contains("Kai") and picker.get_item_text(2).contains("Hank")
-		and picker.get_item_text(3).contains("Cole"), "MD2, Kai, Hank and Cole are available in the selector")
+		and picker.get_item_text(3).contains("Cole") and picker.get_item_text(4).contains("Jade"),
+		"Jade is appended without changing existing skin IDs")
 	check(picker.selected == 0, "Lab still opens on the existing MD2 appearance")
 	var actor: CharacterBody3D = lab.player
 	var rig: Skeleton3D = actor.skeleton
@@ -122,6 +123,7 @@ func run() -> void:
 	check(not picker.disabled and picker.selected == 1 and kai.visible, "Respawn keeps Kai and enables the skin selector")
 	await check_hank(lab, picker, actor, md2, kai)
 	await check_cole(lab, picker, actor, md2)
+	await check_jade(lab, picker, actor, md2)
 	lab.free()
 	print("MECHANIC_LAB_SKIN failures=", failures)
 	quit(int(not failures.is_empty()))
@@ -245,6 +247,60 @@ func check_cole(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: 
 	picker.item_selected.emit(0)
 	check(not cole.is_processing() and not head.is_visible_in_tree() and md2.is_visible_in_tree(),
 		"Switching to MD2 hides Cole")
+
+
+func check_jade(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: MeshInstance3D) -> void:
+	var index := picker.get_item_index(lab.PlayerSkin.JADE)
+	check(index >= 0 and not picker.is_item_disabled(index), "The private Jade export enables her option")
+	if index < 0 or picker.is_item_disabled(index):
+		return
+	var serial: int = actor.combo.serial
+	var health: int = lab.player_health
+	picker.select(index)
+	picker.item_selected.emit(index)
+	var jade := actor.get_node_or_null("JadeAppearance") as Node3D
+	check(jade != null and jade.is_visible_in_tree() and not md2.visible
+		and actor.combo.serial == serial and lab.player_health == health, "Jade swaps in during combat")
+	if jade == null:
+		return
+	var rig := jade.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var body := jade.find_child("JadeBody", true, false) as MeshInstance3D
+	var hair := jade.find_child("JadeHair", true, false) as MeshInstance3D
+	var sash := jade.find_child("JadeSash", true, false) as MeshInstance3D
+	check(rig.get_bone_count() == 44 and jade.find_child("JadeFringe", true, false) != null
+		and uses_bone(hair, rig, &"HairFlow") and uses_bone(sash, rig, &"SashLongTip")
+		and uses_bone(body, rig, &"J_Mouth"), "Jade keeps her face and articulated hair and ties")
+	var pixels := body.get_active_material(0) as StandardMaterial3D
+	check(pixels.albedo_texture.get_size() == Vector2(64, 64) and pixels.roughness_texture != null
+		and pixels.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST, "Jade retains the 64px skin and roughness")
+	lab.reset_player()
+	for state in ["Idle", "Walk", "Run"]:
+		actor.requested_direction = Vector2.ZERO if state == "Idle" else Vector2.RIGHT
+		actor.requested_run = state == "Run"
+		var hair_samples: Array[Quaternion] = []
+		var sash_samples: Array[Quaternion] = []
+		for tick in 64:
+			await physics_frame
+			await process_frame
+			if tick >= 20:
+				hair_samples.append(rig.get_bone_pose_rotation(rig.find_bone("HairRoot")))
+				sash_samples.append(rig.get_bone_pose_rotation(rig.find_bone("SashLong")))
+		check(deltas(hair_samples) > 0.003 and deltas(sash_samples) > 0.003,
+			"Hair and ties animate in " + state)
+		var head := rig.get_bone_global_pose(rig.find_bone("J_Head"))
+		for side in ["L", "R"]:
+			var eye := rig.get_bone_global_pose(rig.find_bone("J_" + side + "_EyeIris"))
+			var relative := head.affine_inverse() * eye.origin
+			check(absf(relative.z + 0.09079) < 0.003 and absf(relative.y - 0.25568) < 0.003,
+				"Jade's " + side + " eye stays below her fringe in " + state)
+	actor.requested_direction = Vector2.ZERO
+	actor.requested_run = false
+	picker.select(0)
+	picker.item_selected.emit(0)
+	check(not jade.is_processing() and not jade.visible and md2.visible, "Hidden Jade stops processing")
+	picker.select(index)
+	picker.item_selected.emit(index)
+	check(actor.get_node("JadeAppearance") == jade and jade.is_processing(), "Selecting Jade reuses one rig")
 
 
 func deltas(values: Array[Quaternion]) -> float:
