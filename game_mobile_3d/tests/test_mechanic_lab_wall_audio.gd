@@ -67,7 +67,7 @@ func run() -> void:
 		play_at(NEAR)
 		check(active() == 1, "one reflection")
 		if active() == 1:
-			var voice = audio.reflections._voices[0]
+			var voice = audio.reflections._voices.filter(func(v): return v.playing)[0]
 			check(voice.global_position.is_equal_approx(Vector3(-2.6, 1.4, -4.5)), "point on stone face")
 			check(voice.bus == AudioServer.get_bus_name(bus), "uses live weapon slider")
 		check(lab._select_arena_layout(2) and active() == 0, "layout clears old field")
@@ -98,7 +98,7 @@ func run() -> void:
 			peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
 		print(label, " events=", count, " returns=", returns.size(), " wall voices=", peak_count, " mix peak=", peak)
 		check(returns.size() == 2 * count, label + " both returns start for every corner event")
-		check(count >= 3 and peak_count == 2 and audio.reflections._voices.size() == 2, "bounded live volley")
+		check(count >= 3 and peak_count == 2 and audio.reflections._voices.size() == 4, "bounded live volley")
 		check(peak > 0.02 and peak < 0.95, "headroom")
 		await create_timer(0.32).timeout
 		check(active() == 0 and audio._space_current.playing, "only the late field remains")

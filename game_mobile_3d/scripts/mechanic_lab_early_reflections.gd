@@ -10,6 +10,7 @@ const MAX_RETURNS := 2
 
 var _walls: Array[AABB] = []
 var _voices: Array[AudioStreamPlayer3D] = []
+var _bank := 0
 
 static func prepare(onset: AudioStreamWAV) -> void:
 	if onset.format != AudioStreamWAV.FORMAT_16_BITS or not onset.stereo or onset.mix_rate != 48000:
@@ -46,6 +47,7 @@ func set_walls(bounds: Array[AABB]) -> void:
 	_walls = bounds
 
 func clear() -> void:
+	_bank = 0
 	for voice in _voices:
 		voice.stop()
 		voice.stream = null
@@ -55,6 +57,7 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 		return
 	var pulse: AudioStreamWAV = onset.get_meta(&"lab_wall_pulse")
 	var used := 0
+	_bank = 1 - _bank
 	for box in _walls:
 		# Mirror the source across each facing vertical plane. The path is
 		# valid only when the specular point lies on a visible finite face.
@@ -90,17 +93,18 @@ func _blocked(face: AABB, source: Vector3, ear: Vector3, at: Vector3) -> bool:
 	return false
 
 func _emit(slot: int, host: Node3D, pulse: AudioStreamWAV, at: Vector3, gain: float, bus: StringName, delay: float) -> void:
-	# The mixer can report the previous pulse as playing for another buffer.
-	# Assign each face its own slot this tick and prioritize the new onset.
-	if slot == _voices.size():
+	# Stopping and immediately replaying the same spatial player can drop
+	# a return at a mix boundary. Alternate players, keeping one live per face.
+	var first := slot * 2
+	while _voices.size() < first + 2:
 		var player := AudioStreamPlayer3D.new()
 		player.unit_size = 2.0
 		player.max_distance = 10.0
 		player.attenuation_filter_db = 0.0
 		host.add_child(player)
 		_voices.append(player)
-	var voice := _voices[slot]
-	voice.stop()
+	_voices[first + 1 - _bank].stop()
+	var voice := _voices[first + _bank]
 	voice.global_position = at
 	voice.stream = pulse
 	voice.bus = bus
