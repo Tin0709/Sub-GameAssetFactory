@@ -287,6 +287,7 @@ func run() -> void:
 	await check_crowd_sparks()
 	await check_splash_surface_sparks()
 	await check_spark_wall_reach()
+	await check_remote_spark_clutter()
 	await check_split_spark_cover()
 	await check_single_spark_cover_priority()
 	check_visible_blade_capsule_origin()
@@ -1838,6 +1839,26 @@ func check_spark_wall_reach() -> void:
 	lab._spark_wall_frame = -1
 	lab._sample_spark_walls()
 	check(sparks._wall_box_count == 0, "Expired sparks release their search area")
+	lab.free()
+
+func check_remote_spark_clutter() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await ticks(18)
+	var point: Vector3 = lab.player.global_position + Vector3.UP
+	for index in 12:
+		add_spark_test_box(lab, point + Vector3(4.5, 0, index * 0.2 - 1.1), Vector3.ONE * 0.12)
+	await ticks(3)
+	var sparks: ContactSparks = lab._contact_sparks
+	lab._sample_spark_walls(point)
+	check(sparks._wall_box_count == 0 and not sparks._dense_cover,
+		"Clutter outside the full burst cannot force compact cover after the broad query fills")
+	var nearby := add_spark_test_box(lab, point + Vector3.RIGHT, Vector3.ONE * 0.2)
+	await ticks(3)
+	lab._sample_spark_walls(point)
+	check(sparks._wall_box_count == 1 and not sparks._dense_cover and has_spark_cover_at(sparks, nearby.global_position),
+		"A complete tight query keeps the local blocker without shortening the whole burst")
 	lab.free()
 
 func check_split_spark_cover() -> void:
