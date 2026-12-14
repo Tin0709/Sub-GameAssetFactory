@@ -11,6 +11,9 @@ static func ray(axis: Vector3, view: Basis, index: int, variation: float) -> Vec
 	var forward := axis.slide(view.z).normalized()
 	if forward.is_zero_approx():
 		forward = view.y
+	# Retain depth travel when a strike is nearly parallel to the camera.
+	# A purely screen-aligned fan would skate along nearby walls.
+	forward = forward.lerp(axis.normalized(), 0.47).normalized()
 	var angle: float = ANGLES[index] + variation * 0.055
 	return forward.rotated(view.z, angle) * REACH[index] * (0.93 + 0.07 * variation)
 

@@ -222,6 +222,9 @@ func _set_fan(spark: Spark, origin: Vector3, view: Basis, heading: Vector3, inde
 		return
 	spark.fan_origin = origin
 	spark.fan_ray = Fan.ray(heading, view, index, spark.velocity.normalized().dot(view.x))
+	# Keep ricochets compact by solid receivers and adjacent cover.
+	if not surface.normal.is_zero_approx() or (not spark.cover.is_empty() and not spark.cover.axes.is_empty()):
+		spark.fan_ray *= 0.46
 	if spark.fan_ray.dot(surface.normal) < 0.0:
 		spark.fan_ray = spark.fan_ray.bounce(surface.normal)
 

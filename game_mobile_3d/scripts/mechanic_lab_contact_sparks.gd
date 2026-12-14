@@ -338,7 +338,7 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
 	var heading := bias if not bias.is_zero_approx() else attack_direction
 	# Keep the compact secondary splashes and the last free-moving fleck.
-	var fan_count := mini(_sparks_per_contact - 1, Fan.REACH.size()) if peak_opacity == 1.0 else 0
+	var fan_count := mini(_sparks_per_contact - 2, Fan.REACH.size()) if peak_opacity == 1.0 else 0
 	for i in _sparks_per_contact:
 		var yaw := angle + TAU * float(i) / _sparks_per_contact + _random.randf_range(-0.17, 0.17)
 		var outward := Vector3(cos(yaw), _random.randf_range(-0.42, 0.8), sin(yaw))
