@@ -14,9 +14,11 @@ uniform float shape_weight : hint_range(0.0, 1.0) = 0.0;
 void vertex() {
 	vec4 view_vertex = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec4 clip = PROJECTION_MATRIX * view_vertex;
-	// Test a modest gap to avoid showing the player's hidden surfaces through the player.
-	// Keep the actual silhouette position and size.
-	vec4 nearer = PROJECTION_MATRIX * (view_vertex + vec4(0.0, 0.0, 0.8, 0.0));
+	// The visible pass already protects exposed skin with stencil 121.
+	// Bias only near-coincident samples. A body-sized gap loses the cue
+	// when a jumping player is just behind the front plane of a leaf block.
+	const float contact_bias = 0.025;
+	vec4 nearer = PROJECTION_MATRIX * (view_vertex + vec4(0.0, 0.0, contact_bias, 0.0));
 	POSITION = vec4(clip.xy, (nearer.z / nearer.w) * clip.w, clip.w);
 }
 
