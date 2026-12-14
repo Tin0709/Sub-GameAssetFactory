@@ -1,14 +1,20 @@
 extends Node3D
-## Jade's body and expression joints follow the presented player pose.
-## Only the hair and waist ties sample the private Blender actions.
+## Body and expression joints follow the presented player pose.
+## Only accessory joints sample the private Blender actions.
 
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
-const MODEL := "blender/jade_skin_v001/Jade_MechanicLab.glb"
-const SHA256 := "cf21070f562435536ac74f797b43271d6e832feb9206ea6add11b4fb0560efb8"
+const CHECKSUMS := {
+	"Jade": "cf21070f562435536ac74f797b43271d6e832feb9206ea6add11b4fb0560efb8",
+	"Rex": "d2081520f9f3d9a5f323131f2da39068f7574f2ad24d3e4c2d907b1b855919cb",
+	"Jake": "d4ccb56cd3644340cd2a169bfc933e12d7f9f043cdd8cea1ce6eca00638c33c3",
+	"Rowan": "6eb585660cbd5e5f9e4a19611ef759052206597e3614c22023d2bb4d490e0f9f",
+	"Finn": "616966f27dd44184544aa13422a20664a3280b5f2409ac86d22d94092f060860",
+}
 const CLIPS := [&"Idle", &"Walk", &"Run"]
-# Jade's three Blender actions place both eyes one texel lower than the
-# common bind pose, with a small clearance in front of the face.
-const EYE_OFFSET := Vector3(0.0, 0.00568, 0.0625)
+# Head-local offsets from the Blender actions, relative to the shared bind pose.
+const JADE_EYES := Vector3(0.0, 0.00568, 0.0625)
+const EYES_AND_BROWS := Vector3(0.0, 0.093, 1.0) / 16.0
+const MOUTH := Vector3(0.0, 0.093, 0.89) / 16.0
 enum { IDLE, WALK, RUN }
 
 var meshes: Array[MeshInstance3D] = []
@@ -17,7 +23,7 @@ var _rig: Skeleton3D
 var _body := PackedInt32Array()
 var _sources := PackedInt32Array()
 var _parents := PackedInt32Array()
-var _eyes := PackedInt32Array()
+var _face_offsets: Dictionary[int, Vector3] = {}
 var _head := -1
 var _extras := PackedInt32Array()
 var _clips: Array[Animation] = []
@@ -26,12 +32,20 @@ var _stride := 0.0
 var _run := 0.0
 
 
-static func source_available() -> bool:
-	return OS.has_feature("editor") and FileAccess.file_exists(Source.research_root().path_join(MODEL))
+static func model_path(character: String) -> String:
+	var folder := "jade_skin_v001" if character == "Jade" else "lab_survivors_v001"
+	return "blender/%s/%s_MechanicLab.glb" % [folder, character]
 
 
-func setup(actor: CharacterBody3D) -> bool:
-	var path := Source.verified_path(Source.research_root(), MODEL, SHA256)
+static func source_available(character: String) -> bool:
+	return OS.has_feature("editor") and CHECKSUMS.has(character) \
+		and FileAccess.file_exists(Source.research_root().path_join(model_path(character)))
+
+
+func setup(actor: CharacterBody3D, character: String) -> bool:
+	if not CHECKSUMS.has(character):
+		return false
+	var path := Source.verified_path(Source.research_root(), model_path(character), CHECKSUMS[character])
 	if path.is_empty():
 		return false
 	var asset: Node3D = actor.load_private_model(path)
@@ -40,13 +54,17 @@ func setup(actor: CharacterBody3D) -> bool:
 	add_child(asset)
 	var rigs := asset.find_children("*", "Skeleton3D", true, false)
 	var players := asset.find_children("*", "AnimationPlayer", true, false)
-	if rigs.size() != 1 or players.size() != 1:
+	if rigs.size() != 1:
 		return false
 	_actor = actor
 	_rig = rigs[0] as Skeleton3D
-	if not _bind_pose(actor.skeleton) or not _bind_clips(players[0]):
+	var jade := character == "Jade"
+	if not _bind_pose(actor.skeleton, jade):
 		return false
-	players[0].free()
+	if not _extras.is_empty() and (players.size() != 1 or not _bind_clips(players[0])):
+		return false
+	for player in players:
+		player.free()
 	for mesh: MeshInstance3D in asset.find_children("*", "MeshInstance3D", true, false):
 		if mesh.mesh == null or mesh.skin == null or mesh.get_node_or_null(mesh.skeleton) != _rig:
 			return false
@@ -60,9 +78,9 @@ func setup(actor: CharacterBody3D) -> bool:
 				material.texture_repeat = false
 				material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 				material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if meshes.size() != 4:
+	if meshes.size() != (4 if jade else 3):
 		return false
-	name = "JadeAppearance"
+	name = character + "Appearance"
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	process_priority = actor.process_priority + 1
@@ -72,11 +90,11 @@ func setup(actor: CharacterBody3D) -> bool:
 	return true
 
 
-func _bind_pose(source: Skeleton3D) -> bool:
+func _bind_pose(source: Skeleton3D, jade: bool) -> bool:
 	_head = source.find_bone(&"J_Head")
 	for bone in _rig.get_bone_count():
 		var joint := _rig.get_bone_name(bone)
-		if joint.begins_with("Hair") or joint.begins_with("Sash"):
+		if not joint.begins_with("J_"):
 			_extras.append(bone)
 			continue
 		# These unweighted branches can have zero scale in ranged poses.
@@ -93,8 +111,12 @@ func _bind_pose(source: Skeleton3D) -> bool:
 		_sources.append(index)
 		_parents.append(parent_index)
 		if joint in [&"J_L_EyeIris", &"J_R_EyeIris"]:
-			_eyes.append(bone)
-	return _extras.size() == 12 and _head >= 0 and _eyes.size() == 2
+			_face_offsets[bone] = JADE_EYES if jade else EYES_AND_BROWS
+		elif not jade and joint in [&"J_L_Eyebrow", &"J_R_Eyebrow"]:
+			_face_offsets[bone] = EYES_AND_BROWS
+		elif not jade and joint == &"J_Mouth":
+			_face_offsets[bone] = MOUTH
+	return _head >= 0 and _face_offsets.size() == (2 if jade else 5)
 
 
 func _bind_clips(player: AnimationPlayer) -> bool:
@@ -140,10 +162,12 @@ func _update_pose(blend_step: float) -> void:
 	for i in _body.size():
 		var parent: Transform3D = world if _parents[i] < 0 else presenter.display_world[_parents[i]]
 		var pose: Transform3D = presenter.display_world[_sources[i]]
-		if _body[i] in _eyes:
-			pose.origin += head.basis * EYE_OFFSET
+		if _face_offsets.has(_body[i]):
+			pose.origin += head.basis * _face_offsets[_body[i]]
 		_rig.set_bone_pose(_body[i], parent.affine_inverse() * pose)
 
+	if _extras.is_empty():
+		return
 	var speed: float = _actor.current_speed if _actor.is_on_floor() and not _actor.is_dead else 0.0
 	_stride = move_toward(_stride, smoothstep(0.0, _actor.walk_speed * 0.8, speed), blend_step)
 	_run = move_toward(_run, smoothstep(_actor.walk_speed + 0.01, _actor.run_speed * 0.9, speed), blend_step)
