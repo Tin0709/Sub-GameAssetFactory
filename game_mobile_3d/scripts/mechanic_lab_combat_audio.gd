@@ -1107,10 +1107,10 @@ func _zombie_listener_position() -> Vector3:
 static func _audibility_cost(point: Vector3, ear: Vector3, radius: float, acoustics: MobSound,
 		worst := INF) -> float:
 	var squared := point.distance_squared_to(ear)
-	if squared > radius * radius:
-		return INF
 	if acoustics == null or acoustics.walls.is_empty():
 		return squared
+	if squared > radius * radius:
+		return INF
 	var meters := sqrt(squared)
 	var level := (1.0 - meters / radius) * SPATIAL_UNIT_SIZE / maxf(SPATIAL_UNIT_SIZE, meters)
 	# A blocked cue cannot improve on its unobstructed level.
