@@ -76,6 +76,20 @@ func check_priority() -> void:
 	check(reused.attenuation_filter_db == 0.0 and reused.max_db == -9.0 and not audio.mob_sound._dry.has(reused),
 		"borrowed voice does not inherit occlusion")
 
+func check_next_tick() -> void:
+	# Spawn batches can straddle a frame boundary. A fresh, clear reaction
+	# should replace a quiet, hidden peer and survive the reverse case.
+	for entering in [true, false]:
+		audio.reset()
+		var first := HIDDEN if entering else OPEN
+		var next := OPEN if entering else HIDDEN
+		for i in 3:
+			audio.zombie_reaction(first + Vector3.UP + Vector3.RIGHT * 0.1 * i, true)
+		audio.flush_zombie_combat_cues()
+		var frame := Engine.get_physics_frames() + 1
+		var replaced := audio._play(&"death", next + Vector3.UP, Sound.DEATH_GAIN_DB, frame)
+		check((replaced != null) == entering, "next tick reaction favors audibility, clear incoming=" + str(entering))
+
 func check_motion() -> void:
 	audio.reset()
 	# Move past the finite end of the rear wall during a sustained idle.
@@ -127,6 +141,7 @@ func run() -> void:
 	check(behind < dry - 7.0 and behind > dry - 15.0, "muffled crowd")
 	check(absf(open_warning - direct) < 0.2, "unobstructed warning unchanged")
 	check_priority()
+	check_next_tick()
 	check_motion()
 	lab.player.global_position = Vector3.ZERO
 	await physics_frame
