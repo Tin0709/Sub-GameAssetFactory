@@ -6,6 +6,9 @@ const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const MODEL := "blender/jade_skin_v001/Jade_MechanicLab.glb"
 const SHA256 := "cf21070f562435536ac74f797b43271d6e832feb9206ea6add11b4fb0560efb8"
 const CLIPS := [&"Idle", &"Walk", &"Run"]
+# Jade's three Blender actions place both eyes one texel lower than the
+# common bind pose, with a small clearance in front of the face.
+const EYE_OFFSET := Vector3(0.0, 0.00568, 0.0625)
 enum { IDLE, WALK, RUN }
 
 var meshes: Array[MeshInstance3D] = []
@@ -14,6 +17,8 @@ var _rig: Skeleton3D
 var _body := PackedInt32Array()
 var _sources := PackedInt32Array()
 var _parents := PackedInt32Array()
+var _eyes := PackedInt32Array()
+var _head := -1
 var _extras := PackedInt32Array()
 var _clips: Array[Animation] = []
 var _tracks: Array[PackedInt32Array] = []
@@ -68,6 +73,7 @@ func setup(actor: CharacterBody3D) -> bool:
 
 
 func _bind_pose(source: Skeleton3D) -> bool:
+	_head = source.find_bone(&"J_Head")
 	for bone in _rig.get_bone_count():
 		var joint := _rig.get_bone_name(bone)
 		if joint.begins_with("Hair") or joint.begins_with("Sash"):
@@ -86,7 +92,9 @@ func _bind_pose(source: Skeleton3D) -> bool:
 		_body.append(bone)
 		_sources.append(index)
 		_parents.append(parent_index)
-	return _extras.size() == 12
+		if joint in [&"J_L_EyeIris", &"J_R_EyeIris"]:
+			_eyes.append(bone)
+	return _extras.size() == 12 and _head >= 0 and _eyes.size() == 2
 
 
 func _bind_clips(player: AnimationPlayer) -> bool:
@@ -126,11 +134,14 @@ func _update_pose(blend_step: float) -> void:
 	var previous: Transform3D = presenter.previous.rig
 	var world := previous.interpolate_with(presenter.current.rig, presenter.render_alpha)
 	global_transform = world
+	var head: Transform3D = presenter.display_world[_head]
 	# The Blender rig shares the Lab rest transforms. Use the interpolated
 	# world poses so facial plates also follow the head between physics ticks.
 	for i in _body.size():
 		var parent: Transform3D = world if _parents[i] < 0 else presenter.display_world[_parents[i]]
 		var pose: Transform3D = presenter.display_world[_sources[i]]
+		if _body[i] in _eyes:
+			pose.origin += head.basis * EYE_OFFSET
 		_rig.set_bone_pose(_body[i], parent.affine_inverse() * pose)
 
 	var speed: float = _actor.current_speed if _actor.is_on_floor() and not _actor.is_dead else 0.0
