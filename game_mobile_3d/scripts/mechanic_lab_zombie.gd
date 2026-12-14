@@ -322,6 +322,9 @@ var _gait_requested := false
 var _stalled_gait_seconds := 0.0
 var _stalled_gait_anchor := Vector2.INF
 var _standing_while_blocked := false
+var _blocked_stride_clip := &""
+var _blocked_stride_phase := 0.0
+var _blocked_stride_tick := 0
 var _release_stride_left := 0.0
 var _background_outside_view := false
 var _background_pose_seconds := 0.0
@@ -2151,6 +2154,7 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 		_stalled_gait_seconds = 0.0
 		_stalled_gait_anchor = Vector2.INF
 		_standing_while_blocked = false
+		_blocked_stride_clip = &""
 		_release_stride_left = 0.0
 		return
 	var motion := get_real_velocity()
@@ -2184,6 +2188,13 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 		if _standing_while_blocked:
 			_standing_while_blocked = false
 			_play_gait()
+			# A short queue at a wall should not restart every actor on the same
+			# foot. Seek before the distance clock samples contacts for this tick.
+			if _blocked_stride_clip != &"" and animation.current_animation == _blocked_stride_clip:
+				var wait_ticks := Engine.get_physics_frames() - _blocked_stride_tick
+				if wait_ticks < animation.current_animation_length * Engine.physics_ticks_per_second:
+					animation.seek(_blocked_stride_phase)
+			_blocked_stride_clip = &""
 		return
 	if _standing_while_blocked:
 		if not animation.is_playing():
@@ -2216,6 +2227,12 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 	if _stalled_gait_seconds >= idle_delay:
 		# Keep the blocked movement retries active while the visible pose settles.
 		_standing_while_blocked = true
+		var clip := animation.current_animation
+		if clip == ActionsStuff.MOVE or clip == ActionsStuff.PURSUIT:
+			flush_lab_background_pose()
+			_blocked_stride_clip = clip
+			_blocked_stride_phase = animation.current_animation_position
+			_blocked_stride_tick = Engine.get_physics_frames()
 		_play_loop(IDLE)
 
 func _is_air_clip(clip: StringName) -> bool:
