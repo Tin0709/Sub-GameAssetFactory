@@ -3,9 +3,9 @@ extends RefCounted
 
 const STANDARD_SHADER := preload("res://materials/mechanic_lab_body_wall.gdshader")
 const COVER_INCLUDE := "res://materials/mechanic_lab_body_wall.gdshaderinc"
-const BODY_MESHES := [&"SabrePrototypeBody", &"Kai Run | Body", &"JadeBody", &"JadeSash",
-	&"Kai Run | Left forearm wrap", &"Kai Run | Right upper-arm wrap",
-	&"HankTorso", &"HankRightArm", &"HankLeftArm", &"HankRightLeg", &"HankLeftLeg"]
+const BODY_MESHES := [&"SabrePrototypeBody", &"JadeBody", &"JadeSash",
+	&"RexBody", &"RexGear", &"JakeBody", &"JakeGear",
+	&"RowanBody", &"RowanGear", &"FinnBody", &"FinnGear"]
 
 var _variants: Dictionary[Shader, Shader] = {}
 var _standard_materials: Dictionary[StandardMaterial3D, ShaderMaterial] = {}

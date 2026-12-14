@@ -87,10 +87,7 @@ const SLOW_RENDERER_IDLE_INTERVAL_US := 250000
 const SLOW_RENDERER_MAX_FRAME_CREDIT_US := 100000
 const CROSSBOW_LOOK_CLIP := "NativeLabCrossbowLook"
 const NOVELTY_PREPARE_IDLE_SECONDS := 0.5
-const KaiSkin := preload("res://scripts/mechanic_lab_kai_skin.gd")
-const HankSkin := preload("res://scripts/mechanic_lab_hank_skin.gd")
-const ColeSkin := preload("res://scripts/mechanic_lab_cole_skin.gd")
-const JadeSkin := preload("res://scripts/mechanic_lab_jade_skin.gd")
+const PlayerAppearance := preload("res://scripts/mechanic_lab_player_skin.gd")
 const IDLE_NOVELTIES := {
 	"NativeLabBowLook": ["Player_Idle_Novelty_LookAround",
 		"0961de63ea6a6e30ae524952f937604ad574aac02fa9fd8cd0bf016862556661"],
@@ -162,10 +159,11 @@ const SABRE_LANDING_CUES := [
 # The Gauntlets debris notify names the impact decal at local Y 180 cm.
 # The Lab maps that axis along the strike direction.
 
-enum PlayerSkin { MD2, KAI, HANK, COLE, JADE }
+# Saved IDs are independent of the menu order. IDs 1–3 belong to retired skins.
+enum PlayerSkin { MD2 = 0, JADE = 4, REX, JAKE, ROWAN, FINN }
 const CUSTOM_SKINS := {
-	PlayerSkin.KAI: KaiSkin, PlayerSkin.HANK: HankSkin,
-	PlayerSkin.COLE: ColeSkin, PlayerSkin.JADE: JadeSkin,
+	PlayerSkin.JADE: "Jade", PlayerSkin.REX: "Rex", PlayerSkin.JAKE: "Jake",
+	PlayerSkin.ROWAN: "Rowan", PlayerSkin.FINN: "Finn",
 }
 enum CrowdComposition { ADULTS, MIXED }
 enum PresetAction { SAVE_A, LOAD_A, SAVE_B, LOAD_B, DEFAULTS, RETRY_A, RETRY_B }
@@ -765,27 +763,28 @@ func _ready() -> void:
 
 func _setup_skin_selector(player_ready: bool) -> void:
 	var picker: OptionButton = $HUD/PlayerSkin
-	picker.add_item("Skin · MD2")
-	picker.add_item("Skin · Kai Survival 3D")
-	picker.add_item("Skin · Hank")
-	picker.add_item("Skin · Cole")
-	picker.add_item("Skin · Jade")
-	picker.select(PlayerSkin.MD2)
+	picker.add_item("Skin · MD2", PlayerSkin.MD2)
 	for skin: int in CUSTOM_SKINS:
-		picker.set_item_disabled(skin, not (player_ready and CUSTOM_SKINS[skin].source_available()))
+		var character: String = CUSTOM_SKINS[skin]
+		picker.add_item("Skin · " + character, skin)
+		picker.set_item_disabled(picker.get_item_index(skin), not (player_ready and PlayerAppearance.source_available(character)))
+	picker.select(picker.get_item_index(PlayerSkin.MD2))
 	picker.disabled = not player_ready
-	picker.item_selected.connect(_select_skin)
+	picker.item_selected.connect(func(index: int): _select_skin(picker.get_item_id(index)))
 
-func _select_skin(index: int) -> void:
-	if CUSTOM_SKINS.has(index) and not _custom_skins.has(index):
-		var candidate: Node3D = CUSTOM_SKINS[index].new()
-		if not candidate.setup(player):
+func _select_skin(id: int) -> void:
+	if id != PlayerSkin.MD2 and not CUSTOM_SKINS.has(id):
+		return
+	if CUSTOM_SKINS.has(id) and not _custom_skins.has(id):
+		var candidate := PlayerAppearance.new()
+		if not candidate.setup(player, CUSTOM_SKINS[id]):
 			candidate.free()
-			$HUD/PlayerSkin.select(_selected_skin)
-			$HUD/PlayerSkin.set_item_disabled(index, true)
+			var picker: OptionButton = $HUD/PlayerSkin
+			picker.select(picker.get_item_index(_selected_skin))
+			picker.set_item_disabled(picker.get_item_index(id), true)
 			$HUD/SpawnStatus.text = "Thiếu bản xuất skin hợp lệ trong MD2 Research."
 			return
-		_custom_skins[index] = candidate
+		_custom_skins[id] = candidate
 		if RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
 			_pending_crowd_feedback_samples.append(_make_player_hit_pipeline_sample.bind(candidate.meshes))
 		var flash_weight := 0.0
@@ -798,16 +797,16 @@ func _select_skin(index: int) -> void:
 				_player_overlays[mesh] = mesh.material_overlay
 				mesh.material_overlay = _player_flash_material
 				mesh.set_instance_shader_parameter(&"player_hit_flash", flash_weight)
-	_selected_skin = index
+	_selected_skin = id
 	_body_wall_mask.clear()
-	var use_md2 := index == PlayerSkin.MD2
+	var use_md2 := id == PlayerSkin.MD2
 	for mesh: MeshInstance3D in _md2_skin_visibility:
 		mesh.visible = use_md2 and _md2_skin_visibility[mesh]
 	var source_lantern := player.get("lantern") as Node3D
 	if source_lantern != null:
 		source_lantern.visible = use_md2
 	for skin: int in _custom_skins:
-		_custom_skins[skin].show_skin(index == skin)
+		_custom_skins[skin].show_skin(id == skin)
 	if _can_prepare_ranged_cover():
 		_prepare_ranged_body_cover()
 
@@ -4619,12 +4618,23 @@ func _tuning_problem(values: Dictionary) -> String:
 			return "Một tùy chọn trong preset hiện không khả dụng."
 	return ""
 
+func _preset_skin_index(fixture: Dictionary) -> int:
+	var id: Variant = fixture.get("skin", PlayerSkin.MD2)
+	if not id is int:
+		return -1
+	# Older trials keep their gameplay settings with the default appearance.
+	if id in [1, 2, 3]:
+		id = PlayerSkin.MD2
+	if id != PlayerSkin.MD2 and not CUSTOM_SKINS.has(id):
+		return -1
+	return $HUD/PlayerSkin.get_item_index(id)
+
 func _preset_trial_problem(settings: Dictionary, fixture: Variant) -> String:
 	if not fixture is Dictionary:
 		return "Không thể đọc thiết lập lượt thử."
 	if not _preset_index_available($HUD/Weapon, fixture.get("weapon", Weapon.SABRE)):
 		return "Vũ khí đã lưu hiện không khả dụng."
-	if not _preset_index_available($HUD/PlayerSkin, fixture.get("skin", PlayerSkin.MD2)):
+	if not _preset_index_available($HUD/PlayerSkin, _preset_skin_index(fixture)):
 		return "Thiếu skin đã lưu."
 	return _tuning_problem(_merged_tuning(settings))
 
@@ -4734,10 +4744,11 @@ func _prepare_preset_trial(settings: Dictionary, fixture: Dictionary) -> String:
 	_select_weapon(weapon)
 	if _equipped_weapon != weapon:
 		return "Không tải được vũ khí đã lưu."
-	var skin: Variant = fixture.get("skin", PlayerSkin.MD2)
-	if not _preset_index_available($HUD/PlayerSkin, skin):
+	var skin_index := _preset_skin_index(fixture)
+	if not _preset_index_available($HUD/PlayerSkin, skin_index):
 		return "Thiếu skin đã lưu."
-	$HUD/PlayerSkin.select(skin)
+	$HUD/PlayerSkin.select(skin_index)
+	var skin: int = $HUD/PlayerSkin.get_item_id(skin_index)
 	_select_skin(skin)
 	if _selected_skin != skin:
 		return "Không tải được skin đã lưu."
