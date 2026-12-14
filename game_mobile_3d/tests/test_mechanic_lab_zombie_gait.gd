@@ -326,6 +326,33 @@ func check_pinned_pursuit(actors: Array[Zombie]) -> void:
 					"Ending pursuit clears any saved step (baby=%s)" % actor.is_baby)
 
 
+func check_stride_contacts(actor: Zombie) -> void:
+	var rig := actor.ragdoll.skeleton
+	var steps: Array[Vector3] = []
+	var record := func(point: Vector3): steps.append(point)
+	actor.step_audio.connect(record)
+	var clip := STYLED_WALK if actor.is_baby else STYLED_RUN
+	actor.animation.stop()
+	actor.animation.play(clip, 0.0)
+	actor.rotation.y = 1.2
+	var times := [0.167, 0.383] if actor.is_baby else [0.307, 0.739]
+	for i in 2:
+		actor.animation.seek(times[i], true)
+		actor._emit_walk_step(clip, times[i] - 0.016)
+		check(steps.size() == i + 1, "Each source footfall produces exactly one cue")
+		if steps.size() != i + 1:
+			break
+		# Only the adult has foot sockets. Both baby legs extend down local +Z.
+		var bone := rig.find_bone([&"J_L_Leg", &"J_R_Leg"][i] if actor.is_baby
+			else [&"J_L_Foot", &"J_R_Foot"][i])
+		var pose := rig.global_transform * rig.get_bone_global_pose(bone)
+		var sole := pose * Vector3(0, 0, 0.375) if actor.is_baby else pose.origin
+		sole.y = actor.global_position.y
+		check(steps[i].distance_to(sole) < 0.002,
+			"Step follows the posed sole in world space (baby=%s, side=%d)" % [actor.is_baby, i])
+	actor.step_audio.disconnect(record)
+
+
 func check_wall_stall_alert(lab: Node3D, actors: Array[Zombie]) -> void:
 	var wall := StaticBody3D.new()
 	var shape := BoxShape3D.new()
@@ -664,5 +691,7 @@ func run() -> void:
 		await check_stall_alert(actors, null, 5)
 		await check_pinned_pursuit(actors)
 		group.has_living_crowd = false
+		for actor in actors:
+			check_stride_contacts(actor)
 	print("MECHANIC_LAB_ZOMBIE_GAIT failures=", failures, " footsteps=", steps.size())
 	quit(0 if failures == 0 else 1)
