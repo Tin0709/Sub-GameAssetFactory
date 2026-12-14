@@ -1373,6 +1373,11 @@ func check_offset_door_routes() -> void:
 
 
 func run() -> void:
+	if "--passing-roamers" in OS.get_cmdline_user_args():
+		await check_passing_roamers()
+		print("LAB_PASSING_ROAMERS failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--offset-doors" in OS.get_cmdline_user_args():
 		await check_offset_door_routes()
 		print("LAB_OFFSET_DOORS failures=", failures)
@@ -1530,6 +1535,7 @@ func run() -> void:
 	await check_packed_blocker_release(true)
 	await check_lethal_blocker_release(false)
 	await check_lethal_blocker_release(true)
+	await check_passing_roamers()
 	await check_compound_detour()
 	await check_mixed_blocker_escape(false)
 	await check_mixed_blocker_escape(true)
@@ -1919,6 +1925,56 @@ func check_paired_blocker_release() -> void:
 		" progress_m=", progress, " hits=", hits)
 	lab.free()
 	await physics_frame
+
+func check_passing_roamers() -> void:
+	for actions in [false, true]:
+		var lab := LAB.instantiate()
+		root.add_child(lab)
+		current_scene = lab
+		lab._set_combat_audio(false)
+		lab.player.set_physics_process(false)
+		lab.get_node("Zombies").set_actions_stuff_animation(actions)
+		var group := spawn_detour_group(lab, 2)
+		if group == null:
+			lab.free()
+			return
+		var a := group.get_child(0) as ZOMBIE
+		var b := group.get_child(1) as ZOMBIE
+		b.set_physics_process(true)
+		a._roam_wait = 10.0
+		b._roam_wait = 10.0
+		for i in 72:
+			await physics_frame
+		# Oblique crossing from two adults in the 200-actor corner replay.
+		var center := Vector3(16.0, 0.00094, 12.0)
+		var contact := a._live_capsule.radius + b._live_capsule.radius
+		var side := Vector3(0.883, 0.0, -0.47).normalized() * (contact + 0.041) * 0.5
+		a.position = center - side
+		b.position = center + side
+		await physics_frame
+		await physics_frame
+		var start := a.position
+		a._roam_destination = a.position + Vector3(3.38, 0.0, -4.96)
+		b._roam_destination = b.position + Vector3(-5.94, 0.0, 0.868)
+		var prior_distance := a.position.distance_to(b.position)
+		var prior_change := 0.0
+		var reversals := 0
+		var touched := false
+		for i in 42:
+			await physics_frame
+			var distance := a.position.distance_to(b.position)
+			var change := distance - prior_distance
+			if change * prior_change < 0.0 and minf(absf(change), absf(prior_change)) > 0.02:
+				reversals += 1
+			touched = touched or distance <= contact + a.safe_margin
+			prior_distance = distance
+			prior_change = change
+		var progress := a.position.distance_to(start)
+		if not touched or reversals > 4 or progress < 1.0 or a._target_aggressive or b._target_aggressive:
+			failures.append("Passing patrols must separate without repeated capsule rebounds (A&S=%s)" % actions)
+		print("LAB_ROAM_CROSS actions=", actions, " reversals=", reversals, " progress_m=", progress)
+		lab.free()
+		await physics_frame
 
 func check_lethal_blocker_release(baby: bool) -> void:
 	var lab := LAB.instantiate()
