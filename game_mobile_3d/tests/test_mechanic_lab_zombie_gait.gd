@@ -465,6 +465,30 @@ func check_stagger_stance(actor: Zombie, resting_clip: StringName) -> void:
 	playback.play(STYLED_SPAWN, 0.0)
 	playback.advance(0.0)
 
+func check_style_resets(actor: Zombie) -> void:
+	var playback := actor.animation
+	var skeleton := actor.ragdoll.skeleton
+	var root_path := NodePath("%s:J_Root" % playback.get_parent().get_path_to(skeleton))
+	var walk := playback.get_animation(STYLED_WALK)
+	check(walk.find_track(root_path, Animation.TYPE_SCALE_3D) < 0
+		and walk.find_track(root_path, Animation.TYPE_POSITION_3D) < 0,
+		"Unchanging root channels cost no A&S playback tracks")
+	playback.play(STYLED_WALK, 0.0)
+	playback.seek(0.2, true)
+	var reference: Array[Transform3D] = []
+	for bone in skeleton.get_bone_count():
+		reference.append(skeleton.get_bone_pose(bone))
+	for native in [Zombie.SPAWN, Zombie.STAGGER]:
+		playback.play(native, 0.0)
+		playback.seek(playback.current_animation_length * 0.35, true)
+		playback.play(STYLED_WALK, 0.0)
+		playback.seek(0.2, true)
+		for bone in skeleton.get_bone_count():
+			check(reference[bone].is_equal_approx(skeleton.get_bone_pose(bone)),
+				"A&S clears %s on %s (baby=%s)" % [native, skeleton.get_bone_name(bone), actor.is_baby])
+	playback.play(STYLED_SPAWN, 0.0)
+	playback.advance(0.0)
+
 func check_adult_alert(actor: Zombie) -> void:
 	var playback := actor.animation
 	var skeleton := actor.ragdoll.skeleton
@@ -603,6 +627,8 @@ func run() -> void:
 			"Full A&S uses the adult 1.13 patrol cycle")
 		check_stagger_stance(adult, STYLED_IDLE)
 		check_stagger_stance(baby, STYLED_ALERT)
+		check_style_resets(adult)
+		check_style_resets(baby)
 		check_adult_alert(adult)
 	select(mode, 0)
 	adult.position = Vector3.ZERO
