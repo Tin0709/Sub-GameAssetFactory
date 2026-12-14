@@ -123,7 +123,7 @@ static func bake_steps(player: AnimationPlayer, skeleton: Skeleton3D, attack_tim
 		if skeleton.find_bone(binding[0]) < 0:
 			return []
 	var library := player.get_animation_library(&"")
-	var model := player.get_parent()
+	var target := BakeTarget.new(player, skeleton)
 	var source_clips: Dictionary[StringName, Animation] = {}
 	var steps: Array[Callable] = []
 	if pack.is_empty():
@@ -155,7 +155,7 @@ static func bake_steps(player: AnimationPlayer, skeleton: Skeleton3D, attack_tim
 				source_clips[MOVE] = Pack.bake(bindings, [pack.adult_move], STRIDE_SECONDS, true, BAKE_RATE, true))
 			steps.append(func():
 				var pursuit := Pack.bake(bindings, [pack.pursuit, alert], STRIDE_SECONDS, true, BAKE_RATE, true)
-				library.add_animation(PURSUIT, _bake(skeleton, model, pursuit)))
+				library.add_animation(PURSUIT, _bake(target, pursuit)))
 		# Both ages share the source swing over their own breathing pose and raised arms.
 		steps.append(func():
 			source_clips[ATTACK] = Pack.bake(bindings, [alert, pack.attack],
@@ -164,13 +164,13 @@ static func bake_steps(player: AnimationPlayer, skeleton: Skeleton3D, attack_tim
 			var idle := source_clips[IDLE]
 			var alert_source := Pack.bake(bindings, [alert], idle.length, true, BAKE_RATE, true, idle)
 			source_clips[ALERT] = alert_source
-			library.add_animation(ALERT, _bake(skeleton, model, alert_source)))
+			library.add_animation(ALERT, _bake(target, alert_source)))
 		steps.append(func():
 			var raise_arms: Dictionary = pack.alert.duplicate()
 			raise_arms.playback_rate = ALERT_IDLE_RATE
 			var enter := Pack.bake(bindings, [raise_arms], ALERT_TIME / ALERT_IDLE_RATE,
 				false, BAKE_RATE, true, source_clips[IDLE])
-			library.add_animation(ALERT_ENTER, _bake(skeleton, model, enter))
+			library.add_animation(ALERT_ENTER, _bake(target, enter))
 			if baby:
 				# A baby starts raising its arms as it appears. If it stays idle,
 				# finish the same gesture after the Lab's spawn window.
@@ -178,7 +178,7 @@ static func bake_steps(player: AnimationPlayer, skeleton: Skeleton3D, attack_tim
 			else:
 				var exit := Pack.bake(bindings, [pack.alert_exit], pack.alert_exit.animation_length,
 					false, BAKE_RATE, true, source_clips[IDLE])
-				library.add_animation(ALERT_EXIT, _bake(skeleton, model, exit)))
+				library.add_animation(ALERT_EXIT, _bake(target, exit)))
 		for state: Array in [[JUMP, pack.jump], [FALL, pack.fall]]:
 			var name: StringName = state[0]
 			var layer: Dictionary = state[1]
@@ -189,18 +189,18 @@ static func bake_steps(player: AnimationPlayer, skeleton: Skeleton3D, attack_tim
 					# offset there so the character body's physics stays independent.
 					layers.append({"bones": {"waist": {"position": layer.bones.root.position}}})
 				var air := Pack.bake(bindings, layers, layer.animation_length, false, BAKE_RATE, false, source_clips[IDLE])
-				library.add_animation(name, _bake(skeleton, model, air, Vector3.ZERO, 0.0, false)))
-	steps.append(func(): library.add_animation(IDLE, _bake(skeleton, model, source_clips[IDLE])))
-	steps.append(func(): library.add_animation(MOVE, _bake(skeleton, model, source_clips[MOVE])))
-	steps.append(func(): library.add_animation(ATTACK, _bake(skeleton, model, source_clips[ATTACK], attack_timing)))
+				library.add_animation(name, _bake(target, air, Vector3.ZERO, 0.0, false)))
+	steps.append(func(): library.add_animation(IDLE, _bake(target, source_clips[IDLE])))
+	steps.append(func(): library.add_animation(MOVE, _bake(target, source_clips[MOVE])))
+	steps.append(func(): library.add_animation(ATTACK, _bake(target, source_clips[ATTACK], attack_timing)))
 	# A&S has no corresponding spawn or stagger montage. Use the breathing
 	# stance for each age and let the Lab keep its existing one-shot timing.
 	var resting_clip := ALERT if baby and not pack.is_empty() else IDLE
 	steps.append(func():
 		var spawn_source: Animation = source_clips.get(SPAWN, source_clips[IDLE])
-		library.add_animation(SPAWN, _bake(skeleton, model, spawn_source, Vector3.ZERO, spawn_duration)))
+		library.add_animation(SPAWN, _bake(target, spawn_source, Vector3.ZERO, spawn_duration)))
 	steps.append(func(): library.add_animation(STAGGER,
-		_bake(skeleton, model, source_clips[resting_clip], Vector3.ZERO, stagger_seconds)))
+		_bake(target, source_clips[resting_clip], Vector3.ZERO, stagger_seconds)))
 	return steps
 
 class RetargetBone:
@@ -218,13 +218,49 @@ class RetargetBone:
 	var across: Vector3
 	var depth: Vector3
 
-static func _bake(skeleton: Skeleton3D, model: Node, source: Animation,
+# Bake each rig once. A&S writes every mapped position and rotation, but
+# the remaining position/scale tracks only undo poses left by other clips.
+# Keep a reset even for a single non-rest key (e.g. spawn or stagger).
+class BakeTarget:
+	var skeleton: Skeleton3D
+	var path: NodePath
+	var positions: Dictionary[NodePath, bool] = {}
+	var scales: Dictionary[NodePath, bool] = {}
+
+	func _init(player: AnimationPlayer, rig: Skeleton3D) -> void:
+		skeleton = rig
+		path = player.get_parent().get_path_to(rig)
+		var clips: Array[Animation] = []
+		for name in player.get_animation_list():
+			clips.append(player.get_animation(name))
+		for bone in rig.get_bone_count():
+			var key := NodePath("%s:%s" % [path, rig.get_bone_name(bone)])
+			var rest := rig.get_bone_rest(bone)
+			if rig.get_bone_pose_position(bone) != rest.origin or _changes(clips, key,
+					Animation.TYPE_POSITION_3D, rest.origin):
+				positions[key] = true
+			var scale := rest.basis.get_scale()
+			if rig.get_bone_pose_scale(bone) != scale or _changes(clips, key, Animation.TYPE_SCALE_3D, scale):
+				scales[key] = true
+
+	static func _changes(clips: Array[Animation], key: NodePath, type: Animation.TrackType, rest: Vector3) -> bool:
+		for clip in clips:
+			var track := clip.find_track(key, type)
+			if track < 0:
+				continue
+			for i in clip.track_get_key_count(track):
+				if clip.track_get_key_value(track, i) != rest:
+					return true
+		return false
+
+static func _bake(target: BakeTarget, source: Animation,
 		attack_timing := Vector3.ZERO, intro_length := 0.0, grounded := true) -> Animation:
 	var clip := Animation.new()
 	var source_length := minf(source.length, intro_length) if intro_length > 0.0 else source.length
 	clip.length = attack_timing.z if attack_timing.z > 0.0 else source_length
 	clip.loop_mode = source.loop_mode if intro_length == 0.0 else Animation.LOOP_NONE
-	var path := model.get_path_to(skeleton)
+	var skeleton := target.skeleton
+	var path := target.path
 	var channels: Array[RetargetBone] = []
 	var hip := skeleton.find_bone(&"J_Hip")
 	var hip_parent := skeleton.get_bone_global_rest(skeleton.get_bone_parent(hip))
@@ -265,10 +301,12 @@ static func _bake(skeleton: Skeleton3D, model: Node, source: Animation,
 		var bone_path := NodePath("%s:%s" % [path, skeleton.get_bone_name(bone)])
 		var rest := skeleton.get_bone_rest(bone)
 		if not mapped_bones.has(bone):
-			clip.position_track_insert_key(_track(clip, bone_path, Animation.TYPE_POSITION_3D), 0.0, rest.origin)
+			if target.positions.has(bone_path):
+				clip.position_track_insert_key(_track(clip, bone_path, Animation.TYPE_POSITION_3D), 0.0, rest.origin)
 			clip.rotation_track_insert_key(_track(clip, bone_path, Animation.TYPE_ROTATION_3D), 0.0,
 				rest.basis.get_rotation_quaternion())
-		clip.scale_track_insert_key(_track(clip, bone_path, Animation.TYPE_SCALE_3D), 0.0, rest.basis.get_scale())
+		if target.scales.has(bone_path):
+			clip.scale_track_insert_key(_track(clip, bone_path, Animation.TYPE_SCALE_3D), 0.0, rest.basis.get_scale())
 
 	var positions: Array[Vector3] = []
 	var rotations: Array[Quaternion] = []
