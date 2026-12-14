@@ -3603,11 +3603,14 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 		if spark_bounds.has_volume() and not spark_bounds.is_equal_approx(_spark_wall_bounds):
 			_spark_wall_bounds = spark_bounds
 			hits = _query_spark_walls(spark_bounds)
-		if spark_bounds.has_volume():
+		if spark_bounds.has_volume() and not hits.is_empty():
 			# Dense cover prioritizes the contact neighbourhood over distant tips.
 			_spark_wall_origins = _contact_sparks.wall_search_origins(point)
 			if hits.size() == ContactSparks.MAX_WALL_BOXES:
 				hits = _query_spark_walls(spark_bounds, SPARK_WALL_CANDIDATE_LIMIT)
+	# A full broad query may just mean there is clutter near the player.
+	# Restrict the fan only when the shader cannot see all potential blockers.
+	var incomplete := hits.size() == SPARK_WALL_CANDIDATE_LIMIT
 	var obstacles: Array[Dictionary] = []
 	for hit in hits:
 		if not hit.collider is StaticBody3D:
@@ -3624,10 +3627,12 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 				if reach.has_point(origin):
 					distance_squared = minf(distance_squared, _effect_cover_distance_squared(obstacle, origin))
 			if not is_finite(distance_squared):
+				incomplete = true
 				continue
 			obstacle.distance_squared = distance_squared
 		obstacles.append(obstacle)
 	if obstacles.size() > ContactSparks.MAX_WALL_BOXES:
+		incomplete = true
 		obstacles.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance_squared < b.distance_squared)
 	var axes := PackedVector4Array()
 	var cylinder_mask := 0
@@ -3636,7 +3641,7 @@ func _sample_spark_walls(point := Vector3.INF) -> void:
 		if obstacle.get("cylinder", false):
 			cylinder_mask |= 1 << index
 		axes.append_array(_unit_box_axes(obstacle))
-	_contact_sparks.set_wall_boxes(axes, cylinder_mask, not _spark_wall_origins.is_empty())
+	_contact_sparks.set_wall_boxes(axes, cylinder_mask, incomplete)
 
 func _query_spark_walls(bounds: AABB, limit := ContactSparks.MAX_WALL_BOXES) -> Array[Dictionary]:
 	var box := _spark_wall_probe.shape as BoxShape3D
