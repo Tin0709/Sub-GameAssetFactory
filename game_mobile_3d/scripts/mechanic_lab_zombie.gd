@@ -1208,7 +1208,8 @@ func _update_target_sight(delta: float, sample_ai: bool, position_now: Vector3, 
 		_elevated_sight_only = false
 		_sighting_probe = Vector3.INF
 		_sighting_probe_attempted = true
-	elif sample_ai or _target_visible != _target_aggressive or _needs_windup_sight(point, current_clip):
+	elif sample_ai or _target_visible != _target_aggressive or _needs_windup_sight(point, current_clip) \
+			or _needs_approach_sight(point, position_now, current_clip, delta):
 		# Once a transition starts, a brief change in cover must interrupt its clock.
 		# Keep routine crowd checks staggered after the state stabilizes.
 		_sample_target_sight(point)
@@ -1248,6 +1249,21 @@ func _can_see_elevated_head(point: Vector3) -> bool:
 	var eye := global_position + Vector3.UP * (_body_height * LAB_ELEVATED_SIGHT_HEIGHT_RATIO)
 	var head := point + Vector3.UP * (HEIGHT * LAB_ELEVATED_SIGHT_HEIGHT_RATIO)
 	return _sight_ray_clear(eye, head)
+
+func _needs_approach_sight(point: Vector3, position_now: Vector3, clip: StringName, delta: float) -> bool:
+	# A cached destination can stop the chase between crowd sight samples.
+	# Recheck cover only on the final approach step when the player is
+	# already outside the stopping radius. Never steer to an unseen point.
+	if not _target_visible or point == _last_seen_position:
+		return false
+	var cached := _last_seen_position - position_now
+	var final_step := _melee_approach + maxf(MELEE_RANGE_TOLERANCE, _chase_speed * delta)
+	if Vector2(cached.x, cached.z).length_squared() > final_step * final_step:
+		return false
+	var current := point - position_now
+	var stop := _melee_approach + MELEE_RANGE_TOLERANCE
+	return Vector2(current.x, current.z).length_squared() > stop * stop \
+		and (clip in WALK_STEP_NOTIFIES or _living_state(clip) == IDLE)
 
 func _needs_windup_sight(point: Vector3, current_clip: StringName) -> bool:
 	if (current_clip != ATTACK and current_clip != ActionsStuff.ATTACK) \
