@@ -667,6 +667,7 @@ func _ready() -> void:
 		player.reference_audio.present_sample = _queue_reference_swing
 		var bars := HealthBars.new()
 		bars.name = "ZombieHealthBars"
+		bars.crowd_anchor = player
 		add_child(bars)
 		bars.prepare_mobile_pipeline($Ground/Mesh, player.global_position)
 		$Zombies.health_bars = bars

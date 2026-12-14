@@ -2,6 +2,7 @@ extends MultiMeshInstance3D
 
 const HEALTH_SHADER := preload("res://materials/mechanic_lab_zombie_health.gdshader")
 const BATCH_SHADER := preload("res://materials/mechanic_lab_health_bars.gdshader")
+const CROWD_SHADER := preload("res://materials/mechanic_lab_crowd_bars.gdshader")
 const BillboardSize := preload("res://scripts/mechanic_lab_billboard_size.gd")
 const BAR_HEIGHT := 2.16
 const BAR_SIZE := Vector2(0.86, 0.165)
@@ -18,7 +19,13 @@ enum Mode { FULL, FOCUSED, AUTOMATIC }
 
 const AUTO_FOCUS_ENTER := 32
 const AUTO_FOCUS_EXIT := 24
+const CROWD_RADIUS_SQUARED := 25.0
+const CROWD_START := 12
+const CROWD_FULL := 32
 
+var crowd_anchor: Node3D
+var _opaque_material := ShaderMaterial.new()
+var _crowd_material := ShaderMaterial.new()
 var _owners: Array[Node3D] = []
 var _positions := PackedVector3Array()
 var _fills := PackedColorArray()
@@ -39,9 +46,9 @@ static func make_quad() -> QuadMesh:
 	return quad
 
 func _ready() -> void:
-	var material := ShaderMaterial.new()
-	material.shader = BATCH_SHADER
-	material_override = material
+	_opaque_material.shader = BATCH_SHADER
+	_crowd_material.shader = CROWD_SHADER
+	material_override = _opaque_material
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var quad := make_quad()
 	# The shader rotates the quad after the usual mesh bounds check.
@@ -69,10 +76,13 @@ func prepare_mobile_pipeline(floor: MeshInstance3D, near_point: Vector3) -> void
 	# Use the existing batch to submit one billboard inside the opaque floor.
 	# A real bar added early can safely take over slot zero before the first draw.
 	multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY, to_local(floor.to_global(point))))
+	# Warm both passes with the same hidden quad before the first crowd forms.
+	material_overlay = _crowd_material
 	multimesh.visible_instance_count = 1
 	RenderingServer.frame_post_draw.connect(_finish_pipeline_sample, CONNECT_ONE_SHOT)
 
 func _finish_pipeline_sample() -> void:
+	material_overlay = null
 	if _focus_only:
 		_draw_focused_bar()
 	elif not _compact_bars:
@@ -92,6 +102,7 @@ func _set_focus_only(enabled: bool) -> void:
 		return
 	_focus_only = enabled
 	if enabled:
+		_use_bar_material(_opaque_material)
 		_compact_bars = false
 		_drawn_positions.clear()
 		_drawn_fills.clear()
@@ -203,22 +214,41 @@ func _process(_delta: float) -> void:
 	if _focus_only:
 		_draw_focused_bar()
 		return
-	if _owners.size() >= CULL_MIN_BARS:
-		var camera := get_viewport().get_camera_3d()
-		if camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL and camera.size <= CULL_MAX_CAMERA_SIZE:
-			_draw_close_batch(camera)
-			return
+	var camera := get_viewport().get_camera_3d() if _owners.size() > CROWD_START else null
+	var orthographic := camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	if orthographic and camera.size <= CULL_MAX_CAMERA_SIZE and _owners.size() >= CULL_MIN_BARS:
+		_use_bar_material(_opaque_material)
+		_draw_close_batch(camera)
+		return
 	if _compact_bars:
 		_restore_full_batch()
-		return
 	_set_focused_draw_index(_focused_slot())
 	var local_from_world := global_transform.affine_inverse()
 	var head := Vector3.UP * BAR_HEIGHT
+	var wide := orthographic and camera.size > CULL_MAX_CAMERA_SIZE and is_instance_valid(crowd_anchor)
+	var center := crowd_anchor.global_position + head if wide else Vector3.ZERO
+	var nearby := 0
 	for slot in _owners.size():
-		var point := local_from_world * (_owners[slot].global_transform * head)
+		var world_point := _owners[slot].global_transform * head
+		if wide and nearby < CROWD_FULL and world_point.distance_squared_to(center) < CROWD_RADIUS_SQUARED:
+			nearby += 1
+		var point := local_from_world * world_point
 		if point != _positions[slot]:
 			_positions[slot] = point
 			multimesh.set_instance_transform(slot, Transform3D(Basis.IDENTITY, point))
+	if nearby > CROWD_START:
+		var weight := smoothstep(CROWD_START, CROWD_FULL, nearby) * smoothstep(CULL_MAX_CAMERA_SIZE, 24.0, camera.size)
+		_crowd_material.set_shader_parameter(&"crowd_center_weight", Vector4(center.x, center.y, center.z, weight))
+		_use_bar_material(_crowd_material)
+	else:
+		_use_bar_material(_opaque_material)
+
+func _use_bar_material(material: ShaderMaterial) -> void:
+	if material_override == material:
+		return
+	material.set_shader_parameter(&"focused_instance", _focused_draw_index)
+	material.set_shader_parameter(&"focused_height_scale", focused_height_scale)
+	material_override = material
 
 func _restore_full_batch() -> void:
 	_compact_bars = false
