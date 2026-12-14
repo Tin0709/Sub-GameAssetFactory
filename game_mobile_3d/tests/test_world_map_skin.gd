@@ -56,6 +56,49 @@ func check_canopy_shape(world) -> void:
 	s.set_hour(12.)
 	world.sync_canopy_player_cue()
 
+func check_canopy_contact(world: Node) -> void:
+	# Three points along the same Forest crown. Freeze the pose and change
+	# only proxy opacity so wind, lighting and the tree opening stay identical.
+	root.size = Vector2i(960, 540)
+	world.get_node("HUD").hide()
+	world.showcase.cycle_enabled = false
+	world.presentation.set_enabled(false)
+	world.player.set_physics_process(false)
+	world.look.freeze_motion(10.)
+	world.showcase.set_hour(19.5)
+	world.showcase.set_weather(0., 0.)
+	var cue = world.canopy_player_cue
+	var counts: Array[int] = []
+	for point in [Vector2(-4.39, -4.21), Vector2(-2.95, -2.29), Vector2(-2.11, -1.17)]:
+		var y: float = world.surface_height(point.x, point.y) + .001
+		world.player.position = Vector3(point.x, y, point.y)
+		world.player.reset_physics_interpolation()
+		world.player.render_presenter.reset_history()
+		world._camera_ground_y = y
+		world._camera_size_target = 10.
+		world.set_review_view("gameplay")
+		await draw(12)
+		world.process_mode = Node.PROCESS_MODE_DISABLED
+		world.showcase.mist.set_process(false)
+		var pair: Array[Image] = []
+		for opacity in [0., cue.opacity_weight]:
+			for material in cue._cue_materials:
+				material.set_shader_parameter("cue_weight", opacity)
+			await draw(3)
+			var frame := root.get_texture().get_image()
+			pair.append(frame.get_region(Rect2i(frame.get_size() / 2 - Vector2i(100, 114), Vector2i(200, 190))))
+		var changed := 0
+		for y_px in 190:
+			for x_px in 200:
+				var delta := pair[0].get_pixel(x_px, y_px).linear_to_srgb() - pair[1].get_pixel(x_px, y_px).linear_to_srgb()
+				if maxf(absf(delta.r), maxf(absf(delta.g), absf(delta.b))) > .04:
+					changed += 1
+		counts.append(changed)
+		world.process_mode = Node.PROCESS_MODE_INHERIT
+		world.showcase.mist.set_process(true)
+	check(counts[0] > 0 and counts[1] > counts[0] * .4 and counts[2] == 0,
+		"Kai's silhouette survives contact and clears in front of foliage, counts %s" % str(counts))
+
 func check_lantern_return(world: Node) -> void:
 	const KEY := &"valorie_twilight_ground_bounce"
 	var s = world.showcase
@@ -263,6 +306,7 @@ func run() -> void:
 		"Repeat selection uses the same rig")
 	if mobile and world.canopy_player_cue.available(world):
 		check_canopy_shape(world)
+		await check_canopy_contact(world)
 	finish(world)
 
 func finish(world: Node) -> void:
