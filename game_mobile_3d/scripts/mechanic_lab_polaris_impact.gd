@@ -122,6 +122,7 @@ func setup(research_root: String) -> bool:
 static func _make_batch(capacity: int) -> MultiMesh:
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
+	material.render_priority = 3
 	var quad := QuadMesh.new()
 	quad.material = material
 	var batch := MultiMesh.new()
@@ -446,8 +447,9 @@ func present(shown_tick := -1.0) -> void:
 			var width := maxf(minf(0.24, minimum_glint_size * 0.35), (spark.size.x + 0.035) * (1.0 - life_fraction))
 			point = spark.fan_origin + axis * span.x
 			sprite = Basis(length_axis.cross(view.z) * width, length_axis * span.y * projected.length(), view.z)
-			# Reserve the [2,3] custom alpha range for the fan shader.
-			color.a = 2.0 + (1.0 - smoothstep(0.052, minf(spark.lifetime, 0.21), age))
+			# Keep terrain on its physical depth even without other cover.
+			var code := 2.0 if spark.surface.normal.is_zero_approx() else 4.0
+			color.a = code + (1.0 - smoothstep(0.052, minf(spark.lifetime, 0.21), age))
 		var plane_data := OPEN_SPRITE
 		if not spark.surface.normal.is_zero_approx():
 			var normal := spark.surface.normal

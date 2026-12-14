@@ -25,7 +25,7 @@ void vertex() {
 	contact_glint = effect >= 128 && effect < 255 ? 1 : 0;
 	cover_slot = effect - contact_glint * 128;
 	spark_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	if (cover_slot >= 25 && spark_color.a >= 2.0 && PROJECTION_MATRIX[3].w == 1.0) {
+	if (cover_slot >= 25 && spark_color.a >= 2.0 && spark_color.a < 4.0 && PROJECTION_MATRIX[3].w == 1.0) {
 		MODELVIEW_MATRIX[3].z += 1.65;
 	}
 }
@@ -56,7 +56,7 @@ void fragment() {
 		vec3 tint = neon ? lab_neon_hue(neon_palette, 1.0 - UV.y) * 1.55 : vec3(3.6, 0.49, 0.032);
 		vec4 streak = lab_spark_fan(UV, tint);
 		ALBEDO = streak.rgb;
-		ALPHA = streak.a * (spark_color.a - 2.0) * opacity_scale;
+		ALPHA = streak.a * mod(spark_color.a, 2.0) * opacity_scale;
 	} else if (neon) {
 		vec2 p = abs(UV * 2.0 - 1.0);
 		if (contact_glint != 0) {

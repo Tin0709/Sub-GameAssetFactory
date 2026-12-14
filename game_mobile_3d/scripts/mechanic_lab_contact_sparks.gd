@@ -75,6 +75,7 @@ func setup(display_clock := Callable()) -> bool:
 			mask.set_pixel(x, y, Color(1.0, 1.0, 1.0, opacity))
 	var material := ShaderMaterial.new()
 	material.shader = STREAK_SHADER
+	material.render_priority = 3
 	material.set_shader_parameter(&"streak_mask", ImageTexture.create_from_image(mask))
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
