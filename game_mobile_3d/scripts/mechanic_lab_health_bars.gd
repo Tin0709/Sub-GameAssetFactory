@@ -36,6 +36,7 @@ var _recent_direct_left := 0.0
 var _recent_direct_pending := false
 var focused_height_scale := 1.0
 var _focused_draw_index := -1
+var _crowd_swap := -1
 var _compact_bars := false
 var _drawn_positions := PackedVector3Array()
 var _drawn_fills := PackedColorArray()
@@ -102,6 +103,7 @@ func _set_focus_only(enabled: bool) -> void:
 		return
 	_focus_only = enabled
 	if enabled:
+		_crowd_swap = -1
 		_use_bar_material(_opaque_material)
 		_compact_bars = false
 		_drawn_positions.clear()
@@ -160,6 +162,7 @@ func _set_focused_draw_index(index: int) -> void:
 		(material_override as ShaderMaterial).set_shader_parameter("focused_instance", index)
 
 func add_bar(owner_node: Node3D) -> int:
+	_restore_crowd_order()
 	var slot := _owners.size()
 	if slot == multimesh.instance_count:
 		multimesh.instance_count *= 2
@@ -181,6 +184,7 @@ func add_bar(owner_node: Node3D) -> int:
 	return slot
 
 func remove_bar(slot: int) -> void:
+	_restore_crowd_order()
 	if _recent_direct_owner == _owners[slot]:
 		mark_direct_hit(null)
 	var last := _owners.size() - 1
@@ -195,6 +199,8 @@ func remove_bar(slot: int) -> void:
 	_owners.pop_back()
 	_positions.resize(last)
 	_fills.resize(last)
+	if last <= CROWD_START:
+		_use_bar_material(_opaque_material)
 	if _mode == Mode.AUTOMATIC and _focus_only and last <= AUTO_FOCUS_EXIT:
 		_set_focus_only(false)
 	elif _focus_only:
@@ -208,7 +214,7 @@ func set_bar_health(slot: int, health: float, delayed: float) -> void:
 	var fill := Color(health, delayed, 0.0, 1.0)
 	_fills[slot] = fill
 	if not _focus_only and not _compact_bars:
-		multimesh.set_instance_custom_data(slot, fill)
+		multimesh.set_instance_custom_data(_draw_slot(slot), fill)
 
 func _process(_delta: float) -> void:
 	if _focus_only:
@@ -217,12 +223,13 @@ func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d() if _owners.size() > CROWD_START else null
 	var orthographic := camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
 	if orthographic and camera.size <= CULL_MAX_CAMERA_SIZE and _owners.size() >= CULL_MIN_BARS:
+		_crowd_swap = -1
 		_use_bar_material(_opaque_material)
 		_draw_close_batch(camera)
 		return
 	if _compact_bars:
 		_restore_full_batch()
-	_set_focused_draw_index(_focused_slot())
+	var focused := _focused_slot()
 	var local_from_world := global_transform.affine_inverse()
 	var head := Vector3.UP * BAR_HEIGHT
 	var wide := orthographic and camera.size > CULL_MAX_CAMERA_SIZE and is_instance_valid(crowd_anchor)
@@ -235,13 +242,40 @@ func _process(_delta: float) -> void:
 		var point := local_from_world * world_point
 		if point != _positions[slot]:
 			_positions[slot] = point
-			multimesh.set_instance_transform(slot, Transform3D(Basis.IDENTITY, point))
+			var draw := _draw_slot(slot) if _crowd_swap >= 0 else slot
+			multimesh.set_instance_transform(draw, Transform3D(Basis.IDENTITY, point))
+	# The translucent batch blends in instance order. Draw the direct target
+	# last without moving its gameplay slot or changing the layout of numbers.
+	var swap := focused if nearby > CROWD_START and focused != _owners.size() - 1 else -1
+	if swap != _crowd_swap:
+		_restore_crowd_order()
+		if swap >= 0:
+			_crowd_swap = swap
+			_write_bar(swap)
+			_write_bar(_owners.size() - 1)
+	_set_focused_draw_index(_draw_slot(focused))
 	if nearby > CROWD_START:
 		var weight := smoothstep(CROWD_START, CROWD_FULL, nearby) * smoothstep(CULL_MAX_CAMERA_SIZE, 24.0, camera.size)
 		_crowd_material.set_shader_parameter(&"crowd_center_weight", Vector4(center.x, center.y, center.z, weight))
 		_use_bar_material(_crowd_material)
 	else:
 		_use_bar_material(_opaque_material)
+
+func _draw_slot(slot: int) -> int:
+	if _crowd_swap < 0:
+		return slot
+	if slot == _crowd_swap:
+		return _owners.size() - 1
+	return _crowd_swap if slot == _owners.size() - 1 else slot
+
+func _restore_crowd_order() -> void:
+	if _crowd_swap < 0:
+		return
+	var slot := _crowd_swap
+	_crowd_swap = -1
+	_write_bar(slot)
+	_write_bar(_owners.size() - 1)
+	_set_focused_draw_index(slot)
 
 func _use_bar_material(material: ShaderMaterial) -> void:
 	if material_override == material:
@@ -322,5 +356,6 @@ func _bar_position(owner_node: Node3D) -> Vector3:
 	return to_local(owner_node.to_global(Vector3.UP * BAR_HEIGHT))
 
 func _write_bar(slot: int) -> void:
-	multimesh.set_instance_transform(slot, Transform3D(Basis.IDENTITY, _positions[slot]))
-	multimesh.set_instance_custom_data(slot, _fills[slot])
+	var draw := _draw_slot(slot)
+	multimesh.set_instance_transform(draw, Transform3D(Basis.IDENTITY, _positions[slot]))
+	multimesh.set_instance_custom_data(draw, _fills[slot])
