@@ -90,6 +90,49 @@ func check_next_tick() -> void:
 		var replaced := audio._play(&"death", next + Vector3.UP, Sound.DEATH_GAIN_DB, frame)
 		check((replaced != null) == entering, "next tick reaction favors audibility, clear incoming=" + str(entering))
 
+func check_step_bursts() -> void:
+	var solo := Sound.ZOMBIE_STEP_GAIN_DB + audio.lab_mix.cue_trim_db(&"zombie_step")
+	var first := Sound.STEP_POOL * Sound.VOICES_PER_POOL
+	# Multiple flushes can straddle a frame while all steps are still in their attack.
+	for batches in [[3], [2, 1], [1, 2], [1, 1, 1]]:
+		audio.reset()
+		var count := 0
+		for size in batches:
+			for i in size:
+				audio.queue_zombie_step(OPEN)
+				count += 1
+			audio.flush_zombie_steps()
+			var target := solo - linear_to_db(sqrt(float(count)))
+			for i in count:
+				var voice := audio._voices[first + i]
+				check(voice.playing and is_equal_approx(voice.volume_db, target)
+					and is_equal_approx(voice.max_db, target), "even level across flushes " + str(batches))
+	audio.reset()
+	audio.queue_zombie_step(HIDDEN)
+	audio.flush_zombie_steps()
+	audio.queue_zombie_step(OPEN)
+	audio.flush_zombie_steps()
+	var clear := audio._voices[first + 1]
+	var hidden := audio._voices[first]
+	check(clear.volume_db > solo - 1.0 and clear.volume_db < solo
+		and is_equal_approx(clear.volume_db - hidden.volume_db, Sound.MobSound.LOSS_DB),
+		"an earlier sheltered step only slightly ducks an exposed footfall")
+	audio._start_spatial_voice(hidden, audio._groups[&"hit"][0], OPEN, -9.0)
+	audio.queue_zombie_step(OPEN)
+	audio.flush_zombie_steps()
+	check(hidden.volume_db == -9.0 and hidden.max_db == -9.0
+		and is_equal_approx(clear.volume_db, solo - linear_to_db(sqrt(2.0))),
+		"borrowed contact voice leaves the step budget")
+	audio.reset()
+	audio.queue_zombie_step(OPEN)
+	audio.flush_zombie_steps()
+	await create_timer(0.22).timeout
+	audio.queue_zombie_step(OPEN)
+	audio.flush_zombie_steps()
+	check(hidden.playing and clear.playing and is_equal_approx(clear.volume_db, solo),
+		"old tails leave a new footstep at its authored level")
+	audio.reset()
+
 func check_motion() -> void:
 	audio.reset()
 	# Move past the finite end of the rear wall during a sustained idle.
@@ -142,6 +185,7 @@ func run() -> void:
 	check(absf(open_warning - direct) < 0.2, "unobstructed warning unchanged")
 	check_priority()
 	check_next_tick()
+	await check_step_bursts()
 	check_motion()
 	lab.player.global_position = Vector3.ZERO
 	await physics_frame

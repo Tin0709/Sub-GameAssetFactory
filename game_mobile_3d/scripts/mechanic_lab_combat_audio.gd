@@ -1195,12 +1195,13 @@ func flush_zombie_steps() -> void:
 		available += int(not _voices[STEP_POOL * VOICES_PER_POOL + slot].playing)
 	var ear := _zombie_listener_position()
 	var selected := _closest_audible_points(_step_points, ear, ZOMBIE_STEP_DISTANCE, available, mob_sound)
-	var gain := ZOMBIE_STEP_GAIN_DB
-	# Share power across simultaneous footsteps, never across warning voices.
-	if lab_mix != null and selected.size() > 1:
-		gain -= linear_to_db(sqrt(mob_sound.step_power(_step_points, selected, ear)))
+	var reduction := 0.0
+	if lab_mix != null and not selected.is_empty():
+		reduction = mob_sound.share_steps(_step_points, selected, ear)
 	for i in selected:
-		_play(_step_groups[i], _step_points[i], gain)
+		var voice := _play(_step_groups[i], _step_points[i], ZOMBIE_STEP_GAIN_DB - reduction)
+		if lab_mix != null and voice != null:
+			mob_sound.remember_step(voice, reduction)
 	_step_points.clear()
 	_step_groups.clear()
 

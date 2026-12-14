@@ -6,9 +6,14 @@ const CUTOFF_HZ := 2500.0
 const EDGE_DEPTH := 0.22
 const EAR_STEP := 0.04
 const FADE_SECONDS := 0.07
+# Most of the five step samples' energy lands in the first 55–106 ms.
+# Group close onsets by playback time, independent of the rendering rate.
+const STEP_FULL := 0.040
+const STEP_TAIL := 0.115
 
 var walls: Array[AABB] = []
 var _dry: Dictionary[AudioStreamPlayer3D, float] = {}
+var _solo_steps: Dictionary[AudioStreamPlayer3D, float] = {}
 var _ear := Vector3.INF
 var _fading := false
 
@@ -19,18 +24,43 @@ func set_walls(bounds: Array[AABB]) -> void:
 func transmission(point: Vector3, ear: Vector3) -> float:
 	return db_to_linear(-LOSS_DB * cover(point, ear))
 
-func step_power(points: PackedVector3Array, selected: Array[int], ear: Vector3) -> float:
-	# A quiet step behind stone should not duck a clear one by a full 3 dB.
-	# Keep the original shared budget for equally obstructed steps.
-	if walls.is_empty():
-		return float(selected.size())
-	var power := 0.0
-	var strongest := 0.0
-	for i in selected:
-		var amplitude := transmission(points[i], ear)
-		power += amplitude * amplitude
+func remember_step(voice: AudioStreamPlayer3D, reduction: float) -> void:
+	_solo_steps[voice] = _dry[voice] + reduction
+
+func share_steps(points: PackedVector3Array, selected: Array[int], ear: Vector3) -> float:
+	var power := float(selected.size())
+	var strongest := 1.0
+	if not walls.is_empty():
+		power = 0.0
+		strongest = 0.0
+		for i in selected:
+			var amplitude := transmission(points[i], ear)
+			power += amplitude * amplitude
+			strongest = maxf(strongest, amplitude)
+	var new_budget := power / (strongest * strongest)
+	# Include earlier steps only while their transients overlap. A quiet
+	# step behind stone contributes less than a clear step of the same age.
+	var recent: Array[AudioStreamPlayer3D] = []
+	for voice in _solo_steps:
+		if not voice.playing:
+			continue
+		var age := voice.get_playback_position()
+		if age >= STEP_TAIL:
+			continue
+		var overlap := 1.0 - smoothstep(STEP_FULL, STEP_TAIL, age)
+		var amplitude := db_to_linear(voice.volume_db - _dry[voice])
+		power += overlap * amplitude * amplitude
 		strongest = maxf(strongest, amplitude)
-	return power / (strongest * strongest)
+		recent.append(voice)
+	var reduction := linear_to_db(sqrt(maxf(new_budget, power / (strongest * strongest))))
+	for voice in recent:
+		# Keep current occlusion and never raise a fading tail or restart it.
+		var gain := _solo_steps[voice] - reduction
+		if gain < _dry[voice]:
+			voice.volume_db += gain - _dry[voice]
+			voice.max_db = voice.volume_db
+			_dry[voice] = gain
+	return reduction
 
 func cover(point: Vector3, ear: Vector3) -> float:
 	# Lift the ray off the sole. A footstep on a stone cap must not occlude itself.
@@ -57,6 +87,7 @@ func track(voice: AudioStreamPlayer3D, gain: float, point: Vector3, ear: Vector3
 		_apply(voice, gain, cover(point, ear))
 
 func release(voice: AudioStreamPlayer3D) -> void:
+	_solo_steps.erase(voice)
 	if _dry.erase(voice):
 		voice.attenuation_filter_db = 0.0
 		voice.attenuation_filter_cutoff_hz = 20500.0
@@ -65,6 +96,7 @@ func reset() -> void:
 	for voice in _dry:
 		_apply(voice, _dry[voice], 0.0)
 	_dry.clear()
+	_solo_steps.clear()
 	_fading = false
 	_ear = Vector3.INF
 
