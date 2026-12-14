@@ -774,6 +774,24 @@ func check_player_pool(map: Node3D) -> void:
 	var ground = graphics._actor_ground_light
 	if ground != null and ground.supported:
 		check(ground._player_pool == lamp and ground._player_pool_gain > 0., "Night lighting feeds the ground receivers")
+		var original_track: Curve = profile.lantern_ground_return_by_hour
+		var track := Curve.new()
+		track.add_point(Vector2(0., .75))
+		track.add_point(Vector2(1., .75))
+		profile.lantern_ground_return_by_hour = track
+		graphics.refresh_player_pool()
+		check(is_equal_approx(ground._player_pool_gain, profile.actor_player_pool_return),
+			"Full moonlight leaves the original player return intact")
+		review.set_hour(19.5)
+		var dusk_power := lamp.light_energy
+		var dusk_gain: float = ground._player_pool_gain
+		profile.lantern_ground_return_by_hour = null
+		graphics.refresh_player_pool()
+		check(dusk_gain > ground._player_pool_gain and is_equal_approx(lamp.light_energy, dusk_power)
+			and is_equal_approx(ground._player_pool_gain, profile.actor_player_pool_return),
+			"Biome curve fills the missing moonlight without changing direct light or the default")
+		profile.lantern_ground_return_by_hour = original_track
+		review.set_hour(22.)
 		review.set_lighting_scale(&"actor_ground_light", 0.)
 		check(ground._player_pool_gain == 0. and lamp.visible, "Ground comparison keeps direct lighting")
 		review.set_lighting_scale(&"actor_ground_light", 1.)
