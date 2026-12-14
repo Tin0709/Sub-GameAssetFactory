@@ -12,7 +12,7 @@ var _walls: Array[AABB] = []
 var _voices: Array[AudioStreamPlayer3D] = []
 
 static func prepare(onset: AudioStreamWAV) -> void:
-	if onset.format != AudioStreamWAV.FORMAT_16_BITS or not onset.stereo:
+	if onset.format != AudioStreamWAV.FORMAT_16_BITS or not onset.stereo or onset.mix_rate != 48000:
 		return
 	var raw := onset.data
 	var frames := mini(raw.size() / 4, roundi(PULSE * onset.mix_rate))
@@ -25,13 +25,16 @@ static func prepare(onset: AudioStreamWAV) -> void:
 	var low := 0.0
 	var body := 0.0
 	var soft := 0.0
+	var scatter := roundi(0.0115 * onset.mix_rate)
 	for i in frames:
 		var mid := 0.5 * (raw.decode_s16(i * 4) + raw.decode_s16(i * 4 + 2))
 		low += 0.023 * (mid - low)
 		body += 0.34 * (mid - low - body)
 		soft += 0.34 * (body - soft)
+		# A quiet, short scatter inside the same pulse softens comb coloration.
+		var diffuse := soft + 0.38 * pcm.decode_s16(2 * (pad + i - scatter))
 		var window := smoothstep(0.0, 64.0, i) * smoothstep(0.0, 530.0, frames - i)
-		pcm.encode_s16(2 * (pad + i), clampi(roundi(soft * window), -32768, 32767))
+		pcm.encode_s16(2 * (pad + i), clampi(roundi(diffuse * window), -32768, 32767))
 	var pulse := AudioStreamWAV.new()
 	pulse.mix_rate = onset.mix_rate
 	pulse.format = AudioStreamWAV.FORMAT_16_BITS
@@ -72,8 +75,10 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 			if path >= MAX_PATH or _blocked(box, source, ear, at):
 				continue
 			var mix := smoothstep(0.0, 0.42, edge) * (1.0 - smoothstep(6.0, MAX_PATH, path))
+			if mix < 0.01:
+				continue
 			var delay := (path - source.distance_to(ear)) / SPEED
-			_emit(host, pulse, at, gain - 12.0 + linear_to_db(mix), bus, delay)
+			_emit(host, pulse, at, gain - 9.5 + linear_to_db(mix), bus, delay)
 			used += 1
 			if used >= MAX_RETURNS:
 				return
