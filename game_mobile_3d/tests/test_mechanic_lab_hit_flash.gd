@@ -317,6 +317,7 @@ func run() -> void:
 	check_health_bar_camera_compaction()
 	if DisplayServer.get_name() != "headless":
 		await check_health_bar_visibility()
+		await check_spark_depth_clearance()
 		await check_projectile_feedback_presentation()
 		await check_melee_spark_wall_fragments()
 		await check_melee_spark_wall_fragments(12.0)
@@ -685,6 +686,48 @@ func read_viewport(viewport: Viewport) -> Image:
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	return viewport.get_texture().get_image()
+
+func check_spark_depth_clearance() -> void:
+	var viewport := SubViewport.new()
+	viewport.own_world_3d = true
+	viewport.size = Vector2i(256, 256)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 6.0
+	camera.position = Vector3.BACK * 6.0
+	viewport.add_child(camera)
+	var face := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(8.0, 8.0, 0.10)
+	face.mesh = box
+	face.position = Vector3.BACK * 0.75
+	viewport.add_child(face)
+	var sparks := ContactSparks.new()
+	viewport.add_child(sparks)
+	if not sparks.setup():
+		check(false, "The contact spark depth fixture loads the Lab emitter")
+		viewport.free()
+		return
+	sparks.queue_contact(Vector3.ZERO, Vector3.RIGHT, 0.0)
+	sparks._process(0.0)
+	sparks._process(0.045)
+	sparks.set_process(false)
+	# The face first represents the struck character, then an actual wall.
+	# Only change the static collision data between these frozen renders.
+	var open := (await read_viewport(viewport)).get_data()
+	sparks.set_wall_boxes(PackedVector4Array([
+		Vector4(1, 0, 0, -5), Vector4(0, 1, 0, 0), Vector4(0, 0, 1, 0)]))
+	var distant := (await read_viewport(viewport)).get_data()
+	sparks.set_wall_boxes(PackedVector4Array([
+		Vector4(0.25, 0, 0, 0), Vector4(0, 0.25, 0, 0), Vector4(0, 0, 20, -15)]))
+	var blocked := (await read_viewport(viewport)).get_data()
+	sparks.hide()
+	var empty := (await read_viewport(viewport)).get_data()
+	check(open != empty and distant == open, "A remote post cannot bury the flash in the struck character")
+	check(blocked == empty, "Depth lift stops before the actual wall across the camera ray")
+	viewport.free()
 
 func check_projectile_contact_order(older_first: bool) -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()

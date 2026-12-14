@@ -362,6 +362,22 @@ func check_projectile_contact_glints(lab) -> void:
 		check(sparks._active_count == count
 			and (not has_renderer or is_equal_approx(batch.get_instance_color(0).a, 0.0 if covered else 1.0)),
 			"Original impacts use the same number of regular sparks")
+		var lengths: Array[float] = []
+		for clearance in [0.6, 1.8, 2.9, 4.0]:
+			sparks.clear()
+			sparks._random.state = seed
+			var post := {"nearest_distance_squared": clearance * clearance,
+				"axes": PackedVector4Array([Vector4(1, 0, 0, -clearance - 1.0),
+				Vector4(0, 1, 0, -1), Vector4(0, 0, 1, -2)])}
+			sparks.burst(point, Vector3.BACK, Vector3.FORWARD, 0.0, false, false,
+				post if clearance < 3.0 else {}, true, -1.0, {}, capsule)
+			var longest := 0.0
+			for spark in sparks._particles:
+				if spark.age < spark.lifetime:
+					longest = maxf(longest, spark.fan_ray.length())
+			lengths.append(longest)
+		check(lengths[0] < lengths[1] and lengths[1] < lengths[2] and is_equal_approx(lengths[2], lengths[3]),
+			"Arrow sparks ease out of tight cover without a jump at the query boundary")
 		sparks.clear()
 		sparks._random.state = seed
 		sparks.set_neon_style(true, palette)
