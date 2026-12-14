@@ -487,6 +487,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var fog_density_by_hour: Curve
 
 @export_group("Player light")
+## Slow the initial pool fade-in between two clock hours. Keep both endpoints.
+## Leave at (0, 0) for the authored curve. Only the light samples this clock.
+@export var lantern_rise_hours := Vector2.ZERO
 ## Fade fixture emission below this fraction of the phase light. Zero keeps the original glass.
 @export_range(0., 1., .01) var lantern_glass_fade_below := 0.
 ## Optional portable light, centered over the rendered player. Both ends should match.
@@ -510,6 +513,20 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_group("Weather")
 @export var overcast: Weather
 @export_range(0., 1., .01) var start_overcast := 0.
+
+func has_lantern_rise() -> bool:
+	var span := lantern_rise_hours
+	return span.is_finite() and span.x >= 0. and span.x < span.y and span.y <= 24.
+
+
+func lantern_sample_hour(hour: float, strength: float) -> float:
+	var span := lantern_rise_hours
+	if not has_lantern_rise() or not is_finite(hour) or hour <= span.x or hour >= span.y \
+			or not is_finite(strength) or strength <= 0.:
+		return hour
+	var t := inverse_lerp(span.x, span.y, hour)
+	return lerpf(hour, lerpf(span.x, span.y, pow(t, 1.33)), minf(strength, 1.))
+
 
 func lantern_glass_scale(phase_energy: float) -> float:
 	if not is_finite(lantern_glass_fade_below) or lantern_glass_fade_below <= 0. or not is_finite(phase_energy):

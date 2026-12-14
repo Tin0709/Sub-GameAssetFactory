@@ -45,6 +45,7 @@ var _leaf_lamp_slider: HSlider
 var _leaf_opening_slider: HSlider
 var _moon_balance_slider: HSlider
 var _pool_air_slider: HSlider
+var _pool_rise_slider: HSlider
 var _leaf_radius := 0.
 var _leaf_lamp_strength := 0.
 var _pool_drag_before := 1.
@@ -276,6 +277,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 			and _choices.any(func(p: Profile) -> bool: return p.leaf_opening_radius > 0.):
 		_leaf_opening_slider = _mix_slider(parent, "PortableLeafOpening", &"portable_leaf_opening")
 	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
+		if _choices.any(func(p: Profile) -> bool: return p.has_lantern_rise()):
+			_pool_rise_slider = _mix_slider(parent, "PortablePoolRise", &"lantern_rise")
 		if _choices.any(func(p: Profile) -> bool: return p.player_pool_scatter > 0. and p.spatial_mist):
 			_pool_air_slider = _mix_slider(parent, "PortablePoolAir", &"lantern_air")
 			_pool_air_slider.max_value = 2.
@@ -561,6 +564,10 @@ func _refresh_settings() -> void:
 			or _profile.player_pool_contrast_gain != 1.)
 	if _pool_air_slider != null:
 		_pool_air_slider.set_value_no_signal(_world.showcase._lighting_scale(&"lantern_air"))
+	if _pool_rise_slider != null:
+		_pool_rise_slider.set_value_no_signal(_world.showcase._lighting_scale(&"lantern_rise"))
+		_pool_rise_slider.editable = quality != Quality.ESSENTIAL and _profile.player_pool_by_hour != null \
+			and _profile.has_lantern_rise() and _world.look.stage == 2
 	if _ambient_tint_slider != null:
 		_ambient_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 		_ambient_tint_slider.editable = _profile.ambient_tint_by_hour != null and _world.look.stage == 2
@@ -976,7 +983,8 @@ func _update_player_pool(hour: float) -> void:
 	var power := 0.
 	if _mobile_renderer and _profile.player_pool_by_hour != null and quality != Quality.ESSENTIAL \
 			and _world.look.stage == 2 and _world.view_mode == "gameplay":
-		power = clampf(DayNight.sample_curve(_profile.player_pool_by_hour, hour / 24., 0.), 0., 1.) \
+		var lamp_hour := _profile.lantern_sample_hour(hour, _world.showcase._lighting_scale(&"lantern_rise"))
+		power = clampf(DayNight.sample_curve(_profile.player_pool_by_hour, lamp_hour / 24., 0.), 0., 1.) \
 			* _profile.player_pool_energy * _world.showcase._lighting_scale(&"lantern")
 		if is_finite(_profile.player_pool_contrast_gain) and _profile.player_pool_contrast_gain != 1.:
 			power *= lerpf(1., clampf(_profile.player_pool_contrast_gain, 0., 2.),

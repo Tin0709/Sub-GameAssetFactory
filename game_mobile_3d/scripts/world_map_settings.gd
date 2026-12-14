@@ -36,6 +36,7 @@ const NAMED := {
 	"PortableEveningBalance": "evening_balance",
 	"PortableMoonBalance": "portable_moon_balance",
 	"PortablePoolAir": "lantern_air",
+	"PortablePoolRise": "lantern_rise",
 	"PortableSunCourse": "sun_course_adjustment",
 	"PortableSurfaceSun": "surface_sun",
 	"PortableDayShadow": "day_shadow_shape",

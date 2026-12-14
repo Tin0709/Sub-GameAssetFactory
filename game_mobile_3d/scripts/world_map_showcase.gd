@@ -302,6 +302,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"lantern": ["Hip lantern", 2.],
 	&"evening_lantern": ["Đèn hông chạng vạng", 1.],
 	&"afternoon_lantern": ["Đèn hông bật muộn", 1.],
+	&"lantern_rise": ["Đèn hông sáng dần", 1.],
 	&"lantern_lift": ["Lantern height", 1.5],
 	&"lantern_terrain_shadow": ["Địa hình chắn đèn hông", 1.],
 	&"lantern_air": ["Lantern in mist", 2.],
@@ -434,7 +435,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 268
+const LIGHTING_MIX_VERSION := 269
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -4008,6 +4009,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 113 and effect == &"afternoon_lantern":
 			missing_value = 0.
+		if version < 269 and effect == &"lantern_rise":
+			missing_value = 0.
 		if version < 73 and effect == &"twilight_crown":
 			missing_value = 0.
 		if version < 74 and effect == &"twilight_ground_ambient":
@@ -4188,7 +4191,7 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 	return OK
 
 func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
-	if changed_effect in [&"lantern", &"lantern_air", &"lantern_terrain_shadow", &"night_leaf_lamp_shoulder"] and level.biome_controller != null:
+	if changed_effect in [&"lantern", &"lantern_air", &"lantern_rise", &"lantern_terrain_shadow", &"night_leaf_lamp_shoulder"] and level.biome_controller != null:
 		level.biome_controller.refresh_player_pool()
 		return
 	if changed_effect in [&"portable_shadow_edge", &"portable_leaf_opening", &"portable_moon_balance"]:
@@ -4347,6 +4350,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 				and _biome_profile != null and _biome_profile.afternoon_key_by_hour != null
 		if effect in [&"evening_lantern", &"afternoon_lantern"]:
 			slider.editable = slider.editable and point_response.evening_available()
+		if effect == &"lantern_rise":
+			slider.editable = slider.editable and _can_shape_lantern_rise()
 		if effect == &"pre_twilight_receiver":
 			slider.editable = slider.editable and sky_response.available() and not phase_air.evening_anchors.is_empty()
 		if effect == &"sky_blend":
@@ -4849,7 +4854,10 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 			var end_hour: float = point_response.EVENING_HOURS[1]
 			var endpoint := point_response.evening_lantern_energy(end_hour,
 				forest.sample(end_hour).player_light_weight, evening_mix, _evening_lantern_bounds)
-			p.player_light_weight = point_response.afternoon_lantern_energy(hour, p.player_light_weight,
+			var lamp_hour := hour
+			if hour > point_response.EVENING_START and hour < point_response.EVENING_HOURS[0] and _can_shape_lantern_rise():
+				lamp_hour = _biome_profile.lantern_sample_hour(hour, _lighting_scale(&"lantern_rise"))
+			p.player_light_weight = point_response.afternoon_lantern_energy(lamp_hour, p.player_light_weight,
 				_lighting_scale(&"afternoon_lantern"), endpoint)
 	# Clock accumulation can leave ~1e-13 energy at an off anchor. A positive
 	# value would still start the mesh animation and reserve a shadow atlas.
@@ -5032,6 +5040,12 @@ func daylight_exposure_neighborhood_weight() -> float:
 	var daylight := smoothstep(5.5, 7., time) * (1. - smoothstep(17.5, 19.5, time))
 	var away_from_noon := smoothstep(.25, 3.4, absf(time - 12.))
 	return _lighting_scale(&"exposure_neighborhood_limit") * daylight * away_from_noon
+
+func _can_shape_lantern_rise() -> bool:
+	# The reference path must not move any measured key or change the off interval.
+	return _biome_profile != null and _biome_profile.has_lantern_rise() and point_response.evening_available() \
+		and _biome_profile.lantern_rise_hours.x >= point_response.EVENING_START \
+		and _biome_profile.lantern_rise_hours.y <= point_response.EVENING_HOURS[0]
 
 func lantern_exposure_configured() -> bool:
 	return _biome_profile != null and _biome_profile.lantern_exposure > 0. \
@@ -5672,6 +5686,8 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 		slider.tooltip_text = "100% uses the current time preset. Original graphics (B) ignores this mix."
 		if effect == &"ground_shadow_fill_reduction":
 			slider.editable = _ground_shadow_fill_available()
+		if effect == &"lantern_rise":
+			slider.editable = _can_shape_lantern_rise()
 		if effect == &"path_sun_response":
 			slider.editable = _path_sun_response_available()
 		if effect == &"path_sun_core":
