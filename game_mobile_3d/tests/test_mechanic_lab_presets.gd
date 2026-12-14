@@ -302,9 +302,14 @@ func check_bad_retry_fixture() -> void:
 	current_scene = lab
 	lab._spawn_zombie()
 	var skins := lab.get_node("HUD/PlayerSkin") as OptionButton
-	var cole: int = lab.PlayerSkin.COLE
-	skins.set_item_disabled(cole, true)
-	for fixture in [{"weapon": -1}, {"skin": -1}, {"skin": cole}, "invalid"]:
+	for retired in [1, 2, 3]:
+		check(lab._preset_skin_index({"skin": retired}) == skins.get_item_index(lab.PlayerSkin.MD2),
+			"Retired skins fall back to MD2 without selecting a new character")
+	check(lab._preset_skin_index({"skin": 4}) == skins.get_item_index(lab.PlayerSkin.JADE),
+		"Jade's saved ID survives the menu reorder")
+	var finn: int = lab.PlayerSkin.FINN
+	skins.set_item_disabled(skins.get_item_index(finn), true)
+	for fixture in [{"weapon": -1}, {"skin": -1}, {"skin": finn}, {"skin": "5"}, {"skin": 9}, "invalid"]:
 		var config := ConfigFile.new()
 		config.set_value("preset", "settings", {"crowd_count": 10})
 		config.set_value("preset", "trial", fixture)
@@ -338,10 +343,11 @@ func check_preset_trials() -> void:
 	weapon.item_selected.emit(sword)
 	check(lab._equipped_weapon == sword, "The test can choose a verified Sword")
 	var skin := lab.get_node("HUD/PlayerSkin") as OptionButton
-	var hank: int = lab.PlayerSkin.HANK
-	check(not skin.is_item_disabled(hank), "The test can choose the local Hank skin")
-	skin.select(hank)
-	skin.item_selected.emit(hank)
+	var rowan: int = lab.PlayerSkin.ROWAN
+	var rowan_index := skin.get_item_index(rowan)
+	check(not skin.is_item_disabled(rowan_index), "The test can choose the local Rowan skin")
+	skin.select(rowan_index)
+	skin.item_selected.emit(rowan_index)
 	set_values(lab, [450.0, 275.0, 1.2, 30.0, 0.0, 100.0, 100.0, 100.0], 10, true, 0, 75)
 	lab.get_node("HUD/CrowdComposition").select(1)
 	lab.showcase.set_hour(16.5)
@@ -363,7 +369,7 @@ func check_preset_trials() -> void:
 	if not first.is_empty():
 		check(first.hour == 16.5 and first.zoom == 12.0 and first.player_hp == 100 and first.living_enabled
 			and not first.audio, "Retry A restores the view and releases a healthy player and active zombies in silence")
-		check(first.skin == hank and first.hank_visible, "Retry A restores the saved Hank appearance")
+		check(first.skin == rowan and first.rowan_visible, "Retry A restores the saved Rowan appearance")
 	var second := await retry_trial(lab, 5, true)
 	check(not first.is_empty() and first == second, "Two retries of A start with identical transforms and HP")
 	lab = current_scene
@@ -381,7 +387,7 @@ func check_preset_trials() -> void:
 	check(not old.is_empty() and old.actors.size() == 1 and old.weapon == sabre and old.launch == 2.0,
 		"Retry B reads an older preset and uses the default weapon")
 	if not old.is_empty():
-		check(old.skin == md2 and not old.hank_visible, "Older presets use the default MD2 skin")
+		check(old.skin == md2 and not old.rowan_visible, "Older presets use the default MD2 skin")
 	if is_instance_valid(current_scene):
 		current_scene.free()
 
@@ -399,7 +405,7 @@ func retry_trial(lab: Node3D, index: int, perturb_controls := false) -> Dictiona
 			replacement = current_scene
 			replacement.connect("preset_trial_ready", func(_slot: String):
 				var group := replacement.get_node("Zombies")
-				var hank := replacement.player.get_node_or_null("HankAppearance") as Node3D
+				var rowan := replacement.player.get_node_or_null("RowanAppearance") as Node3D
 				var actors: Array = []
 				var babies := 0
 				var enabled: bool = replacement.player.is_physics_processing()
@@ -410,7 +416,7 @@ func retry_trial(lab: Node3D, index: int, perturb_controls := false) -> Dictiona
 				start.merge({
 					"actors": actors, "babies": babies, "weapon": replacement._equipped_weapon,
 					"skin": replacement.get_node("HUD/PlayerSkin").get_selected_id(),
-					"hank_visible": hank != null and hank.is_visible_in_tree(),
+					"rowan_visible": rowan != null and rowan.is_visible_in_tree(),
 					"hour": replacement.showcase.hour, "zoom": replacement.camera.size,
 					"player_hp": replacement.player_health, "living_enabled": enabled,
 					"launch": group.ragdoll_launch_multiplier, "player": replacement.player.global_transform,

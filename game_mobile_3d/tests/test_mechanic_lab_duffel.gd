@@ -65,10 +65,12 @@ func run() -> void:
 			brass += int(corner.y > 0.5)
 		check(brass > 0 and brass < lookup.size(), "canvas and brass share one draw")
 		player.scripted_input = true
-		for index in [1,2,3,0]:
-			lab._select_skin(index)
+		var skins := lab.get_node("HUD/PlayerSkin") as OptionButton
+		for index in [1, 2, 3, 4, 5, 0]:
+			skins.select(index)
+			skins.item_selected.emit(index)
 			await ticks(5)
-			check(lab._selected_skin == index and hud._bag == bag and bag.visible, "skin " + str(index))
+			check(lab._selected_skin == skins.get_item_id(index) and hud._bag == bag and bag.visible, "skin " + str(index))
 			var spine: Transform3D = player.render_presenter.display_world[bag._spine]
 			check((bag.global_transform * player.skeleton.get_bone_global_rest(bag._spine)).is_equal_approx(spine),
 				"matches displayed spine")

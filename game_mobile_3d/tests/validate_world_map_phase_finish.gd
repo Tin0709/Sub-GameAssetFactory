@@ -7,6 +7,59 @@ func check(ok:bool,label:String):
 func _initialize():call_deferred("run")
 func settle():
  for i in 24:await process_frame
+
+func check_manual_hours(w: Node) -> void:
+ var s = w.showcase
+ var finish = s.phase_finish
+ var env: Environment = w.get_node("WorldEnvironment").environment
+ var noon_curve := env.tonemap_mode
+ var key := InputEventKey.new()
+ key.physical_keycode = KEY_T
+ key.pressed = true
+ for target: float in [16.5, 7., 19.5, 22.]:
+  if target == 16.5:
+   s.handle_key(key)
+  else:
+   s._choose_hour(target)
+  var switched := false
+  var coherent := true
+  for frame in 12:
+   await RenderingServer.frame_post_draw
+   if s.hour == target:
+    switched = true
+    coherent = coherent and finish.active and env.tonemap_mode == Environment.TONE_MAPPER_LINEAR
+   else:
+    coherent = coherent and not switched and s.hour == 12. and env.tonemap_mode == noon_curve
+  check(switched and coherent, "First visible frame at %.1f uses the complete grade" % target)
+  s.set_hour(12.)
+  await settle()
+ s.handle_key(key)
+ s.handle_key(key)
+ check(s.next_shortcut_hour() == 7., "Fast shortcuts advance from the latest selection")
+ s._settings._undo_last()
+ await settle()
+ check(s.hour == 16.5 and finish.active, "Undo during preparation restores the previous selection")
+ s._settings._undo_last()
+ await settle()
+ check(s.hour == 12. and not finish.active, "A second undo returns to the unchanged noon")
+ s._choose_hour(7.)
+ s._settings._undo_last()
+ await settle()
+ check(s.hour == 12. and finish._native == null, "Cancelling a queued hour releases its resources")
+ s._choose_hour(22.)
+ s.set_hour(10.)
+ await settle()
+ check(s.hour == 10., "Direct time changes supersede pending shortcuts")
+ s.set_hour(12.)
+ await settle()
+ s._choose_hour(7.)
+ finish.set_requested(false)
+ await settle()
+ check(s.hour == 7. and not finish.active, "Loss of optional finishing never stalls the clock")
+ s.set_hour(12.)
+ finish.set_requested(true)
+ await settle()
+
 func run():
  var w=load("res://scenes/WorldMap.tscn").instantiate();root.add_child(w);current_scene=w
  await create_timer(.8).timeout
@@ -55,6 +108,7 @@ func run():
   check(not f.active,"Returning to Noon releases reference resources")
   check(is_equal_approx(w.get_node("Sun").light_energy,sun),"Gentler Noon sunlight unchanged")
   check(is_equal_approx(w.look._exposure_effect._review_strength,.12),"Noon bounded exposure restored")
+  await check_manual_hours(w)
   var control := w.showcase._lighting_sliders.get(&"daylight_shadow_luminance") as HSlider
   check(control != null and is_equal_approx(control.value, .70), "Default daylight shade adjustment has a live slider at 70%")
   var effect: CompositorEffect = w.look._exposure_effect
