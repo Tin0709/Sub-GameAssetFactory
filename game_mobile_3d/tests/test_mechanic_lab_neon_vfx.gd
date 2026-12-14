@@ -2,6 +2,7 @@ extends SceneTree
 
 const LAB := preload("res://scenes/dev/MechanicLab.tscn")
 const ProjectileImpact := preload("res://scripts/mechanic_lab_polaris_impact.gd")
+const Fan := preload("res://scripts/mechanic_lab_spark_fan.gd")
 
 var failures: Array[String] = []
 
@@ -37,6 +38,7 @@ func run() -> void:
 	check_rounded_slash_join(lab)
 	check_circular_slash(lab)
 	await check_palette_dispatch(lab)
+	check_spark_fan(lab)
 	check_projectile_contact_glints(lab)
 	if RenderingServer.get_current_rendering_method() == &"mobile":
 		if DisplayServer.get_name() != "headless":
@@ -278,6 +280,41 @@ func check_body_flash_style(lab, menu: OptionButton) -> void:
 	check(adult._flash_peak == 1.0 and baby._flash_peak == 0.68,
 		"Switching look preserves the direct and splash peaks")
 
+func check_spark_fan(lab) -> void:
+	var early := Fan.span(0.0, 0.21, Fan.MAX_REACH, 0.08)
+	var peak := Fan.span(0.045, 0.21, Fan.MAX_REACH, 0.08)
+	var late := Fan.span(0.115, 0.21, Fan.MAX_REACH, 0.08)
+	check(is_zero_approx(early.x - early.y * 0.5) and peak.y > early.y * 2.0,
+		"The leader starts on the contact and stretches during takeoff")
+	check(late.y < peak.y * 0.5 and late.x - late.y * 0.5 > peak.x + peak.y * 0.5,
+		"The ember separates from the opening flare before fading")
+	var sparks = lab._contact_sparks
+	if sparks == null:
+		check(false, "Contact sparks are available")
+		return
+	var saved_state: int = sparks._random.state
+	var axis: Vector3 = lab.camera.global_basis.x
+	for budget in [0.6, 0.8, 1.0]:
+		sparks.clear()
+		sparks.set_budget_scale(budget)
+		sparks.queue_contact(Vector3.UP, axis, 1.0)
+		sparks._process(0.0)
+		var forward := 0
+		var back := 0
+		for spark in sparks._particles:
+			if spark.age < spark.lifetime:
+				forward += int(spark.fan_ray.dot(axis) > 0.0)
+				back += int(spark.fan_ray.dot(axis) < 0.0)
+		check(forward > back and back > 0 and sparks._streaks.visible_instance_count == ceili(9 * budget),
+			"A direct hit retains the asymmetric fan within each quality budget")
+		sparks.clear()
+		sparks.queue_contact(Vector3.UP, axis, 1.0, -1.0, Vector3.ZERO, false, true)
+		sparks._process(0.0)
+		check(sparks._particles.all(func(s): return s.age >= s.lifetime or s.fan_ray.is_zero_approx()),
+			"Reused slots do not spread direct streaks to splash targets")
+	sparks.clear()
+	sparks._random.state = saved_state
+
 func check_projectile_contact_glints(lab) -> void:
 	var point := Vector3(0, 1, 2)
 	var capsule := ProjectileImpact.ContactCapsule.new(point + Vector3.BACK * 0.4, Vector2(0.4, 0.5))
@@ -299,6 +336,10 @@ func check_projectile_contact_glints(lab) -> void:
 		sparks.burst(point, Vector3.BACK, Vector3.FORWARD, 0.0, false, false, cover, true, -1.0, {}, capsule)
 		sparks.advance(0.0)
 		var count := sparks._active_count
+		var leaders := sparks._particles.filter(func(s):
+			return s.age < s.lifetime and not s.fan_ray.is_zero_approx())
+		check(leaders.size() >= 3 and leaders.size() < count and count <= 10,
+			"Bow and crossbow each share their existing budget between the fan and free sparks")
 		var contact_marks := sparks._particles.filter(func(spark):
 			return spark.age < spark.lifetime and spark.glint_point.is_finite())
 		check(contact_marks.size() == 1 and contact_marks[0].glint_point.is_equal_approx(point + Vector3.FORWARD * 0.003),
