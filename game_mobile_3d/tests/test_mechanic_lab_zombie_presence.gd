@@ -27,6 +27,8 @@ func run() -> void:
 	await check_post_defeat_patrol(true)
 	await check_open_ground_turn(false)
 	await check_open_ground_turn(true)
+	await check_retreating_target(false)
+	await check_retreating_target(true)
 	await check_peer_pressure_pose(false)
 	await check_peer_pressure_pose(true)
 	await check_idle_floor_deferral_near_fixtures()
@@ -196,6 +198,52 @@ func check_open_ground_turn(baby: bool) -> void:
 	if turning < 2 or held > 0:
 		failures.append("The visible A&S stride should advance on an open ground reversal (baby=%s)" % baby)
 	print("LAB_OPEN_GROUND_STRIDE baby=", baby, " turning_ticks=", turning, " held_ticks=", held)
+	lab.free()
+	await physics_frame
+
+func check_retreating_target(baby: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	var player: CharacterBody3D = lab.player
+	player.set_physics_process(false)
+	var group := spawn_detour_group(lab, ZOMBIE.CROWD_RETRY_MIN_ZOMBIES, baby)
+	if group == null:
+		lab.free()
+		return
+	group.set_actions_stuff_animation(true)
+	var actor := group.get_child(0) as ZOMBIE
+	actor.position = Vector3(0.0, 0.001, -actor._melee_approach)
+	actor.rotation.y = 0.0
+	actor._target_aggressive = true
+	actor.animation.play(actor._living_clip(ZOMBIE.IDLE), 0.0)
+	actor.animation.advance(0.0)
+	actor._attack_cooldown = 1.0
+	for tick in 6:
+		await physics_frame
+	var hz := Engine.physics_ticks_per_second
+	var stride := maxi(1, roundi(hz / ZOMBIE.LAB_CROWD_SIGHT_HZ))
+	actor._crowd_slot = Engine.get_physics_frames() % stride
+	actor._attack_cooldown = 0.0
+	# Stay outside the windup tolerance every tick, including at 120 Hz.
+	var speed := maxf(7.0 if baby else 2.0, hz * (ZOMBIE.MELEE_RANGE_TOLERANCE + 0.0005))
+	var step := speed / hz
+	var stalls := 0
+	for tick in 24:
+		var before := actor.global_position.z
+		player.global_position.z += step
+		await physics_frame
+		if absf(actor.global_position.z - before - step) > 0.001 \
+				or actor.animation.current_animation not in ZOMBIE.WALK_STEP_NOTIFIES:
+			stalls += 1
+	if stalls or actor.telegraph_serial != 0:
+		failures.append("Crowd pursuit must follow a retreating player continuously (baby=%s, uneven=%d)" % [baby, stalls])
+	for tick in stride + 1:
+		await physics_frame
+	if actor.telegraph_serial != 1:
+		failures.append("Stopping in range must still allow one windup (baby=%s)" % baby)
+	print("LAB_CLOSE_RETREAT baby=", baby, " uneven=", stalls, " windups=", actor.telegraph_serial)
 	lab.free()
 	await physics_frame
 
