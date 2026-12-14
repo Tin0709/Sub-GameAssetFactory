@@ -22,6 +22,7 @@ const AUTO_FOCUS_EXIT := 24
 const CROWD_RADIUS_SQUARED := 25.0
 const CROWD_START := 12
 const CROWD_FULL := 32
+const DEPTH_UNITS := 65536.0
 
 var crowd_anchor: Node3D
 var _opaque_material := ShaderMaterial.new()
@@ -36,6 +37,7 @@ var _recent_direct_left := 0.0
 var _recent_direct_pending := false
 var focused_height_scale := 1.0
 var _focused_draw_index := -1
+var _crowd_moved := PackedByteArray()
 var _crowd_keys := PackedInt64Array()
 var _crowd_draw_slots := PackedInt32Array()
 var _crowd_axis := Vector3.ZERO
@@ -165,7 +167,7 @@ func _set_focused_draw_index(index: int) -> void:
 		(material_override as ShaderMaterial).set_shader_parameter("focused_instance", index)
 
 func add_bar(owner_node: Node3D) -> int:
-	_restore_crowd_order()
+	_restore_owner_order()
 	var slot := _owners.size()
 	if slot == multimesh.instance_count:
 		multimesh.instance_count *= 2
@@ -187,7 +189,7 @@ func add_bar(owner_node: Node3D) -> int:
 	return slot
 
 func remove_bar(slot: int) -> void:
-	_restore_crowd_order()
+	_restore_owner_order()
 	if _recent_direct_owner == _owners[slot]:
 		mark_direct_hit(null)
 	var last := _owners.size() - 1
@@ -230,8 +232,10 @@ func _process(_delta: float) -> void:
 		_use_bar_material(_opaque_material)
 		_draw_close_batch(camera)
 		return
-	if _compact_bars:
-		_restore_full_batch()
+	# Close zoom packs only on-screen owners. Rebuild directly in the final
+	# order when zooming out, even if none of the owners moved.
+	var repack := _compact_bars
+	_compact_bars = false
 	var focused := _focused_slot()
 	var local_from_world := global_transform.affine_inverse()
 	var head := Vector3.UP * BAR_HEIGHT
@@ -239,6 +243,8 @@ func _process(_delta: float) -> void:
 	var center := crowd_anchor.global_position + head if wide else Vector3.ZERO
 	var nearby := 0
 	var moved := false
+	var sorted_batch := not _crowd_draw_slots.is_empty()
+	var batch := multimesh
 	for slot in _owners.size():
 		var world_point := _owners[slot].global_transform * head
 		if wide and nearby < CROWD_FULL and world_point.distance_squared_to(center) < CROWD_RADIUS_SQUARED:
@@ -247,51 +253,74 @@ func _process(_delta: float) -> void:
 		if point != _positions[slot]:
 			_positions[slot] = point
 			moved = true
-			var draw := slot if _crowd_draw_slots.is_empty() else _crowd_draw_slots[slot]
-			multimesh.set_instance_transform(draw, Transform3D(Basis.IDENTITY, point))
+			if sorted_batch:
+				# Defer uploads until the depth sort resolves the destination.
+				_crowd_moved[slot] = 1
+				# Sorted keys stay indexed by draw slot until the next sort.
+				if slot != _crowd_focus:
+					var depth := roundi(point.dot(_crowd_axis) * DEPTH_UNITS)
+					_crowd_keys[_crowd_draw_slots[slot]] = (depth << 32) | slot
+			elif not repack:
+				batch.set_instance_transform(slot, Transform3D(Basis.IDENTITY, point))
+	if repack:
+		batch.visible_instance_count = _owners.size()
 	if nearby > CROWD_START:
 		var axis := global_basis.transposed() * camera.get_camera_transform().basis.z
-		if moved or _crowd_draw_slots.is_empty() or axis != _crowd_axis or focused != _crowd_focus:
-			_order_crowd(axis, focused)
+		_order_crowd(axis, focused, repack, moved)
 		var weight := smoothstep(CROWD_START, CROWD_FULL, nearby) * smoothstep(CULL_MAX_CAMERA_SIZE, 24.0, camera.size)
 		_crowd_material.set_shader_parameter(&"crowd_center_weight", Vector4(center.x, center.y, center.z, weight))
 		_use_bar_material(_crowd_material)
 	else:
-		_restore_crowd_order()
+		_restore_owner_order(repack)
 		_use_bar_material(_opaque_material)
 	_set_focused_draw_index(_draw_slot(focused))
 
-func _order_crowd(axis: Vector3, focused: int) -> void:
+func _order_crowd(axis: Vector3, focused: int, repack: bool, moved: bool) -> void:
 	# Alpha blends in instance order. Sort far to near with the logical slot
 	# as a stable tie-breaker, keeping the direct hit above all neighbours.
-	_crowd_axis = axis
-	_crowd_focus = focused
 	var count := _owners.size()
+	var rebuild := _crowd_draw_slots.is_empty() or axis != _crowd_axis or focused != _crowd_focus
+	if not rebuild and not moved:
+		return
 	if _crowd_draw_slots.is_empty():
 		_crowd_draw_slots.resize(count)
+		_crowd_moved.resize(count)
+		_crowd_moved.fill(0)
+		if repack:
+			_crowd_draw_slots.fill(-1)
+		else:
+			for slot in count:
+				_crowd_draw_slots[slot] = slot
+	if rebuild:
+		_crowd_axis = axis
+		_crowd_focus = focused
+		_crowd_keys.resize(count)
 		for slot in count:
-			_crowd_draw_slots[slot] = slot
-	_crowd_keys.resize(count)
-	for slot in count:
-		var depth := 0x7fffffff if slot == focused else roundi(_positions[slot].dot(axis) * 65536.0)
-		_crowd_keys[slot] = (depth << 32) | slot
+			var depth := 0x7fffffff if slot == focused else roundi(_positions[slot].dot(axis) * DEPTH_UNITS)
+			_crowd_keys[slot] = (depth << 32) | slot
 	_crowd_keys.sort()
+	var batch := multimesh
 	for draw in count:
 		var slot := _crowd_keys[draw] & 0xffffffff
-		if _crowd_draw_slots[slot] != draw:
+		var changed := _crowd_draw_slots[slot] != draw
+		if changed:
 			_crowd_draw_slots[slot] = draw
-			_write_bar(slot)
+			batch.set_instance_custom_data(draw, _fills[slot])
+		if changed or _crowd_moved[slot]:
+			batch.set_instance_transform(draw, Transform3D(Basis.IDENTITY, _positions[slot]))
+	_crowd_moved.fill(0)
 
 func _draw_slot(slot: int) -> int:
 	return slot if slot < 0 or _crowd_draw_slots.is_empty() else _crowd_draw_slots[slot]
 
-func _restore_crowd_order() -> void:
-	if _crowd_draw_slots.is_empty():
+func _restore_owner_order(repack: bool = false) -> void:
+	if not repack and _crowd_draw_slots.is_empty():
 		return
-	for slot in _crowd_draw_slots.size():
-		if _crowd_draw_slots[slot] != slot:
-			_crowd_draw_slots[slot] = slot
-			_write_bar(slot)
+	var batch := multimesh
+	for slot in _owners.size():
+		if repack or _crowd_draw_slots[slot] != slot or _crowd_moved[slot]:
+			batch.set_instance_transform(slot, Transform3D(Basis.IDENTITY, _positions[slot]))
+			batch.set_instance_custom_data(slot, _fills[slot])
 	_crowd_draw_slots.clear()
 	_set_focused_draw_index(_focused_slot())
 
@@ -305,13 +334,11 @@ func _use_bar_material(material: ShaderMaterial) -> void:
 func _restore_full_batch() -> void:
 	_compact_bars = false
 	# Feedback can unregister during teardown after the batch leaves the scene.
-	var refresh_positions := is_inside_tree()
-	for slot in _owners.size():
-		if refresh_positions:
+	if is_inside_tree():
+		for slot in _owners.size():
 			_positions[slot] = _bar_position(_owners[slot])
-		_write_bar(slot)
+	_restore_owner_order(true)
 	multimesh.visible_instance_count = _owners.size()
-	_set_focused_draw_index(_focused_slot())
 
 func _draw_close_batch(camera: Camera3D) -> void:
 	if not _compact_bars:
