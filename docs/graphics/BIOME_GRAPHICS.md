@@ -393,6 +393,14 @@ Kiểm tra lúc 19:30 và 22:00, đi quanh vật cản, đổi thời tiết và
 
 Trong Inspector của preset, **Actor Ground Light By Hour** tăng nhẹ ánh hắt lúc 19:30 và 22:00 để mặt và thân còn chi tiết trong vùng tối. Hiệu ứng lấy mẫu địa hình trực tiếp nên map Litematica mới dùng được ngay khi chọn Rìa rừng ẩm.
 
+## Ánh đèn hắt từ nền lên nhân vật lúc chạng vạng
+
+Trên Forest, chọn 19:30 và mở **Cài đặt → Nhân vật → Ánh sáng trên nhân vật**. Hai thanh **Ánh hắt từ nền lên Valorie lúc lên đèn** và **Ánh hắt từ nền lên Kai lúc lên đèn** cùng dùng đường cong `lantern_ground_return_by_hour` của biome. 100% áp dụng mức của preset. Kéo về 0% để so sánh, ánh đèn chiếu xuống nền vẫn giữ nguyên. Preset đã lưu từ phiên bản 267 trở về trước giữ mức 0% cho Valorie nếu thiếu trường mới. Khi trăng lên đủ sáng, hai skin trở về thiết lập đêm riêng.
+
+Trên map Litematica, chọn chất lượng **Full** và dùng một bản sao của **Rìa rừng ẩm**. Giữ `actor_ground_light_by_hour`, `player_pool_by_hour` và `actor_player_pool_return` dương lúc thử. Đặt `lantern_ground_return_by_hour` nếu muốn tăng riêng ánh hắt lúc trời nhá nhem. Trục X là giờ chia 24, trục Y là phần bù trong khoảng 0–1. Thử Y bằng 0 ở 18:30, 0,75 ở 19:30 và 0 ở 21:30. Đặt hai đầu ngày bằng 0. Mức bù giảm theo ánh trăng của biome. Để trống đường cong sẽ giữ ánh hắt sẵn có của map.
+
+Map nhập lấy mẫu bề mặt có va chạm bên cạnh nhân vật. Forest dùng màu phản xạ và cao độ ô đất của map. Không cần bake thêm. Khi kiểm thử, giữ cùng góc máy tại bãi cỏ và bậc đá, đi từ vùng trống vào bóng cây lúc lên đèn rồi kiểm tra lại trưa và đêm. Tắt đèn để xác nhận phần ánh hắt của đèn cũng biến mất.
+
 ## Đèn môi trường trên map import
 
 Điền **Biome Path Fixture Xz** ở node map bằng tọa độ X/Z trong Godot. Đèn sẽ lấy cao độ từ địa hình ở điểm này. Trong preset, chọn **Path Fixture By Hour** để đặt giờ, **Path Fixture Energy** để chỉnh sáng bề mặt, và **Path Fixture Scatter** để chỉnh ánh sáng trong sương. Preset Rìa rừng ẩm có đèn từ chạng tối đến rạng sáng nếu map đặt tọa độ. Map thử dùng nguồn bếp lửa MD2 đã xác minh, đọc từ MD2 Research trong Godot chạy ở chế độ editor với Mobile. Thiếu nguồn hoặc sai hash thì scene bỏ qua fixture. Tài nguyên riêng không nằm trong bản phân phối.
