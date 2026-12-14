@@ -90,6 +90,7 @@ const NOVELTY_PREPARE_IDLE_SECONDS := 0.5
 const KaiSkin := preload("res://scripts/mechanic_lab_kai_skin.gd")
 const HankSkin := preload("res://scripts/mechanic_lab_hank_skin.gd")
 const ColeSkin := preload("res://scripts/mechanic_lab_cole_skin.gd")
+const JadeSkin := preload("res://scripts/mechanic_lab_jade_skin.gd")
 const IDLE_NOVELTIES := {
 	"NativeLabBowLook": ["Player_Idle_Novelty_LookAround",
 		"0961de63ea6a6e30ae524952f937604ad574aac02fa9fd8cd0bf016862556661"],
@@ -161,8 +162,11 @@ const SABRE_LANDING_CUES := [
 # The Gauntlets debris notify names the impact decal at local Y 180 cm.
 # The Lab maps that axis along the strike direction.
 
-enum PlayerSkin { MD2, KAI, HANK, COLE }
-const CUSTOM_SKINS := {PlayerSkin.KAI: KaiSkin, PlayerSkin.HANK: HankSkin, PlayerSkin.COLE: ColeSkin}
+enum PlayerSkin { MD2, KAI, HANK, COLE, JADE }
+const CUSTOM_SKINS := {
+	PlayerSkin.KAI: KaiSkin, PlayerSkin.HANK: HankSkin,
+	PlayerSkin.COLE: ColeSkin, PlayerSkin.JADE: JadeSkin,
+}
 enum CrowdComposition { ADULTS, MIXED }
 enum PresetAction { SAVE_A, LOAD_A, SAVE_B, LOAD_B, DEFAULTS, RETRY_A, RETRY_B }
 enum SparkBudget { FULL, LOW, BALANCED, OFF }
@@ -765,6 +769,7 @@ func _setup_skin_selector(player_ready: bool) -> void:
 	picker.add_item("Skin · Kai Survival 3D")
 	picker.add_item("Skin · Hank")
 	picker.add_item("Skin · Cole")
+	picker.add_item("Skin · Jade")
 	picker.select(PlayerSkin.MD2)
 	for skin: int in CUSTOM_SKINS:
 		picker.set_item_disabled(skin, not (player_ready and CUSTOM_SKINS[skin].source_available()))
