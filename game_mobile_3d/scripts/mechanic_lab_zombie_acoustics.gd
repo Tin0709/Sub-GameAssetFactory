@@ -37,7 +37,7 @@ func can_yield_step(voice: AudioStreamPlayer3D, group: StringName, now: int) -> 
 	# second rustle. Keep unknown recordings intact.
 	var guard: float
 	match group:
-		&"zombie_step": guard = 0.41
+		&"zombie_step": guard = voice.stream.get_meta(&"step_release_seconds", 0.41)
 		&"zombie_step_stone", &"zombie_step_dirt": guard = 0.25
 		&"mossy_step": guard = maxf(0.36, voice.stream.get_length() * 0.93)
 		_: return false

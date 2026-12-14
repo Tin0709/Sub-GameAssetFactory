@@ -412,6 +412,13 @@ const ZOMBIE_STEP_HASHES := [
 	"d447953adb0b0f692f241d42aee6662653843365e5306d6cfd159c8d0e4f9555",
 ]
 
+# End of the last distinct accent in each verified grass recording, rounded
+# up past both its late peaks and 99% cumulative energy.
+const STEP_RELEASE_SECONDS := {
+	ZOMBIE_STEP_HASHES[0]: 0.36, ZOMBIE_STEP_HASHES[1]: 0.41, ZOMBIE_STEP_HASHES[2]: 0.30,
+	ZOMBIE_STEP_HASHES[3]: 0.32, ZOMBIE_STEP_HASHES[4]: 0.32,
+}
+
 # Optional local PCM16 derivatives for frequent combat and zombie cues.
 const PCM_DIRECTORY := "combat_audio_cache/pcm16-v1"
 const PCM_HASHES := {
@@ -1485,6 +1492,8 @@ func _load_sample(root: String, group: StringName, relative: String, checksum: S
 			return
 		encoded.loop = false
 		stream = encoded
+	if group == &"zombie_step" and STEP_RELEASE_SECONDS.has(checksum):
+		stream.set_meta(&"step_release_seconds", STEP_RELEASE_SECONDS[checksum])
 	if not _groups.has(group):
 		_groups[group] = []
 	_groups[group].append(stream)

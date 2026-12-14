@@ -164,7 +164,10 @@ func check_step_priority() -> void:
 	audio.flush_zombie_steps()
 	check(old.stream == sample and audio._next_choice[&"zombie_step"] == 3,
 		"a close step cannot interrupt fresh distant onsets")
-	await create_timer(0.285).timeout
+	check(sample.get_meta(&"step_release_seconds", 0.0) == 0.36
+		and audio._voices[first + 1].stream.get_meta(&"step_release_seconds", 0.0) == 0.41,
+		"each verified sample keeps its own last accent")
+	await create_timer(0.21).timeout
 	audio.queue_zombie_step(near)
 	audio.flush_zombie_steps()
 	check(audio._next_choice[&"zombie_step"] == 3, "late grass accents stay protected")
