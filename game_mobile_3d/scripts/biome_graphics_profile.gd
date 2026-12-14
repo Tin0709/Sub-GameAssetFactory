@@ -190,7 +190,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Fraction of the local upper-sky deficit returned to shaded lateral faces.
 @export var actor_side_sky_by_hour: Curve
 ## Ground reflection from the player's lantern during the handoff to night.
-## Curve X is normalized hour. Y is the fraction of the daytime gap to fill.
+## X is normalized hour. Y fills the gap before moonlight takes over.
+## Imported maps need a positive actor_player_pool_return and Full quality.
 @export var lantern_ground_return_by_hour: Curve
 
 @export_group("Atmosphere and fog")
@@ -585,6 +586,13 @@ func _evening_weight(hour: float, strength: float) -> float:
 		return 0.
 	var amount := smoothstep(h.x, h.y, hour) * (1. - smoothstep(h.z, h.w, hour))
 	return amount * clampf(strength, 0., 1.)
+
+
+func lantern_handoff_weight(hour: float, moon: float) -> float:
+	if lantern_ground_return_by_hour == null or not is_finite(hour) or not is_finite(moon) or moon >= 1.:
+		return 0.
+	var value := DayNight.sample_curve(lantern_ground_return_by_hour, fposmod(hour, 24.) / 24., 0.)
+	return (1. - maxf(0., moon)) * clampf(value, 0., 1.) if is_finite(value) else 0.
 
 
 func moon_balance_weight(hour: float, strength: float) -> float:

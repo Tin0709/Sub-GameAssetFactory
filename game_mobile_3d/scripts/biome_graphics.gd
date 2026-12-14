@@ -1001,7 +1001,11 @@ func _update_player_pool(hour: float) -> void:
 		_player_pool.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(_player_pool)
 	if _actor_ground_light != null:
-		var gain: float = _profile.actor_player_pool_return * _world.showcase._lighting_scale(&"actor_ground_light")
+		var gain: float = _profile.actor_player_pool_return
+		if quality == Quality.FULL and gain > 0. and _profile.lantern_ground_return_by_hour != null:
+			var moon := _profile.moon_balance_weight(hour, _world.showcase._lighting_scale(&"portable_moon_balance"))
+			gain = lerpf(gain, 1., _profile.lantern_handoff_weight(hour, moon))
+		gain *= _world.showcase._lighting_scale(&"actor_ground_light")
 		_actor_ground_light.set_player_pool(_player_pool, gain if quality == Quality.FULL else 0.)
 	_player_pool.light_color = _profile.player_pool_color
 	_player_pool.light_energy = power

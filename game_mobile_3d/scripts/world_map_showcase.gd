@@ -3385,9 +3385,9 @@ func lantern_ground_return_weight(kai: bool) -> float:
 	var night_return := night * _lighting_scale(&"kai_ground_bounce") if kai else 0.
 	if night >= 1. or _biome_profile == null:
 		return night_return
-	var twilight := clampf(DayNight.sample_curve(_biome_profile.lantern_ground_return_by_hour, hour / 24., 0.), 0., 1.)
+	var twilight := _biome_profile.lantern_handoff_weight(hour, night)
 	var control := &"kai_twilight_ground_bounce" if kai else &"valorie_twilight_ground_bounce"
-	return night_return + (1. - night) * twilight * _lighting_scale(control)
+	return night_return + twilight * _lighting_scale(control)
 
 func _twilight_ground_bounce_editable() -> bool:
 	return RenderingServer.get_current_rendering_method() == "mobile" \
