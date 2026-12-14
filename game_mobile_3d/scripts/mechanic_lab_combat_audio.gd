@@ -2,6 +2,7 @@ extends Node3D
 ## Extracted MD2 samples. Group selection and gains are local playback settings.
 
 const LabAudioMix := preload("res://scripts/mechanic_lab_audio_mix.gd")
+const MobSound := preload("res://scripts/mechanic_lab_zombie_acoustics.gd")
 const SourceFilePath := preload("res://scripts/source_file_path.gd")
 const CrossPollinator := preload("res://scripts/mechanic_lab_cross_pollinator.gd")
 const SOURCE := "extracted/2026-10-26 12-46-42/Game/Spicewood/Audio/Wwise/Events/Spicewood"
@@ -456,6 +457,7 @@ var curved_equipped := false
 var gauntlets_equipped := false
 var zombie_listener: AudioListener3D
 var lab_mix: LabAudioMix
+var mob_sound := MobSound.new()
 var _groups: Dictionary[StringName, Array] = {}
 var _loaded_melee_tools: Dictionary[StringName, bool] = {}
 var _base_sample_jobs: Array[Callable] = []
@@ -1037,7 +1039,7 @@ func _flush_corpse_impacts(ear: Vector3) -> void:
 			continue
 		available.erase(voice)
 		var stream := _next_stream(_corpse_impacts.groups[index])
-		_start_spatial_voice(voice, stream, point, _corpse_impact_gains[index])
+		_start_spatial_voice(voice, stream, point, _corpse_impact_gains[index], 1.0, true)
 	_corpse_impacts.clear()
 	_corpse_impact_gains.clear()
 
@@ -1072,7 +1074,9 @@ func _play_zombie_cues(pending: ZombieCueBatch, ear: Vector3, gain: float) -> vo
 		var still_pending := pending.telegraphs[index]
 		if not still_pending.is_valid() or not still_pending.call():
 			pending.points[index] = Vector3.INF
-	for i in _closest_audible_points(pending.points, ear, SPATIAL_VOICE_DISTANCE, VOICES_PER_POOL):
+	var reaction := pending == _reaction_deaths or pending == _reaction_hurts
+	for i in _closest_audible_points(pending.points, ear, SPATIAL_VOICE_DISTANCE, VOICES_PER_POOL,
+			mob_sound if reaction else null):
 		var group := pending.groups[i]
 		var point := pending.points[i]
 		var voice := _play(group, point, gain)
@@ -1097,7 +1101,8 @@ func _play_swing_on_idle_voice(point: Vector3, ear: Vector3) -> void:
 func _zombie_listener_position() -> Vector3:
 	return zombie_listener.global_position if is_instance_valid(zombie_listener) else Vector3.INF
 
-static func _closest_audible_points(points: PackedVector3Array, ear: Vector3, radius: float, limit: int) -> Array[int]:
+static func _closest_audible_points(points: PackedVector3Array, ear: Vector3, radius: float, limit: int,
+		acoustics: MobSound = null) -> Array[int]:
 	# Physics catch-up can move the listener between requests. Rank every
 	# cue against the same ear position, keeping event order on a tie.
 	var closest: Array[int] = []
@@ -1105,10 +1110,19 @@ static func _closest_audible_points(points: PackedVector3Array, ear: Vector3, ra
 		return closest
 	var radius_squared := radius * radius
 	var distances: Array[float] = []
+	var has_cover := acoustics != null and not acoustics.walls.is_empty()
 	for i in points.size():
 		var distance := points[i].distance_squared_to(ear)
 		if distance > radius_squared:
 			continue
+		if has_cover:
+			# Compare estimated direct levels before spending a limited voice.
+			# A blocked cue cannot improve on its unobstructed level.
+			var meters := sqrt(distance)
+			var level := (1.0 - meters / radius) * SPATIAL_UNIT_SIZE / maxf(SPATIAL_UNIT_SIZE, meters)
+			if distances.size() == limit and -level >= distances[-1]:
+				continue
+			distance = -level * db_to_linear(-MobSound.LOSS_DB * acoustics.cover(points[i], ear))
 		var rank := distances.size()
 		while rank > 0 and distance < distances[rank - 1]:
 			rank -= 1
@@ -1129,7 +1143,7 @@ func queue_zombie_idle(point: Vector3, mossy := false) -> void:
 func flush_zombie_idle() -> void:
 	if _zombie_idle_points.is_empty():
 		return
-	var nearest := _closest_audible_points(_zombie_idle_points, _zombie_listener_position(), ZOMBIE_IDLE_DISTANCE, 1)
+	var nearest := _closest_audible_points(_zombie_idle_points, _zombie_listener_position(), ZOMBIE_IDLE_DISTANCE, 1, mob_sound)
 	if nearest.is_empty() or _zombie_idle_voice.playing:
 		_zombie_idle_points.clear()
 		_idle_groups.clear()
@@ -1138,7 +1152,7 @@ func flush_zombie_idle() -> void:
 	var stream := _next_stream(_idle_groups[nearest[0]])
 	var cents := _zombie_idle_pitch.randf_range(ZOMBIE_PITCH_MIN_CENTS, ZOMBIE_PITCH_MAX_CENTS)
 	_zombie_idle_playing_swing = false
-	_start_spatial_voice(voice, stream, _zombie_idle_points[nearest[0]], ZOMBIE_IDLE_GAIN_DB, pow(2.0, cents / 1200.0))
+	_start_spatial_voice(voice, stream, _zombie_idle_points[nearest[0]], ZOMBIE_IDLE_GAIN_DB, pow(2.0, cents / 1200.0), true)
 	_zombie_idle_points.clear()
 	_idle_groups.clear()
 
@@ -1164,7 +1178,7 @@ func flush_zombie_steps() -> void:
 	var available := 0
 	for slot in VOICES_PER_POOL:
 		available += int(not _voices[STEP_POOL * VOICES_PER_POOL + slot].playing)
-	var selected := _closest_audible_points(_step_points, _zombie_listener_position(), ZOMBIE_STEP_DISTANCE, available)
+	var selected := _closest_audible_points(_step_points, _zombie_listener_position(), ZOMBIE_STEP_DISTANCE, available, mob_sound)
 	var gain := ZOMBIE_STEP_GAIN_DB
 	# Share power across simultaneous footsteps, never across warning voices.
 	if lab_mix != null and selected.size() > 1:
@@ -1196,6 +1210,7 @@ func clear_weapon_cues() -> void:
 
 func reset() -> void:
 	_clear_space()
+	mob_sound.reset()
 	playback_generation += 1
 	_flight_targets.clear()
 	_queued_windup_validators.clear()
@@ -1507,7 +1522,7 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 	if group in PITCHED_ZOMBIE_VOCALS:
 		var cents := _zombie_vocal_pitch.randf_range(ZOMBIE_PITCH_MIN_CENTS, ZOMBIE_PITCH_MAX_CENTS)
 		pitch = pow(2.0, cents / 1200.0)
-	_start_spatial_voice(voice, stream, point, gain, pitch)
+	_start_spatial_voice(voice, stream, point, gain, pitch, pool == STEP_POOL or pool == REACTION_POOL)
 	if pool == WEAPON_POOL and stream.has_meta(&"lab_space"):
 		_play_space(stream.get_meta(&"lab_space"), point, gain, voice.bus)
 		if not preview:
@@ -1546,13 +1561,16 @@ func _clear_space() -> void:
 			voice.stream = null
 
 func _start_spatial_voice(voice: AudioStreamPlayer3D, stream: AudioStream, point: Vector3,
-		gain: float, pitch := 1.0) -> void:
+		gain: float, pitch := 1.0, ambient_mob := false) -> void:
 	voice.stop()
+	mob_sound.release(voice)
 	voice.stream = stream
 	voice.global_position = point
 	voice.volume_db = gain
 	voice.max_db = gain
 	voice.pitch_scale = pitch
+	if ambient_mob and lab_mix != null:
+		mob_sound.track(voice, gain, point, _zombie_listener_position())
 	voice.play()
 
 func _replace_weapon_slot(start: int, cue: WeaponCue, frame: int) -> int:

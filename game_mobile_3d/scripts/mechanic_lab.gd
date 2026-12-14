@@ -1875,6 +1875,7 @@ func _select_arena_layout(index: int) -> bool:
 		var bounds: Array[AABB] = fixtures.active_bounds()
 		if _combat_audio != null:
 			_combat_audio.reflections.set_walls(bounds)
+			_combat_audio.mob_sound.set_walls(bounds)
 		$Zombies.set_lab_spawn_obstacles(bounds, fixtures.get_children())
 		if _lab_grass != null:
 			_lab_grass.refresh_caps(fixtures)
@@ -2060,6 +2061,8 @@ func _process(delta: float) -> void:
 			cue.play.call()
 	if _combat_audio != null:
 		_combat_audio.flush_zombie_combat_cues()
+		if _combat_audio.enabled:
+			_combat_audio.mob_sound.update(_combat_audio._zombie_listener_position(), delta)
 	if not _next_tool_slam.is_empty() \
 			and player.render_presenter.display_clock + ContactSparks.CONTACT_TIME_EPSILON >= _next_tool_slam.time:
 		var next := _next_tool_slam
