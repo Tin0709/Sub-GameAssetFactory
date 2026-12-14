@@ -1859,6 +1859,24 @@ func check_remote_spark_clutter() -> void:
 	lab._sample_spark_walls(point)
 	check(sparks._wall_box_count == 1 and not sparks._dense_cover and has_spark_cover_at(sparks, nearby.global_position),
 		"A complete tight query keeps the local blocker without shortening the whole burst")
+	# A leader travels farther than the reduced reach used for incomplete lists.
+	var tip := add_spark_test_box(lab, point + Vector3.LEFT * 2.1, Vector3.ONE * 0.2)
+	await ticks(3)
+	lab._sample_spark_walls(point)
+	check(sparks._wall_box_count == 2 and not sparks._dense_cover and has_spark_cover_at(sparks, tip.global_position),
+		"An outer blocker clips the long leader without suppressing the rest of the fan")
+	for index in ContactSparks.MAX_WALL_BOXES - 2:
+		add_spark_test_box(lab, point + Vector3(index * 0.3 - 0.8, 0.0, 2.0), Vector3.ONE * 0.12)
+	await ticks(3)
+	lab._sample_spark_walls(point)
+	check(sparks._wall_box_count == ContactSparks.MAX_WALL_BOXES and not sparks._dense_cover
+			and has_spark_cover_at(sparks, tip.global_position),
+		"Exactly eight blockers fit the shader without a dense fallback")
+	add_spark_test_box(lab, point + Vector3(0.0, 0.0, -2.0), Vector3.ONE * 0.12)
+	await ticks(3)
+	lab._sample_spark_walls(point)
+	check(sparks._dense_cover and has_spark_cover_at(sparks, nearby.global_position),
+		"Overflow still shortens the fan and keeps the nearest blocker")
 	lab.free()
 
 func check_split_spark_cover() -> void:
