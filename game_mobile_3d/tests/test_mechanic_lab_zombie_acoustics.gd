@@ -147,6 +147,74 @@ func check_step_bursts() -> void:
 		"old tails leave a new footstep at its authored level")
 	audio.reset()
 
+func check_step_priority() -> void:
+	var first := Sound.STEP_POOL * Sound.VOICES_PER_POOL
+	var ear := audio.zombie_listener.global_position
+	var near := Vector3(ear.x + 0.8, 0, ear.z)
+	var far := Vector3(ear.x + 10, 0, ear.z)
+	var old := audio._voices[first]
+	audio.reset()
+	audio._next_choice[&"zombie_step"] = 0
+	# Exercise the same pool as a full crowd, with a real late grass transient.
+	for i in 3:
+		audio.queue_zombie_step(far + Vector3.RIGHT * (i * 0.1))
+	audio.flush_zombie_steps()
+	var sample := old.stream
+	audio.queue_zombie_step(near)
+	audio.flush_zombie_steps()
+	check(old.stream == sample and audio._next_choice[&"zombie_step"] == 3,
+		"a close step cannot interrupt fresh distant onsets")
+	await create_timer(0.285).timeout
+	audio.queue_zombie_step(near)
+	audio.flush_zombie_steps()
+	check(audio._next_choice[&"zombie_step"] == 3, "late grass accents stay protected")
+	# Deterministic pressure without waiting for a narrow end-of-stream window.
+	audio.reset()
+	var long_sample := AudioStreamWAV.new()
+	long_sample.mix_rate = 22050
+	long_sample.format = AudioStreamWAV.FORMAT_16_BITS
+	var silence := PackedByteArray()
+	silence.resize(22050 * 4)
+	long_sample.data = silence
+	var originals: Array = audio._groups[&"zombie_step"]
+	audio._groups[&"zombie_step"] = [long_sample, long_sample, long_sample, long_sample, long_sample]
+	for scenario in ["distance", "cover", "peers", "borrowed", "mossy"]:
+		audio.reset()
+		audio._next_choice[&"zombie_step"] = 0
+		var point := far
+		if scenario == "cover":
+			point = HIDDEN
+		if scenario == "peers":
+			point = near
+		audio.queue_zombie_step(point)
+		audio.flush_zombie_steps()
+		if scenario == "borrowed":
+			audio._start_spatial_voice(old, long_sample, far, -9.0)
+		if scenario == "mossy":
+			audio._voice_groups[first] = &"mossy_step"
+		for i in 2:
+			audio.queue_zombie_step(near)
+		audio.flush_zombie_steps()
+		await create_timer(0.55).timeout
+		check(old.playing and old.get_playback_position() > 0.41, "old step fixture " + scenario)
+		audio.queue_zombie_step(far)
+		audio.flush_zombie_steps()
+		check(audio._next_choice[&"zombie_step"] == 3, "distant step cannot take another voice")
+		for i in 100:
+			audio.queue_zombie_step(near + Vector3.RIGHT * (0.02 * (100 - i)))
+		audio.queue_zombie_step(near)
+		audio.flush_zombie_steps()
+		var promote: bool = scenario in ["distance", "cover"]
+		check(audio._next_choice[&"zombie_step"] == (4 if promote else 3)
+			and old.global_position.is_equal_approx(near if promote else point),
+			"only the closest clear contact may replace a quiet tail " + scenario)
+		if scenario == "cover":
+			check(old.attenuation_filter_db == 0.0, "replaced step drops the old wall filter")
+		if scenario == "borrowed":
+			check(old.volume_db == -9.0, "a borrowed contact keeps its original gain")
+	audio._groups[&"zombie_step"] = originals
+	audio.reset()
+
 func check_motion() -> void:
 	audio.reset()
 	# Move past the finite end of the rear wall during a sustained idle.
@@ -200,6 +268,7 @@ func run() -> void:
 	check_priority()
 	check_next_tick()
 	await check_step_bursts()
+	await check_step_priority()
 	check_motion()
 	lab.player.global_position = Vector3.ZERO
 	await physics_frame

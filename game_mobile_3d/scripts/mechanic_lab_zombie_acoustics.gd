@@ -29,6 +29,20 @@ func remember_step(voice: AudioStreamPlayer3D, reduction: float) -> void:
 	_solo_steps[voice] = _dry[voice] + reduction
 	_step_start_us[voice] = Time.get_ticks_usec()
 
+func can_yield_step(voice: AudioStreamPlayer3D, group: StringName, now: int) -> bool:
+	# A contact can borrow this channel. Only voices started as steps qualify.
+	if not _step_start_us.has(voice):
+		return false
+	# The grass bank has an accent at 390 ms. Mossy has a much later
+	# second rustle. Keep unknown recordings intact.
+	var guard: float
+	match group:
+		&"zombie_step": guard = 0.41
+		&"zombie_step_stone", &"zombie_step_dirt": guard = 0.25
+		&"mossy_step": guard = maxf(0.36, voice.stream.get_length() * 0.93)
+		_: return false
+	return (now - _step_start_us[voice]) * 0.000001 >= guard and voice.get_playback_position() >= guard
+
 func share_steps(points: PackedVector3Array, selected: Array[int], ear: Vector3) -> float:
 	var power := float(selected.size())
 	var peak_power := 1.0

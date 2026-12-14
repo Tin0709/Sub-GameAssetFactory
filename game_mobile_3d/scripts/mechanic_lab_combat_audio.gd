@@ -314,6 +314,8 @@ const PLAYER_HURT_ONSET_SECONDS := 0.05
 const PLAYER_DEFEAT_GAIN_DB := -16.0
 const ZOMBIE_STEP_GAIN_DB := -21.0
 const ZOMBIE_STEP_DISTANCE := 12.0
+# Require a clear advantage over the distant or muffled step (about 4.4 dB).
+const STEP_TAIL_RATIO := 0.6
 const ZOMBIE_STEP_SURFACE_GROUPS := {"dirt": &"zombie_step_dirt", "stone": &"zombie_step_stone"}
 const ZOMBIE_IDLE_GAIN_DB := -24.0
 const ZOMBIE_IDLE_DISTANCE := 12.0
@@ -1187,6 +1189,42 @@ func queue_zombie_step(point: Vector3, surface := "grass", mossy := false) -> vo
 		_step_points.append(point)
 		_step_groups.append(group)
 
+func _promote_close_step(ear: Vector3) -> int:
+	# Only run under full pressure. Preserve other footsteps unless a sole
+	# inside the unit distance would be substantially clearer at the listener.
+	var now := Time.get_ticks_usec()
+	var quietest := STEP_TAIL_RATIO
+	var tail: AudioStreamPlayer3D
+	for slot in range(STEP_POOL * VOICES_PER_POOL, (STEP_POOL + 1) * VOICES_PER_POOL):
+		var voice := _voices[slot]
+		if not mob_sound.can_yield_step(voice, _voice_groups[slot], now):
+			continue
+		var distance := voice.global_position.distance_to(ear)
+		var level := maxf(0.0, 1.0 - distance / voice.max_distance) \
+			* SPATIAL_UNIT_SIZE / maxf(SPATIAL_UNIT_SIZE, distance)
+		level *= mob_sound.transmission(voice.global_position, ear)
+		if level < quietest:
+			quietest = level
+			tail = voice
+	if tail == null:
+		return -1
+	var best := -1
+	var threshold := quietest / STEP_TAIL_RATIO
+	for i in _step_points.size():
+		var distance := _step_points[i].distance_to(ear)
+		if distance > SPATIAL_UNIT_SIZE:
+			continue
+		var level := 1.0 - distance / tail.max_distance
+		if level <= threshold:
+			continue
+		level *= mob_sound.transmission(_step_points[i], ear)
+		if level > threshold:
+			threshold = level
+			best = i
+	if best >= 0:
+		tail.stop()
+	return best
+
 func flush_zombie_steps() -> void:
 	if _step_points.is_empty():
 		return
@@ -1195,6 +1233,10 @@ func flush_zombie_steps() -> void:
 		available += int(not _voices[STEP_POOL * VOICES_PER_POOL + slot].playing)
 	var ear := _zombie_listener_position()
 	var selected := _closest_audible_points(_step_points, ear, ZOMBIE_STEP_DISTANCE, available, mob_sound)
+	if available == 0 and lab_mix != null and ear.is_finite():
+		var promoted := _promote_close_step(ear)
+		if promoted >= 0:
+			selected.append(promoted)
 	var reduction := 0.0
 	if lab_mix != null and not selected.is_empty():
 		reduction = mob_sound.share_steps(_step_points, selected, ear)
