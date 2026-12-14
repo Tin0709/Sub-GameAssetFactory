@@ -484,6 +484,7 @@ var _voice_groups: Array[StringName] = []
 var _weapon_cues: Array[WeaponCue] = []
 # Only the newest ambience and its fading predecessor can play together.
 var _space_current: AudioStreamPlayer3D
+var reflections := preload("res://scripts/mechanic_lab_early_reflections.gd").new()
 var _space_previous: AudioStreamPlayer3D
 var _space_fade: Tween
 var _borrowed_contact_slot := -1
@@ -1509,6 +1510,8 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 	_start_spatial_voice(voice, stream, point, gain, pitch)
 	if pool == WEAPON_POOL and stream.has_meta(&"lab_space"):
 		_play_space(stream.get_meta(&"lab_space"), point, gain, voice.bus)
+		if not preview:
+			reflections.play(self, stream, point, _zombie_listener_position(), gain, voice.bus)
 	return voice
 
 func _play_space(space: AudioStreamWAV, point: Vector3, gain: float, bus: StringName) -> void:
@@ -1533,6 +1536,7 @@ func _fade_space(level: float, voice: AudioStreamPlayer3D, gain: float) -> void:
 	voice.max_db = voice.volume_db
 
 func _clear_space() -> void:
+	reflections.clear()
 	if _space_fade != null:
 		_space_fade.kill()
 		_space_fade = null

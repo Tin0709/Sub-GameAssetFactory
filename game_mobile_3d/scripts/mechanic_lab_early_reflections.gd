@@ -1,0 +1,107 @@
+extends RefCounted
+## First-order returns for the Lab's solid, axis-aligned stone fixtures.
+## An onset with silence in front can seek into that silence on the same
+## physics tick as the dry cue. No frame timers or new PCM buffers per shot.
+const PAD := 0.040
+const PULSE := 0.048
+const SPEED := 343.0
+const MAX_PATH := 13.0
+const MAX_RETURNS := 2
+
+var _walls: Array[AABB] = []
+var _voices: Array[AudioStreamPlayer3D] = []
+
+static func prepare(onset: AudioStreamWAV) -> void:
+	if onset.format != AudioStreamWAV.FORMAT_16_BITS or not onset.stereo:
+		return
+	var raw := onset.data
+	var frames := mini(raw.size() / 4, roundi(PULSE * onset.mix_rate))
+	var pad := roundi(PAD * onset.mix_rate)
+	var pcm := PackedByteArray()
+	pcm.resize(2 * (pad + frames))
+	pcm.fill(0)
+	# Diffuse the metallic attack and remove the low rumble. These coefficients
+	# are for the two verified 48 kHz onsets. The late field stays untouched.
+	var low := 0.0
+	var body := 0.0
+	var soft := 0.0
+	for i in frames:
+		var mid := 0.5 * (raw.decode_s16(i * 4) + raw.decode_s16(i * 4 + 2))
+		low += 0.023 * (mid - low)
+		body += 0.34 * (mid - low - body)
+		soft += 0.34 * (body - soft)
+		var window := smoothstep(0.0, 64.0, i) * smoothstep(0.0, 530.0, frames - i)
+		pcm.encode_s16(2 * (pad + i), clampi(roundi(soft * window), -32768, 32767))
+	var pulse := AudioStreamWAV.new()
+	pulse.mix_rate = onset.mix_rate
+	pulse.format = AudioStreamWAV.FORMAT_16_BITS
+	pulse.data = pcm
+	onset.set_meta(&"lab_wall_pulse", pulse)
+
+func set_walls(bounds: Array[AABB]) -> void:
+	clear()
+	_walls = bounds
+
+func clear() -> void:
+	for voice in _voices:
+		voice.stop()
+		voice.stream = null
+
+func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain: float, bus: StringName) -> void:
+	if _walls.is_empty() or not ear.is_finite() or not onset.has_meta(&"lab_wall_pulse"):
+		return
+	var pulse: AudioStreamWAV = onset.get_meta(&"lab_wall_pulse")
+	var used := 0
+	for box in _walls:
+		# Mirror the source across each facing vertical plane. The path is
+		# valid only when the specular point lies on a visible finite face.
+		for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+			var plane := clampf(source[axis], box.position[axis], box.end[axis])
+			var a: float = source[axis] - plane
+			var b: float = ear[axis] - plane
+			if a * b <= 0.0 or absf(a + b) >= MAX_PATH:
+				continue
+			var at := source.lerp(ear, a / (a + b))
+			at[axis] = plane
+			var across: int = Vector3.AXIS_Z if axis == Vector3.AXIS_X else Vector3.AXIS_X
+			var edge := minf(minf(at.y - box.position.y, box.end.y - at.y),
+					minf(at[across] - box.position[across], box.end[across] - at[across]))
+			if edge <= 0.0:
+				continue
+			var path := source.distance_to(at) + ear.distance_to(at)
+			if path >= MAX_PATH or _blocked(box, source, ear, at):
+				continue
+			var mix := smoothstep(0.0, 0.42, edge) * (1.0 - smoothstep(6.0, MAX_PATH, path))
+			var delay := (path - source.distance_to(ear)) / SPEED
+			_emit(host, pulse, at, gain - 12.0 + linear_to_db(mix), bus, delay)
+			used += 1
+			if used >= MAX_RETURNS:
+				return
+
+func _blocked(face: AABB, source: Vector3, ear: Vector3, at: Vector3) -> bool:
+	for other in _walls:
+		if other != face and (other.intersects_segment(source, at) != null or other.intersects_segment(ear, at) != null):
+			return true
+	return false
+
+func _emit(host: Node3D, pulse: AudioStreamWAV, at: Vector3, gain: float, bus: StringName, delay: float) -> void:
+	var voice: AudioStreamPlayer3D
+	for slot in _voices:
+		if not slot.playing:
+			voice = slot
+			break
+	if voice == null:
+		if _voices.size() >= MAX_RETURNS:
+			return
+		voice = AudioStreamPlayer3D.new()
+		voice.unit_size = 2.0
+		voice.max_distance = 10.0
+		voice.attenuation_filter_db = 0.0
+		host.add_child(voice)
+		_voices.append(voice)
+	voice.global_position = at
+	voice.stream = pulse
+	voice.bus = bus
+	voice.volume_db = gain
+	voice.max_db = gain
+	voice.play(PAD - delay)

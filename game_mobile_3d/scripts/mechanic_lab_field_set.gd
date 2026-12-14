@@ -1,6 +1,7 @@
 extends RefCounted
 ## Verified private mod data. No media or game archive goes into the project.
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
+const Reflections := preload("res://scripts/mechanic_lab_early_reflections.gd")
 const HASH := "c2d0428f391a24a01c4b12fd2b7566115252c3605e21dfa5abe26274ec461a5b"
 const SOUND_PREFIX := "rifle_"
 # Local, level-matched renders of the existing cues. Trim splits the difference
@@ -50,6 +51,7 @@ func _shot_mix(label: String) -> AudioStreamWAV:
 			stream = AudioStreamWAV.load_from_file(head)
 			if stream != null:
 				stream.set_meta(&"lab_space", space)
+				Reflections.prepare(stream)
 	if stream == null:
 		var file := Source.verified_path(_folder, base + ".wav", mix.sha256)
 		if not file.is_empty():

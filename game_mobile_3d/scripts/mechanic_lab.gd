@@ -1873,6 +1873,8 @@ func _select_arena_layout(index: int) -> bool:
 			$HUD/SpawnStatus.text = "Chỗ đặt vách đang có nhân vật hoặc zombie."
 			return false
 		var bounds: Array[AABB] = fixtures.active_bounds()
+		if _combat_audio != null:
+			_combat_audio.reflections.set_walls(bounds)
 		$Zombies.set_lab_spawn_obstacles(bounds, fixtures.get_children())
 		if _lab_grass != null:
 			_lab_grass.refresh_caps(fixtures)
