@@ -18,6 +18,32 @@ func ticks(count: int) -> void:
 	for i in count:
 		await physics_frame
 
+func check_head_clearance(size: Vector3) -> void:
+	var rig := ZOMBIE.Ragdoll.new()
+	var head := PhysicalBone3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	collider.shape = box
+	head.add_child(collider)
+	head.collision_mask = ZOMBIE.LEVEL_COLLISION_MASK
+	var pose := Transform3D.IDENTITY
+	check(not rig._head_clear_of_terrain(head, pose), "Unknown terrain keeps the native head query")
+	rig._anchor_terrain_bounds.append(AABB(Vector3(-5, -2, -5), Vector3(10, 1, 10)))
+	rig._anchor_terrain_bounds.append(AABB(Vector3(0.3, -1, -1), Vector3(0.1, 2, 2)))
+	check(rig._head_clear_of_terrain(head, pose), "An airborne head clears both floor and wall")
+	check(not rig._head_clear_of_terrain(head, pose.rotated(Vector3.UP, PI / 4.0)),
+		"A rotating head corner can overlap the wall before the center reaches it")
+	collider.position.x = 0.06
+	check(not rig._head_clear_of_terrain(head, pose), "The clearance check includes the collider offset")
+	collider.position = Vector3.ZERO
+	check(not rig._head_clear_of_terrain(head, pose.translated(Vector3.DOWN * 0.8)),
+		"Proximity to the floor preserves the native overlap query")
+	head.collision_mask |= 2
+	check(not rig._head_clear_of_terrain(head, pose), "Unlisted collision layers require a native query")
+	head.free()
+	rig.free()
+
 func run() -> void:
 	var lab = load("res://scenes/dev/MechanicLab.tscn").instantiate()
 	lab.get_node("Zombies").corpse_lifetime = ZOMBIE.CORPSE_LIFETIME
@@ -43,6 +69,7 @@ func run() -> void:
 		"Physics bodies bind to the asset's spine and neck bones")
 	var head_box := zombie.ragdoll.bodies.Head.get_child(0).shape as BoxShape3D
 	check(head_box.size.is_equal_approx(Vector3(0.5, 0.5, 0.5)), "Neck collider uses the source box dimensions")
+	check_head_clearance(head_box.size)
 	var head: PhysicalBone3D = zombie.ragdoll.bodies.Head
 	var arm: PhysicalBone3D = zombie.ragdoll.bodies["Arm.L"]
 	# The verified 50 cm cube has 8/3 the volume of the 25 x 75 x 25 cm arm box.
