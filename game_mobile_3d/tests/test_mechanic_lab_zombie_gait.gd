@@ -290,6 +290,8 @@ func check_pinned_pursuit(actors: Array[Zombie]) -> void:
 			actor._stalled_gait_anchor = Vector2.INF
 			actor._play_gait()
 			var moving_clip := actor.animation.current_animation
+			var planted_phase := actor.animation.current_animation_length * 0.63
+			actor.animation.seek(planted_phase, true)
 			var alert_tick := -1
 			# Replay a planted capsule separately from the requested pursuit speed.
 			for tick in range(1, 17):
@@ -300,11 +302,20 @@ func check_pinned_pursuit(actors: Array[Zombie]) -> void:
 			check(alert_tick == (8 if speed == 3.0 else 14),
 				"Pinned pursuit settles early only for a full stride (baby=%s, speed=%s, tick=%d)" % [actor.is_baby, speed, alert_tick])
 			if speed == 3.0:
+				actor.animation.advance(delta)
 				actor.velocity = Vector3(0.0, -1.0, 3.0)
 				actor.move_and_slide()
 				actor._update_stalled_gait(delta, true, Vector3.BACK * speed)
 				check(not actor._standing_while_blocked and actor.animation.current_animation == moving_clip,
 					"The first free step restores the pinned pursuit gait")
+				check(is_equal_approx(actor.animation.current_animation_position, planted_phase),
+					"A brief block preserves the leading foot (baby=%s)" % actor.is_baby)
+			else:
+				actor._gait_requested = false
+				actor._update_stalled_gait(delta, true)
+				actor._play_gait()
+				check(is_zero_approx(actor.animation.current_animation_position),
+					"Ending pursuit clears any saved step (baby=%s)" % actor.is_baby)
 
 
 func check_wall_stall_alert(lab: Node3D, actors: Array[Zombie]) -> void:
