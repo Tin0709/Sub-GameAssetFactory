@@ -123,9 +123,10 @@ func refresh(force:bool=false)->void:
  var canopy_color:float=level.showcase.player_canopy_color_weight() if active and level.look.player_local_light_enabled else 0.
  var view_fill_chroma: float = level.showcase.actor_view_fill_chroma_weight() if active and level.look.player_local_light_enabled else 0.
  var twilight_view_fill: float = level.showcase.actor_twilight_view_fill_weight() if active and level.look.player_local_light_enabled else 0.
- var ground_bounce := _kai_ground_bounce(p)
+ var kai := is_instance_valid(level.showcase._kai_skin) and level.showcase._kai_skin.is_visible_in_tree()
+ var ground_bounce := _lantern_ground_bounce(p, kai) if kai or skin_verified else Vector4.ZERO
  refresh_shade_sky(force)
- var bind_key:Array=[active,p,level.look.player_local_light_enabled,level.look.player_reflection_enabled,level.look.player_skin_enabled,tint,scale,key,skin_verified,_source_key,source_field_active,phase_bounce_active,bounce_sun if phase_bounce_active else null,sun_shoulder,sun_specular,canopy_color,view_fill_chroma,twilight_view_fill,ground_bounce]
+ var bind_key:Array=[active,p,level.look.player_local_light_enabled,level.look.player_reflection_enabled,level.look.player_skin_enabled,tint,scale,key,skin_verified,_source_key,source_field_active,phase_bounce_active,bounce_sun if phase_bounce_active else null,sun_shoulder,sun_specular,canopy_color,view_fill_chroma,twilight_view_fill,kai,ground_bounce]
  if not force and bind_key==_last_bind_key:
   update_usec=Time.get_ticks_usec()-started;return
  _last_bind_key=bind_key
@@ -137,8 +138,9 @@ func refresh(force:bool=false)->void:
   var verified_valorie:bool=m.get_meta("verified_valorie",false)
   var kai_matte: bool = m.get_meta("kai_matte_lighting", false)
   var daylight_receiver: bool = verified_valorie or kai_matte
-  if kai_matte:
-   m.set_shader_parameter("kai_ground_bounce", ground_bounce)
+  # Reuse the existing diffuse uniform. Clear the hidden skin on swaps.
+  if daylight_receiver:
+   m.set_shader_parameter("kai_ground_bounce", ground_bounce if kai_matte == kai else Vector4.ZERO)
   m.set_shader_parameter("player_sun_shoulder",sun_shoulder if daylight_receiver else 0.)
   m.set_shader_parameter("player_sun_specular_normalization",sun_specular if verified_valorie else 0.)
   m.set_shader_parameter("actor_canopy_color_mix",canopy_color if verified_valorie else 0.)
@@ -151,15 +153,15 @@ func refresh(force:bool=false)->void:
    m.set_shader_parameter("player_probe_scale",scale);m.set_shader_parameter("player_probe_key",key)
  update_usec=Time.get_ticks_usec()-started
 
-func _kai_ground_bounce(position: Vector3) -> Vector4:
+func _lantern_ground_bounce(position: Vector3, kai: bool) -> Vector4:
  var review = level.showcase
  var light: OmniLight3D = review._player_light
- if (not position.is_finite() or not is_instance_valid(review._kai_skin) or not review._kai_skin.is_visible_in_tree()
+ if (not position.is_finite()
   or level.look.stage != 2 or not level.look.player_adapter_enabled or not level.look.player_local_light_enabled
   or level.view_mode != "gameplay" or not review.source_terrain_active or not is_instance_valid(light)
   or not light.is_visible_in_tree() or light.light_energy <= 0. or light.omni_range <= 0.):
   return Vector4.ZERO
- var gain: float = review.kai_lantern_ground_return_weight()
+ var gain: float = review.lantern_ground_return_weight(kai)
  if gain <= 0.:
   return Vector4.ZERO
  var look = level.look
@@ -168,7 +170,7 @@ func _kai_ground_bounce(position: Vector3) -> Vector4:
  if reflectance.size() != 5 or field == null:
   return Vector4.ZERO
  # Blend a patch of terrain around the feet so thin paths return some
- # light from their grassy edges as well as from the cell under Kai.
+ # light from their grassy edges as well as from the cell under the actor.
  var pixel: Vector2 = Vector2(position.x, position.z) - look.path_map_origin - Vector2(.5, .5)
  var corner := Vector2i(pixel.floor())
  var fraction := pixel - Vector2(corner)
