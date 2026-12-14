@@ -1,0 +1,141 @@
+extends SceneTree
+## PC headless, --audio-driver Dummy. Test on the actual Lab listener and stone layouts.
+const Lab := preload("res://scenes/dev/MechanicLab.tscn")
+const Sound := preload("res://scripts/mechanic_lab_combat_audio.gd")
+const HIDDEN := Vector3(0, 0, -5.95)
+const OPEN := Vector3(3.3, 0, -3.5)
+var failures: Array[String] = []
+var lab
+var audio: Sound
+var capture := AudioEffectCapture.new()
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		failures.append(label)
+		push_error(label)
+
+func measured_level(layout: int, warning: bool) -> float:
+	audio.reset()
+	check(lab._select_arena_layout(layout), "stone arena")
+	await create_timer(0.14).timeout
+	audio._next_choice.clear()
+	audio._zombie_vocal_pitch.seed = 34
+	capture.clear_buffer()
+	if warning:
+		audio.zombie_attack(OPEN + Vector3.UP, false)
+	else:
+		for i in 12:
+			var point := HIDDEN + Vector3.RIGHT * 0.35 * (i - 5.5)
+			audio.queue_zombie_step(point)
+			audio.queue_zombie_idle(point + Vector3.UP)
+			audio.zombie_reaction(point + Vector3.UP, true)
+	audio.flush_zombie_idle()
+	audio.flush_zombie_steps()
+	audio.flush_zombie_combat_cues()
+	await create_timer(0.45).timeout
+	var samples := capture.get_buffer(capture.get_frames_available())
+	var energy := 0.0
+	var count := 0
+	for v in samples:
+		if count == 0 and v.length_squared() < 1e-12:
+			continue
+		energy += (v.x + v.y) ** 2 * 0.25
+		count += 1
+		if count >= AudioServer.get_mix_rate() / 4:
+			break
+	check(count >= AudioServer.get_mix_rate() / 4 and energy > 0.00001, "real PCM")
+	return linear_to_db(sqrt(energy / maxi(1, count)))
+
+func check_priority() -> void:
+	audio.reset()
+	for point in [HIDDEN, HIDDEN + Vector3.RIGHT * 0.35, HIDDEN + Vector3.RIGHT * 0.7, OPEN]:
+		audio.queue_zombie_idle(point + Vector3.UP)
+		audio.queue_zombie_step(point)
+		audio.queue_corpse_impact(point, "grass", 10.0)
+		audio.zombie_reaction(point + Vector3.UP, true)
+	audio.flush_zombie_steps()
+	audio.flush_zombie_idle()
+	audio.flush_zombie_combat_cues()
+	check(audio._zombie_idle_voice.global_position == OPEN + Vector3.UP, "clear idle wins")
+	check(audio._corpse_impact_voices.any(func(v): return v.playing and v.global_position == OPEN),
+		"clear impact remains audible")
+	var steps := audio._voices.slice(Sound.STEP_POOL * Sound.VOICES_PER_POOL, Sound.FLIGHT_POOL * Sound.VOICES_PER_POOL)
+	var clear_step: AudioStreamPlayer3D = steps[0]
+	check(clear_step.global_position == OPEN and clear_step.attenuation_filter_db == 0.0,
+		"clear step outranks three slightly nearer steps behind stone")
+	var solo := Sound.ZOMBIE_STEP_GAIN_DB + audio.lab_mix.cue_trim_db(&"zombie_step")
+	check(clear_step.volume_db < solo and clear_step.volume_db > solo - 1.5, "hidden feet share less power")
+	check(audio._voices[Sound.REACTION_POOL * Sound.VOICES_PER_POOL].global_position == OPEN + Vector3.UP,
+		"direct death reaction wins")
+	var reused: AudioStreamPlayer3D = steps[1]
+	check(reused.attenuation_filter_db < 0.0, "occluded texture")
+	audio._start_spatial_voice(reused, audio._groups[&"hit"][0], OPEN, -9.0)
+	check(reused.attenuation_filter_db == 0.0 and reused.max_db == -9.0 and not audio.mob_sound._dry.has(reused),
+		"borrowed voice does not inherit occlusion")
+
+func check_motion() -> void:
+	audio.reset()
+	# Move past the finite end of the rear wall during a sustained idle.
+	var idle := audio._zombie_idle_voice
+	audio.queue_zombie_idle(Vector3(4.3, 1.0, -5.95))
+	audio.flush_zombie_idle()
+	var stream := idle.stream
+	var base := Sound.ZOMBIE_IDLE_GAIN_DB
+	check(idle.volume_db <= base - 8.0, "sheltered at start")
+	var previous := idle.volume_db
+	var intermediate := false
+	for i in 26:
+		var ear := Vector3(3.6 + 0.1 * i, 1.55, -3.5)
+		audio.mob_sound.update(ear, 1.0 / 60.0)
+		check(idle.volume_db >= previous - 0.001 and idle.volume_db < previous + 2.2, "smooth edge")
+		intermediate = intermediate or (idle.volume_db > base - 8.0 and idle.volume_db < base - 1.0)
+		previous = idle.volume_db
+	check(intermediate and is_equal_approx(idle.volume_db, base) and idle.playing and idle.stream == stream,
+		"an existing voice opens without a restart")
+	for i in 6:
+		audio.mob_sound.update(audio.zombie_listener.global_position, 1.0 / 60.0)
+	check(idle.volume_db <= base - 8.0, "returns to cover")
+	check(lab._select_arena_layout(0), "remove stone")
+	for i in 6:
+		audio.mob_sound.update(audio.zombie_listener.global_position, 1.0 / 60.0)
+	check(is_equal_approx(idle.volume_db, base) and is_zero_approx(idle.attenuation_filter_db), "remove live cover")
+	audio.reset()
+	check(audio.mob_sound._dry.is_empty(), "reset clears tracked voices")
+
+func run() -> void:
+	if AudioServer.get_driver_name() != "Dummy":
+		quit(2)
+		return
+	lab = Lab.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	await create_timer(0.4).timeout
+	lab.player.global_position = Vector3(0, 0, -3.5)
+	lab._set_combat_audio(true)
+	audio = lab._combat_audio
+	capture.buffer_length = 1.0
+	var effect := AudioServer.get_bus_effect_count(0)
+	AudioServer.add_bus_effect(0, capture)
+	var dry := await measured_level(0, false)
+	var open_warning := await measured_level(0, true)
+	var behind := await measured_level(1, false)
+	var direct := await measured_level(1, true)
+	print("MONO crowd ", dry, " -> ", behind, " warning ", open_warning, " -> ", direct)
+	check(behind < dry - 7.0 and behind > dry - 15.0, "muffled crowd")
+	check(absf(open_warning - direct) < 0.2, "unobstructed warning unchanged")
+	check_priority()
+	check_motion()
+	lab.player.global_position = Vector3.ZERO
+	await physics_frame
+	await physics_frame
+	check(lab._select_arena_layout(3), "step arena")
+	check(audio.mob_sound.cover(Vector3(-2, 1, -3), Vector3(-1, 2.55, -3)) == 0.0, "stone cap does not block itself")
+	check(audio.mob_sound.cover(Vector3(-2, 0, -4.2), Vector3(-2, 1.55, -1.1)) > 0.5, "low step blocks foot")
+	AudioServer.remove_bus_effect(0, effect)
+	lab.free()
+	await create_timer(0.2).timeout
+	print("LAB_MOB_SOUND failures=", failures)
+	quit(int(not failures.is_empty()))
