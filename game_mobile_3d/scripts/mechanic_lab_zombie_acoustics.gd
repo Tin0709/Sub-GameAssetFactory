@@ -14,6 +14,7 @@ const STEP_TAIL := 0.115
 var walls: Array[AABB] = []
 var _dry: Dictionary[AudioStreamPlayer3D, float] = {}
 var _solo_steps: Dictionary[AudioStreamPlayer3D, float] = {}
+var _step_start_us: Dictionary[AudioStreamPlayer3D, int] = {}
 var _ear := Vector3.INF
 var _fading := false
 
@@ -26,33 +27,36 @@ func transmission(point: Vector3, ear: Vector3) -> float:
 
 func remember_step(voice: AudioStreamPlayer3D, reduction: float) -> void:
 	_solo_steps[voice] = _dry[voice] + reduction
+	_step_start_us[voice] = Time.get_ticks_usec()
 
 func share_steps(points: PackedVector3Array, selected: Array[int], ear: Vector3) -> float:
 	var power := float(selected.size())
-	var strongest := 1.0
+	var peak_power := 1.0
 	if not walls.is_empty():
 		power = 0.0
-		strongest = 0.0
+		peak_power = 0.0
 		for i in selected:
 			var amplitude := transmission(points[i], ear)
 			power += amplitude * amplitude
-			strongest = maxf(strongest, amplitude)
-	var new_budget := power / (strongest * strongest)
+			peak_power = maxf(peak_power, amplitude * amplitude)
 	# Include earlier steps only while their transients overlap. A quiet
 	# step behind stone contributes less than a clear step of the same age.
 	var recent: Array[AudioStreamPlayer3D] = []
+	var now := Time.get_ticks_usec()
 	for voice in _solo_steps:
 		if not voice.playing:
 			continue
-		var age := voice.get_playback_position()
+		# A mixer can submit a whole buffer ahead of audible time.
+		var age := minf(voice.get_playback_position(), (now - _step_start_us[voice]) * 0.000001)
 		if age >= STEP_TAIL:
 			continue
 		var overlap := 1.0 - smoothstep(STEP_FULL, STEP_TAIL, age)
 		var amplitude := db_to_linear(voice.volume_db - _dry[voice])
-		power += overlap * amplitude * amplitude
-		strongest = maxf(strongest, amplitude)
+		var contribution := overlap * amplitude * amplitude
+		power += contribution
+		peak_power = maxf(peak_power, contribution)
 		recent.append(voice)
-	var reduction := linear_to_db(sqrt(maxf(new_budget, power / (strongest * strongest))))
+	var reduction := linear_to_db(sqrt(power / peak_power))
 	for voice in recent:
 		# Keep current occlusion and never raise a fading tail or restart it.
 		var gain := _solo_steps[voice] - reduction
@@ -88,6 +92,7 @@ func track(voice: AudioStreamPlayer3D, gain: float, point: Vector3, ear: Vector3
 
 func release(voice: AudioStreamPlayer3D) -> void:
 	_solo_steps.erase(voice)
+	_step_start_us.erase(voice)
 	if _dry.erase(voice):
 		voice.attenuation_filter_db = 0.0
 		voice.attenuation_filter_cutoff_hz = 20500.0
@@ -97,6 +102,7 @@ func reset() -> void:
 		_apply(voice, _dry[voice], 0.0)
 	_dry.clear()
 	_solo_steps.clear()
+	_step_start_us.clear()
 	_fading = false
 	_ear = Vector3.INF
 

@@ -123,6 +123,20 @@ func check_step_bursts() -> void:
 	check(hidden.volume_db == -9.0 and hidden.max_db == -9.0
 		and is_equal_approx(clear.volume_db, solo - linear_to_db(sqrt(2.0))),
 		"borrowed contact voice leaves the step budget")
+	var reference := 0.0
+	for split in [false, true]:
+		audio.reset()
+		audio.queue_zombie_step(OPEN)
+		if split:
+			audio.flush_zombie_steps()
+		audio.queue_zombie_step(HIDDEN)
+		audio.queue_zombie_step(HIDDEN)
+		audio.flush_zombie_steps()
+		if not split:
+			reference = audio._voices[first].volume_db
+		else:
+			check(reference > solo - 1.5 and is_equal_approx(reference, audio._voices[first].volume_db),
+				"two sheltered steps in a later batch preserve the first clear step")
 	audio.reset()
 	audio.queue_zombie_step(OPEN)
 	audio.flush_zombie_steps()
