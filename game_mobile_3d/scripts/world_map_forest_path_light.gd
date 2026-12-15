@@ -2,6 +2,7 @@ extends RefCounted
 ## A private source fixture with an independently calibrated stationary light.
 
 const FIXTURE_SHADER := preload("res://materials/world_map_forest_path_fixture.gdshader")
+const RenderSettings := preload("res://scripts/biome_render_settings.gd")
 const FOLDER := "extracted/2026-10-25 19-26-25/Game/Spicewood/Art/Environment/DeepDark/Lighting/Firepit"
 const MESH_NAME := "SM_DDD_FirePit.glb"
 const MESH_SHA := "666ba722a0c0a12e1c782f80ce6bfd218ed3bbb536587a87758d97ddc8d32cb6"
@@ -13,6 +14,7 @@ const ENERGY := 3.0
 const AIR_ENERGY_SCALE := .24
 
 var fixture: Node3D
+var _body: MeshInstance3D
 var light: OmniLight3D
 var material: ShaderMaterial
 var _attempted := false
@@ -33,6 +35,7 @@ func update(world: Node3D, phase: float, strength: float, offset := Vector2.ZERO
 		_load(world, anchor)
 	if not is_instance_valid(fixture):
 		return false
+	RenderSettings.set_fixture_shadow(_body, keep_unlit)
 	var moved := false
 	if offset.is_finite() and offset != _submitted_offset:
 		_submitted_offset = offset
@@ -107,9 +110,9 @@ func _load(world: Node3D, anchor: Vector2) -> void:
 	material = ShaderMaterial.new()
 	material.shader = FIXTURE_SHADER
 	material.set_shader_parameter("fixture_atlas", ImageTexture.create_from_image(image))
-	meshes[0].material_override = material
-	meshes[0].mesh.surface_set_material(0, null)
-	meshes[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_body = meshes[0]
+	_body.material_override = material
+	_body.mesh.surface_set_material(0, null)
 	fixture = imported
 	fixture.name = "PrivateForestPathFixture"
 	fixture.position = Vector3(anchor.x + 1.0, ground, anchor.y + 1.0)

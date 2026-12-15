@@ -83,7 +83,9 @@ func verify_statue(review) -> void:
 	control.value = 0.
 	control.drag_ended.emit(true)
 	check(not statue.fixture.visible, "Old visibility can be compared at noon")
+	check(statue._body.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Legacy statue shadow stays off")
 	review._settings._undo_last()
+	check(statue._body.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "Undo restores the stone's shadow")
 	check(statue.fixture.visible and control.value == 1., "Undo restores the unlit statue while paused")
 	review.set_lighting_scale(&"forest_replay_emission", 0.)
 	check(not statue.fixture.visible, "Explicitly disabling the prop takes precedence")
@@ -175,7 +177,9 @@ func verify_portable_body() -> void:
 				check(body.light.visible and body.light.light_energy > 0., "Dusk turns lamp back on")
 		slider.value = 0.
 		check(not body.fixture.visible, "Portable slider allows the original reveal")
+		check(body._body.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Dissolving mesh casts no solid shadow")
 		slider.value = 1.
+		check(body._body.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON, "Permanent fixture casts a shadow")
 		graphics.set_profile(load("res://assets/graphics/biomes/meadow.tres"))
 		check(not body.fixture.visible and not slider.editable, "Map can switch to a preset with no lamp")
 		graphics.set_profile(profile)

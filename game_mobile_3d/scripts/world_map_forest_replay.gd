@@ -14,6 +14,7 @@ const MATERIAL := preload("res://materials/world_map_forest_replay.gdshader")
 const RenderSettings := preload("res://scripts/biome_render_settings.gd")
 
 var fixture: Node3D
+var _body: MeshInstance3D
 var surface_field: ImageTexture3D
 var _material: ShaderMaterial
 var _attempted := false
@@ -55,6 +56,7 @@ func update(world, phase: float, strength: float, use_steps: bool, halo: float, 
 		_load(world)
 	if not is_instance_valid(fixture):
 		return
+	RenderSettings.set_fixture_shadow(_body, keep_unlit)
 	var site: Vector2 = world.forest_replay_steps_site if use_steps and has_step_site(world) else world.forest_replay_site
 	if site != _site:
 		fixture.position = Vector3(site.x, world.surface_height(site.x, site.y) + .01, site.y)
@@ -182,9 +184,9 @@ func _load(world) -> void:
 	_material.shader = MATERIAL
 	_material.set_shader_parameter("base_atlas", ImageTexture.create_from_image(base))
 	_material.set_shader_parameter("packed_atlas", ImageTexture.create_from_image(packed))
-	meshes[0].material_override = _material
-	meshes[0].mesh.surface_set_material(0, null)
-	meshes[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_body = meshes[0]
+	_body.material_override = _material
+	_body.mesh.surface_set_material(0, null)
 	fixture = imported
 	fixture.name = "PrivateForestReplayStatue"
 	fixture.position = Vector3(site.x, ground + .01, site.y)

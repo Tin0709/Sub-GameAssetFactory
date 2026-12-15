@@ -4,6 +4,13 @@ extends RefCounted
 const NOON_BOUNCE_FULL_ANGLE := .04
 const NOON_BOUNCE_END_ANGLE := .75
 
+## Permanent stone participates in the existing shadow map. A legacy
+## dissolving prop must never project a solid shadow while fading in.
+static func set_fixture_shadow(body: MeshInstance3D, permanent: bool) -> void:
+	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if permanent else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if body.cast_shadow != mode:
+		body.cast_shadow = mode
+
 ## Compress only the emissive material before bloom. Keep hue, zero and
 ## the slope at switch-on. The actual light, bounce and mist use raw power.
 static func lamp_emission(linear_gain: float, compression: float) -> float:
