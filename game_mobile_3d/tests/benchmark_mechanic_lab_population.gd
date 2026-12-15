@@ -7,6 +7,7 @@ extends SceneTree
 ## Add --combo-seconds=180 to keep fighting the replenished crowd for three simulated minutes.
 ## Add --crowd-release to measure the crowd's response to a jump and run to the left.
 ## Use --crowd-release=right for the same input toward the other side.
+## Add --crowd-rejump for a second escape at 10 s while tracking the original queue.
 ## Add --death-burst=25 with --population=100 to defeat 25 in one tick while the other 75 stay active.
 ## Use --death-burst=0 to measure the same window with the whole crowd still active.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
@@ -105,6 +106,7 @@ var combo_weapon := ""
 var combo_seconds := COMBO_SECONDS
 var death_burst_size := -1
 var crowd_release_direction := ""
+var crowd_rejump := false
 var use_hud_spawn := false
 var failures: Array[String] = []
 var frame_trace_path := ""
@@ -204,6 +206,9 @@ func run() -> void:
 			arena_layout = arg.trim_prefix("--arena=")
 		elif arg.begins_with("--frame-trace="):
 			frame_trace_path = arg.trim_prefix("--frame-trace=")
+	crowd_rejump = "--crowd-rejump" in args
+	if crowd_rejump and crowd_release_direction.is_empty():
+		crowd_release_direction = "left"
 	if counts[0] not in POPULATIONS or cycles < 1:
 		printerr("Use a supported population ", POPULATIONS, " and at least one cycle")
 		quit(2)
@@ -505,22 +510,32 @@ func run_crowd_release() -> void:
 	var player_capsule_support_ticks := 0
 	var input_ticks := Engine.physics_ticks_per_second
 	var side_action := &"move_right" if crowd_release_direction == "right" else &"move_left"
-	var window_ticks := 2 * input_ticks
+	var window_ticks := (12 if crowd_rejump else 2) * input_ticks
+	var jump_start := start
+	var jump_peak := 0.0
+	var landed_at := -1
+	var second_jump_tick := 10 * input_ticks
+	var waiting_at_rejump := 0
 	start_phase("crowd_release")
-	Input.action_press(side_action)
-	Input.action_press("move_forward")
-	Input.action_press("jump")
 	for tick in range(1, window_ticks + 1):
+		var jump_tick := tick - second_jump_tick if tick > second_jump_tick else tick
+		if jump_tick == 1:
+			Input.action_press(side_action)
+			Input.action_press("move_forward")
+			Input.action_press("jump")
 		await physics_frame
+		jump_peak = maxf(jump_peak, lab.player.global_position.y - jump_start.y)
 		var player_on_level: bool = lab.player.has_ground_support()
 		if not player_on_level:
 			player_left_floor = true
 			player_capsule_support_ticks += int(lab.player.is_on_floor())
-		elif player_left_floor and player_floor_recovered_tick < 0:
-			player_floor_recovered_tick = tick
-		if tick == 3:
+		elif player_left_floor and landed_at < 0:
+			landed_at = jump_tick
+			if tick <= second_jump_tick:
+				player_floor_recovered_tick = tick
+		if jump_tick == 3:
 			Input.action_release("jump")
-		if tick == input_ticks + 1:
+		if jump_tick == input_ticks + 1:
 			Input.action_release(side_action)
 			Input.action_release("move_forward")
 		for zombie: Zombie in actors:
@@ -532,6 +547,30 @@ func run_crowd_release() -> void:
 				if displacement.length_squared() > 0.15 ** 2:
 					resume_ticks.append(tick)
 					waiting.erase(zombie)
+		if crowd_rejump and (tick == 2 * input_ticks or tick == 3 * input_ticks \
+				or tick == second_jump_tick or tick == window_ticks):
+			var tracking := 0
+			var peer_blocked := 0
+			for zombie: Zombie in waiting:
+				tracking += int(zombie._target_aggressive and zombie._target_visible)
+				peer_blocked += int(zombie._blocking_zombie_id != 0)
+			print("POPULATION_REJUMP ", JSON.stringify({
+				"population": population, "cycle": cycle, "tick": tick,
+				"waiting": waiting.size(), "tracking": tracking, "peer_blocked": peer_blocked,
+				"jump": 1 if tick <= second_jump_tick else 2, "peak_m": jump_peak,
+				"landing_tick_after_jump": landed_at,
+				"travel_m": (lab.player.global_position - jump_start).slide(Vector3.UP).length(),
+			}))
+			if jump_tick == 2 * input_ticks and landed_at < 0:
+				failures.append("%d: No takeoff and ground recovery by tick %d" % [population, tick])
+			if tick == second_jump_tick:
+				# Keep the initial displacement origins so returning actors cannot
+				# re-enter the queue and be mistaken for a prolonged wait.
+				waiting_at_rejump = waiting.size()
+				jump_start = lab.player.global_position
+				jump_peak = 0.0
+				player_left_floor = false
+				landed_at = -1
 	finish_phase()
 	var finish: Vector3 = lab.player.global_position
 	var closer := 0
@@ -553,6 +592,7 @@ func run_crowd_release() -> void:
 		"player_capsule_support_ticks": player_capsule_support_ticks,
 		"player_travel_m": (finish - start).slide(Vector3.UP).length(),
 		"player_damage": health_before - lab.player_health,
+		"resumed_after_rejump": waiting_at_rejump - waiting.size() if crowd_rejump else 0,
 	}))
 
 func climb_stone_step() -> bool:
