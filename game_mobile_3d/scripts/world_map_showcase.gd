@@ -917,6 +917,7 @@ func _apply_captured_direction(sun:DirectionalLight3D)->void:
 
 func set_captured_sky_response(value:bool)->void:
 	captured_sky_response=value
+	_sync_moon_sky_tint_slider()
 	if level==null or level.look==null or level.look.stage!=2:return
 	_restore_day();apply_time()
 	if level.ambient!=null:level.ambient.refresh()
@@ -1035,9 +1036,17 @@ func _captured_key_rgb(time:float)->Vector3:
 			* _lighting_scale(&"afternoon_key_response")
 	return reference * key_response.sample_afternoon(time, evening_strength, afternoon_weight)
 
+func _sync_moon_sky_tint_slider() -> void:
+	var slider := _lighting_sliders.get(&"moon_sky_tint") as HSlider
+	if slider != null:
+		# At the noon anchor the sky is available but deliberately not sampled.
+		slider.editable = not _balanced_preview and moonlight_enabled and atmosphere_review == "combined" \
+			and captured_sky_response and sky_response.available()
+
 func set_moonlight_enabled(value:bool)->void:
 	if moonlight_enabled==value:return
 	moonlight_enabled=value
+	_sync_moon_sky_tint_slider()
 	_forest_hour=INF
 	apply_time()
 	_update_mist()
@@ -2847,6 +2856,7 @@ func forest_active()->bool:
 func set_atmosphere_review(mode:String)->void:
 	if not mode in ["previous","haze","lighting","combined"]:return
 	_restore_day();atmosphere_review=mode;_forest_expected.clear();apply_time()
+	_sync_moon_sky_tint_slider()
 	_sync_shadow_diffuse()
 	_refresh_terrain_shadow_sliders()
 	var mist_transfer: HSlider = _lighting_sliders.get(&"mist_front_transfer")
@@ -4441,7 +4451,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		if effect in [&"dawn_sky_transition", &"night_sky_fill"]:
 			slider.editable = slider.editable and sky_response.available()
 		if effect == &"moon_sky_tint":
-			slider.editable = slider.editable and sky_response_active and moonlight_enabled and atmosphere_review == "combined"
+			_sync_moon_sky_tint_slider()
 		if effect in [&"dawn_mist_source", &"morning_depth_scatter", &"morning_depth_optical", &"noon_depth_haze"]:
 			slider.editable = slider.editable and not phase_air.anchors.is_empty()
 		if effect in [&"evening_mist_profile", &"pre_twilight_air", &"pre_twilight_midair", &"twilight_depth_scatter", &"twilight_far_air", &"twilight_far_air_color", &"twilight_far_optical"]:
