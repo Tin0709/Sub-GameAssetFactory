@@ -62,6 +62,27 @@ func verify_device_review(world: Node3D) -> void:
 			current_scene = world
 			await process_frame
 
+func verify_atlas_guard(body: MeshInstance3D, material: ShaderMaterial) -> void:
+	check(material.get_shader_parameter("guard_atlas") == true, "Static lamp uses bounded atlas sampling")
+	var arrays := body.mesh.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_COLOR] == null:
+		check(false, "Missing fixture texel bounds")
+		return
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	check(colors.size() == uv.size() and colors.size() % 3 == 0, "Fixture has per-triangle bounds")
+	for i in range(0, colors.size(), 3):
+		var rect := colors[i]
+		if rect != colors[i + 1] or rect != colors[i + 2] or rect.r > rect.b or rect.g > rect.a:
+			check(false, "All corners must share one ordered texel rectangle")
+			return
+		# The interiors of the two verified 64px lamp atlases must retain their texels.
+		var center := ((uv[i] + uv[i + 1] + uv[i + 2]) / 3.).clamp(Vector2.ZERO, Vector2.ONE)
+		var bounded := center.clamp(Vector2(rect.r, rect.g), Vector2(rect.b, rect.a))
+		if (center * 64.).floor().min(Vector2(63., 63.)) != (bounded * 64.).floor():
+			check(false, "Atlas guard changed the texel at triangle centre %d" % i)
+			return
+
 func verify_statue(review) -> void:
 	var statue = review.forest_replay
 	var control := review._lighting_sliders.get(&"fixed_fixture_body") as HSlider
@@ -69,6 +90,7 @@ func verify_statue(review) -> void:
 	check(is_instance_valid(statue.fixture), "The fixture is ready before its first evening")
 	if control == null or not is_instance_valid(statue.fixture):
 		return
+	verify_atlas_guard(statue._body, statue._material)
 	var location: Vector3 = statue.fixture.global_position
 	for minute in [1095., 1095.01, 1170., 1320., 0., 299.99, 300., 420., 720.]:
 		review.set_hour(minute / 60.)
@@ -92,6 +114,7 @@ func verify_statue(review) -> void:
 	review.set_lighting_scale(&"forest_replay_emission", 1.)
 
 func verify_lamp(world: Node3D, review, lamp) -> void:
+	verify_atlas_guard(lamp.fixture.find_children("*", "MeshInstance3D", true, false)[0], lamp.material)
 	review.set_hour(19.15)
 	var middle: float = lamp.light.light_energy
 	review.set_hour(19.5)

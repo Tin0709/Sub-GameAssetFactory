@@ -33,9 +33,10 @@ static func lamp_emission(linear_gain: float, compression: float) -> float:
 ## neighbour. Store each triangle's valid texel centres in unused RGBA8
 ## vertex colours. Split shared corners once, without editing the source.
 static func guard_lamp_atlas(body: MeshInstance3D, atlas_size: Vector2i) -> bool:
-	var source := body.mesh
-	if source.get_surface_count() != 1 or source.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES \
-			or atlas_size.x <= 0 or atlas_size.y <= 0 or maxi(atlas_size.x, atlas_size.y) > 255:
+	var source := body.mesh as ArrayMesh
+	if source == null or source.get_surface_count() != 1 or source.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES \
+			or not (source.surface_get_format(0) & Mesh.ARRAY_FORMAT_TEX_UV) \
+			or atlas_size.x <= 0 or atlas_size.y <= 0 or maxi(atlas_size.x, atlas_size.y) >= 255:
 		return false
 	var tool := SurfaceTool.new()
 	tool.create_from(source, 0)
