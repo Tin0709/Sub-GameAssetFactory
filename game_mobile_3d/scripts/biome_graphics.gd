@@ -59,6 +59,7 @@ var _day_shadow_drag_before := 1.
 var _shadow_edge_slider: HSlider
 var _shadow_grid_slider: HSlider
 var _lamp_highlights_slider: HSlider
+var _fixture_shadow_slider: HSlider
 var _fixture_body_slider: HSlider
 var _shadow_edge_drag_before := 1.
 var _shadow_blur_sun: DirectionalLight3D
@@ -256,6 +257,9 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 	if _mobile_renderer and not _world.is_device_review() and _world.biome_path_lamp_xz.is_finite() \
 			and _choices.any(func(p: Profile) -> bool: return p.path_fixture_by_hour != null and p.lamp_highlight_compression > 0.):
 		_lamp_highlights_slider = _mix_slider(parent, "PortableLampHighlights", &"lamp_highlights")
+	if _mobile_renderer and not _world.is_device_review() and _world.has_path_floor_probe() \
+			and _choices.any(func(p: Profile) -> bool: return p.path_fixture_by_hour != null and p.path_fixture_shadow > 0.):
+		_fixture_shadow_slider = _mix_slider(parent, "PortableFixtureShadow", &"path_fixture_shadow")
 	if _mobile_renderer and not _world.is_device_review() and _world.biome_path_fixture_xz.is_finite() \
 			and _choices.any(func(p: Profile) -> bool: return p.keep_unlit_fixtures and p.path_fixture_by_hour != null):
 		_fixture_body_slider = _mix_slider(parent, "PortableFixtureBody", &"fixed_fixture_body")
@@ -566,6 +570,8 @@ func _refresh_settings() -> void:
 		_shadow_grid_slider.editable = _world.look.stage == 2 and _uses_shadow_grid(_world.get_node("Sun"))
 	if _lamp_highlights_slider != null:
 		_lamp_highlights_slider.set_value_no_signal(_world.showcase._lighting_scale(&"lamp_highlights"))
+	if _fixture_shadow_slider != null:
+		_fixture_shadow_slider.set_value_no_signal(_world.showcase._lighting_scale(&"path_fixture_shadow"))
 	if _fixture_body_slider != null:
 		_fixture_body_slider.set_value_no_signal(_world.showcase._lighting_scale(&"fixed_fixture_body"))
 	if _sky_blend_slider != null:
@@ -1412,10 +1418,17 @@ func _update_fixture(time: float) -> void:
 	var enabled: bool = not lamp_active and curve != null and _world.look.stage == 2 and anchor.is_finite()
 	if _fixture_body_slider != null:
 		_fixture_body_slider.editable = enabled and _profile.keep_unlit_fixtures and not _world.showcase._balanced_preview
-	if not anchor.is_finite():
-		return
-	_path_fixture.update(_world, 0. if lamp_active else phase, _profile.path_fixture_energy,
-		Vector2.ZERO, anchor, enabled and _world.showcase.keep_unlit_fixtures(_profile), _world.biome_path_fixture_probe_y)
+	if anchor.is_finite():
+		_path_fixture.update(_world, 0. if lamp_active else phase, _profile.path_fixture_energy,
+			Vector2.ZERO, anchor, enabled and _world.showcase.keep_unlit_fixtures(_profile), _world.biome_path_fixture_probe_y)
+	if _world.has_path_floor_probe():
+		var source := _path_lamppost.light if lamp_active else _path_fixture.light
+		var probe: float = _world.biome_path_lamp_probe_y if lamp_active else _world.biome_path_fixture_probe_y
+		var supported: bool = is_instance_valid(source) and is_finite(probe) and (lamp_active or enabled) \
+			and quality == Quality.FULL and _profile.path_fixture_shadow > 0. and not _world.showcase._balanced_preview
+		if _fixture_shadow_slider != null:
+			_fixture_shadow_slider.editable = supported
+		_world.showcase.apply_fixture_shadow(source, _profile.path_fixture_shadow if supported else 0.)
 
 func _fixture_air() -> PackedFloat32Array:
 	if not _allow_fixture_scatter or not is_instance_valid(_mist) or not _mist.visible:

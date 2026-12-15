@@ -67,7 +67,6 @@ const BABY_SPEED := 8.5
 const BABY_SIGHT_RADIUS_SQUARED := 15.0 * 15.0
 const BABY_MELEE_DAMAGE := 5
 const BABY_MELEE_REACH := 1.5
-const LAB_ELEVATED_SIGHT_HEIGHT_RATIO := 0.82
 const BABY_MELEE_APPROACH := 1.02
 const BABY_MAX_POISE := 50.0
 const BABY_ATTACK_RATE := 1.1
@@ -138,6 +137,9 @@ const HEIGHT := 1.95
 # SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360°
 # cone. The controller's generic engine sight defaults are broader.
 const LAB_SIGHT_RADIUS_SQUARED := 10.0 * 10.0
+const LAB_ELEVATED_SIGHT_HEIGHT_RATIO := 0.82
+const LAB_LEDGE_HEIGHT := 2.0
+const LAB_FLOOR_SLOP := 0.002
 const LAB_SIGHT_DELAY := 0.4
 const LAB_SIGHT_LOSS_DELAY := 2.0
 const LAB_CROWD_SIGHT_HZ := 15.0
@@ -297,6 +299,7 @@ var _windup_tracking_target := false
 var telegraph_serial := 0
 var _target_visible := false
 var _elevated_sight_only := false
+var _hold_ledge_sight := false
 var _target_aggressive := false
 var _sight_state_seconds := 0.0
 var _last_seen_position := Vector3.ZERO
@@ -1214,11 +1217,19 @@ func can_play_telegraph(serial: int) -> bool:
 		and _living_state(animation.current_animation) == ATTACK \
 		and animation.current_animation_position < _attack_contact
 
+func _in_melee_height(height_delta: float) -> bool:
+	if height_delta <= _melee_reach:
+		return true
+	# On separate floors, each capsule can settle just off its support.
+	# Only absorb contact slop at the authored vertical limit, never in flight.
+	return height_delta <= _melee_reach + LAB_FLOOR_SLOP and is_instance_valid(_corpse_floor) \
+		and is_on_floor() and target.is_on_floor()
+
 func _check_melee_contact() -> void:
 	if target.get("is_dead") == true:
 		return
 	var offset := target.global_position - global_position
-	if absf(offset.y) > _melee_reach:
+	if not _in_melee_height(absf(offset.y)):
 		return
 	offset.y = 0.0
 	if offset.length_squared() > _melee_reach * _melee_reach or not _is_in_melee_cone(offset):
@@ -1284,6 +1295,7 @@ func _update_target_sight(delta: float, sample_ai: bool, position_now: Vector3, 
 func _sample_target_sight(point: Vector3) -> void:
 	var was_visible := _target_visible
 	_target_visible = _clear_sight_to(point)
+	_hold_ledge_sight = false
 	_elevated_sight_only = not _target_visible and _can_see_elevated_head(point)
 	_target_visible = _target_visible or _elevated_sight_only
 	if _target_visible:
@@ -1294,15 +1306,28 @@ func _sample_target_sight(point: Vector3) -> void:
 			_sighting_probe_attempted = false
 
 func _can_see_elevated_head(point: Vector3) -> bool:
-	if not is_baby or not is_instance_valid(_corpse_floor) or not is_on_floor() or not target.is_on_floor():
-		return false
 	var rise := point.y - global_position.y
-	if rise <= _live_capsule.radius or rise > _melee_reach:
+	var eye_height := _body_height * LAB_ELEVATED_SIGHT_HEIGHT_RATIO
+	var min_rise := _live_capsule.radius if is_baby else eye_height
+	if rise <= min_rise or rise > LAB_LEDGE_HEIGHT + LAB_FLOOR_SLOP \
+			or not is_instance_valid(_corpse_floor) or not is_on_floor() or not target.is_on_floor():
 		return false
-	# A baby can see a head over a step even when the ledge masks the torso.
-	var eye := global_position + Vector3.UP * (_body_height * LAB_ELEVATED_SIGHT_HEIGHT_RATIO)
+	# Seeing a head above the ledge only informs the chase. Windup and
+	# contact still require an unobstructed line to the player's torso.
+	var eye := global_position + Vector3.UP * eye_height
 	var head := point + Vector3.UP * (HEIGHT * LAB_ELEVATED_SIGHT_HEIGHT_RATIO)
-	return _sight_ray_clear(eye, head)
+	if not _sight_ray_clear(eye, head):
+		return false
+	# Advancing under a tall lip can hide the last visible part of a player.
+	# Check only as far as we can move before the next sight sample.
+	if rise > eye_height:
+		var offset := (point - global_position).slide(Vector3.UP)
+		if offset.length_squared() > (_melee_approach + MELEE_RANGE_TOLERANCE) ** 2:
+			var hz := Engine.physics_ticks_per_second
+			var stride := maxi(1, roundi(hz / LAB_CROWD_SIGHT_HZ)) if get_parent().has_living_crowd else 1
+			var step := offset.move_toward(Vector3.ZERO, _melee_approach).limit_length(_chase_speed * stride / hz)
+			_hold_ledge_sight = not _sight_ray_clear(eye + step, head)
+	return true
 
 func _needs_approach_sight(point: Vector3, position_now: Vector3, clip: StringName, delta: float) -> bool:
 	# A cached destination can stop the chase between crowd sight samples.
@@ -2082,11 +2107,12 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 	offset.y = 0.0
 	var distance := offset.length()
 	var stop_distance := _melee_approach if target_visible else LAB_LAST_SEEN_STOP_DISTANCE
-	var needs_approach := distance > stop_distance + MELEE_RANGE_TOLERANCE
+	var needs_approach := distance > stop_distance + MELEE_RANGE_TOLERANCE \
+		and not (in_lab and _elevated_sight_only and _hold_ledge_sight)
 	# A riser can block the preferred approach distance while the target
 	# above it is already inside the authored attack range.
 	var blocked_at_riser := in_lab and target_visible and needs_approach \
-		and point.y - position_now.y > _live_capsule.radius and height_delta <= _melee_reach \
+		and point.y - position_now.y > _live_capsule.radius and _in_melee_height(height_delta) \
 		and distance <= _melee_reach and _terrain_blocks_melee_approach(offset, distance)
 	var melee_from_riser := blocked_at_riser and not _elevated_sight_only
 	needs_approach = needs_approach and not blocked_at_riser
@@ -2122,7 +2148,7 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 			_play_gait()
 		return travel
 	# Complete the approach turn before locking the swing's heading.
-	if target_visible and (not in_lab or not _elevated_sight_only) and _attack_cooldown <= 0.0 and height_delta <= _melee_reach \
+	if target_visible and (not in_lab or not _elevated_sight_only) and _attack_cooldown <= 0.0 and _in_melee_height(height_delta) \
 			and _is_in_melee_cone(offset):
 		var target_position := target.global_position
 		if in_lab and (not sample_ai or melee_from_riser) \
@@ -2174,7 +2200,7 @@ func _confirm_windup_target(point: Vector3, melee_from_riser: bool) -> bool:
 	# Crowd sight runs on a staggered clock. The current target must still
 	# be in reach and in front before this tick can commit the windup.
 	var offset := point - global_position
-	if absf(offset.y) > _melee_reach:
+	if not _in_melee_height(absf(offset.y)):
 		return false
 	offset.y = 0.0
 	var start_range := _melee_reach if melee_from_riser else _melee_approach + MELEE_RANGE_TOLERANCE
