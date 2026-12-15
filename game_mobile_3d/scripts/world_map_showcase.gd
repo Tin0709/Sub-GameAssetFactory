@@ -309,6 +309,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"lantern_air": ["Lantern in mist", 2.],
 	&"lantern_glow": ["Lantern glow", 2.],
 	&"night_glare_control": ["Giảm chói đèn đêm", 1.],
+	&"lamp_highlights": ["Dịu lõi đèn", 1.],
 	&"fog": ["Fog density", 2.],
 	&"near_haze": ["Near haze density", 2.],
 	&"near_haze_depth": ["Near haze depth", 1.],
@@ -437,7 +438,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 271
+const LIGHTING_MIX_VERSION := 272
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -2495,7 +2496,14 @@ func _refresh_lantern_glow() -> void:
 		return
 	var lantern = level.player.get("lantern")
 	if lantern != null and lantern.ready_private:
-		lantern.set_emission_gain(LANTERN_EMISSION_GAIN * _lantern_glass_scale())
+		lantern.set_emission_gain(LANTERN_EMISSION_GAIN * _lantern_glass_scale(), _lamp_compression())
+	if is_instance_valid(_kai_skin) and _kai_skin.visible:
+		_sync_kai_lantern_glass()
+
+func _lamp_compression() -> float:
+	if _biome_profile == null or _balanced_preview or atmosphere_review != "combined" or not forest_active():
+		return 0.
+	return _biome_profile.lamp_highlight_compression * _lighting_scale(&"lamp_highlights")
 
 func _lantern_glass_scale() -> float:
 	var gain := _lighting_scale(&"lantern_glow") * lerpf(1.0, .82, _night_glare_weight())
@@ -2512,7 +2520,7 @@ func _sync_kai_lantern_glass() -> void:
 	var envelope := float(lit)
 	if original != null and original.ready_private:
 		envelope = clampf(original.visual_scale, 0., 1.)
-	_kai_skin.set_lantern_gain(_lantern_glass_scale() * envelope)
+	_kai_skin.set_lantern_gain(_lantern_glass_scale() * envelope, _lamp_compression())
 
 func _night_glare_weight() -> float:
 	if _balanced_preview or not forest_active() or atmosphere_review != "combined":
@@ -4017,6 +4025,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 271 and effect == &"portable_shadow_grid":
 			missing_value = 0.
+		if version < 272 and effect == &"lamp_highlights":
+			missing_value = 0.
 		if version < 73 and effect == &"twilight_crown":
 			missing_value = 0.
 		if version < 74 and effect == &"twilight_ground_ambient":
@@ -4197,6 +4207,9 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 	return OK
 
 func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
+	if changed_effect == &"lamp_highlights" and level.biome_controller != null:
+		level.biome_controller.refresh()
+		return
 	if changed_effect in [&"lantern", &"lantern_air", &"lantern_rise", &"lantern_terrain_shadow", &"night_leaf_lamp_shoulder"] and level.biome_controller != null:
 		level.biome_controller.refresh_player_pool()
 		return
@@ -4613,10 +4626,11 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		player_contact.refresh()
 		if changed_effect == &"foot_contact":
 			return
-	if changed_effect == &"night_glare_control":
+	if changed_effect in [&"night_glare_control", &"lamp_highlights"]:
 		_refresh_lantern_glow()
 		_sync_forest_night_lights()
-		set_coupled_bloom(coupled_bloom)
+		if changed_effect == &"night_glare_control":
+			set_coupled_bloom(coupled_bloom)
 		return
 	if changed_effect == &"mist_rear_ambient" and level.biome_controller != null:
 		level.biome_controller._update_spatial_mist()
@@ -5173,8 +5187,9 @@ func _sync_forest_night_lights() -> void:
 		forest_accents.update(level, phase, night_strength)
 	var sculk_phase := phase if _biome_profile != null and _biome_profile.sculk_surface_night_only else maxf(day, phase)
 	sculk_surface.update(level, 0. if _balanced_preview else sculk_phase, sculk_strength)
+	var compression := _lamp_compression()
 	forest_replay.update(level, replay_phase, _lighting_scale(&"forest_replay_emission"),
-		_lighting_scale(&"forest_replay_placement") == 1., _lighting_scale(&"forest_replay_halo") * lerpf(1.0, .67, _night_glare_weight()))
+		_lighting_scale(&"forest_replay_placement") == 1., _lighting_scale(&"forest_replay_halo") * lerpf(1.0, .67, _night_glare_weight()), compression)
 	if _point_kernel_owner != null and _point_kernel_owner.get_ref() == self:
 		forest_replay.publish_bounce(_lighting_scale(&"forest_replay_bounce"))
 		forest_replay.publish_surface(level, _lighting_scale(&"forest_replay_surface_bounce"))
@@ -5187,7 +5202,7 @@ func _sync_forest_night_lights() -> void:
 		lamp_phase = maxf(phase, curve_phase * _lighting_scale(&"forest_path_dusk"))
 	var strength := _lighting_scale(&"forest_path_light")
 	var prior_lamp_lit := is_instance_valid(path_lamppost.light) and path_lamppost.light.light_energy > 0.
-	var lamp_active := path_lamppost.update(level, lamp_wanted, lamp_phase, strength)
+	var lamp_active := path_lamppost.update(level, lamp_wanted, lamp_phase, strength, compression)
 	var old_fixture_changed := forest_path_light.update(level, 0. if lamp_active else path_phase, strength, offset)
 	if old_fixture_changed or prior_lamp_lit != (lamp_active and path_lamppost.light.light_energy > 0.):
 		_publish_point_cutoff()
@@ -5674,6 +5689,9 @@ func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) ->
 func _build_lighting_mix(box: VBoxContainer) -> void:
 	_build_lighting_presets(box, true)
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
+		if effect == &"lamp_highlights" and (_biome_profile == null or _biome_profile.lamp_highlight_compression <= 0. \
+				or _flat_lab or RenderingServer.get_current_rendering_method() != &"mobile"):
+			continue
 		if effect in [&"actor_ground_light", &"actor_sun_return", &"mist_midground_clearance", &"day_shadow_shape", &"portable_shadow_edge",
 				&"portable_shadow_grid", &"portable_stone_penumbra", &"portable_terrain_irradiance", &"portable_wall_sky_tint",
 				&"portable_leaf_opening", &"portable_moon_balance"]:

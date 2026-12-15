@@ -58,6 +58,7 @@ var _day_shadow_slider: HSlider
 var _day_shadow_drag_before := 1.
 var _shadow_edge_slider: HSlider
 var _shadow_grid_slider: HSlider
+var _lamp_highlights_slider: HSlider
 var _shadow_edge_drag_before := 1.
 var _shadow_blur_sun: DirectionalLight3D
 var _shadow_blur_base := 0.
@@ -251,6 +252,9 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 		parent.add_child(_shadow_edge_slider)
 	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.shadow_grid_roll_by_hour != null):
 		_shadow_grid_slider = _mix_slider(parent, "PortableShadowGrid", &"portable_shadow_grid")
+	if _mobile_renderer and not _world.is_device_review() and _world.biome_path_lamp_xz.is_finite() \
+			and _choices.any(func(p: Profile) -> bool: return p.path_fixture_by_hour != null and p.lamp_highlight_compression > 0.):
+		_lamp_highlights_slider = _mix_slider(parent, "PortableLampHighlights", &"lamp_highlights")
 
 	if _choices.any(func(profile: Profile) -> bool: return profile.ambient_tint_by_hour != null):
 		_ambient_tint_slider = HSlider.new()
@@ -555,6 +559,10 @@ func _refresh_settings() -> void:
 	if _shadow_grid_slider != null:
 		_shadow_grid_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_shadow_grid"))
 		_shadow_grid_slider.editable = _world.look.stage == 2 and _uses_shadow_grid(_world.get_node("Sun"))
+	if _lamp_highlights_slider != null:
+		_lamp_highlights_slider.set_value_no_signal(_world.showcase._lighting_scale(&"lamp_highlights"))
+		_lamp_highlights_slider.editable = _world.look.stage == 2 and _profile.lamp_highlight_compression > 0. \
+			and is_instance_valid(_path_lamppost.fixture)
 	if _sky_blend_slider != null:
 		_sky_blend_slider.set_value_no_signal(_world.showcase._lighting_scale(&"sky_blend"))
 		_sky_blend_slider.editable = _uses_sky_blend() and _world.look.stage == 2
@@ -1392,7 +1400,9 @@ func _update_fixture(time: float) -> void:
 	var curve := _profile.path_fixture_by_hour
 	var phase := clampf(curve.sample(time), 0., 1.) if curve != null and _world.look.stage == 2 else 0.
 	var lamp_wanted: bool = _world.biome_path_lamp_xz.is_finite() and curve != null and _world.look.stage == 2
-	var lamp_active := _path_lamppost.update(_world, lamp_wanted, phase, _profile.path_fixture_energy)
+	var compression := _profile.lamp_highlight_compression * _world.showcase._lighting_scale(&"lamp_highlights") \
+		if lamp_wanted and not _world.showcase._balanced_preview else 0.
+	var lamp_active := _path_lamppost.update(_world, lamp_wanted, phase, _profile.path_fixture_energy, compression)
 	var anchor: Vector2 = _world.biome_path_fixture_xz
 	if not anchor.is_finite():
 		return
