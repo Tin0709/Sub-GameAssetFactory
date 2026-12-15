@@ -1509,7 +1509,10 @@ func _peer_closes_short_leg(space: PhysicsDirectSpaceState3D, travel: Vector3) -
 	# the start. Go straight to the sweep instead of paying for both queries.
 	if not _blocked_walk or not _other_walk_blockers.is_empty():
 		return false
-	var step := travel.limit_length(LAB_DETOUR_MIN_LENGTH * 0.6)
+	# Probe at 55.8 cm so a peer in the last part of the minimum leg
+	# can reject it too. Leave 4.2 cm before the cutoff, in addition
+	# to the penetration margin checked by _peer_overlaps_probe.
+	var step := travel.limit_length(LAB_DETOUR_MIN_LENGTH * 0.93)
 	if step.is_zero_approx():
 		return false
 	var start := _lab_path_sweep.transform
