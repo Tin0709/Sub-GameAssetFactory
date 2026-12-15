@@ -300,6 +300,8 @@ var telegraph_serial := 0
 var _target_visible := false
 var _elevated_sight_only := false
 var _hold_ledge_sight := false
+var _drop_point := Vector3.INF
+var _drop_retry_at := 0
 var _target_aggressive := false
 var _sight_state_seconds := 0.0
 var _last_seen_position := Vector3.ZERO
@@ -2104,6 +2106,42 @@ func _try_sighting_probe() -> void:
 		_clear_chase_detour()
 		_sighting_probe = global_position + travel
 
+func _step_down_velocity(point: Vector3, delta: float) -> Vector3:
+	var tick := Engine.get_physics_frames()
+	if tick >= _drop_retry_at and (is_on_floor() or is_on_wall()):
+		_drop_retry_at = tick + ceili(Engine.physics_ticks_per_second * LAB_WALL_RECHECK_INTERVAL)
+		_drop_point = _find_step_down(point)
+		_clear_chase_detour()
+	if not _drop_point.is_finite():
+		return Vector3.ZERO
+	var offset := (_drop_point - global_position).slide(Vector3.UP)
+	return _limit_lab_pursuit_to_floor((offset / delta).limit_length(_chase_speed), delta)
+
+func _find_step_down(point: Vector3) -> Vector3:
+	var forward := (point - global_position).slide(Vector3.UP).normalized()
+	var side := forward.cross(Vector3.UP) * (1.0 if _crowd_slot % 2 else -1.0)
+	var space := get_world_3d().direct_space_state
+	_prepare_lab_path_sweep(true)
+	# Clear the sloped contact of the capsule on a lip for the horizontal
+	# sweep only. Actual movement still uses move_and_slide and gravity.
+	var start := _lab_path_sweep.transform.translated(Vector3.UP * 0.01)
+	_lab_path_sweep.collision_mask |= target.collision_layer
+	var down := Vector3.DOWN * (global_position.y - point.y)
+	for heading: Vector3 in [-forward, side, -side]:
+		var destination := point + heading * (_melee_approach * 0.75)
+		var travel := (destination - global_position).slide(Vector3.UP)
+		_lab_path_sweep.transform = start
+		if _lab_path_fraction(space, travel) < 1.0:
+			continue
+		_lab_path_sweep.transform = start.translated(travel)
+		if not _lab_path_end_clear(space, Vector3.ZERO) or _lab_path_fraction(space, down) < 1.0 \
+				or not _lab_path_end_clear(space, down):
+			continue
+		# A clear shaft still needs solid terrain at the player's elevation.
+		if not _sight_ray_clear(destination + Vector3.UP * 0.04, destination - Vector3.UP * 0.04):
+			return destination
+	return Vector3.INF
+
 func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 		position_now: Vector3, current_clip: StringName) -> Vector3:
 	var clip := _living_state(current_clip)
@@ -2121,6 +2159,24 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 	offset.y = 0.0
 	var distance := offset.length()
 	var stop_distance := _melee_approach if target_visible else LAB_LAST_SEEN_STOP_DISTANCE
+	# A short horizontal approach can end on the upper lip, still outside
+	# vertical reach. Only plan a drop onto a visible, supported lower floor.
+	if in_lab and target_visible and distance <= stop_distance + MELEE_RANGE_TOLERANCE \
+			and position_now.y - point.y > _melee_reach and height_delta <= LAB_LEDGE_HEIGHT + LAB_FLOOR_SLOP \
+			and not _in_melee_height(height_delta) and _target_on_platform():
+		var step := _step_down_velocity(point, delta)
+		if not step.is_zero_approx():
+			_face_target(step, delta)
+			_play_gait()
+			return step
+	elif _drop_point.is_finite():
+		# Let the guided fall finish before starting the attack windup.
+		if target_visible and not is_on_floor() and position_now.y > point.y \
+				and distance <= stop_distance + MELEE_RANGE_TOLERANCE:
+			_face_target(offset, delta)
+			_play_loop(IDLE)
+			return Vector3.ZERO
+		_drop_point = Vector3.INF
 	var needs_approach := distance > stop_distance + MELEE_RANGE_TOLERANCE \
 		and not (in_lab and _elevated_sight_only and _hold_ledge_sight)
 	# A riser can block the preferred approach distance while the target
