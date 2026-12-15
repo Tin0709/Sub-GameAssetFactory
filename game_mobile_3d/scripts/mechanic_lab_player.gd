@@ -20,6 +20,9 @@ signal tool_landing_audio_cue(serial: int, sample_time: float)
 signal tool_landing_accent_cue(serial: int, sample_time: float)
 signal tool_recovery_landing_cue(serial: int, sample_time: float)
 
+# Native capsule peaks at 2.428 m, 0.70 m above the measured ballistic arc.
+const TAKEOFF_LIFT := 0.70
+const TAKEOFF_WINDOW := 0.12
 const BOW_MIN_DRAW_SECONDS := 0.10
 const BOW_DRAW_BLEND_SECONDS := 0.12
 const BOW_RECOVERY_TAP_SECONDS := 0.16
@@ -46,6 +49,7 @@ const CROWD_SLIDE_REACH := 1.1
 const CROWD_SLIDE_MIN_REACH := 0.18
 const CROWD_SLIDE_PROBE_CLEARANCE := 0.025
 const CROWD_STALL_SECONDS := 0.10
+const CROWD_STEER_RELEASE_SECONDS := 1.0 / 30.0
 const CROWD_MAX_STALL_SECONDS := 0.26
 const CROWD_ESCAPE_MIN_SPEED := 0.20
 const CROWD_MIN_SUPPORT_DOT := 0.02
@@ -450,6 +454,15 @@ func _live_movement_input_enabled() -> bool:
 func has_ground_support() -> bool:
 	return super.has_ground_support() and _crowd_support.is_zero_approx()
 
+func movement_measurements() -> Dictionary:
+	var report := super.movement_measurements()
+	if measured_jump_active and report.has("jump_physics"):
+		report.jump_physics.unexplained_root_advance_applied = true
+		report.jump_physics.scope = "Lab: measured arc plus collision-tested takeoff lift, native easing unknown."
+		report.jump_physics.takeoff_lift_m = TAKEOFF_LIFT
+		report.jump_physics.peak_m = jump_height + TAKEOFF_LIFT
+	return report
+
 func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	_leave_crowd_support(delta, intent)
 	var free_descent := _needs_crowd_descent(delta, intent)
@@ -478,6 +491,14 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		# On terrain retain solid contact, but let a shallow tangent build around
 		# the capsule. A small dead zone keeps a dead-centre approach stable.
 		wall_min_slide_angle = minf(slide_angle, CROWD_GLANCE_ANGLE)
+	# Ease out the observed offset over the first half of takeoff. Include it
+	# in the collision sweep only. The actor restores ballistic velocity after
+	# the move unless the ceiling stopped the ascent.
+	if (measured_jump_active and review_clip.is_empty() and _jump_stage == "JumpTakeoff"
+			and velocity.y > 0.0 and _jump_time < TAKEOFF_WINDOW and delta > 0.0):
+		var remaining := 1.0 - _jump_time / TAKEOFF_WINDOW
+		var after := maxf(0.0, remaining - delta / TAKEOFF_WINDOW)
+		velocity.y += TAKEOFF_LIFT * (remaining * remaining - after * after) / delta
 	move_and_slide()
 	if free_descent:
 		collision_mask = movement_mask
@@ -516,6 +537,14 @@ func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 		# pushing the player back to the same spot. Measure net travel across the
 		# whole window so a single recovery movement cannot reset it.
 		_crowd_stall_time += delta
+		# A moving head can bob down a few centimetres, repeatedly resetting
+		# the stall window. Release a steered landing on confirmed living
+		# support before counting that motion as progress toward terrain.
+		if (not intent.is_zero_approx() and not _crowd_support.is_zero_approx()
+				and _crowd_stall_time >= CROWD_STEER_RELEASE_SECONDS):
+			_crowd_stall_time = 0.0
+			_crowd_descent_active = true
+			return true
 		if _crowd_stall_time < CROWD_STALL_SECONDS:
 			return false
 		var travel := global_position - _crowd_stall_start
@@ -527,15 +556,6 @@ func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 		if travel.dot(up_direction) < -minimum_travel:
 			_crowd_stall_time = 0.0
 			return false
-		# A zombie can carry the player in the requested direction while still
-		# holding them above the terrain. On its head, require descent when steering.
-		var steering_on_zombie := not direction.is_zero_approx() and not _crowd_support.is_zero_approx()
-		if steering_on_zombie:
-			# The last move already confirmed living support. An overlap query
-			# can miss the small gap left by collision recovery or floor snap.
-			_crowd_stall_time = 0.0
-			_crowd_descent_active = true
-			return true
 		if progress >= minimum_travel and _crowd_stall_time < CROWD_MAX_STALL_SECONDS:
 			return false
 		_crowd_stall_time = 0.0

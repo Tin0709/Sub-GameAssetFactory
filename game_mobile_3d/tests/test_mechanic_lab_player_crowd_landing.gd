@@ -277,6 +277,12 @@ func check_steep_capsule_landing(lab, baby: bool) -> void:
 	await tick(4)
 	player.requested_jump = false
 	await tick(16)
+	# Recreate the steep side overlap at the same descent height, independent
+	# of the jump apex. Spawning too early turns this into a head landing.
+	for _i in 10:
+		if player.position.y < 1.51:
+			break
+		await physics_frame
 	check(not player.has_ground_support() and player.velocity.y < 0.0,
 		"The player reaches the capsule on the descent of a normal jump")
 	check(group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, baby),
