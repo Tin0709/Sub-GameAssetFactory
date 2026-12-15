@@ -1,0 +1,85 @@
+extends "res://tests/test_mechanic_lab_step_up.gd"
+
+func run() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	await tick(8)
+	var player = lab.player
+	player.scripted_input = true
+	check(player.measured_jump_active, "The Lab uses the measured movement profile")
+	var original_hz := Engine.physics_ticks_per_second
+	for hz in [30, 60, 120]:
+		Engine.physics_ticks_per_second = hz
+		await check_arc(lab, hz, false)
+		await check_arc(lab, hz, true)
+		await check_wall(lab, hz, 2.0, false)
+		await check_wall(lab, hz, 2.0, true)
+		await check_wall(lab, hz, 3.0, true)
+	Engine.physics_ticks_per_second = original_hz
+	print("TWO_BLOCK_JUMP checks=", checks, " failures=", failures)
+	lab.free()
+	quit(0 if failures.is_empty() else 1)
+
+func check_arc(lab, hz: int, ceiling: bool) -> void:
+	var player = lab.player
+	var roof: StaticBody3D
+	if ceiling:
+		roof = add_box(lab, Vector3(5, 0.2, 5), Vector3(0, 2.6, 0))
+	player._reset_map_actor_at(Vector3(0, 0.01, 0))
+	await tick(8)
+	var start: float = player.position.y
+	var peak := 0.0
+	var hit_roof := false
+	var flight := 0.0
+	player.requested_jump = true
+	for frame in range(1, hz + 1):
+		await physics_frame
+		player.requested_jump = false
+		peak = maxf(peak, player.position.y - start)
+		hit_roof = hit_roof or player.is_on_ceiling()
+		if player.has_ground_support():
+			flight = float(frame) / hz
+			break
+	print("ARC hz=", hz, " ceiling=", ceiling, " rise=", peak, " air=", flight)
+	check(flight > 0.0 and absf(player.position.y - start) < 0.01, "Returns to the floor")
+	if ceiling:
+		check(hit_roof and peak < 1.0, "Takeoff stops at a low ceiling")
+		roof.free()
+	else:
+		check(absf(peak - 2.428) < 0.015, "Matches the measured capsule rise")
+		check(absf(flight - 0.531) <= 1.0 / hz, "Matches normal flight time")
+
+func check_wall(lab, hz: int, height: float, run_up: bool) -> void:
+	var wall := add_box(lab, Vector3(6, height, 1), Vector3(0, height * 0.5, 0.5))
+	var player = lab.player
+	player._reset_map_actor_at(Vector3(0, 0.01, -4.0 if run_up else -0.36))
+	player.auto_step_enabled = true
+	await tick(8)
+	player.requested_direction = Vector2.DOWN
+	player.requested_run = true
+	if run_up:
+		for i in hz:
+			await physics_frame
+			if player.position.z >= -1.55:
+				break
+		check(player.velocity.z > 4.0, "Reaches the wall at speed")
+	check(player.has_ground_support() and player.position.z < 0, "Starts on the near side")
+	player.requested_jump = true
+	var crossed_in_air := false
+	var radius: float = player.get_node("BodyCollision").shape.radius
+	for i in hz:
+		await physics_frame
+		player.requested_jump = false
+		if player.has_ground_support():
+			break
+		if player.position.z > 1.0 + radius:
+			crossed_in_air = true
+	print("WALL hz=", hz, " height=", height, " run=", run_up, " landing=", player.position)
+	check(player.has_ground_support() and absf(player.position.y) < 0.01, "Lands on level terrain")
+	if height == 2.0:
+		check(crossed_in_air and player.position.z > 1.0 + radius, "Clears both edges in one jump")
+	else:
+		check(not crossed_in_air and player.position.z <= -radius + 0.01, "Three blocks stop the player")
+	wall.free()
