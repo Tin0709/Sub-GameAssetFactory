@@ -112,6 +112,7 @@ func _load(world: Node3D) -> void:
 	material.set_shader_parameter("phase_coverage", 1.)
 	material.set_shader_parameter("fixture_atlas", ImageTexture.create_from_image(atlas))
 	material.set_shader_parameter("lamp_atlas", ImageTexture.create_from_image(packed))
+	material.set_shader_parameter("guard_atlas", RenderSettings.guard_lamp_atlas(meshes[0], atlas.get_size()))
 	meshes[0].material_override = material
 	meshes[0].mesh.surface_set_material(0, null)
 	meshes[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

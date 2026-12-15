@@ -28,6 +28,42 @@ static func lamp_emission(linear_gain: float, compression: float) -> float:
 		return linear_gain
 	return linear_gain / (1. + linear_gain * compression)
 
+## Small, static, single-surface fixtures with nearest-filtered atlases.
+## At a partially covered pixel MSAA can extrapolate UVs into a luminous
+## neighbour. Store each triangle's valid texel centres in unused RGBA8
+## vertex colours. Split shared corners once, without editing the source.
+static func guard_lamp_atlas(body: MeshInstance3D, atlas_size: Vector2i) -> bool:
+	var source := body.mesh
+	if source.get_surface_count() != 1 or source.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES \
+			or atlas_size.x <= 0 or atlas_size.y <= 0 or maxi(atlas_size.x, atlas_size.y) > 255:
+		return false
+	var tool := SurfaceTool.new()
+	tool.create_from(source, 0)
+	tool.deindex()
+	var arrays := tool.commit_to_arrays()
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	if uv.is_empty() or uv.size() % 3 != 0:
+		return false
+	var size := Vector2(atlas_size)
+	var bounds := PackedColorArray()
+	bounds.resize(uv.size())
+	for i in range(0, uv.size(), 3):
+		var low := uv[i].min(uv[i + 1]).min(uv[i + 2]) * size
+		var high := uv[i].max(uv[i + 1]).max(uv[i + 2]) * size
+		# Upper edge is exclusive. A collapsed UV still names one texel.
+		var first := low.floor().clamp(Vector2.ZERO, size - Vector2.ONE)
+		var last := (high.ceil() - Vector2.ONE).clamp(first, size - Vector2.ONE)
+		var a := (first + Vector2(.5, .5)) / size
+		var b := (last + Vector2(.5, .5)) / size
+		var rect := Color(a.x, a.y, b.x, b.y)
+		for j in 3:
+			bounds[i + j] = rect
+	arrays[Mesh.ARRAY_COLOR] = bounds
+	var guarded := ArrayMesh.new()
+	guarded.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	body.mesh = guarded
+	return true
+
 static func noon_bounce_weight(direction: Vector3, baked_direction: Vector3) -> float:
 	# Chord length is stable at near-identical directions.
 	var chord := direction.distance_to(baked_direction.normalized())

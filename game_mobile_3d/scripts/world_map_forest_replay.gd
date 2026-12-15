@@ -185,6 +185,7 @@ func _load(world) -> void:
 	_material.set_shader_parameter("base_atlas", ImageTexture.create_from_image(base))
 	_material.set_shader_parameter("packed_atlas", ImageTexture.create_from_image(packed))
 	_body = meshes[0]
+	_material.set_shader_parameter("guard_atlas", RenderSettings.guard_lamp_atlas(_body, base.get_size()))
 	_body.material_override = _material
 	_body.mesh.surface_set_material(0, null)
 	fixture = imported
