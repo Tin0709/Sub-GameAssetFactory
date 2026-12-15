@@ -275,6 +275,9 @@ func run() -> void:
 	await process_frame
 	var meadow = MEADOW_SCENE.instantiate()
 	var custom = meadow.biome_graphics.duplicate()
+	# Woodland also tints the sky at 20:00. Isolate evening transmission here
+	# so the reference color does not already include the next transform.
+	custom.moon_balance_by_hour = null
 	custom.twilight_sky_hours = FOREST.twilight_sky_hours
 	custom.twilight_sky_ratio = Vector3(1.42, 1., 1.9)
 	custom.dusk_key_fade_hours = Vector2(18., 19.5)
