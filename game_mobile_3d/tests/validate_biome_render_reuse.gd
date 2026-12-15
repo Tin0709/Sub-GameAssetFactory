@@ -750,6 +750,31 @@ func check_player_pool(map: Node3D) -> void:
 	check(lamp.omni_shadow_mode == OmniLight3D.SHADOW_DUAL_PARABOLOID
 		and lamp.basis.z.is_equal_approx(Vector3.BACK), "Imported map keeps the default shadow projection")
 	var energy := lamp.light_energy
+	var source: float = profile.player_pool_energy * profile.player_pool_contrast_gain
+	var soft := review._settings._widgets.get("portable_pool_softness") as HSlider
+	check(soft != null and soft.editable and soft.value == 1. and lamp.omni_attenuation == 0.,
+		"Woodland defaults to bounded near lighting")
+	if soft != null:
+		var radius := lamp.omni_range
+		var warm: float = graphics._mist_sample.player_light_weight
+		var pivot := 3.15
+		var ring := energy * pow(1. - pow(pivot / radius, 4.), 2.)
+		soft.drag_started.emit()
+		soft.value = 0.
+		soft.drag_ended.emit(true)
+		check(lamp.omni_attenuation == 1. and lamp.omni_range == profile.player_pool_radius
+			and lamp.light_energy > energy and is_equal_approx(lamp.light_energy, source) and lamp.shadow_enabled,
+			"Zero restores authored falloff and power")
+		check(is_equal_approx(ring, lamp.light_energy / pivot * pow(1. - pow(pivot / lamp.omni_range, 4.), 2.)),
+			"Pool keeps incident light at the walking ring")
+		check(warm == graphics._mist_sample.player_light_weight and graphics._mist._radius == profile.player_pool_radius,
+			"Surface softness leaves warm scattering unchanged")
+		review._settings._undo_last()
+		check(soft.value == 1. and lamp.light_energy == energy and lamp.omni_range == radius, "Undo restores soft pool")
+		soft.value = .5
+		check(lamp.omni_attenuation == .5 and lamp.light_energy > energy and lamp.omni_range > radius
+			and graphics._mist_sample.player_light_weight == warm, "Partial softness blends continuously")
+		soft.value = 1.
 	var air := review._settings._widgets.get("lantern_air") as HSlider
 	var balance := review._settings._widgets.get("portable_moon_balance") as HSlider
 	var sky: Environment = map.get_node("WorldEnvironment").environment
@@ -760,10 +785,10 @@ func check_player_pool(map: Node3D) -> void:
 		"Portable night offers independent air and light controls")
 	if air != null and balance != null:
 		var density: float = graphics._mist_sample.volume_density
-		check(is_equal_approx(graphics._mist_sample.player_light_weight, energy * profile.player_pool_scatter)
-			and is_equal_approx(graphics._mist._radius, lamp.omni_range)
+		check(is_equal_approx(graphics._mist_sample.player_light_weight, source * profile.player_pool_scatter)
+			and is_equal_approx(graphics._mist._radius, profile.player_pool_radius)
 			and (graphics._mist._actor + Vector3.UP * 1.4).is_equal_approx(lamp.global_position),
-			"Warm scattering and the real lamp use the same pose and range")
+			"Warm scattering keeps the authored envelope at the current lamp pose")
 		air.drag_started.emit()
 		air.value = 0.
 		air.drag_ended.emit(true)
@@ -775,7 +800,9 @@ func check_player_pool(map: Node3D) -> void:
 		check(graphics._mist_sample.player_light_weight > 0. and air.value == 1., "Undo restores scattered light")
 		balance.value = 0.
 		check(sky.ambient_light_color.g > ambient.g and moon.light_color.g > key.g
-			and is_equal_approx(lamp.light_energy, profile.player_pool_energy), "Zero restores previous night sources")
+			and is_equal_approx(lamp.light_energy, energy / profile.player_pool_contrast_gain)
+			and is_equal_approx(graphics._mist_sample.player_light_weight, profile.player_pool_energy * profile.player_pool_scatter),
+			"Zero removes the moon contrast gain from surface light and air")
 		balance.value = 1.
 		check(sky.ambient_light_color == ambient and moon.light_color == key and lamp.light_energy == energy,
 			"Night source adjustment never accumulates")
@@ -855,6 +882,8 @@ func check_player_pool(map: Node3D) -> void:
 	check(lamp.visible and lamp.shadow_enabled and is_equal_approx(lamp.light_energy, energy), "Undo restores both")
 	graphics.set_quality(graphics.Quality.BALANCED)
 	check(lamp.visible and not lamp.shadow_enabled and not shade.editable, "Balanced uses the unshadowed pool")
+	check(soft != null and soft.editable and lamp.light_energy == energy and lamp.omni_attenuation == 0.,
+		"Balanced also bounds the pool without extra lights")
 	check(graphics._mist_sample.player_light_weight > 0., "Balanced uses the same mist emitter")
 	check(graphics._mist._lantern_grid().is_empty(), "Balanced does not request terrain samples")
 	if ground != null:
@@ -865,6 +894,7 @@ func check_player_pool(map: Node3D) -> void:
 	graphics.set_quality(graphics.Quality.FULL)
 	graphics.set_profile(MEADOW)
 	check(not lamp.visible and not lamp.shadow_enabled and not slider.editable, "No curve means no player light")
+	check(soft != null and not soft.editable, "No pool softness on neutral biome")
 	check(balance != null and not balance.editable and air != null and not air.editable, "Neutral biome leaves night controls inactive")
 	graphics.set_profile(profile)
 	map.set_review_view("overview")
@@ -874,7 +904,7 @@ func check_player_pool(map: Node3D) -> void:
 	for hour: float in [0., 24., 3., 3.75, 4.5, 19.5, 7., 12., 16.5]:
 		review.set_hour(hour)
 		check(lamp.visible == (hour in [0., 24., 3., 3.75, 19.5]), "Player light respects the biome at %s" % hour)
-		check(is_equal_approx(graphics._mist_sample.player_light_weight, lamp.light_energy * profile.player_pool_scatter),
+		check(is_equal_approx(graphics._mist_sample.player_light_weight, source * (lamp.light_energy / energy) * profile.player_pool_scatter),
 			"Air follows the lamp fade at %s" % hour)
 		if hour == 3.75 or hour == 19.5:
 			check(is_equal_approx(lamp.light_energy, .5 * energy), "The handoff passes through half strength")

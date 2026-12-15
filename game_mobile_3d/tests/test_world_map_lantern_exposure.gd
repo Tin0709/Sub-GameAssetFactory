@@ -125,10 +125,12 @@ func run() -> void:
 			showcase.set_lighting_scale(&"lantern_rise", .65)
 			showcase.set_lighting_scale(&"lamp_highlights", .4)
 			showcase.set_lighting_scale(&"path_fixture_shadow", .7)
+			showcase.set_lighting_scale(&"portable_pool_softness", .55)
 			check(showcase.save_lighting_mix(preset_path) == OK, "The new control is saved with the lighting preset")
 			showcase.set_lighting_scale(&"lantern_rise", 1.)
 			showcase.set_lighting_scale(&"lamp_highlights", 1.)
 			showcase.set_lighting_scale(&"path_fixture_shadow", 1.)
+			showcase.set_lighting_scale(&"portable_pool_softness", 1.)
 			slider.value = 1.
 			check(showcase.load_lighting_mix(preset_path) == OK and is_equal_approx(slider.value, .5),
 				"Loading restores the saved strength")
@@ -137,6 +139,11 @@ func run() -> void:
 			check(cfg.load(preset_path) == OK, "Read the full saved preset for the migration fixture")
 			check(is_equal_approx(showcase._lighting_scale(&"lamp_highlights"), .4), "Restored lamp compression")
 			check(is_equal_approx(showcase._lighting_scale(&"path_fixture_shadow"), .7), "Restored fixture shadow")
+			check(is_equal_approx(showcase._lighting_scale(&"portable_pool_softness"), .55), "Restored portable falloff")
+			cfg.set_value("recipe", "version", 275)
+			cfg.erase_section_key("strengths", "portable_pool_softness")
+			check(cfg.save(preset_path) == OK and showcase.load_lighting_mix(preset_path) == OK
+				and showcase._lighting_scale(&"portable_pool_softness") == 0., "Pre-276 presets preserve inverse distance")
 			cfg.set_value("recipe", "version", 274)
 			cfg.erase_section_key("strengths", "path_fixture_shadow")
 			check(cfg.save(preset_path) == OK and showcase.load_lighting_mix(preset_path) == OK
