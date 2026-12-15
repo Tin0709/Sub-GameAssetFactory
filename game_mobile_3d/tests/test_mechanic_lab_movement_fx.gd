@@ -81,7 +81,10 @@ func run() -> void:
 		else:
 			print("HEAVY_SURFACE_PRESENTATION failures=", failures)
 		lab.free()
-		await process_frame
+		# Fixed FPS can finish a frame before the mixer releases Ogg playback.
+		var until_ms := Time.get_ticks_msec() + 120
+		while Time.get_ticks_msec() < until_ms:
+			await process_frame
 		quit(0 if failures.is_empty() else 1)
 		return
 	await check_stone_wall_steps(lab, dust, wind)

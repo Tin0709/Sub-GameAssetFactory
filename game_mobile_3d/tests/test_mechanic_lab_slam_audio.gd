@@ -43,6 +43,10 @@ func run() -> void:
 	lab._set_combat_audio(false)
 	print("SLAM_AUDIO checks=", checks, " failures=", failures)
 	lab.free()
+	# The Dummy mixer drains stopped Ogg streams in wall time even at fixed FPS.
+	var until_ms := Time.get_ticks_msec() + 120
+	while Time.get_ticks_msec() < until_ms:
+		await process_frame
 	quit(int(not failures.is_empty()))
 
 func play_slam(lab, weapon: String, place: String, action: String) -> int:
