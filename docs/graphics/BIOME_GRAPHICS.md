@@ -419,6 +419,10 @@ Kiểm tra lúc 19:30 và 22:00, đi quanh vật cản, đổi thời tiết và
 
 **Ánh hắt từ nền** trong preset Rìa rừng ẩm dùng hai nguồn khuếch tán dành cho nhân vật portable. Khi mẫu ở xa rơi xuống một tầng thấp, hệ thống tìm mặt ngang gần cao độ chân hơn. Nếu phía đó thiếu điểm nền và có vách gần, hệ thống lấy nguồn nhẹ từ vách, giảm cường độ ở khoảng cách gần và chuyển dần khi nhân vật đi qua bậc. Mức Nhẹ và mốc trưa của preset giữ đường xử lý trước đó. Dùng thanh ở mục **Đồ họa bản đồ** để điều chỉnh.
 
+**Ánh đèn hắt lên người** trong **Đồ họa bản đồ** giúp mặt và áo nhận thêm màu từ vùng nền được đèn người chơi chiếu sáng. Thử trên MeadowBiomeReview lúc 19:30 và 22:00, chọn **Rìa rừng ẩm → Đầy đủ**, giữ **Ánh hắt từ nền** ở 100%, rồi so mức 0% và 100% khi đi từ vùng cỏ tới sát cột. Thanh này có hoàn tác và lưu cùng preset. Bản lưu trước v279 thiếu thiết lập sẽ giữ mức 0%.
+
+Để dùng cho map nhập khác, cấu hình **Actor Ground Light By Hour**, **Player Pool By Hour**, **Actor Player Pool Return** và **Actor Lamp Spread** trên preset biome. Rìa rừng ẩm dùng 0,85 cho độ lan, biome chưa cấu hình dùng 0. Hai đèn khuếch tán sẵn có giảm độ suy hao theo phần ánh đèn người chơi phản xạ từ nền. Mẫu vách và bậc gần giữ cách suy hao cũ. Dùng collision hiện tại, không cần bake. Cân bằng và Nhẹ bỏ phần ánh hắt đèn này. Forest tham chiếu có vật liệu nhân vật riêng.
+
 Trong Inspector của preset, **Actor Ground Light By Hour** tăng nhẹ ánh hắt lúc 19:30 và 22:00 để mặt và thân còn chi tiết trong vùng tối. Hiệu ứng lấy mẫu địa hình trực tiếp nên map Litematica mới dùng được ngay khi chọn Rìa rừng ẩm.
 
 ### Nắng hắt vào vùng râm
