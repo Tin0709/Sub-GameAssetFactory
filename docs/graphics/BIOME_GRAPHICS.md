@@ -464,8 +464,14 @@ Trong MeadowBiomeReview, bấm **T** tới 22:00 rồi đi về X = 4,5, Z = −
 
 1. Chọn một điểm trống giữa nền và trần. Với nền Y = −4 m và mặt dưới cầu Y = −0,5 m, đặt Probe Y = −3 m. Chân đèn tự bám nền Y = −4 m. Đặt điểm trong khối đặc hoặc dưới mọi mặt nền sẽ bỏ qua vị trí đó.
 2. Cột cao 4 m cần đủ chỗ cho cả phần nhô ra khi xoay. Khi chỉ có 3,5 m dưới cầu, cấu hình thêm bệ thấp và đặt Probe Y riêng cho bệ. Game kiểm tra cả thân, nguồn sáng và các cột địa hình lân cận trong hộp bao. Nếu cột không vừa, bệ có thể hoạt động mà không sinh collider của cột. Bộ kiểm tra dùng địa hình khối, không tính các vật trang trí rời.
-3. Khi dùng Probe Y hữu hạn với điểm đèn, sương dùng một lưới địa hình tĩnh quanh nguồn sáng, tách khỏi đèn người chơi. Lưới tạo khi có ánh sáng, cập nhật khi đổi vị trí nguồn, không cần bake. Phép dò giới hạn ở 5,4 m đầu từ đèn và chỉ điều chỉnh ánh sáng trong sương. Bóng trực tiếp trên bề mặt vẫn theo cấu hình của đèn.
+3. Khi dùng Probe Y hữu hạn với điểm đèn, sương dùng một lưới địa hình tĩnh quanh nguồn sáng, tách khỏi đèn người chơi. Lưới tạo khi có ánh sáng, cập nhật khi đổi vị trí nguồn, không cần bake. Phép dò giới hạn ở 5,4 m đầu từ đèn và chỉ điều chỉnh ánh sáng trong sương.
 4. Kiểm tra cả trên và dưới cầu, so riêng phần sương bằng **Shift+J**. Với preset Rìa rừng ẩm, đèn bắt đầu lên sau 19:30 và đạt mức tối đa lúc 21:00. Đổi sang preset không có đường cong đèn để kiểm tra bệ, collider và ánh sáng đều được tắt. Giữ phần chọn tầng ở map, còn giờ bật, cường độ và màu không khí ở biome.
+
+### Bóng đèn cố định trên bề mặt
+
+Đặt **Path Fixture Shadow** trong preset để chọn độ đậm tối đa. Rìa rừng ẩm và Forest dùng 0,94 khi đèn đang sáng có **Probe Y** hữu hạn. Các map giữ `inf` vẫn dùng đèn cũ. Trên map nhập, chọn chất lượng **Đầy đủ** rồi vào **Đồ họa bản đồ → Địa hình chắn đèn cố định**. Trên Forest có cấu hình dò tầng cho cột đèn, mở **Ánh sáng → Đèn và vật phát sáng**. Kéo thanh về 0% để so sánh và 100% để dùng giá trị của biome. Preset lưu trước v275 thiếu khóa này sẽ dùng 0% khi nạp lại.
+
+Đèn hông và tối đa một đèn cố định dùng chung atlas bóng tối đa 1024 px. Chỉ khối địa hình đổ bóng, các bề mặt nhận ánh sáng vẫn gồm cả nhân vật. Nguồn sáng cục bộ khác cần bóng được ưu tiên và cả hai bóng đèn tạm tắt. Mức Cân bằng và Nhẹ trên map nhập bỏ bóng đèn cố định. Tán xạ trong sương độc lập với thanh này. Để kiểm tra, đặt bệ trên cầu, đứng bên dưới rồi so hai đầu thanh ở 22:00. Tạm giảm đèn nhân vật để dễ thấy ánh xuyên sàn.
 
 ## Vệt nắng cạnh cột đèn Forest
 
