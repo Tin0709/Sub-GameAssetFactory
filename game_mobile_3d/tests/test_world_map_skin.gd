@@ -179,13 +179,20 @@ func check_lantern_return(world: Node) -> void:
 		"The live material scales irradiance and keeps the sampled floor height")
 	var path := "user://test-valorie-return-%s.cfg" % OS.get_process_id()
 	s.set_lighting_scale(&"kai_view_fill", .45)
+	s.set_lighting_scale(&"kai_gear_lamp", .6)
 	check(s.save_lighting_mix(path) == OK, "Save the ground return")
 	s.set_lighting_scale(&"kai_view_fill", 1.)
+	s.set_lighting_scale(&"kai_gear_lamp", 1.)
 	slider.value = 1.
 	check(s.load_lighting_mix(path) == OK and slider.value == .5, "Restore the ground return")
 	check(is_equal_approx(s._lighting_scale(&"kai_view_fill"), .45), "Kai fill survives preset reload")
+	check(is_equal_approx(s._lighting_scale(&"kai_gear_lamp"), .6), "Kai trim survives preset reload")
 	var cfg := ConfigFile.new()
 	if cfg.load(path) == OK:
+		cfg.set_value("recipe", "version", 277)
+		cfg.erase_section_key("strengths", "kai_gear_lamp")
+		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and s._lighting_scale(&"kai_gear_lamp") == 0.,
+			"Older presets keep the original response on raised trim")
 		cfg.set_value("recipe", "version", 276)
 		cfg.erase_section_key("strengths", "kai_view_fill")
 		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and s._lighting_scale(&"kai_view_fill") == 0.,
@@ -197,6 +204,7 @@ func check_lantern_return(world: Node) -> void:
 	DirAccess.remove_absolute(path)
 	s.set_lighting_scale(KEY, 1.)
 	s.set_lighting_scale(&"kai_view_fill", 1.)
+	s.set_lighting_scale(&"kai_gear_lamp", 1.)
 	var curve: Curve = s._biome_profile.lantern_ground_return_by_hour
 	s._biome_profile.lantern_ground_return_by_hour = null
 	check(s.lantern_ground_return_weight(false) == 0., "Missing curve has a neutral fallback")
@@ -206,6 +214,30 @@ func check_lantern_return(world: Node) -> void:
 		await draw(2)
 		check(original.get_shader_parameter("kai_ground_bounce") == Vector4.ZERO,
 			"The dusk return leaves other phases alone at %s" % hour)
+
+func check_kai_trim(world: Node, kai: Node) -> void:
+	var s = world.showcase
+	var slider := s._lighting_sliders.get(&"kai_gear_lamp") as HSlider
+	var wrap := kai.find_child("Kai Run | Left forearm wrap", true, false) as MeshInstance3D
+	check(slider != null and slider.editable and slider.value == 1. and wrap != null, "Kai trim has a live slider and a receiver")
+	if slider == null or wrap == null:
+		return
+	var mat := wrap.get_active_material(0) as ShaderMaterial
+	var power: float = s._player_light.light_energy
+	var strength: float = s._biome_profile.kai_gear_lamp_compression
+	check(strength > 0. and mat.get_meta("kai_gear", false) and mat.get_shader_parameter("kai_gear_lamp") == strength,
+		"Night lamp compression reaches the raised wrap")
+	for receiver in world.look._direct_actor_materials:
+		if receiver != null and receiver.get_shader_parameter("kai_gear_lamp"):
+			var atlas := receiver.get_shader_parameter("atlas") as Texture2D
+			check(receiver.get_meta("kai_matte_lighting", false) and atlas.resource_name.begins_with("Kai_Gear_"),
+				"Exclude face, cloth, lamp and the other skin")
+	slider.drag_started.emit()
+	slider.value = 0.
+	slider.drag_ended.emit(true)
+	check(mat.get_shader_parameter("kai_gear_lamp") == 0. and power == s._player_light.light_energy, "Trim A/B keeps lamp power")
+	s._settings._undo_last()
+	check(slider.value == 1. and mat.get_shader_parameter("kai_gear_lamp") == strength, "Undo restores trim highlights")
 
 func check_kai_view_fill(world: Node, material: ShaderMaterial) -> void:
 	var s = world.showcase
@@ -323,6 +355,7 @@ func run() -> void:
 			await check_kai_view_fill(world, material)
 			world.showcase.set_hour(22.)
 			await draw(18)
+			check_kai_trim(world, kai)
 			var face_mesh := kai.find_child("Kai Run | Face and expressions", true, false) as MeshInstance3D
 			var face_material := face_mesh.get_active_material(0) as ShaderMaterial
 			var bounce: Vector4 = material.get_shader_parameter("kai_ground_bounce")
