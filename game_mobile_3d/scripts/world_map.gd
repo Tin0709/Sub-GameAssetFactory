@@ -47,9 +47,13 @@ const CanopyPlayerCue = preload("res://scripts/world_map_canopy_player_cue.gd")
 @export var biome_quality: BiomeGraphics.Quality = BiomeGraphics.Quality.FULL
 ## Optional world XZ. The light seats itself on the imported terrain.
 @export var biome_path_fixture_xz := Vector2.INF
+## World Y in free space above the desired floor. Infinity keeps the highest surface.
+@export var biome_path_fixture_probe_y := INF
 ## Optional private ForestA1 lamppost placement and rotation. The biome controls the light phase.
 @export var biome_path_lamp_xz := Vector2.INF
 @export var biome_path_lamp_yaw_degrees := 0.
+## World Y in free space above the desired floor. A blocked post yields to the low fixture.
+@export var biome_path_lamp_probe_y := INF
 ## Rotate the two halves of the player shadow map to keep their join off visible stair treads.
 ## This affects shadow projection only. Check the result on each layout at night.
 @export_range(0., 180., 1., "degrees") var biome_lantern_shadow_yaw_degrees := 0.
@@ -485,6 +489,35 @@ func _terrain_surface_at(inside: Vector3) -> String:
 func surface_height(x: float,z: float) -> float:
 	var column:=Vector2i(floori(x-float(runtime.offset[0])),floori(z-float(runtime.offset[2])))
 	return float(columns.get(column,NAN))+float(runtime.offset[1])
+
+## Probe only when placing a fixture. A slab can form either a floor or a ceiling.
+func fixture_floor(point: Vector2, probe_y: float) -> float:
+	if probe_y == INF:
+		return surface_height(point.x, point.y)
+	if not is_finite(probe_y):
+		return NAN
+	var offset: Array = runtime.offset
+	var column := Vector2i(floori(point.x - offset[0]), floori(point.y - offset[2]))
+	var probe := probe_y - float(offset[1])
+	var floor_y := -INF
+	for interval: Vector2 in solid_intervals.get(column, []):
+		if interval.x <= probe and probe < interval.y:
+			return NAN
+		if interval.y <= probe:
+			floor_y = maxf(floor_y, interval.y)
+	return floor_y + float(offset[1]) if is_finite(floor_y) else NAN
+
+## Check all columns under the body and emitter, including those beside a rotated shaft.
+func fixture_space_clear(bounds: AABB) -> bool:
+	var offset: Array = runtime.offset
+	var start := bounds.position - Vector3(offset[0], offset[1], offset[2])
+	var end := start + bounds.size
+	for z in range(floori(start.z + .001), ceili(end.z - .001)):
+		for x in range(floori(start.x + .001), ceili(end.x - .001)):
+			for interval: Vector2 in solid_intervals.get(Vector2i(x, z), []):
+				if interval.x < end.y - .001 and interval.y > start.y + .001:
+					return false
+	return true
 
 func clear_standing_space(column: Vector2i,height: float) -> bool:
 	for interval: Vector2 in solid_intervals.get(column,[]):

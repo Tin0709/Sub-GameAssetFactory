@@ -25,14 +25,15 @@ static func dusk_phase(hour: float, moon_phase: float, strength: float) -> float
 	var dusk := .42 * strength * smoothstep(18.55, 20.5, hour) if hour >= 12. else 0.
 	return maxf(moon_phase, dusk)
 
-func update(world: Node3D, phase: float, strength: float, offset := Vector2.ZERO, anchor := ANCHOR, keep_unlit := false) -> bool:
+func update(world: Node3D, phase: float, strength: float, offset := Vector2.ZERO, anchor := ANCHOR,
+		keep_unlit := false, probe_y := INF) -> bool:
 	# Coverage and light energy have separate lifetimes. Preserve the legacy
 	# reveal for recipes that explicitly opt out of a permanent fixture.
 	var coverage := 1. if keep_unlit else smoothstep(0., .25, phase)
 	var state := Vector2(coverage, ENERGY * strength * phase) if strength > 0.0 else Vector2.ZERO
 	if state.x > 0. and not _attempted:
 		_attempted = true
-		_load(world, anchor)
+		_load(world, anchor, probe_y)
 	if not is_instance_valid(fixture):
 		return false
 	RenderSettings.set_fixture_shadow(_body, keep_unlit)
@@ -40,10 +41,10 @@ func update(world: Node3D, phase: float, strength: float, offset := Vector2.ZERO
 	if offset.is_finite() and offset != _submitted_offset:
 		_submitted_offset = offset
 		var at := anchor + offset
-		var ground: float = world.surface_height(at.x, at.y)
+		var ground: float = world.fixture_floor(at, probe_y)
 		if not is_finite(ground):
 			at = anchor
-			ground = world.surface_height(at.x, at.y)
+			ground = world.fixture_floor(at, probe_y)
 		if is_finite(ground):
 			var position := Vector3(at.x + 1.0, ground, at.y + 1.0)
 			moved = fixture.position != position
@@ -81,7 +82,18 @@ static func research_root() -> String:
 		return ""
 	return root
 
-func _load(world: Node3D, anchor: Vector2) -> void:
+static func space_clear(world: Node3D, root: Node3D, body: MeshInstance3D, emitter: Vector3) -> bool:
+	# The imported hierarchy is not in the scene tree yet. Include its pivot and scale.
+	var pose := body.transform
+	var node := body.get_parent()
+	while node != root:
+		if node is Node3D:
+			pose = node.transform * pose
+		node = node.get_parent()
+	var bounds := (pose * body.get_aabb()).expand(emitter + Vector3.UP * .05)
+	return world.fixture_space_clear(root.transform * bounds)
+
+func _load(world: Node3D, anchor: Vector2, probe_y: float) -> void:
 	var root := research_root()
 	if root.is_empty():
 		return
@@ -93,7 +105,7 @@ func _load(world: Node3D, anchor: Vector2) -> void:
 	if FileAccess.get_sha256(mesh_path) != MESH_SHA or FileAccess.get_sha256(atlas_path) != ATLAS_SHA:
 		return
 	var image := Image.load_from_file(atlas_path)
-	var ground: float = world.surface_height(anchor.x, anchor.y)
+	var ground: float = world.fixture_floor(anchor, probe_y)
 	if image == null or image.is_empty() or not is_finite(ground):
 		return
 	var document := GLTFDocument.new()
@@ -107,6 +119,11 @@ func _load(world: Node3D, anchor: Vector2) -> void:
 	if meshes.size() != 1 or meshes[0].mesh == null or meshes[0].mesh.get_surface_count() != 1:
 		imported.free()
 		return
+	imported.position = Vector3(anchor.x + 1.0, ground, anchor.y + 1.0)
+	var emitter := Vector3(-1.0, 1.6, -1.0)
+	if is_finite(probe_y) and not space_clear(world, imported, meshes[0], emitter):
+		imported.free()
+		return
 	material = ShaderMaterial.new()
 	material.shader = FIXTURE_SHADER
 	material.set_shader_parameter("fixture_atlas", ImageTexture.create_from_image(image))
@@ -115,11 +132,10 @@ func _load(world: Node3D, anchor: Vector2) -> void:
 	_body.mesh.surface_set_material(0, null)
 	fixture = imported
 	fixture.name = "PrivateForestPathFixture"
-	fixture.position = Vector3(anchor.x + 1.0, ground, anchor.y + 1.0)
 	fixture.hide()
 	light = OmniLight3D.new()
 	light.name = "ForestPathLight"
-	light.position = Vector3(-1.0, 1.6, -1.0)
+	light.position = emitter
 	light.light_color = Color(1.0, 0.467783828, 0.0).linear_to_srgb()
 	light.light_energy = 0.0
 	light.omni_range = RANGE_M

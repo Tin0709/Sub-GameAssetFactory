@@ -1415,7 +1415,7 @@ func _update_fixture(time: float) -> void:
 	if not anchor.is_finite():
 		return
 	_path_fixture.update(_world, 0. if lamp_active else phase, _profile.path_fixture_energy,
-		Vector2.ZERO, anchor, enabled and _world.showcase.keep_unlit_fixtures(_profile))
+		Vector2.ZERO, anchor, enabled and _world.showcase.keep_unlit_fixtures(_profile), _world.biome_path_fixture_probe_y)
 
 func _fixture_air() -> PackedFloat32Array:
 	if not _allow_fixture_scatter or not is_instance_valid(_mist) or not _mist.visible:

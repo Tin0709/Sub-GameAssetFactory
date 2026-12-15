@@ -84,12 +84,13 @@ func _load(world: Node3D) -> void:
 			return
 	var angle := deg_to_rad(yaw_degrees)
 	var seat := anchor + Vector2(SHAFT_CENTER.x, SHAFT_CENTER.z).rotated(-angle)
-	var ground: float = world.surface_height(seat.x, seat.y)
+	var probe: float = world.biome_path_lamp_probe_y
+	var ground: float = world.fixture_floor(seat, probe)
 	if not is_finite(ground):
 		return
 	for corner in [Vector2.ZERO, Vector2(.25, 0.), Vector2(0., .25), Vector2(.25, .25)]:
 		var foot: Vector2 = anchor + corner.rotated(-angle)
-		var height: float = world.surface_height(foot.x, foot.y)
+		var height: float = world.fixture_floor(foot, probe)
 		if not is_finite(height) or absf(ground - height) > .02:
 			return
 	var atlas := Image.load_from_file(dir.path_join(ALBEDO))
@@ -107,6 +108,11 @@ func _load(world: Node3D) -> void:
 	if meshes.size() != 1 or meshes[0].mesh == null:
 		imported.free()
 		return
+	imported.position = Vector3(anchor.x, ground, anchor.y)
+	imported.rotation.y = angle
+	if is_finite(probe) and not FIXTURE.space_clear(world, imported, meshes[0], Vector3(.13, 3.35, -.51)):
+		imported.free()
+		return
 	material = ShaderMaterial.new()
 	material.shader = FIXTURE.FIXTURE_SHADER
 	material.set_shader_parameter("phase_coverage", 1.)
@@ -118,8 +124,6 @@ func _load(world: Node3D) -> void:
 	meshes[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fixture = imported
 	fixture.name = "PrivatePathLamppost"
-	fixture.position = Vector3(anchor.x, ground, anchor.y)
-	fixture.rotation.y = angle
 	light = OmniLight3D.new()
 	light.name = "PathLamppostLight"
 	light.position = Vector3(.13, 3.35, -.51)
