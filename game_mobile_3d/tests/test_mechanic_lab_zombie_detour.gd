@@ -1586,18 +1586,32 @@ func check_short_leg_probes() -> void:
 		for i in 8:
 			var direction := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 8.0)
 			var travel := direction * ZOMBIE.LAB_DETOUR_LENGTH
-			for gap: float in [-0.08, 0.0005, 0.008, 0.20, 0.355, 0.8]:
+			# The point probe can reject a deep overlap near the end of
+			# the 60 cm leg. A grazing hit still needs the native sweep.
+			for gap: float in [-0.08, 0.0005, 0.008, 0.20, 0.355, 0.48, 0.54, 0.55, 0.60, 0.8]:
 				var center := peer.global_position + Vector3.UP * (chaser._body_height * 0.5)
 				var start := Transform3D(Basis.IDENTITY, center - direction * (radius + gap))
 				chaser._lab_path_sweep.transform = start
 				var blocked := chaser._peer_closes_short_leg(space, travel)
-				if blocked != (gap == 0.008 or gap == 0.20):
+				if blocked != (gap >= 0.008 and gap <= 0.54):
 					failures.append("Wrong short-leg decision at gap %s, direction %s" % [gap, direction])
 				if chaser._lab_path_sweep.transform != start:
 					failures.append("Short-leg probe moved the next sweep origin")
 				var reachable := travel * chaser._lab_path_fraction(space, travel)
 				if blocked and reachable.length() > ZOMBIE.LAB_DETOUR_MIN_LENGTH:
 					failures.append("Short-leg probe rejected a usable route")
+				comparisons += 1
+			# A peer offset sideways can be close to the probe but leave
+			# the capsule path open. Compare both sides of the tangent.
+			var tangent := direction.cross(Vector3.UP)
+			for separation: float in [radius - 0.05, radius + 0.05]:
+				var origin := peer.global_position + Vector3.UP * (chaser._body_height * 0.5)
+				origin += tangent * separation - direction * 0.54
+				chaser._lab_path_sweep.transform = Transform3D(Basis.IDENTITY, origin)
+				var blocked := chaser._peer_closes_short_leg(space, travel)
+				var distance := (travel * chaser._lab_path_fraction(space, travel)).length()
+				if blocked != (separation < radius) or blocked != (distance <= ZOMBIE.LAB_DETOUR_MIN_LENGTH):
+					failures.append("Oblique peer contact disagrees with the full sweep")
 				comparisons += 1
 	# A blocker dying during pursuit must release its side immediately.
 	adult._prepare_lab_path_sweep(true)
