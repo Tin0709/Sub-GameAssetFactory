@@ -8,6 +8,7 @@ uniform sampler2D opacity_texture : filter_nearest, repeat_disable;
 uniform float cutoff = 0.0;
 uniform float cue_weight : hint_range(0.0, 1.0) = 0.0;
 uniform float day_tone_weight : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 cue_tint = vec3(1.0);
 uniform float clarity_weight : hint_range(0.0, 1.0) = 0.0;
 uniform float shape_weight : hint_range(0.0, 1.0) = 0.0;
 
@@ -27,7 +28,7 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = mix(vec3(0.030, 0.047, 0.068), vec3(0.031, 0.044, 0.047), day_tone_weight);
-	ALBEDO *= mix(1.0, 1.35, clarity_weight);
+	ALBEDO *= cue_tint * mix(1.0, 1.35, clarity_weight);
 	// Shade only the occluded proxy. Up follows the sky, grazing faces follow
 	// the orthographic view. Suppress leaf detail inside the same stencil.
 	float up = max(0.0, (mat3(INV_VIEW_MATRIX) * NORMAL).y);

@@ -8,6 +8,7 @@ var weight := 0.0
 var tree_stencil_enabled := false
 var opacity_weight := 0.0
 var day_tone_weight := 0.0
+var cue_tint := Vector3.ONE
 var clarity_weight := 0.0
 var shape_weight := 0.0
 var _cue_materials: Array[ShaderMaterial] = []
@@ -65,9 +66,14 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 	var clarity_target := clarity if target > 0.0 else 0.0
 	var shape_target := shape if target > 0.0 else 0.0
 	var opacity := target * opacity_scale
+	var tint: Vector3 = level.showcase.canopy_cue_tint() if target > 0.0 else Vector3.ONE
 	if target == weight and tone == day_tone_weight and clarity_target == clarity_weight \
-			and opacity == opacity_weight and shape_target == shape_weight:
+			and opacity == opacity_weight and shape_target == shape_weight and tint == cue_tint:
 		return
+	if tint != cue_tint:
+		cue_tint = tint
+		for material in _cue_materials:
+			material.set_shader_parameter("cue_tint", tint)
 	if target != weight:
 		weight = target
 		level.grove.set_player_cue_weight(target)
@@ -124,6 +130,7 @@ func _build(surfaces: Array[Array], sources: Array[MeshInstance3D], presenter: N
 		var cue := _make_material(CuePass, 21, opacity)
 		cue.set_shader_parameter("cue_weight", opacity_weight)
 		cue.set_shader_parameter("day_tone_weight", day_tone_weight)
+		cue.set_shader_parameter("cue_tint", cue_tint)
 		cue.set_shader_parameter("clarity_weight", clarity_weight)
 		cue.set_shader_parameter("shape_weight", shape_weight)
 		mask.next_pass = cue

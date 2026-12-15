@@ -81,6 +81,10 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var canopy_cue_zoom_fade := Vector2(22., 36.)
 ## Shading on the covered silhouette only. Time is normalized to one day.
 @export var canopy_cue_shape_by_hour: Curve
+## Linear RGB compensation before the grade, only for tree-occluded samples.
+@export var canopy_cue_tint := Vector3.ONE
+## Normalized day. Missing curves and unsupported rigs keep the original cue.
+@export var canopy_cue_tint_by_hour: Curve
 ## Local diffuse response around a map-authored opening.
 @export_range(0., .65, .01) var local_diffuse_strength := 0.
 @export var local_diffuse_by_hour: Curve
@@ -656,6 +660,14 @@ func evening_sky_color(hour: float, color: Color, strength: float) -> Color:
 	var rgb := Vector3(linear.r, linear.g, linear.b) * Vector3.ONE.lerp(t, weight)
 	return Color(rgb.x, rgb.y, rgb.z, color.a).linear_to_srgb()
 
+
+func canopy_tint(hour: float, strength: float) -> Vector3:
+	if canopy_cue_tint_by_hour == null or not canopy_cue_tint.is_finite() or not is_finite(hour) or not is_finite(strength):
+		return Vector3.ONE
+	var amount := DayNight.sample_curve(canopy_cue_tint_by_hour, fposmod(hour, 24.) / 24., 0.)
+	if not is_finite(amount):
+		return Vector3.ONE
+	return Vector3.ONE.lerp(canopy_cue_tint.clampf(0., 4.), clampf(amount * strength, 0., 1.))
 
 func surface_sun_scale(hour: float, strength: float = 1.) -> float:
 	if surface_sun_gain_by_hour == null or strength <= 0. or not is_finite(hour) or not is_finite(strength):
