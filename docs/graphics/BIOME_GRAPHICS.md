@@ -180,6 +180,10 @@ Khi thử **Dáng nhân vật sau tán**, đi từ sau tán ra trước rồi nh
 - Cần chế độ tổng hợp với cơ chế đánh dấu cây và phần người bị che đã hoạt động trên Godot Mobile D3D12 hoặc Vulkan. Không cần bake hoặc tọa độ map. Chỉ gán đường cong sẽ không tự tạo cơ chế này cho map Litematica chỉ có block lá. Trên map chưa hỗ trợ, giữ cách hiển thị cũ.
 - Kiểm thử bằng test_world_map_skin.gd, đối chiếu cả hai skin sau thân cây, sau lá và khi ra ngoài tán. Thử thêm trời nhiều mây, zoom xa, 12:00 và 22:00.
 
+**Giữ bệ đá khi tắt đèn** · Bật sẵn ở Forest và Rìa rừng ẩm. Thân bệ vẫn hiện và đổ bóng theo ánh sáng của cảnh khi nguồn sáng tắt. Ở bậc đá Forest, kiểm tra ngay hai phía của 05:00 và 18:15 trong **Ánh sáng → Đèn và vật phát sáng**. Lúc trưa, bệ không phát sáng và không hắt sáng lên nền. Tắt tùy chọn để so với cách hiện bệ theo giờ của bản cũ. Các preset người chơi lưu trước v273 thiếu tùy chọn này sẽ dùng chế độ cũ khi nạp.
+
+Trên map nhập, đặt **Biome Path Fixture Xz** tại điểm có mặt đất hợp lệ. Trong **Local path fixture** của biome, chọn **Keep Unlit Fixtures**, gán đường cong **Path Fixture By Hour** và đặt năng lượng lớn hơn 0. Có thể so sánh trong **Đồ họa bản đồ**. Cột đèn ở **Biome Path Lamp Xz** được ưu tiên nếu tải thành công. Dùng bản Godot Mobile trên máy phát triển có nguồn vật liệu và mesh riêng. Không cần bake mới. Bản xem thử trên thiết bị bỏ qua các vật thể riêng này.
+
 **Dịu lõi đèn** · Mở **Ánh sáng → Đèn và vật phát sáng** trong Forest. So 0% và 100% ở bậc đá lúc 19:30 và 22:00. Quan sát các ô trên bệ đá, kính đèn của cả hai skin và vùng nền cạnh chân nhân vật. Thanh này làm dịu các vật liệu phát sáng trước bloom. Đèn chiếu lên nền, ánh hắt, mật độ sương và độ lan bloom toàn cảnh giữ nguyên. **Giảm chói đèn đêm** vẫn là điều chỉnh riêng cho quầng và độ lan theo giờ.
 
 Trong Inspector, **Player Light → Lamp Highlight Compression** dùng hệ số 0,30 ở Forest và Rìa rừng ẩm. Mức 0 giữ nguyên vật liệu. Trên map nhập có cột đèn hỗ trợ, dùng thanh cùng tên trong **Đồ họa bản đồ**. Map chỉ có vùng sáng trên nền vẫn dùng đường cong cũ. Không cần bake. Preset lưu trước phiên bản 272 thiếu thanh này sẽ tải ở 0% để giữ hình ảnh cũ.
