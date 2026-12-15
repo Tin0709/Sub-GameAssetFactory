@@ -254,8 +254,8 @@ _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.2083333333, 0), 0.0, 0.0, 0, 0
 point_count = 6
 
 [sub_resource type="Curve" id="ForestMoonBalance"]
-_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.104166667, 1), 0.0, 0.0, 0, 0, Vector2(0.1875, 0), 0.0, 0.0, 0, 0, Vector2(0.864583333, 0), 0.0, 0.0, 0, 0, Vector2(0.916666667, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
-point_count = 6
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.104166667, 1), 0.0, 0.0, 0, 0, Vector2(0.166666667, 0.62), 0.0, 0.0, 0, 0, Vector2(0.208333333, 0.62), 0.0, 0.0, 0, 0, Vector2(0.275, 0), 0.0, 0.0, 0, 0, Vector2(0.864583333, 0), 0.0, 0.0, 0, 0, Vector2(0.916666667, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 8
 
 [resource]
 script = ExtResource("profile")

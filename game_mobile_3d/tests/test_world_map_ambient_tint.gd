@@ -146,16 +146,27 @@ func check_moon_sky(showcase, env: Environment, sun: DirectionalLight3D) -> void
 		return
 	check(FOREST.moon_balance_weight(0., 1.) == 1. and FOREST.moon_balance_weight(24., 1.) == 1.,
 		"Full sky balance through midnight")
+	# Keep a cool base through the moon/sun handoff. Avoid a second color
+	# reversal as the sky fades back to its normal morning track.
+	var previous := 1.
+	for minute in range(150, 421):
+		var weight := FOREST.moon_balance_weight(minute / 60., 1.)
+		check(weight <= previous + .000001 and previous - weight < .01,
+			"Moon tint stays continuous and never rises before sunrise at minute %d" % minute)
+		previous = weight
+	var samples := {
+		2.5: 1., 3.25: .81, 4.: .62, 4.5: .62, 5.: .62, 5.8: .31, 6.6: 0.,
+		7.: 0., 12.: 0., 16.5: 0., 19.5: 0., 20.75: 0., 21.375: .5, 0.: 1., 22.: 1.,
+	}
 	for cloud: float in [0., .75]:
 		showcase.set_weather(cloud, 0.)
-		for hour: float in [4.5, 7., 12., 16.5, 19.5, 20.75, 21.375, 0., 3.5, 22.]:
+		for hour: float in samples:
 			showcase.set_hour(hour)
 			control.value = 0.
 			var original := env.ambient_light_color
 			var powers := [env.ambient_light_energy, sun.light_energy, showcase._player_light.light_energy]
 			control.value = 1.
-			var expected := 1. if hour == 0. or hour == 22. else (.5 if hour in [21.375, 3.5] else 0.)
-			var target := FOREST.moon_light_color(original, FOREST.moon_sky_rgb, expected)
+			var target := FOREST.moon_light_color(original, FOREST.moon_sky_rgb, samples[hour])
 			check(env.ambient_light_color.is_equal_approx(target), "Moonlit sky at %s, clouds %s" % [hour, cloud])
 			check(powers == [env.ambient_light_energy, sun.light_energy, showcase._player_light.light_energy],
 				"Sky tint preserves source power at %s" % hour)
