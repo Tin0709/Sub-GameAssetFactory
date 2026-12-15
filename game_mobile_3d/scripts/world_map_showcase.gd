@@ -187,6 +187,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"twilight_sky_chroma": ["Sắc ánh sáng hắt chạng vạng", 1.],
 	&"twilight_ambient": ["Hạ ánh nền chạng vạng", 1.],
 	&"night_sky_fill": ["Ánh sáng hắt ban đêm", 1.],
+	&"moon_sky_tint": ["Sắc trời dưới trăng", 1.],
 	&"dawn_sky_transition": ["Ánh sáng hắt rạng sáng", 1.],
 	&"daylight_balance": ["Daylight color balance", 1.],
 	&"player_sky": ["Player sky fill", 2.],
@@ -445,7 +446,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 279
+const LIGHTING_MIX_VERSION := 280
 const CANOPY_CUE_CONTROLS := [&"canopy_player_cue", &"canopy_cue_day_tone", &"canopy_cue_tint",
 	&"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape"]
 const SWITCH_CONTROLS := [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista", &"fixed_fixture_body"]
@@ -4124,6 +4125,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 279 and effect == &"actor_lamp_spread":
 			missing_value = 0.
+		if version < 280 and effect == &"moon_sky_tint":
+			missing_value = 0.
 		if version < 73 and effect == &"twilight_crown":
 			missing_value = 0.
 		if version < 74 and effect == &"twilight_ground_ambient":
@@ -4437,6 +4440,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and directional_air.east_available()
 		if effect in [&"dawn_sky_transition", &"night_sky_fill"]:
 			slider.editable = slider.editable and sky_response.available()
+		if effect == &"moon_sky_tint":
+			slider.editable = slider.editable and sky_response_active and moonlight_enabled and atmosphere_review == "combined"
 		if effect in [&"dawn_mist_source", &"morning_depth_scatter", &"morning_depth_optical", &"noon_depth_haze"]:
 			slider.editable = slider.editable and not phase_air.anchors.is_empty()
 		if effect in [&"evening_mist_profile", &"pre_twilight_air", &"pre_twilight_midair", &"twilight_depth_scatter", &"twilight_far_air", &"twilight_far_air_color", &"twilight_far_optical"]:
@@ -5065,6 +5070,10 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 			if moonlight_enabled:
 				env.ambient_light_color = _biome_profile.evening_sky_color(hour, env.ambient_light_color,
 					_lighting_scale(&"evening_balance"))
+				if sky_response_active and atmosphere_review == "combined":
+					var balance := _biome_profile.moon_balance_weight(hour, _lighting_scale(&"moon_sky_tint"))
+					env.ambient_light_color = BiomeProfile.moon_light_color(env.ambient_light_color,
+						_biome_profile.moon_sky_rgb, balance)
 		_apply_surface_sun(sun, sun.light_energy)
 	if atmosphere_review in ["haze", "combined"]:
 		if _weather.weight > 0.:
@@ -5829,6 +5838,9 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 			continue
 		if effect == &"lamp_highlights" and (_biome_profile == null or _biome_profile.lamp_highlight_compression <= 0. \
 				or _flat_lab or RenderingServer.get_current_rendering_method() != &"mobile"):
+			continue
+		if effect == &"moon_sky_tint" and (_biome_profile == null or _biome_profile.moon_balance_by_hour == null \
+				or _biome_profile.moon_sky_rgb == Vector3.ONE):
 			continue
 		if effect == &"portable_shadow_grid" and not _uses_shadow_grid(level.get_node("Sun")):
 			continue

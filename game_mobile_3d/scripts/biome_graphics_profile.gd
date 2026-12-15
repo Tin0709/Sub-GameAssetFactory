@@ -435,7 +435,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var day_night: DayNight
 ## Maps normalized time (0 to 1) to a multiplier. Match the midnight endpoints.
 @export var key_energy_by_hour: Curve
-## Optional night palette on imported maps. The time axis is hour / 24.
+## Optional night palette. Forest uses the sky, portable maps also use key and grade.
+## The time axis is hour / 24.
 ## Match the two midnight endpoints. Ratios apply in linear light after weather.
 @export var moon_balance_by_hour: Curve
 @export var moon_key_rgb := Vector3.ONE

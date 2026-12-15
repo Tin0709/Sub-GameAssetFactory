@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=62 format=3]
+[gd_resource type="Resource" load_steps=63 format=3]
 
 [ext_resource type="Curve" path="res://assets/graphics/biomes/grass_blade_daylight.tres" id="blade_hours"]
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
@@ -253,6 +253,10 @@ point_count = 10
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.2083333333, 0), 0.0, 0.0, 0, 0, Vector2(0.2291666667, 1), 0.0, 0.0, 0, 0, Vector2(0.2708333333, 1), 0.0, 0.0, 0, 0, Vector2(0.2916666667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 6
 
+[sub_resource type="Curve" id="ForestMoonBalance"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.104166667, 1), 0.0, 0.0, 0, 0, Vector2(0.1875, 0), 0.0, 0.0, 0, 0, Vector2(0.864583333, 0), 0.0, 0.0, 0, 0, Vector2(0.916666667, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 6
+
 [resource]
 script = ExtResource("profile")
 grass_blade_by_hour = ExtResource("blade_hours")
@@ -295,6 +299,8 @@ dusk_shadow_handoff_hours = Vector3(18.65, 19.392, 19.412)
 dusk_key_recovery_strength = 1.0
 evening_balance_hours = Vector4(19.5, 20, 20.3, 21)
 evening_balance_reduction = Vector2(0.8, 0.39)
+moon_balance_by_hour = SubResource("ForestMoonBalance")
+moon_sky_rgb = Vector3(1.8, 0.83, 0.92)
 evening_sky_transmission = Vector3(1, 0.47, 0.70)
 moon_shadow_handoff_strength = 1.0
 moon_shadow_turn_ramp = 0.12
