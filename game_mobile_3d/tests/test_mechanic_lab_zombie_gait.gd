@@ -246,7 +246,9 @@ func check_stall_alert(actors: Array[Zombie], wall: StaticBody3D = null, expecte
 			actor.move_and_slide()
 			actor._blocked_walk = actor.is_on_floor() and actor.is_on_wall()
 			actor._update_walk_blocker(destination)
-			actor._update_stalled_gait(delta, true)
+			var travel := Vector3.BACK * 3.0
+			actor._update_stalled_gait(delta, true, travel)
+			actor._advance_animation(delta, travel, true)
 			if actor.animation.current_animation == STYLED_ALERT:
 				alert_tick = tick
 				break
@@ -752,6 +754,12 @@ func run() -> void:
 		await check_wall_stall_alert(lab, actors)
 		group.has_living_crowd = true
 		await check_stall_alert(actors, null, 5)
+		# Same queue within six metres. Retry every tick so that the
+		# deferred-step shortcut cannot hide a frozen pursuit pose.
+		var previous_position: Vector3 = lab.player.position
+		lab.player.position = Vector3(21.0, 0.0, 18.0)
+		await check_stall_alert(actors, null, 5)
+		lab.player.position = previous_position
 		await check_pinned_pursuit(actors, false)
 		await check_pinned_pursuit(actors, true)
 		group.has_living_crowd = false
