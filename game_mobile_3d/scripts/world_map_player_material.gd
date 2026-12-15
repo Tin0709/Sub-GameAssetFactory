@@ -134,6 +134,10 @@ func create(node:MeshInstance3D,source:BaseMaterial3D,tint:Color,kai_surface:=fa
 	var verified:=not kai_surface and source_skin(node,source);m.set_meta("verified_valorie",verified)
 	if kai_surface and source.metallic == 0. and not source.emission_enabled:
 		m.set_meta("kai_matte_lighting", true)
+		# Only the verified skin's raised gear uses this atlas. Keep the face,
+		# base cloth and the light fixture on their original response.
+		if source.albedo_texture != null and source.albedo_texture.resource_name == "Kai_Gear_Lightly_Dusted_Wraps_64x64":
+			m.set_meta("kai_gear", true)
 		m.set_shader_parameter("gaf_matte_opening", true)
 	if verified:
 		m.set_shader_parameter("roughness_transform",profile.roughness);m.set_shader_parameter("self_light_scale",profile.self_light)

@@ -397,6 +397,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"actor_shade_sky": ["Ánh trời dịu trên Valorie dưới tán", 1.],
 	&"kai_shade_sky": ["Ánh trời dịu trên Kai dưới tán", 1.],
 	&"kai_view_fill": ["Ánh bù trên Kai lúc chạng vạng", 1.],
+	&"kai_gear_lamp": ["Dịu viền trang phục Kai", 1.],
 	&"actor_side_sky": ["Ánh trời dịu trên mặt bên của Valorie", 1.],
 	&"actor_view_fill_chroma": ["Hòa màu ánh bù trên Valorie", 1.],
 	&"actor_twilight_view_fill": ["Dịu ánh bù trên Valorie lúc chạng vạng", 1.],
@@ -443,7 +444,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 277
+const LIGHTING_MIX_VERSION := 278
 const CANOPY_CUE_CONTROLS := [&"canopy_player_cue", &"canopy_cue_day_tone", &"canopy_cue_tint",
 	&"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape"]
 const SWITCH_CONTROLS := [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista", &"fixed_fixture_body"]
@@ -3245,6 +3246,11 @@ func actor_shade_sky_weight(control: StringName = &"actor_shade_sky") -> float:
 	var gain := DayNight.sample_curve(_biome_profile.actor_shade_sky_by_hour, hour / 24., 0.)
 	return clampf(gain, 0., 1.) * _lighting_scale(control)
 
+func kai_gear_lamp_weight() -> float:
+	if _balanced_preview or atmosphere_review != "combined" or _biome_profile == null or level.view_mode != "gameplay":
+		return 0.
+	return _biome_profile.kai_gear_lamp_compression * _lighting_scale(&"kai_gear_lamp")
+
 func kai_view_fill_weight() -> float:
 	if _balanced_preview or atmosphere_review != "combined" or _biome_profile == null or level.view_mode != "gameplay":
 		return 0.
@@ -4113,6 +4119,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 277 and effect == &"kai_view_fill":
 			missing_value = 0.
+		if version < 278 and effect == &"kai_gear_lamp":
+			missing_value = 0.
 		if version < 73 and effect == &"twilight_crown":
 			missing_value = 0.
 		if version < 74 and effect == &"twilight_ground_ambient":
@@ -4482,6 +4490,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and _kai_shade_sky_editable()
 		if effect == &"kai_view_fill":
 			slider.editable = slider.editable and _biome_profile != null and _biome_profile.kai_view_fill_by_hour != null and level.look.player_material.available()
+		if effect == &"kai_gear_lamp":
+			slider.editable = slider.editable and _biome_profile != null and _biome_profile.kai_gear_lamp_compression > 0. and level.look.player_material.available()
 		if effect in [&"kai_twilight_ground_bounce", &"valorie_twilight_ground_bounce"]:
 			slider.editable = slider.editable and _twilight_ground_bounce_editable()
 		if effect == &"spruce_leaf_filter":
@@ -4866,7 +4876,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			level.player_light.refresh_shade_sky()
 		return
 	if changed_effect in [&"player_sky", &"player_bounce", &"kai_ground_bounce", &"kai_twilight_ground_bounce",
-			&"valorie_twilight_ground_bounce", &"kai_view_fill",
+			&"valorie_twilight_ground_bounce", &"kai_view_fill", &"kai_gear_lamp",
 			&"player_sun_shoulder", &"actor_sunset_sun_shoulder", &"player_sun_specular", &"player_canopy_color", &"actor_view_fill_chroma", &"actor_twilight_view_fill"]:
 		if level.player_light != null:
 			level.player_light.refresh()
@@ -5869,6 +5879,8 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 			slider.editable = not _balanced_preview and _kai_shade_sky_editable()
 		if effect == &"kai_view_fill":
 			slider.editable = not _balanced_preview and _biome_profile != null and _biome_profile.kai_view_fill_by_hour != null and level.look.player_material.available()
+		if effect == &"kai_gear_lamp":
+			slider.editable = not _balanced_preview and _biome_profile != null and _biome_profile.kai_gear_lamp_compression > 0. and level.look.player_material.available()
 		if effect in [&"kai_twilight_ground_bounce", &"valorie_twilight_ground_bounce"]:
 			slider.editable = not _balanced_preview and _twilight_ground_bounce_editable()
 		if effect in CANOPY_CUE_CONTROLS:

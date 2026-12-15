@@ -411,6 +411,7 @@ sculk_surface_strength = 0.68
 sculk_surface_night_only = true
 actor_shade_sky_by_hour = SubResource("ForestActorShadeSky")
 kai_view_fill_by_hour = SubResource("ForestKaiViewFill")
+kai_gear_lamp_compression = 4.0
 actor_sunset_sun_shoulder_by_hour = SubResource("ForestActorSunsetSunShoulder")
 lantern_ground_return_by_hour = SubResource("ForestLanternGroundReturn")
 actor_side_sky_by_hour = SubResource("ForestActorSideSky")

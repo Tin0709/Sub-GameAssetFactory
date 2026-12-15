@@ -10,7 +10,8 @@ uniform float player_sun_specular_normalization = 0.0;
 float player_fresnel(float c){float x=1.0-c;float s=x*x;return s*s*x;}
 void light(){
 	float shadow_attenuation = GAF_RESOLVE_TERRAIN_SHADOW;
-	float point_attenuation=shadow_attenuation*gaf_point_transfer(LIGHT_IS_DIRECTIONAL,LIGHT,SCREEN_UV,FRAGCOORD.z,INV_PROJECTION_MATRIX,INV_VIEW_MATRIX,LIGHT_COLOR.b);
+	float transfer=gaf_point_transfer(LIGHT_IS_DIRECTIONAL,LIGHT,SCREEN_UV,FRAGCOORD.z,INV_PROJECTION_MATRIX,INV_VIEW_MATRIX,LIGHT_COLOR.b);
+	float point_attenuation=shadow_attenuation*transfer;
 	vec3 key_color = LIGHT_COLOR * gaf_opening_gain(LIGHT_IS_DIRECTIONAL, shadow_attenuation * player_cloud);
 	float nl=max(dot(NORMAL,LIGHT),0.0);
 	if (LIGHT_IS_DIRECTIONAL && player_sun_shoulder > 0.0) {
@@ -32,6 +33,12 @@ void light(){
 		vec3 h=normalize(LIGHT+VIEW);
 		float lh=clamp(dot(LIGHT,h),0.0,1.0);
 		float incident=point_attenuation*nl/PI;
+		// Thin upward-facing trim can blink as its coverage changes. Roll off
+		// only matched lantern light, before albedo, preserving the light hue.
+		if (kai_gear_lamp > 0.0 && transfer < 1.0 && gaf_is_player_point(LIGHT_IS_DIRECTIONAL,LIGHT_COLOR.b)) {
+			float energy=incident*dot(key_color,vec3(.2126,.7152,.0722));
+			key_color*=1.0/(1.0+kai_gear_lamp*energy);
+		}
 		if(LIGHT_IS_DIRECTIONAL)incident*=player_cloud;
 		if(METALLIC<1.0){
 #ifndef GAF_WORLD_FORCE_LAMBERT

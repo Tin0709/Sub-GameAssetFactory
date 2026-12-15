@@ -125,9 +125,10 @@ func refresh(force:bool=false)->void:
  var twilight_view_fill: float = level.showcase.actor_twilight_view_fill_weight() if active and level.look.player_local_light_enabled else 0.
  var kai: bool = is_instance_valid(level.showcase._kai_skin) and level.showcase._kai_skin.is_visible_in_tree()
  var kai_fill: float = level.showcase.kai_view_fill_weight() if kai and active and level.look.player_local_light_enabled else 0.
+ var gear_compression: float = level.showcase.kai_gear_lamp_weight() if kai and active else 0.
  var ground_bounce := _lantern_ground_bounce(p, kai) if kai or skin_verified else Vector4.ZERO
  refresh_shade_sky(force)
- var bind_key:Array=[active,p,level.look.player_local_light_enabled,level.look.player_reflection_enabled,level.look.player_skin_enabled,tint,scale,key,skin_verified,_source_key,source_field_active,phase_bounce_active,bounce_sun if phase_bounce_active else null,sun_shoulder,sun_specular,canopy_color,view_fill_chroma,twilight_view_fill,kai,kai_fill,ground_bounce]
+ var bind_key:Array=[active,p,level.look.player_local_light_enabled,level.look.player_reflection_enabled,level.look.player_skin_enabled,tint,scale,key,skin_verified,_source_key,source_field_active,phase_bounce_active,bounce_sun if phase_bounce_active else null,sun_shoulder,sun_specular,canopy_color,view_fill_chroma,twilight_view_fill,kai,kai_fill,gear_compression,ground_bounce]
  if not force and bind_key==_last_bind_key:
   update_usec=Time.get_ticks_usec()-started;return
  _last_bind_key=bind_key
@@ -141,6 +142,8 @@ func refresh(force:bool=false)->void:
   var daylight_receiver: bool = verified_valorie or kai_matte
   if kai_matte:
    m.set_shader_parameter("kai_view_fill", kai_fill)
+   if m.get_meta("kai_gear", false):
+    m.set_shader_parameter("kai_gear_lamp", gear_compression)
   # Reuse the existing diffuse uniform. Clear the hidden skin on swaps.
   if daylight_receiver:
    m.set_shader_parameter("kai_ground_bounce", ground_bounce if kai_matte == kai else Vector4.ZERO)

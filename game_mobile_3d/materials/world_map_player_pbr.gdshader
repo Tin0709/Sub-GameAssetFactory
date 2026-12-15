@@ -30,6 +30,7 @@ uniform bool recovered_self_light = false;
 uniform bool gaf_matte_opening = false;
 uniform vec4 kai_ground_bounce = vec4(0.0);
 uniform float kai_view_fill = 0.0;
+uniform float kai_gear_lamp = 0.0;
 // Values supplied only by the validated external reference profile.
 uniform vec3 roughness_transform = vec3(1.0,0.0,1.0);
 uniform float self_light_scale = 0.0;
