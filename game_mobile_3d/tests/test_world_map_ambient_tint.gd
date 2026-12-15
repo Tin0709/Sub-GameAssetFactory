@@ -139,6 +139,49 @@ func check_surface_key(showcase, sun: DirectionalLight3D) -> void:
 			check(pose == [sun.rotation, showcase._player_light.light_energy], "Lamp and shadow direction stay fixed")
 
 
+func check_moon_sky(showcase, env: Environment, sun: DirectionalLight3D) -> void:
+	var control := showcase._lighting_sliders.get(&"moon_sky_tint") as HSlider
+	check(control != null and control.editable and control.value == 1., "Moonlit sky is enabled by default")
+	if control == null:
+		return
+	check(FOREST.moon_balance_weight(0., 1.) == 1. and FOREST.moon_balance_weight(24., 1.) == 1.,
+		"Full sky balance through midnight")
+	for cloud: float in [0., .75]:
+		showcase.set_weather(cloud, 0.)
+		for hour: float in [4.5, 7., 12., 16.5, 19.5, 20.75, 21.375, 0., 3.5, 22.]:
+			showcase.set_hour(hour)
+			control.value = 0.
+			var original := env.ambient_light_color
+			var powers := [env.ambient_light_energy, sun.light_energy, showcase._player_light.light_energy]
+			control.value = 1.
+			var expected := 1. if hour == 0. or hour == 22. else (.5 if hour in [21.375, 3.5] else 0.)
+			var target := FOREST.moon_light_color(original, FOREST.moon_sky_rgb, expected)
+			check(env.ambient_light_color.is_equal_approx(target), "Moonlit sky at %s, clouds %s" % [hour, cloud])
+			check(powers == [env.ambient_light_energy, sun.light_energy, showcase._player_light.light_energy],
+				"Sky tint preserves source power at %s" % hour)
+	control.drag_started.emit()
+	control.value = 0.
+	control.drag_ended.emit(true)
+	var before := env.ambient_light_color
+	showcase._settings._undo_last()
+	check(control.value == 1. and env.ambient_light_color.r > before.r and env.ambient_light_color.g < before.g,
+		"Undo restores the night palette in the viewport")
+	var path := "user://test-moon-sky-%d.cfg" % OS.get_process_id()
+	control.value = .5
+	check(showcase.save_lighting_mix(path) == OK, "Save moonlit sky")
+	control.value = 1.
+	check(showcase.load_lighting_mix(path) == OK and control.value == .5, "Restore moonlit sky")
+	var old := ConfigFile.new()
+	if old.load(path) == OK:
+		old.set_value("recipe", "version", 279)
+		old.erase_section_key("strengths", "moon_sky_tint")
+		check(old.save(path) == OK and showcase.load_lighting_mix(path) == OK and control.value == 0.,
+			"Pre-v280 preset retains its original night colors")
+	DirAccess.remove_absolute(path)
+	control.value = 1.
+	showcase.set_weather(0., 0.)
+
+
 func run() -> void:
 	check_evening_balance()
 	check_dusk_key()
@@ -174,6 +217,7 @@ func run() -> void:
 		var env: Environment = world.get_node("WorldEnvironment").environment
 		var sun: DirectionalLight3D = world.get_node("Sun")
 		check_surface_key(showcase, sun)
+		check_moon_sky(showcase, env, sun)
 		var slider := showcase._lighting_sliders.get(CONTROL) as HSlider
 		var evening := showcase._lighting_sliders.get(&"evening_balance") as HSlider
 		check(evening != null and evening.editable and evening.value == 1., "Forest enables evening balance")
