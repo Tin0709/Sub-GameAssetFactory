@@ -34,10 +34,14 @@ func configure_roots(path: String, reviewer: CharacterBody3D) -> String:
 			var asset: String = flowers[row[3]]
 			var root := Vector3(row[0], row[1], row[2])
 			var flower: Mesh = bundle.meshes[asset]
-			var height := .55 if row[4] else .82
-			var scale_factor := height / flower.get_aabb().size.y
-			var pivot := flower.get_aabb().get_center()
-			pivot.y = flower.get_aabb().position.y
+			# A bluet is a wide cluster, while the daisy is upright. Limit spread in pots.
+			var bounds := flower.get_aabb()
+			var width := maxf(bounds.size.x, bounds.size.z)
+			var scale_factor := minf(.82 / bounds.size.y, 1.25 / width)
+			if row[4]:
+				scale_factor = minf(.54 / bounds.size.y, .77 / width)
+			var pivot := bounds.get_center()
+			pivot.y = bounds.position.y
 			var basis := Basis(Vector3.UP, rng.randf_range(0., TAU)).scaled(Vector3.ONE * scale_factor)
 			if not groups.has(asset):
 				groups[asset] = {"poses": [], "phases": []}

@@ -12,6 +12,7 @@ const LUMA := Vector3(0.2126, 0.7152, 0.0722)
 var _world: WorldEnvironment
 var _viewport: Viewport
 var _gameplay: Environment
+var _fog_range: Vector2
 var _inspection: Environment
 var _compositor: Compositor
 var _bloom: CompositorEffect
@@ -50,6 +51,7 @@ func setup(world: WorldEnvironment, sun: DirectionalLight3D) -> void:
 	if not phase.is_empty():
 		_apply_forest_noon(sun, phase)
 
+	_fog_range = Vector2(_gameplay.fog_depth_begin, _gameplay.fog_depth_end)
 	var device := RenderingServer.get_rendering_device()
 	if device != null and RenderingServer.get_current_rendering_method() == "mobile":
 		sun.shadow_blur = WorldLook.REVIEW_SHADOW_BLUR
@@ -108,6 +110,16 @@ func _apply_forest_noon(sun: DirectionalLight3D, phase: Dictionary) -> void:
 	RenderSettings.apply_grade(_gameplay, phase.contrast_scale, phase.saturation_scale)
 	RenderSettings.apply_bloom(_gameplay, true, _gameplay.glow_intensity * phase.glow_scale,
 		_gameplay.glow_bloom * phase.bloom_scale, WorldShowcase.FOREST_GLOW_THRESHOLD)
+
+
+# WorldMap keeps its camera at a fixed distance. Ignore extra lab camera travel
+# so zooming out does not move the whole site behind the fog bank.
+func set_camera_pullback(meters: float) -> void:
+	var start := _fog_range.x + meters
+	if is_equal_approx(_gameplay.fog_depth_begin, start):
+		return
+	_gameplay.fog_depth_end = _fog_range.y + meters
+	_gameplay.fog_depth_begin = start
 
 
 func set_detail(enabled: bool) -> void:

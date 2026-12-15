@@ -297,6 +297,7 @@ func set_first_person(enabled: bool) -> void:
 	_apply_roof()
 	if enabled:
 		sun.directional_shadow_max_distance = WALK_SHADOW_DISTANCE
+		_graphics.set_camera_pullback(0.)
 		eye.make_current()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
@@ -455,6 +456,9 @@ func _update_overview() -> void:
 	var focus := reviewer.global_position + Vector3(0.0, 0.75, -minf(overview.size * 0.18, 12.0))
 	if _keep_overview_on_site:
 		focus = Vector3(0.0, 0.75, -1.5).lerp(focus, 0.44)
+	if _first_person:
+		return
+	_graphics.set_camera_pullback((distance - 1.) * CAMERA_OFFSET.length())
 	overview.look_at_from_position(focus + CAMERA_OFFSET * distance, focus)
 	sun.directional_shadow_max_distance = maxf(WALK_SHADOW_DISTANCE, distance * CAMERA_OFFSET.length() + overview.size * 0.7)
 
