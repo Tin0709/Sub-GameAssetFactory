@@ -437,6 +437,12 @@ Trên map nhập, đặt **Lantern Rise Hours** trong preset biome vào đoạn 
 
 Khi duyệt một biome, đối chiếu cả cảnh rộng và cận với góc cố định cho từng chuỗi ở 07:00, 12:00, 16:30, 19:30 và 22:00. Xem thêm hai đầu khoảng lên đèn, giữa khoảng và hai đoạn liền kề khi đồng hồ chạy, cả lúc quang lẫn nhiều mây. Kiểm tra lại khi đi qua rìa bóng cây. Giữ màu vật liệu, mặt và thân nhân vật dễ nhận ra khi ánh trời nhường chỗ cho đèn.
 
+## Giảm chớp sáng trên trang phục Kai
+
+Chọn **Kai Survival 3D** lúc 22:00. Mở **Nhân vật → Ánh sáng trên nhân vật → Dịu viền trang phục Kai**. Phóng gần, đi vài bước rồi so 0% với 100% trên cổ tay, thắt lưng và dây đeo. Thanh này giảm ánh đèn hông phản lại từ các gờ nhỏ trên trang phục. Để chỉnh độ chói của kính và bệ đá, dùng **Ánh sáng → Đèn và vật phát sáng → Dịu lõi đèn**.
+
+Biome có hỗ trợ Kai và ánh sáng trực tiếp của đèn hông dùng **Kai Gear Lamp Compression**. Forest đặt 4, mặc định của biome mới là 0. Không cần bake. Shader chỉ điều chỉnh ánh sáng từ nguồn khớp với đèn của nhân vật trên vật liệu trang phục đã xác nhận. Ánh mặt trời, mặt, kính đèn và vùng sáng trên nền giữ cách chiếu cũ. Preset trước phiên bản 278 thiếu thanh này sẽ giữ 0%. Chọn 100% rồi lưu lại nếu muốn dùng mức mới.
+
 ## Ánh bù cho Kai trong bóng râm
 
 Trong WorldMap, chọn **Kai Survival 3D** rồi vào **Nhân vật → Ánh sáng trên nhân vật → Ánh bù trên Kai lúc chạng vạng**. Ở bãi hoa hoặc mép tán cây, thử 0% và 100% lúc 18:30 và 19:30. Quan sát cả hướng chính diện và nghiêng. Kiểm lại lúc 05:30, 12:00 và 22:00. Bản lưu trước phiên bản 277 thiếu thiết lập này sẽ giữ 0%. Có thể kéo thanh và lưu lại preset.
