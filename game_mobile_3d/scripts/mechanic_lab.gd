@@ -703,7 +703,6 @@ func _ready() -> void:
 		player.effects.blade_sparks_born.connect(_on_blade_sparks_born)
 		player.tool_ground_cue.connect(_queue_tool_ground_cue)
 		player.tool_swing_audio_cue.connect(_on_tool_swing_audio_cue)
-		player.tool_landing_audio_cue.connect(_on_tool_landing_audio_cue)
 		player.tool_landing_accent_cue.connect(_on_tool_landing_accent_cue)
 		player.tool_recovery_landing_cue.connect(_on_tool_recovery_landing_cue)
 		player.physics_pose_ready.connect(_sample_combat_fx)
@@ -2463,11 +2462,12 @@ func _queue_attack_audio(play: Callable, sample_time: float) -> void:
 		slot -= 1
 	_pending_attack_audio.insert(slot, {"play": play, "time": sample_time})
 
-func _on_tool_landing_audio_cue(serial: int, sample_time: float) -> void:
-	if not _combat_audio.enabled or _tool_touchdown.get("serial") != serial:
-		return
-	var point: Vector3 = _tool_touchdown.origin + _tool_touchdown.forward * $Zombies.air_centre_offset()
-	_queue_attack_audio(_combat_audio.tool_landed.bind(MELEE_AUDIO_NAMES[_equipped_weapon], point), sample_time)
+func _landing_sample_time(clip_time: float) -> float:
+	var at: float = player.effects.clock + (clip_time - player.combo.time) / player.combo.playback_rate()
+	# A sectioned landing holds its first pose for this tick.
+	if player.combo.has_air_sections():
+		at += get_physics_process_delta_time()
+	return at
 
 func _on_tool_landing_accent_cue(serial: int, sample_time: float) -> void:
 	if not _combat_audio.enabled or _tool_touchdown.get("serial") != serial:
@@ -2786,6 +2786,13 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 	_slam_burst_normal = burst.normal
 	_slam_burst_serial = serial
 	_slam_burst_receiver_id = burst.receiver_id
+	# Queue the primary impact once on contact. Re-jumping may skip the
+	# animation notify. Body and recovery sounds still follow their poses.
+	if _combat_audio.enabled and MELEE_AUDIO_NAMES.has(_equipped_weapon):
+		var landing_time: float = player.clips.get("AirAttack", {}).get("landing_audio_time", 0.0)
+		if landing_time > 0.0:
+			var tool: StringName = MELEE_AUDIO_NAMES[_equipped_weapon]
+			_queue_attack_audio(_combat_audio.tool_landed.bind(tool, burst.position), _landing_sample_time(landing_time))
 	# Axe, Sword and Gauntlets place the wave with their existing ground impact.
 	if _tool_slam_opacity > 0.0 and _equipped_weapon not in [Weapon.AXE, Weapon.SWORD] and not player.gauntlets_equipped:
 		var air_cues: Array = player.air_ground_effect_cues()
@@ -2795,11 +2802,7 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 				continue
 			# Touchdown commits the strike. Keep its wave even if another
 			# jump interrupts the landing clip before the authored notify.
-			var pose_time: float = player.effects.clock + (cue.time - player.combo.time) / player.combo.playback_rate()
-			if player.combo.has_air_sections():
-				# The sectioned landing holds its first pose for this tick.
-				pose_time += get_physics_process_delta_time()
-			_queue_tool_ground_cue(cue, serial, pose_time)
+			_queue_tool_ground_cue(cue, serial, _landing_sample_time(cue.time))
 			authored_wave = true
 			break
 		if not authored_wave:
@@ -2834,8 +2837,11 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 		_slam_audio_surface = contact.surface
 		_slam_audio_frame = Engine.get_physics_frames() + delay_ticks
 	else:
-		_pending_ground_surface_audio.append({"tick": Engine.get_physics_frames(),
-			"point": contact.position, "surface": contact.surface, "sword_impact": sword_impact})
+		var cue := {"tick": Engine.get_physics_frames(), "point": contact.position, "surface": contact.surface}
+		if sword_impact:
+			# The surface layer stays with the debris at the feet.
+			cue.sword_point = burst.position if not contact.surface.is_empty() else contact.position
+		_pending_ground_surface_audio.append(cue)
 
 func _show_gauntlet_ground_impact(touchdown: Vector3, facing: Vector3, surface: String, normal := Vector3.UP,
 		receiver: StaticBody3D = null) -> void:
@@ -2925,10 +2931,12 @@ func _on_sabre_landing(point: Vector3, serial: int) -> void:
 		return
 	var landing_audio := Callable()
 	if _combat_audio.enabled:
+		# The damage centre can lie behind a wall or across a gap.
+		var impact := _slam_burst_point if _slam_burst_serial == serial else point
 		if _equipped_weapon == Weapon.GAUNTLETS:
-			landing_audio = _combat_audio.gauntlet_slam_landed.bind(point)
+			landing_audio = _combat_audio.gauntlet_slam_landed.bind(impact)
 		elif MELEE_AUDIO_NAMES.has(_equipped_weapon) and not player.clips.AirAttack.has("landing_audio_time"):
-			landing_audio = _combat_audio.tool_landed.bind(MELEE_AUDIO_NAMES[_equipped_weapon], point)
+			landing_audio = _combat_audio.tool_landed.bind(MELEE_AUDIO_NAMES[_equipped_weapon], impact)
 	if _slam_burst_serial != serial:
 		_slam_burst_point = point
 		_slam_burst_normal = Vector3.UP
@@ -3911,8 +3919,8 @@ func _present_ground_surface_audio() -> void:
 	var tick := MovementDust.contact_render_tick()
 	while not _pending_ground_surface_audio.is_empty() and _pending_ground_surface_audio.front().tick <= tick:
 		var cue: Dictionary = _pending_ground_surface_audio.pop_front()
-		if cue.get("sword_impact", false):
-			_combat_audio.sword_landing_impact(cue.point)
+		if cue.has("sword_point"):
+			_combat_audio.sword_landing_impact(cue.sword_point)
 		_combat_audio.surface_impact(cue.point, cue.surface)
 
 func _sample_combat_fx() -> void:
