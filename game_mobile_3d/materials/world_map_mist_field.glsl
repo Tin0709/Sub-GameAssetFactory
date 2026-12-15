@@ -76,6 +76,10 @@ layout(std140,set=0,binding=2) uniform Parameters{
  vec4 overlap_center_strength;
  vec4 overlap_radii;
  vec4 overlap_scatter_multiplier;
+#ifdef GAF_PATH_TERRAIN
+ vec4 path_grid;
+ uvec4 path_columns[36];
+#endif
  vec4 lamp_grid; // world minimum XYZ, terrain shadow opacity
  uvec4 lamp_columns[36]; // 12 x 12 columns of 24 half-blocks, X fastest
 } p;
@@ -115,30 +119,40 @@ float local_point_weight(vec3 offset,float radius,bool recovered){
  float remaining=recovered?max(0.,1.-dot(offset,offset)/(radius*radius)):max(0.,1.-length(offset)/radius);
  return remaining*remaining;
 }
-float lantern_weight(vec3 point){
- vec3 source=p.subject.xyz+vec3(0.,1.4,0.);
- vec3 offset=point-source;
- float weight=p.subject.w*local_point_weight(offset,p.warm.w,p.integration.w>.5);
- if(weight<=0. || p.lamp_grid.w<=0.)return weight;
+float terrain_visibility(vec3 pos,vec3 offset,float strength,bool path){
  // Restrict the blocker search to the common interior of adjacent snapped
  // grids. The falloff and ray direction still follow the continuous source.
  float reach=min(length(offset),5.4);
  vec3 step_world=offset*(reach*inversesqrt(max(dot(offset,offset),1e-8))/12.);
- vec3 pos=source-p.lamp_grid.xyz;
  float covered=0.;
  for(int i=0;i<12;i++){
   vec3 sample_pos=pos+(float(i)+.5)*step_world;
   ivec3 cell=clamp(ivec3(floor(sample_pos*vec3(1.,2.,1.))),ivec3(0),ivec3(11,23,11));
   int column=cell.z*12+cell.x;
+#ifdef GAF_PATH_TERRAIN
+  uint mask=path?p.path_columns[column>>2][column&3]:p.lamp_columns[column>>2][column&3];
+#else
   uint mask=p.lamp_columns[column>>2][column&3];
+#endif
   covered+=float((mask>>uint(cell.y))&1u);
  }
- return weight*(1.-p.lamp_grid.w*smoothstep(.0,.48,covered*reach/12.));
+ return 1.-strength*smoothstep(.0,.48,covered*reach/12.);
+}
+float lantern_weight(vec3 point){
+ vec3 source=p.subject.xyz+vec3(0.,1.4,0.);
+ vec3 offset=point-source;
+ float weight=p.subject.w*local_point_weight(offset,p.warm.w,p.integration.w>.5);
+ if(weight<=0. || p.lamp_grid.w<=0.)return weight;
+ return weight*terrain_visibility(source-p.lamp_grid.xyz,offset,p.lamp_grid.w,false);
 }
 vec3 path_light(vec3 point){
  if(p.path_rgb_gain.w<=0.)return vec3(0.);
  vec3 offset=point-p.path_position_range.xyz;
  float response=p.path_rgb_gain.w*local_point_weight(offset,p.path_position_range.w,true);
+#ifdef GAF_PATH_TERRAIN
+ if(response>0. && p.path_grid.w>0.)
+  response*=terrain_visibility(p.path_position_range.xyz-p.path_grid.xyz,offset,p.path_grid.w,true);
+#endif
  if(response>0. && p.path_scatter_axis_weight.w>0.){
   // Match the angular response of the existing surface light. The medium
   // still computes its own optical depth and has no separate point shadow map.

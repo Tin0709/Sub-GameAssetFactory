@@ -490,6 +490,10 @@ func surface_height(x: float,z: float) -> float:
 	var column:=Vector2i(floori(x-float(runtime.offset[0])),floori(z-float(runtime.offset[2])))
 	return float(columns.get(column,NAN))+float(runtime.offset[1])
 
+func has_path_floor_probe() -> bool:
+	return (biome_path_fixture_xz.is_finite() and is_finite(biome_path_fixture_probe_y)) \
+		or (biome_path_lamp_xz.is_finite() and is_finite(biome_path_lamp_probe_y))
+
 ## Probe only when placing a fixture. A slab can form either a floor or a ceiling.
 func fixture_floor(point: Vector2, probe_y: float) -> float:
 	if probe_y == INF:

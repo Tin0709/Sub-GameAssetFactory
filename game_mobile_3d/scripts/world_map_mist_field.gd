@@ -36,6 +36,11 @@ var _local_mist_parameters := PackedByteArray()
 var _additional_mist_parameters := PackedByteArray()
 var _overlap_mist_parameters := PackedByteArray()
 var _lantern_grid := PackedByteArray()
+# Set once before allocation on multilevel maps. A stationary fixture keeps
+# its own snapshot so a moving player's grid never controls its visibility.
+var path_blockers: Callable
+var _path_grid := PackedByteArray()
+var _path_origin := Vector3.INF
 var _empty_lantern_header := PackedFloat32Array([0., 0., 0., 0.]).to_byte_array()
 var _depth_scatter_parameters := PackedByteArray()
 var _ground_haze_parameters := PackedByteArray()
@@ -58,6 +63,18 @@ func _init():effect_callback_type=EFFECT_CALLBACK_TYPE_PRE_OPAQUE
 func configure(parameters:PackedByteArray,size:Vector2i,noise:RID,light:RID=RID())->void:
 	configure_path_light(parameters,size,noise,light,PackedFloat32Array())
 
+func _prepare_path_grid(path: PackedFloat32Array) -> void:
+	if path_blockers.is_null() or path.size() < 8 or path[7] <= 0.:
+		return
+	var source := Vector3(path[0], path[1], path[2])
+	if source == _path_origin:
+		return
+	_path_origin = source
+	var grid: PackedByteArray = path_blockers.call(source, 1.) if path_blockers.is_valid() else PackedByteArray()
+	_mutex.lock()
+	_path_grid = grid if grid.size() == LANTERN_GRID_BYTES else PackedByteArray()
+	_mutex.unlock()
+
 func configure_path_light(parameters: PackedByteArray, size: Vector2i, noise: RID, light: RID, path_light: PackedFloat32Array) -> void:
 	configure_with_local_mist(parameters,size,noise,light,path_light,PackedFloat32Array())
 
@@ -78,6 +95,7 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 		rear_ambient := PackedFloat32Array(), near_clearance := 0., depth_schedule := Vector3.ZERO,
 		overlap_mist := PackedFloat32Array(), lantern_grid := PackedByteArray()) -> void:
 	var path_bytes := path_light.to_byte_array()
+	_prepare_path_grid(path_light)
 	if path_bytes.size() == LEGACY_PATH_SOURCE_BYTES:
 		path_bytes.resize(PATH_SOURCE_BYTES)
 	elif path_bytes.size() != PATH_SOURCE_BYTES:
@@ -181,6 +199,8 @@ func _directional_byte_count() -> int:
 
 func _ensure_pipeline(rd: RenderingDevice) -> bool:
 	var defines := "\n#define GAF_SKY_AIR" if sky_grid != null else ""
+	if not path_blockers.is_null():
+		defines += "\n#define GAF_PATH_TERRAIN"
 	if directional_grid != null:
 		defines += "\n#define GAF_DIRECTIONAL_AIR"
 		if east_directional_grid != null:
@@ -230,6 +250,8 @@ func _build(rd:RenderingDevice,size:Vector2i,noise:RID,light:RID)->bool:
 		return false
 	var parameter_size := GPU_PARAMETER_BYTES + 3 * LOCAL_MIST_BYTES + DEPTH_SCATTER_BYTES + GROUND_HAZE_BYTES + REAR_AMBIENT_BYTES \
 		+ _directional_byte_count() + NEAR_CLEARANCE_BYTES + LANTERN_GRID_BYTES
+	if not path_blockers.is_null():
+		parameter_size += LANTERN_GRID_BYTES
 	if directional_grid != null and directional_response_provider.is_valid():
 		parameter_size += 16
 	if sky_grid != null:
@@ -307,6 +329,7 @@ func _render_callback(kind:int,data:RenderData)->void:
 	var additional_parameters := _additional_mist_parameters
 	var overlap_parameters := _overlap_mist_parameters
 	var lantern_grid := _lantern_grid
+	var path_grid := _path_grid
 	var depth_scatter_parameters := _depth_scatter_parameters
 	var ground_haze_parameters := _ground_haze_parameters
 	var rear_ambient_parameters := _rear_ambient_parameters
@@ -332,6 +355,11 @@ func _render_callback(kind:int,data:RenderData)->void:
 	parameters.append_array(sky_parameters)
 	parameters.append_array(near_clearance_parameters)
 	parameters.append_array(overlap_parameters)
+	if not path_blockers.is_null():
+		if path_grid.is_empty():
+			parameters.resize(parameters.size() + LANTERN_GRID_BYTES)
+		else:
+			parameters.append_array(path_grid)
 	if lantern_grid.is_empty():
 		# Zero the enable flag even after a previously lit frame.
 		parameters.append_array(_empty_lantern_header)

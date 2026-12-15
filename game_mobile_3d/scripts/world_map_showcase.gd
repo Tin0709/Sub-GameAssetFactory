@@ -810,6 +810,8 @@ func _setup_atmosphere() -> void:
 		mist.lantern_light = _player_light
 		if not _flat_lab:
 			mist.lantern_blockers = level.geometry.mist_blockers
+			if level.biome_path_lamp_xz.is_finite() and is_finite(level.biome_path_lamp_probe_y):
+				mist.effect.path_blockers = level.geometry.mist_blockers
 	grade_review=preload("res://scripts/world_map_grade_review.gd").new();add_child(grade_review);grade_review.setup(self)
 	phase_finish=PHASE_FINISH.new();add_child(phase_finish);phase_finish.setup(self)
 

@@ -1438,6 +1438,8 @@ func _prepare_spatial_mist(env: Environment, clear_fog_color: Color, time: float
 		camera.add_child(_mist)
 		_mist.setup()
 		_mist.lantern_blockers = _world.geometry.mist_blockers
+		if not _world.is_device_review() and _world.has_path_floor_probe():
+			_mist.effect.path_blockers = _world.geometry.mist_blockers
 		_mist.set_sky_field(_world.mist_sky_field)
 		if _sunlit_mist != null:
 			_mist.effect.directional_grid = _sunlit_mist.texture
