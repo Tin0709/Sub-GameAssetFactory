@@ -4827,6 +4827,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	level.look._refresh_ground_bounce()
 	if changed_effect.is_empty():
 		_sync_turf_sun_chroma()
+		# Undo and preset loads restore a full snapshot, including while the clock is paused.
+		level.sync_canopy_player_cue()
 	if changed_effect.is_empty() and plants != null and plants.grass_light != null:
 		plants.grass_light.sync()
 	_update_mist()

@@ -89,12 +89,13 @@ func check_canopy_tint(world: Node) -> void:
 	slider.value = 0.
 	check(cue.cue_tint == Vector3.ONE and coverage == Vector2(cue.opacity_weight, world.grove.player_cue_weight),
 		"Disabling tint preserves opacity and the tree opening")
-	check(s.load_lighting_mix(path) == OK and slider.value == 1., "Reload canopy tint")
+	check(s.load_lighting_mix(path) == OK and slider.value == 1. and cue.cue_tint == biome.canopy_cue_tint,
+		"Reload canopy tint immediately")
 	var cfg := ConfigFile.new()
 	if cfg.load(path) == OK:
 		cfg.set_value("recipe", "version", 273)
 		cfg.erase_section_key("strengths", String(KEY))
-		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and slider.value == 0.,
+		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and slider.value == 0. and cue.cue_tint == Vector3.ONE,
 			"Earlier recipes preserve their original night color")
 	DirAccess.remove_absolute(path)
 	s.set_lighting_scale(KEY, 1.)
