@@ -10,6 +10,7 @@ func check(value: bool, message: String) -> void:
 		failures.append(message)
 
 func run() -> void:
+	verify_floor_selection()
 	var world = load("res://scenes/WorldMap.tscn").instantiate()
 	root.add_child(world)
 	current_scene = world
@@ -37,6 +38,26 @@ func run() -> void:
 		await verify_portable_body()
 	print("PATH_LAMPPOST failures=", failures)
 	quit(int(not failures.is_empty()))
+
+func verify_floor_selection() -> void:
+	var world = load("res://scripts/world_map.gd").new()
+	world.runtime = {"offset": [-8., -5., 3.]}
+	var column := Vector2i(2, 4)
+	var point := Vector2(-5.5, 7.5)
+	world.columns[column] = 5.
+	world.solid_intervals[column] = [Vector2(4.5, 5.), Vector2(0., .5), Vector2(.5, 1.)]
+	check(world.fixture_floor(point, INF) == 0., "Unspecified floor keeps the upper slab")
+	check(world.fixture_floor(point, -3.) == -4., "Probe selects the walk below the slab")
+	check(world.fixture_floor(point, -4.) == -4., "A probe may touch the floor")
+	check(is_nan(world.fixture_floor(point, -.25)) and is_nan(world.fixture_floor(point, -6.)),
+		"A probe inside stone or below the map cannot place a light")
+	check(is_nan(world.fixture_floor(point + Vector2.RIGHT, -3.)), "Empty column has no floor")
+	var base := Vector3(-6., -4., 7.)
+	check(world.fixture_space_clear(AABB(base, Vector3(1., 3.5, 1.))), "Clearance reaches the underside")
+	check(not world.fixture_space_clear(AABB(base, Vector3(1., 4., 1.))), "Tall shaft hits the ceiling")
+	world.solid_intervals[column + Vector2i.RIGHT] = [Vector2(1., 2.)]
+	check(not world.fixture_space_clear(AABB(base, Vector3(1.1, 1., 1.))), "Check overhang into adjacent column")
+	world.free()
 
 func verify_device_review(world: Node3D) -> void:
 	for i in 2:
@@ -216,6 +237,7 @@ func verify_portable() -> void:
 	var world = load("res://scenes/maps/m2_v1/MeadowBiomeReview.tscn").instantiate()
 	world.biome_path_lamp_xz = Vector2(4.5, -4.5)
 	world.biome_path_lamp_yaw_degrees = 25.
+	world.biome_path_lamp_probe_y = 3.
 	root.add_child(world)
 	current_scene = world
 	await process_frame
@@ -225,6 +247,11 @@ func verify_portable() -> void:
 	if lamp.fixture != null:
 		check(lamp.fixture.visible and lamp.light.light_energy == 0., "Imported biome keeps the post unlit at Noon")
 		world.showcase.set_hour(22.)
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var effect = graphics._mist.effect
+		check(effect._path_grid.size() == effect.LANTERN_GRID_BYTES
+			and effect._path_origin.is_equal_approx(lamp.light.global_position), "Mist grid follows the selected lamp")
 		check(lamp.light.light_energy > 0. and graphics._fixture_air().size() == 12,
 			"Imported biome supplies its own night phase and common fog lights")
 		var control := world.showcase._settings._widgets.get("lamp_highlights") as HSlider

@@ -110,7 +110,8 @@ func _load(world: Node3D) -> void:
 		return
 	imported.position = Vector3(anchor.x, ground, anchor.y)
 	imported.rotation.y = angle
-	if is_finite(probe) and not FIXTURE.space_clear(world, imported, meshes[0], Vector3(.13, 3.35, -.51)):
+	var emitter := Vector3(.13, 3.35, -.51)
+	if is_finite(probe) and not FIXTURE.space_clear(world, imported, meshes[0], emitter):
 		imported.free()
 		return
 	material = ShaderMaterial.new()
@@ -126,7 +127,7 @@ func _load(world: Node3D) -> void:
 	fixture.name = "PrivatePathLamppost"
 	light = OmniLight3D.new()
 	light.name = "PathLamppostLight"
-	light.position = Vector3(.13, 3.35, -.51)
+	light.position = emitter
 	light.light_color = LIGHT_COLOR.linear_to_srgb()
 	light.light_energy = 0.
 	light.omni_range = 3.5

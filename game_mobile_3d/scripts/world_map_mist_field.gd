@@ -63,17 +63,15 @@ func _init():effect_callback_type=EFFECT_CALLBACK_TYPE_PRE_OPAQUE
 func configure(parameters:PackedByteArray,size:Vector2i,noise:RID,light:RID=RID())->void:
 	configure_path_light(parameters,size,noise,light,PackedFloat32Array())
 
-func _prepare_path_grid(path: PackedFloat32Array) -> void:
+func _prepare_path_grid(path: PackedFloat32Array) -> PackedByteArray:
 	if path_blockers.is_null() or path.size() < 8 or path[7] <= 0.:
-		return
+		return _path_grid
 	var source := Vector3(path[0], path[1], path[2])
 	if source == _path_origin:
-		return
+		return _path_grid
 	_path_origin = source
 	var grid: PackedByteArray = path_blockers.call(source, 1.) if path_blockers.is_valid() else PackedByteArray()
-	_mutex.lock()
-	_path_grid = grid if grid.size() == LANTERN_GRID_BYTES else PackedByteArray()
-	_mutex.unlock()
+	return grid if grid.size() == LANTERN_GRID_BYTES else PackedByteArray()
 
 func configure_path_light(parameters: PackedByteArray, size: Vector2i, noise: RID, light: RID, path_light: PackedFloat32Array) -> void:
 	configure_with_local_mist(parameters,size,noise,light,path_light,PackedFloat32Array())
@@ -95,7 +93,7 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 		rear_ambient := PackedFloat32Array(), near_clearance := 0., depth_schedule := Vector3.ZERO,
 		overlap_mist := PackedFloat32Array(), lantern_grid := PackedByteArray()) -> void:
 	var path_bytes := path_light.to_byte_array()
-	_prepare_path_grid(path_light)
+	var path_grid := _prepare_path_grid(path_light)
 	if path_bytes.size() == LEGACY_PATH_SOURCE_BYTES:
 		path_bytes.resize(PATH_SOURCE_BYTES)
 	elif path_bytes.size() != PATH_SOURCE_BYTES:
@@ -150,6 +148,7 @@ func configure_with_depth_scatter(parameters: PackedByteArray, size: Vector2i, n
 	_mutex.lock()
 	_parameters=parameters.duplicate()
 	_path_parameters = path_bytes
+	_path_grid = path_grid
 	_directional_parameters = directional_bytes
 	_directional_response_parameters = directional_response_bytes
 	_local_mist_parameters = local_bytes
@@ -357,7 +356,8 @@ func _render_callback(kind:int,data:RenderData)->void:
 	parameters.append_array(overlap_parameters)
 	if not path_blockers.is_null():
 		if path_grid.is_empty():
-			parameters.resize(parameters.size() + LANTERN_GRID_BYTES)
+			parameters.append_array(_empty_lantern_header)
+			parameters.resize(parameters.size() + LANTERN_GRID_BYTES - _empty_lantern_header.size())
 		else:
 			parameters.append_array(path_grid)
 	if lantern_grid.is_empty():
