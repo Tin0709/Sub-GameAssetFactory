@@ -508,6 +508,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Optional portable light, centered over the rendered player. Both ends should match.
 @export var player_pool_by_hour: Curve
 @export_range(0., 6., .05) var player_pool_energy := 2.65
+## Blend from inverse distance to a finite overhead light. Keep the mist envelope independent.
+@export_range(0., 1., .01) var player_pool_softness := 0.
 ## Contrast with the cooler sky. The lamp keeps its own fade timing.
 @export_range(0., 2., .05) var player_pool_contrast_gain := 1.
 ## Warm source strength per unit of actual lamp energy in spatial mist.

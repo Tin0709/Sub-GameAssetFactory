@@ -40,6 +40,9 @@ var _settings_preset: OptionButton
 var _settings_quality: OptionButton
 var _actor_ground_light: ActorGroundLight
 var _player_pool: OmniLight3D
+var _pool_source_power := 0.
+var _pool_source_radius := 1.
+var _pool_softness_slider: HSlider
 var _player_pool_sliders := {}
 var _leaf_lamp_slider: HSlider
 var _leaf_opening_slider: HSlider
@@ -294,6 +297,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 			and _choices.any(func(p: Profile) -> bool: return p.leaf_opening_radius > 0.):
 		_leaf_opening_slider = _mix_slider(parent, "PortableLeafOpening", &"portable_leaf_opening")
 	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
+		if _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null and p.player_pool_softness > 0.):
+			_pool_softness_slider = _mix_slider(parent, "PortablePoolSoftness", &"portable_pool_softness")
 		if _choices.any(func(p: Profile) -> bool: return p.has_lantern_rise()):
 			_pool_rise_slider = _mix_slider(parent, "PortablePoolRise", &"lantern_rise")
 		if _choices.any(func(p: Profile) -> bool: return p.player_pool_scatter > 0. and p.spatial_mist):
@@ -606,6 +611,10 @@ func _refresh_settings() -> void:
 	if _leaf_lamp_slider != null:
 		_leaf_lamp_slider.set_value_no_signal(_world.showcase._lighting_scale(&"night_leaf_lamp_shoulder"))
 		_leaf_lamp_slider.editable = _has_leaf_lamp(_profile) and quality != Quality.ESSENTIAL and _world.look.stage == 2
+	if _pool_softness_slider != null:
+		_pool_softness_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_pool_softness"))
+		_pool_softness_slider.editable = _profile.player_pool_by_hour != null and _profile.player_pool_softness > 0. \
+			and quality != Quality.ESSENTIAL and _world.look.stage == 2
 	for effect: StringName in _player_pool_sliders:
 		var slider: HSlider = _player_pool_sliders[effect]
 		slider.set_value_no_signal(_world.showcase._lighting_scale(effect))
@@ -1014,6 +1023,29 @@ func _has_leaf_lamp(profile: Profile) -> bool:
 	return profile.player_pool_by_hour != null and is_finite(profile.night_leaf_lamp_shoulder_strength) \
 		and profile.night_leaf_lamp_shoulder_strength > 0.
 
+func _apply_pool_falloff(power: float) -> void:
+	# Mist already has finite falloff. Keep its authored source independent
+	# of the normalization needed by the native OmniLight on solid surfaces.
+	_pool_source_power = power
+	_pool_source_radius = clampf(_profile.player_pool_radius, 3., 12.)
+	var softness := 0.
+	if is_finite(_profile.player_pool_softness) and _profile.player_pool_softness > 0.:
+		softness = clampf(_profile.player_pool_softness * _world.showcase._lighting_scale(&"portable_pool_softness"), 0., 1.)
+	var radius := _pool_source_radius
+	var gain := 1.
+	if softness > 0.:
+		# Match the old light on the ring of ground around the feet. Tighten
+		# the quartic window to avoid brightening distant grass on wide pools.
+		var pivot := minf(3.15, radius * .55)
+		radius -= minf(radius * .15, maxf(0., radius - 5.5)) * softness
+		var original := 1. - pow(pivot / _pool_source_radius, 4.)
+		var adjusted := 1. - pow(pivot / radius, 4.)
+		gain = pow(original / adjusted, 2.) / pow(pivot, softness)
+	_player_pool.omni_attenuation = 1. - softness
+	_player_pool.omni_range = radius
+	_player_pool.light_energy = power * gain
+
+
 func _update_player_pool(hour: float) -> void:
 	var power := 0.
 	if _mobile_renderer and _profile.player_pool_by_hour != null and quality != Quality.ESSENTIAL \
@@ -1026,6 +1058,7 @@ func _update_player_pool(hour: float) -> void:
 				_world.showcase._lighting_scale(&"portable_moon_balance"))
 	_leaf_lamp_strength = 0.
 	if not is_finite(power) or power <= 0.:
+		_pool_source_power = 0.
 		if _player_pool != null and _player_pool.visible:
 			_world.look.set_leaf_player_lamp(Vector4.ZERO)
 			if _actor_ground_light != null:
@@ -1040,7 +1073,6 @@ func _update_player_pool(hour: float) -> void:
 			* _world.showcase._lighting_scale(&"night_leaf_lamp_shoulder")
 	if _player_pool == null:
 		_player_pool = _world.showcase.create_player_light()
-		_player_pool.omni_attenuation = 1.
 		_player_pool.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(_player_pool)
 	if _actor_ground_light != null:
@@ -1051,8 +1083,7 @@ func _update_player_pool(hour: float) -> void:
 		gain *= _world.showcase._lighting_scale(&"actor_ground_light")
 		_actor_ground_light.set_player_pool(_player_pool, gain if quality == Quality.FULL else 0.)
 	_player_pool.light_color = _profile.player_pool_color
-	_player_pool.light_energy = power
-	_player_pool.omni_range = clampf(_profile.player_pool_radius, 3., 12.)
+	_apply_pool_falloff(power)
 	_pool_shadow = clampf(_profile.lantern_terrain_shadow, 0., 1.) \
 		* _world.showcase._lighting_scale(&"lantern_terrain_shadow") if quality == Quality.FULL else 0.
 	if not _player_pool.visible:
@@ -1554,14 +1585,14 @@ func _update_spatial_mist() -> void:
 		# Keep the radius positive and clear both parameters when switching biome or quality.
 		var warm := 0.
 		if lit:
-			warm = _player_pool.light_energy * minf(1., scatter) * _world.showcase._lighting_scale(&"lantern_air")
+			warm = _pool_source_power * minf(1., scatter) * _world.showcase._lighting_scale(&"lantern_air")
 		var color := _player_pool.light_color if warm > 0. else Color.BLACK
 		_mist_sample.player_light_color = Vector3(color.r, color.g, color.b)
 		_mist_sample.player_light_weight = warm
 		_mist.recovered_point_kernel = warm > 0.
 		_mist.lantern_light = _player_pool if warm > 0. else null
 		_mist.publish(_mist_sample, position, near_layer.z, _world.look.elapsed, true,
-			_player_pool.omni_range if warm > 0. else 1.)
+			_pool_source_radius if warm > 0. else 1.)
 		if warm > 0.:
 			_mist.set_warm_emitter(_world.showcase.overhead_light_origin())
 	if _mist_front_slider != null:

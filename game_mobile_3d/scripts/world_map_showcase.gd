@@ -404,6 +404,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"night_leaf_lamp_shoulder": ["Dịu ánh đèn hông trên lá ban đêm", 1.],
 	&"portable_leaf_opening": ["Mở tán lá trước nhân vật", 1.],
 	&"portable_moon_balance": ["Tương phản trăng và đèn", 1.],
+	&"portable_pool_softness": ["Dịu ánh đèn sát vách", 1.],
 	&"canopy_direct_softness": ["Dịu nắng trên tán cao", 1.],
 	&"dawn_canopy_response": ["Chiều sâu tán lá buổi sáng", 1.],
 	&"late_canopy_sun": ["Dịu nắng còn lại khi lên đèn", 1.],
@@ -441,7 +442,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 275
+const LIGHTING_MIX_VERSION := 276
 const CANOPY_CUE_CONTROLS := [&"canopy_player_cue", &"canopy_cue_day_tone", &"canopy_cue_tint",
 	&"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape"]
 const SWITCH_CONTROLS := [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista", &"fixed_fixture_body"]
@@ -4101,6 +4102,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 275 and effect == &"path_fixture_shadow":
 			missing_value = 0.
+		if version < 276 and effect == &"portable_pool_softness":
+			missing_value = 0.
 		if version < 73 and effect == &"twilight_crown":
 			missing_value = 0.
 		if version < 74 and effect == &"twilight_ground_ambient":
@@ -4284,7 +4287,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect in [&"lamp_highlights", &"fixed_fixture_body", &"path_fixture_shadow"] and level.biome_controller != null:
 		level.biome_controller.refresh()
 		return
-	if changed_effect in [&"lantern", &"lantern_air", &"lantern_rise", &"lantern_terrain_shadow", &"night_leaf_lamp_shoulder"] and level.biome_controller != null:
+	if changed_effect in [&"lantern", &"lantern_air", &"lantern_rise", &"lantern_terrain_shadow",
+			&"portable_pool_softness", &"night_leaf_lamp_shoulder"] and level.biome_controller != null:
 		level.biome_controller.refresh_player_pool()
 		return
 	if changed_effect in [&"portable_shadow_edge", &"portable_leaf_opening", &"portable_moon_balance"]:
@@ -5806,7 +5810,7 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 			continue
 		if effect in [&"actor_ground_light", &"actor_sun_return", &"mist_midground_clearance", &"day_shadow_shape", &"portable_shadow_edge",
 				&"portable_stone_penumbra", &"portable_terrain_irradiance", &"portable_wall_sky_tint",
-				&"portable_leaf_opening", &"portable_moon_balance"]:
+				&"portable_leaf_opening", &"portable_moon_balance", &"portable_pool_softness"]:
 			continue
 		if effect == &"sun_course_adjustment" and (_biome_profile == null or not _biome_profile.has_afternoon_zenith_pacing()):
 			continue
