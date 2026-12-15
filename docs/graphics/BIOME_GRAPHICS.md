@@ -410,7 +410,7 @@ Bộ lọc chung cho Device Review và Forest F5 nội suy vị trí kết thúc
 
 ### Đèn quanh nhân vật trên map nhập
 
-Chọn preset **Rìa rừng ẩm** trong Inspector của map Litematica và chạy ở chế độ gameplay trên Godot Mobile. Đèn sáng dần từ 18:00 đến 21:00, giữ qua nửa đêm rồi tắt dần từ 03:00 đến 04:30. Ngoài trời, nguồn sáng mặc định ở độ cao 2,71 m so với chân nhân vật như trong Forest. Hệ thống bám tư thế hiển thị sau nội suy. Ánh sáng này hoạt động cả trên nhân vật portable chưa có mô hình đèn đeo hông.
+Chọn preset **Rìa rừng ẩm** trong Inspector của map Litematica và chạy ở chế độ gameplay trên Godot Mobile. Đèn sáng dần từ 18:00 đến 21:00, giữ qua nửa đêm rồi tắt dần từ 03:00 đến 06:00. Đường **Player Pool By Hour** giữ 50% lúc 03:45, 25% lúc 04:30 và 13,25% lúc 05:15 để dễ thấy đường dưới mái hoặc tán cây. Đèn của nhân vật và phần tán xạ trong sương giảm cùng nhau. Đèn cố định có đường riêng. Ngoài trời, nguồn sáng mặc định ở độ cao 2,71 m so với chân nhân vật như trong Forest. Hệ thống bám tư thế hiển thị sau nội suy. Ánh sáng này hoạt động cả trên nhân vật portable chưa có mô hình đèn đeo hông.
 
 Khi nhân vật đi sát mái đá hoặc nhảy dưới cầu, nguồn sáng trên đầu tự hạ dần trong phạm vi 0,75 m từ mép mái và cách mặt dưới ít nhất 0,17 m khi ở ngay bên dưới. Mô hình đèn vẫn đeo ở hông. Map mới dùng luôn lưới khối và nửa khối đặc của địa hình đã nhập. Không cần bake thêm. Mái trang trí bằng mesh rời ngoài lưới này không tham gia phép dò.
 

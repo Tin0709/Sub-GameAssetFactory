@@ -920,13 +920,23 @@ func check_player_pool(map: Node3D) -> void:
 	check(not lamp.visible and not lamp.shadow_enabled, "Overview keeps the map free of player lighting")
 	map.set_review_view("gameplay")
 	check(lamp.visible and lamp.shadow_enabled, "Gameplay restores the current lighting")
-	for hour: float in [0., 24., 3., 3.75, 4.5, 19.5, 7., 12., 16.5]:
+	var previous := 1.
+	for minute in range(180, 361):
+		var weight: float = profile.player_pool_by_hour.sample(minute / 1440.)
+		check(weight >= 0. and weight <= previous + .000001 and previous - weight < .017,
+			"Player light fades continuously at minute %d" % minute)
+		previous = weight
+	var strength := {0.: 1., 24.: 1., 3.: 1., 3.75: .5, 4.5: .25, 5.25: .1325,
+		6.: 0., 19.5: .5, 7.: 0., 12.: 0., 16.5: 0.}
+	for hour: float in strength:
 		review.set_hour(hour)
-		check(lamp.visible == (hour in [0., 24., 3., 3.75, 19.5]), "Player light respects the biome at %s" % hour)
+		check(lamp.visible == (strength[hour] > 0.) and lamp.shadow_enabled == lamp.visible,
+			"Player light and shadow respect the biome at %s" % hour)
+		check(is_equal_approx(lamp.light_energy, strength[hour] * energy), "Player pool strength at %s" % hour)
 		check(is_equal_approx(graphics._mist_sample.player_light_weight, source * (lamp.light_energy / energy) * profile.player_pool_scatter),
 			"Air follows the lamp fade at %s" % hour)
-		if hour == 3.75 or hour == 19.5:
-			check(is_equal_approx(lamp.light_energy, .5 * energy), "The handoff passes through half strength")
+		if hour == 6.:
+			check(map.get_viewport().positional_shadow_atlas_size == atlas, "Sunrise releases the lamp atlas")
 	check(map.get_viewport().positional_shadow_atlas_size == atlas, "Daylight restores the original atlas")
 	graphics.set_quality(quality)
 	review.set_hour(12.)
