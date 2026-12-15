@@ -1469,6 +1469,10 @@ func _peer_overlaps_probe(peer: CharacterBody3D, center: Vector3, step := Vector
 	return step == Vector3.ZERO or (offset - step).length_squared() > (radius + 0.001) ** 2
 
 func _peer_closes_short_leg(space: PhysicsDirectSpaceState3D, travel: Vector3) -> bool:
+	# With three or more contacts the closest peer is often already touching
+	# the start. Go straight to the sweep instead of paying for both queries.
+	if not _blocked_walk or not _other_walk_blockers.is_empty():
+		return false
 	var step := travel.limit_length(LAB_DETOUR_MIN_LENGTH * 0.6)
 	if step.is_zero_approx():
 		return false

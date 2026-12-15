@@ -1580,6 +1580,7 @@ func check_short_leg_probes() -> void:
 	for chaser: ZOMBIE in [baby, adult]:
 		var peer := adult if chaser == baby else baby
 		var space := chaser.get_world_3d().direct_space_state
+		chaser._blocked_walk = true
 		chaser._prepare_lab_path_sweep(true)
 		var radius := chaser._live_capsule.radius + peer._live_capsule.radius
 		for i in 8:
@@ -1603,8 +1604,15 @@ func check_short_leg_probes() -> void:
 	var origin := baby.global_position + Vector3.UP * (adult._body_height * 0.5)
 	origin -= Vector3.RIGHT * (adult._live_capsule.radius + baby._live_capsule.radius + 0.1)
 	adult._lab_path_sweep.transform = Transform3D(Basis.IDENTITY, origin)
+	var space := adult.get_world_3d().direct_space_state
+	if not adult._peer_closes_short_leg(space, Vector3.RIGHT):
+		failures.append("Expected the live peer to block the side")
+	adult._other_walk_blockers[baby.get_instance_id()] = baby.position
+	if adult._peer_closes_short_leg(space, Vector3.RIGHT):
+		failures.append("Multiple overlapping contacts must use the full sweep")
+	adult._other_walk_blockers.clear()
 	baby.collision_layer = 0
-	if adult._peer_closes_short_leg(adult.get_world_3d().direct_space_state, Vector3.RIGHT):
+	if adult._peer_closes_short_leg(space, Vector3.RIGHT):
 		failures.append("A removed peer kept the flank closed")
 	print("LAB_SHORT_LEGS comparisons=", comparisons)
 	lab.free()
