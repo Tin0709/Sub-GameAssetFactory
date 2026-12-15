@@ -141,6 +141,17 @@ const BUILDINGS := [
 		"spawn": Vector3(1.5, 0.18, 6.5), "overview_size": 49.0,
 		"step_height": 0.6, "jump_speed": 4.9,
 	},
+	{
+		"id": "house_1", "title": "House 1",
+		"file": "building_house_1_v001/House 1.glb", "private_md2": true,
+		"grass_roots": "Grass roots.json", "vertex_tints": true,
+		"spawn": Vector3(2.5, 0.18, 16.5), "overview_size": 56.0,
+		"step_height": 0.6, "jump_speed": 4.9,
+		# Warm pools beneath the seven ochre froglights, in block coordinates relative to the model.
+		"light_height": 3.7,
+		"lights": [Vector4(13,-22.5,5,1.1), Vector4(-6,-11.5,5,1.1), Vector4(13,-11.5,5,1.1),
+			Vector4(0,-5.5,5,1.1), Vector4(-15,-4.5,5,1.1), Vector4(8,6.5,5,1.1), Vector4(-12,11.5,5,1.1)],
+	},
 ]
 
 var clinic: ClinicSource
