@@ -56,6 +56,51 @@ func check_canopy_shape(world) -> void:
 	s.set_hour(12.)
 	world.sync_canopy_player_cue()
 
+func check_canopy_tint(world: Node) -> void:
+	const KEY := &"canopy_cue_tint"
+	var s = world.showcase
+	var cue = world.canopy_player_cue
+	var slider := s._lighting_sliders.get(KEY) as HSlider
+	check(slider != null and slider.editable and slider.value == 1., "Forest night cue tint defaults on")
+	if slider == null:
+		return
+	var biome = s._biome_profile
+	var fallback = biome.duplicate()
+	fallback.canopy_cue_tint_by_hour = null
+	check(fallback.canopy_tint(22., 1.) == Vector3.ONE, "Missing biome curve leaves the source tint alone")
+	check(biome.canopy_tint(0., 1.) == biome.canopy_tint(24., 1.), "Cue tint wraps at midnight")
+	for hour in [0., 4.5, 6., 7., 12., 16.5, 18.5, 19.5, 22.]:
+		s.set_hour(hour)
+		world.sync_canopy_player_cue()
+		var expected: Vector3 = biome.canopy_tint(hour, 1.)
+		check((expected == Vector3.ONE) == (hour >= 7. and hour <= 16.5), "Preserve daytime tint at %s" % hour)
+		check(cue.cue_tint == expected, "Cue follows the biome at %s" % hour)
+		for mat in cue._cue_materials:
+			check(mat.get_shader_parameter("cue_tint") == expected, "Both skins receive the same night tint")
+	var coverage := Vector2(cue.opacity_weight, world.grove.player_cue_weight)
+	slider.drag_started.emit()
+	slider.value = .5
+	slider.drag_ended.emit(true)
+	check(cue.cue_tint.is_equal_approx(Vector3.ONE.lerp(biome.canopy_cue_tint, .5)), "Half tint blends in linear RGB")
+	s._settings._undo_last()
+	check(slider.value == 1. and cue.cue_tint == biome.canopy_cue_tint, "Undo restores the cue tint")
+	var path := "user://test-canopy-tone-%s.cfg" % OS.get_process_id()
+	check(s.save_lighting_mix(path) == OK, "Save canopy tint")
+	slider.value = 0.
+	check(cue.cue_tint == Vector3.ONE and coverage == Vector2(cue.opacity_weight, world.grove.player_cue_weight),
+		"Disabling tint preserves opacity and the tree opening")
+	check(s.load_lighting_mix(path) == OK and slider.value == 1., "Reload canopy tint")
+	var cfg := ConfigFile.new()
+	if cfg.load(path) == OK:
+		cfg.set_value("recipe", "version", 273)
+		cfg.erase_section_key("strengths", String(KEY))
+		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and slider.value == 0.,
+			"Earlier recipes preserve their original night color")
+	DirAccess.remove_absolute(path)
+	s.set_lighting_scale(KEY, 1.)
+	s.set_hour(12.)
+	world.sync_canopy_player_cue()
+
 func check_canopy_contact(world: Node) -> void:
 	# Three points along the same Forest crown. Freeze the pose and change
 	# only proxy opacity so wind, lighting and the tree opening stay identical.
@@ -309,6 +354,7 @@ func run() -> void:
 		"Repeat selection uses the same rig")
 	if mobile and world.canopy_player_cue.available(world):
 		check_canopy_shape(world)
+		check_canopy_tint(world)
 		await check_canopy_contact(world)
 	finish(world)
 
