@@ -1400,7 +1400,7 @@ func _update_fixture(time: float) -> void:
 	var curve := _profile.path_fixture_by_hour
 	var phase := clampf(curve.sample(time), 0., 1.) if curve != null and _world.look.stage == 2 else 0.
 	var lamp_wanted: bool = _world.biome_path_lamp_xz.is_finite() and curve != null and _world.look.stage == 2
-	var compression := _profile.lamp_highlight_compression * _world.showcase._lighting_scale(&"lamp_highlights") \
+	var compression: float = _profile.lamp_highlight_compression * _world.showcase._lighting_scale(&"lamp_highlights") \
 		if lamp_wanted and not _world.showcase._balanced_preview else 0.
 	var lamp_active := _path_lamppost.update(_world, lamp_wanted, phase, _profile.path_fixture_energy, compression)
 	var anchor: Vector2 = _world.biome_path_fixture_xz
