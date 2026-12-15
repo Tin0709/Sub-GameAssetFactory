@@ -370,6 +370,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"sun_course_adjustment": ["Hướng nắng sáng và chiều", 1.],
 	&"day_shadow_shape": ["Độ sâu và mép bóng ban ngày", 1.],
 	&"portable_shadow_edge": ["Độ mềm mép bóng theo giờ", 1.],
+	&"portable_shadow_grid": ["Ổn định bóng khi nắng di chuyển", 1.],
 	&"sunrise_key_response": ["Nắng chuyển lúc bình minh", 1.],
 	&"sunrise_elevation": ["Góc nắng rạng sáng", 1.],
 	&"forest_accents": ["Forest glow accents", 1.375],
@@ -436,7 +437,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 270
+const LIGHTING_MIX_VERSION := 271
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -4014,6 +4015,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 270 and effect == &"actor_sun_return":
 			missing_value = 0.
+		if version < 271 and effect == &"portable_shadow_grid":
+			missing_value = 0.
 		if version < 73 and effect == &"twilight_crown":
 			missing_value = 0.
 		if version < 74 and effect == &"twilight_ground_ambient":
@@ -4197,7 +4200,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect in [&"lantern", &"lantern_air", &"lantern_rise", &"lantern_terrain_shadow", &"night_leaf_lamp_shoulder"] and level.biome_controller != null:
 		level.biome_controller.refresh_player_pool()
 		return
-	if changed_effect in [&"portable_shadow_edge", &"portable_leaf_opening", &"portable_moon_balance"]:
+	if changed_effect in [&"portable_shadow_edge", &"portable_shadow_grid", &"portable_leaf_opening", &"portable_moon_balance"]:
 		if level.biome_controller != null:
 			level.biome_controller.refresh()
 		return
@@ -5672,7 +5675,7 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 	_build_lighting_presets(box, true)
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
 		if effect in [&"actor_ground_light", &"actor_sun_return", &"mist_midground_clearance", &"day_shadow_shape", &"portable_shadow_edge",
-				&"portable_stone_penumbra", &"portable_terrain_irradiance", &"portable_wall_sky_tint",
+				&"portable_shadow_grid", &"portable_stone_penumbra", &"portable_terrain_irradiance", &"portable_wall_sky_tint",
 				&"portable_leaf_opening", &"portable_moon_balance"]:
 			continue
 		if effect == &"sun_course_adjustment" and (_biome_profile == null or not _biome_profile.has_afternoon_zenith_pacing()):

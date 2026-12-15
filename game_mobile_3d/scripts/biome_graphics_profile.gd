@@ -60,6 +60,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var shadow_edge_blur_by_hour: Curve
 ## Strength of world-space shadow radius stabilization while zooming, by normalized hour.
 @export var shadow_zoom_stability_by_hour: Curve
+## Shadow grid roll in degrees around the light axis by normalized hour.
+## Use a shallow angle on block layouts. Keep both ends of the day equal.
+@export var shadow_grid_roll_by_hour: Curve
 ## Default strength of twilight diffuse attenuation on terrain and grass receivers that support it.
 @export_range(0., 1., .01) var twilight_ground_shade_strength := 1.
 ## Daylight caster adjustment for maps with the grass lighting adapter.

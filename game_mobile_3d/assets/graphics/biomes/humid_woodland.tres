@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=39 format=3]
+[gd_resource type="Resource" load_steps=40 format=3]
 
 [ext_resource type="Curve" path="res://assets/graphics/biomes/grass_blade_daylight.tres" id="blade_hours"]
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
@@ -45,6 +45,11 @@ point_count = 8
 [sub_resource type="Curve" id="WoodlandShadowEdge"]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.239583333, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.32), 0.0, 0.0, 0, 0, Vector2(0.354166667, 0.32), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.604166667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.16), 0.0, 0.0, 0, 0, Vector2(0.708333333, 0.16), 0.0, 0.0, 0, 0, Vector2(0.75, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 10
+
+[sub_resource type="Curve" id="WoodlandShadowGridRoll"]
+max_value = 15.0
+_data = [Vector2(0.208333333, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 7), 0.0, 0.0, 0, 0, Vector2(0.34375, 7), 0.0, 0.0, 0, 0, Vector2(0.416666667, 0), 0.0, 0.0, 0, 0, Vector2(0.541666667, 0), 0.0, 0.0, 0, 0, Vector2(0.614583333, 7), 0.0, 0.0, 0, 0, Vector2(0.701388889, 7), 0.0, 0.0, 0, 0, Vector2(0.760416667, 0), 0.0, 0.0, 0, 0]
+point_count = 8
 
 [sub_resource type="Curve" id="WoodlandShadowZoom"]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.239583333, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 1), 0.0, 0.0, 0, 0, Vector2(0.354166667, 1), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.604166667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 1), 0.0, 0.0, 0, 0, Vector2(0.708333333, 1), 0.0, 0.0, 0, 0, Vector2(0.75, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
@@ -171,6 +176,7 @@ day_shadow_opacity_mix = 0.4
 day_shadow_blur_gain = 0.35
 shadow_edge_blur_by_hour = SubResource("WoodlandShadowEdge")
 shadow_zoom_stability_by_hour = SubResource("WoodlandShadowZoom")
+shadow_grid_roll_by_hour = SubResource("WoodlandShadowGridRoll")
 surface_sun_gain_by_hour = SubResource("WoodlandSurfaceSun")
 local_diffuse_strength = 0.35
 local_diffuse_by_hour = SubResource("DiffuseHours")

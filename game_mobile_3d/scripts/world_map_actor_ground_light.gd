@@ -20,6 +20,10 @@ var _world_environment: WorldEnvironment
 var _sun: DirectionalLight3D
 var _sun_gain := 0.
 var _sun_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
+var _sun_hour := 0.
+var _sampled_hour := INF
+var _sun_sample_position := Vector3.INF
+var _shade := 0.
 var _receivers: Array[MeshInstance3D]
 var _spots: Array[OmniLight3D]
 var _targets: Array[Dictionary] = [{}, {}]
@@ -80,9 +84,11 @@ func set_power(power: float) -> void:
 	set_physics_process(receives)
 
 
-func set_sun_gain(gain: float) -> void:
+func set_sun_gain(gain: float, hour: float) -> void:
+	_sun_hour = hour
 	_sun_gain = clampf(gain, 0., 1.5) if supported and is_finite(gain) else 0.
 	if _sun_gain == 0.:
+		_sampled_hour = INF
 		_sun_return.fill(Vector3.ZERO)
 
 
@@ -167,11 +173,13 @@ func _sample_light_return(target: Dictionary, lamp: OmniLight3D, gain: float) ->
 func _sample_sun_return(sole: Vector3) -> void:
 	_sun_return.fill(Vector3.ZERO)
 	if not _sun.shadow_enabled or not _sun.is_visible_in_tree() or _sun.light_energy <= 0.:
+		_sampled_hour = INF
 		return
 	# Probe the local terrain along the actual key direction. Avoid the invisible
 	# physics border and avoid counting the character itself as a caster.
 	var direction := _sun.global_basis.z.normalized()
 	if direction.y <= 0.:
+		_sampled_hour = INF
 		return
 	var ray := direction * 24.
 	var terrain = _world.geometry
@@ -180,10 +188,21 @@ func _sample_sun_return(sole: Vector3) -> void:
 	var shade := .5 if terrain.terrain_blocks_segment(chest, chest + ray) else 0.
 	if terrain.terrain_blocks_segment(head, head + ray):
 		shade += .5
-	if shade == 0.:
+	# Both rays can cross the same column in one tick while a soft shadow
+	# takes minutes of game time to cross the body. Ease only this coverage.
+	# Physics can sample the same render frame twice on a slow device.
+	# Keep a small real-time floor so pausing the clock still settles.
+	var minutes := (_sun_hour - _sampled_hour) * 60.
+	if minutes >= 0. and minutes < 1. and sole.distance_squared_to(_sun_sample_position) < .00001:
+		_shade = lerpf(_shade, shade, 1. - exp(-maxf(minutes, .02) / 2.4))
+	else:
+		_shade = shade
+	_sampled_hour = _sun_hour
+	_sun_sample_position = sole
+	if _shade < .001:
 		return
 	var key := _sun.light_color.srgb_to_linear()
-	var strength := minf(.48, _sun_gain * direction.y * _sun.light_energy) * shade
+	var strength := minf(.48, _sun_gain * direction.y * _sun.light_energy) * _shade
 	for i in _targets.size():
 		var target := _targets[i]
 		if target.is_empty() or target.has("normal"):

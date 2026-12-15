@@ -337,6 +337,8 @@ var _idle_audio_phase := 0.0
 var _idle_audio_period := 0.0
 var _crowd_slot := 0
 var _blocked_walk := false
+var _last_wall_motion := Vector3.ZERO
+var _last_wall_motion_tick := -2
 var _blocking_zombie_id := 0
 var _blocking_position := Vector3.ZERO
 var _blocking_peer_id := 0
@@ -752,7 +754,7 @@ func _physics_process(delta: float) -> void:
 			_limit_peer_rebound(position_now, travel, delta)
 		move_and_slide()
 		# Verify flat-floor support independently of the current combat animation.
-		if crowd and not pushed and controlled_time == delta and velocity.y <= 0.0 and not is_on_floor():
+		if in_lab and not pushed and controlled_time == delta and velocity.y <= 0.0 and not is_on_floor():
 			_recover_crowd_floor()
 		_blocked_walk = crowd_walking and is_on_floor() and is_on_wall() \
 			and get_real_velocity().slide(Vector3.UP).length_squared() < BLOCKED_WALK_MAX_SPEED_SQUARED
@@ -782,6 +784,19 @@ func _physics_process(delta: float) -> void:
 		_background_sample_seconds = 0.0
 
 func _limit_peer_rebound(position_now: Vector3, travel: Vector3, delta: float) -> void:
+	# Two opposing contacts may consume all slides and send a walker right
+	# back to its previous position. Yield one step only after a real reversal.
+	var motion := get_real_velocity().slide(Vector3.UP)
+	if motion.length_squared() > STALLED_GAIT_CLEAR_SPEED_SQUARED:
+		var tick := Engine.get_physics_frames()
+		var reversed := tick == _last_wall_motion_tick + 1 and motion.dot(travel) < 0.0 \
+				and (motion + _last_wall_motion).length_squared() < STALLED_GAIT_CLEAR_SPEED_SQUARED
+		_last_wall_motion_tick = tick
+		_last_wall_motion = motion
+		if reversed and get_slide_collision_count() >= max_slides and _pinched_by_living_peers():
+			velocity.x = 0.0
+			velocity.z = 0.0
+			return
 	# Two walkers can both reclaim the entire gap opened by collision recovery
 	# on the previous tick. Share that gap and preserve motion along the contact.
 	var normal := get_wall_normal()
@@ -799,6 +814,16 @@ func _limit_peer_rebound(position_now: Vector3, travel: Vector3, delta: float) -
 	var share := maxf(safe_margin, gap * 0.5) / delta
 	if inward > share:
 		velocity += normal * (inward - share)
+
+func _pinched_by_living_peers() -> bool:
+	var hit := get_slide_collision(0)
+	# Require at least 120 degrees between the two contact normals.
+	if hit.get_collision_count() < 2 or hit.get_normal(0).dot(hit.get_normal(1)) >= -0.5:
+		return false
+	var a := hit.get_collider(0) as CharacterBody3D
+	var b := hit.get_collider(1) as CharacterBody3D
+	return a != null and b != null and a != b and a.get_script() == get_script() and b.get_script() == get_script() \
+			and (a.collision_layer & b.collision_layer & LIVING_ZOMBIE_LAYER) != 0
 
 func _background_pose_tick() -> bool:
 	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / LAB_BACKGROUND_POSE_HZ))

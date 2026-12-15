@@ -266,6 +266,12 @@ Preset **Rìa rừng ẩm** mở rộng vùng chuyển ở mép bóng nắng b�
 
 **Shadow Zoom Stability By Hour** giữ bề rộng mép bóng gần như ổn định theo mét khi cuộn zoom, tính từ góc chơi mặc định 14,5 m. Dùng cùng thanh **Độ mềm mép bóng theo giờ** để điều chỉnh. Rìa rừng ẩm bật ở các pha nắng sáng và chiều. Có thể dùng curve này trên mọi map chạy Forward Mobile với camera trực giao và một cascade bóng định hướng. Khi thiếu curve, map dùng bán kính lọc đã đặt theo giờ.
 
+**Ổn định bóng khi nắng di chuyển** nằm trong **Cài đặt → Đồ họa bản đồ**. Để thấy khác biệt, đứng ở rìa bóng của mái nhà, cột hoặc bậc dài, đặt giờ 16:00 rồi cho đồng hồ chạy. So sánh 0% và 100% trên cùng đoạn thời gian. Quan sát lúc mép bóng lướt qua mặt nhân vật. Ảnh tĩnh ở hai mức trông rất gần nhau.
+
+Với map nhập, chọn **Rìa rừng ẩm** hoặc đặt **Shadow Grid Roll By Hour** trong biome. Trục X là giờ chia 24, trục Y là góc xoay lưới bóng theo độ quanh hướng chiếu sáng. Rìa rừng ẩm tăng dần từ 0° lúc 05:00 lên 7° lúc 07:00, giữ đến 08:15 và về 0° lúc 10:00. Chiều tăng từ 13:00 đến 14:45, giữ 7° đến 16:50 rồi về 0° lúc 18:15. Khi tinh chỉnh, kiểm cả hai đoạn chuyển và tránh góc thay đổi nhanh khi bóng gần đứng yên.
+
+Hiệu ứng dùng lại shadow map trực giao của đèn chính trên Godot Mobile, thứ tự xoay YXZ. Giữ hướng nắng, bán kính lọc, độ đậm và độ phân giải bóng. Map mới không cần bake. Biome thiếu đường cong giữ góc gốc. Bản lưu trước v271 thiếu thanh này dùng 0%. Hỗ trợ Undo và lưu preset.
+
 Map Litematica áp dụng khi chọn **Rìa rừng ẩm** hoặc preset riêng có **Shadow Edge Blur By Hour**. Đường cong dùng giờ chia cho 24 trên trục ngang và phần tăng bán kính trên trục dọc. Hiệu chỉnh dùng trực tiếp shadow map của layout đang mở, kể cả map chưa có bake ánh sáng. Map có bake mép bóng phù hợp tiếp tục dùng được thanh **Mép bóng đá buổi chiều** để điều chỉnh riêng phần bù cục bộ. Preset đã lưu trước v259 thiếu thanh mới mở ở 0% để giữ diện mạo đã lưu.
 
 Ở mức **Đầy đủ**, map có bake mép bóng hợp lệ sẽ chuẩn bị shader đá lúc nạp map. Nếu có thêm bake ánh trời địa hình, bước chuẩn bị bao gồm biến thể nhận ánh trời đó. Điều này giảm độ khựng khi đến giờ hiệu ứng hoặc bật thanh **Mép bóng đá buổi chiều** lần đầu.
@@ -394,6 +400,14 @@ Kiểm tra lúc 19:30 và 22:00, đi quanh vật cản, đổi thời tiết và
 **Ánh hắt từ nền** trong preset Rìa rừng ẩm dùng hai nguồn khuếch tán dành cho nhân vật portable. Khi mẫu ở xa rơi xuống một tầng thấp, hệ thống tìm mặt ngang gần cao độ chân hơn. Nếu phía đó thiếu điểm nền và có vách gần, hệ thống lấy nguồn nhẹ từ vách, giảm cường độ ở khoảng cách gần và chuyển dần khi nhân vật đi qua bậc. Mức Nhẹ và mốc trưa của preset giữ đường xử lý trước đó. Dùng thanh ở mục **Đồ họa bản đồ** để điều chỉnh.
 
 Trong Inspector của preset, **Actor Ground Light By Hour** tăng nhẹ ánh hắt lúc 19:30 và 22:00 để mặt và thân còn chi tiết trong vùng tối. Hiệu ứng lấy mẫu địa hình trực tiếp nên map Litematica mới dùng được ngay khi chọn Rìa rừng ẩm.
+
+### Nắng hắt vào vùng râm
+
+Với map Litematica, chọn **Rìa rừng ẩm** và mức **Đầy đủ** trên Godot Mobile. Đứng dưới mái, gần khoảng đất có nắng lúc 07:00 hoặc 16:30. Trong **Cài đặt → Đồ họa bản đồ**, giữ **Ánh hắt từ nền** ở 100% và thử kéo **Nắng hắt vào vùng râm** từ 0% đến 100%. So sánh mặt và thân nhân vật ở cùng góc máy khi trời quang và khi mây 75%. Đi ra nắng hoặc vào sâu dưới mái để kiểm tra ánh hắt giảm đi. Mốc 12:00 và ánh đèn ban đêm giữ nguyên. Thanh này hỗ trợ hoàn tác và lưu preset. Bản lưu trước v270 thiếu trường mới sẽ dùng 0%.
+
+Để dùng trên biome khác, thêm hai đường cong **Actor Ground Light By Hour** và **Actor Sun Return By Hour** với trục thời gian bằng giờ chia 24. Đặt đường thứ hai về 0 khi nguồn chính là ánh trăng. Nếu thiếu đường thứ hai, biome chỉ dùng ánh hắt sẵn có. Forest có nhánh vật liệu nhân vật riêng. Mức Cân bằng giữ ánh hắt nền và bỏ phép thử nắng. Mức Nhẹ bỏ cả hai.
+
+Hai nguồn khuếch tán hiện có lấy màu từ đất, cỏ hoặc đá gần chân khi đầu hoặc ngực bị che nắng. Hệ thống kiểm tra đường tới mặt trời trong phạm vi 24 m và đường từ nền về ngực trên lưới nửa khối của layout. Không cần bake riêng. Lưới chỉ xét địa hình đặc, nên tán lá, vật thể động và bóng xa có thể khác bóng hiển thị. Khi đứng yên, độ che thay đổi dần theo giờ để giảm nhảy sáng ở mép cột.
 
 ## Nhịp lên đèn khi trời tối
 

@@ -1373,6 +1373,11 @@ func check_offset_door_routes() -> void:
 
 
 func run() -> void:
+	if "--packed-crossing" in OS.get_cmdline_user_args():
+		await check_packed_crossing()
+		print("LAB_PACKED_CROSSING failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--passing-roamers" in OS.get_cmdline_user_args():
 		await check_passing_roamers()
 		print("LAB_PASSING_ROAMERS failures=", failures)
@@ -1536,6 +1541,7 @@ func run() -> void:
 	await check_lethal_blocker_release(false)
 	await check_lethal_blocker_release(true)
 	await check_passing_roamers()
+	await check_packed_crossing()
 	await check_compound_detour()
 	await check_mixed_blocker_escape(false)
 	await check_mixed_blocker_escape(true)
@@ -1923,6 +1929,84 @@ func check_paired_blocker_release() -> void:
 		failures.append("After release the chaser should advance and land a normal hit")
 	print("LAB_PAIRED_BLOCKER skipped=", skipped, " pose_steps=", pose_steps, " woke=", woke,
 		" progress_m=", progress, " hits=", hits)
+	lab.free()
+	await physics_frame
+
+func check_packed_crossing() -> void:
+	# Five neighbors from the open arena replay. The two stationary adults
+	# represent the front row. Two babies close in behind the moving adult.
+	var offsets: Array[Vector3] = [
+		Vector3(1.152094, 0.00094, 1.08038), Vector3(2.344148, 0.00094, 0.70283),
+		Vector3(2.623272, 0.00094, -0.11160), Vector3(1.827984, 0.00094, 1.147728),
+		Vector3(2.250049, 0.00094, 1.410476),
+	]
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player.set_physics_process(false)
+	var group := lab.get_node("Zombies")
+	var actors: Array[ZOMBIE] = []
+	for i in offsets.size():
+		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, i >= 3):
+			failures.append("Could not spawn the mixed crossing")
+			lab.free()
+			return
+		var actor := group.get_child(i) as ZOMBIE
+		actor.position = Vector3(20 + 2 * i, 0.01, 20)
+		actor._roam_wait = 100.0
+		actors.append(actor)
+	for i in 76:
+		await physics_frame
+	var walker := actors[1]
+	for actions in [false, true]:
+		group.set_actions_stuff_animation(actions)
+		var worst_backtrack := 0.0
+		var least_progress := INF
+		var peak_overlap := 0.0
+		for trial in 12:
+			var orientation := Basis(Vector3.UP, TAU * trial / 12.0)
+			for i in actors.size():
+				var actor := actors[i]
+				actor.set_physics_process(false)
+				actor.position = orientation * offsets[i]
+				actor._clear_chase_detour()
+				actor._standing_while_blocked = false
+				actor._blocked_walk = false
+				actor._target_aggressive = true
+				actor._target_visible = true
+				actor.animation.play(actor._living_clip(ZOMBIE.IDLE), 0)
+				actor.animation.advance(0)
+			lab.player.position = orientation * Vector3(0.673, 0, -3.732)
+			await physics_frame
+			for actor in actors:
+				actor.velocity = Vector3.DOWN
+				actor.move_and_slide()
+			await physics_frame
+			for i in [1, 3, 4]:
+				actors[i].set_physics_process(true)
+			var start := walker.position
+			var previous := start
+			var distance := 0.0
+			for i in 14:
+				lab.player.position += orientation * Vector3(0.016, 0, -0.115)
+				await physics_frame
+				distance += (walker.position - previous).slide(Vector3.UP).length()
+				previous = walker.position
+				var radii := walker._live_capsule.radius + actors[3]._live_capsule.radius
+				peak_overlap = maxf(peak_overlap, radii - walker.position.distance_to(actors[3].position))
+			var net := (walker.position - start).slide(Vector3.UP).length()
+			worst_backtrack = maxf(worst_backtrack, distance - net)
+			for i in [0, 2, 3, 4]:
+				actors[i].set_physics_process(false)
+				actors[i].position = Vector3(20 + 2 * i, 0.001, 20)
+			for i in 13:
+				await physics_frame
+			least_progress = minf(least_progress, walker.position.distance_to(previous))
+		if worst_backtrack > 0.06 or least_progress < 0.55 or peak_overlap > 0.02:
+			failures.append("Mixed contact must settle and release promptly (A&S=%s)" % actions)
+		print("LAB_MIXED_CROSS actions=", actions, " backtrack=", worst_backtrack,
+			" release=", least_progress, " overlap=", peak_overlap)
 	lab.free()
 	await physics_frame
 

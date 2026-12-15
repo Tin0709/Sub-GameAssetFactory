@@ -319,7 +319,10 @@ func verify() -> void:
 	check(light.light_color.is_equal_approx(profile.noon_sun_color), "Authored Noon remains unchanged")
 	check(env.fog_light_color.is_equal_approx(profile.noon_fog_color), "Noon fog retains its anchor")
 	verify_portable_ambient_tint(world, profile, light, env)
+	verify_shadow_grid(world, light)
+	world.showcase.set_lighting_scale(&"portable_shadow_grid", 0.)
 	verify_portable_sun_course(world, light, env)
+	world.showcase.set_lighting_scale(&"portable_shadow_grid", 1.)
 	verify_portable_day_shadows(world, profile, light, env)
 	verify_portable_shadow_edge(world, light, env)
 	verify_portable_shadow_zoom(world, light)
@@ -523,6 +526,32 @@ func verify_portable_ambient_tint(world: Node, profile: Resource, light: Directi
 		and is_equal_approx(profile.moon_balance_weight(3.75, 1.), .5),
 		"Moon color fades into both the evening and dawn tracks")
 
+
+func verify_shadow_grid(world: Node, light: DirectionalLight3D) -> void:
+	var review = world.showcase
+	var slider := review._settings._widgets.get("portable_shadow_grid") as HSlider
+	if not world.biome_controller._mobile_renderer:
+		check(slider == null, "Non-mobile fallback omits shadow grid adjustment")
+		return
+	check(slider != null and slider.editable and slider.value == 1., "Woodland enables shadow stability")
+	if slider == null:
+		return
+	for h: float in [0., 5., 6., 7., 9., 12., 14., 16.5, 17.5, 19.5, 22.]:
+		review.set_hour(h)
+		var angle := light.rotation_degrees.z
+		var direction := light.global_basis.z
+		var settings := [light.shadow_blur, light.shadow_opacity, light.light_color, light.light_energy]
+		slider.drag_started.emit()
+		slider.value = 0.
+		slider.drag_ended.emit(true)
+		var active := h in [6., 7., 9., 14., 16.5, 17.5]
+		check((absf(angle - light.rotation_degrees.z) > .001) == active, "Shadow grid schedule at %s" % h)
+		check(direction.distance_to(light.global_basis.z) < .000001
+			and settings == [light.shadow_blur, light.shadow_opacity, light.light_color, light.light_energy],
+			"Changing sample axes preserves light direction, energy, color and shadow softness")
+		review._settings._undo_last()
+		world.biome_controller.refresh()
+		check(slider.value == 1. and is_equal_approx(light.rotation_degrees.z, angle), "Grid undo never accumulates")
 
 func verify_portable_sun_course(world: Node, light: DirectionalLight3D, env: Environment) -> void:
 	const EFFECT := &"sun_course_adjustment"

@@ -689,6 +689,18 @@ func compositor_programs(mist: CompositorEffect, finish: CompositorEffect) -> Di
 
 
 func check_mist_blockers(geometry: Node3D, source: Vector3) -> void:
+	# Trace through the topmost occupied half cell in the imported layout.
+	var top := Vector3i(0, -2147483648, 0)
+	for cell: Vector3i in geometry._occupied_halves:
+		if cell.y > top.y:
+			top = cell
+	var surface: Vector3 = geometry._offset + Vector3(top.x + .5, (top.y + 1) * .5, top.z + .5)
+	var above := geometry.to_global(surface + Vector3.UP)
+	var below := geometry.to_global(surface - Vector3.UP * .01)
+	check(geometry.terrain_blocks_segment(above, below)
+		and geometry.terrain_blocks_segment(below, above), "Sun and return rays detect a solid half cell either way")
+	check(not geometry.terrain_blocks_segment(above, geometry.to_global(surface + Vector3.UP * .01))
+		and not geometry.terrain_blocks_segment(above, above), "Sun queries stop at the receiver")
 	# Compare each sliding window to the uncompressed half-blocks, including
 	# movement in both vertical directions and a teleport without overlap.
 	var offsets := [Vector3.ZERO, Vector3(1, 1, -1), Vector3(-1, -2, 1), Vector3(14, 0, 0)]
@@ -791,7 +803,29 @@ func check_player_pool(map: Node3D) -> void:
 			and is_equal_approx(ground._player_pool_gain, profile.actor_player_pool_return),
 			"Biome curve fills the missing moonlight without changing direct light or the default")
 		profile.lantern_ground_return_by_hour = original_track
+		var sunlight: HSlider = graphics._actor_sun_slider
+		check(sunlight != null and sunlight.editable and ground._sun_gain == 0.,
+			"Woodland keeps the sunset handoff independent of reflected sunlight")
+		for hour in [7., 16.5]:
+			review.set_hour(hour)
+			var full_gain: float = ground._sun_gain
+			var fill: float = ground._power
+			review.set_lighting_scale(&"actor_sun_return", .5)
+			check(full_gain > 0. and is_equal_approx(ground._sun_gain, full_gain * .5)
+				and ground._power == fill, "Sun slider affects only the directional return")
+			review.set_lighting_scale(&"actor_sun_return", 1.)
+		graphics.set_quality(graphics.Quality.BALANCED)
+		check(ground._sun_gain == 0. and ground._power > 0. and not sunlight.editable,
+			"Balanced retains sky fill without tracing sunlight")
+		graphics.set_quality(graphics.Quality.FULL)
+		review.set_lighting_scale(&"actor_ground_light", 0.)
+		check(ground._sun_gain == 0. and not sunlight.editable, "Disabling receivers also disables sunlight")
+		review.set_lighting_scale(&"actor_ground_light", 1.)
+		check(ground._sun_gain > 0. and sunlight.editable, "Restoring receivers restores sunlight")
+		review.set_hour(12.)
+		check(ground._sun_gain == 0., "Approved noon stays unchanged")
 		review.set_hour(22.)
+		check(ground._sun_gain == 0., "Moonlight cannot drive the sunlight response")
 		review.set_lighting_scale(&"actor_ground_light", 0.)
 		check(ground._player_pool_gain == 0. and lamp.visible, "Ground comparison keeps direct lighting")
 		review.set_lighting_scale(&"actor_ground_light", 1.)
@@ -924,6 +958,8 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_lighting_scale(&"portable_leaf_opening", .55)
 	review.set_lighting_scale(&"portable_moon_balance", .75)
 	review.set_lighting_scale(&"lantern_air", .65)
+	review.set_lighting_scale(&"actor_sun_return", .45)
+	review.set_lighting_scale(&"portable_shadow_grid", .65)
 	check(review.save_lighting_mix(recipe_path) == OK, "Portable mix saves to a test slot")
 	graphics.set_profile(MEADOW)
 	graphics.set_quality(graphics.Quality.ESSENTIAL)
@@ -935,9 +971,13 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_lighting_scale(&"portable_leaf_opening", .25)
 	review.set_lighting_scale(&"portable_moon_balance", .35)
 	review.set_lighting_scale(&"lantern_air", .5)
+	review.set_lighting_scale(&"actor_sun_return", .8)
+	review.set_lighting_scale(&"portable_shadow_grid", .3)
 	review.set_hour(19.5)
 	var before: Dictionary = review._mix_snapshot(true)
 	check(review.load_lighting_mix(recipe_path) == OK, "Portable mix loads from a test slot")
+	check(is_equal_approx(review._lighting_scale(&"actor_sun_return"), .45), "Sunlight survives a recipe round trip")
+	check(is_equal_approx(review._lighting_scale(&"portable_shadow_grid"), .65), "Recipe restores shadow grid strength")
 	check(graphics._profile == woodland and graphics.quality == graphics.Quality.BALANCED,
 		"Loading a portable mix restores its selectable biome and quality")
 	check(is_equal_approx(review._lighting_scale(&"sky_blend"), .6), "Mix restores sky blend strength")
@@ -955,6 +995,8 @@ func check_portable_recipe(map: Node3D) -> void:
 	review._remember_mix_edit(before)
 	review._settings._undo_last()
 	check(graphics._profile == MEADOW and graphics.quality == graphics.Quality.ESSENTIAL
+		and is_equal_approx(review._lighting_scale(&"actor_sun_return"), .8)
+		and is_equal_approx(review._lighting_scale(&"portable_shadow_grid"), .3)
 		and is_equal_approx(review._lighting_scale(&"night_leaf_lamp_shoulder"), .15)
 		and is_equal_approx(review._lighting_scale(&"portable_leaf_opening"), .25)
 		and is_equal_approx(review._lighting_scale(&"portable_moon_balance"), .35)
@@ -973,6 +1015,14 @@ func check_portable_recipe(map: Node3D) -> void:
 	check(config.save(recipe_path) == OK and review.load_lighting_mix(recipe_path) == OK
 		and graphics._profile == MEADOW and graphics.quality == graphics.Quality.ESSENTIAL,
 		"Slider-only recipes keep their original behavior")
+	config.set_value("recipe", "version", 270)
+	config.erase_section_key("strengths", "portable_shadow_grid")
+	check(config.save(recipe_path) == OK and review.load_lighting_mix(recipe_path) == OK
+		and review._lighting_scale(&"portable_shadow_grid") == 0., "Old recipes retain their original shadow alignment")
+	config.set_value("recipe", "version", 269)
+	config.erase_section_key("strengths", "actor_sun_return")
+	check(config.save(recipe_path) == OK and review.load_lighting_mix(recipe_path) == OK
+		and review._lighting_scale(&"actor_sun_return") == 0., "Earlier recipes keep the original shaded face")
 	config.set_value("recipe", "version", 260)
 	config.erase_section_key("strengths", "portable_moon_balance")
 	config.erase_section_key("strengths", "grass_blade_color")

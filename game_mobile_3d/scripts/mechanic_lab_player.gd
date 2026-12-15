@@ -49,6 +49,7 @@ const CROWD_STALL_SECONDS := 0.10
 const CROWD_MAX_STALL_SECONDS := 0.26
 const CROWD_ESCAPE_MIN_SPEED := 0.20
 const CROWD_MIN_SUPPORT_DOT := 0.02
+const CROWD_GLANCE_ANGLE := deg_to_rad(1.0)
 const FLOOR_ANGLE_TOLERANCE := 0.01
 
 var auto_step_enabled := false
@@ -462,20 +463,28 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 			auto_step_enabled and allow_step and not free_descent and _crowd_support.is_zero_approx() \
 				and (_auto_step.active or following_intent),
 			STEP_MIN_HEIGHT, STEP_MAX_HEIGHT, STEP_DURATION)
-	# Two rounded mob capsules can register both floor and wall. Let directed
-	# movement use the normal contact slide while the side contacts are mobs.
-	var slide_off_crowd := not free_descent and floor_block_on_wall and velocity.y <= 0.0 \
-		and not intent.is_zero_approx() and _has_crowd_walls_only()
+	var on_crowd := not _crowd_support.is_zero_approx()
+	var crowd_slide := not free_descent and floor_block_on_wall and velocity.y <= 0.0 \
+		and not intent.is_zero_approx() and (on_crowd or (allow_step and not stepping and has_ground_support())) \
+		and _has_crowd_walls_only()
+	var slide_angle := wall_min_slide_angle
 	var movement_mask := collision_mask
 	if free_descent:
 		collision_mask = movement_mask & ~LabZombie.LIVING_ZOMBIE_LAYER
-	if slide_off_crowd:
+	elif crowd_slide and on_crowd:
+		# Adjacent capsules can register both floor and wall when landing on heads.
 		floor_block_on_wall = false
+	elif crowd_slide:
+		# On terrain retain solid contact, but let a shallow tangent build around
+		# the capsule. A small dead zone keeps a dead-centre approach stable.
+		wall_min_slide_angle = minf(slide_angle, CROWD_GLANCE_ANGLE)
 	move_and_slide()
 	if free_descent:
 		collision_mask = movement_mask
-	if slide_off_crowd:
+	elif crowd_slide and on_crowd:
 		floor_block_on_wall = true
+	elif crowd_slide:
+		wall_min_slide_angle = slide_angle
 	if uses_step:
 		_auto_step.after_move(self, stepping)
 	_crowd_support = Vector3.ZERO if free_descent else _crowd_support_direction()
@@ -558,7 +567,7 @@ func _has_crowd_wall_contact() -> bool:
 	return false
 
 func _has_crowd_walls_only() -> bool:
-	if _crowd_support.is_zero_approx() or not is_on_wall():
+	if not is_on_wall():
 		return false
 	var floor_limit := cos(floor_max_angle + FLOOR_ANGLE_TOLERANCE)
 	var crowd_wall := false

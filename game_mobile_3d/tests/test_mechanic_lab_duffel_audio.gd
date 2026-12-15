@@ -37,6 +37,55 @@ func energy(cap: AudioEffectCapture) -> float:
 func silent() -> bool:
 	return not cloth._voices.any(func(v): return v.playing)
 
+func check_wall_strides(lab) -> void:
+	var wall := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(48.0, 3.0, 0.45)
+	collider.shape = box
+	wall.add_child(collider)
+	lab.add_child(wall)
+	wall.position = Vector3(0, 1.5, 2)
+	for yaw: float in [0.31, 1.2]:
+		wall.rotation.y = yaw
+		lab.reset_player()
+		player.scripted_input = true
+		await ticks(12)
+		player.requested_direction = Vector2.DOWN
+		player.requested_run = true
+		await ticks(58)
+		cues.clear()
+		var steps: int = lab._movement_audio.event_count.grass
+		var contact_ticks := 0
+		for i in 100:
+			await ticks(1)
+			contact_ticks += int(player.is_on_wall() and player.has_ground_support())
+		steps = lab._movement_audio.event_count.grass - steps
+		print("DUFFEL_WALL yaw=", yaw, " contact=", contact_ticks, " steps=", steps, " cloth=", cues)
+		check(contact_ticks >= 90, "sustained contact with the test wall")
+		if yaw < 1.0:
+			check(steps == 0 and cues.is_empty(), "no stride accents while sliding into the wall")
+		else:
+			check(steps > 0 and cues.has(2) and cues.has(3), "both swings while running along the wall")
+		player.requested_direction = Vector2.ZERO
+	wall.free()
+	lab.reset_player()
+
+func check_brush_restart() -> void:
+	# Hold the phase away from a sweep. Only a real start can trigger a cue.
+	cloth.reset()
+	var starts := 0
+	for i in 60:
+		var before: int = cloth._next
+		var moving := i != 16 and i != 32 and i < 40
+		cloth.update(true, 1.0 / 60.0, 0.5, 0.5, moving, false, true, false)
+		starts += int(before != cloth._next)
+	check(starts == 1, "brief contact stalls do not restart the brush, heard %d" % starts)
+	var last: int = cloth._next
+	cloth.update(true, 1.0 / 60.0, 0.5, 0.5, true, false, true, false)
+	check(last != cloth._next, "a sustained stop rearms the brush")
+	cloth.reset()
+
 func run() -> void:
 	if AudioServer.get_driver_name() != "Dummy":
 		quit(2)
@@ -117,6 +166,8 @@ func run() -> void:
 	await ticks(7)
 	lab.reset_player()
 	check(silent(), "reset")
+	await check_wall_strides(lab)
+	check_brush_restart()
 	lab.free()
 	AudioServer.remove_bus(AudioServer.get_bus_index("BagTest1"))
 	AudioServer.remove_bus(AudioServer.get_bus_index("BagTest0"))

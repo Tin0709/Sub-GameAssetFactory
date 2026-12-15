@@ -22,6 +22,8 @@ func run() -> void:
 	await check_steep_capsule_landing(lab, true)
 	await check_moving_crowd_landing(lab)
 	await check_side_capsule_stall(lab)
+	await check_grounded_glance(lab, false)
+	await check_grounded_glance(lab, true)
 	var step := add_box(lab, Vector3(2.0, 1.0, 2.0), Vector3(0.0, 0.5, 0.0))
 	await check_drop(lab, "Stone step", [], false, 1.0)
 	step.free()
@@ -35,6 +37,61 @@ func run() -> void:
 	print("PLAYER_CROWD_LANDING checks=", checks, " failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
+
+func check_grounded_glance(lab, baby: bool) -> void:
+	var player = lab.player
+	var group: Node = lab.get_node("Zombies")
+	var created: bool = group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, baby)
+	check(created, "Grounded glance has a living zombie")
+	if not created:
+		return
+	var zombie = group.get_child(-1)
+	zombie.set_physics_process(false)
+	var spacing: float = player.get_node("BodyCollision").shape.radius + zombie._live_capsule.radius
+	var angle: float = player.wall_min_slide_angle
+	var mask: int = player.collision_mask
+	var scripted: bool = player.scripted_input
+	var run_input: bool = player.requested_run
+	player.scripted_input = true
+	for trial: Dictionary in [
+		{"side": 0}, {"side": -1}, {"side": 1},
+		{"side": -1, "run": true}, {"side": 1, "run": true}, {"side": 1, "run": true, "wall": true},
+	]:
+		var side: int = trial.side
+		var sprint: bool = trial.get("run", false)
+		var label := "Grounded glance baby=%s %s" % [baby, trial]
+		var wall: StaticBody3D
+		if trial.get("wall", false):
+			wall = add_box(lab, Vector3(0.1, 3, 5), Vector3(0.52, 1.5, 1.7))
+		player.requested_direction = Vector2.ZERO
+		player._reset_map_actor_at(Vector3(0, 0.01, 0))
+		zombie.position = Vector3(-side * spacing * sin(deg_to_rad(3.0)), 0.001, 1.7)
+		zombie.reset_physics_interpolation()
+		await tick(6)
+		player.requested_run = sprint
+		player.requested_direction = Vector2.DOWN
+		var closest := INF
+		var valid := true
+		for frame in 65:
+			await physics_frame
+			var offset: Vector3 = player.position - zombie.position
+			closest = minf(closest, offset.slide(Vector3.UP).length() - spacing)
+			valid = valid and player.has_ground_support() and not player._crowd_descent_active \
+				and player.wall_min_slide_angle == angle and player.collision_mask == mask
+		check(valid and closest >= -0.005 and closest < 0.03, label + " keeps solid contact and restores settings")
+		if side == 0:
+			check(absf(player.position.x) < 0.01 and player.position.z < zombie.position.z, label + " stays blocked head-on")
+		elif wall != null:
+			check(player.position.x < 0.18 and player.position.z < zombie.position.z, label + " respects the side wall")
+			wall.free()
+		elif sprint:
+			check(side * player.position.x > 0.4 and player.position.z > zombie.position.z, label + " runs past the capsule")
+		else:
+			check(side * player.position.x > 0.09, label + " slides towards the open side")
+	player.requested_direction = Vector2.ZERO
+	player.requested_run = run_input
+	player.scripted_input = scripted
+	zombie.free()
 
 func check_drop(lab, label: String, positions: Array, baby: bool, floor_height := 0.0) -> void:
 	var player = lab.player

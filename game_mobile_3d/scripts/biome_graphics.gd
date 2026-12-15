@@ -57,6 +57,7 @@ var _surface_sun_drag_before := 1.
 var _day_shadow_slider: HSlider
 var _day_shadow_drag_before := 1.
 var _shadow_edge_slider: HSlider
+var _shadow_grid_slider: HSlider
 var _shadow_edge_drag_before := 1.
 var _shadow_blur_sun: DirectionalLight3D
 var _shadow_blur_base := 0.
@@ -248,6 +249,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 				_world.showcase._settings.remember_edit(_world.showcase.set_lighting_scale.bind(
 					&"portable_shadow_edge", _shadow_edge_drag_before)))
 		parent.add_child(_shadow_edge_slider)
+	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.shadow_grid_roll_by_hour != null):
+		_shadow_grid_slider = _mix_slider(parent, "PortableShadowGrid", &"portable_shadow_grid")
 
 	if _choices.any(func(profile: Profile) -> bool: return profile.ambient_tint_by_hour != null):
 		_ambient_tint_slider = HSlider.new()
@@ -549,6 +552,9 @@ func _refresh_settings() -> void:
 	if _shadow_edge_slider != null:
 		_shadow_edge_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_shadow_edge"))
 		_shadow_edge_slider.editable = _has_shadow_edge(_profile) and _world.look.stage == 2
+	if _shadow_grid_slider != null:
+		_shadow_grid_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_shadow_grid"))
+		_shadow_grid_slider.editable = _world.look.stage == 2 and _uses_shadow_grid(_world.get_node("Sun"))
 	if _sky_blend_slider != null:
 		_sky_blend_slider.set_value_no_signal(_world.showcase._lighting_scale(&"sky_blend"))
 		_sky_blend_slider.editable = _uses_sky_blend() and _world.look.stage == 2
@@ -943,6 +949,10 @@ func _has_shadow_edge(profile: Profile) -> bool:
 	return profile.shadow_edge_blur_by_hour != null \
 		or (_mobile_renderer and profile.shadow_zoom_stability_by_hour != null)
 
+func _uses_shadow_grid(sun: DirectionalLight3D) -> bool:
+	return _mobile_renderer and _profile.shadow_grid_roll_by_hour != null \
+		and sun.rotation_order == EULER_ORDER_YXZ and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
+
 func _update_shadow_zoom() -> void:
 	var blur := _shadow_blur_base
 	if _shadow_zoom_weight > 0. and _world.view_mode == "gameplay" \
@@ -1083,7 +1093,7 @@ func _update_actor_ground_light(hour: float) -> void:
 	if power > 0. and quality == Quality.FULL and _profile.actor_sun_return_by_hour != null:
 		sun_gain = DayNight.sample_curve(_profile.actor_sun_return_by_hour, hour / 24., 0.)
 		sun_gain *= _world.showcase._lighting_scale(&"actor_ground_light") * _world.showcase._lighting_scale(&"actor_sun_return")
-	_actor_ground_light.set_sun_gain(sun_gain)
+	_actor_ground_light.set_sun_gain(sun_gain, hour)
 	_actor_ground_light.set_power(power)
 
 
@@ -1154,6 +1164,7 @@ func refresh() -> void:
 	var fog_color := _profile.noon_fog_color * Color(p.fog) / Color(_noon.fog)
 	var exposure := _profile.exposure * float(p.exposure) / float(_noon.exposure)
 	var day_night := _profile.day_night
+	var rotation := sun.rotation_degrees
 	if day_night != null:
 		sun.light_color = day_night.sample_color(day_night.sun_color, time, sun.light_color)
 		env.ambient_light_color = day_night.sample_color(day_night.ambient_color, time, env.ambient_light_color)
@@ -1165,11 +1176,15 @@ func refresh() -> void:
 				env.ambient_light_color = Color(mixed.x, mixed.y, mixed.z, original.a).linear_to_srgb()
 		sky = day_night.sample_color(day_night.sky_color, time, sky)
 		fog_color = day_night.sample_color(day_night.fog_color, time, fog_color)
-		var rotation := day_night.sample_sun_rotation(sun.rotation_degrees, time,
-			_world.showcase._lighting_scale(&"sun_course_adjustment"))
-		if rotation != sun.rotation_degrees:
-			sun.rotation_degrees = rotation
 		exposure = day_night.sample_curve(day_night.exposure, time, exposure)
+		rotation = day_night.sample_sun_rotation(rotation, time, _world.showcase._lighting_scale(&"sun_course_adjustment"))
+	# In YXZ order, roll changes the shadow texel axes without turning the key.
+	# Avoid sampling a long block edge along a single row of the shadow map.
+	if _uses_shadow_grid(sun):
+		rotation.z += DayNight.sample_curve(_profile.shadow_grid_roll_by_hour, time, 0.) \
+			* _world.showcase._lighting_scale(&"portable_shadow_grid")
+	if rotation != sun.rotation_degrees:
+		sun.rotation_degrees = rotation
 	var key_scale := DayNight.sample_curve(_profile.key_energy_by_hour, time, 1.)
 	sun.light_energy *= maxf(0., key_scale)
 	if _profile.dusk_key_departure_shape > 0.:
