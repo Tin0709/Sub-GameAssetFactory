@@ -6,15 +6,17 @@ const PATCH_SIZES := {
 	"tall": Vector2(1.23, 0.90),
 }
 
+const WHITE_FLOWERS := ["SM_OxeyeDaisy_A", "SM_AzureBluetFlower_A"]
+
 var _root_heights: Dictionary[Vector2i, float] = {}
 
 
 func configure_roots(path: String, reviewer: CharacterBody3D) -> String:
 	if not FileAccess.file_exists(path):
-		return "Thiếu sơ đồ vị trí cỏ của Red Summer House."
+		return "Thiếu sơ đồ vị trí cỏ của công trình."
 	var layout: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not layout is Dictionary or layout.get("schema") != 1 or not layout.get("roots") is Array:
-		return "Sơ đồ cỏ Red Summer House không hợp lệ."
+		return "Sơ đồ cỏ không hợp lệ."
 	var bundle := _read_bundle()
 	if bundle == null or ForestCover.load_into(bundle).is_empty():
 		return "Thiếu mẫu cỏ bụi MD2 Forest trong MD2 Research."
@@ -22,7 +24,26 @@ func configure_roots(path: String, reviewer: CharacterBody3D) -> String:
 	var groups := {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 30713
+	var flowers := {}
 	for row: Array in layout.roots:
+		if row[3] in WHITE_FLOWERS:
+			if flowers.is_empty():
+				flowers = PlainsPlanting.load_species(bundle, PackedStringArray(WHITE_FLOWERS))
+			if not flowers.has(row[3]):
+				return "Thiếu hoa MD2: " + str(row[3])
+			var asset: String = flowers[row[3]]
+			var root := Vector3(row[0], row[1], row[2])
+			var flower: Mesh = bundle.meshes[asset]
+			var height := .55 if row[4] else .82
+			var scale_factor := height / flower.get_aabb().size.y
+			var pivot := flower.get_aabb().get_center()
+			pivot.y = flower.get_aabb().position.y
+			var basis := Basis(Vector3.UP, rng.randf_range(0., TAU)).scaled(Vector3.ONE * scale_factor)
+			if not groups.has(asset):
+				groups[asset] = {"poses": [], "phases": []}
+			groups[asset].poses.append(Transform3D(basis, root - basis * pivot))
+			groups[asset].phases.append(rng.randf_range(0., TAU))
+			continue
 		var size: Vector2 = PATCH_SIZES[row[3]]
 		var position := Vector3(row[0], row[1], row[2])
 		var cell := Vector2i(floori(position.x), floori(position.z))
