@@ -111,6 +111,41 @@ func check_stationary_run(actor: Zombie) -> void:
 	check(samples[0] > after_restart, "Replaying the held clip refreshes its pose even at the same phase")
 	actor.animation.mixer_applied.disconnect(count_sample)
 
+func check_crowd_pose_history(actor: Zombie, rate: int) -> void:
+	var rig := actor.ragdoll
+	var step := 1.0 / rate
+	var start := actor.global_transform
+	actor.animation.play(STYLED_WALK, 0.0)
+	actor.animation.seek(0.0, true)
+	rig.sample(step)
+	var count := rig.sample_count
+	var before := rig.current.duplicate()
+	# Enter and leave crowd mode, hold a stride, then move the root
+	# without advancing the animation. Compare against the live skeleton.
+	for tick in 9:
+		var held := tick in [2, 3, 4, 7]
+		if not held:
+			actor.animation.advance(step)
+		if not held or tick == 4:
+			actor.rotate_y(0.08)
+			actor.global_position.x += 0.04
+		var expected := {}
+		for name in rig.bodies:
+			var body: PhysicalBone3D = rig.bodies[name]
+			expected[name] = rig.skeleton.global_transform * rig.skeleton.get_bone_global_pose(
+				body.get_bone_id()) * body.body_offset
+		if tick in [1, 8]:
+			rig.sample(step, held)
+		else:
+			rig.record_crowd_pose(step, held)
+		if tick in [1, 3, 5, 8]:
+			rig.prepare_handoff_samples(step, true)
+			check(rig.current == expected and rig.previous == before and rig.sample_delta == step
+				and rig.sample_count == count + tick + 1,
+				"Crowd handoff retains both world poses at %d Hz (baby=%s, tick=%d)" % [rate, actor.is_baby, tick])
+		before = expected
+	actor.global_transform = start
+
 func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
 	const WALL_ONLY_LAYER := 1 << 19
 	var wall := StaticBody3D.new()
@@ -766,5 +801,6 @@ func run() -> void:
 		for actor in actors:
 			for rate in [30, 60, 120]:
 				check_stride_contacts(actor, rate)
+				check_crowd_pose_history(actor, rate)
 	print("MECHANIC_LAB_ZOMBIE_GAIT failures=", failures, " footsteps=", steps.size())
 	quit(0 if failures == 0 else 1)
