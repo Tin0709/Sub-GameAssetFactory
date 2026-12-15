@@ -2906,13 +2906,17 @@ func _landing_impact_anchor(point: Vector3, facing: Vector3, floor_height: float
 	ray.from = candidate + probe
 	ray.to = candidate - probe
 	var floor_contact := space.intersect_ray(ray)
+	var receiver: CollisionObject3D = support.get("body")
 	if not floor_contact.is_empty() and floor_contact.normal.y >= cos(player.floor_max_angle):
-		return {"position": floor_contact.position, "normal": floor_contact.normal,
-			"receiver_id": floor_contact.collider_id}
+		# The endpoint alone cannot distinguish a seam from a gap between caps.
+		if receiver == null or receiver == floor_contact.collider or receiver.get_parent() != $ArenaFixtures \
+				or _ground_cue_crosses_stone_caps(receiver as StaticBody3D, floor_contact.collider as StaticBody3D,
+					support.position, floor_contact.position):
+			return {"position": floor_contact.position, "normal": floor_contact.normal,
+				"receiver_id": floor_contact.collider_id}
 
 	# At a ledge, use the sole's actual touchdown support even if the
 	# projected burst would reach the lower floor or empty space.
-	var receiver: CollisionObject3D = support.get("body")
 	return {"position": support.get("position", origin), "normal": normal,
 		"receiver_id": receiver.get_instance_id() if receiver != null else 0}
 
