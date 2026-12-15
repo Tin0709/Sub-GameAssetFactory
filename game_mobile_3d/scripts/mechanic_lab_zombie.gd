@@ -2365,12 +2365,17 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 	# A side collision with no progress confirms the stop before the
 	# general stall timeout. The movement retry continues through the blend.
 	var idle_delay := STALLED_GAIT_IDLE_DELAY
-	if _blocked_walk:
-		# The capsule already failed to advance and is waiting for its next retry.
+	if _blocked_walk and _skipped_blocked_step:
+		idle_delay = DEFERRED_GAIT_IDLE_DELAY
+	elif on_wall and _stationary_gait_phase >= 0.0 and _target_aggressive \
+			and get_parent().has_living_crowd and (planar_speed_squared <= STEP_MIN_SPEED_SQUARED \
+			or motion.dot(travel) < -MIN_WALL_PROGRESS_SPEED * travel.length()):
+		# Rechecking a contact or being pushed back by the queue can clear
+		# _blocked_walk even though the previous A&S step is still planted.
+		idle_delay = DEFERRED_GAIT_IDLE_DELAY
+	elif _blocked_walk:
 		idle_delay = BLOCKED_GAIT_IDLE_DELAY
-		if _skipped_blocked_step:
-			idle_delay = DEFERRED_GAIT_IDLE_DELAY
-		elif _blocking_zombie_id != 0 and get_parent().has_living_crowd \
+		if _blocking_zombie_id != 0 and get_parent().has_living_crowd \
 				and planar_speed_squared <= STEP_MIN_SPEED_SQUARED:
 			# A planted zombie in the rear ranks can settle before its next retry.
 			var target_position := target.global_position
