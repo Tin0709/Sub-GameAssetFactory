@@ -71,6 +71,8 @@ const SKIN_HASH := "1569dd314999fa126dbea34a3ea44112e79c2737f519b87ab8f20be29ad9
 const DIGIT_HASH := "7fa2e2801d368ee8f1a61c81bf736c60a250f42bd343ed97b71ceb9000e9beef"
 const FLOOR_LIMIT := 49.0
 const SPACING := 1.25
+const LEDGE_CELL_SIZE := 2.0
+const LEDGE_OVERLAP_TOLERANCE := 0.025
 const MIXED_CROWD_BABY_INTERVAL := 5
 const CORPSE_RELEASES_PER_FRAME := 24
 # DT_MeleePropertyDefinition: Sabre_1 through Sabre_3.
@@ -222,6 +224,10 @@ var _lab_frustum: Array[Plane] = []
 var _lab_view_checked_tick := -1
 var _lab_view_changed := false
 var _unpresented_zombies: Dictionary[Zombie, bool] = {}
+# A walker can move before the physics space sees its new transform.
+# Keep only the new centers and radii for this group's current physics tick.
+var _ledge_tick := -1
+var _ledge_cells: Dictionary[Vector2i, PackedVector4Array] = {}
 
 func _init() -> void:
 	child_entered_tree.connect(_track_living_zombie)
@@ -246,6 +252,48 @@ func _update_living_count(alive: bool) -> void:
 
 func has_retained_corpses() -> bool:
 	return get_child_count() > _living_count
+
+func record_ledge_step(point: Vector3, radius: float) -> void:
+	var tick := Engine.get_physics_frames()
+	if _ledge_tick != tick:
+		_ledge_tick = tick
+		_ledge_cells.clear()
+	var cell := Vector2i(floori(point.x / LEDGE_CELL_SIZE), floori(point.z / LEDGE_CELL_SIZE))
+	if not _ledge_cells.has(cell):
+		_ledge_cells[cell] = PackedVector4Array()
+	_ledge_cells[cell].append(Vector4(point.x, point.y, point.z, radius))
+
+func limit_ledge_step(start: Vector3, step: Vector3, radius: float) -> Vector3:
+	if _ledge_tick != Engine.get_physics_frames():
+		return step
+	var end := start + step
+	# At most four cells for the largest pair. Distinct elevations and
+	# separating contacts are left to move_and_slide().
+	var reach := radius + Zombie.ADULT_RADIUS
+	var left := floori((end.x - reach) / LEDGE_CELL_SIZE)
+	var right := floori((end.x + reach) / LEDGE_CELL_SIZE)
+	var near_z := floori((end.z - reach) / LEDGE_CELL_SIZE)
+	var far_z := floori((end.z + reach) / LEDGE_CELL_SIZE)
+	for x in range(left, right + 1):
+		for z in range(near_z, far_z + 1):
+			var cell := Vector2i(x, z)
+			if not _ledge_cells.has(cell):
+				continue
+			for peer: Vector4 in _ledge_cells[cell]:
+				if absf(end.y - peer.y) > 0.12:
+					continue
+				var separation := Vector3(end.x - peer.x, 0.0, end.z - peer.z)
+				var span := radius + peer.w
+				var limit := span - LEDGE_OVERLAP_TOLERANCE
+				var d2 := separation.length_squared()
+				if d2 >= limit * limit or separation.dot(step) >= 0.0:
+					continue
+				# Trim only inward motion. Never push the walker backwards to
+				# recover existing overlap, or change its speed along a tangent.
+				var normal := separation.normalized()
+				step += normal * minf(-step.dot(normal), span - Zombie.LAB_FLOOR_SLOP - sqrt(d2))
+				end = start + step
+	return step
 
 func set_lab_camera(camera: Camera3D) -> void:
 	_lab_camera = camera

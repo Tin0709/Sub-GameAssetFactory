@@ -23,6 +23,9 @@ var source_field_enabled:=false
 var source_field_active:=false
 var _source_key:Array=[]
 var _last_shade_sky := Vector3(-1., -1., -1.)
+var _prop_center := Vector3.INF
+var _prop_feet := Vector3.INF
+var _prop_visibility := Vector3.ZERO
 func set_source_field(value:bool)->void:
  source_field_enabled=value;refresh(true)
 func set_phase_sky(value:bool)->void:
@@ -127,8 +130,18 @@ func refresh(force:bool=false)->void:
  var kai_fill: float = level.showcase.kai_view_fill_weight() if kai and active and level.look.player_local_light_enabled else 0.
  var gear_compression: float = level.showcase.kai_gear_lamp_weight() if kai and active else 0.
  var ground_bounce := _lantern_ground_bounce(p, kai) if kai or skin_verified else Vector4.ZERO
+ var sky_delta := Vector3.ZERO
+ if kai and active and ground_bounce != Vector4.ZERO and _sky.size() == 18:
+  # Average the upward lobes at torso and head height, independent of camera yaw.
+  var upper_sky := (_sky[8] + _sky[14]) * .5 * tint * scale
+  sky_delta = _lamp_return_sky_delta(ground_bounce, upper_sky, level.showcase.actor_return_sky_weight())
  refresh_shade_sky(force)
+ var prop_fill := Vector3.ZERO
+ if active and level.look.player_local_light_enabled and (kai or skin_verified):
+  prop_fill = _prop_fill(p, force)
  var bind_key:Array=[active,p,level.look.player_local_light_enabled,level.look.player_reflection_enabled,level.look.player_skin_enabled,tint,scale,key,skin_verified,_source_key,source_field_active,phase_bounce_active,bounce_sun if phase_bounce_active else null,sun_shoulder,sun_specular,canopy_color,view_fill_chroma,twilight_view_fill,kai,kai_fill,gear_compression,ground_bounce]
+ bind_key.append(sky_delta)
+ bind_key.append(prop_fill)
  if not force and bind_key==_last_bind_key:
   update_usec=Time.get_ticks_usec()-started;return
  _last_bind_key=bind_key
@@ -142,11 +155,13 @@ func refresh(force:bool=false)->void:
   var daylight_receiver: bool = verified_valorie or kai_matte
   if kai_matte:
    m.set_shader_parameter("kai_view_fill", kai_fill)
+   m.set_shader_parameter("actor_return_sky_delta", sky_delta)
    if m.get_meta("kai_gear", false):
     m.set_shader_parameter("kai_gear_lamp", gear_compression)
   # Reuse the existing diffuse uniform. Clear the hidden skin on swaps.
   if daylight_receiver:
    m.set_shader_parameter("kai_ground_bounce", ground_bounce if kai_matte == kai else Vector4.ZERO)
+   m.set_shader_parameter("actor_prop_fill", prop_fill if kai_matte == kai else Vector3.ZERO)
   m.set_shader_parameter("player_sun_shoulder",sun_shoulder if daylight_receiver else 0.)
   m.set_shader_parameter("player_sun_specular_normalization",sun_specular if verified_valorie else 0.)
   m.set_shader_parameter("actor_canopy_color_mix",canopy_color if verified_valorie else 0.)
@@ -158,6 +173,35 @@ func refresh(force:bool=false)->void:
    m.set_shader_parameter("player_probe_base",p.y);m.set_shader_parameter("player_probe_tint",tint)
    m.set_shader_parameter("player_probe_scale",scale);m.set_shader_parameter("player_probe_key",key)
  update_usec=Time.get_ticks_usec()-started
+
+func _prop_fill(feet: Vector3, force: bool) -> Vector3:
+ var source: Vector4 = level.showcase.forest_replay.actor_source()
+ if source.w <= 0. or level.view_mode != "gameplay":
+  return Vector3.ZERO
+ var center := Vector3(source.x, source.y, source.z)
+ # Keep a margin for outstretched arms beyond the 3.9 m surface radius.
+ if (feet + Vector3.UP).distance_squared_to(center) > 5.5 * 5.5:
+  return Vector3.ZERO
+ var profile = level.showcase._biome_profile
+ if profile == null or not is_finite(profile.actor_fixture_return) or profile.actor_fixture_return <= 0.:
+  return Vector3.ZERO
+ if force or feet != _prop_feet or center != _prop_center:
+  _prop_feet = feet
+  _prop_center = center
+  _prop_visibility = level.geometry.actor_light_visibility(center, feet)
+ return _prop_visibility * clampf(profile.actor_fixture_return, 0., 2.)
+
+
+static func _lamp_return_sky_delta(ground: Vector4, sky: Vector3, weight: float) -> Vector3:
+ const LUMA := Vector3(.2126, .7152, .0722)
+ var sky_y := sky.dot(LUMA)
+ if weight <= 0. or not sky.is_finite() or sky_y <= .0001:
+  return Vector3.ZERO
+ # Limit single-channel casts, then preserve the incident luminance before albedo.
+ var chroma := (sky / sky_y).clamp(Vector3.ONE * .55, Vector3.ONE * 2.)
+ var incident := Vector3(ground.x, ground.y, ground.z)
+ var target := chroma * (incident.dot(LUMA) / chroma.dot(LUMA))
+ return (target - incident) * clampf(weight, 0., 1.) * smoothstep(.0001, .003, sky_y)
 
 func _lantern_ground_bounce(position: Vector3, kai: bool) -> Vector4:
  var review = level.showcase

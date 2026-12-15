@@ -76,6 +76,11 @@ func has_step_site(world) -> bool:
 	var site: Vector2 = world.forest_replay_steps_site
 	return is_finite(world.surface_height(site.x, site.y))
 
+func actor_source() -> Vector4:
+	if not is_instance_valid(fixture) or not fixture.is_visible_in_tree():
+		return Vector4.ZERO
+	return _submitted_bounce
+
 func publish_bounce(strength: float) -> void:
 	var state := Vector4.ZERO
 	if strength > 0.0 and _submitted.y > 0. and is_instance_valid(fixture) and fixture.visible:

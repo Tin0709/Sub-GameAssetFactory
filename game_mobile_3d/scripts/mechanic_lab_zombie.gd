@@ -134,6 +134,7 @@ const STAGGER_WALL_GRAVITY_BLEND_SHARE := 0.75
 const SABRE_ROLL_RESPONSE_TIME := 0.10
 const DEATH_LANDING_ANGULAR_SPEED_LIMIT := 16.0
 const HEIGHT := 1.95
+const ADULT_RADIUS := 0.43
 # SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360°
 # cone. The controller's generic engine sight defaults are broader.
 const LAB_SIGHT_RADIUS_SQUARED := 10.0 * 10.0
@@ -301,7 +302,9 @@ var _target_visible := false
 var _elevated_sight_only := false
 var _hold_ledge_sight := false
 var _drop_point := Vector3.INF
-var _drop_retry_at := 0
+var _drop_retry_at := -1
+var _last_peer_slide_tick := -2
+var _peer_slide_seconds := 0.0
 var _target_aggressive := false
 var _sight_state_seconds := 0.0
 var _last_seen_position := Vector3.ZERO
@@ -529,7 +532,7 @@ func configure(model: Node, player: CharacterBody3D, effects: Node3D, digits: Ar
 		_baby_capsule.height = BABY_HEIGHT
 	elif not is_baby and _adult_capsule == null:
 		_adult_capsule = CapsuleShape3D.new()
-		_adult_capsule.radius = 0.43
+		_adult_capsule.radius = ADULT_RADIUS
 		_adult_capsule.height = HEIGHT
 	_live_capsule = _baby_capsule if is_baby else _adult_capsule
 	if _lab_path_sweep != null:
@@ -758,9 +761,22 @@ func _physics_process(delta: float) -> void:
 	var resting := controlled_time == delta and (_background_outside_view or settled) \
 		and _defer_idle_floor_check(position_now, travel, settled)
 	if not _skipped_blocked_step and not resting:
-		if in_lab and was_grounded and is_on_wall() and not pushed and controlled_time == delta and _gait_requested:
+		var walking := in_lab and was_grounded and not pushed and controlled_time == delta and _gait_requested
+		if walking and is_on_wall():
 			_limit_peer_rebound(position_now, travel, delta)
+		# Only flat, raised Lab surfaces. Keep the base arena (Y=0), slides
+		# off curved supports and combat impulses on the regular solver.
+		var ledge_walk := walking and position_now.y > _live_capsule.radius and get_floor_normal().y > 0.999
+		# Short strides already get frequent contact updates. Only look up
+		# neighbors when crossing more than a third of a radius in one tick.
+		if ledge_walk and velocity.length_squared() * delta * delta > _live_capsule.radius * _live_capsule.radius / 9.0:
+			var step := velocity * delta
+			var spaced: Vector3 = get_parent().limit_ledge_step(position_now, step, _live_capsule.radius)
+			if spaced != step:
+				velocity = spaced / delta
 		move_and_slide()
+		if ledge_walk and global_position.distance_squared_to(position_now) > 0.015 * 0.015:
+			get_parent().record_ledge_step(global_position, _live_capsule.radius)
 		# Verify flat-floor support independently of the current combat animation.
 		if in_lab and not pushed and controlled_time == delta and velocity.y <= 0.0 and not is_on_floor():
 			_recover_crowd_floor()
@@ -2109,34 +2125,115 @@ func _try_sighting_probe() -> void:
 func _step_down_velocity(point: Vector3, delta: float) -> Vector3:
 	var tick := Engine.get_physics_frames()
 	if tick >= _drop_retry_at and (is_on_floor() or is_on_wall()):
+		# Only widen a continuously blocked approach. Coming back to the
+		# ledge after losing sight starts with the nearest landings again.
+		var retry := tick == _drop_retry_at and not _drop_point.is_finite()
 		_drop_retry_at = tick + ceili(Engine.physics_ticks_per_second * LAB_WALL_RECHECK_INTERVAL)
-		_drop_point = _find_step_down(point)
+		_drop_point = _find_step_down(point, retry)
 		_clear_chase_detour()
+	return _drop_velocity(delta)
+
+func _drop_velocity(delta: float) -> Vector3:
 	if not _drop_point.is_finite():
 		return Vector3.ZERO
 	var offset := (_drop_point - global_position).slide(Vector3.UP)
 	return _limit_lab_pursuit_to_floor((offset / delta).limit_length(_chase_speed), delta)
 
-func _find_step_down(point: Vector3) -> Vector3:
-	var forward := (point - global_position).slide(Vector3.UP).normalized()
+func _on_living_support() -> bool:
+	var normal := get_floor_normal()
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		for j in hit.get_collision_count():
+			if hit.get_normal(j).dot(normal) > 0.999:
+				return hit.get_collider(j) is CharacterBody3D
+	# Floor snapping can yield a normal without a slide contact. Check the
+	# terrain along the lower capsule's contact normal before winding up.
+	var radius := _live_capsule.radius
+	var center := global_position + Vector3.UP * radius
+	return _sight_ray_clear(center, center - normal * (radius + 0.04))
+
+func _player_clearance() -> float:
+	var body := target.get_node_or_null(^"BodyCollision") as CollisionShape3D
+	var capsule := body.shape as CapsuleShape3D if body != null else null
+	return _live_capsule.radius + capsule.radius if capsule != null else 0.0
+
+func _step_off_peer(offset: Vector3, delta: float) -> Vector3:
+	var slide := get_floor_normal().slide(Vector3.UP)
+	if slide.length_squared() < 0.01:
+		slide = -offset if offset.length_squared() > 0.000001 else global_basis.x
+	# Between rounded supports the downhill direction can repeatedly turn
+	# back into the crowd. Favor the outside after one continuous retry
+	# interval, still respecting the wall tangent below.
+	var tick := Engine.get_physics_frames()
+	_peer_slide_seconds = _peer_slide_seconds + delta if tick == _last_peer_slide_tick + 1 else delta
+	_last_peer_slide_tick = tick
+	if slide.dot(offset) > 0.0:
+		if _peer_slide_seconds > LAB_WALL_RECHECK_INTERVAL:
+			slide = -offset.normalized()
+		elif offset.distance_to(slide.normalized() * _live_capsule.radius) < _player_clearance():
+			# Sliding straight off a neighbor can wedge the player against
+			# the riser. Keep the downhill side, but pass beside the player.
+			var tangent := offset.cross(Vector3.UP).normalized()
+			slide = tangent if slide.dot(tangent) >= 0.0 else -tangent
+	if is_on_wall():
+		var wall := get_wall_normal().slide(Vector3.UP).normalized()
+		if slide.dot(wall) < 0.0:
+			slide = wall.cross(Vector3.UP)
+			if slide.dot(offset) > 0.0:
+				slide = -slide
+	# Carry the slide past the curved contact. Steering back to the player
+	# on the first airborne tick can put us right back on the same head.
+	slide = slide.normalized()
+	_drop_point = global_position + slide * _live_capsule.radius
+	_face_target(offset, delta)
+	_play_gait()
+	return _limit_lab_pursuit_to_floor(slide * LAB_ROAM_SPEED, delta)
+
+func _find_step_down(point: Vector3, retry: bool) -> Vector3:
+	var separation := (global_position - point).slide(Vector3.UP)
+	var forward := -separation.normalized()
 	var side := forward.cross(Vector3.UP) * (1.0 if _crowd_slot % 2 else -1.0)
+	# A clear landing can still send us across the head of a player
+	# running back under the lip. Reconsider after the next sighting.
+	var clearance_sq := _player_clearance() ** 2 if _last_seen_travel.dot(separation) > 0.0 else 0.0
+	var check_path := clearance_sq > 0.0 and separation.length_squared() > clearance_sq
 	var space := get_world_3d().direct_space_state
 	_prepare_lab_path_sweep(true)
 	# Clear the sloped contact of the capsule on a lip for the horizontal
 	# sweep only. Actual movement still uses move_and_slide and gravity.
 	var start := _lab_path_sweep.transform.translated(Vector3.UP * 0.01)
-	_lab_path_sweep.collision_mask |= target.collision_layer
+	var blockers := _lab_path_sweep.collision_mask | target.collision_layer
 	var down := Vector3.DOWN * (global_position.y - point.y)
-	for heading: Vector3 in [-forward, side, -side]:
-		var destination := point + heading * (_melee_approach * 0.75)
+	var close := _melee_approach * 0.75
+	var offsets: Array[Vector3] = [-forward * close, side * close, -side * close]
+	if retry:
+		# Leave one body width beside each occupied landing.
+		var flank := side * (close + _live_capsule.radius * 2.0)
+		offsets.append(flank)
+		offsets.append(-flank)
+	for index in offsets.size():
+		if check_path:
+			var nearest := Geometry3D.get_closest_point_to_segment(Vector3.ZERO, separation, offsets[index])
+			if nearest.length_squared() < clearance_sq:
+				continue
+		var destination := point + offsets[index]
 		var travel := (destination - global_position).slide(Vector3.UP)
 		_lab_path_sweep.transform = start
-		if _lab_path_fraction(space, travel) < 1.0:
+		_lab_path_sweep.collision_mask = blockers
+		# Most attempts in a crowd fail at the landing. Reject them before
+		# spending two capsule sweeps on the approach and the descent.
+		if not _lab_path_end_clear(space, travel + down) or _lab_path_fraction(space, travel) < 1.0:
 			continue
 		_lab_path_sweep.transform = start.translated(travel)
-		if not _lab_path_end_clear(space, Vector3.ZERO) or _lab_path_fraction(space, down) < 1.0 \
-				or not _lab_path_end_clear(space, down):
+		if not _lab_path_end_clear(space, Vector3.ZERO) or _lab_path_fraction(space, down) < 1.0:
 			continue
+		if index >= 3:
+			# Don't drop behind a wall just because the shaft is clear.
+			# Living neighbors can move or be skirted on the lower floor.
+			_lab_path_sweep.transform = _lab_path_sweep.transform.translated(down)
+			_lab_path_sweep.collision_mask = LEVEL_COLLISION_MASK
+			if _lab_path_fraction(space, point - destination) < 1.0:
+				continue
 		# A clear shaft still needs solid terrain at the player's elevation.
 		if not _sight_ray_clear(destination + Vector3.UP * 0.04, destination - Vector3.UP * 0.04):
 			return destination
@@ -2159,10 +2256,21 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 	offset.y = 0.0
 	var distance := offset.length()
 	var stop_distance := _melee_approach if target_visible else LAB_LAST_SEEN_STOP_DISTANCE
-	# A short horizontal approach can end on the upper lip, still outside
-	# vertical reach. Only plan a drop onto a visible, supported lower floor.
-	if in_lab and target_visible and distance <= stop_distance + MELEE_RANGE_TOLERANCE \
-			and position_now.y - point.y > _melee_reach and height_delta <= LAB_LEDGE_HEIGHT + LAB_FLOOR_SLOP \
+	var drop := position_now.y - point.y
+	var in_approach_range := distance <= stop_distance + MELEE_RANGE_TOLERANCE
+	if in_lab and drop > LAB_FLOOR_SLOP and target_visible and distance <= _melee_reach:
+		if is_on_floor() and drop > _live_capsule.radius and _on_living_support():
+			return _step_off_peer(offset, delta)
+		if not is_on_floor() and (_drop_point.is_finite() or (velocity.y <= 0.0 \
+				and in_approach_range and _target_on_platform())):
+			# Finish crossing to the landing before winding up a strike.
+			_face_target(offset, delta)
+			_play_loop(IDLE)
+			return _drop_velocity(delta)
+	# Allow contact slop at both ends of a two-block descent. Keep the
+	# stricter vertical reach check for windup and damage.
+	if in_lab and target_visible and in_approach_range \
+			and drop > _melee_reach and drop <= LAB_LEDGE_HEIGHT + 2.0 * LAB_FLOOR_SLOP \
 			and not _in_melee_height(height_delta) and _target_on_platform():
 		var step := _step_down_velocity(point, delta)
 		if not step.is_zero_approx():
@@ -2170,15 +2278,8 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 			_play_gait()
 			return step
 	elif _drop_point.is_finite():
-		# Let the guided fall finish before starting the attack windup.
-		if target_visible and not is_on_floor() and position_now.y > point.y \
-				and distance <= stop_distance + MELEE_RANGE_TOLERANCE:
-			_face_target(offset, delta)
-			_play_loop(IDLE)
-			return Vector3.ZERO
 		_drop_point = Vector3.INF
-	var needs_approach := distance > stop_distance + MELEE_RANGE_TOLERANCE \
-		and not (in_lab and _elevated_sight_only and _hold_ledge_sight)
+	var needs_approach := not in_approach_range and not (in_lab and _elevated_sight_only and _hold_ledge_sight)
 	# A riser can block the preferred approach distance while the target
 	# above it is already inside the authored attack range.
 	var blocked_at_riser := in_lab and target_visible and needs_approach \

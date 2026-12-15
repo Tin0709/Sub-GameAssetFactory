@@ -1,4 +1,4 @@
-extends Node
+extends Node3D
 ## Samples nearby terrain to light only the portable character with native diffuse lighting.
 
 const RECEIVER_LAYER := 1 << 19
@@ -27,7 +27,12 @@ var _sun_sample_position := Vector3.INF
 var _shade := 0.
 var _receivers: Array[MeshInstance3D]
 var _spots: Array[OmniLight3D]
+var _side_lights: Array[OmniLight3D]
+var _side_tints := PackedColorArray([Color.BLACK, Color.BLACK])
+var _side_heights := PackedFloat32Array([0., 0.])
+var _side_gain := 0.
 var _targets: Array[Dictionary] = [{}, {}]
+var _sample_origin := Vector3.ZERO
 var _sample_next := true
 var _power := 0.
 var _last := Vector3.INF
@@ -47,6 +52,8 @@ static func available() -> bool:
 
 func setup(world: Node3D) -> void:
 	_world = world
+	top_level = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_world_environment = world.get_node("WorldEnvironment")
 	_sun = world.get_node("Sun")
 	process_physics_priority = 12
@@ -61,16 +68,20 @@ func setup(world: Node3D) -> void:
 	if _receivers.is_empty():
 		return
 	for i in OFFSETS.size():
-		var light := OmniLight3D.new()
-		light.light_cull_mask = RECEIVER_LAYER
-		light.light_specular = 0.
-		light.omni_range = 4.2
-		light.omni_attenuation = ATTENUATION
-		light.light_energy = 0.
-		light.hide()
-		add_child(light)
-		_spots.append(light)
+		_spots.append(_new_diffuse_light(ATTENUATION))
 	supported = true
+
+
+func _new_diffuse_light(attenuation: float) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.light_cull_mask = RECEIVER_LAYER
+	light.light_specular = 0.
+	light.omni_range = 4.2
+	light.omni_attenuation = attenuation
+	light.light_energy = 0.
+	light.hide()
+	add_child(light)
+	return light
 
 
 func set_power(power: float) -> void:
@@ -79,12 +90,23 @@ func set_power(power: float) -> void:
 	if receives == is_physics_processing():
 		return
 	_set_receiver_layers(receives)
-	if not receives:
+	if receives:
+		RenderingServer.frame_pre_draw.connect(_follow_pose)
+	else:
+		RenderingServer.frame_pre_draw.disconnect(_follow_pose)
+		_clear_side_lights()
 		for light in _spots:
 			light.hide()
 			light.light_energy = 0.
 		_last = Vector3.INF
 	set_physics_process(receives)
+
+
+func _follow_pose() -> void:
+	# Horizontal motion belongs to the rendered character. Heights are world
+	# coordinates so the diffuse sources stay on their surfaces during jumps.
+	var pose: Vector3 = _world.presentation.player_position()
+	global_position = Vector3(pose.x, 0., pose.z)
 
 
 func set_sun_gain(gain: float, hour: float) -> void:
@@ -100,10 +122,61 @@ func set_fixture_source(source: OmniLight3D, gain: float) -> void:
 	_fixture_gain = maxf(0., gain)
 
 
-func set_player_pool(source: OmniLight3D, gain: float, spread := 0.) -> void:
+func set_player_pool(source: OmniLight3D, gain: float, spread := 0., side_return := 0.) -> void:
 	_player_pool = source
 	_player_pool_gain = clampf(gain, 0., 1.) if is_finite(gain) else 0.
 	_lamp_spread = clampf(spread, 0., 1.) if is_finite(spread) and _player_pool_gain > 0. else 0.
+	_side_gain = _lamp_spread * clampf(side_return, 0., 1.) if is_finite(side_return) else 0.
+	if _side_gain == 0.:
+		_clear_side_lights()
+
+
+func _clear_side_lights() -> void:
+	for i in _side_lights.size():
+		_side_lights[i].hide()
+		_side_lights[i].light_energy = 0.
+		_side_tints[i] = Color.TRANSPARENT
+
+
+func _sample_side_return(sole: Vector3, pool_origin: Vector3) -> void:
+	# The main pair is collinear. Sample the perpendicular axis so a turning
+	# character can still receive diffuse light from the rest of the lit floor.
+	if _side_lights.is_empty():
+		for i in OFFSETS.size():
+			_side_lights.append(_new_diffuse_light(.48))
+	for i in _side_lights.size():
+		var axis: Vector3 = OFFSETS[i]
+		_side_tints[i] = Color.TRANSPARENT
+		var target: Dictionary = _world.terrain_contact_at(sole + Vector3(axis.z, 0., -axis.x), 2.55, .14)
+		var bounce := _sample_light_return(target, _player_pool, _player_pool_gain, pool_origin)
+		if bounce.is_zero_approx():
+			continue
+		var patch: Vector3 = target.position + Vector3.UP * .09
+		# Both segments must be clear, including the path back past a low step.
+		if _world.geometry.terrain_blocks_segment(patch, sole + Vector3.UP):
+			continue
+		_side_heights[i] = patch.y
+		var peak := bounce[bounce.max_axis_index()]
+		_side_tints[i] = Color(bounce.x / peak, bounce.y / peak, bounce.z / peak, peak).linear_to_srgb()
+
+
+func _follow_side_return(sole: Vector3, reset: bool, blend: float) -> void:
+	# Follow movement every tick. Only the sampled height and radiance need smoothing.
+	for i in _side_lights.size():
+		var light := _side_lights[i]
+		var axis: Vector3 = OFFSETS[i]
+		var tint := _side_tints[i]
+		var energy := 0.
+		var height := light.position.y
+		if tint.a > 0. and not _world.player.is_dead:
+			energy = tint.a * _side_gain * (1. - smoothstep(.55, 2.2, sole.y - _side_heights[i]))
+			tint.a = 1.
+			var t := 1. if reset or not light.visible else blend
+			height = lerpf(height, _side_heights[i], t)
+			light.light_color = light.light_color.lerp(tint, t)
+		light.position = Vector3(axis.z, height, -axis.x)
+		light.light_energy = energy if reset else lerpf(light.light_energy, energy, blend)
+		light.visible = light.light_energy >= .001
 
 
 func _set_receiver_layers(enabled: bool) -> void:
@@ -113,11 +186,14 @@ func _set_receiver_layers(enabled: bool) -> void:
 
 
 func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_follow_pose):
+		RenderingServer.frame_pre_draw.disconnect(_follow_pose)
 	if supported and is_physics_processing():
 		_set_receiver_layers(false)
 
 
 func _sample_reflectors(sole: Vector3) -> void:
+	_sample_origin = Vector3(sole.x, 0., sole.z)
 	var support: Dictionary = {}
 	var checked_support := false
 	for i in OFFSETS.size():
@@ -147,21 +223,23 @@ func _sample_reflectors(sole: Vector3) -> void:
 			_targets[i] = near
 
 
-func _sample_light_return(target: Dictionary, lamp: OmniLight3D, gain: float) -> Vector3:
+func _sample_light_return(target: Dictionary, lamp: OmniLight3D, gain: float, origin := Vector3.INF) -> Vector3:
 	if gain <= 0. or target.is_empty() or not is_instance_valid(lamp):
 		return Vector3.ZERO
 	if not lamp.is_visible_in_tree() or lamp.light_energy <= 0.:
 		return Vector3.ZERO
 	var normal: Vector3 = target.get("normal", Vector3.UP)
 	var point: Vector3 = target.position + normal * .02
-	var path := lamp.global_position - point
+	if not origin.is_finite():
+		origin = lamp.global_position
+	var path := origin - point
 	var distance := path.length()
 	if distance < .03 or distance >= lamp.omni_range:
 		return Vector3.ZERO
 	var incidence := normal.dot(path / distance)
 	if incidence <= 0.:
 		return Vector3.ZERO
-	var ray := PhysicsRayQueryParameters3D.create(point, lamp.global_position, 1)
+	var ray := PhysicsRayQueryParameters3D.create(point, origin, 1)
 	if not _world.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 		return Vector3.ZERO
 	# Match the native light's range falloff, with a lower bound for the
@@ -222,15 +300,29 @@ func _physics_process(delta: float) -> void:
 	var sole: Vector3 = _world.player.global_position
 	var reset := not _last.is_finite() or sole.distance_squared_to(_last) > 8.
 	_last = sole
+	# The drawn lamp may still be at the previous interpolated pose. Calculate
+	# the same overhead clearance at the physics pose used by both floor taps.
+	var pool_origin := Vector3.ZERO
+	if _player_pool_gain > 0. and (_sample_next or reset or _side_gain > 0.):
+		pool_origin = _world.showcase.overhead_light_origin_at(sole)
+	# Interleave the two probe pairs on alternating physics ticks.
+	if _side_gain > 0. and (not _sample_next or reset):
+		_sample_side_return(sole, pool_origin)
 	if _sample_next or reset:
 		_sample_reflectors(sole)
 		if _sun_gain > 0.:
 			_sample_sun_return(sole)
 		for i in _targets.size():
 			var reflected := _sample_light_return(_targets[i], _fixture, _fixture_gain)
+			# The incoming ray only tells us whether the fixture lights this patch.
+			# A pillar may hide it from the actor. Keep partial light above steps.
+			if not reflected.is_zero_approx():
+				var patch: Vector3 = _targets[i].position + Vector3.UP * .09
+				var visibility: Vector3 = _world.geometry.actor_light_visibility(patch, sole)
+				reflected *= visibility.dot(Vector3(.25, .5, .25))
 			_pool_return[i] = Vector3.ZERO
 			if _player_pool_gain > 0.:
-				var pool := _sample_light_return(_targets[i], _player_pool, _player_pool_gain)
+				var pool := _sample_light_return(_targets[i], _player_pool, _player_pool_gain, pool_origin)
 				reflected += pool
 				# Share the existing energy ceiling when both lamps hit the same patch.
 				var ceiling := MAX_FIXTURE_RETURN * 1.20
@@ -243,6 +335,8 @@ func _physics_process(delta: float) -> void:
 	var sky_tint := Vector3(sky.r, sky.g, sky.b)
 	sky_tint /= maxf(.01, sky_tint.dot(LUMA))
 	var blend := 1. - exp(-delta / .105)
+	if _side_gain > 0.:
+		_follow_side_return(sole, reset, blend)
 	for i in _spots.size():
 		var light := _spots[i]
 		var target := _targets[i]
@@ -272,7 +366,12 @@ func _physics_process(delta: float) -> void:
 			var rgb := Color(color.x, color.y, color.z).linear_to_srgb()
 			if not is_equal_approx(light.omni_attenuation, attenuation):
 				light.omni_attenuation = attenuation if reset else lerpf(light.omni_attenuation, attenuation, blend)
-			light.global_position = ground if reset else light.global_position.lerp(ground, blend)
+			# Smooth changes of support, never the actor's own displacement.
+			# Keep wall contacts relative to the current sole, floor taps relative
+			# to the position where the alternating physics probe was taken.
+			var origin := Vector3(sole.x, 0., sole.z) if target.has("normal") else _sample_origin
+			var offset := ground - origin
+			light.position = offset if reset else light.position.lerp(offset, blend)
 			light.light_color = rgb if reset else light.light_color.lerp(rgb, blend)
 		light.light_energy = power if reset else lerpf(light.light_energy, power, blend)
 		if light.light_energy < .001:

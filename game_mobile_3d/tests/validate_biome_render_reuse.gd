@@ -356,6 +356,7 @@ func run() -> void:
 	check(map.get_node_or_null("PlayableBoulder") == null, "A second map keeps its own placement data")
 	if mobile:
 		check_player_pool(map)
+		await check_lateral_return(map)
 		check_grass_blades(map)
 		check_sky_blend(map, 5.)
 	check_portable_recipe(map)
@@ -939,6 +940,86 @@ func check_player_pool(map: Node3D) -> void:
 			check(map.get_viewport().positional_shadow_atlas_size == atlas, "Sunrise releases the lamp atlas")
 	check(map.get_viewport().positional_shadow_atlas_size == atlas, "Daylight restores the original atlas")
 	graphics.set_quality(quality)
+	review.set_hour(12.)
+
+func check_fixture_visibility() -> void:
+	var terrain := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(terrain)
+	var source := Vector3(.5, .09, .5)
+	var feet := Vector3(2.5, .01, .5)
+	check(terrain.actor_light_visibility(source, feet) == Vector3.ONE, "Unobstructed patch reaches all heights")
+	terrain._occupied_halves[Vector3i(1, 0, 0)] = true
+	check(terrain.actor_light_visibility(source, feet) == Vector3(0., 0., 1.), "Half block leaves a path to the head")
+	terrain._occupied_halves[Vector3i(1, 1, 0)] = true
+	check(terrain.actor_light_visibility(source, feet) == Vector3.ZERO, "Solid wall blocks the return path")
+	terrain.free()
+
+func check_lateral_return(map: Node3D) -> void:
+	check_fixture_visibility()
+	var graphics = map.biome_controller
+	var review = map.showcase
+	var original: int = graphics.quality
+	graphics.set_quality(graphics.Quality.FULL)
+	review.set_hour(22.)
+	for frame in 6:
+		await physics_frame
+	var ground = graphics._actor_ground_light
+	var sides = ground.get("_side_lights")
+	check(sides != null and sides.size() == 2, "Woodland samples both sides of the lit meadow")
+	if sides != null and sides.size() == 2:
+		var primary: Vector3 = ground._spots[0].global_position - map.player.global_position
+		for light: OmniLight3D in sides:
+			var offset: Vector3 = light.global_position - map.player.global_position
+			check(light.visible and light.light_energy > 0. and not light.shadow_enabled
+				and light.light_cull_mask == ground.RECEIVER_LAYER and light.light_specular == 0.,
+				"Only the character receives diffuse light from the lateral patch")
+			check(absf(Vector2(offset.x, offset.z).dot(Vector2(primary.x, primary.z))) < .01,
+				"Side samples cover the missing direction")
+		var energy: float = graphics._player_pool.light_energy
+		review.set_lighting_scale(&"actor_lamp_spread", 0.)
+		check(not sides[0].visible and not sides[1].visible and graphics._player_pool.light_energy == energy,
+			"Zero spread removes lateral lights without dimming the ground")
+		review.set_lighting_scale(&"actor_lamp_spread", 1.)
+		for frame in 4:
+			await physics_frame
+		check(sides[0].visible and sides[1].visible, "Spread recovers on a paused clock")
+		# Use a short displacement on the same plane, below the teleport threshold.
+		var before: Vector3 = map.player.global_position
+		var strength: float = review._lighting_scale(&"lantern")
+		# Below the energy ceiling, any stale position used for one of the
+		# two symmetric paths shows up directly in the sampled radiance.
+		review.set_lighting_scale(&"lantern", .35)
+		for step in [1., -1., 0.]:
+			map.player.global_position = before + Vector3.RIGHT * .24 * step
+			map.player.reset_physics_interpolation()
+			ground._sample_next = true
+			await physics_frame
+			await RenderingServer.frame_post_draw
+			check(ground._pool_return[0].x > 0. and ground._pool_return[0].x < .3
+				and ground._pool_return[0].is_equal_approx(ground._pool_return[1]),
+				"Both ground samples use the same physics pose as the overhead light")
+			var pose: Vector3 = map.presentation.player_position()
+			for i in 2:
+				var axis: Vector3 = ground.OFFSETS[i]
+				var main_delta: Vector3 = ground._spots[i].global_position - pose - axis
+				var side_delta: Vector3 = sides[i].global_position - pose - Vector3(axis.z, 0., -axis.x)
+				check(Vector2(main_delta.x, main_delta.z).length() < .001
+					and Vector2(side_delta.x, side_delta.z).length() < .001,
+					"Both diffuse pairs stay centered on the rendered actor on flat ground")
+		review.set_lighting_scale(&"lantern", strength)
+		graphics.set_quality(graphics.Quality.ESSENTIAL)
+		check(not ground.is_physics_processing() and not RenderingServer.frame_pre_draw.is_connected(ground._follow_pose),
+			"Essential stops tracking inactive light receivers")
+		graphics.set_quality(graphics.Quality.BALANCED)
+		check(ground.is_physics_processing() and RenderingServer.frame_pre_draw.is_connected(ground._follow_pose),
+			"Balanced resumes tracking the main pair")
+		check(not sides[0].visible and not sides[1].visible, "Balanced skips both side lights")
+		graphics.set_quality(graphics.Quality.FULL)
+		for frame in 4:
+			await physics_frame
+		review.set_hour(6.)
+		check(not sides[0].visible and not sides[1].visible, "Dawn clears the extra lights even with sky bounce")
+	graphics.set_quality(original)
 	review.set_hour(12.)
 
 func check_sky_blend(map: Node3D, hour: float) -> void:

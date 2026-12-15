@@ -400,6 +400,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"kai_shade_sky": ["Ánh trời dịu trên Kai dưới tán", 1.],
 	&"kai_view_fill": ["Ánh bù trên Kai lúc chạng vạng", 1.],
 	&"kai_gear_lamp": ["Dịu viền trang phục Kai", 1.],
+	&"actor_return_sky": ["Sắc trời trong ánh hắt lên Kai", 1.],
 	&"actor_side_sky": ["Ánh trời dịu trên mặt bên của Valorie", 1.],
 	&"actor_view_fill_chroma": ["Hòa màu ánh bù trên Valorie", 1.],
 	&"actor_twilight_view_fill": ["Dịu ánh bù trên Valorie lúc chạng vạng", 1.],
@@ -446,7 +447,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 280
+const LIGHTING_MIX_VERSION := 281
 const CANOPY_CUE_CONTROLS := [&"canopy_player_cue", &"canopy_cue_day_tone", &"canopy_cue_tint",
 	&"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape"]
 const SWITCH_CONTROLS := [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista", &"fixed_fixture_body"]
@@ -2604,7 +2605,9 @@ func _lantern_light_origin(hip: Vector3) -> Vector3:
 
 func overhead_light_origin(lift_scale := 1.) -> Vector3:
 	# Keep the direct source and the warm emitter in mist at the same rendered pose.
-	var feet: Vector3 = level.presentation.player_position()
+	return overhead_light_origin_at(level.presentation.player_position(), lift_scale)
+
+func overhead_light_origin_at(feet: Vector3, lift_scale := 1.) -> Vector3:
 	var height := LANTERN_REST_HEIGHT_M + LANTERN_OVERHEAD_LIFT_M * lift_scale
 	if not _flat_lab and level.geometry != null:
 		height = level.geometry.overhead_light_height(feet, height)
@@ -3257,6 +3260,11 @@ func actor_shade_sky_weight(control: StringName = &"actor_shade_sky") -> float:
 		return 0.
 	var gain := DayNight.sample_curve(_biome_profile.actor_shade_sky_by_hour, hour / 24., 0.)
 	return clampf(gain, 0., 1.) * _lighting_scale(control)
+
+func actor_return_sky_weight() -> float:
+	if _balanced_preview or atmosphere_review != "combined" or _biome_profile == null or level.view_mode != "gameplay":
+		return 0.
+	return clampf(_biome_profile.actor_return_sky_mix, 0., 1.) * moonlight_weight(hour) * _lighting_scale(&"actor_return_sky")
 
 func kai_gear_lamp_weight() -> float:
 	if _balanced_preview or atmosphere_review != "combined" or _biome_profile == null or level.view_mode != "gameplay":
@@ -4137,6 +4145,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 280 and effect == &"moon_sky_tint":
 			missing_value = 0.
+		if version < 281 and effect == &"actor_return_sky":
+			missing_value = 0.
 		if version < 73 and effect == &"twilight_crown":
 			missing_value = 0.
 		if version < 74 and effect == &"twilight_ground_ambient":
@@ -4331,7 +4341,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect in [&"source_grass_root_match", &"grass_blade_color", &"turf_sun_balance"] and level.biome_controller != null:
 		level.biome_controller.refresh_grass_root_contact_settings()
 		return
-	if changed_effect in [&"", &"ambient_tint_by_hour", &"sky_blend", &"twilight_sky_chroma", &"dusk_key_fade",
+	if changed_effect in [&"", &"ambient_tint_by_hour", &"sky_blend", &"twilight_sky_chroma", &"twilight_ambient", &"dusk_key_fade",
 			&"evening_balance", &"sun_course_adjustment", &"portable_shadow_grid", &"day_shadow_shape", &"surface_sun"] \
 			and level.biome_controller != null:
 		level.biome_controller.refresh()
@@ -4510,6 +4520,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and _biome_profile != null and _biome_profile.kai_view_fill_by_hour != null and level.look.player_material.available()
 		if effect == &"kai_gear_lamp":
 			slider.editable = slider.editable and _biome_profile != null and _biome_profile.kai_gear_lamp_compression > 0. and level.look.player_material.available()
+		if effect == &"actor_return_sky":
+			slider.editable = slider.editable and _biome_profile != null and _biome_profile.actor_return_sky_mix > 0. and level.look.player_material.available()
 		if effect in [&"kai_twilight_ground_bounce", &"valorie_twilight_ground_bounce"]:
 			slider.editable = slider.editable and _twilight_ground_bounce_editable()
 		if effect == &"spruce_leaf_filter":
@@ -4894,7 +4906,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			level.player_light.refresh_shade_sky()
 		return
 	if changed_effect in [&"player_sky", &"player_bounce", &"kai_ground_bounce", &"kai_twilight_ground_bounce",
-			&"valorie_twilight_ground_bounce", &"kai_view_fill", &"kai_gear_lamp",
+			&"valorie_twilight_ground_bounce", &"kai_view_fill", &"kai_gear_lamp", &"actor_return_sky",
 			&"player_sun_shoulder", &"actor_sunset_sun_shoulder", &"player_sun_specular", &"player_canopy_color", &"actor_view_fill_chroma", &"actor_twilight_view_fill"]:
 		if level.player_light != null:
 			level.player_light.refresh()
@@ -5075,6 +5087,9 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 	if atmosphere_review in ["lighting", "combined"]:
 		_weather.apply_lighting(_weather_profile, sun, env, hour, _lighting_scale(&"overcast_phase_color"))
 		if _biome_profile != null and not _balanced_preview and not _flat_lab:
+			if sky_response_active and atmosphere_review == "combined" and sky_response.twilight_available():
+				env.ambient_light_color = _biome_profile.twilight_ambient_color(hour, env.ambient_light_color,
+					_lighting_scale(&"twilight_ambient"))
 			env.ambient_light_color = _biome_profile.tint_ambient(hour, env.ambient_light_color,
 				_lighting_scale(&"ambient_tint_by_hour"))
 			if moonlight_enabled:
@@ -5906,6 +5921,8 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 			slider.editable = not _balanced_preview and _biome_profile != null and _biome_profile.kai_view_fill_by_hour != null and level.look.player_material.available()
 		if effect == &"kai_gear_lamp":
 			slider.editable = not _balanced_preview and _biome_profile != null and _biome_profile.kai_gear_lamp_compression > 0. and level.look.player_material.available()
+		if effect == &"actor_return_sky":
+			slider.editable = not _balanced_preview and _biome_profile != null and _biome_profile.actor_return_sky_mix > 0. and level.look.player_material.available()
 		if effect in [&"kai_twilight_ground_bounce", &"valorie_twilight_ground_bounce"]:
 			slider.editable = not _balanced_preview and _twilight_ground_bounce_editable()
 		if effect in CANOPY_CUE_CONTROLS:

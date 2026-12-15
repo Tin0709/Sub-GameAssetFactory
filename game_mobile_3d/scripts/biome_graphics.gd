@@ -72,6 +72,7 @@ var _mobile_renderer := false
 var _ambient_tint_slider: HSlider
 var _sky_blend_slider: HSlider
 var _twilight_sky_slider: HSlider
+var _twilight_ambient_slider: HSlider
 var _dusk_fade_slider: HSlider
 var _evening_balance_slider: HSlider
 var _ambient_tint_drag_before := 1.
@@ -287,6 +288,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 		_sky_blend_slider = _mix_slider(parent, "PortableSkyBlend", &"sky_blend")
 	if _choices.any(func(profile: Profile) -> bool: return profile.has_twilight_sky()):
 		_twilight_sky_slider = _mix_slider(parent, "PortableTwilightSky", &"twilight_sky_chroma")
+	if _choices.any(func(profile: Profile) -> bool: return profile.has_twilight_ambient()):
+		_twilight_ambient_slider = _mix_slider(parent, "PortableTwilightAmbient", &"twilight_ambient")
 	if _choices.any(func(profile: Profile) -> bool: return profile.has_portable_dusk_fade()):
 		_dusk_fade_slider = _mix_slider(parent, "PortableDuskFade", &"dusk_key_fade")
 	if _choices.any(func(profile: Profile) -> bool: return profile.has_evening_balance()):
@@ -588,6 +591,9 @@ func _refresh_settings() -> void:
 	if _twilight_sky_slider != null:
 		_twilight_sky_slider.set_value_no_signal(_world.showcase._lighting_scale(&"twilight_sky_chroma"))
 		_twilight_sky_slider.editable = _profile.has_twilight_sky() and _world.look.stage == 2
+	if _twilight_ambient_slider != null:
+		_twilight_ambient_slider.set_value_no_signal(_world.showcase._lighting_scale(&"twilight_ambient"))
+		_twilight_ambient_slider.editable = _profile.has_twilight_ambient() and _world.look.stage == 2
 	if _dusk_fade_slider != null:
 		_dusk_fade_slider.set_value_no_signal(_world.showcase._lighting_scale(&"dusk_key_fade"))
 		_dusk_fade_slider.editable = _profile.has_portable_dusk_fade() and _world.look.stage == 2
@@ -1090,7 +1096,8 @@ func _update_player_pool(hour: float) -> void:
 			gain = lerpf(gain, 1., _profile.lantern_handoff_weight(hour, moon))
 		gain *= _world.showcase._lighting_scale(&"actor_ground_light")
 		var spread: float = _profile.actor_lamp_spread * _world.showcase._lighting_scale(&"actor_lamp_spread")
-		_actor_ground_light.set_player_pool(_player_pool, gain if quality == Quality.FULL else 0., spread)
+		_actor_ground_light.set_player_pool(_player_pool, gain if quality == Quality.FULL else 0.,
+			spread, _profile.actor_lamp_side_return)
 	_player_pool.light_color = _profile.player_pool_color
 	_apply_pool_falloff(power)
 	_pool_shadow = clampf(_profile.lantern_terrain_shadow, 0., 1.) \
@@ -1273,6 +1280,8 @@ func refresh() -> void:
 	_weather.apply_lighting(_profile.overcast, sun, env, hour)
 	_mist_sun_energy = sun.light_energy
 	sun.light_energy *= _profile.surface_sun_scale(hour, _world.showcase._lighting_scale(&"surface_sun"))
+	env.ambient_light_color = _profile.twilight_ambient_color(hour, env.ambient_light_color,
+		_world.showcase._lighting_scale(&"twilight_ambient"))
 	env.ambient_light_color = _profile.tint_ambient(hour, env.ambient_light_color,
 		_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 	env.ambient_light_color = _profile.evening_sky_color(hour, env.ambient_light_color,

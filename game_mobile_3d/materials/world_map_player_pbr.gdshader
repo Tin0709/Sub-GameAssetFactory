@@ -29,6 +29,11 @@ uniform bool recovered_roughness = false;
 uniform bool recovered_self_light = false;
 uniform bool gaf_matte_opening = false;
 uniform vec4 kai_ground_bounce = vec4(0.0);
+uniform vec3 actor_return_sky_delta = vec3(0.0);
+uniform vec3 actor_prop_fill = vec3(0.0);
+#define GAF_MOVING_RECEIVER
+#include "res://materials/world_map_replay_bounce.gdshaderinc"
+#undef GAF_MOVING_RECEIVER
 uniform float kai_view_fill = 0.0;
 uniform float kai_gear_lamp = 0.0;
 // Values supplied only by the validated external reference profile.
@@ -101,10 +106,20 @@ void fragment(){
 		float side = 1.0 - smoothstep(.08, .72, abs(ground_normal.y));
 		float height = max(actor_world.y - kai_ground_bounce.w, 0.0);
 		float falloff = 1.0 / (1.0 + mix(.32, .13, side) * height * height);
-		EMISSION += ALBEDO * (1.0 - METALLIC) * kai_ground_bounce.rgb * ((hemisphere + .42 * side) * falloff);
+		// Keep the strongest local ground color on boots and downward-facing surfaces.
+		vec3 incident = kai_ground_bounce.rgb + actor_return_sky_delta * side * (.26 + .74 * smoothstep(.25, 1.8, height));
+		EMISSION += ALBEDO * (1.0 - METALLIC) * incident * ((hemisphere + .42 * side) * falloff);
 	}
 	if(player_local_light || player_rough_reflection){
 		vec3 wn=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz);
+		if (gaf_replay_bounce.w > 0.0 && any(greaterThan(actor_prop_fill, vec3(0.0)))) {
+			vec3 toward = gaf_replay_bounce.xyz - actor_world;
+			float d2 = dot(toward, toward);
+			float h = actor_world.y - player_probe_base;
+			float fill = mix(actor_prop_fill.x, actor_prop_fill.y, smoothstep(.25, 1.0, h));
+			fill = mix(fill, actor_prop_fill.z, smoothstep(1.0, 1.75, h));
+			EMISSION += ALBEDO * (1.0 - METALLIC) * GAF_PROP_TINT * (gaf_prop_lobe(toward, d2, wn) * fill);
+		}
 		vec3 wv=normalize((INV_VIEW_MATRIX*vec4(VIEW,0.)).xyz);
 		float cloud=world_cloud_shade(actor_world);
 		float height=actor_world.y-player_probe_base;

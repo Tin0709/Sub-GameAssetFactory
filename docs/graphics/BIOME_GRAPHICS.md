@@ -427,6 +427,12 @@ Kiểm tra lúc 19:30 và 22:00, đi quanh vật cản, đổi thời tiết và
 
 Để dùng cho map nhập khác, cấu hình **Actor Ground Light By Hour**, **Player Pool By Hour**, **Actor Player Pool Return** và **Actor Lamp Spread** trên preset biome. Rìa rừng ẩm dùng 0,85 cho độ lan, biome chưa cấu hình dùng 0. Hai đèn khuếch tán sẵn có giảm độ suy hao theo phần ánh đèn người chơi phản xạ từ nền. Mẫu vách và bậc gần giữ cách suy hao cũ. Dùng collision hiện tại, không cần bake. Cân bằng và Nhẹ bỏ phần ánh hắt đèn này. Forest tham chiếu có vật liệu nhân vật riêng.
 
+**Actor Lamp Side Return** bổ sung hai mẫu vuông góc với cặp ban đầu để má và vai vẫn nhận ánh hắt khi nhân vật quay nghiêng. Rìa rừng ẩm dùng 0,95, các biome chưa đặt giá trị dùng 0. Đặt về 0 trong Inspector để cô lập riêng phần hắt hai bên. Thanh **Ánh đèn hắt lên người** điều chỉnh cả độ lan và phần hắt hai bên. Khi nhân vật đứng sát cột, kiểm tra bên bị cột che và bên hở riêng ở góc quay 30–60°. Nền cần có va chạm và dữ liệu địa hình của chính map đó.
+
+Trên map nhập, tâm các nguồn hắt bám theo vị trí ngang của nhân vật ở từng khung hình. Độ cao vẫn theo mặt đất khi nhảy. Hệ thống làm mượt màu, công suất và thay đổi điểm tựa khi qua bậc hoặc sát vách. Khi tính đường từ đèn tới nền, hệ thống lấy vị trí chân và độ cao đèn trong cùng nhịp vật lý. Quy tắc này tự áp dụng cho các biome có **Ánh hắt từ nền**. Không cần tạo lại dữ liệu map.
+
+Ở mức Đầy đủ, hệ thống dùng thêm tối đa hai OmniLight3D chỉ chiếu lên nhân vật, không tạo bóng hoặc phản xạ gương. Hai cặp dò nền luân phiên theo nhịp vật lý. Mỗi mẫu bên kiểm cả đường từ đèn đến nền và từ nền về thân người. Khi thử map có nhiều nguồn sáng cục bộ cạnh nhau, kiểm tra giới hạn số đèn trên mỗi mesh của thiết bị. Mức Cân bằng và Nhẹ không dùng cặp bổ sung.
+
 Trong Inspector của preset, **Actor Ground Light By Hour** tăng nhẹ ánh hắt lúc 19:30 và 22:00 để mặt và thân còn chi tiết trong vùng tối. Hiệu ứng lấy mẫu địa hình trực tiếp nên map Litematica mới dùng được ngay khi chọn Rìa rừng ẩm.
 
 ### Nắng hắt vào vùng râm
@@ -450,6 +456,28 @@ Khi duyệt một biome, đối chiếu cả cảnh rộng và cận với góc 
 Chọn **Kai Survival 3D** lúc 22:00. Mở **Nhân vật → Ánh sáng trên nhân vật → Dịu viền trang phục Kai**. Phóng gần, đi vài bước rồi so 0% với 100% trên cổ tay, thắt lưng và dây đeo. Thanh này giảm ánh đèn hông phản lại từ các gờ nhỏ trên trang phục. Để chỉnh độ chói của kính và bệ đá, dùng **Ánh sáng → Đèn và vật phát sáng → Dịu lõi đèn**.
 
 Biome có hỗ trợ Kai và ánh sáng trực tiếp của đèn hông dùng **Kai Gear Lamp Compression**. Forest đặt 4, mặc định của biome mới là 0. Không cần bake. Shader chỉ điều chỉnh ánh sáng từ nguồn khớp với đèn của nhân vật trên vật liệu trang phục đã xác nhận. Ánh mặt trời, mặt, kính đèn và vùng sáng trên nền giữ cách chiếu cũ. Preset trước phiên bản 278 thiếu thanh này sẽ giữ 0%. Chọn 100% rồi lưu lại nếu muốn dùng mức mới.
+
+## Ánh hắt từ đèn cố định lên nhân vật
+
+Trong Forest, dùng **Ánh sáng → Đèn và vật phát sáng → Ánh hắt quanh bệ đá**. Đứng cạnh bệ lúc 19:30 hoặc 22:00, xoay người rồi so 0% với 100%. Thanh này điều chỉnh cả nền và người. **Dịu lõi đèn** điều chỉnh phần phát sáng của vật liệu. Thử đổi skin, hoàn tác và chuyển về 12:00 để kiểm tra bệ đã tắt.
+
+Hệ số `actor_fixture_return` trong preset biome điều chỉnh ánh hắt nhận bởi nhân vật. Forest dùng 0,46 cho hai skin PBR. Màu và bán kính đến từ cùng hàm chiếu sáng với terrain. Vị trí và thời điểm sáng do bệ đang hiện trong map cung cấp. Nhân vật chuyển động dùng ba mức che khuất ở chân, thân và đầu, độc lập với dữ liệu bake của mặt đá.
+
+Trên map Litematica, chọn preset **Rìa rừng ẩm**, mức **Đầy đủ**, đặt điểm đèn theo layout và kiểm tra **Ánh hắt từ nền**. Đèn cố định có sẵn chiếu lên các điểm lấy mẫu đất. Hệ thống dùng ba mức che khuất đó để tính lượng ánh sáng từ đất tới nhân vật, ưu tiên thân. Hệ số trên có thang đo riêng theo cách tính của mỗi nhánh. Chỉ các khối địa hình đặc trong lưới của map tham gia phép thử, kể cả nửa khối. Không cần tạo dữ liệu bake mới. Đối chiếu chỗ trống với phía sau cột và mép bậc. Đổi sang preset không có đèn để kiểm tra hiệu ứng tắt.
+
+## Ánh nền lúc đèn bắt đầu sáng
+
+Trong **Ánh sáng → Mặt trời và bầu trời**, chọn **Hạ ánh nền chạng vạng**. Ở Forest, đứng trên lối mòn lúc 19:30, nhìn từ cỏ dưới chân ra các bụi cây trong bóng râm. Khi tăng từ 0% lên 100%, nền xa sẫm hơn và vẫn giữ sắc tím chiều. Đèn hông giữ nguyên công suất. Thanh này điều chỉnh cả mức giảm năng lượng trời có sẵn của Forest lẫn màu ánh nền. Để so riêng thay đổi màu, đặt `twilight_ambient_transmission` về `Vector3.ONE` trên bản sao preset.
+
+Trong `BiomeGraphicsProfile`, đặt `twilight_ambient_hours` theo giờ bắt đầu, cực đại và kết thúc trong cùng ngày. Mỗi kênh của `twilight_ambient_transmission` là phần ánh trời còn lại trong RGB tuyến tính ở cực đại, từ 0 đến 1. Forest dùng 18:45, khoảng 19:35 và 20:21 với (0.69, 0.59, 0.72). Map mới có thể dùng các giờ riêng theo lúc đèn bật và trăng lên. Không cần bake. Để nguyên mặc định nếu tán cây đã đủ tối.
+
+Trên map nhập, cấu hình preset trong danh sách biome rồi dùng **Đồ họa bản đồ → Hạ ánh nền chạng vạng**. Thử kéo, hoàn tác, lưu và tải lại. Đổi sang preset không cấu hình để kiểm tra hiệu ứng tắt. So cùng camera trước và sau giờ cực đại khi trời quang và mây 75%, đặc biệt màu tán cây, mặt nhân vật và đường đi. Kiểm tra bằng `res://tests/test_world_map_ambient_tint.gd`.
+
+## Sắc trời trong ánh hắt lên Kai
+
+Trong **Nhân vật → Ánh sáng trên nhân vật**, chọn **Sắc trời trong ánh hắt lên Kai**. Lúc 22:00, so 0% và 100% khi đi từ cỏ lên đá. Nhìn màu má và vai áo, rồi nhìn màu nền còn hắt lên giày. Mức 100% dùng tỉ lệ của biome. Mức 0% giữ nguyên màu hắt từ nền. Kéo thanh có thể hoàn tác và lưu vào preset. Bản lưu trước v281 thiếu giá trị này giữ 0%.
+
+**Actor Return Sky Mix** trong preset Forest là 0,33. Biome mới mặc định 0. Hiệu ứng cần vật liệu Kai, ánh hắt nền đèn và trường ánh trời của layout đang chạy. Không cần bake bổ sung. Nếu thiếu dữ liệu hoặc dùng nhân vật chuẩn trên map nhập, hệ thống giữ ánh hắt hiện có. Khi có dữ liệu, hệ thống dùng màu trời ở thân và đầu, giữ độ chói tuyến tính của ánh hắt trước khi nhân màu vật liệu. Mức pha tăng dần theo pha đêm và độ cao trên mặt đất. Thử thêm lúc chạng vạng, gần sáng và giữa trưa khi chỉnh preset.
 
 ## Ánh bù cho Kai trong bóng râm
 

@@ -87,6 +87,25 @@ func check_dusk_key() -> void:
 	check(profile.portable_dusk_scale(18.8, 0.) == 1. and profile.portable_dusk_scale(18.8, NAN) == 1.,
 		"Disabled and invalid strengths leave the sun intact")
 
+func check_twilight_ambient() -> void:
+	var sky := Color(.7, .61, .81, .7)
+	var h := FOREST.twilight_ambient_hours
+	check(FOREST.has_twilight_ambient(), "Forest sets a twilight sky window")
+	for hour: float in [7., 12., 16.5, h.x, h.z, 22., NAN]:
+		check(FOREST.twilight_ambient_color(hour, sky, 1.) == sky, "No sky change at %s" % hour)
+	check(FOREST.twilight_ambient_color(h.y, sky, 0.) == sky, "Zero strength skips transmission")
+	var half := FOREST.twilight_ambient_color(h.y, sky, .5)
+	var expected := linear_rgb(sky) * Vector3.ONE.lerp(FOREST.twilight_ambient_transmission, .5)
+	check(half.a == sky.a and linear_rgb(half).is_equal_approx(expected), "Half strength blends in linear RGB")
+	var profile := MEADOW.duplicate()
+	check(profile.twilight_ambient_color(h.y, sky, 1.) == sky, "Unconfigured sky stays neutral")
+	profile.twilight_ambient_hours = h
+	profile.twilight_ambient_transmission = Vector3(1., -1., .5)
+	check(not profile.has_twilight_ambient(), "Invalid transmission is ignored")
+	profile.twilight_ambient_transmission = Vector3(.9, .8, .9)
+	profile.twilight_ambient_hours = Vector3(19., 19., 20.)
+	check(not profile.has_twilight_ambient(), "Invalid time window is ignored")
+
 func check_evening_balance() -> void:
 	var profile := MEADOW.duplicate()
 	check(not profile.has_evening_balance(), "Unconfigured maps skip moonrise balance")
@@ -194,6 +213,7 @@ func check_moon_sky(showcase, env: Environment, sun: DirectionalLight3D) -> void
 
 
 func run() -> void:
+	check_twilight_ambient()
 	check_evening_balance()
 	check_dusk_key()
 	check_twilight_profile()
@@ -246,6 +266,19 @@ func run() -> void:
 			check(sky_control.editable, "Combined mode restores the control")
 		check_surface_key(showcase, sun)
 		check_moon_sky(showcase, env, sun)
+		showcase.set_hour(19.5)
+		var falloff := showcase._lighting_sliders.get(&"twilight_ambient") as HSlider
+		check(falloff != null and falloff.editable and falloff.value == 1., "Forest enables the twilight slider")
+		if falloff != null:
+			var colored := env.ambient_light_color
+			var lamps := [sun.light_energy, sun.rotation, showcase._player_light.light_energy]
+			falloff.drag_started.emit()
+			falloff.value = 0.
+			falloff.drag_ended.emit(true)
+			check(env.ambient_light_color.g > colored.g and lamps == [sun.light_energy, sun.rotation, showcase._player_light.light_energy],
+				"Twilight reduces sky fill and preserves the sun and lamp")
+			showcase._settings._undo_last()
+			check(falloff.value == 1. and env.ambient_light_color == colored, "Undo restores the twilight sky")
 		var slider := showcase._lighting_sliders.get(CONTROL) as HSlider
 		var evening := showcase._lighting_sliders.get(&"evening_balance") as HSlider
 		check(evening != null and evening.editable and evening.value == 1., "Forest enables evening balance")
@@ -308,6 +341,8 @@ func run() -> void:
 	custom.moon_balance_by_hour = null
 	custom.twilight_sky_hours = FOREST.twilight_sky_hours
 	custom.twilight_sky_ratio = Vector3(1.42, 1., 1.9)
+	custom.twilight_ambient_hours = Vector3(18.75, 19.5, 20.)
+	custom.twilight_ambient_transmission = Vector3(.8, .7, .9)
 	custom.dusk_key_fade_hours = Vector2(18., 19.5)
 	custom.dusk_shadow_handoff_hours = Vector3(18., 18.75, 18.85)
 	custom.dusk_key_departure_shape = .18
@@ -375,7 +410,21 @@ func run() -> void:
 			check(meadow.showcase.load_lighting_mix(path) == OK and twilight.value == .5 and env.ambient_light_color == colored,
 				"Loading restores the sky color immediately")
 			DirAccess.remove_absolute(path)
+		var fill := meadow.showcase._settings._widgets.get("twilight_ambient") as HSlider
+		check(fill != null and fill.editable, "Portable profile enables twilight transmission")
+		if fill != null:
+			meadow.showcase.set_hour(19.5)
+			fill.value = .5
+			var colored := env.ambient_light_color
+			var path := "user://test-twilight-fill-%d.cfg" % OS.get_process_id()
+			check(meadow.showcase.save_lighting_mix(path) == OK, "Save twilight fill")
+			fill.value = 0.
+			check(env.ambient_light_color.g > colored.g, "Portable map responds to live strength")
+			check(meadow.showcase.load_lighting_mix(path) == OK and fill.value == .5 and env.ambient_light_color == colored,
+				"Reload restores the twilight color")
+			DirAccess.remove_absolute(path)
 		meadow.biome_controller.set_profile(MEADOW)
+		check(fill != null and not fill.editable, "Unconfigured biome disables the twilight fill slider")
 		check(twilight != null and not twilight.editable, "An unconfigured biome disables the control")
 		check(fade != null and not fade.editable, "A biome without a fade disables the dusk slider")
 		check(evening != null and not evening.editable, "Map switching disables unused evening control")

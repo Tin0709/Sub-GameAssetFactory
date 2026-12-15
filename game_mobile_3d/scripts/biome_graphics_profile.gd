@@ -94,7 +94,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Indirect sunlight from exposed ground beside a shaded actor. Full quality.
 ## Use zero during moonlight and when the underlying ground light is disabled.
 @export var actor_sun_return_by_hour: Curve
-## Local fixture irradiance received by the ground samples around the actor.
+## Diffuse fixture return on the actor. Ground probes use this on imported
+## maps. Adapted PBR skins receive the mapped emissive prop's soft lobe.
 @export_range(0., 2., .01) var actor_fixture_return := 0.
 ## Optional normalized-hour blend towards stronger sunlight in openings of a map's projection.
 @export var projected_opening_recovery_by_hour: Curve
@@ -200,6 +201,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var kai_view_fill_by_hour: Curve
 ## Compress strong incident lantern light on raised leather seams. Zero is neutral.
 @export_range(0., 10., .1) var kai_gear_lamp_compression := 0.
+## Share of local sky chroma on vertical, elevated lamp receivers at night.
+@export_range(0., 1., .01) var actor_return_sky_mix := 0.
 ## Optional late-sun highlight shoulder for the existing actor shader. Zero keeps the daylight curve.
 @export var actor_sunset_sun_shoulder_by_hour: Curve
 ## Fraction of the local upper-sky deficit returned to shaded lateral faces.
@@ -499,6 +502,10 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Target linear RGB proportions before weather. Zero leaves portable skies unchanged.
 ## The reference scene supplies its verified color separately.
 @export var twilight_sky_ratio := Vector3.ZERO
+## Start, peak and end of the diffuse sky falloff as lamps come on.
+@export var twilight_ambient_hours := Vector3.ZERO
+## Fraction of incident linear RGB retained at peak, before ambient tint.
+@export var twilight_ambient_transmission := Vector3.ONE
 @export var day_path_chroma_by_hour: Curve
 @export var fog_density_by_hour: Curve
 
@@ -526,6 +533,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var actor_player_pool_return := 0.
 ## Broaden the diffuse return of the player's lamp from open ground toward the upper body.
 @export_range(0., 1., .05) var actor_lamp_spread := 0.
+## Extra diffuse return across the other ground diagonal. Full only, scaled by the spread slider.
+@export_range(0., 1., .05) var actor_lamp_side_return := 0.
 
 @export_group("Local path fixture")
 ## Keep authored stone fixtures solid through the day. Only their light follows the clock.
@@ -666,7 +675,11 @@ func evening_sky_color(hour: float, color: Color, strength: float) -> Color:
 	if t == Vector3.ONE or not t.is_finite() or t.clamp(Vector3.ZERO, Vector3.ONE) != t:
 		return color
 	var weight := _evening_weight(hour, strength)
-	if weight == 0.:
+	return _transmit_sky(color, t, weight)
+
+
+static func _transmit_sky(color: Color, t: Vector3, weight: float) -> Color:
+	if weight <= 0. or not is_finite(weight):
 		return color
 	var linear := color.srgb_to_linear()
 	var rgb := Vector3(linear.r, linear.g, linear.b) * Vector3.ONE.lerp(t, weight)
@@ -760,6 +773,21 @@ func blend_sky(hour: float, current: Vector3, sample_rgb: Callable, strength: fl
 	if not before.is_finite() or not after.is_finite():
 		return current
 	return current.lerp((before + current + after) / 3., clampf(weight * strength, 0., 1.))
+
+
+func has_twilight_ambient() -> bool:
+	var h := twilight_ambient_hours
+	var t := twilight_ambient_transmission
+	return h.is_finite() and 0. <= h.x and h.x < h.y and h.y < h.z and h.z <= 24. \
+		and t.is_finite() and t != Vector3.ONE and t.clamp(Vector3.ZERO, Vector3.ONE) == t
+
+
+func twilight_ambient_color(hour: float, color: Color, strength: float) -> Color:
+	var h := twilight_ambient_hours
+	if hour <= h.x or hour >= h.z or not is_finite(hour) or not has_twilight_ambient():
+		return color
+	var weight := smoothstep(h.x, h.y, hour) * (1. - smoothstep(h.y, h.z, hour))
+	return _transmit_sky(color, twilight_ambient_transmission, weight * clampf(strength, 0., 1.))
 
 
 func has_twilight_sky(ratio: Vector3 = twilight_sky_ratio) -> bool:

@@ -148,6 +148,60 @@ func check_canopy_contact(world: Node) -> void:
 	check(counts[0] > 0 and counts[1] > counts[0] * .3 and counts[2] == 0,
 		"Kai's silhouette survives contact and clears in front of foliage, counts %s" % str(counts))
 
+func check_prop_return(world: Node) -> void:
+	var s = world.showcase
+	var slider := s._lighting_sliders.get(&"forest_replay_bounce") as HSlider
+	if not s.forest_replay.available(world):
+		return
+	check(slider != null and slider.editable, "Local bounce is adjustable")
+	if slider == null:
+		return
+	s.cycle_enabled = false
+	world.presentation.set_enabled(false)
+	world.player.set_physics_process(false)
+	s.set_hour(22.)
+	slider.value = 1.
+	var site: Vector2 = world.forest_replay_steps_site + Vector2(-1.25, .25)
+	world.player.position = Vector3(site.x, world.surface_height(site.x, site.y) + .01, site.y)
+	world.player.reset_physics_interpolation()
+	world.player.render_presenter.reset_history()
+	var expected: Vector3 = Vector3.ONE * s._biome_profile.actor_fixture_return
+	check(expected.x > 0., "Default biome supplies a diffuse return")
+	for skin in [1, 0]:
+		s._skin_picker.select(skin)
+		s._select_player_skin(skin)
+		await draw(4)
+		var count := 0
+		for mat: ShaderMaterial in world.look._direct_actor_materials:
+			if mat == null:
+				continue
+			var kai: bool = mat.get_meta("kai_matte_lighting", false)
+			if not kai and not mat.get_meta("verified_valorie", false):
+				continue
+			var visible: bool = kai == (skin == 1)
+			if visible:
+				count += 1
+			check(mat.get_shader_parameter("actor_prop_fill") == (expected if visible else Vector3.ZERO),
+				"Only the current skin takes the prop's warm return")
+		check(count > 0, "Skin %s has at least one receiving material" % skin)
+	var core: float = s.forest_replay._submitted_emission
+	var lamp: float = s._player_light.light_energy
+	slider.drag_started.emit()
+	slider.value = 0.
+	slider.drag_ended.emit(true)
+	await draw(2)
+	check(s.forest_replay.actor_source() == Vector4.ZERO and core > 0.
+		and core == s.forest_replay._submitted_emission and lamp == s._player_light.light_energy,
+		"Removing spill preserves the emitter and the hip lamp")
+	s._settings._undo_last()
+	await draw(2)
+	check(s.forest_replay.actor_source().w > 0., "Undo restores the mapped source")
+	s.set_hour(12.)
+	await draw(2)
+	for mat: ShaderMaterial in world.look._direct_actor_materials:
+		if mat != null and mat.get_meta("verified_valorie", false):
+			check(mat.get_shader_parameter("actor_prop_fill") == Vector3.ZERO, "No residual fixture light at noon")
+
 func check_lantern_return(world: Node) -> void:
 	const KEY := &"valorie_twilight_ground_bounce"
 	var s = world.showcase
@@ -180,15 +234,22 @@ func check_lantern_return(world: Node) -> void:
 	var path := "user://test-valorie-return-%s.cfg" % OS.get_process_id()
 	s.set_lighting_scale(&"kai_view_fill", .45)
 	s.set_lighting_scale(&"kai_gear_lamp", .6)
+	s.set_lighting_scale(&"actor_return_sky", .45)
 	check(s.save_lighting_mix(path) == OK, "Save the ground return")
+	s.set_lighting_scale(&"actor_return_sky", 1.)
 	s.set_lighting_scale(&"kai_view_fill", 1.)
 	s.set_lighting_scale(&"kai_gear_lamp", 1.)
 	slider.value = 1.
 	check(s.load_lighting_mix(path) == OK and slider.value == .5, "Restore the ground return")
 	check(is_equal_approx(s._lighting_scale(&"kai_view_fill"), .45), "Kai fill survives preset reload")
 	check(is_equal_approx(s._lighting_scale(&"kai_gear_lamp"), .6), "Kai trim survives preset reload")
+	check(is_equal_approx(s._lighting_scale(&"actor_return_sky"), .45), "Kai sky return survives preset reload")
 	var cfg := ConfigFile.new()
 	if cfg.load(path) == OK:
+		cfg.set_value("recipe", "version", 280)
+		cfg.erase_section_key("strengths", "actor_return_sky")
+		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and s._lighting_scale(&"actor_return_sky") == 0.,
+			"Older presets preserve the original bounce color")
 		cfg.set_value("recipe", "version", 277)
 		cfg.erase_section_key("strengths", "kai_gear_lamp")
 		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and s._lighting_scale(&"kai_gear_lamp") == 0.,
@@ -205,6 +266,7 @@ func check_lantern_return(world: Node) -> void:
 	s.set_lighting_scale(KEY, 1.)
 	s.set_lighting_scale(&"kai_view_fill", 1.)
 	s.set_lighting_scale(&"kai_gear_lamp", 1.)
+	s.set_lighting_scale(&"actor_return_sky", 1.)
 	var curve: Curve = s._biome_profile.lantern_ground_return_by_hour
 	s._biome_profile.lantern_ground_return_by_hour = null
 	check(s.lantern_ground_return_weight(false) == 0., "Missing curve has a neutral fallback")
@@ -359,6 +421,21 @@ func run() -> void:
 			var face_mesh := kai.find_child("Kai Run | Face and expressions", true, false) as MeshInstance3D
 			var face_material := face_mesh.get_active_material(0) as ShaderMaterial
 			var bounce: Vector4 = material.get_shader_parameter("kai_ground_bounce")
+			var sky_slider := world.showcase._lighting_sliders.get(&"actor_return_sky") as HSlider
+			check(sky_slider != null and sky_slider.editable and sky_slider.value == 1., "Sky return defaults on")
+			var delta: Vector3 = material.get_shader_parameter("actor_return_sky_delta")
+			check(delta.z > 0. and delta.x < 0. and absf(delta.dot(Vector3(.2126,.7152,.0722))) < .000001
+				and face_material.get_shader_parameter("actor_return_sky_delta") == delta,
+				"Sky return balances the face and clothing at equal incident luminance")
+			if sky_slider != null:
+				sky_slider.drag_started.emit()
+				sky_slider.value = 0.
+				sky_slider.drag_ended.emit(true)
+				check(material.get_shader_parameter("actor_return_sky_delta") == Vector3.ZERO
+					and material.get_shader_parameter("kai_ground_bounce") == bounce and point.light_energy == point_energy,
+					"Sky comparison keeps the bounce and overhead lamp unchanged")
+				world.showcase._settings._undo_last()
+				check(material.get_shader_parameter("actor_return_sky_delta") == delta, "Undo restores sky tint")
 			check(Vector3(bounce.x, bounce.y, bounce.z).length() > .01
 				and face_material.get_shader_parameter("kai_ground_bounce") == bounce,
 				"The shared overhead light returns through the terrain to Kai's face and cloth at night")
@@ -369,6 +446,7 @@ func run() -> void:
 			world.showcase.set_lighting_scale(&"kai_ground_bounce", 0.)
 			await draw(4)
 			check(material.get_shader_parameter("kai_ground_bounce") == Vector4.ZERO
+				and material.get_shader_parameter("actor_return_sky_delta") == Vector3.ZERO
 				and point.light_energy == point_energy and point.light_color == point_color,
 				"The bounce comparison leaves the shared direct lamp alone")
 			world.showcase.set_lighting_scale(&"kai_ground_bounce", 1.)
@@ -429,6 +507,8 @@ func run() -> void:
 		check_canopy_shape(world)
 		check_canopy_tint(world)
 		await check_canopy_contact(world)
+	if mobile:
+		await check_prop_return(world)
 	finish(world)
 
 func finish(world: Node) -> void:

@@ -677,6 +677,18 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D) -> float:
 	return float(covered) / REVEAL_SHOULDER_OFFSETS.size()
 
 
+## Visibility of a local diffuse source at boot, chest and head height.
+## Both render paths use the map's full and half-block occupancy.
+func actor_light_visibility(source: Vector3, feet: Vector3) -> Vector3:
+	if not source.is_finite() or not feet.is_finite():
+		return Vector3.ZERO
+	var visible := Vector3.ONE
+	for i in 3:
+		if terrain_blocks_segment(source, feet + Vector3.UP * (.25 + .75 * i)):
+			visible[i] = 0.
+	return visible
+
+
 ## World-space segment against solid terrain only. Map boundary colliders
 ## constrain movement but must not cast shadows or block indirect light.
 func terrain_blocks_segment(start: Vector3, end: Vector3) -> bool:
