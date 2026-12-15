@@ -310,6 +310,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"lantern_glow": ["Lantern glow", 2.],
 	&"night_glare_control": ["Giảm chói đèn đêm", 1.],
 	&"lamp_highlights": ["Dịu lõi đèn", 1.],
+	&"fixed_fixture_body": ["Giữ bệ đá khi tắt đèn", 1.],
 	&"fog": ["Fog density", 2.],
 	&"near_haze": ["Near haze density", 2.],
 	&"near_haze_depth": ["Near haze depth", 1.],
@@ -438,7 +439,8 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 272
+const LIGHTING_MIX_VERSION := 273
+const SWITCH_CONTROLS := [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista", &"fixed_fixture_body"]
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
 const DAYLIGHT_SHADOW_SOFTNESS := 1.15
@@ -3605,7 +3607,7 @@ func set_lighting_scale(effect: StringName, value: float) -> void:
 	var scale := clampf(value, 0., LIGHTING_MIX_CONTROLS[effect][1])
 	if effect == &"world_outline_width":
 		scale = clampf(roundf(scale), 1., 4.)
-	if effect in [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista"]:
+	if effect in SWITCH_CONTROLS:
 		scale = roundf(scale)
 	if scale == float(_lighting_mix.get(effect, _lighting_scale_default(effect))):
 		return
@@ -3654,7 +3656,7 @@ func apply_scene_lighting_mix(preset: SceneLightingMix) -> bool:
 		if not LIGHTING_MIX_CONTROLS.has(effect) or not is_finite(strength) \
 				or strength < 0. or strength > float(LIGHTING_MIX_CONTROLS[effect][1]):
 			return false
-		if effect in [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost"] and strength != roundf(strength):
+		if effect in SWITCH_CONTROLS and strength != roundf(strength):
 			return false
 	_lighting_mix.merge(preset.strengths, true)
 	_refresh_lighting_mix()
@@ -4025,6 +4027,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 272 and effect == &"lamp_highlights":
 			missing_value = 0.
+		if version < 273 and effect == &"fixed_fixture_body":
+			missing_value = 0.
 		if version < 73 and effect == &"twilight_crown":
 			missing_value = 0.
 		if version < 74 and effect == &"twilight_ground_ambient":
@@ -4187,7 +4191,7 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			return ERR_INVALID_DATA
 		if effect == &"world_outline_width" and (value < 1. or value != roundf(value)):
 			return ERR_INVALID_DATA
-		if effect in [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista"] and value != roundf(value):
+		if effect in SWITCH_CONTROLS and value != roundf(value):
 			return ERR_INVALID_DATA
 		if version < 258 and effect == &"source_grass_root_match" and level.biome_controller != null:
 			value = 0.
@@ -4205,7 +4209,7 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 	return OK
 
 func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
-	if changed_effect == &"lamp_highlights" and level.biome_controller != null:
+	if changed_effect in [&"lamp_highlights", &"fixed_fixture_body"] and level.biome_controller != null:
 		level.biome_controller.refresh()
 		return
 	if changed_effect in [&"lantern", &"lantern_air", &"lantern_rise", &"lantern_terrain_shadow", &"night_leaf_lamp_shoulder"] and level.biome_controller != null:
@@ -4624,6 +4628,9 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		player_contact.refresh()
 		if changed_effect == &"foot_contact":
 			return
+	if changed_effect == &"fixed_fixture_body":
+		_sync_forest_night_lights()
+		return
 	if changed_effect in [&"night_glare_control", &"lamp_highlights"]:
 		_refresh_lantern_glow()
 		if is_instance_valid(_kai_skin) and _kai_skin.visible:
@@ -5159,6 +5166,10 @@ func _publish_stone_twilight_color() -> void:
 	if level != null and level.look != null:
 		level.look.set_stone_twilight_color(twilight_color_weight() * _lighting_scale(&"stone_twilight_color"))
 
+func keep_unlit_fixtures(profile: BiomeProfile) -> bool:
+	return profile != null and profile.keep_unlit_fixtures and not _balanced_preview \
+		and _lighting_scale(&"fixed_fixture_body") == 1.
+
 func _sync_forest_night_lights() -> void:
 	if level == null:
 		return
@@ -5166,6 +5177,7 @@ func _sync_forest_night_lights() -> void:
 	var day := 0.0
 	var replay_phase := 0.0
 	var path_phase := 0.0
+	var keep_unlit := false
 	var night_strength := _lighting_scale(&"forest_accents")
 	var day_strength := _lighting_scale(&"forest_daylight_accents")
 	var sculk_strength := _lighting_scale(&"sculk_surface")
@@ -5179,6 +5191,7 @@ func _sync_forest_night_lights() -> void:
 		day = PHASE_FINISH.phase_weight(hour) * _balanced_daylight_weight()
 		path_phase = phase
 		if not _balanced_preview:
+			keep_unlit = keep_unlit_fixtures(_biome_profile)
 			replay_phase = forest_replay.evening_weight(hour)
 			path_phase = forest_path_light.dusk_phase(hour, phase, _lighting_scale(&"forest_path_dusk"))
 	if day > 0.0 and day_strength > 0.0:
@@ -5189,7 +5202,8 @@ func _sync_forest_night_lights() -> void:
 	sculk_surface.update(level, 0. if _balanced_preview else sculk_phase, sculk_strength)
 	var compression := _lamp_compression()
 	forest_replay.update(level, replay_phase, _lighting_scale(&"forest_replay_emission"),
-		_lighting_scale(&"forest_replay_placement") == 1., _lighting_scale(&"forest_replay_halo") * lerpf(1.0, .67, _night_glare_weight()), compression)
+		_lighting_scale(&"forest_replay_placement") == 1., _lighting_scale(&"forest_replay_halo") * lerpf(1.0, .67, _night_glare_weight()),
+		compression, keep_unlit)
 	if _point_kernel_owner != null and _point_kernel_owner.get_ref() == self:
 		forest_replay.publish_bounce(_lighting_scale(&"forest_replay_bounce"))
 		forest_replay.publish_surface(level, _lighting_scale(&"forest_replay_surface_bounce"))
@@ -5203,7 +5217,8 @@ func _sync_forest_night_lights() -> void:
 	var strength := _lighting_scale(&"forest_path_light")
 	var prior_lamp_lit := is_instance_valid(path_lamppost.light) and path_lamppost.light.light_energy > 0.
 	var lamp_active := path_lamppost.update(level, lamp_wanted, lamp_phase, strength, compression)
-	var old_fixture_changed := forest_path_light.update(level, 0. if lamp_active else path_phase, strength, offset)
+	var old_fixture_changed := forest_path_light.update(level, 0. if lamp_active else path_phase, strength,
+		offset, forest_path_light.ANCHOR, keep_unlit and not lamp_active)
 	if old_fixture_changed or prior_lamp_lit != (lamp_active and path_lamppost.light.light_energy > 0.):
 		_publish_point_cutoff()
 
@@ -5605,6 +5620,8 @@ static func _mix_readout(effect: StringName, value: float) -> String:
 		return "Lệch lối" if value == 1. else "Gốc"
 	if effect == &"forest_replay_placement":
 		return "Bậc đá" if value == 1. else "Lối rừng"
+	if effect == &"fixed_fixture_body":
+		return "Bật" if value == 1. else "Tắt"
 	return "%d%%" % roundi(value * 100.)
 
 func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) -> void:
@@ -5689,6 +5706,9 @@ func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) ->
 func _build_lighting_mix(box: VBoxContainer) -> void:
 	_build_lighting_presets(box, true)
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
+		if effect == &"fixed_fixture_body" and (_biome_profile == null or not _biome_profile.keep_unlit_fixtures \
+				or _flat_lab or not forest_replay.available(level)):
+			continue
 		if effect == &"lamp_highlights" and (_biome_profile == null or _biome_profile.lamp_highlight_compression <= 0. \
 				or _flat_lab or RenderingServer.get_current_rendering_method() != &"mobile"):
 			continue
@@ -5898,7 +5918,7 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 		if effect == &"world_outline_width":
 			slider.min_value = 1.
 			slider.step = 1.
-		if effect in [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista"]:
+		if effect in SWITCH_CONTROLS:
 			slider.step = 1.
 		slider.value = _lighting_scale(effect)
 		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL

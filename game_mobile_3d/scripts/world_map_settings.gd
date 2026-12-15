@@ -43,6 +43,7 @@ const NAMED := {
 	"PortableShadowEdge": "portable_shadow_edge",
 	"PortableShadowGrid": "portable_shadow_grid",
 	"PortableLampHighlights": "lamp_highlights",
+	"PortableFixtureBody": "fixed_fixture_body",
 	"ActorGroundLightScale": "actor-ground-light",
 	"ActorSunReturn": "actor_sun_return",
 	"PortablePlayerPool": "lantern",
@@ -455,6 +456,7 @@ func _rebuild(_text: String = "") -> void:
 			_add_row(biome, "portable_shadow_edge")
 			_add_row(biome, "portable_shadow_grid")
 			_add_row(biome, "lamp_highlights")
+			_add_row(biome, "fixed_fixture_body")
 			_add_row(biome, "actor-ground-light")
 			_add_row(biome, "actor_sun_return")
 			_add_row(biome, "lantern")
