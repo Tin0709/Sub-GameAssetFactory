@@ -2793,24 +2793,20 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 		if landing_time > 0.0:
 			var tool: StringName = MELEE_AUDIO_NAMES[_equipped_weapon]
 			_queue_attack_audio(_combat_audio.tool_landed.bind(tool, burst.position), _landing_sample_time(landing_time))
+	# Contact commits every ground layer, even if the next jump interrupts
+	# the clip. Keep each authored time, including distinct puffs in one hit.
+	var authored_wave := false
+	if _tool_touchdown.get("serial") == serial:
+		for cue: Dictionary in player.air_ground_effect_cues():
+			authored_wave = authored_wave or cue.effect == MeleeTools.GroundEffect.SHOCKWAVE
+			_schedule_tool_ground_cue(cue, serial, _landing_sample_time(cue.time), true)
 	# Axe, Sword and Gauntlets place the wave with their existing ground impact.
-	if _tool_slam_opacity > 0.0 and _equipped_weapon not in [Weapon.AXE, Weapon.SWORD] and not player.gauntlets_equipped:
-		var air_cues: Array = player.air_ground_effect_cues()
-		var authored_wave := false
-		for cue: Dictionary in air_cues:
-			if cue.effect != MeleeTools.GroundEffect.SHOCKWAVE:
-				continue
-			# Touchdown commits the strike. Keep its wave even if another
-			# jump interrupts the landing clip before the authored notify.
-			_queue_tool_ground_cue(cue, serial, _landing_sample_time(cue.time))
-			authored_wave = true
-			break
-		if not authored_wave:
-			var support := _floor_landing_contact_at(point)
-			if not support.is_empty():
-				var contact_time: float = player.effects.clock + get_physics_process_delta_time()
-				_show_tool_slam_ring(support.position, support.surface, contact_time, support.normal,
-					support.get("receiver"), false, true)
+	if not authored_wave and _tool_slam_opacity > 0.0 and _equipped_weapon not in [Weapon.AXE, Weapon.SWORD] and not player.gauntlets_equipped:
+		var support := _floor_landing_contact_at(point)
+		if not support.is_empty():
+			var contact_time: float = player.effects.clock + get_physics_process_delta_time()
+			_show_tool_slam_ring(support.position, support.surface, contact_time, support.normal,
+				support.get("receiver"), false, true)
 	$Zombies.land_sabre(point, facing, serial, fall_height)
 	if player.gauntlets_equipped:
 		var support := _floor_landing_contact_at(point)
@@ -3195,11 +3191,11 @@ func _make_contact_batch_pipeline_sample(source: MultiMeshInstance3D, sample_nam
 
 func _queue_tool_ground_cue(cue: Dictionary, serial: int, sample_time: float) -> void:
 	var landing: bool = player.combo.phase == &"air_attack"
-	if landing and cue.effect == MeleeTools.GroundEffect.SHOCKWAVE and _tool_touchdown.get("serial") == serial:
-		# The original clip can still send its notify for the same landing.
-		if _tool_touchdown.get("wave_queued", false):
-			return
-		_tool_touchdown.wave_queued = true
+	if landing and _tool_touchdown.get("serial") == serial:
+		return # Already scheduled at touchdown.
+	_schedule_tool_ground_cue(cue, serial, sample_time, landing)
+
+func _schedule_tool_ground_cue(cue: Dictionary, serial: int, sample_time: float, landing: bool) -> void:
 	# The source notifies retain their timing and spacing. These delays align the
 	# ground layers with the equipped tool reaching the floor in the Lab pose.
 	var visual_delay := 0.0
