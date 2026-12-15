@@ -234,6 +234,7 @@ func verify_portable_body() -> void:
 	await process_frame
 
 func verify_portable() -> void:
+	var atlas := root.positional_shadow_atlas_size
 	var world = load("res://scenes/maps/m2_v1/MeadowBiomeReview.tscn").instantiate()
 	world.biome_path_lamp_xz = Vector2(4.5, -4.5)
 	world.biome_path_lamp_yaw_degrees = 25.
@@ -254,6 +255,40 @@ func verify_portable() -> void:
 			and effect._path_origin.is_equal_approx(lamp.light.global_position), "Mist grid follows the selected lamp")
 		check(lamp.light.light_energy > 0. and graphics._fixture_air().size() == 12,
 			"Imported biome supplies its own night phase and common fog lights")
+		var shade := world.showcase._settings._widgets.get("path_fixture_shadow") as HSlider
+		var pool: OmniLight3D = graphics._player_pool
+		check(shade != null and shade.editable and shade.value == 1., "Probed post has an independent shadow control")
+		check(lamp.light.shadow_enabled and pool.shadow_enabled and root.positional_shadow_atlas_size == mini(atlas, 1024)
+			and lamp.light.shadow_caster_mask == pool.shadow_caster_mask, "Only terrain casts into the shared atlas")
+		if shade != null:
+			var lit: PackedFloat32Array = graphics._fixture_air()
+			shade.drag_started.emit()
+			shade.value = 0.
+			shade.drag_ended.emit(true)
+			check(not lamp.light.shadow_enabled and pool.shadow_enabled and lit == graphics._fixture_air(),
+				"Disabling fixture shadows preserves player shadows and volume lighting")
+			world.showcase._settings._undo_last()
+			check(lamp.light.shadow_enabled and shade.value == 1., "Undo restores shadow while paused")
+			shade.value = .5
+			check(is_equal_approx(lamp.light.shadow_opacity, graphics._profile.path_fixture_shadow * .5), "Half strength")
+			shade.value = 1.
+			graphics.set_quality(graphics.Quality.BALANCED)
+			check(not shade.editable and not lamp.light.shadow_enabled and root.positional_shadow_atlas_size == atlas,
+				"Balanced releases both shadows")
+			graphics.set_quality(graphics.Quality.FULL)
+			world.showcase.set_lighting_scale(&"lantern", 0.)
+			check(lamp.light.shadow_enabled and not pool.shadow_enabled, "Post can use atlas independently")
+			var other := OmniLight3D.new()
+			other.shadow_enabled = true
+			world.add_child(other)
+			await RenderingServer.frame_post_draw
+			check(not lamp.light.shadow_enabled and root.positional_shadow_atlas_size == atlas,
+				"Unrelated light gets priority even without the player pool")
+			world.showcase.set_lighting_scale(&"lantern", 1.)
+			check(not pool.shadow_enabled and not lamp.light.shadow_enabled, "Both yield to the other light")
+			other.free()
+			await RenderingServer.frame_post_draw
+			check(pool.shadow_enabled and lamp.light.shadow_enabled, "Both resume after the other light leaves")
 		var control := world.showcase._settings._widgets.get("lamp_highlights") as HSlider
 		check(control != null and control.editable, "Imported map exposes the same lamp control")
 		if control != null:
@@ -267,3 +302,4 @@ func verify_portable() -> void:
 		check(not lamp.fixture.visible and lamp.support.collision_layer == 0, "Imported map also suspends the comparison collider")
 	world.free()
 	await process_frame
+	check(root.positional_shadow_atlas_size == atlas, "Map exit restores atlas")

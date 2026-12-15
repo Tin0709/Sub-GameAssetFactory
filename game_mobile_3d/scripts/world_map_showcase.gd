@@ -1265,6 +1265,8 @@ func _update_hdr_air()->void:
 
 func _exit_tree()->void:
 	DiffuseRegion.release(self)
+	if RenderingServer.frame_pre_draw.is_connected(_sync_fixture_only):
+		RenderingServer.frame_pre_draw.disconnect(_sync_fixture_only)
 	_release_lantern_shadow_atlas()
 	if RenderingServer.frame_pre_draw.is_connected(_sync_point_camera):
 		RenderingServer.frame_pre_draw.disconnect(_sync_point_camera)
@@ -1860,7 +1862,7 @@ func _lantern_terrain_shadow_available() -> bool:
 
 func _sync_lantern_terrain_shadow() -> void:
 	if not is_instance_valid(_player_light):
-		_release_lantern_shadow_atlas()
+		_sync_local_shadow_budget()
 		return
 	var weight := 0.
 	var view: Viewport = level.get_viewport()
@@ -1887,8 +1889,12 @@ func apply_fixture_shadow(light: OmniLight3D, strength: float) -> void:
 		if is_instance_valid(_shadow_fixture):
 			_shadow_fixture.shadow_enabled = false
 		_shadow_fixture = source
+		if source == null and RenderingServer.frame_pre_draw.is_connected(_sync_fixture_only):
+			RenderingServer.frame_pre_draw.disconnect(_sync_fixture_only)
 		if source != null:
 			_watch_local_lights()
+			if not RenderingServer.frame_pre_draw.is_connected(_sync_fixture_only):
+				RenderingServer.frame_pre_draw.connect(_sync_fixture_only)
 			source.shadow_caster_mask = TerrainGeometry.LANTERN_TERRAIN_LAYER
 			source.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 			source.shadow_blur = 1.8
@@ -1896,6 +1902,11 @@ func apply_fixture_shadow(light: OmniLight3D, strength: float) -> void:
 		return
 	_shadow_fixture_weight = clampf(strength, 0., 1.) * _lighting_scale(&"path_fixture_shadow") if enabled else 0.
 	_sync_local_shadow_budget()
+
+func _sync_fixture_only() -> void:
+	# Portable maps stop following the player when the player's light is off.
+	if not is_instance_valid(_shadow_player) or not _shadow_player.visible:
+		_sync_local_shadow_budget()
 
 func _sync_local_shadow_budget() -> void:
 	var view := level.get_viewport() as Viewport
