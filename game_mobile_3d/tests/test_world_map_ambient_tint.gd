@@ -227,6 +227,23 @@ func run() -> void:
 	if showcase.forest_active() and showcase.atmosphere_review == "combined":
 		var env: Environment = world.get_node("WorldEnvironment").environment
 		var sun: DirectionalLight3D = world.get_node("Sun")
+		# The scene starts at noon, when the captured night sky is not being rendered.
+		# Jump directly to dawn without touching another slider first.
+		showcase.set_hour(5.25)
+		var sky_control := showcase._lighting_sliders.get(&"moon_sky_tint") as HSlider
+		if sky_control != null:
+			check(sky_control.editable, "Moon tint is editable on the first jump from noon")
+			showcase.set_moonlight_enabled(false)
+			check(not sky_control.editable, "Moon tint follows the moonlight switch")
+			showcase.set_moonlight_enabled(true)
+			check(sky_control.editable, "Re-enabling moonlight unlocks the tint immediately")
+			showcase.set_captured_sky_response(false)
+			check(not sky_control.editable, "Moon tint requires a captured sky")
+			showcase.set_captured_sky_response(true)
+			showcase.set_atmosphere_review("lighting")
+			check(not sky_control.editable, "Moon tint stays out of lighting isolation")
+			showcase.set_atmosphere_review("combined")
+			check(sky_control.editable, "Combined mode restores the control")
 		check_surface_key(showcase, sun)
 		check_moon_sky(showcase, env, sun)
 		var slider := showcase._lighting_sliders.get(CONTROL) as HSlider
