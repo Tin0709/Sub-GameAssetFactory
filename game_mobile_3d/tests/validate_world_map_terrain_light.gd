@@ -6,6 +6,38 @@ func check(ok:bool,message:String)->void:
 	checks+=1
 	if not ok:failures.append(message)
 
+func check_dawn_shadow_grid(world: Node3D) -> void:
+	const KEY := &"portable_shadow_grid"
+	var review = world.showcase
+	var sun: DirectionalLight3D = world.get_node("Sun")
+	var slider := review._lighting_sliders.get(KEY) as HSlider
+	check(slider != null and slider.editable and slider.value == 1., "Forest starts with the biome shadow grid")
+	if slider == null:
+		return
+	var initial: float = review.hour
+	for hour in [3.5, 4.45, 5., 6., 7., 12., 16.5, 19.5, 22.]:
+		review.set_hour(hour)
+		slider.value = 0.
+		var base := sun.basis
+		var power := sun.light_energy
+		var blur := sun.shadow_blur
+		var lamp: float = review._player_light.light_energy
+		slider.value = 1.
+		var live := sun.basis
+		check(live.z.distance_to(base.z) < .000001 and sun.light_energy == power and sun.shadow_blur == blur
+			and lamp == review._player_light.light_energy, "Shadow grid preserves sun and lamp at %s" % hour)
+		if hour in [4.45, 5.]:
+			var roll := rad_to_deg(base.x.signed_angle_to(live.x, base.z))
+			check(roll > .5 and roll < 1.501, "Shallow dawn roll at %s" % hour)
+			slider.value = .5
+			check(absf(rad_to_deg(base.x.signed_angle_to(sun.basis.x, base.z)) - roll * .5) < .001, "Half roll")
+			slider.value = 1.
+			review.apply_time()
+			check(live.is_equal_approx(sun.basis), "Changing strength cannot accumulate roll")
+		else:
+			check(live.is_equal_approx(base), "Outside dawn the Forest key stays unchanged at %s" % hour)
+	review.set_hour(initial)
+
 func check_noon_bounce(world: Node3D) -> void:
 	var material: ShaderMaterial = world.look.terrain_materials[0][3]
 	var noon_key: Vector3 = material.get_shader_parameter("terrain_key_radiance")
@@ -105,6 +137,7 @@ func run()->void:
 		check(w.look.terrain_materials[0][3].get_shader_parameter("terrain_key_radiance")==Vector3.ZERO,"Shift F1 also gates new reflected sunlight")
 		w.look.set_ground_bounce(true)
 		check(w.terrain_light.error.is_empty(),"Cache validates all source data")
+		check_dawn_shadow_grid(w)
 		await check_stone_top_sky_color(w)
 		await check_stone_tread_overcast_balance(w)
 		await check_stone_tread_sky_headroom(w)
