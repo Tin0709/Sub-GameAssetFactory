@@ -29,6 +29,7 @@ uniform bool recovered_roughness = false;
 uniform bool recovered_self_light = false;
 uniform bool gaf_matte_opening = false;
 uniform vec4 kai_ground_bounce = vec4(0.0);
+uniform float kai_view_fill = 0.0;
 // Values supplied only by the validated external reference profile.
 uniform vec3 roughness_transform = vec3(1.0,0.0,1.0);
 uniform float self_light_scale = 0.0;
@@ -155,6 +156,16 @@ void fragment(){
 				vec3 ground_sky = player_cube_sky(vec3(0., -1., 0.), height, actor_canopy_sky);
 				vec3 local_sky = player_cube_sky(wn, height, actor_canopy_sky);
 				incident += mix(ground_sky, local_sky, .72) * (lower * gaf_actor_diffuse_field_delta);
+			}
+			// Use the local probe hue on dim, camera-facing cloth and skin.
+			// The top of the head stays under the direct sky and lantern.
+			if (kai_view_fill > 0.0) {
+				float facing = max(dot(wn, wv), 0.0);
+				float energy = dot(incident, vec3(.2126, .7152, .0722));
+				float shade = 1.0 - smoothstep(.025, .11, energy);
+				float side = 1.0 - smoothstep(.20, .92, wn.y);
+				vec3 hue = mix(vec3(1.0), clamp(incident / max(energy, .001), vec3(.55), vec3(1.55)), .4);
+				incident += hue * (kai_view_fill * shade * facing * facing * side);
 			}
 			EMISSION+=ALBEDO*(1.-METALLIC)*incident*visible_sky;
 			AO=0.; // Replace engine diffuse sky instead of stacking two ambient terms.

@@ -195,6 +195,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Additional diffuse sky on supported player materials under canopy.
 ## Curve X is normalized hour and Y is a gain from 0 to 1.
 @export var actor_shade_sky_by_hour: Curve
+## View-facing diffuse return on Kai's matte materials in dim ambient light.
+## X is normalized time, Y is added linear incident light (0 to 0.12).
+@export var kai_view_fill_by_hour: Curve
 ## Optional late-sun highlight shoulder for the existing actor shader. Zero keeps the daylight curve.
 @export var actor_sunset_sun_shoulder_by_hour: Curve
 ## Fraction of the local upper-sky deficit returned to shaded lateral faces.
