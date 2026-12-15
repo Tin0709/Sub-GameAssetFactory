@@ -147,10 +147,10 @@ const BUILDINGS := [
 		"grass_roots": "Grass roots.json", "vertex_tints": true,
 		"spawn": Vector3(2.5, 0.18, 16.5), "overview_size": 56.0,
 		"step_height": 0.6, "jump_speed": 4.9,
-		# Warm pools beneath the seven ochre froglights, in block coordinates relative to the model.
+		# Warm pools beneath the seven ochre froglights, in lab (X, -Z, range, energy) coordinates.
 		"light_height": 3.7,
-		"lights": [Vector4(13,-22.5,5,1.1), Vector4(-6,-11.5,5,1.1), Vector4(13,-11.5,5,1.1),
-			Vector4(0,-5.5,5,1.1), Vector4(-15,-4.5,5,1.1), Vector4(8,6.5,5,1.1), Vector4(-12,11.5,5,1.1)],
+		"lights": [Vector4(13,22.5,6,1.35), Vector4(-6,11.5,6,1.35), Vector4(13,11.5,6,1.35),
+			Vector4(0,5.5,6,1.35), Vector4(-15,4.5,6,1.35), Vector4(8,-6.5,6,1.35), Vector4(-12,-11.5,6,1.35)],
 	},
 ]
 

@@ -39,7 +39,10 @@ func configure_roots(path: String, reviewer: CharacterBody3D) -> String:
 			var width := maxf(bounds.size.x, bounds.size.z)
 			var scale_factor := minf(.82 / bounds.size.y, 1.25 / width)
 			if row[4]:
-				scale_factor = minf(.54 / bounds.size.y, .77 / width)
+				scale_factor = minf(.54 / bounds.size.y, .72 / width)
+				asset += " Potted"
+				if not bundle.meshes.has(asset):
+					bundle.meshes[asset] = _gather_stems(flower, scale_factor)
 			var pivot := bounds.get_center()
 			pivot.y = bounds.position.y
 			var basis := Basis(Vector3.UP, rng.randf_range(0., TAU)).scaled(Vector3.ONE * scale_factor)
@@ -68,6 +71,27 @@ func configure_roots(path: String, reviewer: CharacterBody3D) -> String:
 			groups[species].phases.append(rng.randf_range(0., TAU))
 	_configure_batches(bundle, groups, 52.)
 	return ""
+
+
+# The native meadow clusters have several independent stems. Gather their bases
+# inside the pot opening and keep the full petal silhouette above the rim.
+func _gather_stems(source: Mesh, scale_factor: float) -> ArrayMesh:
+	var arrays := source.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var bounds := source.get_aabb()
+	var center := bounds.get_center()
+	for index in vertices.size():
+		var v := vertices[index]
+		var delta := Vector2(v.x - center.x, v.z - center.z)
+		var height := (v.y - bounds.position.y) * scale_factor
+		var spread := smoothstep(.10, minf(.36, bounds.size.y * scale_factor * .9), height)
+		var offset := delta.limit_length(.095 / scale_factor).lerp(delta, spread)
+		vertices[index] = Vector3(center.x + offset.x, v.y, center.z + offset.y)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var gathered := ArrayMesh.new()
+	gathered.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	gathered.surface_set_material(0, source.surface_get_material(0))
+	return gathered
 
 
 func _patch_pose(mesh: Mesh, root: Vector3, yaw: float, size: Vector2) -> Transform3D:
