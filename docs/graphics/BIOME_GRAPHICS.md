@@ -453,6 +453,20 @@ Trong MeadowBiomeReview, bấm **T** tới 22:00 rồi đi về X = 4,5, Z = −
 
 Để dùng cột đèn ForestA1 trên một map khác, đặt **Biome Path Lamp Xz** và **Biome Path Lamp Yaw Degrees** trên node map. Chân cột cần một mặt bằng ngang. Mesh và collider thân cột hiện cả ban ngày. Biome dùng **Path Fixture By Hour**, **Energy** và **Scatter** để điều khiển phát sáng, đèn điểm và tán xạ. Khi có cả hai vị trí, cột đèn được ưu tiên và bếp lửa là fallback. Trên WorldMap, mục **Cột đèn lối rừng** ở **Ánh sáng → Đèn và vật phát sáng** chuyển giữa hai bố trí. Cột cũng cần các file riêng tư đã xác minh và chạy trong editor Mobile.
 
+### Đèn dưới cầu, mái hoặc sàn nhiều tầng
+
+Đặt tọa độ ở node map sau khi import Litematica, rồi chạy lại scene. Mỗi điểm có độ cao dò riêng trong Inspector. Để mặc định `inf` nếu muốn dùng mặt trên cùng như các map cũ.
+
+| Vật thể | Vị trí ngang | Độ cao dò theo trục Y của Godot |
+|---|---|---|
+| Cột đèn | Biome Path Lamp Xz | Biome Path Lamp Probe Y |
+| Bệ thấp trên map nhập | Biome Path Fixture Xz | Biome Path Fixture Probe Y |
+
+1. Chọn một điểm trống giữa nền và trần. Với nền Y = −4 m và mặt dưới cầu Y = −0,5 m, đặt Probe Y = −3 m. Chân đèn tự bám nền Y = −4 m. Đặt điểm trong khối đặc hoặc dưới mọi mặt nền sẽ bỏ qua vị trí đó.
+2. Cột cao 4 m cần đủ chỗ cho cả phần nhô ra khi xoay. Khi chỉ có 3,5 m dưới cầu, cấu hình thêm bệ thấp và đặt Probe Y riêng cho bệ. Game kiểm tra cả thân, nguồn sáng và các cột địa hình lân cận trong hộp bao. Nếu cột không vừa, bệ có thể hoạt động mà không sinh collider của cột. Bộ kiểm tra dùng địa hình khối, không tính các vật trang trí rời.
+3. Khi dùng Probe Y hữu hạn với điểm đèn, sương dùng một lưới địa hình tĩnh quanh nguồn sáng, tách khỏi đèn người chơi. Lưới tạo khi có ánh sáng, cập nhật khi đổi vị trí nguồn, không cần bake. Phép dò giới hạn ở 5,4 m đầu từ đèn và chỉ điều chỉnh ánh sáng trong sương. Bóng trực tiếp trên bề mặt vẫn theo cấu hình của đèn.
+4. Kiểm tra cả trên và dưới cầu, so riêng phần sương bằng **Shift+J**. Với preset Rìa rừng ẩm, đèn bắt đầu lên sau 19:30 và đạt mức tối đa lúc 21:00. Đổi sang preset không có đường cong đèn để kiểm tra bệ, collider và ánh sáng đều được tắt. Giữ phần chọn tầng ở map, còn giờ bật, cường độ và màu không khí ở biome.
+
 ## Vệt nắng cạnh cột đèn Forest
 
 Bản F5 trên Forward Mobile dùng vị trí mới cho cây vân sam cạnh lối rừng. Đoạn đường tại X = −22,5, Z = 17–20 nhận thêm một vệt nắng lúc sáng và đầu chiều. Hãy bấm **Shift+G** rồi đi về phía cột đèn. Có thể xem dưới ánh chiều bằng nút **Golden**. Ảnh so sánh dùng thêm 09:30 và 14:15 để thấy rõ khe nắng.
