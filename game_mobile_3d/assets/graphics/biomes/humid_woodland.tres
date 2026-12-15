@@ -251,4 +251,5 @@ lamp_highlight_compression = 0.30
 keep_unlit_fixtures = true
 path_fixture_by_hour = SubResource("FixtureDusk")
 path_fixture_scatter = 0.25
+path_fixture_shadow = 0.94
 overcast = ExtResource("weather")

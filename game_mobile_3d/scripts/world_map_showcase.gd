@@ -306,6 +306,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"lantern_rise": ["Đèn hông sáng dần", 1.],
 	&"lantern_lift": ["Lantern height", 1.5],
 	&"lantern_terrain_shadow": ["Địa hình chắn đèn hông", 1.],
+	&"path_fixture_shadow": ["Địa hình chắn đèn cố định", 1.],
 	&"lantern_air": ["Lantern in mist", 2.],
 	&"lantern_glow": ["Lantern glow", 2.],
 	&"night_glare_control": ["Giảm chói đèn đêm", 1.],
@@ -440,7 +441,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 274
+const LIGHTING_MIX_VERSION := 275
 const CANOPY_CUE_CONTROLS := [&"canopy_player_cue", &"canopy_cue_day_tone", &"canopy_cue_tint",
 	&"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape"]
 const SWITCH_CONTROLS := [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista", &"fixed_fixture_body"]
@@ -528,6 +529,10 @@ var _point_response_toggle:CheckButton
 var _player_light:OmniLight3D
 var _lantern_shadow_viewport: Viewport
 var _lantern_shadow_original_size := 0
+var _shadow_player: OmniLight3D
+var _shadow_player_weight := 0.
+var _shadow_fixture: OmniLight3D
+var _shadow_fixture_weight := 0.
 var _kai_skin: KaiSkin
 var _skin_picker: OptionButton
 var _md2_skin_visibility: Dictionary[MeshInstance3D, bool] = {}
@@ -1867,34 +1872,68 @@ func _sync_lantern_terrain_shadow() -> void:
 	apply_player_shadow(_player_light, weight)
 
 
-# Shared atlas budget for the reference and portable player lights.
+# A probed fixture and the player can share the same compact atlas. Any
+# unrelated local shadow takes priority over both, including while paused.
 func apply_player_shadow(light: OmniLight3D, weight: float) -> void:
+	_shadow_player = light
+	_shadow_player_weight = weight if is_finite(weight) else 0.
+	_sync_local_shadow_budget()
+
+func apply_fixture_shadow(light: OmniLight3D, strength: float) -> void:
+	var enabled := is_instance_valid(light) and is_finite(strength) and strength > 0. \
+		and light.is_visible_in_tree() and light.light_energy > 0.
+	var source := light if enabled else null
+	if source != _shadow_fixture:
+		if is_instance_valid(_shadow_fixture):
+			_shadow_fixture.shadow_enabled = false
+		_shadow_fixture = source
+		if source != null:
+			_watch_local_lights()
+			source.shadow_caster_mask = TerrainGeometry.LANTERN_TERRAIN_LAYER
+			source.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+			source.shadow_blur = 1.8
+	elif source == null:
+		return
+	_shadow_fixture_weight = clampf(strength, 0., 1.) * _lighting_scale(&"path_fixture_shadow") if enabled else 0.
+	_sync_local_shadow_budget()
+
+func _sync_local_shadow_budget() -> void:
 	var view := level.get_viewport() as Viewport
-	if view == null or view.positional_shadow_atlas_size <= 0 or not is_finite(weight):
-		weight = 0.
-	if weight > 0.:
+	var player := _shadow_player_weight if is_instance_valid(_shadow_player) else 0.
+	var fixed := _shadow_fixture_weight if is_instance_valid(_shadow_fixture) and level.view_mode == "gameplay" \
+		and level.get_node("Camera3D").is_current() else 0.
+	if view == null or view.positional_shadow_atlas_size <= 0:
+		player = 0.
+		fixed = 0.
+	if player > 0. or fixed > 0.:
 		for key in _point_lights.keys():
 			var other: Light3D = _point_lights[key].get_ref()
 			if other == null:
 				_point_lights.erase(key)
 				continue
-			if is_instance_valid(other) and other != light and other.is_inside_tree() \
+			if is_instance_valid(other) and other != _shadow_player and other != _shadow_fixture and other.is_inside_tree() \
 					and other.get_world_3d() == level.get_world_3d() and other.is_visible_in_tree() \
 					and other.light_energy > 0. and other.shadow_enabled:
-				weight = 0.
+				player = 0.
+				fixed = 0.
 				break
-	var enabled := weight > 0.
-	if light.shadow_enabled != enabled:
-		light.shadow_enabled = enabled
-	if weight <= 0.:
+	_set_local_shadow(_shadow_player, player)
+	_set_local_shadow(_shadow_fixture, fixed)
+	if player <= 0. and fixed <= 0.:
 		_release_lantern_shadow_atlas()
 		return
-	if not is_equal_approx(light.shadow_opacity, weight):
-		light.shadow_opacity = weight
 	if _lantern_shadow_viewport == null and view.positional_shadow_atlas_size > LANTERN_SHADOW_ATLAS_SIZE:
 		_lantern_shadow_viewport = view
 		_lantern_shadow_original_size = view.positional_shadow_atlas_size
 		view.positional_shadow_atlas_size = LANTERN_SHADOW_ATLAS_SIZE
+
+func _set_local_shadow(light: OmniLight3D, weight: float) -> void:
+	if not is_instance_valid(light):
+		return
+	if light.shadow_enabled != (weight > 0.):
+		light.shadow_enabled = weight > 0.
+	if weight > 0. and not is_equal_approx(light.shadow_opacity, weight):
+		light.shadow_opacity = weight
 
 
 func _release_lantern_shadow_atlas() -> void:
@@ -4049,6 +4088,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 274 and effect == &"canopy_cue_tint":
 			missing_value = 0.
+		if version < 275 and effect == &"path_fixture_shadow":
+			missing_value = 0.
 		if version < 73 and effect == &"twilight_crown":
 			missing_value = 0.
 		if version < 74 and effect == &"twilight_ground_ambient":
@@ -4229,7 +4270,7 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 	return OK
 
 func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
-	if changed_effect in [&"lamp_highlights", &"fixed_fixture_body"] and level.biome_controller != null:
+	if changed_effect in [&"lamp_highlights", &"fixed_fixture_body", &"path_fixture_shadow"] and level.biome_controller != null:
 		level.biome_controller.refresh()
 		return
 	if changed_effect in [&"lantern", &"lantern_air", &"lantern_rise", &"lantern_terrain_shadow", &"night_leaf_lamp_shoulder"] and level.biome_controller != null:
@@ -4647,7 +4688,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		player_contact.refresh()
 		if changed_effect == &"foot_contact":
 			return
-	if changed_effect == &"fixed_fixture_body":
+	if changed_effect in [&"fixed_fixture_body", &"path_fixture_shadow"]:
 		_sync_forest_night_lights()
 		return
 	if changed_effect in [&"night_glare_control", &"lamp_highlights"]:
@@ -5249,6 +5290,9 @@ func _sync_forest_night_lights() -> void:
 	var strength := _lighting_scale(&"forest_path_light")
 	var prior_lamp_lit := is_instance_valid(path_lamppost.light) and path_lamppost.light.light_energy > 0.
 	var lamp_active := path_lamppost.update(level, lamp_wanted, lamp_phase, strength, compression)
+	if not _flat_lab and level.biome_controller == null and is_finite(level.biome_path_lamp_probe_y):
+		apply_fixture_shadow(path_lamppost.light, _biome_profile.path_fixture_shadow \
+			if lamp_active and _biome_profile != null and not _balanced_preview else 0.)
 	var old_fixture_changed := forest_path_light.update(level, 0. if lamp_active else path_phase, strength,
 		offset, forest_path_light.ANCHOR, keep_unlit and not lamp_active)
 	if old_fixture_changed or prior_lamp_lit != (lamp_active and path_lamppost.light.light_energy > 0.):
@@ -5738,6 +5782,9 @@ func _build_lighting_presets(box: VBoxContainer, include_scene_presets: bool) ->
 func _build_lighting_mix(box: VBoxContainer) -> void:
 	_build_lighting_presets(box, true)
 	for effect: StringName in LIGHTING_MIX_CONTROLS:
+		if effect == &"path_fixture_shadow" and (_flat_lab or _biome_profile == null or _biome_profile.path_fixture_shadow <= 0. \
+				or not level.biome_path_lamp_xz.is_finite() or not is_finite(level.biome_path_lamp_probe_y)):
+			continue
 		if effect == &"fixed_fixture_body" and (_biome_profile == null or not _biome_profile.keep_unlit_fixtures \
 				or _flat_lab or not forest_replay.available(level)):
 			continue

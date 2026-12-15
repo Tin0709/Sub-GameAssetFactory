@@ -524,6 +524,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var path_fixture_by_hour: Curve
 @export_range(0., 1., .01) var path_fixture_energy := .70
 @export_range(0., 1., .01) var path_fixture_scatter := .50
+## Surface shadows of a floor-probed stationary lamp, sharing the player atlas at Full quality.
+@export_range(0., 1., .01) var path_fixture_shadow := 0.
 
 @export_group("Weather")
 @export var overcast: Weather
