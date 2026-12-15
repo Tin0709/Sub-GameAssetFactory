@@ -119,8 +119,11 @@ func _process(_delta: float) -> void:
 			_phase = _actor.hybrid_motion.phase
 		else:
 			_phase = fposmod(_phase + dt * _actor.current_speed / (0.625 * _actor.run_stride_speed), 1.0)
+	# The bag still follows the pose during lateral wall slides. Only sound
+	# a stride when the same forward progress would allow a footstep.
+	var audible_stride := moving and _actor._grounded and _actor.accepts_step_during_wall_contact()
 	_foley.update(_audio != null and _audio.enabled and not _actor.is_dead, dt, _phase,
-		previous_phase, moving, _actor._run_requested, _actor._grounded, _actor.velocity.y > 0.0)
+		previous_phase, audible_stride, _actor._run_requested, _actor._grounded, _actor.velocity.y > 0.0)
 	var target := (1.0 if _actor._run_requested else 0.45) if moving else 0.0
 	_gait = move_toward(_gait, target, dt * 6.0)
 	# Blender contact is frame 33. Hold the falling pose on long drops and play the

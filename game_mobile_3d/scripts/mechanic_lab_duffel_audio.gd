@@ -4,6 +4,7 @@ const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const Mix := preload("res://scripts/mechanic_lab_audio_mix.gd")
 const HASH := "43953bc0254d43391f7cd2a85b50f2bab46a5e07efc7e7625f99134cb5352473"
 const SLOT_BYTES := 9600 * 2
+const BRUSH_REARM_SECONDS := 0.08
 const PITCH := [1.0, 0.96, 1.035, 0.985, 1.02]
 enum Cue { BRUSH_A, BRUSH_B, SWAY_A, SWAY_B, LIFT, SETTLE }
 
@@ -12,7 +13,7 @@ var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
 var _variation := 0
 var _cooldown := 0.0
-var _moving := false
+var _rest_time := BRUSH_REARM_SECONDS
 var _air_time := 0.0
 var _enabled := false
 
@@ -43,7 +44,7 @@ func reset() -> void:
 	for voice in _voices:
 		voice.stop()
 	_enabled = false
-	_moving = false
+	_rest_time = BRUSH_REARM_SECONDS
 	_cooldown = 0.0
 	_air_time = 0.0
 
@@ -72,14 +73,19 @@ func update(enabled: bool, dt: float, phase: float, previous: float, moving: boo
 		if _air_time == 0.0 and rising:
 			_play(Cue.LIFT, -31.0)
 		_air_time += dt
-		_moving = false
+		_rest_time = BRUSH_REARM_SECONDS
 		return
 	if _air_time > 0.10:
 		_play(Cue.SETTLE, -28.0)
 	_air_time = 0.0
-	var starting := moving and not _moving
-	_moving = moving
-	if not moving or _cooldown > 0.0:
+	# Silence a blocked step immediately. A momentary collision stall within
+	# a stride must not retrigger the first brush when motion resumes.
+	if not moving:
+		_rest_time = minf(_rest_time + dt, BRUSH_REARM_SECONDS)
+		return
+	var starting := _rest_time >= BRUSH_REARM_SECONDS
+	_rest_time = 0.0
+	if _cooldown > 0.0:
 		return
 	# Precede the two fast sweeps near frames 3 and 15 of the 30-frame stride.
 	# Walking only needs the outward brush. Ignore phase resets on clip changes.
