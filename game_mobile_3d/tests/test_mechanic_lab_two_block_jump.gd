@@ -17,6 +17,8 @@ func run() -> void:
 		await check_wall(lab, hz, 2.0, false)
 		await check_wall(lab, hz, 2.0, true)
 		await check_wall(lab, hz, 3.0, true)
+		await check_ledge(lab, hz, false)
+		await check_ledge(lab, hz, true)
 	Engine.physics_ticks_per_second = original_hz
 	print("TWO_BLOCK_JUMP checks=", checks, " failures=", failures)
 	lab.free()
@@ -83,3 +85,34 @@ func check_wall(lab, hz: int, height: float, run_up: bool) -> void:
 	else:
 		check(not crossed_in_air and player.position.z <= -radius + 0.01, "Three blocks stop the player")
 	wall.free()
+
+func check_ledge(lab, hz: int, run: bool) -> void:
+	# Approach under continuous input. A two-block step must require a
+	# deliberate jump, then give solid support on the upper surface.
+	var platform := add_box(lab, Vector3(8, 2, 8), Vector3(0, 1, 4))
+	var player = lab.player
+	player._reset_map_actor_at(Vector3(0, 0.01, -0.6))
+	player.auto_step_enabled = true
+	await tick(8)
+	player.requested_direction = Vector2.DOWN
+	player.requested_run = run
+	await tick(roundi(hz * 0.25))
+	var label := "Ledge %d Hz run=%s " % [hz, run]
+	check(player.is_on_floor() and player.position.z < 0.0 and absf(player.position.y) < 0.01,
+		label + "no automatic climb")
+	player.requested_jump = true
+	await physics_frame
+	player.requested_jump = false
+	check(not player.is_on_floor(), label + "takes off against the wall")
+	for frame in hz:
+		await physics_frame
+		if player.is_on_floor():
+			break
+	print(label, "landing=", player.position)
+	check(player.is_on_floor() and player.position.z > 0.0 and absf(player.position.y - 2.0) < 0.01,
+		label + "lands on top")
+	player.requested_direction = Vector2.ZERO
+	await tick(roundi(hz * 0.25))
+	check(player.is_on_floor() and absf(player.position.y - 2.0) < 0.01 and absf(player.velocity.y) < 0.01,
+		label + "remains supported after stopping")
+	platform.free()
