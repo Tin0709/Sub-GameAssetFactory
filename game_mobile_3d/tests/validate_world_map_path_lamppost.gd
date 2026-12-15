@@ -72,6 +72,23 @@ func verify_lamp(world: Node3D, review, lamp) -> void:
 	check(is_equal_approx(lamp.light.omni_range, 3.5), "Local path fixture has the bounded 3.5 m range")
 	check(lamp.air_parameters(.5).size() == 12, "Shared mist receives the fixed light")
 	check(review._lighting_sliders.has(&"forest_path_lamppost"), "The older fixture is available in the lighting menu")
+	var highlights := review._lighting_sliders.get(&"lamp_highlights") as HSlider
+	check(highlights != null and highlights.value == 1. and highlights.editable, "Soft lamp cores default on")
+	if highlights != null:
+		var stone: ShaderMaterial = review.forest_replay._material
+		var old_energy: float = lamp.light.light_energy
+		var old_air: PackedFloat32Array = lamp.air_parameters(.5)
+		var old_bounce: Vector4 = review.forest_replay._submitted_bounce
+		var glass: StandardMaterial3D = world.player.lantern._emission_materials[0]
+		var soft := Vector3(glass.emission_energy_multiplier, stone.get_shader_parameter("radiant_strength"),
+			lamp.material.get_shader_parameter("lamp_emission"))
+		highlights.value = 0.
+		check(glass.emission_energy_multiplier > soft.x and stone.get_shader_parameter("radiant_strength") > soft.y
+			and lamp.material.get_shader_parameter("lamp_emission") > soft.z, "All three emissive materials respond while paused")
+		check(lamp.light.light_energy == old_energy and lamp.air_parameters(.5) == old_air
+			and review.forest_replay._submitted_bounce == old_bounce, "Light on surfaces and in air stays independent")
+		highlights.value = 1.
+		check(is_equal_approx(glass.emission_energy_multiplier, soft.x), "Restoring the slider is non-cumulative")
 	review.set_lighting_scale(&"forest_path_light", 0.)
 	check(lamp.fixture.visible and lamp.light.light_energy == 0., "The strength slider changes light while leaving the post in place")
 	review.set_lighting_scale(&"forest_path_light", .7)
@@ -119,6 +136,15 @@ func verify_portable() -> void:
 		world.showcase.set_hour(22.)
 		check(lamp.light.light_energy > 0. and graphics._fixture_air().size() == 12,
 			"Imported biome supplies its own night phase and common fog lights")
+		var control := world.showcase._settings._widgets.get("lamp_highlights") as HSlider
+		check(control != null and control.editable, "Imported map exposes the same lamp control")
+		if control != null:
+			var compressed: float = lamp.material.get_shader_parameter("lamp_emission")
+			var air: PackedFloat32Array = graphics._fixture_air()
+			control.value = 0.
+			check(lamp.material.get_shader_parameter("lamp_emission") > compressed and graphics._fixture_air() == air,
+				"Imported fixture changes its glass independently of the mist")
+			control.value = 1.
 		world.set_reference_look(false)
 		check(not lamp.fixture.visible and lamp.support.collision_layer == 0, "Imported map also suspends the comparison collider")
 	world.free()

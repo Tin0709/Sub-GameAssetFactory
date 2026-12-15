@@ -123,14 +123,21 @@ func run() -> void:
 			check(is_equal_approx(finish._native.lantern_exposure_status().amount, before * .5), "Half-strength uploads half the trim")
 			var preset_path := "user://test-lantern-exposure-%d.cfg" % OS.get_process_id()
 			showcase.set_lighting_scale(&"lantern_rise", .65)
+			showcase.set_lighting_scale(&"lamp_highlights", .4)
 			check(showcase.save_lighting_mix(preset_path) == OK, "The new control is saved with the lighting preset")
 			showcase.set_lighting_scale(&"lantern_rise", 1.)
+			showcase.set_lighting_scale(&"lamp_highlights", 1.)
 			slider.value = 1.
 			check(showcase.load_lighting_mix(preset_path) == OK and is_equal_approx(slider.value, .5),
 				"Loading restores the saved strength")
 			var cfg := ConfigFile.new()
 			check(is_equal_approx(showcase._lighting_scale(&"lantern_rise"), .65), "Restored onset strength")
 			check(cfg.load(preset_path) == OK, "Read the full saved preset for the migration fixture")
+			check(is_equal_approx(showcase._lighting_scale(&"lamp_highlights"), .4), "Restored lamp compression")
+			cfg.set_value("recipe", "version", 271)
+			cfg.erase_section_key("strengths", "lamp_highlights")
+			check(cfg.save(preset_path) == OK and showcase.load_lighting_mix(preset_path) == OK
+				and showcase._lighting_scale(&"lamp_highlights") == 0., "Old recipes retain their original emission")
 			cfg.set_value("recipe", "version", 268)
 			cfg.erase_section_key("strengths", "lantern_rise")
 			check(cfg.save(preset_path) == OK and showcase.load_lighting_mix(preset_path) == OK
