@@ -89,7 +89,7 @@ func _gather_stems(source: Mesh, scale_factor: float) -> ArrayMesh:
 		vertices[index] = Vector3(center.x + offset.x, v.y, center.z + offset.y)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	var gathered := ArrayMesh.new()
-	gathered.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	gathered.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, source.surface_get_format(0))
 	gathered.surface_set_material(0, source.surface_get_material(0))
 	return gathered
 
