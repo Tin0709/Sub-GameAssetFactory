@@ -1446,7 +1446,10 @@ func _known_peer_blocks_endpoint(center: Vector3) -> bool:
 	if _shortcut_blocker_id == 0:
 		return false
 	var peer := instance_from_id(_shortcut_blocker_id) as CharacterBody3D
-	if peer == null or peer.get_parent() != get_parent() \
+	return _peer_overlaps_probe(peer, center)
+
+func _peer_overlaps_probe(peer: CharacterBody3D, center: Vector3, step := Vector3.ZERO) -> bool:
+	if peer == null or peer.get_script() != get_script() or peer.get_parent() != get_parent() \
 			or (peer.collision_layer & LIVING_ZOMBIE_LAYER) == 0:
 		return false
 	# Match the live physics pose. Scene transforms can lead physics in a crowd tick.
@@ -1458,8 +1461,26 @@ func _known_peer_blocks_endpoint(center: Vector3) -> bool:
 	var offset := center - (pose.origin + Vector3.UP * (peer_capsule.x + peer_capsule.y))
 	offset.y = maxf(0.0, absf(offset.y) - (_live_capsule.mid_height * 0.5 + peer_capsule.y))
 	# Leave near-touching capsules to the physics query.
-	var overlap_radius := _live_capsule.radius + peer_capsule.x - 0.015
-	return offset.length_squared() < overlap_radius * overlap_radius
+	var radius := _live_capsule.radius + peer_capsule.x
+	if offset.length_squared() >= (radius - 0.015) ** 2:
+		return false
+	# A sweep ignores initial overlaps. Only reject a route early if the
+	# blocker is separated at the start and penetrates well before 0.6 m.
+	return step == Vector3.ZERO or (offset - step).length_squared() > (radius + 0.001) ** 2
+
+func _peer_closes_short_leg(space: PhysicsDirectSpaceState3D, travel: Vector3) -> bool:
+	var step := travel.limit_length(LAB_DETOUR_MIN_LENGTH * 0.6)
+	if step.is_zero_approx():
+		return false
+	var start := _lab_path_sweep.transform
+	var probe := start.translated(step)
+	_lab_path_sweep.transform = probe
+	var hit := space.get_rest_info(_lab_path_sweep)
+	_lab_path_sweep.transform = start
+	if hit.is_empty():
+		return false
+	var peer := instance_from_id(hit.collider_id) as CharacterBody3D
+	return _peer_overlaps_probe(peer, probe.origin, step)
 
 func _clear_chase_detour() -> void:
 	_chase_detour = Vector3.INF
@@ -1781,6 +1802,8 @@ func _choose_detour_waypoint(space: PhysicsDirectSpaceState3D, bounds: BoxShape3
 		if max_distance <= min_distance or (best_connects and not fixed_blocker and max_distance <= best_distance):
 			continue
 		if packed_blocker:
+			if _peer_closes_short_leg(space, travel):
+				continue
 			# Reject only a confirmed hit well inside the minimum usable leg.
 			_lab_path_sweep.motion = travel.limit_length(LAB_DETOUR_MIN_LENGTH * 0.5)
 			var prefix := space.cast_motion(_lab_path_sweep)
@@ -1917,6 +1940,8 @@ func _retreat_detour(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, norma
 	var retreat_limit := LAB_PEER_RETREAT_LENGTH if include_peers else LAB_DETOUR_LENGTH
 	var retreat_distance := minf(retreat_limit, distance_budget - LAB_DETOUR_MIN_LENGTH)
 	var retreat := _detour_floor_travel(global_position, normal.normalized() * retreat_distance, extent)
+	if include_peers and get_parent().has_living_crowd and _peer_closes_short_leg(space, retreat):
+		return Vector3.INF
 	retreat *= _lab_path_fraction(space, retreat)
 	if retreat.length_squared() <= LAB_DETOUR_MIN_LENGTH ** 2 or not _lab_path_end_clear(space, retreat):
 		return Vector3.INF

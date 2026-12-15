@@ -1373,6 +1373,11 @@ func check_offset_door_routes() -> void:
 
 
 func run() -> void:
+	if "--short-legs" in OS.get_cmdline_user_args():
+		await check_short_leg_probes()
+		print("LAB_SHORT_LEG_PROBES failures=", failures)
+		quit(0 if failures.is_empty() else 1)
+		return
 	if "--packed-crossing" in OS.get_cmdline_user_args():
 		await check_packed_crossing()
 		print("LAB_PACKED_CROSSING failures=", failures)
@@ -1485,6 +1490,7 @@ func run() -> void:
 		print("LAB_LAST_SIGHTING_TWO_FACES failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
+	await check_short_leg_probes()
 	await check_offset_door_routes()
 	await check_open_back_recess(1, 0.0)
 	await check_open_back_recess(100, deg_to_rad(31.0), true)
@@ -1552,6 +1558,56 @@ func run() -> void:
 	await check_last_sighting_at_two_faces(1)
 	print("LAB_ZOMBIE_DETOUR failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_short_leg_probes() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player.set_physics_process(false)
+	var group := spawn_detour_group(lab, ZOMBIE.CROWD_RETRY_MIN_ZOMBIES, true)
+	if group == null:
+		lab.free()
+		return
+	var baby := group.get_child(0) as ZOMBIE
+	var adult := group.get_child(1) as ZOMBIE
+	baby.set_physics_process(false)
+	baby.position = Vector3(-4, 0.02, 0)
+	adult.position = Vector3(4, 0.02, 0)
+	await physics_frame
+	await physics_frame
+	var comparisons := 0
+	for chaser: ZOMBIE in [baby, adult]:
+		var peer := adult if chaser == baby else baby
+		var space := chaser.get_world_3d().direct_space_state
+		chaser._prepare_lab_path_sweep(true)
+		var radius := chaser._live_capsule.radius + peer._live_capsule.radius
+		for i in 8:
+			var direction := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 8.0)
+			var travel := direction * ZOMBIE.LAB_DETOUR_LENGTH
+			for gap: float in [-0.08, 0.0005, 0.008, 0.20, 0.355, 0.8]:
+				var center := peer.global_position + Vector3.UP * (chaser._body_height * 0.5)
+				var start := Transform3D(Basis.IDENTITY, center - direction * (radius + gap))
+				chaser._lab_path_sweep.transform = start
+				var blocked := chaser._peer_closes_short_leg(space, travel)
+				if blocked != (gap == 0.008 or gap == 0.20):
+					failures.append("Wrong short-leg decision at gap %s, direction %s" % [gap, direction])
+				if chaser._lab_path_sweep.transform != start:
+					failures.append("Short-leg probe moved the next sweep origin")
+				var reachable := travel * chaser._lab_path_fraction(space, travel)
+				if blocked and reachable.length() > ZOMBIE.LAB_DETOUR_MIN_LENGTH:
+					failures.append("Short-leg probe rejected a usable route")
+				comparisons += 1
+	# A blocker dying during pursuit must release its side immediately.
+	adult._prepare_lab_path_sweep(true)
+	var origin := baby.global_position + Vector3.UP * (adult._body_height * 0.5)
+	origin -= Vector3.RIGHT * (adult._live_capsule.radius + baby._live_capsule.radius + 0.1)
+	adult._lab_path_sweep.transform = Transform3D(Basis.IDENTITY, origin)
+	baby.collision_layer = 0
+	if adult._peer_closes_short_leg(adult.get_world_3d().direct_space_state, Vector3.RIGHT):
+		failures.append("A removed peer kept the flank closed")
+	print("LAB_SHORT_LEGS comparisons=", comparisons)
+	lab.free()
 
 func check_peer_pockets() -> void:
 	await check_peer_pocket(100, false)
