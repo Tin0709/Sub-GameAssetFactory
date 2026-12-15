@@ -55,8 +55,8 @@ func check_chain(lab, slot: int, neon: bool) -> void:
 	landings.clear()
 	await jump_strike()
 	await wait_for_landing(1)
-	var stamps: Array[float] = []
-	var visible := [false, false]
+	var shown_after: Array[int] = []
+	var was_visible := false
 	var label := "slot %d neon %s" % [slot, neon]
 	# Re-jump on the first possible tick. This cuts short any pending
 	# landing clip, but the first strike already landed.
@@ -69,12 +69,14 @@ func check_chain(lab, slot: int, neon: bool) -> void:
 		await physics_frame
 		if i == 2:
 			check(not lab.player.has_ground_support(), "Re-jumped for " + label)
-		if lab._tool_slam_time >= 0.0 and not stamps.has(lab._tool_slam_time):
-			stamps.append(lab._tool_slam_time)
-		if lab._tool_slam_ring.visible and not stamps.is_empty() and stamps.size() <= 2:
-			visible[stamps.size() - 1] = true
+		# At 30 FPS the presenter can rebase a pending wave's start time
+		# before its first visible frame. Count actual visible intervals.
+		var visible: bool = lab._tool_slam_ring.visible
+		if visible and not was_visible:
+			shown_after.append(landings.size())
 			check(absf(lab._tool_slam_ring.global_position.y - lab.GROUND_SLAM_HEIGHT) < 0.002,
 				"Wave stays at ground level for " + label)
-	check(landings.size() == 2 and stamps.size() == 2 and visible == [true, true],
+		was_visible = visible
+	check(landings.size() == 2 and shown_after == [1, 2],
 		"One visible wave per touchdown for " + label)
-	print("CHAIN ", label, " landings=", landings.size(), " waves=", stamps.size(), " visible=", visible)
+	print("CHAIN ", label, " landings=", landings.size(), " visible_after=", shown_after)
