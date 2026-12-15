@@ -423,6 +423,7 @@ grove_mist_by_hour = SubResource("GroveMistPhase")
 twilight_ground_haze = SubResource("ForestTwilightGroundHaze")
 twilight_ground_haze_strength = 1.0
 overcast = ExtResource("weather")
+keep_unlit_fixtures = true
 path_fixture_by_hour = SubResource("PathLampPhase")
 atmosphere_reference_path = "godot_lab/world_map_unified_showcase_v001/deepdark_entrance_v001/appearance.private.json"
 atmosphere_reference_sha256 = "741d37edf0740caac71bae975cc715b6e42d2a0a074f4dfda54a91eb211abb5c"

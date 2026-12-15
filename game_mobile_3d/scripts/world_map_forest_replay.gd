@@ -47,9 +47,10 @@ func prepare(world, prepare_surface: bool) -> void:
 		_load_surface(world)
 		_surface_attempted = surface_field != null
 
-func update(world, phase: float, strength: float, use_steps: bool, halo: float, compression := 0.) -> void:
+func update(world, phase: float, strength: float, use_steps: bool, halo: float, compression := 0., keep_unlit := false) -> void:
 	var state := Vector2(phase, phase * strength) if strength > 0. else Vector2.ZERO
-	if state.y > 0. and not _attempted and available(world):
+	var show_body := strength > 0. and (keep_unlit or state.y > 0.)
+	if show_body and not _attempted and available(world):
 		_attempted = true
 		_load(world)
 	if not is_instance_valid(fixture):
@@ -60,11 +61,11 @@ func update(world, phase: float, strength: float, use_steps: bool, halo: float, 
 		_site = site
 	var halo_mix := halo if use_steps and has_step_site(world) else 0.0
 	var emission := RenderSettings.lamp_emission(lerpf(3.0, 6.0, halo_mix) * state.y, compression)
-	if state == _submitted and emission == _submitted_emission:
+	if state == _submitted and emission == _submitted_emission and fixture.visible == show_body:
 		return
 	_submitted = state
 	_submitted_emission = emission
-	fixture.visible = state.y > 0.
+	fixture.visible = show_body
 	_material.set_shader_parameter("radiant_strength", emission)
 
 func has_step_site(world) -> bool:
@@ -75,7 +76,7 @@ func has_step_site(world) -> bool:
 
 func publish_bounce(strength: float) -> void:
 	var state := Vector4.ZERO
-	if strength > 0.0 and is_instance_valid(fixture) and fixture.visible:
+	if strength > 0.0 and _submitted.y > 0. and is_instance_valid(fixture) and fixture.visible:
 		var center := fixture.global_position + Vector3.UP * 1.42
 		state = Vector4(center.x, center.y, center.z, 0.4 * _submitted.y * strength)
 	if state == _submitted_bounce:

@@ -514,6 +514,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var actor_player_pool_return := 0.
 
 @export_group("Local path fixture")
+## Keep authored stone fixtures solid through the day. Only their light follows the clock.
+@export var keep_unlit_fixtures := false
 ## A missing curve disables the private fixture. Both ends of the curve should match.
 @export var path_fixture_by_hour: Curve
 @export_range(0., 1., .01) var path_fixture_energy := .70

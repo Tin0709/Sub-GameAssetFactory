@@ -16,16 +16,19 @@ var fixture: Node3D
 var light: OmniLight3D
 var material: ShaderMaterial
 var _attempted := false
-var _submitted := Vector2.ZERO
+var _submitted := Vector2.INF
 var _submitted_offset := Vector2.ZERO
 
 static func dusk_phase(hour: float, moon_phase: float, strength: float) -> float:
 	var dusk := .42 * strength * smoothstep(18.55, 20.5, hour) if hour >= 12. else 0.
 	return maxf(moon_phase, dusk)
 
-func update(world: Node3D, phase: float, strength: float, offset := Vector2.ZERO, anchor := ANCHOR) -> bool:
-	var state := Vector2(phase, ENERGY * strength * phase) if strength > 0.0 else Vector2.ZERO
-	if state.y > 0.0 and not _attempted:
+func update(world: Node3D, phase: float, strength: float, offset := Vector2.ZERO, anchor := ANCHOR, keep_unlit := false) -> bool:
+	# Coverage and light energy have separate lifetimes. Preserve the legacy
+	# reveal for recipes that explicitly opt out of a permanent fixture.
+	var coverage := 1. if keep_unlit else smoothstep(0., .25, phase)
+	var state := Vector2(coverage, ENERGY * strength * phase) if strength > 0.0 else Vector2.ZERO
+	if state.x > 0. and not _attempted:
 		_attempted = true
 		_load(world, anchor)
 	if not is_instance_valid(fixture):
@@ -45,10 +48,10 @@ func update(world: Node3D, phase: float, strength: float, offset := Vector2.ZERO
 	if state == _submitted:
 		return moved
 	_submitted = state
-	fixture.visible = state.y > 0.0
+	fixture.visible = state.x > 0.
+	light.visible = state.y > 0.
 	light.light_energy = state.y
-	# Finish the fixture reveal before the light finishes its dusk ramp.
-	material.set_shader_parameter("phase_coverage", smoothstep(0.0, 0.25, state.x))
+	material.set_shader_parameter("phase_coverage", state.x)
 	return true
 
 func is_compatible_secondary(candidate: Light3D) -> bool:
