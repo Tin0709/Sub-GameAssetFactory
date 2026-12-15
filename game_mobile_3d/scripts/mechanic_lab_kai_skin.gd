@@ -2,6 +2,7 @@ extends Node3D
 ## Private appearance shared by MechanicLab and WorldMap. The source actor owns the gameplay pose.
 
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
+const RenderSettings := preload("res://scripts/biome_render_settings.gd")
 const MODEL := "blender/khai_skin_v001/Kai_Survival_3D_Lab_v002.glb"
 const SHA256 := "fd7e1f83f536a71ce31ab59139c65e2d841c8685f3dadb8f1422cc66d6035bfc"
 const RUNS := ["Run", "CombatRun"]
@@ -125,10 +126,10 @@ func set_lantern_receive_layers(mask: int) -> void:
 	if _lantern != null:
 		_lantern.layers = mask
 
-func set_lantern_gain(multiplier: float) -> void:
+func set_lantern_gain(multiplier: float, compression := 0.) -> void:
 	if _lantern == null:
 		return
-	var gain := _lantern_base_gain * multiplier
+	var gain := RenderSettings.lamp_emission(_lantern_base_gain * multiplier, compression)
 	var native := _lantern.mesh.surface_get_material(0) as BaseMaterial3D
 	if native != null and not is_equal_approx(native.emission_energy_multiplier, gain):
 		native.emission_energy_multiplier = gain

@@ -11,6 +11,7 @@ const SOURCES := {
 	PACKED: "26f61579d04c396273415976688cb9e5470653018cc80609085f1dafb26f89b5",
 }
 const MATERIAL := preload("res://materials/world_map_forest_replay.gdshader")
+const RenderSettings := preload("res://scripts/biome_render_settings.gd")
 
 var fixture: Node3D
 var surface_field: ImageTexture3D
@@ -21,7 +22,7 @@ var _preparation_attempted := false
 var _submitted_surface_gain := 0.
 var _site := Vector2.INF
 var _submitted := Vector2.INF
-var _submitted_halo := 0.0
+var _submitted_emission := 0.0
 var _submitted_bounce := Vector4.ZERO
 
 static func evening_weight(hour: float) -> float:
@@ -46,7 +47,7 @@ func prepare(world, prepare_surface: bool) -> void:
 		_load_surface(world)
 		_surface_attempted = surface_field != null
 
-func update(world, phase: float, strength: float, use_steps: bool, halo: float) -> void:
+func update(world, phase: float, strength: float, use_steps: bool, halo: float, compression := 0.) -> void:
 	var state := Vector2(phase, phase * strength) if strength > 0. else Vector2.ZERO
 	if state.y > 0. and not _attempted and available(world):
 		_attempted = true
@@ -58,12 +59,13 @@ func update(world, phase: float, strength: float, use_steps: bool, halo: float) 
 		fixture.position = Vector3(site.x, world.surface_height(site.x, site.y) + .01, site.y)
 		_site = site
 	var halo_mix := halo if use_steps and has_step_site(world) else 0.0
-	if state == _submitted and halo_mix == _submitted_halo:
+	var emission := RenderSettings.lamp_emission(lerpf(3.0, 6.0, halo_mix) * state.y, compression)
+	if state == _submitted and emission == _submitted_emission:
 		return
 	_submitted = state
-	_submitted_halo = halo_mix
+	_submitted_emission = emission
 	fixture.visible = state.y > 0.
-	_material.set_shader_parameter("radiant_strength", lerpf(3.0, 6.0, halo_mix) * state.y)
+	_material.set_shader_parameter("radiant_strength", emission)
 
 func has_step_site(world) -> bool:
 	if world == null or not world.forest_replay_steps_site.is_finite():

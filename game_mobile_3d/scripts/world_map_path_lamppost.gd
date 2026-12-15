@@ -16,6 +16,7 @@ const EMISSION_PER_STRENGTH := 3.8 / .7
 const SHAFT_SIZE := Vector3(.25, 2.8, .25)
 const SHAFT_CENTER := Vector3(.125, 1.4, .125)
 const FIXTURE := preload("res://scripts/world_map_forest_path_light.gd")
+const RenderSettings := preload("res://scripts/biome_render_settings.gd")
 
 var fixture: Node3D
 var light: OmniLight3D
@@ -23,8 +24,9 @@ var material: ShaderMaterial
 var support: StaticBody3D
 var _attempted := false
 var _submitted_output := 0.
+var _submitted_emission := 0.
 
-func update(world: Node3D, enabled: bool, phase: float, strength: float) -> bool:
+func update(world: Node3D, enabled: bool, phase: float, strength: float, compression := 0.) -> bool:
 	if enabled and not _attempted:
 		_attempted = true
 		_load(world)
@@ -36,7 +38,10 @@ func update(world: Node3D, enabled: bool, phase: float, strength: float) -> bool
 	if output != _submitted_output:
 		_submitted_output = output
 		light.light_energy = output * LIGHT_ENERGY_PER_STRENGTH
-		material.set_shader_parameter("lamp_emission", output * EMISSION_PER_STRENGTH)
+	var emission := RenderSettings.lamp_emission(output * EMISSION_PER_STRENGTH, compression)
+	if emission != _submitted_emission:
+		_submitted_emission = emission
+		material.set_shader_parameter("lamp_emission", emission)
 	if not enabled:
 		support.collision_layer = 0
 	elif support.collision_layer == 0 and _player_clear(world.player):

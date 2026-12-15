@@ -493,6 +493,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var fog_density_by_hour: Curve
 
 @export_group("Player light")
+## Soft highlight compression shared by wearable and fixed lamp materials.
+## Zero preserves the original HDR response.
+@export_range(0., 1., .01) var lamp_highlight_compression := 0.
 ## Slow the initial pool fade-in between two clock hours. Keep both endpoints.
 ## Leave at (0, 0) for the authored curve. Only the light samples this clock.
 @export var lantern_rise_hours := Vector2.ZERO

@@ -4,6 +4,13 @@ extends RefCounted
 const NOON_BOUNCE_FULL_ANGLE := .04
 const NOON_BOUNCE_END_ANGLE := .75
 
+## Compress only the emissive material before bloom. Keep hue, zero and
+## the slope at switch-on. The actual light, bounce and mist use raw power.
+static func lamp_emission(linear_gain: float, compression: float) -> float:
+	if compression <= 0. or not is_finite(compression) or linear_gain <= 0.:
+		return linear_gain
+	return linear_gain / (1. + linear_gain * compression)
+
 static func noon_bounce_weight(direction: Vector3, baked_direction: Vector3) -> float:
 	# Chord length is stable at near-identical directions.
 	var chord := direction.distance_to(baked_direction.normalized())

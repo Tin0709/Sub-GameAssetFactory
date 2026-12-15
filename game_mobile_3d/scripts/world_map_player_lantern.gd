@@ -1,5 +1,6 @@
 extends Node3D
 ## Transient private reference asset; original constrained pendulum presentation.
+const RenderSettings := preload("res://scripts/biome_render_settings.gd")
 const FILE="godot_lab/world_map_unified_showcase_v001/lantern_idle_v001/profile_v002.private.json"
 const SHA="68b5d9f8d321aa313b5340798a598f325fa5c532aab8e0ba1e6d3f13f79e7499"
 ## Upper center of the handle on the verified SM_SWT_MetalLantern.
@@ -89,9 +90,10 @@ func setup(body:Node3D)->void:
  actor.physics_pose_ready.connect(_step_swing)
  actor.presentation_reset.connect(_reset_swing)
 
-func set_emission_gain(gain: float) -> void:
+func set_emission_gain(gain: float, compression := 0.) -> void:
+ var energy := RenderSettings.lamp_emission(_base_emission_energy * gain, compression)
  for material in _emission_materials:
-  material.emission_energy_multiplier = _base_emission_energy * gain
+  material.emission_energy_multiplier = energy
 func _load_inspect()->void:
  var scene=actor.load_private_model(profile.files.inspect.path)
  if scene==null:return
