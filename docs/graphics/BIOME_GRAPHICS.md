@@ -280,7 +280,9 @@ Preset **Rìa rừng ẩm** mở rộng vùng chuyển ở mép bóng nắng b�
 
 **Shadow Zoom Stability By Hour** giữ bề rộng mép bóng gần như ổn định theo mét khi cuộn zoom, tính từ góc chơi mặc định 14,5 m. Dùng cùng thanh **Độ mềm mép bóng theo giờ** để điều chỉnh. Rìa rừng ẩm bật ở các pha nắng sáng và chiều. Có thể dùng curve này trên mọi map chạy Forward Mobile với camera trực giao và một cascade bóng định hướng. Khi thiếu curve, map dùng bán kính lọc đã đặt theo giờ.
 
-**Ổn định bóng khi nắng di chuyển** nằm trong **Cài đặt → Đồ họa bản đồ**. Để thấy khác biệt, đứng ở rìa bóng của mái nhà, cột hoặc bậc dài, đặt giờ 16:00 rồi cho đồng hồ chạy. So sánh 0% và 100% trên cùng đoạn thời gian. Quan sát lúc mép bóng lướt qua mặt nhân vật. Ảnh tĩnh ở hai mức trông rất gần nhau.
+**Ổn định bóng khi nắng di chuyển** nằm trong **Cài đặt → Đồ họa bản đồ** ở map nhập và **Ánh sáng → Bóng và tương phản** ở Forest. Cho đồng hồ chạy rồi so sánh 0% và 100% trên cùng đoạn thời gian. Ở Rìa rừng ẩm, đứng ở mép bóng của mái nhà lúc 16:00 và quan sát lúc bóng lướt qua mặt nhân vật. Ảnh tĩnh ở hai mức trông rất gần nhau.
+
+Ở Forest, thử trên bậc đá lúc 04:38 rồi nhìn dọc các cạnh dài dưới tán. Góc xoay lưới tăng dần từ 0° lúc 03:30 đến 1,5° lúc 04:25, giữ đến 04:33 rồi giảm về 0° lúc 05:50. Đây là độ lệch so với hướng lưới ban đầu của từng thời điểm. Bản Forest và map nhập dùng chung thanh điều chỉnh và cách lấy mẫu, mỗi biome có đường cong riêng.
 
 Với map nhập, chọn **Rìa rừng ẩm** hoặc đặt **Shadow Grid Roll By Hour** trong biome. Trục X là giờ chia 24, trục Y là góc xoay lưới bóng theo độ quanh hướng chiếu sáng. Rìa rừng ẩm tăng dần từ 0° lúc 05:00 lên 7° lúc 07:00, giữ đến 08:15 và về 0° lúc 10:00. Chiều tăng từ 13:00 đến 14:45, giữ 7° đến 16:50 rồi về 0° lúc 18:15. Khi tinh chỉnh, kiểm cả hai đoạn chuyển và tránh góc thay đổi nhanh khi bóng gần đứng yên.
 
