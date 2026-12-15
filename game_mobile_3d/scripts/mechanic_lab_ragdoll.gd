@@ -194,6 +194,10 @@ var _sample_bone_ids: Array[int]
 var _sample_body_offsets: Array[Transform3D]
 var _sampled_skeleton_transform: Transform3D
 var _same_pose_history := false
+var _crowd_pose: Array[Transform3D]
+var _crowd_prior: Array[Transform3D]
+var _crowd_prior_world: Transform3D
+var _pending_poses := 0
 var _pose_correction_gate: PHYSICAL_PART.PoseCorrectionGate
 var _source_joint_biases: Dictionary[RID, float]
 var _prepared_source_joints: Array[PhysicalPart]
@@ -1344,6 +1348,9 @@ func setup(target: Skeleton3D, part_layout: Array = PARTS, bone_names: Dictionar
 	_sample_names.clear()
 	_sample_bone_ids.clear()
 	_sample_body_offsets.clear()
+	_crowd_pose.clear()
+	_crowd_prior.clear()
+	_pending_poses = 0
 	for name: String in bodies:
 		var body: PhysicalBone3D = bodies[name]
 		_sample_names.append(name)
@@ -1395,7 +1402,47 @@ func _attach_source_joint(projection: PhysicalPart) -> void:
 			PhysicsServer3D.CONE_TWIST_JOINT_BIAS)
 		_initial_source_joint_bias = CONE_DEFAULT_BIAS if is_equal_approx(native_bias, CONE_DEFAULT_BIAS) else native_bias
 
+# Retain every evaluated bone and root at physics rate. Only the last two
+# samples need body offsets and world transforms when handing off to physics.
+func record_crowd_pose(delta: float, held_pose: bool) -> void:
+	var world_pose := skeleton.global_transform
+	sample_delta = delta
+	if held_pose and _pending_poses > 0 and _sampled_skeleton_transform == world_pose:
+		_same_pose_history = true
+		_pending_poses = 2
+	else:
+		if _crowd_pose.is_empty():
+			_crowd_pose.resize(_sample_bone_ids.size())
+			_crowd_prior.resize(_sample_bone_ids.size())
+		var next := _crowd_prior
+		_crowd_prior = _crowd_pose
+		_crowd_pose = next
+		_crowd_prior_world = _sampled_skeleton_transform
+		_sampled_skeleton_transform = world_pose
+		_same_pose_history = false
+		_pending_poses = mini(2, _pending_poses + 1)
+		for i in _sample_bone_ids.size():
+			_crowd_pose[i] = skeleton.get_bone_global_pose(_sample_bone_ids[i])
+	sample_count += 1
+
+func _flush_crowd_poses() -> void:
+	if _pending_poses == 0:
+		return
+	for i in _sample_names.size():
+		var name := _sample_names[i]
+		var pose := _sampled_skeleton_transform * _crowd_pose[i] * _sample_body_offsets[i]
+		if _same_pose_history:
+			previous[name] = pose
+		elif _pending_poses == 2:
+			previous[name] = _crowd_prior_world * _crowd_prior[i] * _sample_body_offsets[i]
+		elif sample_count > 1:
+			previous[name] = current[name]
+		current[name] = pose
+	_pending_poses = 0
+
 func sample(delta: float, held_pose := false) -> void:
+	if _pending_poses:
+		_flush_crowd_poses()
 	var world_pose := skeleton.global_transform
 	sample_delta = delta
 	if held_pose and sample_count > 0 and _sampled_skeleton_transform == world_pose:
@@ -1419,6 +1466,7 @@ func sample(delta: float, held_pose := false) -> void:
 	sample_count += 1
 
 func prepare_handoff_samples(delta: float, verify_transform: bool) -> void:
+	_flush_crowd_poses()
 	# A Lab fixture can reposition a zombie between its last living sample
 	# and the hit. The clearance query and the physics rig need the same pose.
 	if sample_count >= 2 and (not verify_transform \
@@ -5195,3 +5243,6 @@ func release(visible_world_pose: Array[Transform3D] = []) -> void:
 	_sample_names.clear()
 	_sample_bone_ids.clear()
 	_sample_body_offsets.clear()
+	_crowd_pose.clear()
+	_crowd_prior.clear()
+	_pending_poses = 0

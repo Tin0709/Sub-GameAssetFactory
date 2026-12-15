@@ -786,7 +786,10 @@ func _physics_process(delta: float) -> void:
 	if _background_pose_seconds > 0.0:
 		_background_sample_seconds += delta
 	else:
-		ragdoll.sample(delta + _background_sample_seconds, (crowd or _background_outside_view) and held_pose)
+		if crowd:
+			ragdoll.record_crowd_pose(delta + _background_sample_seconds, held_pose)
+		else:
+			ragdoll.sample(delta + _background_sample_seconds, _background_outside_view and held_pose)
 		_background_sample_seconds = 0.0
 
 func _limit_peer_rebound(position_now: Vector3, travel: Vector3, delta: float) -> void:
