@@ -2343,12 +2343,28 @@ func _floor_landing_contact_at(point: Vector3) -> Dictionary:
 	if tick != _landing_contact_tick or point != _landing_contact_point:
 		_landing_contact_tick = tick
 		_landing_contact_point = point
-		var support := _actor_floor_support(player, point)
+		var support := _player_landing_support(point)
 		if support.is_empty():
 			_landing_contact = _floor_contact_at(point, true)
 		else:
 			_landing_contact = _ground_surface_contact(support.body, support.position, support.normal)
 	return _landing_contact
+
+func _player_landing_support(point: Vector3) -> Dictionary:
+	var support := _actor_floor_support(player, point)
+	if support.is_empty() or support.normal == Vector3.UP:
+		return support
+	# The capsule can graze a block rim even when the strike points onto
+	# its flat top. Project cues along that face, not the separation normal.
+	var body: CollisionObject3D = support.body
+	if body == $Ground or body.get_parent() == $ArenaFixtures:
+		var floor := body.get_node_or_null("Collision") as CollisionShape3D
+		var box := floor.shape as BoxShape3D if floor != null else null
+		if box != null and is_equal_approx(floor.to_local(support.position).y, box.size.y * 0.5):
+			var face := floor.global_basis.y.normalized()
+			if face.y >= cos(player.floor_max_angle):
+				support.normal = face
+	return support
 
 func _actor_floor_support(actor: CharacterBody3D, point: Vector3, verify_snap := false) -> Dictionary:
 	# A sole outside a ledge can raycast to the stage below. Prefer the
@@ -2870,7 +2886,7 @@ func _try_stamp_ground_impact(contact: Dictionary, supported_origin: Vector3, el
 
 func _landing_impact_anchor(point: Vector3, facing: Vector3, floor_height: float, reach: float) -> Dictionary:
 	var origin := Vector3(point.x, floor_height, point.z)
-	var support := _actor_floor_support(player, point)
+	var support := _player_landing_support(point)
 	var normal: Vector3 = support.get("normal", Vector3.UP)
 	if normal != Vector3.UP:
 		origin.y -= normal.dot(origin - Vector3(support.position)) / normal.y
