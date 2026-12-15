@@ -33,6 +33,7 @@ func run() -> void:
 	await check_peer_pressure_pose(true)
 	await check_idle_floor_deferral_near_fixtures()
 	await check_idle_contact_on_open_floor()
+	await check_visible_crowd_rest()
 	print("LAB_ZOMBIE_PRESENCE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
 
@@ -710,6 +711,61 @@ func check_idle_floor_deferral_near_fixtures() -> void:
 	print("LAB_BACKGROUND_FLOOR ",
 		JSON.stringify({"deferred": deferred, "peer": defers_near_peer, "wall": defers_near_moved_wall,
 			"restored": defers_after_restore, "unknown": defers_with_unknown_geometry}))
+	lab.free()
+	await physics_frame
+
+func check_visible_crowd_rest() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	lab.camera.size = 30.0
+	var group := spawn_detour_group(lab, ZOMBIE.CROWD_RETRY_MIN_ZOMBIES, true)
+	if group == null:
+		lab.free()
+		return
+	var baby := group.get_child(0) as ZOMBIE
+	var adult := group.get_child(1) as ZOMBIE
+	for actor: ZOMBIE in [baby, adult]:
+		actor.position = Vector3(-2.0 if actor == baby else 2.0, 0.02, 2.0)
+		actor._sight_radius_squared = 0.0
+		actor._roam_wait = 20.0
+		actor.animation.play(actor._living_clip(ZOMBIE.IDLE), 0.0)
+		actor.animation.advance(0.0)
+		actor.set_physics_process(true)
+	for i in 80:
+		await physics_frame
+	for actor: ZOMBIE in [baby, adult]:
+		if actor._background_outside_view or actor._idle_floor_query == null:
+			failures.append("Visible resting crowds should use the guarded floor check")
+		var initial := actor.global_position
+		for i in 8:
+			var previous := actor.animation.current_animation_position
+			await physics_frame
+			if not actor.is_on_floor() or not actor.global_position.is_equal_approx(initial) \
+					or actor.animation.current_animation_position == previous:
+				failures.append("Resting on level ground must keep the visible idle animation ticking")
+				break
+	# An overlap on an unscheduled tick must still trigger native depenetration.
+	baby.set_physics_process(false)
+	adult.set_physics_process(false)
+	var before := baby.global_position
+	adult.global_position = before + Vector3.RIGHT * 0.4
+	await physics_frame
+	await physics_frame
+	while baby._background_pose_tick():
+		await physics_frame
+	baby._physics_process(baby.get_physics_process_delta_time())
+	if before.x - baby.global_position.x < 0.02:
+		failures.append("A visible resting zombie must resolve a new overlap immediately")
+	adult.global_position = Vector3(2.0, 0.01, 2.0)
+	adult._roam_destination = adult.global_position + Vector3.RIGHT
+	adult.set_physics_process(true)
+	var start := adult.global_position
+	for i in 3:
+		await physics_frame
+	if adult.global_position.x <= start.x:
+		failures.append("A new patrol must move a resting zombie without waiting for a floor retry")
 	lab.free()
 	await physics_frame
 

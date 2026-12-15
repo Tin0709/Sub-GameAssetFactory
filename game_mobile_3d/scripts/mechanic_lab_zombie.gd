@@ -747,9 +747,12 @@ func _physics_process(delta: float) -> void:
 		# Spread collision retries across zombies. Keep animation and pose history
 		# on the full physics clock, including frames without a movement query.
 		_skipped_blocked_step = _wait_for_walk_retry(destination)
-	var resting_offscreen := _background_outside_view and controlled_time == delta \
-		and _defer_idle_floor_check(position_now, travel)
-	if not _skipped_blocked_step and not resting_offscreen:
+	# Resting bodies still tick sight, AI, animation and pose history. Only
+	# reuse a stationary floor contact after checking nearby geometry.
+	var settled := crowd and travel == Vector3.ZERO and get_real_velocity() == Vector3.ZERO
+	var resting := controlled_time == delta and (_background_outside_view or settled) \
+		and _defer_idle_floor_check(position_now, travel, settled)
+	if not _skipped_blocked_step and not resting:
 		if in_lab and was_grounded and is_on_wall() and not pushed and controlled_time == delta and _gait_requested:
 			_limit_peer_rebound(position_now, travel, delta)
 		move_and_slide()
@@ -829,13 +832,15 @@ func _background_pose_tick() -> bool:
 	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / LAB_BACKGROUND_POSE_HZ))
 	return Engine.get_physics_frames() % stride == _crowd_slot % stride
 
-func _defer_idle_floor_check(position_now: Vector3, travel: Vector3) -> bool:
+func _defer_idle_floor_check(position_now: Vector3, travel: Vector3, settled := false) -> bool:
 	# Moving actors and actors near collision geometry always use the native step.
 	if not travel.is_zero_approx() or not _knockback.is_zero_approx() \
 			or not is_on_floor() or is_on_wall() or _blocked_walk or _corpse_floor.disabled \
 			or _actions_landing_time >= 0.0 \
-			or not _is_background_loop(animation.current_animation, true) \
 			or _background_pose_tick():
+		return false
+	var clip := animation.current_animation
+	if not _is_background_loop(clip, true) and not (settled and (clip == SPAWN or clip == ActionsStuff.SPAWN)):
 		return false
 	var box := _corpse_floor.shape as BoxShape3D
 	if box == null or _corpse_floor.global_basis != Basis.IDENTITY:
