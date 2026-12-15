@@ -2773,7 +2773,20 @@ func _on_heavy_jump_landed(point: Vector3, facing: Vector3, serial: int, fall_he
 	# Axe, Sword and Gauntlets place the wave with their existing ground impact.
 	if _tool_slam_opacity > 0.0 and _equipped_weapon not in [Weapon.AXE, Weapon.SWORD] and not player.gauntlets_equipped:
 		var air_cues: Array = player.air_ground_effect_cues()
-		if not air_cues.any(func(cue: Dictionary) -> bool: return cue.effect == MeleeTools.GroundEffect.SHOCKWAVE):
+		var authored_wave := false
+		for cue: Dictionary in air_cues:
+			if cue.effect != MeleeTools.GroundEffect.SHOCKWAVE:
+				continue
+			# Touchdown commits the strike. Keep its wave even if another
+			# jump interrupts the landing clip before the authored notify.
+			var pose_time: float = player.effects.clock + (cue.time - player.combo.time) / player.combo.playback_rate()
+			if player.combo.has_air_sections():
+				# The sectioned landing holds its first pose for this tick.
+				pose_time += get_physics_process_delta_time()
+			_queue_tool_ground_cue(cue, serial, pose_time)
+			authored_wave = true
+			break
+		if not authored_wave:
 			var support := _floor_landing_contact_at(point)
 			if not support.is_empty():
 				var contact_time: float = player.effects.clock + get_physics_process_delta_time()
@@ -3154,6 +3167,11 @@ func _make_contact_batch_pipeline_sample(source: MultiMeshInstance3D, sample_nam
 
 func _queue_tool_ground_cue(cue: Dictionary, serial: int, sample_time: float) -> void:
 	var landing: bool = player.combo.phase == &"air_attack"
+	if landing and cue.effect == MeleeTools.GroundEffect.SHOCKWAVE and _tool_touchdown.get("serial") == serial:
+		# The original clip can still send its notify for the same landing.
+		if _tool_touchdown.get("wave_queued", false):
+			return
+		_tool_touchdown.wave_queued = true
 	# The source notifies retain their timing and spacing. These delays align the
 	# ground layers with the equipped tool reaching the floor in the Lab pose.
 	var visual_delay := 0.0
@@ -3803,6 +3821,10 @@ func _show_tool_ground_cues() -> void:
 		var cue: Dictionary = event.cue
 		var sample_time: float = event.sample_time
 		if event.landing and _tool_touchdown.get("serial") != event.serial:
+			continue
+		if event.landing and event.pose_time > clock + ContactSparks.CONTACT_TIME_EPSILON:
+			_pending_tool_ground_cues[waiting] = event
+			waiting += 1
 			continue
 		if cue.get("impact_burst", false):
 			_show_landing_burst(_slam_burst_point, event.serial, sample_time)
