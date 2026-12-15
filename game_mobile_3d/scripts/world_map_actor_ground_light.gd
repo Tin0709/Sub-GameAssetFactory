@@ -7,6 +7,7 @@ const ATTENUATION := 1.2
 const CLOSE_ATTENUATION := .85
 const STEP_DROP := .43
 const MAX_FIXTURE_RETURN := .38
+const RETURN_PIVOT_M := 1.85
 const LUMA := Vector3(.2126, .7152, .0722)
 const SURFACE_TINT := {
 	"grass": Vector3(.97, 1.14, .84),
@@ -34,6 +35,8 @@ var _fixture: OmniLight3D
 var _fixture_gain := 0.
 var _player_pool: OmniLight3D
 var _player_pool_gain := 0.
+var _lamp_spread := 0.
+var _pool_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 var _fixture_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 
 
@@ -97,9 +100,10 @@ func set_fixture_source(source: OmniLight3D, gain: float) -> void:
 	_fixture_gain = maxf(0., gain)
 
 
-func set_player_pool(source: OmniLight3D, gain: float) -> void:
+func set_player_pool(source: OmniLight3D, gain: float, spread := 0.) -> void:
 	_player_pool = source
 	_player_pool_gain = clampf(gain, 0., 1.) if is_finite(gain) else 0.
+	_lamp_spread = clampf(spread, 0., 1.) if is_finite(spread) and _player_pool_gain > 0. else 0.
 
 
 func _set_receiver_layers(enabled: bool) -> void:
@@ -224,11 +228,15 @@ func _physics_process(delta: float) -> void:
 			_sample_sun_return(sole)
 		for i in _targets.size():
 			var reflected := _sample_light_return(_targets[i], _fixture, _fixture_gain)
+			_pool_return[i] = Vector3.ZERO
 			if _player_pool_gain > 0.:
-				reflected += _sample_light_return(_targets[i], _player_pool, _player_pool_gain)
+				var pool := _sample_light_return(_targets[i], _player_pool, _player_pool_gain)
+				reflected += pool
 				# Share the existing energy ceiling when both lamps hit the same patch.
 				var ceiling := MAX_FIXTURE_RETURN * 1.20
-				reflected /= maxf(1., reflected[reflected.max_axis_index()] / ceiling)
+				var divisor := maxf(1., reflected[reflected.max_axis_index()] / ceiling)
+				reflected /= divisor
+				_pool_return[i] = pool / divisor
 			_fixture_return[i] = reflected
 	_sample_next = not _sample_next
 	var sky := _world_environment.environment.ambient_light_color.srgb_to_linear()
@@ -247,12 +255,21 @@ func _physics_process(delta: float) -> void:
 			power = _power * receiver_weight
 			var local_return := _fixture_return[i] if _fixture_gain > 0. or _player_pool_gain > 0. else Vector3.ZERO
 			var bounced := (local_return + _sun_return[i]) * receiver_weight
+			var attenuation: float = target.get("attenuation", ATTENUATION)
 			if bounced.length_squared() > .00000001:
 				color = color * power + bounced
+				# A broad lit patch falls off more slowly than a point at the feet.
+				# Preserve sky, sun and fixture energy at the pivot. Keep the close
+				# step and wall models, and only widen a visible lamp reflection.
+				if _lamp_spread > 0. and not target.has("normal") and not target.has("attenuation"):
+					var pool := _pool_return[i] * receiver_weight
+					var spread := _lamp_spread * smoothstep(0., .31, pool.dot(LUMA))
+					if spread > 0.:
+						attenuation -= spread
+						color = (color - pool) * pow(RETURN_PIVOT_M, -spread) + pool
 				power = maxf(color.x, maxf(color.y, color.z))
 				color /= power
 			var rgb := Color(color.x, color.y, color.z).linear_to_srgb()
-			var attenuation: float = target.get("attenuation", ATTENUATION)
 			if not is_equal_approx(light.omni_attenuation, attenuation):
 				light.omni_attenuation = attenuation if reset else lerpf(light.omni_attenuation, attenuation, blend)
 			light.global_position = ground if reset else light.global_position.lerp(ground, blend)

@@ -76,6 +76,7 @@ var _dusk_fade_slider: HSlider
 var _evening_balance_slider: HSlider
 var _ambient_tint_drag_before := 1.
 var _actor_ground_slider: HSlider
+var _actor_lamp_slider: HSlider
 var _actor_sun_slider: HSlider
 var _actor_ground_drag_before := 1.
 var _display_edge_slider: HSlider
@@ -332,6 +333,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 			if changed:
 				_world.showcase._settings.remember_edit(set_actor_ground_scale.bind(_actor_ground_drag_before)))
 		parent.add_child(_actor_ground_slider)
+		if _choices.any(func(p: Profile) -> bool: return p.actor_lamp_spread > 0.):
+			_actor_lamp_slider = _mix_slider(parent, "ActorLampSpread", &"actor_lamp_spread")
 		if _choices.any(func(p: Profile) -> bool: return p.actor_sun_return_by_hour != null):
 			_actor_sun_slider = _mix_slider(parent, "ActorSunReturn", &"actor_sun_return")
 
@@ -624,6 +627,11 @@ func _refresh_settings() -> void:
 		_actor_ground_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_ground_light"))
 		_actor_ground_slider.editable = quality != Quality.ESSENTIAL and _profile.actor_ground_light_by_hour != null \
 			and _actor_ground_light != null and _actor_ground_light.supported
+		if _actor_lamp_slider != null:
+			_actor_lamp_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_lamp_spread"))
+			_actor_lamp_slider.editable = _actor_ground_slider.editable and quality == Quality.FULL \
+				and _actor_ground_slider.value > 0. and _profile.player_pool_by_hour != null \
+				and _profile.actor_player_pool_return > 0. and _profile.actor_lamp_spread > 0.
 		if _actor_sun_slider != null:
 			_actor_sun_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_sun_return"))
 			_actor_sun_slider.editable = _actor_ground_slider.editable and quality == Quality.FULL \
@@ -1081,7 +1089,8 @@ func _update_player_pool(hour: float) -> void:
 			var moon := _profile.moon_balance_weight(hour, _world.showcase._lighting_scale(&"portable_moon_balance"))
 			gain = lerpf(gain, 1., _profile.lantern_handoff_weight(hour, moon))
 		gain *= _world.showcase._lighting_scale(&"actor_ground_light")
-		_actor_ground_light.set_player_pool(_player_pool, gain if quality == Quality.FULL else 0.)
+		var spread: float = _profile.actor_lamp_spread * _world.showcase._lighting_scale(&"actor_lamp_spread")
+		_actor_ground_light.set_player_pool(_player_pool, gain if quality == Quality.FULL else 0., spread)
 	_player_pool.light_color = _profile.player_pool_color
 	_apply_pool_falloff(power)
 	_pool_shadow = clampf(_profile.lantern_terrain_shadow, 0., 1.) \

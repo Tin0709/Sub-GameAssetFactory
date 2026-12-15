@@ -248,6 +248,7 @@ night_leaf_lamp_shoulder_strength = 0.30
 leaf_opening_radius = 0.48
 lantern_terrain_shadow = 0.86
 actor_player_pool_return = 0.5
+actor_lamp_spread = 0.85
 lamp_highlight_compression = 0.30
 keep_unlit_fixtures = true
 path_fixture_by_hour = SubResource("FixtureDusk")

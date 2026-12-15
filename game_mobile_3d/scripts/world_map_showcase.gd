@@ -220,6 +220,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"portable_sunlit_mist": ["Nắng trong sương", 1.],
 	&"actor_ground_light": ["Ánh hắt từ nền", 1.],
 	&"actor_sun_return": ["Nắng hắt vào vùng râm", 1.],
+	&"actor_lamp_spread": ["Ánh đèn hắt lên người", 1.],
 	&"stone_top_shadow_fill": ["Chiều sâu bóng trên bậc đá", 1.],
 	&"stone_tread_sky_headroom": ["Ánh trời trên mặt bậc đá", 1.],
 	&"path_sun_response": ["Tương phản nắng trên lối đất", 1.],
@@ -444,7 +445,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 278
+const LIGHTING_MIX_VERSION := 279
 const CANOPY_CUE_CONTROLS := [&"canopy_player_cue", &"canopy_cue_day_tone", &"canopy_cue_tint",
 	&"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape"]
 const SWITCH_CONTROLS := [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista", &"fixed_fixture_body"]
@@ -4121,6 +4122,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 278 and effect == &"kai_gear_lamp":
 			missing_value = 0.
+		if version < 279 and effect == &"actor_lamp_spread":
+			missing_value = 0.
 		if version < 73 and effect == &"twilight_crown":
 			missing_value = 0.
 		if version < 74 and effect == &"twilight_ground_ambient":
@@ -4329,7 +4332,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		level.biome_controller.refresh_mist_settings()
 		if changed_effect != &"":
 			return
-	if changed_effect in [&"", &"actor_ground_light", &"actor_sun_return"] and level.biome_controller != null:
+	if changed_effect in [&"", &"actor_ground_light", &"actor_sun_return", &"actor_lamp_spread"] and level.biome_controller != null:
 		level.biome_controller.refresh_actor_ground_settings()
 		if changed_effect != &"":
 			return
@@ -5829,7 +5832,7 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 			continue
 		if effect == &"portable_shadow_grid" and not _uses_shadow_grid(level.get_node("Sun")):
 			continue
-		if effect in [&"actor_ground_light", &"actor_sun_return", &"mist_midground_clearance", &"day_shadow_shape", &"portable_shadow_edge",
+		if effect in [&"actor_ground_light", &"actor_sun_return", &"actor_lamp_spread", &"mist_midground_clearance", &"day_shadow_shape", &"portable_shadow_edge",
 				&"portable_stone_penumbra", &"portable_terrain_irradiance", &"portable_wall_sky_tint",
 				&"portable_leaf_opening", &"portable_moon_balance", &"portable_pool_softness"]:
 			continue

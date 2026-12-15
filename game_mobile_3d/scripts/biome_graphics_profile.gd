@@ -523,6 +523,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(3., 12., .1) var player_pool_radius := 8.
 ## Surface return through the existing actor ground receivers, Full quality only.
 @export_range(0., 1., .01) var actor_player_pool_return := 0.
+## Broaden the diffuse return of the player's lamp from open ground toward the upper body.
+@export_range(0., 1., .05) var actor_lamp_spread := 0.
 
 @export_group("Local path fixture")
 ## Keep authored stone fixtures solid through the day. Only their light follows the clock.
