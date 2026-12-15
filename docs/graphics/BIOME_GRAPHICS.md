@@ -2,6 +2,12 @@
 
 **Mở để chơi thử.** Mở `scenes/maps/m2_v1/MeadowBiomeReview.tscn` trong Godot và bấm **F6**. **F5** mở WorldMap với preset Forest tham chiếu. Map thử mặc định dùng Rìa rừng ẩm. Mở **⚙ Cài đặt → Đồ họa bản đồ** để chọn **Biome** và **Chất lượng** bằng chuột. **Hoàn tác** khôi phục lựa chọn trước đó. **F8** đổi biome, **Shift+F7** đổi chất lượng và **L** ẩn hoặc hiện HUD, gồm nút Cài đặt. **J** so sánh volume với fog chuẩn trong cùng preset. **F7** so hậu kỳ khi rời buổi trưa. Trên cả hai map, **T** chọn giờ, **Shift+T** bật đồng hồ và **F6** trong cửa sổ game chuyển trời quang/nhiều mây. Forest cũng có nút **Trời nhiều mây** trong Cài đặt. **H** tắt/bật sương và **B** so đồ họa gốc. WASD, chuột cuộn và Space dùng chung với WorldMap.
 
+## Duyệt ánh sáng xuyên suốt ngày đêm
+
+Trước khi đặt một thay đổi làm mặc định, so cả chuỗi 07:00, 12:00, 16:30, 19:30 và 22:00 từ cùng vị trí, một lượt toàn cảnh và một lượt cận nhân vật. Giữ ánh sáng trưa đã duyệt làm mốc. Mỗi buổi có sắc thái riêng, nhưng màu vật liệu, chi tiết trong bóng râm và độ dễ nhìn của nhân vật phải nhất quán.
+
+Cho đồng hồ chạy qua hai đầu của pha vừa chỉnh, lúc lên đèn, qua nửa đêm và khi trời sáng lại. Thử khi đứng yên và di chuyển, trời quang và nhiều mây, trong Forest và trên một map nhập khác bố cục. Nếu một đoạn sáng đột ngột, đổi tông hoặc làm mất chi tiết ở buổi liền kề, chỉnh lại đoạn nối trước khi duyệt.
+
 ## Phần dùng chung và phần riêng của bản đồ
 
 | Hệ thống | Chỉnh theo biome | Chỉnh theo map |
@@ -175,6 +181,10 @@ Khi thử **Dáng nhân vật sau tán**, đi từ sau tán ra trước rồi nh
 - Kiểm thử bằng test_world_map_skin.gd, đối chiếu cả hai skin sau thân cây, sau lá và khi ra ngoài tán. Thử thêm trời nhiều mây, zoom xa, 12:00 và 22:00.
 
 **Đèn hông khi đổi buổi** · Trong preset biome, **Player Light → Lantern Glass Fade Below** đặt ngưỡng giảm sáng kính đèn theo công suất tương đối của pha, trước các thanh chỉnh ánh chiếu, sương và kính. Với 0,10, kính nhận một nửa hệ số phát sáng khi pha còn 5% và đủ hệ số khi pha đạt 10%. Đặt 0 để giữ cách phát sáng cũ. Cả hai skin dùng cùng đường chuyển và giữ vật liệu riêng. Tham số chỉ tác động khi dùng nguồn chiếu sáng tham chiếu cùng đèn hiển thị trong chế độ tổng hợp. Map chỉ dùng vùng sáng **Player Pool By Hour** vẫn do đường cong đó điều khiển. Không cần bake.
+
+**Dịu lõi đèn** · Mở **Ánh sáng → Đèn và vật phát sáng** trong Forest. So 0% và 100% ở bậc đá lúc 19:30 và 22:00. Quan sát các ô trên bệ đá, kính đèn của cả hai skin và vùng nền cạnh chân nhân vật. Thanh này làm dịu các vật liệu phát sáng trước bloom. Đèn chiếu lên nền, ánh hắt, mật độ sương và độ lan bloom toàn cảnh giữ nguyên. **Giảm chói đèn đêm** vẫn là điều chỉnh riêng cho quầng và độ lan theo giờ.
+
+Trong Inspector, **Player Light → Lamp Highlight Compression** dùng hệ số 0,30 ở Forest và Rìa rừng ẩm. Mức 0 giữ nguyên vật liệu. Trên map nhập có cột đèn hỗ trợ, dùng thanh cùng tên trong **Đồ họa bản đồ**. Map chỉ có vùng sáng trên nền vẫn dùng đường cong cũ. Không cần bake. Preset lưu trước phiên bản 272 thiếu thanh này sẽ tải ở 0% để giữ hình ảnh cũ.
 
 - Khi có dữ liệu bình minh, giữ mẫu cuối (đèn tắt) đến khi đường cong gốc về 0. Tắt tùy chọn bình minh hoặc thiếu dữ liệu thì dùng đường cong gốc. 06:30 là giờ quy ước trong Forest.
 - Kiểm cả lúc tua và khi đồng hồ chạy qua 06:29 → 06:31, 18:30 → 18:38. Đứng quay lưng về camera để thấy cả kính và mặt đất. Đèn cần tắt một lần, không phát sáng trở lại trước chiều tối.
