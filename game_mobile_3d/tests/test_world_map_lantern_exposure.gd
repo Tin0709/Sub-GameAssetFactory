@@ -134,6 +134,11 @@ func run() -> void:
 			check(is_equal_approx(showcase._lighting_scale(&"lantern_rise"), .65), "Restored onset strength")
 			check(cfg.load(preset_path) == OK, "Read the full saved preset for the migration fixture")
 			check(is_equal_approx(showcase._lighting_scale(&"lamp_highlights"), .4), "Restored lamp compression")
+			check(showcase._lighting_scale(&"fixed_fixture_body") == 1., "Current recipe keeps the solid pedestal")
+			cfg.set_value("recipe", "version", 272)
+			cfg.erase_section_key("strengths", "fixed_fixture_body")
+			check(cfg.save(preset_path) == OK and showcase.load_lighting_mix(preset_path) == OK
+				and showcase._lighting_scale(&"fixed_fixture_body") == 0., "Version 272 retains phase-based prop visibility")
 			cfg.set_value("recipe", "version", 271)
 			cfg.erase_section_key("strengths", "lamp_highlights")
 			check(cfg.save(preset_path) == OK and showcase.load_lighting_mix(preset_path) == OK

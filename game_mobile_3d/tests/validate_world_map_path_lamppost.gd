@@ -28,11 +28,13 @@ func run() -> void:
 		check((lamp.fixture != null) == mobile, "Only the private Mobile route loads the source mesh")
 		if lamp.fixture != null:
 			check(lamp.fixture.visible and lamp.light.light_energy == 0., "The unlit post is present at Noon")
+			verify_statue(review)
 			await verify_lamp(world, review, lamp)
 	world.free()
 	await process_frame
 	if mobile:
 		await verify_portable()
+		await verify_portable_body()
 	print("PATH_LAMPPOST failures=", failures)
 	quit(int(not failures.is_empty()))
 
@@ -59,6 +61,33 @@ func verify_device_review(world: Node3D) -> void:
 			root.add_child(world)
 			current_scene = world
 			await process_frame
+
+func verify_statue(review) -> void:
+	var statue = review.forest_replay
+	var control := review._lighting_sliders.get(&"fixed_fixture_body") as HSlider
+	check(control != null and control.step == 1. and control.value == 1., "Forest exposes fixed fixtures")
+	check(is_instance_valid(statue.fixture), "The fixture is ready before its first evening")
+	if control == null or not is_instance_valid(statue.fixture):
+		return
+	var location: Vector3 = statue.fixture.global_position
+	for minute in [1095., 1095.01, 1170., 1320., 0., 299.99, 300., 420., 720.]:
+		review.set_hour(minute / 60.)
+		check(statue.fixture.visible and statue.fixture.global_position == location, "Stable stone body at %s" % minute)
+		if minute >= 300. and minute <= 1095.:
+			check(statue._material.get_shader_parameter("radiant_strength") == 0.
+				and statue._submitted_bounce == Vector4.ZERO and statue._submitted_surface_gain == 0.,
+				"Unlit stone has no emission or indirect light at %s" % minute)
+		elif minute == 1320.:
+			check(statue._submitted_emission > 0. and statue._submitted_bounce.w > 0., "Night glow still lights the steps")
+	control.drag_started.emit()
+	control.value = 0.
+	control.drag_ended.emit(true)
+	check(not statue.fixture.visible, "Old visibility can be compared at noon")
+	review._settings._undo_last()
+	check(statue.fixture.visible and control.value == 1., "Undo restores the unlit statue while paused")
+	review.set_lighting_scale(&"forest_replay_emission", 0.)
+	check(not statue.fixture.visible, "Explicitly disabling the prop takes precedence")
+	review.set_lighting_scale(&"forest_replay_emission", 1.)
 
 func verify_lamp(world: Node3D, review, lamp) -> void:
 	review.set_hour(19.15)
@@ -120,6 +149,41 @@ func verify_lamp(world: Node3D, review, lamp) -> void:
 	world.set_reference_look(false)
 	await process_frame
 	check(not lamp.fixture.visible and support.collision_layer == 0, "Baseline has no added post or blocker")
+	check(not review.forest_replay.fixture.visible and not review.forest_path_light.fixture.visible,
+		"Comparison mode hides the additional bodies")
+
+func verify_portable_body() -> void:
+	var world = load("res://scenes/maps/m2_v1/MeadowBiomeReview.tscn").instantiate()
+	root.add_child(world)
+	current_scene = world
+	await process_frame
+	var review = world.showcase
+	var graphics = world.biome_controller
+	var body = graphics._path_fixture
+	var slider := review._settings._widgets.get("fixed_fixture_body") as HSlider
+	check(is_instance_valid(body.fixture) and slider != null and slider.editable, "Imported layout has a fixed stone fixture")
+	if is_instance_valid(body.fixture) and slider != null:
+		var profile = graphics._profile
+		for hour in [12., 19.5, 19.501, 22., 0., 7., 12.]:
+			review.set_hour(hour)
+			check(body.fixture.visible and body.material.get_shader_parameter("phase_coverage") == 1.,
+				"Clock never dissolves opaque stone at %s" % hour)
+			if hour == 12.:
+				check(not body.light.visible and body.light.light_energy == 0. and graphics._fixture_air().is_empty(),
+					"No residual light on the ground or in mist")
+			if hour == 22.:
+				check(body.light.visible and body.light.light_energy > 0., "Dusk turns lamp back on")
+		slider.value = 0.
+		check(not body.fixture.visible, "Portable slider allows the original reveal")
+		slider.value = 1.
+		graphics.set_profile(load("res://assets/graphics/biomes/meadow.tres"))
+		check(not body.fixture.visible and not slider.editable, "Map can switch to a preset with no lamp")
+		graphics.set_profile(profile)
+		check(body.fixture.visible and slider.editable, "Restoring the preset restores its fixture")
+		world.set_reference_look(false)
+		check(not body.fixture.visible, "Portable baseline hides the fixture")
+	world.free()
+	await process_frame
 
 func verify_portable() -> void:
 	var world = load("res://scenes/maps/m2_v1/MeadowBiomeReview.tscn").instantiate()
