@@ -13,6 +13,8 @@ extends SceneTree
 ## Add --camera-size=30 to set the initial orthographic zoom.
 ## Add --view-audit to count living centers, active ragdoll centers and pending living poses.
 ## Add --peer-chain-audit to sample pursuit motion and trace chains of live blockers.
+## Add --ai-profile to measure AI CPU time per physics tick and blocked walk retries.
+## These timings include probe overhead. Use a separate normal run for frame budgets.
 ## Add --hud-spawn to measure the real paced Spawn button before the combat workload.
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
 ## Add --hide-contact-sparks to measure the same simulated bursts without drawing them.
@@ -37,6 +39,7 @@ const MechanicLab := preload("res://scripts/mechanic_lab.gd")
 const ArenaFixtures := preload("res://scripts/mechanic_lab_arena_fixtures.gd")
 const Zombies := preload("res://scripts/mechanic_lab_zombies.gd")
 const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
+const ProfiledZombie := preload("res://tests/mechanic_lab_profiled_zombie.gd")
 const CombatAudio := preload("res://scripts/mechanic_lab_combat_audio.gd")
 const POPULATIONS := [1, 10, 25, 50, 100, 150, 200]
 const RENDER_SIZE := Vector2i(960, 540)
@@ -118,6 +121,12 @@ var state_hasher: HashingContext
 var state_samples := 0
 var step_arena := false
 var peer_chain_audit := false
+var ai_profile := false
+var sight_ms: Array[float] = []
+var steering_ms: Array[float] = []
+var detour_ms: Array[float] = []
+var retry_ms: Array[float] = []
+var ai_ms: Array[float] = []
 var peer_chain_interval_ticks := 0
 var peer_chain_sample_ticks := 0
 var peer_chain_samples := 0
@@ -142,6 +151,7 @@ func _initialize() -> void:
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	peer_chain_audit = "--peer-chain-audit" in args
+	ai_profile = "--ai-profile" in args
 	if peer_chain_audit:
 		peer_chain_interval_ticks = maxi(1, roundi(Engine.physics_ticks_per_second / 4.0))
 	var counts := POPULATIONS.duplicate()
@@ -241,6 +251,8 @@ func run() -> void:
 	fps_picker.select(fps_index)
 	fps_picker.item_selected.emit(fps_index)
 	group = lab.get_node("Zombies")
+	if ai_profile:
+		group.actor_script = ProfiledZombie
 	if not group.full_actions_stuff_available or (lab.get_node("HUD/SpawnZombie") as Button).disabled:
 		printerr("The population benchmark requires the verified private Lab assets and A&S 1.13")
 		quit(2)
@@ -750,6 +762,13 @@ func measure(name: String, ticks: int) -> void:
 	finish_phase()
 
 func start_phase(name: String) -> void:
+	if ai_profile:
+		ProfiledZombie.reset_phase()
+		sight_ms.clear()
+		steering_ms.clear()
+		detour_ms.clear()
+		retry_ms.clear()
+		ai_ms.clear()
 	frame_ms.clear()
 	physics_window_ms.clear()
 	physics_callbacks_ms.clear()
@@ -825,6 +844,14 @@ func sample_physics_tail() -> void:
 		physics_callbacks_in_frame_us += now - maxi(physics_tick_started_us, phase_started_us)
 		if phase == "death" and Engine.get_physics_frames() == phase_started_tick:
 			death_burst_callbacks_end_us = now
+		if ai_profile:
+			# Detours are nested inside steering. Report exclusive costs.
+			sight_ms.append(ProfiledZombie.sight_us / 1000.0)
+			steering_ms.append((ProfiledZombie.steering_us - ProfiledZombie.detour_us) / 1000.0)
+			detour_ms.append(ProfiledZombie.detour_us / 1000.0)
+			retry_ms.append(ProfiledZombie.retry_us / 1000.0)
+			ai_ms.append((ProfiledZombie.sight_us + ProfiledZombie.steering_us + ProfiledZombie.retry_us) / 1000.0)
+			ProfiledZombie.reset_tick()
 		if peer_chain_audit and phase in ["chase", "melee", "crowd_release", "held_combo"]:
 			var elapsed_ticks := Engine.get_physics_frames() - phase_started_tick + 1
 			if elapsed_ticks % peer_chain_interval_ticks == 0:
@@ -1081,6 +1108,14 @@ func finish_phase() -> void:
 			"longest_visible_hold_ticks": longest_visible_hold_ticks,
 			"longest_visible_hold_clip": longest_visible_hold_clip,
 			"longest_visible_hold_zombie": longest_visible_hold_zombie,
+		}))
+	if ai_profile:
+		print("POPULATION_AI ", JSON.stringify({
+			"cycle": cycle, "population": population, "phase": phase, "ticks": ai_ms.size(),
+			"ai_ms": stats(ai_ms), "sight_ms": stats(sight_ms), "steering_ms": stats(steering_ms),
+			"detour_ms": stats(detour_ms), "retry_decision_ms": stats(retry_ms),
+			"sight_updates": ProfiledZombie.sight_samples, "detour_calls": ProfiledZombie.path_samples,
+			"deferred_steps": ProfiledZombie.held, "retries": ProfiledZombie.retry_counts(),
 		}))
 	if peer_chain_sample_ticks > 0:
 		print("POPULATION_PEER_CHAINS ", JSON.stringify({

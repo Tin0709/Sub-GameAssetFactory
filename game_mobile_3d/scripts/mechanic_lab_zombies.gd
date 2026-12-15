@@ -182,6 +182,8 @@ var _adult_skin_mesh: ArrayMesh
 var _adult_skins: Array[ShaderMaterial] = []
 var _remaining_adult_skins: Array[ShaderMaterial] = []
 var _skin_rng := RandomNumberGenerator.new()
+# The population benchmark can time AI in a subclass without instrumenting live ticks.
+var actor_script: GDScript = Zombie
 var _mossy := preload("res://scripts/mechanic_lab_mossy.gd").new()
 var baby_assets_preparing := false
 var _baby_ragdoll_layout: Dictionary
@@ -601,7 +603,7 @@ func spawn_batch(player: CharacterBody3D, facing: Basis, effects: Node3D,
 
 func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 		effects: Node3D, base_zombie: bool, baby := false, mossy := false) -> void:
-	var zombie := Zombie.new()
+	var zombie: Zombie = actor_script.new()
 	zombie.is_mossy = mossy
 	zombie.name = "MossyZombie" if mossy else ("BabyZombie" if baby else "Zombie")
 	zombie.position = point
