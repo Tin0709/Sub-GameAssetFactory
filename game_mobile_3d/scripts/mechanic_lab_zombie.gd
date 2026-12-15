@@ -1217,13 +1217,17 @@ func can_play_telegraph(serial: int) -> bool:
 		and _living_state(animation.current_animation) == ATTACK \
 		and animation.current_animation_position < _attack_contact
 
+func _target_on_platform() -> bool:
+	# A brief landing on another zombie is not a terrain ledge.
+	return target.is_on_floor() and (not target.has_method("has_ground_support") or target.has_ground_support())
+
 func _in_melee_height(height_delta: float) -> bool:
 	if height_delta <= _melee_reach:
 		return true
 	# On separate floors, each capsule can settle just off its support.
 	# Only absorb contact slop at the authored vertical limit, never in flight.
 	return height_delta <= _melee_reach + LAB_FLOOR_SLOP and is_instance_valid(_corpse_floor) \
-		and is_on_floor() and target.is_on_floor()
+		and is_on_floor() and _target_on_platform()
 
 func _check_melee_contact() -> void:
 	if target.get("is_dead") == true:
@@ -1310,7 +1314,7 @@ func _can_see_elevated_head(point: Vector3) -> bool:
 	var eye_height := _body_height * LAB_ELEVATED_SIGHT_HEIGHT_RATIO
 	var min_rise := _live_capsule.radius if is_baby else eye_height
 	if rise <= min_rise or rise > LAB_LEDGE_HEIGHT + LAB_FLOOR_SLOP \
-			or not is_instance_valid(_corpse_floor) or not is_on_floor() or not target.is_on_floor():
+			or not is_instance_valid(_corpse_floor) or not is_on_floor() or not _target_on_platform():
 		return false
 	# Seeing a head above the ledge only informs the chase. Windup and
 	# contact still require an unobstructed line to the player's torso.
@@ -1320,9 +1324,13 @@ func _can_see_elevated_head(point: Vector3) -> bool:
 		return false
 	# Advancing under a tall lip can hide the last visible part of a player.
 	# Check only as far as we can move before the next sight sample.
-	if rise > eye_height:
+	if rise > 1.0 + LAB_FLOOR_SLOP:
 		var offset := (point - global_position).slide(Vector3.UP)
-		if offset.length_squared() > (_melee_approach + MELEE_RANGE_TOLERANCE) ** 2:
+		# Stay alert within striking distance. A stationary capsule need not
+		# touch the wall again each tick to prove the ledge still blocks it.
+		if offset.length_squared() <= _melee_reach * _melee_reach:
+			_hold_ledge_sight = true
+		else:
 			var hz := Engine.physics_ticks_per_second
 			var stride := maxi(1, roundi(hz / LAB_CROWD_SIGHT_HZ)) if get_parent().has_living_crowd else 1
 			var step := offset.move_toward(Vector3.ZERO, _melee_approach).limit_length(_chase_speed * stride / hz)
