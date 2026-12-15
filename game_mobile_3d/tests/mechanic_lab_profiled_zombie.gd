@@ -2,7 +2,7 @@ extends "res://scripts/mechanic_lab_zombie.gd"
 ## Benchmark only. Measure the original decision functions and leave the
 ## physics, animation, contact order and crowd retry schedule untouched.
 
-const RETRY_TYPES := [&"terrain", &"single", &"pair", &"multiple"]
+const RETRY_TYPES := [&"no_peer", &"single", &"pair", &"multiple"]
 static var sight_us := 0
 static var steering_us := 0
 static var detour_us := 0
@@ -12,8 +12,10 @@ static var path_samples := 0
 static var held := 0
 static var attempts := PackedInt64Array([0, 0, 0, 0])
 static var stationary := PackedInt64Array([0, 0, 0, 0])
+static var forward := PackedInt64Array([0, 0, 0, 0])
 static var released := PackedInt64Array([0, 0, 0, 0])
 var _retry_type := -1
+var _retry_heading := Vector3.ZERO
 
 static func reset_tick() -> void:
 	sight_us = 0
@@ -28,13 +30,15 @@ static func reset_phase() -> void:
 	held = 0
 	attempts.fill(0)
 	stationary.fill(0)
+	forward.fill(0)
 	released.fill(0)
 
 static func retry_counts() -> Dictionary:
 	var counts := {}
 	for i in RETRY_TYPES.size():
 		counts[RETRY_TYPES[i]] = {
-			"attempts": attempts[i], "under_1mm": stationary[i], "no_longer_blocked": released[i],
+			"attempts": attempts[i], "under_1mm": stationary[i],
+			"forward_1mm": forward[i], "no_longer_blocked": released[i],
 		}
 	return counts
 
@@ -65,7 +69,9 @@ func _wait_for_walk_retry(destination: Vector3) -> bool:
 	retry_us += Time.get_ticks_usec() - start
 	if wait:
 		held += 1
-	elif _blocking_zombie_id == 0:
+		return true
+	_retry_heading = velocity.slide(Vector3.UP).normalized()
+	if _blocking_zombie_id == 0:
 		_retry_type = 0
 	elif not _other_walk_blockers.is_empty():
 		_retry_type = 3
@@ -73,7 +79,7 @@ func _wait_for_walk_retry(destination: Vector3) -> bool:
 		_retry_type = 2
 	else:
 		_retry_type = 1
-	return wait
+	return false
 
 func _physics_process(delta: float) -> void:
 	_retry_type = -1
@@ -82,4 +88,5 @@ func _physics_process(delta: float) -> void:
 		attempts[_retry_type] += 1
 		var motion := get_position_delta().slide(Vector3.UP)
 		stationary[_retry_type] += int(motion.length_squared() < 0.001 * 0.001)
+		forward[_retry_type] += int(motion.dot(_retry_heading) >= 0.001)
 		released[_retry_type] += int(not _blocked_walk)
