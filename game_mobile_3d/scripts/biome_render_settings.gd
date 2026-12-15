@@ -4,6 +4,16 @@ extends RefCounted
 const NOON_BOUNCE_FULL_ANGLE := .04
 const NOON_BOUNCE_END_ANGLE := .75
 
+## In YXZ order a local roll rotates the shadow texel grid around the
+## light direction. An oblique grid spreads long voxel edges across rows.
+static func supports_shadow_grid(sun: DirectionalLight3D, track: Curve) -> bool:
+	return track != null and track.point_count > 0 and sun.rotation_order == EULER_ORDER_YXZ \
+		and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
+
+static func shadow_roll_degrees(track: Curve, time: float, strength: float) -> float:
+	var angle := track.sample(time) * strength
+	return angle if is_finite(angle) else 0.
+
 ## Permanent stone participates in the existing shadow map. A legacy
 ## dissolving prop must never project a solid shadow while fading in.
 static func set_fixture_shadow(body: MeshInstance3D, permanent: bool) -> void:

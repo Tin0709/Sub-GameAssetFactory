@@ -4215,7 +4215,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect in [&"lantern", &"lantern_air", &"lantern_rise", &"lantern_terrain_shadow", &"night_leaf_lamp_shoulder"] and level.biome_controller != null:
 		level.biome_controller.refresh_player_pool()
 		return
-	if changed_effect in [&"portable_shadow_edge", &"portable_shadow_grid", &"portable_leaf_opening", &"portable_moon_balance"]:
+	if changed_effect in [&"portable_shadow_edge", &"portable_leaf_opening", &"portable_moon_balance"]:
 		if level.biome_controller != null:
 			level.biome_controller.refresh()
 		return
@@ -4223,7 +4223,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		level.biome_controller.refresh_grass_root_contact_settings()
 		return
 	if changed_effect in [&"", &"ambient_tint_by_hour", &"sky_blend", &"twilight_sky_chroma", &"dusk_key_fade",
-			&"evening_balance", &"sun_course_adjustment", &"day_shadow_shape", &"surface_sun"] \
+			&"evening_balance", &"sun_course_adjustment", &"portable_shadow_grid", &"day_shadow_shape", &"surface_sun"] \
 			and level.biome_controller != null:
 		level.biome_controller.refresh()
 		if changed_effect != &"":
@@ -4857,6 +4857,11 @@ func _sync_atmosphere_vignette(strength: float) -> void:
 		strength *= _biome_profile.daylight_vignette_scale(hour, _lighting_scale(&"daylight_vignette_softness"))
 	_vignette.material.set_shader_parameter("strength", strength)
 
+func _uses_shadow_grid(sun: DirectionalLight3D) -> bool:
+	return not _flat_lab and _biome_profile != null \
+		and RenderSettings.supports_shadow_grid(sun, _biome_profile.shadow_grid_roll_by_hour) \
+		and RenderingServer.get_current_rendering_method() == &"mobile" and RenderingServer.get_rendering_device() != null
+
 func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 	_forest_medium_key_energy = -1.
 	afternoon_lighting.active=false
@@ -4923,6 +4928,12 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 			sun.light_energy *= _dawn_beam_gain(dawn, dawn_mix)
 		_apply_sunrise_elevation(sun)
 		afternoon_lighting.apply(sun)
+		# Apply only after the direction adapters have rebuilt the key from the day anchor.
+		if not _balanced_preview and _uses_shadow_grid(sun):
+			var roll := RenderSettings.shadow_roll_degrees(_biome_profile.shadow_grid_roll_by_hour,
+				hour / 24., _lighting_scale(&"portable_shadow_grid"))
+			if roll != 0.:
+				sun.rotation_degrees.z += roll
 		# In full shade, block the direct beam and leave ambient fill to its own path.
 		_apply_direct_shadow_opacity(sun)
 		if _player_light!=null:
@@ -5712,8 +5723,10 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 		if effect == &"lamp_highlights" and (_biome_profile == null or _biome_profile.lamp_highlight_compression <= 0. \
 				or _flat_lab or RenderingServer.get_current_rendering_method() != &"mobile"):
 			continue
+		if effect == &"portable_shadow_grid" and not _uses_shadow_grid(level.get_node("Sun")):
+			continue
 		if effect in [&"actor_ground_light", &"actor_sun_return", &"mist_midground_clearance", &"day_shadow_shape", &"portable_shadow_edge",
-				&"portable_shadow_grid", &"portable_stone_penumbra", &"portable_terrain_irradiance", &"portable_wall_sky_tint",
+				&"portable_stone_penumbra", &"portable_terrain_irradiance", &"portable_wall_sky_tint",
 				&"portable_leaf_opening", &"portable_moon_balance"]:
 			continue
 		if effect == &"sun_course_adjustment" and (_biome_profile == null or not _biome_profile.has_afternoon_zenith_pacing()):

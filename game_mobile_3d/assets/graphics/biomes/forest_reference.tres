@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=59 format=3]
+[gd_resource type="Resource" load_steps=60 format=3]
 
 [ext_resource type="Curve" path="res://assets/graphics/biomes/grass_blade_daylight.tres" id="blade_hours"]
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
@@ -202,6 +202,11 @@ point_count = 6
 _data = [Vector2(0, 0.36), 0.0, 0.0, 0, 0, Vector2(0.29166667, 0.72), 0.0, 0.0, 0, 0, Vector2(0.45833334, 0), 0.0, 0.0, 0, 0, Vector2(0.5416667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.72), 0.0, 0.0, 0, 0, Vector2(0.8125, 0.36), 0.0, 0.0, 0, 0, Vector2(1, 0.36), 0.0, 0.0, 0, 0]
 point_count = 7
 
+[sub_resource type="Curve" id="ForestDawnShadowGrid"]
+max_value = 3.0
+_data = [Vector2(0.145833333, 0), 0.0, 0.0, 0, 0, Vector2(0.184027778, 1.5), 0.0, 0.0, 0, 0, Vector2(0.189583333, 1.5), 0.0, 0.0, 0, 0, Vector2(0.243055556, 0), 0.0, 0.0, 0, 0]
+point_count = 4
+
 [sub_resource type="Curve" id="ForestDawnShadowEdgeBlur"]
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.170138889, 0), 0.0, 0.0, 0, 0, Vector2(0.185416667, 1), 0.0, 0.0, 0, 0, Vector2(0.2, 1), 0.0, 0.0, 0, 0, Vector2(0.222916667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 6
@@ -286,6 +291,7 @@ dawn_shadow_handoff_hours = Vector4(3.5, 3.75, 4, 4.5)
 dawn_key_recovery_extension_minutes = 14.0
 dawn_key_recovery_power = 1.15
 shadow_edge_blur_by_hour = SubResource("ForestDawnShadowEdgeBlur")
+shadow_grid_roll_by_hour = SubResource("ForestDawnShadowGrid")
 surface_sun_gain_by_hour = SubResource("ForestSurfaceSunGain")
 surface_sky_reduction_by_hour = SubResource("ForestSurfaceSkyReduction")
 surface_sky_overcast_weight = 0.4

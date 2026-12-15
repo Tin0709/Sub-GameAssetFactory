@@ -963,8 +963,7 @@ func _has_shadow_edge(profile: Profile) -> bool:
 		or (_mobile_renderer and profile.shadow_zoom_stability_by_hour != null)
 
 func _uses_shadow_grid(sun: DirectionalLight3D) -> bool:
-	return _mobile_renderer and _profile.shadow_grid_roll_by_hour != null \
-		and sun.rotation_order == EULER_ORDER_YXZ and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
+	return _mobile_renderer and RenderSettings.supports_shadow_grid(sun, _profile.shadow_grid_roll_by_hour)
 
 func _update_shadow_zoom() -> void:
 	var blur := _shadow_blur_base
@@ -1191,11 +1190,9 @@ func refresh() -> void:
 		fog_color = day_night.sample_color(day_night.fog_color, time, fog_color)
 		exposure = day_night.sample_curve(day_night.exposure, time, exposure)
 		rotation = day_night.sample_sun_rotation(rotation, time, _world.showcase._lighting_scale(&"sun_course_adjustment"))
-	# In YXZ order, roll changes the shadow texel axes without turning the key.
-	# Avoid sampling a long block edge along a single row of the shadow map.
 	if _uses_shadow_grid(sun):
-		rotation.z += DayNight.sample_curve(_profile.shadow_grid_roll_by_hour, time, 0.) \
-			* _world.showcase._lighting_scale(&"portable_shadow_grid")
+		rotation.z += RenderSettings.shadow_roll_degrees(_profile.shadow_grid_roll_by_hour, time,
+			_world.showcase._lighting_scale(&"portable_shadow_grid"))
 	if rotation != sun.rotation_degrees:
 		sun.rotation_degrees = rotation
 	var key_scale := DayNight.sample_curve(_profile.key_energy_by_hour, time, 1.)
