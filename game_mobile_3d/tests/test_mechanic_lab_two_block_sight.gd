@@ -29,41 +29,42 @@ func check_two_block_sight(baby: bool, crowd: bool, actions: bool) -> void:
 	player.scripted_input = true
 	add_wall(lab, Vector3(0, 1, -3), Vector3(10, 2, 6), 0.0)
 	player._reset_map_actor_at(Vector3(0, 0.01, 0.36))
-	for i in 8:
-		await physics_frame
-	# Jump from the foot of the ledge. Stop far enough back to hide the torso.
-	player.requested_direction = Vector2.UP
-	player.requested_run = true
-	player.requested_jump = true
-	for i in Engine.physics_ticks_per_second:
-		await physics_frame
-		player.requested_jump = false
-		if player.is_on_floor():
-			break
-	player.requested_direction = Vector2.ZERO
-	for i in 15:
-		await physics_frame
-	if not player.is_on_floor() or absf(player.position.y - 2.0) > 0.01:
-		failures.append("The sight fixture must jump onto the two-block ledge")
+	var hz := Engine.physics_ticks_per_second
 	var group := spawn_detour_group(lab, ZOMBIE.CROWD_RETRY_MIN_ZOMBIES if crowd else 1, baby)
 	if group == null:
 		lab.free()
 		return
 	group.set_actions_stuff_animation(actions)
 	var chaser := group.get_child(0) as ZOMBIE
-	chaser.position = Vector3(0, 0.02, 4.9)
+	chaser.position = Vector3(0, 0.02, 8.6)
 	var hits: Array[int] = []
 	chaser.melee_hit.connect(func(amount: int): hits.append(amount))
+	for i in hz * 3:
+		await physics_frame
+		if chaser._target_aggressive and chaser.position.z < 6.3:
+			break
+	if not chaser._target_aggressive or chaser.position.z >= 6.3:
+		failures.append("The zombie must be pursuing before the player jumps")
+	# Jump from the foot of the ledge. Stop far enough back to hide the torso.
+	player.requested_direction = Vector2.UP
+	player.requested_run = true
+	player.requested_jump = true
+	for i in hz:
+		await physics_frame
+		player.requested_jump = false
+		if player.is_on_floor():
+			break
+	player.requested_direction = Vector2.ZERO
+	if not player.is_on_floor() or absf(player.position.y - 2.0) > 0.01:
+		failures.append("The sight fixture must jump onto the two-block ledge")
 	var lost := 0
 	var running := 0
-	var hz := Engine.physics_ticks_per_second
-	for i in hz * 5:
+	for i in hz * 4:
 		await physics_frame
-		if i >= hz * 2:
-			if not chaser._target_visible or not chaser._target_aggressive:
-				lost += 1
-			if chaser.animation.current_animation in ZOMBIE.WALK_STEP_NOTIFIES:
-				running += 1
+		if not chaser._target_visible or not chaser._target_aggressive:
+			lost += 1
+		if i >= hz * 2 and chaser.animation.current_animation in ZOMBIE.WALK_STEP_NOTIFIES:
+			running += 1
 	print("LEDGE_HOLD baby=", baby, " crowd=", crowd, " actions=", actions, " player=", player.position,
 		" chaser=", chaser.position, " lost=", lost, " running=", running, " swings=", chaser.telegraph_serial)
 	if lost > 0 or running > 0 or not chaser._elevated_sight_only or chaser.telegraph_serial > 0 or not hits.is_empty():
