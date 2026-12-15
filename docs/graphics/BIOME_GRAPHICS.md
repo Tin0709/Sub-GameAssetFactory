@@ -437,6 +437,14 @@ Trên map nhập, đặt **Lantern Rise Hours** trong preset biome vào đoạn 
 
 Khi duyệt một biome, đối chiếu cả cảnh rộng và cận với góc cố định cho từng chuỗi ở 07:00, 12:00, 16:30, 19:30 và 22:00. Xem thêm hai đầu khoảng lên đèn, giữa khoảng và hai đoạn liền kề khi đồng hồ chạy, cả lúc quang lẫn nhiều mây. Kiểm tra lại khi đi qua rìa bóng cây. Giữ màu vật liệu, mặt và thân nhân vật dễ nhận ra khi ánh trời nhường chỗ cho đèn.
 
+## Ánh bù cho Kai trong bóng râm
+
+Trong WorldMap, chọn **Kai Survival 3D** rồi vào **Nhân vật → Ánh sáng trên nhân vật → Ánh bù trên Kai lúc chạng vạng**. Ở bãi hoa hoặc mép tán cây, thử 0% và 100% lúc 18:30 và 19:30. Quan sát cả hướng chính diện và nghiêng. Kiểm lại lúc 05:30, 12:00 và 22:00. Bản lưu trước phiên bản 277 thiếu thiết lập này sẽ giữ 0%. Có thể kéo thanh và lưu lại preset.
+
+Với biome có bộ lấy mẫu ánh sáng gián tiếp của nhân vật và vật liệu Kai, gán **Kai View Fill By Hour** cho preset. Trục X là giờ chia 24, trục Y là phần ánh sáng tuyến tính bổ sung tối đa từ 0 đến 0,12. Giữ hai đầu ngày bằng nhau. Forest đạt 0,05 lúc 05:30 và 0,065 lúc 18:30, về 0 từ 10:00 đến 14:30 và từ 21:30 đến 04:00. Hướng bề mặt và màu ánh sáng gián tiếp tại chỗ quyết định phần nhận thực tế. Chỉ áp dụng cho vải và da mờ, không thay đổi vật liệu phát sáng, kim loại hay Valorie.
+
+Để trống đường cong hoặc thiếu dữ liệu ánh sáng phù hợp với bố cục hiện tại thì hiệu ứng tắt. Map Litematica dùng nhân vật thông thường vẫn dùng **Ánh hắt từ nền** của biome. Không cần chép dữ liệu ánh sáng của Forest sang map mới.
+
 ## Ánh đèn hắt từ nền lên nhân vật lúc chạng vạng
 
 Trên Forest, chọn 19:30 và mở **Cài đặt → Nhân vật → Ánh sáng trên nhân vật**. Hai thanh **Ánh hắt từ nền lên Valorie lúc lên đèn** và **Ánh hắt từ nền lên Kai lúc lên đèn** cùng dùng đường cong `lantern_ground_return_by_hour` của biome. 100% áp dụng mức của preset. Kéo về 0% để so sánh, ánh đèn chiếu xuống nền vẫn giữ nguyên. Preset đã lưu từ phiên bản 267 trở về trước giữ mức 0% cho Valorie nếu thiếu trường mới. Khi trăng lên đủ sáng, hai skin trở về thiết lập đêm riêng.
