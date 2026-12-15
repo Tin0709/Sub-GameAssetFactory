@@ -2497,8 +2497,6 @@ func _refresh_lantern_glow() -> void:
 	var lantern = level.player.get("lantern")
 	if lantern != null and lantern.ready_private:
 		lantern.set_emission_gain(LANTERN_EMISSION_GAIN * _lantern_glass_scale(), _lamp_compression())
-	if is_instance_valid(_kai_skin) and _kai_skin.visible:
-		_sync_kai_lantern_glass()
 
 func _lamp_compression() -> float:
 	if _biome_profile == null or _balanced_preview or atmosphere_review != "combined" or not forest_active():
@@ -4628,6 +4626,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			return
 	if changed_effect in [&"night_glare_control", &"lamp_highlights"]:
 		_refresh_lantern_glow()
+		if is_instance_valid(_kai_skin) and _kai_skin.visible:
+			_sync_kai_lantern_glass()
 		_sync_forest_night_lights()
 		if changed_effect == &"night_glare_control":
 			set_coupled_bloom(coupled_bloom)

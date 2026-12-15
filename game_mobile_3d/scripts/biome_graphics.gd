@@ -561,8 +561,6 @@ func _refresh_settings() -> void:
 		_shadow_grid_slider.editable = _world.look.stage == 2 and _uses_shadow_grid(_world.get_node("Sun"))
 	if _lamp_highlights_slider != null:
 		_lamp_highlights_slider.set_value_no_signal(_world.showcase._lighting_scale(&"lamp_highlights"))
-		_lamp_highlights_slider.editable = _world.look.stage == 2 and _profile.lamp_highlight_compression > 0. \
-			and is_instance_valid(_path_lamppost.fixture)
 	if _sky_blend_slider != null:
 		_sky_blend_slider.set_value_no_signal(_world.showcase._lighting_scale(&"sky_blend"))
 		_sky_blend_slider.editable = _uses_sky_blend() and _world.look.stage == 2
@@ -1403,6 +1401,9 @@ func _update_fixture(time: float) -> void:
 	var compression: float = _profile.lamp_highlight_compression * _world.showcase._lighting_scale(&"lamp_highlights") \
 		if lamp_wanted and not _world.showcase._balanced_preview else 0.
 	var lamp_active := _path_lamppost.update(_world, lamp_wanted, phase, _profile.path_fixture_energy, compression)
+	if _lamp_highlights_slider != null:
+		_lamp_highlights_slider.editable = lamp_active and _profile.lamp_highlight_compression > 0. \
+			and not _world.showcase._balanced_preview
 	var anchor: Vector2 = _world.biome_path_fixture_xz
 	if not anchor.is_finite():
 		return
