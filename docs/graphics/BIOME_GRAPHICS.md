@@ -445,6 +445,14 @@ Trên map Litematica, chọn chất lượng **Full** và dùng một bản sao 
 
 Map nhập lấy mẫu bề mặt có va chạm bên cạnh nhân vật. Forest dùng màu phản xạ và cao độ ô đất của map. Không cần bake thêm. Khi kiểm thử, giữ cùng góc máy tại bãi cỏ và bậc đá, đi từ vùng trống vào bóng cây lúc lên đèn rồi kiểm tra lại trưa và đêm. Tắt đèn để xác nhận phần ánh hắt của đèn cũng biến mất.
 
+### Ánh đèn hông khi đi sát vách
+
+Trên map Litematica dùng **Rìa rừng ẩm**, vào **Đồ họa bản đồ → Dịu ánh đèn sát vách**. So 0% và 100% lúc 22:00 khi đi từ bãi cỏ đến sát tường hoặc cột cao. Kiểm thêm màu mặt nhân vật, vân đá và độ sáng quanh chân. Chế độ **Cân bằng** và **Đầy đủ** dùng cùng thiết lập. Ở **Nhẹ**, đèn di động của biome tắt.
+
+Để dùng trên biome khác có `player_pool_by_hour`, đặt **Player Pool Softness** trong preset từ 0 đến 1. Mặc định của tài nguyên mới là 0, Rìa rừng ẩm dùng 1. Preset lưu trước phiên bản 276 thiếu giá trị này sẽ giữ 0% khi nạp. Kéo thanh lên và lưu lại để chọn cách chiếu mới. Có thể Undo sau khi kéo.
+
+Ở mức tối đa, đèn chiếu từ trên dùng suy giảm theo bán kính với độ sáng hữu hạn ngay sát nguồn. Năng lượng bề mặt được cân theo một khoảng cách cố định cho từng bán kính, tránh thay đổi khi bước qua bậc hoặc dưới mái. Với bán kính 8 m, khoảng cách cân là 3,15 m và phạm vi chiếu trên bề mặt còn 6,8 m. Sương giữ bán kính và năng lượng gốc của biome. Ánh hắt lên người dùng khoảng cách và cường độ thực của đèn đã điều chỉnh. Không cần dữ liệu bake hoặc tọa độ riêng. Forest đã có cách chiếu riêng cho vùng gần và tiếp tục dùng thiết lập đó.
+
 ## Đèn môi trường trên map import
 
 Điền **Biome Path Fixture Xz** ở node map bằng tọa độ X/Z trong Godot. Đèn sẽ lấy cao độ từ địa hình ở điểm này. Trong preset, chọn **Path Fixture By Hour** để đặt giờ, **Path Fixture Energy** để chỉnh sáng bề mặt, và **Path Fixture Scatter** để chỉnh ánh sáng trong sương. Preset Rìa rừng ẩm có đèn từ chạng tối đến rạng sáng nếu map đặt tọa độ. Map thử dùng nguồn bếp lửa MD2 đã xác minh, đọc từ MD2 Research trong Godot chạy ở chế độ editor với Mobile. Thiếu nguồn hoặc sai hash thì scene bỏ qua fixture. Tài nguyên riêng không nằm trong bản phân phối.
