@@ -1834,6 +1834,9 @@ func _publish_point_cutoff()->void:
 	RenderingServer.global_shader_parameter_set("gaf_point_kernel",point_kernel_state)
 	RenderingServer.global_shader_parameter_set("gaf_point_mixed",eligible and secondary_active)
 	var tone := _lighting_scale(&"lantern_grass_tone") if eligible and atmosphere_review == "combined" else 0.0
+	if tone > 0.0 and _biome_profile != null and is_finite(_biome_profile.night_turf_lamp_chroma):
+		var gain := clampf(_biome_profile.night_turf_lamp_chroma, 1., 1.8)
+		tone = minf(1.8, tone * lerpf(1., gain, moonlight_weight(hour)))
 	if tone != _lantern_grass_tone:
 		_lantern_grass_tone = tone
 		RenderingServer.global_shader_parameter_set("gaf_lantern_grass_tone",tone)

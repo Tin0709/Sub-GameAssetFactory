@@ -341,6 +341,7 @@ stone_sun_warmth = 0.38
 stone_warmth_luma_trim = 0.60
 stone_afternoon_sun_response = Vector4(1.47, 0.72, 0.53, 1)
 turf_sun_chroma = 0.60
+night_turf_lamp_chroma = 1.8
 turf_morning_sun_warmth = 0.72
 turf_afternoon_sun_warmth = 0.48
 turf_afternoon_sun_target = Vector4(1.39, 0.78, 1.46, 1.3)

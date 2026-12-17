@@ -336,6 +336,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## All zero uses the regular daylight response throughout the day.
 @export var stone_afternoon_sun_response := Vector4.ZERO
 @export_range(0., 1., .01) var turf_sun_chroma := 0.
+## Multiplier for grass and turf with the isolated player point kernel at full moonlight.
+@export_range(1., 1.8, .01) var night_turf_lamp_chroma := 1.
 ## Warm the existing direct-light tint on turf and grass around sunrise.
 @export_range(0., 1., .01) var turf_morning_sun_warmth := 0.
 ## Warm the existing direct-light tint on turf and grass as the afternoon progresses.
