@@ -94,6 +94,14 @@ func check_twilight_ambient() -> void:
 	for hour: float in [7., 12., 16.5, h.x, h.z, 22., NAN]:
 		check(FOREST.twilight_ambient_color(hour, sky, 1.) == sky, "No sky change at %s" % hour)
 	check(FOREST.twilight_ambient_color(h.y, sky, 0.) == sky, "Zero strength skips transmission")
+	for time: float in [12., 19.5, h.y, h.z, 22.]:
+		check(FOREST.twilight_ambient_color(time, sky, 1., 1.) == FOREST.twilight_ambient_color(time, sky, 1.),
+			"Cloud release only affects recovery at %s" % time)
+	var clear := FOREST.twilight_ambient_color(19.9, sky, 1.)
+	var cloudy := FOREST.twilight_ambient_color(19.9, sky, 1., .75)
+	check(clear.g < cloudy.g and cloudy.g < sky.g, "Clouds shorten the twilight recovery")
+	check(FOREST.twilight_ambient_color(19.9, sky, 1., NAN) == clear, "Ignore non-finite cloud weights")
+	check(FOREST.twilight_ambient_color(19.9, sky, 0., .75) == sky, "Slider still bypasses cloudy transmission")
 	var half := FOREST.twilight_ambient_color(h.y, sky, .5)
 	var expected := linear_rgb(sky) * Vector3.ONE.lerp(FOREST.twilight_ambient_transmission, .5)
 	check(half.a == sky.a and linear_rgb(half).is_equal_approx(expected), "Half strength blends in linear RGB")
