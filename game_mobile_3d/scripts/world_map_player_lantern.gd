@@ -101,6 +101,7 @@ func setup(body:Node3D, rig: Skeleton3D = null)->void:
   var rest:Transform3D=actor.visual.global_transform.affine_inverse()*rig.global_transform*rig.get_bone_global_rest(spine)
   mount_offset=rest.basis.inverse()*Vector3(-.205,0.,-.18)
   physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
+  process_priority=5 # Follow the Cuboid visual after the gait pose is written.
   process_physics_priority=5
   return
  _load_inspect()
