@@ -4,6 +4,7 @@ extends RefCounted
 const STEPS := 16
 var masks: Array[Texture2D] = []
 var index := 0
+var initialized := false
 
 func prepare(source: Texture2D, gain: float) -> void:
 	if source == null or source.get_size() != Vector2(32, 32):
@@ -30,11 +31,10 @@ func prepare(source: Texture2D, gain: float) -> void:
 		masks.append(ImageTexture.create_from_image(frame))
 
 func update(material: Material, target: int, gain: float) -> void:
-	if index == target:
-		return
-	if masks.is_empty():
+	if not initialized:
+		initialized = true
 		prepare(material.get_shader_parameter("glow_map") if material is ShaderMaterial else material.emission_texture, gain)
-	if masks.is_empty():
+	if masks.is_empty() or index == target:
 		return
 	index = target
 	if material is ShaderMaterial:

@@ -5674,7 +5674,7 @@ func _update_glass_zoom() -> void:
 	var pixels := float(size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else size.x)
 	var weight := 1. - smoothstep(13., 28., pixels * viewport.scaling_3d_scale / camera.size)
 	var target := roundi(LampMasks.STEPS * weight * clampf(_lighting_scale(&"lamp_highlights"), 0., 1.)) if _biome_profile != null and _biome_profile.lamp_highlight_compression > 0. else 0
-	if target == 0 and _glass_banks.is_empty():
+	if _glass_banks.is_empty() and (_biome_profile == null or _biome_profile.lamp_highlight_compression <= 0.):
 		return
 	if is_instance_valid(_kai_skin) and _kai_skin.visible and _kai_skin._lantern != null:
 		_set_glass_mask(_kai_skin._lantern.get_active_material(0), target, .31)
