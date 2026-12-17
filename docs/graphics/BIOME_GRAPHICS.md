@@ -600,3 +600,9 @@ Map nhập dùng cùng phép cân bằng khi bật Adaptive Bloom ở Full, theo
 Trong Inspector, **Twilight Cloud Release** đặt tỷ lệ rút ngắn đoạn phục hồi sau đỉnh của **Twilight Ambient Hours** khi mây phủ kín. Forest dùng 0,46. Với 75% mây, ánh nền phục hồi xong lúc khoảng 20:03 thay vì 20:21. Trời quang giữ nhịp cũ. Thanh **Hạ ánh nền chạng vạng** vẫn điều chỉnh cường độ. Map nhập cần cấu hình Overcast và khoảng chạng vạng hợp lệ. Mặc định 0 cho các biome khác. Không cần tạo thêm dữ liệu theo map.
 
 Thử ở bãi cỏ, góc khuất và bậc đá từ 19:30 đến 20:21. Kiểm tra độ phủ mây 0%, 75%, 100% rồi chuyển mây khi đang đi.
+
+### Sắc đèn hông trên cỏ
+
+Chọn Humid Woodland hoặc đặt `night_turf_lamp_chroma` từ 1 (trung tính) tới 1.8 trong preset có `player_pool_by_hour`. Dùng chế độ gameplay Mobile với chất lượng Balanced hoặc Full. Thử cùng góc lúc 12:00 và 22:00, kéo **Sắc đèn hông trên cỏ** giữa 0 và 100%, rồi tắt đèn để kiểm tra màu nền. Không cần bake thêm.
+
+Forest điều chỉnh riêng ánh sáng trực tiếp của đèn. Map nhập dùng vật liệu chuẩn v5 nên chỉ điều chỉnh màu cỏ xanh theo vị trí, bán kính và cường độ đèn. Bóng vẫn do renderer xử lý. Màu cỏ sau tường trong bán kính đèn có thể đổi nhẹ vì phép tính màu chưa xét vật cản. Kiểm tra sát chân tường và dưới mái khi duyệt map mới.
