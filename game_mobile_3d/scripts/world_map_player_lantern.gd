@@ -28,6 +28,7 @@ var mount_offset:=Vector3.ZERO
 var ready_private:=false
 var _emission_materials: Array[StandardMaterial3D] = []
 var _base_emission_energy := 0.
+var cuboid_leg := -1
 var cuboid_rig: Skeleton3D
 
 func setup(body:Node3D, rig: Skeleton3D = null)->void:
@@ -61,6 +62,7 @@ func setup(body:Node3D, rig: Skeleton3D = null)->void:
   var loader=load("res://scenes/dev/actions_stuff_research/md2_sabre_prototype_v001/actor.gd")
   if loader==null:return
   mesh_root=loader.load_private_model(profile.files.mesh.path)
+  cuboid_leg=rig.find_bone("Leg.R")
   follow_phase=false
  else:
   mesh_root=actor.load_private_model(profile.files.mesh.path)
@@ -223,6 +225,12 @@ func _process(delta:float)->void:
   angle = lerpf(previous_angle, swing_angle, presenter.render_alpha)
  else:
   bone = _spine_pose()
+ if cuboid_rig and cuboid_leg >= 0:
+  # The lower edge of the housing must clear the rear thigh on the Cuboid rig.
+  # Use the presented leg pose so the constraint also follows jump blending.
+  var leg_up := basis.inverse() * cuboid_rig.global_basis * cuboid_rig.get_bone_global_pose(cuboid_leg).basis.y
+  var rear_tilt := atan2(leg_up.z, leg_up.y)
+  angle = .44 + maxf(.3 * swing_angle, clampf(rear_tilt, -.3, 1.05))
  global_transform = Transform3D(basis * Basis(Vector3.RIGHT, angle), bone * mount_offset)
  if cuboid_rig:return
  var world=actor.get_parent().get_parent()
