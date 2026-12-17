@@ -1150,10 +1150,30 @@ func save_frame_trace() -> bool:
 	file.flush()
 	return file.get_error() == OK
 
+# Evaluate in sample order before stats() sorts the samples.
+# A 1.5-period gap avoids counting normal frame limiter jitter as a hitch.
+func frame_pacing(samples: Array[float], fps: int) -> Dictionary:
+	if fps <= 0 or samples.is_empty():
+		return {}
+	var threshold := 1500.0 / fps
+	var count := 0
+	var consecutive := 0
+	var longest := 0
+	for ms in samples:
+		if ms >= threshold:
+			count += 1
+			consecutive += 1
+			longest = maxi(longest, consecutive)
+		else:
+			consecutive = 0
+	return {"cap": fps, "threshold_ms": threshold, "slow_frames": count, "longest_run": longest}
+
 func finish_phase() -> void:
 	var seconds := (Time.get_ticks_usec() - phase_started_us) / 1000000.0
 	var ticks := Engine.get_physics_frames() - phase_started_tick
+	var pacing := frame_pacing(frame_ms, Engine.max_fps)
 	print("POPULATION_PHASE ", JSON.stringify({
+		"frame_pacing": pacing,
 		"cycle": cycle, "population": population, "phase": phase,
 		"samples": frame_ms.size(), "wall_seconds": seconds, "physics_ticks": ticks,
 		"render_fps": frame_ms.size() / maxf(seconds, 0.000001),
