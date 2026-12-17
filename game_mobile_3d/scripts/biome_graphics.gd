@@ -1186,6 +1186,7 @@ func _update_actor_ground_light(hour: float) -> void:
 		sun_gain *= _world.showcase._lighting_scale(&"actor_ground_light") * _world.showcase._lighting_scale(&"actor_sun_return")
 	_actor_ground_light.set_sun_gain(sun_gain, hour)
 	_actor_ground_light.set_power(power)
+	_actor_ground_light.pool_chroma = clampf(_profile.actor_pool_chroma, 0., 1.) if is_finite(_profile.actor_pool_chroma) else 0.
 
 
 func _update_actor_fixture_source() -> void:

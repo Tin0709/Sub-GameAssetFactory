@@ -537,6 +537,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .05) var actor_lamp_spread := 0.
 ## Extra diffuse return across the other ground diagonal. Full only, scaled by the spread slider.
 @export_range(0., 1., .05) var actor_lamp_side_return := 0.
+## Keep the reflected lamp hue on illuminated floor patches at constant linear luminance.
+@export_range(0., 1., .05) var actor_pool_chroma := 0.
 
 @export_group("Local path fixture")
 ## Keep authored stone fixtures solid through the day. Only their light follows the clock.
