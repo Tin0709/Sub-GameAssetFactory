@@ -50,6 +50,8 @@ var _moon_balance_slider: HSlider
 var _pool_air_slider: HSlider
 var _pool_rise_slider: HSlider
 var _leaf_radius := 0.
+var _turf_weight := 0.
+var _turf_slider: HSlider
 var _leaf_lamp_strength := 0.
 var _pool_drag_before := 1.
 var _pool_shadow := 0.
@@ -306,6 +308,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
 		if _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null and p.player_pool_softness > 0.):
 			_pool_softness_slider = _mix_slider(parent, "PortablePoolSoftness", &"portable_pool_softness")
+		if _choices.any(func(p: Profile) -> bool: return p.night_turf_lamp_chroma > 1.):
+			_turf_slider = _mix_slider(parent, "PortableTurfLamp", &"lantern_grass_tone")
 		if _choices.any(func(p: Profile) -> bool: return p.has_lantern_rise()):
 			_pool_rise_slider = _mix_slider(parent, "PortablePoolRise", &"lantern_rise")
 		if _choices.any(func(p: Profile) -> bool: return p.player_pool_scatter > 0. and p.spatial_mist):
@@ -625,6 +629,9 @@ func _refresh_settings() -> void:
 	if _leaf_lamp_slider != null:
 		_leaf_lamp_slider.set_value_no_signal(_world.showcase._lighting_scale(&"night_leaf_lamp_shoulder"))
 		_leaf_lamp_slider.editable = _has_leaf_lamp(_profile) and quality != Quality.ESSENTIAL and _world.look.stage == 2
+	if _turf_slider != null:
+		_turf_slider.set_value_no_signal(_world.showcase._lighting_scale(&"lantern_grass_tone"))
+		_turf_slider.editable = _profile.player_pool_by_hour != null and _profile.night_turf_lamp_chroma > 1. and quality != Quality.ESSENTIAL
 	if _pool_softness_slider != null:
 		_pool_softness_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_pool_softness"))
 		_pool_softness_slider.editable = _profile.player_pool_by_hour != null and _profile.player_pool_softness > 0. \
@@ -1115,6 +1122,7 @@ func _update_player_pool(hour: float) -> void:
 		_pool_source_power = 0.
 		if _player_pool != null and _player_pool.visible:
 			_world.look.set_leaf_player_lamp(Vector4.ZERO)
+			_world.look.set_turf_pool(Vector4.ZERO, 0.)
 			if _actor_ground_light != null:
 				_actor_ground_light.set_player_pool(null, 0.)
 			_player_pool.hide()
@@ -1138,6 +1146,10 @@ func _update_player_pool(hour: float) -> void:
 		var spread: float = _profile.actor_lamp_spread * _world.showcase._lighting_scale(&"actor_lamp_spread")
 		_actor_ground_light.set_player_pool(_player_pool, gain if quality == Quality.FULL else 0.,
 			spread, _profile.actor_lamp_side_return)
+	_turf_weight = 0.
+	if is_finite(_profile.night_turf_lamp_chroma) and _profile.night_turf_lamp_chroma > 1.:
+		_turf_weight = clampf((_profile.night_turf_lamp_chroma - 1.) / .8, 0., 1.) * _world.showcase.moonlight_weight(hour) \
+			* _world.showcase._lighting_scale(&"lantern_grass_tone") * smoothstep(0., 1., power)
 	_player_pool.light_color = _profile.player_pool_color
 	_apply_pool_falloff(power)
 	_pool_shadow = clampf(_profile.lantern_terrain_shadow, 0., 1.) \
@@ -1153,6 +1165,11 @@ func _follow_player() -> void:
 	var review = _world.showcase
 	_player_pool.global_position = review.overhead_light_origin()
 	var camera := _world.get_node("Camera3D") as Camera3D
+	if _turf_weight > 0. and camera.is_current():
+		var origin := _player_pool.global_position
+		_world.look.set_turf_pool(Vector4(origin.x, origin.y, origin.z, 1. / (_player_pool.omni_range * _player_pool.omni_range)), _turf_weight)
+	else:
+		_world.look.set_turf_pool(Vector4.ZERO, 0.)
 	if _world.geometry.has_imported_leaf_blocks():
 		var pos := _player_pool.global_position
 		_world.look.set_leaf_player_lamp(Vector4(pos.x, pos.y, pos.z, _leaf_lamp_strength) \

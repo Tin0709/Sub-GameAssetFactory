@@ -51,6 +51,8 @@ var wind_materials: Array[ShaderMaterial]=[]
 var _ground_blended_grass: Array[ShaderMaterial] = []
 var _grass_root_contact_ev := 0.
 var _grass_blade_gain := Vector3.ONE
+var _turf_pool := Vector4.ZERO
+var _turf_pool_weight := 0.
 var _turf_direct_lift := 0.
 var _turf_materials: Array[ShaderMaterial] = []
 var travelling_breeze := true
@@ -276,6 +278,7 @@ func make_material(native: BaseMaterial3D,kind: String) -> ShaderMaterial:
 		material.set_shader_parameter("ground_grade",grade)
 		if grade == 1:
 			_turf_materials.append(material)
+			_bind_turf_pool(material)
 			material.set_shader_parameter("portable_turf_direct_lift", _turf_direct_lift)
 		material.set_shader_parameter("texture_contrast",.38 if grade!=3 else .42)
 		material.set_shader_parameter("use_vertex_color",native.vertex_color_use_as_albedo)
@@ -557,6 +560,7 @@ func configure_path_materials() -> void:
 		material.set_shader_parameter("grass_blade_gain", _grass_blade_gain if has_ground_palette else Vector3.ONE)
 		if has_ground_palette:
 			_ground_blended_grass.append(material)
+			_bind_turf_pool(material)
 		material.set_shader_parameter("ground_grade",1)
 		material.set_shader_parameter("texture_contrast",.38)
 		material.set_shader_parameter("path_blending",grass!=null and dirt!=null)
@@ -565,6 +569,20 @@ func configure_path_materials() -> void:
 		material.set_shader_parameter("path_map_size",path_map_size)
 		material.set_shader_parameter("path_grass_atlas",grass)
 		material.set_shader_parameter("path_dirt_atlas",dirt)
+
+func _bind_turf_pool(material: ShaderMaterial) -> void:
+	material.set_shader_parameter("turf_pool", _turf_pool)
+	material.set_shader_parameter("turf_pool_weight", _turf_pool_weight)
+
+func set_turf_pool(pool: Vector4, weight: float) -> void:
+	if pool == _turf_pool and weight == _turf_pool_weight:
+		return
+	_turf_pool = pool
+	_turf_pool_weight = weight
+	for ground in _turf_materials:
+		_bind_turf_pool(ground)
+	for grass in _ground_blended_grass:
+		_bind_turf_pool(grass)
 
 func grass_root_contact_ready() -> bool:
 	return not _ground_blended_grass.is_empty()

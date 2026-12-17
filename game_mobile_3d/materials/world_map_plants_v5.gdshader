@@ -10,6 +10,7 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
 #endif
 #include "res://materials/world_map_surface_v5.gdshaderinc"
 #include "res://materials/world_map_local_diffuse.gdshaderinc"
+#include "res://materials/world_map_turf_lamp.gdshaderinc"
 #include "res://materials/world_map_grass_contact.gdshaderinc"
 uniform bool ground_blending = false;
 uniform float grass_root_contact_ev = 0.0;
@@ -133,6 +134,9 @@ void fragment() {
 		ALBEDO *= gaf_grass_blade_color(tip);
 	}
 	EMISSION += gaf_local_environment_delta(ALBEDO, 0.0, plant_root, vec3(0., 1., 0.)) * AO;
+	if (turf_pool_weight > 0.0 && ground_blending && (plant_kind == 0 || tall_green)) {
+		ALBEDO = gaf_pool_palette(ALBEDO, plant_root);
+	}
 #ifdef GAF_SHARED_MIST
 	FOG = gaf_surface_mist(SCREEN_UV, -VERTEX.z, INV_VIEW_MATRIX[3].xyz, -INV_VIEW_MATRIX[2].xyz,
 		vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]));

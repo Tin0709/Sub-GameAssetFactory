@@ -238,6 +238,7 @@ ambient_tint_ratio = Vector3(1.55, 0.85, 1.25)
 fog_density_by_hour = SubResource("WoodlandFog")
 player_pool_by_hour = SubResource("WoodlandPlayerPool")
 player_pool_softness = 1.0
+night_turf_lamp_chroma = 1.8
 player_pool_range_trim = 0.0
 moon_balance_by_hour = SubResource("WoodlandMoonBalance")
 moon_sky_rgb = Vector3(0.44, 0.62, 1.25)

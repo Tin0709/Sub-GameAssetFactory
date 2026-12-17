@@ -37,6 +37,7 @@ render_mode cull_disabled, diffuse_burley;
 #endif
 #endif
 #include "res://materials/world_map_local_diffuse.gdshaderinc"
+#include "res://materials/world_map_turf_lamp.gdshaderinc"
 #ifdef GAF_WORLD_PORTABLE_IRRADIANCE
 #include "res://materials/world_map_portable_irradiance.gdshaderinc"
 #endif
@@ -212,6 +213,9 @@ void fragment() {
 		AO_LIGHT_AFFECT *= (1.0 - previous) / max(1.0 - AO, .00001);
 	}
 #endif
+	if (turf_pool_weight > 0.0 && ground_grade == 1 && surface_top > .998) {
+		ALBEDO = gaf_pool_palette(ALBEDO, surface_world);
+	}
 #ifdef GAF_SHARED_MIST
 	FOG=gaf_surface_mist(SCREEN_UV,-VERTEX.z,INV_VIEW_MATRIX[3].xyz,-INV_VIEW_MATRIX[2].xyz,vec2(PROJECTION_MATRIX[0][0],PROJECTION_MATRIX[1][1]));
 #endif

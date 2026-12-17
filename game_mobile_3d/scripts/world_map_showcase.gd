@@ -4338,7 +4338,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		level.biome_controller.refresh()
 		return
 	if changed_effect in [&"lantern", &"lantern_air", &"lantern_rise", &"lantern_terrain_shadow",
-			&"portable_pool_softness", &"night_leaf_lamp_shoulder"] and level.biome_controller != null:
+			&"portable_pool_softness", &"lantern_grass_tone", &"night_leaf_lamp_shoulder"] and level.biome_controller != null:
 		level.biome_controller.refresh_player_pool()
 		return
 	if changed_effect in [&"portable_shadow_edge", &"portable_leaf_opening", &"portable_moon_balance"]:
