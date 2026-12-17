@@ -387,6 +387,11 @@ func present(shown_tick := -1.0) -> void:
 	var mesh_bounds := multimesh.mesh.get_aabb()
 	for index in _draw_count:
 		var spark := _draw_sparks[index]
+		# Fan rays and glints derive their pose from age and their fixed
+		# contact anchor. Only the free streaks need a projected flight path.
+		var glint := neon_combat and spark.glint_point.is_finite()
+		var fan := not spark.fan_ray.is_zero_approx()
+		var free_flight := not glint and not fan
 		var age := spark.age
 		var point := spark.point
 		var velocity := spark.velocity
@@ -396,18 +401,20 @@ func present(shown_tick := -1.0) -> void:
 			var offset := clampf(shown_tick - spark.sample_tick, -1.0, 1.0)
 			if offset < -0.000001:
 				age = lerpf(spark.previous_age, age, 1.0 + offset)
-				point = spark.previous_point.lerp(point, 1.0 + offset)
-				velocity = spark.previous_velocity.lerp(velocity, 1.0 + offset)
+				if free_flight:
+					point = spark.previous_point.lerp(point, 1.0 + offset)
+					velocity = spark.previous_velocity.lerp(velocity, 1.0 + offset)
 			elif offset > 0.000001:
 				age += offset * next_step
-				var next_velocity := _step_velocity(spark, next_step)
-				var next_point := point + next_velocity * next_step
-				var penetration := spark.surface.distance_to(next_point)
-				if penetration < 0.0:
-					next_point -= spark.surface.normal * penetration
-					next_velocity -= spark.surface.normal * minf(0.0, next_velocity.dot(spark.surface.normal))
-				point = point.lerp(next_point, offset)
-				velocity = velocity.lerp(next_velocity, offset)
+				if free_flight:
+					var next_velocity := _step_velocity(spark, next_step)
+					var next_point := point + next_velocity * next_step
+					var penetration := spark.surface.distance_to(next_point)
+					if penetration < 0.0:
+						next_point -= spark.surface.normal * penetration
+						next_velocity -= spark.surface.normal * minf(0.0, next_velocity.dot(spark.surface.normal))
+					point = point.lerp(next_point, offset)
+					velocity = velocity.lerp(next_velocity, offset)
 		if age >= spark.lifetime:
 			continue
 		var life_fraction := age / spark.lifetime
@@ -433,12 +440,7 @@ func present(shown_tick := -1.0) -> void:
 			lerpf(colors[color_a + 1], colors[color_b + 1], color_weight) / COLOR_DIVISOR,
 			lerpf(colors[color_a + 2], colors[color_b + 2], color_weight) / COLOR_DIVISOR,
 			lerpf(colors[color_a + 3], colors[color_b + 3], color_weight))
-		var length_axis := velocity.slide(view.z).normalized()
-		if length_axis.is_zero_approx():
-			length_axis = view.y
-		var width_axis := length_axis.cross(view.z)
-		var sprite := Basis(width_axis * size.x, length_axis * size.y, view.z)
-		var glint := neon_combat and spark.glint_point.is_finite()
+		var sprite: Basis
 		if glint:
 			# Use one forward sprite as a short, stationary living-contact cue.
 			point = spark.glint_point
@@ -449,18 +451,24 @@ func present(shown_tick := -1.0) -> void:
 			var width := maxf(pulse, minimum_glint_size)
 			sprite = Basis(view.x * width, view.y * width, view.z)
 			color.a = 1.0 - smoothstep(0.06, 0.45, life_fraction)
-		elif not spark.fan_ray.is_zero_approx():
+		elif fan:
 			# Use the same interpolated impact clock as the original emitter.
 			var span := Fan.span(age, spark.lifetime, spark.fan_ray.length(), size.y)
 			var axis := spark.fan_ray.normalized()
 			var projected := axis.slide(view.z)
-			length_axis = projected.normalized() if not projected.is_zero_approx() else view.y
+			var length_axis := projected.normalized() if not projected.is_zero_approx() else view.y
 			var width := maxf(minf(0.24, minimum_glint_size * 0.35), (spark.size.x + 0.035) * (1.0 - life_fraction))
 			point = spark.fan_origin + axis * span.x
 			sprite = Basis(length_axis.cross(view.z) * width, length_axis * span.y * projected.length(), view.z)
 			# Keep terrain on its physical depth even without other cover.
 			var code := 2.0 if spark.surface.normal.is_zero_approx() else 4.0
 			color.a = code + (1.0 - smoothstep(0.052, minf(spark.lifetime, 0.21), age))
+		else:
+			var length_axis := velocity.slide(view.z).normalized()
+			if length_axis.is_zero_approx():
+				length_axis = view.y
+			var width_axis := length_axis.cross(view.z)
+			sprite = Basis(width_axis * size.x, length_axis * size.y, view.z)
 		var plane_data := OPEN_SPRITE
 		if not spark.surface.normal.is_zero_approx():
 			var normal := spark.surface.normal
