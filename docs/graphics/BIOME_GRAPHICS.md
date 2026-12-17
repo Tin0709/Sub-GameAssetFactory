@@ -576,3 +576,9 @@ Các vị trí **Sculk Surface Sites** thuộc map và cần mặt đất phẳn
 - Trên Forest, so **Dịu lõi đèn** ở 0% và 100% lúc 22:00. Di chuyển ngang ở kích thước camera 14,5 rồi thu xa đến 28 và 42. So cả hai skin. Theo dõi kính đèn và độ ổn định của các điểm sáng riêng với vùng sáng trên đất.
 - Với map nhập dùng Humid Woodland, thử Full ở chỗ trống và dưới mái. Khi có dữ liệu đèn riêng trên máy phát triển, dùng cuboid_lantern để xem đèn gắn trên người. Vẫn kiểm tra nguồn sáng gameplay khi thiếu dữ liệu riêng.
 - Để kiểm tra actor_pool_chroma, bật ánh hắt nền và **Ánh đèn hắt lên người**, rồi thay đổi **Màu ánh đèn hắt lên người**. So màu mặt lúc 22:00 và kiểm tra lại trưa. Preset cũ thiếu tham số này giữ mức 0. Đối chiếu thêm 07:00, 16:30 và 19:30 ở trời quang và mây 75%.
+
+### Nhịp sáng của kính đèn hông
+
+Với biome dùng Cuboid Lantern, đặt Lantern Glass Fade Below trong Inspector. Rìa rừng ẩm dùng 0,24. Kính đạt mức phát sáng đầy đủ khi công suất đèn chiếu xuống nền đạt 24% công suất tham chiếu. Giá trị này giữ nguyên cường độ chiếu xuống nền. Cấu hình Cuboid cũ có giá trị 0 vẫn dùng ngưỡng 16%. Forest dùng pha ánh sáng riêng và giữ ngưỡng 10%.
+
+Kiểm tra ở 05:15, 05:30, 05:45 và 18:15, 18:30, 18:45. Đối chiếu 12:00 và 22:00. Thử đổi Full → Balanced → Essential rồi trở lại Full. Khi thiếu cột đèn, thanh Dịu lõi đèn vẫn dùng được nếu có đèn hông khả dụng. Có thể đặt trước mức giảm chói vào ban ngày.
