@@ -34,6 +34,8 @@ class VisiblePlayback:
 	var position := 0.0
 	var last_draw := -2
 	var unchanged_since_tick := 0
+	var anchor := Vector2.ZERO
+	var reported := false
 
 const LAB := preload("res://scenes/dev/MechanicLab.tscn")
 const MechanicLab := preload("res://scripts/mechanic_lab.gd")
@@ -144,6 +146,10 @@ var peak_living_and_ragdolls_in_frustum := 0
 var visible_pending_poses := 0
 var visible_playback: Dictionary[int, VisiblePlayback] = {}
 var longest_visible_hold_ticks := 0
+var hold_events := 0
+var contact_holds := 0
+var planted_holds := 0
+var max_hold_displacement := 0.0
 var longest_visible_hold_clip: StringName
 var longest_visible_hold_zombie := -1
 
@@ -841,6 +847,10 @@ func start_phase(name: String) -> void:
 	visible_pending_poses = 0
 	visible_playback.clear()
 	longest_visible_hold_ticks = 0
+	hold_events = 0
+	contact_holds = 0
+	planted_holds = 0
+	max_hold_displacement = 0.0
 	longest_visible_hold_clip = &""
 	longest_visible_hold_zombie = -1
 	if state_hasher != null:
@@ -1049,10 +1059,22 @@ func sample_visible_playback(zombie: Zombie, tick: int) -> void:
 	# so time spent outside the camera never counts as an on-screen hold.
 	if playback.last_draw != view_samples - 1 or playback.clip != clip or playback.position != position:
 		playback.unchanged_since_tick = tick
+		playback.reported = false
+		playback.anchor = Vector2(zombie.global_position.x, zombie.global_position.z)
 	playback.last_draw = view_samples
 	playback.clip = clip
 	playback.position = position
 	var held_ticks := tick - playback.unchanged_since_tick
+	# Count each hold once, even if several draws share a tick. Track
+	# horizontal drift separately from the duration of planted contacts.
+	if held_ticks >= 3:
+		if not playback.reported:
+			playback.reported = true
+			hold_events += 1
+			contact_holds += int(zombie.is_on_wall() or zombie._blocked_walk)
+			planted_holds += int(zombie._stationary_gait_phase >= 0.0)
+		var point := Vector2(zombie.global_position.x, zombie.global_position.z)
+		max_hold_displacement = maxf(max_hold_displacement, playback.anchor.distance_to(point))
 	if held_ticks > longest_visible_hold_ticks:
 		longest_visible_hold_ticks = held_ticks
 		longest_visible_hold_clip = clip
@@ -1146,6 +1168,8 @@ func finish_phase() -> void:
 			"peak_ragdoll_centers_in_frustum": peak_ragdolls_in_frustum,
 			"peak_living_and_ragdoll_centers_in_frustum": peak_living_and_ragdolls_in_frustum,
 			"longest_visible_hold_ticks": longest_visible_hold_ticks,
+			"holds_3_ticks": hold_events, "contact_holds": contact_holds,
+			"planted_holds": planted_holds, "max_hold_drift_m": max_hold_displacement,
 			"longest_visible_hold_clip": longest_visible_hold_clip,
 			"longest_visible_hold_zombie": longest_visible_hold_zombie,
 		}))
