@@ -588,3 +588,9 @@ Kiểm tra ở 05:15, 05:30, 05:45 và 18:15, 18:30, 18:45. Đối chiếu 12:00
 Trong Inspector của biome, **Player Pool Range Trim** điều chỉnh phần bán kính bị thu lại khi dùng **Dịu ánh đèn sát vách**. Rìa rừng ẩm dùng 0 để giữ bán kính 8 m và làm mềm mép sáng trên cỏ. Đặt 0,15 để trở lại 6,8 m khi thanh ở 100%. Preset cũ thiếu trường này vẫn dùng 0,15. Mức thu không đẩy bán kính xuống dưới 5,5 m nếu ban đầu lớn hơn mốc đó. Vùng sương giữ bán kính gốc. Không cần bake lại.
 
 Kiểm tra ở 19:30 và 22:00 tại nền trống, dưới mái và cạnh cột. So mặt trên mái và mặt khuất của bậc với vùng sáng trên nền. Đổi về 12:00 và kiểm tra đèn tắt. Cấu hình này dành cho map dùng hệ thống biome nhập, Forest có cách điều chỉnh riêng.
+
+### Cân bằng bloom đêm theo biome
+
+**Night Bloom Balance** trong Inspector dùng X cho cường độ, Y cho độ lan và Z cho độ dốc đầu thanh phản hồi cục bộ. Vector (1, 1, 1) là trung tính. Forest chọn (0,93 / 1,04 / 1,98) khi Giảm chói đèn đêm đạt 100%. Mức áp dụng tăng từ 19:30 đến 21:00 và giảm từ 03:30 đến 04:30. Thanh Bloom theo sáng tối từng vùng vẫn điều chỉnh được suốt khoảng 0–100%.
+
+Map nhập dùng cùng phép cân bằng khi bật Adaptive Bloom ở Full, theo trọng số ánh trăng. Giữ giá trị trung tính trước khi thử. Kiểm tra lại hoa, vùng râm, bệ đá và mặt người ở camera gần lẫn xa. Không cần bake hay thêm lượt vẽ. Để cô lập riêng cân bằng bloom trong Forest, so với vector trung tính trên bản sao preset vì Giảm chói đèn đêm còn điều khiển kính và bệ.
