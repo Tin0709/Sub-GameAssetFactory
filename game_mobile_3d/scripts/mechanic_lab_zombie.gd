@@ -2258,6 +2258,13 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 	var stop_distance := _melee_approach if target_visible else LAB_LAST_SEEN_STOP_DISTANCE
 	var drop := position_now.y - point.y
 	var in_approach_range := distance <= stop_distance + MELEE_RANGE_TOLERANCE
+	# A wall can hide the player halfway down. Resolve unstable footing
+	# before pathing towards the last sighting, even beyond melee reach.
+	if in_lab and not target_visible and drop > _live_capsule.radius:
+		if is_on_floor() and _on_living_support():
+			return _step_off_peer(offset, delta)
+		if not is_on_floor() and _drop_point.is_finite() and velocity.y <= 0.0:
+			return _drop_velocity(delta)
 	if in_lab and drop > LAB_FLOOR_SLOP and target_visible and distance <= _melee_reach:
 		if is_on_floor() and drop > _live_capsule.radius and _on_living_support():
 			return _step_off_peer(offset, delta)
