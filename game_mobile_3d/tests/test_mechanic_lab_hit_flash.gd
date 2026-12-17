@@ -192,9 +192,14 @@ func check_spark_off_budget() -> void:
 			check(false, "The ranged weapon is available for the Off replay")
 			continue
 		var cover_queries := [0]
-		weapon.spark_cover = func(_hit: Dictionary) -> PackedVector4Array:
+		var original_cover: Callable = weapon.spark_cover
+		weapon.spark_cover = func(hit: Dictionary) -> Dictionary:
 			cover_queries[0] += 1
-			return PackedVector4Array()
+			# The synthetic floor hits have no receiver shape.
+			var query := hit.duplicate()
+			query.get_or_add("rid", RID())
+			query.get_or_add("shape", -1)
+			return original_cover.call(query)
 		var incoming := {"position": point, "normal": Vector3.UP}
 		var shown := [0]
 		var presented := func(_hit: Dictionary): shown[0] += 1
@@ -234,6 +239,7 @@ func check_spark_off_budget() -> void:
 		check(picker.get_selected_id() == picker.get_item_id(off),
 			"Saved tuning restores the Off spark budget")
 		weapon.impact_presented.disconnect(presented)
+		weapon.spark_cover = original_cover
 	lab.free()
 	await process_frame
 
