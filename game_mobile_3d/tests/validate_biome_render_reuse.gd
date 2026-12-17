@@ -1096,6 +1096,8 @@ func check_portable_recipe(map: Node3D) -> void:
 	var woodland: Resource = graphics._profile
 	var initial_quality: int = graphics.quality
 	var recipe_path := "user://biome_recipe_validation_%d.cfg" % OS.get_process_id()
+	var highlights: HSlider = review._settings._widgets.get("lamp_highlights")
+	var has_belt := is_instance_valid(graphics._belt)
 	review.set_hour(16.5)
 	review.set_weather(.6, 0.)
 	graphics.set_quality(graphics.Quality.BALANCED)
@@ -1111,9 +1113,15 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_lighting_scale(&"actor_pool_chroma", .65)
 	review.set_lighting_scale(&"actor_lamp_spread", .65)
 	review.set_lighting_scale(&"portable_shadow_grid", .65)
+	review.set_lighting_scale(&"lamp_highlights", .45)
+	if has_belt:
+		check(highlights != null and highlights.editable, "Portable belt exposes glass control without a post")
 	check(review.save_lighting_mix(recipe_path) == OK, "Portable mix saves to a test slot")
 	graphics.set_profile(MEADOW)
 	graphics.set_quality(graphics.Quality.ESSENTIAL)
+	if has_belt:
+		check(highlights != null and not highlights.editable, "No glass control on Essential meadow")
+	review.set_lighting_scale(&"lamp_highlights", .1)
 	review.set_lighting_scale(&"source_grass_root_match", .8)
 	review.set_lighting_scale(&"grass_blade_color", .25)
 	review.set_lighting_scale(&"sky_blend", .1)
@@ -1129,6 +1137,10 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_hour(19.5)
 	var before: Dictionary = review._mix_snapshot(true)
 	check(review.load_lighting_mix(recipe_path) == OK, "Portable mix loads from a test slot")
+	check(is_equal_approx(review._lighting_scale(&"lamp_highlights"), .45), "Recipe restores glass independently of pool energy")
+	if has_belt:
+		check(highlights != null and highlights.editable and is_equal_approx(highlights.value, .45),
+			"Restoring Woodland reactivates the belt slider at its saved strength")
 	check(is_equal_approx(review._lighting_scale(&"actor_sun_return"), .45), "Sunlight survives a recipe round trip")
 	check(is_equal_approx(review._lighting_scale(&"actor_pool_chroma"), .65), "Reflected hue recipe round trip")
 	check(is_equal_approx(review._lighting_scale(&"actor_lamp_spread"), .65), "Lamp spread survives a recipe round trip")
