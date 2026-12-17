@@ -16,6 +16,8 @@ var lit:=false
 var toggle_kind:="shrink"
 var toggle_time:=INF
 var visual_scale:=0.
+var _reverse_from := -1.
+const REVERSAL_SECONDS := .20
 var center:=Vector3.ZERO
 var previous:=Vector3.ZERO
 var previous_velocity:=Vector3.ZERO
@@ -154,10 +156,19 @@ static func curve_value(keys:Array,time:float)->float:
  return float(keys[-1].Value)
 func set_lit(value:bool)->void:
  if value==lit:return
+ # A preset or clock scrub can reverse the animation during its overshoot.
+ # Starting the opposite curve at key zero would snap the housing and Kai glow.
+ var duration := REVERSAL_SECONDS if _reverse_from >= 0. else INF
+ if _reverse_from < 0. and profile.has(toggle_kind):
+  duration = float(profile[toggle_kind][-1].Time)
+ _reverse_from = visual_scale if toggle_time + .000001 < duration else -1.
  lit=value;toggle_kind="grow" if value else "shrink";toggle_time=0.
 func _apply_toggle(delta:float)->void:
  if not is_inf(toggle_time):toggle_time+=delta
- visual_scale=curve_value(profile[toggle_kind],toggle_time)
+ if _reverse_from >= 0.:
+  visual_scale = lerpf(_reverse_from, float(lit), smoothstep(0., REVERSAL_SECONDS, toggle_time))
+ else:
+  visual_scale=curve_value(profile[toggle_kind],toggle_time)
  lantern_center.visible=visual_scale>.000001
  lantern_center.scale=Vector3.ONE*visual_scale
 func emitter_position()->Vector3:return global_transform*(lantern_center.transform*center)
