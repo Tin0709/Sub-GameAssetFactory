@@ -12,6 +12,7 @@ extends SceneTree
 ## Use --death-burst=0 to measure the same window with the whole crowd still active.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
 ## Add --camera-size=30 to set the initial orthographic zoom.
+## Add --unfocused-window for unattended desktop trials with synthetic input only.
 ## Add --view-audit to count living centers, active ragdoll centers and pending living poses.
 ## Add --peer-chain-audit to sample pursuit motion and trace chains of live blockers.
 ## Add --ai-profile to measure AI CPU time per physics tick and blocked walk retries.
@@ -160,6 +161,11 @@ func _initialize() -> void:
 
 func run() -> void:
 	var args := OS.get_cmdline_user_args()
+	# Keep the benchmark window from regaining and then losing focus mid-combo.
+	# Leave the real player's focus-loss handler and interruption checks intact.
+	var unfocused := "--unfocused-window" in args and DisplayServer.get_name() != "headless"
+	if unfocused:
+		root.set_flag(Window.FLAG_NO_FOCUS, true)
 	peer_chain_audit = "--peer-chain-audit" in args
 	ai_profile = "--ai-profile" in args
 	if peer_chain_audit:
@@ -329,6 +335,7 @@ func run() -> void:
 		await wait_ticks(90)
 	print("POPULATION_SETUP ", JSON.stringify({
 		"populations": counts, "cycles": cycles, "output": label,
+		"unfocused_window": unfocused and root.get_flag(Window.FLAG_NO_FOCUS),
 		"viewport": [root.size.x, root.size.y], "physics_hz": Engine.physics_ticks_per_second,
 		"fps_cap": Engine.max_fps,
 		"fps_mode": frame_rate,
