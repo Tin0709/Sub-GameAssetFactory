@@ -3,7 +3,10 @@ extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 ## Pair scans are diagnostic work, so don't use this as a frame-time benchmark.
 
 func run() -> void:
+	var yaw := 0.0
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--angle="):
+			yaw = deg_to_rad(float(arg.trim_prefix("--angle=")))
 		if arg.begins_with("--hz="):
 			var rate := int(arg.trim_prefix("--hz="))
 			if rate not in [30, 60, 120]:
@@ -11,7 +14,7 @@ func run() -> void:
 				return
 			Engine.physics_ticks_per_second = rate
 	for gate in [false, true]:
-		await check_escape(gate)
+		await check_escape(gate, yaw)
 	if Engine.physics_ticks_per_second == 30:
 		await check_glancing_jump()
 	print("CROWD_LEDGE failures=", failures)
@@ -50,7 +53,7 @@ func check_glancing_jump() -> void:
 		failures.append("Glancing contact must not reverse or boost horizontal takeoff")
 	lab.free()
 
-func check_escape(gate: bool) -> void:
+func check_escape(gate: bool, yaw: float) -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -58,10 +61,11 @@ func check_escape(gate: bool) -> void:
 	lab.player_health = 10000
 	var player = lab.player
 	player.scripted_input = true
-	add_wall(lab, Vector3(0, 1, -6), Vector3(12, 2, 12), 0.0)
+	var h := Basis(Vector3.UP, yaw)
+	add_wall(lab, h * Vector3(0, 1, -6), Vector3(12, 2, 12), yaw)
 	if gate:
-		add_wall(lab, Vector3(0.78, 0.7, 0.6), Vector3(0.4, 1.4, 1.2), 0.0)
-	player._reset_map_actor_at(Vector3(0, 2.01, -1.8))
+		add_wall(lab, h * Vector3(0.78, 0.7, 0.6), Vector3(0.4, 1.4, 1.2), yaw)
+	player._reset_map_actor_at(h * Vector3(0, 2.01, -1.8))
 	var group := lab.get_node("Zombies")
 	group.set_actions_stuff_animation(true)
 	group._skin_rng.seed = 32
@@ -73,7 +77,7 @@ func check_escape(gate: bool) -> void:
 			lab.free()
 			return
 		var actor := group.get_child(i) as ZOMBIE
-		actor.position = Vector3((i % 10 - 4.5) * 0.72, 2.01, -4.3 - floori(i / 10.0) * 0.70)
+		actor.position = h * Vector3((i % 10 - 4.5) * 0.72, 2.01, -4.3 - floori(i / 10.0) * 0.70)
 		actors.append(actor)
 		actor.melee_hit.connect(func(amount): hits.append(amount))
 	var hz := Engine.physics_ticks_per_second
@@ -93,13 +97,14 @@ func check_escape(gate: bool) -> void:
 	var worst := 0.0
 	var dropped := false
 	player.requested_run = true
-	player.requested_direction = Vector2.DOWN
+	var outward := Vector2(h.z.x, h.z.z)
+	player.requested_direction = outward
 	for frame in hz * 4:
 		await physics_frame
 		dropped = dropped or player.position.y < 0.01
 		if dropped:
-			player.requested_direction = Vector2.UP
-		elif player.position.z > 0.36:
+			player.requested_direction = -outward
+		elif player.position.dot(h.z) > 0.36:
 			player.requested_direction = Vector2.ZERO
 		for i in actors.size():
 			var actor := actors[i]
@@ -118,13 +123,15 @@ func check_escape(gate: bool) -> void:
 					worst = maxf(worst, diameter - diff.length())
 	var origin: Vector3 = player.position
 	var peak := 0.0
-	player.requested_direction = Vector2.LEFT
+	player.requested_direction = Vector2(-h.x.x, -h.x.z)
 	player.requested_jump = true
 	for frame in hz:
 		await physics_frame
 		player.requested_jump = false
 		peak = maxf(peak, player.position.y - origin.y)
-	var escape: float = origin.x - player.position.x
+	var escape := (origin - (player.position as Vector3)).dot(h.x)
+	if peak > 2.50:
+		failures.append("A glancing ceiling contact must not amplify takeoff lift")
 	print("ESCAPE hz=", hz, " gate=", gate, " samples=", overlap_samples, " penetration=", worst,
 		" supported_s=", float(longest) / hz, " hits=", hits.size(), " jump=", peak, " distance=", escape)
 	if not dropped or hits.is_empty() or origin.y > 0.05:
