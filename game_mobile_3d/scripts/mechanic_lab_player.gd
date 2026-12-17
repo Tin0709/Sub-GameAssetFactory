@@ -508,8 +508,6 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	# extra sweep lift and keep only ballistic speed after clearing a mob.
 	if is_on_ceiling() and is_finite(rise_limit):
 		velocity.y = minf(velocity.y, rise_limit)
-		if velocity.y > 0.0 and velocity.y < rise_limit and _cleared_overhead_mob(rise_limit * delta):
-			velocity.y = rise_limit
 	if launching and velocity.y > 0.0 and not planar_before.is_zero_approx() and _has_crowd_wall_contact(true):
 		# A glancing capsule can redirect vertical takeoff lift into a
 		# backwards launch. Keep the swept position and lateral deflection.
@@ -519,6 +517,9 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		planar = planar.limit_length(planar_before.length())
 		velocity.x = planar.x
 		velocity.z = planar.y
+	if is_on_ceiling() and is_finite(rise_limit) and velocity.y > 0.0 and velocity.y < rise_limit:
+		if _cleared_overhead_mob(rise_limit * delta, velocity.slide(up_direction) * delta):
+			velocity.y = rise_limit
 	if free_descent:
 		collision_mask = movement_mask
 	elif crowd_slide and on_crowd:
@@ -590,7 +591,7 @@ func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 	_crowd_descent_active = not get_world_3d().direct_space_state.intersect_shape(_crowd_descent_probe, 1).is_empty()
 	return _crowd_descent_active
 
-func _cleared_overhead_mob(reach: float) -> bool:
+func _cleared_overhead_mob(reach: float, lateral: Vector3) -> bool:
 	var ceiling_limit := -cos(floor_max_angle + FLOOR_ANGLE_TOLERANCE)
 	var brushed_mob := false
 	for i in get_slide_collision_count():
@@ -602,7 +603,21 @@ func _cleared_overhead_mob(reach: float) -> bool:
 			if zombie == null or zombie.health <= 0:
 				return false
 			brushed_mob = true
-	return brushed_mob and not test_move(global_transform, up_direction * reach, null, safe_margin)
+	if not brushed_mob:
+		return false
+	var rise := up_direction * reach
+	if not test_move(global_transform, rise, null, safe_margin):
+		return true
+	# A side contact can redirect the jump out from under the lip.
+	# Probe the capped outgoing motion without moving the body.
+	var hit_side := KinematicCollision3D.new()
+	if not test_move(global_transform, rise + lateral, hit_side, safe_margin):
+		return true
+	var normal := hit_side.get_normal()
+	if absf(normal.dot(up_direction)) > 0.001:
+		return false
+	return not test_move(global_transform.translated(hit_side.get_travel()),
+		hit_side.get_remainder().slide(normal), null, safe_margin)
 
 func _has_crowd_wall_contact(include_overhang := false) -> bool:
 	# A descending capsule can be wedged against the side of a zombie.

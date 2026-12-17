@@ -2188,10 +2188,10 @@ func _step_off_peer(offset: Vector3, delta: float) -> Vector3:
 	var tick := Engine.get_physics_frames()
 	_peer_slide_seconds = _peer_slide_seconds + delta if tick == _last_peer_slide_tick + 1 else delta
 	_last_peer_slide_tick = tick
-	if slide.dot(offset) > 0.0:
-		if _peer_slide_seconds > LAB_WALL_RECHECK_INTERVAL:
-			slide = -offset.normalized()
-		elif offset.distance_to(slide.normalized() * _live_capsule.radius) < _player_clearance():
+	if _peer_slide_seconds > LAB_WALL_RECHECK_INTERVAL and offset.length_squared() > 0.000001:
+		slide = -offset.normalized()
+	elif slide.dot(offset) > 0.0:
+		if offset.distance_to(slide.normalized() * _live_capsule.radius) < _player_clearance():
 			# Sliding straight off a neighbor can wedge the player against
 			# the riser. Keep the downhill side, but pass beside the player.
 			var tangent := offset.cross(Vector3.UP).normalized()
