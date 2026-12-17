@@ -1,0 +1,101 @@
+extends "res://tests/test_mechanic_lab_zombie_detour.gd"
+## Run headless with --fixed-fps 60 -- --hz=30 (or 60, 120).
+## Pair scans are diagnostic work, so don't use this as a frame-time benchmark.
+
+func run() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--hz="):
+			var rate := int(arg.trim_prefix("--hz="))
+			if rate not in [30, 60, 120]:
+				quit(2)
+				return
+			Engine.physics_ticks_per_second = rate
+	for gate in [false, true]:
+		await check_escape(gate)
+	print("CROWD_LEDGE failures=", failures)
+	quit(int(not failures.is_empty()))
+
+func check_escape(gate: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player_health = 10000
+	var player = lab.player
+	player.scripted_input = true
+	add_wall(lab, Vector3(0, 1, -6), Vector3(12, 2, 12), 0.0)
+	if gate:
+		add_wall(lab, Vector3(0.78, 0.7, 0.6), Vector3(0.4, 1.4, 1.2), 0.0)
+	player._reset_map_actor_at(Vector3(0, 2.01, -1.8))
+	var group := lab.get_node("Zombies")
+	group.set_actions_stuff_animation(true)
+	group._skin_rng.seed = 32
+	var actors: Array[ZOMBIE] = []
+	var hits: Array[int] = []
+	for i in 100:
+		if not group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, true):
+			failures.append("Spawn full crowd")
+			lab.free()
+			return
+		var actor := group.get_child(i) as ZOMBIE
+		actor.position = Vector3((i % 10 - 4.5) * 0.72, 2.01, -4.3 - floori(i / 10.0) * 0.70)
+		actors.append(actor)
+		actor.melee_hit.connect(func(amount): hits.append(amount))
+	var hz := Engine.physics_ticks_per_second
+	for frame in hz * 3:
+		await physics_frame
+		if actors[0]._target_aggressive:
+			break
+	var capsule := actors[0].contact_capsule_dimensions()
+	var diameter := capsule.x * 2.0
+	var shaft := capsule.y * 2.0
+	var positions := PackedVector3Array()
+	var supported := PackedInt32Array()
+	positions.resize(actors.size())
+	supported.resize(actors.size())
+	var longest := 0
+	var overlap_samples := 0
+	var worst := 0.0
+	var dropped := false
+	player.requested_run = true
+	player.requested_direction = Vector2.DOWN
+	for frame in hz * 4:
+		await physics_frame
+		dropped = dropped or player.position.y < 0.01
+		if dropped:
+			player.requested_direction = Vector2.UP
+		elif player.position.z > 0.36:
+			player.requested_direction = Vector2.ZERO
+		for i in actors.size():
+			var actor := actors[i]
+			var p := actor.position
+			positions[i] = p
+			if p.y > 0.16 and p.y < 1.72 and actor.is_on_floor() and actor._on_living_support():
+				supported[i] += 1
+				longest = maxi(longest, supported[i])
+			else:
+				supported[i] = 0
+			for j in i:
+				var diff := p - positions[j]
+				diff.y = maxf(0.0, absf(diff.y) - shaft)
+				if diff.length_squared() < (diameter - 0.025) ** 2:
+					overlap_samples += 1
+					worst = maxf(worst, diameter - diff.length())
+	var origin: Vector3 = player.position
+	var peak := 0.0
+	player.requested_direction = Vector2.LEFT
+	player.requested_jump = true
+	for frame in hz:
+		await physics_frame
+		player.requested_jump = false
+		peak = maxf(peak, player.position.y - origin.y)
+	var escape: float = origin.x - player.position.x
+	print("ESCAPE hz=", hz, " gate=", gate, " samples=", overlap_samples, " penetration=", worst,
+		" supported_s=", float(longest) / hz, " hits=", hits.size(), " jump=", peak, " distance=", escape)
+	if not dropped or hits.is_empty() or origin.y > 0.05:
+		failures.append("Must establish pressure at the foot of the wall")
+	if peak < 2.0 or escape < 5.0 or not player.has_ground_support():
+		failures.append("Jump clear of the crowd and regain ground within one second")
+	if longest > hz:
+		failures.append("Chaser stranded on a living support for over a second")
+	lab.free()
