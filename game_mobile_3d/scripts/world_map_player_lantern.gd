@@ -29,6 +29,7 @@ var ready_private:=false
 var _emission_materials: Array[StandardMaterial3D] = []
 var _base_emission_energy := 0.
 var cuboid_leg := -1
+var cuboid_chest := -1
 var cuboid_rig: Skeleton3D
 
 func setup(body:Node3D, rig: Skeleton3D = null)->void:
@@ -63,6 +64,7 @@ func setup(body:Node3D, rig: Skeleton3D = null)->void:
   if loader==null:return
   mesh_root=loader.load_private_model(profile.files.mesh.path)
   cuboid_leg=rig.find_bone("Leg.L")
+  cuboid_chest=rig.find_bone("Chest")
   follow_phase=false
  else:
   mesh_root=actor.load_private_model(profile.files.mesh.path)
@@ -231,7 +233,19 @@ func _process(delta:float)->void:
   var leg_down := basis.inverse() * cuboid_rig.global_basis * cuboid_rig.get_bone_global_pose(cuboid_leg).basis.y
   var rear_tilt := atan2(-leg_down.z, -leg_down.y)
   angle = .28 + maxf(.3 * swing_angle, clampf(rear_tilt, -.3, 1.05))
- global_transform = Transform3D(basis * Basis(Vector3.RIGHT, angle), bone * mount_offset)
+ var pivot := bone * mount_offset
+ if cuboid_rig and cuboid_chest >= 0:
+  # Limit contact to the top 5 cm of the handle without moving its pivot.
+  # Solve the arc of the front rail against the Cuboid back plane (1.5 mm margin).
+  var chest := cuboid_rig.global_transform * cuboid_rig.get_bone_global_pose(cuboid_chest)
+  var local := chest.affine_inverse() * Transform3D(basis, pivot)
+  var yz := Vector2(local.basis.z.z, local.basis.y.z)
+  const RAIL := Vector2(.1171875, .05)
+  var reach := yz.length() * RAIL.length()
+  if reach > .0001:
+   var clearance := acos(clampf((-.114 - local.origin.z) / reach, -1., 1.))
+   angle = maxf(angle, minf(1.33, clearance - yz.angle() - RAIL.angle()))
+ global_transform = Transform3D(basis * Basis(Vector3.RIGHT, angle), pivot)
  if cuboid_rig:return
  var world=actor.get_parent().get_parent()
  var showcase=world.get("showcase")
