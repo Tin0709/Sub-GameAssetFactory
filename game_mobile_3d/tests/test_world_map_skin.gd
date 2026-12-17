@@ -330,6 +330,37 @@ func check_kai_view_fill(world: Node, material: ShaderMaterial) -> void:
 		var fill: float = material.get_shader_parameter("kai_view_fill")
 		check((fill > 0.) == (hour in [5.5, 7., 16.5, 19.5]), "Kai fill follows the biome at %s" % hour)
 
+func check_lantern_reversal(source) -> void:
+	if not source.ready_private:
+		return
+	var lamp := preload("res://scripts/world_map_player_lantern.gd").new()
+	lamp.profile = source.profile
+	lamp.lantern_center = Node3D.new()
+	lamp.add_child(lamp.lantern_center)
+	for hz in [30., 60., 120.]:
+		var dt: float = 1. / hz
+		for target in [true, false]:
+			lamp.set_lit(target)
+			lamp._apply_toggle(.05)
+			check(is_equal_approx(lamp.visual_scale, lamp.curve_value(lamp.profile[lamp.toggle_kind], .05)),
+				"Uninterrupted lantern uses the authored curve")
+			var before := lamp.visual_scale
+			lamp.set_lit(not target)
+			lamp._apply_toggle(0.)
+			check(is_equal_approx(before, lamp.visual_scale), "Reversing keeps the current lantern scale")
+			var smooth := true
+			for i in int(hz * .5):
+				var previous := lamp.visual_scale
+				lamp._apply_toggle(dt)
+				if absf(previous - lamp.visual_scale) > 12. * dt:
+					smooth = false
+			check(smooth and lamp.lantern_center.visible != target and is_equal_approx(lamp.visual_scale, float(not target)),
+				"Reversal settles without a one-frame jump")
+			lamp.set_lit(target)
+			lamp._apply_toggle(.5)
+	lamp.free()
+
+
 func run() -> void:
 	var world = load("res://scenes/WorldMap.tscn").instantiate()
 	root.add_child(world)
@@ -340,6 +371,7 @@ func run() -> void:
 	var body := actor.model.find_child("SabrePrototypeBody", true, false) as MeshInstance3D
 	var weapon := actor.model.find_child("SabrePrototypeSabre", true, false) as MeshInstance3D
 	var original_lamp: Node3D = actor.lantern
+	check_lantern_reversal(original_lamp)
 	var picker = world.showcase._settings._widgets.get("player-skin") as OptionButton
 	check(picker != null, "WorldMap character settings expose the live skin dropdown")
 	if picker == null:

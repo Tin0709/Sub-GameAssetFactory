@@ -18,6 +18,8 @@ class PulseGroup:
 	var contacts := PackedByteArray()
 
 class Fleck:
+	var previous_position: Vector3
+	var previous_rotation: float
 	var position: Vector3
 	var velocity: Vector3
 	var rotation: float
@@ -48,6 +50,8 @@ var _duration := 0.0
 var _flash := Transform3D.IDENTITY
 var _scale := 1.0
 var _debris_mode := 0
+var _debris_active := false
+var _collision_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, 1)
 var emitted := 0
 
 func _batch(source: Mesh, count: int, custom: bool, colors := false) -> MultiMeshInstance3D:
@@ -143,6 +147,8 @@ func configure(neon: bool, palette: int, opacity: float, duration: float, trail:
 		_clear_debris()
 
 func _clear_debris() -> void:
+	_debris_active = false
+	set_physics_process(false)
 	for item in _pool:
 		item.age = LIFE
 	_debris.hide()
@@ -192,6 +198,8 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	item.age = 0.0
 	item.bounce = 0
 	item.rotation = burst_angle
+	item.previous_position = item.position
+	item.previous_rotation = item.rotation
 	item.spin = 18.0 + 6.0 * sin(burst_angle)
 	var side := view.x.slide(Vector3.UP).normalized()
 	var drift := side.cross(Vector3.UP)
@@ -248,8 +256,11 @@ func _process(delta: float) -> void:
 			group.age += delta
 	if _pulse.visible:
 		_update_light()
-	_draw_wisps()
-	if not _pulse.visible and not _smoke.visible:
+	if _smoke.visible or _pulse.visible or _groups[_current].age < WISP_LIFE:
+		_draw_wisps()
+	if _debris_active:
+		_present_debris(Engine.get_physics_interpolation_fraction())
+	elif not _pulse.visible and not _smoke.visible:
 		set_process(false)
 
 func _update_light() -> void:
@@ -292,31 +303,47 @@ func _draw_wisps() -> void:
 	_smoke.visible = count > 0
 
 func _physics_process(delta: float) -> void:
-	var count := 0
+	_debris_active = false
 	for item in _pool:
 		if item.age >= LIFE:
 			continue
 		item.age += delta
 		if item.age >= LIFE:
 			continue
+		_debris_active = true
+		item.previous_position = item.position
+		item.previous_rotation = item.rotation
 		if item.bounce < 2:
 			_advance(item, delta)
+	if not _debris_active:
+		_debris.multimesh.visible_instance_count = 0
+		_debris.hide()
+		set_physics_process(false)
+
+func _present_debris(fraction: float) -> void:
+	# Interpolate each casing before compacting the batch. A draw slot can
+	# belong to a different casing after an expiry or pool wrap.
+	var count := 0
+	var spin_axis := Vector3(0.55, 0.0, 0.835).normalized()
+	for item in _pool:
+		if item.age >= LIFE:
+			continue
 		var fade := 1.0 - smoothstep(0.54, LIFE, item.age)
-		var axes := Basis(Vector3(0.55, 0.0, 0.835).normalized(), item.rotation)
-		_debris.multimesh.set_instance_transform(count, Transform3D(axes.scaled(Vector3.ONE * fade), item.position))
+		var axes := Basis(spin_axis, lerp_angle(item.previous_rotation, item.rotation, fraction))
+		var point := item.previous_position.lerp(item.position, fraction)
+		_debris.multimesh.set_instance_transform(count, Transform3D(axes.scaled(Vector3.ONE * fade), point))
 		count += 1
 	_debris.multimesh.visible_instance_count = count
 	_debris.visible = count > 0
-	if count == 0:
-		set_physics_process(false)
 
 func _advance(item: Fleck, delta: float) -> void:
 	item.velocity.y -= 23.0 * delta
 	item.rotation += item.spin * delta
 	var next := item.position + item.velocity * delta
 	if _debris_mode == 1:
-		var ray := PhysicsRayQueryParameters3D.create(item.position, next, 1)
-		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		_collision_ray.from = item.position
+		_collision_ray.to = next
+		var hit := get_world_3d().direct_space_state.intersect_ray(_collision_ray)
 		if not hit.is_empty():
 			next = hit.position + hit.normal * 0.035
 			item.velocity = item.velocity.bounce(hit.normal) * 0.26
