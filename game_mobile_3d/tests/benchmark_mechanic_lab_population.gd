@@ -185,6 +185,9 @@ func run() -> void:
 	var unfocused := "--unfocused-window" in args and DisplayServer.get_name() != "headless"
 	if unfocused:
 		root.set_flag(Window.FLAG_NO_FOCUS, true)
+		root.focus_exited.connect(func():
+			print("POPULATION_FOCUS_EXIT ", phase, " ", Engine.get_physics_frames() - phase_started_tick)
+		)
 	peer_chain_audit = "--peer-chain-audit" in args
 	ai_profile = "--ai-profile" in args
 	if peer_chain_audit:
