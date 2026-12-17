@@ -570,3 +570,9 @@ Forest F5 đặt dải chuyển 23 m, mức 0,72 vào 07:00 và 16:30, mức 0,3
 Trong Forest F5, **Cài đặt → Ánh sáng → Đèn và vật phát sáng → Sculk phát sáng** mặc định ở 68%. Quan sát dọc lối tây lúc 22:00. Giá trị 0% ẩn các mảng. **Sculk Surface Strength** đặt mặc định của biome. **Sculk Surface Night Only** dùng đường pha trăng cho Sculk. Preset chưa đặt hai trường giữ mặc định tắt và cho phép xem bằng slider theo đường pha cũ.
 
 Các vị trí **Sculk Surface Sites** thuộc map và cần mặt đất phẳng dưới toàn bộ diện tích đặt. Mesh, mặt nạ và atlas được kiểm hash từ MD2 Research và chỉ nạp trong editor có renderer Mobile. Shader pha riêng giá trị phát sáng giữa hai ô animation. Màu nền, normal, alpha và kích cỡ pixel tiếp tục đọc từ ô nguồn hiện tại.
+
+### Kiểm tra đèn khi đổi map và thu phóng
+
+- Trên Forest, so **Dịu lõi đèn** ở 0% và 100% lúc 22:00. Di chuyển ngang ở kích thước camera 14,5 rồi thu xa đến 28 và 42. So cả hai skin. Theo dõi kính đèn và độ ổn định của các điểm sáng riêng với vùng sáng trên đất.
+- Với map nhập dùng Humid Woodland, thử Full ở chỗ trống và dưới mái. Khi có dữ liệu đèn riêng trên máy phát triển, dùng cuboid_lantern để xem đèn gắn trên người. Vẫn kiểm tra nguồn sáng gameplay khi thiếu dữ liệu riêng.
+- Để kiểm tra actor_pool_chroma, bật ánh hắt nền và **Ánh đèn hắt lên người**, rồi thay đổi **Màu ánh đèn hắt lên người**. So màu mặt lúc 22:00 và kiểm tra lại trưa. Preset cũ thiếu tham số này giữ mức 0. Đối chiếu thêm 07:00, 16:30 và 19:30 ở trời quang và mây 75%.
