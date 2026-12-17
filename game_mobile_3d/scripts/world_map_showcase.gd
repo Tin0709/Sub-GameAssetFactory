@@ -1241,7 +1241,7 @@ func set_coupled_bloom(value:bool)->void:
 		level.look._exposure_effect.set_air_bloom(enabled)
 		var local_response := _lighting_scale(&"bloom_local_response") * local_exposure_mix_scale()
 		var balance := _biome_profile.bloom_balance_at(_night_glare_weight()) if _biome_profile != null else Vector3.ONE
-		level.look._exposure_effect.set_bloom_local_response(minf(1., local_response * balance.z) if enabled else 0.)
+		level.look._exposure_effect.set_bloom_local_response(BiomeProfile.balanced_bloom_response(local_response, balance.z) if enabled else 0.)
 		var dark_phase := maxf(moonlight_weight(hour), .45 * _twilight_window())
 		var prefilter := _lighting_scale(&"night_bloom_prefilter") * dark_phase
 		level.look._exposure_effect.set_bloom_prefilter(prefilter if enabled and atmosphere_review == "combined" else 0.)

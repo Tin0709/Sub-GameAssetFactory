@@ -1415,7 +1415,7 @@ func _update_finish() -> void:
 			_finish_effect.set_air_bloom(_profile.adaptive_bloom_gain > 0.)
 			var balance := _profile.bloom_balance_at(_world.showcase.moonlight_weight(_world.showcase.hour))
 			_finish_effect.set_air_bloom_response(_profile.adaptive_bloom_gain * weight * balance.x)
-			_finish_effect.set_bloom_local_response(minf(1., _profile.adaptive_bloom_response * balance.z))
+			_finish_effect.set_bloom_local_response(Profile.balanced_bloom_response(_profile.adaptive_bloom_response, balance.z))
 			_finish_effect.set_bloom_prefilter(_profile.adaptive_bloom_prefilter)
 			var phase: float = _world.showcase.hour / 24.
 			var shadow_support := DayNight.sample_curve(_profile.adaptive_bloom_shadow_support_by_hour, phase, 0.)
