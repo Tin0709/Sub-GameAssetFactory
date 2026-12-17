@@ -499,7 +499,18 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		var remaining := 1.0 - _jump_time / TAKEOFF_WINDOW
 		var after := maxf(0.0, remaining - delta / TAKEOFF_WINDOW)
 		velocity.y += TAKEOFF_LIFT * (remaining * remaining - after * after) / delta
+	var launching := _jump_stage == "JumpTakeoff" and velocity.y > 0.0 and not intent.is_zero_approx()
+	var planar_before := Vector2(velocity.x, velocity.z) if launching else Vector2.ZERO
 	move_and_slide()
+	if launching and velocity.y > 0.0 and not planar_before.is_zero_approx() and _has_crowd_wall_contact(true):
+		# A glancing capsule can redirect vertical takeoff lift into a
+		# backwards launch. Keep the swept position and lateral deflection.
+		var planar := Vector2(velocity.x, velocity.z)
+		if planar.dot(planar_before) < 0.0:
+			planar = planar.slide(planar_before.normalized())
+		planar = planar.limit_length(planar_before.length())
+		velocity.x = planar.x
+		velocity.z = planar.y
 	if free_descent:
 		collision_mask = movement_mask
 	elif crowd_slide and on_crowd:
@@ -571,7 +582,7 @@ func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 	_crowd_descent_active = not get_world_3d().direct_space_state.intersect_shape(_crowd_descent_probe, 1).is_empty()
 	return _crowd_descent_active
 
-func _has_crowd_wall_contact() -> bool:
+func _has_crowd_wall_contact(include_overhang := false) -> bool:
 	# A descending capsule can be wedged against the side of a zombie.
 	# Even an almost horizontal normal can block downward travel in a crowd.
 	if not is_on_wall() or is_on_floor():
@@ -579,7 +590,7 @@ func _has_crowd_wall_contact() -> bool:
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
 		for contact in hit.get_collision_count():
-			if hit.get_normal(contact).dot(up_direction) < -CROWD_MIN_SUPPORT_DOT:
+			if not include_overhang and hit.get_normal(contact).dot(up_direction) < -CROWD_MIN_SUPPORT_DOT:
 				continue
 			var zombie := hit.get_collider(contact) as LabZombie
 			if zombie != null and zombie.health > 0:
