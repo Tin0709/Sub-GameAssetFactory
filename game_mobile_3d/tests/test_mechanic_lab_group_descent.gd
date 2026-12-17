@@ -13,6 +13,7 @@ func run() -> void:
 	await check_pair()
 	await check_ledge_steps()
 	await check_occupied_landing()
+	await check_oblique_landing()
 	await check_closing_lane()
 	await check_blocked_slide()
 	await check_slide(false, true)
@@ -158,6 +159,37 @@ func check_occupied_landing() -> void:
 	if not landed or premature or landing.x < 1.2 or chaser.telegraph_serial == 0:
 		failures.append("Use the clear outer landing and attack only after reaching the lower floor")
 	lab.free()
+
+func check_oblique_landing() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	var player = lab.player
+	player.scripted_input = true
+	add_wall(lab, Vector3(0, 1, -5), Vector3(10, 2, 10), 0.0)
+	player._reset_map_actor_at(Vector3(0, 0.01, 0.30))
+	await physics_frame
+	var pair := spawn_pair(lab)
+	if pair.size() != 2:
+		lab.free()
+		return
+	var chaser := pair[0]
+	chaser.position = Vector3(-0.82, 2.001, -0.13)
+	pair[1].set_physics_process(false)
+	pair[1].position = Vector3(-0.74, 0.001, 0.96)
+	var landed := false
+	for frame in Engine.physics_ticks_per_second * 3:
+		await physics_frame
+		if chaser.is_on_floor() and chaser.position.y < 0.01:
+			landed = true
+		if chaser.telegraph_serial > 0:
+			break
+	print("OBLIQUE landed=", landed, " at=", chaser.position, " attacks=", chaser.telegraph_serial)
+	if not landed or chaser.telegraph_serial == 0:
+		failures.append("Walk around the occupied landing before starting the attack")
+	lab.free()
+
 
 func check_closing_lane() -> void:
 	var lab := LAB.instantiate()

@@ -2232,6 +2232,14 @@ func _find_step_down(point: Vector3, retry: bool) -> Vector3:
 		var flank := side * (close + _live_capsule.radius * 2.0)
 		offsets.append(flank)
 		offsets.append(-flank)
+		# At an oblique lip, the player-centered flank can land on a peer.
+		# Sidestep from our own position only while already in approach
+		# range and clear of the player. Reuse the shaft and return sweeps.
+		var distance_sq := separation.length_squared()
+		if distance_sq > close * close and distance_sq <= _melee_approach * _melee_approach \
+				and not is_on_wall():
+			offsets.append(separation + flank)
+			offsets.append(separation - flank)
 	for index in offsets.size():
 		if check_path:
 			var nearest := Geometry3D.get_closest_point_to_segment(Vector3.ZERO, separation, offsets[index])
