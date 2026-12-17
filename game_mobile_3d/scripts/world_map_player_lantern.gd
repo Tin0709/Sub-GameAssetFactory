@@ -28,9 +28,12 @@ var mount_offset:=Vector3.ZERO
 var ready_private:=false
 var _emission_materials: Array[StandardMaterial3D] = []
 var _base_emission_energy := 0.
-func setup(body:Node3D)->void:
+var cuboid_rig: Skeleton3D
+
+func setup(body:Node3D, rig: Skeleton3D = null)->void:
+ cuboid_rig=rig
  actor=body;top_level=true;process_priority=-5
- if not OS.has_feature("editor")or not actor.using_original_source:return
+ if not OS.has_feature("editor")or (rig==null and not actor.using_original_source):return
  var research:=OS.get_environment("MD2_RESEARCH_ROOT")
  if research.is_empty():research="C:/Users/ADMIN/Desktop/MD2 Research"
  var path:=research.path_join(FILE)
@@ -50,11 +53,17 @@ func setup(body:Node3D)->void:
     if not(n is float or n is int)or not is_finite(n):return
    if key.Time<=previous_time or key.Time>2.:return
    previous_time=key.Time
- profile=data;spine=actor.skeleton.find_bone("J_Spine")
+ profile=data;spine=rig.find_bone("Spine") if rig else actor.skeleton.find_bone("J_Spine")
  if spine<0:return
  var offset: Array = profile.spine_offset
  mount_offset = Vector3(offset[0], offset[1], offset[2])
- mesh_root=actor.load_private_model(profile.files.mesh.path)
+ if rig:
+  var loader=load("res://scenes/dev/actions_stuff_research/md2_sabre_prototype_v001/actor.gd")
+  if loader==null:return
+  mesh_root=loader.load_private_model(profile.files.mesh.path)
+  follow_phase=false
+ else:
+  mesh_root=actor.load_private_model(profile.files.mesh.path)
  if mesh_root==null:return
  lantern_center=Node3D.new();lantern_center.name="LanternCenter";add_child(lantern_center)
  lantern_center.add_child(mesh_root)
@@ -86,7 +95,15 @@ func setup(body:Node3D)->void:
     _emission_materials.append(material)
     mesh.set_surface_override_material(i,material)
    center=mesh_root.position+mesh_root.basis*(mesh.transform*mesh.get_aabb().get_center())
- _load_inspect();ready_private=true;_apply_toggle(0.)
+ ready_private=true;_apply_toggle(0.)
+ if rig:
+  # Cuboid faces +Z. Convert the belt point to the spine rest frame once.
+  var rest:Transform3D=actor.visual.global_transform.affine_inverse()*rig.global_transform*rig.get_bone_global_rest(spine)
+  mount_offset=rest.basis.inverse()*Vector3(-.205,0.,-.18)
+  physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
+  process_physics_priority=5
+  return
+ _load_inspect()
  actor.physics_pose_ready.connect(_step_swing)
  actor.presentation_reset.connect(_reset_swing)
 
@@ -140,7 +157,11 @@ func _apply_toggle(delta:float)->void:
  lantern_center.scale=Vector3.ONE*visual_scale
 func emitter_position()->Vector3:return global_transform*(lantern_center.transform*center)
 
+func _physics_process(_delta:float)->void:
+ if cuboid_rig and ready_private:_step_swing()
+
 func _spine_pose() -> Transform3D:
+ if cuboid_rig:return cuboid_rig.global_transform*cuboid_rig.get_bone_global_pose(spine)
  return actor.skeleton.global_transform * actor.skeleton.get_bone_global_pose(spine)
 
 func _reset_swing() -> void:
@@ -189,7 +210,7 @@ func _process(delta:float)->void:
   if showcase!=null and showcase._player_light!=null:set_lit(showcase._player_light.visible)
  _apply_toggle(delta)
  var basis: Basis = actor.visual.global_basis.orthonormalized()
- var presenter: Node = actor.render_presenter
+ var presenter: Node = null if cuboid_rig else actor.render_presenter
  var bone: Transform3D
  angle = swing_angle
  if presenter != null and presenter.display_world.size() > spine:
@@ -202,6 +223,7 @@ func _process(delta:float)->void:
  else:
   bone = _spine_pose()
  global_transform = Transform3D(basis * Basis(Vector3.RIGHT, angle), bone * mount_offset)
+ if cuboid_rig:return
  var world=actor.get_parent().get_parent()
  var showcase=world.get("showcase")
  if showcase!=null:showcase.sync_lantern_emitter(emitter_position())

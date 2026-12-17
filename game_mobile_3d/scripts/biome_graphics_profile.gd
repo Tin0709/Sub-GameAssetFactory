@@ -171,7 +171,7 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Additional color filtering on minified leaf texels, keyed by normalized hour.
 @export var spruce_leaf_minification_by_hour: Curve
 @export_range(0.0, 1.0) var spruce_bark_minification := 0.0
-## Fraction of enclosed spruce leaf gaps sampled with 2× MSAA, keyed by normalized hour.
+## Fraction of enclosed spruce leaf gaps sampled with 2Ã— MSAA, keyed by normalized hour.
 @export var spruce_gap_coverage_by_hour: Curve
 @export var bark_irradiance_tint := Vector3.ONE
 ## Fraction of ambient irradiance returned to diffuse bark above ground contact.
@@ -512,6 +512,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_group("Player light")
 ## Soft highlight compression shared by wearable and fixed lamp materials.
 ## Zero preserves the original HDR response.
+## Optional editor-only belt visual on the Cuboid rig. No change to gameplay light.
+@export var cuboid_lantern := false
 @export_range(0., 1., .01) var lamp_highlight_compression := 0.
 ## Slow the initial pool fade-in between two clock hours. Keep both endpoints.
 ## Leave at (0, 0) for the authored curve. Only the light samples this clock.
