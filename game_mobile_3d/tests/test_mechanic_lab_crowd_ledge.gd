@@ -1,6 +1,7 @@
 extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 ## Run headless with --fixed-fps 60 -- --hz=30 (or 60, 120).
 ## Pair scans are diagnostic work, so don't use this as a frame-time benchmark.
+## Add --mixed for 34 babies, 33 adults and 33 Mossy zombies.
 
 func run() -> void:
 	var yaw := 0.0
@@ -54,6 +55,7 @@ func check_glancing_jump() -> void:
 	lab.free()
 
 func check_escape(gate: bool, yaw: float) -> void:
+	var mixed := "--mixed" in OS.get_cmdline_user_args()
 	var lab := LAB.instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -62,7 +64,8 @@ func check_escape(gate: bool, yaw: float) -> void:
 	var player = lab.player
 	player.scripted_input = true
 	var h := Basis(Vector3.UP, yaw)
-	add_wall(lab, h * Vector3(0, 1, -6), Vector3(12, 2, 12), yaw)
+	var depth := 14.0 if mixed else 12.0
+	add_wall(lab, h * Vector3(0, 1, -depth * 0.5), Vector3(12, 2, depth), yaw)
 	if gate:
 		add_wall(lab, h * Vector3(0.78, 0.7, 0.6), Vector3(0.4, 1.4, 1.2), yaw)
 	player._reset_map_actor_at(h * Vector3(0, 2.01, -1.8))
@@ -71,13 +74,18 @@ func check_escape(gate: bool, yaw: float) -> void:
 	group._skin_rng.seed = 32
 	var actors: Array[ZOMBIE] = []
 	var hits: Array[int] = []
+	var sizes := PackedVector2Array()
 	for i in 100:
-		if not group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, true):
+		var baby := not mixed or i % 3 == 0
+		var mossy := mixed and i % 3 == 2
+		if not group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, baby, mossy):
 			failures.append("Spawn full crowd")
 			lab.free()
 			return
 		var actor := group.get_child(i) as ZOMBIE
-		actor.position = h * Vector3((i % 10 - 4.5) * 0.72, 2.01, -4.3 - floori(i / 10.0) * 0.70)
+		var pitch := Vector2(0.92, 0.92) if mixed else Vector2(0.72, 0.70)
+		actor.position = h * Vector3((i % 10 - 4.5) * pitch.x, 2.01, -4.3 - floori(i / 10.0) * pitch.y)
+		sizes.append(actor.contact_capsule_dimensions())
 		actors.append(actor)
 		actor.melee_hit.connect(func(amount): hits.append(amount))
 	var hz := Engine.physics_ticks_per_second
@@ -85,9 +93,6 @@ func check_escape(gate: bool, yaw: float) -> void:
 		await physics_frame
 		if actors[0]._target_aggressive:
 			break
-	var capsule := actors[0].contact_capsule_dimensions()
-	var diameter := capsule.x * 2.0
-	var shaft := capsule.y * 2.0
 	var positions := PackedVector3Array()
 	var supported := PackedInt32Array()
 	positions.resize(actors.size())
@@ -112,21 +117,26 @@ func check_escape(gate: bool, yaw: float) -> void:
 			var actor := actors[i]
 			var p := actor.position
 			positions[i] = p
-			if p.y > 0.16 and p.y < 1.72 and actor.is_on_floor() and actor._on_living_support():
+			if p.y > 0.16 and actor.is_on_floor() and actor._on_living_support():
 				supported[i] += 1
 				longest = maxi(longest, supported[i])
 			else:
 				supported[i] = 0
 			for j in i:
 				var diff := p - positions[j]
-				if p.y > 1.9 and positions[j].y > 1.9 and diff.length_squared() < (diameter + 0.1) ** 2:
+				var diameter := sizes[i].x + sizes[j].x
+				if diff.x * diff.x + diff.z * diff.z > (diameter + 0.1) ** 2:
+					continue
+				if absf(p.y - 2.0) < 0.1 and absf(positions[j].y - 2.0) < 0.1:
 					var flat := Vector2(diff.x, diff.z)
 					var displayed := flat + actor._ledge_shift - actors[j]._ledge_shift
 					if flat.length() < diameter - 0.025:
 						ledge_samples += 1
 					if displayed.length() < diameter - 0.025:
 						display_samples += 1
-				diff.y = maxf(0.0, absf(diff.y) - shaft)
+				# Feet are at the actor origin. Compare the two capsule axes.
+				var center_gap := diff.y + (sizes[i].x + sizes[i].y) - (sizes[j].x + sizes[j].y)
+				diff.y = maxf(0.0, absf(center_gap) - sizes[i].y - sizes[j].y)
 				if diff.length_squared() < (diameter - 0.025) ** 2:
 					overlap_samples += 1
 					worst = maxf(worst, diameter - diff.length())
