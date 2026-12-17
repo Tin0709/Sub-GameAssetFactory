@@ -94,6 +94,8 @@ func check_escape(gate: bool, yaw: float) -> void:
 	supported.resize(actors.size())
 	var longest := 0
 	var overlap_samples := 0
+	var ledge_samples := 0
+	var display_samples := 0
 	var worst := 0.0
 	var dropped := false
 	player.requested_run = true
@@ -117,10 +119,20 @@ func check_escape(gate: bool, yaw: float) -> void:
 				supported[i] = 0
 			for j in i:
 				var diff := p - positions[j]
+				if p.y > 1.9 and positions[j].y > 1.9 and diff.length_squared() < (diameter + 0.1) ** 2:
+					var flat := Vector2(diff.x, diff.z)
+					var displayed := flat + actor._ledge_shift - actors[j]._ledge_shift
+					if flat.length() < diameter - 0.025:
+						ledge_samples += 1
+					if displayed.length() < diameter - 0.025:
+						display_samples += 1
 				diff.y = maxf(0.0, absf(diff.y) - shaft)
 				if diff.length_squared() < (diameter - 0.025) ** 2:
 					overlap_samples += 1
 					worst = maxf(worst, diameter - diff.length())
+	print("LEDGE body=", ledge_samples, " displayed=", display_samples)
+	if hz == 30 and ledge_samples >= 20 and display_samples * 2 > ledge_samples:
+		failures.append("Reduce visible crowd overlap without moving the collision bodies")
 	var origin: Vector3 = player.position
 	var peak := 0.0
 	player.requested_direction = Vector2(-h.x.x, -h.x.z)
@@ -140,4 +152,12 @@ func check_escape(gate: bool, yaw: float) -> void:
 		failures.append("Jump clear of the crowd and regain ground within one second")
 	if longest > hz:
 		failures.append("Chaser stranded on a living support for over a second")
+	var first := actors[0]
+	var before := first.global_position
+	first.add_ledge_shift(Vector2.RIGHT)
+	if not is_equal_approx(first._ledge_shift.length(), 0.045) or first.global_position != before:
+		failures.append("Keep the capped render correction separate from gameplay")
+	first.take_hit(100, Vector3.RIGHT)
+	if first.health > 0 or first._ledge_shift != Vector2.ZERO:
+		failures.append("Clear the render correction before ragdoll handoff")
 	lab.free()
