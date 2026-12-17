@@ -260,8 +260,10 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 		parent.add_child(_shadow_edge_slider)
 	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.shadow_grid_roll_by_hour != null):
 		_shadow_grid_slider = _mix_slider(parent, "PortableShadowGrid", &"portable_shadow_grid")
-	if _mobile_renderer and not _world.is_device_review() and _world.biome_path_lamp_xz.is_finite() \
-			and _choices.any(func(p: Profile) -> bool: return p.path_fixture_by_hour != null and p.lamp_highlight_compression > 0.):
+	var has_lamp_site: bool = _world.biome_path_lamp_xz.is_finite()
+	if _mobile_renderer and not _world.is_device_review() and _choices.any(func(p: Profile) -> bool:
+		return p.lamp_highlight_compression > 0. and ((has_lamp_site and p.path_fixture_by_hour != null) \
+			or (OS.has_feature("editor") and p.cuboid_lantern and p.player_pool_by_hour != null))):
 		_lamp_highlights_slider = _mix_slider(parent, "PortableLampHighlights", &"lamp_highlights")
 	if _mobile_renderer and not _world.is_device_review() and _world.has_path_floor_probe() \
 			and _choices.any(func(p: Profile) -> bool: return p.path_fixture_by_hour != null and p.path_fixture_shadow > 0.):
@@ -1494,7 +1496,10 @@ func _update_fixture(time: float) -> void:
 		if lamp_wanted and not _world.showcase._balanced_preview else 0.
 	var lamp_active := _path_lamppost.update(_world, lamp_wanted, phase, _profile.path_fixture_energy, compression)
 	if _lamp_highlights_slider != null:
-		_lamp_highlights_slider.editable = lamp_active and _profile.lamp_highlight_compression > 0. \
+		# Low ceilings may reject the post while the player still carries a lantern.
+		var belt_available := _belt != null and _profile.cuboid_lantern and _profile.player_pool_by_hour != null \
+			and quality != Quality.ESSENTIAL
+		_lamp_highlights_slider.editable = (lamp_active or belt_available) and _profile.lamp_highlight_compression > 0. \
 			and not _world.showcase._balanced_preview
 	var anchor: Vector2 = _world.biome_path_fixture_xz
 	var enabled: bool = not lamp_active and curve != null and _world.look.stage == 2 and anchor.is_finite()
