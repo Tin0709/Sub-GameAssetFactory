@@ -582,3 +582,9 @@ Các vị trí **Sculk Surface Sites** thuộc map và cần mặt đất phẳn
 Với biome dùng Cuboid Lantern, đặt Lantern Glass Fade Below trong Inspector. Rìa rừng ẩm dùng 0,24. Kính đạt mức phát sáng đầy đủ khi công suất đèn chiếu xuống nền đạt 24% công suất tham chiếu. Giá trị này giữ nguyên cường độ chiếu xuống nền. Cấu hình Cuboid cũ có giá trị 0 vẫn dùng ngưỡng 16%. Forest dùng pha ánh sáng riêng và giữ ngưỡng 10%.
 
 Kiểm tra ở 05:15, 05:30, 05:45 và 18:15, 18:30, 18:45. Đối chiếu 12:00 và 22:00. Thử đổi Full → Balanced → Essential rồi trở lại Full. Khi thiếu cột đèn, thanh Dịu lõi đèn vẫn dùng được nếu có đèn hông khả dụng. Có thể đặt trước mức giảm chói vào ban ngày.
+
+### Bán kính ánh đèn trên mặt đất
+
+Trong Inspector của biome, **Player Pool Range Trim** điều chỉnh phần bán kính bị thu lại khi dùng **Dịu ánh đèn sát vách**. Rìa rừng ẩm dùng 0 để giữ bán kính 8 m và làm mềm mép sáng trên cỏ. Đặt 0,15 để trở lại 6,8 m khi thanh ở 100%. Preset cũ thiếu trường này vẫn dùng 0,15. Mức thu không đẩy bán kính xuống dưới 5,5 m nếu ban đầu lớn hơn mốc đó. Vùng sương giữ bán kính gốc. Không cần bake lại.
+
+Kiểm tra ở 19:30 và 22:00 tại nền trống, dưới mái và cạnh cột. So mặt trên mái và mặt khuất của bậc với vùng sáng trên nền. Đổi về 12:00 và kiểm tra đèn tắt. Cấu hình này dành cho map dùng hệ thống biome nhập, Forest có cách điều chỉnh riêng.
