@@ -3,6 +3,12 @@ uniform sampler2D corpse_skin : source_color, filter_nearest, repeat_disable;
 uniform float skin_eye_emission = 0.0;
 // Preserve the corpse tint across skin swaps. Flash uses slot zero.
 instance uniform float desaturation : instance_index(1) = 0.0;
+instance uniform vec2 ledge_shift : instance_index(4) = vec2(0.0);
+
+void vertex() {
+	// Presentation only. Keep skeleton samples, damage and ragdoll in world space.
+	MODELVIEW_MATRIX[3].xyz += mat3(VIEW_MATRIX) * vec3(ledge_shift.x, 0.0, ledge_shift.y);
+}
 
 void fragment() {
 #ifdef ZOMBIE_CORPSE_FADE

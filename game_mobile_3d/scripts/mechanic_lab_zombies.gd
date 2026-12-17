@@ -228,6 +228,7 @@ var _unpresented_zombies: Dictionary[Zombie, bool] = {}
 # Keep only the new centers and radii for this group's current physics tick.
 var _ledge_tick := -1
 var _ledge_cells: Dictionary[Vector2i, PackedVector4Array] = {}
+var _ledge_walkers: Dictionary[Vector3, Zombie] = {}
 
 func _init() -> void:
 	child_entered_tree.connect(_track_living_zombie)
@@ -253,15 +254,38 @@ func _update_living_count(alive: bool) -> void:
 func has_retained_corpses() -> bool:
 	return get_child_count() > _living_count
 
-func record_ledge_step(point: Vector3, radius: float) -> void:
+func record_ledge_step(point: Vector3, radius: float, walker: Zombie = null) -> void:
 	var tick := Engine.get_physics_frames()
 	if _ledge_tick != tick:
 		_ledge_tick = tick
 		_ledge_cells.clear()
+		_ledge_walkers.clear()
+	if walker != null:
+		_space_ledge_models(walker, point, radius)
+		_ledge_walkers[point] = walker
 	var cell := Vector2i(floori(point.x / LEDGE_CELL_SIZE), floori(point.z / LEDGE_CELL_SIZE))
 	if not _ledge_cells.has(cell):
 		_ledge_cells[cell] = PackedVector4Array()
 	_ledge_cells[cell].append(Vector4(point.x, point.y, point.z, radius))
+
+func _space_ledge_models(walker: Zombie, point: Vector3, radius: float) -> void:
+	# Compare final centers after engine slides, reusing the movement grid.
+	var reach := radius + Zombie.ADULT_RADIUS
+	for x in range(floori((point.x - reach) / LEDGE_CELL_SIZE), floori((point.x + reach) / LEDGE_CELL_SIZE) + 1):
+		for z in range(floori((point.z - reach) / LEDGE_CELL_SIZE), floori((point.z + reach) / LEDGE_CELL_SIZE) + 1):
+			var cell := Vector2i(x, z)
+			if not _ledge_cells.has(cell):
+				continue
+			for peer: Vector4 in _ledge_cells[cell]:
+				var gap := Vector2(point.x - peer.x, point.z - peer.z)
+				var span := radius + peer.w
+				if absf(point.y - peer.y) > 0.12 or gap.length_squared() >= (span - LEDGE_OVERLAP_TOLERANCE) ** 2:
+					continue
+				var other: Zombie = _ledge_walkers.get(Vector3(peer.x, peer.y, peer.z))
+				if is_instance_valid(other) and other.health > 0:
+					var shift := gap.normalized() * ((span - gap.length()) * 0.5)
+					walker.add_ledge_shift(shift)
+					other.add_ledge_shift(-shift)
 
 func limit_ledge_step(start: Vector3, step: Vector3, radius: float) -> Vector3:
 	if _ledge_tick != Engine.get_physics_frames():

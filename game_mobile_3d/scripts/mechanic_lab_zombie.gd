@@ -284,6 +284,7 @@ var corpse_lifetime := CORPSE_LIFETIME:
 		_corpse_fade_duration = lerpf(LAB_CORPSE_FADE_SECONDS, MD2_CORPSE_DISSOLVE_SECONDS, weight)
 var _feedback: Feedback
 var _mesh: MeshInstance3D
+var _ledge_shift := Vector2.ZERO
 var _walk_clip: StringName
 var _knockback := Vector3.ZERO
 var _knockback_deceleration := KNOCKBACK_DECELERATION
@@ -698,7 +699,18 @@ func _present_corpse_fade() -> void:
 	_mesh.set_instance_shader_parameter(&"corpse_fade",
 		1.0 - smoothstep(0.0, _corpse_fade_duration, remaining))
 
+func add_ledge_shift(offset: Vector2) -> void:
+	if health > 0 and _lab_skin != null:
+		_ledge_shift = (_ledge_shift + offset).limit_length(0.045)
+		_mesh.set_instance_shader_parameter(&"ledge_shift", _ledge_shift)
+
+func _clear_ledge_shift() -> void:
+	_ledge_shift = Vector2.ZERO
+	_mesh.set_instance_shader_parameter(&"ledge_shift", Vector2.ZERO)
+
 func _physics_process(delta: float) -> void:
+	if _ledge_shift != Vector2.ZERO:
+		_clear_ledge_shift()
 	if health <= 0:
 		_update_death(delta)
 		return
@@ -776,7 +788,8 @@ func _physics_process(delta: float) -> void:
 				velocity = spaced / delta
 		move_and_slide()
 		if ledge_walk and global_position.distance_squared_to(position_now) > 0.015 * 0.015:
-			get_parent().record_ledge_step(global_position, _live_capsule.radius)
+			get_parent().record_ledge_step(global_position, _live_capsule.radius,
+				self if crowd and not _background_outside_view else null)
 		# Verify flat-floor support independently of the current combat animation.
 		if in_lab and not pushed and controlled_time == delta and velocity.y <= 0.0 and not is_on_floor():
 			_recover_crowd_floor()
@@ -2626,6 +2639,8 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 		push_duration := 0.0, flash_peak := 1.0, defer_visuals := false) -> Dictionary:
 	if health <= 0 or amount <= 0:
 		return {}
+	if _ledge_shift != Vector2.ZERO:
+		_clear_ledge_shift()
 	flush_lab_background_pose()
 	# The camera can already have presented the pose while its physics sample is still pending.
 	if _background_sample_seconds > 0.0:
