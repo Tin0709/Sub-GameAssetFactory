@@ -516,6 +516,8 @@ static func balanced_bloom_response(value: float, slope: float) -> float:
 @export var twilight_sky_ratio := Vector3.ZERO
 ## Start, peak and end of the diffuse sky falloff as lamps come on.
 @export var twilight_ambient_hours := Vector3.ZERO
+## Fraction of the post-peak twilight interval removed under full cloud cover.
+@export_range(0., .6, .01) var twilight_cloud_release := 0.
 ## Fraction of incident linear RGB retained at peak, before ambient tint.
 @export var twilight_ambient_transmission := Vector3.ONE
 @export var day_path_chroma_by_hour: Curve
@@ -800,11 +802,14 @@ func has_twilight_ambient() -> bool:
 		and t.is_finite() and t != Vector3.ONE and t.clamp(Vector3.ZERO, Vector3.ONE) == t
 
 
-func twilight_ambient_color(hour: float, color: Color, strength: float) -> Color:
+func twilight_ambient_color(hour: float, color: Color, strength: float, cloud := 0.) -> Color:
 	var h := twilight_ambient_hours
 	if hour <= h.x or hour >= h.z or not is_finite(hour) or not has_twilight_ambient():
 		return color
-	var weight := smoothstep(h.x, h.y, hour) * (1. - smoothstep(h.y, h.z, hour))
+	var end := h.z
+	if hour > h.y and cloud > 0. and is_finite(cloud) and is_finite(twilight_cloud_release):
+		end = lerpf(h.z, h.y, clampf(twilight_cloud_release, 0., .6) * smoothstep(0., 1., cloud))
+	var weight := smoothstep(h.x, h.y, hour) * (1. - smoothstep(h.y, end, hour))
 	return _transmit_sky(color, twilight_ambient_transmission, weight * clampf(strength, 0., 1.))
 
 

@@ -1322,7 +1322,7 @@ func refresh() -> void:
 	_mist_sun_energy = sun.light_energy
 	sun.light_energy *= _profile.surface_sun_scale(hour, _world.showcase._lighting_scale(&"surface_sun"))
 	env.ambient_light_color = _profile.twilight_ambient_color(hour, env.ambient_light_color,
-		_world.showcase._lighting_scale(&"twilight_ambient"))
+		_world.showcase._lighting_scale(&"twilight_ambient"), weather_weight)
 	env.ambient_light_color = _profile.tint_ambient(hour, env.ambient_light_color,
 		_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 	env.ambient_light_color = _profile.evening_sky_color(hour, env.ambient_light_color,

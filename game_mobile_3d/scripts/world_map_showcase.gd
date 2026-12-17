@@ -5093,7 +5093,7 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 		if _biome_profile != null and not _balanced_preview and not _flat_lab:
 			if sky_response_active and atmosphere_review == "combined" and sky_response.twilight_available():
 				env.ambient_light_color = _biome_profile.twilight_ambient_color(hour, env.ambient_light_color,
-					_lighting_scale(&"twilight_ambient"))
+					_lighting_scale(&"twilight_ambient"), _weather.weight if _weather_profile != null else 0.)
 			env.ambient_light_color = _biome_profile.tint_ambient(hour, env.ambient_light_color,
 				_lighting_scale(&"ambient_tint_by_hour"))
 			if moonlight_enabled:
