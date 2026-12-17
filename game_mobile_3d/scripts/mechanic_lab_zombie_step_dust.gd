@@ -31,6 +31,7 @@ class Puff:
 
 # Spawn order handles eviction. The draw slots can move independently.
 var _puffs: Array[Puff] = []
+var _spare: Array[Puff] = []
 var _rendered: Array[Puff] = []
 var _vacant_slots := PackedInt32Array()
 var _instance_buffer := PackedFloat32Array()
@@ -114,12 +115,19 @@ func make_pipeline_sample() -> MultiMeshInstance3D:
 	return sample
 
 func burst(ground_point: Vector3, surface := "grass") -> void:
+	var puff: Puff
 	if _puffs.size() == CAPACITY:
-		var oldest: Puff = _puffs.pop_front()
-		if oldest.slot >= 0:
-			_vacant_slots.append(oldest.slot)
-			oldest.slot = -1
-	var puff := Puff.new()
+		# The old render entry must stay marked vacant until compaction.
+		# New puffs receive their slot only after the old rows are retired.
+		puff = _puffs.pop_front()
+		if puff.slot >= 0:
+			_vacant_slots.append(puff.slot)
+			puff.slot = -1
+	elif not _spare.is_empty():
+		puff = _spare.pop_back()
+	else:
+		puff = Puff.new()
+	puff.age = 0.0
 	puff.origin = to_local(ground_point + Vector3.UP * 0.20)
 	puff.contact_tick = Engine.get_physics_frames()
 	puff.lifetime = _random.randf_range(0.80, 1.75)
@@ -146,6 +154,7 @@ func _process(_delta: float) -> void:
 			if puff.slot >= 0:
 				_vacant_slots.append(puff.slot)
 				puff.slot = -1
+			_spare.append(puff)
 			continue
 		if index != count:
 			_puffs[count] = puff
@@ -217,6 +226,9 @@ func _upload(puff: Puff, slot: int) -> void:
 		Color(puff.encoded_cell, puff.contact_tick % TICK_WRAP, puff.lifetime, puff.drag))
 
 func clear() -> void:
+	for puff in _puffs:
+		puff.slot = -1
+	_spare.append_array(_puffs)
 	_puffs.clear()
 	_rendered.clear()
 	_vacant_slots.clear()

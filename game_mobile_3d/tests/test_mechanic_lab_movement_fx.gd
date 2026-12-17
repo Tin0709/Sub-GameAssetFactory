@@ -2810,6 +2810,23 @@ func check_zombie_dust_contact_clock(lab) -> void:
 	for i in dust.CAPACITY:
 		dust.burst(Vector3(float(i) * 0.1, 0.0, 0.0))
 	dust._process(0.0)
+	# Reuse the oldest visible row before the next draw, exercising the
+	# partial compaction path as well as the full rebuild below.
+	var original := {}
+	for puff in dust._puffs:
+		original[puff] = true
+	var evicted = dust._puffs[0]
+	evicted.age = 0.75
+	dust.burst(Vector3(4, 0, -2), "stone")
+	check(dust._puffs.back() == evicted and evicted.slot == -1 and evicted.age == 0.0
+		and evicted.encoded_cell >= 64 and evicted.origin.is_equal_approx(Vector3(4, 0.2, -2)),
+		"An evicted puff starts a fresh stone contact without inheriting the old slot or age")
+	dust._process(0.0)
+	var unique := {}
+	for puff in dust._puffs:
+		unique[puff.slot] = true
+	check(unique.size() == dust.CAPACITY and dust._rendered[evicted.slot] == evicted,
+		"A single replacement at capacity keeps all render slots distinct")
 	const OVERFLOW := 300
 	var expected_first = dust._puffs[OVERFLOW]
 	var expected_last = dust._puffs.back()
@@ -2824,6 +2841,16 @@ func check_zombie_dust_contact_clock(lab) -> void:
 	dust._process(0.0)
 	check(dust.multimesh.visible_instance_count == 0 and not dust.is_processing(),
 		"Simultaneous expiry empties the draw batch")
+	for i in dust.CAPACITY:
+		dust.burst(Vector3.ZERO, "grass")
+	var recycled := {}
+	for puff in dust._puffs:
+		if original.has(puff) and puff.age == 0.0 and puff.slot == -1 and puff.encoded_cell < 32:
+			recycled[puff] = true
+	check(recycled.size() == dust.CAPACITY, "A fresh wave reuses all expired puffs with the grass palette")
+	dust.clear()
+	dust.burst(Vector3.ZERO)
+	check(original.has(dust._puffs[0]), "Clearing the arena retains the bounded puff pool")
 	dust.clear()
 
 func check_ground_impact_presentation(lab, dust: Node3D, weapon: int) -> void:
