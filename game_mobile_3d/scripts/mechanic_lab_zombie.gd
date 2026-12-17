@@ -307,6 +307,7 @@ var _drop_retry_at := -1
 var _drop_retries := 0
 var _last_peer_slide_tick := -2
 var _peer_slide_seconds := 0.0
+var _terrain_slide := false
 var _target_aggressive := false
 var _sight_state_seconds := 0.0
 var _last_seen_position := Vector3.ZERO
@@ -788,6 +789,7 @@ func _physics_process(delta: float) -> void:
 			var spaced: Vector3 = get_parent().limit_ledge_step(position_now, step, _live_capsule.radius)
 			if spaced != step:
 				velocity = spaced / delta
+		_terrain_slide = false
 		move_and_slide()
 		if ledge_walk and global_position.distance_squared_to(position_now) > 0.015 * 0.015:
 			get_parent().record_ledge_step(global_position, _live_capsule.radius,
@@ -2172,12 +2174,19 @@ func _drop_velocity(delta: float) -> Vector3:
 	return _limit_lab_pursuit_to_floor((offset / delta).limit_length(_chase_speed), delta)
 
 func _on_living_support() -> bool:
+	# A queued walker can reuse a confirmed terrain contact until its
+	# next move_and_slide. Never cache a peer or the snap ray fallback.
+	if _skipped_blocked_step and _terrain_slide:
+		return false
 	var normal := get_floor_normal()
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
 		for j in hit.get_collision_count():
 			if hit.get_normal(j).dot(normal) > 0.999:
-				return hit.get_collider(j) is CharacterBody3D
+				if hit.get_collider(j) is CharacterBody3D:
+					return true
+				_terrain_slide = true
+				return false
 	# Floor snapping can yield a normal without a slide contact. Check the
 	# terrain along the lower capsule's contact normal before winding up.
 	var radius := _live_capsule.radius
