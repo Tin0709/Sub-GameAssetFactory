@@ -60,6 +60,34 @@ func check_hybrid_fx() -> void:
 	check(not fx._pulse.visible and not fx._ribbons.visible and not fx._smoke.visible and not fx.is_processing(), "Hybrid fade")
 	fx.clear()
 
+func check_casing_interpolation() -> void:
+	var fx = lab.player.rifle.fx
+	fx.clear()
+	var first: int = fx._cursor
+	for i in fx.LIMIT + 1:
+		var origin := Vector3(i * 0.5, 1.2, 0.0)
+		fx.burst(Transform3D(Basis.IDENTITY, origin), Vector3.ZERO, 0.0, i, 1.0)
+		check(fx._pool[(first + i) % fx.LIMIT].previous_position == origin, "reset casing history on reuse")
+	fx._physics_process(1.0 / 60.0)
+	# Expire the first physical slot. Every remaining draw index moves.
+	fx._pool[0].age = fx.LIFE
+	fx._physics_process(1.0 / 60.0)
+	var batch: MultiMesh = fx._debris.multimesh
+	for fraction in [0.0, 0.5, 1.0]:
+		fx._present_debris(fraction)
+		check(batch.visible_instance_count == fx.LIMIT - 1, "compact casing batch")
+		if DisplayServer.get_name() == "headless":
+			continue
+		for i in batch.visible_instance_count:
+			var item = fx._pool[i + 1]
+			var pose := batch.get_instance_transform(i)
+			var expected: Vector3 = item.position - item.velocity * ((1.0 - fraction) / 60.0)
+			var angle: float = item.rotation - item.spin * ((1.0 - fraction) / 60.0)
+			check(pose.origin.is_equal_approx(expected), "draw slot follows its own ballistic sample")
+			check(pose.basis.is_equal_approx(Basis(Vector3(0.55, 0, 0.835).normalized(), angle)), "casing spin")
+	fx.clear()
+	check(not fx._debris_active and not fx._debris.visible and batch.visible_instance_count == 0, "clear casing history")
+
 func check_field_set() -> void:
 	var labels := ["Flint", "Copper", "Birch", "Moss", "Slate"]
 	# Longest local mesh axis relative to the unposed MD2 body.
@@ -325,6 +353,7 @@ func run() -> void:
 	await check_field_set()
 	await check_profiles(target)
 	check_hybrid_fx()
+	check_casing_interpolation()
 	# The Dummy mixer releases stopped playback objects on its own wall clock.
 	var deadline := Time.get_ticks_msec() + 220
 	while Time.get_ticks_msec() < deadline:
