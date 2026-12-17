@@ -2,6 +2,7 @@ extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 ## Run headless with --fixed-fps 60 -- --hz=30 (or 60, 120).
 ## Pair scans are diagnostic work, so don't use this as a frame-time benchmark.
 ## Add --mixed for 34 babies, 33 adults and 33 Mossy zombies.
+## --gate-first starts the corner on a fresh physics clock to vary staggered sight updates.
 
 func run() -> void:
 	var yaw := 0.0
@@ -14,7 +15,8 @@ func run() -> void:
 				quit(2)
 				return
 			Engine.physics_ticks_per_second = rate
-	for gate in [false, true]:
+	var gate_first := OS.get_cmdline_user_args().has("--gate-first")
+	for gate in [gate_first, not gate_first]:
 		await check_escape(gate, yaw)
 	if Engine.physics_ticks_per_second == 30:
 		await check_glancing_jump()
