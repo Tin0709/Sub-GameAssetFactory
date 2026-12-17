@@ -713,6 +713,22 @@ func check_mist_blockers(geometry: Node3D, source: Vector3) -> void:
 		and geometry.terrain_blocks_segment(below, above), "Sun and return rays detect a solid half cell either way")
 	check(not geometry.terrain_blocks_segment(above, geometry.to_global(surface + Vector3.UP * .01))
 		and not geometry.terrain_blocks_segment(above, above), "Sun queries stop at the receiver")
+	var original: PackedByteArray = geometry.mist_blockers(source, .75)
+	if original.size() != 592:
+		check(false, "Expected a full lamp grid before cache checks")
+		return
+	var frozen := original.duplicate()
+	check(is_same(original, geometry.mist_blockers(source, .75)), "Grass and mist reuse the same lamp snapshot")
+	var dim: PackedByteArray = geometry.mist_blockers(source, .25)
+	check(dim.decode_float(12) == .25 and dim.slice(16) == frozen.slice(16) and original == frozen,
+		"Changing lamp opacity keeps the old snapshot intact")
+	var anchor := geometry.global_position
+	var shift := Vector3(2., 1., -4.)
+	geometry.global_position = anchor + shift
+	var translated: PackedByteArray = geometry.mist_blockers(source + shift, .25)
+	geometry.global_position = anchor
+	check(translated.decode_float(0) == frozen.decode_float(0) + shift.x and translated.slice(16) == frozen.slice(16)
+		and dim.decode_float(0) == frozen.decode_float(0), "Moving the map refreshes only the grid header")
 	# Compare each sliding window to the uncompressed half-blocks, including
 	# movement in both vertical directions and a teleport without overlap.
 	var offsets := [Vector3.ZERO, Vector3(1, 1, -1), Vector3(-1, -2, 1), Vector3(14, 0, 0)]
@@ -732,6 +748,7 @@ func check_mist_blockers(geometry: Node3D, source: Vector3) -> void:
 					matches = false
 				cell.y += 1
 		check(matches, "Lamp grid follows solid terrain at offset %s" % offset)
+	check(original == frozen, "Sliding lamp grid preserves in-flight frames")
 
 
 func check_player_pool(map: Node3D) -> void:
