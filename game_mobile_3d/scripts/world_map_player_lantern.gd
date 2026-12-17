@@ -228,8 +228,8 @@ func _process(delta:float)->void:
  if cuboid_rig and cuboid_leg >= 0:
   # The lower edge of the housing must clear the rear thigh on the Cuboid rig.
   # Use the presented leg pose so the constraint also follows jump blending.
-  var leg_up := -basis.inverse() * cuboid_rig.global_basis * cuboid_rig.get_bone_global_pose(cuboid_leg).basis.y
-  var rear_tilt := atan2(leg_up.z, leg_up.y)
+  var leg_down := basis.inverse() * cuboid_rig.global_basis * cuboid_rig.get_bone_global_pose(cuboid_leg).basis.y
+  var rear_tilt := atan2(-leg_down.z, -leg_down.y)
   angle = .44 + maxf(.3 * swing_angle, clampf(rear_tilt, -.3, 1.05))
  global_transform = Transform3D(basis * Basis(Vector3.RIGHT, angle), bone * mount_offset)
  if cuboid_rig:return
