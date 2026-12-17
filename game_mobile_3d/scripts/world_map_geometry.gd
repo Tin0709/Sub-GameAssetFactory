@@ -26,6 +26,7 @@ var _offset := Vector3.ZERO
 var _occupied_halves: Dictionary[Vector3i, bool] = {}
 var _mist_grid_center := Vector3i.ZERO
 var _mist_grid := PackedByteArray()
+var _mist_header := Vector4.INF
 var _leaf_halves: Dictionary[Vector3i, Vector3i] = {}
 var _leaf_cluster_roots: Dictionary[Vector3i, float] = {}
 var _parts: Dictionary = {}
@@ -112,7 +113,8 @@ func _clear_geometry() -> void:
 		child.queue_free()
 	cells.clear()
 	_occupied_halves.clear()
-	_mist_grid.clear()
+	_mist_grid = PackedByteArray()
+	_mist_header = Vector4.INF
 	_leaf_halves.clear()
 	_leaf_cluster_roots.clear()
 	_parts.clear()
@@ -580,6 +582,7 @@ var _cutaway_weight := 1.
 
 ## One 24-bit column per square metre around the lantern. Only terrain casts
 ## these shadows. Snap the cache, not the emitter, and leave a half metre guard.
+## Shared read-only snapshot. Duplicate before modifying a returned grid.
 func mist_blockers(source: Vector3, strength: float) -> PackedByteArray:
 	if strength <= 0. or not is_finite(strength) or not source.is_finite() \
 			or _occupied_halves.is_empty() or not global_basis.is_equal_approx(Basis.IDENTITY):
@@ -587,6 +590,10 @@ func mist_blockers(source: Vector3, strength: float) -> PackedByteArray:
 	var origin := global_position + _offset
 	var center := Vector3i((source - origin).round())
 	var first := center - Vector3i(6, 6, 6)
+	var corner := origin + Vector3(first)
+	var header := Vector4(corner.x, corner.y, corner.z, minf(strength, 1.))
+	if center == _mist_grid_center and header == _mist_header:
+		return _mist_grid
 	if _mist_grid.is_empty() or center != _mist_grid_center:
 		# Reuse overlapping columns on steps and jumps. A one-block move
 		# only queries the incoming strip, not all 3,456 half-blocks.
@@ -617,13 +624,16 @@ func mist_blockers(source: Vector3, strength: float) -> PackedByteArray:
 				next.encode_u32(16 + (z * 12 + x) * 4, flags)
 		_mist_grid = next
 		_mist_grid_center = center
-	var corner := origin + Vector3(first)
-	var payload := _mist_grid.duplicate()
-	payload.encode_float(0, corner.x)
-	payload.encode_float(4, corner.y)
-	payload.encode_float(8, corner.z)
-	payload.encode_float(12, minf(strength, 1.))
-	return payload
+	else:
+		# A different opacity or translated map needs a new header. Never
+		# mutate a snapshot still held by a fixture or the render thread.
+		_mist_grid = _mist_grid.duplicate()
+	_mist_header = header
+	_mist_grid.encode_float(0, header.x)
+	_mist_grid.encode_float(4, header.y)
+	_mist_grid.encode_float(8, header.z)
+	_mist_grid.encode_float(12, header.w)
+	return _mist_grid
 
 
 ## Limit an overhead emitter against the same solid half-blocks that cast shadows.
