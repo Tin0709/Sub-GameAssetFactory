@@ -53,6 +53,9 @@ var _grass_root_contact_ev := 0.
 var _grass_blade_gain := Vector3.ONE
 var _turf_pool := Vector4.ZERO
 var _turf_pool_weight := 0.
+var _turf_grid := PackedByteArray()
+var _turf_columns := PackedInt32Array()
+var _turf_header := Vector4.ZERO
 var _turf_direct_lift := 0.
 var _turf_materials: Array[ShaderMaterial] = []
 var travelling_breeze := true
@@ -570,19 +573,30 @@ func configure_path_materials() -> void:
 		material.set_shader_parameter("path_grass_atlas",grass)
 		material.set_shader_parameter("path_dirt_atlas",dirt)
 
-func _bind_turf_pool(material: ShaderMaterial) -> void:
+func _bind_turf_pool(material: ShaderMaterial, grid_changed := true) -> void:
+	if grid_changed:
+		material.set_shader_parameter("turf_grid", _turf_header)
+		if not _turf_columns.is_empty():
+			material.set_shader_parameter("turf_columns", _turf_columns)
 	material.set_shader_parameter("turf_pool", _turf_pool)
 	material.set_shader_parameter("turf_pool_weight", _turf_pool_weight)
 
-func set_turf_pool(pool: Vector4, weight: float) -> void:
-	if pool == _turf_pool and weight == _turf_pool_weight:
+func set_turf_pool(pool: Vector4, weight: float, grid := PackedByteArray()) -> void:
+	var grid_changed := grid != _turf_grid
+	if pool == _turf_pool and weight == _turf_pool_weight and not grid_changed:
 		return
+	if grid_changed:
+		_turf_grid = grid
+		_turf_header = Vector4.ZERO
+		if grid.size() == 16 + 144 * 4:
+			_turf_header = Vector4(grid.decode_float(0), grid.decode_float(4), grid.decode_float(8), grid.decode_float(12))
+			_turf_columns = grid.slice(16).to_int32_array()
 	_turf_pool = pool
 	_turf_pool_weight = weight
 	for ground in _turf_materials:
-		_bind_turf_pool(ground)
+		_bind_turf_pool(ground, grid_changed)
 	for grass in _ground_blended_grass:
-		_bind_turf_pool(grass)
+		_bind_turf_pool(grass, grid_changed)
 
 func grass_root_contact_ready() -> bool:
 	return not _ground_blended_grass.is_empty()

@@ -1167,7 +1167,11 @@ func _follow_player() -> void:
 	var camera := _world.get_node("Camera3D") as Camera3D
 	if _turf_weight > 0. and camera.is_current():
 		var origin := _player_pool.global_position
-		_world.look.set_turf_pool(Vector4(origin.x, origin.y, origin.z, 1. / (_player_pool.omni_range * _player_pool.omni_range)), _turf_weight)
+		var blockers := PackedByteArray()
+		if _pool_shadow > 0.:
+			blockers = _world.geometry.mist_blockers(origin, _pool_shadow)
+		var radius := _player_pool.omni_range
+		_world.look.set_turf_pool(Vector4(origin.x, origin.y, origin.z, 1. / (radius * radius)), _turf_weight, blockers)
 	else:
 		_world.look.set_turf_pool(Vector4.ZERO, 0.)
 	if _world.geometry.has_imported_leaf_blocks():
