@@ -966,7 +966,7 @@ func _within_flat_floor_margin() -> bool:
 func _wait_for_walk_retry(destination: Vector3) -> bool:
 	var retry_hz := BLOCKED_CHASE_RETRY_HZ if _blocking_zombie_id == 0 else PACKED_WALK_RETRY_HZ
 	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / retry_hz))
-if _stationary_single or (_blocking_peer_id != 0 and _repeated_blocking_pair):
+	if _stationary_single or (_blocking_peer_id != 0 and _repeated_blocking_pair):
 		stride *= 2
 	# Blocker movement can only bring a retry forward on an unscheduled tick.
 	if Engine.get_physics_frames() % stride == _crowd_slot % stride:
