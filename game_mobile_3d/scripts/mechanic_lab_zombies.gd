@@ -214,6 +214,7 @@ var _expired_corpses: Array[Zombie] = []
 var _corpse_release_frame := -1
 var _corpse_releases := 0
 var _sight_floor: CollisionShape3D
+var _lab_sight_probe: RayCast3D
 var _sight_walls: Array[Node] = []
 var _ragdoll_terrain_tick := -1
 var _ragdoll_terrain_bounds: Array[AABB] = []
@@ -694,6 +695,17 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 	zombie.position = point
 	zombie.max_health = Zombie.BASE_HEALTH if baby or base_zombie else Zombie.TRAINING_HEALTH
 	var corpse_floor := get_node_or_null("../Ground/Collision") as CollisionShape3D
+	if corpse_floor != null:
+		# One manual query per group, outside the indexed list of living actors.
+		if not is_instance_valid(_lab_sight_probe):
+			_lab_sight_probe = RayCast3D.new()
+			_lab_sight_probe.enabled = false
+			_lab_sight_probe.exclude_parent = false
+			_lab_sight_probe.top_level = true
+			_lab_sight_probe.hit_from_inside = true
+			_lab_sight_probe.collision_mask = Zombie.LEVEL_COLLISION_MASK
+			add_child(_lab_sight_probe, false, Node.INTERNAL_MODE_BACK)
+		zombie.lab_sight_probe = _lab_sight_probe
 	var scene := _baby_visual if baby else _visual
 	var layout := _baby_ragdoll_layout if baby else _ragdoll_layout
 	var model := scene.instantiate()

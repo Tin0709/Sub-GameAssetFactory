@@ -395,6 +395,7 @@ var _terrain_rest_strict := false
 var _terrain_rest_poses: Dictionary[String, Transform3D]
 var _ragdoll_layout: Dictionary
 var _corpse_floor: CollisionShape3D
+var lab_sight_probe: RayCast3D
 var _actions_has_move := false
 var _actions_has_pursuit := false
 var _actions_has_fall := false
@@ -1289,6 +1290,14 @@ func _clear_sight_to(point: Vector3) -> bool:
 	return _sight_ray_clear(origin, end)
 
 func _sight_ray_clear(origin: Vector3, end: Vector3) -> bool:
+	# The synchronous probe avoids allocating a hit dictionary per ray.
+	# RayCast3D substitutes a downward ray for a zero target, so keep the
+	# direct query for degenerate segments and actors outside the Lab.
+	if is_instance_valid(lab_sight_probe) and origin != end:
+		lab_sight_probe.global_position = origin
+		lab_sight_probe.target_position = end - origin
+		lab_sight_probe.force_raycast_update()
+		return not lab_sight_probe.is_colliding()
 	if _sight_ray == null:
 		_sight_ray = PhysicsRayQueryParameters3D.new()
 		_sight_ray.collision_mask = LEVEL_COLLISION_MASK
