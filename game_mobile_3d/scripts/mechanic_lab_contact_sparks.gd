@@ -316,7 +316,7 @@ func _take_ranked_slot(splash: bool) -> int:
 
 func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3, near_feet: bool,
 		sweep_axis: Vector3, travel_damping: float, peak_opacity: float, splash_normal: Vector3,
-		sparse_splash: bool, body_center: Vector3, body_capsule: Vector2, palette := 0) -> void:
+		sparse_splash: bool, body_center: Vector3, body_capsule: Vector2, view: Basis, palette := 0) -> void:
 	var angle := _random.randf_range(0.0, TAU)
 	var bias := attack_direction.normalized() * 0.24 + sweep_axis * 0.82
 	var speed := Vector2(2.0, 4.4)
@@ -334,8 +334,6 @@ func _spawn_burst(point: Vector3, attack_direction: Vector3, punch_axis: Vector3
 	var axis_start := body_center - body_axis
 	var axis_end := body_center + body_axis
 	var body_radius_squared := body_capsule.x * body_capsule.x
-	var camera := get_viewport().get_camera_3d()
-	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
 	var heading := bias if not bias.is_zero_approx() else attack_direction
 	# Keep the compact secondary splashes and the last free-moving fleck.
 	var fan_count := mini(_sparks_per_contact - 2, Fan.REACH.size()) if peak_opacity == 1.0 else 0
@@ -403,6 +401,9 @@ func _process(delta: float) -> void:
 		if spark.age < spark.lifetime:
 			spark.age += step
 	var display_time := float(_display_clock.call()) if not _pending.is_empty() and _display_clock.is_valid() else INF
+	var viewport := get_viewport()
+	var camera := viewport.get_camera_3d()
+	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
 	_replacement_phase = false
 	var pending_index := 0
 	while pending_index < _pending.size():
@@ -413,10 +414,8 @@ func _process(delta: float) -> void:
 		var peak_opacity := SPLASH_PEAK_OPACITY if contact.splash else 1.0
 		_spawn_burst(contact.point, contact.direction, contact.punch_axis, contact.near_feet, contact.sweep_axis,
 			contact.travel_damping, peak_opacity, contact.splash_normal, contact.sparse_splash,
-			contact.body_center, contact.body_capsule, contact.palette)
+			contact.body_center, contact.body_capsule, view, contact.palette)
 		_pending.remove_at(pending_index)
-	var viewport := get_viewport()
-	var camera := viewport.get_camera_3d()
 	var minimum_width := 0.0
 	var minimum_core_size := 0.0
 	if camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
@@ -427,7 +426,6 @@ func _process(delta: float) -> void:
 		var meters_per_pixel := camera.size / render_pixels
 		minimum_width = minf(NEON_STREAK_MAX_WIDTH, NEON_STREAK_MIN_PIXELS * meters_per_pixel)
 		minimum_core_size = minf(NEON_CORE_MAX_SIZE, NEON_CORE_MIN_PIXELS * meters_per_pixel)
-	var view := camera.global_basis.orthonormalized() if camera != null else Basis.IDENTITY
 	var core_lift := Vector3.ZERO
 	if _wall_box_count == 0 and minimum_core_size > NEON_CORE_SIZE * NEON_CORE_START_SCALE:
 		# Pull the distant glow forward along the view axis to clear shallow body
@@ -437,20 +435,15 @@ func _process(delta: float) -> void:
 	var count := 0
 	var bounds := AABB()
 	var diagonal_squared := 0.0
+	var world_to_local := global_transform.affine_inverse()
 	var streak_scale := NEON_STREAK_SCALE if neon_combat else Vector2.ONE
 	for spark in _particles:
 		if spark.age >= spark.lifetime:
 			continue
 		var progress := spark.age / spark.lifetime
-		var distance_time := spark.age * (1.0 - spark.travel_damping * progress)
-		var point := spark.origin + spark.velocity * distance_time
-		var up := spark.velocity.slide(view.z).normalized()
-		if up.is_zero_approx():
-			up = view.y
-		var side := up.cross(view.z)
+		var point: Vector3
+		var basis: Basis
 		var size := 1.0 - 0.58 * progress
-		var width := maxf(minimum_width, spark.width * size * streak_scale.x)
-		var basis := Basis(side * width, up * spark.length * size * streak_scale.y, view.z)
 		var core := spark.burst_core and _sparks_per_contact > 1
 		if core:
 			# Dedicate one of the direct hit's existing slots to the impact at its origin.
@@ -462,12 +455,21 @@ func _process(delta: float) -> void:
 			var span := Fan.span(spark.age, spark.lifetime, spark.fan_ray.length(), spark.length * size)
 			var axis := spark.fan_ray.normalized()
 			var projected := axis.slide(view.z)
-			up = projected.normalized() if not projected.is_zero_approx() else view.y
-			width = maxf(minf(0.24, minimum_width * 2.4), (spark.width + 0.075) * size)
+			var up := projected.normalized() if not projected.is_zero_approx() else view.y
+			var width := maxf(minf(0.24, minimum_width * 2.4), (spark.width + 0.075) * size)
 			point = spark.contact_point + axis * span.x + core_lift
 			basis = Basis(up.cross(view.z) * width, up * span.y * projected.length(), view.z)
+		else:
+			var distance_time := spark.age * (1.0 - spark.travel_damping * progress)
+			point = spark.origin + spark.velocity * distance_time
+			var up := spark.velocity.slide(view.z).normalized()
+			if up.is_zero_approx():
+				up = view.y
+			var side := up.cross(view.z)
+			var width := maxf(minimum_width, spark.width * size * streak_scale.x)
+			basis = Basis(side * width, up * spark.length * size * streak_scale.y, view.z)
 		diagonal_squared = maxf(diagonal_squared, basis.x.length_squared() + basis.y.length_squared())
-		var local_point := to_local(point)
+		var local_point := world_to_local * point
 		bounds = AABB(local_point, Vector3.ZERO) if count == 0 else bounds.expand(local_point)
 		_streaks.set_instance_transform(count, Transform3D(basis, local_point))
 		# A small offset retains precision in Compatibility multimeshes.
