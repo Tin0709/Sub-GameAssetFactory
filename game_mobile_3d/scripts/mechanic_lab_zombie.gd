@@ -304,6 +304,7 @@ var _elevated_sight_only := false
 var _hold_ledge_sight := false
 var _drop_point := Vector3.INF
 var _drop_retry_at := -1
+var _drop_retries := 0
 var _last_peer_slide_tick := -2
 var _peer_slide_seconds := 0.0
 var _target_aggressive := false
@@ -2150,6 +2151,7 @@ func _step_down_velocity(point: Vector3, delta: float) -> Vector3:
 		# ledge after losing sight starts with the nearest landings again.
 		var retry := tick == _drop_retry_at and not _drop_point.is_finite()
 		_drop_retry_at = tick + ceili(Engine.physics_ticks_per_second * LAB_WALL_RECHECK_INTERVAL)
+		_drop_retries = _drop_retries + 1 if retry else 0
 		_drop_point = _find_step_down(point, retry)
 		_clear_chase_detour()
 	return _drop_velocity(delta)
@@ -2238,6 +2240,11 @@ func _find_step_down(point: Vector3, retry: bool) -> Vector3:
 		if separation.length_squared() <= _melee_approach * _melee_approach and not is_on_wall():
 			offsets.append(separation + flank)
 			offsets.append(separation - flank)
+			# Allow the first wave to clear before using a diagonal exit
+			# from directly overhead in a narrow corridor.
+			if _drop_retries >= 2 and separation.length_squared() <= _player_clearance() ** 2:
+				offsets.append((forward + side) * close)
+				offsets.append((forward - side) * close)
 	for index in offsets.size():
 		if check_path:
 			var nearest := Geometry3D.get_closest_point_to_segment(Vector3.ZERO, separation, offsets[index])

@@ -14,6 +14,7 @@ func run() -> void:
 	await check_ledge_steps()
 	await check_occupied_landing()
 	await check_oblique_landing()
+	await check_oblique_landing(true)
 	await check_closing_lane()
 	await check_blocked_slide()
 	await check_slide(false, true)
@@ -160,7 +161,7 @@ func check_occupied_landing() -> void:
 		failures.append("Use the clear outer landing and attack only after reaching the lower floor")
 	lab.free()
 
-func check_oblique_landing() -> void:
+func check_oblique_landing(corridor := false) -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -178,6 +179,13 @@ func check_oblique_landing() -> void:
 	chaser.position = Vector3(-0.82, 2.001, -0.13)
 	pair[1].set_physics_process(false)
 	pair[1].position = Vector3(-0.74, 0.001, 0.96)
+	if corridor:
+		# Only a diagonal exit fits between these low walls. The second
+		# zombie stays away from the lane so terrain alone blocks the sides.
+		pair[1].position = Vector3(-4, 0.001, 4)
+		chaser.position = Vector3(-0.32, 2.001, -0.11)
+		for x in [-0.78, 0.78]:
+			add_wall(lab, Vector3(x, 0.7, 0.6), Vector3(0.4, 1.4, 1.2), 0.0)
 	var landed := false
 	for frame in Engine.physics_ticks_per_second * 3:
 		await physics_frame
