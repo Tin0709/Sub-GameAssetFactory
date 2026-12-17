@@ -78,6 +78,7 @@ var _evening_balance_slider: HSlider
 var _ambient_tint_drag_before := 1.
 var _actor_ground_slider: HSlider
 var _actor_lamp_slider: HSlider
+var _pool_chroma_slider: HSlider
 var _actor_sun_slider: HSlider
 var _actor_ground_drag_before := 1.
 var _display_edge_slider: HSlider
@@ -338,6 +339,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 		parent.add_child(_actor_ground_slider)
 		if _choices.any(func(p: Profile) -> bool: return p.actor_lamp_spread > 0.):
 			_actor_lamp_slider = _mix_slider(parent, "ActorLampSpread", &"actor_lamp_spread")
+		if _choices.any(func(p: Profile) -> bool: return p.actor_pool_chroma > 0. and p.actor_lamp_spread > 0.):
+			_pool_chroma_slider = _mix_slider(parent, "ActorPoolChroma", &"actor_pool_chroma")
 		if _choices.any(func(p: Profile) -> bool: return p.actor_sun_return_by_hour != null):
 			_actor_sun_slider = _mix_slider(parent, "ActorSunReturn", &"actor_sun_return")
 
@@ -638,6 +641,9 @@ func _refresh_settings() -> void:
 			_actor_lamp_slider.editable = _actor_ground_slider.editable and quality == Quality.FULL \
 				and _actor_ground_slider.value > 0. and _profile.player_pool_by_hour != null \
 				and _profile.actor_player_pool_return > 0. and _profile.actor_lamp_spread > 0.
+		if _pool_chroma_slider != null:
+			_pool_chroma_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_pool_chroma"))
+			_pool_chroma_slider.editable = _actor_lamp_slider.editable and _actor_lamp_slider.value > 0. and _profile.actor_pool_chroma > 0.
 		if _actor_sun_slider != null:
 			_actor_sun_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_sun_return"))
 			_actor_sun_slider.editable = _actor_ground_slider.editable and quality == Quality.FULL \
@@ -1186,7 +1192,7 @@ func _update_actor_ground_light(hour: float) -> void:
 		sun_gain *= _world.showcase._lighting_scale(&"actor_ground_light") * _world.showcase._lighting_scale(&"actor_sun_return")
 	_actor_ground_light.set_sun_gain(sun_gain, hour)
 	_actor_ground_light.set_power(power)
-	_actor_ground_light.pool_chroma = clampf(_profile.actor_pool_chroma, 0., 1.) if is_finite(_profile.actor_pool_chroma) else 0.
+	_actor_ground_light.pool_chroma = clampf(_profile.actor_pool_chroma * _world.showcase._lighting_scale(&"actor_pool_chroma"), 0., 1.) if is_finite(_profile.actor_pool_chroma) else 0.
 
 
 func _update_actor_fixture_source() -> void:

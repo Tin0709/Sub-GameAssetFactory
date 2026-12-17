@@ -814,6 +814,15 @@ func check_player_pool(map: Node3D) -> void:
 	var ground = graphics._actor_ground_light
 	if ground != null and ground.supported:
 		check(ground._player_pool == lamp and ground._player_pool_gain > 0., "Night lighting feeds the ground receivers")
+		var chroma := review._settings._widgets.get("actor_pool_chroma") as HSlider
+		check(chroma != null and chroma.editable and chroma.value == 1., "Woodland lamp color control")
+		if chroma != null:
+			chroma.drag_started.emit()
+			chroma.value = .5
+			chroma.drag_ended.emit(true)
+			check(is_equal_approx(ground.pool_chroma, profile.actor_pool_chroma * .5), "Live reflected hue")
+			review._settings._undo_last()
+			check(chroma.value == 1. and ground.pool_chroma == profile.actor_pool_chroma, "Undo reflected hue")
 		var spread := review._settings._widgets.get("actor_lamp_spread") as HSlider
 		check(spread != null and spread.editable and spread.value == 1. and profile.actor_lamp_spread > 0.
 			and ground._lamp_spread == profile.actor_lamp_spread, "Woodland defaults to wider lamp return")
@@ -1099,6 +1108,7 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_lighting_scale(&"portable_moon_balance", .75)
 	review.set_lighting_scale(&"lantern_air", .65)
 	review.set_lighting_scale(&"actor_sun_return", .45)
+	review.set_lighting_scale(&"actor_pool_chroma", .65)
 	review.set_lighting_scale(&"actor_lamp_spread", .65)
 	review.set_lighting_scale(&"portable_shadow_grid", .65)
 	check(review.save_lighting_mix(recipe_path) == OK, "Portable mix saves to a test slot")
@@ -1113,12 +1123,14 @@ func check_portable_recipe(map: Node3D) -> void:
 	review.set_lighting_scale(&"portable_moon_balance", .35)
 	review.set_lighting_scale(&"lantern_air", .5)
 	review.set_lighting_scale(&"actor_sun_return", .8)
+	review.set_lighting_scale(&"actor_pool_chroma", .2)
 	review.set_lighting_scale(&"actor_lamp_spread", .2)
 	review.set_lighting_scale(&"portable_shadow_grid", .3)
 	review.set_hour(19.5)
 	var before: Dictionary = review._mix_snapshot(true)
 	check(review.load_lighting_mix(recipe_path) == OK, "Portable mix loads from a test slot")
 	check(is_equal_approx(review._lighting_scale(&"actor_sun_return"), .45), "Sunlight survives a recipe round trip")
+	check(is_equal_approx(review._lighting_scale(&"actor_pool_chroma"), .65), "Reflected hue recipe round trip")
 	check(is_equal_approx(review._lighting_scale(&"actor_lamp_spread"), .65), "Lamp spread survives a recipe round trip")
 	check(is_equal_approx(review._lighting_scale(&"portable_shadow_grid"), .65), "Recipe restores shadow grid strength")
 	check(graphics._profile == woodland and graphics.quality == graphics.Quality.BALANCED,
@@ -1160,9 +1172,10 @@ func check_portable_recipe(map: Node3D) -> void:
 		and graphics._profile == MEADOW and graphics.quality == graphics.Quality.ESSENTIAL,
 		"Slider-only recipes keep their original behavior")
 	config.set_value("recipe", "version", 278)
+	config.erase_section_key("strengths", "actor_pool_chroma")
 	config.erase_section_key("strengths", "actor_lamp_spread")
 	check(config.save(recipe_path) == OK and review.load_lighting_mix(recipe_path) == OK
-		and review._lighting_scale(&"actor_lamp_spread") == 0., "Earlier recipes retain their original lamp reflection")
+		and review._lighting_scale(&"actor_pool_chroma") == 0. and review._lighting_scale(&"actor_lamp_spread") == 0., "Earlier recipes retain their original lamp reflection")
 	config.set_value("recipe", "version", 270)
 	config.erase_section_key("strengths", "portable_shadow_grid")
 	check(config.save(recipe_path) == OK and review.load_lighting_mix(recipe_path) == OK
