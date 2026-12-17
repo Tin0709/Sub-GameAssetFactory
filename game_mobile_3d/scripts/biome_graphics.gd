@@ -1061,7 +1061,9 @@ func _apply_pool_falloff(power: float) -> void:
 		# Match the old light on the ring of ground around the feet. Tighten
 		# the quartic window to avoid brightening distant grass on wide pools.
 		var pivot := minf(3.15, radius * .55)
-		radius -= minf(radius * .15, maxf(0., radius - 5.5)) * softness
+		var trim := _profile.player_pool_range_trim
+		trim = clampf(trim, 0., .15) if is_finite(trim) else .15
+		radius -= minf(radius * trim, maxf(0., radius - 5.5)) * softness
 		var original := 1. - pow(pivot / _pool_source_radius, 4.)
 		var adjusted := 1. - pow(pivot / radius, 4.)
 		gain = pow(original / adjusted, 2.) / pow(pivot, softness)
