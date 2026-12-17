@@ -18,8 +18,44 @@ func run() -> void:
 		await check_escape(gate, yaw)
 	if Engine.physics_ticks_per_second == 30:
 		await check_glancing_jump()
+	for mossy in [false, true]:
+		await check_hidden_torso(mossy)
 	print("CROWD_LEDGE failures=", failures)
 	quit(int(not failures.is_empty()))
+
+func check_hidden_torso(mossy: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	var player = lab.player
+	player.scripted_input = true
+	add_wall(lab, Vector3(0, 1, -5), Vector3(10, 2, 10), 0.0)
+	player._reset_map_actor_at(Vector3(0, 0.001, 0.54))
+	for frame in 3:
+		await physics_frame
+	var group := lab.get_node("Zombies")
+	if not group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, false, mossy):
+		failures.append("Spawn adult ledge chaser")
+		lab.free()
+		return
+	var actor := group.get_child(0) as ZOMBIE
+	actor.position = Vector3(0, 2.001, -0.73)
+	actor._target_aggressive = true
+	actor._last_seen_position = player.position
+	var head_only := false
+	var landed := false
+	for frame in Engine.physics_ticks_per_second * 4:
+		await physics_frame
+		head_only = head_only or actor._elevated_sight_only
+		landed = landed or (actor.is_on_floor() and actor.position.y < 0.05)
+		if actor.telegraph_serial > 0:
+			break
+	print("TORSO mossy=", mossy, " head_only=", head_only, " landed=", landed,
+		" position=", actor.position, " attacks=", actor.telegraph_serial)
+	if not head_only or not landed or actor.telegraph_serial == 0:
+		failures.append("Follow the visible head around the lip before attacking")
+	lab.free()
 
 func check_glancing_jump() -> void:
 	var lab := LAB.instantiate()

@@ -1346,6 +1346,14 @@ func _sample_target_sight(point: Vector3) -> void:
 func _can_see_elevated_head(point: Vector3) -> bool:
 	var rise := point.y - global_position.y
 	var eye_height := _body_height * LAB_ELEVATED_SIGHT_HEIGHT_RATIO
+	# An adult chasing downhill may still see the player's head over the
+	# lip. Use that sighting for a nearby landing, never for melee contact.
+	if not is_baby and _target_aggressive and rise < -eye_height \
+			and rise >= -LAB_LEDGE_HEIGHT - 2.0 * LAB_FLOOR_SLOP and is_on_floor() \
+			and (point - global_position).slide(Vector3.UP).length_squared() <= _melee_reach * _melee_reach \
+			and _target_on_platform():
+		return _sight_ray_clear(global_position + Vector3.UP * eye_height,
+			point + Vector3.UP * (HEIGHT * LAB_ELEVATED_SIGHT_HEIGHT_RATIO))
 	var min_rise := _live_capsule.radius if is_baby else eye_height
 	if rise <= min_rise or rise > LAB_LEDGE_HEIGHT + LAB_FLOOR_SLOP \
 			or not is_instance_valid(_corpse_floor) or not is_on_floor() or not _target_on_platform():
@@ -2289,9 +2297,14 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 			return _drop_velocity(delta)
 	# Allow contact slop at both ends of a two-block descent. Keep the
 	# stricter vertical reach check for windup and damage.
+	# Finish a committed descent even when the torso briefly clears the
+	# rim within the adult's two-block vertical reach.
+	var follow_down := not is_baby and (_elevated_sight_only or _drop_point.is_finite()) \
+			and drop > _body_height * LAB_ELEVATED_SIGHT_HEIGHT_RATIO
 	if in_lab and target_visible and in_approach_range \
-			and drop > _melee_reach and drop <= LAB_LEDGE_HEIGHT + 2.0 * LAB_FLOOR_SLOP \
-			and not _in_melee_height(height_delta) and _target_on_platform():
+			and drop <= LAB_LEDGE_HEIGHT + 2.0 * LAB_FLOOR_SLOP \
+			and (follow_down or (drop > _melee_reach and not _in_melee_height(height_delta))) \
+			and _target_on_platform():
 		var step := _step_down_velocity(point, delta)
 		if not step.is_zero_approx():
 			_face_target(step, delta)
