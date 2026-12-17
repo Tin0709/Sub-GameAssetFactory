@@ -129,6 +129,8 @@ var ai_profile := false
 var sight_ms: Array[float] = []
 var steering_ms: Array[float] = []
 var detour_ms: Array[float] = []
+var living_ms: Array[float] = []
+var corpse_ms: Array[float] = []
 var retry_ms: Array[float] = []
 var ai_ms: Array[float] = []
 var peer_chain_interval_ticks := 0
@@ -813,6 +815,8 @@ func start_phase(name: String) -> void:
 		sight_ms.clear()
 		steering_ms.clear()
 		detour_ms.clear()
+		living_ms.clear()
+		corpse_ms.clear()
 		retry_ms.clear()
 		ai_ms.clear()
 	frame_ms.clear()
@@ -899,6 +903,8 @@ func sample_physics_tail() -> void:
 			sight_ms.append(ProfiledZombie.sight_us / 1000.0)
 			steering_ms.append((ProfiledZombie.steering_us - ProfiledZombie.detour_us) / 1000.0)
 			detour_ms.append(ProfiledZombie.detour_us / 1000.0)
+			living_ms.append(ProfiledZombie.living_us / 1000.0)
+			corpse_ms.append(ProfiledZombie.corpse_us / 1000.0)
 			retry_ms.append(ProfiledZombie.retry_us / 1000.0)
 			ai_ms.append((ProfiledZombie.sight_us + ProfiledZombie.steering_us + ProfiledZombie.retry_us) / 1000.0)
 			ProfiledZombie.reset_tick()
@@ -1176,6 +1182,7 @@ func finish_phase() -> void:
 	if ai_profile:
 		print("POPULATION_AI ", JSON.stringify({
 			"cycle": cycle, "population": population, "phase": phase, "ticks": ai_ms.size(),
+			"living_actor_ms": stats(living_ms), "corpse_actor_ms": stats(corpse_ms),
 			"ai_ms": stats(ai_ms), "sight_ms": stats(sight_ms), "steering_ms": stats(steering_ms),
 			"detour_ms": stats(detour_ms), "retry_decision_ms": stats(retry_ms),
 			"sight_updates": ProfiledZombie.sight_samples, "detour_calls": ProfiledZombie.path_samples,

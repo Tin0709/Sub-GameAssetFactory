@@ -3,6 +3,8 @@ extends "res://scripts/mechanic_lab_zombie.gd"
 ## physics, animation, contact order and crowd retry schedule untouched.
 
 const RETRY_TYPES := [&"no_peer", &"single", &"pair", &"multiple"]
+static var living_us := 0
+static var corpse_us := 0
 static var sight_us := 0
 static var steering_us := 0
 static var detour_us := 0
@@ -18,6 +20,8 @@ var _retry_type := -1
 var _retry_heading := Vector3.ZERO
 
 static func reset_tick() -> void:
+	living_us = 0
+	corpse_us = 0
 	sight_us = 0
 	steering_us = 0
 	detour_us = 0
@@ -83,7 +87,13 @@ func _wait_for_walk_retry(destination: Vector3) -> bool:
 
 func _physics_process(delta: float) -> void:
 	_retry_type = -1
+	var dead_at_entry := health <= 0
+	var started := Time.get_ticks_usec()
 	super._physics_process(delta)
+	if dead_at_entry:
+		corpse_us += Time.get_ticks_usec() - started
+	else:
+		living_us += Time.get_ticks_usec() - started
 	if _retry_type >= 0:
 		attempts[_retry_type] += 1
 		var motion := get_position_delta().slide(Vector3.UP)
