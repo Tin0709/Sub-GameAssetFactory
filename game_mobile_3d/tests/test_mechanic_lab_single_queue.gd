@@ -45,8 +45,12 @@ func check_single_queue(baby: bool, corridor: bool) -> void:
 		failures.append("The queue lost pose samples or delayed the retry too long")
 	if corridor and skipped != 42:
 		failures.append("Expected six collision retries in the single-file corridor")
-	if not corridor and skipped > 36:
-		failures.append("Do not delay retries when a side route could open")
+	if not corridor:
+		if skipped > 36 or follower.position.z <= blocker.position.z or follower.telegraph_serial == 0:
+			failures.append("On open ground the follower should pass the blocker and attack")
+		lab.free()
+		await physics_frame
+		return
 	# Force the release off the normal retry boundary.
 	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / ZOMBIE.PACKED_WALK_RETRY_HZ))
 	if Engine.get_physics_frames() % stride == follower._crowd_slot % stride:
