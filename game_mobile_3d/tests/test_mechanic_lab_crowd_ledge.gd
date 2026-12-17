@@ -12,8 +12,43 @@ func run() -> void:
 			Engine.physics_ticks_per_second = rate
 	for gate in [false, true]:
 		await check_escape(gate)
+	if Engine.physics_ticks_per_second == 30:
+		await check_glancing_jump()
 	print("CROWD_LEDGE failures=", failures)
 	quit(int(not failures.is_empty()))
+
+func check_glancing_jump() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	var player = lab.player
+	player.scripted_input = true
+	add_wall(lab, Vector3(0, 1, -6), Vector3(12, 2, 12), 0.0)
+	player._reset_map_actor_at(Vector3(0, 0.001, 0.301))
+	for frame in 4:
+		await physics_frame
+	var group := lab.get_node("Zombies")
+	for xz in [Vector2(0.243, -0.049), Vector2(-0.472, 0.055)]:
+		if not group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, true):
+			failures.append("Spawn ledge guards")
+			lab.free()
+			return
+		var actor := group.get_child(-1) as ZOMBIE
+		actor.set_physics_process(false)
+		actor.position = Vector3(xz.x, 2.0, xz.y)
+	await physics_frame
+	player.requested_direction = Vector2.LEFT
+	player.requested_run = true
+	player.requested_jump = true
+	await physics_frame
+	player.requested_jump = false
+	print("GLANCE ", player.position, " ", player.velocity)
+	if not player.is_on_wall() or player.velocity.y <= 0.0:
+		failures.append("Exercise an actual rising contact at the lip")
+	if player.velocity.x > 0.01 or Vector2(player.velocity.x, player.velocity.z).length() > 8.01:
+		failures.append("Glancing contact must not reverse or boost horizontal takeoff")
+	lab.free()
 
 func check_escape(gate: bool) -> void:
 	var lab := LAB.instantiate()
