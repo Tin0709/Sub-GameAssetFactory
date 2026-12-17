@@ -172,6 +172,9 @@ func check_jade(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: 
 	var pixels := body.get_active_material(0) as StandardMaterial3D
 	check(pixels.albedo_texture.get_size() == Vector2(64, 64) and pixels.roughness_texture != null
 		and pixels.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST, "Jade retains the 64px skin and roughness")
+	# Each source scene has a different nape and side profile on the same rig.
+	var hair_triangles := {"Idle": 96, "Walk": 114, "Run": 82}
+	var idle_hair: Mesh
 	lab.reset_player()
 	for state in ["Idle", "Walk", "Run"]:
 		actor.requested_direction = Vector2.ZERO if state == "Idle" else Vector2.RIGHT
@@ -189,6 +192,11 @@ func check_jade(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: 
 				sash_samples.append(rig.get_bone_pose_rotation(rig.find_bone("SashLong")))
 		check(actor.active_clip == state and deltas(hair_samples) > 0.003 and deltas(sash_samples) > 0.003,
 			"Hair and ties animate in " + state)
+		check(hair.is_visible_in_tree() and hair.mesh.get_faces().size() == 3 * hair_triangles[state]
+			and uses_bone(hair, rig, &"J_Head") and uses_bone(hair, rig, &"HairFlow")
+			and hair.get_active_material(0) == pixels, "Jade uses her layered hair in " + state)
+		if state == "Idle":
+			idle_hair = hair.mesh
 		var head := rig.get_bone_global_pose(rig.find_bone("J_Head"))
 		for side in ["L", "R"]:
 			var eye := rig.get_bone_global_pose(rig.find_bone("J_" + side + "_EyeIris"))
@@ -203,6 +211,11 @@ func check_jade(lab: Node3D, picker: OptionButton, actor: CharacterBody3D, md2: 
 	picker.select(index)
 	picker.item_selected.emit(index)
 	check(actor.get_node("JadeAppearance") == jade and jade.is_processing(), "Selecting Jade reuses one rig")
+	for tick in 24:
+		await physics_frame
+		await process_frame
+	check(hair.mesh == idle_hair and jade.find_children("*", "MeshInstance3D", true, false).size() == 4,
+		"Jade returns to the cached idle hair with only one hair instance")
 
 
 func deltas(values: Array[Quaternion]) -> float:
