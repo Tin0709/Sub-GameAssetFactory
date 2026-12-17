@@ -4,14 +4,26 @@ extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 ## Descent and detour are subsets of steering. No GPU or phone FPS inference.
 ## --registered uses the Lab fixture whitelist. By default extra walls force native queries.
 ## --wide packs up to 100 inside normal sight range and audits simultaneous visible pursuit.
+## actor_us sums the timed zombie physics callbacks, including AI and instrumentation.
+## It excludes group work, engine steps outside those callbacks, camera audits and rendering.
 
 class Probe extends "res://tests/mechanic_lab_profiled_zombie.gd":
+	static var actor_us := 0
+	static var actor_ticks := 0
+	static var deferred_walks := 0
 	static var descent_us := 0
 	static var searches := 0
 	static var routes := 0
 	static var sight_rays := 0
 	static var tracking := 0
 	static var sampling_sight := false
+
+	func _physics_process(delta: float) -> void:
+		var start := Time.get_ticks_usec()
+		super._physics_process(delta)
+		actor_us += Time.get_ticks_usec() - start
+		actor_ticks += 1
+		deferred_walks += int(_skipped_blocked_step)
 
 	func _update_target_sight(delta: float, sample_ai: bool, position_now: Vector3, current_clip: StringName) -> void:
 		sampling_sight = true
@@ -93,6 +105,8 @@ func measure(count: int, gate: bool) -> void:
 		if (wide and frame >= 30) or (not wide and group.get_child(0)._target_aggressive):
 			break
 	Probe.reset_phase()
+	Probe.actor_ticks = 0
+	Probe.deferred_walks = 0
 	Probe.searches = 0
 	Probe.routes = 0
 	Probe.sight_rays = 0
@@ -100,6 +114,7 @@ func measure(count: int, gate: bool) -> void:
 	var full_ticks := 0
 	var peak_in_view := 0
 	var full_ai := []
+	var full_actor := []
 	var streak := 0
 	var longest := 0
 	var initial_attacks := PackedInt32Array()
@@ -108,11 +123,14 @@ func measure(count: int, gate: bool) -> void:
 		initial_attacks.append(actor.telegraph_serial)
 	var initial_health: float = lab.player_health
 	var data := {"ai": [], "sight": [], "steering": [], "detour": [], "descent": []}
+	data.actor = []
+	data.outside_ai = []
 	var dropped := false
 	player.requested_direction = Vector2.DOWN
 	player.requested_run = true
 	for frame in 240:
 		Probe.reset_tick()
+		Probe.actor_us = 0
 		Probe.tracking = 0
 		Probe.descent_us = 0
 		await physics_frame
@@ -130,9 +148,12 @@ func measure(count: int, gate: bool) -> void:
 			streak += 1
 			longest = maxi(longest, streak)
 			full_ai.append(Probe.sight_us + Probe.steering_us)
+			full_actor.append(Probe.actor_us)
 		else:
 			streak = 0
 		data.ai.append(Probe.sight_us + Probe.steering_us)
+		data.actor.append(Probe.actor_us)
+		data.outside_ai.append(Probe.actor_us - Probe.sight_us - Probe.steering_us)
 		data.sight.append(Probe.sight_us)
 		data.steering.append(Probe.steering_us)
 		data.detour.append(Probe.detour_us)
@@ -144,6 +165,8 @@ func measure(count: int, gate: bool) -> void:
 			player.requested_direction = Vector2.ZERO
 	if not dropped or peak_tracking == 0 or Probe.sight_samples != count * 240 or group.get_child_count() != count:
 		failures.append("Incomplete workload")
+	if Probe.actor_ticks != count * 240 or data.outside_ai.min() < 0:
+		failures.append("Actor and AI measurements must cover the same physics callbacks")
 	var attackers := 0
 	var swings := 0
 	for i in actors.size():
@@ -154,10 +177,12 @@ func measure(count: int, gate: bool) -> void:
 		failures.append("Expected sustained full pursuit and combat in the 100-zombie case")
 	if wide:
 		print("WIDE gate=", gate, " peak_in_view_tracking=", peak_in_view, " full_ticks=", full_ticks,
-			" longest_ticks=", longest, " full_ai_mean_p95_max_us=", stats(full_ai) if full_ticks else [])
+			" longest_ticks=", longest, " full_ai_mean_p95_max_us=", stats(full_ai) if full_ticks else [],
+			" full_actor_mean_p95_max_us=", stats(full_actor) if full_ticks else [])
 	for key in data:
 		data[key] = stats(data[key])
 	print("LEDGE_CPU n=", count, " gate=", gate, " searches=", Probe.searches,
+		" actor_ticks=", Probe.actor_ticks, " deferred_walks=", Probe.deferred_walks,
 		" registered=", registered, " sight_rays=", Probe.sight_rays, " peak_tracking=", peak_tracking,
 		" routes=", Probe.routes, " attackers=", attackers, " swings=", swings, " damage=", initial_health - lab.player_health,
 		" mean_p95_max_us=", JSON.stringify(data))
