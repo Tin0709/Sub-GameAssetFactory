@@ -31,7 +31,10 @@ var _phase := 0.0
 var _previous := 0.0
 var _drop_age := -1.0
 var _drop_pose: Transform3D
-var _floor_y := 0.0
+const DROP_CLEARANCE := 0.09
+var _drop_center: Vector3
+var _drop_axis: Vector3
+var _drop_bounds: Array[AABB] = []
 
 func setup(actor: Node, mount: MeshInstance3D, index: int) -> void:
 	_mount = mount
@@ -102,12 +105,39 @@ func clear() -> void:
 	_drop_age = -1.0
 	set_process(false)
 
-func advance(phase: float, floor_y: float) -> void:
+func set_arena_bounds(bounds: Array[AABB]) -> void:
+	_drop_bounds.clear()
+	for box in bounds:
+		_drop_bounds.append(box.grow(DROP_CLEARANCE))
+
+func _advance_drop(delta: float) -> void:
+	# Keep the original ballistic curve, integrating only the distance since
+	# the last draw. A wall can stop lateral travel without stopping the fall.
+	var next := _drop_center + _drop_axis * (1.45 * delta)
+	next.y -= delta * (1.45 + 10.0 * (2.0 * _drop_age + delta))
+	for box in _drop_bounds:
+		if next.y >= box.end.y or next.x <= box.position.x or next.x >= box.end.x \
+				or next.z <= box.position.z or next.z >= box.end.z:
+			continue
+		if _drop_center.y >= box.end.y:
+			next.y = box.end.y
+		elif _drop_center.x <= box.position.x:
+			next.x = box.position.x
+		elif _drop_center.x >= box.end.x:
+			next.x = box.end.x
+		elif _drop_center.z <= box.position.z:
+			next.z = box.position.z
+		elif _drop_center.z >= box.end.z:
+			next.z = box.end.z
+	_drop_center = next
+	_drop_center.y = maxf(DROP_CLEARANCE, _drop_center.y)
+	_drop_age += delta
+
+func advance(phase: float) -> void:
 	if _parts == null:
 		return
 	_previous = _phase
 	_phase = phase
-	_floor_y = floor_y
 	if phase >= START and _previous < START:
 		set_process(true)
 	elif phase <= 0.0 and _previous > 0.0:
@@ -139,17 +169,15 @@ func _process(delta: float) -> void:
 	else:
 		if _drop_age < 0.0:
 			_drop_pose = _old.global_transform if _old.visible else in_hand
+			_drop_center = _drop_pose * _parts.pivot
+			_drop_axis = _drop_pose.basis.x.normalized()
 			_drop_age = 0.0
 			_old.show()
-		_drop_age += delta
+		_advance_drop(delta)
 		if _drop_age < FADE:
-			var at := _drop_pose * _parts.pivot
-			at += normal * (_drop_age * 1.45)
-			at.y = maxf(_floor_y + 0.09, at.y - _drop_age * (1.45 + 10.0 * _drop_age))
-			var axis := _drop_pose.basis.x.normalized()
-			var turn := _drop_pose.basis.rotated(axis, 7.0 * _drop_age)
+			var turn := _drop_pose.basis.rotated(_drop_axis, 7.0 * _drop_age)
 			turn = turn.scaled(Vector3.ONE * (1.0 - smoothstep(0.2, FADE, _drop_age)))
-			_old.global_transform = Transform3D(turn, at - turn * _parts.pivot)
+			_old.global_transform = Transform3D(turn, _drop_center - turn * _parts.pivot)
 		else:
 			_old.hide()
 		if t < RETURN:

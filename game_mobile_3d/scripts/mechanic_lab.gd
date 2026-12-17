@@ -1210,7 +1210,9 @@ func _load_weapon(index: int) -> bool:
 		_rifle = candidate
 		_rifle.name = "FieldSet"
 		$CombatEffects.add_child(_rifle)
-		_rifle.fx.set_arena_bounds($ArenaFixtures.active_bounds())
+		var bounds: Array[AABB] = $ArenaFixtures.active_bounds()
+		_rifle.fx.set_arena_bounds(bounds)
+		_rifle.reload_visual.set_arena_bounds(bounds)
 		return true
 	if index == Weapon.SABRE or (index == Weapon.SWORD and _sword_mesh != null) \
 			or (index == Weapon.CURVED_GREATSWORD and not _curved_profile.is_empty()):
@@ -1885,6 +1887,7 @@ func _select_arena_layout(index: int) -> bool:
 		$Zombies.set_lab_spawn_obstacles(bounds, fixtures.get_children())
 		if _rifle != null:
 			_rifle.fx.set_arena_bounds(bounds)
+			_rifle.reload_visual.set_arena_bounds(bounds)
 		if _lab_grass != null:
 			_lab_grass.refresh_caps(fixtures)
 		if _zombie_step_dust != null:

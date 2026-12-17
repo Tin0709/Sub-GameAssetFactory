@@ -329,8 +329,7 @@ func advance(actor, delta: float) -> void:
 	face.apply(delta, action != "reload" and (actor.combat_requested or held), _shot_age)
 	sync_mount()
 	if action == "reload":
-		reload_visual.advance(reload_time / _reload_duration if reload_time >= 0.0 else 0.0,
-			actor.global_position.y if actor._grounded else 0.0)
+		reload_visual.advance(reload_time / _reload_duration if reload_time >= 0.0 else 0.0)
 	if firing:
 		_fire(actor)
 
