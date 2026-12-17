@@ -775,6 +775,12 @@ func check_player_pool(map: Node3D) -> void:
 	if lamp == null:
 		return
 	check_mist_blockers(map.geometry, lamp.global_position)
+	var turf := review._settings._widgets.get("lantern_grass_tone") as HSlider
+	check(turf != null and turf.editable and map.look._turf_pool_weight > 0., "Woodland enables turf lamp control")
+	if turf == null:
+		return
+	turf.value = .35
+	check(is_equal_approx(map.look._turf_pool_weight, .35), "Turf slider reaches the material binding")
 	check(graphics._mist._lantern_grid().size() == 592, "Full quality provides terrain for mist shadows")
 	check(lamp.omni_shadow_mode == OmniLight3D.SHADOW_DUAL_PARABOLOID
 		and lamp.basis.z.is_equal_approx(Vector3.BACK), "Imported map keeps the default shadow projection")
@@ -928,9 +934,11 @@ func check_player_pool(map: Node3D) -> void:
 	graphics.refresh_player_pool()
 	check(not lamp.shadow_enabled and map.get_viewport().positional_shadow_atlas_size == atlas,
 		"Existing local shadow casters keep their original atlas")
+	check(map.look._turf_header.w == 0., "Turf releases blockers when another caster owns the atlas")
 	other.free()
 	graphics.refresh_player_pool()
 	check(lamp.shadow_enabled, "The player can resume terrain shadows after the other light exits")
+	check(map.look._turf_header.w > 0., "Turf shadows resume with the atlas")
 	check(energy > 0. and lamp.global_position.is_equal_approx(map.presentation.player_position() + Vector3.UP * 2.71),
 		"Pool follows the rendered position, independent of the map origin")
 	shade.value = 0.
@@ -942,25 +950,32 @@ func check_player_pool(map: Node3D) -> void:
 	slider.value = 0.
 	slider.drag_ended.emit(true)
 	check(not lamp.visible and not lamp.shadow_enabled, "Zero intensity removes the light and its shadows")
+	check(not turf.editable and map.look._turf_pool_weight == 0., "Lamp off locks turf tone")
 	check(graphics._mist_sample.player_light_weight == 0. and graphics._mist._radius > 0.,
 		"Zero lamp strength clears scatter without a zero falloff denominator")
 	review._settings._undo_last()
 	check(lamp.visible and lamp.shadow_enabled and is_equal_approx(lamp.light_energy, energy), "Undo restores both")
+	check(turf.editable and is_equal_approx(turf.value, .35) and is_equal_approx(map.look._turf_pool_weight, .35),
+		"Undo restores the previous grass response")
 	graphics.set_quality(graphics.Quality.BALANCED)
 	check(lamp.visible and not lamp.shadow_enabled and not shade.editable, "Balanced uses the unshadowed pool")
 	check(soft != null and soft.editable and lamp.light_energy == energy and lamp.omni_attenuation == 0.,
 		"Balanced also bounds the pool without extra lights")
 	check(graphics._mist_sample.player_light_weight > 0., "Balanced uses the same mist emitter")
 	check(graphics._mist._lantern_grid().is_empty(), "Balanced does not request terrain samples")
+	check(turf.editable and map.look._turf_header.w == 0., "Balanced retains tint without blockers")
 	if ground != null:
 		check(ground._player_pool_gain == 0., "Balanced skips extra ground visibility rays")
 	graphics.set_quality(graphics.Quality.ESSENTIAL)
 	check(not lamp.visible and not slider.editable, "Essential skips player lighting")
+	check(not turf.editable and map.look._turf_pool_weight == 0., "Essential releases turf palette")
 	check(air != null and not air.editable and not graphics._mist.visible, "Essential skips the mist emitter")
 	graphics.set_quality(graphics.Quality.FULL)
 	graphics.set_profile(MEADOW)
 	check(not lamp.visible and not lamp.shadow_enabled and not slider.editable, "No curve means no player light")
 	check(soft != null and not soft.editable, "No pool softness on neutral biome")
+	check(not turf.editable and map.look._turf_pool_weight == 0., "Neutral biome releases turf palette")
+	turf.value = 1.
 	check(balance != null and not balance.editable and air != null and not air.editable, "Neutral biome leaves night controls inactive")
 	graphics.set_profile(profile)
 	map.set_review_view("overview")
