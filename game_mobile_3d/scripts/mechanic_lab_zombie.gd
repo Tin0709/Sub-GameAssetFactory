@@ -749,13 +749,13 @@ func _physics_process(delta: float) -> void:
 		travel = _integrate_knockback(delta)
 	if controlled_time > 0.000001:
 		travel += _chase_velocity(controlled_time, in_lab, sample_ai, position_now, current_clip) * (controlled_time / delta)
-	velocity.x = travel.x
-	velocity.z = travel.z
 	var was_grounded := is_on_floor()
-	if was_grounded:
-		velocity.y = 0.0
-	else:
-		velocity += get_gravity() * _gravity_scale(ZOMBIE_GRAVITY) * delta
+	# Commit the complete request once before querying crowd contacts.
+	var requested := Vector3(travel.x, 0.0, travel.z)
+	if not was_grounded:
+		requested.y = velocity.y
+		requested += get_gravity() * _gravity_scale(ZOMBIE_GRAVITY) * delta
+	velocity = requested
 	var crowd_walking := crowd and not pushed and controlled_time == delta and not travel.is_zero_approx() \
 		and (animation.current_animation in WALK_STEP_NOTIFIES or (_standing_while_blocked and _gait_requested))
 	var destination := Vector3.ZERO
@@ -767,7 +767,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				destination = _chase_detour if _chase_detour.is_finite() else _last_seen_position
 	_skipped_blocked_step = false
-	if crowd_walking and _blocked_walk and is_on_floor() and (_target_aggressive or _blocking_zombie_id != 0):
+	if crowd_walking and _blocked_walk and was_grounded and (_target_aggressive or _blocking_zombie_id != 0):
 		# Spread collision retries across zombies. Keep animation and pose history
 		# on the full physics clock, including frames without a movement query.
 		_skipped_blocked_step = _wait_for_walk_retry(destination)
