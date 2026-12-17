@@ -338,10 +338,14 @@ func _present_debris(fraction: float) -> void:
 	_debris.visible = count > 0
 
 func set_arena_bounds(bounds: Array[AABB]) -> void:
+	var removed := bounds.size() < _arena_bounds.size()
 	_arena_bounds = bounds
+	if not removed:
+		return
 	# Resume falling when a supporting platform is removed mid-effect.
 	for item in _pool:
-		if item.age < LIFE and item.bounce >= 2 and item.position.y > item.floor_y + 0.01:
+		if item.age < LIFE and item.bounce >= 2 and item.position.y > item.floor_y + 0.01 \
+				and not _crosses_fixture(item.position, item.position + Vector3.DOWN * 0.08):
 			item.bounce = 1
 			item.velocity = Vector3.ZERO
 

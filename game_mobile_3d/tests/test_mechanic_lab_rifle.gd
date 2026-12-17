@@ -124,9 +124,32 @@ func check_casing_surfaces() -> void:
 					break
 			check(corner.position.y < 0.06 and corner.position.x > -3.75 and corner.position.z > -4.5,
 				"casing clears corner mode=%d hz=%d point=%s" % [mode, hz, corner.position])
+	fx._debris_mode = 0
+	fx.clear()
+	equip(lab.Weapon.COPPER)
+	lab.reset_player()
+	lab.player.global_position = Vector3(-0.5, 1.01, -3)
+	await ticks(6)
+	check(lab.player.is_on_floor() and lab.player.global_position.y > 0.99, "Copper starts on step")
+	var slot: int = fx._cursor
+	var before: int = fx.emitted
+	key(KEY_E, true)
+	await ticks(1)
+	key(KEY_E, false)
+	await ticks(39)
+	var casing = fx._pool[slot]
+	check(fx.emitted == before + 1 and casing.position.x > -0.3 and casing.position.y < 0.25,
+		"Copper casing falls past the platform edge " + str(casing.position))
+	var resting = fx._pool[slot]
+	resting.age = 0.2
+	resting.bounce = 2
+	resting.position = Vector3(-1.5, 1.035, -3)
+	lab.player.global_position = Vector3.ZERO
+	check(lab._select_arena_layout(0), "remove step during casing lifetime")
+	await ticks(4)
+	check(resting.bounce < 2 and resting.position.y < 1.035, "removed platform releases resting casing")
 	fx._debris_mode = initial_mode
 	fx.clear()
-	lab._select_arena_layout(0)
 
 func check_field_set() -> void:
 	var labels := ["Flint", "Copper", "Birch", "Moss", "Slate"]
