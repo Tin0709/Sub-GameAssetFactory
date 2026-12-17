@@ -967,6 +967,8 @@ func set_weather(overcast: float, seconds: float = 2.5) -> void:
 		refresh()
 
 func _process(delta: float) -> void:
+	if _belt != null and _belt.lit:
+		_world.showcase._update_glass_zoom(_belt, _profile)
 	var weather_changed := _weather.advance(delta) and _profile.overcast != null
 	# Setting the hour refreshes lighting, mist and the finish with the latest weather.
 	if _cycle and _world.look.stage == 2:

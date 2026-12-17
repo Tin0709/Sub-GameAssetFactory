@@ -5665,7 +5665,7 @@ func _stone_day_sky_editable() -> bool:
 const LampMasks = preload("res://scripts/world_map_lamp_masks.gd")
 var _glass_banks := {}
 
-func _update_glass_zoom() -> void:
+func _update_glass_zoom(portable: Node3D = null, profile = _biome_profile) -> void:
 	var viewport := get_viewport()
 	var camera := viewport.get_camera_3d()
 	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
@@ -5673,10 +5673,13 @@ func _update_glass_zoom() -> void:
 	var size: Vector2i = viewport.size
 	var pixels := float(size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else size.x)
 	var weight := 1. - smoothstep(13., 28., pixels * viewport.scaling_3d_scale / camera.size)
-	var target := roundi(LampMasks.STEPS * weight * clampf(_lighting_scale(&"lamp_highlights"), 0., 1.)) if _biome_profile != null and _biome_profile.lamp_highlight_compression > 0. else 0
-	if _glass_banks.is_empty() and (_biome_profile == null or _biome_profile.lamp_highlight_compression <= 0.):
+	var target := roundi(LampMasks.STEPS * weight * clampf(_lighting_scale(&"lamp_highlights"), 0., 1.)) if profile != null and profile.lamp_highlight_compression > 0. else 0
+	if _glass_banks.is_empty() and (profile == null or profile.lamp_highlight_compression <= 0.):
 		return
-	if is_instance_valid(_kai_skin) and _kai_skin.visible and _kai_skin._lantern != null:
+	if portable != null:
+		for mat in portable._emission_materials:
+			_set_glass_mask(mat, target, .24)
+	elif is_instance_valid(_kai_skin) and _kai_skin.visible and _kai_skin._lantern != null:
 		_set_glass_mask(_kai_skin._lantern.get_active_material(0), target, .31)
 	elif level.player.lantern != null:
 		for mat in level.player.lantern._emission_materials:
