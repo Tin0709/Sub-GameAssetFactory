@@ -277,13 +277,21 @@ func _space_ledge_models(walker: Zombie, point: Vector3, radius: float) -> void:
 			if not _ledge_cells.has(cell):
 				continue
 			for peer: Vector4 in _ledge_cells[cell]:
-				var gap := Vector2(point.x - peer.x, point.z - peer.z)
-				var span := radius + peer.w
-				if absf(point.y - peer.y) > 0.12 or gap.length_squared() >= (span - LEDGE_OVERLAP_TOLERANCE) ** 2:
+				# Reject distant neighbors before building vectors or taking a square root.
+				var dx := point.x - peer.x
+				var limit := radius + peer.w - LEDGE_OVERLAP_TOLERANCE
+				if absf(dx) >= limit:
+					continue
+				var dz := point.z - peer.z
+				if absf(dz) >= limit or absf(point.y - peer.y) > 0.12:
+					continue
+				var d2 := dx * dx + dz * dz
+				if d2 >= limit * limit or d2 <= 0.0:
 					continue
 				var other: Zombie = _ledge_walkers.get(Vector3(peer.x, peer.y, peer.z))
 				if is_instance_valid(other) and other.health > 0:
-					var shift := gap.normalized() * ((span - gap.length()) * 0.5)
+					var distance := sqrt(d2)
+					var shift := Vector2(dx, dz) * ((radius + peer.w - distance) * 0.5 / distance)
 					walker.add_ledge_shift(shift)
 					other.add_ledge_shift(-shift)
 
