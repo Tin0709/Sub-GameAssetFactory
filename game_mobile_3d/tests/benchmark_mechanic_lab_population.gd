@@ -191,9 +191,12 @@ func run() -> void:
 		)
 		# The OS can already have focused the window before _initialize.
 		# Do not mix foreground and background pacing in an unattended run.
+		var previous_cap := Engine.max_fps
+		Engine.max_fps = 30
 		var deadline := Time.get_ticks_msec() + 45000
 		while root.has_focus() and Time.get_ticks_msec() < deadline:
 			await create_timer(0.1).timeout
+		Engine.max_fps = previous_cap
 		if root.has_focus():
 			printerr("Unfocused trial could not establish background focus state")
 			quit(2)
