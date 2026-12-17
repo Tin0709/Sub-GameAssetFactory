@@ -2233,11 +2233,9 @@ func _find_step_down(point: Vector3, retry: bool) -> Vector3:
 		offsets.append(flank)
 		offsets.append(-flank)
 		# At an oblique lip, the player-centered flank can land on a peer.
-		# Sidestep from our own position only while already in approach
-		# range and clear of the player. Reuse the shaft and return sweeps.
-		var distance_sq := separation.length_squared()
-		if distance_sq > close * close and distance_sq <= _melee_approach * _melee_approach \
-				and not is_on_wall():
+		# Sidestep even when directly above the player's shoulder, where
+		# waiting on the lip can block their takeoff. Keep all shaft checks.
+		if separation.length_squared() <= _melee_approach * _melee_approach and not is_on_wall():
 			offsets.append(separation + flank)
 			offsets.append(separation - flank)
 	for index in offsets.size():

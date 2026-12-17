@@ -503,7 +503,17 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		velocity.y += TAKEOFF_LIFT * (remaining * remaining - after * after) / delta
 	var launching := _jump_stage == "JumpTakeoff" and velocity.y > 0.0 and not intent.is_zero_approx()
 	var planar_before := Vector2(velocity.x, velocity.z) if launching else Vector2.ZERO
+	var incoming_speed := Vector2(velocity.x, velocity.z).length()
 	move_and_slide()
+	# Keep some momentum around a living shoulder while rising, only
+	# along a resolved slide that still advances in the input direction.
+	if velocity.y > 0.0 and not intent.is_zero_approx() and _has_crowd_wall_contact():
+		var outgoing := Vector2(velocity.x, velocity.z)
+		var speed := outgoing.length()
+		if outgoing.dot(intent) > 0.01 and speed < incoming_speed:
+			outgoing *= lerpf(speed, incoming_speed, 0.5) / speed
+			velocity.x = outgoing.x
+			velocity.z = outgoing.y
 	# The actor skips its midpoint correction on ceiling contact. Discard
 	# extra sweep lift and keep only ballistic speed after clearing a mob.
 	if is_on_ceiling() and is_finite(rise_limit):
