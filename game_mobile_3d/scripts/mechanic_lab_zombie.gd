@@ -2242,7 +2242,7 @@ func _find_step_down(point: Vector3, retry: bool) -> Vector3:
 			offsets.append(separation - flank)
 			# Allow the first wave to clear before using a diagonal exit
 			# from directly overhead in a narrow corridor.
-			if _drop_retries >= 2 and separation.length_squared() <= _player_clearance() ** 2:
+			if _drop_retries >= 4 and separation.length_squared() <= _player_clearance() ** 2:
 				offsets.append((forward + side) * close)
 				offsets.append((forward - side) * close)
 	for index in offsets.size():
@@ -2266,6 +2266,13 @@ func _find_step_down(point: Vector3, retry: bool) -> Vector3:
 			# Living neighbors can move or be skirted on the lower floor.
 			_lab_path_sweep.transform = _lab_path_sweep.transform.translated(down)
 			_lab_path_sweep.collision_mask = LEVEL_COLLISION_MASK
+			if index >= 7:
+				# Reserve diagonal approaches for constricted terrain. In open
+				# space they funnel several chasers through the same head.
+				var center := point.lerp(destination, 0.5) + Vector3.UP * _live_capsule.radius
+				var lateral := offsets[index].cross(Vector3.UP).normalized() * _melee_approach
+				if _sight_ray_clear(center - lateral, center + lateral):
+					continue
 			if _lab_path_fraction(space, point - destination) < 1.0:
 				continue
 		# A clear shaft still needs solid terrain at the player's elevation.

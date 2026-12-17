@@ -187,14 +187,21 @@ func check_oblique_landing(corridor := false) -> void:
 		for x in [-0.78, 0.78]:
 			add_wall(lab, Vector3(x, 0.7, 0.6), Vector3(0.4, 1.4, 1.2), 0.0)
 	var landed := false
+	var initial_health: int = lab.player_health
 	for frame in Engine.physics_ticks_per_second * 3:
 		await physics_frame
-		if chaser.is_on_floor() and chaser.position.y < 0.01:
+		# A glancing slide can reach the 1.4 m side step. Require a real
+		# melee contact from terrain, never a windup on a living support.
+		var below_lip := chaser.position.y < (1.41 if corridor else 0.01)
+		if below_lip and chaser.is_on_floor() and not chaser._on_living_support():
 			landed = true
-		if chaser.telegraph_serial > 0:
+		if chaser.telegraph_serial > 0 and not landed:
+			failures.append("Premature swing above the exit")
+			break
+		if lab.player_health < initial_health:
 			break
 	print("OBLIQUE landed=", landed, " at=", chaser.position, " attacks=", chaser.telegraph_serial)
-	if not landed or chaser.telegraph_serial == 0:
+	if not landed or chaser.telegraph_serial == 0 or lab.player_health >= initial_health:
 		failures.append("Walk around the occupied landing before starting the attack")
 	lab.free()
 
