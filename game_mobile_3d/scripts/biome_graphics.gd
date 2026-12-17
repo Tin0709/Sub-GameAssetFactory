@@ -1060,6 +1060,29 @@ func _apply_pool_falloff(power: float) -> void:
 	_player_pool.light_energy = power * gain
 
 
+var _belt: Node3D
+var _belt_checked := false
+
+func _sync_belt(power: float) -> void:
+	if not OS.has_feature("editor"):
+		return
+	if _profile.cuboid_lantern and not _belt_checked and _mobile_renderer:
+		_belt_checked = true
+		var rig := _world.player.get_node_or_null("Visual/Model/Player_Cuboid_Rig/Skeleton3D") as Skeleton3D
+		if rig != null:
+			_belt = preload("res://scripts/world_map_player_lantern.gd").new()
+			add_child(_belt)
+			_belt.setup(_world.player, rig)
+			if not _belt.ready_private:
+				_belt.free()
+				_belt = null
+	if _belt == null:
+		return
+	var glow := smoothstep(0., .16, power / maxf(.001, _profile.player_pool_energy))
+	_belt.set_lit(_profile.cuboid_lantern and glow > 0.)
+	_belt.set_emission_gain(_world.showcase.LANTERN_EMISSION_GAIN * glow,
+		_profile.lamp_highlight_compression * _world.showcase._lighting_scale(&"lamp_highlights"))
+
 func _update_player_pool(hour: float) -> void:
 	var power := 0.
 	if _mobile_renderer and _profile.player_pool_by_hour != null and quality != Quality.ESSENTIAL \
@@ -1070,6 +1093,7 @@ func _update_player_pool(hour: float) -> void:
 		if is_finite(_profile.player_pool_contrast_gain) and _profile.player_pool_contrast_gain != 1.:
 			power *= lerpf(1., clampf(_profile.player_pool_contrast_gain, 0., 2.),
 				_world.showcase._lighting_scale(&"portable_moon_balance"))
+	_sync_belt(power if is_finite(power) else 0.)
 	_leaf_lamp_strength = 0.
 	if not is_finite(power) or power <= 0.:
 		_pool_source_power = 0.
