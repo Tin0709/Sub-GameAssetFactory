@@ -1088,7 +1088,11 @@ func _sync_belt(power: float) -> void:
 				_belt = null
 	if _belt == null:
 		return
-	var glow := smoothstep(0., .16, power / maxf(.001, _profile.player_pool_energy))
+	var relative_power := power / maxf(.001, _profile.player_pool_energy)
+	# Legacy cuboid presets used a fixed 16% ramp. Keep it for unset profiles.
+	var fade := _profile.lantern_glass_fade_below
+	var glow := _profile.lantern_glass_scale(relative_power) if is_finite(fade) and fade > 0. \
+		else smoothstep(0., .16, relative_power)
 	_belt.set_lit(_profile.cuboid_lantern and glow > 0.)
 	_belt.set_emission_gain(_world.showcase.LANTERN_EMISSION_GAIN * glow,
 		_profile.lamp_highlight_compression * _world.showcase._lighting_scale(&"lamp_highlights"))
