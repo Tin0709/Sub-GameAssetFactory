@@ -1006,8 +1006,9 @@ func _update_walk_blocker(destination: Vector3) -> void:
 	var peer: CharacterBody3D
 	# One slide result can contain both side contacts as well as the floor.
 	# Prefer recent contacts when tracking changes in a jam.
-	for i in range(get_slide_collision_count() - 1, -1, -1):
-		var slide := get_slide_collision(i)
+	var slides := get_slide_collision_count()
+	for i in slides:
+		var slide := get_slide_collision(slides - 1 - i)
 		for contact in slide.get_collision_count():
 			var other := slide.get_collider(contact) as CharacterBody3D
 			if other == null or other == blocker or other == peer or other.get_parent() != crowd_group \
@@ -1673,19 +1674,26 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 	var peer_normal := Vector3.ZERO
 	# Preserve the priority of each slide's main contact. A compound slide
 	# may also hold the other peer or wall face needed to find a flank.
-	for start_contact: int in [0, 1]:
-		for i in get_slide_collision_count():
+	var slides := get_slide_collision_count()
+	var has_secondary := false
+	var group := get_parent()
+	var floor_body := _corpse_floor.get_parent()
+	for start_contact in 2:
+		if start_contact == 1 and not has_secondary:
+			break
+		for i in slides:
 			var collision := get_slide_collision(i)
 			var count := collision.get_collision_count()
+			has_secondary = has_secondary or count > 1
 			var limit := mini(1, count) if start_contact == 0 else count
 			for contact in range(start_contact, limit):
 				var obstacle := collision.get_collider(contact) as CollisionObject3D
-				var living_blocker := obstacle is CharacterBody3D and obstacle.get_parent() == get_parent() \
+				var living_blocker := obstacle is CharacterBody3D and obstacle.get_parent() == group \
 					and (obstacle.collision_layer & LIVING_ZOMBIE_LAYER) != 0
 				var fixed_blocker: bool = obstacle is StaticBody3D or (obstacle is RigidBody3D and obstacle.freeze)
 				var normal := collision.get_normal(contact).slide(Vector3.UP)
 				if (not fixed_blocker and not living_blocker) \
-						or obstacle == _corpse_floor.get_parent() or normal.dot(offset) >= -0.1:
+						or obstacle == floor_body or normal.dot(offset) >= -0.1:
 					continue
 				var trying_second := first_blocker != null
 				if trying_second:
