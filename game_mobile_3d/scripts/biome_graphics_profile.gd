@@ -429,6 +429,14 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Restore part of the diffuse shadow band lost to bloom prefiltering. X is normalized hour.
 @export var adaptive_bloom_shadow_support_by_hour: Curve
 @export_range(0., 2., .01) var adaptive_bloom_spread := .82
+## Night multipliers for bloom energy, spread and local response. Neutral on legacy maps.
+@export var night_bloom_balance := Vector3.ONE
+
+func bloom_balance_at(weight: float) -> Vector3:
+	if not night_bloom_balance.is_finite() or not is_finite(weight):
+		return Vector3.ONE
+	return Vector3.ONE.lerp(night_bloom_balance.clampf(0., 2.), clampf(weight, 0., 1.))
+
 
 @export_group("Day and night")
 @export_range(0., 24.) var start_hour := 12.

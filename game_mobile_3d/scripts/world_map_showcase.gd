@@ -1240,7 +1240,8 @@ func set_coupled_bloom(value:bool)->void:
 		var enabled:bool=value and forest_active() and atmosphere_review in ["haze","combined"]
 		level.look._exposure_effect.set_air_bloom(enabled)
 		var local_response := _lighting_scale(&"bloom_local_response") * local_exposure_mix_scale()
-		level.look._exposure_effect.set_bloom_local_response(local_response if enabled else 0.)
+		var balance := _biome_profile.bloom_balance_at(_night_glare_weight()) if _biome_profile != null else Vector3.ONE
+		level.look._exposure_effect.set_bloom_local_response(minf(1., local_response * balance.z) if enabled else 0.)
 		var dark_phase := maxf(moonlight_weight(hour), .45 * _twilight_window())
 		var prefilter := _lighting_scale(&"night_bloom_prefilter") * dark_phase
 		level.look._exposure_effect.set_bloom_prefilter(prefilter if enabled and atmosphere_review == "combined" else 0.)
@@ -1248,10 +1249,10 @@ func set_coupled_bloom(value:bool)->void:
 		# Keep the original main Bloom control and allow it to turn the contribution off.
 		var strength := lerpf(1.0, 1.7, night_soft_bloom_weight())
 		var twilight := twilight_soft_bloom_weight()
-		strength *= lerpf(1.0, 1.35, twilight)
+		strength *= lerpf(1.0, 1.35, twilight) * balance.x
 		level.look._exposure_effect.set_air_bloom_response(response * _lighting_scale(&"bloom") * strength if enabled else response)
 		var spread := lerpf(1., _lighting_scale(&"bloom_spread"), PHASE_FINISH.phase_weight(hour)) if enabled else 1.
-		level.look._exposure_effect.set_air_bloom_spread(spread * lerpf(1.0, 1.6, twilight) * lerpf(1.0, .84, _night_glare_weight()))
+		level.look._exposure_effect.set_air_bloom_spread(spread * lerpf(1.0, 1.6, twilight) * lerpf(1.0, .84, _night_glare_weight()) * balance.y)
 		var shape_weight:float=phase_finish.phase_weight(hour)if phase_finish!=null and phase_finish.requested else 0.
 		if level.look._exposure_effect.has_method("set_bloom_shape"):
 			level.look._exposure_effect.set_bloom_shape(source_bloom_shape and enabled and coherent_bloom,shape_weight)
