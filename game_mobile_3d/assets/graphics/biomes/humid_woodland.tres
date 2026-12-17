@@ -250,6 +250,7 @@ lantern_terrain_shadow = 0.86
 actor_player_pool_return = 0.5
 actor_lamp_spread = 0.85
 actor_lamp_side_return = 0.95
+actor_pool_chroma = 0.8
 cuboid_lantern = true
 lamp_highlight_compression = 0.30
 keep_unlit_fixtures = true
