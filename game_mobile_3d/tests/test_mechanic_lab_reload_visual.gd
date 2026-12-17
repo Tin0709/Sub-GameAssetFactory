@@ -57,6 +57,38 @@ func exercise(slot: int, running: bool) -> void:
 	print("RELOAD ", label, " running=", running, " max gap=", gap)
 	player.requested_direction = Vector2.ZERO
 
+func check_drop_path() -> void:
+	lab._select_weapon(lab.Weapon.COPPER)
+	lab.reset_player()
+	await ticks(6)
+	check(lab._select_arena_layout(3), "step for loose magazine")
+	var v = lab.player.rifle.reload_visual
+	var source: Transform3D = v._presenter.display_meshes[v._index]
+	for hz in [30, 60, 120]:
+		for sample in [
+			[Vector3(-2, 1.7, -3), Vector3.RIGHT, Vector3(-1.565, 1.09, -3)],
+			[Vector3(-0.42, 1.7, -3), Vector3.RIGHT, Vector3(0.015, 0.365, -3)],
+			[Vector3(-3.5, 1.7, -4.2), Vector3.LEFT, Vector3(-3.66, 0.365, -4.2)],
+			[Vector3(0, 1.7, 0), Vector3.RIGHT, Vector3(0.435, 0.365, 0)],
+		]:
+			v.clear()
+			var start: Vector3 = sample[0]
+			var heading: Vector3 = sample[1]
+			var axes := Basis(Vector3.UP, PI if heading.x < 0.0 else 0.0)
+			v._old.global_transform = Transform3D(axes, start - axes * v._parts.pivot)
+			v._old.show()
+			v._previous = 0.48
+			v._phase = 0.48
+			for i in roundi(hz * 0.3):
+				# Turn the mounted gun away immediately after detachment.
+				v._presenter.display_meshes[v._index] = Transform3D(axes if i == 0 else axes.rotated(Vector3.UP, PI), Vector3.ZERO)
+				v._process(1.0 / hz)
+			var point: Vector3 = v._old.global_transform * v._parts.pivot
+			check(point.distance_to(sample[2]) < 0.002, "drop at %d Hz from %s reached %s" % [hz, start, point])
+	v.clear()
+	v._presenter.display_meshes[v._index] = source
+	lab._select_arena_layout(0)
+
 func run() -> void:
 	lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -66,6 +98,7 @@ func run() -> void:
 	for slot: int in lab.FIELD_SET:
 		await exercise(slot, false)
 		await exercise(slot, true)
+	await check_drop_path()
 	for reset in [true, false]:
 		lab._select_weapon(lab.Weapon.COPPER)
 		lab.reset_player()

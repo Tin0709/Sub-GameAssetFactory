@@ -20,6 +20,7 @@ var _world: Node3D
 var _world_environment: WorldEnvironment
 var _sun: DirectionalLight3D
 var _sun_gain := 0.
+var sun_return_lift := 0.
 var _sun_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 var _sun_hour := 0.
 var _sampled_hour := INF
@@ -377,6 +378,12 @@ func _physics_process(delta: float) -> void:
 			# to the position where the alternating physics probe was taken.
 			var origin := Vector3(sole.x, 0., sole.z) if target.has("normal") else _sample_origin
 			var offset := ground - origin
+			# Approximate a broad patch with the existing diffuse receiver. Keep
+			# the terrain tests on the actual floor, including the ray to the chest.
+			if sun_return_lift > 0. and not target.has("normal") and not target.has("attenuation"):
+				var sun_luma := _sun_return[i].dot(LUMA)
+				var share := sun_luma / maxf(.001, sun_luma + local_return.dot(LUMA))
+				offset.y += sun_return_lift * share * smoothstep(0., .30, sun_luma * receiver_weight)
 			light.position = offset if reset else light.position.lerp(offset, blend)
 			light.light_color = rgb if reset else light.light_color.lerp(rgb, blend)
 		light.light_energy = power if reset else lerpf(light.light_energy, power, blend)

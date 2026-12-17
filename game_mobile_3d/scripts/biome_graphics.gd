@@ -1221,6 +1221,8 @@ func _update_actor_ground_light(hour: float) -> void:
 		sun_gain = DayNight.sample_curve(_profile.actor_sun_return_by_hour, hour / 24., 0.)
 		sun_gain *= _world.showcase._lighting_scale(&"actor_ground_light") * _world.showcase._lighting_scale(&"actor_sun_return")
 	_actor_ground_light.set_sun_gain(sun_gain, hour)
+	var lift := _profile.actor_sun_return_lift
+	_actor_ground_light.sun_return_lift = clampf(lift, 0., .65) if sun_gain > 0. and is_finite(lift) else 0.
 	_actor_ground_light.set_power(power)
 	_actor_ground_light.pool_chroma = clampf(_profile.actor_pool_chroma * _world.showcase._lighting_scale(&"actor_pool_chroma"), 0., 1.) if is_finite(_profile.actor_pool_chroma) else 0.
 

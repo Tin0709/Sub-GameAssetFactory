@@ -94,6 +94,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Indirect sunlight from exposed ground beside a shaded actor. Full quality.
 ## Use zero during moonlight and when the underlying ground light is disabled.
 @export var actor_sun_return_by_hour: Curve
+## Effective height of a broad sunlit floor reflection above its sampled patch, in metres.
+@export_range(0., .65, .01) var actor_sun_return_lift := 0.
 ## Diffuse fixture return on the actor. Ground probes use this on imported
 ## maps. Adapted PBR skins receive the mapped emissive prop's soft lobe.
 @export_range(0., 2., .01) var actor_fixture_return := 0.
