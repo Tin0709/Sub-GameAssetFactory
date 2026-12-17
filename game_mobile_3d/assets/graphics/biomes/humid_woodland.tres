@@ -252,6 +252,7 @@ actor_lamp_spread = 0.85
 actor_lamp_side_return = 0.95
 actor_pool_chroma = 0.8
 cuboid_lantern = true
+lantern_glass_fade_below = 0.24
 lamp_highlight_compression = 0.30
 keep_unlit_fixtures = true
 path_fixture_by_hour = SubResource("FixtureDusk")
