@@ -3,6 +3,7 @@ extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 ## Counts AI work during four seconds under pressure, excluding setup and overlap audits.
 ## Descent and detour are subsets of steering. No GPU or phone FPS inference.
 ## --registered uses the Lab fixture whitelist. By default extra walls force native queries.
+## --wide packs up to 100 inside normal sight range and audits simultaneous visible pursuit.
 
 class Probe extends "res://tests/mechanic_lab_profiled_zombie.gd":
 	static var descent_us := 0
@@ -35,7 +36,7 @@ func run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--population="):
 			population = int(arg.trim_prefix("--population="))
-	if population < 1 or population > 200:
+	if population < 1 or population > 200 or ("--wide" in OS.get_cmdline_user_args() and population > 100):
 		quit(2)
 		return
 	Engine.physics_ticks_per_second = 60
@@ -57,8 +58,12 @@ func measure(count: int, gate: bool) -> void:
 	lab.player_health = 10000
 	var player = lab.player
 	player.scripted_input = true
-	var depth := maxf(14.0, 5.0 + floori((count - 1) / 10.0) * 0.92)
-	var walls: Array[Node] = [add_wall(lab, Vector3(0, 1, -depth * 0.5), Vector3(12, 2, depth), 0.0)]
+	var wide := "--wide" in OS.get_cmdline_user_args()
+	var columns := 15 if wide else 10
+	var depth := maxf(14.0, 5.0 + floori((count - 1) / float(columns)) * 0.92)
+	var walls: Array[Node] = [add_wall(lab, Vector3(0, 1, -depth * 0.5), Vector3(columns + 2, 2, depth), 0.0)]
+	if wide:
+		lab.camera.size = 30.0
 	if gate:
 		walls.append(add_wall(lab, Vector3(0.78, 0.7, 0.6), Vector3(0.4, 1.4, 1.2), 0.0))
 	player._reset_map_actor_at(Vector3(0, 2.01, -1.8))
@@ -79,17 +84,22 @@ func measure(count: int, gate: bool) -> void:
 			lab.free()
 			return
 		var actor := group.get_child(i) as Probe
-		var column := i % 10 - (mini(count, 10) - 1) * 0.5
-		actor.position = Vector3(column * 0.92, 2.01, -4.3 - floori(i / 10.0) * 0.92)
+		var row := floori(i / float(columns))
+		var width := mini(count - row * columns, columns) if wide else mini(count, columns)
+		var column := i % columns - (width - 1) * 0.5
+		actor.position = Vector3(column * 0.92, 2.01, (-3.2 if wide else -4.3) - row * 0.92)
 	for frame in 180:
 		await physics_frame
-		if group.get_child(0)._target_aggressive:
+		if wide and frame >= 30 or not wide and group.get_child(0)._target_aggressive:
 			break
 	Probe.reset_phase()
 	Probe.searches = 0
 	Probe.routes = 0
 	Probe.sight_rays = 0
 	var peak_tracking := 0
+	var full_ticks := 0
+	var peak_in_view := 0
+	var actors := group.get_children()
 	var data := {"ai": [], "sight": [], "steering": [], "detour": [], "descent": []}
 	var dropped := false
 	player.requested_direction = Vector2.DOWN
@@ -100,6 +110,13 @@ func measure(count: int, gate: bool) -> void:
 		Probe.descent_us = 0
 		await physics_frame
 		peak_tracking = maxi(peak_tracking, Probe.tracking)
+		if wide and Probe.tracking == count:
+			var in_view := 0
+			for actor in actors:
+				if actor.is_visible_in_tree() and lab.camera.is_position_in_frustum(actor.combat_center()):
+					in_view += 1
+			peak_in_view = maxi(peak_in_view, in_view)
+			full_ticks += int(in_view == count)
 		data.ai.append(Probe.sight_us + Probe.steering_us)
 		data.sight.append(Probe.sight_us)
 		data.steering.append(Probe.steering_us)
@@ -112,6 +129,10 @@ func measure(count: int, gate: bool) -> void:
 			player.requested_direction = Vector2.ZERO
 	if not dropped or peak_tracking == 0 or Probe.sight_samples != count * 240 or group.get_child_count() != count:
 		failures.append("Incomplete workload")
+	if wide and full_ticks == 0:
+		failures.append("No simultaneous full pursuit in camera")
+	if wide:
+		print("WIDE gate=", gate, " peak_in_view_tracking=", peak_in_view, " full_ticks=", full_ticks)
 	for key in data:
 		data[key] = stats(data[key])
 	print("LEDGE_CPU n=", count, " gate=", gate, " searches=", Probe.searches,
