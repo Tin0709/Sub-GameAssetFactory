@@ -494,14 +494,21 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	# Ease out the observed offset over the first half of takeoff. Include it
 	# in the collision sweep only. The actor restores ballistic velocity after
 	# the move unless the ceiling stopped the ascent.
+	var rise_limit := INF
 	if (measured_jump_active and review_clip.is_empty() and _jump_stage == "JumpTakeoff"
 			and velocity.y > 0.0 and _jump_time < TAKEOFF_WINDOW and delta > 0.0):
+		rise_limit = velocity.y - gravity * delta * (1.0 if _heavy_slam_active else 0.5)
 		var remaining := 1.0 - _jump_time / TAKEOFF_WINDOW
 		var after := maxf(0.0, remaining - delta / TAKEOFF_WINDOW)
 		velocity.y += TAKEOFF_LIFT * (remaining * remaining - after * after) / delta
 	var launching := _jump_stage == "JumpTakeoff" and velocity.y > 0.0 and not intent.is_zero_approx()
 	var planar_before := Vector2(velocity.x, velocity.z) if launching else Vector2.ZERO
 	move_and_slide()
+	# A glancing overhead hit can set the ceiling flag while still rising.
+	# The actor skips its midpoint correction then. Never carry the extra
+	# sweep lift into the next tick or restore speed lost to a real ceiling.
+	if is_on_ceiling() and velocity.y > rise_limit:
+		velocity.y = rise_limit
 	if launching and velocity.y > 0.0 and not planar_before.is_zero_approx() and _has_crowd_wall_contact(true):
 		# A glancing capsule can redirect vertical takeoff lift into a
 		# backwards launch. Keep the swept position and lateral deflection.
