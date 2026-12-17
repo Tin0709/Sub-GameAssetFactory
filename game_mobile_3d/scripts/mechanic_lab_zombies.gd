@@ -291,7 +291,12 @@ func _space_ledge_models(walker: Zombie, point: Vector3, radius: float) -> void:
 				var other: Zombie = _ledge_walkers.get(Vector3(peer.x, peer.y, peer.z))
 				if is_instance_valid(other) and other.health > 0:
 					var distance := sqrt(d2)
-					var shift := Vector2(dx, dz) * ((radius + peer.w - distance) * 0.5 / distance)
+					var push := (radius + peer.w - distance) * 0.5
+					# Ease deep overlaps without spending the full visual budget
+					# in a single frame. Residual overlap stays below 25 mm
+					# for an isolated pair until the per-model cap is reached.
+					push -= minf(0.01, maxf(0.0, push - 0.02) * 0.35)
+					var shift := Vector2(dx, dz) * (push / distance)
 					walker.add_ledge_shift(shift)
 					other.add_ledge_shift(-shift)
 
