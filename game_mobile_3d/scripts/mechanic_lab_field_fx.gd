@@ -50,6 +50,7 @@ var _duration := 0.0
 var _flash := Transform3D.IDENTITY
 var _scale := 1.0
 var _debris_mode := 0
+var _arena_bounds: Array[AABB] = []
 var _debris_active := false
 var _collision_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, 1)
 var emitted := 0
@@ -336,18 +337,37 @@ func _present_debris(fraction: float) -> void:
 	_debris.multimesh.visible_instance_count = count
 	_debris.visible = count > 0
 
+func set_arena_bounds(bounds: Array[AABB]) -> void:
+	_arena_bounds = bounds
+	# Resume falling when a supporting platform is removed mid-effect.
+	for item in _pool:
+		if item.age < LIFE and item.bounce >= 2 and item.position.y > item.floor_y + 0.01:
+			item.bounce = 1
+			item.velocity = Vector3.ZERO
+
+func _crosses_fixture(start: Vector3, end: Vector3) -> bool:
+	for box in _arena_bounds:
+		if box.intersects_segment(start, end) != null:
+			return true
+	return false
+
 func _advance(item: Fleck, delta: float) -> void:
 	item.velocity.y -= 23.0 * delta
 	item.rotation += item.spin * delta
 	var next := item.position + item.velocity * delta
-	if _debris_mode == 1:
+	# Light mode keeps the cheap plane on open ground. Sweep only the
+	# segments that could enter a wall or land on an elevated tread.
+	if _debris_mode == 1 or (not _arena_bounds.is_empty() and _crosses_fixture(item.position, next)):
 		_collision_ray.from = item.position
 		_collision_ray.to = next
 		var hit := get_world_3d().direct_space_state.intersect_ray(_collision_ray)
 		if not hit.is_empty():
 			next = hit.position + hit.normal * 0.035
 			item.velocity = item.velocity.bounce(hit.normal) * 0.26
-			item.bounce += 1
+			# Only a supporting face can settle the shell. Side impacts
+			# deflect it even when two walls are reached in rapid succession.
+			if hit.normal.y > 0.7:
+				item.bounce += 1
 	elif next.y <= item.floor_y and item.velocity.y < 0.0:
 		next.y = item.floor_y
 		item.velocity = item.velocity.bounce(Vector3.UP) * 0.26

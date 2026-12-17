@@ -356,7 +356,8 @@ func _fire(actor) -> void:
 	query.hit_from_inside = true
 	_sound("shoot", start, -11.0)
 	var tip := mount.to_global(profile.tip)
-	fx.burst(mount.global_transform, profile.tip, actor.global_position.y if actor._grounded else 0.0,
+	# The arena base stays at Y=0 even when firing from a ledge.
+	fx.burst(mount.global_transform, profile.tip, 0.0,
 		shots, DEATH_MOTION[_selected].x * 0.84)
 	# Sample the full fan before hit reactions change the collision scene.
 	# One contact, popup and impulse per zombie, with one audio accent per shot.
