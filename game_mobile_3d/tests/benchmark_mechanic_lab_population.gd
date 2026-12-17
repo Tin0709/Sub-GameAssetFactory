@@ -24,6 +24,25 @@ extends SceneTree
 ## On rendered runs, the frame trace also times the first draw after the burst callbacks.
 ## Add --hash-state in a separate diagnostic run to compare simulation state at each physics tick.
 
+# Match JSON.stringify(all_events).sha256_text() without retaining every
+# attack/contact array throughout a long memory test.
+class ComboDigest:
+	var count := 0
+	var digest := HashingContext.new()
+
+	func _init() -> void:
+		digest.start(HashingContext.HASH_SHA256)
+		digest.update("[".to_utf8_buffer())
+
+	func append(event: Array) -> void:
+		var prefix := "," if count > 0 else ""
+		digest.update((prefix + JSON.stringify(event)).to_utf8_buffer())
+		count += 1
+
+	func finish() -> String:
+		digest.update("]".to_utf8_buffer())
+		return digest.finish().hex_encode()
+
 class PhysicsCallbackTail extends Node:
 	var sample: Callable
 
@@ -683,7 +702,7 @@ func run_held_combo() -> void:
 	var contacts: Dictionary[int, int] = {}
 	var kills := [0]
 	var spawned := [0]
-	var trace: Array[Array] = []
+	var trace := ComboDigest.new()
 	var serial_origin: int = lab.player.combo.serial
 	var record_attack := func(_index, clip, serial):
 		attacks[serial] = clip
@@ -707,7 +726,7 @@ func run_held_combo() -> void:
 	start_phase("held_combo")
 	press_attack(true)
 	if soak:
-		record_soak_sample(0, trace.size(), count_active_ragdolls())
+		record_soak_sample(0, trace.count, count_active_ragdolls())
 	for tick in range(1, combo_ticks + 1):
 		await physics_frame
 		fewest_living = mini(fewest_living, group._living_count)
@@ -715,7 +734,7 @@ func run_held_combo() -> void:
 		peak_ragdolls = maxi(peak_ragdolls, active_ragdolls)
 		var defeated: bool = lab.player_health <= 0
 		if soak and (tick % sample_ticks == 0 or tick == combo_ticks or defeated):
-			record_soak_sample(tick, trace.size(), active_ragdolls)
+			record_soak_sample(tick, trace.count, active_ragdolls)
 		if defeated:
 			failures.append("%d: Player defeated after %d of %d combo ticks" % [population, tick, combo_ticks])
 			break
@@ -744,7 +763,7 @@ func run_held_combo() -> void:
 		"multi_target_attacks": splash_strikes, "max_targets_per_attack": peak_contacts,
 		"kills": kills[0], "reinforcements": spawned[0], "fewest_living": fewest_living,
 		"peak_ragdolls": peak_ragdolls, "incoming_hits": player_hits,
-		"attack_contact_sha256": JSON.stringify(trace).sha256_text(),
+		"attack_contact_sha256": trace.finish(),
 	}))
 	if attacks.size() < 5 or damage_contacts == 0 or kills[0] == 0:
 		failures.append("%d: Held %s should produce repeated real attacks, hits and deaths" % [population, combo_weapon])
