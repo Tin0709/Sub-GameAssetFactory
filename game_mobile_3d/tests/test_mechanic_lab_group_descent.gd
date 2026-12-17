@@ -15,6 +15,7 @@ func run() -> void:
 	await check_occupied_landing()
 	await check_closing_lane()
 	await check_blocked_slide()
+	await check_slide(false, true)
 	for actions in [false, true]:
 		await check_slide(actions)
 	print("GROUP_DESCENT hz=", Engine.physics_ticks_per_second, " failures=", failures)
@@ -223,7 +224,7 @@ func check_blocked_slide() -> void:
 		failures.append("Avoid pinning the player against a wall when sliding off another chaser")
 	lab.free()
 
-func check_slide(actions: bool) -> void:
+func check_slide(actions: bool, lose_sight := false) -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -250,6 +251,17 @@ func check_slide(actions: bool) -> void:
 		await physics_frame
 		if chaser.is_on_floor():
 			if chaser.position.y > 0.5:
+				if lose_sight and not touched:
+					# Occlusion during the drop must not steer us back into
+					# the support while searching for a distant last sighting.
+					chaser._target_aggressive = true
+					chaser._target_visible = false
+					chaser._last_seen_position = Vector3(-3, 0, 0)
+					var step := chaser._chase_velocity(1.0 / hz, true, false, chaser.position, ZOMBIE.IDLE)
+					if not chaser._drop_point.is_finite() or step.dot(chaser.get_floor_normal()) <= 0.0:
+						failures.append("Slide downhill even after losing sight")
+					lab.free()
+					return
 				touched = true
 			elif chaser.position.y < 0.01:
 				landed = true
@@ -257,6 +269,6 @@ func check_slide(actions: bool) -> void:
 			premature = not landed
 			break
 	print("SLIDE actions=", actions, " touched=", touched, " landed=", landed, " end=", chaser.position)
-	if not touched or not landed or premature or chaser.telegraph_serial == 0:
+	if lose_sight or not touched or not landed or premature or chaser.telegraph_serial == 0:
 		failures.append("Slide off a living head, land and only then start the attack")
 	lab.free()
