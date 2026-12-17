@@ -3,7 +3,8 @@ extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 func run() -> void:
 	Engine.physics_ticks_per_second = 60
 	for baby in [false, true]:
-		await check_single_queue(baby)
+		await check_single_queue(baby, true)
+		await check_single_queue(baby, false)
 		await check_lethal_blocker_release(baby)
 		await check_compound_blocker_release(baby)
 		await check_packed_blocker_release(baby)
@@ -12,7 +13,7 @@ func run() -> void:
 	print("QUEUE failures=", failures)
 	quit(int(not failures.is_empty()))
 
-func check_single_queue(baby: bool) -> void:
+func check_single_queue(baby: bool, corridor: bool) -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -24,8 +25,9 @@ func check_single_queue(baby: bool) -> void:
 		return
 	var follower := group.get_child(0) as ZOMBIE
 	var blocker := group.get_child(1) as ZOMBIE
-	for x in [-0.60, 0.60]:
-		add_wall(lab, Vector3(x, 0.45, -3), Vector3(0.2, 0.9, 4), 0.0)
+	if corridor:
+		for x in [-0.60, 0.60]:
+			add_wall(lab, Vector3(x, 0.45, -3), Vector3(0.2, 0.9, 4), 0.0)
 	blocker.position = Vector3(0, 0.001, -2.3)
 	follower.position = Vector3(0, 0.001, -4)
 	follower.animation.play(ZOMBIE.IDLE, 0.0)
@@ -37,9 +39,14 @@ func check_single_queue(baby: bool) -> void:
 	for frame in 48:
 		await physics_frame
 		skipped += int(follower._skipped_blocked_step)
-	print("SINGLE baby=", baby, " skipped=", skipped, " pose=", follower.ragdoll.sample_count - samples, " pos=", follower.position)
-	if skipped != 42 or follower.ragdoll.sample_count - samples != 48:
-		failures.append("Expected six collision retries and all 48 pose samples in a stationary queue")
+	print("SINGLE baby=", baby, " corridor=", corridor, " skipped=", skipped,
+		" pose=", follower.ragdoll.sample_count - samples, " pos=", follower.position)
+	if follower.ragdoll.sample_count - samples != 48 or skipped > 42:
+		failures.append("The queue lost pose samples or delayed the retry too long")
+	if corridor and skipped != 42:
+		failures.append("Expected six collision retries in the single-file corridor")
+	if not corridor and skipped > 36:
+		failures.append("Do not delay retries when a side route could open")
 	# Force the release off the normal retry boundary.
 	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / ZOMBIE.PACKED_WALK_RETRY_HZ))
 	if Engine.get_physics_frames() % stride == follower._crowd_slot % stride:
