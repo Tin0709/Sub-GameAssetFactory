@@ -730,8 +730,10 @@ func check_blocked_chase(group: Node) -> void:
 		print("CROWD_ALERT retries=", alert_retries, " held=", held_retries)
 		if alert_retries < 20 or held_retries > 0:
 			failures.append("The packed A&S alert must keep animating between collision retries")
-	if packed_skips < 29 or packed_skips > 31 or zombie.ragdoll.sample_count - samples != 40:
-		failures.append("A crowd zombie blocked by another zombie retries at 15 Hz and samples every tick")
+	# This lane has two fixed sides and a stationary single blocker. At 60 Hz
+	# the settled queue retries every eighth tick. Open patrols still use 15 Hz.
+	if not zombie._stationary_single or packed_skips != 35 or zombie.ragdoll.sample_count - samples != 40:
+		failures.append("The settled single-file queue retries five times in 40 ticks and samples every pose")
 	# Put a screen behind the blocker. Movement behind it should never
 	# change the chaser's destination or wake its packed collision retries.
 	var screen := StaticBody3D.new()
@@ -754,8 +756,8 @@ func check_blocked_chase(group: Node) -> void:
 		hidden_skips += int(zombie._skipped_blocked_step)
 	var hidden_poses: int = zombie.ragdoll.sample_count - hidden_pose_start
 	if zombie._target_visible or not zombie._target_aggressive \
-			or zombie._last_seen_position != last_seen or absi(hidden_skips - 24) > 1 or hidden_poses != 32:
-		failures.append("Hidden player movement keeps the last-seen destination, 15 Hz collision retries and every pose sample")
+			or zombie._last_seen_position != last_seen or not zombie._stationary_single or hidden_skips != 28 or hidden_poses != 32:
+		failures.append("Hidden player movement keeps the last-seen destination, four single-file retries in 32 ticks and every pose sample")
 	print("CROWD_BLOCKED_HIDDEN skips=", hidden_skips, " samples=", hidden_poses, " last_seen=", zombie._last_seen_position)
 	screen.free()
 	player.global_position = player_origin
