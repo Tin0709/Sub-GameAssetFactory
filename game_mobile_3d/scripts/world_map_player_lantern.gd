@@ -62,7 +62,7 @@ func setup(body:Node3D, rig: Skeleton3D = null)->void:
   var loader=load("res://scenes/dev/actions_stuff_research/md2_sabre_prototype_v001/actor.gd")
   if loader==null:return
   mesh_root=loader.load_private_model(profile.files.mesh.path)
-  cuboid_leg=rig.find_bone("Leg.R")
+  cuboid_leg=rig.find_bone("Leg.L")
   follow_phase=false
  else:
   mesh_root=actor.load_private_model(profile.files.mesh.path)
@@ -99,9 +99,9 @@ func setup(body:Node3D, rig: Skeleton3D = null)->void:
    center=mesh_root.position+mesh_root.basis*(mesh.transform*mesh.get_aabb().get_center())
  ready_private=true;_apply_toggle(0.)
  if rig:
-  # Cuboid faces +Z. Convert the belt point to the spine rest frame once.
+  # Cuboid faces +Z. Keep the right hip clear for the holster. Convert the belt point to the spine rest frame once.
   var rest:Transform3D=actor.visual.global_transform.affine_inverse()*rig.global_transform*rig.get_bone_global_rest(spine)
-  mount_offset=rest.basis.inverse()*Vector3(-.205,0.,-.18)
+  mount_offset=rest.basis.inverse()*Vector3(.17,0.,-.216)
   physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
   process_priority=5 # Follow the Cuboid visual after the gait pose is written.
   process_physics_priority=5
@@ -230,7 +230,7 @@ func _process(delta:float)->void:
   # Use the presented leg pose so the constraint also follows jump blending.
   var leg_down := basis.inverse() * cuboid_rig.global_basis * cuboid_rig.get_bone_global_pose(cuboid_leg).basis.y
   var rear_tilt := atan2(-leg_down.z, -leg_down.y)
-  angle = .44 + maxf(.3 * swing_angle, clampf(rear_tilt, -.3, 1.05))
+  angle = .28 + maxf(.3 * swing_angle, clampf(rear_tilt, -.3, 1.05))
  global_transform = Transform3D(basis * Basis(Vector3.RIGHT, angle), bone * mount_offset)
  if cuboid_rig:return
  var world=actor.get_parent().get_parent()
