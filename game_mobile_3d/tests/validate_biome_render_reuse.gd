@@ -773,9 +773,18 @@ func check_player_pool(map: Node3D) -> void:
 		review._settings._undo_last()
 		check(soft.value == 1. and lamp.light_energy == energy and lamp.omni_range == radius, "Undo restores soft pool")
 		soft.value = .5
-		check(lamp.omni_attenuation == .5 and lamp.light_energy > energy and lamp.omni_range > radius
+		check(lamp.omni_attenuation == .5 and lamp.light_energy > energy and is_equal_approx(lamp.omni_range, radius)
 			and graphics._mist_sample.player_light_weight == warm, "Partial softness blends continuously")
 		soft.value = 1.
+		check(is_equal_approx(radius, 8.) and radius == profile.player_pool_radius, "Woodland keeps full lamp reach")
+		var old_trim: float = profile.player_pool_range_trim
+		profile.player_pool_range_trim = .15
+		soft.value = .5
+		check(is_equal_approx(lamp.omni_range, 7.4), "Legacy trim interpolates with softness")
+		soft.value = 1.
+		check(is_equal_approx(lamp.omni_range, 6.8), "Legacy trim preserves compact reach")
+		profile.player_pool_range_trim = old_trim
+		graphics.refresh()
 	var air := review._settings._widgets.get("lantern_air") as HSlider
 	var balance := review._settings._widgets.get("portable_moon_balance") as HSlider
 	var sky: Environment = map.get_node("WorldEnvironment").environment
