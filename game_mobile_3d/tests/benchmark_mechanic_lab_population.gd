@@ -107,6 +107,7 @@ var ticks_in_frame := 0
 var max_physics_ticks_per_frame := 0
 var phase_started_us := 0
 var phase_started_tick := 0
+var phase_trace_begin := 0
 var frame_ms: Array[float] = []
 var physics_window_ms: Array[float] = []
 var physics_callbacks_ms: Array[float] = []
@@ -839,6 +840,7 @@ func measure(name: String, ticks: int) -> void:
 	finish_phase()
 
 func start_phase(name: String) -> void:
+	phase_trace_begin = frame_trace_values.size()
 	if ai_profile:
 		ProfiledZombie.reset_phase()
 		sight_ms.clear()
@@ -1197,12 +1199,39 @@ func frame_pacing(samples: Array[float], fps: int) -> Dictionary:
 			consecutive = 0
 	return {"cap": fps, "threshold_ms": threshold, "slow_frames": count, "longest_run": longest}
 
+# Trace intervals span the previous draw and this frame's physics. The gap
+# can include frame limiting, presentation waits and scheduling delays.
+func trace_pacing() -> Dictionary:
+	if frame_trace_path.is_empty():
+		return {}
+	var stride := FRAME_TRACE_COLUMNS.size()
+	var slow := 0
+	var measured := 0
+	var gap_dominant := 0
+	var multiple_ticks := 0
+	var with_contact := 0
+	var with_refill := 0
+	for offset in range(phase_trace_begin, frame_trace_values.size(), stride):
+		var elapsed := frame_trace_values[offset + 4]
+		if elapsed < 25000:
+			continue
+		slow += 1
+		var gap := frame_trace_values[offset + 7]
+		measured += int(gap >= 0)
+		gap_dominant += int(gap * 2 >= elapsed)
+		multiple_ticks += int(frame_trace_values[offset + 9] > 1)
+		with_contact += int(frame_trace_values[offset + 12] > 0)
+		with_refill += int(frame_trace_values[offset + 11] > 0)
+	return {"threshold_us": 25000, "frames": slow, "measured_draws": measured,
+		"gap_at_least_half": gap_dominant, "multiple_ticks": multiple_ticks,
+		"with_contact": with_contact, "with_refill": with_refill}
+
 func finish_phase() -> void:
 	var seconds := (Time.get_ticks_usec() - phase_started_us) / 1000000.0
 	var ticks := Engine.get_physics_frames() - phase_started_tick
 	var pacing := frame_pacing(frame_ms, Engine.max_fps)
 	print("POPULATION_PHASE ", JSON.stringify({
-		"frame_pacing": pacing,
+		"frame_pacing": pacing, "trace_25ms": trace_pacing(),
 		"cycle": cycle, "population": population, "phase": phase,
 		"samples": frame_ms.size(), "wall_seconds": seconds, "physics_ticks": ticks,
 		"render_fps": frame_ms.size() / maxf(seconds, 0.000001),
