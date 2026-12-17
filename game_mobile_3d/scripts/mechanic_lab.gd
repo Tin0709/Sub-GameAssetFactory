@@ -333,6 +333,7 @@ var _combat_audio: CombatAudio
 var _lab_audio_mix: LabAudioMix
 var _zombie_step_dust: ZombieStepDust
 var _floor_snap_contact := KinematicCollision3D.new()
+var _sole_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, 1)
 var _floor_surface := "grass"
 var _lab_grass: LabGrass
 var _gauntlet_impact_marks: ImpactMarks
@@ -2310,6 +2311,11 @@ func _floor_step_contact_at(sole: Vector3, actor: CharacterBody3D) -> Dictionary
 		# A snapped capsule can stay on a slope with no recorded floor slide.
 		# Probe when the sole ray lands at a different height from the capsule.
 		var verify_snap: bool = actor.is_on_floor() and absf(actor.global_position.y - ground.position.y) > actor.safe_margin * 2.0
+		# A confirmed sole hit on the only level body cannot disagree with
+		# a slide receiver. Keep the ray for arena edges and airborne feet.
+		if actor is LabZombie and not verify_snap and not ground.has("receiver") \
+				and $Zombies.has_only_lab_floor($Ground/Collision):
+			return ground
 		var support := _actor_floor_support(actor, sole, verify_snap)
 		var supported_by_receiver: bool = not support.is_empty() and support.body == ground.get("receiver", $Ground)
 		if not supported_by_receiver and (verify_snap or not support.is_empty()):
@@ -2317,8 +2323,9 @@ func _floor_step_contact_at(sole: Vector3, actor: CharacterBody3D) -> Dictionary
 	return ground
 
 func _floor_contact_at(sole: Vector3, include_stone := false) -> Dictionary:
-	var query := PhysicsRayQueryParameters3D.create(sole + Vector3.UP * 0.08, sole - Vector3.UP * 0.30, 1)
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	_sole_ray.from = sole + Vector3.UP * 0.08
+	_sole_ray.to = sole - Vector3.UP * 0.30
+	var hit := get_world_3d().direct_space_state.intersect_ray(_sole_ray)
 	if hit.is_empty() or (not include_stone and hit.collider != $Ground) or hit.normal.y < cos(player.floor_max_angle):
 		return {}
 	return _ground_surface_contact(hit.collider, hit.position, hit.normal)
