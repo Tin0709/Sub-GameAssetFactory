@@ -631,7 +631,8 @@ func _refresh_settings() -> void:
 		_leaf_lamp_slider.editable = _has_leaf_lamp(_profile) and quality != Quality.ESSENTIAL and _world.look.stage == 2
 	if _turf_slider != null:
 		_turf_slider.set_value_no_signal(_world.showcase._lighting_scale(&"lantern_grass_tone"))
-		_turf_slider.editable = _profile.player_pool_by_hour != null and _profile.night_turf_lamp_chroma > 1. and quality != Quality.ESSENTIAL
+		_turf_slider.editable = _profile.player_pool_by_hour != null and _profile.night_turf_lamp_chroma > 1. \
+			and quality != Quality.ESSENTIAL and _world.look.stage == 2 and _world.showcase._lighting_scale(&"lantern") > 0.
 	if _pool_softness_slider != null:
 		_pool_softness_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_pool_softness"))
 		_pool_softness_slider.editable = _profile.player_pool_by_hour != null and _profile.player_pool_softness > 0. \
@@ -1165,11 +1166,12 @@ func _follow_player() -> void:
 	var review = _world.showcase
 	_player_pool.global_position = review.overhead_light_origin()
 	var camera := _world.get_node("Camera3D") as Camera3D
+	review.apply_player_shadow(_player_pool, _pool_shadow if camera.is_current() else 0.)
 	if _turf_weight > 0. and camera.is_current():
 		var origin := _player_pool.global_position
 		var blockers := PackedByteArray()
-		if _pool_shadow > 0.:
-			blockers = _world.geometry.mist_blockers(origin, _pool_shadow)
+		if _player_pool.shadow_enabled:
+			blockers = _world.geometry.mist_blockers(origin, _player_pool.shadow_opacity)
 		var radius := _player_pool.omni_range
 		_world.look.set_turf_pool(Vector4(origin.x, origin.y, origin.z, 1. / (radius * radius)), _turf_weight, blockers)
 	else:
@@ -1178,7 +1180,6 @@ func _follow_player() -> void:
 		var pos := _player_pool.global_position
 		_world.look.set_leaf_player_lamp(Vector4(pos.x, pos.y, pos.z, _leaf_lamp_strength) \
 			if _leaf_lamp_strength > 0. and camera.is_current() else Vector4.ZERO)
-	review.apply_player_shadow(_player_pool, _pool_shadow if camera.is_current() else 0.)
 
 
 func _has_actor_ground_settings() -> bool:
