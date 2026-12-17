@@ -5662,12 +5662,40 @@ func _sync_stone_texture_filter() -> void:
 func _stone_day_sky_editable() -> bool:
 	return _stone_detail_editable() and level != null and level.terrain_light != null and level.terrain_light.installed
 
+const LampMasks = preload("res://scripts/world_map_lamp_masks.gd")
+var _glass_banks := {}
+
+func _update_glass_zoom() -> void:
+	var viewport := get_viewport()
+	var camera := viewport.get_camera_3d()
+	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return
+	var size: Vector2i = viewport.size
+	var pixels := float(size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else size.x)
+	var weight := 1. - smoothstep(13., 28., pixels * viewport.scaling_3d_scale / camera.size)
+	var target := roundi(LampMasks.STEPS * weight * clampf(_lighting_scale(&"lamp_highlights"), 0., 1.)) if _biome_profile != null and _biome_profile.lamp_highlight_compression > 0. else 0
+	if target == 0 and _glass_banks.is_empty():
+		return
+	if is_instance_valid(_kai_skin) and _kai_skin.visible and _kai_skin._lantern != null:
+		_set_glass_mask(_kai_skin._lantern.get_active_material(0), target, .31)
+	elif level.player.lantern != null:
+		for mat in level.player.lantern._emission_materials:
+			_set_glass_mask(mat, target, .24)
+
+func _set_glass_mask(mat: Material, target: int, gain: float) -> void:
+	if not (mat is StandardMaterial3D or mat is ShaderMaterial):
+		return
+	if not _glass_banks.has(mat):
+		_glass_banks[mat] = LampMasks.new()
+	_glass_banks[mat].update(mat, target, gain)
+
 func _process(delta:float)->void:
 	if _flat_lab:
 		_update_mist()
 		return
 	_update_shape_control()
 	if not private_primary or level==null:return
+	_update_glass_zoom()
 	var canopy_ground: HSlider = _lighting_sliders.get(&"canopy_ground_fill")
 	if canopy_ground != null:
 		canopy_ground.editable = _canopy_ground_fill_available()
