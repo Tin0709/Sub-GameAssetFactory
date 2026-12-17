@@ -189,6 +189,15 @@ func run() -> void:
 		root.focus_exited.connect(func():
 			print("POPULATION_FOCUS_EXIT ", phase, " ", Engine.get_physics_frames() - phase_started_tick)
 		)
+		# The OS can already have focused the window before _initialize.
+		# Do not mix foreground and background pacing in an unattended run.
+		var deadline := Time.get_ticks_msec() + 45000
+		while root.has_focus() and Time.get_ticks_msec() < deadline:
+			await create_timer(0.1).timeout
+		if root.has_focus():
+			printerr("Unfocused trial could not establish background focus state")
+			quit(2)
+			return
 	peer_chain_audit = "--peer-chain-audit" in args
 	ai_profile = "--ai-profile" in args
 	if peer_chain_audit:
