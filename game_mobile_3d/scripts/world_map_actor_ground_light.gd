@@ -35,6 +35,7 @@ var _targets: Array[Dictionary] = [{}, {}]
 var _sample_origin := Vector3.ZERO
 var _sample_next := true
 var _power := 0.
+var pool_chroma := 0.
 var _last := Vector3.INF
 var _fixture: OmniLight3D
 var _fixture_gain := 0.
@@ -361,6 +362,11 @@ func _physics_process(delta: float) -> void:
 					if spread > 0.:
 						attenuation -= spread
 						color = (color - pool) * pow(RETURN_PIVOT_M, -spread) + pool
+						if pool_chroma > 0.:
+							# Preserve the luminance of the combined return while the lit
+							# patch takes on the hue of the reflected pool.
+							var tint := pool * (color.dot(LUMA) / maxf(.0001, pool.dot(LUMA)))
+							color = color.lerp(tint, spread * pool_chroma)
 				power = maxf(color.x, maxf(color.y, color.z))
 				color /= power
 			var rgb := Color(color.x, color.y, color.z).linear_to_srgb()
