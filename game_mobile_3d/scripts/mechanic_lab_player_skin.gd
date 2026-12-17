@@ -4,7 +4,7 @@ extends Node3D
 
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const CHECKSUMS := {
-	"Jade": "cf21070f562435536ac74f797b43271d6e832feb9206ea6add11b4fb0560efb8",
+	"Jade": "9133c439857915be5b18ddb12162235deffeeee6689ac1ea5c7b75b35bc3c57e",
 	"Rex": "d2081520f9f3d9a5f323131f2da39068f7574f2ad24d3e4c2d907b1b855919cb",
 	"Jake": "d4ccb56cd3644340cd2a169bfc933e12d7f9f043cdd8cea1ce6eca00638c33c3",
 	"Rowan": "6eb585660cbd5e5f9e4a19611ef759052206597e3614c22023d2bb4d490e0f9f",
@@ -30,10 +30,12 @@ var _clips: Array[Animation] = []
 var _tracks: Array[PackedInt32Array] = []
 var _stride := 0.0
 var _run := 0.0
+var _hair: MeshInstance3D
+var _hair_fits: Array[Mesh] = []
 
 
 static func model_path(character: String) -> String:
-	var folder := "jade_skin_v001" if character == "Jade" else "lab_survivors_v001"
+	var folder := "jade_skin_v002" if character == "Jade" else "lab_survivors_v001"
 	return "blender/%s/%s_MechanicLab.glb" % [folder, character]
 
 
@@ -68,7 +70,6 @@ func setup(actor: CharacterBody3D, character: String) -> bool:
 	for mesh: MeshInstance3D in asset.find_children("*", "MeshInstance3D", true, false):
 		if mesh.mesh == null or mesh.skin == null or mesh.get_node_or_null(mesh.skeleton) != _rig:
 			return false
-		meshes.append(mesh)
 		for surface in mesh.mesh.get_surface_count():
 			var material := mesh.get_active_material(surface) as StandardMaterial3D
 			if material == null:
@@ -78,6 +79,19 @@ func setup(actor: CharacterBody3D, character: String) -> bool:
 				material.texture_repeat = false
 				material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 				material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if jade and mesh.name in [&"JadeHairIdle", &"JadeHair", &"JadeHairRun"]:
+			# All three fits share the Walk bind pose. Keep one instance for hit effects.
+			if _hair_fits.is_empty():
+				_hair_fits.resize(CLIPS.size())
+			if mesh.name != &"JadeHair":
+				_hair_fits[IDLE if mesh.name == &"JadeHairIdle" else RUN] = mesh.mesh
+				mesh.free()
+				continue
+			_hair = mesh
+			_hair_fits[WALK] = mesh.mesh
+		meshes.append(mesh)
+	if jade and (_hair == null or _hair_fits.has(null)):
+		return false
 	if meshes.size() != (4 if jade else 3):
 		return false
 	name = character + "Appearance"
@@ -171,6 +185,11 @@ func _update_pose(blend_step: float) -> void:
 	var speed: float = _actor.current_speed if _actor.is_on_floor() and not _actor.is_dead else 0.0
 	_stride = move_toward(_stride, smoothstep(0.0, _actor.walk_speed * 0.8, speed), blend_step)
 	_run = move_toward(_run, smoothstep(_actor.walk_speed + 0.01, _actor.run_speed * 0.9, speed), blend_step)
+	if _hair != null:
+		# Switch the cut at the midpoint of the same blend driving the hair bones.
+		var fit := IDLE if _stride < 0.5 else (RUN if _run >= 0.5 else WALK)
+		if _hair.mesh != _hair_fits[fit]:
+			_hair.mesh = _hair_fits[fit]
 	var phase := fposmod(_actor._gait_resume_phase - _actor._gait_cycles_this_tick
 		* (1.0 - presenter.render_alpha), 1.0)
 	var idle_time := fposmod(presenter.display_clock, _clips[IDLE].length)
