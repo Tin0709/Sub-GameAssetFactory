@@ -88,6 +88,46 @@ func check_casing_interpolation() -> void:
 	fx.clear()
 	check(not fx._debris_active and not fx._debris.visible and batch.visible_instance_count == 0, "clear casing history")
 
+func check_casing_surfaces() -> void:
+	var fx = lab.player.rifle.fx
+	fx.clear()
+	lab.player.global_position = Vector3.ZERO
+	check(lab._select_arena_layout(3), "step fixture for ejected casings")
+	await physics_frame
+	await physics_frame
+	var initial_mode: int = fx._debris_mode
+	for mode in [0, 1]:
+		fx._debris_mode = mode
+		for hz in [30, 60, 120]:
+			for above_step in [true, false]:
+				var item = fx._pool[0]
+				item.position = Vector3(-1.5 if above_step else -0.45, 1.6, -3.0)
+				item.velocity = Vector3(0.0 if above_step else 2.0, 0, 0)
+				item.floor_y = 0.04
+				item.bounce = 0
+				for k in hz:
+					fx._advance(item, 1.0 / hz)
+					if item.bounce >= 2:
+						break
+				var expected := 1.0 if above_step else 0.0
+				check(item.bounce == 2 and absf(item.position.y - expected - 0.04) < 0.01,
+					"casing support mode=%d hz=%d step=%s y=%.3f" % [mode, hz, above_step, item.position.y])
+			# Two perpendicular walls cannot support a casing in midair.
+			var corner = fx._pool[1]
+			corner.position = Vector3(-3.70, 1.8, -4.40)
+			corner.velocity = Vector3(-4, 0, -4)
+			corner.bounce = 0
+			corner.floor_y = 0.04
+			for k in hz:
+				fx._advance(corner, 1.0 / hz)
+				if corner.bounce >= 2:
+					break
+			check(corner.position.y < 0.06 and corner.position.x > -3.75 and corner.position.z > -4.5,
+				"casing clears corner mode=%d hz=%d point=%s" % [mode, hz, corner.position])
+	fx._debris_mode = initial_mode
+	fx.clear()
+	lab._select_arena_layout(0)
+
 func check_field_set() -> void:
 	var labels := ["Flint", "Copper", "Birch", "Moss", "Slate"]
 	# Longest local mesh axis relative to the unposed MD2 body.
@@ -354,6 +394,7 @@ func run() -> void:
 	await check_profiles(target)
 	check_hybrid_fx()
 	check_casing_interpolation()
+	await check_casing_surfaces()
 	# The Dummy mixer releases stopped playback objects on its own wall clock.
 	var deadline := Time.get_ticks_msec() + 220
 	while Time.get_ticks_msec() < deadline:
