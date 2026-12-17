@@ -90,7 +90,7 @@ func measure(count: int, gate: bool) -> void:
 		actor.position = Vector3(column * 0.92, 2.01, (-3.2 if wide else -4.3) - row * 0.92)
 	for frame in 180:
 		await physics_frame
-		if wide and frame >= 30 or not wide and group.get_child(0)._target_aggressive:
+		if (wide and frame >= 30) or (not wide and group.get_child(0)._target_aggressive):
 			break
 	Probe.reset_phase()
 	Probe.searches = 0
@@ -99,7 +99,14 @@ func measure(count: int, gate: bool) -> void:
 	var peak_tracking := 0
 	var full_ticks := 0
 	var peak_in_view := 0
+	var full_ai := []
+	var streak := 0
+	var longest := 0
+	var initial_attacks := PackedInt32Array()
 	var actors := group.get_children()
+	for actor in actors:
+		initial_attacks.append(actor.telegraph_serial)
+	var initial_health: float = lab.player_health
 	var data := {"ai": [], "sight": [], "steering": [], "detour": [], "descent": []}
 	var dropped := false
 	player.requested_direction = Vector2.DOWN
@@ -110,13 +117,21 @@ func measure(count: int, gate: bool) -> void:
 		Probe.descent_us = 0
 		await physics_frame
 		peak_tracking = maxi(peak_tracking, Probe.tracking)
+		var full := false
 		if wide and Probe.tracking == count:
 			var in_view := 0
 			for actor in actors:
 				if actor.is_visible_in_tree() and lab.camera.is_position_in_frustum(actor.combat_center()):
 					in_view += 1
 			peak_in_view = maxi(peak_in_view, in_view)
-			full_ticks += int(in_view == count)
+			full = in_view == count
+		if full:
+			full_ticks += 1
+			streak += 1
+			longest = maxi(longest, streak)
+			full_ai.append(Probe.sight_us + Probe.steering_us)
+		else:
+			streak = 0
 		data.ai.append(Probe.sight_us + Probe.steering_us)
 		data.sight.append(Probe.sight_us)
 		data.steering.append(Probe.steering_us)
@@ -129,14 +144,21 @@ func measure(count: int, gate: bool) -> void:
 			player.requested_direction = Vector2.ZERO
 	if not dropped or peak_tracking == 0 or Probe.sight_samples != count * 240 or group.get_child_count() != count:
 		failures.append("Incomplete workload")
-	if wide and full_ticks == 0:
-		failures.append("No simultaneous full pursuit in camera")
+	var attackers := 0
+	var swings := 0
+	for i in actors.size():
+		var started: int = actors[i].telegraph_serial - initial_attacks[i]
+		attackers += int(started > 0)
+		swings += started
+	if wide and count == 100 and (longest < 60 or attackers == 0 or lab.player_health >= initial_health):
+		failures.append("Expected sustained full pursuit and combat in the 100-zombie case")
 	if wide:
-		print("WIDE gate=", gate, " peak_in_view_tracking=", peak_in_view, " full_ticks=", full_ticks)
+		print("WIDE gate=", gate, " peak_in_view_tracking=", peak_in_view, " full_ticks=", full_ticks,
+			" longest_ticks=", longest, " full_ai_mean_p95_max_us=", stats(full_ai) if full_ticks else [])
 	for key in data:
 		data[key] = stats(data[key])
 	print("LEDGE_CPU n=", count, " gate=", gate, " searches=", Probe.searches,
 		" registered=", registered, " sight_rays=", Probe.sight_rays, " peak_tracking=", peak_tracking,
-		" routes=", Probe.routes, " damage=", 10000 - lab.player_health,
+		" routes=", Probe.routes, " attackers=", attackers, " swings=", swings, " damage=", initial_health - lab.player_health,
 		" mean_p95_max_us=", JSON.stringify(data))
 	lab.free()
