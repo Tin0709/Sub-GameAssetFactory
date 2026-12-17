@@ -26,6 +26,17 @@ func run() -> void:
 	await process_frame
 	var showcase = forest.showcase
 	var forest_settings = forest.biome_graphics
+	check(forest_settings.bloom_balance_at(0.) == Vector3.ONE and MEADOW.bloom_balance_at(1.) == Vector3.ONE,
+		"Night balance leaves noon and neutral biomes untouched")
+	var night: Vector3 = forest_settings.bloom_balance_at(1.)
+	var previous := -1.
+	var continuous := true
+	for step in 101:
+		var response := MEADOW.balanced_bloom_response(step * .01, night.z)
+		continuous = continuous and response > previous and response >= 0. and response <= 1.
+		previous = response
+	check(continuous and previous == 1. and MEADOW.balanced_bloom_response(0., night.z) == 0.,
+		"Local bloom slider preserves endpoints and remains responsive at night")
 	check(forest.map_ready and forest_settings.use_forest_reference, "F5 uses Forest preset")
 	check(AMBIENT_RECIPE.matches(AMBIENT_RECIPE.identity()) and not AMBIENT_RECIPE.matches("")
 		and not AMBIENT_RECIPE.matches("gaf-ambient:unknown"), "Cache identity requires a known radiance recipe")
