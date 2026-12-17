@@ -1,0 +1,95 @@
+extends "res://tests/test_mechanic_lab_zombie_detour.gd"
+## Headless CPU probe. --fixed-fps 60 --audio-driver Dummy -s <this file> -- --population=100
+## Counts AI work during four seconds under pressure, excluding setup and overlap audits.
+## Descent and detour are subsets of steering. No GPU or phone FPS inference.
+
+class Probe extends "res://tests/mechanic_lab_profiled_zombie.gd":
+	static var descent_us := 0
+	static var searches := 0
+	static var routes := 0
+
+	func _find_step_down(point: Vector3, retry: bool) -> Vector3:
+		var start := Time.get_ticks_usec()
+		var result := super._find_step_down(point, retry)
+		descent_us += Time.get_ticks_usec() - start
+		searches += 1
+		routes += int(result.is_finite())
+		return result
+
+func run() -> void:
+	var population := 100
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--population="):
+			population = int(arg.trim_prefix("--population="))
+	if population < 1 or population > 200:
+		quit(2)
+		return
+	Engine.physics_ticks_per_second = 60
+	for gate in [false, true]:
+		await measure(population, gate)
+	print("LEDGE_BENCH failures=", failures)
+	quit(int(not failures.is_empty()))
+
+func stats(samples: Array) -> Array:
+	samples.sort()
+	return [samples.reduce(func(a, b): return a + b, 0) / float(samples.size()),
+		samples[ceili(samples.size() * 0.95) - 1], samples.back()]
+
+func measure(count: int, gate: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player_health = 10000
+	var player = lab.player
+	player.scripted_input = true
+	var depth := maxf(14.0, 5.0 + floori((count - 1) / 10.0) * 0.92)
+	add_wall(lab, Vector3(0, 1, -depth * 0.5), Vector3(12, 2, depth), 0.0)
+	if gate:
+		add_wall(lab, Vector3(0.78, 0.7, 0.6), Vector3(0.4, 1.4, 1.2), 0.0)
+	player._reset_map_actor_at(Vector3(0, 2.01, -1.8))
+	var group := lab.get_node("Zombies")
+	group.actor_script = Probe
+	group.set_actions_stuff_animation(true)
+	group._skin_rng.seed = 32
+	for i in count:
+		if not group.spawn(player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, i % 3 == 0, i % 3 == 2):
+			failures.append("Spawn failed at %d" % i)
+			lab.free()
+			return
+		var actor := group.get_child(i) as Probe
+		var column := i % 10 - (mini(count, 10) - 1) * 0.5
+		actor.position = Vector3(column * 0.92, 2.01, -4.3 - floori(i / 10.0) * 0.92)
+	for frame in 180:
+		await physics_frame
+		if group.get_child(0)._target_aggressive:
+			break
+	Probe.reset_phase()
+	Probe.searches = 0
+	Probe.routes = 0
+	var data := {"ai": [], "sight": [], "steering": [], "detour": [], "descent": []}
+	var dropped := false
+	player.requested_direction = Vector2.DOWN
+	player.requested_run = true
+	for frame in 240:
+		Probe.reset_tick()
+		Probe.descent_us = 0
+		await physics_frame
+		data.ai.append(Probe.sight_us + Probe.steering_us)
+		data.sight.append(Probe.sight_us)
+		data.steering.append(Probe.steering_us)
+		data.detour.append(Probe.detour_us)
+		data.descent.append(Probe.descent_us)
+		dropped = dropped or player.position.y < 0.01
+		if dropped:
+			player.requested_direction = Vector2.UP
+		elif player.position.z > 0.36:
+			player.requested_direction = Vector2.ZERO
+	if not dropped or Probe.sight_samples == 0 or group.get_child_count() != count:
+		failures.append("Incomplete workload")
+	for key in data:
+		data[key] = stats(data[key])
+	print("LEDGE_CPU n=", count, " gate=", gate, " searches=", Probe.searches,
+		" routes=", Probe.routes, " damage=", 10000 - lab.player_health,
+		" mean_p95_max_us=", JSON.stringify(data))
+	lab.free()
