@@ -594,3 +594,9 @@ Kiểm tra ở 19:30 và 22:00 tại nền trống, dưới mái và cạnh cộ
 **Night Bloom Balance** trong Inspector dùng X cho cường độ, Y cho độ lan và Z cho độ dốc đầu thanh phản hồi cục bộ. Vector (1, 1, 1) là trung tính. Forest chọn (0,93 / 1,04 / 1,98) khi Giảm chói đèn đêm đạt 100%. Mức áp dụng tăng từ 19:30 đến 21:00 và giảm từ 03:30 đến 04:30. Thanh Bloom theo sáng tối từng vùng vẫn điều chỉnh được suốt khoảng 0–100%.
 
 Map nhập dùng cùng phép cân bằng khi bật Adaptive Bloom ở Full, theo trọng số ánh trăng. Giữ giá trị trung tính trước khi thử. Kiểm tra lại hoa, vùng râm, bệ đá và mặt người ở camera gần lẫn xa. Không cần bake hay thêm lượt vẽ. Để cô lập riêng cân bằng bloom trong Forest, so với vector trung tính trên bản sao preset vì Giảm chói đèn đêm còn điều khiển kính và bệ.
+
+### Chạng vạng khi nhiều mây
+
+Trong Inspector, **Twilight Cloud Release** đặt tỷ lệ rút ngắn đoạn phục hồi sau đỉnh của **Twilight Ambient Hours** khi mây phủ kín. Forest dùng 0,46. Với 75% mây, ánh nền phục hồi xong lúc khoảng 20:03 thay vì 20:21. Trời quang giữ nhịp cũ. Thanh **Hạ ánh nền chạng vạng** vẫn điều chỉnh cường độ. Map nhập cần cấu hình Overcast và khoảng chạng vạng hợp lệ. Mặc định 0 cho các biome khác. Không cần tạo thêm dữ liệu theo map.
+
+Thử ở bãi cỏ, góc khuất và bậc đá từ 19:30 đến 20:21. Kiểm tra độ phủ mây 0%, 75%, 100% rồi chuyển mây khi đang đi.
