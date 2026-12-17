@@ -504,11 +504,12 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 	var launching := _jump_stage == "JumpTakeoff" and velocity.y > 0.0 and not intent.is_zero_approx()
 	var planar_before := Vector2(velocity.x, velocity.z) if launching else Vector2.ZERO
 	move_and_slide()
-	# A glancing overhead hit can set the ceiling flag while still rising.
-	# The actor skips its midpoint correction then. Never carry the extra
-	# sweep lift into the next tick or restore speed lost to a real ceiling.
-	if is_on_ceiling() and velocity.y > rise_limit:
-		velocity.y = rise_limit
+	# The actor skips its midpoint correction on ceiling contact. Discard
+	# extra sweep lift and keep only ballistic speed after clearing a mob.
+	if is_on_ceiling() and is_finite(rise_limit):
+		velocity.y = minf(velocity.y, rise_limit)
+		if velocity.y > 0.0 and velocity.y < rise_limit and _cleared_overhead_mob(rise_limit * delta):
+			velocity.y = rise_limit
 	if launching and velocity.y > 0.0 and not planar_before.is_zero_approx() and _has_crowd_wall_contact(true):
 		# A glancing capsule can redirect vertical takeoff lift into a
 		# backwards launch. Keep the swept position and lateral deflection.
@@ -588,6 +589,20 @@ func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
 	_crowd_descent_probe.transform = body.global_transform
 	_crowd_descent_active = not get_world_3d().direct_space_state.intersect_shape(_crowd_descent_probe, 1).is_empty()
 	return _crowd_descent_active
+
+func _cleared_overhead_mob(reach: float) -> bool:
+	var ceiling_limit := -cos(floor_max_angle + FLOOR_ANGLE_TOLERANCE)
+	var brushed_mob := false
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		for j in hit.get_collision_count():
+			if hit.get_normal(j).dot(up_direction) > ceiling_limit:
+				continue
+			var zombie := hit.get_collider(j) as LabZombie
+			if zombie == null or zombie.health <= 0:
+				return false
+			brushed_mob = true
+	return brushed_mob and not test_move(global_transform, up_direction * reach, null, safe_margin)
 
 func _has_crowd_wall_contact(include_overhang := false) -> bool:
 	# A descending capsule can be wedged against the side of a zombie.
