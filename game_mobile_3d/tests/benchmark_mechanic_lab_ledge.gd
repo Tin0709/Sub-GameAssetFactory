@@ -2,11 +2,25 @@ extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 ## Headless CPU probe. --fixed-fps 60 --audio-driver Dummy -s <this file> -- --population=100
 ## Counts AI work during four seconds under pressure, excluding setup and overlap audits.
 ## Descent and detour are subsets of steering. No GPU or phone FPS inference.
+## --registered uses the Lab fixture whitelist. By default extra walls force native queries.
 
 class Probe extends "res://tests/mechanic_lab_profiled_zombie.gd":
 	static var descent_us := 0
 	static var searches := 0
 	static var routes := 0
+	static var sight_rays := 0
+	static var tracking := 0
+	static var sampling_sight := false
+
+	func _update_target_sight(delta: float, sample_ai: bool, position_now: Vector3, current_clip: StringName) -> void:
+		sampling_sight = true
+		super._update_target_sight(delta, sample_ai, position_now, current_clip)
+		sampling_sight = false
+		tracking += int(_target_aggressive)
+
+	func _sight_ray_clear(origin: Vector3, end: Vector3) -> bool:
+		sight_rays += int(sampling_sight)
+		return super._sight_ray_clear(origin, end)
 
 	func _find_step_down(point: Vector3, retry: bool) -> Vector3:
 		var start := Time.get_ticks_usec()
@@ -44,11 +58,18 @@ func measure(count: int, gate: bool) -> void:
 	var player = lab.player
 	player.scripted_input = true
 	var depth := maxf(14.0, 5.0 + floori((count - 1) / 10.0) * 0.92)
-	add_wall(lab, Vector3(0, 1, -depth * 0.5), Vector3(12, 2, depth), 0.0)
+	var walls: Array[Node] = [add_wall(lab, Vector3(0, 1, -depth * 0.5), Vector3(12, 2, depth), 0.0)]
 	if gate:
-		add_wall(lab, Vector3(0.78, 0.7, 0.6), Vector3(0.4, 1.4, 1.2), 0.0)
+		walls.append(add_wall(lab, Vector3(0.78, 0.7, 0.6), Vector3(0.4, 1.4, 1.2), 0.0))
 	player._reset_map_actor_at(Vector3(0, 2.01, -1.8))
 	var group := lab.get_node("Zombies")
+	var registered := "--registered" in OS.get_cmdline_user_args()
+	if registered:
+		var bounds: Array[AABB] = []
+		for wall in walls:
+			var size: Vector3 = wall.get_child(0).shape.size
+			bounds.append(AABB(wall.global_position - size * 0.5, size))
+		group.set_lab_spawn_obstacles(bounds, walls)
 	group.actor_script = Probe
 	group.set_actions_stuff_animation(true)
 	group._skin_rng.seed = 32
@@ -67,14 +88,18 @@ func measure(count: int, gate: bool) -> void:
 	Probe.reset_phase()
 	Probe.searches = 0
 	Probe.routes = 0
+	Probe.sight_rays = 0
+	var peak_tracking := 0
 	var data := {"ai": [], "sight": [], "steering": [], "detour": [], "descent": []}
 	var dropped := false
 	player.requested_direction = Vector2.DOWN
 	player.requested_run = true
 	for frame in 240:
 		Probe.reset_tick()
+		Probe.tracking = 0
 		Probe.descent_us = 0
 		await physics_frame
+		peak_tracking = maxi(peak_tracking, Probe.tracking)
 		data.ai.append(Probe.sight_us + Probe.steering_us)
 		data.sight.append(Probe.sight_us)
 		data.steering.append(Probe.steering_us)
@@ -85,11 +110,12 @@ func measure(count: int, gate: bool) -> void:
 			player.requested_direction = Vector2.UP
 		elif player.position.z > 0.36:
 			player.requested_direction = Vector2.ZERO
-	if not dropped or Probe.sight_samples == 0 or group.get_child_count() != count:
+	if not dropped or peak_tracking == 0 or Probe.sight_samples != count * 240 or group.get_child_count() != count:
 		failures.append("Incomplete workload")
 	for key in data:
 		data[key] = stats(data[key])
 	print("LEDGE_CPU n=", count, " gate=", gate, " searches=", Probe.searches,
+		" registered=", registered, " sight_rays=", Probe.sight_rays, " peak_tracking=", peak_tracking,
 		" routes=", Probe.routes, " damage=", 10000 - lab.player_health,
 		" mean_p95_max_us=", JSON.stringify(data))
 	lab.free()
