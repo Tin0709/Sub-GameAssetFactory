@@ -5,7 +5,8 @@ const STANDARD_SHADER := preload("res://materials/mechanic_lab_body_wall.gdshade
 const COVER_INCLUDE := "res://materials/mechanic_lab_body_wall.gdshaderinc"
 const BODY_MESHES := [&"SabrePrototypeBody", &"JadeBody", &"JadeSash",
 	&"RexBody", &"RexGear", &"JakeBody", &"JakeGear",
-	&"RowanBody", &"RowanGear", &"FinnBody", &"FinnGear"]
+	&"RowanBody", &"RowanGear", &"FinnBody", &"FinnGear",
+	&"IvyBody", &"IvyGear", &"ReidBody", &"ReidGear"]
 
 var _variants: Dictionary[Shader, Shader] = {}
 var _standard_materials: Dictionary[StandardMaterial3D, ShaderMaterial] = {}

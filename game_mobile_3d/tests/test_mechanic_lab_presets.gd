@@ -307,9 +307,12 @@ func check_bad_retry_fixture() -> void:
 			"Retired skins fall back to MD2 without selecting a new character")
 	check(lab._preset_skin_index({"skin": 4}) == skins.get_item_index(lab.PlayerSkin.JADE),
 		"Jade's saved ID survives the menu reorder")
+	for id in [lab.PlayerSkin.IVY, lab.PlayerSkin.REID]:
+		var index := skins.get_item_index(id)
+		check(index >= 0 and lab._preset_skin_index({"skin": id}) == index, "Skin preset ID %d" % id)
 	var finn: int = lab.PlayerSkin.FINN
 	skins.set_item_disabled(skins.get_item_index(finn), true)
-	for fixture in [{"weapon": -1}, {"skin": -1}, {"skin": finn}, {"skin": "5"}, {"skin": 9}, "invalid"]:
+	for fixture in [{"weapon": -1}, {"skin": -1}, {"skin": finn}, {"skin": "5"}, {"skin": 999}, "invalid"]:
 		var config := ConfigFile.new()
 		config.set_value("preset", "settings", {"crowd_count": 10})
 		config.set_value("preset", "trial", fixture)

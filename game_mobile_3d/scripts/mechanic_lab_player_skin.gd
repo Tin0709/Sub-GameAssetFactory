@@ -9,6 +9,8 @@ const CHECKSUMS := {
 	"Jake": "d4ccb56cd3644340cd2a169bfc933e12d7f9f043cdd8cea1ce6eca00638c33c3",
 	"Rowan": "6eb585660cbd5e5f9e4a19611ef759052206597e3614c22023d2bb4d490e0f9f",
 	"Finn": "616966f27dd44184544aa13422a20664a3280b5f2409ac86d22d94092f060860",
+	"Ivy": "4803c34ce1cc2184943de9fe5909046fb939842b4986fc8ac323468c4504292e",
+	"Reid": "61fe991f62c431ff65f4fda19fcb2761e22f8cf5b499e225b139fecd04501a49",
 }
 const CLIPS := [&"Idle", &"Walk", &"Run"]
 # Head-local offsets from the Blender actions, relative to the shared bind pose.

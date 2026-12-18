@@ -66,7 +66,7 @@ func run() -> void:
 		check(brass > 0 and brass < lookup.size(), "canvas and brass share one draw")
 		player.scripted_input = true
 		var skins := lab.get_node("HUD/PlayerSkin") as OptionButton
-		for index in [1, 2, 3, 4, 5, 0]:
+		for index in range(1, skins.item_count) + [0]:
 			skins.select(index)
 			skins.item_selected.emit(index)
 			await ticks(5)

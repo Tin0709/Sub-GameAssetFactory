@@ -21,9 +21,9 @@ func run() -> void:
 	if picker == null:
 		quit(1)
 		return
-	var names := ["MD2", "Jade", "Rex", "Jake", "Rowan", "Finn"]
-	var ids := [0, 4, 5, 6, 7, 8]
-	check(picker.item_count == names.size(), "The Lab exposes the six active skins")
+	var names := ["MD2", "Jade", "Rex", "Jake", "Rowan", "Finn", "Ivy", "Reid"]
+	var ids := [0, 4, 5, 6, 7, 8, 9, 10]
+	check(picker.item_count == names.size(), "The Lab exposes all active skins")
 	for i in names.size():
 		check(picker.get_item_text(i) == "Skin · " + names[i] and picker.get_item_id(i) == ids[i],
 			"Stable ID for " + names[i])
@@ -38,6 +38,8 @@ func run() -> void:
 	await check_survivor(lab, picker, actor, md2, "Rex", lab.PlayerSkin.REX, "NapeL", 34)
 	await check_survivor(lab, picker, actor, md2, "Jake", lab.PlayerSkin.JAKE, "", 32)
 	await check_survivor(lab, picker, actor, md2, "Rowan", lab.PlayerSkin.ROWAN, "NapeM", 35)
+	await check_survivor(lab, picker, actor, md2, "Ivy", lab.PlayerSkin.IVY, "", 32)
+	await check_survivor(lab, picker, actor, md2, "Reid", lab.PlayerSkin.REID, "", 32)
 	await check_survivor(lab, picker, actor, md2, "Finn", lab.PlayerSkin.FINN, "Tie", 33)
 	var finn := actor.get_node_or_null("FinnAppearance") as Node3D
 	if finn == null:

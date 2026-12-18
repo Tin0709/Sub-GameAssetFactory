@@ -160,10 +160,11 @@ const SABRE_LANDING_CUES := [
 # The Lab maps that axis along the strike direction.
 
 # Saved IDs are independent of the menu order. IDs 1–3 belong to retired skins.
-enum PlayerSkin { MD2 = 0, JADE = 4, REX, JAKE, ROWAN, FINN }
+enum PlayerSkin { MD2 = 0, JADE = 4, REX, JAKE, ROWAN, FINN, IVY, REID }
 const CUSTOM_SKINS := {
 	PlayerSkin.JADE: "Jade", PlayerSkin.REX: "Rex", PlayerSkin.JAKE: "Jake",
 	PlayerSkin.ROWAN: "Rowan", PlayerSkin.FINN: "Finn",
+	PlayerSkin.IVY: "Ivy", PlayerSkin.REID: "Reid",
 }
 enum CrowdComposition { ADULTS, MIXED }
 enum PresetAction { SAVE_A, LOAD_A, SAVE_B, LOAD_B, DEFAULTS, RETRY_A, RETRY_B }
