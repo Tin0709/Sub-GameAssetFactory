@@ -15,6 +15,10 @@ var walls: Array[AABB] = []
 var _dry: Dictionary[AudioStreamPlayer3D, float] = {}
 var _solo_steps: Dictionary[AudioStreamPlayer3D, float] = {}
 var _step_start_us: Dictionary[AudioStreamPlayer3D, int] = {}
+# Ranking, gain sharing and playback can request the same ray three times.
+# Only static arena boxes affect it. Bound the cache even for a stationary ear.
+var _ray_ear := Vector3.INF
+var _cover_by_point: Dictionary[Vector3, float] = {}
 var _ear := Vector3.INF
 var _fading := false
 
@@ -23,6 +27,7 @@ func set_walls(bounds: Array[AABB]) -> void:
 	# can graze both individual boxes while passing through solid stone.
 	# Add only the common cross-section, never the empty part of an L.
 	walls = bounds.duplicate()
+	_cover_by_point.clear()
 	for i in bounds.size():
 		var a := bounds[i]
 		for j in i:
@@ -110,6 +115,17 @@ func share_steps(points: PackedVector3Array, selected: Array[int], ear: Vector3,
 	return reduction
 
 func cover(point: Vector3, ear: Vector3) -> float:
+	if walls.is_empty():
+		return 0.0
+	if ear != _ray_ear:
+		_cover_by_point.clear()
+		_ray_ear = ear
+	else:
+		var cached := float(_cover_by_point.get(point, -1.0))
+		if cached >= 0.0:
+			return cached
+	if _cover_by_point.size() >= 32:
+		_cover_by_point.clear()
 	# Lift the ray off the sole. A footstep on a stone cap must not occlude itself.
 	var origin := point + Vector3.UP * 0.04
 	var amount := 0.0
@@ -126,6 +142,7 @@ func cover(point: Vector3, ear: Vector3) -> float:
 		amount = maxf(amount, smoothstep(0.0, EDGE_DEPTH, depth[depth.min_axis_index()]))
 		if amount >= 1.0:
 			break
+	_cover_by_point[point] = amount
 	return amount
 
 func track(voice: AudioStreamPlayer3D, gain: float, point: Vector3, ear: Vector3) -> void:
