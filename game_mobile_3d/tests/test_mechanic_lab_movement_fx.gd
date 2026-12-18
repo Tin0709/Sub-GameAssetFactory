@@ -2732,9 +2732,17 @@ func check_zombie_dust_wall(lab) -> void:
 	var dust := lab.get_node("ZombieStepDust") as MultiMeshInstance3D
 	var batch := dust.multimesh
 	var material := batch.mesh.material as ShaderMaterial
+	# A delayed impact can retain its original pose across an arena change.
+	var origin := Vector3(0.0, 0.0, -4.55)
+	var support: Dictionary = lab._floor_contact_at(origin, true)
+	var offset := Vector2(0.0, 1.0)
+	check(not lab._tool_ground_contact(offset, Vector3.FORWARD, origin, support).is_empty(),
+		"The delayed cue has a clear path before cover appears")
 	check(lab._select_arena_layout(1), "Zombie footstep dust has the selectable stone wall")
 	await physics_frame
 	await physics_frame
+	check(lab._tool_ground_contact(offset, Vector3.FORWARD, origin, support).is_empty(),
+		"A delayed ground cue cannot emerge behind newly placed cover")
 	var inside := Vector3(4.4, 0.0, -4.55)
 	check(lab._floor_step_contact_at(inside, null).is_empty(),
 		"A sole inside stone cannot trigger a grass footfall underneath")
