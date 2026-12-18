@@ -1073,6 +1073,8 @@ func _apply_player_materials(direct:bool,sky:bool)->void:
 		m.shader=_player_lighting_variant(source, direct and player_cloud_enabled, visible_sky)
 		m.set_shader_parameter("albedo_tint",row[4])
 		var verified:bool=m.get_meta("verified_valorie",false) and player_effects_available()
+		if level._uses_portable_biome():
+			m.set_shader_parameter("skin_wrap_enabled",player_skin_enabled and (m.has_meta("survivor_index") or m.get_meta("has_profile_mask",false)))
 		m.set_shader_parameter("recovered_roughness",verified and player_roughness_enabled)
 		m.set_shader_parameter("recovered_self_light",verified and player_self_light_enabled)
 		m.set_shader_parameter("cloud_field",_pockets_texture if daylight_pockets_active() or direct else cloud_texture)
@@ -1083,7 +1085,7 @@ func _apply_player_materials(direct:bool,sky:bool)->void:
 
 func _player_lighting_variant(source: BaseMaterial3D, direct: bool, sky: bool) -> Shader:
 	return player_material.variant(source.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR,
-		direct,sky,source.cull_mode==BaseMaterial3D.CULL_BACK,source.texture_repeat)
+		direct,sky,source.cull_mode==BaseMaterial3D.CULL_BACK,source.texture_repeat,level._uses_portable_biome())
 
 func far_shadow_actor_shaders() -> Array[Shader]:
 	var sources: Array[Shader] = []

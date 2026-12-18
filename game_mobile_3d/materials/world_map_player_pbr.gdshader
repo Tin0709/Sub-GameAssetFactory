@@ -109,6 +109,18 @@ void fragment(){
 	AO=actor_sky_visibility(actor_world,normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.0)).xyz));
 	AO_LIGHT_AFFECT=0.0;
 #endif
+#ifdef GAF_PORTABLE_PLAYER
+	// The layout's diffuse lights already illuminate the entire rig. Only
+	// return the missing warm skin component, using those same floor samples.
+	vec3 terrain_normal = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	EMISSION += gaf_local_environment_delta(ALBEDO, METALLIC, actor_world, terrain_normal);
+	if (response.a > .4 && survivor_lamp_return.r > 0.0) {
+		float h = max(0., actor_world.y - player_probe_base);
+		float side = 1.0 - smoothstep(.08, .72, abs(terrain_normal.y));
+		float wrap = side * smoothstep(.25, 1.8, h) / (1.0 + .13*h*h);
+		EMISSION += ALBEDO * (1.0 - METALLIC) * survivor_lamp_return * wrap;
+	}
+#else
 	if (max(kai_ground_bounce.r, max(kai_ground_bounce.g, kai_ground_bounce.b)) > 0.0) {
 		// Give the vertical faces a broader view of the lit ground so the return
 		// reaches the torso and face. Upward faces still receive very little.
@@ -125,6 +137,7 @@ void fragment(){
 		if (response.a > .4) incident += survivor_lamp_return * (side * upper_weight);
 		EMISSION += ALBEDO * (1.0 - METALLIC) * incident * ((hemisphere + .42 * side) * falloff);
 	}
+#endif
 	if(player_local_light || player_rough_reflection){
 		vec3 wn=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz);
 		if (gaf_replay_bounce.w > 0.0 && any(greaterThan(actor_prop_fill, vec3(0.0)))) {

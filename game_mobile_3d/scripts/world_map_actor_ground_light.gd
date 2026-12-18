@@ -51,6 +51,11 @@ var _fixture_gain := 0.
 var _player_pool: OmniLight3D
 var _player_pool_gain := 0.
 var _lamp_spread := 0.
+var _skin_pool := Vector3.ZERO
+var _skin_gain := 0.
+var _skin_slot := -1
+var _skin_bound := Vector3.INF
+var _skin_base := INF
 var _pool_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 var _fixture_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 
@@ -104,6 +109,8 @@ func set_power(power: float) -> void:
 		RenderingServer.frame_pre_draw.connect(_follow_pose)
 	else:
 		RenderingServer.frame_pre_draw.disconnect(_follow_pose)
+		_skin_pool = Vector3.ZERO
+		_sync_skin_return()
 		_clear_side_lights()
 		for light in _spots:
 			light.hide()
@@ -117,6 +124,39 @@ func _follow_pose() -> void:
 	# coordinates so the diffuse sources stay on their surfaces during jumps.
 	var pose: Vector3 = _world.presentation.player_position()
 	global_position = Vector3(pose.x, 0., pose.z)
+	if _skin_gain > 0.:
+		_sync_skin_return()
+
+
+func set_skin_gain(value: float) -> void:
+	_skin_gain = clampf(value, 0., 1.) if is_finite(value) else 0.
+	_sync_skin_return()
+
+
+func _sync_skin_return() -> void:
+	var slot: int = _world.showcase._active_skin
+	var changed := slot != _skin_slot
+	_skin_slot = slot
+	if not _world.showcase._survivors.has(slot):
+		return
+	var amount := Vector3.ZERO
+	if _skin_gain > 0. and _player_pool_gain > 0. and is_instance_valid(_player_pool) and _player_pool.visible:
+		var lamp := _player_pool.light_color.srgb_to_linear()
+		var tint := Vector3(lamp.r, lamp.g, lamp.b)
+		var y := tint.dot(LUMA)
+		if y > .0001 and is_finite(y) and _skin_pool.is_finite():
+			amount = tint * (minf(.085, .32 * _skin_pool.dot(LUMA)) * _skin_gain / y)
+	var base: float = _world.presentation.player_position().y if amount != Vector3.ZERO else 0.
+	if not changed and amount.is_equal_approx(_skin_bound) and is_equal_approx(base, _skin_base):
+		return
+	_skin_bound = amount
+	_skin_base = base
+	for mesh in _world.showcase._survivors[slot].meshes:
+		for index in mesh.mesh.get_surface_count():
+			var mat := mesh.get_active_material(index) as ShaderMaterial
+			if mat != null and mat.has_meta("survivor_lamp_wrap"):
+				mat.set_shader_parameter("survivor_lamp_return", amount * float(mat.get_meta("survivor_lamp_wrap")))
+				mat.set_shader_parameter("player_probe_base", base)
 
 
 func set_sun_gain(gain: float, hour: float, lateral := 0.) -> void:
@@ -424,6 +464,7 @@ func _physics_process(delta: float) -> void:
 	var sky_tint := Vector3(sky.r, sky.g, sky.b)
 	sky_tint /= maxf(.01, sky_tint.dot(LUMA))
 	var blend := 1. - exp(-delta / .105)
+	var skin_pool := Vector3.ZERO
 	if lateral:
 		_follow_side_return(sole, reset, blend)
 	for i in _spots.size():
@@ -436,6 +477,8 @@ func _physics_process(delta: float) -> void:
 			color /= maxf(maxf(color.x, color.y), color.z)
 			var receiver_weight: float = (1. - smoothstep(.55, 2.20, sole.y - ground.y)) * target.get("gain", 1.)
 			power = _power * receiver_weight
+			if _skin_gain > 0. and _player_pool_gain > 0.:
+				skin_pool += _pool_return[i] * (.5 * receiver_weight)
 			var local_return := _fixture_return[i] if _fixture_gain > 0. or _player_pool_gain > 0. else Vector3.ZERO
 			var bounced := (local_return + _sun_return[i]) * receiver_weight
 			var attenuation: float = target.get("attenuation", ATTENUATION)
@@ -477,3 +520,5 @@ func _physics_process(delta: float) -> void:
 		if light.light_energy < .001:
 			light.light_energy = 0.
 		light.visible = light.light_energy > 0.
+	if _skin_gain > 0.:
+		_skin_pool = skin_pool if reset else _skin_pool.lerp(skin_pool, blend)

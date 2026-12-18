@@ -100,10 +100,11 @@ func supports(node:MeshInstance3D,source:BaseMaterial3D,kai_surface:=false)->boo
 		if feature!=BaseMaterial3D.FEATURE_EMISSION and source.get_feature(feature):return false
 	return true
 
-func variant(cutout:bool,direct:bool,sky:bool,cull_back:=false,repeat_uv:=false)->Shader:
-	var key:=str([cutout,direct,sky,cull_back,repeat_uv])
+func variant(cutout:bool,direct:bool,sky:bool,cull_back:=false,repeat_uv:=false,portable:=false)->Shader:
+	var key:=str([cutout,direct,sky,cull_back,repeat_uv,portable])
 	if not variants.has(key):
 		var header:="shader_type spatial;"
+		if portable:header+="\n#define GAF_PORTABLE_PLAYER"
 		if cutout:header+="\n#define GAF_PLAYER_CUTOUT"
 		if direct:header+="\n#define GAF_PLAYER_DIRECT"
 		if sky:header+="\n#define GAF_PLAYER_SKY"
