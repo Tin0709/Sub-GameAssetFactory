@@ -1029,7 +1029,9 @@ func _flush_corpse_impacts(ear: Vector3) -> void:
 	var levels: Array[float] = []
 	for index in _corpse_impacts.points.size():
 		var level := _corpse_impact_level(_corpse_impacts.points[index].distance_to(ear), _corpse_impact_gains[index])
-		if level <= 0.0:
+		# Cover can only reduce the dry level. Equal levels keep the earlier
+		# contact, so a full pool can skip both occlusion and ranking here.
+		if level <= 0.0 or (levels.size() == available.size() and not levels.is_empty() and level <= levels[-1]):
 			continue
 		if not mob_sound.walls.is_empty():
 			level *= mob_sound.transmission(_corpse_impacts.points[index], ear)
