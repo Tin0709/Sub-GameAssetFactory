@@ -7,10 +7,15 @@ const PULSE := 0.048
 const SPEED := 343.0
 const MAX_PATH := 13.0
 const MAX_RETURNS := 2
+# About 0.5 dB of selection hysteresis, never applied to playback gain.
+const FACE_HOLD_RATIO := 1.06
+const BURST_GAP := 0.2
 
 var _walls: Array[AABB] = []
 var _voices: Array[AudioStreamPlayer3D] = []
 var _banks := 0
+var _recent_slots := 0
+var _last_tick := -1
 var _faces := PackedInt32Array([-1, -1])
 # Reuse two candidates per shot. Keep the original enumeration order
 # when both fit so existing corner returns retain their bank assignments.
@@ -73,6 +78,8 @@ func set_walls(bounds: Array[AABB]) -> void:
 
 func clear() -> void:
 	_banks = 0
+	_recent_slots = 0
+	_last_tick = -1
 	_faces.fill(-1)
 	for voice in _voices:
 		voice.stop()
@@ -82,6 +89,9 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 	if _level == 0.0 or _walls.is_empty() or not ear.is_finite() or not onset.has_meta(&"lab_wall_pulse"):
 		return
 	var pulse: AudioStreamWAV = onset.get_meta(&"lab_wall_pulse")
+	var tick := Engine.get_physics_frames()
+	var continuing := tick - _last_tick <= roundi(BURST_GAP * Engine.physics_ticks_per_second)
+	_last_tick = tick
 	var used := 0
 	for index in _walls.size():
 		var box := _walls[index]
@@ -110,6 +120,10 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 			var distance := ear.distance_to(at)
 			var score := mix * minf(1.0, 2.0 / maxf(distance, 0.001)) * maxf(0.0, 1.0 - distance / 10.0)
 			var face: int = index * 6 + axis * 2 + int(a > 0.0)
+			if continuing:
+				var previous := _faces.find(face)
+				if previous >= 0 and (_recent_slots & (1 << previous)) != 0:
+					score *= FACE_HOLD_RATIO
 			var candidate := used
 			if used == MAX_RETURNS:
 				candidate = 0 if _scores.x < _scores.y else 1
@@ -122,6 +136,7 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 			_points[candidate] = at
 			_mixes[candidate] = mix
 			_paths[candidate] = path
+	_recent_slots = 0
 	if used == 0:
 		return
 	var direct := source.distance_to(ear)
@@ -133,6 +148,7 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 	for i in used:
 		var slot := first if i == 0 else 1 - first
 		_faces[slot] = _selected[i]
+		_recent_slots |= 1 << slot
 		var delay := maxf(0.0, _paths[i] - direct) / SPEED
 		_emit(slot, host, pulse, _points[i], gain - 9.5 + linear_to_db(_mixes[i]) + _trim_db, bus, delay)
 
