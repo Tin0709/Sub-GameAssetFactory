@@ -1531,6 +1531,7 @@ func finish_phase() -> void:
 			"pose_ms": stats(pose_ms),
 			"detour_ms": stats(detour_ms), "retry_decision_ms": stats(retry_ms),
 			"sight_updates": ProfiledZombie.sight_samples, "detour_calls": ProfiledZombie.path_samples,
+			"packed_retries_saved": ProfiledZombie.packed_saved,
 			"deferred_steps": ProfiledZombie.held, "retries": ProfiledZombie.retry_counts(),
 		}))
 	if peer_chain_sample_ticks > 0:

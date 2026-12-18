@@ -14,6 +14,7 @@ static var retry_us := 0
 static var sight_samples := 0
 static var path_samples := 0
 static var held := 0
+static var packed_saved := 0
 static var attempts := PackedInt64Array([0, 0, 0, 0])
 static var stationary := PackedInt64Array([0, 0, 0, 0])
 static var forward := PackedInt64Array([0, 0, 0, 0])
@@ -36,6 +37,7 @@ static func reset_phase() -> void:
 	sight_samples = 0
 	path_samples = 0
 	held = 0
+	packed_saved = 0
 	attempts.fill(0)
 	stationary.fill(0)
 	forward.fill(0)
@@ -77,6 +79,10 @@ func _wait_for_walk_retry(destination: Vector3) -> bool:
 	retry_us += Time.get_ticks_usec() - start
 	if wait:
 		held += 1
+		if _packed_repeats >= 2:
+			var stride := maxi(1, roundi(Engine.physics_ticks_per_second / PACKED_WALK_RETRY_HZ))
+			if Engine.get_physics_frames() % stride == _crowd_slot % stride:
+				packed_saved += 1
 		return true
 	_retry_heading = velocity.slide(Vector3.UP).normalized()
 	if _blocking_zombie_id == 0:

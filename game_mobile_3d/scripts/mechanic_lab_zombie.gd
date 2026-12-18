@@ -359,6 +359,7 @@ var _repeated_blocking_pair := false
 var _packed_repeats := 0
 var _stationary_single := false
 # Extra side contacts are rare. Keep them out of the fast path for a single peer or pair.
+var _spare_walk_blockers: Dictionary[int, Vector3] = {}
 var _other_walk_blockers: Dictionary[int, Vector3] = {}
 var _blocked_walk_destination := Vector3.ZERO
 var _skipped_blocked_step := false
@@ -1023,7 +1024,9 @@ func _update_walk_blocker(destination: Vector3) -> void:
 	_blocking_peer_id = 0
 	_repeated_blocking_pair = false
 	if not _other_walk_blockers.is_empty():
-		_other_walk_blockers = {}
+		_other_walk_blockers = _spare_walk_blockers
+		_other_walk_blockers.clear()
+		_spare_walk_blockers = previous_pack
 	if not _blocked_walk:
 		return
 	var crowd_group := get_parent()

@@ -2323,6 +2323,11 @@ func check_packed_blocker_release(baby: bool) -> void:
 	if not follower._wait_for_walk_retry(destination) or follower._wait_for_walk_retry(destination + Vector3.RIGHT):
 		failures.append("A stable pack must defer one retry but immediately follow a changed destination")
 	for peer in actors:
+		var original := peer.global_position
+		peer.global_position += Vector3.RIGHT
+		if follower._wait_for_walk_retry(destination):
+			failures.append("A moving peer must release the stable pack immediately")
+		peer.global_position = original
 		var layer := peer.collision_layer
 		peer.collision_layer = 0
 		if follower._wait_for_walk_retry(destination):
