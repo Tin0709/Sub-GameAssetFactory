@@ -2957,7 +2957,7 @@ func check_ground_impact_presentation(lab, dust: Node3D, weapon: int) -> void:
 		await process_frame
 		if DisplayServer.get_name() == "headless":
 			render_callback.call()
-		if frames[0] >= 0 and frames[1] >= 0 and frames[2] >= 0:
+		if frames[0] >= 0 and frames[1] >= 0 and frames[2] >= 0 and frames[4] >= 0:
 			break
 	if axe:
 		lab.player.physics_pose_ready.disconnect(observe_physics)
@@ -2974,8 +2974,12 @@ func check_ground_impact_presentation(lab, dust: Node3D, weapon: int) -> void:
 		check(frames[3] == frames[0] and frames[2] == frames[0],
 			"The Sword impact accent appears with the ground sound, dust and flash")
 		check(frames[4] == frames[0], "The Sword shockwave appears on the same frame as the ground flash")
+	if weapon == lab.Weapon.SABRE:
+		# The authored wave follows the dust. Its flash shares the wave key.
+		check(frames[4] >= 0 and frames[2] == frames[4],
+			"Sabre flash and shockwave must first appear together")
 	print("GROUND_IMPACT_CLOCK weapon=", item, " physics=", physics, " dust=", frames[0],
-		" sound=", frames[1], " flash=", frames[2], " sword_accent=", frames[3])
+		" sound=", frames[1], " flash=", frames[2], " wave=", frames[4], " sword_accent=", frames[3])
 	lab._set_combat_audio(false)
 	lab.reset_player()
 	lab._select_weapon(lab.Weapon.SABRE)
