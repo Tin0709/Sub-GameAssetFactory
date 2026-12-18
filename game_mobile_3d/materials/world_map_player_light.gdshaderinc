@@ -55,7 +55,7 @@ void light(){
 			float nh=clamp(dot(NORMAL,h),0.0,1.0);
 			float k=a/max(1.0-nh*nh+(nh*a)*(nh*a),0.0000001);
 			float visibility=0.5/max(mix(2.0*nl*nv,nl+nv,a),0.0000001);
-			vec3 f0=mix(vec3(0.16*native_specular*native_specular),ALBEDO,METALLIC);
+			vec3 f0=mix(vec3(0.16*surface_specular*surface_specular),ALBEDO,METALLIC);
 			float f90=clamp(dot(f0,vec3(16.5)),METALLIC,1.0);
 			// GGX distribution normalization for the scoped direct sun correction.
 			float normalization = LIGHT_IS_DIRECTIONAL ? mix(1.0, 1.0 / PI, player_sun_specular_normalization) : 1.0;

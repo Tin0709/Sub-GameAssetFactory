@@ -20,6 +20,8 @@ uniform vec4 metal_channel = vec4(0.0,0.0,1.0,0.0);
 uniform vec4 rough_channel = vec4(0.0,1.0,0.0,0.0);
 uniform float native_metallic = 0.0;
 uniform float native_roughness = 1.0;
+uniform bool survivor_response = false;
+varying float surface_specular;
 uniform float native_specular = 0.5;
 uniform float cutout = 0.5;
 uniform bool glow_enabled = false;
@@ -56,11 +58,19 @@ void vertex(){
 void fragment(){
 	vec4 base=texture(atlas,UV);
 	ALBEDO=albedo_tint.rgb*base.rgb;
-	METALLIC=dot(texture(metal_map,UV),metal_channel)*native_metallic;
-	float rough=dot(texture(rough_map,UV),rough_channel);
+	vec4 response=texture(rough_map,UV);
+	float rough=dot(response,rough_channel);
 	ROUGHNESS=rough*native_roughness;
-	SPECULAR=native_specular;
-	player_skin_weight=skin_wrap_enabled?step(.10000000149,texture(skin_profile_mask,UV).r):0.;
+	if (survivor_response) {
+		surface_specular=response.r;
+		METALLIC=response.b;
+		player_skin_weight=skin_wrap_enabled ? response.a : 0.0;
+	} else {
+		surface_specular=native_specular;
+		METALLIC=dot(texture(metal_map,UV),metal_channel)*native_metallic;
+		player_skin_weight=skin_wrap_enabled?step(.10000000149,texture(skin_profile_mask,UV).r):0.;
+	}
+	SPECULAR=surface_specular;
 	if(recovered_roughness){
 		float decoded=rough<=0.04045?rough/12.92:pow((rough+0.055)/1.055,2.4);
 		ROUGHNESS=clamp(decoded*roughness_transform.x,roughness_transform.y,roughness_transform.z);
@@ -194,7 +204,7 @@ void fragment(){
 				+player_axis_light(2,height,cloud,actor_canopy_sky)+player_axis_light(3,height,cloud,actor_canopy_sky)
 				+player_axis_light(4,height,cloud,actor_canopy_sky)+player_axis_light(5,height,cloud,actor_canopy_sky))/6.;
 			radiance=mix(radiance,average,ROUGHNESS*ROUGHNESS);
-			vec3 f0=mix(vec3(.16*native_specular*native_specular),ALBEDO,METALLIC);
+			vec3 f0=mix(vec3(.16*surface_specular*surface_specular),ALBEDO,METALLIC);
 			EMISSION+=radiance*f0*visible_sky;
 		}
 	}

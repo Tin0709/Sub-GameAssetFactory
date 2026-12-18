@@ -170,7 +170,7 @@ func refresh(force:bool=false)->void:
   m.set_shader_parameter("actor_canopy_color_mix",canopy_color if verified_valorie else 0.)
   m.set_shader_parameter("actor_view_fill_chroma", view_fill_chroma if verified_valorie else 0.)
   m.set_shader_parameter("actor_twilight_view_fill", twilight_view_fill if verified_valorie else 0.)
-  m.set_shader_parameter("skin_wrap_enabled",active and skin_verified and level.look.player_skin_enabled and m.get_meta("has_profile_mask",false))
+  m.set_shader_parameter("skin_wrap_enabled",active and level.look.player_skin_enabled and (m.has_meta("survivor_index") or (skin_verified and m.get_meta("has_profile_mask",false))))
   if active:
    m.set_shader_parameter("player_probe_sky",_sky);m.set_shader_parameter("player_probe_sun",bounce_sun)
    m.set_shader_parameter("player_probe_base",p.y);m.set_shader_parameter("player_probe_tint",tint)

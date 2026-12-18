@@ -384,8 +384,8 @@ func run() -> void:
 	if picker == null:
 		finish(world)
 		return
-	check(picker.item_count == 2 and picker.selected == 0 and not picker.is_item_disabled(1),
-		"Both private skins are selectable and MD2 starts as the current look")
+	check(picker.item_count == 9 and picker.selected == 0 and not picker.is_item_disabled(1),
+		"Nine skins are listed and MD2 starts as the current look")
 	if RenderingServer.get_rendering_device() != null and RenderingServer.get_current_rendering_method() == &"mobile":
 		await check_lantern_return(world)
 	var spawn := actor.global_position
