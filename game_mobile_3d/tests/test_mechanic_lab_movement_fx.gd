@@ -2745,7 +2745,17 @@ func check_zombie_dust_wall(lab) -> void:
 	lab._start_contact_light(origin + Vector3.UP * 0.6, 910, 2.3, due, floor_id)
 	lab._start_contact_light(origin + Vector3.UP * 0.6, 911, 2.3, due, floor_id)
 	check(lab._light_pending and lab._contact_light_cues.size() == 1, "Two delayed floor lights are queued")
+	var grass := {"tick": 0, "surface": "grass", "point": origin}
+	var open := {"tick": 0, "surface": "grass", "point": Vector3.ZERO, "sword_point": origin}
+	lab._pending_ground_surface_audio.append(grass)
+	lab._pending_ground_surface_audio.append(open)
+	lab._slam_audio_frame = Engine.get_physics_frames() + 10
+	lab._slam_audio_point = origin
 	check(lab._select_arena_layout(1), "Zombie footstep dust has the selectable stone wall")
+	check(lab._pending_ground_surface_audio.size() == 1 and open.sword_point == Vector3.ZERO,
+		"Keep exposed debris and move the buried sword cue back to the feet")
+	check(lab._slam_audio_frame < 0, "New cover cancels delayed buried debris audio")
+	lab._pending_ground_surface_audio.clear()
 	lab._sample_combat_fx()
 	lab._present_contact_light(0.0)
 	check(lab._pending_landing_sparks.is_empty(), "Cover cancels buried landing sparks")
@@ -2779,10 +2789,12 @@ func check_zombie_dust_wall(lab) -> void:
 	var data := batch.get_instance_custom_data(0)
 	check(lab._select_arena_layout(2) and material.get_shader_parameter(&"wall_count") == 2,
 		"The second arena wall is included in the same batch")
+	lab._pending_ground_surface_audio.append({"tick": 0, "surface": "stone", "point": Vector3(0, 2.5, -4.8)})
 	check(lab._select_arena_layout(0) and material.get_shader_parameter(&"wall_count") == 0
 		and dust.multimesh == batch and batch.visible_instance_count == 1
 		and batch.get_instance_transform(0) == pose and batch.get_instance_custom_data(0) == data,
 		"Removing cover preserves the same playing footstep puff")
+	check(lab._pending_ground_surface_audio.is_empty(), "A removed cap cannot sound after the layout change")
 	lab.reset_player()
 	await physics_frame
 
