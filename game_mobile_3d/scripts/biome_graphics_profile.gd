@@ -81,6 +81,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var canopy_cue_zoom_fade := Vector2(22., 36.)
 ## Shading on the covered silhouette only. Time is normalized to one day.
 @export var canopy_cue_shape_by_hour: Curve
+## Night silhouette gradient from feet to head. Same normalized clock as day shape.
+@export var canopy_cue_night_by_hour: Curve
 ## Linear RGB compensation before the grade, only for tree-occluded samples.
 @export var canopy_cue_tint := Vector3.ONE
 ## Normalized day. Missing curves and unsupported rigs keep the original cue.

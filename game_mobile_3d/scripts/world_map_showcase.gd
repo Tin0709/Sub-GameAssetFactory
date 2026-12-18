@@ -3225,13 +3225,20 @@ func canopy_cue_clarity_weight() -> float:
 	return _lighting_scale(&"canopy_cue_clarity") * _canopy_cue_daylight_mix()
 
 func _has_canopy_cue_shape() -> bool:
-	return _biome_profile != null and _biome_profile.canopy_cue_shape_by_hour != null \
-		and _biome_profile.canopy_cue_shape_by_hour.point_count > 0
+	if _biome_profile == null:
+		return false
+	for curve: Curve in [_biome_profile.canopy_cue_shape_by_hour, _biome_profile.canopy_cue_night_by_hour]:
+		if curve != null and curve.point_count > 0:
+			return true
+	return false
 
-func canopy_cue_shape_weight() -> float:
-	if not _has_canopy_cue_shape() or _balanced_preview or atmosphere_review != "combined":
+func canopy_cue_shape_weight(night := false) -> float:
+	if _biome_profile == null or _balanced_preview or atmosphere_review != "combined":
 		return 0.
-	var shape := DayNight.sample_curve(_biome_profile.canopy_cue_shape_by_hour, hour / 24., 0.)
+	var curve := _biome_profile.canopy_cue_night_by_hour if night else _biome_profile.canopy_cue_shape_by_hour
+	if curve == null or curve.point_count == 0:
+		return 0.
+	var shape := DayNight.sample_curve(curve, hour / 24., 0.)
 	return clampf(shape, 0., 1.) * _lighting_scale(&"canopy_cue_shape") if is_finite(shape) else 0.
 
 func _canopy_cue_daylight_mix() -> float:

@@ -11,6 +11,7 @@ var day_tone_weight := 0.0
 var cue_tint := Vector3.ONE
 var clarity_weight := 0.0
 var shape_weight := 0.0
+var night_relief := Vector2.ZERO
 var _cue_materials: Array[ShaderMaterial] = []
 var _attempted := false
 var _alternate: Node3D
@@ -28,7 +29,7 @@ func available(level: Node) -> bool:
 		and is_instance_valid(level.grove) and level.grove.source_oaks \
 		and level.player.get("using_original_source") == true and level.player.get("primary_ready") == true
 
-func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity_scale: float, shape: float = 0.) -> void:
+func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity_scale: float, shape: float = 0., night: float = 0.) -> void:
 	var target := 0.0
 	# Keep the tree writer bound while the cue is configured, even when its Noon weight is zero.
 	var configured: bool = strength > 0.0 and available(level) and level.showcase.forest_active()
@@ -67,6 +68,19 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 	var tone := day_tone if target > 0.0 else 0.0
 	var clarity_target := clarity if target > 0.0 else 0.0
 	var shape_target := shape if target > 0.0 else 0.0
+	# View-space height follows the rendered pose through jumps and camera easing.
+	# A shared center keeps separate accessory meshes on the same gradient.
+	var relief := Vector2.ZERO
+	if target > 0. and night > 0.:
+		var camera: Camera3D = level.get_node("Camera3D")
+		var center: Vector3 = level.presentation.player_position() + Vector3.UP
+		relief = Vector2(night, camera.global_basis.y.dot(center - camera.global_position))
+		if absf(relief.y - night_relief.y) < .002:
+			relief.y = night_relief.y
+	if relief != night_relief:
+		night_relief = relief
+		for material in _cue_materials:
+			material.set_shader_parameter("night_relief", relief)
 	var opacity := target * opacity_scale
 	var tint: Vector3 = level.showcase.canopy_cue_tint() if target > 0.0 else Vector3.ONE
 	if target == weight and tone == day_tone_weight and clarity_target == clarity_weight \
@@ -135,6 +149,7 @@ func _build(surfaces: Array[Array], sources: Array[MeshInstance3D], presenter: N
 		cue.set_shader_parameter("cue_tint", cue_tint)
 		cue.set_shader_parameter("clarity_weight", clarity_weight)
 		cue.set_shader_parameter("shape_weight", shape_weight)
+		cue.set_shader_parameter("night_relief", night_relief)
 		mask.next_pass = cue
 		proxy.set_surface_override_material(row[1], mask)
 		_cue_materials.append(cue)

@@ -12,6 +12,9 @@ uniform vec3 cue_tint = vec3(1.0);
 uniform float clarity_weight : hint_range(0.0, 1.0) = 0.0;
 uniform float shape_weight : hint_range(0.0, 1.0) = 0.0;
 
+// x = biome weight, y = torso center in view space.
+uniform vec2 night_relief = vec2(0.0);
+
 void vertex() {
 	vec4 view_vertex = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec4 clip = PROJECTION_MATRIX * view_vertex;
@@ -37,4 +40,9 @@ void fragment() {
 	ALBEDO *= mix(vec3(1.0), vec3(0.95, 1.06, 1.27) + lift * vec3(0.95, 1.0, 1.18), shape_weight);
 	float opacity = mix(0.52, 0.64, clarity_weight);
 	ALPHA = mix(opacity, 1.0, 0.58 * shape_weight) * cue_weight;
+	// At night, adjacent triangles under the same leaf must agree even when
+	// the stencil accepts a different surface first. Keep the feet subdued.
+	float height = smoothstep(-0.95, 0.95, VERTEX.y - night_relief.y);
+	ALBEDO *= 1.0 + night_relief.x * (0.38 * height - 0.29);
+	ALPHA *= 1.0 + 0.30 * night_relief.x;
 }
