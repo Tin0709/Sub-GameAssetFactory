@@ -1,6 +1,8 @@
 extends Node3D
 ## Extracted MD2 samples. Group selection and gains are local playback settings.
 
+signal weapon_voice_started(group: StringName)
+
 const LabAudioMix := preload("res://scripts/mechanic_lab_audio_mix.gd")
 const MobSound := preload("res://scripts/mechanic_lab_zombie_acoustics.gd")
 const SourceFilePath := preload("res://scripts/source_file_path.gd")
@@ -1662,6 +1664,8 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 		var cents := _zombie_vocal_pitch.randf_range(ZOMBIE_PITCH_MIN_CENTS, ZOMBIE_PITCH_MAX_CENTS)
 		pitch = pow(2.0, cents / 1200.0)
 	_start_spatial_voice(voice, stream, point, gain, pitch, pool == STEP_POOL or pool == REACTION_POOL)
+	if pool == WEAPON_POOL and voice.playing:
+		weapon_voice_started.emit(group)
 	if pool == WEAPON_POOL and stream.has_meta(&"lab_space"):
 		_play_space(stream.get_meta(&"lab_space"), point, gain, voice.bus)
 		if not preview:

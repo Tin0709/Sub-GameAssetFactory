@@ -847,13 +847,16 @@ func run_held_combo() -> void:
 	var gun = lab.player.rifle if combo_weapon == "copper" else null
 	var serial_origin: int = gun._serial if gun != null else lab.player.combo.serial
 	var last_serial := serial_origin
-	var muzzle_starts := 0
-	var finished_onsets := 0
-	var hit_starts := 0
+	# A short onset can finish inside one Dummy mixer buffer before the
+	# next physics tick. Count accepted starts, not active slots or PCM peaks.
+	var starts := [0, 0]
 	var audio = lab._combat_audio
-	var last_starts := PackedInt64Array()
+	var count_voice := func(group_name: StringName):
+		match group_name:
+			&"rifle_Copper_shoot": starts[0] += 1
+			&"rifle_Copper_flesh_hit": starts[1] += 1
 	if voice_audit:
-		last_starts = audio._started_frames.duplicate()
+		audio.weapon_voice_started.connect(count_voice)
 	var reload_ticks := 0
 	var record_attack := func(_index, clip, serial):
 		attacks[serial] = clip
@@ -893,27 +896,6 @@ func run_held_combo() -> void:
 			if gun._serial != last_serial:
 				record_attack.call(0, gun.CLIP, gun._serial)
 				last_serial = gun._serial
-				if voice_audit:
-					var before := muzzle_starts
-					for slot in last_starts.size():
-						var started: int = audio._started_frames[slot]
-						if started <= last_starts[slot]:
-							continue
-						last_starts[slot] = started
-						match audio._voice_groups[slot]:
-							&"rifle_Copper_shoot":
-								var voice: AudioStreamPlayer3D = audio._voices[slot]
-								if voice.playing:
-									muzzle_starts += 1
-								else:
-									print("ENDED_MUZZLE tick=", tick, " start=", started, " slot=", slot,
-										" length=", voice.stream.get_length() if voice.stream else -1.0)
-									finished_onsets += 1
-							&"rifle_Copper_flesh_hit": hit_starts += int(audio._voices[slot].playing)
-					if before == muzzle_starts:
-						print("MISSING_MUZZLE ", tick, " slots=", audio._voice_groups.slice(0, 3),
-							" starts=", last_starts.slice(0, 3), " mixer=", audio._voices.slice(0, 3).map(
-								func(v): return v.get_playback_position()), " borrowed=", audio._borrowed_contact_slot)
 		fewest_living = mini(fewest_living, group._living_count)
 		var active_ragdolls := count_active_ragdolls() if group.get_child_count() > group._living_count else 0
 		peak_ragdolls = maxi(peak_ragdolls, active_ragdolls)
@@ -948,7 +930,10 @@ func run_held_combo() -> void:
 		splash_strikes += int(count > 1)
 		peak_contacts = maxi(peak_contacts, count)
 	if voice_audit:
-		print("POPULATION_VOICES ", JSON.stringify({"shots": attacks.size(), "muzzle_starts": muzzle_starts, "finished_onsets": finished_onsets,
+		audio.weapon_voice_started.disconnect(count_voice)
+		var muzzle_starts: int = starts[0]
+		var hit_starts: int = starts[1]
+		print("POPULATION_VOICES ", JSON.stringify({"shots": attacks.size(), "muzzle_starts": muzzle_starts,
 			"hits": contacts.size(), "hit_starts": hit_starts, "population": population, "cycle": cycle}))
 		if muzzle_starts != attacks.size() or hit_starts != contacts.size():
 			failures.append("Missing or duplicate Copper muzzle or contact voice during crowd combat")
