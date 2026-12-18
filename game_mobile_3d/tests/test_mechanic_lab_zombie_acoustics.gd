@@ -308,6 +308,15 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	check(lab._select_arena_layout(3), "step arena")
+	var outside := Vector3(-5.5, 1.2, -4.7)
+	var inside := Vector3(-1.0, 1.55, -4.0)
+	var seam: float = audio.mob_sound.cover(outside, inside)
+	print("CORNER_SEAM cover=", seam)
+	check(seam > 0.95, "A solid corner blocks a path through the shared stone seam")
+	check(audio.mob_sound.cover(Vector3(-5.5, 1.2, 0.49), Vector3(-1, 1.55, 0.49)) < 0.05,
+		"The exposed side wall edge still fades")
+	check(audio.mob_sound.cover(outside + Vector3.UP * 2, inside + Vector3.UP * 2) == 0.0,
+		"The shared seam cannot block sound above the cap")
 	check(audio.mob_sound.cover(Vector3(-2, 1, -3), Vector3(-1, 2.55, -3)) == 0.0, "stone cap does not block itself")
 	check(audio.mob_sound.cover(Vector3(-2, 0, -4.2), Vector3(-2, 1.55, -1.1)) > 0.5, "low step blocks foot")
 	AudioServer.remove_bus_effect(0, effect)
