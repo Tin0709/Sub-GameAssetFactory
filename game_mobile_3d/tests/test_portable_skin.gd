@@ -47,6 +47,19 @@ func exercise(w, picker: OptionButton) -> void:
 	var slider: HSlider = c._skin_slider
 	check(s._settings._widgets.get("player-skin") == picker and s._settings._widgets.get("survivor_lamp_wrap") == slider,
 		"Settings expose both controls")
+	var spread: HSlider = c._sabre_slider
+	var blade: ShaderMaterial = w.look.player_material.sabre
+	check(spread != null and blade != null and s._settings._widgets.get("sabre_sun_spread") == spread, "Blade controls")
+	if spread == null or blade == null: return
+	s.set_hour(7.)
+	await frames(12)
+	check(spread.editable and is_equal_approx(blade.get_shader_parameter("sabre_sun").w, WOODLAND.sabre_sun_spread), "Morning reflection")
+	spread.drag_started.emit()
+	spread.value = 0.
+	spread.drag_ended.emit(true)
+	check(blade.get_shader_parameter("sabre_sun") == Vector4.ZERO, "Disable reflection softening")
+	s._settings._undo_last()
+	check(spread.value == 1. and blade.get_shader_parameter("sabre_sun").w > 0., "Undo blade setting")
 	player.scripted_input = true
 	s.set_hour(22.)
 	await frames(30)
@@ -77,13 +90,16 @@ func exercise(w, picker: OptionButton) -> void:
 	s._settings._undo_last()
 	check(slider.value == 1. and mat.get_shader_parameter("survivor_lamp_return") == full, "Undo")
 	var path := "user://portable-skin-%d.cfg" % OS.get_process_id()
+	spread.value = .65
 	slider.value = .5
 	check(s.save_lighting_mix(path) == OK, "Save")
+	spread.value = 0.
 	c.set_profile(MEADOW)
 	await frames(5)
 	check(not slider.editable and mat.get_shader_parameter("survivor_lamp_return") == Vector3.ZERO, "Neutral preset")
 	slider.value = 0.
 	check(s.load_lighting_mix(path) == OK and c._profile == WOODLAND and slider.value == .5, "Load and switch back")
+	check(is_equal_approx(spread.value, .65) and blade.get_shader_parameter("sabre_sun") == Vector4.ZERO, "Restore setting at night")
 	DirAccess.remove_absolute(path)
 	await frames(24)
 	check(mat.get_shader_parameter("survivor_lamp_return").x > 0., "Re-enter after preset switch")
@@ -97,6 +113,7 @@ func exercise(w, picker: OptionButton) -> void:
 	w.set_reference_look(true)
 	s.set_hour(12.)
 	await frames(12)
+	check(blade.get_shader_parameter("sabre_sun") == Vector4.ZERO, "Preserve noon response")
 	check(body.get_active_material(0) == mat and mat.get_shader_parameter("survivor_lamp_return") == Vector3.ZERO,
 		"No stale night response at noon")
 	s.set_hour(22.)
