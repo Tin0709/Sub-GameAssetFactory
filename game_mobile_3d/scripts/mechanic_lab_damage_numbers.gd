@@ -287,7 +287,16 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3, player_bou
 	var bar_cells := _damage_bar_cells(side, up)
 	# Reserve incoming damage at birth. Split at cell edges so even wide
 	# multi-digit popups contribute their overlap area only once.
-	for popup in player_bounds:
+	# Outgoing numbers rise faster than red player damage. Leave room below
+	# the latter during launch, with a longer corridor for multi-target bursts.
+	var clearance := 0.4
+	if not player_bounds.is_empty():
+		for number in _numbers:
+			if number.layout_pending and number.splash:
+				clearance = 1.3
+				break
+	for red in player_bounds:
+		var popup := red.grow_individual(0.0, clearance, 0.0, 0.0)
 		var first := Vector2i((popup.position / BAR_LAYOUT_CELL).floor())
 		var end_cell := Vector2i((popup.end / BAR_LAYOUT_CELL).ceil())
 		for y in range(first.y, end_cell.y):

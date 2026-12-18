@@ -186,7 +186,7 @@ func _follow_side_return(sole: Vector3, reset: bool, blend: float) -> void:
 			energy = tint.a * _side_gain * (1. - smoothstep(.55, 2.2, sole.y - _side_heights[i]))
 			tint.a = 1.
 			var t := 1. if reset or not light.visible else blend
-			height = lerpf(height, _side_heights[i], t)
+			height = _side_heights[i]
 			light.light_color = light.light_color.lerp(tint, t)
 		var offset := Vector3(axis.z, 0., -axis.x) * _side_scales[i]
 		offset.y = height
