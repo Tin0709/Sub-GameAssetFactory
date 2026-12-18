@@ -316,8 +316,8 @@ func run() -> void:
 		return
 	use_hud_spawn = all_types or mossy_wave or "--hud-spawn" in args
 	var fixed_batches := "--fixed-hud-batches" in args
-	if fixed_batches and (not use_hud_spawn or not "--fixed-fps" in OS.get_cmdline_args()):
-		printerr("--fixed-hud-batches needs --fixed-fps and a HUD spawn mode")
+	if fixed_batches and not use_hud_spawn:
+		printerr("--fixed-hud-batches needs a HUD spawn mode")
 		quit(2)
 		return
 	view_audit = "--view-audit" in args
@@ -738,6 +738,7 @@ func spawn_from_hud() -> bool:
 	var waited := 0
 	var first_spawn := -1
 	var batches := PackedInt32Array()
+	var spawn_ticks := PackedInt32Array()
 	var largest_batch := 0
 	var count := 0
 	start_phase("spawn")
@@ -747,6 +748,7 @@ func spawn_from_hud() -> bool:
 		waited += 1
 		var current := group.get_child_count()
 		batches.append(current - count)
+		spawn_ticks.append(Engine.get_physics_frames() - phase_started_tick)
 		largest_batch = maxi(largest_batch, current - count)
 		count = current
 		if first_spawn < 0 and count > 0:
@@ -756,7 +758,7 @@ func spawn_from_hud() -> bool:
 	print("POPULATION_SPAWN ", JSON.stringify({
 		"population": population, "cycle": cycle, "via_hud": true,
 		"mossy": mossy_count, "adults": count - baby_count - mossy_count, "babies": baby_count,
-		"batch_counts": batches, "first_spawn_frame": first_spawn, "spawn_frames": waited, "largest_batch": largest_batch,
+		"batch_counts": batches, "batch_ticks": spawn_ticks, "first_spawn_frame": first_spawn, "spawn_frames": waited, "largest_batch": largest_batch,
 		"spawn_wall_ms": (Time.get_ticks_usec() - phase_started_us) / 1000.0,
 	}))
 	finish_phase()
