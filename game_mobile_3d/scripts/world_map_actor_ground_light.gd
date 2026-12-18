@@ -178,13 +178,14 @@ func _sync_skin_return() -> void:
 		if y > .0001 and is_finite(y) and _skin_pool.is_finite():
 			amount = tint * (minf(.085, .32 * _skin_pool.dot(LUMA)) * _skin_gain / y)
 	var base: float = _world.presentation.player_position().y if amount != Vector3.ZERO else 0.
-	if not changed and _face_sky == _face_bound and amount.is_equal_approx(_skin_bound) and is_equal_approx(base, _skin_base):
-		return
 	var send_lamp := changed or not amount.is_equal_approx(_skin_bound) or not is_equal_approx(base, _skin_base)
 	var send_sky := changed or _face_sky != _face_bound
+	if not send_lamp and not send_sky:
+		return
 	_face_bound = _face_sky
-	_skin_bound = amount
-	_skin_base = base
+	if send_lamp:
+		_skin_bound = amount
+		_skin_base = base
 	for mat in _skin_materials:
 		if send_lamp:
 			mat.set_shader_parameter("survivor_lamp_return", amount * float(mat.get_meta("survivor_lamp_wrap")))

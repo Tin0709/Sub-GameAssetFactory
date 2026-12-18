@@ -1276,6 +1276,15 @@ func flush_zombie_steps() -> void:
 	_step_groups.clear()
 
 func clear_weapon_cues() -> void:
+	# Release borrowed launch slots when switching back to projectile weapons.
+	for i in range(FLIGHT_POOL * VOICES_PER_POOL, _voices.size()):
+		if _voice_groups[i].begins_with("rifle_") and not _flight_targets.has(_voices[i]):
+			_voices[i].stop()
+			_voices[i].stream = null
+			_started_frames[i] = -1
+			_voice_groups[i] = &""
+			if _borrowed_contact_slot == i:
+				_restore_contact_bus()
 	_clear_space()
 	_last_weapon_serial = -1
 	_next_voice[WEAPON_POOL] = 0
@@ -1588,6 +1597,13 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 						if _voice_groups[first + candidate] == &"bow_flight":
 							slot = candidate
 							break
+		if slot == -1 and pool == WEAPON_POOL and not preview and group.begins_with("rifle_") \
+				and weapon_cue in [WeaponCue.LAUNCH, WeaponCue.CONTACT]:
+			# Catch-up ticks can submit multiple shot / hit pairs before the
+			# mixer advances. Share the existing weapon-routed flight bank.
+			if _voices.size() == FLIGHT_POOL * VOICES_PER_POOL:
+				_create_voices(VOICES_PER_POOL)
+			slot = _idle_contact_slot(FLIGHT_POOL)
 		if slot == -1:
 			return null
 	var stream := _next_stream(group, not preview)
@@ -1601,7 +1617,7 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 	if voice_index < _started_frames.size():
 		_started_frames[voice_index] = frame
 		_voice_groups[voice_index] = group
-	if pool == WEAPON_POOL and not _weapon_cues.is_empty():
+	if pool == WEAPON_POOL and slot < _weapon_cues.size():
 		_weapon_cues[slot] = weapon_cue
 	if pool == WEAPON_POOL:
 		gain += float(stream.get_meta(&"lab_trim_db", 0.0))
