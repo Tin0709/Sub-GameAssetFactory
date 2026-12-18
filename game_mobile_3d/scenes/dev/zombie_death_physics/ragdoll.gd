@@ -220,14 +220,15 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 	var gravity_scale := gravity / float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
 	var linear_damping: float = profile.linear_damping
 	var angular_damping: float = profile.angular_damping
-	for part in _parts:
-		var body: PhysicalBone3D = bodies[part[0]]
-		handoff_error = maxf(handoff_error, body.global_position.distance_to(current[part[0]].origin + handoff_shift))
+	# Registration preserves authored order for pose history and impulse sums.
+	for part in _physical_parts:
+		var body := part.body
+		handoff_error = maxf(handoff_error, body.global_position.distance_to(current[part.name].origin + handoff_shift))
 		body.gravity_scale = gravity_scale
 		body.linear_damp = linear_damping
 		body.angular_damp = angular_damping
-		var a: Transform3D = previous[part[0]]
-		var b: Transform3D = current[part[0]]
+		var a: Transform3D = previous[part.name]
+		var b: Transform3D = current[part.name]
 		var velocity := ((b.origin - a.origin) / sample_delta).limit_length(maximum_inherited_linear_speed)
 		var angular := Vector3.ZERO
 		# A held Lab pose can supply the very same basis in both samples.
@@ -238,7 +239,7 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 			var imaginary := Vector3(dq.x, dq.y, dq.z)
 			var angle := 2.0 * atan2(imaginary.length(), dq.w)
 			angular = (imaginary.normalized() * angle / sample_delta).limit_length(maximum_inherited_angular_speed)
-		inherited[part[0]] = {"linear": velocity, "angular": angular}
+		inherited[part.name] = {"linear": velocity, "angular": angular}
 		body.linear_velocity = velocity
 		body.angular_velocity = angular
 	if not source_joints.is_empty():
@@ -453,9 +454,10 @@ func apply_impact(profile: Resource, direction: Vector3, location: String, dista
 	# event impulse hits the selected region/pellet pattern and supplies asymmetry.
 	# Both shares add to ONE event J; no per-limb copy of the full weapon impulse.
 	var mass := 0.0
-	for body: PhysicalBone3D in bodies.values(): mass += body.mass
+	for limb in _physical_parts: mass += limb.body.mass
 	var transport: Vector3 = total * clampf(profile.transport_fraction, 0.0, 0.98)
-	for body: PhysicalBone3D in bodies.values():
+	for limb in _physical_parts:
+		var body := limb.body
 		var impulse: Vector3 = transport * body.mass / mass
 		body.apply_central_impulse(impulse)
 		impact_distribution[body.name] = impulse
