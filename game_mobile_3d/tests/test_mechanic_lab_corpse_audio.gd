@@ -4,6 +4,13 @@ const LAB := preload("res://scenes/dev/MechanicLab.tscn")
 const ZOMBIE := preload("res://scripts/mechanic_lab_zombie.gd")
 var failures: Array[String] = []
 
+class CountedAcoustics extends "res://scripts/mechanic_lab_zombie_acoustics.gd":
+	var queries := 0
+
+	func transmission(point: Vector3, ear: Vector3) -> float:
+		queries += 1
+		return super.transmission(point, ear)
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -126,6 +133,7 @@ func check_budget(lab: Node3D, audio: Node) -> void:
 	print("CORPSE_IMPACT_MIX_PEAK ", output_peak)
 	await check_tail_replacement(audio, capture, ear)
 	await check_impact_strength_priority(audio, capture, ear)
+	check_covered_batch(audio, ear)
 	lab._set_combat_audio(false)
 	for voice: AudioStreamPlayer3D in audio._corpse_impact_voices:
 		check(voice.stream == null, "Muting clears every corpse impact voice")
@@ -226,3 +234,29 @@ func check_impact_strength_priority(audio: Node, capture: AudioEffectCapture, ea
 	audio.flush_zombie_combat_cues()
 	check(voices.map(position) == [near, heavy],
 		"A heavier impact can reclaim the quietest eligible tail even from slightly farther away")
+
+
+func check_covered_batch(audio: Node, ear: Vector3) -> void:
+	var original = audio.mob_sound
+	var probe := CountedAcoustics.new()
+	probe.set_walls([AABB(ear + Vector3(0.5, -1, -1), Vector3(0.6, 2, 2))])
+	audio.mob_sound = probe
+	var voices: Array[AudioStreamPlayer3D] = audio._corpse_impact_voices
+	for voice in voices:
+		voice.stop()
+	var first := ear + Vector3.LEFT * 2
+	var second := ear + Vector3.FORWARD * 2
+	audio.queue_corpse_impact(ear + Vector3.RIGHT * 1.5, "stone", 20.0)
+	audio.queue_corpse_impact(first, "dirt", 20.0)
+	audio.queue_corpse_impact(second, "grass", 20.0)
+	audio.queue_corpse_impact(ear + Vector3.BACK * 2, "grass", 20.0)
+	for i in 96:
+		audio.queue_corpse_impact(ear + Vector3.RIGHT * (4.0 + i * 0.08), "stone", 20.0)
+	audio.flush_zombie_combat_cues()
+	check(voices[0].global_position == first and voices[1].global_position == second,
+		"Clear impacts outrank the blocked impact and ties preserve arrival order")
+	print("CORPSE_BATCH contacts=100 transmission_queries=", probe.queries)
+	check(probe.queries == 3, "Skip cover checks for impacts that cannot win a voice")
+	for voice in voices:
+		voice.stop()
+	audio.mob_sound = original
