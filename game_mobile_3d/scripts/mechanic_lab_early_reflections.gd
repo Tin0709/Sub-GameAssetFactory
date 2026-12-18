@@ -12,6 +12,13 @@ var _walls: Array[AABB] = []
 var _voices: Array[AudioStreamPlayer3D] = []
 var _banks := 0
 var _faces := PackedInt32Array([-1, -1])
+# Reuse two candidates per shot. Keep the original enumeration order
+# when both fit so existing corner returns retain their bank assignments.
+var _selected := PackedInt32Array([-1, -1])
+var _scores := Vector2.ZERO
+var _mixes := Vector2.ZERO
+var _paths := Vector2.ZERO
+var _points := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 var _level := 1.0
 var _trim_db := 0.0
 
@@ -76,7 +83,6 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 		return
 	var pulse: AudioStreamWAV = onset.get_meta(&"lab_wall_pulse")
 	var used := 0
-	var occupied := 0
 	for index in _walls.size():
 		var box := _walls[index]
 		# Mirror the source across each facing vertical plane. The path is
@@ -100,21 +106,35 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 			var mix := smoothstep(0.0, 0.42, edge) * (1.0 - smoothstep(6.0, MAX_PATH, path))
 			if mix < 0.01:
 				continue
-			var delay := (path - source.distance_to(ear)) / SPEED
-			# Keep a bank per reflecting face, even if an earlier wall drops
-			# out of range. A departing pulse can then ring out in place.
+			# Approximate the spatial player's unit distance and range.
+			var distance := ear.distance_to(at)
+			var score := mix * minf(1.0, 2.0 / maxf(distance, 0.001)) * maxf(0.0, 1.0 - distance / 10.0)
 			var face: int = index * 6 + axis * 2 + int(a > 0.0)
-			var slot := _faces.find(face)
-			if slot < 0:
-				slot = _faces.find(-1)
-			if slot < 0:
-				slot = 0 if (occupied & 1) == 0 else 1
-			_faces[slot] = face
-			occupied |= 1 << slot
-			_emit(slot, host, pulse, at, gain - 9.5 + linear_to_db(mix) + _trim_db, bus, delay)
-			used += 1
-			if used >= MAX_RETURNS:
-				return
+			var candidate := used
+			if used == MAX_RETURNS:
+				candidate = 0 if _scores.x < _scores.y else 1
+				if score <= _scores[candidate]:
+					continue
+			else:
+				used += 1
+			_scores[candidate] = score
+			_selected[candidate] = face
+			_points[candidate] = at
+			_mixes[candidate] = mix
+			_paths[candidate] = path
+	if used == 0:
+		return
+	var direct := source.distance_to(ear)
+	# Reserve the continuing face before assigning a newcomer.
+	var first := _faces.find(_selected[0])
+	if first < 0:
+		var second := _faces.find(_selected[1]) if used == 2 else -1
+		first = 1 - second if second >= 0 else maxi(0, _faces.find(-1))
+	for i in used:
+		var slot := first if i == 0 else 1 - first
+		_faces[slot] = _selected[i]
+		var delay := maxf(0.0, _paths[i] - direct) / SPEED
+		_emit(slot, host, pulse, _points[i], gain - 9.5 + linear_to_db(_mixes[i]) + _trim_db, bus, delay)
 
 func _blocked(face: AABB, source: Vector3, ear: Vector3, at: Vector3) -> bool:
 	for other in _walls:
