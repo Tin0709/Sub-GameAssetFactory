@@ -907,6 +907,10 @@ func check_player_pool(map: Node3D) -> void:
 		for hour in [7., 16.5]:
 			review.set_hour(hour)
 			var full_gain: float = ground._sun_gain
+			check(profile.actor_sun_return_lift > 0. and is_equal_approx(ground.sun_return_lift, profile.actor_sun_return_lift),
+				"Woodland reads the effective patch height from its preset")
+			review.set_lighting_scale(&"actor_sun_return", 0.)
+			check(ground.sun_return_lift == 0., "No raised patch when reflected sunlight is disabled")
 			var fill: float = ground._power
 			review.set_lighting_scale(&"actor_sun_return", .5)
 			check(full_gain > 0. and is_equal_approx(ground._sun_gain, full_gain * .5)
@@ -915,6 +919,7 @@ func check_player_pool(map: Node3D) -> void:
 		graphics.set_quality(graphics.Quality.BALANCED)
 		check(ground._sun_gain == 0. and ground._power > 0. and not sunlight.editable,
 			"Balanced retains sky fill without tracing sunlight")
+		check(ground.sun_return_lift == 0., "No sun patch lift at Balanced")
 		graphics.set_quality(graphics.Quality.FULL)
 		review.set_lighting_scale(&"actor_ground_light", 0.)
 		check(ground._sun_gain == 0. and not sunlight.editable, "Disabling receivers also disables sunlight")
@@ -922,9 +927,11 @@ func check_player_pool(map: Node3D) -> void:
 		check(ground._sun_gain > 0. and sunlight.editable, "Restoring receivers restores sunlight")
 		review.set_hour(12.)
 		check(ground._sun_gain == 0., "Approved noon stays unchanged")
+		check(ground.sun_return_lift == 0., "No sun patch lift at noon")
 		check(ground._lamp_spread == 0., "No stale lamp response at noon")
 		review.set_hour(22.)
 		check(ground._sun_gain == 0., "Moonlight cannot drive the sunlight response")
+		check(ground.sun_return_lift == 0., "No sun patch lift at moonlight")
 		review.set_lighting_scale(&"actor_ground_light", 0.)
 		check(ground._player_pool_gain == 0. and lamp.visible, "Ground comparison keeps direct lighting")
 		review.set_lighting_scale(&"actor_ground_light", 1.)
