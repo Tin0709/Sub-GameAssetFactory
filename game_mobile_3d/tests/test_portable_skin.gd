@@ -1,0 +1,109 @@
+extends SceneTree
+## Local editor integration test. Requires the same verified skins as test_world_map_skin.gd.
+const REVIEW := preload("res://scenes/dev/OverworldSkinReview.tscn")
+const MEADOW := preload("res://assets/graphics/biomes/meadow.tres")
+const WOODLAND := preload("res://assets/graphics/biomes/humid_woodland.tres")
+var failures: Array[String] = []
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func frames(count: int) -> void:
+	for i in count:
+		await RenderingServer.frame_post_draw
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures.append(message)
+
+func run() -> void:
+	var w = REVIEW.instantiate()
+	root.add_child(w)
+	current_scene = w
+	await frames(18)
+	var s = w.showcase
+	var c = w.biome_controller
+	var picker: OptionButton = s._skin_picker
+	var fallback := w.is_device_review() or OS.get_environment("GAF_SHOWCASE_PLAYER") == "original"
+	check(w.map_ready and c != null and not s.private_primary and not w.player_light.cache_ready,
+		"Imported terrain stays independent of Forest transport")
+	if fallback:
+		check(picker == null and w.player.get("primary_ready") == null and w.player.is_physics_processing(),
+			"Device and original review retain the portable controller")
+	else:
+		check(picker != null and c._skin_slider != null and w.player.get("primary_ready") == true,
+			"The editor preview requires the local rig and Forward Mobile")
+		if picker != null and c._skin_slider != null:
+			await exercise(w, picker)
+	w.free()
+	await process_frame
+	print("PORTABLE_SKIN failures=", failures)
+	quit(int(not failures.is_empty()))
+
+func exercise(w, picker: OptionButton) -> void:
+	var s = w.showcase
+	var c = w.biome_controller
+	var player = w.player
+	var slider: HSlider = c._skin_slider
+	check(s._settings._widgets.get("player-skin") == picker and s._settings._widgets.get("survivor_lamp_wrap") == slider,
+		"Settings expose both controls")
+	player.scripted_input = true
+	s.set_hour(22.)
+	await frames(30)
+	check(c._belt == player.lantern and c._belt.lit and c._player_pool.visible, "Single rig lantern follows the biome")
+	for k in [1,2,3,4,5,6,7,8,0,6]:
+		picker.select(k)
+		picker.item_selected.emit(k)
+		await frames(3)
+		check(s._active_skin == k and player.lantern.visible == (k != 1), "Select %d and keep only its fixture" % k)
+		if k < 2 or not s._survivors.has(k):
+			continue
+		for mesh in s._survivors[k].meshes:
+			var mat := mesh.get_active_material(0) as ShaderMaterial
+			check(mesh.get_layer_mask_value(20) and mat != null and mat.get_shader_parameter("survivor_response") == true
+				and mat.get_shader_parameter("skin_wrap_enabled") == true, "Biome and material response %s" % mesh.name)
+	if not s._survivors.has(6):
+		return
+	var body: MeshInstance3D = s._survivors[6].meshes[0]
+	var mat := body.get_active_material(0) as ShaderMaterial
+	if mat == null:
+		return
+	var full: Vector3 = mat.get_shader_parameter("survivor_lamp_return")
+	check(full.x > full.y and full.y > 0., "Warm floor return at night")
+	slider.drag_started.emit()
+	slider.value = 0.
+	slider.drag_ended.emit(true)
+	check(mat.get_shader_parameter("survivor_lamp_return") == Vector3.ZERO, "Live disable")
+	s._settings._undo_last()
+	check(slider.value == 1. and mat.get_shader_parameter("survivor_lamp_return") == full, "Undo")
+	var path := "user://portable-skin-%d.cfg" % OS.get_process_id()
+	slider.value = .5
+	check(s.save_lighting_mix(path) == OK, "Save")
+	c.set_profile(MEADOW)
+	await frames(5)
+	check(not slider.editable and mat.get_shader_parameter("survivor_lamp_return") == Vector3.ZERO, "Neutral preset")
+	slider.value = 0.
+	check(s.load_lighting_mix(path) == OK and c._profile == WOODLAND and slider.value == .5, "Load and switch back")
+	DirAccess.remove_absolute(path)
+	await frames(24)
+	check(mat.get_shader_parameter("survivor_lamp_return").x > 0., "Re-enter after preset switch")
+	for mode in [1,0,2]:
+		c.set_quality(mode)
+		await frames(12)
+		check((mat.get_shader_parameter("survivor_lamp_return").x > 0.) == (mode == 2), "Budget %s" % mode)
+	w.set_reference_look(false)
+	await frames(3)
+	check(not body.get_active_material(0) is ShaderMaterial, "Native material comparison")
+	w.set_reference_look(true)
+	s.set_hour(12.)
+	await frames(12)
+	check(body.get_active_material(0) == mat and mat.get_shader_parameter("survivor_lamp_return") == Vector3.ZERO,
+		"No stale night response at noon")
+	s.set_hour(22.)
+	var start: Vector3 = player.position
+	player.requested_direction = Vector2.RIGHT
+	player.requested_run = true
+	await frames(20)
+	check(player.position.distance_to(start) > .3 and s._survivors[6].visible, "Moving with the selected skin")
+	check(c._belt.global_position.distance_to(player.render_presenter.display_world[c._belt.spine] * c._belt.mount_offset) < .002,
+		"Belt tracks the interpolated spine")
