@@ -26,6 +26,9 @@ const CanopyPlayerCue = preload("res://scripts/world_map_canopy_player_cue.gd")
 @export_file("*.json") var map_layout_path := DATA
 ## Assign a graphics resource independently of the imported layout.
 @export var biome_graphics: BiomeGraphicsProfile
+## Use the local Overworld rig and skin picker on an imported map in the editor.
+## Exported builds and device reviews always retain the portable controller.
+@export var preview_overworld_player := false
 ## Optional ground-level sky coverage baked from the selected block layout.
 @export var near_wall_coverage: Texture2D
 @export var near_wall_layout_sha256 := ""
@@ -211,8 +214,10 @@ func _enter_tree() -> void:
 	var index:=previous.get_index()
 	showcase=load("res://scripts/world_map_showcase.gd").new()
 	showcase.name="UnifiedShowcase";add_child(showcase)
-	var replacement: Node3D=showcase.make_player(not _uses_portable_biome())
-	if showcase.private_primary:
+	var portable := _uses_portable_biome()
+	var preview := portable and preview_overworld_player and OS.has_feature("editor") and not is_device_review()
+	var replacement: Node3D = showcase.make_player(not portable, preview)
+	if showcase.private_primary or replacement.has_method("showcase_display_position"):
 		for service:String in ["Combat","SpawnDirector"]:
 			var old:=get_node_or_null(service)
 			if old!=null:remove_child(old);old.free()
@@ -221,6 +226,17 @@ func _enter_tree() -> void:
 	actors.add_child(replacement);actors.move_child(replacement,index)
 
 func _ready() -> void:
+	# A partial private installation can fail rig or motion validation in _ready.
+	# Fall back before presentation, lights or settings acquire the player.
+	if _uses_portable_biome() and player.get("primary_ready") == false:
+		var previous := player
+		player = showcase.make_player(false)
+		player.name = previous.name
+		player.transform = previous.transform
+		$Actors.remove_child(previous)
+		previous.free()
+		$Actors.add_child(player)
+		push_warning("Overworld preview unavailable. Using the portable map player.")
 	process_physics_priority=2
 	var started:=Time.get_ticks_msec()
 	$WorldEnvironment.environment=$WorldEnvironment.environment.duplicate()

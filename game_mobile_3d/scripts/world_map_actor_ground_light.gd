@@ -258,6 +258,15 @@ func _follow_side_return(sole: Vector3, reset: bool, blend: float) -> void:
 		light.visible = light.light_energy >= .001
 
 
+func register_meshes(meshes: Array[MeshInstance3D]) -> void:
+	if not supported:
+		return
+	for mesh in meshes:
+		if not _receivers.has(mesh):
+			_receivers.append(mesh)
+			mesh.set_layer_mask_value(20, is_physics_processing())
+
+
 func _set_receiver_layers(enabled: bool) -> void:
 	for mesh in _receivers:
 		if is_instance_valid(mesh):

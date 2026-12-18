@@ -596,8 +596,15 @@ var _fps_label:Label
 var _fps_elapsed:=0.
 const ENV_FIELDS:=["ambient_light_color","ambient_light_energy","background_color","tonemap_exposure","adjustment_saturation","adjustment_contrast","fog_light_color","fog_density","fog_depth_begin","fog_depth_end","fog_depth_curve","fog_light_energy","glow_enabled","glow_intensity","glow_bloom","glow_hdr_threshold"]
 
-func make_player(use_private: bool = true)->Node3D:
+func make_player(use_private: bool = true, preview := false)->Node3D:
 	private_primary = use_private and PlayerFactory.uses_private_player()
+	# The rig may be shared without selecting Forest's map-specific pipeline.
+	if preview and PlayerFactory.uses_private_player() and OS.has_feature("editor") and ResourceLoader.exists(PlayerFactory.PRIVATE_ADAPTER):
+		var candidate := PlayerFactory.create(true)
+		var path: String = candidate.private_model_path()
+		if FileAccess.file_exists(path) and FileAccess.file_exists(path.get_basename() + ".json"):
+			return candidate
+		candidate.free()
 	var selected := PlayerFactory.create(private_primary)
 	if selected.process_mode == Node.PROCESS_MODE_DISABLED:
 		unavailable_reason = "Primary A&S/MD2 + Sabre requires the private editor workspace. No reference assets are included in builds."
@@ -2631,6 +2638,8 @@ func _position_lantern_light(origin: Vector3) -> void:
 	_player_light.global_position = origin
 
 func sync_lantern_emitter(point:Vector3)->void:
+	if level != null and level.biome_controller != null:
+		return
 	if is_instance_valid(_kai_skin) and _kai_skin.visible:
 		_sync_kai_lantern_glass()
 		_apply_lantern_emitter(_lantern_emitter_point())
@@ -6212,11 +6221,15 @@ func build_basic_settings(biome: Node = null) -> void:
 	var status: Label
 	if biome != null:
 		status = biome.add_settings_controls(box)
+		if level.player.get("primary_ready") == true:
+			_add_player_skin_picker(box)
 		_build_lighting_presets(box, false)
 	var help := Label.new()
 	help.name = "SettingsKeysHelp"
 	if biome != null:
 		help.text = "WASD di chuyển · Shift chạy · Space nhảy · Cuộn chuột zoom · R về điểm bắt đầu · V toàn map\n"
+		if level.player.get("primary_ready") == true:
+			help.text = "WASD di chuyển · Shift đi chậm · Space nhảy · E tấn công · Cuộn chuột zoom · R về điểm đầu · V toàn map\n"
 		help.text += "T đổi giờ · Shift+T chạy đồng hồ · F6 trời quang / nhiều mây · F8 đổi biome\n"
 		help.text += "H bật / tắt sương · J so spatial mist · Shift+J tán xạ đèn · Alt+J ánh hắt\n"
 		help.text += "F7 so hậu kỳ · Shift+F7 đổi chất lượng · B so đồ họa gốc · L ẩn / hiện HUD"
@@ -6291,6 +6304,8 @@ func _prepare_skin(index: int) -> bool:
 			if mesh.skin != null:
 				_md2_skin_visibility[mesh] = mesh.visible
 	level.look.register_alternate_materials(meshes, character, index)
+	if level.biome_controller != null:
+		level.biome_controller.register_player_meshes(meshes)
 	if level.get("far_shadow_review") != null:
 		level.far_shadow_review.prepare_actor_shaders()
 	return true
@@ -6315,11 +6330,15 @@ func _select_player_skin(index: int) -> void:
 		_kai_skin.show_skin(index == PlayerSkin.KAI)
 	if index == PlayerSkin.KAI:
 		level.canopy_player_cue.set_alternate(_kai_skin, _kai_skin.canopy_silhouette())
-		_sync_kai_lantern_glass()
+		if level.biome_controller == null:
+			_sync_kai_lantern_glass()
 	elif _survivors.has(index):
 		var survivor := _survivors[index]
 		survivor.show_skin(true)
 		level.canopy_player_cue.set_alternate(survivor, survivor.meshes)
+	if level.biome_controller != null:
+		level.biome_controller.refresh_player_pool()
+		return
 	_refresh_lantern_position()
 	level.sync_canopy_player_cue()
 	if level.get("player_light") != null:

@@ -450,6 +450,7 @@ func _rebuild(_text: String = "") -> void:
 			var biome := _section("Đồ họa bản đồ")
 			_add_row(biome, "biome-preset")
 			_add_row(biome, "biome-quality")
+			_add_row(biome, "player-skin")
 			_add_row(biome, "ambient_tint_by_hour")
 			_add_row(biome, "sky_blend")
 			_add_row(biome, "twilight_sky_chroma")

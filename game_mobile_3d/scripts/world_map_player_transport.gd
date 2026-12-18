@@ -57,6 +57,7 @@ func available()->bool:
  return true
 func is_active()->bool:return _active
 func refresh(force:bool=false)->void:
+ if not level.showcase.private_primary:return
  var started:=Time.get_ticks_usec()
  var active:=available();var p:Vector3=level.presentation.player_position()
  var use_source:bool=active and source_field_enabled and source_field.available()and phase_sky and level.showcase.captured_sky_response and level.showcase.sky_response.available()and level.showcase.forest_spatial_sky_context()and not level.showcase.is_day_anchor()

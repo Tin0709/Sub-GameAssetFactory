@@ -1114,12 +1114,20 @@ func _apply_pool_falloff(power: float) -> void:
 	_player_pool.light_energy = power * gain
 
 
+func register_player_meshes(meshes: Array[MeshInstance3D]) -> void:
+	if _actor_ground_light != null:
+		_actor_ground_light.register_meshes(meshes)
+
+
 var _belt: Node3D
 var _belt_checked := false
 
 func _sync_belt(power: float) -> void:
 	if not OS.has_feature("editor"):
 		return
+	if not _belt_checked and _world.player.get("primary_ready") == true:
+		_belt_checked = true
+		_belt = _world.player.get("lantern")
 	if _profile.cuboid_lantern and not _belt_checked and _mobile_renderer:
 		_belt_checked = true
 		var rig := _world.player.get_node_or_null("Visual/Model/Player_Cuboid_Rig/Skeleton3D") as Skeleton3D
@@ -1138,8 +1146,11 @@ func _sync_belt(power: float) -> void:
 	var glow := _profile.lantern_glass_scale(relative_power) if is_finite(fade) and fade > 0. \
 		else smoothstep(0., .16, relative_power)
 	_belt.set_lit(_profile.cuboid_lantern and glow > 0.)
-	_belt.set_emission_gain(_world.showcase.LANTERN_EMISSION_GAIN * glow,
-		_profile.lamp_highlight_compression * _world.showcase._lighting_scale(&"lamp_highlights"))
+	var compression: float = _profile.lamp_highlight_compression * _world.showcase._lighting_scale(&"lamp_highlights")
+	_belt.set_emission_gain(_world.showcase.LANTERN_EMISSION_GAIN * glow, compression)
+	var kai = _world.showcase._kai_skin
+	if kai != null and kai.visible:
+		kai.set_lantern_gain(glow if _profile.cuboid_lantern else 0., compression)
 
 func _update_player_pool(hour: float) -> void:
 	var power := 0.
@@ -1217,7 +1228,7 @@ func _follow_player() -> void:
 
 
 func _has_actor_ground_settings() -> bool:
-	if not ActorGroundLight.available() or _world.player.get("using_original_source") == true:
+	if not ActorGroundLight.available():
 		return false
 	for profile in _choices:
 		if profile.actor_ground_light_by_hour != null:
@@ -1238,8 +1249,7 @@ func refresh_actor_ground_settings() -> void:
 
 func _update_actor_ground_light(hour: float) -> void:
 	var curve := _profile.actor_ground_light_by_hour
-	if _actor_ground_light == null and curve != null and ActorGroundLight.available() \
-			and _world.player.get("using_original_source") != true:
+	if _actor_ground_light == null and curve != null and ActorGroundLight.available():
 		_actor_ground_light = ActorGroundLight.new()
 		add_child(_actor_ground_light)
 		_actor_ground_light.setup(_world)
