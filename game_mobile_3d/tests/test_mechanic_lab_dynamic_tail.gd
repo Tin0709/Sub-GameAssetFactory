@@ -87,7 +87,9 @@ func run() -> void:
 			label + " release fits before voice reuse")
 		var hit := Field.sound_group(label, "flesh_hit")
 		audio.reset()
+		var last_shot_usec := 0
 		for i in 8:
+			last_shot_usec = Time.get_ticks_usec()
 			var old := audio._space_current
 			check(audio._play_weapon_cue(group, POINT, -11), label + " onset")
 			var current := audio._space_current
@@ -111,7 +113,14 @@ func run() -> void:
 		print(label, " late peak ", peak)
 		check(peak > 0.001 and peak < 0.2, label + " audible final reflection")
 		check(not audio._space_previous.playing, label + " prior tail released")
-		await create_timer(1.25).timeout
+		# Playback drains on the real mixer, independently of SceneTree timers.
+		# Allow two mixer blocks for submission and completion notification.
+		var block := AudioServer.get_time_since_last_mix() + AudioServer.get_time_to_next_mix()
+		var end_usec := last_shot_usec + roundi((tail.get_length() + 2.0 * block + 0.05) * 1e6)
+		while audio._space_current.playing and Time.get_ticks_usec() < end_usec:
+			await process_frame
+		print(label, " tail length=", tail.get_length(), " block=", block,
+			" elapsed=", (Time.get_ticks_usec() - last_shot_usec) / 1e6)
 		check(not audio._space_current.playing, label + " natural end")
 		audio._play_weapon_cue(group, POINT, -11)
 		audio.clear_weapon_cues()
