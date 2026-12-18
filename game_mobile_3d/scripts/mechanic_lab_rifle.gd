@@ -405,5 +405,6 @@ func _fire(actor) -> void:
 		var strike: Dictionary = profile.strike.duplicate()
 		strike.damage = maxi(1, roundi(contact.total))
 		if _zombies.strike_bolt(contact.hit, contact.path, _serial, strike, CLIP) and not sounded:
+			fx.confirm_actor_hit()
 			_sound("flesh_hit", contact.hit.position, -15.0)
 			sounded = true

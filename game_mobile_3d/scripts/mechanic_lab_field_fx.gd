@@ -26,6 +26,7 @@ class PulseGroup:
 	var contacts := PackedByteArray()
 	var stone_normals := PackedVector3Array()
 	var fans := 0
+	var hit_actor := false
 	var shown_contacts := 0
 	var glint_gain := PackedFloat32Array()
 
@@ -197,6 +198,7 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	group.contacts.clear()
 	group.stone_normals.clear()
 	group.fans = 0
+	group.hit_actor = false
 	group.shown_contacts = 0
 	group.glint_gain.clear()
 	group.age = -1.0 # Wait for the first interpolated display pose.
@@ -266,7 +268,13 @@ func _stone_fan(point: Vector3, normal: Vector3, angle: float, age: float) -> vo
 		batch.set_instance_transform(slot, Transform3D(Basis(width, axis, width.cross(axis)), tip - axis * 0.5))
 		batch.visible_instance_count = slot + 1
 
-func _flight_time(distance: float) -> float:
+func confirm_actor_hit() -> void:
+	_groups[_current].hit_actor = true
+
+func _flight_time(group: PulseGroup, distance: float) -> float:
+	# Damage is immediate. Keep the whole shell together within one 30 Hz frame.
+	if group.hit_actor:
+		return 0.011 + minf(0.032, distance * 0.0014)
 	return 0.011 if distance < 0.15 else minf(0.15, 0.025 + distance * 0.0055)
 
 # Orthographic overlap at arrival. Ignore misses and distant pellets in the same shell.
@@ -283,7 +291,7 @@ func _glint_gain(group: PulseGroup, pellet: int, flight: float) -> float:
 		var separation := offset.slide(normal).length_squared() / (radius * radius)
 		if separation >= 1.0:
 			continue
-		var gap := absf(_flight_time(group.origin.distance_to(group.ends[j])) - flight)
+		var gap := absf(_flight_time(group, group.origin.distance_to(group.ends[j])) - flight)
 		density += (1.0 - smoothstep(0.0, 1.0, separation)) * (1.0 - smoothstep(0.002, GLINT_LIFE, gap))
 	return 1.0 / sqrt(density)
 
@@ -292,7 +300,7 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: V
 	var length := path.length()
 	var index := _pulse.multimesh.visible_instance_count
 	# Visual travel only. A tiny lead keeps the head distinct from the first flash.
-	var flight := _flight_time(length)
+	var flight := _flight_time(group, length)
 	var elapsed := group.age + 0.011
 	if elapsed >= flight or length < 0.15:
 		if not contact:
