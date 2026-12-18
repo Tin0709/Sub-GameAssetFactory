@@ -2743,6 +2743,15 @@ func check_zombie_dust_wall(lab) -> void:
 	await physics_frame
 	check(lab._tool_ground_contact(offset, Vector3.FORWARD, origin, support).is_empty(),
 		"A delayed ground cue cannot emerge behind newly placed cover")
+	lab._slam_burst_serial = 912
+	lab._slam_burst_receiver_id = lab.get_node("Ground").get_instance_id()
+	lab._slam_burst_point = origin + Vector3.FORWARD
+	lab._slam_burst_normal = Vector3.UP
+	check(lab._aerial_wave_support(support, 912).is_empty(),
+		"An embedded landing cannot revive a shockwave behind cover")
+	var near_side: Dictionary = lab._floor_contact_at(Vector3(0.0, 0.0, -4.1), true)
+	check(lab._aerial_wave_support(near_side, 912) == near_side,
+		"New cover keeps a delayed shockwave on the visible landing side")
 	var inside := Vector3(4.4, 0.0, -4.55)
 	check(lab._floor_step_contact_at(inside, null).is_empty(),
 		"A sole inside stone cannot trigger a grass footfall underneath")

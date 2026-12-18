@@ -343,6 +343,7 @@ var _combat_audio: CombatAudio
 var _lab_audio_mix: LabAudioMix
 var _zombie_step_dust: ZombieStepDust
 var _floor_snap_contact := KinematicCollision3D.new()
+var _cue_path_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, 1)
 var _step_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, 1)
 var _sole_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, 1)
 var _floor_surface := "grass"
@@ -535,6 +536,7 @@ func _ready() -> void:
 	# A foot inside cover must hit the solid first. Its zero normal rejects
 	# the step instead of accepting grass through the bottom of the wall.
 	_step_ray.hit_from_inside = true
+	_cue_path_ray.hit_from_inside = true
 	_setup_world_look()
 	_setup_render_scale()
 	_setup_frame_rate()
@@ -3243,6 +3245,11 @@ func _schedule_tool_ground_cue(cue: Dictionary, serial: int, sample_time: float,
 	_pending_tool_ground_cues.append({"cue": cue, "serial": serial, "pose_time": sample_time,
 		"sample_time": sample_time + visual_delay, "landing": landing})
 
+func _ground_path_blocked(start: Vector3, end: Vector3) -> bool:
+	_cue_path_ray.from = start
+	_cue_path_ray.to = end
+	return not get_world_3d().direct_space_state.intersect_ray(_cue_path_ray).is_empty()
+
 func _tool_ground_contact(offset: Vector2, forward: Vector3, origin: Vector3, support: Dictionary) -> Dictionary:
 	var receiver = support.get("receiver")
 	if support.is_empty() or (support.has("receiver") and not is_instance_valid(receiver)):
@@ -3255,8 +3262,7 @@ func _tool_ground_contact(offset: Vector2, forward: Vector3, origin: Vector3, su
 	var path := normal.cross(tangent) * offset.x + tangent * offset.y
 	# Follow the contacted surface and stop at a wall or a change of floor.
 	var start := origin + normal * 0.12
-	var ray := PhysicsRayQueryParameters3D.create(start, start + path + path.normalized() * 0.08, 1)
-	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+	if _ground_path_blocked(start, start + path + path.normalized() * 0.08):
 		return {}
 	var contact := _floor_contact_at(origin + path, receiver != null)
 	if contact.is_empty() or absf(normal.dot(Vector3(contact.position) - origin)) > 0.06:
@@ -3863,6 +3869,14 @@ func _aerial_wave_support(support: Dictionary, serial: int) -> Dictionary:
 	var body := instance_from_id(_slam_burst_receiver_id) as CollisionObject3D if _slam_burst_receiver_id != 0 else null
 	var contact := _ground_surface_contact(body, _slam_burst_point, _slam_burst_normal)
 	if contact.is_empty():
+		return support
+	# A queued shockwave may outlive a change of cover. Check the saved
+	# landing and the segment to the old burst against the current arena.
+	var start: Vector3 = support.position + support.normal * 0.12
+	if _ground_path_blocked(start, support.position + support.normal * 0.04):
+		return {}
+	var end: Vector3 = contact.position + contact.normal * 0.12
+	if not start.is_equal_approx(end) and _ground_path_blocked(start, end):
 		return support
 	var impact_cap := contact.get("receiver") as StaticBody3D
 	if impact_cap == landing_cap:
