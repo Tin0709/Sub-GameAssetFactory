@@ -27,6 +27,7 @@ class PulseGroup:
 	var stone_normals := PackedVector3Array()
 	var fans := 0
 	var shown_contacts := 0
+	var glint_gain := PackedFloat32Array()
 
 signal casing_landed(point: Vector3, on_fixture: bool, hull: bool, generation: int)
 
@@ -196,6 +197,7 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	group.stone_normals.clear()
 	group.fans = 0
 	group.shown_contacts = 0
+	group.glint_gain.clear()
 	group.age = -1.0 # Wait for the first interpolated display pose.
 	_duration = clampf(0.095 * _scale, 0.045, 0.18)
 	var burst_angle := fposmod(seed_index * 2.39996, TAU)
@@ -234,6 +236,7 @@ func trail(end: Vector3, contact: bool, stone_normal := Vector3.ZERO) -> void:
 	if group.ends.size() < _capacity:
 		group.ends.append(end)
 		group.contacts.append(int(contact))
+		group.glint_gain.append(1.0)
 		if contact and group.fans < STONE_FANS and stone_normal.is_normalized():
 			group.stone_normals.append(stone_normal)
 			group.fans += 1
@@ -262,6 +265,21 @@ func _stone_fan(point: Vector3, normal: Vector3, angle: float, age: float) -> vo
 		batch.set_instance_transform(slot, Transform3D(Basis(width, axis, width.cross(axis)), tip - axis * 0.5))
 		batch.visible_instance_count = slot + 1
 
+# Orthographic overlap at arrival. Ignore misses and distant pellets in the same shell.
+func _glint_gain(group: PulseGroup, pellet: int) -> float:
+	if group.ends.size() == 1:
+		return 1.0
+	var normal := _camera.global_basis.z
+	var radius := clampf(_camera.size * 0.06, 0.46, 0.92) * 0.5
+	var density := 1.0
+	for j in group.ends.size():
+		if j == pellet or group.contacts[j] == 0:
+			continue
+		var offset := group.ends[j] - group.ends[pellet]
+		var separation := offset.slide(normal).length_squared() / (radius * radius)
+		density += 1.0 - smoothstep(0.0, 1.0, separation)
+	return 1.0 / sqrt(density)
+
 func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: Vector3, pellet: int) -> void:
 	var path := end - group.origin
 	var length := path.length()
@@ -278,6 +296,7 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: V
 		var bit := 1 << pellet
 		if (group.shown_contacts & bit) == 0:
 			group.shown_contacts |= bit
+			group.glint_gain[pellet] = _glint_gain(group, pellet)
 			if age < FAN_LIFE:
 				age = minf(age, 0.008)
 		if stone_normal != Vector3.ZERO and age < FAN_LIFE:
@@ -288,7 +307,7 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: V
 			return
 		var span := clampf(_camera.size * 0.06, 0.46, 0.92) * (1.0 + fade * 0.45)
 		var basis_hit := _camera.global_basis.rotated(_camera.global_basis.z, group.angle)
-		_pulse.multimesh.set_instance_custom_data(index, Color(2.0, fade, 0))
+		_pulse.multimesh.set_instance_custom_data(index, Color(2.0, fade, group.glint_gain[pellet]))
 		_pulse.multimesh.set_instance_transform(index, Transform3D(basis_hit.scaled(Vector3.ONE * span), end))
 		_pulse.multimesh.visible_instance_count = index + 1
 		return
@@ -334,7 +353,6 @@ func _update_light() -> void:
 	var latest := _groups[_current]
 	if latest.age == 0.0:
 		latest.origin = _flash.origin
-		_material.set_shader_parameter("density", 1.0 / sqrt(maxi(1, latest.ends.size())))
 	_present_pulse(minf(latest.age / _duration, 1.0))
 	_pulse.multimesh.visible_instance_count = 1
 	_ribbons.multimesh.visible_instance_count = 0

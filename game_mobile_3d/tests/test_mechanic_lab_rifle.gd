@@ -87,6 +87,22 @@ func check_hybrid_fx() -> void:
 	check(fx._pulse.multimesh.visible_instance_count == 1, "discard stale contact after hitch")
 	fx.clear()
 
+	# Six misses must not dim the isolated pellet or affect the overlapping pair.
+	fx.burst(Transform3D.IDENTITY, Vector3.ZERO, 0.0, 1, 1.0)
+	fx.trail(point, true)
+	fx.trail(point + lab.camera.global_basis.z * 0.1, true)
+	var separate: Vector3 = point + lab.camera.global_basis.x
+	fx.trail(separate, true)
+	for j in 6:
+		fx.trail(separate, false)
+	var shell = fx._groups[fx._current]
+	shell.origin = point + Vector3.BACK * 2.0
+	shell.age = 0.045
+	fx._update_light()
+	check(is_equal_approx(shell.glint_gain[0], sqrt(0.5)) and is_equal_approx(shell.glint_gain[1], sqrt(0.5)), "overlapping glints share brightness")
+	check(shell.glint_gain[2] == 1.0, "isolated pellet retains full brightness")
+	fx.clear()
+
 	# Stress the shared pulse batch with four simultaneous nine-pellet contacts.
 	for i in fx.GROUPS:
 		fx.burst(Transform3D.IDENTITY, Vector3.ZERO, 0.0, i, 1.0)
@@ -99,6 +115,7 @@ func check_hybrid_fx() -> void:
 	fx._update_light()
 	check(fx._pulse.multimesh.visible_instance_count == 69, "full stone and glint batch")
 	for group in fx._groups:
+		check(is_equal_approx(group.glint_gain[0], 1.0 / 3.0), "nine coincident impacts")
 		group.age = 0.125
 	fx._update_light()
 	check(fx._pulse.multimesh.visible_instance_count == 1, "stone rays expire")

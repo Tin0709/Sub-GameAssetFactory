@@ -5,12 +5,11 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
 uniform bool neon = true;
 uniform int palette = 0;
 uniform float phase = 0.0;
-uniform float density = 1.0;
 uniform float flash_opacity = 1.0;
-varying flat vec2 cue;
+varying flat vec3 cue;
 
 void vertex() {
-	cue = INSTANCE_CUSTOM.xy;
+	cue = INSTANCE_CUSTOM.xyz;
 }
 
 void fragment() {
@@ -30,7 +29,7 @@ void fragment() {
 		float glow = max(0.0, 1.0 - d);
 		vec3 hue = neon ? lab_neon_hue(palette, glow) : amber;
 		ALBEDO = hue * glow * (1.7 * rays + glow) + hot * (1.0 - smoothstep(0.0, 0.27, d));
-		ALPHA = flash_opacity * density * gain * (1.0 - cue.y);
+		ALPHA = flash_opacity * cue.z * gain * (1.0 - cue.y);
 	} else {
 		vec2 q = floor(p * 8.0 + 0.5);
 		vec2 a = abs(q);
