@@ -82,7 +82,7 @@ func supports(node:MeshInstance3D,source:BaseMaterial3D,kai_surface:=false)->boo
 	if node.material_override!=null or source.next_pass!=null:return false
 	if not kai_surface and (source.albedo_texture==null or source.texture_repeat):return false
 	if source.cull_mode!=BaseMaterial3D.CULL_DISABLED and not (kai_surface and source.cull_mode==BaseMaterial3D.CULL_BACK):return false
-	if (source.texture_filter!=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	if ((source.texture_filter!=BaseMaterial3D.TEXTURE_FILTER_NEAREST and source.albedo_texture!=null)
 		or not source.transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED,BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR]
 		or source.shading_mode!=BaseMaterial3D.SHADING_MODE_PER_PIXEL
 		or source.diffuse_mode!=BaseMaterial3D.DIFFUSE_BURLEY or source.specular_mode!=BaseMaterial3D.SPECULAR_SCHLICK_GGX

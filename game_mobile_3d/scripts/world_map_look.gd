@@ -250,7 +250,10 @@ func _collect_actor_materials() -> void:
 			if native is BaseMaterial3D:
 				actor_materials.append([node,index,node.get_surface_override_material(index),native.duplicate(),native.albedo_color])
 
-func register_kai_materials(meshes: Array[MeshInstance3D]) -> void:
+const SurvivorMaterial = preload("res://scripts/world_map_survivor_material.gd")
+
+func register_alternate_materials(meshes: Array[MeshInstance3D], character: String, skin_index: int) -> void:
+	var response: Texture2D
 	# Fill the original rows first so the adapters keep the same surface indices.
 	if _direct_actor_materials.is_empty():
 		_apply_player_materials(false, false)
@@ -262,7 +265,16 @@ func register_kai_materials(meshes: Array[MeshInstance3D]) -> void:
 			if source == null:
 				continue
 			actor_materials.append([mesh, index, mesh.get_surface_override_material(index), source, source.albedo_color])
-			_direct_actor_materials.append(player_material.create(mesh, source, source.albedo_color, true))
+			var adapted: ShaderMaterial = player_material.create(mesh, source, source.albedo_color, true)
+			if adapted != null and not character.is_empty():
+				adapted.set_meta("survivor_index", skin_index)
+				if source.roughness_texture != null:
+					if response == null:
+						response = SurvivorMaterial.build(character, source.roughness_texture)
+					if response != null:
+						adapted.set_shader_parameter("rough_map", response)
+						adapted.set_shader_parameter("survivor_response", true)
+			_direct_actor_materials.append(adapted)
 	_apply_review_shaders()
 
 func _capture_shadow_settings() -> void:

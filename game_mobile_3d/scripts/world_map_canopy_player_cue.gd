@@ -15,7 +15,7 @@ var _cue_materials: Array[ShaderMaterial] = []
 var _attempted := false
 var _alternate: Node3D
 var _alternate_sources: Array[MeshInstance3D] = []
-var _alternate_attempted := false
+var _built_alternates: Dictionary[Node3D, bool] = {}
 var _morph_proxies: Dictionary[MeshInstance3D, MeshInstance3D] = {}
 
 func set_alternate(appearance: Node3D, sources: Array[MeshInstance3D]) -> void:
@@ -49,13 +49,15 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 			_attempted = true
 			var presenter: Node = level.player.render_presenter
 			_build(level.look.actor_materials, presenter.meshes, presenter)
-		if not _alternate_attempted and is_instance_valid(_alternate) and _alternate.is_visible_in_tree():
-			_alternate_attempted = true
+		if is_instance_valid(_alternate) and not _built_alternates.has(_alternate) and _alternate.is_visible_in_tree():
+			_built_alternates[_alternate] = true
 			_build(level.look.actor_materials, _alternate_sources)
 	if target > 0.0:
 		for source in _morph_proxies:
 			if source.is_visible_in_tree():
 				var proxy := _morph_proxies[source]
+				if source.mesh != proxy.mesh:
+					proxy.mesh = source.mesh
 				for index in source.mesh.get_blend_shape_count():
 					var value := source.get_blend_shape_value(index)
 					if value != proxy.get_blend_shape_value(index):
@@ -120,7 +122,7 @@ func _build(surfaces: Array[Array], sources: Array[MeshInstance3D], presenter: N
 				proxy.skeleton = proxy.get_path_to(skeleton)
 			if presenter != null:
 				presenter.add_mesh_follower(source, proxy)
-			elif source.mesh.get_blend_shape_count() > 0:
+			elif source.mesh.get_blend_shape_count() > 0 or source.name == &"JadeHair":
 				# The alternate mesh already follows the live presentation skeleton.
 				_morph_proxies[source] = proxy
 			copies[source] = proxy

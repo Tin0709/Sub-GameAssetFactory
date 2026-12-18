@@ -126,7 +126,8 @@ func refresh(force:bool=false)->void:
  var canopy_color:float=level.showcase.player_canopy_color_weight() if active and level.look.player_local_light_enabled else 0.
  var view_fill_chroma: float = level.showcase.actor_view_fill_chroma_weight() if active and level.look.player_local_light_enabled else 0.
  var twilight_view_fill: float = level.showcase.actor_twilight_view_fill_weight() if active and level.look.player_local_light_enabled else 0.
- var kai: bool = is_instance_valid(level.showcase._kai_skin) and level.showcase._kai_skin.is_visible_in_tree()
+ var selected: int = level.showcase._active_skin
+ var kai := selected != 0 # Alternate skins share the matte sky and ground return.
  var kai_fill: float = level.showcase.kai_view_fill_weight() if kai and active and level.look.player_local_light_enabled else 0.
  var gear_compression: float = level.showcase.kai_gear_lamp_weight() if kai and active else 0.
  var ground_bounce := _lantern_ground_bounce(p, kai) if kai or skin_verified else Vector4.ZERO
@@ -140,6 +141,7 @@ func refresh(force:bool=false)->void:
  if active and level.look.player_local_light_enabled and (kai or skin_verified):
   prop_fill = _prop_fill(p, force)
  var bind_key:Array=[active,p,level.look.player_local_light_enabled,level.look.player_reflection_enabled,level.look.player_skin_enabled,tint,scale,key,skin_verified,_source_key,source_field_active,phase_bounce_active,bounce_sun if phase_bounce_active else null,sun_shoulder,sun_specular,canopy_color,view_fill_chroma,twilight_view_fill,kai,kai_fill,gear_compression,ground_bounce]
+ bind_key.append(selected)
  bind_key.append(sky_delta)
  bind_key.append(prop_fill)
  if not force and bind_key==_last_bind_key:
@@ -147,6 +149,7 @@ func refresh(force:bool=false)->void:
  _last_bind_key=bind_key
  for m:ShaderMaterial in level.look._direct_actor_materials:
   if m==null:continue
+  if m.has_meta("survivor_index") and m.get_meta("survivor_index") != selected:continue
   var diffuse:bool=active and level.look.player_local_light_enabled
   m.set_shader_parameter("player_local_light",diffuse)
   m.set_shader_parameter("player_rough_reflection",active and level.look.player_reflection_enabled)

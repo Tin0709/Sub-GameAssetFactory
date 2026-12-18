@@ -2,9 +2,10 @@ extends Node
 ## Owns the unified review, not the private assets or the original controller.
 const PlayerFactory := preload("res://scripts/world_map_player_factory.gd")
 const RenderSettings = preload("res://scripts/biome_render_settings.gd")
+const SurvivorSkin = preload("res://scripts/mechanic_lab_player_skin.gd")
 const KaiSkin = preload("res://scripts/mechanic_lab_kai_skin.gd")
 const PlayerLantern = preload("res://scripts/world_map_player_lantern.gd")
-enum PlayerSkin { MD2, KAI }
+enum PlayerSkin { MD2, KAI, FIRST_SURVIVOR }
 const DayNight = preload("res://scripts/biome_day_night.gd")
 const Weather = preload("res://scripts/biome_weather.gd")
 const DistantTerrain = preload("res://scripts/world_map_distant_terrain.gd")
@@ -541,6 +542,8 @@ var _shadow_player_weight := 0.
 var _shadow_fixture: OmniLight3D
 var _shadow_fixture_weight := 0.
 var _kai_skin: KaiSkin
+var _survivors: Dictionary[int, SurvivorSkin] = {}
+var _active_skin := PlayerSkin.MD2
 var _skin_picker: OptionButton
 var _md2_skin_visibility: Dictionary[MeshInstance3D, bool] = {}
 var _evening_lantern_bounds := Vector2.ZERO
@@ -6203,6 +6206,11 @@ func _add_player_skin_picker(box: VBoxContainer) -> void:
 	_skin_picker.focus_mode = Control.FOCUS_NONE
 	_skin_picker.add_item("Skin · MD2", PlayerSkin.MD2)
 	_skin_picker.add_item("Skin · Kai Survival 3D", PlayerSkin.KAI)
+	for character: String in SurvivorSkin.CHECKSUMS:
+		var index := _skin_picker.item_count
+		_skin_picker.add_item("Skin · " + character, index)
+		_skin_picker.set_item_metadata(index, character)
+		_skin_picker.set_item_disabled(index, level.player.get("primary_ready") != true or not SurvivorSkin.source_available(character))
 	_skin_picker.select(PlayerSkin.MD2)
 	var ready_for_kai: bool = level.player.get("primary_ready") == true and KaiSkin.source_available()
 	_skin_picker.set_item_disabled(PlayerSkin.KAI, not ready_for_kai)
@@ -6211,41 +6219,66 @@ func _add_player_skin_picker(box: VBoxContainer) -> void:
 	_skin_picker.item_selected.connect(_select_player_skin)
 	box.add_child(_skin_picker)
 
-func _select_player_skin(index: int) -> void:
-	if _skin_picker.is_item_disabled(index):
-		_skin_picker.select(PlayerSkin.MD2)
-		return
+func _prepare_skin(index: int) -> bool:
 	var actor: CharacterBody3D = level.player
+	var meshes: Array[MeshInstance3D]
+	var character := ""
 	if index == PlayerSkin.KAI and _kai_skin == null:
 		var candidate := KaiSkin.new()
 		if not candidate.setup(actor):
 			candidate.free()
-			_skin_picker.set_item_disabled(PlayerSkin.KAI, true)
-			_skin_picker.select(PlayerSkin.MD2)
-			_skin_picker.tooltip_text = "Không tải được bản xuất Kai đã xác minh trong MD2 Research."
-			return
+			return false
 		_kai_skin = candidate
 		_kai_skin.set_lantern_receive_layers(PlayerLantern.FIXTURE_LAYER)
-		# Snapshot the rendered source meshes, not the canopy proxies they own.
+		meshes = candidate.meshes
+	elif index >= PlayerSkin.FIRST_SURVIVOR and not _survivors.has(index):
+		character = _skin_picker.get_item_metadata(index)
+		var survivor := SurvivorSkin.new()
+		if not survivor.setup(actor, character):
+			survivor.free()
+			return false
+		_survivors[index] = survivor
+		meshes = survivor.meshes
+	else:
+		return true
+	if _md2_skin_visibility.is_empty():
 		for mesh: MeshInstance3D in actor.render_presenter.meshes:
 			if mesh.skin != null:
 				_md2_skin_visibility[mesh] = mesh.visible
-		level.look.register_kai_materials(_kai_skin.meshes)
-		if level.get("far_shadow_review") != null:
-			level.far_shadow_review.prepare_actor_shaders()
-		level.canopy_player_cue.set_alternate(_kai_skin, _kai_skin.canopy_silhouette())
-	var use_kai := index == PlayerSkin.KAI
+	level.look.register_alternate_materials(meshes, character, index)
+	if level.get("far_shadow_review") != null:
+		level.far_shadow_review.prepare_actor_shaders()
+	return true
+
+func _select_player_skin(index: int) -> void:
+	if index < 0 or index >= _skin_picker.item_count or _skin_picker.is_item_disabled(index) or not _prepare_skin(index):
+		if index >= 0 and index < _skin_picker.item_count:
+			_skin_picker.set_item_disabled(index, true)
+		_skin_picker.select(_active_skin)
+		return
+	if _active_skin == index:
+		return
+	if _survivors.has(_active_skin):
+		_survivors[_active_skin].show_skin(false)
+	_active_skin = index
 	for mesh in _md2_skin_visibility:
-		mesh.visible = not use_kai and _md2_skin_visibility[mesh]
-	var lantern := actor.get("lantern") as Node3D
+		mesh.visible = index == PlayerSkin.MD2 and _md2_skin_visibility[mesh]
+	var lantern := level.player.get("lantern") as Node3D
 	if lantern != null:
-		lantern.visible = not use_kai
+		lantern.visible = index != PlayerSkin.KAI
 	if _kai_skin != null:
-		_kai_skin.show_skin(use_kai)
-	if use_kai:
+		_kai_skin.show_skin(index == PlayerSkin.KAI)
+	if index == PlayerSkin.KAI:
+		level.canopy_player_cue.set_alternate(_kai_skin, _kai_skin.canopy_silhouette())
 		_sync_kai_lantern_glass()
+	elif _survivors.has(index):
+		var survivor := _survivors[index]
+		survivor.show_skin(true)
+		level.canopy_player_cue.set_alternate(survivor, survivor.meshes)
 	_refresh_lantern_position()
 	level.sync_canopy_player_cue()
+	if level.get("player_light") != null:
+		level.player_light.refresh(true)
 
 func _build_ui()->void:
 	var hud:=level.get_node("HUD")
