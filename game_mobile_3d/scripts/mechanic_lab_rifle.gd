@@ -147,6 +147,8 @@ func setup(lab, label: String) -> bool:
 	fx = FieldFX.new()
 	add_child(fx)
 	fx.setup(lab.camera, max_trails, actor, mesh_index)
+	_audio.prepare_casings(folder)
+	fx.casing_landed.connect(lab._on_casing_landed)
 	reload_visual = ReloadVisual.new()
 	add_child(reload_visual)
 	reload_visual.setup(actor, mount, mesh_index)
@@ -374,7 +376,8 @@ func _fire(actor) -> void:
 	var tip := mount.to_global(profile.tip)
 	# The arena base stays at Y=0 even when firing from a ledge.
 	fx.burst(mount.global_transform, profile.tip, 0.0,
-		shots, DEATH_MOTION[_selected].x * 0.84)
+		shots, DEATH_MOTION[_selected].x * 0.84,
+		_audio.playback_generation if _audio.enabled else -1, count > 1)
 	# Sample the full fan before hit reactions change the collision scene.
 	# One contact, popup and impulse per zombie, with one audio accent per shot.
 	var contacts := {}

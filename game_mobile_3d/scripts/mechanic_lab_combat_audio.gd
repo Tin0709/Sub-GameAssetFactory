@@ -494,6 +494,15 @@ var _started_frames: PackedInt64Array
 var _voice_groups: Array[StringName] = []
 var _weapon_cues: Array[WeaponCue] = []
 # Only the newest ambience and its fading predecessor can play together.
+const CASING_SAMPLES := {
+	"brass": "4699695a22d64691aa02c9d73869d37d588769800197ab7bdc6b246572262b37",
+	"brass_soft": "67ad26d60468350567905c8505a40a10a214a3588cf486865fa2ad6822c3f401",
+	"hull": "ca5943025a5275d8afadfc84d583443efe5e0383cc0a94a020e39c9172aceba1",
+	"hull_soft": "5d64bb0c1ceb903016f81930fef6d064d0dcba0da410d041b012b968261628fb",
+}
+var _casings := {}
+var _casing_voices: Array[AudioStreamPlayer3D] = []
+var _casing_next := 0
 var _space_current: AudioStreamPlayer3D
 var reflections := preload("res://scripts/mechanic_lab_early_reflections.gd").new()
 var _space_previous: AudioStreamPlayer3D
@@ -1621,7 +1630,33 @@ func _fade_space(level: float, voice: AudioStreamPlayer3D, gain: float) -> void:
 	voice.volume_db = gain + linear_to_db(level)
 	voice.max_db = voice.volume_db
 
+func prepare_casings(folder: String) -> void:
+	const Source = preload("res://scripts/mechanic_lab_weapon_source.gd")
+	for key: String in CASING_SAMPLES:
+		var path := Source.verified_path(folder, "Field Sounds/" + key + ".wav", CASING_SAMPLES[key])
+		if not path.is_empty():
+			_casings[key] = AudioStreamWAV.load_from_file(path)
+
+func play_casing(point: Vector3, surface: String, hull: bool) -> void:
+	if not enabled:
+		return
+	var key := ("hull" if hull else "brass") + ("" if surface == "stone" else "_soft")
+	var stream := _casings.get(key) as AudioStreamWAV
+	if stream == null:
+		return
+	# A 180 ms sample can overlap three consecutive Moss shots.
+	var slot := _casing_next % 3
+	if slot == _casing_voices.size():
+		_casing_voices.append(_new_spatial_voice(8.0, LabAudioMix.Layer.WEAPON))
+	var pitch := 0.96 + 0.02 * float((_casing_next * 3) % 5)
+	_casing_next += 1
+	var gain := -25.0 if surface == "stone" else (-27.0 if surface == "dirt" else -30.0)
+	_start_spatial_voice(_casing_voices[slot], stream, point, gain, pitch)
+
 func _clear_space() -> void:
+	for voice in _casing_voices:
+		voice.stop()
+	_casing_next = 0
 	reflections.clear()
 	if _space_fade != null:
 		_space_fade.kill()

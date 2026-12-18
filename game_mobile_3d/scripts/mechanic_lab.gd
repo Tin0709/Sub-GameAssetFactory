@@ -4545,6 +4545,10 @@ func _apply_field_fx_settings() -> void:
 		rows.get_node("Opacity/Slider").value * 0.01, rows.get_node("Duration/Slider").value * 0.01,
 		rows.get_node("RibbonOpacity/Slider").value * 0.01, rows.get_node("DebrisQuality").get_selected_id())
 
+func _on_casing_landed(point: Vector3, on_fixture: bool, hull: bool, generation: int) -> void:
+	if generation == _combat_audio.playback_generation:
+		_combat_audio.play_casing(point, "stone" if on_fixture else _floor_surface, hull)
+
 func _setup_audio_mix_controls() -> void:
 	var button: Button = $HUD/AudioMixButton
 	var panel: PanelContainer = $HUD/AudioMixPanel

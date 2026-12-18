@@ -17,7 +17,11 @@ class PulseGroup:
 	var ends := PackedVector3Array()
 	var contacts := PackedByteArray()
 
+signal casing_landed(point: Vector3, on_fixture: bool, hull: bool, generation: int)
+
 class Fleck:
+	var generation := -1
+	var hull := false
 	var previous_position: Vector3
 	var previous_rotation: float
 	var position: Vector3
@@ -170,7 +174,8 @@ func clear() -> void:
 	_ribbons.multimesh.visible_instance_count = 0
 	set_physics_process(false)
 
-func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: int, size: float) -> void:
+func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: int, size: float,
+		generation := -1, hull := false) -> void:
 	_local_point = local_point
 	_current = (_current + 1) % GROUPS
 	var group := _groups[_current]
@@ -198,6 +203,8 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	item.floor_y = ground + 0.04
 	item.age = 0.0
 	item.bounce = 0
+	item.generation = generation
+	item.hull = hull
 	item.rotation = burst_angle
 	item.previous_position = item.position
 	item.previous_rotation = item.rotation
@@ -376,6 +383,9 @@ func _advance(item: Fleck, delta: float) -> void:
 		next.y = item.floor_y
 		item.velocity = item.velocity.bounce(Vector3.UP) * 0.26
 		item.bounce += 1
+	if item.bounce == 1 and item.generation >= 0:
+		casing_landed.emit(next, next.y > item.floor_y + 0.01, item.hull, item.generation)
+		item.generation = -1
 	item.position = next
 	if item.bounce >= 2:
 		item.rotation = PI * 0.5
