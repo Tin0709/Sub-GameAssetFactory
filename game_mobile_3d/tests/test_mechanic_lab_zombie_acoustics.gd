@@ -90,6 +90,25 @@ func check_next_tick() -> void:
 		var replaced := audio._play(&"death", next + Vector3.UP, Sound.DEATH_GAIN_DB, frame)
 		check((replaced != null) == entering, "next tick reaction favors audibility, clear incoming=" + str(entering))
 
+func check_step_range() -> void:
+	var ear := audio.zombie_listener.global_position
+	var first := Sound.STEP_POOL * Sound.VOICES_PER_POOL
+	var solo := Sound.ZOMBIE_STEP_GAIN_DB + audio.lab_mix.cue_trim_db(&"zombie_step")
+	for split in [false, true]:
+		audio.reset()
+		for distance in [10.0, 11.0]:
+			audio.queue_zombie_step(ear + Vector3.RIGHT * distance)
+		if split:
+			audio.flush_zombie_steps()
+		audio.queue_zombie_step(ear + Vector3.RIGHT)
+		audio.flush_zombie_steps()
+		var near := audio._voices[first + (2 if split else 0)]
+		var loss := solo - near.volume_db
+		print("STEP_RANGE split=", split, " loss_db=", loss)
+		check(near.global_position.is_equal_approx(ear + Vector3.RIGHT) and loss >= -0.001 and loss < 0.2,
+			"Far footfalls preserve nearby detail split=" + str(split))
+	audio.reset()
+
 func check_step_bursts() -> void:
 	var solo := Sound.ZOMBIE_STEP_GAIN_DB + audio.lab_mix.cue_trim_db(&"zombie_step")
 	var first := Sound.STEP_POOL * Sound.VOICES_PER_POOL
@@ -270,6 +289,7 @@ func run() -> void:
 	check(absf(open_warning - direct) < 0.2, "unobstructed warning unchanged")
 	check_priority()
 	check_next_tick()
+	check_step_range()
 	await check_step_bursts()
 	await check_step_priority()
 	check_motion()
