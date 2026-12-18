@@ -614,3 +614,9 @@ Trong Humid Woodland ở Full, `actor_sun_return_lift` nâng điểm sáng mô p
 ### Ánh hắt khi trời nhiều mây
 
 Ở Full, chọn preset Humid Woodland hoặc đặt `actor_cloud_floor_by_hour` trên biome đã có `actor_ground_light_by_hour`. Giá trị đường cong nhân với độ phủ mây là mức tối thiểu trước khi áp dụng thanh ánh hắt nền của nhân vật. Bỏ trống đường cong để tắt. Humid Woodland dùng 0,33 lúc trưa nên ở 75% mây mức tối thiểu là 0,2475. Kiểm tra lúc 12:00 khi tăng mây từ 0 lên 75% rồi về 0. Balanced và Essential giữ cách xử lý cũ. Không cần bake bổ sung.
+
+### Khung đầu khi đổi biome
+
+Với map import dùng sương theo chiều sâu, có thể gán đường cong `mist_startup_clear_retention` trên preset như Humid Woodland. Khi lưới sương chưa sẵn sàng, giá trị 0 dùng mật độ dự phòng của Essential, giá trị 1 giữ mật độ đầy đủ lúc quang. Tác động giảm theo độ che mây. Để trống nếu muốn giữ cách khởi động cũ. Không cần bake thêm. Thử chuyển Meadow → Woodland rồi đổi thời tiết ngay. Sau khung đầu, kiểm tra mật độ theo lựa chọn mới nhất. Hai trường hợp đổi biome và đổi thời tiết có trong `res://tests/validate_biome_render_reuse.gd`.
+
+Trên Mobile với camera trực giao, nền màu đặc và sương bật, khi màu nền đổi đột ngột hệ thống vẽ bù nền ở độ sâu xa nhất trong một khung. Kiểm thử ở mép map khi đổi preset và nhảy giờ. Không cần đặt thêm node trong scene.
