@@ -11,6 +11,7 @@ const MAX_RETURNS := 2
 var _walls: Array[AABB] = []
 var _voices: Array[AudioStreamPlayer3D] = []
 var _banks := 0
+var _faces := PackedInt32Array([-1, -1])
 var _level := 1.0
 var _trim_db := 0.0
 
@@ -65,6 +66,7 @@ func set_walls(bounds: Array[AABB]) -> void:
 
 func clear() -> void:
 	_banks = 0
+	_faces.fill(-1)
 	for voice in _voices:
 		voice.stop()
 		voice.stream = null
@@ -74,7 +76,9 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 		return
 	var pulse: AudioStreamWAV = onset.get_meta(&"lab_wall_pulse")
 	var used := 0
-	for box in _walls:
+	var occupied := 0
+	for index in _walls.size():
+		var box := _walls[index]
 		# Mirror the source across each facing vertical plane. The path is
 		# valid only when the specular point lies on a visible finite face.
 		for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
@@ -97,7 +101,17 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 			if mix < 0.01:
 				continue
 			var delay := (path - source.distance_to(ear)) / SPEED
-			_emit(used, host, pulse, at, gain - 9.5 + linear_to_db(mix) + _trim_db, bus, delay)
+			# Keep a bank per reflecting face, even if an earlier wall drops
+			# out of range. A departing pulse can then ring out in place.
+			var face := index * 6 + axis * 2 + int(a > 0.0)
+			var slot := _faces.find(face)
+			if slot < 0:
+				slot = _faces.find(-1)
+			if slot < 0:
+				slot = 0 if (occupied & 1) == 0 else 1
+			_faces[slot] = face
+			occupied |= 1 << slot
+			_emit(slot, host, pulse, at, gain - 9.5 + linear_to_db(mix) + _trim_db, bus, delay)
 			used += 1
 			if used >= MAX_RETURNS:
 				return
