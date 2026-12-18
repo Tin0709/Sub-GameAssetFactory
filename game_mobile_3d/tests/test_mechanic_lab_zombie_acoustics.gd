@@ -49,6 +49,28 @@ func measured_level(layout: int, warning: bool) -> float:
 	check(count >= AudioServer.get_mix_rate() / 4 and energy > 0.00001, "real PCM")
 	return linear_to_db(sqrt(energy / maxi(1, count)))
 
+func check_crowd_ranking() -> void:
+	# Compare the range shortcut to evaluating every ray, including tied points.
+	for phase in 30:
+		var ear := Vector3(-2.0, 1.55, -3.0 + 0.3 * phase)
+		var points := PackedVector3Array()
+		var costs: Array[float] = []
+		for i in 100:
+			var angle := float(i) * 1.3 + phase
+			var point := ear + Vector3(sin(angle), 0, cos(angle)) * (0.7 + ((i * 17 + phase) % 100) * 0.14)
+			point.y = 0.0
+			if i == 1:
+				point = points[0]
+			points.append(point)
+			costs.append(Sound._audibility_cost(point, ear, Sound.ZOMBIE_STEP_DISTANCE, audio.mob_sound))
+		var expected: Array[int] = []
+		for limit in range(1, 4):
+			var best := costs.find(costs.min())
+			expected.append(best)
+			costs[best] = INF
+			check(Sound._closest_audible_points(points, ear, Sound.ZOMBIE_STEP_DISTANCE, limit, audio.mob_sound) == expected,
+				"Crowd audibility order at phase %d with %d voices" % [phase, limit])
+
 func check_priority() -> void:
 	audio.reset()
 	for point in [HIDDEN, HIDDEN + Vector3.RIGHT * 0.35, HIDDEN + Vector3.RIGHT * 0.7, OPEN]:
@@ -298,6 +320,7 @@ func run() -> void:
 	print("MONO crowd ", dry, " -> ", behind, " warning ", open_warning, " -> ", direct)
 	check(behind < dry - 7.0 and behind > dry - 15.0, "muffled crowd")
 	check(absf(open_warning - direct) < 0.2, "unobstructed warning unchanged")
+	check_crowd_ranking()
 	check_priority()
 	check_next_tick()
 	check_step_range()
