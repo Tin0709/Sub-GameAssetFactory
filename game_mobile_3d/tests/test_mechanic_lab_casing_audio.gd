@@ -52,6 +52,32 @@ func run() -> void:
 	for i in 50:
 		await physics_frame
 	check(audio._casing_next == 0, "No delayed sound after mute")
+	# A falling shooter compresses the arrival times. Count contacts rather
+	# than simultaneous mixer voices, which are intentionally limited.
+	for hz in [30, 60, 120]:
+		Engine.physics_ticks_per_second = hz
+		lab.reset_player()
+		for i in hz / 2:
+			await physics_frame
+		var landed := []
+		var capture := func(point, _on_fixture, _hull, _generation): landed.append(point)
+		lab._rifle.fx.casing_landed.connect(capture)
+		lab.get_node("HUD/DropHigh").pressed.emit()
+		check(lab.player.global_position.y > 6.9, "Slate starts above the arena")
+		var start: int = audio._casing_next
+		var shots: int = lab._rifle.shots
+		key(true)
+		for i in hz + 1:
+			await physics_frame
+		key(false)
+		for i in hz * 2:
+			await physics_frame
+		lab._rifle.fx.casing_landed.disconnect(capture)
+		var fired: int = lab._rifle.shots - shots
+		print("DROP ", [hz, fired, landed.size(), audio._casing_next - start])
+		check(fired == 20 and landed.size() == fired and audio._casing_next - start == fired,
+			"All twenty Slate casings land at %d Hz" % hz)
+		check(audio._casing_voices.size() <= 3, "A full magazine stays within the audio budget")
 	lab.free()
 	await create_timer(0.25).timeout
 	print("CASINGS ", failures)

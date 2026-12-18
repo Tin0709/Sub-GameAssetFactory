@@ -4,7 +4,9 @@ const Pulse := preload("res://materials/mechanic_lab_field_pulse.gdshader")
 const Polaris := preload("res://scripts/mechanic_lab_cross_pollinator.gd")
 const TRAIL_WIDTH := Polaris.TRAIL_WIDTH * 0.70
 const TRAIL_LENGTH := Polaris.BOLT_SPEED * Polaris.TRAIL_FADE_END_AGE * 0.24
-const LIMIT := 16
+# A full Slate magazine can be airborne during the 7 m drop.
+# Keep the render batch bounded independently of the audio voice pool.
+const LIMIT := 20
 const LIFE := 0.78
 const FADE_START := 0.54
 # Cap the extension even if a trajectory leaves the collision map.
