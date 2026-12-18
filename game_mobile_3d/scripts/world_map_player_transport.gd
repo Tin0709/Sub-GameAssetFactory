@@ -33,7 +33,7 @@ func set_phase_sky(value:bool)->void:
 func setup(world:Node3D)->void:
  level=world;process_priority=30
  if not level.showcase.private_primary:
-  set_process(false)
+  set_process(level.look.player_material.sabre != null)
   return
  if RenderingServer.get_current_rendering_method()!="mobile"or RenderingServer.get_rendering_device()==null:return
  if ResourceLoader.exists(PATH):
@@ -347,4 +347,6 @@ func refresh_shade_sky(force: bool = false) -> void:
   elif material != null and material.get_meta("kai_matte_lighting", false):
    material.set_shader_parameter("actor_shade_sky", strength.z)
 
-func _process(_delta:float)->void:refresh()
+func _process(_delta:float)->void:
+ if level.showcase.private_primary:refresh()
+ level.showcase.sync_sabre_sun()

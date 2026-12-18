@@ -403,6 +403,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"kai_shade_sky": ["Ánh trời dịu trên Kai dưới tán", 1.],
 	&"kai_view_fill": ["Ánh bù trên Kai khi trời tối hoặc nhiều mây", 1.],
 	&"kai_gear_lamp": ["Dịu viền trang phục Kai", 1.],
+	&"sabre_sun_spread": ["Dịu phản nắng trên kiếm", 1.],
 	&"survivor_lamp_wrap": ["Ánh đèn hắt lên da và mắt", 1.],
 	&"actor_return_sky": ["Sắc trời trong ánh hắt lên Kai", 1.],
 	&"actor_side_sky": ["Ánh trời dịu trên mặt bên của Valorie", 1.],
@@ -451,7 +452,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 284
+const LIGHTING_MIX_VERSION := 285
 const CANOPY_CUE_CONTROLS := [&"canopy_player_cue", &"canopy_cue_day_tone", &"canopy_cue_tint",
 	&"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape", &"canopy_cue_transition"]
 const SWITCH_CONTROLS := [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista", &"fixed_fixture_body"]
@@ -4195,6 +4196,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 280 and effect == &"moon_sky_tint":
 			missing_value = 0.
+		if version < 285 and effect == &"sabre_sun_spread":
+			missing_value = 0.
 		if version < 284 and effect == &"survivor_lamp_wrap":
 			missing_value = 0.
 		if version < 283 and effect == &"canopy_cue_transition":
@@ -4382,7 +4385,35 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 	_refresh_lighting_mix()
 	return OK
 
+var _sabre_state := Vector4.INF
+
+func sync_sabre_sun() -> void:
+	if _flat_lab or level == null or level.look == null: return
+	var mat: ShaderMaterial = level.look.player_material.sabre
+	if mat == null: return
+	var profile: BiomeProfile = level.biome_controller._profile if level.biome_controller != null else _biome_profile
+	var state := Vector4.ZERO
+	if profile != null and is_finite(profile.sabre_sun_spread) and profile.sabre_sun_spread > 0. \
+			and not _balanced_preview and level.look.stage == 2 and level.view_mode == "gameplay":
+		var gain := clampf(profile.sabre_sun_spread, 0., 1.) * _lighting_scale(&"sabre_sun_spread")
+		# Keep the approved overhead sun and moon response intact.
+		gain *= smoothstep(5., 6.5, hour) * (1. - smoothstep(17., 18.75, hour)) * smoothstep(.25, 1.8, absf(hour - 12.))
+		var sun: DirectionalLight3D = level.get_node("Sun")
+		var cam: Camera3D = level.get_node("Camera3D")
+		if gain > 0. and sun.light_energy > 0. and sun.light_specular > 0. and sun.is_visible_in_tree() and cam.projection == Camera3D.PROJECTION_ORTHOGONAL:
+			var axis := (sun.global_basis.z + cam.global_basis.z).normalized()
+			if axis.is_finite() and not axis.is_zero_approx():
+				state = Vector4(axis.x, axis.y, axis.z, gain)
+	if state != _sabre_state:
+		mat.set_shader_parameter("sabre_sun", state)
+		_sabre_state = state
+
 func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
+	if changed_effect in [&"", &"sabre_sun_spread"]:
+		sync_sabre_sun()
+		if changed_effect != &"":
+			if level.biome_controller != null: level.biome_controller.refresh()
+			return
 	if changed_effect in [&"lamp_highlights", &"fixed_fixture_body", &"path_fixture_shadow"] and level.biome_controller != null:
 		level.biome_controller.refresh()
 		return
@@ -4578,6 +4609,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and _biome_profile != null and _biome_profile.kai_gear_lamp_compression > 0. and level.look.player_material.available()
 		if effect == &"actor_return_sky":
 			slider.editable = slider.editable and _biome_profile != null and _biome_profile.actor_return_sky_mix > 0. and level.look.player_material.available()
+		if effect == &"sabre_sun_spread":
+			slider.editable = slider.editable and _biome_profile != null and _biome_profile.sabre_sun_spread > 0. and level.look.player_material.sabre != null
 		if effect == &"survivor_lamp_wrap":
 			slider.editable = slider.editable and _biome_profile != null and _biome_profile.survivor_lamp_wrap > 0. and level.look.player_material.available()
 		if effect in [&"kai_twilight_ground_bounce", &"valorie_twilight_ground_bounce"]:
@@ -4964,7 +4997,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			level.player_light.refresh_shade_sky()
 		return
 	if changed_effect in [&"player_sky", &"player_bounce", &"kai_ground_bounce", &"kai_twilight_ground_bounce",
-			&"valorie_twilight_ground_bounce", &"kai_view_fill", &"kai_gear_lamp", &"actor_return_sky", &"survivor_lamp_wrap",
+			&"valorie_twilight_ground_bounce", &"kai_view_fill", &"kai_gear_lamp", &"actor_return_sky", &"survivor_lamp_wrap", &"sabre_sun_spread",
 			&"player_sun_shoulder", &"actor_sunset_sun_shoulder", &"player_sun_specular", &"player_canopy_color", &"actor_view_fill_chroma", &"actor_twilight_view_fill"]:
 		if level.player_light != null:
 			level.player_light.refresh()
@@ -6022,6 +6055,8 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 			slider.editable = not _balanced_preview and _biome_profile != null and _biome_profile.kai_gear_lamp_compression > 0. and level.look.player_material.available()
 		if effect == &"actor_return_sky":
 			slider.editable = not _balanced_preview and _biome_profile != null and _biome_profile.actor_return_sky_mix > 0. and level.look.player_material.available()
+		if effect == &"sabre_sun_spread":
+			slider.editable = not _balanced_preview and _biome_profile != null and _biome_profile.sabre_sun_spread > 0. and level.look.player_material.sabre != null
 		if effect == &"survivor_lamp_wrap":
 			slider.editable = not _balanced_preview and _biome_profile != null and _biome_profile.survivor_lamp_wrap > 0. and level.look.player_material.available()
 		if effect in [&"kai_twilight_ground_bounce", &"valorie_twilight_ground_bounce"]:
