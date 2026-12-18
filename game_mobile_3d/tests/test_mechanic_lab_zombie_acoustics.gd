@@ -108,6 +108,17 @@ func check_step_range() -> void:
 		check(near.global_position.is_equal_approx(ear + Vector3.RIGHT) and loss >= -0.001 and loss < 0.2,
 			"Far footfalls preserve nearby detail split=" + str(split))
 	audio.reset()
+	audio.queue_zombie_step(ear + Vector3.RIGHT)
+	audio.flush_zombie_steps()
+	audio.queue_zombie_step(ear + Vector3.RIGHT * 10.0)
+	audio.queue_zombie_step(ear + Vector3.RIGHT * 11.0)
+	audio.flush_zombie_steps()
+	check(absf(solo - audio._voices[first].volume_db) < 0.2, "Late distant steps preserve a close onset")
+	audio.reset()
+	var edge := PackedVector3Array([ear + Vector3.RIGHT * Sound.ZOMBIE_STEP_DISTANCE])
+	var indices: Array[int] = [0]
+	check(audio.mob_sound.share_steps(edge, indices, ear, Sound.SPATIAL_UNIT_SIZE,
+		Sound.ZOMBIE_STEP_DISTANCE) == 0.0, "No division by zero at the audible boundary")
 
 func check_step_bursts() -> void:
 	var solo := Sound.ZOMBIE_STEP_GAIN_DB + audio.lab_mix.cue_trim_db(&"zombie_step")
