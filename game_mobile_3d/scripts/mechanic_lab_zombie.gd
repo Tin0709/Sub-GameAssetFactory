@@ -1090,6 +1090,11 @@ func _integrate_knockback(delta: float) -> Vector3:
 
 func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 	var clip := animation.current_animation
+	# A finished one-shot has no clock to advance. If contact or knockback
+	# deferred the next move, breathe until AI selects a new action.
+	if in_lab and clip.is_empty() and health > 0 and _living_state(animation.assigned_animation) == ATTACK:
+		_play_loop(IDLE)
+		clip = animation.current_animation
 	var state := _living_state(clip)
 	if state != IDLE:
 		_idle_audio_phase = 0.0
