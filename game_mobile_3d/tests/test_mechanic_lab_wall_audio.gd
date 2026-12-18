@@ -92,6 +92,12 @@ func check_corner_crossing(label: String, bus: StringName) -> void:
 				lateral = voice.global_position.x
 		check(is_equal_approx(lateral, 2.6 if x > 0.4 else -2.6),
 			label + " stable lateral direction with a deliberate crossing at " + str(x))
+	for i in ceili(fx.BURST_GAP * Engine.physics_ticks_per_second) + 2:
+		await physics_frame
+	var left := Vector3(-0.02, 0, 0)
+	fx.play(audio, onset, left + Vector3.UP * 1.25, left + Vector3.UP * 1.55, -11.0, bus)
+	check(fx._voices.any(func(v): return v.playing and is_equal_approx(v.global_position.x, -2.6)),
+		label + " fresh burst picks the slightly nearer left wall")
 	fx.set_walls(walls)
 
 func key(pressed: bool) -> void:
@@ -159,7 +165,7 @@ func run() -> void:
 		slider.value = 100
 		play_at(NEAR)
 		check(active() == 2, "New shot restores both faces")
-		check_corner_crossing(label, AudioServer.get_bus_name(bus))
+		await check_corner_crossing(label, AudioServer.get_bus_name(bus))
 		lab._set_combat_audio(false)
 		check(active() == 0, "mute")
 		lab._set_combat_audio(true)
