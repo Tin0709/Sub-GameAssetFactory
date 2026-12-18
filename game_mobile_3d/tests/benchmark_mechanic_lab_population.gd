@@ -49,6 +49,10 @@ class ComboDigest:
 
 class PhysicsCallbackTail extends Node:
 	var sample: Callable
+	var process_tail: Callable
+
+	func _process(_delta: float) -> void:
+		process_tail.call()
 
 	func _physics_process(_delta: float) -> void:
 		sample.call()
@@ -126,6 +130,8 @@ var physics_window_ms: Array[float] = []
 var physics_callbacks_ms: Array[float] = []
 var physics_remaining_ms: Array[float] = []
 var death_burst_callbacks_end_us := 0
+var death_process_start_us := 0
+var death_process_end_us := 0
 var death_living_us := 0
 var death_corpse_us := 0
 var hash_start_us := 0
@@ -395,6 +401,8 @@ func run() -> void:
 	var physics_tail := PhysicsCallbackTail.new()
 	physics_tail.process_physics_priority = 2147483647
 	physics_tail.sample = sample_physics_tail
+	physics_tail.process_priority = 2147483647
+	physics_tail.process_tail = sample_process_tail
 	lab.add_child(physics_tail)
 	if view_audit:
 		RenderingServer.frame_pre_draw.connect(sample_view)
@@ -531,6 +539,8 @@ func run_population() -> void:
 	var prior_melee_hits := player_hits
 	start_phase("death")
 	death_burst_callbacks_end_us = 0
+	death_process_start_us = 0
+	death_process_end_us = 0
 	death_first_draw_start_us = 0
 	death_first_draw_end_us = 0
 	death_draw_intervals.clear()
@@ -551,6 +561,10 @@ func run_population() -> void:
 	if callbacks_split:
 		activation_callbacks_ms = (death_burst_callbacks_end_us - hit_dispatched) / 1000.0
 		after_callbacks_ms = (next_tick - death_burst_callbacks_end_us) / 1000.0
+	# Several physics ticks can precede a draw. Never attribute a later
+	# process callback to an interval in which it did not occur.
+	var split := callbacks_split and death_process_start_us >= death_burst_callbacks_end_us \
+			and death_process_end_us >= death_process_start_us and death_process_end_us <= next_tick
 	var first_tick_ragdolls := count_active_ragdolls()
 	if first_tick_ragdolls != burst_size:
 		failures.append("%d: Expected %d ragdolls on the first tick, got %d" % [population, burst_size, first_tick_ragdolls])
@@ -568,6 +582,9 @@ func run_population() -> void:
 		"hit_dispatch_ms": (hit_dispatched - hit_started) / 1000.0,
 		"after_dispatch_to_callbacks_end_ms": activation_callbacks_ms,
 		"callbacks_end_to_next_physics_signal_ms": after_callbacks_ms,
+		"callbacks_to_process_ms": (death_process_start_us - death_burst_callbacks_end_us) / 1000.0 if split else null,
+		"process_callbacks_ms": (death_process_end_us - death_process_start_us) / 1000.0 if split else null,
+		"process_tail_to_next_tick_ms": (next_tick - death_process_end_us) / 1000.0 if split else null,
 		"next_tick_digest_ms": digest_us / 1000.0,
 		"first_tick_living_ms": death_living_us / 1000.0 if ai_profile and callbacks_split else null,
 		"first_tick_corpse_ms": death_corpse_us / 1000.0 if ai_profile and callbacks_split else null,
@@ -1109,8 +1126,14 @@ func has_fixed_wall_contact(actor: Zombie) -> bool:
 	return false
 
 
+func sample_process_tail() -> void:
+	if phase == "death" and death_process_start_us > 0 and death_process_end_us == 0:
+		death_process_end_us = Time.get_ticks_usec()
+
 func sample_frame() -> void:
 	var us := Time.get_ticks_usec()
+	if phase == "death" and death_burst_callbacks_end_us > 0 and death_process_start_us == 0:
+		death_process_start_us = us
 	# A phase can start partway through a frame. Exclude work done before that
 	# boundary, including synchronous fixture setup or writing a previous trace.
 	var frame_start_us := maxi(last_frame_us, phase_started_us)
