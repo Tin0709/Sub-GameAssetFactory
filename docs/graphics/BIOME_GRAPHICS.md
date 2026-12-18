@@ -484,6 +484,16 @@ Trong `BiomeGraphicsProfile`, đặt `twilight_ambient_hours` theo giờ bắt �
 
 Trên map nhập, cấu hình preset trong danh sách biome rồi dùng **Đồ họa bản đồ → Hạ ánh nền chạng vạng**. Thử kéo, hoàn tác, lưu và tải lại. Đổi sang preset không cấu hình để kiểm tra hiệu ứng tắt. So cùng camera trước và sau giờ cực đại khi trời quang và mây 75%, đặc biệt màu tán cây, mặt nhân vật và đường đi. Kiểm tra bằng `res://tests/test_world_map_ambient_tint.gd`.
 
+## Thử nhân vật Overworld trên map nhập
+
+Mở `res://scenes/dev/OverworldSkinReview.tscn` bằng Godot Mobile rồi nhấn F6. Scene kế thừa MeadowBiomeReview, dùng Humid Woodland và bật **Preview Overworld Player**. Mở Cài đặt bản đồ → Đồ họa bản đồ → Skin. Bảy skin Jade, Rex, Jake, Rowan, Finn, Ivy và Reid dùng chung lựa chọn với MD2 và Kai. Dùng T đổi buổi, Shift+T chạy đồng hồ, F6 trong gameplay để đổi mây, F8 đổi biome, B so với vật liệu gốc.
+
+Trên map Litematica khác dùng `world_map.gd`, bật **Preview Overworld Player** trên node gốc trước khi chạy. Tùy chọn này chọn cả bộ điều khiển và bộ xương Overworld trong editor. Map cũ mặc định giữ nhân vật portable. Bản export, chế độ `--gaf-device-review` và `GAF_SHOWCASE_PLAYER=original` vẫn dùng nhân vật portable. Bộ xương cùng các GLB của skin nằm trong thư mục nghiên cứu local. Không đưa các file đó vào Git. Khi thiếu nguồn chính, kiểm tra lại nhân vật đang dùng trước khi so ảnh.
+
+Để bật ánh đèn hắt lên da và mắt, dùng chất lượng **Full** và preset Humid Woodland hoặc cấu hình tương đương có `actor_ground_light_by_hour`, `player_pool_by_hour`, `actor_player_pool_return` và `survivor_lamp_wrap` lớn hơn 0 ở pha đèn. Bật `cuboid_lantern` để thấy đèn hông. Ánh sáng lấy từ hai điểm phản xạ nền của layout và màu đèn đang chạy. Bản đồ không cần bake mới để dùng phần bù này. Mức 0%, Balanced, Essential và biome Meadow trung tính bỏ phần bù. Lưu preset giữ giá trị thanh kéo, biome và chất lượng. Skin được chọn riêng trong phiên.
+
+Chạy `--rendering-method mobile --script res://tests/test_portable_skin.gd` trong editor với nguồn local để kiểm đổi skin, đèn, điều khiển, lưu, tải, hoàn tác và chuyển biome. Thêm `-- --gaf-device-review` để kiểm đường chạy dành cho bản export trên PC. Kết quả đó chưa đo được chi phí trên điện thoại.
+
 ## Ánh đèn hắt lên da và mắt
 
 Trong **Nhân vật → Ánh sáng trên nhân vật**, kéo **Ánh đèn hắt lên da và mắt** từ 0% đến 100% khi đứng trên cỏ lúc 22:00. Thử lại cạnh đá, trong râm, lúc chạy, chạng vạng và giữa trưa. Quan sát mắt dưới mái tóc, sắc da và màu áo. Có thể hoàn tác, lưu và tải lại. Preset trước v284 thiếu mục này giữ mức 0%.
