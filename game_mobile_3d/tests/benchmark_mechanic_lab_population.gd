@@ -338,6 +338,7 @@ func run() -> void:
 		printerr("The audio workload requires --audio-driver Dummy")
 		quit(2)
 		return
+	record_soak_boundary("before_lab")
 	lab = LAB.instantiate()
 	if fixed_batches:
 		# Install before _ready connects the Lab to the crowd.
@@ -387,6 +388,7 @@ func run() -> void:
 	elif spark_budget != "full" or hide_contact_sparks:
 		printerr("The benchmark could not select the Lab spark budget")
 		await release_lab(audio_enabled)
+		record_soak_boundary("after_release")
 		quit(2)
 		return
 	(lab.get_node("HUD/CombatAudioToggle") as CheckButton).button_pressed = audio_enabled
@@ -440,6 +442,7 @@ func run() -> void:
 		for count: int in counts:
 			population = count
 			await run_population()
+			record_soak_boundary("after_population")
 			if not failures.is_empty():
 				break
 		if not failures.is_empty():
@@ -883,19 +886,33 @@ func run_held_combo() -> void:
 	if group.get_child_count() != group._living_count:
 		failures.append("%d: Corpses remain after combo recovery" % population)
 
-func record_soak_sample(tick: int, fixture_combat_events: int, ragdolls: int) -> void:
-	print("POPULATION_SOAK ", JSON.stringify({
-		"cycle": cycle, "population": population, "tick": tick,
-		"living": group._living_count, "ragdolls": ragdolls, "pending_corpse_releases": group._expired_corpses.size(),
-		"player_hp": lab.player_health, "nodes": get_node_count(),
+func soak_counters() -> Dictionary:
+	return {
+		"objects": int(Performance.get_monitor(Performance.OBJECT_COUNT)),
 		"orphan_nodes": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
 		"resources": int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
 		"static_bytes": int(Performance.get_monitor(Performance.MEMORY_STATIC)),
 		"video_bytes": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)),
+	}
+
+func record_soak_boundary(stage: String) -> void:
+	if combo_seconds <= COMBO_SECONDS or combo_weapon.is_empty():
+		return
+	var sample := soak_counters()
+	sample.merge({"stage": stage, "nodes": get_node_count(), "cycle": cycle, "population": population})
+	print("POPULATION_BOUNDARY ", JSON.stringify(sample))
+
+func record_soak_sample(tick: int, fixture_combat_events: int, ragdolls: int) -> void:
+	var sample := {
+		"cycle": cycle, "population": population, "tick": tick,
+		"living": group._living_count, "ragdolls": ragdolls, "pending_corpse_releases": group._expired_corpses.size(),
+		"player_hp": lab.player_health, "nodes": get_node_count(),
 		"fixture_combat_events": fixture_combat_events,
 		"fixture_frame_trace_rows": frame_trace_values.size() / FRAME_TRACE_COLUMNS.size(),
 		"fixture_frame_trace_payload_bytes": frame_trace_values.size() * 8,
-	}))
+	}
+	sample.merge(soak_counters())
+	print("POPULATION_SOAK ", JSON.stringify(sample))
 
 func refill_crowd(spawned_total: int) -> int:
 	var missing := mini(population - group._living_count, MechanicLab.CROWD_SPAWN_LIMIT_PER_FRAME)
