@@ -60,6 +60,23 @@ func check_hybrid_fx() -> void:
 	check(not fx._pulse.visible and not fx._ribbons.visible and not fx._smoke.visible and not fx.is_processing(), "Hybrid fade")
 	fx.clear()
 
+	# Stress the shared pulse batch with four simultaneous nine-pellet contacts.
+	for i in fx.GROUPS:
+		fx.burst(Transform3D.IDENTITY, Vector3.ZERO, 0.0, i, 1.0)
+		for j in 9:
+			fx.trail(point, true, Vector3.BACK)
+		var group = fx._groups[fx._current]
+		group.origin = point + Vector3.BACK * 2.0
+		group.age = 0.045
+		check(group.fans == 2, "two stone fans per shell")
+	fx._update_light()
+	check(fx._pulse.multimesh.visible_instance_count == 69, "full stone and glint batch")
+	for group in fx._groups:
+		group.age = 0.125
+	fx._update_light()
+	check(fx._pulse.multimesh.visible_instance_count == 1, "stone rays expire")
+	fx.clear()
+
 func check_casing_interpolation() -> void:
 	var fx = lab.player.rifle.fx
 	fx.clear()

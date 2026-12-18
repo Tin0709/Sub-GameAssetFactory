@@ -249,8 +249,8 @@ func _stone_fan(point: Vector3, normal: Vector3, angle: float, age: float) -> vo
 		var spin := angle + ray * 2.4
 		var direction := normal * (0.55 + 0.12 * ray) + tangent * cos(spin) + across * sin(spin)
 		var travel := direction * zoom * (0.34 + 0.065 * ray)
-		var tip := point + normal * 0.035 + travel * (0.16 + t * (1.35 - 0.51 * t))
-		var axis := travel * (0.15 + 0.31 * (1.0 - t))
+		var tip := point + normal * 0.035 + travel * (0.24 + t * (1.25 - 0.49 * t))
+		var axis := travel * minf(0.24 + t * 1.1, 0.15 + 0.31 * (1.0 - t))
 		var width := axis.cross(view.z)
 		if width.length_squared() < 0.000001:
 			continue
@@ -260,7 +260,7 @@ func _stone_fan(point: Vector3, normal: Vector3, angle: float, age: float) -> vo
 		batch.set_instance_transform(slot, Transform3D(Basis(width, axis, width.cross(axis)), tip - axis * 0.5))
 		batch.visible_instance_count = slot + 1
 
-func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: Vector3) -> void:
+func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: Vector3, pellet: int) -> void:
 	var path := end - group.origin
 	var length := path.length()
 	var index := _pulse.multimesh.visible_instance_count
@@ -270,7 +270,7 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: V
 	if elapsed >= flight or length < 0.15:
 		var age := maxf(0.0, elapsed - flight)
 		if stone_normal != Vector3.ZERO and age < FAN_LIFE:
-			_stone_fan(end, stone_normal, group.angle, age)
+			_stone_fan(end, stone_normal, group.angle + pellet * 2.39996, age)
 			index = _pulse.multimesh.visible_instance_count
 		var fade := age / GLINT_LIFE
 		if not contact or fade >= 1.0:
@@ -331,7 +331,7 @@ func _update_light() -> void:
 		if group.age >= WISP_LIFE:
 			continue
 		for i in group.ends.size():
-			_draw_trail(group, group.ends[i], group.contacts[i] != 0, group.stone_normals[i])
+			_draw_trail(group, group.ends[i], group.contacts[i] != 0, group.stone_normals[i], i)
 	var in_flight := _ribbons.multimesh.visible_instance_count > 0
 	_ribbons.visible = _show_ribbons and in_flight
 	_pulse.visible = latest.age < _duration or _pulse.multimesh.visible_instance_count > 1 or in_flight
