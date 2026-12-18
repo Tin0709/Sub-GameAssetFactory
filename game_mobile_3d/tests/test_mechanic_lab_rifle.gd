@@ -137,6 +137,19 @@ func check_hybrid_fx() -> void:
 func check_casing_interpolation() -> void:
 	var fx = lab.player.rifle.fx
 	fx.clear()
+	var port := Vector3(0, 1.5, 0)
+	fx.burst(Transform3D(Basis.IDENTITY, port), Vector3.ZERO, 0.0, 1, 1.0)
+	var casing = fx._launch
+	fx._physics_process(1.0 / 60.0)
+	var step: Vector3 = casing.position - casing.previous_position
+	var displayed := port + Vector3.RIGHT * 0.22
+	fx._align_launch(displayed)
+	var anchored: Vector3 = casing.position
+	check(casing.previous_position.lerp(anchored, Engine.get_physics_interpolation_fraction()).is_equal_approx(displayed), "first casing pose follows displayed port")
+	check((anchored - casing.previous_position).is_equal_approx(step), "launch preserves motion")
+	fx._align_launch(displayed + Vector3.RIGHT * 0.1)
+	check(casing.position == anchored, "ejected casing detached from gun")
+	fx.clear()
 	var first: int = fx._cursor
 	for i in fx.LIMIT + 1:
 		var origin := Vector3(i * 0.5, 1.2, 0.0)
