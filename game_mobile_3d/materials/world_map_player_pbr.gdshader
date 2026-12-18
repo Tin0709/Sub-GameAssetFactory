@@ -64,7 +64,7 @@ void fragment(){
 	if (survivor_response) {
 		surface_specular=response.r;
 		METALLIC=response.b;
-		player_skin_weight=skin_wrap_enabled ? max(response.a - .502, 0.0) * 2.0 : 0.0;
+		player_skin_weight=skin_wrap_enabled ? max(response.a - 128.0/255.0, 0.0) * 2.0 : 0.0;
 	} else {
 		surface_specular=native_specular;
 		METALLIC=dot(texture(metal_map,UV),metal_channel)*native_metallic;

@@ -30,16 +30,16 @@ static func build(character: String, mres: Texture2D) -> Texture2D:
 			var lobe := 0.0
 			if texel.a8 > 0:
 				response = Vector2(.75, .30)
-				lobe = .5 + texel.a
+				lobe = (128.0 + texel.a8) / 255.0
 			elif texel.r8 > 0:
 				response = Vector2(maxf(.47, texel.g), .43)
 				metal = texel.r
 			elif code == profile[0]:
 				response = profile[3]
-				lobe = .25
+				lobe = 64.0 / 255.0
 			elif code == profile[1]:
 				response = Vector2(.50, .36)
-				lobe = .5
+				lobe = 128.0 / 255.0
 			elif code == profile[2]:
 				response = Vector2(.71, .32)
 			elif code == 234:
