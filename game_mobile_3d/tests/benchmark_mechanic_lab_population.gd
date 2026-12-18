@@ -11,6 +11,7 @@ extends SceneTree
 ## Add --death-burst=25 with --population=100 to defeat 25 in one tick while the other 75 stay active.
 ## Use --death-burst=0 to measure the same window with the whole crowd still active.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
+## --zoom-sweep exercises both wheel limits during --combo with --view-audit.
 ## Add --camera-size=30 to set the initial orthographic zoom.
 ## Add --unfocused-window for unattended desktop trials with synthetic input only.
 ## Add --view-audit to count living centers, active ragdoll centers and pending living poses.
@@ -185,6 +186,10 @@ var peer_chain_sample_ticks := 0
 var peer_chain_samples := 0
 var peer_chain_counts: Dictionary[String, int] = {}
 var pursuit_motion_counts: Dictionary[String, int] = {}
+var zoom_sweep := false
+var view_returns := 0
+var closest_view := INF
+var widest_view := 0.0
 var view_audit := false
 var view_samples := 0
 var peak_zombies_in_frustum := 0
@@ -330,6 +335,11 @@ func run() -> void:
 		quit(2)
 		return
 	view_audit = "--view-audit" in args
+	zoom_sweep = "--zoom-sweep" in args
+	if zoom_sweep and (not view_audit or combo_weapon.is_empty() or combo_seconds < 4.0):
+		printerr("--zoom-sweep requires --view-audit and --combo for at least four seconds")
+		quit(2)
+		return
 	if view_audit and DisplayServer.get_name() == "headless":
 		printerr("--view-audit requires a rendered viewport")
 		quit(2)
@@ -827,11 +837,19 @@ func run_held_combo() -> void:
 	var soak := combo_seconds > COMBO_SECONDS
 	var combo_ticks := roundi(combo_seconds * Engine.physics_ticks_per_second)
 	var sample_ticks := SOAK_SAMPLE_INTERVAL_SECONDS * Engine.physics_ticks_per_second
+	var initial_size: float = lab.camera.size
+	var wheel := InputEventMouseButton.new()
+	wheel.pressed = true
+	var wheel_interval := maxi(1, roundi(Engine.physics_ticks_per_second / 12.0))
 	start_phase("held_combo")
 	press_attack(true)
 	if soak:
 		record_soak_sample(0, trace.count, count_active_ragdolls())
 	for tick in range(1, combo_ticks + 1):
+		if zoom_sweep and (tick - 1) % wheel_interval == 0:
+			# Fourteen notches span the full zoom range. Pause briefly at each end.
+			wheel.button_index = MOUSE_BUTTON_WHEEL_UP if (tick - 1) % (32 * wheel_interval) < 16 * wheel_interval else MOUSE_BUTTON_WHEEL_DOWN
+			lab._unhandled_input(wheel)
 		await physics_frame
 		if gun != null:
 			reload_ticks += int(gun.reload_time >= 0.0)
@@ -857,6 +875,10 @@ func run_held_combo() -> void:
 	var elapsed_seconds := float(Engine.get_physics_frames() - phase_started_tick) / Engine.physics_ticks_per_second
 	press_attack(false)
 	finish_phase()
+	if zoom_sweep:
+		lab.camera.size = initial_size
+		if closest_view > MechanicLab.MIN_CAMERA_SIZE or widest_view < MechanicLab.MAX_CAMERA_SIZE or view_returns == 0:
+			failures.append("Zoom sweep did not cover both limits and a visible re-entry")
 	physics_frame.disconnect(refill)
 	lab.player.attack_accepted.disconnect(record_attack)
 	group.sabre_contact.disconnect(record_contact)
@@ -1007,6 +1029,9 @@ func start_phase(name: String) -> void:
 	hidden_centers = 0
 	stopped_clips.clear()
 	stopped_max_ticks.clear()
+	view_returns = 0
+	closest_view = INF
+	widest_view = 0.0
 	visible_playback.clear()
 	longest_visible_hold_ticks = 0
 	hold_events = 0
@@ -1216,6 +1241,8 @@ func sample_view() -> void:
 		living_in_frustum += 1
 		visible_pending_poses += int(zombie._background_pose_seconds > 0.0)
 		sample_visible_playback(zombie, tick)
+	closest_view = minf(closest_view, camera.size)
+	widest_view = maxf(widest_view, camera.size)
 	view_samples += 1
 	peak_zombies_in_frustum = maxi(peak_zombies_in_frustum, living_in_frustum)
 	full_population_frames += int(living_in_frustum == population)
@@ -1243,6 +1270,8 @@ func sample_visible_playback(zombie: Zombie, tick: int) -> void:
 		playback.unchanged_since_tick = tick
 		playback.reported = false
 		playback.anchor = Vector2(zombie.global_position.x, zombie.global_position.z)
+	if playback.last_draw >= 0 and playback.last_draw < view_samples - 1:
+		view_returns += 1
 	playback.last_draw = view_samples
 	playback.clip = clip
 	playback.position = position
@@ -1408,6 +1437,7 @@ func finish_phase() -> void:
 				% [population, phase, hidden_centers, visible_pending_poses])
 		print("POPULATION_VIEW ", JSON.stringify({
 			"cycle": cycle, "population": population, "phase": phase, "draw_samples": view_samples,
+			"view_returns": view_returns, "zoom_range": [closest_view, widest_view] if view_samples else [],
 			"camera_size": lab.camera.size, "peak_centers_in_frustum": peak_zombies_in_frustum,
 			"hidden_center_samples": hidden_centers, "stopped_clip_samples": stopped_clips,
 			"longest_stopped_ticks": stopped_max_ticks,
