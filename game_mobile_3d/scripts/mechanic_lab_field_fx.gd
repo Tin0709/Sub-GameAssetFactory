@@ -6,6 +6,9 @@ const TRAIL_WIDTH := Polaris.TRAIL_WIDTH * 0.70
 const TRAIL_LENGTH := Polaris.BOLT_SPEED * Polaris.TRAIL_FADE_END_AGE * 0.24
 const LIMIT := 16
 const LIFE := 0.78
+const FADE_START := 0.54
+# Cap the extension even if a trajectory leaves the collision map.
+const EXTRA_FLIGHT := 0.60
 const WISP_LIFE := 0.24
 const GROUPS := 4
 const GLINT_LIFE := 0.042
@@ -29,6 +32,7 @@ class Fleck:
 	var rotation: float
 	var spin: float
 	var age := LIFE
+	var flight_left := 0.0
 	var bounce := 0
 	var floor_y: float
 
@@ -202,6 +206,7 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	item.position = mount.origin
 	item.floor_y = ground + 0.04
 	item.age = 0.0
+	item.flight_left = EXTRA_FLIGHT
 	item.bounce = 0
 	item.generation = generation
 	item.hull = hull
@@ -316,6 +321,10 @@ func _physics_process(delta: float) -> void:
 		if item.age >= LIFE:
 			continue
 		item.age += delta
+		if item.bounce == 0 and item.age > FADE_START and item.flight_left > 0.0:
+			var held := minf(item.age - FADE_START, item.flight_left)
+			item.flight_left -= held
+			item.age -= held
 		if item.age >= LIFE:
 			continue
 		_debris_active = true
@@ -336,7 +345,7 @@ func _present_debris(fraction: float) -> void:
 	for item in _pool:
 		if item.age >= LIFE:
 			continue
-		var fade := 1.0 - smoothstep(0.54, LIFE, item.age)
+		var fade := 1.0 - smoothstep(FADE_START, LIFE, item.age)
 		var axes := Basis(spin_axis, lerp_angle(item.previous_rotation, item.rotation, fraction))
 		var point := item.previous_position.lerp(item.position, fraction)
 		_debris.multimesh.set_instance_transform(count, Transform3D(axes.scaled(Vector3.ONE * fade), point))

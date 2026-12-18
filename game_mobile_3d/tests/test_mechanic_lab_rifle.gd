@@ -99,6 +99,25 @@ func check_casing_surfaces() -> void:
 	for mode in [0, 1]:
 		fx._debris_mode = mode
 		for hz in [30, 60, 120]:
+			# Test the whole lifetime, including the expiry check before collision.
+			for height in [1.4, 3.83, 5.83, 8.4, 100.0]:
+				fx.clear()
+				var shell = fx._pool[fx._cursor]
+				var contacts := [0]
+				var on_land := func(_p, _fixture, _hull, _gen): contacts[0] += 1
+				fx.casing_landed.connect(on_land)
+				fx.burst(Transform3D(Basis.IDENTITY, Vector3(5, height, 5)), Vector3.ZERO, 0.0, 1, 1.0, 456)
+				for step in hz * 2:
+					fx._physics_process(1.0 / hz)
+					if shell.age >= fx.LIFE:
+						break
+					if shell.bounce == 0 and height < 10:
+						check(shell.age <= fx.FADE_START + 0.00001, "Airborne casing stays visible")
+				fx.casing_landed.disconnect(on_land)
+				check(contacts[0] == int(height < 10) and shell.age >= fx.LIFE,
+					"One landing or bounded miss mode=%d hz=%d height=%.2f" % [mode, hz, height])
+				if height == 1.4:
+					check(shell.flight_left == fx.EXTRA_FLIGHT, "Ground shots keep original timing")
 			for above_step in [true, false]:
 				var item = fx._pool[0]
 				item.position = Vector3(-1.5 if above_step else -0.45, 1.6, -3.0)
