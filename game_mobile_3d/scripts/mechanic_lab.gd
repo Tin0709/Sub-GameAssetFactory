@@ -406,6 +406,7 @@ var _prepared_ranged_cover_formats: Dictionary[int, bool] = {}
 var _spark_wall_probe: PhysicsShapeQueryParameters3D
 var _spark_origin_probe: PhysicsRayQueryParameters3D
 var _hit_sparks_enabled := true
+var _impact_cover: Array[AABB] = []
 var _spark_wall_frame := -1
 var _spark_wall_bounds := AABB()
 var _spark_wall_origins := PackedVector3Array()
@@ -1904,6 +1905,7 @@ func _select_arena_layout(index: int) -> bool:
 			$HUD/SpawnStatus.text = "Chỗ đặt vách đang có nhân vật hoặc zombie."
 			return false
 		var bounds: Array[AABB] = fixtures.active_bounds()
+		_impact_cover = bounds
 		if _combat_audio != null:
 			_combat_audio.reflections.set_walls(bounds)
 			_combat_audio.mob_sound.set_walls(bounds)
@@ -2988,7 +2990,7 @@ func _show_landing_burst(point: Vector3, serial: int, sample_time: float, landin
 	if delayed:
 		sample_time += CurvedGreatsword.AIR_SURFACE_POSE_DELAY
 	var receiver_id := _slam_burst_receiver_id if serial == _slam_burst_serial else 0
-	var has_receiver := _impact_receiver_exists(receiver_id)
+	var has_receiver := _impact_origin_clear(receiver_id, spark_origin)
 	if has_receiver:
 		if delayed:
 			# The legacy spark pool clamps future birth times to its current clock.
@@ -3014,6 +3016,17 @@ func _show_landing_burst(point: Vector3, serial: int, sample_time: float, landin
 			# The dust pool reveals this burst on the contact render tick.
 			_pending_ground_surface_audio.append({"tick": Engine.get_physics_frames(),
 				"point": contact.position, "surface": contact.surface})
+
+func _impact_origin_clear(receiver_id: int, origin: Vector3) -> bool:
+	if not _impact_receiver_exists(receiver_id):
+		return false
+	# The ground survives layout changes even where a new wall covers it.
+	# Only delayed ground impacts need this check, never ordinary hit lights.
+	if not _impact_cover.is_empty() and receiver_id == $Ground.get_instance_id():
+		for wall in _impact_cover:
+			if wall.has_point(origin):
+				return false
+	return true
 
 static func _impact_receiver_exists(receiver_id: int) -> bool:
 	if receiver_id == 0:
@@ -3979,7 +3992,7 @@ func _sample_combat_fx() -> void:
 	if not _pending_tool_ground_cues.is_empty():
 		_show_tool_ground_cues()
 	if not _pending_landing_sparks.is_empty():
-		if not _impact_receiver_exists(_pending_landing_sparks.receiver_id):
+		if not _impact_origin_clear(_pending_landing_sparks.receiver_id, _pending_landing_sparks.origin):
 			_pending_landing_sparks.clear()
 		elif _pending_landing_sparks.time <= player.effects.clock:
 			_emit_landing_sparks(_pending_landing_sparks.origin, _pending_landing_sparks.normal, _pending_landing_sparks.time)
@@ -4188,7 +4201,7 @@ func _set_contact_light(point: Vector3, energy: float, sample_time: float, recei
 func _present_contact_light(delta: float) -> void:
 	if not _light_pending and not _impact_light.visible and _contact_light_cues.is_empty():
 		return
-	if _light_pending and not _impact_light.visible and not _impact_receiver_exists(_light_receiver_id):
+	if _light_pending and not _impact_light.visible and not _impact_origin_clear(_light_receiver_id, _impact_light.global_position):
 		_light_pending = false
 		_light_sample_time = -1.0
 		_light_receiver_id = 0
@@ -4199,7 +4212,7 @@ func _present_contact_light(delta: float) -> void:
 	# impacts share a frame, only the most recently requested ready cue needs the light.
 	for index in range(_contact_light_cues.size() - 1, -1, -1):
 		var cue := _contact_light_cues[index]
-		if not _impact_receiver_exists(cue.receiver_id):
+		if not _impact_origin_clear(cue.receiver_id, cue.point):
 			_contact_light_cues.remove_at(index)
 			continue
 		if cue.time > ready_time:
