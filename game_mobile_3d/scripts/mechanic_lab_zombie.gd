@@ -949,7 +949,9 @@ func _recover_crowd_floor() -> void:
 				and (peer.collision_layer & LIVING_ZOMBIE_LAYER) != 0 and absf(hit.get_normal(contact).y) <= 0.05:
 			blocked_by_peer = true
 			break
-	if not blocked_by_peer or not _within_flat_floor_margin():
+	# A crowded slide can lift the feet just above safe_margin (1.2 mm
+	# observed). Only widen the positive gap for this terrain-only snap.
+	if not blocked_by_peer or not _within_flat_floor_margin(minf(floor_snap_length, 0.005)):
 		return
 	# A packed capsule can spend every slide on a neighboring zombie while its
 	# feet stay within the flat floor's margin. Check the floor without peers.
@@ -960,13 +962,14 @@ func _recover_crowd_floor() -> void:
 	if is_on_floor():
 		velocity.y = 0.0
 
-func _within_flat_floor_margin() -> bool:
+func _within_flat_floor_margin(top_gap := 0.0) -> bool:
 	var box := _corpse_floor.shape as BoxShape3D
 	if box == null or not _corpse_floor.global_basis.is_equal_approx(Basis.IDENTITY):
 		return false
 	var foot := _corpse_floor.to_local(global_position)
 	var half := box.size * 0.5
-	return absf(foot.y - half.y) <= safe_margin and absf(foot.x) + _live_capsule.radius <= half.x \
+	var gap := foot.y - half.y
+	return gap >= -safe_margin and gap <= maxf(safe_margin, top_gap) and absf(foot.x) + _live_capsule.radius <= half.x \
 			and absf(foot.z) + _live_capsule.radius <= half.z
 
 func _wait_for_walk_retry(destination: Vector3) -> bool:
