@@ -64,7 +64,7 @@ void fragment(){
 	if (survivor_response) {
 		surface_specular=response.r;
 		METALLIC=response.b;
-		player_skin_weight=skin_wrap_enabled ? response.a : 0.0;
+		player_skin_weight=skin_wrap_enabled ? max(response.a - .502, 0.0) * 2.0 : 0.0;
 	} else {
 		surface_specular=native_specular;
 		METALLIC=dot(texture(metal_map,UV),metal_channel)*native_metallic;
@@ -183,6 +183,18 @@ void fragment(){
 				vec3 local_sky = player_cube_sky(wn, height, actor_canopy_sky);
 				incident += mix(ground_sky, local_sky, .72) * (lower * gaf_actor_diffuse_field_delta);
 			}
+			// On vertical facial planes, borrow some upward irradiance under the
+			// fringe. Desaturate only the indirect spill, preserving the albedo.
+			if (survivor_response && response.a > .4) {
+				vec3 upper=player_axis_light(2,height,cloud,actor_canopy_sky);
+				float side=1.0-smoothstep(.05,.80,abs(wn.y));
+				const vec3 weights=vec3(.2126,.7152,.0722);
+				float sky=dot(upper,weights);
+				float local=dot(incident,weights);
+				float lift=min(.075, .35*max(sky-local,0.0));
+				incident=mix(incident,vec3(local),.32*side);
+				incident+=mix(vec3(sky),upper,.46)*(side*lift/max(sky,.001));
+			}
 			// Use the local probe hue on dim, camera-facing cloth and skin.
 			// The top of the head stays under the direct sky and lantern.
 			if (kai_view_fill > 0.0) {
@@ -205,6 +217,11 @@ void fragment(){
 				+player_axis_light(4,height,cloud,actor_canopy_sky)+player_axis_light(5,height,cloud,actor_canopy_sky))/6.;
 			radiance=mix(radiance,average,ROUGHNESS*ROUGHNESS);
 			vec3 f0=mix(vec3(.16*surface_specular*surface_specular),ALBEDO,METALLIC);
+			// A broad grazing highlight follows the local probe, including in shade.
+			if (survivor_response && response.a > .1 && response.a < .4) {
+				float edge=1.0-clamp(dot(wn,wv),0.0,1.0);
+				f0+=vec3(.065*edge*edge);
+			}
 			EMISSION+=radiance*f0*visible_sky;
 		}
 	}

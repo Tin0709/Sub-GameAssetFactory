@@ -26,18 +26,23 @@ static func build(character: String, mres: Texture2D) -> Texture2D:
 			var code := texel.g8
 			var response: Vector2 = profile[4]
 			var metal := 0.0
+			# A packs mutually exclusive lobes. Hair .25, eyes .5, skin .5 + S.
+			var lobe := 0.0
 			if texel.a8 > 0:
 				response = Vector2(.75, .30)
+				lobe = .5 + texel.a
 			elif texel.r8 > 0:
 				response = Vector2(maxf(.47, texel.g), .43)
 				metal = texel.r
 			elif code == profile[0]:
 				response = profile[3]
+				lobe = .25
 			elif code == profile[1]:
 				response = Vector2(.50, .36)
+				lobe = .5
 			elif code == profile[2]:
 				response = Vector2(.71, .32)
 			elif code == 234:
 				response = Vector2(.96, .18)
-			image.set_pixel(x, y, Color(response.y, response.x, metal, texel.a))
+			image.set_pixel(x, y, Color(response.y, response.x, metal, lobe))
 	return ImageTexture.create_from_image(image)
