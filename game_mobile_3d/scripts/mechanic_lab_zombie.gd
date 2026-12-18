@@ -98,7 +98,7 @@ const DEATH_TIER_INFLUENCE := 0.75
 const DEATH_ANGULAR_TO_LAB := 0.18
 const DEATH_AIR_ATTACK_ANGULAR_TO_LAB := 0.14
 const DEATH_FINISHER_ROLL_SPEED := 1.0
-const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/sÂ².
+const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/s².
 const SABRE_FINISHER_GRAVITY_HOLD := 0.30
 const SABRE_GROUND_FLOOR_LIMB_SHARE := 0.35
 const SABRE_FINISHER_FLOOR_LIMB_SHARE := 0.62
@@ -135,7 +135,7 @@ const SABRE_ROLL_RESPONSE_TIME := 0.10
 const DEATH_LANDING_ANGULAR_SPEED_LIMIT := 16.0
 const HEIGHT := 1.95
 const ADULT_RADIUS := 0.43
-# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360Â°
+# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360°
 # cone. The controller's generic engine sight defaults are broader.
 const LAB_SIGHT_RADIUS_SQUARED := 10.0 * 10.0
 const LAB_ELEVATED_SIGHT_HEIGHT_RATIO := 0.82
