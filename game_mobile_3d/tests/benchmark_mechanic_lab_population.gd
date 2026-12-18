@@ -176,6 +176,8 @@ var all_living_in_view_frames := 0
 var peak_ragdolls_in_frustum := 0
 var peak_living_and_ragdolls_in_frustum := 0
 var visible_pending_poses := 0
+var hidden_centers := 0
+var stopped_clips := {}
 var visible_playback: Dictionary[int, VisiblePlayback] = {}
 var longest_visible_hold_ticks := 0
 var hold_events := 0
@@ -933,6 +935,8 @@ func start_phase(name: String) -> void:
 	peak_ragdolls_in_frustum = 0
 	peak_living_and_ragdolls_in_frustum = 0
 	visible_pending_poses = 0
+	hidden_centers = 0
+	stopped_clips.clear()
 	visible_playback.clear()
 	longest_visible_hold_ticks = 0
 	hold_events = 0
@@ -1125,7 +1129,10 @@ func sample_view() -> void:
 				ragdolls_in_frustum += int(camera.is_position_in_frustum(chest.get_global_transform_interpolated().origin))
 			continue
 		living += 1
-		if not zombie.is_visible_in_tree() or not camera.is_position_in_frustum(zombie.combat_center()):
+		if not camera.is_position_in_frustum(zombie.combat_center()):
+			continue
+		if not zombie.is_visible_in_tree():
+			hidden_centers += 1
 			continue
 		living_in_frustum += 1
 		visible_pending_poses += int(zombie._background_pose_seconds > 0.0)
@@ -1144,6 +1151,9 @@ func sample_visible_playback(zombie: Zombie, tick: int) -> void:
 		playback = VisiblePlayback.new()
 		visible_playback[id] = playback
 	var clip := StringName(zombie.animation.current_animation)
+	if clip == &"":
+		var assigned := zombie.animation.assigned_animation
+		stopped_clips[assigned] = stopped_clips.get(assigned, 0) + 1
 	var position := zombie.animation.current_animation_position if clip != &"" else 0.0
 	# Consecutive draws can share a physics tick. Reset on a visibility gap
 	# so time spent outside the camera never counts as an on-screen hold.
@@ -1167,7 +1177,7 @@ func sample_visible_playback(zombie: Zombie, tick: int) -> void:
 		max_hold_displacement = maxf(max_hold_displacement, playback.anchor.distance_to(point))
 	if held_ticks > longest_visible_hold_ticks:
 		longest_visible_hold_ticks = held_ticks
-		longest_visible_hold_clip = clip
+		longest_visible_hold_clip = clip if clip != &"" else StringName("stopped:" + zombie.animation.assigned_animation)
 		longest_visible_hold_zombie = zombie._crowd_slot
 
 func mark_post_draw() -> void:
@@ -1306,6 +1316,7 @@ func finish_phase() -> void:
 		print("POPULATION_VIEW ", JSON.stringify({
 			"cycle": cycle, "population": population, "phase": phase, "draw_samples": view_samples,
 			"camera_size": lab.camera.size, "peak_centers_in_frustum": peak_zombies_in_frustum,
+			"hidden_center_samples": hidden_centers, "stopped_clip_samples": stopped_clips,
 			"full_population_frames": full_population_frames, "visible_pending_pose_samples": visible_pending_poses,
 			"all_living_in_view_frames": all_living_in_view_frames,
 			"peak_ragdoll_centers_in_frustum": peak_ragdolls_in_frustum,
