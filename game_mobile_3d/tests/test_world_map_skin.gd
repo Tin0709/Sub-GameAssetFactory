@@ -15,6 +15,57 @@ func draw(count: int) -> void:
 		if DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw
 
+func check_canopy_transition(world: Node) -> void:
+	const KEY := &"canopy_cue_transition"
+	var s = world.showcase
+	var grove = world.grove
+	var slider := s._lighting_sliders.get(KEY) as HSlider
+	check(slider != null and slider.editable and slider.value == 1., "Progressive reveal is available by default")
+	if slider == null:
+		return
+	for hour in [11.5, 11.75, 12., 12.25, 12.5, 22.]:
+		s.set_hour(hour)
+		world.sync_canopy_player_cue()
+		var halfway: bool = hour == 11.75 or hour == 12.25
+		var expected := Vector3(.5, 1., 1.) if halfway else Vector3.ZERO
+		check(grove.player_cue_transition == expected, "Symmetric reveal at %s" % hour)
+		check(is_equal_approx(grove.player_cue_weight, .5 if halfway else (0. if hour == 12. else 1.)),
+			"Preserve the existing silhouette timing at %s" % hour)
+	s.set_hour(11.75)
+	world.sync_canopy_player_cue()
+	s.set_lighting_scale(&"canopy_player_cue", .5)
+	slider.value = .5
+	check(grove.player_cue_transition == Vector3(.5, .5, .5) and is_equal_approx(grove.player_cue_weight, .25),
+		"Changing the silhouette or reveal strength at a fixed time keeps the edge in place")
+	world.look.refresh_grove_lighting()
+	for mat: ShaderMaterial in grove.visible_shading_materials():
+		check(mat.get_shader_parameter("player_cue_transition") == grove.player_cue_transition,
+			"Rebinding grove materials restores the reveal")
+	s.set_lighting_scale(&"canopy_player_cue", 1.)
+	var path := "user://test-canopy-transition-%s.cfg" % OS.get_process_id()
+	check(s.save_lighting_mix(path) == OK, "Save the reveal mix")
+	slider.value = 0.
+	check(grove.player_cue_transition == Vector3.ZERO and grove.player_cue_weight == .5, "Restore uniform fade")
+	check(s.load_lighting_mix(path) == OK and slider.value == .5, "Restore the reveal slider")
+	var profile = s._biome_profile
+	s._biome_profile = profile.duplicate()
+	for value in [0., NAN]:
+		s._biome_profile.canopy_cue_transition = value
+		world.sync_canopy_player_cue()
+		check(not s._cue_control_available(KEY) and grove.player_cue_transition == Vector3.ZERO,
+			"Missing or invalid biome mix keeps the uniform fade")
+	s._biome_profile = profile
+	var cfg := ConfigFile.new()
+	if cfg.load(path) == OK:
+		cfg.set_value("recipe", "version", 282)
+		cfg.erase_section_key("strengths", String(KEY))
+		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and slider.value == 0.,
+			"Older mixes preserve the uniform fade")
+	DirAccess.remove_absolute(path)
+	s.set_lighting_scale(KEY, 1.)
+	s.set_hour(12.)
+	world.sync_canopy_player_cue()
+
 func check_canopy_shape(world) -> void:
 	const KEY := &"canopy_cue_shape"
 	var cue = world.canopy_player_cue
@@ -568,6 +619,7 @@ func run() -> void:
 	check(actor.get_node_or_null("KaiAppearance") == kai and kai.visible and weapon.is_visible_in_tree(),
 		"Repeat selection uses the same rig")
 	if mobile and world.canopy_player_cue.available(world):
+		check_canopy_transition(world)
 		check_canopy_shape(world)
 		check_canopy_tint(world)
 		await check_canopy_contact(world)
