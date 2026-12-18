@@ -66,6 +66,7 @@ var _show_ribbons := true
 var _debris: MultiMeshInstance3D
 var _pool: Array[Fleck] = []
 var _cursor := 0
+var _launch: Fleck
 var _duration := 0.0
 var _flash := Transform3D.IDENTITY
 var _scale := 1.0
@@ -168,6 +169,7 @@ func configure(neon: bool, palette: int, opacity: float, duration: float, trail:
 		_clear_debris()
 
 func _clear_debris() -> void:
+	_launch = null
 	_debris_active = false
 	set_physics_process(false)
 	for item in _pool:
@@ -192,6 +194,7 @@ func clear() -> void:
 
 func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: int, size: float,
 		generation := -1, hull := false) -> void:
+	_launch = null
 	_local_point = local_point
 	_current = (_current + 1) % GROUPS
 	var group := _groups[_current]
@@ -218,6 +221,8 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	if _debris_mode == 2:
 		return
 	var item := _pool[_cursor]
+	_launch = item
+	_debris_active = true
 	_cursor = (_cursor + 1) % LIMIT
 	emitted += 1
 	item.position = mount.origin
@@ -367,10 +372,29 @@ func _process(delta: float) -> void:
 	elif not _pulse.visible and not _smoke.visible:
 		set_process(false)
 
+# Rebase only the newly ejected casing. Keep its velocity and interpolation
+# history, then let the world simulation own it even if the player turns.
+func _align_launch(center: Vector3) -> void:
+	var item := _launch
+	_launch = null
+	if item == null or item.bounce != 0 or item.age > 0.05:
+		return
+	var offset := center - item.previous_position.lerp(item.position, Engine.get_physics_interpolation_fraction())
+	var next := item.position + offset
+	if offset.length_squared() > 0.36 or minf(center.y, next.y) <= item.floor_y:
+		return
+	if not _arena_bounds.is_empty() and (_crosses_fixture(item.position, next) or _crosses_fixture(item.previous_position + offset, next)):
+		return
+	item.previous_position += offset
+	item.position = next
+
 func _update_light() -> void:
 	# Only the flash follows the interpolated pose. Wisps and dashes stay in world space.
 	if _presenter.display_meshes.size() > _mesh_index:
-		_flash.origin = _presenter.display_meshes[_mesh_index] * _local_point
+		var displayed: Transform3D = _presenter.display_meshes[_mesh_index]
+		_flash.origin = displayed * _local_point
+		if _launch != null:
+			_align_launch(displayed.origin)
 	var latest := _groups[_current]
 	if latest.age == 0.0:
 		latest.origin = _flash.origin
