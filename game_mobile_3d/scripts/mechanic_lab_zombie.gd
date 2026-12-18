@@ -243,6 +243,7 @@ const RAGDOLL_PARTS := [
 var target: CharacterBody3D
 var animation: AnimationPlayer
 var ragdoll: Ragdoll
+var _corpse_bones: Array
 var max_health := TRAINING_HEALTH
 var health := TRAINING_HEALTH:
 	set(value):
@@ -590,10 +591,13 @@ func _ready() -> void:
 		ragdoll.setup(skeleton, source.parts, source.bones, source.offsets, source.joints, prepared)
 		if source.has("wall_handoff_idle_pose"):
 			ragdoll.wall_handoff_idle_pose = source.wall_handoff_idle_pose
+	# Setup fixes the bone order for this rig. Reuse the same view for
+	# handoff, impulse accumulation, floor checks and settling.
+	_corpse_bones = ragdoll.bodies.values()
 	# Set the initial material on the dormant Lab bones. Keep collision
 	# registration at handoff so simultaneous deaths retain their order.
 	var prepare_bounce := is_instance_valid(_corpse_floor) and not ragdoll.source_joints.is_empty()
-	for body: PhysicalBone3D in ragdoll.bodies.values():
+	for body: PhysicalBone3D in _corpse_bones:
 		if prepare_bounce:
 			body.bounce = DEATH_SOURCE_RESTITUTION
 		# Preserve layer registration order. Only the packed rig's mask is already zero.
@@ -2777,7 +2781,7 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 			_death_damping_multiplier = group.ragdoll_damping_multiplier
 			ragdoll.joint_span_multiplier = group.ragdoll_joint_span_multiplier
 			if mass_multiplier != 1.0:
-				for body: PhysicalBone3D in ragdoll.bodies.values():
+				for body: PhysicalBone3D in _corpse_bones:
 					_death_reference_mass += body.mass
 					body.mass *= mass_multiplier
 		if is_instance_valid(_corpse_floor) and animation.current_animation == SPAWN:
@@ -2886,7 +2890,7 @@ func _update_death(delta: float) -> void:
 				and (_death_strike == DeathStrike.GROUND or _death_strike == DeathStrike.SABRE_GROUND)
 		ragdoll.use_baby_floor_anchors = is_baby and lab_floor
 		var mass := 0.0
-		for body: PhysicalBone3D in ragdoll.bodies.values():
+		for body: PhysicalBone3D in _corpse_bones:
 			# The player uses layer 2, which the living controllers can stand on.
 			body.collision_layer = CORPSE_COLLISION_LAYER
 			body.collision_mask = LEVEL_COLLISION_MASK
@@ -2988,7 +2992,7 @@ func _update_death(delta: float) -> void:
 		ragdoll.floor_landing_confirmed = lab_floor
 		_landing_age = 0.0
 		ragdoll.set_physics_process(false)
-		for body: PhysicalBone3D in ragdoll.bodies.values():
+		for body: PhysicalBone3D in _corpse_bones:
 			# Leave room for the floor impulse to roll the body over a limb.
 			body.set("maximum_angular_speed", DEATH_LANDING_ANGULAR_SPEED_LIMIT)
 			# The source material supplies the first impacts. Godot's resting
@@ -3159,7 +3163,7 @@ func _update_landing_forces(delta: float, sabre_finisher: bool, supported: bool,
 	# GodotPhysics can wake a body when its old gravity is near zero.
 	var write_gravity := not flat_floor or final_gravity != _landing_gravity_sent or is_zero_approx(final_gravity)
 	var write_linear_damp := not flat_floor or linear_damp != _landing_linear_damp_sent
-	for body: PhysicalBone3D in ragdoll.bodies.values():
+	for body: PhysicalBone3D in _corpse_bones:
 		if write_gravity:
 			body.gravity_scale = final_gravity
 		if write_linear_damp:
@@ -3179,7 +3183,7 @@ func _assist_flat_wall_descent(delta: float, motion: Dictionary) -> void:
 		return
 	# The floor roll keeps its normal contact state while the torso slides down the wall.
 	var acceleration := Vector3.DOWN * (ZOMBIE_GRAVITY - get_gravity().length()) * _wall_descent_weight
-	for body: PhysicalBone3D in ragdoll.bodies.values():
+	for body: PhysicalBone3D in _corpse_bones:
 		PhysicsServer3D.body_apply_central_force(body.get_rid(), acceleration * body.mass)
 
 
@@ -3223,7 +3227,7 @@ func _assist_suspended_sabre_descent(motion: Dictionary) -> void:
 	# part of the Overworld gravity. Apply it evenly so it adds no launch torque.
 	var acceleration := Vector3.DOWN * (ZOMBIE_GRAVITY - get_gravity().length()) * ragdoll_gravity_multiplier
 	acceleration *= height_weight * SABRE_SUSPENDED_DESCENT_GRAVITY_SHARE
-	for body: PhysicalBone3D in ragdoll.bodies.values():
+	for body: PhysicalBone3D in _corpse_bones:
 		PhysicsServer3D.body_apply_central_force(body.get_rid(), acceleration * body.mass)
 
 func _suspended_chest_weight() -> float:
@@ -3246,14 +3250,14 @@ func _resist_grounded_slide(drag: float) -> void:
 	# the downward motion and the relative motion at each joint to the solver.
 	var momentum := Vector3.ZERO
 	var mass := 0.0
-	for body: PhysicalBone3D in ragdoll.bodies.values():
+	for body: PhysicalBone3D in _corpse_bones:
 		momentum += body.linear_velocity * body.mass
 		mass += body.mass
 	momentum.y = 0.0
 	var acceleration := -momentum * (drag / mass)
 	if acceleration.length_squared() <= 0.0001:
 		return
-	for body: PhysicalBone3D in ragdoll.bodies.values():
+	for body: PhysicalBone3D in _corpse_bones:
 		PhysicsServer3D.body_apply_central_force(body.get_rid(), acceleration * body.mass)
 
 func _sabre_roll_weight(delta: float, contact_age: float, motion: Dictionary, fully_supported: bool) -> float:
@@ -3451,12 +3455,12 @@ func _death_spin(direction: Vector3) -> Vector3:
 
 func _apply_death_tumble(spin: Vector3, mass: float) -> void:
 	var centre := Vector3.ZERO
-	for body: PhysicalBone3D in ragdoll.bodies.values():
+	for body: PhysicalBone3D in _corpse_bones:
 		centre += body.global_position * body.mass
 	centre /= mass
 	# Start a shared rotation about the mass centre. Its tangential impulses
 	# sum to zero, so this does not add another push along the strike.
-	for body: PhysicalBone3D in ragdoll.bodies.values():
+	for body: PhysicalBone3D in _corpse_bones:
 		body.apply_central_impulse(spin.cross(body.global_position - centre) * body.mass)
 		body.angular_velocity += spin
 
