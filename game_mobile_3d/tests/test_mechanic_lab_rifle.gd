@@ -455,7 +455,10 @@ func check_long_hit(z) -> void:
 	check(shot.ends.size() == 1 and shot.ends[0].distance_to(z.global_position) < 2.0, "21m shot reaches target")
 	fx._process(1.0 / 30.0)
 	check(shot.shown_contacts == 1, "far reaction and impact within one 30 FPS frame")
-	print("RANGE21 ", actor.global_position, z.global_position, shot.ends, " hp=", z.health, " glint=", shot.shown_contacts, " age=", shot.age)
+	check(fx._ribbons.multimesh.visible_instance_count == 1, "compact arrival trail at 30 FPS")
+	fx._process(1.0 / 30.0)
+	check(fx._ribbons.multimesh.visible_instance_count == 0, "no lingering beam after contact")
+	print("RANGE21 ", actor.global_position, z.global_position, shot.ends, " hp=", z.health, " glint=", shot.shown_contacts)
 	fx.clear()
 
 func run() -> void:

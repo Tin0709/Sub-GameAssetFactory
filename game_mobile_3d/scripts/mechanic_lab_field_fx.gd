@@ -327,15 +327,15 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: V
 		_pulse.multimesh.set_instance_transform(index, Transform3D(basis_hit.scaled(Vector3.ONE * span), end))
 		_pulse.multimesh.visible_instance_count = index + 1
 		# Let the last short segment catch the impact even at 30 FPS.
-		if group.hit_actor and length > 0.45 and age < 0.03:
+		if group.hit_actor and length > 0.45 and age < 0.026:
 			_draw_segment(group, path / length, length, 1.0, 0.57 * (1.0 - age / 0.03))
 		return
-	_draw_segment(group, path / length, length, elapsed / flight, 1.0)
+	_draw_segment(group, path / length, length, elapsed / flight, 1.0, contact)
 
-func _draw_segment(group: PulseGroup, along: Vector3, length: float, progress: float, scale_tail: float) -> void:
+func _draw_segment(group: PulseGroup, along: Vector3, length: float, progress: float, scale_tail: float, pending := false) -> void:
 	var side := along.cross(_camera.global_basis.z)
 	if side.is_zero_approx():
-		_pending_contact = _pending_contact or progress < 1.0
+		_pending_contact = _pending_contact or pending
 		return
 	side = side.normalized()
 	var tail := minf(length * minf(progress * 0.72, 0.46), TRAIL_LENGTH) * scale_tail
