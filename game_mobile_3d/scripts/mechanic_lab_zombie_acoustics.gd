@@ -19,7 +19,24 @@ var _ear := Vector3.INF
 var _fading := false
 
 func set_walls(bounds: Array[AABB]) -> void:
-	walls = bounds
+	# Keep the shared fixture list immutable. At a flush joint, a ray
+	# can graze both individual boxes while passing through solid stone.
+	# Add only the common cross-section, never the empty part of an L.
+	walls = bounds.duplicate()
+	for i in bounds.size():
+		var a := bounds[i]
+		for j in i:
+			var b := bounds[j]
+			for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+				if a.end[axis] != b.position[axis] and b.end[axis] != a.position[axis]:
+					continue
+				var low := a.position.max(b.position)
+				var high := a.end.min(b.end)
+				low[axis] = minf(a.position[axis], b.position[axis])
+				high[axis] = maxf(a.end[axis], b.end[axis])
+				var joint := AABB(low, high - low)
+				if joint.has_volume():
+					walls.append(joint)
 	_ear = Vector3.INF
 
 func transmission(point: Vector3, ear: Vector3) -> float:
