@@ -36,6 +36,7 @@ func exercise(slot: int, running: bool) -> void:
 		check(parts.insert.surface_get_material(0) == source.surface_get_material(0), label + " material")
 	r.ammo = 0 if running else r.capacity - 1
 	r.begin_reload()
+	check(r.reload_time >= 0.0, label + " reload accepted")
 	var removed := false
 	var replacement := false
 	var gap := 0.0
@@ -50,6 +51,10 @@ func exercise(slot: int, running: bool) -> void:
 			gap = maxf(gap, point.distance_to(hand.origin))
 		if r.reload_time < 0:
 			break
+	if removed != split or replacement != split or r.ammo != r.capacity:
+		print("Reload diagnostic ", label, " running=", running, " age=", r.reload_time,
+			" ammo=", r.ammo, " capacity=", r.capacity, " position=", player.global_position,
+			" removed=", removed, " replacement=", replacement, " active=", r._selected)
 	check(removed == split and replacement == split, label + " old and replacement pieces")
 	check(gap < 0.25, label + " follows displayed hand")
 	check(r.ammo == r.capacity and r.mount.mesh == source, label + " restore original mesh")
