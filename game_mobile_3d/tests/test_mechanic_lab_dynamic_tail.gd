@@ -181,6 +181,10 @@ func run() -> void:
 		bolt.free()
 	check(audio._flight_targets.is_empty(), "all three flights released")
 	audio.reset()
+	# Keep this slot-allocation fixture alive across a full Dummy mix block.
+	# Short muzzle samples can finish before playback position is observable.
+	var original = audio._groups[launch]
+	audio._groups[launch] = [original[0].get_meta(&"lab_space")]
 	for i in 2 * Sound.VOICES_PER_POOL:
 		check(audio._play_weapon_cue(launch, POINT, -11, Sound.WeaponCue.LAUNCH), "full launch bank")
 	var now := Engine.get_physics_frames()
@@ -192,6 +196,7 @@ func run() -> void:
 	var reuse := audio._rifle_overflow_slot(Engine.get_physics_frames())
 	check(reuse >= first and audio._voices[reuse].playing, "a mixed overflow tail can yield before ending")
 	audio.reset()
+	audio._groups[launch] = original
 	AudioServer.remove_bus_effect(bus, 0)
 	audio.free()
 	camera.free()

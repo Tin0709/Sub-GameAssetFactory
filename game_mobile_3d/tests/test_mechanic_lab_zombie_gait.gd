@@ -258,6 +258,16 @@ func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
 		actor._advance_animation(delta, shallow_slide, true)
 		actor.step_audio.disconnect(record)
 		check(cues.size() == 1, "One wall step cue per tangent touchdown (baby=%s)" % actor.is_baby)
+		# A blocked queue can defer the next gait choice past the end of an attack.
+		actor.animation.play(STYLED_ATTACK)
+		actor.animation.advance(actor.animation.current_animation_length + delta)
+		check(actor.animation.current_animation == &"", "The attack one-shot has ended")
+		actor._standing_while_blocked = true
+		actor._play_gait()
+		actor._advance_animation(delta, Vector3.ZERO, true)
+		check(actor.animation.current_animation == STYLED_ALERT,
+			"An ended attack breathes while queued (baby=%s)" % actor.is_baby)
+		actor._standing_while_blocked = false
 		print("LAB_TANGENT_STRIDE baby=", actor.is_baby, " motion=", motion, " phase_step=", tangent_advance)
 	wall.free()
 
