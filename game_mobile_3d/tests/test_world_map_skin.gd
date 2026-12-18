@@ -628,6 +628,51 @@ func run() -> void:
 	await check_survivors(world, picker, body, weapon, mobile)
 	finish(world)
 
+func check_survivor_lamp(world: Node, skin: Node) -> void:
+	const KEY := &"survivor_lamp_wrap"
+	var s = world.showcase
+	var slider := s._lighting_sliders.get(KEY) as HSlider
+	check(slider != null and slider.editable and slider.value == 1., "The biome enables the skin return")
+	if slider == null:
+		return
+	var mat := skin.meshes[0].get_active_material(0) as ShaderMaterial
+	var full: Vector3 = mat.get_shader_parameter("survivor_lamp_return")
+	var floor_light: Vector4 = mat.get_shader_parameter("kai_ground_bounce")
+	var energy: float = s._player_light.light_energy
+	check(full.x > full.y and full.y > 0., "Warmth follows the lit floor")
+	slider.value = .5
+	var half_gain: Vector3 = mat.get_shader_parameter("survivor_lamp_return")
+	check(half_gain.is_equal_approx(full * .5), "Paused slider updates the skin independently")
+	s._settings._undo_last()
+	check(slider.value == 1. and mat.get_shader_parameter("survivor_lamp_return") == full,
+		"Undo restores the skin lighting")
+	var path := "user://test-survivor-lamp-%s.cfg" % OS.get_process_id()
+	check(s.save_lighting_mix(path) == OK, "Save skin response")
+	slider.value = 0.
+	check(mat.get_shader_parameter("survivor_lamp_return") == Vector3.ZERO
+		and mat.get_shader_parameter("kai_ground_bounce") == floor_light and s._player_light.light_energy == energy,
+		"Disabling the response preserves ground light and lamp power")
+	check(s.load_lighting_mix(path) == OK and slider.value == 1., "Load skin response")
+	var cfg := ConfigFile.new()
+	if cfg.load(path) == OK:
+		cfg.set_value("recipe", "version", 283)
+		cfg.erase_section_key("strengths", String(KEY))
+		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and slider.value == 0.,
+			"Older presets preserve their skin lighting")
+	DirAccess.remove_absolute(path)
+	s.set_lighting_scale(KEY, 1.)
+	var biome = s._biome_profile
+	s._biome_profile = biome.duplicate()
+	s._biome_profile.survivor_lamp_wrap = 0.
+	world.player_light.refresh(true)
+	check(mat.get_shader_parameter("survivor_lamp_return") == Vector3.ZERO, "Neutral biome disables the skin return")
+	s._biome_profile = biome
+	s.set_hour(12.)
+	await draw(4)
+	check(mat.get_shader_parameter("survivor_lamp_return") == Vector3.ZERO, "No lamp return at noon")
+	s.set_hour(22.)
+	await draw(4)
+
 func check_survivors(world: Node, picker: OptionButton, body: MeshInstance3D, weapon: MeshInstance3D, mobile: bool) -> void:
 	var s = world.showcase
 	var actor = world.player
@@ -676,6 +721,13 @@ func check_survivors(world: Node, picker: OptionButton, body: MeshInstance3D, we
 					var relief: Vector2 = hidden.get_shader_parameter("night_relief")
 					check(relief == world.canopy_player_cue.night_relief and is_equal_approx(relief.x, 1.),
 						character + " initializes night shading even when switched on a paused clock")
+			var gain: Vector3 = mat.get_shader_parameter("survivor_lamp_return")
+			check(gain.is_finite() and gain.x > 0., character + " receives the lamp return while running")
+			if character == "Jade" and mesh.mesh.get_surface_count() == 2:
+				var lip := mesh.get_active_material(1) as ShaderMaterial
+				check(lip.get_shader_parameter("survivor_lamp_return") == gain, "Jade's separate mouth matches her face")
+		if slot == 2:
+			await check_survivor_lamp(world, skin)
 		if shared != null:
 			var image := shared.get_image()
 			var lobes := {}

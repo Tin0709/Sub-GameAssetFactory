@@ -24,6 +24,8 @@ extends SceneTree
 ## Add --hide-contact-sparks to measure the same simulated bursts without drawing them.
 ## Add --frame-trace=user://population-frames.json to save per-frame timing after the run.
 ## On rendered runs, the frame trace also times the first draw after the burst callbacks.
+## With --fixed-fps, add --fixed-hud-batches to a HUD trial to compare identical
+## schedules. This disables only the HUD time budget. Do not use for spawn pacing.
 ## Add --hash-state in a separate diagnostic run to compare simulation state at each physics tick.
 
 # Match JSON.stringify(all_events).sha256_text() without retaining every
@@ -67,6 +69,12 @@ const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
 const ProfiledZombie := preload("res://tests/mechanic_lab_profiled_zombie.gd")
 const CombatAudio := preload("res://scripts/mechanic_lab_combat_audio.gd")
 const POPULATIONS := [1, 10, 25, 50, 100, 150, 200]
+class ReplayGroup extends Zombies:
+	func spawn_batch(player: CharacterBody3D, facing: Basis, effects: Node3D,
+			base_zombie: bool, limit: int, _deadline: int, mixed_offset := -1, mossy := false) -> Dictionary:
+		return super.spawn_batch(player, facing, effects, base_zombie, limit,
+			FIXED_TICK_SPAWN_DEADLINE, mixed_offset, mossy)
+
 const RENDER_SIZE := Vector2i(960, 540)
 const FIXTURE_HP := 10000
 const COMBO_SECONDS := 15.0
@@ -307,6 +315,11 @@ func run() -> void:
 		quit(2)
 		return
 	use_hud_spawn = all_types or mossy_wave or "--hud-spawn" in args
+	var fixed_batches := "--fixed-hud-batches" in args
+	if fixed_batches and (not use_hud_spawn or not "--fixed-fps" in OS.get_cmdline_args()):
+		printerr("--fixed-hud-batches needs --fixed-fps and a HUD spawn mode")
+		quit(2)
+		return
 	view_audit = "--view-audit" in args
 	if view_audit and DisplayServer.get_name() == "headless":
 		printerr("--view-audit requires a rendered viewport")
@@ -317,6 +330,14 @@ func run() -> void:
 		quit(2)
 		return
 	lab = LAB.instantiate()
+	if fixed_batches:
+		# Install before _ready connects the Lab to the crowd.
+		var original := lab.get_node("Zombies") as Zombies
+		var replay := ReplayGroup.new()
+		replay.corpse_lifetime = original.corpse_lifetime
+		original.replace_by(replay)
+		replay.name = "Zombies"
+		original.free()
 	root.add_child(lab)
 	current_scene = lab
 	root.size = RENDER_SIZE
@@ -400,7 +421,7 @@ func run() -> void:
 		"adapter": RenderingServer.get_video_adapter_name(), "audio_driver": AudioServer.get_driver_name(),
 		"combat_audio": audio_enabled, "corpse_seconds": group.corpse_lifetime,
 		"combo_weapon": combo_weapon, "arena": arena_layout,
-		"spawn_mode": "hud" if use_hud_spawn else "direct",
+		"spawn_mode": "hud" if use_hud_spawn else "direct", "fixed_hud_batches": fixed_batches,
 		"spark_budget": spark_budget, "contact_sparks_visible": sparks != null and not hide_contact_sparks and spark_budget != "off",
 	}))
 	for pass_index in cycles:
@@ -716,6 +737,7 @@ func spawn_from_hud() -> bool:
 	var button := lab.get_node("HUD/SpawnCrowd") as Button
 	var waited := 0
 	var first_spawn := -1
+	var batches := PackedInt32Array()
 	var largest_batch := 0
 	var count := 0
 	start_phase("spawn")
@@ -724,6 +746,7 @@ func spawn_from_hud() -> bool:
 		await process_frame
 		waited += 1
 		var current := group.get_child_count()
+		batches.append(current - count)
 		largest_batch = maxi(largest_batch, current - count)
 		count = current
 		if first_spawn < 0 and count > 0:
@@ -733,7 +756,7 @@ func spawn_from_hud() -> bool:
 	print("POPULATION_SPAWN ", JSON.stringify({
 		"population": population, "cycle": cycle, "via_hud": true,
 		"mossy": mossy_count, "adults": count - baby_count - mossy_count, "babies": baby_count,
-		"first_spawn_frame": first_spawn, "spawn_frames": waited, "largest_batch": largest_batch,
+		"batch_counts": batches, "first_spawn_frame": first_spawn, "spawn_frames": waited, "largest_batch": largest_batch,
 		"spawn_wall_ms": (Time.get_ticks_usec() - phase_started_us) / 1000.0,
 	}))
 	finish_phase()
