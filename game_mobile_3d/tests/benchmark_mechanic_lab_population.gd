@@ -848,6 +848,7 @@ func run_held_combo() -> void:
 	var serial_origin: int = gun._serial if gun != null else lab.player.combo.serial
 	var last_serial := serial_origin
 	var muzzle_starts := 0
+	var finished_onsets := 0
 	var hit_starts := 0
 	var audio = lab._combat_audio
 	var last_starts := PackedInt64Array()
@@ -896,12 +897,19 @@ func run_held_combo() -> void:
 					var before := muzzle_starts
 					for slot in last_starts.size():
 						var started: int = audio._started_frames[slot]
-						if started <= last_starts[slot] or not audio._voices[slot].playing:
+						if started <= last_starts[slot]:
 							continue
 						last_starts[slot] = started
 						match audio._voice_groups[slot]:
-							&"rifle_Copper_shoot": muzzle_starts += 1
-							&"rifle_Copper_flesh_hit": hit_starts += 1
+							&"rifle_Copper_shoot":
+								var voice: AudioStreamPlayer3D = audio._voices[slot]
+								if voice.playing:
+									muzzle_starts += 1
+								else:
+									print("ENDED_MUZZLE tick=", tick, " start=", started, " slot=", slot,
+										" length=", voice.stream.get_length() if voice.stream else -1.0)
+									finished_onsets += 1
+							&"rifle_Copper_flesh_hit": hit_starts += int(audio._voices[slot].playing)
 					if before == muzzle_starts:
 						print("MISSING_MUZZLE ", tick, " slots=", audio._voice_groups.slice(0, 3),
 							" starts=", last_starts.slice(0, 3), " mixer=", audio._voices.slice(0, 3).map(
@@ -940,7 +948,7 @@ func run_held_combo() -> void:
 		splash_strikes += int(count > 1)
 		peak_contacts = maxi(peak_contacts, count)
 	if voice_audit:
-		print("POPULATION_VOICES ", JSON.stringify({"shots": attacks.size(), "muzzle_starts": muzzle_starts,
+		print("POPULATION_VOICES ", JSON.stringify({"shots": attacks.size(), "muzzle_starts": muzzle_starts, "finished_onsets": finished_onsets,
 			"hits": contacts.size(), "hit_starts": hit_starts, "population": population, "cycle": cycle}))
 		if muzzle_starts != attacks.size() or hit_starts != contacts.size():
 			failures.append("Missing or duplicate Copper muzzle or contact voice during crowd combat")
