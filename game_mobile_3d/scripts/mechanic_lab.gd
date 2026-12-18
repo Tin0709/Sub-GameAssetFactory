@@ -343,6 +343,7 @@ var _combat_audio: CombatAudio
 var _lab_audio_mix: LabAudioMix
 var _zombie_step_dust: ZombieStepDust
 var _floor_snap_contact := KinematicCollision3D.new()
+var _step_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, 1)
 var _sole_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, 1)
 var _floor_surface := "grass"
 var _lab_grass: LabGrass
@@ -531,6 +532,9 @@ func _enter_tree() -> void:
 	$Actors.add_child(actor)
 
 func _ready() -> void:
+	# A foot inside cover must hit the solid first. Its zero normal rejects
+	# the step instead of accepting grass through the bottom of the wall.
+	_step_ray.hit_from_inside = true
 	_setup_world_look()
 	_setup_render_scale()
 	_setup_frame_rate()
@@ -2330,7 +2334,7 @@ func _player_foot_contact_at(sole: Vector3) -> Dictionary:
 	return _foot_contact
 
 func _floor_step_contact_at(sole: Vector3, actor: CharacterBody3D) -> Dictionary:
-	var ground := _floor_contact_at(sole, true)
+	var ground := _floor_contact_at(sole, true, _step_ray)
 	if not ground.is_empty() and actor != null:
 		# A snapped capsule can stay on a slope with no recorded floor slide.
 		# Probe when the sole ray lands at a different height from the capsule.
@@ -2346,10 +2350,10 @@ func _floor_step_contact_at(sole: Vector3, actor: CharacterBody3D) -> Dictionary
 			return {}
 	return ground
 
-func _floor_contact_at(sole: Vector3, include_stone := false) -> Dictionary:
-	_sole_ray.from = sole + Vector3.UP * 0.08
-	_sole_ray.to = sole - Vector3.UP * 0.30
-	var hit := get_world_3d().direct_space_state.intersect_ray(_sole_ray)
+func _floor_contact_at(sole: Vector3, include_stone := false, ray: PhysicsRayQueryParameters3D = _sole_ray) -> Dictionary:
+	ray.from = sole + Vector3.UP * 0.08
+	ray.to = sole - Vector3.UP * 0.30
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty() or (not include_stone and hit.collider != $Ground) or hit.normal.y < cos(player.floor_max_angle):
 		return {}
 	return _ground_surface_contact(hit.collider, hit.position, hit.normal)
