@@ -798,6 +798,23 @@ func _idle_contact_slot(pool: int) -> int:
 			return slot
 	return -1
 
+func _rifle_overflow_slot(frame: int) -> int:
+	var idle := _idle_contact_slot(FLIGHT_POOL)
+	if idle >= 0:
+		return idle
+	# Only reclaim an older gun tail. A flight or a melee contact can
+	# occupy the same bank, and a catch-up tick can precede mixer startup.
+	var oldest := frame
+	var result := -1
+	for index in range(FLIGHT_POOL * VOICES_PER_POOL, _voices.size()):
+		var voice := _voices[index]
+		if _started_frames[index] >= oldest or not _voice_groups[index].begins_with("rifle_") \
+				or _flight_targets.has(voice) or voice.get_playback_position() < WEAPON_ONSET_SECONDS:
+			continue
+		oldest = _started_frames[index]
+		result = index
+	return result
+
 func _restore_contact_bus() -> void:
 	if _borrowed_contact_slot >= 0:
 		_voices[_borrowed_contact_slot].bus = _borrowed_contact_bus
@@ -1620,7 +1637,7 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 			# mixer advances. Share the existing weapon-routed flight bank.
 			if _voices.size() == FLIGHT_POOL * VOICES_PER_POOL:
 				_create_voices(VOICES_PER_POOL)
-			slot = _idle_contact_slot(FLIGHT_POOL)
+			slot = _rifle_overflow_slot(frame)
 		if slot == -1:
 			return null
 	var stream := _next_stream(group, not preview)
