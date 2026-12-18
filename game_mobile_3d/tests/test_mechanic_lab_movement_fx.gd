@@ -2738,7 +2738,18 @@ func check_zombie_dust_wall(lab) -> void:
 	var offset := Vector2(0.0, 1.0)
 	check(not lab._tool_ground_contact(offset, Vector3.FORWARD, origin, support).is_empty(),
 		"The delayed cue has a clear path before cover appears")
+	var floor_id: int = lab.get_node("Ground").get_instance_id()
+	var due: float = lab.player.effects.clock + 1.0
+	lab._pending_landing_sparks = {"origin": origin + Vector3.UP * 0.12,
+		"normal": Vector3.UP, "time": due, "receiver_id": floor_id}
+	lab._start_contact_light(origin + Vector3.UP * 0.6, 910, 2.3, due, floor_id)
+	lab._start_contact_light(origin + Vector3.UP * 0.6, 911, 2.3, due, floor_id)
+	check(lab._light_pending and lab._contact_light_cues.size() == 1, "Two delayed floor lights are queued")
 	check(lab._select_arena_layout(1), "Zombie footstep dust has the selectable stone wall")
+	lab._sample_combat_fx()
+	lab._present_contact_light(0.0)
+	check(lab._pending_landing_sparks.is_empty(), "Cover cancels buried landing sparks")
+	check(not lab._light_pending and lab._contact_light_cues.is_empty(), "Cover cancels both buried flashes")
 	await physics_frame
 	await physics_frame
 	check(lab._tool_ground_contact(offset, Vector3.FORWARD, origin, support).is_empty(),
