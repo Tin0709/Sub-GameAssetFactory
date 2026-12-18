@@ -34,9 +34,9 @@ func set_walls(bounds: Array[AABB]) -> void:
 				var high := a.end.min(b.end)
 				low[axis] = minf(a.position[axis], b.position[axis])
 				high[axis] = maxf(a.end[axis], b.end[axis])
-				var joint := AABB(low, high - low)
-				if joint.has_volume():
-					walls.append(joint)
+				var size := high - low
+				if size.x > 0.0 and size.y > 0.0 and size.z > 0.0:
+					walls.append(AABB(low, size))
 	_ear = Vector3.INF
 
 func transmission(point: Vector3, ear: Vector3) -> float:

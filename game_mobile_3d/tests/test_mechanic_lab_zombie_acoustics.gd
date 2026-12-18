@@ -313,6 +313,15 @@ func run() -> void:
 	var seam: float = audio.mob_sound.cover(outside, inside)
 	print("CORNER_SEAM cover=", seam)
 	check(seam > 0.95, "A solid corner blocks a path through the shared stone seam")
+	check(audio.reflections._walls.size() == 3, "Acoustic joints do not create extra reflective walls")
+	check(audio.mob_sound.cover(Vector3(-2, 1.2, -4.15), Vector3(-1, 1.55, -4.15)) == 0.0,
+		"The open part of the L stays clear")
+	var gap := audio.reflections._walls.duplicate()
+	gap[1] = AABB(gap[1].position + Vector3.BACK * 0.2, gap[1].size)
+	var probe := preload("res://scripts/mechanic_lab_zombie_acoustics.gd").new()
+	probe.set_walls(gap)
+	check(probe.cover(Vector3(-5.5, 1.2, -4.4), Vector3(-1, 1.55, -4.4)) == 0.0,
+		"An actual gap between stone faces transmits sound")
 	check(audio.mob_sound.cover(Vector3(-5.5, 1.2, 0.49), Vector3(-1, 1.55, 0.49)) < 0.05,
 		"The exposed side wall edge still fades")
 	check(audio.mob_sound.cover(outside + Vector3.UP * 2, inside + Vector3.UP * 2) == 0.0,
