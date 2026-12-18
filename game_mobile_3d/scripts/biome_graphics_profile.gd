@@ -441,6 +441,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 2., .01) var adaptive_bloom_spread := .82
 ## Night energy, spread and local response slope at zero. Neutral on legacy maps.
 @export var night_bloom_balance := Vector3.ONE
+## Shadow branch of the reference exposure pass only. Never changes the highlight gain.
+@export_range(0., .1, .005) var night_shadow_lift_trim := 0.
 
 func bloom_balance_at(weight: float) -> Vector3:
 	if not night_bloom_balance.is_finite() or not is_finite(weight):

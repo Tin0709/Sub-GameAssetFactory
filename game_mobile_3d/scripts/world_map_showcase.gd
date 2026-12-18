@@ -3157,8 +3157,12 @@ func local_exposure_shadow_lift() -> float:
 	if _balanced_preview:
 		return 1.
 	var daylight := smoothstep(5.5, 7., hour) * (1. - smoothstep(16.5, 19., hour))
-	var twilight := twilight_finish_weight() * _lighting_scale(&"twilight_shadow_lift")
-	return lerpf(1., _lighting_scale(&"daylight_shadow_lift"), daylight) * lerpf(1., .94, twilight)
+	var detail := _lighting_scale(&"twilight_shadow_lift")
+	var lift := lerpf(1., _lighting_scale(&"daylight_shadow_lift"), daylight)
+	lift *= lerpf(1., .94, twilight_finish_weight() * detail)
+	if _biome_profile != null and atmosphere_review == "combined" and is_finite(_biome_profile.night_shadow_lift_trim):
+		lift *= 1. - clampf(_biome_profile.night_shadow_lift_trim, 0., .1) * moonlight_weight(hour) * detail
+	return lift
 
 func bounded_exposure_strength() -> float:
 	return LOCAL_EXPOSURE_STRENGTH * local_exposure_mix_scale()
