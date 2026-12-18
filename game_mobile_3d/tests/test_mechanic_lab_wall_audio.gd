@@ -61,6 +61,21 @@ func check_corner_crossing(label: String, bus: StringName) -> void:
 				rear_count += int(is_equal_approx(voice.global_position.z, -4.5))
 		check(side_count == 1 and rear_count == 1, label + " one return per wall at " + str(z))
 	walls.reverse()
+	# A recessed firing spot with two close side walls and a distant end wall.
+	var recess: Array[AABB] = [
+		AABB(Vector3(-3, 0, -6.5), Vector3(6, 3, 0.5)),
+		AABB(Vector3(-2, 0, -3), Vector3(0.5, 3, 6)),
+		AABB(Vector3(1, 0, -3), Vector3(0.5, 3, 6)),
+	]
+	for order in 3:
+		fx.set_walls(recess)
+		fx.play(audio, onset, Vector3.UP * 1.25, Vector3.UP * 1.55, -11.0, bus)
+		var near_returns := 0
+		for voice in fx._voices:
+			if voice.playing and is_zero_approx(voice.global_position.z):
+				near_returns += 1
+		check(near_returns == 2 and active() == 2, label + " strongest pair in order " + str(order))
+		recess.append(recess.pop_front())
 	fx.set_walls(walls)
 
 func key(pressed: bool) -> void:
