@@ -1295,6 +1295,7 @@ func _update_actor_ground_light(hour: float) -> void:
 	if sun_gain > 0. and _profile.actor_side_daylight_by_hour != null:
 		lateral = DayNight.sample_curve(_profile.actor_side_daylight_by_hour, hour / 24., 0.)
 	_actor_ground_light.set_sun_gain(sun_gain, hour, lateral)
+	_actor_ground_light.set_face_sky(_profile.survivor_sky_wrap)
 	var lift := _profile.actor_sun_return_lift
 	_actor_ground_light.sun_return_lift = clampf(lift, 0., .65) if sun_gain > 0. and is_finite(lift) else 0.
 	_actor_ground_light.set_power(power)

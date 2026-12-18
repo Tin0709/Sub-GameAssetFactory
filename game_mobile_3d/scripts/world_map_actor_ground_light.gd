@@ -57,6 +57,8 @@ var _skin_slot := -1
 var _skin_materials: Array[ShaderMaterial] = []
 var _skin_bound := Vector3.INF
 var _skin_base := INF
+var _face_sky := Vector4.ZERO
+var _face_bound := Vector4.ZERO
 var _pool_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 var _fixture_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 
@@ -135,6 +137,22 @@ func set_skin_gain(value: float) -> void:
 	_sync_skin_return()
 
 
+# Share the biome's daylight window, quality gate and sun return slider.
+# Use sky luminance for a broad neutral return on backlit face planes.
+func set_face_sky(weight: float) -> void:
+	_face_sky = Vector4.ZERO
+	if _sun_gain <= 0. or not is_finite(weight) or weight <= 0. or not _sun.is_visible_in_tree():
+		return
+	var env := _world_environment.environment
+	var sky := env.ambient_light_color.srgb_to_linear()
+	var energy := Vector3(sky.r, sky.g, sky.b).dot(LUMA) * env.ambient_light_energy
+	var axis := _sun.global_basis.z
+	var gain := minf(.11, energy * _sun_gain * clampf(weight, 0., 1.))
+	gain *= smoothstep(0., .3, axis.y) * smoothstep(0., .25, _sun.light_energy)
+	if gain > 0.:
+		_face_sky = Vector4(axis.x, axis.y, axis.z, gain)
+
+
 func _sync_skin_return() -> void:
 	var slot: int = _world.showcase._active_skin
 	var changed := slot != _skin_slot
@@ -156,13 +174,19 @@ func _sync_skin_return() -> void:
 		if y > .0001 and is_finite(y) and _skin_pool.is_finite():
 			amount = tint * (minf(.085, .32 * _skin_pool.dot(LUMA)) * _skin_gain / y)
 	var base: float = _world.presentation.player_position().y if amount != Vector3.ZERO else 0.
-	if not changed and amount.is_equal_approx(_skin_bound) and is_equal_approx(base, _skin_base):
+	if not changed and _face_sky == _face_bound and amount.is_equal_approx(_skin_bound) and is_equal_approx(base, _skin_base):
 		return
+	var send_sky := changed or _face_sky != _face_bound
+	_face_bound = _face_sky
 	_skin_bound = amount
 	_skin_base = base
 	for mat in _skin_materials:
 		mat.set_shader_parameter("survivor_lamp_return", amount * float(mat.get_meta("survivor_lamp_wrap")))
 		mat.set_shader_parameter("player_probe_base", base)
+		if send_sky:
+			var sky := _face_sky
+			sky.w *= float(mat.get_meta("survivor_sky_wrap", 0.))
+			mat.set_shader_parameter("survivor_face_sky", sky)
 
 
 func set_sun_gain(gain: float, hour: float, lateral := 0.) -> void:

@@ -19,6 +19,12 @@ const LAMP_WRAP := {
 	"Finn": 1., "Ivy": .85, "Reid": .95,
 }
 
+# Vertical face response to diffuse sky when the key light is behind the head.
+const SKY_WRAP := {
+	"Jade": .84, "Rex": .98, "Jake": .75, "Rowan": .82,
+	"Finn": 1., "Ivy": .74, "Reid": .92,
+}
+
 static func build(character: String, mres: Texture2D) -> Texture2D:
 	if not PROFILES.has(character) or mres.get_size() != Vector2(64, 64):
 		return null
