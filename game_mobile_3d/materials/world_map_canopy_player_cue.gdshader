@@ -44,5 +44,5 @@ void fragment() {
 	// the stencil accepts a different surface first. Keep the feet subdued.
 	float height = smoothstep(-0.95, 0.95, VERTEX.y - night_relief.y);
 	ALBEDO *= 1.0 + night_relief.x * (0.38 * height - 0.29);
-	ALPHA *= 1.0 + 0.30 * night_relief.x;
+	ALPHA = min(1.0, ALPHA * (1.0 + 0.30 * night_relief.x));
 }
