@@ -57,6 +57,11 @@ func run() -> void:
 		rifle._sound("flesh_hit", POINT, -15)
 		check(audio._voice_groups.has(Field.sound_group(label, "flesh_hit")) and audio._voice_groups.has(group),
 			label + " confirmed hit and muzzle onset coexist")
+		# Simulate two confirmed hits and the next launch before a mixer update.
+		rifle._sound("flesh_hit", POINT, -15)
+		rifle._sound("shoot", POINT, -11)
+		check(audio._voice_groups.count(group) == 2 and audio._voice_groups.count(Field.sound_group(label, "flesh_hit")) == 2,
+			label + " repeated hits leave room for the next muzzle onset")
 		audio.reset()
 		for i in Sound.VOICES_PER_POOL:
 			check(audio._play_weapon_cue(group, POINT, -11, Sound.WeaponCue.LAUNCH), label + " fill protected pool")
