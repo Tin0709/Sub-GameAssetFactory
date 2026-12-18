@@ -207,17 +207,23 @@ func reset(refill: bool) -> void:
 		if mount.visible:
 			_update_label()
 
-func release() -> void:
+func release_inputs() -> void:
+	# Losing focus releases the trigger. An accepted reload is autonomous.
 	motion.cancel_inspection()
-	reload_visual.clear()
 	held = false
 	_pressed = false
 	_burst_left = 0
-	action = ""
-	reload_time = -1.0
 	_target = null
 	_target_tick = -1
 	_shot_age = INF
+	if reload_time < 0.0:
+		action = ""
+
+func release() -> void:
+	release_inputs()
+	reload_visual.clear()
+	action = ""
+	reload_time = -1.0
 	fx.clear()
 	if mount.visible:
 		_update_label()

@@ -950,7 +950,7 @@ func _begin_bow_draw() -> void:
 
 func release_inputs() -> void:
 	if rifle != null:
-		rifle.release()
+		rifle.release_inputs()
 	_takeoff_attack_pressed = false
 	_crowd_push_off_buffer_left = 0.0
 	_clear_step_attack()

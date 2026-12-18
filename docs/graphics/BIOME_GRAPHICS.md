@@ -610,3 +610,7 @@ Forest điều chỉnh riêng ánh sáng trực tiếp của đèn. Map nhập d
 ### Ánh nắng hắt lên nhân vật dưới mái
 
 Trong Humid Woodland ở Full, `actor_sun_return_lift` nâng điểm sáng mô phỏng tối đa 0,48 m khi nhân vật ở trong bóng và nền bên cạnh có nắng. Hai tia kiểm tra vẫn xuất phát từ mặt nền thực. Map mới có thể dùng lại preset này mà không cần bake. Giá trị 0 giữ cách chiếu sát nền. Tác dụng phụ thuộc đường cong `actor_sun_return_by_hour` và thanh ánh nắng hắt. Kiểm tra cùng góc lúc 16:30 ở rìa bóng mái, rồi bước ra ngoài nắng. Mốc trưa, ban đêm và Balanced của preset này không nâng điểm sáng.
+
+### Ánh hắt khi trời nhiều mây
+
+Ở Full, chọn preset Humid Woodland hoặc đặt `actor_cloud_floor_by_hour` trên biome đã có `actor_ground_light_by_hour`. Giá trị đường cong nhân với độ phủ mây là mức tối thiểu trước khi áp dụng thanh ánh hắt nền của nhân vật. Bỏ trống đường cong để tắt. Humid Woodland dùng 0,33 lúc trưa nên ở 75% mây mức tối thiểu là 0,2475. Kiểm tra lúc 12:00 khi tăng mây từ 0 lên 75% rồi về 0. Balanced và Essential giữ cách xử lý cũ. Không cần bake bổ sung.
