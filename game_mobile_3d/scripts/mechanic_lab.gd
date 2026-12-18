@@ -4004,11 +4004,18 @@ func _changed_audio_support(point: Vector3, bounds: Array[AABB]) -> bool:
 func _present_ground_surface_audio() -> void:
 	# Use the same presentation tick as the dust and fragments.
 	var tick := MovementDust.contact_render_tick()
-	while not _pending_ground_surface_audio.is_empty() and _pending_ground_surface_audio.front().tick <= tick:
-		var cue: Dictionary = _pending_ground_surface_audio.pop_front()
+	# Animation notifies can arrive after a landing with an earlier fractional
+	# tick. Keep waiting cues in order without blocking already visible hits.
+	var waiting := 0
+	for cue in _pending_ground_surface_audio:
+		if cue.tick > tick:
+			_pending_ground_surface_audio[waiting] = cue
+			waiting += 1
+			continue
 		if cue.has("sword_point"):
 			_combat_audio.sword_landing_impact(cue.sword_point)
 		_combat_audio.surface_impact(cue.point, cue.surface)
+	_pending_ground_surface_audio.resize(waiting)
 
 func _sample_combat_fx() -> void:
 	# Immediate melee can be dispatched before this sample. Delayed air contacts
