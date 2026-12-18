@@ -589,7 +589,12 @@ func _ready() -> void:
 		ragdoll.setup(skeleton, source.parts, source.bones, source.offsets, source.joints, prepared)
 		if source.has("wall_handoff_idle_pose"):
 			ragdoll.wall_handoff_idle_pose = source.wall_handoff_idle_pose
+	# Set the initial material on the dormant Lab bones. Keep collision
+	# registration at handoff so simultaneous deaths retain their order.
+	var prepare_bounce := is_instance_valid(_corpse_floor) and not ragdoll.source_joints.is_empty()
 	for body: PhysicalBone3D in ragdoll.bodies.values():
+		if prepare_bounce:
+			body.bounce = DEATH_SOURCE_RESTITUTION
 		# Preserve layer registration order. Only the packed rig's mask is already zero.
 		body.collision_layer = 0
 		if prepared == null:
@@ -2868,17 +2873,16 @@ func _update_death(delta: float) -> void:
 			# The player uses layer 2, which the living controllers can stand on.
 			body.collision_layer = CORPSE_COLLISION_LAYER
 			body.collision_mask = LEVEL_COLLISION_MASK
-			if source_rig:
+			if source_rig and not lab_floor:
 				body.bounce = DEATH_SOURCE_RESTITUTION
-				# The flat lab uses its calibrated floor traction during contact recovery.
-				if not is_instance_valid(_corpse_floor):
-					body.friction = DEATH_SOURCE_FRICTION
+				body.friction = DEATH_SOURCE_FRICTION
 			mass += body.mass
 		if sabre_finisher:
 			# Start with MD2's default material values on the leading contact.
 			var head: PhysicalBone3D = ragdoll.bodies.Head
 			head.friction = DEATH_SOURCE_FRICTION
-			head.bounce = DEATH_SOURCE_RESTITUTION
+			if not source_rig:
+				head.bounce = DEATH_SOURCE_RESTITUTION
 		var angle := deg_to_rad(DEATH_LAUNCH_ANGLE)
 		# Keep the strike's impulse constant as the same rig gets heavier or lighter.
 		var reference_mass := _death_reference_mass if _death_reference_mass > 0.0 else mass
