@@ -8,6 +8,13 @@ func _initialize() -> void:
 	run.call_deferred()
 
 func run() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--hz="):
+			var hz := arg.trim_prefix("--hz=").to_int()
+			if hz not in [30, 60, 120]:
+				quit(2)
+				return
+			Engine.physics_ticks_per_second = hz
 	var lab := LAB.instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -54,7 +61,7 @@ func run() -> void:
 	var raised := 0
 	var max_streak := 0
 	var max_fall_speed := 0.0
-	for tick in 620:
+	for tick in roundi(620.0 * Engine.physics_ticks_per_second / 60.0):
 		await physics_frame
 		for zombie: ZOMBIE in group.get_children():
 			var i := zombie.get_index()
@@ -79,7 +86,7 @@ func run() -> void:
 	passed = passed and (not push or pushes >= COUNT) and (not micro_gap or raised > 0) and max_streak <= 2 and max_fall_speed <= 2.6
 	var edge_fall := await check_edge_fall(lab, group)
 	passed = passed and edge_fall
-	print("CROWD_PURSUIT_FLOOR living=", group.get_child_count(), " player_hp=", lab.player_health,
+	print("CROWD_PURSUIT_FLOOR hz=", Engine.physics_ticks_per_second, " living=", group.get_child_count(), " player_hp=", lab.player_health,
 		" pushes=", pushes, " raised=", raised, " max_off_floor_ticks=", max_streak, " fall_mps=", max_fall_speed, " edge_falls=", edge_fall, " passed=", passed)
 	lab.free()
 	quit(0 if passed else 1)
@@ -99,7 +106,9 @@ func check_edge_fall(lab: Node3D, group: Node) -> bool:
 	zombie.animation.play(ZOMBIE.IDLE, 0.0)
 	zombie.animation.advance(0.0)
 	zombie.set_physics_process(true)
-	for tick in 12:
+	if "--push" in OS.get_cmdline_user_args():
+		zombie.take_hit(1, Vector3.RIGHT, Vector2(240, 0), 0.1)
+	for tick in roundi(0.2 * Engine.physics_ticks_per_second):
 		await physics_frame
 	return not zombie.is_on_floor() and zombie.global_position.y < outside.y - 0.25
 
