@@ -1499,14 +1499,19 @@ func _handoff_wall_clearance() -> Vector3:
 	var bounds: AABB
 	var collision_mask := 0
 	var first := true
-	for name: String in current:
-		var body: PhysicalBone3D = bodies[name]
-		var collider := body.get_child(0) as CollisionShape3D
-		var shape := collider.shape as BoxShape3D
-		var pose: Transform3D = current[name] * collider.transform
-		var box := pose * AABB(-shape.size * 0.5, shape.size)
+	for part in _physical_parts:
+		var pose: Transform3D = current[part.name]
+		var box: AABB
+		if only_lab_floor:
+			# Lab rigs register centered boxes with immutable authored extents.
+			# Reuse those dimensions without walking six child nodes at death.
+			box = pose * AABB(-part.half_size, part.half_size * 2.0)
+		else:
+			var collider := part.body.get_child(0) as CollisionShape3D
+			var shape := collider.shape as BoxShape3D
+			box = (pose * collider.transform) * AABB(-shape.size * 0.5, shape.size)
 		bounds = box if first else bounds.merge(box)
-		collision_mask |= body.collision_mask
+		collision_mask |= part.body.collision_mask
 		first = false
 	bounds = bounds.grow(PROJECTION_COLLISION_MARGIN)
 	# A shallow overlap with the floor top is left to the native solver.
