@@ -2,6 +2,15 @@ extends SceneTree
 ## Local media required. Run with --headless --audio-driver Dummy --fixed-fps 60.
 var failures := 0
 var cues := {}
+var voice_starts := {}
+var seen_starts := {}
+
+func check_gun_voices(label: String, count: int) -> void:
+	var shots: int = voice_starts.get("rifle_" + label + "_shoot", 0)
+	var hits: int = voice_starts.get("rifle_" + label + "_flesh_hit", 0)
+	print("FIELD_VOICES ", label, " expected=", count, " shots=", shots, " hits=", hits)
+	check(shots == count and hits == count, label + " one muzzle and hit voice per successful shot")
+
 var audio_deadline_usec := 0
 var lab
 var menu: OptionButton
@@ -27,9 +36,16 @@ func ticks(n: int) -> void:
 			audio_deadline_usec = maxi(now, audio_deadline_usec) + interval
 		else:
 			audio_deadline_usec = 0
-		for key in lab._combat_audio._voice_groups:
-			if String(key).begins_with("rifle_"):
-				cues[key] = true
+		var audio = lab._combat_audio
+		for slot in audio._voice_groups.size():
+			var key: StringName = audio._voice_groups[slot]
+			if not key.begins_with("rifle_"):
+				continue
+			cues[key] = true
+			var start: int = audio._started_frames[slot]
+			if start >= 0 and seen_starts.get(slot, -1) != start and audio._voices[slot].playing:
+				seen_starts[slot] = start
+				voice_starts[key] = voice_starts.get(key, 0) + 1
 
 func key(code: Key, pressed: bool, shift := false) -> void:
 	var event := InputEventKey.new()
@@ -367,11 +383,13 @@ func check_profiles(target) -> void:
 		target.position = Vector3(0, 0, 1.75)
 		target.health = 500
 		contacts.clear()
+		voice_starts.clear()
 		key(KEY_E, true)
 		key(KEY_E, false)
 		await ticks(34)
 		check(contacts.size() == row[1] and target.health == 500 - row[0] * row[1],
 			name + " contacts=" + str(contacts.size()) + " hp=" + str(target.health))
+		check_gun_voices(name, row[1])
 		check(cues.has(group), name + " voice played")
 		check(r.ammo == r.capacity - row[1], name + " tap")
 		for kind in [2, 3]:
@@ -519,6 +537,7 @@ func run() -> void:
 	target.position = Vector3(0, 0, 2)
 	# Keep the same live collision body through the sustained input trials.
 	target.health = 5000
+	voice_starts.clear()
 	key(KEY_E, true)
 	var history := []
 	var emitted: int = r.fx.emitted
@@ -529,6 +548,7 @@ func run() -> void:
 			history.append(i)
 	key(KEY_E, false)
 	check(r.shots == 30 and r.ammo == 0 and target.health == 4730, "full mag + hits")
+	check_gun_voices("Copper", 30)
 	check(r.fx.emitted - emitted == 30, "sustained visual event count")
 	check(history == range(0, 180, 6), "shot ticks " + str(history))
 	check(r._pulse_frame == 12, "cycle all seven pulses")
