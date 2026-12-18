@@ -31,6 +31,9 @@ var _spots: Array[OmniLight3D]
 var _side_lights: Array[OmniLight3D]
 var _side_tints := PackedColorArray([Color.BLACK, Color.BLACK])
 var _side_heights := PackedFloat32Array([0., 0.])
+const NEAR_RADIUS := .72
+const SHORT_RADIUS := .43
+const MIN_RADIUS := .22
 var side_near_gain := 0.
 var side_near_pivot := 0.
 var _side_scales := PackedFloat32Array([1., 1.])
@@ -157,19 +160,30 @@ func _sample_side_return(sole: Vector3, pool_origin: Vector3) -> void:
 		# A raised step may hide the far patch. Sample the remaining strip
 		# of floor before the step, retaining both occlusion checks below.
 		var near_patch := target.is_empty() and side_near_gain > 0.
-		var scale := .72 if near_patch else 1.
+		var scale := NEAR_RADIUS if near_patch else 1.
 		if near_patch:
 			# Avoid retrying the same blocked column at block centers. Use the
 			# layout origin so half-block translations keep the same probe pattern.
 			var origin: Array = _world.runtime.offset
 			var foot := Vector2(sole.x - float(origin[0]), sole.z - float(origin[2]))
 			var step := Vector2(offset.x, offset.z)
-			if (foot + step * scale).floor() == (foot + step).floor():
-				scale = .43
+			var blocked := (foot + step).floor()
+			if (foot + step * scale).floor() == blocked:
+				scale = SHORT_RADIUS
+				if side_near_pivot > 0.:
+					# Both diagonal components are nonzero. Find where the ray
+					# enters the missing column and stay on its visible side.
+					var edge := blocked + Vector2(float(step.x < 0.), float(step.y < 0.))
+					var crossing := (edge - foot) / step
+					scale = minf(scale, maxf(crossing.x, crossing.y) - .025)
+					if scale <= MIN_RADIUS:
+						continue
 			target = _world.terrain_contact_at(sole + offset * scale, 2.55, .14)
 		var bounce := _sample_light_return(target, _player_pool, _player_pool_gain, pool_origin)
 		if near_patch:
-			bounce *= side_near_gain * (scale / .72)
+			bounce *= side_near_gain * (scale / NEAR_RADIUS)
+			if scale < SHORT_RADIUS:
+				bounce *= smoothstep(MIN_RADIUS, SHORT_RADIUS, scale)
 		if bounce.is_zero_approx():
 			continue
 		var patch: Vector3 = target.position + Vector3.UP * .09
@@ -203,7 +217,7 @@ func _follow_side_return(sole: Vector3, reset: bool, blend: float) -> void:
 				height += side_near_pivot * (1. - scale)
 				# Lose less projected area on the shortest tap. Never exceed
 				# the energy of the normal near patch, even on a narrow ledge.
-				energy *= lerpf(1., sqrt(.72 / scale), minf(side_near_pivot / 1.25, 1.))
+				energy *= lerpf(1., sqrt(NEAR_RADIUS / scale), minf(side_near_pivot / 1.25, 1.))
 			light.light_color = light.light_color.lerp(tint, t)
 		var offset := Vector3(axis.z, 0., -axis.x) * _side_scales[i]
 		offset.y = height
