@@ -1158,9 +1158,12 @@ static func _closest_audible_points(points: PackedVector3Array, ear: Vector3, ra
 	var radius_squared := radius * radius
 	var costs: Array[float] = []
 	var has_cover := acoustics != null and not acoustics.walls.is_empty()
+	var max_squared := radius_squared
 	for i in points.size():
 		var cost: float
 		if has_cover:
+			if points[i].distance_squared_to(ear) > max_squared:
+				continue
 			cost = _audibility_cost(points[i], ear, radius, acoustics, costs[-1] if costs.size() == limit else INF)
 			if cost == INF:
 				continue
@@ -1177,6 +1180,11 @@ static func _closest_audible_points(points: PackedVector3Array, ear: Vector3, ra
 			if closest.size() > limit:
 				costs.pop_back()
 				closest.pop_back()
+			if has_cover and costs.size() == limit:
+				# Even without occlusion or distance rolloff, the range fade
+				# alone costs at least distance / radius. Keep ties for ranking.
+				var farthest := radius * costs[-1] + 0.00001
+				max_squared = farthest * farthest
 	return closest
 
 func queue_zombie_idle(point: Vector3, mossy := false) -> void:
