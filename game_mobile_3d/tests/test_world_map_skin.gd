@@ -324,6 +324,13 @@ func check_kai_view_fill(world: Node, material: ShaderMaterial) -> void:
 	s._biome_profile.kai_view_fill_by_hour = null
 	check(s.kai_view_fill_weight() == 0., "Absent curve leaves the skin alone")
 	s._biome_profile.kai_view_fill_by_hour = track
+	s.set_hour(12.)
+	s.set_weather(.75, 0.)
+	await draw(4)
+	check(is_equal_approx(material.get_shader_parameter("kai_view_fill"), .06), "Kai cloudy noon diffuse return")
+	s.set_weather(0., 0.)
+	await draw(4)
+	check(is_zero_approx(material.get_shader_parameter("kai_view_fill")), "Kai clear noon stays unchanged")
 	for hour in [0., 5.5, 7., 12., 16.5, 19.5, 22.]:
 		s.set_hour(hour)
 		await draw(3)

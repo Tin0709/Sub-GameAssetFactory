@@ -399,7 +399,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"player_canopy_color": ["Sắc ánh trời trên nhân vật", 1.],
 	&"actor_shade_sky": ["Ánh trời dịu trên Valorie dưới tán", 1.],
 	&"kai_shade_sky": ["Ánh trời dịu trên Kai dưới tán", 1.],
-	&"kai_view_fill": ["Ánh bù trên Kai lúc chạng vạng", 1.],
+	&"kai_view_fill": ["Ánh bù trên Kai khi trời tối hoặc nhiều mây", 1.],
 	&"kai_gear_lamp": ["Dịu viền trang phục Kai", 1.],
 	&"actor_return_sky": ["Sắc trời trong ánh hắt lên Kai", 1.],
 	&"actor_side_sky": ["Ánh trời dịu trên mặt bên của Valorie", 1.],
@@ -3280,6 +3280,8 @@ func kai_view_fill_weight() -> float:
 	if _balanced_preview or atmosphere_review != "combined" or _biome_profile == null or level.view_mode != "gameplay":
 		return 0.
 	var gain := DayNight.sample_curve(_biome_profile.kai_view_fill_by_hour, hour / 24., 0.)
+	if _biome_profile.kai_view_fill_by_hour != null and _biome_profile.kai_cloud_fill_by_hour != null and _weather.weight > 0.:
+		gain += _weather.weight * DayNight.sample_curve(_biome_profile.kai_cloud_fill_by_hour, hour / 24., 0.)
 	return clampf(gain, 0., .12) * _lighting_scale(&"kai_view_fill") if is_finite(gain) else 0.
 
 func _kai_shade_sky_editable() -> bool:

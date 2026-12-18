@@ -131,6 +131,11 @@ point_count = 5
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.68), 0.0, 0.0, 0, 0, Vector2(0.4375, 0), 0.0, 0.0, 0, 0, Vector2(0.583333333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.68), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 8
 
+[sub_resource type="Curve" id="ForestKaiCloudFill"]
+max_value = 0.12
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0), 0.0, 0.0, 0, 0, Vector2(0.416666667, 0.08), 0.0, 0.0, 0, 0, Vector2(0.604166667, 0.08), 0.0, 0.0, 0, 0, Vector2(0.6875, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 6
+
 [sub_resource type="Curve" id="ForestKaiViewFill"]
 max_value = 0.12
 _data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.166666667, 0), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0.05), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.032), 0.0, 0.0, 0, 0, Vector2(0.416666667, 0), 0.0, 0.0, 0, 0, Vector2(0.604166667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.032), 0.0, 0.0, 0, 0, Vector2(0.770833333, 0.065), 0.0, 0.0, 0, 0, Vector2(0.8125, 0.055), 0.0, 0.0, 0, 0, Vector2(0.895833333, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
@@ -421,6 +426,7 @@ night_leaf_lamp_shoulder_strength = 0.3
 sculk_surface_strength = 0.68
 sculk_surface_night_only = true
 actor_shade_sky_by_hour = SubResource("ForestActorShadeSky")
+kai_cloud_fill_by_hour = SubResource("ForestKaiCloudFill")
 kai_view_fill_by_hour = SubResource("ForestKaiViewFill")
 kai_gear_lamp_compression = 4.0
 actor_fixture_return = 0.46

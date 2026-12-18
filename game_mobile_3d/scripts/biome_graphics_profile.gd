@@ -203,6 +203,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## View-facing diffuse return on Kai's matte materials in dim ambient light.
 ## X is normalized time, Y is added linear incident light (0 to 0.12).
 @export var kai_view_fill_by_hour: Curve
+## Optional additional diffuse return at full overcast. Requires the base fill curve.
+@export var kai_cloud_fill_by_hour: Curve
 ## Compress strong incident lantern light on raised leather seams. Zero is neutral.
 @export_range(0., 10., .1) var kai_gear_lamp_compression := 0.
 ## Share of local sky chroma on vertical, elevated lamp receivers at night.
