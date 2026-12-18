@@ -548,7 +548,75 @@ func run() -> void:
 		await check_canopy_contact(world)
 	if mobile:
 		await check_prop_return(world)
+	await check_survivors(world, picker, body, weapon, mobile)
 	finish(world)
+
+func check_survivors(world: Node, picker: OptionButton, body: MeshInstance3D, weapon: MeshInstance3D, mobile: bool) -> void:
+	var s = world.showcase
+	var actor = world.player
+	var names := ["Jade", "Rex", "Jake", "Rowan", "Finn", "Ivy", "Reid"]
+	s.cycle_enabled = false
+	s.set_hour(22.)
+	actor.set_physics_process(true)
+	world.presentation.set_enabled(true)
+	actor.scripted_input = true
+	actor.requested_run = true
+	for slot in range(2, 9):
+		var character: String = names[slot - 2]
+		check(picker.get_item_text(slot).ends_with(character) and not picker.is_item_disabled(slot), character + " selectable")
+		var before: Vector3 = actor.global_position
+		picker.select(slot)
+		picker.item_selected.emit(slot)
+		var skin = actor.get_node_or_null(character + "Appearance")
+		check(skin != null and skin.visible and actor.global_position == before, character + " keeps position")
+		if skin == null:
+			continue
+		actor.requested_direction = Vector2.RIGHT if slot % 2 == 0 else Vector2.LEFT
+		await draw(20)
+		check(not body.is_visible_in_tree() and not s._kai_skin.visible and actor.lantern.is_visible_in_tree()
+			and weapon.is_visible_in_tree(), character + " retains lantern and weapon")
+		for other in s._survivors.values():
+			check(other.is_processing() == (other == skin) and other.visible == (other == skin), character + " exclusive rig")
+		check(skin.global_position.distance_to(actor.global_position) < .6, character + " follows running actor")
+		if not mobile:
+			continue
+		var shared: Texture2D
+		for mesh: MeshInstance3D in skin.meshes:
+			var mat := mesh.get_active_material(0) as ShaderMaterial
+			check(mat != null and mat.get_shader_parameter("survivor_response") == true, character + " adapted " + str(mesh.name))
+			if mat == null:
+				continue
+			var response := mat.get_shader_parameter("rough_map") as Texture2D
+			check(response != null and (shared == null or shared == response), character + " shares response atlas")
+			shared = response
+			check(mat.get_shader_parameter("player_local_light") == true and mat.get_shader_parameter("skin_wrap_enabled") == true,
+				character + " receives indirect light and skin wrap")
+			var proxy := mesh.get_node_or_null("CanopyCue") as MeshInstance3D
+			if world.canopy_player_cue.tree_stencil_enabled:
+				check(proxy != null and proxy.mesh == mesh.mesh, character + " current canopy geometry")
+		if shared != null:
+			var image := shared.get_image()
+			var lobes := {}
+			var has_metal := false
+			for y in 64:
+				for x in 64:
+					var texel := image.get_pixel(x, y)
+					lobes[texel.a8] = texel.g
+					has_metal = has_metal or texel.b > .0
+			check(lobes.size() == 4 and lobes.has(64) and lobes.has(128) and lobes[64] < lobes[0],
+				character + " hair, eyes, skin and matte regions")
+			check(has_metal == (character != "Jade"), character + " metal stays authored")
+	actor.requested_direction = Vector2.ZERO
+	actor.requested_run = false
+	var count: int = world.look.actor_materials.size()
+	var proxy_count: int = world.canopy_player_cue.meshes.size()
+	for slot in [2, 1, 8, 0]:
+		picker.select(slot)
+		picker.item_selected.emit(slot)
+		await draw(2)
+	check(count == world.look.actor_materials.size() and proxy_count == world.canopy_player_cue.meshes.size(),
+		"Repeated outfit changes reuse adapters and canopy proxies")
+	check(body.is_visible_in_tree() and actor.lantern.visible and not s._kai_skin.visible, "Original restored after survivors")
 
 func finish(world: Node) -> void:
 	world.free()
