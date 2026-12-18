@@ -61,6 +61,7 @@ var _pulse: MultiMeshInstance3D
 var _ribbons: MultiMeshInstance3D
 var _ribbon_material := ShaderMaterial.new()
 var _ribbon_width := TRAIL_WIDTH
+var _display_width := TRAIL_WIDTH
 var _show_ribbons := true
 var _debris: MultiMeshInstance3D
 var _pool: Array[Fleck] = []
@@ -325,17 +326,21 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: V
 		_pulse.multimesh.set_instance_custom_data(index, Color(2.0, fade, group.glint_gain[pellet]))
 		_pulse.multimesh.set_instance_transform(index, Transform3D(basis_hit.scaled(Vector3.ONE * span), end))
 		_pulse.multimesh.visible_instance_count = index + 1
+		# Let the last short segment catch the impact even at 30 FPS.
+		if group.hit_actor and length > 0.45 and age < 0.03:
+			_draw_segment(group, path / length, length, 1.0, 0.57 * (1.0 - age / 0.03))
 		return
-	var along := path / length
+	_draw_segment(group, path / length, length, elapsed / flight, 1.0)
+
+func _draw_segment(group: PulseGroup, along: Vector3, length: float, progress: float, scale_tail: float) -> void:
 	var side := along.cross(_camera.global_basis.z)
 	if side.is_zero_approx():
-		_pending_contact = _pending_contact or contact
+		_pending_contact = _pending_contact or progress < 1.0
 		return
 	side = side.normalized()
-	var progress := elapsed / flight
-	var tail := minf(length * minf(progress * 0.72, 0.46), TRAIL_LENGTH)
+	var tail := minf(length * minf(progress * 0.72, 0.46), TRAIL_LENGTH) * scale_tail
 	var center := group.origin + along * (length * progress - tail * 0.5)
-	var width := _ribbon_width * (0.65 if group.ends.size() > 1 else 1.0)
+	var width := _display_width * (0.65 if group.ends.size() > 1 else 1.0)
 	var axes := Basis(side * width, along * tail, side.cross(along))
 	var slot := _ribbons.multimesh.visible_instance_count
 	_ribbons.multimesh.set_instance_transform(slot, Transform3D(axes, center))
@@ -370,6 +375,12 @@ func _update_light() -> void:
 	if latest.age == 0.0:
 		latest.origin = _flash.origin
 	_pending_contact = false
+	# Keep the bright tip legible when zoomed out. Limit expansion on small targets.
+	var viewport := _camera.get_viewport()
+	var pixels := viewport.get_texture().get_size()
+	var span := pixels.y if _camera.keep_aspect == Camera3D.KEEP_HEIGHT else pixels.x
+	var units_per_pixel := _camera.size / maxf(1.0, span * viewport.scaling_3d_scale)
+	_display_width = clampf(1.7 * units_per_pixel, _ribbon_width, _ribbon_width * 2.1)
 	_present_pulse(minf(latest.age / _duration, 1.0))
 	_pulse.multimesh.visible_instance_count = 1
 	_ribbons.multimesh.visible_instance_count = 0
