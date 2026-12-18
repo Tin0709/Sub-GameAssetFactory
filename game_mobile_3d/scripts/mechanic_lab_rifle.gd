@@ -3,6 +3,7 @@ extends Node3D
 const Source := preload("res://scripts/mechanic_lab_weapon_source.gd")
 const Motion := preload("res://scripts/mechanic_lab_rifle_motion.gd")
 const Face := preload("res://scripts/mechanic_lab_rifle_face.gd")
+const CombatAudio := preload("res://scripts/mechanic_lab_combat_audio.gd")
 const Field := preload("res://scripts/mechanic_lab_field_set.gd")
 const FieldFX := preload("res://scripts/mechanic_lab_field_fx.gd")
 const ReloadVisual := preload("res://scripts/mechanic_lab_reload_visual.gd")
@@ -158,7 +159,14 @@ func setup(lab, label: String) -> bool:
 
 func _sound(key: String, point: Vector3, gain := -15.0) -> void:
 	if _audio.enabled:
-		_audio._play_weapon_cue(Field.sound_group(_selected, key), point, gain)
+		# The muzzle onset and confirmed hit can share a tick with a reload
+		# or selector click. Protect both while the mixer starts playback.
+		var cue := CombatAudio.WeaponCue.TRANSIENT
+		if key == "shoot":
+			cue = CombatAudio.WeaponCue.LAUNCH
+		elif key == "flesh_hit":
+			cue = CombatAudio.WeaponCue.CONTACT
+		_audio._play_weapon_cue(Field.sound_group(_selected, key), point, gain, cue)
 
 func preview_sound() -> StringName:
 	return Field.sound_group(_selected, "shoot")

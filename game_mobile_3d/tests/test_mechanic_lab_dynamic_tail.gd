@@ -54,6 +54,9 @@ func run() -> void:
 			check(audio._play_weapon_cue(Field.sound_group(label, "draw"), POINT, -15), label + " fill pool")
 		rifle._sound("shoot", POINT, -11)
 		check(audio._voice_groups.has(group), label + " shot survives a full transient pool")
+		rifle._sound("flesh_hit", POINT, -15)
+		check(audio._voice_groups.has(Field.sound_group(label, "flesh_hit")) and audio._voice_groups.has(group),
+			label + " confirmed hit and muzzle onset coexist")
 		rifle.free()
 		audio.reset()
 		var source: AudioStream = audio._groups[group][0]
