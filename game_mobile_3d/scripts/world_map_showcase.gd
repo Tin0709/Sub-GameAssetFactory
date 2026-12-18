@@ -392,6 +392,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"canopy_cue_day_tone": ["Dịu sắc dáng sau tán ban ngày", 1.],
 	&"canopy_cue_tint": ["Dịu sắc xanh sau tán ban đêm", 1.],
 	&"canopy_cue_clarity": ["Độ rõ dáng sau tán ban ngày", 1.],
+	&"canopy_cue_transition": ["Mở tán dần khi gần trưa", 1.],
 	&"canopy_cue_shape": ["Ánh sáng trên phần bị cây che", 1.],
 	&"canopy_cue_softness": ["Dịu dáng xanh khi nhìn gần", 1.],
 	&"player_sun_shoulder": ["Dịu nắng trên nhân vật", .4],
@@ -449,9 +450,9 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 282
+const LIGHTING_MIX_VERSION := 283
 const CANOPY_CUE_CONTROLS := [&"canopy_player_cue", &"canopy_cue_day_tone", &"canopy_cue_tint",
-	&"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape"]
+	&"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape", &"canopy_cue_transition"]
 const SWITCH_CONTROLS := [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista", &"fixed_fixture_body"]
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
@@ -3205,9 +3206,21 @@ func canopy_cue_tint() -> Vector3:
 		return Vector3.ONE
 	return _biome_profile.canopy_tint(hour, _lighting_scale(&"canopy_cue_tint"))
 
+func _canopy_transition_mix() -> float:
+	if _biome_profile == null or not is_finite(_biome_profile.canopy_cue_transition):
+		return 0.
+	return clampf(_biome_profile.canopy_cue_transition, 0., 1.)
+
+func canopy_cue_transition_weight() -> float:
+	if _balanced_preview or atmosphere_review != "combined":
+		return 0.
+	return _canopy_transition_mix() * _lighting_scale(&"canopy_cue_transition")
+
 func _cue_control_available(effect: StringName) -> bool:
 	if not level.canopy_player_cue.available(level):
 		return false
+	if effect == &"canopy_cue_transition":
+		return _canopy_transition_mix() > 0.
 	if effect == &"canopy_cue_tint":
 		return _biome_profile != null and _biome_profile.canopy_cue_tint_by_hour != null \
 			and _biome_profile.canopy_cue_tint_by_hour.point_count > 0 and _biome_profile.canopy_cue_tint != Vector3.ONE
@@ -4165,6 +4178,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 		if version < 279 and effect == &"actor_lamp_spread":
 			missing_value = 0.
 		if version < 280 and effect == &"moon_sky_tint":
+			missing_value = 0.
+		if version < 283 and effect == &"canopy_cue_transition":
 			missing_value = 0.
 		if version < 282 and effect == &"actor_pool_chroma":
 			missing_value = 0.

@@ -93,6 +93,7 @@ const TRUNK_HEIGHT := 2.6
 var _appearance := ShaderMaterial.new()
 var _canopy_appearance := ShaderMaterial.new()
 var player_cue_weight := 0.0
+var player_cue_transition := Vector3.ZERO
 var crown_ambient_depth := 0.0
 var canopy_direct := Vector4.ZERO
 var _canopy_direct_height := Vector2(0., 1.)
@@ -706,7 +707,7 @@ func _apply_lighting(material: ShaderMaterial, shader: Shader, field: Texture2D,
 			material.set_shader_parameter("bark_diffuse_return", _bark_diffuse_return)
 			material.set_shader_parameter("twilight_leaf_lamp_shoulder", _twilight_leaf_lamp_shoulder)
 	if material.shader != null:
-		material.set_shader_parameter("player_cue_weight", player_cue_weight)
+		_bind_player_cue(material)
 	if field != null:
 		material.set_shader_parameter("clouds_enabled", true)
 		material.set_shader_parameter("cloud_field", field)
@@ -742,10 +743,15 @@ func publish_cloud_shape(shape: Vector4) -> void:
 	_canopy_appearance.set_shader_parameter("cloud_shape", shape)
 	if spruce_available(): _spruce_appearance.set_shader_parameter("cloud_shape", shape)
 
-func set_player_cue_weight(value: float) -> void:
+func _bind_player_cue(material: ShaderMaterial) -> void:
+	material.set_shader_parameter("player_cue_weight", player_cue_weight)
+	material.set_shader_parameter("player_cue_transition", player_cue_transition)
+
+func set_player_cue_weight(value: float, transition := Vector3.ZERO) -> void:
 	player_cue_weight = value
+	player_cue_transition = transition
 	for material: ShaderMaterial in [_appearance, _canopy_appearance, _spruce_appearance]:
-		material.set_shader_parameter("player_cue_weight", value)
+		_bind_player_cue(material)
 
 func update_focus(camera: Camera3D, player_position: Vector3, gameplay: bool) -> void:
 	_appearance.set_shader_parameter("reveal_player", gameplay)

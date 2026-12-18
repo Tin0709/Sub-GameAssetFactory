@@ -32,6 +32,7 @@ func available(level: Node) -> bool:
 
 func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity_scale: float, shape: float = 0., night: float = 0.) -> void:
 	var target := 0.0
+	var opening := 0.0
 	# Keep the tree writer bound while the cue is configured, even when its Noon weight is zero.
 	var configured: bool = strength > 0.0 and available(level) and level.showcase.forest_active()
 	if configured != tree_stencil_enabled:
@@ -40,7 +41,9 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 	if configured and not level.player.is_dead \
 			and level.player.is_visible_in_tree() and (level.grove.visible or level.grove.spruce_visible()):
 		var noon_distance: float = absf(level.showcase.hour - 12.0)
-		target = strength * smoothstep(0.0, 0.5, noon_distance)
+		var coverage := smoothstep(0.0, 0.5, noon_distance)
+		target = strength * coverage
+		opening = 1.0 - coverage
 		# A continuously advanced clock can miss exact noon by a few ULPs.
 		# Don't submit the two proxy passes for a numerically invisible cue.
 		if target < 1e-12:
@@ -66,6 +69,14 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 						proxy.set_blend_shape_value(index, value)
 	if meshes.is_empty():
 		target = 0.0
+	# Keep time separate from strength so adjusting a paused slider cannot move the edge.
+	var transition := Vector3.ZERO
+	if target > 0.0 and opening > 0.0:
+		var blend: float = level.showcase.canopy_cue_transition_weight()
+		if blend > 0.0:
+			transition = Vector3(opening, strength, blend)
+	if is_instance_valid(level.grove) and (target != weight or level.grove.player_cue_transition != transition):
+		level.grove.set_player_cue_weight(target, transition)
 	var tone := day_tone if target > 0.0 else 0.0
 	var clarity_target := clarity if target > 0.0 else 0.0
 	var shape_target := shape if target > 0.0 else 0.0
@@ -93,7 +104,6 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 			material.set_shader_parameter("cue_tint", tint)
 	if target != weight:
 		weight = target
-		level.grove.set_player_cue_weight(target)
 		for proxy in meshes:
 			proxy.visible = target > 0.0
 	if opacity != opacity_weight:

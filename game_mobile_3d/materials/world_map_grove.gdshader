@@ -8,6 +8,8 @@ uniform sampler2D spruce_leaf_gap_mask : filter_nearest, repeat_disable;
 #ifdef GAF_GROVE_PLAYER_CUE
 stencil_mode write, compare_always, 122;
 uniform float player_cue_weight = 0.0;
+// Opening progress, user silhouette strength, biome transition mix.
+uniform vec3 player_cue_transition = vec3(0.0);
 #endif
 #include "res://materials/world_map_wind.gdshaderinc"
 #include "res://materials/world_map_crown_wind.gdshaderinc"
@@ -144,8 +146,10 @@ void fragment() {
 	// WorldMap uses an orthographic camera. Centre the opening on the actor
 	// even while the camera holds its elevation during a jump.
 	float distance_to_player = 1.10;
+	vec2 player_delta = vec2(0.0);
 	if (reveal_player && VERTEX.z - player_view.z > 0.01) {
-		vec2 extent = abs(VERTEX.xy - player_view.xy) / vec2(0.70, 1.16);
+		player_delta = (VERTEX.xy - player_view.xy) / vec2(0.70, 1.16);
+		vec2 extent = abs(player_delta);
 		distance_to_player = length(max(extent - 0.48, vec2(0.0)));
 	}
 	vec3 albedo = crown_detail ? crown_color(COLOR.rgb) : COLOR.rgb;
@@ -238,7 +242,24 @@ void fragment() {
 	if (distance_to_player < 0.80) {
 		float opacity = smoothstep(0.35, 0.80, distance_to_player);
 #ifdef GAF_GROVE_PLAYER_CUE
-		opacity = mix(opacity, 1.0, player_cue_weight);
+		float uniform_fade = mix(opacity, 1.0, player_cue_weight);
+		if (player_cue_transition.z > 0.0) {
+			// Sweep from the head down so only a narrow band needs fractional
+			// coverage. The rounded opening spans +/-1.28 on each axis.
+			float start = 1.28 - player_delta.y + 0.20 * player_delta.x * player_delta.x;
+#ifdef GAF_GROVE_REVEAL_COVERAGE
+			// Reveal one MSAA sample at a time. 3.34 covers 2.89 + 0.44.
+			float t = 6.68 * player_cue_transition.x - start;
+			float reveal = 0.5 * (smoothstep(0.0, 0.44, t) + smoothstep(3.34, 3.78, t));
+#else
+			float t = 3.40 * player_cue_transition.x - start;
+			float reveal = smoothstep(0.0, 0.47, t);
+#endif
+			float phased = mix(opacity, max(opacity, 1.0 - reveal), player_cue_transition.y);
+			opacity = mix(uniform_fade, phased, player_cue_transition.z);
+		} else {
+			opacity = uniform_fade;
+		}
 #endif
 		float threshold = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
 #ifdef GAF_GROVE_REVEAL_COVERAGE
