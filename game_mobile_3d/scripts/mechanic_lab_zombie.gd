@@ -1677,10 +1677,21 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 	var slides := get_slide_collision_count()
 	var group := get_parent()
 	var floor_body := _corpse_floor.get_parent()
+	# Revisit only the span containing compound slides. A crowd pressed
+	# against a single neighbour often has no secondary contact at all.
+	var first_compound := slides
+	var compound_end := 0
 	for start_contact in 2:
-		for i in slides:
+		if start_contact == 1 and compound_end == 0:
+			break
+		var begin := 0 if start_contact == 0 else first_compound
+		var end := slides if start_contact == 0 else compound_end
+		for i in range(begin, end):
 			var collision := get_slide_collision(i)
 			var count := collision.get_collision_count()
+			if start_contact == 0 and count > 1:
+				first_compound = mini(first_compound, i)
+				compound_end = i + 1
 			var limit := mini(1, count) if start_contact == 0 else count
 			for contact in range(start_contact, limit):
 				# Floors and contacts facing away cannot obstruct this approach.
