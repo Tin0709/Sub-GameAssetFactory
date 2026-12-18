@@ -947,15 +947,12 @@ func apply_recipe_selection(selection: Dictionary) -> void:
 func set_profile(profile: Profile) -> void:
 	if profile == null or profile.use_forest_reference:
 		return
-	var switching := _profile != null and _profile != profile
 	_profile = profile
 	var slot := _choices.find(profile)
 	if slot >= 0:
 		_profile_index = slot
 	refresh()
 	_release_effects_outside_budget()
-	if switching and _mobile_renderer:
-		_sync_switch_backdrop()
 
 # Mobile fog displays the previous solid background on the first frame.
 # Draw at reverse-Z far depth only for that frame, matching the distant terrain tint.
@@ -971,9 +968,15 @@ func _sync_switch_backdrop() -> void:
 		_switch_backdrop.mesh = QuadMesh.new()
 		_switch_backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_switch_backdrop.ignore_occlusion_culling = true
-		var mat = ShaderMaterial.new()
+		var mat := ShaderMaterial.new()
 		mat.shader = Shader.new()
-		mat.shader.code = "shader_type spatial; render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never; uniform vec3 tint; void vertex(){POSITION = vec4(VERTEX.xy*2.0,0.0,1.0);} void fragment(){ALBEDO = tint;}"
+		mat.shader.code = """
+shader_type spatial;
+render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never;
+uniform vec3 tint;
+void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 0.0, 1.0); }
+void fragment() { ALBEDO = tint; }
+"""
 		_switch_backdrop.material_override = mat
 		camera.add_child(_switch_backdrop)
 		_switch_backdrop.position.z = -(camera.near + camera.far) * .5
@@ -1361,6 +1364,7 @@ func refresh() -> void:
 	var fog_scale := DayNight.sample_curve(_profile.fog_density_by_hour, time, 1.)
 	fog_density *= maxf(0., fog_scale)
 	var saturation := _profile.saturation * float(p.saturation) / float(_noon.saturation)
+	var old_sky := env.background_color
 	env.background_color = sky
 	env.fog_enabled = _fog_enabled
 	env.fog_mode = Environment.FOG_MODE_DEPTH
@@ -1400,6 +1404,11 @@ func refresh() -> void:
 			* lerpf(1., maxf(0., overcast_scale), _weather.weight)
 	env.fog_density *= fog_gain
 	_weather.apply_air(_profile.overcast, env, fog_gain)
+	# Ignore gradual clock changes. A second edit in the same frame must update the pending tint.
+	if _mobile_renderer:
+		var change := env.background_color - old_sky
+		if (_switch_backdrop != null and _switch_backdrop.visible) or maxf(absf(change.r), maxf(absf(change.g), absf(change.b))) > .008:
+			_sync_switch_backdrop()
 	if moon > 0. and is_finite(_profile.moon_saturation_scale):
 		env.adjustment_saturation *= lerpf(1., clampf(_profile.moon_saturation_scale, 0., 1.), moon)
 	env.fog_density = clampf(env.fog_density, 0., 1.)

@@ -4694,6 +4694,15 @@ func _preset_trial_problem(settings: Dictionary, fixture: Variant) -> String:
 		return "Không thể đọc thiết lập lượt thử."
 	if not _preset_index_available($HUD/Weapon, fixture.get("weapon", Weapon.SABRE)):
 		return "Vũ khí đã lưu hiện không khả dụng."
+	if fixture.has("fire_mode"):
+		var label: String = FIELD_SET.get(fixture.get("weapon", Weapon.SABRE), "")
+		if label.is_empty() or not fixture.fire_mode is String:
+			return "Chế độ bắn trong preset không hợp lệ."
+		var catalog := Rifle.Field.new()
+		if not catalog.load_catalog(Rifle.library().path_join("MechanicLab")) or not catalog.profiles.has(label):
+			return "Không đọc được thông số súng đã lưu."
+		if not fixture.fire_mode in catalog.profiles[label].modes:
+			return "Súng đã lưu không hỗ trợ chế độ bắn này."
 	if not _preset_index_available($HUD/PlayerSkin, _preset_skin_index(fixture)):
 		return "Thiếu skin đã lưu."
 	return _tuning_problem(_merged_tuning(settings))
@@ -4710,10 +4719,13 @@ func _apply_preset_action(action: int) -> void:
 	var config := ConfigFile.new()
 	if action in [PresetAction.SAVE_A, PresetAction.SAVE_B]:
 		config.set_value("preset", "settings", _capture_tuning())
-		config.set_value("preset", "trial", {
+		var fixture := {
 			"weapon": _equipped_weapon, "skin": $HUD/PlayerSkin.get_selected_id(),
 			"hour": showcase.hour, "zoom": camera.size,
-		})
+		}
+		if FIELD_SET.has(_equipped_weapon) and player.rifle != null:
+			fixture["fire_mode"] = player.rifle.mode
+		config.set_value("preset", "trial", fixture)
 		var error := DirAccess.make_dir_recursive_absolute(tuning_preset_directory)
 		var staging := "%s.%d.%d.tmp" % [path, OS.get_process_id(), Time.get_ticks_usec()]
 		if error == OK:
@@ -4804,6 +4816,9 @@ func _prepare_preset_trial(settings: Dictionary, fixture: Dictionary) -> String:
 	_select_weapon(weapon)
 	if _equipped_weapon != weapon:
 		return "Không tải được vũ khí đã lưu."
+	if fixture.has("fire_mode"):
+		if player.rifle == null or not player.rifle.restore_fire_mode(fixture.fire_mode):
+			return "Không khôi phục được chế độ bắn."
 	var skin_index := _preset_skin_index(fixture)
 	if not _preset_index_available($HUD/PlayerSkin, skin_index):
 		return "Thiếu skin đã lưu."

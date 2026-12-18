@@ -166,6 +166,13 @@ func _set_mode(value: String) -> void:
 	if stats.has("incremental"):
 		interval = maxf(interval, stats.incremental.bolt_time)
 
+func restore_fire_mode(value: String) -> bool:
+	if _selected.is_empty() or not value in stats.modes:
+		return false
+	_set_mode(value)
+	_update_label()
+	return true
+
 func cycle_mode() -> void:
 	if held or _burst_left > 0 or reload_time >= 0.0 or stats.modes.size() < 2:
 		return
