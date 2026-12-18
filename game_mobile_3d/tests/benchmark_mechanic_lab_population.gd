@@ -388,7 +388,6 @@ func run() -> void:
 	elif spark_budget != "full" or hide_contact_sparks:
 		printerr("The benchmark could not select the Lab spark budget")
 		await release_lab(audio_enabled)
-		record_soak_boundary("after_release")
 		quit(2)
 		return
 	(lab.get_node("HUD/CombatAudioToggle") as CheckButton).button_pressed = audio_enabled
@@ -450,6 +449,7 @@ func run() -> void:
 	if not frame_trace_path.is_empty() and not save_frame_trace():
 		failures.append("Could not save frame trace to " + frame_trace_path)
 	await release_lab(audio_enabled)
+	record_soak_boundary("after_release")
 	print("POPULATION_END ", JSON.stringify({"failures": failures}))
 	quit(0 if failures.is_empty() else 1)
 
