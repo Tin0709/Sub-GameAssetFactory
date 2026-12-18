@@ -3,7 +3,7 @@ extends SceneTree
 ## Run with --audio-driver Dummy and user args --population=100 --cycles=1 --combat-audio.
 ## Add --arena=wall or --arena=corner to run the same workload against the Lab walls.
 ## Add --arena=step to climb the stone platform and fight from the upper floor.
-## Add --combo=prime-gauntlets or --combo=curved-greatsword for a held-E workload.
+## Add --combo=prime-gauntlets, --combo=curved-greatsword or --combo=copper for a held-E workload.
 ## Add --combo-seconds=180 to keep fighting the replenished crowd for three simulated minutes.
 ## Add --crowd-release to measure the crowd's response to a jump and run to the left.
 ## Use --crowd-release=right for the same input toward the other side.
@@ -85,6 +85,7 @@ const SPARK_BUDGETS := {
 	"off": MechanicLab.SparkBudget.OFF,
 }
 const COMBO_WEAPONS := {
+	"copper": MechanicLab.Weapon.COPPER,
 	"prime-gauntlets": MechanicLab.Weapon.GAUNTLETS,
 	"curved-greatsword": MechanicLab.Weapon.CURVED_GREATSWORD,
 }
@@ -719,7 +720,10 @@ func run_held_combo() -> void:
 	var kills := [0]
 	var spawned := [0]
 	var trace := ComboDigest.new()
-	var serial_origin: int = lab.player.combo.serial
+	var gun = lab.player.rifle if combo_weapon == "copper" else null
+	var serial_origin: int = gun._serial if gun != null else lab.player.combo.serial
+	var last_serial := serial_origin
+	var reload_ticks := 0
 	var record_attack := func(_index, clip, serial):
 		attacks[serial] = clip
 		trace.append([Engine.get_physics_frames() - phase_started_tick, serial - serial_origin, clip])
@@ -745,6 +749,11 @@ func run_held_combo() -> void:
 		record_soak_sample(0, trace.count, count_active_ragdolls())
 	for tick in range(1, combo_ticks + 1):
 		await physics_frame
+		if gun != null:
+			reload_ticks += int(gun.reload_time >= 0.0)
+			if gun._serial != last_serial:
+				record_attack.call(0, gun.CLIP, gun._serial)
+				last_serial = gun._serial
 		fewest_living = mini(fewest_living, group._living_count)
 		var active_ragdolls := count_active_ragdolls() if group.get_child_count() > group._living_count else 0
 		peak_ragdolls = maxi(peak_ragdolls, active_ragdolls)
@@ -756,9 +765,10 @@ func run_held_combo() -> void:
 			break
 		# Losing focus clears the synthetic E press. A partial workload can
 		# already have enough kills to pass the damage checks below.
-		if not lab.player._e or not lab.player.combo.held:
+		var held: bool = gun.held if gun != null else lab.player.combo.held
+		if not lab.player._e or not held:
 			failures.append("%d: Held %s interrupted at tick %d/%d (E=%s, combo=%s)" % [
-				population, combo_weapon, tick, combo_ticks, lab.player._e, lab.player.combo.held])
+				population, combo_weapon, tick, combo_ticks, lab.player._e, held])
 			break
 	var elapsed_seconds := float(Engine.get_physics_frames() - phase_started_tick) / Engine.physics_ticks_per_second
 	press_attack(false)
@@ -775,12 +785,14 @@ func run_held_combo() -> void:
 		peak_contacts = maxi(peak_contacts, count)
 	print("POPULATION_COMBO ", JSON.stringify({
 		"population": population, "cycle": cycle, "weapon": combo_weapon, "seconds": elapsed_seconds,
-		"accepted_attacks": attacks.size(), "damaging_attacks": contacts.size(), "damage_contacts": damage_contacts,
+		"reload_ticks": reload_ticks, "accepted_attacks": attacks.size(), "damaging_attacks": contacts.size(), "damage_contacts": damage_contacts,
 		"multi_target_attacks": splash_strikes, "max_targets_per_attack": peak_contacts,
 		"kills": kills[0], "reinforcements": spawned[0], "fewest_living": fewest_living,
 		"peak_ragdolls": peak_ragdolls, "incoming_hits": player_hits,
 		"attack_contact_sha256": trace.finish(),
 	}))
+	if gun != null and (attacks.size() != gun._serial - serial_origin or (elapsed_seconds >= 6.0 and (reload_ticks == 0 or attacks.size() <= gun.capacity))):
+		failures.append("Copper must fire through a full magazine, reload and resume")
 	if attacks.size() < 5 or damage_contacts == 0 or kills[0] == 0:
 		failures.append("%d: Held %s should produce repeated real attacks, hits and deaths" % [population, combo_weapon])
 	if combo_weapon == "curved-greatsword" and population >= 50 and splash_strikes == 0:
