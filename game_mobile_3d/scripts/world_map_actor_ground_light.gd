@@ -39,6 +39,7 @@ var side_near_gain := 0.
 var side_near_pivot := 0.
 var _side_scales := PackedFloat32Array([1., 1.])
 var _side_gain := 0.
+var _side_daylight := 0.
 var _targets: Array[Dictionary] = [{}, {}]
 var _sample_origin := Vector3.ZERO
 var _sample_next := true
@@ -118,9 +119,13 @@ func _follow_pose() -> void:
 	global_position = Vector3(pose.x, 0., pose.z)
 
 
-func set_sun_gain(gain: float, hour: float) -> void:
+func set_sun_gain(gain: float, hour: float, lateral := 0.) -> void:
 	_sun_hour = hour
 	_sun_gain = clampf(gain, 0., 1.5) if supported and is_finite(gain) else 0.
+	var previous := _side_daylight
+	_side_daylight = _sun_gain * clampf(lateral, 0., 1.) if is_finite(lateral) else 0.
+	if previous > 0. and _side_daylight == 0. and _side_gain == 0.:
+		_clear_side_lights()
 	if _sun_gain == 0.:
 		_sampled_hour = INF
 		_sun_return.fill(Vector3.ZERO)
@@ -136,7 +141,7 @@ func set_player_pool(source: OmniLight3D, gain: float, spread := 0., side_return
 	_player_pool_gain = clampf(gain, 0., 1.) if is_finite(gain) else 0.
 	_lamp_spread = clampf(spread, 0., 1.) if is_finite(spread) and _player_pool_gain > 0. else 0.
 	_side_gain = _lamp_spread * clampf(side_return, 0., 1.) if is_finite(side_return) else 0.
-	if _side_gain == 0.:
+	if _side_gain == 0. and _side_daylight == 0.:
 		_clear_side_lights()
 
 
@@ -161,6 +166,25 @@ func _near_radius(foot: Vector2, step: Vector2) -> float:
 	return clampf(maxf(crossing.x, crossing.y) - .02, 0., SHORT_RADIUS)
 
 
+# The two original floor samples are almost tangent to some vertical faces.
+# Reuse the lateral lamp receivers, with separate sky and key visibility.
+func _daylight_patch(patch: Vector3, surface: String) -> Vector3:
+	var terrain = _world.geometry
+	var light := Vector3.ZERO
+	if not terrain.terrain_blocks_segment(patch, patch + Vector3.UP * 5.):
+		var env := _world_environment.environment
+		var sky := env.ambient_light_color.srgb_to_linear()
+		light = Vector3(sky.r, sky.g, sky.b) * env.ambient_light_energy
+		light = light.lerp(Vector3.ONE * light.dot(LUMA), .36) * 1.5
+	var direction := _sun.global_basis.z.normalized()
+	if direction.y > 0. and _sun.light_energy > 0. and _sun.shadow_enabled and _sun.is_visible_in_tree() \
+			and not terrain.terrain_blocks_segment(patch, patch + direction * 24.):
+		var key := _sun.light_color.srgb_to_linear()
+		light += Vector3(key.r, key.g, key.b) * minf(.25, direction.y * _sun.light_energy * .55)
+	var reflected: Vector3 = light * SURFACE_TINT.get(surface, Vector3.ONE)
+	return reflected * (_side_daylight / maxf(1., reflected[reflected.max_axis_index()] / .48))
+
+
 func _sample_side_return(sole: Vector3, pool_origin: Vector3) -> void:
 	# The main pair is collinear. Sample the perpendicular axis so a turning
 	# character can still receive diffuse light from the rest of the lit floor.
@@ -183,7 +207,11 @@ func _sample_side_return(sole: Vector3, pool_origin: Vector3) -> void:
 			if scale <= MIN_RADIUS:
 				continue
 			target = _world.terrain_contact_at(sole + offset * scale, 2.55, .14)
-		var bounce := _sample_light_return(target, _player_pool, _player_pool_gain, pool_origin)
+		if target.is_empty():
+			continue
+		var bounce := _sample_light_return(target, _player_pool, _player_pool_gain, pool_origin) * _side_gain
+		if _side_daylight > 0.:
+			bounce += _daylight_patch(target.position + Vector3.UP * .09, target.surface)
 		if near_patch:
 			bounce *= side_near_gain * (scale / NEAR_RADIUS)
 			if scale < SHORT_RADIUS:
@@ -209,7 +237,7 @@ func _follow_side_return(sole: Vector3, reset: bool, blend: float) -> void:
 		var energy := 0.
 		var height := light.position.y
 		if tint.a > 0. and not _world.player.is_dead:
-			energy = tint.a * _side_gain * (1. - smoothstep(.55, 2.2, sole.y - _side_heights[i]))
+			energy = tint.a * (1. - smoothstep(.55, 2.2, sole.y - _side_heights[i]))
 			tint.a = 1.
 			var t := 1. if reset or not light.visible else blend
 			height = _side_heights[i]
@@ -357,7 +385,8 @@ func _physics_process(delta: float) -> void:
 	if _player_pool_gain > 0. and (_sample_next or reset or _side_gain > 0.):
 		pool_origin = _world.showcase.overhead_light_origin_at(sole)
 	# Interleave the two probe pairs on alternating physics ticks.
-	if _side_gain > 0. and (not _sample_next or reset):
+	var lateral := _side_gain > 0. or _side_daylight > 0.
+	if lateral and (not _sample_next or reset):
 		_sample_side_return(sole, pool_origin)
 	if _sample_next or reset:
 		_sample_reflectors(sole)
@@ -386,7 +415,7 @@ func _physics_process(delta: float) -> void:
 	var sky_tint := Vector3(sky.r, sky.g, sky.b)
 	sky_tint /= maxf(.01, sky_tint.dot(LUMA))
 	var blend := 1. - exp(-delta / .105)
-	if _side_gain > 0.:
+	if lateral:
 		_follow_side_return(sole, reset, blend)
 	for i in _spots.size():
 		var light := _spots[i]
