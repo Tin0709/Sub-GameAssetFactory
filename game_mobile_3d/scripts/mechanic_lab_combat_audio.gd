@@ -1569,7 +1569,7 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 			ATTACK_POOL:
 				slot = _replace_attack_slot(first, start, group, frame, point)
 			WEAPON_POOL:
-				slot = _replace_weapon_slot(start, weapon_cue, frame)
+				slot = _replace_weapon_slot(start, weapon_cue, frame, group)
 			FLIGHT_POOL:
 				# A regular Bow tail can yield to the charged or crossbow cue.
 				if group != &"bow_flight":
@@ -1679,7 +1679,7 @@ func _start_spatial_voice(voice: AudioStreamPlayer3D, stream: AudioStream, point
 		mob_sound.track(voice, gain, point, _zombie_listener_position())
 	voice.play()
 
-func _replace_weapon_slot(start: int, cue: WeaponCue, frame: int) -> int:
+func _replace_weapon_slot(start: int, cue: WeaponCue, frame: int, group: StringName = &"") -> int:
 	if _weapon_cues.is_empty():
 		return start # Surface-only audio uses round-robin.
 	var priority := cue == WeaponCue.CONTACT or cue == WeaponCue.LAUNCH
@@ -1703,7 +1703,12 @@ func _replace_weapon_slot(start: int, cue: WeaponCue, frame: int) -> int:
 				# A confirmed event can reclaim a pending swing if no tail can yield.
 				rank = 3 if pending else 1
 			_:
-				if not priority or not older or _voices[slot].get_playback_position() < WEAPON_ONSET_SECONDS:
+				# Cycling and reload clicks can use an older rifle tail after
+				# the mixer has delivered its attack. Never cut fresh shots.
+				if not priority and not (cue == WeaponCue.TRANSIENT and group.begins_with("rifle_")
+						and _voice_groups[slot].begins_with("rifle_")):
+					continue
+				if not older or _voices[slot].get_playback_position() < WEAPON_ONSET_SECONDS:
 					continue
 				rank = 2
 		if rank < best_rank:

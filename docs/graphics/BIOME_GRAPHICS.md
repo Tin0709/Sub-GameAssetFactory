@@ -649,3 +649,9 @@ Trong Humid Woodland ở Full, `actor_sun_return_lift` nâng điểm sáng mô p
 Với map import dùng sương theo chiều sâu, có thể gán đường cong `mist_startup_clear_retention` trên preset như Humid Woodland. Khi lưới sương chưa sẵn sàng, giá trị 0 dùng mật độ dự phòng của Essential, giá trị 1 giữ mật độ đầy đủ lúc quang. Tác động giảm theo độ che mây. Để trống nếu muốn giữ cách khởi động cũ. Không cần bake thêm. Thử chuyển Meadow → Woodland rồi đổi thời tiết ngay. Sau khung đầu, kiểm tra mật độ theo lựa chọn mới nhất. Hai trường hợp đổi biome và đổi thời tiết có trong `res://tests/validate_biome_render_reuse.gd`.
 
 Trên Mobile với camera trực giao, nền màu đặc và sương bật, khi màu nền đổi đột ngột hệ thống vẽ bù nền ở độ sâu xa nhất trong một khung. Kiểm thử ở mép map khi đổi preset và nhảy giờ. Không cần đặt thêm node trong scene.
+
+### Phản nắng trên kiếm
+
+Trong preset biome, `sabre_sun_spread` đặt mức làm dịu tối đa cho lưỡi Sabre đã xác minh bằng bản đồ vật liệu. Forest dùng 0,18 và Humid Woodland dùng 0,38. Để 0 nếu map mới cần giữ nguyên phản xạ gốc. Không cần bake. Thanh **Dịu phản nắng trên kiếm** điều chỉnh từ 0 đến 100% mức này. Preset lưu trước phiên bản 285 giữ mức 0 khi tải lại.
+
+Thử xoay nhân vật lúc 7 giờ và 15 giờ. Shader tăng độ nhám ở vùng kim loại gần hướng phản chiếu nắng trên camera trực giao. Độ nhám đó cũng ảnh hưởng phản xạ từ các nguồn sáng khác trên cùng điểm ảnh. Giữa trưa và ban đêm giữ nguyên. Kiểm tra Undo, đổi biome và lưu tải bằng `res://tests/test_portable_skin.gd`.
