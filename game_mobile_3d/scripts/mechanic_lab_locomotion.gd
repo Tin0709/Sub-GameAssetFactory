@@ -18,27 +18,9 @@ var _bow_leg_weight := 0.0
 func setup(skeleton: Skeleton3D, path: String, target_path: String) -> bool:
 	if not super.setup(skeleton, path, target_path):
 		return false
-	_load_landing(path.get_base_dir().path_join("lab_stationary_landing.json"))
 	_left_arm = rig.find_bone("J_L_Arm")
 	_right_arm = rig.find_bone("J_R_Arm")
 	return _left_arm >= 0 and _right_arm >= 0
-
-# Optional private export of the stationary Skin showcase, contact through recovery.
-func _load_landing(path: String) -> void:
-	if not FileAccess.file_exists(path) or FileAccess.get_sha256(path) != "b1519e0ffe838d3c169bb1e1722a4b7d30c90721e161d779ca48b940703ad468":
-		return
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if data.groups != group_names:
-		return
-	var frames := []
-	for row: Array in data.frames:
-		var values: Array[Transform3D] = []
-		for i in range(0, row.size(), 12):
-			values.append(Transform3D(Vector3(row[i], row[i+1], row[i+2]),
-				Vector3(row[i+3], row[i+4], row[i+5]), Vector3(row[i+6], row[i+7], row[i+8]),
-				Vector3(row[i+9], row[i+10], row[i+11])))
-		frames.append(values)
-	streams["LabLanding"] = {"frames": frames, "duration": 1.0, "loop": false}
 
 func uses_crossbow_run(actor, key: String) -> bool:
 	return actor.review_clip.is_empty() and key in RUNS and (actor.crossbow_equipped \
@@ -90,12 +72,6 @@ func apply(actor, key: String, delta: float) -> void:
 		phase = fposmod(actor.animation_player.current_animation_position / float(actor.clips[key].duration), 1.0)
 		run_weight = 1.0
 	super.apply(actor, key, delta)
-	if key == "JumpLanding" and actor.act_landing:
-		var pose := _locals(_sample("LabLanding", actor._jump_time))
-		for i in pose.size():
-			rig.set_bone_pose(i, pose[i])
-		last_kind = "LabLanding"
-		owns_pose = true
 	if actor.basic_gauntlets_equipped and key in RUNS and owns_pose:
 		var current := rig.get_bone_pose_rotation(_right_arm)
 		rig.set_bone_pose_rotation(_right_arm, _balanced_right_arm(current, phase, run_weight))

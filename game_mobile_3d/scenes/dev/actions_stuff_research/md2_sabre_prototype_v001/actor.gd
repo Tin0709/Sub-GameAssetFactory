@@ -664,9 +664,6 @@ func _emit_surface_contact(soles: Array, landed: bool) -> void:
 func _post_landing_step_interval() -> float:
 	return SURFACE_STEP_MIN_INTERVAL
 
-func _landing_finished(moving_release: bool, duration: float) -> bool:
-	return moving_release or _jump_time >= duration
-
 func _uses_native_jump_pose(key:String)->bool:
 	return native_jump_pose_enabled and using_original_source and key in ["JumpTakeoff","JumpAirborne","JumpLanding"]
 
@@ -760,7 +757,7 @@ func _animate(delta:float)->void:
 				var early_release:=hybrid_motion==null or (native_landing and current_speed>.001)
 				var moving_release:=using_original_source and early_release and _grounded and _move_requested and _jump_time>=SOURCE_MOVING_LAND_SECONDS
 				var landing_seconds:float=hybrid_motion.landing_duration if hybrid_motion!=null and not native_landing else float(clips.JumpLanding.duration)
-				if _landing_finished(moving_release, landing_seconds):_jump_stage="";_jump_time=0.
+				if moving_release or _jump_time>=landing_seconds:_jump_stage="";_jump_time=0.
 		_transition_time+=delta
 		if not _transition.is_empty() and _transition_time>=float(clips[_transition].duration):_transition=""
 	if body_stability!=null:
