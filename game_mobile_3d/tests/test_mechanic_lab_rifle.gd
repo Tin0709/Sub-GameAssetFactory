@@ -60,6 +60,24 @@ func check_hybrid_fx() -> void:
 	check(not fx._pulse.visible and not fx._ribbons.visible and not fx._smoke.visible and not fx.is_processing(), "Hybrid fade")
 	fx.clear()
 
+	# A long frame can span the entire 42 ms contact cue.
+	for hz in [15, 20, 30, 60, 120]:
+		for distance in [0.1, 4.0, 16.0, 30.0]:
+			fx.burst(Transform3D.IDENTITY, Vector3.ZERO, 0.0, hz, 1.0)
+			fx._process(0.0)
+			var shot = fx._groups[fx._current]
+			var target: Vector3 = shot.origin + lab.camera.global_basis.x * distance
+			fx.trail(target, true)
+			fx.trail(target, false)
+			var arrival := 0.0 if distance < 0.15 else minf(0.15, 0.025 + distance * 0.0055) - 0.011
+			while shot.age < arrival - 0.00001:
+				check(fx._pulse.multimesh.visible_instance_count == 1, "no early contact")
+				fx._process(1.0 / hz)
+			if arrival == 0.0:
+				fx._update_light()
+			check(fx._pulse.multimesh.visible_instance_count == 2, "one contact %d Hz %.1f m" % [hz, distance])
+			fx.clear()
+
 	# Stress the shared pulse batch with four simultaneous nine-pellet contacts.
 	for i in fx.GROUPS:
 		fx.burst(Transform3D.IDENTITY, Vector3.ZERO, 0.0, i, 1.0)
