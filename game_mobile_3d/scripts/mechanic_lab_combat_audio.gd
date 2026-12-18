@@ -749,6 +749,15 @@ func _finish_weapon_samples(group: StringName) -> void:
 
 func _play_weapon_cue(group: StringName, point: Vector3, gain: float, cue: WeaponCue = WeaponCue.TRANSIENT) -> bool:
 	_finish_weapon_samples(group)
+	# Rapid fire delivers a launch and a hit on the same tick. Route a
+	# repeated hit to the existing overflow voice before a second hit can
+	# occupy the last weapon slot while the mixer still protects the onset.
+	if cue == WeaponCue.CONTACT and group.begins_with("rifle_"):
+		for i in mini(VOICES_PER_POOL, _voices.size()):
+			if _voice_groups[i] == group and _voices[i].playing:
+				if _play_borrowed_contact(group, point, gain):
+					return true
+				break
 	if _play(group, point, gain, -1, false, false, cue) != null:
 		return true
 	return cue == WeaponCue.CONTACT and _play_borrowed_contact(group, point, gain)
@@ -775,6 +784,7 @@ func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> b
 		voice.bus = _output_bus(LabAudioMix.Layer.WEAPON)
 	_started_frames[slot] = frame
 	_voice_groups[slot] = group
+	gain += float(stream.get_meta(&"lab_trim_db", 0.0))
 	if lab_mix != null:
 		gain += lab_mix.cue_trim_db(group)
 	_start_spatial_voice(voice, stream, point, gain)
