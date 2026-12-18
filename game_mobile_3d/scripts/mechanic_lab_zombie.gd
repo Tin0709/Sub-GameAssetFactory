@@ -98,7 +98,7 @@ const DEATH_TIER_INFLUENCE := 0.75
 const DEATH_ANGULAR_TO_LAB := 0.18
 const DEATH_AIR_ATTACK_ANGULAR_TO_LAB := 0.14
 const DEATH_FINISHER_ROLL_SPEED := 1.0
-const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/s².
+const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/sÂ².
 const SABRE_FINISHER_GRAVITY_HOLD := 0.30
 const SABRE_GROUND_FLOOR_LIMB_SHARE := 0.35
 const SABRE_FINISHER_FLOOR_LIMB_SHARE := 0.62
@@ -135,7 +135,7 @@ const SABRE_ROLL_RESPONSE_TIME := 0.10
 const DEATH_LANDING_ANGULAR_SPEED_LIMIT := 16.0
 const HEIGHT := 1.95
 const ADULT_RADIUS := 0.43
-# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360°
+# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360Â°
 # cone. The controller's generic engine sight defaults are broader.
 const LAB_SIGHT_RADIUS_SQUARED := 10.0 * 10.0
 const LAB_ELEVATED_SIGHT_HEIGHT_RATIO := 0.82
@@ -788,31 +788,39 @@ func _physics_process(delta: float) -> void:
 		and _defer_idle_floor_check(position_now, travel, settled)
 	if not _skipped_blocked_step and not resting:
 		var walking := in_lab and was_grounded and not pushed and controlled_time == delta and _gait_requested
-		if walking and is_on_wall():
-			_limit_peer_rebound(position_now, travel, delta)
-		# Only flat, raised Lab surfaces. Keep the base arena (Y=0), slides
-		# off curved supports and combat impulses on the regular solver.
-		var ledge_walk := walking and position_now.y > _live_capsule.radius and get_floor_normal().y > 0.999
-		# Short strides already get frequent contact updates. Only look up
-		# neighbors when crossing more than a third of a radius in one tick.
-		if ledge_walk and velocity.length_squared() * delta * delta > _live_capsule.radius * _live_capsule.radius / 9.0:
-			var step := velocity * delta
-			var spaced: Vector3 = get_parent().limit_ledge_step(position_now, step, _live_capsule.radius)
-			if spaced != step:
-				velocity = spaced / delta
-		_terrain_slide = false
-		move_and_slide()
-		if ledge_walk and global_position.distance_squared_to(position_now) > 0.015 * 0.015:
-			get_parent().record_ledge_step(global_position, _live_capsule.radius,
-				self if crowd and not _background_outside_view else null)
-		# Horizontal knockback can exhaust all slides against peers too.
-		# Recover only verified terrain support, including during the control lock.
-		if in_lab and velocity.y <= 0.0 and not is_on_floor():
-			_recover_crowd_floor()
-		_blocked_walk = crowd_walking and is_on_floor() and is_on_wall() \
-			and get_real_velocity().slide(Vector3.UP).length_squared() < BLOCKED_WALK_MAX_SPEED_SQUARED
-		if _blocked_walk or _blocking_zombie_id != 0:
-			_update_walk_blocker(destination)
+		_resolve_live_step(position_now, travel, delta, walking, crowd, in_lab, crowd_walking, destination)
+	_advance_live_pose(delta, travel, in_lab, crowd, was_grounded, pushed)
+
+func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, walking: bool,
+		crowd: bool, in_lab: bool, crowd_walking: bool, destination: Vector3) -> void:
+	if walking and is_on_wall():
+		_limit_peer_rebound(position_now, travel, delta)
+	# Only flat, raised Lab surfaces. Keep the base arena (Y=0), slides
+	# off curved supports and combat impulses on the regular solver.
+	var ledge_walk := walking and position_now.y > _live_capsule.radius and get_floor_normal().y > 0.999
+	# Short strides already get frequent contact updates. Only look up
+	# neighbors when crossing more than a third of a radius in one tick.
+	if ledge_walk and velocity.length_squared() * delta * delta > _live_capsule.radius * _live_capsule.radius / 9.0:
+		var step := velocity * delta
+		var spaced: Vector3 = get_parent().limit_ledge_step(position_now, step, _live_capsule.radius)
+		if spaced != step:
+			velocity = spaced / delta
+	_terrain_slide = false
+	move_and_slide()
+	if ledge_walk and global_position.distance_squared_to(position_now) > 0.015 * 0.015:
+		get_parent().record_ledge_step(global_position, _live_capsule.radius,
+			self if crowd and not _background_outside_view else null)
+	# Horizontal knockback can exhaust all slides against peers too.
+	# Recover only verified terrain support, including during the control lock.
+	if in_lab and velocity.y <= 0.0 and not is_on_floor():
+		_recover_crowd_floor()
+	_blocked_walk = crowd_walking and is_on_floor() and is_on_wall() \
+		and get_real_velocity().slide(Vector3.UP).length_squared() < BLOCKED_WALK_MAX_SPEED_SQUARED
+	if _blocked_walk or _blocking_zombie_id != 0:
+		_update_walk_blocker(destination)
+
+func _advance_live_pose(delta: float, travel: Vector3, in_lab: bool, crowd: bool,
+		was_grounded: bool, pushed: bool) -> void:
 	var held_pose := false
 	# A deferred retry has no new contacts, movement or footsteps. Keep the
 	# alert blend on the full clock, including the normal ragdoll sample below.
