@@ -110,25 +110,56 @@ func set_arena_bounds(bounds: Array[AABB]) -> void:
 	for box in bounds:
 		_drop_bounds.append(box.grow(DROP_CLEARANCE))
 
+func _resolve_release() -> void:
+	# A hand may already overlap cover. Project onto the nearest exposed
+	# face, excluding the underside and the seam between adjacent walls.
+	var best := INF
+	var result := _drop_center
+	for box in _drop_bounds:
+		if not box.has_point(_drop_center):
+			continue
+		for face in [Vector3.UP, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			var axis: int = face.abs().max_axis_index()
+			var point := _drop_center
+			point[axis] = box.end[axis] if face[axis] > 0 else box.position[axis]
+			var distance := point.distance_squared_to(_drop_center)
+			if distance >= best:
+				continue
+			var exposed := true
+			for other in _drop_bounds:
+				if other.has_point(point + face * 0.0001):
+					exposed = false
+					break
+			if exposed:
+				best = distance
+				result = point
+	_drop_center = result
+
 func _advance_drop(delta: float) -> void:
-	# Keep the original ballistic curve, integrating only the distance since
-	# the last draw. A wall can stop lateral travel without stopping the fall.
 	var next := _drop_center + _drop_axis * (1.45 * delta)
-	next.y -= delta * (1.45 + 10.0 * (2.0 * _drop_age + delta))
+	var speed := 1.45 + 20.0 * _drop_age
+	next.y = _drop_center.y - delta * (speed + 10.0 * delta)
 	for box in _drop_bounds:
 		if next.y >= box.end.y or next.x <= box.position.x or next.x >= box.end.x \
 				or next.z <= box.position.z or next.z >= box.end.z:
 			continue
-		if _drop_center.y >= box.end.y:
+		# The later horizontal entry plane determines the side hit at corners.
+		var side := -1
+		var edge := 0.0
+		var entry := 0.0
+		for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+			var boundary := clampf(_drop_center[axis], box.position[axis], box.end[axis])
+			if _drop_center[axis] > box.position[axis] and _drop_center[axis] < box.end[axis]:
+				continue
+			var time := delta * (boundary - _drop_center[axis]) / (next[axis] - _drop_center[axis])
+			if time >= entry:
+				entry = time
+				side = axis
+				edge = boundary
+		if side < 0 or _drop_center.y - entry * (speed + 10.0 * entry) >= box.end.y:
 			next.y = box.end.y
-		elif _drop_center.x <= box.position.x:
-			next.x = box.position.x
-		elif _drop_center.x >= box.end.x:
-			next.x = box.end.x
-		elif _drop_center.z <= box.position.z:
-			next.z = box.position.z
-		elif _drop_center.z >= box.end.z:
-			next.z = box.end.z
+		else:
+			next[side] = edge
 	_drop_center = next
 	_drop_center.y = maxf(DROP_CLEARANCE, _drop_center.y)
 	_drop_age += delta
@@ -171,6 +202,7 @@ func _process(delta: float) -> void:
 			_drop_pose = _old.global_transform if _old.visible else in_hand
 			_drop_center = _drop_pose * _parts.pivot
 			_drop_axis = _drop_pose.basis.x.normalized()
+			_resolve_release()
 			_drop_age = 0.0
 			_old.show()
 		_advance_drop(delta)
