@@ -409,6 +409,10 @@ func check_preset_trials() -> void:
 	var second := await retry_trial(lab, 5, true)
 	check(not first.is_empty() and first == second, "Two retries of A start with identical transforms, HP and skins")
 	lab = current_scene
+	select_action(lab, 2)
+	var matched := await retry_trial(lab, 6)
+	check(not matched.is_empty() and matched.actors == first.actors, "Matching A/B settings replay the same lineup")
+	lab = current_scene
 	var previous_hour: float = lab.showcase.hour
 	var previous_zoom: float = lab.camera.size
 	send_view_input()
