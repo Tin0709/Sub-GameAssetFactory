@@ -60,6 +60,23 @@ func exercise(w, picker: OptionButton) -> void:
 	check(blade.get_shader_parameter("sabre_sun") == Vector4.ZERO, "Disable reflection softening")
 	s._settings._undo_last()
 	check(spread.value == 1. and blade.get_shader_parameter("sabre_sun").w > 0., "Undo blade setting")
+	for k in range(2, 9):
+		picker.select(k)
+		picker.item_selected.emit(k)
+		await frames(2)
+		var face = s._survivors[k].meshes[0].get_active_material(0)
+		for h in [16.5, 12., 22., 7.]:
+			s.set_hour(h)
+			await frames(2)
+			var sky: Vector4 = face.get_shader_parameter("survivor_face_sky")
+			var key: Vector3 = w.get_node("Sun").global_basis.z
+			if h == 7. or h == 16.5:
+				check(sky.w > 0. and Vector3(sky.x, sky.y, sky.z).is_equal_approx(key), "Face sky follows key %d %s" % [k,h])
+			else:
+				check(sky == Vector4.ZERO, "Neutral sky wrap %d %s" % [k,h])
+		s.set_lighting_scale(&"actor_sun_return", 0.)
+		check(face.get_shader_parameter("survivor_face_sky") == Vector4.ZERO, "Disable sky wrap %d" % k)
+		s.set_lighting_scale(&"actor_sun_return", 1.)
 	player.scripted_input = true
 	s.set_hour(22.)
 	await frames(30)

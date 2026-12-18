@@ -1260,8 +1260,14 @@ func set_actor_ground_scale(value: float) -> void:
 	_world.showcase.set_lighting_scale(&"actor_ground_light", value)
 
 
+func _refresh_face_sky() -> void:
+	if _actor_ground_light != null and _world.player.get("primary_ready") == true:
+		_actor_ground_light.set_face_sky(_profile.survivor_sky_wrap)
+
+
 func refresh_actor_ground_settings() -> void:
 	_update_actor_ground_light(_world.showcase.hour)
+	_refresh_face_sky()
 	_update_player_pool(_world.showcase.hour)
 	_update_actor_fixture_source()
 	_refresh_settings()
@@ -1295,7 +1301,6 @@ func _update_actor_ground_light(hour: float) -> void:
 	if sun_gain > 0. and _profile.actor_side_daylight_by_hour != null:
 		lateral = DayNight.sample_curve(_profile.actor_side_daylight_by_hour, hour / 24., 0.)
 	_actor_ground_light.set_sun_gain(sun_gain, hour, lateral)
-	_actor_ground_light.set_face_sky(_profile.survivor_sky_wrap)
 	var lift := _profile.actor_sun_return_lift
 	_actor_ground_light.sun_return_lift = clampf(lift, 0., .65) if sun_gain > 0. and is_finite(lift) else 0.
 	_actor_ground_light.set_power(power)
@@ -1435,6 +1440,8 @@ func refresh() -> void:
 		env.ambient_light_color = Profile.moon_light_color(env.ambient_light_color, _profile.moon_sky_rgb, moon)
 	if _world.ambient != null:
 		_world.ambient.refresh()
+	# Resolve the new key direction and ambient energy before sampling a time jump.
+	_refresh_face_sky()
 	# Keep the native fallback in the same density range as the spatial mist across the day.
 	var fog_gain := 1.
 	if quality == Quality.ESSENTIAL and _profile.spatial_mist:

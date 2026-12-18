@@ -128,7 +128,7 @@ func _follow_pose() -> void:
 	# coordinates so the diffuse sources stay on their surfaces during jumps.
 	var pose: Vector3 = _world.presentation.player_position()
 	global_position = Vector3(pose.x, 0., pose.z)
-	if _skin_gain > 0.:
+	if _skin_gain > 0. or _face_sky.w > 0.:
 		_sync_skin_return()
 
 
@@ -140,17 +140,21 @@ func set_skin_gain(value: float) -> void:
 # Share the biome's daylight window, quality gate and sun return slider.
 # Use sky luminance for a broad neutral return on backlit face planes.
 func set_face_sky(weight: float) -> void:
-	_face_sky = Vector4.ZERO
+	_face_sky = _sample_face_sky(weight)
+	if _face_sky != _face_bound and not _skin_materials.is_empty():
+		_sync_skin_return()
+
+
+func _sample_face_sky(weight: float) -> Vector4:
 	if _sun_gain <= 0. or not is_finite(weight) or weight <= 0. or not _sun.is_visible_in_tree():
-		return
+		return Vector4.ZERO
 	var env := _world_environment.environment
 	var sky := env.ambient_light_color.srgb_to_linear()
 	var energy := Vector3(sky.r, sky.g, sky.b).dot(LUMA) * env.ambient_light_energy
 	var axis := _sun.global_basis.z
 	var gain := minf(.11, energy * _sun_gain * clampf(weight, 0., 1.))
 	gain *= smoothstep(0., .3, axis.y) * smoothstep(0., .25, _sun.light_energy)
-	if gain > 0.:
-		_face_sky = Vector4(axis.x, axis.y, axis.z, gain)
+	return Vector4(axis.x, axis.y, axis.z, gain) if gain > 0. else Vector4.ZERO
 
 
 func _sync_skin_return() -> void:
@@ -176,13 +180,15 @@ func _sync_skin_return() -> void:
 	var base: float = _world.presentation.player_position().y if amount != Vector3.ZERO else 0.
 	if not changed and _face_sky == _face_bound and amount.is_equal_approx(_skin_bound) and is_equal_approx(base, _skin_base):
 		return
+	var send_lamp := changed or not amount.is_equal_approx(_skin_bound) or not is_equal_approx(base, _skin_base)
 	var send_sky := changed or _face_sky != _face_bound
 	_face_bound = _face_sky
 	_skin_bound = amount
 	_skin_base = base
 	for mat in _skin_materials:
-		mat.set_shader_parameter("survivor_lamp_return", amount * float(mat.get_meta("survivor_lamp_wrap")))
-		mat.set_shader_parameter("player_probe_base", base)
+		if send_lamp:
+			mat.set_shader_parameter("survivor_lamp_return", amount * float(mat.get_meta("survivor_lamp_wrap")))
+			mat.set_shader_parameter("player_probe_base", base)
 		if send_sky:
 			var sky := _face_sky
 			sky.w *= float(mat.get_meta("survivor_sky_wrap", 0.))
@@ -197,6 +203,7 @@ func set_sun_gain(gain: float, hour: float, lateral := 0.) -> void:
 	if previous > 0. and _side_daylight == 0. and _side_gain == 0.:
 		_clear_side_lights()
 	if _sun_gain == 0.:
+		_face_sky = Vector4.ZERO
 		_sampled_hour = INF
 		_sun_return.fill(Vector3.ZERO)
 
