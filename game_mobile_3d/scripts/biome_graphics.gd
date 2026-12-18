@@ -34,6 +34,7 @@ var _noon := _palette.sample(12.)
 var _cycle := false
 var _fog_enabled := true
 var _profile_index := 0
+var _switch_backdrop: MeshInstance3D
 var _choices: Array[Profile] = []
 var _settings_status: Label
 var _settings_preset: OptionButton
@@ -946,12 +947,41 @@ func apply_recipe_selection(selection: Dictionary) -> void:
 func set_profile(profile: Profile) -> void:
 	if profile == null or profile.use_forest_reference:
 		return
+	var switching := _profile != null and _profile != profile
 	_profile = profile
 	var slot := _choices.find(profile)
 	if slot >= 0:
 		_profile_index = slot
 	refresh()
 	_release_effects_outside_budget()
+	if switching and _mobile_renderer:
+		_sync_switch_backdrop()
+
+# Mobile fog displays the previous solid background on the first frame.
+# Draw at reverse-Z far depth only for that frame, matching the distant terrain tint.
+func _sync_switch_backdrop() -> void:
+	var camera := _world.get_node("Camera3D") as Camera3D
+	var env: Environment = _world.get_node("WorldEnvironment").environment
+	if not camera.is_current() or camera.projection != Camera3D.PROJECTION_ORTHOGONAL \
+			or env.background_mode != Environment.BG_COLOR or not env.fog_enabled \
+			or not is_zero_approx(env.fog_sky_affect) or not is_equal_approx(env.background_energy_multiplier, 1.):
+		return
+	if not is_instance_valid(_switch_backdrop):
+		_switch_backdrop = MeshInstance3D.new()
+		_switch_backdrop.mesh = QuadMesh.new()
+		_switch_backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_switch_backdrop.ignore_occlusion_culling = true
+		var mat = ShaderMaterial.new()
+		mat.shader = Shader.new()
+		mat.shader.code = "shader_type spatial; render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never; uniform vec3 tint; void vertex(){POSITION = vec4(VERTEX.xy*2.0,0.0,1.0);} void fragment(){ALBEDO = tint;}"
+		_switch_backdrop.material_override = mat
+		camera.add_child(_switch_backdrop)
+		_switch_backdrop.position.z = -(camera.near + camera.far) * .5
+	var c := env.background_color.srgb_to_linear().srgb_to_linear()
+	(_switch_backdrop.material_override as ShaderMaterial).set_shader_parameter("tint", Vector3(c.r, c.g, c.b))
+	_switch_backdrop.show()
+	if not RenderingServer.frame_post_draw.is_connected(_switch_backdrop.hide):
+		RenderingServer.frame_post_draw.connect(_switch_backdrop.hide, CONNECT_ONE_SHOT)
 
 func set_quality(value: Quality) -> void:
 	if value == quality or value < Quality.ESSENTIAL or value > Quality.FULL:
