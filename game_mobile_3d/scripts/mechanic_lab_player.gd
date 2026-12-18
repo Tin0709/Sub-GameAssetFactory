@@ -463,7 +463,23 @@ func movement_measurements() -> Dictionary:
 		report.jump_physics.peak_m = jump_height + TAKEOFF_LIFT
 	return report
 
+# Track intent throughout flight, not just on the touchdown tick.
+const HIGH_FALL_METRES := 3.333
+var _vertical_jump := false
+var _high_drop := false
+var act_landing := false
+
+func _landing_finished(moving_release: bool, duration: float) -> bool:
+	if not act_landing:
+		return super._landing_finished(moving_release, duration)
+	# A moving high drop still shows compression before the gait takes over.
+	return _jump_time >= 1.0 - 0.000001 or (moving_release and _jump_time >= 0.18)
+
 func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
+	if _jump_stage == "JumpTakeoff" and _jump_time == 0.0:
+		_vertical_jump = current_speed < 0.05
+	if not intent.is_zero_approx() or Vector2(velocity.x, velocity.z).length() > 0.05:
+		_vertical_jump = false
 	_leave_crowd_support(delta, intent)
 	var free_descent := _needs_crowd_descent(delta, intent)
 	var stepping := false
@@ -549,6 +565,7 @@ func _move_actor(delta: float, intent: Vector2, allow_step: bool) -> bool:
 		_clear_crowd_slide()
 	if stepping and not _auto_step.active and is_on_floor():
 		velocity.y = minf(0.0, velocity.y)
+	_high_drop = _airborne_peak_height - global_position.y > HIGH_FALL_METRES
 	return stepping and _auto_step.active
 
 func _needs_crowd_descent(delta: float, intent: Vector2) -> bool:
@@ -759,6 +776,9 @@ func _pick_crowd_slide() -> void:
 	_crowd_slide_left = short_reach if best.is_zero_approx() else CROWD_SLIDE_REACH
 
 func reset_actor() -> void:
+	_vertical_jump = false
+	_high_drop = false
+	act_landing = false
 	# Defeat and repositioning terminate the action, unlike a focus change.
 	if rifle != null:
 		rifle.release()
@@ -1093,6 +1113,12 @@ func begin_gauntlet_landing() -> void:
 		animation_player.seek(combo.time, true)
 
 func _animate(delta: float) -> void:
+	if _jump_stage != "JumpLanding" or not _grounded or combo.active() or not review_clip.is_empty():
+		act_landing = false
+	elif _jump_time == 0.0:
+		act_landing = (_vertical_jump or _high_drop) and hybrid_motion != null and hybrid_motion.streams.has("LabLanding")
+	if _grounded:
+		_vertical_jump = false
 	if not _grounded and combo.phase == &"air_attack" and combo.buffer_until >= 0.0:
 		# A queued ground strike must not start after walking off the support.
 		combo.buffer_until = -1.0
