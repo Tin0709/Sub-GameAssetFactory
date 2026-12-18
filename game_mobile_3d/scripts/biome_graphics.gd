@@ -1215,6 +1215,9 @@ func _update_actor_ground_light(hour: float) -> void:
 	if quality != Quality.ESSENTIAL and _world.look.stage == 2 and _world.view_mode == "gameplay":
 		power = DayNight.sample_curve(curve, hour / 24., 0.)
 		power *= lerpf(1., _profile.actor_ground_light_cloudy_scale, weather_weight)
+		if curve != null and quality == Quality.FULL and weather_weight > 0. and _profile.actor_cloud_floor_by_hour != null:
+			var floor_gain := DayNight.sample_curve(_profile.actor_cloud_floor_by_hour, hour / 24., 0.)
+			power = maxf(power, clampf(floor_gain, 0., .85) * weather_weight)
 		power *= _world.showcase._lighting_scale(&"actor_ground_light")
 	var sun_gain := 0.
 	if power > 0. and quality == Quality.FULL and _profile.actor_sun_return_by_hour != null:
