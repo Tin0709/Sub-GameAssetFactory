@@ -59,6 +59,10 @@ var _skin_bound := Vector3.INF
 var _skin_base := INF
 var _face_sky := Vector4.ZERO
 var _face_bound := Vector4.ZERO
+var _cover_strength := 0.
+var _cover_origin := Vector3.INF
+var _cover_target := 0.
+var _cover := 0.
 var _pool_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 var _fixture_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 
@@ -139,10 +143,34 @@ func set_skin_gain(value: float) -> void:
 
 # Share the biome's daylight window, quality gate and sun return slider.
 # Use sky luminance for a broad neutral return on backlit face planes.
-func set_face_sky(weight: float) -> void:
+func set_face_sky(weight: float, cover_strength := 0.) -> void:
 	_face_sky = _sample_face_sky(weight)
-	if _face_sky != _face_bound and not _skin_materials.is_empty():
+	_cover_strength = clampf(cover_strength, 0., 1.) if is_finite(cover_strength) else 0.
+	if not _skin_materials.is_empty():
 		_sync_skin_return()
+
+
+# A five-direction estimate of nearby solid cover at eye level. Reuse the
+# terrain grid, independent of visual cutaways and movement-only colliders.
+const SKY_RAYS := [Vector3(0,5,0), Vector3(5,5,0), Vector3(-5,5,0), Vector3(0,5,5), Vector3(0,5,-5)]
+
+func _update_face_cover(sole: Vector3, delta: float) -> void:
+	if _face_sky.w <= 0. or _cover_strength <= 0. or _skin_materials.is_empty():
+		_cover_origin = Vector3.INF
+		return
+	var travel := sole.distance_squared_to(_cover_origin)
+	if travel >= .04:
+		_cover_origin = sole
+		var eye := sole + Vector3.UP * 1.65
+		var blocked := 0
+		for ray: Vector3 in SKY_RAYS:
+			if _world.geometry.terrain_blocks_segment(eye, eye + ray):
+				blocked += 1
+		_cover_target = float(blocked) / SKY_RAYS.size()
+	if travel > 8. or absf(_cover_target - _cover) < .001:
+		_cover = _cover_target
+	elif delta > 0.:
+		_cover = lerpf(_cover, _cover_target, 1. - exp(-delta / .105))
 
 
 func _sample_face_sky(weight: float) -> Vector4:
@@ -169,7 +197,13 @@ func _sync_skin_return() -> void:
 			if mat != null and mat.has_meta("survivor_lamp_wrap") and mat.get_meta("survivor_index") == slot:
 				_skin_materials.append(mat)
 	if _skin_materials.is_empty():
+		_cover_origin = Vector3.INF
 		return
+	var face := _face_sky
+	if face.w > 0. and _cover_strength > 0.:
+		if not _cover_origin.is_finite():
+			_update_face_cover(_world.player.global_position, 0.)
+		face.w *= 1. - _cover * _cover_strength
 	var amount := Vector3.ZERO
 	if _skin_gain > 0. and _player_pool_gain > 0. and is_instance_valid(_player_pool) and _player_pool.visible:
 		var lamp := _player_pool.light_color.srgb_to_linear()
@@ -179,10 +213,10 @@ func _sync_skin_return() -> void:
 			amount = tint * (minf(.085, .32 * _skin_pool.dot(LUMA)) * _skin_gain / y)
 	var base: float = _world.presentation.player_position().y if amount != Vector3.ZERO else 0.
 	var send_lamp := changed or not amount.is_equal_approx(_skin_bound) or not is_equal_approx(base, _skin_base)
-	var send_sky := changed or _face_sky != _face_bound
+	var send_sky := changed or face != _face_bound
 	if not send_lamp and not send_sky:
 		return
-	_face_bound = _face_sky
+	_face_bound = face
 	if send_lamp:
 		_skin_bound = amount
 		_skin_base = base
@@ -191,7 +225,7 @@ func _sync_skin_return() -> void:
 			mat.set_shader_parameter("survivor_lamp_return", amount * float(mat.get_meta("survivor_lamp_wrap")))
 			mat.set_shader_parameter("player_probe_base", base)
 		if send_sky:
-			var sky := _face_sky
+			var sky := face
 			sky.w *= float(mat.get_meta("survivor_sky_wrap", 0.))
 			mat.set_shader_parameter("survivor_face_sky", sky)
 
@@ -468,6 +502,7 @@ func _physics_process(delta: float) -> void:
 	var sole: Vector3 = _world.player.global_position
 	var reset := not _last.is_finite() or sole.distance_squared_to(_last) > 8.
 	_last = sole
+	_update_face_cover(sole, delta)
 	# The drawn lamp may still be at the previous interpolated pose. Calculate
 	# the same overhead clearance at the physics pose used by both floor taps.
 	var pool_origin := Vector3.ZERO

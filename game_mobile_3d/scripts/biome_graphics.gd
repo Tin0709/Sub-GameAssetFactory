@@ -1262,7 +1262,7 @@ func set_actor_ground_scale(value: float) -> void:
 
 func _refresh_face_sky() -> void:
 	if _actor_ground_light != null and _world.player.get("primary_ready") == true:
-		_actor_ground_light.set_face_sky(_profile.survivor_sky_wrap)
+		_actor_ground_light.set_face_sky(_profile.survivor_sky_wrap, _profile.survivor_sky_cover)
 
 
 func refresh_actor_ground_settings() -> void:

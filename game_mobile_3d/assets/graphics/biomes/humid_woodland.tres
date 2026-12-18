@@ -268,6 +268,7 @@ lantern_terrain_shadow = 0.86
 actor_player_pool_return = 0.5
 survivor_lamp_wrap = 1.0
 survivor_sky_wrap = 0.72
+survivor_sky_cover = 0.8
 sabre_sun_spread = 0.38
 actor_lamp_spread = 0.85
 actor_lamp_side_return = 0.95

@@ -219,6 +219,7 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Warm diffuse return on skin and eyes of outfits with a classified material atlas.
 @export_range(0., 1., .01) var survivor_lamp_wrap := 0.
 @export_range(0., 1., .01) var survivor_sky_wrap := 0.
+@export_range(0., 1., .01) var survivor_sky_cover := 0.
 @export_range(0., 1., .01) var sabre_sun_spread := 0.
 ## Optional late-sun highlight shoulder for the existing actor shader. Zero keeps the daylight curve.
 @export var actor_sunset_sun_shoulder_by_hour: Curve

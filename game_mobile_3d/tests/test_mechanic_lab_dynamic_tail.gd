@@ -139,6 +139,34 @@ func run() -> void:
 	audio.clear_weapon_cues()
 	for i in range(Sound.FLIGHT_POOL * Sound.VOICES_PER_POOL, audio._voices.size()):
 		check(not audio._voices[i].playing and audio._voices[i].stream == null, "flight bank returned on switch")
+	audio.reset()
+	audio.queue_crossbow_samples(Sound._research_root())
+	var bolts: Array[Node3D] = []
+	for i in Sound.VOICES_PER_POOL:
+		var bolt := Node3D.new()
+		root.add_child(bolt)
+		bolt.position = POINT + Vector3.RIGHT * i
+		bolts.append(bolt)
+	audio.start_projectile_flight(bolts[0], &"crossbow_flight")
+	var active := audio._flight_targets.find_key(bolts[0]) as AudioStreamPlayer3D
+	check(active != null, "original crossbow flight starts")
+	for i in 2:
+		audio._play_weapon_cue(launch, POINT, -11, Sound.WeaponCue.LAUNCH)
+		audio._play_weapon_cue(impact, POINT, -15, Sound.WeaponCue.CONTACT)
+	check(audio._voice_groups.count(impact) == 2, "two confirmed hits before switch")
+	audio.clear_weapon_cues()
+	check(audio._voice_groups.count(impact) == 2, "switch keeps both confirmed impacts while flight bank has room")
+	for i in range(1, bolts.size()):
+		audio.start_projectile_flight(bolts[i], &"crossbow_flight")
+	check(audio._flight_targets.size() == bolts.size(), "return borrowed capacity on demand")
+	bolts[0].position += Vector3.FORWARD
+	audio._physics_process(0.0)
+	check(active != null and active.playing and active.global_position == bolts[0].position,
+		"the first bolt retains its moving voice through both switches")
+	for bolt in bolts:
+		audio.stop_projectile_flight(bolt)
+		bolt.free()
+	check(audio._flight_targets.is_empty(), "all three flights released")
 	AudioServer.remove_bus_effect(bus, 0)
 	audio.free()
 	camera.free()
