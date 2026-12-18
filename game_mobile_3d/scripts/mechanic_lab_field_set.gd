@@ -52,8 +52,9 @@ func _shot_mix(label: String) -> AudioStreamWAV:
 			if stream != null:
 				# Leave a quarter of the burst interval before the third shot
 				# reuses the first tail voice. The last shot still rings out.
-				if profiles[label].has("burst"):
-					space.set_meta(&"lab_release_seconds", minf(0.070, 45.0 / float(profiles[label].burst.bpm)))
+				var bpm := float(profiles[label].get("burst", {}).get("bpm", 0.0))
+				if bpm > 0.0:
+					space.set_meta(&"lab_release_seconds", minf(0.070, 0.75 * 60.0 / bpm))
 				stream.set_meta(&"lab_space", space)
 				Reflections.prepare(stream)
 	if stream == null:

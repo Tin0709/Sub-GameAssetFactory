@@ -1613,8 +1613,6 @@ func _play_space(space: AudioStreamWAV, point: Vector3, gain: float, bus: String
 	if _space_previous != null and _space_previous.playing:
 		_space_fade = create_tween().set_ignore_time_scale(true)
 		var duration := float(_space_previous.stream.get_meta(&"lab_release_seconds", 0.070))
-		if duration < 0.070:
-			_space_fade.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 		_space_fade.tween_method(_fade_space.bind(_space_previous, _space_previous.volume_db), 1.0, 0.001, duration)
 		_space_fade.tween_callback(_space_previous.stop)
 
