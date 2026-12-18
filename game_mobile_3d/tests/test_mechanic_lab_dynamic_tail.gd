@@ -127,6 +127,18 @@ func run() -> void:
 		audio.set_enabled(false, POINT)
 		check(not audio._space_current.playing and not audio._space_previous.playing, label + " mute")
 		audio.set_enabled(true, POINT)
+	# Force three paired events before the mixer can advance.
+	audio.reset()
+	var launch := Field.sound_group("Copper", "shoot")
+	var impact := Field.sound_group("Copper", "flesh_hit")
+	for i in 3:
+		check(audio._play_weapon_cue(launch, POINT, -11, Sound.WeaponCue.LAUNCH), "catch-up launch")
+		check(audio._play_weapon_cue(impact, POINT, -15, Sound.WeaponCue.CONTACT), "catch-up hit")
+	check(audio._voice_groups.count(launch) == 3 and audio._voice_groups.count(impact) == 3, "six independent onsets")
+	check(audio._voices.size() <= (Sound.FLIGHT_POOL + 1) * Sound.VOICES_PER_POOL, "bounded shared bank")
+	audio.clear_weapon_cues()
+	for i in range(Sound.FLIGHT_POOL * Sound.VOICES_PER_POOL, audio._voices.size()):
+		check(not audio._voices[i].playing and audio._voices[i].stream == null, "flight bank returned on switch")
 	AudioServer.remove_bus_effect(bus, 0)
 	audio.free()
 	camera.free()
