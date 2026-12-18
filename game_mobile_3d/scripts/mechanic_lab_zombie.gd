@@ -1126,7 +1126,12 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 						var tangent := Vector3.UP.cross(get_wall_normal()).normalized()
 						var requested := travel.dot(tangent)
 						var moved := signf(requested) * motion.dot(tangent)
-						stride_speed = maxf(stride_speed, minf(moved, absf(requested)) * 0.50)
+						var along_wall := minf(moved, absf(requested))
+						stride_speed = maxf(stride_speed, along_wall * 0.50)
+						# The wall absorbs forward input. Use only intentional
+						# tangent progress for the same footfall and dust cue.
+						if along_wall >= MIN_WALL_PROGRESS_SPEED and step_audio.has_connections():
+							play_steps = true
 				delta *= maxf(stride_speed / speed, 0.0)
 			elif expressive:
 				# Keep the animated stance proportional to distance moved, including
