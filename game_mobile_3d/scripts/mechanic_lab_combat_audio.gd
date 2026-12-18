@@ -790,6 +790,8 @@ func _play_borrowed_contact(group: StringName, point: Vector3, gain: float) -> b
 	if lab_mix != null:
 		gain += lab_mix.cue_trim_db(group)
 	_start_spatial_voice(voice, stream, point, gain)
+	if voice.playing:
+		weapon_voice_started.emit(group)
 	return true
 
 func _idle_contact_slot(pool: int) -> int:
