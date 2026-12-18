@@ -70,6 +70,8 @@ func check_drop_path() -> void:
 			# Leave the top after 0.225 s. Only the last 75 ms are free fall.
 			[Vector3(-0.53625, 1.7, -3), Vector3.RIGHT, Vector3(-0.10125, 1.03375, -3)],
 			[Vector3(-0.53625, 1.09, -3), Vector3.RIGHT, Vector3(-0.10125, 1.03375, -3)],
+			[Vector3(-2, 1.7, -2.23625), Vector3.BACK, Vector3(-2, 1.03375, -1.80125)],
+			[Vector3(-2, 1.7, -3.76375), Vector3.FORWARD, Vector3(-2, 1.03375, -4.19875)],
 			[Vector3(-0.42, 1.7, -3), Vector3.RIGHT, Vector3(0.015, 0.365, -3)],
 			[Vector3(-3.5, 1.7, -4.2), Vector3.LEFT, Vector3(-3.66, 0.365, -4.2)],
 			[Vector3(-3.71, 1.7, -4.2), Vector3.LEFT, Vector3(-3.66, 0.365, -4.2)],
@@ -81,7 +83,7 @@ func check_drop_path() -> void:
 			v.clear()
 			var start: Vector3 = sample[0]
 			var heading: Vector3 = sample[1]
-			var axes := Basis(Vector3.UP, PI if heading.x < 0.0 else 0.0)
+			var axes := Basis(Vector3.UP, atan2(-heading.z, heading.x))
 			v._old.global_transform = Transform3D(axes, start - axes * v._parts.pivot)
 			v._old.show()
 			v._previous = 0.48
