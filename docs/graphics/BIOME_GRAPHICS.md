@@ -655,3 +655,9 @@ Trên Mobile với camera trực giao, nền màu đặc và sương bật, khi 
 Trong preset biome, `sabre_sun_spread` đặt mức làm dịu tối đa cho lưỡi Sabre đã xác minh bằng bản đồ vật liệu. Forest dùng 0,18 và Humid Woodland dùng 0,38. Để 0 nếu map mới cần giữ nguyên phản xạ gốc. Không cần bake. Thanh **Dịu phản nắng trên kiếm** điều chỉnh từ 0 đến 100% mức này. Preset lưu trước phiên bản 285 giữ mức 0 khi tải lại.
 
 Thử xoay nhân vật lúc 7 giờ và 15 giờ. Shader tăng độ nhám ở vùng kim loại gần hướng phản chiếu nắng trên camera trực giao. Độ nhám đó cũng ảnh hưởng phản xạ từ các nguồn sáng khác trên cùng điểm ảnh. Giữa trưa và ban đêm giữ nguyên. Kiểm tra Undo, đổi biome và lưu tải bằng `res://tests/test_portable_skin.gd`.
+
+### Ánh trời trên da và mắt khi ngược nắng
+
+Map nhập có rig Overworld dùng `survivor_sky_wrap` của biome. Humid Woodland dùng 0,72. Meadow mặc định 0. Trong chế độ Đầy đủ, ánh bù dùng chung đường cong và thanh **Nắng hắt vào vùng râm**. Tắt **Ánh hắt từ nền** cũng tắt phần bù này. Hướng nắng và độ sáng môi trường được lấy sau khi áp dụng giờ và thời tiết. Không cần thêm dữ liệu bake.
+
+Thử Jade đến Reid lúc 7 giờ, xoay từ ngược nắng sang thuận nắng. So ở 16 giờ 30 rồi nhảy sang giữa trưa và ban đêm. Chỉ mặt da và mắt nghiêng khỏi nắng được bù theo độ sáng của trời. Phép xấp xỉ hướng này chưa đo riêng lượng trời nhìn thấy từ mỗi điểm dưới mái. Forest tiếp tục dùng trường ánh sáng theo vị trí của Forest.
