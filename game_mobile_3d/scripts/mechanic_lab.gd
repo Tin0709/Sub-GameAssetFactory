@@ -3864,17 +3864,17 @@ func _aerial_wave_support(support: Dictionary, serial: int) -> Dictionary:
 	var landing_cap := support.get("receiver") as StaticBody3D
 	if landing_cap != null and landing_cap.is_queued_for_deletion():
 		return {}
+	# A queued shockwave may outlive a change of cover. Check the saved
+	# landing and the segment to the old burst against the current arena.
+	var start: Vector3 = support.position + support.normal * 0.12
+	if _ground_path_blocked(start, support.position + support.normal * 0.04):
+		return {}
 	# The original cue can overrun the floor or point into a wall. The sampled
 	# ground burst already accounts for the wall and can share its valid contact.
 	var body := instance_from_id(_slam_burst_receiver_id) as CollisionObject3D if _slam_burst_receiver_id != 0 else null
 	var contact := _ground_surface_contact(body, _slam_burst_point, _slam_burst_normal)
 	if contact.is_empty():
 		return support
-	# A queued shockwave may outlive a change of cover. Check the saved
-	# landing and the segment to the old burst against the current arena.
-	var start: Vector3 = support.position + support.normal * 0.12
-	if _ground_path_blocked(start, support.position + support.normal * 0.04):
-		return {}
 	var end: Vector3 = contact.position + contact.normal * 0.12
 	if not start.is_equal_approx(end) and _ground_path_blocked(start, end):
 		return support
