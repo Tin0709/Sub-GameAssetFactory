@@ -32,7 +32,10 @@ func set_phase_sky(value:bool)->void:
  phase_sky=value;refresh(true)
 func setup(world:Node3D)->void:
  level=world;process_priority=30
- if RenderingServer.get_current_rendering_method()!="mobile"or RenderingServer.get_rendering_device()==null or not level.showcase.private_primary:return
+ if not level.showcase.private_primary:
+  set_process(false)
+  return
+ if RenderingServer.get_current_rendering_method()!="mobile"or RenderingServer.get_rendering_device()==null:return
  if ResourceLoader.exists(PATH):
   cache=load(PATH)
   cache_ready=cache.get_meta("scope","")=="Original GAF actor incident field; not MD2 radiance" and cache.get_meta("source_runtime_sha256","")==FileAccess.get_sha256(level.map_layout_path) and context_matches() and field.initialize(cache)

@@ -5744,7 +5744,7 @@ func _update_glass_zoom(portable: Node3D = null, profile = _biome_profile) -> vo
 	var target := roundi(LampMasks.STEPS * weight * clampf(_lighting_scale(&"lamp_highlights"), 0., 1.)) if profile != null and profile.lamp_highlight_compression > 0. else 0
 	if _glass_banks.is_empty() and (profile == null or profile.lamp_highlight_compression <= 0.):
 		return
-	if portable != null:
+	if portable != null and not (is_instance_valid(_kai_skin) and _kai_skin.visible):
 		for mat in portable._emission_materials:
 			_set_glass_mask(mat, target, .24)
 	elif is_instance_valid(_kai_skin) and _kai_skin.visible and _kai_skin._lantern != null:

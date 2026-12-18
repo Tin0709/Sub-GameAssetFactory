@@ -78,7 +78,7 @@ func setup(world: Node3D) -> void:
 			return
 	for row: Array in world.look.actor_materials:
 		var mesh: MeshInstance3D = row[0]
-		if mesh is MeshInstance3D and not _receivers.has(mesh):
+		if mesh is MeshInstance3D and (mesh.layers & 1) != 0 and not _receivers.has(mesh):
 			_receivers.append(mesh)
 	if _receivers.is_empty():
 		return
@@ -110,7 +110,8 @@ func set_power(power: float) -> void:
 	else:
 		RenderingServer.frame_pre_draw.disconnect(_follow_pose)
 		_skin_pool = Vector3.ZERO
-		_sync_skin_return()
+		if _skin_slot >= 0:
+			_sync_skin_return()
 		_clear_side_lights()
 		for light in _spots:
 			light.hide()
@@ -178,6 +179,8 @@ func set_fixture_source(source: OmniLight3D, gain: float) -> void:
 
 func set_player_pool(source: OmniLight3D, gain: float, spread := 0., side_return := 0.) -> void:
 	_player_pool = source
+	if source == null:
+		_skin_pool = Vector3.ZERO
 	_player_pool_gain = clampf(gain, 0., 1.) if is_finite(gain) else 0.
 	_lamp_spread = clampf(spread, 0., 1.) if is_finite(spread) and _player_pool_gain > 0. else 0.
 	_side_gain = _lamp_spread * clampf(side_return, 0., 1.) if is_finite(side_return) else 0.
@@ -302,7 +305,7 @@ func register_meshes(meshes: Array[MeshInstance3D]) -> void:
 	if not supported:
 		return
 	for mesh in meshes:
-		if not _receivers.has(mesh):
+		if (mesh.layers & 1) != 0 and not _receivers.has(mesh):
 			_receivers.append(mesh)
 			mesh.set_layer_mask_value(20, is_physics_processing())
 
@@ -477,7 +480,7 @@ func _physics_process(delta: float) -> void:
 			color /= maxf(maxf(color.x, color.y), color.z)
 			var receiver_weight: float = (1. - smoothstep(.55, 2.20, sole.y - ground.y)) * target.get("gain", 1.)
 			power = _power * receiver_weight
-			if _skin_gain > 0. and _player_pool_gain > 0.:
+			if _skin_slot >= 0 and _player_pool_gain > 0.:
 				skin_pool += _pool_return[i] * (.5 * receiver_weight)
 			var local_return := _fixture_return[i] if _fixture_gain > 0. or _player_pool_gain > 0. else Vector3.ZERO
 			var bounced := (local_return + _sun_return[i]) * receiver_weight
@@ -520,5 +523,5 @@ func _physics_process(delta: float) -> void:
 		if light.light_energy < .001:
 			light.light_energy = 0.
 		light.visible = light.light_energy > 0.
-	if _skin_gain > 0.:
+	if _skin_slot >= 0:
 		_skin_pool = skin_pool if reset else _skin_pool.lerp(skin_pool, blend)
