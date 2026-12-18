@@ -615,7 +615,7 @@ func check_survivors(world: Node, picker: OptionButton, body: MeshInstance3D, we
 				if proxy != null:
 					var hidden := proxy.get_surface_override_material(0).next_pass as ShaderMaterial
 					var relief: Vector2 = hidden.get_shader_parameter("night_relief")
-					check(relief == world.canopy_player_cue.night_relief and relief.x == 1.,
+					check(relief == world.canopy_player_cue.night_relief and is_equal_approx(relief.x, 1.),
 						character + " initializes night shading even when switched on a paused clock")
 		if shared != null:
 			var image := shared.get_image()
