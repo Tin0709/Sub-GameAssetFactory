@@ -640,7 +640,9 @@ func check_survivor_lamp(world: Node, skin: Node) -> void:
 	var floor_light: Vector4 = mat.get_shader_parameter("kai_ground_bounce")
 	var energy: float = s._player_light.light_energy
 	check(full.x > full.y and full.y > 0., "Warmth follows the lit floor")
+	slider.drag_started.emit()
 	slider.value = .5
+	slider.drag_ended.emit(true)
 	var half_gain: Vector3 = mat.get_shader_parameter("survivor_lamp_return")
 	check(half_gain.is_equal_approx(full * .5), "Paused slider updates the skin independently")
 	s._settings._undo_last()
