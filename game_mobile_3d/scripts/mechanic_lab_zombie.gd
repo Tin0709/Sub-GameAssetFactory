@@ -1016,14 +1016,15 @@ func _update_walk_blocker(destination: Vector3) -> void:
 	var previous_blocker := _blocking_zombie_id
 	var previous_peer := _blocking_peer_id
 	var previous_pack := _other_walk_blockers
+	var had_pack := not previous_pack.is_empty()
 	var previous_repeats := _packed_repeats
 	_packed_repeats = 0
-	var was_single := previous_blocker != 0 and previous_peer == 0 and _other_walk_blockers.is_empty()
+	var was_single := previous_blocker != 0 and previous_peer == 0 and not had_pack
 	_stationary_single = false
 	_blocking_zombie_id = 0
 	_blocking_peer_id = 0
 	_repeated_blocking_pair = false
-	if not _other_walk_blockers.is_empty():
+	if had_pack:
 		_other_walk_blockers = _spare_walk_blockers
 		_other_walk_blockers.clear()
 		_spare_walk_blockers = previous_pack
@@ -1070,7 +1071,7 @@ func _update_walk_blocker(destination: Vector3) -> void:
 			var center := global_position + Vector3.UP * _live_capsule.radius
 			_stationary_single = not _sight_ray_clear(center, center + side) \
 				and not _sight_ray_clear(center, center - side)
-	var same_pack := not previous_pack.is_empty() and previous_blocker == _blocking_zombie_id \
+	var same_pack := had_pack and previous_blocker == _blocking_zombie_id \
 		and contact_position == _blocking_position and destination == _blocked_walk_destination
 	_blocking_position = contact_position
 	# Retry when the destination changes, including on a new sighting.

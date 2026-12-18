@@ -2295,6 +2295,11 @@ func check_packed_blocker_release(baby: bool) -> void:
 	var destination: Vector3 = lab.player.global_position
 	follower._blocked_walk = true
 	follower._update_walk_blocker(destination)
+	# Simulate a preceding single contact with the same primary blocker.
+	follower._other_walk_blockers.clear()
+	follower._update_walk_blocker(destination)
+	if follower._packed_repeats != 0:
+		failures.append("Expanding a single contact into a pack must start a fresh retry history")
 	follower._update_walk_blocker(destination)
 	# Pick a tick between scheduled retries and move each peer in isolation.
 	follower._crowd_slot = Engine.get_physics_frames() + 1
