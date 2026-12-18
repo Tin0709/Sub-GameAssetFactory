@@ -10,7 +10,20 @@ void vertex() {
 	MODELVIEW_MATRIX[3].xyz += mat3(VIEW_MATRIX) * vec3(ledge_shift.x, 0.0, ledge_shift.y);
 }
 
+uniform vec3 hero_view = vec3(0.0);
+
 void fragment() {
+	// The same screen-space mask cuts through overlapping blockers, never shadows.
+	if (!IN_SHADOW_PASS && hero_view.z < 0.0 && VERTEX.z > hero_view.z) {
+		vec3 q = VERTEX - hero_view;
+		q.y -= clamp(q.y, -0.40, 0.45);
+		float r2 = dot(q.xy, q.xy);
+		if (r2 < 0.36) {
+			float cover = (1.0 - smoothstep(0.09, 0.36, r2)) * smoothstep(0.02, 0.30, q.z);
+			float noise = fract(52.982 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
+			if (noise < cover) discard;
+		}
+	}
 #ifdef ZOMBIE_CORPSE_FADE
 	// One screen-space threshold removes pixels across the intact model.
 	uvec2 pixel = uvec2(FRAGCOORD.xy);

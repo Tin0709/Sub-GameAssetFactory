@@ -2066,6 +2066,7 @@ func _process(delta: float) -> void:
 	var frame_height := _camera_support_height + close_zoom * CLOSE_CAMERA_HEADROOM
 	_camera_frame_height = move_toward(_camera_frame_height, frame_height, CAMERA_VERTICAL_SPEED * delta)
 	camera.position = CAMERA_OFFSET + Vector3(focus.x, _camera_frame_height, focus.z)
+	$Zombies.present_player_cover(camera.get_camera_transform().affine_inverse() * (focus + Vector3.UP))
 	if not _pending_melee_feedback.is_empty():
 		_present_melee_feedback(player.render_presenter.display_clock)
 	if not _pending_ground_surface_audio.is_empty():
