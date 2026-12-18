@@ -147,6 +147,8 @@ func run() -> void:
 	cover.select(cover.get_item_index(0))
 	cover.item_selected.emit(cover.selected)
 	check(not lab.get_node("Zombies").player_cover_enabled, "Cover switches off live")
+	var wall_slider := "HUD/AudioMixPanel/Rows/WallReturn/Slider"
+	lab.get_node(wall_slider).value = 35
 	select_action(lab, 0)
 	set_values(lab, b, 25, false, b_animation, 85)
 	select_frame_rate(lab, 60)
@@ -172,6 +174,8 @@ func run() -> void:
 	var baseline := [100.0, 100.0, 1.2, 100.0, 0.0, 100.0, 100.0, 100.0]
 	check(values_match(lab, baseline, 100, false), "The Lab starts with its normal settings")
 	select_action(lab, 1)
+	check(lab.get_node(wall_slider).value == 35 and is_equal_approx(lab.get("_combat_audio").reflections._level, 0.35),
+		"Restoring A updates the wall reflection slider and gain")
 	check(not lab.get_node("Zombies").player_cover_enabled, "Slot A restores disabled cover after reopening")
 	check(Engine.max_fps == 30, "Loading A restores 30 FPS")
 	check(values_match(lab, a, 150, true), "Slot A restores sliders, crowd count and live values after reopening")
@@ -202,6 +206,8 @@ func run() -> void:
 	if lab.get_node("HUD/RenderScale").item_count > 0:
 		check(is_equal_approx(root.scaling_3d_scale, 0.85), "Loading B applies its 3D render scale")
 	select_action(lab, 4)
+	check(lab.get_node(wall_slider).value == 100 and lab.get("_combat_audio").reflections._level == 1.0,
+		"Defaults restore authored wall gain")
 	check(lab.get_node("Zombies").player_cover_enabled, "Defaults restore cover")
 	check(Engine.max_fps == 75, "Restoring defaults inherits the app's cap")
 	check(values_match(lab, baseline, 100, false), "Restoring defaults updates the HUD and runtime together")
