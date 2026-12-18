@@ -520,6 +520,9 @@ func setup_combat(attacker: CharacterBody3D, may_prewarm_baby: Callable, may_bat
 	_watch_lab_sight_geometry()
 	if _visual == null:
 		_load_assets()
+	if _visual != null and RenderingServer.get_current_rendering_method() == &"mobile" \
+			and DisplayServer.get_name() != "headless" and has_node("../Ground/Collision"):
+		_prepare_mossy_pipelines()
 	baby_assets_preparing = true
 	get_tree().process_frame.connect(_emit_baby_preparation_frame)
 	await _prewarm_baby_assets(may_prewarm_baby, may_batch_baby_bake)
@@ -1286,6 +1289,20 @@ func _load_assets() -> void:
 						_ragdoll_layout.wall_handoff_idle_pose = Ragdoll.capture_wall_handoff_idle(skeleton, player, Zombie.IDLE)
 	if _visual == null or not _prepare_corpse_fade_pipeline(model, "SK_Zombie"):
 		model.free()
+
+func _prepare_mossy_pipelines() -> void:
+	# All five variants share the skinned vertex layout and shader set.
+	# Use the first mesh directly without consuming the player's shuffle.
+	if not _mossy.prepare(_visual):
+		return
+	var sample := _visual.instantiate() as Node3D
+	var mesh := sample.find_child("SK_Zombie", true, false) as MeshInstance3D
+	if mesh != null:
+		mesh.mesh = _mossy.meshes[0]
+		mesh.material_override = _mossy.skins[0]
+		if _prepare_corpse_fade_pipeline(sample, "SK_Zombie"):
+			return
+	sample.free()
 
 func _prepare_corpse_fade_pipeline(model: Node3D, mesh_name: String) -> bool:
 	if RenderingServer.get_current_rendering_method() != &"mobile" or DisplayServer.get_name() == "headless" \
