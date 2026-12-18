@@ -180,6 +180,18 @@ func run() -> void:
 		audio.stop_projectile_flight(bolt)
 		bolt.free()
 	check(audio._flight_targets.is_empty(), "all three flights released")
+	audio.reset()
+	for i in 2 * Sound.VOICES_PER_POOL:
+		check(audio._play_weapon_cue(launch, POINT, -11, Sound.WeaponCue.LAUNCH), "full launch bank")
+	var now := Engine.get_physics_frames()
+	check(audio._rifle_overflow_slot(now) == -1, "same-tick overflow is protected")
+	var first := Sound.FLIGHT_POOL * Sound.VOICES_PER_POOL
+	var timeout := Time.get_ticks_msec() + 500
+	while audio._voices[first].get_playback_position() < Sound.WEAPON_ONSET_SECONDS and Time.get_ticks_msec() < timeout:
+		await process_frame
+	var reuse := audio._rifle_overflow_slot(Engine.get_physics_frames())
+	check(reuse >= first and audio._voices[reuse].playing, "a mixed overflow tail can yield before ending")
+	audio.reset()
 	AudioServer.remove_bus_effect(bus, 0)
 	audio.free()
 	camera.free()
