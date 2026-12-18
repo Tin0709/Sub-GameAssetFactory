@@ -43,6 +43,9 @@ func check_hybrid_fx() -> void:
 	# Isolate display timing from gameplay and simulate overlapping frames at 30 FPS.
 	var fx = lab.player.rifle.fx
 	fx.clear()
+	# No physics ticks in this light-only simulation. Casings run on physics time.
+	var debris_mode: int = fx._debris_mode
+	fx._debris_mode = 2
 	var point: Vector3 = lab.player.global_position + lab.camera.global_basis.x * 18.0
 	for i in 2:
 		fx.burst(Transform3D.IDENTITY, Vector3.ZERO, 0.0, i, 1.0)
@@ -133,6 +136,8 @@ func check_hybrid_fx() -> void:
 	fx._update_light()
 	check(fx._pulse.multimesh.visible_instance_count == 1, "stone rays expire")
 	fx.clear()
+
+	fx._debris_mode = debris_mode
 
 func check_casing_interpolation() -> void:
 	var fx = lab.player.rifle.fx
