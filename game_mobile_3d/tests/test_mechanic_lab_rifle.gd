@@ -296,6 +296,7 @@ func check_profiles(target) -> void:
 	lab._set_combat_audio(false)
 
 func check_focus_after_shot() -> void:
+	lab._set_combat_audio(true)
 	var actor = lab.player
 	for slot in [lab.Weapon.FLINT, lab.Weapon.SLATE, lab.Weapon.COPPER]:
 		equip(slot)
@@ -309,6 +310,7 @@ func check_focus_after_shot() -> void:
 					break
 				r.cycle_mode()
 			check(r.mode == desired, "focus trial mode " + desired)
+		cues.clear()
 		key(KEY_E, true)
 		await ticks(1)
 		check(r.shots == 1 and r.held, "held shot before focus loss")
@@ -322,7 +324,19 @@ func check_focus_after_shot() -> void:
 			r._selected + " no delayed shot after focus loss")
 		if slot == lab.Weapon.FLINT:
 			check(r._cycle_cue == r.stats.sequences.bolt.size(), "Flint complete pump cues")
+			for cue in r.stats.sequences.bolt:
+				check(cues.has(r.Field.sound_group("Flint", cue[1])), "Flint voice after focus " + str(cue[1]))
 		key(KEY_E, false)
+		if slot == lab.Weapon.COPPER:
+			r.begin_reload()
+			await ticks(10)
+			key(KEY_E, true)
+			check(r.held and r.reload_time > 0.0, "held auto during reload")
+			actor.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+			await ticks(180)
+			check(r.ammo == r.capacity and r.shots == 1 and not r.held, "focus prevents auto restart")
+			key(KEY_E, false)
+	lab._set_combat_audio(false)
 
 func run() -> void:
 	lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
