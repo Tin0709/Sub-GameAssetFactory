@@ -158,7 +158,7 @@ func _near_radius(foot: Vector2, step: Vector2) -> float:
 	# missing column, allowing the last strip to fade as the actor approaches.
 	var edge := blocked + Vector2(float(step.x < 0.), float(step.y < 0.))
 	var crossing := (edge - foot) / step
-	return clampf(maxf(crossing.x, crossing.y) - .025, 0., SHORT_RADIUS)
+	return clampf(maxf(crossing.x, crossing.y) - .02, 0., SHORT_RADIUS)
 
 
 func _sample_side_return(sole: Vector3, pool_origin: Vector3) -> void:
