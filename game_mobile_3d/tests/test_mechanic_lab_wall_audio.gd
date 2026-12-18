@@ -95,6 +95,22 @@ func run() -> void:
 		check(lab._select_arena_layout(2) and active() == 0, "layout clears old field")
 		play_at(NEAR)
 		check(active() == 2, "both faces at corner")
+		var slider := lab.get_node("HUD/AudioMixPanel/Rows/WallReturn/Slider") as HSlider
+		var levels := {}
+		for voice in audio.reflections._voices:
+			if voice.playing:
+				levels[voice] = voice.volume_db
+		slider.value = 50
+		for voice in levels:
+			check(absf(voice.volume_db - levels[voice] - linear_to_db(0.5)) < 0.001, "Half gain on live returns")
+			check(voice.max_db == voice.volume_db, "Close-range ceiling follows return level")
+		slider.value = 0
+		check(active() == 0 and audio._space_current.playing, "Wall mute leaves the late field alone")
+		play_at(NEAR)
+		check(active() == 0 and audio._space_current.playing, "Wall mute survives audio reset")
+		slider.value = 100
+		play_at(NEAR)
+		check(active() == 2, "New shot restores both faces")
 		check_corner_crossing(label, AudioServer.get_bus_name(bus))
 		lab._set_combat_audio(false)
 		check(active() == 0, "mute")

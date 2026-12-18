@@ -11,6 +11,23 @@ const MAX_RETURNS := 2
 var _walls: Array[AABB] = []
 var _voices: Array[AudioStreamPlayer3D] = []
 var _banks := 0
+var _level := 1.0
+var _trim_db := 0.0
+
+func set_level(percent: float) -> void:
+	var level := clampf(percent * 0.01, 0.0, 1.0)
+	if level == _level:
+		return
+	_level = level
+	if level == 0.0:
+		clear()
+		return
+	var trim := linear_to_db(level)
+	for voice in _voices:
+		if voice.playing:
+			voice.volume_db += trim - _trim_db
+			voice.max_db = voice.volume_db
+	_trim_db = trim
 
 static func prepare(onset: AudioStreamWAV) -> void:
 	if onset.format != AudioStreamWAV.FORMAT_16_BITS or not onset.stereo or onset.mix_rate != 48000:
@@ -53,7 +70,7 @@ func clear() -> void:
 		voice.stream = null
 
 func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain: float, bus: StringName) -> void:
-	if _walls.is_empty() or not ear.is_finite() or not onset.has_meta(&"lab_wall_pulse"):
+	if _level == 0.0 or _walls.is_empty() or not ear.is_finite() or not onset.has_meta(&"lab_wall_pulse"):
 		return
 	var pulse: AudioStreamWAV = onset.get_meta(&"lab_wall_pulse")
 	var used := 0
@@ -80,7 +97,7 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 			if mix < 0.01:
 				continue
 			var delay := (path - source.distance_to(ear)) / SPEED
-			_emit(used, host, pulse, at, gain - 9.5 + linear_to_db(mix), bus, delay)
+			_emit(used, host, pulse, at, gain - 9.5 + linear_to_db(mix) + _trim_db, bus, delay)
 			used += 1
 			if used >= MAX_RETURNS:
 				return

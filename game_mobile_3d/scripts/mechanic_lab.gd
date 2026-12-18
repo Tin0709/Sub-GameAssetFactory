@@ -181,9 +181,11 @@ const SPARK_SPAWN_SCALES := {
 	SparkBudget.OFF: 0.0,
 }
 
+const WALL_RETURN_LEVEL := -1 # Shares the weapon bus.
 const MIX_ROWS := {
 	LabAudioMix.Layer.MASTER: [&"Master", "Tổng"],
 	LabAudioMix.Layer.WEAPON: [&"Weapon", "Vũ khí"],
+	WALL_RETURN_LEVEL: [&"WallReturn", "Vang tường"],
 	LabAudioMix.Layer.ZOMBIE: [&"Zombie", "Zombie"],
 	LabAudioMix.Layer.SURFACE: [&"Surface", "Bước / tiếp đất"],
 }
@@ -207,6 +209,7 @@ const PRESET_RANGES := {
 	"slam_opacity": ^"HUD/ImpactFxPanel/Rows/SlamOpacity/Slider",
 	"slam_duration": ^"HUD/ImpactFxPanel/Rows/SlamDuration/Slider",
 	"sfx_master": ^"HUD/AudioMixPanel/Rows/Master/Slider",
+	"sfx_wall_return": ^"HUD/AudioMixPanel/Rows/WallReturn/Slider",
 	"sfx_weapon": ^"HUD/AudioMixPanel/Rows/Weapon/Slider",
 	"sfx_zombie": ^"HUD/AudioMixPanel/Rows/Zombie/Slider",
 	"sfx_surface": ^"HUD/AudioMixPanel/Rows/Surface/Slider",
@@ -4574,7 +4577,11 @@ func _setup_audio_mix_controls() -> void:
 
 func _set_mix_level(percent: float, layer: int, label: Label) -> void:
 	label.text = "%s · %d%%" % [MIX_ROWS[layer][1], roundi(percent)]
-	_lab_audio_mix.set_level(layer, percent)
+	if layer == WALL_RETURN_LEVEL:
+		_combat_audio.reflections.set_level(percent)
+		label.tooltip_text = "Phản xạ sớm của Copper và Moss gần tường đá. Giữ nguyên tiếng súng và đuôi vang."
+	else:
+		_lab_audio_mix.set_level(layer, percent)
 
 func _setup_ragdoll_physics_controls() -> void:
 	var button: Button = $HUD/RagdollPhysicsButton
