@@ -126,6 +126,9 @@ var physics_window_ms: Array[float] = []
 var physics_callbacks_ms: Array[float] = []
 var physics_remaining_ms: Array[float] = []
 var death_burst_callbacks_end_us := 0
+var death_living_us := 0
+var death_corpse_us := 0
+var hash_start_us := 0
 var death_first_draw_start_us := 0
 var death_first_draw_end_us := 0
 var previous_draw_end_us := 0
@@ -538,7 +541,10 @@ func run_population() -> void:
 			group._spawn_serial, Zombies.SABRE_STRIKES[2], Vector3.RIGHT, false, lab.player.global_position)
 	var hit_dispatched := Time.get_ticks_usec()
 	await physics_frame
-	var next_tick := Time.get_ticks_usec()
+	# The state digest walks every bone synchronously before this await resumes.
+	# Stop at signal entry, reporting the optional verification pass separately.
+	var next_tick := hash_start_us if state_hasher != null else physics_tick_started_us
+	var digest_us := physics_tick_started_us - next_tick
 	var callbacks_split := death_burst_callbacks_end_us >= hit_dispatched and death_burst_callbacks_end_us <= next_tick
 	var activation_callbacks_ms: Variant = null
 	var after_callbacks_ms: Variant = null
@@ -562,6 +568,9 @@ func run_population() -> void:
 		"hit_dispatch_ms": (hit_dispatched - hit_started) / 1000.0,
 		"after_dispatch_to_callbacks_end_ms": activation_callbacks_ms,
 		"callbacks_end_to_next_physics_signal_ms": after_callbacks_ms,
+		"next_tick_digest_ms": digest_us / 1000.0,
+		"first_tick_living_ms": death_living_us / 1000.0 if ai_profile and callbacks_split else null,
+		"first_tick_corpse_ms": death_corpse_us / 1000.0 if ai_profile and callbacks_split else null,
 		"until_next_physics_signal_ms": (next_tick - hit_started) / 1000.0,
 		"first_tick_ragdolls": first_tick_ragdolls, "active_ragdoll_ticks": active_ragdoll_ticks,
 		"survivors": living,
@@ -987,6 +996,7 @@ func sample_physics_start() -> void:
 		first_physics_us = physics_tick_started_us
 
 func sample_state_hash() -> void:
+	hash_start_us = Time.get_ticks_usec()
 	if phase.is_empty():
 		return
 	var sample: Array = [lab.player.global_transform, lab.player.velocity, lab.player_health, group.get_child_count()]
@@ -1013,6 +1023,8 @@ func sample_physics_tail() -> void:
 		physics_callbacks_in_frame_us += now - maxi(physics_tick_started_us, phase_started_us)
 		if phase == "death" and Engine.get_physics_frames() == phase_started_tick:
 			death_burst_callbacks_end_us = now
+			death_living_us = ProfiledZombie.living_us
+			death_corpse_us = ProfiledZombie.corpse_us
 		if ai_profile:
 			# Detours are nested inside steering. Report exclusive costs.
 			sight_ms.append(ProfiledZombie.sight_us / 1000.0)
