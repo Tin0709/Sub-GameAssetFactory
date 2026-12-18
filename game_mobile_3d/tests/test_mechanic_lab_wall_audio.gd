@@ -63,7 +63,8 @@ func run() -> void:
 	audio = lab._combat_audio
 	lab._set_combat_audio(true)
 	var meter := AudioEffectCapture.new()
-	meter.buffer_length = 2.0
+	var sustained := "--sustained" in OS.get_cmdline_user_args()
+	meter.buffer_length = 4.0 if sustained else 2.0
 	var bus := AudioServer.get_bus_index(lab._lab_audio_mix.bus_name(Mix.Layer.WEAPON))
 	AudioServer.add_bus_effect(bus, meter)
 	for index in [lab.Weapon.COPPER, lab.Weapon.MOSS]:
@@ -107,7 +108,14 @@ func run() -> void:
 		key(true)
 		var peak_count := 0
 		var returns := {}
-		for tick in 41:
+		# Compare three equal 600 ms windows. Moss needs a fresh press
+		# after its three-shot burst, while Copper stays held throughout.
+		for tick in (108 if sustained else 41):
+			if sustained and label == "Moss":
+				if tick % 36 == 18:
+					key(false)
+				elif tick > 0 and tick % 36 == 0:
+					key(true)
 			await physics_frame
 			peak_count = maxi(peak_count, active())
 			for voice in audio.reflections._voices:
@@ -116,7 +124,24 @@ func run() -> void:
 		key(false)
 		var count: int = lab._rifle.shots - before
 		var peak := 0.0
-		for frame in meter.get_buffer(meter.get_frames_available()):
+		var pcm := meter.get_buffer(meter.get_frames_available())
+		if sustained:
+			check(count == (18 if label == "Copper" else 9), label + " sustained cadence")
+			check(meter.get_discarded_frames() == 0, label + " uninterrupted capture")
+			var window := roundi(AudioServer.get_mix_rate() * 0.6)
+			check(pcm.size() >= 2 * window, label + " enough mixer frames")
+			if pcm.size() >= 2 * window:
+				var first := 0.0
+				var last := 0.0
+				for i in window:
+					first += pcm[i].length_squared()
+					last += pcm[pcm.size() - window + i].length_squared()
+				check(first > 0.0 and last > 0.0, label + " audible start and finish")
+				if first > 0.0 and last > 0.0:
+					var growth := linear_to_db(sqrt(last / first))
+					print(label, " final vs first 600ms dB=", growth)
+					check(absf(growth) < 3.0, label + " stable volley energy")
+		for frame in pcm:
 			peak = maxf(peak, maxf(absf(frame.x), absf(frame.y)))
 		print(label, " events=", count, " returns=", returns.size(), " wall voices=", peak_count, " mix peak=", peak)
 		check(returns.size() == 2 * count, label + " both returns start for every corner event")
