@@ -1532,6 +1532,11 @@ func _prepare_lab_path_sweep(include_zombies := false) -> void:
 	_lab_path_sweep.transform = Transform3D(Basis.IDENTITY, combat_center())
 	_lab_path_sweep.collision_mask = LEVEL_COLLISION_MASK | (LIVING_ZOMBIE_LAYER if include_zombies else 0)
 
+# Only skip terrain-only queries. The sweep already excludes the supporting
+# floor, and the group invalidates its proof when extra geometry enters.
+func _no_path_terrain() -> bool:
+	return _path_floor_body.is_valid() and is_instance_valid(_corpse_floor) and get_parent().has_only_lab_floor(_corpse_floor)
+
 func _lab_path_fraction(space: PhysicsDirectSpaceState3D, travel: Vector3) -> float:
 	_lab_path_sweep.motion = travel
 	var fractions := space.cast_motion(_lab_path_sweep)
@@ -1832,6 +1837,8 @@ func _try_peer_flank_shortcut(space: PhysicsDirectSpaceState3D, flank: Vector3,
 	return diagonal
 
 func _shortcut_enters_terrain(space: PhysicsDirectSpaceState3D, approach: Vector3) -> bool:
+	if _no_path_terrain():
+		return false
 	# The cast ignores shapes overlapping its origin. Only reject a shortcut
 	# that moves into an existing terrain contact, so a departing step can escape.
 	var mask := _lab_path_sweep.collision_mask
