@@ -433,6 +433,26 @@ func run() -> void:
 				and graphics._mist.effect._additional_mist_parameters == secondary_clear,
 				"Clearing the weather restores both mist payloads exactly")
 			var selected_profile = map.biome_graphics
+			# Change settings from a post-draw observer before the first-frame fog reset.
+			var burst_env: Environment = map.get_node("WorldEnvironment").environment
+			for change_weather in [false, true]:
+				graphics.set_profile(MEADOW)
+				for tick in 4:
+					await RenderingServer.frame_post_draw
+				graphics.set_profile(selected_profile)
+				await RenderingServer.frame_post_draw
+				if change_weather:
+					graphics.set_weather(.75, 0.)
+				else:
+					graphics.set_profile(MEADOW)
+				var expected_fog := burst_env.fog_density
+				await process_frame
+				check(is_equal_approx(burst_env.fog_density, expected_fog),
+					"First-frame mist reset respects a later " + ("weather edit" if change_weather else "biome selection"))
+			graphics.set_weather(0., 0.)
+			graphics.set_profile(selected_profile)
+			for tick in 4:
+				await RenderingServer.frame_post_draw
 			check(is_equal_approx(graphics._mist_sample.scatter_energy, .483),
 				"Woodland uses its authored 07:00 scattering on opening the imported scene")
 			var front_slider := map.find_child("PortableMistFrontTransfer", true, false) as HSlider
