@@ -120,7 +120,10 @@ func exercise(w, picker: OptionButton) -> void:
 	var start: Vector3 = player.position
 	player.requested_direction = Vector2.RIGHT
 	player.requested_run = true
-	await frames(20)
+	# Measure locomotion over physics ticks even when rendering uncapped.
+	for tick in 20:
+		await physics_frame
+	await frames(2)
 	check(player.position.distance_to(start) > .3 and s._survivors[6].visible, "Moving with the selected skin")
 	check(c._belt.global_position.distance_to(player.render_presenter.display_world[c._belt.spine] * c._belt.mount_offset) < .002,
 		"Belt tracks the interpolated spine")
