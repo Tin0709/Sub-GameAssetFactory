@@ -373,6 +373,18 @@ func check_preset_trials() -> void:
 	await process_frame
 	check(current_scene == lab and lab.get_node("Zombies").get_child_count() == 1,
 		"Retrying a corrupt slot leaves the existing round active")
+	# Simulate moving the preset to a machine without the private mesh.
+	var env_key := "MECHANIC_LAB_PLAYER_ASSET"
+	var had_folder := OS.has_environment(env_key)
+	var previous := OS.get_environment(env_key)
+	OS.set_environment(env_key, ProjectSettings.globalize_path(folder))
+	select_action(lab, 5)
+	if had_folder:
+		OS.set_environment(env_key, previous)
+	else:
+		OS.unset_environment(env_key)
+	check(lab._preset_trial.is_empty() and lab.get_node("Zombies").get_child_count() == 1,
+		"Missing bag prevents a restart before the old round is discarded")
 	var first := await retry_trial(lab, 5)
 	lab = current_scene
 	check(not first.is_empty() and first.weapon == sword and first.actors.size() == 10 and first.babies == 2,
