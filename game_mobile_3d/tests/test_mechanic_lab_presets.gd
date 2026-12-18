@@ -357,7 +357,13 @@ func check_preset_trials() -> void:
 	lab.get_node("HUD/CrowdComposition").select(1)
 	lab.showcase.set_hour(16.5)
 	lab.camera.size = 12.0
+	var bag := lab.get_node("HUD/PinkDuffel") as Button
+	bag.button_pressed = true
+	check(bag.button_pressed, "The trial equips the local duffel")
 	select_action(lab, 0)
+	bag.button_pressed = false
+	select_action(lab, 1)
+	check(not bag.button_pressed, "Loading tuning alone leaves the outfit alone")
 	lab._spawn_zombie()
 	check(lab.get_node("Zombies").get_child_count() == 1, "The old Lab has a zombie before retry")
 	var bad_slot := ConfigFile.new()
@@ -374,6 +380,7 @@ func check_preset_trials() -> void:
 	if not first.is_empty():
 		check(first.hour == 16.5 and first.zoom == 12.0 and first.player_hp == 100 and first.living_enabled
 			and not first.audio, "Retry A restores the view and releases a healthy player and active zombies in silence")
+		check(first.worn and first.bag_active, "Retry A restores the worn duffel and its movement")
 		check(first.skin == rowan and first.rowan_visible, "Retry A restores the saved Rowan appearance")
 	var second := await retry_trial(lab, 5, true)
 	check(not first.is_empty() and first == second, "Two retries of A start with identical transforms and HP")
@@ -392,6 +399,7 @@ func check_preset_trials() -> void:
 	check(not old.is_empty() and old.actors.size() == 1 and old.weapon == sabre and old.launch == 2.0,
 		"Retry B reads an older preset and uses the default weapon")
 	if not old.is_empty():
+		check(not old.worn and not old.bag_active, "Legacy preset starts without a duffel")
 		check(old.skin == md2 and not old.rowan_visible, "Older presets use the default MD2 skin")
 	lab = current_scene
 	var slate: int = lab.Weapon.SLATE
@@ -452,7 +460,10 @@ func retry_trial(lab: Node3D, index: int, perturb_controls := false) -> Dictiona
 					actors.append([actor.global_transform, actor.health, actor.is_baby])
 					babies += int(actor.is_baby)
 					enabled = enabled and actor.is_physics_processing()
+				var duffel := replacement.player.get_node_or_null("BerryDuffel") as MeshInstance3D
 				start.merge({
+					"worn": replacement.get_node("HUD/PinkDuffel").button_pressed,
+					"bag_active": duffel != null and duffel.is_visible_in_tree() and duffel.is_processing(),
 					"actors": actors, "babies": babies, "weapon": replacement._equipped_weapon,
 					"skin": replacement.get_node("HUD/PlayerSkin").get_selected_id(),
 					"rowan_visible": rowan != null and rowan.is_visible_in_tree(),
