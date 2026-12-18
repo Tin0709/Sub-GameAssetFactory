@@ -8,7 +8,7 @@ const LIMIT := 16
 const LIFE := 0.78
 const FADE_START := 0.54
 # Cap the extension even if a trajectory leaves the collision map.
-const EXTRA_FLIGHT := 0.60
+const EXTRA_FLIGHT := 0.95
 const WISP_LIFE := 0.24
 const GROUPS := 4
 const GLINT_LIFE := 0.042
@@ -321,7 +321,9 @@ func _physics_process(delta: float) -> void:
 		if item.age >= LIFE:
 			continue
 		item.age += delta
-		if item.bounce == 0 and item.age > FADE_START and item.flight_left > 0.0:
+		# Only extend the rebound if the first fall already needed extra time.
+		if item.age > FADE_START and item.flight_left > 0.0 \
+				and (item.bounce == 0 or (item.bounce == 1 and item.flight_left < EXTRA_FLIGHT)):
 			var held := minf(item.age - FADE_START, item.flight_left)
 			item.flight_left -= held
 			item.age -= held

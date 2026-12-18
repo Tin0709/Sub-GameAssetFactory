@@ -116,6 +116,8 @@ func check_casing_surfaces() -> void:
 				fx.casing_landed.disconnect(on_land)
 				check(contacts[0] == int(height < 10) and shell.age >= fx.LIFE,
 					"One landing or bounded miss mode=%d hz=%d height=%.2f" % [mode, hz, height])
+				if height < 10:
+					check(shell.bounce == 2 and shell.position.y < 0.06, "Casing settles before expiry")
 				if height == 1.4:
 					check(shell.flight_left == fx.EXTRA_FLIGHT, "Ground shots keep original timing")
 			for above_step in [true, false]:
