@@ -210,7 +210,27 @@ var max_hold_displacement := 0.0
 var longest_visible_hold_clip: StringName
 var longest_visible_hold_zombie := -1
 
+# Godot can continue processing after a script error. Keep a bounded
+# diagnostic even when the same callback fails on every frame.
+class RuntimeErrors extends Logger:
+	var guard := Mutex.new()
+	var count := 0
+	var first := ""
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _traces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_WARNING:
+			return
+		guard.lock()
+		count += 1
+		if count == 1:
+			first = "%s:%d %s %s" % [file, line, function, rationale if not rationale.is_empty() else code]
+		guard.unlock()
+
+var runtime_errors := RuntimeErrors.new()
+
 func _initialize() -> void:
+	OS.add_logger(runtime_errors)
 	run.call_deferred()
 
 func run() -> void:
@@ -460,6 +480,9 @@ func run() -> void:
 		failures.append("Could not save frame trace to " + frame_trace_path)
 	await release_lab(audio_enabled)
 	record_soak_boundary("after_release")
+	OS.remove_logger(runtime_errors)
+	if runtime_errors.count:
+		failures.append("%d runtime errors, first at %s" % [runtime_errors.count, runtime_errors.first])
 	print("POPULATION_END ", JSON.stringify({"failures": failures}))
 	quit(0 if failures.is_empty() else 1)
 
