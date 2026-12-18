@@ -46,26 +46,32 @@ func run() -> void:
 
 	var streak := PackedInt32Array()
 	streak.resize(COUNT)
+	var micro_gap := "--micro-gap" in OS.get_cmdline_user_args()
+	var raised := 0
 	var max_streak := 0
 	var max_fall_speed := 0.0
 	for tick in 620:
 		await physics_frame
 		for zombie: ZOMBIE in group.get_children():
 			var i := zombie.get_index()
-			if zombie._target_aggressive and not zombie.is_on_floor() and absf(zombie.position.y) <= zombie.safe_margin:
+			if zombie._target_aggressive and not zombie.is_on_floor() and absf(zombie.position.y) <= maxf(0.005, zombie.safe_margin):
 				streak[i] += 1
 				max_streak = maxi(max_streak, streak[i])
 				max_fall_speed = maxf(max_fall_speed, -zombie.velocity.y)
 			else:
 				streak[i] = 0
+			# Recreate a tiny separation after a packed peer collision.
+			if micro_gap and zombie.is_on_floor() and zombie.is_on_wall() and tick % 17 == i % 17 and absf(zombie.position.y) < 0.002:
+				zombie.position.y = 0.00125
+				raised += 1
 
 	var passed: bool = group.get_child_count() == COUNT and lab.player_health < 10000
 	# Allow a brief physics contact transition, but no accumulating fall on the grass.
-	passed = passed and max_streak <= 2 and max_fall_speed <= 2.6
+	passed = passed and (not micro_gap or raised > 0) and max_streak <= 2 and max_fall_speed <= 2.6
 	var edge_fall := await check_edge_fall(lab, group)
 	passed = passed and edge_fall
 	print("CROWD_PURSUIT_FLOOR living=", group.get_child_count(), " player_hp=", lab.player_health,
-		" max_off_floor_ticks=", max_streak, " fall_mps=", max_fall_speed, " edge_falls=", edge_fall, " passed=", passed)
+		" raised=", raised, " max_off_floor_ticks=", max_streak, " fall_mps=", max_fall_speed, " edge_falls=", edge_fall, " passed=", passed)
 	lab.free()
 	quit(0 if passed else 1)
 
