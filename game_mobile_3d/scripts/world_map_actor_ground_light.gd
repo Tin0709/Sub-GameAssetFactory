@@ -32,6 +32,7 @@ var _side_lights: Array[OmniLight3D]
 var _side_tints := PackedColorArray([Color.BLACK, Color.BLACK])
 var _side_heights := PackedFloat32Array([0., 0.])
 var side_near_gain := 0.
+var side_near_pivot := 0.
 var _side_scales := PackedFloat32Array([1., 1.])
 var _side_gain := 0.
 var _targets: Array[Dictionary] = [{}, {}]
@@ -194,6 +195,15 @@ func _follow_side_return(sole: Vector3, reset: bool, blend: float) -> void:
 			tint.a = 1.
 			var t := 1. if reset or not light.visible else blend
 			height = _side_heights[i]
+			if side_near_pivot > 0. and _side_scales[i] < 1.:
+				# A shortened tap points almost straight up at the chin. Match
+				# the open patch angle at torso height without moving the real
+				# terrain sample, its visibility rays or the player pool.
+				var scale := _side_scales[i]
+				height += side_near_pivot * (1. - scale)
+				# Lose less projected area on the shortest tap. Never exceed
+				# the energy of the normal near patch, even on a narrow ledge.
+				energy *= lerpf(1., sqrt(.72 / scale), minf(side_near_pivot / 1.25, 1.))
 			light.light_color = light.light_color.lerp(tint, t)
 		var offset := Vector3(axis.z, 0., -axis.x) * _side_scales[i]
 		offset.y = height

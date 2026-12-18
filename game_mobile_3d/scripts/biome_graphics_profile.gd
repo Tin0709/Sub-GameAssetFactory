@@ -567,6 +567,9 @@ static func balanced_bloom_response(value: float, slope: float) -> float:
 @export_range(0., 1., .05) var actor_lamp_side_return := 0.
 ## Fraction of lateral return retained from a smaller patch when the outer sample misses.
 @export_range(0., 1., .01) var actor_lamp_near_return := 0.
+## Height (m) at which short floor returns recover the angle of an open floor.
+## Zero preserves the original point-patch approximation.
+@export_range(0., 1.5, .05) var actor_lamp_near_pivot := 0.
 ## Keep the reflected lamp hue on illuminated floor patches at constant linear luminance.
 @export_range(0., 1., .05) var actor_pool_chroma := 0.
 
