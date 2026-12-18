@@ -54,6 +54,7 @@ var _lamp_spread := 0.
 var _skin_pool := Vector3.ZERO
 var _skin_gain := 0.
 var _skin_slot := -1
+var _skin_materials: Array[ShaderMaterial] = []
 var _skin_bound := Vector3.INF
 var _skin_base := INF
 var _pool_return := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
@@ -137,8 +138,15 @@ func set_skin_gain(value: float) -> void:
 func _sync_skin_return() -> void:
 	var slot: int = _world.showcase._active_skin
 	var changed := slot != _skin_slot
-	_skin_slot = slot
-	if not _world.showcase._survivors.has(slot):
+	if changed:
+		_skin_slot = slot
+		_skin_materials.clear()
+		# A/B can temporarily replace the active material with the native one.
+		# Keep the underlying adapter current even while it is off the mesh.
+		for mat: ShaderMaterial in _world.look._direct_actor_materials:
+			if mat != null and mat.has_meta("survivor_lamp_wrap") and mat.get_meta("survivor_index") == slot:
+				_skin_materials.append(mat)
+	if _skin_materials.is_empty():
 		return
 	var amount := Vector3.ZERO
 	if _skin_gain > 0. and _player_pool_gain > 0. and is_instance_valid(_player_pool) and _player_pool.visible:
@@ -152,12 +160,9 @@ func _sync_skin_return() -> void:
 		return
 	_skin_bound = amount
 	_skin_base = base
-	for mesh in _world.showcase._survivors[slot].meshes:
-		for index in mesh.mesh.get_surface_count():
-			var mat := mesh.get_active_material(index) as ShaderMaterial
-			if mat != null and mat.has_meta("survivor_lamp_wrap"):
-				mat.set_shader_parameter("survivor_lamp_return", amount * float(mat.get_meta("survivor_lamp_wrap")))
-				mat.set_shader_parameter("player_probe_base", base)
+	for mat in _skin_materials:
+		mat.set_shader_parameter("survivor_lamp_return", amount * float(mat.get_meta("survivor_lamp_wrap")))
+		mat.set_shader_parameter("player_probe_base", base)
 
 
 func set_sun_gain(gain: float, hour: float, lateral := 0.) -> void:
