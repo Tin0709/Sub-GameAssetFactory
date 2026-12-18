@@ -893,6 +893,7 @@ func run_held_combo() -> void:
 				record_attack.call(0, gun.CLIP, gun._serial)
 				last_serial = gun._serial
 				if voice_audit:
+					var before := muzzle_starts
 					for slot in last_starts.size():
 						var started: int = audio._started_frames[slot]
 						if started <= last_starts[slot] or not audio._voices[slot].playing:
@@ -901,6 +902,10 @@ func run_held_combo() -> void:
 						match audio._voice_groups[slot]:
 							&"rifle_Copper_shoot": muzzle_starts += 1
 							&"rifle_Copper_flesh_hit": hit_starts += 1
+					if before == muzzle_starts:
+						print("MISSING_MUZZLE ", tick, " slots=", audio._voice_groups.slice(0, 3),
+							" starts=", last_starts.slice(0, 3), " mixer=", audio._voices.slice(0, 3).map(
+								func(v): return v.get_playback_position()), " borrowed=", audio._borrowed_contact_slot)
 		fewest_living = mini(fewest_living, group._living_count)
 		var active_ragdolls := count_active_ragdolls() if group.get_child_count() > group._living_count else 0
 		peak_ragdolls = maxi(peak_ragdolls, active_ragdolls)
