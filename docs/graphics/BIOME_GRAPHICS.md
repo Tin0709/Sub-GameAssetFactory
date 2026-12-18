@@ -606,3 +606,7 @@ Thử ở bãi cỏ, góc khuất và bậc đá từ 19:30 đến 20:21. Kiểm
 Chọn Humid Woodland hoặc đặt `night_turf_lamp_chroma` từ 1 (trung tính) tới 1.8 trong preset có `player_pool_by_hour`. Dùng chế độ gameplay Mobile với chất lượng Balanced hoặc Full. Thử cùng góc lúc 12:00 và 22:00, kéo **Sắc đèn hông trên cỏ** giữa 0 và 100%, rồi tắt đèn để kiểm tra màu nền. Không cần bake thêm.
 
 Forest điều chỉnh riêng ánh sáng trực tiếp của đèn. Map nhập dùng vật liệu chuẩn v5 nên chỉ điều chỉnh màu cỏ xanh theo vị trí, bán kính và cường độ đèn. Bóng vẫn do renderer xử lý. Ở Full, sắc đèn giảm sau vật cản theo thanh bóng địa hình của đèn. Shader lấy 8 mẫu trên tối đa 5,4 đơn vị từ đèn, dùng lại lưới địa hình của sương. Vật mỏng hoặc nằm xa hơn có thể bị bỏ sót. Balanced, bản đồ thiếu lưới hoặc tắt bóng đèn dùng lại cách tính theo khoảng cách. Kiểm tra sát chân tường và dưới mái khi duyệt map mới.
+
+### Ánh nắng hắt lên nhân vật dưới mái
+
+Trong Humid Woodland ở Full, `actor_sun_return_lift` nâng điểm sáng mô phỏng tối đa 0,48 m khi nhân vật ở trong bóng và nền bên cạnh có nắng. Hai tia kiểm tra vẫn xuất phát từ mặt nền thực. Map mới có thể dùng lại preset này mà không cần bake. Giá trị 0 giữ cách chiếu sát nền. Tác dụng phụ thuộc đường cong `actor_sun_return_by_hour` và thanh ánh nắng hắt. Kiểm tra cùng góc lúc 16:30 ở rìa bóng mái, rồi bước ra ngoài nắng. Mốc trưa, ban đêm và Balanced của preset này không nâng điểm sáng.
