@@ -446,6 +446,7 @@ func check_long_hit(z) -> void:
 	fx.clear()
 	actor.combat_requested = false
 	rifle._target = z.global_position + Vector3.UP * 1.25
+	rifle.shots = 0 # Center ray isolates timing from weapon spread.
 	rifle._serial += 1
 	rifle._fire(actor)
 	check(z.health < 100, "instant damage at 21m")
