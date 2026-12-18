@@ -945,7 +945,27 @@ func check_player_pool(map: Node3D) -> void:
 		check(ground._sun_gain == 0. and not sunlight.editable, "Disabling receivers also disables sunlight")
 		review.set_lighting_scale(&"actor_ground_light", 1.)
 		check(ground._sun_gain > 0. and sunlight.editable, "Restoring receivers restores sunlight")
-		review.set_hour(12.)
+		review.set_hour(16.5)
+		for frame in 6:
+			await physics_frame
+		var lateral: float = ground._side_daylight
+		check(is_equal_approx(lateral, .825) and ground._side_gain == 0.
+			and ground._side_lights.size() == 2 and MEADOW.actor_side_daylight_by_hour == null,
+			"Woodland uses the second floor diagonal at 16:30 without a lamp")
+		var daylight_energy: float = map.get_node("Sun").light_energy
+		review.set_lighting_scale(&"actor_sun_return", .5)
+		check(is_equal_approx(ground._side_daylight, .5 * lateral)
+			and map.get_node("Sun").light_energy == daylight_energy, "Sun return slider scales indirect light only")
+		review.set_lighting_scale(&"actor_sun_return", 0.)
+		check(ground._side_daylight == 0. and not ground._side_lights[0].visible
+			and not ground._side_lights[1].visible, "No stale afternoon contribution")
+		review.set_lighting_scale(&"actor_sun_return", 1.)
+		graphics.set_quality(graphics.Quality.BALANCED)
+		check(ground._side_daylight == 0., "Balanced skips extra daylight rays")
+		graphics.set_quality(graphics.Quality.FULL)
+		for anchor in [7., 14.25, 18.75, 19.5, 22., 12.]:
+			review.set_hour(anchor)
+			check(is_zero_approx(ground._side_daylight), "Lateral daylight clears at %s" % anchor)
 		check(ground._sun_gain == 0., "Approved noon stays unchanged")
 		check(ground.sun_return_lift == 0., "No sun patch lift at noon")
 		var saved_weather: float = graphics.weather_weight
