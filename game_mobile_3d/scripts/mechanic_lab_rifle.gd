@@ -67,6 +67,7 @@ var _events: Array = []
 var _cue := 0
 var _serial := 100000000
 var _audio
+var _arena_floor: Node
 var _zombies
 var _socket: BoneAttachment3D
 var _target: Variant
@@ -124,6 +125,7 @@ func setup(lab, label: String) -> bool:
 	var folder := library().path_join("MechanicLab")
 	profile = manifest()
 	_audio = lab.get_node("CombatAudio")
+	_arena_floor = lab.get_node("Ground")
 	if profile.is_empty() or not field.load_catalog(folder):
 		return false
 	var poses := Source.verified_path(folder, "poses.bin", profile.sha256["poses.bin"])
@@ -393,7 +395,10 @@ func _fire(actor) -> void:
 				contacts[id] = {"hit": hit, "path": path, "total": 0.0}
 			contacts[id].total += Field.damage_at(stats, start.distance_to(end)) / count
 		if (end - tip).dot(path) > 0.0:
-			fx.trail(end, not hit.is_empty())
+			var stone_normal := Vector3.ZERO
+			if hit.get("collider") is StaticBody3D and (hit.collider != _arena_floor or _arena_floor.get_parent()._floor_surface == "stone"):
+				stone_normal = hit.normal
+			fx.trail(end, not hit.is_empty(), stone_normal)
 	var sounded := false
 	for id in contacts:
 		var contact: Dictionary = contacts[id]

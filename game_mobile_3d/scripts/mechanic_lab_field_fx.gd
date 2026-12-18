@@ -14,6 +14,9 @@ const EXTRA_FLIGHT := 0.95
 const WISP_LIFE := 0.24
 const GROUPS := 4
 const GLINT_LIFE := 0.042
+const STONE_FANS := 2
+const FAN_RAYS := 4
+const FAN_LIFE := 0.088
 
 class PulseGroup:
 	var origin: Vector3
@@ -21,6 +24,8 @@ class PulseGroup:
 	var age := WISP_LIFE
 	var ends := PackedVector3Array()
 	var contacts := PackedByteArray()
+	var stone_normals := PackedVector3Array()
+	var fans := 0
 
 signal casing_landed(point: Vector3, on_fixture: bool, hull: bool, generation: int)
 
@@ -116,7 +121,7 @@ func setup(camera: Camera3D, count: int, player: Node, mesh_index: int) -> void:
 	var quad := QuadMesh.new()
 	quad.material = _material
 	_capacity = count
-	_pulse = _batch(quad, GROUPS * count + 1, true)
+	_pulse = _batch(quad, GROUPS * (count + STONE_FANS * FAN_RAYS) + 1, true)
 	_ribbon_material.shader = Polaris.TRAIL_SHADER
 	# Grass batches and the pooled trails have unrelated sorting origins.
 	# Composite after foliage while retaining the normal depth test for solid cover.
@@ -187,6 +192,8 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	var group := _groups[_current]
 	group.ends.clear()
 	group.contacts.clear()
+	group.stone_normals.clear()
+	group.fans = 0
 	group.age = -1.0 # Wait for the first interpolated display pose.
 	_duration = clampf(0.095 * _scale, 0.045, 0.18)
 	var burst_angle := fposmod(seed_index * 2.39996, TAU)
@@ -220,13 +227,40 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	var drift := side.cross(Vector3.UP)
 	item.velocity = side * (2.5 + 0.5 * cos(burst_angle)) + drift * sin(burst_angle) + Vector3.UP * 2.8
 
-func trail(end: Vector3, contact: bool) -> void:
+func trail(end: Vector3, contact: bool, stone_normal := Vector3.ZERO) -> void:
 	var group := _groups[_current]
 	if group.ends.size() < _capacity:
 		group.ends.append(end)
 		group.contacts.append(int(contact))
+		if contact and group.fans < STONE_FANS and stone_normal.is_normalized():
+			group.stone_normals.append(stone_normal)
+			group.fans += 1
+		else:
+			group.stone_normals.append(Vector3.ZERO)
 
-func _draw_trail(group: PulseGroup, end: Vector3, contact: bool) -> void:
+func _stone_fan(point: Vector3, normal: Vector3, angle: float, age: float) -> void:
+	var t := age / FAN_LIFE
+	var view := _camera.global_basis
+	var tangent := normal.cross(Vector3.UP if absf(normal.y) < 0.9 else Vector3.RIGHT).normalized()
+	var across := normal.cross(tangent)
+	var zoom := clampf(_camera.size / 10.0, 1.0, 1.6)
+	var batch := _pulse.multimesh
+	for ray in FAN_RAYS:
+		var spin := angle + ray * 2.4
+		var direction := normal * (0.55 + 0.12 * ray) + tangent * cos(spin) + across * sin(spin)
+		var travel := direction * zoom * (0.34 + 0.065 * ray)
+		var tip := point + normal * 0.035 + travel * (0.16 + t * (1.35 - 0.51 * t))
+		var axis := travel * (0.15 + 0.31 * (1.0 - t))
+		var width := axis.cross(view.z)
+		if width.length_squared() < 0.000001:
+			continue
+		width = width.normalized() * (0.064 * zoom)
+		var slot := batch.visible_instance_count
+		batch.set_instance_custom_data(slot, Color(3.0, t, 0.0))
+		batch.set_instance_transform(slot, Transform3D(Basis(width, axis, width.cross(axis)), tip - axis * 0.5))
+		batch.visible_instance_count = slot + 1
+
+func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: Vector3) -> void:
 	var path := end - group.origin
 	var length := path.length()
 	var index := _pulse.multimesh.visible_instance_count
@@ -234,7 +268,11 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool) -> void:
 	var flight := minf(0.15, 0.025 + length * 0.0055)
 	var elapsed := group.age + 0.011
 	if elapsed >= flight or length < 0.15:
-		var fade := maxf(0.0, elapsed - flight) / GLINT_LIFE
+		var age := maxf(0.0, elapsed - flight)
+		if stone_normal != Vector3.ZERO and age < FAN_LIFE:
+			_stone_fan(end, stone_normal, group.angle, age)
+			index = _pulse.multimesh.visible_instance_count
+		var fade := age / GLINT_LIFE
 		if not contact or fade >= 1.0:
 			return
 		var span := clampf(_camera.size * 0.06, 0.46, 0.92) * (1.0 + fade * 0.45)
@@ -293,7 +331,7 @@ func _update_light() -> void:
 		if group.age >= WISP_LIFE:
 			continue
 		for i in group.ends.size():
-			_draw_trail(group, group.ends[i], group.contacts[i] != 0)
+			_draw_trail(group, group.ends[i], group.contacts[i] != 0, group.stone_normals[i])
 	var in_flight := _ribbons.multimesh.visible_instance_count > 0
 	_ribbons.visible = _show_ribbons and in_flight
 	_pulse.visible = latest.age < _duration or _pulse.multimesh.visible_instance_count > 1 or in_flight

@@ -18,7 +18,12 @@ void fragment() {
 	vec3 hot = vec3(2.4, 1.91, 1.14);
 	vec3 amber = vec3(1.65, 0.53, 0.065);
 	float gain = neon ? 1.0 : 0.72;
-	if (cue.x > 1.5) {
+	if (cue.x > 2.5) {
+		float core = max(0.0, 1.0 - abs(p.x));
+		float streak = core * core * (1.0 - p.y * p.y);
+		ALBEDO = mix(amber, hot, smoothstep(-0.45, 0.9, p.y));
+		ALPHA = flash_opacity * gain * streak * (1.0 - cue.y * cue.y);
+	} else if (cue.x > 1.5) {
 		// A colored accent only where the Lab actually reported a contact.
 		float d = length(p);
 		float rays = 1.0 - smoothstep(0.015, 0.16, min(abs(p.x), abs(p.y)));
