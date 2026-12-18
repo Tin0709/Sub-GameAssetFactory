@@ -103,7 +103,7 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 			var delay := (path - source.distance_to(ear)) / SPEED
 			# Keep a bank per reflecting face, even if an earlier wall drops
 			# out of range. A departing pulse can then ring out in place.
-			var face := index * 6 + axis * 2 + int(a > 0.0)
+			var face: int = index * 6 + axis * 2 + int(a > 0.0)
 			var slot := _faces.find(face)
 			if slot < 0:
 				slot = _faces.find(-1)
