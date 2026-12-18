@@ -45,6 +45,23 @@ func check_corner_crossing(label: String, bus: StringName) -> void:
 			check(side != old_side and side.playing and is_equal_approx(side.global_position.z, z),
 				label + " re-entering wall alternates its own voice")
 	check(active() == 2, label + " both returns live before mute")
+	# The same corner with the side wall enumerated first. Losing its
+	# reflection must not route a duplicate rear return into the vacated bank.
+	var walls: Array[AABB] = fx._walls.duplicate()
+	walls.reverse()
+	fx.set_walls(walls)
+	for z in [0.25, 0.55, 0.20]:
+		var feet := Vector3(-2.6, 0.0, z)
+		fx.play(audio, onset, feet + Vector3.UP * 1.25, feet + Vector3.UP * 1.55, -11.0, bus)
+		var side_count := 0
+		var rear_count := 0
+		for voice in fx._voices:
+			if voice.playing:
+				side_count += int(is_equal_approx(voice.global_position.x, -3.75))
+				rear_count += int(is_equal_approx(voice.global_position.z, -4.5))
+		check(side_count == 1 and rear_count == 1, label + " one return per wall at " + str(z))
+	walls.reverse()
+	fx.set_walls(walls)
 
 func key(pressed: bool) -> void:
 	var event := InputEventKey.new()

@@ -9,6 +9,7 @@ const EPSILON := 0.00001
 const FACE_DIRECTIONS := [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK, Vector3i.DOWN, Vector3i.UP]
 const HALF_CELL_SCALE := Vector3(1., 2., 1.)
 const REVEAL_CHEST_HEIGHT := 1.19
+const REVEAL_EYE_HEIGHT := 1.72
 const REVEAL_SHOULDER_OFFSETS := [-.28, 0., .28]
 
 var cells: Dictionary[Vector3i, int] = {}
@@ -679,6 +680,13 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D) -> float:
 	var reach := (camera.global_position - chest).dot(axis) - camera.near
 	var local_from_world := global_transform.affine_inverse()
 	var ray := (local_from_world.basis * axis) * HALF_CELL_SCALE
+	# At an overhang the shoulder rays can clear the lip before the face.
+	# Keep the existing reveal active while the centre of the head is hidden.
+	var eye := feet + Vector3.UP * REVEAL_EYE_HEIGHT
+	var eye_reach := (camera.global_position - eye).dot(axis) - camera.near
+	var eye_origin := local_from_world * (eye + axis * .025)
+	if _terrain_on_ray((eye_origin - _offset) * HALF_CELL_SCALE, ray, eye_reach - .025):
+		return 1.
 	var covered := 0
 	for lateral: float in REVEAL_SHOULDER_OFFSETS:
 		var origin := local_from_world * (chest + side * lateral + axis * .025)
