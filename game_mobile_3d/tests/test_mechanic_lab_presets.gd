@@ -312,7 +312,7 @@ func check_bad_retry_fixture() -> void:
 		check(index >= 0 and lab._preset_skin_index({"skin": id}) == index, "Skin preset ID %d" % id)
 	var finn: int = lab.PlayerSkin.FINN
 	skins.set_item_disabled(skins.get_item_index(finn), true)
-	for fixture in [{"weapon": -1}, {"skin": -1}, {"skin": finn}, {"skin": "5"}, {"skin": 999}, "invalid",
+	for fixture in [{"weapon": -1}, {"skin": -1}, {"skin": finn}, {"skin": "5"}, {"skin": 999}, "invalid", {"duffel": "false"},
 			{"weapon": lab.Weapon.SLATE, "fire_mode": 1}, {"weapon": lab.Weapon.COPPER, "fire_mode": "burst"},
 			{"weapon": lab.Weapon.SWORD, "fire_mode": "auto"}]:
 		var config := ConfigFile.new()

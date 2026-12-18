@@ -4694,6 +4694,10 @@ func _preset_trial_problem(settings: Dictionary, fixture: Variant) -> String:
 		return "Không thể đọc thiết lập lượt thử."
 	if not _preset_index_available($HUD/Weapon, fixture.get("weapon", Weapon.SABRE)):
 		return "Vũ khí đã lưu hiện không khả dụng."
+	if not fixture.get("duffel", false) is bool:
+		return "Tùy chọn túi trong preset không hợp lệ."
+	if fixture.get("duffel", false) and ($HUD/PinkDuffel.disabled or $HUD.Duffel.verified_mesh_path().is_empty()):
+		return "Thiếu dữ liệu túi hồng đã lưu."
 	if fixture.has("fire_mode"):
 		var label: String = FIELD_SET.get(fixture.get("weapon", Weapon.SABRE), "")
 		if label.is_empty() or not fixture.fire_mode is String:
@@ -4721,6 +4725,7 @@ func _apply_preset_action(action: int) -> void:
 		config.set_value("preset", "settings", _capture_tuning())
 		var fixture := {
 			"weapon": _equipped_weapon, "skin": $HUD/PlayerSkin.get_selected_id(),
+			"duffel": $HUD/PinkDuffel.button_pressed,
 			"hour": showcase.hour, "zoom": camera.size,
 		}
 		if FIELD_SET.has(_equipped_weapon) and player.rifle != null:
@@ -4827,6 +4832,10 @@ func _prepare_preset_trial(settings: Dictionary, fixture: Dictionary) -> String:
 	_select_skin(skin)
 	if _selected_skin != skin:
 		return "Không tải được skin đã lưu."
+	var worn: bool = fixture.get("duffel", false)
+	$HUD/PinkDuffel.button_pressed = worn
+	if $HUD/PinkDuffel.button_pressed != worn:
+		return "Không khôi phục được túi hồng."
 	var hour: Variant = fixture.get("hour")
 	if (hour is float or hour is int) and is_finite(float(hour)) and hour >= 0.0 and hour < 24.0:
 		showcase.set_hour(float(hour))

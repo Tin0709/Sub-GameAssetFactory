@@ -18,11 +18,17 @@ var _in_flight := false
 var _foley := DuffelAudio.new()
 var _audio: CombatAudio
 
-func setup(actor: CharacterBody3D, audio: CombatAudio = null) -> bool:
+static func asset_folder() -> String:
 	var folder := OS.get_environment("MECHANIC_LAB_PLAYER_ASSET")
 	if folder.is_empty():
 		folder = OS.get_environment("USERPROFILE").path_join("Desktop/Dev/Blender BackUp/Player Asset")
-	var path := Source.verified_path(folder, "MechanicLab/survivor_berry.bin", HASH)
+	return folder
+
+static func verified_mesh_path() -> String:
+	return Source.verified_path(asset_folder(), "MechanicLab/survivor_berry.bin", HASH)
+
+func setup(actor: CharacterBody3D, audio: CombatAudio = null) -> bool:
+	var path := verified_mesh_path()
 	if path.is_empty():
 		return false
 	var raw := FileAccess.get_file_as_bytes(path)
@@ -40,7 +46,7 @@ func setup(actor: CharacterBody3D, audio: CombatAudio = null) -> bool:
 	actor.add_child(self)
 	_audio = audio
 	if audio != null and audio.lab_mix != null:
-		_foley.setup(self, folder, audio.lab_mix)
+		_foley.setup(self, asset_folder(), audio.lab_mix)
 	actor.presentation_reset.connect(_reset)
 	set_worn(true)
 	return true
