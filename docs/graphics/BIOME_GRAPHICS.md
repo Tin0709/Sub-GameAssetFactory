@@ -484,6 +484,14 @@ Trong `BiomeGraphicsProfile`, đặt `twilight_ambient_hours` theo giờ bắt �
 
 Trên map nhập, cấu hình preset trong danh sách biome rồi dùng **Đồ họa bản đồ → Hạ ánh nền chạng vạng**. Thử kéo, hoàn tác, lưu và tải lại. Đổi sang preset không cấu hình để kiểm tra hiệu ứng tắt. So cùng camera trước và sau giờ cực đại khi trời quang và mây 75%, đặc biệt màu tán cây, mặt nhân vật và đường đi. Kiểm tra bằng `res://tests/test_world_map_ambient_tint.gd`.
 
+## Ánh đèn hắt lên da và mắt
+
+Trong **Nhân vật → Ánh sáng trên nhân vật**, kéo **Ánh đèn hắt lên da và mắt** từ 0% đến 100% khi đứng trên cỏ lúc 22:00. Thử lại cạnh đá, trong râm, lúc chạy, chạng vạng và giữa trưa. Quan sát mắt dưới mái tóc, sắc da và màu áo. Có thể hoàn tác, lưu và tải lại. Preset trước v284 thiếu mục này giữ mức 0%.
+
+**Survivor Lamp Wrap** (`survivor_lamp_wrap`) trong biome Forest bằng 1. Biome mới mặc định 0. Muốn dùng trên layout khác, chọn biome có giá trị lớn hơn 0 và dùng bộ nhân vật Overworld có ánh hắt từ đèn hông, bản đồ đường và thông tin phản xạ mặt đất. Không cần bake thêm. Khi thiếu ánh hắt, dùng rig tiêu chuẩn của map nhập hoặc tắt đèn, hiệu ứng không cộng sáng.
+
+Jade, Rex, Jake, Rowan, Finn, Ivy và Reid dùng chung shader. Mỗi skin có hệ số riêng trong `world_map_survivor_material.gd`. Phần bù lấy màu đèn, giới hạn theo độ sáng hắt từ nền và tập trung vào vùng da, mắt theo độ cao. Vải, tóc, đồ da và kim loại giữ cách phản xạ riêng. Dùng các bản GLB cục bộ đã kiểm tra trong môi trường phát triển. Giữ `Skin.blend` và tài nguyên nhị phân ngoài Git.
+
 ## Sắc trời trong ánh hắt lên Kai
 
 Trong **Nhân vật → Ánh sáng trên nhân vật**, chọn **Sắc trời trong ánh hắt lên Kai**. Lúc 22:00, so 0% và 100% khi đi từ cỏ lên đá. Nhìn màu má và vai áo, rồi nhìn màu nền còn hắt lên giày. Mức 100% dùng tỉ lệ của biome. Mức 0% giữ nguyên màu hắt từ nền. Kéo thanh có thể hoàn tác và lưu vào preset. Bản lưu trước v281 thiếu giá trị này giữ 0%.

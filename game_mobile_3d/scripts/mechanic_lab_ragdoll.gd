@@ -4382,6 +4382,15 @@ func _project_source_anchors() -> void:
 		# The launch and landing corrections have finished. The authored anchors still run.
 		super._project_source_anchors()
 		return
+	# Keep contact and limb recovery on the floor. Wall-specific work can
+	# only be omitted while the current terrain whitelist still proves the
+	# original arena is empty and the chest is well inside the floor edges.
+	var open_ground := false
+	if only_lab_floor and has_lab_floor and not use_tuned_wall_sweep and not recent_handoff and _anchor_terrain_bounds.size() == 1:
+		var floor_box := _anchor_terrain_bounds[0]
+		var chest_point: Vector3 = bodies.Chest.global_position
+		open_ground = minf(chest_point.x - floor_box.position.x, floor_box.end.x - chest_point.x) > 4.0 \
+				and minf(chest_point.z - floor_box.position.z, floor_box.end.z - chest_point.z) > 4.0
 	var lab_floor := not floor_landing_blended and has_lab_floor
 	var sabre_floor := _limit_first_contact_stretch and lab_floor
 	var sabre_flight := sabre_floor and floor_impact_blend <= 0.0
@@ -4389,7 +4398,7 @@ func _project_source_anchors() -> void:
 		<= roundi(WALL_SHOULDER_SLIDE_WINDOW * Engine.physics_ticks_per_second)
 	var early_wall_landing := sabre_floor and floor_impact_blend > 0.0 \
 		and floor_impact_blend <= WALL_NECK_LANDING_BLEND_END
-	if sabre_flight:
+	if sabre_flight and not open_ground:
 		_recover_leading_head_wall_overlap()
 	if lab_floor and reconcile_stagger_shoulders and not only_lab_floor \
 			and not use_tuned_wall_sweep and not floor_landing_confirmed:
@@ -4412,14 +4421,16 @@ func _project_source_anchors() -> void:
 		_baby_wall_anchors = true
 	if _baby_wall_anchors:
 		_recover_baby_wall_anchors()
-	if first_wall_window:
+	if first_wall_window and not open_ground:
 		_slide_wall_shoulder_anchors()
-	elif lab_floor and floor_impact_blend <= 0.0:
+	elif not open_ground and lab_floor and floor_impact_blend <= 0.0:
 		_slide_rebounding_legs()
 		if use_tuned_wall_sweep and not use_tuned_floor_support:
 			_recover_rebounding_wall_legs()
 	_recover_early_floor_arm_gap()
 	_recover_floor_blocked_hip()
+	if open_ground:
+		return
 	if lab_floor and use_baby_floor_anchors and not _limit_first_contact_stretch \
 			and not only_lab_floor and not use_tuned_wall_sweep and _baby_corner_needs_anchor_recovery():
 		# A blocked anchor can load other joints through the chest on the next solve.
