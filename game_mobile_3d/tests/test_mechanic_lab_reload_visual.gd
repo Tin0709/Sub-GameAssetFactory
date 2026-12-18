@@ -69,6 +69,10 @@ func check_drop_path() -> void:
 			[Vector3(-2, 1.7, -3), Vector3.RIGHT, Vector3(-1.565, 1.09, -3)],
 			[Vector3(-0.42, 1.7, -3), Vector3.RIGHT, Vector3(0.015, 0.365, -3)],
 			[Vector3(-3.5, 1.7, -4.2), Vector3.LEFT, Vector3(-3.66, 0.365, -4.2)],
+			[Vector3(-3.71, 1.7, -4.2), Vector3.LEFT, Vector3(-3.66, 0.365, -4.2)],
+			[Vector3(-2, 1.06, -3), Vector3.RIGHT, Vector3(-1.565, 1.09, -3)],
+			[Vector3(0.075, 1.7, -3), Vector3.LEFT, Vector3(-0.21, 0.365, -3)],
+			[Vector3(0.035, 1.7, -3), Vector3.LEFT, Vector3(-0.4, 1.09, -3)],
 			[Vector3(0, 1.7, 0), Vector3.RIGHT, Vector3(0.435, 0.365, 0)],
 		]:
 			v.clear()
