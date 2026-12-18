@@ -18,8 +18,9 @@ void fragment() {
 		vec3 q = VERTEX - hero_view;
 		q.y -= clamp(q.y, -0.40, 0.45);
 		float r2 = dot(q.xy, q.xy);
-		if (r2 < 0.36) {
-			float cover = (1.0 - smoothstep(0.09, 0.36, r2)) * smoothstep(0.02, 0.30, q.z);
+		// Radii squared: clear core 0.35 m, feather ends at 0.50 m.
+		if (r2 < 0.25) {
+			float cover = (1.0 - smoothstep(0.1225, 0.25, r2)) * smoothstep(0.02, 0.30, q.z);
 			float noise = fract(52.982 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
 			if (noise < cover) discard;
 		}
