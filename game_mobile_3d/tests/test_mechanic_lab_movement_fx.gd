@@ -73,6 +73,7 @@ func run() -> void:
 		quit(0 if failures.is_empty() else 1)
 		return
 	if "--axe-contact-time" in args or "--heavy-surface-time" in args:
+		check_surface_audio_order(lab)
 		var weapons := [lab.Weapon.AXE] if "--axe-contact-time" in args else [lab.Weapon.SABRE, lab.Weapon.SWORD]
 		for weapon: int in weapons:
 			await check_ground_impact_presentation(lab, dust, weapon)
@@ -2898,6 +2899,18 @@ func check_zombie_dust_contact_clock(lab) -> void:
 	dust.burst(Vector3.ZERO)
 	check(original.has(dust._puffs[0]), "Clearing the arena retains the bounded puff pool")
 	dust.clear()
+
+func check_surface_audio_order(lab) -> void:
+	# A late animation notify can refer to a sub-tick before the latest landing.
+	var now := float(Engine.get_physics_frames())
+	var queue: Array = lab._pending_ground_surface_audio
+	for offset in [1.0, -1.25, 1.5, -1.5]:
+		queue.append({"tick": now + offset, "point": Vector3.ZERO, "surface": ""})
+	lab._present_ground_surface_audio()
+	check(queue.size() == 2 and queue[0].tick == now + 1.0 and queue[1].tick == now + 1.5,
+		"Both due surface cues pass future landings without reordering the waiting cues")
+	queue.clear()
+
 
 func check_ground_impact_presentation(lab, dust: Node3D, weapon: int) -> void:
 	lab.reset_player()
