@@ -121,7 +121,7 @@ func run() -> void:
 		await exercise(slot, false)
 		await exercise(slot, true)
 	await check_drop_path()
-	for reset in [true, false]:
+	for interrupt in ["reset", "switch", "defeat"]:
 		lab._select_weapon(lab.Weapon.COPPER)
 		lab.reset_player()
 		await ticks(15)
@@ -132,13 +132,18 @@ func run() -> void:
 		r.begin_reload()
 		await ticks(59)
 		check(v._new.visible and v._old.visible, "interrupt during exchange")
-		if reset:
+		var progress: float = r.reload_time
+		lab.player.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		check(v._new.visible and v._old.visible and r.reload_time == progress, "focus during exchange")
+		if interrupt == "defeat":
+			lab._on_player_hit(100)
+		elif interrupt == "reset":
 			lab.reset_player()
 		else:
 			lab._select_weapon(lab.Weapon.SABRE)
 		await ticks(3)
 		check(not v.is_processing() and not v._new.visible and not v._old.visible
-			and r.mount.mesh == source, "interruption restores visuals")
+			and r.mount.mesh == source and r.reload_time < 0.0, interrupt + " restores visuals")
 	lab.free()
 	print("RELOAD_VISUAL failures=", failures)
 	quit(0 if failures.is_empty() else 1)

@@ -759,6 +759,9 @@ func _pick_crowd_slide() -> void:
 	_crowd_slide_left = short_reach if best.is_zero_approx() else CROWD_SLIDE_REACH
 
 func reset_actor() -> void:
+	# Defeat and repositioning terminate the action, unlike a focus change.
+	if rifle != null:
+		rifle.release()
 	_manual_melee_serial = -1
 	_auto_step.reset()
 	_crowd_support = Vector3.ZERO
