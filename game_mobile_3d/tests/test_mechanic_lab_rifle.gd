@@ -433,6 +433,33 @@ func check_focus_after_shot() -> void:
 			key(KEY_E, false)
 	lab._set_combat_audio(false)
 
+func check_long_hit() -> void:
+	lab._select_arena_layout(0)
+	lab._select_weapon(lab.Weapon.COPPER)
+	await ticks(6)
+	var actor = lab.player
+	var crowd = lab.get_node("Zombies")
+	check(crowd.spawn(actor, Basis.IDENTITY, lab.get_node("CombatEffects"), true, false), "range target")
+	var z = crowd.get_child(-1)
+	z.set_physics_process(false)
+	z.global_position = actor.global_position + Vector3.FORWARD * 21.0
+	z.health = 100
+	await physics_frame
+	var rifle = actor.rifle
+	var fx = rifle.fx
+	fx.clear()
+	rifle._target = z.global_position + Vector3.UP * 1.25
+	rifle._serial += 1
+	rifle._fire(actor)
+	check(z.health < 100, "instant damage at 21m")
+	fx._process(0.0)
+	var shot = fx._groups[fx._current]
+	check(shot.ends.size() == 1 and shot.ends[0].distance_to(z.global_position) < 2.0, "21m shot reaches target")
+	fx._process(1.0 / 30.0)
+	check(shot.shown_contacts == 1, "far reaction and impact within one 30 FPS frame")
+	print("RANGE21 hp=", z.health, " glint=", shot.shown_contacts, " age=", shot.age)
+	fx.clear()
+
 func run() -> void:
 	lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -557,6 +584,7 @@ func run() -> void:
 	check_casing_interpolation()
 	await check_casing_surfaces()
 	await check_focus_after_shot()
+	await check_long_hit()
 	# The Dummy mixer releases stopped playback objects on its own wall clock.
 	var deadline := Time.get_ticks_msec() + 220
 	while Time.get_ticks_msec() < deadline:
