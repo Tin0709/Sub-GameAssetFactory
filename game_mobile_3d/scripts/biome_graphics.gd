@@ -1179,6 +1179,8 @@ func _update_player_pool(hour: float) -> void:
 			gain = lerpf(gain, 1., _profile.lantern_handoff_weight(hour, moon))
 		gain *= _world.showcase._lighting_scale(&"actor_ground_light")
 		var spread: float = _profile.actor_lamp_spread * _world.showcase._lighting_scale(&"actor_lamp_spread")
+		var near_gain := _profile.actor_lamp_near_return
+		_actor_ground_light.side_near_gain = clampf(near_gain, 0., 1.) if is_finite(near_gain) else 0.
 		_actor_ground_light.set_player_pool(_player_pool, gain if quality == Quality.FULL else 0.,
 			spread, _profile.actor_lamp_side_return)
 	_turf_weight = 0.

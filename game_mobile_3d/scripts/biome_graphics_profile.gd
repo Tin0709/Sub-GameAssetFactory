@@ -565,6 +565,8 @@ static func balanced_bloom_response(value: float, slope: float) -> float:
 @export_range(0., 1., .05) var actor_lamp_spread := 0.
 ## Extra diffuse return across the other ground diagonal. Full only, scaled by the spread slider.
 @export_range(0., 1., .05) var actor_lamp_side_return := 0.
+## Fraction of lateral return retained from a smaller patch when the outer sample misses.
+@export_range(0., 1., .01) var actor_lamp_near_return := 0.
 ## Keep the reflected lamp hue on illuminated floor patches at constant linear luminance.
 @export_range(0., 1., .05) var actor_pool_chroma := 0.
 

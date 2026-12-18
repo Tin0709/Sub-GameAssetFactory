@@ -31,6 +31,8 @@ var _spots: Array[OmniLight3D]
 var _side_lights: Array[OmniLight3D]
 var _side_tints := PackedColorArray([Color.BLACK, Color.BLACK])
 var _side_heights := PackedFloat32Array([0., 0.])
+var side_near_gain := 0.
+var _side_scales := PackedFloat32Array([1., 1.])
 var _side_gain := 0.
 var _targets: Array[Dictionary] = [{}, {}]
 var _sample_origin := Vector3.ZERO
@@ -149,14 +151,24 @@ func _sample_side_return(sole: Vector3, pool_origin: Vector3) -> void:
 	for i in _side_lights.size():
 		var axis: Vector3 = OFFSETS[i]
 		_side_tints[i] = Color.TRANSPARENT
-		var target: Dictionary = _world.terrain_contact_at(sole + Vector3(axis.z, 0., -axis.x), 2.55, .14)
+		var offset := Vector3(axis.z, 0., -axis.x)
+		var target: Dictionary = _world.terrain_contact_at(sole + offset, 2.55, .14)
+		# A raised step may hide the far patch. Sample the remaining strip
+		# of floor before the step, retaining both occlusion checks below.
+		var near_patch := target.is_empty() and side_near_gain > 0.
+		var scale := .72 if near_patch else 1.
+		if near_patch:
+			target = _world.terrain_contact_at(sole + offset * scale, 2.55, .14)
 		var bounce := _sample_light_return(target, _player_pool, _player_pool_gain, pool_origin)
+		if near_patch:
+			bounce *= side_near_gain
 		if bounce.is_zero_approx():
 			continue
 		var patch: Vector3 = target.position + Vector3.UP * .09
 		# Both segments must be clear, including the path back past a low step.
 		if _world.geometry.terrain_blocks_segment(patch, sole + Vector3.UP):
 			continue
+		_side_scales[i] = scale
 		_side_heights[i] = patch.y
 		var peak := bounce[bounce.max_axis_index()]
 		_side_tints[i] = Color(bounce.x / peak, bounce.y / peak, bounce.z / peak, peak).linear_to_srgb()
@@ -176,7 +188,9 @@ func _follow_side_return(sole: Vector3, reset: bool, blend: float) -> void:
 			var t := 1. if reset or not light.visible else blend
 			height = lerpf(height, _side_heights[i], t)
 			light.light_color = light.light_color.lerp(tint, t)
-		light.position = Vector3(axis.z, height, -axis.x)
+		var offset := Vector3(axis.z, 0., -axis.x) * _side_scales[i]
+		offset.y = height
+		light.position = offset if reset or not light.visible else light.position.lerp(offset, blend)
 		light.light_energy = energy if reset else lerpf(light.light_energy, energy, blend)
 		light.visible = light.light_energy >= .001
 
