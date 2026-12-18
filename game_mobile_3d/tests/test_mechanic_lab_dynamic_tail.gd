@@ -46,6 +46,16 @@ func run() -> void:
 			failures.append("Missing bank for " + label)
 			continue
 		var group := Field.sound_group(label, "shoot")
+		audio.reset()
+		var rifle := Rifle.new()
+		rifle._audio = audio
+		rifle._selected = label
+		for i in Sound.VOICES_PER_POOL:
+			check(audio._play_weapon_cue(Field.sound_group(label, "draw"), POINT, -15), label + " fill pool")
+		rifle._sound("shoot", POINT, -11)
+		check(audio._voice_groups.has(group), label + " shot survives a full transient pool")
+		rifle.free()
+		audio.reset()
 		var source: AudioStream = audio._groups[group][0]
 		var has_tail := source.has_meta(&"lab_space")
 		check(has_tail == (label in ["Copper", "Moss"]), label + " tail selection")
