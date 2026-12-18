@@ -76,7 +76,16 @@ func check_hybrid_fx() -> void:
 			if arrival == 0.0:
 				fx._update_light()
 			check(fx._pulse.multimesh.visible_instance_count == 2, "one contact %d Hz %.1f m" % [hz, distance])
+			fx._process(0.05)
+			check(fx._pulse.multimesh.visible_instance_count == 1, "no second glint")
 			fx.clear()
+
+	fx.burst(Transform3D.IDENTITY, Vector3.ZERO, 0.0, 0, 1.0)
+	fx._process(0.0)
+	fx.trail(fx._groups[fx._current].origin + Vector3.RIGHT, true, Vector3.UP)
+	fx._process(0.18)
+	check(fx._pulse.multimesh.visible_instance_count == 1, "discard stale contact after hitch")
+	fx.clear()
 
 	# Stress the shared pulse batch with four simultaneous nine-pellet contacts.
 	for i in fx.GROUPS:
