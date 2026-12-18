@@ -1397,6 +1397,15 @@ func finish_phase() -> void:
 		"peak_shared_combat_voices": voices_peak, "nodes": get_node_count(),
 	}))
 	if view_audit:
+		# A foot can stay planted briefly against another capsule. Flag long
+		# holds even without drift, and sliding even before that timeout.
+		var hold_seconds := float(longest_visible_hold_ticks) / Engine.physics_ticks_per_second
+		if hold_seconds >= 0.25 or max_hold_displacement >= 0.10:
+			failures.append("%d %s: visible pose hold %.3f s (%s, slot %d), peak drift across holds %.3f m"
+				% [population, phase, hold_seconds, longest_visible_hold_clip, longest_visible_hold_zombie, max_hold_displacement])
+		if hidden_centers > 0 or visible_pending_poses > 0:
+			failures.append("%d %s: %d hidden centers, %d deferred visible poses"
+				% [population, phase, hidden_centers, visible_pending_poses])
 		print("POPULATION_VIEW ", JSON.stringify({
 			"cycle": cycle, "population": population, "phase": phase, "draw_samples": view_samples,
 			"camera_size": lab.camera.size, "peak_centers_in_frustum": peak_zombies_in_frustum,
