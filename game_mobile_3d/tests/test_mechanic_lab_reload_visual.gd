@@ -42,6 +42,14 @@ func exercise(slot: int, running: bool) -> void:
 	var gap := 0.0
 	for tick in 360:
 		await physics_frame
+		if slot == lab.Weapon.SLATE and tick == 10:
+			var age: float = r.reload_time
+			r.attack(true)
+			player.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+			check(not r.held and not r._pressed and r._burst_left == 0, "focus clears trigger")
+			check(age > 0.0 and r.reload_time == age, "focus preserves reload progress")
+			player.requested_direction = Vector2.RIGHT if running else Vector2.ZERO
+			player.requested_run = running
 		if v._old.visible and r.mount.mesh != source:
 			removed = true
 		if v._new.visible:
