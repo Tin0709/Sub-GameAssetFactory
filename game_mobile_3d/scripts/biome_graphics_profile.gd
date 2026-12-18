@@ -216,6 +216,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 10., .1) var kai_gear_lamp_compression := 0.
 ## Share of local sky chroma on vertical, elevated lamp receivers at night.
 @export_range(0., 1., .01) var actor_return_sky_mix := 0.
+## Warm diffuse return on skin and eyes of outfits with a classified material atlas.
+@export_range(0., 1., .01) var survivor_lamp_wrap := 0.
 ## Optional late-sun highlight shoulder for the existing actor shader. Zero keeps the daylight curve.
 @export var actor_sunset_sun_shoulder_by_hour: Curve
 ## Fraction of the local upper-sky deficit returned to shaded lateral faces.

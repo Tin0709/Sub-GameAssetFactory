@@ -136,11 +136,16 @@ func refresh(force:bool=false)->void:
   # Average the upward lobes at torso and head height, independent of camera yaw.
   var upper_sky := (_sky[8] + _sky[14]) * .5 * tint * scale
   sky_delta = _lamp_return_sky_delta(ground_bounce, upper_sky, level.showcase.actor_return_sky_weight())
+ var skin_return := Vector3.ZERO
+ if selected >= level.showcase.PlayerSkin.FIRST_SURVIVOR and active and ground_bounce != Vector4.ZERO:
+  var lamp: OmniLight3D = level.showcase._player_light
+  skin_return = _survivor_lamp_return(ground_bounce, sky_delta, lamp.light_color, level.showcase.survivor_lamp_wrap_weight())
  refresh_shade_sky(force)
  var prop_fill := Vector3.ZERO
  if active and level.look.player_local_light_enabled and (alternate or skin_verified):
   prop_fill = _prop_fill(p, force)
  var bind_key:Array=[active,p,level.look.player_local_light_enabled,level.look.player_reflection_enabled,level.look.player_skin_enabled,tint,scale,key,skin_verified,_source_key,source_field_active,phase_bounce_active,bounce_sun if phase_bounce_active else null,sun_shoulder,sun_specular,canopy_color,view_fill_chroma,twilight_view_fill,selected,kai_fill,gear_compression,ground_bounce]
+ bind_key.append(skin_return)
  bind_key.append(sky_delta)
  bind_key.append(prop_fill)
  if not force and bind_key==_last_bind_key:
@@ -159,6 +164,8 @@ func refresh(force:bool=false)->void:
   if kai_matte:
    m.set_shader_parameter("kai_view_fill", kai_fill)
    m.set_shader_parameter("actor_return_sky_delta", sky_delta)
+   if survivor:
+    m.set_shader_parameter("survivor_lamp_return", skin_return * float(m.get_meta("survivor_lamp_wrap", 0.)))
    if m.get_meta("kai_gear", false):
     m.set_shader_parameter("kai_gear_lamp", gear_compression)
   # Reuse the existing diffuse uniform. Clear the hidden skin on swaps.
@@ -195,6 +202,23 @@ func _prop_fill(feet: Vector3, force: bool) -> Vector3:
   _prop_visibility = level.geometry.actor_light_visibility(center, feet)
  return _prop_visibility * clampf(profile.actor_fixture_return, 0., 2.)
 
+
+# Keep part of the measured floor/sky tint. Limit the extra diffuse light
+# on bright stone, and let it vanish with the existing terrain return.
+static func _survivor_lamp_return(ground: Vector4, sky: Vector3, lamp: Color, weight: float) -> Vector3:
+ const LUMA := Vector3(.2126, .7152, .0722)
+ if weight <= 0. or not is_finite(weight) or not ground.is_finite() or not sky.is_finite():
+  return Vector3.ZERO
+ var linear := lamp.srgb_to_linear()
+ var tint := Vector3(linear.r, linear.g, linear.b)
+ var energy := tint.dot(LUMA)
+ var incident := Vector3(ground.x, ground.y, ground.z)
+ var y := incident.dot(LUMA)
+ if not tint.is_finite() or energy <= .0001 or y <= 0.:
+  return Vector3.ZERO
+ tint /= energy
+ var chroma := (tint * y - incident - sky) * .55
+ return (chroma + tint * minf(.5 * y, .068)) * clampf(weight, 0., 1.)
 
 static func _lamp_return_sky_delta(ground: Vector4, sky: Vector3, weight: float) -> Vector3:
  const LUMA := Vector3(.2126, .7152, .0722)

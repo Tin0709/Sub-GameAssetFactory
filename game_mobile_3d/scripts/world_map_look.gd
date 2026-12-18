@@ -274,6 +274,9 @@ func register_alternate_materials(meshes: Array[MeshInstance3D], character: Stri
 					if response != null:
 						adapted.set_shader_parameter("rough_map", response)
 						adapted.set_shader_parameter("survivor_response", true)
+				# Jade's mouth is a separate flat-color surface with no MRES.
+				if response != null and (source.roughness_texture != null or source.resource_name == "JadeMouth"):
+					adapted.set_meta("survivor_lamp_wrap", SurvivorMaterial.LAMP_WRAP.get(character, 0.))
 			_direct_actor_materials.append(adapted)
 	_apply_review_shaders()
 

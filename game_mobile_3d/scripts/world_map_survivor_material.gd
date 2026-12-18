@@ -12,6 +12,13 @@ const PROFILES := {
 	"Reid":  [192, 154, 181, Vector2(.60, .40), Vector2(.90, .24)],
 }
 
+# Relative response under the hip lamp. Rowan's face is already warm in
+# the red fringe, while Rex and Finn lose more contrast under their hair.
+const LAMP_WRAP := {
+	"Jade": .84, "Rex": 1., "Jake": .90, "Rowan": .68,
+	"Finn": 1., "Ivy": .85, "Reid": .95,
+}
+
 static func build(character: String, mres: Texture2D) -> Texture2D:
 	if not PROFILES.has(character) or mres.get_size() != Vector2(64, 64):
 		return null

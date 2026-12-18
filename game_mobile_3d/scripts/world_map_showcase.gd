@@ -403,6 +403,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"kai_shade_sky": ["Ánh trời dịu trên Kai dưới tán", 1.],
 	&"kai_view_fill": ["Ánh bù trên Kai khi trời tối hoặc nhiều mây", 1.],
 	&"kai_gear_lamp": ["Dịu viền trang phục Kai", 1.],
+	&"survivor_lamp_wrap": ["Ánh đèn hắt lên da và mắt", 1.],
 	&"actor_return_sky": ["Sắc trời trong ánh hắt lên Kai", 1.],
 	&"actor_side_sky": ["Ánh trời dịu trên mặt bên của Valorie", 1.],
 	&"actor_view_fill_chroma": ["Hòa màu ánh bù trên Valorie", 1.],
@@ -450,7 +451,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 283
+const LIGHTING_MIX_VERSION := 284
 const CANOPY_CUE_CONTROLS := [&"canopy_player_cue", &"canopy_cue_day_tone", &"canopy_cue_tint",
 	&"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape", &"canopy_cue_transition"]
 const SWITCH_CONTROLS := [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista", &"fixed_fixture_body"]
@@ -3293,6 +3294,12 @@ func actor_shade_sky_weight(control: StringName = &"actor_shade_sky") -> float:
 	var gain := DayNight.sample_curve(_biome_profile.actor_shade_sky_by_hour, hour / 24., 0.)
 	return clampf(gain, 0., 1.) * _lighting_scale(control)
 
+func survivor_lamp_wrap_weight() -> float:
+	if _balanced_preview or atmosphere_review != "combined" or _biome_profile == null or level.view_mode != "gameplay":
+		return 0.
+	var gain: float = _biome_profile.survivor_lamp_wrap
+	return clampf(gain, 0., 1.) * _lighting_scale(&"survivor_lamp_wrap") if is_finite(gain) else 0.
+
 func actor_return_sky_weight() -> float:
 	if _balanced_preview or atmosphere_review != "combined" or _biome_profile == null or level.view_mode != "gameplay":
 		return 0.
@@ -4179,6 +4186,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 			missing_value = 0.
 		if version < 280 and effect == &"moon_sky_tint":
 			missing_value = 0.
+		if version < 284 and effect == &"survivor_lamp_wrap":
+			missing_value = 0.
 		if version < 283 and effect == &"canopy_cue_transition":
 			missing_value = 0.
 		if version < 282 and effect == &"actor_pool_chroma":
@@ -4560,6 +4569,8 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			slider.editable = slider.editable and _biome_profile != null and _biome_profile.kai_gear_lamp_compression > 0. and level.look.player_material.available()
 		if effect == &"actor_return_sky":
 			slider.editable = slider.editable and _biome_profile != null and _biome_profile.actor_return_sky_mix > 0. and level.look.player_material.available()
+		if effect == &"survivor_lamp_wrap":
+			slider.editable = slider.editable and _biome_profile != null and _biome_profile.survivor_lamp_wrap > 0. and level.look.player_material.available()
 		if effect in [&"kai_twilight_ground_bounce", &"valorie_twilight_ground_bounce"]:
 			slider.editable = slider.editable and _twilight_ground_bounce_editable()
 		if effect == &"spruce_leaf_filter":
@@ -4944,7 +4955,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 			level.player_light.refresh_shade_sky()
 		return
 	if changed_effect in [&"player_sky", &"player_bounce", &"kai_ground_bounce", &"kai_twilight_ground_bounce",
-			&"valorie_twilight_ground_bounce", &"kai_view_fill", &"kai_gear_lamp", &"actor_return_sky",
+			&"valorie_twilight_ground_bounce", &"kai_view_fill", &"kai_gear_lamp", &"actor_return_sky", &"survivor_lamp_wrap",
 			&"player_sun_shoulder", &"actor_sunset_sun_shoulder", &"player_sun_specular", &"player_canopy_color", &"actor_view_fill_chroma", &"actor_twilight_view_fill"]:
 		if level.player_light != null:
 			level.player_light.refresh()
@@ -6002,6 +6013,8 @@ func _build_lighting_mix(box: VBoxContainer) -> void:
 			slider.editable = not _balanced_preview and _biome_profile != null and _biome_profile.kai_gear_lamp_compression > 0. and level.look.player_material.available()
 		if effect == &"actor_return_sky":
 			slider.editable = not _balanced_preview and _biome_profile != null and _biome_profile.actor_return_sky_mix > 0. and level.look.player_material.available()
+		if effect == &"survivor_lamp_wrap":
+			slider.editable = not _balanced_preview and _biome_profile != null and _biome_profile.survivor_lamp_wrap > 0. and level.look.player_material.available()
 		if effect in [&"kai_twilight_ground_bounce", &"valorie_twilight_ground_bounce"]:
 			slider.editable = not _balanced_preview and _twilight_ground_bounce_editable()
 		if effect in CANOPY_CUE_CONTROLS:
