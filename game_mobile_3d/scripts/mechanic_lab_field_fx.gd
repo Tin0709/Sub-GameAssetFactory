@@ -26,6 +26,7 @@ class PulseGroup:
 	var contacts := PackedByteArray()
 	var stone_normals := PackedVector3Array()
 	var fans := 0
+	var shown_contacts := 0
 
 signal casing_landed(point: Vector3, on_fixture: bool, hull: bool, generation: int)
 
@@ -194,6 +195,7 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	group.contacts.clear()
 	group.stone_normals.clear()
 	group.fans = 0
+	group.shown_contacts = 0
 	group.age = -1.0 # Wait for the first interpolated display pose.
 	_duration = clampf(0.095 * _scale, 0.045, 0.18)
 	var burst_angle := fposmod(seed_index * 2.39996, TAU)
@@ -268,12 +270,21 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: V
 	var flight := minf(0.15, 0.025 + length * 0.0055)
 	var elapsed := group.age + 0.011
 	if elapsed >= flight or length < 0.15:
-		var age := maxf(0.0, elapsed - flight)
+		if not contact:
+			return
+		var age := group.age if length < 0.15 else elapsed - flight
+		# Sample the peak once even if a slow display frame skipped the glint.
+		# Subsequent frames stay on the shot clock. Never replay stale impacts.
+		var bit := 1 << pellet
+		if (group.shown_contacts & bit) == 0:
+			group.shown_contacts |= bit
+			if age < FAN_LIFE:
+				age = minf(age, 0.008)
 		if stone_normal != Vector3.ZERO and age < FAN_LIFE:
 			_stone_fan(end, stone_normal, group.angle + pellet * 2.39996, age)
 			index = _pulse.multimesh.visible_instance_count
 		var fade := age / GLINT_LIFE
-		if not contact or fade >= 1.0:
+		if fade >= 1.0:
 			return
 		var span := clampf(_camera.size * 0.06, 0.46, 0.92) * (1.0 + fade * 0.45)
 		var basis_hit := _camera.global_basis.rotated(_camera.global_basis.z, group.angle)

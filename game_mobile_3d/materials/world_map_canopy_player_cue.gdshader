@@ -32,17 +32,19 @@ void fragment() {
 	}
 	ALBEDO = mix(vec3(0.030, 0.047, 0.068), vec3(0.031, 0.044, 0.047), day_tone_weight);
 	ALBEDO *= cue_tint * mix(1.0, 1.35, clarity_weight);
-	// Shade only the occluded proxy. Up follows the sky, grazing faces follow
-	// the orthographic view. Suppress leaf detail inside the same stencil.
-	float up = max(0.0, (mat3(INV_VIEW_MATRIX) * NORMAL).y);
-	float grazing = 1.0 - max(0.0, NORMAL.z);
-	float lift = up + 0.45 * grazing * grazing;
-	ALBEDO *= mix(vec3(1.0), vec3(0.95, 1.06, 1.27) + lift * vec3(0.95, 1.0, 1.18), shape_weight);
+	// The first surface wins the stencil, not necessarily the outermost one.
+	// Use one projected height for hair, clothing and gear at the same pixel.
+	float height = smoothstep(-0.95, 0.95, VERTEX.y - night_relief.y);
+	float upper = height * height;
+	float lift = height * (0.15 + 0.37 * upper);
+	vec3 daylight = vec3(0.95, 1.06, 1.27) + lift * vec3(0.95, 1.0, 1.18);
+	ALBEDO *= mix(vec3(1.0), daylight, shape_weight);
+	// Reduce leaf contrast near the head without brightening the whole cue.
+	float cover = upper * shape_weight;
+	ALBEDO *= 1.0 - 0.06 * cover;
 	float opacity = mix(0.52, 0.64, clarity_weight);
 	ALPHA = mix(opacity, 1.0, 0.58 * shape_weight) * cue_weight;
-	// At night, adjacent triangles under the same leaf must agree even when
-	// the stencil accepts a different surface first. Keep the feet subdued.
-	float height = smoothstep(-0.95, 0.95, VERTEX.y - night_relief.y);
+	ALPHA = mix(ALPHA, 1.0, 0.48 * cover * cue_weight);
 	ALBEDO *= 1.0 + night_relief.x * (0.38 * height - 0.29);
 	ALPHA = min(1.0, ALPHA * (1.0 + 0.30 * night_relief.x));
 }

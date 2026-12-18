@@ -11,6 +11,7 @@ var day_tone_weight := 0.0
 var cue_tint := Vector3.ONE
 var clarity_weight := 0.0
 var shape_weight := 0.0
+# Night weight and the projected torso center shared by both time curves.
 var night_relief := Vector2.ZERO
 var _cue_materials: Array[ShaderMaterial] = []
 var _attempted := false
@@ -71,7 +72,7 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 	# View-space height follows the rendered pose through jumps and camera easing.
 	# A shared center keeps separate accessory meshes on the same gradient.
 	var relief := Vector2.ZERO
-	if target > 0. and night > 0.:
+	if target > 0. and (night > 0. or shape_target > 0.):
 		var camera: Camera3D = level.get_node("Camera3D")
 		var center: Vector3 = level.presentation.player_position() + Vector3.UP
 		relief = Vector2(night, camera.global_basis.y.dot(center - camera.global_position))

@@ -35,6 +35,13 @@ func check_canopy_shape(world) -> void:
 			check(cue.weight == 0. and cue.meshes.all(func(proxy): return not proxy.visible),
 				"Clock drift at noon does not submit invisible proxies")
 		check((cue.shape_weight > 0.) == expected, "Shading follows the biome and respects Noon at %s" % hour)
+		if expected or cue.night_relief.x > .0001:
+			var camera: Camera3D = world.get_node("Camera3D")
+			var center: Vector3 = world.presentation.player_position() + Vector3.UP
+			check(absf(cue.night_relief.y - camera.to_local(center).y) < .0021,
+				"Day and night shading stay centered on the rendered pose at %s" % hour)
+		else:
+			check(cue.night_relief == Vector2.ZERO, "No stale projection at noon")
 		for mat in cue._cue_materials:
 			check(is_equal_approx(mat.get_shader_parameter("shape_weight"), cue.shape_weight),
 				"Both skins receive the same cue at %s" % hour)
@@ -48,7 +55,7 @@ func check_canopy_shape(world) -> void:
 	var path := "user://test-canopy-shape-%s.cfg" % OS.get_process_id()
 	check(s.save_lighting_mix(path) == OK, "Save the canopy slider")
 	slider.value = 0.
-	check(cue.shape_weight == 0. and cue.weight > 0., "Zero restores the flat cue")
+	check(cue.shape_weight == 0. and cue.night_relief == Vector2.ZERO and cue.weight > 0., "Zero restores the flat cue")
 	check(s.load_lighting_mix(path) == OK and slider.value == .5, "Reload the canopy slider")
 	s.set_hour(22.)
 	world.sync_canopy_player_cue()
