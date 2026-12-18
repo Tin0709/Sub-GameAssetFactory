@@ -196,12 +196,12 @@ func present(delta: float, player_popups: Node3D = null) -> void:
 	if needs_sort:
 		_numbers.sort_custom(func(a: DamageNumber, b: DamageNumber) -> bool:
 			return a.depth < b.depth or (a.depth == b.depth and a.hit_order < b.hit_order))
+	var player_bounds := _player_popup_bounds(player_popups, camera_side, camera_up)
 	if has_new_numbers:
 		if camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
-			_place_new_numbers(camera, camera_side, camera_up)
+			_place_new_numbers(camera, camera_side, camera_up, player_bounds)
 		elif _numbers.size() == 1:
 			_numbers[0].layout_pending = false
-	var player_bounds := _player_popup_bounds(player_popups, camera_side, camera_up)
 	# Emit splash glyphs before primary hits in the same instance batch.
 	var splash_slot := 0
 	var direct_slot := glyph_count - direct_glyph_count
@@ -283,8 +283,20 @@ static func _opacity_near_player_popup(bounds: Rect2, player_bounds: Array[Rect2
 		overlap = maxf(overlap, bounds.intersection(popup).get_area())
 	return lerpf(1.0, 0.14, smoothstep(0.01, 0.30, overlap / bounds.get_area()))
 
-func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3) -> void:
+func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3, player_bounds: Array[Rect2] = []) -> void:
 	var bar_cells := _damage_bar_cells(side, up)
+	# Reserve incoming damage at birth. Split at cell edges so even wide
+	# multi-digit popups contribute their overlap area only once.
+	for popup in player_bounds:
+		var first := Vector2i((popup.position / BAR_LAYOUT_CELL).floor())
+		var end_cell := Vector2i((popup.end / BAR_LAYOUT_CELL).ceil())
+		for y in range(first.y, end_cell.y):
+			for x in range(first.x, end_cell.x):
+				var key := (y << 16) + x
+				var tile := Rect2(Vector2(x, y) * BAR_LAYOUT_CELL, Vector2.ONE * BAR_LAYOUT_CELL)
+				if not bar_cells.has(key):
+					bar_cells[key] = []
+				bar_cells[key].append(popup.intersection(tile))
 	var steps := LAYOUT_STEPS
 	if not bar_cells.is_empty():
 		steps = LAYOUT_STEPS.duplicate()
