@@ -850,10 +850,27 @@ func run_held_combo() -> void:
 	# A short onset can finish inside one Dummy mixer buffer before the
 	# next physics tick. Count accepted starts, not active slots or PCM peaks.
 	var starts := [0, 0]
+	# Count scheduling collisions separately. The silent driver can batch
+	# several distinct render frames into a single audio buffer.
+	var cadence := {"same_render": 0, "same_mix_estimate": 0, "min_gap_us": -1}
+	var previous := [0, 0, 0]
 	var audio = lab._combat_audio
 	var count_voice := func(group_name: StringName):
 		match group_name:
-			&"rifle_Copper_shoot": starts[0] += 1
+			&"rifle_Copper_shoot":
+				var now := Time.get_ticks_usec()
+				var render_frame := Engine.get_process_frames()
+				var mix_time := now - roundi(AudioServer.get_time_since_last_mix() * 1000000.0)
+				if starts[0] > 0:
+					cadence.same_render += int(render_frame == previous[1])
+					cadence.same_mix_estimate += int(absi(mix_time - previous[2]) < 1000)
+					var gap: int = now - previous[0]
+					if cadence.min_gap_us < 0 or gap < cadence.min_gap_us:
+						cadence.min_gap_us = gap
+				previous[0] = now
+				previous[1] = render_frame
+				previous[2] = mix_time
+				starts[0] += 1
 			&"rifle_Copper_flesh_hit": starts[1] += 1
 	if voice_audit:
 		audio.weapon_voice_started.connect(count_voice)
@@ -933,7 +950,7 @@ func run_held_combo() -> void:
 		audio.weapon_voice_started.disconnect(count_voice)
 		var muzzle_starts: int = starts[0]
 		var hit_starts: int = starts[1]
-		print("POPULATION_VOICES ", JSON.stringify({"shots": attacks.size(), "muzzle_starts": muzzle_starts,
+		print("POPULATION_VOICES ", JSON.stringify({"cadence": cadence, "shots": attacks.size(), "muzzle_starts": muzzle_starts,
 			"hits": contacts.size(), "hit_starts": hit_starts, "population": population, "cycle": cycle}))
 		if muzzle_starts != attacks.size() or hit_starts != contacts.size():
 			failures.append("Missing or duplicate Copper muzzle or contact voice during crowd combat")
