@@ -165,6 +165,10 @@ focus_mode = 0
 text = "+ Mossy"
 tooltip_text = "Thêm một trong 5 mẫu Mossy · 12/72 HP · 7,5 sát thương · dùng chung kiểu MD2/ACT"
 
+[node name="ZombieSight" type="OptionButton" parent="HUD"]
+focus_mode = 0
+tooltip_text = "100% tương ứng 10 block cho zombie thường và Mossy, 15 block cho Baby. Vật cản vẫn chặn tầm nhìn."
+
 [node name="ZombieGait" type="OptionButton" parent="HUD"]
 offset_left = 194.0
 offset_top = 145.0

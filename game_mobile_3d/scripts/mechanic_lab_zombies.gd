@@ -532,6 +532,16 @@ func _next_adult_skin() -> ShaderMaterial:
 	_remaining_adult_skins.pop_back()
 	return material
 
+var _lab_sight_percent := 100
+
+func set_lab_sight_percent(percent: int) -> void:
+	if percent == _lab_sight_percent:
+		return
+	_lab_sight_percent = percent
+	for child in get_children():
+		if child is Zombie and child.health > 0:
+			child.set_lab_sight_percent(percent)
+
 func set_actions_stuff_animation(enabled: bool) -> void:
 	_actions_stuff_animation = enabled
 	for child in get_children():
@@ -780,7 +790,7 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 		mesh.mesh = _adult_skin_mesh
 		mesh.material_override = skin
 	zombie.configure(model, player, effects, _digits, _spawn_serial, layout,
-		corpse_floor, health_bars, damage_numbers, baby)
+		corpse_floor, health_bars, damage_numbers, baby, _lab_sight_percent)
 	zombie.actions_stuff_animation = _actions_stuff_animation
 	zombie.actions_stuff_landing = _baby_landing if baby else _adult_landing
 	zombie.corpse_lifetime = corpse_lifetime

@@ -214,6 +214,7 @@ const PRESET_RANGES := {
 const PRESET_OPTIONS := {
 	"crowd_count": ^"HUD/CrowdSpawnCount",
 	"crowd_composition": ^"HUD/CrowdComposition",
+	"zombie_sight": ^"HUD/ZombieSight",
 	"zombie_animation": ^"HUD/ZombieGait",
 	"render_scale": ^"HUD/RenderScale",
 	"frame_rate": ^"HUD/FrameRate",
@@ -564,6 +565,11 @@ func _ready() -> void:
 	composition_picker.add_item("Đàn · Cả 3 loại", CrowdComposition.ALL_TYPES)
 	composition_picker.select(0)
 	composition_picker.disabled = $HUD/SpawnCrowd.disabled
+	var sight: OptionButton = $HUD/ZombieSight
+	for percent in [50, 100, 150, 200]:
+		sight.add_item("Tầm phát hiện · %d%%" % percent, percent)
+	sight.select(sight.get_item_index(100))
+	sight.item_selected.connect(func(index: int): $Zombies.set_lab_sight_percent(sight.get_item_id(index)))
 	var gait_picker: OptionButton = $HUD/ZombieGait
 	gait_picker.add_item("Zombie · MD2")
 	gait_picker.add_item("Zombie · Actions & Stuff")

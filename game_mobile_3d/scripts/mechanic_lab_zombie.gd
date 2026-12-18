@@ -481,8 +481,10 @@ static func _share_mobile_skin_vertex_format(mesh: MeshInstance3D) -> void:
 
 func configure(model: Node, player: CharacterBody3D, effects: Node3D, digits: Array[Texture2D],
 		serial: int, ragdoll_layout: Dictionary = {}, corpse_floor: CollisionShape3D = null,
-		health_bars: HealthBars = null, damage_numbers: DamageNumbers = null, baby := false) -> void:
+		health_bars: HealthBars = null, damage_numbers: DamageNumbers = null, baby := false,
+		sight_percent := 100) -> void:
 	is_baby = baby
+	set_lab_sight_percent(sight_percent)
 	if is_mossy:
 		max_health = roundi(max_health * 1.5)
 		_melee_damage = MELEE_DAMAGE * 1.25
@@ -490,7 +492,6 @@ func configure(model: Node, player: CharacterBody3D, effects: Node3D, digits: Ar
 		_body_height = BABY_HEIGHT
 		_chase_speed = BABY_SPEED
 		_roam_speed = BABY_SPEED
-		_sight_radius_squared = BABY_SIGHT_RADIUS_SQUARED
 		_sight_delay = 0.0 # DefaultHostile acquisition delay.
 		_melee_approach = BABY_MELEE_APPROACH
 		_melee_reach = BABY_MELEE_REACH
@@ -1331,6 +1332,11 @@ func _sight_ray_clear(origin: Vector3, end: Vector3) -> bool:
 	_sight_ray.from = origin
 	_sight_ray.to = end
 	return get_world_3d().direct_space_state.intersect_ray(_sight_ray).is_empty()
+
+func set_lab_sight_percent(percent: int) -> void:
+	var base := BABY_SIGHT_RADIUS_SQUARED if is_baby else LAB_SIGHT_RADIUS_SQUARED
+	var scale_factor := percent * 0.01
+	_sight_radius_squared = base * scale_factor * scale_factor
 
 func _update_target_sight(delta: float, sample_ai: bool, position_now: Vector3, current_clip: StringName) -> void:
 	if target.get("is_dead") == true:

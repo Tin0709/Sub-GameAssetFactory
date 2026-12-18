@@ -3,7 +3,7 @@ extends CanvasLayer
 const Duffel := preload("res://scripts/mechanic_lab_duffel.gd")
 const MINT := Color("8ce8c8")
 const PAGES := [
-	[["ZOMBIE"], ["ZombieGait"], ["BaseZombieToggle"], ["CrowdComposition"],
+	[["ZOMBIE"], ["ZombieGait"], ["ZombieSight"], ["BaseZombieToggle"], ["CrowdComposition"],
 	 ["CrowdSpawnCount", "SpawnCrowd"], ["SÂN THỬ"], ["ArenaLayout"], ["FloorSurface"], ["MD2GrassToggle"]],
 	[["VA CHẠM"], ["ImpactFxButton"], ["CameraShake"], ["Hitstop"], ["RAGDOLL"],
 	 ["RagdollTuning"], ["RagdollLifetime"], ["RagdollPhysicsButton"], ["DropMedium", "DropHigh"]],
