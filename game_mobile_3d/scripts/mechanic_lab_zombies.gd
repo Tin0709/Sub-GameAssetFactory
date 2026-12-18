@@ -696,7 +696,7 @@ func prepare_mossy_wave() -> bool:
 
 func spawn_batch(player: CharacterBody3D, facing: Basis, effects: Node3D,
 		base_zombie: bool, limit: int, deadline: int, mixed_offset := -1, mossy := false) -> Dictionary:
-	if mossy and (mixed_offset >= 0 or _mossy.skins.is_empty() or not has_node("../Ground/Collision")):
+	if mossy and (_mossy.skins.is_empty() or not has_node("../Ground/Collision")):
 		return {"count": 0, "blocked": true}
 	if _visual == null:
 		_load_assets()
@@ -709,8 +709,11 @@ func spawn_batch(player: CharacterBody3D, facing: Basis, effects: Node3D,
 		var point := _find_spawn_point(floor_position, facing, search)
 		if not point.is_finite():
 			return {"count": count, "blocked": true}
-		var baby := mixed_offset >= 0 and (mixed_offset + i + 1) % MIXED_CROWD_BABY_INTERVAL == 0
-		_spawn_at(point, floor_position, player, effects, base_zombie, baby, mossy)
+		# Use the wave index, independent of the frame budget or refill size.
+		var slot := (mixed_offset + i + 1) % MIXED_CROWD_BABY_INTERVAL
+		var baby := mixed_offset >= 0 and slot == 0
+		var use_mossy := mossy and (mixed_offset < 0 or slot == 3)
+		_spawn_at(point, floor_position, player, effects, base_zombie, baby, use_mossy)
 		_mark_spawn_position(search, point)
 		count += 1
 		if Time.get_ticks_usec() >= deadline:

@@ -166,7 +166,7 @@ const CUSTOM_SKINS := {
 	PlayerSkin.ROWAN: "Rowan", PlayerSkin.FINN: "Finn",
 	PlayerSkin.IVY: "Ivy", PlayerSkin.REID: "Reid",
 }
-enum CrowdComposition { ADULTS, MIXED, MOSSY }
+enum CrowdComposition { ADULTS, MIXED, MOSSY, ALL_TYPES }
 enum PresetAction { SAVE_A, LOAD_A, SAVE_B, LOAD_B, DEFAULTS, RETRY_A, RETRY_B }
 enum SparkBudget { FULL, LOW, BALANCED, OFF }
 
@@ -560,6 +560,7 @@ func _ready() -> void:
 	composition_picker.add_item("Đàn · Trưởng thành", CrowdComposition.ADULTS)
 	composition_picker.add_item("Đàn · 20% Baby", CrowdComposition.MIXED)
 	composition_picker.add_item("Đàn · Mossy", CrowdComposition.MOSSY)
+	composition_picker.add_item("Đàn · Cả 3 loại", CrowdComposition.ALL_TYPES)
 	composition_picker.select(0)
 	composition_picker.disabled = $HUD/SpawnCrowd.disabled
 	var gait_picker: OptionButton = $HUD/ZombieGait
@@ -4714,7 +4715,7 @@ func _preset_trial_problem(settings: Dictionary, fixture: Variant) -> String:
 		return "Thiếu skin đã lưu."
 	var merged := _merged_tuning(settings)
 	var problem := _tuning_problem(merged)
-	if problem.is_empty() and merged.crowd_composition == CrowdComposition.MOSSY and not $Zombies.prepare_mossy_wave():
+	if problem.is_empty() and _wave_has_mossy(merged.crowd_composition, merged.crowd_count) and not $Zombies.prepare_mossy_wave():
 		return "Thiếu dữ liệu đàn Mossy."
 	return problem
 
@@ -4918,13 +4919,17 @@ func _spawn_baby_zombie() -> void:
 func _set_crowd_spawn_label(index: int) -> void:
 	$HUD/SpawnCrowd.text = "Spawn %d zombie" % $HUD/CrowdSpawnCount.get_item_id(index)
 
+static func _wave_has_mossy(composition: int, count: int) -> bool:
+	return composition == CrowdComposition.MOSSY or (composition == CrowdComposition.ALL_TYPES and count >= LabZombieGroup.MIXED_CROWD_BABY_INTERVAL)
+
 func _start_crowd_spawn() -> void:
 	if $HUD/SpawnCrowd.disabled or player_health == 0:
 		return
 	var count: int = $HUD/CrowdSpawnCount.get_selected_id()
 	if count <= 0:
 		return
-	_crowd_mossy = $HUD/CrowdComposition.get_selected_id() == CrowdComposition.MOSSY
+	var composition: int = $HUD/CrowdComposition.get_selected_id()
+	_crowd_mossy = _wave_has_mossy(composition, count)
 	if _crowd_mossy:
 		if not $Zombies.prepare_mossy_wave():
 			_crowd_spawn_total = -1
@@ -4934,7 +4939,7 @@ func _start_crowd_spawn() -> void:
 	_crowd_spawn_total = count
 	_crowd_spawns_left = count
 	_crowd_base_health = $HUD/BaseZombieToggle.button_pressed
-	_crowd_mixed = $HUD/CrowdComposition.get_selected_id() == CrowdComposition.MIXED \
+	_crowd_mixed = composition in [CrowdComposition.MIXED, CrowdComposition.ALL_TYPES] \
 		and count >= LabZombieGroup.MIXED_CROWD_BABY_INTERVAL
 	$HUD/SpawnCrowd.disabled = true
 	$HUD/CrowdSpawnCount.disabled = true
@@ -4963,7 +4968,11 @@ func _spawn_crowd_frame() -> void:
 	if _crowd_spawns_left == 0:
 		_stop_crowd_spawn()
 		if _crowd_mossy:
-			$HUD/SpawnStatus.text = "Đã tạo %d Mossy." % created
+			if _crowd_mixed:
+				var each := floori(float(created) / LabZombieGroup.MIXED_CROWD_BABY_INTERVAL)
+				$HUD/SpawnStatus.text = "Đã tạo %d zombie, gồm %d Mossy và %d Baby." % [created, each, each]
+			else:
+				$HUD/SpawnStatus.text = "Đã tạo %d Mossy." % created
 			if not _mossy_audio_ready:
 				$HUD/SpawnStatus.text += " Đang dùng âm thanh zombie thường."
 		elif _crowd_mixed:
