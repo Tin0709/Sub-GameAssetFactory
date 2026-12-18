@@ -8,6 +8,14 @@ Trước khi đặt một thay đổi làm mặc định, so cả chuỗi 07:00,
 
 Cho đồng hồ chạy qua hai đầu của pha vừa chỉnh, lúc lên đèn, qua nửa đêm và khi trời sáng lại. Thử khi đứng yên và di chuyển, trời quang và nhiều mây, trong Forest và trên một map nhập khác bố cục. Nếu một đoạn sáng đột ngột, đổi tông hoặc làm mất chi tiết ở buổi liền kề, chỉnh lại đoạn nối trước khi duyệt.
 
+### So sánh sương trên nền trời
+
+Ở góc chơi, **H** bật hoặc tắt sương. Trên map dùng preset biome, **J** chỉ bật hoặc tắt sương không gian, vẫn giữ sương theo độ sâu. Khi đối chiếu, giữ nguyên giờ, thời tiết và camera. Với nền màu đặc có `fog_sky_affect = 0` và hệ số năng lượng nền bằng 1, nền trời ở xa phải giữ màu khi bấm H. Màu trên vật thể vẫn thay đổi theo quãng đường nhìn xuyên qua sương.
+
+Godot Mobile xử lý màu nền khác nhau khi bật và tắt sương. Dùng `RenderSettings.mobile_clear_color` trong `scripts/biome_render_settings.gd` sau bước pha màu trời và thời tiết. Luôn truyền màu vừa tính cho khung hiện tại để tránh làm tối lặp. Không cần bake hay chỉnh riêng từng layout.
+
+Chạy `--rendering-method mobile --script res://tests/validate_biome_fog_isolation.gd` từ dự án Godot có Forest local. Bài kiểm tra tạm ẩn hình học để đo riêng màu nền tại khung đầu và sau khi ổn định, dùng hai preset trên map nhập cùng Forest. Khi tự động hóa, chặn phím thật ở node bản đồ trong phiên test và chỉ phát các lệnh mô phỏng cần đo. Ghi lại cả `env.fog_enabled`, trạng thái sương không gian và lỗi của hiệu ứng khi gặp sai lệch.
+
 ## Phần dùng chung và phần riêng của bản đồ
 
 | Hệ thống | Chỉnh theo biome | Chỉnh theo map |
