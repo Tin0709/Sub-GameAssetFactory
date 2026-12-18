@@ -45,8 +45,17 @@ func run() -> void:
 	for tick in 110:
 		await physics_frame
 	for actor in group.get_children():
-		if actor._target_aggressive:
+		# Baby covers 17 blocks during the two-second memory window.
+		if actor.is_baby:
+			if not actor._target_aggressive or not actor._target_visible:
+				failures.append("Baby failed to reacquire during pursuit")
+		elif actor._target_aggressive:
 			failures.append("Chase persisted outside new radius " + str(actor.name))
+	lab.player._reset_map_actor_at(Vector3(35, 0, 0))
+	for tick in 140:
+		await physics_frame
+	if group.get_child(1)._target_aggressive:
+		failures.append("Baby continued pursuit after losing sight completely")
 	if not lab._apply_tuning(saved) or group._lab_sight_percent != 200:
 		failures.append("Sight preset restore failed")
 	saved.erase("zombie_sight")
