@@ -25,6 +25,27 @@ func play_at(feet: Vector3) -> void:
 	audio.reset()
 	check(audio._play_weapon_cue(lab._rifle.preview_sound(), feet + Vector3.UP * 1.25, -11), "onset")
 
+func check_corner_crossing(label: String, bus: StringName) -> void:
+	# Cross the end of the side wall during a burst. The rear return fires
+	# three times, the side return only twice. Neither may reuse a busy player.
+	var fx = audio.reflections
+	var onset: AudioStream = audio._groups[lab._rifle.preview_sound()][0]
+	fx.clear()
+	var old_side: AudioStreamPlayer3D
+	for z in [0.25, 0.55, 0.20]:
+		var feet := Vector3(-2.6, 0.0, z)
+		fx.play(audio, onset, feet + Vector3.UP * 1.25, feet + Vector3.UP * 1.55, -11.0, bus)
+		var side: AudioStreamPlayer3D = fx._voices[2] if fx._voices[2].playing else fx._voices[3]
+		if z == 0.25:
+			old_side = side
+		elif z == 0.55:
+			check(side == old_side and is_equal_approx(side.global_position.z, 0.25),
+				label + " departing wall keeps its original return")
+		else:
+			check(side != old_side and side.playing and is_equal_approx(side.global_position.z, z),
+				label + " re-entering wall alternates its own voice")
+	fx.clear()
+
 func key(pressed: bool) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = KEY_E
@@ -73,6 +94,7 @@ func run() -> void:
 		check(lab._select_arena_layout(2) and active() == 0, "layout clears old field")
 		play_at(NEAR)
 		check(active() == 2, "both faces at corner")
+		check_corner_crossing(label, AudioServer.get_bus_name(bus))
 		lab._set_combat_audio(false)
 		check(active() == 0, "mute")
 		lab._set_combat_audio(true)
