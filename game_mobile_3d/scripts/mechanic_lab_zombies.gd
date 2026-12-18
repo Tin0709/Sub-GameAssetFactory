@@ -397,8 +397,32 @@ func set_neon_surface_flash(enabled: bool) -> void:
 	for material in _surface_flash_materials.values():
 		material.set_shader_parameter(&"neon_surface_flash", enabled)
 
+# Shared by all instances of each skin. Flat-ground camera tracking
+# leaves this view-space position constant, even while sprinting.
+var _cover_skins: Dictionary[ShaderMaterial, bool] = {}
+var _cover_center := Vector3.ZERO
+
+func _track_cover_skin(skin: ShaderMaterial) -> void:
+	if skin == null or _cover_skins.has(skin):
+		return
+	_cover_skins[skin] = true
+	skin.set_shader_parameter(&"hero_view", _cover_center)
+	for key in [Zombie.LAB_FLASH_SKIN_META, Zombie.LAB_FADE_SKIN_META]:
+		if skin.has_meta(key):
+			_track_cover_skin(skin.get_meta(key) as ShaderMaterial)
+
+func present_player_cover(center: Vector3) -> void:
+	if _cover_center.distance_squared_to(center) < 0.000001:
+		return
+	_cover_center = center
+	for skin in _cover_skins:
+		skin.set_shader_parameter(&"hero_view", center)
+
 func _prepare_lab_skin(model: Node, mesh_name: String) -> void:
 	var flash := Zombie.prepare_lab_skin(model, mesh_name)
+	var mesh := model.find_child(mesh_name, true, false) as MeshInstance3D
+	if mesh != null:
+		_track_cover_skin(mesh.material_override as ShaderMaterial)
 	if flash != null:
 		flash.set_shader_parameter(&"neon_surface_flash", _surface_flash_neon)
 		_surface_flash_materials[mesh_name] = flash
@@ -430,6 +454,7 @@ func _load_lab_adult_skins(model: Node3D) -> void:
 		var material := Zombie.make_lab_skin(textures[i], ADULT_SKIN_EYE_EMISSION)
 		material.resource_name = ADULT_SKIN_NAMES[i]
 		_adult_skins.append(material)
+		_track_cover_skin(material)
 		if material.has_meta(Zombie.LAB_FLASH_SKIN_META):
 			var flash := material.get_meta(Zombie.LAB_FLASH_SKIN_META) as ShaderMaterial
 			flash.set_shader_parameter(&"neon_surface_flash", _surface_flash_neon)
@@ -688,6 +713,7 @@ func prepare_mossy_wave() -> bool:
 	if _visual == null or not _mossy.prepare(_visual):
 		return false
 	for skin in _mossy.skins:
+		_track_cover_skin(skin)
 		if skin.has_meta(Zombie.LAB_FLASH_SKIN_META):
 			var flash := skin.get_meta(Zombie.LAB_FLASH_SKIN_META) as ShaderMaterial
 			flash.set_shader_parameter(&"neon_surface_flash", _surface_flash_neon)
