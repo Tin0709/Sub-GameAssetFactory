@@ -10,6 +10,7 @@ extends SceneTree
 ## Add --crowd-rejump for a second escape at 10 s while tracking the original queue.
 ## Add --death-burst=25 with --population=100 to defeat 25 in one tick while the other 75 stay active.
 ## Use --death-burst=0 to measure the same window with the whole crowd still active.
+## --voice-audit checks real-time Copper voice starts. Use with --combat-audio, without --fixed-fps.
 ## Add --render-fps=30 or --render-fps=60 to select the corresponding Lab mode.
 ## --zoom-sweep exercises both wheel limits during --combo with --view-audit.
 ## Add --camera-size=30 to set the initial orthographic zoom.
@@ -190,6 +191,7 @@ var zoom_sweep := false
 var view_returns := 0
 var closest_view := INF
 var widest_view := 0.0
+var voice_audit := false
 var view_audit := false
 var view_samples := 0
 var peak_zombies_in_frustum := 0
@@ -337,6 +339,11 @@ func run() -> void:
 		quit(2)
 		return
 	var audio_enabled := "--combat-audio" in args
+	voice_audit = "--voice-audit" in args
+	if voice_audit and (not audio_enabled or combo_weapon != "copper"):
+		printerr("--voice-audit requires --combat-audio and --combo=copper")
+		quit(2)
+		return
 	var hide_contact_sparks := "--hide-contact-sparks" in args
 	mossy_wave = "--hud-mossy" in args
 	all_types = "--hud-all" in args
@@ -840,6 +847,12 @@ func run_held_combo() -> void:
 	var gun = lab.player.rifle if combo_weapon == "copper" else null
 	var serial_origin: int = gun._serial if gun != null else lab.player.combo.serial
 	var last_serial := serial_origin
+	var muzzle_starts := 0
+	var hit_starts := 0
+	var audio = lab._combat_audio
+	var last_starts := PackedInt64Array()
+	if voice_audit:
+		last_starts = audio._started_frames.duplicate()
 	var reload_ticks := 0
 	var record_attack := func(_index, clip, serial):
 		attacks[serial] = clip
@@ -879,6 +892,15 @@ func run_held_combo() -> void:
 			if gun._serial != last_serial:
 				record_attack.call(0, gun.CLIP, gun._serial)
 				last_serial = gun._serial
+				if voice_audit:
+					for slot in last_starts.size():
+						var started: int = audio._started_frames[slot]
+						if started <= last_starts[slot] or not audio._voices[slot].playing:
+							continue
+						last_starts[slot] = started
+						match audio._voice_groups[slot]:
+							&"rifle_Copper_shoot": muzzle_starts += 1
+							&"rifle_Copper_flesh_hit": hit_starts += 1
 		fewest_living = mini(fewest_living, group._living_count)
 		var active_ragdolls := count_active_ragdolls() if group.get_child_count() > group._living_count else 0
 		peak_ragdolls = maxi(peak_ragdolls, active_ragdolls)
@@ -912,6 +934,11 @@ func run_held_combo() -> void:
 		damage_contacts += count
 		splash_strikes += int(count > 1)
 		peak_contacts = maxi(peak_contacts, count)
+	if voice_audit:
+		print("POPULATION_VOICES ", JSON.stringify({"shots": attacks.size(), "muzzle_starts": muzzle_starts,
+			"hits": contacts.size(), "hit_starts": hit_starts, "population": population, "cycle": cycle}))
+		if muzzle_starts != attacks.size() or hit_starts != contacts.size():
+			failures.append("Missing or duplicate Copper muzzle or contact voice during crowd combat")
 	print("POPULATION_COMBO ", JSON.stringify({
 		"population": population, "cycle": cycle, "weapon": combo_weapon, "seconds": elapsed_seconds,
 		"reload_ticks": reload_ticks, "accepted_attacks": attacks.size(), "damaging_attacks": contacts.size(), "damage_contacts": damage_contacts,
