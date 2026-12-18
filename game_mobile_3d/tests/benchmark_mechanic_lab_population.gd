@@ -88,7 +88,8 @@ const FRAME_TRACE_COLUMNS := [
 	"cycle", "population", "phase", "tick", "frame_us", "process_to_draw_us",
 	"draw_us", "between_frames_us", "physics_us", "physics_ticks",
 	"refill_us", "refills", "contacts", "deaths", "physics_callbacks_us", "physics_remaining_us",
-	"process_interval_us",
+	"process_interval_us", "camera_size_mm", "phase_draw_compiles", "phase_surface_compiles",
+	"reported_gpu_us", "reported_cpu_us",
 ]
 const SOAK_SAMPLE_INTERVAL_SECONDS := 5
 const FIXED_TICK_SPAWN_DEADLINE := 0x7FFFFFFFFFFFFFFF
@@ -164,6 +165,7 @@ var frame_trace_path := ""
 var frame_trace_values := PackedInt64Array()
 var frame_trace_phases: Array[String] = []
 var frame_trace_phase_index := -1
+var trace_camera_mm := -1
 var pre_draw_us := -1
 var post_draw_us := -1
 var refill_us := 0
@@ -1284,6 +1286,8 @@ func sample_frame() -> void:
 	voices_peak = maxi(voices_peak, playing)
 
 func mark_pre_draw() -> void:
+	if not frame_trace_path.is_empty() and is_instance_valid(lab):
+		trace_camera_mm = roundi(lab.camera.size * 1000.0)
 	pre_draw_us = Time.get_ticks_usec()
 	if phase == "death" and death_burst_callbacks_end_us > 0 and death_first_draw_start_us == 0:
 		death_first_draw_start_us = pre_draw_us
@@ -1401,6 +1405,14 @@ func record_frame_trace(now_us: int, frame_start_us: int) -> void:
 		frame_trace_values[offset + 15] = now_us - physics_start - physics_callbacks_in_frame_us
 		# The phase-relative frame can omit work before a burst started.
 		frame_trace_values[offset + 16] = now_us - last_frame_us
+		# The viewport counters can lag the submitted frame. Preserve the raw
+		# readings alongside cumulative phase counts for cross-frame analysis.
+		frame_trace_values[offset + 17] = trace_camera_mm if draw_measured else -1
+		frame_trace_values[offset + 18] = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW) - phase_draw_compiles
+		frame_trace_values[offset + 19] = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE) - phase_surface_compiles
+		frame_trace_values[offset + 20] = roundi(RenderingServer.viewport_get_measured_render_time_gpu(viewport) * 1000.0)
+		frame_trace_values[offset + 21] = roundi(RenderingServer.viewport_get_measured_render_time_cpu(viewport) * 1000.0)
+	trace_camera_mm = -1
 	pre_draw_us = -1
 	post_draw_us = -1
 	refill_us = 0
