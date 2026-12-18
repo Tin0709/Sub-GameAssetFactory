@@ -1411,6 +1411,21 @@ func check_overlapping_damage_number_positions() -> void:
 	incoming.free()
 	numbers.present(0.09)
 	check(numbers._numbers[0].layout_offset == lane, "Releasing the incoming popup does not snap the hit back")
+	# A short secondary hit reserves space for the primary to rise. The
+	# same secondary already in flight must not move a later isolated hit.
+	var corridor := Rect2(projected + Vector2(-0.22, 1.10), Vector2(0.44, 0.46))
+	for burst in [false, true]:
+		numbers._numbers.clear()
+		numbers.add_number(4, origin, Vector3.ZERO, true)
+		if not burst:
+			numbers.present(0.05)
+		numbers.add_number(9, separated, Vector3.ZERO)
+		for entry in numbers._numbers:
+			entry.centre = entry.origin
+		numbers._place_new_numbers(camera, side, camera.global_basis.y, [corridor] as Array[Rect2])
+		var primary = numbers._numbers.back()
+		check(primary.layout_offset.is_zero_approx() != burst,
+			"Only a fresh multi-target burst reserves the rise corridor")
 	for fresh_count: int in [10, 30]:
 		check_dense_damage_number_layout(numbers, camera, origin, fresh_count)
 	lab.free()
