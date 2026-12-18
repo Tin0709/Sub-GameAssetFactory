@@ -442,6 +442,11 @@ func check_preset_trials() -> void:
 			gun.cycle_mode()
 		var saved_mode: String = gun.mode
 		var saved_interval: float = gun.interval
+		var composition := lab.get_node("HUD/CrowdComposition") as OptionButton
+		composition.select(composition.get_item_index(lab.CrowdComposition.MOSSY))
+		var count := lab.get_node("HUD/CrowdSpawnCount") as OptionButton
+		count.select(count.get_item_index(10))
+		lab.get_node("HUD/BaseZombieToggle").button_pressed = true
 		gun.ammo = 2
 		select_action(lab, 2)
 		gun.cycle_mode()
@@ -450,6 +455,16 @@ func check_preset_trials() -> void:
 		picker.select(sabre)
 		picker.item_selected.emit(sabre)
 		var replay := await retry_trial(lab, 6)
+		var wave := current_scene.get_node("Zombies")
+		check(wave.get_child_count() == 10, "Retry B spawns ten Mossy")
+		var variants := {}
+		for zombie in wave.get_children():
+			check(zombie.is_mossy and not zombie.is_baby and zombie.health == 12, "Mossy wave stats")
+			var variant: String = zombie._mesh.material_override.resource_name
+			variants[variant] = variants.get(variant, 0) + 1
+		check(variants.size() == 5 and variants.values().all(func(n): return n == 2), "Two complete Mossy bags")
+		var again := await retry_trial(current_scene, 6)
+		check(not again.is_empty() and again.actors == replay.actors, "Mossy retry preserves skin order")
 		var restored = current_scene.player.rifle
 		check(not replay.is_empty() and replay.weapon == slate and restored != null and restored.mode == saved_mode
 			and restored.interval == saved_interval and restored.ammo == restored.capacity,
