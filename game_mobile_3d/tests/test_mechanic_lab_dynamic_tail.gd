@@ -51,7 +51,13 @@ func run() -> void:
 		check(has_tail == (label in ["Copper", "Moss"]), label + " tail selection")
 		if not has_tail:
 			continue
-		var gap := roundi(3600.0 / field.profiles[label].rpm)
+		# Moss fires at burst BPM rather than the slower standalone rate.
+		var profile: Dictionary = field.profiles[label]
+		var rate := float(profile.burst.bpm if label == "Moss" else profile.rpm)
+		var gap := roundi(3600.0 / rate)
+		var tail: AudioStreamWAV = source.get_meta(&"lab_space")
+		check(float(tail.get_meta(&"lab_release_seconds", 0.070)) < 60.0 / rate,
+			label + " release fits before voice reuse")
 		var hit := Field.sound_group(label, "flesh_hit")
 		audio.reset()
 		for i in 8:
