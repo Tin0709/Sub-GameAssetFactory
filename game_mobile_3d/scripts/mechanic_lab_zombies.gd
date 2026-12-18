@@ -579,6 +579,10 @@ func _ray_clears_sight_floor(ray_bottom: float) -> bool:
 	return floor.has_volume() and ray_bottom > floor.end.y
 
 func can_skip_lab_sight_ray(origin: Vector3, end: Vector3) -> bool:
+	# With two walls plus the step, reading four live physics boxes per
+	# zombie costs more than the shared RayCast3D. Never cache moving cover.
+	if _sight_walls.size() >= 3:
+		return false
 	if not _ray_clears_sight_floor(minf(origin.y, end.y)):
 		return false
 	for node in _sight_walls:

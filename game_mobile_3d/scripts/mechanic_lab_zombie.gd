@@ -1306,7 +1306,7 @@ func _clear_sight_to(point: Vector3) -> bool:
 	# live space directly so brief openings can still interrupt the timer.
 	if (not _target_aggressive or _target_visible) and is_instance_valid(_corpse_floor) \
 			and get_parent().has_living_crowd \
-			and get_parent().clear_sight_above_open_floor(minf(origin.y, end.y)):
+			and get_parent().can_skip_lab_sight_ray(origin, end):
 		return true
 	return _sight_ray_clear(origin, end)
 
