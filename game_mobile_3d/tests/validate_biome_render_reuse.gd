@@ -945,6 +945,11 @@ func check_player_pool(map: Node3D) -> void:
 		check(ground._sun_gain == 0. and not sunlight.editable, "Disabling receivers also disables sunlight")
 		review.set_lighting_scale(&"actor_ground_light", 1.)
 		check(ground._sun_gain > 0. and sunlight.editable, "Restoring receivers restores sunlight")
+		for transition in [15.25, 18.]:
+			review.set_hour(transition)
+			check(ground._sun_gain > 0. and ground._sun_gain < 1.1
+				and is_equal_approx(ground._side_daylight, ground._sun_gain * .75),
+				"Both diagonals follow the same afternoon fade at %s" % transition)
 		review.set_hour(16.5)
 		for frame in 6:
 			await physics_frame
