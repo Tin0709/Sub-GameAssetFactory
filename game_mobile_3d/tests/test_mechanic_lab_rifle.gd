@@ -295,6 +295,30 @@ func check_profiles(target) -> void:
 			check(r.mode == "semi" and r.ammo == 17, "per-model mode memory")
 	lab._set_combat_audio(false)
 
+func check_focus_after_shot() -> void:
+	var actor = lab.player
+	for slot in [lab.Weapon.FLINT, lab.Weapon.SLATE, lab.Weapon.COPPER]:
+		equip(slot)
+		lab.reset_player()
+		await ticks(5)
+		var r = actor.rifle
+		if slot == lab.Weapon.SLATE and r.mode != "burst":
+			r.cycle_mode()
+		key(KEY_E, true)
+		await ticks(1)
+		check(r.shots == 1 and r.held, "held shot before focus loss")
+		if slot == lab.Weapon.SLATE:
+			check(r._burst_left == 1, "second shot pending before focus loss")
+		actor.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		await ticks(1)
+		check(r.action == "fire" and is_finite(r._shot_age), r._selected + " finish accepted recoil")
+		await ticks(90)
+		check(r.shots == 1 and r.ammo == r.capacity - 1 and not r.held and r._burst_left == 0,
+			r._selected + " no delayed shot after focus loss")
+		if slot == lab.Weapon.FLINT:
+			check(r._cycle_cue == r.stats.sequences.bolt.size(), "Flint complete pump cues")
+		key(KEY_E, false)
+
 func run() -> void:
 	lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -418,6 +442,7 @@ func run() -> void:
 	check_hybrid_fx()
 	check_casing_interpolation()
 	await check_casing_surfaces()
+	await check_focus_after_shot()
 	# The Dummy mixer releases stopped playback objects on its own wall clock.
 	var deadline := Time.get_ticks_msec() + 220
 	while Time.get_ticks_msec() < deadline:
