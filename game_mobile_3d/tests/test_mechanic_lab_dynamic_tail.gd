@@ -138,7 +138,11 @@ func run() -> void:
 	check(audio._voices.size() <= (Sound.FLIGHT_POOL + 1) * Sound.VOICES_PER_POOL, "bounded shared bank")
 	audio.clear_weapon_cues()
 	for i in range(Sound.FLIGHT_POOL * Sound.VOICES_PER_POOL, audio._voices.size()):
-		check(not audio._voices[i].playing and audio._voices[i].stream == null, "flight bank returned on switch")
+		if audio._voice_groups[i] == impact:
+			check(audio._voices[i].playing, "borrowed hit retains its tail on switch")
+		else:
+			check(not audio._voices[i].playing and audio._voices[i].stream == null, "launch slot returned on switch")
+	check(audio._voice_groups.count(impact) == 3, "switch keeps all confirmed impacts")
 	audio.reset()
 	audio.queue_crossbow_samples(Sound._research_root())
 	var bolts: Array[Node3D] = []

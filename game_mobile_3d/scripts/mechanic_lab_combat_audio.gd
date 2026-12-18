@@ -1278,7 +1278,7 @@ func flush_zombie_steps() -> void:
 func clear_weapon_cues() -> void:
 	# Release borrowed launch slots when switching back to projectile weapons.
 	for i in range(FLIGHT_POOL * VOICES_PER_POOL, _voices.size()):
-		if _voice_groups[i].begins_with("rifle_") and not _flight_targets.has(_voices[i]):
+		if _voice_groups[i].begins_with("rifle_") and _voice_groups[i].ends_with("_shoot") and not _flight_targets.has(_voices[i]):
 			_voices[i].stop()
 			_voices[i].stream = null
 			_started_frames[i] = -1
@@ -1590,8 +1590,16 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 			WEAPON_POOL:
 				slot = _replace_weapon_slot(start, weapon_cue, frame, group)
 			FLIGHT_POOL:
+				# A confirmed hit can finish across an equip change until an
+				# actual projectile needs its slot. Leave live bolts attached.
+				for offset in VOICES_PER_POOL:
+					var candidate := (start + offset) % VOICES_PER_POOL
+					var index := first + candidate
+					if _voice_groups[index].begins_with("rifle_") and not _flight_targets.has(_voices[index]):
+						slot = candidate
+						break
 				# A regular Bow tail can yield to the charged or crossbow cue.
-				if group != &"bow_flight":
+				if slot == -1 and group != &"bow_flight":
 					for offset in VOICES_PER_POOL:
 						var candidate := (start + offset) % VOICES_PER_POOL
 						if _voice_groups[first + candidate] == &"bow_flight":
