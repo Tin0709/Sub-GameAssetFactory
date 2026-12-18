@@ -1905,6 +1905,7 @@ func _select_arena_layout(index: int) -> bool:
 			$HUD/SpawnStatus.text = "Chỗ đặt vách đang có nhân vật hoặc zombie."
 			return false
 		var bounds: Array[AABB] = fixtures.active_bounds()
+		_refresh_ground_audio_cover(bounds)
 		_impact_cover = bounds
 		if _combat_audio != null:
 			_combat_audio.reflections.set_walls(bounds)
@@ -3971,6 +3972,34 @@ func _show_tool_ground_cues() -> void:
 					_movement_dust.emit_combat_puff(contact.position, contact.surface, tick,
 						_combat_puff_cover(contact.position))
 	_pending_tool_ground_cues.resize(waiting)
+
+func _refresh_ground_audio_cover(bounds: Array[AABB]) -> void:
+	# Only layout edits need to revisit queued audio. Keep weapon swings
+	# and already playing tails independent of the delayed surface layer.
+	if _slam_audio_frame >= 0 and _changed_audio_support(_slam_audio_point, bounds):
+		_slam_audio_frame = -1
+	for i in range(_pending_ground_surface_audio.size() - 1, -1, -1):
+		var cue := _pending_ground_surface_audio[i]
+		if _changed_audio_support(cue.point, bounds):
+			_pending_ground_surface_audio.remove_at(i)
+		elif cue.has("sword_point") and _changed_audio_support(cue.sword_point, bounds):
+			cue.sword_point = cue.point
+
+func _changed_audio_support(point: Vector3, bounds: Array[AABB]) -> bool:
+	# Arena layouts add or remove a suffix of the same ordered fixtures.
+	# Sample just above the floor and just below the cap to tolerate seams.
+	if bounds.size() > _impact_cover.size():
+		for i in range(_impact_cover.size(), bounds.size()):
+			if bounds[i].has_point(point + Vector3.UP * 0.01):
+				return true
+	else:
+		for i in range(bounds.size(), _impact_cover.size()):
+			if _impact_cover[i].has_point(point - Vector3.UP * 0.01):
+				for kept in bounds:
+					if kept.has_point(point - Vector3.UP * 0.01):
+						return false
+				return true
+	return false
 
 func _present_ground_surface_audio() -> void:
 	# Use the same presentation tick as the dust and fragments.
