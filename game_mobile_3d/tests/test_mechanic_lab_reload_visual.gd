@@ -67,6 +67,9 @@ func check_drop_path() -> void:
 	for hz in [30, 60, 120]:
 		for sample in [
 			[Vector3(-2, 1.7, -3), Vector3.RIGHT, Vector3(-1.565, 1.09, -3)],
+			# Leave the top after 0.225 s. Only the last 75 ms are free fall.
+			[Vector3(-0.53625, 1.7, -3), Vector3.RIGHT, Vector3(-0.10125, 1.03375, -3)],
+			[Vector3(-0.53625, 1.09, -3), Vector3.RIGHT, Vector3(-0.10125, 1.03375, -3)],
 			[Vector3(-0.42, 1.7, -3), Vector3.RIGHT, Vector3(0.015, 0.365, -3)],
 			[Vector3(-3.5, 1.7, -4.2), Vector3.LEFT, Vector3(-3.66, 0.365, -4.2)],
 			[Vector3(-3.71, 1.7, -4.2), Vector3.LEFT, Vector3(-3.66, 0.365, -4.2)],
