@@ -1514,7 +1514,7 @@ func _pick_roam_destination() -> Vector3:
 		var travel := (point - global_position).slide(Vector3.UP)
 		if travel.length_squared() <= 1.0:
 			continue
-		if _no_path_terrain() or (_lab_path_fraction(space, travel) >= 1.0 and _lab_path_end_clear(space, travel)):
+		if _lab_path_fraction(space, travel) >= 1.0 and _lab_path_end_clear(space, travel):
 			return point
 	return Vector3.INF
 
