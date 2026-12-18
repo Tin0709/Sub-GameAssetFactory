@@ -57,6 +57,15 @@ func run() -> void:
 		rifle._sound("flesh_hit", POINT, -15)
 		check(audio._voice_groups.has(Field.sound_group(label, "flesh_hit")) and audio._voice_groups.has(group),
 			label + " confirmed hit and muzzle onset coexist")
+		audio.reset()
+		for i in Sound.VOICES_PER_POOL:
+			check(audio._play_weapon_cue(group, POINT, -11, Sound.WeaponCue.LAUNCH), label + " fill protected pool")
+		var mechanism := Field.sound_group(label, "dry_fire")
+		check(not audio._play_weapon_cue(mechanism, POINT, -15), label + " same-tick click cannot steal a muzzle onset")
+		var deadline := Time.get_ticks_msec() + 500
+		while audio._voices[0].playing and audio._voices[0].get_playback_position() < Sound.WEAPON_ONSET_SECONDS and Time.get_ticks_msec() < deadline:
+			await process_frame
+		check(audio._play_weapon_cue(mechanism, POINT, -15), label + " click recovers after protected onset")
 		rifle.free()
 		audio.reset()
 		var source: AudioStream = audio._groups[group][0]
