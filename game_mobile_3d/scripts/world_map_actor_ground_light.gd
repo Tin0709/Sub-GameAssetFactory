@@ -3,6 +3,10 @@ extends Node3D
 
 const RECEIVER_LAYER := 1 << 19
 const OFFSETS := [Vector3(1.1, 0., 1.45), Vector3(-1.1, 0., -1.45)]
+# Fractions of a lateral diagonal, in descending order.
+const NEAR_RADIUS := .72
+const SHORT_RADIUS := .43
+const MIN_RADIUS := .29
 const ATTENUATION := 1.2
 const CLOSE_ATTENUATION := .85
 const STEP_DROP := .43
@@ -31,9 +35,6 @@ var _spots: Array[OmniLight3D]
 var _side_lights: Array[OmniLight3D]
 var _side_tints := PackedColorArray([Color.BLACK, Color.BLACK])
 var _side_heights := PackedFloat32Array([0., 0.])
-const NEAR_RADIUS := .72
-const SHORT_RADIUS := .43
-const MIN_RADIUS := .29
 var side_near_gain := 0.
 var side_near_pivot := 0.
 var _side_scales := PackedFloat32Array([1., 1.])
@@ -146,6 +147,20 @@ func _clear_side_lights() -> void:
 		_side_tints[i] = Color.TRANSPARENT
 
 
+# Local grid coordinates keep the pattern stable on translated layouts.
+func _near_radius(foot: Vector2, step: Vector2) -> float:
+	var blocked := (foot + step).floor()
+	if (foot + step * NEAR_RADIUS).floor() != blocked:
+		return NEAR_RADIUS
+	if side_near_pivot <= 0.:
+		return SHORT_RADIUS
+	# Both diagonal components are nonzero. Stop on the visible side of the
+	# missing column, allowing the last strip to fade as the actor approaches.
+	var edge := blocked + Vector2(float(step.x < 0.), float(step.y < 0.))
+	var crossing := (edge - foot) / step
+	return clampf(maxf(crossing.x, crossing.y) - .025, 0., SHORT_RADIUS)
+
+
 func _sample_side_return(sole: Vector3, pool_origin: Vector3) -> void:
 	# The main pair is collinear. Sample the perpendicular axis so a turning
 	# character can still receive diffuse light from the rest of the lit floor.
@@ -160,24 +175,13 @@ func _sample_side_return(sole: Vector3, pool_origin: Vector3) -> void:
 		# A raised step may hide the far patch. Sample the remaining strip
 		# of floor before the step, retaining both occlusion checks below.
 		var near_patch := target.is_empty() and side_near_gain > 0.
-		var scale := NEAR_RADIUS if near_patch else 1.
+		var scale := 1.
 		if near_patch:
-			# Avoid retrying the same blocked column at block centers. Use the
-			# layout origin so half-block translations keep the same probe pattern.
 			var origin: Array = _world.runtime.offset
 			var foot := Vector2(sole.x - float(origin[0]), sole.z - float(origin[2]))
-			var step := Vector2(offset.x, offset.z)
-			var blocked := (foot + step).floor()
-			if (foot + step * scale).floor() == blocked:
-				scale = SHORT_RADIUS
-				if side_near_pivot > 0.:
-					# Both diagonal components are nonzero. Find where the ray
-					# enters the missing column and stay on its visible side.
-					var edge := blocked + Vector2(float(step.x < 0.), float(step.y < 0.))
-					var crossing := (edge - foot) / step
-					scale = minf(scale, maxf(crossing.x, crossing.y) - .025)
-					if scale <= MIN_RADIUS:
-						continue
+			scale = _near_radius(foot, Vector2(offset.x, offset.z))
+			if scale <= MIN_RADIUS:
+				continue
 			target = _world.terrain_contact_at(sole + offset * scale, 2.55, .14)
 		var bounce := _sample_light_return(target, _player_pool, _player_pool_gain, pool_origin)
 		if near_patch:

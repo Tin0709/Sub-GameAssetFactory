@@ -1065,6 +1065,25 @@ func check_lateral_return(map: Node3D) -> void:
 	for frame in 6:
 		await physics_frame
 	var ground = graphics._actor_ground_light
+	var pivot: float = ground.side_near_pivot
+	check(pivot == 1.25 and MEADOW.actor_lamp_near_pivot == 0., "Only Woodland opts into short-patch spreading")
+	var direction := Vector2(-1.45, 1.1)
+	var center := Vector2(.5, .5)
+	var near_edge := Vector2(.5, .59)
+	var radius: float = ground._near_radius(near_edge, direction)
+	check(radius > ground.MIN_RADIUS and radius < ground.SHORT_RADIUS
+		and (near_edge + direction * radius).floor() != (near_edge + direction).floor(),
+		"Short ground tap contracts before the blocked column")
+	check(is_equal_approx(radius, ground._near_radius(-near_edge, -direction))
+		and is_equal_approx(radius, ground._near_radius(near_edge + Vector2(-7., 12.), direction)),
+		"Return width follows the terrain grid under translation and reflection")
+	check(is_equal_approx(ground._near_radius(center, direction), ground.SHORT_RADIUS)
+		and is_equal_approx(ground._near_radius(Vector2(.5, .1), direction), ground.NEAR_RADIUS),
+		"Normal near floor and center taps keep their sampled location")
+	ground.side_near_pivot = 0.
+	check(is_equal_approx(ground._near_radius(near_edge, direction), ground.SHORT_RADIUS),
+		"Zero pivot keeps earlier layout sampling")
+	ground.side_near_pivot = pivot
 	var sides = ground.get("_side_lights")
 	check(sides != null and sides.size() == 2, "Woodland samples both sides of the lit meadow")
 	if sides != null and sides.size() == 2:
