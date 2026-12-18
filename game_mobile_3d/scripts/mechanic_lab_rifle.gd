@@ -59,6 +59,7 @@ var shots := 0
 var action := ""
 var held := false
 var _pressed := false
+var _track_shot := false
 var _cooldown := 0.0
 var _shot_age := INF
 var _pulse_frame := 0
@@ -215,12 +216,14 @@ func release_inputs() -> void:
 	_burst_left = 0
 	_target = null
 	_target_tick = -1
-	_shot_age = INF
-	if reload_time < 0.0:
+	# Stop steering immediately, but finish recoil and the mechanical cycle.
+	_track_shot = false
+	if action == "aim":
 		action = ""
 
 func release() -> void:
 	release_inputs()
+	_shot_age = INF
 	reload_visual.clear()
 	action = ""
 	reload_time = -1.0
@@ -304,6 +307,7 @@ func advance(actor, delta: float) -> void:
 			# rescale a running pulse when the user switches modes.
 			_pulse_seconds = minf(interval, float(profile.pulse_frames) / profile.clips.fire.fps)
 			_cycle_cue = 0
+			_track_shot = true
 			firing = true
 			_pressed = false
 			ammo -= 1
@@ -320,7 +324,7 @@ func advance(actor, delta: float) -> void:
 			frame = profile.tail_frame + (_shot_age - _pulse_seconds) * profile.clips.fire.fps
 		else:
 			action = "aim" if actor.combat_requested else ""
-		if action == "fire" and not actor.combat_requested:
+		if action == "fire" and _track_shot and not actor.combat_requested:
 			if _target_tick != Engine.get_physics_frames():
 				_target = _zombies.track_bow_aim(REACH, actor.velocity)
 				_target_tick = Engine.get_physics_frames()

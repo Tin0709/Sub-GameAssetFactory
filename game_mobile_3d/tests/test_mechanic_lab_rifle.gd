@@ -302,8 +302,13 @@ func check_focus_after_shot() -> void:
 		lab.reset_player()
 		await ticks(5)
 		var r = actor.rifle
-		if slot == lab.Weapon.SLATE and r.mode != "burst":
-			r.cycle_mode()
+		var desired := "burst" if slot == lab.Weapon.SLATE else "auto"
+		if slot != lab.Weapon.FLINT:
+			for i in r.stats.modes.size():
+				if r.mode == desired:
+					break
+				r.cycle_mode()
+			check(r.mode == desired, "focus trial mode " + desired)
 		key(KEY_E, true)
 		await ticks(1)
 		check(r.shots == 1 and r.held, "held shot before focus loss")
