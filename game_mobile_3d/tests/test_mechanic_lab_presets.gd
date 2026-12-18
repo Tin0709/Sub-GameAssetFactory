@@ -391,6 +391,30 @@ func check_preset_trials() -> void:
 		"Retry B reads an older preset and uses the default weapon")
 	if not old.is_empty():
 		check(old.skin == md2 and not old.rowan_visible, "Older presets use the default MD2 skin")
+	lab = current_scene
+	var slate: int = lab.Weapon.SLATE
+	var picker := lab.get_node("HUD/Weapon") as OptionButton
+	picker.select(slate)
+	picker.item_selected.emit(slate)
+	if lab.player.rifle != null:
+		var gun = lab.player.rifle
+		gun.cycle_mode()
+		var saved_mode: String = gun.mode
+		var saved_interval: float = gun.interval
+		gun.ammo = 2
+		select_action(lab, 2)
+		gun.cycle_mode()
+		select_action(lab, 3)
+		check(gun.mode != saved_mode and gun.ammo == 2, "Loading settings alone preserves active gun")
+		picker.select(sabre)
+		picker.item_selected.emit(sabre)
+		var replay := await retry_trial(lab, 6)
+		var restored = current_scene.player.rifle
+		check(not replay.is_empty() and replay.weapon == slate and restored != null and restored.mode == saved_mode
+			and restored.interval == saved_interval and restored.ammo == restored.capacity,
+			"Retry B restores Slate mode and cadence with a fresh magazine")
+	else:
+		check(false, "Missing Slate for fire mode trial")
 	if is_instance_valid(current_scene):
 		current_scene.free()
 
