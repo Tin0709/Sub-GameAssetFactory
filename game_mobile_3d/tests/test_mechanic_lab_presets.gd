@@ -392,10 +392,15 @@ func check_preset_trials() -> void:
 	if not first.is_empty():
 		check(first.hour == 16.5 and first.zoom == 12.0 and first.player_hp == 100 and first.living_enabled
 			and not first.audio, "Retry A restores the view and releases a healthy player and active zombies in silence")
+		var seen := {}
+		for actor in first.actors:
+			if not actor[2]:
+				seen[actor[3]] = true
+		check(seen.size() == 8 and not seen.has(""), "Eight distinct adult skins in the first mixed wave")
 		check(first.worn and first.bag_active, "Retry A restores the worn duffel and its movement")
 		check(first.skin == rowan and first.rowan_visible, "Retry A restores the saved Rowan appearance")
 	var second := await retry_trial(lab, 5, true)
-	check(not first.is_empty() and first == second, "Two retries of A start with identical transforms and HP")
+	check(not first.is_empty() and first == second, "Two retries of A start with identical transforms, HP and skins")
 	lab = current_scene
 	var previous_hour: float = lab.showcase.hour
 	var previous_zoom: float = lab.camera.size
@@ -469,7 +474,8 @@ func retry_trial(lab: Node3D, index: int, perturb_controls := false) -> Dictiona
 				var babies := 0
 				var enabled: bool = replacement.player.is_physics_processing()
 				for actor in group.get_children():
-					actors.append([actor.global_transform, actor.health, actor.is_baby])
+					var skin_name: String = actor._lab_skin.resource_name if actor._lab_skin != null else ""
+					actors.append([actor.global_transform, actor.health, actor.is_baby, skin_name])
 					babies += int(actor.is_baby)
 					enabled = enabled and actor.is_physics_processing()
 				var duffel := replacement.player.get_node_or_null("BerryDuffel") as MeshInstance3D
