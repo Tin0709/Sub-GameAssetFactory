@@ -44,7 +44,7 @@ func check_corner_crossing(label: String, bus: StringName) -> void:
 		else:
 			check(side != old_side and side.playing and is_equal_approx(side.global_position.z, z),
 				label + " re-entering wall alternates its own voice")
-	fx.clear()
+	check(active() == 2, label + " both returns live before mute")
 
 func key(pressed: bool) -> void:
 	var event := InputEventKey.new()

@@ -10,7 +10,7 @@ const MAX_RETURNS := 2
 
 var _walls: Array[AABB] = []
 var _voices: Array[AudioStreamPlayer3D] = []
-var _bank := 0
+var _banks := 0
 
 static func prepare(onset: AudioStreamWAV) -> void:
 	if onset.format != AudioStreamWAV.FORMAT_16_BITS or not onset.stereo or onset.mix_rate != 48000:
@@ -47,7 +47,7 @@ func set_walls(bounds: Array[AABB]) -> void:
 	_walls = bounds
 
 func clear() -> void:
-	_bank = 0
+	_banks = 0
 	for voice in _voices:
 		voice.stop()
 		voice.stream = null
@@ -57,7 +57,6 @@ func play(host: Node3D, onset: AudioStream, source: Vector3, ear: Vector3, gain:
 		return
 	var pulse: AudioStreamWAV = onset.get_meta(&"lab_wall_pulse")
 	var used := 0
-	_bank = 1 - _bank
 	for box in _walls:
 		# Mirror the source across each facing vertical plane. The path is
 		# valid only when the specular point lies on a visible finite face.
@@ -103,8 +102,12 @@ func _emit(slot: int, host: Node3D, pulse: AudioStreamWAV, at: Vector3, gain: fl
 		player.attenuation_filter_db = 0.0
 		host.add_child(player)
 		_voices.append(player)
-	_voices[first + 1 - _bank].stop()
-	var voice := _voices[first + _bank]
+	# Rotate only the slot actually used. Crossing an edge can skip a
+	# return for one shot without interrupting the other wall's cadence.
+	var previous := (_banks >> slot) & 1
+	_banks ^= 1 << slot
+	_voices[first + previous].stop()
+	var voice := _voices[first + 1 - previous]
 	voice.global_position = at
 	voice.stream = pulse
 	voice.bus = bus
