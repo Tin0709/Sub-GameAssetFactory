@@ -78,12 +78,10 @@ func run() -> void:
 			await tick()
 		compare_source(actor, oracle, "JumpAirborne", "Jump descent" + label)
 		check(await wait_clip(actor, "JumpLanding", hz) and actor.is_on_floor(), "Contact starts landing" + label)
-		for i in ceili(0.07 * hz):
-			await tick()
 		check(actor.act_landing and actor.hybrid_motion.last_kind == "LabLanding", "Vertical ACT landing" + label)
 		var head := int(actor.skeleton.find_bone("J_Head"))
 		var start_y: float = actor.skeleton.get_bone_global_pose(head).origin.y
-		for i in ceili(0.13 * hz):
+		for i in ceili(0.2 * hz):
 			await tick()
 		check(actor.skeleton.get_bone_global_pose(head).origin.y < start_y - 0.04, "Impact compresses" + label)
 		check(await wait_clip(actor, "Idle", hz), "Landing returns to Idle" + label)
@@ -129,6 +127,20 @@ func run() -> void:
 		for i in ceili(0.07 * hz):
 			await tick()
 		compare_source(actor, oracle, "JumpLanding", "Low drop" + label)
+		lab.reset_player()
+		actor.requested_run = false
+		actor.requested_direction = Vector2.RIGHT
+		check(await wait_clip(actor, "Walk", hz), "Walk before jumping" + label)
+		actor.requested_jump = true
+		check(await wait_clip(actor, "JumpTakeoff", hz), "Walking takeoff" + label)
+		actor.requested_jump = false
+		actor.requested_direction = Vector2.ZERO
+		check(await wait_clip(actor, "JumpLanding", hz) and not actor.act_landing, "Releasing walk midair keeps MD2" + label)
+		check(actor.drop_for_lab(5.0), "Moving drop starts" + label)
+		actor.requested_direction = Vector2.RIGHT
+		check(await wait_clip(actor, "JumpAirborne", 4), "Moving drop airborne" + label)
+		check(await wait_clip(actor, "JumpLanding", 2 * hz) and actor.act_landing, "High drop with lateral input" + label)
+		actor.requested_run = true
 		await check_sabre_landing_movement(lab, hz)
 		await check_jump_attack_input(lab, hz)
 	check(oracle.get("native_jump_pose_enabled") != true, "Shared actor defaults to the existing hybrid jump")
