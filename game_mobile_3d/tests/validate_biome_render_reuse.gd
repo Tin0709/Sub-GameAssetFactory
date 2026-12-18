@@ -366,7 +366,7 @@ func run() -> void:
 			"Penumbra prepares the native stone variant without changing the Noon materials")
 	check(map.get_node_or_null("PlayableBoulder") == null, "A second map keeps its own placement data")
 	if mobile:
-		check_player_pool(map)
+		await check_player_pool(map)
 		await check_lateral_return(map)
 		check_grass_blades(map)
 		check_sky_blend(map, 5.)
