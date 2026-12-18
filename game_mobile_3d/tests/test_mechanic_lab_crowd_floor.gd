@@ -21,6 +21,8 @@ func run() -> void:
 		quit(1)
 		return
 
+	var push := "--push" in OS.get_cmdline_user_args()
+	var pushes := 0
 	# A narrow V approach and traffic from either side create the packed contact.
 	for i in COUNT:
 		var zombie := group.get_child(i) as ZOMBIE
@@ -30,6 +32,8 @@ func run() -> void:
 		else:
 			var side := 1.0 if i % 2 == 0 else -1.0
 			zombie.global_position = Vector3(side * (6.8 + i % 7 * 1.25), 0.02, 2.0 + floorf((i - 16) / 14.0) * 1.35)
+		if push:
+			zombie.health = 100
 		zombie.animation.play(ZOMBIE.IDLE, 0.0)
 		zombie.animation.advance(0.0)
 	# Use different wall tips to exercise a compound wall/peer contact and recovery
@@ -60,6 +64,11 @@ func run() -> void:
 				max_fall_speed = maxf(max_fall_speed, -zombie.velocity.y)
 			else:
 				streak[i] = 0
+			# Spread nonlethal hits across the pack while the front row is pinned.
+			if push and tick > 100 and tick % 47 == i % 47 and zombie.is_on_floor() and zombie.is_on_wall():
+				var direction := zombie.global_position.slide(Vector3.UP).normalized()
+				zombie.take_hit(1, direction, Vector2(240, 0), 0.1)
+				pushes += 1
 			# Recreate a tiny separation after a packed peer collision.
 			if micro_gap and zombie.is_on_floor() and zombie.is_on_wall() and tick % 17 == i % 17 and absf(zombie.position.y) < 0.002:
 				zombie.position.y = 0.00125
@@ -67,11 +76,11 @@ func run() -> void:
 
 	var passed: bool = group.get_child_count() == COUNT and lab.player_health < 10000
 	# Allow a brief physics contact transition, but no accumulating fall on the grass.
-	passed = passed and (not micro_gap or raised > 0) and max_streak <= 2 and max_fall_speed <= 2.6
+	passed = passed and (not push or pushes >= COUNT) and (not micro_gap or raised > 0) and max_streak <= 2 and max_fall_speed <= 2.6
 	var edge_fall := await check_edge_fall(lab, group)
 	passed = passed and edge_fall
 	print("CROWD_PURSUIT_FLOOR living=", group.get_child_count(), " player_hp=", lab.player_health,
-		" raised=", raised, " max_off_floor_ticks=", max_streak, " fall_mps=", max_fall_speed, " edge_falls=", edge_fall, " passed=", passed)
+		" pushes=", pushes, " raised=", raised, " max_off_floor_ticks=", max_streak, " fall_mps=", max_fall_speed, " edge_falls=", edge_fall, " passed=", passed)
 	lab.free()
 	quit(0 if passed else 1)
 

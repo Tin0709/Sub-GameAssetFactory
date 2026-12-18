@@ -801,8 +801,9 @@ func _physics_process(delta: float) -> void:
 		if ledge_walk and global_position.distance_squared_to(position_now) > 0.015 * 0.015:
 			get_parent().record_ledge_step(global_position, _live_capsule.radius,
 				self if crowd and not _background_outside_view else null)
-		# Verify flat-floor support independently of the current combat animation.
-		if in_lab and not pushed and controlled_time == delta and velocity.y <= 0.0 and not is_on_floor():
+		# Horizontal knockback can exhaust all slides against peers too.
+		# Recover only verified terrain support, including during the control lock.
+		if in_lab and velocity.y <= 0.0 and not is_on_floor():
 			_recover_crowd_floor()
 		_blocked_walk = crowd_walking and is_on_floor() and is_on_wall() \
 			and get_real_velocity().slide(Vector3.UP).length_squared() < BLOCKED_WALK_MAX_SPEED_SQUARED
