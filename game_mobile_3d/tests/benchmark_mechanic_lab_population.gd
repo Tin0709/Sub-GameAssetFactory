@@ -108,6 +108,8 @@ var physics_callbacks_in_frame_us := 0
 var ticks_in_frame := 0
 var max_physics_ticks_per_frame := 0
 var phase_started_us := 0
+var phase_draw_compiles := 0
+var phase_surface_compiles := 0
 var phase_started_tick := 0
 var phase_trace_begin := 0
 var frame_ms: Array[float] = []
@@ -903,6 +905,8 @@ func start_phase(name: String) -> void:
 	damage_glyph_peak = 0
 	voices_peak = 0
 	max_physics_ticks_per_frame = 0
+	phase_draw_compiles = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW)
+	phase_surface_compiles = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE)
 	phase_started_us = Time.get_ticks_usec()
 	phase_started_tick = Engine.get_physics_frames()
 	phase = name
@@ -1280,6 +1284,8 @@ func finish_phase() -> void:
 		"physics_callbacks_ms": stats(physics_callbacks_ms), "physics_remaining_ms": stats(physics_remaining_ms),
 		"max_physics_ticks_per_frame": max_physics_ticks_per_frame,
 		"render_cpu_ms": stats(render_cpu_ms), "render_gpu_ms": stats(render_gpu_ms),
+		"draw_pipeline_compiles": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW) - phase_draw_compiles,
+		"surface_pipeline_compiles": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE) - phase_surface_compiles,
 		"peak_draws": draw_peak, "peak_static_bytes": memory_peak, "peak_video_bytes": gpu_memory_peak,
 		"peak_zombie_dust": dust_peak, "peak_contact_sparks": sparks_peak, "peak_damage_glyphs": damage_glyph_peak,
 		"peak_shared_combat_voices": voices_peak, "nodes": get_node_count(),
