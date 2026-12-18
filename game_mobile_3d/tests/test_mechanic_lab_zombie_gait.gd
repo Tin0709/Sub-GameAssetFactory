@@ -247,6 +247,17 @@ func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
 		actor._advance_animation(delta, Vector3.RIGHT, true)
 		check(is_equal_approx(actor.animation.current_animation_position - 0.13, tangent_advance),
 			"Unrequested sideways deflection does not advance the stride (baby=%s)" % actor.is_baby)
+		var cues: Array[Vector3] = []
+		var record := func(point: Vector3): cues.append(point)
+		actor.step_audio.connect(record)
+		var contacts: Array = Zombie.ActionsStuff.BABY_CONTACTS if actor._has_source_baby_stride() else Zombie.WALK_STEP_NOTIFIES[STYLED_RUN]
+		actor.animation.seek(contacts[0].x - tangent_advance * 0.5, true)
+		actor._advance_animation(delta, Vector3.RIGHT, true)
+		check(cues.is_empty(), "Unrequested side motion stays silent")
+		actor._advance_animation(delta, shallow_slide, true)
+		actor._advance_animation(delta, shallow_slide, true)
+		actor.step_audio.disconnect(record)
+		check(cues.size() == 1, "One wall step cue per tangent touchdown (baby=%s)" % actor.is_baby)
 		print("LAB_TANGENT_STRIDE baby=", actor.is_baby, " motion=", motion, " phase_step=", tangent_advance)
 	wall.free()
 

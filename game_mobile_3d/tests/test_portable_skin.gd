@@ -24,7 +24,7 @@ func run() -> void:
 	var s = w.showcase
 	var c = w.biome_controller
 	var picker: OptionButton = s._skin_picker
-	var fallback := w.is_device_review() or OS.get_environment("GAF_SHOWCASE_PLAYER") == "original"
+	var fallback: bool = w.is_device_review() or OS.get_environment("GAF_SHOWCASE_PLAYER") == "original"
 	check(w.map_ready and c != null and not s.private_primary and not w.player_light.cache_ready,
 		"Imported terrain stays independent of Forest transport")
 	if fallback:
