@@ -400,7 +400,10 @@ func check_preset_trials() -> void:
 	picker.item_selected.emit(slate)
 	if lab.player.rifle != null:
 		var gun = lab.player.rifle
-		gun.cycle_mode()
+		for i in gun.stats.modes.size():
+			if gun.mode == "burst":
+				break
+			gun.cycle_mode()
 		var saved_mode: String = gun.mode
 		var saved_interval: float = gun.interval
 		gun.ammo = 2
@@ -415,6 +418,13 @@ func check_preset_trials() -> void:
 		check(not replay.is_empty() and replay.weapon == slate and restored != null and restored.mode == saved_mode
 			and restored.interval == saved_interval and restored.ammo == restored.capacity,
 			"Retry B restores Slate mode and cadence with a fresh magazine")
+		if restored != null:
+			restored.attack(true)
+			restored.attack(false)
+			for tick in 15:
+				await physics_frame
+			check(restored.shots == 2 and restored.ammo == restored.capacity - 2,
+				"One Slate tap fires the saved two-shot burst after retry")
 	else:
 		check(false, "Missing Slate for fire mode trial")
 	if is_instance_valid(current_scene):
