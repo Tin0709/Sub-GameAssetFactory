@@ -1393,6 +1393,24 @@ func check_overlapping_damage_number_positions() -> void:
 	for number in numbers._numbers:
 		if assigned.has(number.hit_order):
 			check(number.layout_offset == assigned[number.hit_order], "A later hit does not move earlier numbers")
+	numbers._numbers.clear()
+	numbers.add_number(9, origin, Vector3.ZERO)
+	var incoming := Node3D.new()
+	lab.add_child(incoming)
+	var popup := Node3D.new()
+	incoming.add_child(popup)
+	var red := Sprite3D.new()
+	popup.add_child(red)
+	red.pixel_size = DamageNumbers.NUMBER_PIXEL_SIZE
+	popup.global_position = origin
+	numbers.present(0.0, incoming)
+	var reserved: Array[Rect2] = numbers._player_popup_bounds(incoming, camera.global_basis.x, camera.global_basis.y)
+	var lane: Vector2 = numbers._numbers[0].layout_offset
+	check(not damage_number_rectangles(numbers, camera)[0].intersects(reserved[0]),
+		"A direct hit avoids a simultaneous incoming popup at the same position")
+	incoming.free()
+	numbers.present(0.09)
+	check(numbers._numbers[0].layout_offset == lane, "Releasing the incoming popup does not snap the hit back")
 	for fresh_count: int in [10, 30]:
 		check_dense_damage_number_layout(numbers, camera, origin, fresh_count)
 	lab.free()
