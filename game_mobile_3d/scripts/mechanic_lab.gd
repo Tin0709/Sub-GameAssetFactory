@@ -220,6 +220,7 @@ const PRESET_OPTIONS := {
 	"combat_fx_style": ^"HUD/ImpactFxPanel/Rows/CombatStyle",
 	"contact_spark_quality": ^"HUD/ImpactFxPanel/Rows/ContactSparkQuality",
 	"debris_quality": ^"HUD/ImpactFxPanel/Rows/DebrisQuality",
+	"player_cover": ^"HUD/ImpactFxPanel/Rows/PlayerCover",
 	"health_bar_mode": ^"HUD/ImpactFxPanel/Rows/HealthBarMode",
 	"floor_surface": ^"HUD/FloorSurface",
 }
@@ -4450,12 +4451,18 @@ func _setup_impact_fx_controls() -> void:
 	bars.select(0)
 	bars.disabled = $Zombies.health_bars == null
 	bars.item_selected.connect(_apply_impact_fx_settings.unbind(1))
+	var cover := panel.get_node("Rows/PlayerCover") as OptionButton
+	cover.add_item("Làm mờ zombie che nhân vật · Bật", 1)
+	cover.add_item("Làm mờ zombie che nhân vật · Tắt", 0)
+	cover.select(0)
+	cover.item_selected.connect(_apply_impact_fx_settings.unbind(1))
 	for row in ["Opacity", "Duration", "RibbonOpacity", "SlamOpacity", "SlamDuration"]:
 		var slider := panel.get_node("Rows/" + row + "/Slider") as HSlider
 		slider.value_changed.connect(_apply_impact_fx_settings.unbind(1))
 	_apply_impact_fx_settings()
 
 func _apply_impact_fx_settings() -> void:
+	$Zombies.player_cover_enabled = $HUD/ImpactFxPanel/Rows/PlayerCover.get_selected_id() == 1
 	if $Zombies.health_bars != null:
 		var mode: int = $HUD/ImpactFxPanel/Rows/HealthBarMode.get_selected_id()
 		$Zombies.health_bars.set_mode(mode as HealthBars.Mode)

@@ -400,6 +400,7 @@ func set_neon_surface_flash(enabled: bool) -> void:
 # Shared by all instances of each skin. Flat-ground camera tracking
 # leaves this view-space position constant, even while sprinting.
 var _cover_skins: Dictionary[ShaderMaterial, bool] = {}
+var player_cover_enabled := true
 var _cover_center := Vector3.ZERO
 
 func _track_cover_skin(skin: ShaderMaterial) -> void:
@@ -412,6 +413,8 @@ func _track_cover_skin(skin: ShaderMaterial) -> void:
 			_track_cover_skin(skin.get_meta(key) as ShaderMaterial)
 
 func present_player_cover(center: Vector3) -> void:
+	if not player_cover_enabled:
+		center = Vector3.ZERO
 	if _cover_center.distance_squared_to(center) < 0.000001:
 		return
 	_cover_center = center

@@ -332,6 +332,10 @@ layout_mode = 2
 focus_mode = 0
 tooltip_text = "Chế độ tự động chuyển sang thanh mục tiêu chính từ 32 zombie còn sống và hiện lại đầy đủ khi còn 24. Thanh mục tiêu giữ trong 1,5 giây."
 
+[node name="PlayerCover" type="OptionButton" parent="HUD/ImpactFxPanel/Rows"]
+layout_mode = 2
+focus_mode = 0
+
 [node name="Opacity" type="HBoxContainer" parent="HUD/ImpactFxPanel/Rows"]
 layout_mode = 2
 
