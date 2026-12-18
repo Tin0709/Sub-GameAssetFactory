@@ -116,6 +116,8 @@ var physics_remaining_ms: Array[float] = []
 var death_burst_callbacks_end_us := 0
 var death_first_draw_start_us := 0
 var death_first_draw_end_us := 0
+var previous_draw_end_us := 0
+var death_draw_intervals: Array[float] = []
 var render_cpu_ms: Array[float] = []
 var render_gpu_ms: Array[float] = []
 var draw_peak := 0
@@ -353,7 +355,7 @@ func run() -> void:
 	lab.add_child(physics_tail)
 	if view_audit:
 		RenderingServer.frame_pre_draw.connect(sample_view)
-	if not frame_trace_path.is_empty():
+	if not frame_trace_path.is_empty() or (DisplayServer.get_name() != "headless" and combo_weapon.is_empty()):
 		RenderingServer.frame_pre_draw.connect(mark_pre_draw)
 		RenderingServer.frame_post_draw.connect(mark_post_draw)
 	var label := "headless" if DisplayServer.get_name() == "headless" else "rendered"
@@ -488,6 +490,7 @@ func run_population() -> void:
 	death_burst_callbacks_end_us = 0
 	death_first_draw_start_us = 0
 	death_first_draw_end_us = 0
+	death_draw_intervals.clear()
 	var hit_started := Time.get_ticks_usec()
 	for i in burst_size:
 		var zombie := targets[i] as Zombie
@@ -526,10 +529,16 @@ func run_population() -> void:
 	if death_burst_size >= 0:
 		result["burst_size"] = burst_size
 		result["survivor_melee_hits"] = player_hits - prior_melee_hits
-	if not frame_trace_path.is_empty() and DisplayServer.get_name() != "headless":
-		if death_first_draw_start_us < hit_started or death_first_draw_end_us < death_first_draw_start_us:
+	if DisplayServer.get_name() != "headless":
+		if death_draw_intervals.is_empty() or death_first_draw_start_us < hit_started or death_first_draw_end_us < death_first_draw_start_us:
 			failures.append("%d: The first draw after the burst was not measured" % population)
 		else:
+			# The first full interval also includes work before hit dispatch.
+			# frame_post_draw signals CPU submission, not monitor presentation.
+			result["first_draw_interval_ms"] = death_draw_intervals[0]
+			result["slowest_draw_index"] = death_draw_intervals.find(death_draw_intervals.max())
+			result["draw_count"] = death_draw_intervals.size()
+			result["draw_intervals_ms"] = stats(death_draw_intervals)
 			result["hit_to_first_draw_end_ms"] = (death_first_draw_end_us - hit_started) / 1000.0
 			result["first_draw_window_ms"] = (death_first_draw_end_us - death_first_draw_start_us) / 1000.0
 	print("POPULATION_DEATH ", JSON.stringify(result))
@@ -1143,8 +1152,12 @@ func sample_visible_playback(zombie: Zombie, tick: int) -> void:
 
 func mark_post_draw() -> void:
 	post_draw_us = Time.get_ticks_usec()
-	if phase == "death" and death_first_draw_start_us > 0 and death_first_draw_end_us == 0:
-		death_first_draw_end_us = post_draw_us
+	if phase == "death" and death_first_draw_start_us > 0:
+		if death_first_draw_end_us == 0:
+			death_first_draw_end_us = post_draw_us
+		if previous_draw_end_us > 0:
+			death_draw_intervals.append((post_draw_us - previous_draw_end_us) / 1000.0)
+	previous_draw_end_us = post_draw_us
 
 func record_frame_trace(now_us: int, frame_start_us: int) -> void:
 	if not phase.is_empty() and last_frame_us > 0:
