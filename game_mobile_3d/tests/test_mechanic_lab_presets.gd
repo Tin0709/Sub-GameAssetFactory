@@ -476,6 +476,19 @@ func check_preset_trials() -> void:
 				await physics_frame
 			check(restored.shots == 2 and restored.ammo == restored.capacity - 2,
 				"One Slate tap fires the saved two-shot burst after retry")
+		lab = current_scene
+		composition = lab.get_node("HUD/CrowdComposition")
+		composition.select(composition.get_item_index(lab.CrowdComposition.ALL_TYPES))
+		select_action(lab, 0)
+		var combined := await retry_trial(lab, 5)
+		check(not combined.is_empty() and combined.actors.size() == 10, "All-types preset creates ten actors")
+		var i := 0
+		for actor in current_scene.get_node("Zombies").get_children():
+			i += 1
+			check(actor.is_mossy == (i % 5 == 3) and actor.is_baby == (i % 5 == 0),
+				"Wave position %d keeps its type across spawn frames" % i)
+		var repeated := await retry_trial(current_scene, 5)
+		check(not repeated.is_empty() and repeated.actors == combined.actors, "All-types retry reproduces the lineup")
 	else:
 		check(false, "Missing Slate for fire mode trial")
 	if is_instance_valid(current_scene):

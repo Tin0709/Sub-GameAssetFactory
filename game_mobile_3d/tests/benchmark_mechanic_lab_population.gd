@@ -295,6 +295,10 @@ func run() -> void:
 	var hide_contact_sparks := "--hide-contact-sparks" in args
 	mossy_wave = "--hud-mossy" in args
 	all_types = "--hud-all" in args
+	if all_types and counts.min() < Zombies.MIXED_CROWD_BABY_INTERVAL:
+		printerr("Use a full group of at least five for --hud-all")
+		quit(2)
+		return
 	if all_types and mossy_wave:
 		printerr("Choose either --hud-mossy or --hud-all")
 		quit(2)
