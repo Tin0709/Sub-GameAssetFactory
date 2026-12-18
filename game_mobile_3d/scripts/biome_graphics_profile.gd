@@ -236,6 +236,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Multipliers for depth-fog density in Essential, sampled by normalized hour.
 ## The overcast track is weighted by the current weather blend. Missing tracks are neutral.
 @export var essential_fog_scale_by_hour: Curve
+## Optional first-frame blend from Essential fog toward full density under clear skies.
+@export var mist_startup_clear_retention: Curve
 @export var essential_overcast_fog_scale_by_hour: Curve
 ## Extinction in inverse metres. The shared volume uses the map's spawn elevation as reference.
 @export_range(0., .06, .001) var mist_extinction := .011

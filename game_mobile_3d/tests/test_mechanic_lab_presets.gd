@@ -397,6 +397,13 @@ func check_preset_trials() -> void:
 			if not actor[2]:
 				seen[actor[3]] = true
 		check(seen.size() == 8 and not seen.has(""), "Eight distinct adult skins in the first mixed wave")
+		var crowd := lab.get_node("Zombies")
+		check(crowd._trial_skin_rng == null, "Manual spawns use the normal shuffle after retry")
+		for i in 2:
+			lab._spawn_zombie()
+			var extra := crowd.get_child(-1)
+			seen[extra._lab_skin.resource_name] = true
+		check(seen.size() == 10, "Manual spawns finish the existing skin bag")
 		check(first.worn and first.bag_active, "Retry A restores the worn duffel and its movement")
 		check(first.skin == rowan and first.rowan_visible, "Retry A restores the saved Rowan appearance")
 	var second := await retry_trial(lab, 5, true)

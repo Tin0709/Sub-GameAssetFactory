@@ -184,6 +184,7 @@ var _adult_skin_mesh: ArrayMesh
 var _adult_skins: Array[ShaderMaterial] = []
 var _remaining_adult_skins: Array[ShaderMaterial] = []
 var _skin_rng := RandomNumberGenerator.new()
+var _trial_skin_rng: RandomNumberGenerator
 # The population benchmark can time AI in a subclass without instrumenting live ticks.
 var actor_script: GDScript = Zombie
 var _mossy := preload("res://scripts/mechanic_lab_mossy.gd").new()
@@ -480,12 +481,23 @@ static func _remap_lab_adult_skin_mesh(mesh: MeshInstance3D, skeleton: Skeleton3
 	adapted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
 	return adapted
 
+func set_trial_skin_order(active: bool) -> void:
+	# Both A/B retries start with a fresh group. Isolate their shuffle from
+	# ordinary spawns, retaining the partial bag to avoid immediate repeats.
+	if active:
+		_trial_skin_rng = RandomNumberGenerator.new()
+		_trial_skin_rng.seed = 1709
+		_remaining_adult_skins.clear()
+	else:
+		_trial_skin_rng = null
+
 func _next_adult_skin() -> ShaderMaterial:
 	if _adult_skins.is_empty():
 		return null
 	if _remaining_adult_skins.is_empty():
 		_remaining_adult_skins.assign(_adult_skins)
-	var choice := _skin_rng.randi_range(0, _remaining_adult_skins.size() - 1)
+	var rng := _trial_skin_rng if _trial_skin_rng != null else _skin_rng
+	var choice := rng.randi_range(0, _remaining_adult_skins.size() - 1)
 	var material := _remaining_adult_skins[choice]
 	_remaining_adult_skins[choice] = _remaining_adult_skins.back()
 	_remaining_adult_skins.pop_back()

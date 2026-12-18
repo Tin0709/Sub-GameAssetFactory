@@ -30,6 +30,10 @@ max_value = 1.5
 _data = [Vector2(0, 1.16), 0.0, 0.0, 0, 0, Vector2(0.29166666, 1.13), 0.0, 0.0, 0, 0, Vector2(0.5, 1), 0.0, 0.0, 0, 0, Vector2(0.6875, 1.07), 0.0, 0.0, 0, 0, Vector2(1, 1.16), 0.0, 0.0, 0, 0]
 point_count = 5
 
+[sub_resource type="Curve" id="MistStartupRetention"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0), 0.0, 0.0, 0, 0, Vector2(0.8125, 0.4), 0.0, 0.0, 0, 0, Vector2(0.916666667, 0), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 5
+
 [sub_resource type="Curve" id="EssentialFogHours"]
 _data = [Vector2(0, 0.36), 0.0, 0.0, 0, 0, Vector2(0.208333333, 0.36), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0.42), 0.0, 0.0, 0, 0, Vector2(0.4375, 1), 0.0, 0.0, 0, 0, Vector2(0.5625, 1), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.48), 0.0, 0.0, 0, 0, Vector2(0.8125, 1), 0.0, 0.0, 0, 0, Vector2(0.84375, 1), 0.0, 0.0, 0, 0, Vector2(0.916666667, 0.36), 0.0, 0.0, 0, 0, Vector2(1, 0.36), 0.0, 0.0, 0, 0]
 point_count = 10
@@ -204,6 +208,7 @@ noon_fog_density = 0.21
 fog_depth_curve = 1.45
 fog_light_energy = 0.78
 spatial_mist = true
+mist_startup_clear_retention = SubResource("MistStartupRetention")
 essential_fog_scale_by_hour = SubResource("EssentialFogHours")
 essential_overcast_fog_scale_by_hour = SubResource("EssentialFogOvercastHours")
 mist_extinction = 0.011

@@ -4852,9 +4852,11 @@ func _prepare_preset_trial(settings: Dictionary, fixture: Dictionary) -> String:
 		else:
 			zombie.ready.connect(zombie.set_physics_process.bind(false), CONNECT_ONE_SHOT)
 	group.child_entered_tree.connect(hold)
+	group.set_trial_skin_order(true)
 	_start_crowd_spawn()
 	while _crowd_spawns_left > 0:
 		await get_tree().process_frame
+	group.set_trial_skin_order(false)
 	group.child_entered_tree.disconnect(hold)
 	if group.get_child_count() != _crowd_spawn_total:
 		for zombie in group.get_children():

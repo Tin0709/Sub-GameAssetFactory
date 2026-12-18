@@ -1398,10 +1398,7 @@ func refresh() -> void:
 	# Keep the native fallback in the same density range as the spatial mist across the day.
 	var fog_gain := 1.
 	if quality == Quality.ESSENTIAL and _profile.spatial_mist:
-		var clear_scale := DayNight.sample_curve(_profile.essential_fog_scale_by_hour, time, 1.)
-		var overcast_scale := DayNight.sample_curve(_profile.essential_overcast_fog_scale_by_hour, time, 1.)
-		fog_gain = _profile.essential_fog_scale * maxf(0., clear_scale) \
-			* lerpf(1., maxf(0., overcast_scale), _weather.weight)
+		fog_gain = _fallback_fog_gain(time)
 	env.fog_density *= fog_gain
 	_weather.apply_air(_profile.overcast, env, fog_gain)
 	# Ignore gradual clock changes. A second edit in the same frame must update the pending tint.
@@ -1416,9 +1413,30 @@ func refresh() -> void:
 	_update_fixture(time)
 	_update_actor_fixture_source()
 	_prepare_spatial_mist(env, fog_color, time)
+	if _profile.mist_startup_clear_retention != null and is_instance_valid(_mist) and _mist.visible and not _mist._gate:
+		if not RenderingServer.frame_pre_draw.is_connected(_apply_startup_fog):
+			RenderingServer.frame_pre_draw.connect(_apply_startup_fog, CONNECT_ONE_SHOT)
 	_update_local_diffuse()
 	_update_finish()
 	_update_stone_penumbra()
+
+func _fallback_fog_gain(time: float) -> float:
+	var clear_scale := DayNight.sample_curve(_profile.essential_fog_scale_by_hour, time, 1.)
+	var overcast_scale := DayNight.sample_curve(_profile.essential_overcast_fog_scale_by_hour, time, 1.)
+	return _profile.essential_fog_scale * maxf(0., clear_scale) * lerpf(1., maxf(0., overcast_scale), _weather.weight)
+
+# Wait until all settings edits for this frame have settled. Keep native fog
+# close to the spatial field while the render thread allocates its first grid.
+func _apply_startup_fog() -> void:
+	if not is_inside_tree() or _profile.mist_startup_clear_retention == null or not is_instance_valid(_mist) \
+			or not _mist.visible or _mist._gate or quality == Quality.ESSENTIAL or not _mist.failure().is_empty():
+		return
+	var env: Environment = _world.get_node("WorldEnvironment").environment
+	var density := env.fog_density
+	var time: float = _world.showcase.hour / 24.
+	var retain := DayNight.sample_curve(_profile.mist_startup_clear_retention, time, 0.)
+	env.fog_density *= lerpf(clampf(_fallback_fog_gain(time), 0., 1.), 1., clampf(retain, 0., 1.) * (1. - _weather.weight))
+	RenderingServer.frame_post_draw.connect(func() -> void: env.fog_density = density, CONNECT_ONE_SHOT)
 
 func _update_local_diffuse() -> void:
 	if not DiffuseRegion.owns(self):
