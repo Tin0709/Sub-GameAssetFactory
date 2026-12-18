@@ -122,11 +122,11 @@ func check_crowd_pose_history(actor: Zombie, rate: int) -> void:
 	var before := rig.current.duplicate()
 	# Enter and leave crowd mode, hold a stride, then move the root
 	# without advancing the animation. Compare against the live skeleton.
-	for tick in 9:
-		var held := tick in [2, 3, 4, 7]
+	for tick in 15:
+		var held := tick in [2, 3, 4, 7, 10, 11, 13, 14]
 		if not held:
 			actor.animation.advance(step)
-		if not held or tick == 4:
+		if not held or tick in [4, 10, 11, 13]:
 			actor.rotate_y(0.08)
 			actor.global_position.x += 0.04
 		var expected := {}
@@ -138,7 +138,7 @@ func check_crowd_pose_history(actor: Zombie, rate: int) -> void:
 			rig.sample(step, held)
 		else:
 			rig.record_crowd_pose(step, held)
-		if tick in [1, 3, 5, 8]:
+		if tick in [1, 3, 5, 8, 11, 14]:
 			rig.prepare_handoff_samples(step, true)
 			check(rig.current == expected and rig.previous == before and rig.sample_delta == step
 				and rig.sample_count == count + tick + 1,

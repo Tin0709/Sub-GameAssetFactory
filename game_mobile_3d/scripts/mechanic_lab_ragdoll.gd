@@ -196,6 +196,7 @@ var _sampled_skeleton_transform: Transform3D
 var _same_pose_history := false
 var _crowd_pose: Array[Transform3D]
 var _crowd_prior: Array[Transform3D]
+var _prior_uses_current_bones := false
 var _crowd_prior_world: Transform3D
 var _pending_poses := 0
 var _pose_correction_gate: PHYSICAL_PART.PoseCorrectionGate
@@ -1407,13 +1408,19 @@ func _attach_source_joint(projection: PhysicalPart) -> void:
 func record_crowd_pose(delta: float, held_pose: bool) -> void:
 	var world_pose := skeleton.global_transform
 	sample_delta = delta
-	if held_pose and _pending_poses > 0 and _sampled_skeleton_transform == world_pose:
-		_same_pose_history = true
+	if held_pose and _pending_poses > 0:
+		# Turning or sliding a planted actor changes its world velocity even
+		# when both samples share exactly the same skeleton-space transforms.
+		_prior_uses_current_bones = true
+		_crowd_prior_world = _sampled_skeleton_transform
+		_same_pose_history = world_pose == _crowd_prior_world
+		_sampled_skeleton_transform = world_pose
 		_pending_poses = 2
 	else:
 		if _crowd_pose.is_empty():
 			_crowd_pose.resize(_sample_bone_ids.size())
 			_crowd_prior.resize(_sample_bone_ids.size())
+		_prior_uses_current_bones = false
 		var next := _crowd_prior
 		_crowd_prior = _crowd_pose
 		_crowd_pose = next
@@ -1428,13 +1435,14 @@ func record_crowd_pose(delta: float, held_pose: bool) -> void:
 func _flush_crowd_poses() -> void:
 	if _pending_poses == 0:
 		return
+	var prior := _crowd_pose if _prior_uses_current_bones else _crowd_prior
 	for i in _sample_names.size():
 		var name := _sample_names[i]
 		var pose := _sampled_skeleton_transform * _crowd_pose[i] * _sample_body_offsets[i]
 		if _same_pose_history:
 			previous[name] = pose
 		elif _pending_poses == 2:
-			previous[name] = _crowd_prior_world * _crowd_prior[i] * _sample_body_offsets[i]
+			previous[name] = _crowd_prior_world * prior[i] * _sample_body_offsets[i]
 		elif sample_count > 1:
 			previous[name] = current[name]
 		current[name] = pose
