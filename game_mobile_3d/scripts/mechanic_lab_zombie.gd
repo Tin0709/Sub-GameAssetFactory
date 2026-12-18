@@ -1514,7 +1514,7 @@ func _pick_roam_destination() -> Vector3:
 		var travel := (point - global_position).slide(Vector3.UP)
 		if travel.length_squared() <= 1.0:
 			continue
-		if _lab_path_fraction(space, travel) >= 1.0 and _lab_path_end_clear(space, travel):
+		if _no_path_terrain() or (_lab_path_fraction(space, travel) >= 1.0 and _lab_path_end_clear(space, travel)):
 			return point
 	return Vector3.INF
 
@@ -2124,7 +2124,7 @@ func _detour_reaches_approach(space: PhysicsDirectSpaceState3D, detour: Vector3,
 		target_offset: Vector3, stop_distance: float, include_peers := false) -> bool:
 	var approach := target_offset - detour
 	var distance := approach.length()
-	if distance <= stop_distance:
+	if distance <= stop_distance or (not include_peers and _no_path_terrain()):
 		return true
 	approach *= (distance - stop_distance) / distance
 	var start := _lab_path_sweep.transform
