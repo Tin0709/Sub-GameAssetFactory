@@ -2319,6 +2319,18 @@ func check_packed_blocker_release(baby: bool) -> void:
 	var scheduled := not follower._wait_for_walk_retry(destination)
 	if not waited or not scheduled or releases != actors.size() or disabled != actors.size():
 		failures.append("A packed group must wake for each moving peer and keep its normal retry interval")
+	follower._update_walk_blocker(destination)
+	if not follower._wait_for_walk_retry(destination) or follower._wait_for_walk_retry(destination + Vector3.RIGHT):
+		failures.append("A stable pack must defer one retry but immediately follow a changed destination")
+	for peer in actors:
+		var layer := peer.collision_layer
+		peer.collision_layer = 0
+		if follower._wait_for_walk_retry(destination):
+			failures.append("A defeated peer must release the stable pack immediately")
+		peer.collision_layer = layer
+	follower._crowd_slot = Engine.get_physics_frames() + 2 * stride
+	if follower._wait_for_walk_retry(destination):
+		failures.append("A stable pack must still retry on its next staggered slot")
 	print("PACKED_BLOCKER baby=", baby, " waited=", waited, " releases=", releases, " disabled=", disabled, " scheduled=", scheduled)
 	lab.free()
 	await physics_frame

@@ -356,6 +356,7 @@ var _blocking_position := Vector3.ZERO
 var _blocking_peer_id := 0
 var _blocking_peer_position := Vector3.ZERO
 var _repeated_blocking_pair := false
+var _packed_repeats := 0
 var _stationary_single := false
 # Extra side contacts are rare. Keep them out of the fast path for a single peer or pair.
 var _other_walk_blockers: Dictionary[int, Vector3] = {}
@@ -988,7 +989,7 @@ func _within_flat_floor_margin(top_gap := 0.0) -> bool:
 func _wait_for_walk_retry(destination: Vector3) -> bool:
 	var retry_hz := BLOCKED_CHASE_RETRY_HZ if _blocking_zombie_id == 0 else PACKED_WALK_RETRY_HZ
 	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / retry_hz))
-	if _stationary_single or (_blocking_peer_id != 0 and _repeated_blocking_pair):
+	if _stationary_single or _packed_repeats >= 2 or (_blocking_peer_id != 0 and _repeated_blocking_pair):
 		stride *= 2
 	# Blocker movement can only bring a retry forward on an unscheduled tick.
 	if Engine.get_physics_frames() % stride == _crowd_slot % stride:
@@ -1013,13 +1014,16 @@ func _walk_blocker_moved(id: int, position_at_contact: Vector3) -> bool:
 func _update_walk_blocker(destination: Vector3) -> void:
 	var previous_blocker := _blocking_zombie_id
 	var previous_peer := _blocking_peer_id
+	var previous_pack := _other_walk_blockers
+	var previous_repeats := _packed_repeats
+	_packed_repeats = 0
 	var was_single := previous_blocker != 0 and previous_peer == 0 and _other_walk_blockers.is_empty()
 	_stationary_single = false
 	_blocking_zombie_id = 0
 	_blocking_peer_id = 0
 	_repeated_blocking_pair = false
 	if not _other_walk_blockers.is_empty():
-		_other_walk_blockers.clear()
+		_other_walk_blockers = {}
 	if not _blocked_walk:
 		return
 	var crowd_group := get_parent()
@@ -1063,15 +1067,19 @@ func _update_walk_blocker(destination: Vector3) -> void:
 			var center := global_position + Vector3.UP * _live_capsule.radius
 			_stationary_single = not _sight_ray_clear(center, center + side) \
 				and not _sight_ray_clear(center, center - side)
+	var same_pack := not previous_pack.is_empty() and previous_blocker == _blocking_zombie_id \
+		and contact_position == _blocking_position and destination == _blocked_walk_destination
 	_blocking_position = contact_position
 	# Retry when the destination changes, including on a new sighting.
 	_blocked_walk_destination = destination
 	if peer == null:
 		return
 	if not _other_walk_blockers.is_empty():
-		# Keep the normal retry interval for a larger group, even if the next
-		# slide reduces it to a pair that was part of this contact.
+		# Only ease off after three matching contact sets. Keep checking every
+		# peer each tick, including those reported in secondary slide contacts.
 		_other_walk_blockers[peer.get_instance_id()] = _walk_contact_position(peer)
+		if same_pack and previous_pack == _other_walk_blockers:
+			_packed_repeats = mini(2, previous_repeats + 1)
 		return
 	_blocking_peer_id = peer.get_instance_id()
 	_blocking_peer_position = _walk_contact_position(peer)
