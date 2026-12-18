@@ -2733,6 +2733,12 @@ func check_zombie_dust_wall(lab) -> void:
 	var batch := dust.multimesh
 	var material := batch.mesh.material as ShaderMaterial
 	check(lab._select_arena_layout(1), "Zombie footstep dust has the selectable stone wall")
+	await physics_frame
+	await physics_frame
+	var inside := Vector3(4.4, 0.0, -4.55)
+	check(lab._floor_step_contact_at(inside, null).is_empty(),
+		"A sole inside stone cannot trigger a grass footfall underneath")
+	lab._on_zombie_step(inside)
 	lab._on_zombie_step(Vector3(4.4, 0.0, -4.4))
 	await process_frame
 	await process_frame
