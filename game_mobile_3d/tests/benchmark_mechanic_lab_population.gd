@@ -17,6 +17,7 @@ extends SceneTree
 ## Add --peer-chain-audit to sample pursuit motion and trace chains of live blockers.
 ## Add --ai-profile to measure AI CPU time per physics tick and blocked walk retries.
 ## These timings include probe overhead. Use a separate normal run for frame budgets.
+## Use --hud-mossy to spawn and replenish only Mossy through the Lab crowd option.
 ## Add --hud-spawn to measure the real paced Spawn button before the combat workload.
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
 ## Add --hide-contact-sparks to measure the same simulated bursts without drawing them.
@@ -134,6 +135,7 @@ var death_burst_size := -1
 var crowd_release_direction := ""
 var crowd_rejump := false
 var use_hud_spawn := false
+var mossy_wave := false
 var failures: Array[String] = []
 var frame_trace_path := ""
 var frame_trace_values := PackedInt64Array()
@@ -287,7 +289,8 @@ func run() -> void:
 		return
 	var audio_enabled := "--combat-audio" in args
 	var hide_contact_sparks := "--hide-contact-sparks" in args
-	use_hud_spawn = "--hud-spawn" in args
+	mossy_wave = "--hud-mossy" in args
+	use_hud_spawn = mossy_wave or "--hud-spawn" in args
 	view_audit = "--view-audit" in args
 	if view_audit and DisplayServer.get_name() == "headless":
 		printerr("--view-audit requires a rendered viewport")
@@ -691,7 +694,7 @@ func spawn_from_hud() -> bool:
 	size_picker.select(size_picker.get_item_index(population))
 	size_picker.item_selected.emit(size_picker.selected)
 	var composition := lab.get_node("HUD/CrowdComposition") as OptionButton
-	composition.select(composition.get_item_index(MechanicLab.CrowdComposition.MIXED))
+	composition.select(composition.get_item_index(MechanicLab.CrowdComposition.MOSSY if mossy_wave else MechanicLab.CrowdComposition.MIXED))
 	lab.get_node("HUD/BaseZombieToggle").button_pressed = combo_weapon.is_empty()
 	var button := lab.get_node("HUD/SpawnCrowd") as Button
 	var waited := 0
@@ -708,17 +711,18 @@ func spawn_from_hud() -> bool:
 		count = current
 		if first_spawn < 0 and count > 0:
 			first_spawn = waited
+	var mossy_count := group.get_children().filter(func(zombie: Zombie): return zombie.is_mossy).size()
 	var baby_count := group.get_children().filter(func(zombie: Zombie): return zombie.is_baby).size()
 	print("POPULATION_SPAWN ", JSON.stringify({
 		"population": population, "cycle": cycle, "via_hud": true,
-		"adults": count - baby_count, "babies": baby_count,
+		"mossy": mossy_count, "adults": count - baby_count - mossy_count, "babies": baby_count,
 		"first_spawn_frame": first_spawn, "spawn_frames": waited, "largest_batch": largest_batch,
 		"spawn_wall_ms": (Time.get_ticks_usec() - phase_started_us) / 1000.0,
 	}))
 	finish_phase()
-	var expected_babies := floori(float(population) / Zombies.MIXED_CROWD_BABY_INTERVAL)
+	var expected_babies := 0 if mossy_wave else floori(float(population) / Zombies.MIXED_CROWD_BABY_INTERVAL)
 	if (button.disabled or count != population or group._living_count != population
-			or baby_count != expected_babies or largest_batch > MechanicLab.CROWD_SPAWN_LIMIT_PER_FRAME):
+			or mossy_count != (population if mossy_wave else 0) or baby_count != expected_babies or largest_batch > MechanicLab.CROWD_SPAWN_LIMIT_PER_FRAME):
 		failures.append("%d: HUD spawn produced %d zombies including %d babies" % [population, count, baby_count])
 		return false
 	return true
@@ -835,9 +839,9 @@ func refill_crowd(spawned_total: int) -> int:
 	var facing := Basis(Vector3.UP, lab.player.visual.rotation.y)
 	var effects := lab.get_node("CombatEffects") as Node3D
 	var created := 0
-	if missing > 1 and group.has_baby_spawn_assets():
+	if mossy_wave or (missing > 1 and group.has_baby_spawn_assets()):
 		var batch := group.spawn_batch(lab.player, facing, effects, false, missing,
-			FIXED_TICK_SPAWN_DEADLINE, spawned_total)
+			FIXED_TICK_SPAWN_DEADLINE, -1 if mossy_wave else spawned_total, mossy_wave)
 		created = batch.count
 	else:
 		# Small populations can encounter their first baby during the replay.

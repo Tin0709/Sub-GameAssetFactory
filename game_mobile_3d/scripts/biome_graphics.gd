@@ -33,6 +33,7 @@ var _palette := Palette.new()
 var _noon := _palette.sample(12.)
 var _cycle := false
 var _fog_enabled := true
+var _fog_revision := 0
 var _profile_index := 0
 var _switch_backdrop: MeshInstance3D
 var _choices: Array[Profile] = []
@@ -1366,6 +1367,7 @@ func refresh() -> void:
 	var saturation := _profile.saturation * float(p.saturation) / float(_noon.saturation)
 	var old_sky := env.background_color
 	env.background_color = sky
+	_fog_revision += 1
 	env.fog_enabled = _fog_enabled
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_curve = _profile.fog_depth_curve
@@ -1436,7 +1438,13 @@ func _apply_startup_fog() -> void:
 	var time: float = _world.showcase.hour / 24.
 	var retain := DayNight.sample_curve(_profile.mist_startup_clear_retention, time, 0.)
 	env.fog_density *= lerpf(clampf(_fallback_fog_gain(time), 0., 1.), 1., clampf(retain, 0., 1.) * (1. - _weather.weight))
-	RenderingServer.frame_post_draw.connect(func() -> void: env.fog_density = density, CONNECT_ONE_SHOT)
+	# A post-draw observer may already have applied another biome or weather edit.
+	var revision := _fog_revision
+	var temporary := env.fog_density
+	RenderingServer.frame_post_draw.connect(func() -> void:
+		if revision == _fog_revision and env.fog_density == temporary:
+			env.fog_density = density
+	, CONNECT_ONE_SHOT)
 
 func _update_local_diffuse() -> void:
 	if not DiffuseRegion.owns(self):
