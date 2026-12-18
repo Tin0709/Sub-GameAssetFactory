@@ -103,6 +103,19 @@ func check_hybrid_fx() -> void:
 	check(shell.glint_gain[2] == 1.0, "isolated pellet retains full brightness")
 	fx.clear()
 
+	# Two collinear impacts, separated in time. No ribbon can be drawn end-on.
+	fx.burst(Transform3D.IDENTITY, Vector3.ZERO, 0.0, 2, 1.0)
+	fx._process(0.0)
+	var axial = fx._groups[fx._current]
+	fx.trail(axial.origin + lab.camera.global_basis.z * 2.0, true)
+	fx.trail(axial.origin + lab.camera.global_basis.z * 30.0, true)
+	fx._process(0.03)
+	check(axial.glint_gain[0] == 1.0, "separate arrival keeps near glint bright")
+	fx._process(0.09)
+	fx._process(0.03)
+	check(axial.shown_contacts == 3 and axial.glint_gain[1] == 1.0, "end-on far glint survives flash expiry")
+	fx.clear()
+
 	# Stress the shared pulse batch with four simultaneous nine-pellet contacts.
 	for i in fx.GROUPS:
 		fx.burst(Transform3D.IDENTITY, Vector3.ZERO, 0.0, i, 1.0)

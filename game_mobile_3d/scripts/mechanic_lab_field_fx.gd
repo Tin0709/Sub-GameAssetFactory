@@ -52,6 +52,7 @@ var _local_point: Vector3
 var _opacity := 1.0
 var _smoke: MultiMeshInstance3D
 var _groups: Array[PulseGroup] = []
+var _pending_contact := false
 var _current := 0
 var _capacity: int
 var _material := ShaderMaterial.new()
@@ -265,8 +266,11 @@ func _stone_fan(point: Vector3, normal: Vector3, angle: float, age: float) -> vo
 		batch.set_instance_transform(slot, Transform3D(Basis(width, axis, width.cross(axis)), tip - axis * 0.5))
 		batch.visible_instance_count = slot + 1
 
+func _flight_time(distance: float) -> float:
+	return 0.011 if distance < 0.15 else minf(0.15, 0.025 + distance * 0.0055)
+
 # Orthographic overlap at arrival. Ignore misses and distant pellets in the same shell.
-func _glint_gain(group: PulseGroup, pellet: int) -> float:
+func _glint_gain(group: PulseGroup, pellet: int, flight: float) -> float:
 	if group.ends.size() == 1:
 		return 1.0
 	var normal := _camera.global_basis.z
@@ -277,7 +281,10 @@ func _glint_gain(group: PulseGroup, pellet: int) -> float:
 			continue
 		var offset := group.ends[j] - group.ends[pellet]
 		var separation := offset.slide(normal).length_squared() / (radius * radius)
-		density += 1.0 - smoothstep(0.0, 1.0, separation)
+		if separation >= 1.0:
+			continue
+		var gap := absf(_flight_time(group.origin.distance_to(group.ends[j])) - flight)
+		density += (1.0 - smoothstep(0.0, 1.0, separation)) * (1.0 - smoothstep(0.002, GLINT_LIFE, gap))
 	return 1.0 / sqrt(density)
 
 func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: Vector3, pellet: int) -> void:
@@ -285,7 +292,7 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: V
 	var length := path.length()
 	var index := _pulse.multimesh.visible_instance_count
 	# Visual travel only. A tiny lead keeps the head distinct from the first flash.
-	var flight := minf(0.15, 0.025 + length * 0.0055)
+	var flight := _flight_time(length)
 	var elapsed := group.age + 0.011
 	if elapsed >= flight or length < 0.15:
 		if not contact:
@@ -296,7 +303,7 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: V
 		var bit := 1 << pellet
 		if (group.shown_contacts & bit) == 0:
 			group.shown_contacts |= bit
-			group.glint_gain[pellet] = _glint_gain(group, pellet)
+			group.glint_gain[pellet] = _glint_gain(group, pellet, flight)
 			if age < FAN_LIFE:
 				age = minf(age, 0.008)
 		if stone_normal != Vector3.ZERO and age < FAN_LIFE:
@@ -314,6 +321,7 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: V
 	var along := path / length
 	var side := along.cross(_camera.global_basis.z)
 	if side.is_zero_approx():
+		_pending_contact = _pending_contact or contact
 		return
 	side = side.normalized()
 	var progress := elapsed / flight
@@ -353,6 +361,7 @@ func _update_light() -> void:
 	var latest := _groups[_current]
 	if latest.age == 0.0:
 		latest.origin = _flash.origin
+	_pending_contact = false
 	_present_pulse(minf(latest.age / _duration, 1.0))
 	_pulse.multimesh.visible_instance_count = 1
 	_ribbons.multimesh.visible_instance_count = 0
@@ -363,7 +372,7 @@ func _update_light() -> void:
 			_draw_trail(group, group.ends[i], group.contacts[i] != 0, group.stone_normals[i], i)
 	var in_flight := _ribbons.multimesh.visible_instance_count > 0
 	_ribbons.visible = _show_ribbons and in_flight
-	_pulse.visible = latest.age < _duration or _pulse.multimesh.visible_instance_count > 1 or in_flight
+	_pulse.visible = latest.age < _duration or _pulse.multimesh.visible_instance_count > 1 or in_flight or _pending_contact
 
 func _draw_wisps() -> void:
 	var count := 0
