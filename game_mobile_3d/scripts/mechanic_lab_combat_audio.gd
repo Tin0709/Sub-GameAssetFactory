@@ -1248,7 +1248,7 @@ func flush_zombie_steps() -> void:
 			selected.append(promoted)
 	var reduction := 0.0
 	if lab_mix != null and not selected.is_empty():
-		reduction = mob_sound.share_steps(_step_points, selected, ear)
+		reduction = mob_sound.share_steps(_step_points, selected, ear, SPATIAL_UNIT_SIZE, ZOMBIE_STEP_DISTANCE)
 	for i in selected:
 		var voice := _play(_step_groups[i], _step_points[i], ZOMBIE_STEP_GAIN_DB - reduction)
 		if lab_mix != null and voice != null:

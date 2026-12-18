@@ -43,16 +43,25 @@ func can_yield_step(voice: AudioStreamPlayer3D, group: StringName, now: int) -> 
 		_: return false
 	return (now - _step_start_us[voice]) * 0.000001 >= guard and voice.get_playback_position() >= guard
 
-func share_steps(points: PackedVector3Array, selected: Array[int], ear: Vector3) -> float:
-	var power := float(selected.size())
-	var peak_power := 1.0
-	if not walls.is_empty():
-		power = 0.0
-		peak_power = 0.0
-		for i in selected:
-			var amplitude := transmission(points[i], ear)
-			power += amplitude * amplitude
-			peak_power = maxf(peak_power, amplitude * amplitude)
+# Keep the full shared budget inside the near field. Outside it, factor
+# in inverse distance and the linear range fade relative to the near edge.
+static func _step_weight(point: Vector3, ear: Vector3, unit: float, radius: float) -> float:
+	var squared := point.distance_squared_to(ear)
+	if squared <= unit * unit:
+		return 1.0
+	var distance := sqrt(squared)
+	return unit / distance * clampf((radius - distance) / (radius - unit), 0.0, 1.0)
+
+func share_steps(points: PackedVector3Array, selected: Array[int], ear: Vector3,
+		unit: float, radius: float) -> float:
+	var power := 0.0
+	var peak_power := 0.0
+	for i in selected:
+		var amplitude := _step_weight(points[i], ear, unit, radius)
+		if not walls.is_empty():
+			amplitude *= transmission(points[i], ear)
+		power += amplitude * amplitude
+		peak_power = maxf(peak_power, amplitude * amplitude)
 	# Include earlier steps only while their transients overlap. A quiet
 	# step behind stone contributes less than a clear step of the same age.
 	var recent: Array[AudioStreamPlayer3D] = []
@@ -66,10 +75,13 @@ func share_steps(points: PackedVector3Array, selected: Array[int], ear: Vector3)
 			continue
 		var overlap := 1.0 - smoothstep(STEP_FULL, STEP_TAIL, age)
 		var amplitude := db_to_linear(voice.volume_db - _dry[voice])
+		amplitude *= _step_weight(voice.global_position, ear, unit, radius)
 		var contribution := overlap * amplitude * amplitude
 		power += contribution
 		peak_power = maxf(peak_power, contribution)
 		recent.append(voice)
+	if peak_power <= 0.0:
+		return 0.0
 	var reduction := linear_to_db(sqrt(power / peak_power))
 	for voice in recent:
 		# Keep current occlusion and never raise a fading tail or restart it.
