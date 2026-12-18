@@ -2,6 +2,8 @@ extends SceneTree
 ## Local media required. Run with --headless --audio-driver Dummy --fixed-fps 60.
 var failures := 0
 var cues := {}
+var audio_deadline_usec := 0
+var accelerated := false
 var lab
 var menu: OptionButton
 
@@ -16,6 +18,16 @@ func check(ok: bool, label: String) -> void:
 func ticks(n: int) -> void:
 	for i in n:
 		await physics_frame
+		# Fixed FPS advances physics independently of the real mixer thread.
+		# Pace only audible trials, including every shot of the sustained burst.
+		if accelerated and lab._combat_audio.enabled:
+			var now := Time.get_ticks_usec()
+			var interval := roundi(1000000.0 / Engine.physics_ticks_per_second)
+			if audio_deadline_usec > now:
+				OS.delay_usec(audio_deadline_usec - now)
+			audio_deadline_usec = maxi(now, audio_deadline_usec) + interval
+		else:
+			audio_deadline_usec = 0
 		for key in lab._combat_audio._voice_groups:
 			if String(key).begins_with("rifle_"):
 				cues[key] = true
@@ -480,6 +492,7 @@ func check_long_hit(z) -> void:
 	fx.clear()
 
 func run() -> void:
+	accelerated = "--fixed-fps" in OS.get_cmdline_args()
 	lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
