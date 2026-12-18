@@ -127,21 +127,20 @@ func refresh(force:bool=false)->void:
  var view_fill_chroma: float = level.showcase.actor_view_fill_chroma_weight() if active and level.look.player_local_light_enabled else 0.
  var twilight_view_fill: float = level.showcase.actor_twilight_view_fill_weight() if active and level.look.player_local_light_enabled else 0.
  var selected: int = level.showcase._active_skin
- var kai := selected != 0 # Alternate skins share the matte sky and ground return.
- var kai_fill: float = level.showcase.kai_view_fill_weight() if kai and active and level.look.player_local_light_enabled else 0.
- var gear_compression: float = level.showcase.kai_gear_lamp_weight() if kai and active else 0.
- var ground_bounce := _lantern_ground_bounce(p, kai) if kai or skin_verified else Vector4.ZERO
+ var alternate: bool = selected != level.showcase.PlayerSkin.MD2 # Alternate skins share the matte sky and ground return.
+ var kai_fill: float = level.showcase.kai_view_fill_weight() if alternate and active and level.look.player_local_light_enabled else 0.
+ var gear_compression: float = level.showcase.kai_gear_lamp_weight() if selected == level.showcase.PlayerSkin.KAI and active else 0.
+ var ground_bounce := _lantern_ground_bounce(p, alternate) if alternate or skin_verified else Vector4.ZERO
  var sky_delta := Vector3.ZERO
- if kai and active and ground_bounce != Vector4.ZERO and _sky.size() == 18:
+ if alternate and active and ground_bounce != Vector4.ZERO and _sky.size() == 18:
   # Average the upward lobes at torso and head height, independent of camera yaw.
   var upper_sky := (_sky[8] + _sky[14]) * .5 * tint * scale
   sky_delta = _lamp_return_sky_delta(ground_bounce, upper_sky, level.showcase.actor_return_sky_weight())
  refresh_shade_sky(force)
  var prop_fill := Vector3.ZERO
- if active and level.look.player_local_light_enabled and (kai or skin_verified):
+ if active and level.look.player_local_light_enabled and (alternate or skin_verified):
   prop_fill = _prop_fill(p, force)
- var bind_key:Array=[active,p,level.look.player_local_light_enabled,level.look.player_reflection_enabled,level.look.player_skin_enabled,tint,scale,key,skin_verified,_source_key,source_field_active,phase_bounce_active,bounce_sun if phase_bounce_active else null,sun_shoulder,sun_specular,canopy_color,view_fill_chroma,twilight_view_fill,kai,kai_fill,gear_compression,ground_bounce]
- bind_key.append(selected)
+ var bind_key:Array=[active,p,level.look.player_local_light_enabled,level.look.player_reflection_enabled,level.look.player_skin_enabled,tint,scale,key,skin_verified,_source_key,source_field_active,phase_bounce_active,bounce_sun if phase_bounce_active else null,sun_shoulder,sun_specular,canopy_color,view_fill_chroma,twilight_view_fill,selected,kai_fill,gear_compression,ground_bounce]
  bind_key.append(sky_delta)
  bind_key.append(prop_fill)
  if not force and bind_key==_last_bind_key:
@@ -149,7 +148,8 @@ func refresh(force:bool=false)->void:
  _last_bind_key=bind_key
  for m:ShaderMaterial in level.look._direct_actor_materials:
   if m==null:continue
-  if m.has_meta("survivor_index") and m.get_meta("survivor_index") != selected:continue
+  var survivor: bool = m.has_meta("survivor_index")
+  if survivor and m.get_meta("survivor_index") != selected:continue
   var diffuse:bool=active and level.look.player_local_light_enabled
   m.set_shader_parameter("player_local_light",diffuse)
   m.set_shader_parameter("player_rough_reflection",active and level.look.player_reflection_enabled)
@@ -163,14 +163,15 @@ func refresh(force:bool=false)->void:
     m.set_shader_parameter("kai_gear_lamp", gear_compression)
   # Reuse the existing diffuse uniform. Clear the hidden skin on swaps.
   if daylight_receiver:
-   m.set_shader_parameter("kai_ground_bounce", ground_bounce if kai_matte == kai else Vector4.ZERO)
-   m.set_shader_parameter("actor_prop_fill", prop_fill if kai_matte == kai else Vector3.ZERO)
+   var receiving: bool = survivor or (kai_matte and selected == level.showcase.PlayerSkin.KAI) or (verified_valorie and not alternate)
+   m.set_shader_parameter("kai_ground_bounce", ground_bounce if receiving else Vector4.ZERO)
+   m.set_shader_parameter("actor_prop_fill", prop_fill if receiving else Vector3.ZERO)
   m.set_shader_parameter("player_sun_shoulder",sun_shoulder if daylight_receiver else 0.)
   m.set_shader_parameter("player_sun_specular_normalization",sun_specular if verified_valorie else 0.)
   m.set_shader_parameter("actor_canopy_color_mix",canopy_color if verified_valorie else 0.)
   m.set_shader_parameter("actor_view_fill_chroma", view_fill_chroma if verified_valorie else 0.)
   m.set_shader_parameter("actor_twilight_view_fill", twilight_view_fill if verified_valorie else 0.)
-  m.set_shader_parameter("skin_wrap_enabled",active and level.look.player_skin_enabled and (m.has_meta("survivor_index") or (skin_verified and m.get_meta("has_profile_mask",false))))
+  m.set_shader_parameter("skin_wrap_enabled",active and level.look.player_skin_enabled and (survivor or (skin_verified and m.get_meta("has_profile_mask",false))))
   if active:
    m.set_shader_parameter("player_probe_sky",_sky);m.set_shader_parameter("player_probe_sun",bounce_sun)
    m.set_shader_parameter("player_probe_base",p.y);m.set_shader_parameter("player_probe_tint",tint)
