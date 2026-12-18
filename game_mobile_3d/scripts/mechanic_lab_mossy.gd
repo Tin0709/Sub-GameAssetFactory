@@ -95,9 +95,10 @@ func _build(row: Dictionary, binds: Array[int]) -> bool:
 	skins.append(skin)
 	return true
 
-func apply(mesh: MeshInstance3D) -> void:
+func apply(mesh: MeshInstance3D, trial_rng: RandomNumberGenerator = null) -> void:
 	if bag.is_empty():
 		bag.assign(range(skins.size()))
-	var index := bag.pop_at(rng.randi_range(0, bag.size() - 1)) as int
+	var shuffle := trial_rng if trial_rng != null else rng
+	var index := bag.pop_at(shuffle.randi_range(0, bag.size() - 1)) as int
 	mesh.mesh = meshes[index]
 	mesh.material_override = skins[index]

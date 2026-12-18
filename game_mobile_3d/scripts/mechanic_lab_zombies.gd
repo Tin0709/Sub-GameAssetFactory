@@ -487,6 +487,7 @@ func set_trial_skin_order(active: bool) -> void:
 	if active:
 		_trial_skin_rng = RandomNumberGenerator.new()
 		_trial_skin_rng.seed = 1709
+		_mossy.bag.clear()
 		_remaining_adult_skins.clear()
 	else:
 		_trial_skin_rng = null
@@ -670,20 +671,30 @@ func spawn(player: CharacterBody3D, facing: Basis, effects: Node3D, base_zombie 
 	var point := _find_spawn_point(floor_position, facing, search)
 	if not point.is_finite():
 		return false
-	if mossy:
-		if not _mossy.prepare(_visual):
-			return false
-		for skin in _mossy.skins:
-			if skin.has_meta(Zombie.LAB_FLASH_SKIN_META):
-				var flash := skin.get_meta(Zombie.LAB_FLASH_SKIN_META) as ShaderMaterial
-				flash.set_shader_parameter(&"neon_surface_flash", _surface_flash_neon)
-				_surface_flash_materials[skin.resource_name] = flash
+	if mossy and not prepare_mossy_wave():
+		return false
 	_spawn_at(point, floor_position, player, effects, base_zombie, baby, mossy)
 	_mark_spawn_position(search, point)
 	return true
 
+func prepare_mossy_wave() -> bool:
+	if not has_node("../Ground/Collision"):
+		return false
+	if _visual == null:
+		_load_assets()
+	if _visual == null or not _mossy.prepare(_visual):
+		return false
+	for skin in _mossy.skins:
+		if skin.has_meta(Zombie.LAB_FLASH_SKIN_META):
+			var flash := skin.get_meta(Zombie.LAB_FLASH_SKIN_META) as ShaderMaterial
+			flash.set_shader_parameter(&"neon_surface_flash", _surface_flash_neon)
+			_surface_flash_materials[skin.resource_name] = flash
+	return true
+
 func spawn_batch(player: CharacterBody3D, facing: Basis, effects: Node3D,
-		base_zombie: bool, limit: int, deadline: int, mixed_offset := -1) -> Dictionary:
+		base_zombie: bool, limit: int, deadline: int, mixed_offset := -1, mossy := false) -> Dictionary:
+	if mossy and (mixed_offset >= 0 or _mossy.skins.is_empty() or not has_node("../Ground/Collision")):
+		return {"count": 0, "blocked": true}
 	if _visual == null:
 		_load_assets()
 	if _visual == null or (mixed_offset >= 0 and not has_baby_spawn_assets()):
@@ -696,7 +707,7 @@ func spawn_batch(player: CharacterBody3D, facing: Basis, effects: Node3D,
 		if not point.is_finite():
 			return {"count": count, "blocked": true}
 		var baby := mixed_offset >= 0 and (mixed_offset + i + 1) % MIXED_CROWD_BABY_INTERVAL == 0
-		_spawn_at(point, floor_position, player, effects, base_zombie, baby)
+		_spawn_at(point, floor_position, player, effects, base_zombie, baby, mossy)
 		_mark_spawn_position(search, point)
 		count += 1
 		if Time.get_ticks_usec() >= deadline:
@@ -727,7 +738,7 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 	var model := scene.instantiate()
 	var skin := _next_adult_skin() if not baby and not mossy else null
 	if mossy:
-		_mossy.apply(model.find_child("SK_Zombie", true, false))
+		_mossy.apply(model.find_child("SK_Zombie", true, false), _trial_skin_rng)
 		zombie.mossy_alert.connect(mossy_alert.emit)
 	elif skin != null:
 		var mesh := model.find_child("SK_Zombie", true, false) as MeshInstance3D
