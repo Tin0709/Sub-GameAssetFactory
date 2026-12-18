@@ -12,6 +12,48 @@ const GATE_CASES := [
 func _initialize() -> void:
 	call_deferred("run")
 
+class CoverMap extends Node3D:
+	var geometry := preload("res://scripts/world_map_geometry.gd").new()
+
+func check_overhang(failures: Array[String]) -> void:
+	var layout := CoverMap.new()
+	root.add_child(layout)
+	var grid := layout.geometry
+	layout.add_child(grid)
+	var view := Camera3D.new()
+	layout.add_child(view)
+	view.projection = Camera3D.PROJECTION_ORTHOGONAL
+	var feet := Vector3(.5, 0., .5)
+	view.position = feet + Vector3(0., 10., 10.)
+	view.look_at(feet)
+	# The half slab covers the eyes but the three shoulder rays pass below.
+	grid._occupied_halves[Vector3i(0, 6, 1)] = true
+	if grid.cutaway_visibility(feet, view) != 1.:
+		failures.append("Overhang hides eyes while shoulders remain clear")
+	grid._occupied_halves.clear()
+	if grid.cutaway_visibility(feet, view) != 0.:
+		failures.append("Empty passage remained faded")
+
+	var bounce := preload("res://scripts/world_map_actor_ground_light.gd").new()
+	bounce._world = layout
+	bounce._face_sky = Vector4(0., 1., 0., .1)
+	bounce._cover_strength = .8
+	bounce._skin_materials.append(ShaderMaterial.new())
+	for z in range(-2, 3):
+		for x in range(-2, 3):
+			grid._occupied_halves[Vector3i(x, 6, z)] = true
+	bounce._update_face_cover(feet, 0.)
+	if bounce._cover != 1.:
+		failures.append("Roof leaked sky")
+	bounce._update_face_cover(feet + Vector3.RIGHT * 2., 1. / 60.)
+	if not (bounce._cover_target < bounce._cover and bounce._cover < 1.):
+		failures.append("Sky coverage did not ease near the edge")
+	bounce._update_face_cover(feet + Vector3.RIGHT * 10., 1. / 60.)
+	if bounce._cover != 0.:
+		failures.append("Old roof persisted after teleport")
+	bounce.free()
+	layout.free()
+
 func run() -> void:
 	var world: Node = load("res://scenes/WorldMap.tscn").instantiate()
 	root.add_child(world)
@@ -21,6 +63,7 @@ func run() -> void:
 	var camera: Camera3D = world.get_node("Camera3D")
 	var geometry: Node = world.geometry
 	var failures: Array[String] = []
+	check_overhang(failures)
 	if geometry.has_method("cutaway_visibility"):
 		for item: Array in GATE_CASES:
 			var at: Vector2 = item[0]
