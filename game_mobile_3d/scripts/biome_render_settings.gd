@@ -79,6 +79,16 @@ static func apply_lighting(sun: DirectionalLight3D, env: Environment, phase: Dic
 	env.ambient_light_color = ambient_color * Color(phase.ambient) / Color(noon.ambient)
 	env.ambient_light_energy = ambient_energy * float(phase.ambient_energy) / float(noon.ambient_energy)
 
+## The Mobile solid sky pass converts the authored color once more than
+## the no-fog clear. Match it only for a sky that fog should not affect.
+## Pass the freshly composed color after weather, never last frame's clear.
+static func mobile_clear_color(env: Environment, authored: Color) -> Color:
+	if not env.fog_enabled and env.background_mode == Environment.BG_COLOR \
+			and is_zero_approx(env.fog_sky_affect) and is_equal_approx(env.background_energy_multiplier, 1.) \
+			and RenderingServer.get_current_rendering_method() == &"mobile" and RenderingServer.get_rendering_device() != null:
+		return authored.srgb_to_linear()
+	return authored
+
 static func apply_depth_fog(env: Environment, tint: Color, density: float, begin: float, end: float) -> void:
 	env.fog_light_color = tint
 	env.fog_depth_begin = begin

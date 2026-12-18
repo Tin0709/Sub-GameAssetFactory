@@ -5144,6 +5144,8 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 			p.fog_opacity = env.fog_density
 		if spatial_mist and mist != null and mist.failure().is_empty() and mist.effect.snapshot().ready:
 			env.fog_density = 0.
+	if not env.fog_enabled:
+		env.background_color = RenderSettings.mobile_clear_color(env, env.background_color)
 	_applied_weather_weight = _weather.weight
 	_forest_expected.clear()
 	for field:String in ENV_FIELDS:_forest_expected[field]=env.get(field)
@@ -5481,7 +5483,13 @@ func apply_time(reuse_current_forest := false) -> void:
 		_refresh_lantern_glow()
 	if _time_applied:_restore_day()
 	if is_day_anchor() and (use_forest or _weather.weight <= 0.):
-		if use_forest:_apply_forest(env,sun);_time_applied=true
+		if use_forest:
+			# The captured noon baseline already stores a display-compensated clear
+			# when H is off. Start the weather blend with the original sky.
+			if not env.fog_enabled and level.look.atmosphere_review_active():
+				env.background_color = level.look.ATMOSPHERE_BACKDROP
+			_apply_forest(env, sun)
+			_time_applied = true
 		else:_sync_canopy_direct()
 		return
 	var p:Dictionary=palette.sample(hour);var noon:Dictionary=palette.sample(12.)
@@ -5497,6 +5505,8 @@ func apply_time(reuse_current_forest := false) -> void:
 	else:
 		_weather.apply_lighting(_weather_profile, sun, env, hour, _lighting_scale(&"overcast_phase_color"))
 		_weather.apply_air(_weather_profile, env, _lighting_scale(&"fog"))
+		if not env.fog_enabled:
+			env.background_color = RenderSettings.mobile_clear_color(env, env.background_color)
 		_sync_canopy_direct()
 	_time_applied=true
 

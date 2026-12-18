@@ -1412,6 +1412,8 @@ func refresh() -> void:
 	_weather.apply_air(_profile.overcast, env, fog_gain)
 	# Ignore gradual clock changes. A second edit in the same frame must update the pending tint.
 	if _mobile_renderer:
+		if not env.fog_enabled:
+			env.background_color = RenderSettings.mobile_clear_color(env, env.background_color)
 		var change := env.background_color - old_sky
 		if (_switch_backdrop != null and _switch_backdrop.visible) or maxf(absf(change.r), maxf(absf(change.g), absf(change.b))) > .008:
 			_sync_switch_backdrop()
