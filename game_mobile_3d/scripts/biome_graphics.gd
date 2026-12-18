@@ -80,6 +80,7 @@ var _twilight_ambient_slider: HSlider
 var _dusk_fade_slider: HSlider
 var _evening_balance_slider: HSlider
 var _ambient_tint_drag_before := 1.
+var _skin_slider: HSlider
 var _actor_ground_slider: HSlider
 var _actor_lamp_slider: HSlider
 var _pool_chroma_slider: HSlider
@@ -333,6 +334,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 			parent.add_child(slider)
 
 	if _has_actor_ground_settings():
+		if _world.player.get("primary_ready") == true and _choices.any(func(p: Profile) -> bool: return p.survivor_lamp_wrap > 0.):
+			_skin_slider = _mix_slider(parent, "SurvivorLampWrap", &"survivor_lamp_wrap")
 		_actor_ground_slider = HSlider.new()
 		_actor_ground_slider.name = "ActorGroundLightScale"
 		_actor_ground_slider.max_value = 1.
@@ -648,6 +651,10 @@ func _refresh_settings() -> void:
 		_actor_ground_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_ground_light"))
 		_actor_ground_slider.editable = quality != Quality.ESSENTIAL and _profile.actor_ground_light_by_hour != null \
 			and _actor_ground_light != null and _actor_ground_light.supported
+		if _skin_slider != null:
+			_skin_slider.set_value_no_signal(_world.showcase._lighting_scale(&"survivor_lamp_wrap"))
+			_skin_slider.editable = _actor_ground_slider.editable and quality == Quality.FULL and _actor_ground_slider.value > 0. \
+				and _profile.player_pool_by_hour != null and _profile.actor_player_pool_return > 0. and _profile.survivor_lamp_wrap > 0.
 		if _actor_lamp_slider != null:
 			_actor_lamp_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_lamp_spread"))
 			_actor_lamp_slider.editable = _actor_ground_slider.editable and quality == Quality.FULL \
@@ -1153,6 +1160,13 @@ func _sync_belt(power: float) -> void:
 		kai.set_lantern_gain(glow if _profile.cuboid_lantern else 0., compression)
 
 func _update_player_pool(hour: float) -> void:
+	_apply_player_pool(hour)
+	if _actor_ground_light != null and _world.player.get("primary_ready") == true:
+		var gain: float = _profile.survivor_lamp_wrap * _world.showcase._lighting_scale(&"survivor_lamp_wrap")
+		_actor_ground_light.set_skin_gain(gain if quality == Quality.FULL and _world.look.stage == 2 else 0.)
+
+
+func _apply_player_pool(hour: float) -> void:
 	var power := 0.
 	if _mobile_renderer and _profile.player_pool_by_hour != null and quality != Quality.ESSENTIAL \
 			and _world.look.stage == 2 and _world.view_mode == "gameplay":

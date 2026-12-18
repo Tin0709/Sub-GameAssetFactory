@@ -9,6 +9,7 @@ const NAMED := {
 	"SceneLightingMix": "apply-forest",
 	"PlayerMaterialComparison": "player-material",
 	"PlayerSkin": "player-skin",
+	"SurvivorLampWrap": "survivor_lamp_wrap",
 	"TerrainLightComparison": "terrain-material",
 	"BalancedAtmospherePreview": "balanced",
 	"NearHazePreview": "near-haze-toggle",
@@ -451,6 +452,7 @@ func _rebuild(_text: String = "") -> void:
 			_add_row(biome, "biome-preset")
 			_add_row(biome, "biome-quality")
 			_add_row(biome, "player-skin")
+			_add_row(biome, "survivor_lamp_wrap")
 			_add_row(biome, "ambient_tint_by_hour")
 			_add_row(biome, "sky_blend")
 			_add_row(biome, "twilight_sky_chroma")

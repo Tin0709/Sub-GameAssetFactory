@@ -4411,7 +4411,7 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 		level.biome_controller.refresh_mist_settings()
 		if changed_effect != &"":
 			return
-	if changed_effect in [&"", &"actor_ground_light", &"actor_sun_return", &"actor_lamp_spread", &"actor_pool_chroma"] and level.biome_controller != null:
+	if changed_effect in [&"", &"actor_ground_light", &"actor_sun_return", &"actor_lamp_spread", &"actor_pool_chroma", &"survivor_lamp_wrap"] and level.biome_controller != null:
 		level.biome_controller.refresh_actor_ground_settings()
 		if changed_effect != &"":
 			return

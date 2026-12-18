@@ -266,6 +266,7 @@ night_leaf_lamp_shoulder_strength = 0.30
 leaf_opening_radius = 0.48
 lantern_terrain_shadow = 0.86
 actor_player_pool_return = 0.5
+survivor_lamp_wrap = 1.0
 actor_lamp_spread = 0.85
 actor_lamp_side_return = 0.95
 actor_lamp_near_return = 0.65
