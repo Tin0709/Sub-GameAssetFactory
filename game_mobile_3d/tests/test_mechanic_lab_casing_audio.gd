@@ -1,5 +1,22 @@
 extends "res://tests/test_mechanic_lab_wall_audio.gd"
 
+# Only weak references: observing a playing voice must not prolong its life.
+var playbacks := {}
+
+func observe_voices() -> void:
+	for voice in audio._voices + audio._casing_voices:
+		if voice.has_stream_playback():
+			var playback = voice.get_stream_playback()
+			if playback != null:
+				playbacks[playback.get_instance_id()] = weakref(playback)
+
+func pending_voices() -> int:
+	var pending := 0
+	for ref in playbacks.values():
+		if ref.get_ref() != null:
+			pending += 1
+	return pending
+
 func run() -> void:
 	if AudioServer.get_driver_name() != "Dummy":
 		quit(2)
@@ -69,9 +86,12 @@ func run() -> void:
 		key(true)
 		for i in hz + 1:
 			await physics_frame
+			observe_voices()
 		key(false)
 		for i in hz * 2:
 			await physics_frame
+			observe_voices()
+		print("PLAYBACK ", [hz, playbacks.size(), pending_voices()])
 		lab._rifle.fx.casing_landed.disconnect(capture)
 		var fired: int = lab._rifle.shots - shots
 		print("DROP ", [hz, fired, landed.size(), audio._casing_next - start])
@@ -79,6 +99,11 @@ func run() -> void:
 			"All twenty Slate casings land at %d Hz" % hz)
 		check(audio._casing_voices.size() <= 3, "A full magazine stays within the audio budget")
 	lab.free()
-	await create_timer(0.25).timeout
+	# Fixed FPS accelerates SceneTree timers, but the Dummy mixer drains in real time.
+	var start_ms := Time.get_ticks_msec()
+	while pending_voices() > 0 and Time.get_ticks_msec() - start_ms < 1000:
+		await process_frame
+	print("DRAIN ", [playbacks.size(), pending_voices(), Time.get_ticks_msec() - start_ms])
+	check(not playbacks.is_empty() and pending_voices() == 0, "Weapon and casing playback released after teardown")
 	print("CASINGS ", failures)
 	quit(int(not failures.is_empty()))
