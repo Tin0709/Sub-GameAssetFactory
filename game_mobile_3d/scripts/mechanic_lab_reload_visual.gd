@@ -30,6 +30,7 @@ var _new := MeshInstance3D.new()
 var _phase := 0.0
 var _previous := 0.0
 var _drop_age := -1.0
+var _fall_speed := 1.45
 var _drop_pose: Transform3D
 const DROP_CLEARANCE := 0.09
 var _drop_center: Vector3
@@ -137,11 +138,27 @@ func _resolve_release() -> void:
 
 func _advance_drop(delta: float) -> void:
 	var next := _drop_center + _drop_axis * (1.45 * delta)
-	var speed := 1.45 + 20.0 * _drop_age
+	var speed := _fall_speed
+	_fall_speed += 20.0 * delta
 	next.y = _drop_center.y - delta * (speed + 10.0 * delta)
 	for box in _drop_bounds:
-		if next.y >= box.end.y or next.x <= box.position.x or next.x >= box.end.x \
-				or next.z <= box.position.z or next.z >= box.end.z:
+		if next.y >= box.end.y:
+			continue
+		if next.x <= box.position.x or next.x >= box.end.x or next.z <= box.position.z or next.z >= box.end.z:
+			if _drop_center.y < box.end.y or _drop_center.x <= box.position.x or _drop_center.x >= box.end.x \
+					or _drop_center.z <= box.position.z or _drop_center.z >= box.end.z:
+				continue
+			# Split the frame at the first edge crossed. A supported magazine
+			# loses its downward momentum, even if contact and exit share a frame.
+			var leave := delta
+			for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+				var edge := clampf(next[axis], box.position[axis], box.end[axis])
+				if edge != next[axis]:
+					leave = minf(leave, delta * (edge - _drop_center[axis]) / (next[axis] - _drop_center[axis]))
+			if _drop_center.y - leave * (speed + 10.0 * leave) <= box.end.y:
+				var free_time := delta - leave
+				next.y = box.end.y - 10.0 * free_time * free_time
+				_fall_speed = 20.0 * free_time
 			continue
 		# The later horizontal entry plane determines the side hit at corners.
 		var side := -1
@@ -158,6 +175,7 @@ func _advance_drop(delta: float) -> void:
 				edge = boundary
 		if side < 0 or _drop_center.y - entry * (speed + 10.0 * entry) >= box.end.y:
 			next.y = box.end.y
+			_fall_speed = 0.0
 		else:
 			next[side] = edge
 	_drop_center = next
@@ -203,9 +221,11 @@ func _process(delta: float) -> void:
 			_drop_center = _drop_pose * _parts.pivot
 			_drop_axis = _drop_pose.basis.x.normalized()
 			_resolve_release()
+			_fall_speed = 1.45
 			_drop_age = 0.0
 			_old.show()
-		_advance_drop(delta)
+		if _drop_age < FADE:
+			_advance_drop(delta)
 		if _drop_age < FADE:
 			var turn := _drop_pose.basis.rotated(_drop_axis, 7.0 * _drop_age)
 			turn = turn.scaled(Vector3.ONE * (1.0 - smoothstep(0.2, FADE, _drop_age)))
