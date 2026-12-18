@@ -158,10 +158,17 @@ func _sample_side_return(sole: Vector3, pool_origin: Vector3) -> void:
 		var near_patch := target.is_empty() and side_near_gain > 0.
 		var scale := .72 if near_patch else 1.
 		if near_patch:
+			# Avoid retrying the same blocked column at block centers. Use the
+			# layout origin so half-block translations keep the same probe pattern.
+			var origin: Array = _world.runtime.offset
+			var foot := Vector2(sole.x - float(origin[0]), sole.z - float(origin[2]))
+			var step := Vector2(offset.x, offset.z)
+			if (foot + step * scale).floor() == (foot + step).floor():
+				scale = .43
 			target = _world.terrain_contact_at(sole + offset * scale, 2.55, .14)
 		var bounce := _sample_light_return(target, _player_pool, _player_pool_gain, pool_origin)
 		if near_patch:
-			bounce *= side_near_gain
+			bounce *= side_near_gain * (scale / .72)
 		if bounce.is_zero_approx():
 			continue
 		var patch: Vector3 = target.position + Vector3.UP * .09
