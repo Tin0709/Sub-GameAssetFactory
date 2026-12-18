@@ -76,6 +76,22 @@ func check_corner_crossing(label: String, bus: StringName) -> void:
 				near_returns += 1
 		check(near_returns == 2 and active() == 2, label + " strongest pair in order " + str(order))
 		recess.append(recess.pop_front())
+	# Keep the nearer rear face and one lateral return during tiny aim shifts.
+	var alley: Array[AABB] = [
+		AABB(Vector3(-3, 0, -1.5), Vector3(6, 3, 0.5)),
+		AABB(Vector3(-3.1, 0, -1), Vector3(0.5, 3, 4)),
+		AABB(Vector3(2.6, 0, -1), Vector3(0.5, 3, 4)),
+	]
+	fx.set_walls(alley)
+	for x in [-0.02, 0.02, -0.02, 0.02, 0.45]:
+		var p := Vector3(x, 0, 0)
+		fx.play(audio, onset, p + Vector3.UP * 1.25, p + Vector3.UP * 1.55, -11.0, bus)
+		var lateral := 0.0
+		for voice in fx._voices:
+			if voice.playing and is_zero_approx(voice.global_position.z):
+				lateral = voice.global_position.x
+		check(is_equal_approx(lateral, 2.6 if x > 0.4 else -2.6),
+			label + " stable lateral direction with a deliberate crossing at " + str(x))
 	fx.set_walls(walls)
 
 func key(pressed: bool) -> void:
