@@ -72,6 +72,7 @@ func run() -> void:
 	# A falling shooter compresses the arrival times. Count contacts rather
 	# than simultaneous mixer voices, which are intentionally limited.
 	for hz in [30, 60, 120]:
+		var earlier := playbacks.values()
 		Engine.physics_ticks_per_second = hz
 		lab.reset_player()
 		for i in hz / 2:
@@ -91,6 +92,8 @@ func run() -> void:
 		for i in hz * 2:
 			await physics_frame
 			observe_voices()
+		for ref in earlier:
+			check(ref.get_ref() == null, "Previous magazine playback released by %d Hz round" % hz)
 		print("PLAYBACK ", [hz, playbacks.size(), pending_voices()])
 		lab._rifle.fx.casing_landed.disconnect(capture)
 		var fired: int = lab._rifle.shots - shots
