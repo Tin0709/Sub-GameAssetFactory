@@ -24,6 +24,7 @@ uniform bool survivor_response = false;
 varying float surface_specular;
 uniform float native_specular = 0.5;
 uniform float cutout = 0.5;
+uniform vec4 sabre_sun = vec4(0.0);
 uniform bool glow_enabled = false;
 uniform bool glow_add = false;
 uniform float glow_energy = 1.0;
@@ -75,6 +76,15 @@ void fragment(){
 	if(recovered_roughness){
 		float decoded=rough<=0.04045?rough/12.92:pow((rough+0.055)/1.055,2.4);
 		ROUGHNESS=clamp(decoded*roughness_transform.x,roughness_transform.y,roughness_transform.z);
+	}
+	// Broaden the microfacet lobe only near the sun reflection on metal.
+	if (sabre_sun.w > 0.0 && METALLIC > 0.0) {
+		float nh = max(0.0, dot(mat3(INV_VIEW_MATRIX) * NORMAL, sabre_sun.xyz));
+		float variance = sabre_sun.w * METALLIC * smoothstep(0.76, 0.98, nh * nh);
+		if (variance > 0.0) {
+			float a = ROUGHNESS * ROUGHNESS;
+			ROUGHNESS = min(1.0, sqrt(sqrt(a * a + variance)));
+		}
 	}
 	if(glow_enabled){
 		vec3 glow=texture(glow_map,UV).rgb;

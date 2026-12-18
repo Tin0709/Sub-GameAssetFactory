@@ -69,10 +69,13 @@ func source_skin(node:MeshInstance3D,source:BaseMaterial3D)->bool:
 		and source.roughness_texture==source.metallic_texture and source.roughness_texture_channel==BaseMaterial3D.TEXTURE_CHANNEL_GREEN \
 		and source.metallic_texture_channel==BaseMaterial3D.TEXTURE_CHANNEL_BLUE and source.roughness==1.0
 
-func texture_matches(texture:Texture2D,sha:String)->bool:
+const SABRE_ORM_SHA := "fb1416515d537bd45f0ceba2f94bb18ffe6b0ac7f6dfcd23b404c924506b56ba"
+var sabre: ShaderMaterial
+
+func texture_matches(texture:Texture2D,sha:String,size:=64)->bool:
 	if texture==null:return false
 	var image:=texture.get_image()
-	if image==null or image.get_size()!=Vector2i(64,64):return false
+	if image==null or image.get_size()!=Vector2i(size,size):return false
 	image.convert(Image.FORMAT_RGBA8)
 	var digest:=HashingContext.new();digest.start(HashingContext.HASH_SHA256);digest.update(image.get_data())
 	return digest.finish().hex_encode()==sha
@@ -132,6 +135,11 @@ func create(node:MeshInstance3D,source:BaseMaterial3D,tint:Color,kai_surface:=fa
 		["cutout",source.alpha_scissor_threshold],["glow_map",source.emission_texture],["glow_tint",source.emission],
 		["glow_energy",source.emission_energy_multiplier],["glow_enabled",source.emission_enabled],["glow_add",source.emission_operator==BaseMaterial3D.EMISSION_OP_ADD]]:
 		m.set_shader_parameter(pair[0],pair[1])
+	if node.name == &"SabrePrototypeSabre" and source.roughness_texture == source.metallic_texture \
+			and source.roughness_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_GREEN \
+			and source.metallic_texture_channel == BaseMaterial3D.TEXTURE_CHANNEL_BLUE \
+			and texture_matches(source.roughness_texture, SABRE_ORM_SHA, 32):
+		sabre = m
 	var verified:=not kai_surface and source_skin(node,source);m.set_meta("verified_valorie",verified)
 	if kai_surface and source.metallic == 0. and not source.emission_enabled:
 		m.set_meta("kai_matte_lighting", true)

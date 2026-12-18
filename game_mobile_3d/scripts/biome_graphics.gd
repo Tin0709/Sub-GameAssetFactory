@@ -80,6 +80,7 @@ var _twilight_ambient_slider: HSlider
 var _dusk_fade_slider: HSlider
 var _evening_balance_slider: HSlider
 var _ambient_tint_drag_before := 1.
+var _sabre_slider: HSlider
 var _skin_slider: HSlider
 var _actor_ground_slider: HSlider
 var _actor_lamp_slider: HSlider
@@ -333,6 +334,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 			_player_pool_sliders[effect] = slider
 			parent.add_child(slider)
 
+	if _world.look.player_material.sabre != null and _choices.any(func(p: Profile) -> bool: return p.sabre_sun_spread > 0.):
+		_sabre_slider = _mix_slider(parent, "SabreSunSpread", &"sabre_sun_spread")
 	if _has_actor_ground_settings():
 		if _world.player.get("primary_ready") == true and _choices.any(func(p: Profile) -> bool: return p.survivor_lamp_wrap > 0.):
 			_skin_slider = _mix_slider(parent, "SurvivorLampWrap", &"survivor_lamp_wrap")
@@ -647,6 +650,9 @@ func _refresh_settings() -> void:
 		slider.set_value_no_signal(_world.showcase._lighting_scale(effect))
 		slider.editable = _profile.player_pool_by_hour != null and quality != Quality.ESSENTIAL \
 			and (effect == &"lantern" or (quality == Quality.FULL and _profile.lantern_terrain_shadow > 0.))
+	if _sabre_slider != null:
+		_sabre_slider.set_value_no_signal(_world.showcase._lighting_scale(&"sabre_sun_spread"))
+		_sabre_slider.editable = _profile.sabre_sun_spread > 0. and _world.look.stage == 2
 	if _actor_ground_slider != null:
 		_actor_ground_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_ground_light"))
 		_actor_ground_slider.editable = quality != Quality.ESSENTIAL and _profile.actor_ground_light_by_hour != null \
