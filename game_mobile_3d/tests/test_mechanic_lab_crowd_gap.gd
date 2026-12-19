@@ -62,7 +62,7 @@ func run() -> void:
 func check_pinched_step(actor: Zombie, left: Zombie, right: Zombie, hz: int) -> void:
 	# A narrow V between two capsules can end the slide early with only
 	# side normals. Reproduce that contact using the real physics layers.
-	var base := Vector3(-12, 0.00094, -15)
+	var base := Vector3(-12, 0.00115, -15)
 	var request := Vector3.RIGHT * 2.0
 	var radius := actor.contact_capsule_dimensions().x
 	var mask := actor.collision_mask
@@ -74,6 +74,9 @@ func check_pinched_step(actor: Zombie, left: Zombie, right: Zombie, hz: int) -> 
 	actor.velocity = Vector3.DOWN * 3.0
 	actor.move_and_slide()
 	check(actor.is_on_floor(), "The pinched walker starts grounded")
+	# Recreate a tiny lift from the previous side collision, just beyond
+	# the controller margin, without disabling any floor or peer layers.
+	actor.position = base
 	left.position = base + Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(87)) * (radius + left.contact_capsule_dimensions().x)
 	right.position = base + Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(-87)) * (radius + right.contact_capsule_dimensions().x)
 	await physics_frame
