@@ -1482,6 +1482,38 @@ func _sample_target_sight(point: Vector3) -> void:
 		if not was_visible:
 			_sighting_probe = Vector3.INF
 			_sighting_probe_attempted = false
+	elif was_visible and _target_aggressive and not _chase_detour.is_finite() and is_on_floor():
+		_try_vault_flank()
+
+func _try_vault_flank() -> void:
+	# Once, on losing sight of a running jump. Waiting for wall contact
+	# first can spend the entire memory window running at the near face.
+	var offset := _last_seen_position - global_position
+	var heading := _last_seen_travel.slide(Vector3.UP)
+	if offset.y <= _live_capsule.radius or heading.dot(offset) <= 0.0 or _corpse_floor.disabled:
+		return
+	var bounds := _corpse_floor.shape as BoxShape3D
+	if bounds == null:
+		return
+	# Project only the observed crossing. Never sample the hidden player
+	# to choose a side, extend sight memory or authorize a strike.
+	offset.y = 0.0
+	var center := combat_center()
+	var space := get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(center, center + offset, LEVEL_COLLISION_MASK)
+	var hit := space.intersect_ray(ray)
+	var body := hit.get("collider") as StaticBody3D
+	if body == null or heading.dot(hit.normal) >= 0.0:
+		return
+	var shape := body.shape_owner_get_owner(body.shape_find_owner(hit.shape)) as CollisionShape3D
+	if shape == null:
+		return
+	var search := offset + heading.normalized() * LAB_SIGHTING_PROBE_DISTANCE
+	var turn := _pass_box_edge(space, bounds, hit.normal, search, shape, true)
+	if turn.is_finite():
+		_chase_detour = turn
+		_chase_detour_time = LAB_SIGHT_LOSS_DELAY - _sight_state_seconds
+		_chase_stalled_seconds = 0.0
 
 func _can_see_elevated_head(point: Vector3) -> bool:
 	var rise := point.y - global_position.y
@@ -2130,7 +2162,7 @@ func _choose_detour_waypoint(space: PhysicsDirectSpaceState3D, bounds: BoxShape3
 	return best
 
 func _pass_box_edge(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal: Vector3,
-		target_offset: Vector3, wall_shape: CollisionShape3D) -> Vector3:
+		target_offset: Vector3, wall_shape: CollisionShape3D, vault := false) -> Vector3:
 	var wall := wall_shape.shape as BoxShape3D
 	var pose := wall_shape.global_transform
 	if wall == null or not pose.basis.y.is_equal_approx(Vector3.UP) or not pose.basis.is_conformal():
@@ -2152,14 +2184,17 @@ func _pass_box_edge(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal
 	var start := _lab_path_sweep.transform
 	var extent := bounds.size * 0.5 - Vector3.ONE * _live_capsule.radius
 	var clearance := _live_capsule.radius + LAB_DETOUR_WALL_CLEARANCE
-	var max_leg := _chase_speed * LAB_DETOUR_TIMEOUT
+	var max_leg := _chase_speed * (LAB_SIGHT_LOSS_DELAY - _sight_state_seconds if vault else LAB_DETOUR_TIMEOUT)
 	var best_turn := Vector3.INF
 	var best_exit := Vector3.INF
 	var best_cost := INF
-	for direction: float in [-1.0, 1.0]:
+	var first_side := 1.0 if vault and _crowd_slot % 2 != 0 else -1.0
+	for direction: float in [first_side, -first_side]:
 		var turn := local_start
 		turn[side] = direction * (half[side] + clearance)
-		turn[depth] = near_sign * maxf(absf(local_start[depth]), half[depth] + clearance)
+		# A distant witness can approach the near corner diagonally.
+		# A chaser already at the wall keeps its contact-based sidestep.
+		turn[depth] = near_sign * (half[depth] + clearance if vault else maxf(absf(local_start[depth]), half[depth] + clearance))
 		var exit := turn
 		exit[depth] = -near_sign * (half[depth] + clearance + LAB_WAYPOINT_ARRIVAL)
 		var approach := (pose * turn - global_position).slide(Vector3.UP)
@@ -2167,6 +2202,8 @@ func _pass_box_edge(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal
 		var finish := approach + passage
 		var approach_length := approach.length()
 		var passage_length := passage.length()
+		if vault and approach_length + clearance >= max_leg:
+			continue
 		var cost := approach_length + passage_length + (target_offset - finish).length()
 		if cost >= best_cost or approach_length <= LAB_RETREAT_TURN_ARRIVAL 				or approach_length >= max_leg or passage_length >= max_leg:
 			continue
