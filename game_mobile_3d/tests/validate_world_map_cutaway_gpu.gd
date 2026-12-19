@@ -170,6 +170,51 @@ func run() -> void:
 			cases += 1
 			if not is_finite(light) or absf(light - float(probe[5])) > .02:
 				failures.append("Foliage %s %s transmitted %.4f" % [shader, probe[0], light])
+	# A solid leaf texel in front of the actor, outside the ordinary
+	# brush opening. The room must only remove its own roof layers.
+	for variant: String in ["", "\n#define GAF_WORLD_LEAF_SAMPLING", "\n#define GAF_LEAF_ROOF_COVERAGE"]:
+		vp.msaa_3d = Viewport.MSAA_DISABLED if variant.is_empty() else Viewport.MSAA_2X
+		var shader := Shader.new()
+		shader.code = preload("res://materials/world_map_leaves.gdshader").code.replace(
+			"shader_type spatial;", "shader_type spatial;\n#define GAF_PORTABLE_LEAF_LAMP\n#define GAF_LEAF_ROOF" + variant)
+		var leaf := ShaderMaterial.new()
+		leaf.shader = shader
+		leaf.set_shader_parameter("atlas", ImageTexture.create_from_image(atlas))
+		leaf.set_shader_parameter("wind_strength", 0.)
+		panel.material_override = leaf
+		var grid := preload("res://scripts/world_map_geometry.gd").new()
+		var room := preload("res://scripts/roof_reveal_region.gd").new()
+		room.interior = AABB(feet - Vector3(1., 0., 1.), Vector3(2., 3., 2.))
+		room.cover = AABB(feet + Vector3(-10., 3., -10.), Vector3(20., 4., 20.))
+		grid.roof_regions.append(room)
+		grid.register_roof_leaves(leaf)
+		for probe: Array in [
+			["roof", 6., 1.6, .48, true, true],
+			["slider off", 6., 1.6, 0., true, false],
+			["understory", 2., 1.6, .48, true, false],
+			["neighbor", 6., 3.8, .48, true, false],
+			["above cover", 12., 1.6, .48, true, false],
+			["closed", 6., 1.6, .48, false, false],
+			["brush", 2., 0., .48, false, true],
+			["behind", -2., 0., .48, true, false],
+		]:
+			var target := feet + Vector3.UP * .9 + offset * float(probe[2])
+			camera.position = target + axis * 15.
+			camera.look_at(target)
+			panel.basis = camera.basis
+			panel.position = target + axis * float(probe[1])
+			leaf.set_shader_parameter("leaf_opening", Vector4(feet.x, feet.y + .92, feet.z, probe[3]))
+			grid.update_cutaway(feet, camera.position, probe[4], 0.)
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			var light := vp.get_texture().get_image().get_pixel(64, 64).r
+			cases += 1
+			if not is_finite(light) or absf(light - float(probe[5])) > .02:
+				failures.append("Leaf roof %s %s transmitted %.4f" % [variant, probe[0], light])
+		grid.reset_cutaway_materials()
+		if leaf.get_shader_parameter("roof_min") != Vector4.ZERO:
+			failures.append("Stale roof after material reset")
+		grid.free()
 	print("CUTAWAY_GPU cases=", cases, " failures=", failures)
 	vp.free()
 	quit(int(not failures.is_empty()))

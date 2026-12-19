@@ -47,6 +47,18 @@ func check_overhang(failures: Array[String]) -> void:
 	if grid.cutaway_visibility(feet, view) != 0.:
 		failures.append("Empty passage remained faded")
 
+	# A high ledge across the legs, below the eye and shoulder rays.
+	grid._occupied_halves[Vector3i(0, 4, 2)] = true
+	if grid.cutaway_visibility(feet, view) != 0.:
+		failures.append("Extra leg ray ran outside authored rooms")
+	var arbor := preload("res://scripts/roof_reveal_region.gd").new()
+	arbor.interior = AABB(Vector3.ZERO, Vector3(3., 3., 3.))
+	arbor.cover = AABB(Vector3(0., 3., 0.), Vector3(3., 2., 3.))
+	grid.roof_regions.append(arbor)
+	if grid.cutaway_visibility(feet, view) != 1.:
+		failures.append("Sill under a leaf roof hides the lower body")
+	grid._occupied_halves.clear()
+	grid.roof_regions.clear()
 	var bounce := preload("res://scripts/world_map_actor_ground_light.gd").new()
 	bounce._world = layout
 	bounce._face_sky = Vector4(0., 1., 0., .1)
@@ -242,6 +254,18 @@ func run() -> void:
 			failures.append("Missing local receiver or stale backing after fade")
 		if (revealed > 0) != (weight > 0.):
 			failures.append("The cutaway did not enter or leave the revealed state at weight %s" % weight)
+	# Overview sets the focus to zero, which is inside many imported houses.
+	var origin_room := preload("res://scripts/roof_reveal_region.gd").new()
+	origin_room.interior = AABB(-Vector3.ONE, Vector3.ONE * 2.)
+	origin_room.cover = AABB(Vector3.UP * 2., Vector3.ONE * 5.)
+	geometry.roof_regions.append(origin_room)
+	world.refresh_terrain_cutaway(Vector3.ZERO)
+	if geometry._roof != origin_room:
+		failures.append("Origin room did not activate")
+	world.set_review_view("overview")
+	if geometry._roof != null or not geometry._active_cutaway_chunks.is_empty():
+		failures.append("Overview activated the origin room")
+	geometry.roof_regions.erase(origin_room)
 	geometry.reset_cutaway_materials()
 	geometry.update_cloud_time(5.)
 	for item: Dictionary in geometry._cutaway_chunks:
