@@ -110,7 +110,7 @@ func build(runtime: Dictionary, batch_sparse_vegetation: bool = false) -> void:
 		_build_chunk(chunk, chunks[chunk], batch_sparse_vegetation, sparse_tiles, cap_batches)
 	_finish_roof_caps(cap_batches)
 	for group: Dictionary in sparse_tiles.values():
-		_build_multimeshes(group.chunk, group.origin, group.kind, group.placements, group.mask, group.roots, vegetation_batches, group.tree)
+		_build_multimeshes(group.chunk, group.origin, group.kind, group.placements, group.mask, group.roots, vegetation_batches, group.tree, group.get("part_index", -1))
 	set_meta("terrain_triangles", terrain_triangles)
 	set_meta("terrain_face_area", terrain_face_area)
 	set_meta("placement_counts", placement_counts.duplicate())
@@ -508,10 +508,23 @@ func _finish_roof_caps(batches: Dictionary) -> void:
 
 
 func _queue_sparse_vegetation(tiles: Dictionary, chunk: Vector2i, origin: Vector3, group: Dictionary) -> void:
-	# Share a batch across a 2x2 chunk tile. Match the contact mask so every
-	# instance keeps the same exposed leaf faces and corresponding source meshes.
+	# The contact mask only cuts boundary faces. Other parts often reuse
+	# the exact same source mesh across many different neighbour masks.
+	if group.tree:
+		var parts := _leaf_parts_for_contacts(group.kind, group.mask)
+		for index in parts.size():
+			var split := group.duplicate(true)
+			split.part_index = index
+			if parts[index].mesh == _parts[group.kind][index].mesh:
+				split.mask = 0
+			_queue_vegetation_part(tiles, chunk, origin, split)
+	else:
+		_queue_vegetation_part(tiles, chunk, origin, group)
+
+
+func _queue_vegetation_part(tiles: Dictionary, chunk: Vector2i, origin: Vector3, group: Dictionary) -> void:
 	var tile := Vector2i(floori(chunk.x * .5), floori(chunk.y * .5))
-	var key := [tile, group.kind, group.mask, group.tree]
+	var key := [tile, group.kind, group.mask, group.get("part_index", -1)]
 	if not tiles.has(key):
 		group.chunk = chunk
 		group.origin = origin
@@ -635,10 +648,12 @@ func build_accent_planting(anchor: Vector2i, planting: Dictionary) -> void:
 			_build_multimeshes(anchor, origin, kind, positions, -1, [], accent_batches)
 
 
-func _build_multimeshes(chunk: Vector2i, origin: Vector3, kind: String, placements: Array, contact_mask: int, wind_roots: Array, batches: Array[MultiMeshInstance3D], tree := false) -> void:
-	var part_index := 0
+func _build_multimeshes(chunk: Vector2i, origin: Vector3, kind: String, placements: Array, contact_mask: int, wind_roots: Array, batches: Array[MultiMeshInstance3D], tree := false, only_part := -1) -> void:
 	var parts: Array = _parts[kind] if contact_mask < 0 else _leaf_parts_for_contacts(kind, contact_mask)
-	for part: Dictionary in parts:
+	for part_index in parts.size():
+		if only_part >= 0 and part_index != only_part:
+			continue
+		var part: Dictionary = parts[part_index]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = not wind_roots.is_empty()
@@ -660,7 +675,6 @@ func _build_multimeshes(chunk: Vector2i, origin: Vector3, kind: String, placemen
 				visual.set_meta("tree_canopy", true)
 		add_child(visual)
 		batches.append(visual)
-		part_index += 1
 
 
 var _current_cloud_time:=0.0
