@@ -18,6 +18,22 @@ func ticks(count: int) -> void:
 	for i in count:
 		await physics_frame
 
+func check_wall_clearance() -> void:
+	var rig := ZOMBIE.Ragdoll.new()
+	check(not rig._clear_of_lab_walls(Vector3.ZERO), "Unknown terrain keeps all wall checks")
+	rig._anchor_terrain_bounds.append(AABB(Vector3(-20, -1, -20), Vector3(40, 1, 40)))
+	check(rig._clear_of_lab_walls(Vector3.ZERO), "Empty floor keeps its open-ground path")
+	check(not rig._clear_of_lab_walls(Vector3(-16, 1, 0)), "The floor edge still needs recovery")
+	rig._anchor_terrain_bounds.append(AABB(Vector3(8, 0, -8), Vector3(1, 3, 16)))
+	check(rig._clear_of_lab_walls(Vector3.ZERO), "A distant fixture does not require wall recovery")
+	check(not rig._clear_of_lab_walls(Vector3(4, 7, 0)), "The full clearance includes high jumps")
+	rig._anchor_terrain_bounds.append(AABB(Vector3(-5, 0, -1), Vector3(1, 0.25, 1)))
+	check(not rig._clear_of_lab_walls(Vector3.ZERO), "A second low obstacle restores wall checks")
+	rig._anchor_terrain_bounds[2] = AABB(Vector3(-10, 0, -1), Vector3(1, 0.25, 1))
+	check(rig._clear_of_lab_walls(Vector3.ZERO), "Moved fixtures use their new bounds")
+	rig.free()
+
+
 func check_head_clearance(size: Vector3) -> void:
 	var rig := ZOMBIE.Ragdoll.new()
 	var head := PhysicalBone3D.new()
@@ -69,6 +85,7 @@ func run() -> void:
 		"Physics bodies bind to the asset's spine and neck bones")
 	var head_box := zombie.ragdoll.bodies.Head.get_child(0).shape as BoxShape3D
 	check(head_box.size.is_equal_approx(Vector3(0.5, 0.5, 0.5)), "Neck collider uses the source box dimensions")
+	check_wall_clearance()
 	check_head_clearance(head_box.size)
 	var head: PhysicalBone3D = zombie.ragdoll.bodies.Head
 	var arm: PhysicalBone3D = zombie.ragdoll.bodies["Arm.L"]

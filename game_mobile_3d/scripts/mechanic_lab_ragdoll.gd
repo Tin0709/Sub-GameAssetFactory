@@ -4379,6 +4379,24 @@ func _project_stagger_anchors_above_floor() -> void:
 		leg.transform = target
 
 
+# The Lab whitelist is rebuilt from the collision server each physics tick.
+# Reserve the same four-metre clearance for the whole rig as on an empty
+# floor. Ignore height so steps and low walls also keep the full solver.
+func _clear_of_lab_walls(point: Vector3) -> bool:
+	if _anchor_terrain_bounds.is_empty():
+		return false
+	var floor_box := _anchor_terrain_bounds[0]
+	if minf(point.x - floor_box.position.x, floor_box.end.x - point.x) <= 4.0 \
+			or minf(point.z - floor_box.position.z, floor_box.end.z - point.z) <= 4.0:
+		return false
+	for i in range(1, _anchor_terrain_bounds.size()):
+		var wall := _anchor_terrain_bounds[i]
+		if point.x >= wall.position.x - 4.0 and point.x <= wall.end.x + 4.0 \
+				and point.z >= wall.position.z - 4.0 and point.z <= wall.end.z + 4.0:
+			return false
+	return true
+
+
 func _project_source_anchors() -> void:
 	var has_lab_floor := is_instance_valid(_flat_floor) and not _flat_floor.disabled
 	var recent_handoff := _wall_handoff_frame >= 0 and Engine.get_physics_frames() - _wall_handoff_frame \
@@ -4390,15 +4408,13 @@ func _project_source_anchors() -> void:
 		# The launch and landing corrections have finished. The authored anchors still run.
 		super._project_source_anchors()
 		return
-	# Keep contact and limb recovery on the floor. Wall-specific work can
-	# only be omitted while the current terrain whitelist still proves the
-	# original arena is empty and the chest is well inside the floor edges.
+	# Keep floor recovery and native joint projection even far from the
+	# fixtures. Never let a remote wall disable baby-specific recovery.
 	var open_ground := false
-	if only_lab_floor and has_lab_floor and not use_tuned_wall_sweep and not recent_handoff and _anchor_terrain_bounds.size() == 1:
-		var floor_box := _anchor_terrain_bounds[0]
-		var chest_point: Vector3 = bodies.Chest.global_position
-		open_ground = minf(chest_point.x - floor_box.position.x, floor_box.end.x - chest_point.x) > 4.0 \
-				and minf(chest_point.z - floor_box.position.z, floor_box.end.z - chest_point.z) > 4.0
+	if has_lab_floor and not use_tuned_wall_sweep and not recent_handoff \
+			and (only_lab_floor or (not use_baby_floor_anchors and not _baby_wall_anchors \
+				and not _baby_waiting_for_wall_contact and _anchor_terrain_bounds.size() > 1)):
+		open_ground = _clear_of_lab_walls(bodies.Chest.global_position)
 	var lab_floor := not floor_landing_blended and has_lab_floor
 	var sabre_floor := _limit_first_contact_stretch and lab_floor
 	var sabre_flight := sabre_floor and floor_impact_blend <= 0.0
