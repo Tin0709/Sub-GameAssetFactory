@@ -628,10 +628,11 @@ static func _bar_overlap(cells: Dictionary, bounds: Rect2) -> float:
 
 func _dense_layout_bounds(side: Vector3, up: Vector3, steps: Array, indices: PackedInt32Array,
 		view_ranges: Dictionary[int, Rect2]) -> Rect2i:
-	if indices.size() < DENSE_LAYOUT_MIN_LABELS:
+	# All live labels reserve cells, even on a small follow-up hit. Size the
+	# budget for that work, but only cover lanes the new labels can query.
+	if indices.is_empty() or _numbers.size() < DENSE_LAYOUT_MIN_LABELS:
 		return Rect2i()
-	# Small hit bursts benefit from the indexed grid only when the lanes stay close.
-	var grid_limit := mini(DENSE_LAYOUT_MAX_CELLS, indices.size() * DENSE_LAYOUT_CELLS_PER_LABEL)
+	var grid_limit := mini(DENSE_LAYOUT_MAX_CELLS, _numbers.size() * DENSE_LAYOUT_CELLS_PER_LABEL)
 	var lower := Vector2(INF, INF)
 	var upper := -lower
 	var extent := Vector2.ZERO
