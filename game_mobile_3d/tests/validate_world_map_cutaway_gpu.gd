@@ -172,8 +172,10 @@ func run() -> void:
 				failures.append("Foliage %s %s transmitted %.4f" % [shader, probe[0], light])
 	# A solid leaf texel in front of the actor, outside the ordinary
 	# brush opening. The room must only remove its own roof layers.
-	for variant: String in ["", "\n#define GAF_WORLD_LEAF_SAMPLING", "\n#define GAF_LEAF_ROOF_COVERAGE"]:
-		vp.msaa_3d = Viewport.MSAA_DISABLED if variant.is_empty() else Viewport.MSAA_2X
+	camera.size = 4.
+	for mode in 3:
+		var variant := "\n#define GAF_WORLD_LEAF_SAMPLING" if mode == 2 else ""
+		vp.msaa_3d = Viewport.MSAA_DISABLED if mode == 0 else Viewport.MSAA_2X
 		var shader := Shader.new()
 		shader.code = preload("res://materials/world_map_leaves.gdshader").code.replace(
 			"shader_type spatial;", "shader_type spatial;\n#define GAF_PORTABLE_LEAF_LAMP\n#define GAF_LEAF_ROOF" + variant)
@@ -212,6 +214,23 @@ func run() -> void:
 			cases += 1
 			if not is_finite(light) or absf(light - float(probe[5])) > .02:
 				failures.append("Leaf roof %s %s transmitted %.4f" % [variant, probe[0], light])
+		# At half-time the sweep crosses the centre of this patch. A plain
+		# alpha cutoff would remove the whole patch in one frame.
+		var centre := feet + Vector3.UP * .9 + offset * 1.4
+		camera.position = centre + axis * 15.
+		panel.position = centre + axis * 6.
+		grid.update_cutaway(feet, camera.position, false)
+		grid.update_cutaway(feet, camera.position, true, 0., .1)
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		var partial := vp.get_texture().get_image()
+		var mean := 0.
+		for x in range(54, 75):
+			for y in range(54, 75):
+				mean += partial.get_pixel(x, y).r / 441.
+		cases += 1
+		if not is_finite(mean) or mean < .25 or mean > .75:
+			failures.append("Leaf roof mode %d failed to sweep, mean %.4f" % [mode, mean])
 		grid.reset_cutaway_materials()
 		if leaf.get_shader_parameter("roof_min") != Vector4.ZERO:
 			failures.append("Stale roof after material reset")
