@@ -1096,19 +1096,23 @@ func _apply_review_shaders() -> void:
 func _apply_actor_materials(direct: bool, actor_sky: bool) -> void:
 	if _private_player_material_scope():
 		_apply_player_materials(direct,actor_sky)
-	elif (direct or actor_sky) and _direct_actor_materials.is_empty():
+		return
+	var night := stage == 2 and _night_return != Vector3.ZERO
+	var adapted := direct or actor_sky or night
+	if adapted and _direct_actor_materials.is_empty():
 		for item: Array in actor_materials:_direct_actor_materials.append(_make_direct_actor(item[0],item[3],item[4]))
 	for index in actor_materials.size():
-		if _private_player_material_scope():break
-		var item: Array=actor_materials[index]
-		var adapter: ShaderMaterial=_direct_actor_materials[index] if (direct or actor_sky) else null
+		var item: Array = actor_materials[index]
+		var adapter: ShaderMaterial = _direct_actor_materials[index] if adapted else null
 		if adapter != null:
-			adapter.shader = _actor_sky_variant(direct) if actor_sky else _review_variant(DIRECT_ACTOR_SHADER, true, false)
+			adapter.shader = _actor_sky_variant(direct, night) if actor_sky or night else _review_variant(DIRECT_ACTOR_SHADER, true, false)
 			adapter.set_shader_parameter("albedo_tint", item[4] if direct else item[3].albedo_color)
-		if stage==0 or ((direct or actor_sky) and adapter==null):
-			item[0].set_surface_override_material(item[1],item[2])
+			if night:
+				adapter.set_shader_parameter("portable_night_return", _night_return)
+		if stage == 0 or (adapted and adapter == null):
+			item[0].set_surface_override_material(item[1], item[2])
 		else:
-			item[0].set_surface_override_material(item[1],adapter if (direct or actor_sky) else item[3])
+			item[0].set_surface_override_material(item[1], adapter if adapted else item[3])
 
 func terrain_spatial_active()->bool:
 	return level.get("terrain_light")!=null and level.terrain_light.is_active()
@@ -1140,7 +1144,11 @@ func set_player_phase_material(value:bool)->void:
 func set_night_return(value: Vector3) -> void:
 	if value == _night_return:
 		return
+	var switch_variant := (_night_return == Vector3.ZERO) != (value == Vector3.ZERO)
 	_night_return = value
+	if switch_variant and not _private_player_material_scope():
+		_apply_actor_materials(direct_clouds_active(), stage == 2 and _actor_sky_requested and local_exposure_available())
+		return
 	for m in _direct_actor_materials:
 		if m != null:
 			m.set_shader_parameter("portable_night_return", value)
@@ -1236,18 +1244,20 @@ func set_actor_sky_fill(enabled: bool) -> void:
 	_actor_sky_requested = enabled
 	_apply_review_shaders()
 
-func _actor_sky_variant(direct: bool) -> Shader:
-	if not _actor_sky_shaders.has(direct):
+func _actor_sky_variant(direct: bool, night: bool) -> Shader:
+	var key := int(direct) + 2 * int(night)
+	if not _actor_sky_shaders.has(key):
 		var shader := Shader.new()
 		var header := "shader_type spatial;"
+		if night: header += "\n#define GAF_NIGHT_RETURN"
 		if direct: header += "\n#define GAF_WORLD_DIRECT_CLOUD"
 		if ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_lambert_over_burley"):
 			header += "\n#define GAF_WORLD_FORCE_LAMBERT"
 		shader.code = ACTOR_SKY_SHADER.code.replace("shader_type spatial;", header)
 		if ProjectSettings.get_setting_with_override("rendering/shading/overrides/force_lambert_over_burley"):
 			shader.code = shader.code.replace("diffuse_burley", "diffuse_lambert")
-		_actor_sky_shaders[direct] = shader
-	return _actor_sky_shaders[direct]
+		_actor_sky_shaders[key] = shader
+	return _actor_sky_shaders[key]
 
 func _make_direct_actor(node: MeshInstance3D, source: BaseMaterial3D, tint: Color) -> ShaderMaterial:
 	# Restrict the adapter to the current opaque, textured actor and equipment contract.
@@ -1386,7 +1396,7 @@ func publish_clouds(time: float) -> void:
 		if _private_player_material_scope():continue
 		var linear: Color=item[4].srgb_to_linear()
 		item[3].albedo_color=Color(linear.r*shade,linear.g*shade,linear.b*shade,linear.a).linear_to_srgb()
-		if stage == 2 and _actor_sky_requested and local_exposure_available():
+		if stage == 2 and (_night_return != Vector3.ZERO or (_actor_sky_requested and local_exposure_available())):
 			var adapter: ShaderMaterial = _direct_actor_materials[index]
 			if adapter != null: adapter.set_shader_parameter("albedo_tint", item[3].albedo_color)
 

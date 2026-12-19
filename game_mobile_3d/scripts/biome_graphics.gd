@@ -1293,8 +1293,7 @@ func set_actor_ground_scale(value: float) -> void:
 func _essential_return_enabled() -> bool:
 	return quality == Quality.ESSENTIAL and _mobile_renderer and _world.look.stage == 2 \
 		and _world.view_mode == "gameplay" and _profile.essential_actor_return > 0. \
-		and _profile.actor_ground_light_by_hour != null and _profile.player_pool_by_hour != null \
-		and _world.player.get("primary_ready") == true
+		and _profile.actor_ground_light_by_hour != null and _profile.player_pool_by_hour != null
 
 
 func _refresh_face_sky() -> void:
