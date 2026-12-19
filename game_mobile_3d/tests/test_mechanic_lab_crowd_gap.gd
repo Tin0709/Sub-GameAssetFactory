@@ -50,11 +50,42 @@ func run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await check_lane(actor, peer, hz, group, floor_shape)
 		await check_lane(peer, actor, hz, group, floor_shape)
+	await check_rolling_losses(group, floor_shape)
 	await check_separate_lanes(group, floor_shape)
 	Engine.physics_ticks_per_second = original_hz
 	print("LAB_CROWD_GAP failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
+
+func check_rolling_losses(group: Node, floor_shape: CollisionShape3D) -> void:
+	# Each pair opens an independent gap before the previous one closes.
+	# Keep the crowd above threshold so the global cooldown never resets.
+	var first := group.get_child(-1) as Zombie
+	var second := group.get_child(-2) as Zombie
+	var lifetime := ceili(0.5 * Zombie.ActionsStuff.STRIDE_SECONDS * Engine.physics_ticks_per_second)
+	var initial_cells := 0
+	for wave in 8:
+		var point := Vector3(-35 + wave * 10, 0, 30)
+		first.position = point
+		second.position = point
+		first.health = 0
+		second.health = 0
+		check(group.closing_crowd_gap(floor_shape, point), "The current gap opens immediately")
+		if wave == 0:
+			initial_cells = group._gap_cells.size()
+		else:
+			check(group.closing_crowd_gap(floor_shape, point + Vector3.LEFT * 10),
+				"The preceding gap survives until its own deadline")
+		if wave > 1:
+			check(not group.closing_crowd_gap(floor_shape, point + Vector3.LEFT * 20),
+				"Older gaps expire under continuous losses")
+		first.health = 1
+		second.health = 1
+		for tick in ceili(lifetime * 0.75):
+			await physics_frame
+	check(group._gap_cells.size() <= initial_cells * 4, "Expired regions must be reclaimed during combat")
+	for tick in lifetime:
+		await physics_frame
 
 func check_separate_lanes(group: Node, floor_shape: CollisionShape3D) -> void:
 	# Straddle the origin to check cell selection across negative coordinates.
@@ -81,6 +112,7 @@ func check_separate_lanes(group: Node, floor_shape: CollisionShape3D) -> void:
 		"A later opening must not prolong the earlier one")
 	group.get_child(-5).health = 0
 	check(not group.closing_crowd_gap(floor_shape, remote), "Below the crowd threshold all lanes must close")
+	check(group._gap_cells.is_empty(), "Disbanding the crowd releases its gap index")
 
 func check_lane(actor: Zombie, peer: Zombie, hz: int, group: Node, floor_shape: CollisionShape3D) -> void:
 	var delta := 1.0 / hz
