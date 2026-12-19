@@ -797,6 +797,9 @@ func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, wa
 		crowd: bool, in_lab: bool, crowd_walking: bool, destination: Vector3) -> void:
 	if walking and is_on_wall():
 		_limit_peer_rebound(position_now, travel, delta)
+		if crowd and not _blocked_walk and absf(position_now.y) < 0.005 and not _corpse_floor.disabled \
+				and get_parent().closing_crowd_gap(_corpse_floor):
+			_follow_moving_peer(position_now, delta)
 	# Only flat, raised Lab surfaces. Keep the base arena (Y=0), slides
 	# off curved supports and combat impulses on the regular solver.
 	var ledge_walk := walking and position_now.y > _live_capsule.radius and get_floor_normal().y > 0.999
@@ -880,6 +883,32 @@ func _limit_peer_rebound(position_now: Vector3, travel: Vector3, delta: float) -
 	var share := maxf(safe_margin, gap * 0.5) / delta
 	if inward > share:
 		velocity += normal * (inward - share)
+
+func _follow_moving_peer(point: Vector3, delta: float) -> void:
+	# Keep the tangential stride alongside a moving neighbour instead of
+	# driving into it again. Still run move_and_slide for every actual step.
+	if get_real_velocity().slide(Vector3.UP).length_squared() <= STALLED_GAIT_CLEAR_SPEED_SQUARED \
+			or get_slide_collision_count() == 0:
+		return
+	var peer := get_slide_collision(0).get_collider() as CharacterBody3D
+	if peer == null or peer.get_script() != get_script() or peer.get_parent() != get_parent() \
+			or (peer.collision_layer & LIVING_ZOMBIE_LAYER) == 0 or not peer.is_on_floor() \
+			or peer.get_real_velocity().dot(velocity) <= 0.5:
+		return
+	var normal := point - _walk_contact_position(peer)
+	if absf(normal.y) > 0.005:
+		return
+	normal.y = 0.0
+	var spacing := normal.length()
+	var gap: float = spacing - _live_capsule.radius - peer._live_capsule.radius
+	if gap < -safe_margin or spacing <= 0.0:
+		return
+	normal /= spacing
+	var closing := -velocity.dot(normal)
+	var available := maxf(0.0, gap - 2.0 * safe_margin) / delta
+	# A head-on queue needs the usual blocker tracking and movement retries.
+	if closing > available and closing * closing < 0.90 * velocity.length_squared():
+		velocity += normal * (closing - available)
 
 func _pinched_by_living_peers() -> bool:
 	var hit := get_slide_collision(0)

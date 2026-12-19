@@ -211,6 +211,8 @@ var _attacker: CharacterBody3D
 var _attacker_visual: Node3D
 var _living_count := 0
 var has_living_crowd := false
+var _last_crowd_loss_tick := -1
+var _crowd_gap_until := -1
 var _expired_corpses: Array[Zombie] = []
 var _corpse_release_frame := -1
 var _corpse_releases := 0
@@ -238,20 +240,37 @@ func _init() -> void:
 
 func _track_living_zombie(child: Node) -> void:
 	if child is Zombie:
-		child.living_changed.connect(_update_living_count)
+		child.living_changed.connect(_on_living_changed)
 		if child.health > 0:
 			_update_living_count(true)
 
 func _untrack_living_zombie(child: Node) -> void:
 	if child is Zombie:
 		_unpresented_zombies.erase(child)
-		child.living_changed.disconnect(_update_living_count)
+		child.living_changed.disconnect(_on_living_changed)
 		if child.health > 0:
 			_update_living_count(false)
+
+func _on_living_changed(alive: bool) -> void:
+	_update_living_count(alive)
+	if alive or not has_living_crowd:
+		return
+	# Several simultaneous losses open a lane. Let the next rank match
+	# its neighbours for one footfall. Removing actors at cleanup is not a hit.
+	var tick := Engine.get_physics_frames()
+	if tick == _last_crowd_loss_tick:
+		_crowd_gap_until = tick + ceili(0.5 * Zombie.ActionsStuff.STRIDE_SECONDS * Engine.physics_ticks_per_second)
+	_last_crowd_loss_tick = tick
+
+func closing_crowd_gap(floor: CollisionShape3D) -> bool:
+	return Engine.get_physics_frames() < _crowd_gap_until and has_verified_lab_floor(floor)
 
 func _update_living_count(alive: bool) -> void:
 	_living_count += 1 if alive else -1
 	has_living_crowd = _living_count >= Zombie.CROWD_RETRY_MIN_ZOMBIES
+	if not has_living_crowd:
+		_last_crowd_loss_tick = -1
+		_crowd_gap_until = -1
 
 func has_retained_corpses() -> bool:
 	return get_child_count() > _living_count
