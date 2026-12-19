@@ -148,6 +148,8 @@ var death_first_draw_start_us := 0
 var death_first_draw_end_us := 0
 var previous_draw_end_us := 0
 var death_draw_intervals: Array[float] = []
+var retirement_batches: Array[Dictionary] = []
+var retirement_first_us := 0
 var render_cpu_ms: Array[float] = []
 var render_gpu_ms: Array[float] = []
 var draw_peak := 0
@@ -639,11 +641,22 @@ func run_population() -> void:
 	var first_tick_ragdolls := count_active_ragdolls()
 	if first_tick_ragdolls != burst_size:
 		failures.append("%d: Expected %d ragdolls on the first tick, got %d" % [population, burst_size, first_tick_ragdolls])
+	retirement_batches.clear()
+	group.child_exiting_tree.connect(record_retirement)
 	var active_ragdoll_ticks := first_tick_ragdolls
 	for i in 119:
 		await physics_frame
 		active_ragdoll_ticks += count_active_ragdolls()
+	group.child_exiting_tree.disconnect(record_retirement)
 	finish_phase()
+	var retired := 0
+	for batch in retirement_batches:
+		retired += batch.count
+		if batch.count > Zombies.CORPSE_RELEASES_PER_FRAME:
+			failures.append("%d: Corpse release budget exceeded at tick %d" % [population, batch.tick])
+	if retired != burst_size or not group._expired_corpses.is_empty():
+		failures.append("%d: Released %d/%d corpses with %d pending" % [
+			population, retired, burst_size, group._expired_corpses.size()])
 	var remaining := group.get_children()
 	var living := 0
 	for zombie: Zombie in remaining:
@@ -661,6 +674,7 @@ func run_population() -> void:
 		"first_tick_corpse_ms": death_corpse_us / 1000.0 if ai_profile and callbacks_split else null,
 		"until_next_physics_signal_ms": (next_tick - hit_started) / 1000.0,
 		"first_tick_ragdolls": first_tick_ragdolls, "active_ragdoll_ticks": active_ragdoll_ticks,
+		"retirement_batches": retirement_batches,
 		"survivors": living,
 	}
 	if death_burst_size >= 0:
@@ -688,6 +702,23 @@ func run_population() -> void:
 	await measure("cleanup", 120)
 	if group.get_child_count() != 0:
 		failures.append("%d: Actors remain after the cleanup phase" % population)
+
+func record_retirement(child: Node) -> void:
+	if not child is Zombie or child.health > 0:
+		return
+	var frame := Engine.get_process_frames()
+	var now := Time.get_ticks_usec()
+	if retirement_batches.is_empty() or retirement_batches[-1].frame != frame:
+		retirement_first_us = now
+		retirement_batches.append({
+			"frame": frame, "tick": Engine.get_physics_frames() - phase_started_tick,
+			"count": 0, "exit_span_us": 0, "pending": group._expired_corpses.size(),
+		})
+	# First to last tree exit in this process frame. A single exit has
+	# zero span. This excludes part of teardown and deferred GPU work.
+	var batch := retirement_batches[-1]
+	batch.count += 1
+	batch.exit_span_us = now - retirement_first_us
 
 func run_crowd_release() -> void:
 	var start: Vector3 = lab.player.global_position
