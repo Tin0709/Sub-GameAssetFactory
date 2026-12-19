@@ -413,6 +413,7 @@ static var _death_profile: DeathProfile
 static var _baby_death_profile: DeathProfile
 static var _corpse_base_material: ShaderMaterial
 var _live_capsule: CapsuleShape3D
+var _live_collision: CollisionShape3D
 var _idle_floor_query: PhysicsShapeQueryParameters3D
 static var _adult_capsule: CapsuleShape3D
 static var _baby_capsule: CapsuleShape3D
@@ -420,6 +421,7 @@ static var _baby_capsule: CapsuleShape3D
 static var _sight_ray: PhysicsRayQueryParameters3D
 var _lab_path_sweep: PhysicsShapeQueryParameters3D
 var _shortcut_blocker_id := 0
+var _short_leg_peers := PackedInt64Array()
 var _path_floor_body := RID()
 
 static func prepare_lab_skin(model: Node, mesh_name := "SK_Zombie") -> ShaderMaterial:
@@ -549,6 +551,7 @@ func configure(model: Node, player: CharacterBody3D, effects: Node3D, digits: Ar
 	var collision := CollisionShape3D.new()
 	collision.position.y = _body_height * 0.5
 	collision.shape = _live_capsule
+	_live_collision = collision
 	add_child(collision)
 	collision_layer = LIVING_ZOMBIE_LAYER
 	collision_mask = LEVEL_COLLISION_MASK | 2 | LIVING_ZOMBIE_LAYER
@@ -1682,13 +1685,30 @@ func _peer_closes_short_leg(space: PhysicsDirectSpaceState3D, travel: Vector3) -
 		return false
 	var start := _lab_path_sweep.transform
 	var probe := start.translated(step)
+	# Remember one possible blocker per cardinal direction, never a path
+	# result. Check its live capsule against this exact origin and heading.
+	var side := (0 if step.x < 0.0 else 1) if absf(step.x) > absf(step.z) else (2 if step.z < 0.0 else 3)
+	if not _short_leg_peers.is_empty() and _short_leg_peers[side] != 0:
+		var known := instance_from_id(_short_leg_peers[side]) as CharacterBody3D
+		if _peer_overlaps_probe(known, probe.origin, step):
+			var collider := known._live_collision as CollisionShape3D
+			if is_instance_valid(collider) and not collider.disabled and collider.get_parent() == known \
+					and collider.shape == known._live_capsule and collider.transform == Transform3D(
+						Basis.IDENTITY, Vector3.UP * (known._body_height * 0.5)):
+				return true
+		_short_leg_peers[side] = 0
 	_lab_path_sweep.transform = probe
 	var hit := space.get_rest_info(_lab_path_sweep)
 	_lab_path_sweep.transform = start
 	if hit.is_empty():
 		return false
 	var peer := instance_from_id(hit.collider_id) as CharacterBody3D
-	return _peer_overlaps_probe(peer, probe.origin, step)
+	if not _peer_overlaps_probe(peer, probe.origin, step):
+		return false
+	if _short_leg_peers.is_empty():
+		_short_leg_peers.resize(4)
+	_short_leg_peers[side] = hit.collider_id
+	return true
 
 func _clear_chase_detour() -> void:
 	_chase_detour = Vector3.INF
