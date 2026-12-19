@@ -138,6 +138,7 @@ func run() -> void:
 		geometry.update_cutaway(wall, view, true, weight)
 		geometry.update_cloud_time(weight)
 		var revealed := 0
+		var receivers := 0
 		for item: Dictionary in geometry._cutaway_chunks:
 			var expected_cast := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if item.active \
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -147,17 +148,29 @@ func run() -> void:
 			if not item.active:
 				continue
 			revealed += 1
+			if item.materials.size() != item.surface_tops.size() + item.backings.size():
+				failures.append("Duplicate receiver after re-entering a wall")
+			for surface in item.surface_tops.size():
+				var front: ShaderMaterial = item.visual.get_surface_override_material(surface)
+				if front == null or front.next_pass == null:
+					continue
+				receivers += 1
+				var rear := front.next_pass as ShaderMaterial
+				if not rear.get_shader_parameter("cutaway_backing") or rear.render_priority >= front.render_priority:
+					failures.append("Rear surfaces must resolve before the foreground")
 			for material: ShaderMaterial in item.materials:
 				var cloud: float = material.get_shader_parameter("cloud_time")
 				var blend: float = material.get_shader_parameter("cutaway_weight")
 				if not is_equal_approx(cloud, weight) or not is_equal_approx(blend, weight):
 					failures.append("Cloud time or cutaway weight was stale after revealing terrain")
+		if (receivers > 0) != (weight > 0.):
+			failures.append("Missing local receiver or stale backing after fade")
 		if (revealed > 0) != (weight > 0.):
 			failures.append("The cutaway did not enter or leave the revealed state at weight %s" % weight)
 	geometry.reset_cutaway_materials()
 	geometry.update_cloud_time(5.)
 	for item: Dictionary in geometry._cutaway_chunks:
-		if item.active or item.caster.visible or not item.materials.is_empty():
+		if item.active or item.caster.visible or not item.materials.is_empty() or not item.backings.is_empty():
 			failures.append("Reset kept an active cutaway material or caster")
 			break
 	print("TERRAIN_REVEAL cases=", GATE_CASES.size(), " failures=", failures)

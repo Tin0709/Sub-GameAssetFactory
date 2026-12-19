@@ -64,6 +64,30 @@ func run() -> void:
 				cases += 1
 				if not is_finite(light) or light < probe[5] or light > probe[6]:
 					failures.append("%s at %sm along %s transmitted %.4f" % [probe[0], distance, axis, light])
+	# Front triangles submitted before a rear face of the same material used
+	# to leave the clear color in the opening even when solid ground existed.
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for z: float in [.8, -.8]:
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1),
+				Vector2(-1, -1), Vector2(1, 1), Vector2(1, -1)]:
+			mesh.set_normal(Vector3.BACK)
+			mesh.add_vertex(Vector3(corner.x, corner.y, z))
+	panel.mesh = mesh.commit()
+	panel.position = feet + Vector3.UP
+	camera.position = panel.position + camera.basis.z * 15.
+	material.set_shader_parameter("cutaway_weight", 1.)
+	var backing := material.duplicate() as ShaderMaterial
+	backing.set_shader_parameter("cutaway_backing", true)
+	backing.render_priority = material.render_priority - 1
+	material.next_pass = backing
+	for i in 4:
+		await RenderingServer.frame_post_draw
+	var leak := vp.get_texture().get_image().get_pixel(64, 64).r
+	cases += 1
+	if not is_finite(leak) or leak > .02:
+		failures.append("Rear surface leaked %.4f of the background" % leak)
+	panel.mesh = QuadMesh.new()
 	# The opaque alpha-tested batches share the body projection, but keep
 	# foreground discard separate from translucent terrain and shadow passes.
 	var atlas := Image.create(1, 1, false, Image.FORMAT_RGBA8)
