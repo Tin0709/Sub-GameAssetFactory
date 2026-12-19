@@ -19,7 +19,8 @@ func run() -> void:
 	lab.player.set_physics_process(false)
 	var group := lab.get_node("Zombies")
 	var floor_shape := lab.get_node("Ground/Collision") as CollisionShape3D
-	for i in Zombie.CROWD_RETRY_MIN_ZOMBIES + 5:
+	# Keep a crowd after two removals and two pairs of simultaneous deaths.
+	for i in Zombie.CROWD_RETRY_MIN_ZOMBIES + 6:
 		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, i == 1):
 			quit(2)
 			return
@@ -78,6 +79,8 @@ func check_separate_lanes(group: Node, floor_shape: CollisionShape3D) -> void:
 		await physics_frame
 	check(not group.closing_crowd_gap(floor_shape, origin) and group.closing_crowd_gap(floor_shape, remote),
 		"A later opening must not prolong the earlier one")
+	group.get_child(-5).health = 0
+	check(not group.closing_crowd_gap(floor_shape, remote), "Below the crowd threshold all lanes must close")
 
 func check_lane(actor: Zombie, peer: Zombie, hz: int, group: Node, floor_shape: CollisionShape3D) -> void:
 	var delta := 1.0 / hz
