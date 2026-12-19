@@ -66,6 +66,7 @@ func run() -> void:
 		failures.append("Distinguish unprofiled from zero cost")
 	check_lead_frames()
 	check_slow_frames()
+	check_viewport_timestamps()
 	audio.free()
 	print("LAB_POPULATION_TRACE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
@@ -73,6 +74,34 @@ func run() -> void:
 func sample_step() -> void:
 	sample_physics_start()
 	sample_physics_tail()
+
+func check_viewport_timestamps() -> void:
+	frame_trace_values.clear()
+	frame_trace_path = "user://mechanic-lab-trace-test.json"
+	var stride := FRAME_TRACE_COLUMNS.size()
+	var start := FRAME_TRACE_COLUMNS.find("draw_start_us")
+	if start != DRAW_START_COLUMN or FRAME_TRACE_COLUMNS.find("viewport_gpu_us") != start + 4:
+		failures.append("Viewport timing columns must stay aligned")
+		return
+	# Same physics tick, distinct draws. A phase starts inside the middle one.
+	for t in [1000, 5000, 9000]:
+		pre_draw_us = t
+		post_draw_us = t + 2000
+		record_frame_trace(t + 2500, t + 1 if t == 5000 else t - 5)
+	var gpu := 1797714166000000000
+	_match_viewport_trace(5050, 6800, gpu, gpu + 900000)
+	_match_viewport_trace(1200, 2800, gpu, gpu + 321600)
+	_match_viewport_trace(1300, 2700, gpu, gpu + 500000)
+	_match_viewport_trace(9500, 11001, gpu, gpu + 1000)
+	if matched_viewports != 1 or frame_trace_values[stride + start] != -1 \
+			or frame_trace_values[2 * stride + start + 1] != -1:
+		failures.append("Reject partial, duplicate and out-of-window viewport timestamps")
+	if frame_trace_values.slice(start, start + 5) != PackedInt64Array([1000, 200, 1600, 200, 322]):
+		failures.append("Match the earlier draw and subtract GPU timestamps before rounding")
+	_match_viewport_trace(9000, 11000, gpu, gpu - 1)
+	if matched_viewports != 2 or frame_trace_values[2 * stride + start + 1] != 0 \
+			or frame_trace_values[2 * stride + start + 4] != -1:
+		failures.append("Distinguish zero CPU overhead from an unavailable GPU duration")
 
 func check_lead_frames() -> void:
 	phase_trace_begin = frame_trace_values.size()
