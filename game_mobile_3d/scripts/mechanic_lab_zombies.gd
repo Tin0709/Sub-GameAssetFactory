@@ -143,11 +143,21 @@ const SPLASH_MULTIPLIER := 0.3
 const IMPULSE_PER_STRENGTH := 0.43
 const MELEE_CONTACT_HEIGHT := Vector3.UP * (Zombie.HEIGHT * 0.5)
 
+# Check the most likely blocker first. Every adjacent cell is still
+# considered before accepting a candidate, including across zero.
+const SPAWN_NEIGHBORS := [
+	Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN,
+	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1),
+]
+
 class SpawnSearch:
 	var player_position: Vector3
 	var facing: Basis
 	var positions: PackedVector3Array
-	var occupied: Dictionary[Vector2i, PackedVector3Array] = {}
+	# Each cell heads a chain of indices into the same ordered snapshot
+	# used for cache validation. -1 ends a chain.
+	var heads: Dictionary[Vector2i, int] = {}
+	var previous: PackedInt32Array
 	var ring := 0
 	var slot := 0
 
@@ -910,16 +920,22 @@ func _spawn_search_for(floor_position: Vector3, facing: Basis) -> SpawnSearch:
 	_last_spawn_search = SpawnSearch.new()
 	_last_spawn_search.player_position = floor_position
 	_last_spawn_search.facing = facing
-	for point: Vector3 in positions:
-		_mark_spawn_position(_last_spawn_search, point)
+	_last_spawn_search.positions = positions
+	var heads := _last_spawn_search.heads
+	var previous := PackedInt32Array()
+	previous.resize(positions.size())
+	for i in positions.size():
+		var cell := _spawn_cell(positions[i])
+		previous[i] = heads.get(cell, -1)
+		heads[cell] = i
+	_last_spawn_search.previous = previous
 	return _last_spawn_search
 
 static func _mark_spawn_position(search: SpawnSearch, point: Vector3) -> void:
-	search.positions.append(point)
 	var cell := _spawn_cell(point)
-	var positions: PackedVector3Array = search.occupied.get(cell, PackedVector3Array())
-	positions.append(point)
-	search.occupied[cell] = positions
+	search.previous.append(search.heads.get(cell, -1))
+	search.heads[cell] = search.positions.size()
+	search.positions.append(point)
 
 func _find_spawn_point(player_position: Vector3, facing: Basis, search: SpawnSearch) -> Vector3:
 	var preferred := player_position + facing * Vector3(0.42, 0.0, 1.78)
@@ -929,7 +945,7 @@ func _find_spawn_point(player_position: Vector3, facing: Basis, search: SpawnSea
 	# A changed occupancy or facing gets a new search from the first slot.
 	if search.ring == 0:
 		search.ring = 1
-		if _spawn_point_clear(preferred, player_position, search.occupied):
+		if _spawn_point_clear(preferred, player_position, search):
 			return preferred
 	for ring in range(search.ring, 80):
 		for slot in range(search.slot, 8 * ring):
@@ -937,7 +953,7 @@ func _find_spawn_point(player_position: Vector3, facing: Basis, search: SpawnSea
 			var offset := Vector3(cos(angle), 0.0, sin(angle)) * SPACING * ring
 			var point := preferred + facing * offset
 			if absf(point.x) <= FLOOR_LIMIT and absf(point.z) <= FLOOR_LIMIT \
-					and _spawn_point_clear(point, player_position, search.occupied):
+					and _spawn_point_clear(point, player_position, search):
 				search.ring = ring
 				search.slot = slot + 1
 				return point
@@ -947,21 +963,19 @@ func _find_spawn_point(player_position: Vector3, facing: Basis, search: SpawnSea
 static func _spawn_cell(point: Vector3) -> Vector2i:
 	return Vector2i(floori(point.x / SPACING), floori(point.z / SPACING))
 
-func _spawn_point_clear(point: Vector3, player_position: Vector3, occupied: Dictionary[Vector2i, PackedVector3Array]) -> bool:
+func _spawn_point_clear(point: Vector3, player_position: Vector3, search: SpawnSearch) -> bool:
 	if point.distance_squared_to(player_position) < SPACING * SPACING:
 		return false
 	for obstacle in _spawn_obstacles:
 		if obstacle.has_point(point):
 			return false
 	var cell := _spawn_cell(point)
-	for x in range(cell.x - 1, cell.x + 2):
-		for z in range(cell.y - 1, cell.y + 2):
-			var neighbor := Vector2i(x, z)
-			if not occupied.has(neighbor):
-				continue
-			for position: Vector3 in occupied[neighbor]:
-				if point.distance_squared_to(position) < SPACING * SPACING:
-					return false
+	for offset: Vector2i in SPAWN_NEIGHBORS:
+		var index: int = search.heads.get(cell + offset, -1)
+		while index >= 0:
+			if point.distance_squared_to(search.positions[index]) < SPACING * SPACING:
+				return false
+			index = search.previous[index]
 	return true
 
 func aim_sabre(index: int, serial: int, movement: Vector3) -> Vector3:
