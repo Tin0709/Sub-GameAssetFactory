@@ -70,7 +70,41 @@ func check_jump_layout(lab, hz: int) -> void:
 	check(lab._select_arena_layout(arena.STEP_LAYOUT) and player.auto_step_enabled
 		and not arena.has_node("JumpWall"), "Switching back keeps the one-block platform")
 	check(lab._apply_tuning(preset) and arena.has_node("JumpWall"), "Reload the jump arena preset")
+	await check_wall_input(lab.player, hz)
 	check(lab._select_arena_layout(0) and arena.get_child_count() == 0, "Remove all arena obstacles")
+
+func check_wall_input(player, hz: int) -> void:
+	# A + S from spawn approaches the wall at a slight angle with the Lab camera.
+	# Exercise the input path after preset restore, including a one-tick jump tap.
+	player.scripted_input = false
+	player._reset_map_actor_at(Vector3(0, 0.01, 0))
+	await tick(8)
+	Input.action_press("move_left")
+	Input.action_press("move_backward")
+	for frame in hz:
+		await physics_frame
+		if player.position.z >= 1.8:
+			break
+	var distance: float = 3.0 - player.position.z
+	check(player.has_ground_support() and distance > 0.9 and distance <= 1.2,
+		"Reach the takeoff point on foot with the default camera")
+	Input.action_press("jump")
+	var crossed := false
+	var radius: float = player.get_node("BodyCollision").shape.radius
+	for frame in hz:
+		await physics_frame
+		if frame == 0:
+			Input.action_release("jump")
+		if player.has_ground_support():
+			break
+		if player.position.z > 4.0 + radius and absf(player.position.x) < 3.0 - radius:
+			crossed = true
+	Input.action_release("move_left")
+	Input.action_release("move_backward")
+	player.scripted_input = true
+	print("INPUT_WALL hz=", hz, " takeoff=", distance, " landing=", player.position)
+	check(crossed and player.has_ground_support() and absf(player.position.y) < 0.01,
+		"A + S and a single jump clear the restored wall without landing on top")
 
 func check_arc(lab, hz: int, ceiling: bool) -> void:
 	var player = lab.player
