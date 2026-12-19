@@ -8,3 +8,5 @@
 script = ExtResource("profile")
 display_name = "Đồng cỏ ven rừng"
 overcast = ExtResource("weather")
+tree_silhouette_strength = 1.0
+tree_silhouette_gain = 7.3

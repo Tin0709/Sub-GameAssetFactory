@@ -107,6 +107,7 @@ var _leaf_source_textures: Dictionary[ShaderMaterial, Texture2D] = {}
 var _leaf_player_lamp := Vector4.ZERO
 var _leaf_opening := Vector4.ZERO
 var _roof_focus := Vector4.ZERO
+var _tree_opening := Vector4.ZERO
 var _tree_leaves: Array[ShaderMaterial] = []
 var _leaf_roofs: Array[ShaderMaterial] = []
 var _tree_cue := 0.
@@ -1022,11 +1023,17 @@ func has_leaf_roof() -> bool:
 	return not _leaf_roofs.is_empty()
 
 
-func set_leaf_opening(state: Vector4, roof_focus := Vector4.ZERO) -> void:
+func set_leaf_opening(state: Vector4, roof_focus := Vector4.ZERO, crown := Vector4.ZERO) -> void:
 	if state != _leaf_opening:
 		_leaf_opening = state
 		for material in _leaf_source_textures:
-			material.set_shader_parameter("leaf_opening", state)
+			if material not in _tree_leaves:
+				material.set_shader_parameter("leaf_opening", state)
+	var tree_state := crown if crown.w > 0. else state
+	if tree_state != _tree_opening:
+		_tree_opening = tree_state
+		for material in _tree_leaves:
+			material.set_shader_parameter("leaf_opening", tree_state)
 	if roof_focus != _roof_focus:
 		_roof_focus = roof_focus
 		for material in _leaf_roofs:
@@ -1070,7 +1077,7 @@ func _apply_review_shaders() -> void:
 		if leaves:
 			material.set_shader_parameter("leaf_player_lamp", _leaf_player_lamp)
 			if level._uses_portable_biome():
-				material.set_shader_parameter("leaf_opening", _leaf_opening)
+				material.set_shader_parameter("leaf_opening", _tree_opening if tree else _leaf_opening)
 				if tree:
 					material.set_shader_parameter("tree_cue", _tree_cue)
 				elif stage == 2 and roof_leaves:

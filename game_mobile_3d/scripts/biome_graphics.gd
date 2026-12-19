@@ -1104,13 +1104,20 @@ func tree_cue_strength() -> float:
 
 func follow_leaf_opening(focus: Vector3, camera: Camera3D) -> void:
 	var active: bool = _world.view_mode == "gameplay" and camera.is_current()
+	if not active or _world.look.stage != 2 or _profile == null:
+		_world.look.set_leaf_opening(Vector4.ZERO)
+		return
 	var state := Vector4(focus.x, focus.y + .92, focus.z, _leaf_radius)
-	# A biome with no brush control still needs its authored roofs to open.
-	# An explicit zero on an available slider remains an opt-out.
-	var roof_only: bool = active and _leaf_radius == 0. and _profile != null \
-		and _profile.leaf_opening_radius == 0. and _world.look.stage == 2 and _world.look.has_leaf_roof()
-	_world.look.set_leaf_opening(state if active and _leaf_radius > 0. else Vector4.ZERO,
-		Vector4(focus.x, focus.y + .92, focus.z, 1.) if roof_only else Vector4.ZERO)
+	# A zero on an available brush slider deliberately closes both openings.
+	if _profile.leaf_opening_radius != 0.:
+		_world.look.set_leaf_opening(state if _leaf_radius > 0. else Vector4.ZERO)
+		return
+	# No brush control. Only authored roofs and crowns follow the actor.
+	var crown := Vector4.ZERO
+	if _world.look.has_tree_canopy() and is_finite(_profile.tree_opening_radius) and _profile.tree_opening_radius > 0.:
+		crown = Vector4(state.x, state.y, state.z, minf(_profile.tree_opening_radius, 1.))
+	var roof := Vector4(state.x, state.y, state.z, 1.) if _world.look.has_leaf_roof() else Vector4.ZERO
+	_world.look.set_leaf_opening(Vector4.ZERO, roof, crown)
 
 func _refresh_leaf_opening() -> void:
 	if not _mobile_renderer or not _world.geometry.has_imported_leaf_blocks():

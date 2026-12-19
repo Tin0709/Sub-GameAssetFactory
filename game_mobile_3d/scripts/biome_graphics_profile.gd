@@ -201,6 +201,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var night_leaf_lamp_shoulder_strength := 0.
 ## Width from the player axis in metres. Only imported leaves in front of the player open.
 @export_range(0., 1., .01) var leaf_opening_radius := 0.
+## Body opening on marked crowns when the biome has no brush control.
+## Also used on Essential and on renderers without the silhouette pass.
+@export_range(0., 1., .01) var tree_opening_radius := .64
 ## Marked tree crowns can retain leaves and show only the hidden part of the actor.
 @export_range(0., 1., .01) var tree_silhouette_strength := 0.
 ## Linear gain applied before the imported scene's display transform.
