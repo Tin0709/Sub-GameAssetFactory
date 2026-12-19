@@ -82,7 +82,7 @@ void vertex() {
 		// can have positive view depth even when its trunk is not in front.
 		vec3 up = VIEW_MATRIX[1].xyz;
 		float forward = dot(base, normalize(vec3(0.0, -up.z, up.y)));
-		float near_tree = smoothstep(0.20, 0.90, forward) * (1.0 - smoothstep(4.5, 6.8, forward));
+		float near_tree = smoothstep(0.55, 1.10, forward) * (1.0 - smoothstep(4.5, 6.8, forward));
 		float height_gate = smoothstep(0.72, 1.20, -base.y) * (1.0 - smoothstep(3.65, 4.90, -base.y));
 		trunk_band = vec2(across * near_tree * height_gate * trunk_reveal * player_cue_weight,
 			clamp(-base.y + 0.16, 1.35, 4.0));
