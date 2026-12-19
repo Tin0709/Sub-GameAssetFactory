@@ -258,6 +258,22 @@ func run() -> void:
 			cases += 1
 			if not is_finite(light) or absf(light - float(probe[5])) > .02:
 				failures.append("Leaf roof %s %s transmitted %.4f" % [variant, probe[0], light])
+		# A map may specify roofs even when its biome has no brush radius.
+		var focus := feet + Vector3.UP * .9
+		camera.position = focus + axis * 15.
+		leaf.set_shader_parameter("leaf_opening", Vector4.ZERO)
+		leaf.set_shader_parameter("roof_focus", Vector4(feet.x, feet.y + .92, feet.z, 1.))
+		grid.update_cutaway(feet, camera.position, true, 0.)
+		for distance: float in [2., 6.]:
+			panel.position = focus + axis * distance
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			var value := vp.get_texture().get_image().get_pixel(64, 64).r
+			cases += 1
+			if not is_finite(value) or absf(value - (1. if distance > 3. else 0.)) > .02:
+				failures.append("Roof-only focus changed brush or failed to open the roof")
+		leaf.set_shader_parameter("roof_focus", Vector4.ZERO)
+		leaf.set_shader_parameter("leaf_opening", Vector4(feet.x, feet.y + .92, feet.z, .48))
 		# At half-time the sweep crosses the centre of this patch. A plain
 		# alpha cutoff would remove the whole patch in one frame.
 		var centre := feet + Vector3.UP * .9 + offset * 1.4
