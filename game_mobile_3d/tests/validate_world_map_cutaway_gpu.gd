@@ -360,6 +360,33 @@ func run() -> void:
 		if leaf.get_shader_parameter("roof_min") != Vector4.ZERO:
 			failures.append("Stale roof after material reset")
 		grid.free()
+	# Even without stencil, only a marked crown should clear both shoulders.
+	# At 4 m across, the full aperture ends before a neighbouring leaf at .78 m.
+	var crown_focus := feet + Vector3.UP * .92
+	camera.position = crown_focus + axis * 15.
+	camera.look_at(crown_focus)
+	panel.basis = camera.basis
+	for marked in [false, true]:
+		var crown := ShaderMaterial.new()
+		crown.shader = Shader.new()
+		var flag := "\n#define GAF_PORTABLE_CROWN" if marked else ""
+		crown.shader.code = preload("res://materials/world_map_leaves.gdshader").code.replace(
+			"shader_type spatial;", "shader_type spatial;\n#define GAF_PORTABLE_LEAF_LAMP" + flag)
+		crown.set_shader_parameter("atlas", ImageTexture.create_from_image(atlas))
+		crown.set_shader_parameter("wind_strength", 0.)
+		panel.material_override = crown
+		for probe: Array in [["front", 3., .48], ["behind", -3., .48], ["off", 3., 0.]]:
+			panel.position = crown_focus + axis * float(probe[1])
+			crown.set_shader_parameter("leaf_opening", Vector4(feet.x, feet.y + .92, feet.z, probe[2]))
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			var image := vp.get_texture().get_image()
+			for dx: int in [-25, -16, 0, 16, 25]:
+				var clear: bool = probe[0] == "front" and (dx == 0 or (marked and absi(dx) == 16))
+				var light := image.get_pixel(64 + dx, 64).r
+				cases += 1
+				if not is_finite(light) or absf(light - float(clear)) > .02:
+					failures.append("Crown %s %s at %d returned %.4f" % [marked, probe[0], dx, light])
 	# A marked branch keeps its leaf coverage. Only the part of the proxy
 	# that is deeper than this branch may change the rendered colour.
 	if preload("res://scripts/world_map_canopy_player_cue.gd").supported():
