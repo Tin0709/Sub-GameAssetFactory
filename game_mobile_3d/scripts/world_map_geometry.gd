@@ -718,6 +718,7 @@ var _outgoing_weight: float:
 
 
 var _last_roof_feet := Vector3.INF
+var _contact_room: RoofRevealRegion
 const MAX_STOREY_GAP := 1.05 # One block plus contact tolerance.
 
 
@@ -748,6 +749,19 @@ func _roof_at(feet: Vector3) -> RoofRevealRegion:
 			above = region
 	if below != null and above != null and _linked_storeys(below, above):
 		return above
+	return null
+
+
+# Only extend a live contact. _roof can also be an outgoing room, which
+# must never reopen merely because the player passes nearby outside.
+func _doorway_contact(feet: Vector3, continuous: bool) -> RoofRevealRegion:
+	var room := _roof_at(feet)
+	if room != null or not continuous or _contact_room == null:
+		return room
+	if _contact_room not in roof_regions or feet.distance_squared_to(_last_roof_feet) > 1.:
+		return null
+	if _contact_room.holds_exit(feet):
+		return _contact_room
 	return null
 
 
@@ -803,7 +817,8 @@ func _bring_room_forward(room: RoofRevealRegion) -> void:
 
 
 func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> bool:
-	var next := _roof_at(feet) if enabled else null
+	var next := _doorway_contact(feet, delta > 0.) if enabled else null
+	_contact_room = next
 	var old_count := _rooms.size()
 	var snap := not enabled or delta <= 0.
 	for i in range(old_count - 1, -1, -1):
@@ -993,7 +1008,7 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D, lead := Vector3.ZERO) -
 		if leg_reach > skip:
 			var origin := local_from_world * (legs + axis * skip)
 			if _terrain_on_ray((origin - _offset) * HALF_CELL_SCALE, ray, leg_reach - skip):
-				if _roof_at(feet) != null:
+				if _doorway_contact(feet, true) != null:
 					return 1.
 	return float(covered) / REVEAL_SHOULDER_OFFSETS.size()
 

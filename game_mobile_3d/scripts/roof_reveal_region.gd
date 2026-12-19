@@ -5,6 +5,18 @@ extends Resource
 ## Enclose only the roof and upper storeys that may disappear.
 @export var cover := AABB()
 
+## Horizontal exit tolerance in metres. No effect on entry or on other floors.
+@export_range(0., .3, .01, "suffix:m") var exit_margin := .08
+
+func holds_exit(feet: Vector3) -> bool:
+	if not is_finite(exit_margin) or exit_margin <= 0. or not feet.is_finite():
+		return false
+	var edge := feet.clamp(interior.position, interior.end)
+	edge.y = feet.y
+	var margin := minf(exit_margin, .3)
+	return feet.distance_squared_to(edge) <= margin * margin and contains_feet(edge)
+
+
 func contains_feet(feet: Vector3) -> bool:
 	if not interior.is_finite() or not cover.is_finite() or not interior.has_volume() or not cover.has_volume():
 		return false
