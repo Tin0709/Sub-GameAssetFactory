@@ -188,10 +188,12 @@ func _build(surfaces: Array[Array], sources: Array[MeshInstance3D], presenter: N
 			copies[source] = proxy
 			meshes.append(proxy)
 		var opacity: BaseMaterial3D = row[3]
-		# Resolve against opaque tree depth first. The cutaway backing (-1)
-		# and front wall (0) must then attenuate the cue like the player itself.
-		var mask := _make_material(VisiblePass, -3, opacity)
-		var cue := _make_material(CuePass, -2, opacity)
+		# Imported leaf blocks mark depth before the fading roof. Resolve
+		# them before its backing (-1) and front wall (0). Grove coverage
+		# needs the late pair so its own stencil is available first.
+		var priority := 20 if tree_stencil_enabled else -3
+		var mask := _make_material(VisiblePass, priority, opacity)
+		var cue := _make_material(CuePass, priority + 1, opacity)
 		cue.set_shader_parameter("cue_weight", opacity_weight)
 		cue.set_shader_parameter("day_tone_weight", day_tone_weight)
 		cue.set_shader_parameter("cue_tint", cue_tint)
