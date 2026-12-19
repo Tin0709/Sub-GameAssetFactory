@@ -121,6 +121,7 @@ var hitstop_seconds := 0.0:
 var _pending_hitstop_serial := -1
 var _manual_melee_serial := -1
 var _takeoff_attack_pressed := false
+var _landed_dive_serial := -1
 var _brake_run_motion := Vector2.ZERO
 var _brake_run_seconds := 0.0
 var _brake_incoming := Vector2.ZERO
@@ -134,6 +135,7 @@ func _init() -> void:
 func _ready() -> void:
 	super._ready()
 	attack_accepted.connect(_on_melee_aim_attack_accepted)
+	heavy_jump_landed.connect(func(_point, _facing, serial, _height): _landed_dive_serial = serial)
 	effects.trail_end_fraction = _blade_trail_end_fraction
 	effects.presented_blade_fraction = _presented_blade_fraction
 	effects.rounded_ribbon_clearance = _rounded_ribbon_clears_boxes
@@ -374,6 +376,10 @@ func _post_landing_step_interval() -> float:
 
 func _physics_process(delta: float) -> void:
 	var was_grounded := _grounded
+	# A landing pose can outlive its platform. Leave it before the parent
+	# re-arms double gravity and a second impact for the same attack.
+	if combo.phase == &"air_attack" and combo.serial == _landed_dive_serial and not has_ground_support():
+		combo.cancel()
 	if was_grounded and combo.ground_windup_active():
 		_remember_manual_melee_aim(combo.serial)
 	var attack_pressed := _takeoff_attack_pressed
