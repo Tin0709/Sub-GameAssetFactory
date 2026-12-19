@@ -223,6 +223,26 @@ func check_imported_canopy(failures: Array[String]) -> void:
 				found[floori(point.x)] = batch.has_meta("tree_canopy")
 		if found != {-1: false, 2: true, 6: false, 7: true}:
 			failures.append("Mixed tree and roof batches (sparse=%s) %s" % [sparse, found])
+	# Rebatching can combine uncut parts but must preserve the exact
+	# mesh and wind root at every position, including across chunk seams.
+	grid.tree_canopy_regions.append(AABB(Vector3(-2., 4., 2.), Vector3(12., 1., 1.)))
+	layout.cells.append([12,1,0,0])
+	var reference: Dictionary
+	var original_count := 0
+	for sparse in [false, true]:
+		grid.build(layout, sparse)
+		var samples := {}
+		for batch: MultiMeshInstance3D in grid.vegetation_batches:
+			var mm := batch.multimesh
+			for index in mm.instance_count:
+				var transform := batch.global_transform * mm.get_instance_transform(index)
+				var key := [transform, batch.get_meta("source_part")]
+				samples[key] = [mm.mesh.get_faces().size(), mm.get_instance_custom_data(index).r, batch.has_meta("tree_canopy")]
+		if not sparse:
+			reference = samples
+			original_count = grid.vegetation_batches.size()
+		elif samples.is_empty() or samples != reference or grid.vegetation_batches.size() >= original_count:
+			failures.append("Sparse crowns must coalesce matching parts and preserve clipped faces")
 	grid.free()
 
 
