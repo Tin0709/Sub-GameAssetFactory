@@ -67,6 +67,45 @@ func check_overhang(failures: Array[String]) -> void:
 	bounce.free()
 	layout.free()
 
+func check_cutaway_floor(failures: Array[String]) -> void:
+	# A translated, half-height floor and a roof share a chunk. Move the
+	# character across the floor height without leaving that chunk.
+	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(grid)
+	grid.position = Vector3(3., 1., -5.)
+	grid.build({
+		"offset": [-10, -4, 6],
+		"palette": [
+			{"category": "terrain", "kind": "stone_slab", "height": .5},
+			{"category": "terrain", "kind": "stone_block", "height": 1.},
+		],
+		"cells": [[11, -1, -5, 0], [11, 2, -4, 1]],
+	})
+	if not grid.build_errors.is_empty() or grid._cutaway_chunks.size() != 1:
+		failures.append("Cannot assemble slab and roof in one chunk")
+		grid.free()
+		return
+	var item: Dictionary = grid._cutaway_chunks[0]
+	var mesh: MeshInstance3D = item.visual
+	for y: float in [-4.5, -5., -4.5]:
+		var feet := grid.to_global(Vector3(1.5, y, 1.5))
+		grid.update_cutaway(feet, feet + Vector3(0., 10., 10.))
+		var floor_seen := false
+		var roof_seen := false
+		for surface in mesh.mesh.get_surface_count():
+			var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			var top := -INF
+			for point in vertices:
+				top = maxf(top, mesh.to_global(point).y)
+			var faded := mesh.get_surface_override_material(surface) != null
+			if faded != (top > feet.y + .03):
+				failures.append("Incorrect pass for top %s at feet %s" % [top, feet.y])
+			floor_seen = floor_seen or top < grid.global_position.y - 4.
+			roof_seen = roof_seen or top > grid.global_position.y - 3.
+		if not floor_seen or not roof_seen or not item.caster.visible:
+			failures.append("Missing slab, roof or shadow during floor transition")
+	grid.free()
+
 func run() -> void:
 	var world: Node = load("res://scenes/WorldMap.tscn").instantiate()
 	root.add_child(world)
@@ -77,6 +116,7 @@ func run() -> void:
 	var geometry: Node = world.geometry
 	var failures: Array[String] = []
 	check_overhang(failures)
+	check_cutaway_floor(failures)
 	var highest := -INF
 	for cell: Vector3i in geometry._occupied_halves:
 		highest = maxf(highest, cell.y + 1)
