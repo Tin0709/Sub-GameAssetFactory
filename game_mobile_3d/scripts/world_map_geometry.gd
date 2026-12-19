@@ -679,7 +679,8 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> void:
 	if not enabled or (_roof != null and not _roof.interior.grow(1.5).has_point(feet)):
 		_roof = null
 		_roof_weight = 0.
-	if next != null and _roof != null and next != _roof and not is_equal_approx(next.interior.position.y, _roof.interior.position.y):
+	if next != null and _roof != null and next != _roof \
+			and not is_equal_approx(next.interior.position.y, _roof.interior.position.y):
 		_roof = null
 		_roof_weight = 0.
 	if _roof == null or delta <= 0.:
@@ -914,9 +915,9 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 		var active := false
 		if enabled:
 			var bounds: AABB = visual.global_transform * visual.mesh.get_aabb()
+			# The 3.3 m opening fits the existing 3.4 m corridor. A large
+			# authored building must not activate every chunk in its bounds.
 			active = bounds.end.y > player_position.y + 0.15 and bounds.grow(3.4).intersects_segment(start, camera_position) != null
-			if _roof != null and bounds.intersects(_roof.cover):
-				active = true
 		if active and item.materials.is_empty():
 			for surface in visual.mesh.get_surface_count():
 				item.materials.append(_make_cutaway_material(visual.mesh.surface_get_material(surface)))

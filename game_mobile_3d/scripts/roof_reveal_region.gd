@@ -9,4 +9,5 @@ func contains_feet(feet: Vector3) -> bool:
 	if not interior.is_finite() or not cover.is_finite() or not interior.has_volume() or not cover.has_volume():
 		return false
 	# Tolerate floor contact error without admitting a visitor on the roof.
-	return interior.has_point(feet) or (feet.y < interior.position.y and interior.has_point(feet + Vector3.UP * .04))
+	return interior.has_point(feet) or (feet.y < interior.position.y \
+		and interior.has_point(feet + Vector3.UP * .04))
