@@ -548,11 +548,10 @@ func configure(model: Node, player: CharacterBody3D, effects: Node3D, digits: Ar
 	_live_capsule = _baby_capsule if is_baby else _adult_capsule
 	if _lab_path_sweep != null:
 		_lab_path_sweep.shape = _live_capsule
-	var collision := CollisionShape3D.new()
-	collision.position.y = _body_height * 0.5
-	collision.shape = _live_capsule
-	_live_collision = collision
-	add_child(collision)
+	_live_collision = CollisionShape3D.new()
+	_live_collision.position.y = _body_height * 0.5
+	_live_collision.shape = _live_capsule
+	add_child(_live_collision)
 	collision_layer = LIVING_ZOMBIE_LAYER
 	collision_mask = LEVEL_COLLISION_MASK | 2 | LIVING_ZOMBIE_LAYER
 

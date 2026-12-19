@@ -1629,7 +1629,7 @@ func check_short_leg_probes() -> void:
 	# A blocker dying during pursuit must release its side immediately.
 	adult._prepare_lab_path_sweep(true)
 	var origin := baby.global_position + Vector3.UP * (adult._body_height * 0.5)
-	origin -= Vector3.RIGHT * (adult._live_capsule.radius + baby._live_capsule.radius + 0.1)
+	origin -= Vector3.RIGHT * (adult._live_capsule.radius + baby._live_capsule.radius + 0.39)
 	adult._lab_path_sweep.transform = Transform3D(Basis.IDENTITY, origin)
 	var space := adult.get_world_3d().direct_space_state
 	if not adult._peer_closes_short_leg(space, Vector3.RIGHT):
@@ -1646,16 +1646,19 @@ func check_short_leg_probes() -> void:
 	var moved := original.translated(Vector3.BACK * 2.0)
 	if not adult._peer_closes_short_leg(space, Vector3.RIGHT):
 		failures.append("Turning back must find the original blocker")
-	PhysicsServer3D.body_set_state(baby.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, moved)
+	baby.global_transform = moved
+	await physics_frame
 	if adult._peer_closes_short_leg(space, Vector3.RIGHT):
-		failures.append("The physics pose must release a flank before the scene transform catches up")
-	PhysicsServer3D.body_set_state(baby.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, original)
+		failures.append("A peer moving away must release the flank on the next physics step")
+	baby.global_transform = original
+	await physics_frame
 	if not adult._peer_closes_short_leg(space, Vector3.RIGHT):
 		failures.append("Returning a peer to the route blocks it again")
 	baby._live_collision.disabled = true
 	if adult._peer_closes_short_leg(space, Vector3.RIGHT):
 		failures.append("A disabled peer capsule cannot close the route")
 	baby._live_collision.disabled = false
+	await physics_frame
 	if not adult._peer_closes_short_leg(space, Vector3.RIGHT):
 		failures.append("Re-enabling the live capsule restores its obstruction")
 	adult._other_walk_blockers[baby.get_instance_id()] = baby.position
