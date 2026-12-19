@@ -1082,14 +1082,14 @@ func _apply_review_shaders() -> void:
 		var roof_leaves := leaves and material in _leaf_roofs
 		var target := _review_variant(native, direct, canopy and not leaves, transmit,
 			false, tree, plants.has(material), null, material in _roof_materials, roof_leaves)
-		_bind_review_variant(material, native, target, tree, roof_leaves, transmit)
+		_bind_review_variant(material, native, target, tree, roof_leaves, transmit, plant_kind)
 	_apply_canopy_contact()
 	_apply_actor_materials(direct, actor_sky)
 	_bind_ground_radiance()
 	if level.get("terrain_light")!=null:level.terrain_light.bind(true)
 
 func _bind_review_variant(material: ShaderMaterial, native: Shader, target: Shader, tree: bool,
-		roof_leaves: bool, transmit: bool) -> void:
+		roof_leaves: bool, transmit: bool, plant_kind := -1) -> void:
 	if target == material.shader: return
 	var params: Dictionary = {}
 	for row: Dictionary in native.get_shader_uniform_list():
