@@ -64,6 +64,38 @@ func run() -> void:
 				cases += 1
 				if not is_finite(light) or light < probe[5] or light > probe[6]:
 					failures.append("%s at %sm along %s transmitted %.4f" % [probe[0], distance, axis, light])
+	# The opaque alpha-tested batches share the body projection, but keep
+	# foreground discard separate from translucent terrain and shadow passes.
+	var atlas := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	atlas.fill(Color.BLACK)
+	var moss := Shader.new()
+	moss.code = preload("res://materials/world_map_stone_prop.gdshader").code.replace(
+		"shader_type spatial;", "shader_type spatial;\n#define GAF_PROP_CUTOUT")
+	var axis := Vector3(12, 15, 16).normalized()
+	for shader: Shader in [preload("res://materials/world_map_forest_understory.gdshader"), moss]:
+		var plant := ShaderMaterial.new()
+		plant.shader = shader
+		plant.set_shader_parameter("source_atlas", ImageTexture.create_from_image(atlas))
+		panel.material_override = plant
+		for probe: Array in [
+			["face", 1.72, .65, 0., 1., true],
+			["restored", 1.72, .65, 0., 0., false],
+			["behind", 1.72, -.65, 0., 1., false],
+			["floor", 0., .1, 0., 1., false],
+			["edge", 1.2, 3., 1.25, 1., false],
+		]:
+			var target := feet + Vector3.UP * float(probe[1]) + Vector3.UP.cross(axis).normalized() * float(probe[3])
+			camera.position = target + axis * 15.
+			camera.look_at(target)
+			panel.basis = camera.basis
+			panel.position = target + axis * float(probe[2])
+			plant.set_shader_parameter("cliff_opening", Vector4(feet.x, feet.y + .9, feet.z, probe[4]))
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			var light := vp.get_texture().get_image().get_pixel(64, 64).r
+			cases += 1
+			if not is_finite(light) or absf(light - float(probe[5])) > .02:
+				failures.append("Foliage %s %s transmitted %.4f" % [shader, probe[0], light])
 	print("CUTAWAY_GPU cases=", cases, " failures=", failures)
 	vp.free()
 	quit(int(not failures.is_empty()))
