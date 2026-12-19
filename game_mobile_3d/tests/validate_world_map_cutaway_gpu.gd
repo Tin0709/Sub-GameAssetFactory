@@ -272,6 +272,22 @@ func run() -> void:
 		cases += 1
 		if not is_finite(mean) or mean < .25 or mean > .75:
 			failures.append("Leaf roof mode %d failed to sweep, mean %.4f" % [mode, mean])
+		# An opaque roof texel should blend continuously, without a binary
+		# screen-door pattern or any backtracking across the moving rim.
+		var intermediate := 0
+		var reversals := 0
+		for y in range(60, 69):
+			var last := 1.
+			for x in range(48, 81):
+				var value := partial.get_pixel(x, y).r
+				if value > .04 and value < .96:
+					intermediate += 1
+				if value > last + .025:
+					reversals += 1
+				last = value
+		cases += 1
+		if reversals > 0 or intermediate < 54:
+			failures.append("Leaf rim mode %d had %d reversals, %d blended samples" % [mode, reversals, intermediate])
 		grid.reset_cutaway_materials()
 		if leaf.get_shader_parameter("roof_min") != Vector4.ZERO:
 			failures.append("Stale roof after material reset")
