@@ -17,6 +17,11 @@ func run() -> void:
 		await check_wall(lab, hz, 2.0, false)
 		await check_wall(lab, hz, 2.0, true)
 		await check_wall(lab, hz, 3.0, true)
+		# Straddle the near and far takeoff timings from the moving arcs.
+		# Include glancing approaches with automatic steps disabled.
+		for angle in [-20.0, 0.0, 20.0]:
+			for distance in [1.17, 1.43]:
+				await check_wall(lab, hz, 2.0, true, angle, distance, false)
 		await check_ledge(lab, hz, false)
 		await check_ledge(lab, hz, true)
 	Engine.physics_ticks_per_second = original_hz
@@ -53,21 +58,25 @@ func check_arc(lab, hz: int, ceiling: bool) -> void:
 		check(absf(peak - 2.428) < 0.015, "Matches the measured capsule rise")
 		check(absf(flight - 0.531) <= 1.0 / hz, "Matches normal flight time")
 
-func check_wall(lab, hz: int, height: float, run_up: bool) -> void:
-	var wall := add_box(lab, Vector3(6, height, 1), Vector3(0, height * 0.5, 0.5))
+func check_wall(lab, hz: int, height: float, run_up: bool, angle := 0.0,
+		distance := 1.55, auto_step := true) -> void:
+	const HALF_WIDTH := 5.0
+	var wall := add_box(lab, Vector3(2 * HALF_WIDTH, height, 1), Vector3(0, height * 0.5, 0.5))
 	var player = lab.player
 	player._reset_map_actor_at(Vector3(0, 0.01, -4.0 if run_up else -0.36))
-	player.auto_step_enabled = true
+	var original_step: bool = player.auto_step_enabled
+	player.auto_step_enabled = auto_step
 	await tick(8)
-	player.requested_direction = Vector2.DOWN
+	player.requested_direction = Vector2.DOWN.rotated(deg_to_rad(angle))
 	player.requested_run = true
 	if run_up:
 		for i in hz:
 			await physics_frame
-			if player.position.z >= -1.55:
+			if player.position.z >= -distance:
 				break
 		check(player.velocity.z > 4.0, "Reaches the wall at speed")
-	check(player.has_ground_support() and player.position.z < 0, "Starts on the near side")
+	var takeoff: float = -player.position.z
+	check(player.has_ground_support() and takeoff > 0.0, "Starts on the near side")
 	player.requested_jump = true
 	var crossed_in_air := false
 	var radius: float = player.get_node("BodyCollision").shape.radius
@@ -76,14 +85,16 @@ func check_wall(lab, hz: int, height: float, run_up: bool) -> void:
 		player.requested_jump = false
 		if player.has_ground_support():
 			break
-		if player.position.z > 1.0 + radius:
+		if player.position.z > 1.0 + radius and absf(player.position.x) < HALF_WIDTH - radius:
 			crossed_in_air = true
-	print("WALL hz=", hz, " height=", height, " run=", run_up, " landing=", player.position)
+	print("WALL hz=", hz, " height=", height, " run=", run_up, " angle=", angle,
+		" auto_step=", auto_step, " takeoff=", takeoff, " landing=", player.position)
 	check(player.has_ground_support() and absf(player.position.y) < 0.01, "Lands on level terrain")
 	if height == 2.0:
 		check(crossed_in_air and player.position.z > 1.0 + radius, "Clears both edges in one jump")
 	else:
 		check(not crossed_in_air and player.position.z <= -radius + 0.01, "Three blocks stop the player")
+	player.auto_step_enabled = original_step
 	wall.free()
 
 func check_ledge(lab, hz: int, run: bool) -> void:
