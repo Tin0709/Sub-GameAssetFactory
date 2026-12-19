@@ -337,6 +337,33 @@ func check_split_level(failures: Array[String]) -> void:
 	grid.free()
 
 
+func check_roof_section(failures: Array[String]) -> void:
+	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(grid)
+	var room := preload("res://scripts/roof_reveal_region.gd").new()
+	room.interior = AABB(Vector3(-1., 0., 0.), Vector3(3., 3., 2.))
+	room.cover = AABB(Vector3(-11., 3., 0.), Vector3(13., 1., 2.))
+	grid.roof_regions.append(room)
+	grid.build({
+		"offset": [0, 0, 0],
+		"palette": [{"category": "terrain", "kind": "stone_block", "height": 1.}],
+		"cells": [[0,3,0,0], [-11,3,0,0], [-21,3,0,0]]
+	})
+	var feet := Vector3(.5, .001, .5)
+	for grouped in [false, true, false]:
+		room.reveal_whole_section = grouped
+		grid.update_cutaway(feet, feet + Vector3(12.,15.,16.), true, 0.)
+		if grid._active_cutaway_chunks.size() != (2 if grouped else 1):
+			failures.append("Section missed its far end or activated an unrelated chunk")
+		for item in grid._active_cutaway_chunks:
+			if not item.caster.visible or item.visual.position.x < -20.:
+				failures.append("Section changed shadow ownership or reached past its boundary")
+			var flags: Vector4 = item.materials[0].get_shader_parameter("whole_roof_sections")
+			if flags.x != float(grouped):
+				failures.append("Section mode change did not reach active material")
+	grid.free()
+
+
 func check_junction(failures: Array[String]) -> void:
 	var grid := preload("res://scripts/world_map_geometry.gd").new()
 	root.add_child(grid)
@@ -520,6 +547,7 @@ func run() -> void:
 	check_doorway(failures)
 	check_roof_threshold(failures)
 	check_split_level(failures)
+	check_roof_section(failures)
 	check_junction(failures)
 	check_imported_canopy(failures)
 	check_canopy_profile(camera, failures)
