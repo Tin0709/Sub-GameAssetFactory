@@ -291,6 +291,7 @@ func run() -> void:
 	await check_spawn_dive_handoff(lab, group)
 	await check_moving_pose_history(lab, group)
 	await check_shared_pose_correction(lab, group)
+	await check_moving_pose_history(lab, group, true)
 	print("MECHANIC_LAB_MD2_RAGDOLL ", JSON.stringify({"checks": checks, "failures": failures}))
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
@@ -323,10 +324,16 @@ func check_shared_pose_correction(lab, group) -> void:
 	zombie.free()
 
 
-func check_moving_pose_history(lab, group) -> void:
+func check_moving_pose_history(lab, group, crowd := false) -> void:
 	lab.reset_player()
+	if crowd:
+		for i in ZOMBIE.CROWD_RETRY_MIN_ZOMBIES:
+			lab.get_node("HUD/SpawnZombie").pressed.emit()
+			var bystander := group.get_child(-1) as ZOMBIE
+			bystander.set_physics_process(false)
+			bystander.global_position = Vector3(i - 16, 0.02, -25.0)
 	lab.get_node("HUD/SpawnZombie").pressed.emit()
-	var zombie := group.get_child(0) as ZOMBIE
+	var zombie := group.get_child(-1) as ZOMBIE
 	var dormant_chest: PhysicalBone3D = zombie.ragdoll.bodies.Chest
 	var dormant_pose := dormant_chest.global_transform
 	zombie.global_position = Vector3(0.0, 0.02, 9.0)
@@ -335,10 +342,10 @@ func check_moving_pose_history(lab, group) -> void:
 		if zombie.animation.current_animation in ZOMBIE.WALK_CLIPS and zombie.get_real_velocity().length() > 1.0:
 			break
 	var ragdoll := zombie.ragdoll
-	check(ragdoll.simulator.top_level and not ragdoll.simulator.active
-		and dormant_chest.global_transform.is_equal_approx(dormant_pose)
+	check(ragdoll.simulator.top_level == crowd and not ragdoll.simulator.active
+		and dormant_chest.global_transform.is_equal_approx(dormant_pose) == crowd
 		and dormant_chest.collision_layer == 0 and dormant_chest.collision_mask == 0,
-		"The dormant physics rig stays still and non-colliding while the living skeleton moves")
+		"Only open crowds park the dormant non-colliding rig while the skeleton moves")
 	var previous := ragdoll.previous
 	var current := ragdoll.current
 	var saved := current.duplicate()
@@ -369,6 +376,15 @@ func check_moving_pose_history(lab, group) -> void:
 	check(launch_matches and expected_velocity.get("Chest", Vector3.ZERO).length() > 1.0,
 		"The first death tick inherits the actual moving pose without snapping")
 	zombie.free()
+	if crowd:
+		var parked := group.get_child(-1) as ZOMBIE
+		check(parked.ragdoll.simulator.top_level, "The crowd threshold parks a dormant rig")
+		var wall := StaticBody3D.new()
+		lab.add_child(wall)
+		check(not parked.ragdoll.simulator.top_level, "New terrain restores the dormant rig")
+		wall.free()
+		for actor in group.get_children():
+			actor.free()
 
 func check_fresh_spawn_handoff(lab, group, living_ticks: int) -> void:
 	# Spawn before the living callbacks so each wait spans one full tick.
