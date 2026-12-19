@@ -30,6 +30,8 @@ extends SceneTree
 ## schedules. This disables only the HUD time budget. Do not use for spawn pacing.
 ## Add --hash-state in a separate diagnostic run to compare simulation state at each physics tick.
 ## Use --hash-gameplay instead for camera comparisons. Exclude deferred poses and corpse presentation.
+## --late-draw-trial inserts five artificial waits during a rendered combo with --frame-trace.
+## Use only to compare physics recovery, never to measure normal rendering or GPU performance.
 
 # Match JSON.stringify(all_events).sha256_text() without retaining every
 # attack/contact array throughout a long memory test.
@@ -85,6 +87,8 @@ class ReplayGroup extends Zombies:
 const RENDER_SIZE := Vector2i(960, 540)
 const FIXTURE_HP := 10000
 const COMBO_SECONDS := 15.0
+const LATE_DRAW_TICKS := [90, 215, 360, 510, 705]
+const LATE_DRAW_MS := [40, 65, 90, 125, 150]
 const FRAME_TRACE_COLUMNS := [
 	"cycle", "population", "phase", "tick", "frame_us", "process_to_draw_us",
 	"draw_us", "between_frames_us", "physics_us", "physics_ticks",
@@ -195,6 +199,8 @@ var peer_chain_samples := 0
 var peer_chain_counts: Dictionary[String, int] = {}
 var pursuit_motion_counts: Dictionary[String, int] = {}
 var zoom_sweep := false
+var late_draw_trial := false
+var next_late_draw := 0
 var view_returns := 0
 var closest_view := INF
 var widest_view := 0.0
@@ -370,6 +376,13 @@ func run() -> void:
 		return
 	view_audit = "--view-audit" in args
 	zoom_sweep = "--zoom-sweep" in args
+	late_draw_trial = "--late-draw-trial" in args
+	if late_draw_trial and (DisplayServer.get_name() == "headless" or "--fixed-fps" in OS.get_cmdline_args()
+			or combo_weapon.is_empty() or combo_seconds < COMBO_SECONDS or frame_trace_path.is_empty()
+			or Engine.physics_ticks_per_second != 60):
+		printerr("--late-draw-trial requires real-time rendering, 60 Hz physics, a 15s+ combo and --frame-trace")
+		quit(2)
+		return
 	if zoom_sweep and (not view_audit or combo_weapon.is_empty() or combo_seconds < 4.0):
 		printerr("--zoom-sweep requires --view-audit and --combo for at least four seconds")
 		quit(2)
@@ -1064,6 +1077,7 @@ func measure(name: String, ticks: int) -> void:
 	finish_phase()
 
 func start_phase(name: String) -> void:
+	next_late_draw = 0
 	phase_trace_begin = frame_trace_values.size()
 	if ai_profile:
 		ProfiledZombie.reset_phase()
@@ -1318,6 +1332,12 @@ func mark_pre_draw() -> void:
 	if not frame_trace_path.is_empty() and is_instance_valid(lab):
 		trace_camera_mm = roundi(lab.camera.size * 1000.0)
 	pre_draw_us = Time.get_ticks_usec()
+	if late_draw_trial and phase == "held_combo" and next_late_draw < LATE_DRAW_TICKS.size():
+		var tick := Engine.get_physics_frames() - phase_started_tick
+		if tick >= LATE_DRAW_TICKS[next_late_draw]:
+			print("POPULATION_WAIT ", JSON.stringify({"tick": tick, "delay_ms": LATE_DRAW_MS[next_late_draw]}))
+			OS.delay_msec(LATE_DRAW_MS[next_late_draw])
+			next_late_draw += 1
 	if phase == "death" and death_burst_callbacks_end_us > 0 and death_first_draw_start_us == 0:
 		death_first_draw_start_us = pre_draw_us
 
@@ -1468,7 +1488,7 @@ func save_frame_trace() -> bool:
 		return false
 	var header := JSON.stringify({
 		"columns": FRAME_TRACE_COLUMNS, "fps_cap": Engine.max_fps, "ai_profile": ai_profile,
-		"physics_hz": Engine.physics_ticks_per_second,
+		"physics_hz": Engine.physics_ticks_per_second, "late_draw_trial": late_draw_trial,
 	})
 	if not file.store_string(header.trim_suffix("}") + ",\"rows\":["):
 		return false
@@ -1534,11 +1554,15 @@ func trace_pacing() -> Dictionary:
 func finish_phase() -> void:
 	var seconds := (Time.get_ticks_usec() - phase_started_us) / 1000000.0
 	var ticks := Engine.get_physics_frames() - phase_started_tick
+	if late_draw_trial and phase == "held_combo" and next_late_draw != LATE_DRAW_MS.size():
+		failures.append("Incomplete late-draw trial")
 	var pacing := frame_pacing(frame_ms, Engine.max_fps)
 	print("POPULATION_PHASE ", JSON.stringify({
 		"frame_pacing": pacing, "trace_25ms": trace_pacing(),
 		"cycle": cycle, "population": population, "phase": phase,
 		"samples": frame_ms.size(), "wall_seconds": seconds, "physics_ticks": ticks,
+		"artificial_waits": next_late_draw, "step_limit_at_end": Engine.max_physics_steps_per_frame,
+		"simulation_to_wall": ticks / (Engine.physics_ticks_per_second * maxf(seconds, 0.000001)),
 		"render_fps": frame_ms.size() / maxf(seconds, 0.000001),
 		"frame_ms": stats(frame_ms), "physics_window_ms": stats(physics_window_ms),
 		"physics_callbacks_ms": stats(physics_callbacks_ms), "physics_remaining_ms": stats(physics_remaining_ms),
