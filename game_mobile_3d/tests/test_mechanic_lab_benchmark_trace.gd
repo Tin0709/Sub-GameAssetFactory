@@ -50,6 +50,7 @@ func run() -> void:
 	sample_frame()
 	if frame_trace_values[2 * next_row + living] != -1:
 		failures.append("Distinguish unprofiled from zero cost")
+	check_slow_frames()
 	audio.free()
 	print("LAB_POPULATION_TRACE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
@@ -57,3 +58,38 @@ func run() -> void:
 func sample_step() -> void:
 	sample_physics_start()
 	sample_physics_tail()
+
+func check_slow_frames() -> void:
+	# A frame with three steps may already be late before the first step.
+	append_frame(90000, 60000, 26000, 3)
+	phase_trace_begin = frame_trace_values.size()
+	append_frame(24999, 1800, 20500, 2)
+	append_frame(32000, 1700, 27000, 2)
+	append_frame(88000, 67000, 19000, 3)
+	append_frame(60000, 29000, 27000, 3)
+	append_frame(25000, 14000, 8500, 1)
+	append_frame(52000, -1, 51000, 3)
+	append_frame(30000, 26000, 0, 0)
+	var fixed := trace_pacing()
+	if fixed.frames != 6 or fixed.measured_draws != 5 or fixed.multiple_ticks != 4:
+		failures.append("Keep the phase boundary, exact threshold and missing draw samples")
+	if fixed.draw_over_budget != 3 or fixed.physics_over_budget != 3 or fixed.both_over_budget != 1:
+		failures.append("Count long draws and physics windows independently, including overlap")
+	if fixed.late_before_first_step != 2 or fixed.multi_step_after_late_start != 2:
+		failures.append("Exclude no-step frames from late starts")
+	var capped := trace_pacing(50000)
+	if capped.frames != 3 or capped.draw_over_budget != 1 or capped.physics_over_budget != 1 \
+			or capped.both_over_budget != 0 or capped.late_before_first_step != 1:
+		failures.append("A 30 FPS trial uses 50 ms for the cap-relative slow-frame threshold")
+	frame_trace_path = ""
+	if not trace_pacing().is_empty():
+		failures.append("Missing frame traces must stay unreported")
+
+func append_frame(elapsed: int, draw: int, physics: int, steps: int) -> void:
+	var start := frame_trace_values.size()
+	frame_trace_values.resize(start + FRAME_TRACE_COLUMNS.size())
+	frame_trace_values[start + FRAME_TRACE_COLUMNS.find("frame_us")] = elapsed
+	frame_trace_values[start + FRAME_TRACE_COLUMNS.find("draw_us")] = draw
+	frame_trace_values[start + FRAME_TRACE_COLUMNS.find("between_frames_us")] = 0 if draw >= 0 else -1
+	frame_trace_values[start + FRAME_TRACE_COLUMNS.find("physics_us")] = physics
+	frame_trace_values[start + FRAME_TRACE_COLUMNS.find("physics_ticks")] = steps
