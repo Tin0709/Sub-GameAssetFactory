@@ -2,8 +2,8 @@ shader_type spatial;
 #ifdef GAF_SHARED_MIST
 #include "res://materials/world_map_mist.gdshaderinc"
 #endif
-#ifdef GAF_LEAF_ROOF
-// Keep the opaque core and shadows, blend only the moving roof edge.
+#if defined(GAF_LEAF_ROOF) || defined(GAF_SOFT_CROWN)
+// Preserve cutouts and shadows while softening the moving edge.
 render_mode cull_disabled, diffuse_lambert, specular_disabled, depth_prepass_alpha, depth_draw_always;
 #elif defined(GAF_WORLD_LEAF_SAMPLING)
 render_mode cull_disabled, diffuse_lambert, specular_disabled, alpha_to_coverage;
@@ -25,6 +25,8 @@ uniform vec4 leaf_opening = vec4(0.0);
 varying vec3 leaf_focus_view;
 #ifdef GAF_GROVE_PLAYER_CUE
 stencil_mode write, compare_always, 122;
+#endif
+#if defined(GAF_GROVE_PLAYER_CUE) || defined(GAF_SOFT_CROWN)
 uniform float tree_cue = 0.0;
 #endif
 #ifdef GAF_LEAF_ROOF
@@ -86,8 +88,8 @@ void light() {
 void fragment() {
 	leaf_to_lamp = (VIEW_MATRIX * vec4(leaf_player_lamp.xyz, 1.0)).xyz - VERTEX;
 	vec4 source=texture(atlas,UV)*albedo_tint;
-#ifdef GAF_LEAF_ROOF
-	float roof_opacity = 1.0;
+#if defined(GAF_LEAF_ROOF) || defined(GAF_SOFT_CROWN)
+	float opening_opacity = 1.0;
 #endif
 #ifdef GAF_PORTABLE_LEAF_LAMP
 	// Compare depth against the upright body, not a single plane at its waist.
@@ -109,7 +111,7 @@ void fragment() {
 			if (roof > 0.0) {
 				float radius = roof * (2.8 + 0.1 * roof);
 				float feather = min(0.54, radius * 0.8);
-				roof_opacity = smoothstep(radius - feather, min(3.3, radius + feather), length(travel.xy));
+				opening_opacity = smoothstep(radius - feather, min(3.3, radius + feather), length(travel.xy));
 			}
 		}
 #endif
@@ -129,13 +131,21 @@ void fragment() {
 			float span = max(1.27 * leaf_opening.w, 0.61 * roof_focus.w);
 			float width = span * facing;
 			float edge = smoothstep(width, width * 2.1 + 0.00001, length(offset.xy) + 0.00001);
-			roof_opacity = min(roof_opacity, edge);
+			opening_opacity = min(opening_opacity, edge);
 			radius = 0.0;
 		}
 #endif
+#ifdef GAF_SOFT_CROWN
+		// Without a stencil silhouette keep hands visible, tapering the
+		// opening above the head and under the boots. A zero radius is solid.
+		float span = min(radius * 1.16, radius * 0.60 + 0.27 * facing);
+		float width = span * (1.0 - 0.26 * min(1.0, abs(offset.y) * 3.0));
+		opening_opacity = smoothstep(width, width * 2.0 + 0.00001, length(offset.xy) + 0.00001);
+#else
 		float r2 = radius * radius;
 		// Equal bias keeps the centre fully covered when the leaf is behind the player.
 		source.a *= smoothstep(0.5 * r2, r2 + 0.00001, dot(offset.xy, offset.xy) + 0.00001);
+#endif
 	}
 #endif
 	ALBEDO=source.rgb;
@@ -144,12 +154,12 @@ void fragment() {
 #else
 	ALBEDO*=world_cloud_shade(leaf_world);
 #endif
-#ifdef GAF_LEAF_ROOF
+#if defined(GAF_LEAF_ROOF) || defined(GAF_SOFT_CROWN)
 	// Keep atlas cutouts separate from the soft opening.
-	if (source.a < 0.5 || roof_opacity < 0.001) {
+	if (source.a < 0.5 || opening_opacity < 0.001) {
 		discard;
 	}
-	ALPHA = roof_opacity;
+	ALPHA = opening_opacity;
 #else
 	ALPHA=source.a;
 	ALPHA_SCISSOR_THRESHOLD=0.5;

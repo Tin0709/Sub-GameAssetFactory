@@ -111,6 +111,7 @@ var _tree_opening := Vector4.ZERO
 var _tree_leaves: Array[ShaderMaterial] = []
 var _leaf_roofs: Array[ShaderMaterial] = []
 var _tree_cue := 0.
+var _soft_crown := false
 var _oak_root_beds_requested := false
 var _oak_root_sites := PackedVector4Array()
 var _atmosphere_requested := false
@@ -956,6 +957,9 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 	var leaf_roof: bool = portable_leaf_lamp and roof_leaves and not grove_cue
 	if leaf_roof:
 		key.w |= 1 << 13
+	var soft_crown := portable_leaf_lamp and grove_cue and _soft_crown
+	if soft_crown:
+		key.w |= 1 << 14
 	var variants: Dictionary = _shader_variants.get_or_add(original, {})
 	if not variants.has(key):
 		var shader := Shader.new()
@@ -976,7 +980,9 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 			defines += "\n#define GAF_LEAF_ROOF"
 		if grove_coverage:
 			defines += "\n#define GAF_GROVE_REVEAL_COVERAGE"
-		if grove_cue and (not portable_leaf_lamp or preload("res://scripts/world_map_canopy_player_cue.gd").supported()):
+		if soft_crown:
+			defines += "\n#define GAF_SOFT_CROWN"
+		elif grove_cue and (not portable_leaf_lamp or preload("res://scripts/world_map_canopy_player_cue.gd").supported()):
 			defines += "\n#define GAF_GROVE_PLAYER_CUE"
 		if tree_sky:
 			defines += "\n#define GAF_WORLD_TREE_SKY"
@@ -1012,7 +1018,15 @@ func has_tree_canopy() -> bool:
 	return not _tree_leaves.is_empty()
 
 
-func set_tree_cue(value: float) -> void:
+func set_tree_cue(value: float, soft_crown := false) -> void:
+	# Choose a pass on settings changes only. Entering or leaving the canopy
+	# must never swap the shader or rebind the terrain and actor materials.
+	if soft_crown != _soft_crown:
+		_soft_crown = soft_crown
+		var transmit := foliage_light_active()
+		var target := _review_variant(PRESET.leaves_shader, direct_clouds_active(), false, transmit, false, true)
+		for material in _tree_leaves:
+			_bind_review_variant(material, PRESET.leaves_shader, target, true, false, transmit)
 	if value == _tree_cue:
 		return
 	_tree_cue = value
@@ -1068,30 +1082,35 @@ func _apply_review_shaders() -> void:
 		var roof_leaves := leaves and material in _leaf_roofs
 		var target := _review_variant(native, direct, canopy and not leaves, transmit,
 			false, tree, plants.has(material), null, material in _roof_materials, roof_leaves)
-		if target == material.shader: continue
-		var params: Dictionary = {}
-		for row: Dictionary in native.get_shader_uniform_list():
-			params[row.name] = material.get_shader_parameter(row.name)
-		material.shader = target
-		for parameter: String in params:
-			if params[parameter] != null: material.set_shader_parameter(parameter, params[parameter])
-		if leaves:
-			material.set_shader_parameter("leaf_player_lamp", _leaf_player_lamp)
-			if level._uses_portable_biome():
-				material.set_shader_parameter("leaf_opening", _tree_opening if tree else _leaf_opening)
-				if tree:
-					material.set_shader_parameter("tree_cue", _tree_cue)
-				elif stage == 2 and roof_leaves:
-					material.set_shader_parameter("roof_focus", _roof_focus)
-					level.geometry.register_roof_leaves(material)
-			material.set_shader_parameter("atlas", LEAF_SAMPLING_TEXTURE if _leaf_sampling_applied else _leaf_source_textures[material])
-		if transmit:
-			var strength := 0.2652 if leaves else (0.1248 if plant_kind == 0 else 0.1794)
-			material.set_shader_parameter("foliage_transmission", strength)
+		_bind_review_variant(material, native, target, tree, roof_leaves, transmit)
 	_apply_canopy_contact()
 	_apply_actor_materials(direct, actor_sky)
 	_bind_ground_radiance()
 	if level.get("terrain_light")!=null:level.terrain_light.bind(true)
+
+func _bind_review_variant(material: ShaderMaterial, native: Shader, target: Shader, tree: bool,
+		roof_leaves: bool, transmit: bool) -> void:
+	if target == material.shader: return
+	var params: Dictionary = {}
+	for row: Dictionary in native.get_shader_uniform_list():
+		params[row.name] = material.get_shader_parameter(row.name)
+	material.shader = target
+	for parameter: String in params:
+		if params[parameter] != null: material.set_shader_parameter(parameter, params[parameter])
+	if native == PRESET.leaves_shader:
+		material.set_shader_parameter("leaf_player_lamp", _leaf_player_lamp)
+		if level._uses_portable_biome():
+			material.set_shader_parameter("leaf_opening", _tree_opening if tree else _leaf_opening)
+			if tree:
+				material.render_priority = 1 if _soft_crown and stage == 2 else 0
+				material.set_shader_parameter("tree_cue", _tree_cue)
+			elif stage == 2 and roof_leaves:
+				material.set_shader_parameter("roof_focus", _roof_focus)
+				level.geometry.register_roof_leaves(material)
+		material.set_shader_parameter("atlas", LEAF_SAMPLING_TEXTURE if _leaf_sampling_applied else _leaf_source_textures[material])
+	if transmit:
+		var strength := 0.2652 if native == PRESET.leaves_shader else (0.1248 if plant_kind == 0 else 0.1794)
+		material.set_shader_parameter("foliage_transmission", strength)
 
 func _apply_actor_materials(direct: bool, actor_sky: bool) -> void:
 	if _private_player_material_scope():
