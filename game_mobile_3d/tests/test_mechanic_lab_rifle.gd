@@ -529,7 +529,58 @@ func check_long_hit(z) -> void:
 	print("RANGE21 ", actor.global_position, z.global_position, shot.ends, " hp=", z.health, " glint=", shot.shown_contacts)
 	fx.clear()
 
+func check_preparation() -> void:
+	# Replay no lead time, a partial queue and a fully staged bank on fresh Labs.
+	for slots in [0, 2, 3]:
+		lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+		root.add_child(lab)
+		current_scene = lab
+		lab._set_combat_audio(false)
+		menu = lab.get_node("HUD/Weapon")
+		lab.set_process(false)
+		await ticks(10)
+		lab._field_preparation.assign([lab._prepare_field_surface, lab._prepare_field_mist, lab._prepare_field_motion])
+		for i in slots:
+			var prepare: Callable = lab._field_preparation.pop_front()
+			prepare.call()
+		var bank = lab._field_motion
+		var mist = lab._field_mist
+		check((bank != null) == (slots == 3) and (mist != null) == (slots >= 2)
+			and lab._rifle == null and lab.player.rifle == null, "staging leaves the live weapon untouched")
+		var skins: OptionButton = lab.get_node("HUD/PlayerSkin")
+		var changed := false
+		for index in range(1, skins.item_count):
+			if not skins.is_item_disabled(index):
+				skins.select(index)
+				skins.item_selected.emit(index)
+				changed = lab._selected_skin == skins.get_item_id(index)
+				break
+		equip(lab.Weapon.COPPER)
+		var gun = lab.player.rifle
+		check(gun != null and lab._field_preparation.is_empty() and lab._field_surface == null
+			and lab._field_motion == null and lab._field_mist == null, "equip consumes or cancels pending resources")
+		if gun != null:
+			check(gun.motion.rig == lab.player.skeleton and (bank == null or gun.motion == bank)
+				and gun.motion.clips.has_all(["hold", "aim", "reload", "inspect"]), "motion bank belongs to the active rig")
+			check(mist == null or gun.fx._smoke.multimesh.mesh.material == mist, "smoke reuses staged material")
+			if changed:
+				skins.select(0)
+				skins.item_selected.emit(0)
+			for weapon in lab.FIELD_SET:
+				equip(weapon)
+				check(lab.player.rifle == gun and gun._selected == lab.FIELD_SET[weapon]
+					and gun.mount.mesh == gun._models[gun._selected], "switch preserves the correct model")
+			equip(lab.Weapon.SABRE)
+			check(lab.player.rifle == null and not gun.mount.visible, "switch back hides the rifle")
+		print("FIELD_PREP slots=", slots, " skin_switch=", changed, " failures=", failures)
+		lab.free()
+		await process_frame
+
 func run() -> void:
+	if "--field-preparation" in OS.get_cmdline_user_args():
+		await check_preparation()
+		quit(int(failures != 0))
+		return
 	lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab

@@ -2272,6 +2272,8 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 		else:
 			var prepare: Callable = _field_preparation.pop_front()
 			prepare.call()
+		# Leave a normal presentation interval between cold shader builds.
+		_last_combat_preparation_frame_us = 0
 	else:
 		return false
 	return true
