@@ -124,6 +124,7 @@ func exercise(w, picker: OptionButton) -> void:
 		c.set_quality(mode)
 		await frames(12)
 		check((mat.get_shader_parameter("survivor_lamp_return").x > 0.) == (mode == 2), "Budget %s" % mode)
+	await exercise_night_return(w, picker, mat)
 	w.set_reference_look(false)
 	await frames(3)
 	check(not body.get_active_material(0) is ShaderMaterial, "Native material comparison")
@@ -144,3 +145,43 @@ func exercise(w, picker: OptionButton) -> void:
 	check(player.position.distance_to(start) > .3 and s._survivors[6].visible, "Moving with the selected skin")
 	check(c._belt.global_position.distance_to(player.render_presenter.display_world[c._belt.spine] * c._belt.mount_offset) < .002,
 		"Belt tracks the interpolated spine")
+
+
+func exercise_night_return(w, picker: OptionButton, face: ShaderMaterial) -> void:
+	var s = w.showcase
+	var c = w.biome_controller
+	var scale: HSlider = c._actor_ground_slider
+	c.set_quality(c.Quality.ESSENTIAL)
+	var fill: Vector3 = face.get_shader_parameter("portable_night_return")
+	check(fill.x > fill.y and fill.y > 0. and fill.z == 0. and scale.editable, "Recover night color under blue sky")
+	for k in 9:
+		picker.select(k)
+		picker.item_selected.emit(k)
+		await frames(2)
+		var seen := false
+		for item: Array in w.look.actor_materials:
+			if not item[0].is_visible_in_tree():
+				continue
+			var adapter := item[0].get_active_material(item[1]) as ShaderMaterial
+			if adapter != null and adapter.get_shader_parameter("portable_night_return") == fill:
+				seen = true
+		check(seen, "Night response follows slot %d" % k)
+	picker.select(6)
+	picker.item_selected.emit(6)
+	scale.drag_started.emit()
+	scale.value = 0.
+	scale.drag_ended.emit(true)
+	check(face.get_shader_parameter("portable_night_return") == Vector3.ZERO, "Disable night color")
+	s._settings._undo_last()
+	check(face.get_shader_parameter("portable_night_return") == fill, "Undo night color")
+	c.set_profile(MEADOW)
+	check(face.get_shader_parameter("portable_night_return") == Vector3.ZERO, "Clear on neutral biome")
+	c.set_profile(WOODLAND)
+	for h in [0., 7., 12., 16.5, 19.5, 22.]:
+		s.set_hour(h)
+		var active: Vector3 = face.get_shader_parameter("portable_night_return")
+		check((active.length() > 0.) == (h == 0. or h >= 19.5), "Night return at %s" % h)
+		check(not c._player_pool.visible and not c._actor_ground_light.is_physics_processing(),
+			"Essential stays within the lighting budget")
+	c.set_quality(c.Quality.FULL)
+	check(face.get_shader_parameter("portable_night_return") == Vector3.ZERO, "Full owns its lamp response")

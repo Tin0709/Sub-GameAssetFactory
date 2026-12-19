@@ -518,6 +518,14 @@ func verify_portable_ambient_tint(world: Node, profile: Resource, light: Directi
 		check(env.ambient_light_color.is_equal_approx(authored),
 			"Outside dusk the base ambient track remains intact at %s" % hour)
 	world.showcase.set_lighting_scale(&"portable_moon_balance", 1.)
+	var blue := Vector3(.02, .06, .29)
+	var fill: Vector3 = profile.night_actor_return(0., blue, 1.)
+	check(fill.x > fill.y and fill.y > 0. and fill.z == 0. and profile.night_actor_return(24., blue, 1.) == fill,
+		"Essential returns missing channels continuously at midnight")
+	check(profile.night_actor_return(12., blue, 1.) == Vector3.ZERO
+		and profile.night_actor_return(22., Vector3.ONE, 1.) == Vector3.ZERO
+		and profile.night_actor_return(22., blue, NAN) == Vector3.ZERO
+		and MEADOW.night_actor_return(22., blue, 1.) == Vector3.ZERO, "Neutral, invalid and daytime inputs")
 	check(profile.moon_balance_weight(0., 1.) == profile.moon_balance_weight(24., 1.)
 		and absf(profile.moon_balance_weight(23.999, 1.) - profile.moon_balance_weight(.001, 1.)) < .000001,
 		"Moon balance wraps seamlessly at midnight")

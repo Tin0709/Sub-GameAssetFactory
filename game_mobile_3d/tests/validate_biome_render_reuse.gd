@@ -1032,7 +1032,16 @@ func check_player_pool(map: Node3D) -> void:
 	if ground != null:
 		check(ground._player_pool_gain == 0., "Balanced skips extra ground visibility rays")
 	graphics.set_quality(graphics.Quality.ESSENTIAL)
-	check(not lamp.visible and not slider.editable, "Essential skips player lighting")
+	check(not lamp.visible and not slider.editable, "Essential skips the dynamic player light")
+	var returned: Vector3 = map.look._night_return
+	check(returned.x > returned.y and returned.y > 0. and returned.z == 0., "Essential evening diffuse")
+	var body: Array = map.look.actor_materials[0]
+	var adapted := body[0].get_active_material(body[1]) as ShaderMaterial
+	check(adapted != null and adapted.get_shader_parameter("portable_night_return") == returned,
+		"Portable controller receives the same night compensation")
+	graphics._actor_ground_slider.value = 0.
+	check(map.look._night_return == Vector3.ZERO, "Night response disabled")
+	graphics._actor_ground_slider.value = 1.
 	check(not turf.editable and map.look._turf_pool_weight == 0., "Essential releases turf palette")
 	check(air != null and not air.editable and not graphics._mist.visible, "Essential skips the mist emitter")
 	graphics.set_quality(graphics.Quality.FULL)
