@@ -2,10 +2,29 @@ extends "res://scenes/dev/zombie_death_physics/ragdoll.gd"
 
 enum StaggerRollContact { FORECAST, ARM, HEAD }
 
+# A packed rig has one bone order and bind pose. Keep only values here:
+# bodies, modifier state and animated poses always belong to one actor.
+class SkinBinding:
+	var names: Array[String] = []
+	var bone_ids: Array[int] = []
+	var body_to_bone: Array[Transform3D] = []
+
+	func bind(bodies: Dictionary) -> void:
+		names.assign(bodies.keys())
+		names.sort_custom(func(a: String, b: String):
+			return bodies[a].get_bone_id() < bodies[b].get_bone_id())
+		for name in names:
+			var body: PhysicalBone3D = bodies[name]
+			bone_ids.append(body.get_bone_id())
+			body_to_bone.append(body.body_offset.affine_inverse())
+		names.make_read_only()
+		bone_ids.make_read_only()
+		body_to_bone.make_read_only()
+
 class CorpseSkinInterpolation extends SkeletonModifier3D:
 	var bodies: Array[PhysicalBone3D] = []
-	var bone_ids := PackedInt32Array()
-	var body_to_bone: Array[Transform3D] = []
+	var bone_ids: Array[int]
+	var body_to_bone: Array[Transform3D]
 
 	func _process_modification_with_delta(_delta: float) -> void:
 		if Engine.is_in_physics_frame():
@@ -5226,7 +5245,7 @@ func _set_source_joint_bias(joint: RID, bias: float) -> void:
 	super._set_source_joint_bias(joint, bias)
 	_source_joint_biases[joint] = bias
 
-func prepare_skin_interpolation() -> void:
+func prepare_skin_interpolation(binding: SkinBinding = null) -> void:
 	if _skin_interpolation != null or not get_tree().physics_interpolation:
 		return
 	# Prepare the modifier after the simulator while the zombie is spawning.
@@ -5234,12 +5253,14 @@ func prepare_skin_interpolation() -> void:
 	simulator.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	_skin_interpolation = CorpseSkinInterpolation.new()
 	_skin_interpolation.active = false
-	_skin_interpolation.bodies.assign(bodies.values())
-	_skin_interpolation.bodies.sort_custom(func(a: PhysicalBone3D, b: PhysicalBone3D):
-		return a.get_bone_id() < b.get_bone_id())
-	for body in _skin_interpolation.bodies:
-		_skin_interpolation.bone_ids.append(body.get_bone_id())
-		_skin_interpolation.body_to_bone.append(body.body_offset.affine_inverse())
+	if binding == null:
+		binding = SkinBinding.new()
+	if binding.names.is_empty():
+		binding.bind(bodies)
+	_skin_interpolation.bone_ids = binding.bone_ids
+	_skin_interpolation.body_to_bone = binding.body_to_bone
+	for name in binding.names:
+		_skin_interpolation.bodies.append(bodies[name])
 	skeleton.add_child(_skin_interpolation)
 
 func start_skin_interpolation() -> void:

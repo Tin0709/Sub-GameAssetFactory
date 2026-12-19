@@ -609,7 +609,7 @@ func _ready() -> void:
 	if is_instance_valid(_corpse_floor):
 		ragdoll.prepare_source_joints()
 		ragdoll.prepare_pose_correction()
-		ragdoll.prepare_skin_interpolation()
+		ragdoll.prepare_skin_interpolation(source.get("skin_binding") if prepared != null else null)
 		# Save six dormant body updates per stride in open crowds only.
 		# Changing broad-phase order near walls can alter the landing solve.
 		if prepared != null and get_parent().has_living_crowd \

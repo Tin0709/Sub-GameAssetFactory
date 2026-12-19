@@ -673,20 +673,25 @@ func _watch_lab_sight_geometry() -> void:
 		get_tree().node_added.connect(_note_sight_geometry)
 
 func _note_sight_geometry(node: Node) -> void:
+	# The tree signal also fires for every visual, audio and feedback node.
+	# Only a physics body or an extra shape on the floor can change sight.
+	if not (node is PhysicsBody3D or node is GridMap or node is SoftBody3D or node is CSGShape3D
+			or node is CollisionShape3D or node is CollisionPolygon3D):
+		return
 	if not is_instance_valid(_sight_floor):
 		return
 	var floor_body := _sight_floor.get_parent()
-	if node == floor_body or node == _attacker or _sight_walls.has(node):
+	if node is CollisionShape3D or node is CollisionPolygon3D:
+		if node == _sight_floor or node.get_parent() != floor_body:
+			return
+	elif node == floor_body or node == _attacker or _sight_walls.has(node):
 		return
-	if (node is Zombie and node.get_parent() == self) or (node is PhysicalBone3D and is_ancestor_of(node)):
+	elif (node is Zombie and node.get_parent() == self) or (node is PhysicalBone3D and is_ancestor_of(node)):
 		# Lab zombies and their ragdolls use layers outside the level mask.
 		return
-	if node is PhysicsBody3D or node is GridMap or node is SoftBody3D or node is CSGShape3D \
-			or (node != _sight_floor and node.get_parent() == floor_body \
-				and (node is CollisionShape3D or node is CollisionPolygon3D)):
-		# Any extra body may become an obstacle, even if it is disabled now.
-		_sight_floor = null
-		_restore_lab_simulators()
+	# Any extra body may become an obstacle, even if it is disabled now.
+	_sight_floor = null
+	_restore_lab_simulators()
 
 func _restore_lab_simulators() -> void:
 	# Obstacles can appear after the crowd has spawned on an open floor.
@@ -1621,6 +1626,7 @@ func _finish_baby_build() -> void:
 func _pack_simulator_template(skeleton: Skeleton3D, layout: Dictionary) -> void:
 	var builder := Ragdoll.new()
 	layout.simulator_template = builder.pack_dormant_simulator(skeleton, layout.parts, layout.bones, layout.offsets, 0)
+	layout.skin_binding = Ragdoll.SkinBinding.new()
 	builder.free()
 
 func _clear_baby_build() -> void:
