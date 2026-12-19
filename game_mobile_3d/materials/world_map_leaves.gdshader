@@ -98,7 +98,7 @@ void fragment() {
 		float height = clamp(offset.y / max(up_view.y, 0.01), -0.48, 0.60);
 		offset -= up_view * height;
 		float radius = leaf_opening.w * smoothstep(0.02, 0.35, offset.z);
-		#ifdef GAF_GROVE_PLAYER_CUE
+#ifdef GAF_GROVE_PLAYER_CUE
 		radius *= 1.0 - tree_cue;
 #endif
 		float r2 = radius * radius;

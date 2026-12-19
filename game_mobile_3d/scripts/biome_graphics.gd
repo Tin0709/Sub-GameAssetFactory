@@ -48,6 +48,7 @@ var _pool_softness_slider: HSlider
 var _player_pool_sliders := {}
 var _leaf_lamp_slider: HSlider
 var _leaf_opening_slider: HSlider
+var _tree_cue_slider: HSlider
 var _moon_balance_slider: HSlider
 var _pool_air_slider: HSlider
 var _pool_rise_slider: HSlider
@@ -309,6 +310,9 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 	if _mobile_renderer and _world.geometry.has_imported_leaf_blocks() \
 			and _choices.any(func(p: Profile) -> bool: return p.leaf_opening_radius > 0.):
 		_leaf_opening_slider = _mix_slider(parent, "PortableLeafOpening", &"portable_leaf_opening")
+	if _world.look.has_tree_canopy() and _world.canopy_player_cue.supported() \
+			and _choices.any(func(p: Profile) -> bool: return p.tree_silhouette_strength > 0.):
+		_tree_cue_slider = _mix_slider(parent, "PortableTreeCue", &"canopy_player_cue")
 	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
 		if _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null and p.player_pool_softness > 0.):
 			_pool_softness_slider = _mix_slider(parent, "PortablePoolSoftness", &"portable_pool_softness")
@@ -630,6 +634,9 @@ func _refresh_settings() -> void:
 	if _ambient_tint_slider != null:
 		_ambient_tint_slider.set_value_no_signal(_world.showcase._lighting_scale(&"ambient_tint_by_hour"))
 		_ambient_tint_slider.editable = _profile.ambient_tint_by_hour != null and _world.look.stage == 2
+	if _tree_cue_slider != null:
+		_tree_cue_slider.set_value_no_signal(_world.showcase._lighting_scale(&"canopy_player_cue"))
+		_tree_cue_slider.editable = tree_cue_strength() > 0.
 	if _leaf_opening_slider != null:
 		_leaf_opening_slider.set_value_no_signal(_world.showcase._lighting_scale(&"portable_leaf_opening"))
 		_leaf_opening_slider.editable = _profile.leaf_opening_radius > 0. and _world.look.stage == 2 \
@@ -1082,6 +1089,13 @@ func refresh_player_pool() -> void:
 	_update_player_pool(_world.showcase.hour)
 	_update_spatial_mist()
 	_refresh_settings()
+
+
+func tree_cue_strength() -> float:
+	if _world.view_mode != "gameplay" or _world.look.stage != 2 or quality == Quality.ESSENTIAL \
+			or _profile == null or not is_finite(_profile.tree_silhouette_strength):
+		return 0.
+	return clampf(_profile.tree_silhouette_strength, 0., 1.)
 
 
 func follow_leaf_opening(focus: Vector3, camera: Camera3D) -> void:

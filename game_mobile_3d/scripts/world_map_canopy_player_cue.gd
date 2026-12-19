@@ -24,17 +24,39 @@ func set_alternate(appearance: Node3D, sources: Array[MeshInstance3D]) -> void:
 	_alternate = appearance
 	_alternate_sources = sources
 
-func available(level: Node) -> bool:
+func supported() -> bool:
 	return RenderingServer.get_current_rendering_method() == "mobile" \
-		and RenderingServer.get_current_rendering_driver_name() in ["d3d12", "vulkan"] \
-		and is_instance_valid(level.grove) and level.grove.source_oaks \
+		and RenderingServer.get_current_rendering_driver_name() in ["d3d12", "vulkan"]
+
+
+func available(level: Node) -> bool:
+	return supported() and is_instance_valid(level.grove) and level.grove.source_oaks \
 		and level.player.get("using_original_source") == true and level.player.get("primary_ready") == true
+
+func _behind_canopy(level: Node) -> bool:
+	# Broad phase only. Let stencil and depth decide the visible pixels.
+	var camera: Camera3D = level.get_node("Camera3D")
+	if not camera.is_current() or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return false
+	var centre: Vector3 = level.presentation.player_position() + Vector3.UP
+	var axis := camera.global_basis.z
+	var end := centre + axis * ((camera.global_position - centre).dot(axis) - camera.near)
+	for box: AABB in level.geometry.tree_canopy_regions:
+		if box.has_volume() and box.is_finite() and box.grow(1.6).intersects_segment(centre, end) != null:
+			return true
+	return false
+
 
 func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity_scale: float, shape: float = 0., night: float = 0.) -> void:
 	var target := 0.0
 	var opening := 0.0
 	# Keep the tree writer bound while the cue is configured, even when its Noon weight is zero.
 	var configured: bool = strength > 0.0 and available(level) and level.showcase.forest_active()
+	var imported: bool = level.biome_controller != null and level.look.has_tree_canopy()
+	if imported and strength > 0. and supported():
+		var amount: float = level.biome_controller.tree_cue_strength()
+		if amount > 0. and level.player.get("is_dead") != true and level.player.is_visible_in_tree() and _behind_canopy(level):
+			target = strength * amount
 	if configured != tree_stencil_enabled:
 		tree_stencil_enabled = configured
 		level.look.refresh_grove_lighting()
@@ -49,11 +71,18 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 		if target < 1e-12:
 			target = 0.0
 	# Attaching hidden proxies lets Mobile prepare their pipelines during scene setup.
-	if configured:
+	if configured or (imported and target > 0.):
 		if not _attempted:
 			_attempted = true
-			var presenter: Node = level.player.render_presenter
-			_build(level.look.actor_materials, presenter.meshes, presenter)
+			var presenter: Node = level.player.get("render_presenter")
+			if presenter != null:
+				_build(level.look.actor_materials, presenter.meshes, presenter)
+			else:
+				var sources: Array[MeshInstance3D] = []
+				for row: Array in level.look.actor_materials:
+					if not sources.has(row[0]):
+						sources.append(row[0])
+				_build(level.look.actor_materials, sources)
 		if is_instance_valid(_alternate) and not _built_alternates.has(_alternate) and _alternate.is_visible_in_tree():
 			_built_alternates[_alternate] = true
 			_build(level.look.actor_materials, _alternate_sources)
@@ -69,6 +98,8 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 						proxy.set_blend_shape_value(index, value)
 	if meshes.is_empty():
 		target = 0.0
+	if imported:
+		level.look.set_tree_cue(target)
 	# Keep time separate from strength so adjusting a paused slider cannot move the edge.
 	var transition := Vector3.ZERO
 	if target > 0.0 and opening > 0.0:

@@ -201,6 +201,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var night_leaf_lamp_shoulder_strength := 0.
 ## Width from the player axis in metres. Only imported leaves in front of the player open.
 @export_range(0., 1., .01) var leaf_opening_radius := 0.
+## Marked tree crowns can retain leaves and show only the hidden part of the actor.
+@export_range(0., 1., .01) var tree_silhouette_strength := 0.
 ## Default strength and phase policy for optional, map-authored Sculk patches.
 @export_range(0., 1., .01) var sculk_surface_strength := 0.
 @export var sculk_surface_night_only := false
