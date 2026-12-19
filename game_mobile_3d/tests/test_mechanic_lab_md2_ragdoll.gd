@@ -327,12 +327,18 @@ func check_moving_pose_history(lab, group) -> void:
 	lab.reset_player()
 	lab.get_node("HUD/SpawnZombie").pressed.emit()
 	var zombie := group.get_child(0) as ZOMBIE
+	var dormant_chest: PhysicalBone3D = zombie.ragdoll.bodies.Chest
+	var dormant_pose := dormant_chest.global_transform
 	zombie.global_position = Vector3(0.0, 0.02, 9.0)
 	for i in 150:
 		await physics_frame
 		if zombie.animation.current_animation in ZOMBIE.WALK_CLIPS and zombie.get_real_velocity().length() > 1.0:
 			break
 	var ragdoll := zombie.ragdoll
+	check(ragdoll.simulator.top_level and not ragdoll.simulator.active
+		and dormant_chest.global_transform.is_equal_approx(dormant_pose)
+		and dormant_chest.collision_layer == 0 and dormant_chest.collision_mask == 0,
+		"The dormant physics rig stays still and non-colliding while the living skeleton moves")
 	var previous := ragdoll.previous
 	var current := ragdoll.current
 	var saved := current.duplicate()
@@ -354,6 +360,9 @@ func check_moving_pose_history(lab, group) -> void:
 	zombie.take_hit(100, Vector3.RIGHT)
 	await physics_frame
 	var launch_matches := ragdoll.running and ragdoll.handoff_error < 0.005
+	check(not ragdoll.simulator.top_level and ragdoll.simulator.transform.is_equal_approx(Transform3D.IDENTITY)
+		and dormant_chest.global_position.distance_to(dormant_pose.origin) > 1.0,
+		"Reattach at the animated character before the first physics solve")
 	for name in expected_velocity:
 		var inherited: Dictionary = ragdoll.inherited.get(name, {})
 		launch_matches = (launch_matches and inherited.get("linear", Vector3.INF).is_equal_approx(expected_velocity[name]))
