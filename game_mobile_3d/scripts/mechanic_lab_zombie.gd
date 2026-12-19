@@ -1499,17 +1499,19 @@ func _try_vault_flank() -> void:
 	# to choose a side, extend sight memory or authorize a strike.
 	offset.y = 0.0
 	var center := combat_center()
-	var space := get_world_3d().direct_space_state
-	var ray := PhysicsRayQueryParameters3D.create(center, center + offset, LEVEL_COLLISION_MASK)
-	var hit := space.intersect_ray(ray)
-	var body := hit.get("collider") as StaticBody3D
-	if body == null or heading.dot(hit.normal) >= 0.0:
+	# Reuse the group's synchronous ray. Read its hit before any other probe.
+	if not is_instance_valid(lab_sight_probe) or _sight_ray_clear(center, center + offset):
 		return
-	var shape := body.shape_owner_get_owner(body.shape_find_owner(hit.shape)) as CollisionShape3D
+	var body := lab_sight_probe.get_collider() as StaticBody3D
+	var normal := lab_sight_probe.get_collision_normal()
+	if body == null or heading.dot(normal) >= 0.0:
+		return
+	var owner_id := body.shape_find_owner(lab_sight_probe.get_collider_shape())
+	var shape := body.shape_owner_get_owner(owner_id) as CollisionShape3D
 	if shape == null:
 		return
 	var search := offset + heading.normalized() * LAB_SIGHTING_PROBE_DISTANCE
-	var turn := _pass_box_edge(space, bounds, hit.normal, search, shape, true)
+	var turn := _pass_box_edge(get_world_3d().direct_space_state, bounds, normal, search, shape, true)
 	if turn.is_finite():
 		_chase_detour = turn
 		_chase_detour_time = LAB_SIGHT_LOSS_DELAY - _sight_state_seconds
@@ -2175,7 +2177,8 @@ func _pass_box_edge(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal
 	var near_sign := signf(face[depth])
 	var half := wall.size * 0.5
 	var target_in_wall := local_start + to_wall.basis * target_offset
-	if absf(face[depth]) < 0.99 or local_start[depth] * near_sign < half[depth] 			or target_in_wall[depth] * near_sign >= -half[depth]:
+	if absf(face[depth]) < 0.99 or local_start[depth] * near_sign < half[depth] \
+			or target_in_wall[depth] * near_sign >= -half[depth]:
 		return Vector3.INF
 
 	# When a direct approach from either flank is blocked by a second wall,
@@ -2188,13 +2191,16 @@ func _pass_box_edge(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal
 	var best_turn := Vector3.INF
 	var best_exit := Vector3.INF
 	var best_cost := INF
+	# Approach diagonally from a distance. Preserve the sidestep for a
+	# chaser already touching the wall, and split equal vault routes.
+	var turn_depth := half[depth] + clearance
+	if not vault:
+		turn_depth = maxf(absf(local_start[depth]), turn_depth)
 	var first_side := 1.0 if vault and _crowd_slot % 2 != 0 else -1.0
 	for direction: float in [first_side, -first_side]:
 		var turn := local_start
 		turn[side] = direction * (half[side] + clearance)
-		# A distant witness can approach the near corner diagonally.
-		# A chaser already at the wall keeps its contact-based sidestep.
-		turn[depth] = near_sign * (half[depth] + clearance if vault else maxf(absf(local_start[depth]), half[depth] + clearance))
+		turn[depth] = near_sign * turn_depth
 		var exit := turn
 		exit[depth] = -near_sign * (half[depth] + clearance + LAB_WAYPOINT_ARRIVAL)
 		var approach := (pose * turn - global_position).slide(Vector3.UP)
@@ -2205,7 +2211,8 @@ func _pass_box_edge(space: PhysicsDirectSpaceState3D, bounds: BoxShape3D, normal
 		if vault and approach_length + clearance >= max_leg:
 			continue
 		var cost := approach_length + passage_length + (target_offset - finish).length()
-		if cost >= best_cost or approach_length <= LAB_RETREAT_TURN_ARRIVAL 				or approach_length >= max_leg or passage_length >= max_leg:
+		if cost >= best_cost or approach_length <= LAB_RETREAT_TURN_ARRIVAL \
+				or approach_length >= max_leg or passage_length >= max_leg:
 			continue
 		# A blocked endpoint already rules out this full-length leg.
 		if not _detour_floor_travel(global_position, finish, extent).is_equal_approx(finish) \
