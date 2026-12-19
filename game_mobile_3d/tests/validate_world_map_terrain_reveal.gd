@@ -199,7 +199,7 @@ func check_imported_canopy(failures: Array[String]) -> void:
 	# The upper slab touches a third block but has a separate tree marker.
 	var layout := {
 		"offset": [1, 1, -2],
-		"palette": [{"category": "leaf", "kind": "leaf", "height": 1.},
+		"palette": [{"category": "leaf", "kind": "leaf", "height": 1., "base_y_offset": 0.},
 				{"category": "leaf", "kind": "leaf_slab", "height": .5, "base_y_offset": .5}],
 		"cells": [[8,1,0,0], [11,1,0,0], [15,1,0,0], [16,1,0,1]]
 	}

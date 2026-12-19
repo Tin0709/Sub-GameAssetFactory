@@ -258,7 +258,7 @@ func run() -> void:
 		cue.render_priority = 21
 		body.material_override = cue
 		for probe: Array in [["opening", 3., 0., 0., 1.], ["branch", 3., 1., 0., 0.],
-				["covered", 3., 1., 1., .18], ["behind", -3., 1., 1., 0.], ["restore", 3., 0., 0., 1.]]:
+				["covered", 3., 1., 1., .03 * 6. * .52], ["behind", -3., 1., 1., 0.], ["restore", 3., 0., 0., 1.]]:
 			panel.position = body.position + axis * float(probe[1])
 			tree.set_shader_parameter("tree_cue", probe[2])
 			cue.set_shader_parameter("cue_weight", probe[3])
@@ -266,7 +266,7 @@ func run() -> void:
 				await RenderingServer.frame_post_draw
 			var light := vp.get_texture().get_image().get_pixel(64, 64).r
 			cases += 1
-			if not is_finite(light) or absf(light - float(probe[4])) > .04:
+			if not is_finite(light) or absf(light - float(probe[4])) > .01:
 				failures.append("Tree stencil %s returned %.4f" % [probe[0], light])
 	print("CUTAWAY_GPU cases=", cases, " failures=", failures)
 	vp.free()
