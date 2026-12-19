@@ -456,14 +456,21 @@ func run() -> void:
 	if not combo_weapon.is_empty():
 		var picker := lab.get_node("HUD/Weapon") as OptionButton
 		var weapon: int = COMBO_WEAPONS[combo_weapon]
+		if not frame_trace_path.is_empty():
+			start_phase("equip")
+		var equip_started := Time.get_ticks_usec()
 		picker.select(weapon)
 		picker.item_selected.emit(weapon)
+		var equip_us := Time.get_ticks_usec() - equip_started
 		if picker.selected != weapon:
 			printerr("Could not equip the verified weapon for ", combo_weapon)
 			await release_lab(audio_enabled)
 			quit(2)
 			return
 		await wait_ticks(90)
+		if not frame_trace_path.is_empty():
+			finish_phase()
+			print("POPULATION_EQUIP ", JSON.stringify({"weapon": combo_weapon, "dispatch_us": equip_us}))
 	print("POPULATION_SETUP ", JSON.stringify({
 		"populations": counts, "cycles": cycles, "output": label,
 		"unfocused_window": unfocused and root.get_flag(Window.FLAG_NO_FOCUS),

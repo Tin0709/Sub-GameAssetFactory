@@ -2241,15 +2241,15 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 	elif can_import_crossbow and not _pending_crossbow_action.is_empty():
 		player.prepare_crossbow_clip(_pending_crossbow_action)
 		_pending_crossbow_action.clear()
+	elif not _pending_gauntlet_clips.is_empty() and not slow_frame and not player.is_dead \
+			and $Zombies.get_child_count() == 0 and _player_still_for_preparation():
+		player.prepare_gauntlet_clip(_pending_gauntlet_clips.pop_front())
 	elif not _pending_field_shaders.is_empty() and not slow_frame and not player.is_dead \
 			and $Zombies.get_child_count() == 0 and _player_still_for_preparation():
 		# Compiling both on first equip can take longer than a whole frame.
 		# Stage only the shader code here, without mounting or loading a gun.
 		var shader: Shader = _pending_field_shaders.pop_front()
 		shader.get_rid()
-	elif not _pending_gauntlet_clips.is_empty() and not slow_frame and not player.is_dead \
-			and $Zombies.get_child_count() == 0 and _player_still_for_preparation():
-		player.prepare_gauntlet_clip(_pending_gauntlet_clips.pop_front())
 	else:
 		return false
 	return true

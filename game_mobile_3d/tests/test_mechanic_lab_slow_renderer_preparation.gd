@@ -142,6 +142,17 @@ func run() -> void:
 	check(player.get("_prepared_crossbow_clips").size() == ranged_cache_count,
 		"Selecting Gauntlets leaves Crossbow clips available")
 
+	# Headless trials do not normally request mobile GPU preparation.
+	lab._pending_field_shaders.assign([lab.Rifle.FieldFX.Pulse, lab.Rifle.FieldFX.Brass])
+	player.set("requested_direction", Vector2.RIGHT)
+	check(not fast_update(lab), "Field preparation yields to movement")
+	player.set("requested_direction", Vector2.ZERO)
+	check(slow_updates(lab, 5) == 0 and not fast_update(lab, true),
+		"Slow frames and crowd spawning skip Field preparation")
+	for remaining in [1, 0]:
+		check(fast_update(lab) and lab._pending_field_shaders.size() == remaining and lab._rifle == null,
+			"One shader per quiet frame without arming a rifle")
+
 	var dive_samples := [0]
 	var dive_sample := func() -> Node3D:
 		dive_samples[0] += 1
