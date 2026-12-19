@@ -186,6 +186,7 @@ func run() -> void:
 		var room := preload("res://scripts/roof_reveal_region.gd").new()
 		room.interior = AABB(feet - Vector3(1., 0., 1.), Vector3(2., 3., 2.))
 		room.cover = AABB(feet + Vector3(-10., 3., -10.), Vector3(20., 4., 20.))
+		root.add_child(grid)
 		grid.roof_regions.append(room)
 		grid.register_roof_leaves(leaf)
 		for probe: Array in [
