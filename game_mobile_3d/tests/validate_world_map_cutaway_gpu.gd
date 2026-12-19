@@ -291,6 +291,39 @@ func run() -> void:
 		cases += 1
 		if reversals > 0 or intermediate < 54:
 			failures.append("Leaf rim mode %d had %d reversals, %d blended samples" % [mode, reversals, intermediate])
+		# Use a lit receiver and an actual shadow map. The camera opening must
+		# leave the shadow on the floor, but a texture hole must pass sunlight.
+		var sun := DirectionalLight3D.new()
+		vp.add_child(sun)
+		sun.basis = camera.basis
+		sun.shadow_enabled = true
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 30.
+		var floor_tile := MeshInstance3D.new()
+		floor_tile.mesh = panel.mesh
+		floor_tile.material_override = StandardMaterial3D.new()
+		floor_tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vp.add_child(floor_tile)
+		floor_tile.basis = camera.basis
+		floor_tile.position = centre
+		panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		grid.update_cutaway(feet, camera.position, true, 0.)
+		var clear_tile := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		clear_tile.fill(Color.TRANSPARENT)
+		for test in ["open", "closed", "cutout"]:
+			if test == "closed":
+				grid.update_cutaway(feet, camera.position, false)
+			if test == "cutout":
+				leaf.set_shader_parameter("atlas", ImageTexture.create_from_image(clear_tile))
+			for i in 5:
+				await RenderingServer.frame_post_draw
+			var value := vp.get_texture().get_image().get_pixel(64, 64).r
+			cases += 1
+			if not is_finite(value) or (value < .1 if test == "cutout" else value > .025):
+				failures.append("Leaf shadow mode %d %s received %.4f" % [mode, test, value])
+		panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		sun.free()
+		floor_tile.free()
 		grid.reset_cutaway_materials()
 		if leaf.get_shader_parameter("roof_min") != Vector4.ZERO:
 			failures.append("Stale roof after material reset")
