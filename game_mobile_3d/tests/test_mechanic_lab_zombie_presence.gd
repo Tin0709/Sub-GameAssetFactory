@@ -1,6 +1,12 @@
 extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 
 func run() -> void:
+	if "--settled-alert" in OS.get_cmdline_user_args():
+		await check_settled_alert(false)
+		await check_settled_alert(true)
+		print("LAB_SETTLED_END failures=", failures)
+		quit(int(not failures.is_empty()))
+		return
 	if "--patrol-waypoint-arrival" in OS.get_cmdline_user_args():
 		await check_patrol_waypoint_arrival()
 		print("LAB_PATROL_WAYPOINT_ARRIVAL failures=", failures)
@@ -20,6 +26,8 @@ func run() -> void:
 		return
 	await check_blocked_pose(ZOMBIE.CROWD_RETRY_MIN_ZOMBIES)
 	await check_blocked_pose(3)
+	await check_settled_alert(false)
+	await check_settled_alert(true)
 	await check_camera_and_patrol()
 	await check_patrol_waypoint_arrival()
 	await check_offscreen_pursuit()
@@ -327,6 +335,66 @@ func check_peer_pressure_pose(baby: bool) -> void:
 		failures.append("A real step must immediately resume the gait when the peer leaves (baby=%s)" % baby)
 	print("LAB_PEER_PRESSURE baby=", baby, " pushed_ticks=", pushed_ticks, " alert_ticks=", alert_ticks,
 		" retreat_m=", retreat, " resumed=", resumed)
+	lab.free()
+	await physics_frame
+
+func check_settled_alert(baby: bool) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	var group := spawn_detour_group(lab, 1, baby)
+	if group == null or not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, baby):
+		failures.append("Missing alert comparison actors")
+		lab.free()
+		return
+	group.set_actions_stuff_animation(true)
+	var actor := group.get_child(0) as ZOMBIE
+	var reference := group.get_child(1) as ZOMBIE
+	var full := actor.animation.get_animation(ZOMBIE.ActionsStuff.ALERT)
+	var settled := actor.animation.get_animation(ZOMBIE.ActionsStuff.ALERT_SETTLED)
+	if settled == null or settled.get_track_count() >= full.get_track_count():
+		failures.append("No constant bones omitted in the settled alert")
+		lab.free()
+		return
+	# Start from a native pose with unrelated face and scale keys. Compare
+	# every local pose through the blend, loop boundary and four interruptions.
+	var peak_error := 0.0
+	var peak_phase_error := 0.0
+	for next in [ZOMBIE.ActionsStuff.MOVE, ZOMBIE.IDLE, ZOMBIE.ActionsStuff.ATTACK, ZOMBIE.ActionsStuff.STAGGER]:
+		for member: ZOMBIE in [actor, reference]:
+			member.animation.stop()
+			member.animation.play(ZOMBIE.STAGGER, 0.0)
+			member.animation.seek(0.1, true)
+			member._target_aggressive = true
+			member._standing_while_blocked = true
+			member._skipped_blocked_step = true
+			member._play_loop(ZOMBIE.IDLE)
+			member.animation.seek(full.length - 0.65)
+		for frame in 85:
+			if frame < 70:
+				actor._advance_live_pose(1.0 / 60.0, Vector3.ZERO, true, true, true, false)
+				if frame == 69 and actor.animation.current_animation != ZOMBIE.ActionsStuff.ALERT_SETTLED:
+					failures.append("A long wait must reach the settled alert")
+			else:
+				if frame == 70:
+					actor._play_transition(next, 0.13)
+					reference.animation.play(next, 0.13)
+				actor.animation.advance(1.0 / 60.0)
+			reference.animation.advance(1.0 / 60.0)
+			peak_phase_error = maxf(peak_phase_error, absf(actor.animation.current_animation_position
+				- reference.animation.current_animation_position))
+			var rig := actor.ragdoll.skeleton
+			for bone in rig.get_bone_count():
+				var a := rig.get_bone_pose(bone)
+				var b := reference.ragdoll.skeleton.get_bone_pose(bone)
+				peak_error = maxf(peak_error, a.origin.distance_to(b.origin))
+				for axis in 3:
+					peak_error = maxf(peak_error, a.basis[axis].distance_to(b.basis[axis]))
+	if peak_error > 0.00001 or peak_phase_error > 0.00001:
+		failures.append("The settled alert changed a bone or the playback clock")
+	print("LAB_SETTLED_ALERT baby=", baby, " tracks=", full.get_track_count(), "/", settled.get_track_count(),
+		" peak_error=", peak_error, " phase_error=", peak_phase_error)
 	lab.free()
 	await physics_frame
 
