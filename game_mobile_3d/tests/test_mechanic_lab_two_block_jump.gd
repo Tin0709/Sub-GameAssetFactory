@@ -24,10 +24,53 @@ func run() -> void:
 				await check_wall(lab, hz, 2.0, true, angle, distance, false)
 		await check_ledge(lab, hz, false)
 		await check_ledge(lab, hz, true)
+		await check_jump_layout(lab, hz)
 	Engine.physics_ticks_per_second = original_hz
 	print("TWO_BLOCK_JUMP checks=", checks, " failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
+
+func check_jump_layout(lab, hz: int) -> void:
+	var picker := lab.get_node("HUD/ArenaLayout") as OptionButton
+	var arena = lab.get_node("ArenaFixtures")
+	var player = lab.player
+	player._reset_map_actor_at(Vector3(0, 0.01, 0))
+	await tick(8)
+	if picker.item_count <= arena.JUMP_LAYOUT or picker.is_item_disabled(arena.JUMP_LAYOUT):
+		check(false, "The jump arena is available with the Lab stone tiles")
+		return
+	picker.select(arena.JUMP_LAYOUT)
+	picker.item_selected.emit(arena.JUMP_LAYOUT)
+	await tick(2)
+	var wall := arena.get_node_or_null("JumpWall/Collision") as CollisionShape3D
+	check(wall != null and wall.shape.size == Vector3(6, 2, 1)
+		and wall.global_position == Vector3(0, 1, 3.5), "The menu builds a full two-block wall")
+	var preset: Dictionary = lab._capture_tuning()
+	player.requested_direction = Vector2.DOWN
+	player.requested_run = true
+	for frame in hz:
+		await physics_frame
+		if player.position.z >= 1.7:
+			break
+	var distance: float = 3.0 - player.position.z
+	player.requested_jump = true
+	await physics_frame
+	player.requested_jump = false
+	var cleared := false
+	for frame in hz:
+		await physics_frame
+		if player.has_ground_support():
+			break
+		if player.position.z > 4.0 + player.get_node("BodyCollision").shape.radius:
+			cleared = true
+	player.requested_direction = Vector2.ZERO
+	print("MENU_WALL hz=", hz, " takeoff=", distance, " landing=", player.position)
+	check(cleared and player.has_ground_support() and absf(player.position.y) < 0.01,
+		"Running from the arena centre clears the far edge before landing")
+	check(lab._select_arena_layout(arena.STEP_LAYOUT) and player.auto_step_enabled
+		and not arena.has_node("JumpWall"), "Switching back keeps the one-block platform")
+	check(lab._apply_tuning(preset) and arena.has_node("JumpWall"), "Reload the jump arena preset")
+	check(lab._select_arena_layout(0) and arena.get_child_count() == 0, "Remove all arena obstacles")
 
 func check_arc(lab, hz: int, ceiling: bool) -> void:
 	var player = lab.player
