@@ -610,6 +610,10 @@ func _ready() -> void:
 		ragdoll.prepare_source_joints()
 		ragdoll.prepare_pose_correction()
 		ragdoll.prepare_skin_interpolation()
+		# The living skeleton supplies pose history. Its six inactive physics
+		# bodies have no collision layers and need not follow every stride.
+		if prepared != null and ragdoll.simulator.transform == Transform3D.IDENTITY:
+			ragdoll.simulator.top_level = true
 		if animation.has_animation(ActionsStuff.MOVE):
 			animation.animation_started.connect(_invalidate_stationary_gait)
 			animation.caches_cleared.connect(_invalidate_stationary_gait)
@@ -2934,6 +2938,11 @@ func _update_death(delta: float) -> void:
 	var source_rig := not ragdoll.source_joints.is_empty()
 	if not ragdoll.running:
 		var lab_floor := is_instance_valid(_corpse_floor)
+		if lab_floor and ragdoll.simulator.top_level:
+			# Reattach before enabling contacts. Godot will populate the
+			# bone transforms from the current pose and reset interpolation.
+			ragdoll.simulator.top_level = false
+			ragdoll.simulator.transform = Transform3D.IDENTITY
 		ragdoll.prepare_handoff_samples(delta, lab_floor)
 		ragdoll.only_lab_floor = lab_floor and get_parent().has_only_lab_floor(_corpse_floor)
 		ragdoll.reconcile_attack_shoulders = lab_floor and source_rig \
