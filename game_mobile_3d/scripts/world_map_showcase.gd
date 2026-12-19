@@ -743,6 +743,7 @@ func setup(world:Node3D)->void:
 			forest_moss = moss
 			moss.name = "ForestLedgeMoss"
 			level.add_child(moss)
+			level.geometry.register_cliff_foliage(forest_moss.material)
 		else:
 			moss.free()
 	if not level.forest_understory_placements.is_empty():
@@ -753,6 +754,8 @@ func setup(world:Node3D)->void:
 			forest_understory = understory
 			understory.name = "ForestUnderstory"
 			level.add_child(understory)
+			for material in forest_understory.materials:
+				level.geometry.register_cliff_foliage(material)
 		else:
 			understory.free()
 	if not level.forest_wall_vine_placements.is_empty():
@@ -762,6 +765,7 @@ func setup(world:Node3D)->void:
 			forest_wall_vines.name = "ForestWallVines"
 			level.add_child(forest_wall_vines)
 			for material: ShaderMaterial in forest_wall_vines.materials:
+				level.geometry.register_cliff_foliage(material)
 				material.set_shader_parameter("travelling_breeze", level.look.travelling_breeze)
 				level.look.wind_materials.append(material)
 		else:
