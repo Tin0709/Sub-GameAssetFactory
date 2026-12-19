@@ -122,16 +122,43 @@ func _display_offset(label: String) -> Transform3D:
 	var factor := MD2_HEIGHT * float(SPAN_RATIOS[label]) / size[size.max_axis_index()]
 	return Transform3D(Basis.from_scale(Vector3.ONE * factor), HAND_PIVOT * (1.0 - factor))
 
-func setup(lab, label: String) -> bool:
+# Hold the standard material variant until the GLB owns it. Texture contents
+# do not change the shader, so use an existing icon instead of loading five GLBs.
+static func prepare_surface(icon_texture: Texture2D) -> StandardMaterial3D:
+	if icon_texture == null:
+		return null
+	var material := StandardMaterial3D.new()
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	material.albedo_texture = icon_texture
+	material.metallic_texture = icon_texture
+	material.roughness_texture = icon_texture
+	material.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	material.metallic = 1.0
+	material.get_rid()
+	return material
+
+static func prepare_motion(rig: Skeleton3D, catalog: Dictionary) -> Motion:
+	if catalog.is_empty():
+		return null
+	var folder := library().path_join("MechanicLab")
+	var poses := Source.verified_path(folder, "poses.bin", catalog.sha256["poses.bin"])
+	var upper := Source.verified_path(folder, "Idle/upper.bin", UPPER_HASH)
+	var bank := Motion.new()
+	if poses.is_empty() or not bank.setup(rig, catalog, poses, upper):
+		return null
+	return bank
+
+func setup(lab, label: String, prepared: Motion = null, mist: StandardMaterial3D = null) -> bool:
 	var folder := library().path_join("MechanicLab")
 	profile = manifest()
 	_audio = lab.get_node("CombatAudio")
 	_arena_floor = lab.get_node("Ground")
 	if profile.is_empty() or not field.load_catalog(folder):
 		return false
-	var poses := Source.verified_path(folder, "poses.bin", profile.sha256["poses.bin"])
-	var upper := Source.verified_path(folder, "Idle/upper.bin", UPPER_HASH)
-	if poses.is_empty() or not motion.setup(lab.player.skeleton, profile, poses, upper) or not prepare_model(label):
+	motion = prepared if prepared != null and prepared.rig == lab.player.skeleton else prepare_motion(lab.player.skeleton, profile)
+	if motion == null or not prepare_model(label):
 		return false
 	profile.merge(SHARED)
 	var actor = lab.player
@@ -149,7 +176,7 @@ func setup(lab, label: String) -> bool:
 		max_trails = maxi(max_trails, int(entry.rays))
 	fx = FieldFX.new()
 	add_child(fx)
-	fx.setup(lab.camera, max_trails, actor, mesh_index)
+	fx.setup(lab.camera, max_trails, actor, mesh_index, mist)
 	_audio.prepare_casings(folder)
 	fx.casing_landed.connect(lab._on_casing_landed)
 	reload_visual = ReloadVisual.new()

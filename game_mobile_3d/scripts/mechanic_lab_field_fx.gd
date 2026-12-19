@@ -119,7 +119,15 @@ static func _ribbon_mesh() -> ArrayMesh:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arrays)
 	return mesh
 
-func setup(camera: Camera3D, count: int, player: Node, mesh_index: int) -> void:
+static func smoke_material() -> StandardMaterial3D:
+	var mist := StandardMaterial3D.new()
+	mist.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mist.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mist.vertex_color_use_as_albedo = true
+	mist.render_priority = -1
+	return mist
+
+func setup(camera: Camera3D, count: int, player: Node, mesh_index: int, mist: StandardMaterial3D = null) -> void:
 	_camera = camera
 	_presenter = player.render_presenter
 	_mesh_index = mesh_index
@@ -138,13 +146,8 @@ func setup(camera: Camera3D, count: int, player: Node, mesh_index: int) -> void:
 	_ribbon_material.render_priority = 1
 	_ribbons = _batch(_ribbon_mesh(), GROUPS * count, false)
 	_ribbons.material_override = _ribbon_material
-	var mist := StandardMaterial3D.new()
-	mist.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mist.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mist.vertex_color_use_as_albedo = true
-	mist.render_priority = -1
 	var puff := BoxMesh.new()
-	puff.material = mist
+	puff.material = mist if mist != null else smoke_material()
 	_smoke = _batch(puff, GROUPS * 3, false, true)
 	for i in GROUPS:
 		_groups.append(PulseGroup.new())
