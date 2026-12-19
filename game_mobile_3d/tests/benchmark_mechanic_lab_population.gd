@@ -90,6 +90,7 @@ const FRAME_TRACE_COLUMNS := [
 	"refill_us", "refills", "contacts", "deaths", "physics_callbacks_us", "physics_remaining_us",
 	"process_interval_us", "camera_size_mm", "phase_draw_compiles", "phase_surface_compiles",
 	"reported_gpu_us", "reported_cpu_us",
+	"living_us", "corpse_us", "ai_us", "collision_us", "pose_us", "detour_us",
 ]
 const SOAK_SAMPLE_INTERVAL_SECONDS := 5
 const FIXED_TICK_SPAWN_DEADLINE := 0x7FFFFFFFFFFFFFFF
@@ -1419,6 +1420,19 @@ func record_frame_trace(now_us: int, frame_start_us: int) -> void:
 		frame_trace_values[offset + 19] = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE) - phase_surface_compiles
 		frame_trace_values[offset + 20] = roundi(RenderingServer.viewport_get_measured_render_time_gpu(viewport) * 1000.0)
 		frame_trace_values[offset + 21] = roundi(RenderingServer.viewport_get_measured_render_time_cpu(viewport) * 1000.0)
+		# Sum just the ticks in this frame. AI includes detours, and living
+		# actor time includes AI, movement and pose evaluation.
+		if ai_profile:
+			for step in range(living_ms.size() - ticks_in_frame, living_ms.size()):
+				frame_trace_values[offset + 22] += roundi(living_ms[step] * 1000.0)
+				frame_trace_values[offset + 23] += roundi(corpse_ms[step] * 1000.0)
+				frame_trace_values[offset + 24] += roundi(ai_ms[step] * 1000.0)
+				frame_trace_values[offset + 25] += roundi(collision_ms[step] * 1000.0)
+				frame_trace_values[offset + 26] += roundi(pose_ms[step] * 1000.0)
+				frame_trace_values[offset + 27] += roundi(detour_ms[step] * 1000.0)
+		else:
+			for column in range(22, 28):
+				frame_trace_values[offset + column] = -1
 	trace_camera_mm = -1
 	pre_draw_us = -1
 	post_draw_us = -1
@@ -1432,7 +1446,7 @@ func save_frame_trace() -> bool:
 	if file == null:
 		return false
 	var header := JSON.stringify({
-		"columns": FRAME_TRACE_COLUMNS, "fps_cap": Engine.max_fps,
+		"columns": FRAME_TRACE_COLUMNS, "fps_cap": Engine.max_fps, "ai_profile": ai_profile,
 		"physics_hz": Engine.physics_ticks_per_second,
 	})
 	if not file.store_string(header.trim_suffix("}") + ",\"rows\":["):
