@@ -110,7 +110,7 @@ func build(runtime: Dictionary, batch_sparse_vegetation: bool = false) -> void:
 		_build_chunk(chunk, chunks[chunk], batch_sparse_vegetation, sparse_tiles, cap_batches)
 	_finish_roof_caps(cap_batches)
 	for group: Dictionary in sparse_tiles.values():
-		_build_multimeshes(group.chunk, group.origin, group.kind, group.placements, group.mask, group.roots, vegetation_batches)
+		_build_multimeshes(group.chunk, group.origin, group.kind, group.placements, group.mask, group.roots, vegetation_batches, group.tree)
 	set_meta("terrain_triangles", terrain_triangles)
 	set_meta("terrain_face_area", terrain_face_area)
 	set_meta("placement_counts", placement_counts.duplicate())
@@ -422,6 +422,13 @@ func _clip_triangle(triangle: Array, height: float, keep_below: bool) -> Array:
 	return result
 
 
+func _in_tree_canopy(centre: Vector3) -> bool:
+	for box in tree_canopy_regions:
+		if box.has_volume() and box.is_finite() and box.has_point(centre):
+			return true
+	return false
+
+
 func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: bool, sparse_tiles: Dictionary, cap_batches: Dictionary) -> void:
 	var origin := Vector3(chunk.x * CHUNK_SIZE, 0, chunk.y * CHUNK_SIZE)
 	var builders: Dictionary = {}
@@ -438,9 +445,13 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: 
 				_collect_roof_caps(cap_batches, cell, entry, placement + origin)
 		else:
 			var mask := _leaf_contact_mask(cell, entry) if entry.category == "leaf" else -1
-			var group := "%s:%d" % [kind, mask]
+			var tree := false
+			if entry.category == "leaf" and not tree_canopy_regions.is_empty():
+				var centre := placement + origin + Vector3.UP * float(entry.height) * .5
+				tree = _in_tree_canopy(to_global(centre))
+			var group := "%s:%d" % [kind, mask] + (":tree" if tree else "")
 			if not plants.has(group):
-				plants[group] = {"kind": kind, "mask": mask, "placements": [], "roots": []}
+				plants[group] = {"kind": kind, "mask": mask, "placements": [], "roots": [], "tree": tree}
 			plants[group].placements.append(placement)
 			if entry.category == "leaf":
 				plants[group].roots.append(_leaf_cluster_roots[cell])
@@ -449,7 +460,7 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: 
 		if batch_sparse_vegetation and group.placements.size() <= SPARSE_PLANT_BATCH_MAX:
 			_queue_sparse_vegetation(sparse_tiles, chunk, origin, group)
 		else:
-			_build_multimeshes(chunk, origin, group.kind, group.placements, group.mask, group.roots, vegetation_batches)
+			_build_multimeshes(chunk, origin, group.kind, group.placements, group.mask, group.roots, vegetation_batches, group.tree)
 
 
 # The mesh builder culls internal faces. A cut at a ceiling seam can expose
@@ -500,7 +511,7 @@ func _queue_sparse_vegetation(tiles: Dictionary, chunk: Vector2i, origin: Vector
 	# Share a batch across a 2x2 chunk tile. Match the contact mask so every
 	# instance keeps the same exposed leaf faces and corresponding source meshes.
 	var tile := Vector2i(floori(chunk.x * .5), floori(chunk.y * .5))
-	var key := [tile, group.kind, group.mask]
+	var key := [tile, group.kind, group.mask, group.tree]
 	if not tiles.has(key):
 		group.chunk = chunk
 		group.origin = origin
@@ -624,7 +635,7 @@ func build_accent_planting(anchor: Vector2i, planting: Dictionary) -> void:
 			_build_multimeshes(anchor, origin, kind, positions, -1, [], accent_batches)
 
 
-func _build_multimeshes(chunk: Vector2i, origin: Vector3, kind: String, placements: Array, contact_mask: int, wind_roots: Array, batches: Array[MultiMeshInstance3D]) -> void:
+func _build_multimeshes(chunk: Vector2i, origin: Vector3, kind: String, placements: Array, contact_mask: int, wind_roots: Array, batches: Array[MultiMeshInstance3D], tree := false) -> void:
 	var part_index := 0
 	var parts: Array = _parts[kind] if contact_mask < 0 else _leaf_parts_for_contacts(kind, contact_mask)
 	for part: Dictionary in parts:
@@ -645,6 +656,8 @@ func _build_multimeshes(chunk: Vector2i, origin: Vector3, kind: String, placemen
 		visual.set_meta("source_part", part_index)
 		if contact_mask >= 0:
 			visual.set_meta("leaf_contact_mask", contact_mask)
+			if tree:
+				visual.set_meta("tree_canopy", true)
 		add_child(visual)
 		batches.append(visual)
 		part_index += 1
@@ -661,6 +674,7 @@ var _cutaway_weight := 1.
 var _cliff_foliage: Array[ShaderMaterial] = []
 var _cliff_opening := Vector4.ZERO
 var roof_regions: Array[RoofRevealRegion] = []
+var tree_canopy_regions: Array[AABB] = []
 var roof_caps: Dictionary[RoofRevealRegion, MeshInstance3D] = {}
 var _roof_leaves: Array[ShaderMaterial] = []
 var _roof: RoofRevealRegion

@@ -32,6 +32,9 @@ const CanopyPlayerCue = preload("res://scripts/world_map_canopy_player_cue.gd")
 @export var preview_overworld_player := false
 ## Optional per-floor roof masks. First matching interior wins.
 @export var roof_reveal_regions: Array[RoofRevealRegion] = []
+## Imported tree crowns in world metres. Leaf block centres inside these
+## boxes stay with the tree even when they overlap a roof reveal region.
+@export var tree_canopy_regions: Array[AABB] = []
 ## Optional ground-level sky coverage baked from the selected block layout.
 @export var near_wall_coverage: Texture2D
 @export var near_wall_layout_sha256 := ""
@@ -263,6 +266,8 @@ func _ready() -> void:
 	add_child(geometry)
 	var batch_sparse_vegetation := _uses_portable_biome() and RenderingServer.get_current_rendering_method() == "mobile"
 	geometry.roof_regions = roof_reveal_regions
+	if _uses_portable_biome():
+		geometry.tree_canopy_regions = tree_canopy_regions
 	geometry.build(runtime, batch_sparse_vegetation)
 	if not geometry.build_errors.is_empty():
 		abort_map("World Map asset/geometry error: "+str(geometry.build_errors));return

@@ -20,6 +20,10 @@ uniform vec4 albedo_tint : source_color = vec4(1.0);
 // Focus and opening radius in world units, independent of the night lamp.
 uniform vec4 leaf_opening = vec4(0.0);
 varying vec3 leaf_focus_view;
+#ifdef GAF_GROVE_PLAYER_CUE
+stencil_mode write, compare_always, 122;
+uniform float tree_cue = 0.0;
+#endif
 #ifdef GAF_LEAF_ROOF
 #include "res://materials/world_map_roof_opening.gdshaderinc"
 #endif
@@ -94,6 +98,9 @@ void fragment() {
 		float height = clamp(offset.y / max(up_view.y, 0.01), -0.48, 0.60);
 		offset -= up_view * height;
 		float radius = leaf_opening.w * smoothstep(0.02, 0.35, offset.z);
+		#ifdef GAF_GROVE_PLAYER_CUE
+		radius *= 1.0 - tree_cue;
+#endif
 		float r2 = radius * radius;
 		// Equal bias keeps the centre fully covered when the leaf is behind the player.
 		source.a *= smoothstep(0.5 * r2, r2 + 0.00001, dot(offset.xy, offset.xy) + 0.00001);
