@@ -1031,10 +1031,10 @@ func check_corpse_expiry_budget(group: Node) -> void:
 	lab._set_combat_audio(false)
 	lab.player.set_physics_process(false)
 	var budget: int = group.CORPSE_RELEASES_PER_FRAME
-	var count := budget + 12
+	var count := COUNT
 	var removed_by_frame: Dictionary[int, int] = {}
 	for i in count:
-		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, i % 5 == 0):
+		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), false, i % 5 == 0, i % 5 == 1):
 			failures.append("The expiry fixture needs a complete mixed crowd")
 			return
 	for i in 75:
@@ -1060,13 +1060,19 @@ func check_corpse_expiry_budget(group: Node) -> void:
 			var stopped := not zombie.ragdoll.running and not zombie.ragdoll.simulator.is_simulating_physics()
 			var collision_disabled := zombie.ragdoll.bodies.values().all(func(body: PhysicalBone3D):
 				return PhysicsServer3D.body_get_collision_layer(body.get_rid()) == 0)
-			inactive += int(not zombie.visible and stopped and collision_disabled)
+			inactive += int(not zombie.visible and stopped and collision_disabled
+				and not zombie.is_processing() and not zombie.is_physics_processing())
 	if queued != budget or inactive != count - budget:
 		failures.append("Expiry must free at most %d actors now and hide and deactivate the rest (%d queued, %d inactive)"
 			% [budget, queued, inactive])
-	for i in 24:
-		await physics_frame
-	if group.get_child_count() != 0 or removed_by_frame.is_empty() or int(removed_by_frame.values().max()) > budget:
+	# At 30 FPS multiple physics steps can share one destruction budget.
+	var expected_batches := ceili(float(count) / budget)
+	for i in expected_batches * 3 + 2:
+		await process_frame
+		if group.get_child_count() == 0:
+			break
+	if group.get_child_count() != 0 or not group._expired_corpses.is_empty() \
+			or removed_by_frame.size() != expected_batches or int(removed_by_frame.values().max()) > budget:
 		failures.append("The budget must cover every destruction frame and the queue must drain")
 	print("CROWD_EXPIRY queued=", queued, " inactive=", inactive, " removed_by_frame=", removed_by_frame)
 

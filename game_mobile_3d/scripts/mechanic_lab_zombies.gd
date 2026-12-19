@@ -77,7 +77,9 @@ const GAP_REACH := Zombie.BABY_SPEED * 0.5 * Zombie.ActionsStuff.STRIDE_SECONDS 
 const GAP_CELL_SIZE := GAP_REACH / 2.0
 const LEDGE_OVERLAP_TOLERANCE := 0.025
 const MIXED_CROWD_BABY_INTERVAL := 5
-const CORPSE_RELEASES_PER_FRAME := 24
+# Bound tree teardown independently of physics catch-up. A 25-kill burst
+# drains in three process frames, while expired bodies stop immediately.
+const CORPSE_RELEASES_PER_FRAME := 10
 # DT_MeleePropertyDefinition: Sabre_1 through Sabre_3.
 const SABRE_STRIKES := [
 	{
