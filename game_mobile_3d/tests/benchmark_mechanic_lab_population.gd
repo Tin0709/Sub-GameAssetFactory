@@ -182,6 +182,7 @@ var viewport_begin_marker := ""
 var viewport_end_marker := ""
 var last_timestamp_frame := -1
 var matched_viewports := 0
+var traced_draws := 0
 var trace_camera_mm := -1
 var pre_draw_us := -1
 var post_draw_us := -1
@@ -531,10 +532,20 @@ func run() -> void:
 				break
 		if not failures.is_empty():
 			break
+	if trace_device != null:
+		# Finish the last in-flight draws outside the timed phases. Missing
+		# timestamps must not hang a run or trigger a blocking device sync.
+		if phase.is_empty() and failures.is_empty():
+			for i in mini(8, trace_device.get_frame_delay() + 1):
+				if matched_viewports >= traced_draws:
+					break
+				await RenderingServer.frame_post_draw
+				_read_viewport_trace()
+		print("POPULATION_VIEWPORT ", JSON.stringify({"draws": traced_draws, "matched": matched_viewports}))
+		if matched_viewports == 0:
+			failures.append("No root viewport timestamps matched the recorded draws")
 	if not frame_trace_path.is_empty() and not save_frame_trace():
 		failures.append("Could not save frame trace to " + frame_trace_path)
-	if trace_device != null and matched_viewports == 0:
-		failures.append("No root viewport timestamps matched the recorded draws")
 	await release_lab(audio_enabled)
 	record_soak_boundary("after_release")
 	OS.remove_logger(runtime_errors)
@@ -1533,6 +1544,7 @@ func record_frame_trace(now_us: int, frame_start_us: int) -> void:
 			for column in range(22, DRAW_START_COLUMN):
 				frame_trace_values[offset + column] = -1
 		frame_trace_values[offset + DRAW_START_COLUMN] = pre_draw_us if draw_measured else -1
+		traced_draws += int(draw_measured)
 		for column in range(DRAW_START_COLUMN + 1, FRAME_TRACE_COLUMNS.size()):
 			frame_trace_values[offset + column] = -1
 	if trace_device != null:
@@ -1594,7 +1606,7 @@ func save_frame_trace() -> bool:
 		return false
 	var header := JSON.stringify({
 		"columns": FRAME_TRACE_COLUMNS, "fps_cap": Engine.max_fps, "ai_profile": ai_profile,
-		"viewport_trace": trace_device != null, "matched_viewports": matched_viewports,
+		"viewport_trace": trace_device != null, "matched_viewports": matched_viewports, "traced_draws": traced_draws,
 		"physics_hz": Engine.physics_ticks_per_second, "late_draw_trial": late_draw_trial,
 	})
 	if not file.store_string(header.trim_suffix("}") + ",\"rows\":["):
