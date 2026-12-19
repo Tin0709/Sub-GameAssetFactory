@@ -384,37 +384,40 @@ func check_moving_pose_history(lab, group, crowd := false) -> void:
 		launch_matches = (launch_matches and inherited.get("linear", Vector3.INF).is_equal_approx(expected_velocity[name]))
 	check(launch_matches and expected_velocity.get("Chest", Vector3.ZERO).length() > 1.0,
 		"The first death tick inherits the actual moving pose without snapping")
-	if crowd:
-		await ticks(2)
-		check(ragdoll.only_lab_floor and ragdoll._anchor_terrain_bounds.size() == 1,
-			"The flying rig starts over the verified open floor")
-		var parked := group.get_child(-2) as ZOMBIE
-		check(parked.ragdoll.simulator.top_level, "The crowd threshold parks a dormant rig")
-		var wall := StaticBody3D.new()
-		var collision := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(0.4, 6.0, 8.0)
-		collision.shape = box
-		wall.add_child(collision)
-		wall.position = dormant_chest.global_position + Vector3.RIGHT * 1.9
-		lab.add_child(wall)
-		check(not parked.ragdoll.simulator.top_level, "New terrain restores the dormant rig")
-		await ticks(2)
-		check(not ragdoll.only_lab_floor, "New terrain invalidates open-floor correction during flight")
-		var hit_wall := false
-		for i in 24:
-			await physics_frame
-			var state := PhysicsServer3D.body_get_direct_state(dormant_chest.get_rid())
+	if not crowd:
+		zombie.free()
+		return
+	await ticks(2)
+	check(ragdoll.only_lab_floor and ragdoll._anchor_terrain_bounds.size() == 1,
+		"The flying rig starts over the verified open floor")
+	var parked := group.get_child(-2) as ZOMBIE
+	check(parked.ragdoll.simulator.top_level, "The crowd threshold parks a dormant rig")
+	var wall := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.4, 6.0, 8.0)
+	collision.shape = box
+	wall.add_child(collision)
+	wall.position = dormant_chest.global_position + Vector3.RIGHT * 1.9
+	lab.add_child(wall)
+	check(not parked.ragdoll.simulator.top_level, "New terrain restores the dormant rig")
+	await ticks(2)
+	check(not ragdoll.only_lab_floor, "New terrain invalidates open-floor correction during flight")
+	var hit_wall := false
+	var stayed_in_front := true
+	for i in 24:
+		await physics_frame
+		# A hand or shoulder can absorb the impact before the chest arrives.
+		for part: PhysicalBone3D in ragdoll.bodies.values():
+			var state := PhysicsServer3D.body_get_direct_state(part.get_rid())
+			stayed_in_front = stayed_in_front and state.transform.origin.x < wall.position.x
 			for j in state.get_contact_count():
 				if state.get_contact_collider_object(j) == wall:
 					hit_wall = true
-		check(hit_wall and dormant_chest.global_position.x < wall.position.x,
-			"The launched chest hits the new wall and stays on the approach side")
-		wall.free()
-		for actor in group.get_children():
-			actor.free()
-	else:
-		zombie.free()
+	check(hit_wall and stayed_in_front, "The launched rig hits the new wall without passing through")
+	wall.free()
+	for actor in group.get_children():
+		actor.free()
 
 func check_fresh_spawn_handoff(lab, group, living_ticks: int) -> void:
 	# Spawn before the living callbacks so each wait spans one full tick.
