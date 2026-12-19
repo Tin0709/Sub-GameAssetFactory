@@ -660,4 +660,12 @@ Thử xoay nhân vật lúc 7 giờ và 15 giờ. Shader tăng độ nhám ở v
 
 Map nhập có rig Overworld dùng `survivor_sky_wrap` của biome. Humid Woodland dùng 0,72. Meadow mặc định 0. Trong chế độ Đầy đủ, ánh bù dùng chung đường cong và thanh **Nắng hắt vào vùng râm**. Tắt **Ánh hắt từ nền** cũng tắt phần bù này. Hướng nắng và độ sáng môi trường được lấy sau khi áp dụng giờ và thời tiết. Không cần thêm dữ liệu bake.
 
-Thử Jade đến Reid lúc 7 giờ, xoay từ ngược nắng sang thuận nắng. So ở 16 giờ 30 rồi nhảy sang giữa trưa và ban đêm. Chỉ mặt da và mắt nghiêng khỏi nắng được bù theo độ sáng của trời. Phép xấp xỉ hướng này chưa đo riêng lượng trời nhìn thấy từ mỗi điểm dưới mái. Forest tiếp tục dùng trường ánh sáng theo vị trí của Forest.
+Thử Jade đến Reid lúc 7 giờ, xoay từ ngược nắng sang thuận nắng. So ở 16 giờ 30 rồi nhảy sang giữa trưa và ban đêm. Chỉ mặt da và mắt nghiêng khỏi nắng được bù theo độ sáng của trời. Forest tiếp tục dùng trường ánh sáng theo vị trí của Forest.
+
+Trên map nhập, `survivor_sky_cover` giới hạn mức giảm của riêng ánh bù này dưới mái. Humid Woodland giảm tối đa 80%, Meadow để 0. Năm tia từ độ cao 1,65 m ước lượng phần trời bị địa hình đặc che trên lưới nửa khối. Tán lá và vật thể ngoài lưới chưa được xét. Game lấy mẫu lại sau mỗi 0,2 m và nội suy khi chạy qua mép mái. Dịch chuyển xa lấy mẫu lại ngay. Không cần bake riêng.
+
+### Giữ nhân vật dễ nhìn khi đi dưới mái
+
+Camera trực giao kiểm tra cả vai và tầm mắt. Khi di chuyển, game kiểm tra thêm điểm mà mắt sắp đến trong thời gian làm mờ vật cản, tối đa một mét. Chỉ vùng hiển thị trước nhân vật mờ đi. Mái vẫn chắn ánh trời và đổ bóng. Mỗi lần dựng map, hệ thống xác định độ cao lớn nhất của địa hình đặc để kết thúc sớm các tia đi lên.
+
+Chạy `res://tests/validate_world_map_terrain_reveal.gd` rồi kiểm tra trên map có cầu. Chạy tới mép cầu, quay lại và dừng sát mép. Mái cần mờ trước khi che mắt, hiện lại sau khi đầu đã ra ngoài và không làm sáng mặt đột ngột. Thử góc gần và góc gameplay lúc 07:00, 12:00, 16:30, 19:30 và 22:00.
