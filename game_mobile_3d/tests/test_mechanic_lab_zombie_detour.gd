@@ -2279,6 +2279,14 @@ func check_compound_blocker_release(baby: bool) -> void:
 	var woke := not follower._wait_for_walk_retry(destination)
 	if not tracked or not waited or not woke:
 		failures.append("Moving the secondary peer in a compound contact must wake an off-schedule retry (baby: %s)" % baby)
+	# The slide still owns the old object IDs if a peer disappears before
+	# the contact list is read again. Keep the survivor, in either order.
+	var survivor := left if release == right else right
+	release.free()
+	follower._update_walk_blocker(destination)
+	if follower._blocking_zombie_id != survivor.get_instance_id() or follower._blocking_peer_id != 0 \
+			or not follower._other_walk_blockers.is_empty() or follower._repeated_blocking_pair:
+		failures.append("A stale contact ID must leave just the surviving blocker (baby: %s)" % baby)
 	print("LAB_COMPOUND_BLOCKER baby=", baby, " tracked=", tracked, " waited=", waited, " woke=", woke)
 	lab.free()
 	await physics_frame
@@ -2381,6 +2389,20 @@ func check_packed_blocker_release(baby: bool) -> void:
 	follower._crowd_slot = Engine.get_physics_frames() + 2 * stride
 	if follower._wait_for_walk_retry(destination):
 		failures.append("A stable pack must still retry on its next staggered slot")
+	# Re-read the same compound result as peers die in the same physics
+	# tick. A repeated contact must not occupy both slots of the pair.
+	var first := instance_from_id(follower._blocking_zombie_id) as ZOMBIE
+	if first == null:
+		failures.append("The pack must still have a primary contact")
+	else:
+		first.collision_layer = 0
+		follower._update_walk_blocker(destination)
+		var remaining := [follower._blocking_zombie_id, follower._blocking_peer_id]
+		for peer in actors:
+			if remaining.has(peer.get_instance_id()) != (peer != first):
+				failures.append("The pair must contain each remaining peer exactly once")
+		if not follower._other_walk_blockers.is_empty() or follower._packed_repeats != 0:
+			failures.append("Shrinking a pack into a pair must clear the previous pack's retry history")
 	print("PACKED_BLOCKER baby=", baby, " waited=", waited, " releases=", releases, " disabled=", disabled, " scheduled=", scheduled)
 	lab.free()
 	await physics_frame

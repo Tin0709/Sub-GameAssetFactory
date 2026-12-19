@@ -8,6 +8,8 @@ uniform sampler2D spruce_leaf_gap_mask : filter_nearest, repeat_disable;
 #ifdef GAF_GROVE_PLAYER_CUE
 stencil_mode write, compare_always, 122;
 uniform float player_cue_weight = 0.0;
+uniform float trunk_reveal = 0.0;
+varying flat vec2 trunk_band;
 // Opening progress, user silhouette strength, biome transition mix.
 uniform vec3 player_cue_transition = vec3(0.0);
 #endif
@@ -47,6 +49,8 @@ uniform float source_leaf_hue = 0.0;
 uniform float source_leaf_tint_mix = 0.0;
 instance uniform bool source_leaf_mask = false;
 instance uniform int source_crown_mask_base = -1;
+// Retain the instance slot when switching between cue and non-cue variants.
+instance uniform float trunk_width = 0.0;
 uniform sampler2D source_crown_weights : filter_nearest, repeat_disable;
 uniform sampler2D source_crown_pattern : filter_linear, repeat_enable;
 uniform vec2 source_crown_wind = vec2(0.0);
@@ -65,6 +69,25 @@ varying vec3 grove_world;
 #endif
 
 void vertex() {
+#ifdef GAF_GROVE_PLAYER_CUE
+	// Local XZ bounds of the source trunk are [-width, 0]. Use the base,
+	// independent of leaf wind, so the crown never hangs over a missing trunk.
+	trunk_band = vec2(0.0, 1.0);
+	if (trunk_width > 0.0 && trunk_reveal > 0.0 && player_cue_weight > 0.0 && reveal_player) {
+		float half_width = trunk_width * 0.5;
+		vec3 base = (MODELVIEW_MATRIX * vec4(-half_width, 0.0, -half_width, 1.0)).xyz - player_view;
+		float reach = 0.65 * trunk_width * length(MODEL_MATRIX[0].xyz);
+		float across = 1.0 - smoothstep(reach + 0.05, reach + 0.94, abs(base.x));
+		// Test the base in the ground plane. A high crown behind the player
+		// can have positive view depth even when its trunk is not in front.
+		vec3 up = VIEW_MATRIX[1].xyz;
+		float forward = dot(base, normalize(vec3(0.0, -up.z, up.y)));
+		float near_tree = smoothstep(0.20, 0.90, forward) * (1.0 - smoothstep(4.5, 6.8, forward));
+		float height_gate = smoothstep(0.72, 1.20, -base.y) * (1.0 - smoothstep(3.65, 4.90, -base.y));
+		trunk_band = vec2(across * near_tree * height_gate * trunk_reveal * player_cue_weight,
+			clamp(-base.y + 0.16, 1.35, 4.0));
+	}
+#endif
 	source_leaf_red = 0.0;
 	if (source_leaf_mask && source_leaf_tint_mix > 0.0) {
 		source_leaf_red = texelFetch(source_leaf_weights, ivec2(VERTEX_ID, 0), 0).r;
@@ -239,7 +262,17 @@ void fragment() {
 			albedo = gaf_leaf_color(albedo, source_leaf_hue, source_leaf_red * source_leaf_tint_mix);
 		}
 	}
-	if (distance_to_player < 0.80) {
+	bool opening = distance_to_player < 0.80;
+#ifdef GAF_GROVE_PLAYER_CUE
+	float tree_open = 0.0;
+	if (trunk_band.x > 0.0) {
+		vec3 delta = VERTEX - player_view;
+		float taper = clamp((delta.y + trunk_band.y) / (trunk_band.y - 0.88), 0.0, 1.0);
+		tree_open = trunk_band.x * taper * smoothstep(0.02, 0.24, delta.z);
+		opening = opening || tree_open > 0.0;
+	}
+#endif
+	if (opening) {
 		float opacity = smoothstep(0.35, 0.80, distance_to_player);
 #ifdef GAF_GROVE_PLAYER_CUE
 		float uniform_fade = mix(opacity, 1.0, player_cue_weight);
@@ -260,6 +293,7 @@ void fragment() {
 		} else {
 			opacity = uniform_fade;
 		}
+		opacity = min(opacity, 1.0 - tree_open);
 #endif
 		float threshold = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
 #ifdef GAF_GROVE_REVEAL_COVERAGE

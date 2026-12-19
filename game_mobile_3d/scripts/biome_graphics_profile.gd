@@ -81,6 +81,7 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var canopy_cue_zoom_fade := Vector2(22., 36.)
 ## Reveal progressively from the head during the existing noon handoff.
 @export_range(0., 1., .01) var canopy_cue_transition := 0.
+@export_range(0., 1., .01) var trunk_reveal := 0.
 ## Shading on the covered silhouette only. Time is normalized to one day.
 @export var canopy_cue_shape_by_hour: Curve
 ## Night silhouette gradient from feet to head. Same normalized clock as day shape.

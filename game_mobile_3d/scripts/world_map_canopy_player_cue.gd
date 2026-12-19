@@ -110,8 +110,10 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 		var blend: float = level.showcase.canopy_cue_transition_weight()
 		if blend > 0.0:
 			transition = Vector3(opening, strength, blend)
-	if is_instance_valid(level.grove) and (target != weight or level.grove.player_cue_transition != transition):
-		level.grove.set_player_cue_weight(target, transition)
+	if is_instance_valid(level.grove):
+		var reveal: float = level.showcase.trunk_reveal_weight() if configured and target > 0.0 else 0.0
+		if target != weight or level.grove.player_cue_transition != transition or level.grove.trunk_reveal != reveal:
+			level.grove.set_player_cue_weight(target, transition, reveal)
 	var tone := day_tone if target > 0.0 else 0.0
 	var clarity_target := clarity if target > 0.0 else 0.0
 	var shape_target := shape if target > 0.0 else 0.0

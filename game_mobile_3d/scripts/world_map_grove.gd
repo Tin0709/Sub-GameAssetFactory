@@ -94,6 +94,7 @@ var _appearance := ShaderMaterial.new()
 var _canopy_appearance := ShaderMaterial.new()
 var player_cue_weight := 0.0
 var player_cue_transition := Vector3.ZERO
+var trunk_reveal := 0.0
 var crown_ambient_depth := 0.0
 var canopy_direct := Vector4.ZERO
 var _canopy_direct_height := Vector2(0., 1.)
@@ -291,7 +292,7 @@ func _place_source_spruce(level: Node3D, assets: Array[Node3D], rows: Array, ima
 		for visual: MeshInstance3D in meshes:
 			visual.position += Vector3(width * .5, 0., width * .5)
 			var caster := _split_shadow(visual, _spruce_appearance, _spruce_shadow)
-			_bind_crown_wind(visual, caster)
+			_bind_crown_wind(visual, caster, width)
 			_spruce_casters.append(caster)
 		var shape := BoxShape3D.new()
 		shape.size = Vector3(width, 3.4, width)
@@ -415,6 +416,8 @@ func place_additional_spruce(source: Node3D, position_world: Vector3,
 		mesh.set_instance_shader_parameter("source_crown_mask_base", original.get_instance_shader_parameter("source_crown_mask_base"))
 		if original in _spruce_casters:
 			casters.append(mesh)
+		else:
+			mesh.set_instance_shader_parameter("trunk_width", original.get_instance_shader_parameter("trunk_width"))
 	_spruce_casters.append_array(casters)
 	var trunk := tree.get_node("Trunk") as StaticBody3D
 	trunk.collision_layer = 1 if spruce_visible() else 0
@@ -473,10 +476,11 @@ func _load_source_crown_wind(root: String) -> void:
 func source_crown_wind_available() -> bool:
 	return _source_crown_pattern != null
 
-func _bind_crown_wind(visual: MeshInstance3D, caster: MeshInstance3D) -> void:
+func _bind_crown_wind(visual: MeshInstance3D, caster: MeshInstance3D, width := 1.0) -> void:
 	var base: int = visual.mesh.get_meta("source_crown_mask_base", -1)
 	if base < 0:
 		return
+	visual.set_instance_shader_parameter("trunk_width", width)
 	for mesh: MeshInstance3D in [visual, caster]:
 		mesh.set_instance_shader_parameter("source_crown_mask_base", base)
 		mesh.extra_cull_margin = maxf(mesh.extra_cull_margin, CrownWind.CULL_MARGIN)
@@ -746,8 +750,10 @@ func publish_cloud_shape(shape: Vector4) -> void:
 func _bind_player_cue(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("player_cue_weight", player_cue_weight)
 	material.set_shader_parameter("player_cue_transition", player_cue_transition)
+	material.set_shader_parameter("trunk_reveal", trunk_reveal)
 
-func set_player_cue_weight(value: float, transition := Vector3.ZERO) -> void:
+func set_player_cue_weight(value: float, transition := Vector3.ZERO, reveal := 0.0) -> void:
+	trunk_reveal = reveal
 	player_cue_weight = value
 	player_cue_transition = transition
 	for material: ShaderMaterial in [_appearance, _canopy_appearance, _spruce_appearance]:

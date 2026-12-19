@@ -292,6 +292,7 @@ day_grass_sunlight_stability = 0.5
 daylight_canopy_cue_opacity = 0.75
 canopy_cue_night_by_hour = SubResource("CanopyCueNight")
 canopy_cue_transition = 1.0
+trunk_reveal = 1.0
 canopy_cue_shape_by_hour = SubResource("CanopyCueShape")
 canopy_cue_tint = Vector3(1.9, 1.03, 0.68)
 canopy_cue_tint_by_hour = SubResource("CanopyCueTint")
