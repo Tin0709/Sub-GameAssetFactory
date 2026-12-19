@@ -610,9 +610,11 @@ func _ready() -> void:
 		ragdoll.prepare_source_joints()
 		ragdoll.prepare_pose_correction()
 		ragdoll.prepare_skin_interpolation()
-		# The living skeleton supplies pose history. Its six inactive physics
-		# bodies have no collision layers and need not follow every stride.
-		if prepared != null and ragdoll.simulator.transform == Transform3D.IDENTITY:
+		# Save six dormant body updates per stride in open crowds only.
+		# Changing broad-phase order near walls can alter the landing solve.
+		if prepared != null and get_parent().has_living_crowd \
+				and get_parent().has_only_lab_floor(_corpse_floor) \
+				and ragdoll.simulator.transform == Transform3D.IDENTITY:
 			ragdoll.simulator.top_level = true
 		if animation.has_animation(ActionsStuff.MOVE):
 			animation.animation_started.connect(_invalidate_stationary_gait)
@@ -2915,6 +2917,11 @@ func show_hit_flash(flash_peak: float) -> void:
 	_flash_pending = true
 	set_process(true)
 
+func restore_lab_simulator() -> void:
+	if ragdoll != null and ragdoll.simulator != null and ragdoll.simulator.top_level:
+		ragdoll.simulator.top_level = false
+		ragdoll.simulator.transform = Transform3D.IDENTITY
+
 func _update_death(delta: float) -> void:
 	_corpse_age += delta
 	if _corpse_age >= corpse_lifetime - 0.00001:
@@ -2938,11 +2945,8 @@ func _update_death(delta: float) -> void:
 	var source_rig := not ragdoll.source_joints.is_empty()
 	if not ragdoll.running:
 		var lab_floor := is_instance_valid(_corpse_floor)
-		if lab_floor and ragdoll.simulator.top_level:
-			# Reattach before enabling contacts. Godot will populate the
-			# bone transforms from the current pose and reset interpolation.
-			ragdoll.simulator.top_level = false
-			ragdoll.simulator.transform = Transform3D.IDENTITY
+		if lab_floor:
+			restore_lab_simulator()
 		ragdoll.prepare_handoff_samples(delta, lab_floor)
 		ragdoll.only_lab_floor = lab_floor and get_parent().has_only_lab_floor(_corpse_floor)
 		ragdoll.reconcile_attack_shoulders = lab_floor and source_rig \

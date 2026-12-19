@@ -660,6 +660,13 @@ func _note_sight_geometry(node: Node) -> void:
 				and (node is CollisionShape3D or node is CollisionPolygon3D)):
 		# Any extra body may become an obstacle, even if it is disabled now.
 		_sight_floor = null
+		_restore_lab_simulators()
+
+func _restore_lab_simulators() -> void:
+	# Obstacles can appear after the crowd has spawned on an open floor.
+	for actor in get_children():
+		if actor is Zombie and actor.health > 0:
+			actor.restore_lab_simulator()
 
 func has_verified_lab_floor(floor: CollisionShape3D) -> bool:
 	return floor != null and _sight_floor == floor \
@@ -674,6 +681,8 @@ func set_lab_spawn_obstacles(bounds: Array[AABB], walls: Array[Node]) -> void:
 		_spawn_obstacles.append(box.grow(SPACING * 0.5))
 	_last_spawn_search = null
 	_sight_walls = walls
+	if not walls.is_empty():
+		_restore_lab_simulators()
 	_watch_lab_sight_geometry()
 
 func clear_sight_above_open_floor(ray_bottom: float) -> bool:
