@@ -2365,7 +2365,9 @@ func check_compound_detour() -> void:
 	var depth := -3.0 + sqrt(touching * touching - gap * gap) + 0.006
 	left.position = Vector3(-gap, 0.00094, depth)
 	right.position = Vector3(gap, 0.00094, depth)
-	follower.position = Vector3(0.0, 0.00094, -3.0)
+	# Break the equal-distance tie by a fraction of the contact margin.
+	# Otherwise the solver can return the right peer twice and omit the left.
+	follower.position = Vector3(0.0002, 0.00094, -3.0)
 	wall.position = Vector3(0.84, 0.35, -3.4)
 	for body: CollisionObject3D in [wall, left, right, follower]:
 		PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, body.global_transform)
@@ -2378,18 +2380,20 @@ func check_compound_detour() -> void:
 	await physics_frame
 	while Engine.get_physics_frames() % 8 != 0:
 		await physics_frame
-	follower.velocity = Vector3(0.0, -3.0, follower._chase_speed)
+	follower.velocity = Vector3(0.0, -10.0, follower._chase_speed)
 	follower.move_and_slide()
 	await physics_frame
-	follower.velocity = Vector3(0.0, -3.0, follower._chase_speed)
+	follower.velocity = Vector3(0.0, -10.0, follower._chase_speed)
 	follower.move_and_slide()
+	var primary_peer := false
 	var secondary_peer := false
 	for i in follower.get_slide_collision_count():
 		var slide := follower.get_slide_collision(i)
+		primary_peer = primary_peer or slide.get_collider(0) == left
 		for contact in range(1, slide.get_collision_count()):
 			secondary_peer = secondary_peer or slide.get_collider(contact) == left
-	if not secondary_peer:
-		failures.append("The chaser must touch the second blocking peer outside contact zero")
+	if primary_peer or not secondary_peer:
+		failures.append("The left blocker must be present exclusively in secondary contacts")
 	var offset: Vector3 = (lab.player.global_position - follower.global_position).slide(Vector3.UP)
 	follower._chase_stalled_seconds = ZOMBIE.LAB_WALL_STALL_TIME
 	var escape := follower._chase_detour_velocity(offset, offset.length(), follower._melee_approach,
