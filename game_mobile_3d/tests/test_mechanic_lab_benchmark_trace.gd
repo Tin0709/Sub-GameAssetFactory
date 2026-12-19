@@ -17,15 +17,27 @@ func run() -> void:
 	last_frame_us = phase_started_us - 5000
 	ProfiledZombie.living_us = 220
 	ProfiledZombie.collision_us = 55
+	ProfiledZombie.record_retry(2, 29, Vector3.ZERO, Vector3.BACK, true)
+	ProfiledZombie.record_retry(1, 12, Vector3.ZERO, Vector3.BACK, false)
 	sample_physics_tail()
 	ProfiledZombie.living_us = 185
 	ProfiledZombie.collision_us = 20
+	ProfiledZombie.record_retry(2, 14, Vector3.BACK * 0.002, Vector3.BACK, true)
 	sample_step()
 	sample_frame()
 	var living := FRAME_TRACE_COLUMNS.find("living_us")
 	var movement := FRAME_TRACE_COLUMNS.find("collision_us")
 	if frame_trace_values[living] != 405 or frame_trace_values[movement] != 75:
 		failures.append("Sum profile counters from both ticks once")
+	var retries := FRAME_TRACE_COLUMNS.find("retry_attempts")
+	var retry_cost := FRAME_TRACE_COLUMNS.find("retry_motion_us")
+	var pinned := FRAME_TRACE_COLUMNS.find("retry_pinned_us")
+	if frame_trace_values[retries] != 3 or frame_trace_values[retry_cost] != 55 or frame_trace_values[pinned] != 29:
+		failures.append("Count only unresolved retries moving under 1 mm as pinned")
+	var counts := ProfiledZombie.retry_counts()
+	if counts.pair.motion_us != 43 or counts.pair.still_blocked_under_1mm_us != 29 \
+			or counts.pair.forward_1mm != 1 or counts.single.no_longer_blocked != 1:
+		failures.append("Attribute retry cost and progress to the initial contact set")
 	var steps_column := FRAME_TRACE_COLUMNS.find("physics_ticks")
 	var physics_column := FRAME_TRACE_COLUMNS.find("physics_us")
 	if frame_trace_values[steps_column] != 2 or max_physics_ticks_per_frame != 2 or physics_window_ms.size() != 1:
@@ -46,9 +58,11 @@ func run() -> void:
 		failures.append("A phase starting after physics must not inherit any steps or time")
 	if frame_trace_values[next_row + living] != 0:
 		failures.append("No actor cost can carry across a phase change")
+	if frame_trace_values[next_row + pinned] != 0 or ProfiledZombie.retry_counts().pair.motion_us != 0:
+		failures.append("Clear retry times between phases")
 	ai_profile = false
 	sample_frame()
-	if frame_trace_values[2 * next_row + living] != -1:
+	if frame_trace_values[2 * next_row + living] != -1 or frame_trace_values[2 * next_row + pinned] != -1:
 		failures.append("Distinguish unprofiled from zero cost")
 	check_lead_frames()
 	check_slow_frames()
