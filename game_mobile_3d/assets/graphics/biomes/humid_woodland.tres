@@ -265,6 +265,7 @@ player_pool_scatter = 0.15
 night_leaf_lamp_shoulder_strength = 0.30
 leaf_opening_radius = 0.48
 tree_silhouette_strength = 1.0
+tree_silhouette_gain = 6.0
 lantern_terrain_shadow = 0.86
 actor_player_pool_return = 0.5
 survivor_lamp_wrap = 1.0

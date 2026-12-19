@@ -959,7 +959,7 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 			defines += "\n#define GAF_LEAF_ROOF"
 		if grove_coverage:
 			defines += "\n#define GAF_GROVE_REVEAL_COVERAGE"
-		if grove_cue:
+		if grove_cue and (not portable_leaf_lamp or preload("res://scripts/world_map_canopy_player_cue.gd").supported()):
 			defines += "\n#define GAF_GROVE_PLAYER_CUE"
 		if tree_sky:
 			defines += "\n#define GAF_WORLD_TREE_SKY"

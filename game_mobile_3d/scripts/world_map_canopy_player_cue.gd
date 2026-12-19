@@ -24,7 +24,7 @@ func set_alternate(appearance: Node3D, sources: Array[MeshInstance3D]) -> void:
 	_alternate = appearance
 	_alternate_sources = sources
 
-func supported() -> bool:
+static func supported() -> bool:
 	return RenderingServer.get_current_rendering_method() == "mobile" \
 		and RenderingServer.get_current_rendering_driver_name() in ["d3d12", "vulkan"]
 
@@ -50,6 +50,7 @@ func _behind_canopy(level: Node) -> bool:
 func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity_scale: float, shape: float = 0., night: float = 0.) -> void:
 	var target := 0.0
 	var opening := 0.0
+	var gain := 1.
 	# Keep the tree writer bound while the cue is configured, even when its Noon weight is zero.
 	var configured: bool = strength > 0.0 and available(level) and level.showcase.forest_active()
 	var imported: bool = level.biome_controller != null and level.look.has_tree_canopy()
@@ -57,6 +58,9 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 		var amount: float = level.biome_controller.tree_cue_strength()
 		if amount > 0. and level.player.get("is_dead") != true and level.player.is_visible_in_tree() and _behind_canopy(level):
 			target = strength * amount
+			gain = level.biome_controller.tree_cue_gain()
+			clarity = 1.
+			shape = .75
 	if configured != tree_stencil_enabled:
 		tree_stencil_enabled = configured
 		level.look.refresh_grove_lighting()
@@ -125,7 +129,7 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 		for material in _cue_materials:
 			material.set_shader_parameter("night_relief", relief)
 	var opacity := target * opacity_scale
-	var tint: Vector3 = level.showcase.canopy_cue_tint() if target > 0.0 else Vector3.ONE
+	var tint: Vector3 = level.showcase.canopy_cue_tint() * gain if target > 0.0 else Vector3.ONE
 	if target == weight and tone == day_tone_weight and clarity_target == clarity_weight \
 			and opacity == opacity_weight and shape_target == shape_weight and tint == cue_tint:
 		return

@@ -203,6 +203,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export_range(0., 1., .01) var leaf_opening_radius := 0.
 ## Marked tree crowns can retain leaves and show only the hidden part of the actor.
 @export_range(0., 1., .01) var tree_silhouette_strength := 0.
+## Linear gain applied before the imported scene's display transform.
+@export_range(0., 16., .1) var tree_silhouette_gain := 1.
 ## Default strength and phase policy for optional, map-authored Sculk patches.
 @export_range(0., 1., .01) var sculk_surface_strength := 0.
 @export var sculk_surface_night_only := false

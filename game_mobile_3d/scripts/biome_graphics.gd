@@ -310,7 +310,7 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 	if _mobile_renderer and _world.geometry.has_imported_leaf_blocks() \
 			and _choices.any(func(p: Profile) -> bool: return p.leaf_opening_radius > 0.):
 		_leaf_opening_slider = _mix_slider(parent, "PortableLeafOpening", &"portable_leaf_opening")
-	if _world.look.has_tree_canopy() and _world.canopy_player_cue.supported() \
+	if _world.look.has_tree_canopy() and preload("res://scripts/world_map_canopy_player_cue.gd").supported() \
 			and _choices.any(func(p: Profile) -> bool: return p.tree_silhouette_strength > 0.):
 		_tree_cue_slider = _mix_slider(parent, "PortableTreeCue", &"canopy_player_cue")
 	if _mobile_renderer and _choices.any(func(p: Profile) -> bool: return p.player_pool_by_hour != null):
@@ -1089,6 +1089,10 @@ func refresh_player_pool() -> void:
 	_update_player_pool(_world.showcase.hour)
 	_update_spatial_mist()
 	_refresh_settings()
+
+
+func tree_cue_gain() -> float:
+	return clampf(_profile.tree_silhouette_gain, 0., 16.) if is_finite(_profile.tree_silhouette_gain) else 1.
 
 
 func tree_cue_strength() -> float:
