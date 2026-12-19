@@ -2527,49 +2527,53 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 	offset.y = 0.0
 	var distance := offset.length()
 	var stop_distance := _melee_approach if target_visible else LAB_LAST_SEEN_STOP_DISTANCE
-	var drop := position_now.y - point.y
 	var in_approach_range := distance <= stop_distance + MELEE_RANGE_TOLERANCE
-	# A wall can hide the player halfway down. Resolve unstable footing
-	# before pathing towards the last sighting, even beyond melee reach.
-	if in_lab and not target_visible and drop > _live_capsule.radius:
-		if is_on_floor() and _on_living_support():
-			return _step_off_peer(offset, delta)
-		if not is_on_floor() and _drop_point.is_finite() and velocity.y <= 0.0:
-			return _drop_velocity(delta)
-	if in_lab and drop > LAB_FLOOR_SLOP and target_visible and distance <= _melee_reach:
-		if is_on_floor() and drop > _live_capsule.radius and _on_living_support():
-			return _step_off_peer(offset, delta)
-		if not is_on_floor() and (_drop_point.is_finite() or (velocity.y <= 0.0 \
-				and in_approach_range and _target_on_platform())):
-			# Finish crossing to the landing before winding up a strike.
-			_face_target(offset, delta)
-			_play_loop(IDLE)
-			return _drop_velocity(delta)
-	# Allow contact slop at both ends of a two-block descent. Keep the
-	# stricter vertical reach check for windup and damage.
-	# Finish a committed descent even when the torso briefly clears the
-	# rim within the adult's two-block vertical reach.
-	var follow_down := not is_baby and (_elevated_sight_only or _drop_point.is_finite()) \
-			and drop > _body_height * LAB_ELEVATED_SIGHT_HEIGHT_RATIO
-	if in_lab and target_visible and in_approach_range \
-			and drop <= LAB_LEDGE_HEIGHT + 2.0 * LAB_FLOOR_SLOP \
-			and (follow_down or (drop > _melee_reach and not _in_melee_height(height_delta))) \
-			and _target_on_platform():
-		var step := _step_down_velocity(point, delta)
-		if not step.is_zero_approx():
-			_face_target(step, delta)
-			_play_gait()
-			return step
-	elif _drop_point.is_finite():
-		_drop_point = Vector3.INF
 	var needs_approach := not in_approach_range and not (in_lab and _elevated_sight_only and _hold_ledge_sight)
-	# A riser can block the preferred approach distance while the target
-	# above it is already inside the authored attack range.
-	var blocked_at_riser := in_lab and target_visible and needs_approach \
-		and point.y - position_now.y > _live_capsule.radius and _in_melee_height(height_delta) \
-		and distance <= _melee_reach and _terrain_blocks_melee_approach(offset, distance)
-	var melee_from_riser := blocked_at_riser and not _elevated_sight_only
-	needs_approach = needs_approach and not blocked_at_riser
+	var melee_from_riser := false
+	# Most of the crowd pursues on level ground. A pending landing must
+	# still be resolved even on the tick that the heights line up.
+	if height_delta > LAB_FLOOR_SLOP or _drop_point.is_finite():
+		var drop := position_now.y - point.y
+		# A wall can hide the player halfway down. Resolve unstable footing
+		# before pathing towards the last sighting, even beyond melee reach.
+		if in_lab and not target_visible and drop > _live_capsule.radius:
+			if is_on_floor() and _on_living_support():
+				return _step_off_peer(offset, delta)
+			if not is_on_floor() and _drop_point.is_finite() and velocity.y <= 0.0:
+				return _drop_velocity(delta)
+		if in_lab and drop > LAB_FLOOR_SLOP and target_visible and distance <= _melee_reach:
+			if is_on_floor() and drop > _live_capsule.radius and _on_living_support():
+				return _step_off_peer(offset, delta)
+			if not is_on_floor() and (_drop_point.is_finite() or (velocity.y <= 0.0 \
+					and in_approach_range and _target_on_platform())):
+				# Finish crossing to the landing before winding up a strike.
+				_face_target(offset, delta)
+				_play_loop(IDLE)
+				return _drop_velocity(delta)
+		# Allow contact slop at both ends of a two-block descent. Keep the
+		# stricter vertical reach check for windup and damage.
+		# Finish a committed descent even when the torso briefly clears the
+		# rim within the adult's two-block vertical reach.
+		var follow_down := not is_baby and (_elevated_sight_only or _drop_point.is_finite()) \
+				and drop > _body_height * LAB_ELEVATED_SIGHT_HEIGHT_RATIO
+		if in_lab and target_visible and in_approach_range \
+				and drop <= LAB_LEDGE_HEIGHT + 2.0 * LAB_FLOOR_SLOP \
+				and (follow_down or (drop > _melee_reach and not _in_melee_height(height_delta))) \
+				and _target_on_platform():
+			var step := _step_down_velocity(point, delta)
+			if not step.is_zero_approx():
+				_face_target(step, delta)
+				_play_gait()
+				return step
+		elif _drop_point.is_finite():
+			_drop_point = Vector3.INF
+		# A riser can block the preferred approach distance while the target
+		# above it is already inside the authored attack range.
+		if in_lab and target_visible and needs_approach \
+			and drop < -_live_capsule.radius and _in_melee_height(height_delta) \
+			and distance <= _melee_reach and _terrain_blocks_melee_approach(offset, distance):
+			melee_from_riser = not _elevated_sight_only
+			needs_approach = false
 	if in_lab and not target_visible and is_on_floor() and not _corpse_floor.disabled:
 		if not needs_approach and sample_ai and not _sighting_probe_attempted:
 			_try_sighting_probe()
