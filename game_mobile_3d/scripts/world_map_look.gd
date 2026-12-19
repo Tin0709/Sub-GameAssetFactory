@@ -1102,7 +1102,8 @@ func _bind_review_variant(material: ShaderMaterial, native: Shader, target: Shad
 		if level._uses_portable_biome():
 			material.set_shader_parameter("leaf_opening", _tree_opening if tree else _leaf_opening)
 			if tree:
-				material.render_priority = 1 if _soft_crown and stage == 2 else 0
+				# Keep foreground masonry and roof fades in front of the crown.
+				material.render_priority = -2 if _soft_crown and stage == 2 else 0
 				material.set_shader_parameter("tree_cue", _tree_cue)
 			elif stage == 2 and roof_leaves:
 				material.set_shader_parameter("roof_focus", _roof_focus)
