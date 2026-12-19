@@ -349,9 +349,16 @@ func check_moving_pose_history(lab, group, crowd := false) -> void:
 	var previous := ragdoll.previous
 	var current := ragdoll.current
 	var saved := current.duplicate()
+	if crowd:
+		# Crowd snapshots are expanded only on death. Independently measure
+		# the visible pose now to check the inherited velocity at handoff.
+		for name: String in ragdoll.bodies:
+			var body: PhysicalBone3D = ragdoll.bodies[name]
+			saved[name] = ragdoll.skeleton.global_transform * ragdoll.skeleton.get_bone_global_pose(body.get_bone_id()) * body.body_offset
 	await physics_frame
-	check(is_same(previous, ragdoll.current) and is_same(current, ragdoll.previous),
-		"Consecutive pose samples reuse the same pair of buffers")
+	if not crowd:
+		check(is_same(previous, ragdoll.current) and is_same(current, ragdoll.previous),
+			"Consecutive pose samples reuse the same pair of buffers")
 	var skeleton_pose := ragdoll.skeleton.global_transform
 	var transforms_match := true
 	var expected_velocity: Dictionary[String, Vector3] = {}
@@ -359,11 +366,13 @@ func check_moving_pose_history(lab, group, crowd := false) -> void:
 		var body: PhysicalBone3D = ragdoll.bodies[name]
 		var current_pose := skeleton_pose * ragdoll.skeleton.get_bone_global_pose(body.get_bone_id()) * body.body_offset
 		var prior_pose: Transform3D = saved[name]
-		transforms_match = (transforms_match and ragdoll.previous[name].is_equal_approx(prior_pose)
-			and ragdoll.current[name].is_equal_approx(current_pose))
+		if not crowd:
+			transforms_match = (transforms_match and ragdoll.previous[name].is_equal_approx(prior_pose)
+				and ragdoll.current[name].is_equal_approx(current_pose))
 		expected_velocity[name] = ((current_pose.origin - prior_pose.origin) / ragdoll.sample_delta).limit_length(
 			ragdoll.maximum_inherited_linear_speed)
-	check(transforms_match, "Both snapshots retain the evaluated world poses of all six bodies")
+	if not crowd:
+		check(transforms_match, "Both snapshots retain the evaluated world poses of all six bodies")
 	zombie.take_hit(100, Vector3.RIGHT)
 	await physics_frame
 	var launch_matches := ragdoll.running and ragdoll.handoff_error < 0.005
