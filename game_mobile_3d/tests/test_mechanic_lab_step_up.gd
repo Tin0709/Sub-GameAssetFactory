@@ -147,7 +147,7 @@ func check_step_lifecycle(lab) -> void:
 func check_live_course(lab) -> void:
 	var picker: OptionButton = lab.get_node("HUD/ArenaLayout")
 	var player = lab.player
-	check(picker.item_count == 4 and picker.selected == 0 and not player.auto_step_enabled,
+	check(picker.item_count == 5 and picker.selected == 0 and not player.auto_step_enabled,
 		"Lab opens in the empty arena with auto-step dormant")
 	picker.item_selected.emit(3)
 	var platform := lab.get_node_or_null("ArenaFixtures/StepPlatform") as StaticBody3D

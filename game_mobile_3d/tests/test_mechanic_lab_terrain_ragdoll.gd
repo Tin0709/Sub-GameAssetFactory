@@ -1214,8 +1214,8 @@ func check_arena_layout(lab: Node3D, selector: OptionButton) -> void:
 	check(selector.selected == 2 and fixtures.get_child_count() == 2, "Preset restores the selected terrain fixture")
 	var legacy := preset.duplicate()
 	legacy.erase("arena_layout")
-	lab._apply_tuning(legacy)
-	check(selector.selected == 2, "Older presets retain the current layout")
+	check(lab._apply_tuning(legacy) and selector.selected == 0 and fixtures.get_child_count() == 0,
+		"Presets without arena data restore the default open floor")
 	choose_arena(selector, 0)
 	player.global_position = Vector3(rear.x, 0.03, rear.z)
 	await ticks(2)
