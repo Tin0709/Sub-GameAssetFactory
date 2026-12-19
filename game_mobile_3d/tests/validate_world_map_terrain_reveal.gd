@@ -141,9 +141,9 @@ func check_storeys(failures: Array[String]) -> void:
 		failures.append("Storey caps must preserve collision and exposed terrain")
 	var first := Vector3(.5, .001, .5)
 	var view := Vector3(12, 15, 16)
-	for i in 12:
+	for i in 21:
 		grid.update_cutaway(first, first + view, true, 1., 1. / 60.)
-		if not is_equal_approx(grid._roof_weight, (i + 1.) / 12.):
+		if not is_equal_approx(grid._roof_weight, (i + 1.) / 21.):
 			failures.append("Storey transition out of step")
 			break
 	for at: Vector3 in [first, first + Vector3.UP * 4., first]:
@@ -260,10 +260,23 @@ func check_roof_threshold(failures: Array[String]) -> void:
 		# re-open the retiring roof before crossing the authored trigger.
 		var away := Vector3(.18, .001, 0.)
 		grid.update_cutaway(away, away + view, true, 1., dt)
-		for i in roundi(.25 * hz):
+		for i in ceili(.35 * hz):
 			grid.update_cutaway(edge, edge + view, true, 1., dt)
 		if grid._roof != null:
 			failures.append("Roof stayed open after walking out at %d Hz" % hz)
+		# A normal sprint crosses the old 1.5 m retirement limit mid-fade.
+		grid.update_cutaway(inside, inside + view)
+		for i in ceili(.35 * hz) + 1:
+			var runner := away + Vector3.RIGHT * (7. * i * dt)
+			grid.update_cutaway(runner, runner + view, true, 1., dt)
+			if not is_equal_approx(grid._roof_weight, maxf(0., 1. - (i + 1) * dt / .35)):
+				failures.append("Roof snapped during exterior sprint at %d Hz" % hz)
+				break
+		grid.update_cutaway(inside, inside + view)
+		var far := inside + Vector3.RIGHT * 2.5
+		grid.update_cutaway(far, far + view, true, 1., dt)
+		if grid._roof != null:
+			failures.append("Exterior teleport carried an old roof")
 	grid.update_cutaway(inside, inside + view)
 	grid.update_cutaway(edge, edge + view)
 	if grid._roof != null:
