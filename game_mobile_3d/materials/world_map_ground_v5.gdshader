@@ -95,16 +95,14 @@ void vertex() {
 #endif
 
 #ifdef GAF_ROOF_CAP
-#define GAF_CLIFF_FOLIAGE
 #include "res://materials/world_map_player_opening.gdshaderinc"
+uniform vec4 cliff_opening = vec4(0.0);
 #endif
 
 void fragment() {
 #ifdef GAF_ROOF_CAP
-	if (cliff_opening.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5 &&
-			gaf_remove_cliff_fragment(surface_world, INV_VIEW_MATRIX[2].xyz, FRAGCOORD.xy)) {
-		discard;
-	}
+	float opening = gaf_player_opening(surface_world - cliff_opening.xyz, INV_VIEW_MATRIX[2].xyz);
+	ALPHA = 1.0 - opening * cliff_opening.w;
 #endif
 #ifdef GAF_WORLD_GROUND_BOUNCE
 	ground_reflection = ground_bounce(surface_world, normalize(surface_normal));

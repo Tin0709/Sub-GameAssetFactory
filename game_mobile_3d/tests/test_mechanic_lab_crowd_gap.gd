@@ -34,7 +34,8 @@ func run() -> void:
 	var peer := group.get_child(1) as Zombie
 	var a := group.get_child(-1) as Zombie
 	var b := group.get_child(-2) as Zombie
-	var point := a.position
+	var point := Vector3(16, 0, 18)
+	a.position = point
 	b.position = point + Vector3.LEFT * 24.0
 	a.health = 0
 	b.health = 0
@@ -48,10 +49,35 @@ func run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await check_lane(actor, peer, hz, group, floor_shape)
 		await check_lane(peer, actor, hz, group, floor_shape)
+	await check_separate_lanes(group, floor_shape)
 	Engine.physics_ticks_per_second = original_hz
 	print("LAB_CROWD_GAP failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
+
+func check_separate_lanes(group: Node, floor_shape: CollisionShape3D) -> void:
+	# Straddle the origin to check cell selection across negative coordinates.
+	var origin := Vector3.ZERO
+	var remote := Vector3(19, 0, -21)
+	var first := group.get_child(-1) as Zombie
+	var second := group.get_child(-2) as Zombie
+	first.position = Vector3.LEFT
+	second.position = Vector3.RIGHT
+	first.health = 0
+	second.health = 0
+	check(group.closing_crowd_gap(floor_shape, origin), "Local losses across cells must cooperate")
+	await physics_frame
+	var other := group.get_child(-3) as Zombie
+	var last := group.get_child(-4) as Zombie
+	other.position = remote + Vector3.FORWARD
+	last.position = remote + Vector3.BACK
+	other.health = 0
+	last.health = 0
+	check(group.closing_crowd_gap(floor_shape, remote), "Another lane can open independently")
+	for tick in ceili(0.5 * Zombie.ActionsStuff.STRIDE_SECONDS * Engine.physics_ticks_per_second) - 1:
+		await physics_frame
+	check(not group.closing_crowd_gap(floor_shape, origin) and group.closing_crowd_gap(floor_shape, remote),
+		"A later opening must not prolong the earlier one")
 
 func check_lane(actor: Zombie, peer: Zombie, hz: int, group: Node, floor_shape: CollisionShape3D) -> void:
 	var delta := 1.0 / hz
