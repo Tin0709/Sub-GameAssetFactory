@@ -115,7 +115,8 @@ void fragment() {
 #endif
 		float height = clamp(offset.y / max(up_view.y, 0.01), -0.48, 0.60);
 		offset -= up_view * height;
-		float radius = leaf_opening.w * smoothstep(0.02, 0.35, offset.z);
+		float facing = smoothstep(0.02, 0.35, offset.z);
+		float radius = leaf_opening.w * facing;
 #ifdef GAF_GROVE_PLAYER_CUE
 		radius *= 1.0 - tree_cue;
 #endif
@@ -124,8 +125,9 @@ void fragment() {
 		// Use the roof blend for a soft body opening, even in a biome
 		// without a brush radius. Leave other instances in this batch alone.
 		if (roof_block > 0.5 && PROJECTION_MATRIX[3][3] > 0.5) {
-			float span = max(leaf_opening.w, 0.48 * roof_focus.w);
-			float width = span * smoothstep(0.02, 0.35, offset.z);
+			// Leave room for the arms at the usual 0.48 m brush radius.
+			float span = max(1.27 * leaf_opening.w, 0.61 * roof_focus.w);
+			float width = span * facing;
 			float edge = smoothstep(width, width * 2.1 + 0.00001, length(offset.xy) + 0.00001);
 			roof_opacity = min(roof_opacity, edge);
 			radius = 0.0;
