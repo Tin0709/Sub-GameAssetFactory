@@ -933,9 +933,6 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 	var leaf_roof: bool = portable_leaf_lamp and not level.roof_reveal_regions.is_empty()
 	if leaf_roof:
 		key.w |= 1 << 13
-	var roof_coverage := leaf_roof and not filtered_leaves and leaf_sampling_available()
-	if roof_coverage:
-		key.w |= 1 << 14
 	var variants: Dictionary = _shader_variants.get_or_add(original, {})
 	if not variants.has(key):
 		var shader := Shader.new()
@@ -954,8 +951,6 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 			defines += "\n#define GAF_PORTABLE_LEAF_LAMP"
 		if leaf_roof:
 			defines += "\n#define GAF_LEAF_ROOF"
-		if roof_coverage:
-			defines += "\n#define GAF_LEAF_ROOF_COVERAGE"
 		if grove_coverage:
 			defines += "\n#define GAF_GROVE_REVEAL_COVERAGE"
 		if grove_cue:

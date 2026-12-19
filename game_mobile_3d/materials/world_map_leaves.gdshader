@@ -2,7 +2,7 @@ shader_type spatial;
 #ifdef GAF_SHARED_MIST
 #include "res://materials/world_map_mist.gdshaderinc"
 #endif
-#if defined(GAF_WORLD_LEAF_SAMPLING) || defined(GAF_LEAF_ROOF_COVERAGE)
+#ifdef GAF_WORLD_LEAF_SAMPLING
 render_mode cull_disabled, diffuse_lambert, specular_disabled, alpha_to_coverage;
 #else
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
@@ -67,9 +67,6 @@ void light() {
 #endif
 
 void fragment() {
-#ifdef GAF_LEAF_ROOF_COVERAGE
-	float roof_coverage = 1.0;
-#endif
 	leaf_to_lamp = (VIEW_MATRIX * vec4(leaf_player_lamp.xyz, 1.0)).xyz - VERTEX;
 	vec4 source=texture(atlas,UV)*albedo_tint;
 #ifdef GAF_PORTABLE_LEAF_LAMP
@@ -82,18 +79,16 @@ void fragment() {
 		if (roof_min.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {
 			// Align the 0.92 m leaf focus with the 0.90 m terrain opening.
 			vec3 travel = offset + up_view * 0.02;
-			float roof = roof_opening(leaf_world, travel.z, length(travel.xy));
+			float distance_to_body = length(travel.xy);
+			float roof = roof_opening(leaf_world, travel.z, distance_to_body);
 			// Open matching screen samples through every layer. An alpha
 			// multiplier alone makes opaque leaves vanish at half weight.
 			float rank = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
-#ifdef GAF_LEAF_ROOF_COVERAGE
-			float samples = (1.0 - roof) * 2.0;
-			roof_coverage = 0.5 * (floor(samples) + (fract(samples) > rank ? 1.0 : 0.0));
-#else
-			if (roof > rank) {
+			// Sweep outward so only the moving rim needs partial coverage.
+			float sweep = clamp((distance_to_body - 0.35) / 2.1, 0.0, 1.0);
+			if (roof > mix(sweep, rank, 0.24)) {
 				source.a = 0.0;
 			}
-#endif
 		}
 #endif
 		float height = clamp(offset.y / max(up_view.y, 0.01), -0.48, 0.60);
@@ -110,15 +105,8 @@ void fragment() {
 #else
 	ALBEDO*=world_cloud_shade(leaf_world);
 #endif
-#ifdef GAF_LEAF_ROOF_COVERAGE
-	ALPHA = source.a >= 0.5 ? roof_coverage : 0.0;
-	ALPHA_SCISSOR_THRESHOLD = 0.001;
-	ALPHA_ANTIALIASING_EDGE = roof_coverage == 0.5 ? 0.499 : 0.0;
-	ALPHA_TEXTURE_COORDINATE = FRAGCOORD.xy;
-#else
 	ALPHA=source.a;
 	ALPHA_SCISSOR_THRESHOLD=0.5;
-#endif
 #ifdef GAF_WORLD_LEAF_SAMPLING
 	ALPHA_ANTIALIASING_EDGE=0.3;
 	ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(atlas,0));
