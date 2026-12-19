@@ -248,6 +248,19 @@ func check_sight_with_arena_fixtures() -> void:
 	if not lab._select_arena_layout(0) or not group.has_only_lab_floor(floor) \
 			or not group.can_skip_lab_sight_ray(start, finish):
 		failures.append("Removing the corner must restore the open floor shortcut")
+	# A shape on a non-blocking Area does not change sight. A second shape
+	# on Ground must invalidate the shortcut even before the shape is enabled.
+	var sensor := Area3D.new()
+	lab.add_child(sensor)
+	var shape := CollisionShape3D.new()
+	shape.disabled = true
+	shape.shape = BoxShape3D.new()
+	sensor.add_child(shape)
+	if not group.has_only_lab_floor(floor):
+		failures.append("Sensor shapes do not invalidate a verified floor")
+	shape.reparent(floor.get_parent())
+	if group.has_only_lab_floor(floor) or group.can_skip_lab_sight_ray(start, finish):
+		failures.append("A new shape on the ground body invalidates the open-floor shortcut")
 	lab.free()
 	await physics_frame
 
