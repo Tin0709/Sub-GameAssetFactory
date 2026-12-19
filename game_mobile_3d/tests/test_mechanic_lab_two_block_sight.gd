@@ -13,12 +13,82 @@ func run() -> void:
 	for baby in [false, true]:
 		await check_two_block_sight(baby, false, true)
 		await check_two_block_sight(baby, true, false)
+		await check_vault_flank(baby, 1.5)
+		await check_vault_flank(baby, -1.5)
+	await check_vault_flank(false, 1.5, true)
 	await check_two_block_contact(2.0, false, true)
 	await check_two_block_contact(2.001, false, true)
 	await check_two_block_contact(2.001, true, true)
 	await check_two_block_contact(2.02, false, false)
 	print("LAB_TWO_BLOCK_SIGHT hz=", Engine.physics_ticks_per_second, " failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_vault_flank(baby: bool, lane: float, sealed := false) -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	var hz := Engine.physics_ticks_per_second
+	var player = lab.player
+	player.scripted_input = true
+	# Isolate the jump wall so neither approach starts inside the rear fixtures.
+	add_wall(lab, Vector3(0, 1, 3.5), Vector3(6, 2, 1), 0.0)
+	if sealed:
+		for side in [-3.6, 3.6]:
+			add_wall(lab, Vector3(side, 1, 3.5), Vector3(1.2, 2, 1), 0.0)
+	player._reset_map_actor_at(Vector3(lane, 0.01, 0))
+	var group := spawn_detour_group(lab, 1, baby)
+	if group == null:
+		lab.free()
+		return
+	group.set_actions_stuff_animation(lane > 0)
+	var chaser := group.get_child(0) as ZOMBIE
+	chaser.position = Vector3(lane, 0.02, -3.6)
+	for i in roundi(0.46 * hz):
+		await physics_frame
+	player.requested_direction = Vector2.DOWN
+	player.requested_run = true
+	for i in hz:
+		await physics_frame
+		if player.position.z >= 1.7:
+			break
+	player.requested_jump = true
+	await physics_frame
+	player.requested_jump = false
+	var known := Vector3.INF
+	var first_turn := Vector3.INF
+	var reacquired := false
+	var lost := false
+	var hits: Array[float] = []
+	chaser.melee_hit.connect(func(_amount): hits.append(chaser.position.z))
+	for i in hz * 4:
+		await physics_frame
+		if player.position.z > 5.85:
+			player.requested_direction = Vector2.ZERO
+		if not chaser._target_aggressive:
+			lost = true
+		if not chaser._target_visible:
+			if not known.is_finite():
+				known = chaser._last_seen_position
+				first_turn = chaser._chase_detour
+			elif known != chaser._last_seen_position:
+				failures.append("The flank used the hidden player's movement")
+				break
+		elif known.is_finite():
+			reacquired = true
+			if not hits.is_empty():
+				break
+	if not known.is_finite() or player.position.z < 5.8 or not player.has_ground_support():
+		failures.append("The player must vault the wall and disappear behind it")
+	if sealed:
+		if first_turn.is_finite() or not lost or reacquired or not hits.is_empty():
+			failures.append("Blocked flanks must respect the original sight timeout")
+	elif not first_turn.is_finite() or first_turn.x * signf(lane) <= 3.0 or lost or not reacquired \
+			or hits.is_empty() or hits[0] <= 4.0:
+		failures.append("The chaser must round the nearer end and see the target again before hitting")
+	print("VAULT_FLANK baby=", baby, " lane=", lane, " sealed=", sealed,
+		" known=", known, " first_turn=", first_turn, " lost=", lost, " hits=", hits)
+	lab.free()
 
 func check_two_block_sight(baby: bool, crowd: bool, actions: bool) -> void:
 	var lab := LAB.instantiate()
