@@ -29,6 +29,7 @@ extends SceneTree
 ## With --fixed-fps, add --fixed-hud-batches to a HUD trial to compare identical
 ## schedules. This disables only the HUD time budget. Do not use for spawn pacing.
 ## Add --hash-state in a separate diagnostic run to compare simulation state at each physics tick.
+## Use --hash-gameplay instead for camera comparisons. Exclude deferred poses and corpse presentation.
 
 # Match JSON.stringify(all_events).sha256_text() without retaining every
 # attack/contact array throughout a long memory test.
@@ -174,6 +175,7 @@ var refills := 0
 var contacts_this_frame := 0
 var deaths_this_frame := 0
 var state_hasher: HashingContext
+var hash_gameplay := false
 var state_samples := 0
 var step_arena := false
 var peer_chain_audit := false
@@ -436,7 +438,8 @@ func run() -> void:
 	group.player_hit.connect(func(_damage: int): player_hits += 1)
 	viewport = root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
-	if "--hash-state" in args:
+	hash_gameplay = "--hash-gameplay" in args
+	if hash_gameplay or "--hash-state" in args:
 		state_hasher = HashingContext.new()
 		physics_frame.connect(sample_state_hash)
 	physics_frame.connect(sample_physics_start)
@@ -1137,6 +1140,9 @@ func sample_state_hash() -> void:
 	hash_start_us = Time.get_ticks_usec()
 	if phase.is_empty():
 		return
+	if hash_gameplay:
+		sample_gameplay_hash()
+		return
 	var sample: Array = [lab.player.global_transform, lab.player.velocity, lab.player_health, group.get_child_count()]
 	for zombie: Zombie in group.get_children():
 		var rig = zombie.ragdoll
@@ -1149,6 +1155,21 @@ func sample_state_hash() -> void:
 		if rig.running:
 			for body: PhysicalBone3D in rig.bodies.values():
 				sample.append_array([body.global_transform, body.linear_velocity, body.angular_velocity])
+	state_hasher.update(var_to_bytes(sample))
+	state_samples += 1
+
+func sample_gameplay_hash() -> void:
+	# Camera LOD may legitimately change animation timestamps and disposal order.
+	# Hash live actors in spawn order, including their physics and combat clocks.
+	var sample: Array = [lab.player.global_transform, lab.player.velocity, lab.player_health, group._living_count]
+	for zombie: Zombie in group.get_children():
+		if zombie.health <= 0:
+			continue
+		sample.append_array([zombie._crowd_slot, zombie.is_baby, zombie.is_mossy,
+			zombie.global_transform, zombie.velocity, zombie.get_real_velocity(),
+			zombie.is_on_floor(), zombie.is_on_wall(), zombie.health, zombie._poise,
+			zombie._knockback, zombie._knockback_control_left, zombie._attack_cooldown,
+			zombie._last_seen_position, zombie._chase_detour, zombie._target_aggressive, zombie._target_visible])
 	state_hasher.update(var_to_bytes(sample))
 	state_samples += 1
 
@@ -1574,7 +1595,7 @@ func finish_phase() -> void:
 			"pursuit_motion": pursuit_motion_counts,
 		}))
 	if state_hasher != null:
-		print("POPULATION_STATE ", JSON.stringify({
+		print("POPULATION_GAMEPLAY " if hash_gameplay else "POPULATION_STATE ", JSON.stringify({
 			"cycle": cycle, "population": population, "phase": phase, "samples": state_samples,
 			"sha256": state_hasher.finish().hex_encode(),
 		}))
