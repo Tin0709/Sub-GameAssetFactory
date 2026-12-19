@@ -191,6 +191,41 @@ func check_doorway(failures: Array[String]) -> void:
 	grid.free()
 
 
+func check_imported_canopy(failures: Array[String]) -> void:
+	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(grid)
+	grid.position = Vector3(-10., 2., 4.)
+	# Two isolated blocks have the same contact mask and share a sparse tile.
+	# The upper slab touches a third block but has a separate tree marker.
+	var layout := {
+		"offset": [1, 1, -2],
+		"palette": [{"category": "leaf", "kind": "leaf", "height": 1.},
+				{"category": "leaf", "kind": "leaf_slab", "height": .5, "base_y_offset": .5}],
+		"cells": [[8,1,0,0], [11,1,0,0], [15,1,0,0], [16,1,0,1]]
+	}
+	grid.build(layout)
+	var roots := grid._leaf_cluster_roots.duplicate()
+	var source := grid.baked_canopy_source_identity()
+	if roots.size() != 4 or grid.vegetation_batches.any(func(b): return b.has_meta("tree_canopy")):
+		failures.append("Unmarked leaves should keep their original batches")
+	grid.tree_canopy_regions.append(AABB(Vector3(2., 4., 2.), Vector3.ONE))
+	grid.tree_canopy_regions.append(AABB(Vector3(7., 4.6, 2.), Vector3(1., .4, 1.)))
+	for sparse in [false, true]:
+		grid.build(layout, sparse)
+		if not grid.build_errors.is_empty() or grid._leaf_cluster_roots != roots or grid.baked_canopy_source_identity() != source:
+			failures.append("Tree tags changed wind roots or canopy bake inputs")
+		var found := {}
+		for batch: MultiMeshInstance3D in grid.vegetation_batches:
+			if batch.get_meta("source_part") != 0:
+				continue
+			for i in batch.multimesh.instance_count:
+				var point := batch.to_global(batch.multimesh.get_instance_transform(i).origin)
+				found[floori(point.x)] = batch.has_meta("tree_canopy")
+		if found != {-1: false, 2: true, 6: false, 7: true}:
+			failures.append("Mixed tree and roof batches (sparse=%s) %s" % [sparse, found])
+	grid.free()
+
+
 func run() -> void:
 	var world: Node = load("res://scenes/WorldMap.tscn").instantiate()
 	root.add_child(world)
@@ -203,6 +238,7 @@ func run() -> void:
 	check_overhang(failures)
 	check_storeys(failures)
 	check_doorway(failures)
+	check_imported_canopy(failures)
 	check_cutaway_floor(failures)
 	var highest := -INF
 	for cell: Vector3i in geometry._occupied_halves:

@@ -235,6 +235,39 @@ func run() -> void:
 		if leaf.get_shader_parameter("roof_min") != Vector4.ZERO:
 			failures.append("Stale roof after material reset")
 		grid.free()
+	# A marked branch keeps its leaf coverage. Only the part of the proxy
+	# that is deeper than this branch may change the rendered colour.
+	if preload("res://scripts/world_map_canopy_player_cue.gd").supported():
+		var tree := ShaderMaterial.new()
+		tree.shader = Shader.new()
+		tree.shader.code = preload("res://materials/world_map_leaves.gdshader").code.replace(
+			"shader_type spatial;", "shader_type spatial;\n#define GAF_PORTABLE_LEAF_LAMP\n#define GAF_GROVE_PLAYER_CUE")
+		tree.set_shader_parameter("atlas", ImageTexture.create_from_image(atlas))
+		tree.set_shader_parameter("wind_strength", 0.)
+		tree.set_shader_parameter("leaf_opening", Vector4(feet.x, feet.y + .92, feet.z, .48))
+		panel.material_override = tree
+		var body := MeshInstance3D.new()
+		body.mesh = QuadMesh.new()
+		vp.add_child(body)
+		body.basis = camera.basis
+		body.position = feet + Vector3.UP * .9
+		camera.position = body.position + axis * 15.
+		var cue := ShaderMaterial.new()
+		cue.shader = preload("res://materials/world_map_canopy_player_cue.gdshader")
+		cue.set_shader_parameter("cue_tint", Vector3.ONE * 6.)
+		cue.render_priority = 21
+		body.material_override = cue
+		for probe: Array in [["opening", 3., 0., 0., 1.], ["branch", 3., 1., 0., 0.],
+				["covered", 3., 1., 1., .18], ["behind", -3., 1., 1., 0.], ["restore", 3., 0., 0., 1.]]:
+			panel.position = body.position + axis * float(probe[1])
+			tree.set_shader_parameter("tree_cue", probe[2])
+			cue.set_shader_parameter("cue_weight", probe[3])
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			var light := vp.get_texture().get_image().get_pixel(64, 64).r
+			cases += 1
+			if not is_finite(light) or absf(light - float(probe[4])) > .04:
+				failures.append("Tree stencil %s returned %.4f" % [probe[0], light])
 	print("CUTAWAY_GPU cases=", cases, " failures=", failures)
 	vp.free()
 	quit(int(not failures.is_empty()))
