@@ -50,12 +50,47 @@ func run() -> void:
 		Engine.physics_ticks_per_second = hz
 		await check_lane(actor, peer, hz, group, floor_shape)
 		await check_lane(peer, actor, hz, group, floor_shape)
+		await check_pinched_step(actor, peer, group.get_child(2), hz)
+		await check_pinched_step(peer, actor, group.get_child(2), hz)
 	await check_rolling_losses(group, floor_shape)
 	await check_separate_lanes(group, floor_shape)
 	Engine.physics_ticks_per_second = original_hz
 	print("LAB_CROWD_GAP failures=", failures)
 	lab.free()
 	quit(0 if failures.is_empty() else 1)
+
+func check_pinched_step(actor: Zombie, left: Zombie, right: Zombie, hz: int) -> void:
+	# A narrow V between two capsules can end the slide early with only
+	# side normals. Reproduce that contact using the real physics layers.
+	var base := Vector3(-12, 0.00094, -15)
+	var request := Vector3.RIGHT * 2.0
+	var radius := actor.contact_capsule_dimensions().x
+	var mask := actor.collision_mask
+	var parked := right.position
+	actor.position = base
+	left.position = base + Vector3.RIGHT * 2.0
+	right.position = base + Vector3.LEFT * 2.0
+	await physics_frame
+	actor.velocity = Vector3.DOWN * 3.0
+	actor.move_and_slide()
+	check(actor.is_on_floor(), "The pinched walker starts grounded")
+	left.position = base + Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(87)) * (radius + left.contact_capsule_dimensions().x)
+	right.position = base + Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(-87)) * (radius + right.contact_capsule_dimensions().x)
+	await physics_frame
+	actor.velocity = request
+	actor._resolve_live_step(actor.global_position, request, 1.0 / hz, true, true, true, true, base + request)
+	var label := "pinched baby=%s hz=%d" % [actor.is_baby, hz]
+	check(actor.is_on_wall() and actor.get_slide_collision_count() < actor.max_slides, "Short side slide " + label)
+	check(actor.is_on_floor() and actor.velocity.y == 0.0 and actor.collision_mask == mask,
+		"Keep terrain contact and restore collision mask " + label)
+	right.position = parked
+	left.position = base + Vector3.BACK * 3.0
+	await physics_frame
+	var start := actor.global_position
+	actor.velocity = request
+	actor._resolve_live_step(start, request, 1.0 / hz, true, true, true, true, base + request)
+	check(actor.is_on_floor() and actor.get_real_velocity().x > 1.9 and not actor._blocked_walk,
+		"Walk out as soon as the gap opens " + label)
 
 func check_rolling_losses(group: Node, floor_shape: CollisionShape3D) -> void:
 	# Each pair opens an independent gap before the previous one closes.
