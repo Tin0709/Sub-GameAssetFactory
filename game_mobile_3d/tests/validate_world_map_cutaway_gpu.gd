@@ -252,13 +252,20 @@ func run() -> void:
 		body.basis = camera.basis
 		body.position = feet + Vector3.UP * .9
 		camera.position = body.position + axis * 15.
-		var cue := ShaderMaterial.new()
-		cue.shader = preload("res://materials/world_map_canopy_player_cue.gdshader")
-		cue.set_shader_parameter("cue_tint", Vector3.ONE * 6.)
-		cue.render_priority = 21
-		body.material_override = cue
+		# Use the actual two-pass actor. White is exposed skin, black is
+		# foliage or masonry. Only a branch in front can tint the actor.
+		var skin := StandardMaterial3D.new()
+		skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		body.material_override = skin
+		var outline := preload("res://scripts/world_map_canopy_player_cue.gd").new()
+		vp.add_child(outline)
+		outline.weight = 1.
+		outline.cue_tint = Vector3.ONE * 6.
+		outline._build([[body, 0, null, skin]], [body])
+		var cue := outline._cue_materials[0]
+		const BLUE_RED := .03 * 6. * .52
 		for probe: Array in [["opening", 3., 0., 0., 1.], ["branch", 3., 1., 0., 0.],
-				["covered", 3., 1., 1., .03 * 6. * .52], ["behind", -3., 1., 1., 0.], ["restore", 3., 0., 0., 1.]]:
+				["covered", 3., 1., 1., BLUE_RED], ["behind", -3., 1., 1., 1.], ["restore", 3., 0., 0., 1.]]:
 			panel.position = body.position + axis * float(probe[1])
 			tree.set_shader_parameter("tree_cue", probe[2])
 			cue.set_shader_parameter("cue_weight", probe[3])
@@ -268,6 +275,36 @@ func run() -> void:
 			cases += 1
 			if not is_finite(light) or absf(light - float(probe[4])) > .01:
 				failures.append("Tree stencil %s returned %.4f" % [probe[0], light])
+		var wall := MeshInstance3D.new()
+		wall.mesh = QuadMesh.new()
+		wall.basis = camera.basis
+		vp.add_child(wall)
+		var stone := ShaderMaterial.new()
+		stone.shader = CUTAWAY
+		wall.material_override = stone
+		tree.set_shader_parameter("tree_cue", 1.)
+		cue.set_shader_parameter("cue_weight", 1.)
+		for msaa in [Viewport.MSAA_DISABLED, Viewport.MSAA_2X]:
+			vp.msaa_3d = msaa
+			for probe: Array in [
+				["tree behind player", -3., 2., 1., 0.],
+				["tree nearest", 3., 2., 1., BLUE_RED],
+				["solid wall", 3., 5., 1., 0.],
+				["opening", 3., 5., .75, .25 * BLUE_RED],
+				["half", 3., 5., .5, .5 * BLUE_RED],
+				["clearing", 3., 5., .25, .75 * BLUE_RED],
+				["open", 3., 5., 0., BLUE_RED],
+				["close", 3., 5., 1., 0.],
+			]:
+				panel.position = body.position + axis * float(probe[1])
+				wall.position = body.position + axis * float(probe[2])
+				stone.set_shader_parameter("albedo_tint", Color(0., 0., 0., probe[3]))
+				for i in 3:
+					await RenderingServer.frame_post_draw
+				var light := vp.get_texture().get_image().get_pixel(64, 64).r
+				cases += 1
+				if not is_finite(light) or absf(light - float(probe[4])) > .005:
+					failures.append("Layered branch %s MSAA %d returned %.4f" % [probe[0], msaa, light])
 	print("CUTAWAY_GPU cases=", cases, " failures=", failures)
 	vp.free()
 	quit(int(not failures.is_empty()))
