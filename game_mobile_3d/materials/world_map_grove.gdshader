@@ -76,8 +76,8 @@ void vertex() {
 	if (trunk_width > 0.0 && trunk_reveal > 0.0 && player_cue_weight > 0.0 && reveal_player) {
 		float half_width = trunk_width * 0.5;
 		vec3 base = (MODELVIEW_MATRIX * vec4(-half_width, 0.0, -half_width, 1.0)).xyz - player_view;
-		float reach = 0.65 * trunk_width * length(MODEL_MATRIX[0].xyz);
-		float across = 1.0 - smoothstep(reach + 0.05, reach + 0.94, abs(base.x));
+		float reach = half_width * (abs(MODELVIEW_MATRIX[0].x) + abs(MODELVIEW_MATRIX[2].x));
+		float across = clamp((reach + 0.64 - abs(base.x)) / 0.88, 0.0, 1.0);
 		// Test the base in the ground plane. A high crown behind the player
 		// can have positive view depth even when its trunk is not in front.
 		vec3 up = VIEW_MATRIX[1].xyz;
