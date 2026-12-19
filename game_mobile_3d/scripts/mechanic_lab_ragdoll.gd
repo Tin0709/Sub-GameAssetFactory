@@ -451,6 +451,10 @@ func _correct_physical_pose() -> void:
 	if not running or _pose_correction_frame == frame:
 		return
 	_anchor_terrain_bounds = _lab_terrain_bounds_for_tick()
+	# A wall can appear mid-flight. Once the single-floor proof is lost,
+	# finish this fall with terrain handling, even if the wall goes away.
+	if only_lab_floor and _anchor_terrain_bounds.size() != 1:
+		only_lab_floor = false
 	# Restore the original solver limit before reaching a wall or floor edge.
 	if _tuned_launch_footprint.has_volume():
 		var chest: PHYSICAL_PART = bodies.Chest
@@ -459,6 +463,11 @@ func _correct_physical_pose() -> void:
 			_tuned_launch_footprint = AABB()
 			_set_tuned_launch_limit(DEFAULT_LAUNCH_SPEED_LIMIT)
 	if _tuned_wall_poses.is_empty():
+		# Keep floor and joint projection, including the first roll and baby
+		# anchors. A stagger can still brace against a floor edge.
+		if only_lab_floor and not reconcile_stagger_shoulders:
+			super._correct_physical_pose()
+			return
 		var lab_floor := is_instance_valid(_flat_floor) and not _flat_floor.disabled
 		var early_wall_flight := lab_floor \
 			and frame - _launch_frame <= roundi(WALL_SHOULDER_SLIDE_WINDOW * Engine.physics_ticks_per_second)
@@ -3190,6 +3199,11 @@ func _project_floor_contact(_share_verified_overlap := false) -> void:
 	var recovering_floor_roll := repair_corner or (not floor_landing_blended and (
 		_recovered_early_wall_entry or _stagger_wall_shoulder_fitted
 		or (use_ground_roll_recovery and floor_landing_confirmed and _can_recover_first_ground_roll())))
+	# The open floor has no wall slip to release. Still distribute the
+	# first roll's lift and support increased gravity.
+	if only_lab_floor and not recovering_floor_roll and not use_tuned_floor_support and not use_tuned_wall_sweep:
+		super._project_floor_contact()
+		return
 	if recovering_floor_roll:
 		var chest := PhysicsServer3D.body_get_direct_state(bodies.Chest.get_rid())
 		if chest != null and not _has_fixed_wall_contact(chest):
