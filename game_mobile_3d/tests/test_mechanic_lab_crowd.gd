@@ -1031,6 +1031,8 @@ func check_mixed_wave(group: Node) -> void:
 		failures.append("The paced wave must finish with 80 adults and 20 babies")
 	if expected_bones == 0 or entering_bones[0] != expected_bones or incorrect_entries[0] > 0:
 		failures.append("Packed zombie bones must enter on layer 2 with no collision mask (%d mismatches)" % incorrect_entries[0])
+	if physics_interpolation:
+		check_wave_skin_bindings(group)
 	print("CROWD_MIXED_WAVE_POPULATION adults=", previous - babies, " babies=", babies,
 		" largest_batch=", largest_batch, " actions_stuff=", use_actions, " status=", status.text)
 	for zombie in group.get_children():
@@ -1044,6 +1046,32 @@ func check_mixed_wave(group: Node) -> void:
 	if group.get_child_count() != 0 or button.disabled or picker.disabled \
 			or not status.text.begins_with("Thiếu dữ liệu Baby Zombie"):
 		failures.append("A missing baby model must stop the wave before spawning adults")
+
+func check_wave_skin_bindings(group: Node) -> void:
+	# Different skeletons use different bone indices. A shared binding may
+	# contain immutable rig data, never another actor's physical bodies.
+	var first_by_age := {}
+	for zombie: ZOMBIE in group.get_children():
+		var skin := zombie.ragdoll._skin_interpolation
+		if skin == null or skin.bodies.size() != zombie.ragdoll.bodies.size() \
+				or skin.bone_ids.size() != skin.bodies.size() or skin.body_to_bone.size() != skin.bodies.size():
+			failures.append("A mixed-wave zombie has an incomplete interpolation binding")
+			return
+		if not skin.bone_ids.is_read_only() or not skin.body_to_bone.is_read_only():
+			failures.append("A shared zombie bind pose must be immutable")
+			return
+		var first = first_by_age.get(zombie.is_baby, skin)
+		first_by_age[zombie.is_baby] = first
+		if not is_same(skin.bone_ids, first.bone_ids) or not is_same(skin.body_to_bone, first.body_to_bone):
+			failures.append("Actors with the same packed rig reuse its bind pose")
+			return
+		for i in skin.bodies.size():
+			var body := skin.bodies[i]
+			if not zombie.is_ancestor_of(body) or skin.bone_ids[i] != body.get_bone_id() \
+					or (i > 0 and skin.bone_ids[i - 1] >= skin.bone_ids[i]) \
+					or not skin.body_to_bone[i].is_equal_approx(body.body_offset.affine_inverse()):
+				failures.append("The modifier must drive only its own skeleton in ascending bone order")
+				return
 
 func check_corpse_expiry_budget(group: Node) -> void:
 	lab._set_combat_audio(false)
