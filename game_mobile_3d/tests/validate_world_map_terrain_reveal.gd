@@ -246,7 +246,8 @@ func check_split_level(failures: Array[String]) -> void:
 			grid.update_cutaway(high, high + view)
 			for at: Vector3 in [low, high, low]:
 				grid.update_cutaway(at, at + view, true, 1., 1. / hz)
-				if not is_equal_approx(grid._roof_weight + grid._outgoing_weight, 1.) or grid._outgoing_roof == null:
+				if not is_equal_approx(grid._roof_weight + grid._outgoing_weight, 1.) \
+						or grid._roof != (upper if at == high else grid.roof_regions[0]):
 					failures.append("Shared roof closed at %.1f m step, %d Hz" % [rise, hz])
 					break
 			for frame in roundi(.25 * hz):
