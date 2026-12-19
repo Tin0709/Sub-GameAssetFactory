@@ -813,7 +813,16 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 			for surface in tops.size():
 				var fade := active and tops[surface] > floor_half
 				if activation_changed or fade != (tops[surface] > item.floor_half):
-					visual.set_surface_override_material(surface, item.materials[surface] if fade else null)
+					var front: ShaderMaterial = item.materials[surface]
+					if fade and front.next_pass == null and cutaway_shader.code.contains("uniform bool cutaway_backing"):
+						# Preserve the first N entries as surface indices. Cached backing
+						# passes share all weather and lighting updates with the fronts.
+						var backing := front.duplicate() as ShaderMaterial
+						backing.set_shader_parameter("cutaway_backing", true)
+						backing.render_priority = front.render_priority - 1
+						front.next_pass = backing
+						item.materials.append(backing)
+					visual.set_surface_override_material(surface, front if fade else null)
 			item.floor_half = floor_half
 		if activation_changed:
 			visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if active else GeometryInstance3D.SHADOW_CASTING_SETTING_ON

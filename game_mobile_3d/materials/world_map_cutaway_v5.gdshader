@@ -80,7 +80,20 @@ void vertex() {
 
 #include "res://materials/world_map_player_opening.gdshaderinc"
 
+// Surfaces sharing a draw with the wall can contain the floor behind it.
+// Resolve only solid receivers in the projected opening before translucent
+// walls write depth. Keep identical lighting and UVs in both passes.
+uniform bool cutaway_backing = false;
+
 void fragment() {
+	if (cutaway_backing) {
+		vec3 d = cutaway_world - cutaway_start;
+		vec3 axis = INV_VIEW_MATRIX[2].xyz;
+		vec3 plane = d - axis * dot(d, axis);
+		if (PROJECTION_MATRIX[3][3] < 0.5 || dot(plane, plane) > 3.35 || gaf_player_opening(d, axis) > 0.0) {
+			discard;
+		}
+	}
 #ifdef GAF_WORLD_GROUND_BOUNCE
 	ground_reflection = ground_bounce(cutaway_world, normalize(surface_normal));
 #endif
