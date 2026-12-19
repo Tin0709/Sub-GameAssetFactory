@@ -222,6 +222,25 @@ class RetargetBone:
 	var across: Vector3
 	var depth: Vector3
 
+	# Keep one reset key for constant channels after MD2 clips. If motion
+	# starts later, pin the last held sample at its remapped montage time.
+	func write_sample(clip: Animation, time: float, previous_time: float, point: Vector3, facing: Quaternion) -> void:
+		if time == 0.0:
+			first_position = point
+			first_rotation = facing
+		if not position_changes and point != first_position:
+			position_changes = true
+			if previous_time > 0.0:
+				clip.position_track_insert_key(position, previous_time, first_position)
+		if not rotation_changes and facing != first_rotation:
+			rotation_changes = true
+			if previous_time > 0.0:
+				clip.rotation_track_insert_key(rotation, previous_time, first_rotation)
+		if time == 0.0 or position_changes:
+			clip.position_track_insert_key(position, time, point)
+		if time == 0.0 or rotation_changes:
+			clip.rotation_track_insert_key(rotation, time, facing)
+
 # Bake each rig once. A&S writes every mapped position and rotation, but
 # the remaining position/scale tracks only undo poses left by other clips.
 # Keep a reset even for a single non-rest key (e.g. spawn or stagger).
@@ -342,24 +361,7 @@ static func _bake(target: BakeTarget, source: Animation,
 				_sole_y(hips, positions[7], rotations[7], channels[7], leg_length))
 			positions[0] -= floor_up * low
 		for i in channels.size():
-			# Constant transforms still need a reset key after MD2 clips. If
-			# motion starts late, pin the end of the hold before interpolating.
-			var channel := channels[i]
-			if sample == 0:
-				channel.first_position = positions[i]
-				channel.first_rotation = rotations[i]
-			if not channel.position_changes and positions[i] != channel.first_position:
-				channel.position_changes = true
-				if sample > 1:
-					clip.position_track_insert_key(channel.position, previous_time, channel.first_position)
-			if not channel.rotation_changes and rotations[i] != channel.first_rotation:
-				channel.rotation_changes = true
-				if sample > 1:
-					clip.rotation_track_insert_key(channel.rotation, previous_time, channel.first_rotation)
-			if sample == 0 or channel.position_changes:
-				clip.position_track_insert_key(channel.position, output_time, positions[i])
-			if sample == 0 or channel.rotation_changes:
-				clip.rotation_track_insert_key(channel.rotation, output_time, rotations[i])
+			channels[i].write_sample(clip, output_time, previous_time, positions[i], rotations[i])
 		previous_time = output_time
 	return clip
 

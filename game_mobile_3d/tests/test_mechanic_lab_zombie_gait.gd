@@ -535,11 +535,37 @@ func check_stagger_stance(actor: Zombie, resting_clip: StringName) -> void:
 	playback.play(STYLED_SPAWN, 0.0)
 	playback.advance(0.0)
 
+func check_held_keys() -> void:
+	var channel := Zombie.ActionsStuff.RetargetBone.new()
+	var clip := Animation.new()
+	channel.position = clip.add_track(Animation.TYPE_POSITION_3D)
+	channel.rotation = clip.add_track(Animation.TYPE_ROTATION_3D)
+	var rest := Vector3(0.2, 0.3, 0.1)
+	var turn := Quaternion(Vector3.UP, 0.4)
+	channel.write_sample(clip, 0.0, 0.0, rest, turn)
+	channel.write_sample(clip, 0.04, 0.0, rest, turn)
+	channel.write_sample(clip, 0.11, 0.04, rest, turn)
+	check(clip.track_get_key_count(channel.position) == 1 and clip.track_get_key_count(channel.rotation) == 1,
+		"A constant pose keeps one reset per channel")
+	channel.write_sample(clip, 0.18, 0.11, rest + Vector3.UP, turn)
+	channel.write_sample(clip, 0.23, 0.18, rest, Quaternion.IDENTITY)
+	check(clip.position_track_interpolate(channel.position, 0.10).is_equal_approx(rest)
+		and clip.position_track_interpolate(channel.position, 0.145).is_equal_approx(rest + Vector3.UP * 0.5),
+		"Delayed motion starts at the last hold even with nonuniform attack timing")
+	check(clip.rotation_track_interpolate(channel.rotation, 0.17).is_equal_approx(turn)
+		and clip.rotation_track_interpolate(channel.rotation, 0.205).is_equal_approx(turn.slerp(Quaternion.IDENTITY, 0.5)),
+		"Rotation can start after position without blending early")
+
 func check_style_resets(actor: Zombie) -> void:
 	var playback := actor.animation
 	var skeleton := actor.ragdoll.skeleton
 	var root_path := NodePath("%s:J_Root" % playback.get_parent().get_path_to(skeleton))
 	var walk := playback.get_animation(STYLED_WALK)
+	var spine := NodePath("%s:J_Spine" % playback.get_parent().get_path_to(skeleton))
+	for kind in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D]:
+		var track := walk.find_track(spine, kind)
+		check(track >= 0 and walk.track_get_key_count(track) == 1,
+			"Walk retains one constant spine key for channel %d (baby=%s)" % [kind, actor.is_baby])
 	check(walk.find_track(root_path, Animation.TYPE_SCALE_3D) < 0
 		and walk.find_track(root_path, Animation.TYPE_POSITION_3D) < 0,
 		"Unchanging root channels cost no A&S playback tracks")
@@ -662,6 +688,7 @@ func check_airborne(lab: Node, group: Node) -> void:
 		actor.free()
 
 func run() -> void:
+	check_held_keys()
 	var lab := Lab.instantiate()
 	root.add_child(lab)
 	current_scene = lab
