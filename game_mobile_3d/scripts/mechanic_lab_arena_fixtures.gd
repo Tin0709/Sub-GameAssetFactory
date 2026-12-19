@@ -13,7 +13,7 @@ const BOUNDS: Array[AABB] = [
 const FIXTURE_NAMES := [&"RearWall", &"SideWall", &"StepPlatform", &"JumpWall"]
 # Give each cap a separate decal receiver bit in addition to normal visibility.
 const FIRST_CAP_DECAL_BIT := 13
-const CAP_DECAL_MASK := ((1 << BOUNDS.size()) - 1) << FIRST_CAP_DECAL_BIT
+const CAP_DECAL_MASK := ((1 << JUMP_LAYOUT) - 1) << FIRST_CAP_DECAL_BIT
 
 var _stone: ShaderMaterial
 
