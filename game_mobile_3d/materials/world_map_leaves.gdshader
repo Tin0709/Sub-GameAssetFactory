@@ -80,7 +80,12 @@ void fragment() {
 			// Align the 0.92 m leaf focus with the 0.90 m terrain opening.
 			vec3 travel = offset + up_view * 0.02;
 			float roof = roof_opening(leaf_world, travel.z, length(travel.xy));
-			source.a *= 1.0 - roof;
+			// Open matching screen samples through every layer. An alpha
+			// multiplier alone makes opaque leaves vanish at half weight.
+			float rank = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
+			if (roof > rank) {
+				source.a = 0.0;
+			}
 		}
 #endif
 		float height = clamp(offset.y / max(up_view.y, 0.01), -0.48, 0.60);
