@@ -669,3 +669,9 @@ Trên map nhập, `survivor_sky_cover` giới hạn mức giảm của riêng á
 Camera trực giao kiểm tra cả vai và tầm mắt. Khi di chuyển, game kiểm tra thêm điểm mà mắt sắp đến trong thời gian làm mờ vật cản, tối đa một mét. Chỉ vùng hiển thị trước nhân vật mờ đi. Mái vẫn chắn ánh trời và đổ bóng. Mỗi lần dựng map, hệ thống xác định độ cao lớn nhất của địa hình đặc để kết thúc sớm các tia đi lên.
 
 Chạy `res://tests/validate_world_map_terrain_reveal.gd` rồi kiểm tra trên map có cầu. Chạy tới mép cầu, quay lại và dừng sát mép. Mái cần mờ trước khi che mắt, hiện lại sau khi đầu đã ra ngoài và không làm sáng mặt đột ngột. Thử góc gần và góc gameplay lúc 07:00, 12:00, 16:30, 19:30 và 22:00.
+
+Khi đứng sát vách, shader trực giao đo khoảng cách từ điểm tương ứng trên thân người đến vật cản dọc theo tia nhìn. Khoảng cách tính bằng mét giúp mặt và vai vẫn rõ khi đổi zoom. Vùng mờ thu dần về mép, giữ mặt đất bên dưới. Camera phối cảnh tiếp tục dùng cách tính cũ.
+
+Map Litematica dùng chung cơ chế này cho các khối thuộc nhóm `terrain`, gồm cả sàn lửng và mái dựng từ block. Khi dựng từng cụm, hệ thống lưu độ cao lớn nhất của các khối đóng góp vào mỗi bề mặt theo đơn vị nửa block. Bề mặt nằm hoàn toàn dưới chân giữ vật liệu đục để vách mờ phía trước có nền thật. Bề mặt gộp cả trên và dưới chân vẫn dùng shader vùng che. Không cần bake thêm dữ liệu hoặc đặt tọa độ theo map. Phép kiểm này không bao gồm cây hoặc mái dựng bằng mesh rời.
+
+Chạy `res://tests/validate_world_map_cutaway_gpu.gd` bằng Mobile có GPU để kiểm tra độ rõ ở mặt, mép, nền, phía sau người và lúc chuyển tiếp. Thử thêm mặt sàn thấp bên cạnh tường cao cùng cụm, vừa đi vừa zoom rồi quay lại. Theo dõi vệt màu nền lọt qua cạnh vai và cỏ hoặc dây leo còn che đầu.
