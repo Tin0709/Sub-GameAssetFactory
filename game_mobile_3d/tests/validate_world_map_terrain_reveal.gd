@@ -226,6 +226,53 @@ func check_doorway(failures: Array[String]) -> void:
 	grid.free()
 
 
+func check_roof_threshold(failures: Array[String]) -> void:
+	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(grid)
+	const RoofRegion = preload("res://scripts/roof_reveal_region.gd")
+	var room := RoofRegion.new()
+	room.interior = AABB(Vector3(-4., 0., -2.), Vector3(4., 3., 4.))
+	room.cover = AABB(Vector3(-5., 3., -3.), Vector3(6., 1., 6.))
+	grid.roof_regions.append(room)
+	var view := Vector3(12., 15., 16.)
+	var inside := Vector3(-.06, .001, 0.)
+	var edge := Vector3(.057, .001, 0.)
+	for hz: int in [30, 60, 120]:
+		var dt := 1. / hz
+		grid.update_cutaway(edge, edge + view)
+		grid.update_cutaway(edge, edge + view, true, 1., dt)
+		if grid._roof != null:
+			failures.append("Passing outside the door opened a room")
+		grid.update_cutaway(inside, inside + view)
+		for i in hz:
+			var p := inside if i % 6 == 0 else edge
+			grid.update_cutaway(p, p + view, true, 1., dt)
+			if not is_equal_approx(grid._roof_weight, 1.):
+				failures.append("Roof pulsed on a small turn at %d Hz" % hz)
+				break
+		# Once actually outside, drifting back to the margin must not
+		# re-open the retiring roof before crossing the authored trigger.
+		var away := Vector3(.18, .001, 0.)
+		grid.update_cutaway(away, away + view, true, 1., dt)
+		for i in roundi(.25 * hz):
+			grid.update_cutaway(edge, edge + view, true, 1., dt)
+		if grid._roof != null:
+			failures.append("Roof stayed open after walking out at %d Hz" % hz)
+	grid.update_cutaway(inside, inside + view)
+	grid.update_cutaway(edge, edge + view)
+	if grid._roof != null:
+		failures.append("A direct camera placement inherited old doorway state")
+	grid.update_cutaway(inside, inside + view)
+	var neighbor := room.duplicate() as RoofRegion
+	neighbor.interior.position.x = 0.
+	neighbor.cover.position.x = -1.
+	grid.roof_regions.append(neighbor)
+	grid.update_cutaway(edge, edge + view, true, 1., 1. / 60.)
+	if grid._roof != neighbor or not is_equal_approx(grid._roof_weight + grid._outgoing_weight, 1.):
+		failures.append("Threshold held back a real room crossing")
+	grid.free()
+
+
 func check_split_level(failures: Array[String]) -> void:
 	var grid := preload("res://scripts/world_map_geometry.gd").new()
 	root.add_child(grid)
@@ -436,6 +483,7 @@ func run() -> void:
 	check_overhang(failures)
 	check_storeys(failures)
 	check_doorway(failures)
+	check_roof_threshold(failures)
 	check_split_level(failures)
 	check_junction(failures)
 	check_imported_canopy(failures)
