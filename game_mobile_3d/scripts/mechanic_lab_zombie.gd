@@ -841,11 +841,12 @@ func _advance_live_pose(delta: float, travel: Vector3, in_lab: bool, crowd: bool
 	# A real movement retry must resume walking on the first clear step,
 	# so only deferred steps can skip the contact and gait checks.
 	var waiting := _standing_while_blocked and _target_aggressive \
-		and (_skipped_blocked_step or (crowd and is_on_floor() and not pushed)) \
+		and (_skipped_blocked_step or (in_lab and is_on_floor() and not pushed)) \
 		and _actions_landing_time < 0.0 and _background_pose_seconds == 0.0 \
 		and is_alert_loop(animation.current_animation)
 	if waiting and _skipped_blocked_step:
-		_release_stride_left = maxf(0.0, _release_stride_left - delta)
+		if _release_stride_left > 0.0:
+			_release_stride_left = maxf(0.0, _release_stride_left - delta)
 	else:
 		_update_air_animation(travel)
 		if in_lab:

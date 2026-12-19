@@ -400,13 +400,14 @@ func check_settled_alert(baby: bool) -> void:
 			member._play_loop(ZOMBIE.IDLE)
 			member.animation.seek(full.length - 0.65)
 		var fatal: bool = next == &""
+		var crowd: bool = next != ZOMBIE.ActionsStuff.STAGGER
 		var samples := actor.ragdoll.sample_count
 		actor._gait_requested = true
 		for frame in (70 if fatal else 85):
 			if frame < 70:
 				# Compare continuous, alternating and fully deferred retries.
-				actor._skipped_blocked_step = fatal or (next != ZOMBIE.IDLE and frame % 2 != 0)
-				actor._advance_live_pose(1.0 / 60.0, Vector3.FORWARD, true, true, true, false)
+				actor._skipped_blocked_step = crowd and (fatal or (next != ZOMBIE.IDLE and frame % 2 != 0))
+				actor._advance_live_pose(1.0 / 60.0, Vector3.FORWARD, true, crowd, true, false)
 				if frame == 17 and actor.animation.current_animation != ZOMBIE.ActionsStuff.ALERT_SETTLED:
 					failures.append("A retry without movement must count toward the settled alert")
 				if frame == 69 and actor.ragdoll.sample_count != samples + 70:
@@ -503,6 +504,8 @@ func check_blocked_pose(member_count: int) -> void:
 		failures.append("The blocked fixture must show a stationary zombie inside the wide camera")
 	if follower._living_state(before) != ZOMBIE.IDLE or pose_progress < 0.05:
 		failures.append("A visible zombie blocked by the crowd should keep playing a standing animation")
+	if before != ZOMBIE.ActionsStuff.ALERT_SETTLED:
+		failures.append("The planted alert must settle even below the crowd threshold")
 	var release := left if follower._blocking_zombie_id == right.get_instance_id() else right
 	release.global_position.x += signf(release.global_position.x) * 3.0
 	PhysicsServer3D.body_set_state(release.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, release.global_transform)
