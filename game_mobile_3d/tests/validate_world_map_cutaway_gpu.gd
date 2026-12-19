@@ -91,6 +91,31 @@ func run() -> void:
 		cases += 1
 		if not is_finite(light) or absf(light - float(probe[4])) > .02:
 			failures.append("Roof %s transmitted %.4f" % [probe[0], light])
+	# A solid ceiling is one optical layer, even if its underside was
+	# submitted before the sunlit face. Keep both triangle orders covered.
+	var surface := PlaneMesh.new()
+	surface.size = Vector2(4., 4.)
+	var roof_target := feet + Vector3.UP * .9 + offset * 1.6
+	camera.position = roof_target + roof_axis * 30.
+	camera.look_at(roof_target)
+	panel.basis = Basis.IDENTITY
+	panel.position = roof_target + roof_axis * 6.
+	for underside_first in [true, false]:
+		var shell := SurfaceTool.new()
+		shell.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for bottom in [underside_first, not underside_first]:
+			var rotation := Basis(Vector3.RIGHT, PI) if bottom else Basis.IDENTITY
+			shell.append_from(surface, 0, Transform3D(rotation, Vector3.UP * (-.5 if bottom else .5)))
+		panel.mesh = shell.commit()
+		for weight: float in [0., .25, .5, .75, 1.]:
+			material.set_shader_parameter("roof_min", Vector4(feet.x - 10., feet.y + 3., feet.z - 10., weight))
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			var light := vp.get_texture().get_image().get_pixel(64, 64).r
+			cases += 1
+			if not is_finite(light) or absf(light - weight) > .02:
+				failures.append("Roof underside first %s transmitted %.4f at %.2f" % [underside_first, light, weight])
+	panel.mesh = QuadMesh.new()
 	# At a shared ceiling the two rooms must add before feathering.
 	var doorway := feet + Vector3.UP * .9 + offset * 1.6
 	camera.position = doorway + roof_axis * 30.
