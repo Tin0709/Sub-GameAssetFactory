@@ -2669,6 +2669,14 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 		if absf(vertical_step) <= safe_margin or (vertical_step > 0.0 and is_instance_valid(_corpse_floor) \
 				and not _corpse_floor.disabled and (collision_mask & LEVEL_COLLISION_MASK) != 0 \
 				and _within_flat_floor_margin()):
+			# A packed side slide can miss support on alternating ticks. Count
+			# planted time here, but only switch clips on confirmed support.
+			if _stationary_gait_phase >= 0.0 and _target_aggressive and not _standing_while_blocked \
+					and is_instance_valid(_corpse_floor) and not _corpse_floor.disabled \
+					and (collision_mask & LEVEL_COLLISION_MASK) != 0 and get_parent().has_living_crowd \
+					and get_real_velocity().length_squared() < STALLED_GAIT_CLEAR_SPEED_SQUARED \
+					and _within_flat_floor_margin(0.005):
+				_stalled_gait_seconds += delta
 			return
 	if not _gait_requested or not grounded or air_clip:
 		_stalled_gait_seconds = 0.0
@@ -2729,9 +2737,11 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 		idle_delay = DEFERRED_GAIT_IDLE_DELAY
 	elif on_wall and _stationary_gait_phase >= 0.0 and _target_aggressive \
 			and get_parent().has_living_crowd and (planar_speed_squared <= STEP_MIN_SPEED_SQUARED \
+			or (planar_speed_squared < STALLED_GAIT_CLEAR_SPEED_SQUARED and motion.dot(global_basis.z) <= 0.0 \
+				and motion.dot(travel) <= MIN_WALL_PROGRESS_SPEED * travel.length()) \
 			or motion.dot(travel) < -MIN_WALL_PROGRESS_SPEED * travel.length()):
-		# Rechecking a contact or being pushed back by the queue can clear
-		# _blocked_walk even though the previous A&S step is still planted.
+		# Sideways pressure can clear _blocked_walk without advancing the
+		# planted A&S stride along the facing or requested travel direction.
 		idle_delay = DEFERRED_GAIT_IDLE_DELAY
 	elif _blocked_walk:
 		idle_delay = BLOCKED_GAIT_IDLE_DELAY
