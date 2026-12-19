@@ -730,6 +730,7 @@ var _outgoing_weight: float:
 
 var _last_roof_feet := Vector3.INF
 var _contact_room: RoofRevealRegion
+var _room_handoff := false
 const MAX_STOREY_GAP := 1.05 # One block plus contact tolerance.
 
 
@@ -839,14 +840,19 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> bool:
 	for i in range(old_count - 1, -1, -1):
 		if _rooms[i] != next and (snap or not _can_keep_roof(_rooms[i], feet, next)):
 			_drop_room(i)
-	if next != null and next != _roof:
+	if next == null:
+		_room_handoff = false
+	elif next != _roof:
+		# A step can retire the previous room before we start the handoff.
+		# Keep the short interior timing until we reach an exterior door.
+		_room_handoff = old_count > 0
 		_bring_room_forward(next)
 	_last_roof_feet = feet if enabled else Vector3.INF
 
 	# Spend one fade step across ALL retiring rooms. Subtracting one step
 	# from each would close the shared ceiling halfway through a turn.
 	var duration := .2
-	if _rooms.size() == 1 and is_finite(_rooms[0].exterior_fade_seconds):
+	if not _room_handoff and not _rooms.is_empty() and is_finite(_rooms[0].exterior_fade_seconds):
 		duration = clampf(_rooms[0].exterior_fade_seconds, .2, .4)
 	var step := 1. if snap else delta / duration
 	var first := 0
