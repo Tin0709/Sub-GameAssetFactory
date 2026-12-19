@@ -94,7 +94,18 @@ void vertex() {
 #include "res://materials/world_map_direct_cloud.gdshaderinc"
 #endif
 
+#ifdef GAF_ROOF_CAP
+#define GAF_CLIFF_FOLIAGE
+#include "res://materials/world_map_player_opening.gdshaderinc"
+#endif
+
 void fragment() {
+#ifdef GAF_ROOF_CAP
+	if (cliff_opening.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5 &&
+			gaf_remove_cliff_fragment(surface_world, INV_VIEW_MATRIX[2].xyz, FRAGCOORD.xy)) {
+		discard;
+	}
+#endif
 #ifdef GAF_WORLD_GROUND_BOUNCE
 	ground_reflection = ground_bounce(surface_world, normalize(surface_normal));
 #endif

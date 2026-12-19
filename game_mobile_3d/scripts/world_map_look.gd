@@ -62,6 +62,7 @@ var travelling_breeze := true
 var oak_crown_wind := true
 var segment_passage_height := true
 var terrain_materials: Array[Array]=[]
+var _roof_materials: Array[ShaderMaterial] = []
 var _night_path_chroma := 0.0
 var _source_path_chroma := 0.0
 var _stone_twilight_color := 0.0
@@ -163,10 +164,12 @@ func setup(map: Node3D) -> void:
 	_capture_shadow_settings()
 	for property: String in PRESET.sun_settings:
 		baseline_sun[property]=level.get_node("Sun").get(property)
-	for chunk: MeshInstance3D in level.geometry.terrain_chunks + level.geometry.roof_caps.values():
+	var caps: Array = level.geometry.roof_caps.values()
+	for chunk: MeshInstance3D in level.geometry.terrain_chunks + caps:
+		var kind := "roof_cap" if chunk in caps else "terrain"
 		for index in chunk.mesh.get_surface_count():
 			var native: Material=chunk.mesh.surface_get_material(index)
-			terrain_materials.append([chunk.mesh,index,native,make_material(native,"terrain")])
+			terrain_materials.append([chunk.mesh,index,native,make_material(native,kind)])
 	var copies: Dictionary={}
 	for batch: MultiMeshInstance3D in level.geometry.vegetation_batches + level.geometry.accent_batches:
 		var native: Mesh=batch.multimesh.mesh
@@ -290,6 +293,10 @@ func make_material(native: BaseMaterial3D,kind: String) -> ShaderMaterial:
 	var key: String=str(native.get_instance_id())+":"+kind
 	if materials.has(key):return materials[key]
 	var material:=ShaderMaterial.new()
+	if kind == "roof_cap":
+		_roof_materials.append(material)
+		level.geometry.register_cliff_foliage(material)
+		kind = "terrain"
 	if kind=="terrain":
 		material.shader=PRESET.ground_shader
 		var name_lower:=native.resource_name.to_lower()
@@ -893,7 +900,7 @@ func penumbra_receiver_shaders() -> Array[Shader]:
 	return variants
 
 
-func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool = false, grove_coverage: bool = false, grove_cue: bool = false, plant_sky: bool = false, portable_irradiance_override: Variant = null) -> Shader:
+func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool = false, grove_coverage: bool = false, grove_cue: bool = false, plant_sky: bool = false, portable_irradiance_override: Variant = null, roof_cap: bool = false) -> Shader:
 	var terrain_receiver := original in [PRESET.ground_shader, PRESET.cutaway_shader]
 	var portable_irradiance := false
 	if terrain_receiver:
@@ -910,15 +917,25 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 		and original in [PRESET.ground_shader, PRESET.cutaway_shader]
 	var portable_leaf_lamp: bool = original == PRESET.leaves_shader and stage == 2 and not _flat_lab \
 		and RenderingServer.get_current_rendering_method() == &"mobile" and level._uses_portable_biome()
-	if not (direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance or plant_sky or portable_leaf_lamp): return original
+	if roof_cap:
+		# Internal faces do not have baked terrain vertex streams.
+		spatial = false
+		portable_irradiance = false
+		terrain_sky = false
+		portable_shelf = false
+	if not (roof_cap or direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance or plant_sky or portable_leaf_lamp): return original
 	var flat_turf := _flat_lab and direct and original == PRESET.ground_shader
 	var key := Vector4i(int(direct), int(canopy), int(foliage), int(filtered_leaves) | (int(bounce) << 1) | (int(terrain_sky) << 2) | (int(spatial)<<3) | (int(grove_coverage) << 4) | (int(tree_sky) << 5) | (int(grove_cue) << 6) | (int(flat_turf) << 7) | (int(portable_shelf) << 8) | (int(portable_irradiance) << 9) | (int(plant_sky) << 10))
 	if portable_leaf_lamp:
 		key.w |= 1 << 11
+	if roof_cap:
+		key.w |= 1 << 12
 	var variants: Dictionary = _shader_variants.get_or_add(original, {})
 	if not variants.has(key):
 		var shader := Shader.new()
 		var defines := "shader_type spatial;"
+		if roof_cap:
+			defines += "\n#define GAF_ROOF_CAP"
 		if canopy:
 			defines += "\n#define GAF_WORLD_CANOPY"
 		if foliage:
@@ -995,7 +1012,7 @@ func _apply_review_shaders() -> void:
 		var leaves := native == PRESET.leaves_shader
 		var transmit := foliage and (leaves or plant_kind in [0, 2])
 		var target := _review_variant(native, direct, canopy and not leaves, transmit,
-			false, false, plants.has(material))
+			false, false, plants.has(material), null, material in _roof_materials)
 		if target == material.shader: continue
 		var params: Dictionary = {}
 		for row: Dictionary in native.get_shader_uniform_list():

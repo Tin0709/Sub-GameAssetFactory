@@ -172,7 +172,10 @@ func _install()->bool:
 	level.geometry.reset_cutaway_materials()
 	for name:String in candidates:
 		chunks[name].mesh=candidates[name];chunks[name].get_node("NativeShadowCaster").mesh=candidates[name]
-	for row in level.look.terrain_materials:row[0]=replacements[row[0]]
+	# Roof caps are separate display meshes with no baked vertex stream.
+	for row in level.look.terrain_materials:
+		if replacements.has(row[0]):
+			row[0] = replacements[row[0]]
 	for chunk:Node3D in _world_transforms:
 		var watch:=TransformWatch.new();watch.name="TransportTransformGuard";watch.guard=self;chunk.add_child(watch);watch.set_notify_transform(true)
 	_transforms_dirty=false
