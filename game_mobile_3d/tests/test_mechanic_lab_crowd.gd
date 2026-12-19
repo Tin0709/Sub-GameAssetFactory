@@ -546,6 +546,24 @@ func check_spawn_batch_order(group: Node) -> void:
 	first.position += Vector3.RIGHT * 5.0
 	if not lab._spawn_one_zombie(false) or group.get_child(1).position != vacant:
 		failures.append("Single spawn reuses an earlier spot vacated within the same tick")
+		return
+	# Both actors fit in opposite corners of one grid cell. Only the older
+	# actor blocks the preferred slot, even across the diagonal cell boundary.
+	var second := group.get_child(1) as ZOMBIE
+	for shift in [Vector3.ZERO, Vector3(-1.25, 0, -1.25)]:
+		first.position = Vector3(1.10, 0, 1.10) + shift
+		second.position = Vector3(0.04, 0, 0.04) + shift
+		var preferred := first.position + Vector3(0.2, 0, 0.2)
+		var origin := preferred - Vector3(0.42, 0, 1.78)
+		var search = group._spawn_search_for(origin, Basis.IDENTITY)
+		var blocked: Vector3 = group._find_spawn_point(origin, Basis.IDENTITY, search)
+		if blocked.distance_to(first.position) < 1.25:
+			failures.append("An older occupant in a shared diagonal cell still blocks spawning")
+		first.position += Vector3.RIGHT * 5.0
+		search = group._spawn_search_for(origin, Basis.IDENTITY)
+		var reopened: Vector3 = group._find_spawn_point(origin, Basis.IDENTITY, search)
+		if not reopened.is_equal_approx(preferred):
+			failures.append("The far corner of a shared cell leaves the preferred slot available")
 
 func spawn_crowd(group: Node) -> void:
 	lab.get_node("HUD/Settings").button_pressed = true
