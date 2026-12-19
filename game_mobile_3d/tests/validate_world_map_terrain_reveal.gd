@@ -281,6 +281,55 @@ func check_imported_canopy(failures: Array[String]) -> void:
 	grid.free()
 
 
+class LeafMap extends Node3D:
+	var look := preload("res://scripts/world_map_look.gd").new()
+	var view_mode := "gameplay"
+
+
+func check_canopy_profile(camera: Camera3D, failures: Array[String]) -> void:
+	var level := LeafMap.new()
+	var ctrl := preload("res://scripts/biome_graphics.gd").new()
+	ctrl._world = level
+	ctrl._profile = ctrl.MEADOW
+	var native := StandardMaterial3D.new()
+	var tree := level.look.make_material(native, "leaf_tree")
+	var brush := level.look.make_material(native, "leaf")
+	var roof := level.look.make_material(native, "leaf_roof")
+	var feet := Vector3(3., 4., 5.)
+	if ctrl.MEADOW.leaf_opening_radius != 0. or ctrl.tree_cue_strength() <= 0.:
+		failures.append("Meadow needs a tree cue without global brush removal")
+	for quality in [ctrl.Quality.FULL, ctrl.Quality.ESSENTIAL, ctrl.Quality.BALANCED]:
+		ctrl.set("quality", quality)
+		ctrl.follow_leaf_opening(feet, camera)
+		var state: Variant = tree.get_shader_parameter("leaf_opening")
+		if not (state is Vector4) or state.w < .45 or state.w > 1. or not is_equal_approx(state.y, feet.y + .92):
+			failures.append("Marked crown lost its body opening at quality %d" % quality)
+		if (ctrl.tree_cue_strength() == 0.) != (quality == ctrl.Quality.ESSENTIAL):
+			failures.append("Incorrect tree silhouette quality gate")
+		if level.look._leaf_opening != Vector4.ZERO or brush.get_shader_parameter("leaf_opening") not in [null, Vector4.ZERO]:
+			failures.append("Meadow tree opening reached unmarked brush")
+		if roof.get_shader_parameter("roof_focus") != Vector4(feet.x, feet.y + .92, feet.z, 1.):
+			failures.append("Tree opening displaced the marked roof focus")
+		feet.x += 1.
+	ctrl._profile = ctrl.HUMID_WOODLAND
+	# Simulate lowering the enabled brush control to zero.
+	for radius: float in [.48, 0., .48]:
+		ctrl._leaf_radius = radius
+		ctrl.follow_leaf_opening(feet, camera)
+		if tree.get_shader_parameter("leaf_opening") != level.look._leaf_opening or not is_equal_approx(level.look._leaf_opening.w, radius):
+			failures.append("Woodland tree opening must follow the brush control")
+	ctrl._profile = ctrl.MEADOW
+	ctrl._leaf_radius = 0.
+	ctrl.follow_leaf_opening(feet, camera)
+	level.view_mode = "overview"
+	ctrl.follow_leaf_opening(feet, camera)
+	if tree.get_shader_parameter("leaf_opening") != Vector4.ZERO or roof.get_shader_parameter("roof_focus") != Vector4.ZERO:
+		failures.append("Overview kept an opening in a marked crown or roof")
+	ctrl.free()
+	level.look.free()
+	level.free()
+
+
 func run() -> void:
 	var world: Node = load("res://scenes/WorldMap.tscn").instantiate()
 	root.add_child(world)
@@ -294,6 +343,7 @@ func run() -> void:
 	check_storeys(failures)
 	check_doorway(failures)
 	check_imported_canopy(failures)
+	check_canopy_profile(camera, failures)
 	check_cutaway_floor(failures)
 	var highest := -INF
 	for cell: Vector3i in geometry._occupied_halves:
