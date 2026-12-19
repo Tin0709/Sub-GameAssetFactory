@@ -1234,6 +1234,11 @@ func _load_weapon(index: int) -> bool:
 		_rifle = candidate
 		_rifle.name = "FieldSet"
 		$CombatEffects.add_child(_rifle)
+		if RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
+			# All Field Set models share these four batches. Use idle slots on
+			# the first equip only, even if the player changes rifles later.
+			for batch in [_rifle.fx._pulse, _rifle.fx._debris, _rifle.fx._ribbons, _rifle.fx._smoke]:
+				_pending_crowd_feedback_samples.append(_make_field_pipeline_sample.bind(batch))
 		var bounds: Array[AABB] = $ArenaFixtures.active_bounds()
 		_rifle.fx.set_arena_bounds(bounds)
 		_rifle.reload_visual.set_arena_bounds(bounds)
@@ -3214,6 +3219,15 @@ func _make_ground_slam_pipeline_sample() -> MeshInstance3D:
 	var material := _tool_slam_material.duplicate() as ShaderMaterial
 	material.set_shader_parameter(&"opacity_scale", 0.0)
 	sample.material_override = material
+	return sample
+
+func _make_field_pipeline_sample(source: MultiMeshInstance3D) -> MultiMeshInstance3D:
+	var sample := _make_contact_batch_pipeline_sample(source, &"FieldPipelineSample")
+	if sample != null:
+		# Keep the real vertex format and material, but collapse every triangle
+		# to one point inside the batch. Even opaque brass covers no pixels.
+		sample.multimesh.custom_aabb = AABB(-Vector3.ONE * 0.1, Vector3.ONE * 0.2)
+		sample.multimesh.set_instance_transform(0, Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO))
 	return sample
 
 func _make_contact_batch_pipeline_sample(source: MultiMeshInstance3D, sample_name: StringName,
