@@ -14,6 +14,7 @@ const MovementDust := preload("res://scripts/mechanic_lab_movement_dust.gd")
 const MovementWind := preload("res://scripts/mechanic_lab_movement_wind.gd")
 const CombatAudio := preload("res://scripts/mechanic_lab_combat_audio.gd")
 const JUMP_REVIEW_PLAYER = preload("res://scenes/characters/CuboidPlayerJumpGifV004.tscn")
+const RoofRevealRegion = preload("res://scripts/roof_reveal_region.gd")
 const LocalMistRegion = preload("res://scripts/local_mist_region.gd")
 const MistSkyField = preload("res://scripts/mist_sky_field.gd")
 const RegionalSkyRegion = preload("res://scripts/regional_sky_region.gd")
@@ -29,6 +30,8 @@ const CanopyPlayerCue = preload("res://scripts/world_map_canopy_player_cue.gd")
 ## Use the local Overworld rig and skin picker on an imported map in the editor.
 ## Exported builds and device reviews always retain the portable controller.
 @export var preview_overworld_player := false
+## Optional per-floor roof masks. First matching interior wins.
+@export var roof_reveal_regions: Array[RoofRevealRegion] = []
 ## Optional ground-level sky coverage baked from the selected block layout.
 @export var near_wall_coverage: Texture2D
 @export var near_wall_layout_sha256 := ""
@@ -260,6 +263,7 @@ func _ready() -> void:
 	add_child(geometry)
 	var batch_sparse_vegetation := _uses_portable_biome() and RenderingServer.get_current_rendering_method() == "mobile"
 	geometry.build(runtime, batch_sparse_vegetation)
+	geometry.roof_regions = roof_reveal_regions
 	if not geometry.build_errors.is_empty():
 		abort_map("World Map asset/geometry error: "+str(geometry.build_errors));return
 	index_columns()
@@ -648,7 +652,7 @@ func refresh_terrain_cutaway(focus: Vector3, delta: float = 0.) -> void:
 		lead = (player.velocity / CUTAWAY_BLEND_SPEED).limit_length(1.)
 	var wanted: float = geometry.cutaway_visibility(focus, camera, lead) if view_mode == "gameplay" else 0.
 	_cutaway_visibility = move_toward(_cutaway_visibility, wanted, delta * CUTAWAY_BLEND_SPEED) if delta > 0. else wanted
-	geometry.update_cutaway(focus, camera.global_position, true, _cutaway_visibility)
+	geometry.update_cutaway(focus, camera.global_position, true, _cutaway_visibility, delta)
 	if biome_controller != null and geometry.has_imported_leaf_blocks():
 		biome_controller.follow_leaf_opening(focus, camera)
 

@@ -1,5 +1,6 @@
 extends Node3D
 ## Reconstructs authored meshes on the schematic grid, without scattering or grading.
+const RoofRevealRegion = preload("res://scripts/roof_reveal_region.gd")
 const CHUNK_SIZE := 10
 const SPARSE_PLANT_BATCH_MAX := 4
 const LANTERN_TERRAIN_LAYER := 1 << 17
@@ -131,6 +132,7 @@ func _clear_geometry() -> void:
 	_leaf_variants.clear()
 	_cutaway_chunks.clear()
 	_active_cutaway_chunks.clear()
+	_follow_roof(Vector3.ZERO, false, 0.)
 	_publish_cliff_opening(Vector4.ZERO)
 	_cliff_foliage.clear()
 	terrain_chunks.clear()
@@ -608,6 +610,37 @@ var cutaway_shader: Shader = LOOK_PRESET.cutaway_shader:
 var _cutaway_weight := 1.
 var _cliff_foliage: Array[ShaderMaterial] = []
 var _cliff_opening := Vector4.ZERO
+var roof_regions: Array[RoofRevealRegion] = []
+var _roof: RoofRevealRegion
+var _roof_weight := 0.
+var _roof_min := Vector4.ZERO
+var _roof_max := Vector4.ZERO
+
+
+func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> void:
+	var next: RoofRevealRegion
+	if enabled:
+		for region in roof_regions:
+			if region != null and region.contains_feet(feet):
+				next = region
+				break
+	# Never carry an old storey's mask across a floor change or teleport.
+	if not enabled or (_roof != null and not _roof.interior.grow(1.5).has_point(feet)):
+		_roof = null
+		_roof_weight = 0.
+	if _roof == null or delta <= 0.:
+		_roof = next
+	var target := 1. if next != null and next == _roof else 0.
+	_roof_weight = move_toward(_roof_weight, target, delta * 5.) if delta > 0. else target
+	if _roof_weight <= 0.:
+		_roof = null
+		_roof_min = Vector4.ZERO
+		_roof_max = Vector4.ZERO
+		return
+	var low := _roof.cover.position
+	var high := _roof.cover.end
+	_roof_min = Vector4(low.x, low.y, low.z, _roof_weight)
+	_roof_max = Vector4(high.x, high.y, high.z, _roof.interior.position.y)
 
 
 func register_cliff_foliage(material: ShaderMaterial) -> void:
@@ -797,9 +830,15 @@ func _terrain_on_ray(origin: Vector3, direction: Vector3, reach: float) -> bool:
 
 
 func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled: bool = true,
-		weight: float = 1.) -> void:
+		weight: float = 1., delta: float = 0.) -> void:
 	# Coincident endpoints are the overview/controller contract for restoring imports.
-	enabled = enabled and weight > 0. and player_position.distance_squared_to(camera_position) > EPSILON
+	enabled = enabled and player_position.distance_squared_to(camera_position) > EPSILON
+	var old_min := _roof_min
+	var old_max := _roof_max
+	if not roof_regions.is_empty() or _roof != null:
+		_follow_roof(player_position, enabled, delta)
+	var roof_changed := old_min != _roof_min or old_max != _roof_max
+	enabled = enabled and (weight > 0. or _roof != null)
 	var weight_changed := weight != _cutaway_weight
 	_cutaway_weight = weight
 	var start := player_position + Vector3(0, 0.9, 0)
@@ -816,6 +855,8 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 		if enabled:
 			var bounds: AABB = visual.global_transform * visual.mesh.get_aabb()
 			active = bounds.end.y > player_position.y + 0.15 and bounds.grow(3.4).intersects_segment(start, camera_position) != null
+			if _roof != null and bounds.intersects(_roof.cover):
+				active = true
 		if active and item.materials.is_empty():
 			for surface in visual.mesh.get_surface_count():
 				item.materials.append(_make_cutaway_material(visual.mesh.surface_get_material(surface)))
@@ -838,6 +879,9 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 			for material: ShaderMaterial in item.materials:
 				if activation_changed:
 					material.set_shader_parameter("cloud_time", _current_cloud_time)
+				if activation_changed or roof_changed:
+					material.set_shader_parameter("roof_min", _roof_min)
+					material.set_shader_parameter("roof_max", _roof_max)
 				if activation_changed or weight_changed:
 					material.set_shader_parameter("cutaway_weight", weight)
 				material.set_shader_parameter("cutaway_start", start)
@@ -858,6 +902,8 @@ func _update_cutaway_receivers(item: Dictionary, visual: MeshInstance3D, start: 
 			continue
 		var front: ShaderMaterial = item.materials[surface]
 		var needed := bounds[surface].intersects_ray(origin, rear) != null
+		if _roof != null and not needed:
+			needed = bounds[surface].grow(1.6).intersects_ray(origin, rear) != null
 		if needed == (front.next_pass != null):
 			continue
 		if not needed:

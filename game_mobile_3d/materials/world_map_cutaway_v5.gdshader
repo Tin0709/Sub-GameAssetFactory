@@ -84,13 +84,33 @@ void vertex() {
 // Resolve only solid receivers in the projected opening before translucent
 // walls write depth. Keep identical lighting and UVs in both passes.
 uniform bool cutaway_backing = false;
+uniform vec4 roof_min = vec4(0.0); // cover minimum, blend
+uniform vec4 roof_max = vec4(0.0); // cover maximum, standing surface Y
+
+float roof_opening(vec3 point, vec3 axis) {
+	if (roof_min.w <= 0.0 || any(lessThan(point, roof_min.xyz)) || any(greaterThan(point, roof_max.xyz))) {
+		return 0.0;
+	}
+	vec3 d = point - cutaway_start;
+	float depth = dot(d, axis);
+	float radius = length(d - axis * depth);
+	float upper = smoothstep(roof_max.w + 1.8, roof_max.w + 2.6, point.y);
+	return roof_min.w * upper * (1.0 - smoothstep(2.05, 3.3, radius)) * smoothstep(0.0, 0.45, depth);
+}
 
 void fragment() {
+	float roof = 0.0;
+	if (roof_min.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {
+		roof = roof_opening(cutaway_world, INV_VIEW_MATRIX[2].xyz);
+		if (roof >= 0.9999 || (cutaway_backing && roof > 0.0)) {
+			discard;
+		}
+	}
 	if (cutaway_backing) {
 		vec3 d = cutaway_world - cutaway_start;
 		vec3 axis = INV_VIEW_MATRIX[2].xyz;
 		vec3 plane = d - axis * dot(d, axis);
-		if (PROJECTION_MATRIX[3][3] < 0.5 || dot(plane, plane) > 3.35 || gaf_player_opening(d, axis) > 0.0) {
+		if (PROJECTION_MATRIX[3][3] < 0.5 || dot(plane, plane) > (roof_min.w > 0.0 ? 11.0 : 3.35) || (cutaway_weight > 0.0 && gaf_player_opening(d, axis) > 0.0)) {
 			discard;
 		}
 	}
@@ -145,7 +165,7 @@ void fragment() {
 	// draws a rectangular seam where the neighbouring chunk stays opaque.
 	if (cutaway_enabled && PROJECTION_MATRIX[3][3] > 0.5) {
 		float coverage = gaf_player_opening(cutaway_world - cutaway_start, INV_VIEW_MATRIX[2].xyz);
-		ALPHA = color.a * (1.0 - 0.965 * coverage * cutaway_weight);
+		ALPHA = color.a * (1.0 - max(roof, 0.965 * coverage * cutaway_weight));
 	} else {
 		float wall_height = smoothstep(cutaway_start.y - 0.3, cutaway_start.y + 0.3, cutaway_world.y);
 		ALPHA = color.a * mix(1.0, cliff_visibility(), wall_height);
