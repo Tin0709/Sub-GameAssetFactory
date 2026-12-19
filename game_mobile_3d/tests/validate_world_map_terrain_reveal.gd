@@ -106,6 +106,47 @@ func check_cutaway_floor(failures: Array[String]) -> void:
 			failures.append("Missing slab, roof or shadow during floor transition")
 	grid.free()
 
+func check_storeys(failures: Array[String]) -> void:
+	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(grid)
+	var layout := {
+		"offset": [0, 0, 0],
+		"palette": [{"category": "terrain", "kind": "stone_block", "height": 1.}],
+		"cells": [[0,-1,0,0], [0,3,0,0], [0,7,0,0], [1,2,1,0], [1,3,1,0], [1,6,1,0], [1,7,1,0]]
+	}
+	grid.build(layout)
+	var triangles := grid.terrain_triangles
+	var collision := grid.terrain_chunks[0].get_node("WorldCollision").get_child(0) as CollisionShape3D
+	var faces := collision.shape.get_faces() as PackedVector3Array
+	for floor_y: float in [0., 4.]:
+		var zone := preload("res://scripts/roof_reveal_region.gd").new()
+		zone.interior = AABB(Vector3(0., floor_y, 0.), Vector3(2., 3., 2.))
+		zone.cover = AABB(Vector3(0., floor_y + 3., 0.), Vector3(2., 5., 2.))
+		grid.roof_regions.append(zone)
+	grid.build(layout)
+	collision = grid.terrain_chunks[0].get_node("WorldCollision").get_child(0)
+	if grid.terrain_triangles != triangles or collision.shape.get_faces() != faces or grid.roof_caps.size() != 2:
+		failures.append("Storey caps must preserve collision and exposed terrain")
+	var first := Vector3(.5, .001, .5)
+	var view := Vector3(12, 15, 16)
+	for i in 12:
+		grid.update_cutaway(first, first + view, true, 1., 1. / 60.)
+		if not is_equal_approx(grid._roof_weight, (i + 1.) / 12.):
+			failures.append("Storey transition out of step")
+			break
+	for at: Vector3 in [first, first + Vector3.UP * 4., first]:
+		grid.update_cutaway(at, at + view)
+		for region in grid.roof_caps:
+			var cap: MeshInstance3D = grid.roof_caps[region]
+			if cap.visible != region.contains_feet(at) or cap.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				failures.append("Wrong support cap or extra shadow")
+		if not grid._cutaway_chunks[0].caster.visible:
+			failures.append("Hidden roof lost its shadow")
+	grid.update_cutaway(first, first)
+	if grid._roof != null or grid.roof_caps.values().any(func(cap): return cap.visible):
+		failures.append("Overview retained storey mask")
+	grid.free()
+
 func run() -> void:
 	var world: Node = load("res://scenes/WorldMap.tscn").instantiate()
 	root.add_child(world)
@@ -116,6 +157,7 @@ func run() -> void:
 	var geometry: Node = world.geometry
 	var failures: Array[String] = []
 	check_overhang(failures)
+	check_storeys(failures)
 	check_cutaway_floor(failures)
 	var highest := -INF
 	for cell: Vector3i in geometry._occupied_halves:

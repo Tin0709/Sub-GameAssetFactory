@@ -64,6 +64,34 @@ func run() -> void:
 				cases += 1
 				if not is_finite(light) or light < probe[5] or light > probe[6]:
 					failures.append("%s at %sm along %s transmitted %.4f" % [probe[0], distance, axis, light])
+	# One shoulder-width beyond the body window, only the authored
+	# ceiling should fade. Protect the lower floor and the next building.
+	var roof_axis := Vector3(12, 15, 16).normalized()
+	var offset := Vector3.UP.cross(roof_axis).normalized()
+	material.set_shader_parameter("cutaway_weight", 0.)
+	material.set_shader_parameter("roof_max", Vector4(feet.x + 10., feet.y + 11., feet.z + 10., feet.y))
+	for probe: Array in [
+		["ceiling", 1.6, 6., 1., 1.],
+		["second storey", 1.6, 12., 1., 1.],
+		["partial", 1.6, 6., .5, .5],
+		["floor", 1.6, .1, 1., 0.],
+		["neighbor", 4., 6., 1., 0.],
+		["outside volume", 1.6, 18., 1., 0.],
+		["restored", 1.6, 6., 0., 0.],
+	]:
+		var target := feet + Vector3.UP * .9 + offset * float(probe[1])
+		camera.position = target + roof_axis * 30.
+		camera.look_at(target)
+		panel.basis = camera.basis
+		panel.position = target + roof_axis * float(probe[2])
+		material.set_shader_parameter("roof_min", Vector4(feet.x - 10., feet.y + 3., feet.z - 10., probe[3]))
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		var light := vp.get_texture().get_image().get_pixel(64, 64).r
+		cases += 1
+		if not is_finite(light) or absf(light - float(probe[4])) > .02:
+			failures.append("Roof %s transmitted %.4f" % [probe[0], light])
+	material.set_shader_parameter("roof_min", Vector4.ZERO)
 	# Front triangles submitted before a rear face of the same material used
 	# to leave the clear color in the opening even when solid ground existed.
 	var mesh := SurfaceTool.new()
