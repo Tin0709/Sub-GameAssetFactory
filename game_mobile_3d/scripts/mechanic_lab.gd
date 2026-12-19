@@ -446,6 +446,7 @@ var _next_projectile_shader := 0
 var _last_combat_preparation_frame_us := 0
 var _slow_renderer_idle_us := 0
 var _pending_crossbow_clips: Array[Dictionary]
+var _pending_field_shaders: Array[Shader] = []
 var _pending_gauntlet_clips: Array[Dictionary] = []
 var _crossbow_mesh_source := ""
 var _pending_crossbow_action: Dictionary
@@ -886,6 +887,8 @@ func _setup_weapon_selector() -> void:
 	_add_weapon_option("Shovel", MeleeTools.icon(MeleeTools.Tool.SHOVEL))
 	_add_weapon_option("Axe", MeleeTools.icon(MeleeTools.Tool.AXE))
 	var catalog := Rifle.manifest()
+	if not catalog.is_empty() and RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
+		_pending_field_shaders.assign([Rifle.FieldFX.Pulse, Rifle.FieldFX.Brass])
 	for label: String in FIELD_SET.values():
 		_add_weapon_option(label, Rifle.icon(catalog, label))
 	_weapon_mesh = player.model.find_child("SabrePrototypeSabre", true, false) as MeshInstance3D
@@ -1232,6 +1235,7 @@ func _load_weapon(index: int) -> bool:
 			candidate.free()
 			return false
 		_rifle = candidate
+		_pending_field_shaders.clear()
 		_rifle.name = "FieldSet"
 		$CombatEffects.add_child(_rifle)
 		if RenderingServer.get_current_rendering_method() == &"mobile" and DisplayServer.get_name() != "headless":
@@ -2175,7 +2179,8 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 	var has_idle_novelty := not _pending_idle_novelty.is_empty()
 	if not has_shader and not has_feedback_sample and (early_crowd or (_pending_crossbow_clips.is_empty()
 		and _pending_melee_pipeline_samples.is_empty() and _pending_crossbow_mesh_loads.is_empty()
-		and _pending_crossbow_action.is_empty() and _pending_gauntlet_clips.is_empty() and not has_idle_novelty)):
+		and _pending_crossbow_action.is_empty() and _pending_gauntlet_clips.is_empty()
+		and _pending_field_shaders.is_empty() and not has_idle_novelty)):
 		return false
 	var now := Time.get_ticks_usec()
 	var previous := _last_combat_preparation_frame_us
@@ -2236,6 +2241,12 @@ func _prepare_combat_resource(early_crowd := false) -> bool:
 	elif can_import_crossbow and not _pending_crossbow_action.is_empty():
 		player.prepare_crossbow_clip(_pending_crossbow_action)
 		_pending_crossbow_action.clear()
+	elif not _pending_field_shaders.is_empty() and not slow_frame and not player.is_dead \
+			and $Zombies.get_child_count() == 0 and _player_still_for_preparation():
+		# Compiling both on first equip can take longer than a whole frame.
+		# Stage only the shader code here, without mounting or loading a gun.
+		var shader: Shader = _pending_field_shaders.pop_front()
+		shader.get_rid()
 	elif not _pending_gauntlet_clips.is_empty() and not slow_frame and not player.is_dead \
 			and $Zombies.get_child_count() == 0 and _player_still_for_preparation():
 		player.prepare_gauntlet_clip(_pending_gauntlet_clips.pop_front())

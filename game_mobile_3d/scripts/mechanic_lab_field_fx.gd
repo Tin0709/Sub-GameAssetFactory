@@ -1,6 +1,7 @@
 extends Node3D
 ## Hybrid Field Set visuals. Pooled light, wisps and debris, independent of hit timing.
 const Pulse := preload("res://materials/mechanic_lab_field_pulse.gdshader")
+const Brass := preload("res://materials/mechanic_lab_field_fleck.gdshader")
 const Polaris := preload("res://scripts/mechanic_lab_cross_pollinator.gd")
 const TRAIL_WIDTH := Polaris.TRAIL_WIDTH * 0.70
 const TRAIL_LENGTH := Polaris.BOLT_SPEED * Polaris.TRAIL_FADE_END_AGE * 0.24
@@ -150,7 +151,7 @@ func setup(camera: Camera3D, count: int, player: Node, mesh_index: int) -> void:
 	var voxel := BoxMesh.new()
 	voxel.size = Vector3(0.058, 0.13, 0.058)
 	var brass := ShaderMaterial.new()
-	brass.shader = preload("res://materials/mechanic_lab_field_fleck.gdshader")
+	brass.shader = Brass
 	voxel.material = brass
 	_debris = _batch(voxel, LIMIT, false)
 	for i in LIMIT:
