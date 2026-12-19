@@ -280,6 +280,40 @@ func run() -> void:
 			cases += 1
 			if not is_finite(light) or absf(light - float(probe[5])) > .02:
 				failures.append("Leaf roof %s %s transmitted %.4f" % [variant, probe[0], light])
+		# A card may protrude beyond a small section. Only the marked block
+		# centre should own it. Its unmarked neighbour must remain visible.
+		var target := feet + Vector3.UP * .9 + offset * 4.
+		camera.position = target + axis * 15.
+		camera.look_at(target)
+		var tuft := MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = panel.mesh
+		mm.instance_count = 1
+		mm.set_instance_transform(0, Transform3D(camera.basis, target + axis * 6.))
+		tuft.multimesh = mm
+		tuft.material_override = leaf
+		vp.add_child(tuft)
+		panel.hide()
+		leaf.set_shader_parameter("leaf_opening", Vector4(feet.x, feet.y + .92, feet.z, .48))
+		var saved := room.cover
+		room.cover = AABB(target + axis * 6. + Vector3.UP * .4 - Vector3(.1, 0., .1), Vector3(.2, .2, .2))
+		for marked in [false, true]:
+			mm.set_instance_custom_data(0, Color(0., float(marked), .5, 0.))
+			for grouped in [false, true]:
+				room.reveal_whole_section = grouped
+				grid.update_cutaway(feet, camera.position, true, 0.)
+				for i in 3:
+					await RenderingServer.frame_post_draw
+				var value := vp.get_texture().get_image().get_pixel(64, 64).r
+				cases += 1
+				if not is_finite(value) or absf(value - float(marked and grouped)) > .02:
+					failures.append("Leaf section mode=%d marked=%s grouped=%s transmitted %.4f" % [mode, marked, grouped, value])
+		tuft.free()
+		panel.show()
+		room.cover = saved
+		room.reveal_whole_section = false
 		# A map may specify roofs even when its biome has no brush radius.
 		var focus := feet + Vector3.UP * .9
 		camera.position = focus + axis * 15.
