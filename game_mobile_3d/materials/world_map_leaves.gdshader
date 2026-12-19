@@ -113,7 +113,13 @@ void fragment() {
 			}
 		}
 #endif
+#ifdef GAF_PORTABLE_CROWN
+		// From the 0.92 m focus, follow the boots through the top of the
+		// head before rounding the ends. Keep the lateral reach unchanged.
+		float height = clamp(offset.y / max(up_view.y, 0.01), -0.68, 0.90);
+#else
 		float height = clamp(offset.y / max(up_view.y, 0.01), -0.48, 0.60);
+#endif
 		offset -= up_view * height;
 		float facing = smoothstep(0.02, 0.35, offset.z);
 		float radius = leaf_opening.w * facing;
