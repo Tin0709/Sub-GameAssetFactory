@@ -78,21 +78,7 @@ void vertex() {
 #include "res://materials/world_map_direct_cloud.gdshaderinc"
 #endif
 
-float player_reveal_coverage(vec3 point, vec3 view_axis) {
-	// Project a standing character's vertical span onto the camera plane.
-	// A solid rim outside this capsule leaves the surrounding terrain intact.
-	vec3 travel = point - cutaway_start;
-	vec3 plane = travel - view_axis * dot(travel, view_axis);
-	vec3 vertical = vec3(0.0, 1.0, 0.0) - view_axis * view_axis.y;
-	float height = clamp(dot(plane, vertical) / max(dot(vertical, vertical), 0.001), -0.72, 0.88);
-	float radius = length(plane - vertical * height);
-	// Measure along the ray from the matching point on the body, in metres.
-	// A fraction of camera distance leaves nearby walls opaque over the face.
-	float front = dot(travel, view_axis) - height * view_axis.y;
-	float opening = 1.0 - smoothstep(0.39, 0.94, radius);
-	float above_floor = smoothstep(-0.60, -0.08, travel.y);
-	return 0.965 * opening * above_floor * smoothstep(0.015, 0.41, front);
-}
+#include "res://materials/world_map_player_opening.gdshaderinc"
 
 void fragment() {
 #ifdef GAF_WORLD_GROUND_BOUNCE
@@ -145,8 +131,8 @@ void fragment() {
 	// player's lower body; otherwise transparent floor exposes buried faces and
 	// draws a rectangular seam where the neighbouring chunk stays opaque.
 	if (cutaway_enabled && PROJECTION_MATRIX[3][3] > 0.5) {
-		float coverage = player_reveal_coverage(cutaway_world, INV_VIEW_MATRIX[2].xyz);
-		ALPHA = color.a * (1.0 - coverage * cutaway_weight);
+		float coverage = gaf_player_opening(cutaway_world - cutaway_start, INV_VIEW_MATRIX[2].xyz);
+		ALPHA = color.a * (1.0 - 0.965 * coverage * cutaway_weight);
 	} else {
 		float wall_height = smoothstep(cutaway_start.y - 0.3, cutaway_start.y + 0.3, cutaway_world.y);
 		ALPHA = color.a * mix(1.0, cliff_visibility(), wall_height);

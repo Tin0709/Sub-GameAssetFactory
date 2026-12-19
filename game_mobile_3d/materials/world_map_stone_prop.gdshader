@@ -8,6 +8,8 @@ uniform sampler2D source_atlas : source_color, filter_linear_mipmap, repeat_disa
 #endif
 
 #ifdef GAF_PROP_CUTOUT
+#define GAF_CLIFF_FOLIAGE
+#include "res://materials/world_map_player_opening.gdshaderinc"
 #include "res://materials/world_map_spruce_sky.gdshaderinc"
 varying float prop_sky;
 
@@ -22,6 +24,11 @@ void fragment() {
 #ifdef GAF_PROP_CUTOUT
 	if (source.a < 0.5) {
 		discard;
+	}
+	if (!IN_SHADOW_PASS && cliff_opening.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {
+		if (gaf_remove_cliff_fragment((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, INV_VIEW_MATRIX[2].xyz, FRAGCOORD.xy)) {
+			discard;
+		}
 	}
 #endif
 	ALBEDO = source.rgb;

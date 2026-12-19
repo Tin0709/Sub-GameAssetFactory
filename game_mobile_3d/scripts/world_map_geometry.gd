@@ -131,6 +131,8 @@ func _clear_geometry() -> void:
 	_leaf_variants.clear()
 	_cutaway_chunks.clear()
 	_active_cutaway_chunks.clear()
+	_publish_cliff_opening(Vector4.ZERO)
+	_cliff_foliage.clear()
 	terrain_chunks.clear()
 	vegetation_batches.clear()
 	accent_batches.clear()
@@ -592,6 +594,22 @@ func _build_multimeshes(chunk: Vector2i, origin: Vector3, kind: String, placemen
 var _current_cloud_time:=0.0
 var cutaway_shader: Shader = LOOK_PRESET.cutaway_shader
 var _cutaway_weight := 1.
+var _cliff_foliage: Array[ShaderMaterial] = []
+var _cliff_opening := Vector4.ZERO
+
+
+func register_cliff_foliage(material: ShaderMaterial) -> void:
+	if not _cliff_foliage.has(material):
+		_cliff_foliage.append(material)
+		material.set_shader_parameter("cliff_opening", _cliff_opening)
+
+
+func _publish_cliff_opening(opening: Vector4) -> void:
+	if opening == _cliff_opening:
+		return
+	_cliff_opening = opening
+	for material in _cliff_foliage:
+		material.set_shader_parameter("cliff_opening", opening)
 
 
 ## One 24-bit column per square metre around the lantern. Only terrain casts
@@ -773,6 +791,7 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 	var weight_changed := weight != _cutaway_weight
 	_cutaway_weight = weight
 	var start := player_position + Vector3(0, 0.9, 0)
+	_publish_cliff_opening(Vector4(start.x, start.y, start.z, weight) if enabled else Vector4.ZERO)
 	# Keep terrain wholly below the feet in the opaque pass. Otherwise a
 	# translucent wall can write depth before the floor behind it is drawn.
 	var floor_half := floori((to_local(player_position).y - _offset.y + .03) * HALF_CELL_SCALE.y) if enabled else 0
@@ -868,6 +887,7 @@ func update_cloud_time(time: float) -> void:
 
 
 func reset_cutaway_materials() -> void:
+	_publish_cliff_opening(Vector4.ZERO)
 	# Scene-local A/B material edits must also invalidate any cached fade copies.
 	_active_cutaway_chunks.clear()
 	for item: Dictionary in _cutaway_chunks:

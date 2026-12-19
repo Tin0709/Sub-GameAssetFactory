@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 
+#define GAF_CLIFF_FOLIAGE
+#include "res://materials/world_map_player_opening.gdshaderinc"
 #include "res://materials/world_map_wind.gdshaderinc"
 #include "res://materials/world_map_spruce_sky.gdshaderinc"
 #include "res://materials/world_map_clouds.gdshaderinc"
@@ -40,6 +42,11 @@ void fragment() {
 	vec4 source = texture(source_atlas, UV);
 	if (source.a < 0.5) {
 		discard;
+	}
+	if (!IN_SHADOW_PASS && cliff_opening.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {
+		if (gaf_remove_cliff_fragment(world_position, INV_VIEW_MATRIX[2].xyz, FRAGCOORD.xy)) {
+			discard;
+		}
 	}
 	ALBEDO = source.rgb;
 	vec3 world_up_view = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
