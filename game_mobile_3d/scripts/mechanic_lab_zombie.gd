@@ -838,12 +838,20 @@ func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, wa
 func _advance_live_pose(delta: float, travel: Vector3, in_lab: bool, crowd: bool,
 		was_grounded: bool, pushed: bool) -> void:
 	var held_pose := false
-	# A deferred retry has no new contacts, movement or footsteps. Keep the
-	# alert blend on the full clock, including the normal ragdoll sample below.
-	if _skipped_blocked_step and _standing_while_blocked and _target_aggressive \
-			and _actions_landing_time < 0.0 and _background_pose_seconds == 0.0 \
-			and is_alert_loop(animation.current_animation):
+	# A real movement retry must resume walking on the first clear step,
+	# so only deferred steps can skip the contact and gait checks.
+	var waiting := _standing_while_blocked and _target_aggressive \
+		and (_skipped_blocked_step or (crowd and is_on_floor() and not pushed)) \
+		and _actions_landing_time < 0.0 and _background_pose_seconds == 0.0 \
+		and is_alert_loop(animation.current_animation)
+	if waiting and _skipped_blocked_step:
 		_release_stride_left = maxf(0.0, _release_stride_left - delta)
+	else:
+		_update_air_animation(travel)
+		if in_lab:
+			_update_stalled_gait(delta, was_grounded, Vector3.ZERO if pushed else travel)
+	# Count the entire planted alert, including retries that stayed blocked.
+	if waiting and _standing_while_blocked:
 		_stationary_gait_phase = -1.0
 		if _alert_blend_left != INF:
 			_alert_blend_left -= delta
@@ -853,9 +861,6 @@ func _advance_live_pose(delta: float, travel: Vector3, in_lab: bool, crowd: bool
 					_swap_alert_loop(ActionsStuff.ALERT_SETTLED)
 		animation.advance(delta)
 	else:
-		_update_air_animation(travel)
-		if in_lab:
-			_update_stalled_gait(delta, was_grounded, Vector3.ZERO if pushed else travel)
 		held_pose = _advance_animation(delta, travel, in_lab)
 		if _actions_landing_time >= 0.0:
 			_advance_landing(delta)
@@ -2638,7 +2643,7 @@ func _swap_alert_loop(clip: StringName) -> void:
 
 func _play_transition(clip: StringName, blend: float, speed := 1.0) -> void:
 	# Restore all outgoing channels for the blend into MD2 or another A&S
-	# motion. Only count time spent on quiet retries, past the longest blend.
+	# motion. Stay on the full clip past the longest blend before switching.
 	if animation.current_animation == ActionsStuff.ALERT_SETTLED:
 		_swap_alert_loop(ActionsStuff.ALERT)
 	_alert_blend_left = 0.25 if clip == ActionsStuff.ALERT and _standing_while_blocked else INF

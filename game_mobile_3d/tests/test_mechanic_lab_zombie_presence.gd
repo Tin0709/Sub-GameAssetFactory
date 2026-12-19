@@ -351,6 +351,18 @@ func check_settled_alert(baby: bool) -> void:
 	group.set_actions_stuff_animation(true)
 	var actor := group.get_child(0) as ZOMBIE
 	var reference := group.get_child(1) as ZOMBIE
+	# Establish real ground support for the ticks that retry movement.
+	actor.set_physics_process(false)
+	reference.set_physics_process(false)
+	await physics_frame
+	actor.velocity = Vector3.DOWN * 3.0
+	actor.move_and_slide()
+	actor.velocity = Vector3.ZERO
+	actor.move_and_slide()
+	if not actor.is_on_floor():
+		failures.append("The waiting actor must be planted before comparison")
+		lab.free()
+		return
 	var full := actor.animation.get_animation(ZOMBIE.ActionsStuff.ALERT)
 	var settled := actor.animation.get_animation(ZOMBIE.ActionsStuff.ALERT_SETTLED)
 	if full == null or settled == null or settled.get_track_count() >= full.get_track_count():
@@ -388,9 +400,17 @@ func check_settled_alert(baby: bool) -> void:
 			member._play_loop(ZOMBIE.IDLE)
 			member.animation.seek(full.length - 0.65)
 		var fatal: bool = next == &""
+		var samples := actor.ragdoll.sample_count
+		actor._gait_requested = true
 		for frame in (70 if fatal else 85):
 			if frame < 70:
-				actor._advance_live_pose(1.0 / 60.0, Vector3.ZERO, true, true, true, false)
+				# Compare continuous, alternating and fully deferred retries.
+				actor._skipped_blocked_step = fatal or (next != ZOMBIE.IDLE and frame % 2 != 0)
+				actor._advance_live_pose(1.0 / 60.0, Vector3.FORWARD, true, true, true, false)
+				if frame == 17 and actor.animation.current_animation != ZOMBIE.ActionsStuff.ALERT_SETTLED:
+					failures.append("A retry without movement must count toward the settled alert")
+				if frame == 69 and actor.ragdoll.sample_count != samples + 70:
+					failures.append("Keep one ragdoll sample per planted tick")
 				if frame == 69 and actor.animation.current_animation != ZOMBIE.ActionsStuff.ALERT_SETTLED:
 					failures.append("A long wait must reach the settled alert")
 			else:
