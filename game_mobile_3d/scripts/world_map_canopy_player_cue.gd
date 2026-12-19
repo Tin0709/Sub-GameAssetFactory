@@ -54,8 +54,8 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 	# Keep the tree writer bound while the cue is configured, even when its Noon weight is zero.
 	var configured: bool = strength > 0.0 and available(level) and level.showcase.forest_active()
 	var imported: bool = level.biome_controller != null and level.look.has_tree_canopy()
-	var amount: float = level.biome_controller.tree_cue_strength() if imported and strength > 0. and supported() else 0.
-	if imported:
+	if imported and strength > 0. and supported():
+		var amount: float = level.biome_controller.tree_cue_strength()
 		if amount > 0. and level.player.get("is_dead") != true and level.player.is_visible_in_tree() and _behind_canopy(level):
 			target = strength * amount
 			gain = level.biome_controller.tree_cue_gain()
@@ -103,7 +103,7 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 	if meshes.is_empty():
 		target = 0.0
 	if imported:
-		level.look.set_tree_cue(target, amount == 0. and level.look.stage == 2)
+		level.look.set_tree_cue(target)
 	# Keep time separate from strength so adjusting a paused slider cannot move the edge.
 	var transition := Vector3.ZERO
 	if target > 0.0 and opening > 0.0:
