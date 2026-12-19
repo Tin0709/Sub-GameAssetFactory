@@ -353,10 +353,26 @@ func check_settled_alert(baby: bool) -> void:
 	var reference := group.get_child(1) as ZOMBIE
 	var full := actor.animation.get_animation(ZOMBIE.ActionsStuff.ALERT)
 	var settled := actor.animation.get_animation(ZOMBIE.ActionsStuff.ALERT_SETTLED)
-	if settled == null or settled.get_track_count() >= full.get_track_count():
+	if full == null or settled == null or settled.get_track_count() >= full.get_track_count():
 		failures.append("No constant bones omitted in the settled alert")
 		lab.free()
 		return
+	# Tiny errors in key times can change a death impulse and then the
+	# contact order of the entire crowd. Compare native keys exactly.
+	for track in full.get_track_count():
+		var path := full.track_get_path(track)
+		var count := full.track_get_key_count(track)
+		var other := settled.find_track(path, full.track_get_type(track))
+		if other < 0 and count == 1:
+			continue
+		if other < 0 or settled.track_get_key_count(other) != count:
+			failures.append("Lost animated keys on %s" % path)
+			continue
+		for key in count:
+			if full.track_get_key_time(track, key) != settled.track_get_key_time(other, key) \
+					or full.track_get_key_value(track, key) != settled.track_get_key_value(other, key):
+				failures.append("Settled alert changed key %d on %s" % [key, path])
+				break
 	# Start from a native pose with unrelated face and scale keys. Compare
 	# every local pose through the blend, loop boundary and interruptions.
 	var peak_error := 0.0
@@ -406,7 +422,7 @@ func check_settled_alert(baby: bool) -> void:
 				if not before.is_equal_approx(actor.ragdoll.previous[part]) \
 						or not after.is_equal_approx(actor.ragdoll.current[part]):
 					failures.append("Settled alert changed the handoff for %s" % part)
-	if peak_error > 0.00001 or peak_phase_error > 0.00001:
+	if peak_error != 0.0 or peak_phase_error != 0.0:
 		failures.append("The settled alert changed a bone or the playback clock")
 	print("LAB_SETTLED_ALERT baby=", baby, " tracks=", full.get_track_count(), "/", settled.get_track_count(),
 		" peak_error=", peak_error, " phase_error=", peak_phase_error)
