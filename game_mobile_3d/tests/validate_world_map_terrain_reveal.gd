@@ -347,6 +347,7 @@ func check_junction(failures: Array[String]) -> void:
 		var room := preload("res://scripts/roof_reveal_region.gd").new()
 		room.interior = AABB(corner * 2. - Vector3(2,0,2), Vector3(4,3,4))
 		room.cover = AABB(room.interior.position + Vector3(-1,3,-1), Vector3(6,1,6))
+		room.reveal_whole_section = corner.x > 0.
 		grid.roof_regions.append(room)
 		var cap := MeshInstance3D.new()
 		grid.add_child(cap)
@@ -360,6 +361,11 @@ func check_junction(failures: Array[String]) -> void:
 		for k in [1, 2, 3, 2, 0, 3]:
 			for frame in roundi(hz * (.1 if k == 1 else .04)):
 				grid.update_cutaway(stops[k], stops[k] + view, true, 1., 1. / hz)
+				var modes: Vector4 = leaf.get_shader_parameter("whole_roof_sections")
+				for index in 4:
+					var grouped := index < grid._rooms.size() and grid._rooms[index].reveal_whole_section
+					if modes[index] != float(grouped):
+						failures.append("Section flag did not follow the room during a turn")
 				var weights := [0., 0., 0., 0.]
 				var total := 0.
 				for key in ["roof_min", "outgoing_roof_min", "third_roof_min", "fourth_roof_min"]:
@@ -381,6 +387,8 @@ func check_junction(failures: Array[String]) -> void:
 						return
 				previous = weights
 		grid.update_cutaway(stops[3], stops[3], false)
+		if leaf.get_shader_parameter("whole_roof_sections") != Vector4.ZERO:
+			failures.append("Stale section flags after leaving the last room")
 		if grid.roof_caps.values().any(func(cap): return cap.visible):
 			failures.append("Stale cap after leaving junction")
 	grid.free()

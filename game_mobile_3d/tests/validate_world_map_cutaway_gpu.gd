@@ -76,6 +76,11 @@ func run() -> void:
 		["partial", 1.6, 6., .5, .5],
 		["floor", 1.6, .1, 1., 0.],
 		["neighbor", 4., 6., 1., 0.],
+		["whole span", 4., 6., 1., 1., true],
+		["half span", 4., 6., .5, .5, true],
+		["adjacent span", 14., 6., 1., 0., true],
+		["span below", 4., .1, 1., 0., true],
+		["span above", 4., 18., 1., 0., true],
 		["outside volume", 1.6, 18., 1., 0.],
 		["restored", 1.6, 6., 0., 0.],
 	]:
@@ -84,6 +89,7 @@ func run() -> void:
 		camera.look_at(target)
 		panel.basis = camera.basis
 		panel.position = target + roof_axis * float(probe[2])
+		material.set_shader_parameter("whole_roof_sections", Vector4(1,0,0,0) if probe.size() > 5 else Vector4.ZERO)
 		material.set_shader_parameter("roof_min", Vector4(feet.x - 10., feet.y + 3., feet.z - 10., probe[3]))
 		for i in 3:
 			await RenderingServer.frame_post_draw
