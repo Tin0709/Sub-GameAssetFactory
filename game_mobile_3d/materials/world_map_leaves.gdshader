@@ -31,12 +31,14 @@ uniform float tree_cue = 0.0;
 #include "res://materials/world_map_roof_opening.gdshaderinc"
 // Only used on maps with explicit roofs and no biome brush radius.
 uniform vec4 roof_focus = vec4(0.0);
+varying flat float roof_block;
 #endif
 #endif
 void vertex() {
 #ifdef GAF_PORTABLE_LEAF_LAMP
 	vec3 focus = leaf_opening.xyz;
 #ifdef GAF_LEAF_ROOF
+	roof_block = INSTANCE_CUSTOM.g;
 	if (roof_focus.w > 0.0) {
 		focus = roof_focus.xyz;
 	}
@@ -117,6 +119,18 @@ void fragment() {
 #ifdef GAF_GROVE_PLAYER_CUE
 		radius *= 1.0 - tree_cue;
 #endif
+#ifdef GAF_LEAF_ROOF
+		// The actor can still be behind an eave after leaving the room.
+		// Use the roof blend for a soft body opening, even in a biome
+		// without a brush radius. Leave other instances in this batch alone.
+		if (roof_block > 0.5 && PROJECTION_MATRIX[3][3] > 0.5) {
+			float span = max(leaf_opening.w, 0.48 * roof_focus.w);
+			float width = span * smoothstep(0.02, 0.35, offset.z);
+			float edge = smoothstep(width, width * 2.1 + 0.00001, length(offset.xy) + 0.00001);
+			roof_opacity = min(roof_opacity, edge);
+			radius = 0.0;
+		}
+#endif
 		float r2 = radius * radius;
 		// Equal bias keeps the centre fully covered when the leaf is behind the player.
 		source.a *= smoothstep(0.5 * r2, r2 + 0.00001, dot(offset.xy, offset.xy) + 0.00001);
@@ -129,7 +143,7 @@ void fragment() {
 	ALBEDO*=world_cloud_shade(leaf_world);
 #endif
 #ifdef GAF_LEAF_ROOF
-	// Cut the texture and the small body opening independently of the blend.
+	// Keep atlas cutouts separate from the soft opening.
 	if (source.a < 0.5 || roof_opacity < 0.001) {
 		discard;
 	}

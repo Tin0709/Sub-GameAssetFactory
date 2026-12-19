@@ -384,6 +384,10 @@ func check_imported_canopy(failures: Array[String]) -> void:
 	var source := grid.baked_canopy_source_identity()
 	if roots.size() != 4 or grid.vegetation_batches.any(func(b): return b.has_meta("tree_canopy")):
 		failures.append("Unmarked leaves should keep their original batches")
+	var roof := preload("res://scripts/roof_reveal_region.gd").new()
+	roof.interior = AABB(Vector3(-1., 1., 2.), Vector3(4., 3., 1.))
+	roof.cover = AABB(Vector3(-1., 4., 2.), Vector3(4., 1., 1.))
+	grid.roof_regions.append(roof)
 	grid.tree_canopy_regions.append(AABB(Vector3(2., 4., 2.), Vector3.ONE))
 	grid.tree_canopy_regions.append(AABB(Vector3(7., 4.6, 2.), Vector3(1., .4, 1.)))
 	for sparse in [false, true]:
@@ -397,6 +401,10 @@ func check_imported_canopy(failures: Array[String]) -> void:
 			for i in batch.multimesh.instance_count:
 				var point := batch.to_global(batch.multimesh.get_instance_transform(i).origin)
 				found[floori(point.x)] = batch.has_meta("tree_canopy")
+				if DisplayServer.get_name() != "headless":
+					var marked := batch.multimesh.get_instance_custom_data(i).g > .5
+					if marked != (floori(point.x) == -1):
+						failures.append("Roof opening affected a tree or bush in the same tile")
 		if found != {-1: false, 2: true, 6: false, 7: true}:
 			failures.append("Mixed tree and roof batches (sparse=%s) %s" % [sparse, found])
 	# Rebatching can combine uncut parts but must preserve the exact
