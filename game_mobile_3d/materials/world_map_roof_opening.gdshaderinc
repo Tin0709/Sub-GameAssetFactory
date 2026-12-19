@@ -35,9 +35,12 @@ vec2 roof_weights(vec3 point, vec3 centre, float depth) {
 	return min(vec2(local * smoothstep(0.0, 0.45, depth), section), vec2(1.0));
 }
 
-float roof_opening(vec3 point, vec3 normal, float depth, float radius) {
-	// Sample just inside the owner of a boundary face. At the base of
-	// a span the underside can otherwise survive as isolated MSAA dots.
-	vec2 w = roof_weights(point, point - normal * 0.002, depth);
+float roof_opening(vec3 point, vec3 normal, float face_v, float depth, float radius) {
+	// The terrain side UV runs from 0 at the top to 1 at the foot.
+	// Pull classification inward so edge samples cannot cut the pier
+	// or leave dots along a removed beam. Leave actual UV and depth alone.
+	vec3 owner = point - normal * 0.08;
+	owner.y += (1.0 - abs(normal.y)) * (face_v - 0.5) * 0.24;
+	vec2 w = roof_weights(point, owner, depth);
 	return min(1.0, w.y + w.x * (1.0 - smoothstep(2.05, 3.3, radius)));
 }
