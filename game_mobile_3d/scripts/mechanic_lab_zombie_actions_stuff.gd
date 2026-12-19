@@ -214,10 +214,15 @@ static func _settled_alert(full: Animation) -> Animation:
 	for i in full.get_track_count():
 		if full.track_get_key_count(i) != 1:
 			moving[full.track_get_path(i)] = true
-	var loop := full.duplicate() as Animation
-	for i in range(loop.get_track_count() - 1, -1, -1):
-		if not moving.has(loop.track_get_path(i)):
-			loop.remove_track(i)
+	# Resource.duplicate() rounds key times through packed floats. Keep the
+	# native timestamps so the two pose samples at death remain identical.
+	var loop := Animation.new()
+	loop.length = full.length
+	loop.loop_mode = full.loop_mode
+	loop.step = full.step
+	for i in full.get_track_count():
+		if moving.has(full.track_get_path(i)):
+			full.copy_track(i, loop)
 	return loop
 
 class RetargetBone:
