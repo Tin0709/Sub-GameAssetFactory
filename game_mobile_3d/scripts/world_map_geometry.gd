@@ -751,6 +751,18 @@ func _roof_at(feet: Vector3) -> RoofRevealRegion:
 	return null
 
 
+# Adjacent interiors can meet at a slab or a one-block threshold.
+# Only carry the outgoing fade through an actual shared edge, never
+# across a corner, an exterior gap or a separate ceiling.
+func _shared_step(a: RoofRevealRegion, b: RoofRevealRegion) -> bool:
+	var rise := absf(a.interior.position.y - b.interior.position.y)
+	if rise > MAX_STOREY_GAP or not a.cover.intersects(b.cover):
+		return false
+	var overlap := a.interior.end.min(b.interior.end) - a.interior.position.max(b.interior.position)
+	return overlap.y > 0. and ((is_zero_approx(overlap.x) and overlap.z > 0.) \
+		or (is_zero_approx(overlap.z) and overlap.x > 0.))
+
+
 func _can_keep_roof(region: RoofRevealRegion, feet: Vector3, next: RoofRevealRegion) -> bool:
 	if region == null or region not in roof_regions:
 		return false
@@ -760,7 +772,7 @@ func _can_keep_roof(region: RoofRevealRegion, feet: Vector3, next: RoofRevealReg
 	# Only carry a fade between connected floors during continuous movement.
 	if feet.distance_squared_to(_last_roof_feet) > 1. or not nearby.has_point(Vector3(feet.x, nearby.position.y, feet.z)):
 		return false
-	return _linked_storeys(region, next) or _linked_storeys(next, region)
+	return _linked_storeys(region, next) or _linked_storeys(next, region) or _shared_step(region, next)
 
 
 func _drop_room(index: int) -> void:
