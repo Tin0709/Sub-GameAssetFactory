@@ -792,7 +792,11 @@ func _can_keep_roof(region: RoofRevealRegion, feet: Vector3, next: RoofRevealReg
 	if region == null or region not in roof_regions:
 		return false
 	var nearby := region.interior.grow(1.5)
-	if next == null or is_equal_approx(next.interior.position.y, region.interior.position.y):
+	if next == null:
+		# A closing roof has a finite lifetime. Let a runner finish that
+		# fade past the horizontal margin, keeping the vertical and warp guards.
+		return feet.distance_squared_to(_last_roof_feet) <= 1. and feet.y >= nearby.position.y and feet.y <= nearby.end.y
+	if is_equal_approx(next.interior.position.y, region.interior.position.y):
 		return nearby.has_point(feet)
 	# Only carry a fade between connected floors during continuous movement.
 	if feet.distance_squared_to(_last_roof_feet) > 1. or not nearby.has_point(Vector3(feet.x, nearby.position.y, feet.z)):
@@ -841,7 +845,10 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> bool:
 
 	# Spend one fade step across ALL retiring rooms. Subtracting one step
 	# from each would close the shared ceiling halfway through a turn.
-	var step := 1. if snap else delta * 5.
+	var duration := .2
+	if _rooms.size() == 1 and is_finite(_rooms[0].exterior_fade_seconds):
+		duration = clampf(_rooms[0].exterior_fade_seconds, .2, .4)
+	var step := 1. if snap else delta / duration
 	var first := 0
 	if next != null:
 		_weights[0] = move_toward(_weights[0], 1., step)

@@ -5,6 +5,10 @@ extends Resource
 ## Enclose only the roof and upper storeys that may disappear.
 @export var cover := AABB()
 
+## Seconds for a full reveal or restore at an exterior doorway.
+## Shared ceilings still hand off quickly when entering another room.
+@export_range(.2, .4, .01, "suffix:s") var exterior_fade_seconds := .35
+
 ## Horizontal exit tolerance in metres. No effect on entry or on other floors.
 @export_range(0., .3, .01, "suffix:m") var exit_margin := .08
 

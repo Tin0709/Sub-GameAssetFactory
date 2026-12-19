@@ -296,7 +296,7 @@ func run() -> void:
 		camera.position = centre + axis * 15.
 		panel.position = centre + axis * 6.
 		grid.update_cutaway(feet, camera.position, false)
-		grid.update_cutaway(feet, camera.position, true, 0., .1)
+		grid.update_cutaway(feet, camera.position, true, 0., room.exterior_fade_seconds * .5)
 		for i in 3:
 			await RenderingServer.frame_post_draw
 		var partial := vp.get_texture().get_image()
