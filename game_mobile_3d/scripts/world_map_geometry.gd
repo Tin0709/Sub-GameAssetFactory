@@ -25,6 +25,8 @@ var build_errors: Array[String] = []
 var _palette: Array = []
 var _offset := Vector3.ZERO
 var _occupied_halves: Dictionary[Vector3i, bool] = {}
+# Exclusive top in local half-cell coordinates. Unbuilt grids are unbounded.
+var _terrain_ceiling := INF
 var _mist_grid_center := Vector3i.ZERO
 var _mist_grid := PackedByteArray()
 var _mist_header := Vector4.INF
@@ -47,6 +49,7 @@ func build(runtime: Dictionary, batch_sparse_vegetation: bool = false) -> void:
 		build_errors.append("Runtime must have a palette and a three-coordinate offset.")
 		return
 	_offset = Vector3(translation[0], translation[1], translation[2])
+	var highest := -INF
 	var chunks: Dictionary = {}
 	var used_kinds: Dictionary = {}
 	for record: Array in runtime.get("cells", []):
@@ -84,11 +87,13 @@ func build(runtime: Dictionary, batch_sparse_vegetation: bool = false) -> void:
 					if _occupied_halves.has(key):
 						build_errors.append("Overlapping terrain at half-cell %s." % key)
 					_occupied_halves[key] = true
+					highest = maxf(highest, key.y + 1)
 			else:
 				for half in roundi(height * 2.0):
 					_leaf_halves[Vector3i(cell.x, cell.y * 2 + roundi(base * 2.0) + half, cell.z)] = cell
 	if not build_errors.is_empty():
 		return
+	_terrain_ceiling = highest if is_finite(highest) else INF
 	for kind: String in used_kinds:
 		_load_parts(kind)
 		if used_kinds[kind] == "terrain" and _parts.has(kind):
@@ -114,6 +119,7 @@ func _clear_geometry() -> void:
 		child.queue_free()
 	cells.clear()
 	_occupied_halves.clear()
+	_terrain_ceiling = INF
 	_mist_grid = PackedByteArray()
 	_mist_header = Vector4.INF
 	_leaf_halves.clear()
@@ -724,6 +730,12 @@ func terrain_blocks_segment(start: Vector3, end: Vector3) -> bool:
 
 
 func _terrain_on_ray(origin: Vector3, direction: Vector3, reach: float) -> bool:
+	# Sky, light and orthographic visibility rays often continue far above
+	# the last solid. Only trim upward travel, leaving a margin for DDA ties.
+	if direction.y > 0.:
+		if origin.y >= _terrain_ceiling:
+			return false
+		reach = minf(reach, (_terrain_ceiling + .01 - origin.y) / direction.y)
 	var cell := Vector3i(origin.floor())
 	var step := Vector3i(direction.sign())
 	var interval := Vector3(INF, INF, INF)
