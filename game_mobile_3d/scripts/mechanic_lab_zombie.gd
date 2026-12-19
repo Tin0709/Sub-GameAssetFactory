@@ -1083,30 +1083,33 @@ func _update_walk_blocker(destination: Vector3) -> void:
 		return
 	var crowd_group := get_parent()
 	var wall_limit := cos(floor_max_angle)
+	var up := up_direction
 	var blocker: CharacterBody3D
 	var peer: CharacterBody3D
-	# One slide result can contain both side contacts as well as the floor.
-	# Prefer recent contacts when tracking changes in a jam.
+	var peer_id := 0
+	# A contact can recur in several slides. Read the identity first, but
+	# only deduplicate contacts that already qualified as side blockers.
 	var slides := get_slide_collision_count()
 	for i in slides:
 		var slide := get_slide_collision(slides - 1 - i)
 		for contact in slide.get_collision_count():
-			var other := slide.get_collider(contact) as CharacterBody3D
-			if other == null or other == blocker or other == peer or other.get_parent() != crowd_group \
-					or (other.collision_layer & LIVING_ZOMBIE_LAYER) == 0 \
-					or absf(slide.get_normal(contact).dot(up_direction)) >= wall_limit:
+			var id := slide.get_collider_id(contact)
+			if id == _blocking_zombie_id or id == peer_id or id == 0 \
+					or absf(slide.get_normal(contact).dot(up)) >= wall_limit:
+				continue
+			var other := instance_from_id(id) as CharacterBody3D
+			if other == null or other.get_parent() != crowd_group or (other.collision_layer & LIVING_ZOMBIE_LAYER) == 0:
 				continue
 			if blocker == null:
 				blocker = other
+				_blocking_zombie_id = id
 			elif peer == null:
 				peer = other
-			else:
-				var id := other.get_instance_id()
-				if not _other_walk_blockers.has(id):
-					_other_walk_blockers[id] = _walk_contact_position(other)
+				peer_id = id
+			elif not _other_walk_blockers.has(id):
+				_other_walk_blockers[id] = _walk_contact_position(other)
 	if blocker == null:
 		return
-	_blocking_zombie_id = blocker.get_instance_id()
 	var contact_position := _walk_contact_position(blocker)
 	# Only extend retries for a settled, head-on, single-file queue.
 	# In open space a small change of angle can let the follower pass.
@@ -1116,7 +1119,7 @@ func _update_walk_blocker(destination: Vector3) -> void:
 		var heading := (destination - global_position).slide(Vector3.UP).normalized()
 		var gap := (contact_position - global_position).slide(Vector3.UP)
 		if heading.dot(gap.normalized()) > 0.99 and is_instance_valid(_corpse_floor) and not _corpse_floor.disabled \
-				and _within_flat_floor_margin() and not crowd_group.has_only_lab_floor(_corpse_floor):
+				and not crowd_group.has_only_lab_floor(_corpse_floor) and _within_flat_floor_margin():
 			# At contact the gap approximates the combined capsule radii.
 			var side := heading.cross(Vector3.UP) * gap.length()
 			var center := global_position + Vector3.UP * _live_capsule.radius
@@ -1132,11 +1135,11 @@ func _update_walk_blocker(destination: Vector3) -> void:
 	if not _other_walk_blockers.is_empty():
 		# Only ease off after three matching contact sets. Keep checking every
 		# peer each tick, including those reported in secondary slide contacts.
-		_other_walk_blockers[peer.get_instance_id()] = _walk_contact_position(peer)
+		_other_walk_blockers[peer_id] = _walk_contact_position(peer)
 		if same_pack and previous_pack == _other_walk_blockers:
 			_packed_repeats = mini(2, previous_repeats + 1)
 		return
-	_blocking_peer_id = peer.get_instance_id()
+	_blocking_peer_id = peer_id
 	_blocking_peer_position = _walk_contact_position(peer)
 	# Only slow a repeat jam. Either peer can wake the existing collision test.
 	_repeated_blocking_pair = (previous_blocker == _blocking_zombie_id and previous_peer == _blocking_peer_id) \
