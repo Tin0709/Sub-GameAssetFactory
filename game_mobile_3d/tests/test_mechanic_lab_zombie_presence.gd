@@ -358,10 +358,10 @@ func check_settled_alert(baby: bool) -> void:
 		lab.free()
 		return
 	# Start from a native pose with unrelated face and scale keys. Compare
-	# every local pose through the blend, loop boundary and four interruptions.
+	# every local pose through the blend, loop boundary and interruptions.
 	var peak_error := 0.0
 	var peak_phase_error := 0.0
-	for next in [ZOMBIE.ActionsStuff.MOVE, ZOMBIE.IDLE, ZOMBIE.ActionsStuff.ATTACK, ZOMBIE.ActionsStuff.STAGGER]:
+	for next in [ZOMBIE.ActionsStuff.MOVE, ZOMBIE.IDLE, ZOMBIE.ActionsStuff.ATTACK, ZOMBIE.ActionsStuff.STAGGER, &""]:
 		for member: ZOMBIE in [actor, reference]:
 			member.animation.stop()
 			member.animation.play(ZOMBIE.STAGGER, 0.0)
@@ -371,7 +371,8 @@ func check_settled_alert(baby: bool) -> void:
 			member._skipped_blocked_step = true
 			member._play_loop(ZOMBIE.IDLE)
 			member.animation.seek(full.length - 0.65)
-		for frame in 85:
+		var fatal: bool = next == &""
+		for frame in (70 if fatal else 85):
 			if frame < 70:
 				actor._advance_live_pose(1.0 / 60.0, Vector3.ZERO, true, true, true, false)
 				if frame == 69 and actor.animation.current_animation != ZOMBIE.ActionsStuff.ALERT_SETTLED:
@@ -382,6 +383,8 @@ func check_settled_alert(baby: bool) -> void:
 					reference.animation.play(next, 0.13)
 				actor.animation.advance(1.0 / 60.0)
 			reference.animation.advance(1.0 / 60.0)
+			if fatal and frame >= 68:
+				reference.ragdoll.sample(1.0 / 60.0)
 			peak_phase_error = maxf(peak_phase_error, absf(actor.animation.current_animation_position
 				- reference.animation.current_animation_position))
 			var rig := actor.ragdoll.skeleton
@@ -391,6 +394,18 @@ func check_settled_alert(baby: bool) -> void:
 				peak_error = maxf(peak_error, a.origin.distance_to(b.origin))
 				for axis in 3:
 					peak_error = maxf(peak_error, a.basis[axis].distance_to(b.basis[axis]))
+		if fatal:
+			actor.take_hit(actor.health, Vector3.FORWARD)
+			actor.ragdoll.prepare_handoff_samples(1.0 / 60.0, true)
+			# Compare the two samples which seed the six bodies' velocities,
+			# correcting for the different spawn locations of the two actors.
+			var relative := actor.global_transform * reference.global_transform.affine_inverse()
+			for part in actor.ragdoll.bodies:
+				var before: Transform3D = relative * reference.ragdoll.previous[part]
+				var after: Transform3D = relative * reference.ragdoll.current[part]
+				if not before.is_equal_approx(actor.ragdoll.previous[part]) \
+						or not after.is_equal_approx(actor.ragdoll.current[part]):
+					failures.append("Settled alert changed the handoff for %s" % part)
 	if peak_error > 0.00001 or peak_phase_error > 0.00001:
 		failures.append("The settled alert changed a bone or the playback clock")
 	print("LAB_SETTLED_ALERT baby=", baby, " tracks=", full.get_track_count(), "/", settled.get_track_count(),
