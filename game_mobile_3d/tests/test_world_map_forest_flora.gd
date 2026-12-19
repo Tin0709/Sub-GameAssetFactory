@@ -180,5 +180,22 @@ func test_wall(world: Node3D, wall: Node3D, toggle: CheckButton) -> void:
 		"Wall vines receive the map's animated wind")
 	toggle.button_pressed = false
 	check(not wall.visible and not world.showcase._mist_materials().has(batch.material_override), "Hiding wall vines removes them from rendering")
+	var grid: Node = world.geometry
+	var feet := Vector3(44.5, 1., 34.5)
+	grid.update_cutaway(feet, feet + world.CAMERA_OFFSET, true, .55)
 	toggle.button_pressed = true
 	check(wall.visible, "Wall vines can be restored from settings")
+	var expected := Vector4(feet.x, feet.y + .9, feet.z, .55)
+	var foliage: Array = [batch.material_override]
+	if world.showcase.forest_understory != null:
+		foliage.append_array(world.showcase.forest_understory.materials)
+	if world.showcase.forest_moss != null:
+		foliage.append(world.showcase.forest_moss.material)
+	for material: ShaderMaterial in foliage:
+		check(material.get_shader_parameter("cliff_opening") == expected, "Cliff foliage follows partial reveal even when hidden")
+	grid.update_cutaway(feet, feet)
+	for material: ShaderMaterial in foliage:
+		check(material.get_shader_parameter("cliff_opening") == Vector4.ZERO, "Overview restores every cliff plant")
+	grid.update_cutaway(feet, feet + world.CAMERA_OFFSET)
+	grid.reset_cutaway_materials()
+	check(batch.material_override.get_shader_parameter("cliff_opening") == Vector4.ZERO, "Reset clears stale vine opening")
