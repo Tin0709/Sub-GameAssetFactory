@@ -720,3 +720,9 @@ Khi tán nằm giữa nhân vật và mái, phần mái chưa mở vẫn phải 
 Chạy `res://tests/validate_world_map_terrain_reveal.gd` để kiểm sàn, mặt đỉnh cột, chuyển tầng, va chạm và phục hồi. Chạy `res://tests/validate_world_map_cutaway_gpu.gd` bằng Godot Mobile có GPU để kiểm riêng chiều sâu và mép vùng che.
 
 Ở từng **Roof Reveal Region**, chỉnh **Exterior Fade Seconds** để chọn thời gian mở hoặc khép hết mái khi qua cửa ngoài. Mặc định 0,35 giây, điều chỉnh từ 0,20 đến 0,40 giây. Bước giữa phòng hoặc giữa hai tầng vẫn dùng 0,20 giây để không che cầu thang. Lúc lùi lại giữa chừng, mái đổi hướng từ mức đang thấy. Chạy ra khỏi cửa ít nhất ba mét, dừng, quay lại và đổi zoom. Kiểm riêng khi đứng ở rìa, đi qua phòng kế bên và nhảy lên tầng. Giữ bóng dưới mái và kiểm tra lối đi sau lưng nhân vật. Thời gian này không áp dụng cho cây, vách tự nhiên hoặc map chưa khai báo vùng mái. Không cần bake lại.
+
+### Mở theo từng nhịp vòm
+
+Với vòm đá hoặc mái hiên tách rời, tạo một **Roof Reveal Region** cho từng nhịp. Đặt **Interior** trên đoạn đường người chơi đi qua. Chỉnh **Cover** ôm sát phần dầm trên cao và các khối lá gắn trên đó rồi bật **Reveal Whole Section**. Mép dưới Cover trùng cao độ mặt trên của trụ. Chừa trụ, sàn, tán độc lập và nhà bên cạnh ngoài hộp. Dùng **Exterior Fade Seconds** để chỉnh thời gian. Đổi góc và chạy qua lại để kiểm mặt cắt, bóng dưới chân và hai đầu vòm, kể cả khi một đầu nằm ở chunk khác.
+
+Chế độ này ẩn toàn phần đã đánh dấu kể cả khi một đầu nằm xa tâm nhìn. Với trần liền giữa nhiều phòng hoặc chưa xác định được ranh giới, giữ tùy chọn tắt để chỉ mở gần người. Không dùng một hộp trùm cả khu nhà. Chi phí phụ thuộc số chunk giao với hộp. Vùng mái lớn cần đo lại trên máy đích. Khi sửa Cover, nạp lại map để tính lại mặt trên của trụ và cờ lá. Không cần bake ánh sáng mới khi chỉ bật tùy chọn. Kiểm riêng các mesh tùy biến nếu UV mặt bên khác quy ước V tăng từ đỉnh xuống chân hoặc gốc lá lệch tâm đáy.
