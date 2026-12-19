@@ -12,7 +12,7 @@ float roof_weight_at(vec3 point, vec4 low, vec4 high) {
 	return low.w * smoothstep(high.w + 1.8, high.w + 2.6, point.y);
 }
 
-float roof_opening(vec3 point, float depth, float radius) {
+float roof_strength(vec3 point, float depth) {
 	float weight = roof_weight_at(point, roof_min, roof_max);
 	// Each floor protects its own landing. Shared ceilings stay open in both.
 	if (outgoing_roof_min.w > 0.0) {
@@ -21,5 +21,9 @@ float roof_opening(vec3 point, float depth, float radius) {
 	if (weight <= 0.0) {
 		return 0.0;
 	}
-	return weight * (1.0 - smoothstep(2.05, 3.3, radius)) * smoothstep(0.0, 0.45, depth);
+	return weight * smoothstep(0.0, 0.45, depth);
+}
+
+float roof_opening(vec3 point, float depth, float radius) {
+	return roof_strength(point, depth) * (1.0 - smoothstep(2.05, 3.3, radius));
 }

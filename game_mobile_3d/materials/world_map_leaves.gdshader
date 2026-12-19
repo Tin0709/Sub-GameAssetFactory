@@ -2,7 +2,10 @@ shader_type spatial;
 #ifdef GAF_SHARED_MIST
 #include "res://materials/world_map_mist.gdshaderinc"
 #endif
-#ifdef GAF_WORLD_LEAF_SAMPLING
+#ifdef GAF_LEAF_ROOF
+// Keep the opaque core and shadows, blend only the moving roof edge.
+render_mode cull_disabled, diffuse_lambert, specular_disabled, depth_prepass_alpha, depth_draw_always;
+#elif defined(GAF_WORLD_LEAF_SAMPLING)
 render_mode cull_disabled, diffuse_lambert, specular_disabled, alpha_to_coverage;
 #else
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
@@ -73,6 +76,9 @@ void light() {
 void fragment() {
 	leaf_to_lamp = (VIEW_MATRIX * vec4(leaf_player_lamp.xyz, 1.0)).xyz - VERTEX;
 	vec4 source=texture(atlas,UV)*albedo_tint;
+#ifdef GAF_LEAF_ROOF
+	float roof_opacity = 1.0;
+#endif
 #ifdef GAF_PORTABLE_LEAF_LAMP
 	// Compare depth against the upright body, not a single plane at its waist.
 	// Preserve the original shadow caster, rear leaves and all other geometry.
@@ -83,15 +89,13 @@ void fragment() {
 		if (roof_min.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {
 			// Align the 0.92 m leaf focus with the 0.90 m terrain opening.
 			vec3 travel = offset + up_view * 0.02;
-			float distance_to_body = length(travel.xy);
-			float roof = roof_opening(leaf_world, travel.z, distance_to_body);
-			// Open matching screen samples through every layer. An alpha
-			// multiplier alone makes opaque leaves vanish at half weight.
-			float rank = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
-			// Sweep outward so only the moving rim needs partial coverage.
-			float sweep = clamp((distance_to_body - 0.35) / 2.1, 0.0, 1.0);
-			if (roof > mix(sweep, rank, 0.24)) {
-				source.a = 0.0;
+			// Sweep through all aligned layers together. Leave the outer
+			// feather to the masonry instead of cutting a second hard ring.
+			float roof = roof_strength(leaf_world, travel.z);
+			if (roof > 0.0) {
+				float radius = roof * (2.8 + 0.1 * roof);
+				float feather = min(0.54, radius * 0.8);
+				roof_opacity = smoothstep(radius - feather, min(3.3, radius + feather), length(travel.xy));
 			}
 		}
 #endif
@@ -112,11 +116,19 @@ void fragment() {
 #else
 	ALBEDO*=world_cloud_shade(leaf_world);
 #endif
+#ifdef GAF_LEAF_ROOF
+	// Cut the texture and the small body opening independently of the blend.
+	if (source.a < 0.5 || roof_opacity < 0.001) {
+		discard;
+	}
+	ALPHA = roof_opacity;
+#else
 	ALPHA=source.a;
 	ALPHA_SCISSOR_THRESHOLD=0.5;
 #ifdef GAF_WORLD_LEAF_SAMPLING
 	ALPHA_ANTIALIASING_EDGE=0.3;
 	ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(atlas,0));
+#endif
 #endif
 #ifdef GAF_WORLD_FOLIAGE_LIGHT
 	foliage_face = normalize(NORMAL);

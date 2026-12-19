@@ -189,9 +189,9 @@ func _build(surfaces: Array[Array], sources: Array[MeshInstance3D], presenter: N
 			meshes.append(proxy)
 		var opacity: BaseMaterial3D = row[3]
 		# Imported leaf blocks mark depth before the fading roof. Resolve
-		# them before its backing (-1) and front wall (0). Grove coverage
-		# needs the late pair so its own stencil is available first.
-		var priority := 20 if tree_stencil_enabled else -3
+		# them before the leaf roof (-2), backing (-1) and front wall (0).
+		# Grove coverage needs the late pair for its own stencil.
+		var priority := 20 if tree_stencil_enabled else -4
 		var mask := _make_material(VisiblePass, priority, opacity)
 		var cue := _make_material(CuePass, priority + 1, opacity)
 		cue.set_shader_parameter("cue_weight", opacity_weight)

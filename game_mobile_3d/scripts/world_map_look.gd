@@ -107,6 +107,7 @@ var _leaf_source_textures: Dictionary[ShaderMaterial, Texture2D] = {}
 var _leaf_player_lamp := Vector4.ZERO
 var _leaf_opening := Vector4.ZERO
 var _tree_leaves: Array[ShaderMaterial] = []
+var _leaf_roofs: Array[ShaderMaterial] = []
 var _tree_cue := 0.
 var _oak_root_beds_requested := false
 var _oak_root_sites := PackedVector4Array()
@@ -178,6 +179,14 @@ func setup(map: Node3D) -> void:
 		var kind: String=batch.get_meta("kind")
 		if batch.has_meta("tree_canopy"):
 			kind += "_tree"
+		elif kind.begins_with("leaf") and not level.roof_reveal_regions.is_empty():
+			# Keep unrelated vegetation in the opaque cutout path. Test the
+			# original batch bounds once, just like undeformed roof membership.
+			var bounds := (batch.global_transform * batch.get_aabb()).grow(.001)
+			for region in level.roof_reveal_regions:
+				if region != null and region.cover.intersects(bounds):
+					kind += "_roof"
+					break
 		var key: String=str(native.get_instance_id())+":"+kind
 		if not copies.has(key):
 			var review: Mesh=native.duplicate()
@@ -317,6 +326,9 @@ func make_material(native: BaseMaterial3D,kind: String) -> ShaderMaterial:
 		_leaf_source_textures[material] = native.albedo_texture
 		if kind.ends_with("_tree"):
 			_tree_leaves.append(material)
+		elif kind.ends_with("_roof"):
+			_leaf_roofs.append(material)
+			material.render_priority = -2
 		material.set_shader_parameter("wind_strength",1.5)
 		wind_materials.append(material)
 	else:
@@ -906,7 +918,7 @@ func penumbra_receiver_shaders() -> Array[Shader]:
 	return variants
 
 
-func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool = false, grove_coverage: bool = false, grove_cue: bool = false, plant_sky: bool = false, portable_irradiance_override: Variant = null, roof_cap: bool = false) -> Shader:
+func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool = false, grove_coverage: bool = false, grove_cue: bool = false, plant_sky: bool = false, portable_irradiance_override: Variant = null, roof_cap: bool = false, roof_leaves: bool = false) -> Shader:
 	var terrain_receiver := original in [PRESET.ground_shader, PRESET.cutaway_shader]
 	var portable_irradiance := false
 	if terrain_receiver:
@@ -936,7 +948,7 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 		key.w |= 1 << 11
 	if roof_cap:
 		key.w |= 1 << 12
-	var leaf_roof: bool = portable_leaf_lamp and not grove_cue and not level.roof_reveal_regions.is_empty()
+	var leaf_roof: bool = portable_leaf_lamp and roof_leaves and not grove_cue
 	if leaf_roof:
 		key.w |= 1 << 13
 	var variants: Dictionary = _shader_variants.get_or_add(original, {})
@@ -1035,8 +1047,9 @@ func _apply_review_shaders() -> void:
 		var leaves := native == PRESET.leaves_shader
 		var transmit := foliage and (leaves or plant_kind in [0, 2])
 		var tree := leaves and material in _tree_leaves
+		var roof_leaves := leaves and material in _leaf_roofs
 		var target := _review_variant(native, direct, canopy and not leaves, transmit,
-			false, tree, plants.has(material), null, material in _roof_materials)
+			false, tree, plants.has(material), null, material in _roof_materials, roof_leaves)
 		if target == material.shader: continue
 		var params: Dictionary = {}
 		for row: Dictionary in native.get_shader_uniform_list():
@@ -1050,7 +1063,7 @@ func _apply_review_shaders() -> void:
 				material.set_shader_parameter("leaf_opening", _leaf_opening)
 				if tree:
 					material.set_shader_parameter("tree_cue", _tree_cue)
-				elif stage == 2 and not level.roof_reveal_regions.is_empty():
+				elif stage == 2 and roof_leaves:
 					level.geometry.register_roof_leaves(material)
 			material.set_shader_parameter("atlas", LEAF_SAMPLING_TEXTURE if _leaf_sampling_applied else _leaf_source_textures[material])
 		if transmit:
