@@ -321,7 +321,17 @@ func check_physics_catchup_lifecycle() -> void:
 	select_frame_rate(lab, 30)
 	check(Engine.max_physics_steps_per_frame == limit_at_30 - 1,
 		"The 30 FPS mode keeps a lower step limit set by the app")
+	for i in lab.LabZombie.CROWD_RETRY_MIN_ZOMBIES:
+		lab.get_node("Zombies").add_child(Node.new())
+	select_frame_rate(lab, 60)
+	check(Engine.max_physics_steps_per_frame == limit_at_30 - 1,
+		"An existing crowd at 60 FPS also respects a lower application limit")
 	Engine.max_physics_steps_per_frame = app_steps
+	select_frame_rate(lab, 30)
+	select_frame_rate(lab, 60)
+	lab.free()
+	check(Engine.max_physics_steps_per_frame == app_steps, "Leaving a crowded 60 FPS Lab restores the prior limit")
+	lab = make_lab()
 	select_frame_rate(lab, 30)
 	Engine.max_physics_steps_per_frame = app_steps + 1
 	lab.free()
