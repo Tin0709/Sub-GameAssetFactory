@@ -362,6 +362,7 @@ func run() -> void:
 		grid.free()
 	# Even without stencil, only a marked crown should clear both shoulders.
 	# At 4 m across, the full aperture ends before a neighbouring leaf at .78 m.
+	panel.mesh.size = Vector2(3., 3.)
 	var crown_focus := feet + Vector3.UP * .92
 	camera.position = crown_focus + axis * 15.
 	camera.look_at(crown_focus)
@@ -387,6 +388,16 @@ func run() -> void:
 				cases += 1
 				if not is_finite(light) or absf(light - float(clear)) > .02:
 					failures.append("Crown %s %s at %d returned %.4f" % [marked, probe[0], dx, light])
+			# Sample the projected top corners of a block head, a boot and
+			# the intact leaves beyond both. The viewport spans 4 m / 129 px.
+			for point: Vector2i in [Vector2i(-9, -32), Vector2i(9, -32), Vector2i(6, 28),
+					Vector2i(0, -43), Vector2i(0, 39)]:
+				var open_body: bool = marked and probe[0] == "front" and absi(point.y) <= 32
+				var value := image.get_pixelv(Vector2i(64, 64) + point).r
+				cases += 1
+				if not is_finite(value) or absf(value - float(open_body)) > .02:
+					failures.append("Crown %s %s body %s returned %.4f" % [marked, probe[0], point, value])
+	panel.mesh.size = Vector2(2., 2.)
 	# A marked branch keeps its leaf coverage. Only the part of the proxy
 	# that is deeper than this branch may change the rendered colour.
 	if preload("res://scripts/world_map_canopy_player_cue.gd").supported():
