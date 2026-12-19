@@ -677,3 +677,15 @@ Map Litematica dùng chung cơ chế này cho các khối thuộc nhóm `terrain
 Với cây bám vách, đăng ký vật liệu riêng của map bằng `geometry.register_cliff_foliage(material)` khi tạo cảnh. Shader dùng `GAF_CLIFF_FOLIAGE` trong `world_map_player_opening.gdshaderinc`. Chỉ loại điểm ảnh ở phía trước nhân vật trong lượt vẽ màu trực giao. Giữ bóng, sàn và lá phía sau. Dây leo, rêu mép vách và nhóm thực vật thấp trong Forest đã dùng cơ chế này. Cỏ phủ toàn map và tán cây cao có cơ chế riêng. Không dùng chung một ShaderMaterial giữa hai camera có tâm vùng mở khác nhau.
 
 Chạy `res://tests/validate_world_map_cutaway_gpu.gd` bằng Mobile có GPU để kiểm tra độ rõ ở mặt, mép, nền, phía sau người và lúc chuyển tiếp. Thử thêm mặt sàn thấp bên cạnh tường cao cùng cụm, vừa đi vừa zoom rồi quay lại. Theo dõi vệt màu nền lọt qua cạnh vai và cỏ hoặc dây leo còn che đầu.
+
+### Mái che theo tầng
+
+Trên scene nhập từ Litematica, chọn node bản đồ dùng `world_map.gd`. Trong Inspector thêm một Resource dùng `scripts/roof_reveal_region.gd` vào **Roof Reveal Regions** cho từng tầng. Lưu cấu hình ở scene bản đồ, giữ nguyên preset biome. Tọa độ là mét trong thế giới Godot sau khi dịch layout. Kiểm tra cả hai hộp trong scene mới nếu đổi offset.
+
+- Đặt **Interior** từ cao độ mặt sàn đến dưới sàn kế tiếp. Theo phương ngang, lấy phần nhân vật có thể bước vào, kể cả hiên nếu muốn mở sớm. Vị trí kiểm tra là chân nhân vật. Tránh chồng vùng. Khi hai vùng cùng khớp, vùng đầu danh sách được chọn.
+- Đặt **Cover** bao mái cần mở và các tầng bên trên. Cạnh đáy đặt tại đường tiếp giáp cột và trần, đúng lưới nửa block. Có thể nới xuống tối đa 0,1 m để tránh sai số. Đặt các biên khác xa phần nhà bên cạnh. Cho tầng trên, nâng đáy hộp lên dưới mái tiếp theo.
+- Khi dựng map, hệ thống gom riêng các mặt đỉnh cột ở đáy Cover đã bị tối ưu khỏi mesh. Chúng chỉ phục vụ hiển thị và không có dữ liệu chiếu sáng bake riêng. Sau khi đổi hộp, nạp lại scene để tạo các mặt này. Không cần bake lại hình học va chạm.
+- Thử từ sân đi sâu vào nhà, dừng ở rìa, quay lại, đổi zoom, lên tầng kế tiếp và chuyển sang toàn cảnh. Mỗi lần vào hoặc ra hết vùng cần khoảng 0,2 giây ở tốc độ thường. Shader chỉ mở phần mái trước camera trong bán kính chiếu 3,3 m quanh người, giữ lại sàn và phần mái còn lại. Bóng vẫn dùng mesh gốc.
+- Mặc định danh sách rỗng dùng cơ chế che khuất thông thường. Các hộp dùng cho block terrain tĩnh trên camera trực giao. Mesh tòa nhà rời, cửa động và tán cây chưa tham gia nhóm mái.
+
+Chạy `res://tests/validate_world_map_terrain_reveal.gd` để kiểm sàn, mặt đỉnh cột, chuyển tầng, va chạm và phục hồi. Chạy `res://tests/validate_world_map_cutaway_gpu.gd` bằng Godot Mobile có GPU để kiểm riêng chiều sâu và mép vùng che.
