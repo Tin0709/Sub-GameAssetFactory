@@ -2,7 +2,11 @@ extends "res://scripts/world_map_reference_grade.gd"
 ## Original bridge between the approved GAF finish and a private reference transfer.
 ## The Filmic/BCS order follows Godot's public mathematical operations; verified on GPU.
 const DepthDiffusion := preload("res://scripts/world_map_depth_diffusion.gd")
-const BASELINE_BYTES := 96
+const BASELINE_BYTES := 112
+const TRUNK_TOP_OFFSET := 92
+const TRUNK_OPENING_OFFSET := 96
+var _trunk_opening := Vector4.ZERO
+var _trunk_top := 0.
 const DAYLIGHT_SHADOW_GRADE_OFFSET := 64
 const DAYLIGHT_GREEN_GRADE_OFFSET := 68
 const DAYLIGHT_SHADOW_LUMINANCE_OFFSET := 72
@@ -13,8 +17,10 @@ const DISPLAY_EDGE_STRENGTH_OFFSET := 88
 var _edge_weight := 0.
 var _render_edge:=false
 var _reported_size:=Vector2i.ZERO
-func set_display_edges(value: float) -> void:
+func set_display_edges(value: float, opening := Vector4.ZERO, top := 0.) -> void:
  _guard.lock()
+ _trunk_opening = opening
+ _trunk_top = top
  _edge_weight = clampf(value, 0., 1.) if is_finite(value) else 0.
  _guard.unlock()
 var _finish_wanted:=false
@@ -127,6 +133,8 @@ func _render_callback(kind:int,data:RenderData)->void:
  var wanted := _finish_wanted
  var baseline := _baseline.duplicate()
  var generation := _palette_generation
+ var opening := _trunk_opening
+ var top := _trunk_top
  var edge_weight := _edge_weight
  var edge := edge_weight > 0. and wanted and _reference_enabled and _reference_requested and not _reference_blocked
  var diffusion_active := wanted and _reference_requested and not _reference_blocked
@@ -163,6 +171,9 @@ func _render_callback(kind:int,data:RenderData)->void:
   baseline.encode_float(DAYLIGHT_AIR_CHROMA_OFFSET, air_chroma)
   baseline.encode_float(DAYLIGHT_SHADOW_EDGE_CONTRAST_OFFSET, shadow_edge_contrast)
   baseline.encode_float(DISPLAY_EDGE_STRENGTH_OFFSET, edge_weight if edge else 0.)
+  baseline.encode_float(TRUNK_TOP_OFFSET, top)
+  for axis in 4:
+   baseline.encode_float(TRUNK_OPENING_OFFSET + axis * 4, opening[axis])
  var depth_changed := _depth_diffusion.refresh_sources(rd, buffers, depth_mist)
  if depth_changed or wanted!=_render_finish or edge!=_render_edge or(wanted and generation!=_render_palette_generation):
   _release(rd);_render_finish=wanted;_render_palette_generation=generation;_render_edge=edge

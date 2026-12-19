@@ -190,7 +190,16 @@ func refresh()->void:
   compositor.compositor_effects=chain
  if _environment==null:
   if not effect.configure_finish(true,env,weight):_fail("Unsupported original finish; previous appearance restored");return
- effect.set_display_edges(showcase._lighting_scale(&"display_edge_strength"));effect.set_reference_hour(showcase.reference_hour());effect.prepare_reference_grade(true)
+ var camera: Camera3D = level.get_viewport().get_camera_3d()
+ var strength: float = showcase._lighting_scale(&"display_edge_strength")
+ var opening := Vector4.ZERO
+ var top := 0.
+ if strength > 0. and level.grove != null and level.view_mode == "gameplay":
+  opening = level.grove.trunk_filter(camera)
+  if opening.w > 0.:
+   top = level.grove.trunk_filter_top
+ effect.set_display_edges(strength, opening, top)
+ effect.set_reference_hour(showcase.reference_hour());effect.prepare_reference_grade(true)
  if effect.has_method("set_bloom_source_reference"):
   var chain:=compositor.compositor_effects
   var adjacent:=chain.find(effect)>0 and chain[chain.find(effect)-1]==_native
@@ -206,7 +215,6 @@ func refresh()->void:
  var finish_scale:float=showcase.reference_finish_mix_scale()
  _native.set_strength(weight * gain_scale, showcase.local_exposure_shadow_lift(),
   showcase.green_shadow_exposure_trim())
- var camera: Camera3D = showcase.level.get_viewport().get_camera_3d()
  var zoom_weight := 0.
  if not showcase._balanced_preview and camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
   zoom_weight = smoothstep(29., 40., camera.size)

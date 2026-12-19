@@ -95,6 +95,8 @@ var _canopy_appearance := ShaderMaterial.new()
 var player_cue_weight := 0.0
 var player_cue_transition := Vector3.ZERO
 var trunk_reveal := 0.0
+var _focus_live := false
+var _focus_view := Vector3.ZERO
 var crown_ambient_depth := 0.0
 var canopy_direct := Vector4.ZERO
 var _canopy_direct_height := Vector2(0., 1.)
@@ -759,13 +761,57 @@ func set_player_cue_weight(value: float, transition := Vector3.ZERO, reveal := 0
 	for material: ShaderMaterial in [_appearance, _canopy_appearance, _spruce_appearance]:
 		_bind_player_cue(material)
 
+# Display-space footprint of the dominant opening. Mirror the view-space
+# gates in world_map_grove.gdshader without following moving crown vertices.
+var trunk_filter_top := 0.0
+
+func trunk_filter(camera: Camera3D) -> Vector4:
+	if not source_oaks or not _focus_live or trunk_reveal * player_cue_weight <= 0.0:
+		return Vector4.ZERO
+	if camera == null or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return Vector4.ZERO
+	var view := camera.global_transform.affine_inverse()
+	var forward_axis := Vector3(0., -view.basis.y.z, view.basis.y.y).normalized()
+	var projection := camera.get_camera_projection()
+	trunk_filter_top = .5 - .5 * ((_focus_view.y - .88) * projection.y.y + projection.w.y)
+	var best := Vector4.ZERO
+	for group in [_trunks, _spruce_trunks]:
+		for body: StaticBody3D in group:
+			if not body.is_visible_in_tree():
+				continue
+			var tree := body.get_parent_node_3d()
+			var relative := view * tree.global_position - _focus_view
+			if absf(relative.x) > 3.0 or relative.y >= -.72 or relative.y <= -4.90:
+				continue
+			var forward := relative.dot(forward_axis)
+			if forward <= .55 or forward >= 6.8:
+				continue
+			var shape: Shape3D = body.get_child(0).shape
+			var width: float = shape.size.x if shape is BoxShape3D else 1.0
+			var basis := view.basis * tree.global_basis
+			var reach := .5 * width * (absf(basis.x.x) + absf(basis.z.x))
+			var amount := clampf((reach + .64 - absf(relative.x)) / .88, 0., 1.)
+			amount *= smoothstep(.55, 1.10, forward) * (1. - smoothstep(4.5, 6.8, forward))
+			amount *= smoothstep(.72, 1.20, -relative.y) * (1. - smoothstep(3.65, 4.90, -relative.y))
+			amount *= trunk_reveal * player_cue_weight
+			if amount <= best.w:
+				continue
+			# Projected half-width and lower bound in UV. Once fully
+			# open, keep filtering only the residual taper below the player.
+			var lower := _focus_view.y - clampf(-relative.y + .16, 1.35, 4.)
+			var root := projection * Vector4(relative.x + _focus_view.x, lower, 0., 1.)
+			best = Vector4(.5 + .5 * root.x, .5 - .5 * root.y, .5 * reach * projection.x.x, amount)
+	return best
+
 func update_focus(camera: Camera3D, player_position: Vector3, gameplay: bool) -> void:
+	_focus_live = gameplay
 	_appearance.set_shader_parameter("reveal_player", gameplay)
 	_canopy_appearance.set_shader_parameter("reveal_player", gameplay)
 	if spruce_available(): _spruce_appearance.set_shader_parameter("reveal_player", gameplay)
 	if gameplay:
 		var focus := player_position + Vector3.UP * 0.9
 		var view_position := camera.global_transform.affine_inverse() * focus
+		_focus_view = view_position
 		_appearance.set_shader_parameter("player_view", view_position)
 		_canopy_appearance.set_shader_parameter("player_view", view_position)
 		if spruce_available(): _spruce_appearance.set_shader_parameter("player_view", view_position)

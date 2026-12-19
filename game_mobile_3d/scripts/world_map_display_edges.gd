@@ -93,6 +93,23 @@ void main() {
  vec2 uv = gl_FragCoord.xy * pixel;
  vec3 original = read_scene(uv).rgb;
  vec3 filtered = filter_edge(uv, pixel, original, .0833);
+ // Resolve the partial trunk coverage in display space, keeping the
+ // full-resolution actor above the taper once the trunk has opened.
+ vec4 band = base[6];
+ if (band.w > 0. && abs(uv.x - band.x) < band.z && uv.y < band.y) {
+  float side = (band.z - abs(uv.x - band.x)) / pixel.x;
+  float bottom = (band.y - uv.y) / pixel.y;
+  float above = smoothstep(0., 4., (base[5].w - uv.y) / pixel.y);
+  float weight = smoothstep(.0, .14, band.w) * smoothstep(0., 3., min(side, bottom));
+  weight *= 1. - smoothstep(.91, 1., band.w) * above;
+  if (weight > 0.) {
+   vec2 d = .56 * pixel;
+   vec2 other = vec2(d.x, -d.y);
+   vec3 tent = (read_scene(uv + d).rgb + read_scene(uv - d).rgb
+      + read_scene(uv + other).rgb + read_scene(uv - other).rgb) * .25;
+   filtered = mix(filtered, tent, weight);
+  }
+ }
  result = vec4(linear_display(mix(original, filtered, base[1].z * base[5].z)), 1.);
 }
 """
