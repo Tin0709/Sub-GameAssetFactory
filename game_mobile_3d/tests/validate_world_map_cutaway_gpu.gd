@@ -1,0 +1,70 @@
+extends SceneTree
+## Render the production cutaway against a white background. The unlit black
+## quad measures transmission without needing private maps, skins or textures.
+
+const CUTAWAY := preload("res://materials/world_map_cutaway_v5.gdshader")
+var failures: Array[String] = []
+var cases := 0
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func run() -> void:
+	if RenderingServer.get_rendering_device() == null:
+		push_error("Run with a GPU and --rendering-method mobile")
+		quit(2)
+		return
+	var vp := SubViewport.new()
+	vp.size = Vector2i(129, 129)
+	vp.own_world_3d = true
+	vp.use_hdr_2d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vp)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.far = 80.
+	camera.environment = Environment.new()
+	camera.environment.background_mode = Environment.BG_COLOR
+	camera.environment.background_color = Color.WHITE
+	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	camera.environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	vp.add_child(camera)
+	var panel := MeshInstance3D.new()
+	panel.mesh = QuadMesh.new()
+	var material := ShaderMaterial.new()
+	material.shader = CUTAWAY
+	material.set_shader_parameter("albedo_tint", Color.BLACK)
+	material.set_shader_parameter("cutaway_enabled", true)
+	panel.material_override = material
+	vp.add_child(panel)
+	var feet := Vector3(-7., 3., 11.)
+	material.set_shader_parameter("cutaway_start", feet + Vector3.UP * .9)
+	for axis: Vector3 in [Vector3(12, 15, 16).normalized(), Vector3(-.5, .3, -.6).normalized()]:
+		for distance: float in [12., 40.]:
+			camera.size = 7. if distance < 20. else 18.
+			material.set_shader_parameter("cutaway_end", feet + axis * distance)
+			for probe: Array in [
+				["close face", 1.72, .55, 0., 1., .90, 1.],
+				["half blend", 1.72, .55, 0., .5, .42, .55],
+				["restored", 1.72, .55, 0., 0., 0., .02],
+				["behind", 1.72, -.55, 0., 1., 0., .02],
+				["ground", 0., .1, 0., 1., 0., .02],
+				["overhead", 1.2, 6., 0., 1., .90, 1.],
+				["rim", 1.2, 6., 1.25, 1., 0., .02],
+			]:
+				var target := feet + Vector3.UP * float(probe[1]) + Vector3.UP.cross(axis).normalized() * float(probe[3])
+				camera.position = target + axis * distance
+				camera.look_at(target)
+				panel.basis = camera.basis
+				panel.position = target + axis * float(probe[2])
+				material.set_shader_parameter("cutaway_weight", probe[4])
+				for i in 3:
+					await RenderingServer.frame_post_draw
+				var light := vp.get_texture().get_image().get_pixel(64, 64).r
+				cases += 1
+				if not is_finite(light) or light < probe[5] or light > probe[6]:
+					failures.append("%s at %sm along %s transmitted %.4f" % [probe[0], distance, axis, light])
+	print("CUTAWAY_GPU cases=", cases, " failures=", failures)
+	vp.free()
+	quit(int(not failures.is_empty()))
+
