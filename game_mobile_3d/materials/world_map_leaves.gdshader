@@ -105,12 +105,14 @@ void fragment() {
 			vec3 travel = offset + up_view * 0.02;
 			// Sweep through all aligned layers together. Leave the outer
 			// feather to the masonry instead of cutting a second hard ring.
-			float roof = roof_strength(leaf_world, travel.z);
+			vec2 weights = roof_weights(leaf_world, travel.z);
+			float roof = weights.x;
 			if (roof > 0.0) {
 				float radius = roof * (2.8 + 0.1 * roof);
 				float feather = min(0.54, radius * 0.8);
 				roof_opacity = smoothstep(radius - feather, min(3.3, radius + feather), length(travel.xy));
 			}
+			roof_opacity = max(0.0, roof_opacity - weights.y);
 		}
 #endif
 #ifdef GAF_PORTABLE_CROWN

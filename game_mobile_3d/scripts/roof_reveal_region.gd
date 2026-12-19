@@ -4,6 +4,10 @@ extends Resource
 @export var interior := AABB()
 ## Enclose only the roof and upper storeys that may disappear.
 @export var cover := AABB()
+## Use only for an isolated beam or roof with its own tight cover box.
+## Fade the entire marked section together, including attached roof leaves.
+## Leave off for continuous ceilings, where the camera opens a local window.
+@export var reveal_whole_section := false
 
 ## Seconds for a full reveal or restore at an exterior doorway.
 ## Shared ceilings still hand off quickly when entering another room.

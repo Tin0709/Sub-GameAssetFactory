@@ -707,6 +707,7 @@ const ROOF_LOW := [&"roof_min", &"outgoing_roof_min", &"third_roof_min", &"fourt
 const ROOF_HIGH := [&"roof_max", &"outgoing_roof_max", &"third_roof_max", &"fourth_roof_max"]
 var _rooms: Array[RoofRevealRegion] = []
 var _weights: Array[float] = []
+var _whole_sections := Vector4.ZERO
 var _lows: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 var _highs: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 
@@ -874,7 +875,9 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> bool:
 	for i in maxi(old_count, _rooms.size()):
 		var low := _rooms[i].mask_min(_weights[i]) if i < _rooms.size() else Vector4.ZERO
 		var high := _rooms[i].mask_max(feet.y) if i < _rooms.size() else Vector4.ZERO
-		if low != _lows[i] or high != _highs[i]:
+		var whole := 1. if i < _rooms.size() and _rooms[i].reveal_whole_section else 0.
+		if low != _lows[i] or high != _highs[i] or whole != _whole_sections[i]:
+			_whole_sections[i] = whole
 			_lows[i] = low
 			_highs[i] = high
 			changed = true
@@ -882,6 +885,7 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> bool:
 
 
 func _bind_roof(material: ShaderMaterial) -> void:
+	material.set_shader_parameter("whole_roof_sections", _whole_sections)
 	for i in ROOF_LOW.size():
 		material.set_shader_parameter(ROOF_LOW[i], _lows[i])
 		material.set_shader_parameter(ROOF_HIGH[i], _highs[i])
@@ -1117,9 +1121,15 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 		var active := false
 		if enabled:
 			var bounds: AABB = visual.global_transform * visual.mesh.get_aabb()
-			# The 3.3 m opening fits the existing 3.4 m corridor. A large
-			# authored building must not activate every chunk in its bounds.
-			active = bounds.end.y > player_position.y + 0.15 and bounds.grow(3.4).intersects_segment(start, camera_position) != null
+			# Keep continuous roofs in the normal camera corridor. Only a
+			# deliberately grouped section may cross it into another chunk.
+			if bounds.end.y > player_position.y + 0.15:
+				active = bounds.grow(3.4).intersects_segment(start, camera_position) != null
+				if not active and _whole_sections != Vector4.ZERO:
+					for room in _rooms:
+						if room.reveal_whole_section and room.cover.intersects(bounds):
+							active = true
+							break
 		if active and item.materials.is_empty():
 			for surface in visual.mesh.get_surface_count():
 				item.materials.append(_make_cutaway_material(visual.mesh.surface_get_material(surface)))

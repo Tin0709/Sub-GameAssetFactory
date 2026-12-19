@@ -17,23 +17,25 @@ float roof_weight_at(vec3 point, vec4 low, vec4 high) {
 	return low.w * smoothstep(high.w + 1.8, high.w + 2.6, point.y);
 }
 
-float roof_strength(vec3 point, float depth) {
-	float weight = roof_weight_at(point, roof_min, roof_max);
-	// Each floor protects its own landing. Shared ceilings stay open in both.
+// One flag per occupied room slot. Keep the two contributions separate
+// so a marked span and a local opening can share a doorway.
+uniform vec4 whole_roof_sections = vec4(0.0);
+
+vec2 roof_weights(vec3 point, float depth) {
+	vec4 hits = vec4(roof_weight_at(point, roof_min, roof_max), 0.0, 0.0, 0.0);
 	if (outgoing_roof_min.w > 0.0) {
-		weight += roof_weight_at(point, outgoing_roof_min, outgoing_roof_max);
+		hits.y = roof_weight_at(point, outgoing_roof_min, outgoing_roof_max);
 		if (third_roof_min.w > 0.0) {
-			weight += roof_weight_at(point, third_roof_min, third_roof_max);
-			weight += roof_weight_at(point, fourth_roof_min, fourth_roof_max);
+			hits.z = roof_weight_at(point, third_roof_min, third_roof_max);
+			hits.w = roof_weight_at(point, fourth_roof_min, fourth_roof_max);
 		}
-		weight = min(1.0, weight);
 	}
-	if (weight <= 0.0) {
-		return 0.0;
-	}
-	return weight * smoothstep(0.0, 0.45, depth);
+	float local = dot(hits, vec4(1.0) - whole_roof_sections);
+	float section = dot(hits, whole_roof_sections);
+	return min(vec2(local * smoothstep(0.0, 0.45, depth), section), vec2(1.0));
 }
 
 float roof_opening(vec3 point, float depth, float radius) {
-	return roof_strength(point, depth) * (1.0 - smoothstep(2.05, 3.3, radius));
+	vec2 w = roof_weights(point, depth);
+	return min(1.0, w.y + w.x * (1.0 - smoothstep(2.05, 3.3, radius)));
 }
