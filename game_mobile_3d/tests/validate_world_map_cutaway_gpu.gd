@@ -137,6 +137,22 @@ func run() -> void:
 		cases += 1
 		if not is_finite(light) or absf(light - float(probe[3])) > .02:
 			failures.append("Doorway %s transmitted %.4f" % [probe[0], light])
+	# A turn through a four-way junction must preserve the shared portion
+	# while a section unique to one room still obeys that room's fade.
+	var keys := ["roof", "outgoing_roof", "third_roof", "fourth_roof"]
+	for count in [4, 3, 1, 0]:
+		for i in 4:
+			var x := feet.x + (-10. if i < count else 9.)
+			material.set_shader_parameter(keys[i] + "_min", Vector4(x, feet.y + 3., feet.z - 10., .25))
+			material.set_shader_parameter(keys[i] + "_max", material.get_shader_parameter("roof_max"))
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		var light := vp.get_texture().get_image().get_pixel(64, 64).r
+		cases += 1
+		if not is_finite(light) or absf(light - count * .25) > .02:
+			failures.append("Junction with %d shared covers transmitted %.4f" % [count, light])
+	for key in ["third_roof_min", "fourth_roof_min"]:
+		material.set_shader_parameter(key, Vector4.ZERO)
 	# At y=4.5 only the lower floor may cut the panel. At y=7.5 both may.
 	for rising: bool in [true, false]:
 		for distance: float in [6., 11.]:

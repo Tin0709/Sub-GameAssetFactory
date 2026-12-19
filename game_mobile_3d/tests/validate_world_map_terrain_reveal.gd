@@ -226,6 +226,55 @@ func check_doorway(failures: Array[String]) -> void:
 	grid.free()
 
 
+func check_junction(failures: Array[String]) -> void:
+	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(grid)
+	var leaf := ShaderMaterial.new()
+	grid.register_roof_leaves(leaf)
+	var stops: Array[Vector3] = []
+	for corner: Vector3 in [Vector3(-1,0,-1), Vector3(1,0,-1), Vector3(1,0,1), Vector3(-1,0,1)]:
+		var room := preload("res://scripts/roof_reveal_region.gd").new()
+		room.interior = AABB(corner * 2. - Vector3(2,0,2), Vector3(4,3,4))
+		room.cover = AABB(room.interior.position + Vector3(-1,3,-1), Vector3(6,1,6))
+		grid.roof_regions.append(room)
+		var cap := MeshInstance3D.new()
+		grid.add_child(cap)
+		cap.visible = false
+		grid.roof_caps[room] = cap
+		stops.append(corner * .05 + Vector3.UP * .001)
+	var view := Vector3(12., 15., 16.)
+	for hz: int in [30, 60, 120]:
+		grid.update_cutaway(stops[0], stops[0] + view)
+		var previous := [1., 0., 0., 0.]
+		for k in [1, 2, 3, 2, 0, 3]:
+			for frame in roundi(hz * (.1 if k == 1 else .04)):
+				grid.update_cutaway(stops[k], stops[k] + view, true, 1., 1. / hz)
+				var weights := [0., 0., 0., 0.]
+				var total := 0.
+				for key in ["roof_min", "outgoing_roof_min", "third_roof_min", "fourth_roof_min"]:
+					var mask = leaf.get_shader_parameter(key)
+					if mask == null or mask.w <= 0.:
+						continue
+					total += mask.w
+					for j in 4:
+						if grid.roof_regions[j].mask_min(mask.w) == mask:
+							weights[j] += mask.w
+				if not is_equal_approx(total, 1.):
+					failures.append("Shared roof fell to %.3f in room %d at %d Hz" % [total,k,hz])
+					grid.free()
+					return
+				for j in 4:
+					if absf(weights[j] - previous[j]) > 5. / hz + .0001 or grid.roof_caps[grid.roof_regions[j]].visible != (weights[j] > 0.):
+						failures.append("Roof or cap popped during turn at %d Hz" % hz)
+						grid.free()
+						return
+				previous = weights
+		grid.update_cutaway(stops[3], stops[3], false)
+		if grid.roof_caps.values().any(func(cap): return cap.visible):
+			failures.append("Stale cap after leaving junction")
+	grid.free()
+
+
 func check_imported_canopy(failures: Array[String]) -> void:
 	var grid := preload("res://scripts/world_map_geometry.gd").new()
 	root.add_child(grid)
@@ -342,6 +391,7 @@ func run() -> void:
 	check_overhang(failures)
 	check_storeys(failures)
 	check_doorway(failures)
+	check_junction(failures)
 	check_imported_canopy(failures)
 	check_canopy_profile(camera, failures)
 	check_cutaway_floor(failures)
