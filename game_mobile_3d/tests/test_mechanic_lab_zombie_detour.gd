@@ -1634,6 +1634,30 @@ func check_short_leg_probes() -> void:
 	var space := adult.get_world_3d().direct_space_state
 	if not adult._peer_closes_short_leg(space, Vector3.RIGHT):
 		failures.append("Expected the live peer to block the side")
+	if not adult._short_leg_peers.has(baby.get_instance_id()) \
+			or not adult._peer_closes_short_leg(space, Vector3.RIGHT):
+		failures.append("A repeated search must recheck its last live blocker")
+	# Stay in the same direction bucket but turn away from the obstruction.
+	var diagonal := Vector3(1, 0, 0.97).normalized()
+	if adult._peer_closes_short_leg(space, diagonal) \
+			or adult._lab_path_fraction(space, diagonal) <= ZOMBIE.LAB_DETOUR_MIN_LENGTH:
+		failures.append("Remembering a peer must not close a different path on the same side")
+	var original := baby.global_transform
+	var moved := original.translated(Vector3.BACK * 2.0)
+	if not adult._peer_closes_short_leg(space, Vector3.RIGHT):
+		failures.append("Turning back must find the original blocker")
+	PhysicsServer3D.body_set_state(baby.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, moved)
+	if adult._peer_closes_short_leg(space, Vector3.RIGHT):
+		failures.append("The physics pose must release a flank before the scene transform catches up")
+	PhysicsServer3D.body_set_state(baby.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, original)
+	if not adult._peer_closes_short_leg(space, Vector3.RIGHT):
+		failures.append("Returning a peer to the route blocks it again")
+	baby._live_collision.disabled = true
+	if adult._peer_closes_short_leg(space, Vector3.RIGHT):
+		failures.append("A disabled peer capsule cannot close the route")
+	baby._live_collision.disabled = false
+	if not adult._peer_closes_short_leg(space, Vector3.RIGHT):
+		failures.append("Re-enabling the live capsule restores its obstruction")
 	adult._other_walk_blockers[baby.get_instance_id()] = baby.position
 	if adult._peer_closes_short_leg(space, Vector3.RIGHT):
 		failures.append("Multiple overlapping contacts must use the full sweep")
