@@ -84,37 +84,15 @@ void vertex() {
 // Resolve only solid receivers in the projected opening before translucent
 // walls write depth. Keep identical lighting and UVs in both passes.
 uniform bool cutaway_backing = false;
-uniform vec4 roof_min = vec4(0.0); // cover minimum, blend
-uniform vec4 roof_max = vec4(0.0); // cover maximum, standing surface Y
-
-uniform vec4 outgoing_roof_min = vec4(0.0);
-uniform vec4 outgoing_roof_max = vec4(0.0);
-
-float roof_weight_at(vec3 point, vec4 low, vec4 high) {
-	return all(greaterThanEqual(point, low.xyz)) && all(lessThanEqual(point, high.xyz)) ? low.w : 0.0;
-}
-
-float roof_opening(vec3 point, vec3 axis) {
-	float weight = roof_weight_at(point, roof_min, roof_max);
-	// Adjacent rooms on one floor share the ceiling above the doorway.
-	// Blend before applying the feather so the shared edge stays steady.
-	if (outgoing_roof_min.w > 0.0) {
-		weight = min(1.0, weight + roof_weight_at(point, outgoing_roof_min, outgoing_roof_max));
-	}
-	if (weight <= 0.0) {
-		return 0.0;
-	}
-	vec3 d = point - cutaway_start;
-	float depth = dot(d, axis);
-	float radius = length(d - axis * depth);
-	float upper = smoothstep(roof_max.w + 1.8, roof_max.w + 2.6, point.y);
-	return weight * upper * (1.0 - smoothstep(2.05, 3.3, radius)) * smoothstep(0.0, 0.45, depth);
-}
+#include "res://materials/world_map_roof_opening.gdshaderinc"
 
 void fragment() {
 	float roof = 0.0;
 	if (roof_min.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {
-		roof = roof_opening(cutaway_world, INV_VIEW_MATRIX[2].xyz);
+		vec3 d = cutaway_world - cutaway_start;
+		vec3 axis = INV_VIEW_MATRIX[2].xyz;
+		float depth = dot(d, axis);
+		roof = roof_opening(cutaway_world, depth, length(d - axis * depth));
 		if (roof >= 0.9999 || (cutaway_backing && roof > 0.0)) {
 			discard;
 		}

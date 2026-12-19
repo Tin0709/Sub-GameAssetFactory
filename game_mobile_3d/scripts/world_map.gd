@@ -652,7 +652,7 @@ func refresh_terrain_cutaway(focus: Vector3, delta: float = 0.) -> void:
 		lead = (player.velocity / CUTAWAY_BLEND_SPEED).limit_length(1.)
 	var wanted: float = geometry.cutaway_visibility(focus, camera, lead) if view_mode == "gameplay" else 0.
 	_cutaway_visibility = move_toward(_cutaway_visibility, wanted, delta * CUTAWAY_BLEND_SPEED) if delta > 0. else wanted
-	geometry.update_cutaway(focus, camera.global_position, true, _cutaway_visibility, delta)
+	geometry.update_cutaway(focus, camera.global_position, view_mode == "gameplay", _cutaway_visibility, delta)
 	if biome_controller != null and geometry.has_imported_leaf_blocks():
 		biome_controller.follow_leaf_opening(focus, camera)
 
@@ -673,7 +673,7 @@ func set_review_view(mode: String) -> void:
 		else:
 			camera.far=300.0;camera.size=150.0
 			camera.position=Vector3(-8.5,140,-1)
-		# Zero-length cutaway corridor restores native materials for overview.
+		# Explicitly disable openings even if the map origin is inside a room.
 		refresh_terrain_cutaway(Vector3.ZERO)
 	_update_camera_near(camera)
 	if look != null:look.refresh_atmosphere()

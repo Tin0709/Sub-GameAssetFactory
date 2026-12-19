@@ -930,6 +930,9 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 		key.w |= 1 << 11
 	if roof_cap:
 		key.w |= 1 << 12
+	var leaf_roof: bool = portable_leaf_lamp and not level.roof_reveal_regions.is_empty()
+	if leaf_roof:
+		key.w |= 1 << 13
 	var variants: Dictionary = _shader_variants.get_or_add(original, {})
 	if not variants.has(key):
 		var shader := Shader.new()
@@ -946,6 +949,8 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 			defines += "\n#define GAF_WORLD_LEAF_SAMPLING"
 		if portable_leaf_lamp:
 			defines += "\n#define GAF_PORTABLE_LEAF_LAMP"
+		if leaf_roof:
+			defines += "\n#define GAF_LEAF_ROOF"
 		if grove_coverage:
 			defines += "\n#define GAF_GROVE_REVEAL_COVERAGE"
 		if grove_cue:
@@ -1024,6 +1029,8 @@ func _apply_review_shaders() -> void:
 			material.set_shader_parameter("leaf_player_lamp", _leaf_player_lamp)
 			if level._uses_portable_biome():
 				material.set_shader_parameter("leaf_opening", _leaf_opening)
+				if stage == 2 and not level.roof_reveal_regions.is_empty():
+					level.geometry.register_roof_leaves(material)
 			material.set_shader_parameter("atlas", LEAF_SAMPLING_TEXTURE if _leaf_sampling_applied else _leaf_source_textures[material])
 		if transmit:
 			var strength := 0.2652 if leaves else (0.1248 if plant_kind == 0 else 0.1794)

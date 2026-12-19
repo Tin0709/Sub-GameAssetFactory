@@ -20,6 +20,9 @@ uniform vec4 albedo_tint : source_color = vec4(1.0);
 // Focus and opening radius in world units, independent of the night lamp.
 uniform vec4 leaf_opening = vec4(0.0);
 varying vec3 leaf_focus_view;
+#ifdef GAF_LEAF_ROOF
+#include "res://materials/world_map_roof_opening.gdshaderinc"
+#endif
 #endif
 void vertex() {
 #ifdef GAF_PORTABLE_LEAF_LAMP
@@ -72,6 +75,14 @@ void fragment() {
 	if (!IN_SHADOW_PASS && leaf_opening.w > 0.0) {
 		vec3 offset = VERTEX - leaf_focus_view;
 		vec3 up_view = VIEW_MATRIX[1].xyz;
+#ifdef GAF_LEAF_ROOF
+		if (roof_min.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {
+			// Align the 0.92 m leaf focus with the 0.90 m terrain opening.
+			vec3 travel = offset + up_view * 0.02;
+			float roof = roof_opening(leaf_world, travel.z, length(travel.xy));
+			source.a *= 1.0 - roof;
+		}
+#endif
 		float height = clamp(offset.y / max(up_view.y, 0.01), -0.48, 0.60);
 		offset -= up_view * height;
 		float radius = leaf_opening.w * smoothstep(0.02, 0.35, offset.z);

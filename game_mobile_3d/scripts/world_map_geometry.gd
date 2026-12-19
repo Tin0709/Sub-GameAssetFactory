@@ -137,6 +137,7 @@ func _clear_geometry() -> void:
 	_follow_roof(Vector3.ZERO, false, 0.)
 	_publish_cliff_opening(Vector4.ZERO)
 	_cliff_foliage.clear()
+	_roof_leaves.clear()
 	terrain_chunks.clear()
 	roof_caps.clear()
 	vegetation_batches.clear()
@@ -661,6 +662,7 @@ var _cliff_foliage: Array[ShaderMaterial] = []
 var _cliff_opening := Vector4.ZERO
 var roof_regions: Array[RoofRevealRegion] = []
 var roof_caps: Dictionary[RoofRevealRegion, MeshInstance3D] = {}
+var _roof_leaves: Array[ShaderMaterial] = []
 var _roof: RoofRevealRegion
 var _roof_weight := 0.
 var _roof_min := Vector4.ZERO
@@ -725,6 +727,20 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> void:
 	_roof_max = _roof.mask_max() if _roof != null else Vector4.ZERO
 	_outgoing_min = _outgoing_roof.mask_min(_outgoing_weight) if _outgoing_roof != null else Vector4.ZERO
 	_outgoing_max = _outgoing_roof.mask_max() if _outgoing_roof != null else Vector4.ZERO
+
+
+func _bind_roof(material: ShaderMaterial) -> void:
+	material.set_shader_parameter("roof_min", _roof_min)
+	material.set_shader_parameter("roof_max", _roof_max)
+	material.set_shader_parameter("outgoing_roof_min", _outgoing_min)
+	material.set_shader_parameter("outgoing_roof_max", _outgoing_max)
+
+
+func register_roof_leaves(material: ShaderMaterial) -> void:
+	if not _roof_leaves.has(material):
+		_roof_leaves.append(material)
+	# Also rebind when the lighting variant changes under an open roof.
+	_bind_roof(material)
 
 
 func register_cliff_foliage(material: ShaderMaterial) -> void:
@@ -925,6 +941,9 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 		_follow_roof(player_position, enabled, delta)
 	var roof_changed := old_min != _roof_min or old_max != _roof_max \
 		or old_out_min != _outgoing_min or old_out_max != _outgoing_max
+	if roof_changed:
+		for material in _roof_leaves:
+			_bind_roof(material)
 	enabled = enabled and (weight > 0. or _roof != null)
 	var weight_changed := weight != _cutaway_weight
 	_cutaway_weight = weight
@@ -967,10 +986,7 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 				if activation_changed:
 					material.set_shader_parameter("cloud_time", _current_cloud_time)
 				if activation_changed or roof_changed:
-					material.set_shader_parameter("roof_min", _roof_min)
-					material.set_shader_parameter("roof_max", _roof_max)
-					material.set_shader_parameter("outgoing_roof_min", _outgoing_min)
-					material.set_shader_parameter("outgoing_roof_max", _outgoing_max)
+					_bind_roof(material)
 				if activation_changed or weight_changed:
 					material.set_shader_parameter("cutaway_weight", weight)
 				material.set_shader_parameter("cutaway_start", start)
@@ -1064,6 +1080,8 @@ func update_cloud_time(time: float) -> void:
 
 func reset_cutaway_materials() -> void:
 	_follow_roof(Vector3.ZERO, false, 0.)
+	for material in _roof_leaves:
+		_bind_roof(material)
 	_publish_cliff_opening(Vector4.ZERO)
 	# Scene-local A/B material edits must also invalidate any cached fade copies.
 	_active_cutaway_chunks.clear()
