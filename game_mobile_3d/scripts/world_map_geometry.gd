@@ -417,6 +417,7 @@ func _clip_triangle(triangle: Array, height: float, keep_below: bool) -> Array:
 func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: bool, sparse_tiles: Dictionary) -> void:
 	var origin := Vector3(chunk.x * CHUNK_SIZE, 0, chunk.y * CHUNK_SIZE)
 	var builders: Dictionary = {}
+	var top_halves: Dictionary = {}
 	var plants: Dictionary = {}
 	for cell: Vector3i in chunk_cells:
 		var entry: Dictionary = _palette[cells[cell]]
@@ -424,7 +425,7 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: 
 		placement_counts[kind] = int(placement_counts.get(kind, 0)) + 1
 		var placement := _placement(cell, entry) - origin
 		if entry.category == "terrain":
-			_emit_cell(builders, kind, cell, entry, placement)
+			_emit_cell(builders, top_halves, kind, cell, entry, placement)
 		else:
 			var mask := _leaf_contact_mask(cell, entry) if entry.category == "leaf" else -1
 			var group := "%s:%d" % [kind, mask]
@@ -433,7 +434,7 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: 
 			plants[group].placements.append(placement)
 			if entry.category == "leaf":
 				plants[group].roots.append(_leaf_cluster_roots[cell])
-	_finish_terrain(chunk, origin, builders)
+	_finish_terrain(chunk, origin, builders, top_halves)
 	for group: Dictionary in plants.values():
 		if batch_sparse_vegetation and group.placements.size() <= SPARSE_PLANT_BATCH_MAX:
 			_queue_sparse_vegetation(sparse_tiles, chunk, origin, group)
@@ -458,7 +459,7 @@ func _queue_sparse_vegetation(tiles: Dictionary, chunk: Vector2i, origin: Vector
 	merged.roots.append_array(group.roots)
 
 
-func _emit_cell(builders: Dictionary, kind: String, cell: Vector3i, entry: Dictionary, placement: Vector3) -> void:
+func _emit_cell(builders: Dictionary, top_halves: Dictionary, kind: String, cell: Vector3i, entry: Dictionary, placement: Vector3) -> void:
 	var height_halves := roundi(float(entry.height) * 2.0)
 	var base := Vector3i(cell.x, cell.y * 2 + roundi(float(entry.get("base_y_offset", 0.0)) * 2.0), cell.z)
 	var source_surfaces: Array = _terrain_sources[kind]
@@ -488,6 +489,8 @@ func _emit_cell(builders: Dictionary, kind: String, cell: Vector3i, entry: Dicti
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
 				st.set_material(surface.material)
 				builders[key] = st
+			# Conservative top of every contributing block, in map half-cells.
+			top_halves[key] = maxi(top_halves.get(key, base.y), base.y + height_halves)
 			_emit_triangles(builders[key], selected, placement)
 
 
@@ -512,11 +515,14 @@ func _emit_triangles(st: SurfaceTool, vertices: Array, placement: Vector3, count
 			terrain_face_area += area
 
 
-func _finish_terrain(chunk: Vector2i, origin: Vector3, builders: Dictionary) -> void:
+func _finish_terrain(chunk: Vector2i, origin: Vector3, builders: Dictionary, top_halves: Dictionary) -> void:
 	if builders.is_empty():
 		return
 	var mesh := ArrayMesh.new()
-	for st: SurfaceTool in builders.values():
+	var surface_tops := PackedInt32Array()
+	for key: String in builders:
+		var st: SurfaceTool = builders[key]
+		surface_tops.append(top_halves[key])
 		st.index()
 		st.commit(mesh)
 	var visual := MeshInstance3D.new()
@@ -541,7 +547,8 @@ func _finish_terrain(chunk: Vector2i, origin: Vector3, builders: Dictionary) -> 
 	caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	caster.visible = false
 	visual.add_child(caster)
-	_cutaway_chunks.append({"visual": visual, "caster": caster, "active": false, "materials": []})
+	_cutaway_chunks.append({"visual": visual, "caster": caster, "active": false, "materials": [],
+		"surface_tops": surface_tops, "floor_half": 0})
 
 
 func build_accent_planting(anchor: Vector2i, planting: Dictionary) -> void:
@@ -766,6 +773,9 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 	var weight_changed := weight != _cutaway_weight
 	_cutaway_weight = weight
 	var start := player_position + Vector3(0, 0.9, 0)
+	# Keep terrain wholly below the feet in the opaque pass. Otherwise a
+	# translucent wall can write depth before the floor behind it is drawn.
+	var floor_half := floori((to_local(player_position).y - _offset.y + .03) * HALF_CELL_SCALE.y) if enabled else 0
 	var candidates := _cutaway_chunks if enabled else _active_cutaway_chunks
 	if enabled:
 		_active_cutaway_chunks.clear()
@@ -779,9 +789,14 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 			for surface in visual.mesh.get_surface_count():
 				item.materials.append(_make_cutaway_material(visual.mesh.surface_get_material(surface)))
 		var activation_changed: bool = active != item.active
+		if activation_changed or (active and floor_half != item.floor_half):
+			var tops: PackedInt32Array = item.surface_tops
+			for surface in tops.size():
+				var fade := active and tops[surface] > floor_half
+				if activation_changed or fade != (tops[surface] > item.floor_half):
+					visual.set_surface_override_material(surface, item.materials[surface] if fade else null)
+			item.floor_half = floor_half
 		if activation_changed:
-			for surface in visual.mesh.get_surface_count():
-				visual.set_surface_override_material(surface, item.materials[surface] if active else null)
 			visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if active else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			item.caster.visible = active
 			item.active = active
