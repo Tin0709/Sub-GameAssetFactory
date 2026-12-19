@@ -1426,7 +1426,8 @@ func check_overlapping_damage_number_positions() -> void:
 		var primary = numbers._numbers.back()
 		check(primary.layout_offset.is_zero_approx() != burst,
 			"Only a fresh multi-target burst reserves the rise corridor")
-	for fresh_count: int in [10, 30]:
+	# Five fresh labels plus three still in flight also qualify for the compact grid.
+	for fresh_count: int in [5, 10, 30]:
 		check_dense_damage_number_layout(numbers, camera, origin, fresh_count)
 	lab.free()
 
