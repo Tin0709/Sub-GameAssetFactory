@@ -216,9 +216,10 @@ var _living_count := 0
 var has_living_crowd := false
 var _last_crowd_loss_tick := -1
 var _first_crowd_loss := Vector3.ZERO
-var _loss_cells: Dictionary[Vector2i, bool] = {}
+var _loss_cells: Dictionary[Vector2i, int] = {}
 var _gap_cells: Dictionary[Vector2i, int] = {}
 var _crowd_gap_until := -1
+var _next_gap_sweep := -1
 var _expired_corpses: Array[Zombie] = []
 var _corpse_release_frame := -1
 var _corpse_releases := 0
@@ -269,13 +270,21 @@ func _on_living_changed(alive: bool, actor: CharacterBody3D) -> void:
 		_last_crowd_loss_tick = tick
 		_first_crowd_loss = point
 		_loss_cells.clear()
-		if tick >= _crowd_gap_until:
-			_gap_cells.clear()
 		return
 	# Only cells reached by two losses on this tick should change their stride.
 	# Delay indexing the first until a second loss actually occurs.
 	var expiry := tick + ceili(0.5 * Zombie.ActionsStuff.STRIDE_SECONDS * Engine.physics_ticks_per_second)
 	if _loss_cells.is_empty():
+		# Waves can overlap indefinitely while the crowd moves. Reclaim stale
+		# regions once per stride window, only when about to index another pair.
+		if tick >= _crowd_gap_until:
+			_gap_cells.clear()
+			_next_gap_sweep = expiry
+		elif tick >= _next_gap_sweep:
+			for key in _gap_cells.keys():
+				if _gap_cells[key] <= tick:
+					_gap_cells.erase(key)
+			_next_gap_sweep = expiry
 		_mark_crowd_loss(_first_crowd_loss, expiry)
 	_mark_crowd_loss(point, expiry)
 
@@ -287,11 +296,13 @@ func _mark_crowd_loss(point: Vector3, expiry: int) -> void:
 			if center.distance_squared_to(Vector2(x + 0.5, y + 0.5)) > 4.0:
 				continue
 			var key := Vector2i(x, y)
-			if _loss_cells.has(key):
+			var losses: int = _loss_cells.get(key, 0)
+			if losses == 0:
+				_loss_cells[key] = 1
+			elif losses == 1:
+				_loss_cells[key] = 2
 				_gap_cells[key] = expiry
-				_crowd_gap_until = expiry
-			else:
-				_loss_cells[key] = true
+				_crowd_gap_until = maxi(_crowd_gap_until, expiry)
 
 func closing_crowd_gap(floor: CollisionShape3D, point: Vector3) -> bool:
 	var tick := Engine.get_physics_frames()
@@ -303,9 +314,12 @@ func closing_crowd_gap(floor: CollisionShape3D, point: Vector3) -> bool:
 func _update_living_count(alive: bool) -> void:
 	_living_count += 1 if alive else -1
 	has_living_crowd = _living_count >= Zombie.CROWD_RETRY_MIN_ZOMBIES
-	if not has_living_crowd:
+	if not has_living_crowd and _last_crowd_loss_tick >= 0:
 		_last_crowd_loss_tick = -1
 		_crowd_gap_until = -1
+		_next_gap_sweep = -1
+		_loss_cells.clear()
+		_gap_cells.clear()
 
 func has_retained_corpses() -> bool:
 	return get_child_count() > _living_count
