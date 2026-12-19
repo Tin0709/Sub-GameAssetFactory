@@ -288,6 +288,26 @@ func check_physics_catchup_lifecycle() -> void:
 	select_frame_rate(lab, 60)
 	check(Engine.max_physics_steps_per_frame == app_steps,
 		"Switching from 30 to 60 FPS restores the app's physics step limit")
+	var group := lab.get_node("Zombies")
+	for i in lab.LabZombie.CROWD_RETRY_MIN_ZOMBIES - 1:
+		group.add_child(Node.new())
+	check(Engine.max_physics_steps_per_frame == app_steps, "Small groups retain normal catch-up at 60 FPS")
+	group.add_child(Node.new())
+	check(Engine.max_physics_steps_per_frame == limit_at_30 and Engine.physics_ticks_per_second == physics_rate,
+		"Large waves at 60 FPS bound catch-up without changing the physics clock")
+	group.get_child(-1).free()
+	check(Engine.max_physics_steps_per_frame == app_steps, "An emptying wave restores the original budget")
+	select_frame_rate(lab, 0)
+	group.add_child(Node.new())
+	check(Engine.max_physics_steps_per_frame == app_steps, "The app mode owns its own catch-up limit")
+	select_frame_rate(lab, 60)
+	check(Engine.max_physics_steps_per_frame == limit_at_30, "Selecting 60 FPS detects an existing crowd")
+	Engine.max_physics_steps_per_frame = app_steps + 1
+	group.add_child(Node.new())
+	group.get_child(-1).free()
+	group.get_child(-1).free()
+	check(Engine.max_physics_steps_per_frame == app_steps + 1, "Crowd changes respect external overrides")
+	Engine.max_physics_steps_per_frame = app_steps
 	select_frame_rate(lab, 30)
 	select_frame_rate(lab, 0)
 	check(Engine.max_physics_steps_per_frame == app_steps,
