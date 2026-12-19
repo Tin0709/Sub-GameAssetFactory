@@ -92,7 +92,7 @@ void fragment() {
 		vec3 d = cutaway_world - cutaway_start;
 		vec3 axis = INV_VIEW_MATRIX[2].xyz;
 		float depth = dot(d, axis);
-		roof = roof_opening(cutaway_world, depth, length(d - axis * depth));
+		roof = roof_opening(cutaway_world, surface_normal, depth, length(d - axis * depth));
 		// Viewed from above, the underside of a closed voxel roof would
 		// attenuate the opening twice if submitted before its top face.
 		bool underside = axis.y > 0.0 && surface_normal.y < -0.99;

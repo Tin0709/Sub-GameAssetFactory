@@ -35,7 +35,9 @@ vec2 roof_weights(vec3 point, vec3 centre, float depth) {
 	return min(vec2(local * smoothstep(0.0, 0.45, depth), section), vec2(1.0));
 }
 
-float roof_opening(vec3 point, float depth, float radius) {
-	vec2 w = roof_weights(point, point, depth);
+float roof_opening(vec3 point, vec3 normal, float depth, float radius) {
+	// Sample just inside the owner of a boundary face. At the base of
+	// a span the underside can otherwise survive as isolated MSAA dots.
+	vec2 w = roof_weights(point, point - normal * 0.002, depth);
 	return min(1.0, w.y + w.x * (1.0 - smoothstep(2.05, 3.3, radius)));
 }
