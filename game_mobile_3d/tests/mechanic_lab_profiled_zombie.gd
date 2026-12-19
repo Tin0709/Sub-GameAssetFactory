@@ -19,8 +19,12 @@ static var attempts := PackedInt64Array([0, 0, 0, 0])
 static var stationary := PackedInt64Array([0, 0, 0, 0])
 static var forward := PackedInt64Array([0, 0, 0, 0])
 static var released := PackedInt64Array([0, 0, 0, 0])
+static var retry_motion_us := PackedInt64Array([0, 0, 0, 0])
+static var pinned_motion_us := PackedInt64Array([0, 0, 0, 0])
+static var tick_retries := Vector3i.ZERO # attempts, movement µs, still blocked under 1 mm µs
 var _retry_type := -1
 var _retry_heading := Vector3.ZERO
+var _retry_motion_us := 0
 
 static func reset_tick() -> void:
 	living_us = 0
@@ -31,6 +35,7 @@ static func reset_tick() -> void:
 	collision_us = 0
 	pose_us = 0
 	retry_us = 0
+	tick_retries = Vector3i.ZERO
 
 static func reset_phase() -> void:
 	reset_tick()
@@ -42,6 +47,8 @@ static func reset_phase() -> void:
 	stationary.fill(0)
 	forward.fill(0)
 	released.fill(0)
+	retry_motion_us.fill(0)
+	pinned_motion_us.fill(0)
 
 static func retry_counts() -> Dictionary:
 	var counts := {}
@@ -49,6 +56,7 @@ static func retry_counts() -> Dictionary:
 		counts[RETRY_TYPES[i]] = {
 			"attempts": attempts[i], "under_1mm": stationary[i],
 			"forward_1mm": forward[i], "no_longer_blocked": released[i],
+			"motion_us": retry_motion_us[i], "still_blocked_under_1mm_us": pinned_motion_us[i],
 		}
 	return counts
 
@@ -97,6 +105,7 @@ func _wait_for_walk_retry(destination: Vector3) -> bool:
 
 func _physics_process(delta: float) -> void:
 	_retry_type = -1
+	_retry_motion_us = 0
 	var dead_at_entry := health <= 0
 	var started := Time.get_ticks_usec()
 	super._physics_process(delta)
@@ -105,17 +114,27 @@ func _physics_process(delta: float) -> void:
 	else:
 		living_us += Time.get_ticks_usec() - started
 	if _retry_type >= 0:
-		attempts[_retry_type] += 1
-		var motion := get_position_delta().slide(Vector3.UP)
-		stationary[_retry_type] += int(motion.length_squared() < 0.001 * 0.001)
-		forward[_retry_type] += int(motion.dot(_retry_heading) >= 0.001)
-		released[_retry_type] += int(not _blocked_walk)
+		record_retry(_retry_type, _retry_motion_us, get_position_delta().slide(Vector3.UP), _retry_heading, _blocked_walk)
+
+# Charge the native movement and contact bookkeeping to the group that
+# triggered this retry, even if this step released it or found a new peer.
+static func record_retry(kind: int, elapsed: int, motion: Vector3, heading: Vector3, blocked: bool) -> void:
+	var short := motion.length_squared() < 0.001 * 0.001
+	var pinned := elapsed if short and blocked else 0
+	attempts[kind] += 1
+	stationary[kind] += int(short)
+	forward[kind] += int(motion.dot(heading) >= 0.001)
+	released[kind] += int(not blocked)
+	retry_motion_us[kind] += elapsed
+	pinned_motion_us[kind] += pinned
+	tick_retries += Vector3i(1, elapsed, pinned)
 
 func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, walking: bool,
 		crowd: bool, in_lab: bool, crowd_walking: bool, destination: Vector3) -> void:
 	var start := Time.get_ticks_usec()
 	super._resolve_live_step(position_now, travel, delta, walking, crowd, in_lab, crowd_walking, destination)
-	collision_us += Time.get_ticks_usec() - start
+	_retry_motion_us = Time.get_ticks_usec() - start
+	collision_us += _retry_motion_us
 
 func _advance_live_pose(delta: float, travel: Vector3, in_lab: bool, crowd: bool,
 		was_grounded: bool, pushed: bool) -> void:
