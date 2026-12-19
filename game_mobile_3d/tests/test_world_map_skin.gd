@@ -15,6 +15,45 @@ func draw(count: int) -> void:
 		if DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw
 
+func check_trunk_reveal(world: Node) -> void:
+	const KEY := &"trunk_reveal"
+	var s = world.showcase
+	var grove = world.grove
+	var slider := s._lighting_sliders.get(KEY) as HSlider
+	check(slider != null and slider.editable and slider.value == 1., "Trunk reveal default")
+	if slider == null:
+		return
+	s.set_hour(22.)
+	world.sync_canopy_player_cue()
+	check(grove.trunk_reveal == 1., "Foreground trees follow the biome setting")
+	slider.value = .5
+	world.look.refresh_grove_lighting()
+	for mat: ShaderMaterial in grove.visible_shading_materials():
+		check(mat.get_shader_parameter("trunk_reveal") == .5, "Tree fade survives material rebinding")
+	var path := "user://test-trunk-reveal-%s.cfg" % OS.get_process_id()
+	check(s.save_lighting_mix(path) == OK, "Save trunk reveal")
+	slider.value = 0.
+	check(grove.trunk_reveal == 0. and grove.player_cue_weight == 1., "Return to silhouette only")
+	check(s.load_lighting_mix(path) == OK and slider.value == .5, "Restore trunk reveal")
+	var profile = s._biome_profile
+	s._biome_profile = profile.duplicate()
+	for value in [0., NAN]:
+		s._biome_profile.trunk_reveal = value
+		world.sync_canopy_player_cue()
+		check(not s._cue_control_available(KEY) and grove.trunk_reveal == 0., "Optional biome control")
+	s._biome_profile = profile
+	var cfg := ConfigFile.new()
+	if cfg.load(path) == OK:
+		cfg.set_value("recipe", "version", 285)
+		cfg.erase_section_key("strengths", String(KEY))
+		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and slider.value == 0.,
+			"Old presets retain silhouette only")
+	DirAccess.remove_absolute(path)
+	s.set_lighting_scale(KEY, 1.)
+	s.set_hour(12.)
+	world.sync_canopy_player_cue()
+	check(grove.trunk_reveal == 0., "Preserve noon")
+
 func check_canopy_transition(world: Node) -> void:
 	const KEY := &"canopy_cue_transition"
 	var s = world.showcase
@@ -619,6 +658,7 @@ func run() -> void:
 	check(actor.get_node_or_null("KaiAppearance") == kai and kai.visible and weapon.is_visible_in_tree(),
 		"Repeat selection uses the same rig")
 	if mobile and world.canopy_player_cue.available(world):
+		check_trunk_reveal(world)
 		check_canopy_transition(world)
 		check_canopy_shape(world)
 		check_canopy_tint(world)

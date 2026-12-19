@@ -96,6 +96,7 @@ const FRAME_TRACE_COLUMNS := [
 	"process_interval_us", "camera_size_mm", "phase_draw_compiles", "phase_surface_compiles",
 	"reported_gpu_us", "reported_cpu_us",
 	"living_us", "corpse_us", "ai_us", "collision_us", "pose_us", "detour_us",
+	"retry_attempts", "retry_motion_us", "retry_pinned_us",
 ]
 const SOAK_SAMPLE_INTERVAL_SECONDS := 5
 const FIXED_TICK_SPAWN_DEADLINE := 0x7FFFFFFFFFFFFFFF
@@ -194,6 +195,7 @@ var corpse_ms: Array[float] = []
 var collision_ms: Array[float] = []
 var pose_ms: Array[float] = []
 var retry_ms: Array[float] = []
+var retry_trace: Array[Vector3i] = []
 var ai_ms: Array[float] = []
 var peer_chain_interval_ticks := 0
 var peer_chain_sample_ticks := 0
@@ -1120,6 +1122,7 @@ func start_phase(name: String) -> void:
 		collision_ms.clear()
 		pose_ms.clear()
 		retry_ms.clear()
+		retry_trace.clear()
 		ai_ms.clear()
 	frame_ms.clear()
 	physics_window_ms.clear()
@@ -1239,6 +1242,8 @@ func sample_physics_tail() -> void:
 			collision_ms.append(ProfiledZombie.collision_us / 1000.0)
 			pose_ms.append(ProfiledZombie.pose_us / 1000.0)
 			retry_ms.append(ProfiledZombie.retry_us / 1000.0)
+			if not frame_trace_path.is_empty():
+				retry_trace.append(ProfiledZombie.tick_retries)
 			ai_ms.append((ProfiledZombie.sight_us + ProfiledZombie.steering_us + ProfiledZombie.retry_us) / 1000.0)
 			ProfiledZombie.reset_tick()
 		if peer_chain_audit and phase in ["chase", "melee", "crowd_release", "held_combo"]:
@@ -1502,8 +1507,12 @@ func record_frame_trace(now_us: int, frame_start_us: int) -> void:
 				frame_trace_values[offset + 25] += roundi(collision_ms[step] * 1000.0)
 				frame_trace_values[offset + 26] += roundi(pose_ms[step] * 1000.0)
 				frame_trace_values[offset + 27] += roundi(detour_ms[step] * 1000.0)
+				# These costs nest inside collision_us, not the AI decision timer.
+				frame_trace_values[offset + 28] += retry_trace[step].x
+				frame_trace_values[offset + 29] += retry_trace[step].y
+				frame_trace_values[offset + 30] += retry_trace[step].z
 		else:
-			for column in range(22, 28):
+			for column in range(22, FRAME_TRACE_COLUMNS.size()):
 				frame_trace_values[offset + column] = -1
 	trace_camera_mm = -1
 	pre_draw_us = -1
@@ -1611,7 +1620,8 @@ func trace_lead_frames(fps: int, physics_hz: int) -> Dictionary:
 	var stride := FRAME_TRACE_COLUMNS.size()
 	var fields := ["frame_us", "physics_us", "physics_callbacks_us"]
 	if ai_profile:
-		fields.append_array(["ai_us", "collision_us", "pose_us", "corpse_us"])
+		fields.append_array(["ai_us", "collision_us", "pose_us", "corpse_us",
+			"retry_attempts", "retry_motion_us", "retry_pinned_us"])
 	var columns: Array[int] = []
 	for field in fields:
 		columns.append(FRAME_TRACE_COLUMNS.find(field))
