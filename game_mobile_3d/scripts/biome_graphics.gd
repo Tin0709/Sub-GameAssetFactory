@@ -1103,9 +1103,14 @@ func tree_cue_strength() -> float:
 
 
 func follow_leaf_opening(focus: Vector3, camera: Camera3D) -> void:
-	var enabled: bool = _leaf_radius > 0. and _world.view_mode == "gameplay" and camera.is_current()
-	_world.look.set_leaf_opening(Vector4(focus.x, focus.y + .92, focus.z, _leaf_radius) \
-		if enabled else Vector4.ZERO)
+	var active: bool = _world.view_mode == "gameplay" and camera.is_current()
+	var state := Vector4(focus.x, focus.y + .92, focus.z, _leaf_radius)
+	# A biome with no brush control still needs its authored roofs to open.
+	# An explicit zero on an available slider remains an opt-out.
+	var roof_only: bool = active and _leaf_radius == 0. and _profile != null \
+		and _profile.leaf_opening_radius == 0. and _world.look.stage == 2 and _world.look.has_leaf_roof()
+	_world.look.set_leaf_opening(state if active and _leaf_radius > 0. else Vector4.ZERO,
+		Vector4(focus.x, focus.y + .92, focus.z, 1.) if roof_only else Vector4.ZERO)
 
 func _refresh_leaf_opening() -> void:
 	if not _mobile_renderer or not _world.geometry.has_imported_leaf_blocks():

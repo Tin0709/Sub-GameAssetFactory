@@ -106,6 +106,7 @@ var _leaf_sampling_applied := false
 var _leaf_source_textures: Dictionary[ShaderMaterial, Texture2D] = {}
 var _leaf_player_lamp := Vector4.ZERO
 var _leaf_opening := Vector4.ZERO
+var _roof_focus := Vector4.ZERO
 var _tree_leaves: Array[ShaderMaterial] = []
 var _leaf_roofs: Array[ShaderMaterial] = []
 var _tree_cue := 0.
@@ -1017,12 +1018,19 @@ func set_tree_cue(value: float) -> void:
 		material.set_shader_parameter("tree_cue", value)
 
 
-func set_leaf_opening(state: Vector4) -> void:
-	if state == _leaf_opening:
-		return
-	_leaf_opening = state
-	for material in _leaf_source_textures:
-		material.set_shader_parameter("leaf_opening", state)
+func has_leaf_roof() -> bool:
+	return not _leaf_roofs.is_empty()
+
+
+func set_leaf_opening(state: Vector4, roof_focus := Vector4.ZERO) -> void:
+	if state != _leaf_opening:
+		_leaf_opening = state
+		for material in _leaf_source_textures:
+			material.set_shader_parameter("leaf_opening", state)
+	if roof_focus != _roof_focus:
+		_roof_focus = roof_focus
+		for material in _leaf_roofs:
+			material.set_shader_parameter("roof_focus", roof_focus)
 
 func set_leaf_player_lamp(state: Vector4) -> void:
 	if state == _leaf_player_lamp:
@@ -1066,6 +1074,7 @@ func _apply_review_shaders() -> void:
 				if tree:
 					material.set_shader_parameter("tree_cue", _tree_cue)
 				elif stage == 2 and roof_leaves:
+					material.set_shader_parameter("roof_focus", _roof_focus)
 					level.geometry.register_roof_leaves(material)
 			material.set_shader_parameter("atlas", LEAF_SAMPLING_TEXTURE if _leaf_sampling_applied else _leaf_source_textures[material])
 		if transmit:

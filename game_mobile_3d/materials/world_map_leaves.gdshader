@@ -29,11 +29,19 @@ uniform float tree_cue = 0.0;
 #endif
 #ifdef GAF_LEAF_ROOF
 #include "res://materials/world_map_roof_opening.gdshaderinc"
+// Only used on maps with explicit roofs and no biome brush radius.
+uniform vec4 roof_focus = vec4(0.0);
 #endif
 #endif
 void vertex() {
 #ifdef GAF_PORTABLE_LEAF_LAMP
-	leaf_focus_view = (VIEW_MATRIX * vec4(leaf_opening.xyz, 1.0)).xyz;
+	vec3 focus = leaf_opening.xyz;
+#ifdef GAF_LEAF_ROOF
+	if (roof_focus.w > 0.0) {
+		focus = roof_focus.xyz;
+	}
+#endif
+	leaf_focus_view = (VIEW_MATRIX * vec4(focus, 1.0)).xyz;
 #endif
 	vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 	leaf_world=world;
@@ -82,7 +90,11 @@ void fragment() {
 #ifdef GAF_PORTABLE_LEAF_LAMP
 	// Compare depth against the upright body, not a single plane at its waist.
 	// Preserve the original shadow caster, rear leaves and all other geometry.
-	if (!IN_SHADOW_PASS && leaf_opening.w > 0.0) {
+	bool opening = leaf_opening.w > 0.0;
+#ifdef GAF_LEAF_ROOF
+	opening = opening || roof_focus.w > 0.0;
+#endif
+	if (!IN_SHADOW_PASS && opening) {
 		vec3 offset = VERTEX - leaf_focus_view;
 		vec3 up_view = VIEW_MATRIX[1].xyz;
 #ifdef GAF_LEAF_ROOF
