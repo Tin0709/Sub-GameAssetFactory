@@ -691,14 +691,30 @@ var roof_regions: Array[RoofRevealRegion] = []
 var tree_canopy_regions: Array[AABB] = []
 var roof_caps: Dictionary[RoofRevealRegion, MeshInstance3D] = {}
 var _roof_leaves: Array[ShaderMaterial] = []
-var _roof: RoofRevealRegion
-var _roof_weight := 0.
-var _roof_min := Vector4.ZERO
-var _roof_max := Vector4.ZERO
-var _outgoing_roof: RoofRevealRegion
-var _outgoing_weight := 0.
-var _outgoing_min := Vector4.ZERO
-var _outgoing_max := Vector4.ZERO
+# Current room first, then any covers still fading out at a junction.
+const ROOF_LOW := [&"roof_min", &"outgoing_roof_min", &"third_roof_min", &"fourth_roof_min"]
+const ROOF_HIGH := [&"roof_max", &"outgoing_roof_max", &"third_roof_max", &"fourth_roof_max"]
+var _rooms: Array[RoofRevealRegion] = []
+var _weights: Array[float] = []
+var _lows: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+var _highs: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+
+var _roof: RoofRevealRegion:
+	get: return _rooms.front() if not _rooms.is_empty() else null
+var _outgoing_roof: RoofRevealRegion:
+	get: return _rooms[1] if _rooms.size() > 1 else null
+var _roof_min: Vector4:
+	get: return _lows[0]
+var _roof_max: Vector4:
+	get: return _highs[0]
+var _outgoing_min: Vector4:
+	get: return _lows[1]
+var _outgoing_max: Vector4:
+	get: return _highs[1]
+var _roof_weight: float:
+	get: return _lows[0].w
+var _outgoing_weight: float:
+	get: return _lows[1].w
 
 
 var _last_roof_feet := Vector3.INF
@@ -747,57 +763,77 @@ func _can_keep_roof(region: RoofRevealRegion, feet: Vector3, next: RoofRevealReg
 	return _linked_storeys(region, next) or _linked_storeys(next, region)
 
 
-func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> void:
-	var previous := _roof
-	var leaving := _outgoing_roof
+func _drop_room(index: int) -> void:
+	var room := _rooms[index]
+	if roof_caps.has(room):
+		roof_caps[room].visible = false
+	_rooms.remove_at(index)
+	_weights.remove_at(index)
+
+
+func _bring_room_forward(room: RoofRevealRegion) -> void:
+	var index := _rooms.find(room)
+	var weight := 0.
+	if index >= 0:
+		weight = _weights[index]
+		_rooms.remove_at(index)
+		_weights.remove_at(index)
+	elif _rooms.size() == ROOF_LOW.size():
+		# More than four rooms within one fade. Bound fragment work and
+		# keep the shared ceiling open even if a tiny mask has to retire.
+		var weakest := _weights.find(_weights.min())
+		weight = _weights[weakest]
+		_drop_room(weakest)
+	_rooms.push_front(room)
+	_weights.push_front(weight)
+	if roof_caps.has(room):
+		roof_caps[room].visible = true
+
+
+func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> bool:
 	var next := _roof_at(feet) if enabled else null
-	if not enabled or delta <= 0.:
-		_roof = next
-		_roof_weight = 1. if next != null else 0.
-		_outgoing_roof = null
-		_outgoing_weight = 0.
-	else:
-		if _roof != next and not _can_keep_roof(_roof, feet, next):
-			_roof = null
-			_roof_weight = 0.
-		if _outgoing_roof != null and not _can_keep_roof(_outgoing_roof, feet, next):
-			_outgoing_roof = null
-			_outgoing_weight = 0.
-		if next != null and next != _roof:
-			# Reverse a crossing without restarting either fade. At a junction
-			# retain only the stronger of the two retiring masks.
-			var incoming := _outgoing_weight if next == _outgoing_roof else 0.
-			if next == _outgoing_roof or _roof_weight >= _outgoing_weight:
-				_outgoing_roof = _roof
-				_outgoing_weight = _roof_weight
-			_roof = next
-			_roof_weight = incoming
-		_roof_weight = move_toward(_roof_weight, 1. if next != null else 0., delta * 5.)
-		_outgoing_weight = move_toward(_outgoing_weight, 0., delta * 5.)
-		if is_zero_approx(_outgoing_weight):
-			_outgoing_roof = null
-			_outgoing_weight = 0.
-		if is_zero_approx(_roof_weight):
-			_roof = _outgoing_roof
-			_roof_weight = _outgoing_weight
-			_outgoing_roof = null
-			_outgoing_weight = 0.
+	var old_count := _rooms.size()
+	var snap := not enabled or delta <= 0.
+	for i in range(old_count - 1, -1, -1):
+		if _rooms[i] != next and (snap or not _can_keep_roof(_rooms[i], feet, next)):
+			_drop_room(i)
+	if next != null and next != _roof:
+		_bring_room_forward(next)
 	_last_roof_feet = feet if enabled else Vector3.INF
-	if previous != _roof or leaving != _outgoing_roof:
-		for region in [previous, leaving, _roof, _outgoing_roof]:
-			if roof_caps.has(region):
-				roof_caps[region].visible = region == _roof or region == _outgoing_roof
-	_roof_min = _roof.mask_min(_roof_weight) if _roof != null else Vector4.ZERO
-	_roof_max = _roof.mask_max(feet.y) if _roof != null else Vector4.ZERO
-	_outgoing_min = _outgoing_roof.mask_min(_outgoing_weight) if _outgoing_roof != null else Vector4.ZERO
-	_outgoing_max = _outgoing_roof.mask_max(feet.y) if _outgoing_roof != null else Vector4.ZERO
+
+	# Spend one fade step across ALL retiring rooms. Subtracting one step
+	# from each would close the shared ceiling halfway through a turn.
+	var step := 1. if snap else delta * 5.
+	var first := 0
+	if next != null:
+		_weights[0] = move_toward(_weights[0], 1., step)
+		first = 1
+	if first < _rooms.size():
+		var total := 0.
+		for i in range(first, _rooms.size()):
+			total += _weights[i]
+		var remaining := maxf(0., total - step)
+		for i in range(_rooms.size() - 1, first - 1, -1):
+			if is_zero_approx(remaining):
+				_drop_room(i)
+			else:
+				_weights[i] *= remaining / total
+
+	var changed := false
+	for i in maxi(old_count, _rooms.size()):
+		var low := _rooms[i].mask_min(_weights[i]) if i < _rooms.size() else Vector4.ZERO
+		var high := _rooms[i].mask_max(feet.y) if i < _rooms.size() else Vector4.ZERO
+		if low != _lows[i] or high != _highs[i]:
+			_lows[i] = low
+			_highs[i] = high
+			changed = true
+	return changed
 
 
 func _bind_roof(material: ShaderMaterial) -> void:
-	material.set_shader_parameter("roof_min", _roof_min)
-	material.set_shader_parameter("roof_max", _roof_max)
-	material.set_shader_parameter("outgoing_roof_min", _outgoing_min)
-	material.set_shader_parameter("outgoing_roof_max", _outgoing_max)
+	for i in ROOF_LOW.size():
+		material.set_shader_parameter(ROOF_LOW[i], _lows[i])
+		material.set_shader_parameter(ROOF_HIGH[i], _highs[i])
 
 
 func register_roof_leaves(material: ShaderMaterial) -> void:
@@ -1008,14 +1044,9 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 		weight: float = 1., delta: float = 0.) -> void:
 	# Coincident endpoints are the overview/controller contract for restoring imports.
 	enabled = enabled and player_position.distance_squared_to(camera_position) > EPSILON
-	var old_min := _roof_min
-	var old_max := _roof_max
-	var old_out_min := _outgoing_min
-	var old_out_max := _outgoing_max
-	if not roof_regions.is_empty() or _roof != null:
-		_follow_roof(player_position, enabled, delta)
-	var roof_changed := old_min != _roof_min or old_max != _roof_max \
-		or old_out_min != _outgoing_min or old_out_max != _outgoing_max
+	var roof_changed := false
+	if not roof_regions.is_empty() or not _rooms.is_empty():
+		roof_changed = _follow_roof(player_position, enabled, delta)
 	if roof_changed:
 		for material in _roof_leaves:
 			_bind_roof(material)
