@@ -96,7 +96,7 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 				var proxy := _morph_proxies[source]
 				if source.mesh != proxy.mesh:
 					proxy.mesh = source.mesh
-				for index in source.mesh.get_blend_shape_count():
+				for index in source.get_blend_shape_count():
 					var value := source.get_blend_shape_value(index)
 					if value != proxy.get_blend_shape_value(index):
 						proxy.set_blend_shape_value(index, value)
@@ -182,14 +182,16 @@ func _build(surfaces: Array[Array], sources: Array[MeshInstance3D], presenter: N
 				proxy.skeleton = proxy.get_path_to(skeleton)
 			if presenter != null:
 				presenter.add_mesh_follower(source, proxy)
-			elif source.mesh.get_blend_shape_count() > 0 or source.name == &"JadeHair":
+			elif source.get_blend_shape_count() > 0 or source.name == &"JadeHair":
 				# The alternate mesh already follows the live presentation skeleton.
 				_morph_proxies[source] = proxy
 			copies[source] = proxy
 			meshes.append(proxy)
 		var opacity: BaseMaterial3D = row[3]
-		var mask := _make_material(VisiblePass, 20, opacity)
-		var cue := _make_material(CuePass, 21, opacity)
+		# Resolve against opaque tree depth first. The cutaway backing (-1)
+		# and front wall (0) must then attenuate the cue like the player itself.
+		var mask := _make_material(VisiblePass, -3, opacity)
+		var cue := _make_material(CuePass, -2, opacity)
 		cue.set_shader_parameter("cue_weight", opacity_weight)
 		cue.set_shader_parameter("day_tone_weight", day_tone_weight)
 		cue.set_shader_parameter("cue_tint", cue_tint)

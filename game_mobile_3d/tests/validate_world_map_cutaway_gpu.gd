@@ -247,9 +247,7 @@ func run() -> void:
 		tree.set_shader_parameter("leaf_opening", Vector4(feet.x, feet.y + .92, feet.z, .48))
 		panel.material_override = tree
 		var body := MeshInstance3D.new()
-		var actor_mesh := ArrayMesh.new()
-		actor_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, QuadMesh.new().get_mesh_arrays())
-		body.mesh = actor_mesh
+		body.mesh = QuadMesh.new()
 		vp.add_child(body)
 		body.basis = camera.basis
 		body.position = feet + Vector3.UP * .9
