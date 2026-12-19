@@ -641,7 +641,12 @@ func sync_canopy_player_cue() -> void:
 
 func refresh_terrain_cutaway(focus: Vector3, delta: float = 0.) -> void:
 	var camera: Camera3D = $Camera3D
-	var wanted: float = geometry.cutaway_visibility(focus, camera) if view_mode == "gameplay" else 0.
+	# Give the fade one blend interval to open before the player runs under
+	# a lip. Keep the actual cutaway and its shadow anchored to the live pose.
+	var lead := Vector3.ZERO
+	if delta > 0. and view_mode == "gameplay":
+		lead = (player.velocity / CUTAWAY_BLEND_SPEED).limit_length(1.)
+	var wanted: float = geometry.cutaway_visibility(focus, camera, lead) if view_mode == "gameplay" else 0.
 	_cutaway_visibility = move_toward(_cutaway_visibility, wanted, delta * CUTAWAY_BLEND_SPEED) if delta > 0. else wanted
 	geometry.update_cutaway(focus, camera.global_position, true, _cutaway_visibility)
 	if biome_controller != null and geometry.has_imported_leaf_blocks():

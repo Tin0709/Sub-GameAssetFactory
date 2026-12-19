@@ -30,6 +30,13 @@ func check_overhang(failures: Array[String]) -> void:
 	grid._occupied_halves[Vector3i(0, 6, 1)] = true
 	if grid.cutaway_visibility(feet, view) != 1.:
 		failures.append("Overhang hides eyes while shoulders remain clear")
+	var approach := feet + Vector3.BACK * .65
+	if grid.cutaway_visibility(approach, view) != 0. \
+			or grid.cutaway_visibility(approach, view, Vector3.FORWARD * .65) != 1. \
+			or grid.cutaway_visibility(approach, view, Vector3.BACK * .65) != 0.:
+		failures.append("Only motion towards the slab should anticipate occlusion")
+	if grid.cutaway_visibility(feet, view, Vector3.BACK * .65) != 1.:
+		failures.append("Movement towards the exit obscured the current face")
 	grid._occupied_halves.clear()
 	if grid.cutaway_visibility(feet, view) != 0.:
 		failures.append("Empty passage remained faded")

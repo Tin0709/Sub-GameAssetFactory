@@ -669,7 +669,7 @@ func overhead_light_height(feet: Vector3, requested: float) -> float:
 	return result
 
 
-func cutaway_visibility(feet: Vector3, camera: Camera3D) -> float:
+func cutaway_visibility(feet: Vector3, camera: Camera3D, lead := Vector3.ZERO) -> float:
 	if camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
 		return 1.
 	# Fade terrain when it blocks the upper body. Low steps can hide the boots
@@ -687,6 +687,10 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D) -> float:
 	var eye_origin := local_from_world * (eye + axis * .025)
 	if _terrain_on_ray((eye_origin - _offset) * HALF_CELL_SCALE, ray, eye_reach - .025):
 		return 1.
+	if lead.length_squared() > .0001:
+		var ahead := eye_origin + local_from_world.basis * lead
+		if _terrain_on_ray((ahead - _offset) * HALF_CELL_SCALE, ray, eye_reach - .025 - lead.dot(axis)):
+			return 1.
 	var covered := 0
 	for lateral: float in REVEAL_SHOULDER_OFFSETS:
 		var origin := local_from_world * (chest + side * lateral + axis * .025)
