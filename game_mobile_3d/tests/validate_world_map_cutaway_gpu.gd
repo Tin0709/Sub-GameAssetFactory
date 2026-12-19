@@ -92,7 +92,11 @@ func run() -> void:
 		if not is_finite(light) or absf(light - float(probe[4])) > .02:
 			failures.append("Roof %s transmitted %.4f" % [probe[0], light])
 	# At a shared ceiling the two rooms must add before feathering.
-	panel.position = camera.position - roof_axis * 24.
+	var doorway := feet + Vector3.UP * .9 + offset * 1.6
+	camera.position = doorway + roof_axis * 30.
+	camera.look_at(doorway)
+	panel.basis = camera.basis
+	panel.position = doorway + roof_axis * 6.
 	for probe: Array in [
 		["shared", -10., -10., 1.],
 		["retiring only", 9., -10., .75],

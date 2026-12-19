@@ -709,16 +709,14 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> void:
 			_roof_weight = incoming
 		_roof_weight = move_toward(_roof_weight, 1. if next != null else 0., delta * 5.)
 		_outgoing_weight = move_toward(_outgoing_weight, 0., delta * 5.)
-		if _roof_weight < .00001:
-			_roof = _outgoing_roof
-			_roof_weight = _outgoing_weight
-			_outgoing_weight = 0.
-		if _outgoing_weight < .00001:
+		if is_zero_approx(_outgoing_weight):
 			_outgoing_roof = null
 			_outgoing_weight = 0.
-		if _roof_weight < .00001:
-			_roof = null
-			_roof_weight = 0.
+		if is_zero_approx(_roof_weight):
+			_roof = _outgoing_roof
+			_roof_weight = _outgoing_weight
+			_outgoing_roof = null
+			_outgoing_weight = 0.
 	if previous != _roof or leaving != _outgoing_roof:
 		for region in [previous, leaving, _roof, _outgoing_roof]:
 			if roof_caps.has(region):
