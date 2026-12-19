@@ -1,0 +1,97 @@
+extends SceneTree
+
+const Lab := preload("res://scenes/dev/MechanicLab.tscn")
+const Zombie := preload("res://scripts/mechanic_lab_zombie.gd")
+var failures: Array[String] = []
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(ok: bool, label: String) -> void:
+	if not ok:
+		failures.append(label)
+		push_error(label)
+
+func run() -> void:
+	var lab := Lab.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab.player.set_physics_process(false)
+	var group := lab.get_node("Zombies")
+	var floor_shape := lab.get_node("Ground/Collision") as CollisionShape3D
+	for i in Zombie.CROWD_RETRY_MIN_ZOMBIES + 5:
+		if not group.spawn(lab.player, Basis.IDENTITY, lab.get_node("CombatEffects"), true, i == 1):
+			quit(2)
+			return
+		var member := group.get_child(i) as Zombie
+		member.set_physics_process(false)
+		member.position = Vector3(10 + i % 8 * 2, 0.01, 10 + int(i / 8) * 2)
+	await physics_frame
+	group.get_child(-1).free()
+	group.get_child(-1).free()
+	check(not group.closing_crowd_gap(floor_shape), "Cleanup must not open a lane")
+	var actor := group.get_child(0) as Zombie
+	var peer := group.get_child(1) as Zombie
+	var original_hz := Engine.physics_ticks_per_second
+	for hz in [30, 60, 120]:
+		Engine.physics_ticks_per_second = hz
+		await check_lane(actor, peer, hz, group, floor_shape)
+		await check_lane(peer, actor, hz, group, floor_shape)
+	Engine.physics_ticks_per_second = original_hz
+	print("LAB_CROWD_GAP failures=", failures)
+	lab.free()
+	quit(0 if failures.is_empty() else 1)
+
+func check_lane(actor: Zombie, peer: Zombie, hz: int, group: Node, floor_shape: CollisionShape3D) -> void:
+	var delta := 1.0 / hz
+	var radius := actor.contact_capsule_dimensions().x + peer.contact_capsule_dimensions().x
+	var base := Vector3(-12.0, 0.01, -15.0)
+	actor.position = base
+	peer.position = base + Vector3.RIGHT * (radius + 0.003)
+	await physics_frame
+	# Establish a real sliding contact while both actors are walking forward.
+	for body: Zombie in [actor, peer]:
+		body.velocity = Vector3.DOWN * 3.0
+		body.move_and_slide()
+	await physics_frame
+	var request := Vector3(1.3, 0.0, 2.0)
+	peer.velocity = Vector3(0.0, 0.0, 2.0)
+	peer.move_and_slide()
+	actor.velocity = request
+	actor.move_and_slide()
+	check(actor.is_on_floor() and actor.is_on_wall() and peer.is_on_floor(), "Fixture has a side contact")
+	var point := actor.global_position
+	var first := group.get_child(-1) as Zombie
+	var second := group.get_child(-2) as Zombie
+	first.health = 0
+	check(not group.closing_crowd_gap(floor_shape), "A single loss keeps ordinary movement")
+	second.health = 0
+	check(group.closing_crowd_gap(floor_shape), "Two losses in one step open the lane")
+	actor.velocity = Vector3(3.0, 0, 0.5)
+	actor._follow_moving_peer(point, delta)
+	check(actor.velocity == Vector3(3.0, 0, 0.5), "Head-on movement retains blocker handling")
+	actor.velocity = request
+	actor._follow_moving_peer(point, delta)
+	var adjusted := actor.velocity
+	var normal := (point - Zombie._walk_contact_position(peer)).slide(Vector3.UP).normalized()
+	check(adjusted.x < 0.4 and adjusted.slide(normal).is_equal_approx(request.slide(normal)),
+		"Only the inward step should shorten")
+	actor.velocity = Vector3(1.3, 0.0, -2.0)
+	actor._follow_moving_peer(point, delta)
+	check(actor.velocity == Vector3(1.3, 0.0, -2.0), "Opposing walkers remain on the regular solver")
+	var layer := peer.collision_layer
+	peer.collision_layer = 0
+	actor.velocity = request
+	actor._follow_moving_peer(point, delta)
+	check(actor.velocity == request, "A retired peer must not slow the follower")
+	peer.collision_layer = layer
+	actor.velocity = request
+	actor._resolve_live_step(point, request, delta, true, true, true, true, point + request)
+	print("LANE ", hz, " baby=", actor.is_baby, " adjusted=", adjusted, " actual=", actor.get_real_velocity())
+	check(actor.is_on_floor() and not actor.is_on_wall() and actor.get_real_velocity().z > 1.8,
+		"Tangent motion keeps ground support and clears the side contact")
+	first.health = 1
+	second.health = 1
+	for tick in ceili(0.5 * Zombie.ActionsStuff.STRIDE_SECONDS * hz):
+		await physics_frame
+	check(not group.closing_crowd_gap(floor_shape), "Flow expires after one footfall")
