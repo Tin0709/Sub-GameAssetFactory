@@ -21,13 +21,13 @@ float roof_weight_at(vec3 point, vec4 low, vec4 high) {
 // so a marked span and a local opening can share a doorway.
 uniform vec4 whole_roof_sections = vec4(0.0);
 
-vec2 roof_weights(vec3 point, float depth) {
-	vec4 hits = vec4(roof_weight_at(point, roof_min, roof_max), 0.0, 0.0, 0.0);
+vec2 roof_weights(vec3 point, vec3 centre, float depth) {
+	vec4 hits = vec4(roof_weight_at(mix(point, centre, whole_roof_sections.x), roof_min, roof_max), 0.0, 0.0, 0.0);
 	if (outgoing_roof_min.w > 0.0) {
-		hits.y = roof_weight_at(point, outgoing_roof_min, outgoing_roof_max);
+		hits.y = roof_weight_at(mix(point, centre, whole_roof_sections.y), outgoing_roof_min, outgoing_roof_max);
 		if (third_roof_min.w > 0.0) {
-			hits.z = roof_weight_at(point, third_roof_min, third_roof_max);
-			hits.w = roof_weight_at(point, fourth_roof_min, fourth_roof_max);
+			hits.z = roof_weight_at(mix(point, centre, whole_roof_sections.z), third_roof_min, third_roof_max);
+			hits.w = roof_weight_at(mix(point, centre, whole_roof_sections.w), fourth_roof_min, fourth_roof_max);
 		}
 	}
 	float local = dot(hits, vec4(1.0) - whole_roof_sections);
@@ -36,6 +36,6 @@ vec2 roof_weights(vec3 point, float depth) {
 }
 
 float roof_opening(vec3 point, float depth, float radius) {
-	vec2 w = roof_weights(point, depth);
+	vec2 w = roof_weights(point, point, depth);
 	return min(1.0, w.y + w.x * (1.0 - smoothstep(2.05, 3.3, radius)));
 }

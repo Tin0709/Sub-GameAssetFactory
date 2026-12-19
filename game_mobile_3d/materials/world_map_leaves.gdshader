@@ -32,6 +32,7 @@ uniform float tree_cue = 0.0;
 // Only used on maps with explicit roofs and no biome brush radius.
 uniform vec4 roof_focus = vec4(0.0);
 varying flat float roof_block;
+varying flat vec3 roof_centre;
 #endif
 #endif
 void vertex() {
@@ -39,6 +40,9 @@ void vertex() {
 	vec3 focus = leaf_opening.xyz;
 #ifdef GAF_LEAF_ROOF
 	roof_block = INSTANCE_CUSTOM.g;
+	// Foliage cards extend beyond the voxel. Keep the whole tuft with its
+	// source block, even where wind carries it across the section boundary.
+	roof_centre = MODEL_MATRIX[3].xyz + vec3(0.0, INSTANCE_CUSTOM.b, 0.0);
 	if (roof_focus.w > 0.0) {
 		focus = roof_focus.xyz;
 	}
@@ -105,7 +109,8 @@ void fragment() {
 			vec3 travel = offset + up_view * 0.02;
 			// Sweep through all aligned layers together. Leave the outer
 			// feather to the masonry instead of cutting a second hard ring.
-			vec2 weights = roof_weights(leaf_world, travel.z);
+			vec2 weights = roof_weights(leaf_world, roof_centre, travel.z);
+			weights.y *= roof_block;
 			float roof = weights.x;
 			if (roof > 0.0) {
 				float radius = roof * (2.8 + 0.1 * roof);

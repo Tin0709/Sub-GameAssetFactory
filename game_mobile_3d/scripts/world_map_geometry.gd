@@ -465,7 +465,7 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: 
 				plants[group] = {"kind": kind, "mask": mask, "placements": [], "leaf_data": [], "tree": tree}
 			plants[group].placements.append(placement)
 			if entry.category == "leaf":
-				plants[group].leaf_data.append(Color(_leaf_cluster_roots[cell], float(roof), 0, 0))
+				plants[group].leaf_data.append(Color(_leaf_cluster_roots[cell], float(roof), float(entry.height) * .5 if roof else 0., 0))
 	_finish_terrain(chunk, origin, builders, surface_bounds)
 	for group: Dictionary in plants.values():
 		if batch_sparse_vegetation and group.placements.size() <= SPARSE_PLANT_BATCH_MAX:
