@@ -872,6 +872,18 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D, lead := Vector3.ZERO) -
 		var origin := local_from_world * (chest + side * lateral + axis * .025)
 		if _terrain_on_ray((origin - _offset) * HALF_CELL_SCALE, ray, reach - .025):
 			covered += 1
+	# Under a leaf roof a tall sill can cover the entire lower body even
+	# when chest and eye rays clear it. Ignore low steps and open ground.
+	if covered == 0 and not roof_regions.is_empty() and axis.y > .01:
+		var legs := feet + Vector3.UP * .56
+		var skip := 1.24 / axis.y
+		var leg_reach := (camera.global_position - legs).dot(axis) - camera.near
+		if leg_reach > skip:
+			var origin := local_from_world * (legs + axis * skip)
+			if _terrain_on_ray((origin - _offset) * HALF_CELL_SCALE, ray, leg_reach - skip):
+				for region in roof_regions:
+					if region != null and region.contains_feet(feet):
+						return 1.
 	return float(covered) / REVEAL_SHOULDER_OFFSETS.size()
 
 
