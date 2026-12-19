@@ -6,6 +6,7 @@ const IDLE := &"Zombie_AS_Idle"
 const MOVE := &"Zombie_AS_Move"
 const PURSUIT := &"Zombie_AS_Pursuit"
 const ALERT := &"Zombie_AS_Alert"
+const ALERT_SETTLED := &"Zombie_AS_AlertSettled"
 const ALERT_ENTER := &"Zombie_AS_AlertEnter"
 const ALERT_EXIT := &"Zombie_AS_AlertExit"
 const JUMP := &"Zombie_AS_Jump"
@@ -164,7 +165,9 @@ static func bake_steps(player: AnimationPlayer, skeleton: Skeleton3D, attack_tim
 			var idle := source_clips[IDLE]
 			var alert_source := Pack.bake(bindings, [alert], idle.length, true, BAKE_RATE, true, idle)
 			source_clips[ALERT] = alert_source
-			library.add_animation(ALERT, _bake(target, alert_source)))
+			var full := _bake(target, alert_source)
+			library.add_animation(ALERT, full)
+			library.add_animation(ALERT_SETTLED, _settled_alert(full)))
 		steps.append(func():
 			var raise_arms: Dictionary = pack.alert.duplicate()
 			raise_arms.playback_rate = ALERT_IDLE_RATE
@@ -202,6 +205,20 @@ static func bake_steps(player: AnimationPlayer, skeleton: Skeleton3D, attack_tim
 	steps.append(func(): library.add_animation(STAGGER,
 		_bake(target, source_clips[resting_clip], Vector3.ZERO, stagger_seconds)))
 	return steps
+
+# The full loop resets every bone when blending from another clip. Once
+# settled, leave constant bones at that pose. Keep every channel (including
+# resets) of a moving bone together because the mixer writes whole poses.
+static func _settled_alert(full: Animation) -> Animation:
+	var moving := {}
+	for i in full.get_track_count():
+		if full.track_get_key_count(i) != 1:
+			moving[full.track_get_path(i)] = true
+	var loop := full.duplicate() as Animation
+	for i in range(loop.get_track_count() - 1, -1, -1):
+		if not moving.has(loop.track_get_path(i)):
+			loop.remove_track(i)
+	return loop
 
 class RetargetBone:
 	var rest_position: Vector3
