@@ -701,21 +701,56 @@ var _outgoing_min := Vector4.ZERO
 var _outgoing_max := Vector4.ZERO
 
 
+var _last_roof_feet := Vector3.INF
+const MAX_STOREY_GAP := 1.05 # One block plus contact tolerance.
+
+
+func _linked_storeys(lower: RoofRevealRegion, upper: RoofRevealRegion) -> bool:
+	var gap := upper.interior.position.y - lower.interior.end.y
+	return gap >= 0. and gap <= MAX_STOREY_GAP and lower.cover.intersects(upper.cover)
+
+
+func _roof_at(feet: Vector3) -> RoofRevealRegion:
+	var below: RoofRevealRegion
+	var above: RoofRevealRegion
+	for region in roof_regions:
+		if region == null:
+			continue
+		if region.contains_feet(feet):
+			return region
+		# A stair may stop inside the thickness of a floor. Require rooms on
+		# both sides at this XZ, so an exterior rooftop never opens by itself.
+		var base := region.interior.position.y
+		var top := region.interior.end.y
+		if feet.y > top + MAX_STOREY_GAP or feet.y < base - MAX_STOREY_GAP:
+			continue
+		if not region.contains_feet(Vector3(feet.x, base, feet.z)):
+			continue
+		if feet.y > top and (below == null or top > below.interior.end.y):
+			below = region
+		if feet.y < base and (above == null or base < above.interior.position.y):
+			above = region
+	if below != null and above != null and _linked_storeys(below, above):
+		return above
+	return null
+
+
 func _can_keep_roof(region: RoofRevealRegion, feet: Vector3, next: RoofRevealRegion) -> bool:
-	# Drop stale masks on floor changes, teleports and live preset switches.
-	return region != null and region in roof_regions and region.interior.grow(1.5).has_point(feet) \
-		and (next == null or is_equal_approx(next.interior.position.y, region.interior.position.y))
+	if region == null or region not in roof_regions:
+		return false
+	var nearby := region.interior.grow(1.5)
+	if next == null or is_equal_approx(next.interior.position.y, region.interior.position.y):
+		return nearby.has_point(feet)
+	# Only carry a fade between connected floors during continuous movement.
+	if feet.distance_squared_to(_last_roof_feet) > 1. or not nearby.has_point(Vector3(feet.x, nearby.position.y, feet.z)):
+		return false
+	return _linked_storeys(region, next) or _linked_storeys(next, region)
 
 
 func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> void:
 	var previous := _roof
 	var leaving := _outgoing_roof
-	var next: RoofRevealRegion
-	if enabled:
-		for region in roof_regions:
-			if region != null and region.contains_feet(feet):
-				next = region
-				break
+	var next := _roof_at(feet) if enabled else null
 	if not enabled or delta <= 0.:
 		_roof = next
 		_roof_weight = 1. if next != null else 0.
@@ -747,14 +782,15 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> void:
 			_roof_weight = _outgoing_weight
 			_outgoing_roof = null
 			_outgoing_weight = 0.
+	_last_roof_feet = feet if enabled else Vector3.INF
 	if previous != _roof or leaving != _outgoing_roof:
 		for region in [previous, leaving, _roof, _outgoing_roof]:
 			if roof_caps.has(region):
 				roof_caps[region].visible = region == _roof or region == _outgoing_roof
 	_roof_min = _roof.mask_min(_roof_weight) if _roof != null else Vector4.ZERO
-	_roof_max = _roof.mask_max() if _roof != null else Vector4.ZERO
+	_roof_max = _roof.mask_max(feet.y) if _roof != null else Vector4.ZERO
 	_outgoing_min = _outgoing_roof.mask_min(_outgoing_weight) if _outgoing_roof != null else Vector4.ZERO
-	_outgoing_max = _outgoing_roof.mask_max() if _outgoing_roof != null else Vector4.ZERO
+	_outgoing_max = _outgoing_roof.mask_max(feet.y) if _outgoing_roof != null else Vector4.ZERO
 
 
 func _bind_roof(material: ShaderMaterial) -> void:
@@ -909,9 +945,8 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D, lead := Vector3.ZERO) -
 		if leg_reach > skip:
 			var origin := local_from_world * (legs + axis * skip)
 			if _terrain_on_ray((origin - _offset) * HALF_CELL_SCALE, ray, leg_reach - skip):
-				for region in roof_regions:
-					if region != null and region.contains_feet(feet):
-						return 1.
+				if _roof_at(feet) != null:
+					return 1.
 	return float(covered) / REVEAL_SHOULDER_OFFSETS.size()
 
 

@@ -159,10 +159,12 @@ func check_storeys(failures: Array[String]) -> void:
 		grid.update_cutaway(first, first + view)
 		for y: float in [1., 2., 2.9, 3.1, 2.9, 3.1, 3.5, 4.1, 4.6, 4., 3.5, 2.9, 2.4]:
 			var at := Vector3(.5, y, .5)
-			grid.update_cutaway(at, at + view, true, 1. / 2., 1. / hz)
+			grid.update_cutaway(at, at + view, true, 1., 1. / hz)
 			if grid._roof == null or not is_equal_approx(grid._roof_min.w + grid._outgoing_min.w, 1.):
 				failures.append("Shared ceiling closed on stairs at %.1f m, %d Hz" % [y, hz])
 				break
+			if grid._roof_max.w + 1.8 < y + .5 or (grid._outgoing_roof != null and grid._outgoing_max.w + 1.8 < y + .5):
+				failures.append("Unprotected half-step while changing storeys")
 			if y >= 3.1 and grid._roof != grid.roof_regions[1]:
 				failures.append("Wrong stair landing at %.1f m" % y)
 				break
