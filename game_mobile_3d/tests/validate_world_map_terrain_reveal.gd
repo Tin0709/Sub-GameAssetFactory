@@ -237,6 +237,12 @@ func check_roof_threshold(failures: Array[String]) -> void:
 	var view := Vector3(12., 15., 16.)
 	var inside := Vector3(-.06, .001, 0.)
 	var edge := Vector3(.057, .001, 0.)
+	if room.holds_exit(Vector3(.06, .001, 2.06)) or room.holds_exit(edge + Vector3.UP * 3.):
+		failures.append("Exit tolerance crossed a diagonal corner or another floor")
+	room.exit_margin = 0.
+	if room.holds_exit(edge):
+		failures.append("Disabled exit tolerance still retained the room")
+	room.exit_margin = .08
 	for hz: int in [30, 60, 120]:
 		var dt := 1. / hz
 		grid.update_cutaway(edge, edge + view)
