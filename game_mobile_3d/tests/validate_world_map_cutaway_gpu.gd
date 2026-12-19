@@ -67,4 +67,3 @@ func run() -> void:
 	print("CUTAWAY_GPU cases=", cases, " failures=", failures)
 	vp.free()
 	quit(int(not failures.is_empty()))
-
