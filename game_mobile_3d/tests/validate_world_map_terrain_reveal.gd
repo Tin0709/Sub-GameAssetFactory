@@ -28,6 +28,12 @@ func check_overhang(failures: Array[String]) -> void:
 	view.look_at(feet)
 	# The half slab covers the eyes but the three shoulder rays pass below.
 	grid._occupied_halves[Vector3i(0, 6, 1)] = true
+	grid._terrain_ceiling = 7.
+	var roof_top := Vector3(.5, 3.5, 1.5)
+	if grid.terrain_blocks_segment(roof_top, roof_top + Vector3.UP) \
+			or not grid.terrain_blocks_segment(roof_top, roof_top - Vector3.UP) \
+			or not grid.terrain_blocks_segment(roof_top - Vector3.UP, roof_top + Vector3.UP):
+		failures.append("Top slab lost an intersection or blocked the sky above it")
 	if grid.cutaway_visibility(feet, view) != 1.:
 		failures.append("Overhang hides eyes while shoulders remain clear")
 	var approach := feet + Vector3.BACK * .65
@@ -71,6 +77,11 @@ func run() -> void:
 	var geometry: Node = world.geometry
 	var failures: Array[String] = []
 	check_overhang(failures)
+	var highest := -INF
+	for cell: Vector3i in geometry._occupied_halves:
+		highest = maxf(highest, cell.y + 1)
+	if not is_finite(highest) or geometry._terrain_ceiling != highest:
+		failures.append("Reveal ceiling must match the top of the highest occupied half-block")
 	if geometry.has_method("cutaway_visibility"):
 		for item: Array in GATE_CASES:
 			var at: Vector2 = item[0]
