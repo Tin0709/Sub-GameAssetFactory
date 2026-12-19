@@ -699,4 +699,6 @@ Trên scene nhập từ Litematica, chọn node bản đồ dùng `world_map.gd`
 4. Với biome khác, đặt `tree_silhouette_strength` từ 0 đến 1 và chỉnh `tree_silhouette_gain` theo độ phơi sáng. Preset không khai báo dùng 0 cho cường độ. Hiệu ứng chỉ bật trên Godot Mobile với Vulkan hoặc D3D12. Ở Essential và các trình điều khiển khác, dùng cách vén lá của preset. Forest giữ đường chuyển buổi trưa riêng.
 5. Thử sát mép mái, qua hai phòng, trên mái và ngoài sân. Xoay camera để lá lần lượt ở trước và sau người. Đối chiếu các giờ, cả trời quang và nhiều mây. Tránh dùng một hộp trùm cả map vì hộp càng rộng càng dễ phải vẽ thêm dáng người ở nơi trống.
 
+Khi tán nằm giữa nhân vật và mái, phần mái chưa mở vẫn phải che dáng nhân vật. Trên map nhập, cặp lượt vẽ đánh dấu và tô dáng đứng trước lớp lót và mặt trước của mái. Với cây Forest, giữ cặp lượt vẽ sau lớp tán. Khi tạo mái từ khối kín, kiểm tra ở mức mở 25%, 50% và 75% để phát hiện trường hợp cả mặt trên và mặt dưới cùng làm tối vùng nhìn. Thử lại khi đóng mái và khi đổi hướng giữa chừng.
+
 Chạy `res://tests/validate_world_map_terrain_reveal.gd` để kiểm sàn, mặt đỉnh cột, chuyển tầng, va chạm và phục hồi. Chạy `res://tests/validate_world_map_cutaway_gpu.gd` bằng Godot Mobile có GPU để kiểm riêng chiều sâu và mép vùng che.
