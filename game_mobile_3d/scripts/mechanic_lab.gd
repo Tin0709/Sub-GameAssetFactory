@@ -2094,6 +2094,32 @@ func _present_aim_outline() -> void:
 	var bow_aiming: bool = player.bow_equipped and (player._bow_drawing or waiting_for_bow_release)
 	$Zombies.present_target_outline(ground_serial, bow_aiming, awaiting_ground_contact)
 
+# Ease from the stationary floor anchor to one-to-one tracking at the frame edge.
+# The quadratic joins both slopes continuously, even on the way back down.
+static func _edge_lift(excess: float, margin: float) -> float:
+	if excess <= -margin:
+		return 0.0
+	if excess >= margin:
+		return excess
+	return (excess + margin) * (excess + margin) / (4.0 * margin)
+
+func _frame_player(focus: Vector3, delta: float) -> void:
+	if player.smooth_step_active:
+		_camera_support_height = focus.y
+	elif player.has_ground_support():
+		var standing_height: float = player.global_position.y
+		_camera_support_height = standing_height if absf(standing_height) >= 0.05 else 0.0
+	var close_zoom := clampf(inverse_lerp(CLOSE_CAMERA_FRAMING_SIZE, MIN_CAMERA_SIZE, camera.size), 0.0, 1.0)
+	var frame_height := _camera_support_height + close_zoom * CLOSE_CAMERA_HEADROOM
+	_camera_frame_height = move_toward(_camera_frame_height, frame_height, CAMERA_VERTICAL_SPEED * delta)
+	# Orthographic KEEP_HEIGHT. Reserve 19% for the toolbar and head corners,
+	# and 10% below the boots. Use the displayed pose, not the next physics tick.
+	var span := camera.size / camera.basis.y.y
+	var rise := focus.y - _camera_frame_height
+	var lift := _edge_lift(rise + 2.0 - 0.31 * span, 1.15)
+	var drop := _edge_lift(-rise - 0.40 * span, 0.45)
+	camera.position = CAMERA_OFFSET + Vector3(focus.x, _camera_frame_height + lift - drop, focus.z)
+
 func _process(delta: float) -> void:
 	_present_player_damage()
 	_present_aim_outline()
@@ -2130,16 +2156,7 @@ func _process(delta: float) -> void:
 		var actor_xz := Vector2(focus.x, focus.z)
 		material.set_shader_parameter(&"actor_xz", actor_xz)
 		_body_wall_mask.present(actor_xz)
-	# Keep the last support level during a jump and leave headroom for hits at close zoom.
-	if player.smooth_step_active:
-		_camera_support_height = focus.y
-	elif player.has_ground_support():
-		var standing_height: float = player.global_position.y
-		_camera_support_height = standing_height if absf(standing_height) >= 0.05 else 0.0
-	var close_zoom := clampf(inverse_lerp(CLOSE_CAMERA_FRAMING_SIZE, MIN_CAMERA_SIZE, camera.size), 0.0, 1.0)
-	var frame_height := _camera_support_height + close_zoom * CLOSE_CAMERA_HEADROOM
-	_camera_frame_height = move_toward(_camera_frame_height, frame_height, CAMERA_VERTICAL_SPEED * delta)
-	camera.position = CAMERA_OFFSET + Vector3(focus.x, _camera_frame_height, focus.z)
+	_frame_player(focus, delta)
 	$Zombies.present_player_cover(camera.get_camera_transform().affine_inverse() * (focus + Vector3.UP))
 	if not _pending_melee_feedback.is_empty():
 		_present_melee_feedback(player.render_presenter.display_clock)
