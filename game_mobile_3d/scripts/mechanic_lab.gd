@@ -1910,8 +1910,11 @@ func _prepare_surface_audio(surface: String) -> void:
 
 func _setup_arena_layout() -> void:
 	var picker: OptionButton = $HUD/ArenaLayout
-	for title in ["Sân · Trống", "Sân · Vách đá", "Sân · Góc vách", "Sân · Bậc 1 block"]:
+	for title in ["Sân · Trống", "Sân · Vách đá", "Sân · Góc vách", "Sân · Bậc 1 block",
+			"Sân · Tường 2 block"]:
 		picker.add_item(title)
+	picker.set_item_tooltip($ArenaFixtures.JUMP_LAYOUT,
+		"Tường riêng cao 2 block, dày 1 block. Từ giữa sân, chạy về phía +Z và nhảy khi còn cách tường khoảng 1,3 block.")
 	picker.select(0)
 	if not _floor_tiles.has("stone"):
 		for index in range(1, picker.item_count):
@@ -1976,7 +1979,7 @@ func _select_arena_layout(index: int) -> bool:
 		_landing_contact_tick = -1
 		if index > 0:
 			_prepare_surface_audio("stone")
-	player.auto_step_enabled = index == fixtures.STEP_LAYOUT
+	player.auto_step_enabled = index >= fixtures.STEP_LAYOUT
 	picker.select(index)
 	return true
 

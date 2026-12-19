@@ -2,15 +2,18 @@ extends Node3D
 
 const STONE_SHADER := preload("res://materials/world_map_exterior_ground.gdshader")
 const STEP_LAYOUT := 3
+const JUMP_LAYOUT := 4
 const BOUNDS: Array[AABB] = [
 	AABB(Vector3(-4.5, 0, -5.25), Vector3(9, 2.5, 0.75)),
 	AABB(Vector3(-4.5, 0, -4.5), Vector3(0.75, 2.5, 5)),
 	AABB(Vector3(-3.3, 0, -4), Vector3(3, 1, 2)),
+	# Separate runway across +Z. The original rear and side walls are 2.5 m tall.
+	AABB(Vector3(-3, 0, 3), Vector3(6, 2, 1)),
 ]
-const FIXTURE_NAMES := [&"RearWall", &"SideWall", &"StepPlatform"]
+const FIXTURE_NAMES := [&"RearWall", &"SideWall", &"StepPlatform", &"JumpWall"]
 # Give each cap a separate decal receiver bit in addition to normal visibility.
 const FIRST_CAP_DECAL_BIT := 13
-const CAP_DECAL_MASK := ((1 << STEP_LAYOUT) - 1) << FIRST_CAP_DECAL_BIT
+const CAP_DECAL_MASK := ((1 << BOUNDS.size()) - 1) << FIRST_CAP_DECAL_BIT
 
 var _stone: ShaderMaterial
 
