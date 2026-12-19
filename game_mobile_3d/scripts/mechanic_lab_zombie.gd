@@ -2,7 +2,7 @@ extends CharacterBody3D
 
 signal melee_hit(amount: float)
 signal mossy_alert(point: Vector3)
-signal living_changed(alive: bool)
+signal living_changed(alive: bool, actor: CharacterBody3D)
 signal step_audio(point: Vector3)
 signal corpse_impact(point: Vector3, receiver: CollisionObject3D, impulse: float)
 signal idle_audio(point: Vector3)
@@ -98,7 +98,7 @@ const DEATH_TIER_INFLUENCE := 0.75
 const DEATH_ANGULAR_TO_LAB := 0.18
 const DEATH_AIR_ATTACK_ANGULAR_TO_LAB := 0.14
 const DEATH_FINISHER_ROLL_SPEED := 1.0
-const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/s².
+const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/sÂ².
 const SABRE_FINISHER_GRAVITY_HOLD := 0.30
 const SABRE_GROUND_FLOOR_LIMB_SHARE := 0.35
 const SABRE_FINISHER_FLOOR_LIMB_SHARE := 0.62
@@ -135,7 +135,7 @@ const SABRE_ROLL_RESPONSE_TIME := 0.10
 const DEATH_LANDING_ANGULAR_SPEED_LIMIT := 16.0
 const HEIGHT := 1.95
 const ADULT_RADIUS := 0.43
-# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360°
+# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360Â°
 # cone. The controller's generic engine sight defaults are broader.
 const LAB_SIGHT_RADIUS_SQUARED := 10.0 * 10.0
 const LAB_ELEVATED_SIGHT_HEIGHT_RATIO := 0.82
@@ -251,7 +251,7 @@ var health := TRAINING_HEALTH:
 		health = value
 		var alive := health > 0
 		if alive != was_alive:
-			living_changed.emit(alive)
+			living_changed.emit(alive, self)
 var is_baby := false
 var is_mossy := false
 var expressive_gait := false
@@ -798,7 +798,7 @@ func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, wa
 	if walking and is_on_wall():
 		_limit_peer_rebound(position_now, travel, delta)
 		if crowd and not _blocked_walk and absf(position_now.y) < 0.005 and not _corpse_floor.disabled \
-				and get_parent().closing_crowd_gap(_corpse_floor):
+				and get_parent().closing_crowd_gap(_corpse_floor, position_now):
 			_follow_moving_peer(position_now, delta)
 	# Only flat, raised Lab surfaces. Keep the base arena (Y=0), slides
 	# off curved supports and combat impulses on the regular solver.

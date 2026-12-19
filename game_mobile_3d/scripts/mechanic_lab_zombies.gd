@@ -72,6 +72,9 @@ const DIGIT_HASH := "7fa2e2801d368ee8f1a61c81bf736c60a250f42bd343ed97b71ceb9000e
 const FLOOR_LIMIT := 49.0
 const SPACING := 1.25
 const LEDGE_CELL_SIZE := 2.0
+# Fastest walker in one footfall plus one rank of adult capsules.
+const GAP_REACH := Zombie.BABY_SPEED * 0.5 * Zombie.ActionsStuff.STRIDE_SECONDS + 2.0 * Zombie.ADULT_RADIUS
+const GAP_CELL_SIZE := GAP_REACH / 2.0
 const LEDGE_OVERLAP_TOLERANCE := 0.025
 const MIXED_CROWD_BABY_INTERVAL := 5
 const CORPSE_RELEASES_PER_FRAME := 24
@@ -212,6 +215,9 @@ var _attacker_visual: Node3D
 var _living_count := 0
 var has_living_crowd := false
 var _last_crowd_loss_tick := -1
+var _first_crowd_loss := Vector3.ZERO
+var _loss_cells: Dictionary[Vector2i, bool] = {}
+var _gap_cells: Dictionary[Vector2i, int] = {}
 var _crowd_gap_until := -1
 var _expired_corpses: Array[Zombie] = []
 var _corpse_release_frame := -1
@@ -251,19 +257,48 @@ func _untrack_living_zombie(child: Node) -> void:
 		if child.health > 0:
 			_update_living_count(false)
 
-func _on_living_changed(alive: bool) -> void:
+func _on_living_changed(alive: bool, actor: CharacterBody3D) -> void:
 	_update_living_count(alive)
-	if alive or not has_living_crowd:
+	if alive or not has_living_crowd or _sight_floor == null:
 		return
-	# Several simultaneous losses open a lane. Let the next rank match
-	# its neighbours for one footfall. Removing actors at cleanup is not a hit.
+	var point := actor.global_position
+	if absf(point.y) > 0.005:
+		return
 	var tick := Engine.get_physics_frames()
-	if tick == _last_crowd_loss_tick:
-		_crowd_gap_until = tick + ceili(0.5 * Zombie.ActionsStuff.STRIDE_SECONDS * Engine.physics_ticks_per_second)
-	_last_crowd_loss_tick = tick
+	if tick != _last_crowd_loss_tick:
+		_last_crowd_loss_tick = tick
+		_first_crowd_loss = point
+		_loss_cells.clear()
+		if tick >= _crowd_gap_until:
+			_gap_cells.clear()
+		return
+	# Only cells reached by two losses on this tick should change their stride.
+	# Delay indexing the first until a second loss actually occurs.
+	var expiry := tick + ceili(0.5 * Zombie.ActionsStuff.STRIDE_SECONDS * Engine.physics_ticks_per_second)
+	if _loss_cells.is_empty():
+		_mark_crowd_loss(_first_crowd_loss, expiry)
+	_mark_crowd_loss(point, expiry)
 
-func closing_crowd_gap(floor: CollisionShape3D) -> bool:
-	return Engine.get_physics_frames() < _crowd_gap_until and has_verified_lab_floor(floor)
+func _mark_crowd_loss(point: Vector3, expiry: int) -> void:
+	var center := Vector2(point.x, point.z) / GAP_CELL_SIZE
+	var cell := Vector2i(center.floor())
+	for x in range(cell.x - 2, cell.x + 3):
+		for y in range(cell.y - 2, cell.y + 3):
+			if center.distance_squared_to(Vector2(x + 0.5, y + 0.5)) > 4.0:
+				continue
+			var key := Vector2i(x, y)
+			if _loss_cells.has(key):
+				_gap_cells[key] = expiry
+				_crowd_gap_until = expiry
+			else:
+				_loss_cells[key] = true
+
+func closing_crowd_gap(floor: CollisionShape3D, point: Vector3) -> bool:
+	var tick := Engine.get_physics_frames()
+	if tick >= _crowd_gap_until or not has_verified_lab_floor(floor):
+		return false
+	var cell := Vector2i(floori(point.x / GAP_CELL_SIZE), floori(point.z / GAP_CELL_SIZE))
+	return tick < _gap_cells.get(cell, -1)
 
 func _update_living_count(alive: bool) -> void:
 	_living_count += 1 if alive else -1

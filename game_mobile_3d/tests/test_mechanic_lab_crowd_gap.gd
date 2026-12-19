@@ -29,9 +29,20 @@ func run() -> void:
 	await physics_frame
 	group.get_child(-1).free()
 	group.get_child(-1).free()
-	check(not group.closing_crowd_gap(floor_shape), "Cleanup must not open a lane")
+	check(not group.closing_crowd_gap(floor_shape, Vector3(14, 0, 18)), "Cleanup must not open a lane")
 	var actor := group.get_child(0) as Zombie
 	var peer := group.get_child(1) as Zombie
+	var a := group.get_child(-1) as Zombie
+	var b := group.get_child(-2) as Zombie
+	var point := a.position
+	b.position = point + Vector3.LEFT * 24.0
+	a.health = 0
+	b.health = 0
+	check(not group.closing_crowd_gap(floor_shape, point) and not group.closing_crowd_gap(floor_shape, b.position),
+		"Two isolated losses should not open a lane")
+	a.health = 1
+	b.health = 1
+	await physics_frame
 	var original_hz := Engine.physics_ticks_per_second
 	for hz in [30, 60, 120]:
 		Engine.physics_ticks_per_second = hz
@@ -63,10 +74,14 @@ func check_lane(actor: Zombie, peer: Zombie, hz: int, group: Node, floor_shape: 
 	var point := actor.global_position
 	var first := group.get_child(-1) as Zombie
 	var second := group.get_child(-2) as Zombie
+	first.position = point + Vector3.FORWARD * 1.5
+	second.position = point + Vector3.FORWARD * 1.5 + Vector3.RIGHT
 	first.health = 0
-	check(not group.closing_crowd_gap(floor_shape), "A single loss keeps ordinary movement")
+	check(not group.closing_crowd_gap(floor_shape, point), "A single loss keeps ordinary movement")
 	second.health = 0
-	check(group.closing_crowd_gap(floor_shape), "Two losses in one step open the lane")
+	check(group.closing_crowd_gap(floor_shape, point), "Two losses in one step open the lane")
+	check(not group.closing_crowd_gap(floor_shape, point + Vector3.RIGHT * 20.0),
+		"A distant crowd should keep its normal step")
 	actor.velocity = Vector3(3.0, 0, 0.5)
 	actor._follow_moving_peer(point, delta)
 	check(actor.velocity == Vector3(3.0, 0, 0.5), "Head-on movement retains blocker handling")
@@ -94,4 +109,4 @@ func check_lane(actor: Zombie, peer: Zombie, hz: int, group: Node, floor_shape: 
 	second.health = 1
 	for tick in ceili(0.5 * Zombie.ActionsStuff.STRIDE_SECONDS * hz):
 		await physics_frame
-	check(not group.closing_crowd_gap(floor_shape), "Flow expires after one footfall")
+	check(not group.closing_crowd_gap(floor_shape, point), "Flow expires after one footfall")
