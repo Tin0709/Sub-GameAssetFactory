@@ -154,6 +154,39 @@ func check_storeys(failures: Array[String]) -> void:
 				failures.append("Wrong support cap or extra shadow")
 		if not grid._cutaway_chunks[0].caster.visible:
 			failures.append("Hidden roof lost its shadow")
+	# Half-block steps can land or reverse inside the one-block floor slab.
+	for hz: int in [30, 60, 120]:
+		grid.update_cutaway(first, first + view)
+		for y: float in [1., 2., 2.9, 3.1, 2.9, 3.1, 3.5, 4.1, 4.6, 4., 3.5, 2.9, 2.4]:
+			var at := Vector3(.5, y, .5)
+			grid.update_cutaway(at, at + view, true, 1. / 2., 1. / hz)
+			if grid._roof == null or not is_equal_approx(grid._roof_min.w + grid._outgoing_min.w, 1.):
+				failures.append("Shared ceiling closed on stairs at %.1f m, %d Hz" % [y, hz])
+				break
+			if y >= 3.1 and grid._roof != grid.roof_regions[1]:
+				failures.append("Wrong stair landing at %.1f m" % y)
+				break
+		var step := Vector3(.5, 3.5, .5)
+		for i in roundi(hz * .25):
+			grid.update_cutaway(step, step + view, true, 1., 1. / hz)
+		if grid._roof != grid.roof_regions[1] or grid._outgoing_roof != null or grid._roof_weight != 1.:
+			failures.append("Standing in a slab gap lost the upper roof")
+		grid.update_cutaway(first, first + view, true, 1., 1. / hz)
+		if grid._outgoing_roof != null:
+			failures.append("Teleported with a stale storey mask")
+	var upper := grid.roof_regions[1]
+	var gap := Vector3(.5, 3.5, .5)
+	for shift: Vector3 in [Vector3.RIGHT * 3., Vector3.UP * 2., Vector3.ZERO]:
+		var saved := upper.interior
+		var cover := upper.cover
+		upper.interior.position += shift
+		if shift == Vector3.ZERO:
+			upper.cover.position.y += 3.
+		grid.update_cutaway(gap, gap + view)
+		if grid._roof != null:
+			failures.append("Bridged unrelated storeys")
+		upper.interior = saved
+		upper.cover = cover
 	grid.update_cutaway(first, first)
 	if grid._roof != null or grid.roof_caps.values().any(func(cap): return cap.visible):
 		failures.append("Overview retained storey mask")

@@ -137,6 +137,22 @@ func run() -> void:
 		cases += 1
 		if not is_finite(light) or absf(light - float(probe[3])) > .02:
 			failures.append("Doorway %s transmitted %.4f" % [probe[0], light])
+	# At y=4.5 only the lower floor may cut the panel. At y=7.5 both may.
+	for rising: bool in [true, false]:
+		for distance: float in [6., 11.]:
+			panel.position = doorway + roof_axis * distance
+			for incoming: bool in [true, false]:
+				var prefix := "" if incoming else "outgoing_"
+				var base := feet.y + (4. if incoming == rising else 0.)
+				material.set_shader_parameter(prefix + "roof_min", Vector4(feet.x - 10., feet.y + 3., feet.z - 10., .25 if incoming else .75))
+				material.set_shader_parameter(prefix + "roof_max", Vector4(feet.x + 10., feet.y + 11., feet.z + 10., base))
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			var light := vp.get_texture().get_image().get_pixel(64, 64).r
+			var expected := 1. if distance > 10. else (.75 if rising else .25)
+			cases += 1
+			if not is_finite(light) or absf(light - expected) > .02:
+				failures.append("Storey blend transmitted %.4f instead of %.2f" % [light, expected])
 	material.set_shader_parameter("outgoing_roof_min", Vector4.ZERO)
 	material.set_shader_parameter("roof_min", Vector4.ZERO)
 	# Front triangles submitted before a rear face of the same material used
