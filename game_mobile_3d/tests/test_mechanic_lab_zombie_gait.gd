@@ -271,7 +271,8 @@ func check_blocked_turn_stride(lab: Node3D, actors: Array[Zombie]) -> void:
 		print("LAB_TANGENT_STRIDE baby=", actor.is_baby, " motion=", motion, " phase_step=", tangent_advance)
 	wall.free()
 
-func check_stall_alert(actors: Array[Zombie], wall: StaticBody3D = null, expected_tick := 8) -> void:
+func check_stall_alert(actors: Array[Zombie], wall: StaticBody3D = null, expected_tick := 8,
+		alternate_support := false) -> void:
 	var delta := 1.0 / Engine.physics_ticks_per_second
 	for index in actors.size():
 		var actor := actors[index]
@@ -297,13 +298,24 @@ func check_stall_alert(actors: Array[Zombie], wall: StaticBody3D = null, expecte
 		var moving_clip := actor.animation.current_animation
 		check(moving_clip in [STYLED_WALK, STYLED_RUN], "The obstruction fixture starts in the active A&S gait")
 		var alert_tick := -1
+		var missed := 0
 		for tick in range(1, 17):
-			actor.velocity = Vector3(0.0, -1.0, 3.0)
+			# Replay packed side slides that miss the floor every other tick.
+			# Restrict only the native slide, then restore the real mask.
+			var skip_floor := alternate_support and tick % 2 == 0
+			var was_grounded := actor.is_on_floor()
+			var mask := actor.collision_mask
+			if skip_floor:
+				actor.collision_mask = Zombie.LIVING_ZOMBIE_LAYER
+			actor.velocity = Vector3(0.0, 0.0 if skip_floor else -1.0, 3.0)
 			actor.move_and_slide()
+			if skip_floor:
+				actor.collision_mask = mask
+				missed += int(was_grounded and not actor.is_on_floor() and actor.is_on_wall())
 			actor._blocked_walk = actor.is_on_floor() and actor.is_on_wall()
 			actor._update_walk_blocker(destination)
 			var travel := Vector3.BACK * 3.0
-			actor._update_stalled_gait(delta, true, travel)
+			actor._update_stalled_gait(delta, was_grounded, travel)
 			actor._advance_animation(delta, travel, true)
 			if actor.animation.current_animation == STYLED_ALERT:
 				alert_tick = tick
@@ -311,6 +323,9 @@ func check_stall_alert(actors: Array[Zombie], wall: StaticBody3D = null, expecte
 			await physics_frame
 		var expected_peer := blocker.get_instance_id() if wall == null else 0
 		var kind := "peer" if wall == null else "wall"
+		if alternate_support:
+			kind = "peer with intermittent support"
+			check(missed >= 2 and actor.is_on_floor(), "The planted transition waits for confirmed support")
 		check(actor._blocked_walk and actor._blocking_zombie_id == expected_peer and alert_tick == expected_tick,
 			"A grounded zombie settles promptly when blocked by a %s (baby=%s, tick=%d)" % [kind, actor.is_baby, alert_tick])
 
@@ -842,6 +857,7 @@ func run() -> void:
 		var previous_position: Vector3 = lab.player.position
 		lab.player.position = Vector3(21.0, 0.0, 18.0)
 		await check_stall_alert(actors, null, 5)
+		await check_stall_alert(actors, null, 5, true)
 		lab.player.position = previous_position
 		await check_pinned_pursuit(actors, false)
 		await check_pinned_pursuit(actors, true)
