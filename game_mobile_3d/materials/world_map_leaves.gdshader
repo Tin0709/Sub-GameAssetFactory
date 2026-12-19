@@ -139,9 +139,12 @@ void fragment() {
 		if (radius > 0.0) {
 			float span = min(radius * 1.28, radius * 0.48 + 0.385 * facing);
 			float width = span * (1.0 - 0.26 * min(1.0, abs(offset.y) * 3.0));
-			float opacity = smoothstep(width * 0.86, width * 1.28 + 0.00001, length(offset.xy));
+			// Limit stippling to a four-pixel band even when zoomed in.
+			float pixel = 2.0 / max(1.0, VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]));
+			float rim = min(0.21 * width, 2.0 * pixel);
+			float opacity = smoothstep(width - rim, width + rim + 0.00001, length(offset.xy));
 			float rank = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
-			source.a *= step(rank + 0.000001, opacity);
+			source.a *= 1.0 - step(opacity, rank);
 		}
 #else
 		float r2 = radius * radius;
