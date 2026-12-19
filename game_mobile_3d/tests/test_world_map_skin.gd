@@ -26,6 +26,24 @@ func check_trunk_reveal(world: Node) -> void:
 	s.set_hour(22.)
 	world.sync_canopy_player_cue()
 	check(grove.trunk_reveal == 1., "Foreground trees follow the biome setting")
+	if grove.spruce_visible() and not grove._spruce_trunks.is_empty():
+		var camera: Camera3D = world.get_node("Camera3D")
+		var base: Vector3 = grove._spruce_trunks[0].get_parent_node_3d().global_position
+		var axis := camera.global_basis.z.slide(Vector3.UP).normalized()
+		var original_zoom := camera.size
+		grove.update_focus(camera, base - axis * 2.5, true)
+		var band: Vector4 = grove.trunk_filter(camera)
+		var projected := camera.unproject_position(base) / camera.get_viewport().get_visible_rect().size
+		check(band.w > .99 and is_equal_approx(band.x, projected.x) and band.y > grove.trunk_filter_top,
+			"Partial trunk filter aligns with the projected tree")
+		camera.size *= 2.
+		check(is_equal_approx(grove.trunk_filter(camera).z * 2., band.z), "Filter span follows zoom")
+		camera.size = original_zoom
+		grove.update_focus(camera, base + axis * 2.5, true)
+		check(grove.trunk_filter(camera) == Vector4.ZERO, "Trees behind the actor do not soften the view")
+		grove.update_focus(camera, base - axis * 2.5, false)
+		check(grove.trunk_filter(camera) == Vector4.ZERO, "Overview disables trunk filtering")
+		grove.update_focus(camera, world.player.global_position, world.view_mode == "gameplay")
 	slider.value = .5
 	world.look.refresh_grove_lighting()
 	for mat: ShaderMaterial in grove.visible_shading_materials():

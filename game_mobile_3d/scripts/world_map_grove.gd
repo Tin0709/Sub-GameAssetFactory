@@ -95,6 +95,7 @@ var _canopy_appearance := ShaderMaterial.new()
 var player_cue_weight := 0.0
 var player_cue_transition := Vector3.ZERO
 var trunk_reveal := 0.0
+var trunk_filter_top := 0.0
 var _focus_live := false
 var _focus_view := Vector3.ZERO
 var crown_ambient_depth := 0.0
@@ -763,8 +764,6 @@ func set_player_cue_weight(value: float, transition := Vector3.ZERO, reveal := 0
 
 # Display-space footprint of the dominant opening. Mirror the view-space
 # gates in world_map_grove.gdshader without following moving crown vertices.
-var trunk_filter_top := 0.0
-
 func trunk_filter(camera: Camera3D) -> Vector4:
 	if not source_oaks or not _focus_live or trunk_reveal * player_cue_weight <= 0.0:
 		return Vector4.ZERO
@@ -781,7 +780,7 @@ func trunk_filter(camera: Camera3D) -> Vector4:
 				continue
 			var tree := body.get_parent_node_3d()
 			var relative := view * tree.global_position - _focus_view
-			if absf(relative.x) > 3.0 or relative.y >= -.72 or relative.y <= -4.90:
+			if relative.y >= -.72 or relative.y <= -4.90:
 				continue
 			var forward := relative.dot(forward_axis)
 			if forward <= .55 or forward >= 6.8:
