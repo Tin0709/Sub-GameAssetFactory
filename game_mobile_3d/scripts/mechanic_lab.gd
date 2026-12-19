@@ -1914,7 +1914,7 @@ func _setup_arena_layout() -> void:
 			"Sân · Tường 2 block"]:
 		picker.add_item(title)
 	picker.set_item_tooltip($ArenaFixtures.JUMP_LAYOUT,
-		"Tường riêng cao 2 block, dày 1 block. Từ giữa sân, chạy về phía +Z và nhảy khi còn cách tường khoảng 1,3 block.")
+		"Tường cao 2 block, dày 1 block. Từ giữa sân, giữ A + S và nhấn Space khi còn cách tường khoảng 1,3 block.")
 	picker.select(0)
 	if not _floor_tiles.has("stone"):
 		for index in range(1, picker.item_count):
