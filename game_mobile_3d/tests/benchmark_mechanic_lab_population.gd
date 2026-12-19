@@ -25,6 +25,7 @@ extends SceneTree
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
 ## Add --hide-contact-sparks to measure the same simulated bursts without drawing them.
 ## Add --frame-trace=user://population-frames.json to save per-frame timing after the run.
+## Add --viewport-trace on a rendered run to match delayed main-viewport timestamps to draws.
 ## On rendered runs, the frame trace also times the first draw after the burst callbacks.
 ## With --fixed-fps, add --fixed-hud-batches to a HUD trial to compare identical
 ## schedules. This disables only the HUD time budget. Do not use for spawn pacing.
@@ -97,7 +98,9 @@ const FRAME_TRACE_COLUMNS := [
 	"reported_gpu_us", "reported_cpu_us",
 	"living_us", "corpse_us", "ai_us", "collision_us", "pose_us", "detour_us",
 	"retry_attempts", "retry_motion_us", "retry_pinned_us",
+	"draw_start_us", "before_viewport_us", "viewport_cpu_us", "after_viewport_us", "viewport_gpu_us",
 ]
+const DRAW_START_COLUMN := 31
 const SOAK_SAMPLE_INTERVAL_SECONDS := 5
 const FIXED_TICK_SPAWN_DEADLINE := 0x7FFFFFFFFFFFFFFF
 const FRAME_RATES := {"app": 0, "30": 30, "60": 60}
@@ -174,6 +177,11 @@ var frame_trace_path := ""
 var frame_trace_values := PackedInt64Array()
 var frame_trace_phases: Array[String] = []
 var frame_trace_phase_index := -1
+var trace_device: RenderingDevice
+var viewport_begin_marker := ""
+var viewport_end_marker := ""
+var last_timestamp_frame := -1
+var matched_viewports := 0
 var trace_camera_mm := -1
 var pre_draw_us := -1
 var post_draw_us := -1
@@ -329,6 +337,12 @@ func run() -> void:
 		elif arg.begins_with("--frame-trace="):
 			frame_trace_path = arg.trim_prefix("--frame-trace=")
 	crowd_rejump = "--crowd-rejump" in args
+	if "--viewport-trace" in args:
+		trace_device = RenderingServer.get_rendering_device()
+		if trace_device == null or frame_trace_path.is_empty():
+			printerr("--viewport-trace requires a RenderingDevice and --frame-trace=path")
+			quit(2)
+			return
 	if crowd_rejump and crowd_release_direction.is_empty():
 		crowd_release_direction = "left"
 	if counts[0] not in POPULATIONS or cycles < 1:
@@ -455,6 +469,8 @@ func run() -> void:
 	group.player_hit.connect(func(_damage: int): player_hits += 1)
 	viewport = root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
+	viewport_begin_marker = "vp_begin_" + str(viewport.get_id())
+	viewport_end_marker = "vp_end_" + str(viewport.get_id())
 	hash_gameplay = "--hash-gameplay" in args
 	if hash_gameplay or "--hash-state" in args:
 		state_hasher = HashingContext.new()
@@ -517,6 +533,8 @@ func run() -> void:
 			break
 	if not frame_trace_path.is_empty() and not save_frame_trace():
 		failures.append("Could not save frame trace to " + frame_trace_path)
+	if trace_device != null and matched_viewports == 0:
+		failures.append("No root viewport timestamps matched the recorded draws")
 	await release_lab(audio_enabled)
 	record_soak_boundary("after_release")
 	OS.remove_logger(runtime_errors)
@@ -1512,8 +1530,13 @@ func record_frame_trace(now_us: int, frame_start_us: int) -> void:
 				frame_trace_values[offset + 29] += retry_trace[step].y
 				frame_trace_values[offset + 30] += retry_trace[step].z
 		else:
-			for column in range(22, FRAME_TRACE_COLUMNS.size()):
+			for column in range(22, DRAW_START_COLUMN):
 				frame_trace_values[offset + column] = -1
+		frame_trace_values[offset + DRAW_START_COLUMN] = pre_draw_us if draw_measured else -1
+		for column in range(DRAW_START_COLUMN + 1, FRAME_TRACE_COLUMNS.size()):
+			frame_trace_values[offset + column] = -1
+	if trace_device != null:
+		_read_viewport_trace()
 	trace_camera_mm = -1
 	pre_draw_us = -1
 	post_draw_us = -1
@@ -1522,12 +1545,56 @@ func record_frame_trace(now_us: int, frame_start_us: int) -> void:
 	contacts_this_frame = 0
 	deaths_this_frame = 0
 
+# RenderingDevice returns the timestamps from an earlier submission. The
+# clocks used by the GPU and the CPU have different origins and units.
+# Reuse Godot's viewport markers without forcing a device sync or readback.
+func _read_viewport_trace() -> void:
+	var frame := trace_device.get_captured_timestamps_frame()
+	if frame == last_timestamp_frame:
+		return
+	last_timestamp_frame = frame
+	var first := -1
+	for i in trace_device.get_captured_timestamps_count():
+		var marker := trace_device.get_captured_timestamp_name(i)
+		if marker == viewport_begin_marker:
+			first = i
+		elif marker == viewport_end_marker and first >= 0:
+			_match_viewport_trace(trace_device.get_captured_timestamp_cpu_time(first),
+				trace_device.get_captured_timestamp_cpu_time(i),
+				trace_device.get_captured_timestamp_gpu_time(first),
+				trace_device.get_captured_timestamp_gpu_time(i))
+			return
+
+func _match_viewport_trace(begin_us: int, end_us: int, gpu_begin_ns: int, gpu_end_ns: int) -> void:
+	if end_us < begin_us or begin_us < 0:
+		return
+	var stride := FRAME_TRACE_COLUMNS.size()
+	# Skip incomplete phase boundaries. Never attach a missed or repeated
+	# sample to the next row, even when the physics tick number is the same.
+	var last := frame_trace_values.size() - stride
+	for offset in range(last, maxi(-1, last - 8 * stride), -stride):
+		var base := offset + DRAW_START_COLUMN
+		var start := frame_trace_values[base]
+		if start < 0 or start > begin_us:
+			continue
+		var finish := start + frame_trace_values[offset + 6]
+		if end_us > finish or frame_trace_values[base + 1] >= 0:
+			return
+		frame_trace_values[base + 1] = begin_us - start
+		frame_trace_values[base + 2] = end_us - begin_us
+		frame_trace_values[base + 3] = finish - end_us
+		if gpu_begin_ns > 0 and gpu_end_ns >= gpu_begin_ns:
+			frame_trace_values[base + 4] = roundi((gpu_end_ns - gpu_begin_ns) / 1000.0)
+		matched_viewports += 1
+		return
+
 func save_frame_trace() -> bool:
 	var file := FileAccess.open(frame_trace_path, FileAccess.WRITE)
 	if file == null:
 		return false
 	var header := JSON.stringify({
 		"columns": FRAME_TRACE_COLUMNS, "fps_cap": Engine.max_fps, "ai_profile": ai_profile,
+		"viewport_trace": trace_device != null, "matched_viewports": matched_viewports,
 		"physics_hz": Engine.physics_ticks_per_second, "late_draw_trial": late_draw_trial,
 	})
 	if not file.store_string(header.trim_suffix("}") + ",\"rows\":["):
