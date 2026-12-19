@@ -2671,8 +2671,8 @@ func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZE
 				and _within_flat_floor_margin()):
 			# A packed side slide can miss support on alternating ticks. Count
 			# planted time here, but only switch clips on confirmed support.
-			if _stalled_gait_seconds > 0.0 and animation.current_animation == ActionsStuff.PURSUIT \
-					and _target_aggressive and not _standing_while_blocked \
+			if _stalled_gait_seconds > 0.0 and _target_aggressive and not _standing_while_blocked \
+					and (animation.current_animation == ActionsStuff.PURSUIT or animation.current_animation == ActionsStuff.MOVE) \
 					and is_instance_valid(_corpse_floor) and not _corpse_floor.disabled \
 					and (collision_mask & LEVEL_COLLISION_MASK) != 0 and get_parent().has_living_crowd \
 					and get_real_velocity().length_squared() < STALLED_GAIT_CLEAR_SPEED_SQUARED \
