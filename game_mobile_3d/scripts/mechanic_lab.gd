@@ -2114,10 +2114,13 @@ func _frame_player(focus: Vector3, delta: float) -> void:
 	_camera_frame_height = move_toward(_camera_frame_height, frame_height, CAMERA_VERTICAL_SPEED * delta)
 	# Orthographic KEEP_HEIGHT. Reserve 19% for the toolbar and head corners,
 	# and 10% below the boots. Use the displayed pose, not the next physics tick.
-	var span := camera.size / camera.basis.y.y
+	var span := camera.size / maxf(camera.basis.y.y, 0.001)
+	# Discard hidden lag when running off a ledge so the view settles at touchdown.
+	var foot_margin := 0.45
+	_camera_frame_height = minf(_camera_frame_height, focus.y + 0.40 * span + foot_margin)
 	var rise := focus.y - _camera_frame_height
 	var lift := _edge_lift(rise + 2.0 - 0.31 * span, 1.15)
-	var drop := _edge_lift(-rise - 0.40 * span, 0.45)
+	var drop := _edge_lift(-rise - 0.40 * span, foot_margin)
 	camera.position = CAMERA_OFFSET + Vector3(focus.x, _camera_frame_height + lift - drop, focus.z)
 
 func _process(delta: float) -> void:

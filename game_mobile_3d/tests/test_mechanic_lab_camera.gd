@@ -191,6 +191,28 @@ func check_jump_framing(lab) -> void:
 			"Return to ground framing without changing zoom" + label)
 		if trial == [14.5, 0]:
 			check(is_zero_approx(travel), "Normal zoom holds the floor throughout a standard jump")
+	var arena = lab.get_node("ArenaFixtures")
+	check(lab._select_arena_layout(arena.JUMP_LAYOUT), "Install the two-block wall for a walk-off")
+	camera.size = lab.MIN_CAMERA_SIZE
+	actor._reset_map_actor_at(Vector3(0, 2.02, 3.5))
+	for i in ceili(hz * 0.5):
+		await physics_frame
+		lab._process(1.0 / hz)
+	check(actor.has_ground_support() and actor.position.y > 1.99, "Stand on the wall before leaving")
+	actor.requested_direction = Vector2.DOWN
+	actor.requested_run = true
+	var lowest := 0.0
+	for i in hz:
+		await physics_frame
+		lab._process(1.0 / hz)
+		var feet := camera.unproject_position(lab.presentation.player_position())
+		lowest = maxf(lowest, feet.y / viewport_height)
+	actor.requested_direction = Vector2.ZERO
+	actor.requested_run = false
+	check(lowest <= 0.91 and actor.has_ground_support() and absf(actor.position.y) < 0.01,
+		"Boots remain visible while dropping off the far side of the wall")
+	camera.size = 14.5
+	lab._select_arena_layout(0)
 	actor.scripted_input = false
 	lab.reset_player()
 
