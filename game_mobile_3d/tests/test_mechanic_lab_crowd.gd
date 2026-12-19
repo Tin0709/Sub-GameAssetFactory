@@ -734,19 +734,21 @@ func check_blocked_chase(group: Node) -> void:
 	last_position = zombie.global_position
 	var packed_skips := 0
 	var alert_retries := 0
+	var settled_retries := 0
 	var held_retries := 0
 	for i in 40:
-		var alert_before: bool = zombie.animation.current_animation == ZOMBIE.ActionsStuff.ALERT
+		var alert_before := ZOMBIE.is_alert_loop(zombie.animation.current_animation)
 		var phase_before: float = zombie.animation.current_animation_position
 		await physics_frame
 		packed_skips += int(zombie.get("_skipped_blocked_step") == true)
-		if alert_before and zombie._skipped_blocked_step and zombie.animation.current_animation == ZOMBIE.ActionsStuff.ALERT:
+		if alert_before and zombie._skipped_blocked_step and ZOMBIE.is_alert_loop(zombie.animation.current_animation):
 			alert_retries += 1
+			settled_retries += int(zombie.animation.current_animation == ZOMBIE.ActionsStuff.ALERT_SETTLED)
 			if phase_before == zombie.animation.current_animation_position:
 				held_retries += 1
 	if zombie.actions_stuff_animation and zombie._actions_has_alert:
-		print("CROWD_ALERT retries=", alert_retries, " held=", held_retries)
-		if alert_retries < 20 or held_retries > 0:
+		print("CROWD_ALERT retries=", alert_retries, " held=", held_retries, " settled=", settled_retries)
+		if alert_retries < 20 or held_retries > 0 or settled_retries == 0:
 			failures.append("The packed A&S alert must keep animating between collision retries")
 	# This lane has two fixed sides and a stationary single blocker. At 60 Hz
 	# the settled queue retries every eighth tick. Open patrols still use 15 Hz.
