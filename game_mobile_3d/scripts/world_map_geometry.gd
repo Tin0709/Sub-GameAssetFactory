@@ -665,43 +665,68 @@ var _roof: RoofRevealRegion
 var _roof_weight := 0.
 var _roof_min := Vector4.ZERO
 var _roof_max := Vector4.ZERO
+var _outgoing_roof: RoofRevealRegion
+var _outgoing_weight := 0.
+var _outgoing_min := Vector4.ZERO
+var _outgoing_max := Vector4.ZERO
+
+
+func _can_keep_roof(region: RoofRevealRegion, feet: Vector3, next: RoofRevealRegion) -> bool:
+	# Drop stale masks on floor changes, teleports and live preset switches.
+	return region != null and region in roof_regions and region.interior.grow(1.5).has_point(feet) \
+		and (next == null or is_equal_approx(next.interior.position.y, region.interior.position.y))
 
 
 func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> void:
 	var previous := _roof
+	var leaving := _outgoing_roof
 	var next: RoofRevealRegion
 	if enabled:
 		for region in roof_regions:
 			if region != null and region.contains_feet(feet):
 				next = region
 				break
-	# Never carry an old storey's mask across a floor change or teleport.
-	if not enabled or (_roof != null and not _roof.interior.grow(1.5).has_point(feet)):
-		_roof = null
-		_roof_weight = 0.
-	if next != null and _roof != null and next != _roof \
-			and not is_equal_approx(next.interior.position.y, _roof.interior.position.y):
-		_roof = null
-		_roof_weight = 0.
-	if _roof == null or delta <= 0.:
+	if not enabled or delta <= 0.:
 		_roof = next
-	var target := 1. if next != null and next == _roof else 0.
-	_roof_weight = move_toward(_roof_weight, target, delta * 5.) if delta > 0. else target
-	if _roof_weight <= 0.:
-		_roof = null
-	if previous != _roof:
-		if roof_caps.has(previous):
-			roof_caps[previous].hide()
-		if roof_caps.has(_roof):
-			roof_caps[_roof].show()
-	if _roof == null:
-		_roof_min = Vector4.ZERO
-		_roof_max = Vector4.ZERO
-		return
-	var low := _roof.cover.position
-	var high := _roof.cover.end
-	_roof_min = Vector4(low.x, low.y, low.z, _roof_weight)
-	_roof_max = Vector4(high.x, high.y, high.z, _roof.interior.position.y)
+		_roof_weight = 1. if next != null else 0.
+		_outgoing_roof = null
+		_outgoing_weight = 0.
+	else:
+		if _roof != next and not _can_keep_roof(_roof, feet, next):
+			_roof = null
+			_roof_weight = 0.
+		if _outgoing_roof != null and not _can_keep_roof(_outgoing_roof, feet, next):
+			_outgoing_roof = null
+			_outgoing_weight = 0.
+		if next != null and next != _roof:
+			# Reverse a crossing without restarting either fade. At a junction
+			# retain only the stronger of the two retiring masks.
+			var incoming := _outgoing_weight if next == _outgoing_roof else 0.
+			if next == _outgoing_roof or _roof_weight >= _outgoing_weight:
+				_outgoing_roof = _roof
+				_outgoing_weight = _roof_weight
+			_roof = next
+			_roof_weight = incoming
+		_roof_weight = move_toward(_roof_weight, 1. if next != null else 0., delta * 5.)
+		_outgoing_weight = move_toward(_outgoing_weight, 0., delta * 5.)
+		if _roof_weight < .00001:
+			_roof = _outgoing_roof
+			_roof_weight = _outgoing_weight
+			_outgoing_weight = 0.
+		if _outgoing_weight < .00001:
+			_outgoing_roof = null
+			_outgoing_weight = 0.
+		if _roof_weight < .00001:
+			_roof = null
+			_roof_weight = 0.
+	if previous != _roof or leaving != _outgoing_roof:
+		for region in [previous, leaving, _roof, _outgoing_roof]:
+			if roof_caps.has(region):
+				roof_caps[region].visible = region == _roof or region == _outgoing_roof
+	_roof_min = _roof.mask_min(_roof_weight) if _roof != null else Vector4.ZERO
+	_roof_max = _roof.mask_max() if _roof != null else Vector4.ZERO
+	_outgoing_min = _outgoing_roof.mask_min(_outgoing_weight) if _outgoing_roof != null else Vector4.ZERO
+	_outgoing_max = _outgoing_roof.mask_max() if _outgoing_roof != null else Vector4.ZERO
 
 
 func register_cliff_foliage(material: ShaderMaterial) -> void:
@@ -896,9 +921,12 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 	enabled = enabled and player_position.distance_squared_to(camera_position) > EPSILON
 	var old_min := _roof_min
 	var old_max := _roof_max
+	var old_out_min := _outgoing_min
+	var old_out_max := _outgoing_max
 	if not roof_regions.is_empty() or _roof != null:
 		_follow_roof(player_position, enabled, delta)
-	var roof_changed := old_min != _roof_min or old_max != _roof_max
+	var roof_changed := old_min != _roof_min or old_max != _roof_max \
+		or old_out_min != _outgoing_min or old_out_max != _outgoing_max
 	enabled = enabled and (weight > 0. or _roof != null)
 	var weight_changed := weight != _cutaway_weight
 	_cutaway_weight = weight
@@ -943,6 +971,8 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 				if activation_changed or roof_changed:
 					material.set_shader_parameter("roof_min", _roof_min)
 					material.set_shader_parameter("roof_max", _roof_max)
+					material.set_shader_parameter("outgoing_roof_min", _outgoing_min)
+					material.set_shader_parameter("outgoing_roof_max", _outgoing_max)
 				if activation_changed or weight_changed:
 					material.set_shader_parameter("cutaway_weight", weight)
 				material.set_shader_parameter("cutaway_start", start)

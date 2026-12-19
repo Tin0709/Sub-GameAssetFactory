@@ -11,3 +11,11 @@ func contains_feet(feet: Vector3) -> bool:
 	# Tolerate floor contact error without admitting a visitor on the roof.
 	return interior.has_point(feet) or (feet.y < interior.position.y \
 		and interior.has_point(feet + Vector3.UP * .04))
+
+
+func mask_min(weight: float) -> Vector4:
+	return Vector4(cover.position.x, cover.position.y, cover.position.z, weight)
+
+
+func mask_max() -> Vector4:
+	return Vector4(cover.end.x, cover.end.y, cover.end.z, interior.position.y)
