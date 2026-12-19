@@ -719,7 +719,10 @@ func check_survivors(world: Node, picker: OptionButton, body: MeshInstance3D, we
 			if world.canopy_player_cue.tree_stencil_enabled:
 				check(proxy != null and proxy.mesh == mesh.mesh, character + " current canopy geometry")
 				if proxy != null:
-					var hidden := proxy.get_surface_override_material(0).next_pass as ShaderMaterial
+					var mask := proxy.get_surface_override_material(0) as ShaderMaterial
+					var hidden := mask.next_pass as ShaderMaterial
+					check(mask.render_priority > 0 and hidden.render_priority > mask.render_priority,
+						character + " resolves the silhouette after grove coverage")
 					var relief: Vector2 = hidden.get_shader_parameter("night_relief")
 					check(relief == world.canopy_player_cue.night_relief and is_equal_approx(relief.x, 1.),
 						character + " initializes night shading even when switched on a paused clock")
