@@ -91,6 +91,24 @@ func run() -> void:
 		cases += 1
 		if not is_finite(light) or absf(light - float(probe[4])) > .02:
 			failures.append("Roof %s transmitted %.4f" % [probe[0], light])
+	# At a shared ceiling the two rooms must add before feathering.
+	panel.position = camera.position - roof_axis * 24.
+	for probe: Array in [
+		["shared", -10., -10., 1.],
+		["retiring only", 9., -10., .75],
+		["entering only", -10., 9., .25],
+		["neither", 9., 9., 0.],
+	]:
+		material.set_shader_parameter("roof_min", Vector4(feet.x + probe[1], feet.y + 3., feet.z - 10., .25))
+		material.set_shader_parameter("outgoing_roof_min", Vector4(feet.x + probe[2], feet.y + 3., feet.z - 10., .75))
+		material.set_shader_parameter("outgoing_roof_max", material.get_shader_parameter("roof_max"))
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		var light := vp.get_texture().get_image().get_pixel(64, 64).r
+		cases += 1
+		if not is_finite(light) or absf(light - float(probe[3])) > .02:
+			failures.append("Doorway %s transmitted %.4f" % [probe[0], light])
+	material.set_shader_parameter("outgoing_roof_min", Vector4.ZERO)
 	material.set_shader_parameter("roof_min", Vector4.ZERO)
 	# Front triangles submitted before a rear face of the same material used
 	# to leave the clear color in the opening even when solid ground existed.

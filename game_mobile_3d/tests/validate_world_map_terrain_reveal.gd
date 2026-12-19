@@ -147,6 +147,38 @@ func check_storeys(failures: Array[String]) -> void:
 		failures.append("Overview retained storey mask")
 	grid.free()
 
+func check_doorway(failures: Array[String]) -> void:
+	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(grid)
+	for x: float in [-4., 0.]:
+		var room := preload("res://scripts/roof_reveal_region.gd").new()
+		room.interior = AABB(Vector3(x, 0., 0.), Vector3(4., 3., 3.))
+		room.cover = AABB(Vector3(x - 1., 3., 0.), Vector3(6., 1., 3.))
+		grid.roof_regions.append(room)
+	var left := Vector3(-.3, .001, .5)
+	var right := Vector3(.3, .001, .5)
+	var view := Vector3(12., 15., 16.)
+	for hz: int in [30, 60, 120]:
+		grid.update_cutaway(left, left + view)
+		for at: Vector3 in [right, left, right]:
+			var frames := roundi(hz * .1)
+			for i in frames:
+				grid.update_cutaway(at, at + view, true, 1., 1. / hz)
+				if grid._roof == null or not grid._roof.contains_feet(at) \
+						or not is_equal_approx(grid._roof_min.w + grid._outgoing_min.w, 1.):
+					failures.append("Doorway closed during crossing at %d Hz" % hz)
+					break
+		for i in roundi(hz * .2):
+			grid.update_cutaway(right, right + view, true, 1., 1. / hz)
+		if grid._outgoing_roof != null or not is_equal_approx(grid._roof_weight, 1.):
+			failures.append("Doorway failed to settle at %d Hz" % hz)
+		grid.update_cutaway(left, left + view, true, 1., .05)
+		grid.update_cutaway(left, left)
+		if grid._roof != null or grid._outgoing_roof != null or grid._outgoing_min != Vector4.ZERO:
+			failures.append("Overview retained outgoing mask")
+	grid.free()
+
+
 func run() -> void:
 	var world: Node = load("res://scenes/WorldMap.tscn").instantiate()
 	root.add_child(world)
@@ -158,6 +190,7 @@ func run() -> void:
 	var failures: Array[String] = []
 	check_overhang(failures)
 	check_storeys(failures)
+	check_doorway(failures)
 	check_cutaway_floor(failures)
 	var highest := -INF
 	for cell: Vector3i in geometry._occupied_halves:
