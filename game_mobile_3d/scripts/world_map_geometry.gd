@@ -419,7 +419,7 @@ func _clip_triangle(triangle: Array, height: float, keep_below: bool) -> Array:
 func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: bool, sparse_tiles: Dictionary) -> void:
 	var origin := Vector3(chunk.x * CHUNK_SIZE, 0, chunk.y * CHUNK_SIZE)
 	var builders: Dictionary = {}
-	var top_halves: Dictionary = {}
+	var surface_bounds: Dictionary = {}
 	var plants: Dictionary = {}
 	for cell: Vector3i in chunk_cells:
 		var entry: Dictionary = _palette[cells[cell]]
@@ -427,7 +427,7 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: 
 		placement_counts[kind] = int(placement_counts.get(kind, 0)) + 1
 		var placement := _placement(cell, entry) - origin
 		if entry.category == "terrain":
-			_emit_cell(builders, top_halves, kind, cell, entry, placement)
+			_emit_cell(builders, surface_bounds, kind, cell, entry, placement)
 		else:
 			var mask := _leaf_contact_mask(cell, entry) if entry.category == "leaf" else -1
 			var group := "%s:%d" % [kind, mask]
@@ -436,7 +436,7 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: 
 			plants[group].placements.append(placement)
 			if entry.category == "leaf":
 				plants[group].roots.append(_leaf_cluster_roots[cell])
-	_finish_terrain(chunk, origin, builders, top_halves)
+	_finish_terrain(chunk, origin, builders, surface_bounds)
 	for group: Dictionary in plants.values():
 		if batch_sparse_vegetation and group.placements.size() <= SPARSE_PLANT_BATCH_MAX:
 			_queue_sparse_vegetation(sparse_tiles, chunk, origin, group)
@@ -461,13 +461,14 @@ func _queue_sparse_vegetation(tiles: Dictionary, chunk: Vector2i, origin: Vector
 	merged.roots.append_array(group.roots)
 
 
-func _emit_cell(builders: Dictionary, top_halves: Dictionary, kind: String, cell: Vector3i, entry: Dictionary, placement: Vector3) -> void:
+func _emit_cell(builders: Dictionary, surface_bounds: Dictionary, kind: String, cell: Vector3i, entry: Dictionary, placement: Vector3) -> void:
 	var height_halves := roundi(float(entry.height) * 2.0)
 	var base := Vector3i(cell.x, cell.y * 2 + roundi(float(entry.get("base_y_offset", 0.0)) * 2.0), cell.z)
 	var source_surfaces: Array = _terrain_sources[kind]
 	for surface_index in source_surfaces.size():
 		var surface: Dictionary = source_surfaces[surface_index]
 		var key := "%s:%d" % [kind, surface_index]
+		var contributed := false
 		for direction: Vector3i in surface.faces:
 			var face: Dictionary = surface.faces[direction]
 			var selected: Array = []
@@ -491,9 +492,11 @@ func _emit_cell(builders: Dictionary, top_halves: Dictionary, kind: String, cell
 				st.begin(Mesh.PRIMITIVE_TRIANGLES)
 				st.set_material(surface.material)
 				builders[key] = st
-			# Conservative top of every contributing block, in map half-cells.
-			top_halves[key] = maxi(top_halves.get(key, base.y), base.y + height_halves)
+			contributed = true
 			_emit_triangles(builders[key], selected, placement)
+		if contributed:
+			var block := AABB(placement - Vector3(.5, 0., .5), Vector3(1., .5 * height_halves, 1.))
+			surface_bounds[key] = block.merge(surface_bounds[key]) if surface_bounds.has(key) else block
 
 
 func _emit_triangles(st: SurfaceTool, vertices: Array, placement: Vector3, count_terrain: bool = true) -> void:
@@ -517,14 +520,18 @@ func _emit_triangles(st: SurfaceTool, vertices: Array, placement: Vector3, count
 			terrain_face_area += area
 
 
-func _finish_terrain(chunk: Vector2i, origin: Vector3, builders: Dictionary, top_halves: Dictionary) -> void:
+func _finish_terrain(chunk: Vector2i, origin: Vector3, builders: Dictionary, surface_bounds: Dictionary) -> void:
 	if builders.is_empty():
 		return
 	var mesh := ArrayMesh.new()
 	var surface_tops := PackedInt32Array()
+	var receivers: Array[AABB] = []
 	for key: String in builders:
 		var st: SurfaceTool = builders[key]
-		surface_tops.append(top_halves[key])
+		var bounds: AABB = surface_bounds[key]
+		surface_tops.append(roundi((bounds.end.y - _offset.y) * HALF_CELL_SCALE.y))
+		# Enclose the projected body capsule, including its feathered rim.
+		receivers.append(bounds.grow(1.85))
 		st.index()
 		st.commit(mesh)
 	var visual := MeshInstance3D.new()
@@ -550,7 +557,7 @@ func _finish_terrain(chunk: Vector2i, origin: Vector3, builders: Dictionary, top
 	caster.visible = false
 	visual.add_child(caster)
 	_cutaway_chunks.append({"visual": visual, "caster": caster, "active": false, "materials": [],
-		"surface_tops": surface_tops, "floor_half": 0})
+		"surface_tops": surface_tops, "receivers": receivers, "backings": {}, "floor_half": 0})
 
 
 func build_accent_planting(anchor: Vector2i, planting: Dictionary) -> void:
@@ -592,7 +599,12 @@ func _build_multimeshes(chunk: Vector2i, origin: Vector3, kind: String, placemen
 
 
 var _current_cloud_time:=0.0
-var cutaway_shader: Shader = LOOK_PRESET.cutaway_shader
+var _supports_backing := true
+var cutaway_shader: Shader = LOOK_PRESET.cutaway_shader:
+	set(value):
+		cutaway_shader = value
+		_supports_backing = value != null and value.get_shader_uniform_list().any(
+			func(info: Dictionary) -> bool: return info.name == &"cutaway_backing")
 var _cutaway_weight := 1.
 var _cliff_foliage: Array[ShaderMaterial] = []
 var _cliff_opening := Vector4.ZERO
@@ -813,16 +825,7 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 			for surface in tops.size():
 				var fade := active and tops[surface] > floor_half
 				if activation_changed or fade != (tops[surface] > item.floor_half):
-					var front: ShaderMaterial = item.materials[surface]
-					if fade and front.next_pass == null and cutaway_shader.code.contains("uniform bool cutaway_backing"):
-						# Preserve the first N entries as surface indices. Cached backing
-						# passes share all weather and lighting updates with the fronts.
-						var backing := front.duplicate() as ShaderMaterial
-						backing.set_shader_parameter("cutaway_backing", true)
-						backing.render_priority = front.render_priority - 1
-						front.next_pass = backing
-						item.materials.append(backing)
-					visual.set_surface_override_material(surface, front if fade else null)
+					visual.set_surface_override_material(surface, item.materials[surface] if fade else null)
 			item.floor_half = floor_half
 		if activation_changed:
 			visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if active else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -830,6 +833,8 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 			item.active = active
 		if active:
 			_active_cutaway_chunks.append(item)
+			if _supports_backing:
+				_update_cutaway_receivers(item, visual, start, camera_position)
 			for material: ShaderMaterial in item.materials:
 				if activation_changed:
 					material.set_shader_parameter("cloud_time", _current_cloud_time)
@@ -839,6 +844,33 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 				material.set_shader_parameter("cutaway_end", camera_position)
 	if not enabled:
 		_active_cutaway_chunks.clear()
+
+
+# Transparent terrain writes depth. Resolve the real floor or rear wall first
+# only where the sightline behind the actor crosses a faded surface's bounds.
+func _update_cutaway_receivers(item: Dictionary, visual: MeshInstance3D, start: Vector3, camera_position: Vector3) -> void:
+	var local := visual.global_transform.affine_inverse()
+	var origin := local * start
+	var rear := local.basis * (start - camera_position).normalized()
+	var bounds: Array[AABB] = item.receivers
+	for surface in bounds.size():
+		if item.surface_tops[surface] <= item.floor_half:
+			continue
+		var front: ShaderMaterial = item.materials[surface]
+		var needed := bounds[surface].intersects_ray(origin, rear) != null
+		if needed == (front.next_pass != null):
+			continue
+		if not needed:
+			front.next_pass = null
+			continue
+		if not item.backings.has(surface):
+			var backing := front.duplicate() as ShaderMaterial
+			backing.set_shader_parameter("cutaway_backing", true)
+			backing.render_priority = front.render_priority - 1
+			item.backings[surface] = backing
+			# Preserve the first N surface indices and share all light updates.
+			item.materials.append(backing)
+		front.next_pass = item.backings[surface]
 
 
 func _make_cutaway_material(native: Material) -> ShaderMaterial:
@@ -907,3 +939,4 @@ func reset_cutaway_materials() -> void:
 		item.caster.visible = false
 		item.active = false
 		item.materials.clear()
+		item.backings.clear()
