@@ -94,6 +94,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var local_diffuse_by_hour: Curve
 ## Portable character ground return by normalized hour. An empty track disables it.
 @export var actor_ground_light_by_hour: Curve
+## Essential only. Recover diffuse color lost under a strong blue ambient.
+## Uses the biome's existing night light schedule, without spawning a lamp.
+@export_range(0., .8, .01) var essential_actor_return := 0.
 ## Full quality minimum diffuse return under complete cloud. Scales with cloud cover.
 @export var actor_cloud_floor_by_hour: Curve
 @export_range(0., 2., .01) var actor_ground_light_cloudy_scale := 1.
@@ -702,6 +705,22 @@ func lantern_handoff_weight(hour: float, moon: float) -> float:
 		return 0.
 	var value := DayNight.sample_curve(lantern_ground_return_by_hour, fposmod(hour, 24.) / 24., 0.)
 	return (1. - maxf(0., moon)) * clampf(value, 0., 1.) if is_finite(value) else 0.
+
+
+func night_actor_return(hour: float, sky: Vector3, strength: float) -> Vector3:
+	if player_pool_by_hour == null or actor_ground_light_by_hour == null or not sky.is_finite() \
+			or not is_finite(hour) or not is_finite(strength) or not is_finite(essential_actor_return):
+		return Vector3.ZERO
+	var t := fposmod(hour, 24.) / 24.
+	var night := DayNight.sample_curve(player_pool_by_hour, t, 0.)
+	var bounce := DayNight.sample_curve(actor_ground_light_by_hour, t, 0.)
+	if not is_finite(night) or not is_finite(bounce):
+		return Vector3.ZERO
+	var gain := clampf(strength, 0., 1.) * clampf(essential_actor_return, 0., .8)
+	gain *= clampf(night, 0., 1.) * smoothstep(0., .3, bounce)
+	# Only fill channels below the ambient blue. Retain night contrast.
+	var blue := clampf(sky.z, 0., .32)
+	return (Vector3.ONE * blue - sky.clamp(Vector3.ZERO, Vector3.ONE)).max(Vector3.ZERO) * gain
 
 
 func moon_balance_weight(hour: float, strength: float) -> float:

@@ -33,6 +33,7 @@ uniform bool recovered_self_light = false;
 uniform bool gaf_matte_opening = false;
 uniform vec4 kai_ground_bounce = vec4(0.0);
 #ifdef GAF_PORTABLE_PLAYER
+uniform vec3 portable_night_return = vec3(0.0);
 uniform vec4 survivor_face_sky = vec4(0.0);
 #endif
 uniform vec3 survivor_lamp_return = vec3(0.0);
@@ -127,6 +128,11 @@ void fragment(){
 	// return the missing warm skin component, using those same floor samples.
 	vec3 terrain_normal = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 	EMISSION += gaf_local_environment_delta(ALBEDO, METALLIC, actor_world, terrain_normal);
+	if (any(greaterThan(portable_night_return, vec3(0.0)))) {
+		// Diffuse ground hemisphere. Keep top faces and polished metal cool.
+		float ground = 1.0 - 0.72 * max(terrain_normal.y, 0.0);
+		EMISSION += ALBEDO * (1.0 - METALLIC) * portable_night_return * ground;
+	}
 	if (response.a > .4 && survivor_face_sky.w > 0.0) {
 		float back = 1.0 - smoothstep(-.48, .16, dot(terrain_normal, survivor_face_sky.xyz));
 		float side = 1.0 - smoothstep(.08, .72, abs(terrain_normal.y));

@@ -138,6 +138,7 @@ var _direct_clouds_requested:=false
 var _shader_variants: Dictionary[Shader,Dictionary]={}
 var _review_shaders: Dictionary[ShaderMaterial,Shader]={}
 var _direct_actor_materials: Array[ShaderMaterial]=[]
+var _night_return := Vector3.ZERO
 var _actor_sky_requested := false
 var _actor_sky_shaders: Dictionary = {}
 var player_material=PLAYER_MATERIAL.new()
@@ -1136,6 +1137,15 @@ func set_player_phase_material(value:bool)->void:
 	player_phase_material_enabled=value
 	_apply_review_shaders()
 
+func set_night_return(value: Vector3) -> void:
+	if value == _night_return:
+		return
+	_night_return = value
+	for m in _direct_actor_materials:
+		if m != null:
+			m.set_shader_parameter("portable_night_return", value)
+
+
 func _apply_player_materials(direct:bool,sky:bool)->void:
 	_player_effects_applied=player_effects_available()
 	if _direct_actor_materials.is_empty():
@@ -1151,6 +1161,7 @@ func _apply_player_materials(direct:bool,sky:bool)->void:
 		m.set_shader_parameter("albedo_tint",row[4])
 		var verified:bool=m.get_meta("verified_valorie",false) and player_effects_available()
 		if not _flat_lab and level._uses_portable_biome():
+			m.set_shader_parameter("portable_night_return", _night_return)
 			m.set_shader_parameter("skin_wrap_enabled",player_skin_enabled and (m.has_meta("survivor_index") or m.get_meta("has_profile_mask",false)))
 		m.set_shader_parameter("recovered_roughness",verified and player_roughness_enabled)
 		m.set_shader_parameter("recovered_self_light",verified and player_self_light_enabled)

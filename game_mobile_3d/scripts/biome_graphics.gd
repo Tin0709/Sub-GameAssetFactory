@@ -662,8 +662,8 @@ func _refresh_settings() -> void:
 		_sabre_slider.editable = _profile.sabre_sun_spread > 0. and _world.look.stage == 2
 	if _actor_ground_slider != null:
 		_actor_ground_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_ground_light"))
-		_actor_ground_slider.editable = quality != Quality.ESSENTIAL and _profile.actor_ground_light_by_hour != null \
-			and _actor_ground_light != null and _actor_ground_light.supported
+		_actor_ground_slider.editable = _essential_return_enabled() or (quality != Quality.ESSENTIAL \
+			and _profile.actor_ground_light_by_hour != null and _actor_ground_light != null and _actor_ground_light.supported)
 		if _skin_slider != null:
 			_skin_slider.set_value_no_signal(_world.showcase._lighting_scale(&"survivor_lamp_wrap"))
 			_skin_slider.editable = _actor_ground_slider.editable and quality == Quality.FULL and _actor_ground_slider.value > 0. \
@@ -1290,7 +1290,21 @@ func set_actor_ground_scale(value: float) -> void:
 	_world.showcase.set_lighting_scale(&"actor_ground_light", value)
 
 
+func _essential_return_enabled() -> bool:
+	return quality == Quality.ESSENTIAL and _mobile_renderer and _world.look.stage == 2 \
+		and _world.view_mode == "gameplay" and _profile.essential_actor_return > 0. \
+		and _profile.actor_ground_light_by_hour != null and _profile.player_pool_by_hour != null \
+		and _world.player.get("primary_ready") == true
+
+
 func _refresh_face_sky() -> void:
+	var fill := Vector3.ZERO
+	if _essential_return_enabled():
+		var env: Environment = _world.get_node("WorldEnvironment").environment
+		var light := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy
+		fill = _profile.night_actor_return(_world.showcase.hour, Vector3(light.r, light.g, light.b),
+			_world.showcase._lighting_scale(&"actor_ground_light"))
+	_world.look.set_night_return(fill)
 	if _actor_ground_light != null and _world.player.get("primary_ready") == true:
 		_actor_ground_light.set_face_sky(_profile.survivor_sky_wrap, _profile.survivor_sky_cover)
 
@@ -1373,6 +1387,7 @@ func refresh() -> void:
 		_exterior_ground.set_mist_edge_weight(DayNight.sample_curve(_profile.exterior_mist_edge_by_hour, hour / 24., 0.))
 		_exterior_ground.set_tread_contact_weight(DayNight.sample_curve(_profile.exterior_tread_contact_by_hour, hour / 24., 0.))
 	if _world.look.stage != 2:
+		_world.look.set_night_return(Vector3.ZERO)
 		_shadow_zoom_weight = 0.
 		_world.showcase.sync_cliff_vista(false)
 		_update_local_diffuse()

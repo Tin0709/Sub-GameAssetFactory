@@ -200,6 +200,7 @@ terrain_irradiance_by_hour = SubResource("TerrainIrradianceHours")
 stone_wall_sky_tint_by_hour = SubResource("StoneWallSkyTintHours")
 stone_penumbra_strength = 0.75
 actor_ground_light_by_hour = SubResource("ActorGroundLightHours")
+essential_actor_return = 0.4
 actor_ground_light_cloudy_scale = 1.5
 actor_cloud_floor_by_hour = SubResource("ActorCloudFloor")
 actor_sun_return_by_hour = SubResource("ActorSunReturn")
