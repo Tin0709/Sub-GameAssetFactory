@@ -4,6 +4,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
 
 uniform bool neon = true;
 uniform int palette = 0;
+uniform float flash_fade_end = 0.86;
 uniform float phase = 0.0;
 uniform float flash_opacity = 1.0;
 varying flat vec3 cue;
@@ -41,6 +42,6 @@ void fragment() {
 			|| (a.x + a.y < 3.5) || (q.x == -3.0 && q.y == 3.0)
 			|| (q.x == 4.0 && q.y == -2.0);
 		ALBEDO = hot * core + amber * (glow * glow + (petals ? 0.84 : 0.0));
-		ALPHA = flash_opacity * gain * (1.0 - smoothstep(0.06, 0.86, phase));
+		ALPHA = flash_opacity * gain * (1.0 - smoothstep(0.06, flash_fade_end, phase));
 	}
 }

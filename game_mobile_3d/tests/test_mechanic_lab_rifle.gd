@@ -90,6 +90,27 @@ func check_hybrid_fx() -> void:
 	check(not fx._pulse.visible and not fx._ribbons.visible and not fx._smoke.visible and not fx.is_processing(), "Hybrid fade")
 	fx.clear()
 
+	# Smoke begins at zero alpha. A hidden flash must not cancel a distant
+	# impact, even when trails are disabled independently in the HUD.
+	var original_scale: float = fx._scale
+	var original_trails: bool = fx._show_ribbons
+	fx._scale = 0.5
+	for trails in [false, true]:
+		fx._show_ribbons = trails
+		fx.burst(Transform3D.IDENTITY, Vector3.ZERO, 0.0, 0, 1.0)
+		fx._process(0.0)
+		check(not fx._smoke.visible and fx._pulse.visible, "first frame draws flash without transparent smoke")
+		fx.trail(fx._groups[fx._current].origin + lab.camera.global_basis.x * 30.0, true)
+		fx._process(0.06)
+		check(not fx._pulse.visible and fx._smoke.visible and fx._ribbons.visible == trails,
+			"cull expired flash without disturbing wisps or ribbon settings")
+		fx._process(0.08)
+		check(fx._pulse.visible and fx._pulse.multimesh.visible_instance_count == 2,
+			"restore distant contact after flash culling")
+		fx.clear()
+	fx._scale = original_scale
+	fx._show_ribbons = original_trails
+
 	# A long frame can span the entire 42 ms contact cue.
 	for hz in [15, 20, 30, 60, 120]:
 		for distance in [0.1, 4.0, 16.0, 30.0]:

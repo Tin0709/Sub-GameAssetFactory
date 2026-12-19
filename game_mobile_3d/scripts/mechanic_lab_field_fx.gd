@@ -13,6 +13,7 @@ const FADE_START := 0.54
 const EXTRA_FLIGHT := 0.95
 const WISP_LIFE := 0.24
 const GROUPS := 4
+const FLASH_FADE_END := 0.86
 const GLINT_LIFE := 0.042
 const STONE_FANS := 2
 const FAN_RAYS := 4
@@ -53,6 +54,7 @@ var _local_point: Vector3
 var _opacity := 1.0
 var _smoke: MultiMeshInstance3D
 var _groups: Array[PulseGroup] = []
+var _light_active := false
 var _pending_contact := false
 var _current := 0
 var _capacity: int
@@ -124,6 +126,7 @@ func setup(camera: Camera3D, count: int, player: Node, mesh_index: int) -> void:
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_material.shader = Pulse
+	_material.set_shader_parameter("flash_fade_end", FLASH_FADE_END)
 	var quad := QuadMesh.new()
 	quad.material = _material
 	_capacity = count
@@ -186,6 +189,7 @@ func clear() -> void:
 	_smoke.hide()
 	_smoke.multimesh.visible_instance_count = 0
 	set_process(false)
+	_light_active = false
 	_pulse.hide()
 	_pulse.multimesh.visible_instance_count = 0
 	_ribbons.hide()
@@ -214,7 +218,8 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	_flash = Transform3D(view.rotated(view.z, burst_angle).scaled(Vector3.ONE * size * zoom), mount * local_point)
 	group.origin = _flash.origin
 	_pulse.multimesh.visible_instance_count = 1
-	_pulse.show()
+	_light_active = true
+	_pulse.visible = _opacity > 0.0
 	_present_pulse(0.0)
 	set_process(true)
 	set_physics_process(true)
@@ -363,13 +368,13 @@ func _process(delta: float) -> void:
 			group.age = 0.0
 		elif group.age < WISP_LIFE:
 			group.age += delta
-	if _pulse.visible:
+	if _light_active:
 		_update_light()
-	if _smoke.visible or _pulse.visible or _groups[_current].age < WISP_LIFE:
+	if _smoke.visible or _groups[_current].age < WISP_LIFE:
 		_draw_wisps()
 	if _debris_active:
 		_present_debris(Engine.get_physics_interpolation_fraction())
-	elif not _pulse.visible and not _smoke.visible:
+	elif not _light_active and not _smoke.visible and _groups[_current].age >= WISP_LIFE:
 		set_process(false)
 
 # Rebase only the newly ejected casing. Keep its velocity and interpolation
@@ -415,12 +420,17 @@ func _update_light() -> void:
 			_draw_trail(group, group.ends[i], group.contacts[i] != 0, group.stone_normals[i], i)
 	var in_flight := _ribbons.multimesh.visible_instance_count > 0
 	_ribbons.visible = _show_ribbons and in_flight
-	_pulse.visible = latest.age < _duration or _pulse.multimesh.visible_instance_count > 1 or in_flight or _pending_contact
+	# A distant hit may arrive after the flash has faded. Keep the flight
+	# clock alive without submitting an invisible additive quad in the gap.
+	var flash_visible := latest.age < _duration * FLASH_FADE_END
+	var accents := _pulse.multimesh.visible_instance_count > 1
+	_light_active = flash_visible or accents or in_flight or _pending_contact
+	_pulse.visible = _opacity > 0.0 and (flash_visible or accents)
 
 func _draw_wisps() -> void:
 	var count := 0
 	for wisp in _groups:
-		if wisp.age >= WISP_LIFE or _opacity <= 0.0:
+		if wisp.age <= 0.0 or wisp.age >= WISP_LIFE or _opacity <= 0.0:
 			continue
 		var t := minf(wisp.age / WISP_LIFE, 1.0)
 		var alpha := _opacity * 0.23 * smoothstep(0.0, 0.24, t) * (1.0 - smoothstep(0.28, 1.0, t))
