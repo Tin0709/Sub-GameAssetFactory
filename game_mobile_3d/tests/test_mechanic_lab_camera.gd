@@ -69,6 +69,7 @@ func run() -> void:
 		await check_sabre_dive_presentation(lab)
 	await check_aerial_contact_pose(lab)
 	await check_combat_framing_on_raised_floor(lab)
+	await check_jump_framing(lab)
 	await check_crowded_contact_shadow(lab)
 	lab.free()
 	print("PAWN_SHAKE_RANGE failures=", failures)
@@ -136,13 +137,15 @@ func check_combat_framing_on_raised_floor(lab) -> void:
 	var strike_feedback := camera.unproject_position(actor.global_position + Vector3(-1.28, 2.15, 0.0))
 	check(viewport.has_point(head) and viewport.has_point(feet) and viewport.has_point(strike_feedback),
 		"Closest zoom keeps a raised fight and its feedback in frame")
-	var settled_y := camera.position.y
+	var support: float = lab._camera_support_height
 	check(actor.drop_for_lab(5.0), "The camera fixture starts the Lab's free fall")
 	for i in ceili(Engine.physics_ticks_per_second * 0.25):
 		await physics_frame
 		lab._process(1.0 / Engine.physics_ticks_per_second)
-	check(not actor.is_on_floor() and is_equal_approx(camera.position.y, settled_y),
-		"The camera holds its support height while the player is airborne")
+	check(not actor.is_on_floor() and is_equal_approx(lab._camera_support_height, support),
+		"The raised floor remains the camera anchor during free fall")
+	var falling_head := camera.unproject_position(lab.presentation.player_position() + Vector3.UP * 2.0)
+	check(falling_head.y >= viewport.size.y * 0.17, "Free fall above a platform clears the HUD")
 	lab.reset_player()
 	lab._select_arena_layout(0)
 	camera.size = 14.5
@@ -150,6 +153,46 @@ func check_combat_framing_on_raised_floor(lab) -> void:
 	lab._process(1.0 / Engine.physics_ticks_per_second)
 	check(is_equal_approx(camera.position.y, lab.CAMERA_OFFSET.y),
 		"Reset restores the ordinary framing on level ground at default zoom")
+
+func check_jump_framing(lab) -> void:
+	var actor = lab.player
+	var camera: Camera3D = lab.camera
+	var hz := Engine.physics_ticks_per_second
+	var viewport_height := root.get_visible_rect().size.y
+	actor.scripted_input = true
+	for trial in [[4.5, 0], [6.5, 0], [9.0, 0], [14.5, 0], [4.5, 5], [4.5, 7], [14.5, 7]]:
+		camera.size = trial[0]
+		actor._reset_map_actor_at(Vector3(0, 0.01, 0))
+		for i in ceili(hz * 0.32):
+			await physics_frame
+			lab._process(1.0 / hz)
+		var rest := camera.position.y
+		if trial[1] == 0:
+			actor.requested_jump = true
+		else:
+			check(actor.drop_for_lab(float(trial[1])), "Start test drop from level ground")
+		var top := 1.0
+		var bottom := 0.0
+		var peak := 0.0
+		var travel := 0.0
+		for i in hz:
+			await physics_frame
+			actor.requested_jump = false
+			lab._process(1.0 / hz)
+			var pos: Vector3 = lab.presentation.player_position()
+			peak = maxf(peak, pos.y)
+			top = minf(top, camera.unproject_position(pos + Vector3.UP * 2.0).y / viewport_height)
+			bottom = maxf(bottom, camera.unproject_position(pos).y / viewport_height)
+			travel = maxf(travel, absf(camera.position.y - rest))
+		var label := " zoom=%s drop=%s" % trial
+		check(peak > 2.3 and actor.has_ground_support(), "Full flight and landing" + label)
+		check(top >= 0.17 and bottom <= 0.91, "Head below HUD and feet in frame" + label)
+		check(camera.size == trial[0] and is_equal_approx(camera.position.y, rest),
+			"Return to ground framing without changing zoom" + label)
+		if trial == [14.5, 0]:
+			check(is_zero_approx(travel), "Normal zoom holds the floor throughout a standard jump")
+	actor.scripted_input = false
+	lab.reset_player()
 
 func check_contact_light_handoff(lab) -> void:
 	lab.reset_player()
