@@ -77,8 +77,10 @@ func check_pinched_step(actor: Zombie, left: Zombie, right: Zombie, hz: int) -> 
 	# Recreate a tiny lift from the previous side collision, just beyond
 	# the controller margin, without disabling any floor or peer layers.
 	actor.position = base
-	left.position = base + Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(87)) * (radius + left.contact_capsule_dimensions().x)
-	right.position = base + Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(-87)) * (radius + right.contact_capsule_dimensions().x)
+	var left_offset := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(87)) * (radius + left.contact_capsule_dimensions().x)
+	var right_offset := Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(-87)) * (radius + right.contact_capsule_dimensions().x)
+	left.position = base + left_offset
+	right.position = base + right_offset
 	await physics_frame
 	actor.velocity = request
 	actor._resolve_live_step(actor.global_position, request, 1.0 / hz, true, true, true, true, base + request)
@@ -94,6 +96,22 @@ func check_pinched_step(actor: Zombie, left: Zombie, right: Zombie, hz: int) -> 
 	actor._resolve_live_step(start, request, 1.0 / hz, true, true, true, true, base + request)
 	check(actor.is_on_floor() and actor.get_real_velocity().x > 1.9 and not actor._blocked_walk,
 		"Walk out as soon as the gap opens " + label)
+	# The same side contacts in the air must not grant ground support.
+	actor.position = base + Vector3.UP * 0.2
+	actor.velocity = Vector3.DOWN * 0.1
+	actor.move_and_slide()
+	check(not actor.is_on_floor(), "Airborne setup " + label)
+	actor.position = base
+	left.position = base + left_offset
+	right.position = base + right_offset
+	await physics_frame
+	actor.velocity = request
+	actor._resolve_live_step(base, request, 1.0 / hz, false, true, true, false, base + request)
+	check(actor.is_on_wall() and not actor.is_on_floor() and actor.collision_mask == mask,
+		"An airborne actor must wait for a real landing " + label)
+	right.position = parked
+	left.position = base + Vector3.BACK * 3.0
+	await physics_frame
 
 func check_rolling_losses(group: Node, floor_shape: CollisionShape3D) -> void:
 	# Each pair opens an independent gap before the previous one closes.
