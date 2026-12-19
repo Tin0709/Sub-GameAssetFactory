@@ -1526,7 +1526,7 @@ func frame_pacing(samples: Array[float], fps: int) -> Dictionary:
 
 # Trace intervals span the previous draw and this frame's physics. The gap
 # can include frame limiting, presentation waits and scheduling delays.
-func trace_pacing() -> Dictionary:
+func trace_pacing(threshold_us := 25000) -> Dictionary:
 	if frame_trace_path.is_empty():
 		return {}
 	var stride := FRAME_TRACE_COLUMNS.size()
@@ -1534,20 +1534,39 @@ func trace_pacing() -> Dictionary:
 	var measured := 0
 	var gap_dominant := 0
 	var multiple_ticks := 0
+	var long_draws := 0
+	var long_physics := 0
+	var both := 0
+	var late_starts := 0
+	var late_start_catchups := 0
 	var with_contact := 0
 	var with_refill := 0
 	for offset in range(phase_trace_begin, frame_trace_values.size(), stride):
 		var elapsed := frame_trace_values[offset + 4]
-		if elapsed < 25000:
+		if elapsed < threshold_us:
 			continue
 		slow += 1
 		var gap := frame_trace_values[offset + 7]
 		measured += int(gap >= 0)
 		gap_dominant += int(gap * 2 >= elapsed)
-		multiple_ticks += int(frame_trace_values[offset + 9] > 1)
+		var steps := frame_trace_values[offset + 9]
+		var physics_us := frame_trace_values[offset + 8]
+		# These are wall-clock windows. A long draw can include a wait,
+		# and a subsequent multi-step solve can amplify the same hitch.
+		var draw_late := frame_trace_values[offset + 6] >= threshold_us
+		var physics_late := physics_us >= threshold_us
+		long_draws += int(draw_late)
+		long_physics += int(physics_late)
+		both += int(draw_late and physics_late)
+		multiple_ticks += int(steps > 1)
+		if steps > 0 and elapsed - physics_us >= threshold_us:
+			late_starts += 1
+			late_start_catchups += int(steps > 1)
 		with_contact += int(frame_trace_values[offset + 12] > 0)
 		with_refill += int(frame_trace_values[offset + 11] > 0)
-	return {"threshold_us": 25000, "frames": slow, "measured_draws": measured,
+	return {"threshold_us": threshold_us, "frames": slow, "measured_draws": measured,
+		"draw_over_budget": long_draws, "physics_over_budget": long_physics, "both_over_budget": both,
+		"late_before_first_step": late_starts, "multi_step_after_late_start": late_start_catchups,
 		"gap_at_least_half": gap_dominant, "multiple_ticks": multiple_ticks,
 		"with_contact": with_contact, "with_refill": with_refill}
 
@@ -1557,8 +1576,13 @@ func finish_phase() -> void:
 	if late_draw_trial and phase == "held_combo" and next_late_draw != LATE_DRAW_MS.size():
 		failures.append("Incomplete late-draw trial")
 	var pacing := frame_pacing(frame_ms, Engine.max_fps)
+	var trace_25ms := trace_pacing()
+	var trace_at_cap := {}
+	if not pacing.is_empty():
+		var threshold_us := ceili(1500000.0 / Engine.max_fps)
+		trace_at_cap = trace_25ms if threshold_us == 25000 else trace_pacing(threshold_us)
 	print("POPULATION_PHASE ", JSON.stringify({
-		"frame_pacing": pacing, "trace_25ms": trace_pacing(),
+		"frame_pacing": pacing, "trace_25ms": trace_25ms, "trace_at_cap": trace_at_cap,
 		"cycle": cycle, "population": population, "phase": phase,
 		"samples": frame_ms.size(), "wall_seconds": seconds, "physics_ticks": ticks,
 		"artificial_waits": next_late_draw, "step_limit_at_end": Engine.max_physics_steps_per_frame,
