@@ -214,6 +214,10 @@ class RetargetBone:
 	var source_rotation: int
 	var position: int
 	var rotation: int
+	var first_position: Vector3
+	var first_rotation: Quaternion
+	var position_changes := false
+	var rotation_changes := false
 	var sole: Vector3
 	var across: Vector3
 	var depth: Vector3
@@ -312,6 +316,7 @@ static func _bake(target: BakeTarget, source: Animation,
 	var rotations: Array[Quaternion] = []
 	positions.resize(channels.size())
 	rotations.resize(channels.size())
+	var previous_time := 0.0
 	var head_track := source.find_track(NodePath(":Head"), Animation.TYPE_ROTATION_3D)
 	var sample_count := ceili(source_length * BAKE_RATE)
 	for sample in range(sample_count + 1):
@@ -337,8 +342,25 @@ static func _bake(target: BakeTarget, source: Animation,
 				_sole_y(hips, positions[7], rotations[7], channels[7], leg_length))
 			positions[0] -= floor_up * low
 		for i in channels.size():
-			clip.position_track_insert_key(channels[i].position, output_time, positions[i])
-			clip.rotation_track_insert_key(channels[i].rotation, output_time, rotations[i])
+			# Constant transforms still need a reset key after MD2 clips. If
+			# motion starts late, pin the end of the hold before interpolating.
+			var channel := channels[i]
+			if sample == 0:
+				channel.first_position = positions[i]
+				channel.first_rotation = rotations[i]
+			if not channel.position_changes and positions[i] != channel.first_position:
+				channel.position_changes = true
+				if sample > 1:
+					clip.position_track_insert_key(channel.position, previous_time, channel.first_position)
+			if not channel.rotation_changes and rotations[i] != channel.first_rotation:
+				channel.rotation_changes = true
+				if sample > 1:
+					clip.rotation_track_insert_key(channel.rotation, previous_time, channel.first_rotation)
+			if sample == 0 or channel.position_changes:
+				clip.position_track_insert_key(channel.position, output_time, positions[i])
+			if sample == 0 or channel.rotation_changes:
+				clip.rotation_track_insert_key(channel.rotation, output_time, rotations[i])
+		previous_time = output_time
 	return clip
 
 static func _track(clip: Animation, path: NodePath, type: Animation.TrackType) -> int:
