@@ -50,6 +50,7 @@ func run() -> void:
 	sample_frame()
 	if frame_trace_values[2 * next_row + living] != -1:
 		failures.append("Distinguish unprofiled from zero cost")
+	check_lead_frames()
 	check_slow_frames()
 	audio.free()
 	print("LAB_POPULATION_TRACE failures=", failures)
@@ -58,6 +59,33 @@ func run() -> void:
 func sample_step() -> void:
 	sample_physics_start()
 	sample_physics_tail()
+
+func check_lead_frames() -> void:
+	phase_trace_begin = frame_trace_values.size()
+	var stride := FRAME_TRACE_COLUMNS.size()
+	ai_profile = true
+	append_frame(1000, 100, 700, 1)
+	frame_trace_values[phase_trace_begin + FRAME_TRACE_COLUMNS.find("process_interval_us")] = 19000
+	append_frame(15000, 2000, 8000, 1)
+	append_frame(18000, 3000, 12000, 1)
+	frame_trace_values[frame_trace_values.size() - stride + FRAME_TRACE_COLUMNS.find("collision_us")] = 3100
+	append_frame(31000, 2000, 26000, 2)
+	append_frame(33000, 3000, 27000, 2)
+	append_frame(55000, 4000, 39000, 3)
+	append_frame(12000, 1000, 9000, 1)
+	append_frame(14000, 1500, 10000, 1)
+	append_frame(5000, 3000, 0, 0)
+	var full := trace_lead_frames(60, 60)
+	if full.before_regular_mean.frames != 2 or full.before_regular_mean.frame_us != 13500 \
+			or full.before_extra_steps_mean.frames != 1 or full.before_extra_steps_mean.collision_us != 3100:
+		failures.append("Only compare full one-step intervals preceding regular and catch-up frames")
+	ai_profile = false
+	var half := trace_lead_frames(30, 60)
+	if half.regular_steps != 2 or half.before_regular_mean.frame_us != 31000 \
+			or half.before_extra_steps_mean.frame_us != 33000 or half.before_extra_steps_mean.has("ai_us"):
+		failures.append("At 30 FPS use two-step intervals and omit unmeasured actor costs")
+	if not trace_lead_frames(45, 60).is_empty():
+		failures.append("A fractional step cadence has no fixed reference step count")
 
 func check_slow_frames() -> void:
 	# A frame with three steps may already be late before the first step.
@@ -89,6 +117,7 @@ func append_frame(elapsed: int, draw: int, physics: int, steps: int) -> void:
 	var start := frame_trace_values.size()
 	frame_trace_values.resize(start + FRAME_TRACE_COLUMNS.size())
 	frame_trace_values[start + FRAME_TRACE_COLUMNS.find("frame_us")] = elapsed
+	frame_trace_values[start + FRAME_TRACE_COLUMNS.find("process_interval_us")] = elapsed
 	frame_trace_values[start + FRAME_TRACE_COLUMNS.find("draw_us")] = draw
 	frame_trace_values[start + FRAME_TRACE_COLUMNS.find("between_frames_us")] = 0 if draw >= 0 else -1
 	frame_trace_values[start + FRAME_TRACE_COLUMNS.find("physics_us")] = physics
