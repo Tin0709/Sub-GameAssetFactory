@@ -86,7 +86,12 @@ float player_reveal_coverage(vec3 point, vec3 view_axis) {
 	vec3 vertical = vec3(0.0, 1.0, 0.0) - view_axis * view_axis.y;
 	float height = clamp(dot(plane, vertical) / max(dot(vertical, vertical), 0.001), -0.72, 0.88);
 	float radius = length(plane - vertical * height);
-	return 1.0 - smoothstep(0.82, 1.38, radius);
+	// Measure along the ray from the matching point on the body, in metres.
+	// A fraction of camera distance leaves nearby walls opaque over the face.
+	float front = dot(travel, view_axis) - height * view_axis.y;
+	float opening = 1.0 - smoothstep(0.39, 0.94, radius);
+	float above_floor = smoothstep(-0.60, -0.08, travel.y);
+	return 0.965 * opening * above_floor * smoothstep(0.015, 0.41, front);
 }
 
 void fragment() {
@@ -139,11 +144,13 @@ void fragment() {
 	// Chunk bounds include low ground beside high walls. Fade only above the
 	// player's lower body; otherwise transparent floor exposes buried faces and
 	// draws a rectangular seam where the neighbouring chunk stays opaque.
-	float wall_height=smoothstep(cutaway_start.y-0.3,cutaway_start.y+0.3,cutaway_world.y);
 	if (cutaway_enabled && PROJECTION_MATRIX[3][3] > 0.5) {
-		wall_height *= player_reveal_coverage(cutaway_world, INV_VIEW_MATRIX[2].xyz);
+		float coverage = player_reveal_coverage(cutaway_world, INV_VIEW_MATRIX[2].xyz);
+		ALPHA = color.a * (1.0 - coverage * cutaway_weight);
+	} else {
+		float wall_height = smoothstep(cutaway_start.y - 0.3, cutaway_start.y + 0.3, cutaway_world.y);
+		ALPHA = color.a * mix(1.0, cliff_visibility(), wall_height);
 	}
-	ALPHA = color.a * mix(1.0,cliff_visibility(),wall_height);
 	vec2 packed_pbr=terrain_pbr(UV);
 	ROUGHNESS = native_roughness*packed_pbr.y;
 	METALLIC = native_metallic*packed_pbr.x;
