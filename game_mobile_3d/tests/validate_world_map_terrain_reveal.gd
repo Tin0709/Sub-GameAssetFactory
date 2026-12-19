@@ -226,6 +226,50 @@ func check_doorway(failures: Array[String]) -> void:
 	grid.free()
 
 
+func check_split_level(failures: Array[String]) -> void:
+	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(grid)
+	var view := Vector3(12., 15., 16.)
+	for x: float in [-4., 0.]:
+		var room := preload("res://scripts/roof_reveal_region.gd").new()
+		room.interior = AABB(Vector3(x, 0., 0.), Vector3(4., 3., 3.))
+		room.cover = AABB(Vector3(x - 1., 3., 0.), Vector3(6., 2., 3.))
+		grid.roof_regions.append(room)
+	var upper := grid.roof_regions[1]
+	var lower_edge := Vector3(-.06, .001, .5)
+	for rise: float in [.5, 1.]:
+		upper.interior.position.y = rise
+		upper.interior.size.y = 3. - rise
+		var high := Vector3(.06, rise + .001, .5)
+		var low := Vector3(-.06, rise - .01, .5)
+		for hz: int in [30, 60, 120]:
+			grid.update_cutaway(high, high + view)
+			for at: Vector3 in [low, high, low]:
+				grid.update_cutaway(at, at + view, true, 1., 1. / hz)
+				if not is_equal_approx(grid._roof_weight + grid._outgoing_weight, 1.) or grid._outgoing_roof == null:
+					failures.append("Shared roof closed at %.1f m step, %d Hz" % [rise, hz])
+					break
+			for frame in roundi(.25 * hz):
+				grid.update_cutaway(lower_edge, lower_edge + view, true, 1., 1. / hz)
+			if grid._roof != grid.roof_regions[0] or grid._outgoing_roof != null:
+				failures.append("Raised room did not retire")
+	# Close-by feet alone do not imply that two rooms share a doorway.
+	for shift: Vector3 in [Vector3.RIGHT * .25, Vector3.UP * 3., Vector3.ZERO]:
+		var saved := upper.interior
+		var cover := upper.cover
+		upper.interior.position.x += shift.x
+		upper.cover.position.y += shift.y
+		var high := Vector3(.31, 1.001, .5)
+		grid.update_cutaway(high, high + view)
+		var low := lower_edge if shift == Vector3.ZERO else Vector3(-.06, .99, .5)
+		grid.update_cutaway(low, low + view, true, 1., 1. / 60.)
+		if grid._outgoing_roof != null:
+			failures.append("Unrelated rooms or teleport retained an old roof")
+		upper.interior = saved
+		upper.cover = cover
+	grid.free()
+
+
 func check_junction(failures: Array[String]) -> void:
 	var grid := preload("res://scripts/world_map_geometry.gd").new()
 	root.add_child(grid)
@@ -391,6 +435,7 @@ func run() -> void:
 	check_overhang(failures)
 	check_storeys(failures)
 	check_doorway(failures)
+	check_split_level(failures)
 	check_junction(failures)
 	check_imported_canopy(failures)
 	check_canopy_profile(camera, failures)
