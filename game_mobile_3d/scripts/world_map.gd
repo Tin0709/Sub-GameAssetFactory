@@ -262,8 +262,8 @@ func _ready() -> void:
 	geometry.name="AuthoredWorld"
 	add_child(geometry)
 	var batch_sparse_vegetation := _uses_portable_biome() and RenderingServer.get_current_rendering_method() == "mobile"
-	geometry.build(runtime, batch_sparse_vegetation)
 	geometry.roof_regions = roof_reveal_regions
+	geometry.build(runtime, batch_sparse_vegetation)
 	if not geometry.build_errors.is_empty():
 		abort_map("World Map asset/geometry error: "+str(geometry.build_errors));return
 	index_columns()

@@ -163,7 +163,7 @@ func setup(map: Node3D) -> void:
 	_capture_shadow_settings()
 	for property: String in PRESET.sun_settings:
 		baseline_sun[property]=level.get_node("Sun").get(property)
-	for chunk: MeshInstance3D in level.geometry.terrain_chunks:
+	for chunk: MeshInstance3D in level.geometry.terrain_chunks + level.geometry.roof_caps.values():
 		for index in chunk.mesh.get_surface_count():
 			var native: Material=chunk.mesh.surface_get_material(index)
 			terrain_materials.append([chunk.mesh,index,native,make_material(native,"terrain")])

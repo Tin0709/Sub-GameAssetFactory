@@ -105,8 +105,10 @@ func build(runtime: Dictionary, batch_sparse_vegetation: bool = false) -> void:
 		return
 	_index_leaf_clusters()
 	var sparse_tiles: Dictionary = {}
+	var cap_batches := {}
 	for chunk: Vector2i in chunks:
-		_build_chunk(chunk, chunks[chunk], batch_sparse_vegetation, sparse_tiles)
+		_build_chunk(chunk, chunks[chunk], batch_sparse_vegetation, sparse_tiles, cap_batches)
+	_finish_roof_caps(cap_batches)
 	for group: Dictionary in sparse_tiles.values():
 		_build_multimeshes(group.chunk, group.origin, group.kind, group.placements, group.mask, group.roots, vegetation_batches)
 	set_meta("terrain_triangles", terrain_triangles)
@@ -136,6 +138,7 @@ func _clear_geometry() -> void:
 	_publish_cliff_opening(Vector4.ZERO)
 	_cliff_foliage.clear()
 	terrain_chunks.clear()
+	roof_caps.clear()
 	vegetation_batches.clear()
 	accent_batches.clear()
 	placement_counts.clear()
@@ -418,7 +421,7 @@ func _clip_triangle(triangle: Array, height: float, keep_below: bool) -> Array:
 	return result
 
 
-func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: bool, sparse_tiles: Dictionary) -> void:
+func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: bool, sparse_tiles: Dictionary, cap_batches: Dictionary) -> void:
 	var origin := Vector3(chunk.x * CHUNK_SIZE, 0, chunk.y * CHUNK_SIZE)
 	var builders: Dictionary = {}
 	var surface_bounds: Dictionary = {}
@@ -430,6 +433,8 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: 
 		var placement := _placement(cell, entry) - origin
 		if entry.category == "terrain":
 			_emit_cell(builders, surface_bounds, kind, cell, entry, placement)
+			if not roof_regions.is_empty():
+				_collect_roof_caps(cap_batches, cell, entry, placement + origin)
 		else:
 			var mask := _leaf_contact_mask(cell, entry) if entry.category == "leaf" else -1
 			var group := "%s:%d" % [kind, mask]
@@ -444,6 +449,50 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: 
 			_queue_sparse_vegetation(sparse_tiles, chunk, origin, group)
 		else:
 			_build_multimeshes(chunk, origin, group.kind, group.placements, group.mask, group.roots, vegetation_batches)
+
+
+# The mesh builder culls internal faces. A cut at a ceiling seam can expose
+# the hollow tops of supporting columns. Batch just those original top faces
+# per storey, outside the collision, shadow and baked terrain meshes.
+func _collect_roof_caps(batches: Dictionary, cell: Vector3i, entry: Dictionary, placement: Vector3) -> void:
+	var top := placement + Vector3.UP * float(entry.height)
+	var above := Vector3i(cell.x, roundi((top.y - _offset.y) * 2.), cell.z)
+	if not _occupied_halves.has(above):
+		return
+	var point := to_global(top)
+	for region in roof_regions:
+		if region == null or absf(point.y - region.cover.position.y) > .1:
+			continue
+		if not region.cover.grow(.1).has_point(point):
+			continue
+		if not batches.has(region):
+			batches[region] = {}
+		var batch: Dictionary = batches[region]
+		for surface: Dictionary in _terrain_sources[entry.kind]:
+			if not surface.faces.has(Vector3i.UP):
+				continue
+			if not batch.has(surface.material):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				st.set_material(surface.material)
+				batch[surface.material] = st
+			_emit_triangles(batch[surface.material], surface.faces[Vector3i.UP].whole, placement, false)
+
+
+func _finish_roof_caps(batches: Dictionary) -> void:
+	for region in batches:
+		var mesh := ArrayMesh.new()
+		for st: SurfaceTool in batches[region].values():
+			st.index()
+			st.commit(mesh)
+		if mesh.get_surface_count() == 0:
+			continue
+		var cap := MeshInstance3D.new()
+		cap.mesh = mesh
+		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cap.visible = false
+		add_child(cap)
+		roof_caps[region] = cap
 
 
 func _queue_sparse_vegetation(tiles: Dictionary, chunk: Vector2i, origin: Vector3, group: Dictionary) -> void:
@@ -611,6 +660,7 @@ var _cutaway_weight := 1.
 var _cliff_foliage: Array[ShaderMaterial] = []
 var _cliff_opening := Vector4.ZERO
 var roof_regions: Array[RoofRevealRegion] = []
+var roof_caps: Dictionary[RoofRevealRegion, MeshInstance3D] = {}
 var _roof: RoofRevealRegion
 var _roof_weight := 0.
 var _roof_min := Vector4.ZERO
@@ -618,6 +668,7 @@ var _roof_max := Vector4.ZERO
 
 
 func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> void:
+	var previous := _roof
 	var next: RoofRevealRegion
 	if enabled:
 		for region in roof_regions:
@@ -628,12 +679,21 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> void:
 	if not enabled or (_roof != null and not _roof.interior.grow(1.5).has_point(feet)):
 		_roof = null
 		_roof_weight = 0.
+	if next != null and _roof != null and next != _roof and not is_equal_approx(next.interior.position.y, _roof.interior.position.y):
+		_roof = null
+		_roof_weight = 0.
 	if _roof == null or delta <= 0.:
 		_roof = next
 	var target := 1. if next != null and next == _roof else 0.
 	_roof_weight = move_toward(_roof_weight, target, delta * 5.) if delta > 0. else target
 	if _roof_weight <= 0.:
 		_roof = null
+	if previous != _roof:
+		if roof_caps.has(previous):
+			roof_caps[previous].hide()
+		if roof_caps.has(_roof):
+			roof_caps[_roof].show()
+	if _roof == null:
 		_roof_min = Vector4.ZERO
 		_roof_max = Vector4.ZERO
 		return
@@ -974,6 +1034,7 @@ func update_cloud_time(time: float) -> void:
 
 
 func reset_cutaway_materials() -> void:
+	_follow_roof(Vector3.ZERO, false, 0.)
 	_publish_cliff_opening(Vector4.ZERO)
 	# Scene-local A/B material edits must also invalidate any cached fade copies.
 	_active_cutaway_chunks.clear()
