@@ -817,6 +817,7 @@ func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, wa
 		if spaced != step:
 			velocity = spaced / delta
 	_terrain_slide = false
+	var planted := crowd and velocity.y == 0.0 and (walking or is_on_floor())
 	move_and_slide()
 	if ledge_walk and global_position.distance_squared_to(position_now) > 0.015 * 0.015:
 		get_parent().record_ledge_step(global_position, _live_capsule.radius,
@@ -824,7 +825,7 @@ func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, wa
 	# Horizontal knockback can exhaust all slides against peers too.
 	# Recover only verified terrain support, including during the control lock.
 	if in_lab and velocity.y <= 0.0 and not is_on_floor():
-		_recover_crowd_floor()
+		_recover_crowd_floor(planted)
 	_blocked_walk = crowd_walking and is_on_floor() and is_on_wall() \
 		and get_real_velocity().slide(Vector3.UP).length_squared() < BLOCKED_WALK_MAX_SPEED_SQUARED
 	if _blocked_walk or _blocking_zombie_id != 0:
@@ -985,12 +986,17 @@ func flush_lab_background_pose() -> bool:
 		_idle_audio_phase = fposmod(_idle_audio_phase + elapsed, _idle_audio_period)
 	return true
 
-func _recover_crowd_floor() -> void:
-	if _corpse_floor.disabled or not is_on_wall() or get_slide_collision_count() < max_slides \
+func _recover_crowd_floor(planted: bool) -> void:
+	if _corpse_floor.disabled or not is_on_wall() or get_slide_collision_count() == 0 \
 			or (collision_mask & LEVEL_COLLISION_MASK) == 0:
 		return
-	var hit := get_last_slide_collision()
 	var group := get_parent()
+	# Two side contacts can cancel the step before the slide limit and
+	# leave a planted walker without a floor normal. Only retry early on
+	# the verified flat arena, never when descending or near ledges.
+	if get_slide_collision_count() < max_slides and (not planted or not group.has_only_lab_floor(_corpse_floor)):
+		return
+	var hit := get_last_slide_collision()
 	var blocked_by_peer := false
 	# A static wall can be the primary contact of a compound slide.
 	for contact in hit.get_collision_count():
