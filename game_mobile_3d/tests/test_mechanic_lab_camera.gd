@@ -1108,8 +1108,8 @@ func check_removed_landing_support(lab) -> void:
 			await physics_frame
 		check(actor.is_on_floor(), "The deferred landing fixture starts on the stone cap")
 		var touchdown: Array[Vector3] = []
-		actor.heavy_jump_landed.connect(func(point, _facing, _serial, _height):
-			touchdown.append(point), CONNECT_ONE_SHOT)
+		var record_touchdown := func(point, _facing, _serial, _height): touchdown.append(point)
+		actor.heavy_jump_landed.connect(record_touchdown)
 		await start_sabre_dive(lab)
 		for i in Engine.physics_ticks_per_second:
 			await physics_frame
@@ -1118,6 +1118,7 @@ func check_removed_landing_support(lab) -> void:
 		check(touchdown.size() == 1 and touchdown[0].y > 2.45,
 			"The real dive lands on the stone cap (%s)" % stage)
 		if touchdown.is_empty():
+			actor.heavy_jump_landed.disconnect(record_touchdown)
 			continue
 		if stage != "touchdown":
 			for i in 6:
@@ -1133,7 +1134,8 @@ func check_removed_landing_support(lab) -> void:
 		var light_on_cap := false
 		var wave_seen := false
 		var wave_on_cap := false
-		for i in 16:
+		# Cover the entire fall to the lower floor even at high physics rates.
+		for i in ceili(0.55 * Engine.physics_ticks_per_second):
 			await physics_frame
 			actor.render_presenter.prepare(1.0)
 			lab._process(0.0)
@@ -1142,6 +1144,9 @@ func check_removed_landing_support(lab) -> void:
 			if lab._tool_slam_ring.visible:
 				wave_seen = true
 				wave_on_cap = wave_on_cap or lab._tool_slam_ring.global_position.y > 2.5
+		actor.heavy_jump_landed.disconnect(record_touchdown)
+		check(touchdown.size() == 1 and actor.has_ground_support() and (actor.position.y > 2.45) == keep_receiver,
+			"One dive cannot hit twice after losing its landing platform (%s)" % stage)
 		check(wave_seen == keep_receiver and wave_on_cap == keep_receiver,
 			"The wave follows the receiving cap without jumping to the floor (%s)" % stage)
 		check(sparks_on_cap == keep_receiver and light_on_cap == keep_receiver,
