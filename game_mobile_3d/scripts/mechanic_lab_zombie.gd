@@ -54,6 +54,7 @@ const STAGGER := &"Zombie_Staggered"
 const LIVING_STATES := {
 	ActionsStuff.IDLE: IDLE,
 	ActionsStuff.ALERT: IDLE,
+	ActionsStuff.ALERT_SETTLED: IDLE,
 	ActionsStuff.ALERT_ENTER: IDLE,
 	ActionsStuff.ALERT_EXIT: IDLE,
 	ActionsStuff.SPAWN: SPAWN,
@@ -406,6 +407,7 @@ var _actions_has_pursuit := false
 var _actions_has_fall := false
 var _actions_has_idle := false
 var _actions_has_alert := false
+var _alert_blend_left := INF
 var _actions_has_alert_enter := false
 var _actions_has_alert_exit := false
 static var _flash_material: ShaderMaterial
@@ -840,9 +842,15 @@ func _advance_live_pose(delta: float, travel: Vector3, in_lab: bool, crowd: bool
 	# alert blend on the full clock, including the normal ragdoll sample below.
 	if _skipped_blocked_step and _standing_while_blocked and _target_aggressive \
 			and _actions_landing_time < 0.0 and _background_pose_seconds == 0.0 \
-			and animation.current_animation == ActionsStuff.ALERT:
+			and is_alert_loop(animation.current_animation):
 		_release_stride_left = maxf(0.0, _release_stride_left - delta)
 		_stationary_gait_phase = -1.0
+		if _alert_blend_left != INF:
+			_alert_blend_left -= delta
+			if _alert_blend_left <= 0.0:
+				_alert_blend_left = INF
+				if animation.get_playing_speed() == 1.0 and animation.has_animation(ActionsStuff.ALERT_SETTLED):
+					_swap_alert_loop(ActionsStuff.ALERT_SETTLED)
 		animation.advance(delta)
 	else:
 		_update_air_animation(travel)
@@ -969,7 +977,7 @@ func _defer_idle_floor_check(position_now: Vector3, travel: Vector3, settled := 
 	return get_world_3d().direct_space_state.intersect_shape(_idle_floor_query, 1).is_empty()
 
 func _is_background_loop(clip: StringName, idle_only: bool) -> bool:
-	return clip == IDLE or clip == ActionsStuff.IDLE or clip == ActionsStuff.ALERT \
+	return clip == IDLE or clip == ActionsStuff.IDLE or is_alert_loop(clip) \
 		or (not idle_only and clip in WALK_STEP_NOTIFIES)
 
 func _take_background_pose_time() -> float:
@@ -2551,7 +2559,7 @@ func _chase_velocity(delta: float, in_lab: bool, sample_ai: bool,
 		_windup_target_start = target_position
 		_windup_tracking_target = false
 		flush_lab_background_pose()
-		animation.play(_living_clip(ATTACK), 0.1)
+		_play_transition(_living_clip(ATTACK), 0.1)
 		_attack_cooldown = MELEE_COOLDOWN
 		telegraph_serial += 1
 		melee_audio.emit(combat_center(), false)
@@ -2617,22 +2625,40 @@ func _living_clip(clip: StringName) -> StringName:
 			STAGGER: return ActionsStuff.STAGGER
 	return clip
 
+static func is_alert_loop(clip: StringName) -> bool:
+	return clip == ActionsStuff.ALERT or clip == ActionsStuff.ALERT_SETTLED
+
+func _swap_alert_loop(clip: StringName) -> void:
+	var phase := animation.current_animation_position
+	animation.play(clip, 0.0)
+	animation.seek(phase)
+
+func _play_transition(clip: StringName, blend: float, speed := 1.0) -> void:
+	# Restore all outgoing channels for the blend into MD2 or another A&S
+	# motion. Only count time spent on quiet retries, past the longest blend.
+	if animation.current_animation == ActionsStuff.ALERT_SETTLED:
+		_swap_alert_loop(ActionsStuff.ALERT)
+	_alert_blend_left = 0.25 if clip == ActionsStuff.ALERT and _standing_while_blocked else INF
+	animation.play(clip, blend, speed)
+
 func _play_loop(clip: StringName) -> void:
 	if actions_stuff_animation and not is_on_floor() and _is_air_clip(animation.assigned_animation):
 		return
 	var previous := animation.current_animation
 	var finished := animation.assigned_animation if previous.is_empty() else &""
 	clip = _living_clip(clip)
+	if clip == ActionsStuff.ALERT and previous == ActionsStuff.ALERT_SETTLED:
+		return
 	if clip == ActionsStuff.ALERT and _actions_has_alert_enter:
 		if (previous == ActionsStuff.ALERT_ENTER or (is_baby and finished == ActionsStuff.SPAWN)
 				or (not is_baby and (previous == ActionsStuff.IDLE or previous == ActionsStuff.MOVE))):
 			clip = ActionsStuff.ALERT_ENTER
 	elif clip == ActionsStuff.IDLE and _actions_has_alert_exit:
-		if previous == ActionsStuff.ALERT or previous == ActionsStuff.PURSUIT or previous == ActionsStuff.ALERT_EXIT:
+		if is_alert_loop(previous) or previous == ActionsStuff.PURSUIT or previous == ActionsStuff.ALERT_EXIT:
 			clip = ActionsStuff.ALERT_EXIT
 	if previous != clip:
 		flush_lab_background_pose()
-		animation.play(clip, 0.13)
+		_play_transition(clip, 0.13)
 		# Keep the authored gesture and breathing phase across clip boundaries.
 		if ((finished == ActionsStuff.SPAWN and clip == ActionsStuff.ALERT_ENTER)
 				or (finished == ActionsStuff.ALERT_ENTER and clip == ActionsStuff.ALERT)
@@ -2670,7 +2696,7 @@ func _play_gait() -> void:
 			or (clip == ActionsStuff.PURSUIT and previous == ActionsStuff.MOVE)):
 		# The source walk and pursuit have the same leg keys every 0.75 s.
 		var phase := fposmod(animation.current_animation_position, ActionsStuff.STRIDE_SECONDS)
-		animation.play(clip, 0.13)
+		_play_transition(clip, 0.13)
 		animation.seek(phase)
 		return
 	if (clip in [ActionsStuff.MOVE, ActionsStuff.PURSUIT] or previous in [ActionsStuff.MOVE, ActionsStuff.PURSUIT]
@@ -2680,7 +2706,7 @@ func _play_gait() -> void:
 	# Match the leading foot on live switches and on patrol/pursuit transitions.
 	var progress := animation.current_animation_position / animation.current_animation_length
 	var phase := fposmod(progress - Gait.plant_phase(previous) + Gait.plant_phase(clip), 1.0)
-	animation.play(clip, 0.13)
+	_play_transition(clip, 0.13)
 	animation.seek(phase * animation.current_animation_length)
 
 func _update_stalled_gait(delta: float, was_grounded: bool, travel := Vector3.ZERO) -> void:
@@ -2824,7 +2850,7 @@ func _update_air_animation(travel: Vector3) -> void:
 		next = ActionsStuff.JUMP
 	if next != current:
 		flush_lab_background_pose()
-		animation.play(next, 0.16 if next == ActionsStuff.FALL else 0.24)
+		_play_transition(next, 0.16 if next == ActionsStuff.FALL else 0.24)
 
 func _advance_landing(delta: float) -> void:
 	if not actions_stuff_animation or not is_on_floor():
@@ -2921,7 +2947,7 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 				if clip == STAGGER:
 					animation.stop(true)
 				var clip_duration := animation.get_animation(clip).length
-				animation.play(clip, 0.0 if clip == STAGGER else 0.12, clip_duration / STAGGER_DURATION)
+				_play_transition(clip, 0.0 if clip == STAGGER else 0.12, clip_duration / STAGGER_DURATION)
 		elif _knockback_control_left > 0.0 and animation.current_animation in WALK_STEP_NOTIFIES:
 			_play_loop(IDLE)
 	return visual
