@@ -214,6 +214,9 @@ func run() -> void:
 	# A solid leaf texel in front of the actor, outside the ordinary
 	# brush opening. The room must only remove its own roof layers.
 	camera.size = 4.
+	# Keep the full scanline clear of the quad's own MSAA edge.
+	panel.mesh = QuadMesh.new()
+	panel.mesh.size = Vector2(2., 2.)
 	for mode in 3:
 		var variant := "\n#define GAF_WORLD_LEAF_SAMPLING" if mode == 2 else ""
 		vp.msaa_3d = Viewport.MSAA_DISABLED if mode == 0 else Viewport.MSAA_2X

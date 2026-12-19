@@ -328,7 +328,9 @@ func make_material(native: BaseMaterial3D,kind: String) -> ShaderMaterial:
 			_tree_leaves.append(material)
 		elif kind.ends_with("_roof"):
 			_leaf_roofs.append(material)
-			material.render_priority = -2
+			# Let the floor behind a partially open leaf render before it
+			# writes depth. The depth test still rejects leaves behind walls.
+			material.render_priority = 1
 		material.set_shader_parameter("wind_strength",1.5)
 		wind_materials.append(material)
 	else:
