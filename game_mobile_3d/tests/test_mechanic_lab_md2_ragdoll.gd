@@ -388,7 +388,7 @@ func check_moving_pose_history(lab, group, crowd := false) -> void:
 		await ticks(2)
 		check(ragdoll.only_lab_floor and ragdoll._anchor_terrain_bounds.size() == 1,
 			"The flying rig starts over the verified open floor")
-		var parked := group.get_child(-1) as ZOMBIE
+		var parked := group.get_child(-2) as ZOMBIE
 		check(parked.ragdoll.simulator.top_level, "The crowd threshold parks a dormant rig")
 		var wall := StaticBody3D.new()
 		var collision := CollisionShape3D.new()
