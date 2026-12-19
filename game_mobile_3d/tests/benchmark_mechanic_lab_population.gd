@@ -1601,6 +1601,40 @@ func trace_pacing(threshold_us := 25000) -> Dictionary:
 		"gap_at_least_half": gap_dominant, "multiple_ticks": multiple_ticks,
 		"with_contact": with_contact, "with_refill": with_refill}
 
+# Compare like-sized physics workloads immediately before a burst of extra
+# ticks. At 30 FPS with 60 Hz physics, two steps are ordinary, not catch-up.
+# Inspect only completed intervals in this phase, after timing has stopped.
+func trace_lead_frames(fps: int, physics_hz: int) -> Dictionary:
+	if frame_trace_path.is_empty() or fps <= 0 or physics_hz < fps or physics_hz % fps != 0:
+		return {}
+	var regular := roundi(float(physics_hz) / fps)
+	var stride := FRAME_TRACE_COLUMNS.size()
+	var fields := ["frame_us", "physics_us", "physics_callbacks_us"]
+	if ai_profile:
+		fields.append_array(["ai_us", "collision_us", "pose_us", "corpse_us"])
+	var columns: Array[int] = []
+	for field in fields:
+		columns.append(FRAME_TRACE_COLUMNS.find(field))
+	var groups := [{"frames": 0}, {"frames": 0}]
+	var steps := FRAME_TRACE_COLUMNS.find("physics_ticks")
+	var interval := FRAME_TRACE_COLUMNS.find("process_interval_us")
+	for offset in range(phase_trace_begin, frame_trace_values.size() - stride, stride):
+		if frame_trace_values[offset + steps] != regular \
+				or frame_trace_values[offset + interval] != frame_trace_values[offset + columns[0]]:
+			continue
+		var following := frame_trace_values[offset + stride + steps]
+		if following < regular:
+			continue
+		var result: Dictionary = groups[int(following > regular)]
+		result.frames += 1
+		for i in columns.size():
+			result[fields[i]] = result.get(fields[i], 0) + frame_trace_values[offset + columns[i]]
+	for result in groups:
+		if result.frames > 0:
+			for field in fields:
+				result[field] = float(result[field]) / result.frames
+	return {"regular_steps": regular, "before_regular_mean": groups[0], "before_extra_steps_mean": groups[1]}
+
 func finish_phase() -> void:
 	var seconds := (Time.get_ticks_usec() - phase_started_us) / 1000000.0
 	var ticks := Engine.get_physics_frames() - phase_started_tick
@@ -1614,6 +1648,7 @@ func finish_phase() -> void:
 		trace_at_cap = trace_25ms if threshold_us == 25000 else trace_pacing(threshold_us)
 	print("POPULATION_PHASE ", JSON.stringify({
 		"frame_pacing": pacing, "trace_25ms": trace_25ms, "trace_at_cap": trace_at_cap,
+		"trace_lead": trace_lead_frames(Engine.max_fps, Engine.physics_ticks_per_second),
 		"cycle": cycle, "population": population, "phase": phase,
 		"samples": frame_ms.size(), "wall_seconds": seconds, "physics_ticks": ticks,
 		"artificial_waits": next_late_draw, "step_limit_at_end": Engine.max_physics_steps_per_frame,
