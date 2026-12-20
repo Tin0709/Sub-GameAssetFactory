@@ -52,7 +52,7 @@ class Fleck:
 	var flight_left := 0.0
 	var bounce := 0
 	var floor_y: float
-	var near_cover := false
+	var launch_plane := Plane()
 
 var _camera: Camera3D
 var _presenter: Node
@@ -251,7 +251,7 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	_cursor = (_cursor + 1) % LIMIT
 	emitted += 1
 	item.position = _clear_cover(mount.origin, cover)
-	item.near_cover = cover.normal != Vector3.ZERO
+	item.launch_plane = cover
 	item.floor_y = ground + 0.04
 	item.age = 0.0
 	item.flight_left = EXTRA_FLIGHT
@@ -549,7 +549,9 @@ func _advance(item: Fleck, delta: float) -> void:
 	var next := item.position + item.velocity * delta
 	# Light mode keeps the cheap plane on open ground. Sweep only the
 	# segments that could enter a wall or land on an elevated tread.
-	if _debris_mode == 1 or item.near_cover or (not _arena_bounds.is_empty() and _crosses_fixture(item.position, next)):
+	var crosses_launch := item.launch_plane.normal != Vector3.ZERO and item.launch_plane.is_point_over(item.position) \
+			!= item.launch_plane.is_point_over(next)
+	if _debris_mode == 1 or crosses_launch or (not _arena_bounds.is_empty() and _crosses_fixture(item.position, next)):
 		_collision_ray.from = item.position
 		_collision_ray.to = next
 		var hit := get_world_3d().direct_space_state.intersect_ray(_collision_ray)

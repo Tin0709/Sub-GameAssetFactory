@@ -69,10 +69,14 @@ func fire(distance: float, yaw: float) -> void:
 		elif (tip - presenter.display_actor).dot(direction) < 0.9:
 			failures.append(label + " muzzle still facing away")
 		elif distance < 1.5:
+			if lab._ranged_wall_mount != rifle.mount or not lab._body_wall_mask._active.is_empty():
+				failures.append(label + " cover should affect only the barrel")
 			if pulse.shown_contacts == 0 or fx._ribbons.multimesh.visible_instance_count != 0:
 				failures.append(label + " expected immediate contact without a reverse dash")
 			if fx._flash.origin.distance_to(points[0]) > 0.01 or not fx._pulse.visible:
 				failures.append(label + " flash beyond contact")
+		elif lab._ranged_wall_mount != null:
+			failures.append(label + " stale close target cover")
 		elif pulse.origin.distance_to(tip) > 0.001 or fx._ribbons.multimesh.visible_instance_count == 0:
 			failures.append(label + " expected forward dash from displayed muzzle")
 		break
