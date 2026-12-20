@@ -21,6 +21,9 @@ extends Resource
 ## Up to four detached supports or fixtures under this floor's eaves.
 ## Use whole cell boundaries. Leave gaps for benches and other surroundings.
 @export var exterior_pieces_xz: Array[Rect2] = []
+## How far below this floor the exterior pieces extend, down to their foot.
+## Only affects marked pieces, never the main wall band or the floor.
+@export_range(0., 64., .5, "suffix:m") var exterior_piece_drop := 0.
 const MAX_PIECES := 4
 
 ## Optional XZ rectangle for the last stairs crossing the first metre
@@ -86,12 +89,19 @@ func stair_mask() -> Vector4:
 	return Vector4(rect.position.x, rect.position.y, rect.end.x, rect.end.y)
 
 
+func piece_floor() -> float:
+	var base := interior.position.y
+	if exterior_pieces_xz.is_empty() or not is_finite(exterior_piece_drop):
+		return base
+	return base - clampf(exterior_piece_drop, 0., 64.)
+
+
 func reveal_bounds() -> AABB:
 	if wall_width() == 0.:
 		return cover
 	var bounds := cover
 	var end := bounds.end
-	bounds.position.y = minf(interior.position.y, bounds.position.y)
+	bounds.position.y = minf(piece_floor(), bounds.position.y)
 	bounds.end = end
 	return bounds
 
@@ -103,7 +113,9 @@ func cap_height(point: Vector3) -> float:
 		return INF
 	var width := wall_width()
 	if width > 0.:
-		if _in_wall(point, width) or has_piece(Vector2(point.x, point.z), width):
+		if has_piece(Vector2(point.x, point.z), width):
+			return piece_floor()
+		if _in_wall(point, width):
 			return interior.position.y
 		if stair_opening_xz.has_point(Vector2(point.x, point.z)):
 			return cover.position.y + 1.

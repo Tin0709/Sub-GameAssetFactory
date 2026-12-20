@@ -146,3 +146,5 @@ func _load(world: Node3D) -> void:
 	support.add_child(shape)
 	fixture.add_child(support)
 	world.add_child(fixture)
+	if world.get("geometry") != null:
+		world.geometry.register_shell_fixture(material, support.global_position - Vector3.UP * SHAFT_CENTER.y)

@@ -16,6 +16,7 @@ uniform vec4 roof_stairs[4];
 uniform vec4 roof_walls[4]; // optional outer wall footprint per room, XZ min and max
 
 // Four optional footprints per active floor. Empty slots do no texture reads.
+uniform vec4 roof_piece_floors = vec4(0.0);
 uniform vec4 roof_piece_counts = vec4(0.0);
 uniform vec4 roof_pieces[16];
 
@@ -26,6 +27,15 @@ float roof_weight_at(vec3 point, vec4 low, vec4 high, int slot) {
 	// The outside ring follows the whole roof down to the standing surface.
 	// The middle keeps furniture, steps and the original ceiling feather.
 	float width = roof_wall_widths[slot];
+	if (roof_piece_counts[slot] > 0.0 && point.y >= roof_piece_floors[slot]) {
+		int count = int(roof_piece_counts[slot]);
+		for (int i = 0; i < count; i++) {
+			vec4 piece = roof_pieces[slot * 4 + i];
+			if (all(greaterThanEqual(point.xz, piece.xy)) && all(lessThan(point.xz, piece.zw))) {
+				return low.w;
+			}
+		}
+	}
 	if (width > 0.0 && point.y >= roof_wall_floors[slot]) {
 		vec4 wall = roof_walls[slot];
 		if (wall.z <= wall.x) wall = vec4(low.xz, high.xz);
@@ -33,13 +43,6 @@ float roof_weight_at(vec3 point, vec4 low, vec4 high, int slot) {
 		float distance_in = min(edge.x, edge.y);
 		if (distance_in >= 0.0 && distance_in < width) {
 			return low.w;
-		}
-		int count = int(roof_piece_counts[slot]);
-		for (int i = 0; i < count; i++) {
-			vec4 piece = roof_pieces[slot * 4 + i];
-			if (all(greaterThanEqual(point.xz, piece.xy)) && all(lessThan(point.xz, piece.zw))) {
-				return low.w;
-			}
 		}
 		vec4 stairs = roof_stairs[slot];
 		if (stairs.z > stairs.x && point.y >= low.y) {

@@ -510,7 +510,7 @@ func _collect_roof_caps(batches: Dictionary, cell: Vector3i, entry: Dictionary,
 		var cut := region.cap_height(point)
 		if closed_top and absf(point.y - cut) <= .1 and cut < region.cover.end.y:
 			_add_cap(batches, region, entry, placement, Vector3i.UP, "whole")
-		if region.wall_width() > 0. and point.y > region.interior.position.y and point.y - float(entry.height) < minf(cut, region.cover.end.y):
+		if region.wall_width() > 0. and point.y > region.piece_floor() and point.y - float(entry.height) < minf(cut, region.cover.end.y):
 			_collect_shell_sides(batches, region, entry, placement, above, point, cut)
 
 
@@ -759,6 +759,7 @@ var _weights: Array[float] = []
 var _whole_sections := Vector4.ZERO
 var _wall_widths := Vector4.ZERO
 var _wall_floors := Vector4.ZERO
+var _piece_floors := Vector4.ZERO
 var _piece_counts := Vector4.ZERO
 var _pieces := PackedVector4Array()
 var _piece_rooms: Array[RoofRevealRegion] = [null, null, null, null]
@@ -982,6 +983,7 @@ func _sync_shell_caps() -> void:
 # Repack only on a change of owner, including a reversal on shared stairs.
 func _set_piece_slot(slot: int, room: RoofRevealRegion, width: float) -> void:
 	_piece_rooms[slot] = room
+	_piece_floors[slot] = room.piece_floor() if room != null else 0.
 	_piece_counts[slot] = 0.
 	if room == null:
 		return
@@ -1006,7 +1008,7 @@ func _sync_shell_fixture(material: ShaderMaterial, foot: Vector3) -> void:
 	var opening := 0.
 	for i in _rooms.size():
 		var room := _piece_rooms[i]
-		if room != null and foot.y >= _wall_floors[i] - .04 and foot.y < room.cover.end.y \
+		if room != null and foot.y >= _piece_floors[i] - .04 and foot.y < room.cover.end.y \
 				and room.has_piece(Vector2(foot.x, foot.z), _wall_widths[i]):
 			opening += _weights[i]
 	material.set_shader_parameter(&"shell_opening", minf(opening, 1.))
@@ -1015,6 +1017,7 @@ func _sync_shell_fixture(material: ShaderMaterial, foot: Vector3) -> void:
 func _bind_roof(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"roof_piece_counts", _piece_counts)
 	if _piece_counts != Vector4.ZERO:
+		material.set_shader_parameter(&"roof_piece_floors", _piece_floors)
 		material.set_shader_parameter(&"roof_pieces", _pieces)
 	material.set_shader_parameter("whole_roof_sections", _whole_sections)
 	material.set_shader_parameter("roof_wall_widths", _wall_widths)
@@ -1254,7 +1257,7 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 	if _wall_widths != Vector4.ZERO:
 		for i in _rooms.size():
 			if _wall_widths[i] > 0.:
-				lowest = minf(lowest, _wall_floors[i])
+				lowest = minf(lowest, _piece_floors[i] if _piece_counts[i] > 0. else _wall_floors[i])
 	var base := Vector3(player_position.x, lowest, player_position.z)
 	var floor_half := floori((to_local(base).y - _offset.y + .03) * HALF_CELL_SCALE.y) if enabled else 0
 	var candidates := _cutaway_chunks if enabled else _active_cutaway_chunks

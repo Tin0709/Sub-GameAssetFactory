@@ -49,6 +49,7 @@ func update(world: Node3D, phase: float, strength: float, offset := Vector2.ZERO
 			var position := Vector3(at.x + 1.0, ground, at.y + 1.0)
 			moved = fixture.position != position
 			fixture.position = position
+			_register_foot(world)
 	if state == _submitted:
 		return moved
 	_submitted = state
@@ -144,3 +145,10 @@ func _load(world: Node3D, anchor: Vector2, probe_y: float) -> void:
 	light.light_cull_mask = 1
 	fixture.add_child(light)
 	world.add_child(fixture)
+	_register_foot(world)
+
+
+func _register_foot(world: Node3D) -> void:
+	if world.get("geometry") != null:
+		# The imported pivot is one cell away from the emitter on both axes.
+		world.geometry.register_shell_fixture(material, Vector3(light.global_position.x, fixture.global_position.y, light.global_position.z))
