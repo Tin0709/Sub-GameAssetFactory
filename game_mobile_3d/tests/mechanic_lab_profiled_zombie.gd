@@ -22,6 +22,13 @@ static var released := PackedInt64Array([0, 0, 0, 0])
 static var retry_motion_us := PackedInt64Array([0, 0, 0, 0])
 static var pinned_motion_us := PackedInt64Array([0, 0, 0, 0])
 static var tick_retries := Vector3i.ZERO # attempts, movement µs, still blocked under 1 mm µs
+static var movement_steps := 0
+static var movement_us := 0
+static var slide_limit_steps := 0
+static var slide_limit_us := 0
+static var blocker_us := 0
+static var floor_recovery_us := 0
+static var rebound_us := 0
 var _retry_type := -1
 var _retry_heading := Vector3.ZERO
 var _retry_motion_us := 0
@@ -39,6 +46,13 @@ static func reset_tick() -> void:
 
 static func reset_phase() -> void:
 	reset_tick()
+	movement_steps = 0
+	movement_us = 0
+	slide_limit_steps = 0
+	slide_limit_us = 0
+	blocker_us = 0
+	floor_recovery_us = 0
+	rebound_us = 0
 	sight_samples = 0
 	path_samples = 0
 	held = 0
@@ -129,12 +143,42 @@ static func record_retry(kind: int, elapsed: int, motion: Vector3, heading: Vect
 	pinned_motion_us[kind] += pinned
 	tick_retries += Vector3i(1, elapsed, pinned)
 
+static func movement_counts() -> Dictionary:
+	# The slide-limit subset includes the same helpers as the total. The
+	# remainder includes move_and_slide, dispatch and other step logic.
+	return {
+		"steps": movement_steps, "total_us": movement_us,
+		"at_slide_limit": slide_limit_steps, "at_slide_limit_us": slide_limit_us,
+		"blocker_us": blocker_us, "floor_recovery_us": floor_recovery_us, "rebound_us": rebound_us,
+		"remaining_us": movement_us - blocker_us - floor_recovery_us - rebound_us,
+	}
+
+func _update_walk_blocker(destination: Vector3) -> void:
+	var start := Time.get_ticks_usec()
+	super._update_walk_blocker(destination)
+	blocker_us += Time.get_ticks_usec() - start
+
+func _recover_crowd_floor(planted: bool) -> void:
+	var start := Time.get_ticks_usec()
+	super._recover_crowd_floor(planted)
+	floor_recovery_us += Time.get_ticks_usec() - start
+
+func _limit_peer_rebound(position_now: Vector3, travel: Vector3, delta: float) -> void:
+	var start := Time.get_ticks_usec()
+	super._limit_peer_rebound(position_now, travel, delta)
+	rebound_us += Time.get_ticks_usec() - start
+
 func _resolve_live_step(position_now: Vector3, travel: Vector3, delta: float, walking: bool,
 		crowd: bool, in_lab: bool, crowd_walking: bool, destination: Vector3) -> void:
 	var start := Time.get_ticks_usec()
 	super._resolve_live_step(position_now, travel, delta, walking, crowd, in_lab, crowd_walking, destination)
 	_retry_motion_us = Time.get_ticks_usec() - start
 	collision_us += _retry_motion_us
+	movement_steps += 1
+	movement_us += _retry_motion_us
+	if get_slide_collision_count() >= max_slides:
+		slide_limit_steps += 1
+		slide_limit_us += _retry_motion_us
 
 func _advance_live_pose(delta: float, travel: Vector3, in_lab: bool, crowd: bool,
 		was_grounded: bool, pushed: bool) -> void:

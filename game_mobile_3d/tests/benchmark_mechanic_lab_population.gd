@@ -1785,6 +1785,7 @@ func finish_phase() -> void:
 			"living_actor_ms": stats(living_ms), "corpse_actor_ms": stats(corpse_ms),
 			"ai_ms": stats(ai_ms), "sight_ms": stats(sight_ms), "steering_ms": stats(steering_ms),
 			"collision_ms": stats(collision_ms),
+			"movement": ProfiledZombie.movement_counts(),
 			"pose_ms": stats(pose_ms),
 			"detour_ms": stats(detour_ms), "retry_decision_ms": stats(retry_ms),
 			"sight_updates": ProfiledZombie.sight_samples, "detour_calls": ProfiledZombie.path_samples,
