@@ -673,9 +673,28 @@ func run() -> void:
 		var native_glass := lamp.mesh.surface_get_material(0) as BaseMaterial3D
 		check(glass != null and native_glass != null
 			and glass.get_shader_parameter("atlas") == native_glass.albedo_texture
-			and glass.get_shader_parameter("glow_map") == native_glass.emission_texture
 			and float(glass.get_shader_parameter("glow_energy")) > 0.,
-			"The shared glow control uses Kai's original material textures")
+			"Kai keeps the authored atlas and an active emitter")
+		if glass != null and native_glass != null:
+			# At 360p even the default camera can already be filtering the glass.
+			var camera := root.get_camera_3d()
+			var zoom := camera.size
+			var pixels := root.size.y if camera.keep_aspect == Camera3D.KEEP_HEIGHT else root.size.x
+			var original := native_glass.emission_texture
+			var initial_map: Texture2D = glass.get_shader_parameter("glow_map")
+			camera.size = pixels * root.scaling_3d_scale / 10.
+			world.showcase._update_glass_zoom()
+			var bank = world.showcase._glass_banks.get(glass)
+			check(bank != null and not bank.masks.is_empty() and bank.masks[0] == original
+				and bank.index == bank.STEPS and glass.get_shader_parameter("glow_map") == bank.masks.back()
+				and bank.masks.back() != original, "Distant Kai glass uses the filtered native emission")
+			camera.size = pixels * root.scaling_3d_scale / 32.
+			world.showcase._update_glass_zoom()
+			check(original != null and glass.get_shader_parameter("glow_map") == original
+				and native_glass.emission_texture == original, "Close zoom restores Kai's original emission")
+			camera.size = zoom
+			world.showcase._update_glass_zoom()
+			check(glass.get_shader_parameter("glow_map") == initial_map, "Returning to the same zoom restores the glass")
 		if glass != null:
 			check(glass.get_shader_parameter("gaf_matte_opening") != true,
 				"The material response leaves the authored lantern outside the daylight receiver group")
