@@ -28,11 +28,13 @@ class PulseGroup:
 	var contacts := PackedByteArray()
 	var stone_normals := PackedVector3Array()
 	var fans := 0
+	var stone_generation := -1
 	var hit_actor := false
 	var shown_contacts := 0
 	var glint_gain := PackedFloat32Array()
 
 signal casing_landed(point: Vector3, on_fixture: bool, hull: bool, generation: int)
+signal stone_struck(point: Vector3, generation: int)
 
 class Fleck:
 	var generation := -1
@@ -201,7 +203,7 @@ func clear() -> void:
 	set_physics_process(false)
 
 func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: int, size: float,
-		generation := -1, hull := false) -> void:
+		generation := -1, hull := false, stone_audio := false) -> void:
 	_launch = null
 	_local_point = local_point
 	_current = (_current + 1) % GROUPS
@@ -210,6 +212,7 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	group.contacts.clear()
 	group.stone_normals.clear()
 	group.fans = 0
+	group.stone_generation = generation if stone_audio else -1
 	group.hit_actor = false
 	group.shown_contacts = 0
 	group.glint_gain.clear()
@@ -329,6 +332,12 @@ func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: V
 			group.glint_gain[pellet] = _glint_gain(group, pellet, flight)
 			if age < FAN_LIFE:
 				age = minf(age, 0.008)
+				# Follow the first visible chip, never the earlier hitscan. Actor
+				# confirmation takes priority across the entire pellet group.
+				if stone_normal != Vector3.ZERO and not group.hit_actor and group.stone_generation >= 0:
+					var generation := group.stone_generation
+					group.stone_generation = -1
+					stone_struck.emit(end, generation)
 		if stone_normal != Vector3.ZERO and age < FAN_LIFE:
 			_stone_fan(end, stone_normal, group.angle + pellet * 2.39996, age)
 			index = _pulse.multimesh.visible_instance_count

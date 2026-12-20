@@ -179,6 +179,7 @@ func setup(lab, label: String, prepared: Motion = null, mist: StandardMaterial3D
 	fx.setup(lab.camera, max_trails, actor, mesh_index, mist)
 	_audio.prepare_casings(folder)
 	fx.casing_landed.connect(lab._on_casing_landed)
+	fx.stone_struck.connect(_audio.play_field_stone)
 	reload_visual = ReloadVisual.new()
 	add_child(reload_visual)
 	reload_visual.setup(actor, mount, mesh_index)
@@ -414,7 +415,8 @@ func _fire(actor) -> void:
 	# The arena base stays at Y=0 even when firing from a ledge.
 	fx.burst(mount.global_transform, profile.tip, 0.0,
 		shots, DEATH_MOTION[_selected].x * 0.84,
-		_audio.playback_generation if _audio.enabled else -1, count > 1)
+		_audio.playback_generation if _audio.enabled else -1, count > 1,
+		_selected == "Copper" or _selected == "Moss")
 	# Sample the full fan before hit reactions change the collision scene.
 	# One contact, popup and impulse per zombie, with one audio accent per shot.
 	var contacts := {}
