@@ -15,6 +15,15 @@ float gaf_player_opening(vec3 travel, vec3 view_axis) {
 	return opening * above_floor * smoothstep(0.015, 0.41, front);
 }
 
+// Extra context for a marked house. Keep the street underfoot and the
+// background solid. Near the actor the tighter body projection takes over.
+float gaf_exterior_view(vec3 travel, vec3 axis) {
+	float depth = dot(travel, axis);
+	float r = length(travel - axis * depth);
+	float span = smoothstep(0.35, 2.4, depth) * smoothstep(-0.35, 0.5, travel.y);
+	return span * (1.0 - smoothstep(0.9, 3.25, r));
+}
+
 #ifdef GAF_CLIFF_FOLIAGE
 uniform vec4 cliff_opening = vec4(0.0);
 

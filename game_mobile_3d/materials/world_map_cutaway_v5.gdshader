@@ -80,6 +80,21 @@ void vertex() {
 
 #include "res://materials/world_map_player_opening.gdshaderinc"
 
+uniform vec4 sightline_min = vec4(0.0);
+uniform vec4 sightline_max = vec4(0.0);
+
+float terrain_view(vec3 travel, vec3 axis, vec3 point, vec3 normal) {
+	float body = gaf_player_opening(travel, axis);
+	if (sightline_min.w > 0.0) {
+		// Select the block owning this face, including the outermost wall.
+		vec3 owner = point - normal * 0.08;
+		if (all(greaterThanEqual(owner, sightline_min.xyz)) && all(lessThan(owner, sightline_max.xyz))) {
+			return max(body, sightline_min.w * gaf_exterior_view(travel, axis));
+		}
+	}
+	return body;
+}
+
 // Surfaces sharing a draw with the wall can contain the floor behind it.
 // Resolve only solid receivers in the projected opening before translucent
 // walls write depth. Keep identical lighting and UVs in both passes.
@@ -104,7 +119,7 @@ void fragment() {
 		vec3 d = cutaway_world - cutaway_start;
 		vec3 axis = INV_VIEW_MATRIX[2].xyz;
 		vec3 plane = d - axis * dot(d, axis);
-		if (PROJECTION_MATRIX[3][3] < 0.5 || dot(plane, plane) > (roof_min.w > 0.0 ? 11.0 : 3.35) || (cutaway_weight > 0.0 && gaf_player_opening(d, axis) > 0.0)) {
+		if (PROJECTION_MATRIX[3][3] < 0.5 || dot(plane, plane) > (roof_min.w > 0.0 || sightline_min.w > 0.0 ? 11.0 : 3.35) || (cutaway_weight > 0.0 && terrain_view(d, axis, cutaway_world, surface_normal) > 0.0)) {
 			discard;
 		}
 	}
@@ -158,7 +173,7 @@ void fragment() {
 	// player's lower body; otherwise transparent floor exposes buried faces and
 	// draws a rectangular seam where the neighbouring chunk stays opaque.
 	if (cutaway_enabled && PROJECTION_MATRIX[3][3] > 0.5) {
-		float coverage = gaf_player_opening(cutaway_world - cutaway_start, INV_VIEW_MATRIX[2].xyz);
+		float coverage = terrain_view(cutaway_world - cutaway_start, INV_VIEW_MATRIX[2].xyz, cutaway_world, surface_normal);
 		ALPHA = color.a * (1.0 - max(roof, 0.965 * coverage * cutaway_weight));
 	} else {
 		float wall_height = smoothstep(cutaway_start.y - 0.3, cutaway_start.y + 0.3, cutaway_world.y);
