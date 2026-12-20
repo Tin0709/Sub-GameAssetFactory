@@ -269,6 +269,7 @@ var _stagger_roll_brace_frame := -10
 var _stagger_roll_brace_wall := RID()
 var _stagger_roll_brace_normal := Vector3.ZERO
 var use_ground_roll_recovery := false
+var release_sabre_wall_brace := false
 var floor_landing_confirmed := false
 var _stagger_wall_arm_poses: Dictionary[String, Transform3D]
 var sweep_baby_attack_handoff := false
@@ -494,7 +495,7 @@ func _correct_physical_pose() -> void:
 		if reconcile_stagger_shoulders or (release_field_wall_brace and use_ground_roll_recovery and not only_lab_floor):
 			_ease_stagger_wall_brace()
 			_ease_unbalanced_stagger_support(frame)
-		elif _limit_first_contact_stretch and lab_floor and not use_baby_floor_anchors and not only_lab_floor:
+		elif release_sabre_wall_brace and not only_lab_floor:
 			_ease_unbalanced_stagger_support(frame, true)
 		if soften_shoulders:
 			for name: String in ["Arm.L", "Arm.R"]:

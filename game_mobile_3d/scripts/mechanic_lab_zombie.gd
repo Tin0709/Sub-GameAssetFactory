@@ -3188,6 +3188,10 @@ func _update_death(delta: float) -> void:
 			ragdoll_launch_multiplier > 1.0 or ragdoll_gravity_multiplier > 1.0)
 		ragdoll.use_ground_roll_recovery = lab_floor and source_rig and not is_baby and not ragdoll.use_tuned_wall_sweep \
 				and (_death_strike == DeathStrike.GROUND or _death_strike == DeathStrike.SABRE_GROUND)
+		# Longer-lived bodies have time to use the normal wall descent.
+		ragdoll.release_sabre_wall_brace = lab_floor and source_rig and sabre_finisher and not is_baby \
+				and corpse_lifetime <= LAB_SHORT_CORPSE_LIFETIME + 0.00001 \
+				and is_equal_approx(ragdoll_launch_multiplier, 1.0) and is_equal_approx(ragdoll_gravity_multiplier, 1.0)
 		ragdoll.use_baby_floor_anchors = is_baby and lab_floor
 		var mass := 0.0
 		for body: PhysicalBone3D in _corpse_bones:
