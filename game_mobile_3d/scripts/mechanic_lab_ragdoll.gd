@@ -1501,6 +1501,18 @@ func sample(delta: float, held_pose := false) -> void:
 			* _sample_body_offsets[i])
 	sample_count += 1
 
+func restore_prior_stride(player: AnimationPlayer, phase: float, world: Transform3D, step: float) -> void:
+	# Reconstruct just the missing penultimate pose on a lethal hit. Averaging
+	# over an entire offscreen batch changes the spin at a stride reversal.
+	_flush_crowd_poses()
+	var now := player.current_animation_position
+	player.seek(fposmod(phase, player.current_animation_length), true, true)
+	for i in _sample_names.size():
+		previous[_sample_names[i]] = world * skeleton.get_bone_global_pose(_sample_bone_ids[i]) * _sample_body_offsets[i]
+	player.seek(now, true, true)
+	sample_delta = step
+	_same_pose_history = false
+
 func prepare_handoff_samples(delta: float, verify_transform: bool) -> void:
 	_flush_crowd_poses()
 	# A Lab fixture can reposition a zombie between its last living sample

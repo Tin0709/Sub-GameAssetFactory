@@ -346,6 +346,11 @@ var _release_stride_left := 0.0
 var _background_outside_view := false
 var _background_pose_seconds := 0.0
 var _background_sample_seconds := 0.0
+var _stride_blend_left := 0.0
+var _prior_stride_clip := &""
+var _prior_stride_phase := 0.0
+var _prior_stride_world := Transform3D.IDENTITY
+var _prior_stride_step := 0.0
 var _idle_audio_index := 0
 var _idle_audio_phase := 0.0
 var _idle_audio_period := 0.0
@@ -782,6 +787,15 @@ func _physics_process(delta: float) -> void:
 		var stride := maxi(1, roundi(Engine.physics_ticks_per_second / frequency))
 		sample_ai = Engine.get_physics_frames() % stride == _crowd_slot % stride
 	var current_clip := animation.current_animation
+	# Keep the last physics tick's root and clip clock before AI turns or
+	# moves us. The camera may already have presented this deferred pose.
+	_prior_stride_clip = &""
+	if _background_sample_seconds > 0.0 and _target_aggressive and _stride_blend_left <= 0.0 \
+			and current_clip in WALK_STEP_NOTIFIES:
+		_prior_stride_clip = current_clip
+		_prior_stride_world = ragdoll.skeleton.global_transform
+		_prior_stride_phase = animation.current_animation_position + _background_pose_seconds
+		_prior_stride_step = delta
 	_gait_requested = false
 	if in_lab:
 		_update_target_sight(delta, sample_ai, position_now, current_clip)
@@ -1256,7 +1270,9 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 				# a short final step and the lower speed along oblique walls.
 				var speed := CHASE_SPEED if clip == Gait.RUN else LAB_ROAM_SPEED
 				delta *= clampf(motion.dot(global_basis.z) / speed, 0.0, 1.0)
-		var offscreen_pursuit := in_lab and delta > 0.0 and (source_stride or clip == _walk_clip) \
+		# A single clip phase cannot reproduce an active blend at death.
+		var offscreen_pursuit := in_lab and delta > 0.0 and _stride_blend_left <= 0.0 \
+			and (source_stride or clip == _walk_clip) \
 			and _can_defer_offscreen_pursuit()
 		if delta > 0.0 and (offscreen_pursuit or _background_outside_view) and is_on_floor() \
 				and _actions_landing_time < 0.0 and _knockback.is_zero_approx() and _knockback_control_left <= 0.0 \
@@ -1288,6 +1304,8 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 		else:
 			_stationary_gait_phase = -1.0
 			animation.advance(delta)
+			if _stride_blend_left > 0.0:
+				_stride_blend_left -= delta
 		if play_steps:
 			_emit_walk_step(clip, previous_phase)
 		elif play_idle:
@@ -2750,6 +2768,8 @@ func _play_transition(clip: StringName, blend: float, speed := 1.0) -> void:
 	if animation.current_animation == ActionsStuff.ALERT_SETTLED:
 		_swap_alert_loop(ActionsStuff.ALERT)
 	_alert_blend_left = 0.25 if clip == ActionsStuff.ALERT and _standing_while_blocked else INF
+	_stride_blend_left = blend if clip in WALK_STEP_NOTIFIES else 0.0
+	_prior_stride_clip = &""
 	animation.play(clip, blend, speed)
 
 func _play_loop(clip: StringName) -> void:
@@ -3010,6 +3030,8 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 		if flash_peak > 0.0:
 			show_hit_flash(flash_peak)
 	if health <= 0:
+		if _prior_stride_clip != &"" and animation.current_animation == _prior_stride_clip:
+			ragdoll.restore_prior_stride(animation, _prior_stride_phase, _prior_stride_world, _prior_stride_step)
 		_death_direction = direction
 		_death_strength = knockback_strength
 		_death_strike = death_strike
