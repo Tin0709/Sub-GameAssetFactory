@@ -828,6 +828,7 @@ static func _empty_sightlines() -> PackedVector4Array:
 
 var _room_handoff := false
 const MAX_STOREY_GAP := 1.05 # One block plus contact tolerance.
+const STOREY_DROP := .55 # Clear a half-step before leaving the upper room.
 
 
 func _pair_wings() -> void:
@@ -992,10 +993,11 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 	if not enabled or not airborne or delta <= 0. or _contact_room == null or feet.distance_squared_to(_last_roof_feet) > 1.:
 		_support_y = feet.y
 		descending_storey = false
-	elif feet.y < minf(_support_y, _contact_room.interior.position.y) - .25:
-		var probe := feet
+	elif feet.y < minf(_support_y, _contact_room.interior.position.y) - STOREY_DROP:
+		var probe := Vector3(feet.x, _contact_room.interior.position.y, feet.z)
+		var under_floor := _contact_room.contains_feet(probe)
 		probe.y = minf(feet.y, _contact_room.interior.position.y - MAX_STOREY_GAP)
-		var lower := _roof_at(probe)
+		var lower := _roof_at(probe) if under_floor else null
 		if lower != null and _linked_storeys(lower, _contact_room):
 			# Hold the lower side while crossing the thickness of the slab.
 			_support_y = minf(feet.y, lower.interior.end.y)
@@ -1004,6 +1006,8 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 		_support_y = minf(feet.y, _contact_room.interior.end.y)
 	var support := Vector3(feet.x, _support_y, feet.z)
 	_contact_room = _doorway_contact(support, delta > 0.) if enabled else null
+	if _contact_room == null:
+		descending_storey = false
 	var next := _contact_room
 	if next != null and _leaders.has(next):
 		next = _leaders[next]
