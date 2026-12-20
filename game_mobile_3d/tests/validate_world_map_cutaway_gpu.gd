@@ -440,8 +440,53 @@ func run() -> void:
 			if not is_finite(value) or (value < .1 if test == "cutout" else value > .025):
 				failures.append("Leaf shadow mode %d %s received %.4f" % [mode, test, value])
 		panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		# An animated attachment can swing outside the wall. Its visual
+		# coverage follows the room, but its shadow follows the actual mesh.
+		var door := ShaderMaterial.new()
+		door.shader = preload("res://materials/world_map_shell_mesh.gdshader")
+		panel.material_override = door
+		room.reveal_whole_section = true
+		panel.reparent(grid, true)
+		# Keep the probe in this SubViewport's world.
+		grid.reparent(vp, true)
+		room.exterior_mesh_paths = [grid.get_path_to(panel), grid.get_path_to(panel)]
+		grid.shell_meshes.bind(grid, grid.roof_regions)
+		grid.update_cutaway(feet, camera.position, false)
+		for test in ["closed", "open", "cutout"]:
+			if test == "open":
+				grid.update_cutaway(feet, camera.position, true, 0.)
+			if test == "cutout":
+				door.set_shader_parameter("source_atlas", ImageTexture.create_from_image(clear_tile))
+				door.set_shader_parameter("cutout", .5)
+			for i in 5:
+				await RenderingServer.frame_post_draw
+			var value := vp.get_texture().get_image().get_pixel(64, 64).r
+			cases += 1
+			if not is_finite(value) or (value > .025 if test == "open" else value < .1):
+				failures.append("Door shadow mode %d %s received %.4f" % [mode, test, value])
 		sun.free()
 		floor_tile.free()
+		door.set_shader_parameter("cutout", 0.)
+		door.set_shader_parameter("tint", Color.BLACK)
+		var sibling := MeshInstance3D.new()
+		sibling.mesh = panel.mesh
+		sibling.material_override = door
+		grid.add_child(sibling)
+		grid.update_cutaway(feet, camera.position, false)
+		for state: Array in [[true, .5, .5], [false, .25, .25], [true, .75, 1.], [false, 1., 0.]]:
+			var pos := feet if state[0] else feet + Vector3.RIGHT * 1.2
+			grid.update_cutaway(pos, camera.position, true, 0., room.exterior_fade_seconds * float(state[1]))
+			for i in 4:
+				await RenderingServer.frame_post_draw
+			var pic := vp.get_texture().get_image()
+			var amount := 0.
+			for y in range(54, 75):
+				for x in range(54, 75):
+					amount += pic.get_pixel(x,y).r / 441.
+			cases += 1
+			if not is_finite(amount) or absf(amount - float(state[2])) > .035 or sibling.get("instance_shader_parameters/building_opening") != 0.:
+				failures.append("Door coverage mode %d got %.4f wanted %.2f" % [mode, amount, state[2]])
+		panel.reparent(vp, true)
 		grid.reset_cutaway_materials()
 		if leaf.get_shader_parameter("roof_min") != Vector4.ZERO:
 			failures.append("Stale roof after material reset")
