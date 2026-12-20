@@ -26,11 +26,14 @@ func run() -> void:
 	var kinds := lab.get_node("HUD/CrowdComposition") as OptionButton
 	var counts := lab.get_node("HUD/CrowdSpawnCount") as OptionButton
 	counts.select(counts.get_item_index(10))
+	kinds.select(kinds.get_item_index(lab.CrowdComposition.ADULTS))
+	spawn.button_down.emit()
+	check(audio._mossy_task < 0, "Ordinary waves do not request Mossy audio")
 	kinds.select(kinds.get_item_index(lab.CrowdComposition.ALL_TYPES))
-	spawn.pressed.emit()
+	spawn.button_down.emit()
 	var job := audio._mossy_task
 	check(job >= 0 and not audio._groups.has(&"mossy_idle"), "Button queues a private load")
-	audio.queue_mossy()
+	spawn.pressed.emit()
 	check(job == audio._mossy_task, "A second request reuses the same task")
 	lab.reset_player()
 	for frame in 240:

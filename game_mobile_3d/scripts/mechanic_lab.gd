@@ -626,6 +626,7 @@ func _ready() -> void:
 		add_child(_combat_audio)
 		_combat_audio.queue_base_samples()
 		$HUD/SpawnMossy.button_down.connect(_combat_audio.queue_mossy)
+		$HUD/SpawnCrowd.button_down.connect(_preload_wave_audio)
 		if OS.has_feature("editor"):
 			_crossbow_mesh_source = WeaponSource.research_root()
 			_pending_crossbow_clips = CrossPollinator.locomotion_entries(_crossbow_mesh_source)
@@ -5110,6 +5111,12 @@ func _set_crowd_spawn_label(index: int) -> void:
 
 static func _wave_has_mossy(composition: int, count: int) -> bool:
 	return composition == CrowdComposition.MOSSY or (composition == CrowdComposition.ALL_TYPES and count >= LabZombieGroup.MIXED_CROWD_BABY_INTERVAL)
+
+func _preload_wave_audio() -> void:
+	# A real press gives the worker a head start before release. Presets
+	# can still invoke _start_crowd_spawn directly without an input event.
+	if _wave_has_mossy($HUD/CrowdComposition.get_selected_id(), $HUD/CrowdSpawnCount.get_selected_id()):
+		_combat_audio.queue_mossy()
 
 func _start_crowd_spawn() -> void:
 	if $HUD/SpawnCrowd.disabled or player_health == 0:
