@@ -1,6 +1,5 @@
 extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 ## Check the first presented pose, not just the authoritative hitscan.
-signal processed
 
 var lab
 var group
@@ -54,8 +53,8 @@ func fire(distance: float, yaw: float) -> void:
 	for frame in 16:
 		await process_frame
 		if DisplayServer.get_name() == "headless":
-			processed.emit.call_deferred()
-			await processed
+			# SceneTree timers run after the presenter and the FX process.
+			await create_timer(0.0).timeout
 		else:
 			await RenderingServer.frame_post_draw
 		if rifle.shots == 0:
