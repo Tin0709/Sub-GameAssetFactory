@@ -8,8 +8,6 @@ var building_id := 0
 ## Average diffuse colour of the floor and nearby walls, in sRGB. Black
 ## disables reflected light on this floor. Paired wings use the first tint.
 @export_color_no_alpha var interior_reflectance := Color(.98, .91, .84)
-
-
 ## Extra trigger footprints for a recessed doorway or an irregular floor.
 ## X, Z, width, depth in world metres. Share Interior's height and the same
 ## shell. Keep each inside Cover. These never enlarge the rendering masks.
