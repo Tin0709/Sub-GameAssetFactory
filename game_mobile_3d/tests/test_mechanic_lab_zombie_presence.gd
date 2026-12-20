@@ -30,7 +30,8 @@ func run() -> void:
 	await check_settled_alert(true)
 	await check_camera_and_patrol()
 	await check_patrol_waypoint_arrival()
-	await check_offscreen_pursuit()
+	await check_offscreen_pursuit(false)
+	await check_offscreen_pursuit(true)
 	await check_post_defeat_patrol(false)
 	await check_post_defeat_patrol(true)
 	await check_open_ground_turn(false)
@@ -712,16 +713,16 @@ func check_camera_and_patrol() -> void:
 	lab.free()
 	await physics_frame
 
-func check_offscreen_pursuit() -> void:
+func check_offscreen_pursuit(actions: bool) -> void:
 	for baby in [false, true]:
-		var wide := await replay_pursuit_pose(baby, false)
-		var narrow := await replay_pursuit_pose(baby, true)
+		var wide := await replay_pursuit_pose(baby, actions, false)
+		var narrow := await replay_pursuit_pose(baby, actions, true)
 		if wide.is_empty() or narrow.is_empty():
 			continue
 		if not narrow.hidden or wide.steps != wide.ticks or narrow.steps >= narrow.ticks * 0.75:
 			failures.append("Only offscreen pursuit should defer source locomotion poses")
-		if narrow.contacts != wide.contacts or narrow.contacts.is_empty():
-			failures.append("Deferred pursuit should emit the same footsteps on the same physics ticks")
+		if narrow.contacts != wide.contacts or narrow.contacts.is_empty() or narrow.points != wide.points:
+			failures.append("Deferred pursuit should preserve footstep ticks and positions")
 		var reference: Array[Transform3D] = wide.poses[narrow.reveal_tick]
 		var matching_bones := true
 		for bone in reference.size():
@@ -730,12 +731,12 @@ func check_offscreen_pursuit() -> void:
 			failures.append("Zooming out should reveal the current chase pose without changing the physics trajectory")
 		if not narrow.hit_used_current_pose:
 			failures.append("A lethal hit during deferred pursuit should sample the current pose immediately")
-		print("LAB_PURSUIT_CAMERA ", JSON.stringify({"baby": baby, "narrow": narrow.steps, "wide": wide.steps,
+		print("LAB_PURSUIT_CAMERA ", JSON.stringify({"actions": actions, "baby": baby, "narrow": narrow.steps, "wide": wide.steps,
 			"contacts": narrow.contacts, "presented": narrow.presented, "hidden": narrow.hidden,
 			"physics_matches": narrow.positions == wide.positions, "pose_matches": matching_bones,
 			"hit_used_current_pose": narrow.hit_used_current_pose}))
 
-func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
+func replay_pursuit_pose(baby: bool, actions: bool, narrow: bool) -> Dictionary:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -745,7 +746,7 @@ func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 	if group == null:
 		lab.free()
 		return {}
-	group.set_actions_stuff_animation(true)
+	group.set_actions_stuff_animation(actions)
 	var actor := group.get_child(0) as ZOMBIE
 	var camera: Camera3D = lab.camera
 	var heading := camera.global_basis.x.slide(Vector3.UP).normalized()
@@ -763,8 +764,15 @@ func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 	actor._play_gait()
 	var phase_tick := Engine.get_physics_frames()
 	var contacts: Array[int] = []
-	actor.step_audio.connect(func(_point: Vector3): contacts.append(Engine.get_physics_frames() - phase_tick))
-	var ticks := 84
+	var points := PackedVector3Array()
+	# Include a complete adult MD2 loop. Ignore the later reveal and hit probes.
+	var ticks := 114
+	actor.step_audio.connect(func(point: Vector3):
+		var tick := Engine.get_physics_frames() - phase_tick
+		if tick <= ticks:
+			contacts.append(tick)
+			points.append(point)
+	)
 	var evaluations := 0
 	var hidden := true
 	var positions := PackedVector3Array()
@@ -821,12 +829,10 @@ func replay_pursuit_pose(baby: bool, narrow: bool) -> Dictionary:
 			camera.global_position += travel
 			await physics_frame
 			poses.append(pursuit_bone_poses(actor))
-	# Ignore extra ticks used to reach buffered samples for zoom and hit checks.
-	var measured_contacts := contacts.filter(func(tick: int) -> bool: return tick <= ticks)
 	lab.free()
 	await physics_frame
 	return {"steps": evaluations, "ticks": ticks, "hidden": hidden, "positions": positions,
-		"contacts": measured_contacts, "presented": presented, "hit_used_current_pose": hit_used_current_pose,
+		"contacts": contacts, "points": points, "presented": presented, "hit_used_current_pose": hit_used_current_pose,
 		"poses": poses, "revealed_pose": revealed_pose, "reveal_tick": reveal_tick}
 
 func pursuit_bone_poses(actor: ZOMBIE) -> Array[Transform3D]:
