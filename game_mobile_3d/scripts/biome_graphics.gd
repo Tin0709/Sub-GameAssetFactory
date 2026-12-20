@@ -1698,6 +1698,11 @@ func _update_fixture(time: float) -> void:
 	if anchor.is_finite():
 		_path_fixture.update(_world, 0. if lamp_active else phase, _profile.path_fixture_energy,
 			Vector2.ZERO, anchor, enabled and _world.showcase.keep_unlit_fixtures(_profile), _world.biome_path_fixture_probe_y)
+	if not _world.geometry.roof_regions.is_empty():
+		if lamp_active:
+			_world.geometry.register_shell_fixture(_path_lamppost.material, _path_lamppost.fixture.global_position)
+		elif enabled and is_instance_valid(_path_fixture.fixture):
+			_world.geometry.register_shell_fixture(_path_fixture.material, _path_fixture.fixture.global_position)
 	if _world.has_path_floor_probe():
 		var source := _path_lamppost.light if lamp_active else _path_fixture.light
 		var probe: float = _world.biome_path_lamp_probe_y if lamp_active else _world.biome_path_fixture_probe_y

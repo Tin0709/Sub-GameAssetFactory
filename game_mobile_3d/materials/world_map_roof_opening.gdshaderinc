@@ -15,6 +15,10 @@ uniform vec4 roof_wall_floors = vec4(0.0);
 uniform vec4 roof_stairs[4];
 uniform vec4 roof_walls[4]; // optional outer wall footprint per room, XZ min and max
 
+// Four optional footprints per active floor. Empty slots do no texture reads.
+uniform vec4 roof_piece_counts = vec4(0.0);
+uniform vec4 roof_pieces[16];
+
 float roof_weight_at(vec3 point, vec4 low, vec4 high, int slot) {
 	if (low.w <= 0.0 || any(lessThan(point.xz, low.xz)) || any(greaterThan(point, high.xyz))) {
 		return 0.0;
@@ -29,6 +33,13 @@ float roof_weight_at(vec3 point, vec4 low, vec4 high, int slot) {
 		float distance_in = min(edge.x, edge.y);
 		if (distance_in >= 0.0 && distance_in < width) {
 			return low.w;
+		}
+		int count = int(roof_piece_counts[slot]);
+		for (int i = 0; i < count; i++) {
+			vec4 piece = roof_pieces[slot * 4 + i];
+			if (all(greaterThanEqual(point.xz, piece.xy)) && all(lessThan(point.xz, piece.zw))) {
+				return low.w;
+			}
 		}
 		vec4 stairs = roof_stairs[slot];
 		if (stairs.z > stairs.x && point.y >= low.y) {

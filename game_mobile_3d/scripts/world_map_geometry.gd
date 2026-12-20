@@ -138,6 +138,9 @@ func _clear_geometry() -> void:
 	_publish_cliff_opening(Vector4.ZERO)
 	_cliff_foliage.clear()
 	_roof_leaves.clear()
+	for material in _shell_fixtures:
+		material.set_shader_parameter(&"shell_opening", 0.)
+	_shell_fixtures.clear()
 	terrain_chunks.clear()
 	roof_caps.clear()
 	vegetation_batches.clear()
@@ -756,6 +759,10 @@ var _weights: Array[float] = []
 var _whole_sections := Vector4.ZERO
 var _wall_widths := Vector4.ZERO
 var _wall_floors := Vector4.ZERO
+var _piece_counts := Vector4.ZERO
+var _pieces := PackedVector4Array()
+var _piece_rooms: Array[RoofRevealRegion] = [null, null, null, null]
+var _shell_fixtures: Dictionary[ShaderMaterial, Vector3] = {}
 var _walls := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 var _stairs := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 var _lows: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
@@ -936,6 +943,10 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 		var floor_y := _rooms[i].interior.position.y if width > 0. else 0.
 		var stairs := _rooms[i].stair_mask() if width > 0. else Vector4.ZERO
 		var walls := _rooms[i].wall_mask() if width > 0. else Vector4.ZERO
+		var owner := _rooms[i] if width > 0. and not _rooms[i].exterior_pieces_xz.is_empty() else null
+		if owner != _piece_rooms[i]:
+			_set_piece_slot(i, owner, width)
+			changed = true
 		if walls != _walls[i] or stairs != _stairs[i] or low != _lows[i] or high != _highs[i] or whole != _whole_sections[i] \
 				or width != _wall_widths[i] or floor_y != _wall_floors[i]:
 			_walls[i] = walls
@@ -967,7 +978,44 @@ func _sync_shell_caps() -> void:
 		roof_caps[room].set_instance_shader_parameter(&"shell_cap_range", interval)
 
 
+# The footprints are authored before build, just like the matching floor caps.
+# Repack only on a change of owner, including a reversal on shared stairs.
+func _set_piece_slot(slot: int, room: RoofRevealRegion, width: float) -> void:
+	_piece_rooms[slot] = room
+	_piece_counts[slot] = 0.
+	if room == null:
+		return
+	if _pieces.is_empty():
+		_pieces.resize(ROOF_LOW.size() * RoofRevealRegion.MAX_PIECES)
+	var base := slot * RoofRevealRegion.MAX_PIECES
+	for i in mini(room.exterior_pieces_xz.size(), RoofRevealRegion.MAX_PIECES):
+		var rect := room.exterior_piece(i, width)
+		if rect.has_area():
+			_pieces[base + int(_piece_counts[slot])] = Vector4(rect.position.x, rect.position.y, rect.end.x, rect.end.y)
+			_piece_counts[slot] += 1.
+
+
+func register_shell_fixture(material: ShaderMaterial, foot: Vector3) -> void:
+	if roof_regions.is_empty() or _shell_fixtures.get(material) == foot:
+		return
+	_shell_fixtures[material] = foot
+	_sync_shell_fixture(material, foot)
+
+
+func _sync_shell_fixture(material: ShaderMaterial, foot: Vector3) -> void:
+	var opening := 0.
+	for i in _rooms.size():
+		var room := _piece_rooms[i]
+		if room != null and foot.y >= _wall_floors[i] - .04 and foot.y < room.cover.end.y \
+				and room.has_piece(Vector2(foot.x, foot.z), _wall_widths[i]):
+			opening += _weights[i]
+	material.set_shader_parameter(&"shell_opening", minf(opening, 1.))
+
+
 func _bind_roof(material: ShaderMaterial) -> void:
+	material.set_shader_parameter(&"roof_piece_counts", _piece_counts)
+	if _piece_counts != Vector4.ZERO:
+		material.set_shader_parameter(&"roof_pieces", _pieces)
 	material.set_shader_parameter("whole_roof_sections", _whole_sections)
 	material.set_shader_parameter("roof_wall_widths", _wall_widths)
 	material.set_shader_parameter("roof_wall_floors", _wall_floors)
@@ -1190,6 +1238,8 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 	if not roof_regions.is_empty() or not _rooms.is_empty():
 		roof_changed = _follow_roof(player_position, enabled, delta, airborne)
 	if roof_changed:
+		for material in _shell_fixtures:
+			_sync_shell_fixture(material, _shell_fixtures[material])
 		for material in _roof_leaves:
 			_bind_roof(material)
 	enabled = enabled and (weight > 0. or _roof != null)

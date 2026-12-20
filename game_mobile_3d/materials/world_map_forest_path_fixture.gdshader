@@ -8,6 +8,7 @@ uniform sampler2D fixture_atlas : source_color, filter_nearest, repeat_disable;
 uniform sampler2D lamp_atlas : filter_nearest, repeat_disable;
 uniform float lamp_emission = 0.0;
 uniform float phase_coverage = 0.0;
+uniform float shell_opening = 0.0;
 uniform bool guard_atlas = false;
 varying flat vec4 atlas_bounds;
 varying vec3 world_position;
@@ -18,6 +19,11 @@ void vertex() {
 }
 
 void fragment() {
+	// Hide only the attached mesh. Keep the original caster and emitter.
+	if (!IN_SHADOW_PASS && shell_opening > 0.0) {
+		float rank = fract(52.982 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711, 0.00584))));
+		if (rank < shell_opening) discard;
+	}
 	if (phase_coverage < 1.0) {
 		vec3 cell = floor(world_position * 40.0);
 		float threshold = fract(sin(dot(cell, vec3(19.19, 41.13, 93.71))) * 4375.13);

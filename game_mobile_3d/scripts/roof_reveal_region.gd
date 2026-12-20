@@ -18,6 +18,11 @@ extends Resource
 ## flush with the roof. For overhanging eaves, keep this inside Cover.
 @export var exterior_wall_xz := Rect2()
 
+## Up to four detached supports or fixtures under this floor's eaves.
+## Use whole cell boundaries. Leave gaps for benches and other surroundings.
+@export var exterior_pieces_xz: Array[Rect2] = []
+const MAX_PIECES := 4
+
 ## Optional XZ rectangle for the last stairs crossing the first metre
 ## of the cover. With a wall band, keeps the stairs and fades the rest
 ## of that floor with its walls instead of slicing through the landing.
@@ -55,6 +60,25 @@ func _in_wall(point: Vector3, width: float) -> bool:
 	return rect.has_point(xz) and not rect.grow(-width).has_point(xz)
 
 
+# Never extend a detached support beyond this roof or into the living area.
+func exterior_piece(index: int, width: float) -> Rect2:
+	if width <= 0. or index < 0 or index >= mini(MAX_PIECES, exterior_pieces_xz.size()):
+		return Rect2()
+	var rect := exterior_pieces_xz[index]
+	var roof := Rect2(cover.position.x, cover.position.z, cover.size.x, cover.size.z)
+	var wall := roof if exterior_wall_xz == Rect2() else exterior_wall_xz
+	if not rect.is_finite() or not rect.has_area() or not roof.encloses(rect) or wall.grow(-width).intersects(rect):
+		return Rect2()
+	return rect
+
+
+func has_piece(xz: Vector2, width: float) -> bool:
+	for i in mini(MAX_PIECES, exterior_pieces_xz.size()):
+		if exterior_piece(i, width).has_point(xz):
+			return true
+	return false
+
+
 func stair_mask() -> Vector4:
 	var rect := stair_opening_xz
 	if not rect.has_area() or not rect.is_finite() or wall_width() == 0.:
@@ -79,7 +103,7 @@ func cap_height(point: Vector3) -> float:
 		return INF
 	var width := wall_width()
 	if width > 0.:
-		if _in_wall(point, width):
+		if _in_wall(point, width) or has_piece(Vector2(point.x, point.z), width):
 			return interior.position.y
 		if stair_opening_xz.has_point(Vector2(point.x, point.z)):
 			return cover.position.y + 1.
