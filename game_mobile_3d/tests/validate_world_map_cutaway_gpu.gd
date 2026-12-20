@@ -522,6 +522,19 @@ func run() -> void:
 					failures.append("Shell shadow %s mode %d hole=%s got %.4f" % [shell_surface.shader.resource_path, mode, hole, shadow_sample])
 			shell_surface.set_shader_parameter("source_atlas", null)
 			shell_surface.set_shader_parameter("cutout", 0.)
+		# With the house fade cleared, hide only the top of an interior
+		# ladder. Its shadow must still land on the same white floor.
+		grid.update_cutaway(feet, camera.position, false)
+		fade_atlas.set_shader_parameter("interior_trim_y", Vector2(-2., -1.))
+		panel.set_instance_shader_parameter(&"interior_sightline", Vector4(centre.x, centre.y, centre.z, 1.))
+		for i in 5:
+			await RenderingServer.frame_post_draw
+		var rung_shadow := vp.get_texture().get_image().get_pixel(64, 64).r
+		cases += 1
+		if not is_finite(rung_shadow) or rung_shadow > .025:
+			failures.append("Trim lost shadow in mode %d, got %.4f" % [mode, rung_shadow])
+		panel.set_instance_shader_parameter(&"interior_sightline", Vector4.ZERO)
+		fade_atlas.set_shader_parameter("interior_trim_y", Vector2.ZERO)
 		sun.free()
 		floor_tile.free()
 		# Facing the white background, an unlit black cap must replace exactly
