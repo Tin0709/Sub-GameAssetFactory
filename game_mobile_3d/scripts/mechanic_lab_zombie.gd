@@ -1284,7 +1284,7 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 				and (offscreen_pursuit or (_is_background_loop(clip, false) and animation.get_playing_speed() == 1.0)):
 			# Patrol and pursuit both need the contact pose on the actual
 			# footfall tick, even if the camera moves before the next batch.
-			if not _background_pose_tick() and (not play_steps \
+			if not _background_pose_tick() and (state == IDLE or not step_audio.has_connections() \
 					or not _walk_step_due(clip, delta + _background_pose_seconds)):
 				if _background_pose_seconds == 0.0:
 					get_parent().defer_zombie_pose(self)
@@ -2760,6 +2760,12 @@ func _swap_alert_loop(clip: StringName) -> void:
 	animation.seek(phase)
 
 func _play_transition(clip: StringName, blend: float, speed := 1.0) -> void:
+	if _background_sample_seconds > 0.0 and _prior_loop_clip != &"" and animation.current_animation == _prior_loop_clip:
+		# A lethal hit on the first blended tick needs the outgoing pose.
+		# The controller may already have turned or moved since that step.
+		flush_lab_background_pose()
+		ragdoll.sample(_background_sample_seconds, false, _prior_loop_world)
+		_background_sample_seconds = 0.0
 	# Restore all outgoing channels for the blend into MD2 or another A&S
 	# motion. Stay on the full clip past the longest blend before switching.
 	if animation.current_animation == ActionsStuff.ALERT_SETTLED:

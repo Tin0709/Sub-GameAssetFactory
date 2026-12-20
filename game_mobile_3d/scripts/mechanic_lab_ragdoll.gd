@@ -1476,10 +1476,9 @@ func _flush_crowd_poses() -> void:
 		current[name] = pose
 	_pending_poses = 0
 
-func sample(delta: float, held_pose := false) -> void:
+func sample(delta: float, held_pose := false, world_pose: Transform3D = skeleton.global_transform) -> void:
 	if _pending_poses:
 		_flush_crowd_poses()
-	var world_pose := skeleton.global_transform
 	sample_delta = delta
 	if held_pose and sample_count > 0 and _sampled_skeleton_transform == world_pose:
 		# A held pose still advances the history clock. Keep the buffers distinct
