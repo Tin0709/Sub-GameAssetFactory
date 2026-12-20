@@ -83,6 +83,66 @@ func check_sabre_sliding_down_one_wall() -> void:
 	lab.free()
 
 
+func check_sabre_braced_finisher() -> void:
+	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player.scripted_input = true
+	await ticks(12)
+	check(lab._select_arena_layout(2), "The Sabre brace fixture needs the stone corner")
+	# Reproduce the walking pose from the corner matrix at the default 60 Hz.
+	var point := Vector3(-2.852384567261, 0.01, -3.384919166565)
+	var direction := Vector3(-0.253508865833, 0, -0.967333078384)
+	var yaw := 1.204375028610
+	var phase := 0.960278630257
+	var group = lab.get_node("Zombies")
+	group._spawn_at(point, lab.player.global_position, lab.player, lab.get_node("CombatEffects"), false)
+	var zombie = group.get_child(0)
+	zombie.set_physics_process(false)
+	zombie.rotation.y = yaw
+	zombie.reset_physics_interpolation()
+	var clip: StringName = Zombie.WALK_CLIPS[2]
+	zombie.animation.stop()
+	zombie.ragdoll.skeleton.reset_bone_poses()
+	zombie.animation.play(clip, 0.0)
+	zombie.animation.advance(0.0)
+	zombie.animation.seek(phase * zombie.animation.get_animation(clip).length, true)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	zombie.ragdoll.sample(1.0 / 60.0)
+	zombie._death_rng.seed = 445
+	await physics_frame
+	zombie.take_hit(100, direction, Vector2.ZERO, 0.0, 800.0, Zombie.DeathStrike.SABRE_FINISHER)
+	zombie.set_physics_process(true)
+	var height := INF
+	var gap := 0.0
+	var overlap := 0.0
+	var grip: float = zombie.ragdoll.bodies["Leg.L"].friction
+	var released := -1
+	var landed := false
+	for tick in 71:
+		await physics_frame
+		if not zombie.ragdoll.running:
+			continue
+		var leg: PhysicalBone3D = zombie.ragdoll.bodies["Leg.L"]
+		if tick == 1:
+			grip = leg.friction
+		if tick > 1 and released == -1 and leg.friction < grip:
+			released = tick
+		if tick >= 22:
+			gap = maxf(gap, zombie.ragdoll.max_anchor_error())
+			overlap = maxf(overlap, -zombie.ragdoll.minimum_corner_y())
+		height = zombie.ragdoll.bodies.Chest.global_position.y
+		landed = zombie._corpse_landed
+	print("SABRE_BRACE height=", height, " released=", released, " gap=", gap, " overlap=", overlap, " landed=", landed)
+	check(released >= 22 and released <= 42, "Release only after sustained support and before the fade")
+	check(landed and height < 0.50, "The torso tips off the wall before despawn")
+	check(gap < 0.08 and overlap < 0.013, "The fall preserves the anchors and floor clearance")
+	check(is_equal_approx(zombie.ragdoll.bodies["Leg.L"].friction, grip), "The legs regain their original grip")
+	lab.free()
+
+
 func run() -> void:
 	await check_sabre_sliding_down_one_wall()
+	await check_sabre_braced_finisher()
 	quit(0 if failures.is_empty() else 1)
