@@ -553,10 +553,13 @@ def main():
                     from .graphics.house_reveal import house_regions
                 else:
                     from graphics.house_reveal import house_regions
+                warnings = []
                 try:
-                    houses = house_regions(runtime, args.house)
+                    houses = house_regions(runtime, args.house, warnings)
                 except ValueError as error:
                     parser.error(str(error))
+                if warnings:
+                    scene_info["house_warnings"] = warnings
                 scene_info["houses"] = args.house
                 scene_info["roof_reveal_regions"] = houses
             if args.stone_shelf:

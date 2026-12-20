@@ -237,7 +237,9 @@ class ImportWorldMapTests(unittest.TestCase):
                 "border": {"source_min": low, "source_max": high}, "offset": [-14, -8, -23],
                 "palette": [importer.map_state(state("stone"))], "cells": cells}
         box = [10, 3, 20, 9, 8, 7]
-        levels = house_regions(data, [box])
+        warnings = []
+        levels = house_regions(data, [box], warnings)
+        self.assertEqual(warnings[0]["world_xz"], [(0, -3)])
         self.assertEqual([r["interior"] for r in levels], [(-4, -5, -3, 9, 3, 7), (-4, -1, -3, 9, 3, 7)])
         self.assertEqual(levels[0]["stair_opening_xz"], (-2, 0, 4, 1))
         self.assertEqual(levels[1]["cover"], (-4, 2, -3, 9, 1, 7))

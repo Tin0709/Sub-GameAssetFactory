@@ -41,7 +41,7 @@ def _stairs(gap, below, inner):
     return _rect(opening)
 
 
-def _floors(box, full, occupied):
+def _floors(box, full, occupied, warnings):
     x, base, z, width, height, depth = box
     end = base + height
     footprint = _area((x, z, width, depth))
@@ -58,6 +58,13 @@ def _floors(box, full, occupied):
     openings = ring - occupied[base] - occupied[base + 1]
     if len(ring & layers[base]) < len(ring) * .6 or not openings:
         raise ValueError("missing exterior wall or two-block doorway")
+    low_openings = openings & occupied[base + 2]
+    if low_openings and warnings is not None:
+        warnings.append({
+            "message": "Low wall openings. Test clearance with the player collider before relying on these doors.",
+            "world_xz": sorted(low_openings),
+            "standing_y": base,
+        })
     roof = next((y for y in range(base + 2, end) if building <= layers[y]), None)
     if roof is None:
         raise ValueError("missing continuous roof inside the selected box")
@@ -89,7 +96,7 @@ def _floors(box, full, occupied):
     return levels
 
 
-def house_regions(runtime, boxes):
+def house_regions(runtime, boxes, warnings=None):
     """Convert [min x, standing y, min z, width, height, depth] from source cells."""
     if not boxes:
         return []
@@ -118,7 +125,7 @@ def house_regions(runtime, boxes):
             if claimed & footprint:
                 raise ValueError("overlapping house footprints")
             claimed.update(footprint)
-            regions.extend(_floors(box, full, occupied))
+            regions.extend(_floors(box, full, occupied, warnings))
         except ValueError as error:
             raise ValueError(f"--house #{number}: {error}") from error
     return regions
