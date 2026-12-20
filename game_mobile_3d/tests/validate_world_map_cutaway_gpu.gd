@@ -541,16 +541,16 @@ func run() -> void:
 		late.render_priority = 1
 		sibling.material_override = late
 		sibling.basis = panel.basis
-		for probe: Array in [[-1., false, 0.], [-1., true, .75], [1., false, .75]]:
+		for probe: Array in [[-1., false, Vector2.ZERO], [-1., true, Vector2(.25, 1.)], [1., false, Vector2(0., .75)]]:
 			sibling.position = panel.position + axis * float(probe[0])
 			grid.update_cutaway(feet, camera.position, probe[1], 0.)
 			for i in 4:
 				await RenderingServer.frame_post_draw
-			var green := vp.get_texture().get_image().get_pixel(64, 64).g
+			var pixel := vp.get_texture().get_image().get_pixel(64, 64)
+			var rg := Vector2(pixel.r, pixel.g)
 			cases += 1
-			var expected := 1. if probe[1] else float(probe[2])
-			if not is_finite(green) or absf(green - expected) > .035:
-				failures.append("Door depth mode %d probe %s got %.4f" % [mode, probe, green])
+			if not rg.is_finite() or rg.distance_to(probe[2]) > .035:
+				failures.append("Door depth mode %d probe %s got %s" % [mode, probe, rg])
 		sibling.hide()
 		grid.update_cutaway(feet, camera.position, true, 0.)
 		grid.reset_cutaway_materials()
