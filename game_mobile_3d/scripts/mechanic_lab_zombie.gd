@@ -1495,17 +1495,20 @@ func set_lab_sight_percent(percent: int) -> void:
 func investigate_shot(origin: Vector3) -> void:
 	# Lab rule: a hit gives the victim a direction to investigate, not sight.
 	# Remember the launch point on our plane, never the shooter's new position.
-	if not is_instance_valid(_corpse_floor) or _target_visible or not origin.is_finite() \
+	if health <= 0 or not is_instance_valid(_corpse_floor) or _target_visible or not origin.is_finite() \
 			or not is_instance_valid(target) or target.get("is_dead") == true:
 		return
 	origin.y = global_position.y
 	if origin.is_equal_approx(global_position):
 		return
+	_sight_state_seconds = 0.0
+	# A burst from the same place refreshes memory without restarting a detour.
+	if _target_aggressive and origin.distance_squared_to(_last_seen_position) <= WALK_DESTINATION_MOVE_DISTANCE_SQUARED:
+		return
 	var newly_alerted := not _target_aggressive
 	_target_aggressive = true
 	_last_seen_position = origin
 	_last_seen_travel = Vector3.ZERO
-	_sight_state_seconds = 0.0
 	_reset_roam()
 	_sighting_probe_attempted = true
 	if newly_alerted and is_mossy:
