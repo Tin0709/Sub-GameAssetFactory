@@ -837,7 +837,7 @@ func replay_pursuit_pose(baby: bool, actions: bool, narrow: bool) -> Dictionary:
 		actor.take_hit(actor.health, Vector3.FORWARD)
 		hit_used_current_pose = sample_age > 0.0 and actor._background_pose_seconds == 0.0 \
 			and actor.ragdoll.sample_count > samples and actor.health == 0 \
-			and is_equal_approx(actor.ragdoll.sample_delta, sample_age)
+			and is_equal_approx(actor.ragdoll.sample_delta, actor.get_physics_process_delta_time())
 	else:
 		poses.append(pursuit_bone_poses(actor))
 		for tick in 4:
