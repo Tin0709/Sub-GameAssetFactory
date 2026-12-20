@@ -17,11 +17,20 @@ func run() -> void:
 	last_frame_us = phase_started_us - 5000
 	ProfiledZombie.living_us = 220
 	ProfiledZombie.collision_us = 55
+	ProfiledZombie.movement_steps = 1
+	ProfiledZombie.movement_us = 55
+	ProfiledZombie.slide_limit_steps = 1
+	ProfiledZombie.slide_limit_us = 55
+	ProfiledZombie.blocker_us = 8
+	ProfiledZombie.rebound_us = 3
+	ProfiledZombie.floor_recovery_us = 6
 	ProfiledZombie.record_retry(2, 29, Vector3.ZERO, Vector3.BACK, true)
 	ProfiledZombie.record_retry(1, 12, Vector3.ZERO, Vector3.BACK, false)
 	sample_physics_tail()
 	ProfiledZombie.living_us = 185
 	ProfiledZombie.collision_us = 20
+	ProfiledZombie.movement_steps += 1
+	ProfiledZombie.movement_us += 20
 	ProfiledZombie.record_retry(2, 14, Vector3.BACK * 0.002, Vector3.BACK, true)
 	sample_step()
 	sample_frame()
@@ -29,6 +38,10 @@ func run() -> void:
 	var movement := FRAME_TRACE_COLUMNS.find("collision_us")
 	if frame_trace_values[living] != 405 or frame_trace_values[movement] != 75:
 		failures.append("Sum profile counters from both ticks once")
+	var steps := ProfiledZombie.movement_counts()
+	if steps.steps != 2 or steps.total_us != 75 or steps.remaining_us != 58 \
+			or steps.at_slide_limit != 1 or steps.at_slide_limit_us != 55:
+		failures.append("Keep slide-limit steps as a subset of the phase movement total")
 	var retries := FRAME_TRACE_COLUMNS.find("retry_attempts")
 	var retry_cost := FRAME_TRACE_COLUMNS.find("retry_motion_us")
 	var pinned := FRAME_TRACE_COLUMNS.find("retry_pinned_us")
@@ -60,6 +73,10 @@ func run() -> void:
 		failures.append("No actor cost can carry across a phase change")
 	if frame_trace_values[next_row + pinned] != 0 or ProfiledZombie.retry_counts().pair.motion_us != 0:
 		failures.append("Clear retry times between phases")
+	for value in ProfiledZombie.movement_counts().values():
+		if value != 0:
+			failures.append("Clear movement totals and slide-limit counters between phases")
+			break
 	ai_profile = false
 	sample_frame()
 	if frame_trace_values[2 * next_row + living] != -1 or frame_trace_values[2 * next_row + pinned] != -1:
