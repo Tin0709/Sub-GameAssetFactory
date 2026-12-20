@@ -26,6 +26,10 @@ void fragment() {
 	float opening = 0.0;
 	if (!IN_SHADOW_PASS) {
 		opening = building_opening;
+		if (interior_sightline.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {
+			vec3 point = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+			opening = max(opening, gaf_interior_view(point, INV_VIEW_MATRIX[2].xyz));
+		}
 		if (building_sightline.w > 0.0 && PROJECTION_MATRIX[3][3] > 0.5) {
 			vec3 travel = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - building_sightline.xyz;
 			vec3 axis = INV_VIEW_MATRIX[2].xyz;
