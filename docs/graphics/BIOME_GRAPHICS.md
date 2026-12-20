@@ -748,6 +748,17 @@ Ví dụ với sàn ở Y = 0 và Y = 4, trần ở Y = 3 và Y = 7, đỉnh má
 
 Kiểm lúc đi vào, quay đầu ở cửa, nhảy trên bậc, đổi tầng, zoom và thoát ra. Theo dõi chân, cạnh bậc cuối, bóng đổ và các công trình bên cạnh. Dùng góc rộng để kiểm tra cả tường khuất sau nhân vật. Nếu nhà có mái đua lớn, tường không đều, đồ đạc lấn vào vành ngoài hoặc chung vách, kiểm tra phạm vi từng vùng trước khi bật. Tránh mở rộng hộp sang nhà bên cạnh.
 
+### Nhà chữ L có hai cánh
+
+Chia mặt bằng thành hai hình chữ nhật theo mép block. Dùng hai **Roof Reveal Regions** riêng cho mỗi tầng. Trên từng vùng, đặt **Interior**, **Cover**, bật **Reveal Whole Section**, đặt **Exterior Wall Width** và nhập cùng tên **Wing Pair** cho hai cánh, ví dụ `east_house`. Chọn tên khác cho nhà bên cạnh. Hệ thống ghép theo tên và cao độ đáy Interior nên có thể dùng lại tên đó ở tầng trên.
+
+- Nhìn từ trên xuống, hai hình **Cover** phải chạm dọc một đoạn cạnh và không chồng diện tích. Đặt hai vùng **Interior** giáp nhau ở lối thông, tránh để khoảng trống khiến nhân vật bị coi là ra ngoài. Không dùng hộp lớn trùm lên sân. Giữ ghế và đồ đạc ở lối thông ngoài dải tường của mỗi cánh.
+- Ví dụ tầng trệt gồm cánh chính có **Cover** từ (−9, 3, −5) với kích thước (18, 7, 10) và cánh phụ từ (1, 3, 5) với kích thước (8, 7, 7). Hai cánh gặp nhau ở Z = 5. Đặt đáy **Interior** ở Y = 0 trên cả hai. Ở tầng trên dùng đáy **Interior** tại Y = 4 và **Cover** từ Y = 7 đến 10. Chỉ khai báo **Stair Opening XZ** trên cánh có thang.
+- Khi vào từ bất kỳ cánh nào, cả hai mở theo **Exterior Fade Seconds** của vùng đứng trước trong danh sách. Khi đi ngang lối thông, độ mở được giữ liên tục. Khi lên tầng, cả hai phần sàn của tầng đến hiện cùng nhau. Mỗi cánh vẫn nhận diện cửa, cột, đèn và lối ra của riêng nó.
+- Chỉ ghép đúng hai vùng mỗi tên trên một cao độ. Nếu thiếu cánh, có hơn hai vùng, hình hộp chồng nhau, chỉ chạm góc hoặc không có dải tường hợp lệ, hai vùng hoạt động riêng và Godot ghi cảnh báo. Mỗi cánh chiếm một trong bốn vùng shader. Khi chuyển qua nhiều công trình rất nhanh, hệ thống ưu tiên tầng vừa vào và giữ đồng bộ cả cặp.
+- Nạp lại scene sau khi cấu hình để dựng các mặt tiếp giáp. Không cần bake ánh sáng hoặc thay shader. Thử vào từ hai phía, chạy qua lối thông, quay đầu giữa thang và đứng ngoài sân. Kiểm tra nhà cạnh sân, bóng, đèn và mặt bậc từ cả hai hướng.
+
+
 ### Cửa chuyển động và phụ kiện rời
 
 Khi nhập map, giữ cánh cửa trong rig có sẵn. Trong **Roof Reveal Regions**, bật **Reveal Whole Section** và thêm đường dẫn tương đối từ node bản đồ đến từng **MeshInstance3D** vào **Exterior Mesh Paths**. Ví dụ với một cửa hai cánh dùng chung khung xương, chọn `Gates/Front/Skeleton3D/Door`. Với hai mesh riêng, thêm cả hai. Khai báo trên mọi tầng mà cửa cần ẩn. Không chọn cả rig, đèn chiếu, collider hay nền nhà. Cửa xoay ra ngoài phạm vi tường vẫn thuộc căn nhà đã chọn.
