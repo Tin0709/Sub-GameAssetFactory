@@ -614,6 +614,13 @@ func run() -> void:
 					if not is_finite(panel_r) or absf(panel_r - probe[1]) > .025:
 						failures.append("Door trace mode %d at %s got %.4f" % [mode, probe[0], panel_r])
 				partition.set_shader_parameter("interior_panel_y", Vector2(-2., -.04))
+				grid.shell_meshes.follow_sightlines({}, centre - Vector3.UP * .69)
+				for i in 4:
+					await RenderingServer.frame_post_draw
+				var eye_r := vp.get_texture().get_image().get_pixel(64, 64).r
+				cases += 1
+				if not is_finite(eye_r) or absf(eye_r - .9) > .025:
+					failures.append("Door rail covered the face in mode %d" % mode)
 				grid.shell_meshes.sync([room, upstairs], [.8, .2])
 				grid.shell_meshes.follow_sightlines({}, centre)
 				for i in 4:

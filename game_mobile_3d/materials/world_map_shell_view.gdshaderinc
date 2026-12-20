@@ -22,7 +22,11 @@ float gaf_shell_view(vec3 point, vec3 axis) {
 			// Keep the top rail legible across the opening, with a lighter
 			// trace over the torso. Never reduce another storey's full fade.
 			float rail = smoothstep(0.915, 0.98, panel_height);
-			local_opening *= 1.0 - interior_panel_trace * mix(0.2, 1.0, rail);
+			// Close to the hinge, the rail can line up with the eyes.
+			vec3 head = point - interior_sightline.xyz - vec3(0.0, 0.69, 0.0);
+			vec3 gap = head - axis * dot(head, axis);
+			float trace = smoothstep(0.0625, 0.2304, dot(gap, gap));
+			local_opening *= 1.0 - interior_panel_trace * trace * mix(0.2, 1.0, rail);
 		}
 #endif
 		opening = max(opening, local_opening);
