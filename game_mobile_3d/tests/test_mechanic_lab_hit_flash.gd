@@ -1748,6 +1748,15 @@ func check_direct_damage_number_small_view() -> void:
 	numbers.present(1.0 / 60.0)
 	check(close_direct.glyph_scale == 1.0 and direct.glyph_scale == birth_scale,
 		"Close hits use the regular size while numbers in flight keep their birth scale")
+	camera.size = 30.0
+	numbers._numbers.clear()
+	for value in [10, 11, 12]:
+		numbers.add_number(value, Vector3(0, 0, -4), Vector3.ZERO)
+	numbers.add_number(13, Vector3(3, 0, -4), Vector3.ZERO)
+	for sample in 8:
+		numbers.present(0.0 if sample == 0 else 1.0 / 60.0)
+		check(damage_number_overlaps(damage_number_rectangles(numbers, camera)) == 0,
+			"Enlarged direct hits stay separate through the pop at far zoom (sample %d)" % sample)
 	viewport.free()
 
 
