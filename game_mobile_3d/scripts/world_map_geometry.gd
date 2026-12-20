@@ -480,26 +480,54 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: 
 func _collect_roof_caps(batches: Dictionary, cell: Vector3i, entry: Dictionary, placement: Vector3) -> void:
 	var top := placement + Vector3.UP * float(entry.height)
 	var above := Vector3i(cell.x, roundi((top.y - _offset.y) * 2.), cell.z)
-	if not _occupied_halves.has(above):
-		return
 	var point := to_global(top)
+	var closed_top := _occupied_halves.has(above)
 	for region in roof_regions:
-		if region == null or absf(point.y - region.cap_height(point)) > .1:
+		if region == null:
 			continue
-		if not region.reveal_bounds().grow(.1).has_point(point):
+		if closed_top and absf(point.y - region.cap_height(point)) <= .1 and region.reveal_bounds().grow(.1).has_point(point):
+			_add_cap(batches, region, entry, placement, Vector3i.UP, "whole")
+		if region.stair_opening_xz.has_area() and region.wall_width() > 0.:
+			_collect_stair_sides(batches, region, entry, placement, above, point)
+
+
+# Final steps share side faces with the slab above the room. Reconstruct
+# just the covered halves on the edge of the stairwell when that slab fades.
+func _collect_stair_sides(batches: Dictionary, region: RoofRevealRegion, entry: Dictionary,
+		placement: Vector3, above: Vector3i, top: Vector3) -> void:
+	var bottom := top.y - float(entry.height)
+	if bottom < region.cover.position.y - EPSILON or top.y > region.cover.position.y + 1. + EPSILON:
+		return
+	var xz := Vector2(top.x, top.z)
+	if not region.stair_opening_xz.has_point(xz):
+		return
+	var full := float(entry.height) > .5
+	var base := above - Vector3i.UP * (2 if full else 1)
+	for side in [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
+		var neighbour := xz + Vector2(side.x, side.z)
+		if region.stair_opening_xz.has_point(neighbour) or not region.cover.has_point(Vector3(neighbour.x, bottom + .25, neighbour.y)):
 			continue
-		if not batches.has(region):
-			batches[region] = {}
-		var batch: Dictionary = batches[region]
-		for surface: Dictionary in _terrain_sources[entry.kind]:
-			if not surface.faces.has(Vector3i.UP):
-				continue
-			if not batch.has(surface.material):
-				var st := SurfaceTool.new()
-				st.begin(Mesh.PRIMITIVE_TRIANGLES)
-				st.set_material(surface.material)
-				batch[surface.material] = st
-			_emit_triangles(batch[surface.material], surface.faces[Vector3i.UP].whole, placement, false)
+		var lower := _occupied_halves.has(base + side)
+		var upper := full and _occupied_halves.has(base + side + Vector3i.UP)
+		if lower or upper:
+			var part := "whole" if not full or (lower and upper) else ("lower" if lower else "upper")
+			_add_cap(batches, region, entry, placement, side, part)
+
+
+func _add_cap(batches: Dictionary, region: RoofRevealRegion, entry: Dictionary, placement: Vector3,
+		direction: Vector3i, part: String) -> void:
+	if not batches.has(region):
+		batches[region] = {}
+	var batch: Dictionary = batches[region]
+	for surface: Dictionary in _terrain_sources[entry.kind]:
+		if not surface.faces.has(direction):
+			continue
+		if not batch.has(surface.material):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.set_material(surface.material)
+			batch[surface.material] = st
+		_emit_triangles(batch[surface.material], surface.faces[direction][part], placement, false)
 
 
 func _finish_roof_caps(batches: Dictionary) -> void:
@@ -890,6 +918,8 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 		var stairs := _rooms[i].stair_mask() if width > 0. else Vector4.ZERO
 		if stairs != _stairs[i] or low != _lows[i] or high != _highs[i] or whole != _whole_sections[i] \
 				or width != _wall_widths[i] or floor_y != _wall_floors[i]:
+			if width > 0. and roof_caps.has(_rooms[i]):
+				roof_caps[_rooms[i]].set_instance_shader_parameter(&"shell_cap_weight", low.w)
 			_stairs[i] = stairs
 			_wall_widths[i] = width
 			_wall_floors[i] = floor_y

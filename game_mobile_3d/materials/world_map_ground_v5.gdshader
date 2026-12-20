@@ -101,6 +101,7 @@ void vertex() {
 #ifdef GAF_ROOF_CAP
 #include "res://materials/world_map_player_opening.gdshaderinc"
 uniform vec4 cliff_opening = vec4(0.0);
+instance uniform float shell_cap_weight = 1.0;
 #endif
 
 void fragment() {
@@ -108,7 +109,7 @@ void fragment() {
 	// Keep depth on support tops. The map's MSAA resolves the edge
 	// without the screen-space stipple used on leaves.
 	float opening = gaf_player_opening(surface_world - cliff_opening.xyz, INV_VIEW_MATRIX[2].xyz);
-	ALPHA = 1.0 - opening * cliff_opening.w;
+	ALPHA = shell_cap_weight * (1.0 - opening * cliff_opening.w);
 	ALPHA_SCISSOR_THRESHOLD = 0.01;
 #endif
 #ifdef GAF_WORLD_GROUND_BOUNCE
