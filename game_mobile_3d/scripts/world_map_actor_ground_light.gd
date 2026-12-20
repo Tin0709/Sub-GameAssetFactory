@@ -60,6 +60,7 @@ var _skin_base := INF
 var _face_sky := Vector4.ZERO
 var _face_bound := Vector4.ZERO
 var _cover_strength := 0.
+var _use_interior_cover := false
 var _cover_origin := Vector3.INF
 var _cover_target := 0.
 var _cover := 0.
@@ -143,7 +144,8 @@ func set_skin_gain(value: float) -> void:
 
 # Share the biome's daylight window, quality gate and sun return slider.
 # Use sky luminance for a broad neutral return on backlit face planes.
-func set_face_sky(weight: float, cover_strength := 0.) -> void:
+func set_face_sky(weight: float, cover_strength := 0., use_interior_cover := false) -> void:
+	_use_interior_cover = use_interior_cover
 	_face_sky = _sample_face_sky(weight)
 	_cover_strength = clampf(cover_strength, 0., 1.) if is_finite(cover_strength) else 0.
 	if not _skin_materials.is_empty():
@@ -203,7 +205,9 @@ func _sync_skin_return() -> void:
 	if face.w > 0. and _cover_strength > 0.:
 		if not _cover_origin.is_finite():
 			_update_face_cover(_world.player.global_position, 0.)
-		face.w *= 1. - _cover * _cover_strength
+		# A ceiling represented by both blocks and a mesh counts only once.
+		var cover := maxf(_cover, _world.geometry.interior_sky_cover) if _use_interior_cover else _cover
+		face.w *= 1. - cover * _cover_strength
 	var amount := Vector3.ZERO
 	if _skin_gain > 0. and _player_pool_gain > 0. and is_instance_valid(_player_pool) and _player_pool.visible:
 		var lamp := _player_pool.light_color.srgb_to_linear()

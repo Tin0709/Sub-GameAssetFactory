@@ -768,6 +768,7 @@ const ROOF_LOW := [&"roof_min", &"outgoing_roof_min", &"third_roof_min", &"fourt
 const ROOF_HIGH := [&"roof_max", &"outgoing_roof_max", &"third_roof_max", &"fourth_roof_max"]
 signal interior_reflection_changed
 var interior_reflection := Vector3.ZERO
+var interior_sky_cover := 0.
 var _rooms: Array[RoofRevealRegion] = []
 var _weights: Array[float] = []
 # One fade per floor, one shader slot per rectangular wing. Reuse the
@@ -1571,10 +1572,17 @@ func _sync_roof_receivers() -> void:
 	# The two wings of an L-shaped house share a single floor weight.
 	# Sum floor transitions, not individual shell sections or meshes.
 	var reflected := Vector3.ZERO
+	interior_sky_cover = 0.
 	for i in _rooms.size():
 		if _rooms[i].reflects_interior():
 			var tint := _rooms[i].interior_reflectance.clamp().srgb_to_linear()
 			reflected += Vector3(tint.r, tint.g, tint.b) * _weights[i]
+			# Placed meshes are absent from the voxel sky probes. Reuse the
+			# smooth floor handoff even when the camera has hidden the roof.
+			var cover := _rooms[i].interior_sky_cover
+			if _rooms[i].building_id != 0 and is_finite(cover):
+				interior_sky_cover += clampf(cover, 0., 1.) * _weights[i]
+	interior_sky_cover = clampf(interior_sky_cover, 0., 1.)
 	if reflected != interior_reflection:
 		interior_reflection = reflected
 		interior_reflection_changed.emit()

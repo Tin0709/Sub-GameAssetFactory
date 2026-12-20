@@ -8,6 +8,9 @@ var building_id := 0
 ## Average diffuse colour of the floor and nearby walls, in sRGB. Black
 ## disables reflected light on this floor. Paired wings use the first tint.
 @export_color_no_alpha var interior_reflectance := Color(.98, .91, .84)
+## Fraction of sky hidden by a placed mesh room. Reduce for open roofs.
+## Only affects the backlit face fill while interior daylight is active.
+@export_range(0., 1., .05) var interior_sky_cover := 1.
 ## Extra trigger footprints for a recessed doorway or an irregular floor.
 ## X, Z, width, depth in world metres. Share Interior's height and the same
 ## shell. Keep each inside Cover. These never enlarge the rendering masks.

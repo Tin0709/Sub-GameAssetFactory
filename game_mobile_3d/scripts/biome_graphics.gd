@@ -1343,7 +1343,8 @@ func _refresh_face_sky() -> void:
 	else:
 		_follow_interior()
 	if _actor_ground_light != null and _world.player.get("primary_ready") == true:
-		_actor_ground_light.set_face_sky(_profile.survivor_sky_wrap, _profile.survivor_sky_cover)
+		_actor_ground_light.set_face_sky(_profile.survivor_sky_wrap, _profile.survivor_sky_cover,
+			_interior_return != Vector3.ZERO)
 
 
 func refresh_actor_ground_settings() -> void:
