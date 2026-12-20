@@ -11,9 +11,8 @@ var _last: Dictionary[int, float] = {}
 
 func clear() -> void:
 	for id in _last:
-		var mesh := instance_from_id(id) as MeshInstance3D
-		if is_instance_valid(mesh):
-			mesh.set_instance_shader_parameter(OPENING, 0.)
+		if is_instance_id_valid(id):
+			instance_from_id(id).set_instance_shader_parameter(OPENING, 0.)
 	_last.clear()
 	_members.clear()
 	materials.clear()
@@ -45,10 +44,13 @@ func _compatible(mesh: MeshInstance3D) -> bool:
 		var source := mesh.get_active_material(i) as ShaderMaterial
 		if source == null or source.shader == null or source.next_pass != null:
 			return false
-		var code := source.shader.code
-		if not code.contains("world_map_shell_mesh.gdshaderinc") and not code.contains("instance uniform float building_opening"):
+		# Godot exposes the union of instance parameters on a mesh. For a
+		# multi-surface asset require the same shader on every surface.
+		if not sources.is_empty() and source.shader != sources[0].shader:
 			return false
 		sources.append(source)
+	if not mesh.get("instance_shader_parameters/building_opening") is float:
+		return false
 	for source in sources:
 		if not materials.has(source):
 			materials.append(source)
