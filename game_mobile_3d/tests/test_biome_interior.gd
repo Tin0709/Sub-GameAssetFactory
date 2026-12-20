@@ -28,12 +28,22 @@ func run() -> void:
 	check(Meadow.interior_actor_return(22., Vector3.ZERO, 1.) == Vector3.ZERO, "no sky")
 	check(Meadow.interior_actor_return(22., Vector3.INF, 1.) == Vector3.ZERO, "invalid sky")
 	check(Woodland.interior_actor_return(22., sky, 1.) == Vector3.ZERO, "preserve lamp biome")
+	for hour in [0., 5.5, 9.75, 12., 14.25, 18.75, 19.5, 24.]:
+		check(Woodland.interior_actor_return(hour, sky, 1.).is_zero_approx(), "daylight off %s" % hour)
+	for hour in [7., 16.5]:
+		var day := Woodland.interior_actor_return(hour, sky, 1.)
+		check(day.z > day.x and day.x > 0. and day.z <= .073, "daylight %s" % hour)
+		check(Woodland.interior_actor_return(hour, sky, 0.) == Vector3.ZERO, "daylight slider %s" % hour)
 	var prev := Meadow.interior_actor_return(0., sky, 1.)
 	var peak := 0.
+	var previous_day := Woodland.interior_actor_return(0., sky, 1.)
 	for minute in range(1, 1441):
 		var value := Meadow.interior_actor_return(minute / 60., sky, 1.)
 		peak = maxf(peak, prev.distance_to(value))
 		prev = value
+		var day := Woodland.interior_actor_return(minute / 60., sky, 1.)
+		peak = maxf(peak, previous_day.distance_to(day))
+		previous_day = day
 	check(peak < .005, "curve continuity")
 	var room := Region.new()
 	room.interior = AABB(Vector3(700, 0, 800), Vector3(4, 3, 4))
@@ -53,7 +63,10 @@ func run() -> void:
 func exercise(room: Region) -> void:
 	var w = Map.instantiate()
 	w.biome_graphics = Meadow
+	room.building_id = 1
 	var upstairs := room.duplicate() as Region
+	upstairs.building_id = 1
+	upstairs.interior_sky_cover = .35
 	upstairs.interior.position.y = 4.
 	upstairs.cover.position.y = 7.
 	upstairs.interior_reflectance = Color(.6, .8, 1.)
@@ -77,12 +90,15 @@ func exercise(room: Region) -> void:
 		check(w.look._night_return == Vector3.ZERO, "yard %d" % q)
 		g.update_cutaway(foot, eye, true, 1., room.exterior_fade_seconds * .5)
 		var half: Vector3 = w.look._night_return
+		check(is_equal_approx(g.interior_sky_cover, .5), "half cover %d" % q)
 		check(half.x > half.z and half.z > 0., "floor colour %d" % q)
 		g.update_cutaway(foot, eye)
 		var full: Vector3 = w.look._night_return
+		check(g.interior_sky_cover == 1., "room cover %d" % q)
 		check(full.is_equal_approx(half * 2.), "entry %d" % q)
 		g.update_cutaway(foot + Vector3.UP * 4., eye)
 		var loft: Vector3 = w.look._night_return
+		check(is_equal_approx(g.interior_sky_cover, .35), "loft cover %d" % q)
 		check(loft.z > loft.x and loft.y == full.y, "floor change %d" % q)
 		g.update_cutaway(foot, eye)
 		check(c._actor_ground_slider.editable, "actor slider %d" % q)
@@ -95,10 +111,14 @@ func exercise(room: Region) -> void:
 			check((w.look._night_return != Vector3.ZERO) == (h > 16.5), "hour %s quality %d" % [h, q])
 		g.update_cutaway(outside, eye, false)
 		check(w.look._night_return == Vector3.ZERO, "exit %d" % q)
+		check(g.interior_sky_cover == 0., "exit sky %d" % q)
 	c.set_quality(Graphics.Quality.FULL)
 	g.update_cutaway(foot, eye)
 	c.set_profile(Woodland)
 	check(w.look._night_return == Vector3.ZERO, "release on biome switch")
+	for h in [7., 12., 16.5, 19.5, 22.]:
+		s.set_hour(h)
+		check((w.look._night_return != Vector3.ZERO) == (h == 7. or h == 16.5), "woodland hour %s" % h)
 	c.set_profile(Meadow)
 	check(w.look._night_return != Vector3.ZERO, "restore in place")
 	w.set_review_view("overview")
