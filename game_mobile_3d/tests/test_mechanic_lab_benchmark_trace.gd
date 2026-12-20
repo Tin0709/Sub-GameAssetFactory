@@ -1,6 +1,10 @@
 extends "res://tests/benchmark_mechanic_lab_population.gd"
 
 func run() -> void:
+	if not replay_batches_match(1, PackedInt32Array([0, 1])) or not replay_batches_match(10, PackedInt32Array([0, 5, 5])) \
+			or replay_batches_match(10, PackedInt32Array([0, 0, 5, 5])) or replay_batches_match(10, PackedInt32Array([0, 5, 3, 2])) \
+			or replay_batches_match(10, PackedInt32Array([0, 5])):
+		failures.append("Reject late, split and incomplete fixed HUD waves")
 	frame_trace_path = "user://mechanic-lab-trace-test.json"
 	last_frame_us = Time.get_ticks_usec()
 	viewport = root.get_viewport_rid()

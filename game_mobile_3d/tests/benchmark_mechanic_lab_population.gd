@@ -895,6 +895,18 @@ func climb_stone_step() -> bool:
 	}))
 	return grounded and on_platform and used_step_assist
 
+static func replay_batches_match(count: int, batches: PackedInt32Array) -> bool:
+	# We request the wave on physics_frame. The first process_frame
+	# samples it before the Lab's first _process call.
+	if batches.is_empty() or batches[0] != 0:
+		return false
+	for i in range(1, batches.size()):
+		var expected := mini(count, MechanicLab.CROWD_SPAWN_LIMIT_PER_FRAME)
+		if expected <= 0 or batches[i] != expected:
+			return false
+		count -= expected
+	return count == 0
+
 func spawn_from_hud() -> bool:
 	if group is ReplayGroup:
 		group.prepare_replay_wave(population, mossy_wave, all_types, audio)
@@ -933,6 +945,9 @@ func spawn_from_hud() -> bool:
 		"spawn_wall_ms": (Time.get_ticks_usec() - phase_started_us) / 1000.0,
 	}))
 	finish_phase()
+	if group is ReplayGroup and DisplayServer.get_name() == "headless" and not replay_batches_match(population, batches):
+		failures.append("%d: Fixed headless HUD replay drifted from its batch schedule" % population)
+		return false
 	var expected_babies := 0 if mossy_wave else floori(float(population) / Zombies.MIXED_CROWD_BABY_INTERVAL)
 	if (button.disabled or count != population or group._living_count != population
 			or mossy_count != (expected_babies if all_types else (population if mossy_wave else 0)) or baby_count != expected_babies or largest_batch > MechanicLab.CROWD_SPAWN_LIMIT_PER_FRAME):
