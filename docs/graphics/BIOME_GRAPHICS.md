@@ -772,6 +772,14 @@ Với công trình dùng atlas có màu đỉnh, phân nhóm khi import theo t�
 - Nếu quá trình import đã bỏ các mặt sàn bị tường che, dựng lại đúng các mặt thiếu từ dữ liệu block và UV sàn. Dùng `res://materials/world_map_shell_atlas.gdshader` riêng cho mặt bù, bật `interior_cap` và `solid_backing`, tắt đổ bóng trên mesh bù và đăng ký cùng tầng với tường. Khi tường bắt đầu mờ, sàn đặc bên dưới sẽ đỡ toàn bộ vùng vừa lộ. Shader điều khiển độ hiện của mặt bù, tác giả map vẫn phải cung cấp hình học.
 - Với nhóm vỏ nhà cần giữ trong lượt vẽ vật thể đặc, có thể tiếp tục dùng `world_map_shell_atlas.gdshader` cho cả tường và sàn bù. Trường hợp này chỉ bật `interior_cap` trên sàn bù, giữ `solid_backing` tắt để từng điểm ảnh trên tường và sàn thay thế nhau. So sánh độ hạt và thứ tự hiển thị ở 0%, 25%, 50%, 75% và 100%. Map đang dùng cách này giữ nguyên thiết lập.
 
+### Ánh hắt lên nhân vật khi vỏ nhà mờ đi
+
+Trong gameplay, preset Meadow dùng `interior_actor_return_by_hour` để làm rõ mặt và thân nhân vật trong nhà ở cả ba mức chất lượng. Hệ số tăng từ 0 lúc 16:30 lên 0,60 lúc 20:00, giữ đến 05:00 rồi giảm về 0 lúc 07:00. Các biome để trống đường cong này giữ cách chiếu sáng cũ.
+
+- Trên mỗi **Roof Reveal Region**, bật **Reveal Whole Section** và dùng **Building ID** khác 0 hoặc **Exterior Wall Width** dương. Chọn **Interior Reflectance** theo màu phản xạ của phòng. Dùng màu đen để tắt riêng cho tầng đó.
+- Màu hắt lấy từ ánh sáng môi trường sau khi áp dụng thời tiết. Độ mạnh đi theo độ mở của vỏ nhà, kể cả khi quay đầu ở cửa hoặc đổi tầng. Hệ thống dùng lại kênh chiếu sáng nhân vật hiện có, không cần thêm đèn hoặc bake dữ liệu phòng.
+- Để so sánh, chỉnh **Ánh hắt từ nền** trong menu rồi hoàn tác hoặc lưu preset. Thanh này cũng điều khiển ánh hắt từ mặt đất nếu biome có bật. Kiểm tra ở cửa, trong nhà và ngoài sân lúc 19:30 và 22:00, đối chiếu lại lúc 12:00. Chạy `res://tests/test_biome_interior.gd` trên renderer Mobile để kiểm chuyển tầng, đổi chế độ xem và mức chất lượng.
+
 ### Dùng lại một căn nhà trên nhiều map
 
 1. Trong scene của công trình, tạo một Node3D gốc và gắn `res://scripts/building_reveal.gd`. Đặt mesh, cửa và phụ kiện bên dưới node này. Với công trình đã có script riêng, thêm node mới làm cha.
