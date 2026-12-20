@@ -94,6 +94,10 @@ const STAGGER_FLOOR_ANCHOR_MAX_TURN := 0.18
 const STAGGER_BRACED_FOOT_OVERLAP := 0.026
 const STAGGER_BRACED_HIP_MIN_FALL_SPEED := 0.60
 const STAGGER_SLIP_DELAY := 22.0 / 60.0
+const SABRE_RELEASE_END := 0.70
+const SABRE_RELEASE_MAX_SPEED := 1.5
+const SABRE_RELEASE_RAMP := 0.05
+const SABRE_RELEASE_GRIP := 0.25
 const STAGGER_SLIP_CONFIRM_SECONDS := 0.05
 const STAGGER_SLIP_SETTLING_DISTANCE := 0.045
 const STAGGER_SLIP_MIN_SUPPORT_OFFSET := 0.43
@@ -253,6 +257,7 @@ var _stagger_support_frame := -2
 var _stagger_support_lean := Vector2.ZERO
 var _stagger_slip_start_chest_height := 0.0
 var _stagger_slip_original_friction: Dictionary[String, float]
+var _sabre_release_age := 0.0
 var _stagger_wall_brace_head_friction := -1.0
 var _localize_stagger_floor_lift := false
 var _stagger_roll_contact_frame := -2
@@ -489,6 +494,8 @@ func _correct_physical_pose() -> void:
 		if reconcile_stagger_shoulders or (release_field_wall_brace and use_ground_roll_recovery and not only_lab_floor):
 			_ease_stagger_wall_brace()
 			_ease_unbalanced_stagger_support(frame)
+		elif _limit_first_contact_stretch and lab_floor and not use_baby_floor_anchors and not only_lab_floor:
+			_ease_unbalanced_stagger_support(frame, true)
 		if soften_shoulders:
 			for name: String in ["Arm.L", "Arm.R"]:
 				_set_source_joint_bias(source_joint_rids[name], CORNER_SHOULDER_BIAS)
@@ -566,13 +573,18 @@ func _ease_stagger_wall_brace() -> void:
 		_stagger_wall_brace_head_friction = -1.0
 
 
-func _ease_unbalanced_stagger_support(frame: int) -> void:
+func _ease_unbalanced_stagger_support(frame: int, sabre_finisher := false) -> void:
 	if only_lab_floor or use_tuned_wall_sweep \
 			or not is_instance_valid(_flat_floor) or _flat_floor.disabled:
 		return
 	var step := 1.0 / Engine.physics_ticks_per_second
 	var age := (frame - _launch_frame) * step
 	if age < STAGGER_SLIP_DELAY - 0.00001:
+		return
+	# Allow enough time to fall before the short Lab fade. The grip ramp
+	# needs at least three physics samples, independent of display FPS.
+	if sabre_finisher and _stagger_slip_original_friction.is_empty() \
+			and (age > SABRE_RELEASE_END or 3.0 * step > SABRE_RELEASE_RAMP + 0.00001):
 		return
 	var floor_box := _flat_floor.shape as BoxShape3D
 	if floor_box == null or not _flat_floor.global_basis.y.is_equal_approx(Vector3.UP):
@@ -585,8 +597,13 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 		if chest_height < STAGGER_SLIP_RESTORE_CHEST_HEIGHT or _body_supported_by(chest, floor) \
 				or (head.global_position.y < chest.global_position.y and _body_supported_by(head, floor)):
 			_restore_stagger_slip_friction()
+		elif sabre_finisher:
+			_advance_sabre_release(step)
 		elif not floor_landing_confirmed and _stagger_sliding_arm != null:
 			_recover_skidding_feet(floor, step, age >= STAGGER_LATE_SKID_SECONDS)
+		return
+	if sabre_finisher:
+		_check_sabre_wall_support(floor, chest_height, step)
 		return
 	if chest_height < STAGGER_SLIP_MIN_CHEST_HEIGHT \
 			or head.global_position.y - chest.global_position.y < STAGGER_SLIP_MIN_HEAD_RISE \
@@ -694,6 +711,41 @@ func _ease_unbalanced_stagger_support(frame: int) -> void:
 		var part: PhysicalBone3D = bodies[name]
 		_stagger_slip_original_friction[name] = part.friction
 		part.friction *= STAGGER_SLIP_FOOT_FRICTION_SCALE if name.begins_with("Leg.") else STAGGER_SLIP_ARM_FRICTION_SCALE
+
+
+# A high finisher can pin the upper body against stone while the feet
+# still grip the floor far beyond the centre of mass. Leave normal rolls,
+# glancing hits and bodies already descending under gravity alone.
+func _check_sabre_wall_support(floor: Node, height: float, step: float) -> void:
+	var chest: PhysicalBone3D = bodies.Chest
+	var head: PhysicalBone3D = bodies.Head
+	var velocity := chest.linear_velocity
+	if height < STAGGER_SINGLE_SLIP_CHEST_HEIGHT \
+			or head.global_position.y - chest.global_position.y < STAGGER_SLIP_MIN_HEAD_RISE \
+			or absf(velocity.y) > STAGGER_WALL_BRACE_MAX_VERTICAL_SPEED \
+			or velocity.length_squared() > SABRE_RELEASE_MAX_SPEED ** 2:
+		_stagger_slip_support_age = 0.0
+		return
+	var offset_squared := 0.0
+	for name in ["Head", "Chest", "Arm.L", "Arm.R"]:
+		var state := PhysicsServer3D.body_get_direct_state(bodies[name].get_rid())
+		if state != null and _has_fixed_wall_contact(state):
+			offset_squared = _stagger_support_offset(floor).length_squared()
+			break
+	if not _confirm_stagger_slip(offset_squared, height, velocity.y, step, false):
+		return
+	for name: String in ["Arm.L", "Arm.R", "Leg.L", "Leg.R"]:
+		_stagger_slip_original_friction[name] = bodies[name].friction
+	_advance_sabre_release(step)
+
+
+func _advance_sabre_release(step: float) -> void:
+	if _sabre_release_age >= SABRE_RELEASE_RAMP:
+		return
+	_sabre_release_age += step
+	var weight := smoothstep(0.0, SABRE_RELEASE_RAMP, _sabre_release_age)
+	for name: String in _stagger_slip_original_friction:
+		bodies[name].friction = _stagger_slip_original_friction[name] * lerpf(1.0, SABRE_RELEASE_GRIP, weight)
 
 
 # Reject opposing feet during a pivot. A shared skid needs both speed
@@ -837,6 +889,7 @@ func _stagger_support_offset(floor: Node, measure_footprint := false) -> Vector2
 
 
 func _restore_stagger_slip_friction() -> void:
+	_sabre_release_age = 0.0
 	_stagger_sliding_arm = null
 	if not _stagger_slip_original_friction.is_empty():
 		var chest: PhysicalBone3D = bodies.Chest
