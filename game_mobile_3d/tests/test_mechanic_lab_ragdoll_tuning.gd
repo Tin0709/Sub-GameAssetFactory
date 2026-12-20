@@ -139,6 +139,17 @@ func check_ragdoll_physics_controls(lab: Node) -> void:
 			if not actor.ragdoll.running:
 				actor.free()
 				break
+			# This fixture launches on open terrain with no wall correction.
+			# Derive the center independently from the captured pose, before flight.
+			var weighted := Vector3.ZERO
+			var total_mass := 0.0
+			for part_name in actor.ragdoll.bodies:
+				var part: PhysicalBone3D = actor.ragdoll.bodies[part_name]
+				var pose: Transform3D = actor.ragdoll.current[part_name]
+				weighted += pose.origin * part.mass
+				total_mass += part.mass
+			check(actor.ragdoll.handoff_center_of_mass.distance_to(weighted / total_mass) < 0.0001,
+				"The tumble pivots around the captured mass center for the selected rig and mass")
 			var head := actor.ragdoll.bodies.Head as PhysicalBone3D
 			var joint: RID = actor.ragdoll.source_joint_rids[&"Head"]
 			var sample := {

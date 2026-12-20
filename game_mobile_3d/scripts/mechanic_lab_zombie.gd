@@ -3245,7 +3245,7 @@ func _update_death(delta: float) -> void:
 				profile.limit_scale *= ragdoll.joint_span_multiplier
 		if ragdoll.begin(profile, direction, "Chest", 0.0, flight_gravity,
 				_corpse_floor, floor_impact_limb_share, sabre_finisher, cos(angle) * launch_impulse, sin(angle) * launch_impulse):
-			_apply_death_tumble(_death_spin(direction) * death_motion.y, mass)
+			_apply_death_tumble(_death_spin(direction) * death_motion.y, ragdoll.handoff_center_of_mass)
 			if lab_floor:
 				if ragdoll_launch_multiplier > Ragdoll.TUNED_LAUNCH_MIN_MULTIPLIER:
 					ragdoll.allow_tuned_launch(ragdoll_launch_multiplier, direction, is_baby)
@@ -3765,11 +3765,7 @@ func _death_spin(direction: Vector3) -> Vector3:
 		spin.y = speed * (0.45 if _death_rng.randf() < 0.5 else -0.45)
 	return spin
 
-func _apply_death_tumble(spin: Vector3, mass: float) -> void:
-	var centre := Vector3.ZERO
-	for body: PhysicalBone3D in _corpse_bones:
-		centre += body.global_position * body.mass
-	centre /= mass
+func _apply_death_tumble(spin: Vector3, centre: Vector3) -> void:
 	# Start a shared rotation about the mass centre. Its tangential impulses
 	# sum to zero, so this does not add another push along the strike.
 	for body: PhysicalBone3D in _corpse_bones:

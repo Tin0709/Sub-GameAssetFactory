@@ -64,6 +64,7 @@ var running := false
 var floor_landing_blended := false
 var floor_impact_blend := 0.0
 var handoff_error := 0.0
+var handoff_center_of_mass := Vector3.ZERO
 # Only diagnostic readers need named snapshots. In crowds, keep the two
 # pre-impact vectors per part in registration order, even after release().
 var _defer_inherited := false
@@ -238,10 +239,17 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 	var sample_index := 0
 	if _defer_inherited:
 		_launch_vectors.resize(2 * _physical_parts.size())
-	# Registration preserves authored order for pose history and impulse sums.
+	# Measure the actual launch pose once, after wall fitting and native activation.
+	# Registration order also preserves the mass and momentum sums.
+	var mass := 0.0
+	var weighted_position := Vector3.ZERO
 	for part in _physical_parts:
 		var body := part.body
-		handoff_error = maxf(handoff_error, body.global_position.distance_to(current[part.name].origin + handoff_shift))
+		var origin := body.global_position
+		var part_mass := body.mass
+		mass += part_mass
+		weighted_position += origin * part_mass
+		handoff_error = maxf(handoff_error, origin.distance_to(current[part.name].origin + handoff_shift))
 		body.gravity_scale = gravity_scale
 		body.linear_damp = linear_damping
 		body.angular_damp = angular_damping
@@ -265,9 +273,10 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 			inherited[part.name] = {"linear": velocity, "angular": angular}
 		body.linear_velocity = velocity
 		body.angular_velocity = angular
+	handoff_center_of_mass = weighted_position / mass
 	if not source_joints.is_empty():
 		_build_source_joints()
-		apply_impact(profile, direction, location, distance, linear_override, upward_override)
+		apply_impact(profile, direction, location, distance, linear_override, upward_override, mass)
 		return true
 	# Rebuild frames only AFTER every body has the current pose. Native parent frame
 	# is computed from this exact pose, accommodating animated bone translations.
@@ -292,7 +301,7 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 		joint_rest_rotations[part[0]] = (parent.global_basis.inverse() * body.global_basis).get_rotation_quaternion()
 	resistance_gain = profile.joint_resistance
 	set_physics_process(resistance_gain > 0.0)
-	apply_impact(profile, direction, location, distance, linear_override, upward_override)
+	apply_impact(profile, direction, location, distance, linear_override, upward_override, mass)
 	return true
 
 func _bind_pose_correction() -> void:
@@ -455,7 +464,7 @@ func _physics_process(delta: float) -> void:
 		PhysicsServer3D.body_apply_torque_impulse(parent.get_rid(),-impulse)
 
 func apply_impact(profile: Resource, direction: Vector3, location: String, distance: float,
-		linear_override := INF, upward_override := INF) -> void:
+		linear_override := INF, upward_override := INF, mass := 0.0) -> void:
 	var dir := direction.normalized()
 	if dir.is_zero_approx(): dir = Vector3.FORWARD
 	var target_name := "Chest"
@@ -476,8 +485,8 @@ func apply_impact(profile: Resource, direction: Vector3, location: String, dista
 	# A common added velocity carries the 60kg assembly together. The remaining
 	# event impulse hits the selected region/pellet pattern and supplies asymmetry.
 	# Both shares add to ONE event J; no per-limb copy of the full weapon impulse.
-	var mass := 0.0
-	for limb in _physical_parts: mass += limb.body.mass
+	if mass <= 0.0:
+		for limb in _physical_parts: mass += limb.body.mass
 	var transport: Vector3 = total * clampf(profile.transport_fraction, 0.0, 0.98)
 	for limb in _physical_parts:
 		var body := limb.body
