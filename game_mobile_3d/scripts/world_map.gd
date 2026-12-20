@@ -15,6 +15,7 @@ const MovementWind := preload("res://scripts/mechanic_lab_movement_wind.gd")
 const CombatAudio := preload("res://scripts/mechanic_lab_combat_audio.gd")
 const JUMP_REVIEW_PLAYER = preload("res://scenes/characters/CuboidPlayerJumpGifV004.tscn")
 const RoofRevealRegion = preload("res://scripts/roof_reveal_region.gd")
+const BuildingReveal = preload("res://scripts/building_reveal.gd")
 const LocalMistRegion = preload("res://scripts/local_mist_region.gd")
 const MistSkyField = preload("res://scripts/mist_sky_field.gd")
 const RegionalSkyRegion = preload("res://scripts/regional_sky_region.gd")
@@ -265,11 +266,11 @@ func _ready() -> void:
 	geometry.name="AuthoredWorld"
 	add_child(geometry)
 	var batch_sparse_vegetation := _uses_portable_biome() and RenderingServer.get_current_rendering_method() == "mobile"
-	geometry.roof_regions = roof_reveal_regions
+	geometry.roof_regions = BuildingReveal.collect(self, roof_reveal_regions)
 	if _uses_portable_biome():
 		geometry.tree_canopy_regions = tree_canopy_regions
 	geometry.build(runtime, batch_sparse_vegetation)
-	geometry.shell_meshes.bind(self, roof_reveal_regions)
+	geometry.shell_meshes.bind(self, geometry.roof_regions)
 	if not geometry.build_errors.is_empty():
 		abort_map("World Map asset/geometry error: "+str(geometry.build_errors));return
 	index_columns()

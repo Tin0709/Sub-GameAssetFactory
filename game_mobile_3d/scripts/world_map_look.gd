@@ -182,11 +182,11 @@ func setup(map: Node3D) -> void:
 		var kind: String=batch.get_meta("kind")
 		if batch.has_meta("tree_canopy"):
 			kind += "_tree"
-		elif kind.begins_with("leaf") and not level.roof_reveal_regions.is_empty():
+		elif kind.begins_with("leaf") and not level.geometry.roof_regions.is_empty():
 			# Keep unrelated vegetation in the opaque cutout path. Test the
 			# original batch bounds once, just like undeformed roof membership.
 			var bounds := (batch.global_transform * batch.get_aabb()).grow(.001)
-			for region in level.roof_reveal_regions:
+			for region in level.geometry.roof_regions:
 				if region != null and region.reveal_bounds().intersects(bounds):
 					kind += "_roof"
 					break
