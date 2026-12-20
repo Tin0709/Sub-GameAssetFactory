@@ -49,7 +49,10 @@ func _compatible(mesh: MeshInstance3D) -> bool:
 		if not sources.is_empty() and source.shader != sources[0].shader:
 			return false
 		sources.append(source)
-	if not mesh.get("instance_shader_parameters/building_opening") is float:
+	# Query the render instance directly. The Inspector property may be stale
+	# immediately after a rig replaces the mesh's material during loading.
+	var uniforms := RenderingServer.instance_geometry_get_shader_parameter_list(mesh.get_instance())
+	if not uniforms.any(func(p: Dictionary) -> bool: return p.name == OPENING and p.type == TYPE_FLOAT):
 		return false
 	for source in sources:
 		if not materials.has(source):

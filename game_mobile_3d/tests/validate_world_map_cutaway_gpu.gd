@@ -474,7 +474,7 @@ func run() -> void:
 		grid.add_child(sibling)
 		grid.update_cutaway(feet, camera.position, false)
 		for state: Array in [[true, .5, .5], [false, .25, .25], [true, .75, 1.], [false, 1., 0.]]:
-			var pos := feet if state[0] else feet + Vector3.RIGHT * 1.2
+			var pos := feet + Vector3.RIGHT * (.95 if state[0] else 1.2)
 			grid.update_cutaway(pos, camera.position, true, 0., room.exterior_fade_seconds * float(state[1]))
 			for i in 4:
 				await RenderingServer.frame_post_draw
