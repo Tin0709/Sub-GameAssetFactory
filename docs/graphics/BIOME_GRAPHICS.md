@@ -772,6 +772,15 @@ Với công trình dùng atlas có màu đỉnh, phân nhóm khi import theo t�
 - Nếu quá trình import đã bỏ các mặt sàn bị tường che, dựng lại đúng các mặt thiếu từ dữ liệu block và UV sàn. Dùng `res://materials/world_map_shell_atlas.gdshader` riêng cho mặt bù, bật `interior_cap` và `solid_backing`, tắt đổ bóng trên mesh bù và đăng ký cùng tầng với tường. Khi tường bắt đầu mờ, sàn đặc bên dưới sẽ đỡ toàn bộ vùng vừa lộ. Shader điều khiển độ hiện của mặt bù, tác giả map vẫn phải cung cấp hình học.
 - Với nhóm vỏ nhà cần giữ trong lượt vẽ vật thể đặc, có thể tiếp tục dùng `world_map_shell_atlas.gdshader` cho cả tường và sàn bù. Trường hợp này chỉ bật `interior_cap` trên sàn bù, giữ `solid_backing` tắt để từng điểm ảnh trên tường và sàn thay thế nhau. So sánh độ hạt và thứ tự hiển thị ở 0%, 25%, 50%, 75% và 100%. Map đang dùng cách này giữ nguyên thiết lập.
 
+### Dùng lại một căn nhà trên nhiều map
+
+1. Trong scene của công trình, tạo một Node3D gốc và gắn `res://scripts/building_reveal.gd`. Đặt mesh, cửa và phụ kiện bên dưới node này. Với công trình đã có script riêng, thêm node mới làm cha.
+2. Trong **Floors**, tạo một `roof_reveal_region.gd` cho mỗi tầng. Các hộp, hình chữ nhật XZ và đường dẫn mesh ở đây tính từ node gốc của căn nhà. Ví dụ, dùng `Home/Layer3` cho mái thuộc node con Home. Khai báo cửa và vách như ở mục dưới. Mỗi cặp cánh cùng tên được ghép riêng theo nhà và cao độ.
+3. Lưu scene rồi đặt các bản sao vào map đã nhập từ Litematica. Dùng tỉ lệ 1 và xoay quanh Y theo bội số 90°. Đặt đúng độ cao của sàn. Nếu dùng với khối terrain, canh biên theo lưới block. Với công trình chỉ gồm các khối trong layout, có thể dùng node này để đặt các hộp mà không cần đường dẫn mesh.
+4. Chạy lại map. GameplayMap đổi vùng cục bộ sang tọa độ thế giới trước khi dựng hình học, kể cả phần sàn bù và lá trên mái. Không khai báo lại cùng nhà trong **Roof Reveal Regions** trên map. Danh sách đó vẫn dùng tọa độ thế giới và được xét trước khi có chồng lấn. Không để hộp mái bao sang các block của nhà khác.
+
+Chỉ áp dụng cho nhà đặt sẵn lúc nạp cảnh. Nếu góc xoay hoặc tỉ lệ không phù hợp, game cảnh báo và bỏ qua cấu hình ẩn của nhà đó. Thử bằng `res://tests/validate_building_reveal.gd` trên Mobile để kiểm bốn góc, cao độ, sảnh, cột, cầu thang, cửa và vật liệu dùng chung. Bản headless chỉ kiểm phần bố trí, không đo kết quả trên GPU.
+
 ### Ẩn cả vỏ nhà và giữ tầm nhìn qua vách bên trong
 
 Khi người chơi qua ngưỡng cửa, cho mái, mái hiên, tường ngoài, phụ kiện và các tầng che phía trên cùng mờ đi. Giữ sàn đang đứng, bậc thang và đồ đạc để người chơi định hướng. Mỗi tầng có một **Roof Reveal Region** riêng, bật **Reveal Whole Section**. Dùng **Interior Extensions XZ** cho sảnh thụt vào. Kiểm tra góc sân nằm ngoài sảnh để tránh mở nhà quá sớm.
