@@ -1,12 +1,17 @@
-[gd_resource type="Resource" load_steps=3 format=3]
+[gd_resource type="Resource" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
 
 [ext_resource type="Resource" path="res://assets/graphics/biomes/meadow_overcast.tres" id="weather"]
 
+[sub_resource type="Curve" id="MeadowInteriorReturn"]
+_data = [Vector2(0, 0.8), 0.0, 0.0, 0, 0, Vector2(0.20833333, 0.8), 0.0, 0.0, 0, 0, Vector2(0.29166667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0), 0.0, 0.0, 0, 0, Vector2(0.83333333, 0.8), 0.0, 0.0, 0, 0, Vector2(1, 0.8), 0.0, 0.0, 0, 0]
+point_count = 6
+
 [resource]
 script = ExtResource("profile")
 display_name = "Đồng cỏ ven rừng"
 overcast = ExtResource("weather")
+interior_actor_return_by_hour = SubResource("MeadowInteriorReturn")
 tree_silhouette_strength = 1.0
 tree_silhouette_gain = 7.3

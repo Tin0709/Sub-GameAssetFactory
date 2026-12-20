@@ -41,6 +41,9 @@ var _settings_status: Label
 var _settings_preset: OptionButton
 var _settings_quality: OptionButton
 var _actor_ground_light: ActorGroundLight
+var _night_return := Vector3.ZERO
+var _interior_return := Vector3.ZERO
+var _has_interiors := false
 var _player_pool: OmniLight3D
 var _pool_source_power := 0.
 var _pool_source_radius := 1.
@@ -160,6 +163,10 @@ func setup(world: Node3D, profile: Profile, alternatives: Array[Profile]) -> voi
 	quality = world.biome_quality
 	_mobile_renderer = RenderingServer.get_current_rendering_method() == &"mobile" \
 		and RenderingServer.get_rendering_device() != null
+	_has_interiors = _mobile_renderer and world.geometry.roof_regions.any(
+		func(room) -> bool: return room != null and room.reflects_interior())
+	if _has_interiors:
+		world.geometry.interior_reflection_changed.connect(_follow_interior)
 	_choices.append(profile)
 	for choice in alternatives:
 		if choice != null and not choice.use_forest_reference and not _choices.has(choice):
@@ -669,7 +676,7 @@ func _refresh_settings() -> void:
 		_sabre_slider.editable = _profile.sabre_sun_spread > 0. and _world.look.stage == 2
 	if _actor_ground_slider != null:
 		_actor_ground_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_ground_light"))
-		_actor_ground_slider.editable = _essential_return_enabled() or (quality != Quality.ESSENTIAL \
+		_actor_ground_slider.editable = _essential_return_enabled() or _interior_return_enabled() or (quality != Quality.ESSENTIAL \
 			and _profile.actor_ground_light_by_hour != null and _actor_ground_light != null and _actor_ground_light.supported)
 		if _skin_slider != null:
 			_skin_slider.set_value_no_signal(_world.showcase._lighting_scale(&"survivor_lamp_wrap"))
@@ -1294,7 +1301,7 @@ func _has_actor_ground_settings() -> bool:
 	if not ActorGroundLight.available():
 		return false
 	for profile in _choices:
-		if profile.actor_ground_light_by_hour != null:
+		if profile.actor_ground_light_by_hour != null or (_has_interiors and profile.interior_actor_return_by_hour != null):
 			return true
 	return false
 
@@ -1309,14 +1316,32 @@ func _essential_return_enabled() -> bool:
 		and _profile.actor_ground_light_by_hour != null and _profile.player_pool_by_hour != null
 
 
+func _interior_return_enabled() -> bool:
+	return _has_interiors and _profile.interior_actor_return_by_hour != null \
+		and _world.look.stage == 2 and _world.view_mode == "gameplay"
+
+
+func _follow_interior() -> void:
+	if _interior_return != Vector3.ZERO:
+		_world.look.set_night_return(_night_return + _interior_return * _world.geometry.interior_reflection)
+
+
 func _refresh_face_sky() -> void:
-	var fill := Vector3.ZERO
-	if _essential_return_enabled():
+	_night_return = Vector3.ZERO
+	_interior_return = Vector3.ZERO
+	if _essential_return_enabled() or _interior_return_enabled():
 		var env: Environment = _world.get_node("WorldEnvironment").environment
 		var light := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy
-		fill = _profile.night_actor_return(_world.showcase.hour, Vector3(light.r, light.g, light.b),
-			_world.showcase._lighting_scale(&"actor_ground_light"))
-	_world.look.set_night_return(fill)
+		var sky := Vector3(light.r, light.g, light.b)
+		var scale: float = _world.showcase._lighting_scale(&"actor_ground_light")
+		if _essential_return_enabled():
+			_night_return = _profile.night_actor_return(_world.showcase.hour, sky, scale)
+		if _interior_return_enabled():
+			_interior_return = _profile.interior_actor_return(_world.showcase.hour, sky, scale)
+	if _interior_return == Vector3.ZERO:
+		_world.look.set_night_return(_night_return)
+	else:
+		_follow_interior()
 	if _actor_ground_light != null and _world.player.get("primary_ready") == true:
 		_actor_ground_light.set_face_sky(_profile.survivor_sky_wrap, _profile.survivor_sky_cover)
 
@@ -1399,6 +1424,7 @@ func refresh() -> void:
 		_exterior_ground.set_mist_edge_weight(DayNight.sample_curve(_profile.exterior_mist_edge_by_hour, hour / 24., 0.))
 		_exterior_ground.set_tread_contact_weight(DayNight.sample_curve(_profile.exterior_tread_contact_by_hour, hour / 24., 0.))
 	if _world.look.stage != 2:
+		_interior_return = Vector3.ZERO
 		_world.look.set_night_return(Vector3.ZERO)
 		_shadow_zoom_weight = 0.
 		_world.showcase.sync_cliff_vista(false)

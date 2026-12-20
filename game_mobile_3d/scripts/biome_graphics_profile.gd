@@ -99,6 +99,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var local_diffuse_by_hour: Curve
 ## Portable character ground return by normalized hour. An empty track disables it.
 @export var actor_ground_light_by_hour: Curve
+## Diffuse sky return in whole buildings. Normalized time of day. Independent
+## of the belt lamp and disabled in biomes without an authored curve.
+@export var interior_actor_return_by_hour: Curve
 ## Essential only. Recover diffuse color lost under a strong blue ambient.
 ## Uses the biome's existing night light schedule, without spawning a lamp.
 @export_range(0., .8, .01) var essential_actor_return := 0.
@@ -710,6 +713,20 @@ func lantern_handoff_weight(hour: float, moon: float) -> float:
 		return 0.
 	var value := DayNight.sample_curve(lantern_ground_return_by_hour, fposmod(hour, 24.) / 24., 0.)
 	return (1. - maxf(0., moon)) * clampf(value, 0., 1.) if is_finite(value) else 0.
+
+
+func interior_actor_return(hour: float, sky: Vector3, strength: float) -> Vector3:
+	if interior_actor_return_by_hour == null or not sky.is_finite() or not is_finite(hour) or not is_finite(strength):
+		return Vector3.ZERO
+	var gain := DayNight.sample_curve(interior_actor_return_by_hour, fposmod(hour, 24.) / 24., 0.)
+	var light := sky.max(Vector3.ZERO)
+	var peak := light[light.max_axis_index()]
+	if not is_finite(gain) or gain <= 0. or peak <= 0.:
+		return Vector3.ZERO
+	# Compress the sky response so clouds shift the fill gently. Retain some
+	# sky chroma without turning brown wood or skin blue in moonlight.
+	var hue := Vector3.ONE.lerp(light / peak, .25)
+	return hue * minf(.20, .35 * sqrt(peak)) * clampf(gain * strength, 0., 1.)
 
 
 func night_actor_return(hour: float, sky: Vector3, strength: float) -> Vector3:

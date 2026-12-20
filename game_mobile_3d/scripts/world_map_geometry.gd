@@ -766,6 +766,8 @@ var _roof_leaves: Array[ShaderMaterial] = []
 # Current room first, then any covers still fading out at a junction.
 const ROOF_LOW := [&"roof_min", &"outgoing_roof_min", &"third_roof_min", &"fourth_roof_min"]
 const ROOF_HIGH := [&"roof_max", &"outgoing_roof_max", &"third_roof_max", &"fourth_roof_max"]
+signal interior_reflection_changed
+var interior_reflection := Vector3.ZERO
 var _rooms: Array[RoofRevealRegion] = []
 var _weights: Array[float] = []
 # One fade per floor, one shader slot per rectangular wing. Reuse the
@@ -1566,6 +1568,16 @@ func update_cloud_time(time: float) -> void:
 
 func _sync_roof_receivers() -> void:
 	shell_meshes.sync(_rooms, _weights, _partners)
+	# The two wings of an L-shaped house share a single floor weight.
+	# Sum floor transitions, not individual shell sections or meshes.
+	var reflected := Vector3.ZERO
+	for i in _rooms.size():
+		if _rooms[i].reflects_interior():
+			var tint := _rooms[i].interior_reflectance.clamp().srgb_to_linear()
+			reflected += Vector3(tint.r, tint.g, tint.b) * _weights[i]
+	if reflected != interior_reflection:
+		interior_reflection = reflected
+		interior_reflection_changed.emit()
 	for material in _shell_fixtures:
 		_sync_shell_fixture(material, _shell_fixtures[material])
 	for material in _roof_leaves:
