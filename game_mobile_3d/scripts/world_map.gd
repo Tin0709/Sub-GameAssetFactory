@@ -269,6 +269,7 @@ func _ready() -> void:
 	if _uses_portable_biome():
 		geometry.tree_canopy_regions = tree_canopy_regions
 	geometry.build(runtime, batch_sparse_vegetation)
+	geometry.shell_meshes.bind(self, roof_reveal_regions)
 	if not geometry.build_errors.is_empty():
 		abort_map("World Map asset/geometry error: "+str(geometry.build_errors));return
 	index_columns()

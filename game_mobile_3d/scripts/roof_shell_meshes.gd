@@ -1,0 +1,75 @@
+extends RefCounted
+## Independent meshes keep their hierarchy, animation, visibility and colliders.
+## Membership is resolved once, before a hinge can move outside the building.
+const Region = preload("res://scripts/roof_reveal_region.gd")
+const OPENING := &"building_opening"
+
+var materials: Array[ShaderMaterial] = []
+var _members: Dictionary[Region, Array] = {}
+var _last: Dictionary[int, float] = {}
+
+
+func clear() -> void:
+	for id in _last:
+		var mesh := instance_from_id(id) as MeshInstance3D
+		if is_instance_valid(mesh):
+			mesh.set_instance_shader_parameter(OPENING, 0.)
+	_last.clear()
+	_members.clear()
+	materials.clear()
+
+
+func bind(map: Node3D, regions: Array[Region]) -> void:
+	clear()
+	for room in regions:
+		if room == null or room.exterior_mesh_paths.is_empty():
+			continue
+		var ids: Array[int] = []
+		for path in room.exterior_mesh_paths:
+			var node := map.get_node_or_null(path) if not path.is_empty() and not path.is_absolute() and path.get_subname_count() == 0 else null
+			if not node is MeshInstance3D or not map.is_ancestor_of(node) or not _compatible(node):
+				push_warning("Skipped exterior mesh '%s'. Select a map mesh with building_opening on every surface." % path)
+				continue
+			var id := node.get_instance_id()
+			if not ids.has(id):
+				ids.append(id)
+		if not ids.is_empty():
+			_members[room] = ids
+
+
+func _compatible(mesh: MeshInstance3D) -> bool:
+	if mesh.mesh == null or mesh.mesh.get_surface_count() == 0 or mesh.material_overlay != null:
+		return false
+	var sources: Array[ShaderMaterial] = []
+	for i in mesh.mesh.get_surface_count():
+		var source := mesh.get_active_material(i) as ShaderMaterial
+		if source == null or source.shader == null or source.next_pass != null:
+			return false
+		var code := source.shader.code
+		if not code.contains("world_map_shell_mesh.gdshaderinc") and not code.contains("instance uniform float building_opening"):
+			return false
+		sources.append(source)
+	for source in sources:
+		if not materials.has(source):
+			materials.append(source)
+	return true
+
+
+func sync(rooms: Array[Region], weights: Array[float]) -> void:
+	if _members.is_empty():
+		return
+	# Sum before writing. Shared doors must stay open throughout a floor handoff.
+	var next: Dictionary[int, float] = {}
+	for i in rooms.size():
+		var room := rooms[i]
+		if not room.reveal_whole_section or not _members.has(room):
+			continue
+		for id: int in _members[room]:
+			next[id] = minf(1., next.get(id, 0.) + weights[i])
+	for id in _last:
+		if not next.has(id) and is_instance_id_valid(id):
+			instance_from_id(id).set_instance_shader_parameter(OPENING, 0.)
+	for id in next:
+		if next[id] != _last.get(id, 0.) and is_instance_id_valid(id):
+			instance_from_id(id).set_instance_shader_parameter(OPENING, next[id])
+	_last = next

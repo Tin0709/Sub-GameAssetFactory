@@ -141,6 +141,7 @@ func _clear_geometry() -> void:
 	for material in _shell_fixtures:
 		material.set_shader_parameter(&"shell_opening", 0.)
 	_shell_fixtures.clear()
+	shell_meshes.clear()
 	terrain_chunks.clear()
 	roof_caps.clear()
 	vegetation_batches.clear()
@@ -763,6 +764,7 @@ var _piece_floors := Vector4.ZERO
 var _piece_counts := Vector4.ZERO
 var _pieces := PackedVector4Array()
 var _piece_rooms: Array[RoofRevealRegion] = [null, null, null, null]
+var shell_meshes := preload("res://scripts/roof_shell_meshes.gd").new()
 var _shell_fixtures: Dictionary[ShaderMaterial, Vector3] = {}
 var _walls := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 var _stairs := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
@@ -1241,6 +1243,7 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 	if not roof_regions.is_empty() or not _rooms.is_empty():
 		roof_changed = _follow_roof(player_position, enabled, delta, airborne)
 	if roof_changed:
+		shell_meshes.sync(_rooms, _weights)
 		for material in _shell_fixtures:
 			_sync_shell_fixture(material, _shell_fixtures[material])
 		for material in _roof_leaves:

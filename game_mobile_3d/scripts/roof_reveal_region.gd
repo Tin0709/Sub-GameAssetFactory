@@ -26,6 +26,11 @@ extends Resource
 @export_range(0., 64., .5, "suffix:m") var exterior_piece_drop := 0.
 const MAX_PIECES := 4
 
+## Exact MeshInstance3D paths relative to the map root, for moving doors
+## and separate trim. Include the same path on all floors that own it.
+## Every surface must support the building_opening instance uniform.
+@export var exterior_mesh_paths: Array[NodePath] = []
+
 ## Optional XZ rectangle for the last stairs crossing the first metre
 ## of the cover. With a wall band, keeps the stairs and fades the rest
 ## of that floor with its walls instead of slicing through the landing.

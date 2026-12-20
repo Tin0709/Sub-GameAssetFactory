@@ -2752,6 +2752,8 @@ func far_terrain_shading_materials() -> Array:
 
 func _mist_materials()->Array:
 	var result := _scene_light_materials()
+	if not _flat_lab:
+		result.append_array(level.geometry.shell_meshes.materials)
 	if not _flat_lab and grove_mist_enabled and level.grove != null:
 		var tree_weight := PHASE_FINISH.phase_weight(hour)
 		if _biome_profile != null:
