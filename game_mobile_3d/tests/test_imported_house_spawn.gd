@@ -7,8 +7,8 @@ func _initialize() -> void:
 	var world := Map.new()
 	world.runtime = {"offset": [-12, 1, 7], "border": {"min": [-12, -2, -12], "max": [12, 14, 12]}}
 	var house := Region.new()
-	house.interior = AABB(-3, 1, -3, 6, 3, 6)
-	house.cover = AABB(-4, 4, -4, 8, 1, 8)
+	house.interior = AABB(Vector3(-3, 1, -3), Vector3(6, 3, 6))
+	house.cover = AABB(Vector3(-4, 4, -4), Vector3(8, 1, 8))
 	house.exterior_wall_width = 1.
 	house.reveal_whole_section = true
 	world.roof_reveal_regions.append(house)
@@ -26,7 +26,7 @@ func _initialize() -> void:
 	var outside := world.find_spawn()
 	if not is_equal_approx(outside.y, 1.02) or world._over_house(outside):
 		failures.append("spawn must clear exterior and eaves")
-	house.cover = AABB(-10, 4, -10, 20, 1, 20)
+	house.cover = AABB(Vector3(-10, 4, -10), Vector3(20, 1, 20))
 	if world.find_spawn() != original:
 		failures.append("no outdoor space must use validated original spawn")
 	world.columns.clear()
