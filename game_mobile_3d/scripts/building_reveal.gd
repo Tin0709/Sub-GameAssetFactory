@@ -86,7 +86,7 @@ func append_floors(map: Node3D, result: Array[Region]) -> void:
 		room.exterior_mesh_paths = _paths(map, source.exterior_mesh_paths)
 		room.interior_mesh_paths = _paths(map, source.interior_mesh_paths)
 		result.append(room)
-	if hide_upper_storeys:
+	if hide_upper_storeys and result.size() > first + 1:
 		_connect_storeys(map, result.slice(first))
 
 
@@ -152,11 +152,16 @@ func _paths(map: Node3D, paths: Array[NodePath]) -> Array[NodePath]:
 		if target == null or not is_ancestor_of(target) or (not include_mesh_children and not target is MeshInstance3D):
 			push_warning("Skipped '%s' outside building '%s' or missing a mesh." % [path, get_path()])
 			continue
+		if not include_mesh_children and not hide_upper_storeys:
+			meshes[target] = true
+			continue
 		var owner_node := target
 		while owner_node != self and not owner_node.is_in_group(GROUP):
 			owner_node = owner_node.get_parent()
-		if owner_node == self:
-			_collect_meshes(target, meshes)
+		if owner_node != self:
+			push_warning("Skipped '%s' owned by nested building '%s'." % [path, owner_node.get_path()])
+			continue
+		_collect_meshes(target, meshes)
 	var result: Array[NodePath] = []
 	for mesh: MeshInstance3D in meshes:
 		result.append(map.get_path_to(mesh))

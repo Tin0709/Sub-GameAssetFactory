@@ -48,14 +48,15 @@ var building_id := 0
 @export_range(0., 64., .5, "suffix:m") var exterior_piece_drop := 0.
 const MAX_PIECES := 4
 
-## Exact MeshInstance3D paths relative to the map root, for moving doors
-## and separate trim. Include the same path on all floors that own it.
+## MeshInstance3D paths relative to the map or the placed building root.
+## Buildings with Include Mesh Children also accept a hinge or group node.
 ## Every surface must support the building_opening instance uniform.
 @export var exterior_mesh_paths: Array[NodePath] = []
 
 ## Doors, partitions and tall furniture retained on this floor. Only the
 ## area in front of the player fades. The same path can be exterior on
-## the floor below. Requires the interior_sightline instance uniform.
+## the floor below. With Hide Upper Storeys the building adds that link
+## automatically. Requires the interior_sightline instance uniform.
 @export var interior_mesh_paths: Array[NodePath] = []
 
 ## Optional XZ rectangle for the last stairs crossing the first metre

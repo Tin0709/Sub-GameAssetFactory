@@ -65,7 +65,7 @@ func check_storeys() -> void:
 	map.add_child(building)
 	var lower := building.floors[0]
 	var upper := building.floors[2]
-	var middle := lower.duplicate() as Region
+	var middle := lower.duplicate(true) as Region
 	middle.interior.position.y = 4.
 	middle.cover.position.y = 7.
 	upper.interior.position.y = 8.
@@ -94,9 +94,12 @@ func check_storeys() -> void:
 	lower.exterior_mesh_paths.clear()
 	var rooms := House.collect(map, [])
 	check(rooms[1].exterior_mesh_paths.is_empty(), "Existing templates stay explicit")
-	building.set("include_mesh_children", true)
-	building.set("hide_upper_storeys", true)
+	building.include_mesh_children = true
 	upper.exterior_mesh_paths = [^"Roof", ^"Roof/Tile"]
+	rooms = House.collect(map, [])
+	check(rooms[0].exterior_mesh_paths.size() == 3 and rooms[1].exterior_mesh_paths.is_empty(),
+		"Selecting a branch alone does not enable upper-storey inheritance")
+	building.hide_upper_storeys = true
 	rooms = House.collect(map, [])
 	var roof := map.get_path_to(tile)
 	var panel := map.get_path_to(door)
@@ -110,6 +113,26 @@ func check_storeys() -> void:
 		"Shared floor mesh appears once, independent of floor order")
 	check(lower.exterior_mesh_paths.is_empty() and upper.exterior_mesh_paths == [^"Roof", ^"Roof/Tile"],
 		"Resolved paths do not mutate the building template")
+	# Save a placed house, then instantiate it with a different elevation and yaw.
+	for node in [group, tile, cap, local]:
+		node.owner = building
+	var saved := PackedScene.new()
+	check(saved.pack(building) == OK, "Pack grouped house")
+	var copy := saved.instantiate() as House
+	copy.name = "Neighbour"
+	copy.position = Vector3(15., 4., -10.)
+	copy.rotation_degrees.y = 90.
+	map.add_child(copy)
+	rooms = House.collect(map, [])
+	check(copy.include_mesh_children and copy.hide_upper_storeys and rooms.size() == 6,
+		"Group switches persist in a packed scene")
+	var sibling := copy.get_node("Roof/Tile")
+	check(rooms[4].exterior_mesh_paths.size() == 2 and rooms[4].exterior_mesh_paths.has(map.get_path_to(sibling))
+		and not rooms[4].exterior_mesh_paths.has(roof) and not rooms[1].exterior_mesh_paths.has(map.get_path_to(sibling)),
+		"Repeated floors stay local after rotation and instancing")
+	upper.reveal_whole_section = false
+	rooms = House.collect(map, [])
+	check(not rooms[1].exterior_mesh_paths.has(roof), "Local ceiling openings never become whole-storey masks")
 	map.free()
 
 
