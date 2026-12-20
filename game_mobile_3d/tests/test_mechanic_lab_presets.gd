@@ -81,6 +81,7 @@ func select_floor(lab: Node3D, index: int) -> void:
 	picker.item_selected.emit(index)
 
 func run() -> void:
+	check_live_simulation_pace()
 	check_physics_catchup_lifecycle()
 	var starting_cap := Engine.max_fps
 	var physics_hz := Engine.physics_ticks_per_second
@@ -272,6 +273,22 @@ func run() -> void:
 	print("MECHANIC_LAB_PRESETS ", JSON.stringify({"failures": failures}))
 	quit(int(not failures.is_empty()))
 
+
+func check_live_simulation_pace() -> void:
+	var pace := preload("res://scripts/mechanic_lab.gd").SimulationPace.new()
+	check(pace.sample(0, 0, 60).is_empty(), "Start without a slowdown reading")
+	for i in range(1, 5):
+		check(pace.sample(i * 250000, i * 15, 60).is_empty(), "Full-rate simulation needs only FPS")
+	check(pace.sample(2000000, 105, 60).is_empty(), "A single hitch is not sustained slowdown")
+	check(pace.sample(3000000, 165, 60).is_empty(), "A normal second clears the pending warning")
+	check(pace.sample(4000000, 210, 60).is_empty(), "Wait for a second slow sample")
+	check(pace.sample(5000000, 255, 60) == " · Mô phỏng 75%", "Show real simulation speed during overload")
+	check(pace.sample(6000000, 312, 60) == " · Mô phỏng 95%", "Avoid flicker during recovery")
+	check(pace.sample(7000000, 372, 60).is_empty(), "Hide the warning on recovery")
+	check(pace.sample(8000000, 402, 30).is_empty(), "Changing physics rate resets the window")
+	check(pace.sample(9000000, 423, 30).is_empty() and pace.sample(10000000, 444, 30) == " · Mô phỏng 70%",
+		"Use the configured physics rate")
+	check(pace.sample(13000000, 445, 30).is_empty(), "Resuming after a pause clears stale warnings")
 
 func check_physics_catchup_lifecycle() -> void:
 	var starting_steps := Engine.max_physics_steps_per_frame

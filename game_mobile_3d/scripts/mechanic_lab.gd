@@ -340,6 +340,7 @@ var _frame_rate_override := 0
 var _previous_physics_step_limit := 0
 var _physics_step_limit_override := 0
 var _crowd_step_limit_active := false
+var _simulation_pace := SimulationPace.new()
 var _combat_audio: CombatAudio
 var _lab_audio_mix: LabAudioMix
 var _zombie_step_dust: ZombieStepDust
@@ -2060,8 +2061,42 @@ func _restore_physics_step_limit() -> void:
 		Engine.max_physics_steps_per_frame = _previous_physics_step_limit
 	_physics_step_limit_override = 0
 
+class SimulationPace:
+	# Compare completed steps to wall time. A deliberate 30 FPS render cap
+	# still runs 60 physics steps per second and should not show a warning.
+	var _start_us := -1
+	var _last_us := -1
+	var _start_tick := 0
+	var _rate := 0
+	var _was_slow := false
+	var _suffix := ""
+
+	func sample(now_us: int, tick: int, hz: int) -> String:
+		var gap := now_us - _last_us
+		_last_us = now_us
+		if _start_us < 0 or hz != _rate or hz <= 0 or gap > 1250000 or tick < _start_tick:
+			_start_us = now_us
+			_start_tick = tick
+			_rate = hz
+			_was_slow = false
+			_suffix = ""
+		elif now_us - _start_us >= 900000:
+			var pace := (tick - _start_tick) * 1000000.0 / ((now_us - _start_us) * hz)
+			_start_us = now_us
+			_start_tick = tick
+			# Ignore one-off stalls and avoid flicker while recovering.
+			var slow := pace < 0.94
+			if pace >= 0.97:
+				_suffix = ""
+			elif not _suffix.is_empty() or (slow and _was_slow):
+				_suffix = " · Mô phỏng %d%%" % roundi(pace * 100.0)
+			_was_slow = slow
+		return _suffix
+
 func _update_live_fps() -> void:
-	$CombatHUD/LiveFPS.text = "%d FPS" % Engine.get_frames_per_second()
+	var rate := Engine.physics_ticks_per_second if Engine.time_scale == 1.0 else 0
+	var pace := _simulation_pace.sample(Time.get_ticks_usec(), Engine.get_physics_frames(), rate)
+	$CombatHUD/LiveFPS.text = "%d FPS" % Engine.get_frames_per_second() + pace
 
 func _exit_tree() -> void:
 	_restore_physics_step_limit()
