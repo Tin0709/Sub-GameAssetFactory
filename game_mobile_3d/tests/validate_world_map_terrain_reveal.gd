@@ -380,8 +380,8 @@ func check_house(failures: Array[String]) -> void:
 	var grid := preload("res://scripts/world_map_geometry.gd").new()
 	root.add_child(grid)
 	var room := preload("res://scripts/roof_reveal_region.gd").new()
-	room.interior = AABB(0., 0., 0., 6., 3., 6.)
-	room.cover = AABB(0., 3., 0., 6., 5., 6.)
+	room.interior = AABB(Vector3.ZERO, Vector3(6., 3., 6.))
+	room.cover = AABB(Vector3(0., 3., 0.), Vector3(6., 5., 6.))
 	room.reveal_whole_section = true
 	room.exterior_wall_width = 1.
 	room.stair_opening_xz = Rect2(2.,2.,1.,1.)
