@@ -25,6 +25,8 @@ extends SceneTree
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
 ## Add --hide-contact-sparks to measure the same simulated bursts without drawing them.
 ## Add --frame-trace=user://population-frames.json to save per-frame timing after the run.
+## POPULATION_PHASE.physics_step times complete physics windows separately,
+## even when the engine runs several steps before drawing one frame.
 ## Add --viewport-trace on a rendered run to match delayed main-viewport timestamps to draws.
 ## On rendered runs, the frame trace also times the first draw after the burst callbacks.
 ## With --fixed-fps, add --fixed-hud-batches to a HUD trial to compare identical
@@ -140,6 +142,12 @@ var phase := ""
 var last_frame_us := 0
 var first_physics_us := 0
 var physics_tick_started_us := 0
+var step_begin_us := -1
+var step_tail_us := -1
+var step_window_ms: Array[float] = []
+var step_callbacks_ms: Array[float] = []
+var step_over_budget := 0
+var callbacks_over_budget := 0
 var physics_callbacks_in_frame_us := 0
 var ticks_in_frame := 0
 var max_physics_ticks_per_frame := 0
@@ -1192,6 +1200,12 @@ func start_phase(name: String) -> void:
 	physics_window_ms.clear()
 	physics_callbacks_ms.clear()
 	physics_remaining_ms.clear()
+	step_begin_us = -1
+	step_tail_us = -1
+	step_window_ms.clear()
+	step_callbacks_ms.clear()
+	step_over_budget = 0
+	callbacks_over_budget = 0
 	physics_callbacks_in_frame_us = 0
 	ticks_in_frame = 0
 	render_cpu_ms.clear()
@@ -1245,8 +1259,31 @@ func start_phase(name: String) -> void:
 
 func sample_physics_start() -> void:
 	physics_tick_started_us = Time.get_ticks_usec()
+	# A catch-up step closes the preceding one before the next state digest.
+	close_physics_step(hash_start_us if state_hasher != null else physics_tick_started_us)
+	if not phase.is_empty():
+		step_begin_us = physics_tick_started_us
 	if first_physics_us == 0:
 		first_physics_us = physics_tick_started_us
+
+func close_physics_step(end_us: int) -> void:
+	# Only pair a start and a tail observed inside this phase. The window
+	# includes engine work after callbacks, not just collision solver time.
+	if step_begin_us >= 0 and step_tail_us >= step_begin_us and end_us >= step_tail_us:
+		var total := end_us - step_begin_us
+		var callbacks := step_tail_us - step_begin_us
+		step_window_ms.append(total / 1000.0)
+		step_callbacks_ms.append(callbacks / 1000.0)
+		var hz := Engine.physics_ticks_per_second
+		step_over_budget += int(total * hz > 1000000)
+		callbacks_over_budget += int(callbacks * hz > 1000000)
+	step_begin_us = -1
+	step_tail_us = -1
+
+func physics_step_report() -> Dictionary:
+	return {"samples": step_window_ms.size(), "hz": Engine.physics_ticks_per_second,
+		"window_ms": stats(step_window_ms), "callbacks_ms": stats(step_callbacks_ms),
+		"over_budget": step_over_budget, "callbacks_over_budget": callbacks_over_budget}
 
 func sample_state_hash() -> void:
 	hash_start_us = Time.get_ticks_usec()
@@ -1291,6 +1328,7 @@ func sample_physics_tail() -> void:
 		# Count only steps that contributed time to the active phase.
 		ticks_in_frame += 1
 		var now := Time.get_ticks_usec()
+		step_tail_us = now
 		physics_callbacks_in_frame_us += now - maxi(physics_tick_started_us, phase_started_us)
 		if phase == "death" and Engine.get_physics_frames() == phase_started_tick:
 			death_burst_callbacks_end_us = now
@@ -1390,6 +1428,7 @@ func sample_process_tail() -> void:
 
 func sample_frame() -> void:
 	var us := Time.get_ticks_usec()
+	close_physics_step(us)
 	if phase == "death" and death_burst_callbacks_end_us > 0 and death_process_start_us == 0:
 		death_process_start_us = us
 	# A phase can start partway through a frame. Exclude work done before that
@@ -1777,6 +1816,7 @@ func finish_phase() -> void:
 		"samples": frame_ms.size(), "wall_seconds": seconds, "physics_ticks": ticks,
 		"artificial_waits": next_late_draw, "step_limit_at_end": Engine.max_physics_steps_per_frame,
 		"simulation_to_wall": ticks / (Engine.physics_ticks_per_second * maxf(seconds, 0.000001)),
+		"physics_step": physics_step_report(),
 		"render_fps": frame_ms.size() / maxf(seconds, 0.000001),
 		"frame_ms": stats(frame_ms), "physics_window_ms": stats(physics_window_ms),
 		"physics_callbacks_ms": stats(physics_callbacks_ms), "physics_remaining_ms": stats(physics_remaining_ms),
