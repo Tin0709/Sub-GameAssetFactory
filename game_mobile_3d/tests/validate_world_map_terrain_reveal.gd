@@ -416,7 +416,7 @@ func check_eaves(failures: Array[String]) -> void:
 	for y: float in [0., 4.]:
 		var room := preload("res://scripts/roof_reveal_region.gd").new()
 		room.interior = AABB(Vector3(0., y, 0.), Vector3(6., 3., 6.))
-		room.cover = AABB(Vector3(-1., y + 3., -1.), Vector3(9., 5. - y, 9.))
+		room.cover = AABB(Vector3(-1., y + 3., -1.), Vector3(11., 5. - y, 9.))
 		room.exterior_wall_width = 1.
 		room.exterior_wall_xz = Rect2(0., 0., 6., 6.)
 		room.reveal_whole_section = true
@@ -427,14 +427,15 @@ func check_eaves(failures: Array[String]) -> void:
 		"offset": [0,0,0],
 		"palette": [{"category":"terrain", "kind":"stone_block", "height":1.},
 			{"category":"terrain", "kind":"stone_slab", "height":.5}],
-		"cells": [[0,-1,1,0], [0,0,1,0], [-1,0,1,1], [7,7,1,0], [8,7,1,0]]
+		"cells": [[0,-1,1,0], [0,0,1,0], [-1,0,1,1], [9,7,1,0], [10,7,1,0]]
 	})
 	if not grid.roof_caps.has(lower) or not grid.roof_caps.has(upper):
 		failures.append("Missing side of the adjacent building under the eaves")
 		grid.free()
 		return
-	# Below we need one floor, a half-height bench side and the adjoining
-	# building. Above we need only the same adjoining wall face.
+	# The adjacent building starts in another chunk at x=10. Below we
+	# need one floor, a half-height bench side and the adjoining wall.
+	# Above we need only that same adjoining face.
 	var faces := grid.roof_caps[lower].mesh.get_faces()
 	var bench_vertices := 0
 	for point in faces:
@@ -453,6 +454,9 @@ func check_eaves(failures: Array[String]) -> void:
 		if not (a.x == 0. and a.y == b.x and b.y == 1. or b.x == 0. and b.y == a.x and a.y == 1.):
 			failures.append("Shared wall coverage has a hole after reversing on stairs")
 			break
+	grid.position = Vector3(-30., 5., 20.)
+	if grid._chunk_roofs(Vector3(40., 0., -20.)).size() != 2 or not grid._chunk_roofs(Vector3.ZERO).is_empty():
+		failures.append("Translated chunk lost its touching roofs or included distant rooms")
 	lower.exterior_wall_xz = Rect2(-2., 0., 5., 5.)
 	if lower.wall_width() != 0.:
 		failures.append("Out-of-bounds footprint could remove an adjacent wall")
