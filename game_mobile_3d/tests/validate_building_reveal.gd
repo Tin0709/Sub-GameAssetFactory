@@ -58,7 +58,63 @@ func build_house() -> PackedScene:
 	return packed
 
 
+func check_storeys() -> void:
+	var map := Node3D.new()
+	root.add_child(map)
+	var building := build_house().instantiate() as House
+	map.add_child(building)
+	var lower := building.floors[0]
+	var upper := building.floors[2]
+	var middle := lower.duplicate() as Region
+	middle.interior.position.y = 4.
+	middle.cover.position.y = 7.
+	upper.interior.position.y = 8.
+	upper.cover.position.y = 10.
+	building.floors = [upper, lower, middle]
+	var group := Node3D.new()
+	group.name = "Roof"
+	building.add_child(group)
+	var door := building.get_node("Door") as MeshInstance3D
+	var tile := door.duplicate() as MeshInstance3D
+	tile.name = "Tile"
+	group.add_child(tile)
+	var cap := door.duplicate() as MeshInstance3D
+	cap.name = "Backing"
+	cap.material_override = cap.material_override.duplicate()
+	cap.material_override.set_shader_parameter("interior_cap", true)
+	group.add_child(cap)
+	var nested := House.new()
+	group.add_child(nested)
+	nested.add_child(door.duplicate())
+	var local := door.duplicate() as MeshInstance3D
+	local.name = "Ladder"
+	group.add_child(local)
+	upper.exterior_mesh_paths = [^"Roof/Tile"]
+	lower.interior_mesh_paths = [^"Roof/Ladder"]
+	lower.exterior_mesh_paths.clear()
+	var rooms := House.collect(map, [])
+	check(rooms[1].exterior_mesh_paths.is_empty(), "Existing templates stay explicit")
+	building.set("include_mesh_children", true)
+	building.set("hide_upper_storeys", true)
+	upper.exterior_mesh_paths = [^"Roof", ^"Roof/Tile"]
+	rooms = House.collect(map, [])
+	var roof := map.get_path_to(tile)
+	var panel := map.get_path_to(door)
+	var stairs := map.get_path_to(local)
+	check(rooms[0].exterior_mesh_paths.size() == 3 and rooms[0].exterior_mesh_paths.has(map.get_path_to(cap)),
+		"Expand a branch once and stop at nested buildings")
+	check(rooms[1].exterior_mesh_paths.size() == 2 and rooms[1].exterior_mesh_paths.has(roof)
+		and rooms[1].exterior_mesh_paths.has(panel), "Hide upper doors and roof, protect backing and local ladder")
+	check(rooms[2].exterior_mesh_paths.size() == 3 and rooms[2].exterior_mesh_paths.has(roof)
+		and rooms[2].exterior_mesh_paths.has(stairs) and rooms[2].exterior_mesh_paths.has(panel),
+		"Shared floor mesh appears once, independent of floor order")
+	check(lower.exterior_mesh_paths.is_empty() and upper.exterior_mesh_paths == [^"Roof", ^"Roof/Tile"],
+		"Resolved paths do not mutate the building template")
+	map.free()
+
+
 func run() -> void:
+	check_storeys()
 	var packed := build_house()
 	var map := Node3D.new()
 	root.add_child(map)
