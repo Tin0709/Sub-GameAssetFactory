@@ -732,6 +732,7 @@ var _outgoing_weight: float:
 
 
 var _last_roof_feet := Vector3.INF
+var _support_y := INF
 var _contact_room: RoofRevealRegion
 var _room_handoff := false
 const MAX_STOREY_GAP := 1.05 # One block plus contact tolerance.
@@ -835,8 +836,13 @@ func _bring_room_forward(room: RoofRevealRegion) -> void:
 		roof_caps[room].visible = true
 
 
-func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> bool:
-	var next := _doorway_contact(feet, delta > 0.) if enabled else null
+func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = false) -> bool:
+	# Only select a new storey on landing. Keep recording real motion for
+	# the warp guard, including each frame of a jump over one metre high.
+	if not airborne or delta <= 0. or _contact_room == null or feet.distance_squared_to(_last_roof_feet) > 1.:
+		_support_y = feet.y
+	var support := Vector3(feet.x, _support_y, feet.z)
+	var next := _doorway_contact(support, delta > 0.) if enabled else null
 	_contact_room = next
 	var old_count := _rooms.size()
 	var snap := not enabled or delta <= 0.
@@ -876,7 +882,7 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> bool:
 	var changed := false
 	for i in maxi(old_count, _rooms.size()):
 		var low := _rooms[i].mask_min(_weights[i]) if i < _rooms.size() else Vector4.ZERO
-		var high := _rooms[i].mask_max(feet.y) if i < _rooms.size() else Vector4.ZERO
+		var high := _rooms[i].mask_max(_support_y) if i < _rooms.size() else Vector4.ZERO
 		var whole := 1. if i < _rooms.size() and _rooms[i].reveal_whole_section else 0.
 		var width := _rooms[i].wall_width() if whole > 0. else 0.
 		var floor_y := _rooms[i].interior.position.y if width > 0. else 0.
@@ -1110,12 +1116,7 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 	enabled = enabled and player_position.distance_squared_to(camera_position) > EPSILON
 	var roof_changed := false
 	if not roof_regions.is_empty() or not _rooms.is_empty():
-		# A jump apex is not a new storey. Only the room selector follows
-		# the last support, while the camera opening tracks the actual pose.
-		var feet := player_position
-		if airborne and delta > 0. and _contact_room != null and _last_roof_feet.is_finite():
-			feet.y = _last_roof_feet.y
-		roof_changed = _follow_roof(feet, enabled, delta)
+		roof_changed = _follow_roof(player_position, enabled, delta, airborne)
 	if roof_changed:
 		for material in _roof_leaves:
 			_bind_roof(material)
@@ -1126,14 +1127,14 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 	_publish_cliff_opening(Vector4(start.x, start.y, start.z, weight) if enabled else Vector4.ZERO)
 	# Keep terrain wholly below the feet in the opaque pass. Otherwise a
 	# translucent wall can write depth before the floor behind it is drawn.
-	var floor_half := floori((to_local(player_position).y - _offset.y + .03) * HALF_CELL_SCALE.y) if enabled else 0
 	# A split wall can live entirely below the jumping player.
 	var lowest := player_position.y
 	if _wall_widths != Vector4.ZERO:
 		for i in _rooms.size():
 			if _wall_widths[i] > 0.:
 				lowest = minf(lowest, _wall_floors[i])
-		floor_half = floori((to_local(Vector3(player_position.x, lowest, player_position.z)).y - _offset.y + .03) * HALF_CELL_SCALE.y)
+	var base := Vector3(player_position.x, lowest, player_position.z)
+	var floor_half := floori((to_local(base).y - _offset.y + .03) * HALF_CELL_SCALE.y) if enabled else 0
 	var candidates := _cutaway_chunks if enabled else _active_cutaway_chunks
 	if enabled:
 		_active_cutaway_chunks.clear()
