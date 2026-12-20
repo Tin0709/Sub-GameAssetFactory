@@ -759,6 +759,17 @@ Chia mặt bằng thành hai hình chữ nhật theo mép block. Dùng hai **Roo
 - Nạp lại scene sau khi cấu hình để dựng các mặt tiếp giáp. Không cần bake ánh sáng hoặc thay shader. Thử vào từ hai phía, chạy qua lối thông, quay đầu giữa thang và đứng ngoài sân. Kiểm tra nhà cạnh sân, bóng, đèn và mặt bậc từ cả hai hướng.
 
 
+### Nhà có sảnh nhô ra hoặc sân lõm
+
+Với một vỏ nhà chung, đặt **Interior** theo phòng chính rồi thêm các phần sàn còn lại vào **Interior Extensions XZ**. Mỗi ô là một `Rect2(x, z, rộng, sâu)` theo mét trong thế giới Godot, dùng chung cao độ và chiều cao với **Interior**. Ví dụ, sảnh rộng 6 m từ X = −0,5 tới 5,5, bắt đầu ở mặt trong cửa Z = 3 và kết thúc tại Z = 9, dùng `Rect2(-0.5, 3, 6, 6)`. Chừa hẳn lối đi ngoài cửa. Ô có kích thước âm, bằng 0, tọa độ không hữu hạn hoặc vượt **Cover** sẽ bị bỏ qua.
+
+Các ô chỉ xác định vị trí kích hoạt, giữ ngưỡng khi bước ra, khoảng cách tiếp cận và chuyển tầng. Chúng dùng cùng một hiệu ứng ẩn hiện, không tốn thêm vùng trên shader. **Cover** vẫn quyết định phần hình học có thể bị ẩn. Nếu một khối nhà bên cạnh nằm trong hộp bao, chia vùng theo từng cánh hoặc gán riêng các mesh. Khi thử, đi qua sân lõm, dừng trước cửa đóng, đi qua cửa, quay đầu và thử ở tầng trên.
+
+Với công trình dùng atlas có màu đỉnh, phân nhóm khi import theo tầng, loại bề mặt và các tầng cần ẩn nhóm đó. Giữ mesh nội thất và va chạm riêng. Đăng ký từng nhóm vỏ nhà vào **Exterior Mesh Paths** của các tầng tương ứng. Tách cửa có bản lề để giữ chuyển động.
+
+- Dùng `res://materials/world_map_shell_atlas.gdshader` cho tường, mái và chi tiết có ngưỡng alpha. Gán `source_atlas`, `roughness`, `cutout` và `glow` theo vật liệu nguồn. Tách kính trong suốt sang `res://materials/world_map_shell_glass.gdshader`.
+- Nếu quá trình import đã bỏ các mặt sàn bị tường che, dựng lại đúng các mặt thiếu từ dữ liệu block và UV sàn. Dùng một vật liệu riêng bật `interior_cap`, tắt đổ bóng trên mesh bù và đăng ký cùng tầng với phần tường cần ẩn. Kiểm tra mép tường ở độ mở 0%, 50% và 100%. Shader điều khiển độ hiện của mặt bù, tác giả map vẫn phải cung cấp hình học.
+
 ### Cửa chuyển động và phụ kiện rời
 
 Khi nhập map, giữ cánh cửa trong rig có sẵn. Trong **Roof Reveal Regions**, bật **Reveal Whole Section** và thêm đường dẫn tương đối từ node bản đồ đến từng **MeshInstance3D** vào **Exterior Mesh Paths**. Ví dụ với một cửa hai cánh dùng chung khung xương, chọn `Gates/Front/Skeleton3D/Door`. Với hai mesh riêng, thêm cả hai. Khai báo trên mọi tầng mà cửa cần ẩn. Không chọn cả rig, đèn chiếu, collider hay nền nhà. Cửa xoay ra ngoài phạm vi tường vẫn thuộc căn nhà đã chọn.
