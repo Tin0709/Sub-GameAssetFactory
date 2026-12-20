@@ -1249,6 +1249,8 @@ func _approach_strength(room: RoofRevealRegion, distance: float) -> float:
 	var exposed := 0.
 	for i in _rooms.size():
 		var active := _rooms[i]
+		if not active.reveal_whole_section:
+			continue
 		if room == active or _linked_storeys(room, active) or _linked_storeys(active, room):
 			exposed += _weights[i]
 	var approach := 1. - smoothstep(.70, 1., exposed)
@@ -1266,13 +1268,16 @@ func _follow_sightline(feet: Vector3, start: Vector3, camera: Vector3, enabled: 
 	var other_amount := 0.
 	if enabled:
 		for candidate in roof_regions:
-			if candidate == null:
+			if candidate == null or candidate == room or candidate == other:
+				continue
+			# Reject distant map regions before validating footprints or testing rays.
+			if not candidate.interior.grow(second).has_point(feet):
 				continue
 			var gap := candidate.approach_distance(feet)
-			if gap >= second or candidate.reveal_bounds().grow(3.3).intersects_segment(start, camera) == null:
+			if gap >= second:
 				continue
 			var strength := _approach_strength(candidate, gap)
-			if strength <= 0.:
+			if strength <= 0. or candidate.reveal_bounds().grow(3.3).intersects_segment(start, camera) == null:
 				continue
 			if gap < distance:
 				other = room
@@ -1293,7 +1298,11 @@ func _follow_sightline(feet: Vector3, start: Vector3, camera: Vector3, enabled: 
 	var high_b := Vector4(adjacent.end.x, adjacent.end.y, adjacent.end.z, 0.)
 	shell_meshes.follow_sightline(room, Vector4(start.x, start.y, start.z, amount),
 		other, Vector4(start.x, start.y, start.z, other_amount))
+	# The shader combines the boxes by maximum. Avoid a material upload
+	# if their order alone changed, even when hovering at the midpoint.
 	if low == _sightline_min and high == _sightline_max and low_b == _adjacent_min and high_b == _adjacent_max:
+		return false
+	if low == _adjacent_min and high == _adjacent_max and low_b == _sightline_min and high_b == _sightline_max:
 		return false
 	_sightline_min = low
 	_sightline_max = high

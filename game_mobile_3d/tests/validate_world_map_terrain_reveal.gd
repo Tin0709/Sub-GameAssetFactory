@@ -514,7 +514,7 @@ func check_alley(failures: Array[String]) -> void:
 		var p := Vector3(x, 0., 2.)
 		grid.update_cutaway(p, p + view)
 		if grid._roof != null or grid._sightline_min.w != 1. or grid._adjacent_min.w != 1. \
-				or grid._sightline_min.x + grid._adjacent_min.x != 7.:
+				or grid._sightline_min.x != 0. or grid._adjacent_min.x != 7.:
 			failures.append("Alley midpoint lost a sightline or opened an entire house")
 	var inside := Vector3(5., 0., 2.)
 	grid.update_cutaway(inside, inside + view)
