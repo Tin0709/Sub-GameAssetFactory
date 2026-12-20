@@ -20,6 +20,7 @@ extends SceneTree
 ## Add --ai-profile to measure AI CPU time, blocked walk retries and movement cost by phase.
 ## These timings include probe overhead. Use a separate normal run for frame budgets.
 ## Use --hud-all for three adults, one Mossy and one baby per five actors.
+## Add --md2-zombies to use the MD2 gait instead of the default A&S set.
 ## Use --hud-mossy to spawn and replenish only Mossy through the Lab crowd option.
 ## Add --hud-spawn to measure the real paced Spawn button before the combat workload.
 ## Add --spark-budget=full, balanced or low to compare the live VFX presets.
@@ -244,6 +245,8 @@ var all_living_in_view_frames := 0
 var peak_ragdolls_in_frustum := 0
 var peak_living_and_ragdolls_in_frustum := 0
 var visible_pending_poses := 0
+var offscreen_pursuit_samples := 0
+var pending_pursuit_samples := 0
 var hidden_centers := 0
 var stopped_clips := {}
 var stopped_max_ticks := {}
@@ -452,6 +455,10 @@ func run() -> void:
 	fps_picker.select(fps_index)
 	fps_picker.item_selected.emit(fps_index)
 	group = lab.get_node("Zombies")
+	var gait := lab.get_node("HUD/ZombieGait") as OptionButton
+	if "--md2-zombies" in args:
+		gait.select(0)
+		gait.item_selected.emit(0)
 	if ai_profile:
 		group.actor_script = ProfiledZombie
 	if not group.full_actions_stuff_available or (lab.get_node("HUD/SpawnZombie") as Button).disabled:
@@ -537,6 +544,7 @@ func run() -> void:
 		"adapter": RenderingServer.get_video_adapter_name(), "audio_driver": AudioServer.get_driver_name(),
 		"combat_audio": audio_enabled, "corpse_seconds": group.corpse_lifetime,
 		"combo_weapon": combo_weapon, "arena": arena_layout,
+		"zombie_animation": gait.get_item_text(gait.selected),
 		"spawn_mode": "hud" if use_hud_spawn else "direct", "fixed_hud_batches": fixed_batches,
 		"spark_budget": spark_budget, "contact_sparks_visible": sparks != null and not hide_contact_sparks and spark_budget != "off",
 	}))
@@ -1234,6 +1242,8 @@ func start_phase(name: String) -> void:
 	peak_ragdolls_in_frustum = 0
 	peak_living_and_ragdolls_in_frustum = 0
 	visible_pending_poses = 0
+	offscreen_pursuit_samples = 0
+	pending_pursuit_samples = 0
 	hidden_centers = 0
 	stopped_clips.clear()
 	stopped_max_ticks.clear()
@@ -1497,6 +1507,9 @@ func sample_view() -> void:
 			continue
 		living += 1
 		if not camera.is_position_in_frustum(zombie.combat_center()):
+			if zombie._target_aggressive and zombie.animation.current_animation in Zombie.WALK_STEP_NOTIFIES:
+				offscreen_pursuit_samples += 1
+				pending_pursuit_samples += int(zombie._background_pose_seconds > 0.0)
 			continue
 		if not zombie.is_visible_in_tree():
 			hidden_centers += 1
@@ -1845,6 +1858,7 @@ func finish_phase() -> void:
 			"hidden_center_samples": hidden_centers, "stopped_clip_samples": stopped_clips,
 			"longest_stopped_ticks": stopped_max_ticks,
 			"full_population_frames": full_population_frames, "visible_pending_pose_samples": visible_pending_poses,
+			"offscreen_pursuit_samples": offscreen_pursuit_samples, "pending_pursuit_samples": pending_pursuit_samples,
 			"all_living_in_view_frames": all_living_in_view_frames,
 			"peak_ragdoll_centers_in_frustum": peak_ragdolls_in_frustum,
 			"peak_living_and_ragdoll_centers_in_frustum": peak_living_and_ragdolls_in_frustum,
