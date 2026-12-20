@@ -49,13 +49,38 @@ func run() -> void:
 				for foot in [a, b]:
 					check(foot.w == 0. or absf(foot.y - w.player.position.y) < .1, "Correct floor")
 		if control != null:
+			w.process_mode = Node.PROCESS_MODE_DISABLED
+			w.get_node("HUD").hide()
+			await settle()
+			var cam: Camera3D = w.get_node("Camera3D")
+			var crop := func() -> Image:
+				var img := root.get_texture().get_image()
+				var px := cam.unproject_position(w.player.position) * Vector2(img.get_size()) / root.get_visible_rect().size
+				return img.get_region(Rect2i(Vector2i(px) - Vector2i(42, 32), Vector2i(84, 64)))
+			var enabled: Image = crop.call()
 			control.value = 0.
 			await settle()
+			var disabled: Image = crop.call()
+			check(enabled.compute_image_metrics(disabled, false).mean > .01, "Visible on bundled terrain")
 			check(contact.feet == [Vector4.ZERO, Vector4.ZERO], "Off clears both soles")
-			review.set_lighting_scale(&"foot_contact", scale)
+			review._restore_mix_snapshot(state)
 			await settle()
 			check(is_equal_approx(control.value, scale) and not contact.feet[0].is_zero_approx(), "Reset slider")
 			check(review._mix_snapshot(true) == state, "Restored preset")
+			var restored: Image = crop.call()
+			check(enabled.compute_image_metrics(restored, false).mean < .01, "Restored image")
+			w.process_mode = Node.PROCESS_MODE_INHERIT
+		var cell := Vector2i(500, 500)
+		var offset: Array = w.runtime.offset
+		var point := Vector2(500.5 + offset[0], 500.5 + offset[2])
+		w.solid_intervals[cell] = [Vector2(0., .5), Vector2(4., 5.)]
+		var floor_y := float(offset[1]) + .5
+		check(contact._support(point, floor_y, 1.).y == floor_y, "Under a bridge")
+		check(contact._support(point, floor_y + .5, 1.).w == 0., "Above a lower step")
+		check(contact._support(point, floor_y - .5, 1.).w == 0., "Below an upper step")
+		check(contact._support(point, floor_y + 4.5, 1.).w == 1., "On bridge")
+		w.solid_intervals.erase(cell)
+		check(contact._support(point, floor_y, 1.).w == 0., "Beyond edge")
 		w.biome_controller.set_quality(0)
 		await settle()
 		check(contact.feet == [Vector4.ZERO, Vector4.ZERO], "Essential clears contact")
