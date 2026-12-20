@@ -1,6 +1,16 @@
 extends "res://tests/test_mechanic_lab_zombie_detour.gd"
 
 func run() -> void:
+	if "--pursuit-rates" in OS.get_cmdline_user_args():
+		var original_hz := Engine.physics_ticks_per_second
+		for hz in [30, 60, 120]:
+			Engine.physics_ticks_per_second = hz
+			await physics_frame
+			await check_offscreen_pursuit(false)
+		Engine.physics_ticks_per_second = original_hz
+		print("LAB_MD2_PURSUIT_RATES failures=", failures)
+		quit(int(not failures.is_empty()))
+		return
 	if "--settled-alert" in OS.get_cmdline_user_args():
 		await check_settled_alert(false)
 		await check_settled_alert(true)
@@ -719,7 +729,10 @@ func check_offscreen_pursuit(actions: bool) -> void:
 		var narrow := await replay_pursuit_pose(baby, actions, true)
 		if wide.is_empty() or narrow.is_empty():
 			continue
-		if not narrow.hidden or wide.steps != wide.ticks or narrow.steps >= narrow.ticks * 0.75:
+		# At 30 Hz, baby footfalls and loop boundaries can fall between every
+		# other 15 Hz pose tick. All of these must still be evaluated.
+		var max_ratio := 0.85 if baby and Engine.physics_ticks_per_second == 30 else 0.75
+		if not narrow.hidden or wide.steps != wide.ticks or narrow.steps >= narrow.ticks * max_ratio:
 			failures.append("Only offscreen pursuit should defer source locomotion poses")
 		if narrow.contacts != wide.contacts or narrow.contacts.is_empty() or narrow.points != wide.points:
 			failures.append("Deferred pursuit should preserve footstep ticks and positions")
@@ -731,7 +744,8 @@ func check_offscreen_pursuit(actions: bool) -> void:
 			failures.append("Zooming out should reveal the current chase pose without changing the physics trajectory")
 		if not narrow.hit_used_current_pose:
 			failures.append("A lethal hit during deferred pursuit should sample the current pose immediately")
-		print("LAB_PURSUIT_CAMERA ", JSON.stringify({"actions": actions, "baby": baby, "narrow": narrow.steps, "wide": wide.steps,
+		print("LAB_PURSUIT_CAMERA ", JSON.stringify({"actions": actions, "baby": baby, "hz": Engine.physics_ticks_per_second,
+			"narrow": narrow.steps, "wide": wide.steps,
 			"contacts": narrow.contacts, "presented": narrow.presented, "hidden": narrow.hidden,
 			"physics_matches": narrow.positions == wide.positions, "pose_matches": matching_bones,
 			"hit_used_current_pose": narrow.hit_used_current_pose}))
@@ -753,8 +767,10 @@ func replay_pursuit_pose(baby: bool, actions: bool, narrow: bool) -> Dictionary:
 	camera.size = 4.5 if narrow else 30.0
 	actor.global_position = lab.player.global_position - heading * (13.5 if baby else 8.75) + Vector3.UP * 0.02
 	actor.rotation.y = atan2(heading.x, heading.z)
-	var travel := heading * actor._chase_speed / float(Engine.physics_ticks_per_second)
-	for tick in 6:
+	var hz := Engine.physics_ticks_per_second
+	var travel := heading * actor._chase_speed / float(hz)
+	# Ground both fixtures before the adult can acquire its own target.
+	for tick in roundi(0.1 * hz):
 		await physics_frame
 	# Keep the fixture camera on the input path independently of camera damping.
 	lab.set_process(false)
@@ -766,7 +782,7 @@ func replay_pursuit_pose(baby: bool, actions: bool, narrow: bool) -> Dictionary:
 	var contacts: Array[int] = []
 	var points := PackedVector3Array()
 	# Include a complete adult MD2 loop. Ignore the later reveal and hit probes.
-	var ticks := 114
+	var ticks := roundi(1.9 * hz)
 	actor.step_audio.connect(func(point: Vector3):
 		var tick := Engine.get_physics_frames() - phase_tick
 		if tick <= ticks:
