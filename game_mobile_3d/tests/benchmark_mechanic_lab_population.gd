@@ -782,6 +782,8 @@ func run_crowd_release() -> void:
 	var window_ticks := (12 if crowd_rejump else 2) * input_ticks
 	var jump_start := start
 	var jump_peak := 0.0
+	var first_peak := 0.0
+	var first_above_two_ticks := 0
 	var landed_at := -1
 	var second_jump_tick := 10 * input_ticks
 	var waiting_at_rejump := 0
@@ -793,7 +795,12 @@ func run_crowd_release() -> void:
 			Input.action_press("move_forward")
 			Input.action_press("jump")
 		await physics_frame
-		jump_peak = maxf(jump_peak, lab.player.global_position.y - jump_start.y)
+		var rise := lab.player.global_position.y - jump_start.y
+		if landed_at < 0:
+			jump_peak = maxf(jump_peak, rise)
+			if tick <= second_jump_tick:
+				first_peak = jump_peak
+				first_above_two_ticks += int(rise > 2.0)
 		var player_on_level: bool = lab.player.has_ground_support()
 		if not player_on_level:
 			player_left_floor = true
@@ -816,6 +823,8 @@ func run_crowd_release() -> void:
 				if displacement.length_squared() > 0.15 ** 2:
 					resume_ticks.append(tick)
 					waiting.erase(zombie)
+		if jump_tick == 2 * input_ticks and landed_at < 0:
+			failures.append("%d: No takeoff and ground recovery by tick %d" % [population, tick])
 		if crowd_rejump and (tick == 2 * input_ticks or tick == 3 * input_ticks \
 				or tick == second_jump_tick or tick == window_ticks):
 			var tracking := 0
@@ -830,8 +839,6 @@ func run_crowd_release() -> void:
 				"landing_tick_after_jump": landed_at,
 				"travel_m": (lab.player.global_position - jump_start).slide(Vector3.UP).length(),
 			}))
-			if jump_tick == 2 * input_ticks and landed_at < 0:
-				failures.append("%d: No takeoff and ground recovery by tick %d" % [population, tick])
 			if tick == second_jump_tick:
 				# Keep the initial displacement origins so returning actors cannot
 				# re-enter the queue and be mistaken for a prolonged wait.
@@ -858,6 +865,7 @@ func run_crowd_release() -> void:
 		"resume_ticks_mean_capped": capped_resume_mean, "closer_to_player_at_end": closer,
 		"visible_chase_actor_ticks": visible_chase_ticks, "blocked_walk_actor_ticks": blocked_walk_ticks,
 		"player_floor_recovered_tick": player_floor_recovered_tick,
+		"first_jump_peak_m": first_peak, "first_jump_above_2m_ticks": first_above_two_ticks,
 		"player_capsule_support_ticks": player_capsule_support_ticks,
 		"player_travel_m": (finish - start).slide(Vector3.UP).length(),
 		"player_damage": health_before - lab.player_health,
