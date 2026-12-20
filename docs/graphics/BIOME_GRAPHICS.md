@@ -830,6 +830,14 @@ Hệ thống dùng lại các điểm lấy mẫu nền của nhân vật và ki
 
 Chạy `res://tests/test_building_lamp.gd` để kiểm tầng, xoay nhà, hiên, vách và lúc tắt nguồn. Xem thêm lúc 19:30 và 22:00 khi đi qua cửa. Dùng cùng vị trí lúc 12:00 để kiểm tra ánh nắng.
 
+### Tự mở nhịp cầu và mái phẳng trên bốn trụ
+
+**Auto Reveal Open Spans** bật sẵn trên map nhập chạy bằng Mobile. Khi tải map, game dò lưới va chạm có sẵn trước khi tạo mặt bịt đầu trụ. Không cần bake thêm, sửa shader hay thêm tọa độ vào biome. Tắt thuộc tính ở node map và chạy lại để so sánh với cách mở quanh người. Vùng **Roof Reveal Regions** đã khai báo có ưu tiên nếu trùng không gian.
+
+Dùng cho một nhịp chữ nhật độc lập, mỗi cạnh 3–24 ô, trụ đặc ở bốn góc, mặt phẳng bằng khối đầy hoặc nửa khối phía trên, khoảng trống đều 2,5–8 m và sàn phẳng kín bên dưới. Giữ trục gốc khi import. Với cầu nối sườn núi, lan can, tầng chồng, mái nhiều mảnh hay sàn lệch cao độ, hãy dùng vùng khai báo thủ công. Dựng nhà nhiều tầng theo hướng dẫn phía dưới.
+
+Khi nhân vật vào dưới nhịp hoặc nhịp chắn tầm nhìn, toàn mặt trên mờ trong 0,35 giây. Trụ, bóng và va chạm còn nguyên. Kiểm cả hai đầu cầu, nhìn từ phía sau, quay camera, đổi hướng giữa chừng và đứng trên cầu. Chạy `godot --headless --script res://tests/test_world_map_open_spans.gd` từ `game_mobile_3d` để kiểm điều kiện nhận dạng, đổi vị trí và phục hồi.
+
 ### Dùng lại một căn nhà trên nhiều map
 
 1. Trong scene của công trình, tạo một Node3D gốc và gắn `res://scripts/building_reveal.gd`. Đặt mesh, cửa và phụ kiện bên dưới node này. Với công trình đã có script riêng, thêm node mới làm cha.
