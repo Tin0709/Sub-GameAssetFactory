@@ -499,6 +499,35 @@ func check_eaves(failures: Array[String]) -> void:
 	grid.free()
 
 
+func check_alley(failures: Array[String]) -> void:
+	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(grid)
+	for x: float in [0., 7.]:
+		var room := preload("res://scripts/roof_reveal_region.gd").new()
+		room.interior = AABB(Vector3(x, 0., 0.), Vector3(6., 3., 6.))
+		room.cover = AABB(Vector3(x, 3., 0.), Vector3(6., 1., 6.))
+		room.reveal_whole_section = true
+		room.exterior_wall_width = 1.
+		grid.roof_regions.append(room)
+	var view := Vector3(12., 15., 16.)
+	for x: float in [6.49, 6.51, 6.49]:
+		var p := Vector3(x, 0., 2.)
+		grid.update_cutaway(p, p + view)
+		if grid._roof != null or grid._sightline_min.w != 1. or grid._adjacent_min.w != 1. \
+				or grid._sightline_min.x + grid._adjacent_min.x != 7.:
+			failures.append("Alley midpoint lost a sightline or opened an entire house")
+	var inside := Vector3(5., 0., 2.)
+	grid.update_cutaway(inside, inside + view)
+	if grid._roof != grid.roof_regions[0] or grid._sightline_min != Vector4(7.,0.,0.,1.) or grid._adjacent_min != Vector4.ZERO:
+		failures.append("A fully open house suppressed the intervening facade")
+	var outside := Vector3(6.5, 0., 2.)
+	grid.update_cutaway(outside, outside + view)
+	grid.update_cutaway(outside, outside, true)
+	if grid._sightline_min != Vector4.ZERO or grid._adjacent_min != Vector4.ZERO:
+		failures.append("Overview did not release both sightlines")
+	grid.free()
+
+
 func check_junction(failures: Array[String]) -> void:
 	var grid := preload("res://scripts/world_map_geometry.gd").new()
 	root.add_child(grid)
@@ -681,6 +710,7 @@ func run() -> void:
 	check_storeys(failures)
 	check_house(failures)
 	check_eaves(failures)
+	check_alley(failures)
 	check_doorway(failures)
 	check_roof_threshold(failures)
 	check_split_level(failures)

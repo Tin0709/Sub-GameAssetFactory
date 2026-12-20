@@ -55,11 +55,16 @@ func run() -> void:
 				["edge", .9, 6., 2.05, 1., .38, .62, 1.],
 				["approach", .9, 6., 1.25, 1., .35, .55, .5],
 				["far wall", .9, 10., 1.25, 1., 0., .02, 1.],
+				["second wall", .9, 10., 1.25, 1., .80, .97, 1., 1.],
+				["overlap", .9, 6., 1.25, 1., .80, .97, .5, 1.],
 				["street", 0., .1, 1.25, 1., 0., .02, 1.],
 				["rear wall", .9, -3., 1.25, 1., 0., .02, 1.],
 			]:
 				var amount: float = probe[7] if probe.size() > 7 else 0.
-				var reach := 4. if probe[0] == "far wall" else 8.
+				var reach := 4. if probe[0] in ["far wall", "second wall"] else 8.
+				var second: float = probe[8] if probe.size() > 8 else 0.
+				material.set_shader_parameter("adjacent_min", Vector4(feet.x - 12., feet.y, feet.z - 12., second))
+				material.set_shader_parameter("adjacent_max", Vector4(feet.x + 12., feet.y + 12., feet.z + 12., 0.))
 				material.set_shader_parameter("sightline_min", Vector4(feet.x - reach, feet.y, feet.z - reach, amount))
 				material.set_shader_parameter("sightline_max", Vector4(feet.x + reach, feet.y + reach, feet.z + reach, 0.))
 				var target := feet + Vector3.UP * float(probe[1]) + Vector3.UP.cross(axis).normalized() * float(probe[3])
@@ -497,6 +502,17 @@ func run() -> void:
 			cases += 1
 			if absf(transmission - float(hidden)) > .02 or sibling.get("instance_shader_parameters/building_sightline") != Vector4.ZERO:
 				failures.append("Door sightline mode %d hidden=%s got %.4f" % [mode, hidden, transmission])
+		var east := preload("res://scripts/roof_reveal_region.gd").new()
+		east.exterior_mesh_paths = [grid.get_path_to(sibling)]
+		grid.shell_meshes.bind(grid, [room, east])
+		grid.shell_meshes.follow_sightline(room, sightline, east, sightline)
+		cases += 1
+		if panel.get_instance_shader_parameter(&"building_sightline") != sightline or sibling.get_instance_shader_parameter(&"building_sightline") != sightline:
+			failures.append("The two doors did not clear together at the midpoint")
+		grid.shell_meshes.follow_sightline(east, sightline)
+		cases += 1
+		if panel.get_instance_shader_parameter(&"building_sightline") != Vector4.ZERO or sibling.get_instance_shader_parameter(&"building_sightline") != sightline:
+			failures.append("Wrong door restored on leaving the alley")
 		grid.shell_meshes.follow_sightline(null, Vector4.ZERO)
 		for state: Array in [[true, .5, .5], [false, .25, .25], [true, .75, 1.], [false, 1., 0.]]:
 			var pos := feet + Vector3.RIGHT * (.95 if state[0] else 1.2)
