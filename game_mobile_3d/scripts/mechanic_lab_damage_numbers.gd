@@ -316,9 +316,11 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3, player_bou
 	var indices := _layout_indices()
 	var view_ranges: Dictionary[int, Rect2] = {}
 	var viewport_plane := Rect2()
+	var enlarged_direct := 0
 	for index in indices:
 		var number := _numbers[index]
 		if not number.splash:
+			enlarged_direct += int(number.glyph_scale > 1.0)
 			view_ranges[index] = _direct_pop_view_range(number, camera, side, number.layout_extent)
 		elif number.splash_anchor.is_finite():
 			if not viewport_plane.has_area():
@@ -329,7 +331,13 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3, player_bou
 	if _numbers.size() == 1 and _numbers[0].splash and bar_cells.is_empty() and view_ranges.is_empty():
 		_numbers[0].layout_pending = false
 		return
-	var dense_bounds := _dense_layout_bounds(side, up, steps, indices, view_ranges)
+	var direct_steps := steps
+	if enlarged_direct > 1:
+		# The horizontal reach is capped. When wide hits stack vertically,
+		# leave one full peak height above the 1.15 row for the top label.
+		direct_steps = steps.duplicate()
+		direct_steps[-1] = Vector2(0, 2.15)
+	var dense_bounds := _dense_layout_bounds(side, up, direct_steps, indices, view_ranges)
 	var dense_counts := PackedInt32Array()
 	if dense_bounds.has_area():
 		dense_counts.resize(dense_bounds.size.x * dense_bounds.size.y)
@@ -357,7 +365,9 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3, player_bou
 		var best_blocked := true
 		var best := 0x7fffffff
 		var visited := PackedVector2Array()
-		var lanes := steps + OUTER_LAYOUT_LANES if number.splash and fits_view and not bar_cells.is_empty() else steps
+		var lanes := direct_steps if not number.splash else steps
+		if number.splash and fits_view and not bar_cells.is_empty():
+			lanes = steps + OUTER_LAYOUT_LANES
 		for step: Vector2 in lanes:
 			var offset := step * reach
 			if fits_view:
@@ -405,7 +415,7 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3, player_bou
 		pop_frames = _project_pop_frames(side, up, new_direct)
 	for i in new_direct.size():
 		var index := new_direct[i]
-		_refine_direct_pop(_numbers[index], index, side, up, steps, bar_cells, pending_count > LAYOUT_LIMIT,
+		_refine_direct_pop(_numbers[index], index, side, up, direct_steps, bar_cells, pending_count > LAYOUT_LIMIT,
 			pop_frames, new_direct_ranges[i])
 
 static func _viewport_in_camera_plane(camera: Camera3D, side: Vector3, up: Vector3) -> Rect2:
