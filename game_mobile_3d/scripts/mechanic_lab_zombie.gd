@@ -313,6 +313,7 @@ var _terrain_slide := false
 var _target_aggressive := false
 var _sight_state_seconds := 0.0
 var _last_seen_position := Vector3.ZERO
+var _target_position_tick := -1
 var _last_seen_travel := Vector3.ZERO
 var _sighting_probe := Vector3.INF
 var _sighting_probe_attempted := false
@@ -1492,25 +1493,31 @@ func set_lab_sight_percent(percent: int) -> void:
 	var scale_factor := percent * 0.01
 	_sight_radius_squared = base * scale_factor * scale_factor
 
-func investigate_shot(origin: Vector3) -> void:
+func investigate_shot(origin: Vector3, shot_tick: int) -> void:
 	# Lab rule: a hit gives the victim a direction to investigate, not sight.
-	# Remember the launch point on our plane, never the shooter's new position.
-	if health <= 0 or not is_instance_valid(_corpse_floor) or _target_visible or not origin.is_finite() \
+	if health <= 0 or not is_instance_valid(_corpse_floor) or not origin.is_finite() \
 			or not is_instance_valid(target) or target.get("is_dead") == true:
 		return
 	origin.y = global_position.y
-	if origin.is_equal_approx(global_position):
+	if not _target_visible and origin.is_equal_approx(global_position):
 		return
+	# The impact refreshes alertness now, but its location dates to release.
+	# A later sighting or a faster second arrow may already have superseded it.
+	var newer_shot := not _target_visible and shot_tick > _target_position_tick
+	var redirect := newer_shot and (not _target_aggressive \
+			or origin.distance_squared_to(_last_seen_position) > WALK_DESTINATION_MOVE_DISTANCE_SQUARED)
+	if newer_shot:
+		_target_position_tick = shot_tick
 	_sight_state_seconds = 0.0
-	# A burst from the same place refreshes memory without restarting a detour.
-	if _target_aggressive and origin.distance_squared_to(_last_seen_position) <= WALK_DESTINATION_MOVE_DISTANCE_SQUARED:
+	if _target_aggressive and not redirect:
 		return
 	var newly_alerted := not _target_aggressive
 	_target_aggressive = true
-	_last_seen_position = origin
-	_last_seen_travel = Vector3.ZERO
 	_reset_roam()
-	_sighting_probe_attempted = true
+	if redirect:
+		_last_seen_position = origin
+		_last_seen_travel = Vector3.ZERO
+		_sighting_probe_attempted = true
 	if newly_alerted and is_mossy:
 		mossy_alert.emit(combat_center())
 
@@ -1557,6 +1564,7 @@ func _sample_target_sight(point: Vector3) -> void:
 	if _target_visible:
 		_last_seen_travel = point - _last_seen_position if was_visible else Vector3.ZERO
 		_last_seen_position = point
+		_target_position_tick = Engine.get_physics_frames()
 		if not was_visible:
 			_sighting_probe = Vector3.INF
 			_sighting_probe_attempted = false
