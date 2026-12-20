@@ -177,7 +177,8 @@ class ImportWorldMapTests(unittest.TestCase):
             presets = project / "assets/graphics/biomes"
             presets.mkdir(parents=True)
             source_presets = REPO / "game_mobile_3d/assets/graphics/biomes"
-            for name in ("humid_woodland", "humid_woodland_day_night", "woodland_overcast", "meadow", "meadow_overcast"):
+            for name in ("humid_woodland", "humid_woodland_day_night", "grass_blade_daylight",
+                         "woodland_overcast", "meadow", "meadow_overcast"):
                 (presets / f"{name}.tres").write_bytes((source_presets / f"{name}.tres").read_bytes())
             (project / "scripts").mkdir()
             for name in ("biome_graphics_profile.gd", "biome_day_night.gd", "biome_weather_profile.gd",
