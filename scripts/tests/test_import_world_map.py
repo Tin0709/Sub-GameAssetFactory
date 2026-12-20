@@ -219,6 +219,58 @@ class ImportWorldMapTests(unittest.TestCase):
                         importer.main()
                 self.assertFalse(new_scene.exists())
 
+    def test_house_regions_translate_storeys_preserve_stairs_and_use_ground_for_fog(self):
+        with patch.object(sys, "path", [str(REPO / "scripts"), *sys.path]):
+            from graphics.house_reveal import house_regions, scene_fields
+        cells = []
+        for x in range(10, 19):
+            for z in range(20, 27):
+                for y in range(2, 11):
+                    wall = x in (10, 18) or z in (20, 26)
+                    opening = x == 14 and z == 20 and y in (3, 4)
+                    step = z == 23 and 12 <= x <= 15
+                    if y in (2, 10) or (wall and not opening) or (y == 6 and not step) or (
+                            step and y < x - 8):
+                        cells.append([x, y, z, 0])
+        low, high = [10, 2, 20], [18, 10, 26]
+        data = {"source_bounds": {"min": low, "max": high},
+                "border": {"source_min": low, "source_max": high}, "offset": [-14, -8, -23],
+                "palette": [importer.map_state(state("stone"))], "cells": cells}
+        box = [10, 3, 20, 9, 8, 7]
+        levels = house_regions(data, [box])
+        self.assertEqual([r["interior"] for r in levels], [(-4, -5, -3, 9, 3, 7), (-4, -1, -3, 9, 3, 7)])
+        self.assertEqual(levels[0]["stair_opening_xz"], (-2, 0, 4, 1))
+        self.assertEqual(levels[1]["cover"], (-4, 2, -3, 9, 1, 7))
+        self.assertEqual(importer.terrain_atmosphere_base(data), 3.)
+        self.assertEqual(importer.terrain_atmosphere_base(data, [box]), -5.)
+        resources, prop = scene_fields(levels)
+        self.assertEqual(resources.count("reveal_whole_section = true"), 2)
+        self.assertIn("stair_opening_xz = Rect2(-2, 0, 4, 1)", resources)
+        self.assertEqual(prop.count("SubResource("), 2)
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            house_regions(data, [box, box])
+        with self.assertRaisesRegex(ValueError, "missing continuous roof"):
+            house_regions(data, [[10, 3, 20, 9, 5, 7]])
+        with self.assertRaisesRegex(ValueError, "box cuts through"):
+            house_regions(dict(data, source_bounds={"min": low, "max": [18, 11, 26]},
+                               cells=cells + [[10, 11, 20, 0]]), [box])
+
+    def test_house_import_rejects_ambiguous_box_before_publishing(self):
+        source = REPO / "game_mobile_3d/assets/maps/meadow_biome_review/World Map.litematic"
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp)
+            output = project / "assets/maps/test_house"
+            scene = project / "scenes/maps/TestHouse.tscn"
+            args = ["import_world_map.py", str(source), "--border", "bounds", "--output", str(output),
+                    "--scene", str(scene), "--house", "0", "0", "0", "1", "1", "1"]
+            with patch.object(importer, "GODOT_PROJECT", project), patch.object(importer, "require_portable_biome"), \
+                    patch.object(sys, "path", [str(REPO / "scripts"), *sys.path]), patch.object(sys, "argv", args), \
+                    patch("sys.stderr", new_callable=io.StringIO) as stderr, self.assertRaises(SystemExit):
+                importer.main()
+            self.assertIn("--house #1", stderr.getvalue())
+            self.assertFalse(output.exists())
+            self.assertFalse(scene.exists())
+
     def test_import_accepts_custom_portable_profile_without_changing_importer(self):
         source = REPO / "game_mobile_3d/assets/maps/meadow_biome_review/World Map.litematic"
         with tempfile.TemporaryDirectory() as temporary:
