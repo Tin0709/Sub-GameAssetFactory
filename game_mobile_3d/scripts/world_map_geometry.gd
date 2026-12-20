@@ -812,6 +812,7 @@ var _outgoing_weight: float:
 var _last_roof_feet := Vector3.INF
 var _support_y := INF
 var _contact_room: RoofRevealRegion
+var descending_storey := false
 # Two vec4s per region in world_map_cutaway_v5. Keep authored order
 # stable across a street so a distance tie does not dirty every material.
 const MAX_SIGHTLINES := 8
@@ -986,10 +987,21 @@ func _keep_floor(room: RoofRevealRegion, feet: Vector3, contact: RoofRevealRegio
 
 
 func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = false) -> bool:
-	# Only select a new storey on landing. Keep recording real motion for
-	# the warp guard, including each frame of a jump over one metre high.
-	if not airborne or delta <= 0. or _contact_room == null or feet.distance_squared_to(_last_roof_feet) > 1.:
+	# Keep the takeoff floor through an ordinary jump. When falling through
+	# a shaft, start opening the lower room before its ceiling hides the body.
+	if not enabled or not airborne or delta <= 0. or _contact_room == null or feet.distance_squared_to(_last_roof_feet) > 1.:
 		_support_y = feet.y
+		descending_storey = false
+	elif feet.y < minf(_support_y, _contact_room.interior.position.y) - .25:
+		var probe := feet
+		probe.y = minf(feet.y, _contact_room.interior.position.y - MAX_STOREY_GAP)
+		var lower := _roof_at(probe)
+		if lower != null and _linked_storeys(lower, _contact_room):
+			# Hold the lower side while crossing the thickness of the slab.
+			_support_y = probe.y
+			descending_storey = true
+	elif descending_storey:
+		_support_y = minf(feet.y, _contact_room.interior.end.y)
 	var support := Vector3(feet.x, _support_y, feet.z)
 	_contact_room = _doorway_contact(support, delta > 0.) if enabled else null
 	var next := _contact_room

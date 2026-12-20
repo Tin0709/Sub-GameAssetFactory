@@ -643,6 +643,10 @@ func _process(delta: float) -> void:
 				_camera_zooming = false
 			showcase.refresh_cliff_vista()
 		var focus: Vector3 = presentation.player_position()
+		# Keep the actor in frame on a long drop between linked floors.
+		# Follow the displayed pose, leaving ascent and outdoor jumps alone.
+		if jumping and not landed and geometry.descending_storey:
+			_camera_ground_y = lerpf(_camera_ground_y, focus.y, 1. - exp(-delta / .065))
 		_update_camera_near(camera)
 		camera.position=Vector3(focus.x,_camera_ground_y,focus.z)+CAMERA_OFFSET
 		refresh_terrain_cutaway(focus, delta, jumping and not landed)
