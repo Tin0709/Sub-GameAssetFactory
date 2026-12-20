@@ -2,6 +2,9 @@ extends Resource
 ## One floor of a building. Both boxes are in world metres.
 ## Put the bottom of the trigger at the standing surface of this floor.
 @export var interior := AABB()
+## Runtime identity for a placed building. Map-authored regions retain
+## the original shared scope. Never serialize a scene instance ID.
+var building_id := 0
 ## Extra trigger footprints for a recessed doorway or an irregular floor.
 ## X, Z, width, depth in world metres. Share Interior's height and the same
 ## shell. Keep each inside Cover. These never enlarge the rendering masks.

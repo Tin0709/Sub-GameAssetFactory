@@ -50,6 +50,7 @@ func append_floors(map: Node3D, result: Array[Region]) -> void:
 			push_warning("Skipped invalid floor on '%s'. Check Interior and Cover." % get_path())
 			continue
 		var room := source.duplicate() as Region
+		room.building_id = get_instance_id()
 		room.interior = placement * source.interior
 		room.cover = placement * source.cover
 		room.interior_extensions_xz = _rects(placement, source.interior_extensions_xz)
@@ -58,8 +59,6 @@ func append_floors(map: Node3D, result: Array[Region]) -> void:
 		room.stair_opening_xz = _rect(placement, source.stair_opening_xz)
 		room.exterior_mesh_paths = _paths(map, source.exterior_mesh_paths)
 		room.interior_mesh_paths = _paths(map, source.interior_mesh_paths)
-		if source.wing_pair != &"":
-			room.wing_pair = StringName("%s:%s" % [map.get_path_to(self), source.wing_pair])
 		result.append(room)
 
 

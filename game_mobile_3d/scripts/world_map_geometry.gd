@@ -835,7 +835,8 @@ func _pair_wings() -> void:
 			continue
 		if not floors.has(room.wing_pair):
 			floors[room.wing_pair] = {}
-		var floor_y := room.interior.position.y
+		# A reusable house keeps its own wing names, even in a row of copies.
+		var floor_y := [room.building_id, room.interior.position.y]
 		var levels: Dictionary = floors[room.wing_pair]
 		if not levels.has(floor_y):
 			levels[floor_y] = []
@@ -868,6 +869,8 @@ func _can_pair(a: RoofRevealRegion, b: RoofRevealRegion) -> bool:
 
 
 func _linked_storeys(lower: RoofRevealRegion, upper: RoofRevealRegion) -> bool:
+	if lower.building_id != upper.building_id:
+		return false
 	var gap := upper.interior.position.y - lower.interior.end.y
 	return gap >= 0. and gap <= MAX_STOREY_GAP and lower.cover.intersects(upper.cover)
 
@@ -914,6 +917,8 @@ func _doorway_contact(feet: Vector3, continuous: bool) -> RoofRevealRegion:
 # Only carry the outgoing fade through an actual shared edge, never
 # across a corner, an exterior gap or a separate ceiling.
 func _shared_step(a: RoofRevealRegion, b: RoofRevealRegion) -> bool:
+	if a.building_id != b.building_id:
+		return false
 	var rise := absf(a.interior.position.y - b.interior.position.y)
 	if rise > MAX_STOREY_GAP or not a.cover.intersects(b.cover):
 		return false
