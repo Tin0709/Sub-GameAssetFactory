@@ -95,17 +95,22 @@ func _compatible(mesh: MeshInstance3D) -> bool:
 	return true
 
 
-func sync(rooms: Array[Region], weights: Array[float]) -> void:
+func sync(rooms: Array[Region], weights: Array[float], partners: Dictionary = {}) -> void:
 	if _members.is_empty():
 		return
 	# Sum before writing. Shared doors must stay open throughout a floor handoff.
 	var next: Dictionary[int, float] = {}
 	for i in rooms.size():
 		var room := rooms[i]
-		if not room.reveal_whole_section or not _members.has(room):
+		if not room.reveal_whole_section:
 			continue
-		for id: int in _members[room]:
+		var ids: Array = _members.get(room, [])
+		for id: int in ids:
 			next[id] = minf(1., next.get(id, 0.) + weights[i])
+		if partners.has(room) and _members.has(partners[room]):
+			for id: int in _members[partners[room]]:
+				if not ids.has(id):
+					next[id] = minf(1., next.get(id, 0.) + weights[i])
 	for id in _last:
 		if not next.has(id) and is_instance_id_valid(id):
 			instance_from_id(id).set_instance_shader_parameter(OPENING, 0.)

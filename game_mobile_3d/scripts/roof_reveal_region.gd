@@ -9,6 +9,11 @@ extends Resource
 ## Leave off for continuous ceilings, where the camera opens a local window.
 @export var reveal_whole_section := false
 
+## Optional name shared by two touching, non-overlapping sections of an
+## L-shaped house. Paired per storey at build time. Use the same name
+## upstairs. Both wings use the first region's exterior fade time.
+@export var wing_pair: StringName = &""
+
 ## For a whole house, set the width of the outside wall band measured
 ## inward from the cover footprint. Zero keeps the original roof only.
 ## Author on grid boundaries before building, so hidden floor faces can be capped.

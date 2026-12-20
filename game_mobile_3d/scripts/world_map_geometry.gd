@@ -44,6 +44,7 @@ var _active_cutaway_chunks: Array[Dictionary] = []
 
 func build(runtime: Dictionary, batch_sparse_vegetation: bool = false) -> void:
 	_clear_geometry()
+	_pair_wings()
 	_palette = runtime.get("palette", [])
 	var translation: Array = runtime.get("offset", [])
 	if translation.size() != 3 or _palette.is_empty():
@@ -526,6 +527,10 @@ func _collect_shell_sides(batches: Dictionary, region: RoofRevealRegion, entry: 
 	var base := above - Vector3i.UP * (2 if full else 1)
 	var lower_y := top.y - float(entry.height) + .25
 	var upper_y := lower_y + .5
+	# The opposite wing also disappears. Cap only the parts that survive
+	# on that side of the seam, or a floating vertical sheet remains.
+	if _partners.has(region):
+		cut = minf(cut, _partners[region].cap_height(top))
 	var limit := minf(cut, region.cover.end.y)
 	for side in [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
 		var neighbour_cut := region.cap_height(top + Vector3(side))
@@ -759,6 +764,12 @@ const ROOF_LOW := [&"roof_min", &"outgoing_roof_min", &"third_roof_min", &"fourt
 const ROOF_HIGH := [&"roof_max", &"outgoing_roof_max", &"third_roof_max", &"fourth_roof_max"]
 var _rooms: Array[RoofRevealRegion] = []
 var _weights: Array[float] = []
+# One fade per floor, one shader slot per rectangular wing. Reuse the
+# existing four masks even when changing floors in a two-wing building.
+var _partners: Dictionary[RoofRevealRegion, RoofRevealRegion] = {}
+var _leaders: Dictionary[RoofRevealRegion, RoofRevealRegion] = {}
+var _sections: Array[RoofRevealRegion] = []
+var _coverage: Array[float] = []
 var _whole_sections := Vector4.ZERO
 var _wall_widths := Vector4.ZERO
 var _wall_floors := Vector4.ZERO
@@ -809,6 +820,40 @@ static func _empty_sightlines() -> PackedVector4Array:
 
 var _room_handoff := false
 const MAX_STOREY_GAP := 1.05 # One block plus contact tolerance.
+
+
+func _pair_wings() -> void:
+	_partners.clear()
+	_leaders.clear()
+	var floors := {}
+	for room in roof_regions:
+		if room == null or room.wing_pair == &"":
+			continue
+		if not floors.has(room.wing_pair):
+			floors[room.wing_pair] = {}
+		var floor_y := room.interior.position.y
+		var levels: Dictionary = floors[room.wing_pair]
+		if not levels.has(floor_y):
+			levels[floor_y] = []
+		levels[floor_y].append(room)
+	for name_key in floors:
+		for wings: Array in floors[name_key].values():
+			if wings.size() != 2 or not _can_pair(wings[0], wings[1]):
+				push_warning("Wing pair '%s' needs two adjoining whole sections per floor. Using separate openings." % name_key)
+				continue
+			_partners[wings[0]] = wings[1]
+			_partners[wings[1]] = wings[0]
+			_leaders[wings[1]] = wings[0]
+
+
+func _can_pair(a: RoofRevealRegion, b: RoofRevealRegion) -> bool:
+	if a.wall_width() <= 0. or b.wall_width() <= 0. or not a.contains_feet(a.interior.position) \
+			or not b.contains_feet(b.interior.position):
+		return false
+	# Disjoint footprints ensure that the two weights never add up on a
+	# shared block. A matching label across a street must not hide a neighbour.
+	var overlap := a.cover.end.min(b.cover.end) - a.cover.position.max(b.cover.position)
+	return (is_zero_approx(overlap.x) and overlap.z > 0.) or (is_zero_approx(overlap.z) and overlap.x > 0.)
 
 
 func _linked_storeys(lower: RoofRevealRegion, upper: RoofRevealRegion) -> bool:
@@ -882,10 +927,15 @@ func _can_keep_roof(region: RoofRevealRegion, feet: Vector3, next: RoofRevealReg
 	return _linked_storeys(region, next) or _linked_storeys(next, region) or _shared_step(region, next)
 
 
-func _drop_room(index: int) -> void:
-	var room := _rooms[index]
+func _set_caps_visible(room: RoofRevealRegion, active: bool) -> void:
 	if roof_caps.has(room):
-		roof_caps[room].visible = false
+		roof_caps[room].visible = active
+	if _partners.has(room) and roof_caps.has(_partners[room]):
+		roof_caps[_partners[room]].visible = active
+
+
+func _drop_room(index: int) -> void:
+	_set_caps_visible(_rooms[index], false)
 	_rooms.remove_at(index)
 	_weights.remove_at(index)
 
@@ -905,8 +955,26 @@ func _bring_room_forward(room: RoofRevealRegion) -> void:
 		_drop_room(weakest)
 	_rooms.push_front(room)
 	_weights.push_front(weight)
-	if roof_caps.has(room):
-		roof_caps[room].visible = true
+	_set_caps_visible(room, true)
+	# On a rapid third crossing, retire the weakest outgoing floor as
+	# one unit. Carry its blend into the arriving floor as for single rooms.
+	var count := _rooms.size()
+	for active in _rooms:
+		if _partners.has(active):
+			count += 1
+	while count > ROOF_LOW.size():
+		var retire := 1
+		for i in range(2, _rooms.size()):
+			if _weights[i] < _weights[retire]:
+				retire = i
+		_weights[0] = minf(1., _weights[0] + _weights[retire])
+		count -= 2 if _partners.has(_rooms[retire]) else 1
+		_drop_room(retire)
+
+
+func _keep_floor(room: RoofRevealRegion, feet: Vector3, contact: RoofRevealRegion) -> bool:
+	return _can_keep_roof(room, feet, contact) or (_partners.has(room) \
+		and _can_keep_roof(_partners[room], feet, contact))
 
 
 func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = false) -> bool:
@@ -915,12 +983,14 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 	if not airborne or delta <= 0. or _contact_room == null or feet.distance_squared_to(_last_roof_feet) > 1.:
 		_support_y = feet.y
 	var support := Vector3(feet.x, _support_y, feet.z)
-	var next := _doorway_contact(support, delta > 0.) if enabled else null
-	_contact_room = next
+	_contact_room = _doorway_contact(support, delta > 0.) if enabled else null
+	var next := _contact_room
+	if next != null and _leaders.has(next):
+		next = _leaders[next]
 	var old_count := _rooms.size()
 	var snap := not enabled or delta <= 0.
 	for i in range(old_count - 1, -1, -1):
-		if _rooms[i] != next and (snap or not _can_keep_roof(_rooms[i], feet, next)):
+		if _rooms[i] != next and (snap or not _keep_floor(_rooms[i], feet, _contact_room)):
 			_drop_room(i)
 	if next == null:
 		_room_handoff = false
@@ -952,16 +1022,25 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 			else:
 				_weights[i] *= remaining / total
 
+	var old_slots := _sections.size()
+	_sections.clear()
+	_coverage.clear()
+	for i in _rooms.size():
+		_sections.append(_rooms[i])
+		_coverage.append(_weights[i])
+		if _partners.has(_rooms[i]):
+			_sections.append(_partners[_rooms[i]])
+			_coverage.append(_weights[i])
 	var changed := false
-	for i in maxi(old_count, _rooms.size()):
-		var low := _rooms[i].mask_min(_weights[i]) if i < _rooms.size() else Vector4.ZERO
-		var high := _rooms[i].mask_max(_support_y) if i < _rooms.size() else Vector4.ZERO
-		var whole := 1. if i < _rooms.size() and _rooms[i].reveal_whole_section else 0.
-		var width := _rooms[i].wall_width() if whole > 0. else 0.
-		var floor_y := _rooms[i].interior.position.y if width > 0. else 0.
-		var stairs := _rooms[i].stair_mask() if width > 0. else Vector4.ZERO
-		var walls := _rooms[i].wall_mask() if width > 0. else Vector4.ZERO
-		var owner := _rooms[i] if width > 0. and not _rooms[i].exterior_pieces_xz.is_empty() else null
+	for i in maxi(old_slots, _sections.size()):
+		var low := _sections[i].mask_min(_coverage[i]) if i < _sections.size() else Vector4.ZERO
+		var high := _sections[i].mask_max(_support_y) if i < _sections.size() else Vector4.ZERO
+		var whole := 1. if i < _sections.size() and _sections[i].reveal_whole_section else 0.
+		var width := _sections[i].wall_width() if whole > 0. else 0.
+		var floor_y := _sections[i].interior.position.y if width > 0. else 0.
+		var stairs := _sections[i].stair_mask() if width > 0. else Vector4.ZERO
+		var walls := _sections[i].wall_mask() if width > 0. else Vector4.ZERO
+		var owner := _sections[i] if width > 0. and not _sections[i].exterior_pieces_xz.is_empty() else null
 		if owner != _piece_rooms[i]:
 			_set_piece_slot(i, owner, width)
 			changed = true
@@ -986,14 +1065,16 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 func _sync_shell_caps() -> void:
 	for i in _rooms.size():
 		var room := _rooms[i]
-		if _wall_widths[i] <= 0. or not roof_caps.has(room):
+		if not room.reveal_whole_section:
 			continue
 		var begin := 0.
 		for j in _rooms.size():
 			if _rooms[j].get_instance_id() < room.get_instance_id():
 				begin += _weights[j]
 		var interval := Vector2(begin, begin + _weights[i])
-		roof_caps[room].set_instance_shader_parameter(&"shell_cap_range", interval)
+		for part in _sections:
+			if _leaders.get(part, part) == room and roof_caps.has(part):
+				roof_caps[part].set_instance_shader_parameter(&"shell_cap_range", interval)
 
 
 # The footprints are authored before build, just like the matching floor caps.
@@ -1023,11 +1104,11 @@ func register_shell_fixture(material: ShaderMaterial, foot: Vector3) -> void:
 
 func _sync_shell_fixture(material: ShaderMaterial, foot: Vector3) -> void:
 	var opening := 0.
-	for i in _rooms.size():
+	for i in _sections.size():
 		var room := _piece_rooms[i]
 		if room != null and foot.y >= _piece_floors[i] - .04 and foot.y < room.cover.end.y \
 				and room.has_piece(Vector2(foot.x, foot.z), _wall_widths[i]):
-			opening += _weights[i]
+			opening += _coverage[i]
 	material.set_shader_parameter(&"shell_opening", minf(opening, 1.))
 
 
@@ -1252,13 +1333,17 @@ func _terrain_on_ray(origin: Vector3, direction: Vector3, reach: float) -> bool:
 
 # Only retire a sightline as its own full shell opens. An occupied building
 # can still have a second wall or a swinging gate between it and the camera.
+func _same_opening(room: RoofRevealRegion, active: RoofRevealRegion) -> bool:
+	return room == active or _linked_storeys(room, active) or _linked_storeys(active, room)
+
+
 func _approach_strength(room: RoofRevealRegion, distance: float) -> float:
 	var exposed := 0.
 	for i in _rooms.size():
 		var active := _rooms[i]
 		if not active.reveal_whole_section:
 			continue
-		if room == active or _linked_storeys(room, active) or _linked_storeys(active, room):
+		if _same_opening(room, active) or (_partners.has(active) and _same_opening(room, _partners[active])):
 			exposed += _weights[i]
 	var approach := 1. - smoothstep(.70, 1., exposed)
 	return approach * minf(room.exterior_sightline, 1.) * (1. - smoothstep(2.5, 5., distance))
@@ -1331,7 +1416,7 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 	# A split wall can live entirely below the jumping player.
 	var lowest := player_position.y
 	if _wall_widths != Vector4.ZERO:
-		for i in _rooms.size():
+		for i in _sections.size():
 			if _wall_widths[i] > 0.:
 				lowest = minf(lowest, _piece_floors[i] if _piece_counts[i] > 0. else _wall_floors[i])
 	var base := Vector3(player_position.x, lowest, player_position.z)
@@ -1349,7 +1434,7 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 			if bounds.end.y > lowest + 0.15:
 				active = bounds.grow(3.4).intersects_segment(start, camera_position) != null
 				if not active and _whole_sections != Vector4.ZERO:
-					for room in _rooms:
+					for room in _sections:
 						if room.reveal_whole_section and room.reveal_bounds().intersects(bounds):
 							active = true
 							break
@@ -1471,7 +1556,7 @@ func update_cloud_time(time: float) -> void:
 
 
 func _sync_roof_receivers() -> void:
-	shell_meshes.sync(_rooms, _weights)
+	shell_meshes.sync(_rooms, _weights, _partners)
 	for material in _shell_fixtures:
 		_sync_shell_fixture(material, _shell_fixtures[material])
 	for material in _roof_leaves:
