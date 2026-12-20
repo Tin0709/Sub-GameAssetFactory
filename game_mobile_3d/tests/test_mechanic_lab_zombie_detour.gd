@@ -1647,8 +1647,6 @@ func check_short_leg_probes() -> void:
 	var approach := baby.global_position + Vector3.UP * (adult._body_height * 0.5) - origin
 	if adult._direct_approach_clear(space, approach):
 		failures.append("A shortcut through a live capsule must stay closed")
-	if adult._direct_approach_clear(space, approach):
-		failures.append("The live capsule still occupies the approach")
 	baby._live_collision.disabled = true
 	if not adult._direct_approach_clear(space, approach):
 		failures.append("A disabled capsule must release the approach immediately")
