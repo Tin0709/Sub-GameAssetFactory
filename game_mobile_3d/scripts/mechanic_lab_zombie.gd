@@ -1256,7 +1256,7 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 				# a short final step and the lower speed along oblique walls.
 				var speed := CHASE_SPEED if clip == Gait.RUN else LAB_ROAM_SPEED
 				delta *= clampf(motion.dot(global_basis.z) / speed, 0.0, 1.0)
-		var offscreen_pursuit := in_lab and delta > 0.0 and source_stride \
+		var offscreen_pursuit := in_lab and delta > 0.0 and (source_stride or clip == _walk_clip) \
 			and _can_defer_offscreen_pursuit()
 		if delta > 0.0 and (offscreen_pursuit or _background_outside_view) and is_on_floor() \
 				and _actions_landing_time < 0.0 and _knockback.is_zero_approx() and _knockback_control_left <= 0.0 \
@@ -1264,7 +1264,7 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 			# A pursuit pose can wait, but its next source footfall still needs
 			# the current tick's contact position for audio and dust.
 			if not _background_pose_tick() and (not offscreen_pursuit or not step_audio.has_connections() \
-					or not _source_step_due(clip, delta + _background_pose_seconds)):
+					or not _pursuit_step_due(clip, delta + _background_pose_seconds)):
 				if _background_pose_seconds == 0.0:
 					get_parent().defer_zombie_pose(self)
 				_background_pose_seconds += delta
@@ -1336,12 +1336,20 @@ func _can_defer_offscreen_pursuit() -> bool:
 		and global_position.distance_squared_to(target.global_position) > LAB_OFFSCREEN_PURSUIT_DISTANCE_SQUARED \
 		and get_parent().lab_zombie_outside_view(self) and animation.get_playing_speed() == 1.0
 
-func _source_step_due(clip: StringName, elapsed: float) -> bool:
+func _pursuit_step_due(clip: StringName, elapsed: float) -> bool:
 	var phase := animation.current_animation_position
 	var end := phase + elapsed + 0.000001
 	# Let AnimationPlayer resolve the loop boundary on its own tick.
 	if end >= animation.current_animation_length:
 		return true
+	# MD2 contacts occur once per clip, unlike the repeated A&S strides.
+	# Wake on the contact tick so even a camera reveal cannot swallow it.
+	if clip == _walk_clip:
+		var keys: Array = BABY_STEP_CONTACTS if is_baby else WALK_STEP_NOTIFIES[clip]
+		for key: Vector3 in keys:
+			if phase < key.x and key.x <= end:
+				return true
+		return false
 	var baby_stride := _has_source_baby_stride()
 	var contacts: Array = ActionsStuff.BABY_CONTACTS if baby_stride else WALK_STEP_NOTIFIES[clip]
 	var stride := ActionsStuff.BABY_STRIDE_SECONDS if baby_stride else ActionsStuff.STRIDE_SECONDS
