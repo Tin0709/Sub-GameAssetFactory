@@ -772,6 +772,38 @@ Với công trình dùng atlas có màu đỉnh, phân nhóm khi import theo t�
 - Nếu quá trình import đã bỏ các mặt sàn bị tường che, dựng lại đúng các mặt thiếu từ dữ liệu block và UV sàn. Dùng `res://materials/world_map_shell_atlas.gdshader` riêng cho mặt bù, bật `interior_cap` và `solid_backing`, tắt đổ bóng trên mesh bù và đăng ký cùng tầng với tường. Khi tường bắt đầu mờ, sàn đặc bên dưới sẽ đỡ toàn bộ vùng vừa lộ. Shader điều khiển độ hiện của mặt bù, tác giả map vẫn phải cung cấp hình học.
 - Với nhóm vỏ nhà cần giữ trong lượt vẽ vật thể đặc, có thể tiếp tục dùng `world_map_shell_atlas.gdshader` cho cả tường và sàn bù. Trường hợp này chỉ bật `interior_cap` trên sàn bù, giữ `solid_backing` tắt để từng điểm ảnh trên tường và sàn thay thế nhau. So sánh độ hạt và thứ tự hiển thị ở 0%, 25%, 50%, 75% và 100%. Map đang dùng cách này giữ nguyên thiết lập.
 
+### Loại chấm sáng ở mép mái dùng atlas
+
+Khi bật MSAA, tâm pixel có thể nằm ngoài mặt khối dù một phần pixel vẫn được mặt đó che. Với các ô texture ghép sát nhau, shader có thể lấy màu của ô kế bên. Khi tạo mesh tĩnh từ Litematica, dùng `res://scripts/building_atlas.gd` để giới hạn mẫu theo từng mặt. Dùng được với `world_map_shell_fade`, `world_map_shell_atlas` và `world_map_shell_glass`.
+
+```gdscript
+const Atlas = preload("res://scripts/building_atlas.gd")
+
+# Tạo một surface riêng cho mỗi atlas. Dành CUSTOM0 cho giới hạn UV.
+var st := SurfaceTool.new()
+st.begin(Mesh.PRIMITIVE_TRIANGLES)
+var size := atlas_texture.get_size()
+var guarded := Atlas.begin_surface(st, size)
+material.set_shader_parameter("source_atlas", atlas_texture)
+material.set_shader_parameter("guard_atlas", guarded)
+st.set_material(material)
+for i in range(0, indices.size(), 3):
+    if guarded:
+        Atlas.set_face(st, uv[indices[i]], uv[indices[i + 1]], uv[indices[i + 2]], size)
+    for j in 3:
+        var v := indices[i + j]
+        st.set_uv(uv[v])
+        st.set_normal(normals[v])
+        st.set_color(colors[v])
+        st.add_vertex(vertices[v])
+st.index()
+st.commit(output_mesh)
+```
+
+Tạo dữ liệu một lần trước khi gộp đỉnh, sau đó dùng chung mesh cho các bản sao. Giữ nguyên màu đỉnh và UV gốc. Chi phí thêm 8 byte mỗi đỉnh với atlas tối đa 2048 × 2048, hoặc 16 byte khi một chiều lớn hơn, chưa tính đỉnh có thể phải tách. Tạo lại nếu đổi kích thước atlas hoặc sửa UV. Dùng riêng vật liệu cho mesh đã chuẩn bị. Để **Guard Atlas** tắt trên mesh cũ hoặc mesh dùng CUSTOM0 cho mục đích khác.
+
+Áp dụng cho từng mặt có UV trong một ô chữ nhật, lấy mẫu nearest. Nếu mipmap đã trộn màu giữa các ô, cần chừa đệm khi tạo atlas. Chạy `res://tests/test_building_atlas.gd` trên Mobile để kiểm MSAA 2× và 4×, lúc nhà đóng, đang tan và đã khuất. Khi review map thật, so sánh cùng camera ở nhiều mức zoom và trượt ngang một đoạn ngắn.
+
 ### Ánh hắt lên nhân vật khi vỏ nhà mờ đi
 
 Trong gameplay, preset Meadow dùng `interior_actor_return_by_hour` để làm rõ mặt và thân nhân vật trong nhà ở cả ba mức chất lượng. Hệ số tăng từ 0 lúc 16:30 lên 0,60 lúc 20:00, giữ đến 05:00 rồi giảm về 0 lúc 07:00. Các biome để trống đường cong này giữ cách chiếu sáng cũ.
