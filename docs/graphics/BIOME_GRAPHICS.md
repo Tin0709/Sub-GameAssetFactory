@@ -833,7 +833,15 @@ Chạy `res://tests/test_building_lamp.gd` để kiểm tầng, xoay nhà, hiên
 3. Lưu scene rồi đặt các bản sao vào map đã nhập từ Litematica. Dùng tỉ lệ 1 và xoay quanh Y theo bội số 90°. Đặt đúng độ cao của sàn. Nếu dùng với khối terrain, canh biên theo lưới block. Với công trình chỉ gồm các khối trong layout, có thể dùng node này để đặt các hộp mà không cần đường dẫn mesh.
 4. Chạy lại map. GameplayMap đổi vùng cục bộ sang tọa độ thế giới trước khi dựng hình học, kể cả phần sàn bù và lá trên mái. Không khai báo lại cùng nhà trong **Roof Reveal Regions** trên map. Danh sách đó vẫn dùng tọa độ thế giới và được xét trước khi có chồng lấn. Không để hộp mái bao sang các block của nhà khác.
 
-Chỉ áp dụng cho nhà đặt sẵn lúc nạp cảnh. Nếu góc xoay hoặc tỉ lệ không phù hợp, game cảnh báo và bỏ qua cấu hình ẩn của nhà đó. Thử bằng `res://tests/validate_building_reveal.gd` trên Mobile để kiểm bốn góc, cao độ, sảnh, cột, cầu thang, cửa và vật liệu dùng chung. Bản headless chỉ kiểm phần bố trí, không đo kết quả trên GPU.
+Với nhà nhiều tầng, hai tùy chọn trên node gốc giúp giảm số đường dẫn phải nhập. Cả hai mặc định tắt để giữ nguyên các scene đã có.
+
+- Bật **Include Mesh Children** để chọn nút bản lề hoặc cả nhánh thay vì liệt kê từng mesh. Game lấy các `MeshInstance3D` trong nhánh một lần lúc nạp, bỏ đường dẫn trùng và dừng trước công trình con. Chỉ chọn nhánh có cùng vai trò hiển thị và vật liệu tương thích.
+- Bật **Hide Upper Storeys** và **Reveal Whole Section** trên các tầng liên quan. Khi vào tầng dưới, game gom cả mesh ngoài và trong của các tầng có đáy **Interior** từ đỉnh **Interior** tầng dưới trở lên. Thứ tự trong **Floors** không quan trọng. Đặt mỗi căn hoặc mỗi cánh cần ẩn độc lập dưới một node gốc riêng.
+- Khai báo thang cần giữ ở **Interior Mesh Paths** của tầng dưới. Nếu cũng chỉ định trực tiếp nó trong **Exterior Mesh Paths** của tầng đó thì lệnh ẩn được ưu tiên. Tách mặt sàn bù dùng `interior_cap` thành mesh riêng, khai báo đúng tầng. Game bỏ qua cả mesh có mặt sàn bù khi gom từ tầng trên.
+
+Ví dụ với nhà hai tầng, chỉ cần chọn mái và bản lề cửa gác trên gác. Ở tầng trệt vẫn khai báo tường ngoài, cửa, thang và sàn bù theo bố cục. Các vùng block **Cover**, ô thang và ranh giới trong nhà vẫn cần đặt theo map. Không cần bake lại ánh sáng khi chỉ đổi nhóm mesh.
+
+Chỉ áp dụng cho nhà đặt sẵn lúc nạp cảnh. Nếu góc xoay hoặc tỉ lệ không phù hợp, game cảnh báo và bỏ qua cấu hình ẩn của nhà đó. Thử bằng `res://tests/validate_building_reveal.gd` trên Mobile để kiểm bốn góc, cao độ, sảnh, cột, cầu thang, cửa, vật liệu dùng chung và nhóm ba tầng sau khi đóng gói scene. Bản headless chỉ kiểm phần bố trí, không đo kết quả trên GPU.
 
 ### Ẩn cả vỏ nhà và giữ tầm nhìn qua vách bên trong
 
