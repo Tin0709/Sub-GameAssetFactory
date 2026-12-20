@@ -366,21 +366,32 @@ func _place_new_numbers(camera: Camera3D, side: Vector3, up: Vector3, player_bou
 					continue
 				visited.append(offset)
 			var point := centre + offset
+			# Once a lane clears the bars, a tie or worse cannot replace it.
+			# Reject those lanes before building and querying the swept rect.
+			var score := 0
+			if not best_blocked:
+				score = _measure_cells(occupied, point, extent, false, dense_counts, dense_bounds, best)
+				if score >= best:
+					continue
 			var blocked := false
 			if not bar_cells.is_empty():
 				var face := Rect2(point - extent, extent * 2.0)
 				var during_pop := face.merge(Rect2(face.position + travel, face.size))
 				blocked = _hits_bar(bar_cells, during_pop)
-			if blocked and not best_blocked:
+			if best_blocked:
+				# A first clear lane wins even against a blocked zero. Its full
+				# score becomes the limit for subsequent clear lanes.
+				var limit := best if blocked else 0x7fffffff
+				if limit == 0:
+					continue
+				score = _measure_cells(occupied, point, extent, false, dense_counts, dense_bounds, limit)
+				if score >= limit:
+					continue
+			elif blocked:
 				continue
-			var score_limit := 0x7fffffff if best_blocked and not blocked else best
-			if score_limit == 0:
-				continue
-			var score := _measure_cells(occupied, point, extent, false, dense_counts, dense_bounds, score_limit)
-			if score < best or (best_blocked and not blocked):
-				best = score
-				best_blocked = blocked
-				number.layout_offset = offset
+			best = score
+			best_blocked = blocked
+			number.layout_offset = offset
 			if not blocked and score == 0:
 				break
 		_measure_cells(occupied, centre + number.layout_offset, extent, true, dense_counts, dense_bounds)
@@ -695,11 +706,22 @@ func _damage_bar_cells(side: Vector3, up: Vector3) -> Dictionary:
 	return cells
 
 static func _hits_bar(cells: Dictionary, bounds: Rect2) -> bool:
+	# In a dense group, the cell behind the popup usually rules the lane
+	# out. Only expand to neighbouring cells when that first test misses.
+	var centre := Vector2i((bounds.get_center() / BAR_LAYOUT_CELL).floor())
+	var centre_cell := (centre.y << 16) + centre.x
+	var local: Variant = cells.get(centre_cell)
+	if local != null:
+		for bar: Rect2 in local:
+			if bar.intersects(bounds):
+				return true
 	var first := Vector2i(((bounds.position - BAR_QUERY_PADDING) / BAR_LAYOUT_CELL).floor())
 	var last := Vector2i(((bounds.end + BAR_QUERY_PADDING) / BAR_LAYOUT_CELL).floor())
 	for y in range(first.y, last.y + 1):
 		var row := y << 16
 		for x in range(first.x, last.x + 1):
+			if row + x == centre_cell:
+				continue
 			var bars: Variant = cells.get(row + x)
 			if bars == null:
 				continue
