@@ -72,13 +72,17 @@ func reveal_bounds() -> AABB:
 	return bounds
 
 
+# First removed elevation in a block column. A column just outside
+# the roof can still need a side face if it touches a hidden block.
 func cap_height(point: Vector3) -> float:
+	if point.x < cover.position.x or point.x >= cover.end.x or point.z < cover.position.z or point.z >= cover.end.z:
+		return INF
 	var width := wall_width()
 	if width > 0.:
 		if _in_wall(point, width):
 			return interior.position.y
 		if stair_opening_xz.has_point(Vector2(point.x, point.z)):
-			return INF
+			return cover.position.y + 1.
 	return cover.position.y
 
 

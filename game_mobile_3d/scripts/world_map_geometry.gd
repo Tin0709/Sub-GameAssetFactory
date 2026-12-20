@@ -474,41 +474,39 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: 
 			_build_multimeshes(chunk, origin, group.kind, group.placements, group.mask, group.leaf_data, vegetation_batches, group.tree)
 
 
-# The mesh builder culls internal faces. A cut at a ceiling seam can expose
-# the hollow tops of supporting columns. Batch just those original top faces
-# per storey, outside the collision, shadow and baked terrain meshes.
+# Restore only faces previously culled against a disappearing neighbour.
+# Keep these visual surfaces out of the collision and shadow geometry.
 func _collect_roof_caps(batches: Dictionary, cell: Vector3i, entry: Dictionary, placement: Vector3) -> void:
 	var top := placement + Vector3.UP * float(entry.height)
 	var above := Vector3i(cell.x, roundi((top.y - _offset.y) * 2.), cell.z)
 	var point := to_global(top)
 	var closed_top := _occupied_halves.has(above)
 	for region in roof_regions:
-		if region == null:
+		if region == null or not region.reveal_bounds().grow(1.01).has_point(point):
 			continue
-		if closed_top and absf(point.y - region.cap_height(point)) <= .1 and region.reveal_bounds().grow(.1).has_point(point):
+		var cut := region.cap_height(point)
+		if closed_top and absf(point.y - cut) <= .1 and cut < region.cover.end.y:
 			_add_cap(batches, region, entry, placement, Vector3i.UP, "whole")
-		if region.stair_opening_xz.has_area() and region.wall_width() > 0.:
-			_collect_stair_sides(batches, region, entry, placement, above, point)
+		if region.wall_width() > 0. and point.y > region.interior.position.y and point.y - float(entry.height) < minf(cut, region.cover.end.y):
+			_collect_shell_sides(batches, region, entry, placement, above, point, cut)
 
 
-# Final steps share side faces with the slab above the room. Reconstruct
-# just the covered halves on the edge of the stairwell when that slab fades.
-func _collect_stair_sides(batches: Dictionary, region: RoofRevealRegion, entry: Dictionary,
-		placement: Vector3, above: Vector3i, top: Vector3) -> void:
-	var bottom := top.y - float(entry.height)
-	if bottom < region.cover.position.y - EPSILON or top.y > region.cover.position.y + 1. + EPSILON:
-		return
-	var xz := Vector2(top.x, top.z)
-	if not region.stair_opening_xz.has_point(xz):
-		return
+# A retained block can be a final stair, furniture touching a wall, or
+# the next building touching the eaves. Each half of its face can have
+# a different neighbour. Leave any already visible half in the base mesh.
+func _collect_shell_sides(batches: Dictionary, region: RoofRevealRegion, entry: Dictionary,
+		placement: Vector3, above: Vector3i, top: Vector3, cut: float) -> void:
 	var full := float(entry.height) > .5
 	var base := above - Vector3i.UP * (2 if full else 1)
+	var lower_y := top.y - float(entry.height) + .25
+	var upper_y := lower_y + .5
+	var limit := minf(cut, region.cover.end.y)
 	for side in [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
-		var neighbour := xz + Vector2(side.x, side.z)
-		if region.stair_opening_xz.has_point(neighbour) or not region.cover.has_point(Vector3(neighbour.x, bottom + .25, neighbour.y)):
+		var neighbour_cut := region.cap_height(top + Vector3(side))
+		if neighbour_cut >= limit:
 			continue
-		var lower := _occupied_halves.has(base + side)
-		var upper := full and _occupied_halves.has(base + side + Vector3i.UP)
+		var lower := lower_y >= neighbour_cut and lower_y < limit and _occupied_halves.has(base + side)
+		var upper := full and upper_y >= neighbour_cut and upper_y < limit and _occupied_halves.has(base + side + Vector3i.UP)
 		if lower or upper:
 			var part := "whole" if not full or (lower and upper) else ("lower" if lower else "upper")
 			_add_cap(batches, region, entry, placement, side, part)
