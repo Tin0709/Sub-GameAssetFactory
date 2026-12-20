@@ -12,7 +12,7 @@ static func _extent(grid: Dictionary, corner: Vector3i, step: Vector3i) -> int:
 	return size if size >= 3 and size <= MAX_SIDE else 0
 
 
-static func _deck(grid: Dictionary, leaves: Dictionary, corner: Vector3i, shift: Vector3) -> Region:
+static func _deck(cells: Dictionary, grid: Dictionary, leaves: Dictionary, corner: Vector3i, shift: Vector3) -> Region:
 	var width := _extent(grid, corner, Vector3i.RIGHT)
 	var depth := _extent(grid, corner, Vector3i.BACK)
 	if width == 0 or depth == 0:
@@ -35,7 +35,8 @@ static func _deck(grid: Dictionary, leaves: Dictionary, corner: Vector3i, shift:
 				if grid.has(top) or grid.has(top + Vector3i.DOWN):
 					return null
 				continue
-			if grid.has(top + Vector3i.UP) or leaves.has(top + Vector3i.UP):
+			# A railing, plant or upper floor would be left floating.
+			if cells.has(Vector3i(top.x, (top.y + 1) >> 1, top.z)):
 				return null
 			var pier := (x == 0 or x == width - 1) and (z == 0 or z == depth - 1)
 			for drop in floor_half + 1:
@@ -62,7 +63,7 @@ static func detect(cells: Dictionary, grid: Dictionary, leaves: Dictionary, shif
 		var corner := Vector3i(cell.x, cell.y * 2 + 1, cell.z)
 		if not grid.has(corner) or grid.has(corner + Vector3i.UP):
 			continue
-		var deck := _deck(grid, leaves, corner, shift)
+		var deck := _deck(cells, grid, leaves, corner, shift)
 		if deck == null:
 			continue
 		var space := deck.interior.merge(deck.cover)

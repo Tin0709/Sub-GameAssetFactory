@@ -1,6 +1,7 @@
 extends Node3D
 ## Reconstructs authored meshes on the schematic grid, without scattering or grading.
 const RoofRevealRegion = preload("res://scripts/roof_reveal_region.gd")
+const OpenSpans := preload("res://scripts/world_map_open_spans.gd")
 const CHUNK_SIZE := 10
 const SPARSE_PLANT_BATCH_MAX := 4
 const LANTERN_TERRAIN_LAYER := 1 << 17
@@ -42,8 +43,6 @@ var _cutaway_chunks: Array[Dictionary] = []
 var _active_cutaway_chunks: Array[Dictionary] = []
 
 
-const OpenSpans := preload("res://scripts/world_map_open_spans.gd")
-var _open_spans: Array[RoofRevealRegion] = []
 
 func build(runtime: Dictionary, batch_sparse_vegetation: bool = false, detect_spans := false) -> void:
 	_clear_geometry()
@@ -771,6 +770,7 @@ var _cutaway_weight := 1.
 var _cliff_foliage: Array[ShaderMaterial] = []
 var _cliff_opening := Vector4.ZERO
 var roof_regions: Array[RoofRevealRegion] = []
+var _open_spans: Array[RoofRevealRegion] = []
 var tree_canopy_regions: Array[AABB] = []
 var roof_caps: Dictionary[RoofRevealRegion, MeshInstance3D] = {}
 var _roof_leaves: Array[ShaderMaterial] = []
