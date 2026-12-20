@@ -576,6 +576,31 @@ func run() -> void:
 		panel.material_override = door
 		door.set_shader_parameter("cutout", 0.)
 		door.set_shader_parameter("tint", Color.BLACK)
+		# Upstairs the same door can divide two rooms. Clear only the
+		# projected player, even if the door also vanishes from downstairs.
+		grid.update_cutaway(feet, camera.position, false)
+		var upstairs := preload("res://scripts/roof_reveal_region.gd").new()
+		upstairs.reveal_whole_section = true
+		upstairs.interior_mesh_paths = [grid.get_path_to(panel)]
+		fade_atlas.set_shader_parameter("overlap_relief", 0.)
+		for partition: ShaderMaterial in [fade_atlas, door]:
+			panel.material_override = partition
+			grid.shell_meshes.bind(grid, [room, upstairs])
+			for trial in [[centre, .5, .45], [centre, 1., .9], [centre + offset * 2., 1., 0.],
+					[centre + axis * 7., 1., 0.], [centre, 1., .9]]:
+				grid.shell_meshes.sync([upstairs], [float(trial[1])])
+				grid.shell_meshes.follow_sightlines({}, trial[0])
+				for i in 4:
+					await RenderingServer.frame_post_draw
+				var sample_r := vp.get_texture().get_image().get_pixel(64, 64).r
+				cases += 1
+				if not is_finite(sample_r) or absf(sample_r - trial[2]) > .025:
+					failures.append("Interior mode %d %s expected %.2f got %.4f" % [mode, partition.shader.resource_path, trial[2], sample_r])
+			grid.shell_meshes.sync([room], [1.])
+			cases += 1
+			if panel.get_instance_shader_parameter(&"interior_sightline") != Vector4.ZERO or panel.get_instance_shader_parameter(&"building_opening") != 1.:
+				failures.append("Interior state leaked across a floor change")
+		grid.shell_meshes.bind(grid, grid.roof_regions)
 		var sibling := MeshInstance3D.new()
 		sibling.mesh = panel.mesh
 		sibling.material_override = door
