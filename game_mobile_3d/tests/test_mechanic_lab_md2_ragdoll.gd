@@ -34,12 +34,16 @@ func check_anchor_sweep(rig: ZOMBIE.Ragdoll) -> void:
 			"Anchor bounds match the centered body box for " + part.name)
 		if part.name == "Arm.L":
 			arm = part
-	var pose := Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(0, 0.3, 0))
+	# The dormant rig has mask zero. Activate the same terrain mask as a death handoff.
+	var mask := arm.body.collision_mask
+	var pose := Transform3D(Basis.IDENTITY, Vector3(0, 0.3, 0))
 	var drift := Vector3.RIGHT * 0.05
+	arm.body.collision_mask = ZOMBIE.LEVEL_COLLISION_MASK
 	check(probe._test_free_anchor_motion(arm, pose, drift), "Unknown terrain needs a native sweep")
 	probe._anchor_terrain_bounds.append(AABB(Vector3(-5, -1, -5), Vector3(10, 1, 10)))
 	check(not probe._test_free_anchor_motion(arm, pose, drift), "A horizontal arm clears the floor")
-	check(probe._test_free_anchor_motion(arm, Transform3D(Basis.IDENTITY, pose.origin), drift),
+	var upright := Transform3D(Basis(Vector3.RIGHT, PI / 2.0), pose.origin)
+	check(probe._test_free_anchor_motion(arm, upright, drift),
 		"The same arm turned upright already touches the floor")
 	check(probe._test_free_anchor_motion(arm, pose, Vector3.DOWN * 0.1745),
 		"Keep the native sweep within its millimetre margin")
@@ -47,6 +51,9 @@ func check_anchor_sweep(rig: ZOMBIE.Ragdoll) -> void:
 	check(probe._test_free_anchor_motion(arm, pose, Vector3.LEFT * 1.2),
 		"A sweep across a thin wall tests the whole path even with two clear endpoints")
 	check(not probe._test_free_anchor_motion(arm, pose, drift), "Moving away still clears both surfaces")
+	arm.body.collision_mask = ZOMBIE.LEVEL_COLLISION_MASK | 2
+	check(probe._test_free_anchor_motion(arm, pose, drift), "Unknown collision layers keep the native test")
+	arm.body.collision_mask = mask
 	probe.free()
 
 
