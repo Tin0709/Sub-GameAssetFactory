@@ -27,8 +27,9 @@ uniform bool solid_backing = false;
 
 void vertex() {
 #ifdef SHELL_FADE
-	float span = interior_panel_y.y - interior_panel_y.x;
-	panel_height = span > 0.0 ? (VERTEX.y - interior_panel_y.x) / span : 0.0;
+	vec2 limits = interior_trim_y.y > interior_trim_y.x ? interior_trim_y : interior_panel_y;
+	float span = limits.y - limits.x;
+	interior_height = span > 0.0 ? (VERTEX.y - limits.x) / span : 0.0;
 #endif
 	// An MSAA sample can cover a triangle while the pixel centre is outside
 	// it. Clamp only the lookup, preserving the original coverage and tint.

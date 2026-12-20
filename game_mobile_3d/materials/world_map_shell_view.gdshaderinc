@@ -6,7 +6,10 @@ instance uniform vec4 interior_sightline = vec4(0.0);
 // Mesh-local bottom and top of a moving door leaf. Equal ends opt out.
 uniform vec2 interior_panel_y = vec2(0.0);
 uniform float interior_panel_trace : hint_range(0.0, 1.0) = 0.52;
-varying float panel_height;
+// Optional mesh-local fade range for tall fittings left without a wall.
+// A positive span selects trim instead of a door's top rail.
+uniform vec2 interior_trim_y = vec2(0.0);
+varying float interior_height;
 #endif
 
 // Only the orthographic camera uses these masks. Shadow passes retain
@@ -18,10 +21,15 @@ float gaf_shell_view(vec3 point, vec3 axis) {
 		float body = gaf_player_opening(point - interior_sightline.xyz, axis);
 		float local_opening = 0.90 * interior_sightline.w * smoothstep(0.025, 0.75, body);
 #ifdef SHELL_FADE
-		if (interior_panel_y.y > interior_panel_y.x) {
+		if (interior_trim_y.y > interior_trim_y.x) {
+			// The same mesh can be exterior upstairs and interior below.
+			// Sum the two floor weights to avoid flashing during handoff.
+			float trim = smoothstep(0.0, 1.0, interior_height);
+			opening = min(1.0, opening + trim * interior_sightline.w);
+		} else if (interior_panel_y.y > interior_panel_y.x) {
 			// Keep the top rail legible across the opening, with a lighter
 			// trace over the torso. Never reduce another storey's full fade.
-			float rail = smoothstep(0.915, 0.98, panel_height);
+			float rail = smoothstep(0.915, 0.98, interior_height);
 			// Close to the hinge, the rail can line up with the eyes.
 			vec3 head = point - interior_sightline.xyz - vec3(0.0, 0.69, 0.0);
 			vec3 gap = head - axis * dot(head, axis);
