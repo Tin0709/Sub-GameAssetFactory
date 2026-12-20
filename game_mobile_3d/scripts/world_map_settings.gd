@@ -52,6 +52,7 @@ const NAMED := {
 	"ActorSunReturn": "actor_sun_return",
 	"ActorPoolChroma": "actor_pool_chroma",
 	"ActorLampSpread": "actor_lamp_spread",
+	"PlayerSoleContact": "foot_contact",
 	"PortablePlayerPool": "lantern",
 	"PortablePlayerShadow": "lantern_terrain_shadow",
 	"PortableTurfLamp": "lantern_grass_tone",

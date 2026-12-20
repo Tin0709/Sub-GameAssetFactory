@@ -613,6 +613,11 @@ func make_player(use_private: bool = true, preview := false)->Node3D:
 		unavailable_reason = "Primary A&S/MD2 + Sabre requires the private editor workspace. No reference assets are included in builds."
 	return selected
 
+func _setup_player_contact() -> void:
+	player_contact = PlayerContact.new()
+	add_child(player_contact)
+	player_contact.setup(level)
+
 func setup(world:Node3D)->void:
 	level=world;process_priority=-10
 	_biome_profile = world.get("biome_graphics")
@@ -626,6 +631,8 @@ func setup(world:Node3D)->void:
 	elif private_primary and _biome_profile == null:
 		forest = FOREST.new()
 		_legacy_twilight_profile = BiomeProfile.new()
+	if private_primary or level._uses_portable_biome():
+		_setup_player_contact()
 	if not private_primary:
 		if level._uses_portable_biome():
 			if OS.get_environment("GAF_SHOWCASE_PLAYER") != "original":
@@ -696,9 +703,6 @@ func setup(world:Node3D)->void:
 			mist.effect.directional_provider = directional_air.volume_parameters
 			if _biome_profile != null and _biome_profile.sunlit_mist_response_by_hour != null:
 				mist.effect.directional_response_provider = _directional_mist_response
-	player_contact = PlayerContact.new()
-	add_child(player_contact)
-	player_contact.setup(level)
 	var terrace_profile := PlayableTerrace.read_profile(level, level.playable_terrace_profile, level.playable_terrace_sha256)
 	distant_terrain.prepare(level, level.distant_terrain_origin, level.distant_terrain_layout_sha,
 		StringName(terrace_profile.get("section", "")))
@@ -4477,6 +4481,10 @@ func _refresh_lighting_mix(changed_effect: StringName = &"") -> void:
 	if changed_effect in [&"", &"mist_front_transfer", &"mist_midground_clearance", &"mist_depth_sampling",
 			&"twilight_ground_haze", &"portable_sunlit_mist"] and level.biome_controller != null:
 		level.biome_controller.refresh_mist_settings()
+		if changed_effect != &"":
+			return
+	if changed_effect in [&"", &"foot_contact"] and level.biome_controller != null:
+		level.biome_controller.refresh_sole_settings()
 		if changed_effect != &"":
 			return
 	if changed_effect in [&"", &"actor_ground_light", &"actor_sun_return", &"actor_lamp_spread", &"actor_pool_chroma", &"survivor_lamp_wrap"] and level.biome_controller != null:

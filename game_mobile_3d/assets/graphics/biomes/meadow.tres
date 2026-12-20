@@ -13,5 +13,6 @@ script = ExtResource("profile")
 display_name = "Đồng cỏ ven rừng"
 overcast = ExtResource("weather")
 interior_actor_return_by_hour = SubResource("MeadowInteriorReturn")
+sole_contact_strength = 0.6
 tree_silhouette_strength = 1.0
 tree_silhouette_gain = 7.3

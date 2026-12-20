@@ -97,6 +97,9 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Local diffuse response around a map-authored opening.
 @export_range(0., .65, .01) var local_diffuse_strength := 0.
 @export var local_diffuse_by_hour: Curve
+## Portable terrain only. Peak diffuse attenuation at the sole before the
+## player contact slider and time of day. Zero preserves older maps.
+@export_range(0., .75, .01) var sole_contact_strength := 0.
 ## Portable character ground return by normalized hour. An empty track disables it.
 @export var actor_ground_light_by_hour: Curve
 ## Diffuse sky return in whole buildings. Normalized time of day. Independent

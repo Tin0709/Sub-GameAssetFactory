@@ -89,6 +89,7 @@ var _sabre_slider: HSlider
 var _skin_slider: HSlider
 var _actor_ground_slider: HSlider
 var _actor_lamp_slider: HSlider
+var _foot_slider: HSlider
 var _pool_chroma_slider: HSlider
 var _actor_sun_slider: HSlider
 var _actor_ground_drag_before := 1.
@@ -350,6 +351,9 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 
 	if _world.look.player_material.sabre != null and _choices.any(func(p: Profile) -> bool: return p.sabre_sun_spread > 0.):
 		_sabre_slider = _mix_slider(parent, "SabreSunSpread", &"sabre_sun_spread")
+	if _world.showcase.player_contact != null and _world.showcase.player_contact.available() \
+			and _choices.any(func(p: Profile) -> bool: return p.sole_contact_strength > 0.):
+		_foot_slider = _mix_slider(parent, "PlayerSoleContact", &"foot_contact")
 	if _has_actor_ground_settings():
 		if _world.player.get("primary_ready") == true and _choices.any(func(p: Profile) -> bool: return p.survivor_lamp_wrap > 0.):
 			_skin_slider = _mix_slider(parent, "SurvivorLampWrap", &"survivor_lamp_wrap")
@@ -674,6 +678,7 @@ func _refresh_settings() -> void:
 	if _sabre_slider != null:
 		_sabre_slider.set_value_no_signal(_world.showcase._lighting_scale(&"sabre_sun_spread"))
 		_sabre_slider.editable = _profile.sabre_sun_spread > 0. and _world.look.stage == 2
+	_sync_sole_slider()
 	if _actor_ground_slider != null:
 		_actor_ground_slider.set_value_no_signal(_world.showcase._lighting_scale(&"actor_ground_light"))
 		_actor_ground_slider.editable = _essential_return_enabled() or _interior_return_enabled() or (quality != Quality.ESSENTIAL \
@@ -1113,6 +1118,25 @@ func tree_cue_response(hour: float) -> Vector2:
 
 func tree_cue_gain() -> float:
 	return clampf(_profile.tree_silhouette_gain, 0., 16.) if is_finite(_profile.tree_silhouette_gain) else 1.
+
+
+func sole_strength() -> float:
+	if quality != Quality.FULL or _world.view_mode != "gameplay" or _world.look.stage != 2 \
+			or _profile == null or not is_finite(_profile.sole_contact_strength):
+		return 0.
+	return clampf(_profile.sole_contact_strength, 0., .75)
+
+
+func _sync_sole_slider() -> void:
+	if _foot_slider != null:
+		_foot_slider.set_value_no_signal(_world.showcase._lighting_scale(&"foot_contact"))
+		_foot_slider.editable = sole_strength() > 0.
+
+
+func refresh_sole_settings() -> void:
+	_sync_sole_slider()
+	if _world.showcase.player_contact != null:
+		_world.showcase.player_contact.refresh()
 
 
 func tree_cue_strength() -> float:
