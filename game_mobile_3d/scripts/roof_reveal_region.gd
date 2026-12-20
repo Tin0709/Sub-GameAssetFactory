@@ -10,9 +10,6 @@ var building_id := 0
 @export_color_no_alpha var interior_reflectance := Color(.98, .91, .84)
 
 
-func reflects_interior() -> bool:
-	return reveal_whole_section and (building_id != 0 or wall_width() > 0.) \
-		and interior_reflectance.is_finite() and interior_reflectance.v > 0.
 ## Extra trigger footprints for a recessed doorway or an irregular floor.
 ## X, Z, width, depth in world metres. Share Interior's height and the same
 ## shell. Keep each inside Cover. These never enlarge the rendering masks.
@@ -71,6 +68,12 @@ const MAX_PIECES := 4
 
 ## Horizontal exit tolerance in metres. No effect on entry or on other floors.
 @export_range(0., .3, .01, "suffix:m") var exit_margin := .08
+
+func reflects_interior() -> bool:
+	var tint := interior_reflectance
+	return reveal_whole_section and (building_id != 0 or wall_width() > 0.) and tint.v > 0. \
+		and Vector3(tint.r, tint.g, tint.b).is_finite()
+
 
 func wall_width() -> float:
 	if not reveal_whole_section or not is_finite(exterior_wall_width) or exterior_wall_width <= 0.:
