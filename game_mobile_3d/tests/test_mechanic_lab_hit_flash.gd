@@ -1406,7 +1406,10 @@ func check_overlapping_damage_number_positions() -> void:
 	numbers.present(0.0, incoming)
 	var reserved: Array[Rect2] = numbers._player_popup_bounds(incoming, camera.global_basis.x, camera.global_basis.y)
 	var lane: Vector2 = numbers._numbers[0].layout_offset
-	check(not damage_number_rectangles(numbers, camera)[0].intersects(reserved[0]),
+	var single := damage_number_rectangles(numbers, camera)[0]
+	check(numbers.multimesh.visible_instance_count == 1 and is_equal_approx(single.size.x, single.size.y),
+		"A single digit only occupies its own quad after a multi-digit burst")
+	check(not single.intersects(reserved[0]),
 		"A direct hit avoids a simultaneous incoming popup at the same position")
 	incoming.free()
 	numbers.present(0.09)
@@ -1755,19 +1758,27 @@ func damage_number_rectangles(numbers, camera: Camera3D) -> Array[Rect2]:
 		for number in numbers._numbers:
 			var centre := Vector2(number.centre.dot(camera.global_basis.x), number.centre.dot(camera.global_basis.y))
 			centre += number.layout_offset
-			var size := Vector2(32.0 + 24.5, 32.0) * 0.0144 * 1.16
+			var size: Vector2 = number.glyph_size * DamageNumbers.NUMBER_PIXEL_SIZE * DamageNumbers.LAYOUT_POP_SCALE
 			rectangles.append(Rect2(centre - size * 0.5, size))
 		return rectangles
-	for slot in range(0, numbers.multimesh.visible_instance_count, 2):
-		var bounds := Rect2()
-		for i in 2:
-			var pose: Transform3D = numbers.multimesh.get_instance_transform(slot + i)
-			var point: Vector3 = numbers.to_global(pose.origin)
-			var centre := Vector2(point.dot(camera.global_basis.x), point.dot(camera.global_basis.y))
-			var size: Vector2 = Vector2.ONE * numbers.DIGIT_SIZE * numbers.NUMBER_PIXEL_SIZE * pose.basis.x.length()
-			var quad := Rect2(centre - size * 0.5, size)
-			bounds = quad if i == 0 else bounds.merge(quad)
-		rectangles.append(bounds)
+	# The shared mesh draws splash digits first. A pooled slot beyond the
+	# visible range can still hold a transform from the previous burst.
+	var slot := 0
+	for splash in [true, false]:
+		for number in numbers._numbers:
+			if number.splash != splash:
+				continue
+			var bounds := Rect2()
+			for i in number.ascii_digits.size():
+				var pose: Transform3D = numbers.multimesh.get_instance_transform(slot)
+				var point: Vector3 = numbers.to_global(pose.origin)
+				var centre := Vector2(point.dot(camera.global_basis.x), point.dot(camera.global_basis.y))
+				var size: Vector2 = Vector2.ONE * numbers.DIGIT_SIZE * numbers.NUMBER_PIXEL_SIZE * pose.basis.x.length()
+				var quad := Rect2(centre - size * 0.5, size)
+				bounds = quad if i == 0 else bounds.merge(quad)
+				slot += 1
+			rectangles.append(bounds)
+	check(slot == numbers.multimesh.visible_instance_count, "Each visible damage digit is measured exactly once")
 	return rectangles
 
 func damage_number_overlaps(rectangles: Array[Rect2]) -> int:
