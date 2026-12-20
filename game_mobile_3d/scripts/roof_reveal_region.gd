@@ -179,7 +179,7 @@ func cap_height(point: Vector3) -> float:
 func holds_exit(feet: Vector3) -> bool:
 	if not is_finite(exit_margin) or exit_margin <= 0. or not feet.is_finite():
 		return false
-	if not contains_feet(Vector3(interior.position.x, feet.y, interior.position.z)):
+	if not _on_storey(feet.y):
 		return false
 	var margin := minf(exit_margin, .3)
 	var xz := Vector2(feet.x, feet.z)
@@ -192,13 +192,17 @@ func holds_exit(feet: Vector3) -> bool:
 	return false
 
 
-func contains_feet(feet: Vector3) -> bool:
+func _on_storey(y: float) -> bool:
 	if not interior.is_finite() or not cover.is_finite() or not interior.has_volume() or not cover.has_volume():
 		return false
 	# Tolerate floor contact error without admitting a visitor on the roof.
-	var point := feet
-	if point.y < interior.position.y:
-		point.y += .04
+	return y >= interior.position.y - .04 and y <= interior.end.y
+
+
+func contains_feet(feet: Vector3) -> bool:
+	if not _on_storey(feet.y):
+		return false
+	var point := Vector3(feet.x, interior.position.y, feet.z)
 	if interior.has_point(point):
 		return true
 	for rect in interior_extensions_xz:
