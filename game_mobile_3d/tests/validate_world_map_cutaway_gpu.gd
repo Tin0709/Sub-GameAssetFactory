@@ -499,11 +499,11 @@ func run() -> void:
 				failures.append("Door shadow mode %d %s received %.4f" % [mode, test, value])
 		# The solid atlas and glass variants must both retain a sun shadow
 		# when a whole building disappears. Cutout texels still admit light.
-		var atlas := ShaderMaterial.new()
-		atlas.shader = preload("res://materials/world_map_shell_atlas.gdshader")
+		var shell_atlas := ShaderMaterial.new()
+		shell_atlas.shader = preload("res://materials/world_map_shell_atlas.gdshader")
 		var glass := ShaderMaterial.new()
 		glass.shader = preload("res://materials/world_map_shell_glass.gdshader")
-		for surface: ShaderMaterial in [atlas, glass]:
+		for surface: ShaderMaterial in [shell_atlas, glass]:
 			panel.material_override = surface
 			grid.shell_meshes.bind(grid, grid.roof_regions)
 			grid.update_cutaway(feet, camera.position, false)
@@ -524,14 +524,14 @@ func run() -> void:
 		floor_tile.free()
 		# Facing the white background, an unlit black cap must replace exactly
 		# the samples removed from the wall at both endpoints and halfway.
-		panel.material_override = atlas
+		panel.material_override = shell_atlas
 		grid.update_cutaway(feet, camera.position, false)
 		for reveal in [0., .5, 1.]:
 			if reveal > 0.:
 				grid.update_cutaway(feet, camera.position, true, 0., room.exterior_fade_seconds * .5)
 			var wall: Image
 			for cap in [false, true]:
-				atlas.set_shader_parameter("interior_cap", cap)
+				shell_atlas.set_shader_parameter("interior_cap", cap)
 				for i in 4:
 					await RenderingServer.frame_post_draw
 				var pic := vp.get_texture().get_image()
