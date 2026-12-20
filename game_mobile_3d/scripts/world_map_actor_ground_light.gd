@@ -299,6 +299,10 @@ func _daylight_patch(patch: Vector3, surface: String) -> Vector3:
 	return reflected * (_side_daylight / maxf(1., reflected[reflected.max_axis_index()] / .48))
 
 
+func _floor_patch(point: Vector3) -> Dictionary:
+	return _world.terrain_contact_at(point, 2.55, .14, _player_pool_gain > 0.)
+
+
 func _sample_side_return(sole: Vector3, pool_origin: Vector3) -> void:
 	# The main pair is collinear. Sample the perpendicular axis so a turning
 	# character can still receive diffuse light from the rest of the lit floor.
@@ -309,7 +313,7 @@ func _sample_side_return(sole: Vector3, pool_origin: Vector3) -> void:
 		var axis: Vector3 = OFFSETS[i]
 		_side_tints[i] = Color.TRANSPARENT
 		var offset := Vector3(axis.z, 0., -axis.x)
-		var target: Dictionary = _world.terrain_contact_at(sole + offset, 2.55, .14)
+		var target := _floor_patch(sole + offset)
 		# A raised step may hide the far patch. Sample the remaining strip
 		# of floor before the step, retaining both occlusion checks below.
 		var near_patch := target.is_empty() and side_near_gain > 0.
@@ -320,11 +324,11 @@ func _sample_side_return(sole: Vector3, pool_origin: Vector3) -> void:
 			scale = _near_radius(foot, Vector2(offset.x, offset.z))
 			if scale <= MIN_RADIUS:
 				continue
-			target = _world.terrain_contact_at(sole + offset * scale, 2.55, .14)
+			target = _floor_patch(sole + offset * scale)
 		if target.is_empty():
 			continue
 		var bounce := _sample_light_return(target, _player_pool, _player_pool_gain, pool_origin) * _side_gain
-		if _side_daylight > 0.:
+		if _side_daylight > 0. and not target.has("lamp_tint"):
 			bounce += _daylight_patch(target.position + Vector3.UP * .09, target.surface)
 		if near_patch:
 			bounce *= side_near_gain * (scale / NEAR_RADIUS)
@@ -334,7 +338,7 @@ func _sample_side_return(sole: Vector3, pool_origin: Vector3) -> void:
 			continue
 		var patch: Vector3 = target.position + Vector3.UP * .09
 		# Both segments must be clear, including the path back past a low step.
-		if _world.geometry.terrain_blocks_segment(patch, sole + Vector3.UP):
+		if not target.has("lamp_tint") and _world.geometry.terrain_blocks_segment(patch, sole + Vector3.UP):
 			continue
 		_side_scales[i] = scale
 		_side_heights[i] = patch.y
@@ -400,12 +404,12 @@ func _sample_reflectors(sole: Vector3) -> void:
 	var checked_support := false
 	for i in OFFSETS.size():
 		var direction: Vector3 = OFFSETS[i]
-		var ground: Dictionary = _world.terrain_contact_at(sole + direction, 2.55, .14)
+		var ground := _floor_patch(sole + direction)
 		_targets[i] = ground
 		if not ground.is_empty() and sole.y - ground.position.y <= STEP_DROP - .14:
 			continue
 		if not checked_support:
-			support = _world.terrain_contact_at(sole, 2.55, .14)
+			support = _floor_patch(sole)
 			checked_support = true
 		if support.is_empty() or (not ground.is_empty() and support.position.y - ground.position.y <= STEP_DROP):
 			continue
@@ -419,7 +423,7 @@ func _sample_reflectors(sole: Vector3) -> void:
 				wall.gain = .56 * lerpf(.54, 1., smoothstep(.40, 1.15, chest.distance_to(reflected)))
 				_targets[i] = wall
 				continue
-		var near: Dictionary = _world.terrain_contact_at(sole + direction * .34, 2.55, .14)
+		var near := _floor_patch(sole + direction * .34)
 		if not near.is_empty() and (ground.is_empty() or near.position.y - ground.position.y > .16):
 			near.attenuation = CLOSE_ATTENUATION
 			_targets[i] = near
@@ -427,6 +431,8 @@ func _sample_reflectors(sole: Vector3) -> void:
 
 func _sample_light_return(target: Dictionary, lamp: OmniLight3D, gain: float, origin := Vector3.INF) -> Vector3:
 	if gain <= 0. or target.is_empty() or not is_instance_valid(lamp):
+		return Vector3.ZERO
+	if target.has("lamp_tint") and lamp != _player_pool:
 		return Vector3.ZERO
 	if not lamp.is_visible_in_tree() or lamp.light_energy <= 0.:
 		return Vector3.ZERO
@@ -442,15 +448,24 @@ func _sample_light_return(target: Dictionary, lamp: OmniLight3D, gain: float, or
 	if incidence <= 0.:
 		return Vector3.ZERO
 	var ray := PhysicsRayQueryParameters3D.create(point, origin, 1)
-	if not _world.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+	var space := _world.get_world_3d().direct_space_state
+	if not space.intersect_ray(ray).is_empty():
 		return Vector3.ZERO
+	# The voxel visibility grid cannot see imported partitions or doors.
+	# Test both legs using physical occluders even when the shell is hidden.
+	var tint: Vector3 = SURFACE_TINT.get(target.surface, Vector3.ONE)
+	if target.has("lamp_tint"):
+		ray.to = _world.player.global_position + Vector3.UP
+		if not space.intersect_ray(ray).is_empty():
+			return Vector3.ZERO
+		tint = target.lamp_tint
 	# Match the native light's range falloff, with a lower bound for the
 	# distance to the sampled patch and a cap on the reconstructed return.
 	var edge := 1. - pow(distance / lamp.omni_range, 4.)
 	var weight := gain * lamp.light_energy * incidence * edge * edge
 	weight /= pow(maxf(.7, distance), lamp.omni_attenuation)
 	var source := lamp.light_color.srgb_to_linear()
-	return Vector3(source.r, source.g, source.b) * SURFACE_TINT.get(target.surface, Vector3.ONE) \
+	return Vector3(source.r, source.g, source.b) * tint \
 		* minf(weight, MAX_FIXTURE_RETURN)
 
 
@@ -489,7 +504,7 @@ func _sample_sun_return(sole: Vector3) -> void:
 	var strength := minf(.48, _sun_gain * direction.y * _sun.light_energy) * _shade
 	for i in _targets.size():
 		var target := _targets[i]
-		if target.is_empty() or target.has("normal"):
+		if target.is_empty() or target.has("normal") or target.has("lamp_tint"):
 			continue
 		var patch: Vector3 = target.position + Vector3.UP * .04
 		if terrain.terrain_blocks_segment(patch, patch + ray) or terrain.terrain_blocks_segment(patch, chest):
@@ -551,7 +566,7 @@ func _physics_process(delta: float) -> void:
 			var color: Vector3 = sky_tint.lerp(SURFACE_TINT.get(target.surface, Vector3.ONE), .62)
 			color /= maxf(maxf(color.x, color.y), color.z)
 			var receiver_weight: float = (1. - smoothstep(.55, 2.20, sole.y - ground.y)) * target.get("gain", 1.)
-			power = _power * receiver_weight
+			power = 0. if target.has("lamp_tint") else _power * receiver_weight
 			if _skin_slot >= 0 and _player_pool_gain > 0.:
 				skin_pool += _pool_return[i] * (.5 * receiver_weight)
 			var local_return := _fixture_return[i] if _fixture_gain > 0. or _player_pool_gain > 0. else Vector3.ZERO
