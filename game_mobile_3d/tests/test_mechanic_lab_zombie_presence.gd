@@ -42,8 +42,75 @@ func run() -> void:
 	await check_idle_floor_deferral_near_fixtures()
 	await check_idle_contact_on_open_floor()
 	await check_visible_crowd_rest()
+	await check_resting_capsules()
 	print("LAB_ZOMBIE_PRESENCE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_resting_capsules() -> void:
+	var lab := LAB.instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	lab._set_combat_audio(false)
+	lab.player.set_physics_process(false)
+	var group := spawn_detour_group(lab, ZOMBIE.CROWD_RETRY_MIN_ZOMBIES, true)
+	if group == null:
+		lab.free()
+		return
+	var baby := group.get_child(0) as ZOMBIE
+	var adult := group.get_child(1) as ZOMBIE
+	for actor: ZOMBIE in [baby, adult]:
+		actor._sight_radius_squared = 0.0
+		actor._roam_wait = 20.0
+		actor.animation.play(actor._living_clip(ZOMBIE.IDLE), 0.0)
+		actor.animation.advance(0.0)
+		actor.set_physics_process(true)
+	for i in 70:
+		await physics_frame
+	baby.set_physics_process(false)
+	adult.set_physics_process(false)
+	for actor: ZOMBIE in [baby, adult]:
+		if actor._background_pose_tick():
+			await physics_frame
+		var point := actor.global_position
+		var shape := actor._live_collision
+		var mask := actor.collision_mask
+		var ground := actor._corpse_floor.get_parent() as StaticBody3D
+		var layer := ground.collision_layer
+		if not actor._defer_idle_floor_check(point, Vector3.ZERO, true):
+			failures.append("An isolated resting actor should reuse its floor")
+		shape.disabled = true
+		if actor._defer_idle_floor_check(point, Vector3.ZERO, true):
+			failures.append("A disabled capsule cannot reuse its floor")
+		shape.disabled = false
+		actor.collision_mask = mask & ~ZOMBIE.LEVEL_COLLISION_MASK
+		if actor._defer_idle_floor_check(point, Vector3.ZERO, true):
+			failures.append("The actor mask must include ground")
+		actor.collision_mask = mask
+		ground.collision_layer = 0
+		if actor._defer_idle_floor_check(point, Vector3.ZERO, true):
+			failures.append("Ground removed from the collision layer is no longer support")
+		ground.collision_layer = layer
+		# The root is stationary, but the capsule moves into the other actor.
+		var peer := baby if actor == adult else adult
+		var local := shape.transform
+		shape.global_position = peer.global_position + Vector3.LEFT * 0.40 + Vector3.UP * actor._body_height * 0.5
+		await physics_frame
+		await physics_frame
+		if actor._background_pose_tick():
+			await physics_frame
+		if actor._defer_idle_floor_check(point, Vector3.ZERO, true):
+			failures.append("A shifted collider must not be checked at the old root")
+		actor._physics_process(actor.get_physics_process_delta_time())
+		var moved := point.x - actor.global_position.x
+		print("LAB_REST_CONTACT baby=", actor.is_baby, " resolved_m=", moved)
+		if moved < 0.02:
+			failures.append("Resolve a shifted collider in the current step")
+		shape.transform = local
+		actor.global_position = point
+		await physics_frame
+		await physics_frame
+	lab.free()
+	await physics_frame
 
 func check_post_defeat_patrol(actions_stuff: bool) -> void:
 	var lab := LAB.instantiate()
