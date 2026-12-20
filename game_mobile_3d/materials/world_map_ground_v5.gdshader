@@ -33,6 +33,8 @@ render_mode cull_disabled, diffuse_burley;
 #define GAF_TERRAIN_NIGHT_SKY
 #include "res://materials/world_map_terrain_transport.gdshaderinc"
 #include "res://materials/world_map_replay_bounce.gdshaderinc"
+#endif
+#if defined(GAF_WORLD_SPATIAL_TERRAIN) || defined(GAF_PORTABLE_SOLES)
 #include "res://materials/world_map_player_contact.gdshaderinc"
 #endif
 #ifndef GAF_LAB_FLAT_TERRAIN_SPECIALIZED
@@ -218,6 +220,12 @@ void fragment() {
 	float ledge_visibility = portable_ledge_visibility(surface_world, surface_normal) * tread.y;
 	if (ledge_visibility != 1.0) AO_LIGHT_AFFECT = 0.0;
 	AO *= ledge_visibility;
+#endif
+#ifdef GAF_PORTABLE_SOLES
+	// Apply before diffuse bounce. Keep unlit emission and fog independent.
+	if (surface_normal.y > 0.9) {
+		ALBEDO *= gaf_player_contact(surface_world, CAMERA_POSITION_WORLD);
+	}
 #endif
 #ifdef GAF_WORLD_PORTABLE_IRRADIANCE
 	float local_visibility = gaf_apply_portable_sky(ALBEDO, METALLIC, surface_normal, AO, AO_LIGHT_AFFECT, EMISSION);

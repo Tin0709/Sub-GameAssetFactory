@@ -946,9 +946,13 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 		portable_irradiance = false
 		terrain_sky = false
 		portable_shelf = false
-	if not (roof_cap or direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance or plant_sky or portable_leaf_lamp): return original
+	var sole_receiver: bool = terrain_receiver and not spatial and not _flat_lab and stage == 2 \
+		and level._uses_portable_biome() and RenderingServer.get_current_rendering_method() == &"mobile"
+	if not (sole_receiver or roof_cap or direct or canopy or foliage or filtered_leaves or bounce or terrain_sky or grove_coverage or tree_sky or grove_cue or portable_shelf or portable_irradiance or plant_sky or portable_leaf_lamp): return original
 	var flat_turf := _flat_lab and direct and original == PRESET.ground_shader
 	var key := Vector4i(int(direct), int(canopy), int(foliage), int(filtered_leaves) | (int(bounce) << 1) | (int(terrain_sky) << 2) | (int(spatial)<<3) | (int(grove_coverage) << 4) | (int(tree_sky) << 5) | (int(grove_cue) << 6) | (int(flat_turf) << 7) | (int(portable_shelf) << 8) | (int(portable_irradiance) << 9) | (int(plant_sky) << 10))
+	if sole_receiver:
+		key.w |= 1 << 14
 	if portable_leaf_lamp:
 		key.w |= 1 << 11
 	if roof_cap:
@@ -990,6 +994,8 @@ func _review_variant(original: Shader, direct: bool, canopy: bool, foliage: bool
 		if terrain_sky:
 			defines += "\n#define GAF_WORLD_TERRAIN_SKY"
 		if spatial:defines+="\n#define GAF_WORLD_SPATIAL_TERRAIN"
+		if sole_receiver:
+			defines += "\n#define GAF_PORTABLE_SOLES"
 		if portable_irradiance:
 			defines += "\n#define GAF_WORLD_PORTABLE_IRRADIANCE"
 		if plant_sky:
