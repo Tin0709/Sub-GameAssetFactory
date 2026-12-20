@@ -14,6 +14,9 @@ uniform float roughness : hint_range(0.0, 1.0) = 1.0;
 // Several layers of a roof can cross the same ray. Reduce their combined
 // opacity during the transition without changing the two endpoints.
 uniform float overlap_relief : hint_range(0.0, 1.0) = 0.0;
+// An upper floor's missing wall faces must fade with that floor when
+// looking down into the next room. Ignore local doorway openings here.
+uniform bool interior_cap = false;
 #endif
 #ifdef SHELL_OPAQUE
 // Interior faces normally hidden under a wall use complementary samples.
@@ -41,6 +44,7 @@ void fragment() {
 		}
 	}
 #ifdef SHELL_FADE
+	if (interior_cap) opening = IN_SHADOW_PASS ? 1.0 : 1.0 - building_opening;
 	if (opening >= 0.9999) discard;
 	ALPHA = (1.0 - opening) * (1.0 - overlap_relief * opening);
 #endif

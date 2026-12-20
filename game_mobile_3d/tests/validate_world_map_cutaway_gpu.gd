@@ -556,7 +556,9 @@ func run() -> void:
 		for relief in [0., .66]:
 			fade_atlas.set_shader_parameter("overlap_relief", relief)
 			for amount: float in [0., .25, .5, 1., .75, 0.]:
-				for receiver: ShaderMaterial in [fade_atlas, shell_atlas]:
+				for receiver: ShaderMaterial in [fade_atlas, shell_atlas, fade_atlas]:
+					var upper_cap := receiver == fade_atlas and panel.material_override == shell_atlas
+					fade_atlas.set_shader_parameter("interior_cap", upper_cap)
 					panel.material_override = receiver
 					panel.set_instance_shader_parameter(&"building_opening", amount)
 					for i in 4:
@@ -565,6 +567,8 @@ func run() -> void:
 					var expected := 1. - (1. - amount) * (1. - float(relief) * amount)
 					if receiver == shell_atlas:
 						expected = float(amount == 0.)
+					elif upper_cap:
+						expected = 1. - amount * (1. - float(relief) * (1. - amount))
 					var error_max := 0.
 					for y in range(54, 75):
 						for x in range(54, 75):
@@ -573,6 +577,7 @@ func run() -> void:
 					cases += 1
 					if error_max > .025:
 						failures.append("Shell fade %s mode %d at %.2f error %.4f" % [receiver.shader.resource_path, mode, amount, error_max])
+		fade_atlas.set_shader_parameter("interior_cap", false)
 		panel.material_override = door
 		door.set_shader_parameter("cutout", 0.)
 		door.set_shader_parameter("tint", Color.BLACK)

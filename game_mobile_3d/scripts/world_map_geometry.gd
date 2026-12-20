@@ -998,7 +998,7 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 		var lower := _roof_at(probe)
 		if lower != null and _linked_storeys(lower, _contact_room):
 			# Hold the lower side while crossing the thickness of the slab.
-			_support_y = probe.y
+			_support_y = minf(feet.y, lower.interior.end.y)
 			descending_storey = true
 	elif descending_storey:
 		_support_y = minf(feet.y, _contact_room.interior.end.y)
