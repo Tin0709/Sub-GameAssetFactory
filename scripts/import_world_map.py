@@ -423,7 +423,11 @@ def validate_biome_dependencies(preset, declarations, project):
                 raise ValueError(f"Cannot read {preset.name} dependency {dependency} (from {owner.name})") from error
 
 
-def map_scene_source(scene_name, runtime_path, biome, comparison, overrides, shelf=None):
+def map_scene_source(scene_name, runtime_path, biome, comparison, overrides, shelf=None, houses=()):
+    house_resources = house_properties = ""
+    if houses:
+        from graphics.house_reveal import scene_fields
+        house_resources, house_properties = scene_fields(houses)
     runtime_resource = "res://" + runtime_path.relative_to(GODOT_PROJECT).as_posix()
     shelf_resource = ""
     shelf_properties = ""
@@ -434,19 +438,19 @@ def map_scene_source(scene_name, runtime_path, biome, comparison, overrides, she
         shelf_properties = ('stone_shelf_corners = ExtResource("stone_shelf")\n'
                             f'stone_shelf_layout_sha256 = {json.dumps(shelf["layout_sha256"])}\n')
     return (
-        f'[gd_scene load_steps={7 if shelf_resource else 6} format=3]\n\n'
+        f'[gd_scene load_steps={6 + bool(shelf_resource) + bool(houses) + len(houses)} format=3]\n\n'
         '[ext_resource type="PackedScene" path="res://scenes/GameplayMap.tscn" id="base"]\n'
         '[ext_resource type="Script" path="res://scripts/world_map.gd" id="map"]\n'
         '[ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]\n'
         f'[ext_resource type="Resource" path="res://{BIOME_DIRECTORY}/{biome}.tres" id="biome"]\n'
         f'[ext_resource type="Resource" path="res://{BIOME_DIRECTORY}/{comparison}.tres" id="comparison"]\n'
-        f'{shelf_resource}\n'
+        f'{shelf_resource}{house_resources}\n'
         f'[node name="{scene_name}" instance=ExtResource("base")]\n'
         'script = ExtResource("map")\n'
         f'map_layout_path = {json.dumps(runtime_resource, ensure_ascii=False)}\n'
         'biome_graphics = ExtResource("biome")\n'
         'comparison_biomes = Array[ExtResource("profile")]([ExtResource("comparison")])\n'
-        + shelf_properties
+        + shelf_properties + house_properties
         + "".join(f"{name} = {value}\n" for name, value in overrides.items())
     )
 
@@ -457,6 +461,10 @@ def main():
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--border", choices=("markers", "bounds"), default="markers")
     parser.add_argument("--scene", type=Path, help="Create a new playable Godot scene under game_mobile_3d/scenes/maps")
+    parser.add_argument("--house", type=int, nargs=6, action="append",
+                        metavar=("X", "Y", "Z", "WIDTH", "HEIGHT", "DEPTH"),
+                        help="Generate editable roof regions in --scene. Repeat for each house. "
+                             "Use source minimum X/Z, standing Y and outer size including eaves.")
     parser.add_argument("--stone-shelf", action="store_true", help="Bake a layout-bound stone shelf texture for the new scene")
     parser.add_argument("--biome", metavar="PRESET", help=f"Portable .tres file name in {BIOME_DIRECTORY} (default: meadow)")
     parser.add_argument("--compare-biome", metavar="PRESET",
@@ -493,6 +501,8 @@ def main():
         parser.error("--compare-biome requires --scene")
     if args.stone_shelf and not args.scene:
         parser.error("--stone-shelf requires --scene")
+    if args.house and not args.scene:
+        parser.error("--house requires --scene")
     scene_info = {}
     if args.scene:
         scene = args.scene.resolve()
@@ -520,18 +530,29 @@ def main():
         if overrides:
             scene_info["graphics_overrides"] = overrides
     shelf = None
+    houses = []
     if args.stone_shelf:
         try:
             from graphics.stone_shelf import bake
         except ModuleNotFoundError as error:
             parser.error(f"--stone-shelf requires the graphics baker and its NumPy, Pillow and SciPy dependencies ({error})")
+    if args.house or args.stone_shelf:
         output.parent.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(prefix=".shelf-import-", dir=output.parent) as temporary:
+        with TemporaryDirectory(prefix=".map-import-", dir=output.parent) as temporary:
             staging = Path(temporary) / output.name
             runtime, manifest = import_source(args.source, staging, border_mode=args.border, new_output=True)
-            shelf = bake(staging / "runtime.json", staging / "stone_shelf", godot_texture=True)
+            if args.house:
+                from graphics.house_reveal import house_regions
+                try:
+                    houses = house_regions(runtime, args.house)
+                except ValueError as error:
+                    parser.error(str(error))
+                scene_info["houses"] = args.house
+                scene_info["roof_reveal_regions"] = houses
+            if args.stone_shelf:
+                shelf = bake(staging / "runtime.json", staging / "stone_shelf", godot_texture=True)
+                scene_info["stone_shelf"] = shelf
             staging.rename(output)
-        scene_info["stone_shelf"] = shelf
     else:
         runtime, manifest = import_source(args.source, output, border_mode=args.border, new_output=bool(args.scene))
     if args.scene:
@@ -541,7 +562,7 @@ def main():
             if base_y is not None:
                 scene_settings["biome_atmosphere_base_y"] = base_y
                 scene_info["atmosphere_base_y_from_terrain"] = base_y
-        scene_source = map_scene_source(scene.stem, output / "runtime.json", biome, comparison, scene_settings, shelf)
+        scene_source = map_scene_source(scene.stem, output / "runtime.json", biome, comparison, scene_settings, shelf, houses)
         scene.parent.mkdir(parents=True, exist_ok=True)
         with scene.open("x", encoding="utf-8", newline="\n") as handle:
             handle.write(scene_source)
