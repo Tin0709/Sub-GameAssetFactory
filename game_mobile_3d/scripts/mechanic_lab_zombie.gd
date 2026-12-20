@@ -633,7 +633,9 @@ func _ready() -> void:
 		_death_profile.linear_damping = DEATH_AIR_LINEAR_DAMP
 		_death_profile.angular_damping = 0.9
 		_death_profile.joint_resistance = 0.45
-	if _flash_material == null:
+	# Mobile Lab skins already carry a flash material. Compiling the
+	# fallback overlay here stalls the first spawn even though it is unused.
+	if _lab_flash_skin == null and _flash_material == null:
 		_flash_material = ShaderMaterial.new()
 		_flash_material.shader = HIT_FLASH_SHADER
 
