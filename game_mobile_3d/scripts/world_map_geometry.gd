@@ -545,6 +545,10 @@ func _collect_shell_sides(batches: Dictionary, region: RoofRevealRegion, entry: 
 
 func _add_cap(batches: Dictionary, region: RoofRevealRegion, entry: Dictionary, placement: Vector3,
 		direction: Vector3i, part: String) -> void:
+	# Both wings use the same cap coverage interval. Batch under their
+	# common floor after classifying faces with each wing's own bounds.
+	if _leaders.has(region):
+		region = _leaders[region]
 	if not batches.has(region):
 		batches[region] = {}
 	var batch: Dictionary = batches[region]
@@ -799,7 +803,7 @@ var _outgoing_max: Vector4:
 var _roof_weight: float:
 	get: return _lows[0].w
 var _outgoing_weight: float:
-	get: return _lows[2 if _roof != null and _partners.has(_roof) else 1].w
+	get: return _outgoing_min.w
 
 
 var _last_roof_feet := Vector3.INF
@@ -934,15 +938,9 @@ func _can_keep_roof(region: RoofRevealRegion, feet: Vector3, next: RoofRevealReg
 	return _linked_storeys(region, next) or _linked_storeys(next, region) or _shared_step(region, next)
 
 
-func _set_caps_visible(room: RoofRevealRegion, active: bool) -> void:
-	if roof_caps.has(room):
-		roof_caps[room].visible = active
-	if _partners.has(room) and roof_caps.has(_partners[room]):
-		roof_caps[_partners[room]].visible = active
-
-
 func _drop_room(index: int) -> void:
-	_set_caps_visible(_rooms[index], false)
+	if roof_caps.has(_rooms[index]):
+		roof_caps[_rooms[index]].visible = false
 	_rooms.remove_at(index)
 	_weights.remove_at(index)
 
@@ -956,7 +954,8 @@ func _bring_room_forward(room: RoofRevealRegion) -> void:
 		_weights.remove_at(index)
 	_rooms.push_front(room)
 	_weights.push_front(weight)
-	_set_caps_visible(room, true)
+	if roof_caps.has(room):
+		roof_caps[room].visible = true
 	# On a rapid third crossing, retire the weakest outgoing floor as
 	# one unit. Carry its blend into the arriving floor to keep shared roofs open.
 	var count := _rooms.size()
@@ -1072,17 +1071,14 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 func _sync_shell_caps() -> void:
 	for i in _rooms.size():
 		var room := _rooms[i]
-		if not room.reveal_whole_section:
+		if room.wall_width() <= 0. or not roof_caps.has(room):
 			continue
 		var begin := 0.
 		for j in _rooms.size():
 			if _rooms[j].get_instance_id() < room.get_instance_id():
 				begin += _weights[j]
 		var interval := Vector2(begin, begin + _weights[i])
-		if roof_caps.has(room):
-			roof_caps[room].set_instance_shader_parameter(&"shell_cap_range", interval)
-		if _partners.has(room) and roof_caps.has(_partners[room]):
-			roof_caps[_partners[room]].set_instance_shader_parameter(&"shell_cap_range", interval)
+		roof_caps[room].set_instance_shader_parameter(&"shell_cap_range", interval)
 
 
 # The footprints are authored before build, just like the matching floor caps.
