@@ -1749,9 +1749,7 @@ func _peer_overlaps_probe(peer: CharacterBody3D, center: Vector3, step: Vector3)
 			Basis.IDENTITY, Vector3.UP * (peer._body_height * 0.5))
 
 func _peer_closes_short_leg(space: PhysicsDirectSpaceState3D, travel: Vector3) -> bool:
-	# With three or more contacts the closest peer is often already touching
-	# the start. Go straight to the sweep instead of paying for both queries.
-	if not _blocked_walk or not _other_walk_blockers.is_empty():
+	if not _blocked_walk:
 		return false
 	# Probe at 55.8 cm so a peer in the last part of the minimum leg
 	# can reject it too. Leave 4.2 cm before the cutoff, in addition
@@ -1770,16 +1768,18 @@ func _peer_closes_short_leg(space: PhysicsDirectSpaceState3D, travel: Vector3) -
 			return true
 		_short_leg_peers[side] = 0
 	_lab_path_sweep.transform = probe
-	var hit := space.get_rest_info(_lab_path_sweep)
+	# Any one separating peer is sufficient, even in a packed corner.
+	# If the first hit is inconclusive, the caller still sweeps the full leg.
+	var hits := space.intersect_shape(_lab_path_sweep, 1)
 	_lab_path_sweep.transform = start
-	if hit.is_empty():
+	if hits.is_empty():
 		return false
-	var peer := instance_from_id(hit.collider_id) as CharacterBody3D
+	var peer := hits[0].collider as CharacterBody3D
 	if not _peer_overlaps_probe(peer, probe.origin, step):
 		return false
 	if _short_leg_peers.is_empty():
 		_short_leg_peers.resize(4)
-	_short_leg_peers[side] = hit.collider_id
+	_short_leg_peers[side] = hits[0].collider_id
 	return true
 
 func _clear_chase_detour() -> void:
@@ -2331,9 +2331,13 @@ func _detour_reaches_approach(space: PhysicsDirectSpaceState3D, detour: Vector3,
 	# Ordinary detours test the remainder against terrain. A retreat from a
 	# crowd pocket needs an approach that also clears the current peers.
 	_lab_path_sweep.transform = start.translated(detour)
-	if not include_peers:
+	var clear: bool
+	if include_peers:
+		# Crowded melee endpoints often rule out the entire approach.
+		clear = _lab_path_end_clear(space, approach) and _lab_path_fraction(space, approach) >= 1.0
+	else:
 		_lab_path_sweep.collision_mask = LEVEL_COLLISION_MASK
-	var clear := _lab_path_fraction(space, approach) >= 1.0 and _lab_path_end_clear(space, approach)
+		clear = _lab_path_fraction(space, approach) >= 1.0 and _lab_path_end_clear(space, approach)
 	_lab_path_sweep.transform = start
 	_lab_path_sweep.collision_mask = mask
 	return clear

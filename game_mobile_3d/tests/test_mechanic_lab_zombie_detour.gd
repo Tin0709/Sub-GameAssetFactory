@@ -1699,9 +1699,33 @@ func check_short_leg_probes() -> void:
 	await physics_frame
 	if not adult._peer_closes_short_leg(space, Vector3.RIGHT):
 		failures.append("Re-enabling the live capsule restores its obstruction")
+	# A packed queue can still eliminate a short leg, but only on evidence
+	# from a live capsule. Test a fresh probe, the cache and its release.
 	adult._other_walk_blockers[baby.get_instance_id()] = baby.position
-	if adult._peer_closes_short_leg(space, Vector3.RIGHT):
-		failures.append("Multiple overlapping contacts must use the full sweep")
+	adult._short_leg_peers.clear()
+	if not adult._peer_closes_short_leg(space, Vector3.RIGHT) \
+			or adult._lab_path_fraction(space, Vector3.RIGHT) > ZOMBIE.LAB_DETOUR_MIN_LENGTH:
+		failures.append("A verified deep contact must close the packed flank")
+	if adult._peer_closes_short_leg(space, diagonal) or adult._lab_path_fraction(space, diagonal) < 1.0:
+		failures.append("A packed flank must allow a change of heading around a blocker")
+	# A clear endpoint beyond a peer still needs a sweep through the middle.
+	var through := Vector3.RIGHT * 3.0
+	var start := adult._lab_path_sweep.transform
+	var mask := adult._lab_path_sweep.collision_mask
+	if not adult._lab_path_end_clear(space, through) \
+			or adult._detour_reaches_approach(space, Vector3.ZERO, through, 0.0, true):
+		failures.append("A clear endpoint cannot by itself allow a route through a peer")
+	if adult._detour_reaches_approach(space, Vector3.ZERO, approach, 0.0, true) \
+			or adult._lab_path_sweep.transform != start or adult._lab_path_sweep.collision_mask != mask:
+		failures.append("A blocked approach must restore the original sweep")
+	if not adult._peer_closes_short_leg(space, Vector3.RIGHT):
+		failures.append("Expected the packed flank to remain blocked before release")
+	baby._live_collision.disabled = true
+	if adult._peer_closes_short_leg(space, Vector3.RIGHT) \
+			or not adult._detour_reaches_approach(space, Vector3.ZERO, through, 0.0, true):
+		failures.append("A packed queue must notice the released approach")
+	baby._live_collision.disabled = false
+	await physics_frame
 	adult._other_walk_blockers.clear()
 	baby.collision_layer = 0
 	if adult._peer_closes_short_leg(space, Vector3.RIGHT):
