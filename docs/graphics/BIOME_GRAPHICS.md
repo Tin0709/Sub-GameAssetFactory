@@ -772,6 +772,19 @@ Với công trình dùng atlas có màu đỉnh, phân nhóm khi import theo t�
 - Nếu quá trình import đã bỏ các mặt sàn bị tường che, dựng lại đúng các mặt thiếu từ dữ liệu block và UV sàn. Dùng `res://materials/world_map_shell_atlas.gdshader` riêng cho mặt bù, bật `interior_cap` và `solid_backing`, tắt đổ bóng trên mesh bù và đăng ký cùng tầng với tường. Khi tường bắt đầu mờ, sàn đặc bên dưới sẽ đỡ toàn bộ vùng vừa lộ. Shader điều khiển độ hiện của mặt bù, tác giả map vẫn phải cung cấp hình học.
 - Với nhóm vỏ nhà cần giữ trong lượt vẽ vật thể đặc, có thể tiếp tục dùng `world_map_shell_atlas.gdshader` cho cả tường và sàn bù. Trường hợp này chỉ bật `interior_cap` trên sàn bù, giữ `solid_backing` tắt để từng điểm ảnh trên tường và sàn thay thế nhau. So sánh độ hạt và thứ tự hiển thị ở 0%, 25%, 50%, 75% và 100%. Map đang dùng cách này giữ nguyên thiết lập.
 
+### Ẩn cả vỏ nhà và giữ tầm nhìn qua vách bên trong
+
+Khi người chơi qua ngưỡng cửa, cho mái, mái hiên, tường ngoài, phụ kiện và các tầng che phía trên cùng mờ đi. Giữ sàn đang đứng, bậc thang và đồ đạc để người chơi định hướng. Mỗi tầng có một **Roof Reveal Region** riêng, bật **Reveal Whole Section**. Dùng **Interior Extensions XZ** cho sảnh thụt vào. Kiểm tra góc sân nằm ngoài sảnh để tránh mở nhà quá sớm.
+
+Ví dụ với cửa ngăn phòng trên gác, khai báo cùng đường dẫn tương đối đến mesh ở hai vị trí sau.
+
+- Tại tầng trệt, thêm vào **Exterior Mesh Paths** để cửa biến mất cùng tầng trên.
+- Tại tầng gác, thêm vào **Interior Mesh Paths** để chỉ phần chắn trước nhân vật mờ đi theo góc camera trực giao. Phần cửa bên cạnh và phía sau còn nguyên. Vách, chậu cây hoặc tủ cao cũng dùng được cách này. Để trống danh sách khi không cần. Tránh chọn cùng mesh ở cả hai danh sách của cùng một tầng vì độ mở toàn phần sẽ lấn át vùng mờ cục bộ.
+
+Dùng shader cửa hoặc atlas có sẵn của dự án. Với shader tùy chỉnh, xem `world_map_shell_view.gdshaderinc` và cách gọi `gaf_shell_view` trong `world_map_shell_mesh.gdshader`. Giữ nguyên mặt cắt alpha và bóng. Tách sàn và thảm thành nhóm riêng ngay khi nhập map. Nếu sàn cũng phải mờ khi đứng ở tầng dưới, thử đặt **Render Priority** của sàn là `-2`, vách là `0`, cánh cửa là `1`. Vẽ sàn trước giúp tránh thấy nền bên dưới qua cánh cửa ghi độ sâu. Kiểm cả hai hướng nhìn và các phần kính chồng nhau.
+
+Thử đi vào, quay đầu khi vỏ nhà mới mờ một phần, đứng sau cửa đóng và đi qua cửa mở. Đổi tầng rồi đi ra ngoài. Vỏ nhà phải khôi phục, cửa vẫn chặn đúng lúc đóng và các nhà bên cạnh giữ nguyên. Không cần chỉnh ánh sáng biome hay bake lại để bật tính năng này.
+
 ### Cửa chuyển động và phụ kiện rời
 
 Khi nhập map, giữ cánh cửa trong rig có sẵn. Trong **Roof Reveal Regions**, bật **Reveal Whole Section** và thêm đường dẫn tương đối từ node bản đồ đến từng **MeshInstance3D** vào **Exterior Mesh Paths**. Ví dụ với một cửa hai cánh dùng chung khung xương, chọn `Gates/Front/Skeleton3D/Door`. Với hai mesh riêng, thêm cả hai. Khai báo trên mọi tầng mà cửa cần ẩn. Không chọn cả rig, đèn chiếu, collider hay nền nhà. Cửa xoay ra ngoài phạm vi tường vẫn thuộc căn nhà đã chọn.
