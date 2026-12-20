@@ -846,6 +846,14 @@ Dùng shader cửa hoặc atlas có sẵn của dự án. Với shader tùy ch�
 
 Thử đi vào, quay đầu khi vỏ nhà mới mờ một phần, đứng sau cửa đóng và đi qua cửa mở. Đổi tầng rồi đi ra ngoài. Vỏ nhà phải khôi phục, cửa vẫn chặn đúng lúc đóng và các nhà bên cạnh giữ nguyên. Không cần chỉnh ánh sáng biome hay bake lại để bật tính năng này.
 
+### Tầm nhìn khi rơi qua ô thang
+
+Khai báo hai tầng cùng công trình, hai vùng **Cover** giao nhau và hai vùng **Interior** cùng bao phủ ô thang theo XZ. Khoảng cách từ trần vùng dưới đến đáy vùng trên tối đa 1,05 m. Dùng một node `building_reveal.gd` riêng cho mỗi nhà để tránh ghép tầng của nhà khác. Khi chân đã hạ hơn 0,55 m dưới cả cao độ xuất phát và đáy vùng trên, camera bắt đầu theo người xuống nếu tìm thấy tầng dưới nối liền. Khi nhảy lên hoặc bước xuống nửa khối, vẫn giữ tầng lúc xuất phát đến khi chạm đất.
+
+- Với sàn gác có mặt bù dưới chân tường, dùng `world_map_shell_fade.gdshader` và bật **Interior Cap** cho riêng mặt bù. Đăng ký mặt này vào **Exterior Mesh Paths** của tầng gác, không thêm vào tầng dưới. Đặt cùng **Overlap Relief** và **Render Priority** với sàn gác, tắt bóng của mặt bù. Giữ **Solid Backing** trên vật liệu atlas đục cho sàn trệt không cần mờ.
+- Đưa thang cần giữ lại vào **Interior Mesh Paths** tầng dưới để chỉ làm mờ phần chắn người. Nếu thang nằm hoàn toàn dưới sàn gác, có thể đưa thêm vào **Exterior Mesh Paths** tầng trên. Giữ riêng phần trang trí ngoài nhà. Đây là nhóm hiển thị, không thêm cơ chế leo thang.
+- Thử đi qua ô mở thật ở mức zoom gần nhất, nhìn từ hai phía. Kiểm độ rõ của nhân vật và mép sàn khi rơi, bóng, đèn và nhà lân cận. Dùng `validate_world_map_terrain_reveal.gd` để kiểm đổi tầng và `validate_world_map_cutaway_gpu.gd` để kiểm mặt bù.
+
 ### Cửa chuyển động và phụ kiện rời
 
 Khi nhập map, giữ cánh cửa trong rig có sẵn. Trong **Roof Reveal Regions**, bật **Reveal Whole Section** và thêm đường dẫn tương đối từ node bản đồ đến từng **MeshInstance3D** vào **Exterior Mesh Paths**. Ví dụ với một cửa hai cánh dùng chung khung xương, chọn `Gates/Front/Skeleton3D/Door`. Với hai mesh riêng, thêm cả hai. Khai báo trên mọi tầng mà cửa cần ẩn. Không chọn cả rig, đèn chiếu, collider hay nền nhà. Cửa xoay ra ngoài phạm vi tường vẫn thuộc căn nhà đã chọn.
