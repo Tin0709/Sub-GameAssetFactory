@@ -601,6 +601,27 @@ func run() -> void:
 				cases += 1
 				if not is_finite(sample_r) or absf(sample_r - trial[2]) > .025:
 					failures.append("Interior mode %d %s expected %.2f got %.4f" % [mode, partition.shader.resource_path, trial[2], sample_r])
+			if partition == fade_atlas:
+				# Move the authored local Y range past the same sample. A closed
+				# panel should leave a stronger top rail than its centre.
+				for probe in [[Vector2(-1., 1.), .8064], [Vector2(-2., -.04), .432],
+						[Vector2(1., -1.), .9]]:
+					partition.set_shader_parameter("interior_panel_y", probe[0])
+					for i in 4:
+						await RenderingServer.frame_post_draw
+					var panel_r := vp.get_texture().get_image().get_pixel(64, 64).r
+					cases += 1
+					if not is_finite(panel_r) or absf(panel_r - probe[1]) > .025:
+						failures.append("Door trace mode %d at %s got %.4f" % [mode, probe[0], panel_r])
+				partition.set_shader_parameter("interior_panel_y", Vector2(-2., -.04))
+				grid.shell_meshes.sync([room, upstairs], [.8, .2])
+				for i in 4:
+					await RenderingServer.frame_post_draw
+				var floor_r := vp.get_texture().get_image().get_pixel(64, 64).r
+				cases += 1
+				if not is_finite(floor_r) or absf(floor_r - .8) > .025:
+					failures.append("Panel trace obstructed the storey handoff in mode %d" % mode)
+				partition.set_shader_parameter("interior_panel_y", Vector2.ZERO)
 			grid.shell_meshes.sync([room], [1.])
 			cases += 1
 			if panel.get_instance_shader_parameter(&"interior_sightline") != Vector4.ZERO or panel.get_instance_shader_parameter(&"building_opening") != 1.:
