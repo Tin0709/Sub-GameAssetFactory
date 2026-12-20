@@ -322,6 +322,7 @@ var _chase_peer_shortcut_distance := 0.0
 var _chase_detour_time := 0.0
 var _chase_detour_wall_normal := Vector3.ZERO
 var _chase_detour_target := Vector3.ZERO
+var _peer_flank := false
 var _wall_recheck_at_time_left := INF
 var _partial_detour_origin := Vector3.INF
 var _partial_detour_target := Vector3.INF
@@ -1781,6 +1782,7 @@ func _clear_chase_detour() -> void:
 	_chase_peer_shortcut_distance = 0.0
 	_chase_detour_time = 0.0
 	_chase_detour_wall_normal = Vector3.ZERO
+	_peer_flank = false
 	_wall_recheck_at_time_left = INF
 	_chase_stalled_seconds = 0.0
 
@@ -1822,6 +1824,8 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 				# Reject a crowded endpoint before spending a sweep on the approach.
 				direct_clear = _shortcut_endpoint_clear(space, approach) and _lab_path_fraction(space, approach) >= 1.0 \
 					and not _shortcut_enters_terrain(space, approach)
+				if not direct_clear and _peer_flank:
+					direct_clear = _can_leave_peer_flank(space, travel, distance, offset, approach, stop_distance)
 				if not direct_clear and distance <= _chase_peer_shortcut_distance \
 						and _target_visible and not _chase_detour_next.is_finite():
 					_chase_peer_shortcut_distance = 0.0
@@ -2022,6 +2026,9 @@ func _find_contact_detour(bounds: BoxShape3D, normal: Vector3, offset: Vector3, 
 	var waypoint := _choose_detour_waypoint(space, bounds, normal, offset, stop_distance, packed_blocker,
 		fixed_blocker, LAB_DETOUR_LENGTH, Vector3.ZERO, wall_shape)
 	if not fixed_blocker:
+		if packed_blocker and _target_visible and waypoint.is_finite():
+			_peer_flank = true
+			_chase_detour_target = global_position + offset
 		return waypoint
 	if waypoint.is_finite():
 		if not _chase_detour_next.is_finite():
@@ -2039,6 +2046,24 @@ func _find_contact_detour(bounds: BoxShape3D, normal: Vector3, offset: Vector3, 
 		if retreat_budget > 2.0 * LAB_DETOUR_MIN_LENGTH:
 			waypoint = _retreat_detour(space, bounds, normal, offset, stop_distance, retreat_budget)
 	return waypoint
+
+func _can_leave_peer_flank(space: PhysicsDirectSpaceState3D, travel: Vector3, distance: float,
+		offset: Vector3, approach: Vector3, stop_distance: float) -> bool:
+	# A full approach can still end inside the front rank after the player
+	# crosses behind us. Don't finish a long leg away from a visible target
+	# if a full flank length is already open in the new direction.
+	if not _target_visible or distance < LAB_DETOUR_MIN_LENGTH or travel.dot(offset) >= 0.0 \
+			or approach.length_squared() <= LAB_DETOUR_LENGTH ** 2:
+		return false
+	var observed_shift := global_position + offset - _chase_detour_target
+	if observed_shift.dot(travel) >= -distance * LAB_DETOUR_MIN_LENGTH:
+		return false
+	# Casts can ignore an initial overlap. Check both ends with live peers,
+	# then require terrain clearance all the way to the melee approach.
+	var lane := approach.limit_length(LAB_DETOUR_LENGTH)
+	return _lab_path_fraction(space, lane) >= 1.0 and _lab_path_end_clear(space, lane) \
+		and _lab_path_end_clear(space, Vector3.ZERO) \
+		and _detour_reaches_approach(space, Vector3.ZERO, offset, stop_distance)
 
 func _reconsider_wall_detour(space: PhysicsDirectSpaceState3D, travel: Vector3,
 		offset: Vector3, stop_distance: float) -> bool:
