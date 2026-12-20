@@ -14,7 +14,8 @@ uniform float roughness : hint_range(0.0, 1.0) = 1.0;
 // Several layers of a roof can cross the same ray. Reduce their combined
 // opacity during the transition without changing the two endpoints.
 uniform float overlap_relief : hint_range(0.0, 1.0) = 0.0;
-#elif !defined(SHELL_GLASS)
+#endif
+#ifdef SHELL_OPAQUE
 // Interior faces normally hidden under a wall use complementary samples.
 uniform bool interior_cap = false;
 // A blended wall needs a solid receiver behind it even at partial coverage.
@@ -35,7 +36,8 @@ void fragment() {
 #ifdef SHELL_FADE
 	if (opening >= 0.9999) discard;
 	ALPHA = (1.0 - opening) * (1.0 - overlap_relief * opening);
-#elif !defined(SHELL_GLASS)
+#endif
+#ifdef SHELL_OPAQUE
 	if (interior_cap && solid_backing) {
 		if (opening <= 0.0001) discard;
 	} else if (gaf_hide_exterior(opening, FRAGCOORD.xy) != interior_cap) {
