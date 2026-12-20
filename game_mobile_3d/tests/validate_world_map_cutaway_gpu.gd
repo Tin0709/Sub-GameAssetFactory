@@ -486,8 +486,12 @@ func run() -> void:
 			cases += 1
 			if not is_finite(amount) or absf(amount - float(state[2])) > .035 or sibling.get("instance_shader_parameters/building_opening") != 0.:
 				failures.append("Door coverage mode %d got %.4f wanted %.2f" % [mode, amount, state[2]])
-		panel.reparent(vp, true)
+		grid.update_cutaway(feet, camera.position, true, 0.)
 		grid.reset_cutaway_materials()
+		cases += 1
+		if panel.get("instance_shader_parameters/building_opening") != 0.:
+			failures.append("Door remained hidden after material reset")
+		panel.reparent(vp, true)
 		if leaf.get_shader_parameter("roof_min") != Vector4.ZERO:
 			failures.append("Stale roof after material reset")
 		grid.free()

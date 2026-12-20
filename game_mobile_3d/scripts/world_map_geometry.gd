@@ -1243,11 +1243,7 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 	if not roof_regions.is_empty() or not _rooms.is_empty():
 		roof_changed = _follow_roof(player_position, enabled, delta, airborne)
 	if roof_changed:
-		shell_meshes.sync(_rooms, _weights)
-		for material in _shell_fixtures:
-			_sync_shell_fixture(material, _shell_fixtures[material])
-		for material in _roof_leaves:
-			_bind_roof(material)
+		_sync_roof_receivers()
 	enabled = enabled and (weight > 0. or _roof != null)
 	var weight_changed := weight != _cutaway_weight
 	_cutaway_weight = weight
@@ -1395,10 +1391,17 @@ func update_cloud_time(time: float) -> void:
 			material.set_shader_parameter("cloud_time",time)
 
 
-func reset_cutaway_materials() -> void:
-	_follow_roof(Vector3.ZERO, false, 0.)
+func _sync_roof_receivers() -> void:
+	shell_meshes.sync(_rooms, _weights)
+	for material in _shell_fixtures:
+		_sync_shell_fixture(material, _shell_fixtures[material])
 	for material in _roof_leaves:
 		_bind_roof(material)
+
+
+func reset_cutaway_materials() -> void:
+	_follow_roof(Vector3.ZERO, false, 0.)
+	_sync_roof_receivers()
 	_publish_cliff_opening(Vector4.ZERO)
 	# Scene-local A/B material edits must also invalidate any cached fade copies.
 	_active_cutaway_chunks.clear()

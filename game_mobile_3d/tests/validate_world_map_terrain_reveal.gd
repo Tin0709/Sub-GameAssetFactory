@@ -471,6 +471,10 @@ func check_eaves(failures: Array[String]) -> void:
 	grid.update_cutaway(p, p + view, false)
 	if grid._piece_counts != Vector4.ZERO or fixture.get_shader_parameter("shell_opening") != 0.:
 		failures.append("Exterior pieces did not restore on exit")
+	grid.update_cutaway(p, p + view)
+	grid.reset_cutaway_materials()
+	if fixture.get_shader_parameter("shell_opening") != 0.:
+		failures.append("A material reset left the lamp hidden")
 	grid.position = Vector3(-30., 5., 20.)
 	if grid._chunk_roofs(Vector3(40., 0., -20.)).size() != 2 or not grid._chunk_roofs(Vector3.ZERO).is_empty():
 		failures.append("Translated chunk lost its touching roofs or included distant rooms")
