@@ -465,6 +465,8 @@ class ZombieCueBatch:
 var enabled := false
 var playback_generation := 0
 var field_stone_active := false
+var _mossy_task := -1
+var _mossy_bank: Dictionary[StringName, Array] = {}
 var sword_equipped := false
 var curved_equipped := false
 var gauntlets_equipped := false
@@ -591,6 +593,8 @@ func _restore_master() -> void:
 		_master_was_muted = false
 
 func _exit_tree() -> void:
+	if _mossy_task >= 0:
+		_finish_mossy_task()
 	_restore_master()
 
 func contact(point: Vector3, serial: int, lethal: bool, clip := "", tool := &"") -> void:
@@ -994,35 +998,61 @@ func zombie_attack(point: Vector3, contact: bool, baby := false) -> void:
 	if enabled:
 		_queue_zombie_cue(group, point, _attack_contacts if contact else _attack_windups)
 
+func queue_mossy() -> void:
+	if _mossy_task >= 0 or _groups.has(&"mossy_idle") or not OS.has_feature("editor"):
+		return
+	var folder := _research_root().path_join("combat_audio_cache/mossy-b-v1")
+	_mossy_task = WorkerThreadPool.add_task(_read_mossy_bank.bind(folder, _mossy_bank), false, "Lab Mossy sounds")
+
+func mossy_loading() -> bool:
+	return _mossy_task >= 0 and not WorkerThreadPool.is_task_completed(_mossy_task)
+
+func _finish_mossy_task() -> void:
+	WorkerThreadPool.wait_for_task_completion(_mossy_task)
+	_mossy_task = -1
+	_groups.merge(_mossy_bank)
+	_mossy_bank.clear()
+
 func prepare_mossy() -> bool:
 	if _groups.has(&"mossy_idle"):
 		return true
 	if not OS.has_feature("editor"):
 		return false
-	var folder := _research_root().path_join("combat_audio_cache/mossy-b-v1")
+	if _mossy_task >= 0:
+		_finish_mossy_task()
+	else:
+		# Direct, single-actor calls can bypass the button-down event.
+		_read_mossy_bank(_research_root().path_join("combat_audio_cache/mossy-b-v1"), _groups)
+	return _groups.has(&"mossy_idle")
+
+# The worker owns only its private result until joined. Publish all six
+# groups together so a missing file cannot produce a half-loaded voice set.
+static func _read_mossy_bank(folder: String, result: Dictionary[StringName, Array]) -> void:
 	var path := folder.path_join("samples.json")
 	if not FileAccess.file_exists(path):
-		return false
+		return
 	var manifest = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not manifest is Dictionary:
-		return false
+		return
 	var loaded: Dictionary[StringName, Array] = {}
 	for event in ["idle", "aggro", "step", "attack", "hurt", "death"]:
 		var hashes = manifest.get(event)
 		if not hashes is Array or hashes.is_empty():
-			return false
+			return
 		var samples: Array = []
 		for i in hashes.size():
 			var file := folder.path_join("%s-%d.wav" % [event, i + 1])
-			if not FileAccess.file_exists(file) or FileAccess.get_sha256(file) != hashes[i]:
-				return false
-			var stream := AudioStreamWAV.load_from_file(file)
+			if not hashes[i] is String:
+				return
+			var data := _verified_bytes(file, hashes[i])
+			if data.is_empty():
+				return
+			var stream := AudioStreamWAV.load_from_buffer(data)
 			if stream == null or stream.stereo or stream.mix_rate != 24000:
-				return false
+				return
 			samples.append(stream)
 		loaded[StringName("mossy_" + event)] = samples
-	_groups.merge(loaded)
-	return true
+	result.merge(loaded)
 
 func mossy_alert(point: Vector3) -> void:
 	if enabled:
@@ -1397,6 +1427,9 @@ func queue_base_samples() -> void:
 		_queue_base_samples()
 
 func prepare_queued_samples() -> void:
+	# Reap a completed preload even if the gesture or the wave was cancelled.
+	if _mossy_task >= 0 and not mossy_loading():
+		_finish_mossy_task()
 	# Prioritize one take on entry to a stone arena. The other two wait
 	# for spare frames, and non-trial weapons never pay the decoding cost.
 	var need_chip := enabled and field_stone_active and _stone_chips.is_empty()
@@ -1588,6 +1621,9 @@ static func _read_verified_sample(root: String, relative: String, checksum: Stri
 	var path := SourceFilePath.resolve_private_file(root, relative)
 	if path.is_empty():
 		return PackedByteArray()
+	return _verified_bytes(path, checksum)
+
+static func _verified_bytes(path: String, checksum: String) -> PackedByteArray:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return PackedByteArray()

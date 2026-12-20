@@ -625,6 +625,7 @@ func _ready() -> void:
 		_combat_audio.lab_mix = _lab_audio_mix
 		add_child(_combat_audio)
 		_combat_audio.queue_base_samples()
+		$HUD/SpawnMossy.button_down.connect(_combat_audio.queue_mossy)
 		if OS.has_feature("editor"):
 			_crossbow_mesh_source = WeaponSource.research_root()
 			_pending_crossbow_clips = CrossPollinator.locomotion_entries(_crossbow_mesh_source)
@@ -5123,7 +5124,8 @@ func _start_crowd_spawn() -> void:
 			_crowd_spawn_total = -1
 			$HUD/SpawnStatus.text = "Thiếu dữ liệu đàn Mossy."
 			return
-		_mossy_audio_ready = _combat_audio.prepare_mossy()
+		_combat_audio.queue_mossy()
+		_mossy_audio_ready = false
 	_crowd_spawn_total = count
 	_crowd_spawns_left = count
 	_crowd_base_health = $HUD/BaseZombieToggle.button_pressed
@@ -5141,6 +5143,10 @@ func _spawn_crowd_frame() -> void:
 			_stop_crowd_spawn()
 			$HUD/SpawnStatus.text = "Thiếu dữ liệu Baby Zombie. Kiểm tra thư mục MD2 Research."
 		return
+	if _crowd_mossy and _crowd_spawns_left == _crowd_spawn_total:
+		if _combat_audio.mossy_loading():
+			return
+		_mossy_audio_ready = _combat_audio.prepare_mossy()
 	var deadline := Time.get_ticks_usec() + CROWD_SPAWN_BUDGET_USEC
 	var facing := Basis(Vector3.UP, player.visual.rotation.y)
 	var limit := mini(_crowd_spawns_left, CROWD_SPAWN_LIMIT_PER_FRAME)
