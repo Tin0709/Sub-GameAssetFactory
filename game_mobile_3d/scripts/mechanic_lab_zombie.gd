@@ -354,8 +354,10 @@ var _blocked_walk := false
 var _last_wall_motion := Vector3.ZERO
 var _last_wall_motion_tick := -2
 var _blocking_zombie_id := 0
+var _blocking_collider: WalkCapsule
 var _blocking_position := Vector3.ZERO
 var _blocking_peer_id := 0
+var _blocking_peer_collider: WalkCapsule
 var _blocking_peer_position := Vector3.ZERO
 var _repeated_blocking_pair := false
 var _packed_repeats := 0
@@ -416,7 +418,7 @@ static var _death_profile: DeathProfile
 static var _baby_death_profile: DeathProfile
 static var _corpse_base_material: ShaderMaterial
 var _live_capsule: CapsuleShape3D
-var _live_collision: CollisionShape3D
+var _live_collision: WalkCapsule
 var _idle_floor_query: PhysicsShapeQueryParameters3D
 static var _adult_capsule: CapsuleShape3D
 static var _baby_capsule: CapsuleShape3D
@@ -425,6 +427,27 @@ static var _sight_ray: PhysicsRayQueryParameters3D
 var _lab_path_sweep: PhysicsShapeQueryParameters3D
 var _short_leg_peers := PackedInt64Array()
 var _path_floor_body := RID()
+
+# Walkers can reuse a contact only while the same live capsule is still
+# in place. Keep the authored shape and offset once, not per slide.
+class WalkCapsule extends CollisionShape3D:
+	var actor: CharacterBody3D
+	var original_shape: CapsuleShape3D
+	var original_pose: Transform3D
+
+	func _init(body: CharacterBody3D, capsule: CapsuleShape3D, height: float) -> void:
+		actor = body
+		original_shape = capsule
+		position.y = height * 0.5
+		original_pose = transform
+		shape = capsule
+
+	func blocks_at(point: Vector3) -> bool:
+		return not disabled and is_inside_tree() and not is_queued_for_deletion() \
+			and shape == original_shape and transform == original_pose \
+			and is_instance_valid(actor) and get_parent() == actor and not actor.is_queued_for_deletion() \
+			and (actor.collision_layer & LIVING_ZOMBIE_LAYER) != 0 \
+			and actor.global_position.distance_squared_to(point) <= BLOCKER_MOVE_DISTANCE_SQUARED
 
 static func prepare_lab_skin(model: Node, mesh_name := "SK_Zombie") -> ShaderMaterial:
 	var mesh := model.find_child(mesh_name, true, false) as MeshInstance3D
@@ -550,9 +573,7 @@ func configure(model: Node, player: CharacterBody3D, effects: Node3D, digits: Ar
 	_live_capsule = _baby_capsule if is_baby else _adult_capsule
 	if _lab_path_sweep != null:
 		_lab_path_sweep.shape = _live_capsule
-	_live_collision = CollisionShape3D.new()
-	_live_collision.position.y = _body_height * 0.5
-	_live_collision.shape = _live_capsule
+	_live_collision = WalkCapsule.new(self, _live_capsule, _body_height)
 	add_child(_live_collision)
 	collision_layer = LIVING_ZOMBIE_LAYER
 	collision_mask = LEVEL_COLLISION_MASK | 2 | LIVING_ZOMBIE_LAYER
@@ -1052,39 +1073,30 @@ func _wait_for_walk_retry(destination: Vector3) -> bool:
 	if _stationary_single or _packed_repeats >= 2 or (_blocking_peer_id != 0 and _repeated_blocking_pair):
 		stride *= 2
 	# Blocker movement can only bring a retry forward on an unscheduled tick.
-	if Engine.get_physics_frames() % stride == _crowd_slot % stride:
+	if (Engine.get_physics_frames() - _crowd_slot) % stride == 0:
 		return false
 	if _blocking_zombie_id == 0:
 		return true
-	if destination.distance_squared_to(_blocked_walk_destination) > WALK_DESTINATION_MOVE_DISTANCE_SQUARED:
+	if (collision_mask & LIVING_ZOMBIE_LAYER) == 0 \
+			or destination.distance_squared_to(_blocked_walk_destination) > WALK_DESTINATION_MOVE_DISTANCE_SQUARED:
 		return false
-	# A single blocker and a pair use two fixed slots. Check both in place,
-	# resolving live IDs so a kill or removal can wake the walker this tick.
-	var id := _blocking_zombie_id
-	var point := _blocking_position
-	while id != 0:
-		var blocker := instance_from_id(id) as CharacterBody3D
-		if blocker == null or blocker.is_queued_for_deletion() or not blocker.is_inside_tree() \
-				or (blocker.collision_layer & LIVING_ZOMBIE_LAYER) == 0 \
-				or blocker.global_position.distance_squared_to(point) > BLOCKER_MOVE_DISTANCE_SQUARED:
-			return false
-		if id == _blocking_peer_id:
-			return true
-		id = _blocking_peer_id
-		point = _blocking_peer_position
+	# Check the two common contacts directly. A freed node must wake the
+	# walker before the next scheduled movement test.
+	if not is_instance_valid(_blocking_collider) or not _blocking_collider.blocks_at(_blocking_position):
+		return false
+	if _blocking_peer_id != 0:
+		return is_instance_valid(_blocking_peer_collider) and _blocking_peer_collider.blocks_at(_blocking_peer_position)
 	# With three or more contacts the extra peers replace the second slot.
 	if _other_walk_blockers.is_empty():
 		return true
 	for extra_id in _other_walk_blockers:
-		if _walk_blocker_moved(extra_id, _other_walk_blockers[extra_id]):
+		var collider := _walk_collider(instance_from_id(extra_id) as CharacterBody3D)
+		if not is_instance_valid(collider) or not collider.blocks_at(_other_walk_blockers[extra_id]):
 			return false
 	return true
 
-func _walk_blocker_moved(id: int, position_at_contact: Vector3) -> bool:
-	var blocker := instance_from_id(id) as CharacterBody3D
-	return blocker == null or blocker.is_queued_for_deletion() or not blocker.is_inside_tree() \
-		or (blocker.collision_layer & LIVING_ZOMBIE_LAYER) == 0 \
-		or blocker.global_position.distance_squared_to(position_at_contact) > BLOCKER_MOVE_DISTANCE_SQUARED
+static func _walk_collider(body: CharacterBody3D) -> WalkCapsule:
+	return body.get(&"_live_collision") as WalkCapsule if body != null else null
 
 func _update_walk_blocker(destination: Vector3) -> void:
 	var previous_blocker := _blocking_zombie_id
@@ -1133,6 +1145,7 @@ func _update_walk_blocker(destination: Vector3) -> void:
 				_other_walk_blockers[id] = _walk_contact_position(other)
 	if blocker == null:
 		return
+	_blocking_collider = _walk_collider(blocker)
 	var contact_position := _walk_contact_position(blocker)
 	# Only extend retries for a settled, head-on, single-file queue.
 	# In open space a small change of angle can let the follower pass.
@@ -1163,6 +1176,7 @@ func _update_walk_blocker(destination: Vector3) -> void:
 			_packed_repeats = mini(2, previous_repeats + 1)
 		return
 	_blocking_peer_id = peer_id
+	_blocking_peer_collider = _walk_collider(peer)
 	_blocking_peer_position = _walk_contact_position(peer)
 	# Only slow a repeat jam. Either peer can wake the existing collision test.
 	_repeated_blocking_pair = (previous_blocker == _blocking_zombie_id and previous_peer == _blocking_peer_id) \

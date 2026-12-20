@@ -2214,6 +2214,32 @@ func check_passing_roamers() -> void:
 		lab.free()
 		await physics_frame
 
+func check_queue_collider(follower: ZOMBIE, peer: ZOMBIE, destination: Vector3) -> void:
+	var shape := peer._live_collision
+	var origin := shape.position
+	var mask := follower.collision_mask
+	if not follower._wait_for_walk_retry(destination):
+		failures.append("Fixture must be between retries with the original capsule in place")
+	shape.disabled = true
+	if follower._wait_for_walk_retry(destination):
+		failures.append("Disabling a live capsule must immediately release the queue")
+	shape.disabled = false
+	shape.position = origin + Vector3.RIGHT
+	if follower._wait_for_walk_retry(destination):
+		failures.append("Moving only the capsule must release the queue")
+	shape.position = origin
+	var original := shape.shape
+	shape.shape = null
+	if follower._wait_for_walk_retry(destination):
+		failures.append("An empty collision shape cannot hold the queue")
+	shape.shape = original
+	follower.collision_mask &= ~ZOMBIE.LIVING_ZOMBIE_LAYER
+	if follower._wait_for_walk_retry(destination):
+		failures.append("A walker ignoring peers must stop waiting for them")
+	follower.collision_mask = mask
+	if not follower._wait_for_walk_retry(destination):
+		failures.append("Restoring the same blocker must preserve the staggered schedule")
+
 func check_lethal_blocker_release(baby: bool) -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
@@ -2241,6 +2267,7 @@ func check_lethal_blocker_release(baby: bool) -> void:
 	follower._crowd_slot = Engine.get_physics_frames() + 1
 	if follower._blocking_zombie_id != blocker.get_instance_id() or not follower._wait_for_walk_retry(destination):
 		failures.append("A nonlethal hit must leave the living obstacle in the queue")
+	check_queue_collider(follower, blocker, destination)
 	# A confirmed hit can precede subsequent physics callbacks in the same tick.
 	# Do not await a frame until the follower has actually tried to move.
 	blocker.take_hit(blocker.health, Vector3.RIGHT)
@@ -2313,6 +2340,7 @@ func check_compound_blocker_release(baby: bool) -> void:
 	var waited := follower._wait_for_walk_retry(destination)
 	var release_start := release.global_position
 	for peer in [left, right]:
+		check_queue_collider(follower, peer, destination)
 		# A body may keep an unrelated layer after it leaves the living layer.
 		var original_layer: int = peer.collision_layer
 		peer.collision_layer = ZOMBIE.CORPSE_COLLISION_LAYER
@@ -2408,6 +2436,7 @@ func check_packed_blocker_release(baby: bool) -> void:
 	var disabled := 0
 	for peer in actors:
 		var start := peer.global_position
+		check_queue_collider(follower, peer, destination)
 		peer.global_position += Vector3.RIGHT * 0.005
 		waited = waited and follower._wait_for_walk_retry(destination)
 		peer.global_position = start + Vector3.RIGHT
