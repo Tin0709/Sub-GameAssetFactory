@@ -505,6 +505,11 @@ const CASING_SAMPLES := {
 var _casings := {}
 var _casing_voices: Array[AudioStreamPlayer3D] = []
 var _casing_next := 0
+var _stone_sources: Array[AudioStream] = []
+var _stone_chips: Array[AudioStreamWAV] = []
+var _stone_voices: Array[AudioStreamPlayer3D] = []
+var _stone_next := 0
+const STONE_RANGE := 16.0
 var _space_current: AudioStreamPlayer3D
 var reflections := preload("res://scripts/mechanic_lab_early_reflections.gd").new()
 var _space_previous: AudioStreamPlayer3D
@@ -1384,6 +1389,9 @@ func queue_base_samples() -> void:
 		_queue_base_samples()
 
 func prepare_queued_samples() -> void:
+	if enabled and not _stone_sources.is_empty() and _base_sample_jobs.is_empty() and _weapon_sample_jobs.is_empty():
+		_prepare_stone_chip(_stone_sources.pop_front())
+		return
 	if _base_sample_jobs.is_empty() and (not enabled or _weapon_sample_jobs.is_empty()):
 		return
 	var deadline := Time.get_ticks_usec() + CROWD_SAMPLE_BUDGET_USEC
@@ -1557,6 +1565,10 @@ func _load_sample(root: String, group: StringName, relative: String, checksum: S
 	if not _groups.has(group):
 		_groups[group] = []
 	_groups[group].append(stream)
+	# Reuse only the stone takes with an early, isolated impact. Never advance
+	# the landing sample selector or alter the original landing streams.
+	if group == &"slam_stone" and checksum in [STONE_LANDING_HASHES[0], STONE_LANDING_HASHES[3], STONE_LANDING_HASHES[4]]:
+		_stone_sources.append(stream)
 
 static func _read_verified_sample(root: String, relative: String, checksum: String) -> PackedByteArray:
 	var path := SourceFilePath.resolve_private_file(root, relative)
@@ -1719,7 +1731,46 @@ func play_casing(point: Vector3, surface: String, hull: bool) -> void:
 	var gain := -25.0 if surface == "stone" else (-27.0 if surface == "dirt" else -30.0)
 	_start_spatial_voice(_casing_voices[slot], stream, point, gain, pitch)
 
+func _prepare_stone_chip(source: AudioStream) -> void:
+	# Offline, one take per spare preparation frame. Cut before the rubble
+	# rolls and bake the release so it stays short at low display rates.
+	var rate := roundi(AudioServer.get_mix_rate())
+	var playback := source.instantiate_playback()
+	playback.start()
+	var frames := playback.mix_audio(1.0, roundi(rate * 0.090))
+	playback.stop()
+	if frames.is_empty():
+		return
+	var pcm := PackedByteArray()
+	pcm.resize(frames.size() * 2)
+	for i in frames.size():
+		var sample := frames[i].x * smoothstep(0.0, 16.0, i) * smoothstep(0.0, frames.size() * 0.45, frames.size() - i)
+		pcm.encode_s16(i * 2, clampi(roundi(sample * 32767.0), -32768, 32767))
+	var chip := AudioStreamWAV.new()
+	chip.format = AudioStreamWAV.FORMAT_16_BITS
+	chip.mix_rate = rate
+	chip.data = pcm
+	_stone_chips.append(chip)
+
+func play_field_stone(point: Vector3, generation: int) -> void:
+	if not enabled or generation != playback_generation or _stone_chips.is_empty():
+		return
+	if point.distance_squared_to(_zombie_listener_position()) >= STONE_RANGE * STONE_RANGE:
+		return
+	# Two short voices cover the fastest burst without stealing a hit or tail.
+	var slot := _stone_next % 2
+	if slot == _stone_voices.size():
+		_stone_voices.append(_new_spatial_voice(STONE_RANGE, LabAudioMix.Layer.WEAPON))
+	var stream := _stone_chips[_stone_next % _stone_chips.size()]
+	var pitch := 1.06 + 0.03 * float((_stone_next * 3) % 5)
+	_stone_next += 1
+	_start_spatial_voice(_stone_voices[slot], stream, point, -16.0, pitch)
+
 func _clear_space() -> void:
+	for voice in _stone_voices:
+		voice.stop()
+		voice.stream = null
+	_stone_next = 0
 	for voice in _casing_voices:
 		voice.stop()
 	_casing_next = 0
