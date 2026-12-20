@@ -549,8 +549,8 @@ func _advance(item: Fleck, delta: float) -> void:
 	var next := item.position + item.velocity * delta
 	# Light mode keeps the cheap plane on open ground. Sweep only the
 	# segments that could enter a wall or land on an elevated tread.
-	var crosses_launch := item.launch_plane.normal != Vector3.ZERO and item.launch_plane.is_point_over(item.position) \
-			!= item.launch_plane.is_point_over(next)
+	var crosses_launch := item.launch_plane.normal != Vector3.ZERO and (
+		item.launch_plane.is_point_over(item.position) != item.launch_plane.is_point_over(next))
 	if _debris_mode == 1 or crosses_launch or (not _arena_bounds.is_empty() and _crosses_fixture(item.position, next)):
 		_collision_ray.from = item.position
 		_collision_ray.to = next

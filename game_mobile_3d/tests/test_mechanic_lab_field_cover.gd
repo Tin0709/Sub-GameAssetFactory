@@ -30,9 +30,8 @@ func run() -> void:
 	lab._set_combat_audio(false)
 	lab.free()
 	# Dummy releases stopped audio playbacks on the real mixer clock.
-	var deadline := Time.get_ticks_msec() + 200
-	while Time.get_ticks_msec() < deadline:
-		await process_frame
+	OS.delay_msec(200)
+	await process_frame
 	print("FIELD_COVER trials=", trials, " failures=", failures)
 	quit(int(not failures.is_empty()))
 
