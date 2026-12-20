@@ -187,7 +187,7 @@ func setup(map: Node3D) -> void:
 			# original batch bounds once, just like undeformed roof membership.
 			var bounds := (batch.global_transform * batch.get_aabb()).grow(.001)
 			for region in level.roof_reveal_regions:
-				if region != null and region.cover.intersects(bounds):
+				if region != null and region.reveal_bounds().intersects(bounds):
 					kind += "_roof"
 					break
 		var key: String=str(native.get_instance_id())+":"+kind

@@ -10,11 +10,22 @@ uniform vec4 third_roof_max = vec4(0.0);
 uniform vec4 fourth_roof_min = vec4(0.0);
 uniform vec4 fourth_roof_max = vec4(0.0);
 
-float roof_weight_at(vec3 point, vec4 low, vec4 high) {
-	if (low.w <= 0.0 || any(lessThan(point, low.xyz)) || any(greaterThan(point, high.xyz))) {
+uniform vec4 roof_wall_widths = vec4(0.0);
+uniform vec4 roof_wall_floors = vec4(0.0);
+
+float roof_weight_at(vec3 point, vec4 low, vec4 high, float width, float floor_y) {
+	if (low.w <= 0.0 || any(lessThan(point.xz, low.xz)) || any(greaterThan(point, high.xyz))) {
 		return 0.0;
 	}
-	return low.w * smoothstep(high.w + 1.8, high.w + 2.6, point.y);
+	// The outside ring follows the whole roof down to the standing surface.
+	// The middle keeps furniture, steps and the original ceiling feather.
+	if (width > 0.0 && point.y >= floor_y) {
+		vec2 edge = min(point.xz - low.xz, high.xz - point.xz);
+		if (min(edge.x, edge.y) < width) {
+			return low.w;
+		}
+	}
+	return point.y < low.y ? 0.0 : low.w * smoothstep(high.w + 1.8, high.w + 2.6, point.y);
 }
 
 // One flag per occupied room slot. Keep the two contributions separate
@@ -22,12 +33,12 @@ float roof_weight_at(vec3 point, vec4 low, vec4 high) {
 uniform vec4 whole_roof_sections = vec4(0.0);
 
 vec2 roof_weights(vec3 point, vec3 centre, float depth) {
-	vec4 hits = vec4(roof_weight_at(mix(point, centre, whole_roof_sections.x), roof_min, roof_max), 0.0, 0.0, 0.0);
+	vec4 hits = vec4(roof_weight_at(mix(point, centre, whole_roof_sections.x), roof_min, roof_max, roof_wall_widths.x, roof_wall_floors.x), 0.0, 0.0, 0.0);
 	if (outgoing_roof_min.w > 0.0) {
-		hits.y = roof_weight_at(mix(point, centre, whole_roof_sections.y), outgoing_roof_min, outgoing_roof_max);
+		hits.y = roof_weight_at(mix(point, centre, whole_roof_sections.y), outgoing_roof_min, outgoing_roof_max, roof_wall_widths.y, roof_wall_floors.y);
 		if (third_roof_min.w > 0.0) {
-			hits.z = roof_weight_at(mix(point, centre, whole_roof_sections.z), third_roof_min, third_roof_max);
-			hits.w = roof_weight_at(mix(point, centre, whole_roof_sections.w), fourth_roof_min, fourth_roof_max);
+			hits.z = roof_weight_at(mix(point, centre, whole_roof_sections.z), third_roof_min, third_roof_max, roof_wall_widths.z, roof_wall_floors.z);
+			hits.w = roof_weight_at(mix(point, centre, whole_roof_sections.w), fourth_roof_min, fourth_roof_max, roof_wall_widths.w, roof_wall_floors.w);
 		}
 	}
 	float local = dot(hits, vec4(1.0) - whole_roof_sections);

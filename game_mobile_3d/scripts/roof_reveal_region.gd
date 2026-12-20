@@ -9,12 +9,43 @@ extends Resource
 ## Leave off for continuous ceilings, where the camera opens a local window.
 @export var reveal_whole_section := false
 
+## For a whole house, set the width of the outside wall band measured
+## inward from the cover footprint. Zero keeps the original roof only.
+## Author on grid boundaries before building, so hidden floor faces can be capped.
+@export_range(0., 8., .5, "suffix:m") var exterior_wall_width := 0.
+
 ## Seconds for a full reveal or restore at an exterior doorway.
 ## Shared ceilings still hand off quickly when entering another room.
 @export_range(.2, .4, .01, "suffix:s") var exterior_fade_seconds := .35
 
 ## Horizontal exit tolerance in metres. No effect on entry or on other floors.
 @export_range(0., .3, .01, "suffix:m") var exit_margin := .08
+
+func wall_width() -> float:
+	if not reveal_whole_section or not is_finite(exterior_wall_width) or exterior_wall_width <= 0.:
+		return 0.
+	# Reject a band that would swallow the entire interior.
+	return exterior_wall_width if exterior_wall_width * 2. < minf(cover.size.x, cover.size.z) else 0.
+
+
+func reveal_bounds() -> AABB:
+	if wall_width() == 0.:
+		return cover
+	var bounds := cover
+	var end := bounds.end
+	bounds.position.y = minf(interior.position.y, bounds.position.y)
+	bounds.end = end
+	return bounds
+
+
+func cap_height(point: Vector3) -> float:
+	var width := wall_width()
+	if width > 0.:
+		var edge := (point - cover.position).min(cover.end - point)
+		if minf(edge.x, edge.z) < width:
+			return interior.position.y
+	return cover.position.y
+
 
 func holds_exit(feet: Vector3) -> bool:
 	if not is_finite(exit_margin) or exit_margin <= 0. or not feet.is_finite():

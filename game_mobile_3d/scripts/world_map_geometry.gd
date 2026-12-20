@@ -433,7 +433,7 @@ func _in_tree_canopy(centre: Vector3) -> bool:
 # block centre once, before grouping parts or applying wind displacement.
 func _in_leaf_roof(centre: Vector3) -> bool:
 	for region in roof_regions:
-		if region != null and region.cover.has_volume() and region.cover.is_finite() and region.cover.has_point(centre):
+		if region != null and region.cover.has_volume() and region.cover.is_finite() and region.reveal_bounds().has_point(centre):
 			return true
 	return false
 
@@ -484,9 +484,9 @@ func _collect_roof_caps(batches: Dictionary, cell: Vector3i, entry: Dictionary, 
 		return
 	var point := to_global(top)
 	for region in roof_regions:
-		if region == null or absf(point.y - region.cover.position.y) > .1:
+		if region == null or absf(point.y - region.cap_height(point)) > .1:
 			continue
-		if not region.cover.grow(.1).has_point(point):
+		if not region.reveal_bounds().grow(.1).has_point(point):
 			continue
 		if not batches.has(region):
 			batches[region] = {}
@@ -708,6 +708,8 @@ const ROOF_HIGH := [&"roof_max", &"outgoing_roof_max", &"third_roof_max", &"four
 var _rooms: Array[RoofRevealRegion] = []
 var _weights: Array[float] = []
 var _whole_sections := Vector4.ZERO
+var _wall_widths := Vector4.ZERO
+var _wall_floors := Vector4.ZERO
 var _lows: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 var _highs: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 
@@ -876,7 +878,12 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> bool:
 		var low := _rooms[i].mask_min(_weights[i]) if i < _rooms.size() else Vector4.ZERO
 		var high := _rooms[i].mask_max(feet.y) if i < _rooms.size() else Vector4.ZERO
 		var whole := 1. if i < _rooms.size() and _rooms[i].reveal_whole_section else 0.
-		if low != _lows[i] or high != _highs[i] or whole != _whole_sections[i]:
+		var width := _rooms[i].wall_width() if whole > 0. else 0.
+		var floor_y := _rooms[i].interior.position.y if width > 0. else 0.
+		if low != _lows[i] or high != _highs[i] or whole != _whole_sections[i] \
+				or width != _wall_widths[i] or floor_y != _wall_floors[i]:
+			_wall_widths[i] = width
+			_wall_floors[i] = floor_y
 			_whole_sections[i] = whole
 			_lows[i] = low
 			_highs[i] = high
@@ -886,6 +893,8 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float) -> bool:
 
 func _bind_roof(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("whole_roof_sections", _whole_sections)
+	material.set_shader_parameter("roof_wall_widths", _wall_widths)
+	material.set_shader_parameter("roof_wall_floors", _wall_floors)
 	for i in ROOF_LOW.size():
 		material.set_shader_parameter(ROOF_LOW[i], _lows[i])
 		material.set_shader_parameter(ROOF_HIGH[i], _highs[i])
@@ -1096,12 +1105,17 @@ func _terrain_on_ray(origin: Vector3, direction: Vector3, reach: float) -> bool:
 
 
 func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled: bool = true,
-		weight: float = 1., delta: float = 0.) -> void:
+		weight: float = 1., delta: float = 0., support_y: float = INF) -> void:
 	# Coincident endpoints are the overview/controller contract for restoring imports.
 	enabled = enabled and player_position.distance_squared_to(camera_position) > EPSILON
 	var roof_changed := false
 	if not roof_regions.is_empty() or not _rooms.is_empty():
-		roof_changed = _follow_roof(player_position, enabled, delta)
+		# A jump apex is not a new storey. Only the room selector follows
+		# the last support, while the camera opening tracks the actual pose.
+		var feet := player_position
+		if is_finite(support_y):
+			feet.y = support_y
+		roof_changed = _follow_roof(feet, enabled, delta)
 	if roof_changed:
 		for material in _roof_leaves:
 			_bind_roof(material)
@@ -1113,6 +1127,13 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 	# Keep terrain wholly below the feet in the opaque pass. Otherwise a
 	# translucent wall can write depth before the floor behind it is drawn.
 	var floor_half := floori((to_local(player_position).y - _offset.y + .03) * HALF_CELL_SCALE.y) if enabled else 0
+	# A split wall can live entirely below the jumping player.
+	var lowest := player_position.y
+	if _wall_widths != Vector4.ZERO:
+		for i in _rooms.size():
+			if _wall_widths[i] > 0.:
+				lowest = minf(lowest, _wall_floors[i])
+		floor_half = floori((to_local(Vector3(player_position.x, lowest, player_position.z)).y - _offset.y + .03) * HALF_CELL_SCALE.y)
 	var candidates := _cutaway_chunks if enabled else _active_cutaway_chunks
 	if enabled:
 		_active_cutaway_chunks.clear()
@@ -1123,11 +1144,11 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 			var bounds: AABB = visual.global_transform * visual.mesh.get_aabb()
 			# Keep continuous roofs in the normal camera corridor. Only a
 			# deliberately grouped section may cross it into another chunk.
-			if bounds.end.y > player_position.y + 0.15:
+			if bounds.end.y > lowest + 0.15:
 				active = bounds.grow(3.4).intersects_segment(start, camera_position) != null
 				if not active and _whole_sections != Vector4.ZERO:
 					for room in _rooms:
-						if room.reveal_whole_section and room.cover.intersects(bounds):
+						if room.reveal_whole_section and room.reveal_bounds().intersects(bounds):
 							active = true
 							break
 		if active and item.materials.is_empty():
