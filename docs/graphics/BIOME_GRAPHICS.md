@@ -767,8 +767,10 @@ Các ô chỉ xác định vị trí kích hoạt, giữ ngưỡng khi bước r
 
 Với công trình dùng atlas có màu đỉnh, phân nhóm khi import theo tầng, loại bề mặt và các tầng cần ẩn nhóm đó. Giữ mesh nội thất và va chạm riêng. Đăng ký từng nhóm vỏ nhà vào **Exterior Mesh Paths** của các tầng tương ứng. Tách cửa có bản lề để giữ chuyển động.
 
-- Dùng `res://materials/world_map_shell_atlas.gdshader` cho tường, mái và chi tiết có ngưỡng alpha. Gán `source_atlas`, `roughness`, `cutout` và `glow` theo vật liệu nguồn. Tách kính trong suốt sang `res://materials/world_map_shell_glass.gdshader`.
-- Nếu quá trình import đã bỏ các mặt sàn bị tường che, dựng lại đúng các mặt thiếu từ dữ liệu block và UV sàn. Dùng một vật liệu riêng bật `interior_cap`, tắt đổ bóng trên mesh bù và đăng ký cùng tầng với phần tường cần ẩn. Kiểm tra mép tường ở độ mở 0%, 50% và 100%. Shader điều khiển độ hiện của mặt bù, tác giả map vẫn phải cung cấp hình học.
+- Với nhà có mặt tường lớn, ưu tiên `res://materials/world_map_shell_fade.gdshader` để mái, tường và chi tiết có ngưỡng alpha tan liên tục. Gán `source_atlas`, `roughness`, `cutout` và `glow` theo vật liệu nguồn. Tách kính trong suốt sang `res://materials/world_map_shell_glass.gdshader` và đặt **Render Priority** của kính cao hơn vỏ nhà một đơn vị. Giữ nguyên vật liệu của đồ đạc.
+- Giữ **Overlap Relief** ở 0 với tường đơn. Khi nhiều lớp mái chồng nhau khiến nhà vẫn quá đặc lúc mở được một nửa, tăng dần hệ số này trên vật liệu mái. Mốc 0,66 phù hợp với nhà hai tầng đã thử. Tránh áp chung cho mọi map. Hệ số chỉ tác động lúc chuyển tiếp, giữ nguyên hai đầu và bóng đổ. Kiểm tra cạnh cửa kính khi camera nhìn từ cả hai phía và khi quay đầu.
+- Nếu quá trình import đã bỏ các mặt sàn bị tường che, dựng lại đúng các mặt thiếu từ dữ liệu block và UV sàn. Dùng `res://materials/world_map_shell_atlas.gdshader` riêng cho mặt bù, bật `interior_cap` và `solid_backing`, tắt đổ bóng trên mesh bù và đăng ký cùng tầng với tường. Khi tường bắt đầu mờ, sàn đặc bên dưới sẽ đỡ toàn bộ vùng vừa lộ. Shader điều khiển độ hiện của mặt bù, tác giả map vẫn phải cung cấp hình học.
+- Với nhóm vỏ nhà cần giữ trong lượt vẽ vật thể đặc, có thể tiếp tục dùng `world_map_shell_atlas.gdshader` cho cả tường và sàn bù. Trường hợp này chỉ bật `interior_cap` trên sàn bù, giữ `solid_backing` tắt để từng điểm ảnh trên tường và sàn thay thế nhau. So sánh độ hạt và thứ tự hiển thị ở 0%, 25%, 50%, 75% và 100%. Map đang dùng cách này giữ nguyên thiết lập.
 
 ### Cửa chuyển động và phụ kiện rời
 
