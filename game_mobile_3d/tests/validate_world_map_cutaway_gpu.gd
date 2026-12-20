@@ -97,6 +97,34 @@ func run() -> void:
 		cases += 1
 		if not is_finite(light) or absf(light - float(probe[4])) > .02:
 			failures.append("Roof %s transmitted %.4f" % [probe[0], light])
+	# An authored house keeps the objects inside the perimeter and the
+	# stairs cut through its floor slab. Sample away from the player window.
+	material.set_shader_parameter("whole_roof_sections", Vector4(1,0,0,0))
+	material.set_shader_parameter("roof_wall_widths", Vector4(1,0,0,0))
+	material.set_shader_parameter("roof_wall_floors", Vector4(feet.y,0,0,0))
+	material.set_shader_parameter("roof_stairs", PackedVector4Array([
+		Vector4(feet.x - 2., feet.z - 1., feet.x + 2., feet.z + 1.), Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
+	for probe: Array in [
+		["rear wall", Vector3(-9.5,1.,0.), 1., 1.],
+		["partial wall", Vector3(0.,1.,9.5), .5, .5],
+		["adjacent house", Vector3(10.5,1.,0.), 1., 0.],
+		["inside", Vector3(8.5,1.,0.), 1., 0.],
+		["foundation", Vector3(9.5,-.5,0.), 1., 0.],
+		["landing", Vector3(1.,3.5,0.), 1., 0.],
+		["floor beside landing", Vector3(3.,3.5,0.), 1., 1.],
+		["ceiling above landing", Vector3(1.,7.,0.), 1., 1.],
+	]:
+		panel.position = feet + Vector3(probe[1])
+		camera.position = panel.position + roof_axis * 30.
+		material.set_shader_parameter("roof_min", Vector4(feet.x - 10., feet.y + 3., feet.z - 10., probe[2]))
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		var value := vp.get_texture().get_image().get_pixel(64, 64).r
+		cases += 1
+		if not is_finite(value) or absf(value - float(probe[3])) > .02:
+			failures.append("House %s transmitted %.4f" % [probe[0], value])
+	material.set_shader_parameter("roof_wall_widths", Vector4.ZERO)
+	material.set_shader_parameter("whole_roof_sections", Vector4.ZERO)
 	# A solid ceiling is one optical layer, even if its underside was
 	# submitted before the sunlit face. Keep both triangle orders covered.
 	var surface := PlaneMesh.new()

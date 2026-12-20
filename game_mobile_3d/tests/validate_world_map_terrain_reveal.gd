@@ -168,7 +168,19 @@ func check_storeys(failures: Array[String]) -> void:
 			if y >= 3.1 and grid._roof != grid.roof_regions[1]:
 				failures.append("Wrong stair landing at %.1f m" % y)
 				break
+		# Jump off a 2.5 m stair. The apex crosses both trigger boxes
+		# but the body only changes rooms when it lands a metre higher.
+		var launch := Vector3(.5, 2.5, .5)
+		grid.update_cutaway(launch, launch + view)
+		for y: float in [2.9, 3.4, 3.9, 4.2, 3.9, 3.6]:
+			var body := Vector3(.5, y, .5)
+			grid.update_cutaway(body, body + view, true, 1., 1. / hz, true)
+			if grid._roof != grid.roof_regions[0] or grid._roof_weight != 1.:
+				failures.append("Jump apex advanced the storey at %d Hz" % hz)
 		var step := Vector3(.5, 3.5, .5)
+		grid.update_cutaway(step, step + view, true, 1., 1. / hz)
+		if grid._roof != grid.roof_regions[1] or not is_equal_approx(grid._roof_weight + grid._outgoing_weight, 1.):
+			failures.append("Landing flashed the shared roof at %d Hz" % hz)
 		for i in roundi(hz * .25):
 			grid.update_cutaway(step, step + view, true, 1., 1. / hz)
 		if grid._roof != grid.roof_regions[1] or grid._outgoing_roof != null or grid._roof_weight != 1.:
@@ -364,6 +376,40 @@ func check_roof_section(failures: Array[String]) -> void:
 	grid.free()
 
 
+func check_house(failures: Array[String]) -> void:
+	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(grid)
+	var room := preload("res://scripts/roof_reveal_region.gd").new()
+	room.interior = AABB(0., 0., 0., 6., 3., 6.)
+	room.cover = AABB(0., 3., 0., 6., 5., 6.)
+	room.reveal_whole_section = true
+	room.exterior_wall_width = 1.
+	room.stair_opening_xz = Rect2(2.,2.,1.,1.)
+	var layout := {
+		"offset": [0,0,0],
+		"palette": [{"category":"terrain", "kind":"stone_block", "height":1.}],
+		"cells": [[0,-1,1,0], [0,0,1,0], [0,2,1,0], [0,3,1,0], [2,2,2,0], [2,3,2,0], [3,3,2,0]]
+	}
+	grid.build(layout)
+	var triangles := grid.terrain_triangles
+	grid.roof_regions.append(room)
+	grid.build(layout)
+	if not grid.roof_caps.has(room) or grid.terrain_triangles != triangles:
+		failures.append("House lost its floor or changed the collision surface")
+	else:
+		var cap: MeshInstance3D = grid.roof_caps[room]
+		var faces := cap.mesh.get_faces()
+		# Only the floor below the wall and one side of the stair.
+		if faces.size() != 12 or cap.mesh.get_aabb().position.y != 0. or cap.mesh.get_aabb().end.y != 4.:
+			failures.append("House cut faces include a phantom ceiling or miss a stair side")
+	if not grid._in_leaf_roof(Vector3(.5,1.,1.5)):
+		failures.append("House missed its lower wall leaves")
+	room.exterior_wall_width = 3.
+	if room.wall_width() != 0. or room.stair_mask() != Vector4.ZERO:
+		failures.append("Oversized band would hide interior")
+	grid.free()
+
+
 func check_junction(failures: Array[String]) -> void:
 	var grid := preload("res://scripts/world_map_geometry.gd").new()
 	root.add_child(grid)
@@ -544,6 +590,7 @@ func run() -> void:
 	var failures: Array[String] = []
 	check_overhang(failures)
 	check_storeys(failures)
+	check_house(failures)
 	check_doorway(failures)
 	check_roof_threshold(failures)
 	check_split_level(failures)
