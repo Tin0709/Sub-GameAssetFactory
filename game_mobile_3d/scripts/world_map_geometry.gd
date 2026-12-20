@@ -141,6 +141,8 @@ func _clear_geometry() -> void:
 	for material in _shell_fixtures:
 		material.set_shader_parameter(&"shell_opening", 0.)
 	_shell_fixtures.clear()
+	_sightline_min = Vector4.ZERO
+	_sightline_max = Vector4.ZERO
 	shell_meshes.clear()
 	terrain_chunks.clear()
 	roof_caps.clear()
@@ -792,6 +794,8 @@ var _outgoing_weight: float:
 var _last_roof_feet := Vector3.INF
 var _support_y := INF
 var _contact_room: RoofRevealRegion
+var _sightline_min := Vector4.ZERO
+var _sightline_max := Vector4.ZERO
 var _room_handoff := false
 const MAX_STOREY_GAP := 1.05 # One block plus contact tolerance.
 
@@ -1235,6 +1239,34 @@ func _terrain_on_ray(origin: Vector3, direction: Vector3, reach: float) -> bool:
 	return false
 
 
+# The projection can cross a moving door even with a clear terrain ray.
+# Select just one nearby shell. Room entry and its animation stay independent.
+func _follow_sightline(feet: Vector3, start: Vector3, camera: Vector3, enabled: bool) -> bool:
+	var room: RoofRevealRegion
+	var distance := 5.
+	if enabled:
+		for candidate in roof_regions:
+			if candidate == null or (_contact_room != null and candidate != _contact_room):
+				continue
+			var gap := candidate.approach_distance(feet)
+			if gap < distance and candidate.reveal_bounds().grow(3.3).intersects_segment(start, camera) != null:
+				room = candidate
+				distance = gap
+	var low := Vector4.ZERO
+	var high := Vector4.ZERO
+	if room != null:
+		var bounds := room.reveal_bounds()
+		var amount := minf(room.exterior_sightline, 1.) * (1. - smoothstep(2.5, 5., distance))
+		low = Vector4(bounds.position.x, bounds.position.y, bounds.position.z, amount)
+		high = Vector4(bounds.end.x, bounds.end.y, bounds.end.z, 0.)
+	shell_meshes.follow_sightline(room, Vector4(start.x, start.y, start.z, low.w))
+	if low == _sightline_min and high == _sightline_max:
+		return false
+	_sightline_min = low
+	_sightline_max = high
+	return true
+
+
 func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled: bool = true,
 		weight: float = 1., delta: float = 0., airborne: bool = false) -> void:
 	# Coincident endpoints are the overview/controller contract for restoring imports.
@@ -1244,10 +1276,13 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 		roof_changed = _follow_roof(player_position, enabled, delta, airborne)
 	if roof_changed:
 		_sync_roof_receivers()
+	var start := player_position + Vector3(0, 0.9, 0)
+	var sightline_changed := false
+	if not roof_regions.is_empty() or _sightline_min.w > 0.:
+		sightline_changed = _follow_sightline(player_position, start, camera_position, enabled)
 	enabled = enabled and (weight > 0. or _roof != null)
 	var weight_changed := weight != _cutaway_weight
 	_cutaway_weight = weight
-	var start := player_position + Vector3(0, 0.9, 0)
 	_publish_cliff_opening(Vector4(start.x, start.y, start.z, weight) if enabled else Vector4.ZERO)
 	# Keep terrain wholly below the feet in the opaque pass. Otherwise a
 	# translucent wall can write depth before the floor behind it is drawn.
@@ -1300,6 +1335,9 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 					material.set_shader_parameter("cloud_time", _current_cloud_time)
 				if activation_changed or roof_changed:
 					_bind_roof(material)
+				if activation_changed or sightline_changed:
+					material.set_shader_parameter("sightline_min", _sightline_min)
+					material.set_shader_parameter("sightline_max", _sightline_max)
 				if activation_changed or weight_changed:
 					material.set_shader_parameter("cutaway_weight", weight)
 				material.set_shader_parameter("cutaway_start", start)
@@ -1320,7 +1358,7 @@ func _update_cutaway_receivers(item: Dictionary, visual: MeshInstance3D, start: 
 			continue
 		var front: ShaderMaterial = item.materials[surface]
 		var needed := bounds[surface].intersects_ray(origin, rear) != null
-		if _roof != null and not needed:
+		if (_roof != null or _sightline_min.w > 0.) and not needed:
 			needed = bounds[surface].grow(1.6).intersects_ray(origin, rear) != null
 		if needed == (front.next_pass != null):
 			continue
@@ -1400,6 +1438,7 @@ func _sync_roof_receivers() -> void:
 
 
 func reset_cutaway_materials() -> void:
+	_follow_sightline(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, false)
 	_follow_roof(Vector3.ZERO, false, 0.)
 	_sync_roof_receivers()
 	_publish_cliff_opening(Vector4.ZERO)

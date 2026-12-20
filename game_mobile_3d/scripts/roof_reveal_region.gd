@@ -14,6 +14,10 @@ extends Resource
 ## Author on grid boundaries before building, so hidden floor faces can be capped.
 @export_range(0., 8., .5, "suffix:m") var exterior_wall_width := 0.
 
+## Widen the camera opening under the eaves on approach. Zero retains
+## the narrow terrain opening and leaves doors intact until entry.
+@export_range(0., 1., .05) var exterior_sightline := 1.
+
 ## Optional outer wall footprint in world XZ. Leave empty for walls
 ## flush with the roof. For overhanging eaves, keep this inside Cover.
 @export var exterior_wall_xz := Rect2()
@@ -53,6 +57,18 @@ func wall_width() -> float:
 		footprint = exterior_wall_xz
 	# Reject a band that would swallow the entire interior.
 	return exterior_wall_width if exterior_wall_width * 2. < minf(footprint.size.x, footprint.size.y) else 0.
+
+
+# Distance to the entry volume, restricted to this storey. Do not select
+# upper floors from the street or open a building beneath a rooftop player.
+func approach_distance(feet: Vector3) -> float:
+	if not is_finite(exterior_sightline) or exterior_sightline <= 0. or wall_width() <= 0.:
+		return INF
+	if not interior.is_finite() or not interior.has_volume() or not cover.is_finite() or not cover.has_volume():
+		return INF
+	if feet.y < interior.position.y - 1. or feet.y >= interior.end.y:
+		return INF
+	return feet.distance_to(feet.clamp(interior.position, interior.end))
 
 
 func wall_mask() -> Vector4:

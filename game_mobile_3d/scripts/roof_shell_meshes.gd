@@ -6,10 +6,34 @@ const OPENING := &"building_opening"
 
 var materials: Array[ShaderMaterial] = []
 var _members: Dictionary[Region, Array] = {}
+const SIGHTLINE := &"building_sightline"
+var _focused: Region
+var _focus := Vector4.ZERO
 var _last: Dictionary[int, float] = {}
 
 
+func follow_sightline(room: Region, focus: Vector4) -> void:
+	if _members.is_empty():
+		return
+	if not _members.has(room):
+		room = null
+		focus = Vector4.ZERO
+	if room == _focused and focus == _focus:
+		return
+	if _focused != null and _focused != room:
+		for id: int in _members[_focused]:
+			if is_instance_id_valid(id):
+				instance_from_id(id).set_instance_shader_parameter(SIGHTLINE, Vector4.ZERO)
+	_focused = room
+	_focus = focus
+	if room != null:
+		for id: int in _members[room]:
+			if is_instance_id_valid(id):
+				instance_from_id(id).set_instance_shader_parameter(SIGHTLINE, focus)
+
+
 func clear() -> void:
+	follow_sightline(null, Vector4.ZERO)
 	for id in _last:
 		if is_instance_id_valid(id):
 			instance_from_id(id).set_instance_shader_parameter(OPENING, 0.)
