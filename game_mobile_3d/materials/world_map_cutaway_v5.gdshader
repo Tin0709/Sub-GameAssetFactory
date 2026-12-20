@@ -80,10 +80,8 @@ void vertex() {
 
 #include "res://materials/world_map_player_opening.gdshaderinc"
 
-uniform vec4 sightline_min = vec4(0.0);
-uniform vec4 sightline_max = vec4(0.0);
-uniform vec4 adjacent_min = vec4(0.0);
-uniform vec4 adjacent_max = vec4(0.0);
+// Pairs of lower / upper bounds. A zero strength terminates the list.
+uniform vec4 sightline_boxes[16];
 
 float exterior_strength(vec3 owner, vec4 low, vec4 high) {
 	return all(greaterThanEqual(owner, low.xyz)) && all(lessThan(owner, high.xyz)) ? low.w : 0.0;
@@ -91,12 +89,15 @@ float exterior_strength(vec3 owner, vec4 low, vec4 high) {
 
 float terrain_view(vec3 travel, vec3 axis, vec3 point, vec3 normal) {
 	float body = gaf_player_opening(travel, axis);
-	if (sightline_min.w > 0.0) {
+	if (sightline_boxes[0].w > 0.0) {
 		// Select the block owning this face, including the outermost wall.
 		vec3 owner = point - normal * 0.08;
-		float strength = exterior_strength(owner, sightline_min, sightline_max);
-		if (adjacent_min.w > 0.0) {
-			strength = max(strength, exterior_strength(owner, adjacent_min, adjacent_max));
+		float strength = 0.0;
+		for (int i = 0; i < 16; i += 2) {
+			vec4 low = sightline_boxes[i];
+			if (low.w <= 0.0) break;
+			strength = max(strength, exterior_strength(owner, low, sightline_boxes[i + 1]));
+			if (strength >= 1.0) break;
 		}
 		if (strength > 0.0) return max(body, strength * gaf_exterior_view(travel, axis));
 	}
@@ -127,7 +128,7 @@ void fragment() {
 		vec3 d = cutaway_world - cutaway_start;
 		vec3 axis = INV_VIEW_MATRIX[2].xyz;
 		vec3 plane = d - axis * dot(d, axis);
-		if (PROJECTION_MATRIX[3][3] < 0.5 || dot(plane, plane) > (roof_min.w > 0.0 || sightline_min.w > 0.0 ? 11.0 : 3.35) || (cutaway_weight > 0.0 && terrain_view(d, axis, cutaway_world, surface_normal) > 0.0)) {
+		if (PROJECTION_MATRIX[3][3] < 0.5 || dot(plane, plane) > (roof_min.w > 0.0 || sightline_boxes[0].w > 0.0 ? 11.0 : 3.35) || (cutaway_weight > 0.0 && terrain_view(d, axis, cutaway_world, surface_normal) > 0.0)) {
 			discard;
 		}
 	}

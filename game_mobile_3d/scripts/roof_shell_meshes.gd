@@ -8,51 +8,39 @@ const SIGHTLINE := &"building_sightline"
 var materials: Array[ShaderMaterial] = []
 var _members: Dictionary[Region, Array] = {}
 var _supports_sightline: Dictionary[int, bool] = {}
-var _focused: Region
-var _focus := Vector4.ZERO
-var _secondary: Region
-var _other_focus := Vector4.ZERO
 var _last: Dictionary[int, float] = {}
+var _focus: Dictionary[int, Vector4] = {}
+var _pending: Dictionary[int, Vector4] = {}
 
 
-func _write_focus(room: Region, focus: Vector4) -> void:
-	if room == null:
-		return
-	for id: int in _members[room]:
-		if _supports_sightline.has(id) and is_instance_id_valid(id):
-			instance_from_id(id).set_instance_shader_parameter(SIGHTLINE, focus)
-
-
-func follow_sightline(room: Region, focus: Vector4, other: Region = null, other_focus := Vector4.ZERO) -> void:
+func follow_sightlines(strengths: Dictionary, start: Vector3) -> void:
 	if _supports_sightline.is_empty():
 		return
-	if not _members.has(room):
-		room = null
-		focus = Vector4.ZERO
-	if not _members.has(other):
-		other = null
-		other_focus = Vector4.ZERO
-	if room == _focused and focus == _focus and other == _secondary and other_focus == _other_focus:
-		return
-	if _focused != room and _focused != other:
-		_write_focus(_focused, Vector4.ZERO)
-	if _secondary != room and _secondary != other:
-		_write_focus(_secondary, Vector4.ZERO)
-	_focused = room
-	_focus = focus
-	_secondary = other
-	_other_focus = other_focus
-	# A shared attachment takes the stronger opening, regardless of order.
-	if focus.w >= other_focus.w:
-		_write_focus(other, other_focus)
-		_write_focus(room, focus)
-	else:
-		_write_focus(room, focus)
-		_write_focus(other, other_focus)
+	# A shared door keeps the strongest view across all its floors.
+	# Resolve by instance before writing, so clearing one room never
+	# clears another room's hinge or uploads an intermediate value.
+	_pending.clear()
+	for room: Region in strengths:
+		if not _members.has(room):
+			continue
+		var amount: float = strengths[room]
+		for id: int in _members[room]:
+			if _supports_sightline.has(id) and amount > _pending.get(id, Vector4.ZERO).w:
+				_pending[id] = Vector4(start.x, start.y, start.z, amount)
+	for id in _focus:
+		if not _pending.has(id) and is_instance_id_valid(id):
+			instance_from_id(id).set_instance_shader_parameter(SIGHTLINE, Vector4.ZERO)
+	for id in _pending:
+		if _focus.get(id, Vector4.ZERO) != _pending[id] and is_instance_id_valid(id):
+			instance_from_id(id).set_instance_shader_parameter(SIGHTLINE, _pending[id])
+	var previous := _focus
+	_focus = _pending
+	_pending = previous
 
 
 func clear() -> void:
-	follow_sightline(null, Vector4.ZERO)
+	follow_sightlines({}, Vector3.ZERO)
+	_pending.clear()
 	for id in _last:
 		if is_instance_id_valid(id):
 			instance_from_id(id).set_instance_shader_parameter(OPENING, 0.)

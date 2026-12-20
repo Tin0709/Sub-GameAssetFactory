@@ -141,10 +141,8 @@ func _clear_geometry() -> void:
 	for material in _shell_fixtures:
 		material.set_shader_parameter(&"shell_opening", 0.)
 	_shell_fixtures.clear()
-	_sightline_min = Vector4.ZERO
-	_sightline_max = Vector4.ZERO
-	_adjacent_min = Vector4.ZERO
-	_adjacent_max = Vector4.ZERO
+	_sightlines.fill(Vector4.ZERO)
+	_approaches.clear()
 	shell_meshes.clear()
 	terrain_chunks.clear()
 	roof_caps.clear()
@@ -796,10 +794,19 @@ var _outgoing_weight: float:
 var _last_roof_feet := Vector3.INF
 var _support_y := INF
 var _contact_room: RoofRevealRegion
-var _sightline_min := Vector4.ZERO
-var _sightline_max := Vector4.ZERO
-var _adjacent_min := Vector4.ZERO
-var _adjacent_max := Vector4.ZERO
+# Two vec4s per region in world_map_cutaway_v5. Keep authored order
+# stable across a street so a distance tie does not dirty every material.
+const MAX_SIGHTLINES := 8
+var _sightlines := _empty_sightlines()
+var _approaches: Dictionary[RoofRevealRegion, float] = {}
+
+
+static func _empty_sightlines() -> PackedVector4Array:
+	var boxes := PackedVector4Array()
+	boxes.resize(MAX_SIGHTLINES * 2)
+	return boxes
+
+
 var _room_handoff := false
 const MAX_STOREY_GAP := 1.05 # One block plus contact tolerance.
 
@@ -1257,58 +1264,49 @@ func _approach_strength(room: RoofRevealRegion, distance: float) -> float:
 	return approach * minf(room.exterior_sightline, 1.) * (1. - smoothstep(2.5, 5., distance))
 
 
-# Cover both sides of an alley without changing the room contact or adding
-# draw calls. Crossing its midpoint must not swap which doorway is visible.
+# Doors have their own instance parameters. Only voxel walls share a
+# bounded shader array, so even a crowded corner cannot drop a moving door.
 func _follow_sightline(feet: Vector3, start: Vector3, camera: Vector3, enabled: bool) -> bool:
-	var room: RoofRevealRegion
-	var other: RoofRevealRegion
-	var distance := 5.
-	var second := 5.
-	var amount := 0.
-	var other_amount := 0.
+	_approaches.clear()
 	if enabled:
-		for candidate in roof_regions:
-			if candidate == null or candidate == room or candidate == other:
+		for room in roof_regions:
+			if room == null or not room.interior.grow(5.).has_point(feet):
 				continue
-			# Reject distant map regions before validating footprints or testing rays.
-			if not candidate.interior.grow(second).has_point(feet):
+			var gap := room.approach_distance(feet)
+			if gap >= 5.:
 				continue
-			var gap := candidate.approach_distance(feet)
-			if gap >= second:
-				continue
-			var strength := _approach_strength(candidate, gap)
-			if strength <= 0. or candidate.reveal_bounds().grow(3.3).intersects_segment(start, camera) == null:
-				continue
-			if gap < distance:
-				other = room
-				second = distance
-				other_amount = amount
-				room = candidate
-				distance = gap
-				amount = strength
-			else:
-				other = candidate
-				second = gap
-				other_amount = strength
-	var bounds := room.reveal_bounds() if room != null else AABB()
-	var adjacent := other.reveal_bounds() if other != null else AABB()
-	var low := Vector4(bounds.position.x, bounds.position.y, bounds.position.z, amount)
-	var high := Vector4(bounds.end.x, bounds.end.y, bounds.end.z, 0.)
-	var low_b := Vector4(adjacent.position.x, adjacent.position.y, adjacent.position.z, other_amount)
-	var high_b := Vector4(adjacent.end.x, adjacent.end.y, adjacent.end.z, 0.)
-	shell_meshes.follow_sightline(room, Vector4(start.x, start.y, start.z, amount),
-		other, Vector4(start.x, start.y, start.z, other_amount))
-	# The shader combines the boxes by maximum. Avoid a material upload
-	# if their order alone changed, even when hovering at the midpoint.
-	if low == _sightline_min and high == _sightline_max and low_b == _adjacent_min and high_b == _adjacent_max:
-		return false
-	if low == _adjacent_min and high == _adjacent_max and low_b == _sightline_min and high_b == _sightline_max:
-		return false
-	_sightline_min = low
-	_sightline_max = high
-	_adjacent_min = low_b
-	_adjacent_max = high_b
-	return true
+			var strength := _approach_strength(room, gap)
+			if strength > 0. and room.reveal_bounds().grow(3.3).intersects_segment(start, camera) != null:
+				_approaches[room] = strength
+	shell_meshes.follow_sightlines(_approaches, start)
+	# If a dense layout exceeds the voxel budget, keep direct blockers
+	# ahead of peripheral ones, then prefer the strongest approach.
+	if _approaches.size() > MAX_SIGHTLINES:
+		var priority := {}
+		for room in _approaches:
+			var hit := room.reveal_bounds().intersects_segment(start, camera) != null
+			priority[room] = _approaches[room] + (2. if hit else 0.)
+		var ranked := _approaches.keys()
+		ranked.sort_custom(func(a, b): return priority[a] > priority[b])
+		for i in range(MAX_SIGHTLINES, ranked.size()):
+			_approaches.erase(ranked[i])
+	var changed := false
+	var slot := 0
+	for room in _approaches:
+		var bounds := room.reveal_bounds()
+		var low := Vector4(bounds.position.x, bounds.position.y, bounds.position.z, _approaches[room])
+		var high := Vector4(bounds.end.x, bounds.end.y, bounds.end.z, 0.)
+		if _sightlines[slot] != low or _sightlines[slot + 1] != high:
+			_sightlines[slot] = low
+			_sightlines[slot + 1] = high
+			changed = true
+		slot += 2
+	while slot < _sightlines.size() and _sightlines[slot].w > 0.:
+		_sightlines[slot] = Vector4.ZERO
+		_sightlines[slot + 1] = Vector4.ZERO
+		slot += 2
+		changed = true
+	return changed
 
 
 func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled: bool = true,
@@ -1322,7 +1320,7 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 		_sync_roof_receivers()
 	var start := player_position + Vector3(0, 0.9, 0)
 	var sightline_changed := false
-	if not roof_regions.is_empty() or _sightline_min.w > 0.:
+	if not roof_regions.is_empty() or _sightlines[0].w > 0.:
 		sightline_changed = _follow_sightline(player_position, start, camera_position, enabled)
 	enabled = enabled and (weight > 0. or _roof != null)
 	var weight_changed := weight != _cutaway_weight
@@ -1380,10 +1378,7 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 				if activation_changed or roof_changed:
 					_bind_roof(material)
 				if activation_changed or sightline_changed:
-					material.set_shader_parameter("sightline_min", _sightline_min)
-					material.set_shader_parameter("sightline_max", _sightline_max)
-					material.set_shader_parameter("adjacent_min", _adjacent_min)
-					material.set_shader_parameter("adjacent_max", _adjacent_max)
+					material.set_shader_parameter("sightline_boxes", _sightlines)
 				if activation_changed or weight_changed:
 					material.set_shader_parameter("cutaway_weight", weight)
 				material.set_shader_parameter("cutaway_start", start)
@@ -1404,7 +1399,7 @@ func _update_cutaway_receivers(item: Dictionary, visual: MeshInstance3D, start: 
 			continue
 		var front: ShaderMaterial = item.materials[surface]
 		var needed := bounds[surface].intersects_ray(origin, rear) != null
-		if (_roof != null or _sightline_min.w > 0.) and not needed:
+		if (_roof != null or _sightlines[0].w > 0.) and not needed:
 			needed = bounds[surface].grow(1.6).intersects_ray(origin, rear) != null
 		if needed == (front.next_pass != null):
 			continue
