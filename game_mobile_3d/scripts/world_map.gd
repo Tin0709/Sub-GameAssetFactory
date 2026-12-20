@@ -473,7 +473,7 @@ func _play_heavy_landing(point: Vector3, _forward: Vector3, _serial: int, _fall_
 	if not contact.is_empty():
 		heavy_landing_audio.slam_landed(contact.position, contact.surface)
 
-func terrain_contact_at(sole: Vector3, depth := .30, clearance := .08) -> Dictionary:
+func terrain_contact_at(sole: Vector3, depth := .30, clearance := .08, include_lamp_patch := false) -> Dictionary:
 	# Follow the support below the foot, including slabs under a ledge.
 	var query := PhysicsRayQueryParameters3D.create(sole + Vector3.UP * clearance, sole - Vector3.UP * depth, 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -482,6 +482,14 @@ func terrain_contact_at(sole: Vector3, depth := .30, clearance := .08) -> Dictio
 	if hit.collider.get_meta(&"gaf_boulder_support", false):
 		return {"position": hit.position, "surface": "stone"}
 	if not geometry.is_ancestor_of(hit.collider):
+		# A mesh floor is a local reflector only. Do not change footsteps,
+		# physics or how the rest of the world identifies terrain.
+		if include_lamp_patch and hit.collider is StaticBody3D:
+			var owner_node: Node = hit.collider.get_parent()
+			while owner_node != null and owner_node != self:
+				if owner_node is BuildingReveal:
+					return owner_node.lamp_patch(hit.position)
+				owner_node = owner_node.get_parent()
 		return {}
 	var position: Vector3 = hit.position
 	var surface := _terrain_surface_at(position - Vector3.UP * .01)

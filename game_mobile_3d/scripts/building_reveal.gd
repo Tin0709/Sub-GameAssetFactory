@@ -6,6 +6,25 @@ const Region = preload("res://scripts/roof_reveal_region.gd")
 const GROUP := &"gaf_building_reveal"
 
 @export var floors: Array[Region] = []
+## Static walkable mesh surfaces can return the player's lamp in Full.
+## Disable for collision-only helpers. Interior floors use the room tint.
+@export var reflect_player_lamp := true
+@export_color_no_alpha var exterior_lamp_reflectance := Color(.88, .86, .83)
+
+
+func lamp_patch(point: Vector3) -> Dictionary:
+	if not reflect_player_lamp or floors.is_empty():
+		return {}
+	var local := to_local(point)
+	var tint := exterior_lamp_reflectance
+	for room in floors:
+		if room != null and room.near_interior(local, .025):
+			tint = room.interior_reflectance
+			break
+	if not Vector3(tint.r, tint.g, tint.b).is_finite() or tint.v <= 0.:
+		return {}
+	var linear := tint.clamp().srgb_to_linear()
+	return {"position": point, "surface": "building", "lamp_tint": Vector3(linear.r, linear.g, linear.b)}
 
 
 func _enter_tree() -> void:
