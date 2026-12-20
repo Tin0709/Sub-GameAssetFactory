@@ -21,7 +21,9 @@ void fragment() {
 			vec3 travel = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - building_sightline.xyz;
 			vec3 axis = INV_VIEW_MATRIX[2].xyz;
 			float view = max(gaf_player_opening(travel, axis), gaf_exterior_view(travel, axis));
-			opening = max(opening, view * building_sightline.w);
+			// Keep the dither transition out of the silhouette, especially on
+			// hinged doors crossing the shoulder at an oblique angle.
+			opening = max(opening, smoothstep(0.03, 0.58, view) * building_sightline.w);
 		}
 		if (gaf_hide_exterior(opening, FRAGCOORD.xy)) discard;
 	}
