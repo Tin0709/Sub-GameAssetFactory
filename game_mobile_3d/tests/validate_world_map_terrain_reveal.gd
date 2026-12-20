@@ -188,6 +188,27 @@ func check_storeys(failures: Array[String]) -> void:
 		grid.update_cutaway(first, first + view, true, 1., 1. / hz)
 		if grid._outgoing_roof != null:
 			failures.append("Teleported with a stale storey mask")
+		var top := Vector3(.5, 4., .5)
+		grid.update_cutaway(top, top + view)
+		for y: float in [3.9, 3.5, 3.3, 3.1, 2.8, 2.3, 1.7, 1., .3]:
+			var falling := Vector3(.5, y, .5)
+			grid.update_cutaway(falling, falling + view, true, 1., 1. / hz, true)
+			if grid.descending_storey != (y < 3.5) or grid._roof != grid.roof_regions[int(y >= 3.5)]:
+				failures.append("Wrong floor mid-drop at %.1f m, %d Hz" % [y, hz])
+			if not is_equal_approx(grid._roof_weight + grid._outgoing_weight, 1.):
+				failures.append("Shared roof flashed on descent at %d Hz" % hz)
+		grid.update_cutaway(first, first + view, true, 1., 1. / hz)
+		if grid.descending_storey or grid._roof != grid.roof_regions[0]:
+			failures.append("Drop did not settle on landing")
+		# Two independent buildings can occupy the same footprint.
+		grid.roof_regions[1].building_id = 22
+		grid.update_cutaway(top, top + view)
+		for y: float in [3.5, 3.2, 2.9]:
+			var falling := Vector3(.5, y, .5)
+			grid.update_cutaway(falling, falling + view, true, 1., 1. / hz, true)
+			if grid.descending_storey or grid._roof != grid.roof_regions[1]:
+				failures.append("A neighbouring house captured a falling player")
+		grid.roof_regions[1].building_id = 0
 	var upper := grid.roof_regions[1]
 	var gap := Vector3(.5, 3.5, .5)
 	for shift: Vector3 in [Vector3.RIGHT * 3., Vector3.UP * 2., Vector3.ZERO]:
