@@ -403,6 +403,7 @@ var _gauntlet_wall_surfaces: Dictionary[MeshInstance3D, Array] = {}
 var _blade_wall_probe: PhysicsShapeQueryParameters3D
 var _blade_display_mesh_index := -1
 var _ranged_wall_mount: MeshInstance3D
+var _barrel_probe := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, LabZombie.LIVING_ZOMBIE_LAYER)
 var _body_wall_mask := BodyWallMask.new()
 var _prepared_ranged_cover_formats: Dictionary[int, bool] = {}
 var _spark_wall_probe: PhysicsShapeQueryParameters3D
@@ -1621,6 +1622,27 @@ func _clear_weapon_wall_mask() -> void:
 		_set_weapon_wall_parameter(&"blade_blocker_cylinders", 0)
 	_set_weapon_wall_mask(false)
 
+# Only the gun uses these extra boxes. Clipping the arms against a zombie's
+# entire movement capsule would make the hands vanish before actual contact.
+func _append_barrel_cover(axes: PackedVector4Array, tip: Vector3) -> void:
+	if axes.size() >= 3 * BLADE_WALL_LIMIT or $Zombies.get_child_count() == 0:
+		return
+	_barrel_probe.from = Vector3(player.global_position.x, tip.y, player.global_position.z)
+	_barrel_probe.to = tip
+	var hit := get_world_3d().direct_space_state.intersect_ray(_barrel_probe)
+	var zombie := hit.get("collider") as LabZombie
+	if zombie == null or zombie.health <= 0:
+		return
+	var rig := zombie.ragdoll.skeleton
+	for bone: PhysicalBone3D in [zombie.ragdoll.bodies.Head, zombie.ragdoll.bodies.Chest]:
+		var shape := (bone.get_child(0) as CollisionShape3D).shape as BoxShape3D
+		if shape == null:
+			continue
+		var pose := rig.global_transform * rig.get_bone_global_pose(bone.get_bone_id()) * bone.body_offset
+		axes.append_array(_unit_box_axes({"transform": pose, "size": shape.size}))
+		if axes.size() >= 3 * BLADE_WALL_LIMIT:
+			break
+
 func _sample_ranged_wall_mask() -> void:
 	var mount := _bow_mount if player.bow_equipped else _crossbow_mount
 	if player.rifle != null:
@@ -1644,17 +1666,24 @@ func _sample_ranged_wall_mask() -> void:
 	# Query the volume between the held mesh and the player at both samples.
 	var reach := sweep.size.length() * 0.5 + BLADE_WALL_POSE_MARGIN
 	var cover := _closest_effect_cover(sweep.get_center(), reach, BLADE_WALL_LIMIT)
-	var material := _blade_mask_for(mount.mesh) if not cover.is_empty() else null
+	var axes: PackedVector4Array = cover.get("axes", PackedVector4Array())
+	var walls := floori(axes.size() / 3.0)
+	var cylinders: int = cover.get("cylinder_mask", 0)
+	if player.rifle != null:
+		_append_barrel_cover(axes, mount.global_transform * Vector3(_rifle.profile.tip))
+	var material := _blade_mask_for(mount.mesh) if not axes.is_empty() else null
 	if material == null:
 		_clear_ranged_wall_mask()
 		return
-	var axes: PackedVector4Array = cover.axes
 	var count := floori(axes.size() / 3.0)
 	material.set_shader_parameter(&"blade_blocker_count", count)
-	material.set_shader_parameter(&"blade_blocker_cylinders", cover.cylinder_mask)
+	material.set_shader_parameter(&"blade_blocker_cylinders", cylinders)
 	axes.resize(3 * BLADE_WALL_LIMIT)
 	material.set_shader_parameter(&"blocker_axes", axes)
-	_body_wall_mask.sample(_player_flash_meshes, axes, count, cover.cylinder_mask, _player_flash_material, showcase.mist)
+	if walls > 0:
+		_body_wall_mask.sample(_player_flash_meshes, axes, walls, cylinders, _player_flash_material, showcase.mist)
+	else:
+		_body_wall_mask.clear()
 	if mount.material_override != material:
 		mount.material_override = material
 	_ranged_wall_mount = mount
