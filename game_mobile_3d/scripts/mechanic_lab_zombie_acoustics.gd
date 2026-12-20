@@ -10,11 +10,17 @@ const FADE_SECONDS := 0.07
 # Group close onsets by playback time, independent of the rendering rate.
 const STEP_FULL := 0.040
 const STEP_TAIL := 0.115
+# Half the energy of the local hurt/death takes arrives by 150–300 ms.
+const REACTION_FULL := 0.075
+const REACTION_TAIL := 0.250
+const REACTION_HEADROOM_DB := 1.5
 
 var walls: Array[AABB] = []
 var _dry: Dictionary[AudioStreamPlayer3D, float] = {}
 var _solo_steps: Dictionary[AudioStreamPlayer3D, float] = {}
 var _step_start_us: Dictionary[AudioStreamPlayer3D, int] = {}
+var _solo_reactions: Dictionary[AudioStreamPlayer3D, float] = {}
+var _reaction_start_us: Dictionary[AudioStreamPlayer3D, int] = {}
 var _ear := Vector3.INF
 var _fading := false
 
@@ -109,6 +115,50 @@ func share_steps(points: PackedVector3Array, selected: Array[int], ear: Vector3,
 			_dry[voice] = gain
 	return reduction
 
+func remember_reaction(voice: AudioStreamPlayer3D, gain: float) -> void:
+	_solo_reactions[voice] = gain
+	_reaction_start_us[voice] = Time.get_ticks_usec()
+
+func share_reactions(ear: Vector3, unit: float, radius: float) -> void:
+	if _solo_reactions.size() < 2:
+		return
+	# Only the three *admitted* voices matter, regardless of crowd size.
+	# Estimate their original levels after distance and current wall loss.
+	var now := Time.get_ticks_usec()
+	var strongest := 0.0
+	var power := 0.0
+	var recent: Dictionary[AudioStreamPlayer3D, float] = {}
+	for voice in _solo_reactions:
+		if not voice.playing:
+			continue
+		var age := minf(voice.get_playback_position() / voice.pitch_scale, (now - _reaction_start_us[voice]) * 0.000001)
+		if age >= REACTION_TAIL:
+			continue
+		var loss := _dry[voice] - voice.volume_db
+		var level := db_to_linear(_solo_reactions[voice] - loss) * _step_weight(voice.global_position, ear, unit, radius)
+		strongest = maxf(strongest, level)
+		level *= sqrt(1.0 - smoothstep(REACTION_FULL, REACTION_TAIL, age))
+		power += level * level
+		# Three baby hurts cycle through just two takes at identical pitch.
+		# A repeated waveform starting together adds amplitude, not power.
+		for other in recent:
+			if voice.stream == other.stream and is_equal_approx(voice.pitch_scale, other.pitch_scale) \
+					and absi(_reaction_start_us[voice] - _reaction_start_us[other]) < 2000:
+				power += 2.0 * recent[other] * level
+		recent[voice] = level
+	if strongest <= 0.0 or recent.size() < 2:
+		return
+	var trim := linear_to_db(sqrt(power) / strongest) - REACTION_HEADROOM_DB
+	if trim <= 0.0:
+		return
+	for voice in recent:
+		# Keep the wall filter and fade intact. Never lift an existing tail.
+		var gain := _solo_reactions[voice] - trim
+		if gain < _dry[voice]:
+			voice.volume_db += gain - _dry[voice]
+			voice.max_db = voice.volume_db
+			_dry[voice] = gain
+
 func cover(point: Vector3, ear: Vector3) -> float:
 	# Lift the ray off the sole. A footstep on a stone cap must not occlude itself.
 	var origin := point + Vector3.UP * 0.04
@@ -134,6 +184,8 @@ func track(voice: AudioStreamPlayer3D, gain: float, point: Vector3, ear: Vector3
 		_apply(voice, gain, cover(point, ear))
 
 func release(voice: AudioStreamPlayer3D) -> void:
+	_solo_reactions.erase(voice)
+	_reaction_start_us.erase(voice)
 	_solo_steps.erase(voice)
 	_step_start_us.erase(voice)
 	if _dry.erase(voice):
@@ -144,6 +196,8 @@ func reset() -> void:
 	for voice in _dry:
 		_apply(voice, _dry[voice], 0.0)
 	_dry.clear()
+	_solo_reactions.clear()
+	_reaction_start_us.clear()
 	_solo_steps.clear()
 	_step_start_us.clear()
 	_fading = false

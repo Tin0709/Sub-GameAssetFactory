@@ -2688,7 +2688,7 @@ func _on_melee_contact_visual(zombie: CharacterBody3D, point: Vector3, serial: i
 		visual.time = player.effects.clock
 		_pending_melee_feedback.append(visual)
 	else:
-		_combat_audio.zombie_reaction(point, visual.remaining <= 0, zombie.is_baby)
+		_combat_audio.zombie_reaction(point, visual.remaining <= 0, zombie.is_baby, zombie.is_mossy)
 
 func _aerial_spark_view_rank(point: Vector3) -> ContactSparks.ContactView:
 	var view := camera.get_viewport().get_visible_rect()

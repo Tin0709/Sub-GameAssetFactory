@@ -1134,16 +1134,22 @@ func _play_zombie_cues(pending: ZombieCueBatch, ear: Vector3, gain: float) -> vo
 		if not still_pending.is_valid() or not still_pending.call():
 			pending.points[index] = Vector3.INF
 	var reaction := pending == _reaction_deaths or pending == _reaction_hurts
+	var started_reaction := false
 	for i in _closest_audible_points(pending.points, ear, SPATIAL_VOICE_DISTANCE, VOICES_PER_POOL,
 			mob_sound if reaction else null):
 		var group := pending.groups[i]
 		var point := pending.points[i]
 		var voice := _play(group, point, gain)
-		if voice != null and pending.telegraphs.has(i):
+		if reaction and voice != null and lab_mix != null:
+			mob_sound.remember_reaction(voice, gain)
+			started_reaction = true
+		elif voice != null and pending.telegraphs.has(i):
 			_queued_windup_validators[voice] = pending.telegraphs[i]
 			set_physics_process(true)
 		elif voice == null and group == &"baby_swing":
 			_play_swing_on_idle_voice(point, ear)
+	if started_reaction:
+		mob_sound.share_reactions(ear, SPATIAL_UNIT_SIZE, SPATIAL_VOICE_DISTANCE)
 	pending.clear()
 
 func _play_swing_on_idle_voice(point: Vector3, ear: Vector3) -> void:
