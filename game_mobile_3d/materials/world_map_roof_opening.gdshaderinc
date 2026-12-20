@@ -13,18 +13,24 @@ uniform vec4 fourth_roof_max = vec4(0.0);
 uniform vec4 roof_wall_widths = vec4(0.0);
 uniform vec4 roof_wall_floors = vec4(0.0);
 uniform vec4 roof_stairs[4];
+uniform vec4 roof_walls[4]; // optional outer wall footprint per room, XZ min and max
 
-float roof_weight_at(vec3 point, vec4 low, vec4 high, float width, float floor_y, vec4 stairs) {
+float roof_weight_at(vec3 point, vec4 low, vec4 high, int slot) {
 	if (low.w <= 0.0 || any(lessThan(point.xz, low.xz)) || any(greaterThan(point, high.xyz))) {
 		return 0.0;
 	}
 	// The outside ring follows the whole roof down to the standing surface.
 	// The middle keeps furniture, steps and the original ceiling feather.
-	if (width > 0.0 && point.y >= floor_y) {
-		vec2 edge = min(point.xz - low.xz, high.xz - point.xz);
-		if (min(edge.x, edge.y) < width) {
+	float width = roof_wall_widths[slot];
+	if (width > 0.0 && point.y >= roof_wall_floors[slot]) {
+		vec4 wall = roof_walls[slot];
+		if (wall.z <= wall.x) wall = vec4(low.xz, high.xz);
+		vec2 edge = min(point.xz - wall.xy, wall.zw - point.xz);
+		float distance_in = min(edge.x, edge.y);
+		if (distance_in >= 0.0 && distance_in < width) {
 			return low.w;
 		}
+		vec4 stairs = roof_stairs[slot];
 		if (stairs.z > stairs.x && point.y >= low.y) {
 			bool step = point.y < low.y + 1.0 && all(greaterThanEqual(point.xz, stairs.xy)) && all(lessThan(point.xz, stairs.zw));
 			return step ? 0.0 : low.w;
@@ -38,12 +44,12 @@ float roof_weight_at(vec3 point, vec4 low, vec4 high, float width, float floor_y
 uniform vec4 whole_roof_sections = vec4(0.0);
 
 vec2 roof_weights(vec3 point, vec3 centre, float depth) {
-	vec4 hits = vec4(roof_weight_at(mix(point, centre, whole_roof_sections.x), roof_min, roof_max, roof_wall_widths.x, roof_wall_floors.x, roof_stairs[0]), 0.0, 0.0, 0.0);
+	vec4 hits = vec4(roof_weight_at(mix(point, centre, whole_roof_sections.x), roof_min, roof_max, 0), 0.0, 0.0, 0.0);
 	if (outgoing_roof_min.w > 0.0) {
-		hits.y = roof_weight_at(mix(point, centre, whole_roof_sections.y), outgoing_roof_min, outgoing_roof_max, roof_wall_widths.y, roof_wall_floors.y, roof_stairs[1]);
+		hits.y = roof_weight_at(mix(point, centre, whole_roof_sections.y), outgoing_roof_min, outgoing_roof_max, 1);
 		if (third_roof_min.w > 0.0) {
-			hits.z = roof_weight_at(mix(point, centre, whole_roof_sections.z), third_roof_min, third_roof_max, roof_wall_widths.z, roof_wall_floors.z, roof_stairs[2]);
-			hits.w = roof_weight_at(mix(point, centre, whole_roof_sections.w), fourth_roof_min, fourth_roof_max, roof_wall_widths.w, roof_wall_floors.w, roof_stairs[3]);
+			hits.z = roof_weight_at(mix(point, centre, whole_roof_sections.z), third_roof_min, third_roof_max, 2);
+			hits.w = roof_weight_at(mix(point, centre, whole_roof_sections.w), fourth_roof_min, fourth_roof_max, 3);
 		}
 	}
 	float local = dot(hits, vec4(1.0) - whole_roof_sections);
