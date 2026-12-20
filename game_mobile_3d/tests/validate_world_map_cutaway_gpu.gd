@@ -113,7 +113,14 @@ func run() -> void:
 		["landing", Vector3(1.,3.5,0.), 1., 0.],
 		["floor beside landing", Vector3(3.,3.5,0.), 1., 1.],
 		["ceiling above landing", Vector3(1.,7.,0.), 1., 1.],
+		["inset wall", Vector3(-7.5,1.,0.), 1., 1., true],
+		["asymmetric wall", Vector3(0.,1.,5.5), .5, .5, true],
+		["bench under eaves", Vector3(-9.5,.5,0.), 1., 0., true],
+		["eaves", Vector3(-9.5,4.,0.), 1., 1., true],
+		["interior furniture", Vector3(0.,1.,4.5), 1., 0., true],
 	]:
+		var walls := Vector4(feet.x - 8., feet.z - 7., feet.x + 9., feet.z + 6.) if probe.size() > 4 else Vector4.ZERO
+		material.set_shader_parameter("roof_walls", PackedVector4Array([walls, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
 		panel.position = feet + Vector3(probe[1])
 		camera.position = panel.position + roof_axis * 30.
 		material.set_shader_parameter("roof_min", Vector4(feet.x - 10., feet.y + 3., feet.z - 10., probe[2]))

@@ -410,6 +410,55 @@ func check_house(failures: Array[String]) -> void:
 	grid.free()
 
 
+func check_eaves(failures: Array[String]) -> void:
+	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(grid)
+	for y: float in [0., 4.]:
+		var room := preload("res://scripts/roof_reveal_region.gd").new()
+		room.interior = AABB(Vector3(0., y, 0.), Vector3(6., 3., 6.))
+		room.cover = AABB(Vector3(-1., y + 3., -1.), Vector3(9., 5. - y, 9.))
+		room.exterior_wall_width = 1.
+		room.exterior_wall_xz = Rect2(0., 0., 6., 6.)
+		room.reveal_whole_section = true
+		grid.roof_regions.append(room)
+	var lower := grid.roof_regions[0]
+	var upper := grid.roof_regions[1]
+	grid.build({
+		"offset": [0,0,0],
+		"palette": [{"category":"terrain", "kind":"stone_block", "height":1.},
+			{"category":"terrain", "kind":"stone_slab", "height":.5}],
+		"cells": [[0,-1,1,0], [0,0,1,0], [-1,0,1,1], [7,7,1,0], [8,7,1,0]]
+	})
+	if not grid.roof_caps.has(lower) or not grid.roof_caps.has(upper):
+		failures.append("Missing side of the adjacent building under the eaves")
+		grid.free()
+		return
+	# Below we need one floor, a half-height bench side and the adjoining
+	# building. Above we need only the same adjoining wall face.
+	var faces := grid.roof_caps[lower].mesh.get_faces()
+	var bench_vertices := 0
+	for point in faces:
+		if point.x == 0. and point.y == .5:
+			bench_vertices += 1
+	if faces.size() != 18 or bench_vertices == 0 or grid.roof_caps[upper].mesh.get_faces().size() != 6:
+		failures.append("Unexpected eave cap faces")
+	var view := Vector3(12., 15., 16.)
+	var p := Vector3(2., 2.99, 2.)
+	grid.update_cutaway(p, p + view)
+	for i in 15:
+		p.y = 3.01 if i < 5 or i >= 8 else 2.99
+		grid.update_cutaway(p, p + view, true, 0., 1. / 60.)
+		var a: Vector2 = grid.roof_caps[lower].get_instance_shader_parameter(&"shell_cap_range")
+		var b: Vector2 = grid.roof_caps[upper].get_instance_shader_parameter(&"shell_cap_range")
+		if not (a.x == 0. and a.y == b.x and b.y == 1. or b.x == 0. and b.y == a.x and a.y == 1.):
+			failures.append("Shared wall coverage has a hole after reversing on stairs")
+			break
+	lower.exterior_wall_xz = Rect2(-2., 0., 5., 5.)
+	if lower.wall_width() != 0.:
+		failures.append("Out-of-bounds footprint could remove an adjacent wall")
+	grid.free()
+
+
 func check_junction(failures: Array[String]) -> void:
 	var grid := preload("res://scripts/world_map_geometry.gd").new()
 	root.add_child(grid)
@@ -591,6 +640,7 @@ func run() -> void:
 	check_overhang(failures)
 	check_storeys(failures)
 	check_house(failures)
+	check_eaves(failures)
 	check_doorway(failures)
 	check_roof_threshold(failures)
 	check_split_level(failures)
