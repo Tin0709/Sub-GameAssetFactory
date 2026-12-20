@@ -1605,15 +1605,9 @@ func _handoff_wall_clearance() -> Vector3:
 	var first := true
 	for part in _physical_parts:
 		var pose: Transform3D = current[part.name]
-		var box: AABB
-		if only_lab_floor:
-			# Lab rigs register centered boxes with immutable authored extents.
-			# Reuse those dimensions without walking six child nodes at death.
-			box = pose * AABB(-part.half_size, part.half_size * 2.0)
-		else:
-			var collider := part.body.get_child(0) as CollisionShape3D
-			var shape := collider.shape as BoxShape3D
-			box = (pose * collider.transform) * AABB(-shape.size * 0.5, shape.size)
+		# All six rigid Lab colliders use the centered boxes registered at setup.
+		# Sample their current pose after any shoulder adjustment.
+		var box := pose * AABB(-part.half_size, part.half_size * 2.0)
 		bounds = box if first else bounds.merge(box)
 		collision_mask |= part.body.collision_mask
 		first = false
