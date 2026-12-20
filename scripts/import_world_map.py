@@ -430,7 +430,10 @@ def validate_biome_dependencies(preset, declarations, project):
 def map_scene_source(scene_name, runtime_path, biome, comparison, overrides, shelf=None, houses=()):
     house_resources = house_properties = ""
     if houses:
-        from graphics.house_reveal import scene_fields
+        if __package__:
+            from .graphics.house_reveal import scene_fields
+        else:
+            from graphics.house_reveal import scene_fields
         house_resources, house_properties = scene_fields(houses)
     runtime_resource = "res://" + runtime_path.relative_to(GODOT_PROJECT).as_posix()
     shelf_resource = ""
@@ -546,7 +549,10 @@ def main():
             staging = Path(temporary) / output.name
             runtime, manifest = import_source(args.source, staging, border_mode=args.border, new_output=True)
             if args.house:
-                from graphics.house_reveal import house_regions
+                if __package__:
+                    from .graphics.house_reveal import house_regions
+                else:
+                    from graphics.house_reveal import house_regions
                 try:
                     houses = house_regions(runtime, args.house)
                 except ValueError as error:

@@ -33,7 +33,7 @@ def _stairs(gap, below, inner):
     # hole and half-step, but never cut out an adjacent wall or furniture.
     if gap != _area(_rect(gap)):
         raise ValueError("non-rectangular or multiple stair openings")
-    neighbours = {(x + dx, z + dz) for x, z in gap for dx, dz in ((1,0),(-1,0),(0,1),(0,-1))}
+    neighbours = {(x + dx, z + dz) for x, z in gap for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))}
     landing = (neighbours & below & inner) - gap
     opening = gap | landing
     if not landing or _area(_rect(opening)) != opening:
@@ -55,11 +55,14 @@ def _floors(box, full, occupied):
     ring = building - inner
     if not building <= layers[base - 1]:
         raise ValueError("floor is incomplete or points at the wrong standing height")
-    if len(ring & layers[base]) < len(ring) * .6 or not ring - occupied[base] - occupied[base + 1]:
+    openings = ring - occupied[base] - occupied[base + 1]
+    if len(ring & layers[base]) < len(ring) * .6 or not openings:
         raise ValueError("missing exterior wall or two-block doorway")
     roof = next((y for y in range(base + 2, end) if building <= layers[y]), None)
     if roof is None:
         raise ValueError("missing continuous roof inside the selected box")
+    if footprint & occupied[end]:
+        raise ValueError("box cuts through an upper floor or roof")
     # Keep low benches, pots and steps outside the wall. Only full-height
     # columns reaching the eaves count as exterior pieces.
     posts = set.intersection(*(layers[y] for y in range(base, roof + 1))) - building
@@ -74,8 +77,8 @@ def _floors(box, full, occupied):
             continue
         if y - bottom < 2 or (not gap and y != roof):
             raise ValueError("ambiguous ceiling or stair opening")
-        level = dict(interior=(left, bottom, back, w, y-bottom, d),
-                     cover=(x, y, z, width, end-y, depth), exterior_wall_xz=walls)
+        level = dict(interior=(left, bottom, back, w, y - bottom, d),
+                     cover=(x, y, z, width, end - y, depth), exterior_wall_xz=walls)
         if gap:
             level["stair_opening_xz"] = _stairs(gap, layers[y-1], inner)
         if pieces:
@@ -104,6 +107,10 @@ def house_regions(runtime, boxes):
     regions = []
     for number, (x, y, z, w, h, d) in enumerate(boxes, 1):
         try:
+            bounds = runtime["source_bounds"]
+            if any(start < lo or start + size - 1 > hi for start, size, lo, hi in zip(
+                    (x, y, z), (w, h, d), bounds["min"], bounds["max"])):
+                raise ValueError("box extends beyond schematic bounds")
             if not (4 <= w <= 128 and 4 <= d <= 128 and 3 <= h <= 64):
                 raise ValueError("expected width/depth 4–128 and height 3–64")
             box = (x + dx, y + dy, z + dz, w, h, d)
