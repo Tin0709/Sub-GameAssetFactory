@@ -82,15 +82,23 @@ void vertex() {
 
 uniform vec4 sightline_min = vec4(0.0);
 uniform vec4 sightline_max = vec4(0.0);
+uniform vec4 adjacent_min = vec4(0.0);
+uniform vec4 adjacent_max = vec4(0.0);
+
+float exterior_strength(vec3 owner, vec4 low, vec4 high) {
+	return all(greaterThanEqual(owner, low.xyz)) && all(lessThan(owner, high.xyz)) ? low.w : 0.0;
+}
 
 float terrain_view(vec3 travel, vec3 axis, vec3 point, vec3 normal) {
 	float body = gaf_player_opening(travel, axis);
 	if (sightline_min.w > 0.0) {
 		// Select the block owning this face, including the outermost wall.
 		vec3 owner = point - normal * 0.08;
-		if (all(greaterThanEqual(owner, sightline_min.xyz)) && all(lessThan(owner, sightline_max.xyz))) {
-			return max(body, sightline_min.w * gaf_exterior_view(travel, axis));
+		float strength = exterior_strength(owner, sightline_min, sightline_max);
+		if (adjacent_min.w > 0.0) {
+			strength = max(strength, exterior_strength(owner, adjacent_min, adjacent_max));
 		}
+		if (strength > 0.0) return max(body, strength * gaf_exterior_view(travel, axis));
 	}
 	return body;
 }

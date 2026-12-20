@@ -3,34 +3,52 @@ extends RefCounted
 ## Membership is resolved once, before a hinge can move outside the building.
 const Region = preload("res://scripts/roof_reveal_region.gd")
 const OPENING := &"building_opening"
+const SIGHTLINE := &"building_sightline"
 
 var materials: Array[ShaderMaterial] = []
 var _members: Dictionary[Region, Array] = {}
-const SIGHTLINE := &"building_sightline"
 var _supports_sightline: Dictionary[int, bool] = {}
 var _focused: Region
 var _focus := Vector4.ZERO
+var _secondary: Region
+var _other_focus := Vector4.ZERO
 var _last: Dictionary[int, float] = {}
 
 
-func follow_sightline(room: Region, focus: Vector4) -> void:
-	if _members.is_empty():
+func _write_focus(room: Region, focus: Vector4) -> void:
+	if room == null:
+		return
+	for id: int in _members[room]:
+		if _supports_sightline.has(id) and is_instance_id_valid(id):
+			instance_from_id(id).set_instance_shader_parameter(SIGHTLINE, focus)
+
+
+func follow_sightline(room: Region, focus: Vector4, other: Region = null, other_focus := Vector4.ZERO) -> void:
+	if _supports_sightline.is_empty():
 		return
 	if not _members.has(room):
 		room = null
 		focus = Vector4.ZERO
-	if room == _focused and focus == _focus:
+	if not _members.has(other):
+		other = null
+		other_focus = Vector4.ZERO
+	if room == _focused and focus == _focus and other == _secondary and other_focus == _other_focus:
 		return
-	if _focused != null and _focused != room:
-		for id: int in _members[_focused]:
-			if _supports_sightline.has(id) and is_instance_id_valid(id):
-				instance_from_id(id).set_instance_shader_parameter(SIGHTLINE, Vector4.ZERO)
+	if _focused != room and _focused != other:
+		_write_focus(_focused, Vector4.ZERO)
+	if _secondary != room and _secondary != other:
+		_write_focus(_secondary, Vector4.ZERO)
 	_focused = room
 	_focus = focus
-	if room != null:
-		for id: int in _members[room]:
-			if _supports_sightline.has(id) and is_instance_id_valid(id):
-				instance_from_id(id).set_instance_shader_parameter(SIGHTLINE, focus)
+	_secondary = other
+	_other_focus = other_focus
+	# A shared attachment takes the stronger opening, regardless of order.
+	if focus.w >= other_focus.w:
+		_write_focus(other, other_focus)
+		_write_focus(room, focus)
+	else:
+		_write_focus(room, focus)
+		_write_focus(other, other_focus)
 
 
 func clear() -> void:

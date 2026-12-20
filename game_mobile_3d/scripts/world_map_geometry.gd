@@ -143,6 +143,8 @@ func _clear_geometry() -> void:
 	_shell_fixtures.clear()
 	_sightline_min = Vector4.ZERO
 	_sightline_max = Vector4.ZERO
+	_adjacent_min = Vector4.ZERO
+	_adjacent_max = Vector4.ZERO
 	shell_meshes.clear()
 	terrain_chunks.clear()
 	roof_caps.clear()
@@ -796,6 +798,8 @@ var _support_y := INF
 var _contact_room: RoofRevealRegion
 var _sightline_min := Vector4.ZERO
 var _sightline_max := Vector4.ZERO
+var _adjacent_min := Vector4.ZERO
+var _adjacent_max := Vector4.ZERO
 var _room_handoff := false
 const MAX_STOREY_GAP := 1.05 # One block plus contact tolerance.
 
@@ -1239,37 +1243,62 @@ func _terrain_on_ray(origin: Vector3, direction: Vector3, reach: float) -> bool:
 	return false
 
 
-# The projection can cross a moving door even with a clear terrain ray.
-# Select just one nearby shell. Room entry and its animation stay independent.
+# Only retire a sightline as its own full shell opens. An occupied building
+# can still have a second wall or a swinging gate between it and the camera.
+func _approach_strength(room: RoofRevealRegion, distance: float) -> float:
+	var exposed := 0.
+	for i in _rooms.size():
+		var active := _rooms[i]
+		if room == active or _linked_storeys(room, active) or _linked_storeys(active, room):
+			exposed += _weights[i]
+	var approach := 1. - smoothstep(.70, 1., exposed)
+	return approach * minf(room.exterior_sightline, 1.) * (1. - smoothstep(2.5, 5., distance))
+
+
+# Cover both sides of an alley without changing the room contact or adding
+# draw calls. Crossing its midpoint must not swap which doorway is visible.
 func _follow_sightline(feet: Vector3, start: Vector3, camera: Vector3, enabled: bool) -> bool:
 	var room: RoofRevealRegion
+	var other: RoofRevealRegion
 	var distance := 5.
-	# Hand the view back to the full shell as it opens. In particular do
-	# not widen the aperture over interior steps during a floor handoff.
-	var exposed := 0.
-	for w in _weights:
-		exposed += w
-	var approach := 1. - smoothstep(.70, 1., exposed)
-	if enabled and approach > 0.:
+	var second := 5.
+	var amount := 0.
+	var other_amount := 0.
+	if enabled:
 		for candidate in roof_regions:
-			if candidate == null or (_contact_room != null and candidate != _contact_room):
+			if candidate == null:
 				continue
 			var gap := candidate.approach_distance(feet)
-			if gap < distance and candidate.reveal_bounds().grow(3.3).intersects_segment(start, camera) != null:
+			if gap >= second or candidate.reveal_bounds().grow(3.3).intersects_segment(start, camera) == null:
+				continue
+			var strength := _approach_strength(candidate, gap)
+			if strength <= 0.:
+				continue
+			if gap < distance:
+				other = room
+				second = distance
+				other_amount = amount
 				room = candidate
 				distance = gap
-	var low := Vector4.ZERO
-	var high := Vector4.ZERO
-	if room != null:
-		var bounds := room.reveal_bounds()
-		var amount := approach * minf(room.exterior_sightline, 1.) * (1. - smoothstep(2.5, 5., distance))
-		low = Vector4(bounds.position.x, bounds.position.y, bounds.position.z, amount)
-		high = Vector4(bounds.end.x, bounds.end.y, bounds.end.z, 0.)
-	shell_meshes.follow_sightline(room, Vector4(start.x, start.y, start.z, low.w))
-	if low == _sightline_min and high == _sightline_max:
+				amount = strength
+			else:
+				other = candidate
+				second = gap
+				other_amount = strength
+	var bounds := room.reveal_bounds() if room != null else AABB()
+	var adjacent := other.reveal_bounds() if other != null else AABB()
+	var low := Vector4(bounds.position.x, bounds.position.y, bounds.position.z, amount)
+	var high := Vector4(bounds.end.x, bounds.end.y, bounds.end.z, 0.)
+	var low_b := Vector4(adjacent.position.x, adjacent.position.y, adjacent.position.z, other_amount)
+	var high_b := Vector4(adjacent.end.x, adjacent.end.y, adjacent.end.z, 0.)
+	shell_meshes.follow_sightline(room, Vector4(start.x, start.y, start.z, amount),
+		other, Vector4(start.x, start.y, start.z, other_amount))
+	if low == _sightline_min and high == _sightline_max and low_b == _adjacent_min and high_b == _adjacent_max:
 		return false
 	_sightline_min = low
 	_sightline_max = high
+	_adjacent_min = low_b
+	_adjacent_max = high_b
 	return true
 
 
@@ -1344,6 +1373,8 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 				if activation_changed or sightline_changed:
 					material.set_shader_parameter("sightline_min", _sightline_min)
 					material.set_shader_parameter("sightline_max", _sightline_max)
+					material.set_shader_parameter("adjacent_min", _adjacent_min)
+					material.set_shader_parameter("adjacent_max", _adjacent_max)
 				if activation_changed or weight_changed:
 					material.set_shader_parameter("cutaway_weight", weight)
 				material.set_shader_parameter("cutaway_start", start)
