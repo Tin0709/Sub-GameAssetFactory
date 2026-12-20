@@ -918,8 +918,6 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 		var walls := _rooms[i].wall_mask() if width > 0. else Vector4.ZERO
 		if walls != _walls[i] or stairs != _stairs[i] or low != _lows[i] or high != _highs[i] or whole != _whole_sections[i] \
 				or width != _wall_widths[i] or floor_y != _wall_floors[i]:
-			if width > 0. and roof_caps.has(_rooms[i]):
-				roof_caps[_rooms[i]].set_instance_shader_parameter(&"shell_cap_weight", low.w)
 			_walls[i] = walls
 			_stairs[i] = stairs
 			_wall_widths[i] = width
@@ -928,7 +926,25 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 			_lows[i] = low
 			_highs[i] = high
 			changed = true
+	if changed and _wall_widths != Vector4.ZERO:
+		_sync_shell_caps()
 	return changed
+
+
+# Adjacent floors can uncover the same face on another building. Give
+# overlapping caps disjoint intervals of the same coverage pattern. Keep
+# their ordering stable when the current and outgoing rooms swap on a turn.
+func _sync_shell_caps() -> void:
+	for i in _rooms.size():
+		var room := _rooms[i]
+		if _wall_widths[i] <= 0. or not roof_caps.has(room):
+			continue
+		var begin := 0.
+		for j in _rooms.size():
+			if _rooms[j].get_instance_id() < room.get_instance_id():
+				begin += _weights[j]
+		var interval := Vector2(begin, begin + _weights[i])
+		roof_caps[room].set_instance_shader_parameter(&"shell_cap_range", interval)
 
 
 func _bind_roof(material: ShaderMaterial) -> void:

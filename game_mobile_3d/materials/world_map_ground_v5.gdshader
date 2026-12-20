@@ -101,7 +101,7 @@ void vertex() {
 #ifdef GAF_ROOF_CAP
 #include "res://materials/world_map_player_opening.gdshaderinc"
 uniform vec4 cliff_opening = vec4(0.0);
-instance uniform float shell_cap_weight = 1.0;
+instance uniform vec2 shell_cap_range = vec2(0.0, 1.0);
 #endif
 
 void fragment() {
@@ -111,9 +111,9 @@ void fragment() {
 	float opening = gaf_player_opening(surface_world - cliff_opening.xyz, INV_VIEW_MATRIX[2].xyz);
 	// When changing storeys a solid perimeter must not pop in before its
 	// floor. Restrict fractional coverage to the short handoff itself.
-	if (shell_cap_weight < 1.0) {
+	if (shell_cap_range.x > 0.0 || shell_cap_range.y < 1.0) {
 		float coverage = fract(52.982 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711, 0.00584))));
-		if (coverage >= shell_cap_weight) discard;
+		if (coverage < shell_cap_range.x || coverage >= shell_cap_range.y) discard;
 	}
 	ALPHA = 1.0 - opening * cliff_opening.w;
 	ALPHA_SCISSOR_THRESHOLD = 0.01;
