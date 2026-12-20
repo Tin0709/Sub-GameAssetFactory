@@ -795,7 +795,7 @@ func run_crowd_release() -> void:
 			Input.action_press("move_forward")
 			Input.action_press("jump")
 		await physics_frame
-		var rise := lab.player.global_position.y - jump_start.y
+		var rise: float = lab.player.global_position.y - jump_start.y
 		if landed_at < 0:
 			jump_peak = maxf(jump_peak, rise)
 			if tick <= second_jump_tick:
