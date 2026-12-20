@@ -497,8 +497,57 @@ func run() -> void:
 			cases += 1
 			if not is_finite(value) or (value > .025 if test in ["open", "approach"] else value < .1):
 				failures.append("Door shadow mode %d %s received %.4f" % [mode, test, value])
+		# The solid atlas and glass variants must both retain a sun shadow
+		# when a whole building disappears. Cutout texels still admit light.
+		var atlas := ShaderMaterial.new()
+		atlas.shader = preload("res://materials/world_map_shell_atlas.gdshader")
+		var glass := ShaderMaterial.new()
+		glass.shader = preload("res://materials/world_map_shell_glass.gdshader")
+		for surface: ShaderMaterial in [atlas, glass]:
+			panel.material_override = surface
+			grid.shell_meshes.bind(grid, grid.roof_regions)
+			grid.update_cutaway(feet, camera.position, false)
+			grid.update_cutaway(feet, camera.position, true, 0.)
+			for hole in [false, true]:
+				if hole:
+					surface.set_shader_parameter("source_atlas", ImageTexture.create_from_image(clear_tile))
+					surface.set_shader_parameter("cutout", .5)
+				for i in 5:
+					await RenderingServer.frame_post_draw
+				var light := vp.get_texture().get_image().get_pixel(64, 64).r
+				cases += 1
+				if not is_finite(light) or (light < .1 if hole else light > .025):
+					failures.append("Shell shadow %s mode %d hole=%s got %.4f" % [surface.shader.resource_path, mode, hole, light])
+			surface.set_shader_parameter("source_atlas", null)
+			surface.set_shader_parameter("cutout", 0.)
 		sun.free()
 		floor_tile.free()
+		# Facing the white background, an unlit black cap must replace exactly
+		# the samples removed from the wall at both endpoints and halfway.
+		panel.material_override = atlas
+		grid.update_cutaway(feet, camera.position, false)
+		for reveal in [0., .5, 1.]:
+			if reveal > 0.:
+				grid.update_cutaway(feet, camera.position, true, 0., room.exterior_fade_seconds * .5)
+			var wall: Image
+			for cap in [false, true]:
+				atlas.set_shader_parameter("interior_cap", cap)
+				for i in 4:
+					await RenderingServer.frame_post_draw
+				var pic := vp.get_texture().get_image()
+				if not cap:
+					wall = pic
+					continue
+				var peak := 0.
+				var mean := 0.
+				for y in range(54, 75):
+					for x in range(54, 75):
+						mean += wall.get_pixel(x, y).r / 441.
+						peak = maxf(peak, absf(pic.get_pixel(x, y).r + wall.get_pixel(x, y).r - 1.))
+				cases += 1
+				if not is_finite(mean) or absf(mean - reveal) > .06 or peak > .025:
+					failures.append("Shell cap mode %d at %.2f mean %.4f error %.4f" % [mode, reveal, mean, peak])
+		panel.material_override = door
 		door.set_shader_parameter("cutout", 0.)
 		door.set_shader_parameter("tint", Color.BLACK)
 		var sibling := MeshInstance3D.new()
