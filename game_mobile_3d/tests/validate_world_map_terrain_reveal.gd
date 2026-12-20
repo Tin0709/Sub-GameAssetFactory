@@ -238,6 +238,52 @@ func check_doorway(failures: Array[String]) -> void:
 	grid.free()
 
 
+func check_recessed_entry(failures: Array[String]) -> void:
+	const Region = preload("res://scripts/roof_reveal_region.gd")
+	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(grid)
+	var main := Region.new()
+	main.interior = AABB(Vector3.ZERO, Vector3(6., 3., 10.))
+	main.cover = AABB(Vector3(-5., 3., -1.), Vector3(16., 7., 12.))
+	main.reveal_whole_section = true
+	main.exterior_wall_width = 1.
+	main.interior_extensions_xz = [Rect2(-4., 2., 4., 6.), Rect2(6., 5., 4., 4.),
+		Rect2(7., 1., -1., 2.), Rect2(7., 1., 6., 2.), Rect2(NAN, 0., 1., 2.)]
+	var upper := main.duplicate() as Region
+	upper.interior.position.y = 4.
+	upper.cover.position.y = 7.
+	grid.roof_regions.assign([main, upper])
+	grid._pair_wings()
+	var yard := Vector3(9., 0., 2.)
+	if main.contains_feet(yard) or main.near_interior(yard, 2.) or not is_equal_approx(main.approach_distance(yard), 3.):
+		failures.append("A recessed yard or invalid extension opened the house")
+	if not main.contains_feet(Vector3(-3., -.03, 4.)) or main.contains_feet(Vector3(-3., -.05, 4.)) \
+			or main.holds_exit(Vector3(9., 4., 5.)):
+		failures.append("Extensions lost the active floor's height limits")
+	for hz: int in [30, 60, 120]:
+		var dt := 1. / hz
+		grid._follow_roof(Vector3(9., 0., 4.96), true, 0.)
+		if grid._contact_room != null:
+			failures.append("The exit tolerance admitted a visitor before entry")
+		for i in hz:
+			var p := Vector3(9., 0., 5.02 if i % 2 == 0 else 4.96)
+			grid._follow_roof(p, true, dt)
+			if grid._contact_room != main or grid._sections.size() != 1 \
+					or not is_equal_approx(grid._roof_weight, minf(1., (i + 1) * dt / .35)):
+				failures.append("Unstable entrance through the side hall at %d Hz" % hz)
+				break
+		for y in [1., 2., 3., 3.5, 4., 3.5, 3., 2., 1., 0.]:
+			grid._follow_roof(Vector3(9., y, 5.1), true, dt)
+			if not is_equal_approx(grid._roof_weight + grid._outgoing_weight, 1.) \
+					or (y == 4. and grid._contact_room != upper):
+				failures.append("Stair transfer dropped the shared shell in the side hall")
+		for i in hz:
+			grid._follow_roof(Vector3(9., 0., 4.85), true, dt)
+		if grid._contact_room != null or not grid._sections.is_empty():
+			failures.append("The recessed yard retained the house after exit")
+	grid.free()
+
+
 func check_wing_pair(failures: Array[String]) -> void:
 	const Region = preload("res://scripts/roof_reveal_region.gd")
 	var grid := preload("res://scripts/world_map_geometry.gd").new()
@@ -828,6 +874,7 @@ func run() -> void:
 	check_alley(failures)
 	check_doorway(failures)
 	check_roof_threshold(failures)
+	check_recessed_entry(failures)
 	check_wing_pair(failures)
 	check_split_level(failures)
 	check_roof_section(failures)
