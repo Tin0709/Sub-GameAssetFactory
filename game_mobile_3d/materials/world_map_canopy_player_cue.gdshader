@@ -14,6 +14,8 @@ uniform float shape_weight : hint_range(0.0, 1.0) = 0.0;
 
 // x = biome weight, y = torso center in view space.
 uniform vec2 night_relief = vec2(0.0);
+// Linear gain and retained vertical contrast. Keep alpha and stencil independent.
+uniform vec2 cue_response = vec2(1.0);
 
 void vertex() {
 	vec4 view_vertex = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -45,6 +47,6 @@ void fragment() {
 	float opacity = mix(0.52, 0.64, clarity_weight);
 	ALPHA = mix(opacity, 1.0, 0.58 * shape_weight) * cue_weight;
 	ALPHA = mix(ALPHA, 1.0, 0.48 * cover * cue_weight);
-	ALBEDO *= 1.0 + night_relief.x * (0.38 * height - 0.29);
+	ALBEDO *= cue_response.x * (1.0 + night_relief.x * cue_response.y * (0.38 * height - 0.29));
 	ALPHA = min(1.0, ALPHA * (1.0 + 0.30 * night_relief.x));
 }

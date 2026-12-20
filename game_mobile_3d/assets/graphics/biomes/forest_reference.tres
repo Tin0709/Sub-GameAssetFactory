@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=64 format=3]
+[gd_resource type="Resource" load_steps=65 format=3]
 
 [ext_resource type="Curve" path="res://assets/graphics/biomes/grass_blade_daylight.tres" id="blade_hours"]
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
@@ -149,6 +149,10 @@ point_count = 6
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.1875, 1), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0.8), 0.0, 0.0, 0, 0, Vector2(0.291666667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0), 0.0, 0.0, 0, 0, Vector2(0.770833333, 0.78), 0.0, 0.0, 0, 0, Vector2(0.8125, 0.8), 0.0, 0.0, 0, 0, Vector2(0.875, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
 point_count = 9
 
+[sub_resource type="Curve" id="CanopyCueLift"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.125, 1), 0.0, 0.0, 0, 0, Vector2(0.1875, 0.3), 0.0, 0.0, 0, 0, Vector2(0.270833333, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0), 0.0, 0.0, 0, 0, Vector2(0.770833333, 0.17), 0.0, 0.0, 0, 0, Vector2(0.8125, 0.54), 0.0, 0.0, 0, 0, Vector2(0.847222222, 0.68), 0.0, 0.0, 0, 0, Vector2(0.916666667, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 10
+
 [sub_resource type="Curve" id="CanopyCueNight"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.15625, 1), 0.0, 0.0, 0, 0, Vector2(0.1875, 0.28), 0.0, 0.0, 0, 0, Vector2(0.229166667, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0), 0.0, 0.0, 0, 0, Vector2(0.77083333, 0.28), 0.0, 0.0, 0, 0, Vector2(0.8125, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
 point_count = 8
@@ -292,6 +296,8 @@ day_grass_sunlight_stability = 0.5
 daylight_canopy_cue_opacity = 0.75
 canopy_cue_night_by_hour = SubResource("CanopyCueNight")
 canopy_cue_transition = 1.0
+canopy_cue_response = Vector2(2.5, 0.25)
+canopy_cue_lift_by_hour = SubResource("CanopyCueLift")
 trunk_reveal = 1.0
 canopy_cue_shape_by_hour = SubResource("CanopyCueShape")
 canopy_cue_tint = Vector3(1.9, 1.03, 0.68)

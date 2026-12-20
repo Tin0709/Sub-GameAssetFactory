@@ -9,6 +9,7 @@ var tree_stencil_enabled := false
 var opacity_weight := 0.0
 var day_tone_weight := 0.0
 var cue_tint := Vector3.ONE
+var cue_response := Vector2.ONE
 var clarity_weight := 0.0
 var shape_weight := 0.0
 # Night weight and the projected torso center shared by both time curves.
@@ -130,6 +131,11 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 		night_relief = relief
 		for material in _cue_materials:
 			material.set_shader_parameter("night_relief", relief)
+	var response: Vector2 = level.showcase.canopy_cue_response() if target > 0. else Vector2.ONE
+	if response != cue_response:
+		cue_response = response
+		for material in _cue_materials:
+			material.set_shader_parameter("cue_response", response)
 	var opacity := target * opacity_scale
 	var tint: Vector3 = level.showcase.canopy_cue_tint() * gain if target > 0.0 else Vector3.ONE
 	if target == weight and tone == day_tone_weight and clarity_target == clarity_weight \
@@ -199,6 +205,7 @@ func _build(surfaces: Array[Array], sources: Array[MeshInstance3D], presenter: N
 		cue.set_shader_parameter("cue_weight", opacity_weight)
 		cue.set_shader_parameter("day_tone_weight", day_tone_weight)
 		cue.set_shader_parameter("cue_tint", cue_tint)
+		cue.set_shader_parameter("cue_response", cue_response)
 		cue.set_shader_parameter("clarity_weight", clarity_weight)
 		cue.set_shader_parameter("shape_weight", shape_weight)
 		cue.set_shader_parameter("night_relief", night_relief)

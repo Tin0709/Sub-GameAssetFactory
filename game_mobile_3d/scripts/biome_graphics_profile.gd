@@ -90,6 +90,10 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var canopy_cue_tint := Vector3.ONE
 ## Normalized day. Missing curves and unsupported rigs keep the original cue.
 @export var canopy_cue_tint_by_hour: Curve
+## Relative linear gain and fraction of the night gradient retained at full lift.
+@export var canopy_cue_response := Vector2.ONE
+## Normalized time of day to lift strength, independent of colour and coverage.
+@export var canopy_cue_lift_by_hour: Curve
 ## Local diffuse response around a map-authored opening.
 @export_range(0., .65, .01) var local_diffuse_strength := 0.
 @export var local_diffuse_by_hour: Curve
@@ -760,6 +764,17 @@ static func _transmit_sky(color: Color, t: Vector3, weight: float) -> Color:
 	var linear := color.srgb_to_linear()
 	var rgb := Vector3(linear.r, linear.g, linear.b) * Vector3.ONE.lerp(t, weight)
 	return Color(rgb.x, rgb.y, rgb.z, color.a).linear_to_srgb()
+
+
+func canopy_response(hour: float, strength: float) -> Vector2:
+	if canopy_cue_lift_by_hour == null or not canopy_cue_response.is_finite() \
+			or not is_finite(hour) or not is_finite(strength) or strength <= 0.:
+		return Vector2.ONE
+	var weight := DayNight.sample_curve(canopy_cue_lift_by_hour, fposmod(hour, 24.) / 24., 0.)
+	if not is_finite(weight):
+		return Vector2.ONE
+	var response := canopy_cue_response.clamp(Vector2.ZERO, Vector2(4., 1.))
+	return Vector2.ONE.lerp(response, clampf(strength * weight, 0., 1.))
 
 
 func canopy_tint(hour: float, strength: float) -> Vector3:
