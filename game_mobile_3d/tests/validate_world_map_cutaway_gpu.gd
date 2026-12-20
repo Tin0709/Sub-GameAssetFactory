@@ -458,6 +458,8 @@ func run() -> void:
 		panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		# An animated attachment can swing outside the wall. Its visual
 		# coverage follows the room, but its shadow follows the actual mesh.
+		if mode == 2:
+			vp.msaa_3d = Viewport.MSAA_4X
 		var door := ShaderMaterial.new()
 		door.shader = preload("res://materials/world_map_shell_mesh.gdshader")
 		panel.material_override = door
@@ -520,16 +522,41 @@ func run() -> void:
 			for i in 4:
 				await RenderingServer.frame_post_draw
 			var pic := vp.get_texture().get_image()
-			var amount := 0.
+			# A stippled door can pass a mean-only check while leaving black
+			# and white dots. Require uniform transmission across the patch.
+			var peak := 0.
 			for y in range(54, 75):
 				for x in range(54, 75):
-					amount += pic.get_pixel(x,y).r / 441.
+					var value := pic.get_pixel(x,y).r
+					peak = maxf(peak, absf(value - float(state[2]))) if is_finite(value) else INF
 			cases += 1
-			if not is_finite(amount) or absf(amount - float(state[2])) > .035 or sibling.get("instance_shader_parameters/building_opening") != 0.:
-				failures.append("Door coverage mode %d got %.4f wanted %.2f" % [mode, amount, state[2]])
+			if peak > .025 or sibling.get("instance_shader_parameters/building_opening") != 0.:
+				failures.append("Door mode %d maximum pixel error %.4f at %.2f opening" % [mode, peak, state[2]])
+		# Draw a late translucent receiver behind the door, then in front.
+		# Only the open core should let the rear layer show through.
+		var late := StandardMaterial3D.new()
+		late.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		late.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		late.albedo_color = Color(0., 1., 0., .75)
+		late.render_priority = 1
+		sibling.material_override = late
+		sibling.basis = panel.basis
+		for probe: Array in [[-1., false, 0.], [-1., true, .75], [1., false, .75]]:
+			sibling.position = panel.position + axis * float(probe[0])
+			grid.update_cutaway(feet, camera.position, probe[1], 0.)
+			for i in 4:
+				await RenderingServer.frame_post_draw
+			var green := vp.get_texture().get_image().get_pixel(64, 64).g
+			cases += 1
+			var expected := 1. if probe[1] else float(probe[2])
+			if not is_finite(green) or absf(green - expected) > .035:
+				failures.append("Door depth mode %d probe %s got %.4f" % [mode, probe, green])
+		sibling.hide()
 		grid.update_cutaway(feet, camera.position, true, 0.)
 		grid.reset_cutaway_materials()
 		cases += 1
+		if mode == 2:
+			vp.msaa_3d = Viewport.MSAA_2X
 		if panel.get("instance_shader_parameters/building_opening") != 0.:
 			failures.append("Door remained hidden after material reset")
 		panel.reparent(vp, true)
