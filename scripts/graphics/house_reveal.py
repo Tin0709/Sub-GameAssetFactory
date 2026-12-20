@@ -18,13 +18,12 @@ def _area(rect):
 
 def _walls(uprights):
     # Detached balcony supports and door gaps should not shift a wall line.
-    corners = {(x, z) for x, z in uprights
-               if ((x - 1, z) in uprights or (x + 1, z) in uprights)
-               and ((x, z - 1) in uprights or (x, z + 1) in uprights)}
-    if not corners:
+    connected = {(x, z) for x, z in uprights
+                 if any(p in uprights for p in ((x - 1, z), (x + 1, z), (x, z - 1), (x, z + 1)))}
+    if not connected:
         raise ValueError("no wall corners")
-    x, z, w, d = _rect(corners)
-    if w < 4 or d < 4 or not all((i, j) in corners for i in (x, x+w-1) for j in (z, z+d-1)):
+    x, z, w, d = _rect(connected)
+    if w < 4 or d < 4 or not all((i, j) in uprights for i in (x, x+w-1) for j in (z, z+d-1)):
         raise ValueError("expected four corners on one rectangular footprint")
     return x, z, w, d
 
