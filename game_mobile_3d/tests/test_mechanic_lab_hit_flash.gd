@@ -1429,7 +1429,29 @@ func check_overlapping_damage_number_positions() -> void:
 	# Five fresh labels plus three still in flight also qualify for the compact grid.
 	for fresh_count: int in [5, 10, 30]:
 		check_dense_damage_number_layout(numbers, camera, origin, fresh_count)
+	check_damage_lane_priority(numbers, camera)
 	lab.free()
+
+func check_damage_lane_priority(numbers, camera: Camera3D) -> void:
+	# The first splash straddles x = 0. Only the incoming popup in the
+	# neighbouring cell blocks it. The other popup closes the left lane.
+	var incoming: Array[Rect2] = [
+		Rect2(0.06, 0.18, 1.34, 0.06), Rect2(-1.4, 0.18, 0.96, 0.06),
+	]
+	for old_height: float in [1.35, 0.85]:
+		numbers._numbers.clear()
+		numbers.add_number(12345678, Vector3(-0.03, old_height, 0), Vector3.ZERO, true)
+		var old = numbers._numbers.back()
+		old.layout_pending = false
+		numbers.add_number(6, Vector3(-0.03, 0.4, 0), Vector3.ZERO, true)
+		var fresh = numbers._numbers.back()
+		for number in numbers._numbers:
+			number.centre = number.origin
+		numbers._place_new_numbers(camera, Vector3.RIGHT, Vector3.UP, incoming)
+		var step := 0.52 if old_height > 1.0 else 2.05
+		var expected := Vector2(0.0, step * 2.0 * fresh.layout_extent.y)
+		check(fresh.layout_offset.is_equal_approx(expected),
+			"A clear lane beats a blocked anchor and can still lose to a clearer lane")
 
 func check_direct_damage_number_pop_clearance() -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()

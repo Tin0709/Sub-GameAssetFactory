@@ -292,8 +292,10 @@ def centre_ground_candidates(cells, palette, offset):
     return sorted(candidates, key=lambda row: (row["centre_distance_squared"], -row["ground_y"], row["source_cell_xz"]))[:16]
 
 
-def terrain_atmosphere_base(runtime):
-    """Choose a fixed fog height from the top opaque surface of each map column."""
+def terrain_atmosphere_base(runtime, houses=()):
+    """Use ground beneath selected buildings even if roofs dominate the median."""
+    floors = {(i, j): y for x, y, z, w, _, d in houses
+              for i in range(x, x + w) for j in range(z, z + d)}
     low = runtime["border"]["source_min"]
     high = runtime["border"]["source_max"]
     tops = {}
@@ -303,6 +305,8 @@ def terrain_atmosphere_base(runtime):
             continue
         top = y + entry["base_y_offset"] + entry["height"]
         column = (x, z)
+        if column in floors and top > floors[column]:
+            continue
         tops[column] = max(top, tops.get(column, top))
     if not tops:
         return None
@@ -557,8 +561,10 @@ def main():
         runtime, manifest = import_source(args.source, output, border_mode=args.border, new_output=bool(args.scene))
     if args.scene:
         scene_settings = dict(overrides)
+        if houses:
+            scene_settings["prefer_exterior_spawn"] = "true"
         if args.atmosphere_base_y is None:
-            base_y = terrain_atmosphere_base(runtime)
+            base_y = terrain_atmosphere_base(runtime, args.house or ())
             if base_y is not None:
                 scene_settings["biome_atmosphere_base_y"] = base_y
                 scene_info["atmosphere_base_y_from_terrain"] = base_y

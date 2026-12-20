@@ -34,6 +34,9 @@ const CanopyPlayerCue = preload("res://scripts/world_map_canopy_player_cue.gd")
 ## Hide isolated flat spans on four posts when entering or walking behind them.
 ## Explicit roof regions take precedence. Applies to imported Mobile layouts.
 @export var auto_reveal_open_spans := true
+## Prefer a valid spawn outside the marked buildings. Fall back to the
+## original spawn when the layout has no suitable outdoor column.
+@export var prefer_exterior_spawn := false
 ## Optional per-floor roof masks. First matching interior wins.
 @export var roof_reveal_regions: Array[RoofRevealRegion] = []
 ## Imported tree crowns in world metres. Leaf block centres inside these
@@ -569,6 +572,8 @@ func clear_standing_space(column: Vector2i,height: float) -> bool:
 func find_spawn() -> Vector3:
 	var best:=Vector3(NAN,NAN,NAN)
 	var best_score:=INF
+	var outside := Vector3.INF
+	var outside_score := INF
 	for column: Vector2i in columns:
 		var height: float=columns[column]
 		var point:=source_to_world(Vector3i(column.x,0,column.y))
@@ -585,7 +590,21 @@ func find_spawn() -> Vector3:
 		if exits<3:continue
 		var score:=point.x*point.x+point.z*point.z
 		if score<best_score:best=point;best_score=score
-	return best
+		if prefer_exterior_spawn and score < outside_score and not _over_house(point):
+			outside = point
+			outside_score = score
+	return outside if outside.is_finite() else best
+
+
+func _over_house(point: Vector3) -> bool:
+	for region in roof_reveal_regions:
+		if region == null or region.wall_width() <= 0.:
+			continue
+		var bounds := region.cover
+		if point.x >= bounds.position.x and point.x < bounds.end.x \
+				and point.z >= bounds.position.z and point.z < bounds.end.z:
+			return true
+	return false
 
 func build_border() -> void:
 	var a: Array=runtime.border.min
