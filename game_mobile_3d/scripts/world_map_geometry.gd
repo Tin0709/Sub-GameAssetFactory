@@ -710,6 +710,7 @@ var _weights: Array[float] = []
 var _whole_sections := Vector4.ZERO
 var _wall_widths := Vector4.ZERO
 var _wall_floors := Vector4.ZERO
+var _stairs := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 var _lows: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 var _highs: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 
@@ -886,8 +887,10 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 		var whole := 1. if i < _rooms.size() and _rooms[i].reveal_whole_section else 0.
 		var width := _rooms[i].wall_width() if whole > 0. else 0.
 		var floor_y := _rooms[i].interior.position.y if width > 0. else 0.
-		if low != _lows[i] or high != _highs[i] or whole != _whole_sections[i] \
+		var stairs := _rooms[i].stair_mask() if width > 0. else Vector4.ZERO
+		if stairs != _stairs[i] or low != _lows[i] or high != _highs[i] or whole != _whole_sections[i] \
 				or width != _wall_widths[i] or floor_y != _wall_floors[i]:
+			_stairs[i] = stairs
 			_wall_widths[i] = width
 			_wall_floors[i] = floor_y
 			_whole_sections[i] = whole
@@ -901,6 +904,7 @@ func _bind_roof(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("whole_roof_sections", _whole_sections)
 	material.set_shader_parameter("roof_wall_widths", _wall_widths)
 	material.set_shader_parameter("roof_wall_floors", _wall_floors)
+	material.set_shader_parameter("roof_stairs", _stairs)
 	for i in ROOF_LOW.size():
 		material.set_shader_parameter(ROOF_LOW[i], _lows[i])
 		material.set_shader_parameter(ROOF_HIGH[i], _highs[i])

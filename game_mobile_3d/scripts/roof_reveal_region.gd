@@ -14,6 +14,11 @@ extends Resource
 ## Author on grid boundaries before building, so hidden floor faces can be capped.
 @export_range(0., 8., .5, "suffix:m") var exterior_wall_width := 0.
 
+## Optional XZ rectangle for the last stairs crossing the first metre
+## of the cover. With a wall band, keeps the stairs and fades the rest
+## of that floor with its walls instead of slicing through the landing.
+@export var stair_opening_xz := Rect2()
+
 ## Seconds for a full reveal or restore at an exterior doorway.
 ## Shared ceilings still hand off quickly when entering another room.
 @export_range(.2, .4, .01, "suffix:s") var exterior_fade_seconds := .35
@@ -26,6 +31,13 @@ func wall_width() -> float:
 		return 0.
 	# Reject a band that would swallow the entire interior.
 	return exterior_wall_width if exterior_wall_width * 2. < minf(cover.size.x, cover.size.z) else 0.
+
+
+func stair_mask() -> Vector4:
+	var rect := stair_opening_xz
+	if not rect.has_area() or not rect.is_finite() or wall_width() == 0.:
+		return Vector4.ZERO
+	return Vector4(rect.position.x, rect.position.y, rect.end.x, rect.end.y)
 
 
 func reveal_bounds() -> AABB:
@@ -44,6 +56,8 @@ func cap_height(point: Vector3) -> float:
 		var edge := (point - cover.position).min(cover.end - point)
 		if minf(edge.x, edge.z) < width:
 			return interior.position.y
+		if stair_opening_xz.has_point(Vector2(point.x, point.z)):
+			return INF
 	return cover.position.y
 
 
