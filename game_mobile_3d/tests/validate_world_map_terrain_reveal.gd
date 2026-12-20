@@ -419,6 +419,8 @@ func check_eaves(failures: Array[String]) -> void:
 		room.cover = AABB(Vector3(-1., y + 3., -1.), Vector3(11., 5. - y, 9.))
 		room.exterior_wall_width = 1.
 		room.exterior_wall_xz = Rect2(0., 0., 6., 6.)
+		room.exterior_pieces_xz = [Rect2(2., 2., 1., 1.), Rect2(9., 2., 2., 1.), Rect2(-1., 4., 1., 1.)]
+		room.exterior_piece_drop = y
 		room.reveal_whole_section = true
 		grid.roof_regions.append(room)
 	var lower := grid.roof_regions[0]
@@ -427,7 +429,7 @@ func check_eaves(failures: Array[String]) -> void:
 		"offset": [0,0,0],
 		"palette": [{"category":"terrain", "kind":"stone_block", "height":1.},
 			{"category":"terrain", "kind":"stone_slab", "height":.5}],
-		"cells": [[0,-1,1,0], [0,0,1,0], [-1,0,1,1], [9,7,1,0], [10,7,1,0]]
+		"cells": [[0,-1,1,0], [0,0,1,0], [-1,0,1,1], [-1,-1,4,0], [-1,0,4,0], [9,7,1,0], [10,7,1,0]]
 	})
 	if not grid.roof_caps.has(lower) or not grid.roof_caps.has(upper):
 		failures.append("Missing side of the adjacent building under the eaves")
@@ -435,25 +437,40 @@ func check_eaves(failures: Array[String]) -> void:
 		return
 	# The adjacent building starts in another chunk at x=10. Below we
 	# need one floor, a half-height bench side and the adjoining wall.
-	# Above we need only that same adjoining face.
+	# Both floors must also uncover the ground under the detached post.
 	var faces := grid.roof_caps[lower].mesh.get_faces()
 	var bench_vertices := 0
 	for point in faces:
 		if point.x == 0. and point.y == .5:
 			bench_vertices += 1
-	if faces.size() != 18 or bench_vertices == 0 or grid.roof_caps[upper].mesh.get_faces().size() != 6:
+	if faces.size() != 24 or bench_vertices == 0 or grid.roof_caps[upper].mesh.get_faces().size() != 12:
 		failures.append("Unexpected eave cap faces")
+	if upper.cap_height(Vector3(-.5,0.,4.5)) != 0. or upper.cap_height(Vector3(2.5,0.,2.5)) != 7.:
+		failures.append("The drop must reach the foot of the post without cutting into the interior")
+	var fixture := ShaderMaterial.new()
+	fixture.shader = preload("res://materials/world_map_forest_path_fixture.gdshader")
+	grid.register_shell_fixture(fixture, Vector3(-.5, 0., 4.5))
 	var view := Vector3(12., 15., 16.)
 	var p := Vector3(2., 2.99, 2.)
 	grid.update_cutaway(p, p + view)
 	for i in 15:
 		p.y = 3.01 if i < 5 or i >= 8 else 2.99
 		grid.update_cutaway(p, p + view, true, 0., 1. / 60.)
+		if grid._piece_counts != Vector4(1,1,0,0) or not is_equal_approx(fixture.get_shader_parameter("shell_opening"), 1.):
+			failures.append("Invalid footprint or gap in the attached fixture during stair handoff")
+			break
 		var a: Vector2 = grid.roof_caps[lower].get_instance_shader_parameter(&"shell_cap_range")
 		var b: Vector2 = grid.roof_caps[upper].get_instance_shader_parameter(&"shell_cap_range")
 		if not (a.x == 0. and a.y == b.x and b.y == 1. or b.x == 0. and b.y == a.x and a.y == 1.):
 			failures.append("Shared wall coverage has a hole after reversing on stairs")
 			break
+	grid.register_shell_fixture(fixture, Vector3(2.5, 0., 2.5))
+	if fixture.get_shader_parameter("shell_opening") != 0.:
+		failures.append("Interior fixture lost its mesh")
+	grid.register_shell_fixture(fixture, Vector3(-.5, 0., 4.5))
+	grid.update_cutaway(p, p + view, false)
+	if grid._piece_counts != Vector4.ZERO or fixture.get_shader_parameter("shell_opening") != 0.:
+		failures.append("Exterior pieces did not restore on exit")
 	grid.position = Vector3(-30., 5., 20.)
 	if grid._chunk_roofs(Vector3(40., 0., -20.)).size() != 2 or not grid._chunk_roofs(Vector3.ZERO).is_empty():
 		failures.append("Translated chunk lost its touching roofs or included distant rooms")

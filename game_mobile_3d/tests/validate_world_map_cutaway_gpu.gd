@@ -102,9 +102,19 @@ func run() -> void:
 	material.set_shader_parameter("whole_roof_sections", Vector4(1,0,0,0))
 	material.set_shader_parameter("roof_wall_widths", Vector4(1,0,0,0))
 	material.set_shader_parameter("roof_wall_floors", Vector4(feet.y,0,0,0))
+	var pieces := PackedVector4Array()
+	pieces.resize(16)
+	pieces[0] = Vector4(feet.x - 10., feet.z + 2., feet.x - 9., feet.z + 3.)
+	material.set_shader_parameter("roof_pieces", pieces)
+	material.set_shader_parameter("roof_piece_counts", Vector4(1,0,0,0))
+	material.set_shader_parameter("roof_piece_floors", Vector4(feet.y - 2.,0,0,0))
 	material.set_shader_parameter("roof_stairs", PackedVector4Array([
 		Vector4(feet.x - 2., feet.z - 1., feet.x + 2., feet.z + 1.), Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]))
 	for probe: Array in [
+		["isolated post", Vector3(-9.5,1.,2.5), 1., 1., true],
+		["post in transition", Vector3(-9.5,1.,2.5), .5, .5, true],
+		["lower part of post", Vector3(-9.5,-1.,2.5), 1., 1., true],
+		["ground below post", Vector3(-9.5,-2.5,2.5), 1., 0., true],
 		["rear wall", Vector3(-9.5,1.,0.), 1., 1.],
 		["partial wall", Vector3(0.,1.,9.5), .5, .5],
 		["adjacent house", Vector3(10.5,1.,0.), 1., 0.],
@@ -130,6 +140,7 @@ func run() -> void:
 		cases += 1
 		if not is_finite(value) or absf(value - float(probe[3])) > .02:
 			failures.append("House %s transmitted %.4f" % [probe[0], value])
+	material.set_shader_parameter("roof_piece_counts", Vector4.ZERO)
 	material.set_shader_parameter("roof_wall_widths", Vector4.ZERO)
 	material.set_shader_parameter("whole_roof_sections", Vector4.ZERO)
 	# A solid ceiling is one optical layer, even if its underside was
