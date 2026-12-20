@@ -109,7 +109,13 @@ void fragment() {
 	// Keep depth on support tops. The map's MSAA resolves the edge
 	// without the screen-space stipple used on leaves.
 	float opening = gaf_player_opening(surface_world - cliff_opening.xyz, INV_VIEW_MATRIX[2].xyz);
-	ALPHA = shell_cap_weight * (1.0 - opening * cliff_opening.w);
+	// When changing storeys a solid perimeter must not pop in before its
+	// floor. Restrict fractional coverage to the short handoff itself.
+	if (shell_cap_weight < 1.0) {
+		float coverage = fract(52.982 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711, 0.00584))));
+		if (coverage >= shell_cap_weight) discard;
+	}
+	ALPHA = 1.0 - opening * cliff_opening.w;
 	ALPHA_SCISSOR_THRESHOLD = 0.01;
 #endif
 #ifdef GAF_WORLD_GROUND_BOUNCE
