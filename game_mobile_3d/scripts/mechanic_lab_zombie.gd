@@ -1054,19 +1054,34 @@ func _wait_for_walk_retry(destination: Vector3) -> bool:
 		return false
 	if _blocking_zombie_id == 0:
 		return true
-	if destination.distance_squared_to(_blocked_walk_destination) > WALK_DESTINATION_MOVE_DISTANCE_SQUARED \
-			or _walk_blocker_moved(_blocking_zombie_id, _blocking_position):
+	if destination.distance_squared_to(_blocked_walk_destination) > WALK_DESTINATION_MOVE_DISTANCE_SQUARED:
 		return false
-	if _blocking_peer_id != 0:
-		return not _walk_blocker_moved(_blocking_peer_id, _blocking_peer_position)
-	for id in _other_walk_blockers:
-		if _walk_blocker_moved(id, _other_walk_blockers[id]):
+	# A single blocker and a pair use two fixed slots. Check both in place,
+	# resolving live IDs so a kill or removal can wake the walker this tick.
+	var id := _blocking_zombie_id
+	var point := _blocking_position
+	while id != 0:
+		var blocker := instance_from_id(id) as CharacterBody3D
+		if blocker == null or blocker.is_queued_for_deletion() or not blocker.is_inside_tree() \
+				or (blocker.collision_layer & LIVING_ZOMBIE_LAYER) == 0 \
+				or blocker.global_position.distance_squared_to(point) > BLOCKER_MOVE_DISTANCE_SQUARED:
+			return false
+		if id == _blocking_peer_id:
+			return true
+		id = _blocking_peer_id
+		point = _blocking_peer_position
+	# With three or more contacts the extra peers replace the second slot.
+	if _other_walk_blockers.is_empty():
+		return true
+	for extra_id in _other_walk_blockers:
+		if _walk_blocker_moved(extra_id, _other_walk_blockers[extra_id]):
 			return false
 	return true
 
 func _walk_blocker_moved(id: int, position_at_contact: Vector3) -> bool:
 	var blocker := instance_from_id(id) as CharacterBody3D
-	return blocker == null or blocker.is_queued_for_deletion() or blocker.collision_layer == 0 \
+	return blocker == null or blocker.is_queued_for_deletion() or not blocker.is_inside_tree() \
+		or (blocker.collision_layer & LIVING_ZOMBIE_LAYER) == 0 \
 		or blocker.global_position.distance_squared_to(position_at_contact) > BLOCKER_MOVE_DISTANCE_SQUARED
 
 func _update_walk_blocker(destination: Vector3) -> void:

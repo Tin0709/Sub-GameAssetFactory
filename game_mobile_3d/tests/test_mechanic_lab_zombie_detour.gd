@@ -2275,6 +2275,14 @@ func check_compound_blocker_release(baby: bool) -> void:
 			or Engine.get_physics_frames() % wall_stride == follower._crowd_slot % wall_stride:
 		await physics_frame
 	var waited := follower._wait_for_walk_retry(destination)
+	var release_start := release.global_position
+	for peer in [left, right]:
+		# A body may keep an unrelated layer after it leaves the living layer.
+		var original_layer: int = peer.collision_layer
+		peer.collision_layer = ZOMBIE.CORPSE_COLLISION_LAYER
+		if follower._wait_for_walk_retry(destination):
+			failures.append("Either peer leaving the living layer should release the pair immediately")
+		peer.collision_layer = original_layer
 	release.global_position.x += signf(release.global_position.x) * 3.0
 	var woke := not follower._wait_for_walk_retry(destination)
 	if not tracked or not waited or not woke:
@@ -2282,6 +2290,14 @@ func check_compound_blocker_release(baby: bool) -> void:
 	# The slide still owns the old object IDs if a peer disappears before
 	# the contact list is read again. Keep the survivor, in either order.
 	var survivor := left if release == right else right
+	# A detached body is still a valid instance until it is freed. Check
+	# before reading the slide again, with its old contact position restored.
+	release.global_position = release_start
+	if not follower._wait_for_walk_retry(destination):
+		failures.append("Restored pair should still be waiting before detachment")
+	zombies.remove_child(release)
+	if follower._wait_for_walk_retry(destination):
+		failures.append("A detached blocker must wake the follower before being freed")
 	release.free()
 	follower._update_walk_blocker(destination)
 	if follower._blocking_zombie_id != survivor.get_instance_id() or follower._blocking_peer_id != 0 \
@@ -2366,6 +2382,9 @@ func check_packed_blocker_release(baby: bool) -> void:
 		peer.collision_layer = 0
 		if not follower._wait_for_walk_retry(destination):
 			disabled += 1
+		peer.collision_layer = ZOMBIE.CORPSE_COLLISION_LAYER
+		if follower._wait_for_walk_retry(destination):
+			failures.append("A packed contact on the corpse layer must release the follower")
 		peer.collision_layer = original_layer
 	var stride := maxi(1, roundi(Engine.physics_ticks_per_second / ZOMBIE.PACKED_WALK_RETRY_HZ))
 	follower._crowd_slot = Engine.get_physics_frames() + stride
