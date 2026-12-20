@@ -64,7 +64,22 @@ var running := false
 var floor_landing_blended := false
 var floor_impact_blend := 0.0
 var handoff_error := 0.0
-var inherited: Dictionary = {}
+# Only diagnostic readers need named snapshots. In crowds, keep the two
+# pre-impact vectors per part in registration order, even after release().
+var _defer_inherited := false
+var _launch_vectors := PackedVector3Array()
+var inherited: Dictionary = {}:
+	get:
+		# A caller retaining this dictionary before launch must see future writes.
+		if not _defer_inherited:
+			return inherited
+		_defer_inherited = false
+		if _launch_vectors.is_empty():
+			return inherited
+		for i in _parts.size():
+			inherited[_parts[i][0]] = {"linear": _launch_vectors[2 * i], "angular": _launch_vectors[2 * i + 1]}
+		_launch_vectors.clear()
+		return inherited
 var anchors: Dictionary = {}
 var total_applied_impulse := Vector3.ZERO
 var impact_distribution: Dictionary = {}
@@ -220,6 +235,9 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 	var gravity_scale := gravity / float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
 	var linear_damping: float = profile.linear_damping
 	var angular_damping: float = profile.angular_damping
+	var sample_index := 0
+	if _defer_inherited:
+		_launch_vectors.resize(2 * _physical_parts.size())
 	# Registration preserves authored order for pose history and impulse sums.
 	for part in _physical_parts:
 		var body := part.body
@@ -239,7 +257,12 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 			var imaginary := Vector3(dq.x, dq.y, dq.z)
 			var angle := 2.0 * atan2(imaginary.length(), dq.w)
 			angular = (imaginary.normalized() * angle / sample_delta).limit_length(maximum_inherited_angular_speed)
-		inherited[part.name] = {"linear": velocity, "angular": angular}
+		if _defer_inherited:
+			_launch_vectors[sample_index] = velocity
+			_launch_vectors[sample_index + 1] = angular
+			sample_index += 2
+		else:
+			inherited[part.name] = {"linear": velocity, "angular": angular}
 		body.linear_velocity = velocity
 		body.angular_velocity = angular
 	if not source_joints.is_empty():

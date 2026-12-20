@@ -254,6 +254,18 @@ func run() -> void:
 	while zombie.ragdoll.running and zombie._corpse_age < 1.85:
 		await physics_frame
 	check(not zombie.ragdoll.running, "A supported corpse holds still before the fade instead of vibrating on the floor")
+	# The first diagnostic read may come after every physical body has been freed.
+	var snapshot: Dictionary = zombie.ragdoll.inherited
+	check(zombie.ragdoll.bodies.is_empty() and snapshot.size() == 6
+		and is_same(snapshot, zombie.ragdoll.inherited), "All six launch samples survive rig release")
+	for part in snapshot:
+		var before: Transform3D = zombie.ragdoll.previous[part]
+		var after: Transform3D = zombie.ragdoll.current[part]
+		var seconds: float = zombie.ragdoll.sample_delta
+		var velocity := ((after.origin - before.origin) / seconds).limit_length(
+			zombie.ragdoll.maximum_inherited_linear_speed)
+		check(snapshot[part].linear == velocity and snapshot[part].angular.is_finite(),
+			"Retain pre-impact motion after release for " + part)
 	var resting_pose: Array[Transform3D] = []
 	for bone in skeleton.get_bone_count():
 		resting_pose.append(skeleton.get_bone_global_pose(bone))
@@ -468,8 +480,12 @@ func check_fresh_spawn_handoff(lab, group, living_ticks: int) -> void:
 	for i in living_ticks:
 		await physics_frame
 	check(zombie.ragdoll.sample_count == living_ticks, "The fresh-spawn fixture has the expected pose history")
+	var early_snapshot: Dictionary = zombie.ragdoll.inherited
+	check(early_snapshot.is_empty(), "An unlaunched zombie has no inherited motion samples")
 	zombie.take_hit(100, Vector3.RIGHT)
 	await physics_frame
+	check(early_snapshot.size() == 6 and is_same(early_snapshot, zombie.ragdoll.inherited),
+		"A snapshot reference held before launch receives all six samples")
 	var inherited_motion := false
 	for sample: Dictionary in zombie.ragdoll.inherited.values():
 		inherited_motion = inherited_motion or not sample.linear.is_zero_approx() or not sample.angular.is_zero_approx()

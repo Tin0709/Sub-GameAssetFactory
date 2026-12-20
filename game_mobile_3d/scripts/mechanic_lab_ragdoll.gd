@@ -1428,6 +1428,9 @@ func _wall_after_flat_floor(space: PhysicsDirectSpaceState3D, body: PhysicalBone
 		return wall
 	return {}
 
+func _init() -> void:
+	_defer_inherited = true
+
 func setup(target: Skeleton3D, part_layout: Array = PARTS, bone_names: Dictionary = {},
 		body_offsets: Dictionary = {}, authored_joints: Dictionary = {}, prepared: PackedScene = null) -> void:
 	super.setup(target, part_layout, bone_names, body_offsets, authored_joints, prepared)
