@@ -250,9 +250,16 @@ func set_fixture_source(source: OmniLight3D, gain: float) -> void:
 
 func set_player_pool(source: OmniLight3D, gain: float, spread := 0., side_return := 0.) -> void:
 	_player_pool = source
-	if source == null:
+	var previous := _player_pool_gain
+	_player_pool_gain = clampf(gain, 0., 1.) if source != null and is_finite(gain) else 0.
+	if previous > 0. and _player_pool_gain == 0.:
+		# The lamp can switch off between alternating probe updates. Release
+		# its cached contribution without dropping a nearby fixed light.
+		for i in _pool_return.size():
+			_fixture_return[i] -= _pool_return[i]
+			_pool_return[i] = Vector3.ZERO
 		_skin_pool = Vector3.ZERO
-	_player_pool_gain = clampf(gain, 0., 1.) if is_finite(gain) else 0.
+		_sample_next = true
 	_lamp_spread = clampf(spread, 0., 1.) if is_finite(spread) and _player_pool_gain > 0. else 0.
 	_side_gain = _lamp_spread * clampf(side_return, 0., 1.) if is_finite(side_return) else 0.
 	if _side_gain == 0. and _side_daylight == 0.:

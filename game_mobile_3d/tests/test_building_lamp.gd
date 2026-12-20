@@ -96,7 +96,13 @@ func run() -> void:
 	wall.position.y = 2.
 	await settle()
 	check(bounce._sample_light_return(target, lamp, 1.).is_equal_approx(clear), "restored")
+	var fixture := Vector3(.03, .02, .01)
+	bounce._fixture_return[0] = clear + fixture
+	bounce._pool_return[0] = clear
+	bounce._skin_pool = clear
 	bounce.set_player_pool(null, 0.)
+	check(bounce._fixture_return[0].is_equal_approx(fixture), "preserve nearby light")
+	check(bounce._pool_return[0] == Vector3.ZERO and bounce._skin_pool == Vector3.ZERO, "release on switch off")
 	check(bounce._sample_light_return(target, lamp, 1.) == Vector3.ZERO, "not the player lamp")
 	bounce.free()
 	w.free()
