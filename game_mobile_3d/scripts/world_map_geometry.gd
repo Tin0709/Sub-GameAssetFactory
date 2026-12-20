@@ -1244,7 +1244,13 @@ func _terrain_on_ray(origin: Vector3, direction: Vector3, reach: float) -> bool:
 func _follow_sightline(feet: Vector3, start: Vector3, camera: Vector3, enabled: bool) -> bool:
 	var room: RoofRevealRegion
 	var distance := 5.
-	if enabled:
+	# Hand the view back to the full shell as it opens. In particular do
+	# not widen the aperture over interior steps during a floor handoff.
+	var exposed := 0.
+	for w in _weights:
+		exposed += w
+	var approach := 1. - smoothstep(.70, 1., exposed)
+	if enabled and approach > 0.:
 		for candidate in roof_regions:
 			if candidate == null or (_contact_room != null and candidate != _contact_room):
 				continue
@@ -1256,7 +1262,7 @@ func _follow_sightline(feet: Vector3, start: Vector3, camera: Vector3, enabled: 
 	var high := Vector4.ZERO
 	if room != null:
 		var bounds := room.reveal_bounds()
-		var amount := minf(room.exterior_sightline, 1.) * (1. - smoothstep(2.5, 5., distance))
+		var amount := approach * minf(room.exterior_sightline, 1.) * (1. - smoothstep(2.5, 5., distance))
 		low = Vector4(bounds.position.x, bounds.position.y, bounds.position.z, amount)
 		high = Vector4(bounds.end.x, bounds.end.y, bounds.end.z, 0.)
 	shell_meshes.follow_sightline(room, Vector4(start.x, start.y, start.z, low.w))

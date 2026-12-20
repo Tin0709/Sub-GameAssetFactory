@@ -7,6 +7,7 @@ const OPENING := &"building_opening"
 var materials: Array[ShaderMaterial] = []
 var _members: Dictionary[Region, Array] = {}
 const SIGHTLINE := &"building_sightline"
+var _supports_sightline: Dictionary[int, bool] = {}
 var _focused: Region
 var _focus := Vector4.ZERO
 var _last: Dictionary[int, float] = {}
@@ -22,13 +23,13 @@ func follow_sightline(room: Region, focus: Vector4) -> void:
 		return
 	if _focused != null and _focused != room:
 		for id: int in _members[_focused]:
-			if is_instance_id_valid(id):
+			if _supports_sightline.has(id) and is_instance_id_valid(id):
 				instance_from_id(id).set_instance_shader_parameter(SIGHTLINE, Vector4.ZERO)
 	_focused = room
 	_focus = focus
 	if room != null:
 		for id: int in _members[room]:
-			if is_instance_id_valid(id):
+			if _supports_sightline.has(id) and is_instance_id_valid(id):
 				instance_from_id(id).set_instance_shader_parameter(SIGHTLINE, focus)
 
 
@@ -39,6 +40,7 @@ func clear() -> void:
 			instance_from_id(id).set_instance_shader_parameter(OPENING, 0.)
 	_last.clear()
 	_members.clear()
+	_supports_sightline.clear()
 	materials.clear()
 
 
@@ -78,6 +80,9 @@ func _compatible(mesh: MeshInstance3D) -> bool:
 	var uniforms := RenderingServer.instance_geometry_get_shader_parameter_list(mesh.get_instance())
 	if not uniforms.any(func(p: Dictionary) -> bool: return p.name == OPENING and p.type == TYPE_FLOAT):
 		return false
+	# Legacy custom materials may opt into the whole-room fade only.
+	if uniforms.any(func(p: Dictionary) -> bool: return p.name == SIGHTLINE and p.type == TYPE_VECTOR4):
+		_supports_sightline[mesh.get_instance_id()] = true
 	for source in sources:
 		if not materials.has(source):
 			materials.append(source)

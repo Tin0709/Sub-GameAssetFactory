@@ -466,6 +466,9 @@ func check_eaves(failures: Array[String]) -> void:
 	for i in 15:
 		p.y = 3.01 if i < 5 or i >= 8 else 2.99
 		grid.update_cutaway(p, p + view, true, 0., 1. / 60.)
+		if grid._sightline_min != Vector4.ZERO:
+			failures.append("Approach widening leaked onto a stair handoff")
+			break
 		if grid._piece_counts != Vector4(1,1,0,0) or not is_equal_approx(fixture.get_shader_parameter("shell_opening"), 1.):
 			failures.append("Invalid footprint or gap in the attached fixture during stair handoff")
 			break
