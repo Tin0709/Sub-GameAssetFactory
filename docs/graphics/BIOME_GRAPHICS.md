@@ -838,6 +838,22 @@ Dùng cho một nhịp chữ nhật độc lập, mỗi cạnh 3–24 ô, trụ 
 
 Khi nhân vật vào dưới nhịp hoặc nhịp chắn tầm nhìn, toàn mặt trên mờ trong 0,35 giây. Trụ, bóng và va chạm còn nguyên. Kiểm cả hai đầu cầu, nhìn từ phía sau, quay camera, đổi hướng giữa chừng và đứng trên cầu. Chạy `godot --headless --script res://tests/test_world_map_open_spans.gd` từ `game_mobile_3d` để kiểm điều kiện nhận dạng, đổi vị trí và phục hồi.
 
+### Tạo vùng ẩn nhà ngay khi nhập Litematica
+
+Với nhà block chữ nhật có tường dày một ô, thêm `--house X Y Z WIDTH HEIGHT DEPTH` khi tạo scene mới. Dùng tọa độ **trong schematic trước khi bù offset**. X và Z là góc nhỏ nhất của khung ngoài tính cả mái hiên. Y là cao độ chân khi đứng trên sàn tầng trệt. Kích thước tính bằng số ô. Tính cả đỉnh mái và hàng đá chắn trên sân thượng. Không gộp hai nhà trong một khung.
+
+Ví dụ cho mẫu hai nhà liền kề, chạy từ thư mục gốc của dự án và thay nguồn, đường dẫn đích mới và khung theo map của bạn.
+
+```powershell
+python scripts/import_world_map.py "C:/Maps/Eaves.litematic" --border bounds --output game_mobile_3d/assets/maps/two_houses --scene game_mobile_3d/scenes/maps/TwoHouses.tscn --biome humid_woodland --house -11 0 -6 21 10 13 --house 10 0 -4 4 10 8
+```
+
+- Mỗi tầng được ghi thành một **Roof Reveal Region** chỉnh được trong Inspector. **Reveal Whole Section** bật sẵn. Kiểm tra **Interior**, **Cover**, **Exterior Wall XZ**, **Exterior Pieces XZ** và **Stair Opening XZ**. Đối chiếu góc nhìn từ sân, trong từng tầng và trong nhà kế bên. Chạy qua cửa theo hai chiều.
+- Map có khai báo nhà ưu tiên điểm xuất hiện hợp lệ ở ngoài các khung nhà. Khi không tìm thấy, game dùng điểm gốc. Tắt **Prefer Exterior Spawn** để so sánh. Khâu tính cao độ sương lấy mặt đất dưới nhà, bỏ các khối cao hơn sàn trong từng khung. `--atmosphere-base-y` vẫn có ưu tiên cao hơn.
+- Xem **house_warnings** trong JSON của lệnh import. **world_xz** liệt kê các ô mở thấp theo lưới Godot. Cửa cao đúng hai block có thể cản nhân vật. Thử cửa cao ba block nếu phù hợp. Trình nhập không sửa va chạm hoặc tự gắn mesh cửa.
+- Chọn khung rộng và sâu 4–128 ô, cao 3–64 ô, các khung không chồng nhau. Dùng sàn và mái phẳng liền khối, tối đa bốn ô trụ rời dưới hiên, một lối thang thẳng mỗi tầng. Bộ dò dựa trên hình học, không kiểm chứng khả năng đi lại. Nếu báo lỗi, kiểm lại tọa độ hoặc bỏ khung đó rồi khai báo thủ công theo hướng dẫn dưới đây. Nhà chữ L, tường hở, thang xoắn, sàn lệch và nhà ghép mesh cần kiểm riêng. Không dùng lại đường dẫn đã chứa map.
+- Không cần bake mới để ẩn nhà. Vùng đã sinh không tự thay đổi khi sửa layout. Bản import không có `--house` giữ cách chọn điểm xuất hiện và mốc sương cũ.
+
 ### Dùng lại một căn nhà trên nhiều map
 
 1. Trong scene của công trình, tạo một Node3D gốc và gắn `res://scripts/building_reveal.gd`. Đặt mesh, cửa và phụ kiện bên dưới node này. Với công trình đã có script riêng, thêm node mới làm cha.
