@@ -44,6 +44,11 @@ const MAX_PIECES := 4
 ## Every surface must support the building_opening instance uniform.
 @export var exterior_mesh_paths: Array[NodePath] = []
 
+## Doors, partitions and tall furniture retained on this floor. Only the
+## area in front of the player fades. The same path can be exterior on
+## the floor below. Requires the interior_sightline instance uniform.
+@export var interior_mesh_paths: Array[NodePath] = []
+
 ## Optional XZ rectangle for the last stairs crossing the first metre
 ## of the cover. With a wall band, keeps the stairs and fades the rest
 ## of that floor with its walls instead of slicing through the landing.
