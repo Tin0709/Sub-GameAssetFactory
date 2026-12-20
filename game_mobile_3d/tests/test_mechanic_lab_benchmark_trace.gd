@@ -59,6 +59,8 @@ func run() -> void:
 	var physics_column := FRAME_TRACE_COLUMNS.find("physics_us")
 	if frame_trace_values[steps_column] != 2 or max_physics_ticks_per_frame != 2 or physics_window_ms.size() != 1:
 		failures.append("Only the two callbacks inside the new phase should count")
+	if physics_step_report().samples != 1:
+		failures.append("The partial step at phase entry cannot be timed as a complete step")
 	var interval_column := FRAME_TRACE_COLUMNS.find("process_interval_us")
 	var frame_column := FRAME_TRACE_COLUMNS.find("frame_us")
 	if interval_column < 0 or frame_trace_values[interval_column] - frame_trace_values[frame_column] != 5000:
@@ -75,6 +77,8 @@ func run() -> void:
 		failures.append("A phase starting after physics must not inherit any steps or time")
 	if frame_trace_values[next_row + living] != 0:
 		failures.append("No actor cost can carry across a phase change")
+	if physics_step_report().samples != 0:
+		failures.append("No pending step can cross a phase boundary")
 	if frame_trace_values[next_row + pinned] != 0 or ProfiledZombie.retry_counts().pair.motion_us != 0:
 		failures.append("Clear retry times between phases")
 	for value in ProfiledZombie.movement_counts().values():
@@ -88,6 +92,7 @@ func run() -> void:
 	check_lead_frames()
 	check_slow_frames()
 	check_viewport_timestamps()
+	check_step_timing()
 	audio.free()
 	print("LAB_POPULATION_TRACE failures=", failures)
 	quit(0 if failures.is_empty() else 1)
@@ -95,6 +100,28 @@ func run() -> void:
 func sample_step() -> void:
 	sample_physics_start()
 	sample_physics_tail()
+
+func check_step_timing() -> void:
+	start_phase("step_timing")
+	sample_step()
+	sample_step()
+	sample_step()
+	sample_frame()
+	sample_frame()
+	if physics_step_report().samples != 3:
+		failures.append("Count all three catch-up steps once, independent of draws")
+	start_phase("step_budget")
+	var budget := floori(1000000.0 / Engine.physics_ticks_per_second)
+	# One step fits, the next crosses the threshold only after callbacks,
+	# and the last is already late at the end of the callbacks.
+	for i in 3:
+		step_begin_us = 100
+		step_tail_us = step_begin_us + budget + int(i == 2)
+		close_physics_step(100 + budget + i)
+	var report := physics_step_report()
+	if report.samples != 3 or report.over_budget != 2 or report.callbacks_over_budget != 1 \
+			or report.window_ms.max != (budget + 2) / 1000.0 or report.callbacks_ms.max != (budget + 1) / 1000.0:
+		failures.append("Separate callback overload from engine work using the physics rate")
 
 func check_viewport_timestamps() -> void:
 	frame_trace_values.clear()
