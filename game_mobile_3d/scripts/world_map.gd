@@ -529,7 +529,7 @@ func has_path_floor_probe() -> bool:
 	return (biome_path_fixture_xz.is_finite() and is_finite(biome_path_fixture_probe_y)) \
 		or (biome_path_lamp_xz.is_finite() and is_finite(biome_path_lamp_probe_y))
 
-## Probe only when placing a fixture. A slab can form either a floor or a ceiling.
+## Find support below a fixture or sole. A slab can form either a floor or a ceiling.
 func fixture_floor(point: Vector2, probe_y: float) -> float:
 	if probe_y == INF:
 		return surface_height(point.x, point.y)
