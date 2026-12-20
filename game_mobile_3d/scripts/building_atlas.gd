@@ -19,8 +19,11 @@ static func face_texels(a: Vector2, b: Vector2, c: Vector2, size: Vector2i) -> C
 	# texel centres inside the face, even when an edge is a fraction off.
 	var low := a.min(b).min(c) * extent
 	var high := a.max(b).max(c) * extent
-	var first := low.round().clamp(Vector2.ZERO, extent - Vector2.ONE)
-	var last := (high.round() - Vector2.ONE).clamp(first, extent - Vector2.ONE)
+	# A sub-texel strip or a UV collapsed to one point must still address
+	# the texel it lies in. Clamping to the midpoint keeps the range valid.
+	var mid := ((low + high) * .5).floor().clamp(Vector2.ZERO, extent - Vector2.ONE)
+	var first := low.round().clamp(Vector2.ZERO, mid)
+	var last := (high.round() - Vector2.ONE).clamp(mid, extent - Vector2.ONE)
 	return Color(first.x + 1., first.y + 1., last.x + 1., last.y + 1.)
 
 
