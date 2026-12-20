@@ -635,7 +635,7 @@ func _process(delta: float) -> void:
 		var focus: Vector3 = presentation.player_position()
 		_update_camera_near(camera)
 		camera.position=Vector3(focus.x,_camera_ground_y,focus.z)+CAMERA_OFFSET
-		refresh_terrain_cutaway(focus, delta)
+		refresh_terrain_cutaway(focus, delta, jumping and not landed)
 		if grove != null and (grove.visible or grove.spruce_visible()):grove.update_focus(camera,focus,true)
 	sync_canopy_player_cue()
 	if presentation.enabled and look != null and look.active:
@@ -648,7 +648,7 @@ func sync_canopy_player_cue() -> void:
 			showcase.canopy_cue_opacity_scale($Camera3D.size), showcase.canopy_cue_shape_weight(),
 			showcase.canopy_cue_shape_weight(true))
 
-func refresh_terrain_cutaway(focus: Vector3, delta: float = 0.) -> void:
+func refresh_terrain_cutaway(focus: Vector3, delta: float = 0., airborne: bool = false) -> void:
 	var camera: Camera3D = $Camera3D
 	# Give the fade one blend interval to open before the player runs under
 	# a lip. Keep the actual cutaway and its shadow anchored to the live pose.
@@ -657,7 +657,7 @@ func refresh_terrain_cutaway(focus: Vector3, delta: float = 0.) -> void:
 		lead = (player.velocity / CUTAWAY_BLEND_SPEED).limit_length(1.)
 	var wanted: float = geometry.cutaway_visibility(focus, camera, lead) if view_mode == "gameplay" else 0.
 	_cutaway_visibility = move_toward(_cutaway_visibility, wanted, delta * CUTAWAY_BLEND_SPEED) if delta > 0. else wanted
-	geometry.update_cutaway(focus, camera.global_position, view_mode == "gameplay", _cutaway_visibility, delta)
+	geometry.update_cutaway(focus, camera.global_position, view_mode == "gameplay", _cutaway_visibility, delta, airborne)
 	if biome_controller != null and geometry.has_imported_leaf_blocks():
 		biome_controller.follow_leaf_opening(focus, camera)
 

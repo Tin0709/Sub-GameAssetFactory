@@ -1105,7 +1105,7 @@ func _terrain_on_ray(origin: Vector3, direction: Vector3, reach: float) -> bool:
 
 
 func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled: bool = true,
-		weight: float = 1., delta: float = 0., support_y: float = INF) -> void:
+		weight: float = 1., delta: float = 0., airborne: bool = false) -> void:
 	# Coincident endpoints are the overview/controller contract for restoring imports.
 	enabled = enabled and player_position.distance_squared_to(camera_position) > EPSILON
 	var roof_changed := false
@@ -1113,8 +1113,8 @@ func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled:
 		# A jump apex is not a new storey. Only the room selector follows
 		# the last support, while the camera opening tracks the actual pose.
 		var feet := player_position
-		if is_finite(support_y):
-			feet.y = support_y
+		if airborne and delta > 0. and _contact_room != null and _last_roof_feet.is_finite():
+			feet.y = _last_roof_feet.y
 		roof_changed = _follow_roof(feet, enabled, delta)
 	if roof_changed:
 		for material in _roof_leaves:
