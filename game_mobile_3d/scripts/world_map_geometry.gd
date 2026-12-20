@@ -768,8 +768,8 @@ var _weights: Array[float] = []
 # existing four masks even when changing floors in a two-wing building.
 var _partners: Dictionary[RoofRevealRegion, RoofRevealRegion] = {}
 var _leaders: Dictionary[RoofRevealRegion, RoofRevealRegion] = {}
-var _sections: Array[RoofRevealRegion] = []
-var _coverage: Array[float] = []
+var _sections: Array[RoofRevealRegion] = _rooms
+var _coverage: Array[float] = _weights
 var _whole_sections := Vector4.ZERO
 var _wall_widths := Vector4.ZERO
 var _wall_floors := Vector4.ZERO
@@ -793,13 +793,13 @@ var _roof_min: Vector4:
 var _roof_max: Vector4:
 	get: return _highs[0]
 var _outgoing_min: Vector4:
-	get: return _lows[1]
+	get: return _lows[2 if _roof != null and _partners.has(_roof) else 1]
 var _outgoing_max: Vector4:
-	get: return _highs[1]
+	get: return _highs[2 if _roof != null and _partners.has(_roof) else 1]
 var _roof_weight: float:
 	get: return _lows[0].w
 var _outgoing_weight: float:
-	get: return _lows[1].w
+	get: return _lows[2 if _roof != null and _partners.has(_roof) else 1].w
 
 
 var _last_roof_feet := Vector3.INF
@@ -844,6 +844,13 @@ func _pair_wings() -> void:
 			_partners[wings[0]] = wings[1]
 			_partners[wings[1]] = wings[0]
 			_leaders[wings[1]] = wings[0]
+	# Unpaired maps bind the original arrays directly.
+	if _partners.is_empty():
+		_sections = _rooms
+		_coverage = _weights
+	else:
+		_sections = []
+		_coverage = []
 
 
 func _can_pair(a: RoofRevealRegion, b: RoofRevealRegion) -> bool:
@@ -947,17 +954,11 @@ func _bring_room_forward(room: RoofRevealRegion) -> void:
 		weight = _weights[index]
 		_rooms.remove_at(index)
 		_weights.remove_at(index)
-	elif _rooms.size() == ROOF_LOW.size():
-		# More than four rooms within one fade. Bound fragment work and
-		# keep the shared ceiling open even if a tiny mask has to retire.
-		var weakest := _weights.find(_weights.min())
-		weight = _weights[weakest]
-		_drop_room(weakest)
 	_rooms.push_front(room)
 	_weights.push_front(weight)
 	_set_caps_visible(room, true)
 	# On a rapid third crossing, retire the weakest outgoing floor as
-	# one unit. Carry its blend into the arriving floor as for single rooms.
+	# one unit. Carry its blend into the arriving floor to keep shared roofs open.
 	var count := _rooms.size()
 	for active in _rooms:
 		if _partners.has(active):
@@ -987,6 +988,7 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 	var next := _contact_room
 	if next != null and _leaders.has(next):
 		next = _leaders[next]
+	var old_slots := _sections.size()
 	var old_count := _rooms.size()
 	var snap := not enabled or delta <= 0.
 	for i in range(old_count - 1, -1, -1):
@@ -1022,15 +1024,20 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 			else:
 				_weights[i] *= remaining / total
 
-	var old_slots := _sections.size()
-	_sections.clear()
-	_coverage.clear()
-	for i in _rooms.size():
-		_sections.append(_rooms[i])
-		_coverage.append(_weights[i])
-		if _partners.has(_rooms[i]):
-			_sections.append(_partners[_rooms[i]])
-			_coverage.append(_weights[i])
+	if not _partners.is_empty():
+		var slot := 0
+		for i in _rooms.size():
+			var room := _rooms[i]
+			for part in (2 if _partners.has(room) else 1):
+				if slot == _sections.size():
+					_sections.append(null)
+					_coverage.append(0.)
+				_sections[slot] = room if part == 0 else _partners[room]
+				_coverage[slot] = _weights[i]
+				slot += 1
+		if slot < _sections.size():
+			_sections.resize(slot)
+			_coverage.resize(slot)
 	var changed := false
 	for i in maxi(old_slots, _sections.size()):
 		var low := _sections[i].mask_min(_coverage[i]) if i < _sections.size() else Vector4.ZERO
@@ -1072,9 +1079,10 @@ func _sync_shell_caps() -> void:
 			if _rooms[j].get_instance_id() < room.get_instance_id():
 				begin += _weights[j]
 		var interval := Vector2(begin, begin + _weights[i])
-		for part in _sections:
-			if _leaders.get(part, part) == room and roof_caps.has(part):
-				roof_caps[part].set_instance_shader_parameter(&"shell_cap_range", interval)
+		if roof_caps.has(room):
+			roof_caps[room].set_instance_shader_parameter(&"shell_cap_range", interval)
+		if _partners.has(room) and roof_caps.has(_partners[room]):
+			roof_caps[_partners[room]].set_instance_shader_parameter(&"shell_cap_range", interval)
 
 
 # The footprints are authored before build, just like the matching floor caps.
