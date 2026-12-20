@@ -808,6 +808,10 @@ Tạo dữ liệu một lần trước khi gộp đỉnh, sau đó dùng chung m
 
 Trong gameplay, preset Meadow dùng `interior_actor_return_by_hour` để làm rõ mặt và thân nhân vật trong nhà ở cả ba mức chất lượng. Hệ số tăng từ 0 lúc 16:30 lên 0,60 lúc 20:00, giữ đến 05:00 rồi giảm về 0 lúc 07:00. Các biome để trống đường cong này giữ cách chiếu sáng cũ.
 
+Preset **Humid Woodland** dùng cùng đường cong với hai khoảng sáng xiên, từ 05:30 đến 09:45 và từ 14:15 đến 18:45. Ánh hắt tăng dần đến hệ số 0,36 vào 07:00 và 16:30. Ngoài hai khoảng này, hệ số bằng 0 để giữ ánh trưa và đèn buổi tối. Cả chín skin nhận ánh hắt theo màu sàn.
+
+Ở mức Full, bảy skin từ Jade đến Reid còn có ánh trời bổ sung trên mặt khi ngược sáng. Với nhà đặt bằng `building_reveal.gd`, chỉnh **Interior Sky Cover** từng tầng từ 0 (hở trời) đến 1 (mái kín). Đây là ước lượng theo vùng phòng. Giảm giá trị cho giếng trời lớn hoặc tách riêng vùng hở. Khi ánh hắt trong nhà hoạt động, mức che này đi theo độ mở của vỏ nhà và lấy giá trị lớn hơn giữa phòng và địa hình để tránh tính trùng. Hiên bên ngoài vùng kích hoạt vẫn dùng phép đo địa hình. Không cần thêm collider hay bake cho phần này.
+
 - Trên mỗi **Roof Reveal Region**, bật **Reveal Whole Section** và dùng **Building ID** khác 0 hoặc **Exterior Wall Width** dương. Chọn **Interior Reflectance** theo màu phản xạ của phòng. Dùng màu đen để tắt riêng cho tầng đó.
 - Màu hắt lấy từ ánh sáng môi trường sau khi áp dụng thời tiết. Độ mạnh đi theo độ mở của vỏ nhà, kể cả khi quay đầu ở cửa hoặc đổi tầng. Hệ thống dùng lại kênh chiếu sáng nhân vật hiện có, không cần thêm đèn hoặc bake dữ liệu phòng.
 - Để so sánh, chỉnh **Ánh hắt từ nền** trong menu rồi hoàn tác hoặc lưu preset. Thanh này cũng điều khiển ánh hắt từ mặt đất nếu biome có bật. Kiểm tra ở cửa, trong nhà và ngoài sân lúc 19:30 và 22:00, đối chiếu lại lúc 12:00. Chạy `res://tests/test_biome_interior.gd` trên renderer Mobile để kiểm chuyển tầng, đổi chế độ xem và mức chất lượng.
