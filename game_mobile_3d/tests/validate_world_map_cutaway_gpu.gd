@@ -630,6 +630,22 @@ func run() -> void:
 				if not is_finite(floor_r) or absf(floor_r - .8) > .025:
 					failures.append("Panel trace obstructed the storey handoff in mode %d" % mode)
 				partition.set_shader_parameter("interior_panel_y", Vector2.ZERO)
+				# A ladder shared with the loft keeps its foot but loses the top
+				# when the supporting wall opens. No bright rung at handoff.
+				for rung in [[Vector2(1., 2.), 0., 1., 0.], [Vector2(-2., -1.), 0., 1., 1.],
+						[Vector2(-2., -1.), 0., .4, .4], [Vector2(-2., -1.), .6, .4, 1.],
+						[Vector2(-2., -1.), 0., 0., 0.], [Vector2(-2., 2.), 0., 1., .5],
+						[Vector2(1., -1.), 0., 1., 0.]]:
+					partition.set_shader_parameter("interior_trim_y", rung[0])
+					grid.shell_meshes.sync([room, upstairs], [float(rung[1]), float(rung[2])])
+					grid.shell_meshes.follow_sightlines({}, centre + offset * 2.)
+					for i in 4:
+						await RenderingServer.frame_post_draw
+					var rung_r := vp.get_texture().get_image().get_pixel(64, 64).r
+					cases += 1
+					if not is_finite(rung_r) or absf(rung_r - rung[3]) > .025:
+						failures.append("Interior trim mode %d at %s got %.4f" % [mode, rung, rung_r])
+				partition.set_shader_parameter("interior_trim_y", Vector2.ZERO)
 			grid.shell_meshes.sync([room], [1.])
 			cases += 1
 			if panel.get_instance_shader_parameter(&"interior_sightline") != Vector4.ZERO or panel.get_instance_shader_parameter(&"building_opening") != 1.:
