@@ -68,7 +68,7 @@ func can_yield_step(voice: AudioStreamPlayer3D, group: StringName, now: int) -> 
 
 # Keep the full shared budget inside the near field. Outside it, factor
 # in inverse distance and the linear range fade relative to the near edge.
-static func _step_weight(point: Vector3, ear: Vector3, unit: float, radius: float) -> float:
+static func _relative_level(point: Vector3, ear: Vector3, unit: float, radius: float) -> float:
 	var squared := point.distance_squared_to(ear)
 	if squared <= unit * unit:
 		return 1.0
@@ -80,7 +80,7 @@ func share_steps(points: PackedVector3Array, selected: Array[int], ear: Vector3,
 	var power := 0.0
 	var peak_power := 0.0
 	for i in selected:
-		var amplitude := _step_weight(points[i], ear, unit, radius)
+		var amplitude := _relative_level(points[i], ear, unit, radius)
 		if not walls.is_empty():
 			amplitude *= transmission(points[i], ear)
 		power += amplitude * amplitude
@@ -98,7 +98,7 @@ func share_steps(points: PackedVector3Array, selected: Array[int], ear: Vector3,
 			continue
 		var overlap := 1.0 - smoothstep(STEP_FULL, STEP_TAIL, age)
 		var amplitude := db_to_linear(voice.volume_db - _dry[voice])
-		amplitude *= _step_weight(voice.global_position, ear, unit, radius)
+		amplitude *= _relative_level(voice.global_position, ear, unit, radius)
 		var contribution := overlap * amplitude * amplitude
 		power += contribution
 		peak_power = maxf(peak_power, contribution)
@@ -107,17 +107,19 @@ func share_steps(points: PackedVector3Array, selected: Array[int], ear: Vector3,
 		return 0.0
 	var reduction := linear_to_db(sqrt(power / peak_power))
 	for voice in recent:
-		# Keep current occlusion and never raise a fading tail or restart it.
-		var gain := _solo_steps[voice] - reduction
-		if gain < _dry[voice]:
-			voice.volume_db += gain - _dry[voice]
-			voice.max_db = voice.volume_db
-			_dry[voice] = gain
+		_trim_dry(voice, _solo_steps[voice] - reduction)
 	return reduction
 
-func remember_reaction(voice: AudioStreamPlayer3D, gain: float) -> void:
+func _trim_dry(voice: AudioStreamPlayer3D, gain: float) -> void:
+	# Keep current wall loss and never lift an existing tail or restart it.
+	if gain < _dry[voice]:
+		voice.volume_db += gain - _dry[voice]
+		voice.max_db = voice.volume_db
+		_dry[voice] = gain
+
+func remember_reaction(voice: AudioStreamPlayer3D, gain: float, batch_us: int) -> void:
 	_solo_reactions[voice] = gain
-	_reaction_start_us[voice] = Time.get_ticks_usec()
+	_reaction_start_us[voice] = batch_us
 
 func share_reactions(ear: Vector3, unit: float, radius: float) -> void:
 	if _solo_reactions.size() < 2:
@@ -135,7 +137,7 @@ func share_reactions(ear: Vector3, unit: float, radius: float) -> void:
 		if age >= REACTION_TAIL:
 			continue
 		var loss := _dry[voice] - voice.volume_db
-		var level := db_to_linear(_solo_reactions[voice] - loss) * _step_weight(voice.global_position, ear, unit, radius)
+		var level := db_to_linear(_solo_reactions[voice] - loss) * _relative_level(voice.global_position, ear, unit, radius)
 		strongest = maxf(strongest, level)
 		level *= sqrt(1.0 - smoothstep(REACTION_FULL, REACTION_TAIL, age))
 		power += level * level
@@ -152,12 +154,7 @@ func share_reactions(ear: Vector3, unit: float, radius: float) -> void:
 	if trim <= 0.0:
 		return
 	for voice in recent:
-		# Keep the wall filter and fade intact. Never lift an existing tail.
-		var gain := _solo_reactions[voice] - trim
-		if gain < _dry[voice]:
-			voice.volume_db += gain - _dry[voice]
-			voice.max_db = voice.volume_db
-			_dry[voice] = gain
+		_trim_dry(voice, _solo_reactions[voice] - trim)
 
 func cover(point: Vector3, ear: Vector3) -> float:
 	# Lift the ray off the sole. A footstep on a stone cap must not occlude itself.

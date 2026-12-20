@@ -51,7 +51,16 @@ func run() -> void:
 				["ground", 0., .1, 0., 1., 0., .02],
 				["overhead", 1.2, 6., 0., 1., .90, 1.],
 				["rim", 1.2, 6., 1.25, 1., 0., .02],
+				["eave", .9, 6., 1.25, 1., .80, .97, 1.],
+				["edge", .9, 6., 2.05, 1., .38, .62, 1.],
+				["approach", .9, 6., 1.25, 1., .35, .55, .5],
+				["far wall", .9, 18., 1.25, 1., 0., .02, 1.],
+				["street", 0., .1, 1.25, 1., 0., .02, 1.],
+				["rear wall", .9, -3., 1.25, 1., 0., .02, 1.],
 			]:
+				var amount: float = probe[7] if probe.size() > 7 else 0.
+				material.set_shader_parameter("sightline_min", Vector4(feet.x - 8., feet.y, feet.z - 8., amount))
+				material.set_shader_parameter("sightline_max", Vector4(feet.x + 8., feet.y + 8., feet.z + 8., 0.))
 				var target := feet + Vector3.UP * float(probe[1]) + Vector3.UP.cross(axis).normalized() * float(probe[3])
 				camera.position = target + axis * distance
 				camera.look_at(target)
@@ -64,6 +73,7 @@ func run() -> void:
 				cases += 1
 				if not is_finite(light) or light < probe[5] or light > probe[6]:
 					failures.append("%s at %sm along %s transmitted %.4f" % [probe[0], distance, axis, light])
+	material.set_shader_parameter("sightline_min", Vector4.ZERO)
 	# One shoulder-width beyond the body window, only the authored
 	# ceiling should fade. Protect the lower floor and the next building.
 	var roof_axis := Vector3(12, 15, 16).normalized()
@@ -452,8 +462,12 @@ func run() -> void:
 		room.exterior_mesh_paths = [grid.get_path_to(panel), grid.get_path_to(panel)]
 		grid.shell_meshes.bind(grid, grid.roof_regions)
 		grid.update_cutaway(feet, camera.position, false)
-		for test in ["closed", "open", "cutout"]:
+		var sightline := Vector4(centre.x, centre.y, centre.z, 1.)
+		for test in ["closed", "approach", "open", "cutout"]:
+			if test == "approach":
+				grid.shell_meshes.follow_sightline(room, sightline)
 			if test == "open":
+				grid.shell_meshes.follow_sightline(null, Vector4.ZERO)
 				grid.update_cutaway(feet, camera.position, true, 0.)
 			if test == "cutout":
 				door.set_shader_parameter("source_atlas", ImageTexture.create_from_image(clear_tile))
@@ -462,7 +476,7 @@ func run() -> void:
 				await RenderingServer.frame_post_draw
 			var value := vp.get_texture().get_image().get_pixel(64, 64).r
 			cases += 1
-			if not is_finite(value) or (value > .025 if test == "open" else value < .1):
+			if not is_finite(value) or (value > .025 if test in ["open", "approach"] else value < .1):
 				failures.append("Door shadow mode %d %s received %.4f" % [mode, test, value])
 		sun.free()
 		floor_tile.free()
@@ -473,6 +487,16 @@ func run() -> void:
 		sibling.material_override = door
 		grid.add_child(sibling)
 		grid.update_cutaway(feet, camera.position, false)
+		for hidden in [true, false]:
+			var origin := centre if hidden else centre + axis * 7.
+			grid.shell_meshes.follow_sightline(room, Vector4(origin.x, origin.y, origin.z, 1.))
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			var transmission := vp.get_texture().get_image().get_pixel(64, 64).r
+			cases += 1
+			if absf(transmission - float(hidden)) > .02 or sibling.get("instance_shader_parameters/building_sightline") != Vector4.ZERO:
+				failures.append("Door sightline mode %d hidden=%s got %.4f" % [mode, hidden, transmission])
+		grid.shell_meshes.follow_sightline(null, Vector4.ZERO)
 		for state: Array in [[true, .5, .5], [false, .25, .25], [true, .75, 1.], [false, 1., 0.]]:
 			var pos := feet + Vector3.RIGHT * (.95 if state[0] else 1.2)
 			grid.update_cutaway(pos, camera.position, true, 0., room.exterior_fade_seconds * float(state[1]))

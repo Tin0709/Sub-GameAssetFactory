@@ -451,6 +451,16 @@ func check_eaves(failures: Array[String]) -> void:
 	fixture.shader = preload("res://materials/world_map_forest_path_fixture.gdshader")
 	grid.register_shell_fixture(fixture, Vector3(-.5, 0., 4.5))
 	var view := Vector3(12., 15., 16.)
+	for sample: Vector2 in [Vector2(-5., 0.), Vector2(-3.75, .5), Vector2(-2., 1.)]:
+		var outside := Vector3(sample.x, 0., 2.)
+		grid.update_cutaway(outside, outside + view)
+		if grid._roof != null or not is_equal_approx(grid._sightline_min.w, sample.y):
+			failures.append("Approach incorrectly selected an interior or coverage at %s" % outside)
+	lower.exterior_sightline = 0.
+	grid.update_cutaway(Vector3.LEFT, view)
+	if grid._sightline_min != Vector4.ZERO:
+		failures.append("Disabled approach selected an upper floor")
+	lower.exterior_sightline = 1.
 	var p := Vector3(2., 2.99, 2.)
 	grid.update_cutaway(p, p + view)
 	for i in 15:
@@ -473,6 +483,8 @@ func check_eaves(failures: Array[String]) -> void:
 		failures.append("Exterior pieces did not restore on exit")
 	grid.update_cutaway(p, p + view)
 	grid.reset_cutaway_materials()
+	if grid._sightline_min != Vector4.ZERO:
+		failures.append("Stale exterior focus after reset")
 	if fixture.get_shader_parameter("shell_opening") != 0.:
 		failures.append("A material reset left the lamp hidden")
 	grid.position = Vector3(-30., 5., 20.)
