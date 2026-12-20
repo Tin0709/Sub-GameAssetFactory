@@ -17,7 +17,7 @@ extends SceneTree
 ## Add --unfocused-window for unattended desktop trials with synthetic input only.
 ## Add --view-audit to count living centers, active ragdoll centers and pending living poses.
 ## Add --peer-chain-audit to sample pursuit motion and trace chains of live blockers.
-## Add --ai-profile to measure AI CPU time per physics tick and blocked walk retries.
+## Add --ai-profile to measure AI CPU time, blocked walk retries and movement cost by phase.
 ## These timings include probe overhead. Use a separate normal run for frame budgets.
 ## Use --hud-all for three adults, one Mossy and one baby per five actors.
 ## Use --hud-mossy to spawn and replenish only Mossy through the Lab crowd option.
@@ -28,7 +28,8 @@ extends SceneTree
 ## Add --viewport-trace on a rendered run to match delayed main-viewport timestamps to draws.
 ## On rendered runs, the frame trace also times the first draw after the burst callbacks.
 ## With --fixed-fps, add --fixed-hud-batches to a HUD trial to compare identical
-## schedules. This disables only the HUD time budget. Do not use for spawn pacing.
+## schedules. It completes pending wave assets before timing and disables the HUD
+## time budget. Do not use for spawn pacing or first-use performance.
 ## Add --hash-state in a separate diagnostic run to compare simulation state at each physics tick.
 ## Use --hash-gameplay instead for camera comparisons. Exclude deferred poses and corpse presentation.
 ## --late-draw-trial inserts five artificial waits during a rendered combo with --frame-trace.
@@ -80,6 +81,15 @@ const ProfiledZombie := preload("res://tests/mechanic_lab_profiled_zombie.gd")
 const CombatAudio := preload("res://scripts/mechanic_lab_combat_audio.gd")
 const POPULATIONS := [1, 10, 25, 50, 100, 150, 200]
 class ReplayGroup extends Zombies:
+	func prepare_replay_wave(count: int, only_mossy: bool, with_mossy: bool, bank: CombatAudio) -> void:
+		# Finishing five actors per batch does not fix the first spawn tick.
+		# The baby rig bakes to a wall-clock budget and the Mossy bank loads
+		# on a worker. Finish both before pressing the replay HUD button.
+		if not only_mossy and count >= MIXED_CROWD_BABY_INTERVAL and not has_baby_spawn_assets():
+			_load_baby_assets()
+		if only_mossy or with_mossy:
+			bank.prepare_mossy()
+
 	func spawn_batch(player: CharacterBody3D, facing: Basis, effects: Node3D,
 			base_zombie: bool, limit: int, _deadline: int, mixed_offset := -1, mossy := false) -> Dictionary:
 		return super.spawn_batch(player, facing, effects, base_zombie, limit,
@@ -886,6 +896,8 @@ func climb_stone_step() -> bool:
 	return grounded and on_platform and used_step_assist
 
 func spawn_from_hud() -> bool:
+	if group is ReplayGroup:
+		group.prepare_replay_wave(population, mossy_wave, all_types, audio)
 	var size_picker := lab.get_node("HUD/CrowdSpawnCount") as OptionButton
 	size_picker.select(size_picker.get_item_index(population))
 	size_picker.item_selected.emit(size_picker.selected)
