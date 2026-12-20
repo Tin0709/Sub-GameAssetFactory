@@ -1642,6 +1642,42 @@ func check_short_leg_probes() -> void:
 	if adult._peer_closes_short_leg(space, diagonal) \
 			or adult._lab_path_fraction(space, diagonal) <= ZOMBIE.LAB_DETOUR_MIN_LENGTH:
 		failures.append("Remembering a peer must not close a different path on the same side")
+	# The direct approach also remembers a peer while following a detour.
+	# A changed collider must stop closing that shortcut on the same tick.
+	var approach := baby.global_position + Vector3.UP * (adult._body_height * 0.5) - origin
+	if adult._shortcut_endpoint_clear(space, approach) or adult._shortcut_blocker_id != baby.get_instance_id():
+		failures.append("A shortcut through a live capsule must remember its blocker")
+	if adult._shortcut_endpoint_clear(space, approach):
+		failures.append("The live capsule still occupies the approach")
+	baby._live_collision.disabled = true
+	if not adult._lab_path_end_clear(space, approach) or not adult._shortcut_endpoint_clear(space, approach):
+		failures.append("A disabled capsule must release the cached approach immediately")
+	baby._live_collision.disabled = false
+	await physics_frame
+	if adult._shortcut_endpoint_clear(space, approach):
+		failures.append("The live capsule must block the approach again")
+	var shape_pose := baby._live_collision.transform
+	baby._live_collision.position += Vector3.BACK * 2.0
+	await physics_frame
+	if not adult._lab_path_end_clear(space, approach) or not adult._shortcut_endpoint_clear(space, approach):
+		failures.append("An offset capsule must release the old shortcut")
+	baby._live_collision.transform = shape_pose
+	await physics_frame
+	if adult._shortcut_endpoint_clear(space, approach):
+		failures.append("Restoring the live capsule must close the shortcut")
+	adult._lab_path_sweep.collision_mask = ZOMBIE.LEVEL_COLLISION_MASK
+	if not adult._shortcut_endpoint_clear(space, approach):
+		failures.append("A remembered peer cannot block a terrain-only query")
+	adult._lab_path_sweep.collision_mask |= ZOMBIE.LIVING_ZOMBIE_LAYER
+	if adult._shortcut_endpoint_clear(space, approach):
+		failures.append("Restoring the crowd mask must find the blocker again")
+	var rid := baby.get_rid()
+	var live_shape := PhysicsServer3D.body_get_shape_transform(rid, 0)
+	PhysicsServer3D.body_set_shape_transform(rid, 0, live_shape.translated(Vector3.BACK * 2.0))
+	if not adult._lab_path_end_clear(space, approach) or not adult._shortcut_endpoint_clear(space, approach) \
+			or adult._peer_closes_short_leg(space, Vector3.RIGHT):
+		failures.append("Both routes must use the physics shape's current offset")
+	PhysicsServer3D.body_set_shape_transform(rid, 0, live_shape)
 	var original := baby.global_transform
 	var moved := original.translated(Vector3.BACK * 2.0)
 	if not adult._peer_closes_short_leg(space, Vector3.RIGHT):

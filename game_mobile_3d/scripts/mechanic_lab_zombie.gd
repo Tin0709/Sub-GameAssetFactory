@@ -1722,10 +1722,11 @@ func _known_peer_blocks_endpoint(center: Vector3) -> bool:
 
 func _peer_overlaps_probe(peer: CharacterBody3D, center: Vector3, step := Vector3.ZERO) -> bool:
 	if peer == null or peer.get_script() != get_script() or peer.get_parent() != get_parent() \
-			or (peer.collision_layer & LIVING_ZOMBIE_LAYER) == 0:
+			or (peer.collision_layer & _lab_path_sweep.collision_mask & LIVING_ZOMBIE_LAYER) == 0:
 		return false
 	# Match the live physics pose. Scene transforms can lead physics in a crowd tick.
-	var pose: Transform3D = PhysicsServer3D.body_get_state(peer.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM)
+	var rid := peer.get_rid()
+	var pose: Transform3D = PhysicsServer3D.body_get_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM)
 	if not pose.basis.y.is_equal_approx(Vector3.UP) or not pose.basis.is_conformal() \
 			or not is_equal_approx(pose.basis.x.length_squared(), 1.0):
 		return false
@@ -1738,7 +1739,16 @@ func _peer_overlaps_probe(peer: CharacterBody3D, center: Vector3, step := Vector
 		return false
 	# A sweep ignores initial overlaps. Only reject a route early if the
 	# blocker is separated at the start and penetrates well before 0.6 m.
-	return step == Vector3.ZERO or (offset - step).length_squared() > (radius + 0.001) ** 2
+	if step != Vector3.ZERO and (offset - step).length_squared() <= (radius + 0.001) ** 2:
+		return false
+	# Both the direct shortcut and side probes remember a body, not its
+	# collider. Only trust the overlap for the original, enabled capsule.
+	var collider := peer._live_collision as CollisionShape3D
+	return is_instance_valid(collider) and not collider.disabled and collider.get_parent() == peer \
+		and collider.shape == peer._live_capsule and PhysicsServer3D.body_get_shape_count(rid) == 1 \
+		and PhysicsServer3D.body_get_shape(rid, 0) == collider.shape.get_rid() \
+		and PhysicsServer3D.body_get_shape_transform(rid, 0) == Transform3D(
+			Basis.IDENTITY, Vector3.UP * (peer._body_height * 0.5))
 
 func _peer_closes_short_leg(space: PhysicsDirectSpaceState3D, travel: Vector3) -> bool:
 	# With three or more contacts the closest peer is often already touching
@@ -1759,11 +1769,7 @@ func _peer_closes_short_leg(space: PhysicsDirectSpaceState3D, travel: Vector3) -
 	if not _short_leg_peers.is_empty() and _short_leg_peers[side] != 0:
 		var known := instance_from_id(_short_leg_peers[side]) as CharacterBody3D
 		if _peer_overlaps_probe(known, probe.origin, step):
-			var collider := known._live_collision as CollisionShape3D
-			if is_instance_valid(collider) and not collider.disabled and collider.get_parent() == known \
-					and collider.shape == known._live_capsule and collider.transform == Transform3D(
-						Basis.IDENTITY, Vector3.UP * (known._body_height * 0.5)):
-				return true
+			return true
 		_short_leg_peers[side] = 0
 	_lab_path_sweep.transform = probe
 	var hit := space.get_rest_info(_lab_path_sweep)

@@ -542,6 +542,24 @@ func check_alley(failures: Array[String]) -> void:
 	grid.update_cutaway(outside, outside + view)
 	if grid._sightlines[4] != Vector4.ZERO:
 		failures.append("Dropped facade did not reset")
+	# Fill the voxel budget with peripheral boxes. Even a weaker facade
+	# directly on the view ray must displace one, without opening a room.
+	grid.roof_regions.clear()
+	for i in grid.MAX_SIGHTLINES:
+		var side := third.duplicate()
+		side.interior = AABB(Vector3(3., 0., 1.5 + i * .5), Vector3(1., 3., .5))
+		side.cover = AABB(side.interior.position + Vector3.UP * 3., Vector3(1., 1., .5))
+		side.exterior_wall_width = .2
+		grid.roof_regions.append(side)
+	third.exterior_sightline = .25
+	grid.roof_regions.append(third)
+	var street := Vector3(6.5, 0., 4.5)
+	grid.update_cutaway(street, street + Vector3(0., 5., 12.))
+	if grid._sightlines[-2] != Vector4(4., 0., 7., .25) or grid._sightlines[0].w <= .25:
+		failures.append("A peripheral facade displaced a direct blocker at capacity")
+	grid.update_cutaway(street, street, false)
+	if grid._sightlines.count(Vector4.ZERO) != grid.MAX_SIGHTLINES * 2:
+		failures.append("Stale sightlines after a full junction reset")
 	grid.free()
 
 
@@ -602,8 +620,34 @@ func check_junction(failures: Array[String]) -> void:
 	grid.free()
 
 
+# The dummy renderer returns identity transforms for every MultiMesh
+# instance. Record the batch inputs there. Real drivers still read the
+# actual transforms and custom data back from the rendered MultiMesh.
+class CanopyGrid extends "res://scripts/world_map_geometry.gd":
+	func _build_multimeshes(chunk: Vector2i, origin: Vector3, kind: String, placements: Array,
+			mask: int, data: Array, batches: Array[MultiMeshInstance3D], tree := false, only_part := -1) -> void:
+		var first := batches.size()
+		super._build_multimeshes(chunk, origin, kind, placements, mask, data, batches, tree, only_part)
+		if DisplayServer.get_name() == "headless":
+			for i in range(first, batches.size()):
+				batches[i].set_meta("test_placements", placements.duplicate())
+				batches[i].set_meta("test_leaf_data", data.duplicate())
+
+	func sample_transform(batch: MultiMeshInstance3D, index: int) -> Transform3D:
+		if not batch.has_meta("test_placements"):
+			return batch.global_transform * batch.multimesh.get_instance_transform(index)
+		var part: Dictionary = _parts[batch.get_meta("kind")][batch.get_meta("source_part")]
+		var point: Vector3 = batch.get_meta("test_placements")[index]
+		return batch.global_transform * Transform3D(Basis.IDENTITY, point) * part.transform
+
+	func sample_leaf(batch: MultiMeshInstance3D, index: int) -> Color:
+		if batch.has_meta("test_leaf_data"):
+			return batch.get_meta("test_leaf_data")[index]
+		return batch.multimesh.get_instance_custom_data(index)
+
+
 func check_imported_canopy(failures: Array[String]) -> void:
-	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	var grid := CanopyGrid.new()
 	root.add_child(grid)
 	grid.position = Vector3(-10., 2., 4.)
 	# Two isolated blocks have the same contact mask and share a sparse tile.
@@ -634,12 +678,11 @@ func check_imported_canopy(failures: Array[String]) -> void:
 			if batch.get_meta("source_part") != 0:
 				continue
 			for i in batch.multimesh.instance_count:
-				var point := batch.to_global(batch.multimesh.get_instance_transform(i).origin)
+				var point := grid.sample_transform(batch, i).origin
 				found[floori(point.x)] = batch.has_meta("tree_canopy")
-				if DisplayServer.get_name() != "headless":
-					var marked := batch.multimesh.get_instance_custom_data(i).g > .5
-					if marked != (floori(point.x) == -1):
-						failures.append("Roof opening affected a tree or bush in the same tile")
+				var marked := grid.sample_leaf(batch, i).g > .5
+				if marked != (floori(point.x) == -1):
+					failures.append("Roof opening affected a tree or bush in the same tile")
 		if found != {-1: false, 2: true, 6: false, 7: true}:
 			failures.append("Mixed tree and roof batches (sparse=%s) %s" % [sparse, found])
 	# Rebatching can combine uncut parts but must preserve the exact
@@ -654,9 +697,9 @@ func check_imported_canopy(failures: Array[String]) -> void:
 		for batch: MultiMeshInstance3D in grid.vegetation_batches:
 			var mm := batch.multimesh
 			for index in mm.instance_count:
-				var transform := batch.global_transform * mm.get_instance_transform(index)
+				var transform := grid.sample_transform(batch, index)
 				var key := [transform, batch.get_meta("source_part")]
-				samples[key] = [mm.mesh.get_faces().size(), mm.get_instance_custom_data(index).r, batch.has_meta("tree_canopy")]
+				samples[key] = [mm.mesh.get_faces().size(), grid.sample_leaf(batch, index).r, batch.has_meta("tree_canopy")]
 		if not sparse:
 			reference = samples
 			original_count = grid.vegetation_batches.size()

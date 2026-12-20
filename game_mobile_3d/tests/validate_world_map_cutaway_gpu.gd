@@ -55,14 +55,15 @@ func run() -> void:
 				["edge", .9, 6., 2.05, 1., .38, .62, 1.],
 				["approach", .9, 6., 1.25, 1., .35, .55, .5],
 				["far wall", .9, 10., 1.25, 1., 0., .02, 1.],
-				["third wall", .9, 10., 1.25, 1., .80, .97, 1., 1., 1.],
+				["third wall", .9, 10., 1.25, 1., .80, .97, 1., 1., 3],
+				["last wall", .9, 10., 1.25, 1., .80, .97, 1., 1., 8],
 				["second wall", .9, 10., 1.25, 1., .80, .97, 1., 1.],
 				["overlap", .9, 6., 1.25, 1., .80, .97, .5, 1.],
 				["street", 0., .1, 1.25, 1., 0., .02, 1.],
 				["rear wall", .9, -3., 1.25, 1., 0., .02, 1.],
 			]:
 				var amount: float = probe[7] if probe.size() > 7 else 0.
-				var reach := 4. if probe[0] in ["far wall", "second wall", "third wall"] else 8.
+				var reach := 4. if probe[0] in ["far wall", "second wall", "third wall", "last wall"] else 8.
 				var second: float = probe[8] if probe.size() > 8 else 0.
 				var boxes := PackedVector4Array()
 				boxes.resize(16)
@@ -70,11 +71,12 @@ func run() -> void:
 				boxes[1] = Vector4(feet.x + reach, feet.y + reach, feet.z + reach, 0.)
 				var far_min := Vector4(feet.x - 12., feet.y, feet.z - 12., second)
 				var far_max := Vector4(feet.x + 12., feet.y + 12., feet.z + 12., 0.)
-				boxes[2] = boxes[0] if probe.size() > 9 else far_min
-				boxes[3] = boxes[1] if probe.size() > 9 else far_max
-				if probe.size() > 9:
-					boxes[4] = far_min
-					boxes[5] = far_max
+				var far_slot: int = (probe[9] - 1) * 2 if probe.size() > 9 else 2
+				for i in range(2, far_slot, 2):
+					boxes[i] = boxes[0]
+					boxes[i + 1] = boxes[1]
+				boxes[far_slot] = far_min
+				boxes[far_slot + 1] = far_max
 				material.set_shader_parameter("sightline_boxes", boxes)
 				var target := feet + Vector3.UP * float(probe[1]) + Vector3.UP.cross(axis).normalized() * float(probe[3])
 				camera.position = target + axis * distance
