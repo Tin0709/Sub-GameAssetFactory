@@ -431,15 +431,34 @@ func _in_tree_canopy(centre: Vector3) -> bool:
 
 # A sparse batch may span a roof and unrelated bushes. Tag the original
 # block centre once, before grouping parts or applying wind displacement.
-func _in_leaf_roof(centre: Vector3) -> bool:
-	for region in roof_regions:
+func _in_leaf_roof(centre: Vector3, candidates: Array[RoofRevealRegion] = roof_regions) -> bool:
+	for region in candidates:
 		if region != null and region.cover.has_volume() and region.cover.is_finite() and region.reveal_bounds().has_point(centre):
 			return true
 	return false
 
 
+# Cull by footprint once per chunk instead of testing every cell against
+# every building. Chunk ownership uses the cell origin, while face tests
+# use the centre and may reach one block across the next chunk boundary.
+func _chunk_roofs(origin: Vector3) -> Array[RoofRevealRegion]:
+	if roof_regions.is_empty():
+		return roof_regions
+	var candidates: Array[RoofRevealRegion] = []
+	var area := Rect2(origin.x + .5, origin.z + .5, CHUNK_SIZE, CHUNK_SIZE).grow(1.01)
+	var inverse := global_transform.affine_inverse()
+	for region in roof_regions:
+		if region == null or not region.cover.is_finite() or not region.cover.has_volume():
+			continue
+		var bounds := inverse * region.reveal_bounds()
+		if area.intersects(Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)):
+			candidates.append(region)
+	return candidates
+
+
 func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: bool, sparse_tiles: Dictionary, cap_batches: Dictionary) -> void:
 	var origin := Vector3(chunk.x * CHUNK_SIZE, 0, chunk.y * CHUNK_SIZE)
+	var candidates := _chunk_roofs(origin)
 	var builders: Dictionary = {}
 	var surface_bounds: Dictionary = {}
 	var plants: Dictionary = {}
@@ -450,16 +469,16 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: 
 		var placement := _placement(cell, entry) - origin
 		if entry.category == "terrain":
 			_emit_cell(builders, surface_bounds, kind, cell, entry, placement)
-			if not roof_regions.is_empty():
-				_collect_roof_caps(cap_batches, cell, entry, placement + origin)
+			if not candidates.is_empty():
+				_collect_roof_caps(cap_batches, cell, entry, placement + origin, candidates)
 		else:
 			var mask := _leaf_contact_mask(cell, entry) if entry.category == "leaf" else -1
 			var tree := false
 			var roof := false
-			if entry.category == "leaf" and (not tree_canopy_regions.is_empty() or not roof_regions.is_empty()):
+			if entry.category == "leaf" and (not tree_canopy_regions.is_empty() or not candidates.is_empty()):
 				var centre := to_global(placement + origin + Vector3.UP * float(entry.height) * .5)
 				tree = _in_tree_canopy(centre)
-				roof = not tree and _in_leaf_roof(centre)
+				roof = not tree and _in_leaf_roof(centre, candidates)
 			var group := "%s:%d" % [kind, mask] + (":tree" if tree else "")
 			if not plants.has(group):
 				plants[group] = {"kind": kind, "mask": mask, "placements": [], "leaf_data": [], "tree": tree}
@@ -476,13 +495,14 @@ func _build_chunk(chunk: Vector2i, chunk_cells: Array, batch_sparse_vegetation: 
 
 # Restore only faces previously culled against a disappearing neighbour.
 # Keep these visual surfaces out of the collision and shadow geometry.
-func _collect_roof_caps(batches: Dictionary, cell: Vector3i, entry: Dictionary, placement: Vector3) -> void:
+func _collect_roof_caps(batches: Dictionary, cell: Vector3i, entry: Dictionary,
+		placement: Vector3, candidates: Array[RoofRevealRegion]) -> void:
 	var top := placement + Vector3.UP * float(entry.height)
 	var above := Vector3i(cell.x, roundi((top.y - _offset.y) * 2.), cell.z)
 	var point := to_global(top)
 	var closed_top := _occupied_halves.has(above)
-	for region in roof_regions:
-		if region == null or not region.reveal_bounds().grow(1.01).has_point(point):
+	for region in candidates:
+		if not region.reveal_bounds().grow(1.01).has_point(point):
 			continue
 		var cut := region.cap_height(point)
 		if closed_top and absf(point.y - cut) <= .1 and cut < region.cover.end.y:
