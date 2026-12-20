@@ -55,18 +55,27 @@ func run() -> void:
 				["edge", .9, 6., 2.05, 1., .38, .62, 1.],
 				["approach", .9, 6., 1.25, 1., .35, .55, .5],
 				["far wall", .9, 10., 1.25, 1., 0., .02, 1.],
+				["third wall", .9, 10., 1.25, 1., .80, .97, 1., 1., 1.],
 				["second wall", .9, 10., 1.25, 1., .80, .97, 1., 1.],
 				["overlap", .9, 6., 1.25, 1., .80, .97, .5, 1.],
 				["street", 0., .1, 1.25, 1., 0., .02, 1.],
 				["rear wall", .9, -3., 1.25, 1., 0., .02, 1.],
 			]:
 				var amount: float = probe[7] if probe.size() > 7 else 0.
-				var reach := 4. if probe[0] in ["far wall", "second wall"] else 8.
+				var reach := 4. if probe[0] in ["far wall", "second wall", "third wall"] else 8.
 				var second: float = probe[8] if probe.size() > 8 else 0.
-				material.set_shader_parameter("adjacent_min", Vector4(feet.x - 12., feet.y, feet.z - 12., second))
-				material.set_shader_parameter("adjacent_max", Vector4(feet.x + 12., feet.y + 12., feet.z + 12., 0.))
-				material.set_shader_parameter("sightline_min", Vector4(feet.x - reach, feet.y, feet.z - reach, amount))
-				material.set_shader_parameter("sightline_max", Vector4(feet.x + reach, feet.y + reach, feet.z + reach, 0.))
+				var boxes := PackedVector4Array()
+				boxes.resize(16)
+				boxes[0] = Vector4(feet.x - reach, feet.y, feet.z - reach, amount)
+				boxes[1] = Vector4(feet.x + reach, feet.y + reach, feet.z + reach, 0.)
+				var far_min := Vector4(feet.x - 12., feet.y, feet.z - 12., second)
+				var far_max := Vector4(feet.x + 12., feet.y + 12., feet.z + 12., 0.)
+				boxes[2] = boxes[0] if probe.size() > 9 else far_min
+				boxes[3] = boxes[1] if probe.size() > 9 else far_max
+				if probe.size() > 9:
+					boxes[4] = far_min
+					boxes[5] = far_max
+				material.set_shader_parameter("sightline_boxes", boxes)
 				var target := feet + Vector3.UP * float(probe[1]) + Vector3.UP.cross(axis).normalized() * float(probe[3])
 				camera.position = target + axis * distance
 				camera.look_at(target)
@@ -79,7 +88,7 @@ func run() -> void:
 				cases += 1
 				if not is_finite(light) or light < probe[5] or light > probe[6]:
 					failures.append("%s at %sm along %s transmitted %.4f" % [probe[0], distance, axis, light])
-	material.set_shader_parameter("sightline_min", Vector4.ZERO)
+	material.set_shader_parameter("sightline_boxes", null)
 	# One shoulder-width beyond the body window, only the authored
 	# ceiling should fade. Protect the lower floor and the next building.
 	var roof_axis := Vector3(12, 15, 16).normalized()
@@ -473,9 +482,9 @@ func run() -> void:
 		var sightline := Vector4(centre.x, centre.y, centre.z, 1.)
 		for test in ["closed", "approach", "open", "cutout"]:
 			if test == "approach":
-				grid.shell_meshes.follow_sightline(room, sightline)
+				grid.shell_meshes.follow_sightlines({room: 1.}, centre)
 			if test == "open":
-				grid.shell_meshes.follow_sightline(null, Vector4.ZERO)
+				grid.shell_meshes.follow_sightlines({}, Vector3.ZERO)
 				grid.update_cutaway(feet, camera.position, true, 0.)
 			if test == "cutout":
 				door.set_shader_parameter("source_atlas", ImageTexture.create_from_image(clear_tile))
@@ -497,7 +506,7 @@ func run() -> void:
 		grid.update_cutaway(feet, camera.position, false)
 		for hidden in [true, false]:
 			var origin := centre if hidden else centre + axis * 7.
-			grid.shell_meshes.follow_sightline(room, Vector4(origin.x, origin.y, origin.z, 1.))
+			grid.shell_meshes.follow_sightlines({room: 1.}, origin)
 			for i in 3:
 				await RenderingServer.frame_post_draw
 			var transmission := vp.get_texture().get_image().get_pixel(64, 64).r
@@ -507,15 +516,22 @@ func run() -> void:
 		var east := preload("res://scripts/roof_reveal_region.gd").new()
 		east.exterior_mesh_paths = [grid.get_path_to(sibling)]
 		grid.shell_meshes.bind(grid, [room, east])
-		grid.shell_meshes.follow_sightline(room, sightline, east, sightline)
+		grid.shell_meshes.follow_sightlines({room: 1., east: 1.}, centre)
 		cases += 1
 		if panel.get_instance_shader_parameter(&"building_sightline") != sightline or sibling.get_instance_shader_parameter(&"building_sightline") != sightline:
 			failures.append("The two doors did not clear together at the midpoint")
-		grid.shell_meshes.follow_sightline(east, sightline)
+		grid.shell_meshes.follow_sightlines({east: 1.}, centre)
 		cases += 1
 		if panel.get_instance_shader_parameter(&"building_sightline") != Vector4.ZERO or sibling.get_instance_shader_parameter(&"building_sightline") != sightline:
 			failures.append("Wrong door restored on leaving the alley")
-		grid.shell_meshes.follow_sightline(null, Vector4.ZERO)
+		var third := preload("res://scripts/roof_reveal_region.gd").new()
+		third.exterior_mesh_paths = [grid.get_path_to(panel), grid.get_path_to(sibling)]
+		grid.shell_meshes.bind(grid, [room, east, third])
+		grid.shell_meshes.follow_sightlines({room: .3, third: .75, east: 1.}, centre)
+		cases += 1
+		if panel.get_instance_shader_parameter(&"building_sightline").w != .75 or sibling.get_instance_shader_parameter(&"building_sightline").w != 1.:
+			failures.append("Shared junction doors lost the stronger of the active sightlines")
+		grid.shell_meshes.follow_sightlines({}, Vector3.ZERO)
 		for state: Array in [[true, .5, .5], [false, .25, .25], [true, .75, 1.], [false, 1., 0.]]:
 			var pos := feet + Vector3.RIGHT * (.95 if state[0] else 1.2)
 			grid.update_cutaway(pos, camera.position, true, 0., room.exterior_fade_seconds * float(state[1]))

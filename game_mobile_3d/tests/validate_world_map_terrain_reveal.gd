@@ -454,11 +454,11 @@ func check_eaves(failures: Array[String]) -> void:
 	for sample: Vector2 in [Vector2(-5., 0.), Vector2(-3.75, .5), Vector2(-2., 1.)]:
 		var outside := Vector3(sample.x, 0., 2.)
 		grid.update_cutaway(outside, outside + view)
-		if grid._roof != null or not is_equal_approx(grid._sightline_min.w, sample.y):
+		if grid._roof != null or not is_equal_approx(grid._sightlines[0].w, sample.y):
 			failures.append("Approach incorrectly selected an interior or coverage at %s" % outside)
 	lower.exterior_sightline = 0.
 	grid.update_cutaway(Vector3.LEFT, view)
-	if grid._sightline_min != Vector4.ZERO:
+	if grid._sightlines[0] != Vector4.ZERO:
 		failures.append("Disabled approach selected an upper floor")
 	lower.exterior_sightline = 1.
 	var p := Vector3(2., 2.99, 2.)
@@ -466,7 +466,7 @@ func check_eaves(failures: Array[String]) -> void:
 	for i in 15:
 		p.y = 3.01 if i < 5 or i >= 8 else 2.99
 		grid.update_cutaway(p, p + view, true, 0., 1. / 60.)
-		if grid._sightline_min != Vector4.ZERO:
+		if grid._sightlines[0] != Vector4.ZERO:
 			failures.append("Approach widening leaked onto a stair handoff")
 			break
 		if grid._piece_counts != Vector4(1,1,0,0) or not is_equal_approx(fixture.get_shader_parameter("shell_opening"), 1.):
@@ -486,7 +486,7 @@ func check_eaves(failures: Array[String]) -> void:
 		failures.append("Exterior pieces did not restore on exit")
 	grid.update_cutaway(p, p + view)
 	grid.reset_cutaway_materials()
-	if grid._sightline_min != Vector4.ZERO:
+	if grid._sightlines[0] != Vector4.ZERO:
 		failures.append("Stale exterior focus after reset")
 	if fixture.get_shader_parameter("shell_opening") != 0.:
 		failures.append("A material reset left the lamp hidden")
@@ -513,18 +513,35 @@ func check_alley(failures: Array[String]) -> void:
 	for x: float in [6.49, 6.51, 6.49]:
 		var p := Vector3(x, 0., 2.)
 		grid.update_cutaway(p, p + view)
-		if grid._roof != null or grid._sightline_min.w != 1. or grid._adjacent_min.w != 1. \
-				or grid._sightline_min.x != 0. or grid._adjacent_min.x != 7.:
+		if grid._roof != null or grid._sightlines[0].w != 1. or grid._sightlines[2].w != 1. \
+				or grid._sightlines[0].x != 0. or grid._sightlines[2].x != 7.:
 			failures.append("Alley midpoint lost a sightline or opened an entire house")
 	var inside := Vector3(5., 0., 2.)
 	grid.update_cutaway(inside, inside + view)
-	if grid._roof != grid.roof_regions[0] or grid._sightline_min != Vector4(7.,0.,0.,1.) or grid._adjacent_min != Vector4.ZERO:
+	if grid._roof != grid.roof_regions[0] or grid._sightlines[0] != Vector4(7.,0.,0.,1.) or grid._sightlines[2] != Vector4.ZERO:
 		failures.append("A fully open house suppressed the intervening facade")
 	var outside := Vector3(6.5, 0., 2.)
 	grid.update_cutaway(outside, outside + view)
 	grid.update_cutaway(outside, outside, true)
-	if grid._sightline_min != Vector4.ZERO or grid._adjacent_min != Vector4.ZERO:
+	if grid._sightlines[0] != Vector4.ZERO or grid._sightlines[2] != Vector4.ZERO:
 		failures.append("Overview did not release both sightlines")
+	# Third door ahead of the alley. Crossing the two-nearest tie must
+	# leave the full corridor active without selecting an interior.
+	var third := preload("res://scripts/roof_reveal_region.gd").new()
+	third.interior = AABB(Vector3(4., 0., 7.), Vector3(5., 3., 5.))
+	third.cover = AABB(Vector3(4., 3., 7.), Vector3(5., 1., 5.))
+	third.reveal_whole_section = true
+	third.exterior_wall_width = 1.
+	grid.roof_regions.append(third)
+	for z: float in [6.365, 6.385, 6.365]:
+		var p := Vector3(6.5, 0., z)
+		grid.update_cutaway(p, p + view)
+		if grid._roof != null or grid._sightlines[4] != Vector4(4., 0., 7., 1.) or grid._sightlines[6] != Vector4.ZERO:
+			failures.append("Third facade popped at the junction")
+	grid.roof_regions.pop_back()
+	grid.update_cutaway(outside, outside + view)
+	if grid._sightlines[4] != Vector4.ZERO:
+		failures.append("Dropped facade did not reset")
 	grid.free()
 
 
