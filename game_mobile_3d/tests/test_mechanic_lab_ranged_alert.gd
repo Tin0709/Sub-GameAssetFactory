@@ -31,11 +31,17 @@ func run() -> void:
 			group.set_actions_stuff_animation(actions)
 			for kind in 3:
 				await check_shot(slot, kind, actions)
+				if slot != lab.Weapon.COPPER:
+					await check_cover_timing(slot, kind, true)
+					await check_cover_timing(slot, kind, false)
+				if slot == lab.Weapon.BOW:
+					await check_arrow_order(kind, true)
+					await check_arrow_order(kind, false)
 	await check_cover()
 	lab.free()
 	await physics_frame
 	print("LAB_RANGED_ALERT_END trials=", serial, " failures=", failures)
-	quit(int(not failures.is_empty() or serial != 18))
+	quit(int(not failures.is_empty() or serial != 54))
 
 func ticks(count: int) -> void:
 	for i in count:
@@ -103,6 +109,83 @@ func check_shot(slot: int, kind: int, actions: bool) -> void:
 		failures.append("Wrong investigation duration, motion or alert sound " + label)
 	if seen or (memory - SOURCE).slide(Vector3.UP).length() > 0.02 or z._target_aggressive or z.telegraph_serial > 0:
 		failures.append("Tracked hidden target or stayed alert " + label)
+	z.free()
+	await physics_frame
+
+func check_cover_timing(slot: int, kind: int, hide_in_flight: bool) -> void:
+	# Run across a real sight boundary either before or just after impact.
+	# Only the last unobstructed sample can supersede the launch point.
+	var player = lab.player
+	player.global_position = SOURCE
+	var hz := Engine.physics_ticks_per_second
+	var z := spawn_victim(kind, 9.5 if hide_in_flight else 7.5)
+	var wall := add_wall(lab, SOURCE + Vector3(3.55, 1.5, -1.35), Vector3(6, 3, 0.2), 0.0)
+	cries = 0
+	await ticks(2)
+	serial += 1
+	var start := SOURCE + Vector3.UP * 1.15
+	var dir := start.direction_to(z.combat_center())
+	if slot == lab.Weapon.BOW:
+		lab._bow.reset()
+		lab._bow.fire_arrow(start + dir * 0.6, dir, serial, start, false)
+	else:
+		lab._crossbow.reset()
+		lab._crossbow.fire(start + dir * 0.6, dir, serial, start)
+	var last_clear := SOURCE
+	var contact := -1
+	var hidden := -1
+	for i in hz:
+		if hide_in_flight or contact >= 0:
+			player.global_position.x += 6.0 / hz
+		await physics_frame
+		if z._target_visible:
+			last_clear = player.global_position
+		elif hidden < 0:
+			hidden = i
+		if contact < 0 and z.health < z.max_health:
+			contact = i
+			if not z._target_aggressive:
+				failures.append("Unnoticed hit %d" % serial)
+		if contact >= 0 and hidden >= 0:
+			break
+	var error := last_clear.distance_to(z._last_seen_position)
+	if mini(contact, hidden) < 0 or (hidden < contact) != hide_in_flight or last_clear.distance_to(SOURCE) < 0.25:
+		failures.append("Missing observation or wrong cover timing %d" % serial)
+	elif error > 0.001 or not z._target_aggressive or z._target_visible or cries != int(kind == 2):
+		failures.append("Lost sighting after impact %d" % serial)
+	z.free()
+	wall.free()
+	await physics_frame
+
+func check_arrow_order(kind: int, fast_second: bool) -> void:
+	# Exercise the flight solver directly. Both damage events must land,
+	# but only the more recent launch should determine the search point.
+	lab.player.global_position = SOURCE
+	var z := spawn_victim(kind, 22.0)
+	cries = 0
+	await ticks(10)
+	serial += 1
+	lab._bow.reset()
+	var hz := Engine.physics_ticks_per_second
+	for i in 2:
+		lab.player.global_position = SOURCE + Vector3.RIGHT * (i * 0.6)
+		var origin: Vector3 = lab.player.global_position + Vector3.UP * 1.15
+		var dir := origin.direction_to(z.combat_center())
+		lab._bow.fire_arrow(origin + dir * 0.65, dir, 400 - serial * 2 - i, origin, i == int(fast_second))
+		if i == 0:
+			await ticks(roundi(0.1 * hz))
+	var newest: Vector3 = lab.player.global_position
+	lab.player.global_position.x += 22
+	var first := 0
+	for i in hz:
+		await physics_frame
+		if first == 0 and z.health < z.max_health:
+			first = z.max_health - z.health
+		if z.health == 8:
+			break
+	var error := (z._last_seen_position - newest).slide(Vector3.UP).length()
+	if z.health != 8 or first != 54 or z._target_visible or error > 0.001 or not z._target_aggressive or cries != int(kind == 2):
+		failures.append("Arrow damage, order or alert changed %d" % serial)
 	z.free()
 	await physics_frame
 
