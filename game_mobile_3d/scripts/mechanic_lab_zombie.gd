@@ -423,7 +423,6 @@ static var _baby_capsule: CapsuleShape3D
 # These main-thread queries run synchronously and store no results.
 static var _sight_ray: PhysicsRayQueryParameters3D
 var _lab_path_sweep: PhysicsShapeQueryParameters3D
-var _shortcut_blocker_id := 0
 var _short_leg_peers := PackedInt64Array()
 var _path_floor_body := RID()
 
@@ -1699,28 +1698,13 @@ func _lab_path_end_clear(space: PhysicsDirectSpaceState3D, travel: Vector3) -> b
 	_lab_path_sweep.transform = start
 	return clear
 
-func _shortcut_endpoint_clear(space: PhysicsDirectSpaceState3D, approach: Vector3) -> bool:
-	var endpoint := _lab_path_sweep.transform.translated(approach)
-	if _known_peer_blocks_endpoint(endpoint.origin):
-		return false
-	var start := _lab_path_sweep.transform
-	_lab_path_sweep.transform = endpoint
-	var hits := space.intersect_shape(_lab_path_sweep, 1)
-	_lab_path_sweep.transform = start
-	_shortcut_blocker_id = 0
-	if not hits.is_empty():
-		var peer := hits[0].collider as CharacterBody3D
-		if peer != null and peer.get_script() == get_script() and peer.get_parent() == get_parent():
-			_shortcut_blocker_id = peer.get_instance_id()
-	return hits.is_empty()
+func _direct_approach_clear(space: PhysicsDirectSpaceState3D, approach: Vector3) -> bool:
+	# A peer can release the endpoint without moving its body. Query the
+	# current shapes first so a crowded endpoint still avoids a full cast.
+	return _lab_path_end_clear(space, approach) and _lab_path_fraction(space, approach) >= 1.0 \
+		and not _shortcut_enters_terrain(space, approach)
 
-func _known_peer_blocks_endpoint(center: Vector3) -> bool:
-	if _shortcut_blocker_id == 0:
-		return false
-	var peer := instance_from_id(_shortcut_blocker_id) as CharacterBody3D
-	return _peer_overlaps_probe(peer, center)
-
-func _peer_overlaps_probe(peer: CharacterBody3D, center: Vector3, step := Vector3.ZERO) -> bool:
+func _peer_overlaps_probe(peer: CharacterBody3D, center: Vector3, step: Vector3) -> bool:
 	if peer == null or peer.get_script() != get_script() or peer.get_parent() != get_parent() \
 			or (peer.collision_layer & _lab_path_sweep.collision_mask & LIVING_ZOMBIE_LAYER) == 0:
 		return false
@@ -1739,10 +1723,10 @@ func _peer_overlaps_probe(peer: CharacterBody3D, center: Vector3, step := Vector
 		return false
 	# A sweep ignores initial overlaps. Only reject a route early if the
 	# blocker is separated at the start and penetrates well before 0.6 m.
-	if step != Vector3.ZERO and (offset - step).length_squared() <= (radius + 0.001) ** 2:
+	if (offset - step).length_squared() <= (radius + 0.001) ** 2:
 		return false
-	# Both the direct shortcut and side probes remember a body, not its
-	# collider. Only trust the overlap for the original, enabled capsule.
+	# Only trust the early rejection for the original, enabled capsule
+	# at the tested offset. Otherwise let the full sweep decide.
 	var collider := peer._live_collision as CollisionShape3D
 	return is_instance_valid(collider) and not collider.disabled and collider.get_parent() == peer \
 		and collider.shape == peer._live_capsule and PhysicsServer3D.body_get_shape_count(rid) == 1 \
@@ -1829,9 +1813,7 @@ func _chase_detour_velocity(offset: Vector3, target_distance: float, stop_distan
 				# Chase stops at the approach margin, even if the target's center
 				# has no room for this zombie's capsule.
 				var approach := offset.move_toward(Vector3.ZERO, stop_distance)
-				# Reject a crowded endpoint before spending a sweep on the approach.
-				direct_clear = _shortcut_endpoint_clear(space, approach) and _lab_path_fraction(space, approach) >= 1.0 \
-					and not _shortcut_enters_terrain(space, approach)
+				direct_clear = _direct_approach_clear(space, approach)
 				if not direct_clear and _peer_flank:
 					direct_clear = _can_leave_peer_flank(space, travel, distance, offset, approach, stop_distance)
 				if not direct_clear and distance <= _chase_peer_shortcut_distance \
@@ -1930,8 +1912,7 @@ func _refresh_peer_turn(follow_on: Vector3, offset: Vector3, stop_distance: floa
 		return follow_on
 
 	var approach := offset.move_toward(Vector3.ZERO, stop_distance)
-	if _shortcut_endpoint_clear(space, approach) and _lab_path_fraction(space, approach) >= 1.0 \
-			and not _shortcut_enters_terrain(space, approach):
+	if _direct_approach_clear(space, approach):
 		return Vector3.INF
 	# Motion casts ignore overlap at the start. A new flank must start
 	# clear so it cannot plan through the capsule already touching us.
