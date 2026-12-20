@@ -103,6 +103,13 @@ func run() -> void:
 		await physics_frame
 	attack_key(false)
 	check(baby.health == 0, "A real player attack can hit and kill the Baby Zombie")
+	# Terrain clearance uses the smaller rig's cached dimensions at handoff.
+	check(baby.ragdoll._physical_parts.size() == 6, "Baby handoff includes all six body boxes")
+	for part in baby.ragdoll._physical_parts:
+		var collider := part.body.get_child(0) as CollisionShape3D
+		check(collider != null and collider.transform == Transform3D.IDENTITY
+			and collider.shape is BoxShape3D and (collider.shape as BoxShape3D).size == part.half_size * 2.0,
+			"Baby terrain bounds match the centered collider for " + part.name)
 	var landed := false
 	var peak_gap := 0.0
 	for i in 220:
