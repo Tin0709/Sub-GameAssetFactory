@@ -522,8 +522,8 @@ func run() -> void:
 			shell_surface.set_shader_parameter("cutout", 0.)
 		sun.free()
 		floor_tile.free()
-		# Facing the white background, an unlit black is_cap must replace exactly
-		# the samples removed from the wall_image at both endpoints and halfway.
+		# Facing the white background, an unlit black cap must replace exactly
+		# the samples removed from the wall at both endpoints and halfway.
 		panel.material_override = shell_atlas
 		grid.update_cutaway(feet, camera.position, false)
 		for reveal in [0., .5, 1.]:
@@ -546,7 +546,7 @@ func run() -> void:
 						peak = maxf(peak, absf(pic.get_pixel(x, y).r + wall_image.get_pixel(x, y).r - 1.))
 				cases += 1
 				if not is_finite(mean_wall) or absf(mean_wall - reveal) > .06 or peak > .025:
-					failures.append("Shell is_cap mode %d at %.2f mean_wall %.4f error %.4f" % [mode, reveal, mean_wall, peak])
+					failures.append("Shell cap mode %d at %.2f mean %.4f error %.4f" % [mode, reveal, mean_wall, peak])
 		panel.material_override = door
 		door.set_shader_parameter("cutout", 0.)
 		door.set_shader_parameter("tint", Color.BLACK)
