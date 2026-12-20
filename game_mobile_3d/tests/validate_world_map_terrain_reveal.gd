@@ -238,6 +238,61 @@ func check_doorway(failures: Array[String]) -> void:
 	grid.free()
 
 
+func check_wing_pair(failures: Array[String]) -> void:
+	const Region = preload("res://scripts/roof_reveal_region.gd")
+	var grid := preload("res://scripts/world_map_geometry.gd").new()
+	root.add_child(grid)
+	for y in [0., 4.]:
+		for side in 2:
+			var part := Region.new()
+			part.wing_pair = &"court"
+			part.reveal_whole_section = true
+			part.exterior_wall_width = 1.
+			part.interior = AABB(Vector3(-6. if side == 0 else 0., y, 0.), Vector3(6., 3., 8. if side == 0 else 4.))
+			part.cover = AABB(part.interior.position + Vector3.UP * 3., Vector3(6., 7. - y, part.interior.size.z))
+			grid.roof_regions.append(part)
+	grid._pair_wings()
+	var west := grid.roof_regions[0]
+	var east := grid.roof_regions[1]
+	var unrelated := east.duplicate() as Region
+	for shift in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK * 8.]:
+		unrelated.cover = AABB(east.cover.position + shift, east.cover.size)
+		if grid._can_pair(west, unrelated):
+			failures.append("Rejected gap, overlap or corner joined separate buildings")
+	for hz: int in [30, 60, 120]:
+		var dt := 1. / hz
+		grid._follow_roof(Vector3.ZERO, false, 0.)
+		var p := Vector3(-.1, .001, 2.)
+		for i in hz:
+			p.x = .1 if i % 2 else -.1
+			grid._follow_roof(p, true, dt)
+			var expected := minf(1., (i + 1) * dt / .35)
+			if grid._contact_room != (east if p.x > 0. else west) or grid._sections.size() != 2 \
+					or not is_equal_approx(grid._roof_weight, expected) or grid._lows[1].w != grid._roof_weight:
+				failures.append("Crossing the seam restarted a wing at %d Hz" % hz)
+				break
+		# Ascend through the second wing, then reverse during the handoff.
+		for y in [1., 2., 3., 3.5, 4., 3.5, 3., 2.5]:
+			p.y = y
+			grid._follow_roof(p, true, dt)
+			if not is_equal_approx(grid._roof_weight + grid._outgoing_weight, 1.) \
+					or grid._lows[0].w != grid._lows[1].w or grid._lows[2].w != grid._lows[3].w:
+				failures.append("Both wings must transfer together on stairs")
+		p.y = .001
+		p.z = 3.9
+		grid._follow_roof(p, true, 0.)
+		p.z = 4.16
+		for i in hz:
+			grid._follow_roof(p, true, dt)
+			if not is_equal_approx(grid._roof_weight, maxf(0., 1. - (i + 1) * dt / .35)) \
+					or grid._lows[1].w != grid._roof_weight:
+				failures.append("Both wings must restore together in the courtyard")
+				break
+		if grid._sections.size() != 0 or grid._whole_sections != Vector4.ZERO:
+			failures.append("Courtyard retained a wing after exit")
+	grid.free()
+
+
 func check_roof_threshold(failures: Array[String]) -> void:
 	var grid := preload("res://scripts/world_map_geometry.gd").new()
 	root.add_child(grid)
@@ -773,6 +828,7 @@ func run() -> void:
 	check_alley(failures)
 	check_doorway(failures)
 	check_roof_threshold(failures)
+	check_wing_pair(failures)
 	check_split_level(failures)
 	check_roof_section(failures)
 	check_junction(failures)
