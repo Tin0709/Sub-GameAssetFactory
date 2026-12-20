@@ -836,11 +836,11 @@ func _pair_wings() -> void:
 		if not floors.has(room.wing_pair):
 			floors[room.wing_pair] = {}
 		# A reusable house keeps its own wing names, even in a row of copies.
-		var floor_y := [room.building_id, room.interior.position.y]
+		var level_key := [room.building_id, room.interior.position.y]
 		var levels: Dictionary = floors[room.wing_pair]
-		if not levels.has(floor_y):
-			levels[floor_y] = []
-		levels[floor_y].append(room)
+		if not levels.has(level_key):
+			levels[level_key] = []
+		levels[level_key].append(room)
 	for name_key in floors:
 		for wings: Array in floors[name_key].values():
 			if wings.size() != 2 or not _can_pair(wings[0], wings[1]):

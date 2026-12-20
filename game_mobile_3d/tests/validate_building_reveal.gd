@@ -99,6 +99,13 @@ func run() -> void:
 		check(room.cap_height(house.to_global(Vector3(5.5, 0, .5))) == 2.5 and room.cap_height(house.to_global(Vector3(2, 0, 2.5))) == 7. \
 			and room.cap_height(house.to_global(Vector3(4.5, 0, 3.5))) == 3., "column masks %d" % i)
 		check(room.cover.position == room.cover.position.round() and room.cover.end == room.cover.end.round(), "grid drift %d" % i)
+		var landing := Region.new()
+		landing.interior = upper.interior
+		landing.cover = room.cover
+		landing.building_id = house.get_instance_id()
+		check(grid._linked_storeys(room, landing), "connected floors %d" % i)
+		landing.building_id = buildings[(i + 1) % buildings.size()].get_instance_id()
+		check(not grid._linked_storeys(room, landing), "overhanging neighbour %d" % i)
 		if RenderingServer.get_current_rendering_method() == "gl_compatibility" or DisplayServer.get_name() == "headless":
 			continue
 		grid.shell_meshes.bind(map, grid.roof_regions)
