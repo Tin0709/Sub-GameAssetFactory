@@ -25,7 +25,8 @@ class PulseGroup:
 	var angle: float
 	var age := WISP_LIFE
 	var ends := PackedVector3Array()
-	var actor_paths := PackedVector3Array()
+	var paths := PackedVector3Array()
+	var cover := Plane()
 	var point_blank := 0
 	var contacts := PackedByteArray()
 	var stone_normals := PackedVector3Array()
@@ -51,6 +52,7 @@ class Fleck:
 	var flight_left := 0.0
 	var bounce := 0
 	var floor_y: float
+	var near_cover := false
 
 var _camera: Camera3D
 var _presenter: Node
@@ -204,14 +206,20 @@ func clear() -> void:
 	_ribbons.multimesh.visible_instance_count = 0
 	set_physics_process(false)
 
+static func _clear_cover(point: Vector3, plane: Plane) -> Vector3:
+	if plane.normal == Vector3.ZERO:
+		return point
+	return point + plane.normal * maxf(0.0, 0.085 - plane.distance_to(point))
+
 func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: int, size: float,
-		generation := -1, hull := false, stone_audio := false) -> void:
+		generation := -1, hull := false, stone_audio := false, cover := Plane()) -> void:
 	_launch = null
 	_local_point = local_point
 	_current = (_current + 1) % GROUPS
 	var group := _groups[_current]
 	group.ends.clear()
-	group.actor_paths.clear()
+	group.paths.clear()
+	group.cover = cover
 	group.point_blank = 0
 	group.contacts.clear()
 	group.stone_normals.clear()
@@ -227,6 +235,7 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	var view := _camera.global_basis
 	var zoom := clampf(_camera.size / 13.0, 1.0, 1.6)
 	_flash = Transform3D(view.rotated(view.z, burst_angle).scaled(Vector3.ONE * size * zoom), mount * local_point)
+	_flash.origin = _clear_cover(_flash.origin, cover)
 	group.origin = _flash.origin
 	_pulse.multimesh.visible_instance_count = 1
 	_light_active = true
@@ -241,7 +250,8 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	_debris_active = true
 	_cursor = (_cursor + 1) % LIMIT
 	emitted += 1
-	item.position = mount.origin
+	item.position = _clear_cover(mount.origin, cover)
+	item.near_cover = cover.normal != Vector3.ZERO
 	item.floor_y = ground + 0.04
 	item.age = 0.0
 	item.flight_left = EXTRA_FLIGHT
@@ -256,11 +266,11 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	var drift := side.cross(Vector3.UP)
 	item.velocity = side * (2.5 + 0.5 * cos(burst_angle)) + drift * sin(burst_angle) + Vector3.UP * 2.8
 
-func trail(end: Vector3, contact: bool, stone_normal := Vector3.ZERO, actor_path := Vector3.ZERO) -> void:
+func trail(end: Vector3, contact: bool, stone_normal := Vector3.ZERO, path := Vector3.ZERO) -> void:
 	var group := _groups[_current]
 	if group.ends.size() < _capacity:
 		group.ends.append(end)
-		group.actor_paths.append(actor_path)
+		group.paths.append(path)
 		group.contacts.append(int(contact))
 		group.glint_gain.append(1.0)
 		if contact and group.fans < STONE_FANS and stone_normal.is_normalized():
@@ -413,24 +423,24 @@ func _align_launch(center: Vector3) -> void:
 	item.position = next
 
 func _update_light() -> void:
+	var latest := _groups[_current]
 	# Only the flash follows the interpolated pose. Wisps and dashes stay in world space.
 	if _presenter.display_meshes.size() > _mesh_index:
 		var displayed: Transform3D = _presenter.display_meshes[_mesh_index]
-		_flash.origin = displayed * _local_point
+		_flash.origin = _clear_cover(displayed * _local_point, latest.cover)
 		if _launch != null:
-			_align_launch(displayed.origin)
-	var latest := _groups[_current]
+			_align_launch(_clear_cover(displayed.origin, latest.cover))
 	if latest.age == 0.0:
 		latest.origin = _flash.origin
 		# Decide once per pellet. Never send a ribbon backwards through a
 		# close target, even if the recoil pose changes on the next frame.
 		for i in latest.ends.size():
-			var ray := latest.actor_paths[i]
-			if ray != Vector3.ZERO and (latest.ends[i] - latest.origin).dot(ray) < 0.15:
+			var ray := latest.paths[i]
+			if latest.contacts[i] and ray != Vector3.ZERO and (latest.ends[i] - latest.origin).dot(ray) < 0.15:
 				latest.point_blank |= 1 << i
 	if latest.point_blank != 0 and latest.point_blank == (1 << latest.ends.size()) - 1:
 		# The muzzle would flash and smoke on the far side of the target.
-		latest.origin = latest.ends[0]
+		latest.origin = _clear_cover(latest.ends[0], latest.cover)
 		_flash.origin = latest.origin
 	_pending_contact = false
 	# Keep the bright tip legible when zoomed out. Limit expansion on small targets.
@@ -466,7 +476,7 @@ func _draw_wisps() -> void:
 		for i in 3:
 			var angle := wisp.angle + i * 2.4
 			var drift := Vector3(cos(angle), 1.1 + 0.58 * i, sin(angle))
-			var center := wisp.origin + drift * (0.04 + t * 0.18)
+			var center := _clear_cover(wisp.origin + drift * (0.04 + t * 0.18), wisp.cover)
 			var size := (0.09 + 0.15 * t) * (1.0 - 0.12 * i)
 			var axes := Basis(Vector3.UP, angle + 0.3 * t).scaled(Vector3.ONE * size)
 			_smoke.multimesh.set_instance_transform(count, Transform3D(axes, center))
@@ -539,7 +549,7 @@ func _advance(item: Fleck, delta: float) -> void:
 	var next := item.position + item.velocity * delta
 	# Light mode keeps the cheap plane on open ground. Sweep only the
 	# segments that could enter a wall or land on an elevated tread.
-	if _debris_mode == 1 or (not _arena_bounds.is_empty() and _crosses_fixture(item.position, next)):
+	if _debris_mode == 1 or item.near_cover or (not _arena_bounds.is_empty() and _crosses_fixture(item.position, next)):
 		_collision_ray.from = item.position
 		_collision_ray.to = next
 		var hit := get_world_3d().direct_space_state.intersect_ray(_collision_ray)

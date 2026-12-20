@@ -409,15 +409,22 @@ func _fire(actor) -> void:
 		spread = stats.spread.aim
 	var count := int(stats.rays)
 	var space := get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(start, start + direction * REACH, 1 | 4, [actor.get_rid()])
+	# The barrel can clip a corner even when the centre ray clears it.
+	# Probe its reach once per trigger, independently of pellet damage.
+	var tip := mount.to_global(profile.tip)
+	var query := PhysicsRayQueryParameters3D.create(start, tip, 1, [actor.get_rid()])
+	var cover := space.intersect_ray(query)
+	var plane := Plane()
+	if not cover.is_empty():
+		plane = Plane(cover.normal, cover.position)
+	query.collision_mask = 1 | 4
 	query.hit_from_inside = true
 	_sound("shoot", start, -11.0)
-	var tip := mount.to_global(profile.tip)
 	# The arena base stays at Y=0 even when firing from a ledge.
 	fx.burst(mount.global_transform, profile.tip, 0.0,
 		shots, DEATH_MOTION[_selected].x * 0.84,
 		_audio.playback_generation if _audio.enabled else -1, count > 1,
-		_audio.field_stone_active)
+		_audio.field_stone_active, plane)
 	# Sample the full fan before hit reactions change the collision scene.
 	# One contact, popup and impulse per zombie, with one audio accent per shot.
 	var contacts := {}
@@ -434,13 +441,10 @@ func _fire(actor) -> void:
 			contacts[id].total += Field.damage_at(stats, start.distance_to(end)) / count
 		# A close target can be inside the barrel's reach. Keep its contact
 		# and let the first displayed muzzle determine whether a dash fits.
-		if hit.get("collider") is CharacterBody3D:
-			fx.trail(end, true, Vector3.ZERO, path)
-		elif (end - tip).dot(path) > 0.0:
-			var stone_normal := Vector3.ZERO
-			if hit.get("collider") is StaticBody3D and (hit.collider != _arena_floor or _arena_floor.get_parent()._floor_surface == "stone"):
-				stone_normal = hit.normal
-			fx.trail(end, not hit.is_empty(), stone_normal)
+		var stone_normal := Vector3.ZERO
+		if hit.get("collider") is StaticBody3D and (hit.collider != _arena_floor or _arena_floor.get_parent()._floor_surface == "stone"):
+			stone_normal = hit.normal
+		fx.trail(end, not hit.is_empty(), stone_normal, path)
 	var sounded := false
 	for id in contacts:
 		var contact: Dictionary = contacts[id]
