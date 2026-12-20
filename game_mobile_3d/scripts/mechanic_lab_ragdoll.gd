@@ -1079,11 +1079,11 @@ func _recover_ordinary_shoulder_entry() -> void:
 func _test_free_anchor_motion(part: PhysicalPart, pose: Transform3D, motion: Vector3) -> bool:
 	if _anchor_terrain_bounds.is_empty() or part.body.collision_mask != HANDOFF_TERRAIN_MASK:
 		return _test_projection_motion(part.body, pose, motion)
-	# The body box stays inside its bounding sphere throughout this sweep.
-	var end := pose.origin + motion
-	var low := pose.origin.min(end)
-	var high := pose.origin.max(end)
-	var sweep := AABB(low, high - low).grow(part.radius)
+	# Anchor projection translates a centered box without rotating it.
+	# Sweep its current world extents, retaining the solver margin.
+	var bounds := pose * AABB(-part.half_size, part.half_size * 2.0)
+	var sweep := AABB(bounds.position + motion.min(Vector3.ZERO),
+		bounds.size + motion.abs()).grow(PROJECTION_COLLISION_MARGIN)
 	for obstacle in _anchor_terrain_bounds:
 		if sweep.intersects(obstacle):
 			return _test_projection_motion(part.body, pose, motion)

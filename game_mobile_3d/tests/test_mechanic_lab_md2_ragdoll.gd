@@ -18,6 +18,38 @@ func ticks(count: int) -> void:
 	for i in count:
 		await physics_frame
 
+class AnchorProbe extends "res://scripts/mechanic_lab_ragdoll.gd":
+	# True means the broad phase asked for an exact sweep.
+	func _test_projection_motion(_body: PhysicalBone3D, _start: Transform3D, _motion: Vector3,
+			_excluded_floor := RID()) -> bool:
+		return true
+
+
+func check_anchor_sweep(rig: ZOMBIE.Ragdoll) -> void:
+	var probe := AnchorProbe.new()
+	var arm: ZOMBIE.Ragdoll.PhysicalPart
+	for part in rig._physical_parts:
+		var shape := part.body.get_child(0) as CollisionShape3D
+		check(shape.transform == Transform3D.IDENTITY and (shape.shape as BoxShape3D).size == 2.0 * part.half_size,
+			"Anchor bounds match the centered body box for " + part.name)
+		if part.name == "Arm.L":
+			arm = part
+	var pose := Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(0, 0.3, 0))
+	var drift := Vector3.RIGHT * 0.05
+	check(probe._test_free_anchor_motion(arm, pose, drift), "Unknown terrain needs a native sweep")
+	probe._anchor_terrain_bounds.append(AABB(Vector3(-5, -1, -5), Vector3(10, 1, 10)))
+	check(not probe._test_free_anchor_motion(arm, pose, drift), "A horizontal arm clears the floor")
+	check(probe._test_free_anchor_motion(arm, Transform3D(Basis.IDENTITY, pose.origin), drift),
+		"The same arm turned upright already touches the floor")
+	check(probe._test_free_anchor_motion(arm, pose, Vector3.DOWN * 0.1745),
+		"Keep the native sweep within its millimetre margin")
+	probe._anchor_terrain_bounds.append(AABB(Vector3(-0.6, 0, -1), Vector3(0.05, 2, 2)))
+	check(probe._test_free_anchor_motion(arm, pose, Vector3.LEFT * 1.2),
+		"A sweep across a thin wall tests the whole path even with two clear endpoints")
+	check(not probe._test_free_anchor_motion(arm, pose, drift), "Moving away still clears both surfaces")
+	probe.free()
+
+
 func check_wall_clearance() -> void:
 	var rig := ZOMBIE.Ragdoll.new()
 	check(not rig._clear_of_lab_walls(Vector3.ZERO), "Unknown terrain keeps all wall checks")
@@ -86,6 +118,7 @@ func run() -> void:
 	var head_box := zombie.ragdoll.bodies.Head.get_child(0).shape as BoxShape3D
 	check(head_box.size.is_equal_approx(Vector3(0.5, 0.5, 0.5)), "Neck collider uses the source box dimensions")
 	check_wall_clearance()
+	check_anchor_sweep(zombie.ragdoll)
 	check_head_clearance(head_box.size)
 	var head: PhysicalBone3D = zombie.ragdoll.bodies.Head
 	var arm: PhysicalBone3D = zombie.ragdoll.bodies["Arm.L"]
