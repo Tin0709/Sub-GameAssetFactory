@@ -77,6 +77,16 @@ func run() -> void:
 		check(z.health == (9 if damage == 3 else 0), "reaction HP")
 		check(z._mesh.mesh == original, "same skinned model on hit and death")
 	check(audio._next_choice.has(&"mossy_death") and audio._next_choice.has(&"mossy_hurt"), "reaction routing")
+	# Direct feedback can arrive before this tick's presentation pose.
+	var pose_frame: int = lab._combat_pose_frame
+	lab._combat_pose_frame = -1
+	for lethal in [false, true]:
+		lab._on_melee_contact_visual(z, z.combat_center(), 501, {"remaining": 0 if lethal else 2})
+		var batch = audio._reaction_deaths if lethal else audio._reaction_hurts
+		check(not batch.groups.is_empty() and batch.groups.back() == (&"mossy_death" if lethal else &"mossy_hurt"),
+			"Mossy keeps its voice before pose presentation")
+		batch.clear()
+	lab._combat_pose_frame = pose_frame
 	await ticks(18)
 	check(z.ragdoll != null and z.health == 0, "ragdoll handoff")
 	lab.reset_player()

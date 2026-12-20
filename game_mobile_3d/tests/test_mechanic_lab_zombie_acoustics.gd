@@ -112,6 +112,42 @@ func check_next_tick() -> void:
 		var replaced := audio._play(&"death", next + Vector3.UP, Sound.DEATH_GAIN_DB, frame)
 		check((replaced != null) == entering, "next tick reaction favors audibility, clear incoming=" + str(entering))
 
+func check_reaction_bursts() -> void:
+	var first := Sound.REACTION_POOL * Sound.VOICES_PER_POOL
+	var near := OPEN + Vector3.UP
+	for split in [false, true]:
+		for baby in [false, true]:
+			audio.reset()
+			audio.zombie_attack(near, false)
+			for i in 100:
+				audio.zombie_reaction(near + Vector3.LEFT * (i * 0.01), false, baby)
+				if split and i < 2:
+					audio.flush_zombie_combat_cues()
+			audio.flush_zombie_combat_cues()
+			var voices := audio.mob_sound._solo_reactions
+			check(voices.size() == 3, "Only admitted reactions share gain")
+			var target := Sound.HURT_GAIN_DB + Sound.REACTION_HEADROOM_DB - linear_to_db(sqrt(5.0 if baby else 3.0))
+			for v in voices:
+				check(v.playing and absf(v.volume_db - target) < 0.01 and v.max_db == v.volume_db,
+					"Overlapping hurt mix split=%s baby=%s" % [split, baby])
+			var warning := audio._voices[Sound.ATTACK_POOL * Sound.VOICES_PER_POOL]
+			check(warning.playing and warning.volume_db == Sound.ZOMBIE_WINDUP_GAIN_DB,
+				"Crowd reaction gain never applies to attack warnings")
+	audio.reset()
+	audio.zombie_reaction(near, true)
+	audio.zombie_reaction(HIDDEN + Vector3.UP, true)
+	audio.zombie_reaction(near + Vector3.RIGHT * 22, true)
+	audio.flush_zombie_combat_cues()
+	check(audio._voices[first].volume_db == Sound.DEATH_GAIN_DB, "Distant or covered peers leave the clear death intact")
+	var hidden := audio._voices[first + 1]
+	check(hidden.attenuation_filter_db < 0.0, "Covered reaction keeps its filter")
+	audio._start_spatial_voice(hidden, audio._groups[&"hit"][0], near, -9.0)
+	check(not audio.mob_sound._solo_reactions.has(hidden) and hidden.volume_db == -9.0,
+		"Reused voice leaves the reaction mix")
+	audio.reset()
+	check(audio.mob_sound._solo_reactions.is_empty() and audio.mob_sound._reaction_start_us.is_empty(),
+		"Reaction history cleared")
+
 func check_step_range() -> void:
 	var ear := audio.zombie_listener.global_position
 	var first := Sound.STEP_POOL * Sound.VOICES_PER_POOL
@@ -323,6 +359,7 @@ func run() -> void:
 	check_crowd_ranking()
 	check_priority()
 	check_next_tick()
+	check_reaction_bursts()
 	check_step_range()
 	await check_step_bursts()
 	await check_step_priority()
