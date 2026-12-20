@@ -1501,7 +1501,7 @@ func sample(delta: float, held_pose := false) -> void:
 			* _sample_body_offsets[i])
 	sample_count += 1
 
-func restore_prior_stride(player: AnimationPlayer, phase: float, world: Transform3D, step: float) -> void:
+func restore_prior_loop_pose(player: AnimationPlayer, phase: float, world: Transform3D, step: float) -> void:
 	# Reconstruct just the missing penultimate pose on a lethal hit. Averaging
 	# over an entire offscreen batch changes the spin at a stride reversal.
 	_flush_crowd_poses()

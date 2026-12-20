@@ -346,11 +346,11 @@ var _release_stride_left := 0.0
 var _background_outside_view := false
 var _background_pose_seconds := 0.0
 var _background_sample_seconds := 0.0
-var _stride_blend_left := 0.0
-var _prior_stride_clip := &""
-var _prior_stride_phase := 0.0
-var _prior_stride_world := Transform3D.IDENTITY
-var _prior_stride_step := 0.0
+var _loop_blend_left := 0.0
+var _prior_loop_clip := &""
+var _prior_loop_phase := 0.0
+var _prior_loop_world := Transform3D.IDENTITY
+var _prior_loop_step := 0.0
 var _idle_audio_index := 0
 var _idle_audio_phase := 0.0
 var _idle_audio_period := 0.0
@@ -789,13 +789,12 @@ func _physics_process(delta: float) -> void:
 	var current_clip := animation.current_animation
 	# Keep the last physics tick's root and clip clock before AI turns or
 	# moves us. The camera may already have presented this deferred pose.
-	_prior_stride_clip = &""
-	if _background_sample_seconds > 0.0 and _target_aggressive and _stride_blend_left <= 0.0 \
-			and current_clip in WALK_STEP_NOTIFIES:
-		_prior_stride_clip = current_clip
-		_prior_stride_world = ragdoll.skeleton.global_transform
-		_prior_stride_phase = animation.current_animation_position + _background_pose_seconds
-		_prior_stride_step = delta
+	_prior_loop_clip = &""
+	if _background_sample_seconds > 0.0 and _loop_blend_left <= 0.0 and _is_background_loop(current_clip, false):
+		_prior_loop_clip = current_clip
+		_prior_loop_world = ragdoll.skeleton.global_transform
+		_prior_loop_phase = animation.current_animation_position + _background_pose_seconds
+		_prior_loop_step = delta
 	_gait_requested = false
 	if in_lab:
 		_update_target_sight(delta, sample_ai, position_now, current_clip)
@@ -1037,8 +1036,6 @@ func flush_lab_background_pose() -> bool:
 	if elapsed == 0.0:
 		return false
 	animation.advance(elapsed)
-	if _idle_audio_period > 0.0 and _living_state(animation.current_animation) == IDLE:
-		_idle_audio_phase = fposmod(_idle_audio_phase + elapsed, _idle_audio_period)
 	return true
 
 func _recover_crowd_floor(planted: bool) -> void:
@@ -1270,17 +1267,25 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 				# a short final step and the lower speed along oblique walls.
 				var speed := CHASE_SPEED if clip == Gait.RUN else LAB_ROAM_SPEED
 				delta *= clampf(motion.dot(global_basis.z) / speed, 0.0, 1.0)
+		# Run the MD2 idle clock once per physics tick. A camera reveal only
+		# presents the pose and must not consume or delay an idle cue.
+		var play_idle := state == IDLE and idle_audio.has_connections() \
+			and not (_standing_while_blocked and _target_aggressive)
+		if play_idle and _idle_audio_period > 0.0:
+			var before_idle := _idle_audio_phase
+			_idle_audio_phase = fposmod(before_idle + delta, _idle_audio_period)
+			_emit_idle_audio(before_idle, _idle_audio_phase)
 		# A single clip phase cannot reproduce an active blend at death.
-		var offscreen_pursuit := in_lab and delta > 0.0 and _stride_blend_left <= 0.0 \
+		var offscreen_pursuit := in_lab and delta > 0.0 and _loop_blend_left <= 0.0 \
 			and (source_stride or clip == _walk_clip) \
 			and _can_defer_offscreen_pursuit()
-		if delta > 0.0 and (offscreen_pursuit or _background_outside_view) and is_on_floor() \
+		if delta > 0.0 and _loop_blend_left <= 0.0 and (offscreen_pursuit or _background_outside_view) and is_on_floor() \
 				and _actions_landing_time < 0.0 and _knockback.is_zero_approx() and _knockback_control_left <= 0.0 \
-				and (offscreen_pursuit or _is_background_loop(clip, false)):
-			# A pursuit pose can wait, but its next source footfall still needs
-			# the current tick's contact position for audio and dust.
-			if not _background_pose_tick() and (not offscreen_pursuit or not step_audio.has_connections() \
-					or not _pursuit_step_due(clip, delta + _background_pose_seconds)):
+				and (offscreen_pursuit or (_is_background_loop(clip, false) and animation.get_playing_speed() == 1.0)):
+			# Patrol and pursuit both need the contact pose on the actual
+			# footfall tick, even if the camera moves before the next batch.
+			if not _background_pose_tick() and (not play_steps \
+					or not _walk_step_due(clip, delta + _background_pose_seconds)):
 				if _background_pose_seconds == 0.0:
 					get_parent().defer_zombie_pose(self)
 				_background_pose_seconds += delta
@@ -1288,8 +1293,6 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 			delta += _take_background_pose_time()
 		elif _background_pose_seconds > 0.0:
 			flush_lab_background_pose()
-		var play_idle := state == IDLE and idle_audio.has_connections() \
-			and not (_standing_while_blocked and _target_aggressive)
 		var clip_drives_audio := play_steps or (play_idle and _idle_audio_period <= 0.0)
 		var previous_phase := animation.current_animation_position if clip_drives_audio else 0.0
 		var held_pose := false
@@ -1304,18 +1307,12 @@ func _advance_animation(delta: float, travel: Vector3, in_lab := false) -> bool:
 		else:
 			_stationary_gait_phase = -1.0
 			animation.advance(delta)
-			if _stride_blend_left > 0.0:
-				_stride_blend_left -= delta
+			if _loop_blend_left > 0.0:
+				_loop_blend_left -= delta
 		if play_steps:
 			_emit_walk_step(clip, previous_phase)
-		elif play_idle:
-			if _idle_audio_period > 0.0:
-				# Follow the MD2 idle duration for this rig through visual style changes.
-				previous_phase = _idle_audio_phase
-				_idle_audio_phase = fposmod(previous_phase + delta, _idle_audio_period)
-				_emit_idle_audio(previous_phase, _idle_audio_phase)
-			else:
-				_emit_idle_audio(previous_phase, animation.current_animation_position)
+		elif play_idle and _idle_audio_period <= 0.0:
+			_emit_idle_audio(previous_phase, animation.current_animation_position)
 		return held_pose
 	_stationary_gait_phase = -1.0
 	flush_lab_background_pose()
@@ -1354,7 +1351,7 @@ func _can_defer_offscreen_pursuit() -> bool:
 		and global_position.distance_squared_to(target.global_position) > LAB_OFFSCREEN_PURSUIT_DISTANCE_SQUARED \
 		and get_parent().lab_zombie_outside_view(self) and animation.get_playing_speed() == 1.0
 
-func _pursuit_step_due(clip: StringName, elapsed: float) -> bool:
+func _walk_step_due(clip: StringName, elapsed: float) -> bool:
 	var phase := animation.current_animation_position
 	var end := phase + elapsed + 0.000001
 	# Let AnimationPlayer resolve the loop boundary on its own tick.
@@ -1362,7 +1359,7 @@ func _pursuit_step_due(clip: StringName, elapsed: float) -> bool:
 		return true
 	# MD2 contacts occur once per clip, unlike the repeated A&S strides.
 	# Wake on the contact tick so even a camera reveal cannot swallow it.
-	if clip == _walk_clip:
+	if clip != ActionsStuff.MOVE and clip != ActionsStuff.PURSUIT:
 		var keys: Array = BABY_STEP_CONTACTS if is_baby else WALK_STEP_NOTIFIES[clip]
 		for key: Vector3 in keys:
 			if phase < key.x and key.x <= end:
@@ -2768,8 +2765,8 @@ func _play_transition(clip: StringName, blend: float, speed := 1.0) -> void:
 	if animation.current_animation == ActionsStuff.ALERT_SETTLED:
 		_swap_alert_loop(ActionsStuff.ALERT)
 	_alert_blend_left = 0.25 if clip == ActionsStuff.ALERT and _standing_while_blocked else INF
-	_stride_blend_left = blend if clip in WALK_STEP_NOTIFIES else 0.0
-	_prior_stride_clip = &""
+	_loop_blend_left = blend if _is_background_loop(clip, false) else 0.0
+	_prior_loop_clip = &""
 	animation.play(clip, blend, speed)
 
 func _play_loop(clip: StringName) -> void:
@@ -3030,8 +3027,8 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 		if flash_peak > 0.0:
 			show_hit_flash(flash_peak)
 	if health <= 0:
-		if _prior_stride_clip != &"" and animation.current_animation == _prior_stride_clip:
-			ragdoll.restore_prior_stride(animation, _prior_stride_phase, _prior_stride_world, _prior_stride_step)
+		if _prior_loop_clip != &"" and animation.current_animation == _prior_loop_clip:
+			ragdoll.restore_prior_loop_pose(animation, _prior_loop_phase, _prior_loop_world, _prior_loop_step)
 		_death_direction = direction
 		_death_strength = knockback_strength
 		_death_strike = death_strike
