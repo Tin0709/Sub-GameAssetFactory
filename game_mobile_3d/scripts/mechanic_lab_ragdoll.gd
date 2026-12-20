@@ -270,6 +270,7 @@ var _stagger_roll_brace_wall := RID()
 var _stagger_roll_brace_normal := Vector3.ZERO
 var use_ground_roll_recovery := false
 var release_sabre_wall_brace := false
+var sabre_wall_slipped := false
 var floor_landing_confirmed := false
 var _stagger_wall_arm_poses: Dictionary[String, Transform3D]
 var sweep_baby_attack_handoff := false
@@ -313,6 +314,7 @@ func begin(profile: Resource, direction: Vector3, location: String, distance: fl
 	floor_landing_confirmed = false
 	_stagger_wall_arm_poses.clear()
 	_restore_stagger_slip_friction()
+	sabre_wall_slipped = false
 	_stagger_slip_friction_restored_frame = -1
 	_stagger_support_frame = -2
 	_stagger_roll_contact_frame = -2
@@ -737,6 +739,7 @@ func _check_sabre_wall_support(floor: Node, height: float, step: float) -> void:
 		return
 	for name: String in ["Arm.L", "Arm.R", "Leg.L", "Leg.R"]:
 		_stagger_slip_original_friction[name] = bodies[name].friction
+	sabre_wall_slipped = true
 	_advance_sabre_release(step)
 
 

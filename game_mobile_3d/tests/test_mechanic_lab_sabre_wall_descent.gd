@@ -83,7 +83,8 @@ func check_sabre_sliding_down_one_wall() -> void:
 	lab.free()
 
 
-func check_sabre_braced_finisher() -> void:
+func check_sabre_braced_finisher(clip: StringName, point: Vector3, direction: Vector3,
+		yaw: float, phase: float, death_seed: int) -> void:
 	var lab = preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -91,18 +92,12 @@ func check_sabre_braced_finisher() -> void:
 	lab.player.scripted_input = true
 	await ticks(12)
 	check(lab._select_arena_layout(2), "The Sabre brace fixture needs the stone corner")
-	# Reproduce the walking pose from the corner matrix at the default 60 Hz.
-	var point := Vector3(-2.852384567261, 0.01, -3.384919166565)
-	var direction := Vector3(-0.253508865833, 0, -0.967333078384)
-	var yaw := 1.204375028610
-	var phase := 0.960278630257
 	var group = lab.get_node("Zombies")
 	group._spawn_at(point, lab.player.global_position, lab.player, lab.get_node("CombatEffects"), false)
 	var zombie = group.get_child(0)
 	zombie.set_physics_process(false)
 	zombie.rotation.y = yaw
 	zombie.reset_physics_interpolation()
-	var clip: StringName = Zombie.WALK_CLIPS[2]
 	zombie.animation.stop()
 	zombie.ragdoll.skeleton.reset_bone_poses()
 	zombie.animation.play(clip, 0.0)
@@ -110,7 +105,7 @@ func check_sabre_braced_finisher() -> void:
 	zombie.animation.seek(phase * zombie.animation.get_animation(clip).length, true)
 	zombie.ragdoll.sample(1.0 / 60.0)
 	zombie.ragdoll.sample(1.0 / 60.0)
-	zombie._death_rng.seed = 445
+	zombie._death_rng.seed = death_seed
 	await physics_frame
 	zombie.take_hit(100, direction, Vector2.ZERO, 0.0, 800.0, Zombie.DeathStrike.SABRE_FINISHER)
 	zombie.set_physics_process(true)
@@ -120,6 +115,8 @@ func check_sabre_braced_finisher() -> void:
 	var grip: float = zombie.ragdoll.bodies["Leg.L"].friction
 	var released := -1
 	var landed := false
+	var previous := Vector2.ZERO
+	var drift := 0.0
 	for tick in 71:
 		await physics_frame
 		if not zombie.ragdoll.running:
@@ -132,9 +129,16 @@ func check_sabre_braced_finisher() -> void:
 		if tick >= 22:
 			gap = maxf(gap, zombie.ragdoll.max_anchor_error())
 			overlap = maxf(overlap, -zombie.ragdoll.minimum_corner_y())
-		height = zombie.ragdoll.bodies.Chest.global_position.y
+		var chest: Vector3 = zombie.ragdoll.bodies.Chest.global_position
+		height = chest.y
+		var horizontal := Vector2(chest.x, chest.z)
+		if tick >= 64:
+			drift += previous.distance_to(horizontal)
+		previous = horizontal
 		landed = zombie._corpse_landed
-	print("SABRE_BRACE height=", height, " released=", released, " gap=", gap, " overlap=", overlap, " landed=", landed)
+	print("SABRE_BRACE clip=", clip, " height=", height, " released=", released,
+		" gap=", gap, " overlap=", overlap, " landed=", landed, " drift=", drift)
+	check(drift < 0.13, "The low torso slows down before the short fade")
 	check(released >= 22 and released <= 42, "Release only after sustained support and before the fade")
 	check(landed and height < 0.50, "The torso tips off the wall before despawn")
 	check(gap < 0.08 and overlap < 0.013, "The fall preserves the anchors and floor clearance")
@@ -144,5 +148,11 @@ func check_sabre_braced_finisher() -> void:
 
 func run() -> void:
 	await check_sabre_sliding_down_one_wall()
-	await check_sabre_braced_finisher()
+	# Recorded walking and pursuit poses from the 60 Hz corner sweep.
+	await check_sabre_braced_finisher(Zombie.WALK_CLIPS[2],
+		Vector3(-2.852384567261, 0.01, -3.384919166565), Vector3(-0.253508865833, 0, -0.967333078384),
+		1.204375028610, 0.960278630257, 445)
+	await check_sabre_braced_finisher(Zombie.ActionsStuff.PURSUIT,
+		Vector3(-2.684775829315, 0.01, -3.718498706818), Vector3(-0.241906940937, 0, -0.970299482346),
+		-1.351168394089, 0.004431301728, 507)
 	quit(0 if failures.is_empty() else 1)

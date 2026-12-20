@@ -118,6 +118,8 @@ const DEATH_LANDING_ANGULAR_DAMP := 4.0
 const DEATH_SUPPORTED_ANGULAR_DAMP := 12.0
 const SABRE_LATE_ROLL_ANGULAR_DAMP := 6.0
 const SABRE_GROUNDED_SLIDE_DRAG := 4.0
+const SABRE_WALL_SLIDE_DRAG := 26.0
+const SABRE_WALL_SLIDE_MIN_SPEED := 0.5
 const SABRE_ROLL_BLEND_END := 0.35
 const SABRE_LOW_ROLL_MAX_AXIS_Y := 0.45
 const SABRE_BRACE_MIN_AGE := 0.82
@@ -3405,6 +3407,10 @@ func _update_landing_forces(delta: float, sabre_finisher: bool, supported: bool,
 		var drag := smoothstep(0.78, 1.00, _corpse_age) * (1.0 - smoothstep(0.9, 2.0, motion.linear))
 		if drag > 0.0:
 			_resist_grounded_slide(drag * SABRE_GROUNDED_SLIDE_DRAG)
+	elif flat_sabre_finisher and ragdoll.sabre_wall_slipped and motion.core_supports > 0:
+		# After slipping off a wall, wait for the torso or head to bear weight.
+		# A fast swinging limb alone must not brake the entire body.
+		_resist_grounded_slide(SABRE_WALL_SLIDE_DRAG, SABRE_WALL_SLIDE_MIN_SPEED)
 	var wall_gravity := _update_wall_brace(delta, motion)
 	# A slow corpse propped on its upper body can take seconds for its
 	# feet to come down. Restore some flight gravity until it rolls off.
@@ -3549,7 +3555,7 @@ func _suspended_chest_weight() -> float:
 	var floor_top := _corpse_floor.global_position.y + floor_box.size.y * 0.5
 	return smoothstep(DEATH_FLOOR_CONTACT_MARGIN, 0.10, chest_bottom - floor_top)
 
-func _resist_grounded_slide(drag: float) -> void:
+func _resist_grounded_slide(drag: float, min_speed := 0.0) -> void:
 	# A uniform horizontal acceleration opposes whole-body drift. Leave
 	# the downward motion and the relative motion at each joint to the solver.
 	var momentum := Vector3.ZERO
@@ -3558,6 +3564,8 @@ func _resist_grounded_slide(drag: float) -> void:
 		momentum += body.linear_velocity * body.mass
 		mass += body.mass
 	momentum.y = 0.0
+	if min_speed > 0.0:
+		drag *= smoothstep(min_speed, min_speed + 1.0, momentum.length() / mass)
 	var acceleration := -momentum * (drag / mass)
 	if acceleration.length_squared() <= 0.0001:
 		return
