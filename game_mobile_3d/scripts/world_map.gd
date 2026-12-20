@@ -31,6 +31,9 @@ const CanopyPlayerCue = preload("res://scripts/world_map_canopy_player_cue.gd")
 ## Use the local Overworld rig and skin picker on an imported map in the editor.
 ## Exported builds and device reviews always retain the portable controller.
 @export var preview_overworld_player := false
+## Hide isolated flat spans on four posts when entering or walking behind them.
+## Explicit roof regions take precedence. Applies to imported Mobile layouts.
+@export var auto_reveal_open_spans := true
 ## Optional per-floor roof masks. First matching interior wins.
 @export var roof_reveal_regions: Array[RoofRevealRegion] = []
 ## Imported tree crowns in world metres. Leaf block centres inside these
@@ -269,7 +272,7 @@ func _ready() -> void:
 	geometry.roof_regions = BuildingReveal.collect(self, roof_reveal_regions)
 	if _uses_portable_biome():
 		geometry.tree_canopy_regions = tree_canopy_regions
-	geometry.build(runtime, batch_sparse_vegetation)
+	geometry.build(runtime, batch_sparse_vegetation, batch_sparse_vegetation and auto_reveal_open_spans)
 	geometry.shell_meshes.bind(self, geometry.roof_regions)
 	if not geometry.build_errors.is_empty():
 		abort_map("World Map asset/geometry error: "+str(geometry.build_errors));return
@@ -671,7 +674,8 @@ func refresh_terrain_cutaway(focus: Vector3, delta: float = 0., airborne: bool =
 		lead = (player.velocity / CUTAWAY_BLEND_SPEED).limit_length(1.)
 	var wanted: float = geometry.cutaway_visibility(focus, camera, lead) if view_mode == "gameplay" else 0.
 	_cutaway_visibility = move_toward(_cutaway_visibility, wanted, delta * CUTAWAY_BLEND_SPEED) if delta > 0. else wanted
-	geometry.update_cutaway(focus, camera.global_position, view_mode == "gameplay", _cutaway_visibility, delta, airborne)
+	geometry.update_cutaway(focus, camera.global_position, view_mode == "gameplay", _cutaway_visibility, delta, airborne,
+		camera.global_basis.z if camera.projection == Camera3D.PROJECTION_ORTHOGONAL else Vector3.ZERO)
 	if biome_controller != null and geometry.has_imported_leaf_blocks():
 		biome_controller.follow_leaf_opening(focus, camera)
 

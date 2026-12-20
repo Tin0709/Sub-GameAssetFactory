@@ -42,7 +42,10 @@ var _cutaway_chunks: Array[Dictionary] = []
 var _active_cutaway_chunks: Array[Dictionary] = []
 
 
-func build(runtime: Dictionary, batch_sparse_vegetation: bool = false) -> void:
+const OpenSpans := preload("res://scripts/world_map_open_spans.gd")
+var _open_spans: Array[RoofRevealRegion] = []
+
+func build(runtime: Dictionary, batch_sparse_vegetation: bool = false, detect_spans := false) -> void:
 	_clear_geometry()
 	_pair_wings()
 	_palette = runtime.get("palette", [])
@@ -104,6 +107,11 @@ func build(runtime: Dictionary, batch_sparse_vegetation: bool = false) -> void:
 			_cache_leaf(kind)
 	if not build_errors.is_empty():
 		return
+	if detect_spans and global_basis.is_equal_approx(Basis.IDENTITY):
+		_open_spans = OpenSpans.detect(cells, _occupied_halves, _leaf_halves, to_global(_offset), roof_regions)
+		if not _open_spans.is_empty():
+			roof_regions = roof_regions.duplicate()
+			roof_regions.append_array(_open_spans)
 	_index_leaf_clusters()
 	var sparse_tiles: Dictionary = {}
 	var cap_batches := {}
@@ -118,6 +126,9 @@ func build(runtime: Dictionary, batch_sparse_vegetation: bool = false) -> void:
 
 
 func _clear_geometry() -> void:
+	for span in _open_spans:
+		roof_regions.erase(span)
+	_open_spans.clear()
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -987,7 +998,7 @@ func _keep_floor(room: RoofRevealRegion, feet: Vector3, contact: RoofRevealRegio
 		and _can_keep_roof(_partners[room], feet, contact))
 
 
-func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = false) -> bool:
+func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = false, sight_ray := Vector3.ZERO) -> bool:
 	# Keep the takeoff floor through an ordinary jump. When falling through
 	# a shaft, start opening the lower room before its ceiling hides the body.
 	if not enabled or not airborne or delta <= 0. or _contact_room == null or feet.distance_squared_to(_last_roof_feet) > 1.:
@@ -1009,6 +1020,8 @@ func _follow_roof(feet: Vector3, enabled: bool, delta: float, airborne: bool = f
 	if _contact_room == null:
 		descending_storey = false
 	var next := _contact_room
+	if enabled and next == null and not _open_spans.is_empty():
+		next = OpenSpans.in_front(_open_spans, support, sight_ray, _roof)
 	if next != null and _leaders.has(next):
 		next = _leaders[next]
 	var old_slots := _sections.size()
@@ -1423,12 +1436,13 @@ func _follow_sightline(feet: Vector3, start: Vector3, camera: Vector3, enabled: 
 
 
 func update_cutaway(player_position: Vector3, camera_position: Vector3, enabled: bool = true,
-		weight: float = 1., delta: float = 0., airborne: bool = false) -> void:
+		weight: float = 1., delta: float = 0., airborne: bool = false, sight_axis := Vector3.ZERO) -> void:
 	# Coincident endpoints are the overview/controller contract for restoring imports.
 	enabled = enabled and player_position.distance_squared_to(camera_position) > EPSILON
 	var roof_changed := false
 	if not roof_regions.is_empty() or not _rooms.is_empty():
-		roof_changed = _follow_roof(player_position, enabled, delta, airborne)
+		var ray := sight_axis * maxf(0., (camera_position - player_position).dot(sight_axis))
+		roof_changed = _follow_roof(player_position, enabled, delta, airborne, ray)
 	if roof_changed:
 		_sync_roof_receivers()
 	var start := player_position + Vector3(0, 0.9, 0)
