@@ -615,6 +615,7 @@ func run() -> void:
 						failures.append("Door trace mode %d at %s got %.4f" % [mode, probe[0], panel_r])
 				partition.set_shader_parameter("interior_panel_y", Vector2(-2., -.04))
 				grid.shell_meshes.sync([room, upstairs], [.8, .2])
+				grid.shell_meshes.follow_sightlines({}, centre)
 				for i in 4:
 					await RenderingServer.frame_post_draw
 				var floor_r := vp.get_texture().get_image().get_pixel(64, 64).r
