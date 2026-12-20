@@ -2137,14 +2137,11 @@ func _choose_detour_waypoint(space: PhysicsDirectSpaceState3D, bounds: BoxShape3
 		# A sweep can only shorten this leg. Keep the earlier connected leg on a tie.
 		if max_distance <= min_distance or (best_connects and not fixed_blocker and max_distance <= best_distance):
 			continue
-		if packed_blocker:
-			if _peer_closes_short_leg(space, travel):
-				continue
-			# Reject only a confirmed hit well inside the minimum usable leg.
-			_lab_path_sweep.motion = travel.limit_length(LAB_DETOUR_MIN_LENGTH * 0.5)
-			var prefix := space.cast_motion(_lab_path_sweep)
-			if prefix.size() == 2 and prefix[1] < 0.75:
-				continue
+		# A short cast can report a hit while grazing the peer we are
+		# walking around, even with a clear full sweep and endpoint.
+		# Only reject confirmed deep overlaps before sweeping the actual leg.
+		if packed_blocker and _peer_closes_short_leg(space, travel):
+			continue
 		travel *= _lab_path_fraction(space, travel)
 		var distance := travel.length_squared()
 		if distance <= min_distance or (best_connects and not fixed_blocker and distance <= best_distance):
