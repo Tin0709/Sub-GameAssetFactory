@@ -54,13 +54,17 @@ func run() -> void:
 				["eave", .9, 6., 1.25, 1., .80, .97, 1.],
 				["edge", .9, 6., 2.05, 1., .38, .62, 1.],
 				["approach", .9, 6., 1.25, 1., .35, .55, .5],
-				["far wall", .9, 18., 1.25, 1., 0., .02, 1.],
+				["far wall", .9, 10., 1.25, 1., 0., .02, 1.],
 				["street", 0., .1, 1.25, 1., 0., .02, 1.],
 				["rear wall", .9, -3., 1.25, 1., 0., .02, 1.],
 			]:
 				var amount: float = probe[7] if probe.size() > 7 else 0.
 				material.set_shader_parameter("sightline_min", Vector4(feet.x - 8., feet.y, feet.z - 8., amount))
 				material.set_shader_parameter("sightline_max", Vector4(feet.x + 8., feet.y + 8., feet.z + 8., 0.))
+				if probe[0] == "far wall":
+					# Keep the panel in front of the near plane at both zooms.
+					material.set_shader_parameter("sightline_min", Vector4(feet.x - 4., feet.y, feet.z - 4., amount))
+					material.set_shader_parameter("sightline_max", Vector4(feet.x + 4., feet.y + 4., feet.z + 4., 0.))
 				var target := feet + Vector3.UP * float(probe[1]) + Vector3.UP.cross(axis).normalized() * float(probe[3])
 				camera.position = target + axis * distance
 				camera.look_at(target)
