@@ -1492,6 +1492,25 @@ func set_lab_sight_percent(percent: int) -> void:
 	var scale_factor := percent * 0.01
 	_sight_radius_squared = base * scale_factor * scale_factor
 
+func investigate_shot(origin: Vector3) -> void:
+	# Lab rule: a hit gives the victim a direction to investigate, not sight.
+	# Remember the launch point on our plane, never the shooter's new position.
+	if not is_instance_valid(_corpse_floor) or _target_visible or not origin.is_finite() \
+			or not is_instance_valid(target) or target.get("is_dead") == true:
+		return
+	origin.y = global_position.y
+	if origin.is_equal_approx(global_position):
+		return
+	var newly_alerted := not _target_aggressive
+	_target_aggressive = true
+	_last_seen_position = origin
+	_last_seen_travel = Vector3.ZERO
+	_sight_state_seconds = 0.0
+	_reset_roam()
+	_sighting_probe_attempted = true
+	if newly_alerted and is_mossy:
+		mossy_alert.emit(combat_center())
+
 func _update_target_sight(delta: float, sample_ai: bool, position_now: Vector3, current_clip: StringName) -> void:
 	if target.get("is_dead") == true:
 		if _target_aggressive:

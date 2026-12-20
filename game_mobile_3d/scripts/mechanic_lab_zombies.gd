@@ -1142,6 +1142,8 @@ func strike_bolt(hit: Dictionary, direction: Vector3, serial: int,
 	var horizontal := Vector3(direction.x, 0.0, direction.z).normalized()
 	_apply_contact(zombie, hit.position, clip, 0, serial, strike, horizontal, false, hit.position, true,
 		hit.get("defer_feedback", false))
+	if zombie.health > 0 and strike.damage > 0 and hit.has("shot_origin"):
+		zombie.investigate_shot(hit.shot_origin)
 	return true
 
 func strike_sabre(index: int, clip: String, serial: int, manual_aim := false) -> void:

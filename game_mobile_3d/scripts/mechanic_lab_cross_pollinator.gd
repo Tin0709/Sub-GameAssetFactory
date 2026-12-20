@@ -329,6 +329,8 @@ func _fire_projectile(origin: Vector3, direction: Vector3, serial: int, clearanc
 			_spawn_impact_sparks(obstruction, impact_direction, 0.0, charged)
 			if terrain:
 				_embed_on_terrain(obstruction, prop_direction, Engine.get_process_frames(), -1.0, shaft_room)
+		if not terrain:
+			obstruction.shot_origin = clearance_start
 		_report_impact(obstruction, impact_direction, serial, strike)
 		set_physics_process(true)
 		return true
@@ -352,7 +354,7 @@ func _fire_projectile(origin: Vector3, direction: Vector3, serial: int, clearanc
 		"timed": timed, "flight_mesh": bolt if timed else null}
 	_trails.append(trail)
 	_bolts.append({"node": bolt, "direction": direction, "speed": speed, "life": BOLT_LIFETIME,
-		"serial": serial, "trail": trail, "strike": strike})
+		"serial": serial, "trail": trail, "strike": strike, "shot_origin": clearance_start})
 	if timed:
 		launch.merge({"node": bolt, "trail": trail, "charged": charged})
 	set_physics_process(true)
@@ -510,6 +512,8 @@ func _finish_projectile_flight(bolt: Dictionary, delta: float, render_frame: int
 		if not hit.is_empty():
 			_spawn_impact_sparks(hit, direction, remainder, trail.charged)
 	if not hit.is_empty():
+		if not terrain:
+			hit.shot_origin = bolt.shot_origin
 		_report_impact(hit, direction, bolt.serial, bolt.strike)
 
 func set_impact_spark_quality(opacity: float, duration: float, scale: float) -> void:
