@@ -497,13 +497,15 @@ func run() -> void:
 			cases += 1
 			if not is_finite(value) or (value > .025 if test in ["open", "approach"] else value < .1):
 				failures.append("Door shadow mode %d %s received %.4f" % [mode, test, value])
-		# The solid atlas and glass variants must both retain a sun shadow
+		# Every atlas variant must retain a sun shadow
 		# when a whole building disappears. Cutout texels still admit light.
 		var shell_atlas := ShaderMaterial.new()
 		shell_atlas.shader = preload("res://materials/world_map_shell_atlas.gdshader")
 		var glass := ShaderMaterial.new()
 		glass.shader = preload("res://materials/world_map_shell_glass.gdshader")
-		for shell_surface: ShaderMaterial in [shell_atlas, glass]:
+		var fade_atlas := ShaderMaterial.new()
+		fade_atlas.shader = preload("res://materials/world_map_shell_fade.gdshader")
+		for shell_surface: ShaderMaterial in [shell_atlas, glass, fade_atlas]:
 			panel.material_override = shell_surface
 			grid.shell_meshes.bind(grid, grid.roof_regions)
 			grid.update_cutaway(feet, camera.position, false)
@@ -547,6 +549,30 @@ func run() -> void:
 				cases += 1
 				if not is_finite(mean_wall) or absf(mean_wall - reveal) > .06 or peak > .025:
 					failures.append("Shell cap mode %d at %.2f mean %.4f error %.4f" % [mode, reveal, mean_wall, peak])
+		# A continuously blended exterior needs a full floor under the
+		# wall as soon as the first sample opens. Check each pixel, including
+		# reversal and the optional correction for overlapping roof surfaces.
+		shell_atlas.set_shader_parameter("solid_backing", true)
+		for relief in [0., .66]:
+			fade_atlas.set_shader_parameter("overlap_relief", relief)
+			for amount: float in [0., .25, .5, 1., .75, 0.]:
+				for receiver: ShaderMaterial in [fade_atlas, shell_atlas]:
+					panel.material_override = receiver
+					panel.set_instance_shader_parameter(&"building_opening", amount)
+					for i in 4:
+						await RenderingServer.frame_post_draw
+					var patch := vp.get_texture().get_image()
+					var expected := 1. - (1. - amount) * (1. - float(relief) * amount)
+					if receiver == shell_atlas:
+						expected = float(amount == 0.)
+					var error_max := 0.
+					for y in range(54, 75):
+						for x in range(54, 75):
+							var value := patch.get_pixel(x, y).r
+							error_max = maxf(error_max, absf(value - expected)) if is_finite(value) else INF
+					cases += 1
+					if error_max > .025:
+						failures.append("Shell fade %s mode %d at %.2f error %.4f" % [receiver.shader.resource_path, mode, amount, error_max])
 		panel.material_override = door
 		door.set_shader_parameter("cutout", 0.)
 		door.set_shader_parameter("tint", Color.BLACK)
