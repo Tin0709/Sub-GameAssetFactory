@@ -235,6 +235,53 @@ func check_canopy_tint(world: Node) -> void:
 	s.set_hour(12.)
 	world.sync_canopy_player_cue()
 
+func check_canopy_lift(world: Node) -> void:
+	const KEY := &"canopy_cue_lift"
+	var s = world.showcase
+	var cue = world.canopy_player_cue
+	var slider := s._lighting_sliders.get(KEY) as HSlider
+	check(slider != null and slider.editable and slider.value == 1., "Forest night silhouette lift defaults on")
+	if slider == null:
+		return
+	var biome = s._biome_profile
+	var fallback = biome.duplicate()
+	fallback.canopy_cue_lift_by_hour = null
+	check(fallback.canopy_response(22., 1.) == Vector2.ONE, "No curve leaves the silhouette unchanged")
+	check(biome.canopy_response(0., 1.) == biome.canopy_response(24., 1.), "Lift wraps at midnight")
+	check(biome.canopy_response(NAN, 1.) == Vector2.ONE, "Invalid clock cannot poison the shader")
+	for hour in [0., 4.5, 7., 12., 16.5, 18.5, 19.5, 22.]:
+		s.set_hour(hour)
+		world.sync_canopy_player_cue()
+		var expected: Vector2 = biome.canopy_response(hour, 1.)
+		check((expected == Vector2.ONE) == (hour >= 7. and hour <= 16.5), "Preserve daytime lift at %s" % hour)
+		check(cue.cue_response == expected, "Cue follows the biome response at %s" % hour)
+		for mat in cue._cue_materials:
+			check(mat.get_shader_parameter("cue_response") == expected, "All actor surfaces share the lift")
+	var coverage := Vector2(cue.opacity_weight, world.grove.player_cue_weight)
+	slider.drag_started.emit()
+	slider.value = .5
+	slider.drag_ended.emit(true)
+	check(cue.cue_response.is_equal_approx(Vector2.ONE.lerp(biome.canopy_cue_response, .5)), "Half lift blends both controls")
+	s._settings._undo_last()
+	check(slider.value == 1. and cue.cue_response == biome.canopy_cue_response, "Undo restores the lift")
+	var path := "user://test-canopy-lift-%s.cfg" % OS.get_process_id()
+	check(s.save_lighting_mix(path) == OK, "Save canopy lift")
+	slider.value = 0.
+	check(cue.cue_response == Vector2.ONE and coverage == Vector2(cue.opacity_weight, world.grove.player_cue_weight),
+		"Disabling lift preserves opacity and the tree opening")
+	check(s.load_lighting_mix(path) == OK and slider.value == 1. and cue.cue_response == biome.canopy_cue_response,
+		"Reload canopy lift immediately")
+	var cfg := ConfigFile.new()
+	if cfg.load(path) == OK:
+		cfg.set_value("recipe", "version", 286)
+		cfg.erase_section_key("strengths", String(KEY))
+		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and slider.value == 0. and cue.cue_response == Vector2.ONE,
+			"Earlier recipes keep their original silhouette brightness")
+	DirAccess.remove_absolute(path)
+	s.set_lighting_scale(KEY, 1.)
+	s.set_hour(12.)
+	world.sync_canopy_player_cue()
+
 func check_canopy_contact(world: Node) -> void:
 	# Three points along the same Forest crown. Freeze the pose and change
 	# only proxy opacity so wind, lighting and the tree opening stay identical.
@@ -680,6 +727,7 @@ func run() -> void:
 		check_canopy_transition(world)
 		check_canopy_shape(world)
 		check_canopy_tint(world)
+		check_canopy_lift(world)
 		await check_canopy_contact(world)
 	if mobile:
 		await check_prop_return(world)
