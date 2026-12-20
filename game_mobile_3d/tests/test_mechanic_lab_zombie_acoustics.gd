@@ -126,7 +126,7 @@ func check_reaction_bursts() -> void:
 			audio.flush_zombie_combat_cues()
 			var voices := audio.mob_sound._solo_reactions
 			check(voices.size() == 3, "Only admitted reactions share gain")
-			var target := Sound.HURT_GAIN_DB + Sound.REACTION_HEADROOM_DB - linear_to_db(sqrt(5.0 if baby else 3.0))
+			var target := Sound.HURT_GAIN_DB + Sound.MobSound.REACTION_HEADROOM_DB - linear_to_db(sqrt(5.0 if baby else 3.0))
 			for v in voices:
 				check(v.playing and absf(v.volume_db - target) < 0.01 and v.max_db == v.volume_db,
 					"Overlapping hurt mix split=%s baby=%s" % [split, baby])
