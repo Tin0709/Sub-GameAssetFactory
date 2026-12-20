@@ -432,7 +432,11 @@ func _fire(actor) -> void:
 			if not contacts.has(id):
 				contacts[id] = {"hit": hit, "path": path, "total": 0.0}
 			contacts[id].total += Field.damage_at(stats, start.distance_to(end)) / count
-		if (end - tip).dot(path) > 0.0:
+		# A close target can be inside the barrel's reach. Keep its contact
+		# and let the first displayed muzzle determine whether a dash fits.
+		if hit.get("collider") is CharacterBody3D:
+			fx.trail(end, true, Vector3.ZERO, path)
+		elif (end - tip).dot(path) > 0.0:
 			var stone_normal := Vector3.ZERO
 			if hit.get("collider") is StaticBody3D and (hit.collider != _arena_floor or _arena_floor.get_parent()._floor_surface == "stone"):
 				stone_normal = hit.normal

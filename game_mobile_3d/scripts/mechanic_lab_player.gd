@@ -397,7 +397,10 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 	_crowd_push_off_this_tick = false
+	var shots_before := rifle.shots if rifle != null else 0
 	super._physics_process(delta)
+	if rifle != null and rifle.shots > shots_before:
+		_align_shot_heading()
 	if _crowd_wall_contact and _crowd_stall_time > 0.0 and _crowd_stall_time + delta >= CROWD_STALL_SECONDS:
 		var fall_speed := (global_position.y - _crowd_stall_start.y) / _crowd_stall_time
 		if fall_speed >= -CROWD_ESCAPE_MIN_SPEED:
@@ -424,6 +427,26 @@ func _physics_process(delta: float) -> void:
 	if crossbow_equipped and not is_dead and (_left or _e) and not combo.held and _step_attack_left < 0.0:
 		# Re-arm a held trigger after jumping or when ammunition returns.
 		attack(true)
+
+# Hitscan and hit reactions use the new facing immediately. Turn the previous
+# render sample about its own feet, retaining stride, position and pose timing.
+func _align_shot_heading() -> void:
+	var before: Dictionary = render_presenter.previous
+	var after: Dictionary = render_presenter.current
+	if before.is_empty() or after.is_empty():
+		return
+	var from_axis := Transform3D(before.rig).basis.z
+	var to_axis := Transform3D(after.rig).basis.z
+	var yaw := wrapf(atan2(to_axis.x, to_axis.z) - atan2(from_axis.x, from_axis.z), -PI, PI)
+	if is_zero_approx(yaw):
+		return
+	var turn := Basis(Vector3.UP, yaw)
+	var pivot: Vector3 = before.actor
+	var offset := Transform3D(turn, pivot - turn * pivot)
+	before.rig = offset * Transform3D(before.rig)
+	for transforms: Array in [before.world, before.meshes]:
+		for i in transforms.size():
+			transforms[i] = offset * Transform3D(transforms[i])
 
 func _resolve_jump_press(pressed: bool, input_enabled: bool, delta: float) -> bool:
 	if not pressed and _crowd_push_off_buffer_left <= 0.0:

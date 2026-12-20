@@ -25,6 +25,8 @@ class PulseGroup:
 	var angle: float
 	var age := WISP_LIFE
 	var ends := PackedVector3Array()
+	var actor_paths := PackedVector3Array()
+	var point_blank := 0
 	var contacts := PackedByteArray()
 	var stone_normals := PackedVector3Array()
 	var fans := 0
@@ -209,6 +211,8 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	_current = (_current + 1) % GROUPS
 	var group := _groups[_current]
 	group.ends.clear()
+	group.actor_paths.clear()
+	group.point_blank = 0
 	group.contacts.clear()
 	group.stone_normals.clear()
 	group.fans = 0
@@ -252,10 +256,11 @@ func burst(mount: Transform3D, local_point: Vector3, ground: float, seed_index: 
 	var drift := side.cross(Vector3.UP)
 	item.velocity = side * (2.5 + 0.5 * cos(burst_angle)) + drift * sin(burst_angle) + Vector3.UP * 2.8
 
-func trail(end: Vector3, contact: bool, stone_normal := Vector3.ZERO) -> void:
+func trail(end: Vector3, contact: bool, stone_normal := Vector3.ZERO, actor_path := Vector3.ZERO) -> void:
 	var group := _groups[_current]
 	if group.ends.size() < _capacity:
 		group.ends.append(end)
+		group.actor_paths.append(actor_path)
 		group.contacts.append(int(contact))
 		group.glint_gain.append(1.0)
 		if contact and group.fans < STONE_FANS and stone_normal.is_normalized():
@@ -309,13 +314,14 @@ func _glint_gain(group: PulseGroup, pellet: int, flight: float) -> float:
 		var separation := offset.slide(normal).length_squared() / (radius * radius)
 		if separation >= 1.0:
 			continue
-		var gap := absf(_flight_time(group, group.origin.distance_to(group.ends[j])) - flight)
+		var distance := 0.0 if group.point_blank & (1 << j) else group.origin.distance_to(group.ends[j])
+		var gap := absf(_flight_time(group, distance) - flight)
 		density += (1.0 - smoothstep(0.0, 1.0, separation)) * (1.0 - smoothstep(0.002, GLINT_LIFE, gap))
 	return 1.0 / sqrt(density)
 
 func _draw_trail(group: PulseGroup, end: Vector3, contact: bool, stone_normal: Vector3, pellet: int) -> void:
 	var path := end - group.origin
-	var length := path.length()
+	var length := 0.0 if group.point_blank & (1 << pellet) else path.length()
 	var index := _pulse.multimesh.visible_instance_count
 	# Visual travel only. A tiny lead keeps the head distinct from the first flash.
 	var flight := _flight_time(group, length)
@@ -416,6 +422,16 @@ func _update_light() -> void:
 	var latest := _groups[_current]
 	if latest.age == 0.0:
 		latest.origin = _flash.origin
+		# Decide once per pellet. Never send a ribbon backwards through a
+		# close target, even if the recoil pose changes on the next frame.
+		for i in latest.ends.size():
+			var ray := latest.actor_paths[i]
+			if ray != Vector3.ZERO and (latest.ends[i] - latest.origin).dot(ray) < 0.15:
+				latest.point_blank |= 1 << i
+	if latest.point_blank != 0 and latest.point_blank == (1 << latest.ends.size()) - 1:
+		# The muzzle would flash and smoke on the far side of the target.
+		latest.origin = latest.ends[0]
+		_flash.origin = latest.origin
 	_pending_contact = false
 	# Keep the bright tip legible when zoomed out. Limit expansion on small targets.
 	var viewport := _camera.get_viewport()
