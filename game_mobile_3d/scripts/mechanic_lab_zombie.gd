@@ -972,7 +972,7 @@ func _background_pose_tick() -> bool:
 
 func _defer_idle_floor_check(position_now: Vector3, travel: Vector3, settled := false) -> bool:
 	# Moving actors and actors near collision geometry always use the native step.
-	if not travel.is_zero_approx() or not _knockback.is_zero_approx() \
+	if travel != Vector3.ZERO or not _knockback.is_zero_approx() \
 			or not is_on_floor() or is_on_wall() or _blocked_walk or _corpse_floor.disabled \
 			or _actions_landing_time >= 0.0 \
 			or _background_pose_tick():
@@ -989,12 +989,14 @@ func _defer_idle_floor_check(position_now: Vector3, travel: Vector3, settled := 
 			or absf(point.z) + _live_capsule.radius >= extent.z:
 		return false
 	var group := get_parent()
-	if travel != Vector3.ZERO or not group.has_verified_lab_floor(_corpse_floor):
+	if not group.has_verified_lab_floor(_corpse_floor):
 		return false
-	# Even the open arena can have overlapping live capsules. Check current
-	# contacts before omitting the native slide step for a resting zombie.
+	# A stationary root does not guarantee an unchanged collision shape.
+	# Let the native step re-establish contacts if either side changed.
 	var floor_body := _corpse_floor.get_parent() as StaticBody3D
-	if floor_body == null or PhysicsServer3D.body_get_shape_count(floor_body.get_rid()) != 1:
+	if floor_body == null or (floor_body.collision_layer & collision_mask & LEVEL_COLLISION_MASK) == 0 \
+			or not is_instance_valid(_live_collision) or not _live_collision.blocks_at(position_now) \
+			or PhysicsServer3D.body_get_shape_count(floor_body.get_rid()) != 1:
 		return false
 	if _idle_floor_query == null:
 		_idle_floor_query = PhysicsShapeQueryParameters3D.new()
@@ -1002,7 +1004,7 @@ func _defer_idle_floor_check(position_now: Vector3, travel: Vector3, settled := 
 		_idle_floor_query.exclude = [get_rid(), floor_body.get_rid()]
 	_idle_floor_query.margin = maxf(safe_margin, 0.02)
 	_idle_floor_query.collision_mask = collision_mask
-	_idle_floor_query.transform = Transform3D(global_basis, position_now + Vector3.UP * (_body_height * 0.5))
+	_idle_floor_query.transform = _live_collision.global_transform
 	return get_world_3d().direct_space_state.intersect_shape(_idle_floor_query, 1).is_empty()
 
 func _is_background_loop(clip: StringName, idle_only: bool) -> bool:
