@@ -226,6 +226,7 @@ func equip(label: String, point: Vector3) -> void:
 		_sound("put_away", point)
 	reset(false)
 	_selected = label
+	_audio.field_stone_active = label == "Copper" or label == "Moss"
 	mount.visible = not label.is_empty()
 	if label.is_empty():
 		return
@@ -416,7 +417,7 @@ func _fire(actor) -> void:
 	fx.burst(mount.global_transform, profile.tip, 0.0,
 		shots, DEATH_MOTION[_selected].x * 0.84,
 		_audio.playback_generation if _audio.enabled else -1, count > 1,
-		_selected == "Copper" or _selected == "Moss")
+		_audio.field_stone_active)
 	# Sample the full fan before hit reactions change the collision scene.
 	# One contact, popup and impulse per zombie, with one audio accent per shot.
 	var contacts := {}

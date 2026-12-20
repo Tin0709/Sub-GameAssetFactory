@@ -305,6 +305,7 @@ const CORPSE_IMPACT_DURATION := 0.18
 const CORPSE_IMPACT_TAIL_SECONDS := 0.09
 const CORPSE_IMPACT_TAIL_LEVEL_RATIO := 0.7071 # Leave about 3 dB between the old and new cues.
 const SPATIAL_UNIT_SIZE := 4.5
+const STONE_RANGE := 16.0
 const CORPSE_IMPACT_SURFACES := [&"grass", &"dirt", &"stone"]
 const WEAPON_ONSET_SECONDS := 0.05
 const ZOMBIE_ONSET_SECONDS := 0.05
@@ -463,6 +464,7 @@ class ZombieCueBatch:
 
 var enabled := false
 var playback_generation := 0
+var field_stone_active := false
 var sword_equipped := false
 var curved_equipped := false
 var gauntlets_equipped := false
@@ -509,7 +511,6 @@ var _stone_sources: Array[AudioStream] = []
 var _stone_chips: Array[AudioStreamWAV] = []
 var _stone_voices: Array[AudioStreamPlayer3D] = []
 var _stone_next := 0
-const STONE_RANGE := 16.0
 var _space_current: AudioStreamPlayer3D
 var reflections := preload("res://scripts/mechanic_lab_early_reflections.gd").new()
 var _space_previous: AudioStreamPlayer3D
@@ -1389,9 +1390,13 @@ func queue_base_samples() -> void:
 		_queue_base_samples()
 
 func prepare_queued_samples() -> void:
-	if enabled and not _stone_sources.is_empty() and _base_sample_jobs.is_empty() and _weapon_sample_jobs.is_empty():
-		_prepare_stone_chip(_stone_sources.pop_front())
-		return
+	# Prioritize one take on entry to a stone arena. The other two wait
+	# for spare frames, and non-trial weapons never pay the decoding cost.
+	var need_chip := enabled and field_stone_active and _stone_chips.is_empty()
+	if enabled and field_stone_active and not _stone_sources.is_empty():
+		if need_chip or (_base_sample_jobs.is_empty() and _weapon_sample_jobs.is_empty()):
+			_prepare_stone_chip(_stone_sources.pop_front())
+			return
 	if _base_sample_jobs.is_empty() and (not enabled or _weapon_sample_jobs.is_empty()):
 		return
 	var deadline := Time.get_ticks_usec() + CROWD_SAMPLE_BUDGET_USEC
@@ -1400,6 +1405,8 @@ func prepare_queued_samples() -> void:
 			_base_sample_jobs.pop_front().call()
 		elif enabled and not _weapon_sample_jobs.is_empty():
 			var group: StringName = _weapon_sample_jobs.keys()[0]
+			if need_chip and _weapon_sample_jobs.has(&"slam_stone"):
+				group = &"slam_stone"
 			var jobs: Array = _weapon_sample_jobs[group]
 			var job: Callable = jobs.pop_front()
 			job.call()
