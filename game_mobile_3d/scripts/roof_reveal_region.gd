@@ -2,6 +2,10 @@ extends Resource
 ## One floor of a building. Both boxes are in world metres.
 ## Put the bottom of the trigger at the standing surface of this floor.
 @export var interior := AABB()
+## Extra trigger footprints for a recessed doorway or an irregular floor.
+## X, Z, width, depth in world metres. Share Interior's height and the same
+## shell. Keep each inside Cover. These never enlarge the rendering masks.
+@export var interior_extensions_xz: Array[Rect2] = []
 ## Enclose only the roof and upper storeys that may disappear.
 @export var cover := AABB()
 ## Use only for an isolated beam or roof with its own tight cover box.
@@ -73,7 +77,31 @@ func approach_distance(feet: Vector3) -> float:
 		return INF
 	if feet.y < interior.position.y - 1. or feet.y >= interior.end.y:
 		return INF
-	return feet.distance_to(feet.clamp(interior.position, interior.end))
+	var distance := feet.distance_to(feet.clamp(interior.position, interior.end))
+	for rect in interior_extensions_xz:
+		if _valid_extension(rect):
+			var box := _extension_box(rect)
+			distance = minf(distance, feet.distance_to(feet.clamp(box.position, box.end)))
+	return distance
+
+
+func _valid_extension(rect: Rect2) -> bool:
+	return rect.has_area() and rect.is_finite() and Rect2(cover.position.x, cover.position.z,
+		cover.size.x, cover.size.z).encloses(rect)
+
+
+func _extension_box(rect: Rect2) -> AABB:
+	return AABB(Vector3(rect.position.x, interior.position.y, rect.position.y),
+		Vector3(rect.size.x, interior.size.y, rect.size.y))
+
+
+func near_interior(feet: Vector3, margin: float) -> bool:
+	if interior.grow(margin).has_point(feet):
+		return true
+	for rect in interior_extensions_xz:
+		if _valid_extension(rect) and _extension_box(rect).grow(margin).has_point(feet):
+			return true
+	return false
 
 
 func wall_mask() -> Vector4:
@@ -151,18 +179,32 @@ func cap_height(point: Vector3) -> float:
 func holds_exit(feet: Vector3) -> bool:
 	if not is_finite(exit_margin) or exit_margin <= 0. or not feet.is_finite():
 		return false
-	var edge := feet.clamp(interior.position, interior.end)
-	edge.y = feet.y
+	if not contains_feet(Vector3(interior.position.x, feet.y, interior.position.z)):
+		return false
 	var margin := minf(exit_margin, .3)
-	return feet.distance_squared_to(edge) <= margin * margin and contains_feet(edge)
+	var xz := Vector2(feet.x, feet.z)
+	var base := Rect2(interior.position.x, interior.position.z, interior.size.x, interior.size.z)
+	if xz.distance_squared_to(xz.clamp(base.position, base.end)) <= margin * margin:
+		return true
+	for rect in interior_extensions_xz:
+		if _valid_extension(rect) and xz.distance_squared_to(xz.clamp(rect.position, rect.end)) <= margin * margin:
+			return true
+	return false
 
 
 func contains_feet(feet: Vector3) -> bool:
 	if not interior.is_finite() or not cover.is_finite() or not interior.has_volume() or not cover.has_volume():
 		return false
 	# Tolerate floor contact error without admitting a visitor on the roof.
-	return interior.has_point(feet) or (feet.y < interior.position.y \
-		and interior.has_point(feet + Vector3.UP * .04))
+	var point := feet
+	if point.y < interior.position.y:
+		point.y += .04
+	if interior.has_point(point):
+		return true
+	for rect in interior_extensions_xz:
+		if _valid_extension(rect) and _extension_box(rect).has_point(point):
+			return true
+	return false
 
 
 func mask_min(weight: float) -> Vector4:

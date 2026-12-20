@@ -931,9 +931,9 @@ func _can_keep_roof(region: RoofRevealRegion, feet: Vector3, next: RoofRevealReg
 		# fade past the horizontal margin, keeping the vertical and warp guards.
 		return feet.distance_squared_to(_last_roof_feet) <= 1. and feet.y >= nearby.position.y and feet.y <= nearby.end.y
 	if is_equal_approx(next.interior.position.y, region.interior.position.y):
-		return nearby.has_point(feet)
+		return region.near_interior(feet, 1.5)
 	# Only carry a fade between connected floors during continuous movement.
-	if feet.distance_squared_to(_last_roof_feet) > 1. or not nearby.has_point(Vector3(feet.x, nearby.position.y, feet.z)):
+	if feet.distance_squared_to(_last_roof_feet) > 1. or not region.near_interior(Vector3(feet.x, nearby.position.y, feet.z), 1.5):
 		return false
 	return _linked_storeys(region, next) or _linked_storeys(next, region) or _shared_step(region, next)
 
@@ -1359,7 +1359,7 @@ func _follow_sightline(feet: Vector3, start: Vector3, camera: Vector3, enabled: 
 	_approaches.clear()
 	if enabled:
 		for room in roof_regions:
-			if room == null or not room.interior.grow(5.).has_point(feet):
+			if room == null or not room.near_interior(feet, 5.):
 				continue
 			var gap := room.approach_distance(feet)
 			if gap >= 5.:
