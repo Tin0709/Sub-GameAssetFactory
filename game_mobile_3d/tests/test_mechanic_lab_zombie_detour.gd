@@ -1475,6 +1475,7 @@ func run() -> void:
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--compound-blocker-release"):
+		await check_paired_blocker_release(true)
 		await check_lethal_blocker_release(false)
 		await check_lethal_blocker_release(true)
 		await check_compound_blocker_release(false)
@@ -1553,6 +1554,7 @@ func run() -> void:
 	await check_floor_edge_pursuit(100, deg_to_rad(27.0), true)
 	await check_active_crowd_at_floor_edge()
 	await check_paired_blocker_release()
+	await check_paired_blocker_release(true)
 	await check_compound_blocker_release(false)
 	await check_compound_blocker_release(true)
 	await check_packed_blocker_release(false)
@@ -2032,7 +2034,7 @@ func check_live_route_replan() -> void:
 	lab.free()
 	await physics_frame
 
-func check_paired_blocker_release() -> void:
+func check_paired_blocker_release(disable_shape := false) -> void:
 	var lab := LAB.instantiate()
 	root.add_child(lab)
 	current_scene = lab
@@ -2068,12 +2070,16 @@ func check_paired_blocker_release() -> void:
 		await physics_frame
 	var release := left if follower._blocking_zombie_id == right.get_instance_id() else right
 	var origin := follower.global_position
-	release.global_position.x += signf(release.global_position.x) * 3.0
-	PhysicsServer3D.body_set_state(release.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, release.global_transform)
+	if disable_shape:
+		# Keep the body, its transform and layer alive through the next step.
+		release._live_collision.disabled = true
+	else:
+		release.global_position.x += signf(release.global_position.x) * 3.0
+		PhysicsServer3D.body_set_state(release.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, release.global_transform)
 	await physics_frame
 	var woke := not follower._skipped_blocked_step
 	if not woke:
-		failures.append("Moving the second zombie should resume collision checks off schedule")
+		failures.append("Releasing the second contact must wake the follower off schedule (disabled: %s)" % disable_shape)
 	for tick in 125:
 		await physics_frame
 		if not hits.is_empty():
@@ -2082,7 +2088,7 @@ func check_paired_blocker_release() -> void:
 	if progress <= 0.4 or hits != [ZOMBIE.MELEE_DAMAGE]:
 		failures.append("After release the chaser should advance and land a normal hit")
 	print("LAB_PAIRED_BLOCKER skipped=", skipped, " pose_steps=", pose_steps, " woke=", woke,
-		" progress_m=", progress, " hits=", hits)
+		" progress_m=", progress, " hits=", hits, " disabled=", disable_shape)
 	lab.free()
 	await physics_frame
 
