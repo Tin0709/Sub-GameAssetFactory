@@ -1,5 +1,4 @@
-// Static atlas surfaces and rigid door panels use the same opening as
-// terrain. Keep hard surfaces in the opaque pass, including cutout trim.
+// Static atlas surfaces and rigid door panels share one camera opening.
 #include "res://materials/world_map_player_opening.gdshaderinc"
 #include "res://materials/world_map_shell_mesh.gdshaderinc"
 #ifdef GAF_SHARED_MIST
@@ -11,9 +10,15 @@ uniform sampler2D source_atlas : source_color, filter_nearest_mipmap_anisotropic
 uniform float cutout : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 glow : source_color = vec4(0.0);
 uniform float roughness : hint_range(0.0, 1.0) = 1.0;
-#ifndef SHELL_GLASS
+#ifdef SHELL_FADE
+// Several layers of a roof can cross the same ray. Reduce their combined
+// opacity during the transition without changing the two endpoints.
+uniform float overlap_relief : hint_range(0.0, 1.0) = 0.0;
+#elif !defined(SHELL_GLASS)
 // Interior faces normally hidden under a wall use complementary samples.
 uniform bool interior_cap = false;
+// A blended wall needs a solid receiver behind it even at partial coverage.
+uniform bool solid_backing = false;
 #endif
 
 void fragment() {
@@ -27,8 +32,15 @@ void fragment() {
 			opening = max(opening, smoothstep(0.03, 0.58, view) * building_sightline.w);
 		}
 	}
-#ifndef SHELL_GLASS
-	if (gaf_hide_exterior(opening, FRAGCOORD.xy) != interior_cap) discard;
+#ifdef SHELL_FADE
+	if (opening >= 0.9999) discard;
+	ALPHA = (1.0 - opening) * (1.0 - overlap_relief * opening);
+#elif !defined(SHELL_GLASS)
+	if (interior_cap && solid_backing) {
+		if (opening <= 0.0001) discard;
+	} else if (gaf_hide_exterior(opening, FRAGCOORD.xy) != interior_cap) {
+		discard;
+	}
 #endif
 	vec4 pixel = texture(source_atlas, UV);
 	if (pixel.a * COLOR.a < cutout) discard;
