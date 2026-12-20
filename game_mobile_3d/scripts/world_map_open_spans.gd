@@ -87,7 +87,8 @@ static func in_front(spans: Array[Region], feet: Vector3, ray: Vector3, previous
 	for span in spans:
 		if feet.y < span.interior.position.y - .04 or feet.y >= span.cover.position.y:
 			continue
-		var pad := .45 + (span.exit_margin if previous == span else 0.)
+		# Include the shoulder and held item before the centre ray hits.
+		var pad := .85 + (span.exit_margin if previous == span else 0.)
 		var box := span.cover.grow(pad)
 		box.position.y = span.cover.position.y
 		box.size.y = span.cover.size.y + 1.5

@@ -43,7 +43,6 @@ var _cutaway_chunks: Array[Dictionary] = []
 var _active_cutaway_chunks: Array[Dictionary] = []
 
 
-
 func build(runtime: Dictionary, batch_sparse_vegetation: bool = false, detect_spans := false) -> void:
 	_clear_geometry()
 	_pair_wings()
