@@ -812,6 +812,14 @@ Trong gameplay, preset Meadow dùng `interior_actor_return_by_hour` để làm r
 - Màu hắt lấy từ ánh sáng môi trường sau khi áp dụng thời tiết. Độ mạnh đi theo độ mở của vỏ nhà, kể cả khi quay đầu ở cửa hoặc đổi tầng. Hệ thống dùng lại kênh chiếu sáng nhân vật hiện có, không cần thêm đèn hoặc bake dữ liệu phòng.
 - Để so sánh, chỉnh **Ánh hắt từ nền** trong menu rồi hoàn tác hoặc lưu preset. Thanh này cũng điều khiển ánh hắt từ mặt đất nếu biome có bật. Kiểm tra ở cửa, trong nhà và ngoài sân lúc 19:30 và 22:00, đối chiếu lại lúc 12:00. Chạy `res://tests/test_biome_interior.gd` trên renderer Mobile để kiểm chuyển tầng, đổi chế độ xem và mức chất lượng.
 
+### Đèn nhân vật hắt từ sàn của công trình nhập riêng
+
+Ở mức Full của **Rìa rừng ẩm**, ánh đèn hông có thể hắt từ các mặt sàn có va chạm trong một scene nhà. Giữ **Reflect Player Lamp** bật trên node dùng `building_reveal.gd` và đặt **StaticBody3D** của sàn bên dưới node đó, trên lớp va chạm 1. Cần khai báo ít nhất một tầng. Vị trí hắt nằm trong vùng nào thì dùng **Interior Reflectance** của vùng đó, kể cả phần mở rộng ở cửa. Mặt ngoài vùng như sân hoặc hiên dùng **Exterior Lamp Reflectance**. Đặt màu đen để tắt ở từng phần. Tắt **Reflect Player Lamp** nếu nhà chỉ có khối va chạm đại diện.
+
+Hệ thống dùng lại các điểm lấy mẫu nền của nhân vật và kiểm tra vật cản từ đèn tới sàn, rồi từ sàn tới thân người. Giữ collider hoạt động cả khi mái và tường biến mất. Màu là ước lượng theo phòng, chưa lấy từ từng texel. Tùy chọn này không thay đổi loại mặt đất dùng cho gameplay, không tạo thêm đèn và không tự bật đèn ở biome thiếu nguồn sáng. Đèn hông và **Ánh hắt từ nền** vẫn điều khiển được trong menu. Với biome mới, dùng preset có đèn và các đường cong hắt nền như Rìa rừng ẩm. Phần ánh hắt môi trường của Meadow ở trên hoạt động riêng.
+
+Chạy `res://tests/test_building_lamp.gd` để kiểm tầng, xoay nhà, hiên, vách và lúc tắt nguồn. Xem thêm lúc 19:30 và 22:00 khi đi qua cửa. Dùng cùng vị trí lúc 12:00 để kiểm tra ánh nắng.
+
 ### Dùng lại một căn nhà trên nhiều map
 
 1. Trong scene của công trình, tạo một Node3D gốc và gắn `res://scripts/building_reveal.gd`. Đặt mesh, cửa và phụ kiện bên dưới node này. Với công trình đã có script riêng, thêm node mới làm cha.
