@@ -67,6 +67,7 @@ def bake(site, kind, root, names, solid, models):
         # Keep a third block only on top of a grounded stack.
         attached = np.array(['wall_' in n or n in ('tool_board', 'set_2_hanging_shelf')
                              for n in names])
+        first[inside & (cells[11] == 0) & attached[cells[12]]] = 11
         first[inside & (cells[11] != 0) & ~attached[cells[12]]] = 13
     if kind == FREIGHT:
         # Closed loading doors still block movement. Keep a low sill with

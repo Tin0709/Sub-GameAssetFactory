@@ -66,6 +66,12 @@ func setup(view: Node3D, halls: Array, port: Array, bounds: AABB,
 			var y := 8. if hall.profile == Plan.Profile.FREIGHT else 5.
 			awning.overhead(AABB(Vector3(shell.position.x, shell.position.y + y, body.end.z),
 					Vector3(shell.size.x, 1., 4.)))
+			if hall.profile == Plan.Profile.GABLE:
+				# Include the support posts in the fade, not the stalls
+				# below. Only the overhang itself decides contact.
+				awning._shell.position.y = shell.position.y
+				awning._shell.size.y = y + 1.
+				awning.offset = Vector2(hall._offset) + Vector2(0, body.end.z - shell.position.z)
 			buildings.append(awning)
 		var part := Facade.new()
 		part.setup(view, hall, body, atlas, tile)
