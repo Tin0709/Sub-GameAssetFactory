@@ -11,8 +11,9 @@ import numpy as np
 from PIL import Image
 
 GROUND = set("""grass_block dirt coarse_dirt rooted_dirt gravel dirt_path stone andesite
-tuff diorite granite sand red_sand snow snow_block clay mud moss_block podzol""".split())
-SPRITES = GROUND | {"grass_block_top", "grass_block_side", "grass_block_side_overlay",
+tuff diorite granite sand red_sand snow snow_block clay mud moss_block moss_carpet podzol farmland""".split())
+SPRITES = GROUND | {"farmland_moist", "grass_block_top", "grass_block_side",
+                    "grass_block_side_overlay",
                     "dirt_path_top", "dirt_path_side", "podzol_top", "podzol_side"}
 NORMAL = np.array([[0,-1,0],[0,1,0],[0,0,-1],[0,0,1],[-1,0,0],[1,0,0]], 'f4')
 
