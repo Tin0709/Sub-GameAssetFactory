@@ -132,6 +132,7 @@ func _setup_travel_controls() -> void:
 # opens. Store the requested options, not transient asset availability.
 func _capture_tuning() -> Dictionary:
 	var settings := super._capture_tuning()
+	settings.evergreen_trees = map_view.trees.enabled
 	settings.evergreen_skyline = skyline
 	settings.evergreen_combat_focus = combat_focus
 	settings.evergreen_ground = map_view._ground_enabled
@@ -145,7 +146,7 @@ func _capture_tuning() -> Dictionary:
 
 
 func _tuning_problem(values: Dictionary) -> String:
-	for key in ["evergreen_skyline", "evergreen_combat_focus", "evergreen_ground", "evergreen_meadow", "evergreen_trails",
+	for key in ["evergreen_trees", "evergreen_skyline", "evergreen_combat_focus", "evergreen_ground", "evergreen_meadow", "evergreen_trails",
 			"evergreen_night", "evergreen_wall", "evergreen_indoor_focus", "evergreen_room_light"]:
 		if not values.get(key, true) is bool:
 			return "Thiết lập đồ họa Evergreen trong preset không hợp lệ."
@@ -158,6 +159,7 @@ func _apply_tuning(settings: Dictionary) -> bool:
 	# Legacy slots inherit the boot settings rather than the last A/B view.
 	var values := _merged_tuning(settings)
 	map_view.set_landscape(values.evergreen_ground, values.evergreen_meadow, values.evergreen_trails)
+	map_view.trees.enabled = values.evergreen_trees
 	skyline = values.evergreen_skyline
 	combat_focus = values.evergreen_combat_focus
 	map_view._wall_enabled = values.evergreen_wall

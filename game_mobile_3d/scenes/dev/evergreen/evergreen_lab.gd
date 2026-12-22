@@ -67,7 +67,7 @@ class LoadJob:
 		if not batches.is_empty():
 			canopy = Canopy.heights(batches[0], leaves)
 			if not tags.is_empty():
-				forest = trees.decode(key, tags[0], batches[0])
+				forest = trees.decode(key, tags[0], batches[0], reader)
 		if layout and not batches.is_empty():
 			groups = layout.extract(batches[0], key)
 			if not roots.is_empty():
@@ -210,7 +210,7 @@ func _open_archive() -> bool:
 			add_child(patch)
 			_caps[room] = patch
 	_setup_trails(tiles)
-	_reader.prepare(largest)
+	_reader.prepare(largest + 4096)
 	if _grass.planting:
 		_reader.load_meadow(_root.path_join("undergrowth.evp"))
 	return true

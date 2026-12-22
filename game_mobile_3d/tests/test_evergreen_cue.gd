@@ -62,6 +62,8 @@ func _run() -> void:
 	current_scene = lab
 	var v = lab.map_view
 	var cue = v._cue
+	# Exercise the original silhouette fallback when tree metadata is unavailable.
+	v.trees.enabled = false
 	_grid(cue)
 	await _ticks(40)
 	_check(lab.travel(Vector3(1577, 10, 20)), "Yard landing")

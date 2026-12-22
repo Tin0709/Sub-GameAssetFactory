@@ -30,6 +30,7 @@ func _verify(stage: String, enabled: bool) -> void:
 	_check(lab.combat_focus == enabled, stage + " combat focus")
 	_check(lab.skyline == enabled and lab.camera.near == (lab.SKYLINE_NEAR if enabled else lab._arena_near), stage + " skyline")
 	_check(v.room_light == enabled, stage + " room lighting")
+	_check(v.trees.enabled == enabled, stage + " tree visibility")
 	_check(v.indoor_focus == enabled, stage + " indoor focus")
 	_check(lab.player.auto_step_enabled and lab.player._auto_step == lab._map_step, stage + " stairs")
 	for m in v._materials:
@@ -81,6 +82,7 @@ func _run() -> void:
 	await _verify("boot", true)
 	_check(not lab._apply_tuning({"evergreen_ground": "false", "md2_grass": false}), "Invalid setting")
 	_check(not lab._apply_tuning({"evergreen_indoor_focus": 1}), "Invalid indoor setting")
+	_check(not lab._apply_tuning({"evergreen_trees": 1}), "Invalid tree setting")
 	_check(not lab._apply_tuning({"evergreen_skyline": 1}), "Invalid skyline setting")
 	_check(not lab._apply_tuning({"evergreen_combat_focus": 1}), "Invalid combat setting")
 	await _verify("rejected", true)
@@ -99,6 +101,7 @@ func _run() -> void:
 	await _shift(KEY_F3)
 	await _shift(KEY_F2)
 	await _shift(KEY_O)
+	await _shift(KEY_F8)
 	await _shift(KEY_Y)
 	await _shift(KEY_L)
 	await _key(KEY_G)

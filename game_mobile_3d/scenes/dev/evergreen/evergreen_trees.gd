@@ -33,7 +33,7 @@ func setup(source: String, solids: Array[ShaderMaterial], stencil: ShaderMateria
 	if not FileAccess.file_exists(source):
 		return
 	var file := FileAccess.open(source, FileAccess.READ)
-	if not file or file.get_length() < 22 or file.get_buffer(4).get_string_from_ascii() != "EVF1":
+	if not file or file.get_length() < 22 or file.get_buffer(4).get_string_from_ascii() != "EVF2":
 		return
 	var index: Dictionary[Vector2i, int] = {}
 	var end := file.get_length()
@@ -62,7 +62,7 @@ func setup(source: String, solids: Array[ShaderMaterial], stencil: ShaderMateria
 
 
 # Worker reads only immutable offsets. Never share a cursor between jobs.
-func decode(key: Vector2i, tag: int, batch: Array) -> Sector:
+func decode(key: Vector2i, tag: int, batch: Array, reader: RefCounted) -> Sector:
 	if not offsets.has(key) or batch.is_empty():
 		return null
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -79,9 +79,24 @@ func decode(key: Vector2i, tag: int, batch: Array) -> Sector:
 	var g := file.get_32()
 	var n: int = batch[Mesh.ARRAY_VERTEX].size()
 	sector.data = file.get_buffer(c).decompress(layers * 2048, FileAccess.COMPRESSION_DEFLATE)
-	var attrib := file.get_buffer(g).decompress(n * 4, FileAccess.COMPRESSION_DEFLATE)
-	if sector.data.size() != layers * 2048 or attrib.size() != n * 4:
+	var attrib := file.get_buffer(g).decompress(n * 4 + 4096 * 24, FileAccess.COMPRESSION_DEFLATE)
+	if sector.data.size() != layers * 2048 or attrib.size() < n * 4:
 		return null
+	# Extra faces reconstruct the ground under solid trunks. Preserve
+	# existing quad indices (door & grass references) and all light data.
+	var extra := attrib.size() - n * 4
+	if extra > 0:
+		if extra % 96 != 0:
+			return null
+		var vertices := extra / 24
+		var caps: Array = reader._batch(attrib, n * 4, vertices)
+		for slot in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_CUSTOM0]:
+			batch[slot].append_array(caps[slot])
+		if batch[Mesh.ARRAY_CUSTOM1] != null:
+			batch[Mesh.ARRAY_CUSTOM1].resize((n + vertices) * 4)
+		batch[Mesh.ARRAY_INDEX] = reader._indices.slice(0, (n + vertices) / 4 * 6)
+		attrib.resize(n * 4)
+		attrib.resize((n + vertices) * 4)
 	batch[Mesh.ARRAY_CUSTOM2] = attrib
 	return sector
 
