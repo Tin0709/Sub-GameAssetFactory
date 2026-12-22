@@ -15,13 +15,19 @@ static var sight_samples := 0
 static var path_samples := 0
 static var held := 0
 static var packed_saved := 0
+# Count contact sets created this phase, including those never reused.
+# Successful deferrals are a lower bound on full checks of secondary peers.
+static var pack_phase := 0
+static var pack_uses := PackedInt64Array([0, 0, 0, 0, 0, 0, 0, 0])
+var _pack_phase := -1
+var _pack_uses := 0
 static var attempts := PackedInt64Array([0, 0, 0, 0])
 static var stationary := PackedInt64Array([0, 0, 0, 0])
 static var forward := PackedInt64Array([0, 0, 0, 0])
 static var released := PackedInt64Array([0, 0, 0, 0])
 static var retry_motion_us := PackedInt64Array([0, 0, 0, 0])
 static var pinned_motion_us := PackedInt64Array([0, 0, 0, 0])
-static var tick_retries := Vector3i.ZERO # attempts, movement µs, still blocked under 1 mm µs
+static var tick_retries := Vector3i.ZERO # attempts, movement Âµs, still blocked under 1 mm Âµs
 static var movement_steps := 0
 static var movement_us := 0
 static var slide_limit_steps := 0
@@ -57,6 +63,8 @@ static func reset_phase() -> void:
 	path_samples = 0
 	held = 0
 	packed_saved = 0
+	pack_phase += 1
+	pack_uses.fill(0)
 	attempts.fill(0)
 	stationary.fill(0)
 	forward.fill(0)
@@ -72,6 +80,7 @@ static func retry_counts() -> Dictionary:
 			"forward_1mm": forward[i], "no_longer_blocked": released[i],
 			"motion_us": retry_motion_us[i], "still_blocked_under_1mm_us": pinned_motion_us[i],
 		}
+	counts.multiple["sets_by_deferrals_0_to_7plus"] = Array(pack_uses)
 	return counts
 
 func _update_target_sight(delta: float, sample_ai: bool, position_now: Vector3, current_clip: StringName) -> void:
@@ -101,6 +110,8 @@ func _wait_for_walk_retry(destination: Vector3) -> bool:
 	retry_us += Time.get_ticks_usec() - start
 	if wait:
 		held += 1
+		if _pack_phase == pack_phase:
+			_record_pack_wait()
 		if _packed_repeats >= 2:
 			var stride := maxi(1, roundi(Engine.physics_ticks_per_second / PACKED_WALK_RETRY_HZ))
 			if Engine.get_physics_frames() % stride == _crowd_slot % stride:
@@ -157,6 +168,20 @@ func _update_walk_blocker(destination: Vector3) -> void:
 	var start := Time.get_ticks_usec()
 	super._update_walk_blocker(destination)
 	blocker_us += Time.get_ticks_usec() - start
+	_pack_phase = -1
+	if _blocking_zombie_id != 0 and not _other_walk_blockers.is_empty():
+		_start_pack_sample()
+
+func _start_pack_sample() -> void:
+	_pack_phase = pack_phase
+	_pack_uses = 0
+	pack_uses[0] += 1
+
+func _record_pack_wait() -> void:
+	if _pack_uses < 7:
+		pack_uses[_pack_uses] -= 1
+		_pack_uses += 1
+		pack_uses[_pack_uses] += 1
 
 func _recover_crowd_floor(planted: bool) -> void:
 	var start := Time.get_ticks_usec()

@@ -51,7 +51,17 @@ func run() -> void:
 	var pinned := FRAME_TRACE_COLUMNS.find("retry_pinned_us")
 	if frame_trace_values[retries] != 3 or frame_trace_values[retry_cost] != 55 or frame_trace_values[pinned] != 29:
 		failures.append("Count only unresolved retries moving under 1 mm as pinned")
+	var probe := ProfiledZombie.new()
+	probe._start_pack_sample()
+	for i in 9:
+		probe._record_pack_wait()
+	probe._start_pack_sample()
+	probe._record_pack_wait()
+	probe._start_pack_sample()
+	probe.free()
 	var counts := ProfiledZombie.retry_counts()
+	if counts.multiple.sets_by_deferrals_0_to_7plus != [1, 1, 0, 0, 0, 0, 0, 1]:
+		failures.append("Count each pack once, saturating after seven deferrals")
 	if counts.pair.motion_us != 43 or counts.pair.still_blocked_under_1mm_us != 29 \
 			or counts.pair.forward_1mm != 1 or counts.single.no_longer_blocked != 1:
 		failures.append("Attribute retry cost and progress to the initial contact set")
@@ -81,6 +91,9 @@ func run() -> void:
 		failures.append("No pending step can cross a phase boundary")
 	if frame_trace_values[next_row + pinned] != 0 or ProfiledZombie.retry_counts().pair.motion_us != 0:
 		failures.append("Clear retry times between phases")
+	if ProfiledZombie.retry_counts().multiple.sets_by_deferrals_0_to_7plus != [0, 0, 0, 0, 0, 0, 0, 0] \
+			or counts.multiple.sets_by_deferrals_0_to_7plus[7] != 1:
+		failures.append("Phase resets must preserve the previous histogram snapshot")
 	for value in ProfiledZombie.movement_counts().values():
 		if value != 0:
 			failures.append("Clear movement totals and slide-limit counters between phases")
