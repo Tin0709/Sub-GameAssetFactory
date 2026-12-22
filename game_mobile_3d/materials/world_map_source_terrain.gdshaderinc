@@ -1,3 +1,4 @@
+#include "res://materials/biome_trail_edge.gdshaderinc"
 // Optional private albedo preview. Keep the hashed base surface recipe independent.
 uniform bool use_source_terrain = false;
 uniform sampler2DArray source_terrain_tiles : source_color, filter_linear_mipmap, repeat_enable;
@@ -116,31 +117,6 @@ vec3 source_terrain_color(vec3 world, vec3 normal, out float edge_distance) {
 	int mask = int(round(field.r)) & 255;
 	if (mask == 0 || abs(field.g - world.y) > 0.02) return base;
 
-	vec2 local = fract(world.xz);
-	float distance_to_other = 10.0;
-	const vec2 offsets[8] = vec2[8](vec2(-1,-1),vec2(0,-1),vec2(1,-1),vec2(-1,0),vec2(1,0),vec2(-1,1),vec2(0,1),vec2(1,1));
-	for (int i = 0; i < 8; i++) {
-		if ((mask & (1 << i)) == 0) continue;
-		vec2 delta = max(abs(local - (offsets[i] + 0.5)) - 0.5, vec2(0.0));
-		distance_to_other = min(distance_to_other, length(delta));
-	}
-	edge_distance = distance_to_other;
-	float signed_distance = field.b > 1.5 ? distance_to_other : -distance_to_other;
-	vec2 patch = floor(world.xz * 10.0) / 10.0;
-	if (source_path_edge_filter > 0.0) {
-		// Retain the authored 10 cm cells. Interpolate their sample position
-		// only within the pixel footprint around each cell boundary.
-		vec2 centered = world.xz * 10.0 + vec2(0.5);
-		vec2 span = clamp(5.0 * path_pixel * source_path_edge_filter, vec2(0.001), vec2(0.5));
-		vec2 transition = smoothstep(vec2(0.5) - span, vec2(0.5) + span, fract(centered));
-		patch = (floor(centered) - 1.0 + transition) / 10.0;
-	}
-	float noise = edge_noise(patch * 2.8) * 0.70 + edge_noise(patch * 7.1) * 0.30;
-	float dirt = smoothstep(-0.035, 0.035, signed_distance + (noise - 0.54) * 0.64);
-	if (path_verge > 0.0) {
-		float feather = smoothstep(-0.14, 0.15, signed_distance + (noise - 0.62) * 0.86);
-		float worn_soil = 1.0 - 0.26 * (1.0 - smoothstep(0.0, 0.52, abs(signed_distance)));
-		dirt = mix(dirt, feather * worn_soil, path_verge);
-	}
+	float dirt = gaf_trail_edge(mask, field.b > 1.5, world.xz, path_pixel, source_path_edge_filter, path_verge, edge_distance);
 	return mix(source_terrain_sample(uv, 0.0), grade_source_path(source_terrain_sample(uv, 3.0)), dirt);
 }

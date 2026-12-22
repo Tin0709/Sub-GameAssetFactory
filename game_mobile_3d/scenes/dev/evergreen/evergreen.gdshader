@@ -36,12 +36,46 @@ varying vec3 lamp_return;
 #endif
 varying float glow;
 varying float water_depth;
+// Positive identifies sign glyphs. Negative stores -(trail mask + 1).
 varying flat float glyph;
+#ifndef CANOPY_MASK
+#ifndef TRANSPARENT_BATCH
+#define TRAIL_SURFACE
+#include "res://materials/biome_edge_noise.gdshaderinc"
+#include "res://materials/biome_trail_edge.gdshaderinc"
+uniform sampler2DArray trail_tiles : source_color, filter_linear_mipmap, repeat_enable;
+uniform float trail_strength = 0.;
+uniform float trail_filter = 1.;
+
+vec3 trail_color(vec3 base, vec2 world, vec2 span, float lod, bool soil, int mask) {
+	float distance_to_edge = 1.;
+	float dirt = 1.;
+	if (mask != 0) {
+		dirt = gaf_trail_edge(mask, soil, world, span, trail_filter, 1., distance_to_edge);
+	}
+	vec2 uv = world * vec2(1., -1.);
+	// Preserve baked corner occlusion in the local tint on either surface.
+	float shade = soil ? tint.g : tint.g / .517;
+	vec3 trail = textureLod(trail_tiles, vec3(uv, 6.), lod).rgb * shade;
+	float inner = smoothstep(.04, .52, distance_to_edge);
+	if (soil) { trail = mix(trail, base, .24 * inner); }
+	vec3 grass = textureLod(trail_tiles, vec3(uv, 0.), lod).rgb * shade * vec3(1.29, .97, 1.36);
+	if (!soil) { grass = mix(grass, base, inner); }
+	return mix(base, mix(grass, trail, dirt), trail_strength);
+}
+#endif
+#endif
 varying vec2 delta_xz;
 
 void vertex() {
 	// The native face direction and luminance share one byte in the archive.
 	int code = int(round(CUSTOM0.a * 255.0));
+	bool trail = UV.x < 0.;
+	float trail_id = -float(code + 1);
+	if (trail) {
+		UV.x = -UV.x;
+		code = 1;
+	}
 	// Matched grass cards keep their original face in bits 3-5 for instant A/B.
 	if ((code & 7) == 6) {
 		if (forest_grass) { VERTEX = vec3(0.); }
@@ -57,7 +91,7 @@ void vertex() {
 	vec2 energy = CUSTOM1.xy * lamp_energy.x + CUSTOM1.zw * lamp_energy.y;
 	lamp_return = energy.x * vec3(.85, .42, .16) + energy.y * vec3(.73, .65, .54);
 #endif
-	glyph = (code >> 3) == 16 ? 1. : 0.;
+	glyph = trail ? trail_id : ((code >> 3) == 16 ? 1. : 0.);
 	water_depth = float(max(0, (code >> 3) - 16));
 	glow = code >= 128 ? 0. : float(code >> 3) / 15.0;
 	relative_pos = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz - player_focus;
@@ -100,6 +134,9 @@ void fragment() {
 	// Preserve nearest pixels at close range and smooth sub-pixel edges at a distance.
 	vec2 width = clamp(fwidth(px), vec2(.001), vec2(1.0));
 	vec2 sample_px = floor(px) + .5 + clamp((fract(px) - .5) / width, vec2(-.5), vec2(.5));
+#ifdef TRAIL_SURFACE
+	vec2 block_width = fwidth(face_owner.xz);
+#endif
 	// A sign uses adjacent glyphs in a shared bitmap without gutters.
 	if (glyph > .5) {
 		sample_px = floor(px) + .5;
@@ -158,6 +195,11 @@ void fragment() {
 		}
 	}
 	vec3 color = texel.rgb * tint;
+#ifdef TRAIL_SURFACE
+	if (glyph < -.5 && trail_strength > 0. && !IN_SHADOW_PASS) {
+		color = trail_color(color, face_owner.xz, block_width, lod, foliage > .03, int(-glyph) - 1);
+	}
+#endif
 	if (follow_player && !IN_SHADOW_PASS && dot(NORMAL, VIEW_MATRIX[1].xyz) > .9) {
 		color *= gaf_player_contact(relative_pos + player_focus, CAMERA_POSITION_WORLD);
 	}
