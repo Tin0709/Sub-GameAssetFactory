@@ -82,7 +82,11 @@ def section(rec, mask, blocks, manor, below=None):
             # the gable that would otherwise rise through the cut.
             tall = own & (roof[1:] == 'polished_granite_slab').any(axis=0)
             tile = ndi.binary_propagation(tall, mask=tile)
-            trim = own & ndi.binary_dilation(tile) & ~tile & (roof == 'pale_oak_slab').any(axis=0)
+            trim = own & ndi.binary_dilation(tile, structure=np.ones((1,3))) & ~tile
+            trim &= (roof == 'pale_oak_slab').any(axis=0)
+            # The eave of the upper floor shares a column with a low
+            # gable below it. Keep the lower slab continuous at the join.
+            first[own & (roof[0] == 'polished_granite_slab') & (first == base)] = base+1
             apron[tile] = 1
             apron[trim] = 2
             first[tile | trim] = base

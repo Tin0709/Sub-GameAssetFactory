@@ -55,6 +55,9 @@ func _run() -> void:
 						bad += 1
 				if info.y in [2,4]:
 					doors += 1
+		if x == 1487 and room.interior.position.y == 17.:
+			_check(_probe(atlas, room, 1491, 26) == Vector2i(1, 0), "Raised garage roof")
+			_check(_probe(atlas, room, 1515, 27) == Vector2i(2, 0), "Broken lower eave")
 		if x == 2021 and room.interior.position.y == 27.:
 			_check(_probe(atlas, room, 2042, 309) == Vector2i(3, 3), "Raised bedroom wall")
 			for k in range(333, 340):
