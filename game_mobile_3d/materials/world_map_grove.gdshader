@@ -244,7 +244,7 @@ void fragment() {
 		// Repair isolated holes in foreground foliage near the projected body.
 		// Rank in leaf UV space so the feather travels with swaying leaves.
 		if (texel.a < leaf_cutoff && atlas_uv.x < .5 && distance_to_player < .55 && cue_leaf_fill > 0.0) {
-			vec2 q = vec2(player_delta.x, max(abs(player_delta.y - .04) - .36, 0.0) * 1.55);
+			vec2 q = vec2(player_delta.x, max(abs(player_delta.y - .14) - .39, 0.0) * 1.55);
 			float fill = cue_leaf_fill * (1.0 - smoothstep(.42, .73, length(q)));
 			vec2 cell = floor(atlas_uv * vec2(textureSize(source_atlas, 0)));
 			float rank = fract(52.9829189 * fract(dot(cell, vec2(.06711056, .00583715))));
