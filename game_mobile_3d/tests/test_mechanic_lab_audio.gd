@@ -2085,6 +2085,48 @@ func check_equipped_weapon_previews(bus: int, capture: AudioEffectCapture) -> vo
 	await create_timer(0.12).timeout
 	lab.free()
 
+func check_base_audio_worker() -> void:
+	var baseline := COMBAT_AUDIO.new()
+	root.add_child(baseline)
+	var ear := AudioListener3D.new()
+	baseline.add_child(ear)
+	baseline.zombie_listener = ear
+	baseline._queue_base_samples()
+	for job in baseline._base_sample_jobs:
+		baseline._load_sample.callv(job)
+	check(baseline._groups.has(&"zombie_idle"), "Reference bank includes listener samples")
+	for mode in ["wait", "enable", "exit"]:
+		var audio := COMBAT_AUDIO.new()
+		root.add_child(audio)
+		audio.zombie_listener = ear
+		audio.queue_base_samples()
+		var task := audio._base_task
+		audio.queue_base_samples()
+		check(task >= 0 and audio._base_task == task, "Single worker " + mode)
+		if mode == "exit":
+			root.remove_child(audio)
+		elif mode == "enable":
+			audio.set_enabled(true, Vector3.ZERO)
+		else:
+			var deadline := Time.get_ticks_msec() + 2000
+			while audio._base_task >= 0 and Time.get_ticks_msec() < deadline:
+				audio.prepare_queued_samples()
+				await process_frame
+		check(audio._base_task < 0 and audio._base_sample_jobs.is_empty(), "Joined audio worker " + mode)
+		for group in baseline._groups:
+			var expected: Array = baseline._groups[group]
+			var actual: Array = audio._groups.get(group, [])
+			check(actual.size() == expected.size(), "Complete bank " + mode + str(group))
+			for i in mini(actual.size(), expected.size()):
+				var a: AudioStream = actual[i]
+				var b: AudioStream = expected[i]
+				check(a.get_class() == b.get_class() and a.get_length() == b.get_length()
+					and (not a is AudioStreamWAV or (b is AudioStreamWAV and a.data == b.data)),
+					"Ordered take " + mode + str(group) + str(i))
+		audio.free()
+	baseline.free()
+	await create_timer(0.25).timeout
+
 func check_first_enable_after_preparation() -> void:
 	var lab := preload("res://scenes/dev/MechanicLab.tscn").instantiate()
 	root.add_child(lab)
@@ -3418,6 +3460,11 @@ func check_dispatched_zombie_warning(baby: bool, interrupt: bool) -> void:
 
 
 func run() -> void:
+	if "--base-audio-worker" in OS.get_cmdline_user_args():
+		await check_base_audio_worker()
+		print("BASE_WORKER checks=", checks, " failures=", failures)
+		quit(int(not failures.is_empty()))
+		return
 	if "--surface-onset-budget" in OS.get_cmdline_user_args():
 		var camera := Camera3D.new()
 		root.add_child(camera)
@@ -3621,6 +3668,7 @@ func run() -> void:
 	await check_movement_audio_partial_bundle()
 	await check_landing_voice_under_step_burst(bus, capture)
 	await check_run_step_after_landing(bus, capture)
+	await check_base_audio_worker()
 	await check_first_enable_after_preparation()
 	await check_first_melee_switch_preparation()
 	await check_tool_montage_audio()
