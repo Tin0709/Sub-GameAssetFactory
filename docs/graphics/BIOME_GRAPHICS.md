@@ -186,7 +186,9 @@ Khi thử **Dáng nhân vật sau tán**, đi từ sau tán ra trước rồi nh
 
 **Giảm đốm màu qua kẽ lá** trong **Nhân vật → Ánh sáng trên nhân vật** giảm các điểm màu áo và mặt hiện qua tán trước người chơi. Thử Rex tại X −3,07 và Z −2,45, quay lưng rồi chạy qua mép tán. So 0% và 100% khi chuyển từ 11:30 qua 12:00 đến 12:30. Kiểm tra cả ngoài tán, đầu và tay khi nhân vật nhảy. Còn vài khe thật ở rìa và gần vũ khí.
 
-Biome dùng cây sồi hoặc thông của WorldMapGrove và stencil nhân vật có thể đặt **Cue Leaf Fill** từ 0 đến 1. Forest dùng 1. Preset trước v289 thiếu thanh này giữ mức 0. Shader lấy màu và mật độ từ mipmap nửa atlas lá, chỉ bù gần trục thân người và trên mặt lá ở trước điểm ngắm. Hạt ở biên đi theo UV. Bóng dùng mặt nạ cũ, không đổi va chạm hoặc thời gian vén tán. Không cần bake. Map Litematica dùng block lá riêng chưa có bộ lọc này.
+Biome dùng cây sồi hoặc thông của WorldMapGrove và stencil nhân vật có thể đặt **Cue Leaf Fill** từ 0 đến 1. Forest dùng 1. Preset trước v289 thiếu thanh này giữ mức 0. Shader lấy màu và mật độ từ mipmap nửa atlas lá, chỉ bù gần trục thân người và trên mặt lá ở trước điểm ngắm. Hạt ở biên đi theo UV. Bóng dùng mặt nạ cũ, không đổi va chạm hoặc thời gian vén tán. Không cần bake.
+
+Trên map Litematica, khai báo **tree_canopy_regions** cho tán cây dùng leaf_a.glb. Humid Woodland và Meadow mặc định dùng mức 1 ở Full và Balanced. Chỉnh **Giảm đốm màu qua kẽ lá** trong phần ánh sáng nhân vật. Thử đứng ở mép tán rồi bước ra ngoài để so sánh mức 0 và 1. Bộ lọc dùng lại mipmap lá đã có, bỏ qua bụi thấp, mái lá và atlas chưa xác minh. Essential dùng cách mở tán.
 
 **Độ sáng dáng người sau tán sáng và chiều** nằm trong **Nhân vật → Ánh sáng trên nhân vật**. Thử ở 07:00 và 16:30 với nhân vật đi qua mép tán. Mức 0% giữ diện mạo cũ. Forest dùng 100% và hệ số RGB tuyến tính `canopy_day_gain = Vector3(1.9, 1.93, 2.2)` trên phần bị cây che. Hệ số trộn tăng từ 05:30 đến 07:00, giảm về 0 lúc 12:00, lên lại đến 16:30 rồi về 0 lúc 18:30. Giữ độ mở tán và độ trong suốt hiện có. Preset trước v288 thiếu thanh này sẽ nạp 0%.
 
