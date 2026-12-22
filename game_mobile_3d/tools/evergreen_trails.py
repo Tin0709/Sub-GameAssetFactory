@@ -46,6 +46,8 @@ def tops(path, lookup, size):
     ok = (np.abs(p[:,0] - p[:,2]) == [1,0,1]).all(1)
     ok &= (p == np.rint(p)).all((1,2)) & (colors[q,:,3] == 1).all(1)
     q = q[ok]
+    if not ((uv[q,:,0] > 0) & (uv[q,:,0] < 1)).all():
+        raise ValueError("Surface U outside open atlas interval")
     x,y,z = pos[q].min(1).astype('i4').T
     if q.size and (max(x.max(), z.max()) >= 32 or min(x.min(), z.min()) < 0):
         raise ValueError(path)
@@ -114,7 +116,7 @@ def bake(root):
             continue
         records = (quads[r][valid] << 8) | masks[r][valid]
         packed.extend(struct.pack('<hh4sH',*map(int,key.split('_')),tag,len(records)))
-        packed.extend(records.astype('<u4').tobytes())
+        packed.extend(np.sort(records).astype('<u4').tobytes())
         tiles += 1
     data = zlib.compress(packed,6)
     path = root/'trails.evt'

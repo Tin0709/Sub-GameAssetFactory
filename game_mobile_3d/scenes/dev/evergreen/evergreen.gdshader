@@ -61,12 +61,14 @@ vec3 trail_color(vec3 base, vec2 world, vec2 span, float lod, bool soil, int mas
 	if (soil) {
 		if (foliage > .074) {
 			vec2 cell = fract(world) - .5;
-			float stones = smoothstep(.075, .215, base.g) * (1. - smoothstep(.21, .49, length(cell)));
+			float radius = length(cell) + .17 * (.5 - edge_noise(world * 8.));
+			float stones = smoothstep(.08, .225, base.g) * (1. - smoothstep(.18, .42, radius));
 			trail = mix(trail, base, stones * .9);
 		} else {
 			trail = mix(trail, base, .28 * inner);
 		}
 	}
+	if (mask == 0) { return mix(base, trail, trail_strength); }
 	vec3 grass = textureLod(trail_tiles, vec3(uv, 0.), lod).rgb * shade * vec3(1.29, .97, 1.36);
 	if (!soil) { grass = mix(grass, base, inner); }
 	return mix(base, mix(grass, trail, dirt), trail_strength);

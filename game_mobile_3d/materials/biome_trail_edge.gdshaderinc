@@ -18,12 +18,17 @@ float gaf_trail_edge(int mask, bool is_soil, vec2 ground_xz, vec2 path_pixel,
 		int z_bit = local.y < .5 ? 2 : 64;
 		int corner = local.x < .5 ? z_bit >> 1 : z_bit << 1;
 		int sides = x_bit | z_bit;
-		if ((mask & corner) != 0 && max(near_edge.x, near_edge.y) < radius) {
-			if ((mask & sides) == sides) {
-				distance_to_other = radius - length(vec2(radius) - near_edge);
-			} else if ((mask & sides) == 0) {
-				distance_to_other = min(1. - max(near_edge.x, near_edge.y), length(near_edge + radius) - radius);
-			}
+		int adjacent = mask & sides;
+		bool diagonal = (mask & corner) != 0;
+		if (diagonal && adjacent == sides) {
+			distance_to_other = radius - length(max(vec2(radius) - near_edge, vec2(0.)));
+		} else if ((diagonal && adjacent == 0) || (!diagonal && (adjacent == x_bit || adjacent == z_bit))) {
+			// There are three cells outside a convex turn. In an edge
+			// neighbour the arc centre lies across just one of its axes.
+			vec2 sign_axis = adjacent == 0 ? vec2(1.) : (adjacent == x_bit ? vec2(1., -1.) : vec2(-1., 1.));
+			float outer = length(max(radius + sign_axis * near_edge, vec2(0.))) - radius;
+			vec2 fade = smoothstep(vec2(.10), vec2(.50), near_edge) * max(sign_axis, vec2(0.));
+			distance_to_other = mix(outer, distance_to_other, max(fade.x, fade.y));
 		}
 	}
 	edge_distance = distance_to_other;

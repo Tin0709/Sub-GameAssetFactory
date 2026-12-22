@@ -8,8 +8,6 @@ var _indices := PackedInt32Array()
 var _positions_header := var_to_bytes(PackedVector3Array())
 var _uv_header := var_to_bytes(PackedVector2Array())
 var _meadow: Dictionary[Vector2i, PackedByteArray] = {}
-
-
 var _trails: Dictionary[Vector2i, PackedByteArray] = {}
 
 
@@ -65,10 +63,12 @@ func _load_mask(path: String, magic: String, stride: int, output: Dictionary) ->
 func _mark_trails(arrays: Array, records: PackedByteArray) -> void:
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var colors: PackedByteArray = arrays[Mesh.ARRAY_CUSTOM0]
+	var previous := -1
 	for offset in range(6, records.size(), 4):
 		var i := (records.decode_u32(offset) >> 8) * 4
-		if i + 3 >= uv.size() or colors[i * 4 + 3] != 1 or uv[i].x <= 0.:
+		if i <= previous or i + 3 >= uv.size() or colors[i * 4 + 3] != 1 or uv[i].x <= 0. or uv[i].x >= 1.:
 			return
+		previous = i
 	for offset in range(6, records.size(), 4):
 		var i := (records.decode_u32(offset) >> 8) * 4
 		for j in range(i, i + 4):

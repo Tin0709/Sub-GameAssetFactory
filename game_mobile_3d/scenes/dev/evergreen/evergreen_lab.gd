@@ -168,6 +168,7 @@ func _open_archive() -> bool:
 
 
 var _trails_ready := false
+var _trails_enabled := true
 
 
 func _setup_trails() -> void:
@@ -423,12 +424,11 @@ func _process(delta: float) -> void:
 	var cloud_sky := Vector3(.41, .56, .61)
 	var clear_sky := Vector3(.32, .41, .39)
 	var leaf_sky := clear_sky.lerp(cloud_sky, clouds) * daylight
-	# Retain cool diffuse light after the canopy daylight curve reaches
-	# zero. The earth, grain and tree receivers share no night emission.
 	if _trails_ready:
-		var trail: float = host.climate.trail_strength if _grass.visible and host.climate else 0.
+		var trail: float = host.climate.trail_strength if _trails_enabled and _grass.visible and host.climate else 0.
 		for i in [0, 2]:
 			_materials[i].set_shader_parameter("trail_strength", trail)
+	# Retain cool diffuse light after the canopy daylight curve reaches zero.
 	var field_sky := leaf_sky + Vector3(.042, .050, .078) * (1. - daylight)
 	var sun: DirectionalLight3D = host.get_node("Sun")
 	var axis := sun.global_basis.z
@@ -510,6 +510,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.keycode:
 			KEY_K:
 				if not playing or _map_panel.visible or not _grass.planting:
+					return
+				if event.shift_pressed and _trails_ready:
+					_trails_enabled = not _trails_enabled
 					return
 				_grass.meadow_enabled = not _grass.meadow_enabled
 				_switch_grass(_grass.visible)
