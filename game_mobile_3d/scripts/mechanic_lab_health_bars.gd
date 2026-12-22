@@ -231,13 +231,15 @@ func _process(_delta: float) -> void:
 	if _focus_only:
 		_draw_focused_bar()
 		return
-	var protect := protected_player.z < 0. and _owners.size() > 1
+	var protect := protected_player.z < 0.
 	var camera := get_viewport().get_camera_3d() if protect or _owners.size() > CROWD_START else null
 	var orthographic := camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
 	if orthographic and camera.size <= CULL_MAX_CAMERA_SIZE and _owners.size() >= CULL_MIN_BARS:
 		_crowd_draw_slots.clear()
-		_use_bar_material(_opaque_material)
-		_draw_close_batch(camera)
+		if protect:
+			_crowd_material.set_shader_parameter(&"crowd_center_weight", Vector4.ZERO)
+		_use_bar_material(_crowd_material if protect else _opaque_material)
+		_draw_close_batch(camera, protect)
 		return
 	# Close zoom packs only on-screen owners. Rebuild directly in the final
 	# order when zooming out, even if none of the owners moved.
@@ -246,16 +248,18 @@ func _process(_delta: float) -> void:
 	var focused := _focused_slot()
 	var local_from_world := global_transform.affine_inverse()
 	var head := Vector3.UP * BAR_HEIGHT
-	var wide := orthographic and camera.size > CULL_MAX_CAMERA_SIZE and is_instance_valid(crowd_anchor)
-	var center := crowd_anchor.global_position + head if wide else Vector3.ZERO
+	var check_nearby := orthographic and (protect or camera.size > CULL_MAX_CAMERA_SIZE) and is_instance_valid(crowd_anchor)
+	var center := crowd_anchor.global_position + head if check_nearby else Vector3.ZERO
 	var nearby := 0
 	var moved := false
 	var sorted_batch := not _crowd_draw_slots.is_empty()
 	var batch := multimesh
 	for slot in _owners.size():
 		var world_point := _owners[slot].global_transform * head
-		if wide and nearby < CROWD_FULL and world_point.distance_squared_to(center) < CROWD_RADIUS_SQUARED:
+		if check_nearby and nearby < CROWD_FULL and world_point.distance_squared_to(center) < CROWD_RADIUS_SQUARED:
 			nearby += 1
+		if slot == focused and protect:
+			world_point = _clear_face(world_point)
 		var point := local_from_world * world_point
 		if point != _positions[slot]:
 			_positions[slot] = point
@@ -271,7 +275,7 @@ func _process(_delta: float) -> void:
 				batch.set_instance_transform(slot, Transform3D(Basis.IDENTITY, point))
 	if repack:
 		batch.visible_instance_count = _owners.size()
-	if nearby > CROWD_START or (protect and nearby > 1):
+	if nearby > CROWD_START or (protect and nearby > 0):
 		var axis := global_basis.transposed() * camera.get_camera_transform().basis.z
 		_order_crowd(axis, focused, repack, moved)
 		var weight := smoothstep(CROWD_START, CROWD_FULL, nearby) * smoothstep(CULL_MAX_CAMERA_SIZE, 24.0, camera.size)
@@ -347,7 +351,19 @@ func _restore_full_batch() -> void:
 	_restore_owner_order(true)
 	multimesh.visible_instance_count = _owners.size()
 
-func _draw_close_batch(camera: Camera3D) -> void:
+# Both the bar and its damage-label exclusion rectangle must move together.
+# Only offset the last direct hit, in front of the player and near their face.
+func _clear_face(point: Vector3) -> Vector3:
+	var camera := get_viewport().get_camera_3d()
+	if not camera or camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return point
+	var frame := camera.get_camera_transform()
+	var rel := frame.affine_inverse() * point - protected_player
+	var overlap := (1. - smoothstep(.62, .94, absf(rel.x))) * smoothstep(.0, .3, rel.z)
+	var lift := maxf(0., 1.04 - rel.y) * smoothstep(-.48, .05, rel.y)
+	return point + frame.basis.y * (lift * overlap * smoothstep(0., FOCUSED_RELEASE_TIME, _recent_direct_left))
+
+func _draw_close_batch(camera: Camera3D, protect: bool) -> void:
 	if not _compact_bars:
 		_compact_bars = true
 		_drawn_positions.clear()
@@ -361,31 +377,52 @@ func _draw_close_batch(camera: Camera3D) -> void:
 	var count := 0
 	var focused_slot := _focused_slot()
 	var focused_draw_index := -1
+	if protect:
+		_crowd_keys.resize(_owners.size())
 	for slot in _owners.size():
 		var world_point := _owners[slot].global_transform * head
+		if protect and slot == focused_slot:
+			world_point = _clear_face(world_point)
 		var view_point := view_from_world * world_point
 		if absf(view_point.x) > limits.x or absf(view_point.y) > limits.y:
 			continue
-		if slot == focused_slot:
-			focused_draw_index = count
 		var point := local_from_world * world_point
-		var fill := _fills[slot]
-		if count == _drawn_positions.size():
-			_drawn_positions.append(point)
-			_drawn_fills.append(fill)
-			batch.set_instance_transform(count, Transform3D(Basis.IDENTITY, point))
-			batch.set_instance_custom_data(count, fill)
+		if protect:
+			# Sort only the submitted transparent bars. Owner slots stay
+			# stable for health changes, removal and popup layout.
+			_positions[slot] = point
+			var depth := 0x7fffffff if slot == focused_slot else roundi(view_point.z * DEPTH_UNITS)
+			_crowd_keys[count] = (depth << 32) | slot
 		else:
-			if point != _drawn_positions[count]:
-				_drawn_positions[count] = point
-				batch.set_instance_transform(count, Transform3D(Basis.IDENTITY, point))
-			if fill != _drawn_fills[count]:
-				_drawn_fills[count] = fill
-				batch.set_instance_custom_data(count, fill)
+			if slot == focused_slot:
+				focused_draw_index = count
+			_submit_close(count, point, _fills[slot])
 		count += 1
+	if protect:
+		_crowd_keys.resize(count)
+		_crowd_keys.sort()
+		for draw in count:
+			var slot := _crowd_keys[draw] & 0xffffffff
+			if slot == focused_slot:
+				focused_draw_index = draw
+			_submit_close(draw, _positions[slot], _fills[slot])
 	if count != batch.visible_instance_count:
 		batch.visible_instance_count = count
 	_set_focused_draw_index(focused_draw_index)
+
+func _submit_close(draw: int, point: Vector3, fill: Color) -> void:
+	if draw == _drawn_positions.size():
+		_drawn_positions.append(point)
+		_drawn_fills.append(fill)
+		multimesh.set_instance_transform(draw, Transform3D(Basis.IDENTITY, point))
+		multimesh.set_instance_custom_data(draw, fill)
+		return
+	if point != _drawn_positions[draw]:
+		_drawn_positions[draw] = point
+		multimesh.set_instance_transform(draw, Transform3D(Basis.IDENTITY, point))
+	if fill != _drawn_fills[draw]:
+		_drawn_fills[draw] = fill
+		multimesh.set_instance_custom_data(draw, fill)
 
 func focused_layout_index() -> int:
 	var slot := _focused_slot()
@@ -396,17 +433,24 @@ func positions_for_damage_layout() -> PackedVector3Array:
 		var slot := _focused_slot()
 		if slot < 0:
 			return PackedVector3Array()
-		return PackedVector3Array([_owners[slot].to_global(Vector3.UP * BAR_HEIGHT)])
+		return PackedVector3Array([to_global(_bar_position(_owners[slot]))])
 	var positions := PackedVector3Array()
 	positions.resize(_owners.size())
 	# Read the current poses. The Lab places numbers before this node
 	# uploads the bar instances for the same render frame.
 	for i in _owners.size():
 		positions[i] = _owners[i].to_global(Vector3.UP * BAR_HEIGHT)
+	if protected_player.z < 0.:
+		var direct := _focused_slot()
+		if direct >= 0:
+			positions[direct] = _clear_face(positions[direct])
 	return positions
 
 func _bar_position(owner_node: Node3D) -> Vector3:
-	return to_local(owner_node.to_global(Vector3.UP * BAR_HEIGHT))
+	var point := owner_node.to_global(Vector3.UP * BAR_HEIGHT)
+	if protected_player.z < 0. and owner_node == _recent_direct_owner and _recent_direct_left > 0.:
+		point = _clear_face(point)
+	return to_local(point)
 
 func _write_bar(slot: int) -> void:
 	var draw := _draw_slot(slot)
