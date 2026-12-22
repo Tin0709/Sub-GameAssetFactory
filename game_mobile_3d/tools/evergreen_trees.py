@@ -119,6 +119,22 @@ def assign(grid, trees):
             flat[p[ok]] = owner[ok]
             new.append(p[ok])
         points = np.concatenate(new)
+    # Disconnected leaf tips (e.g. tall spruce) sometimes only touch a
+    # branch diagonally. Add a single fringe, never propagate to a hedge.
+    for y in range(2, len(grid)-2, 8):
+        strip = grid[y:y+8]
+        yy, zz, xx = np.where((strip == 2) & (labels[y:y+8] == 0))
+        p = (yy+y)*step + zz*row + xx
+        for a in (0, -1, 1):
+            for b in (0, -1, 1):
+                for c in (0, -1, 1):
+                    if abs(a)+abs(b)+abs(c) < 2:
+                        continue
+                    q = p+a*step+b*row+c
+                    owner = flat[q]
+                    take = (owner > 0) & (blocks[q] == 2) & (p//step >= bottom[owner]+3)
+                    flat[p[take]] = owner[take]
+                    p = p[~take]
     return labels, seeds
 
 
