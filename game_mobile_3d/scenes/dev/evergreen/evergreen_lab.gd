@@ -1,0 +1,414 @@
+## Read-only Minecraft world viewer. One world block equals one Godot unit.
+extends Node3D
+
+const TileReader := preload("res://scenes/dev/evergreen/evergreen_tile.gd")
+const BlockShader := preload("res://scenes/dev/evergreen/evergreen.gdshader")
+const ARCHIVE := "Desktop/Dev/Maps concept/Minecraft maps/Main Map/Harbour/Evergreen/GodotLab"
+const MAP_MIN := Vector2(-384, -448)
+const MAP_SIZE := Vector2(2848, 2743)
+const TILE_SIZE := 32
+const LOAD_RADIUS := 178.0
+const KEEP_RADIUS := 212.0
+const SKY := Color(0.76, 0.855, 0.925)
+# MC camera position (including eye height), yaw and pitch in degrees.
+const STOPS := [
+	["Bellavista", Vector3(1514, 35.6, 1099), -178.78, 27.64],
+	["Oakwood High", Vector3(1434, 29.6, 593), -170.84, 33.29],
+	["Tudor Manor", Vector3(1977, 36.6, 434), -153.43, 36.28],
+	["Film Studio", Vector3(1007, 31.6, 2), 148.57, 45.70],
+	["Pinebrook", Vector3(261, 25.6, 1129), -39.29, 12.52],
+	["Harvest Valley", Vector3(1864, 93.6, 1004), 157.07, 41.0],
+	["Oakwood Market", Vector3(1267, 50.6, 749), 178.41, 49.13],
+	["Cảng hàng hóa", Vector3(1406, 72.6, 1666), 111.21, 40.61],
+	["Bến du thuyền", Vector3(820, 68.6, 1572), -179.24, 38.01],
+	["Dãy núi phía tây", Vector3(76, 122.6, 1088), 81.06, 43.54],
+]
+
+class LoadJob:
+	var task_id := -1
+	var batches: Array
+	func decode(reader: RefCounted, path: String) -> void:
+		batches = reader.read_tile(path)
+
+var _root: String
+var _reader := TileReader.new()
+var _camera := Camera3D.new()
+var _materials: Array[ShaderMaterial] = []
+var _ground: Image
+var _live := {}
+var _jobs := {}
+var _pending: Array[Vector2i] = []
+var _wanted := {}
+var _failed := {}
+var _last_cell := Vector2i(-10000, -10000)
+var _place := ""
+var _speed := 19.0
+var _dragging := false
+var _mouse_origin := Vector2.ZERO
+var _hud := CanvasLayer.new()
+var _info := Label.new()
+var _title := Label.new()
+var _map_panel := PanelContainer.new()
+var _overview := TextureRect.new()
+var _map_status := Label.new()
+var _elapsed := 0.0
+
+
+func _ready() -> void:
+	_root = OS.get_environment("EVERGREEN_LAB_DIR")
+	if _root.is_empty():
+		_root = OS.get_environment("USERPROFILE").path_join(ARCHIVE)
+	_root = _root.replace("\\", "/")
+	_setup_view()
+	add_child(_hud)
+	if not _open_archive():
+		var message := "Không mở được dữ liệu Evergreen. Kiểm tra thư mục\n" + _root
+		push_error(message)
+		var label := _label(message, 18, Color("#142529"))
+		_hud.add_child(label)
+		label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		set_process(false)
+		set_process_unhandled_input(false)
+		return
+	_setup_hud()
+	visit(0)
+
+
+func _open_archive() -> bool:
+	var path := _root.path_join("manifest.json")
+	if not FileAccess.file_exists(path):
+		return false
+	var info = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not info is Dictionary or info.get("version") != 1 or info.get("tiles") != 7654:
+		return false
+	var largest := int(info.get("largest", 0))
+	if largest <= 0 or largest > TileReader.MAX_VERTICES or largest % 4 != 0:
+		return false
+	var atlas := Image.load_from_file(_root.path_join("atlas.png"))
+	_ground = Image.load_from_file(_root.path_join("height.png"))
+	var plan := Image.load_from_file(_root.path_join("map.png"))
+	if not atlas or not _ground or not plan or _ground.get_size() != Vector2i(MAP_SIZE):
+		return false
+	_overview.texture = ImageTexture.create_from_image(plan)
+	atlas.generate_mipmaps()
+	var texture := ImageTexture.create_from_image(atlas)
+	var translucent := Shader.new()
+	translucent.code = "#define TRANSPARENT_BATCH\n" + BlockShader.code
+	for shader: Shader in [BlockShader, translucent]:
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("atlas", texture)
+		mat.set_shader_parameter("horizon", SKY)
+		_materials.append(mat)
+	_reader.prepare(largest)
+	return true
+
+
+func _setup_view() -> void:
+	var world := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#eef5ff")
+	env.ambient_light_energy = 0.49
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	world.environment = env
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-47, -38, 0)
+	sun.light_energy = 2.88
+	sun.light_color = Color("#fff4e3")
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 92
+	sun.shadow_normal_bias = 0.55
+	add_child(sun)
+	_camera.fov = 60
+	_camera.near = 0.08
+	_camera.far = 520
+	add_child(_camera)
+	_camera.make_current()
+
+
+func visit(index: int) -> void:
+	var stop: Array = STOPS[index]
+	_camera.position = stop[1]
+	_camera.rotation_degrees = Vector3(-stop[3], 180.0 - stop[2], 0)
+	_place = stop[0]
+	_after_jump()
+
+
+func _after_jump() -> void:
+	_map_panel.hide()
+	_last_cell = Vector2i(-10000, -10000)
+	_schedule()
+	_refresh()
+
+
+func _distance_sq(key: Vector2i) -> float:
+	var p := Vector2(_camera.position.x, _camera.position.z)
+	var outside := (p - (Vector2(key) + Vector2(0.5, 0.5)) * TILE_SIZE).abs() - Vector2(16, 16)
+	return outside.max(Vector2.ZERO).length_squared()
+
+
+func _schedule() -> void:
+	var focus := Vector2(_camera.position.x, _camera.position.z)
+	var cell := Vector2i((focus / 8.0).floor())
+	if cell == _last_cell:
+		return
+	_last_cell = cell
+	var center := Vector2i((focus / TILE_SIZE).floor())
+	_wanted.clear()
+	_pending.clear()
+	for key: Vector2i in _live.keys():
+		if _distance_sq(key) > KEEP_RADIUS * KEEP_RADIUS:
+			_live[key].queue_free()
+			_live.erase(key)
+	for z in range(maxi(-14, center.y - 6), mini(72, center.y + 7)):
+		for x in range(maxi(-12, center.x - 6), mini(77, center.x + 7)):
+			var key := Vector2i(x, z)
+			if _distance_sq(key) > LOAD_RADIUS * LOAD_RADIUS:
+				continue
+			_wanted[key] = true
+			if not _live.has(key) and not _jobs.has(key) and not _failed.has(key):
+				_pending.append(key)
+	_pending.sort_custom(func(a: Vector2i, b: Vector2i): return _distance_sq(a) > _distance_sq(b))
+
+
+func _stream() -> void:
+	var limit := Time.get_ticks_usec() + 5400
+	for key: Vector2i in _jobs.keys():
+		var job: LoadJob = _jobs[key]
+		if not WorkerThreadPool.is_task_completed(job.task_id):
+			continue
+		WorkerThreadPool.wait_for_task_completion(job.task_id)
+		_jobs.erase(key)
+		if not _wanted.has(key):
+			continue
+		if job.batches.is_empty():
+			_failed[key] = true
+			push_error("Evergreen tile missing or damaged %s" % key)
+		else:
+			_attach(key, job.batches)
+		if Time.get_ticks_usec() >= limit:
+			break
+	while _jobs.size() < 8 and not _pending.is_empty():
+		var key: Vector2i = _pending.pop_back()
+		var job := LoadJob.new()
+		var path := _root.path_join("tiles/%d_%d.evg" % [key.x, key.y])
+		job.task_id = WorkerThreadPool.add_task(job.decode.bind(_reader, path))
+		_jobs[key] = job
+
+
+func _attach(key: Vector2i, batches: Array) -> void:
+	var mesh := ArrayMesh.new()
+	for i in range(batches.size()):
+		if batches[i].is_empty():
+			continue
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, batches[i])
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _materials[i])
+	var chunk := MeshInstance3D.new()
+	chunk.name = "Sector_%d_%d" % [key.x, key.y]
+	chunk.position = Vector3(key.x * TILE_SIZE, 0, key.y * TILE_SIZE)
+	chunk.mesh = mesh
+	add_child(chunk)
+	_live[key] = chunk
+
+
+func is_stream_ready() -> bool:
+	return _pending.is_empty() and _jobs.is_empty() and _failed.is_empty() and not _live.is_empty()
+
+
+func _exit_tree() -> void:
+	_release_mouse()
+	for job: LoadJob in _jobs.values():
+		WorkerThreadPool.wait_for_task_completion(job.task_id)
+	_jobs.clear()
+
+
+
+func _process(delta: float) -> void:
+	if not _map_panel.visible and get_window().has_focus():
+		var motion := Vector3(
+			_axis(KEY_D, KEY_A), _axis(KEY_E, KEY_Q), _axis(KEY_S, KEY_W)
+		)
+		var speed := _speed * (3.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0)
+		var step := _camera.basis * Vector3(motion.x, 0, motion.z) + Vector3.UP * motion.y
+		if motion != Vector3.ZERO:
+			_camera.position += step.normalized() * speed * minf(delta, 0.08)
+			_camera.position = _camera.position.clamp(Vector3(-383.9, -15, -447.9), Vector3(2463.9, 360, 2294.9))
+			_schedule()
+			_place = "Bay tự do"
+	_stream()
+	_elapsed += delta
+	if _elapsed >= 0.15:
+		_elapsed = 0.0
+		_refresh()
+
+
+func _axis(positive: Key, negative: Key) -> float:
+	return float(Input.is_physical_key_pressed(positive)) - float(Input.is_physical_key_pressed(negative))
+
+
+func _release_mouse() -> void:
+	if _dragging:
+		_dragging = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if is_inside_tree() and get_window().has_focus():
+			get_viewport().warp_mouse(_mouse_origin)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_release_mouse()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_M:
+				_release_mouse()
+				_hud.show()
+				_map_panel.visible = not _map_panel.visible
+				_overview.queue_redraw()
+			KEY_H:
+				_map_panel.hide()
+				_hud.visible = not _hud.visible
+			KEY_ESCAPE:
+				_release_mouse()
+				_map_panel.hide()
+			_:
+				if event.keycode >= KEY_0 and event.keycode <= KEY_9:
+					visit((event.keycode - KEY_0 + 9) % 10)
+	if _map_panel.visible:
+		return
+	if event is InputEventMouseButton:
+		match event.button_index:
+			MOUSE_BUTTON_RIGHT:
+				if event.pressed:
+					_mouse_origin = event.position
+					_dragging = true
+					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+				else:
+					_release_mouse()
+			MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP:
+				if event.pressed:
+					_speed = clampf(_speed * (1.25 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 0.8), 2, 96)
+	if event is InputEventMouseMotion and _dragging:
+		_camera.rotation.y -= event.relative.x * 0.003
+		_camera.rotation.x = clampf(_camera.rotation.x - event.relative.y * 0.003, -1.56, 1.56)
+
+
+func _label(text: String, font_size: int, color: Color) -> Label:
+	var l := Label.new()
+	_style_label(l, font_size, color)
+	l.text = text
+	return l
+
+
+func _style_label(l: Label, font_size: int, color: Color) -> void:
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _style_box(box: PanelContainer, pad: int) -> void:
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color("#0b1b20ee")
+	skin.set_corner_radius_all(9)
+	skin.content_margin_left = pad
+	skin.content_margin_right = pad
+	skin.content_margin_top = pad * 0.65
+	skin.content_margin_bottom = pad * 0.65
+	box.add_theme_stylebox_override("panel", skin)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _setup_hud() -> void:
+	var panel := PanelContainer.new()
+	_style_box(panel, 15)
+	_hud.add_child(panel)
+	panel.position = Vector2(18, 18)
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(column)
+	column.add_theme_constant_override("separation", 1)
+	_style_label(_title, 17, Color("#abefca"))
+	_style_label(_info, 13, Color("#edfaf8"))
+	column.add_child(_title)
+	column.add_child(_info)
+	var controls := PanelContainer.new()
+	_style_box(controls, 14)
+	_hud.add_child(controls)
+	controls.add_child(_label("M   Bản đồ     ·     1–9, 0   Điểm đến     ·     WASD   Bay     ·     Q / E   Hạ / nâng     ·     Giữ chuột phải   Xoay     ·     Shift   Nhanh     ·     H   Ẩn", 14, Color("#e2eeeb")))
+	controls.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	controls.position.y -= 16
+	_hud.add_child(_map_panel)
+	_style_box(_map_panel, 18)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	_map_panel.add_child(row)
+	_overview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_overview.custom_minimum_size = Vector2(624, 601)
+	_overview.gui_input.connect(_map_input)
+	_overview.draw.connect(_draw_markers)
+	_overview.mouse_default_cursor_shape = Control.CURSOR_CROSS
+	row.add_child(_overview)
+	var stops := VBoxContainer.new()
+	stops.custom_minimum_size.x = 225
+	stops.add_theme_constant_override("separation", 8)
+	row.add_child(stops)
+	stops.add_child(_label("EVERGREEN", 24, Color("#abefca")))
+	stops.add_child(_label("Chọn điểm trên bản đồ hoặc\nđến một địa danh bên dưới.", 15, Color.WHITE))
+	for i in range(STOPS.size()):
+		var button := Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.text = "  %d     %s" % [(i + 1) % 10, STOPS[i][0]]
+		button.custom_minimum_size.y = 35
+		button.pressed.connect(visit.bind(i))
+		stops.add_child(button)
+	_style_label(_map_status, 14, Color("#abefca"))
+	stops.add_child(_map_status)
+	stops.add_child(_label("M / Esc    Đóng bản đồ", 14, Color("#cbd6d9")))
+	_map_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_map_panel.hide()
+
+
+func _draw_markers() -> void:
+	for i in range(STOPS.size()):
+		var p: Vector3 = STOPS[i][1]
+		var pos := (Vector2(p.x, p.z) - MAP_MIN) / MAP_SIZE * _overview.size
+		_overview.draw_circle(pos, 11, Color("#0f2228"), true, -1, true)
+		_overview.draw_string(ThemeDB.fallback_font, pos + Vector2(-5, 5), str((i + 1) % 10), HORIZONTAL_ALIGNMENT_CENTER, 10, 14, Color.WHITE)
+	var cam := Vector2(_camera.position.x, _camera.position.z)
+	var here := (cam - MAP_MIN) / MAP_SIZE * _overview.size
+	_overview.draw_arc(here, 14, 0, TAU, 40, Color("#fff068"), 3.0, true)
+
+
+func _map_input(event: InputEvent) -> void:
+	var xz := (_overview.get_local_mouse_position() / _overview.size * MAP_SIZE).clamp(Vector2.ZERO, MAP_SIZE - Vector2.ONE)
+	var height := roundi(_ground.get_pixelv(Vector2i(xz)).r * 255.0) - 16
+	xz += MAP_MIN
+	_map_status.text = "X %d    Y %d    Z %d" % [xz.x, height, xz.y]
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		for i in range(STOPS.size()):
+			var p: Vector3 = STOPS[i][1]
+			if xz.distance_to(Vector2(p.x, p.z)) < 50:
+				visit(i)
+				return
+		_camera.position = Vector3(xz.x, height + 34, xz.y)
+		_camera.rotation_degrees = Vector3(-76, 0, 0)
+		_place = "Bay tự do"
+		_after_jump()
+
+
+func _refresh() -> void:
+	var pos := _camera.position
+	_title.text = "EVERGREEN    /    " + _place
+	var state := "Đã tải" if is_stream_ready() else "Đang tải %d ô" % [_jobs.size() + _pending.size()]
+	if _failed.size() > 0:
+		state = "Lỗi %d ô" % _failed.size()
+	_info.text = "X %d   Y %d   Z %d      ·      %s      ·      %d m/s" % [pos.x, pos.y, pos.z, state, _speed]
+
