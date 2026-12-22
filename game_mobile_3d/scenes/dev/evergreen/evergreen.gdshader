@@ -44,6 +44,8 @@ varying flat float glyph;
 #include "res://materials/biome_edge_noise.gdshaderinc"
 #include "res://materials/biome_trail_edge.gdshaderinc"
 uniform sampler2DArray trail_tiles : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool forest_ground = false;
+varying flat float ground_code;
 uniform float trail_strength = 0.;
 uniform float trail_filter = 1.;
 
@@ -70,7 +72,7 @@ vec3 trail_color(vec3 base, vec2 world, vec2 span, float lod, bool soil, int mas
 	}
 	if (mask == 0) { return mix(base, trail, trail_strength); }
 	vec3 grass = textureLod(trail_tiles, vec3(uv, 0.), lod).rgb * shade * vec3(1.29, .97, 1.36);
-	if (!soil) { grass = mix(grass, base, inner); }
+	if (!soil) { grass = forest_ground ? base : mix(grass, base, inner); }
 	return mix(base, mix(grass, trail, dirt), trail_strength);
 }
 #endif
@@ -106,7 +108,17 @@ void vertex() {
 	water_depth = float(max(0, (code >> 3) - 16));
 	glow = code >= 128 ? 0. : float(code >> 3) / 15.0;
 	relative_pos = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz - player_focus;
-	foliage = textureLod(foliage_types, UV, 0.).r;
+	vec2 tags = textureLod(foliage_types, UV, 0.).rg;
+	foliage = tags.r;
+#ifdef TRAIL_SURFACE
+	ground_code = forest_ground ? round(tags.g * 255.) : 0.;
+	// MD2 paints the turf lip on the side directly. Collapse the redundant
+	// Minecraft cutout in both the colour and shadow passes.
+	if (ground_code >= 252.) {
+		VERTEX = vec3(0.);
+		ground_code = 0.;
+	}
+#endif
 	crown_exposure = (.4 + .6 * smoothstep(0., 15., water_depth)) * (face == 1 ? 1. : .74);
 #ifdef CANOPY_MASK
 	if (foliage < .75) { VERTEX = vec3(0.); }
@@ -153,7 +165,26 @@ void fragment() {
 		sample_px = floor(px) + .5;
 		lod = 0.;
 	}
-	vec4 texel = textureLod(atlas, sample_px / vec2(textureSize(atlas, 0)), lod);
+	vec4 texel;
+#ifdef TRAIL_SURFACE
+	if (ground_code > 0.) {
+		int packed_tile = int(ground_code);
+		vec2 phase = vec2(4. + 8. * float(packed_tile & 1), 4. * float(packed_tile & 2));
+		// Use the EVG1 face UV (including cropped slabs). Clamp to texel
+		// centres so the grass lip never repeats at the foot of a bank.
+		vec2 tile_px = sample_px - phase - floor((px - phase) / 16.) * 16.;
+		vec2 local_uv = clamp(tile_px, vec2(.5), vec2(15.5)) / 16.;
+		texel = textureLod(trail_tiles, vec3(local_uv, float(packed_tile >> 2)), lod);
+		// Turf in the source array already has colour. Only keep vertex AO.
+		if (foliage < .03 && tint.g > tint.r * 1.3) {
+			texel.rgb *= (tint.g / .517) / max(tint, vec3(.001));
+		}
+	} else {
+		texel = textureLod(atlas, sample_px / vec2(textureSize(atlas, 0)), lod);
+	}
+#else
+	texel = textureLod(atlas, sample_px / vec2(textureSize(atlas, 0)), lod);
+#endif
 #ifdef TRANSPARENT_BATCH
 	// Minecraft has separate underwater fog. Approximate its attenuation for the static mesh.
 	ALPHA = mix(texel.a, 0.98, smoothstep(1., 10., water_depth));
