@@ -1,6 +1,7 @@
 ## Read-only Minecraft world viewer. One world block equals one Godot unit.
 extends Node3D
 
+const WorldGeometry := preload("res://scripts/world_map_geometry.gd")
 const TileReader := preload("res://scenes/dev/evergreen/evergreen_tile.gd")
 const BlockShader := preload("res://scenes/dev/evergreen/evergreen.gdshader")
 const ARCHIVE := "Desktop/Dev/Maps concept/Minecraft maps/Main Map/Harbour/Evergreen/GodotLab"
@@ -46,6 +47,7 @@ class LoadJob:
 		batches = reader.read_tile(path)
 
 var _root: String
+var _openings := WorldGeometry.new()
 var _reader := TileReader.new()
 var _camera := Camera3D.new()
 var _materials: Array[ShaderMaterial] = []
@@ -76,6 +78,10 @@ func _ready() -> void:
 		_root = OS.get_environment("USERPROFILE").path_join(ARCHIVE)
 	_root = _root.replace("\\", "/")
 	_setup_view()
+	# Use WorldMap's floor handoff, doorway hysteresis and roof bindings with
+	# the streamed atlas. No second copy of the terrain is built.
+	_openings.roof_regions = host.roof_reveal_regions
+	add_child(_openings)
 	add_child(_hud)
 	if not _open_archive():
 		var message := "Không mở được dữ liệu Evergreen. Kiểm tra thư mục\n" + _root
@@ -117,6 +123,7 @@ func _open_archive() -> bool:
 		mat.set_shader_parameter("atlas", texture)
 		mat.set_shader_parameter("horizon", SKY)
 		_materials.append(mat)
+		_openings.register_roof_leaves(mat)
 	_reader.prepare(largest)
 	return true
 
@@ -272,6 +279,8 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_openings.update_cutaway(host.player.global_position, host.camera.global_position, playing,
+			1.0, delta, not host.player.is_on_floor(), host.camera.global_basis.z)
 	for mat in _materials:
 		mat.set_shader_parameter("follow_player", playing)
 		if playing:

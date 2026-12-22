@@ -1,11 +1,23 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/dev/MechanicLab.tscn" id="1_lab"]
 [ext_resource type="Script" path="res://scenes/dev/evergreen/evergreen_play.gd" id="2_play"]
 [ext_resource type="Script" path="res://scenes/dev/evergreen/evergreen_zombies.gd" id="3_z"]
+[ext_resource type="Script" path="res://scripts/roof_reveal_region.gd" id="4_region"]
+
+[sub_resource type="Resource" id="Market"]
+script = ExtResource("4_region")
+interior = AABB(1261, 10, 646, 42, 6, 37)
+interior_extensions_xz = Array[Rect2]([Rect2(1263, 683, 14, 8), Rect2(1269, 691, 6, 1.6)])
+cover = AABB(1259, 14, 643, 45, 17, 55)
+reveal_whole_section = true
+exterior_wall_width = 1.0
+exterior_wall_xz = Rect2(1260, 644, 44, 39)
+exterior_pieces_xz = Array[Rect2]([Rect2(1262, 691, 18, 4), Rect2(1277, 683, 1, 8), Rect2(1266, 689, 2, 2), Rect2(1276, 689, 1, 2)])
 
 [node name="EvergreenLab" instance=ExtResource("1_lab")]
 script = ExtResource("2_play")
+roof_reveal_regions = Array[ExtResource("4_region")]([SubResource("Market")])
 
 [node name="Zombies" parent="." index="5"]
 script = ExtResource("3_z")

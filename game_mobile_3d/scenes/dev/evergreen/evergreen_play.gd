@@ -5,6 +5,14 @@ extends "res://scripts/mechanic_lab.gd"
 const Terrain := preload("res://scenes/dev/evergreen/evergreen_collision.gd")
 const Viewer := preload("res://scenes/dev/evergreen/evergreen_lab.gd")
 
+const Region := preload("res://scripts/roof_reveal_region.gd")
+@export var roof_reveal_regions: Array[Region] = []
+# Leave five millimetres for the floor recovery and overhead contact margin.
+# A 2 m capsule wedges under the lintel of an open two-block door.
+const DOOR_CLEARANCE := 0.005
+var _arena_height := 0.0
+var _arena_body_y := 0.0
+
 var terrain := Terrain.new()
 var map_view := Viewer.new()
 var on_map := false
@@ -18,6 +26,9 @@ var _links := HBoxContainer.new()
 
 func _ready() -> void:
 	super._ready()
+	if _player_body != null and _player_body.shape is CapsuleShape3D:
+		_arena_height = _player_body.shape.height
+		_arena_body_y = _player_body.position.y
 	DisplayServer.window_set_title("Evergreen Lab")
 	_arena_title = $HUD/Title.text
 	$HUD/MD2GrassToggle.toggled.connect(_guard_arena_grass)
@@ -104,6 +115,10 @@ func toggle_arena() -> void:
 	if not on_map and not super._select_arena_layout(0):
 		return
 	on_map = not on_map
+	if _arena_height > 0.0:
+		var clearance := DOOR_CLEARANCE if on_map else 0.0
+		_player_body.shape.height = _arena_height - clearance
+		_player_body.position.y = _arena_body_y - clearance * .5
 	$Zombies.on_map = on_map
 	$Ground.visible = not on_map
 	$Ground/Collision.disabled = on_map

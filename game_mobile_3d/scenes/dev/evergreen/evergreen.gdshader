@@ -5,7 +5,11 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 horizon : source_color = vec3(0.76, 0.855, 0.925);
 uniform vec2 range_xz = vec2(102.0, 165.0);
 
+#include "res://materials/world_map_player_opening.gdshaderinc"
+#include "res://materials/world_map_roof_opening.gdshaderinc"
+
 uniform vec3 player_focus;
+varying vec3 face_owner;
 uniform float reveal = 0.;
 uniform bool follow_player = false;
 varying vec3 relative_pos;
@@ -27,6 +31,7 @@ void vertex() {
 	water_depth = float(max(0, (code >> 3) - 16));
 	glow = code >= 128 ? 0. : float(code >> 3) / 15.0;
 	relative_pos = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz - player_focus;
+	face_owner = (MODEL_MATRIX * vec4(VERTEX - NORMAL * .025, 1.)).xyz;
 	delta_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - CAMERA_POSITION_WORLD.xz;
 }
 
@@ -50,13 +55,26 @@ void fragment() {
 #else
 	if (texel.a < 0.4) { discard; }
 #endif
-	// Local cutaway for roofs, canopies and walls between camera and actor.
-	if (follow_player && relative_pos.y > 0.12) {
-		vec3 v = mat3(VIEW_MATRIX) * (relative_pos - vec3(0., 1., 0.));
-		float width_m = mix(1.2, 5.7, reveal);
-		float radius = mix(0.46, width_m, smoothstep(.8, 2.7, relative_pos.y));
-		radius = min(radius, max(.5, v.z * 1.2));
-		if (v.z > .6 && length(v.xy) < radius) { discard; }
+	// Use the same screen-space threshold for all overlapping faces. Keep
+	// the original geometry in light views, even while an entire roof fades.
+	if (follow_player && !IN_SHADOW_PASS) {
+		vec3 sight = INV_VIEW_MATRIX[2].xyz;
+		vec3 ray = relative_pos - vec3(0., .95, 0.);
+		float depth = dot(ray, sight);
+		float alpha = 0.;
+		if (roof_min.w > 0.) {
+			vec2 weights = roof_weights(relative_pos + player_focus, face_owner, depth);
+			alpha = weights.y + weights.x * (1. - smoothstep(2.05, 3.3, length(ray - sight * depth)));
+		}
+		if (depth > -.5 && relative_pos.y > .1) {
+			float body = gaf_player_opening(ray, sight);
+			float context = gaf_exterior_view(ray, sight) * reveal;
+			alpha = max(alpha, max(body, context));
+		}
+		if (alpha > 0.) {
+			float rank = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
+			if (alpha > rank) { discard; }
+		}
 	}
 	vec3 color = texel.rgb * tint;
 	float haze = smoothstep(range_xz.x, range_xz.y, length(delta_xz));
