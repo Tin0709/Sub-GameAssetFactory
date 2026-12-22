@@ -47,18 +47,41 @@ static func prepare(onset: AudioStreamWAV) -> void:
 		return
 	var raw := onset.data
 	var frames := mini(raw.size() / 4, roundi(PULSE * onset.mix_rate))
-	var pad := roundi(PAD * onset.mix_rate)
+	var samples := PackedFloat32Array()
+	samples.resize(frames)
+	for i in frames:
+		samples[i] = 0.5 * (raw.decode_s16(i * 4) + raw.decode_s16(i * 4 + 2))
+	_bake(onset, samples)
+
+static func prepare_combined(onset: AudioStreamOggVorbis) -> void:
+	# Decode only the attack once, at the filter's design rate. Keep the
+	# original file intact for direct playback and its recorded decay.
+	var playback := onset.instantiate_playback()
+	playback.start()
+	var stereo := playback.mix_audio(AudioServer.get_mix_rate() / 48000.0, roundi(PULSE * 48000))
+	playback.stop()
+	if stereo.is_empty():
+		return
+	var samples := PackedFloat32Array()
+	samples.resize(stereo.size())
+	for i in stereo.size():
+		samples[i] = (stereo[i].x + stereo[i].y) * 16384.0
+	_bake(onset, samples)
+
+static func _bake(onset: AudioStream, samples: PackedFloat32Array) -> void:
+	var frames := samples.size()
+	var pad := roundi(PAD * 48000)
 	var pcm := PackedByteArray()
 	pcm.resize(2 * (pad + frames))
 	pcm.fill(0)
 	# Diffuse the metallic attack and remove the low rumble. These coefficients
-	# are for the two verified 48 kHz onsets. The late field stays untouched.
+	# are for 48 kHz onsets. The late field stays untouched.
 	var low := 0.0
 	var body := 0.0
 	var soft := 0.0
-	var scatter := roundi(0.0115 * onset.mix_rate)
+	var scatter := roundi(0.0115 * 48000)
 	for i in frames:
-		var mid := 0.5 * (raw.decode_s16(i * 4) + raw.decode_s16(i * 4 + 2))
+		var mid := samples[i]
 		low += 0.023 * (mid - low)
 		body += 0.34 * (mid - low - body)
 		soft += 0.34 * (body - soft)
@@ -67,7 +90,7 @@ static func prepare(onset: AudioStreamWAV) -> void:
 		var window := smoothstep(0.0, 64.0, i) * smoothstep(0.0, 530.0, frames - i)
 		pcm.encode_s16(2 * (pad + i), clampi(roundi(diffuse * window), -32768, 32767))
 	var pulse := AudioStreamWAV.new()
-	pulse.mix_rate = onset.mix_rate
+	pulse.mix_rate = 48000
 	pulse.format = AudioStreamWAV.FORMAT_16_BITS
 	pulse.data = pcm
 	onset.set_meta(&"lab_wall_pulse", pulse)

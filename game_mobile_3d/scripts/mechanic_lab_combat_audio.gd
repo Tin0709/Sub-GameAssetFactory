@@ -1759,8 +1759,8 @@ func _play(group: StringName, point: Vector3, gain: float, event_frame := -1,
 		weapon_voice_started.emit(group)
 	if pool == WEAPON_POOL and stream.has_meta(&"lab_space"):
 		_play_space(stream.get_meta(&"lab_space"), point, gain, voice.bus)
-		if not preview:
-			reflections.play(self, stream, point, _zombie_listener_position(), gain, voice.bus)
+	if pool == WEAPON_POOL and not preview and stream.has_meta(&"lab_wall_pulse"):
+		reflections.play(self, stream, point, _zombie_listener_position(), gain, voice.bus)
 	return voice
 
 func _play_space(space: AudioStreamWAV, point: Vector3, gain: float, bus: StringName) -> void:

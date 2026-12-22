@@ -82,6 +82,8 @@ func load_sounds(label: String, audio) -> bool:
 				if stream == null:
 					return false
 				stream.loop = false
+				if key == "shoot":
+					Reflections.prepare_combined(stream)
 				_streams[digest] = stream
 		groups[sound_group(label, key)] = [_streams[digest]]
 	audio._groups.merge(groups, true)

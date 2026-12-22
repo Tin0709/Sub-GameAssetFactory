@@ -4812,7 +4812,7 @@ func _set_mix_level(percent: float, layer: int, label: Label) -> void:
 	label.text = "%s · %d%%" % [MIX_ROWS[layer][1], roundi(percent)]
 	if layer == WALL_RETURN_LEVEL:
 		_combat_audio.reflections.set_level(percent)
-		label.tooltip_text = "Phản xạ sớm của Copper và Moss gần tường đá. Giữ nguyên tiếng súng và đuôi vang."
+		label.tooltip_text = "Phản xạ sớm của cả 5 khẩu súng gần tường đá. Giữ nguyên tiếng súng và đuôi vang."
 	else:
 		_lab_audio_mix.set_level(layer, percent)
 
