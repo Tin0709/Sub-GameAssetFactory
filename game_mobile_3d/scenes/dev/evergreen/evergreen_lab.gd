@@ -631,6 +631,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					_trails_enabled = not _trails_enabled
 					return
 				set_landscape(_ground_enabled, not _grass.meadow_enabled, _trails_enabled)
+			KEY_Y:
+				if not event.shift_pressed or not playing or _map_panel.visible:
+					return
+				host.skyline = not host.skyline
 			KEY_L:
 				if not event.shift_pressed or not playing or _map_panel.visible:
 					return

@@ -33,6 +33,7 @@ varying vec3 face_owner;
 uniform float reveal = 0.;
 uniform bool forest_grass = false;
 uniform bool follow_player = false;
+uniform bool high_foreground = false;
 uniform bool indoor_focus = true;
 varying vec3 relative_pos;
 varying vec3 tint;
@@ -300,6 +301,18 @@ void fragment() {
 				context *= 1. - room * smoothstep(.85, 1.55, length(ray - sight * depth));
 			}
 			alpha = max(alpha, max(body, context));
+		}
+		// High structures can pass behind the orthographic camera. The physics
+		// cache ends earlier, so use their actual depth along the sight line.
+		// Keep the walking surface, near walls and the HUD-facing canopy cue.
+		if (high_foreground && depth > 16. && relative_pos.y > 3.) {
+			float far_weight = smoothstep(16., 26., depth);
+			float radius = length(ray - sight * depth);
+			if (foliage < .75 || !canopy_cue) {
+				alpha = max(alpha, far_weight * (1. - smoothstep(2.45, 3.75, radius)));
+			}
+			// Finish the fade before the extended near plane on tall cliffs.
+			alpha = max(alpha, smoothstep(61., 70., depth));
 		}
 		if (entry_sight.w > 0. && relative_pos.y > .12 && room < 1.) {
 			// Closest point along the projected clear line through the door.

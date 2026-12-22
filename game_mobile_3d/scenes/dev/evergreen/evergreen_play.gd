@@ -18,6 +18,16 @@ const DOOR_CLEARANCE := 0.005
 const StairAssist := preload("res://scenes/dev/evergreen/evergreen_step.gd")
 var _map_step: StairAssist
 var _arena_step: RefCounted
+# The orthographic camera sits 25 m down the view axis. Let high roofs
+# and harbour cranes project from behind it without moving the follow rig.
+const SKYLINE_NEAR := -48.
+var _arena_near := .05
+var skyline := true:
+	set(value):
+		skyline = value
+		if on_map:
+			_sync_skyline()
+
 var _arena_height := 0.0
 var _arena_body_y := 0.0
 
@@ -34,6 +44,7 @@ var _links := HBoxContainer.new()
 
 func _ready() -> void:
 	super._ready()
+	_arena_near = camera.near
 	_arena_step = player._auto_step
 	_map_step = StairAssist.new(^"BodyCollision", .5, player.STEP_APPROACH_REACH, true)
 	if _player_body != null and _player_body.shape is CapsuleShape3D:
@@ -114,6 +125,7 @@ func _setup_travel_controls() -> void:
 # opens. Store the requested options, not transient asset availability.
 func _capture_tuning() -> Dictionary:
 	var settings := super._capture_tuning()
+	settings.evergreen_skyline = skyline
 	settings.evergreen_ground = map_view._ground_enabled
 	settings.evergreen_meadow = map_view._grass.meadow_enabled
 	settings.evergreen_trails = map_view._trails_enabled
@@ -125,7 +137,7 @@ func _capture_tuning() -> Dictionary:
 
 
 func _tuning_problem(values: Dictionary) -> String:
-	for key in ["evergreen_ground", "evergreen_meadow", "evergreen_trails",
+	for key in ["evergreen_skyline", "evergreen_ground", "evergreen_meadow", "evergreen_trails",
 			"evergreen_night", "evergreen_wall", "evergreen_indoor_focus", "evergreen_room_light"]:
 		if not values.get(key, true) is bool:
 			return "Thiết lập đồ họa Evergreen trong preset không hợp lệ."
@@ -138,6 +150,7 @@ func _apply_tuning(settings: Dictionary) -> bool:
 	# Legacy slots inherit the boot settings rather than the last A/B view.
 	var values := _merged_tuning(settings)
 	map_view.set_landscape(values.evergreen_ground, values.evergreen_meadow, values.evergreen_trails)
+	skyline = values.evergreen_skyline
 	map_view._wall_enabled = values.evergreen_wall
 	map_view.room_light = values.evergreen_room_light
 	map_view.indoor_focus = values.evergreen_indoor_focus
@@ -207,10 +220,18 @@ func _sync_skin() -> void:
 	map_view._outfit.select(self, on_map and climate and climate.actor_shade_return > 0.)
 
 
+func _sync_skyline() -> void:
+	var extended := on_map and skyline and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	camera.near = SKYLINE_NEAR if extended else _arena_near
+	for material in map_view._materials:
+		material.set_shader_parameter("high_foreground", extended)
+
+
 func toggle_arena() -> void:
 	if not on_map and not super._select_arena_layout(0):
 		return
 	on_map = not on_map
+	_sync_skyline()
 	_set_night_balance(_night_balance)
 	_sync_skin()
 	if _cloud_button:

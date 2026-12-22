@@ -13,6 +13,8 @@ var _wanted: Dictionary[Vector4, float] = {}
 var _sectors: Dictionary[Vector2i, Array] = {}
 var _next := 0.
 var _known := 0
+var _entry := 0.
+var _entry_point := Vector3.ZERO
 var _bounce := OmniLight3D.new()
 var _ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.UP, 1)
 
@@ -95,7 +97,7 @@ func _select(center: Vector3, energy: Vector2) -> void:
 
 
 func follow(lab: Node, enabled: bool, energy: Vector2, delta: float) -> void:
-	_reflected_sky(lab, enabled)
+	_reflected_sky(lab, enabled, delta)
 	while _known < lab._player_flash_meshes.size():
 		var mesh: MeshInstance3D = lab._player_flash_meshes[_known]
 		if is_instance_valid(mesh):
@@ -131,8 +133,27 @@ func follow(lab: Node, enabled: bool, energy: Vector2, delta: float) -> void:
 
 # Local diffuse return, limited to nearby moving actors on the active floor.
 # Colour and transition come from the same sky curve and opening as WorldMap.
-func _reflected_sky(lab: Node, enabled: bool) -> void:
-	var reflection: Vector3 = lab.map_view._openings.interior_reflection
+func _reflected_sky(lab: Node, enabled: bool, delta: float) -> void:
+	var view = lab.map_view
+	var reflection: Vector3 = view._openings.interior_reflection
+	# Reuse the room light for the covered end of a clear doorway. A
+	# previously lit target must not follow a teleport, a closing door
+	# or a switch back to the arena.
+	var lane: Vector4 = view.doors.sight
+	var weight := 0.
+	var feet: Vector3 = lab.player.global_position
+	if enabled and view.indoor_focus and view.room_light and lane.w > 0.:
+		var point := feet + Vector3(lane.x, lane.y, lane.z)
+		_ray.from = point + Vector3.UP * 1.25
+		_ray.to = _ray.from + Vector3.UP * 8.
+		if not get_world_3d().direct_space_state.intersect_ray(_ray).is_empty():
+			_entry_point = point
+			weight = lane.w * (1. - view.indoor_weight())
+		_entry = move_toward(_entry, weight, delta * 7.)
+	else:
+		_entry = 0.
+	if _entry > 0.:
+		reflection += Vector3(.95, .83, .71) * _entry
 	if not enabled or not lab.climate or reflection == Vector3.ZERO:
 		_bounce.visible = false
 		return
@@ -144,5 +165,8 @@ func _reflected_sky(lab: Node, enabled: bool) -> void:
 	_bounce.visible = peak > .0001
 	if _bounce.visible:
 		_bounce.position = lab.player.global_position + Vector3.UP * .5 + lab.camera.global_basis.z * 2.6
+		if _entry > 0.:
+			var focus := _entry_point + Vector3.UP * .7 + lab.camera.global_basis.z * 2.2
+			_bounce.position = _bounce.position.lerp(focus, _entry / maxf(.001, _entry + view.indoor_weight()))
 		_bounce.light_color = Color(fill.x / peak, fill.y / peak, fill.z / peak).linear_to_srgb()
 		_bounce.light_energy = peak * 9.
