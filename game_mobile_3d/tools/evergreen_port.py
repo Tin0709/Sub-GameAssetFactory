@@ -13,11 +13,11 @@ import numpy as np
 
 from evergreen_estate import load_faces
 from evergreen_halls import lining
-from evergreen_roofs import volume
+from evergreen_roofs import components, volume
 from evergreen_sections import close_faces
 
 
-GABLE, FREIGHT, BOOTH, CANOPY = 1, 2, 3, 4
+GABLE, FREIGHT, BOOTH, CANOPY, FREESTANDING = 1, 2, 3, 4, 5
 # Envelopes include striped awnings, dock signs and their overhangs.
 PIERS = [
     (676, 1518, 36, 21), (719, 1518, 36, 21), (759, 1518, 36, 21),
@@ -106,6 +106,38 @@ def checkpoint(root, names, solid, models):
     return struct.pack('<BhhBBBBB', CANOPY, *rec) + fields.tobytes() + faces
 
 
+def cargo(root, names, solid, models):
+    # Contiguous stacks have a one-block breathing space in the yard.
+    # Check the actual footprint and the complete vertical run before
+    # assigning it. Skipping a changed stack leaves that object intact.
+    yard = volume(root, 1120, 1618, 289, 53, 0, 30)
+    stacks = []
+    for (j, i), area in components(yard[12] > 0):
+        if area.shape != (6, 16) or not area.all():
+            continue
+        block = yard[10:, j, i] > 0
+        top = int(np.nonzero(block)[0].max()) + 1
+        if top in (6, 12, 18) and block[:top].all():
+            stacks.append((1120+i.start, 1618+j.start, 16, 6))
+    trucks = [(1150, 1589, 33, 6), (1305, 1590, 26, 6),
+              (1362, 1601, 26, 6), (1395, 1687, 23, 6)]
+    print(len(stacks), 'stacks and', len(trucks), 'vehicle envelopes')
+    for site in stacks + trucks:
+        x, z, w, d = site
+        cells = volume(root, x, z, w, d, 0, 30)
+        top = int(np.nonzero(cells)[0].max()) + 1
+        if site in trucks and (top not in (16, 17) or
+                               (cells[10] == names.index('chiseled_polished_blackstone')).sum() < 8):
+            raise ValueError(f'Vehicle changed at {site}')
+        rec = (x, z, w, d, 10, 12, top)
+        first = np.full((d, w), 11)
+        empty = np.zeros_like(first)
+        fields = np.stack([first - 9, empty], axis=-1).astype('u1')
+        faces = close_faces(rec, cells[:top], first, empty, solid, models,
+                            names.index('stone'), empty, ())
+        yield struct.pack('<BhhBBBBB', FREESTANDING, *rec) + fields.tobytes() + faces
+
+
 def build(root):
     states = (root / 'states.txt').read_text(encoding='utf8').splitlines()
     names = [line.split()[0].split(':')[-1] for line in states]
@@ -114,6 +146,7 @@ def build(root):
                for kind, group in ((GABLE, PIERS), (FREIGHT, DEPOTS), (BOOTH, CABINS))
                for site in group]
     records.append(checkpoint(root, names, solid, models))
+    records.extend(cargo(root, names, solid, models))
     raw = b''.join(records)
     if len(raw) > 4194304:
         raise ValueError('Port plans exceed reader limit')
