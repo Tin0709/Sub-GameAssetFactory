@@ -373,6 +373,7 @@ func _exit_tree() -> void:
 
 
 var _lamp_energy := Vector2.ZERO
+var _outfit := preload("res://scripts/biome_survivor_light.gd").new()
 
 func _physics_process(delta: float) -> void:
 	_lamps.follow(host, visible and playing, _lamp_energy, delta)
@@ -401,6 +402,10 @@ func _process(delta: float) -> void:
 	var leaf_sky := clear_sky.lerp(cloud_sky, clouds) * daylight
 	var sun: DirectionalLight3D = host.get_node("Sun")
 	var axis := sun.global_basis.z
+	if playing and host.climate:
+		var face_light := Vector3(.18, .20, .23).lerp(Vector3(.16, .19, .22), clouds)
+		var exterior := 1. - maxf(_openings._roof_weight, _openings._outgoing_weight)
+		_outfit.apply(axis, face_light * (host.climate.actor_shade_return * daylight * exterior))
 	var earth := Vector4(axis.x, axis.y, axis.z, host.climate.earth_side_return if host.climate else 0.)
 	var grain: float = host.climate.grain_transmission if host.climate and _grass.visible and _grass.planting else 0.
 	var breeze := _grass.crop_breeze() if grain > 0. else Vector3.ZERO

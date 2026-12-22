@@ -140,10 +140,20 @@ func _select_arena_layout(index: int) -> bool:
 	return applied
 
 
+func _select_skin(id: int) -> void:
+	super._select_skin(id)
+	_sync_skin()
+
+
+func _sync_skin() -> void:
+	map_view._outfit.select(self, on_map and climate and climate.actor_shade_return > 0.)
+
+
 func toggle_arena() -> void:
 	if not on_map and not super._select_arena_layout(0):
 		return
 	on_map = not on_map
+	_sync_skin()
 	if _cloud_button:
 		if not on_map:
 			_cloud_target = showcase.weather_target()

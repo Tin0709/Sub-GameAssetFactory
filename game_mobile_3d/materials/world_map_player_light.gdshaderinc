@@ -7,6 +7,9 @@
 varying float player_cloud;
 uniform float player_sun_shoulder = 0.0;
 uniform float player_sun_specular_normalization = 0.0;
+#ifdef GAF_ACTOR_SHADE_RETURN
+uniform vec3 actor_shade_return = vec3(0.);
+#endif
 float player_fresnel(float c){float x=1.0-c;float s=x*x;return s*s*x;}
 void light(){
 	float shadow_attenuation = GAF_RESOLVE_TERRAIN_SHADOW;
@@ -14,6 +17,16 @@ void light(){
 	float point_attenuation=shadow_attenuation*transfer;
 	vec3 key_color = LIGHT_COLOR * gaf_opening_gain(LIGHT_IS_DIRECTIONAL, shadow_attenuation * player_cloud);
 	float nl=max(dot(NORMAL,LIGHT),0.0);
+#ifdef GAF_ACTOR_SHADE_RETURN
+	// Use the live sun visibility of the fragment, including the head's
+	// shadow on the torso. Local lights must not repeat the sky term.
+	if (LIGHT_IS_DIRECTIONAL) {
+		float cover = clamp(1.0 - shadow_attenuation, 0.0, 1.0);
+		float wrap = 1.0 - smoothstep(.0, .42, nl);
+		float reach = mix(.24 * wrap, .92 + .18 * player_skin_weight, cover);
+		DIFFUSE_LIGHT += actor_shade_return * (reach * (1.0 - METALLIC));
+	}
+#endif
 	if (LIGHT_IS_DIRECTIONAL && player_sun_shoulder > 0.0) {
 		// Ease strong direct sun on Valorie at the edge of a shadow.
 		// The local light, indirect light and surface material remain independent.
