@@ -236,7 +236,10 @@ func _nearest(feet: Vector3, terrain: Node3D, space: PhysicsDirectSpaceState3D) 
 
 func _safe(leaf: Leaf, space: PhysicsDirectSpaceState3D, t: float) -> bool:
 	var shape := BoxShape3D.new()
-	shape.size = leaf.size + Vector3.UP - Vector3.ONE * .006
+	# Allow the 17.5 mm maximum corner overhang at the latch side.
+	# Keep the full thickness and leave the blocking boxes unchanged.
+	var latch := Vector3.RIGHT if leaf.size.x > .5 else Vector3.BACK
+	shape.size = leaf.size + Vector3.UP - Vector3.ONE * .006 - latch * .036
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = shape
 	q.exclude = [leaf.ends[0].get_rid(), leaf.ends[1].get_rid()]
