@@ -68,10 +68,15 @@ func extract(solid: Array, key: Vector2i) -> Array:
 		var variation := rng.randf_range(.88, 1.1)
 		for j in (1 if tall else 3):
 			var species := 2 if tall else (first + j) % 2
-			var angle := yaw + j * 2.13
-			var spread := Vector2(1.48, 1.5) if tall else Vector2(1.40 - j * .14, .72 - j * .13)
-			_add_patch(groups[species], _bounds[species], root, angle, spread * variation,
-					rng.randf_range(0., TAU), .13 if tall else .55)
+			var angle := yaw + j * 2.13 + rng.randf_range(-.27, .27)
+			var spread := Vector2(1.06, 1.65) if tall else Vector2(.99 - j * .07, .89 - j * .135)
+			# Keep the tall stem centered. Fan the shorter flanks from separate
+			# roots within this cell so they don't meet in a visible star.
+			var at := root
+			if j > 0:
+				at += Basis(Vector3.UP, angle).x * .21
+			_add_patch(groups[species], _bounds[species], at, angle, spread * variation,
+					rng.randf_range(0., TAU), .11 if tall else .34)
 		# Face ids 6/7 are unused in EVG1. Preserve the actual normal in the
 		# high bits so G can restore the original cards without a sector reload.
 		for i: int in entry[2]:

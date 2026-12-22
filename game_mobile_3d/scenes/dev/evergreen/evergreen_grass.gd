@@ -52,9 +52,9 @@ func setup(source: Bundle, actor: CharacterBody3D, path: String, size: Vector2i)
 	if lighting.active:
 		# Match the dark turf of this Minecraft atlas without replacing the
 		# verified Forest cutout or baking light into the ground.
-		_material.set_shader_parameter("study_grass_root_palette", Vector2(0., .8))
+		_material.set_shader_parameter("study_grass_root_palette", Vector2(0., .97))
 		_material.set_shader_parameter("study_grass_ground_tone", Forest.grass_ground_tone)
-		_material.set_shader_parameter("grass_blade_gain", Vector3(1.25, 1.75, 1.35))
+		_material.set_shader_parameter("grass_blade_gain", Vector3(1.23, 1.56, 1.32))
 		_material.set_shader_parameter("study_grass_shadow_height", .75)
 	var wind := Wind.new()
 	wind.setup(bundle)
