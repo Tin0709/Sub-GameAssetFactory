@@ -97,6 +97,15 @@ func _setup_travel_controls() -> void:
 		_update_sky_label()
 
 
+var _night_balance := true
+
+
+func toggle_night_balance() -> void:
+	if on_map:
+		_night_balance = not _night_balance
+		showcase.set_lab_sky_profile(climate if _night_balance else null)
+
+
 func toggle_clouds() -> void:
 	if not on_map or not _cloud_button:
 		return
@@ -153,6 +162,7 @@ func toggle_arena() -> void:
 	if not on_map and not super._select_arena_layout(0):
 		return
 	on_map = not on_map
+	showcase.set_lab_sky_profile(climate if on_map and _night_balance else null)
 	_sync_skin()
 	if _cloud_button:
 		if not on_map:

@@ -518,7 +518,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_switch_grass(_grass.visible)
 			KEY_F6:
 				if playing and not _map_panel.visible:
-					host.toggle_clouds()
+					if event.shift_pressed:
+						host.toggle_night_balance()
+					else:
+						host.toggle_clouds()
 			KEY_F4:
 				_switch_camera()
 			KEY_M:

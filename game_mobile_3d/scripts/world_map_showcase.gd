@@ -59,6 +59,7 @@ var _queued_hour := INF
 var cycle_enabled:=false
 var _weather := Weather.new()
 var _weather_profile: WeatherProfile
+var _lab_sky_profile: BiomeProfile
 var _weather_button: CheckButton
 var _applied_weather_weight := 0.
 var audio_enabled:=false
@@ -1376,6 +1377,16 @@ func set_lab_weather_profile(profile: WeatherProfile) -> void:
 		return
 	_weather_profile = profile
 	_weather.set_target(0., 0.)
+	_forest_expected.clear()
+	apply_time()
+	_update_mist()
+
+# A streaming lab can borrow a sky balance without enabling the Forest-only
+# terrain, probes and lights. Rebuild from the original day, never yesterday's tint.
+func set_lab_sky_profile(profile: BiomeProfile) -> void:
+	if not _flat_lab or profile == _lab_sky_profile:
+		return
+	_lab_sky_profile = profile
 	_forest_expected.clear()
 	apply_time()
 	_update_mist()
@@ -5310,6 +5321,11 @@ func _apply_forest(env:Environment,sun:DirectionalLight3D)->void:
 					var balance := _biome_profile.moon_balance_weight(hour, _lighting_scale(&"moon_sky_tint"))
 					env.ambient_light_color = BiomeProfile.moon_light_color(env.ambient_light_color,
 						_biome_profile.moon_sky_rgb, balance)
+		if _flat_lab and _lab_sky_profile != null and moonlight_enabled and not _balanced_preview:
+			var sky_mix := _lab_sky_profile.moon_balance_weight(hour, 1.)
+			if sky_mix > 0.:
+				env.ambient_light_color = BiomeProfile.moon_light_color(env.ambient_light_color,
+					_lab_sky_profile.moon_sky_rgb, sky_mix)
 		_apply_surface_sun(sun, sun.light_energy)
 	if atmosphere_review in ["haze", "combined"]:
 		if _weather.weight > 0.:
