@@ -98,6 +98,8 @@ def assign(grid, trees):
     step = row * grid.shape[1]
     bottom = np.array([0] + [s[1] for s in seeds], np.int32)
     top = np.array([0] + [s[1]+s[0] for s in seeds], np.int32)
+    if not trees:
+        return labels, seeds
     points = np.concatenate([np.arange(y, y+h, dtype=np.int32)*step + z*row+x
                              for h, y, z, x in trees])
     for radius in range(1, 17):
@@ -120,21 +122,27 @@ def assign(grid, trees):
             new.append(p[ok])
         points = np.concatenate(new)
     # Disconnected leaf tips (e.g. tall spruce) sometimes only touch a
-    # branch diagonally. Add a single fringe, never propagate to a hedge.
+    # branch diagonally. Restrict a second hop to high, detached spruce tips.
     for y in range(2, len(grid)-2, 8):
         strip = grid[y:y+8]
         yy, zz, xx = np.where((strip == 2) & (labels[y:y+8] == 0))
         p = (yy+y)*step + zz*row + xx
-        for a in (0, -1, 1):
-            for b in (0, -1, 1):
-                for c in (0, -1, 1):
-                    if abs(a)+abs(b)+abs(c) < 2:
-                        continue
-                    q = p+a*step+b*row+c
-                    owner = flat[q]
-                    take = (owner > 0) & (blocks[q] == 2) & (p//step >= bottom[owner]+3)
-                    flat[p[take]] = owner[take]
-                    p = p[~take]
+        # Read a snapshot so that order within a strip cannot create a
+        # chain to a different tree. Bound propagation to two cells.
+        for hop in (0, 1):
+            targets = []
+            for a in (0, -1, 1):
+                for b in (0, -1, 1):
+                    for c in (0, -1, 1):
+                        if a == b == c == 0:
+                            continue
+                        q = p+a*step+b*row+c
+                        owner = flat[q]
+                        take = (owner > 0) & (blocks[q] == 2) & (p//step >= bottom[owner]+3+5*hop)
+                        targets.append((p[take], owner[take]))
+                        p = p[~take]
+            for positions, values in targets:
+                flat[positions] = values
     # Shallow spruce branches use trapdoors in air up to two blocks
     # from the trunk. Do not extend through a chain of architectural trim.
     for height, y, z, x in seeds:
@@ -154,7 +162,7 @@ def bake(root, output, sample):
     labels, seeds = assign(grid, trees)
     print('objects', len(seeds), 'heights', Counter(h for h, *_ in seeds), time.monotonic()-start, flush=True)
     x0, z0 = np.min(list(tiles), axis=0)*32 - 2
-    for x, z, y in [(1582,28,10),(350,1196,15),(349,1202,15),(-310,674,91)]:
+    for x, z, y in ([(1582,28,10),(350,1196,15),(349,1202,15),(-310,674,91)] if sample else []):
         group = labels[y+18,z-z0,x-x0]
         sy = np.s_[y+16:y+68,z-z0-6:z-z0+7,x-x0-6:x-x0+7]
         print(x,z,'tree',group,'members',Counter(grid[sy][labels[sy]==group].tolist()),flush=True)

@@ -496,7 +496,7 @@ func indoor_weight() -> float:
 
 
 func _process(delta: float) -> void:
-	trees.update(host.player.global_position, host.camera, visible and playing, delta)
+	trees.update(host.player.global_position, host.camera, visible and playing, delta, host.player.velocity)
 	if not visible:
 		if _cue.weight > 0.:
 			_cue.update_view(host, _live, false)

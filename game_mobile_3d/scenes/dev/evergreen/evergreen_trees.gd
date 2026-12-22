@@ -4,8 +4,8 @@
 extends RefCounted
 
 const SIZE := 256
-const HOLD := .095
-const HIDE := .16
+const HOLD := .16
+const HIDE := .13
 const RETURN := .28
 
 class Sector:
@@ -27,6 +27,7 @@ var _last := Vector3.INF
 var _axis := Vector3.ZERO
 var _hits: Dictionary[int, int] = {}
 var _range := 0.
+var _lead := Vector3.ZERO
 
 
 func setup(source: String, solids: Array[ShaderMaterial], stencil: ShaderMaterial) -> void:
@@ -135,7 +136,7 @@ func _trace(origin: Vector3, axis: Vector3, distance: float, score: int) -> void
 			last_id = id
 
 
-func update(feet: Vector3, camera: Camera3D, playing: bool, delta: float) -> void:
+func update(feet: Vector3, camera: Camera3D, playing: bool, delta: float, velocity: Vector3) -> void:
 	if not _texture:
 		return
 	var active := enabled and playing and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
@@ -146,18 +147,22 @@ func update(feet: Vector3, camera: Camera3D, playing: bool, delta: float) -> voi
 			_showing = false
 			fades.clear()
 			_linger.clear()
+			_hits.clear()
 			_weights.fill(0)
 			_last = Vector3.INF
 		return
 	var axis := camera.global_basis.z
 	var distance := (camera.global_position - feet).dot(axis) - camera.near
+	var lead := (Vector3(velocity.x, 0., velocity.z) * .115).limit_length(.78)
 	var dirty := false
 	if not _showing:
 		_showing = true
 		for mat in _materials:
 			mat.set_shader_parameter("tree_groups", true)
 		dirty = true
-	if feet.distance_squared_to(_last) > .0004 or not axis.is_equal_approx(_axis) or absf(_range - distance) > .1:
+	if (feet.distance_squared_to(_last) > .0004 or not axis.is_equal_approx(_axis)
+			or absf(_range - distance) > .1 or lead.distance_squared_to(_lead) > .0004):
+		_lead = lead
 		_last = feet
 		_axis = axis
 		_range = distance
@@ -170,6 +175,11 @@ func update(feet: Vector3, camera: Camera3D, playing: bool, delta: float) -> voi
 		_trace(feet + Vector3.UP * .4, axis, distance, 1)
 		_trace(feet + Vector3.UP * 1.35 + side, axis, distance, 1)
 		_trace(feet + Vector3.UP * 1.35 - side, axis, distance, 1)
+		# Start a close trunk fade just before the runner's face reaches
+		# the obstruction. Do not predict distant crowns or a vertical jump.
+		if lead.length_squared() > .01:
+			_trace(feet + lead + Vector3.UP * 1.58, axis, minf(7., distance), 2)
+			_trace(feet + lead + Vector3.UP * .92, axis, minf(7., distance), 2)
 	for id in _hits:
 		if _hits[id] >= 2 or fades.has(id):
 			_linger[id] = HOLD
