@@ -60,6 +60,7 @@ func fire(distance: float, yaw: float) -> void:
 		await physics_frame
 	var label := "%s %.2f m %.0f deg" % [rifle._selected, distance, rad_to_deg(yaw)]
 	chips.clear()
+	var chip_start: int = lab._combat_audio._stone_next
 	p.attack(true)
 	var shown := 0
 	for frame in 24:
@@ -91,6 +92,8 @@ func fire(distance: float, yaw: float) -> void:
 			if face.distance_to(fx._smoke.multimesh.get_instance_transform(i).origin) < -0.001:
 				failures.append(label + " smoke behind wall")
 		var audible: bool = pulse.shown_contacts != 0
+		if lab._combat_audio._stone_next - chip_start != int(audible):
+			failures.append(label + " stone playback count")
 		if chips.size() != int(audible):
 			failures.append(label + " stone audio timing or count")
 		shown += 1
