@@ -6,6 +6,7 @@ const SPRITES := ["minecraft:block/short_grass", "minecraft:block/tall_grass_bot
 		"minecraft:block/tall_grass_top"]
 var _corners: Dictionary[Vector2, int] = {}
 var _variants: Dictionary[int, int] = {}
+var _fern_top := -1
 var _bounds: Array[AABB] = []
 
 
@@ -15,6 +16,7 @@ func setup(path: String, size: Vector2i, bounds: Array[AABB]) -> bool:
 		return false
 	_corners.clear()
 	_variants.clear()
+	_fern_top = -1
 	var sprites := SPRITES.duplicate()
 	for sprite: String in Flora.SPRITES:
 		var kind: int = Flora.SPRITES[sprite]
@@ -28,8 +30,7 @@ func setup(path: String, size: Vector2i, bounds: Array[AABB]) -> bool:
 			continue
 		var id := sprites.find(row[4])
 		if row[4] == "minecraft:block/large_fern_top":
-			id = -id
-			_variants[id] = Flora.LARGE
+			_fern_top = id
 		var origin := Vector2(row[0].to_float(), row[1].to_float())
 		var span := Vector2(row[2].to_float(), row[3].to_float())
 		if found.has(id) or span.x <= 0 or span.y <= 0 or origin.x < 0 or origin.y < 0 \
@@ -66,7 +67,7 @@ func extract(solid: Array, key: Vector2i) -> Array:
 		# Both diagonals, front and back, have the same center. Preserve
 		# the original planting jitter and Y, even across negative sectors.
 		var root := (vertices[i] + vertices[i + 2]) * .5
-		root.y = floorf(root.y) - (1. if id == 2 or id < 0 else 0.)
+		root.y = floorf(root.y) - (1. if id == 2 or id == _fern_top else 0.)
 		var cell := Vector3i(root.floor())
 		if not patches.has(cell):
 			patches[cell] = [root, 0, PackedInt32Array(), _variants.get(id, -1)]
@@ -74,7 +75,7 @@ func extract(solid: Array, key: Vector2i) -> Array:
 		if entry[3] != _variants.get(id, -1):
 			entry[1] |= 8
 		elif entry[3] == Flora.LARGE:
-			entry[1] |= 4 if id < 0 else 2
+			entry[1] |= 4 if id == _fern_top else 2
 		else:
 			entry[1] |= 1 if entry[3] >= 0 else (1 << id)
 		entry[2].append(i)
@@ -95,7 +96,7 @@ func extract(solid: Array, key: Vector2i) -> Array:
 		if entry[3] >= 0:
 			if entry[2].size() != (8 if tall else 4):
 				continue
-			_add_flora(groups[entry[3]], entry[3], root, key)
+			_add_flora(groups, entry[3], root, key, fan)
 			_mark(colors, entry[2])
 			continue
 		var yaw := rng.randf_range(0., TAU)
@@ -130,7 +131,8 @@ func _mark(colors: PackedByteArray, faces: PackedInt32Array) -> void:
 			colors[v] = 6 | ((colors[v] & 7) << 3)
 
 
-func _add_flora(data: PackedFloat32Array, kind: int, root: Vector3, key: Vector2i) -> void:
+func _add_flora(groups: Array, kind: int, root: Vector3, key: Vector2i, fan: bool) -> void:
+	var data: PackedFloat32Array = groups[kind]
 	# Independent per-cell orientation keeps all previously approved grass
 	# identical even when a new flower becomes available in the same tile.
 	var cell := Vector2(root.x, root.z).floor() + Vector2(key * 32) + Vector2(.5, .5)
@@ -150,6 +152,11 @@ func _add_flora(data: PackedFloat32Array, kind: int, root: Vector3, key: Vector2
 	data[-3] = cell.x
 	data[-2] = cell.y
 	data[-1] = fit
+	# Small leaves underneath flower stems share the existing batch and
+	# use only the planted cell. Keep shorter blossoms above the tips.
+	if fan and kind < Flora.FERN:
+		var size := Vector2(.84, minf(.29, height * .47))
+		_add_patch(groups[Flora.FAN], _bounds[Flora.FAN], root, phase, size, yaw, 0.)
 
 
 func _add_patch(data: PackedFloat32Array, bounds: AABB, root: Vector3, yaw: float,

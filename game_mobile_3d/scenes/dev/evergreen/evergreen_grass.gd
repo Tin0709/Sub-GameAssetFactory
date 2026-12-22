@@ -60,7 +60,7 @@ func setup(source: Bundle, actor: CharacterBody3D, path: String, size: Vector2i)
 			if mat == _material or mat.get_shader_parameter("splayed_rest_motion") == true:
 				mat.set_shader_parameter("study_grass_root_palette", Vector2(0., .97))
 				mat.set_shader_parameter("study_grass_ground_tone", Forest.grass_ground_tone)
-				mat.set_shader_parameter("grass_blade_gain", Vector3(1.23, 1.56, 1.32))
+				mat.set_shader_parameter("grass_blade_gain", Vector3(1.23, 1.56, 1.32) if mat == _material else Vector3(1.12, 1.21, 1.08))
 				mat.set_shader_parameter("study_grass_shadow_height", .75)
 	var wind := Wind.new()
 	wind.setup(bundle)
