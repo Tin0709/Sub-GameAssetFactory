@@ -25,6 +25,7 @@ SCENES = {
     'mechanic-lab': 'res://scenes/dev/MechanicLab.tscn',
     'the-creek': 'res://scenes/maps/the_creek/TheCreek.tscn',
     'building-lab': 'res://scenes/dev/building/Building.tscn',
+    'evergreen-lab': 'res://scenes/dev/evergreen/EvergreenLab.tscn',
     'combat': 'res://scenes/dev/ActionsStuffWalkRunTest.tscn',
     'overworld': 'res://scenes/dev/MD2OverworldFidelityTest.tscn',
     'snappy': 'res://scenes/dev/SnappyLocomotionFastJumpTest.tscn',
