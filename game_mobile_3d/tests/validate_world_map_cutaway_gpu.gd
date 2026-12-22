@@ -822,6 +822,28 @@ func run() -> void:
 			cases += 1
 			if not is_finite(light) or absf(light - float(probe[4])) > .01:
 				failures.append("Tree stencil %s returned %.4f" % [probe[0], light])
+		# A transparent source pixel may be backed by a dense neighborhood.
+		# Closing it must never mark exposed skin in front of the branch.
+		var hole := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		hole.fill(Color.TRANSPARENT)
+		var clear := ImageTexture.create_from_image(hole)
+		var dense := ImageTexture.create_from_image(atlas)
+		tree.set_shader_parameter("atlas", clear)
+		tree.set_shader_parameter("tree_cue", 1.)
+		cue.set_shader_parameter("cue_weight", 1.)
+		for probe: Array in [["off", 3., 0., dense, 1.], ["front", 3., 1., dense, BLUE_RED],
+				["rear", -3., 1., dense, 1.], ["sparse", 3., 1., clear, 1.]]:
+			panel.position = body.position + axis * float(probe[1])
+			tree.set_shader_parameter("cue_leaf_fill", probe[2])
+			tree.set_shader_parameter("cue_leaf_mips", probe[3])
+			for i in 3:
+				await RenderingServer.frame_post_draw
+			var red := vp.get_texture().get_image().get_pixel(64, 64).r
+			cases += 1
+			if not is_finite(red) or absf(red - float(probe[4])) > .01:
+				failures.append("Crown gap %s returned %.4f" % [probe[0], red])
+		tree.set_shader_parameter("cue_leaf_fill", 0.)
+		tree.set_shader_parameter("atlas", dense)
 		var wall := MeshInstance3D.new()
 		wall.mesh = QuadMesh.new()
 		wall.basis = camera.basis
