@@ -253,6 +253,7 @@ var voice_audit := false
 var view_audit := false
 var gait_audit := false
 var leg_samples := 0
+var measured_gait := false
 var leg_drift := 0.0
 var leg_drift_clip: StringName
 var leg_drift_slot := -1
@@ -601,6 +602,8 @@ func run() -> void:
 	OS.remove_logger(runtime_errors)
 	if runtime_errors.count:
 		failures.append("%d runtime errors, first at %s" % [runtime_errors.count, runtime_errors.first])
+	if gait_audit and not measured_gait:
+		failures.append("No visible grounded stride sampled during gait audit")
 	print("POPULATION_END ", JSON.stringify({"failures": failures}))
 	quit(0 if failures.is_empty() else 1)
 
@@ -1578,6 +1581,7 @@ func sample_visible_legs(zombie: Zombie, playback: VisiblePlayback, clip: String
 			playback.left_id = -2
 	if playback.left_id < 0:
 		return
+	measured_gait = true
 	leg_samples += 1
 	# Ignore root movement and torso bob. A running clock alone cannot prove
 	# that a clip is bound to the right skeleton or moving either leg.
