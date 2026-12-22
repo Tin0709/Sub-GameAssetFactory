@@ -5,6 +5,9 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 horizon : source_color = vec3(0.76, 0.855, 0.925);
 uniform vec2 range_xz = vec2(102.0, 165.0);
 
+uniform vec3 player_focus;
+uniform bool follow_player = false;
+varying vec3 relative_pos;
 varying vec3 tint;
 varying float glow;
 varying float water_depth;
@@ -22,6 +25,7 @@ void vertex() {
 	glyph = (code >> 3) == 16 ? 1. : 0.;
 	water_depth = float(max(0, (code >> 3) - 16));
 	glow = code >= 128 ? 0. : float(code >> 3) / 15.0;
+	relative_pos = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz - player_focus;
 	delta_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - CAMERA_POSITION_WORLD.xz;
 }
 
@@ -45,6 +49,12 @@ void fragment() {
 #else
 	if (texel.a < 0.4) { discard; }
 #endif
+	// Local cutaway for roofs, canopies and walls between camera and actor.
+	if (follow_player && relative_pos.y > 0.12) {
+		vec3 v = (relative_pos - vec3(0., 1., 0.)) * mat3(MAIN_CAM_INV_VIEW_MATRIX);
+		float radius = clamp(1.25 + v.z * 0.6, 1.25, 6.);
+		if (v.z > .6 && length(v.xy) < radius) { discard; }
+	}
 	vec3 color = texel.rgb * tint;
 	float haze = smoothstep(range_xz.x, range_xz.y, length(delta_xz));
 	ALBEDO = color * (1. - haze);

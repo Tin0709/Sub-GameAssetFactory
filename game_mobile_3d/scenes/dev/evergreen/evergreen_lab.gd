@@ -26,6 +26,18 @@ const STOPS := [
 	["Nhà dân", Vector3(1573.5, 11.74, 19.5), 123.69, 10.37],
 ]
 
+# Walkable surfaces, distinct from the aerial tour's camera positions.
+const LANDINGS := [
+	Vector3(2015, 19, 394), Vector3(1434, 10, 599), Vector3(1363, 10, 920),
+	Vector3(1015, 10, 20), Vector3(261, 12, 1129), Vector3(1864, 11, 1004),
+	Vector3(1267, 10, 732), Vector3(1360, 10, 1736), Vector3(773, 10, 1541),
+	Vector3(755, 68, -242), Vector3(1573, 10, 19),
+]
+var playing := true
+var _suspended := false
+var _restore_layers: Array[CanvasLayer] = []
+@onready var host := get_parent()
+
 class LoadJob:
 	var task_id := -1
 	var batches: Array
@@ -74,7 +86,8 @@ func _ready() -> void:
 		set_process_unhandled_input(false)
 		return
 	_setup_hud()
-	visit(0)
+	_hud.layer = 20
+	_badges.hide()
 
 
 func _open_archive() -> bool:
@@ -108,33 +121,54 @@ func _open_archive() -> bool:
 
 
 func _setup_view() -> void:
-	var world := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = SKY
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#eef5ff")
-	env.ambient_light_energy = 0.50
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	world.environment = env
-	add_child(world)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-47, -38, 0)
-	sun.light_energy = 2.28
-	sun.light_color = Color("#fff4e3")
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 92
-	sun.shadow_normal_bias = 0.55
-	add_child(sun)
 	_camera.fov = 60
 	_camera.near = 0.08
 	_camera.far = 520
 	add_child(_camera)
-	_camera.make_current()
+
+func _focus() -> Vector3:
+	return host.player.global_position if playing else _camera.position
+
+
+func _sync_mode() -> void:
+	var suspended := not playing or _map_panel.visible
+	_badges.visible = not playing and not _map_panel.visible
+	if suspended == _suspended:
+		return
+	_suspended = suspended
+	if suspended:
+		host.player.release_inputs()
+		for layer in [host.get_node("HUD"), host.get_node("CombatHUD")]:
+			if layer.visible:
+				_restore_layers.append(layer)
+				layer.hide()
+	else:
+		for layer in _restore_layers:
+			layer.show()
+		_restore_layers.clear()
+	get_tree().paused = suspended
+
+
+func _switch_camera() -> void:
+	_release_mouse()
+	playing = not playing
+	if playing:
+		host.camera.make_current()
+	else:
+		_camera.global_transform = host.camera.global_transform
+		_camera.make_current()
+		_place = "Bay tự do"
+	_hud.show()
+	_sync_mode()
+	_after_jump()
 
 
 func visit(index: int) -> void:
+	if playing:
+		if host.travel(LANDINGS[index]):
+			_place = STOPS[index][0]
+			_after_jump()
+		return
 	var stop: Array = STOPS[index]
 	_camera.position = stop[1]
 	_camera.rotation_degrees = Vector3(-stop[3], 180.0 - stop[2], 0)
@@ -151,13 +185,13 @@ func _after_jump() -> void:
 
 
 func _distance_sq(key: Vector2i) -> float:
-	var p := Vector2(_camera.position.x, _camera.position.z)
+	var p := Vector2(_focus().x, _focus().z)
 	var outside := (p - (Vector2(key) + Vector2(0.5, 0.5)) * TILE_SIZE).abs() - Vector2(16, 16)
 	return outside.max(Vector2.ZERO).length_squared()
 
 
 func _schedule() -> void:
-	var focus := Vector2(_camera.position.x, _camera.position.z)
+	var focus := Vector2(_focus().x, _focus().z)
 	var cell := Vector2i((focus / 8.0).floor())
 	if cell == _last_cell:
 		return
@@ -166,13 +200,13 @@ func _schedule() -> void:
 	_wanted.clear()
 	_pending.clear()
 	for key: Vector2i in _live.keys():
-		if _distance_sq(key) > KEEP_RADIUS * KEEP_RADIUS:
+		if _distance_sq(key) > (90.0 * 90.0 if playing else KEEP_RADIUS * KEEP_RADIUS):
 			_live[key].queue_free()
 			_live.erase(key)
 	for z in range(maxi(-14, center.y - 6), mini(72, center.y + 7)):
 		for x in range(maxi(-12, center.x - 6), mini(77, center.x + 7)):
 			var key := Vector2i(x, z)
-			if _distance_sq(key) > LOAD_RADIUS * LOAD_RADIUS:
+			if _distance_sq(key) > (55.0 * 55.0 if playing else LOAD_RADIUS * LOAD_RADIUS):
 				continue
 			_wanted[key] = true
 			if not _live.has(key) and not _jobs.has(key) and not _failed.has(key):
@@ -225,6 +259,8 @@ func is_stream_ready() -> bool:
 
 
 func _exit_tree() -> void:
+	if _suspended:
+		get_tree().paused = false
 	_release_mouse()
 	for job: LoadJob in _jobs.values():
 		WorkerThreadPool.wait_for_task_completion(job.task_id)
@@ -233,7 +269,15 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	if not _map_panel.visible and get_window().has_focus():
+	if not visible:
+		return
+	for mat in _materials:
+		mat.set_shader_parameter("follow_player", playing)
+		if playing:
+			mat.set_shader_parameter("player_focus", _focus())
+	if playing:
+		_schedule()
+	elif not _map_panel.visible and get_window().has_focus():
 		var motion := Vector3(
 			_axis(KEY_D, KEY_A), _axis(KEY_E, KEY_Q), _axis(KEY_S, KEY_W)
 		)
@@ -270,24 +314,41 @@ func _notification(what: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F7 and playing and not _map_panel.visible:
+			host.toggle_arena()
+			get_viewport().set_input_as_handled()
+			return
+		if not visible:
+			return
 		match event.keycode:
+			KEY_F4:
+				_switch_camera()
 			KEY_M:
 				_release_mouse()
 				_hud.show()
 				_map_panel.visible = not _map_panel.visible
 				_overview.queue_redraw()
 			KEY_I:
+				if playing and not _map_panel.visible:
+					return
 				visit(10)
 			KEY_H:
+				if playing:
+					return
 				_map_panel.hide()
 				_hud.visible = not _hud.visible
 			KEY_ESCAPE:
+				if not _map_panel.visible:
+					return
 				_release_mouse()
 				_map_panel.hide()
 			_:
 				if event.keycode >= KEY_0 and event.keycode <= KEY_9:
 					visit((event.keycode - KEY_0 + 9) % 10)
-	if _map_panel.visible:
+				else:
+					return
+		get_viewport().set_input_as_handled()
+	if playing or _map_panel.visible:
 		return
 	if event is InputEventMouseButton:
 		match event.button_index:
@@ -350,7 +411,7 @@ func _setup_hud() -> void:
 	var controls := PanelContainer.new()
 	_style_box(controls, 14)
 	_badges.add_child(controls)
-	controls.add_child(_label("M   Bản đồ     ·     1–9, 0   Điểm đến     ·     I   Trong nhà     ·     WASD   Bay     ·     Q / E   Hạ / nâng     ·     Giữ chuột phải   Xoay     ·     Shift   Nhanh     ·     H   Ẩn", 14, Color("#e2eeeb")))
+	controls.add_child(_label("F4   Nhân vật     ·     M   Bản đồ     ·     1–9, 0, I   Điểm đến     ·     WASD   Bay     ·     Q / E   Hạ / nâng     ·     Giữ chuột phải   Xoay     ·     Shift   Nhanh     ·     H   Ẩn", 14, Color("#e2eeeb")))
 	controls.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	controls.position.y -= 16
 	_hud.add_child(_map_panel)
@@ -383,16 +444,16 @@ func _setup_hud() -> void:
 	stops.add_child(_label("M / Esc    Đóng bản đồ", 14, Color("#cbd6d9")))
 	_map_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_map_panel.hide()
-	_map_panel.visibility_changed.connect(func(): _badges.visible = not _map_panel.visible)
+	_map_panel.visibility_changed.connect(_sync_mode)
 
 
 func _draw_markers() -> void:
 	for i in range(STOPS.size()):
-		var p: Vector3 = STOPS[i][1]
+		var p: Vector3 = LANDINGS[i] if playing else STOPS[i][1]
 		var pos := (Vector2(p.x, p.z) - MAP_MIN) / MAP_SIZE * _overview.size
 		_overview.draw_circle(pos, 11, Color("#0f2228"), true, -1, true)
 		_overview.draw_string(ThemeDB.fallback_font, pos + Vector2(-5, 5), SHORTCUTS[i], HORIZONTAL_ALIGNMENT_CENTER, 10, 14, Color.WHITE)
-	var cam := Vector2(_camera.position.x, _camera.position.z)
+	var cam := Vector2(_focus().x, _focus().z)
 	var here := (cam - MAP_MIN) / MAP_SIZE * _overview.size
 	_overview.draw_arc(here, 14, 0, TAU, 40, Color("#fff068"), 3.0, true)
 
@@ -406,10 +467,16 @@ func _map_input(event: InputEvent) -> void:
 	_map_status.text = "X %d    Y %d    Z %d" % [xz.x, height, xz.y]
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		for i in range(STOPS.size()):
-			var p: Vector3 = STOPS[i][1]
+			var p: Vector3 = LANDINGS[i] if playing else STOPS[i][1]
 			if xz.distance_to(Vector2(p.x, p.z)) < 50:
 				visit(i)
 				return
+		if playing:
+			if host.travel(Vector3(xz.x, height + 1, xz.y)):
+				_after_jump()
+			else:
+				_map_status.text = "Không có chỗ đứng gần đây"
+			return
 		_camera.position = Vector3(xz.x, height + 34, xz.y)
 		_camera.rotation_degrees = Vector3(-76, 0, 0)
 		_place = "Bay tự do"
