@@ -1,6 +1,7 @@
 ## Read-only Minecraft world viewer. One world block equals one Godot unit.
 extends Node3D
 
+const FloorPlan := preload("res://scenes/dev/evergreen/evergreen_roof.gd")
 const WorldGeometry := preload("res://scripts/world_map_geometry.gd")
 const Canopy := preload("res://scenes/dev/evergreen/evergreen_cue.gd")
 const Grass := preload("res://scenes/dev/evergreen/evergreen_grass.gd")
@@ -182,11 +183,11 @@ func _open_archive() -> bool:
 			_switch_grass(toggle.button_pressed)
 		else:
 			push_warning("Evergreen: dùng cỏ Minecraft vì thiếu dữ liệu cỏ Forest hoặc UV.")
-	var plans := preload("res://scenes/dev/evergreen/evergreen_roof.gd").new()
+	var plans := FloorPlan.new()
 	_openings.roof_regions = plans.load_district(_root.path_join("roofs.evr"), _materials,
 			host.roof_reveal_regions, _root.path_join("estate.evr"))
 	for room in _openings.roof_regions:
-		if room is preload("res://scenes/dev/evergreen/evergreen_roof.gd") and room.cap_mesh:
+		if room is FloorPlan and room.cap_mesh:
 			var patch := MeshInstance3D.new()
 			var cover := ShaderMaterial.new()
 			cover.shader = preload("res://scenes/dev/evergreen/evergreen_caps.gdshader")
