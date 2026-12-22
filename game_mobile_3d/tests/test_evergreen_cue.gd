@@ -46,6 +46,12 @@ func _grid(cue: Node) -> void:
 	var live := {Vector2i(-1, -1): sector}
 	_check(cue._sectors(live, Vector3(-.5, 12, -.5), test_camera).has(sector), "Negative XZ")
 	_check(cue._sectors(live, Vector3(-.5, 20, -.5), test_camera).is_empty(), "Below player")
+	test_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	test_camera.position = Vector3(-.5, 12, -21)
+	var feet := Vector3(-.5, 12, -26)
+	_check(cue._sectors(live, feet, test_camera).is_empty(), "Cue beyond near plane")
+	test_camera.near = -48.
+	_check(cue._sectors(live, feet, test_camera).has(sector), "Tall canopy behind camera")
 	test_camera.free()
 	sector.free()
 

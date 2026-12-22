@@ -27,12 +27,14 @@ func _verify(stage: String, enabled: bool) -> void:
 	_check(v._ground_enabled == enabled and v._trails_enabled == enabled and
 			v._grass.visible == enabled and v._grass.meadow_enabled == enabled, stage + " landscape")
 	_check(v._wall_enabled == enabled, stage + " wall")
+	_check(lab.skyline == enabled and lab.camera.near == (Lab.SKYLINE_NEAR if enabled else lab._arena_near), stage + " skyline")
 	_check(v.room_light == enabled, stage + " room lighting")
 	_check(v.indoor_focus == enabled, stage + " indoor focus")
 	_check(lab.player.auto_step_enabled and lab.player._auto_step == lab._map_step, stage + " stairs")
 	for m in v._materials:
 		_check(m.get_shader_parameter("follow_player") and m.get_shader_parameter("roof_columns") != null,
 				stage + " cutaway")
+		_check(m.get_shader_parameter("high_foreground") == enabled, stage + " skyline shader")
 		_check(m.get_shader_parameter("indoor_focus") == enabled, stage + " indoor shader")
 	_check(lab._night_balance == enabled and (lab.showcase._lab_sky_profile == lab.climate) == enabled,
 			stage + " sky")
@@ -78,6 +80,7 @@ func _run() -> void:
 	await _verify("boot", true)
 	_check(not lab._apply_tuning({"evergreen_ground": "false", "md2_grass": false}), "Invalid setting")
 	_check(not lab._apply_tuning({"evergreen_indoor_focus": 1}), "Invalid indoor setting")
+	_check(not lab._apply_tuning({"evergreen_skyline": 1}), "Invalid skyline setting")
 	await _verify("rejected", true)
 	_check(lab._apply_tuning({"evergreen_meadow": false, "evergreen_night": false}), "Partial settings")
 	var view = lab.map_view
@@ -93,6 +96,7 @@ func _run() -> void:
 	await _shift(KEY_F6)
 	await _shift(KEY_F3)
 	await _shift(KEY_F2)
+	await _shift(KEY_Y)
 	await _shift(KEY_L)
 	await _key(KEY_G)
 	await _verify("switches", false)
@@ -109,6 +113,7 @@ func _run() -> void:
 	await _verify("legacy", true)
 	await _key(KEY_F7)
 	await _ticks(6)
+	_check(lab.camera.near == lab._arena_near, "Arena near plane")
 	_check(not lab.on_map and lab.showcase._lab_sky_profile == null, "Arena sky leak")
 	await _key(KEY_F7)
 	await _ticks(50)

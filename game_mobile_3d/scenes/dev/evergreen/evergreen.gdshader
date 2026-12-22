@@ -306,10 +306,11 @@ void fragment() {
 		// cache ends earlier, so use their actual depth along the sight line.
 		// Keep the walking surface, near walls and the HUD-facing canopy cue.
 		if (high_foreground && depth > 16. && relative_pos.y > 3.) {
-			float far_weight = smoothstep(16., 26., depth);
+			float far_weight = smoothstep(16., 21., depth);
 			float radius = length(ray - sight * depth);
 			if (foliage < .75 || !canopy_cue) {
-				alpha = max(alpha, far_weight * (1. - smoothstep(2.45, 3.75, radius)));
+				float opening = 1.95 + .65 * smoothstep(26., 40., depth);
+				alpha = max(alpha, far_weight * (1. - smoothstep(opening, opening + 1., radius)));
 			}
 			// Finish the fade before the extended near plane on tall cliffs.
 			alpha = max(alpha, smoothstep(61., 70., depth));

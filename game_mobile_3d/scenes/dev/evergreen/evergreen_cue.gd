@@ -89,7 +89,8 @@ func _add_skin(lab: Node, id: int) -> bool:
 func _sectors(live: Dictionary, start: Vector3, camera: Camera3D) -> Array[MeshInstance3D]:
 	var result: Array[MeshInstance3D] = []
 	var axis := camera.global_basis.z
-	var distance := (camera.global_position - start).dot(axis)
+	# The orthographic skyline can extend past the camera origin.
+	var distance := (camera.global_position - start).dot(axis) - minf(0., camera.near)
 	for step in range(0, ceili(distance), 3):
 		var p := start + axis * step
 		var xz := Vector2(p.x, p.z)

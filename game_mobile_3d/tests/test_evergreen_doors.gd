@@ -136,6 +136,8 @@ func _run() -> void:
 		mob.health = 100
 		await _ticks(4)
 		var visible: bool = mob._sight_ray_clear(mob.global_position + Vector3.UP, actor.global_position + Vector3.UP)
+		_check(is_equal_approx(v._lamps._entry, float(mode == 1)), "Light behind closed door or missing return")
+		_check(v._lamps._bounce.visible == (mode == 1), "Doorway bounce visibility")
 		var count: int = actor.rifle.shots
 		await _key(KEY_E)
 		await _ticks(4)
@@ -158,6 +160,7 @@ func _run() -> void:
 	_check(d._nearby and d._nearby.fraction == 0., "Stale door on return")
 	_check(lab.travel(Vector3(250, 11, 1094)), "Pinebrook")
 	await _settle()
+	_check(v._lamps._entry == 0., "Stale doorway light")
 	_check(not d._near.has(leaf.at) and not leaf.sector, "Leaked panel after travel")
 	print("EVERGREEN_DOORS ", "FAIL" if failed else "PASS")
 	quit(int(failed))
