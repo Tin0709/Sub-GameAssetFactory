@@ -6,6 +6,11 @@ stencil_mode write, compare_always, 122;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 #endif
 
+// CUSTOM2 belongs only to tree-tagged EVG1 opaque batches. Sample the
+// weight once per vertex and keep it identical across the whole quad.
+uniform bool tree_groups = false;
+uniform sampler2D tree_fades : filter_nearest, repeat_disable;
+varying flat float tree_fade;
 uniform bool canopy_cue = false;
 uniform vec3 crown_sky = vec3(0.);
 uniform vec4 earth_sun = vec4(0.);
@@ -116,6 +121,10 @@ vec3 trail_color(vec3 base, vec2 world, vec2 span, float lod, bool soil, int mas
 varying vec2 delta_xz;
 
 void vertex() {
+	tree_fade = -1.;
+	if (tree_groups && CUSTOM2.b > .9 && CUSTOM2.a < .1) {
+		tree_fade = texelFetch(tree_fades, ivec2(round(CUSTOM2.rg * 255.)), 0).r;
+	}
 	// The native face direction and luminance share one byte in the archive.
 	int code = int(round(CUSTOM0.a * 255.0));
 	bool trail = (code & 7) == 7;
@@ -261,6 +270,12 @@ void fragment() {
 #else
 	if (texel.a < 0.4) { discard; }
 #endif
+	// Matched crowns bypass the radial opening even when fully visible.
+	// Include the stencil pass so vanished leaves cannot draw a ghost.
+	if (!IN_SHADOW_PASS && tree_fade > 0.) {
+		float grain = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
+		if (tree_fade > grain) { discard; }
+	}
 #ifdef CANOPY_MASK
 	// Re-use the exact atlas alpha test and depth of the underlying leaf.
 	// Only the visible leaves immediately in front of the player mark it.
@@ -271,7 +286,7 @@ void fragment() {
 #else
 	// Use the same screen-space threshold for all overlapping faces. Keep
 	// the original geometry in light views, even while an entire roof fades.
-	if (follow_player && !IN_SHADOW_PASS) {
+	if (follow_player && !IN_SHADOW_PASS && tree_fade < 0.) {
 		vec3 sight = INV_VIEW_MATRIX[2].xyz;
 		vec3 ray = relative_pos - vec3(0., .95, 0.);
 		float depth = dot(ray, sight);

@@ -3,6 +3,7 @@ extends Node3D
 
 const FloorPlan := preload("res://scenes/dev/evergreen/evergreen_roof.gd")
 const WorldGeometry := preload("res://scripts/world_map_geometry.gd")
+const Trees := preload("res://scenes/dev/evergreen/evergreen_trees.gd")
 const Canopy := preload("res://scenes/dev/evergreen/evergreen_cue.gd")
 const Grass := preload("res://scenes/dev/evergreen/evergreen_grass.gd")
 const SourceTerrain := preload("res://scripts/world_map_source_terrain.gd")
@@ -56,14 +57,17 @@ class LoadJob:
 	var task_id := -1
 	var batches: Array
 	var groups: Array
+	var forest: Trees.Sector
 	var canopy: PackedFloat32Array
 	var fixtures: Array[Vector4] = []
 	var meadow := PackedFloat32Array()
-	func decode(reader: RefCounted, path: String, key: Vector2i, layout: RefCounted, leaves: Dictionary) -> void:
+	func decode(reader: RefCounted, path: String, key: Vector2i, layout: RefCounted, leaves: Dictionary, trees: Trees) -> void:
 		var roots := PackedByteArray()
 		batches = reader.read_tile(path, fixtures, roots, tags)
 		if not batches.is_empty():
 			canopy = Canopy.heights(batches[0], leaves)
+			if not tags.is_empty():
+				forest = trees.decode(key, tags[0], batches[0])
 		if layout and not batches.is_empty():
 			groups = layout.extract(batches[0], key)
 			if not roots.is_empty():
@@ -74,6 +78,7 @@ var _root: String
 var _caps: Dictionary[Resource, MeshInstance3D] = {}
 var _lamps := preload("res://scenes/dev/evergreen/evergreen_lights.gd").new()
 var _openings := WorldGeometry.new()
+var trees := Trees.new()
 var _cue := Canopy.new()
 var _grass := Grass.new()
 var _reader := TileReader.new()
@@ -133,6 +138,7 @@ func _ready() -> void:
 		set_process(false)
 		set_process_unhandled_input(false)
 		return
+	trees.setup(_root.path_join("trees.evf"), _materials, _cue.marker)
 	doors.load_index(_root.path_join("doors.evd"))
 	_setup_hud()
 	_hud.layer = 20
@@ -397,6 +403,7 @@ func _schedule() -> void:
 	_pending.clear()
 	for key: Vector2i in _live.keys():
 		if _distance_sq(key) > (90.0 * 90.0 if playing else KEEP_RADIUS * KEEP_RADIUS):
+			trees.retire(key)
 			doors.retire(key)
 			_live[key].queue_free()
 			_lamps.retire(key)
@@ -427,6 +434,7 @@ func _stream() -> void:
 			push_error("Evergreen tile missing or damaged %s" % key)
 		else:
 			_attach(key, job.batches, job.groups, job.canopy, job.meadow, job.tags[0] if not job.tags.is_empty() else -1)
+			trees.register(key, job.forest)
 			_lamps.register(key, job.fixtures)
 		if Time.get_ticks_usec() >= limit:
 			break
@@ -434,7 +442,7 @@ func _stream() -> void:
 		var key: Vector2i = _pending.pop_back()
 		var job := LoadJob.new()
 		var path := _root.path_join("tiles/%d_%d.evg" % [key.x, key.y])
-		job.task_id = WorkerThreadPool.add_task(job.decode.bind(_reader, path, key, _grass.planting, _cue.corners))
+		job.task_id = WorkerThreadPool.add_task(job.decode.bind(_reader, path, key, _grass.planting, _cue.corners, trees))
 		_jobs[key] = job
 
 
@@ -487,6 +495,7 @@ func indoor_weight() -> float:
 
 
 func _process(delta: float) -> void:
+	trees.update(host.player.global_position, host.camera, visible and playing, delta)
 	if not visible:
 		if _cue.weight > 0.:
 			_cue.update_view(host, _live, false)
@@ -659,6 +668,10 @@ func _unhandled_input(event: InputEvent) -> void:
 						host.toggle_night_balance()
 					else:
 						host.toggle_clouds()
+			KEY_F8:
+				if not event.shift_pressed or not playing or _map_panel.visible:
+					return
+				trees.enabled = not trees.enabled
 			KEY_F4:
 				_switch_camera()
 			KEY_M:
