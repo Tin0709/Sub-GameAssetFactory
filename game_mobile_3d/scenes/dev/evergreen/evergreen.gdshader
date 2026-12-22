@@ -70,10 +70,11 @@ varying vec2 delta_xz;
 void vertex() {
 	// The native face direction and luminance share one byte in the archive.
 	int code = int(round(CUSTOM0.a * 255.0));
-	bool trail = UV.x < 0.;
-	float trail_id = -float(code + 1);
+	bool trail = (code & 7) == 7;
+	float trail_id = 0.;
 	if (trail) {
-		UV.x = -UV.x;
+		trail_id = -float(code & 248) - floor(-UV.x) - 1.;
+		UV.x = fract(-UV.x);
 		code = 1;
 	}
 	// Matched grass cards keep their original face in bits 3-5 for instant A/B.

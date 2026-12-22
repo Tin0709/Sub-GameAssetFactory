@@ -59,7 +59,8 @@ func _load_mask(path: String, magic: String, stride: int, output: Dictionary) ->
 
 
 # Surface records refer to opaque quad indices. Mark just the runtime
-# copy using the otherwise unused sign of atlas U. The shader restores U
+# copy using reserved face 7, five bits of mask in the light channel and
+# three integer bits above the atlas U range. The shader restores U
 # and the upward face before any material, alpha or opening calculations.
 func _mark_trails(arrays: Array, records: PackedByteArray) -> void:
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
@@ -71,8 +72,8 @@ func _mark_trails(arrays: Array, records: PackedByteArray) -> void:
 	for offset in range(6, records.size(), 4):
 		var i := (records.decode_u32(offset) >> 8) * 4
 		for j in range(i, i + 4):
-			uv[j].x = -absf(uv[j].x)
-			colors[j * 4 + 3] = records[offset]
+			uv[j].x = -uv[j].x - float(records[offset] & 7)
+			colors[j * 4 + 3] = (records[offset] & 248) | 7
 
 
 func prepare(largest_surface: int) -> void:
