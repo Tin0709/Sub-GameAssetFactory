@@ -1,6 +1,11 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
-[ext_resource type="Script" path="res://scenes/dev/evergreen/evergreen_lab.gd" id="1_evergreen"]
+[ext_resource type="PackedScene" path="res://scenes/dev/MechanicLab.tscn" id="1_lab"]
+[ext_resource type="Script" path="res://scenes/dev/evergreen/evergreen_play.gd" id="2_play"]
+[ext_resource type="Script" path="res://scenes/dev/evergreen/evergreen_zombies.gd" id="3_z"]
 
-[node name="EvergreenLab" type="Node3D"]
-script = ExtResource("1_evergreen")
+[node name="EvergreenLab" instance=ExtResource("1_lab")]
+script = ExtResource("2_play")
+
+[node name="Zombies" parent="." index="5"]
+script = ExtResource("3_z")
