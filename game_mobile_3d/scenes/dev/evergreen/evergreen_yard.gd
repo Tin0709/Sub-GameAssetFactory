@@ -7,9 +7,14 @@ var levels: PackedByteArray
 var tile_rect: Vector4
 var _width: int
 var _depth: int
+var _cuts
+var _doors
+var _passages := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 
 
 func attach(view: Node3D, atlas: Texture2D, heights: Texture2D, field: Vector4) -> void:
+	_cuts = view._openings
+	_doors = view.doors
 	_shell = floor_plan.interior.merge(floor_plan.cover)
 	_width = int(_shell.size.x)
 	_depth = int(_shell.size.z)
@@ -35,6 +40,30 @@ func attach(view: Node3D, atlas: Texture2D, heights: Texture2D, field: Vector4) 
 	_surface.material_override = _material
 	_surface.hide()
 	view.add_child(_surface)
+
+
+func _coverage(amount: float) -> float:
+	# The exterior and the indoor cut share a single fade at the door.
+	if _cuts._roof == floor_plan:
+		amount = minf(amount, 1. - _cuts._roof_weight)
+	elif _cuts._outgoing_roof == floor_plan:
+		amount = minf(amount, 1. - _cuts._outgoing_weight)
+	if amount > 0.:
+		var first := Vector3.ZERO
+		var second := Vector3.ZERO
+		for leaf in _doors._moving:
+			if _shell.has_point(leaf.center) and leaf.at.y == int(_shell.position.y):
+				var opening := Vector3(leaf.at.x,leaf.at.z,leaf.fraction)
+				if first == Vector3.ZERO:
+					first = opening
+				else:
+					second = opening
+					break
+		if _passages[0] != first or _passages[1] != second:
+			_passages[0] = first
+			_passages[1] = second
+			_material.set_shader_parameter("passages", _passages)
+	return amount
 
 
 func _blocks(feet: Vector3, basis: Basis) -> bool:
@@ -66,7 +95,7 @@ func _hit(origin: Vector3, toward: Vector3) -> bool:
 	while x >= 0 and x < _width and z >= 0 and z < _depth and y < _shell.end.y:
 		var idx := 2 * (z * _width + x)
 		var next_y := start.y + minf(tx,tz) * toward.y
-		if y < (levels[idx+1] & 127) and next_y >= (levels[idx] & 127):
+		if y < (levels[idx+1] & 127) and next_y >= (levels[idx] & 63):
 			return true
 		y = next_y
 		if tx < tz:
@@ -129,7 +158,7 @@ func read_survey(path: String, district: Array, view: Node3D, materials: Array[S
 		house.levels = data.slice(cursor,cursor+w*d*2)
 		cursor += w*d*2
 		for k in w*d:
-			var low := int(house.levels[k*2]) & 127
+			var low := int(house.levels[k*2]) & 63
 			var high := int(house.levels[k*2+1]) & 127
 			if (high == 0 and low != 0) or (high > 0 and (low < base or high <= low or high > room.cover.end.y)):
 				return

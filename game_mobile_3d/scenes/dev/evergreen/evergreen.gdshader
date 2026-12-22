@@ -68,7 +68,7 @@ bool belongs_to_shell(vec3 owner, vec4 field, int row) {
 bool yard_shell(vec3 owner) {
 	vec2 cell = floor(owner.xz - yard_field.xy);
 	if (any(lessThan(cell,vec2(0.))) || any(greaterThanEqual(cell,yard_field.zw))) { return false; }
-	ivec2 levels = ivec2(round(texelFetch(yard_levels,ivec2(cell),0).rg * 255.)) & ivec2(127);
+	ivec2 levels = ivec2(round(texelFetch(yard_levels,ivec2(cell),0).rg * 255.)) & ivec2(63,127);
 	return owner.y >= float(levels.x) - .012 && owner.y < float(levels.y) + .1;
 }
 
@@ -444,7 +444,7 @@ void fragment() {
 					vec2 pad = step(vec2(.405), abs(seam)) * sign(seam) * .10;
 					vec3 adjacent = clamp(u + vec3(pad.x,0.,pad.y), lo.xyz, hi.xyz - vec3(.001));
 					if (yard_shell(u) || (u.y > lo.y + 1.75 && yard_shell(adjacent))) {
-						alpha = max(alpha,lo.w);
+						alpha = max(alpha,min(1., section_alpha + lo.w));
 					}
 					continue;
 				}

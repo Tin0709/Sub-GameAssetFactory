@@ -1,7 +1,7 @@
 """Bake the Oakwood exterior survey from the EVG1 archive after evergreen_roofs.py.
 
 python tools/evergreen_yards.py <GodotLab>
-Each column carries two heights and flags for the closed lid and its border.
+Each column carries two heights and flags for the closed lid, border and entrance.
 """
 import argparse
 from collections import Counter
@@ -32,7 +32,7 @@ def bake(root):
         if (x,z) in seen:
             continue  # street-level silhouette includes upper storeys
         seen.add((x,z))
-        if not (1 <= base < top < 128):
+        if not (1 <= base < top < 64):
             raise ValueError(rec)
         cells = volume(root,x,z,w,d,0,top)
         roof = slabs[cells]
@@ -66,7 +66,8 @@ def bake(root):
         low = np.where(high, start, 0)
         if not (high[foundation] > base).all():
             raise ValueError(f'Incomplete house footprint at {rec}')
-        cols = np.stack([low + 128*border, high + 128*foundation], -1).astype('u1')
+        door = foundation & (mask < 128) & np.char.endswith(names[cells[base]], '_door')
+        cols = np.stack([low + 128*border + 64*door, high + 128*foundation], -1).astype('u1')
         total += int((high > 0).sum())
         caps += int(foundation.sum())
         entries.append(struct.pack('<hhBBBBB4H', *rec, *uv) + mask.tobytes() + cols.tobytes())

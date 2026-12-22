@@ -15,7 +15,7 @@ const MAP_SIZE := Vector2(2848, 2743)
 const TILE_SIZE := 32
 const LOAD_RADIUS := 178.0
 const KEEP_RADIUS := 212.0
-const SHORTCUTS := "1234567890IPVNBJUXTCY"
+const SHORTCUTS := "1234567890IPVNBJUXTCZ"
 const SKY := Color(0.76, 0.855, 0.925)
 # MC camera position (including eye height), yaw and pitch in degrees.
 const STOPS := [
@@ -580,13 +580,14 @@ func _draw_sections() -> bool:
 
 func _process(delta: float) -> void:
 	trees.update(host.player.global_position, host.camera, visible and playing, delta, host.player.velocity)
-	facade.update(host.player.global_position, host.camera, visible and playing and tidy_rooms, delta, host.player.velocity)
 	if not visible:
+		facade.update(host.player.global_position, host.camera, false, delta, Vector3.ZERO)
 		if _cue.weight > 0.:
 			_cue.update_view(host, _live, false)
 		return
 	_openings.update_cutaway(host.player.global_position, host.camera.global_position, playing,
 			1.0, delta, not host.player.is_on_floor(), host.camera.global_basis.z)
+	facade.update(host.player.global_position, host.camera, visible and playing and tidy_rooms, delta, host.player.velocity)
 	var vines := _draw_sections()
 	for m in _materials:
 		m.set_shader_parameter("cut_vines", vines)
@@ -756,7 +757,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_switch_camera()
 			KEY_M:
 				toggle_map()
-			KEY_I, KEY_P, KEY_V, KEY_N, KEY_B, KEY_J, KEY_U, KEY_X, KEY_T, KEY_C:
+			KEY_I, KEY_P, KEY_V, KEY_N, KEY_B, KEY_J, KEY_U, KEY_X, KEY_T, KEY_C, KEY_Z:
 				if playing and not _map_panel.visible:
 					return
 				visit(SHORTCUTS.find(String.chr(event.keycode)))
@@ -878,7 +879,7 @@ func _setup_hud() -> void:
 
 # Separate stops that would overlap at this map scale. Hit testing
 # uses the very same marker centres, including the offset markers.
-const MARKER_OFFSETS := {"U": Vector2(-14, -20), "J": Vector2(14, -16), "P": Vector2(-16, -18), "Y": Vector2(-15, -14), "B": Vector2(-19, 13), "I": Vector2(14, -18), "N": Vector2(9, 16)}
+const MARKER_OFFSETS := {"U": Vector2(-14, -20), "J": Vector2(14, -16), "P": Vector2(-16, -18), "Z": Vector2(-15, -14), "B": Vector2(-19, 13), "I": Vector2(14, -18), "N": Vector2(9, 16)}
 
 
 func _marker(index: int) -> Vector2:

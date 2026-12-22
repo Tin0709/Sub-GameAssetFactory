@@ -107,6 +107,10 @@ func _blocks(feet: Vector3, basis: Basis) -> bool:
 			_hit(chest - shoulder, toward))
 
 
+func _coverage(amount: float) -> float:
+	return amount
+
+
 func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocity: Vector3) -> void:
 	active = active and camera.projection == Camera3D.PROJECTION_ORTHOGONAL and (
 			nearby.has_point(feet)) and not _mass.has_point(feet + Vector3.UP * .9)
@@ -124,7 +128,7 @@ func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocit
 		_linger = maxf(0., _linger - delta)
 	var hit := _linger > 0.
 	_blend = move_toward(_blend, 1. if hit else 0., delta / (.16 if hit else .3))
-	var amount := smoothstep(0., 1., _blend)
+	var amount := _coverage(smoothstep(0., 1., _blend))
 	if amount == weight:
 		return
 	weight = amount

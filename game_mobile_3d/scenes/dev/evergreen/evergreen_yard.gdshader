@@ -8,6 +8,7 @@ uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
 uniform sampler2D yard_levels : filter_nearest, repeat_disable;
 uniform vec4 tile;
 uniform vec2 origin;
+uniform vec3 passages[2];
 varying vec2 surface;
 
 void vertex() {
@@ -24,6 +25,13 @@ void fragment() {
 	float seed = fract(dot(floor(surface),vec2(.3219,.6815)));
 	color = mix(color, vec3(.18,.19,.20), .28) * (.57 + .12*seed);
 	if (flags.x > .5) { color = mix(color,vec3(.44,.42,.38),.60); }
+	if ((int(round(flags.x*255.)) & 64) != 0) {
+		for (int i = 0; i < 2; ++i) {
+			if (floor(surface) == passages[i].xy && threshold < passages[i].z) { discard; }
+		}
+		vec2 f = abs(fract(surface) - .5);
+		color = mix(vec3(.22,.12,.053),vec3(.52,.32,.13),step(.41,max(f.x,f.y)));
+	}
 	ALBEDO = color;
 	EMISSION = color * .115;
 }
