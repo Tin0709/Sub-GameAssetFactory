@@ -147,15 +147,18 @@ static func prepare_surface(icon_texture: Texture2D) -> StandardMaterial3D:
 	return material
 
 static func prepare_motion(rig: Skeleton3D, catalog: Dictionary) -> Motion:
-	if catalog.is_empty():
+	var bank := Motion.new()
+	if catalog.is_empty() or not bank.bind_rig(rig, catalog):
 		return null
-	var folder := library().path_join("MechanicLab")
+	var result := {}
+	_read_motion(bank, catalog, library().path_join("MechanicLab"), result)
+	return result.get("motion")
+
+static func _read_motion(bank: Motion, catalog: Dictionary, folder: String, result: Dictionary) -> void:
 	var poses := Source.verified_path(folder, "poses.bin", catalog.sha256["poses.bin"])
 	var upper := Source.verified_path(folder, "Idle/upper.bin", UPPER_HASH)
-	var bank := Motion.new()
-	if poses.is_empty() or not bank.setup(rig, catalog, poses, upper):
-		return null
-	return bank
+	if not poses.is_empty() and bank.read_poses(catalog, poses, upper):
+		result.motion = bank
 
 func setup(lab, label: String, prepared: Motion = null, mist: StandardMaterial3D = null) -> bool:
 	var folder := library().path_join("MechanicLab")
@@ -164,9 +167,19 @@ func setup(lab, label: String, prepared: Motion = null, mist: StandardMaterial3D
 	_arena_floor = lab.get_node("Ground")
 	if profile.is_empty() or not field.load_catalog(folder):
 		return false
-	motion = prepared if prepared != null and prepared.rig == lab.player.skeleton else prepare_motion(lab.player.skeleton, profile)
-	if motion == null or not prepare_model(label):
-		return false
+	if prepared != null and prepared.rig == lab.player.skeleton:
+		motion = prepared
+		if not prepare_model(label):
+			return false
+	else:
+		if not motion.bind_rig(lab.player.skeleton, profile):
+			return false
+		var result := {}
+		var task := WorkerThreadPool.add_task(_read_motion.bind(motion, profile, folder, result), true, "Lab field poses")
+		var loaded := prepare_model(label)
+		WorkerThreadPool.wait_for_task_completion(task)
+		if not loaded or result.is_empty():
+			return false
 	profile.merge(SHARED)
 	var actor = lab.player
 	face.setup(actor)

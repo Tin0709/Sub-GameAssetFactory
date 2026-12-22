@@ -38,7 +38,11 @@ var _spine := 0
 var _arms := 0
 var _weapon := 0
 
-func setup(skeleton: Skeleton3D, profile: Dictionary, path: String, idle_path := "") -> bool:
+var _parents: Array[int] = []
+var _rest: Array[Transform3D] = []
+
+# Only the main thread may inspect the live skeleton.
+func bind_rig(skeleton: Skeleton3D, profile: Dictionary) -> bool:
 	rig = skeleton
 	for name: String in profile.bones:
 		var id := rig.find_bone(name)
@@ -51,13 +55,16 @@ func setup(skeleton: Skeleton3D, profile: Dictionary, path: String, idle_path :=
 	_root = profile.bones.find("J_Root")
 	_hip = profile.bones.find("J_Hip")
 	_legs = [profile.bones.find("J_R_Leg"), profile.bones.find("J_L_Leg")]
-	var parents: Array[int] = []
 	for id in ids:
 		var parent := rig.get_bone_parent(id)
 		if parent >= 0 and ids.find(parent) < 0:
 			return false
-		parents.append(ids.find(parent))
-	if not _read_clips(path, profile.clips, parents):
+		_parents.append(ids.find(parent))
+		_rest.append(rig.get_bone_global_rest(id))
+	return true
+
+func read_poses(profile: Dictionary, path: String, idle_path: String) -> bool:
+	if not _read_clips(path, profile.clips):
 		return false
 	if idle_path.is_empty():
 		push_warning("Missing local TaCZ upper poses. Using the original carry.")
@@ -65,9 +72,9 @@ func setup(skeleton: Skeleton3D, profile: Dictionary, path: String, idle_path :=
 	return _read_clips(idle_path, {
 		"hold": {"count": IDLE_FRAMES, "fps": 60, "offset": 0},
 		"inspect": {"count": INSPECT_FRAMES, "fps": 60, "offset": (IDLE_FRAMES + 1) * ids.size() * CHANNELS * 4}
-	}, parents)
+	})
 
-func _read_clips(path: String, entries: Dictionary, parents: Array[int]) -> bool:
+func _read_clips(path: String, entries: Dictionary) -> bool:
 	var raw := FileAccess.get_file_as_bytes(path).to_float32_array()
 	for key: String in entries:
 		var info: Dictionary = entries[key]
@@ -87,9 +94,9 @@ func _read_clips(path: String, entries: Dictionary, parents: Array[int]) -> bool
 				offset += CHANNELS
 				# The Blender export stores deformations, except the art-directed prop socket.
 				if i != _weapon:
-					tr = tr * rig.get_bone_global_rest(ids[i])
+					tr = tr * _rest[i]
 				world.append(tr)
-				pose.append(world[parents[i]].affine_inverse() * tr if parents[i] >= 0 else tr)
+				pose.append(world[_parents[i]].affine_inverse() * tr if _parents[i] >= 0 else tr)
 			frames.append(pose)
 		clips[key] = {"frames": frames, "count": count, "fps": float(info.fps)}
 	return true
