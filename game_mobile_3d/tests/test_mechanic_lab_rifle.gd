@@ -602,6 +602,10 @@ func check_preparation() -> void:
 			check(gun.motion.rig == lab.player.skeleton and (bank == null or gun.motion == bank)
 				and gun.motion.clips.has_all(["hold", "aim", "reload", "inspect"]), "motion bank belongs to the active rig")
 			check(mist == null or gun.fx._smoke.multimesh.mesh.material == mist, "smoke reuses staged material")
+			if bank == null:
+				var reference = lab.Rifle.prepare_motion(lab.player.skeleton, lab.Rifle.manifest())
+				check(reference != null and reference.clips == gun.motion.clips and reference.ids == gun.motion.ids,
+					"On-demand worker matches every staged pose and bone index")
 			if changed:
 				skins.select(0)
 				skins.item_selected.emit(0)
