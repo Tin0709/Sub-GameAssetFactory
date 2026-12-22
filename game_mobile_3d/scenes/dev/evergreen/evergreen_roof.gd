@@ -74,8 +74,8 @@ func load_district(path: String, materials: Array, authored: Array[Region]) -> A
 		if not indoor:
 			return authored
 		var room = get_script().new()
-		room.interior = AABB(x, base, z, w, lid - base, d)
-		room.cover = AABB(x, lid, z, w, top - lid, d)
+		room.interior = AABB(Vector3(x, base, z), Vector3(w, lid - base, d))
+		room.cover = AABB(Vector3(x, lid, z), Vector3(w, top - lid, d))
 		room.reveal_whole_section = true
 		room.exterior_wall_width = 1.
 		room.exterior_sightline = 0.
