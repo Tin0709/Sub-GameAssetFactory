@@ -100,6 +100,13 @@ static func icon(catalog: Dictionary, label: String) -> Texture2D:
 func prepare_model(label: String) -> bool:
 	if _models.has(label):
 		return true
+	var bank := {}
+	if not _prepare_model_bank(label, bank):
+		return false
+	_audio._groups.merge(bank, true)
+	return true
+
+func _prepare_model_bank(label: String, bank: Dictionary) -> bool:
 	if not SPAN_RATIOS.has(label) or not profile.models.has(label) or not field.profiles.has(label):
 		return false
 	var path := Source.verified_path(library().path_join("MechanicLab"), label + ".glb", profile.models[label].sha256)
@@ -107,7 +114,6 @@ func prepare_model(label: String) -> bool:
 		return false
 	# Overlap private audio decoding with main-thread GLTF import. Join even
 	# on import failure, before accessing the Field Set cache or live mixer.
-	var bank := {}
 	var task := WorkerThreadPool.add_task(field.prepare_sounds.bind(label, bank), true, "Lab field sounds")
 	var model := Source._load_nearest_model(path)
 	WorkerThreadPool.wait_for_task_completion(task)
@@ -120,7 +126,6 @@ func prepare_model(label: String) -> bool:
 		return false
 	if bank.is_empty():
 		return false
-	_audio._groups.merge(bank, true)
 	_models[label] = mesh
 	return true
 
@@ -176,10 +181,12 @@ func setup(lab, label: String, prepared: Motion = null, mist: StandardMaterial3D
 			return false
 		var result := {}
 		var task := WorkerThreadPool.add_task(_read_motion.bind(motion, profile, folder, result), true, "Lab field poses")
-		var loaded := prepare_model(label)
+		var sounds := {}
+		var loaded := _prepare_model_bank(label, sounds)
 		WorkerThreadPool.wait_for_task_completion(task)
 		if not loaded or result.is_empty():
 			return false
+		_audio._groups.merge(sounds, true)
 	profile.merge(SHARED)
 	var actor = lab.player
 	face.setup(actor)
