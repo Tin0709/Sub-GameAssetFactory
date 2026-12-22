@@ -50,7 +50,11 @@ def bake(root):
         level = (mask & 63).astype(int)
         start = np.where(level != 0, base+level-1, top)
         start = np.minimum(start, np.where(roof.any(0), roof.argmax(0), top))
-        start[foundation] = base
+        # Full-height porch supports carry the lower eave even when they
+        # stand clear of every wall (notably the two-storey garage).
+        post = roof.any(0) & (cells[base:base+3] == cells[base]).all(0)
+        post &= np.char.endswith(names[cells[base]], '_planks')
+        start[foundation | post] = base
         # Do not mistake the empty safety margin of an indoor cut for
         # the edge of a pitched roof, or classify tree crowns as masonry.
         blocks = material[cells] & (np.arange(top)[:, None, None] >= start)

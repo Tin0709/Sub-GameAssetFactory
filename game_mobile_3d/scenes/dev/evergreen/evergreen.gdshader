@@ -435,10 +435,20 @@ void fragment() {
 			for (int h = 0; h < hall_count; h++) {
 				vec4 lo = hall_lower[h];
 				vec4 hi = hall_upper[h];
-				if (any(lessThan(face_owner, lo.xyz)) || any(greaterThanEqual(face_owner, hi.xyz))) { continue; }
 				if (hi.w < 0.) {
-					if (!yard_shell(face_owner)) { continue; }
-				} else if (hi.w > 0.) {
+					// MSAA may shade just beyond the owning slab. Clamp at the
+					// footprint, never at another building or the walking floor.
+					vec3 u = clamp(face_owner, lo.xyz, hi.xyz - vec3(.001));
+					if (any(greaterThan(abs(u - face_owner),vec3(.09,.005,.09)))) { continue; }
+					if (yard_shell(u) || (u.y > lo.y + 2.75 && (
+							yard_shell(u - vec3(0.,.12,0.)) ||
+							yard_shell(u + vec3(0.,.12,0.))))) {
+						alpha = max(alpha,lo.w);
+					}
+					continue;
+				}
+				if (any(lessThan(face_owner, lo.xyz)) || any(greaterThanEqual(face_owner, hi.xyz))) { continue; }
+				if (hi.w > 0.) {
 					if (face_owner.y < lo.y + hi.w) { continue; }
 				} else if (hall_tile[h].x >= 0. && face_owner.y < lo.y + 5.) {
 					ivec2 cell = ivec2(hall_tile[h] + floor(face_owner.xz - lo.xz));
