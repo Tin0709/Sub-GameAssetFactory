@@ -16,6 +16,7 @@ extends SceneTree
 ## --zoom-sweep exercises both wheel limits during --combo with --view-audit.
 ## Add --camera-size=30 to set the initial orthographic zoom.
 ## Add --unfocused-window for unattended desktop trials with synthetic input only.
+## --gait-audit adds local leg pose checks to --view-audit. Exclude these runs from timing comparisons.
 ## Add --view-audit to count living centers, active ragdoll centers and pending living poses.
 ## Add --peer-chain-audit to sample pursuit motion and trace chains of live blockers.
 ## Add --ai-profile to measure AI CPU time, blocked walk retries and movement cost by phase.
@@ -71,6 +72,12 @@ class PhysicsCallbackTail extends Node:
 class VisiblePlayback:
 	var clip: StringName
 	var position := 0.0
+	var left_id := -1
+	var right_id := -1
+	var left_pose := Transform3D.IDENTITY
+	var right_pose := Transform3D.IDENTITY
+	var leg_anchor := Vector2.ZERO
+	var leg_tick := -1
 	var last_draw := -2
 	var unchanged_since_tick := 0
 	var anchor := Vector2.ZERO
@@ -244,6 +251,11 @@ var closest_view := INF
 var widest_view := 0.0
 var voice_audit := false
 var view_audit := false
+var gait_audit := false
+var leg_samples := 0
+var leg_drift := 0.0
+var leg_drift_clip: StringName
+var leg_drift_slot := -1
 var view_samples := 0
 var peak_zombies_in_frustum := 0
 var full_population_frames := 0
@@ -425,7 +437,8 @@ func run() -> void:
 		printerr("--fixed-hud-batches needs a HUD spawn mode")
 		quit(2)
 		return
-	view_audit = "--view-audit" in args
+	gait_audit = "--gait-audit" in args
+	view_audit = gait_audit or "--view-audit" in args
 	zoom_sweep = "--zoom-sweep" in args
 	late_draw_trial = "--late-draw-trial" in args
 	if late_draw_trial and (DisplayServer.get_name() == "headless" or "--fixed-fps" in OS.get_cmdline_args()
@@ -1267,6 +1280,10 @@ func start_phase(name: String) -> void:
 	closest_view = INF
 	widest_view = 0.0
 	visible_playback.clear()
+	leg_samples = 0
+	leg_drift = 0.0
+	leg_drift_clip = &""
+	leg_drift_slot = -1
 	longest_visible_hold_ticks = 0
 	hold_events = 0
 	contact_holds = 0
@@ -1548,6 +1565,38 @@ func sample_view() -> void:
 	peak_ragdolls_in_frustum = maxi(peak_ragdolls_in_frustum, ragdolls_in_frustum)
 	peak_living_and_ragdolls_in_frustum = maxi(peak_living_and_ragdolls_in_frustum, living_in_frustum + ragdolls_in_frustum)
 
+func sample_visible_legs(zombie: Zombie, playback: VisiblePlayback, clip: StringName, tick: int) -> void:
+	if clip not in Zombie.WALK_STEP_NOTIFIES or not zombie.is_on_floor():
+		playback.leg_tick = -1
+		return
+	var skeleton := zombie.ragdoll.skeleton
+	if playback.left_id == -1:
+		playback.left_id = skeleton.find_bone("J_L_Leg")
+		playback.right_id = skeleton.find_bone("J_R_Leg")
+		if playback.left_id < 0 or playback.right_id < 0:
+			failures.append("Missing leg bones on slot %d" % zombie._crowd_slot)
+			playback.left_id = -2
+	if playback.left_id < 0:
+		return
+	leg_samples += 1
+	# Ignore root movement and torso bob. A running clock alone cannot prove
+	# that a clip is bound to the right skeleton or moving either leg.
+	var left := skeleton.get_bone_pose(playback.left_id)
+	var right := skeleton.get_bone_pose(playback.right_id)
+	var point := Vector2(zombie.global_position.x, zombie.global_position.z)
+	if playback.leg_tick < 0 or playback.last_draw != view_samples - 1 or playback.clip != clip \
+			or not left.is_equal_approx(playback.left_pose) or not right.is_equal_approx(playback.right_pose):
+		playback.leg_tick = tick
+		playback.leg_anchor = point
+		playback.left_pose = left
+		playback.right_pose = right
+	elif tick - playback.leg_tick >= 3:
+		var drift := point.distance_to(playback.leg_anchor)
+		if drift > leg_drift:
+			leg_drift = drift
+			leg_drift_clip = clip
+			leg_drift_slot = zombie._crowd_slot
+
 func sample_visible_playback(zombie: Zombie, tick: int) -> void:
 	var id := zombie.get_instance_id()
 	var playback := visible_playback.get(id) as VisiblePlayback
@@ -1564,6 +1613,8 @@ func sample_visible_playback(zombie: Zombie, tick: int) -> void:
 		clip = StringName("stopped:" + zombie.animation.assigned_animation)
 	# Consecutive draws can share a physics tick. Reset on a visibility gap
 	# so time spent outside the camera never counts as an on-screen hold.
+	if gait_audit:
+		sample_visible_legs(zombie, playback, clip, tick)
 	if playback.last_draw != view_samples - 1 or playback.clip != clip or playback.position != position:
 		playback.unchanged_since_tick = tick
 		playback.reported = false
@@ -1876,11 +1927,15 @@ func finish_phase() -> void:
 		if hold_seconds >= 0.25 or max_hold_displacement >= 0.10:
 			failures.append("%d %s: visible pose hold %.3f s (%s, slot %d), peak drift across holds %.3f m"
 				% [population, phase, hold_seconds, longest_visible_hold_clip, longest_visible_hold_zombie, max_hold_displacement])
+		if gait_audit and leg_drift >= 0.10:
+			failures.append("%d %s: frozen legs moving %.3f m (%s, slot %d)"
+				% [population, phase, leg_drift, leg_drift_clip, leg_drift_slot])
 		if hidden_centers > 0 or visible_pending_poses > 0:
 			failures.append("%d %s: %d hidden centers, %d deferred visible poses"
 				% [population, phase, hidden_centers, visible_pending_poses])
 		print("POPULATION_VIEW ", JSON.stringify({
 			"cycle": cycle, "population": population, "phase": phase, "draw_samples": view_samples,
+			"leg_samples": leg_samples, "held_leg_drift_m": leg_drift, "leg_clip": leg_drift_clip,
 			"view_returns": view_returns, "zoom_range": [closest_view, widest_view] if view_samples else [],
 			"camera_size": lab.camera.size, "peak_centers_in_frustum": peak_zombies_in_frustum,
 			"hidden_center_samples": hidden_centers, "stopped_clip_samples": stopped_clips,
