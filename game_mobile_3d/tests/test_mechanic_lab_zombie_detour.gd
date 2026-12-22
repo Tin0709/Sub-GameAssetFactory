@@ -2397,6 +2397,20 @@ func check_compound_blocker_release(baby: bool) -> void:
 	release.global_position = release_start
 	if not follower._wait_for_walk_retry(destination):
 		failures.append("Restored pair should still be waiting before detachment")
+	# Editing a shared shape in place keeps the resource identity and root pose.
+	var capsule: CapsuleShape3D = release._live_capsule
+	var radius := capsule.radius
+	var height := capsule.height
+	capsule.radius = radius * 0.75
+	if follower._wait_for_walk_retry(destination):
+		failures.append("A narrower blocker must release the cached contact")
+	capsule.radius = radius
+	capsule.height = height + 0.1
+	if follower._wait_for_walk_retry(destination):
+		failures.append("A resized blocker must release the cached contact")
+	capsule.height = height
+	if not follower._wait_for_walk_retry(destination):
+		failures.append("Restored dimensions should permit deferral")
 	zombies.remove_child(release)
 	if follower._wait_for_walk_retry(destination):
 		failures.append("A detached blocker must wake the follower before being freed")

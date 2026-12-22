@@ -16,6 +16,7 @@ var jump_active:bool:
 var _landed:bool:
 	get:return _jump_stage=="JumpLanding"
 var render_presenter:Node
+var _display_tip := Vector3.INF
 var reference_audio:Node
 var environment_audio:Node3D
 var primary_ready:=false
@@ -97,7 +98,13 @@ func _process(_delta:float)->void:
 	var world:=get_parent().get_parent()
 	render_presenter.enabled=world.presentation.enabled
 	render_presenter.prepare(Engine.get_physics_interpolation_fraction())
-	effects.present(render_presenter.display_clock,render_presenter.display_marker(marker_base).origin,render_presenter.display_marker(marker_tip).origin)
+	_display_tip = render_presenter.display_marker(marker_tip).origin
+	effects.present(render_presenter.display_clock,render_presenter.display_marker(marker_base).origin,_display_tip)
+
+func showcase_display_tip() -> Vector3:
+	if not is_instance_valid(marker_tip) or not marker_tip.is_visible_in_tree():
+		return Vector3.INF
+	return _display_tip if render_presenter != null else marker_tip.global_position
 
 func showcase_display_position()->Vector3:
 	return render_presenter.display_actor if render_presenter!=null else global_position

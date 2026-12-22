@@ -692,10 +692,8 @@ func refresh_terrain_cutaway(focus: Vector3, delta: float = 0., airborne: bool =
 	if delta > 0. and view_mode == "gameplay":
 		lead = (player.velocity / CUTAWAY_BLEND_SPEED).limit_length(1.)
 	var gear_tip := Vector3.INF
-	if view_mode == "gameplay" and not geometry.roof_regions.is_empty():
-		var marker := player.get("marker_tip") as Node3D
-		if is_instance_valid(marker) and marker.is_visible_in_tree():
-			gear_tip = marker.global_position
+	if view_mode == "gameplay" and not geometry.roof_regions.is_empty() and player.has_method("showcase_display_tip"):
+		gear_tip = player.showcase_display_tip()
 	var wanted: float = geometry.cutaway_visibility(focus, camera, lead, gear_tip) if view_mode == "gameplay" else 0.
 	_cutaway_visibility = move_toward(_cutaway_visibility, wanted, delta * CUTAWAY_BLEND_SPEED) if delta > 0. else wanted
 	geometry.update_cutaway(focus, camera.global_position, view_mode == "gameplay", _cutaway_visibility, delta, airborne,
