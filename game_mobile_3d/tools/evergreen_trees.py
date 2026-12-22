@@ -29,7 +29,7 @@ def palette(name):
                 'spruce_fence', 'spruce_fence_gate', 'spruce_trapdoor', 'spruce_wall_sign',
                 'dark_oak_fence', 'dark_oak_fence_gate', 'dark_oak_trapdoor',
                 'dark_oak_button', 'vine', 'hanging_roots', 'mangrove_roots'}:
-        return 4
+        return 6 if name == 'dark_oak_trapdoor' else 4
     if name.endswith(('_planks', '_window', '_bricks', 'glass_pane', '_concrete')):
         return 5
     return 0
@@ -135,6 +135,14 @@ def assign(grid, trees):
                     take = (owner > 0) & (blocks[q] == 2) & (p//step >= bottom[owner]+3)
                     flat[p[take]] = owner[take]
                     p = p[~take]
+    # Shallow spruce branches use trapdoors in air up to two blocks
+    # from the trunk. Do not extend through a chain of architectural trim.
+    for height, y, z, x in seeds:
+        if height < 15:
+            continue
+        view = np.s_[y:y+height, z-2:z+3, x-2:x+3]
+        local = labels[view]
+        local[grid[view] == 6] = labels[y,z,x]
     return labels, seeds
 
 
@@ -150,19 +158,23 @@ def bake(root, output, sample):
         group = labels[y+18,z-z0,x-x0]
         sy = np.s_[y+16:y+68,z-z0-6:z-z0+7,x-x0-6:x-x0+7]
         print(x,z,'tree',group,'members',Counter(grid[sy][labels[sy]==group].tolist()),flush=True)
-    del grid
+    textures = {}
+    for line in (root/'uv.txt').read_text().splitlines()[1:]:
+        u,v,w,h,name = line.split()
+        if name.startswith('minecraft:block/'):
+            textures[name.split('/')[-1]] = (int(u),int(v))
     def one(item):
         (x, z), (i, j, h) = item
         ids = labels[2:h+2, j:j+32, i:i+32]
         if not ids.any():
             return None
-        return emit(root, x, z, ids)
+        return emit(root, x, z, ids, soil_caps(grid, ids, (i, j, h), textures))
     jobs = list(tiles.items())
     if sample:
         jobs = [(p,t) for p,t in jobs if any(abs(p[0]-i//32)<=2 and abs(p[1]-j//32)<=2
                 for i,j in [(1577,20),(349,1196),(261,1129),(-310,674),(2032,322)])]
     with ThreadPoolExecutor(6) as pool, output.open('wb') as f:
-        f.write(b'EVF1')
+        f.write(b'EVF2')
         cells = quads = valid = 0
         for i, result in enumerate(pool.map(one, jobs)):
             if result:
@@ -174,10 +186,39 @@ def bake(root, output, sample):
             if i % 1000 == 999:
                 print(i+1, 'tiles',round(time.monotonic()-start,1), flush=True)
         print(valid, 'sectors', cells, 'cells', quads, 'faces', f.tell(), 'bytes', time.monotonic()-start)
+def soil_caps(grid, labels, tile, textures):
+    """Restore faces culled between a full ground block and full trunk.
+    They stay inside the trunk when it is visible. Same EVG1 batch/material.
+    """
+    x, z, h = tile
+    visible = (grid[2:h+2, z:z+32, x:x+32] == 1) & (labels > 0)
+    y, j, i = np.where(visible)
+    pos, uv, attrs = [], [], []
+    for face, (dx, dy, dz) in enumerate(((0,-1,0),(0,1,0),(0,0,-1),(0,0,1),(-1,0,0),(1,0,0))):
+        near = grid[y+2-dy, j+z-dz, i+x-dx] == 3
+        if not near.any():
+            continue
+        normal = np.array([dx,dy,dz])
+        a = np.array([0,0,1]) if dy else np.array([0,1,0])
+        b = np.cross(normal, a)
+        quad = (normal + 1 + np.array([-a-b,a-b,a+b,-a+b]))*.5
+        base = np.column_stack([i[near],y[near]-16,j[near]]) - normal
+        pos.append(base[:,None,:]+quad)
+        grass = face == 1
+        u,v = textures['grass_block_top' if grass else 'dirt']
+        corners = np.array([(16,16),(16,0),(0,0),(0,16)])
+        uv.append(np.tile((corners+(u,v))/(4096,2048), (len(base),1,1)))
+        attrs.append(np.tile((132,174,82,face) if grass else (195,195,195,face),(len(base)*4,1)))
+    if not pos:
+        return b''
+    return (np.concatenate(pos).astype('<f4').tobytes() + np.concatenate(uv).astype('<f4').tobytes() +
+            np.concatenate(attrs).astype('u1').tobytes())
+
+
 
 # Per-sector voxel ownership for camera probes, and matching per-vertex
 # ownership for the EVG1 opaque batch. No extra nodes or draws per tree.
-def emit(root, x, z, ids):
+def emit(root, x, z, ids, caps):
     stream = (root/'tiles'/f'{x}_{z}.evg').read_bytes()
     magic, n, _ = struct.unpack_from('<4sII', stream)
     assert magic == b'EVG1' and n % 4 == 0
@@ -192,7 +233,8 @@ def emit(root, x, z, ids):
     owners = np.zeros(len(face), '<u4')
     owners[good] = ids[h[good],j[good],i[good]]
     owners[owners!=0] |= 0xff0000
-    gpu = zlib.compress(owners.repeat(4).tobytes(), 2)
+    assert len(caps) <= 4096 * 24
+    gpu = zlib.compress(owners.repeat(4).tobytes() + caps, 2)
     lo, hi = np.nonzero(ids.any(axis=(1,2)))[0][[0,-1]]
     cpu = zlib.compress(ids[lo:hi+1].tobytes(), 3)
     head = struct.pack('<hhIBBII', x,z,int.from_bytes(stream[-4:], 'little'),lo,hi-lo+1,len(cpu),len(gpu))
