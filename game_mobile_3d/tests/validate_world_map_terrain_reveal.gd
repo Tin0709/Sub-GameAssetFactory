@@ -82,6 +82,10 @@ func check_overhang(failures: Array[String]) -> void:
 	arbor.cover.position.z = 2.
 	if grid.cutaway_visibility(feet, view) != 0. or grid.cutaway_visibility(feet, view, Vector3.ZERO, tip) != 1.:
 		failures.append("Jamb should fade only while obstructing held gear")
+	var clear_tip := tip + Vector3.RIGHT
+	if grid.cutaway_visibility(feet, view, Vector3.ZERO, clear_tip) != 0. \
+			or grid.cutaway_visibility(feet, view, Vector3.ZERO, clear_tip, tip) != 1.:
+		failures.append("Jamb reappeared across the middle of a blade with both ends clear")
 	if grid.cutaway_visibility(feet, view, Vector3.ZERO, tip + Vector3.BACK * 2.) != 0.:
 		failures.append("Gear probe faded a wall behind the blade")
 	arbor.exterior_sightline = 0.
