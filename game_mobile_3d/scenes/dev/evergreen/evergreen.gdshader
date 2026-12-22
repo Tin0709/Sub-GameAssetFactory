@@ -44,18 +44,25 @@ uniform vec4 combat_diagonals = vec4(0.);
 uniform bool indoor_focus = true;
 uniform bool tidy_sections = false;
 
-// A surveyed one-block partition stays continuous when the player brushes
-// against it. Apply to both the cap and the original sides of the same cell.
-// Code 3 can also mean a doorway, so require a raised standing surface.
-float low_partition(vec3 owner, vec4 low, vec4 tile, float base, float feet) {
-	if (low.w <= 0. || tile.z >= 0.) { return 0.; }
+// Read only the active plan near the avatar. Keep wall tops and sides
+// together. Fade both blocks of a door by its bay, never by pixel radius.
+vec2 section_cut(vec3 owner, vec4 low, vec4 tile, float base, vec3 eye, vec3 sight) {
+	if (low.w <= 0. || tile.z >= 0.) { return vec2(0.); }
 	vec2 cell = floor(owner.xz - low.xz);
-	if (any(lessThan(cell, vec2(0.))) || any(greaterThanEqual(cell, -tile.zw))) { return 0.; }
-	int bits = int(round(texelFetch(roof_columns, ivec2(tile.xy + cell), 0).r * 255.));
-	int code = bits & 63;
-	if (bits < 128 || (code != 2 && !(code == 3 && feet > base + .9))) { return 0.; }
-	float top = base + float(code - 1);
-	return owner.y >= top - 1. && owner.y < top ? low.w : 0.;
+	if (any(lessThan(cell, vec2(0.))) || any(greaterThanEqual(cell, -tile.zw))) { return vec2(0.); }
+	int tag = int(round(texelFetch(roof_columns, ivec2(tile.xy + cell), 0).g * 255.));
+	if (tag == 0) { return vec2(0.); }
+	float y = owner.y - base - (tag > 2 ? 1. : 0.);
+	bool door = (tag & 1) == 0;
+	if (y < 0. || y >= (door ? 2. : 1.)) { return vec2(0.); }
+	if (!door) { return vec2(low.w, 0.); }
+	vec2 delta = low.xz + cell + .5 - eye.xz;
+	vec2 axis = sight.xz / max(.001, length(sight.xz));
+	float along = dot(delta, axis);
+	float across = abs(dot(delta, vec2(-axis.y, axis.x)));
+	float overlap = smoothstep(-.15, .35, along) * (1. - smoothstep(1.65, 2.65, along));
+	overlap *= 1. - smoothstep(.53, 1.12, across);
+	return vec2(low.w, overlap * low.w);
 }
 varying vec3 relative_pos;
 varying vec3 tint;
@@ -311,6 +318,7 @@ void fragment() {
 			vec2 weights = roof_weights(relative_pos + player_focus, face_owner, depth);
 			alpha = weights.y + weights.x * (1. - smoothstep(2.05, 3.3, length(ray - sight * depth)));
 		}
+		float local_cut = 0.;
 		if (depth > -.5 && relative_pos.y > .1) {
 			float body = gaf_player_opening(ray, sight);
 			if (foliage > .75) {
@@ -332,14 +340,15 @@ void fragment() {
 			if (indoor_focus && room > 0.) {
 				context *= 1. - room * smoothstep(.85, 1.55, length(ray - sight * depth));
 			}
-			float local_cut = max(body, context);
-			if (tidy_sections && local_cut > 0. && room > 0. && relative_pos.y < 1.12) {
-				float keep = low_partition(face_owner, roof_min, roof_walls[0], roof_wall_floors.x, player_focus.y);
-				keep += low_partition(face_owner, outgoing_roof_min, roof_walls[1], roof_wall_floors.y, player_focus.y);
-				local_cut *= 1. - min(keep, 1.);
-			}
-			alpha = max(alpha, local_cut);
+			local_cut = max(body, context);
 		}
+		if (tidy_sections && room > 0. && relative_pos.y > -.2 && relative_pos.y < 3.1 &&
+				dot(relative_pos.xz, relative_pos.xz) < 16.) {
+			vec2 cut = section_cut(face_owner, roof_min, roof_walls[0], roof_wall_floors.x, player_focus, sight);
+			cut += section_cut(face_owner, outgoing_roof_min, roof_walls[1], roof_wall_floors.y, player_focus, sight);
+			local_cut = local_cut * (1. - min(cut.x, 1.)) + cut.y;
+		}
+		alpha = max(alpha, local_cut);
 		// High structures can pass behind the orthographic camera. The physics
 		// cache ends earlier, so use their actual depth along the sight line.
 		// Keep the walking surface, near walls and the HUD-facing canopy cue.
