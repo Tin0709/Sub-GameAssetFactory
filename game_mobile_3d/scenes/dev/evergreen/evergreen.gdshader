@@ -45,6 +45,7 @@ varying flat float glyph;
 #include "res://materials/biome_trail_edge.gdshaderinc"
 uniform sampler2DArray trail_tiles : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool forest_ground = false;
+uniform int furrow_layer = -2;
 varying flat float ground_code;
 uniform float trail_strength = 0.;
 uniform float trail_filter = 1.;
@@ -119,10 +120,12 @@ void vertex() {
 	water_depth = float(max(0, (code >> 3) - 16));
 	glow = code >= 128 ? 0. : float(code >> 3) / 15.0;
 	relative_pos = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz - player_focus;
+	bool sheltered = UV.y < 0.;
+	UV.y = abs(UV.y);
 	vec2 tags = textureLod(foliage_types, UV, 0.).rg;
 	foliage = tags.r;
 #ifdef TRAIL_SURFACE
-	ground_code = forest_ground ? round(tags.g * 255.) : 0.;
+	ground_code = forest_ground && !sheltered ? round(tags.g * 255.) : 0.;
 	// MD2 paints the turf lip on the side directly. Collapse the redundant
 	// Minecraft cutout in both the colour and shadow passes.
 	if (ground_code >= 252.) {
@@ -193,8 +196,11 @@ void fragment() {
 		// centres so the grass lip never repeats at the foot of a bank.
 		vec2 tile_px = sample_px - phase - floor((px - phase) / 16.) * 16.;
 		vec2 local_uv = clamp(tile_px, vec2(.5), vec2(15.5)) / 16.;
-		local_uv = orient_ground(local_uv, floor(face_owner), ground_code >= 256.);
-		texel = textureLod(trail_tiles, vec3(local_uv, float(packed_tile >> 2)), lod);
+		int layer = packed_tile >> 2;
+		if (layer != furrow_layer && layer != furrow_layer + 1) {
+			local_uv = orient_ground(local_uv, floor(face_owner), ground_code >= 256.);
+		}
+		texel = textureLod(trail_tiles, vec3(local_uv, float(layer)), lod);
 	} else {
 		texel = textureLod(atlas, sample_px / vec2(textureSize(atlas, 0)), lod);
 	}

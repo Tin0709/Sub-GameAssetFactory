@@ -8,7 +8,12 @@ var _indices := PackedInt32Array()
 var _positions_header := var_to_bytes(PackedVector3Array())
 var _uv_header := var_to_bytes(PackedVector2Array())
 var _meadow: Dictionary[Vector2i, PackedByteArray] = {}
+var _sheltered: Dictionary[Vector2i, PackedByteArray] = {}
 var _trails: Dictionary[Vector2i, PackedByteArray] = {}
+
+
+func load_shelter(path: String) -> bool:
+	return _load_mask(path, "EXG1", 4, _sheltered, 65535)
 
 
 func load_trails(path: String) -> bool:
@@ -20,7 +25,7 @@ func load_meadow(path: String) -> bool:
 	return _load_mask(path, "EVP1", 3, _meadow)
 
 
-func _load_mask(path: String, magic: String, stride: int, output: Dictionary) -> bool:
+func _load_mask(path: String, magic: String, stride: int, output: Dictionary, max_records := 1024) -> bool:
 	output.clear()
 	if not FileAccess.file_exists(path):
 		return false
@@ -46,7 +51,7 @@ func _load_mask(path: String, magic: String, stride: int, output: Dictionary) ->
 		var key := Vector2i(raw.decode_s16(offset), raw.decode_s16(offset + 2))
 		var n := raw.decode_u16(offset + 8)
 		var end := offset + 10 + n * stride
-		if n < 1 or n > 1024 or end > length or tiles.has(key):
+		if n < 1 or n > max_records or end > length or tiles.has(key):
 			return false
 		tiles[key] = raw.slice(offset + 4, end)
 		offset = end
@@ -74,6 +79,22 @@ func _mark_trails(arrays: Array, records: PackedByteArray) -> void:
 		for j in range(i, i + 4):
 			uv[j].x = -uv[j].x - float(records[offset] & 7)
 			colors[j * 4 + 3] = (records[offset] & 248) | 7
+
+
+# Negative V reserves the original material for props and roofed ground.
+# Restore V before all texture reads, including the stencil and shadow passes.
+func _mark_shelter(arrays: Array, records: PackedByteArray) -> void:
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var previous := -1
+	for offset in range(6, records.size(), 4):
+		var i := records.decode_u32(offset) * 4
+		if i <= previous or i + 3 >= uv.size():
+			return
+		previous = i
+	for offset in range(6, records.size(), 4):
+		var i := records.decode_u32(offset) * 4
+		for j in range(i, i + 4):
+			uv[j].y = -uv[j].y
 
 
 func prepare(largest_surface: int) -> void:
@@ -110,6 +131,9 @@ func read_tile(path: String, fixtures: Array[Vector4] = [], roots: PackedByteArr
 		if parts.size() == 2:
 			var key := Vector2i(parts[0].to_int(), parts[1].to_int())
 			var tag := data.decode_u32(data.size() - 4)
+			var shelter: PackedByteArray = _sheltered.get(key, PackedByteArray())
+			if not shelter.is_empty() and shelter.decode_u32(0) == tag:
+				_mark_shelter(opaque, shelter)
 			var trails: PackedByteArray = _trails.get(key, PackedByteArray())
 			if not trails.is_empty() and trails.decode_u32(0) == tag:
 				_mark_trails(opaque, trails)

@@ -36,6 +36,15 @@ func append_tiles(atlas: Image, sha: String, images: Array[Image]) -> void:
 	_add(images, "podzol_top", _tile(atlas, PEBBLES, Vector3(.93, .7, .50), images[2], .58))
 	_add(images, "stone", _tile(atlas, ROCK, Vector3.ONE, images[4], .40))
 	_add(images, "andesite", _tile(atlas, MOSSY, Vector3(.82, .82, .88)))
+	# Keep long furrows aligned across adjacent fields.
+	for wet in [false, true]:
+		var rows := _tile(atlas, EARTH, Vector3.ONE, images[2], .58)
+		for y in 16:
+			for x in 16:
+				var gain := (.73 if x % 4 < 2 else 1.) * (.74 if wet else 1.)
+				var c := rows.get_pixel(x, y)
+				rows.set_pixel(x, y, Color(c.r * gain, c.g * gain, c.b * gain))
+		_add(images, "farmland_moist" if wet else "farmland", rows)
 	# Material analogues, not verified native IDs for these block names.
 	for row in [
 		["tuff", MOSSY, Vector3(.56, .59, .61)],

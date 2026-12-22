@@ -181,7 +181,8 @@ func _load_ground() -> Texture2DArray:
 		return null
 	var tiles := SourceTerrain.load_tiles(SourceTerrain.NO_ALTERNATE_TILES,
 			profile.source_ground_atlas_tiles, profile.source_path_atlas_mix, _landscape.append_tiles)
-	_ground_ready = tiles != null and not _landscape.layers.is_empty()
+	_ground_ready = tiles != null and not _landscape.layers.is_empty() \
+			and _reader.load_shelter(_root.path_join("ground.exg"))
 	return tiles
 
 
@@ -190,6 +191,7 @@ func _setup_trails(tiles: Texture2DArray) -> void:
 		return
 	for i in [0, 2]:
 		_materials[i].set_shader_parameter("trail_tiles", tiles)
+		_materials[i].set_shader_parameter("furrow_layer", _landscape.layers.get("farmland", -2))
 		_materials[i].set_shader_parameter("forest_ground", _ground_ready and _ground_enabled)
 		_materials[i].set_shader_parameter("trail_filter", host.climate.source_path_edge_filter)
 	if host.climate.trail_strength > 0. and tiles.get_meta(&"alternate_path", false):
