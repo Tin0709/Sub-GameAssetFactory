@@ -14,6 +14,7 @@ uniform vec2 range_xz = vec2(102.0, 165.0);
 
 #include "res://materials/world_map_player_opening.gdshaderinc"
 #include "res://materials/world_map_roof_opening.gdshaderinc"
+#include "res://materials/world_map_player_contact.gdshaderinc"
 
 uniform sampler2D foliage_types : filter_nearest, repeat_disable;
 varying flat float foliage;
@@ -126,6 +127,9 @@ void fragment() {
 		}
 	}
 	vec3 color = texel.rgb * tint;
+	if (follow_player && !IN_SHADOW_PASS && dot(NORMAL, VIEW_MATRIX[1].xyz) > .9) {
+		color *= gaf_player_contact(relative_pos + player_focus, CAMERA_POSITION_WORLD);
+	}
 	float haze = smoothstep(range_xz.x, range_xz.y, length(delta_xz));
 	ALBEDO = color * (1. - haze);
 	EMISSION = mix(color * glow * 0.85, horizon, haze);

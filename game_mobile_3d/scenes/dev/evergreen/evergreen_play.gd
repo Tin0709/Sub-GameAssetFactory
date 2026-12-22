@@ -51,6 +51,10 @@ func _ready() -> void:
 		showcase.set_lab_weather_profile(climate.overcast)
 		_cloud_target = climate.start_overcast
 	_setup_travel_controls()
+	var contact := preload("res://scenes/dev/evergreen/evergreen_contact.gd").new()
+	contact.name = "FootContact"
+	add_child(contact)
+	contact.setup(self)
 	_prepare_surface_audio("stone")
 	_prepare_surface_audio("dirt")
 	if _preset_trial.is_empty():

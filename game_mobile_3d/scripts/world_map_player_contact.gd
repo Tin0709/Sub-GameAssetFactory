@@ -51,9 +51,7 @@ func available() -> bool:
 func _process(_delta: float) -> void:
 	refresh()
 
-func refresh() -> void:
-	if _owner == null or _owner.get_ref() != self:
-		return
+func _strength() -> float:
 	var review: Node = _level.showcase
 	var gain := 0.
 	if _camera.is_current():
@@ -63,6 +61,12 @@ func refresh() -> void:
 			gain = STRENGTH
 		if gain > 0.:
 			gain *= Phase.phase_weight(review.hour) * review._lighting_scale(&"foot_contact")
+	return gain
+
+func refresh() -> void:
+	if _owner == null or _owner.get_ref() != self:
+		return
+	var gain := _strength()
 	var left := Vector4.ZERO
 	var right := Vector4.ZERO
 	if gain > 0. and is_instance_valid(_skeleton):
@@ -99,10 +103,13 @@ func _cuboid_foot(pose: Transform3D, gain: float) -> Vector4:
 	return _support(Vector2(sole.x, sole.z), bottom, gain)
 
 
+func _floor_height(center: Vector2, bottom: float) -> float:
+	return _level.fixture_floor(center, bottom + .21) if _level.biome_controller != null \
+		else _level.surface_height(center.x, center.y)
+
 func _support(center: Vector2, bottom: float, gain: float) -> Vector4:
 	# Sample the interval under the displayed sole, not the roof above it.
-	var floor_y: float = _level.fixture_floor(center, bottom + .21) if _level.biome_controller != null \
-		else _level.surface_height(center.x, center.y)
+	var floor_y := _floor_height(center, bottom)
 	if not is_finite(floor_y):
 		return Vector4.ZERO
 	var clearance := bottom - floor_y

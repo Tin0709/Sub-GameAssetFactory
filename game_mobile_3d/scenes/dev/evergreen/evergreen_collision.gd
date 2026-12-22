@@ -116,6 +116,28 @@ func clear() -> void:
 	_center = EMPTY
 
 
+# Read only the short interval below the displayed sole. This also works
+# on the interpolation frame before a streamed collision shape is published.
+func contact_height(center: Vector2, bottom: float) -> float:
+	var high := bottom + .21
+	var low := bottom - .31
+	var result := -INF
+	for j in range(floori(high / CELL), floori(low / CELL) - 1, -1):
+		var key := Vector3i(floori(center.x / CELL), j, floori(center.y / CELL))
+		var data := _cell_data(key)
+		var x := center.x - key.x * CELL
+		var z := center.y - key.z * CELL
+		for i in range(0, data.size(), 13):
+			var b := _vec(data, i + 7)
+			var top := b.y + j * CELL
+			if top <= low or top > high or b.x <= x or b.z <= z:
+				continue
+			var a := _vec(data, i + 1)
+			if a.x <= x and a.z <= z:
+				result = maxf(result, top)
+	return result
+
+
 # Resolve the column before moving the live actor. This works even if Godot
 # hasn't published the physics bodies for a newly requested sector yet.
 func landing(hint: Vector3) -> Vector3:
