@@ -56,6 +56,7 @@ var capacity := 0
 var ammo := 0
 var interval := 0.0
 var reload_time := -1.0
+var _reload_click_sent := false
 var shots := 0
 var action := ""
 var held := false
@@ -280,8 +281,9 @@ func release() -> void:
 		_update_label()
 
 func attack(pressed: bool) -> void:
-	# A locked trigger during reload must not compete with the feed sounds.
-	if pressed and not held and ammo == 0 and reload_time < 0.0:
+	# Keep one empty-trigger response per reload without masking repeated feed cues.
+	if pressed and not held and ammo == 0 and (reload_time < 0.0 or not _reload_click_sent):
+		_reload_click_sent = reload_time >= 0.0 and _audio.enabled
 		_sound("dry_fire", mount.global_position)
 	if pressed and not held and reload_time >= 0.0 and stats.has("incremental") and ammo > 0:
 		_audio.cancel_rifle_reload(Field.sound_group(_selected, "reload_"))
@@ -296,6 +298,7 @@ func begin_reload() -> void:
 	if reload_time >= 0.0 or ammo == capacity or _burst_left > 0:
 		return
 	reload_time = 0.0
+	_reload_click_sent = false
 	_pressed = false
 	_shot_age = INF
 	var plan := Field.reload_plan(stats, ammo)

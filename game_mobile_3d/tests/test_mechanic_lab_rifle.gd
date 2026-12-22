@@ -448,19 +448,19 @@ func check_profiles(target) -> void:
 				r.ammo = 0
 			r.begin_reload()
 			var shots_before: int = r.shots
-			if kind == 3:
-				key(KEY_E, true)
-				key(KEY_E, false)
 			var elapsed := 0
 			while r.reload_time >= 0.0 and elapsed < 350:
+				if kind == 3 and elapsed in [10, 17, 25, 40]:
+					key(KEY_E, true)
+					key(KEY_E, false)
 				await ticks(1)
 				elapsed += 1
 			check(elapsed == ceili(row[kind] * 60.0 - 0.00001) and r.ammo == r.capacity,
 				name + " reload ticks=" + str(elapsed))
 			check(r._cue == r._events.size(), name + " complete cue schedule")
 			if kind == 3:
-				check(r.shots == shots_before and not cues.has(r.Field.sound_group(name, "dry_fire")),
-					name + " early tap during reload stays silent and does not fire")
+				check(r.shots == shots_before and voice_starts.get(r.Field.sound_group(name, "dry_fire"), 0) == 1,
+					name + " repeated taps during empty reload give one click and no shot")
 			for event: Array in r._events:
 				check(cues.has(r.Field.sound_group(name, event[1])), name + " voice " + event[1])
 		if index == lab.Weapon.FLINT:
