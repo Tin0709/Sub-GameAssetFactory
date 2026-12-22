@@ -24,8 +24,12 @@ func run() -> void:
 			await physics_frame
 			await physics_frame
 			var masses: Array[float] = []
+			var original_mass := 0.0
 			for bone: PhysicalBone3D in actor.ragdoll.bodies.values():
 				masses.append(bone.mass)
+				original_mass += bone.mass
+			if actor._death_reference_mass != original_mass:
+				failures.append("Packed rig has no exact launch mass, baby=%s" % baby)
 			group.ragdoll_mass_multiplier = multiplier
 			actor.take_hit(actor.health, Vector3.RIGHT)
 			await physics_frame
@@ -46,4 +50,3 @@ func run() -> void:
 	lab.free()
 	print("LAB_LAUNCH_MASS failures=", failures)
 	quit(int(not failures.is_empty()))
-
