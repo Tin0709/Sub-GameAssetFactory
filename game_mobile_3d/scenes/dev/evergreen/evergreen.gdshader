@@ -43,9 +43,9 @@ uniform vec4 combat_bounds = vec4(0.);
 uniform vec4 combat_diagonals = vec4(0.);
 uniform bool indoor_focus = true;
 uniform int hall_count = 0;
-uniform vec4 hall_lower[4];
-uniform vec4 hall_upper[4];
-uniform vec2 hall_tile[4];
+uniform vec4 hall_lower[8];
+uniform vec4 hall_upper[8];
+uniform vec2 hall_tile[8];
 uniform bool tidy_sections = false;
 
 // Read only the active plan near the avatar. Keep wall tops and sides

@@ -10,6 +10,7 @@ var _shell := AABB()
 var _mass := AABB()
 var _surface: MeshInstance3D
 var _caps: MeshInstance3D
+var _open := false
 var _material: ShaderMaterial
 var _linger := 0.
 var _blend := 0.
@@ -17,7 +18,8 @@ var _previous := Vector3.INF
 var weight := 0.
 
 
-func overhead(bounds: AABB) -> void:
+func overhead(bounds: AABB, open_lane := true) -> void:
+	_open = open_lane
 	_shell = bounds
 	_mass = bounds
 	nearby = bounds.grow(32.)
@@ -112,7 +114,7 @@ func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocit
 		_blend = 0.
 	_previous = feet
 	var lead := Vector3(velocity.x, 0., velocity.z).limit_length(8.) * .18
-	var under := not _surface and feet.y < _mass.position.y and _mass.has_point(
+	var under := _open and feet.y < _mass.position.y and _mass.has_point(
 			Vector3(feet.x, _mass.position.y + .01, feet.z))
 	if active and (under or _blocks(feet, camera.global_basis) or (
 			lead.length_squared() > .001 and _blocks(feet + lead, camera.global_basis))):

@@ -4,7 +4,11 @@ extends RefCounted
 ## the next roof, and an awning. Slots are shared across all terrain passes.
 const Facade := preload("res://scenes/dev/evergreen/evergreen_facade.gd")
 const Plan := preload("res://scenes/dev/evergreen/evergreen_roof.gd")
-const LIMIT := 4
+const LIMIT := 8
+const CELL := 32
+var _bins := {}
+var _last_cell := Vector2i(99999,99999)
+var _candidates: Array[Facade] = []
 
 var market := Facade.new()
 var buildings: Array[Facade] = []
@@ -41,9 +45,12 @@ func setup(view: Node3D, halls: Array, port: Array, bounds: AABB,
 			break
 	for hall in port:
 		var shell: AABB = hall.interior.merge(hall.cover)
-		if hall.profile == Plan.Profile.CANOPY:
+		if hall.profile >= Plan.Profile.CANOPY:
 			var gate := Facade.new()
-			gate.overhead(hall.cover)
+			if hall.profile == Plan.Profile.CANOPY:
+				gate.overhead(hall.cover)
+			else:
+				gate.overhead(shell, false)
 			gate._shell = shell
 			gate.offset = Vector2(hall._offset)
 			gate.add_cover_faces(view, hall.cap_mesh, materials[0])
@@ -62,13 +69,39 @@ func setup(view: Node3D, halls: Array, port: Array, bounds: AABB,
 		var part := Facade.new()
 		part.setup(view, hall, body, atlas, tile)
 		buildings.append(part)
+	# The streaming grid also limits the set of possible sight-line hits.
+	for part in buildings:
+		var first := _cell(part.nearby.position)
+		var last := _cell(part.nearby.end)
+		for z in range(first.y,last.y+1):
+			for x in range(first.x,last.x+1):
+				_bins.get_or_add(Vector2i(x,z), []).append(part)
+
+
+func _cell(point: Vector3) -> Vector2i:
+	return Vector2i(floori(point.x / CELL), floori(point.z / CELL))
+
+
+func _gather(feet: Vector3) -> void:
+	var cell := _cell(feet)
+	if cell == _last_cell:
+		return
+	_last_cell = cell
+	var previous := _candidates
+	_candidates = []
+	_candidates.assign(_bins.get(cell, []))
+	# Retire a fading outgoing surface even on a teleport to another biome.
+	for part in previous:
+		if part.weight > 0. and part not in _candidates:
+			_candidates.append(part)
 
 
 func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocity: Vector3) -> void:
 	var count := 0
 	var dirty := false
 	weight = 0.
-	for part in buildings:
+	_gather(feet)
+	for part in _candidates:
 		if part.weight == 0. and (not active or not part.nearby.has_point(feet)):
 			continue
 		part.update(feet, camera, active, delta, velocity)
