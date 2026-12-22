@@ -11,8 +11,9 @@ var _offset: Vector2i
 enum Profile { HOUSE, GABLE, FREIGHT, BOOTH, CANOPY, FREESTANDING }
 var profile := Profile.HOUSE
 var cap_mesh: ArrayMesh
-var cargo_field := Vector4.ZERO
-var cargo_row := 0
+var hall_field := Vector4.ZERO
+var port_field := Vector4.ZERO
+var field_rows := Vector2i.ZERO
 
 
 func _inside(x: float, z: float) -> bool:
@@ -238,21 +239,28 @@ func load_halls(path: String, district: Array[Region], existing: Texture2D,
 		if hall.profile < Profile.CANOPY:
 			combined.append(hall)
 	height += row_height
-	# Pack the freight coverage into the same RG8 atlas. This lets the
-	# fragment pass reject the generic circular cut even on nearby stacks
-	# which are not fading. No extra sampler or per-frame grid upload.
-	var yard := Rect2i()
+	# A second address by map coordinate protects registered shells from
+	# local aperture effects even before a sight-line fade is active.
+	# Fold wide plans into vertical strips of the same atlas, once on load.
+	var bounds := Rect2i()
 	for hall in extra:
-		if hall.profile != Profile.FREESTANDING:
-			continue
 		var area := Rect2i(int(hall.cover.position.x), int(hall.cover.position.z),
 				int(hall.cover.size.x), int(hall.cover.size.z))
-		yard = yard.merge(area) if yard.has_area() else area
-	if yard.size.x > existing.get_width() or height + yard.size.y > 2048:
+		bounds = bounds.merge(area) if bounds.has_area() else area
+	var stride := existing.get_width()
+	var strips := ceili(float(bounds.size.x) / stride)
+	var row := height
+	height += strips * bounds.size.y
+	if height > 2048:
 		return existing
-	cargo_field = Vector4(yard.position.x, yard.position.y, yard.size.x, yard.size.y)
-	cargo_row = height
-	height += yard.size.y
+	var field := Vector4(bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y)
+	if profiled:
+		port_field = field
+		field_rows.y = row
+	else:
+		hall_field = field
+		field_rows.x = row
+	var levels := Image.create(bounds.size.x, bounds.size.y, false, Image.FORMAT_RG8)
 	var atlas := Image.create(existing.get_width(), height, false, Image.FORMAT_RG8)
 	var source := existing.get_image()
 	if source.get_format() != Image.FORMAT_RG8:
@@ -262,10 +270,28 @@ func load_halls(path: String, district: Array[Region], existing: Texture2D,
 		var size := Vector2i(hall.cover.size.x, hall.cover.size.z)
 		var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RG8, hall._section_data)
 		atlas.blit_rect(image, Rect2i(Vector2i.ZERO, size), hall._offset)
+		var pos := Vector2i(hall.cover.position.x, hall.cover.position.z) - bounds.position
+		var base := int(hall.interior.position.y)
+		var top := hall.cover.end.y / 255.
 		if hall.profile == Profile.FREESTANDING:
-			var pos := Vector2i(hall.cover.position.x, hall.cover.position.z) - yard.position
-			var levels := Color(hall.interior.position.y / 255., hall.cover.end.y / 255., 0.)
-			atlas.fill_rect(Rect2i(pos + Vector2i(0, cargo_row), size), levels)
+			levels.fill_rect(Rect2i(pos, size), Color(base / 255., top, 0.))
+			continue
+		for z in size.y:
+			for x in size.x:
+				var code := int(hall._mask[z * size.x + x]) & 63
+				if not code:
+					continue
+				var at := pos + Vector2i(x,z)
+				var old := levels.get_pixelv(at)
+				var low := (base + code - 1) / 255.
+				# A staffed booth and the gate roof share columns.
+				if old.g > 0.:
+					low = minf(low, old.r)
+				levels.set_pixelv(at, Color(low, maxf(top, old.g), 0.))
+	for strip in strips:
+		var x := strip * stride
+		var src := Rect2i(x, 0, mini(stride, bounds.size.x - x), bounds.size.y)
+		atlas.blit_rect(levels, src, Vector2i(0, row + strip * bounds.size.y))
 	expanded.assign(combined)
 	halls.assign(extra)
 	return ImageTexture.create_from_image(atlas)

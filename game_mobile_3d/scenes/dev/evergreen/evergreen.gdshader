@@ -42,13 +42,26 @@ uniform bool high_foreground = false;
 uniform vec4 combat_bounds = vec4(0.);
 uniform vec4 combat_diagonals = vec4(0.);
 uniform bool indoor_focus = true;
-uniform vec4 cargo_field = vec4(0.);
-uniform int cargo_row = 0;
+uniform vec4 hall_field = vec4(0.);
+uniform vec4 port_field = vec4(0.);
+uniform ivec2 field_rows = ivec2(0);
 uniform int hall_count = 0;
 uniform vec4 hall_lower[8];
 uniform vec4 hall_upper[8];
 uniform vec2 hall_tile[8];
 uniform bool tidy_sections = false;
+
+// The registered portion of a roof or wall can only follow its own
+// building. Keep the local fallback for unclassified objects and props.
+bool belongs_to_shell(vec3 owner, vec4 field, int row) {
+	vec2 cell = floor(owner.xz - field.xy);
+	if (any(lessThan(cell, vec2(0.))) || any(greaterThanEqual(cell, field.zw))) { return false; }
+	int stride = textureSize(roof_columns, 0).x;
+	int sheet = int(cell.x) / stride;
+	ivec2 uv = ivec2(int(cell.x) - sheet * stride, row + int(cell.y) + sheet * int(field.w));
+	vec2 levels = round(texelFetch(roof_columns, uv, 0).rg * 255.);
+	return owner.y >= levels.x && owner.y < levels.y;
+}
 
 // Read only the active plan near the avatar. Keep wall tops and sides
 // together. Fade both blocks of a door by its bay, never by pixel radius.
@@ -324,6 +337,7 @@ void fragment() {
 			vec2 weights = roof_weights(relative_pos + player_focus, face_owner, depth);
 			alpha = max(alpha, weights.y + weights.x * (1. - smoothstep(2.05, 3.3, length(ray - sight * depth))));
 		}
+		float section_alpha = alpha;
 		float local_cut = 0.;
 		if (depth > -.5 && relative_pos.y > .1) {
 			float body = gaf_player_opening(ray, sight);
@@ -400,12 +414,10 @@ void fragment() {
 			float body = gaf_player_opening(passage, sight);
 			alpha = max(alpha, max(open_lane, body) * entry_sight.w * (1. - room));
 		}
-		if (tidy_sections && alpha > 0.) {
-			vec2 yard = floor(face_owner.xz - cargo_field.xy);
-			if (all(greaterThanEqual(yard, vec2(0.))) && all(lessThan(yard, cargo_field.zw))) {
-				vec2 levels = round(texelFetch(roof_columns, ivec2(yard) + ivec2(0, cargo_row), 0).rg * 255.);
-				if (face_owner.y >= levels.x && face_owner.y < levels.y) { alpha = 0.; }
-			}
+		if (tidy_sections && alpha > section_alpha &&
+				(belongs_to_shell(face_owner, port_field, field_rows.y) ||
+				belongs_to_shell(face_owner, hall_field, field_rows.x))) {
+			alpha = section_alpha;
 		}
 		// Bind only the buildings actually intersecting this sight line.
 		// A negative tile is a freestanding canopy with no sealed volume.
