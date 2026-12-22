@@ -63,7 +63,7 @@ def floors(names, cells, size, roof):
         if size == 729 and base == 2:
             # The downstairs wings extend beyond the first-floor slab.
             # Its wall course at y=14 closes all windows and both bay doors.
-            band = planks[5]
+            band = planks[4] | planks[5]
             inside = biggest(ndi.binary_fill_holes(band) & ~band)
             inside = ndi.binary_fill_holes(inside)
         else:
@@ -79,6 +79,8 @@ def floors(names, cells, size, roof):
         walls = outer & (planks[base:lid+1].any(0) | window[base:lid+1].any(0))
         first[walls] = 1
         if size == 729 and base == 2:
+            for k in (6, 5):
+                first[match(lambda b: b.endswith('_slab'))[k] & eave & ~walls] = k - base + 1
             first[stairs[lid]] += 1
         first[inside] |= 128
         yield base, lid, first
