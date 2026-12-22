@@ -134,6 +134,7 @@ func _run() -> void:
 			and bars._fills[slot].b == 1. and mob._target_visible, "Leak through shut door")
 	v.doors.request()
 	await _ticks(25)
+	print("Screen test ",mob.screened," shadow ",mob._mesh.cast_shadow," expected ",shadow," bar ",bars._fills[slot])
 	_check(not mob.screened and mob._mesh.cast_shadow == shadow and bars._fills[slot].is_equal_approx(
 			Color(.5,.8,0.,1.)), "Open door did not restore occupant and bar")
 	mob.queue_free()
