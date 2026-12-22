@@ -30,6 +30,7 @@ func _ready() -> void:
 		$HUD/Title.text = "Thiếu dữ liệu Evergreen"
 		$HUD/Controls.text = "Kiểm tra manifest.json và collision.evc trong GodotLab."
 		map_view.set_process_unhandled_input(false)
+		map_view.set_process(false)
 		return
 	_setup_travel_controls()
 	_prepare_surface_audio("stone")
@@ -171,14 +172,19 @@ func _physics_process(delta: float) -> void:
 		# Keep the surrounding scenery intact until something crosses the
 		# orthographic line of sight. Probe both the head and the torso.
 		var space := get_world_3d().direct_space_state
-		var covered := false
+		var coverage := 0.0
 		for height in [1.65, 0.8]:
 			_occlusion_ray.from = player.global_position + Vector3.UP * height
 			_occlusion_ray.to = _occlusion_ray.from + CAMERA_OFFSET
-			if not space.intersect_ray(_occlusion_ray).is_empty():
-				covered = true
+			var hit := space.intersect_ray(_occlusion_ray)
+			if hit.is_empty():
+				continue
+			if hit.collider is Terrain.Surface and hit.collider.footstep == "grass":
+				coverage = 0.25
+			else:
+				coverage = 1.0
 				break
-		map_view.reveal = move_toward(map_view.reveal, 1.0 if covered else 0.0, delta * 5.0)
+		map_view.reveal = move_toward(map_view.reveal, coverage, delta * 5.0)
 		# Retire distant actors before the floor under them is streamed out.
 		if Engine.get_physics_frames() % 12 == 0:
 			for zombie: Node3D in $Zombies.get_children():
