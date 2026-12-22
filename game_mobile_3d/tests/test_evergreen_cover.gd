@@ -26,6 +26,7 @@ func _run() -> void:
 		quit(1)
 		return
 	lab.travel(Vector3(261, 12, 1097))
+	await _ticks(6)
 	for i in 360:
 		if v.is_stream_ready():
 			break
