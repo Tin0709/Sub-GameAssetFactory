@@ -7,6 +7,7 @@ const CUE_TRIM_DB := {
 	&"hit": -2.5, # bright Sabre contact
 	&"rifle_Birch_shoot": -1.75,
 	&"rifle_Flint_shoot": -2.5,
+	&"rifle_Copper_reload_empty_2": -4.0, # overlaps the preceding click by design
 	&"zombie_step": -3.0,
 	&"zombie_step_dirt": -2.0,
 	&"mossy_step": -2.0,
