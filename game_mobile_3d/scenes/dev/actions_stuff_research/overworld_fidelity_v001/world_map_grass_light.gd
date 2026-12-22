@@ -245,28 +245,24 @@ func _sync_clouds() -> void:
 	_cloud_shape = shape
 	_cloud_time = clock
 
-func sync()->void:
-	if not active:return
-	_sync_clouds()
-	_sync_ground_sky()
-	sync_root_palette()
+func sync_flowers(showcase: Node, standalone: Resource = null) -> void:
 	if not _flower_materials.is_empty():
-		var sunlight: Vector4 = world.showcase.flower_sun_response()
+		var sunlight: Vector4 = showcase.flower_sun_response(standalone)
 		if sunlight != _petal_sun:
 			_petal_sun = sunlight
 			for material: ShaderMaterial in _flower_materials:
 				material.set_shader_parameter("petal_sun", sunlight)
-		var shadow_return: float = world.showcase.flower_shadow_return_strength() if sunlight != Vector4.ZERO else 0.
+		var shadow_return: float = showcase.flower_shadow_return_strength(standalone) if sunlight != Vector4.ZERO else 0.
 		if shadow_return != _petal_shadow_return:
 			_petal_shadow_return = shadow_return
 			for material: ShaderMaterial in _flower_materials:
 				material.set_shader_parameter("petal_shadow_return", shadow_return)
-		var open_return: float = world.showcase.flower_open_return_strength() if sunlight.w > 0. else 0.
+		var open_return: float = showcase.flower_open_return_strength(standalone) if sunlight.w > 0. else 0.
 		if open_return != _petal_open_return:
 			_petal_open_return = open_return
 			for material: ShaderMaterial in _flower_materials:
 				material.set_shader_parameter("petal_open_return", open_return)
-		var overcast_weight: float = world.showcase.flower_overcast_weight()
+		var overcast_weight: float = showcase.flower_overcast_weight()
 		var overcast_return := open_return * overcast_weight
 		if overcast_return != _petal_overcast_return:
 			_petal_overcast_return = overcast_return
@@ -274,7 +270,7 @@ func sync()->void:
 				material.set_shader_parameter("petal_overcast_return", overcast_return)
 		var blue_return := 0.0
 		if open_return > 0.0:
-			var profile: Resource = world.showcase._biome_profile
+			var profile: Resource = standalone if standalone != null else showcase._biome_profile
 			if profile != null and is_finite(profile.flower_blue_return):
 				blue_return = clampf(profile.flower_blue_return, 0., 1.) * (1.0 - pow(2.0, -2.0 * open_return))
 				blue_return *= 1.0 - .72 * overcast_weight
@@ -282,11 +278,18 @@ func sync()->void:
 			_petal_blue_return = blue_return
 			for material: ShaderMaterial in _flower_materials:
 				material.set_shader_parameter("petal_blue_return", blue_return)
-		var sky_tint := _flower_sky_tint(open_return, overcast_weight)
+		var sky_tint := _flower_sky_tint(open_return, overcast_weight) if standalone == null else Vector4.ZERO
 		if sky_tint != _petal_sky_tint:
 			_petal_sky_tint = sky_tint
 			for material: ShaderMaterial in _flower_materials:
 				material.set_shader_parameter("petal_sky_tint", sky_tint)
+
+func sync()->void:
+	if not active:return
+	_sync_clouds()
+	_sync_ground_sky()
+	sync_root_palette()
+	sync_flowers(world.showcase)
 	var step_coverage: float = world.showcase._lighting_scale(&"grass_step_coverage")
 	if step_coverage != _step_coverage:
 		_step_coverage = step_coverage

@@ -98,6 +98,10 @@ func attach(chunk: MeshInstance3D, groups: Array) -> void:
 		chunk.add_child(batch)
 
 
+func sync_flowers(showcase: Node) -> void:
+	_lighting.sync_flowers(showcase, Forest)
+
+
 func _bind_field() -> void:
 	for mat in _plants:
 		mat.set_shader_parameter("interaction_field", _field.texture)

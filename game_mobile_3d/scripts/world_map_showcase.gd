@@ -3586,37 +3586,40 @@ func surface_sky_scale() -> float:
 func grass_root_tone_mix() -> float:
 	return _lighting_scale(&"grass_root_tone") * _night_grass_weight()
 
-func _flower_daylight_weight() -> float:
-	if _biome_profile == null or _balanced_preview or level.view_mode != "gameplay" or atmosphere_review != "combined":
+func _flower_daylight_weight(standalone: BiomeProfile = null) -> float:
+	if standalone == null and (_biome_profile == null or _balanced_preview or level.view_mode != "gameplay" or atmosphere_review != "combined"):
 		return 0.
 	return smoothstep(8., 11., hour) * (1. - smoothstep(14., 17.5, hour))
 
 
-func flower_open_return_strength() -> float:
-	if _biome_profile == null or not is_finite(_biome_profile.flower_open_return):
+func flower_open_return_strength(standalone: BiomeProfile = null) -> float:
+	var profile := standalone if standalone != null else _biome_profile
+	if profile == null or not is_finite(profile.flower_open_return):
 		return 0.
-	return clampf(_biome_profile.flower_open_return, 0., 1.) * _lighting_scale(&"flower_open_return")
+	return clampf(profile.flower_open_return, 0., 1.) * _lighting_scale(&"flower_open_return")
 
 
 func flower_overcast_weight() -> float:
 	return smoothstep(.18, .82, _weather.weight)
 
 
-func flower_shadow_return_strength() -> float:
-	var phase := _flower_daylight_weight()
-	if phase <= 0. or not is_finite(_biome_profile.flower_shadow_return):
+func flower_shadow_return_strength(standalone: BiomeProfile = null) -> float:
+	var profile := standalone if standalone != null else _biome_profile
+	var phase := _flower_daylight_weight(standalone)
+	if phase <= 0. or not is_finite(profile.flower_shadow_return):
 		return 0.
-	return phase * clampf(_biome_profile.flower_shadow_return, 0., .12) * _lighting_scale(&"flower_shadow_return")
+	return phase * clampf(profile.flower_shadow_return, 0., .12) * _lighting_scale(&"flower_shadow_return")
 
 
-func flower_sun_response() -> Vector4:
-	var phase := _flower_daylight_weight()
+func flower_sun_response(standalone: BiomeProfile = null) -> Vector4:
+	var profile := standalone if standalone != null else _biome_profile
+	var phase := _flower_daylight_weight(standalone)
 	if phase <= 0.:
 		return Vector4.ZERO
-	var softness := _biome_profile.flower_sun_softness
+	var softness := profile.flower_sun_softness
 	if not is_finite(softness):
 		softness = 0.
-	if softness <= 0. and _biome_profile.flower_shadow_return <= 0.:
+	if softness <= 0. and profile.flower_shadow_return <= 0.:
 		return Vector4.ZERO
 	var sun: DirectionalLight3D = level.get_node("Sun")
 	if not sun.is_visible_in_tree() or sun.light_energy <= 0.:

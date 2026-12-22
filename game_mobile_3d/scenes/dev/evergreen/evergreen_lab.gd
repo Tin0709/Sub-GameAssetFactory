@@ -371,6 +371,8 @@ func _process(delta: float) -> void:
 	var hour: float = host.showcase.hour
 	var daylight := smoothstep(5., 8., hour) * (1. - smoothstep(16.5, 19.5, hour))
 	var clouds: float = host.showcase.weather_weight()
+	if _grass.visible and _grass.planting:
+		_grass.sync_flowers(host.showcase)
 	_lamp_energy = Vector2(1. + .4 * daylight, 1. - daylight * (1. - .18 * clouds))
 	_materials[2].set_shader_parameter("lamp_energy", _lamp_energy)
 	var cloud_sky := Vector3(.41, .56, .61)
