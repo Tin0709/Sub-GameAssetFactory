@@ -88,6 +88,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var canopy_cue_night_by_hour: Curve
 ## Linear RGB compensation before the grade, only for tree-occluded samples.
 @export var canopy_cue_tint := Vector3.ONE
+## Linear gain on tree-covered pixels during low-angle daylight. Neutral by default.
+@export var canopy_day_gain := Vector3.ONE
 ## Normalized day. Missing curves and unsupported rigs keep the original cue.
 @export var canopy_cue_tint_by_hour: Curve
 ## Relative linear gain and fraction of the night gradient retained at full lift.

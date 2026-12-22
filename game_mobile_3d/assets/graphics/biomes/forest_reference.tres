@@ -294,6 +294,7 @@ grass_direct_light_by_hour = SubResource("GrassDirectLight")
 day_grass_shadow_wind_reduction = 0.5
 day_grass_sunlight_stability = 0.5
 daylight_canopy_cue_opacity = 0.75
+canopy_day_gain = Vector3(1.9, 1.93, 2.2)
 canopy_cue_night_by_hour = SubResource("CanopyCueNight")
 canopy_cue_transition = 1.0
 canopy_cue_response = Vector2(3.4, 0)
