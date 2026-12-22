@@ -53,6 +53,8 @@ func _tile(key: Vector2i) -> Dictionary:
 		if end > data.size():
 			break
 		groups[block] = data.slice(at + 6, end)
+		if block == WEST_TRIM / CELL:
+			_support_trim(block, groups[block])
 		at = end
 	if at != size:
 		push_error("Evergreen collision tile damaged %s" % key)
@@ -91,20 +93,21 @@ static func _sill(data: PackedByteArray, origin: Vector3) -> bool:
 	return low and rim
 
 
+static func _support_trim(cell: Vector3i, data: PackedByteArray) -> void:
+	var local := Vector3(WEST_TRIM - cell * CELL)
+	for i in range(0, data.size(), 13):
+		var edge := _vec(data, i + 1)
+		var d := edge - local
+		if d.x == .5 and d.y == .5 and d.z in [0., 1., 2.] and data[i] == 3 \
+				and _vec(data, i + 7) - edge == Vector3(.5, .5, 1.) \
+				and _sill(data, edge - Vector3(.5, .5, 0.)):
+			data.encode_s16(i + 1, int((edge.x - .5) * 256.))
+
+
 func _attach(cell: Vector3i) -> void:
 	var data := _cell_data(cell)
 	if data.is_empty():
 		return
-	if cell == (WEST_TRIM >> 3):
-		var local := Vector3(WEST_TRIM - cell * CELL)
-		data = data.duplicate()
-		for i in range(0, data.size(), 13):
-			var edge := _vec(data, i + 1)
-			var d := edge - local
-			if d.x == .5 and d.y == .5 and d.z in [0., 1., 2.] and data[i] == 3 \
-					and _vec(data, i + 7) - edge == Vector3(.5, .5, 1.) \
-					and _sill(data, edge - Vector3(.5, .5, 0.)):
-				data.encode_s16(i + 1, int((edge.x - .5) * 256.))
 	var group := Node3D.new()
 	group.position = Vector3(cell * CELL)
 	for i in range(0, data.size(), 13):
