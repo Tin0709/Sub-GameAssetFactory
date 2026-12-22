@@ -27,7 +27,7 @@ func _verify(stage: String, enabled: bool) -> void:
 	_check(v._ground_enabled == enabled and v._trails_enabled == enabled and
 			v._grass.visible == enabled and v._grass.meadow_enabled == enabled, stage + " landscape")
 	_check(v._wall_enabled == enabled, stage + " wall")
-	_check(lab.skyline == enabled and lab.camera.near == (Lab.SKYLINE_NEAR if enabled else lab._arena_near), stage + " skyline")
+	_check(lab.skyline == enabled and lab.camera.near == (lab.SKYLINE_NEAR if enabled else lab._arena_near), stage + " skyline")
 	_check(v.room_light == enabled, stage + " room lighting")
 	_check(v.indoor_focus == enabled, stage + " indoor focus")
 	_check(lab.player.auto_step_enabled and lab.player._auto_step == lab._map_step, stage + " stairs")
