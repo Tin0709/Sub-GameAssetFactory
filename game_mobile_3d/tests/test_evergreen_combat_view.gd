@@ -17,6 +17,12 @@ func _run() -> void:
 		push_error("Harbour zombie unavailable")
 		quit(1)
 		return
+	var batch: ShaderMaterial = mobs.health_bars._crowd_material
+	_check(batch.get_shader_parameter("protected_player").z < 0., "Missing hero protection")
+	mobs.player_cover_enabled = false
+	await _ticks(2)
+	_check(batch.get_shader_parameter("protected_player") == Vector3.ZERO, "Cover toggle")
+	mobs.player_cover_enabled = true
 	var z = mobs.get_child(0)
 	z.process_mode = Node.PROCESS_MODE_DISABLED
 	var start: Vector3 = lab.player.position
@@ -42,6 +48,11 @@ func _run() -> void:
 	await _key(KEY_F4)
 	await _ticks(18)
 	_check(lab.combat_view.bounds.y > 3.8, "No focus after flight")
+	lab.combat_focus = false
+	await _ticks(3)
+	_check(batch.get_shader_parameter("protected_player") == Vector3.ZERO, "Combat A/B")
+	lab.combat_focus = true
+	await _ticks(12)
 	lab.skyline = false
 	_check(lab.combat_view.bounds == Vector4.ZERO, "Skyline off")
 	lab.skyline = true
@@ -50,5 +61,8 @@ func _run() -> void:
 	_check(lab.combat_view.bounds == Vector4.ZERO, "Stale focus on travel")
 	await _ticks(4)
 	_check(mobs.get_child_count() == 0, "Encounter retained")
+	await _key(KEY_F7)
+	await _ticks(6)
+	_check(batch.get_shader_parameter("protected_player") == Vector3.ZERO, "Arena bar leak")
 	print("EVERGREEN_COMBAT_VIEW ", "FAIL" if failed else "PASS")
 	quit(1 if failed else 0)
