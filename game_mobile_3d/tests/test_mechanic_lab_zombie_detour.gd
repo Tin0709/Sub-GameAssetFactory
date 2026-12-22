@@ -2539,6 +2539,16 @@ func check_packed_blocker_release(baby: bool) -> void:
 				failures.append("The pair must contain each remaining peer exactly once")
 		if not follower._other_walk_blockers.is_empty() or follower._packed_repeats != 0:
 			failures.append("Shrinking a pack into a pair must clear the previous pack's retry history")
+		first.collision_layer = ZOMBIE.LIVING_ZOMBIE_LAYER
+		follower._update_walk_blocker(destination)
+		follower._crowd_slot = Engine.get_physics_frames() + 1
+		if follower._other_walk_blockers.is_empty() or not follower._wait_for_walk_retry(destination):
+			failures.append("The restored pack must be holding before a secondary peer is freed")
+		else:
+			var extra := instance_from_id(follower._other_walk_blockers.keys()[0]) as ZOMBIE
+			extra.free()
+			if follower._wait_for_walk_retry(destination):
+				failures.append("A freed secondary peer must wake the packed follower immediately")
 	print("PACKED_BLOCKER baby=", baby, " waited=", waited, " releases=", releases, " disabled=", disabled, " scheduled=", scheduled)
 	lab.free()
 	await physics_frame
