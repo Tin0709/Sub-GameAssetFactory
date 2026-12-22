@@ -15,6 +15,44 @@ func draw(count: int) -> void:
 		if DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw
 
+func check_cue_leaf_fill(world: Node) -> void:
+	const KEY := &"cue_leaf_fill"
+	var s = world.showcase
+	var grove = world.grove
+	var slider := s._lighting_sliders.get(KEY) as HSlider
+	check(slider != null and slider.editable and slider.value == 1., "Forest leaf gap control")
+	if slider == null: return
+	s.set_hour(7.)
+	world.sync_canopy_player_cue()
+	var state := Vector2(grove.player_cue_weight, grove.trunk_reveal)
+	check(grove.cue_leaf_fill == 1., "Leaf repair active on low sun")
+	slider.drag_started.emit()
+	slider.value = .5
+	slider.drag_ended.emit(true)
+	for mat in [grove._canopy_appearance, grove._spruce_appearance]:
+		if mat == grove._spruce_appearance and not grove.spruce_available(): continue
+		check(mat.get_shader_parameter("cue_leaf_fill") == .5 and mat.get_shader_parameter("spruce_leaf_mips") != null,
+			"Visible tree uses leaf-only color at partial strength")
+	for mat in [grove._canopy_shadow, grove._spruce_shadow]:
+		check(not mat.get_shader_parameter("cue_leaf_fill"), "Shadow mask remains intact")
+	s._settings._undo_last()
+	check(grove.cue_leaf_fill == 1., "Undo leaf repair")
+	var path := "user://test-canopy-gaps-%s.cfg" % OS.get_process_id()
+	check(s.save_lighting_mix(path) == OK, "Save leaf repair")
+	slider.value = 0.
+	check(grove.cue_leaf_fill == 0. and state == Vector2(grove.player_cue_weight, grove.trunk_reveal), "Independent of trunk and stencil weight")
+	check(s.load_lighting_mix(path) == OK and grove.cue_leaf_fill == 1., "Restore leaf repair")
+	var cfg := ConfigFile.new()
+	if cfg.load(path) == OK:
+		cfg.set_value("recipe", "version", 288)
+		cfg.erase_section_key("strengths", String(KEY))
+		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and grove.cue_leaf_fill == 0., "Older recipes preserve holes")
+	DirAccess.remove_absolute(path)
+	s.set_lighting_scale(KEY, 1.)
+	s.set_hour(12.)
+	world.sync_canopy_player_cue()
+	check(grove.cue_leaf_fill == 0., "No leaf repair at noon")
+
 func check_trunk_reveal(world: Node) -> void:
 	const KEY := &"trunk_reveal"
 	var s = world.showcase
@@ -771,6 +809,7 @@ func run() -> void:
 	check(actor.get_node_or_null("KaiAppearance") == kai and kai.visible and weapon.is_visible_in_tree(),
 		"Repeat selection uses the same rig")
 	if mobile and world.canopy_player_cue.available(world):
+		check_cue_leaf_fill(world)
 		check_trunk_reveal(world)
 		check_canopy_transition(world)
 		check_canopy_shape(world)
