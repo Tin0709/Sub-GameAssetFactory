@@ -30,7 +30,7 @@ def lining(packed, record, pad, finish):
     uv, colors = 4+count*12, 4+count*20
     return (struct.pack('<I', count + len(v)) + packed[4:uv] + v[:,:3].tobytes()
             + packed[uv:colors] + v[:,3:].tobytes() + packed[colors:]
-            + bytes([172,176,184,normal])*len(v))
+            + bytes([197,201,205,normal])*len(v))
 
 
 def market(root, names, solid, models):
@@ -89,7 +89,7 @@ def market(root, names, solid, models):
     fields = np.stack([mask,tags], axis=-1).astype('u1')
     faces = close_faces(record, cells, first, wall, solid, models,
                         names.index('white_concrete'), np.zeros_like(mask), ())
-    faces = lining(faces, record, pad, models[names.index('gray_concrete')])
+    faces = lining(faces, record, pad, models[names.index('smooth_stone')])
     print('Market', int(inside.sum()), 'interior cells,', int(wall.sum()), 'walls,',
           int(door.sum()), 'doors,', struct.unpack_from('<I', faces)[0], 'vertices')
     return struct.pack('<hhBBBBB', *record) + fields.tobytes() + faces
