@@ -8,6 +8,7 @@ uniform vec2 range_xz = vec2(102.0, 165.0);
 varying vec3 tint;
 varying float glow;
 varying float water_depth;
+varying flat float glyph;
 varying vec2 delta_xz;
 
 void vertex() {
@@ -18,6 +19,7 @@ void vertex() {
 	NORMAL = face < 2 ? vec3(0., sign_axis, 0.) :
 			(face < 4 ? vec3(0., 0., sign_axis) : vec3(sign_axis, 0., 0.));
 	tint = pow(CUSTOM0.rgb, vec3(2.2));
+	glyph = (code >> 3) == 16 ? 1. : 0.;
 	water_depth = float(max(0, (code >> 3) - 16));
 	glow = code >= 128 ? 0. : float(code >> 3) / 15.0;
 	delta_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - CAMERA_POSITION_WORLD.xz;
@@ -31,6 +33,11 @@ void fragment() {
 	// Preserve nearest pixels at close range and smooth sub-pixel edges at a distance.
 	vec2 width = clamp(fwidth(px), vec2(.001), vec2(1.0));
 	vec2 sample_px = floor(px) + .5 + clamp((fract(px) - .5) / width, vec2(-.5), vec2(.5));
+	// A sign uses adjacent glyphs in a shared bitmap without gutters.
+	if (glyph > .5) {
+		sample_px = floor(px) + .5;
+		lod = 0.;
+	}
 	vec4 texel = textureLod(atlas, sample_px / vec2(textureSize(atlas, 0)), lod);
 #ifdef TRANSPARENT_BATCH
 	// Minecraft has separate underwater fog. Approximate its attenuation for the static mesh.
@@ -44,4 +51,3 @@ void fragment() {
 	EMISSION = mix(color * glow * 0.85, horizon, haze);
 	ROUGHNESS = 1.0;
 }
-

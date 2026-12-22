@@ -58,4 +58,3 @@ func _batch(raw: PackedByteArray, start: int, n: int) -> Array:
 	arrays[Mesh.ARRAY_CUSTOM0] = raw.slice(start, start + n * 4)
 	arrays[Mesh.ARRAY_INDEX] = _indices.slice(0, n / 4 * 6)
 	return arrays
-

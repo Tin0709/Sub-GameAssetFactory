@@ -421,4 +421,3 @@ func _refresh() -> void:
 	if _failed.size() > 0:
 		state = "Lỗi %d ô" % _failed.size()
 	_info.text = "X %d   Y %d   Z %d      ·      %s      ·      %d m/s" % [pos.x, pos.y, pos.z, state, _speed]
-
