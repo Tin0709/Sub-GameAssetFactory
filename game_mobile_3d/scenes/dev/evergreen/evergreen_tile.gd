@@ -23,7 +23,7 @@ func prepare(largest_surface: int) -> void:
 		j += 6
 
 
-func read_tile(path: String) -> Array:
+func read_tile(path: String, fixtures: Array[Vector4] = []) -> Array:
 	var data := FileAccess.get_file_as_bytes(path)
 	if data.size() < 13 or data.decode_u32(0) != 0x31475645:
 		return []
@@ -39,7 +39,7 @@ func read_tile(path: String) -> Array:
 	var opaque := _batch(raw, 0, solid)
 	if solid > 0:
 		var light := path.get_base_dir().get_base_dir().path_join("light").path_join(path.get_file().get_basename() + ".evl")
-		var samples := _light_samples(light, solid, data.decode_u32(data.size() - 4))
+		var samples := _light_samples(light, solid, data.decode_u32(data.size() - 4), fixtures)
 		if not samples.is_empty():
 			opaque[Mesh.ARRAY_CUSTOM1] = samples
 	return [opaque, _batch(raw, solid * STRIDE, glass)]
@@ -47,16 +47,25 @@ func read_tile(path: String) -> Array:
 
 # The last four bytes of the original zlib stream identify the geometry.
 # Old, missing or partial optional light fields fall back to the source atlas.
-func _light_samples(path: String, vertices: int, tile_tag: int) -> PackedByteArray:
+func _light_samples(path: String, vertices: int, tile_tag: int, fixtures: Array[Vector4]) -> PackedByteArray:
 	if not FileAccess.file_exists(path):
 		return PackedByteArray()
 	var f := FileAccess.open(path, FileAccess.READ)
-	if not f or f.get_length() < 20 or f.get_length() > vertices * 4 + 4096:
+	if not f or f.get_length() < 24 or f.get_length() > vertices * 4 + 65536:
 		return PackedByteArray()
-	if f.get_32() != 0x314c5645 or f.get_32() != vertices or f.get_32() != tile_tag:
+	if f.get_32() != 0x324c5645 or f.get_32() != vertices or f.get_32() != tile_tag:
 		return PackedByteArray()
-	var raw := f.get_buffer(f.get_length() - 12).decompress(vertices * 4, FileAccess.COMPRESSION_DEFLATE)
-	return raw if raw.size() == vertices * 4 else PackedByteArray()
+	var count := f.get_32()
+	if count > 8192 or f.get_length() < 24 + count * 4:
+		return PackedByteArray()
+	var anchors := f.get_buffer(count * 4)
+	var raw := f.get_buffer(f.get_length() - f.get_position()).decompress(vertices * 4, FileAccess.COMPRESSION_DEFLATE)
+	if raw.size() != vertices * 4:
+		return PackedByteArray()
+	for i in range(0, anchors.size(), 4):
+		if anchors[i] < 32 and anchors[i + 2] < 32 and anchors[i + 3] in [1, 2, 3, 5, 6, 7]:
+			fixtures.append(Vector4(anchors[i] + .5, anchors[i + 1] - 15.5, anchors[i + 2] + .5, anchors[i + 3]))
+	return raw
 
 
 func _batch(raw: PackedByteArray, start: int, n: int) -> Array:
