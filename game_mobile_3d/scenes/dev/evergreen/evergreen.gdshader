@@ -7,6 +7,8 @@ render_mode cull_back, diffuse_lambert, specular_disabled;
 #endif
 
 uniform bool canopy_cue = false;
+uniform vec3 crown_sky = vec3(0.);
+varying float crown_exposure;
 
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 horizon : source_color = vec3(0.76, 0.855, 0.925);
@@ -57,6 +59,7 @@ void vertex() {
 	glow = code >= 128 ? 0. : float(code >> 3) / 15.0;
 	relative_pos = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz - player_focus;
 	foliage = textureLod(foliage_types, UV, 0.).r;
+	crown_exposure = (.29 + .71 * smoothstep(0., 15., water_depth)) * (face == 1 ? 1. : .74);
 #ifdef CANOPY_MASK
 	if (foliage < .75) { VERTEX = vec3(0.); }
 #endif
@@ -133,6 +136,9 @@ void fragment() {
 	float haze = smoothstep(range_xz.x, range_xz.y, length(delta_xz));
 	ALBEDO = color * (1. - haze);
 	EMISSION = mix(color * glow * 0.85, horizon, haze);
+	if (foliage > .75) {
+		EMISSION += ALBEDO * crown_sky * crown_exposure;
+	}
 #ifdef LAMP_FIELD
 	EMISSION += ALBEDO * lamp_return;
 #endif

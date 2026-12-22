@@ -23,17 +23,30 @@ static func heights(solid: Array, lookup: Dictionary) -> PackedFloat32Array:
 	var vertices: PackedVector3Array = solid[Mesh.ARRAY_VERTEX]
 	result.resize(GRID * GRID)
 	result.fill(-INF)
+	var leaves := PackedInt32Array()
 	for i in range(0, uv.size(), 4):
 		if lookup.has(uv[i]):
 			var p := (vertices[i] + vertices[i + 2]) * .5
 			var cell := clampi(floori(p.x / CELL), 0, GRID - 1) + GRID * clampi(floori(p.z / CELL), 0, GRID - 1)
 			result[cell] = maxf(result[cell], p.y + .5)
+			leaves.append(i)
+			leaves.append(cell)
+	# Opaque leaf quads have no water depth. Use its five bits in the
+	# runtime copy to carry a soft crown gradient; keep the face bits.
+	if not leaves.is_empty() and solid[Mesh.ARRAY_CUSTOM0] != null:
+		var data: PackedByteArray = solid[Mesh.ARRAY_CUSTOM0]
+		for index in range(0, leaves.size(), 2):
+			var first := leaves[index]
+			var ceiling := result[leaves[index + 1]]
+			for v in range(first, first + 4):
+				var depth := clampi(roundi((ceiling - vertices[v].y) * 2.), 0, 14)
+				data[v * 4 + 3] = (data[v * 4 + 3] & 7) | ((31 - depth) << 3)
+		solid[Mesh.ARRAY_CUSTOM0] = data
 	return result
 
 
 func setup(shader: Shader, atlas: Texture2D, foliage: Texture2D) -> void:
 	if not supported() or RenderingServer.get_rendering_device() == null or corners.is_empty():
-		corners.clear()
 		return
 	tree_stencil_enabled = true
 	marker = ShaderMaterial.new()
