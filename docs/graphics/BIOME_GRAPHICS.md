@@ -672,11 +672,11 @@ Trong preset biome, `sabre_sun_spread` đặt mức làm dịu tối đa cho lư
 
 Thử xoay nhân vật lúc 7 giờ và 15 giờ. Shader tăng độ nhám ở vùng kim loại gần hướng phản chiếu nắng trên camera trực giao. Độ nhám đó cũng ảnh hưởng phản xạ từ các nguồn sáng khác trên cùng điểm ảnh. Giữa trưa và ban đêm giữ nguyên. Kiểm tra Undo, đổi biome và lưu tải bằng `res://tests/test_portable_skin.gd`.
 
-### Ánh trời trên da và mắt khi ngược nắng
+### Ánh trời trên tóc, da và mắt khi ngược nắng
 
 Map nhập có rig Overworld dùng `survivor_sky_wrap` của biome. Humid Woodland dùng 0,72. Meadow mặc định 0. Trong chế độ Đầy đủ, ánh bù dùng chung đường cong và thanh **Nắng hắt vào vùng râm**. Tắt **Ánh hắt từ nền** cũng tắt phần bù này. Hướng nắng và độ sáng môi trường được lấy sau khi áp dụng giờ và thời tiết. Không cần thêm dữ liệu bake.
 
-Thử Jade đến Reid lúc 7 giờ, xoay từ ngược nắng sang thuận nắng. So ở 16 giờ 30 rồi nhảy sang giữa trưa và ban đêm. Chỉ mặt da và mắt nghiêng khỏi nắng được bù theo độ sáng của trời. Forest tiếp tục dùng trường ánh sáng theo vị trí của Forest.
+Thử Jade đến Reid lúc 7 giờ, xoay từ ngược nắng sang thuận nắng. So ở 16 giờ 30 rồi nhảy sang giữa trưa và ban đêm. Chỉ mặt da và mắt nghiêng khỏi nắng được bù theo độ sáng của trời. Tóc nhận thêm phản sáng mềm theo góc nhìn, màu ánh trời và độ phản xạ riêng của từng bộ. Phần này dùng cùng mức che trời và thanh **Nắng hắt vào vùng râm** với da. Giữ nguyên khung giờ đã chọn trong biome. Với Humid Woodland, thử Rex ở cửa vào lúc 7 giờ, kiểm tra phản sáng giảm khi bước sâu vào nhà dù đã ẩn vỏ nhà. So lại lúc 12 giờ và 22 giờ khi phản sáng bổ sung bằng 0. Forest tiếp tục dùng trường ánh sáng theo vị trí của Forest.
 
 Trên map nhập, `survivor_sky_cover` giới hạn mức giảm của riêng ánh bù này dưới mái. Humid Woodland giảm tối đa 80%, Meadow để 0. Năm tia từ độ cao 1,65 m ước lượng phần trời bị địa hình đặc che trên lưới nửa khối. Tán lá và vật thể ngoài lưới chưa được xét. Game lấy mẫu lại sau mỗi 0,2 m và nội suy khi chạy qua mép mái. Dịch chuyển xa lấy mẫu lại ngay. Không cần bake riêng.
 
