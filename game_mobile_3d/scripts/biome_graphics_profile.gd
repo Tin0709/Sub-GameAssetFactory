@@ -109,6 +109,11 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Diffuse sky return in whole buildings. Normalized time of day. Independent
 ## of the belt lamp and disabled in biomes without an authored curve.
 @export var interior_actor_return_by_hour: Curve
+## Opt-in atlas receivers. Soil sides, crop diffusion and moving subjects
+## use different lobes of the same weather-dependent daylight.
+@export_range(0., 1.5, .01) var earth_side_return := 0.
+@export_range(0., 1., .01) var grain_transmission := 0.
+@export_range(0., 1.5, .01) var actor_shade_return := 0.
 ## Essential only. Recover diffuse color lost under a strong blue ambient.
 ## Uses the biome's existing night light schedule, without spawning a lamp.
 @export_range(0., .8, .01) var essential_actor_return := 0.

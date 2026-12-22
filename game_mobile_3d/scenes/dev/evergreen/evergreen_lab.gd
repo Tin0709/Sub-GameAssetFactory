@@ -183,7 +183,16 @@ func _foliage_lookup(size: Vector2i) -> ImageTexture:
 		var sprite := fields[4].get_file()
 		var leaf := sprite.ends_with("_leaves")
 		var bark := not sprite.begins_with("stripped_") and (sprite.ends_with("_log") or sprite.ends_with("_log_top"))
-		if not leaf and not bark:
+		# Reserve the bottom quarter of the same R8 channel for natural
+		# terrain. Keep all wood and canopy tests above .25 unchanged.
+		var kind := 1.0 if leaf else (.5 if bark else 0.)
+		if fields[4].begins_with("minecraft:block/"):
+			if sprite in ["grass_block_side", "grass_block_side_overlay", "dirt", "dirt_path_side",
+					"podzol_side", "coarse_dirt", "rooted_dirt", "gravel", "sand", "mud"]:
+				kind = .0625
+			elif sprite.begins_with("wheat_stage"):
+				kind = .125
+		if kind == 0.:
 			continue
 		var lo := Vector2i(fields[0].to_int(), fields[1].to_int())
 		var hi := lo + Vector2i(fields[2].to_int(), fields[3].to_int())
@@ -193,7 +202,7 @@ func _foliage_lookup(size: Vector2i) -> ImageTexture:
 		# Include both endpoints as UVs can land on either edge.
 		var first := Vector2i(lo.x >> 2, lo.y >> 2)
 		var last := Vector2i(hi.x >> 2, hi.y >> 2)
-		image.fill_rect(Rect2i(first, last - first + Vector2i.ONE), Color(1.0 if leaf else .5, 0, 0))
+		image.fill_rect(Rect2i(first, last - first + Vector2i.ONE), Color(kind, 0, 0))
 	return ImageTexture.create_from_image(image)
 
 
@@ -387,7 +396,12 @@ func _process(delta: float) -> void:
 	var cloud_sky := Vector3(.41, .56, .61)
 	var clear_sky := Vector3(.32, .41, .39)
 	var leaf_sky := clear_sky.lerp(cloud_sky, clouds) * daylight
+	var sun: DirectionalLight3D = host.get_node("Sun")
+	var axis := sun.global_basis.z
+	var earth := Vector4(axis.x, axis.y, axis.z, host.climate.earth_side_return if host.climate else 0.)
 	for mat in _materials:
+		mat.set_shader_parameter("earth_sun", earth)
+		mat.set_shader_parameter("grain_transmission", host.climate.grain_transmission if host.climate else 0.)
 		mat.set_shader_parameter("crown_sky", leaf_sky)
 		mat.set_shader_parameter("follow_player", playing)
 		if playing:

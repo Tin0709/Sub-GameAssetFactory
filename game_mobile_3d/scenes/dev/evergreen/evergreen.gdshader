@@ -8,6 +8,8 @@ render_mode cull_back, diffuse_lambert, specular_disabled;
 
 uniform bool canopy_cue = false;
 uniform vec3 crown_sky = vec3(0.);
+uniform vec4 earth_sun = vec4(0.);
+uniform float grain_transmission = 0.;
 varying float crown_exposure;
 
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
@@ -64,6 +66,19 @@ void vertex() {
 	if (foliage < .75) { VERTEX = vec3(0.); }
 #endif
 	face_owner = (MODEL_MATRIX * vec4(VERTEX - NORMAL * .025, 1.)).xyz;
+	// Keep geometry, ownership and alpha coverage intact. Reuse the sky
+	// weight after the canopy classification to avoid a second interpolant.
+	if (foliage > .03 && foliage < .20) {
+		if (foliage < .095) {
+			float facing = dot(NORMAL, earth_sun.xyz);
+			crown_exposure = face >= 2 ? earth_sun.w * (1. - smoothstep(-.32, .34, facing)) : 0.;
+		} else {
+			// A crossed grain card represents a cluster of upright stems.
+			// A sky-facing normal avoids a black reverse side every other row.
+			NORMAL = normalize(mix(NORMAL, vec3(0., 1., 0.), grain_transmission));
+			crown_exposure = .44 * grain_transmission;
+		}
+	}
 	delta_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - CAMERA_POSITION_WORLD.xz;
 }
 
@@ -146,6 +161,8 @@ void fragment() {
 		EMISSION += diffuse * crown_sky * (crown_exposure * (1. - haze));
 	} else if (foliage > .25) {
 		EMISSION += ALBEDO * crown_sky * .24;
+	} else if (foliage > .03) {
+		EMISSION += ALBEDO * crown_sky * crown_exposure;
 	}
 #ifdef LAMP_FIELD
 	EMISSION += ALBEDO * lamp_return;
