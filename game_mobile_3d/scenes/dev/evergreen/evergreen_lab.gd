@@ -72,6 +72,9 @@ var _reader := TileReader.new()
 var _camera := Camera3D.new()
 var _materials: Array[ShaderMaterial] = []
 var _ground: Image
+var _landscape := preload("res://scenes/dev/evergreen/evergreen_ground.gd").new()
+var _ground_enabled := true
+var _ground_ready := false
 var _live := {}
 var _jobs := {}
 var _pending: Array[Vector2i] = []
@@ -137,6 +140,7 @@ func _open_archive() -> bool:
 	_overview.texture = ImageTexture.create_from_image(plan)
 	atlas.generate_mipmaps()
 	var texture := ImageTexture.create_from_image(atlas)
+	var tiles := _load_ground()
 	var foliage := _foliage_lookup(atlas.get_size())
 	add_child(_cue)
 	_cue.setup(BlockShader, texture, foliage)
@@ -160,7 +164,7 @@ func _open_archive() -> bool:
 			_switch_grass(toggle.button_pressed)
 		else:
 			push_warning("Evergreen: dùng cỏ Minecraft vì thiếu dữ liệu cỏ Forest hoặc UV.")
-	_setup_trails()
+	_setup_trails(tiles)
 	_reader.prepare(largest)
 	if _grass.planting:
 		_reader.load_meadow(_root.path_join("undergrowth.evp"))
@@ -171,24 +175,29 @@ var _trails_ready := false
 var _trails_enabled := true
 
 
-func _setup_trails() -> void:
+func _load_ground() -> Texture2DArray:
 	var profile = host.climate
-	if not profile or profile.trail_strength <= 0.:
-		return
+	if not profile:
+		return null
 	var tiles := SourceTerrain.load_tiles(SourceTerrain.NO_ALTERNATE_TILES,
-			profile.source_ground_atlas_tiles, profile.source_path_atlas_mix)
-	if not tiles or not tiles.get_meta(&"alternate_path", false):
-		return
-	if not _reader.load_trails(_root.path_join("trails.evt")):
+			profile.source_ground_atlas_tiles, profile.source_path_atlas_mix, _landscape.append_tiles)
+	_ground_ready = tiles != null and not _landscape.layers.is_empty()
+	return tiles
+
+
+func _setup_trails(tiles: Texture2DArray) -> void:
+	if not tiles:
 		return
 	for i in [0, 2]:
 		_materials[i].set_shader_parameter("trail_tiles", tiles)
-		_materials[i].set_shader_parameter("trail_filter", profile.source_path_edge_filter)
-	_trails_ready = true
+		_materials[i].set_shader_parameter("forest_ground", _ground_ready and _ground_enabled)
+		_materials[i].set_shader_parameter("trail_filter", host.climate.source_path_edge_filter)
+	if host.climate.trail_strength > 0. and tiles.get_meta(&"alternate_path", false):
+		_trails_ready = _reader.load_trails(_root.path_join("trails.evt"))
 
 
-# EVG1 atlas entries have four pixels of padding. A quarter-size, single
-# channel lookup can classify a quad at its UV corner without editing tiles.
+# EVG1 atlas entries have four pixels of padding. A quarter-size RG
+# lookup classifies faces at the UV corners without editing the map.
 func _foliage_lookup(size: Vector2i) -> ImageTexture:
 	var path := _root.path_join("uv.txt")
 	var image := Image.create(1, 1, false, Image.FORMAT_R8)
@@ -197,7 +206,7 @@ func _foliage_lookup(size: Vector2i) -> ImageTexture:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if not file or file.get_line().to_int() != size.x:
 		return ImageTexture.create_from_image(image)
-	image = Image.create(size.x >> 2, size.y >> 2, false, Image.FORMAT_R8)
+	image = Image.create(size.x >> 2, size.y >> 2, false, Image.FORMAT_RG8)
 	while file.get_position() < file.get_length():
 		var fields := file.get_line().split(" ", false)
 		if fields.size() != 5:
@@ -216,17 +225,20 @@ func _foliage_lookup(size: Vector2i) -> ImageTexture:
 					kind = .08
 			elif sprite.begins_with("wheat_stage"):
 				kind = .125
-		if kind == 0.:
-			continue
 		var lo := Vector2i(fields[0].to_int(), fields[1].to_int())
 		var hi := lo + Vector2i(fields[2].to_int(), fields[3].to_int())
+		var ground := 0
+		if _ground_ready and fields[4].begins_with("minecraft:block/"):
+			ground = _landscape.code(sprite, lo, hi - lo)
+		if kind == 0. and ground == 0:
+			continue
 		if leaf:
 			for corner in [lo, hi, Vector2i(lo.x, hi.y), Vector2i(hi.x, lo.y)]:
 				_cue.corners[Vector2(corner) / Vector2(size)] = true
 		# Include both endpoints as UVs can land on either edge.
 		var first := Vector2i(lo.x >> 2, lo.y >> 2)
 		var last := Vector2i(hi.x >> 2, hi.y >> 2)
-		image.fill_rect(Rect2i(first, last - first + Vector2i.ONE), Color(kind, 0, 0))
+		image.fill_rect(Rect2i(first, last - first + Vector2i.ONE), Color(kind, float(ground) / 255., 0))
 		if kind == .125:
 			# EVG1 crops have UV top at the ear, UV bottom at the root.
 			image.fill_rect(Rect2i(first.x, last.y, last.x - first.x + 1, 1), Color(.1875, 0, 0))
@@ -508,6 +520,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not visible:
 			return
 		match event.keycode:
+			KEY_G:
+				if playing and event.shift_pressed and not _map_panel.visible and _ground_ready:
+					_ground_enabled = not _ground_enabled
+					for i in [0, 2]:
+						_materials[i].set_shader_parameter("forest_ground", _ground_enabled)
+					get_viewport().set_input_as_handled()
 			KEY_K:
 				if not playing or _map_panel.visible or not _grass.planting:
 					return

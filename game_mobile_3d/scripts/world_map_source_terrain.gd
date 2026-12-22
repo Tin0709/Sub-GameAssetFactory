@@ -7,14 +7,14 @@ const NO_ALTERNATE_TILES := Vector4i(-1, -1, -1, -1)
 const LUMA := Vector3(.2126, .7152, .0722)
 
 static func load_tiles(alternate_grass := NO_ALTERNATE_TILES, alternate_ground := NO_ALTERNATE_TILES,
-		path_mix := 0.) -> Texture2DArray:
-	return _load_surface_arrays(false, alternate_grass, alternate_ground, path_mix).get("grass")
+		path_mix := 0., append_tiles := Callable()) -> Texture2DArray:
+	return _load_surface_arrays(false, alternate_grass, alternate_ground, path_mix, append_tiles).get("grass")
 
 static func load_lab_tiles() -> Dictionary[String, Texture2DArray]:
 	return _load_surface_arrays(true)
 
 static func _load_surface_arrays(include_lab_surfaces: bool, alternate_grass := NO_ALTERNATE_TILES,
-		alternate_ground := NO_ALTERNATE_TILES, path_mix := 0.) -> Dictionary[String, Texture2DArray]:
+		alternate_ground := NO_ALTERNATE_TILES, path_mix := 0., append_tiles := Callable()) -> Dictionary[String, Texture2DArray]:
 	var surfaces: Dictionary[String, Texture2DArray] = {}
 	if not OS.has_feature("editor"):
 		return surfaces
@@ -90,6 +90,10 @@ static func _load_surface_arrays(include_lab_surfaces: bool, alternate_grass := 
 		images.append(alternate_path if alternate_path != null else images[3])
 		if alternate_stone != null:
 			images.append(alternate_stone)
+	# Optional map-specific layers share this verified decode and array.
+	# Do not expose a second file path or read pixels back from the GPU.
+	if append_tiles.is_valid():
+		append_tiles.call(atlas, manifest.sha256, images)
 	var grass := _create_texture(images, surface_reflectance)
 	if grass == null:
 		return surfaces
