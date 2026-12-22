@@ -59,6 +59,54 @@ func reset()->void:
 	accumulator=0.;initialized=false
 	upload(true)
 
+## Move a travelling field by whole texels. Keep both interpolation
+## endpoints, spring velocity and the previous actor sample in world sync.
+func move_origin(offset: Vector2i) -> void:
+	if offset == Vector2i.ZERO:
+		return
+	if absi(offset.x) >= size or absi(offset.y) >= size:
+		reset()
+		return
+	var old_x := x.duplicate()
+	var old_z := z.duplicate()
+	var old_vx := vx.duplicate()
+	var old_vz := vz.duplicate()
+	var weights := contact_weights.duplicate()
+	var old_pixels := pixels.duplicate()
+	var old_previous := previous_pixels.duplicate()
+	x.fill(0.)
+	z.fill(0.)
+	vx.fill(0.)
+	vz.fill(0.)
+	marked.fill(0)
+	contact_weights.fill(0.)
+	pixels.fill(0)
+	previous_pixels.fill(0)
+	var kept := 0
+	for i in active.size():
+		var src := active[i]
+		var col := src % size - offset.x
+		var row := src / size - offset.y
+		if col < 0 or row < 0 or col >= size or row >= size:
+			continue
+		var dst := row * size + col
+		x[dst] = old_x[src]
+		z[dst] = old_z[src]
+		vx[dst] = old_vx[src]
+		vz[dst] = old_vz[src]
+		contact_weights[dst] = weights[src]
+		marked[dst] = 1
+		active[kept] = dst
+		kept += 1
+		for channel in _pixel_stride:
+			pixels[dst * _pixel_stride + channel] = old_pixels[src * _pixel_stride + channel]
+			previous_pixels[dst * _pixel_stride + channel] = old_previous[src * _pixel_stride + channel]
+	active.resize(kept)
+	previous -= Vector3(offset.x * cell, 0., offset.y * cell)
+	revision += 1
+	uploaded_revision = -1
+
+
 func _stamp(point:Vector3)->void:
 	if point.y>1.25 and not surface_height_provider.is_valid():return
 	var a:=Vector2(point.x,point.z)

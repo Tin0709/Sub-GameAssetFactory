@@ -115,8 +115,13 @@ func _physics_process(delta: float) -> void:
 	var pos := _actor.global_position
 	var xz := Vector2(pos.x, pos.z)
 	if xz.distance_squared_to(_origin) > 14. * 14.:
-		_origin = xz.floor()
-		_field.reset()
+		if not _field.initialized or xz.distance_squared_to(_origin) >= _field.extent * _field.extent:
+			_origin = xz.floor()
+			_field.reset()
+		else:
+			var offset := Vector2i(((xz - _origin) / _field.cell).round())
+			_field.move_origin(offset)
+			_origin += Vector2(offset) * _field.cell
 		for mat in _plants:
 			mat.set_shader_parameter("interaction_center", _origin)
 	if _actor.is_on_floor():
