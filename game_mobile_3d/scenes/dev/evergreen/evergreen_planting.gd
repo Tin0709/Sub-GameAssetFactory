@@ -1,22 +1,35 @@
 ## CPU-only conversion of EVG1 grass quads. Shared read-only across tile jobs.
 extends RefCounted
 
+const Flora := preload("evergreen_flora.gd")
 const SPRITES := ["minecraft:block/short_grass", "minecraft:block/tall_grass_bottom",
 		"minecraft:block/tall_grass_top"]
 var _corners: Dictionary[Vector2, int] = {}
+var _variants: Dictionary[int, int] = {}
 var _bounds: Array[AABB] = []
 
 
 func setup(path: String, size: Vector2i, bounds: Array[AABB]) -> bool:
 	var file := FileAccess.open(path, FileAccess.READ)
-	if not file or file.get_line().to_int() != size.x or bounds.size() != 3:
+	if not file or file.get_line().to_int() != size.x or bounds.size() < 3:
 		return false
+	_corners.clear()
+	_variants.clear()
+	var sprites := SPRITES.duplicate()
+	for sprite: String in Flora.SPRITES:
+		var kind: int = Flora.SPRITES[sprite]
+		if kind < bounds.size() and bounds[kind].has_volume():
+			_variants[sprites.size()] = kind
+			sprites.append("minecraft:block/" + sprite)
 	var found := {}
 	while file.get_position() < file.get_length():
 		var row := file.get_line().split(" ", false)
-		if row.size() != 5 or not row[4] in SPRITES:
+		if row.size() != 5 or not row[4] in sprites:
 			continue
-		var id := SPRITES.find(row[4])
+		var id := sprites.find(row[4])
+		if row[4] == "minecraft:block/large_fern_top":
+			id = -id
+			_variants[id] = Flora.LARGE
 		var origin := Vector2(row[0].to_float(), row[1].to_float())
 		var span := Vector2(row[2].to_float(), row[3].to_float())
 		if found.has(id) or span.x <= 0 or span.y <= 0 or origin.x < 0 or origin.y < 0 \
@@ -26,7 +39,7 @@ func setup(path: String, size: Vector2i, bounds: Array[AABB]) -> bool:
 		for offset in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
 			_corners[(origin + offset * span) / Vector2(size)] = id
 	_bounds = bounds
-	return _corners.size() == 12
+	return found.has(0) and found.has(1) and found.has(2)
 
 
 func extract(solid: Array, key: Vector2i) -> Array:
@@ -42,19 +55,34 @@ func extract(solid: Array, key: Vector2i) -> Array:
 		var id := _corners[uv[i]]
 		if _corners.get(uv[i + 2], -1) != id:
 			continue
+		# Pots and decorations can reuse the atlas. Only take full-height
+		# ground crosses, rooted on a block boundary.
+		if _variants.has(id):
+			var diagonal := (vertices[i] - vertices[i + 2]).abs()
+			var bottom := minf(vertices[i].y, vertices[i + 2].y)
+			if not is_equal_approx(diagonal.y, 1.) or not is_equal_approx(bottom, roundf(bottom)) \
+					or diagonal.x < .85 or diagonal.z < .85:
+				continue
 		# Both diagonals, front and back, have the same center. Preserve
 		# the original planting jitter and Y, even across negative sectors.
 		var root := (vertices[i] + vertices[i + 2]) * .5
-		root.y = floorf(root.y) - (1. if id == 2 else 0.)
+		root.y = floorf(root.y) - (1. if id == 2 or id < 0 else 0.)
 		var cell := Vector3i(root.floor())
 		if not patches.has(cell):
-			patches[cell] = [root, 0, PackedInt32Array()]
+			patches[cell] = [root, 0, PackedInt32Array(), _variants.get(id, -1)]
 		var entry: Array = patches[cell]
-		entry[1] |= 1 << id
+		if entry[3] != _variants.get(id, -1):
+			entry[1] |= 8
+		elif entry[3] == Flora.LARGE:
+			entry[1] |= 4 if id < 0 else 2
+		else:
+			entry[1] |= 1 if entry[3] >= 0 else (1 << id)
 		entry[2].append(i)
 	if patches.is_empty():
 		return []
-	var groups := [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+	var groups := []
+	for i in _bounds.size():
+		groups.append(PackedFloat32Array())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(key)
 	for entry: Array in patches.values():
@@ -63,6 +91,12 @@ func extract(solid: Array, key: Vector2i) -> Array:
 			continue
 		var tall: bool = entry[1] == 6
 		var root: Vector3 = entry[0]
+		if entry[3] >= 0:
+			if entry[2].size() != (8 if tall else 4):
+				continue
+			_add_flora(groups[entry[3]], entry[3], root, key)
+			_mark(colors, entry[2])
+			continue
 		var yaw := rng.randf_range(0., TAU)
 		var first := rng.randi_range(0, 1)
 		var variation := rng.randf_range(.88, 1.1)
@@ -77,13 +111,34 @@ func extract(solid: Array, key: Vector2i) -> Array:
 				at += Basis(Vector3.UP, angle).x * .21
 			_add_patch(groups[species], _bounds[species], at, angle, spread * variation,
 					rng.randf_range(0., TAU), .11 if tall else .34)
-		# Face ids 6/7 are unused in EVG1. Preserve the actual normal in the
-		# high bits so G can restore the original cards without a sector reload.
-		for i: int in entry[2]:
-			for v in range(i * 4 + 3, i * 4 + 16, 4):
-				colors[v] = 6 | ((colors[v] & 7) << 3)
+		_mark(colors, entry[2])
 	solid[Mesh.ARRAY_CUSTOM0] = colors
 	return groups
+
+
+func _mark(colors: PackedByteArray, faces: PackedInt32Array) -> void:
+	# Preserve actual normals in the high bits for instant A/B with G.
+	for i in faces:
+		for v in range(i * 4 + 3, i * 4 + 16, 4):
+			colors[v] = 6 | ((colors[v] & 7) << 3)
+
+
+func _add_flora(data: PackedFloat32Array, kind: int, root: Vector3, key: Vector2i) -> void:
+	# Independent per-cell orientation keeps all previously approved grass
+	# identical even when a new flower becomes available in the same tile.
+	var cell := Vector2(root.x, root.z).floor() + Vector2(key * 32) + Vector2(.5, .5)
+	var seed_value := hash(Vector3(cell.x, root.y, cell.y))
+	var yaw := float(seed_value & 3) * PI * .5
+	var bounds := _bounds[kind]
+	var extent := maxf(bounds.size.x, bounds.size.z)
+	var max_height := 1.62 if kind == Flora.LARGE else (.9 if kind == Flora.FERN else .74)
+	var fit := minf(1., minf(.90 / extent, max_height / bounds.size.y))
+	fit *= .93 + .07 * float((seed_value >> 2) & 255) / 255.
+	var phase := float((seed_value >> 10) & 255) * TAU / 256.
+	_add_patch(data, bounds, root, yaw, Vector2(extent, bounds.size.y) * fit, phase, 0.)
+	data[-3] = cell.x
+	data[-2] = cell.y
+	data[-1] = fit
 
 
 func _add_patch(data: PackedFloat32Array, bounds: AABB, root: Vector3, yaw: float,
