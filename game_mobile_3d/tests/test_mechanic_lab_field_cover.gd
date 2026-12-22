@@ -90,7 +90,7 @@ func fire(distance: float, yaw: float) -> void:
 		for i in fx._smoke.multimesh.visible_instance_count:
 			if face.distance_to(fx._smoke.multimesh.get_instance_transform(i).origin) < -0.001:
 				failures.append(label + " smoke behind wall")
-		var audible: bool = rifle._selected in ["Copper", "Moss"] and pulse.shown_contacts != 0
+		var audible: bool = pulse.shown_contacts != 0
 		if chips.size() != int(audible):
 			failures.append(label + " stone audio timing or count")
 		shown += 1

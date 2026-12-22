@@ -47,16 +47,16 @@ func run() -> void:
 		var group = fx._groups[fx._current]
 		var label: String = rifle._selected
 		check(group.fans > 0 and strikes.is_empty(), label + " hitscan before presentation")
-		var trial := label in ["Copper", "Moss"]
 		for frame in 30:
 			await process_frame
 			if group.shown_contacts != 0:
 				break
 			check(strikes.is_empty(), label + " no early impact")
-		check(group.shown_contacts != 0 and strikes.size() == int(trial), label + " first visual contact")
+		check(group.shown_contacts != 0 and strikes.size() == 1, label + " first visual contact")
 		await create_timer(0.12).timeout
-		check(audio._stone_next == int(trial) and strikes.size() == int(trial), label + " no replay")
-		if trial and not strikes.is_empty():
+		check(audio._stone_next == 1 and strikes.size() == 1, label + " no replay")
+		print("STONE ", label, " fans=",group.fans," chips=",audio._stone_next)
+		if not strikes.is_empty():
 			check(strikes[0].is_equal_approx(group.ends[0]), label + " exact spatial position")
 			check(audio._stone_voices[0].bus == lab._lab_audio_mix.bus_name(Mix.Layer.WEAPON), "Weapon slider")
 	lab._select_weapon(lab.Weapon.COPPER)
