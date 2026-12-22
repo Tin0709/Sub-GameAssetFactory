@@ -58,7 +58,7 @@ def floors(names, cells, size, roof):
     # Relative to the district survey bottom y=9.
     levels = [(1, 4)] if size == 758 else [(2, 7), (8, 12)] if size == 729 else [(2, 5)]
     for base, lid in levels:
-        if window[base:lid].sum() < 6:
+        if window[base:lid].sum() < 6 and not (size == 729 and base == 8):
             raise ValueError('Missing window band')
         if size == 729 and base == 2:
             # The downstairs wings extend beyond the first-floor slab.
@@ -67,7 +67,10 @@ def floors(names, cells, size, roof):
             inside = biggest(ndi.binary_fill_holes(band) & ~band)
             inside = ndi.binary_fill_holes(inside)
         else:
-            inside = ndi.binary_fill_holes(biggest(ceiling[lid]))
+            cap = ceiling[lid]
+            if size == 618 and cap.sum() < 130:
+                cap = cap | match(lambda b: b == 'oak_planks')[lid]
+            inside = ndi.binary_fill_holes(biggest(cap))
         if inside.sum() < 130 or inside.sum() > size * .87:
             raise ValueError(f'Unexpected footprint {size}, {inside.sum()}')
         outer = ndi.binary_dilation(inside, FULL) & ~inside
