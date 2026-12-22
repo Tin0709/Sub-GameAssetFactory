@@ -82,7 +82,7 @@ func run() -> void:
 			audio.clear_weapon_cues(true)
 			check(audio._voice_groups.count(group) == 1, label + " one combined tail on switch")
 			for i in Sound.VOICES_PER_POOL:
-				check(audio._play_weapon_cue(&"crossbow_fire", POINT, -11), label + " new launch takes priority")
+				check(audio._play_weapon_cue(Field.sound_group("Copper", "shoot"), POINT, -11, Sound.WeaponCue.LAUNCH), label + " new launch takes priority")
 			check(not audio._voice_groups.has(group), label + " tail released under pressure")
 			audio.reset()
 			continue

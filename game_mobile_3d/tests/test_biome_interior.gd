@@ -119,6 +119,22 @@ func exercise(room: Region) -> void:
 	for h in [7., 12., 16.5, 19.5, 22.]:
 		s.set_hour(h)
 		check((w.look._night_return != Vector3.ZERO) == (h == 7. or h == 16.5), "woodland hour %s" % h)
+	# Dark surfaces can absorb reflected light without opening the sky.
+	room.interior_reflectance = Color.BLACK
+	s.set_hour(7.)
+	g.update_cutaway(outside, eye, false)
+	g.update_cutaway(foot, eye)
+	check(g.interior_reflection == Vector3.ZERO, "absorbing floor")
+	check(g.interior_sky_cover == 1., "opaque roof over absorbing floor")
+	room.interior_sky_cover = 0.
+	g.update_cutaway(outside, eye, false)
+	g.update_cutaway(foot, eye)
+	check(g.interior_sky_cover == 0., "open roof over absorbing floor")
+	room.interior_reflectance = Color(1., .8, .6)
+	room.interior_sky_cover = 1.
+	g.update_cutaway(outside, eye, false)
+	g.update_cutaway(foot, eye)
+	s.set_hour(22.)
 	c.set_profile(Meadow)
 	check(w.look._night_return != Vector3.ZERO, "restore in place")
 	w.set_review_view("overview")
