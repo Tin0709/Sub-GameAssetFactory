@@ -428,6 +428,64 @@ def validate_biome_dependencies(preset, declarations, project):
                 raise ValueError(f"Cannot read {preset.name} dependency {dependency} (from {owner.name})") from error
 
 
+def seeded_canopies(runtime, seeds):
+    """Follow touching leaf faces at or above each seed, then pack exact cell runs."""
+    leaves = {}
+    for x, y, z, index in runtime["cells"]:
+        entry = runtime["palette"][index]
+        if entry["category"] == "leaf":
+            bottom = y + entry["base_y_offset"]
+            leaves[x, y, z] = bottom, bottom + entry["height"]
+
+    selected = set()
+    # A component reached from a lower seed includes every path from a higher
+    # seed inside it. Sorting by height lets all seeds share one visited set.
+    for n, seed in sorted(enumerate(seeds, 1), key=lambda item: item[1][1]):
+        start = tuple(seed)
+        if start not in leaves:
+            raise ValueError(f"--canopy-seed #{n} {start} is not a leaf cell")
+        if start in selected:
+            continue
+        selected.add(start)
+        stack = [start]
+        while stack:
+            x, y, z = stack.pop()
+            low, high = leaves[x, y, z]
+            for neighbour in ((x-1, y, z), (x+1, y, z), (x, y, z-1), (x, y, z+1),
+                              (x, y-1, z), (x, y+1, z)):
+                if neighbour[1] < start[1] or neighbour in selected or neighbour not in leaves:
+                    continue
+                other_low, other_high = leaves[neighbour]
+                overlap = min(high, other_high) - max(low, other_low)
+                if overlap < 0 or (neighbour[1] == y and overlap == 0):
+                    continue
+                selected.add(neighbour)
+                stack.append(neighbour)
+
+    # Merge only adjacent boxes with identical cross sections. A single
+    # bounding box would also capture unrelated roof leaves inside gaps.
+    dx, dy, dz = runtime["offset"]
+    boxes = [(x + dx, y + dy, z + dz, 1, 1, 1) for x, y, z in selected]
+    for axis in (0, 2, 1):
+        lines = {}
+        for box in boxes:
+            key = box[:axis] + box[axis+1:]
+            lines.setdefault(key, []).append(box[axis])
+        boxes = []
+        for key, positions in lines.items():
+            positions.sort()
+            first = last = positions[0]
+            for pos in positions[1:] + [positions[-1] + 2]:
+                if pos != last + 1:
+                    box = list(key)
+                    box.insert(axis, first)
+                    box[axis + 3] = last - first + 1
+                    boxes.append(tuple(box))
+                    first = pos
+                last = pos
+    return sorted(boxes, key=lambda b: (b[1], b[0], b[2]))
+
+
 def canopy_regions(runtime, boxes):
     """Validate schematic boxes against authored leaf cells before map publication."""
     leaves = sorted((x, y, z) for x, y, z, index in runtime["cells"]
@@ -509,6 +567,8 @@ def main():
     parser.add_argument("--canopy", type=int, nargs=6, action="append",
                         metavar=("X", "Y", "Z", "WIDTH", "HEIGHT", "DEPTH"),
                         help="Tag tree leaves in a source box. Repeat for each crown. Takes precedence over roof leaves.")
+    parser.add_argument("--canopy-seed", type=int, nargs=3, action="append", metavar=("X", "Y", "Z"),
+                        help="Mark connected leaf cells at or above this source leaf. Repeat for separate trees.")
     parser.add_argument("--canopy-file", type=Path, help="JSON array of source canopy boxes for --scene")
     parser.add_argument("--stone-shelf", action="store_true", help="Bake a layout-bound stone shelf texture for the new scene")
     parser.add_argument("--biome", metavar="PRESET", help=f"Portable .tres file name in {BIOME_DIRECTORY} (default: meadow)")
@@ -549,6 +609,8 @@ def main():
     if args.house and not args.scene:
         parser.error("--house requires --scene")
     boxes = args.canopy or []
+    if args.canopy_seed and not args.scene:
+        parser.error("--canopy-seed requires --scene")
     if (boxes or args.canopy_file) and not args.scene:
         parser.error("--canopy and --canopy-file require --scene")
     if args.canopy_file:
@@ -593,14 +655,19 @@ def main():
             from graphics.stone_shelf import bake
         except ModuleNotFoundError as error:
             parser.error(f"--stone-shelf requires the graphics baker and its NumPy, Pillow and SciPy dependencies ({error})")
-    if args.house or args.stone_shelf or boxes:
+    if args.house or args.stone_shelf or boxes or args.canopy_seed:
         output.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(prefix=".map-import-", dir=output.parent) as temporary:
             staging = Path(temporary) / output.name
             runtime, manifest = import_source(args.source, staging, border_mode=args.border, new_output=True)
-            if boxes:
+            if boxes or args.canopy_seed:
                 try:
-                    canopies = canopy_regions(runtime, boxes)
+                    if boxes:
+                        canopies = canopy_regions(runtime, boxes)
+                    if args.canopy_seed:
+                        generated = seeded_canopies(runtime, args.canopy_seed)
+                        canopies = list(dict.fromkeys(canopies + generated))
+                        scene_info["canopy_seeds"] = args.canopy_seed
                 except ValueError as error:
                     parser.error(str(error))
                 scene_info["tree_canopy_regions"] = canopies
