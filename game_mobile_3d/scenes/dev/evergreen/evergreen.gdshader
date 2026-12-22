@@ -1,0 +1,41 @@
+shader_type spatial;
+render_mode cull_back, diffuse_lambert, specular_disabled;
+
+uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
+uniform vec3 horizon : source_color = vec3(0.76, 0.855, 0.925);
+uniform vec2 range_xz = vec2(102.0, 165.0);
+
+varying vec3 tint;
+varying float glow;
+varying vec2 delta_xz;
+
+void vertex() {
+	// The native face direction and luminance share one byte in the archive.
+	int code = int(round(CUSTOM0.a * 255.0));
+	int face = code & 7;
+	float sign_axis = (face & 1) == 0 ? -1.0 : 1.0;
+	NORMAL = face < 2 ? vec3(0., sign_axis, 0.) :
+			(face < 4 ? vec3(0., 0., sign_axis) : vec3(sign_axis, 0., 0.));
+	tint = pow(CUSTOM0.rgb, vec3(2.2));
+	glow = float(code >> 3) / 15.0;
+	delta_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - CAMERA_POSITION_WORLD.xz;
+}
+
+void fragment() {
+	// Four pixels of atlas padding. Stop before mip levels bleed into adjacent sprites.
+	vec2 px = UV * vec2(textureSize(atlas, 0));
+	float footprint = max(length(dFdx(px)), length(dFdy(px)));
+	float lod = clamp(log2(max(footprint, 1.0)) - 0.35, 0., 2.);
+	vec4 texel = textureLod(atlas, UV, lod);
+#ifdef TRANSPARENT_BATCH
+	ALPHA = texel.a;
+#else
+	if (texel.a < 0.4) { discard; }
+#endif
+	vec3 color = texel.rgb * tint;
+	float haze = smoothstep(range_xz.x, range_xz.y, length(delta_xz));
+	ALBEDO = color * (1. - haze);
+	EMISSION = mix(color * glow * 0.85, horizon, haze);
+	ROUGHNESS = 1.0;
+}
+
