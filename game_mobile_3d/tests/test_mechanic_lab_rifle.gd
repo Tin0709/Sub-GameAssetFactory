@@ -239,6 +239,16 @@ func check_casing_surfaces() -> void:
 	for mode in [0, 1]:
 		fx._debris_mode = mode
 		for hz in [30, 60, 120]:
+			var sample = fx._pool[0]
+			sample.position = Vector3(5, 1.4, 5)
+			sample.velocity = Vector3(2.5, 2.8, 0)
+			sample.floor_y = 0.04
+			sample.bounce = 0
+			for tick in roundi(0.4 * hz):
+				fx._advance(sample, 1.0 / hz)
+			# y = 1.4 + 2.8 * 0.4 - 0.5 * 23 * 0.4²
+			check(sample.position.distance_to(Vector3(6, 0.68, 5)) < 0.001 and sample.bounce == 0,
+				"Free casing flight mode=%d hz=%d point=%s" % [mode, hz, sample.position])
 			# Test the whole lifetime, including the expiry check before collision.
 			for height in [1.4, 3.83, 5.83, 8.4, 100.0]:
 				fx.clear()

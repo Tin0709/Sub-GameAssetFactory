@@ -12,6 +12,7 @@ const LIFE := 0.78
 const FADE_START := 0.54
 # Cap the extension even if a trajectory leaves the collision map.
 const EXTRA_FLIGHT := 0.95
+const CASING_GRAVITY := 23.0
 const WISP_LIFE := 0.24
 const GROUPS := 4
 const FLASH_FADE_END := 0.86
@@ -544,9 +545,12 @@ func _crosses_fixture(start: Vector3, end: Vector3) -> bool:
 	return false
 
 func _advance(item: Fleck, delta: float) -> void:
-	item.velocity.y -= 23.0 * delta
-	item.rotation += item.spin * delta
+	# Integrate from the launch velocity so the free-flight arc stays
+	# consistent across physics rates. Sweep to that endpoint as usual.
 	var next := item.position + item.velocity * delta
+	next.y -= 0.5 * CASING_GRAVITY * delta * delta
+	item.velocity.y -= CASING_GRAVITY * delta
+	item.rotation += item.spin * delta
 	# Light mode keeps the cheap plane on open ground. Sweep only the
 	# segments that could enter a wall or land on an elevated tread.
 	var crosses_launch := item.launch_plane.normal != Vector3.ZERO and (
