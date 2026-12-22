@@ -9,7 +9,7 @@ render_mode cull_back, diffuse_lambert, specular_disabled;
 uniform bool canopy_cue = false;
 uniform vec3 crown_sky = vec3(0.);
 uniform vec4 earth_sun = vec4(0.);
-uniform float grain_transmission = 0.;
+uniform vec4 grain_wind = vec4(0.);
 varying float crown_exposure;
 
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
@@ -75,8 +75,17 @@ void vertex() {
 		} else {
 			// A crossed grain card represents a cluster of upright stems.
 			// A sky-facing normal avoids a black reverse side every other row.
-			NORMAL = normalize(mix(NORMAL, vec3(0., 1., 0.), grain_transmission));
-			crown_exposure = .44 * grain_transmission;
+			float ear = 1. - step(.16, foliage);
+			float transmission = grain_wind.w;
+			vec2 world = (MODEL_MATRIX * vec4(VERTEX, 1.)).xz;
+			float along = dot(world, grain_wind.xy);
+			float gust = sin(.6283185 * along + grain_wind.z);
+			float patch = sin(world.x * .87 + world.y * 1.19 + .7 * gust);
+			VERTEX.xz += grain_wind.xy * (.101 * transmission * ear * gust);
+			NORMAL = normalize(mix(NORMAL, vec3(0., 1., 0.), transmission));
+			crown_exposure = .46 * transmission;
+			tint *= mix(vec3(1.), mix(vec3(.42,.39,.36), vec3(1.,.93,.86), ear)
+					* (1. + .14 * patch), transmission);
 		}
 	}
 	delta_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - CAMERA_POSITION_WORLD.xz;

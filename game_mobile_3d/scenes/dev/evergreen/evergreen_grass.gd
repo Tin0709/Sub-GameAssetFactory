@@ -20,6 +20,8 @@ var _lighting := Lighting.new()
 var _field: Field
 var _origin := Vector2.ZERO
 var _clock := 0.
+var _wind_axis := Vector2.ZERO
+var _wind_period := 0.
 var _actor: CharacterBody3D
 var _floor_y := 0.
 var _shadows := false
@@ -47,6 +49,9 @@ func setup(source: Bundle, actor: CharacterBody3D, path: String, size: Vector2i)
 	planting = layout
 	_actor = actor
 	_material = bundle.materials[0]
+	var direction: Vector2 = _material.get_shader_parameter("wind_direction")
+	_wind_axis = direction.normalized()
+	_wind_period = float(_material.get_shader_parameter("frequency")) * TAU
 	for mat in bundle.materials:
 		mat.set_shader_parameter("ground_atlas", source.textures[source.data.materials[GROUND].texture])
 		mat.set_shader_parameter("ground_uv", source.grass_top_uv())
@@ -112,6 +117,10 @@ func _batch(mesh: Mesh, buffer: PackedFloat32Array, casts: bool) -> MultiMeshIns
 
 func sync_flowers(showcase: Node) -> void:
 	_lighting.sync_flowers(showcase, Forest)
+
+
+func crop_breeze() -> Vector3:
+	return Vector3(_wind_axis.x, _wind_axis.y, _clock * _wind_period)
 
 
 func _bind_field() -> void:

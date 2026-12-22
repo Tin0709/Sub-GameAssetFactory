@@ -203,6 +203,9 @@ func _foliage_lookup(size: Vector2i) -> ImageTexture:
 		var first := Vector2i(lo.x >> 2, lo.y >> 2)
 		var last := Vector2i(hi.x >> 2, hi.y >> 2)
 		image.fill_rect(Rect2i(first, last - first + Vector2i.ONE), Color(kind, 0, 0))
+		if kind == .125:
+			# EVG1 crops have UV top at the ear, UV bottom at the root.
+			image.fill_rect(Rect2i(first.x, last.y, last.x - first.x + 1, 1), Color(.1875, 0, 0))
 	return ImageTexture.create_from_image(image)
 
 
@@ -399,9 +402,11 @@ func _process(delta: float) -> void:
 	var sun: DirectionalLight3D = host.get_node("Sun")
 	var axis := sun.global_basis.z
 	var earth := Vector4(axis.x, axis.y, axis.z, host.climate.earth_side_return if host.climate else 0.)
+	var grain: float = host.climate.grain_transmission if host.climate and _grass.visible and _grass.planting else 0.
+	var breeze := _grass.crop_breeze() if grain > 0. else Vector3.ZERO
 	for mat in _materials:
 		mat.set_shader_parameter("earth_sun", earth)
-		mat.set_shader_parameter("grain_transmission", host.climate.grain_transmission if host.climate else 0.)
+		mat.set_shader_parameter("grain_wind", Vector4(breeze.x, breeze.y, breeze.z, grain))
 		mat.set_shader_parameter("crown_sky", leaf_sky)
 		mat.set_shader_parameter("follow_player", playing)
 		if playing:
