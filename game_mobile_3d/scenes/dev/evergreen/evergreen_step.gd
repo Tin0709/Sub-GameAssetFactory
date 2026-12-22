@@ -77,3 +77,80 @@ func _still_supported(body: CharacterBody3D) -> bool:
 	var exclude: Array[RID] = [body.get_rid()]
 	_duration = .16
 	return _tread(body.get_world_3d().direct_space_state, p, _front_normal, _capsule_radius * .5, body.collision_mask & 1, exclude)
+
+# When running down a flight, follow the line tangent to the rounded foot
+# at each lip. CharacterBody still performs the entire motion and collision.
+# Require two half drops before entering. Never snap onto an arbitrary cliff.
+var _down := Vector3.ZERO
+var _lip := Vector3.ZERO
+
+
+func reset() -> void:
+	_down = Vector3.ZERO
+	super.reset()
+
+
+func _support(space: PhysicsDirectSpaceState3D, at: Vector3, mask: int, exclude: Array[RID]) -> bool:
+	var hit := _ray(space, at + Vector3.UP * .05, at - Vector3.UP * .05, mask, exclude)
+	return not hit.is_empty() and hit.normal.y > .99 and absf(hit.position.y - at.y) < .008
+
+
+func _descent(body: CharacterBody3D, heading: Vector3, delta: float) -> bool:
+	var space := body.get_world_3d().direct_space_state
+	var mask := body.collision_mask & 1
+	var exclude: Array[RID] = [body.get_rid()]
+	var feet := body.global_position
+	if _down == Vector3.ZERO:
+		var probe := feet + heading * .23
+		if not _support(space, probe - Vector3.UP * TREAD, mask, exclude):
+			return false
+		var low := probe - Vector3.UP * .25
+		var side := _ray(space, low, low - heading * .65, mask, exclude)
+		if side.is_empty() or side.normal.dot(heading) < .7 or absf(side.normal.y) > .01:
+			return false
+		var edge: Vector3 = side.position
+		edge.y = snappedf(feet.y, TREAD)
+		if not _support(space, edge + side.normal * .72 - Vector3.UP, mask, exclude):
+			return false
+		_lip = edge
+		_down = side.normal
+	if heading.dot(_down) < .65 or body.velocity.dot(_down) <= .02:
+		return false
+	var planar := Vector3(body.velocity.x, 0., body.velocity.z).limit_length(4.75)
+	var next := feet + planar * delta
+	var run := (next - _lip).dot(_down)
+	var depth := maxf(0., run - .136)
+	var row := floorf(depth / TREAD)
+	var sample := next + _down * (row * TREAD + .24 - run)
+	sample.y = _lip.y - (row + 1.) * TREAD
+	var y := _lip.y - depth
+	if not _support(space, sample, mask, exclude):
+		# The landing continues at the height of the last tread.
+		if row < 1. or not _support(space, sample + Vector3.UP * TREAD, mask, exclude):
+			return false
+		y = sample.y + TREAD
+	if absf(y - feet.y) > .22 or run < -.3:
+		return false
+	body.velocity = planar
+	body.velocity.y = minf(0., (y - feet.y) / delta)
+	active = true
+	return true
+
+
+func before_move(body: CharacterBody3D, intent: Vector3, delta: float, enabled: bool,
+		minimum: float, maximum: float, duration: float) -> bool:
+	var descending := _down != Vector3.ZERO
+	if enabled and delta > 0. and intent.length_squared() >= MIN_ENTRY_INPUT * MIN_ENTRY_INPUT \
+			and body.velocity.y <= 0. and (descending or (not active and body.is_on_floor())):
+		if _descent(body, intent.normalized(), delta):
+			return true
+	if _down != Vector3.ZERO:
+		reset()
+	return super.before_move(body, intent, delta, enabled, minimum, maximum, duration)
+
+
+func after_move(body: CharacterBody3D, snap_to_top := false) -> void:
+	if _down == Vector3.ZERO:
+		super.after_move(body, snap_to_top)
+	elif body.is_on_floor() and (_lip.y - body.global_position.y) > .9:
+		reset()
