@@ -125,6 +125,9 @@ void fragment() {
 			alpha = max(alpha, max(body, context));
 		}
 		if (alpha > 0.) {
+			// Narrow the stippled rim once a room opens. Preserve the wider
+			// fade during entry, and the original silhouette outdoors.
+			alpha = mix(alpha, smoothstep(.18, .56, alpha), smoothstep(.7, 1., roof_min.w));
 			float rank = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
 			if (alpha > rank) { discard; }
 		}
@@ -139,7 +142,7 @@ void fragment() {
 	if (foliage > .75) {
 		// Keep the atlas hue at the tips. Diffuse through the darker layers
 		// with a less saturated response than a second albedo multiply.
-		vec3 diffuse = mix(color, sqrt(color), .30);
+		vec3 diffuse = mix(color, sqrt(color), .48) * vec3(1.25, 1.06, .89);
 		EMISSION += diffuse * crown_sky * (crown_exposure * (1. - haze));
 	} else if (foliage > .25) {
 		EMISSION += ALBEDO * crown_sky * .24;
