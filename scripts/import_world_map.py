@@ -8,6 +8,7 @@ adds 0.5 to X/Z when placing bottom-centred authored assets.
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_left
 from collections import Counter
 import copy
 import hashlib
@@ -427,7 +428,40 @@ def validate_biome_dependencies(preset, declarations, project):
                 raise ValueError(f"Cannot read {preset.name} dependency {dependency} (from {owner.name})") from error
 
 
-def map_scene_source(scene_name, runtime_path, biome, comparison, overrides, shelf=None, houses=()):
+def canopy_regions(runtime, boxes):
+    """Validate schematic boxes against authored leaf cells before map publication."""
+    leaves = sorted((x, y, z) for x, y, z, index in runtime["cells"]
+                    if runtime["palette"][index]["category"] == "leaf")
+    bounds = runtime["source_bounds"]
+    regions = []
+    seen = set()
+    for n, box in enumerate(boxes, 1):
+        label = f"--canopy #{n}"
+        if not isinstance(box, (list, tuple)) or len(box) != 6 or any(type(v) is not int for v in box):
+            raise ValueError(f"{label} expects six integers X Y Z WIDTH HEIGHT DEPTH")
+        x, y, z, w, h, d = box
+        if min(w, h, d) <= 0:
+            raise ValueError(f"{label} requires positive dimensions")
+        if any(p < low or p + size - 1 > high for p, size, low, high in
+               zip(box[:3], box[3:], bounds["min"], bounds["max"])):
+            raise ValueError(f"{label} extends beyond schematic bounds")
+        if tuple(box) in seen:
+            continue
+        seen.add(tuple(box))
+        # Integer boxes include slab and full-block centres in the same source cell.
+        start, stop = bisect_left(leaves, (x,)), bisect_left(leaves, (x + w,))
+        if not any(y <= leaves[i][1] < y + h and z <= leaves[i][2] < z + d for i in range(start, stop)):
+            raise ValueError(f"{label} contains no leaf cells")
+        dx, dy, dz = runtime["offset"]
+        regions.append((x + dx, y + dy, z + dz, w, h, d))
+    return regions
+
+
+def map_scene_source(scene_name, runtime_path, biome, comparison, overrides, shelf=None, houses=(), canopies=()):
+    canopy_properties = ""
+    if canopies:
+        values = ", ".join("AABB(" + ", ".join(map(str, region)) + ")" for region in canopies)
+        canopy_properties = f"tree_canopy_regions = Array[AABB]([{values}])\n"
     house_resources = house_properties = ""
     if houses:
         if __package__:
@@ -457,7 +491,7 @@ def map_scene_source(scene_name, runtime_path, biome, comparison, overrides, she
         f'map_layout_path = {json.dumps(runtime_resource, ensure_ascii=False)}\n'
         'biome_graphics = ExtResource("biome")\n'
         'comparison_biomes = Array[ExtResource("profile")]([ExtResource("comparison")])\n'
-        + shelf_properties + house_properties
+        + shelf_properties + house_properties + canopy_properties
         + "".join(f"{name} = {value}\n" for name, value in overrides.items())
     )
 
@@ -472,6 +506,10 @@ def main():
                         metavar=("X", "Y", "Z", "WIDTH", "HEIGHT", "DEPTH"),
                         help="Generate editable roof regions in --scene. Repeat for each house. "
                              "Use source minimum X/Z, standing Y and outer size including eaves.")
+    parser.add_argument("--canopy", type=int, nargs=6, action="append",
+                        metavar=("X", "Y", "Z", "WIDTH", "HEIGHT", "DEPTH"),
+                        help="Tag tree leaves in a source box. Repeat for each crown. Takes precedence over roof leaves.")
+    parser.add_argument("--canopy-file", type=Path, help="JSON array of source canopy boxes for --scene")
     parser.add_argument("--stone-shelf", action="store_true", help="Bake a layout-bound stone shelf texture for the new scene")
     parser.add_argument("--biome", metavar="PRESET", help=f"Portable .tres file name in {BIOME_DIRECTORY} (default: meadow)")
     parser.add_argument("--compare-biome", metavar="PRESET",
@@ -510,6 +548,18 @@ def main():
         parser.error("--stone-shelf requires --scene")
     if args.house and not args.scene:
         parser.error("--house requires --scene")
+    boxes = args.canopy or []
+    if (boxes or args.canopy_file) and not args.scene:
+        parser.error("--canopy and --canopy-file require --scene")
+    if args.canopy_file:
+        try:
+            extra = json.loads(args.canopy_file.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as error:
+            parser.error(f"--canopy-file: {error}")
+        if not isinstance(extra, list) or not extra:
+            parser.error("--canopy-file expects a non-empty JSON array of boxes")
+        boxes.extend(extra)
+    canopies = []
     scene_info = {}
     if args.scene:
         scene = args.scene.resolve()
@@ -543,11 +593,17 @@ def main():
             from graphics.stone_shelf import bake
         except ModuleNotFoundError as error:
             parser.error(f"--stone-shelf requires the graphics baker and its NumPy, Pillow and SciPy dependencies ({error})")
-    if args.house or args.stone_shelf:
+    if args.house or args.stone_shelf or boxes:
         output.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(prefix=".map-import-", dir=output.parent) as temporary:
             staging = Path(temporary) / output.name
             runtime, manifest = import_source(args.source, staging, border_mode=args.border, new_output=True)
+            if boxes:
+                try:
+                    canopies = canopy_regions(runtime, boxes)
+                except ValueError as error:
+                    parser.error(str(error))
+                scene_info["tree_canopy_regions"] = canopies
             if args.house:
                 if __package__:
                     from .graphics.house_reveal import house_regions
@@ -577,7 +633,7 @@ def main():
             if base_y is not None:
                 scene_settings["biome_atmosphere_base_y"] = base_y
                 scene_info["atmosphere_base_y_from_terrain"] = base_y
-        scene_source = map_scene_source(scene.stem, output / "runtime.json", biome, comparison, scene_settings, shelf, houses)
+        scene_source = map_scene_source(scene.stem, output / "runtime.json", biome, comparison, scene_settings, shelf, houses, canopies)
         scene.parent.mkdir(parents=True, exist_ok=True)
         with scene.open("x", encoding="utf-8", newline="\n") as handle:
             handle.write(scene_source)
