@@ -73,6 +73,7 @@ var _camera := Camera3D.new()
 var _materials: Array[ShaderMaterial] = []
 var _ground: Image
 var _landscape := preload("res://scenes/dev/evergreen/evergreen_ground.gd").new()
+var _wall_enabled := true
 var _ground_enabled := true
 var _ground_ready := false
 var _live := {}
@@ -485,7 +486,7 @@ func _process(delta: float) -> void:
 		var gain: float = host.climate.actor_shade_return
 		_outfit.apply(axis, face_light * (gain * daylight * exterior), pool * gain, host.player.global_position.y)
 	var earth := Vector4(axis.x, axis.y, axis.z, host.climate.earth_side_return if host.climate else 0.)
-	var wall: float = host.climate.wall_sky_return if host.climate else 0.
+	var wall: float = host.climate.wall_sky_return if _wall_enabled and host.climate else 0.
 	var wall_light := Vector3(.30, .325, .38).lerp(Vector3(.19, .21, .24), clouds)
 	for i in [0, 2]:
 		_materials[i].set_shader_parameter("wall_sky", wall_light * (wall * daylight))
@@ -565,6 +566,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					_trails_enabled = not _trails_enabled
 					return
 				set_landscape(_ground_enabled, not _grass.meadow_enabled, _trails_enabled)
+			KEY_F3:
+				if not event.shift_pressed or not playing or _map_panel.visible:
+					return
+				_wall_enabled = not _wall_enabled
 			KEY_F6:
 				if playing and not _map_panel.visible:
 					if event.shift_pressed:

@@ -21,11 +21,12 @@ func _verify(stage: String, enabled: bool) -> void:
 	await _ticks(5)
 	var v = lab.map_view
 	print(stage, " ground=", v._ground_enabled, " vegetation=", v._grass.visible,
-			" meadow=", v._grass.meadow_enabled, " trails=", v._trails_enabled, " night=", lab._night_balance)
+			" meadow=", v._grass.meadow_enabled, " trails=", v._trails_enabled, " night=", lab._night_balance, " wall=", v._wall_enabled)
 	_check(lab.on_map and v._ground_ready and v._trails_ready and v._grass.planting != null,
 			stage + " missing data")
 	_check(v._ground_enabled == enabled and v._trails_enabled == enabled and
 			v._grass.visible == enabled and v._grass.meadow_enabled == enabled, stage + " landscape")
+	_check(v._wall_enabled == enabled, stage + " wall")
 	_check(lab._night_balance == enabled and (lab.showcase._lab_sky_profile == lab.climate) == enabled,
 			stage + " sky")
 	for i in [0, 2]:
@@ -82,6 +83,7 @@ func _run() -> void:
 	await _shift(KEY_K)
 	await _key(KEY_K)
 	await _shift(KEY_F6)
+	await _shift(KEY_F3)
 	await _key(KEY_G)
 	await _verify("switches", false)
 	_action(Actions.SAVE_A)

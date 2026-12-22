@@ -41,23 +41,7 @@ varying flat float glyph;
 #ifndef CANOPY_MASK
 #ifndef TRANSPARENT_BATCH
 #define TRAIL_SURFACE
-uniform sampler2D sky_heights : filter_linear, repeat_disable;
-uniform vec4 sky_bounds = vec4(0.);
-uniform vec3 wall_sky = vec3(0.);
-// The second column can see daylight beyond a one-block roof lip.
-// Reduce this contribution under the eave, and keep deep rooms dark.
-float wall_visibility(vec3 pos, vec3 axis) {
-	vec2 st = pos.xz - sky_bounds.xy;
-	float near_y = textureLod(sky_heights, (st + axis.xz * .6) * sky_bounds.zw, 0.).r * 255. - 15.;
-	float far_y = textureLod(sky_heights, (st + axis.xz * 1.5) * sky_bounds.zw, 0.).r * 255. - 15.;
-	float nearby = 1. - smoothstep(-.65, 2.6, near_y - pos.y);
-	float opening = 1. - smoothstep(-.2, 3., far_y - pos.y);
-	float away = 1. - smoothstep(-.32, .33, dot(axis, earth_sun.xyz));
-	float sky = .41 * nearby + .59 * opening;
-	// Even in deep shade the wood receives light through the canopy.
-	if (foliage > .25) { sky = .40 + .60 * sky; }
-	return sky * away;
-}
+#include "res://materials/biome_wall_sky.gdshaderinc"
 #include "res://materials/biome_edge_noise.gdshaderinc"
 #include "res://materials/biome_trail_edge.gdshaderinc"
 uniform sampler2DArray trail_tiles : source_color, filter_linear_mipmap, repeat_enable;
@@ -189,7 +173,7 @@ void vertex() {
 	if ((foliage > .005 && foliage < .03) || (foliage > .25 && foliage < .75)) {
 		crown_exposure = 0.;
 		if (face >= 2 && sky_bounds.z > 0. && wall_sky.y > 0. && glow == 0.) {
-			crown_exposure = wall_visibility(face_owner + NORMAL * .025, NORMAL);
+			crown_exposure = wall_visibility(face_owner + NORMAL * .025, NORMAL, earth_sun.xyz, foliage > .25);
 		}
 	}
 #endif
@@ -303,13 +287,13 @@ void fragment() {
 	} else if (foliage > .25) {
 		EMISSION += ALBEDO * crown_sky * .24;
 #ifdef TRAIL_SURFACE
-		EMISSION += ALBEDO * wall_sky * (.72 * crown_exposure);
+		EMISSION += wall_diffuse(color) * wall_sky * (.88 * crown_exposure * (1. - haze));
 #endif
 	} else if (foliage > .03) {
 		EMISSION += ALBEDO * field_sky.rgb * crown_exposure;
 #ifdef TRAIL_SURFACE
 	} else if (foliage > .005) {
-		EMISSION += ALBEDO * wall_sky * crown_exposure;
+		EMISSION += wall_diffuse(color) * wall_sky * (crown_exposure * (1. - haze));
 #endif
 	}
 #ifdef LAMP_FIELD
