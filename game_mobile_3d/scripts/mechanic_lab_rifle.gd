@@ -105,7 +105,12 @@ func prepare_model(label: String) -> bool:
 	var path := Source.verified_path(library().path_join("MechanicLab"), label + ".glb", profile.models[label].sha256)
 	if path.is_empty():
 		return false
+	# Overlap private audio decoding with main-thread GLTF import. Join even
+	# on import failure, before accessing the Field Set cache or live mixer.
+	var bank := {}
+	var task := WorkerThreadPool.add_task(field.prepare_sounds.bind(label, bank), true, "Lab field sounds")
 	var model := Source._load_nearest_model(path)
+	WorkerThreadPool.wait_for_task_completion(task)
 	if model == null:
 		return false
 	var node := model.find_child(label, true, false) as MeshInstance3D
@@ -113,8 +118,9 @@ func prepare_model(label: String) -> bool:
 	model.free()
 	if mesh == null or mesh.get_surface_count() != 1 or mesh.get_aabb().size.is_zero_approx():
 		return false
-	if not field.load_sounds(label, _audio):
+	if bank.is_empty():
 		return false
+	_audio._groups.merge(bank, true)
 	_models[label] = mesh
 	return true
 

@@ -66,6 +66,15 @@ func _shot_mix(label: String) -> AudioStreamWAV:
 	return stream
 
 func load_sounds(label: String, audio) -> bool:
+	var bank := {}
+	prepare_sounds(label, bank)
+	if bank.is_empty():
+		return false
+	audio._groups.merge(bank, true)
+	return true
+
+# Called by one equip at a time. Only publish a complete verified bank.
+func prepare_sounds(label: String, bank: Dictionary) -> void:
 	var groups := {}
 	for key: String in profiles[label].sounds:
 		var record: Array = profiles[label].sounds[key]
@@ -73,21 +82,20 @@ func load_sounds(label: String, audio) -> bool:
 		if not _streams.has(digest):
 			var file := Source.verified_path(_folder, record[0], digest)
 			if file.is_empty():
-				return false
+				return
 			var mix := _shot_mix(label) if key == "shoot" else null
 			if mix != null:
 				_streams[digest] = mix
 			else:
 				var stream := AudioStreamOggVorbis.load_from_file(file)
 				if stream == null:
-					return false
+					return
 				stream.loop = false
 				if key == "shoot":
 					Reflections.prepare_combined(stream)
 				_streams[digest] = stream
 		groups[sound_group(label, key)] = [_streams[digest]]
-	audio._groups.merge(groups, true)
-	return true
+	bank.merge(groups)
 
 static func _append_events(events: Array, cues: Array, start: float, duration: float) -> void:
 	for cue: Array in cues:
