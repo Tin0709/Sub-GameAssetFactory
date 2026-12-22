@@ -49,6 +49,10 @@ func _run() -> void:
 	lab.get_node("CombatHUD").hide()
 	var grass: bool = v._grass.visible
 	var trail: bool = v._trails_enabled
+	await _key(KEY_G)
+	_check(v._grass.visible != grass and v._ground_enabled, "Plain G should only change vegetation")
+	await _key(KEY_G)
+	_check(v._grass.visible == grass, "Plain G restore")
 	var pos: Vector3 = lab.player.position
 	var first := await _shot()
 	await _switch()

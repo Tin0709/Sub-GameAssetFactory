@@ -523,11 +523,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		match event.keycode:
 			KEY_G:
-				if playing and event.shift_pressed and not _map_panel.visible and _ground_ready:
-					_ground_enabled = not _ground_enabled
-					for i in [0, 2]:
-						_materials[i].set_shader_parameter("forest_ground", _ground_enabled)
-					get_viewport().set_input_as_handled()
+				# Pass plain G through to the existing vegetation control.
+				if not event.shift_pressed or not playing or _map_panel.visible or not _ground_ready:
+					return
+				_ground_enabled = not _ground_enabled
+				for i in [0, 2]:
+					_materials[i].set_shader_parameter("forest_ground", _ground_enabled)
 			KEY_K:
 				if not playing or _map_panel.visible or not _grass.planting:
 					return
