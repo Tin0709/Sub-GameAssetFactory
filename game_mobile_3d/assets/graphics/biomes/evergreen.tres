@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
+[ext_resource type="Resource" path="res://assets/graphics/biomes/forest_overcast.tres" id="weather"]
+
+[sub_resource type="Curve" id="Interior"]
+_data = [Vector2(0, 0.64), 0.0, 0.0, 0, 0, Vector2(0.22916667, 0.64), 0.0, 0.0, 0, 0, Vector2(0.29166667, 0.84), 0.0, 0.0, 0, 0, Vector2(0.5, 1), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.84), 0.0, 0.0, 0, 0, Vector2(0.8125, 0.75), 0.0, 0.0, 0, 0, Vector2(0.91666667, 0.64), 0.0, 0.0, 0, 0, Vector2(1, 0.64), 0.0, 0.0, 0, 0]
+point_count = 8
+
+[resource]
+script = ExtResource("profile")
+display_name = "Evergreen"
+interior_actor_return_by_hour = SubResource("Interior")
+overcast = ExtResource("weather")

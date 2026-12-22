@@ -13,10 +13,17 @@ var _wanted: Dictionary[Vector4, float] = {}
 var _sectors: Dictionary[Vector2i, Array] = {}
 var _next := 0.
 var _known := 0
+var _bounce := OmniLight3D.new()
 var _ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.UP, 1)
 
 
 func setup(lab: Node) -> void:
+	_bounce.light_cull_mask = SUBJECT
+	_bounce.light_specular = 0.
+	_bounce.omni_range = 5.5
+	_bounce.omni_attenuation = .65
+	_bounce.visible = false
+	add_child(_bounce)
 	for i in LIMIT:
 		var light := OmniLight3D.new()
 		light.light_cull_mask = SUBJECT
@@ -88,6 +95,7 @@ func _select(center: Vector3, energy: Vector2) -> void:
 
 
 func follow(lab: Node, enabled: bool, energy: Vector2, delta: float) -> void:
+	_reflected_sky(lab, enabled)
 	while _known < lab._player_flash_meshes.size():
 		var mesh: MeshInstance3D = lab._player_flash_meshes[_known]
 		if is_instance_valid(mesh):
@@ -119,3 +127,22 @@ func follow(lab: Node, enabled: bool, energy: Vector2, delta: float) -> void:
 			light.light_color = PALETTE[kind]
 			light.visible = true
 			_active[a] = light
+
+
+# Local diffuse return, limited to nearby moving actors on the active floor.
+# Colour and transition come from the same sky curve and opening as WorldMap.
+func _reflected_sky(lab: Node, enabled: bool) -> void:
+	var reflection: Vector3 = lab.map_view._openings.interior_reflection
+	if not enabled or not lab.climate or reflection == Vector3.ZERO:
+		_bounce.visible = false
+		return
+	var env: Environment = lab.get_node("WorldEnvironment").environment
+	var color := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy
+	var sky := Vector3(color.r, color.g, color.b)
+	var fill: Vector3 = lab.climate.interior_actor_return(lab.showcase.hour, sky, 1.) * reflection
+	var peak := fill[fill.max_axis_index()]
+	_bounce.visible = peak > .0001
+	if _bounce.visible:
+		_bounce.position = lab.player.global_position + Vector3.UP * .5 + lab.camera.global_basis.z * 2.6
+		_bounce.light_color = Color(fill.x / peak, fill.y / peak, fill.z / peak).linear_to_srgb()
+		_bounce.light_energy = peak * 9.

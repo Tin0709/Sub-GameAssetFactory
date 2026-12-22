@@ -7,7 +7,7 @@ const Viewer := preload("res://scenes/dev/evergreen/evergreen_lab.gd")
 
 const Region := preload("res://scripts/roof_reveal_region.gd")
 const Climate := preload("res://scripts/biome_graphics_profile.gd")
-@export var climate: Climate = preload("res://assets/graphics/biomes/forest_reference.tres")
+@export var climate: Climate = preload("res://assets/graphics/biomes/evergreen.tres")
 var _cloud_button: Button
 var _cloud_target := 0.
 @export var roof_reveal_regions: Array[Region] = []
