@@ -166,7 +166,7 @@ func _reflected_sky(lab: Node, enabled: bool, delta: float) -> void:
 	if _bounce.visible:
 		_bounce.position = lab.player.global_position + Vector3.UP * .5 + lab.camera.global_basis.z * 2.6
 		if _entry > 0.:
-			var focus := _entry_point + Vector3.UP * .7 + lab.camera.global_basis.z * 2.2
+			var focus: Vector3 = _entry_point + Vector3.UP * .7 + lab.camera.global_basis.z * 2.2
 			_bounce.position = _bounce.position.lerp(focus, _entry / maxf(.001, _entry + view.indoor_weight()))
 		_bounce.light_color = Color(fill.x / peak, fill.y / peak, fill.z / peak).linear_to_srgb()
 		_bounce.light_energy = peak * 9.
