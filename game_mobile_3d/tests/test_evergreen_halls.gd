@@ -21,8 +21,8 @@ func _run() -> void:
 	lab.get_node("CombatHUD").hide()
 	var render := DisplayServer.get_name() != "headless"
 	await _settle(Vector3(1276,10,611))
-	_check(v.facade._blocks(Vector3(1276.5,10.,602.25), lab.camera.global_basis), "Missed projecting cornice")
-	_check(not v.facade._blocks(Vector3(1276.5,10.,598.), lab.camera.global_basis), "Early fade on road")
+	_check(v.facade.market._blocks(Vector3(1276.5,10.,602.25), lab.camera.global_basis), "Missed projecting cornice")
+	_check(not v.facade.market._blocks(Vector3(1276.5,10.,598.), lab.camera.global_basis), "Early fade on road")
 	var ray := PhysicsRayQueryParameters3D.create(Vector3(1276.5,11.,611.5),Vector3(1276.5,11.,621.),1)
 	var space: PhysicsDirectSpaceState3D = lab.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(ray)
@@ -47,7 +47,7 @@ func _run() -> void:
 		marker.queue_free()
 	v.tidy_rooms = false
 	await _ticks(8)
-	_check(v.facade.weight == 0. and not v.facade._surface.visible and space.intersect_ray(ray).get("position") == hit.get("position"), "Shell changed collision")
+	_check(v.facade.weight == 0. and not v.facade.market._surface.visible and space.intersect_ray(ray).get("position") == hit.get("position"), "Shell changed collision")
 	v.tidy_rooms = true
 	await _settle(Vector3(1225,10,636))
 	print("West ",lab.player.position," ",v.facade.weight)

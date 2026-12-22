@@ -8,6 +8,8 @@ const LIMIT := 128
 var _mask: PackedByteArray
 var _section_data: PackedByteArray
 var _offset: Vector2i
+enum Profile { HOUSE, GABLE, FREIGHT, BOOTH }
+var profile := Profile.HOUSE
 var cap_mesh: ArrayMesh
 
 
@@ -35,10 +37,10 @@ func wall_mask() -> Vector4:
 	return Vector4(_offset.x, _offset.y, -cover.size.x, -cover.size.z)
 
 
-func _parse(path: String, extended: bool, sections := false, large := false) -> Array[Region]:
+func _parse(path: String, extended: bool, sections := false, large := false, profiled := false) -> Array[Region]:
 	var magic := "EVR2" if extended else "EVR1"
 	if sections:
-		magic = "EVR3"
+		magic = "EVR4" if profiled else "EVR3"
 	var width := 192 if large else STRIDE
 	var depth := width if large else (STRIDE * 2 if extended else STRIDE)
 	var max_size := 4194304 if extended else 512 * 1024
@@ -62,6 +64,12 @@ func _parse(path: String, extended: bool, sections := false, large := false) -> 
 	var rooms: Array[Region] = []
 	var cursor := 0
 	for i in count:
+		var kind := Profile.HOUSE
+		if profiled:
+			if cursor >= length or data[cursor] < Profile.GABLE or data[cursor] > Profile.BOOTH:
+				return []
+			kind = data[cursor] as Profile
+			cursor += 1
 		if cursor + 9 > length:
 			return []
 		var x := data.decode_s16(cursor)
@@ -75,6 +83,9 @@ func _parse(path: String, extended: bool, sections := false, large := false) -> 
 		if w < 3 or d < 3 or w > width or d > depth or cursor + w * d > length or lid < base + 2 or top <= lid:
 			return []
 		var room = get_script().new()
+		room.profile = kind
+		if (kind in [Profile.GABLE, Profile.FREIGHT] and (w < 8 or d < 9 or top <= base + 6)):
+			return []
 		var mask: PackedByteArray
 		if sections:
 			if cursor + 2 * w * d > length:
@@ -192,16 +203,24 @@ func load_sections(path: String, regions: Array[Region], original: Texture2D, me
 # Large floor plans live below the housing atlas. Keep the original rooms
 # for comparison, and never add a second contact for the same building.
 func load_halls(path: String, district: Array[Region], existing: Texture2D,
-		expanded: Array[Region], halls: Array[Region]) -> Texture2D:
+		expanded: Array[Region], halls: Array[Region], profiled := false) -> Texture2D:
 	if not existing:
 		return existing
-	var extra := _parse(path, true, true, true)
+	var extra := _parse(path, true, true, true, profiled)
 	if extra.is_empty():
 		return existing
 	var combined := district.duplicate()
 	var height := existing.get_height()
+	# Pack narrow halls side-by-side. Keep previous rows unchanged so
+	# the original and enriched atlases can share every previous offset.
+	var left := 0
+	var row_height := 0
 	for hall in extra:
 		var rect := hall.interior
+		if left + rect.size.x > existing.get_width():
+			height += row_height
+			row_height = 0
+			left = 0
 		if rect.size.x > existing.get_width() or rect.size.z + height > 2048:
 			return existing
 		for i in range(combined.size()-1, -1, -1):
@@ -211,9 +230,11 @@ func load_halls(path: String, district: Array[Region], existing: Texture2D,
 			if other.get_script() == get_script() or not rect.encloses(other.interior):
 				return existing
 			combined.remove_at(i)
-		hall._offset = Vector2i(0, height)
-		height += int(rect.size.z)
+		hall._offset = Vector2i(left, height)
+		left += int(rect.size.x)
+		row_height = maxi(row_height, int(rect.size.z))
 		combined.append(hall)
+	height += row_height
 	var atlas := Image.create(existing.get_width(), height, false, Image.FORMAT_RG8)
 	var source := existing.get_image()
 	if source.get_format() != Image.FORMAT_RG8:

@@ -82,7 +82,8 @@ var _section_columns: Texture2D
 var _original_columns: Texture2D
 var _district: Array[FloorPlan.Region] = []
 var _expanded: Array[FloorPlan.Region] = []
-var facade := preload("res://scenes/dev/evergreen/evergreen_facade.gd").new()
+var facade := preload("res://scenes/dev/evergreen/evergreen_sight.gd").new()
+var _port: Array[FloorPlan.Region] = []
 var _halls: Array[FloorPlan.Region] = []
 var tidy_rooms := true:
 	set(value):
@@ -219,8 +220,11 @@ func _open_archive() -> bool:
 			_openings.roof_regions, _original_columns, _section_meshes)
 	_section_columns = plans.load_halls(_root.path_join("halls.evr"), _district,
 			_section_columns if _section_columns else _original_columns, _expanded, _halls)
+	var base := _expanded if not _halls.is_empty() else _district
+	_section_columns = plans.load_halls(_root.path_join("docks.evr"), base,
+			_section_columns, _expanded, _port, true)
 	_bind_sections()
-	facade.setup(self, _halls, host.hall_obstruction, _materials, _root.path_join("uv.txt"))
+	facade.setup(self, _halls, _port, host.hall_obstruction, host.port_canopy, _materials, _root.path_join("uv.txt"))
 	for room in _district:
 		if room is FloorPlan and room.cap_mesh:
 			_cap_for(room, room.cap_mesh)
@@ -513,13 +517,14 @@ func _bind_sections() -> void:
 	if not _original_columns:
 		return
 	var use_sections := tidy_rooms and _section_columns != null and _section_columns != _original_columns
-	if not _halls.is_empty():
+	if not _expanded.is_empty():
 		var rooms := _expanded if use_sections else _district
 		if not is_same(rooms, _openings.roof_regions):
 			_openings.roof_regions = rooms
 			doors.rooms = rooms
 			# An outgoing large slot would now address beyond the old atlas.
-			if _openings._roof in _halls or _openings._outgoing_roof in _halls:
+			if (_openings._roof in _halls or _openings._outgoing_roof in _halls or
+					_openings._roof in _port or _openings._outgoing_roof in _port):
 				_openings.update_cutaway(Vector3.ZERO, Vector3.ZERO, false, 1., 0.)
 	for material in _materials:
 		material.set_shader_parameter("tidy_sections", use_sections)
