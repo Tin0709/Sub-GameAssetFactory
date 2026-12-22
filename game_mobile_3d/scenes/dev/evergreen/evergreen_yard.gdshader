@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 
 // The street sees a closed footprint in the house's own roof material.
-// Draw toward the camera to cover the interior without moving its outline.
+// Retain the true floor depth so a player at the threshold stays visible.
 uniform float coverage = 0.;
 uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
 uniform sampler2D yard_levels : filter_nearest, repeat_disable;
@@ -12,7 +12,6 @@ varying vec2 surface;
 
 void vertex() {
 	surface = (MODEL_MATRIX * vec4(VERTEX,1.)).xz;
-	VERTEX += INV_VIEW_MATRIX[2].xyz * 5.;
 }
 
 void fragment() {

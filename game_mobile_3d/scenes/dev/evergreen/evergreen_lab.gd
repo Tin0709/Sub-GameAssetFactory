@@ -15,7 +15,7 @@ const MAP_SIZE := Vector2(2848, 2743)
 const TILE_SIZE := 32
 const LOAD_RADIUS := 178.0
 const KEEP_RADIUS := 212.0
-const SHORTCUTS := "1234567890IPVNBJUXTC"
+const SHORTCUTS := "1234567890IPVNBJUXTCY"
 const SKY := Color(0.76, 0.855, 0.925)
 # MC camera position (including eye height), yaw and pitch in degrees.
 const STOPS := [
@@ -39,6 +39,7 @@ const STOPS := [
 	["Rừng Pinebrook", Vector3(360.5, 31, 1209.5), 143.13, 36.87],
 	["Kho hàng cảng", Vector3(1155.5, 20., 1598.5), 180., 25.],
 	["Cổng cảng", Vector3(1435.5, 18., 1533.5), 180., 25.],
+	["Sân sau Oakwood", Vector3(1499.5, 17., 6.5), 143.13, 36.87],
 ]
 
 # Walkable surfaces, distinct from the aerial tour's camera positions.
@@ -48,7 +49,7 @@ const LANDINGS := [
 	Vector3(1267, 10, 732), Vector3(1360, 10, 1736), Vector3(773, 10, 1541),
 	Vector3(755, 68, -242), Vector3(1573, 10, 19),
 	Vector3(250, 11, 1094), Vector3(1521, 11, 1292), Vector3(1548, 10, 30), Vector3(1505, 11, 32), Vector3(2049, 21, 339), Vector3(2030, 21, 322), Vector3(348, 15, 1193),
-	Vector3(1155, 10, 1588), Vector3(1435, 10, 1522),
+	Vector3(1155, 10, 1588), Vector3(1435, 10, 1522), Vector3(1499, 10, 6),
 ]
 var playing := true
 var reveal := 0.0
@@ -877,7 +878,7 @@ func _setup_hud() -> void:
 
 # Separate stops that would overlap at this map scale. Hit testing
 # uses the very same marker centres, including the offset markers.
-const MARKER_OFFSETS := {"U": Vector2(-14, -20), "J": Vector2(14, -16), "P": Vector2(-16, -18), "B": Vector2(-19, 13), "I": Vector2(14, -18), "N": Vector2(9, 16)}
+const MARKER_OFFSETS := {"U": Vector2(-14, -20), "J": Vector2(14, -16), "P": Vector2(-16, -18), "Y": Vector2(-15, -14), "B": Vector2(-19, 13), "I": Vector2(14, -18), "N": Vector2(9, 16)}
 
 
 func _marker(index: int) -> Vector2:
