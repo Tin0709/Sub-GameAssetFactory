@@ -488,6 +488,20 @@ class DesktopTests(unittest.TestCase):
             self.assertNotIn('--headless', command)
             self.assertNotIn('--audio-driver', command)
 
+    def test_evergreen_lab_shortcut_reuses_the_running_scene(self):
+        godot = self.base / 'Godot.exe'
+        godot.touch()
+        lab = Mock(pid=2345)
+        lab.poll.return_value = None
+        with patch.dict(os.environ, {'GODOT_BIN': str(godot)}), patch(
+            'checkpoint_manager.desktop.Popen', return_value=lab
+        ) as launch:
+            self.app.evergreen_lab_button.invoke()
+            self.app.evergreen_lab_button.invoke()
+            launch.assert_called_once()
+            self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/evergreen/EvergreenLab.tscn')
+            self.assertIs(self.app.evergreen_lab_process, lab)
+
     def test_the_creek_launches_its_scene_and_can_copy_its_path(self):
         project = self.base / 'game_mobile_3d'
         scene = project / 'scenes/maps/the_creek/TheCreek.tscn'
@@ -538,6 +552,7 @@ class DesktopTests(unittest.TestCase):
         expected = {
             'godot': project / 'scenes/WorldMap.tscn',
             'mechanic-lab': project / 'scenes/dev/MechanicLab.tscn',
+            'evergreen-lab': project / 'scenes/dev/evergreen/EvergreenLab.tscn',
         }
         with patch.object(self.root, 'clipboard_clear'), patch.object(
             self.root, 'clipboard_append'

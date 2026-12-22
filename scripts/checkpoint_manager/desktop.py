@@ -22,7 +22,8 @@ from .blender_bridge import BlenderBridge, BridgeMonitor, BridgeStatus
 from .blender_views import BlenderViewLauncher, VIEW_LABELS
 
 
-GODOT_SCENE_LABELS = {'godot': 'gameplay chính', 'mechanic-lab': 'MechanicLab', 'the-creek': 'The Creek', 'building-lab': 'Building'}
+GODOT_SCENE_LABELS = {'godot': 'gameplay chính', 'mechanic-lab': 'MechanicLab', 'the-creek': 'The Creek', 'building-lab': 'Building',
+                      'evergreen-lab': 'Evergreen Lab'}
 
 
 def godot_scene_path(key):
@@ -160,6 +161,7 @@ class CheckpointApp:
         self.mechanic_lab_process = None
         self.the_creek_process = None
         self.building_lab_process = None
+        self.evergreen_lab_process = None
         self._build()
         self.bridge_monitor = BridgeMonitor(bridge or BlenderBridge(self.state_dir))
         root.protocol('WM_DELETE_WINDOW', self.close)
@@ -469,6 +471,11 @@ class CheckpointApp:
     def open_building_lab(self):
         self.building_lab_process = self._launch_godot(
             'building-lab', GODOT_SCENE_LABELS['building-lab'], 'godot-building-lab.log', self.building_lab_process
+        )
+
+    def open_evergreen_lab(self):
+        self.evergreen_lab_process = self._launch_godot(
+            'evergreen-lab', GODOT_SCENE_LABELS['evergreen-lab'], 'godot-evergreen-lab.log', self.evergreen_lab_process
         )
 
     def _launch_godot(self, scene, label, log_file, process):

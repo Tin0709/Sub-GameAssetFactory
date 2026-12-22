@@ -25,8 +25,8 @@ ROUTES = {'/': ('index.html', 'text/html; charset=utf-8'),
           '/devdock.ico': ('../assets/devdock-transparent.ico', 'image/x-icon')}
 REPO_ACTIONS = {'repo-refresh', 'changes', 'commit', 'push'}
 GODOT_COPY_ACTIONS = {'copy-godot': 'godot', 'copy-mechanic-lab': 'mechanic-lab', 'copy-the-creek': 'the-creek',
-                      'copy-building-lab': 'building-lab'}
-SIMPLE_ACTIONS = {'godot', 'mechanic-lab', 'the-creek', 'building-lab', 'start-mcp', 'check-mcp', 'refresh', 'all-on', 'all-off'}
+                      'copy-building-lab': 'building-lab', 'copy-evergreen-lab': 'evergreen-lab'}
+SIMPLE_ACTIONS = {'godot', 'mechanic-lab', 'the-creek', 'building-lab', 'evergreen-lab', 'start-mcp', 'check-mcp', 'refresh', 'all-on', 'all-off'}
 REPO_NAMES = {'gaf': 'GameAssetFactory', 'tacz': 'TaCZ Research'}
 
 
@@ -319,6 +319,7 @@ class WebWindow:
         action = data['action']
         simple = {'godot': app.open_main_gameplay, 'mechanic-lab': app.open_mechanic_lab,
                   'the-creek': app.open_the_creek, 'building-lab': app.open_building_lab,
+                  'evergreen-lab': app.open_evergreen_lab,
                   'start-mcp': app.start_blender,
                   'check-mcp': app.refresh_blender, 'all-on': app.resume_all, 'all-off': app.pause_all}
         if action in simple:
