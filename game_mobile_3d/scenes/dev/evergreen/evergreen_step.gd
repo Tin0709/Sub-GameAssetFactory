@@ -40,7 +40,7 @@ func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: fl
 	var low := feet + Vector3.UP * .1
 	var reach := capsule.radius + _approach_reach + .08 + body.velocity.length() * delta
 	var hit := _ray(space, low, low + direction * (reach / .7), mask, exclude)
-	if hit.is_empty() or hit.normal.y != 0. or hit.normal.dot(direction) > -.7:
+	if hit.is_empty() or absf(hit.normal.y) > .01 or hit.normal.dot(direction) > -.7:
 		return 0.
 	var normal: Vector3 = hit.normal
 	var edge: Vector3 = hit.position
@@ -64,7 +64,9 @@ func _probe(body: CharacterBody3D, direction: Vector3, delta: float, minimum: fl
 	_front_point = edge
 	_support_y = edge.y
 	_capsule_radius = capsule.radius
-	_diagonal_landing = false
+	# Limit the entire vector while rising. Otherwise the tangential
+	# component keeps running against each riser and walks off the side.
+	_diagonal_landing = true
 	return rise
 
 
