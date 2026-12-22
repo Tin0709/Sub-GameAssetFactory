@@ -307,26 +307,35 @@ void fragment() {
 		// High structures can pass behind the orthographic camera. The physics
 		// cache ends earlier, so use their actual depth along the sight line.
 		// Keep the walking surface, near walls and the HUD-facing canopy cue.
-		if (high_foreground && depth > 16. && relative_pos.y > 3.) {
-			float far_weight = smoothstep(16., 21., depth);
-			float radius = length(ray - sight * depth);
-			if (foliage < .75 || !canopy_cue) {
-				float opening = 1.95 + .65 * smoothstep(26., 40., depth);
-				float cut = 1. - smoothstep(opening, opening + 1., radius);
-				if (combat_bounds.x > 0. && radius < 9. && room < 1.) {
-					// Extra clearance only on the distant foreground. Leave
-					// near walls, other floors and the shadow pass untouched.
-					vec2 p = vec2(dot(ray, INV_VIEW_MATRIX[0].xyz), dot(ray, INV_VIEW_MATRIX[1].xyz));
+		if (high_foreground && depth > 1.5 && relative_pos.y > 2.1) {
+			if (depth > 16. && relative_pos.y > 3.) {
+				// Finish the fade before the extended near plane on tall cliffs.
+				alpha = max(alpha, smoothstep(61., 70., depth));
+				if (foliage < .75 || !canopy_cue) {
+					float opening = 1.95 + .65 * smoothstep(26., 40., depth);
+					float radius = length(ray - sight * depth);
+					alpha = max(alpha, smoothstep(16., 21., depth) *
+							(1. - smoothstep(opening, opening + 1., radius)));
+				}
+			}
+			// A nearby eave can cover the combatants well below the skyline.
+			// Leave full-height doors, furniture and the canopy cue intact.
+			if (combat_bounds.x > 0. && room < 1. && (foliage < .75 || !canopy_cue)) {
+				vec2 p = vec2(dot(ray, INV_VIEW_MATRIX[0].xyz), dot(ray, INV_VIEW_MATRIX[1].xyz));
+				float radius = length(p);
+				float near_limit = mix(3.9, 9., smoothstep(9., 18., depth));
+				if (radius < near_limit) {
+					// Include the hit number just above the upper edge of a body.
+					p.y -= min(max(p.y, 0.), .44 * smoothstep(0., 1., combat_bounds.x));
 					vec2 d = vec2(p.x + p.y, p.x - p.y) * .70710678;
 					vec4 edge = max(vec4(p.x, -p.x, p.y, -p.y) - combat_bounds,
 							vec4(d.x, -d.x, d.y, -d.y) - combat_diagonals);
 					float gap = max(max(edge.x, edge.y), max(edge.z, edge.w));
-					cut = max(cut, (1. - room) * (1. - smoothstep(0., .9, gap)));
+					float cut = (1. - smoothstep(0., .9, gap)) * (1. - smoothstep(near_limit - .8, near_limit, radius));
+					cut *= smoothstep(1.5, 3.4, depth) * smoothstep(2.1, 2.85, relative_pos.y);
+					alpha = max(alpha, (1. - room) * cut);
 				}
-				alpha = max(alpha, far_weight * cut);
 			}
-			// Finish the fade before the extended near plane on tall cliffs.
-			alpha = max(alpha, smoothstep(61., 70., depth));
 		}
 		if (entry_sight.w > 0. && relative_pos.y > .12 && room < 1.) {
 			// Closest point along the projected clear line through the door.
