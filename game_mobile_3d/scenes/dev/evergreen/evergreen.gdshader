@@ -49,6 +49,16 @@ varying flat float ground_code;
 uniform float trail_strength = 0.;
 uniform float trail_filter = 1.;
 
+// Stable dihedral symmetry per block. Flip only horizontally on walls
+// to keep the green lip above the soil, including across sector seams.
+vec2 orient_ground(vec2 uv, vec3 cell, bool top) {
+	float roll = fract(52.9829189 * fract(dot(cell, vec3(.06711056, .02141113, .00583715))));
+	if (top && roll >= .5) { uv = uv.yx; }
+	if (fract(2. * roll) >= .5) { uv.x = 1. - uv.x; }
+	if (top && fract(4. * roll) >= .5) { uv.y = 1. - uv.y; }
+	return uv;
+}
+
 vec3 trail_color(vec3 base, vec2 world, vec2 span, float lod, bool soil, int mask) {
 	float distance_to_edge = 1.;
 	float dirt = 1.;
@@ -56,8 +66,9 @@ vec3 trail_color(vec3 base, vec2 world, vec2 span, float lod, bool soil, int mas
 		dirt = gaf_trail_edge(mask, soil, world, span, trail_filter, 1., .46, distance_to_edge);
 	}
 	vec2 uv = world * vec2(1., -1.);
+	if (ground_code > 0.) { uv = orient_ground(uv, floor(face_owner), true); }
 	// Preserve baked corner occlusion in the local tint on either surface.
-	float shade = soil ? tint.g : tint.g / .517;
+	float shade = soil || ground_code > 0. ? tint.g : tint.g / .517;
 	vec3 trail = textureLod(trail_tiles, vec3(uv, 6.), lod).rgb * shade;
 	float inner = smoothstep(.04, .52, distance_to_edge);
 	if (soil) {
@@ -72,7 +83,7 @@ vec3 trail_color(vec3 base, vec2 world, vec2 span, float lod, bool soil, int mas
 	}
 	if (mask == 0) { return mix(base, trail, trail_strength); }
 	vec3 grass = textureLod(trail_tiles, vec3(uv, 0.), lod).rgb * shade * vec3(1.29, .97, 1.36);
-	if (!soil) { grass = forest_ground ? base : mix(grass, base, inner); }
+	if (!soil) { grass = ground_code > 0. ? base : mix(grass, base, inner); }
 	return mix(base, mix(grass, trail, dirt), trail_strength);
 }
 #endif
@@ -117,6 +128,14 @@ void vertex() {
 	if (ground_code >= 252.) {
 		VERTEX = vec3(0.);
 		ground_code = 0.;
+	} else if (ground_code > 0.) {
+		// Turf already contains colour. Recover EVG1's baked AO from
+		// its green channel (189/255)^2.2, without a second biome tint.
+		if (tint.g > tint.r * 1.3) { tint = vec3(tint.g / .517); }
+		vec2 patch_xz = (MODEL_MATRIX * vec4(VERTEX, 1.)).xz;
+		float patch = sin(dot(patch_xz, vec2(.47, .28))) * sin(dot(patch_xz, vec2(-.22, .61)));
+		tint *= 1. + patch * .075;
+		if (face < 2) { ground_code += 256.; }
 	}
 #endif
 	crown_exposure = (.4 + .6 * smoothstep(0., 15., water_depth)) * (face == 1 ? 1. : .74);
@@ -168,17 +187,14 @@ void fragment() {
 	vec4 texel;
 #ifdef TRAIL_SURFACE
 	if (ground_code > 0.) {
-		int packed_tile = int(ground_code);
+		int packed_tile = int(ground_code) & 255;
 		vec2 phase = vec2(4. + 8. * float(packed_tile & 1), 4. * float(packed_tile & 2));
 		// Use the EVG1 face UV (including cropped slabs). Clamp to texel
 		// centres so the grass lip never repeats at the foot of a bank.
 		vec2 tile_px = sample_px - phase - floor((px - phase) / 16.) * 16.;
 		vec2 local_uv = clamp(tile_px, vec2(.5), vec2(15.5)) / 16.;
+		local_uv = orient_ground(local_uv, floor(face_owner), ground_code >= 256.);
 		texel = textureLod(trail_tiles, vec3(local_uv, float(packed_tile >> 2)), lod);
-		// Turf in the source array already has colour. Only keep vertex AO.
-		if (foliage < .03 && tint.g > tint.r * 1.3) {
-			texel.rgb *= (tint.g / .517) / max(tint, vec3(.001));
-		}
 	} else {
 		texel = textureLod(atlas, sample_px / vec2(textureSize(atlas, 0)), lod);
 	}

@@ -28,9 +28,12 @@ func append_tiles(atlas: Image, sha: String, images: Array[Image]) -> void:
 	_add(images, "dirt", _tile(atlas, EARTH, Vector3.ONE, images[2], .45))
 	_add(images, "coarse_dirt", _tile(atlas, PEBBLES))
 	_add(images, "rooted_dirt", _tile(atlas, TRACK))
-	_add(images, "gravel", _tile(atlas, PEBBLES, Vector3(.91, 1.05, 1.15)))
+	_add(images, "gravel", _tile(atlas, PEBBLES, Vector3(.86, .98, 1.10), images[4], .42))
 	_add(images, "dirt_path_top", _tile(atlas, TRACK, Vector3.ONE, images[3], .55))
 	_add(images, "dirt_path_side", _tile(atlas, EARTH))
+	_add(images, "sand", _tile(atlas, EARTH, Vector3(3.64, 4.66, 3.66), images[2], .15))
+	_add(images, "red_sand", _tile(atlas, EARTH, Vector3(2.68, 1.03, .44), images[2], .15))
+	_add(images, "podzol_top", _tile(atlas, PEBBLES, Vector3(.93, .7, .50), images[2], .58))
 	_add(images, "stone", _tile(atlas, ROCK, Vector3.ONE, images[4], .40))
 	_add(images, "andesite", _tile(atlas, MOSSY, Vector3(.82, .82, .88)))
 	# Material analogues, not verified native IDs for these block names.
@@ -38,13 +41,10 @@ func append_tiles(atlas: Image, sha: String, images: Array[Image]) -> void:
 		["tuff", MOSSY, Vector3(.56, .59, .61)],
 		["diorite", ROCK, Vector3(1.38, 1.38, 1.46)],
 		["granite", PEBBLES, Vector3(1.57, 1.03, .92)],
-		["sand", TRACK, Vector3(3.32, 3.67, 2.8)],
-		["red_sand", TRACK, Vector3(2.32, .95, .36)],
 		["snow", EARTH, Vector3(4.65, 6.65, 9.15)],
 		["clay", EARTH, Vector3(1.64, 2.46, 3.72)],
 		["mud", TRACK, Vector3(.33, .41, .46)],
 		["moss_block", TOP, Vector3(.91, 1.09, .71)],
-		["podzol_top", PEBBLES, Vector3(.89, .61, .38)],
 		["podzol_side", EARTH, Vector3(.92, .76, .66)],
 	]:
 		_add(images, row[0], _tile(atlas, row[1], row[2]))
