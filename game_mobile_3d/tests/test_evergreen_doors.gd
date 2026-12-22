@@ -30,12 +30,20 @@ func _cross(z: int, slow: bool) -> void:
 		var actions := ["move_backward", "move_right"] if side == 1 else ["move_forward", "move_left"]
 		for action in actions:
 			Input.action_press(action)
+		var covered := 0
+		var dark := 0
 		for i in 140:
 			await physics_frame
+			if z == 322 and absf(actor.position.x - leaf.center.x) < .5:
+				covered += 1
+				if not lab.map_view._lamps._bounce.visible or (d.sight.w < .95 and lab.map_view.indoor_weight() < .95):
+					dark += 1
 			if (side == 1 and actor.position.x > 2033.65) or (side == -1 and actor.position.x < 2030.52):
 				break
 		for action in actions:
 			Input.action_release(action)
+		if z == 322:
+			_check(covered > 0 and dark == 0, "Lost doorway view or light at threshold")
 		await _ticks(23)
 		var inside: bool = side == 1
 		_check(actor.position.x > 2033.6 if inside else actor.position.x < 2030.6, "Caught at jamb")
