@@ -52,6 +52,7 @@ def section(rec, mask, blocks, manor, below=None):
     codes = mask & 63
     first = np.where(codes == 0, top, base + codes.astype(int)-1)
     floor = np.full((d,w), base)
+    apron = np.zeros((d,w), dtype="u1")
     if manor and base == 27:
         # One step up into the north bedrooms.
         floor[305-z:318-z, 2036-x:2049-x] += 1
@@ -74,8 +75,17 @@ def section(rec, mask, blocks, manor, below=None):
         # protruding into the camera. Only extend over this building's own
         # ground-floor canopy, never lower than the upper walking plane.
         if below is not None:
-            annex = ~inside & ((below & 63) != 0)
-            first[annex] = base
+            own = ~inside & ((below & 63) != 0)
+            roof = blocks[base:lid+1]
+            tile = own & (roof == 'polished_granite_slab').any(axis=0)
+            # Leave low eaves below the playing plane alone. Only flatten
+            # the gable that would otherwise rise through the cut.
+            tall = own & (roof[1:] == 'polished_granite_slab').any(axis=0)
+            tile = ndi.binary_propagation(tall, mask=tile)
+            trim = own & ndi.binary_dilation(tile) & ~tile & (roof == 'pale_oak_slab').any(axis=0)
+            apron[tile] = 1
+            apron[trim] = 2
+            first[tile | trim] = base
     wall &= first > floor+1
     first[wall] = floor[wall]+1
     # Keep the moving door leaves, remove only the lintel above the opening.
@@ -94,10 +104,10 @@ def section(rec, mask, blocks, manor, below=None):
     # 3/4 their raised-floor counterparts. Never infer a door from height.
     tags = np.where(wall, 1, np.where(door, 2, 0))
     tags += (tags > 0) * (floor-base) * 2
-    return first, np.stack([revised, tags], axis=-1).astype('u1'), wall
+    return first, np.stack([revised, tags], axis=-1).astype('u1'), wall, apron
 
 
-def close_faces(rec, cells, first, wall, solid, models, finish):
+def close_faces(rec, cells, first, wall, solid, models, finish, apron, materials):
     # Reconstruct only faces the EVG1 neighbour test culled. A single top
     # per cell closes corners, T-junctions and ends with identical coverage.
     x0, z0, w, d = rec[:4]
@@ -124,6 +134,16 @@ def close_faces(rec, cells, first, wall, solid, models, finish):
                 v[:, 4] *= -1
                 faces.append(v)
                 codes.append(bytes([color >> 16 & 255, color >> 8 & 255, color & 255, normal])*4)
+    # Project the annex finish onto the section plane. No playable floor
+    # or collision is added. The slight offset keeps the covered lid stable.
+    for z,x in np.argwhere(apron > 0):
+        for cull, normal, color, quad in models[materials[apron[z,x]-1]]:
+            if cull == 1:
+                v = quad.copy()
+                v[:, :3] += (x0+x, rec[4]-1+.012, z0+z)
+                v[:, 4] *= -1
+                faces.append(v)
+                codes.append(bytes([216, 212, 206, normal])*4)
     if capped != int(wall.sum()):
         raise ValueError(f'Unclosed section {rec}: {capped} vs {wall.sum()}')
     verts = np.concatenate(faces).astype('<f4')
@@ -135,6 +155,9 @@ def build(root, output):
     names = [v.split()[0].split(':')[-1] for v in states]
     solid, models = load_faces(root, states)
     finish = names.index('white_concrete')
+    materials = [next(i for i,name in enumerate(names) if name == tile
+                      and any(face[0] == 1 for face in models[i]))
+                 for tile in ('polished_granite_slab','pale_oak_slab')]
     records = bytearray()
     count = walls = 0
     for filename in ('roofs.evr', 'estate.evr'):
@@ -145,8 +168,8 @@ def build(root, output):
             blocks = np.array(names)[cells[:lid+2]]
             below = next((m for prev,m in floors if prev[:4] == rec[:4]
                           and prev[5] == base-1 and prev[6] == top), None)
-            first, new, wall = section(rec, mask, blocks, filename == 'estate.evr', below)
-            faces = close_faces(rec, cells, first, wall, solid, models, finish)
+            first, new, wall, apron = section(rec, mask, blocks, filename == 'estate.evr', below)
+            faces = close_faces(rec, cells, first, wall, solid, models, finish, apron, materials)
             records.extend(struct.pack('<hhBBBBB', *rec))
             records.extend(new.tobytes())
             records.extend(faces)
