@@ -726,7 +726,7 @@ func _draw_markers() -> void:
 		if SHORTCUTS[i] in MARKER_OFFSETS:
 			_overview.draw_line(pos - Vector2(MARKER_OFFSETS[SHORTCUTS[i]]), pos, Color("#abefca"), 1.5)
 		_overview.draw_circle(pos, 11, Color("#0f2228"), true, -1, true)
-		_overview.draw_string(ThemeDB.fallback_font, pos + Vector2(-5, 5), SHORTCUTS[i], HORIZONTAL_ALIGNMENT_CENTER, 10, 14, Color.WHITE)
+		_overview.draw_string(ThemeDB.fallback_font, pos + Vector2(-10, 5), SHORTCUTS[i], HORIZONTAL_ALIGNMENT_CENTER, 20, 14, Color.WHITE)
 	var cam := Vector2(_focus().x, _focus().z)
 	var here := (cam - MAP_MIN) / MAP_SIZE * _overview.size
 	_overview.draw_arc(here, 14, 0, TAU, 40, Color("#fff068"), 3.0, true)

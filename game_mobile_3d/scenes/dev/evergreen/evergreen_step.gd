@@ -5,6 +5,9 @@ extends "res://scripts/mechanic_lab_step_up.gd"
 const TREAD := .5
 const INSET := .145
 var _stair := false
+var _down := Vector3.ZERO
+var _lip := Vector3.ZERO
+var _heel := 0.
 
 
 func _tread(space: PhysicsDirectSpaceState3D, edge: Vector3, normal: Vector3,
@@ -80,13 +83,10 @@ func _still_supported(body: CharacterBody3D) -> bool:
 	_duration = .16
 	return _tread(body.get_world_3d().direct_space_state, p, _front_normal, _capsule_radius * .5, body.collision_mask & 1, exclude)
 
+
 # When running down a flight, follow the line tangent to the rounded foot
 # at each lip. CharacterBody still performs the entire motion and collision.
 # Require two half drops before entering. Never snap onto an arbitrary cliff.
-var _down := Vector3.ZERO
-var _lip := Vector3.ZERO
-
-
 func reset() -> void:
 	_down = Vector3.ZERO
 	super.reset()
@@ -97,12 +97,16 @@ func _support(space: PhysicsDirectSpaceState3D, at: Vector3, mask: int, exclude:
 	return not hit.is_empty() and hit.normal.y > .99 and absf(hit.position.y - at.y) < .008
 
 
+# Keep the next foot position above the measured tread at all times.
 func _descent(body: CharacterBody3D, heading: Vector3, delta: float) -> bool:
 	var space := body.get_world_3d().direct_space_state
 	var mask := body.collision_mask & 1
 	var exclude: Array[RID] = [body.get_rid()]
 	var feet := body.global_position
 	if _down == Vector3.ZERO:
+		var collision := body.get_node_or_null(_shape_path) as CollisionShape3D
+		if not collision or collision.disabled or not collision.shape is CapsuleShape3D:
+			return false
 		var probe := feet + heading * .23
 		if not _support(space, probe - Vector3.UP * TREAD, mask, exclude):
 			return false
@@ -114,6 +118,7 @@ func _descent(body: CharacterBody3D, heading: Vector3, delta: float) -> bool:
 		edge.y = snappedf(feet.y, TREAD)
 		if not _support(space, edge + side.normal * .72 - Vector3.UP, mask, exclude):
 			return false
+		_heel = (sqrt(2.) - 1.) * collision.shape.radius + .012
 		_lip = edge
 		_down = side.normal
 	if heading.dot(_down) < .65 or body.velocity.dot(_down) <= .02:
@@ -121,7 +126,7 @@ func _descent(body: CharacterBody3D, heading: Vector3, delta: float) -> bool:
 	var planar := Vector3(body.velocity.x, 0., body.velocity.z).limit_length(4.75)
 	var next := feet + planar * delta
 	var run := (next - _lip).dot(_down)
-	var depth := maxf(0., run - .136)
+	var depth := maxf(0., run - _heel)
 	var row := floorf(depth / TREAD)
 	var sample := next + _down * (row * TREAD + .24 - run)
 	sample.y = _lip.y - (row + 1.) * TREAD

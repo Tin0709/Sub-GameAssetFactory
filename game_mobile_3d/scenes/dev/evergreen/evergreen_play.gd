@@ -16,7 +16,7 @@ var _night_balance := true
 # A 2 m capsule wedges under the lintel of an open two-block door.
 const DOOR_CLEARANCE := 0.005
 const StairAssist := preload("res://scenes/dev/evergreen/evergreen_step.gd")
-var _map_step := StairAssist.new(^"BodyCollision", .5, .075, true)
+var _map_step: StairAssist
 var _arena_step: RefCounted
 var _arena_height := 0.0
 var _arena_body_y := 0.0
@@ -35,6 +35,7 @@ var _links := HBoxContainer.new()
 func _ready() -> void:
 	super._ready()
 	_arena_step = player._auto_step
+	_map_step = StairAssist.new(^"BodyCollision", .5, player.STEP_APPROACH_REACH, true)
 	if _player_body != null and _player_body.shape is CapsuleShape3D:
 		_arena_height = _player_body.shape.height
 		_arena_body_y = _player_body.position.y
