@@ -42,6 +42,34 @@ func _climb(run: bool) -> void:
 	_check(floors == [21, 27, 21] and uncovered == 0, "Stair hand-off")
 
 
+func _court() -> void:
+	var actor = lab.player
+	for z in [322, 323, 324]:
+		for run in [false, true]:
+			_check(lab.travel(Vector3(2027, 21, z)), "Court spawn")
+			await _ticks(40)
+			actor.scripted_input = true
+			actor.requested_run = run
+			actor.requested_direction = Vector2.RIGHT
+			var low := 22.
+			for i in 140:
+				await physics_frame
+				low = minf(low, actor.position.y)
+			# Closed door plane at x=2031.8125 and 0.30 m capsule radius.
+			_check(actor.position.x > 2031.45 and actor.position.x <= 2031.515 and
+					lab.map_view.indoor_weight() < .001, "Blocked trim or missing door")
+			actor.requested_direction = Vector2.LEFT
+			for i in 140:
+				await physics_frame
+				low = minf(low, actor.position.y)
+				if actor.position.x < 2027.65:
+					break
+			actor.requested_direction = Vector2.ZERO
+			await _ticks(15)
+			_check(low > 20.98 and actor.position.x < 2027.7, "West sill interrupted gait")
+			actor.scripted_input = false
+
+
 func _run() -> void:
 	lab = load("res://scenes/dev/evergreen/EvergreenLab.tscn").instantiate()
 	root.add_child(lab)
@@ -76,5 +104,6 @@ func _run() -> void:
 	_check(lab.travel(Vector3(2027, 21, 323)), "Courtyard")
 	await _ticks(50)
 	_check(v.indoor_weight() == 0., "Exterior approach opened the house")
+	await _court()
 	print("EVERGREEN_ESTATE ", "FAIL" if failed else "PASS")
 	quit(1 if failed else 0)

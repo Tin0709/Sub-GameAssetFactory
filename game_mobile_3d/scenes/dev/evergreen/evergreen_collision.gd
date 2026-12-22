@@ -2,6 +2,7 @@ extends Node3D
 ## Local collision cache. EVC1 contains merged, quantized Minecraft collision
 ## boxes grouped into 8-block cells. Visual foliage is not a solid mesh.
 const CELL := 8
+const WEST_TRIM := Vector3i(2029, 20, 322)
 const RADIUS := 3
 const MATERIALS := ["", "grass", "dirt", "stone"]
 const EMPTY := Vector3i(-9999, -9999, -9999)
@@ -75,9 +76,6 @@ static func _vec(data: PackedByteArray, i: int) -> Vector3:
 # A 0.6 m capsule wedges between the two equal rims of the 0.5 m groove.
 # Extend only its upper tread across the recess, checking both rims and
 # the shallow bottom against the loaded boxes before accepting each row.
-const WEST_TRIM := Vector3i(2029, 20, 322)
-
-
 static func _sill(data: PackedByteArray, origin: Vector3) -> bool:
 	var low := false
 	var rim := false
