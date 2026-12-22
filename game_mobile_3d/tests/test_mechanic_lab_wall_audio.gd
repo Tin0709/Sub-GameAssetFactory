@@ -261,6 +261,20 @@ func run() -> void:
 		print(label, " wall-only peak=", peak)
 		check(peak > 0.001 and peak < 0.25, label + " audible bounded return")
 		check(active() == 0, label + " finished")
+		audio.reset()
+		var shots_before: int = lab._rifle.shots
+		var returns := {}
+		key(true)
+		for tick in 42:
+			await physics_frame
+			for voice in audio.reflections._voices:
+				if voice.playing and voice.has_stream_playback():
+					returns[voice.get_stream_playback().get_instance_id()] = true
+		key(false)
+		var count: int = lab._rifle.shots - shots_before
+		print(label, " live events=", count, " returns=", returns.size())
+		check(count > 0 and returns.size() == 2 * count, label + " two faces per live shot")
+		check(audio.reflections._voices.size() == 4, label + " bounded pool")
 	AudioServer.remove_bus(probe)
 	# A low obstacle blocks the near side of the ray, but has no face at ear height.
 	var walls: Array[AABB] = [AABB(Vector3(-3,0,-4), Vector3(6,3,1)),
