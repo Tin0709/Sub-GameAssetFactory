@@ -59,7 +59,7 @@ void vertex() {
 	glow = code >= 128 ? 0. : float(code >> 3) / 15.0;
 	relative_pos = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz - player_focus;
 	foliage = textureLod(foliage_types, UV, 0.).r;
-	crown_exposure = (.29 + .71 * smoothstep(0., 15., water_depth)) * (face == 1 ? 1. : .74);
+	crown_exposure = (.4 + .6 * smoothstep(0., 15., water_depth)) * (face == 1 ? 1. : .74);
 #ifdef CANOPY_MASK
 	if (foliage < .75) { VERTEX = vec3(0.); }
 #endif
@@ -137,7 +137,12 @@ void fragment() {
 	ALBEDO = color * (1. - haze);
 	EMISSION = mix(color * glow * 0.85, horizon, haze);
 	if (foliage > .75) {
-		EMISSION += ALBEDO * crown_sky * crown_exposure;
+		// Keep the atlas hue at the tips. Diffuse through the darker layers
+		// with a less saturated response than a second albedo multiply.
+		vec3 diffuse = mix(color, sqrt(color), .30);
+		EMISSION += diffuse * crown_sky * (crown_exposure * (1. - haze));
+	} else if (foliage > .25) {
+		EMISSION += ALBEDO * crown_sky * .24;
 	}
 #ifdef LAMP_FIELD
 	EMISSION += ALBEDO * lamp_return;

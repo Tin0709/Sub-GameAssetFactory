@@ -373,8 +373,8 @@ func _process(delta: float) -> void:
 	var clouds: float = host.showcase.weather_weight()
 	_lamp_energy = Vector2(1. + .4 * daylight, 1. - daylight * (1. - .18 * clouds))
 	_materials[2].set_shader_parameter("lamp_energy", _lamp_energy)
-	var cloud_sky := Vector3(.40, .54, .78)
-	var clear_sky := Vector3(.26, .34, .48)
+	var cloud_sky := Vector3(.41, .56, .61)
+	var clear_sky := Vector3(.32, .41, .39)
 	var leaf_sky := clear_sky.lerp(cloud_sky, clouds) * daylight
 	for mat in _materials:
 		mat.set_shader_parameter("crown_sky", leaf_sky)
