@@ -44,16 +44,19 @@ varying flat float glyph;
 uniform sampler2D sky_heights : filter_linear, repeat_disable;
 uniform vec4 sky_bounds = vec4(0.);
 uniform vec3 wall_sky = vec3(0.);
-// Sample outward rather than through the wall. The first column screens
-// the second so an open street cannot illuminate a closed room behind it.
+// The second column can see daylight beyond a one-block roof lip.
+// Reduce this contribution under the eave, and keep deep rooms dark.
 float wall_visibility(vec3 pos, vec3 axis) {
 	vec2 st = pos.xz - sky_bounds.xy;
 	float near_y = textureLod(sky_heights, (st + axis.xz * .6) * sky_bounds.zw, 0.).r * 255. - 15.;
-	float far_y = textureLod(sky_heights, (st + axis.xz * 2.4) * sky_bounds.zw, 0.).r * 255. - 15.;
+	float far_y = textureLod(sky_heights, (st + axis.xz * 1.5) * sky_bounds.zw, 0.).r * 255. - 15.;
 	float nearby = 1. - smoothstep(-.65, 2.6, near_y - pos.y);
-	float opening = 1. - smoothstep(-.8, 4., far_y - pos.y);
+	float opening = 1. - smoothstep(-.2, 3., far_y - pos.y);
 	float away = 1. - smoothstep(-.32, .33, dot(axis, earth_sun.xyz));
-	return nearby * (.45 + .55 * opening) * away;
+	float sky = .41 * nearby + .59 * opening;
+	// Even in deep shade the wood receives light through the canopy.
+	if (foliage > .25) { sky = .40 + .60 * sky; }
+	return sky * away;
 }
 #include "res://materials/biome_edge_noise.gdshaderinc"
 #include "res://materials/biome_trail_edge.gdshaderinc"
@@ -300,7 +303,7 @@ void fragment() {
 	} else if (foliage > .25) {
 		EMISSION += ALBEDO * crown_sky * .24;
 #ifdef TRAIL_SURFACE
-		EMISSION += ALBEDO * wall_sky * (.55 * crown_exposure);
+		EMISSION += ALBEDO * wall_sky * (.72 * crown_exposure);
 #endif
 	} else if (foliage > .03) {
 		EMISSION += ALBEDO * field_sky.rgb * crown_exposure;

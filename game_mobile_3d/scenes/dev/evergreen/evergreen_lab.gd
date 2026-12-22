@@ -486,7 +486,7 @@ func _process(delta: float) -> void:
 		_outfit.apply(axis, face_light * (gain * daylight * exterior), pool * gain, host.player.global_position.y)
 	var earth := Vector4(axis.x, axis.y, axis.z, host.climate.earth_side_return if host.climate else 0.)
 	var wall: float = host.climate.wall_sky_return if host.climate else 0.
-	var wall_light := Vector3(.19, .245, .34).lerp(Vector3(.15, .177, .207), clouds)
+	var wall_light := Vector3(.30, .325, .38).lerp(Vector3(.19, .21, .24), clouds)
 	for i in [0, 2]:
 		_materials[i].set_shader_parameter("wall_sky", wall_light * (wall * daylight))
 	var grain: float = host.climate.grain_transmission if host.climate and _grass.visible and _grass.planting else 0.
