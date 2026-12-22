@@ -158,41 +158,40 @@ func _advance_drop(delta: float) -> void:
 	for box in _drop_bounds:
 		if next.y >= box.end.y:
 			continue
-		if next.x <= box.position.x or next.x >= box.end.x or next.z <= box.position.z or next.z >= box.end.z:
-			if _drop_center.y < box.end.y or _drop_center.x <= box.position.x or _drop_center.x >= box.end.x \
-					or _drop_center.z <= box.position.z or _drop_center.z >= box.end.z:
-				continue
-			# Split the frame at the first edge crossed. A supported magazine
-			# loses its downward momentum, even if contact and exit share a frame.
-			var leave := delta
-			for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
-				var edge := clampf(next[axis], box.position[axis], box.end[axis])
-				if edge != next[axis]:
-					leave = minf(leave, delta * (edge - _drop_center[axis]) / (next[axis] - _drop_center[axis]))
-			if _drop_center.y - leave * (speed + 10.0 * leave) <= box.end.y:
-				var free_time := delta - leave
-				next.y = box.end.y - 10.0 * free_time * free_time
-				_fall_speed = 20.0 * free_time
-			continue
-		# The later horizontal entry plane determines the side hit at corners.
+		# Intersect the whole horizontal step with both slabs. The endpoint
+		# can already be outside the second face on a glancing corner hit.
+		var entry := 0.0
+		var leave := delta
 		var side := -1
 		var edge := 0.0
-		var entry := 0.0
 		for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
-			var boundary := clampf(_drop_center[axis], box.position[axis], box.end[axis])
-			if _drop_center[axis] > box.position[axis] and _drop_center[axis] < box.end[axis]:
-				continue
-			var time := delta * (boundary - _drop_center[axis]) / (next[axis] - _drop_center[axis])
-			if time >= entry:
-				entry = time
-				side = axis
-				edge = boundary
-		if side < 0 or _drop_center.y - entry * (speed + 10.0 * entry) >= box.end.y:
-			next.y = box.end.y
-			_fall_speed = 0.0
-		else:
+			var start := _drop_center[axis]
+			var finish := next[axis]
+			var low := box.position[axis]
+			var high := box.end[axis]
+			if maxf(start, finish) <= low or minf(start, finish) >= high:
+				leave = 0.0
+				break
+			if start <= low or start >= high:
+				var boundary := low if start <= low else high
+				var time := delta * (boundary - start) / (finish - start)
+				if time >= entry:
+					entry = time
+					side = axis
+					edge = boundary
+			if finish <= low or finish >= high:
+				var boundary := low if finish <= low else high
+				leave = minf(leave, delta * (boundary - start) / (finish - start))
+		if entry >= leave:
+			continue
+		if side >= 0 and _drop_center.y - entry * (speed + 10.0 * entry) < box.end.y:
 			next[side] = edge
 			_carry_velocity[side] = 0.0
+		elif _drop_center.y - leave * (speed + 10.0 * leave) <= box.end.y:
+			# Landing cancels downward speed. Resume falling only after exit.
+			var free_time := delta - leave
+			next.y = box.end.y - 10.0 * free_time * free_time
+			_fall_speed = 20.0 * free_time
 	_drop_center = next
 	_drop_center.y = maxf(DROP_CLEARANCE, _drop_center.y)
 	_drop_age += delta

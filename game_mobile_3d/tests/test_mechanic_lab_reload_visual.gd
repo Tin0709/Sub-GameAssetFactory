@@ -108,6 +108,20 @@ func check_drop_path() -> void:
 				"magazine carry at %d Hz wall=%s" % [hz, at_wall])
 			if at_wall:
 				check(v._carry_velocity.x == 0.0, "wall absorbs inward momentum")
+		# The path can enter one face and leave the adjacent one within a
+		# single render frame. A slightly later arrival must miss the corner.
+		for crosses in [true, false]:
+			v.clear()
+			v._drop_center = Vector3(-0.19 if crosses else -0.06, 0.8, -1.93)
+			v._drop_age = 0.0
+			v._fall_speed = 1.45
+			v._drop_axis = Vector3.BACK
+			v._carry_velocity = Vector3.LEFT * 7.0
+			for frame in roundi(hz * 0.1):
+				v._advance_drop(1.0 / hz)
+			var final_x := -0.21 if crosses else -0.06 - 7.0 * (1.0 - exp(-0.9)) / 9.0
+			check(v._drop_center.distance_to(Vector3(final_x, 0.555, -1.785)) < 0.002,
+				"corner sweep at %d Hz crosses=%s reached %s" % [hz, crosses, v._drop_center])
 		for sample in [
 			[Vector3(-2, 1.7, -3), Vector3.RIGHT, Vector3(-1.565, 1.09, -3)],
 			# Leave the top after 0.225 s. Only the last 75 ms are free fall.
