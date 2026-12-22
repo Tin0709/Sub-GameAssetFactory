@@ -250,7 +250,7 @@ void fragment() {
 			float rank = fract(52.9829189 * fract(dot(cell, vec2(.06711056, .00583715))));
 			if (fill > rank) {
 				vec4 foliage = textureLod(spruce_leaf_mips, vec2(atlas_uv.x * 2.0, atlas_uv.y), 1.5);
-				if (foliage.a > .36) texel = vec4(foliage.rgb, 1.0);
+				if (foliage.a > .22) texel = vec4(foliage.rgb, 1.0);
 			}
 		}
 #endif
