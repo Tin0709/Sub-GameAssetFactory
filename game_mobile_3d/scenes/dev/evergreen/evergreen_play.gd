@@ -15,6 +15,9 @@ var _night_balance := true
 # Leave five millimetres for the floor recovery and overhead contact margin.
 # A 2 m capsule wedges under the lintel of an open two-block door.
 const DOOR_CLEARANCE := 0.005
+const StairAssist := preload("res://scenes/dev/evergreen/evergreen_step.gd")
+var _map_step := StairAssist.new(^"BodyCollision", .5, .075, true)
+var _arena_step: RefCounted
 var _arena_height := 0.0
 var _arena_body_y := 0.0
 
@@ -31,6 +34,7 @@ var _links := HBoxContainer.new()
 
 func _ready() -> void:
 	super._ready()
+	_arena_step = player._auto_step
 	if _player_body != null and _player_body.shape is CapsuleShape3D:
 		_arena_height = _player_body.shape.height
 		_arena_body_y = _player_body.position.y
@@ -212,6 +216,7 @@ func toggle_arena() -> void:
 	_swap_controls()
 	if is_instance_valid(_lab_grass):
 		_lab_grass.set_grass_visible(not on_map and $HUD/MD2GrassToggle.button_pressed)
+	player._auto_step = _map_step if on_map else _arena_step
 	player.auto_step_enabled = on_map
 	if on_map:
 		$HUD/Title.text = "Evergreen"
