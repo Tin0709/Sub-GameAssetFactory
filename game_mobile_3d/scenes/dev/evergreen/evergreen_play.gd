@@ -21,6 +21,13 @@ var _arena_step: RefCounted
 # The orthographic camera sits 25 m down the view axis. Let high roofs
 # and harbour cranes project from behind it without moving the follow rig.
 const SKYLINE_NEAR := -48.
+var combat_view := preload("res://scenes/dev/evergreen/evergreen_combat_view.gd").new()
+var combat_focus := true:
+	set(value):
+		combat_focus = value
+		if not value:
+			combat_view.clear(map_view._materials)
+
 var _arena_near := .05
 var skyline := true:
 	set(value):
@@ -126,6 +133,7 @@ func _setup_travel_controls() -> void:
 func _capture_tuning() -> Dictionary:
 	var settings := super._capture_tuning()
 	settings.evergreen_skyline = skyline
+	settings.evergreen_combat_focus = combat_focus
 	settings.evergreen_ground = map_view._ground_enabled
 	settings.evergreen_meadow = map_view._grass.meadow_enabled
 	settings.evergreen_trails = map_view._trails_enabled
@@ -137,7 +145,7 @@ func _capture_tuning() -> Dictionary:
 
 
 func _tuning_problem(values: Dictionary) -> String:
-	for key in ["evergreen_skyline", "evergreen_ground", "evergreen_meadow", "evergreen_trails",
+	for key in ["evergreen_skyline", "evergreen_combat_focus", "evergreen_ground", "evergreen_meadow", "evergreen_trails",
 			"evergreen_night", "evergreen_wall", "evergreen_indoor_focus", "evergreen_room_light"]:
 		if not values.get(key, true) is bool:
 			return "Thiết lập đồ họa Evergreen trong preset không hợp lệ."
@@ -151,6 +159,7 @@ func _apply_tuning(settings: Dictionary) -> bool:
 	var values := _merged_tuning(settings)
 	map_view.set_landscape(values.evergreen_ground, values.evergreen_meadow, values.evergreen_trails)
 	skyline = values.evergreen_skyline
+	combat_focus = values.evergreen_combat_focus
 	map_view._wall_enabled = values.evergreen_wall
 	map_view.room_light = values.evergreen_room_light
 	map_view.indoor_focus = values.evergreen_indoor_focus
@@ -222,6 +231,8 @@ func _sync_skin() -> void:
 
 func _sync_skyline() -> void:
 	var extended := on_map and skyline and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	if not extended:
+		combat_view.clear(map_view._materials)
 	camera.near = SKYLINE_NEAR if extended else _arena_near
 	for material in map_view._materials:
 		material.set_shader_parameter("high_foreground", extended)
@@ -291,6 +302,7 @@ func travel(hint: Vector3) -> bool:
 
 
 func reset_player() -> void:
+	combat_view.clear(map_view._materials)
 	super.reset_player()
 	if on_map:
 		map_view.doors.reset()
@@ -328,6 +340,8 @@ func _physics_process(delta: float) -> void:
 				coverage = 1.0
 				break
 		map_view.reveal = move_toward(map_view.reveal, coverage, delta * 5.0)
+		if combat_focus and skyline and map_view.playing and camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
+			combat_view.update($Zombies, player.global_position, camera.global_basis, map_view._materials, delta)
 		# Retire distant actors before the floor under them is streamed out.
 		if Engine.get_physics_frames() % 12 == 0:
 			for zombie: Node3D in $Zombies.get_children():

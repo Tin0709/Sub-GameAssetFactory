@@ -350,6 +350,7 @@ func _switch_camera() -> void:
 	if playing:
 		host.camera.make_current()
 	else:
+		host.combat_view.clear(_materials)
 		_camera.global_transform = host.camera.global_transform
 		_camera.make_current()
 		_place = "Bay tự do"
@@ -632,6 +633,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					_trails_enabled = not _trails_enabled
 					return
 				set_landscape(_ground_enabled, not _grass.meadow_enabled, _trails_enabled)
+			KEY_O:
+				if not event.shift_pressed or not playing or _map_panel.visible:
+					return
+				host.combat_focus = not host.combat_focus
 			KEY_Y:
 				if not event.shift_pressed or not playing or _map_panel.visible:
 					return

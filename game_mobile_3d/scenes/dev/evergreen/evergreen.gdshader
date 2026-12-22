@@ -34,6 +34,8 @@ uniform float reveal = 0.;
 uniform bool forest_grass = false;
 uniform bool follow_player = false;
 uniform bool high_foreground = false;
+uniform vec4 combat_bounds = vec4(0.);
+uniform vec4 combat_diagonals = vec4(0.);
 uniform bool indoor_focus = true;
 varying vec3 relative_pos;
 varying vec3 tint;
@@ -310,7 +312,18 @@ void fragment() {
 			float radius = length(ray - sight * depth);
 			if (foliage < .75 || !canopy_cue) {
 				float opening = 1.95 + .65 * smoothstep(26., 40., depth);
-				alpha = max(alpha, far_weight * (1. - smoothstep(opening, opening + 1., radius)));
+				float cut = 1. - smoothstep(opening, opening + 1., radius);
+				if (combat_bounds.x > 0. && radius < 9. && room < 1.) {
+					// Extra clearance only on the distant foreground. Leave
+					// near walls, other floors and the shadow pass untouched.
+					vec2 p = vec2(dot(ray, INV_VIEW_MATRIX[0].xyz), dot(ray, INV_VIEW_MATRIX[1].xyz));
+					vec2 d = vec2(p.x + p.y, p.x - p.y) * .70710678;
+					vec4 edge = max(vec4(p.x, -p.x, p.y, -p.y) - combat_bounds,
+							vec4(d.x, -d.x, d.y, -d.y) - combat_diagonals);
+					float gap = max(max(edge.x, edge.y), max(edge.z, edge.w));
+					cut = max(cut, (1. - room) * (1. - smoothstep(0., .9, gap)));
+				}
+				alpha = max(alpha, far_weight * cut);
 			}
 			// Finish the fade before the extended near plane on tall cliffs.
 			alpha = max(alpha, smoothstep(61., 70., depth));
