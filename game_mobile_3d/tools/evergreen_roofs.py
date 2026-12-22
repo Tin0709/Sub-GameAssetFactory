@@ -92,7 +92,7 @@ def floors(names, cells, size, roof):
 def build(root, report=None):
     names = [line.split()[0].split(':')[-1] for line in (root/'states.txt').read_text().splitlines()]
     x0, z0 = 1336, 0
-    cells = volume(root, x0, z0, 536, 424, 9, 24)
+    cells = volume(root, x0, z0, 624, 424, 9, 24)
     slab = np.array([b.endswith('_slab') for b in names])[cells[4:18]]
     records = bytearray()
     sites = []
