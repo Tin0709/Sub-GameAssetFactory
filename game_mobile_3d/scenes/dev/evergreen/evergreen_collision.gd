@@ -11,6 +11,8 @@ class Surface:
 	var footstep: String
 
 var _file: FileAccess
+var _cells_path := ""
+var _full_blocks := PackedByteArray()
 var _header: PackedByteArray
 var _tiles := {}
 var _active := {}
@@ -22,6 +24,13 @@ func open(root: String) -> bool:
 	_file = FileAccess.open(root.path_join("collision.evc"), FileAccess.READ)
 	if _file == null or _file.get_32() != 0x31435645 or _file.get_32() != 7654:
 		return false
+	_cells_path = root.path_join("cells")
+	_full_blocks.clear()
+	var physics := root.path_join("physics.txt")
+	if FileAccess.file_exists(physics):
+		# Match the full-cube predicate used when EVC1 discards buried boxes.
+		for shape in FileAccess.get_file_as_string(physics).split("\n"):
+			_full_blocks.append(int(shape.strip_edges() == "[AABB[0.0, 0.0, 0.0] -> [1.0, 1.0, 1.0]]"))
 	_header = _file.get_buffer(7654 * 12)
 	return _header.size() == 7654 * 12
 
@@ -138,9 +147,38 @@ func contact_height(center: Vector2, bottom: float) -> float:
 	return result
 
 
+# EVC1 contains the exposed shell. A hollow interval below a window can
+# actually be solid dirt. Verify only roofed travel candidates, never steps
+# or physics ticks. One local cache per request, including sector boundaries.
+func _buried(point: Vector3, cache: Dictionary) -> bool:
+	var x := floori(point.x)
+	var z := floori(point.z)
+	var tile := Vector2i(x >> 5, z >> 5)
+	if not cache.has(tile):
+		var path := _cells_path.path_join("%d_%d.z" % [tile.x, tile.y])
+		var column := PackedByteArray()
+		if not _full_blocks.is_empty() and FileAccess.file_exists(path):
+			column = FileAccess.get_file_as_bytes(path).decompress_dynamic(2048 * 512, FileAccess.COMPRESSION_DEFLATE)
+		cache[tile] = column
+	var data: PackedByteArray = cache[tile]
+	if data.is_empty() or data.size() % 2048 != 0:
+		return true
+	for y in range(floori(point.y), ceili(point.y + 1.97)):
+		var offset := ((y + 16) * 1024 + (z & 31) * 32 + (x & 31)) * 2
+		if offset >= data.size():
+			break
+		if offset < 0:
+			return true
+		var block := data.decode_u16(offset)
+		if block >= _full_blocks.size() or _full_blocks[block]:
+			return true
+	return false
+
+
 # Resolve the column before moving the live actor. This works even if Godot
 # hasn't published the physics bodies for a newly requested sector yet.
 func landing(hint: Vector3) -> Vector3:
+	var source := {}
 	for radius in range(10):
 		for z in range(-radius, radius + 1):
 			for x in range(-radius, radius + 1):
@@ -166,6 +204,8 @@ func landing(hint: Vector3) -> Vector3:
 						else:
 							ceiling = minf(ceiling, a.y + j * CELL)
 				if is_finite(floor_y) and ceiling - floor_y > 1.97:
+					if is_finite(ceiling) and _buried(Vector3(p.x, floor_y, p.z), source):
+						continue
 					p.y = floor_y + .035
 					return p
 	return Vector3.INF
