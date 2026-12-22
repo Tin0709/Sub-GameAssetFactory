@@ -25,6 +25,12 @@ const CROWD_FULL := 32
 const DEPTH_UNITS := 65536.0
 
 var crowd_anchor: Node3D
+# Optional view-space centre. Other labs keep the opaque small-batch path.
+var protected_player := Vector3.ZERO:
+	set(value):
+		if protected_player.distance_squared_to(value) > .000001:
+			protected_player = value
+			_crowd_material.set_shader_parameter(&"protected_player", value)
 var _opaque_material := ShaderMaterial.new()
 var _crowd_material := ShaderMaterial.new()
 var _owners: Array[Node3D] = []
@@ -225,7 +231,8 @@ func _process(_delta: float) -> void:
 	if _focus_only:
 		_draw_focused_bar()
 		return
-	var camera := get_viewport().get_camera_3d() if _owners.size() > CROWD_START else null
+	var protect := protected_player.z < 0. and _owners.size() > 1
+	var camera := get_viewport().get_camera_3d() if protect or _owners.size() > CROWD_START else null
 	var orthographic := camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
 	if orthographic and camera.size <= CULL_MAX_CAMERA_SIZE and _owners.size() >= CULL_MIN_BARS:
 		_crowd_draw_slots.clear()
@@ -264,7 +271,7 @@ func _process(_delta: float) -> void:
 				batch.set_instance_transform(slot, Transform3D(Basis.IDENTITY, point))
 	if repack:
 		batch.visible_instance_count = _owners.size()
-	if nearby > CROWD_START:
+	if nearby > CROWD_START or (protect and nearby > 1):
 		var axis := global_basis.transposed() * camera.get_camera_transform().basis.z
 		_order_crowd(axis, focused, repack, moved)
 		var weight := smoothstep(CROWD_START, CROWD_FULL, nearby) * smoothstep(CULL_MAX_CAMERA_SIZE, 24.0, camera.size)
