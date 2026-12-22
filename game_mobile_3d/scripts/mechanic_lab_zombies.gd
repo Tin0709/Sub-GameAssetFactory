@@ -254,8 +254,11 @@ var _ledge_cells: Dictionary[Vector2i, PackedVector4Array] = {}
 var _ledge_walkers: Dictionary[Vector3, Zombie] = {}
 
 func _init() -> void:
-	child_entered_tree.connect(_track_living_zombie)
-	child_exiting_tree.connect(_untrack_living_zombie)
+	# Inherited lab scenes can replace this script while retaining its signals.
+	if not child_entered_tree.is_connected(_track_living_zombie):
+		child_entered_tree.connect(_track_living_zombie)
+	if not child_exiting_tree.is_connected(_untrack_living_zombie):
+		child_exiting_tree.connect(_untrack_living_zombie)
 
 func _track_living_zombie(child: Node) -> void:
 	if child is Zombie:
