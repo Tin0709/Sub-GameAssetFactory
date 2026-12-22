@@ -18,6 +18,8 @@ func _run() -> void:
 			v._section_columns, unchanged, rejected, true) == v._section_columns and
 			unchanged.is_empty() and rejected.is_empty(), "EVR3 accepted as profiled archive")
 	var atlas: Image = v._section_columns.get_image()
+	var field: Vector4 = v._materials[0].get_shader_parameter("port_field")
+	var rows: Vector2i = v._materials[0].get_shader_parameter("field_rows")
 	var counts := [0,0,0,0,0,0]
 	var used := {}
 	var matches := true
@@ -35,6 +37,14 @@ func _run() -> void:
 				if used.has(uv) or mask == 0 or (mask >= 128) != room.contains_feet(p):
 					matches = false
 				used[uv] = true
+				# The wide dock mask wraps into three vertical strips.
+				var dx := floori(p.x - field.x)
+				var dz := floori(p.z - field.y)
+				var sheet := floori(float(dx) / atlas.get_width())
+				var limits := atlas.get_pixel(dx % atlas.get_width(), rows.y + dz + sheet * int(field.w))
+				var first := 10 if room.profile == Plan.Profile.FREESTANDING else 9 + (mask & 63)
+				if roundi(limits.r * 255.) > first or roundi(limits.g * 255.) < room.cover.end.y:
+					matches = false
 		if not indoor:
 			continue
 		var at: Vector3 = room.cover.get_center().floor()
