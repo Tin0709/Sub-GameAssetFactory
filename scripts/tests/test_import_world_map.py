@@ -303,12 +303,14 @@ class ImportWorldMapTests(unittest.TestCase):
             config = project / "trees.json"
             config.write_text("[[-5,4,11,1,1,1],[-6,3,10,1,1,1]]", encoding="utf-8-sig")
             args = ["import_world_map.py", "--output", str(output), "--scene", str(scene),
-                    "--canopy", "-6", "3", "10", "1", "1", "1", "--canopy-file", str(config)]
+                    "--canopy", "-6", "3", "10", "1", "1", "1", "--canopy-file", str(config),
+                    "--canopy-seed", "-6", "3", "10"]
 
             def stage(source, directory, **kwargs):
                 directory.mkdir()
                 data = {"source_bounds": {"min": [-8, 0, 9], "max": [20, 8, 16]}, "offset": [2, -1, -10],
-                        "cells": [[-6, 3, 10, 0], [-5, 4, 11, 0]], "palette": [{"category": "leaf"}],
+                        "cells": [[-6, 3, 10, 0], [-5, 4, 11, 0]],
+                        "palette": [{"category": "leaf", "height": 1, "base_y_offset": 0}],
                         "border": {"source_min": [-8, 0, 9], "source_max": [20, 8, 16]}, "source_sha256": "fixture"}
                 return data, {"counts_by_kind": {}, "expected_terrain_faces": {"area_m2": 0}, "centre_ground_candidates": []}
 
@@ -316,6 +318,7 @@ class ImportWorldMapTests(unittest.TestCase):
                     patch.object(importer, "import_source", stage), patch.object(sys, "argv", args), \
                     patch("sys.stdout", new_callable=io.StringIO) as stdout:
                 importer.main()
+            self.assertEqual(json.loads(stdout.getvalue())["canopy_seeds"], [[-6, 3, 10]])
             self.assertEqual(json.loads(stdout.getvalue())["tree_canopy_regions"],
                              [[-4, 2, 0, 1, 1, 1], [-3, 3, 1, 1, 1, 1]])
             self.assertIn("tree_canopy_regions = Array[AABB]([AABB(-4, 2, 0, 1, 1, 1), AABB(-3, 3, 1, 1, 1, 1)])",
