@@ -69,10 +69,42 @@ static func _vec(data: PackedByteArray, i: int) -> Vector3:
 	return Vector3(data.decode_s16(i), data.decode_s16(i + 2), data.decode_s16(i + 4)) / 256.0
 
 
+# At the west door the stone trim is a sunken stair, not a flight.
+# A 0.6 m capsule wedges between the two equal rims of the 0.5 m groove.
+# Extend only its upper tread across the recess, checking both rims and
+# the shallow bottom against the loaded boxes before accepting each row.
+const WEST_TRIM := Vector3i(2029, 20, 322)
+
+
+static func _sill(data: PackedByteArray, origin: Vector3) -> bool:
+	var low := false
+	var rim := false
+	for i in range(0, data.size(), 13):
+		var a := _vec(data, i + 1) - origin
+		var b := _vec(data, i + 7) - origin
+		if a.z > 0. or b.z < 1.:
+			continue
+		if a.x <= -1. and b.x == 0. and b.y == 1. and a.y <= .5:
+			rim = true
+		if a == Vector3.ZERO and b == Vector3(1., .5, 1.):
+			low = true
+	return low and rim
+
+
 func _attach(cell: Vector3i) -> void:
 	var data := _cell_data(cell)
 	if data.is_empty():
 		return
+	if cell == (WEST_TRIM >> 3):
+		var local := Vector3(WEST_TRIM - cell * CELL)
+		data = data.duplicate()
+		for i in range(0, data.size(), 13):
+			var edge := _vec(data, i + 1)
+			var d := edge - local
+			if d.x == .5 and d.y == .5 and d.z in [0., 1., 2.] and data[i] == 3 \
+					and _vec(data, i + 7) - edge == Vector3(.5, .5, 1.) \
+					and _sill(data, edge - Vector3(.5, .5, 0.)):
+				data.encode_s16(i + 1, int((edge.x - .5) * 256.))
 	var group := Node3D.new()
 	group.position = Vector3(cell * CELL)
 	for i in range(0, data.size(), 13):
