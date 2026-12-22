@@ -1373,12 +1373,25 @@ func clear_weapon_cues(keep_late_tail := false) -> void:
 				_restore_contact_bus()
 	_clear_space(keep_late_tail)
 	_last_weapon_serial = -1
-	_next_voice[WEAPON_POOL] = 0
+	# Single-file gunshots have no separate late field. Keep only the latest
+	# in its original slot and let the next action reclaim it under pressure.
+	var tail := -1
+	if keep_late_tail:
+		for i in mini(VOICES_PER_POOL, _voices.size()):
+			var name_id := _voice_groups[i]
+			if _voices[i].playing and name_id.begins_with("rifle_") and name_id.ends_with("_shoot") \
+					and not _voices[i].stream.has_meta(&"lab_space") \
+					and (tail == -1 or _started_frames[i] > _started_frames[tail]):
+				tail = i
+	_next_voice[WEAPON_POOL] = maxi(0, tail)
 	for slot in mini(VOICES_PER_POOL, _voices.size()):
 		var voice := _voices[slot]
 		var group := _voice_groups[slot]
 		var is_weapon_contact := slot < _weapon_cues.size() and _weapon_cues[slot] == WeaponCue.CONTACT
 		var is_projectile_contact := group == &"crossbow_hit" or group.begins_with("bow_hit_")
+		if slot == tail:
+			_weapon_cues[slot] = WeaponCue.TRANSIENT
+			continue
 		# A confirmed impact belongs to the contact point through equipment changes.
 		if voice.playing and (is_weapon_contact or is_projectile_contact):
 			continue

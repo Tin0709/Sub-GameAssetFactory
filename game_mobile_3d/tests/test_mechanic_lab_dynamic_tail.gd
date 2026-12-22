@@ -77,6 +77,14 @@ func run() -> void:
 		var has_tail := source.has_meta(&"lab_space")
 		check(has_tail == (label in ["Copper", "Moss"]), label + " tail selection")
 		if not has_tail:
+			for i in Sound.VOICES_PER_POOL:
+				check(audio._play_weapon_cue(group, POINT, -11, Sound.WeaponCue.LAUNCH), label + " stacked shot")
+			audio.clear_weapon_cues(true)
+			check(audio._voice_groups.count(group) == 1, label + " one combined tail on switch")
+			for i in Sound.VOICES_PER_POOL:
+				check(audio._play_weapon_cue(&"crossbow_fire", POINT, -11), label + " new launch takes priority")
+			check(not audio._voice_groups.has(group), label + " tail released under pressure")
+			audio.reset()
 			continue
 		# Moss fires at burst BPM rather than the slower standalone rate.
 		var profile: Dictionary = field.profiles[label]
