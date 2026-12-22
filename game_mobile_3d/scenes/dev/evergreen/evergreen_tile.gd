@@ -7,6 +7,44 @@ const STRIDE := 24
 var _indices := PackedInt32Array()
 var _positions_header := var_to_bytes(PackedVector3Array())
 var _uv_header := var_to_bytes(PackedVector2Array())
+var _meadow: Dictionary[Vector2i, PackedByteArray] = {}
+
+
+# Optional compact mask. Parse once before the first worker can see it.
+func load_meadow(path: String) -> bool:
+	_meadow.clear()
+	if not FileAccess.file_exists(path):
+		return false
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file or file.get_length() < 16 or file.get_length() > 32*1024*1024:
+		return false
+	if file.get_buffer(4).get_string_from_ascii() != "EVP1":
+		return false
+	var count := file.get_32()
+	var length := file.get_32()
+	if count < 1 or count > 65536 or length > 32*1024*1024 or length < count * 13:
+		return false
+	if file.get_32() != file.get_length() - 16:
+		return false
+	var raw := file.get_buffer(file.get_length() - 16).decompress(length, FileAccess.COMPRESSION_DEFLATE)
+	if raw.size() != length:
+		return false
+	var tiles: Dictionary[Vector2i, PackedByteArray] = {}
+	var offset := 0
+	for i in count:
+		if offset + 10 > length:
+			return false
+		var key := Vector2i(raw.decode_s16(offset), raw.decode_s16(offset + 2))
+		var n := raw.decode_u16(offset + 8)
+		var end := offset + 10 + n * 3
+		if n < 1 or n > 1024 or end > length or tiles.has(key):
+			return false
+		tiles[key] = raw.slice(offset + 4, end)
+		offset = end
+	if offset != length:
+		return false
+	_meadow = tiles
+	return true
 
 
 func prepare(largest_surface: int) -> void:
@@ -23,7 +61,7 @@ func prepare(largest_surface: int) -> void:
 		j += 6
 
 
-func read_tile(path: String, fixtures: Array[Vector4] = []) -> Array:
+func read_tile(path: String, fixtures: Array[Vector4] = [], roots: PackedByteArray = PackedByteArray()) -> Array:
 	var data := FileAccess.get_file_as_bytes(path)
 	if data.size() < 13 or data.decode_u32(0) != 0x31475645:
 		return []
@@ -38,6 +76,11 @@ func read_tile(path: String, fixtures: Array[Vector4] = []) -> Array:
 		return []
 	var opaque := _batch(raw, 0, solid)
 	if solid > 0:
+		var parts := path.get_file().get_basename().split("_")
+		if parts.size() == 2 and not _meadow.is_empty():
+			var plants: PackedByteArray = _meadow.get(Vector2i(parts[0].to_int(), parts[1].to_int()), PackedByteArray())
+			if not plants.is_empty() and plants.decode_u32(0) == data.decode_u32(data.size() - 4):
+				roots.append_array(plants.slice(6))
 		var light := path.get_base_dir().get_base_dir().path_join("light").path_join(path.get_file().get_basename() + ".evl")
 		var samples := _light_samples(light, solid, data.decode_u32(data.size() - 4), fixtures)
 		if not samples.is_empty():

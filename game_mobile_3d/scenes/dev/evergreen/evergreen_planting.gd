@@ -124,6 +124,28 @@ func extract(solid: Array, key: Vector2i) -> Array:
 	return groups
 
 
+func undergrowth(roots: PackedByteArray, key: Vector2i) -> PackedFloat32Array:
+	var data := PackedFloat32Array()
+	if _bounds.size() <= Flora.FAN or not _bounds[Flora.FAN].has_volume():
+		return data
+	var bounds := _bounds[Flora.FAN]
+	for i in range(0, roots.size(), 3):
+		var code := roots.decode_u16(i)
+		var x := code & 31
+		var z := (code >> 5) & 31
+		var y := (code >> 10) + ((roots[i + 2] & 3) << 6) - 16
+		var vigor := float(roots[i + 2] >> 2) / 63.
+		var h := hash(Vector2i(x, z) + key * 32)
+		if float(h & 255) / 255. > vigor:
+			continue
+		var angle := float((h >> 8) & 255) * TAU / 256.
+		var height := (.25 + vigor * .49) * (.80 + .28 * float((h >> 16) & 255) / 255.)
+		var at := Vector3(x + .5, y, z + .5)
+		var phase := float((h >> 24) & 255) * TAU / 256.
+		_add_patch(data, bounds, at, angle, Vector2(.81 + .57 * vigor, height), phase, 0.)
+	return data
+
+
 func _mark(colors: PackedByteArray, faces: PackedInt32Array) -> void:
 	# Preserve actual normals in the high bits for instant A/B with G.
 	for i in faces:
