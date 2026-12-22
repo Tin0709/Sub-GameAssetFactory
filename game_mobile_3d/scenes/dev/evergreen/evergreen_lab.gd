@@ -51,12 +51,16 @@ class LoadJob:
 	var groups: Array
 	var canopy: PackedFloat32Array
 	var fixtures: Array[Vector4] = []
+	var meadow := PackedFloat32Array()
 	func decode(reader: RefCounted, path: String, key: Vector2i, layout: RefCounted, leaves: Dictionary) -> void:
-		batches = reader.read_tile(path, fixtures)
+		var roots := PackedByteArray()
+		batches = reader.read_tile(path, fixtures, roots)
 		if not batches.is_empty():
 			canopy = Canopy.heights(batches[0], leaves)
 		if layout and not batches.is_empty():
 			groups = layout.extract(batches[0], key)
+			if not roots.is_empty():
+				meadow = layout.undergrowth(roots, key)
 
 var _root: String
 var _lamps := preload("res://scenes/dev/evergreen/evergreen_lights.gd").new()
@@ -156,6 +160,8 @@ func _open_archive() -> bool:
 		else:
 			push_warning("Evergreen: dùng cỏ Minecraft vì thiếu dữ liệu cỏ Forest hoặc UV.")
 	_reader.prepare(largest)
+	if _grass.planting:
+		_reader.load_meadow(_root.path_join("undergrowth.evp"))
 	return true
 
 
@@ -198,7 +204,7 @@ func _switch_grass(enabled: bool) -> void:
 	for chunk: MeshInstance3D in _live.values():
 		for child in chunk.get_children():
 			if child is MultiMeshInstance3D:
-				child.visible = enabled
+				child.visible = enabled and (child.name != &"Meadow" or _grass.meadow_enabled)
 
 
 func _setup_view() -> void:
@@ -310,7 +316,7 @@ func _stream() -> void:
 			_failed[key] = true
 			push_error("Evergreen tile missing or damaged %s" % key)
 		else:
-			_attach(key, job.batches, job.groups, job.canopy)
+			_attach(key, job.batches, job.groups, job.canopy, job.meadow)
 			_lamps.register(key, job.fixtures)
 		if Time.get_ticks_usec() >= limit:
 			break
@@ -322,7 +328,7 @@ func _stream() -> void:
 		_jobs[key] = job
 
 
-func _attach(key: Vector2i, batches: Array, groups: Array, canopy: PackedFloat32Array) -> void:
+func _attach(key: Vector2i, batches: Array, groups: Array, canopy: PackedFloat32Array, meadow: PackedFloat32Array) -> void:
 	var mesh := ArrayMesh.new()
 	for i in range(batches.size()):
 		if batches[i].is_empty():
@@ -336,7 +342,7 @@ func _attach(key: Vector2i, batches: Array, groups: Array, canopy: PackedFloat32
 	chunk.mesh = mesh
 	chunk.set_meta(&"canopy", canopy)
 	add_child(chunk)
-	_grass.attach(chunk, groups)
+	_grass.attach(chunk, groups, meadow)
 	_live[key] = chunk
 
 
@@ -440,6 +446,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not visible:
 			return
 		match event.keycode:
+			KEY_K:
+				if not playing or _map_panel.visible or not _grass.planting:
+					return
+				_grass.meadow_enabled = not _grass.meadow_enabled
+				_switch_grass(_grass.visible)
 			KEY_F6:
 				if playing and not _map_panel.visible:
 					host.toggle_clouds()

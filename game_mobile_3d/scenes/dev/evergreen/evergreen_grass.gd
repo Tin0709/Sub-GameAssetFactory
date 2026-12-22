@@ -12,6 +12,7 @@ const NAMES := Flora.NAMES
 const GROUND := "OW MD2 | MI_MasterTerrain_Opaque_Overworld"
 
 var planting: Planting
+var meadow_enabled := true
 var _meshes: Array[Mesh] = []
 var _material: ShaderMaterial
 var _plants: Array[ShaderMaterial] = []
@@ -77,25 +78,36 @@ func setup(source: Bundle, actor: CharacterBody3D, path: String, size: Vector2i)
 	return true
 
 
-func attach(chunk: MeshInstance3D, groups: Array) -> void:
+func attach(chunk: MeshInstance3D, groups: Array, meadow: PackedFloat32Array = PackedFloat32Array()) -> void:
+	if not meadow.is_empty():
+		var cover := _batch(_meshes[Flora.FAN], meadow, false)
+		cover.name = "Meadow"
+		cover.visible = visible and meadow_enabled
+		cover.visibility_range_end = 90.
+		chunk.add_child(cover)
 	for i in groups.size():
 		var buffer: PackedFloat32Array = groups[i]
 		if buffer.is_empty():
 			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = _meshes[i]
-		mm.instance_count = buffer.size() / 16
-		mm.buffer = buffer
-		var batch := MultiMeshInstance3D.new()
-		batch.name = NAMES[i].get_file()
-		batch.multimesh = mm
-		batch.extra_cull_margin = 1.5
 		var casts := _shadows and (i < 3 or i >= Flora.FERN)
-		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var batch := _batch(_meshes[i], buffer, casts)
+		batch.name = NAMES[i].get_file()
 		batch.visible = visible
 		chunk.add_child(batch)
+
+
+func _batch(mesh: Mesh, buffer: PackedFloat32Array, casts: bool) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	mm.instance_count = buffer.size() / 16
+	mm.buffer = buffer
+	var batch := MultiMeshInstance3D.new()
+	batch.multimesh = mm
+	batch.extra_cull_margin = 1.5
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return batch
 
 
 func sync_flowers(showcase: Node) -> void:
