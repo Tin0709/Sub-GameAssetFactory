@@ -60,7 +60,7 @@ vec2 section_cut(vec3 owner, vec4 low, vec4 tile, float base, vec3 eye, vec3 sig
 	vec2 axis = sight.xz / max(.001, length(sight.xz));
 	float along = dot(delta, axis);
 	float across = abs(dot(delta, vec2(-axis.y, axis.x)));
-	float overlap = smoothstep(-.15, .35, along) * (1. - smoothstep(1.65, 2.65, along));
+	float overlap = smoothstep(-.15, .35, along) * (1. - smoothstep(2.2, 2.8, along));
 	overlap *= 1. - smoothstep(.53, 1.12, across);
 	return vec2(low.w, overlap * low.w);
 }
