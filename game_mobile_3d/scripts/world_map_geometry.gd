@@ -1606,11 +1606,11 @@ func _sync_roof_receivers() -> void:
 		if _rooms[i].reflects_interior():
 			var tint := _rooms[i].interior_reflectance.clamp().srgb_to_linear()
 			reflected += Vector3(tint.r, tint.g, tint.b) * _weights[i]
-			# Placed meshes are absent from the voxel sky probes. Reuse the
-			# smooth floor handoff even when the camera has hidden the roof.
-			var cover := _rooms[i].interior_sky_cover
-			if _rooms[i].building_id != 0 and is_finite(cover):
-				interior_sky_cover += clampf(cover, 0., 1.) * _weights[i]
+		# Mesh ceilings are absent from voxel sky probes. A dark room can
+		# still block the sky even when its diffuse return is disabled.
+		var cover := _rooms[i].interior_sky_cover
+		if _rooms[i].reveal_whole_section and _rooms[i].building_id != 0 and is_finite(cover):
+			interior_sky_cover += clampf(cover, 0., 1.) * _weights[i]
 	interior_sky_cover = clampf(interior_sky_cover, 0., 1.)
 	if reflected != interior_reflection:
 		interior_reflection = reflected

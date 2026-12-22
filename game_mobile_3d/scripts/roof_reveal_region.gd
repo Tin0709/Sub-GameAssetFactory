@@ -9,7 +9,7 @@ var building_id := 0
 ## disables reflected light on this floor. Paired wings use the first tint.
 @export_color_no_alpha var interior_reflectance := Color(.98, .91, .84)
 ## Fraction of sky hidden by a placed mesh room. Reduce for open roofs.
-## Only affects the backlit face fill while interior daylight is active.
+## Controls the survivor face and hair sky response independently of floor tint.
 @export_range(0., 1., .05) var interior_sky_cover := 1.
 ## Extra trigger footprints for a recessed doorway or an irregular floor.
 ## X, Z, width, depth in world metres. Share Interior's height and the same
