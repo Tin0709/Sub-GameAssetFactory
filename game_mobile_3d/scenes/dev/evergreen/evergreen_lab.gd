@@ -130,7 +130,9 @@ func _open_archive() -> bool:
 	_cue.setup(BlockShader, texture, foliage)
 	var translucent := Shader.new()
 	translucent.code = "#define TRANSPARENT_BATCH\n" + BlockShader.code
-	for shader: Shader in [BlockShader, translucent]:
+	var lit := Shader.new()
+	lit.code = "#define LAMP_FIELD\n" + BlockShader.code
+	for shader: Shader in [BlockShader, translucent, lit]:
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
 		mat.set_shader_parameter("atlas", texture)
@@ -185,6 +187,7 @@ func _foliage_lookup(size: Vector2i) -> ImageTexture:
 func _switch_grass(enabled: bool) -> void:
 	_grass.visible = enabled
 	_materials[0].set_shader_parameter("forest_grass", enabled)
+	_materials[2].set_shader_parameter("forest_grass", enabled)
 	for chunk: MeshInstance3D in _live.values():
 		for child in chunk.get_children():
 			if child is MultiMeshInstance3D:
@@ -316,7 +319,8 @@ func _attach(key: Vector2i, batches: Array, groups: Array, canopy: PackedFloat32
 		if batches[i].is_empty():
 			continue
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, batches[i])
-		mesh.surface_set_material(mesh.get_surface_count() - 1, _materials[i])
+		var material_index := 2 if batches[i][Mesh.ARRAY_CUSTOM1] != null else i
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _materials[material_index])
 	var chunk := MeshInstance3D.new()
 	chunk.name = "Sector_%d_%d" % [key.x, key.y]
 	chunk.position = Vector3(key.x * TILE_SIZE, 0, key.y * TILE_SIZE)
@@ -351,6 +355,12 @@ func _process(delta: float) -> void:
 	var outdoors := maxf(_openings._roof_weight, _openings._outgoing_weight) < .999
 	var enabled := _cue.update_view(host, _live, playing and outdoors)
 	_materials[0].set_shader_parameter("canopy_cue", enabled)
+	_materials[2].set_shader_parameter("canopy_cue", enabled)
+	var hour: float = host.showcase.hour
+	var daylight := smoothstep(5., 8., hour) * (1. - smoothstep(16.5, 19.5, hour))
+	var clouds: float = host.showcase.weather_weight()
+	_materials[2].set_shader_parameter("lamp_energy", Vector2(1. + .4 * daylight,
+			1. - daylight * (1. - .18 * clouds)))
 	for mat in _materials:
 		mat.set_shader_parameter("follow_player", playing)
 		if playing:

@@ -36,7 +36,27 @@ func read_tile(path: String) -> Array:
 	var raw := data.slice(12).decompress(length, FileAccess.COMPRESSION_DEFLATE)
 	if length == 0 or raw.size() != length:
 		return []
-	return [_batch(raw, 0, solid), _batch(raw, solid * STRIDE, glass)]
+	var opaque := _batch(raw, 0, solid)
+	if solid > 0:
+		var light := path.get_base_dir().get_base_dir().path_join("light").path_join(path.get_file().get_basename() + ".evl")
+		var samples := _light_samples(light, solid, data.decode_u32(data.size() - 4))
+		if not samples.is_empty():
+			opaque[Mesh.ARRAY_CUSTOM1] = samples
+	return [opaque, _batch(raw, solid * STRIDE, glass)]
+
+
+# The last four bytes of the original zlib stream identify the geometry.
+# Old, missing or partial optional light fields fall back to the source atlas.
+func _light_samples(path: String, vertices: int, tile_tag: int) -> PackedByteArray:
+	if not FileAccess.file_exists(path):
+		return PackedByteArray()
+	var f := FileAccess.open(path, FileAccess.READ)
+	if not f or f.get_length() < 20 or f.get_length() > vertices * 4 + 4096:
+		return PackedByteArray()
+	if f.get_32() != 0x314c5645 or f.get_32() != vertices or f.get_32() != tile_tag:
+		return PackedByteArray()
+	var raw := f.get_buffer(f.get_length() - 12).decompress(vertices * 4, FileAccess.COMPRESSION_DEFLATE)
+	return raw if raw.size() == vertices * 4 else PackedByteArray()
 
 
 func _batch(raw: PackedByteArray, start: int, n: int) -> Array:

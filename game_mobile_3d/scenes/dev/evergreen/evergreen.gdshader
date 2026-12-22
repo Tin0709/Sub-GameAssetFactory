@@ -24,6 +24,10 @@ uniform bool forest_grass = false;
 uniform bool follow_player = false;
 varying vec3 relative_pos;
 varying vec3 tint;
+#ifdef LAMP_FIELD
+uniform vec2 lamp_energy = vec2(1., 0.);
+varying vec3 lamp_return;
+#endif
 varying float glow;
 varying float water_depth;
 varying flat float glyph;
@@ -42,6 +46,11 @@ void vertex() {
 	NORMAL = face < 2 ? vec3(0., sign_axis, 0.) :
 			(face < 4 ? vec3(0., 0., sign_axis) : vec3(sign_axis, 0., 0.));
 	tint = pow(CUSTOM0.rgb, vec3(2.2));
+#ifdef LAMP_FIELD
+	// Two spectral groups, each split by sky visibility at the fixture.
+	vec2 energy = CUSTOM1.xy * lamp_energy.x + CUSTOM1.zw * lamp_energy.y;
+	lamp_return = energy.x * vec3(.85, .42, .16) + energy.y * vec3(.73, .65, .54);
+#endif
 	glyph = (code >> 3) == 16 ? 1. : 0.;
 	water_depth = float(max(0, (code >> 3) - 16));
 	glow = code >= 128 ? 0. : float(code >> 3) / 15.0;
@@ -120,6 +129,9 @@ void fragment() {
 	float haze = smoothstep(range_xz.x, range_xz.y, length(delta_xz));
 	ALBEDO = color * (1. - haze);
 	EMISSION = mix(color * glow * 0.85, horizon, haze);
+#ifdef LAMP_FIELD
+	EMISSION += ALBEDO * lamp_return;
+#endif
 	ROUGHNESS = 1.0;
 #endif
 }
