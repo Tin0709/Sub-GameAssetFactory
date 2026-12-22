@@ -113,8 +113,10 @@ const FRAME_TRACE_COLUMNS := [
 	"living_us", "corpse_us", "ai_us", "collision_us", "pose_us", "detour_us",
 	"retry_attempts", "retry_motion_us", "retry_pinned_us",
 	"draw_start_us", "before_viewport_us", "viewport_cpu_us", "after_viewport_us", "viewport_gpu_us",
+	"movement_steps", "slide_limit_steps", "slide_limit_us",
 ]
 const DRAW_START_COLUMN := 31
+const MOVEMENT_COLUMN := DRAW_START_COLUMN + 5
 const SOAK_SAMPLE_INTERVAL_SECONDS := 5
 const FIXED_TICK_SPAWN_DEADLINE := 0x7FFFFFFFFFFFFFFF
 const FRAME_RATES := {"app": 0, "30": 30, "60": 60}
@@ -226,6 +228,8 @@ var collision_ms: Array[float] = []
 var pose_ms: Array[float] = []
 var retry_ms: Array[float] = []
 var retry_trace: Array[Vector3i] = []
+var movement_trace: Array[Vector3i] = []
+var previous_movement := Vector3i.ZERO
 var ai_ms: Array[float] = []
 var peer_chain_interval_ticks := 0
 var peer_chain_sample_ticks := 0
@@ -1213,6 +1217,8 @@ func start_phase(name: String) -> void:
 		pose_ms.clear()
 		retry_ms.clear()
 		retry_trace.clear()
+		movement_trace.clear()
+		previous_movement = Vector3i.ZERO
 		ai_ms.clear()
 	frame_ms.clear()
 	physics_window_ms.clear()
@@ -1366,6 +1372,12 @@ func sample_physics_tail() -> void:
 			retry_ms.append(ProfiledZombie.retry_us / 1000.0)
 			if not frame_trace_path.is_empty():
 				retry_trace.append(ProfiledZombie.tick_retries)
+				# The profiler maintains cumulative phase totals. Snapshot their
+				# deltas on the same physics boundary as collision_ms.
+				var totals := Vector3i(ProfiledZombie.movement_steps,
+					ProfiledZombie.slide_limit_steps, ProfiledZombie.slide_limit_us)
+				movement_trace.append(totals - previous_movement)
+				previous_movement = totals
 			ai_ms.append((ProfiledZombie.sight_us + ProfiledZombie.steering_us + ProfiledZombie.retry_us) / 1000.0)
 			ProfiledZombie.reset_tick()
 		if peer_chain_audit and phase in ["chase", "melee", "crowd_release", "held_combo"]:
@@ -1637,12 +1649,17 @@ func record_frame_trace(now_us: int, frame_start_us: int) -> void:
 				frame_trace_values[offset + 28] += retry_trace[step].x
 				frame_trace_values[offset + 29] += retry_trace[step].y
 				frame_trace_values[offset + 30] += retry_trace[step].z
+				frame_trace_values[offset + MOVEMENT_COLUMN] += movement_trace[step].x
+				frame_trace_values[offset + MOVEMENT_COLUMN + 1] += movement_trace[step].y
+				frame_trace_values[offset + MOVEMENT_COLUMN + 2] += movement_trace[step].z
 		else:
+			for column in range(MOVEMENT_COLUMN, FRAME_TRACE_COLUMNS.size()):
+				frame_trace_values[offset + column] = -1
 			for column in range(22, DRAW_START_COLUMN):
 				frame_trace_values[offset + column] = -1
 		frame_trace_values[offset + DRAW_START_COLUMN] = pre_draw_us if draw_measured else -1
 		traced_draws += int(draw_measured)
-		for column in range(DRAW_START_COLUMN + 1, FRAME_TRACE_COLUMNS.size()):
+		for column in range(DRAW_START_COLUMN + 1, MOVEMENT_COLUMN):
 			frame_trace_values[offset + column] = -1
 	if trace_device != null:
 		_read_viewport_trace()
