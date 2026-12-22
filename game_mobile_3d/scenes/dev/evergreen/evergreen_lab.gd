@@ -507,6 +507,7 @@ func _bind_sections() -> void:
 		return
 	var use_sections := tidy_rooms and _section_columns != null
 	for material in _materials:
+		material.set_shader_parameter("tidy_sections", use_sections)
 		material.set_shader_parameter("roof_columns", _section_columns if use_sections else _original_columns)
 
 
