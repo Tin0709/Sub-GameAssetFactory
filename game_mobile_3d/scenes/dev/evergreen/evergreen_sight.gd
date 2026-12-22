@@ -77,7 +77,7 @@ func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocit
 		if row != _lower[count]:
 			dirty = true
 			_lower[count] = row
-			_upper[count] = Vector4(hi.x,hi.y,hi.z,part._mass.end.z)
+			_upper[count] = Vector4(hi.x,hi.y,hi.z,0.)
 			_tiles[count] = part.offset
 		count += 1
 	if not dirty and count == _count:

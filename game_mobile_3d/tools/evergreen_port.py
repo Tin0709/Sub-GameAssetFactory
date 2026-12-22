@@ -12,6 +12,7 @@ import zlib
 import numpy as np
 
 from evergreen_estate import load_faces
+from evergreen_halls import lining
 from evergreen_roofs import volume
 from evergreen_sections import close_faces
 
@@ -60,7 +61,13 @@ def bake(site, kind, root, names, solid, models):
     # Aisles stay readable with the first tier of stock and the support feet.
     first = np.full((d, w), floor, dtype=int)
     first[j > front] = 14
-    first[inside] = 12 if kind == FREIGHT else 13
+    first[inside] = 12
+    if kind != FREIGHT:
+        # Clocks, shelves and service signs follow the wall they hang on.
+        # Keep a third block only on top of a grounded stack.
+        attached = np.array(['wall_' in n or n in ('tool_board', 'set_2_hanging_shelf')
+                             for n in names])
+        first[inside & (cells[11] != 0) & ~attached[cells[12]]] = 13
     if kind == FREIGHT:
         # Closed loading doors still block movement. Keep a low sill with
         # the same width as the original masonry, including narrow jambs.
@@ -73,6 +80,12 @@ def bake(site, kind, root, names, solid, models):
     fields = np.stack([first - floor + 1 + 128 * inside, wall], axis=-1).astype('u1')
     faces = close_faces(rec, cells[:top], first, wall, solid, models,
                         names.index('white_concrete'), wall, ())
+    # The flush inlay follows actual masonry only, so a player can tell
+    # an open loading bay from the blocked one while looking down.
+    rim = ((j == pad) | (j == front) | (i == pad) | (i == w - pad - 1))
+    rim &= (j >= pad) & (j <= front) & (i >= pad) & (i < w - pad)
+    rim &= (first == floor) & ~passage
+    faces = lining(faces, rec, rim, models[names.index('polished_tuff')])
     print(site, kind, int(inside.sum()), 'inside', int(threshold.sum()), 'opening',
           struct.unpack_from('<I', faces)[0], 'vertices')
     return struct.pack('<BhhBBBBB', kind, *rec) + fields.tobytes() + faces
