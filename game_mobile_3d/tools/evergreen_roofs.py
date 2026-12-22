@@ -58,7 +58,10 @@ def floors(names, cells, size, roof):
     fixtures = match(lambda b: 'ceiling_' in b or b.endswith('_chandelier'))
     trim = match(lambda b: b.endswith(('_trapdoor', '_door', '_shelf', '_blinds', '_slab'))
                  or b in ('sphere_lantern', 'street_lantern', 'electricbox', 'wall_lamp_2'))
-    blinds = match(lambda b: b.endswith('_blinds'))
+    attachments = match(lambda b: b.endswith(('_blinds', '_wall_clock', '_hanging_shelf'))
+                        or b in ('wall_shelf', 'wall_lamp_2', 'coat_hanger'))
+    posts = match(lambda b: b.endswith('_fence'))
+
     # Relative to the district survey bottom y=9.
     levels = [(1, 4)] if size == 758 else [(2, 7), (8, 12)] if size == 729 else [(2, 5)]
     for base, lid in levels:
@@ -77,6 +80,7 @@ def floors(names, cells, size, roof):
             inside = ndi.binary_fill_holes(biggest(cap))
         if inside.sum() < 130 or inside.sum() > size * .87:
             raise ValueError(f'Unexpected footprint {size}, {inside.sum()}')
+        inner_edge = inside & ~ndi.binary_erosion(inside)
         outer = ndi.binary_dilation(inside, FULL) & ~inside
         envelope = ndi.binary_dilation(inside | outer, FULL)
         eave = roof & ndi.binary_dilation(envelope, FULL, iterations=3)
@@ -98,7 +102,9 @@ def floors(names, cells, size, roof):
                 adjacent_air = ndi.binary_dilation(fixtures[k], FULL) & (cells[k] == 0)
                 remove |= inside & (fixtures[k] | adjacent_air)
             if k > base:
-                remove |= inside & blinds[k]
+                remove |= inner_edge & attachments[k]
+            # House trim posts run all the way up to the projecting eave.
+            remove |= envelope & ~inside & eave & posts[k] & posts[base + 2]
             first[remove & ((first == 0) | (first > k - base + 1))] = k - base + 1
         # Fill only empty air beyond the fascia. MSAA can otherwise leave
         # a row of bright samples where roof texels touch an empty cell.
