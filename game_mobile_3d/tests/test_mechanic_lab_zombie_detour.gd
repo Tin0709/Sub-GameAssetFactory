@@ -1458,8 +1458,7 @@ func run() -> void:
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--last-sighting-edge"):
-		await check_sighting_beyond_wall_edge(false, 5.8, 0.0)
-		await check_sighting_beyond_wall_edge(true, 7.5, -2.8)
+		await check_sighting_edges()
 		print("LAB_LAST_SIGHT_EDGE failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -1499,8 +1498,7 @@ func run() -> void:
 		quit(0 if failures.is_empty() else 1)
 		return
 	if OS.get_cmdline_user_args().has("--last-sighting-two-faces"):
-		await check_last_sighting_at_two_faces(1)
-		await check_last_sighting_at_two_faces(100)
+		await check_two_face_sightings()
 		print("LAB_LAST_SIGHTING_TWO_FACES failures=", failures)
 		quit(0 if failures.is_empty() else 1)
 		return
@@ -1570,9 +1568,19 @@ func run() -> void:
 	await check_mixed_blocker_escape(true, true)
 	await check_sight_after_crowd_dies()
 	await check_sight_with_new_wall()
-	await check_last_sighting_at_two_faces(1)
+	await check_sight_with_arena_fixtures()
+	await check_sighting_edges()
+	await check_two_face_sightings()
 	print("LAB_ZOMBIE_DETOUR failures=", failures)
 	quit(0 if failures.is_empty() else 1)
+
+func check_sighting_edges() -> void:
+	await check_sighting_beyond_wall_edge(false, 5.8, 0.0)
+	await check_sighting_beyond_wall_edge(true, 7.5, -2.8)
+
+func check_two_face_sightings() -> void:
+	await check_last_sighting_at_two_faces(1)
+	await check_last_sighting_at_two_faces(100)
 
 func check_short_leg_probes() -> void:
 	var lab := LAB.instantiate()
