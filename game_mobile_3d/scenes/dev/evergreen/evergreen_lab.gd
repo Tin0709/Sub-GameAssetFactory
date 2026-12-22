@@ -9,19 +9,21 @@ const MAP_SIZE := Vector2(2848, 2743)
 const TILE_SIZE := 32
 const LOAD_RADIUS := 178.0
 const KEEP_RADIUS := 212.0
+const SHORTCUTS := "1234567890I"
 const SKY := Color(0.76, 0.855, 0.925)
 # MC camera position (including eye height), yaw and pitch in degrees.
 const STOPS := [
-	["Bellavista", Vector3(1514, 35.6, 1099), -178.78, 27.64],
-	["Oakwood High", Vector3(1434, 29.6, 593), -170.84, 33.29],
-	["Tudor Manor", Vector3(1977, 36.6, 434), -153.43, 36.28],
-	["Film Studio", Vector3(1007, 31.6, 2), 148.57, 45.70],
+	["Tudor Manor", Vector3(2002, 50.62, 414), -152.82, 20.1],
+	["Oakwood High", Vector3(1434, 34.6, 599), -187.84, 25.0],
+	["Khu biệt thự", Vector3(1363, 61.62, 920), -83.58, 31.65],
+	["Film Studio", Vector3(1015, 38.62, 20), 144.69, 24.35],
 	["Pinebrook", Vector3(261, 25.6, 1129), -39.29, 12.52],
 	["Harvest Valley", Vector3(1864, 93.6, 1004), 157.07, 41.0],
-	["Oakwood Market", Vector3(1267, 50.6, 749), 178.41, 49.13],
-	["Cảng hàng hóa", Vector3(1406, 72.6, 1666), 111.21, 40.61],
-	["Bến du thuyền", Vector3(820, 68.6, 1572), -179.24, 38.01],
-	["Dãy núi phía tây", Vector3(76, 122.6, 1088), 81.06, 43.54],
+	["Oakwood Market", Vector3(1267, 50.6, 749), 178.41, 37.13],
+	["Cảng hàng hóa", Vector3(1390, 81.6, 1842), 134.0, 26.2],
+	["Chợ bến thuyền", Vector3(762, 34.62, 1556), 128.0, 21.0],
+	["Dãy núi phía bắc", Vector3(755, 200, -242), 159.0, 29.5],
+	["Nhà dân", Vector3(1573.5, 11.74, 19.5), 123.69, 10.37],
 ]
 
 class LoadJob:
@@ -141,6 +143,7 @@ func visit(index: int) -> void:
 
 
 func _after_jump() -> void:
+	_release_mouse()
 	_map_panel.hide()
 	_last_cell = Vector2i(-10000, -10000)
 	_schedule()
@@ -273,6 +276,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_hud.show()
 				_map_panel.visible = not _map_panel.visible
 				_overview.queue_redraw()
+			KEY_I:
+				visit(10)
 			KEY_H:
 				_map_panel.hide()
 				_hud.visible = not _hud.visible
@@ -345,7 +350,7 @@ func _setup_hud() -> void:
 	var controls := PanelContainer.new()
 	_style_box(controls, 14)
 	_badges.add_child(controls)
-	controls.add_child(_label("M   Bản đồ     ·     1–9, 0   Điểm đến     ·     WASD   Bay     ·     Q / E   Hạ / nâng     ·     Giữ chuột phải   Xoay     ·     Shift   Nhanh     ·     H   Ẩn", 14, Color("#e2eeeb")))
+	controls.add_child(_label("M   Bản đồ     ·     1–9, 0   Điểm đến     ·     I   Trong nhà     ·     WASD   Bay     ·     Q / E   Hạ / nâng     ·     Giữ chuột phải   Xoay     ·     Shift   Nhanh     ·     H   Ẩn", 14, Color("#e2eeeb")))
 	controls.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	controls.position.y -= 16
 	_hud.add_child(_map_panel)
@@ -361,7 +366,7 @@ func _setup_hud() -> void:
 	row.add_child(_overview)
 	var stops := VBoxContainer.new()
 	stops.custom_minimum_size.x = 225
-	stops.add_theme_constant_override("separation", 8)
+	stops.add_theme_constant_override("separation", 7)
 	row.add_child(stops)
 	stops.add_child(_label("EVERGREEN", 24, Color("#abefca")))
 	stops.add_child(_label("Chọn điểm trên bản đồ hoặc\nđến một địa danh bên dưới.", 15, Color.WHITE))
@@ -369,7 +374,7 @@ func _setup_hud() -> void:
 		var button := Button.new()
 		button.focus_mode = Control.FOCUS_NONE
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text = "  %d     %s" % [(i + 1) % 10, STOPS[i][0]]
+		button.text = "  %s     %s" % [SHORTCUTS[i], STOPS[i][0]]
 		button.custom_minimum_size.y = 35
 		button.pressed.connect(visit.bind(i))
 		stops.add_child(button)
@@ -386,7 +391,7 @@ func _draw_markers() -> void:
 		var p: Vector3 = STOPS[i][1]
 		var pos := (Vector2(p.x, p.z) - MAP_MIN) / MAP_SIZE * _overview.size
 		_overview.draw_circle(pos, 11, Color("#0f2228"), true, -1, true)
-		_overview.draw_string(ThemeDB.fallback_font, pos + Vector2(-5, 5), str((i + 1) % 10), HORIZONTAL_ALIGNMENT_CENTER, 10, 14, Color.WHITE)
+		_overview.draw_string(ThemeDB.fallback_font, pos + Vector2(-5, 5), SHORTCUTS[i], HORIZONTAL_ALIGNMENT_CENTER, 10, 14, Color.WHITE)
 	var cam := Vector2(_camera.position.x, _camera.position.z)
 	var here := (cam - MAP_MIN) / MAP_SIZE * _overview.size
 	_overview.draw_arc(here, 14, 0, TAU, 40, Color("#fff068"), 3.0, true)

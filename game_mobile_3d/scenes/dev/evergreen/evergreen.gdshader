@@ -7,6 +7,7 @@ uniform vec2 range_xz = vec2(102.0, 165.0);
 
 varying vec3 tint;
 varying float glow;
+varying float water_depth;
 varying vec2 delta_xz;
 
 void vertex() {
@@ -17,7 +18,8 @@ void vertex() {
 	NORMAL = face < 2 ? vec3(0., sign_axis, 0.) :
 			(face < 4 ? vec3(0., 0., sign_axis) : vec3(sign_axis, 0., 0.));
 	tint = pow(CUSTOM0.rgb, vec3(2.2));
-	glow = float(code >> 3) / 15.0;
+	water_depth = float(max(0, (code >> 3) - 16));
+	glow = code >= 128 ? 0. : float(code >> 3) / 15.0;
 	delta_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - CAMERA_POSITION_WORLD.xz;
 }
 
@@ -31,7 +33,8 @@ void fragment() {
 	vec2 sample_px = floor(px) + .5 + clamp((fract(px) - .5) / width, vec2(-.5), vec2(.5));
 	vec4 texel = textureLod(atlas, sample_px / vec2(textureSize(atlas, 0)), lod);
 #ifdef TRANSPARENT_BATCH
-	ALPHA = texel.a;
+	// Minecraft has separate underwater fog. Approximate its attenuation for the static mesh.
+	ALPHA = mix(texel.a, 0.98, smoothstep(1., 10., water_depth));
 #else
 	if (texel.a < 0.4) { discard; }
 #endif
