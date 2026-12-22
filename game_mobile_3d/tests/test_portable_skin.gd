@@ -87,6 +87,12 @@ func exercise(w, picker: OptionButton) -> void:
 		s.set_lighting_scale(&"actor_sun_return", 1.)
 	s.set_hour(12.)
 	var light = c._actor_ground_light
+	# Check the incoming sky signal before terrain occlusion at a fixed pose.
+	var midday: float = light._face_sky.w
+	for minute in [554, 901]:
+		s.set_hour(minute / 60.)
+		check(midday > 0. and light._face_sky.w >= midday * .95, "Sky handoff at minute %d" % minute)
+	s.set_hour(12.)
 	s.set_lighting_scale(&"actor_sun_return", 0.)
 	check(not light.is_processing() and light._hair_bound == Vector3.ZERO, "Noon slider off")
 	s.set_lighting_scale(&"actor_sun_return", 1.)
