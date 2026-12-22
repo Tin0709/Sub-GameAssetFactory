@@ -2,6 +2,18 @@ extends "res://scripts/mechanic_lab_zombies.gd"
 
 var on_map := false
 var _headroom := PhysicsShapeQueryParameters3D.new()
+var _bar_focus := Vector3.ZERO
+
+
+func present_player_cover(center: Vector3) -> void:
+	super.present_player_cover(center)
+	if health_bars == null:
+		return
+	var protect: bool = on_map and player_cover_enabled and get_parent().combat_focus
+	var focus := center if protect else Vector3.ZERO
+	if focus.distance_squared_to(_bar_focus) > .000001:
+		_bar_focus = focus
+		health_bars._crowd_material.set_shader_parameter(&"protected_player", focus)
 
 
 func _find_spawn_point(player_position: Vector3, facing: Basis, search: SpawnSearch) -> Vector3:

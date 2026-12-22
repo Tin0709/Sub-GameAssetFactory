@@ -6,6 +6,8 @@ render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;
 uniform int focused_instance = -1;
 uniform float focused_height_scale = 1.0;
 uniform vec4 crowd_center_weight;
+// Optional, in view space. The arena leaves this disabled.
+uniform vec3 protected_player = vec3(0.);
 varying flat vec3 bar_data;
 
 void vertex() {
@@ -18,6 +20,14 @@ void vertex() {
 	// Keep wounded enemies distinguishable while the sparks pass over the crowd.
 	float dim = INSTANCE_CUSTOM.r < 0.999 ? 0.37 : 0.66;
 	float opacity = focused ? 1.0 : 1.0 - dim * local_weight * crowd_center_weight.w;
+	if (protected_player.z < 0. && !focused) {
+		// Protect the same vertical strip as the crowd skin shader. Dim
+		// the whole bar so partial exposure never reads like lost HP.
+		vec3 delta = MODELVIEW_MATRIX[3].xyz - protected_player;
+		vec2 gap = max(abs(delta.xy - vec2(0., .025)) - vec2(.43, .5075), vec2(0.));
+		float cover = (1. - smoothstep(.3, .58, length(gap))) * smoothstep(0., .3, delta.z);
+		opacity *= 1. - cover * (INSTANCE_CUSTOM.r < .999 ? .67 : .91);
+	}
 	bar_data = vec3(INSTANCE_CUSTOM.rg, opacity);
 }
 
