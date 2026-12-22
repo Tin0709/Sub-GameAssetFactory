@@ -271,6 +271,32 @@ class ImportWorldMapTests(unittest.TestCase):
             with self.subTest(box=invalid), self.assertRaisesRegex(ValueError, "--canopy #2"):
                 importer.canopy_regions(runtime, [a, invalid])
 
+    def test_mixed_roof_stops_touching_canopy_at_translated_house_boundary(self):
+        with patch.object(sys, "path", [str(REPO / "scripts"), *sys.path]):
+            from graphics.house_reveal import house_regions
+        cells = []
+        for x in range(6):
+            for z in range(6):
+                cells.append([x, 0, z, 0])
+                if (x in (0, 5) or z in (0, 5)) and (x, z) != (2, 0):
+                    cells.extend([x, y, z, 0] for y in range(1, 4))
+                cells.append([x, 4, z, int(x < 4)])
+        cells.extend([-1, 4, z, 1] for z in range(1, 4))
+        leaf = {"category": "leaf", "height": 1, "base_y_offset": 0}
+        data = {"offset": [7, -1, -2], "source_bounds": {"min": [-1, 0, 0], "max": [5, 4, 5]},
+                "cells": cells, "palette": [importer.map_state(state("stone")), leaf, dict(leaf, height=.5)]}
+        boxes = [[0, 1, 0, 6, 4, 6]]
+        levels = house_regions(data, boxes)
+        self.assertEqual(levels[0]["cover"], (7, 3, -2, 6, 1, 6))
+        seed = [[-1, 4, 1]]
+        self.assertEqual(sum(w*h*d for _, _, _, w, h, d in importer.seeded_canopies(data, seed)), 27)
+        self.assertEqual(importer.seeded_canopies(data, seed, levels), [(6, 3, -1, 1, 1, 3)])
+        with self.assertRaisesRegex(ValueError, "outside declared roof"):
+            importer.seeded_canopies(data, [[0, 4, 1]], levels)
+        cells[cells.index([1, 4, 1, 1])][3] = 2
+        with self.assertRaisesRegex(ValueError, "missing continuous roof"):
+            house_regions(data, boxes)
+
     def test_canopy_seed_follows_leaf_faces_above_base_and_preserves_holes(self):
         # Two solid layers around an isolated leaf and a lower leaf roof.
         ring = {(x, y, z) for x in range(-2, 3) for y in (4, 5) for z in range(5)
