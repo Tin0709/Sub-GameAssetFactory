@@ -1932,7 +1932,11 @@ func _fit_stagger_without_body_shift(space: PhysicsDirectSpaceState3D) -> Vector
 func _fit_stagger_shoulders_at_wall(space: PhysicsDirectSpaceState3D, shift: Vector3) -> void:
 	# The last evaluated pose can still hold an arm high after the stagger starts.
 	# Work from the displaced launch pose so a shallow wall overlap can clear.
-	for name: String in ["Arm.L", "Arm.R"]:
+	var terrain := _lab_terrain_bounds_for_tick()
+	for part in _physical_parts:
+		var name := part.name
+		if name != "Arm.L" and name != "Arm.R":
+			continue
 		var joint: Dictionary = source_joints[name]
 		var arm: PhysicalBone3D = bodies[name]
 		var pose: Transform3D = current[name]
@@ -1940,6 +1944,21 @@ func _fit_stagger_shoulders_at_wall(space: PhysicsDirectSpaceState3D, shift: Vec
 		if gap.y >= 0.0 or gap.length_squared() <= (2.0 * SOURCE_ANCHOR_TOLERANCE) ** 2:
 			continue
 		var launch_pose := pose.translated(shift)
+		# Both probes start at the same launch pose. Include the first transport
+		# step as well as the anchor gap, even if the gap alone clears a wall.
+		if not terrain.is_empty() and arm.collision_mask == HANDOFF_TERRAIN_MASK:
+			var box := launch_pose * AABB(-part.half_size, part.half_size * 2.0)
+			var travel := _blended_attack_wall_travel if shift.is_zero_approx() else Vector3.ZERO
+			var low := gap.min(travel).min(Vector3.ZERO)
+			var high := gap.max(travel).max(Vector3.ZERO)
+			var sweep := AABB(box.position + low, box.size + (high - low)).grow(PROJECTION_COLLISION_MARGIN)
+			var nearby := false
+			for obstacle in terrain:
+				if sweep.intersects(obstacle):
+					nearby = true
+					break
+			if not nearby:
+				continue
 		var gap_blocked := _test_projection_motion(arm, launch_pose, gap) and _projection_hit.get_collision_count() > 0
 		if shift.is_zero_approx():
 			var clear_motion := Vector3.ZERO
