@@ -572,6 +572,7 @@ func set_enabled(value: bool, preview_point: Vector3, melee_tool := &"", preview
 			if not _groups.has(preview):
 				# Some tools only have a verified swing in the local export.
 				preview = _tool_group(melee_tool, 0)
+	prime_field_stone()
 	# Preview the next sample without spending a combat variant or priority slot.
 	_finish_weapon_samples(preview)
 	_play(preview, preview_point, HIT_GAIN_DB, -1, false, true)
@@ -1454,15 +1455,26 @@ func queue_base_samples() -> void:
 	if OS.has_feature("editor"):
 		_queue_base_samples()
 
+func prime_field_stone() -> void:
+	# Custom cover can appear on grass. Equip and unmute may be followed by
+	# a shot before the next idle frame. Prepare just one verified take here.
+	if not enabled or not field_stone_active or _field_stone_requested:
+		return
+	_field_stone_requested = true
+	queue_landing_surface(_research_root(), "stone")
+	if _stone_sources.is_empty() and _weapon_sample_jobs.has(&"slam_stone"):
+		var jobs: Array = _weapon_sample_jobs[&"slam_stone"]
+		var first: Callable = jobs.pop_front()
+		first.call()
+		if jobs.is_empty():
+			_weapon_sample_jobs.erase(&"slam_stone")
+	if not _stone_sources.is_empty():
+		_prepare_stone_chip(_stone_sources.pop_front())
+
 func prepare_queued_samples() -> void:
 	# Reap a completed preload even if the gesture or the wave was cancelled.
 	if _mossy_task >= 0 and not mossy_loading():
 		_finish_mossy_task()
-	# Custom cover may exist on a grass layout. Request only the impact
-	# source bank when a gun first needs it, independently of footstep audio.
-	if enabled and field_stone_active and not _field_stone_requested:
-		_field_stone_requested = true
-		queue_landing_surface(_research_root(), "stone")
 	# Prioritize one take on equip. The other two wait
 	# for spare frames. Only prepare these while a firearm is equipped.
 	var need_chip := enabled and field_stone_active and _stone_chips.is_empty()

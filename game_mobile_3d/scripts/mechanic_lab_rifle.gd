@@ -228,6 +228,7 @@ func equip(label: String, point: Vector3) -> void:
 	reset(false)
 	_selected = label
 	_audio.field_stone_active = not label.is_empty()
+	_audio.prime_field_stone()
 	mount.visible = not label.is_empty()
 	if label.is_empty():
 		return

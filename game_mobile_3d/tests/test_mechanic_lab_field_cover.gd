@@ -20,6 +20,8 @@ func run() -> void:
 		if lab._equipped_weapon != slot:
 			failures.append("Missing Field Set %s" % slot)
 			continue
+		if lab._combat_audio._stone_chips.is_empty():
+			failures.append("No impact ready on equip")
 		var fx = lab.player.rifle.fx
 		if not fx.stone_struck.is_connected(record_chip):
 			fx.stone_struck.connect(record_chip)
