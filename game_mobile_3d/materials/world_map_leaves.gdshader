@@ -153,7 +153,11 @@ void fragment() {
 			// Leave room for the arms at the usual 0.48 m brush radius.
 			float span = max(1.27 * leaf_opening.w, 0.61 * roof_focus.w);
 			float width = span * facing;
-			float edge = smoothstep(width, width * 2.1 + 0.00001, length(offset.xy) + 0.00001);
+			// Include the hand and blade at chest height without widening
+			// the opening above the head or below the boots.
+			vec2 gear = (VERTEX.xy - leaf_focus_view.xy) * vec2(0.39, 1.12);
+			float reach = min(length(offset.xy), length(gear));
+			float edge = smoothstep(width, width * 1.68 + 0.00001, reach + 0.00001);
 			roof_opacity = min(roof_opacity, edge);
 			radius = 0.0;
 		}

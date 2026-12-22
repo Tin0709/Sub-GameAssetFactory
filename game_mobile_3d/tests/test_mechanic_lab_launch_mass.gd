@@ -12,6 +12,7 @@ func run() -> void:
 	lab._set_combat_audio(false)
 	lab.player.set_physics_process(false)
 	var group := lab.get_node("Zombies")
+	group._load_baby_assets()
 	var failures: Array[String] = []
 	for baby in [false, true]:
 		var baseline := Vector3.ZERO
