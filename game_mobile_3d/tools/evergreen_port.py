@@ -130,7 +130,7 @@ def cargo(root, names, solid, models):
                                (cells[10] == names.index('chiseled_polished_blackstone')).sum() < 8):
             raise ValueError(f'Vehicle changed at {site}')
         rec = (x, z, w, d, 10, 12, top)
-        first = np.full((d, w), 11)
+        first = np.full((d, w), 12 if site in trucks else 11)
         empty = np.zeros_like(first)
         fields = np.stack([first - 9, empty], axis=-1).astype('u1')
         faces = close_faces(rec, cells[:top], first, empty, solid, models,

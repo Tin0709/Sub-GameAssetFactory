@@ -226,6 +226,9 @@ func _open_archive() -> bool:
 	var base := _expanded if not _halls.is_empty() else _district
 	_section_columns = plans.load_halls(_root.path_join("docks.evr"), base,
 			_section_columns, _expanded, _port, true)
+	for mat in _materials:
+		mat.set_shader_parameter("cargo_field", plans.cargo_field)
+		mat.set_shader_parameter("cargo_row", plans.cargo_row)
 	_bind_sections()
 	facade.setup(self, _halls, _port, host.hall_obstruction, _materials, _root.path_join("uv.txt"))
 	for room in _district:

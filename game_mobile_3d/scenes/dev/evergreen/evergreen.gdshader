@@ -42,6 +42,8 @@ uniform bool high_foreground = false;
 uniform vec4 combat_bounds = vec4(0.);
 uniform vec4 combat_diagonals = vec4(0.);
 uniform bool indoor_focus = true;
+uniform vec4 cargo_field = vec4(0.);
+uniform int cargo_row = 0;
 uniform int hall_count = 0;
 uniform vec4 hall_lower[8];
 uniform vec4 hall_upper[8];
@@ -397,6 +399,13 @@ void fragment() {
 			float open_lane = (1. - smoothstep(1.03, 1.66, r)) * smoothstep(.3, 1.2, z);
 			float body = gaf_player_opening(passage, sight);
 			alpha = max(alpha, max(open_lane, body) * entry_sight.w * (1. - room));
+		}
+		if (tidy_sections && alpha > 0.) {
+			vec2 yard = floor(face_owner.xz - cargo_field.xy);
+			if (all(greaterThanEqual(yard, vec2(0.))) && all(lessThan(yard, cargo_field.zw))) {
+				vec2 levels = round(texelFetch(roof_columns, ivec2(yard) + ivec2(0, cargo_row), 0).rg * 255.);
+				if (face_owner.y >= levels.x && face_owner.y < levels.y) { alpha = 0.; }
+			}
 		}
 		// Bind only the buildings actually intersecting this sight line.
 		// A negative tile is a freestanding canopy with no sealed volume.

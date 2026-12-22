@@ -11,6 +11,8 @@ var _offset: Vector2i
 enum Profile { HOUSE, GABLE, FREIGHT, BOOTH, CANOPY, FREESTANDING }
 var profile := Profile.HOUSE
 var cap_mesh: ArrayMesh
+var cargo_field := Vector4.ZERO
+var cargo_row := 0
 
 
 func _inside(x: float, z: float) -> bool:
@@ -236,6 +238,21 @@ func load_halls(path: String, district: Array[Region], existing: Texture2D,
 		if hall.profile < Profile.CANOPY:
 			combined.append(hall)
 	height += row_height
+	# Pack the freight coverage into the same RG8 atlas. This lets the
+	# fragment pass reject the generic circular cut even on nearby stacks
+	# which are not fading. No extra sampler or per-frame grid upload.
+	var yard := Rect2i()
+	for hall in extra:
+		if hall.profile != Profile.FREESTANDING:
+			continue
+		var area := Rect2i(int(hall.cover.position.x), int(hall.cover.position.z),
+				int(hall.cover.size.x), int(hall.cover.size.z))
+		yard = yard.merge(area) if yard.has_area() else area
+	if yard.size.x > existing.get_width() or height + yard.size.y > 2048:
+		return existing
+	cargo_field = Vector4(yard.position.x, yard.position.y, yard.size.x, yard.size.y)
+	cargo_row = height
+	height += yard.size.y
 	var atlas := Image.create(existing.get_width(), height, false, Image.FORMAT_RG8)
 	var source := existing.get_image()
 	if source.get_format() != Image.FORMAT_RG8:
@@ -245,6 +262,10 @@ func load_halls(path: String, district: Array[Region], existing: Texture2D,
 		var size := Vector2i(hall.cover.size.x, hall.cover.size.z)
 		var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RG8, hall._section_data)
 		atlas.blit_rect(image, Rect2i(Vector2i.ZERO, size), hall._offset)
+		if hall.profile == Profile.FREESTANDING:
+			var pos := Vector2i(hall.cover.position.x, hall.cover.position.z) - yard.position
+			var levels := Color(hall.interior.position.y / 255., hall.cover.end.y / 255., 0.)
+			atlas.fill_rect(Rect2i(pos + Vector2i(0, cargo_row), size), levels)
 	expanded.assign(combined)
 	halls.assign(extra)
 	return ImageTexture.create_from_image(atlas)
