@@ -7,6 +7,7 @@ const ACROSS := 8
 const LIMIT := 128
 var _mask: PackedByteArray
 var _offset: Vector2i
+var cap_mesh: ArrayMesh
 
 
 func _inside(x: float, z: float) -> bool:
@@ -33,27 +34,32 @@ func wall_mask() -> Vector4:
 	return Vector4(_offset.x, _offset.y, -cover.size.x, -cover.size.z)
 
 
-func load_district(path: String, materials: Array, authored: Array[Region]) -> Array[Region]:
+func _parse(path: String, extended: bool) -> Array[Region]:
+	var magic := "EVR2" if extended else "EVR1"
+	var depth := STRIDE * 2 if extended else STRIDE
+	var max_size := 4194304 if extended else 512 * 1024
 	if not FileAccess.file_exists(path):
-		return authored
+		return []
 	var file := FileAccess.open(path, FileAccess.READ)
-	if not file or file.get_length() < 13 or file.get_length() > 512 * 1024:
-		return authored
-	if file.get_buffer(4).get_string_from_ascii() != "EVR1":
-		return authored
+	if not file or file.get_length() < 13 or file.get_length() > max_size:
+		return []
+	if file.get_buffer(4).get_string_from_ascii() != magic:
+		return []
 	var count := file.get_32()
 	var length := file.get_32()
-	if count < 1 or count > LIMIT or length < count * 10 or length > count * (9 + STRIDE * STRIDE):
-		return authored
+	if count < 1 or count > LIMIT or length < count * 10 or length > max_size:
+		return []
 	var data := file.get_buffer(file.get_length() - 12).decompress(length, FileAccess.COMPRESSION_DEFLATE)
 	if data.size() != length:
-		return authored
-	var atlas := Image.create(STRIDE * ACROSS, STRIDE * ceili(float(count) / ACROSS), false, Image.FORMAT_R8)
+		return []
+	var reader := preload("res://scenes/dev/evergreen/evergreen_tile.gd").new()
+	if extended:
+		reader.prepare(65536)
 	var rooms: Array[Region] = []
 	var cursor := 0
 	for i in count:
 		if cursor + 9 > length:
-			return authored
+			return []
 		var x := data.decode_s16(cursor)
 		var z := data.decode_s16(cursor + 2)
 		var w := int(data[cursor + 4])
@@ -62,17 +68,17 @@ func load_district(path: String, materials: Array, authored: Array[Region]) -> A
 		var lid := int(data[cursor + 7])
 		var top := int(data[cursor + 8])
 		cursor += 9
-		if w < 3 or d < 3 or w > STRIDE or d > STRIDE or cursor + w * d > length or lid < base + 2 or top <= lid:
-			return authored
+		if w < 3 or d < 3 or w > STRIDE or d > depth or cursor + w * d > length or lid < base + 2 or top <= lid:
+			return []
 		var mask := data.slice(cursor, cursor + w * d)
 		cursor += w * d
 		var indoor := false
 		for b in mask:
 			if (b & 127) > top - base or (b >= 128 and (b & 127) < 2):
-				return authored
+				return []
 			indoor = indoor or b >= 128
 		if not indoor:
-			return authored
+			return []
 		var room = get_script().new()
 		room.interior = AABB(Vector3(x, base, z), Vector3(w, lid - base, d))
 		room.cover = AABB(Vector3(x, lid, z), Vector3(w, top - lid, d))
@@ -80,13 +86,45 @@ func load_district(path: String, materials: Array, authored: Array[Region]) -> A
 		room.exterior_wall_width = 1.
 		room.exterior_sightline = 0.
 		room._mask = mask
-		@warning_ignore("integer_division")
-		var offset := Vector2i(i % ACROSS, i / ACROSS) * STRIDE
-		room._offset = offset
-		atlas.blit_rect(Image.create_from_data(w, d, false, Image.FORMAT_R8, mask), Rect2i(0, 0, w, d), offset)
+		if extended:
+			if cursor + 4 > length:
+				return []
+			var n := data.decode_u32(cursor)
+			cursor += 4
+			if n < 4 or n > 65536 or n % 4 != 0 or cursor + n * 24 > length:
+				return []
+			var batch := reader._batch(data, cursor, n)
+			cursor += n * 24
+			room.cap_mesh = ArrayMesh.new()
+			room.cap_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, batch)
 		rooms.append(room)
 	if cursor != length:
+		return []
+	return rooms
+
+
+func load_district(path: String, materials: Array, authored: Array[Region], extended_path := "") -> Array[Region]:
+	var rooms := _parse(path, false)
+	var district_size := rooms.size()
+	if not extended_path.is_empty():
+		rooms.append_array(_parse(extended_path, true))
+	if rooms.is_empty():
 		return authored
+	var short_height := STRIDE * ceili(float(district_size) / ACROSS)
+	var tall_height := 2 * STRIDE * ceili(float(rooms.size() - district_size) / ACROSS)
+	var atlas := Image.create(STRIDE * ACROSS, short_height + tall_height, false, Image.FORMAT_R8)
+	for i in rooms.size():
+		var room = rooms[i]
+		var size := Vector2i(room.cover.size.x, room.cover.size.z)
+		var tall := i >= district_size
+		var index := i - district_size if tall else i
+		@warning_ignore("integer_division")
+		var offset := Vector2i(index % ACROSS, index / ACROSS) * STRIDE
+		if tall:
+			offset.y = short_height + 2 * offset.y
+		room._offset = offset
+		var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_R8, room._mask)
+		atlas.blit_rect(image, Rect2i(Vector2i.ZERO, size), offset)
 	var texture := ImageTexture.create_from_image(atlas)
 	for material in materials:
 		material.set_shader_parameter("roof_columns", texture)

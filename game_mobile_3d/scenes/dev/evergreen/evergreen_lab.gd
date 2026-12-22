@@ -66,6 +66,7 @@ class LoadJob:
 				meadow = layout.undergrowth(roots, key)
 
 var _root: String
+var _caps: Dictionary[Resource, MeshInstance3D] = {}
 var _lamps := preload("res://scenes/dev/evergreen/evergreen_lights.gd").new()
 var _openings := WorldGeometry.new()
 var _cue := Canopy.new()
@@ -182,7 +183,20 @@ func _open_archive() -> bool:
 		else:
 			push_warning("Evergreen: dùng cỏ Minecraft vì thiếu dữ liệu cỏ Forest hoặc UV.")
 	var plans := preload("res://scenes/dev/evergreen/evergreen_roof.gd").new()
-	_openings.roof_regions = plans.load_district(_root.path_join("roofs.evr"), _materials, host.roof_reveal_regions)
+	_openings.roof_regions = plans.load_district(_root.path_join("roofs.evr"), _materials,
+			host.roof_reveal_regions, _root.path_join("estate.evr"))
+	for room in _openings.roof_regions:
+		if room is preload("res://scenes/dev/evergreen/evergreen_roof.gd") and room.cap_mesh:
+			var patch := MeshInstance3D.new()
+			var cover := ShaderMaterial.new()
+			cover.shader = preload("res://scenes/dev/evergreen/evergreen_caps.gdshader")
+			cover.set_shader_parameter("atlas", texture)
+			patch.mesh = room.cap_mesh
+			patch.material_override = cover
+			patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			patch.hide()
+			add_child(patch)
+			_caps[room] = patch
 	_setup_trails(tiles)
 	_reader.prepare(largest)
 	if _grass.planting:
@@ -468,6 +482,14 @@ func _process(delta: float) -> void:
 		return
 	_openings.update_cutaway(host.player.global_position, host.camera.global_position, playing,
 			1.0, delta, not host.player.is_on_floor(), host.camera.global_basis.z)
+	for room in _caps:
+		var cap := _caps[room]
+		var slot := _openings._sections.find(room)
+		cap.visible = playing and slot >= 0
+		if cap.visible:
+			var amount: float = _openings._coverage[slot]
+			amount = lerpf(amount, smoothstep(.18, .56, amount), smoothstep(.7, 1., indoor_weight()))
+			cap.material_override.set_shader_parameter("coverage", amount)
 	var outdoors := indoor_weight() < .999
 	var enabled := _cue.update_view(host, _live, playing and outdoors)
 	_materials[0].set_shader_parameter("canopy_cue", enabled)
