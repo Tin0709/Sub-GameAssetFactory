@@ -243,6 +243,7 @@ func check_canopy_tint(world: Node) -> void:
 	check(day != null and day.editable and day.value == 1., "Daylight cue enabled")
 	if day == null: return
 	s.set_hour(7.)
+	world.sync_canopy_player_cue()
 	var opening := Vector2(cue.opacity_weight, world.grove.player_cue_weight)
 	day.drag_started.emit()
 	day.value = .5
