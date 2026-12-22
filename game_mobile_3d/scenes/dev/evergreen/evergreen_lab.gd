@@ -843,7 +843,7 @@ func _setup_hud() -> void:
 	var controls := PanelContainer.new()
 	_style_box(controls, 14)
 	_badges.add_child(controls)
-	controls.add_child(_label("F4   Nhân vật     ·     M   Bản đồ     ·     0–9, I, P, V, N, B, J, U, X, T, C   Điểm đến     ·     WASD   Bay     ·     Q / E   Hạ / nâng     ·     Giữ chuột phải   Xoay     ·     Shift   Nhanh     ·     H   Ẩn", 14, Color("#e2eeeb")))
+	controls.add_child(_label("F4   Nhân vật     ·     M   Bản đồ     ·     0–9, I, P, V, N, B, J, U, X, T, C, Z   Điểm đến     ·     WASD   Bay     ·     Q / E   Hạ / nâng     ·     Giữ chuột phải   Xoay     ·     Shift   Nhanh     ·     H   Ẩn", 14, Color("#e2eeeb")))
 	controls.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	controls.position.y -= 16
 	_hud.add_child(_map_panel)
