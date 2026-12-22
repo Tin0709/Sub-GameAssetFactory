@@ -16,6 +16,23 @@ from evergreen_roofs import volume
 from evergreen_sections import close_faces
 
 
+def lining(packed, record, pad, finish):
+    """A display-only floor over bare foundation revealed behind the sets."""
+    count, = struct.unpack_from('<I', packed)
+    j, i = np.nonzero(pad)
+    _, normal, _, quad = next(face for face in finish if face[0] == 1)
+    v = np.tile(quad, (len(j),1,1))
+    v[:,:,0] += (i + record[0])[:,None]
+    v[:,:,1] += record[4] - 1 + .016
+    v[:,:,2] += (j + record[1])[:,None]
+    v[:,:,4] *= -1
+    v = v.reshape(-1,5).astype('<f4')
+    uv, colors = 4+count*12, 4+count*20
+    return (struct.pack('<I', count + len(v)) + packed[4:uv] + v[:,:3].tobytes()
+            + packed[uv:colors] + v[:,3:].tobytes() + packed[colors:]
+            + bytes([172,176,184,normal])*len(v))
+
+
 def market(root, names, solid, models):
     # Include the raised sign above the pavement, the stepped fascia and
     # rear service wing. Only the enclosed side of the doors grants entry.
@@ -50,6 +67,16 @@ def market(root, names, solid, models):
     for h in range(base+1, base+4):
         connected &= cells[h] != 0
         first[connected] = h+1
+    # The brick returns and the ladder are not full cubes. Cut these
+    # with the jambs instead of leaving narrow strips up to the ceiling.
+    slim = np.char.endswith(wall_names, '_wall') | np.isin(wall_names, ['iron_bars','ladder'])
+    first[inside & slim] = base+1
+    first[inside & (first == base+4) & ~wall] = base+2
+    # The ground below the outer shell used to be hidden by masonry.
+    # Keep the original road, threshold, yard and interior tiles intact.
+    foundation = np.isin(np.array(names)[cells[base-1]], ['grass_block','dirt'])
+    pad = foundation & (inside | ((xx >= 1229) & (xx <= 1314) & (zz >= 614) & (zz <= 692)))
+    pad &= ~solid[cells[base]] | (first == base)
     # Full leaves are tagged separately for view-dependent fading.
     door &= inside
     first[door] = base+2
@@ -62,6 +89,7 @@ def market(root, names, solid, models):
     fields = np.stack([mask,tags], axis=-1).astype('u1')
     faces = close_faces(record, cells, first, wall, solid, models,
                         names.index('white_concrete'), np.zeros_like(mask), ())
+    faces = lining(faces, record, pad, models[names.index('gray_concrete')])
     print('Market', int(inside.sum()), 'interior cells,', int(wall.sum()), 'walls,',
           int(door.sum()), 'doors,', struct.unpack_from('<I', faces)[0], 'vertices')
     return struct.pack('<hhBBBBB', *record) + fields.tobytes() + faces
