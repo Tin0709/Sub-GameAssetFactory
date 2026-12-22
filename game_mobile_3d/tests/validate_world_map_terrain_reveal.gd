@@ -72,6 +72,21 @@ func check_overhang(failures: Array[String]) -> void:
 	arbor.cover.position.z = 3.
 	if grid.cutaway_visibility(feet, view) != 0.:
 		failures.append("House opened an unrelated ledge in the street")
+	# A blade projects onto the jamb one column away from the body.
+	grid._occupied_halves.clear()
+	grid._occupied_halves[Vector3i(1, 4, 2)] = true
+	var tip := Vector3(1.5, .75, .5)
+	if grid.cutaway_visibility(feet, view, Vector3.ZERO, tip) != 0.:
+		failures.append("Gear probe escaped the declared shell")
+	arbor.interior.position.z = 2.
+	arbor.cover.position.z = 2.
+	if grid.cutaway_visibility(feet, view) != 0. or grid.cutaway_visibility(feet, view, Vector3.ZERO, tip) != 1.:
+		failures.append("Jamb should fade only while obstructing held gear")
+	if grid.cutaway_visibility(feet, view, Vector3.ZERO, tip + Vector3.BACK * 2.) != 0.:
+		failures.append("Gear probe faded a wall behind the blade")
+	arbor.exterior_sightline = 0.
+	if grid.cutaway_visibility(feet, view, Vector3.ZERO, tip) != 0.:
+		failures.append("Gear probe ignored disabled exterior sightlines")
 	grid._occupied_halves.clear()
 	grid.roof_regions.clear()
 	var bounce := preload("res://scripts/world_map_actor_ground_light.gd").new()
