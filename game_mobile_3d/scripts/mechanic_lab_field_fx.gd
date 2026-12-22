@@ -547,6 +547,8 @@ func _crosses_fixture(start: Vector3, end: Vector3) -> bool:
 func _advance(item: Fleck, delta: float) -> void:
 	# Integrate from the launch velocity so the free-flight arc stays
 	# consistent across physics rates. Sweep to that endpoint as usual.
+	var initial_y := item.velocity.y
+	var remaining := 0.0
 	var next := item.position + item.velocity * delta
 	next.y -= 0.5 * CASING_GRAVITY * delta * delta
 	item.velocity.y -= CASING_GRAVITY * delta
@@ -561,13 +563,21 @@ func _advance(item: Fleck, delta: float) -> void:
 		var hit := get_world_3d().direct_space_state.intersect_ray(_collision_ray)
 		if not hit.is_empty():
 			next = hit.position + hit.normal * 0.035
+			if hit.normal.y > 0.9999:
+				# Keep the ray's confirmed contact on finite platforms. Its
+				# height gives the ballistic impact time before the offset.
+				remaining = _after_contact(delta, initial_y, item.position.y - hit.position.y)
+				item.velocity.y += CASING_GRAVITY * remaining
 			item.velocity = item.velocity.bounce(hit.normal) * 0.26
 			# Only a supporting face can settle the shell. Side impacts
 			# deflect it even when two walls are reached in rapid succession.
 			if hit.normal.y > 0.7:
 				item.bounce += 1
 	elif next.y <= item.floor_y and item.velocity.y < 0.0:
+		remaining = _after_contact(delta, initial_y, item.position.y - item.floor_y)
+		next -= item.velocity * remaining
 		next.y = item.floor_y
+		item.velocity.y += CASING_GRAVITY * remaining
 		item.velocity = item.velocity.bounce(Vector3.UP) * 0.26
 		item.bounce += 1
 	if item.bounce == 1 and item.generation >= 0:
@@ -576,3 +586,12 @@ func _advance(item: Fleck, delta: float) -> void:
 	item.position = next
 	if item.bounce >= 2:
 		item.rotation = PI * 0.5
+	elif remaining > 0.0:
+		# Only the first supporting hit can reach here. Sweep the rebound
+		# against nearby cover too, without counting its spin twice.
+		item.rotation -= item.spin * remaining
+		_advance(item, remaining)
+
+static func _after_contact(delta: float, initial_y: float, height: float) -> float:
+	var impact_speed := sqrt(maxf(0.0, initial_y * initial_y + 2.0 * CASING_GRAVITY * height))
+	return clampf(delta - (initial_y + impact_speed) / CASING_GRAVITY, 0.0, delta)
