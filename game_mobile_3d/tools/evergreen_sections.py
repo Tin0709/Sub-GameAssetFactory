@@ -84,7 +84,11 @@ def section(rec, mask, blocks, manor):
     revised = np.where(first < top, first-base+1, 0).astype('u1') | (mask & 192)
     assert np.array_equal(revised >= 128, inside)
     assert not (inside & ((revised & 63) < 2)).any()
-    return first, revised, wall
+    # EVR3 pairs each height with a semantic tag. 1/2 are wall/door,
+    # 3/4 their raised-floor counterparts. Never infer a door from height.
+    tags = np.where(wall, 1, np.where(door, 2, 0))
+    tags += (tags > 0) * (floor-base) * 2
+    return first, np.stack([revised, tags], axis=-1).astype('u1'), wall
 
 
 def close_faces(rec, cells, first, wall, solid, models, finish):
@@ -142,7 +146,7 @@ def build(root, output):
     if not count or len(records) > 4194304:
         raise ValueError('Unexpected plan size')
     tmp = output.with_suffix('.evr.tmp')
-    tmp.write_bytes(struct.pack('<4sII',b'EVR2',count,len(records)) + zlib.compress(records,9))
+    tmp.write_bytes(struct.pack('<4sII',b'EVR3',count,len(records)) + zlib.compress(records,9))
     tmp.replace(output)
     print(count, 'floors,', walls, 'partition tops,', len(records), 'raw,', output.stat().st_size, 'bytes')
 

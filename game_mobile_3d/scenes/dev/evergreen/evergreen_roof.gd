@@ -6,6 +6,7 @@ const STRIDE := 48
 const ACROSS := 8
 const LIMIT := 128
 var _mask: PackedByteArray
+var _section_data: PackedByteArray
 var _offset: Vector2i
 var cap_mesh: ArrayMesh
 
@@ -34,8 +35,10 @@ func wall_mask() -> Vector4:
 	return Vector4(_offset.x, _offset.y, -cover.size.x, -cover.size.z)
 
 
-func _parse(path: String, extended: bool) -> Array[Region]:
+func _parse(path: String, extended: bool, sections := false) -> Array[Region]:
 	var magic := "EVR2" if extended else "EVR1"
+	if sections:
+		magic = "EVR3"
 	var depth := STRIDE * 2 if extended else STRIDE
 	var max_size := 4194304 if extended else 512 * 1024
 	if not FileAccess.file_exists(path):
@@ -70,8 +73,22 @@ func _parse(path: String, extended: bool) -> Array[Region]:
 		cursor += 9
 		if w < 3 or d < 3 or w > STRIDE or d > depth or cursor + w * d > length or lid < base + 2 or top <= lid:
 			return []
-		var mask := data.slice(cursor, cursor + w * d)
-		cursor += w * d
+		var room = get_script().new()
+		var mask: PackedByteArray
+		if sections:
+			if cursor + 2 * w * d > length:
+				return []
+			room._section_data = data.slice(cursor, cursor + 2 * w * d)
+			mask.resize(w * d)
+			for j in mask.size():
+				mask[j] = data[cursor + j * 2]
+				var tag := int(data[cursor + j * 2 + 1])
+				if tag > 4 or (tag > 0 and mask[j] < 128):
+					return []
+			cursor += 2 * w * d
+		else:
+			mask = data.slice(cursor, cursor + w * d)
+			cursor += w * d
 		var indoor := false
 		for b in mask:
 			var code := int(b) & 63
@@ -80,7 +97,6 @@ func _parse(path: String, extended: bool) -> Array[Region]:
 			indoor = indoor or b >= 128
 		if not indoor:
 			return []
-		var room = get_script().new()
 		room.interior = AABB(Vector3(x, base, z), Vector3(w, lid - base, d))
 		room.cover = AABB(Vector3(x, lid, z), Vector3(w, top - lid, d))
 		room.reveal_whole_section = true
@@ -146,14 +162,14 @@ func load_district(path: String, materials: Array, authored: Array[Region], exte
 func load_sections(path: String, regions: Array[Region], original: Texture2D, meshes: Dictionary) -> Texture2D:
 	if not original:
 		return null
-	var revised := _parse(path, true)
+	var revised := _parse(path, true, true)
 	var floors: Array[Region] = []
 	for region in regions:
 		if region.get_script() == get_script():
 			floors.append(region)
 	if revised.is_empty() or revised.size() != floors.size():
 		return null
-	var atlas := Image.create(original.get_width(), original.get_height(), false, Image.FORMAT_R8)
+	var atlas := Image.create(original.get_width(), original.get_height(), false, Image.FORMAT_RG8)
 	var verified := {}
 	for i in floors.size():
 		var source = floors[i]
@@ -165,7 +181,7 @@ func load_sections(path: String, regions: Array[Region], original: Texture2D, me
 			if (mask[j] & 192) != (source._mask[j] & 192):
 				return null
 		var size := Vector2i(source.cover.size.x, source.cover.size.z)
-		var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_R8, mask)
+		var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RG8, replacement._section_data)
 		atlas.blit_rect(image, Rect2i(Vector2i.ZERO, size), source._offset)
 		verified[source] = replacement.cap_mesh
 	meshes.assign(verified)
