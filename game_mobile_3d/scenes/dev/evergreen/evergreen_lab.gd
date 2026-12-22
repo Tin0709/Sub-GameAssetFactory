@@ -51,6 +51,7 @@ var _restore_layers: Array[CanvasLayer] = []
 @onready var host := get_parent()
 
 class LoadJob:
+	var tags := PackedInt64Array()
 	var task_id := -1
 	var batches: Array
 	var groups: Array
@@ -59,7 +60,7 @@ class LoadJob:
 	var meadow := PackedFloat32Array()
 	func decode(reader: RefCounted, path: String, key: Vector2i, layout: RefCounted, leaves: Dictionary) -> void:
 		var roots := PackedByteArray()
-		batches = reader.read_tile(path, fixtures, roots)
+		batches = reader.read_tile(path, fixtures, roots, tags)
 		if not batches.is_empty():
 			canopy = Canopy.heights(batches[0], leaves)
 		if layout and not batches.is_empty():
@@ -67,6 +68,7 @@ class LoadJob:
 			if not roots.is_empty():
 				meadow = layout.undergrowth(roots, key)
 
+var doors := preload("res://scenes/dev/evergreen/evergreen_doors.gd").new()
 var _root: String
 var _caps: Dictionary[Resource, MeshInstance3D] = {}
 var _lamps := preload("res://scenes/dev/evergreen/evergreen_lights.gd").new()
@@ -129,6 +131,7 @@ func _ready() -> void:
 		set_process(false)
 		set_process_unhandled_input(false)
 		return
+	doors.load_index(_root.path_join("doors.evd"))
 	_setup_hud()
 	_hud.layer = 20
 	_badges.hide()
@@ -390,6 +393,7 @@ func _schedule() -> void:
 	_pending.clear()
 	for key: Vector2i in _live.keys():
 		if _distance_sq(key) > (90.0 * 90.0 if playing else KEEP_RADIUS * KEEP_RADIUS):
+			doors.retire(key)
 			_live[key].queue_free()
 			_lamps.retire(key)
 			_live.erase(key)
@@ -418,7 +422,7 @@ func _stream() -> void:
 			_failed[key] = true
 			push_error("Evergreen tile missing or damaged %s" % key)
 		else:
-			_attach(key, job.batches, job.groups, job.canopy, job.meadow)
+			_attach(key, job.batches, job.groups, job.canopy, job.meadow, job.tags[0] if not job.tags.is_empty() else -1)
 			_lamps.register(key, job.fixtures)
 		if Time.get_ticks_usec() >= limit:
 			break
@@ -430,7 +434,7 @@ func _stream() -> void:
 		_jobs[key] = job
 
 
-func _attach(key: Vector2i, batches: Array, groups: Array, canopy: PackedFloat32Array, meadow: PackedFloat32Array) -> void:
+func _attach(key: Vector2i, batches: Array, groups: Array, canopy: PackedFloat32Array, meadow: PackedFloat32Array, tag: int = -1) -> void:
 	var mesh := ArrayMesh.new()
 	for i in range(batches.size()):
 		if batches[i].is_empty():
@@ -445,6 +449,7 @@ func _attach(key: Vector2i, batches: Array, groups: Array, canopy: PackedFloat32
 	chunk.set_meta(&"canopy", canopy)
 	add_child(chunk)
 	_grass.attach(chunk, groups, meadow)
+	doors.attach(key, chunk, batches[0], tag)
 	_live[key] = chunk
 
 
@@ -600,6 +605,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not visible:
 			return
 		match event.keycode:
+			KEY_E:
+				if not playing or _map_panel.visible or event.shift_pressed or not doors._nearby:
+					return
+				doors.request()
 			KEY_G:
 				# Pass plain G through to the existing vegetation control.
 				if not event.shift_pressed or not playing or _map_panel.visible or not _ground_ready:

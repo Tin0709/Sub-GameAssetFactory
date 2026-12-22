@@ -111,7 +111,7 @@ func prepare(largest_surface: int) -> void:
 		j += 6
 
 
-func read_tile(path: String, fixtures: Array[Vector4] = [], roots: PackedByteArray = PackedByteArray()) -> Array:
+func read_tile(path: String, fixtures: Array[Vector4] = [], roots: PackedByteArray = PackedByteArray(), tags: PackedInt64Array = PackedInt64Array()) -> Array:
 	roots.clear()
 	var data := FileAccess.get_file_as_bytes(path)
 	if data.size() < 13 or data.decode_u32(0) != 0x31475645:
@@ -131,6 +131,7 @@ func read_tile(path: String, fixtures: Array[Vector4] = [], roots: PackedByteArr
 		if parts.size() == 2:
 			var key := Vector2i(parts[0].to_int(), parts[1].to_int())
 			var tag := data.decode_u32(data.size() - 4)
+			tags.append(tag)
 			var shelter: PackedByteArray = _sheltered.get(key, PackedByteArray())
 			if not shelter.is_empty() and shelter.decode_u32(0) == tag:
 				_mark_shelter(opaque, shelter)

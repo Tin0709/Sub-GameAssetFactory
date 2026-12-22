@@ -57,6 +57,12 @@ func _ready() -> void:
 		showcase.set_lab_weather_profile(climate.overcast)
 		_cloud_target = climate.start_overcast
 	_setup_travel_controls()
+	var interact := _travel_button("", map_view.doors.request)
+	interact.custom_minimum_size = Vector2(152, 40)
+	$HUD.add_child(interact)
+	interact.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	interact.position.y -= 112
+	map_view.doors.setup(interact)
 	var contact := preload("res://scenes/dev/evergreen/evergreen_contact.gd").new()
 	contact.name = "FootContact"
 	add_child(contact)
@@ -234,6 +240,7 @@ func toggle_arena() -> void:
 	else:
 		if player.is_on_floor():
 			_checkpoint = player.global_position
+		map_view.doors.reset()
 		terrain.clear()
 		$Zombies.set_lab_spawn_obstacles($ArenaFixtures.active_bounds(), $ArenaFixtures.get_children())
 		$HUD/Controls.text = $HUD/Controls.text.replace("về điểm đến", "về giữa")
@@ -264,6 +271,7 @@ func travel(hint: Vector3) -> bool:
 func reset_player() -> void:
 	super.reset_player()
 	if on_map:
+		map_view.doors.reset()
 		terrain.follow(_checkpoint)
 		player.position = _checkpoint
 		player.reset_physics_interpolation()
@@ -281,6 +289,7 @@ func _physics_process(delta: float) -> void:
 		if p.x < -384 or p.z < -448 or p.x >= 2464 or p.z >= 2295:
 			reset_player()
 		terrain.follow(player.global_position)
+		map_view.doors.update(terrain, player.global_position, delta)
 		# Keep the surrounding scenery intact until something crosses the
 		# orthographic line of sight. Probe both the head and the torso.
 		var space := get_world_3d().direct_space_state

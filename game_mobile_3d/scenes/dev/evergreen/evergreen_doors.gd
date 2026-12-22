@@ -21,7 +21,11 @@ class Leaf:
 
 	func pose(t: float) -> Transform3D:
 		var spin := Basis(Vector3.UP, angle * smoothstep(0., 1., t))
-		return Transform3D(spin, pivot + spin * (center - pivot))
+		# Keep the moving panel inside its original one-block bay. A
+		# centre-line hinge alone swings the square corner into the jamb.
+		var inset := HALF * (absf(spin.x.x) + absf(spin.x.z) - 1.)
+		var away := (Vector3(at) + Vector3(.5, 1., .5) - pivot).sign()
+		return Transform3D(spin, pivot + spin * (center - pivot) + away * inset)
 
 	func place(t: float) -> void:
 		fraction = t
@@ -48,7 +52,7 @@ class Leaf:
 	func restore() -> void:
 		place(0.)
 		if is_instance_valid(panel):
-			var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX].duplicate()
 			var offset := center - sector.global_position
 			for i in positions.size():
 				positions[i] += offset
@@ -120,7 +124,6 @@ func load_index(path: String) -> bool:
 func setup(button: Button) -> void:
 	_button = button
 	_button.focus_mode = Control.FOCUS_NONE
-	_button.pressed.connect(request)
 	_button.hide()
 
 
