@@ -285,8 +285,8 @@ class ImportWorldMapTests(unittest.TestCase):
                 directory.mkdir()
                 data = {"source_bounds": {"min": [-8, 0, 9], "max": [20, 8, 16]}, "offset": [2, -1, -10],
                         "cells": [[-6, 3, 10, 0], [-5, 4, 11, 0]], "palette": [{"category": "leaf"}],
-                        "border": {}, "source_sha256": "fixture"}
-                return data, {"counts_by_kind": {}, "expected_terrain_faces": {"area_m2": 0}}
+                        "border": {"source_min": [-8, 0, 9], "source_max": [20, 8, 16]}, "source_sha256": "fixture"}
+                return data, {"counts_by_kind": {}, "expected_terrain_faces": {"area_m2": 0}, "centre_ground_candidates": []}
 
             with patch.object(importer, "GODOT_PROJECT", project), patch.object(importer, "require_portable_biome"), \
                     patch.object(importer, "import_source", stage), patch.object(sys, "argv", args), \
