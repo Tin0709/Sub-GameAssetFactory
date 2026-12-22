@@ -24,13 +24,14 @@ func _test_shift() -> void:
 		var velo := aim.normalized() * 6.
 		for tick in 70:
 			var pos := aim + velo * (tick - 45) / 60.
-			fixed.advance(1./60., pos, velo)
 			if tick == 45:
 				moving.move_origin(shift)
-				_check(moving.active.size() == fixed.active.size() - 1 or not moving.active.is_empty(), "Lost spring field")
+				_check(moving.active.size() == fixed.active.size() and not moving.active.is_empty(), "Lost spring field")
 				for j in moving.active:
 					var k: int = j + shift.x + shift.y * moving.size
-					_check(moving.pixels.decode_u32(j*4) == fixed.previous_pixels.decode_u32(k*4), "Motion rebase")
+					_check(moving.pixels.decode_u32(j*4) == fixed.pixels.decode_u32(k*4), "Motion rebase")
+					_check(moving.previous_pixels.decode_u32(j*4) == fixed.previous_pixels.decode_u32(k*4), "Previous rebase")
+			fixed.advance(1./60., pos, velo)
 			moving.advance(1./60., pos if tick < 45 else pos - aim, velo)
 			if tick >= 45:
 				var sample := Vector2(pos.x, pos.z) - delta.normalized() * .8
