@@ -1373,6 +1373,30 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D, lead := Vector3.ZERO) -
 		var origin := local_from_world * (chest + side * lateral + axis * .025)
 		if _terrain_on_ray((origin - _offset) * HALF_CELL_SCALE, ray, reach - .025):
 			covered += 1
+	# Outside a doorway the jamb can mask the legs even when the head
+	# clears the lintel. Probe only the part of the ray inside this house,
+	# above a one-block step. The shader still limits fading to the body.
+	if covered < REVEAL_SHOULDER_OFFSETS.size() and axis.y > .01 and not roof_regions.is_empty():
+		var shin := feet + Vector3.UP * .46
+		var limit := (camera.global_position - shin).dot(axis) - camera.near
+		var skip_step := .64 / axis.y
+		for room in roof_regions:
+			if room == null or not room.reveal_whole_section or not room.near_interior(feet, 5.):
+				continue
+			var gap := room.approach_distance(feet)
+			if gap <= 0. or gap >= 5. or limit <= skip_step:
+				continue
+			var shell := room.reveal_bounds()
+			for lateral: float in REVEAL_SHOULDER_OFFSETS:
+				var foot := shin + side * lateral
+				var a := foot + axis * skip_step
+				var b := foot + axis * limit
+				var entry = shell.intersects_segment(a, b)
+				if entry == null:
+					continue
+				var exit_point = shell.intersects_segment(b, a)
+				if exit_point != null and terrain_blocks_segment(entry, exit_point):
+					return 1.
 	# Under a leaf roof a tall sill can cover the entire lower body even
 	# when chest and eye rays clear it. Ignore low steps and open ground.
 	if covered == 0 and not roof_regions.is_empty() and axis.y > .01:
