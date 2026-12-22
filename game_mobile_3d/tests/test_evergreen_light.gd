@@ -44,6 +44,30 @@ func _run() -> void:
 		_check(is_equal_approx(sun.light_energy, clear), "Clear energy %s" % h)
 	lab._select_skin(4)
 	await _ticks(8)
+	var outfit = v._outfit
+	_check(outfit._last.is_zero_approx(), "No outdoor fill through a revealed roof")
+	_check(lab.travel(Vector3(1581, 10, 19)), "Shaded garden")
+	sky.set_hour(12.)
+	await _ticks(52)
+	_check(outfit._last.y > .1 and outfit._last_pool.is_zero_approx(), "Noon garden sky")
+	var wind: Vector4 = v._materials[0].get_shader_parameter("grain_wind")
+	_check(wind.w > 0. and is_equal_approx(Vector2(wind.x, wind.y).length(), 1.), "Missing crop wind direction")
+	await _key(KEY_G)
+	await _ticks(2)
+	_check(v._materials[0].get_shader_parameter("grain_wind") == Vector4.ZERO, "Vanilla crop fallback")
+	await _key(KEY_G)
+	lab._select_skin(0)
+	await _ticks(4)
+	_check(outfit._native.size() == 2, "Prototype body and face")
+	for id in [5, 6, 7, 8, 9, 10, 4]:
+		lab._select_skin(id)
+		await _ticks(4)
+		_check(outfit._rows.size() == (5 if id == 4 else 3), "Outfit surfaces %d" % id)
+		for row in outfit._rows:
+			var mat: ShaderMaterial = row[0].get_active_material(row[1])
+			_check(mat == row[3] and mat.get_shader_parameter("actor_shade_return").y > 0., "Missing response")
+			if row[1] == 0:
+				_check(mat.get_shader_parameter("survivor_response") == true, "Missing MRES")
 	for mesh in lab._custom_skins[4].meshes:
 		if mesh.visible:
 			_check((mesh.layers & lamps.SUBJECT) != 0, "Skin missing light layer " + str(mesh.name))
@@ -54,13 +78,17 @@ func _run() -> void:
 	await _key(KEY_F6)
 	await _ticks(155)
 	_check(is_equal_approx(sky.weather_weight(), 1.), "Not overcast")
+	_check(outfit._last.is_zero_approx() and outfit._last_pool.x > .10, "Night garden lamp")
+	var binding: Array = outfit._rows[0]
 	await _key(KEY_F7)
 	await _ticks(10)
 	_check(not lab.on_map and is_zero_approx(sky.weather_weight()), "Arena did not clear")
 	_check(lamps._active.is_empty() and not lamps._bounce.visible, "Arena fixture leak")
+	_check(binding[0].get_surface_override_material(binding[1]) == binding[2], "Lab outfit not restored")
 	await _key(KEY_F7)
 	await _ticks(10)
 	_check(lab.on_map and is_equal_approx(sky.weather_weight(), 1.), "Return to map")
+	_check(binding[0].get_active_material(binding[1]) == binding[3], "Map outfit not restored")
 	lab.travel(Vector3(1267, 10, 732))
 	await _ticks(65)
 	lab._spawn_zombie()
