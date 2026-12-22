@@ -227,7 +227,7 @@ func equip(label: String, point: Vector3) -> void:
 		_sound("put_away", point)
 	reset(false)
 	_selected = label
-	_audio.field_stone_active = label == "Copper" or label == "Moss"
+	_audio.field_stone_active = not label.is_empty()
 	mount.visible = not label.is_empty()
 	if label.is_empty():
 		return

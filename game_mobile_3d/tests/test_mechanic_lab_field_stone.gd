@@ -13,7 +13,7 @@ func run() -> void:
 	audio = lab._combat_audio
 	lab._set_combat_audio(true)
 	lab._select_arena_layout(1)
-	lab._select_weapon(lab.Weapon.COPPER)
+	lab._select_weapon(lab.Weapon.FLINT)
 	for frame in 6:
 		if not audio._stone_chips.is_empty():
 			break

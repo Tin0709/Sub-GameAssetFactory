@@ -1458,7 +1458,7 @@ func prepare_queued_samples() -> void:
 	if _mossy_task >= 0 and not mossy_loading():
 		_finish_mossy_task()
 	# Prioritize one take on entry to a stone arena. The other two wait
-	# for spare frames, and non-trial weapons never pay the decoding cost.
+	# for spare frames. Only prepare these while a firearm is equipped.
 	var need_chip := enabled and field_stone_active and _stone_chips.is_empty()
 	if enabled and field_stone_active and not _stone_sources.is_empty():
 		if need_chip or (_base_sample_jobs.is_empty() and _weapon_sample_jobs.is_empty()):
