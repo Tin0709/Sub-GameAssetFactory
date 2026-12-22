@@ -80,6 +80,9 @@ var _section_meshes: Dictionary[Resource, ArrayMesh] = {}
 var _drawn_caps: Array[MeshInstance3D] = []
 var _section_columns: Texture2D
 var _original_columns: Texture2D
+var _district: Array[FloorPlan.Region] = []
+var _expanded: Array[FloorPlan.Region] = []
+var _halls: Array[FloorPlan.Region] = []
 var tidy_rooms := true:
 	set(value):
 		tidy_rooms = value
@@ -208,12 +211,15 @@ func _open_archive() -> bool:
 	var plans := FloorPlan.new()
 	_openings.roof_regions = plans.load_district(_root.path_join("roofs.evr"), _materials,
 			host.roof_reveal_regions, _root.path_join("estate.evr"))
-	doors.rooms = _openings.roof_regions
+	_district = _openings.roof_regions
+	doors.rooms = _district
 	_original_columns = _materials[0].get_shader_parameter("roof_columns")
 	_section_columns = plans.load_sections(_root.path_join("sections.evr"),
 			_openings.roof_regions, _original_columns, _section_meshes)
+	_section_columns = plans.load_halls(_root.path_join("halls.evr"), _district,
+			_section_columns if _section_columns else _original_columns, _expanded, _halls)
 	_bind_sections()
-	for room in _openings.roof_regions:
+	for room in _district:
 		if room is FloorPlan and room.cap_mesh:
 			_cap_for(room, room.cap_mesh)
 	_setup_trails(tiles)
@@ -501,11 +507,18 @@ func indoor_weight() -> float:
 	return minf(1., _openings._roof_weight + _openings._outgoing_weight)
 
 
-
 func _bind_sections() -> void:
 	if not _original_columns:
 		return
-	var use_sections := tidy_rooms and _section_columns != null
+	var use_sections := tidy_rooms and _section_columns != null and _section_columns != _original_columns
+	if not _halls.is_empty():
+		var rooms := _expanded if use_sections else _district
+		if not is_same(rooms, _openings.roof_regions):
+			_openings.roof_regions = rooms
+			doors.rooms = rooms
+			# An outgoing large slot would now address beyond the old atlas.
+			if _openings._roof in _halls or _openings._outgoing_roof in _halls:
+				_openings.update_cutaway(Vector3.ZERO, Vector3.ZERO, false, 1., 0.)
 	for material in _materials:
 		material.set_shader_parameter("tidy_sections", use_sections)
 		material.set_shader_parameter("roof_columns", _section_columns if use_sections else _original_columns)

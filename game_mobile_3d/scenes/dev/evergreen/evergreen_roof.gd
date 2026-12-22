@@ -35,11 +35,12 @@ func wall_mask() -> Vector4:
 	return Vector4(_offset.x, _offset.y, -cover.size.x, -cover.size.z)
 
 
-func _parse(path: String, extended: bool, sections := false) -> Array[Region]:
+func _parse(path: String, extended: bool, sections := false, large := false) -> Array[Region]:
 	var magic := "EVR2" if extended else "EVR1"
 	if sections:
 		magic = "EVR3"
-	var depth := STRIDE * 2 if extended else STRIDE
+	var width := 192 if large else STRIDE
+	var depth := width if large else (STRIDE * 2 if extended else STRIDE)
 	var max_size := 4194304 if extended else 512 * 1024
 	if not FileAccess.file_exists(path):
 		return []
@@ -71,7 +72,7 @@ func _parse(path: String, extended: bool, sections := false) -> Array[Region]:
 		var lid := int(data[cursor + 7])
 		var top := int(data[cursor + 8])
 		cursor += 9
-		if w < 3 or d < 3 or w > STRIDE or d > depth or cursor + w * d > length or lid < base + 2 or top <= lid:
+		if w < 3 or d < 3 or w > width or d > depth or cursor + w * d > length or lid < base + 2 or top <= lid:
 			return []
 		var room = get_script().new()
 		var mask: PackedByteArray
@@ -185,4 +186,43 @@ func load_sections(path: String, regions: Array[Region], original: Texture2D, me
 		atlas.blit_rect(image, Rect2i(Vector2i.ZERO, size), source._offset)
 		verified[source] = replacement.cap_mesh
 	meshes.assign(verified)
+	return ImageTexture.create_from_image(atlas)
+
+
+# Large floor plans live below the housing atlas. Keep the original rooms
+# for comparison, and never add a second contact for the same building.
+func load_halls(path: String, district: Array[Region], existing: Texture2D,
+		expanded: Array[Region], halls: Array[Region]) -> Texture2D:
+	if not existing:
+		return existing
+	var extra := _parse(path, true, true, true)
+	if extra.is_empty():
+		return existing
+	var combined := district.duplicate()
+	var height := existing.get_height()
+	for hall in extra:
+		var rect := hall.interior
+		if rect.size.x > existing.get_width() or rect.size.z + height > 2048:
+			return existing
+		for i in range(combined.size()-1, -1, -1):
+			var other := combined[i] as Region
+			if not other.interior.intersects(rect):
+				continue
+			if other.get_script() == get_script() or not rect.encloses(other.interior):
+				return existing
+			combined.remove_at(i)
+		hall._offset = Vector2i(0, height)
+		height += int(rect.size.z)
+		combined.append(hall)
+	var atlas := Image.create(existing.get_width(), height, false, Image.FORMAT_RG8)
+	var source := existing.get_image()
+	if source.get_format() != Image.FORMAT_RG8:
+		source.convert(Image.FORMAT_RG8)
+	atlas.blit_rect(source, Rect2i(Vector2i.ZERO, source.get_size()), Vector2i.ZERO)
+	for hall in extra:
+		var size := Vector2i(hall.cover.size.x, hall.cover.size.z)
+		var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RG8, hall._section_data)
+		atlas.blit_rect(image, Rect2i(Vector2i.ZERO, size), hall._offset)
+	expanded.assign(combined)
+	halls.assign(extra)
 	return ImageTexture.create_from_image(atlas)

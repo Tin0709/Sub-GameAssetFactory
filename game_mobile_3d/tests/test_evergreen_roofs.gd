@@ -37,6 +37,9 @@ func _run() -> void:
 	for room in viewer.roof_regions:
 		if not room is Plan:
 			continue
+		if room in v._halls:
+			_check(room.cap_mesh.get_surface_count() == 1 and room.cover.size.x > Plan.STRIDE, "Hall plan")
+			continue
 		if room.cap_mesh:
 			manor += 1
 			_check(room.cap_mesh.get_surface_count() == 1 and v._caps.has(room), "Missing cut surface")
