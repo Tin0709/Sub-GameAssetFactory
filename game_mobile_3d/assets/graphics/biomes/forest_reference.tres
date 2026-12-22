@@ -300,6 +300,7 @@ canopy_cue_transition = 1.0
 canopy_cue_response = Vector2(3.4, 0)
 canopy_cue_lift_by_hour = SubResource("CanopyCueLift")
 trunk_reveal = 1.0
+cue_leaf_fill = 1.0
 canopy_cue_shape_by_hour = SubResource("CanopyCueShape")
 canopy_cue_tint = Vector3(1.83, 1.16, 0.75)
 canopy_cue_tint_by_hour = SubResource("CanopyCueTint")

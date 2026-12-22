@@ -107,6 +107,8 @@ var _mist_strength := -1.0
 var _trunks: Array[StaticBody3D] = []
 var source_oaks := false
 var _source_atlas: ImageTexture
+var _oak_leaf_mips: ImageTexture
+var cue_leaf_fill := 0.
 var _source_leaf_weights: ImageTexture
 var _source_leaf_mesh: Mesh
 var _source_leaf_hue := 0.
@@ -176,6 +178,11 @@ func _build_source_oaks(level: Node3D) -> bool:
 	var image := Image.load_from_file(atlas_path)
 	if image == null or image.is_empty(): return false
 	_source_atlas = ImageTexture.create_from_image(image)
+	if RenderingServer.get_rendering_device() != null and image.get_width() % 2 == 0:
+		var leaves := image.get_region(Rect2i(0, 0, image.get_width() / 2, image.get_height()))
+		leaves.fix_alpha_edges()
+		if leaves.generate_mipmaps() == OK:
+			_oak_leaf_mips = ImageTexture.create_from_image(leaves)
 	_load_source_crown_wind(root)
 	var assets: Array[Node3D] = []
 	for row: Variant in meshes:
@@ -461,6 +468,9 @@ func _checked_source_path(root: String, row: Variant, extension: String) -> Stri
 func _bind_source_atlas(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("use_source_atlas", true)
 	material.set_shader_parameter("source_atlas", _source_atlas)
+	if material == _canopy_appearance and _oak_leaf_mips != null:
+		# Reuse the leaf-only sampler slot on oak variants.
+		material.set_shader_parameter("spruce_leaf_mips", _oak_leaf_mips)
 	if _source_crown_pattern != null:
 		material.set_shader_parameter("source_crown_pattern", _source_crown_pattern)
 	if _source_crown_weights != null:
@@ -754,8 +764,12 @@ func _bind_player_cue(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("player_cue_weight", player_cue_weight)
 	material.set_shader_parameter("player_cue_transition", player_cue_transition)
 	material.set_shader_parameter("trunk_reveal", trunk_reveal)
+	var ready := (material == _canopy_appearance and _oak_leaf_mips != null) \
+		or (material == _spruce_appearance and _spruce_leaf_mips != null)
+	material.set_shader_parameter("cue_leaf_fill", cue_leaf_fill if ready else 0.)
 
-func set_player_cue_weight(value: float, transition := Vector3.ZERO, reveal := 0.0) -> void:
+func set_player_cue_weight(value: float, transition := Vector3.ZERO, reveal := 0.0, fill := 0.) -> void:
+	cue_leaf_fill = fill
 	trunk_reveal = reveal
 	player_cue_weight = value
 	player_cue_transition = transition
