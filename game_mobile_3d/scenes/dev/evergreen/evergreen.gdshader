@@ -13,6 +13,7 @@ varying flat float foliage;
 uniform vec3 player_focus;
 varying vec3 face_owner;
 uniform float reveal = 0.;
+uniform bool forest_grass = false;
 uniform bool follow_player = false;
 varying vec3 relative_pos;
 varying vec3 tint;
@@ -24,6 +25,11 @@ varying vec2 delta_xz;
 void vertex() {
 	// The native face direction and luminance share one byte in the archive.
 	int code = int(round(CUSTOM0.a * 255.0));
+	// Matched grass cards keep their original face in bits 3-5 for instant A/B.
+	if ((code & 7) == 6) {
+		if (forest_grass) { VERTEX = vec3(0.); }
+		code = code >> 3;
+	}
 	int face = code & 7;
 	float sign_axis = (face & 1) == 0 ? -1.0 : 1.0;
 	NORMAL = face < 2 ? vec3(0., sign_axis, 0.) :

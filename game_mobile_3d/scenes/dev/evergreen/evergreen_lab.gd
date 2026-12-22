@@ -2,6 +2,7 @@
 extends Node3D
 
 const WorldGeometry := preload("res://scripts/world_map_geometry.gd")
+const Grass := preload("res://scenes/dev/evergreen/evergreen_grass.gd")
 const TileReader := preload("res://scenes/dev/evergreen/evergreen_tile.gd")
 const BlockShader := preload("res://scenes/dev/evergreen/evergreen.gdshader")
 const ARCHIVE := "Desktop/Dev/Maps concept/Minecraft maps/Main Map/Harbour/Evergreen/GodotLab"
@@ -43,11 +44,15 @@ var _restore_layers: Array[CanvasLayer] = []
 class LoadJob:
 	var task_id := -1
 	var batches: Array
-	func decode(reader: RefCounted, path: String) -> void:
+	var groups: Array
+	func decode(reader: RefCounted, path: String, key: Vector2i, layout: RefCounted) -> void:
 		batches = reader.read_tile(path)
+		if layout and not batches.is_empty():
+			groups = layout.extract(batches[0], key)
 
 var _root: String
 var _openings := WorldGeometry.new()
+var _grass := Grass.new()
 var _reader := TileReader.new()
 var _camera := Camera3D.new()
 var _materials: Array[ShaderMaterial] = []
@@ -126,6 +131,14 @@ func _open_archive() -> bool:
 		mat.set_shader_parameter("horizon", SKY)
 		_materials.append(mat)
 		_openings.register_roof_leaves(mat)
+	add_child(_grass)
+	if is_instance_valid(host._lab_grass):
+		var toggle: CheckButton = host.get_node("HUD/MD2GrassToggle")
+		if _grass.setup(host._lab_grass.bundle, host.player, _root.path_join("uv.txt"), atlas.get_size()):
+			toggle.toggled.connect(_switch_grass)
+			_switch_grass(toggle.button_pressed)
+		else:
+			push_warning("Evergreen: dùng cỏ Minecraft vì thiếu dữ liệu cỏ Forest hoặc UV.")
 	_reader.prepare(largest)
 	return true
 
@@ -157,6 +170,15 @@ func _foliage_lookup(size: Vector2i) -> ImageTexture:
 		var last := Vector2i(hi.x >> 2, hi.y >> 2)
 		image.fill_rect(Rect2i(first, last - first + Vector2i.ONE), Color(1.0 if leaf else .5, 0, 0))
 	return ImageTexture.create_from_image(image)
+
+
+func _switch_grass(enabled: bool) -> void:
+	_grass.visible = enabled
+	_materials[0].set_shader_parameter("forest_grass", enabled)
+	for chunk: MeshInstance3D in _live.values():
+		for child in chunk.get_children():
+			if child is MultiMeshInstance3D:
+				child.visible = enabled
 
 
 func _setup_view() -> void:
@@ -267,18 +289,18 @@ func _stream() -> void:
 			_failed[key] = true
 			push_error("Evergreen tile missing or damaged %s" % key)
 		else:
-			_attach(key, job.batches)
+			_attach(key, job.batches, job.groups)
 		if Time.get_ticks_usec() >= limit:
 			break
 	while _jobs.size() < 8 and not _pending.is_empty():
 		var key: Vector2i = _pending.pop_back()
 		var job := LoadJob.new()
 		var path := _root.path_join("tiles/%d_%d.evg" % [key.x, key.y])
-		job.task_id = WorkerThreadPool.add_task(job.decode.bind(_reader, path))
+		job.task_id = WorkerThreadPool.add_task(job.decode.bind(_reader, path, key, _grass.planting))
 		_jobs[key] = job
 
 
-func _attach(key: Vector2i, batches: Array) -> void:
+func _attach(key: Vector2i, batches: Array, groups: Array) -> void:
 	var mesh := ArrayMesh.new()
 	for i in range(batches.size()):
 		if batches[i].is_empty():
@@ -290,6 +312,7 @@ func _attach(key: Vector2i, batches: Array) -> void:
 	chunk.position = Vector3(key.x * TILE_SIZE, 0, key.y * TILE_SIZE)
 	chunk.mesh = mesh
 	add_child(chunk)
+	_grass.attach(chunk, groups)
 	_live[key] = chunk
 
 

@@ -1,0 +1,109 @@
+extends Node3D
+## Transient Forest cover with one shared spring field, independent of map area.
+const Cover := preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/forest_cover_grass.gd")
+const Bundle := preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/private_bundle.gd")
+const Lighting := preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_grass_light.gd")
+const Wind := preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/world_map_grass_wind.gd")
+const Field := preload("res://scenes/dev/actions_stuff_research/grass_md2_v001/interaction_field.gd")
+const Forest := preload("res://assets/graphics/biomes/forest_reference.tres")
+const Planting := preload("res://scenes/dev/evergreen/evergreen_planting.gd")
+const NAMES := ["ForestA1 | SM_FA1_MedGrass_Cover", "ForestA1 | SM_FA1_MedGrass2_Cover",
+		"ForestA1 | SM_FA1_TallGrass_Cover"]
+const GROUND := "OW MD2 | MI_MasterTerrain_Opaque_Overworld"
+
+var planting: Planting
+var _meshes: Array[Mesh] = []
+var _material: ShaderMaterial
+var _field: Field
+var _origin := Vector2.ZERO
+var _clock := 0.
+var _actor: CharacterBody3D
+var _floor_y := 0.
+var _shadows := false
+
+
+func setup(source: Bundle, actor: CharacterBody3D, path: String, size: Vector2i) -> bool:
+	# Reuse the verified arena source. Load the small Forest atlas separately
+	# so changing interaction and lighting never mutates the arena's materials.
+	var bundle := Bundle.new()
+	bundle.root = source.root
+	bundle.data = source.data
+	if Cover.load_into(bundle).is_empty():
+		return false
+	var bounds: Array[AABB] = []
+	for asset: String in NAMES:
+		var mesh: Mesh = bundle.meshes.get(asset)
+		if not mesh or not mesh.get_aabb().has_volume():
+			return false
+		_meshes.append(mesh)
+		bounds.append(mesh.get_aabb())
+	var layout := Planting.new()
+	if not layout.setup(path, size, bounds):
+		return false
+	planting = layout
+	_actor = actor
+	_material = bundle.materials[0]
+	_material.set_shader_parameter("ground_atlas", source.textures[source.data.materials[GROUND].texture])
+	_material.set_shader_parameter("ground_uv", source.grass_top_uv())
+	var lighting := Lighting.new()
+	lighting.setup(self, bundle)
+	lighting.apply(bundle.materials, true, get_viewport().msaa_3d != Viewport.MSAA_DISABLED, Forest)
+	_shadows = lighting.active
+	var wind := Wind.new()
+	wind.setup(bundle)
+	wind.apply(bundle.materials, true)
+	_field = Field.new(34., true)
+	_field.reuse_previous_upload = true
+	_material.set_shader_parameter("field_extent", _field.extent)
+	_bind_field()
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	return true
+
+
+func attach(chunk: MeshInstance3D, groups: Array) -> void:
+	for i in groups.size():
+		var buffer: PackedFloat32Array = groups[i]
+		if buffer.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = _meshes[i]
+		mm.instance_count = buffer.size() / 16
+		mm.buffer = buffer
+		var batch := MultiMeshInstance3D.new()
+		batch.name = NAMES[i].get_file()
+		batch.multimesh = mm
+		batch.extra_cull_margin = 1.5
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch.visible = visible
+		chunk.add_child(batch)
+
+
+func _bind_field() -> void:
+	_material.set_shader_parameter("interaction_field", _field.texture)
+	_material.set_shader_parameter("interaction_previous", _field.previous_texture)
+
+
+func _physics_process(delta: float) -> void:
+	if not _field or not is_visible_in_tree():
+		return
+	_clock += delta
+	var pos := _actor.global_position
+	var xz := Vector2(pos.x, pos.z)
+	if xz.distance_squared_to(_origin) > 14. * 14.:
+		_origin = xz.floor()
+		_field.reset()
+		_material.set_shader_parameter("interaction_center", _origin)
+	if _actor.is_on_floor():
+		_floor_y = pos.y
+	_field.advance(delta, pos - Vector3(_origin.x, _floor_y, _origin.y), _actor.velocity)
+
+
+func _process(_delta: float) -> void:
+	if not _field or not is_visible_in_tree():
+		return
+	if _field.upload():
+		_bind_field()
+	_material.set_shader_parameter("interaction_alpha", Engine.get_physics_interpolation_fraction())
+	_material.set_shader_parameter("wind_time", _clock)
