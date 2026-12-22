@@ -32,7 +32,7 @@ static func heights(solid: Array, lookup: Dictionary) -> PackedFloat32Array:
 
 
 func setup(shader: Shader, atlas: Texture2D, foliage: Texture2D) -> void:
-	if not supported() or corners.is_empty():
+	if not supported() or RenderingServer.get_rendering_device() == null or corners.is_empty():
 		corners.clear()
 		return
 	tree_stencil_enabled = true
