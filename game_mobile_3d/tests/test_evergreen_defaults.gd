@@ -112,4 +112,3 @@ func _run() -> void:
 	DirAccess.remove_absolute(folder)
 	print("EVERGREEN_DEFAULTS ", "FAIL" if failed else "PASS")
 	quit(1 if failed else 0)
-
