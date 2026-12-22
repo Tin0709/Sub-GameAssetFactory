@@ -24,6 +24,7 @@ source_ground_atlas_tiles = Vector4i(640, 800, -1, -1)
 source_path_atlas_mix = 0.55
 trail_strength = 1.0
 earth_side_return = 0.84
+wall_sky_return = 0.86
 grain_transmission = 0.68
 actor_shade_return = 0.92
 interior_actor_return_by_hour = SubResource("Interior")

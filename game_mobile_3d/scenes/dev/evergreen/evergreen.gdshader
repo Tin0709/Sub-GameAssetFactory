@@ -41,6 +41,20 @@ varying flat float glyph;
 #ifndef CANOPY_MASK
 #ifndef TRANSPARENT_BATCH
 #define TRAIL_SURFACE
+uniform sampler2D sky_heights : filter_linear, repeat_disable;
+uniform vec4 sky_bounds = vec4(0.);
+uniform vec3 wall_sky = vec3(0.);
+// Sample outward rather than through the wall. The first column screens
+// the second so an open street cannot illuminate a closed room behind it.
+float wall_visibility(vec3 pos, vec3 axis) {
+	vec2 st = pos.xz - sky_bounds.xy;
+	float near_y = textureLod(sky_heights, (st + axis.xz * .6) * sky_bounds.zw, 0.).r * 255. - 15.;
+	float far_y = textureLod(sky_heights, (st + axis.xz * 2.4) * sky_bounds.zw, 0.).r * 255. - 15.;
+	float nearby = 1. - smoothstep(-.65, 2.6, near_y - pos.y);
+	float opening = 1. - smoothstep(-.8, 4., far_y - pos.y);
+	float away = 1. - smoothstep(-.32, .33, dot(axis, earth_sun.xyz));
+	return nearby * (.45 + .55 * opening) * away;
+}
 #include "res://materials/biome_edge_noise.gdshaderinc"
 #include "res://materials/biome_trail_edge.gdshaderinc"
 uniform sampler2DArray trail_tiles : source_color, filter_linear_mipmap, repeat_enable;
@@ -168,6 +182,14 @@ void vertex() {
 					* (1. + .14 * patch), transmission * mix(.20, 1., field_sky.w));
 		}
 	}
+#ifdef TRAIL_SURFACE
+	if ((foliage > .005 && foliage < .03) || (foliage > .25 && foliage < .75)) {
+		crown_exposure = 0.;
+		if (face >= 2 && sky_bounds.z > 0. && wall_sky.y > 0. && glow == 0.) {
+			crown_exposure = wall_visibility(face_owner + NORMAL * .025, NORMAL);
+		}
+	}
+#endif
 	delta_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - CAMERA_POSITION_WORLD.xz;
 }
 
@@ -277,8 +299,15 @@ void fragment() {
 		EMISSION += diffuse * crown_sky * (crown_exposure * (1. - haze));
 	} else if (foliage > .25) {
 		EMISSION += ALBEDO * crown_sky * .24;
+#ifdef TRAIL_SURFACE
+		EMISSION += ALBEDO * wall_sky * (.55 * crown_exposure);
+#endif
 	} else if (foliage > .03) {
 		EMISSION += ALBEDO * field_sky.rgb * crown_exposure;
+#ifdef TRAIL_SURFACE
+	} else if (foliage > .005) {
+		EMISSION += ALBEDO * wall_sky * crown_exposure;
+#endif
 	}
 #ifdef LAMP_FIELD
 	EMISSION += ALBEDO * lamp_return;

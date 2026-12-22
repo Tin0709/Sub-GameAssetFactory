@@ -156,6 +156,14 @@ func _open_archive() -> bool:
 		mat.set_shader_parameter("horizon", SKY)
 		_materials.append(mat)
 		_openings.register_roof_leaves(mat)
+	# The navigation raster stores the highest occupied block, biased by
+	# 16. Share one linear R8 texture between lit and unlit sectors.
+	if _ground.get_format() in [Image.FORMAT_L8, Image.FORMAT_R8]:
+		var sky_map := ImageTexture.create_from_image(_ground)
+		for i in [0, 2]:
+			_materials[i].set_shader_parameter("sky_heights", sky_map)
+			_materials[i].set_shader_parameter("sky_bounds", Vector4(
+					MAP_MIN.x, MAP_MIN.y, 1. / MAP_SIZE.x, 1. / MAP_SIZE.y))
 	add_child(_grass)
 	if is_instance_valid(host._lab_grass):
 		var toggle: CheckButton = host.get_node("HUD/MD2GrassToggle")
@@ -225,6 +233,12 @@ func _foliage_lookup(size: Vector2i) -> ImageTexture:
 				kind = .0625
 				if sprite == "gravel":
 					kind = .08
+			elif sprite in ["stone", "andesite", "diorite", "granite", "tuff", "bricks",
+					"cobblestone", "smooth_stone", "sandstone", "quartz_block_side"] or (
+					sprite.ends_with("_bricks") or sprite.ends_with("_planks")
+					or sprite.ends_with("_concrete") or sprite.ends_with("_tiles")
+					or sprite.begins_with("stripped_") and sprite.ends_with("_log")):
+				kind = .016
 			elif sprite.begins_with("wheat_stage"):
 				kind = .125
 		var lo := Vector2i(fields[0].to_int(), fields[1].to_int())
@@ -471,6 +485,10 @@ func _process(delta: float) -> void:
 		var gain: float = host.climate.actor_shade_return
 		_outfit.apply(axis, face_light * (gain * daylight * exterior), pool * gain, host.player.global_position.y)
 	var earth := Vector4(axis.x, axis.y, axis.z, host.climate.earth_side_return if host.climate else 0.)
+	var wall: float = host.climate.wall_sky_return if host.climate else 0.
+	var wall_light := Vector3(.19, .245, .34).lerp(Vector3(.15, .177, .207), clouds)
+	for i in [0, 2]:
+		_materials[i].set_shader_parameter("wall_sky", wall_light * (wall * daylight))
 	var grain: float = host.climate.grain_transmission if host.climate and _grass.visible and _grass.planting else 0.
 	var breeze := _grass.crop_breeze() if grain > 0. else Vector3.ZERO
 	for mat in _materials:
