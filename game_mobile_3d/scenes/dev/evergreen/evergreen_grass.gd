@@ -46,8 +46,9 @@ func setup(source: Bundle, actor: CharacterBody3D, path: String, size: Vector2i)
 	planting = layout
 	_actor = actor
 	_material = bundle.materials[0]
-	_material.set_shader_parameter("ground_atlas", source.textures[source.data.materials[GROUND].texture])
-	_material.set_shader_parameter("ground_uv", source.grass_top_uv())
+	for mat in bundle.materials:
+		mat.set_shader_parameter("ground_atlas", source.textures[source.data.materials[GROUND].texture])
+		mat.set_shader_parameter("ground_uv", source.grass_top_uv())
 	var lighting := _lighting
 	lighting.setup(self, bundle)
 	lighting.apply(bundle.materials, true, get_viewport().msaa_3d != Viewport.MSAA_DISABLED, Forest)
@@ -55,10 +56,12 @@ func setup(source: Bundle, actor: CharacterBody3D, path: String, size: Vector2i)
 	if lighting.active:
 		# Match the dark turf of this Minecraft atlas without replacing the
 		# verified Forest cutout or baking light into the ground.
-		_material.set_shader_parameter("study_grass_root_palette", Vector2(0., .97))
-		_material.set_shader_parameter("study_grass_ground_tone", Forest.grass_ground_tone)
-		_material.set_shader_parameter("grass_blade_gain", Vector3(1.23, 1.56, 1.32))
-		_material.set_shader_parameter("study_grass_shadow_height", .75)
+		for mat in bundle.materials:
+			if mat == _material or mat.get_shader_parameter("splayed_rest_motion") == true:
+				mat.set_shader_parameter("study_grass_root_palette", Vector2(0., .97))
+				mat.set_shader_parameter("study_grass_ground_tone", Forest.grass_ground_tone)
+				mat.set_shader_parameter("grass_blade_gain", Vector3(1.23, 1.56, 1.32))
+				mat.set_shader_parameter("study_grass_shadow_height", .75)
 	var wind := Wind.new()
 	wind.setup(bundle)
 	wind.apply(bundle.materials, true)
@@ -67,7 +70,7 @@ func setup(source: Bundle, actor: CharacterBody3D, path: String, size: Vector2i)
 	_plants = bundle.materials
 	for mat in _plants:
 		mat.set_shader_parameter("field_extent", _field.extent)
-		if mat != _material:
+		if mat != _material and mat.get_shader_parameter("splayed_rest_motion") != true:
 			mat.set_shader_parameter("cell_limited_motion", true)
 	_bind_field()
 	process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -89,7 +92,8 @@ func attach(chunk: MeshInstance3D, groups: Array) -> void:
 		batch.name = NAMES[i].get_file()
 		batch.multimesh = mm
 		batch.extra_cull_margin = 1.5
-		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var casts := _shadows and (i < 3 or i >= Flora.FERN)
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		batch.visible = visible
 		chunk.add_child(batch)
 

@@ -8,9 +8,10 @@ const NAMES := ["ForestA1 | SM_FA1_MedGrass_Cover", "ForestA1 | SM_FA1_MedGrass2
 		"PlainsA1 | SM_CornflowerBlue_A", "PlainsA1 | SM_OxeyeDaisy_A",
 		"PlainsA1 | SM_Dandelion_A", "PlainsA1 | SM_TulipOrange_A", "PlainsA1 | SM_TulipPink_A",
 		"CampA1 | SM_CA1_TulipRed", "MD2 | SM_TPT_Purpleflower_S",
-		"MD2 | SM_Fern_02_Small", "MD2 | SM_Fern_01_Large"]
+		"MD2 | SM_Fern_02_Small", "MD2 | SM_Fern_01_Large", "PRIVATE COMPOSITE | Native grass fan 00"]
 const FERN := 11
 const LARGE := 12
+const FAN := 13
 # The red cup is a colour match for the small red field poppy.
 const SPRITES := {"azure_bluet": 3, "cornflower": 4, "oxeye_daisy": 5, "dandelion": 6,
 		"orange_tulip": 7, "pink_tulip": 8, "red_tulip": 9, "poppy": 9, "allium": 10,
@@ -28,6 +29,22 @@ static func load_into(bundle: RefCounted, source: RefCounted) -> void:
 		ids.append(NAMES[i].get_slice(" | ", 1))
 	Plains.load_species(bundle, ids)
 	Cover.load_fern_variants(bundle, false)
+	# Reuse the arena's four verified cards and captured inclinations, but
+	# keep its wind, combat stencil and material bindings out of this scene.
+	var fan: Mesh = source.meshes.get(NAMES[FAN])
+	if fan and fan.get_surface_count() == 1:
+		var patch := fan.duplicate() as ArrayMesh
+		var turf := ShaderMaterial.new()
+		turf.shader = Cover.PlantShader
+		var ref := fan.surface_get_material(0) as ShaderMaterial
+		for param in ["atlas", "cutoff", "base_tint", "tip_tint", "wind_direction", "frequency"]:
+			turf.set_shader_parameter(param, ref.get_shader_parameter(param))
+		turf.set_shader_parameter("wind_intensity", float(bundle.data.motion.intensity))
+		turf.set_shader_parameter("tinted_grass", true)
+		turf.set_shader_parameter("splayed_rest_motion", true)
+		patch.surface_set_material(0, turf)
+		bundle.meshes[NAMES[FAN]] = patch
+		bundle.materials.append(turf)
 	var directory: String = bundle.root.path_join(Cover.ENVIRONMENT).path_join(CAMP)
 	var path := Cover.checked_file(bundle, directory, RED, "glb")
 	var bitmap := Cover.checked_file(bundle, directory, ATLAS, "png")

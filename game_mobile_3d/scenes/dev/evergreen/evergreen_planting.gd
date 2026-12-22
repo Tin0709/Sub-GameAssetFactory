@@ -85,6 +85,7 @@ func extract(solid: Array, key: Vector2i) -> Array:
 		groups.append(PackedFloat32Array())
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(key)
+	var fan := _bounds.size() > Flora.FAN and _bounds[Flora.FAN].has_volume()
 	for entry: Array in patches.values():
 		# Leave incomplete tall plants in the original Minecraft batch.
 		if entry[1] != 1 and entry[1] != 6:
@@ -109,8 +110,14 @@ func extract(solid: Array, key: Vector2i) -> Array:
 			var at := root
 			if j > 0:
 				at += Basis(Vector3.UP, angle).x * .21
-			_add_patch(groups[species], _bounds[species], at, angle, spread * variation,
-					rng.randf_range(0., TAU), .11 if tall else .34)
+			var phase := rng.randf_range(0., TAU)
+			if fan and not tall:
+				if j < 2:
+					var size := Vector2(1.17, .83) if j == 0 else Vector2(1.05, .62)
+					_add_patch(groups[Flora.FAN], _bounds[Flora.FAN], at, angle, size * variation, phase, 0.)
+			else:
+				_add_patch(groups[species], _bounds[species], at, angle, spread * variation,
+						phase, .11 if tall else .34)
 		_mark(colors, entry[2])
 	solid[Mesh.ARRAY_CUSTOM0] = colors
 	return groups
@@ -132,10 +139,14 @@ func _add_flora(data: PackedFloat32Array, kind: int, root: Vector3, key: Vector2
 	var bounds := _bounds[kind]
 	var extent := maxf(bounds.size.x, bounds.size.z)
 	var max_height := 1.62 if kind == Flora.LARGE else (.9 if kind == Flora.FERN else .74)
-	var fit := minf(1., minf(.90 / extent, max_height / bounds.size.y))
+	var width := 1.5 if kind == Flora.LARGE else (1.14 if kind == Flora.FERN else .90)
+	var fit := minf(1., minf(width / extent, max_height / bounds.size.y))
 	fit *= .93 + .07 * float((seed_value >> 2) & 255) / 255.
 	var phase := float((seed_value >> 10) & 255) * TAU / 256.
-	_add_patch(data, bounds, root, yaw, Vector2(extent, bounds.size.y) * fit, phase, 0.)
+	var height := bounds.size.y * fit
+	if kind == Flora.LARGE:
+		height *= 1.53
+	_add_patch(data, bounds, root, yaw, Vector2(extent * fit, height), phase, 0.)
 	data[-3] = cell.x
 	data[-2] = cell.y
 	data[-1] = fit
