@@ -46,7 +46,7 @@ HANGING = ['mirror', 'wall_shade', 'wall_shelf', 'cuckoo_clock', 'dark_range_hoo
            'electricbox', 'firehydrant_2', 'wall_lamp_2']
 
 
-def section(rec, mask, blocks, manor):
+def section(rec, mask, blocks, manor, below=None):
     x, z, w, d, base, lid, top = rec
     inside = mask >= 128
     codes = mask & 63
@@ -70,6 +70,12 @@ def section(rec, mask, blocks, manor):
         # outside the occupied floor outline. Exclude unrelated yard posts.
         porch = ~inside & (codes >= 3) & (lower == 'pale_oak_planks') & (upper == lower)
         first[porch] = base
+        # A smaller upper floor leaves the garage and side-wing roofs
+        # protruding into the camera. Only extend over this building's own
+        # ground-floor canopy, never lower than the upper walking plane.
+        if below is not None:
+            annex = ~inside & ((below & 63) != 0)
+            first[annex] = base
     wall &= first > floor+1
     first[wall] = floor[wall]+1
     # Keep the moving door leaves, remove only the lintel above the opening.
@@ -132,11 +138,14 @@ def build(root, output):
     records = bytearray()
     count = walls = 0
     for filename in ('roofs.evr', 'estate.evr'):
-        for rec, mask in plans(root/filename):
+        floors = list(plans(root/filename))
+        for rec, mask in floors:
             x,z,w,d,base,lid,top = rec
             cells = volume(root, x,z,w,d,0,top)
             blocks = np.array(names)[cells[:lid+2]]
-            first, new, wall = section(rec, mask, blocks, filename == 'estate.evr')
+            below = next((m for prev,m in floors if prev[:4] == rec[:4]
+                          and prev[5] == base-1 and prev[6] == top), None)
+            first, new, wall = section(rec, mask, blocks, filename == 'estate.evr', below)
             faces = close_faces(rec, cells, first, wall, solid, models, finish)
             records.extend(struct.pack('<hhBBBBB', *rec))
             records.extend(new.tobytes())
