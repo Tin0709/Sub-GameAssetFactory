@@ -1,0 +1,101 @@
+"""Bake surveyed port structures after the Evergreen cell import.
+
+python tools/evergreen_port.py <GodotLab>
+EVR4 prepends one building profile byte to each EVR3 floor record.
+The profiles describe the opaque volume, not a physics or navigation mesh.
+"""
+import argparse
+from pathlib import Path
+import struct
+import zlib
+
+import numpy as np
+
+from evergreen_estate import load_faces
+from evergreen_roofs import volume
+from evergreen_sections import close_faces
+
+
+GABLE, FREIGHT, BOOTH = 1, 2, 3
+# Envelopes include striped awnings, dock signs and their overhangs.
+PIERS = [
+    (676, 1518, 36, 21), (719, 1518, 36, 21), (759, 1518, 36, 21),
+    (871, 1518, 33, 21), (910, 1518, 33, 21), (950, 1518, 33, 21),
+    (677, 1558, 55, 32), (677, 1595, 55, 32), (980, 1558, 30, 29), (980, 1595, 30, 29),
+    (1361, 1548, 39, 31), (1460, 1547, 24, 33),
+]
+DEPOTS = [(1121, 1546, 110, 41), (1241, 1546, 110, 41)]
+CABINS = [(1425, 1509, 6, 7), (1442, 1509, 6, 7)]
+
+
+def bake(site, kind, root, names, solid, models):
+    x, z, w, d = site
+    floor = 10
+    cells = volume(root, x, z, w, d, 0, 32)
+    top = int(np.nonzero(cells)[0].max()) + 1
+    j, i = np.indices((d, w))
+    # Keep the two staffed cabins independent of the canopy above the road.
+    if kind == BOOTH:
+        pad, front, top, lid = 0, d - 1, 15, 13
+        if not (cells[14] != 0).all():
+            raise ValueError(f'Cabin lid changed at {site}')
+    else:
+        pad = 1
+        front = d - 5
+        lid = 19 if kind == FREIGHT else 15
+        if not (cells[11, 1, 1:-1] != 0).all() or not (cells[11, 1:front, [1, -2]] != 0).all():
+            raise ValueError(f'Perimeter changed at {site}')
+        if kind == FREIGHT and (cells[24] != 0).sum() < w * 36:
+            raise ValueError(f'Depot lid changed at {site}')
+    rec = (x, z, w, d, floor, lid, top)
+    cols = (i > pad) & (i < w - pad - 1)
+    inside = cols & (j > pad) & (j < front)
+    # Test the actual openings. The two depots have different loading bays.
+    passage = (cells[floor:floor+2] == 0).all(axis=0)
+    threshold = cols & (j == front) & passage
+    if int(threshold.sum()) not in {GABLE: (5,), FREIGHT: (42, 51), BOOTH: (2,)}[kind]:
+        raise ValueError(f'Unexpected door count at {site}: {threshold.sum()}')
+    inside |= threshold
+    # Keep exterior cones, pallets, signs on the ground and stall displays.
+    # Aisles stay readable with the first tier of stock and the support feet.
+    first = np.full((d, w), floor, dtype=int)
+    first[j > front] = 14
+    first[inside] = 12 if kind == FREIGHT else 13
+    if kind == FREIGHT:
+        # Closed loading doors still block movement. Keep a low sill with
+        # the same width as the original masonry, including narrow jambs.
+        sill = (j == front) & cols & solid[cells[10]] & solid[cells[11]]
+        first[sill] = 11
+    elif kind == GABLE:
+        poles = np.isin(np.array(names)[cells[10]], ['spruce_fence']) & (j > front)
+        first[poles] = floor
+    wall = np.zeros_like(inside)
+    fields = np.stack([first - floor + 1 + 128 * inside, wall], axis=-1).astype('u1')
+    faces = close_faces(rec, cells[:top], first, wall, solid, models,
+                        names.index('white_concrete'), wall, ())
+    print(site, kind, int(inside.sum()), 'inside', int(threshold.sum()), 'opening',
+          struct.unpack_from('<I', faces)[0], 'vertices')
+    return struct.pack('<BhhBBBBB', kind, *rec) + fields.tobytes() + faces
+
+
+def build(root):
+    states = (root / 'states.txt').read_text(encoding='utf8').splitlines()
+    names = [line.split()[0].split(':')[-1] for line in states]
+    solid, models = load_faces(root, states)
+    records = [bake(site, kind, root, names, solid, models)
+               for kind, group in ((GABLE, PIERS), (FREIGHT, DEPOTS), (BOOTH, CABINS))
+               for site in group]
+    raw = b''.join(records)
+    if len(raw) > 4194304:
+        raise ValueError('Port plans exceed reader limit')
+    dest = root / 'docks.evr'
+    tmp = dest.with_suffix('.evr.tmp')
+    tmp.write_bytes(struct.pack('<4sII', b'EVR4', len(records), len(raw)) + zlib.compress(raw, 9))
+    tmp.replace(dest)
+    print(len(raw), 'raw,', dest.stat().st_size, 'bytes')
+
+
+if __name__ == '__main__':
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('root', type=Path)
+    build(cli.parse_args().root)
