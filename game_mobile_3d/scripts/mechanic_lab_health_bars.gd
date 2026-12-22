@@ -41,6 +41,7 @@ var _focus_only := false
 var _recent_direct_owner: Node3D
 var _recent_direct_left := 0.0
 var _recent_direct_pending := false
+var _release_cover := 0.0
 var focused_height_scale := 1.0
 var _focused_draw_index := -1
 var _crowd_moved := PackedByteArray()
@@ -135,6 +136,14 @@ func advance_focus(delta: float) -> void:
 	elif _recent_direct_left > 0.0:
 		_recent_direct_left = maxf(0.0, _recent_direct_left - delta)
 	_update_focused_height()
+	# Restore the normal player mask before the descending bar crosses
+	# the face. No uploads outside the last fraction of the highlight.
+	var release := 0.0
+	if protected_player.z < 0. and _recent_direct_left > 0.0:
+		release = 1.0 - smoothstep(FOCUSED_RELEASE_TIME * .62, FOCUSED_RELEASE_TIME, _recent_direct_left)
+	if _release_cover != release:
+		_release_cover = release
+		_crowd_material.set_shader_parameter(&"release_cover", release)
 
 func _update_focused_height() -> void:
 	var height_scale := 1.0
@@ -361,7 +370,8 @@ func _clear_face(point: Vector3) -> Vector3:
 	var rel := frame.affine_inverse() * point - protected_player
 	var overlap := (1. - smoothstep(.62, .94, absf(rel.x))) * smoothstep(.0, .3, rel.z)
 	var lift := maxf(0., 1.04 - rel.y) * smoothstep(-.48, .05, rel.y)
-	return point + frame.basis.y * (lift * overlap * smoothstep(0., FOCUSED_RELEASE_TIME, _recent_direct_left))
+	var hold := 1. if _focus_only else smoothstep(0., FOCUSED_RELEASE_TIME, _recent_direct_left)
+	return point + frame.basis.y * (lift * overlap * hold)
 
 func _draw_close_batch(camera: Camera3D, protect: bool) -> void:
 	if not _compact_bars:
@@ -433,7 +443,8 @@ func positions_for_damage_layout() -> PackedVector3Array:
 		var slot := _focused_slot()
 		if slot < 0:
 			return PackedVector3Array()
-		return PackedVector3Array([to_global(_bar_position(_owners[slot]))])
+		var point := _owners[slot].to_global(Vector3.UP * BAR_HEIGHT)
+		return PackedVector3Array([_clear_face(point) if protected_player.z < 0. else point])
 	var positions := PackedVector3Array()
 	positions.resize(_owners.size())
 	# Read the current poses. The Lab places numbers before this node
