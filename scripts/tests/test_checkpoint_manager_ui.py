@@ -17,6 +17,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from checkpoint_manager.core import GitRepository, RepoConfig
 from checkpoint_manager.blender_bridge import BlenderBridge, BridgeConfig
+from checkpoint_manager.web_ui import WebWindow
 try:
     from checkpoint_manager.desktop import CheckpointApp, SingleInstance, default_configs
 except ImportError:
@@ -493,12 +494,14 @@ class DesktopTests(unittest.TestCase):
         godot.touch()
         lab = Mock(pid=2345)
         lab.poll.return_value = None
-        with patch.dict(os.environ, {'GODOT_BIN': str(godot)}), patch(
+        with patch('checkpoint_manager.desktop.find_tool', return_value=godot), patch(
             'checkpoint_manager.desktop.Popen', return_value=lab
         ) as launch:
-            self.app.evergreen_lab_button.invoke()
+            WebWindow._dispatch(Mock(app=self.app), {'action': 'evergreen-lab'})
+            launch.assert_called_once()
             self.app.evergreen_lab_button.invoke()
             launch.assert_called_once()
+            self.assertTrue(self.app.notifications.show)
             self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/evergreen/EvergreenLab.tscn')
             self.assertIs(self.app.evergreen_lab_process, lab)
 
