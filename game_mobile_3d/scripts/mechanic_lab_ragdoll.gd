@@ -1077,14 +1077,17 @@ func _recover_ordinary_shoulder_entry() -> void:
 		_recovered_early_wall_entry = true
 
 func _test_free_anchor_motion(part: PhysicalPart, pose: Transform3D, motion: Vector3) -> bool:
-	if _anchor_terrain_bounds.is_empty() or part.body.collision_mask != HANDOFF_TERRAIN_MASK:
+	return _test_box_motion(part, pose, motion, _anchor_terrain_bounds)
+
+func _test_box_motion(part: PhysicalPart, pose: Transform3D, motion: Vector3, terrain: Array[AABB]) -> bool:
+	if terrain.is_empty() or part.body.collision_mask != HANDOFF_TERRAIN_MASK:
 		return _test_projection_motion(part.body, pose, motion)
 	# Anchor projection translates a centered box without rotating it.
 	# Sweep its current world extents, retaining the solver margin.
 	var bounds := pose * AABB(-part.half_size, part.half_size * 2.0)
 	var sweep := AABB(bounds.position + motion.min(Vector3.ZERO),
 		bounds.size + motion.abs()).grow(PROJECTION_COLLISION_MARGIN)
-	for obstacle in _anchor_terrain_bounds:
+	for obstacle in terrain:
 		if sweep.intersects(obstacle):
 			return _test_projection_motion(part.body, pose, motion)
 	return false
@@ -1891,16 +1894,21 @@ func _fit_attack_shoulders(shift := Vector3.ZERO) -> bool:
 	# before the first solve so the cone joints start from connected anchors.
 	var space := skeleton.get_world_3d().direct_space_state
 	var blocked_by_wall := false
-	for name in ["Arm.L", "Arm.R"]:
+	# The first solve has not populated the anchor cache yet.
+	var terrain := _lab_terrain_bounds_for_tick()
+	for part in _physical_parts:
+		var name := part.name
+		if name != "Arm.L" and name != "Arm.R":
+			continue
 		var joint: Dictionary = source_joints[name]
 		var pose: Transform3D = current[name]
 		var gap: Vector3 = (current[joint.parent] * joint.parent_frame).origin - (pose * joint.child_frame).origin
 		if gap.length_squared() <= (2.0 * SOURCE_ANCHOR_TOLERANCE) ** 2:
 			continue
-		var arm: PhysicalBone3D = bodies[name]
+		var arm := part.body
 		var launch_pose := pose.translated(shift)
 		var motion := gap
-		if _test_projection_motion(arm, launch_pose, gap):
+		if _test_box_motion(part, launch_pose, gap, terrain):
 			motion = Vector3.ZERO
 			if _limit_first_contact_stretch:
 				motion = _shoulder_handoff_slide(arm, space, launch_pose, gap)
