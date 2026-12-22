@@ -225,9 +225,15 @@ func _process(delta: float) -> void:
 		if _drop_age < 0.0:
 			# Sample the grip at release, even when a render frame spans several
 			# physics steps. Only integrate the remainder of that frame.
-			var fraction := inverse_lerp(_held_phase, t, RELEASE) if _held_phase >= START else 1.0
-			_drop_pose = _held_pose.interpolate_with(in_hand, fraction) if _held_phase >= START else in_hand
-			drop_delta *= 1.0 - fraction
+			if _held_phase >= START:
+				var fraction := inverse_lerp(_held_phase, t, RELEASE)
+				_drop_pose = _held_pose.interpolate_with(in_hand, fraction)
+				drop_delta *= 1.0 - fraction
+			elif _old.visible:
+				_drop_pose = _old.global_transform
+			else:
+				_drop_pose = in_hand
+				drop_delta = 0.0
 			_drop_center = _drop_pose * _parts.pivot
 			_drop_axis = _drop_pose.basis.x.normalized()
 			_resolve_release()

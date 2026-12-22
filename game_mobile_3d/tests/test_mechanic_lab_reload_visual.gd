@@ -15,7 +15,7 @@ func ticks(count: int) -> void:
 	for i in count:
 		await physics_frame
 
-func exercise(slot: int, running: bool) -> void:
+func exercise(slot: int, running: bool, airborne := false) -> void:
 	lab._select_weapon(slot)
 	lab.reset_player()
 	var player = lab.player
@@ -40,8 +40,19 @@ func exercise(slot: int, running: bool) -> void:
 	var removed := false
 	var replacement := false
 	var gap := 0.0
+	var jumped := false
+	var released := false
 	for tick in 360:
+		player.requested_jump = airborne and not jumped and v._phase > v.START
+		jumped = jumped or player.requested_jump
 		await physics_frame
+		if airborne and v._drop_age >= 0 and not released:
+			released = true
+			var grip: Vector3 = player.render_presenter.display_world[v._hand].origin
+			var center: Vector3 = v._old.global_transform * v._parts.pivot
+			check(player.global_position.y > 1.0, label + " releases in midair")
+			check(center.distance_to(grip) < 0.10 + 10.0 * v._drop_age,
+				label + " release stays near the displayed grip for elapsed fall time")
 		if slot == lab.Weapon.SLATE and tick == 10:
 			var age: float = r.reload_time
 			r.attack(true)
@@ -63,6 +74,7 @@ func exercise(slot: int, running: bool) -> void:
 		print("Reload diagnostic ", label, " running=", running, " age=", r.reload_time,
 			" ammo=", r.ammo, " capacity=", r.capacity, " position=", player.global_position,
 			" removed=", removed, " replacement=", replacement, " active=", r._selected)
+	check(not airborne or released, label + " airborne release observed")
 	check(removed == split and replacement == split, label + " old and replacement pieces")
 	check(gap < 0.25, label + " follows displayed hand")
 	check(r.ammo == r.capacity and r.mount.mesh == source, label + " restore original mesh")
@@ -120,6 +132,8 @@ func run() -> void:
 	for slot: int in lab.FIELD_SET:
 		await exercise(slot, false)
 		await exercise(slot, true)
+		if slot != lab.Weapon.FLINT:
+			await exercise(slot, true, true)
 	await check_drop_path()
 	for interrupt in ["reset", "switch", "defeat"]:
 		lab._select_weapon(lab.Weapon.COPPER)
