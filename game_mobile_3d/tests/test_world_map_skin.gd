@@ -874,6 +874,23 @@ func check_survivors(world: Node, picker: OptionButton, body: MeshInstance3D, we
 	actor.requested_run = false
 	var count: int = world.look.actor_materials.size()
 	var proxy_count: int = world.canopy_player_cue.meshes.size()
+	var pairs := {}
+	var surfaces := 0
+	for proxy: MeshInstance3D in world.canopy_player_cue.meshes:
+		for i in proxy.mesh.get_surface_count():
+			var mask := proxy.get_surface_override_material(i) as ShaderMaterial
+			var hidden := mask.next_pass as ShaderMaterial
+			var texture = mask.get_shader_parameter("opacity_texture")
+			var cutoff = mask.get_shader_parameter("cutoff")
+			check(hidden.get_shader_parameter("opacity_texture") == texture and hidden.get_shader_parameter("cutoff") == cutoff,
+				"Visible and hidden canopy passes agree on cutout")
+			var key := [mask.render_priority, texture, cutoff]
+			check(pairs.get(key, mask) == mask, "Identical canopy cutouts share both passes")
+			pairs[key] = mask
+			surfaces += 1
+	if surfaces > 0:
+		check(pairs.size() < surfaces and pairs.size() == world.canopy_player_cue._cue_materials.size(),
+			"Each distinct canopy pair receives one update across all skins")
 	for slot in [2, 1, 8, 0]:
 		picker.select(slot)
 		picker.item_selected.emit(slot)
