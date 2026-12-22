@@ -1,4 +1,4 @@
-"""Build opt-in floor masks from the Evergreen EVG1 cells, without editing them.
+"""Build default floor masks from the Evergreen EVG1 cells, without editing them.
 
 python tools/evergreen_roofs.py <GodotLab> [--report path.json]
 Requires numpy and scipy. A mask byte stores one plus the first hidden
@@ -55,6 +55,10 @@ def floors(names, cells, size, roof):
     window = match(lambda b: 'window' in b)
     ceiling = match(lambda b: b in ('smooth_sandstone', 'smooth_quartz', 'coarse_dirt', 'smooth_stone'))
     stairs = match(lambda b: b.endswith('_stairs'))
+    fixtures = match(lambda b: 'ceiling_' in b or b.endswith('_chandelier'))
+    trim = match(lambda b: b.endswith(('_trapdoor', '_door', '_shelf', '_blinds', '_slab'))
+                 or b in ('sphere_lantern', 'street_lantern', 'electricbox', 'wall_lamp_2'))
+    blinds = match(lambda b: b.endswith('_blinds'))
     # Relative to the district survey bottom y=9.
     levels = [(1, 4)] if size == 758 else [(2, 7), (8, 12)] if size == 729 else [(2, 5)]
     for base, lid in levels:
@@ -85,6 +89,15 @@ def floors(names, cells, size, roof):
             for k in (6, 5):
                 first[match(lambda b: b.endswith('_slab'))[k] & eave & ~walls] = k - base + 1
             first[stairs[lid]] += 1
+        # Include hanging fixtures and the exterior lintels they depend on.
+        # Never lower the cut as far as a cupboard inside the floor plan.
+        for k in range(lid - 1, base - 1, -1):
+            remove = (outer & trim[k]) | (envelope & ~inside & eave & trim[k])
+            if k >= base + 2:
+                remove |= inside & fixtures[k]
+            if k > base:
+                remove |= inside & blinds[k]
+            first[remove & ((first == 0) | (first > k - base + 1))] = k - base + 1
         first[inside] |= 128
         yield base, lid, first
 

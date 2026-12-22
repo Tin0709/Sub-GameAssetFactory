@@ -68,7 +68,7 @@ func load_district(path: String, materials: Array, authored: Array[Region]) -> A
 		cursor += w * d
 		var indoor := false
 		for b in mask:
-			if (b & 127) > top - base or (b >= 128 and (b & 127) < 3):
+			if (b & 127) > top - base or (b >= 128 and (b & 127) < 2):
 				return authored
 			indoor = indoor or b >= 128
 		if not indoor:
