@@ -249,6 +249,15 @@ func check_casing_surfaces() -> void:
 			# y = 1.4 + 2.8 * 0.4 - 0.5 * 23 * 0.4²
 			check(sample.position.distance_to(Vector3(6, 0.68, 5)) < 0.001 and sample.bounce == 0,
 				"Free casing flight mode=%d hz=%d point=%s" % [mode, hz, sample.position])
+			for tick in roundi(0.2 * hz):
+				fx._advance(sample, 1.0 / hz)
+			# At 0.6 s the shell is descending again. Light mode contacts
+			# the 4 cm plane, full mode hits the mesh then offsets by 3.5 cm.
+			var rebound := Vector3(6.290103, 0.139475, 5) if mode == 0 else Vector3(6.298866, 0.139324, 5)
+			var vertical := -0.428007 if mode == 0 else -0.290741
+			check(sample.bounce == 1 and sample.position.distance_to(rebound) < 0.001
+				and absf(sample.velocity.y - vertical) < 0.001,
+				"Casing rebound mode=%d hz=%d point=%s" % [mode, hz, sample.position])
 			# Test the whole lifetime, including the expiry check before collision.
 			for height in [1.4, 3.83, 5.83, 8.4, 100.0]:
 				fx.clear()
