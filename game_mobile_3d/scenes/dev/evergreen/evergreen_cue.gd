@@ -4,7 +4,6 @@
 extends "res://scripts/world_map_canopy_player_cue.gd"
 
 const Forest := preload("res://assets/graphics/biomes/forest_reference.tres")
-const SIDE := 32
 const CELL := 4
 const GRID := 8
 
@@ -84,7 +83,7 @@ func _sectors(live: Dictionary, start: Vector3, camera: Camera3D) -> Array[MeshI
 		for x in range(lo.x, hi.x + 1):
 			for z in range(lo.y, hi.y + 1):
 				var tile := Vector2i(x, z)
-				var local := tile.posmod(GRID)
+				var local := Vector2i(posmod(x, GRID), posmod(z, GRID))
 				var chunk: MeshInstance3D = live.get((tile - local) / GRID)
 				if not chunk or chunk in result:
 					continue
