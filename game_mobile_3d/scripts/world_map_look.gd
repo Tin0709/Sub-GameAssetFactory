@@ -111,6 +111,8 @@ var _tree_opening := Vector4.ZERO
 var _tree_leaves: Array[ShaderMaterial] = []
 var _leaf_roofs: Array[ShaderMaterial] = []
 var _tree_cue := 0.
+var _tree_fill := 0.
+var _gap_trees: Array[ShaderMaterial] = []
 var _oak_root_beds_requested := false
 var _oak_root_sites := PackedVector4Array()
 var _atmosphere_requested := false
@@ -329,6 +331,9 @@ func make_material(native: BaseMaterial3D,kind: String) -> ShaderMaterial:
 		_leaf_source_textures[material] = native.albedo_texture
 		if kind.ends_with("_tree"):
 			_tree_leaves.append(material)
+			# Only this source has a verified matching filtered atlas.
+			if native.albedo_texture != null and native.albedo_texture.resource_path.begins_with("res://assets/environment/world_map_v1/leaf_a.glb::"):
+				_gap_trees.append(material)
 		elif kind.ends_with("_roof"):
 			_leaf_roofs.append(material)
 			# Let the floor behind a partially open leaf render before it
@@ -1021,7 +1026,15 @@ func has_tree_canopy() -> bool:
 	return not _tree_leaves.is_empty()
 
 
-func set_tree_cue(value: float) -> void:
+func has_tree_gap_filter() -> bool:
+	return not _gap_trees.is_empty()
+
+
+func set_tree_cue(value: float, fill := 0.) -> void:
+	if fill != _tree_fill:
+		_tree_fill = fill
+		for material in _gap_trees:
+			material.set_shader_parameter("cue_leaf_fill", fill)
 	if value == _tree_cue:
 		return
 	_tree_cue = value
@@ -1090,6 +1103,9 @@ func _apply_review_shaders() -> void:
 				material.set_shader_parameter("leaf_opening", _tree_opening if tree else _leaf_opening)
 				if tree:
 					material.set_shader_parameter("tree_cue", _tree_cue)
+					if material in _gap_trees:
+						material.set_shader_parameter("cue_leaf_mips", LEAF_SAMPLING_TEXTURE)
+						material.set_shader_parameter("cue_leaf_fill", _tree_fill)
 				elif stage == 2 and roof_leaves:
 					material.set_shader_parameter("roof_focus", _roof_focus)
 					level.geometry.register_roof_leaves(material)

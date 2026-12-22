@@ -54,6 +54,7 @@ var _leaf_opening_slider: HSlider
 var _tree_cue_slider: HSlider
 var _tree_lift_slider: HSlider
 var _tree_day_slider: HSlider
+var _tree_fill_slider: HSlider
 var _moon_balance_slider: HSlider
 var _pool_air_slider: HSlider
 var _pool_rise_slider: HSlider
@@ -323,6 +324,8 @@ func add_settings_controls(parent: VBoxContainer) -> Label:
 	if _world.look.has_tree_canopy() and preload("res://scripts/world_map_canopy_player_cue.gd").supported() \
 			and _choices.any(func(p: Profile) -> bool: return p.tree_silhouette_strength > 0.):
 		_tree_cue_slider = _mix_slider(parent, "PortableTreeCue", &"canopy_player_cue")
+		if _world.look.has_tree_gap_filter() and _choices.any(func(p: Profile) -> bool: return p.cue_leaf_fill > 0.):
+			_tree_fill_slider = _mix_slider(parent, "PortableTreeFill", &"cue_leaf_fill")
 		if _choices.any(func(p: Profile) -> bool: return p.canopy_day_gain != Vector3.ONE):
 			_tree_day_slider = _mix_slider(parent, "PortableTreeDay", &"canopy_day_gain")
 		if _choices.any(func(p: Profile) -> bool: return p.canopy_cue_lift_by_hour != null):
@@ -654,6 +657,9 @@ func _refresh_settings() -> void:
 	if _tree_cue_slider != null:
 		_tree_cue_slider.set_value_no_signal(_world.showcase._lighting_scale(&"canopy_player_cue"))
 		_tree_cue_slider.editable = tree_cue_strength() > 0.
+	if _tree_fill_slider != null:
+		_tree_fill_slider.set_value_no_signal(_world.showcase._lighting_scale(&"cue_leaf_fill"))
+		_tree_fill_slider.editable = tree_cue_strength() > 0. and _profile.cue_leaf_fill > 0.
 	if _tree_day_slider != null:
 		_tree_day_slider.set_value_no_signal(_world.showcase._lighting_scale(&"canopy_day_gain"))
 		_tree_day_slider.editable = tree_cue_strength() > 0. and tree_day_gain() != Vector3.ONE
@@ -1114,6 +1120,12 @@ func refresh_player_pool() -> void:
 	_update_player_pool(_world.showcase.hour)
 	_update_spatial_mist()
 	_refresh_settings()
+
+
+func tree_gap_fill() -> float:
+	if _profile == null or not is_finite(_profile.cue_leaf_fill):
+		return 0.
+	return clampf(_profile.cue_leaf_fill, 0., 1.) * _world.showcase._lighting_scale(&"cue_leaf_fill")
 
 
 func tree_day_gain() -> Vector3:

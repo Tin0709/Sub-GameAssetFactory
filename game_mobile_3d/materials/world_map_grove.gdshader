@@ -9,6 +9,7 @@ uniform sampler2D spruce_leaf_gap_mask : filter_nearest, repeat_disable;
 stencil_mode write, compare_always, 122;
 uniform float player_cue_weight = 0.0;
 uniform float cue_leaf_fill = 0.0;
+#include "res://materials/world_map_cue_leaf_fill.gdshaderinc"
 uniform float trunk_reveal = 0.0;
 varying flat vec2 trunk_band;
 // Opening progress, user silhouette strength, biome transition mix.
@@ -244,11 +245,8 @@ void fragment() {
 		// Repair isolated holes in foreground foliage near the projected body.
 		// Rank in leaf UV space so the feather travels with swaying leaves.
 		if (texel.a < leaf_cutoff && atlas_uv.x < .5 && distance_to_player < .55 && cue_leaf_fill > 0.0) {
-			vec2 q = vec2(player_delta.x, max(abs(player_delta.y - .14) - .39, 0.0) * 1.55);
-			float fill = cue_leaf_fill * (1.0 - smoothstep(.42, .73, length(q)));
 			vec2 cell = floor(atlas_uv * vec2(textureSize(source_atlas, 0)));
-			float rank = fract(52.9829189 * fract(dot(cell, vec2(.06711056, .00583715))));
-			if (fill > rank) {
+			if (gaf_fill_cue_gap(player_delta, cell, cue_leaf_fill)) {
 				vec4 foliage = textureLod(spruce_leaf_mips, vec2(atlas_uv.x * 2.0, atlas_uv.y), 1.5);
 				if (foliage.a > .22) texel = vec4(foliage.rgb, 1.0);
 			}

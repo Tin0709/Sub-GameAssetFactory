@@ -106,7 +106,7 @@ func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity
 	if meshes.is_empty():
 		target = 0.0
 	if imported:
-		level.look.set_tree_cue(target)
+		level.look.set_tree_cue(target, target * level.biome_controller.tree_gap_fill() if target > 0. else 0.)
 	# Keep time separate from strength so adjusting a paused slider cannot move the edge.
 	var transition := Vector3.ZERO
 	if target > 0.0 and opening > 0.0:

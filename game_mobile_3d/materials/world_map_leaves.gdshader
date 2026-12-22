@@ -26,6 +26,9 @@ varying vec3 leaf_focus_view;
 #ifdef GAF_GROVE_PLAYER_CUE
 stencil_mode write, compare_always, 122;
 uniform float tree_cue = 0.0;
+uniform float cue_leaf_fill = 0.0;
+uniform sampler2D cue_leaf_mips : source_color, filter_linear_mipmap, repeat_disable;
+#include "res://materials/world_map_cue_leaf_fill.gdshaderinc"
 #endif
 #ifdef GAF_LEAF_ROOF
 #include "res://materials/world_map_roof_opening.gdshaderinc"
@@ -131,6 +134,15 @@ void fragment() {
 		float facing = smoothstep(0.02, 0.35, offset.z);
 		float radius = leaf_opening.w * facing;
 #ifdef GAF_GROVE_PLAYER_CUE
+		// The 512 px block atlas contains a 16 px pattern at mip 5.
+		// Only sample its local coverage for holes ahead of the body.
+		if (cue_leaf_fill > 0.0 && source.a < .5 && facing > 0.0) {
+			vec2 p = (VERTEX.xy - leaf_focus_view.xy) / vec2(.70, 1.16);
+			if (gaf_fill_cue_gap(p, floor(UV * 16.0), cue_leaf_fill * facing)) {
+				vec4 leaf = textureLod(cue_leaf_mips, UV, 6.5);
+				if (leaf.a > .22) source = vec4(leaf.rgb * albedo_tint.rgb, 1.);
+			}
+		}
 		radius *= 1.0 - tree_cue;
 #endif
 #ifdef GAF_LEAF_ROOF
