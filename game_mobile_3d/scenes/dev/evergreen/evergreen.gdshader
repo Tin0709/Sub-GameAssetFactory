@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 
-uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
+uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 horizon : source_color = vec3(0.76, 0.855, 0.925);
 uniform vec2 range_xz = vec2(102.0, 165.0);
 
@@ -26,7 +26,10 @@ void fragment() {
 	vec2 px = UV * vec2(textureSize(atlas, 0));
 	float footprint = max(length(dFdx(px)), length(dFdy(px)));
 	float lod = clamp(log2(max(footprint, 1.0)) - 0.35, 0., 2.);
-	vec4 texel = textureLod(atlas, UV, lod);
+	// Preserve nearest pixels at close range and smooth sub-pixel edges at a distance.
+	vec2 width = clamp(fwidth(px), vec2(.001), vec2(1.0));
+	vec2 sample_px = floor(px) + .5 + clamp((fract(px) - .5) / width, vec2(-.5), vec2(.5));
+	vec4 texel = textureLod(atlas, sample_px / vec2(textureSize(atlas, 0)), lod);
 #ifdef TRANSPARENT_BATCH
 	ALPHA = texel.a;
 #else

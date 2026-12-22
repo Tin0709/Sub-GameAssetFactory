@@ -46,6 +46,7 @@ var _speed := 19.0
 var _dragging := false
 var _mouse_origin := Vector2.ZERO
 var _hud := CanvasLayer.new()
+var _badges := Control.new()
 var _info := Label.new()
 var _title := Label.new()
 var _map_panel := PanelContainer.new()
@@ -111,13 +112,13 @@ func _setup_view() -> void:
 	env.background_color = SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#eef5ff")
-	env.ambient_light_energy = 0.49
+	env.ambient_light_energy = 0.50
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-47, -38, 0)
-	sun.light_energy = 2.88
+	sun.light_energy = 2.28
 	sun.light_color = Color("#fff4e3")
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -326,9 +327,12 @@ func _style_box(box: PanelContainer, pad: int) -> void:
 
 
 func _setup_hud() -> void:
+	_hud.add_child(_badges)
+	_badges.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel := PanelContainer.new()
 	_style_box(panel, 15)
-	_hud.add_child(panel)
+	_badges.add_child(panel)
 	panel.position = Vector2(18, 18)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -340,7 +344,7 @@ func _setup_hud() -> void:
 	column.add_child(_info)
 	var controls := PanelContainer.new()
 	_style_box(controls, 14)
-	_hud.add_child(controls)
+	_badges.add_child(controls)
 	controls.add_child(_label("M   Bản đồ     ·     1–9, 0   Điểm đến     ·     WASD   Bay     ·     Q / E   Hạ / nâng     ·     Giữ chuột phải   Xoay     ·     Shift   Nhanh     ·     H   Ẩn", 14, Color("#e2eeeb")))
 	controls.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	controls.position.y -= 16
@@ -374,6 +378,7 @@ func _setup_hud() -> void:
 	stops.add_child(_label("M / Esc    Đóng bản đồ", 14, Color("#cbd6d9")))
 	_map_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_map_panel.hide()
+	_map_panel.visibility_changed.connect(func(): _badges.visible = not _map_panel.visible)
 
 
 func _draw_markers() -> void:
