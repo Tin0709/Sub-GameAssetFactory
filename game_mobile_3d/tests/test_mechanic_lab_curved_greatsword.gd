@@ -204,7 +204,23 @@ func check_aerial_attack(lab: Node3D, group: Node3D, primary: Node3D, nearby: No
 		var drew_puff := false
 		for i in int(1.33 * Engine.physics_ticks_per_second):
 			await physics_frame
-			drew_ring = drew_ring or ring.visible
+			if ring.visible and not drew_ring:
+				drew_ring = true
+				if blocked:
+					# A blocked aerial cue reuses the supported burst on the near side.
+					check((ring.global_position - origin).dot(forward) < 0.82,
+						"The fallback wave starts before the wall")
+					var material := ring.material_override as ShaderMaterial
+					var box_clip: bool = material.get_shader_parameter("blocker_count") == 1 \
+						and material.get_shader_parameter("cylinder_count") == 0
+					check(box_clip, "The fallback wave clips against the finite wall")
+					if box_clip:
+						var axes: PackedVector4Array = material.get_shader_parameter("blocker_axes")
+						for distance in [0.82, 0.92, 1.02]:
+							var local := ring.to_local(origin + forward * distance)
+							var sample := Vector4(local.x, local.y, local.z, 1.0)
+							check(absf(axes[2].dot(sample) - (distance - 0.92) / 0.10) < 0.001,
+								"The wave shader maps the wall faces and center to the collision box")
 			for particle in dust._particles:
 				if not particle.sprite.visible or particle.sprite.layers == 0:
 					continue
@@ -230,8 +246,8 @@ func check_aerial_attack(lab: Node3D, group: Node3D, primary: Node3D, nearby: No
 			check(absf(ground_cues[index] - expected_cues[index]) < 0.00001,
 				"Curved Greatsword ground cue %d matches the montage clock" % index)
 		var surface_visible := not blocked
-		check(drew_ring == surface_visible and drew_debris == surface_visible and drew_puff == surface_visible,
-			"The Curved Greatsword draws the three supported surface effects and stops them at a wall")
+		check(drew_ring and drew_debris == surface_visible and drew_puff == surface_visible,
+			"The landing retains its supported wave and suppresses debris and dust behind cover")
 		check(touchdown.size() == 1 and shake_frame > 0, "One landing schedules the camera shake")
 		check(resume >= 0.712 and resume <= 0.713 + 1.0 / Engine.physics_ticks_per_second
 			and not actor.combo.active(), "The two-handed landing releases movement before the end of recovery")
