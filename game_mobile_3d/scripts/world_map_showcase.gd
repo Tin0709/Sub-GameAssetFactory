@@ -392,6 +392,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"canopy_cue_day_tone": ["Dịu sắc dáng sau tán ban ngày", 1.],
 	&"canopy_cue_tint": ["Dịu sắc xanh sau tán ban đêm", 1.],
 	&"canopy_cue_lift": ["Độ sáng dáng người sau tán ban đêm", 1.],
+	&"canopy_day_gain": ["Độ sáng dáng người sau tán sáng và chiều", 1.],
 	&"canopy_cue_clarity": ["Độ rõ dáng sau tán ban ngày", 1.],
 	&"trunk_reveal": ["Vén cây trước nhân vật", 1.],
 	&"canopy_cue_transition": ["Mở tán dần khi gần trưa", 1.],
@@ -454,9 +455,9 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 287
+const LIGHTING_MIX_VERSION := 288
 const CANOPY_CUE_CONTROLS := [&"canopy_player_cue", &"canopy_cue_day_tone", &"canopy_cue_tint",
-	&"canopy_cue_lift", &"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape", &"canopy_cue_transition", &"trunk_reveal"]
+	&"canopy_cue_lift", &"canopy_day_gain", &"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape", &"canopy_cue_transition", &"trunk_reveal"]
 const SWITCH_CONTROLS := [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista", &"fixed_fixture_body"]
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
@@ -3237,7 +3238,14 @@ func canopy_cue_response() -> Vector2:
 func canopy_cue_tint() -> Vector3:
 	if _biome_profile == null or _balanced_preview or atmosphere_review != "combined":
 		return Vector3.ONE
-	return _biome_profile.canopy_tint(hour, _lighting_scale(&"canopy_cue_tint"))
+	var tint := _biome_profile.canopy_tint(hour, _lighting_scale(&"canopy_cue_tint"))
+	var gain := _biome_profile.canopy_day_gain
+	if level.biome_controller != null:
+		gain = level.biome_controller.tree_day_gain()
+	if gain == Vector3.ONE or not gain.is_finite() or not is_finite(hour):
+		return tint
+	var amount := _canopy_day_window() * _lighting_scale(&"canopy_day_gain")
+	return tint * Vector3.ONE.lerp(gain.clampf(0., 4.), clampf(amount, 0., 1.))
 
 func _canopy_transition_mix() -> float:
 	if _biome_profile == null or not is_finite(_biome_profile.canopy_cue_transition):
@@ -3266,6 +3274,8 @@ func _cue_control_available(effect: StringName) -> bool:
 		return _trunk_reveal_mix() > 0.
 	if effect == &"canopy_cue_transition":
 		return _canopy_transition_mix() > 0.
+	if effect == &"canopy_day_gain":
+		return _biome_profile != null and _biome_profile.canopy_day_gain != Vector3.ONE
 	if effect == &"canopy_cue_lift":
 		return _biome_profile != null and _biome_profile.canopy_cue_lift_by_hour != null \
 			and _biome_profile.canopy_cue_lift_by_hour.point_count > 0 and _biome_profile.canopy_cue_response != Vector2.ONE
@@ -3305,6 +3315,9 @@ func canopy_cue_shape_weight(night := false) -> float:
 func _canopy_cue_daylight_mix() -> float:
 	if _balanced_preview or atmosphere_review != "combined" or not forest_active():
 		return 0.
+	return _canopy_day_window()
+
+func _canopy_day_window() -> float:
 	var time := fposmod(hour, 24.)
 	var daylight := smoothstep(5.5, 7., time) * (1. - smoothstep(16.5, 18.5, time))
 	return PHASE_FINISH.phase_weight(time) * daylight
@@ -4232,6 +4245,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 		if version < 279 and effect == &"actor_lamp_spread":
 			missing_value = 0.
 		if version < 280 and effect == &"moon_sky_tint":
+			missing_value = 0.
+		if version < 288 and effect == &"canopy_day_gain":
 			missing_value = 0.
 		if version < 287 and effect == &"canopy_cue_lift":
 			missing_value = 0.
