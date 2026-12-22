@@ -12,7 +12,7 @@ const MAP_SIZE := Vector2(2848, 2743)
 const TILE_SIZE := 32
 const LOAD_RADIUS := 178.0
 const KEEP_RADIUS := 212.0
-const SHORTCUTS := "1234567890I"
+const SHORTCUTS := "1234567890IPV"
 const SKY := Color(0.76, 0.855, 0.925)
 # MC camera position (including eye height), yaw and pitch in degrees.
 const STOPS := [
@@ -27,6 +27,8 @@ const STOPS := [
 	["Chợ bến thuyền", Vector3(762, 34.62, 1556), 128.0, 21.0],
 	["Dãy núi phía bắc", Vector3(755, 200, -242), 159.0, 29.5],
 	["Nhà dân", Vector3(1573.5, 11.74, 19.5), 123.69, 10.37],
+	["Bãi hoa Pinebrook", Vector3(255.5, 18, 1101.5), 144.46, 36.0],
+	["Vườn tulip", Vector3(1526.5, 18, 1299.5), 144.46, 36.0],
 ]
 
 # Walkable surfaces, distinct from the aerial tour's camera positions.
@@ -35,6 +37,7 @@ const LANDINGS := [
 	Vector3(1015, 10, 20), Vector3(261, 12, 1129), Vector3(1864, 11, 1004),
 	Vector3(1267, 10, 732), Vector3(1360, 10, 1736), Vector3(773, 10, 1541),
 	Vector3(755, 68, -242), Vector3(1573, 10, 19),
+	Vector3(250, 11, 1094), Vector3(1521, 11, 1292),
 ]
 var playing := true
 var reveal := 0.0
@@ -444,10 +447,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_switch_camera()
 			KEY_M:
 				toggle_map()
-			KEY_I:
+			KEY_I, KEY_P, KEY_V:
 				if playing and not _map_panel.visible:
 					return
-				visit(10)
+				visit(SHORTCUTS.find(String.chr(event.keycode)))
 			KEY_H:
 				if playing:
 					return
@@ -543,7 +546,7 @@ func _setup_hud() -> void:
 	row.add_child(_overview)
 	var stops := VBoxContainer.new()
 	stops.custom_minimum_size.x = 225
-	stops.add_theme_constant_override("separation", 7)
+	stops.add_theme_constant_override("separation", 5)
 	row.add_child(stops)
 	stops.add_child(_label("EVERGREEN", 24, Color("#abefca")))
 	stops.add_child(_label("Chọn điểm trên bản đồ hoặc\nđến một địa danh bên dưới.", 15, Color.WHITE))
@@ -552,7 +555,7 @@ func _setup_hud() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = "  %s     %s" % [SHORTCUTS[i], STOPS[i][0]]
-		button.custom_minimum_size.y = 35
+		button.custom_minimum_size.y = 31
 		button.pressed.connect(visit.bind(i))
 		stops.add_child(button)
 	_style_label(_map_status, 14, Color("#abefca"))
@@ -567,6 +570,11 @@ func _draw_markers() -> void:
 	for i in range(STOPS.size()):
 		var p: Vector3 = LANDINGS[i] if playing else STOPS[i][1]
 		var pos := (Vector2(p.x, p.z) - MAP_MIN) / MAP_SIZE * _overview.size
+		if SHORTCUTS[i] == "P":
+			# The meadow and the farm are only eight screen pixels apart.
+			var offset := Vector2(-14, -15)
+			_overview.draw_line(pos, pos + offset, Color("#abefca"), 1.5)
+			pos += offset
 		_overview.draw_circle(pos, 11, Color("#0f2228"), true, -1, true)
 		_overview.draw_string(ThemeDB.fallback_font, pos + Vector2(-5, 5), SHORTCUTS[i], HORIZONTAL_ALIGNMENT_CENTER, 10, 14, Color.WHITE)
 	var cam := Vector2(_focus().x, _focus().z)

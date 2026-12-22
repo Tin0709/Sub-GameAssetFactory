@@ -92,6 +92,15 @@ func _run() -> void:
 		if raw[0][Mesh.ARRAY_CUSTOM0][i] & 7 == 6:
 			changed += 1
 	_check(changed == marks - 6 * 16, "Missing species must keep its original cards")
+	# Actual clipped plants in the source. Sector 46_20 has an orphan
+	# lower half of each species, 44_29 has two spare upper fern halves.
+	for pair in [[Vector2i(46, 20), 5, 6], [Vector2i(44, 29), -1, 30]]:
+		var key: Vector2i = pair[0]
+		var tile: Array = v._reader.read_tile(v._root.path_join("tiles/%d_%d.evg" % [key.x, key.y]))
+		var rows: Array = v._grass.planting.extract(tile[0], key)
+		_check(rows[12].size() == pair[2] * 16, "Unpaired fern half " + str(key))
+		if pair[1] >= 0:
+			_check(rows[2].size() == pair[1] * 16, "Unpaired grass half " + str(key))
 	for enabled in [false, true]:
 		await _key(KEY_G)
 		_check(v._materials[0].get_shader_parameter("forest_grass") == enabled, "G atlas")
@@ -124,5 +133,12 @@ func _run() -> void:
 	await _ticks(8)
 	_check(is_equal_approx(lab._player_body.shape.height, lab._arena_height), "Arena height")
 	_check(lab._lab_grass.visible and not v.visible, "Arena grass restore")
+	await _key(KEY_F7)
+	for code in [KEY_P, KEY_V]:
+		await _key(KEY_M)
+		await _key(code)
+		await _ticks(30)
+		var dest: Vector3 = v.LANDINGS[11 if code == KEY_P else 12]
+		_check(not paused and actor.position.distance_to(dest) < 1.5, "Garden shortcut %d" % code)
 	print("EVERGREEN_COVER ", "FAIL" if failed else "PASS", " patches ", counts)
 	quit(1 if failed else 0)
