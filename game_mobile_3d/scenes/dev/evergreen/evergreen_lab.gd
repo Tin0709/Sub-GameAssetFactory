@@ -856,7 +856,7 @@ func _setup_hud() -> void:
 	row.add_child(_overview)
 	var stops := VBoxContainer.new()
 	stops.custom_minimum_size.x = 225
-	stops.add_theme_constant_override("separation", 1)
+	stops.add_theme_constant_override("separation", 0)
 	row.add_child(stops)
 	stops.add_child(_label("EVERGREEN", 24, Color("#abefca")))
 	stops.add_child(_label("Chọn điểm trên bản đồ hoặc\nđến một địa danh bên dưới.", 15, Color.WHITE))
@@ -866,7 +866,13 @@ func _setup_hud() -> void:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = "  %s     %s" % [SHORTCUTS[i], STOPS[i][0]]
 		button.add_theme_font_size_override("font_size", 14)
-		button.custom_minimum_size.y = 26
+		# Keep the full destination list and escape hint visible at 720p.
+		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			var style := button.get_theme_stylebox(state).duplicate() as StyleBox
+			style.content_margin_top = 1.
+			style.content_margin_bottom = 1.
+			button.add_theme_stylebox_override(state, style)
+		button.custom_minimum_size.y = 25
 		button.pressed.connect(visit.bind(i))
 		stops.add_child(button)
 	_style_label(_map_status, 14, Color("#abefca"))
