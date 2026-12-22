@@ -193,6 +193,7 @@ func _open_archive() -> bool:
 	var plans := FloorPlan.new()
 	_openings.roof_regions = plans.load_district(_root.path_join("roofs.evr"), _materials,
 			host.roof_reveal_regions, _root.path_join("estate.evr"))
+	doors.rooms = _openings.roof_regions
 	for room in _openings.roof_regions:
 		if room is FloorPlan and room.cap_mesh:
 			var patch := MeshInstance3D.new()

@@ -18,6 +18,7 @@ class Leaf:
 	var panel: MeshInstance3D
 	var fraction := 0.
 	var opening := false
+	var inside := Vector3.ZERO
 
 	func pose(t: float) -> Transform3D:
 		var spin := Basis(Vector3.UP, angle * smoothstep(0., 1., t))
@@ -65,6 +66,7 @@ class Leaf:
 		ends.clear()
 		opening = false
 
+var rooms: Array = []
 var _tiles := {}
 var _near := {}
 var _moving: Array[Leaf] = []
@@ -276,6 +278,22 @@ func _safe(leaf: Leaf, space: PhysicsDirectSpaceState3D, t: float) -> bool:
 	return space.intersect_shape(q, 1).is_empty()
 
 
+# Classify only exterior leaves from ground contact on the current floor.
+# A room-to-room door or an unknown footprint retains the two-way probe.
+func _inside_direction(leaf: Leaf) -> Vector3:
+	var axis := Vector3.RIGHT if leaf.size.x < .5 else Vector3.BACK
+	var foot := leaf.center - Vector3.UP
+	var positive := false
+	var negative := false
+	for room in rooms:
+		if room:
+			positive = positive or room.contains_feet(foot + axis * 1.45)
+			negative = negative or room.contains_feet(foot - axis * 1.45)
+	if positive == negative:
+		return Vector3.ZERO
+	return axis if positive else -axis
+
+
 # Use the actual centre of the opening and stop at the first solid
 # obstacle behind it. This does not change LOS, aim, or room membership.
 func _view(feet: Vector3, space: PhysicsDirectSpaceState3D, delta: float) -> void:
@@ -285,14 +303,24 @@ func _view(feet: Vector3, space: PhysicsDirectSpaceState3D, delta: float) -> voi
 		var axis := Vector3.RIGHT if _nearby.size.x < .5 else Vector3.BACK
 		var toward := _nearby.center - eye
 		toward.y = 0.
-		if absf(toward.dot(axis)) > .24 and absf(toward.normalized().dot(axis)) > .938:
-			var target := eye + toward + toward.normalized() * 2.85
+		var along := absf(toward.dot(axis))
+		var direction := toward.normalized()
+		var aligned := along > .24 and absf(direction.dot(axis)) > .938
+		# Do not reverse the opening at the hinge while the floor is still
+		# fading in. Keep the sight ray aimed at the lit end of the room.
+		if _nearby.inside != Vector3.ZERO and along < 1.35:
+			var side := toward - axis * toward.dot(axis)
+			if side.length_squared() < .37 * .37:
+				direction = _nearby.inside
+				aligned = true
+		if aligned:
+			var target := eye + toward + direction * 2.85
 			var ray := PhysicsRayQueryParameters3D.create(eye, target, 1)
 			ray.hit_from_inside = true
 			var hit := space.intersect_ray(ray)
 			if not hit.is_empty():
-				target = hit.position - toward.normalized() * .35
-			if target.distance_to(eye) > toward.length() + .3:
+				target = hit.position - direction * .35
+			if (target - eye).dot(direction) > maxf(0., toward.dot(direction)) + .3:
 				show = true
 				_view_end = target - Vector3.UP * 1.25
 	_view_amount = move_toward(_view_amount, 1. if show else 0., delta * 7.)
@@ -324,6 +352,7 @@ func update(terrain: Node3D, feet: Vector3, delta: float) -> void:
 	if _requested and _nearby:
 		var door := _nearby
 		if not door in _moving:
+			door.inside = _inside_direction(door)
 			door.separate()
 			_moving.append(door)
 		door.opening = not door.opening
