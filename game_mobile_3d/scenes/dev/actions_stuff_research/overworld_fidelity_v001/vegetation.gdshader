@@ -114,6 +114,8 @@ uniform float frequency=0.375;
 uniform float interaction_alpha=1.0;
 uniform float interaction_strength=1.0;
 uniform float field_extent=34.0;
+// For streamed maps, the spring texture covers a small area around the actor.
+uniform vec2 interaction_center=vec2(0.0);
 uniform float lighting_grade=1.0;
 // Optional map-cell constraint; legacy private meadow keeps its original path.
 uniform bool cell_limited_motion=false;
@@ -173,7 +175,7 @@ void vertex(){
 		bend+=vec2(-direction.y,direction.x)*0.025*sin(wind_time*6.2831853*0.25+phase);
 		bend*=wind_intensity*CUSTOM0.w*cast_wind;
 	}
-	vec2 field_uv=(root.xz+vec2(field_extent*0.5))/field_extent;
+	vec2 field_uv=(root.xz-interaction_center+vec2(field_extent*0.5))/field_extent;
 	float inside=step(0.0,field_uv.x)*step(field_uv.x,1.0)*step(0.0,field_uv.y)*step(field_uv.y,1.0);
 	vec2 contact=mix(textureLod(interaction_previous,field_uv,0.0).rg,textureLod(interaction_field,field_uv,0.0).rg,interaction_alpha)*inside;
 	bend+=contact*interaction_strength;
