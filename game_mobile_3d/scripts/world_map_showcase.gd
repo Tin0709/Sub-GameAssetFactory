@@ -394,6 +394,7 @@ const LIGHTING_MIX_CONTROLS := {
 	&"canopy_cue_lift": ["Độ sáng dáng người sau tán ban đêm", 1.],
 	&"canopy_day_gain": ["Độ sáng dáng người sau tán sáng và chiều", 1.],
 	&"canopy_cue_clarity": ["Độ rõ dáng sau tán ban ngày", 1.],
+	&"cue_leaf_fill": ["Giảm đốm màu qua kẽ lá", 1.],
 	&"trunk_reveal": ["Vén cây trước nhân vật", 1.],
 	&"canopy_cue_transition": ["Mở tán dần khi gần trưa", 1.],
 	&"canopy_cue_shape": ["Ánh sáng trên phần bị cây che", 1.],
@@ -455,9 +456,9 @@ const LIGHTING_MIX_CONTROLS := {
 	&"grade": ["Reference finish", 1.],
 }
 const LIGHTING_MIX_PATH := "user://world_map_lighting_mix.cfg"
-const LIGHTING_MIX_VERSION := 288
+const LIGHTING_MIX_VERSION := 289
 const CANOPY_CUE_CONTROLS := [&"canopy_player_cue", &"canopy_cue_day_tone", &"canopy_cue_tint",
-	&"canopy_cue_lift", &"canopy_day_gain", &"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape", &"canopy_cue_transition", &"trunk_reveal"]
+	&"canopy_cue_lift", &"canopy_day_gain", &"canopy_cue_clarity", &"canopy_cue_softness", &"canopy_cue_shape", &"canopy_cue_transition", &"cue_leaf_fill", &"trunk_reveal"]
 const SWITCH_CONTROLS := [&"forest_path_placement", &"forest_replay_placement", &"forest_path_lamppost", &"cliff_vista", &"fixed_fixture_body"]
 const NIGHT_MIST_MAX_GAIN := 4.0
 const PATH_BEAM_AIM_XZ := Vector2(-24.0, 18.0)
@@ -3267,9 +3268,17 @@ func trunk_reveal_weight() -> float:
 		return 0.
 	return _trunk_reveal_mix() * _lighting_scale(&"trunk_reveal")
 
+func cue_leaf_fill_weight() -> float:
+	if _biome_profile == null or _balanced_preview or atmosphere_review != "combined":
+		return 0.
+	var amount := _biome_profile.cue_leaf_fill
+	return clampf(amount, 0., 1.) * _lighting_scale(&"cue_leaf_fill") if is_finite(amount) else 0.
+
 func _cue_control_available(effect: StringName) -> bool:
 	if not level.canopy_player_cue.available(level):
 		return false
+	if effect == &"cue_leaf_fill":
+		return _biome_profile != null and is_finite(_biome_profile.cue_leaf_fill) and _biome_profile.cue_leaf_fill > 0.
 	if effect == &"trunk_reveal":
 		return _trunk_reveal_mix() > 0.
 	if effect == &"canopy_cue_transition":
@@ -4245,6 +4254,8 @@ func load_lighting_mix(path: String = LIGHTING_MIX_PATH) -> Error:
 		if version < 279 and effect == &"actor_lamp_spread":
 			missing_value = 0.
 		if version < 280 and effect == &"moon_sky_tint":
+			missing_value = 0.
+		if version < 289 and effect == &"cue_leaf_fill":
 			missing_value = 0.
 		if version < 288 and effect == &"canopy_day_gain":
 			missing_value = 0.
