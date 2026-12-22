@@ -97,6 +97,12 @@ def floors(names, cells, size, roof):
             # the stair block, inner partitions or oak support cores.
             fascia = match(lambda b: b == 'pale_oak_planks')[lid - 1] & inside
             first[fascia] = np.minimum(first[fascia], lid - base)
+            # The garage shutter and porch soffit use mod shelves
+            # and trapdoors attached to the facade, not floor furniture.
+            shutter = inner_edge & match(lambda b: b == 'pale_oak_shelf')[base + 2]
+            soffit = ~inside & eave & match(lambda b: b == 'iron_trapdoor')[base + 3]
+            first[shutter] = np.minimum(first[shutter], 3)
+            first[soffit] = np.minimum(first[soffit], 4)
             first[stairs[lid]] += 1
         # Include hanging fixtures and the exterior lintels they depend on.
         # Never lower the cut as far as a cupboard inside the floor plan.
