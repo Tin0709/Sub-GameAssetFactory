@@ -65,9 +65,23 @@ def plan(blocks, base, ranges):
     garden = np.char.endswith(blocks[base], '_leaves') | np.isin(blocks[base],
         ['short_grass', 'tall_grass', 'grass_block', 'dirt', 'moss_block'])
     first[garden & ~inside & ring] = base + 3
+    # The west threshold is one block in from the exterior leaf. Keep
+    # both moving panels and the centre post, drop their overhead trim.
+    if base == 21:
+        inside[322-Z:325-Z, 2032-X] = True
+        first[322-Z:325-Z, 2031-X:2033-X] = 23
+        first[319-Z:328-Z, 2030-X] = 23
+        first[321-Z, 2030-X] = 22
+        first[319-Z, 2032-X:2034-X] = 22
     assert np.all(first[inside] >= base+2)
     mask = np.where(first == 64, 0, first-base+1).astype('u1')
     mask[inside] |= 128
+    if base == 21:
+        # Bit 6 marks attached vines, as distinct from garden trees.
+        for x, z in [(2030,325), (2030,326), (2032,319), (2033,319),
+                     (2032,327), (2031,327), (2031,328), (2032,328)]:
+            if mask[z-Z,x-X]:
+                mask[z-Z,x-X] |= 64
     return first, mask
 
 

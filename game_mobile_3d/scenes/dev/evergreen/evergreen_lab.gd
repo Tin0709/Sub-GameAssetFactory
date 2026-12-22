@@ -87,6 +87,7 @@ var indoor_focus := true:
 			mat.set_shader_parameter("indoor_focus", value)
 var _wall_enabled := true
 var room_light := true
+var _entry_focus := 0.
 var _ground_enabled := true
 var _ground_ready := false
 var _live := {}
@@ -472,6 +473,8 @@ var _outfit := preload("res://scripts/biome_survivor_light.gd").new()
 
 func _physics_process(delta: float) -> void:
 	_lamps.follow(host, visible and playing, _lamp_energy, delta)
+	var door := playing and visible and doors._nearby != null and indoor_focus
+	_entry_focus = move_toward(_entry_focus, 1. if door else 0., delta * 5.)
 
 
 # During a storey change the two floors share one fade. The sky,
@@ -539,6 +542,7 @@ func _process(delta: float) -> void:
 		bounce *= host.climate.room_diffuse_return * Vector3(1., .89, .77)
 	var wall_light := Vector3(.30, .325, .38).lerp(Vector3(.19, .21, .24), clouds)
 	for i in [0, 2]:
+		_materials[i].set_shader_parameter("entry_focus", _entry_focus)
 		_materials[i].set_shader_parameter("room_sky", bounce)
 		_materials[i].set_shader_parameter("wall_sky", wall_light * (wall * daylight))
 	var grain: float = host.climate.grain_transmission if host.climate and _grass.visible and _grass.planting else 0.

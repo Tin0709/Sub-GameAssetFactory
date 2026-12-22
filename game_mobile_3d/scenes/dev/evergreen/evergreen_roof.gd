@@ -74,7 +74,8 @@ func _parse(path: String, extended: bool) -> Array[Region]:
 		cursor += w * d
 		var indoor := false
 		for b in mask:
-			if (b & 127) > top - base or (b >= 128 and (b & 127) < 2):
+			var code := int(b) & 63
+			if (not extended and (b & 64) != 0) or code > top - base or (b >= 128 and code < 2):
 				return []
 			indoor = indoor or b >= 128
 		if not indoor:

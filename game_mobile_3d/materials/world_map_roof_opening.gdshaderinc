@@ -37,7 +37,13 @@ float roof_weight_at(vec3 point, vec4 low, vec4 high, int slot) {
 		float margin = point.y >= low.y ? .021 : 0.;
 		if (any(lessThan(local_xz, vec2(-margin))) || any(greaterThanEqual(local_xz, -tile.zw + margin))) { return 0.; }
 		vec2 cell = clamp(floor(local_xz), vec2(0.), -tile.zw - 1.);
-		int code = int(round(texelFetch(roof_columns, ivec2(tile.xy + cell), 0).r * 255.)) & 127;
+		int bits = int(round(texelFetch(roof_columns, ivec2(tile.xy + cell), 0).r * 255.));
+#ifdef COLUMN_VINES
+		if (foliage > .75 && (bits & 64) == 0) { return 0.; }
+		int code = bits & 63;
+#else
+		int code = bits & 127;
+#endif
 		return code > 0 && point.y >= roof_wall_floors[slot] + float(code - 1) ? low.w : 0.;
 	}
 #endif
