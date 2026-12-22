@@ -1,4 +1,4 @@
-"""Bake cosmetic EVL1 light for a private Evergreen EVG1 archive.
+"""Bake cosmetic EVL2 light for a private Evergreen EVG1 archive.
 
 python evergreen_lamps.py PATH_TO_GODOTLAB [--tile X_Z ...]
 Needs numpy and scipy. Leaves the world, original tiles and collisions intact.
@@ -108,24 +108,27 @@ class Bake:
                 clear[a:b, z1:z2, x1:x2] = self.passable[columns[a+y0:b+y0]]
             roof[z1:z2, x1:x2] = (~self.passable[columns[ny+y0:]]).any(axis=0)
         light = np.zeros((4, ny, SPAN, SPAN), np.float32)
+        anchors = []
         # Padding outside the tile is used only for visibility and shared edges.
         for x, y, z, typ in lights:
             cx, cy, cz = x-i*32+PAD, y-base, z-j*32+PAD
             enclosed = roof[cz, cx] or not clear[cy+1:, cz, cx].all()
             channel = (0 if enclosed else 2) + int(typ == 3)
+            if PAD <= cx < SPAN-PAD and PAD <= cz < SPAN-PAD:
+                anchors.append((int(x-i*32), int(y+16), int(z-j*32), int(typ) + 4*int(enclosed)))
             pts, power, rays = KERNELS[typ]
             iy, iz, ix = pts[0]+cy, pts[1]+cz, pts[2]+cx
             ok = (iz >= PAD-1) & (iz <= SPAN-PAD) & (ix >= PAD-1) & (ix <= SPAN-PAD)
             through = clear[rays[0][:, ok]+cy, rays[1][:, ok]+cz, rays[2][:, ok]+cx].all(axis=0)
             light[channel, iy[ok], iz[ok], ix[ok]] += power[ok]*through*STRENGTH[typ]
-        return light, base
+        return light, base, anchors
 
     def bake(self, key):
         i, j = map(int, key.split("_"))
         field = self.field(i, j)
         if field is None:
             return
-        data, base = field
+        data, base, anchors = field
         raw = (self.root / "tiles" / (key+".evg")).read_bytes()
         magic, n, glass = struct.unpack_from("<4sII", raw)
         assert magic == b"EVG1" and n % 4 == 0
@@ -147,7 +150,8 @@ class Bake:
             out[:, channel] = np.rint(255 * (1 - np.exp(-power))).astype(np.uint8)
         if not out.any():
             return
-        return struct.pack("<4sI", b"EVL1", n) + raw[-4:] + zlib.compress(out.tobytes(), 4)
+        header = struct.pack("<4sI", b"EVL2", n) + raw[-4:] + struct.pack("<I", len(anchors))
+        return header + np.array(anchors, dtype=np.uint8).tobytes() + zlib.compress(out.tobytes(), 4)
 
 
 if __name__ == "__main__":
@@ -171,4 +175,4 @@ if __name__ == "__main__":
             if payload:
                 total += len(payload)
                 count += 1
-    print(f"EVL1 {count} / {len(keys)} tiles, {total} bytes")
+    print(f"EVL2 {count} / {len(keys)} tiles, {total} bytes")
