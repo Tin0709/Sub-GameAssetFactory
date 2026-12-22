@@ -838,6 +838,7 @@ func spawn_batch(player: CharacterBody3D, facing: Basis, effects: Node3D,
 	var floor_position := Vector3(player.global_position.x, 0.0, player.global_position.z)
 	var search := _spawn_search_for(floor_position, facing)
 	var count := 0
+	var batch_start := Time.get_ticks_usec()
 	for i in limit:
 		var point := _find_spawn_point(floor_position, facing, search)
 		if not point.is_finite():
@@ -849,7 +850,10 @@ func spawn_batch(player: CharacterBody3D, facing: Basis, effects: Node3D,
 		_spawn_at(point, floor_position, player, effects, base_zombie, baby, use_mossy)
 		_mark_spawn_position(search, point)
 		count += 1
-		if Time.get_ticks_usec() >= deadline:
+		# Always make progress, then reserve the measured mean cost of one
+		# more actor. Decide before advancing the spawn search to its next cell.
+		var now := Time.get_ticks_usec()
+		if now + (now - batch_start) / count >= deadline:
 			break
 	return {"count": count, "blocked": false}
 
