@@ -1,5 +1,5 @@
 extends SceneTree
-## PC only, real-time Dummy mixer. Requires the two private PESTBOUND B banks.
+## PC only, real-time Dummy mixer. Requires the private Field Set banks.
 const Lab := preload("res://scenes/dev/MechanicLab.tscn")
 const Mix := preload("res://scripts/mechanic_lab_audio_mix.gd")
 const NEAR := Vector3(-2.6, 0, -3.25)
@@ -228,6 +228,40 @@ func run() -> void:
 		lab._select_weapon(lab.Weapon.SABRE)
 		check(outgoing_tail.playing, "Late gun tail survives equipment change")
 		check(active() == 0 and lab._equipped_weapon == lab.Weapon.SABRE, "switch")
+	# For combined recordings, isolate the wall voices from the original gun.
+	AudioServer.add_bus()
+	var probe := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(probe, "WallProbe")
+	var capture := AudioEffectCapture.new()
+	AudioServer.add_bus_effect(probe, capture)
+	for index in [lab.Weapon.FLINT, lab.Weapon.BIRCH, lab.Weapon.SLATE]:
+		lab.reset_player()
+		lab._select_weapon(index)
+		var label: String = lab.FIELD_SET[index]
+		check(lab._equipped_weapon == index, label + " equipped")
+		lab._select_arena_layout(0)
+		play_at(NEAR)
+		check(active() == 0, label + " open ground")
+		lab._select_arena_layout(2)
+		audio.reflections.set_level(0)
+		play_at(NEAR)
+		check(active() == 0, label + " muted")
+		audio.reflections.set_level(100)
+		await create_timer(0.20).timeout
+		capture.clear_buffer()
+		play_at(NEAR)
+		check(active() == 2, label + " corner")
+		for voice in audio.reflections._voices:
+			if voice.playing:
+				voice.bus = &"WallProbe"
+		await create_timer(0.32).timeout
+		var peak := 0.0
+		for frame in capture.get_buffer(capture.get_frames_available()):
+			peak = maxf(peak, frame.length())
+		print(label, " wall-only peak=", peak)
+		check(peak > 0.001 and peak < 0.25, label + " audible bounded return")
+		check(active() == 0, label + " finished")
+	AudioServer.remove_bus(probe)
 	# A low obstacle blocks the near side of the ray, but has no face at ear height.
 	var walls: Array[AABB] = [AABB(Vector3(-3,0,-4), Vector3(6,3,1)),
 		AABB(Vector3(-1,0,-1.5), Vector3(2,1.31,1))]
