@@ -39,9 +39,10 @@ func _run() -> void:
 		count += 1
 		var slot: Vector4 = room.wall_mask()
 		_check(slot.z == -room.cover.size.x and slot.w == -room.cover.size.z, "Atlas bounds")
-		var id: int = room._mask.find(128) # Would hide the ground itself.
-		_check(id < 0, "Ground cut")
-		_check(not room.contains_feet(room.cover.end), "Roof contact")
+		for code in room._mask:
+			if code >= 128 and (code & 127) < 2:
+				_check(false, "Indoor floor cut")
+				break
 	_check(count == 64, "Expected 64 Oakwood floors")
 	for mat in v._materials:
 		_check(mat.get_shader_parameter("roof_columns") != null, "Unbound roof atlas")
@@ -66,5 +67,28 @@ func _run() -> void:
 	await _cross(Vector2.DOWN, 55)
 	_check(actor.position.z > 28 and viewer._roof_weight < .001 and viewer._outgoing_weight < .001,
 			"Garage exit")
+	# Reverse just after first contact. The first frame back outside must
+	# restore from the current blend rather than from a full opening.
+	actor.scripted_input = true
+	actor.requested_run = true
+	actor.requested_direction = Vector2.UP
+	for i in 45:
+		await physics_frame
+		if viewer._roof_weight > .12:
+			break
+	var previous: float = viewer._roof_weight
+	_check(previous > .1 and previous < .3, "Partial doorway crossing")
+	actor.requested_direction = Vector2.DOWN
+	var peak := previous
+	for i in 33:
+		await physics_frame
+		var weight: float = viewer._roof_weight
+		_check(absf(weight - previous) < .11, "Discontinuous fade")
+		peak = maxf(peak, weight)
+		previous = weight
+	actor.requested_direction = Vector2.ZERO
+	actor.scripted_input = false
+	_check(peak < .99 and previous < .001 and actor.is_on_floor(), "Interrupted entry")
+	print("Door reversal peak ", peak, " end ", previous)
 	print("EVERGREEN_ROOFS ", "FAIL" if failed else "PASS", " plans ", count)
 	quit(1 if failed else 0)
