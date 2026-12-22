@@ -239,7 +239,6 @@ func check_grass_shockwave(lab) -> void:
 		return
 	root.size = Vector2i(960, 540)
 	root.content_scale_size = root.size
-	root.scaling_3d_scale = 0.75
 	lab._set_combat_audio(false)
 	lab._set_camera_shake_intensity(0.0)
 	lab.get_node("HUD").hide()
@@ -250,9 +249,13 @@ func check_grass_shockwave(lab) -> void:
 	var weapons := [lab.Weapon.SHOVEL, lab.Weapon.SABRE, lab.Weapon.SWORD,
 		lab.Weapon.CURVED_GREATSWORD, lab.Weapon.CLEAVER, lab.Weapon.PICKAXE,
 		lab.Weapon.AXE, lab.Weapon.GAUNTLETS, lab.Weapon.BASIC_GAUNTLETS]
-	for case_index in weapons.size() * 2:
+	# Add --scale-sweep to --grass-shockwave for every Lab render scale.
+	var scales := [75, 85, 100] if "--scale-sweep" in OS.get_cmdline_user_args() else [75]
+	for case_index in weapons.size() * 2 * scales.size():
+		var percent: int = scales[floori(float(case_index) / (weapons.size() * 2))]
+		root.scaling_3d_scale = percent * 0.01
 		var style := case_index % 2
-		var weapon: int = weapons[case_index >> 1]
+		var weapon: int = weapons[(case_index >> 1) % weapons.size()]
 		lab.reset_player()
 		# Weapon switches require a grounded actor, including the first spawn.
 		for tick in 12:
@@ -286,7 +289,12 @@ func check_grass_shockwave(lab) -> void:
 			check(false, "The jumping attack must produce a visible wave")
 			return
 		paused = true
-		var center := Vector2i(lab.camera.unproject_position(ring.global_position))
+		var projected: Vector2 = lab.camera.unproject_position(ring.global_position)
+		var center := Vector2i(projected)
+		# Undo orthographic foreshortening before dividing the wave into 32 arcs.
+		var plane := Transform2D(lab.camera.unproject_position(ring.to_global(Vector3.RIGHT)) - projected,
+			lab.camera.unproject_position(ring.to_global(Vector3.BACK)) - projected, projected)
+		var to_ground := plane.affine_inverse()
 		var crop := Rect2i(center - Vector2i(80, 80), Vector2i(160, 160))
 		var full := await grass_pixels(crop)
 		ring.hide()
@@ -299,13 +307,26 @@ func check_grass_shockwave(lab) -> void:
 		paused = false
 		var reference := 0
 		var recovered := 0
+		var sectors := 0
+		var visible_sectors := 0
 		for i in range(0, bare.size(), 4):
 			if not changed_pixel(bare, floor_only, i):
 				continue
 			reference += 1
+			var pixel := i >> 2
+			var point := Vector2(crop.position) + Vector2(pixel % crop.size.x, floorf(float(pixel) / crop.size.x))
+			var angle := (to_ground * (point + Vector2(0.5, 0.5))).angle()
+			var bit := 1 << (floori(angle * 32.0 / TAU) & 31)
+			sectors |= bit
 			if changed_pixel(full, leaves, i):
+				visible_sectors |= bit
 				recovered += 1
-		print("GRASS_IMPACT style=", style, " recovered=", recovered, " reference=", reference, " weapon=", weapon)
+		# Exclude arcs already occluded on bare ground. Include the 31/0 seam.
+		var missing := sectors & ~visible_sectors
+		var adjacent := missing & ((missing >> 1) | ((missing & 1) << 31))
+		print("GRASS_IMPACT style=", style, " recovered=", recovered, " reference=", reference,
+			" weapon=", weapon, " scale=", percent, " sectors=", sectors, " missing=", missing)
+		check(adjacent == 0, "Grass hides adjacent arcs for slot %d style %d scale %d" % [weapon, style, percent])
 		check(reference > 60 and recovered * 3 >= reference * 2,
 			"Grass must preserve most of the aerial rim for slot %d style %d" % [weapon, style])
 		grass.set_grass_visible(false)
