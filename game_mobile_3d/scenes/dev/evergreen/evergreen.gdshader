@@ -20,6 +20,7 @@ uniform vec2 range_xz = vec2(102.0, 165.0);
 #include "res://materials/world_map_player_opening.gdshaderinc"
 varying flat float foliage;
 uniform bool cut_vines = false;
+uniform vec4 entry_sight = vec4(0.);
 uniform float entry_focus = 0.;
 #define COLUMN_VINES
 #define COLUMN_ROOFS
@@ -299,6 +300,18 @@ void fragment() {
 				context *= 1. - room * smoothstep(.85, 1.55, length(ray - sight * depth));
 			}
 			alpha = max(alpha, max(body, context));
+		}
+		if (entry_sight.w > 0. && relative_pos.y > .12 && room < 1.) {
+			// Closest point along the projected clear line through the door.
+			vec3 span = entry_sight.xyz;
+			vec3 projected = span - sight * dot(span, sight);
+			float t = clamp(dot(ray, projected) / max(.001, dot(projected, projected)), 0., 1.);
+			vec3 passage = ray - span * t;
+			float z = dot(passage, sight);
+			float r = length(passage - sight * z);
+			float open_lane = (1. - smoothstep(1.03, 1.66, r)) * smoothstep(.3, 1.2, z);
+			float body = gaf_player_opening(passage, sight);
+			alpha = max(alpha, max(open_lane, body) * entry_sight.w * (1. - room));
 		}
 		if (alpha > 0.) {
 			// Narrow the stippled rim once a room opens. Preserve the wider

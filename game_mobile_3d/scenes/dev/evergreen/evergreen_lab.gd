@@ -503,6 +503,7 @@ func _process(delta: float) -> void:
 			cap.set_instance_shader_parameter("cut_coverage", amount)
 	for m in _materials:
 		m.set_shader_parameter("cut_vines", vines)
+		m.set_shader_parameter("entry_sight", doors.sight if playing and indoor_focus else Vector4.ZERO)
 	var outdoors := indoor_weight() < .999
 	var enabled := _cue.update_view(host, _live, playing and outdoors)
 	_materials[0].set_shader_parameter("canopy_cue", enabled)

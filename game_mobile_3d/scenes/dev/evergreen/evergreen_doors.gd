@@ -71,6 +71,9 @@ var _moving: Array[Leaf] = []
 var _nearby: Leaf
 var _requested := false
 var _warning := 0.
+var _view_end := Vector3.ZERO
+var _view_amount := 0.
+var sight := Vector4.ZERO
 var _button: Button
 
 
@@ -188,6 +191,8 @@ func reset() -> void:
 		leaf.restore()
 	_moving.clear()
 	_nearby = null
+	_view_amount = 0.
+	sight = Vector4.ZERO
 	_requested = false
 	_button.hide()
 
@@ -268,6 +273,30 @@ func _safe(leaf: Leaf, space: PhysicsDirectSpaceState3D, t: float) -> bool:
 	return space.intersect_shape(q, 1).is_empty()
 
 
+# Use the actual centre of the opening and stop at the first solid
+# obstacle behind it. This does not change LOS, aim, or room membership.
+func _view(feet: Vector3, space: PhysicsDirectSpaceState3D, delta: float) -> void:
+	var show := false
+	var eye := feet + Vector3.UP * 1.25
+	if _nearby and _nearby.fraction > .72 and _nearby.opening:
+		var axis := Vector3.RIGHT if _nearby.size.x < .5 else Vector3.BACK
+		var toward := _nearby.center - eye
+		toward.y = 0.
+		if absf(toward.dot(axis)) > .24 and absf(toward.normalized().dot(axis)) > .938:
+			var target := eye + toward + toward.normalized() * 2.85
+			var ray := PhysicsRayQueryParameters3D.create(eye, target, 1)
+			ray.hit_from_inside = true
+			var hit := space.intersect_ray(ray)
+			if not hit.is_empty():
+				target = hit.position - toward.normalized() * .35
+			if target.distance_to(eye) > toward.length() + .3:
+				show = true
+				_view_end = target - Vector3.UP * 1.25
+	_view_amount = move_toward(_view_amount, 1. if show else 0., delta * 7.)
+	var extent := _view_end - feet
+	sight = Vector4(extent.x, extent.y, extent.z, _view_amount) if _view_amount > 0. else Vector4.ZERO
+
+
 func update(terrain: Node3D, feet: Vector3, delta: float) -> void:
 	var space := terrain.get_world_3d().direct_space_state
 	_warning = maxf(0., _warning-delta)
@@ -296,6 +325,7 @@ func update(terrain: Node3D, feet: Vector3, delta: float) -> void:
 		door.opening = not door.opening
 		_warning = 0.
 	_requested = false
+	_view(feet, space, delta)
 	_button.visible = _nearby != null
 	if _nearby:
 		_button.text = "F   ·   Vướng cửa" if _warning > 0. else ("F   ·   Đóng cửa" if _nearby.opening else "F   ·   Mở cửa")
