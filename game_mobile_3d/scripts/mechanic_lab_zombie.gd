@@ -99,7 +99,7 @@ const DEATH_TIER_INFLUENCE := 0.75
 const DEATH_ANGULAR_TO_LAB := 0.18
 const DEATH_AIR_ATTACK_ANGULAR_TO_LAB := 0.14
 const DEATH_FINISHER_ROLL_SPEED := 1.0
-const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/sÃ‚Â².
+const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/sÃƒâ€šÃ‚Â².
 const SABRE_FINISHER_GRAVITY_HOLD := 0.30
 const SABRE_GROUND_FLOOR_LIMB_SHARE := 0.35
 const SABRE_FINISHER_FLOOR_LIMB_SHARE := 0.62
@@ -138,7 +138,7 @@ const SABRE_ROLL_RESPONSE_TIME := 0.10
 const DEATH_LANDING_ANGULAR_SPEED_LIMIT := 16.0
 const HEIGHT := 1.95
 const ADULT_RADIUS := 0.43
-# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360Ã‚Â°
+# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360Ãƒâ€šÃ‚Â°
 # cone. The controller's generic engine sight defaults are broader.
 const LAB_SIGHT_RADIUS_SQUARED := 10.0 * 10.0
 const LAB_ELEVATED_SIGHT_HEIGHT_RATIO := 0.82
@@ -373,6 +373,9 @@ var _stationary_single := false
 # Extra side contacts are rare. Keep them out of the fast path for a single peer or pair.
 var _spare_walk_blockers: Dictionary[int, Vector3] = {}
 var _other_walk_blockers: Dictionary[int, Vector3] = {}
+# Resolve the extra capsules once per contact set, as with the primary pair.
+# Keep only IDs and positions in the history used to compare repeated packs.
+var _pack_capsules: Dictionary[int, WalkCapsule] = {}
 var _blocked_walk_destination := Vector3.ZERO
 var _skipped_blocked_step := false
 var _hit_index := 0
@@ -1117,7 +1120,7 @@ func _wait_for_walk_retry(destination: Vector3) -> bool:
 	if _other_walk_blockers.is_empty():
 		return true
 	for extra_id in _other_walk_blockers:
-		var collider := _walk_collider(instance_from_id(extra_id) as CharacterBody3D)
+		var collider: WalkCapsule = _pack_capsules.get(extra_id)
 		if not is_instance_valid(collider) or not collider.blocks_at(_other_walk_blockers[extra_id]):
 			return false
 	return true
@@ -1137,6 +1140,8 @@ func _update_walk_blocker(destination: Vector3) -> void:
 	_blocking_zombie_id = 0
 	_blocking_peer_id = 0
 	_repeated_blocking_pair = false
+	if not _pack_capsules.is_empty():
+		_pack_capsules.clear()
 	if had_pack:
 		_other_walk_blockers = _spare_walk_blockers
 		_other_walk_blockers.clear()
@@ -1170,6 +1175,7 @@ func _update_walk_blocker(destination: Vector3) -> void:
 				peer_id = id
 			elif not _other_walk_blockers.has(id):
 				_other_walk_blockers[id] = _walk_contact_position(other)
+				_pack_capsules[id] = _walk_collider(other)
 	if blocker == null:
 		return
 	_blocking_collider = _walk_collider(blocker)
@@ -1199,6 +1205,7 @@ func _update_walk_blocker(destination: Vector3) -> void:
 		# Only ease off after three matching contact sets. Keep checking every
 		# peer each tick, including those reported in secondary slide contacts.
 		_other_walk_blockers[peer_id] = _walk_contact_position(peer)
+		_pack_capsules[peer_id] = _walk_collider(peer)
 		if same_pack and previous_pack == _other_walk_blockers:
 			_packed_repeats = mini(2, previous_repeats + 1)
 		return
