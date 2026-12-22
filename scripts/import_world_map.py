@@ -428,12 +428,31 @@ def validate_biome_dependencies(preset, declarations, project):
                 raise ValueError(f"Cannot read {preset.name} dependency {dependency} (from {owner.name})") from error
 
 
-def seeded_canopies(runtime, seeds):
+def seeded_canopies(runtime, seeds, houses=()):
     """Follow touching leaf faces at or above each seed, then pack exact cell runs."""
+    dx, dy, dz = runtime["offset"]
+    # Each lower cover extends through the upper storeys. Store the union
+    # in source columns, including overhanging eaves, before flood filling.
+    protected = {}
+    for house in houses:
+        a, b, c, width, height, depth = house["cover"]
+        for i in range(a - dx, a - dx + width):
+            for j in range(c - dz, c - dz + depth):
+                lower = b - dy
+                upper = lower + height
+                if (i, j) in protected:
+                    lo, hi = protected[i, j]
+                    lower, upper = min(lo, lower), max(hi, upper)
+                protected[i, j] = lower, upper
+
     leaves = {}
     for x, y, z, index in runtime["cells"]:
         entry = runtime["palette"][index]
         if entry["category"] == "leaf":
+            if (x, z) in protected:
+                lo, hi = protected[x, z]
+                if lo <= y < hi:
+                    continue
             bottom = y + entry["base_y_offset"]
             leaves[x, y, z] = bottom, bottom + entry["height"]
 
@@ -443,7 +462,7 @@ def seeded_canopies(runtime, seeds):
     for n, seed in sorted(enumerate(seeds, 1), key=lambda item: item[1][1]):
         start = tuple(seed)
         if start not in leaves:
-            raise ValueError(f"--canopy-seed #{n} {start} is not a leaf cell")
+            raise ValueError(f"--canopy-seed #{n} {start} is not a leaf cell outside declared roof regions")
         if start in selected:
             continue
         selected.add(start)
@@ -464,7 +483,6 @@ def seeded_canopies(runtime, seeds):
 
     # Merge only adjacent boxes with identical cross sections. A single
     # bounding box would also capture unrelated roof leaves inside gaps.
-    dx, dy, dz = runtime["offset"]
     boxes = [(x + dx, y + dy, z + dz, 1, 1, 1) for x, y, z in selected]
     for axis in (0, 2, 1):
         lines = {}
@@ -660,17 +678,6 @@ def main():
         with TemporaryDirectory(prefix=".map-import-", dir=output.parent) as temporary:
             staging = Path(temporary) / output.name
             runtime, manifest = import_source(args.source, staging, border_mode=args.border, new_output=True)
-            if boxes or args.canopy_seed:
-                try:
-                    if boxes:
-                        canopies = canopy_regions(runtime, boxes)
-                    if args.canopy_seed:
-                        generated = seeded_canopies(runtime, args.canopy_seed)
-                        canopies = list(dict.fromkeys(canopies + generated))
-                        scene_info["canopy_seeds"] = args.canopy_seed
-                except ValueError as error:
-                    parser.error(str(error))
-                scene_info["tree_canopy_regions"] = canopies
             if args.house:
                 if __package__:
                     from .graphics.house_reveal import house_regions
@@ -685,6 +692,17 @@ def main():
                     scene_info["house_warnings"] = warnings
                 scene_info["houses"] = args.house
                 scene_info["roof_reveal_regions"] = houses
+            if boxes or args.canopy_seed:
+                try:
+                    if boxes:
+                        canopies = canopy_regions(runtime, boxes)
+                    if args.canopy_seed:
+                        generated = seeded_canopies(runtime, args.canopy_seed, houses)
+                        canopies = list(dict.fromkeys(canopies + generated))
+                        scene_info["canopy_seeds"] = args.canopy_seed
+                except ValueError as error:
+                    parser.error(str(error))
+                scene_info["tree_canopy_regions"] = canopies
             if args.stone_shelf:
                 shelf = bake(staging / "runtime.json", staging / "stone_shelf", godot_texture=True)
                 scene_info["stone_shelf"] = shelf

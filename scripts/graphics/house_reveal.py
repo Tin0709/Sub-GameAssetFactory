@@ -41,7 +41,7 @@ def _stairs(gap, below, inner):
     return _rect(opening)
 
 
-def _floors(box, full, occupied, warnings):
+def _floors(box, full, occupied, roof_leaves, warnings):
     x, base, z, width, height, depth = box
     end = base + height
     footprint = _area((x, z, width, depth))
@@ -66,6 +66,14 @@ def _floors(box, full, occupied, warnings):
             "standing_y": base,
         })
     roof = next((y for y in range(base + 2, end) if building <= layers[y]), None)
+    if roof is None:
+        # Only the last ceiling may use full leaves. Keep the original solid
+        # wall, stair, post and intermediate-floor tests for the whole house.
+        for y in range(base + 2, end):
+            if roof_leaves[y] and building - layers[y] <= roof_leaves[y]:
+                roof = y
+                layers[y] |= footprint & roof_leaves[y]
+                break
     if roof is None:
         raise ValueError("missing continuous roof inside the selected box")
     if footprint & occupied[end]:
@@ -101,7 +109,7 @@ def house_regions(runtime, boxes, warnings=None):
     if not boxes:
         return []
     dx, dy, dz = runtime["offset"]
-    full, occupied = defaultdict(set), defaultdict(set)
+    full, occupied, roof_leaves = defaultdict(set), defaultdict(set), defaultdict(set)
     for x, y, z, index in runtime["cells"]:
         entry = runtime["palette"][index]
         if entry["category"] not in ("terrain", "leaf"):
@@ -110,6 +118,8 @@ def house_regions(runtime, boxes, warnings=None):
         occupied[y + dy].add(point)
         if entry["category"] == "terrain" and entry["height"] == 1:
             full[y + dy].add(point)
+        elif entry["category"] == "leaf" and entry["height"] == 1:
+            roof_leaves[y + dy].add(point)
     claimed = set()
     regions = []
     for number, (x, y, z, w, h, d) in enumerate(boxes, 1):
@@ -125,7 +135,7 @@ def house_regions(runtime, boxes, warnings=None):
             if claimed & footprint:
                 raise ValueError("overlapping house footprints")
             claimed.update(footprint)
-            regions.extend(_floors(box, full, occupied, warnings))
+            regions.extend(_floors(box, full, occupied, roof_leaves, warnings))
         except ValueError as error:
             raise ValueError(f"--house #{number}: {error}") from error
     return regions
