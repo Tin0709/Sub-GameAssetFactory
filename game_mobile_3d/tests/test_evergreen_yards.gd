@@ -123,6 +123,9 @@ func _run() -> void:
 		return
 	var mob = mobs.get_child(0)
 	mob.process_mode = Node.PROCESS_MODE_DISABLED
+	mob.position = Vector3(1433.5,10.5,78.5)
+	await _ticks(3)
+	_check(not mob.screened, "Outdoor zombie hidden with the house")
 	mob.position = Vector3(1432.5,11.06294,82.28)
 	mob._target_visible = true
 	var bars = mobs.health_bars
