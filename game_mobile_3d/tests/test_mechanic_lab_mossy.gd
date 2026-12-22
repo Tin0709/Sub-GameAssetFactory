@@ -101,6 +101,22 @@ func run() -> void:
 	lab.get_node("HUD/SpawnZombie").pressed.emit()
 	var normal = group.get_child(-1)
 	check(not normal.is_mossy and normal.health == 48 and normal._melee_damage == 6, "unmodified adult")
+	for prior_batch in [false, true]:
+		audio.reset()
+		var ear: Vector3 = audio._zombie_listener_position()
+		for i in 6:
+			audio.mossy_alert(ear + Vector3.RIGHT * (0.5 + 0.1 * i))
+		if prior_batch:
+			audio.flush_zombie_combat_cues()
+		audio.zombie_telegraph(ear + Vector3.FORWARD * 1.3, true, func(): return true)
+		audio.zombie_telegraph(ear + Vector3.LEFT * 1.4, false, func(): return true, true)
+		audio.zombie_attack(ear + Vector3.BACK, true)
+		audio.flush_zombie_combat_cues()
+		var first: int = audio.ATTACK_POOL * audio.VOICES_PER_POOL
+		var active = audio._voice_groups.slice(first, first + audio.VOICES_PER_POOL)
+		print("MOSSY_PRIORITY ", prior_batch, " ", active)
+		check(active.has(&"zombie_hit") and active.has(&"baby_windup") and active.has(&"mossy_attack"),
+			"Contact and pending attacks outrank alerts from nearby Mossy zombies")
 	lab._set_combat_audio(false)
 	lab.reset_player()
 	await ticks(6)

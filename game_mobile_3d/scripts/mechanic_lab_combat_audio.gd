@@ -522,6 +522,7 @@ var _borrowed_contact_bus: StringName
 var _player_hurt_frame := -1
 var _attack_contacts := ZombieCueBatch.new()
 var _attack_windups := ZombieCueBatch.new()
+var _mossy_alerts := ZombieCueBatch.new()
 var _attack_swings := ZombieCueBatch.new()
 var _reaction_deaths := ZombieCueBatch.new()
 var _reaction_hurts := ZombieCueBatch.new()
@@ -1056,7 +1057,7 @@ static func _read_mossy_bank(folder: String, result: Dictionary[StringName, Arra
 
 func mossy_alert(point: Vector3) -> void:
 	if enabled:
-		_queue_zombie_cue(&"mossy_aggro", point, _attack_windups)
+		_queue_zombie_cue(&"mossy_aggro", point, _mossy_alerts)
 
 func zombie_telegraph(point: Vector3, baby: bool, still_pending: Callable, mossy := false) -> void:
 	if enabled:
@@ -1093,6 +1094,9 @@ func flush_zombie_combat_cues() -> void:
 	_play_zombie_cues(_attack_contacts, ear, ZOMBIE_HIT_GAIN_DB)
 	_play_zombie_cues(_attack_windups, ear, ZOMBIE_WINDUP_GAIN_DB)
 	_play_zombie_cues(_attack_swings, ear, BABY_SWING_GAIN_DB)
+	# Rank awareness separately so nearby alerts cannot crowd real attacks
+	# out of the nearest-three shortlist before voice allocation.
+	_play_zombie_cues(_mossy_alerts, ear, ZOMBIE_WINDUP_GAIN_DB)
 	_play_zombie_cues(_reaction_deaths, ear, DEATH_GAIN_DB)
 	_play_zombie_cues(_reaction_hurts, ear, HURT_GAIN_DB)
 	_flush_corpse_impacts(ear)
@@ -1386,6 +1390,7 @@ func reset() -> void:
 	set_physics_process(false)
 	_attack_contacts.clear()
 	_attack_windups.clear()
+	_mossy_alerts.clear()
 	_attack_swings.clear()
 	_reaction_deaths.clear()
 	_reaction_hurts.clear()
@@ -1884,11 +1889,24 @@ func _replace_weapon_slot(start: int, cue: WeaponCue, frame: int, group: StringN
 	return replacement
 
 func _replace_attack_slot(first: int, start: int, group: StringName, frame: int, point: Vector3) -> int:
-	# Confirmed hits can always reclaim a swing. Distant windups wait for its onset.
-	if group == &"baby_swing":
+	# Alerts fill spare voices only. A later attack can reclaim the most
+	# distant alert even if its onset is still pending in the mixer.
+	if group == &"mossy_aggro":
 		return -1
 	var contact := group == &"zombie_hit" or group == &"baby_hit"
 	var ear := _zombie_listener_position()
+	var alert_slot := -1
+	var alert_distance := -INF
+	for offset in VOICES_PER_POOL:
+		var slot := (start + offset) % VOICES_PER_POOL
+		var index := first + slot
+		if _voice_groups[index] == &"mossy_aggro":
+			var distance := _voices[index].global_position.distance_squared_to(ear)
+			if distance > alert_distance:
+				alert_distance = distance
+				alert_slot = slot
+	if alert_slot >= 0 or group == &"baby_swing":
+		return alert_slot
 	var distance_squared := point.distance_squared_to(ear)
 	var replacement := -1
 	var farthest := -INF
