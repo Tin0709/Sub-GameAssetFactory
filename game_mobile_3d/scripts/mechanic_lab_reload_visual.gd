@@ -29,6 +29,8 @@ var _old := MeshInstance3D.new()
 var _new := MeshInstance3D.new()
 var _phase := 0.0
 var _previous := 0.0
+var _held_phase := -1.0
+var _held_pose: Transform3D
 var _drop_age := -1.0
 var _fall_speed := 1.45
 var _drop_pose: Transform3D
@@ -102,6 +104,7 @@ func clear() -> void:
 	_old.hide()
 	_new.hide()
 	_previous = 0.0
+	_held_phase = -1.0
 	_phase = 0.0
 	_drop_age = -1.0
 	set_process(false)
@@ -215,17 +218,24 @@ func _process(delta: float) -> void:
 	if t < RELEASE:
 		_old.show()
 		_old.global_transform = base.interpolate_with(in_hand, smoothstep(START, RELEASE, t))
+		_held_phase = t
+		_held_pose = in_hand
 	else:
+		var drop_delta := delta
 		if _drop_age < 0.0:
-			_drop_pose = _old.global_transform if _old.visible else in_hand
+			# Sample the grip at release, even when a render frame spans several
+			# physics steps. Only integrate the remainder of that frame.
+			var fraction := inverse_lerp(_held_phase, t, RELEASE) if _held_phase >= START else 1.0
+			_drop_pose = _held_pose.interpolate_with(in_hand, fraction) if _held_phase >= START else in_hand
+			drop_delta *= 1.0 - fraction
 			_drop_center = _drop_pose * _parts.pivot
 			_drop_axis = _drop_pose.basis.x.normalized()
 			_resolve_release()
 			_fall_speed = 1.45
 			_drop_age = 0.0
 			_old.show()
-		if _drop_age < FADE:
-			_advance_drop(delta)
+		if _drop_age < FADE and drop_delta > 0.0:
+			_advance_drop(drop_delta)
 		if _drop_age < FADE:
 			var turn := _drop_pose.basis.rotated(_drop_axis, 7.0 * _drop_age)
 			turn = turn.scaled(Vector3.ONE * (1.0 - smoothstep(0.2, FADE, _drop_age)))
