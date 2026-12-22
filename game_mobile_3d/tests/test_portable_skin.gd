@@ -69,12 +69,16 @@ func exercise(w, picker: OptionButton) -> void:
 			s.set_hour(h)
 			await frames(2)
 			var sky: Vector4 = face.get_shader_parameter("survivor_face_sky")
+			var hair: Vector3 = face.get_shader_parameter("survivor_hair_sky")
 			var key: Vector3 = w.get_node("Sun").global_basis.z
 			if h == 7. or h == 16.5:
+				check(hair.is_finite() and hair[hair.min_axis_index()] > 0., "Tinted hair daylight %d %s" % [k,h])
 				check(sky.w > 0. and Vector3(sky.x, sky.y, sky.z).is_equal_approx(key), "Face sky follows key %d %s" % [k,h])
 			else:
+				check(hair == Vector3.ZERO, "Neutral hair %d %s" % [k,h])
 				check(sky == Vector4.ZERO, "Neutral sky wrap %d %s" % [k,h])
 		s.set_lighting_scale(&"actor_sun_return", 0.)
+		check(face.get_shader_parameter("survivor_hair_sky") == Vector3.ZERO, "Disable hair %d" % k)
 		check(face.get_shader_parameter("survivor_face_sky") == Vector4.ZERO, "Disable sky wrap %d" % k)
 		s.set_lighting_scale(&"actor_sun_return", 1.)
 	player.scripted_input = true
