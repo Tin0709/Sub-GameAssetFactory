@@ -21,6 +21,8 @@ func _run() -> void:
 	lab.get_node("CombatHUD").hide()
 	var render := DisplayServer.get_name() != "headless"
 	await _settle(Vector3(1276,10,611))
+	_check(v.facade._blocks(Vector3(1276.5,10.,602.25), lab.camera.global_basis), "Missed projecting cornice")
+	_check(not v.facade._blocks(Vector3(1276.5,10.,598.), lab.camera.global_basis), "Early fade on road")
 	var ray := PhysicsRayQueryParameters3D.create(Vector3(1276.5,11.,611.5),Vector3(1276.5,11.,621.),1)
 	var space: PhysicsDirectSpaceState3D = lab.get_world_3d().direct_space_state
 	var hit := space.intersect_ray(ray)

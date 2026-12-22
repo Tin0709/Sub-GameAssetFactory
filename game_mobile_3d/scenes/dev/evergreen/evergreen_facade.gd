@@ -5,6 +5,8 @@ const Cover := preload("res://scenes/dev/evergreen/evergreen_facade.gdshader")
 var _materials: Array[ShaderMaterial]
 var _shell := AABB()
 var _mass := AABB()
+var _eaves := AABB()
+var _front := AABB()
 var _surface: MeshInstance3D
 var _material: ShaderMaterial
 var _linger := 0.
@@ -26,6 +28,12 @@ func setup(view: Node3D, halls: Array, bounds: AABB, materials: Array[ShaderMate
 			break
 	if not _mass.has_volume():
 		return
+	# The rear cornice projects two blocks past the ground wall.
+	# Test the actual elevated bands, never expand the ground seal.
+	_eaves = AABB(Vector3(_shell.position.x, _mass.end.y - 3., _shell.position.z),
+			Vector3(_shell.size.x, 3., _mass.end.z - _shell.position.z))
+	_front = AABB(Vector3(_shell.position.x, _mass.end.y, _mass.end.z - 11.),
+			Vector3(_shell.size.x, 6., 13.))
 	var file := FileAccess.open(path, FileAccess.READ)
 	if not file:
 		return
@@ -62,6 +70,11 @@ func setup(view: Node3D, halls: Array, bounds: AABB, materials: Array[ShaderMate
 		mat.set_shader_parameter("hall_upper", _shell.end)
 
 
+func _hit(origin: Vector3, toward: Vector3) -> bool:
+	return _mass.intersects_ray(origin, toward) != null or (
+			_eaves.intersects_ray(origin, toward) != null or _front.intersects_ray(origin, toward) != null)
+
+
 func _blocks(feet: Vector3, basis: Basis) -> bool:
 	var toward := basis.z
 	var face := feet + Vector3.UP * 1.6
@@ -70,12 +83,12 @@ func _blocks(feet: Vector3, basis: Basis) -> bool:
 		return false
 	# Centred rays decide. A grazing corner needs both a shoulder and a
 	# lower-body sample to avoid hiding the building on a near miss.
-	if _mass.intersects_ray(face, toward) != null or _mass.intersects_ray(chest, toward) != null:
+	if _hit(face, toward) or _hit(chest, toward):
 		return true
 	var shoulder := basis.x * .29
-	return _mass.intersects_ray(feet + Vector3.UP * .42, toward) != null and (
-			_mass.intersects_ray(chest + shoulder, toward) != null or
-			_mass.intersects_ray(chest - shoulder, toward) != null)
+	return _hit(feet + Vector3.UP * .42, toward) and (
+			_hit(chest + shoulder, toward) or
+			_hit(chest - shoulder, toward))
 
 
 func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocity: Vector3) -> void:
@@ -87,7 +100,7 @@ func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocit
 		_linger = 0.
 		_blend = 0.
 	_previous = feet
-	var lead := Vector3(velocity.x, 0., velocity.z).limit_length(8.) * .12
+	var lead := Vector3(velocity.x, 0., velocity.z).limit_length(8.) * .18
 	if active and (_blocks(feet, camera.global_basis) or (
 			lead.length_squared() > .001 and _blocks(feet + lead, camera.global_basis))):
 		_linger = .15
