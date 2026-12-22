@@ -5,6 +5,7 @@ extends SceneTree
 ## Add --arena=step to climb the stone platform and fight from the upper floor.
 ## Add --combo=prime-gauntlets, --combo=curved-greatsword or --combo=copper for a held-E workload.
 ## Add --combo-seconds=180 to keep fighting the replenished crowd for three simulated minutes.
+## Add --no-refill with --combo to measure a finite wave without replacement spawns.
 ## Add --crowd-release to measure the crowd's response to a jump and run to the left.
 ## Use --crowd-release=right for the same input toward the other side.
 ## Add --crowd-rejump for a second escape at 10 s while tracking the original queue.
@@ -185,6 +186,7 @@ var voices_peak := 0
 var player_hits := 0
 var combo_weapon := ""
 var combo_seconds := COMBO_SECONDS
+var refill_enabled := true
 var death_burst_size := -1
 var crowd_release_direction := ""
 var crowd_rejump := false
@@ -369,6 +371,11 @@ func run() -> void:
 		crowd_release_direction = "left"
 	if counts[0] not in POPULATIONS or cycles < 1:
 		printerr("Use a supported population ", POPULATIONS, " and at least one cycle")
+		quit(2)
+		return
+	refill_enabled = not args.has("--no-refill")
+	if not refill_enabled and combo_weapon.is_empty():
+		printerr("--no-refill requires --combo")
 		quit(2)
 		return
 	if not combo_weapon.is_empty() and not COMBO_WEAPONS.has(combo_weapon):
@@ -1028,7 +1035,8 @@ func run_held_combo() -> void:
 	var refill := func(): spawned[0] += refill_crowd(population + spawned[0])
 	lab.player.attack_accepted.connect(record_attack)
 	group.sabre_contact.connect(record_contact)
-	physics_frame.connect(refill)
+	if refill_enabled:
+		physics_frame.connect(refill)
 	player_hits = 0
 	var fewest_living := population
 	var peak_ragdolls := 0
@@ -1077,7 +1085,8 @@ func run_held_combo() -> void:
 		lab.camera.size = initial_size
 		if closest_view > MechanicLab.MIN_CAMERA_SIZE or widest_view < MechanicLab.MAX_CAMERA_SIZE or view_returns == 0:
 			failures.append("Zoom sweep did not cover both limits and a visible re-entry")
-	physics_frame.disconnect(refill)
+	if refill_enabled:
+		physics_frame.disconnect(refill)
 	lab.player.attack_accepted.disconnect(record_attack)
 	group.sabre_contact.disconnect(record_contact)
 	var damage_contacts := 0
@@ -1100,6 +1109,7 @@ func run_held_combo() -> void:
 		"reload_ticks": reload_ticks, "accepted_attacks": attacks.size(), "damaging_attacks": contacts.size(), "damage_contacts": damage_contacts,
 		"multi_target_attacks": splash_strikes, "max_targets_per_attack": peak_contacts,
 		"kills": kills[0], "reinforcements": spawned[0], "fewest_living": fewest_living,
+		"refill_enabled": refill_enabled,
 		"peak_ragdolls": peak_ragdolls, "incoming_hits": player_hits,
 		"attack_contact_sha256": trace.finish(),
 	}))
@@ -1693,6 +1703,7 @@ func save_frame_trace() -> bool:
 		return false
 	var header := JSON.stringify({
 		"columns": FRAME_TRACE_COLUMNS, "fps_cap": Engine.max_fps, "ai_profile": ai_profile,
+		"refill_enabled": refill_enabled,
 		"viewport_trace": trace_device != null, "matched_viewports": matched_viewports, "traced_draws": traced_draws,
 		"physics_hz": Engine.physics_ticks_per_second, "late_draw_trial": late_draw_trial,
 	})
