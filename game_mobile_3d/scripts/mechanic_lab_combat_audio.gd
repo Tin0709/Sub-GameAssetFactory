@@ -465,6 +465,7 @@ class ZombieCueBatch:
 var enabled := false
 var playback_generation := 0
 var field_stone_active := false
+var _field_stone_requested := false
 var _mossy_task := -1
 var _mossy_bank: Dictionary[StringName, Array] = {}
 var sword_equipped := false
@@ -1457,7 +1458,12 @@ func prepare_queued_samples() -> void:
 	# Reap a completed preload even if the gesture or the wave was cancelled.
 	if _mossy_task >= 0 and not mossy_loading():
 		_finish_mossy_task()
-	# Prioritize one take on entry to a stone arena. The other two wait
+	# Custom cover may exist on a grass layout. Request only the impact
+	# source bank when a gun first needs it, independently of footstep audio.
+	if enabled and field_stone_active and not _field_stone_requested:
+		_field_stone_requested = true
+		queue_landing_surface(_research_root(), "stone")
+	# Prioritize one take on equip. The other two wait
 	# for spare frames. Only prepare these while a firearm is equipped.
 	var need_chip := enabled and field_stone_active and _stone_chips.is_empty()
 	if enabled and field_stone_active and not _stone_sources.is_empty():

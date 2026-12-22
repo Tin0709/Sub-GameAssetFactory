@@ -259,8 +259,6 @@ func set_sun_gain(gain: float, hour: float, lateral := 0.) -> void:
 	if previous > 0. and _side_daylight == 0. and _side_gain == 0.:
 		_clear_side_lights()
 	if _sun_gain == 0.:
-		_face_sky = Vector4.ZERO
-		set_process(false)
 		_sampled_hour = INF
 		_sun_return.fill(Vector3.ZERO)
 

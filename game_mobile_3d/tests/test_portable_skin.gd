@@ -71,7 +71,11 @@ func exercise(w, picker: OptionButton) -> void:
 			var sky: Vector4 = face.get_shader_parameter("survivor_face_sky")
 			var hair: Vector3 = face.get_shader_parameter("survivor_hair_sky")
 			var key: Vector3 = w.get_node("Sun").global_basis.z
-			if h == 7. or h == 16.5:
+			if h == 12.:
+				var ground = c._actor_ground_light
+				check(ground.is_processing() and not ground.is_physics_processing(), "Noon sky without ground taps %d" % k)
+				check(ground._spots.all(func(l): return not l.visible), "No noon lamps %d" % k)
+			if h in [7., 12., 16.5]:
 				check(hair.is_finite() and hair[hair.min_axis_index()] > 0., "Tinted hair daylight %d %s" % [k,h])
 				check(sky.w > 0. and Vector3(sky.x, sky.y, sky.z).is_equal_approx(key), "Face sky follows key %d %s" % [k,h])
 			else:
@@ -81,6 +85,18 @@ func exercise(w, picker: OptionButton) -> void:
 		check(face.get_shader_parameter("survivor_hair_sky") == Vector3.ZERO, "Disable hair %d" % k)
 		check(face.get_shader_parameter("survivor_face_sky") == Vector4.ZERO, "Disable sky wrap %d" % k)
 		s.set_lighting_scale(&"actor_sun_return", 1.)
+	s.set_hour(12.)
+	var light = c._actor_ground_light
+	s.set_lighting_scale(&"actor_sun_return", 0.)
+	check(not light.is_processing() and light._hair_bound == Vector3.ZERO, "Noon slider off")
+	s.set_lighting_scale(&"actor_sun_return", 1.)
+	check(light.is_processing() and light._hair_bound.length() > 0., "Noon slider restore")
+	c.set_quality(c.Quality.BALANCED)
+	check(not light.is_processing() and light._hair_bound == Vector3.ZERO, "Balanced skips noon wrap")
+	c.set_quality(c.Quality.FULL)
+	c.set_profile(MEADOW)
+	check(not light.is_processing() and light._hair_bound == Vector3.ZERO, "Neutral biome skips noon wrap")
+	c.set_profile(WOODLAND)
 	player.scripted_input = true
 	s.set_hour(22.)
 	await frames(30)

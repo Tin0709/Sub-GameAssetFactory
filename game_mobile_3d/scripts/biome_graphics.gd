@@ -1476,6 +1476,8 @@ func refresh() -> void:
 		_exterior_ground.set_tread_contact_weight(DayNight.sample_curve(_profile.exterior_tread_contact_by_hour, hour / 24., 0.))
 	if _world.look.stage != 2:
 		_interior_return = Vector3.ZERO
+		if _actor_ground_light != null:
+			_actor_ground_light.set_face_sky(0.)
 		_world.look.set_night_return(Vector3.ZERO)
 		_shadow_zoom_weight = 0.
 		_world.showcase.sync_cliff_vista(false)
