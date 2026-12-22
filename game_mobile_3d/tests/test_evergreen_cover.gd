@@ -14,7 +14,33 @@ func _move(heading: Vector2, ticks: int) -> void:
 	await _ticks(29)
 
 
+func _test_shift() -> void:
+	const Field = preload("res://scenes/dev/actions_stuff_research/grass_md2_v001/interaction_field.gd")
+	for shift in [Vector2i(26, 0), Vector2i(-21, 16), Vector2i(0, -26)]:
+		var fixed := Field.new(34., true)
+		var moving := Field.new(34., true)
+		var delta := Vector2(shift) * fixed.cell
+		var aim := Vector3(delta.x, 0., delta.y)
+		var velo := aim.normalized() * 6.
+		for tick in 70:
+			var pos := aim + velo * (tick - 45) / 60.
+			fixed.advance(1./60., pos, velo)
+			if tick == 45:
+				moving.move_origin(shift)
+				_check(moving.active.size() == fixed.active.size() - 1 or not moving.active.is_empty(), "Lost spring field")
+				for j in moving.active:
+					var k: int = j + shift.x + shift.y * moving.size
+					_check(moving.pixels.decode_u32(j*4) == fixed.previous_pixels.decode_u32(k*4), "Motion rebase")
+			moving.advance(1./60., pos if tick < 45 else pos - aim, velo)
+			if tick >= 45:
+				var sample := Vector2(pos.x, pos.z) - delta.normalized() * .8
+				_check(moving.sample_at(sample - delta).distance_to(fixed.sample_at(sample)) < .0001, "Spring discontinuity")
+		moving.move_origin(Vector2i(70, 0))
+		_check(moving.active.is_empty() and not moving.initialized, "Teleport reset")
+
+
 func _run() -> void:
+	_test_shift()
 	lab = load("res://scenes/dev/evergreen/EvergreenLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
