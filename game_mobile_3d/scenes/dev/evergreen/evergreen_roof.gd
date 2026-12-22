@@ -139,3 +139,34 @@ func load_district(path: String, materials: Array, authored: Array[Region], exte
 		if not replaced:
 			rooms.append(original)
 	return rooms
+
+
+# Secondary draw data shares the surveyed contact masks and atlas layout.
+# Reject the whole override if it was baked for different storeys.
+func load_sections(path: String, regions: Array[Region], original: Texture2D, meshes: Dictionary) -> Texture2D:
+	if not original:
+		return null
+	var revised := _parse(path, true)
+	var floors: Array[Region] = []
+	for region in regions:
+		if region.get_script() == get_script():
+			floors.append(region)
+	if revised.is_empty() or revised.size() != floors.size():
+		return null
+	var atlas := Image.create(original.get_width(), original.get_height(), false, Image.FORMAT_R8)
+	var verified := {}
+	for i in floors.size():
+		var source = floors[i]
+		var replacement = revised[i]
+		if source.cover != replacement.cover or source.interior != replacement.interior:
+			return null
+		var mask: PackedByteArray = replacement._mask
+		for j in mask.size():
+			if (mask[j] & 192) != (source._mask[j] & 192):
+				return null
+		var size := Vector2i(source.cover.size.x, source.cover.size.z)
+		var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_R8, mask)
+		atlas.blit_rect(image, Rect2i(Vector2i.ZERO, size), source._offset)
+		verified[source] = replacement.cap_mesh
+	meshes.assign(verified)
+	return ImageTexture.create_from_image(atlas)

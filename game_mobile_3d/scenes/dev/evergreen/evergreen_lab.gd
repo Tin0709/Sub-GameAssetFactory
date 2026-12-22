@@ -76,6 +76,14 @@ class LoadJob:
 
 var doors := preload("res://scenes/dev/evergreen/evergreen_doors.gd").new()
 var _root: String
+var _section_meshes: Dictionary[Resource, ArrayMesh] = {}
+var _drawn_caps: Array[MeshInstance3D] = []
+var _section_columns: Texture2D
+var _original_columns: Texture2D
+var tidy_rooms := true:
+	set(value):
+		tidy_rooms = value
+		_bind_sections()
 var _caps: Dictionary[Resource, MeshInstance3D] = {}
 var _lamps := preload("res://scenes/dev/evergreen/evergreen_lights.gd").new()
 var _openings := WorldGeometry.new()
@@ -201,15 +209,13 @@ func _open_archive() -> bool:
 	_openings.roof_regions = plans.load_district(_root.path_join("roofs.evr"), _materials,
 			host.roof_reveal_regions, _root.path_join("estate.evr"))
 	doors.rooms = _openings.roof_regions
+	_original_columns = _materials[0].get_shader_parameter("roof_columns")
+	_section_columns = plans.load_sections(_root.path_join("sections.evr"),
+			_openings.roof_regions, _original_columns, _section_meshes)
+	_bind_sections()
 	for room in _openings.roof_regions:
 		if room is FloorPlan and room.cap_mesh:
-			var patch := MeshInstance3D.new()
-			patch.mesh = room.cap_mesh
-			patch.material_override = _materials[0]
-			patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			patch.hide()
-			add_child(patch)
-			_caps[room] = patch
+			_cap_for(room, room.cap_mesh)
 	_setup_trails(tiles)
 	_reader.prepare(largest + 4096)
 	if _grass.planting:
@@ -495,6 +501,54 @@ func indoor_weight() -> float:
 	return minf(1., _openings._roof_weight + _openings._outgoing_weight)
 
 
+
+func _bind_sections() -> void:
+	if not _original_columns:
+		return
+	var use_sections := tidy_rooms and _section_columns != null
+	for material in _materials:
+		material.set_shader_parameter("roof_columns", _section_columns if use_sections else _original_columns)
+
+
+func _cap_for(room: Resource, mesh: ArrayMesh) -> MeshInstance3D:
+	var patch := _caps.get(room) as MeshInstance3D
+	if not patch:
+		patch = MeshInstance3D.new()
+		patch.material_override = _materials[0]
+		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		patch.hide()
+		add_child(patch)
+		_caps[room] = patch
+	if patch.mesh != mesh:
+		patch.mesh = mesh
+	return patch
+
+
+func _draw_sections() -> bool:
+	var vines := false
+	var current: Array[MeshInstance3D] = []
+	if playing:
+		for slot in _openings._sections.size():
+			var room = _openings._sections[slot]
+			if not room is FloorPlan:
+				continue
+			var mesh: ArrayMesh = _section_meshes.get(room, room.cap_mesh) if tidy_rooms else room.cap_mesh
+			if not mesh:
+				continue
+			var cap := _cap_for(room, mesh)
+			vines = vines or room.cap_mesh != null
+			cap.visible = true
+			current.append(cap)
+			var amount: float = _openings._coverage[slot]
+			amount = lerpf(amount, smoothstep(.18, .56, amount), smoothstep(.7, 1., indoor_weight()))
+			cap.set_instance_shader_parameter("cut_coverage", amount)
+	for cap in _drawn_caps:
+		if cap not in current:
+			cap.hide()
+	_drawn_caps = current
+	return vines
+
+
 func _process(delta: float) -> void:
 	trees.update(host.player.global_position, host.camera, visible and playing, delta, host.player.velocity)
 	if not visible:
@@ -503,16 +557,7 @@ func _process(delta: float) -> void:
 		return
 	_openings.update_cutaway(host.player.global_position, host.camera.global_position, playing,
 			1.0, delta, not host.player.is_on_floor(), host.camera.global_basis.z)
-	var vines := false
-	for room in _caps:
-		var cap := _caps[room]
-		var slot := _openings._sections.find(room)
-		cap.visible = playing and slot >= 0
-		if cap.visible:
-			vines = true
-			var amount: float = _openings._coverage[slot]
-			amount = lerpf(amount, smoothstep(.18, .56, amount), smoothstep(.7, 1., indoor_weight()))
-			cap.set_instance_shader_parameter("cut_coverage", amount)
+	var vines := _draw_sections()
 	for m in _materials:
 		m.set_shader_parameter("cut_vines", vines)
 		m.set_shader_parameter("entry_sight", doors.sight if playing and indoor_focus else Vector4.ZERO)
@@ -669,6 +714,10 @@ func _unhandled_input(event: InputEvent) -> void:
 						host.toggle_night_balance()
 					else:
 						host.toggle_clouds()
+			KEY_F9:
+				if not event.shift_pressed or not playing or _map_panel.visible:
+					return
+				tidy_rooms = not tidy_rooms
 			KEY_F8:
 				if not event.shift_pressed or not playing or _map_panel.visible:
 					return
