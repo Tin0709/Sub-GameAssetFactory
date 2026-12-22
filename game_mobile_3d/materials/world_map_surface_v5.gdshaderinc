@@ -25,7 +25,11 @@ vec3 grade_surface_kind(vec3 source, int grade, float contrast) {
 	}
 	return max(vec3(0.0), target + (source - center) * contrast);
 }
-#include "res://materials/biome_edge_noise.gdshaderinc"
+float edge_hash(vec2 p) { return fract(sin(dot(p,vec2(43.71,117.19)))*17341.131); }
+float edge_noise(vec2 p) {
+	vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+	return mix(mix(edge_hash(i),edge_hash(i+vec2(1,0)),f.x),mix(edge_hash(i+vec2(0,1)),edge_hash(i+vec2(1,1)),f.x),f.y);
+}
 vec3 vary_grass_surface(vec3 color,vec3 world) {
 	// World anchored, low-amplitude colour noise; independent of wind/cloud time.
 	float macro=edge_noise(world.xz*0.24+vec2(71.3,29.7));
