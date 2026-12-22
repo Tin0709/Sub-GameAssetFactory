@@ -16,7 +16,7 @@ var _count := 0
 var weight := 0.
 
 
-func setup(view: Node3D, halls: Array, port: Array, bounds: AABB, canopy: AABB,
+func setup(view: Node3D, halls: Array, port: Array, bounds: AABB,
 		materials: Array[ShaderMaterial], path: String) -> void:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if not file:
@@ -41,6 +41,14 @@ func setup(view: Node3D, halls: Array, port: Array, bounds: AABB, canopy: AABB,
 			break
 	for hall in port:
 		var shell: AABB = hall.interior.merge(hall.cover)
+		if hall.profile == Plan.Profile.CANOPY:
+			var gate := Facade.new()
+			gate.overhead(hall.cover)
+			gate._shell = shell
+			gate.offset = Vector2(hall._offset)
+			gate.add_cover_faces(view, hall.cap_mesh, materials[0])
+			buildings.append(gate)
+			continue
 		var body := shell
 		if hall.profile != Plan.Profile.BOOTH:
 			body.position += Vector3(1,0,1)
@@ -54,10 +62,6 @@ func setup(view: Node3D, halls: Array, port: Array, bounds: AABB, canopy: AABB,
 		var part := Facade.new()
 		part.setup(view, hall, body, atlas, tile)
 		buildings.append(part)
-	if not port.is_empty() and canopy.has_volume():
-		var gate := Facade.new()
-		gate.overhead(canopy)
-		buildings.append(gate)
 
 
 func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocity: Vector3) -> void:

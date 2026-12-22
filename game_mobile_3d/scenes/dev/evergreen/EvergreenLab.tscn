@@ -45,7 +45,6 @@ exterior_pieces_xz = Array[Rect2]([Rect2(2054, 352, 2, 16), Rect2(2037, 368, 19,
 
 [node name="EvergreenLab" instance=ExtResource("1_lab")]
 script = ExtResource("2_play")
-port_canopy = AABB(1410, 20, 1501, 52, 5, 20)
 hall_obstruction = AABB(1229, 10, 614, 86, 11, 79)
 roof_reveal_regions = Array[ExtResource("4_region")]([SubResource("Market"), SubResource("Home"), SubResource("ManorWing"), SubResource("ManorUpper")])
 

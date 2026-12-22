@@ -8,7 +8,7 @@ const LIMIT := 128
 var _mask: PackedByteArray
 var _section_data: PackedByteArray
 var _offset: Vector2i
-enum Profile { HOUSE, GABLE, FREIGHT, BOOTH }
+enum Profile { HOUSE, GABLE, FREIGHT, BOOTH, CANOPY }
 var profile := Profile.HOUSE
 var cap_mesh: ArrayMesh
 
@@ -66,7 +66,7 @@ func _parse(path: String, extended: bool, sections := false, large := false, pro
 	for i in count:
 		var kind := Profile.HOUSE
 		if profiled:
-			if cursor >= length or data[cursor] < Profile.GABLE or data[cursor] > Profile.BOOTH:
+			if cursor >= length or data[cursor] < Profile.GABLE or data[cursor] > Profile.CANOPY:
 				return []
 			kind = data[cursor] as Profile
 			cursor += 1
@@ -107,7 +107,7 @@ func _parse(path: String, extended: bool, sections := false, large := false, pro
 			if (not extended and (b & 64) != 0) or code > top - base or (b >= 128 and code < 2):
 				return []
 			indoor = indoor or b >= 128
-		if not indoor:
+		if indoor == (kind == Profile.CANOPY):
 			return []
 		room.interior = AABB(Vector3(x, base, z), Vector3(w, lid - base, d))
 		room.cover = AABB(Vector3(x, lid, z), Vector3(w, top - lid, d))
@@ -225,7 +225,7 @@ func load_halls(path: String, district: Array[Region], existing: Texture2D,
 			return existing
 		for i in range(combined.size()-1, -1, -1):
 			var other := combined[i] as Region
-			if not other.interior.intersects(rect):
+			if hall.profile == Profile.CANOPY or not other.interior.intersects(rect):
 				continue
 			if other.get_script() == get_script() or not rect.encloses(other.interior):
 				return existing
@@ -233,7 +233,8 @@ func load_halls(path: String, district: Array[Region], existing: Texture2D,
 		hall._offset = Vector2i(left, height)
 		left += int(rect.size.x)
 		row_height = maxi(row_height, int(rect.size.z))
-		combined.append(hall)
+		if hall.profile != Profile.CANOPY:
+			combined.append(hall)
 	height += row_height
 	var atlas := Image.create(existing.get_width(), height, false, Image.FORMAT_RG8)
 	var source := existing.get_image()

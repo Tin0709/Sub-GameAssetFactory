@@ -17,7 +17,7 @@ from evergreen_roofs import volume
 from evergreen_sections import close_faces
 
 
-GABLE, FREIGHT, BOOTH = 1, 2, 3
+GABLE, FREIGHT, BOOTH, CANOPY = 1, 2, 3, 4
 # Envelopes include striped awnings, dock signs and their overhangs.
 PIERS = [
     (676, 1518, 36, 21), (719, 1518, 36, 21), (759, 1518, 36, 21),
@@ -91,6 +91,21 @@ def bake(site, kind, root, names, solid, models):
     return struct.pack('<BhhBBBBB', kind, *rec) + fields.tobytes() + faces
 
 
+def checkpoint(root, names, solid, models):
+    # Open-air lane. Leave the two independent cabins below it untouched.
+    rec = (1410, 1501, 52, 20, 10, 20, 25)
+    cells = volume(root, *rec[:4], 0, rec[-1])
+    pillars = np.array(names)[cells[15]] == 'polished_basalt'
+    if pillars.sum() != 12 or (cells[21] != 0).sum() != 988:
+        raise ValueError('Gate canopy changed')
+    first = np.where(pillars, 12, 15)
+    empty = np.zeros_like(pillars)
+    fields = np.stack([first - rec[4] + 1, empty], axis=-1).astype('u1')
+    faces = close_faces(rec, cells, first, empty, solid, models,
+                        names.index('polished_basalt'), empty, ())
+    return struct.pack('<BhhBBBBB', CANOPY, *rec) + fields.tobytes() + faces
+
+
 def build(root):
     states = (root / 'states.txt').read_text(encoding='utf8').splitlines()
     names = [line.split()[0].split(':')[-1] for line in states]
@@ -98,6 +113,7 @@ def build(root):
     records = [bake(site, kind, root, names, solid, models)
                for kind, group in ((GABLE, PIERS), (FREIGHT, DEPOTS), (BOOTH, CABINS))
                for site in group]
+    records.append(checkpoint(root, names, solid, models))
     raw = b''.join(records)
     if len(raw) > 4194304:
         raise ValueError('Port plans exceed reader limit')

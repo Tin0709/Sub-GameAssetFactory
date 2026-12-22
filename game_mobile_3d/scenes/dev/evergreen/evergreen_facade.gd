@@ -9,6 +9,7 @@ var _volumes: Array[AABB] = []
 var _shell := AABB()
 var _mass := AABB()
 var _surface: MeshInstance3D
+var _caps: MeshInstance3D
 var _material: ShaderMaterial
 var _linger := 0.
 var _blend := 0.
@@ -21,6 +22,15 @@ func overhead(bounds: AABB) -> void:
 	_mass = bounds
 	nearby = bounds.grow(32.)
 	_volumes.append(bounds)
+
+
+func add_cover_faces(view: Node3D, mesh: ArrayMesh, material: ShaderMaterial) -> void:
+	_caps = MeshInstance3D.new()
+	_caps.mesh = mesh
+	_caps.material_override = material
+	_caps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_caps.hide()
+	view.add_child(_caps)
 
 
 func setup(view: Node3D, hall: Resource, bounds: AABB, atlas: Texture2D, tile: Vector4) -> void:
@@ -115,6 +125,9 @@ func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocit
 	if amount == weight:
 		return
 	weight = amount
+	if _caps:
+		_caps.visible = weight > 0.
+		_caps.set_instance_shader_parameter("cut_coverage", weight)
 	if _surface:
 		_surface.visible = weight > 0.
 		_material.set_shader_parameter("coverage", weight)

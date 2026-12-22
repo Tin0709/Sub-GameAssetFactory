@@ -11,7 +11,6 @@ const Climate := preload("res://scripts/biome_graphics_profile.gd")
 var _cloud_button: Button
 var _cloud_target := 0.
 var _night_balance := true
-@export var port_canopy := AABB()
 @export var hall_obstruction := AABB()
 @export var roof_reveal_regions: Array[Region] = []
 # Leave five millimetres for the floor recovery and overhead contact margin.

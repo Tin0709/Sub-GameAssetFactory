@@ -227,7 +227,7 @@ func _open_archive() -> bool:
 	_section_columns = plans.load_halls(_root.path_join("docks.evr"), base,
 			_section_columns, _expanded, _port, true)
 	_bind_sections()
-	facade.setup(self, _halls, _port, host.hall_obstruction, host.port_canopy, _materials, _root.path_join("uv.txt"))
+	facade.setup(self, _halls, _port, host.hall_obstruction, _materials, _root.path_join("uv.txt"))
 	for room in _district:
 		if room is FloorPlan and room.cap_mesh:
 			_cap_for(room, room.cap_mesh)
