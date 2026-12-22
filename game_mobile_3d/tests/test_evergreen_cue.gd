@@ -30,12 +30,33 @@ func _check_body(cue: Node, skin: int) -> void:
 	_check(covered > 500 and covered < 5000, "Unexpected silhouette coverage for skin %d" % skin)
 
 
+func _grid(cue: Node) -> void:
+	var solid := []
+	solid.resize(Mesh.ARRAY_MAX)
+	solid[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ONE, Vector2.ONE, Vector2.ONE, Vector2.ONE])
+	solid[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(31, 13, 31), Vector3(32, 13, 31),
+			Vector3(32, 13, 32), Vector3(31, 13, 32)])
+	var heights: PackedFloat32Array = cue.heights(solid, {Vector2.ONE: true})
+	_check(heights.size() == 64 and heights[63] >= 13., "Canopy height at sector edge")
+	var sector := MeshInstance3D.new()
+	sector.set_meta(&"canopy", heights)
+	var test_camera := Camera3D.new()
+	root.add_child(test_camera)
+	test_camera.position = Vector3(-.5, 12, 5)
+	var live := {Vector2i(-1, -1): sector}
+	_check(cue._sectors(live, Vector3(-.5, 12, -.5), test_camera).has(sector), "Negative XZ")
+	_check(cue._sectors(live, Vector3(-.5, 20, -.5), test_camera).is_empty(), "Below player")
+	test_camera.free()
+	sector.free()
+
+
 func _run() -> void:
 	lab = load("res://scenes/dev/evergreen/EvergreenLab.tscn").instantiate()
 	root.add_child(lab)
 	current_scene = lab
 	var v = lab.map_view
 	var cue = v._cue
+	_grid(cue)
 	await _ticks(40)
 	_check(lab.travel(Vector3(1577, 10, 20)), "Yard landing")
 	await _ticks(55)
@@ -60,6 +81,9 @@ func _run() -> void:
 	else:
 		_check(cue.weight == 0. and cue.meshes.is_empty(), "Unsupported renderer fallback")
 		print("CUE_FALLBACK")
+	lab.travel(Vector3(1573, 10, 19))
+	await _ticks(45)
+	_check(v._openings._roof_weight > .999 and cue.weight == 0., "Indoor tree priority")
 	lab.travel(Vector3(1267, 10, 732))
 	await _ticks(50)
 	_check(cue.weight == 0. and cue._marked.is_empty(), "Parking lot overlay")

@@ -95,7 +95,16 @@ void fragment() {
 		}
 		if (depth > -.5 && relative_pos.y > .1) {
 			float body = gaf_player_opening(ray, sight);
-			if (canopy_cue && foliage > .75) { body = 0.; }
+			if (foliage > .75) {
+				// A tree outside an open room must not hide its furniture.
+				// Follow the very same fade as the wall and ceiling.
+				float room = max(roof_min.w, outgoing_roof_min.w);
+				if (canopy_cue) { body *= room; }
+				if (room > 0.) {
+					body = max(body, room * smoothstep(.2, 1.2, depth)
+							* (1. - smoothstep(1.65, 3., length(ray - sight * depth))));
+				}
+			}
 			// Keep foliage around the silhouette. Wood posts and trunks taper
 			// toward their roots. Trunk UVs can also be timber in buildings.
 			float spread = foliage > .75 ? .21 : (foliage > .25 ? .62 : 1.);

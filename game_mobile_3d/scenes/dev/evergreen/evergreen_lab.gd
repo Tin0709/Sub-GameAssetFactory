@@ -346,10 +346,11 @@ func _process(delta: float) -> void:
 		if _cue.weight > 0.:
 			_cue.update_view(host, _live, false)
 		return
-	var enabled := _cue.update_view(host, _live, playing)
-	_materials[0].set_shader_parameter("canopy_cue", enabled)
 	_openings.update_cutaway(host.player.global_position, host.camera.global_position, playing,
 			1.0, delta, not host.player.is_on_floor(), host.camera.global_basis.z)
+	var outdoors := maxf(_openings._roof_weight, _openings._outgoing_weight) < .999
+	var enabled := _cue.update_view(host, _live, playing and outdoors)
+	_materials[0].set_shader_parameter("canopy_cue", enabled)
 	for mat in _materials:
 		mat.set_shader_parameter("follow_player", playing)
 		if playing:
