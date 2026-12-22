@@ -53,8 +53,12 @@ def collect(root, key, cells, candidates, models, stats):
     # leaves may share a plane but have opposite outward normals.
     normals = np.frombuffer(raw, 'u1', count=n*4, offset=n*20)[3::16] & 7
     groups = defaultdict(list)
-    for i, (x, y, z) in enumerate(np.floor(pos.mean(1)).astype(int)):
-        groups[x, y, z].append(i)
+    centres = pos.mean(1)
+    axes = np.array([1,1,2,2,0,0])[normals.clip(0,5)]
+    centres[np.arange(len(centres)), axes] += np.where(normals % 2, -.02, .02)
+    for i in np.flatnonzero((centres[:,1] >= candidates[:,0].min()-16) &
+                            (centres[:,1] <= candidates[:,0].max()-14)):
+        groups[tuple(np.floor(centres[i]).astype(int))].append(i)
     tx, tz = (int(t) for t in key.split('_'))
     for iy, z, x in candidates.tolist():
         upper, axis, right, boxes = models[cells[iy, z, x]]
