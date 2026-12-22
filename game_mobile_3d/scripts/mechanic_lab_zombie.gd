@@ -99,7 +99,7 @@ const DEATH_TIER_INFLUENCE := 0.75
 const DEATH_ANGULAR_TO_LAB := 0.18
 const DEATH_AIR_ATTACK_ANGULAR_TO_LAB := 0.14
 const DEATH_FINISHER_ROLL_SPEED := 1.0
-const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/s².
+const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/sÂ².
 const SABRE_FINISHER_GRAVITY_HOLD := 0.30
 const SABRE_GROUND_FLOOR_LIMB_SHARE := 0.35
 const SABRE_FINISHER_FLOOR_LIMB_SHARE := 0.62
@@ -138,7 +138,7 @@ const SABRE_ROLL_RESPONSE_TIME := 0.10
 const DEATH_LANDING_ANGULAR_SPEED_LIMIT := 16.0
 const HEIGHT := 1.95
 const ADULT_RADIUS := 0.43
-# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360°
+# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360Â°
 # cone. The controller's generic engine sight defaults are broader.
 const LAB_SIGHT_RADIUS_SQUARED := 10.0 * 10.0
 const LAB_ELEVATED_SIGHT_HEIGHT_RATIO := 0.82
@@ -629,6 +629,12 @@ func _ready() -> void:
 	# Setup fixes the bone order for this rig. Reuse the same view for
 	# handoff, impulse accumulation, floor checks and settling.
 	_corpse_bones = ragdoll.bodies.values()
+	# Each packed layout has identical bone masses. Sum the actual engine
+	# values once, in registration order, before per-kill tuning changes them.
+	if prepared != null:
+		if not source.has("launch_mass"):
+			source.launch_mass = _unscaled_launch_mass()
+		_death_reference_mass = source.launch_mass
 	# Set the initial material on the dormant Lab bones. Keep collision
 	# registration at handoff so simultaneous deaths retain their order.
 	var prepare_bounce := is_instance_valid(_corpse_floor) and not ragdoll.source_joints.is_empty()
@@ -3076,8 +3082,9 @@ func take_hit(amount: int, direction: Vector3, launch_impulse: Vector2 = DEFAULT
 			_death_damping_multiplier = group.ragdoll_damping_multiplier
 			ragdoll.joint_span_multiplier = group.ragdoll_joint_span_multiplier
 			if mass_multiplier != 1.0:
+				if _death_reference_mass <= 0.0:
+					_death_reference_mass = _unscaled_launch_mass()
 				for body: PhysicalBone3D in _corpse_bones:
-					_death_reference_mass += body.mass
 					body.mass *= mass_multiplier
 		if is_instance_valid(_corpse_floor) and animation.current_animation == SPAWN:
 			# The source spawn clip scales J_Hip to 1%. The ragdoll's authored
@@ -3152,6 +3159,12 @@ func restore_lab_simulator() -> void:
 		ragdoll.simulator.top_level = false
 		ragdoll.simulator.transform = Transform3D.IDENTITY
 
+func _unscaled_launch_mass() -> float:
+	var total := 0.0
+	for bone: PhysicalBone3D in _corpse_bones:
+		total += bone.mass
+	return total
+
 func _update_death(delta: float) -> void:
 	_corpse_age += delta
 	if _corpse_age >= corpse_lifetime - 0.00001:
@@ -3195,7 +3208,6 @@ func _update_death(delta: float) -> void:
 				and corpse_lifetime <= LAB_SHORT_CORPSE_LIFETIME + 0.00001 \
 				and is_equal_approx(ragdoll_launch_multiplier, 1.0) and is_equal_approx(ragdoll_gravity_multiplier, 1.0)
 		ragdoll.use_baby_floor_anchors = is_baby and lab_floor
-		var mass := 0.0
 		for body: PhysicalBone3D in _corpse_bones:
 			# The player uses layer 2, which the living controllers can stand on.
 			body.collision_layer = CORPSE_COLLISION_LAYER
@@ -3203,7 +3215,6 @@ func _update_death(delta: float) -> void:
 			if source_rig and not lab_floor:
 				body.bounce = DEATH_SOURCE_RESTITUTION
 				body.friction = DEATH_SOURCE_FRICTION
-			mass += body.mass
 		if sabre_finisher:
 			# Start with MD2's default material values on the leading contact.
 			var head: PhysicalBone3D = ragdoll.bodies.Head
@@ -3212,7 +3223,7 @@ func _update_death(delta: float) -> void:
 				head.bounce = DEATH_SOURCE_RESTITUTION
 		var angle := deg_to_rad(DEATH_LAUNCH_ANGLE)
 		# Keep the strike's impulse constant as the same rig gets heavier or lighter.
-		var reference_mass := _death_reference_mass if _death_reference_mass > 0.0 else mass
+		var reference_mass := _death_reference_mass if _death_reference_mass > 0.0 else _unscaled_launch_mass()
 		var launch_impulse := _death_launch_speed(_death_strength) * reference_mass * ragdoll_launch_multiplier
 		launch_impulse *= death_motion.x
 		if is_baby:
