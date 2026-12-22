@@ -15,6 +15,8 @@ var shape_weight := 0.0
 # Night weight and the projected torso center shared by both time curves.
 var night_relief := Vector2.ZERO
 var _cue_materials: Array[ShaderMaterial] = []
+# One visible/hidden pair per opacity test and render order, local to this player.
+var _mask_pairs: Dictionary[Array, ShaderMaterial] = {}
 var _attempted := false
 var _alternate: Node3D
 var _alternate_sources: Array[MeshInstance3D] = []
@@ -200,6 +202,11 @@ func _build(surfaces: Array[Array], sources: Array[MeshInstance3D], presenter: N
 		# them before its backing (-1) and front wall (0). Grove coverage
 		# needs the late pair so its own stencil is available first.
 		var priority := 20 if tree_stencil_enabled else -3
+		var cutout := opacity.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR and opacity.albedo_texture != null
+		var key := [priority, opacity.albedo_texture if cutout else null, opacity.alpha_scissor_threshold if cutout else 0.]
+		if _mask_pairs.has(key):
+			proxy.set_surface_override_material(row[1], _mask_pairs[key])
+			continue
 		var mask := _make_material(VisiblePass, priority, opacity)
 		var cue := _make_material(CuePass, priority + 1, opacity)
 		cue.set_shader_parameter("cue_weight", opacity_weight)
@@ -210,6 +217,7 @@ func _build(surfaces: Array[Array], sources: Array[MeshInstance3D], presenter: N
 		cue.set_shader_parameter("shape_weight", shape_weight)
 		cue.set_shader_parameter("night_relief", night_relief)
 		mask.next_pass = cue
+		_mask_pairs[key] = mask
 		proxy.set_surface_override_material(row[1], mask)
 		_cue_materials.append(cue)
 
