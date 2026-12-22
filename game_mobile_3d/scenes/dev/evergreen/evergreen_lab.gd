@@ -2,6 +2,7 @@
 extends Node3D
 
 const WorldGeometry := preload("res://scripts/world_map_geometry.gd")
+const Canopy := preload("res://scenes/dev/evergreen/evergreen_cue.gd")
 const Grass := preload("res://scenes/dev/evergreen/evergreen_grass.gd")
 const TileReader := preload("res://scenes/dev/evergreen/evergreen_tile.gd")
 const BlockShader := preload("res://scenes/dev/evergreen/evergreen.gdshader")
@@ -45,13 +46,17 @@ class LoadJob:
 	var task_id := -1
 	var batches: Array
 	var groups: Array
-	func decode(reader: RefCounted, path: String, key: Vector2i, layout: RefCounted) -> void:
+	var canopy: PackedFloat32Array
+	func decode(reader: RefCounted, path: String, key: Vector2i, layout: RefCounted, leaves: Dictionary) -> void:
 		batches = reader.read_tile(path)
+		if not batches.is_empty():
+			canopy = Canopy.heights(batches[0], leaves)
 		if layout and not batches.is_empty():
 			groups = layout.extract(batches[0], key)
 
 var _root: String
 var _openings := WorldGeometry.new()
+var _cue := Canopy.new()
 var _grass := Grass.new()
 var _reader := TileReader.new()
 var _camera := Camera3D.new()
@@ -121,6 +126,8 @@ func _open_archive() -> bool:
 	atlas.generate_mipmaps()
 	var texture := ImageTexture.create_from_image(atlas)
 	var foliage := _foliage_lookup(atlas.get_size())
+	add_child(_cue)
+	_cue.setup(BlockShader, texture, foliage)
 	var translucent := Shader.new()
 	translucent.code = "#define TRANSPARENT_BATCH\n" + BlockShader.code
 	for shader: Shader in [BlockShader, translucent]:
@@ -165,6 +172,9 @@ func _foliage_lookup(size: Vector2i) -> ImageTexture:
 			continue
 		var lo := Vector2i(fields[0].to_int(), fields[1].to_int())
 		var hi := lo + Vector2i(fields[2].to_int(), fields[3].to_int())
+		if leaf:
+			for corner in [lo, hi, Vector2i(lo.x, hi.y), Vector2i(hi.x, lo.y)]:
+				_cue.corners[Vector2(corner) / Vector2(size)] = true
 		# Include both endpoints as UVs can land on either edge.
 		var first := Vector2i(lo.x >> 2, lo.y >> 2)
 		var last := Vector2i(hi.x >> 2, hi.y >> 2)
@@ -289,18 +299,18 @@ func _stream() -> void:
 			_failed[key] = true
 			push_error("Evergreen tile missing or damaged %s" % key)
 		else:
-			_attach(key, job.batches, job.groups)
+			_attach(key, job.batches, job.groups, job.canopy)
 		if Time.get_ticks_usec() >= limit:
 			break
 	while _jobs.size() < 8 and not _pending.is_empty():
 		var key: Vector2i = _pending.pop_back()
 		var job := LoadJob.new()
 		var path := _root.path_join("tiles/%d_%d.evg" % [key.x, key.y])
-		job.task_id = WorkerThreadPool.add_task(job.decode.bind(_reader, path, key, _grass.planting))
+		job.task_id = WorkerThreadPool.add_task(job.decode.bind(_reader, path, key, _grass.planting, _cue.corners))
 		_jobs[key] = job
 
 
-func _attach(key: Vector2i, batches: Array, groups: Array) -> void:
+func _attach(key: Vector2i, batches: Array, groups: Array, canopy: PackedFloat32Array) -> void:
 	var mesh := ArrayMesh.new()
 	for i in range(batches.size()):
 		if batches[i].is_empty():
@@ -311,6 +321,7 @@ func _attach(key: Vector2i, batches: Array, groups: Array) -> void:
 	chunk.name = "Sector_%d_%d" % [key.x, key.y]
 	chunk.position = Vector3(key.x * TILE_SIZE, 0, key.y * TILE_SIZE)
 	chunk.mesh = mesh
+	chunk.set_meta(&"canopy", canopy)
 	add_child(chunk)
 	_grass.attach(chunk, groups)
 	_live[key] = chunk
@@ -332,7 +343,11 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	if not visible:
+		if _cue.weight > 0.:
+			_cue.update_view(host, _live, false)
 		return
+	var enabled := _cue.update_view(host, _live, playing)
+	_materials[0].set_shader_parameter("canopy_cue", enabled)
 	_openings.update_cutaway(host.player.global_position, host.camera.global_position, playing,
 			1.0, delta, not host.player.is_on_floor(), host.camera.global_basis.z)
 	for mat in _materials:

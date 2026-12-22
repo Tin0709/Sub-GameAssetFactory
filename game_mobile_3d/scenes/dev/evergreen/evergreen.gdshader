@@ -1,5 +1,12 @@
 shader_type spatial;
+#ifdef CANOPY_MASK
+render_mode cull_back, unshaded, depth_draw_never, fog_disabled;
+stencil_mode write, compare_always, 122;
+#else
 render_mode cull_back, diffuse_lambert, specular_disabled;
+#endif
+
+uniform bool canopy_cue = false;
 
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 horizon : source_color = vec3(0.76, 0.855, 0.925);
@@ -40,6 +47,9 @@ void vertex() {
 	glow = code >= 128 ? 0. : float(code >> 3) / 15.0;
 	relative_pos = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz - player_focus;
 	foliage = textureLod(foliage_types, UV, 0.).r;
+#ifdef CANOPY_MASK
+	if (foliage < .75) { VERTEX = vec3(0.); }
+#endif
 	face_owner = (MODEL_MATRIX * vec4(VERTEX - NORMAL * .025, 1.)).xyz;
 	delta_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - CAMERA_POSITION_WORLD.xz;
 }
@@ -64,6 +74,14 @@ void fragment() {
 #else
 	if (texel.a < 0.4) { discard; }
 #endif
+#ifdef CANOPY_MASK
+	// Re-use the exact atlas alpha test and depth of the underlying leaf.
+	// Only the visible leaves immediately in front of the player mark it.
+	vec3 axis = INV_VIEW_MATRIX[2].xyz;
+	vec3 delta = relative_pos - vec3(0., 1., 0.);
+	if (foliage < .75 || length(cross(delta, axis)) > 2.25) { discard; }
+	ALPHA = 0.;
+#else
 	// Use the same screen-space threshold for all overlapping faces. Keep
 	// the original geometry in light views, even while an entire roof fades.
 	if (follow_player && !IN_SHADOW_PASS) {
@@ -77,6 +95,7 @@ void fragment() {
 		}
 		if (depth > -.5 && relative_pos.y > .1) {
 			float body = gaf_player_opening(ray, sight);
+			if (canopy_cue && foliage > .75) { body = 0.; }
 			// Keep foliage around the silhouette. Wood posts and trunks taper
 			// toward their roots. Trunk UVs can also be timber in buildings.
 			float spread = foliage > .75 ? .21 : (foliage > .25 ? .62 : 1.);
@@ -93,4 +112,5 @@ void fragment() {
 	ALBEDO = color * (1. - haze);
 	EMISSION = mix(color * glow * 0.85, horizon, haze);
 	ROUGHNESS = 1.0;
+#endif
 }
