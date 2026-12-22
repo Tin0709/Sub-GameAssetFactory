@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/dev/MechanicLab.tscn" id="1_lab"]
 [ext_resource type="Script" path="res://scenes/dev/evergreen/evergreen_play.gd" id="2_play"]
@@ -8,16 +8,44 @@
 [sub_resource type="Resource" id="Market"]
 script = ExtResource("4_region")
 interior = AABB(1261, 10, 646, 42, 6, 37)
-interior_extensions_xz = Array[Rect2]([Rect2(1263, 683, 14, 8), Rect2(1269, 691, 6, 1.6)])
+interior_extensions_xz = Array[Rect2]([Rect2(1263, 683, 14, 8), Rect2(1269, 691, 6, 1.02)])
 cover = AABB(1259, 14, 643, 45, 17, 55)
 reveal_whole_section = true
 exterior_wall_width = 1.0
 exterior_wall_xz = Rect2(1260, 644, 44, 39)
-exterior_pieces_xz = Array[Rect2]([Rect2(1262, 691, 18, 4), Rect2(1277, 683, 1, 8), Rect2(1266, 689, 2, 2), Rect2(1276, 689, 1, 2)])
+exterior_pieces_xz = Array[Rect2]([Rect2(1262, 691, 18, 4), Rect2(1276, 683, 2, 8), Rect2(1266, 689, 2, 2), Rect2(1263, 695, 18, 2)])
+
+[sub_resource type="Resource" id="Home"]
+script = ExtResource("4_region")
+interior = AABB(1557, 10, 15, 19, 3, 19)
+interior_extensions_xz = Array[Rect2]([Rect2(1562, 11, 7, 4), Rect2(1569, 34, 7, 4)])
+cover = AABB(1555, 13, 9, 23, 10, 31)
+reveal_whole_section = true
+exterior_wall_width = 1.0
+exterior_wall_xz = Rect2(1556, 14, 21, 21)
+exterior_pieces_xz = Array[Rect2]([Rect2(1561, 10, 9, 1), Rect2(1561, 11, 1, 3), Rect2(1569, 11, 1, 3), Rect2(1576, 35, 1, 4)])
+
+[sub_resource type="Resource" id="ManorWing"]
+script = ExtResource("4_region")
+interior = AABB(2039, 21, 353, 14, 5, 14)
+cover = AABB(2036, 25, 351, 21, 33, 20)
+reveal_whole_section = true
+exterior_wall_width = 1.0
+exterior_wall_xz = Rect2(2038, 352, 16, 16)
+exterior_pieces_xz = Array[Rect2]([Rect2(2054, 352, 2, 16), Rect2(2037, 368, 19, 2)])
+
+[sub_resource type="Resource" id="ManorUpper"]
+script = ExtResource("4_region")
+interior = AABB(2039, 27, 353, 14, 4, 14)
+cover = AABB(2036, 31, 351, 21, 27, 20)
+reveal_whole_section = true
+exterior_wall_width = 1.0
+exterior_wall_xz = Rect2(2038, 352, 16, 16)
+exterior_pieces_xz = Array[Rect2]([Rect2(2054, 352, 2, 16), Rect2(2037, 368, 19, 2)])
 
 [node name="EvergreenLab" instance=ExtResource("1_lab")]
 script = ExtResource("2_play")
-roof_reveal_regions = Array[ExtResource("4_region")]([SubResource("Market")])
+roof_reveal_regions = Array[ExtResource("4_region")]([SubResource("Market"), SubResource("Home"), SubResource("ManorWing"), SubResource("ManorUpper")])
 
 [node name="Zombies" parent="." index="5"]
 script = ExtResource("3_z")

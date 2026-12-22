@@ -115,17 +115,48 @@ func _open_archive() -> bool:
 	_overview.texture = ImageTexture.create_from_image(plan)
 	atlas.generate_mipmaps()
 	var texture := ImageTexture.create_from_image(atlas)
+	var foliage := _foliage_lookup(atlas.get_size())
 	var translucent := Shader.new()
 	translucent.code = "#define TRANSPARENT_BATCH\n" + BlockShader.code
 	for shader: Shader in [BlockShader, translucent]:
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
 		mat.set_shader_parameter("atlas", texture)
+		mat.set_shader_parameter("foliage_types", foliage)
 		mat.set_shader_parameter("horizon", SKY)
 		_materials.append(mat)
 		_openings.register_roof_leaves(mat)
 	_reader.prepare(largest)
 	return true
+
+
+# EVG1 atlas entries have four pixels of padding. A quarter-size, single
+# channel lookup can classify a quad at its UV corner without editing tiles.
+func _foliage_lookup(size: Vector2i) -> ImageTexture:
+	var path := _root.path_join("uv.txt")
+	var image := Image.create(1, 1, false, Image.FORMAT_R8)
+	if not FileAccess.file_exists(path):
+		return ImageTexture.create_from_image(image)
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file or file.get_line().to_int() != size.x:
+		return ImageTexture.create_from_image(image)
+	image = Image.create(size.x >> 2, size.y >> 2, false, Image.FORMAT_R8)
+	while file.get_position() < file.get_length():
+		var fields := file.get_line().split(" ", false)
+		if fields.size() != 5:
+			continue
+		var sprite := fields[4].get_file()
+		var leaf := sprite.ends_with("_leaves")
+		var bark := not sprite.begins_with("stripped_") and (sprite.ends_with("_log") or sprite.ends_with("_log_top"))
+		if not leaf and not bark:
+			continue
+		var lo := Vector2i(fields[0].to_int(), fields[1].to_int())
+		var hi := lo + Vector2i(fields[2].to_int(), fields[3].to_int())
+		# Include both endpoints as UVs can land on either edge.
+		var first := Vector2i(lo.x >> 2, lo.y >> 2)
+		var last := Vector2i(hi.x >> 2, hi.y >> 2)
+		image.fill_rect(Rect2i(first, last - first + Vector2i.ONE), Color(1.0 if leaf else .5, 0, 0))
+	return ImageTexture.create_from_image(image)
 
 
 func _setup_view() -> void:

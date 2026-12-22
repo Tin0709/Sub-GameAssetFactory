@@ -8,6 +8,8 @@ uniform vec2 range_xz = vec2(102.0, 165.0);
 #include "res://materials/world_map_player_opening.gdshaderinc"
 #include "res://materials/world_map_roof_opening.gdshaderinc"
 
+uniform sampler2D foliage_types : filter_nearest, repeat_disable;
+varying flat float foliage;
 uniform vec3 player_focus;
 varying vec3 face_owner;
 uniform float reveal = 0.;
@@ -31,6 +33,7 @@ void vertex() {
 	water_depth = float(max(0, (code >> 3) - 16));
 	glow = code >= 128 ? 0. : float(code >> 3) / 15.0;
 	relative_pos = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz - player_focus;
+	foliage = textureLod(foliage_types, UV, 0.).r;
 	face_owner = (MODEL_MATRIX * vec4(VERTEX - NORMAL * .025, 1.)).xyz;
 	delta_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - CAMERA_POSITION_WORLD.xz;
 }
@@ -62,13 +65,16 @@ void fragment() {
 		vec3 ray = relative_pos - vec3(0., .95, 0.);
 		float depth = dot(ray, sight);
 		float alpha = 0.;
-		if (roof_min.w > 0.) {
+		if (roof_min.w > 0. && foliage < .75) {
 			vec2 weights = roof_weights(relative_pos + player_focus, face_owner, depth);
 			alpha = weights.y + weights.x * (1. - smoothstep(2.05, 3.3, length(ray - sight * depth)));
 		}
 		if (depth > -.5 && relative_pos.y > .1) {
 			float body = gaf_player_opening(ray, sight);
-			float context = gaf_exterior_view(ray, sight) * reveal;
+			// Keep foliage around the silhouette. Wood posts and trunks taper
+			// toward their roots. Trunk UVs can also be timber in buildings.
+			float spread = foliage > .75 ? .21 : (foliage > .25 ? .62 : 1.);
+			float context = gaf_exterior_view(ray, sight) * reveal * spread;
 			alpha = max(alpha, max(body, context));
 		}
 		if (alpha > 0.) {
