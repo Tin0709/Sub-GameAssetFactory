@@ -37,6 +37,9 @@ def bake(root):
         cells = volume(root,x,z,w,d,0,top)
         roof = slabs[cells]
         roof[:lid-2] = False
+        # A detached garden shed can lie inside the bounding rectangle.
+        # Use only columns assigned to this specific indoor survey.
+        roof[:, mask == 0] = False
         tile = Counter(names[cells[roof]]).most_common()
         finish = next(k for k,n in tile if k != 'pale_oak_slab').removesuffix('_slab')
         uv = tiles[finish if finish in tiles else finish+'s']
@@ -54,6 +57,7 @@ def bake(root):
         # stand clear of every wall (notably the two-storey garage).
         post = roof.any(0) & (cells[base:base+3] == cells[base]).all(0)
         post &= np.char.endswith(names[cells[base]], '_planks')
+        post |= roof.any(0) & (names[cells[base]] == 'pale_oak_fence') & (cells[base] == cells[base+1])
         start[foundation | post] = base
         # Do not mistake the empty safety margin of an indoor cut for
         # the edge of a pitched roof, or classify tree crowns as masonry.
