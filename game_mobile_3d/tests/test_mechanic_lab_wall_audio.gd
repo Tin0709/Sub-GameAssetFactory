@@ -224,7 +224,9 @@ func run() -> void:
 		check(active() == 0, "presentation reset")
 		await create_timer(0.2).timeout
 		play_at(NEAR)
+		var outgoing_tail = audio._space_current
 		lab._select_weapon(lab.Weapon.SABRE)
+		check(outgoing_tail.playing, "Late gun tail survives equipment change")
 		check(active() == 0 and lab._equipped_weapon == lab.Weapon.SABRE, "switch")
 	# A low obstacle blocks the near side of the ray, but has no face at ear height.
 	var walls: Array[AABB] = [AABB(Vector3(-3,0,-4), Vector3(6,3,1)),

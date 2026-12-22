@@ -1046,7 +1046,7 @@ func _select_weapon(index: int) -> void:
 	player.effects.clear_blade_trail()
 	_cancel_slam_audio()
 	# Confirmed impacts and enemy cues keep their own lifetimes through a weapon switch.
-	_combat_audio.clear_weapon_cues()
+	_combat_audio.clear_weapon_cues(true)
 	var previous := _equipped_weapon
 	var was_crossbow := previous == Weapon.CROSS_POLLINATOR
 	var was_bow := previous == Weapon.BOW

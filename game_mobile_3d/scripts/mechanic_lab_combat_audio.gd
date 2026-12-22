@@ -1361,7 +1361,7 @@ func cancel_rifle_reload(prefix: StringName) -> void:
 			_started_frames[slot] = -1
 			_voice_groups[slot] = &""
 
-func clear_weapon_cues() -> void:
+func clear_weapon_cues(keep_late_tail := false) -> void:
 	# Release borrowed launch slots when switching back to projectile weapons.
 	for i in range(FLIGHT_POOL * VOICES_PER_POOL, _voices.size()):
 		if _voice_groups[i].begins_with("rifle_") and _voice_groups[i].ends_with("_shoot") and not _flight_targets.has(_voices[i]):
@@ -1371,7 +1371,7 @@ func clear_weapon_cues() -> void:
 			_voice_groups[i] = &""
 			if _borrowed_contact_slot == i:
 				_restore_contact_bus()
-	_clear_space()
+	_clear_space(keep_late_tail)
 	_last_weapon_serial = -1
 	_next_voice[WEAPON_POOL] = 0
 	for slot in mini(VOICES_PER_POOL, _voices.size()):
@@ -1830,7 +1830,7 @@ func play_field_stone(point: Vector3, generation: int) -> void:
 	_stone_next += 1
 	_start_spatial_voice(_stone_voices[slot], stream, point, -16.0, pitch)
 
-func _clear_space() -> void:
+func _clear_space(keep_late_tail := false) -> void:
 	for voice in _stone_voices:
 		voice.stop()
 		voice.stream = null
@@ -1839,6 +1839,10 @@ func _clear_space() -> void:
 		voice.stop()
 	_casing_next = 0
 	reflections.clear()
+	# An emitted late field belongs to the scene. The next shot crossfades
+	# the existing pair of voices, while reset and mute still stop both.
+	if keep_late_tail:
+		return
 	if _space_fade != null:
 		_space_fade.kill()
 		_space_fade = null
