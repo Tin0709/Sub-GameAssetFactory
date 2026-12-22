@@ -605,6 +605,18 @@ func check_preparation() -> void:
 			if changed:
 				skins.select(0)
 				skins.item_selected.emit(0)
+			if slots == 0:
+				# Fail after all valid clips were read. No partial bank or mesh
+				# should replace Copper, and the normal loop must be able to retry.
+				var samples: Dictionary = gun.field.profiles.Slate.sounds
+				samples["missing_test"] = ["missing_test.ogg", "0".repeat(64)]
+				var prior_groups: int = lab._combat_audio._groups.size()
+				lab._select_weapon(lab.Weapon.SLATE)
+				check(lab._equipped_weapon == lab.Weapon.COPPER and gun._selected == "Copper"
+					and gun.mount.mesh == gun._models["Copper"] and not gun._models.has("Slate")
+					and lab._combat_audio._groups.size() == prior_groups
+					and not lab._combat_audio._groups.has(&"rifle_Slate_shoot"), "Missing audio rejects the entire switch")
+				samples.erase("missing_test")
 			for weapon in lab.FIELD_SET:
 				equip(weapon)
 				check(lab.player.rifle == gun and gun._selected == lab.FIELD_SET[weapon]
