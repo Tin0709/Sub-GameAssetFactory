@@ -19,6 +19,7 @@ func _ready() -> void:
 	super._ready()
 	DisplayServer.window_set_title("Evergreen Lab")
 	_arena_title = $HUD/Title.text
+	$HUD/MD2GrassToggle.toggled.connect(_guard_arena_grass)
 	terrain.name = "WorldCollision"
 	add_child(terrain)
 	map_view.name = "Map"
@@ -83,6 +84,11 @@ func _swap_controls() -> void:
 	_links.get_child(3).visible = not on_map
 
 
+func _guard_arena_grass(_enabled: bool) -> void:
+	if on_map and is_instance_valid(_lab_grass):
+		_lab_grass.set_grass_visible(false)
+
+
 func _select_arena_layout(index: int) -> bool:
 	if on_map and index != 0:
 		toggle_arena()
@@ -102,18 +108,19 @@ func toggle_arena() -> void:
 	map_view.visible = on_map
 	_swap_controls()
 	if is_instance_valid(_lab_grass):
-		_lab_grass.visible = not on_map
 		_lab_grass.set_grass_visible(not on_map and $HUD/MD2GrassToggle.button_pressed)
 	player.auto_step_enabled = on_map
 	if on_map:
 		$HUD/Title.text = "Evergreen"
+		$HUD/Controls.text = $HUD/Controls.text.replace("về giữa", "về điểm đến")
 		if _checkpoint == SPAWN:
 			map_view.visit(0)
 		else:
 			travel(_checkpoint)
 	else:
 		terrain.clear()
-		$Zombies.set_lab_spawn_obstacles([], [])
+		$Zombies.set_lab_spawn_obstacles($ArenaFixtures.active_bounds(), $ArenaFixtures.get_children())
+		$HUD/Controls.text = $HUD/Controls.text.replace("về điểm đến", "về giữa")
 		$HUD/Title.text = _arena_title
 		spawn_position = SPAWN
 		_clear_encounter()
@@ -148,6 +155,8 @@ func reset_player() -> void:
 		_camera_frame_height = _checkpoint.y
 		camera.position = CAMERA_OFFSET + _checkpoint
 		camera.reset_physics_interpolation()
+		if player.has_signal("presentation_reset"):
+			player.emit_signal("presentation_reset")
 
 
 func _physics_process(delta: float) -> void:
