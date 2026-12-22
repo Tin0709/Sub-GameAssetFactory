@@ -37,17 +37,11 @@ func _run() -> void:
 		marker.material_override = paint
 		lab.add_child(marker)
 		marker.position = Vector3(1276.5,11.,615.55)
-		await _ticks(5)
-		await RenderingServer.frame_post_draw
-		var img := root.get_texture().get_image()
-		var count := 0
-		for y in range(img.get_height()):
-			for x in range(img.get_width()):
-				var color := img.get_pixel(x,y)
-				if color.r > .8 and color.g < .15 and color.b > .8:
-					count += 1
-		print("Leak pixels ", count)
-		_check(count == 0, "Visible interior from sidewalk")
+		var hidden := await _pink_count()
+		marker.position.z = 612.5
+		var witness := await _pink_count()
+		print("Leak pixels ",hidden," control ",witness)
+		_check(witness > 30 and hidden == 0, "Visible interior from sidewalk or missing control")
 		marker.queue_free()
 	v.tidy_rooms = false
 	await _ticks(8)
@@ -84,3 +78,16 @@ func _run() -> void:
 	_check(v._openings._roof != hall and v._drawn_caps.size() == 1 and not v._caps[hall].visible, "Sticky hall")
 	print("EVERGREEN_HALLS ", "FAIL" if failed else "PASS")
 	quit(1 if failed else 0)
+
+
+func _pink_count() -> int:
+	await _ticks(5)
+	await RenderingServer.frame_post_draw
+	var img := root.get_texture().get_image()
+	var count := 0
+	for y in range(img.get_height()):
+		for x in range(img.get_width()):
+			var color := img.get_pixel(x,y)
+			if color.r > .55 and color.g < .28 and color.b > .55:
+				count += 1
+	return count
