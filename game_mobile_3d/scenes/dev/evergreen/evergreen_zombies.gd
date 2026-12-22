@@ -65,7 +65,7 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 # A cut exterior must not reveal an enemy through a closed wall. Test
 # only occupants of the fading house. Leave AI, targeting and physics alone.
 func screen_interiors(facade: RefCounted, feet: Vector3) -> void:
-	if get_child_count() == 0 or (not _screening and facade._count == 0):
+	if get_child_count() == 0 or (not _screening and facade.active_yards.is_empty()):
 		return
 	_screening = false
 	_screen_ray.from = feet + Vector3.UP * 1.15
@@ -75,7 +75,7 @@ func screen_interiors(facade: RefCounted, feet: Vector3) -> void:
 			continue
 		var center: Vector3 = mob.global_position + Vector3.UP * (.55 if mob.is_baby else 1.)
 		var hide_body := false
-		if facade._count > 0 and facade.behind_yard(center):
+		if facade.behind_yard(center):
 			_screen_ray.to = center
 			hide_body = not get_world_3d().direct_space_state.intersect_ray(_screen_ray).is_empty()
 		if hide_body or mob.screened:

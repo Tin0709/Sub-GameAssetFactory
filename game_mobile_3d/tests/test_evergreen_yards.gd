@@ -112,8 +112,32 @@ func _run() -> void:
 	await _settle(Vector3(1432,11,79))
 	lab.camera.size = 12.
 	_check(v.doors._nearby and v.facade.weight == 1., "Door not in reach")
+	# A creature behind the closed leaf and its batched bar must stay
+	# hidden, even if the AI still remembers the player as visible.
+	lab._spawn_zombie()
+	await _ticks(7)
+	var mobs = lab.get_node("Zombies")
+	if mobs.get_child_count() != 1:
+		push_error("Missing test zombie")
+		quit(1)
+		return
+	var mob = mobs.get_child(0)
+	mob.process_mode = Node.PROCESS_MODE_DISABLED
+	mob.position = Vector3(1432.5,11.06294,82.28)
+	mob._target_visible = true
+	var bars = mobs.health_bars
+	var slot: int = mob._feedback.bar_slot
+	var shadow: int = mob._mesh.cast_shadow
+	await _ticks(5)
+	bars.set_bar_health(slot, .5, .8)
+	_check(mob.screened and mob._mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			and bars._fills[slot].b == 1. and mob._target_visible, "Leak through shut door")
 	v.doors.request()
 	await _ticks(25)
+	_check(not mob.screened and mob._mesh.cast_shadow == shadow and bars._fills[slot].is_equal_approx(
+			Color(.5,.8,0.,1.)), "Open door did not restore occupant and bar")
+	mob.queue_free()
+	await _ticks(3)
 	player.scripted_input = true
 	player.requested_run = true
 	var synced := true

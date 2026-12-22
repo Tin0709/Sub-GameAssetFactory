@@ -18,6 +18,7 @@ var _lower := PackedVector4Array()
 var _upper := PackedVector4Array()
 var _tiles := PackedVector2Array()
 var _count := 0
+var active_yards: Array[Yard] = []
 var weight := 0.
 
 
@@ -106,9 +107,8 @@ func _gather(feet: Vector3) -> void:
 
 
 func behind_yard(point: Vector3) -> bool:
-	for part in _candidates:
-		if part.weight > 0. and part is Yard and part._shell.has_point(point) and (
-				part.floor_plan._inside(point.x, point.z)):
+	for part in active_yards:
+		if part._shell.has_point(point) and part.floor_plan._inside(point.x, point.z):
 			return true
 	return false
 
@@ -117,6 +117,7 @@ func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocit
 	var count := 0
 	var dirty := false
 	weight = 0.
+	active_yards.clear()
 	_gather(feet)
 	for part in _candidates:
 		if part.weight == 0. and (not active or not part.nearby.has_point(feet)):
@@ -124,6 +125,8 @@ func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocit
 		part.update(feet, camera, active, delta, velocity)
 		if part.weight <= 0. or count >= LIMIT:
 			continue
+		if part is Yard:
+			active_yards.append(part)
 		weight = maxf(weight, part.weight)
 		var lo := part._shell.position
 		var hi := part._shell.end
