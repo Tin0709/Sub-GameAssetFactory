@@ -43,6 +43,8 @@ uniform vec4 combat_bounds = vec4(0.);
 uniform vec4 combat_diagonals = vec4(0.);
 uniform bool indoor_focus = true;
 uniform vec4 hall_field = vec4(0.);
+uniform sampler2D yard_levels : filter_nearest, repeat_disable;
+uniform vec4 yard_field = vec4(0.);
 uniform vec4 port_field = vec4(0.);
 uniform ivec2 field_rows = ivec2(0);
 uniform int hall_count = 0;
@@ -61,6 +63,13 @@ bool belongs_to_shell(vec3 owner, vec4 field, int row) {
 	ivec2 uv = ivec2(int(cell.x) - sheet * stride, row + int(cell.y) + sheet * int(field.w));
 	vec2 levels = round(texelFetch(roof_columns, uv, 0).rg * 255.);
 	return owner.y >= levels.x && owner.y < levels.y;
+}
+
+bool yard_shell(vec3 owner) {
+	vec2 cell = floor(owner.xz - yard_field.xy);
+	if (any(lessThan(cell,vec2(0.))) || any(greaterThanEqual(cell,yard_field.zw))) { return false; }
+	ivec2 levels = ivec2(round(texelFetch(yard_levels,ivec2(cell),0).rg * 255.)) & ivec2(127);
+	return owner.y >= float(levels.x) && owner.y < float(levels.y);
 }
 
 // Read only the active plan near the avatar. Keep wall tops and sides
@@ -416,7 +425,8 @@ void fragment() {
 		}
 		if (tidy_sections && alpha > section_alpha &&
 				(belongs_to_shell(face_owner, port_field, field_rows.y) ||
-				belongs_to_shell(face_owner, hall_field, field_rows.x))) {
+				belongs_to_shell(face_owner, hall_field, field_rows.x) ||
+				(room <= 0. && yard_shell(face_owner)))) {
 			alpha = section_alpha;
 		}
 		// Bind only the buildings actually intersecting this sight line.
@@ -426,7 +436,9 @@ void fragment() {
 				vec4 lo = hall_lower[h];
 				vec4 hi = hall_upper[h];
 				if (any(lessThan(face_owner, lo.xyz)) || any(greaterThanEqual(face_owner, hi.xyz))) { continue; }
-				if (hi.w > 0.) {
+				if (hi.w < 0.) {
+					if (!yard_shell(face_owner)) { continue; }
+				} else if (hi.w > 0.) {
 					if (face_owner.y < lo.y + hi.w) { continue; }
 				} else if (hall_tile[h].x >= 0. && face_owner.y < lo.y + 5.) {
 					ivec2 cell = ivec2(hall_tile[h] + floor(face_owner.xz - lo.xz));

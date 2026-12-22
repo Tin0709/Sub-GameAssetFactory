@@ -4,6 +4,7 @@ extends RefCounted
 ## the next roof, and an awning. Slots are shared across all terrain passes.
 const Facade := preload("res://scenes/dev/evergreen/evergreen_facade.gd")
 const Plan := preload("res://scenes/dev/evergreen/evergreen_roof.gd")
+const Yard := preload("res://scenes/dev/evergreen/evergreen_yard.gd")
 const LIMIT := 8
 const CELL := 32
 var _bins := {}
@@ -76,6 +77,7 @@ func setup(view: Node3D, halls: Array, port: Array, bounds: AABB,
 		var part := Facade.new()
 		part.setup(view, hall, body, atlas, tile)
 		buildings.append(part)
+	Yard.new().read_survey(path.get_base_dir().path_join("yards.evy"), view._district, view, materials, atlas, buildings)
 	# The streaming grid also limits the set of possible sight-line hits.
 	for part in buildings:
 		var first := _cell(part.nearby.position)
