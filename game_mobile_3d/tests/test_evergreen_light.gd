@@ -2,6 +2,38 @@ extends "res://tests/test_evergreen_play.gd"
 ## Requires the private EVG1 archive + optional EVL2 bake for the home fixture.
 ## Godot Mobile D3D12 / Vulkan --fixed-fps 60 --audio-driver Dummy.
 
+func _night_switch() -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = KEY_F6
+		event.physical_keycode = KEY_F6
+		event.shift_pressed = true
+		event.pressed = pressed
+		root.push_input(event, true)
+		await process_frame
+
+
+func _check_sky() -> void:
+	var sky = lab.showcase
+	var env: Environment = lab.get_node("WorldEnvironment").environment
+	_check(sky._lab_sky_profile == lab.climate, "Missing streamed sky")
+	for hour in [7., 12., 16.5, 19.5, 22., 0.]:
+		sky.set_hour(hour)
+		var balanced := env.ambient_light_color
+		var energy := env.ambient_light_energy
+		await _night_switch()
+		var previous := env.ambient_light_color
+		_check(sky._lab_sky_profile == null and is_zero_approx(sky.weather_target()), "Shift+F6 changed weather")
+		if hour in [7., 12., 16.5]:
+			_check(previous == balanced, "Daylight drift %s" % hour)
+		else:
+			_check(previous.b > balanced.b and previous.r < balanced.r and balanced.b > balanced.g,
+				"Night sky balance %s" % hour)
+		await _night_switch()
+		_check(env.ambient_light_color == balanced and env.ambient_light_energy == energy,
+			"Repeated sky correction %s" % hour)
+
+
 func _run() -> void:
 	lab = load("res://scenes/dev/evergreen/EvergreenLab.tscn").instantiate()
 	root.add_child(lab)
@@ -25,6 +57,7 @@ func _run() -> void:
 	_check(is_equal_approx(lab.terrain.contact_height(Vector2(1573.5, 19.5), 10.02), 10.), "Floor")
 	_check(not is_finite(lab.terrain.contact_height(Vector2(1573.5, 19.5), 10.6)), "Air")
 	_check(is_zero_approx(sky.weather_weight()), "Must start clear")
+	await _check_sky()
 	sky.set_hour(12.)
 	var noon: float = sun.light_energy
 	await _key(KEY_F6)
@@ -83,11 +116,13 @@ func _run() -> void:
 	await _key(KEY_F7)
 	await _ticks(10)
 	_check(not lab.on_map and is_zero_approx(sky.weather_weight()), "Arena did not clear")
+	_check(sky._lab_sky_profile == null, "Arena sky leak")
 	_check(lamps._active.is_empty() and not lamps._bounce.visible, "Arena fixture leak")
 	_check(binding[0].get_surface_override_material(binding[1]) == binding[2], "Lab outfit not restored")
 	await _key(KEY_F7)
 	await _ticks(10)
 	_check(lab.on_map and is_equal_approx(sky.weather_weight(), 1.), "Return to map")
+	_check(sky._lab_sky_profile == lab.climate, "Sky not restored")
 	_check(binding[0].get_active_material(binding[1]) == binding[3], "Map outfit not restored")
 	lab.travel(Vector3(1267, 10, 732))
 	await _ticks(65)
