@@ -476,7 +476,9 @@ var lab_mix: LabAudioMix
 var mob_sound := MobSound.new()
 var _groups: Dictionary[StringName, Array] = {}
 var _loaded_melee_tools: Dictionary[StringName, bool] = {}
-var _base_sample_jobs: Array[Callable] = []
+var _base_sample_jobs: Array[Array] = []
+var _base_task := -1
+var _base_bank := {}
 var _weapon_sample_jobs: Dictionary[StringName, Array] = {}
 var _equipment_samples_queued := false
 var _base_samples_queued := false
@@ -596,6 +598,7 @@ func _restore_master() -> void:
 		_master_was_muted = false
 
 func _exit_tree() -> void:
+	_finish_base_task()
 	if _mossy_task >= 0:
 		_finish_mossy_task()
 	_restore_master()
@@ -1454,6 +1457,27 @@ static func _research_root() -> String:
 func queue_base_samples() -> void:
 	if OS.has_feature("editor"):
 		_queue_base_samples()
+		if _base_task < 0 and not _base_sample_jobs.is_empty():
+			_base_task = WorkerThreadPool.add_task(_read_base_bank.bind(_base_sample_jobs, _base_bank), false, "Lab base sounds")
+
+# Worker owns only its result dictionary. Never touch live groups or voices here.
+static func _read_base_bank(jobs: Array[Array], bank: Dictionary) -> void:
+	for job in jobs:
+		var group: StringName = job[1]
+		var stream := _decode_sample(job[0], group, job[2], job[3])
+		if stream != null:
+			if not bank.has(group):
+				bank[group] = []
+			bank[group].append(stream)
+
+func _finish_base_task() -> void:
+	if _base_task < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(_base_task)
+	_base_task = -1
+	_groups.merge(_base_bank, true)
+	_base_bank.clear()
+	_base_sample_jobs.clear()
 
 func prime_field_stone() -> void:
 	# Custom cover can appear on grass. Equip and unmute may be followed by
@@ -1475,6 +1499,10 @@ func prepare_queued_samples() -> void:
 	# Reap a completed preload even if the gesture or the wave was cancelled.
 	if _mossy_task >= 0 and not mossy_loading():
 		_finish_mossy_task()
+	if _base_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_base_task):
+			return
+		_finish_base_task()
 	# Prioritize one take on equip. The other two wait
 	# for spare frames. Only prepare these while a firearm is equipped.
 	var need_chip := enabled and field_stone_active and _stone_chips.is_empty()
@@ -1487,7 +1515,7 @@ func prepare_queued_samples() -> void:
 	var deadline := Time.get_ticks_usec() + CROWD_SAMPLE_BUDGET_USEC
 	for sample in 2:
 		if not _base_sample_jobs.is_empty():
-			_base_sample_jobs.pop_front().call()
+			_load_sample.callv(_base_sample_jobs.pop_front())
 		elif enabled and not _weapon_sample_jobs.is_empty():
 			var group: StringName = _weapon_sample_jobs.keys()[0]
 			if need_chip and _weapon_sample_jobs.has(&"slam_stone"):
@@ -1515,7 +1543,7 @@ func _queue_base_samples() -> void:
 	_queue_series(root, &"slam", HEAVY_LANDING, LANDING_HASHES)
 	_queue_series(root, &"slam_grass", SURFACE_LANDING.replace("%s", "Grass"), GRASS_LANDING_HASHES)
 	_queue_series(root, &"player_hurt", PLAYER_HURT, PLAYER_HURT_HASHES)
-	_base_sample_jobs.append(_load_sample.bind(root, &"player_defeat", PLAYER_DEFEAT, PLAYER_DEFEAT_HASH))
+	_base_sample_jobs.append([root, &"player_defeat", PLAYER_DEFEAT, PLAYER_DEFEAT_HASH])
 	_queue_series(root, &"zombie_windup", ZOMBIE_VOCAL.replace("%s", "PreAttack"), ZOMBIE_WINDUP_HASHES)
 	_queue_series(root, &"zombie_hit", ZOMBIE_VOCAL.replace("%s", "Whoosh"), ZOMBIE_HIT_HASHES)
 	_queue_series(root, &"zombie_step", ZOMBIE_STEP, ZOMBIE_STEP_HASHES)
@@ -1526,7 +1554,7 @@ func _queue_base_samples() -> void:
 
 func _queue_series(root: String, group: StringName, pattern: String, hashes: Array) -> void:
 	for index in hashes.size():
-		_base_sample_jobs.append(_load_sample.bind(root, group, pattern % (index + 1), hashes[index]))
+		_base_sample_jobs.append([root, group, pattern % (index + 1), hashes[index]])
 
 func _load_audio() -> void:
 	if not OS.has_feature("editor"):
@@ -1548,8 +1576,9 @@ func _load_audio() -> void:
 	add_child(_player_defeat_voice)
 	_create_voices(FLIGHT_POOL * VOICES_PER_POOL)
 	_queue_base_samples()
+	_finish_base_task()
 	while not _base_sample_jobs.is_empty():
-		_base_sample_jobs.pop_front().call()
+		_load_sample.callv(_base_sample_jobs.pop_front())
 	if is_instance_valid(zombie_listener):
 		for baby_group: StringName in SHARED_BABY_VOCALS:
 			var source_group: StringName = SHARED_BABY_VOCALS[baby_group]
@@ -1636,10 +1665,10 @@ func _load_surface_landing(root: String, surface: String, group: StringName, has
 	for i in hashes.size():
 		_load_sample(root, group, SURFACE_LANDING % [surface, i + 1], hashes[i])
 
-func _load_sample(root: String, group: StringName, relative: String, checksum: String) -> void:
+static func _decode_sample(root: String, group: StringName, relative: String, checksum: String) -> AudioStream:
 	var data := _read_verified_sample(root, SOURCE.path_join(relative), checksum)
 	if data.is_empty():
-		return
+		return null
 	var stream: AudioStream
 	var pcm_checksum: String = PCM_HASHES.get(checksum, "")
 	if not pcm_checksum.is_empty():
@@ -1649,11 +1678,17 @@ func _load_sample(root: String, group: StringName, relative: String, checksum: S
 	if stream == null:
 		var encoded := AudioStreamOggVorbis.load_from_buffer(data)
 		if encoded == null:
-			return
+			return null
 		encoded.loop = false
 		stream = encoded
 	if group == &"zombie_step" and STEP_RELEASE_SECONDS.has(checksum):
 		stream.set_meta(&"step_release_seconds", STEP_RELEASE_SECONDS[checksum])
+	return stream
+
+func _load_sample(root: String, group: StringName, relative: String, checksum: String) -> void:
+	var stream := _decode_sample(root, group, relative, checksum)
+	if stream == null:
+		return
 	if not _groups.has(group):
 		_groups[group] = []
 	_groups[group].append(stream)

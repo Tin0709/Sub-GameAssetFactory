@@ -149,7 +149,11 @@ func set_skin_gain(value: float) -> void:
 # Use sky luminance for a broad neutral return on backlit face planes.
 func set_face_sky(weight: float, cover_strength := 0., use_interior_cover := false, sky_gain := 0.) -> void:
 	_use_interior_cover = use_interior_cover
-	var gain := maxf(_sun_gain, clampf(sky_gain, 0., 1.5)) if supported and is_finite(sky_gain) else _sun_gain
+	# The biome fades from ground-driven to independent sky response.
+	# Their complementary ramps must overlap without dimming at the crossover.
+	var gain := _sun_gain
+	if supported and is_finite(sky_gain):
+		gain = minf(1.5, gain + maxf(0., sky_gain))
 	_face_sky = _sample_face_sky(weight, gain)
 	set_process(_power == 0. and _face_sky.w > 0.)
 	_cover_strength = clampf(cover_strength, 0., 1.) if is_finite(cover_strength) else 0.

@@ -244,7 +244,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Warm diffuse return on skin and eyes of outfits with a classified material atlas.
 @export_range(0., 1., .01) var survivor_lamp_wrap := 0.
 ## Optional sky response independent of ground lamps, Full quality only.
-## X is hour / 24. Y is a minimum gain before the skin wrap and sky cover.
+## X is hour / 24. Y adds to the sun return gain before skin wrap and sky cover.
+## Fade this in as actor_sun_return_by_hour fades out. Combined gain caps at 1.5.
 @export var survivor_sky_by_hour: Curve
 @export_range(0., 1., .01) var survivor_sky_wrap := 0.
 @export_range(0., 1., .01) var survivor_sky_cover := 0.
