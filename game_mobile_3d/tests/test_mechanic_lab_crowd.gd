@@ -1175,6 +1175,23 @@ func check_crowd_counts(group: Node) -> void:
 			zombie.free()
 		print("CROWD_COUNT ", JSON.stringify({"count": count, "spawned": previous,
 			"frames": frames, "largest_batch": largest_batch, "request_ms": request_ms}))
+	# A spent budget must still make progress without skipping a candidate.
+	var expected := PackedVector3Array()
+	for budget in [1000000, 0]:
+		for batch in (1 if budget else 5):
+			var result: Dictionary = group.spawn_batch(lab.player, Basis.IDENTITY,
+				lab.get_node("CombatEffects"), false, 5, Time.get_ticks_usec() + budget)
+			if result.blocked or result.count != (5 if budget else 1):
+				failures.append("Spawn batch does not respect the remaining budget")
+				break
+		var positions := PackedVector3Array()
+		for zombie in group.get_children():
+			positions.append(zombie.position)
+			zombie.free()
+		if budget:
+			expected = positions
+		elif positions != expected:
+			failures.append("Yielded batches must resume at the same spawn position")
 	lab.reset_player()
 	await check_reset_during_spawn(group)
 
