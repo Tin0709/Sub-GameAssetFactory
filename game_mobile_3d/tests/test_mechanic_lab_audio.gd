@@ -1975,7 +1975,8 @@ func check_zombie_idle_audio(bus: int, capture: AudioEffectCapture) -> void:
 	var idle_events: Array[float] = []
 	var idle_point: Array[Vector3] = []
 	zombie.connect(&"idle_audio", func(point: Vector3):
-		idle_events.append(zombie.animation.current_animation_position)
+		# Simulation emits before presentation advances the visible pose.
+		idle_events.append(zombie._idle_audio_phase)
 		idle_point.append(point))
 	var early_events := 0
 	for i in 64:
@@ -1986,6 +1987,8 @@ func check_zombie_idle_audio(bus: int, capture: AudioEffectCapture) -> void:
 		zombie._advance_animation(0.05, Vector3.ZERO)
 		early_events += idle_events.size() - count
 		zombie._advance_animation(0.02, Vector3.ZERO)
+		check(absf(zombie.animation.current_animation_position - 0.07) < 0.0001,
+			"Visible idle pose reaches the cue step")
 	check(early_events == 0 and idle_events.size() in range(18, 47)
 		and idle_events.all(func(t): return absf(t - 0.07) < 0.0001),
 		"Idle vocalization rolls its chance only on the authored 0.0669 second contact")
