@@ -48,6 +48,57 @@ func _cross(z: int, slow: bool) -> void:
 	print("West door ", z, " walking=", slow, " end=", actor.position)
 
 
+func _obstruction() -> void:
+	_check(lab.travel(Vector3(2030, 21, 322)), "West entrance")
+	await _settle()
+	var d = lab.map_view.doors
+	var actor = lab.player
+	var leaf = d._nearby
+	d.request()
+	await _ticks(25)
+	actor.scripted_input = true
+	actor.requested_run = false
+	actor.requested_direction = Vector2.RIGHT
+	await _ticks(38)
+	actor.requested_direction = Vector2.ZERO
+	await _ticks(5)
+	var start: Vector3 = actor.position
+	d.request()
+	await _ticks(26)
+	_check(leaf.fraction > 0. and not leaf.opening and d._warning > 0., "Door closed on player")
+	_check(start.distance_to(actor.position) < .01, "Door pushed player")
+	print("Swing halted at ", leaf.fraction, " player ", actor.position)
+	d.request()
+	await _ticks(24)
+	_check(leaf.fraction == 1., "Cannot reverse obstructed leaf")
+	actor.scripted_input = false
+
+
+func _pursuit() -> void:
+	_check(lab.travel(Vector3(2030, 21, 322)), "Pursuit start")
+	await _settle()
+	var actor = lab.player
+	lab._spawn_zombie()
+	await _ticks(5)
+	var z = lab.get_node("Zombies").get_child(0)
+	var collision = z._live_capsule
+	z.global_position = Vector3(2034.5, 21.001, 322.5)
+	z.reset_physics_interpolation()
+	await _ticks(65)
+	_check(z.position.x > 2032., "Passed a closed door")
+	lab.map_view.doors.request()
+	await _ticks(45)
+	actor.scripted_input = true
+	actor.requested_run = false
+	actor.requested_direction = Vector2.LEFT
+	await _ticks(96)
+	actor.requested_direction = Vector2.ZERO
+	await _ticks(66)
+	actor.scripted_input = false
+	_check(z.position.x < 2030. and z._live_capsule == collision, "Chase or clearance failed")
+	print("Pursuit ", z.position, " radius ", z._live_capsule.radius)
+
+
 func _run() -> void:
 	lab = load("res://scenes/dev/evergreen/EvergreenLab.tscn").instantiate()
 	root.add_child(lab)
@@ -92,6 +143,8 @@ func _run() -> void:
 		_check((mob.health < 100) == (mode == 1) and visible == (mode == 1), "Door cover")
 		print("Cover ", mode, " sees=", visible, " hp=", mob.health)
 		await _ticks(42)
+	await _obstruction()
+	await _pursuit()
 	for z in [322,324]:
 		for slow in [false,true]:
 			await _cross(z, slow)

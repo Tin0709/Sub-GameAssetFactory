@@ -191,6 +191,7 @@ func reset() -> void:
 		leaf.restore()
 	_moving.clear()
 	_nearby = null
+	_warning = 0.
 	_view_amount = 0.
 	sight = Vector4.ZERO
 	_requested = false
@@ -198,7 +199,7 @@ func reset() -> void:
 
 
 func _bind(leaf: Leaf, terrain: Node3D) -> bool:
-	if not leaf.ends.is_empty() and is_instance_valid(leaf.ends[0]) and is_instance_valid(leaf.ends[1]):
+	if leaf.ends.size() == 2 and is_instance_valid(leaf.ends[0]) and is_instance_valid(leaf.ends[1]):
 		return true
 	leaf.ends.clear()
 	for i in 2:
@@ -309,10 +310,10 @@ func update(terrain: Node3D, feet: Vector3, delta: float) -> void:
 			_moving.erase(leaf)
 			continue
 		var goal := 1. if leaf.opening else 0.
-		if leaf.fraction == goal:
+		if leaf.fraction == goal and goal > 0.:
 			continue
 		var next := move_toward(leaf.fraction, goal, delta * 4.5)
-		if _safe(leaf, space, next):
+		if leaf.fraction == next or _safe(leaf, space, next):
 			leaf.place(next)
 			if next == 0.:
 				leaf.restore()
