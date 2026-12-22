@@ -247,9 +247,15 @@ func check_grass_shockwave(lab) -> void:
 	lab.showcase.set_hour(12.0)
 	var ring: MeshInstance3D = lab._tool_slam_ring
 	var picker := lab.get_node("HUD/ImpactFxPanel/Rows/CombatStyle") as OptionButton
-	for style in [0, 1]:
+	var weapons := [lab.Weapon.SHOVEL, lab.Weapon.SABRE, lab.Weapon.SWORD,
+		lab.Weapon.CURVED_GREATSWORD, lab.Weapon.CLEAVER, lab.Weapon.PICKAXE,
+		lab.Weapon.AXE, lab.Weapon.GAUNTLETS, lab.Weapon.BASIC_GAUNTLETS]
+	for case_index in weapons.size() * 2:
+		var style := case_index % 2
+		var weapon: int = weapons[case_index >> 1]
 		lab.reset_player()
-		lab._select_weapon(lab.Weapon.SHOVEL if style == 0 else lab.Weapon.SABRE)
+		lab._select_weapon(weapon)
+		check(lab._equipped_weapon == weapon, "Shockwave fixture equips slot %d" % weapon)
 		picker.select(picker.get_item_index(style))
 		picker.item_selected.emit(picker.selected)
 		lab.camera.size = 30.0
@@ -291,8 +297,9 @@ func check_grass_shockwave(lab) -> void:
 			reference += 1
 			if changed_pixel(full, leaves, i):
 				recovered += 1
-		print("GRASS_IMPACT style=", style, " recovered=", recovered, " reference=", reference)
-		check(reference > 60 and recovered * 3 >= reference * 2, "Grass must preserve most of the aerial rim")
+		print("GRASS_IMPACT style=", style, " recovered=", recovered, " reference=", reference, " weapon=", weapon)
+		check(reference > 60 and recovered * 3 >= reference * 2,
+			"Grass must preserve most of the aerial rim for slot %d style %d" % [weapon, style])
 		grass.set_grass_visible(false)
 		check(ring.material_overlay == null and grass._active_slash_markers.is_empty(), "Grass off releases the stencil")
 		grass.set_grass_visible(true)
