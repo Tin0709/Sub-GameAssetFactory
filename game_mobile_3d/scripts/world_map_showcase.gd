@@ -1369,6 +1369,23 @@ func _exit_tree()->void:
 	if grade_review!=null:grade_review.release()
 	if _hdr_owned and is_instance_valid(_hdr_viewport):_hdr_viewport.use_hdr_2d=_hdr_saved
 
+# Streamed labs can opt into the shared atmosphere without installing the
+# Forest-only geometry, probes, or static sky maps on their host.
+func set_lab_weather_profile(profile: WeatherProfile) -> void:
+	if not _flat_lab or profile == _weather_profile:
+		return
+	_weather_profile = profile
+	_weather.set_target(0., 0.)
+	_forest_expected.clear()
+	apply_time()
+	_update_mist()
+
+func weather_target() -> float:
+	return _weather.target
+
+func weather_weight() -> float:
+	return _weather.weight
+
 func set_weather(overcast: float, seconds: float = 2.5) -> void:
 	if not _flat_lab and level != null and level.get("biome_controller") != null:
 		level.biome_controller.set_weather(overcast, seconds)
@@ -5895,6 +5912,8 @@ func _set_glass_mask(mat: Material, target: int, gain: float) -> void:
 
 func _process(delta:float)->void:
 	if _flat_lab:
+		if _weather_profile != null and _weather.advance(delta):
+			apply_time()
 		_update_mist()
 		return
 	_update_shape_control()

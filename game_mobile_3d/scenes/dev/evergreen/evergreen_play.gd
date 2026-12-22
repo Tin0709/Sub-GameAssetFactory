@@ -6,6 +6,9 @@ const Terrain := preload("res://scenes/dev/evergreen/evergreen_collision.gd")
 const Viewer := preload("res://scenes/dev/evergreen/evergreen_lab.gd")
 
 const Region := preload("res://scripts/roof_reveal_region.gd")
+@export var climate: Resource = preload("res://assets/graphics/biomes/forest_reference.tres")
+var _cloud_button: Button
+var _cloud_target := 0.
 @export var roof_reveal_regions: Array[Region] = []
 # Leave five millimetres for the floor recovery and overhead contact margin.
 # A 2 m capsule wedges under the lintel of an open two-block door.
@@ -43,6 +46,9 @@ func _ready() -> void:
 		map_view.set_process_unhandled_input(false)
 		map_view.set_process(false)
 		return
+	if climate and climate.get("overcast") is preload("res://scripts/biome_weather_profile.gd"):
+		showcase.set_lab_weather_profile(climate.overcast)
+		_cloud_target = climate.start_overcast
 	_setup_travel_controls()
 	_prepare_surface_audio("stone")
 	_prepare_surface_audio("dirt")
@@ -79,6 +85,24 @@ func _setup_travel_controls() -> void:
 	var back := _travel_button("Về Evergreen  ·  F7", toggle_arena)
 	back.custom_minimum_size.y = 40
 	_links.add_child(back)
+	if climate and climate.get("overcast") != null:
+		_cloud_button = _travel_button("", toggle_clouds)
+		_cloud_button.custom_minimum_size = Vector2(156, 40)
+		_links.add_child(_cloud_button)
+		_update_sky_label()
+
+
+func toggle_clouds() -> void:
+	if not on_map or not _cloud_button:
+		return
+	showcase.set_weather(0. if showcase.weather_target() > 0. else 1.)
+	_update_sky_label()
+
+
+func _update_sky_label() -> void:
+	if _cloud_button:
+		_cloud_button.visible = on_map
+		_cloud_button.text = ("Nhiều mây" if showcase.weather_target() > 0. else "Trời quang") + "  ·  F6"
 
 
 func _swap_controls() -> void:
@@ -115,6 +139,11 @@ func toggle_arena() -> void:
 	if not on_map and not super._select_arena_layout(0):
 		return
 	on_map = not on_map
+	if _cloud_button:
+		if not on_map:
+			_cloud_target = showcase.weather_target()
+		showcase.set_weather(_cloud_target if on_map else 0., 0.)
+		_update_sky_label()
 	if _arena_height > 0.0:
 		var clearance := DOOR_CLEARANCE if on_map else 0.0
 		_player_body.shape.height = _arena_height - clearance

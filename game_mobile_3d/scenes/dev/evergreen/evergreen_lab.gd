@@ -409,6 +409,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not visible:
 			return
 		match event.keycode:
+			KEY_F6:
+				if playing and not _map_panel.visible:
+					host.toggle_clouds()
 			KEY_F4:
 				_switch_camera()
 			KEY_M:
