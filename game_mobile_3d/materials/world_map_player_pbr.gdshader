@@ -35,6 +35,7 @@ uniform vec4 kai_ground_bounce = vec4(0.0);
 #ifdef GAF_PORTABLE_PLAYER
 #include "res://materials/world_map_actor_night.gdshaderinc"
 uniform vec4 survivor_face_sky = vec4(0.0);
+uniform vec3 survivor_hair_sky = vec3(0.0);
 #endif
 uniform vec3 survivor_lamp_return = vec3(0.0);
 uniform vec3 actor_return_sky_delta = vec3(0.0);
@@ -130,6 +131,13 @@ void fragment(){
 	EMISSION += gaf_local_environment_delta(ALBEDO, METALLIC, actor_world, terrain_normal);
 	if (any(greaterThan(portable_night_return, vec3(0.0)))) {
 		EMISSION += gaf_actor_night_return(ALBEDO, METALLIC, terrain_normal.y);
+	}
+	// Imported layouts lack Forest's reflection probe. Use the covered
+	// daylight sample only on the hair lobe of the packed outfit map.
+	if (survivor_response && response.a > .1 && response.a < .4 && survivor_face_sky.w > 0.0) {
+		float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		float sky_view = smoothstep(-.55, .35, terrain_normal.y);
+		EMISSION += survivor_hair_sky * (surface_specular * sky_view * (.18 + .75 * edge * edge));
 	}
 	if (response.a > .4 && survivor_face_sky.w > 0.0) {
 		float back = 1.0 - smoothstep(-.48, .16, dot(terrain_normal, survivor_face_sky.xyz));

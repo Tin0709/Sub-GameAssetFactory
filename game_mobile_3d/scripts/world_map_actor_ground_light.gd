@@ -59,6 +59,8 @@ var _skin_bound := Vector3.INF
 var _skin_base := INF
 var _face_sky := Vector4.ZERO
 var _face_bound := Vector4.ZERO
+var _sky_tint := Vector3.ZERO
+var _hair_bound := Vector3.ZERO
 var _cover_strength := 0.
 var _use_interior_cover := false
 var _cover_origin := Vector3.INF
@@ -180,7 +182,10 @@ func _sample_face_sky(weight: float) -> Vector4:
 		return Vector4.ZERO
 	var env := _world_environment.environment
 	var sky := env.ambient_light_color.srgb_to_linear()
-	var energy := Vector3(sky.r, sky.g, sky.b).dot(LUMA) * env.ambient_light_energy
+	var rgb := Vector3(sky.r, sky.g, sky.b)
+	var luminance := rgb.dot(LUMA)
+	_sky_tint = (rgb / maxf(.001, luminance)).clampf(.55, 1.55)
+	var energy := luminance * env.ambient_light_energy
 	var axis := _sun.global_basis.z
 	var gain := minf(.11, energy * _sun_gain * clampf(weight, 0., 1.))
 	gain *= smoothstep(0., .3, axis.y) * smoothstep(0., .25, _sun.light_energy)
@@ -217,10 +222,12 @@ func _sync_skin_return() -> void:
 			amount = tint * (minf(.085, .32 * _skin_pool.dot(LUMA)) * _skin_gain / y)
 	var base: float = _world.presentation.player_position().y if amount != Vector3.ZERO else 0.
 	var send_lamp := changed or not amount.is_equal_approx(_skin_bound) or not is_equal_approx(base, _skin_base)
-	var send_sky := changed or face != _face_bound
+	var hair := _sky_tint * face.w
+	var send_sky := changed or face != _face_bound or hair != _hair_bound
 	if not send_lamp and not send_sky:
 		return
 	_face_bound = face
+	_hair_bound = hair
 	if send_lamp:
 		_skin_bound = amount
 		_skin_base = base
@@ -232,6 +239,7 @@ func _sync_skin_return() -> void:
 			var sky := face
 			sky.w *= float(mat.get_meta("survivor_sky_wrap", 0.))
 			mat.set_shader_parameter("survivor_face_sky", sky)
+			mat.set_shader_parameter("survivor_hair_sky", hair)
 
 
 func set_sun_gain(gain: float, hour: float, lateral := 0.) -> void:
