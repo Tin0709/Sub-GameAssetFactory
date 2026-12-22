@@ -128,11 +128,15 @@ func update_view(lab: Node, live: Dictionary, playing: bool) -> bool:
 	var hour: float = lab.showcase.hour
 	var day := smoothstep(5., 8., hour) * (1. - smoothstep(16.5, 20., hour))
 	var relief := Vector2(1. - day, camera.global_basis.y.dot(center - camera.global_position))
-	if night_relief != relief or day_tone_weight != day or cue_tint != Forest.canopy_tint(hour, 1.) or cue_response != Forest.canopy_response(hour, 1.):
+	# Evergreen uses the MechanicLab exposure, not the Forest post pass.
+	var tint: Vector3 = Forest.canopy_tint(hour, 1.)
+	var response: Vector2 = Forest.canopy_response(hour, 1.)
+	response.x *= lerpf(1., 13., day)
+	if night_relief != relief or day_tone_weight != day or cue_tint != tint or cue_response != response:
 		night_relief = relief
 		day_tone_weight = day
-		cue_tint = Forest.canopy_tint(hour, 1.)
-		cue_response = Forest.canopy_response(hour, 1.)
+		cue_tint = tint
+		cue_response = response
 		for mat in _cue_materials:
 			mat.set_shader_parameter("day_tone_weight", day)
 			mat.set_shader_parameter("cue_tint", cue_tint)
