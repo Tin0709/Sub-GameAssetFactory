@@ -491,14 +491,18 @@ func _process(delta: float) -> void:
 		return
 	_openings.update_cutaway(host.player.global_position, host.camera.global_position, playing,
 			1.0, delta, not host.player.is_on_floor(), host.camera.global_basis.z)
+	var vines := false
 	for room in _caps:
 		var cap := _caps[room]
 		var slot := _openings._sections.find(room)
 		cap.visible = playing and slot >= 0
 		if cap.visible:
+			vines = true
 			var amount: float = _openings._coverage[slot]
 			amount = lerpf(amount, smoothstep(.18, .56, amount), smoothstep(.7, 1., indoor_weight()))
 			cap.set_instance_shader_parameter("cut_coverage", amount)
+	for m in _materials:
+		m.set_shader_parameter("cut_vines", vines)
 	var outdoors := indoor_weight() < .999
 	var enabled := _cue.update_view(host, _live, playing and outdoors)
 	_materials[0].set_shader_parameter("canopy_cue", enabled)
@@ -610,7 +614,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not visible:
 			return
 		match event.keycode:
-			KEY_E:
+			KEY_F:
 				if not playing or _map_panel.visible or event.shift_pressed or not doors._nearby:
 					return
 				doors.request()

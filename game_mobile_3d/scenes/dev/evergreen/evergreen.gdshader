@@ -19,6 +19,7 @@ uniform vec2 range_xz = vec2(102.0, 165.0);
 
 #include "res://materials/world_map_player_opening.gdshaderinc"
 varying flat float foliage;
+uniform bool cut_vines = false;
 uniform float entry_focus = 0.;
 #define COLUMN_VINES
 #define COLUMN_ROOFS
@@ -272,7 +273,7 @@ void fragment() {
 		float depth = dot(ray, sight);
 		float alpha = 0.;
 		float room = min(1., roof_min.w + outgoing_roof_min.w);
-		if (roof_min.w > 0. && (foliage < .75 || roof_walls[0].w < -48.)) {
+		if (roof_min.w > 0. && (foliage < .75 || cut_vines)) {
 			vec2 weights = roof_weights(relative_pos + player_focus, face_owner, depth);
 			alpha = weights.y + weights.x * (1. - smoothstep(2.05, 3.3, length(ray - sight * depth)));
 		}

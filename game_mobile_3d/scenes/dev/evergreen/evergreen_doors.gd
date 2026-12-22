@@ -298,4 +298,4 @@ func update(terrain: Node3D, feet: Vector3, delta: float) -> void:
 	_requested = false
 	_button.visible = _nearby != null
 	if _nearby:
-		_button.text = "E   ·   Vướng cửa" if _warning > 0. else ("E   ·   Đóng cửa" if _nearby.opening else "E   ·   Mở cửa")
+		_button.text = "F   ·   Vướng cửa" if _warning > 0. else ("F   ·   Đóng cửa" if _nearby.opening else "F   ·   Mở cửa")
