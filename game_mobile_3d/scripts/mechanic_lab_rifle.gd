@@ -283,6 +283,7 @@ func attack(pressed: bool) -> void:
 	if pressed and not held and ammo == 0:
 		_sound("dry_fire", mount.global_position)
 	if pressed and not held and reload_time >= 0.0 and stats.has("incremental") and ammo > 0:
+		_audio.cancel_rifle_reload(Field.sound_group(_selected, "reload_"))
 		reload_time = -1.0
 		_update_label()
 	if pressed and not held and reload_time < 0.0 and _burst_left == 0 and _cooldown <= 0.12:

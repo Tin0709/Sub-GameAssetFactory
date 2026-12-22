@@ -1352,6 +1352,15 @@ func flush_zombie_steps() -> void:
 	_step_points.clear()
 	_step_groups.clear()
 
+func cancel_rifle_reload(prefix: StringName) -> void:
+	# Interrupt only the shell-loading clips. Confirmed hits and gun tails persist.
+	for slot in mini(VOICES_PER_POOL, _voices.size()):
+		if _voice_groups[slot].begins_with(prefix):
+			_voices[slot].stop()
+			_voices[slot].stream = null
+			_started_frames[slot] = -1
+			_voice_groups[slot] = &""
+
 func clear_weapon_cues() -> void:
 	# Release borrowed launch slots when switching back to projectile weapons.
 	for i in range(FLIGHT_POOL * VOICES_PER_POOL, _voices.size()):

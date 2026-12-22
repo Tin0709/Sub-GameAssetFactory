@@ -469,6 +469,8 @@ func check_profiles(target) -> void:
 			key(KEY_E, false)
 			await ticks(2)
 			check(r.ammo == 1 and r.reload_time < 0.0, "Flint interrupts and keeps partial fill")
+			for group in lab._combat_audio._voice_groups:
+				check(not group.begins_with("rifle_Flint_reload_"), "Flint stops interrupted shell loading audio")
 		if index == lab.Weapon.SLATE:
 			key(KEY_V, true)
 			key(KEY_V, false)
