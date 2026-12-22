@@ -27,6 +27,7 @@ func _verify(stage: String, enabled: bool) -> void:
 	_check(v._ground_enabled == enabled and v._trails_enabled == enabled and
 			v._grass.visible == enabled and v._grass.meadow_enabled == enabled, stage + " landscape")
 	_check(v._wall_enabled == enabled, stage + " wall")
+	_check(lab.combat_focus == enabled, stage + " combat focus")
 	_check(lab.skyline == enabled and lab.camera.near == (lab.SKYLINE_NEAR if enabled else lab._arena_near), stage + " skyline")
 	_check(v.room_light == enabled, stage + " room lighting")
 	_check(v.indoor_focus == enabled, stage + " indoor focus")
@@ -81,6 +82,7 @@ func _run() -> void:
 	_check(not lab._apply_tuning({"evergreen_ground": "false", "md2_grass": false}), "Invalid setting")
 	_check(not lab._apply_tuning({"evergreen_indoor_focus": 1}), "Invalid indoor setting")
 	_check(not lab._apply_tuning({"evergreen_skyline": 1}), "Invalid skyline setting")
+	_check(not lab._apply_tuning({"evergreen_combat_focus": 1}), "Invalid combat setting")
 	await _verify("rejected", true)
 	_check(lab._apply_tuning({"evergreen_meadow": false, "evergreen_night": false}), "Partial settings")
 	var view = lab.map_view
@@ -96,6 +98,7 @@ func _run() -> void:
 	await _shift(KEY_F6)
 	await _shift(KEY_F3)
 	await _shift(KEY_F2)
+	await _shift(KEY_O)
 	await _shift(KEY_Y)
 	await _shift(KEY_L)
 	await _key(KEY_G)
