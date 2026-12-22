@@ -254,11 +254,19 @@ func check_grass_shockwave(lab) -> void:
 		var style := case_index % 2
 		var weapon: int = weapons[case_index >> 1]
 		lab.reset_player()
+		# Weapon switches require a grounded actor, including the first spawn.
+		for tick in 12:
+			await physics_frame
+			if lab.player.has_ground_support():
+				break
 		lab._select_weapon(weapon)
-		check(lab._equipped_weapon == weapon, "Shockwave fixture equips slot %d" % weapon)
+		if lab._equipped_weapon != weapon:
+			check(false, "Shockwave fixture could not equip slot %d" % weapon)
+			return
 		picker.select(picker.get_item_index(style))
 		picker.item_selected.emit(picker.selected)
 		lab.camera.size = 30.0
+		check(lab._neon_combat_fx == bool(style), "Shockwave fixture applies style %d" % style)
 		for i in 18:
 			await physics_frame
 		Input.action_press("jump")
