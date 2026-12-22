@@ -27,6 +27,7 @@ func _verify(stage: String, enabled: bool) -> void:
 	_check(v._ground_enabled == enabled and v._trails_enabled == enabled and
 			v._grass.visible == enabled and v._grass.meadow_enabled == enabled, stage + " landscape")
 	_check(v._wall_enabled == enabled, stage + " wall")
+	_check(v.room_light == enabled, stage + " room lighting")
 	_check(v.indoor_focus == enabled, stage + " indoor focus")
 	_check(lab.player.auto_step_enabled and lab.player._auto_step == lab._map_step, stage + " stairs")
 	for m in v._materials:
@@ -92,6 +93,7 @@ func _run() -> void:
 	await _shift(KEY_F6)
 	await _shift(KEY_F3)
 	await _shift(KEY_F2)
+	await _shift(KEY_L)
 	await _key(KEY_G)
 	await _verify("switches", false)
 	_action(Actions.SAVE_A)

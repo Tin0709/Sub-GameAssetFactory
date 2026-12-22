@@ -32,17 +32,24 @@ func _run() -> void:
 	var actor = lab.player
 	var authored = lab.roof_reveal_regions
 	_check(Plan.new().load_district("", [], authored) == authored, "Missing data fallback")
+	var manor := 0
 	var count := 0
 	for room in viewer.roof_regions:
 		if not room is Plan:
 			continue
-		count += 1
+		if room.cap_mesh:
+			manor += 1
+			_check(room.cap_mesh.get_surface_count() == 1 and v._caps.has(room), "Missing cut surface")
+			_check(not room.contains_feet(Vector3(2022, room.interior.position.y, 343)), "Outside manor")
+		else:
+			count += 1
 		var slot: Vector4 = room.wall_mask()
 		_check(slot.z == -room.cover.size.x and slot.w == -room.cover.size.z, "Atlas bounds")
 		for code in room._mask:
 			if code >= 128 and (code & 127) < 2:
 				_check(false, "Indoor floor cut")
 				break
+	_check(manor == 2, "Expected both Tudor floors")
 	_check(count == 64, "Expected 64 Oakwood floors")
 	for mat in v._materials:
 		_check(mat.get_shader_parameter("roof_columns") != null, "Unbound roof atlas")
