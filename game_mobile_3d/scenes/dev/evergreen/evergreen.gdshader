@@ -52,7 +52,8 @@ void fragment() {
 	// Local cutaway for roofs, canopies and walls between camera and actor.
 	if (follow_player && relative_pos.y > 0.12) {
 		vec3 v = mat3(VIEW_MATRIX) * (relative_pos - vec3(0., 1., 0.));
-		float radius = clamp(1.25 + v.z * 0.6, 1.25, 6.);
+		float radius = mix(0.42, 5.5, smoothstep(0.9, 3.1, relative_pos.y));
+		radius = min(radius, max(.48, v.z * .82));
 		if (v.z > .6 && length(v.xy) < radius) { discard; }
 	}
 	vec3 color = texel.rgb * tint;

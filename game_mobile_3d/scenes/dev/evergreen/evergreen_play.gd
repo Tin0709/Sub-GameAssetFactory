@@ -10,6 +10,9 @@ var map_view := Viewer.new()
 var on_map := false
 var _checkpoint := SPAWN
 var _arena_title: String
+var _map_buttons: Array[Button] = []
+var _arena_buttons: Array[Button] = []
+var _links := HBoxContainer.new()
 
 
 func _ready() -> void:
@@ -26,12 +29,67 @@ func _ready() -> void:
 		$HUD/Controls.text = "Kiểm tra manifest.json và collision.evc trong GodotLab."
 		map_view.set_process_unhandled_input(false)
 		return
+	_setup_travel_controls()
 	_prepare_surface_audio("stone")
 	_prepare_surface_audio("dirt")
 	if _preset_trial.is_empty():
 		toggle_arena()
 	else:
 		map_view.hide()
+
+
+func _travel_button(title: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = title
+	button.pressed.connect(callback)
+	$HUD._style(button)
+	button.add_theme_stylebox_override("normal", $HUD._box(Color("101c24dd")))
+	return button
+
+
+func _setup_travel_controls() -> void:
+	$HUD.add_child(_links)
+	_links.position = Vector2(120, 662)
+	_links.add_theme_constant_override("separation", 8)
+	$HUD/Settings.toggled.connect(func(open: bool): _links.visible = not open)
+	_arena_buttons = [$HUD/ArenaLayout, $HUD/FloorSurface, $HUD/MD2GrassToggle]
+	var labels := ["Bản đồ  ·  M", "Bay tự do  ·  F4", "Sân thử  ·  F7"]
+	var actions := [map_view.toggle_map, map_view._switch_camera, toggle_arena]
+	for i in labels.size():
+		var item := _travel_button(labels[i], actions[i])
+		$HUD.add_child(item)
+		_map_buttons.append(item)
+		var shortcut := _travel_button(labels[i], actions[i])
+		shortcut.custom_minimum_size.y = 40
+		_links.add_child(shortcut)
+	var back := _travel_button("Về Evergreen  ·  F7", toggle_arena)
+	back.custom_minimum_size.y = 40
+	_links.add_child(back)
+
+
+func _swap_controls() -> void:
+	# Reuse the drawer's existing slots, keeping the original arena settings.
+	for i in _arena_buttons.size():
+		var old := _arena_buttons[i] if on_map else _map_buttons[i]
+		var next := _map_buttons[i] if on_map else _arena_buttons[i]
+		var index: int = $HUD._items.find(old)
+		if index >= 0:
+			next.position = old.position
+			next.size = old.size
+			next.visible = old.visible
+			$HUD._items[index] = next
+		old.hide()
+		_links.get_child(i).visible = on_map
+	_links.get_child(3).visible = not on_map
+
+
+func _select_arena_layout(index: int) -> bool:
+	if on_map and index != 0:
+		toggle_arena()
+	var applied := super._select_arena_layout(index)
+	if on_map:
+		player.auto_step_enabled = true
+	return applied
 
 
 func toggle_arena() -> void:
@@ -42,20 +100,21 @@ func toggle_arena() -> void:
 	$Ground.visible = not on_map
 	$Ground/Collision.disabled = on_map
 	map_view.visible = on_map
-	for control in [$HUD/FloorSurface, $HUD/ArenaLayout, $HUD/MD2GrassToggle]:
-		control.visible = not on_map
+	_swap_controls()
 	if is_instance_valid(_lab_grass):
+		_lab_grass.visible = not on_map
 		_lab_grass.set_grass_visible(not on_map and $HUD/MD2GrassToggle.button_pressed)
 	player.auto_step_enabled = on_map
 	if on_map:
-		$HUD/Title.text = "Evergreen  ·  M Bản đồ  ·  F4 Bay  ·  F7 Sân thử"
+		$HUD/Title.text = "Evergreen"
 		if _checkpoint == SPAWN:
 			map_view.visit(0)
 		else:
 			travel(_checkpoint)
 	else:
 		terrain.clear()
-		$HUD/Title.text = _arena_title + "   ·   F7 Evergreen"
+		$Zombies.set_lab_spawn_obstacles([], [])
+		$HUD/Title.text = _arena_title
 		spawn_position = SPAWN
 		_clear_encounter()
 		reset_player()

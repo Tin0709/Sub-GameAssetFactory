@@ -312,6 +312,13 @@ func _notification(what: int) -> void:
 		_release_mouse()
 
 
+func toggle_map() -> void:
+	_release_mouse()
+	_hud.show()
+	_map_panel.visible = not _map_panel.visible
+	_overview.queue_redraw()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F7 and playing and not _map_panel.visible:
@@ -324,10 +331,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F4:
 				_switch_camera()
 			KEY_M:
-				_release_mouse()
-				_hud.show()
-				_map_panel.visible = not _map_panel.visible
-				_overview.queue_redraw()
+				toggle_map()
 			KEY_I:
 				if playing and not _map_panel.visible:
 					return
