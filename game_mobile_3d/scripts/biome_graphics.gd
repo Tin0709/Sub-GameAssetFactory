@@ -1389,8 +1389,12 @@ func _refresh_face_sky() -> void:
 	else:
 		_follow_interior()
 	if _actor_ground_light != null and _world.player.get("primary_ready") == true:
-		_actor_ground_light.set_face_sky(_profile.survivor_sky_wrap, _profile.survivor_sky_cover,
-			_mobile_renderer and _world.look.stage == 2 and _world.view_mode == "gameplay")
+		var gameplay: bool = _mobile_renderer and _world.look.stage == 2 and _world.view_mode == "gameplay"
+		var sky_gain := 0.
+		if gameplay and quality == Quality.FULL and _profile.survivor_sky_by_hour != null:
+			sky_gain = DayNight.sample_curve(_profile.survivor_sky_by_hour, _world.showcase.hour / 24., 0.)
+			sky_gain *= _world.showcase._lighting_scale(&"actor_ground_light") * _world.showcase._lighting_scale(&"actor_sun_return")
+		_actor_ground_light.set_face_sky(_profile.survivor_sky_wrap, _profile.survivor_sky_cover, gameplay, sky_gain)
 
 
 func refresh_actor_ground_settings() -> void:

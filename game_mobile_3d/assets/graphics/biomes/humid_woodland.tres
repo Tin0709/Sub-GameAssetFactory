@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=43 format=3]
+[gd_resource type="Resource" load_steps=44 format=3]
 
 [ext_resource type="Curve" path="res://assets/graphics/biomes/grass_blade_daylight.tres" id="blade_hours"]
 [ext_resource type="Script" path="res://scripts/biome_graphics_profile.gd" id="profile"]
@@ -115,6 +115,10 @@ point_count = 9
 [sub_resource type="Curve" id="InteriorDaylight"]
 _data = [Vector2(0.22916667, 0), 0.0, 0.0, 0, 0, Vector2(0.29166667, 0.36), 0.0, 0.0, 0, 0, Vector2(0.34375, 0.36), 0.0, 0.0, 0, 0, Vector2(0.40625, 0), 0.0, 0.0, 0, 0, Vector2(0.59375, 0), 0.0, 0.0, 0, 0, Vector2(0.6875, 0.36), 0.0, 0.0, 0, 0, Vector2(0.72916667, 0.36), 0.0, 0.0, 0, 0, Vector2(0.78125, 0), 0.0, 0.0, 0, 0]
 point_count = 8
+
+[sub_resource type="Curve" id="SurvivorHighSun"]
+_data = [Vector2(0.34375, 0), 0.0, 0.0, 0, 0, Vector2(0.40625, 0.42), 0.0, 0.0, 0, 0, Vector2(0.59375, 0.42), 0.0, 0.0, 0, 0, Vector2(0.6875, 0), 0.0, 0.0, 0, 0]
+point_count = 4
 
 [sub_resource type="Curve" id="ActorSunReturn"]
 max_value = 1.5
@@ -277,6 +281,7 @@ tree_silhouette_gain = 6.0
 lantern_terrain_shadow = 0.86
 actor_player_pool_return = 0.5
 survivor_lamp_wrap = 1.0
+survivor_sky_by_hour = SubResource("SurvivorHighSun")
 survivor_sky_wrap = 0.72
 survivor_sky_cover = 0.8
 sabre_sun_spread = 0.38

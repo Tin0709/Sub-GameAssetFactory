@@ -83,6 +83,7 @@ func setup(world: Node3D) -> void:
 	_sun = world.get_node("Sun")
 	process_physics_priority = 12
 	set_physics_process(false)
+	set_process(false)
 	for node in world.find_children("*", "GeometryInstance3D", true, false):
 		if (node.layers & RECEIVER_LAYER) != 0:
 			return
@@ -146,9 +147,11 @@ func set_skin_gain(value: float) -> void:
 
 # Share the biome's daylight window, quality gate and sun return slider.
 # Use sky luminance for a broad neutral return on backlit face planes.
-func set_face_sky(weight: float, cover_strength := 0., use_interior_cover := false) -> void:
+func set_face_sky(weight: float, cover_strength := 0., use_interior_cover := false, sky_gain := 0.) -> void:
 	_use_interior_cover = use_interior_cover
-	_face_sky = _sample_face_sky(weight)
+	var gain := maxf(_sun_gain, clampf(sky_gain, 0., 1.5)) if supported and is_finite(sky_gain) else _sun_gain
+	_face_sky = _sample_face_sky(weight, gain)
+	set_process(_power == 0. and _face_sky.w > 0.)
 	_cover_strength = clampf(cover_strength, 0., 1.) if is_finite(cover_strength) else 0.
 	if not _skin_materials.is_empty():
 		_sync_skin_return()
@@ -177,8 +180,14 @@ func _update_face_cover(sole: Vector3, delta: float) -> void:
 		_cover = lerpf(_cover, _cover_target, 1. - exp(-delta / .105))
 
 
-func _sample_face_sky(weight: float) -> Vector4:
-	if _sun_gain <= 0. or not is_finite(weight) or weight <= 0. or not _sun.is_visible_in_tree():
+# No ground receiver layers, fixture taps or extra lights during sky-only hours.
+func _process(delta: float) -> void:
+	_update_face_cover(_world.player.global_position, delta)
+	_sync_skin_return()
+
+
+func _sample_face_sky(weight: float, sky_gain: float) -> Vector4:
+	if sky_gain <= 0. or not is_finite(weight) or weight <= 0. or not _sun.is_visible_in_tree():
 		return Vector4.ZERO
 	var env := _world_environment.environment
 	var sky := env.ambient_light_color.srgb_to_linear()
@@ -187,7 +196,7 @@ func _sample_face_sky(weight: float) -> Vector4:
 	_sky_tint = (rgb / maxf(.001, luminance)).clampf(.55, 1.55)
 	var energy := luminance * env.ambient_light_energy
 	var axis := _sun.global_basis.z
-	var gain := minf(.11, energy * _sun_gain * clampf(weight, 0., 1.))
+	var gain := minf(.11, energy * sky_gain * clampf(weight, 0., 1.))
 	gain *= smoothstep(0., .3, axis.y) * smoothstep(0., .25, _sun.light_energy)
 	return Vector4(axis.x, axis.y, axis.z, gain) if gain > 0. else Vector4.ZERO
 
@@ -251,6 +260,7 @@ func set_sun_gain(gain: float, hour: float, lateral := 0.) -> void:
 		_clear_side_lights()
 	if _sun_gain == 0.:
 		_face_sky = Vector4.ZERO
+		set_process(false)
 		_sampled_hour = INF
 		_sun_return.fill(Vector3.ZERO)
 
