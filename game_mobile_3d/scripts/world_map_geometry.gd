@@ -1346,7 +1346,7 @@ func overhead_light_height(feet: Vector3, requested: float) -> float:
 	return result
 
 
-func cutaway_visibility(feet: Vector3, camera: Camera3D, lead := Vector3.ZERO) -> float:
+func cutaway_visibility(feet: Vector3, camera: Camera3D, lead := Vector3.ZERO, gear_tip := Vector3.INF) -> float:
 	if camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
 		return 1.
 	# Fade terrain when it blocks the upper body. Low steps can hide the boots
@@ -1377,10 +1377,10 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D, lead := Vector3.ZERO) -
 	# clears the lintel. Probe only the part of the ray inside this house,
 	# above a one-block step. The shader still limits fading to the body.
 	if covered < REVEAL_SHOULDER_OFFSETS.size() and axis.y > .01 and not roof_regions.is_empty():
-		if _jamb_blocks_legs(feet, camera, axis, side):
+		if _jamb_blocks_view(feet, camera, axis, side, gear_tip):
 			return 1.
 		# Include one physics tick for rounding the blend up to whole frames.
-		if lead.length_squared() > .0001 and _jamb_blocks_legs(feet + lead * 1.15, camera, axis, side):
+		if lead.length_squared() > .0001 and _jamb_blocks_view(feet + lead * 1.15, camera, axis, side, Vector3.INF):
 			return 1.
 	# Under a leaf roof a tall sill can cover the entire lower body even
 	# when chest and eye rays clear it. Ignore low steps and open ground.
@@ -1396,7 +1396,7 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D, lead := Vector3.ZERO) -
 	return float(covered) / REVEAL_SHOULDER_OFFSETS.size()
 
 
-func _jamb_blocks_legs(feet: Vector3, camera: Camera3D, axis: Vector3, side: Vector3) -> bool:
+func _jamb_blocks_view(feet: Vector3, camera: Camera3D, axis: Vector3, side: Vector3, gear_tip: Vector3) -> bool:
 	var shin := feet + Vector3.UP * .46
 	var limit := (camera.global_position - shin).dot(axis) - camera.near
 	var skip_step := .64 / axis.y
@@ -1411,13 +1411,24 @@ func _jamb_blocks_legs(feet: Vector3, camera: Camera3D, axis: Vector3, side: Vec
 			var foot := shin + side * lateral
 			var a := foot + axis * skip_step
 			var b := foot + axis * limit
-			var entry = shell.intersects_segment(a, b)
-			if entry == null:
-				continue
-			var exit_point = shell.intersects_segment(b, a)
-			if exit_point != null and terrain_blocks_segment(entry, exit_point):
+			if _blocked_in_shell(shell, a, b):
+				return true
+		# A carried blade can cross the jamb while the body clears the door.
+		# Use its live position only. Predicting a swinging tip opens empty space.
+		if gear_tip.is_finite() and gear_tip.distance_squared_to(feet) <= 9.:
+			var begin := maxf(.025, (feet.y + 1.1 - gear_tip.y) / axis.y)
+			var end := (camera.global_position - gear_tip).dot(axis) - camera.near
+			if begin < end and _blocked_in_shell(shell, gear_tip + axis * begin, gear_tip + axis * end):
 				return true
 	return false
+
+
+func _blocked_in_shell(shell: AABB, a: Vector3, b: Vector3) -> bool:
+	var entry = shell.intersects_segment(a, b)
+	if entry == null:
+		return false
+	var exit_point = shell.intersects_segment(b, a)
+	return exit_point != null and terrain_blocks_segment(entry, exit_point)
 
 
 ## Visibility of a local diffuse source at boot, chest and head height.
