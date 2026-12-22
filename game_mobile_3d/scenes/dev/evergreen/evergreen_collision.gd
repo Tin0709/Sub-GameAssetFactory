@@ -1,0 +1,149 @@
+extends Node3D
+## Local collision cache. EVC1 contains merged, quantized Minecraft collision
+## boxes grouped into 8-block cells. Visual foliage is not a solid mesh.
+const CELL := 8
+const RADIUS := 3
+const MATERIALS := ["", "grass", "dirt", "stone"]
+const EMPTY := Vector3i(-9999, -9999, -9999)
+
+class Surface:
+	extends StaticBody3D
+	var footstep: String
+
+var _file: FileAccess
+var _header: PackedByteArray
+var _tiles := {}
+var _active := {}
+var _shapes := {}
+var _center := EMPTY
+
+
+func open(root: String) -> bool:
+	_file = FileAccess.open(root.path_join("collision.evc"), FileAccess.READ)
+	if _file == null or _file.get_32() != 0x31435645 or _file.get_32() != 7654:
+		return false
+	_header = _file.get_buffer(7654 * 12)
+	return _header.size() == 7654 * 12
+
+
+func _tile(key: Vector2i) -> Dictionary:
+	if _tiles.has(key):
+		return _tiles[key]
+	var groups := {}
+	if key.x < -12 or key.x >= 77 or key.y < -14 or key.y >= 72:
+		return groups
+	var index := ((key.y + 14) * 89 + key.x + 12) * 12
+	var size := _header.decode_u32(index + 8)
+	_file.seek(_header.decode_u32(index))
+	var data := _file.get_buffer(_header.decode_u32(index + 4)).decompress(size, FileAccess.COMPRESSION_DEFLATE)
+	var at := 0
+	while at + 6 <= data.size():
+		var side := int(data[at])
+		var block := Vector3i(key.x * 4 + side % 4, data[at + 1] - 2, key.y * 4 + (side >> 2))
+		var end := at + 6 + data.decode_u32(at + 2) * 13
+		if end > data.size():
+			break
+		groups[block] = data.slice(at + 6, end)
+		at = end
+	if at != size:
+		push_error("Evergreen collision tile damaged %s" % key)
+		return {}
+	_tiles[key] = groups
+	return groups
+
+
+func _cell_data(cell: Vector3i) -> PackedByteArray:
+	return _tile(Vector2i(cell.x >> 2, cell.z >> 2)).get(cell, PackedByteArray())
+
+
+static func _vec(data: PackedByteArray, i: int) -> Vector3:
+	return Vector3(data.decode_s16(i), data.decode_s16(i + 2), data.decode_s16(i + 4)) / 256.0
+
+
+func _attach(cell: Vector3i) -> void:
+	var data := _cell_data(cell)
+	if data.is_empty():
+		return
+	var group := Node3D.new()
+	group.position = Vector3(cell * CELL)
+	for i in range(0, data.size(), 13):
+		var minimum := _vec(data, i + 1)
+		var extent := _vec(data, i + 7) - minimum
+		if extent.x <= 0 or extent.y <= 0 or extent.z <= 0:
+			continue
+		if not _shapes.has(extent):
+			var shape := BoxShape3D.new()
+			shape.size = extent
+			_shapes[extent] = shape
+		var body := Surface.new()
+		body.footstep = MATERIALS[data[i]]
+		body.position = minimum + extent * 0.5
+		var collision := CollisionShape3D.new()
+		collision.name = "Collision"
+		collision.shape = _shapes[extent]
+		body.add_child(collision)
+		group.add_child(body)
+	_active[cell] = group
+	add_child(group)
+
+
+func follow(point: Vector3) -> void:
+	var center := Vector3i((point / CELL).floor())
+	if center == _center:
+		return
+	_center = center
+	for key: Vector3i in _active.keys():
+		var diff := (key - center).abs()
+		if maxi(diff.x, diff.z) > RADIUS + 1 or diff.y > 3:
+			_active[key].queue_free()
+			_active.erase(key)
+	for key: Vector2i in _tiles.keys():
+		var diff := (key - Vector2i(center.x >> 2, center.z >> 2)).abs()
+		if maxi(diff.x, diff.y) > 2:
+			_tiles.erase(key)
+	for z in range(-RADIUS, RADIUS + 1):
+		for x in range(-RADIUS, RADIUS + 1):
+			for y in range(-2, 3):
+				var cell := center + Vector3i(x, y, z)
+				if not _active.has(cell):
+					_attach(cell)
+
+
+func clear() -> void:
+	for group: Node in _active.values():
+		group.free()
+	_active.clear()
+	_center = EMPTY
+
+
+# Resolve the column before moving the live actor. This works even if Godot
+# hasn't published the physics bodies for a newly requested sector yet.
+func landing(hint: Vector3) -> Vector3:
+	for radius in range(10):
+		for z in range(-radius, radius + 1):
+			for x in range(-radius, radius + 1):
+				if maxi(absi(x), absi(z)) != radius:
+					continue
+				var p := Vector3(floorf(hint.x) + x + 0.5, hint.y, floorf(hint.z) + z + 0.5)
+				var cell := Vector3i((p / CELL).floor())
+				var floor_y := -INF
+				var ceiling := INF
+				for j in range(cell.y + 1, cell.y - 3, -1):
+					var key := Vector3i(cell.x, j, cell.z)
+					var data := _cell_data(key)
+					var local := p - Vector3(key * CELL)
+					for i in range(0, data.size(), 13):
+						var a := _vec(data, i + 1)
+						var b := _vec(data, i + 7)
+						if a.x >= local.x + .36 or a.z >= local.z + .36 or b.x <= local.x - .36 or b.z <= local.z - .36:
+							continue
+						var top := b.y + j * CELL
+						if top <= p.y + 0.65:
+							if a.x < local.x and b.x > local.x and a.z < local.z and b.z > local.z:
+								floor_y = maxf(floor_y, top)
+						else:
+							ceiling = minf(ceiling, a.y + j * CELL)
+				if is_finite(floor_y) and ceiling - floor_y > 1.97:
+					p.y = floor_y + .035
+					return p
+	return Vector3.INF
