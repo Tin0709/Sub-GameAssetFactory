@@ -99,7 +99,7 @@ const DEATH_TIER_INFLUENCE := 0.75
 const DEATH_ANGULAR_TO_LAB := 0.18
 const DEATH_AIR_ATTACK_ANGULAR_TO_LAB := 0.14
 const DEATH_FINISHER_ROLL_SPEED := 1.0
-const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/sÂ².
+const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/sÃ‚Â².
 const SABRE_FINISHER_GRAVITY_HOLD := 0.30
 const SABRE_GROUND_FLOOR_LIMB_SHARE := 0.35
 const SABRE_FINISHER_FLOOR_LIMB_SHARE := 0.62
@@ -138,7 +138,7 @@ const SABRE_ROLL_RESPONSE_TIME := 0.10
 const DEATH_LANDING_ANGULAR_SPEED_LIMIT := 16.0
 const HEIGHT := 1.95
 const ADULT_RADIUS := 0.43
-# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360Â°
+# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360Ã‚Â°
 # cone. The controller's generic engine sight defaults are broader.
 const LAB_SIGHT_RADIUS_SQUARED := 10.0 * 10.0
 const LAB_ELEVATED_SIGHT_HEIGHT_RATIO := 0.82
@@ -441,11 +441,15 @@ var _path_floor_body := RID()
 class WalkCapsule extends CollisionShape3D:
 	var actor: CharacterBody3D
 	var original_shape: CapsuleShape3D
+	var original_radius: float
+	var original_height: float
 	var original_pose: Transform3D
 
 	func _init(body: CharacterBody3D, capsule: CapsuleShape3D, height: float) -> void:
 		actor = body
 		original_shape = capsule
+		original_radius = capsule.radius
+		original_height = capsule.height
 		position.y = height * 0.5
 		original_pose = transform
 		shape = capsule
@@ -453,6 +457,7 @@ class WalkCapsule extends CollisionShape3D:
 	func blocks_at(point: Vector3) -> bool:
 		return not disabled and is_inside_tree() and not is_queued_for_deletion() \
 			and shape == original_shape and transform == original_pose \
+			and original_shape.radius == original_radius and original_shape.height == original_height \
 			and is_instance_valid(actor) and get_parent() == actor and not actor.is_queued_for_deletion() \
 			and (actor.collision_layer & LIVING_ZOMBIE_LAYER) != 0 \
 			and actor.global_position.distance_squared_to(point) <= BLOCKER_MOVE_DISTANCE_SQUARED
