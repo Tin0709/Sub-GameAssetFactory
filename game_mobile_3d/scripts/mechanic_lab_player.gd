@@ -316,6 +316,22 @@ func _refresh_markers() -> void:
 func _create_hybrid_motion() -> RefCounted:
 	return LabLocomotion.new()
 
+func rifle_expression_clip(entry: Dictionary) -> Animation:
+	# Keep the verified source scene available for the actual crossbow.
+	# Retargeting consumes its import, so give it a detached copy.
+	var path: String = entry.path
+	if not _prepared_crossbow_clips.has(path):
+		prepare_crossbow_clip(entry)
+	elif FileAccess.get_sha256(path) != entry.sha256:
+		return null
+	var source: Node3D = _prepared_crossbow_clips.get(path)
+	if source == null:
+		return null
+	_prepared_crossbow_clips[path] = source.duplicate(0) as Node3D
+	var clip := _retarget_private_clip(path, entry.duration)
+	_prepared_crossbow_clips[path] = source
+	return clip
+
 func prepare_crossbow_clip(entry: Dictionary) -> void:
 	_prepare_weapon_clip(entry, _prepared_crossbow_clips, CrossPollinator.CLIP_BAKE_FPS)
 

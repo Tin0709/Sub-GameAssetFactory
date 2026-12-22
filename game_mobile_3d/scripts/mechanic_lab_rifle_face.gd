@@ -32,8 +32,7 @@ func setup(actor) -> void:
 		shot = actor.animation_player.get_animation(actor.clips[Crossbow.SHOT].action)
 	elif OS.has_feature("editor"):
 		var entry := Crossbow.shot_clip_entry(Source.research_root())
-		if FileAccess.file_exists(entry.path) and FileAccess.get_sha256(entry.path) == entry.sha256:
-			shot = actor._retarget_private_clip(entry.path, entry.duration)
+		shot = actor.rifle_expression_clip(entry)
 	if shot == null:
 		push_warning("Crossbow expression unavailable. Keeping the underlying facial animation.")
 		return
