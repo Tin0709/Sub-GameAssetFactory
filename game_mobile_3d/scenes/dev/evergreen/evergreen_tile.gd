@@ -62,6 +62,7 @@ func prepare(largest_surface: int) -> void:
 
 
 func read_tile(path: String, fixtures: Array[Vector4] = [], roots: PackedByteArray = PackedByteArray()) -> Array:
+	roots.clear()
 	var data := FileAccess.get_file_as_bytes(path)
 	if data.size() < 13 or data.decode_u32(0) != 0x31475645:
 		return []

@@ -86,6 +86,8 @@ func _run() -> void:
 	var counts := {}
 	var signature := {}
 	for batch: MultiMeshInstance3D in chunk.get_children():
+		if batch.name == &"Meadow":
+			continue
 		var kind: int = v._grass.NAMES.find(String(batch.name))
 		_check(kind >= 0, "Unknown Forest clump")
 		counts[kind] = batch.multimesh.instance_count
@@ -95,7 +97,17 @@ func _run() -> void:
 	# fan, and the large fern is a single instance spanning its two cells.
 	var expected := {2:4, 3:6, 4:3, 5:7, 9:2, 11:9, 12:1, 13:50*2+18}
 	_check(counts == expected, "Plant count " + str(counts))
-	var data: Array = v._reader.read_tile(v._root.path_join("tiles/8_34.evg"))
+	var roots := PackedByteArray([255])
+	var fixtures: Array[Vector4] = []
+	var data: Array = v._reader.read_tile(v._root.path_join("tiles/8_34.evg"), fixtures, roots)
+	var meadow := chunk.get_node_or_null("Meadow") as MultiMeshInstance3D
+	_check(meadow != null or v._reader._meadow.is_empty(), "Missing undergrowth in Pinebrook")
+	if meadow:
+		_check(roots.size() % 3 == 0 and meadow.multimesh.buffer == v._grass.planting.undergrowth(roots, sector), "Meadow moved on reload")
+		await _key(KEY_K)
+		_check(not meadow.visible and v._grass.visible and v._materials[0].get_shader_parameter("forest_grass"), "K should hide only meadow")
+		await _key(KEY_K)
+		_check(meadow.visible, "K restore meadow")
 	var copies: Array = v._grass.planting.extract(data[0], sector)
 	for i in copies.size():
 		_check(signature.get(i, PackedFloat32Array()) == copies[i], "Plant moved on reload %d" % i)
