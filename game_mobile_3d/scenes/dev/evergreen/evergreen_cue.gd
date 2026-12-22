@@ -12,6 +12,7 @@ var marker: ShaderMaterial
 var _marked: Array[MeshInstance3D] = []
 var _skins := {}
 var _plain := StandardMaterial3D.new()
+var _hour := -INF
 
 
 static func heights(solid: Array, lookup: Dictionary) -> PackedFloat32Array:
@@ -126,20 +127,25 @@ func update_view(lab: Node, live: Dictionary, playing: bool) -> bool:
 			for i in source.get_blend_shape_count():
 				proxy.set_blend_shape_value(i, source.get_blend_shape_value(i))
 	var hour: float = lab.showcase.hour
+	var view_y := camera.global_basis.y.dot(center - camera.global_position)
+	if is_equal_approx(hour, _hour):
+		if absf(night_relief.y - view_y) > .002:
+			night_relief.y = view_y
+			for mat in _cue_materials:
+				mat.set_shader_parameter("night_relief", night_relief)
+		return true
+	_hour = hour
 	var day := smoothstep(5., 8., hour) * (1. - smoothstep(16.5, 20., hour))
-	var relief := Vector2(1. - day, camera.global_basis.y.dot(center - camera.global_position))
-	# Evergreen uses the MechanicLab exposure, not the Forest post pass.
-	var tint: Vector3 = Forest.canopy_tint(hour, 1.)
-	var response: Vector2 = Forest.canopy_response(hour, 1.)
-	response.x *= lerpf(1., 13., day)
-	if night_relief != relief or day_tone_weight != day or cue_tint != tint or cue_response != response:
-		night_relief = relief
-		day_tone_weight = day
-		cue_tint = tint
-		cue_response = response
-		for mat in _cue_materials:
-			mat.set_shader_parameter("day_tone_weight", day)
-			mat.set_shader_parameter("cue_tint", cue_tint)
-			mat.set_shader_parameter("cue_response", cue_response)
-			mat.set_shader_parameter("night_relief", relief)
+	night_relief = Vector2(1. - day, view_y)
+	day_tone_weight = day
+	cue_tint = Forest.canopy_tint(hour, 1.)
+	cue_response = Forest.canopy_response(hour, 1.)
+	# MechanicLab daylight has lower exposure than Forest's post pass. The
+	# noon torso was RGB 19/29/29 behind leaves with the unscaled material.
+	cue_response.x *= lerpf(1., 13., day)
+	for mat in _cue_materials:
+		mat.set_shader_parameter("day_tone_weight", day)
+		mat.set_shader_parameter("cue_tint", cue_tint)
+		mat.set_shader_parameter("cue_response", cue_response)
+		mat.set_shader_parameter("night_relief", night_relief)
 	return true
