@@ -405,7 +405,14 @@ func _process(delta: float) -> void:
 	if playing and host.climate:
 		var face_light := Vector3(.18, .20, .23).lerp(Vector3(.16, .19, .22), clouds)
 		var exterior := 1. - maxf(_openings._roof_weight, _openings._outgoing_weight)
-		_outfit.apply(axis, face_light * (host.climate.actor_shade_return * daylight * exterior))
+		var lamp: OmniLight3D = host.showcase._player_light
+		var pool := Vector3.ZERO
+		if lamp and lamp.visible:
+			var tint := lamp.light_color.srgb_to_linear()
+			pool = Vector3.ONE.lerp(Vector3(tint.r, tint.g, tint.b), .72)
+			pool *= .15 * clampf(lamp.light_energy, 0., 1.) * lerpf(.25, 1., exterior)
+		var gain: float = host.climate.actor_shade_return
+		_outfit.apply(axis, face_light * (gain * daylight * exterior), pool * gain, host.player.global_position.y)
 	var earth := Vector4(axis.x, axis.y, axis.z, host.climate.earth_side_return if host.climate else 0.)
 	var grain: float = host.climate.grain_transmission if host.climate and _grass.visible and _grass.planting else 0.
 	var breeze := _grass.crop_breeze() if grain > 0. else Vector3.ZERO
