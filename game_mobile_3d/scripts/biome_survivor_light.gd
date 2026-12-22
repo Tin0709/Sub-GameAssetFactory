@@ -13,7 +13,7 @@ var _wrap := 0.
 var _lamp_wrap := 0.
 var _last_pool := Vector3.ZERO
 var _floor_y := INF
-var _native: Array[ShaderMaterial] = []
+var _native: Dictionary[ShaderMaterial, Variant] = {}
 
 
 func select(lab: Node, enabled: bool) -> void:
@@ -24,7 +24,7 @@ func select(lab: Node, enabled: bool) -> void:
 		if row[0].get_surface_override_material(row[1]) == row[3]:
 			row[0].set_surface_override_material(row[1], row[2])
 	for mat in _native:
-		mat.set_shader_parameter("kai_ground_bounce", null)
+		mat.set_shader_parameter("kai_ground_bounce", _native[mat])
 	_native.clear()
 	_rows = []
 	_current = id
@@ -40,7 +40,7 @@ func select(lab: Node, enabled: bool) -> void:
 				continue
 			var mat := mesh.get_active_material(0) as ShaderMaterial
 			if mat and mat.get_shader_parameter("recovered_self_light") == true and mat not in _native:
-				_native.append(mat)
+				_native[mat] = mat.get_shader_parameter("kai_ground_bounce")
 		return
 	if not lab._custom_skins.has(id):
 		return

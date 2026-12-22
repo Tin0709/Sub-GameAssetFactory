@@ -400,6 +400,9 @@ func _process(delta: float) -> void:
 	var cloud_sky := Vector3(.41, .56, .61)
 	var clear_sky := Vector3(.32, .41, .39)
 	var leaf_sky := clear_sky.lerp(cloud_sky, clouds) * daylight
+	# Retain cool diffuse light after the canopy daylight curve reaches
+	# zero. The earth, grain and tree receivers share no night emission.
+	var field_sky := leaf_sky + Vector3(.042, .050, .078) * (1. - daylight)
 	var sun: DirectionalLight3D = host.get_node("Sun")
 	var axis := sun.global_basis.z
 	if playing and host.climate:
@@ -418,6 +421,7 @@ func _process(delta: float) -> void:
 	var breeze := _grass.crop_breeze() if grain > 0. else Vector3.ZERO
 	for mat in _materials:
 		mat.set_shader_parameter("earth_sun", earth)
+		mat.set_shader_parameter("field_sky", Vector4(field_sky.x, field_sky.y, field_sky.z, daylight))
 		mat.set_shader_parameter("grain_wind", Vector4(breeze.x, breeze.y, breeze.z, grain))
 		mat.set_shader_parameter("crown_sky", leaf_sky)
 		mat.set_shader_parameter("follow_player", playing)

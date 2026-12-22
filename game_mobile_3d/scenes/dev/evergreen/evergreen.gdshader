@@ -9,6 +9,7 @@ render_mode cull_back, diffuse_lambert, specular_disabled;
 uniform bool canopy_cue = false;
 uniform vec3 crown_sky = vec3(0.);
 uniform vec4 earth_sun = vec4(0.);
+uniform vec4 field_sky = vec4(0.);
 uniform vec4 grain_wind = vec4(0.);
 varying float crown_exposure;
 
@@ -71,7 +72,7 @@ void vertex() {
 	if (foliage > .03 && foliage < .20) {
 		if (foliage < .095) {
 			float facing = dot(NORMAL, earth_sun.xyz);
-			crown_exposure = face >= 2 ? earth_sun.w * (1. - smoothstep(-.32, .34, facing)) : 0.;
+			crown_exposure = face >= 2 ? earth_sun.w * (1. - field_sky.w * smoothstep(-.32, .34, facing)) : 0.;
 		} else {
 			// A crossed grain card represents a cluster of upright stems.
 			// A sky-facing normal avoids a black reverse side every other row.
@@ -85,7 +86,7 @@ void vertex() {
 			NORMAL = normalize(mix(NORMAL, vec3(0., 1., 0.), transmission));
 			crown_exposure = .46 * transmission;
 			tint *= mix(vec3(1.), mix(vec3(.42,.39,.36), vec3(1.,.93,.86), ear)
-					* (1. + .14 * patch), transmission);
+					* (1. + .14 * patch), transmission * mix(.20, 1., field_sky.w));
 		}
 	}
 	delta_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz - CAMERA_POSITION_WORLD.xz;
@@ -171,7 +172,7 @@ void fragment() {
 	} else if (foliage > .25) {
 		EMISSION += ALBEDO * crown_sky * .24;
 	} else if (foliage > .03) {
-		EMISSION += ALBEDO * crown_sky * crown_exposure;
+		EMISSION += ALBEDO * field_sky.rgb * crown_exposure;
 	}
 #ifdef LAMP_FIELD
 	EMISSION += ALBEDO * lamp_return;
