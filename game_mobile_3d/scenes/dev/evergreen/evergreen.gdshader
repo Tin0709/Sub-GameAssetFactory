@@ -42,10 +42,10 @@ uniform bool high_foreground = false;
 uniform vec4 combat_bounds = vec4(0.);
 uniform vec4 combat_diagonals = vec4(0.);
 uniform bool indoor_focus = true;
-uniform vec3 hall_lower;
-uniform vec3 hall_upper;
-uniform vec2 hall_tile;
-uniform float hall_fade = 0.;
+uniform int hall_count = 0;
+uniform vec4 hall_lower[4];
+uniform vec4 hall_upper[4];
+uniform vec2 hall_tile[4];
 uniform bool tidy_sections = false;
 
 // Read only the active plan near the avatar. Keep wall tops and sides
@@ -398,15 +398,19 @@ void fragment() {
 			float body = gaf_player_opening(passage, sight);
 			alpha = max(alpha, max(open_lane, body) * entry_sight.w * (1. - room));
 		}
-		// A surveyed exterior occluder fades as a single unit. Keep the
-		// sidewalk planting and let a real doorway retain its own sight line.
-		if (tidy_sections && room == 0. && (hall_fade > 0. || (alpha > 0. && entry_sight.w == 0.)) &&
-				all(greaterThanEqual(face_owner, hall_lower)) && all(lessThan(face_owner, hall_upper))) {
-			alpha = hall_fade;
-			if (hall_fade > 0. && face_owner.y < hall_lower.y + 1.) {
-				ivec2 cell = ivec2(hall_tile + floor(face_owner.xz - hall_lower.xz));
-				int bits = int(round(texelFetch(roof_columns, cell, 0).r * 255.));
-				if (bits < 128 && (bits & 63) == 2) { alpha = 0.; }
+		// Bind only the buildings actually intersecting this sight line.
+		// A negative tile is a freestanding canopy with no sealed volume.
+		if (tidy_sections && hall_count > 0) {
+			for (int h = 0; h < hall_count; h++) {
+				vec4 lo = hall_lower[h];
+				vec4 hi = hall_upper[h];
+				if (any(lessThan(face_owner, lo.xyz)) || any(greaterThanEqual(face_owner, hi.xyz))) { continue; }
+				if (hall_tile[h].x >= 0. && face_owner.y < lo.y + 5.) {
+					ivec2 cell = ivec2(hall_tile[h] + floor(face_owner.xz - lo.xz));
+					int bits = int(round(texelFetch(roof_columns, cell, 0).r * 255.));
+					if (bits < 128 && face_owner.y < lo.y + float((bits & 63) - 1)) { continue; }
+				}
+				alpha = max(alpha, lo.w);
 			}
 		}
 		if (alpha > 0.) {

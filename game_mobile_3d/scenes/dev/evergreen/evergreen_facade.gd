@@ -2,11 +2,12 @@ extends RefCounted
 ## A hall outside the player. Independent of floor contact, light, audio
 ## and door detection. Only active for a surveyed orthographic obstruction.
 const Cover := preload("res://scenes/dev/evergreen/evergreen_facade.gdshader")
-var _materials: Array[ShaderMaterial]
+const Plan := preload("res://scenes/dev/evergreen/evergreen_roof.gd")
+var offset := Vector2(-1,-1)
+var nearby := AABB()
+var _volumes: Array[AABB] = []
 var _shell := AABB()
 var _mass := AABB()
-var _eaves := AABB()
-var _front := AABB()
 var _surface: MeshInstance3D
 var _material: ShaderMaterial
 var _linger := 0.
@@ -15,37 +16,41 @@ var _previous := Vector3.INF
 var weight := 0.
 
 
-func setup(view: Node3D, halls: Array, bounds: AABB, materials: Array[ShaderMaterial], path: String) -> void:
-	if not bounds.has_volume() or not FileAccess.file_exists(path):
-		return
-	var offset := Vector2.ZERO
-	for hall in halls:
-		var envelope: AABB = hall.interior.merge(hall.cover)
-		if envelope.encloses(bounds):
-			_shell = envelope
-			offset = Vector2(hall._offset)
-			_mass = bounds
-			break
-	if not _mass.has_volume():
-		return
-	# The rear cornice projects two blocks past the ground wall.
-	# Test the actual elevated bands, never expand the ground seal.
-	_eaves = AABB(Vector3(_shell.position.x, _mass.end.y - 3., _shell.position.z),
-			Vector3(_shell.size.x, 3., _mass.end.z - _shell.position.z))
-	_front = AABB(Vector3(_shell.position.x, _mass.end.y, _mass.end.z - 11.),
-			Vector3(_shell.size.x, 6., 13.))
-	var file := FileAccess.open(path, FileAccess.READ)
-	if not file:
-		return
-	var tile := Vector4.ZERO
-	while not file.eof_reached():
-		var row := file.get_line().split(" ", false)
-		if row.size() == 5 and row[4] == "minecraft:block/stone":
-			tile = Vector4(float(row[0]), float(row[1]), float(row[2]), float(row[3]))
-			break
-	if tile.z <= 0. or tile.w <= 0.:
-		return
-	_materials = materials
+func overhead(bounds: AABB) -> void:
+	_shell = bounds
+	_mass = bounds
+	nearby = bounds.grow(32.)
+	_volumes.append(bounds)
+
+
+func setup(view: Node3D, hall: Resource, bounds: AABB, atlas: Texture2D, tile: Vector4) -> void:
+	_shell = hall.interior.merge(hall.cover)
+	offset = Vector2(hall._offset)
+	_mass = bounds
+	nearby = _shell.grow(32.)
+	_volumes.append(bounds)
+	match hall.profile:
+		Plan.Profile.HOUSE:
+			_volumes.append(AABB(Vector3(_shell.position.x, _mass.end.y - 3., _shell.position.z),
+					Vector3(_shell.size.x, 3., _mass.end.z - _shell.position.z)))
+			_volumes.append(AABB(Vector3(_shell.position.x, _mass.end.y, _mass.end.z - 11.),
+					Vector3(_shell.size.x, 6., 13.)))
+		Plan.Profile.GABLE:
+			# The ridge is higher than the eaves. Step the sight volumes
+			# inwards with the two-block rise pattern in the source.
+			var depth := _shell.size.z - 3.
+			for course in range(0, int(_shell.size.y) - 6):
+				var inset := float(course * 2)
+				if depth <= inset * 2.:
+					break
+				_volumes.append(AABB(_shell.position + Vector3(0,6 + course,inset),
+						Vector3(_shell.size.x, 1., depth - inset * 2.)))
+		Plan.Profile.FREIGHT:
+			_volumes.append(AABB(_shell.position + Vector3.UP * 14.,
+					Vector3(_shell.size.x, 2., _shell.size.z - 3.)))
+			# Four raised ventilation banks on the landward roof edge.
+			for k in 4:
+				_volumes.append(AABB(_shell.position + Vector3(7 + 23*k,16,6), Vector3(8,3,7)))
 	_surface = MeshInstance3D.new()
 	# An actor standing just behind the masonry projects beyond the
 	# ground outline. A low, closed rim seals that strip as well.
@@ -58,21 +63,19 @@ func setup(view: Node3D, halls: Array, bounds: AABB, materials: Array[ShaderMate
 	_surface.extra_cull_margin = 7.
 	_material = ShaderMaterial.new()
 	_material.shader = Cover
-	_material.set_shader_parameter("atlas", materials[0].get_shader_parameter("atlas"))
+	_material.set_shader_parameter("atlas", atlas)
 	_material.set_shader_parameter("extent", Vector2(plane.size.x, plane.size.z))
 	_material.set_shader_parameter("tile", tile)
 	_surface.material_override = _material
 	_surface.hide()
 	view.add_child(_surface)
-	for mat in materials:
-		mat.set_shader_parameter("hall_tile", offset)
-		mat.set_shader_parameter("hall_lower", _shell.position)
-		mat.set_shader_parameter("hall_upper", _shell.end)
 
 
 func _hit(origin: Vector3, toward: Vector3) -> bool:
-	return _mass.intersects_ray(origin, toward) != null or (
-			_eaves.intersects_ray(origin, toward) != null or _front.intersects_ray(origin, toward) != null)
+	for volume in _volumes:
+		if volume.intersects_ray(origin, toward) != null:
+			return true
+	return false
 
 
 func _blocks(feet: Vector3, basis: Basis) -> bool:
@@ -92,16 +95,16 @@ func _blocks(feet: Vector3, basis: Basis) -> bool:
 
 
 func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocity: Vector3) -> void:
-	if not _surface:
-		return
 	active = active and camera.projection == Camera3D.PROJECTION_ORTHOGONAL and (
-			_mass.grow(32.).has_point(feet)) and not _mass.has_point(feet + Vector3.UP * .9)
+			nearby.has_point(feet)) and not _mass.has_point(feet + Vector3.UP * .9)
 	if not active or feet.distance_squared_to(_previous) > 9.:
 		_linger = 0.
 		_blend = 0.
 	_previous = feet
 	var lead := Vector3(velocity.x, 0., velocity.z).limit_length(8.) * .18
-	if active and (_blocks(feet, camera.global_basis) or (
+	var under := not _surface and feet.y < _mass.position.y and _mass.has_point(
+			Vector3(feet.x, _mass.position.y + .01, feet.z))
+	if active and (under or _blocks(feet, camera.global_basis) or (
 			lead.length_squared() > .001 and _blocks(feet + lead, camera.global_basis))):
 		_linger = .15
 	else:
@@ -112,7 +115,6 @@ func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocit
 	if amount == weight:
 		return
 	weight = amount
-	_surface.visible = weight > 0.
-	_material.set_shader_parameter("coverage", weight)
-	for mat in _materials:
-		mat.set_shader_parameter("hall_fade", weight)
+	if _surface:
+		_surface.visible = weight > 0.
+		_material.set_shader_parameter("coverage", weight)
