@@ -27,6 +27,12 @@ func _verify(stage: String, enabled: bool) -> void:
 	_check(v._ground_enabled == enabled and v._trails_enabled == enabled and
 			v._grass.visible == enabled and v._grass.meadow_enabled == enabled, stage + " landscape")
 	_check(v._wall_enabled == enabled, stage + " wall")
+	_check(v.indoor_focus == enabled, stage + " indoor focus")
+	_check(lab.player.auto_step_enabled and lab.player._auto_step == lab._map_step, stage + " stairs")
+	for m in v._materials:
+		_check(m.get_shader_parameter("follow_player") and m.get_shader_parameter("roof_columns") != null,
+				stage + " cutaway")
+		_check(m.get_shader_parameter("indoor_focus") == enabled, stage + " indoor shader")
 	_check(lab._night_balance == enabled and (lab.showcase._lab_sky_profile == lab.climate) == enabled,
 			stage + " sky")
 	for i in [0, 2]:
@@ -70,6 +76,7 @@ func _run() -> void:
 	await _open_field(folder)
 	await _verify("boot", true)
 	_check(not lab._apply_tuning({"evergreen_ground": "false", "md2_grass": false}), "Invalid setting")
+	_check(not lab._apply_tuning({"evergreen_indoor_focus": 1}), "Invalid indoor setting")
 	await _verify("rejected", true)
 	_check(lab._apply_tuning({"evergreen_meadow": false, "evergreen_night": false}), "Partial settings")
 	var view = lab.map_view
@@ -84,6 +91,7 @@ func _run() -> void:
 	await _key(KEY_K)
 	await _shift(KEY_F6)
 	await _shift(KEY_F3)
+	await _shift(KEY_F2)
 	await _key(KEY_G)
 	await _verify("switches", false)
 	_action(Actions.SAVE_A)

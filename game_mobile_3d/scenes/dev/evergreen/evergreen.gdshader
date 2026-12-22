@@ -29,6 +29,7 @@ varying vec3 face_owner;
 uniform float reveal = 0.;
 uniform bool forest_grass = false;
 uniform bool follow_player = false;
+uniform bool indoor_focus = true;
 varying vec3 relative_pos;
 varying vec3 tint;
 #ifdef LAMP_FIELD
@@ -257,7 +258,13 @@ void fragment() {
 			// Keep foliage around the silhouette. Wood posts and trunks taper
 			// toward their roots. Trunk UVs can also be timber in buildings.
 			float spread = foliage > .75 ? .21 : (foliage > .25 ? .62 : 1.);
+			// A hidden ceiling still hits the physics probe. Once the room
+			// opens, keep the body aperture but let nearby rails and furniture
+			// stay visible beyond the player and their equipment.
 			float context = gaf_exterior_view(ray, sight) * reveal * spread;
+			if (indoor_focus && room > 0.) {
+				context *= 1. - room * smoothstep(.85, 1.55, length(ray - sight * depth));
+			}
 			alpha = max(alpha, max(body, context));
 		}
 		if (alpha > 0.) {

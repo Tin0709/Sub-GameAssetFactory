@@ -75,6 +75,11 @@ var _camera := Camera3D.new()
 var _materials: Array[ShaderMaterial] = []
 var _ground: Image
 var _landscape := preload("res://scenes/dev/evergreen/evergreen_ground.gd").new()
+var indoor_focus := true:
+	set(value):
+		indoor_focus = value
+		for mat in _materials:
+			mat.set_shader_parameter("indoor_focus", value)
 var _wall_enabled := true
 var _ground_enabled := true
 var _ground_ready := false
@@ -155,6 +160,7 @@ func _open_archive() -> bool:
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
 		mat.set_shader_parameter("atlas", texture)
+		mat.set_shader_parameter("indoor_focus", indoor_focus)
 		mat.set_shader_parameter("foliage_types", foliage)
 		mat.set_shader_parameter("horizon", SKY)
 		_materials.append(mat)
@@ -576,6 +582,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					_trails_enabled = not _trails_enabled
 					return
 				set_landscape(_ground_enabled, not _grass.meadow_enabled, _trails_enabled)
+			KEY_F2:
+				if not event.shift_pressed or not playing or _map_panel.visible:
+					return
+				indoor_focus = not indoor_focus
 			KEY_F3:
 				if not event.shift_pressed or not playing or _map_panel.visible:
 					return
