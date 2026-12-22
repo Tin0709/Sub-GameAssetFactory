@@ -62,7 +62,7 @@ func _select(center: Vector3, energy: Vector2) -> void:
 			for a: Vector4 in _sectors[key]:
 				var kind := int(a.w) & 3
 				var dist := center.distance_squared_to(Vector3(a.x, a.y, a.z))
-				var fraction := dist / (RANGES[kind] * RANGES[kind])
+				var fraction: float = dist / (RANGES[kind] * RANGES[kind])
 				if fraction >= 1.:
 					continue
 				var gain: float = POWER[kind] * (energy.x if a.w >= 4. else energy.y)

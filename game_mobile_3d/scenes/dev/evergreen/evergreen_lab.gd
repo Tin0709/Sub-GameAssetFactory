@@ -351,9 +351,14 @@ func _exit_tree() -> void:
 
 
 
+var _lamp_energy := Vector2.ZERO
+
+func _physics_process(delta: float) -> void:
+	_lamps.follow(host, visible and playing, _lamp_energy, delta)
+
+
 func _process(delta: float) -> void:
 	if not visible:
-		_lamps.follow(host, false, Vector2.ZERO, delta)
 		if _cue.weight > 0.:
 			_cue.update_view(host, _live, false)
 		return
@@ -366,8 +371,8 @@ func _process(delta: float) -> void:
 	var hour: float = host.showcase.hour
 	var daylight := smoothstep(5., 8., hour) * (1. - smoothstep(16.5, 19.5, hour))
 	var clouds: float = host.showcase.weather_weight()
-	var energy := Vector2(1. + .4 * daylight, 1. - daylight * (1. - .18 * clouds))
-	_materials[2].set_shader_parameter("lamp_energy", energy)
+	_lamp_energy = Vector2(1. + .4 * daylight, 1. - daylight * (1. - .18 * clouds))
+	_materials[2].set_shader_parameter("lamp_energy", _lamp_energy)
 	for mat in _materials:
 		mat.set_shader_parameter("follow_player", playing)
 		if playing:
