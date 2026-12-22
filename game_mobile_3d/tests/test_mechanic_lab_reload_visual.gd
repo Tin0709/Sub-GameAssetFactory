@@ -112,7 +112,8 @@ func check_drop_path() -> void:
 		# single render frame. A slightly later arrival must miss the corner.
 		for crosses in [true, false]:
 			v.clear()
-			v._drop_center = Vector3(-0.19 if crosses else -0.06, 0.8, -1.93)
+			# Before leaving Z, drag permits about 9.08 cm of lateral travel.
+			v._drop_center = Vector3(-0.126 if crosses else -0.06, 0.8, -1.93)
 			v._drop_age = 0.0
 			v._fall_speed = 1.45
 			v._drop_axis = Vector3.BACK

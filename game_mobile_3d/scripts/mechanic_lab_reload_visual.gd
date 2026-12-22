@@ -144,7 +144,26 @@ func _resolve_release() -> void:
 				result = point
 	_drop_center = result
 
+func _crossing_time(delta: float, distance: float, displacement: float, kick: float, carry: float) -> float:
+	if carry == 0.0:
+		return delta * distance / displacement
+	if distance == 0.0:
+		return 0.0
+	# A chord underestimates early travel as inherited speed decays.
+	# Only solve on crossed faces, where the endpoints bracket the hit.
+	var low := 0.0
+	var high := delta
+	for iteration in 12:
+		var t := (low + high) * 0.5
+		var at_t := kick * t + carry * ((1.0 - exp(-CARRY_DRAG * t)) / CARRY_DRAG)
+		if (at_t < distance) == (displacement > 0.0):
+			low = t
+		else:
+			high = t
+	return (low + high) * 0.5
+
 func _advance_drop(delta: float) -> void:
+	var carry := _carry_velocity
 	var next := _drop_center + _drop_axis * (1.45 * delta)
 	# Integrate the inherited horizontal motion independently of the spin.
 	# Exponential drag keeps the total drift bounded across render rates.
@@ -174,14 +193,14 @@ func _advance_drop(delta: float) -> void:
 				break
 			if start <= low or start >= high:
 				var boundary := low if start <= low else high
-				var time := delta * (boundary - start) / (finish - start)
+				var time := _crossing_time(delta, boundary - start, finish - start, _drop_axis[axis] * 1.45, carry[axis])
 				if time >= entry:
 					entry = time
 					side = axis
 					edge = boundary
 			if finish <= low or finish >= high:
 				var boundary := low if finish <= low else high
-				leave = minf(leave, delta * (boundary - start) / (finish - start))
+				leave = minf(leave, _crossing_time(delta, boundary - start, finish - start, _drop_axis[axis] * 1.45, carry[axis]))
 		if entry >= leave:
 			continue
 		if side >= 0 and _drop_center.y - entry * (speed + 10.0 * entry) < box.end.y:
