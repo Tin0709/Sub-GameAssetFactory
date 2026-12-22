@@ -56,25 +56,42 @@ func _run() -> void:
 		quit(1)
 		return
 	var chunk: MeshInstance3D = v._live[sector]
-	var counts := Vector2i.ZERO
+	var counts := {}
 	var signature := {}
 	for batch: MultiMeshInstance3D in chunk.get_children():
 		var kind: int = v._grass.NAMES.find(String(batch.name))
 		_check(kind >= 0, "Unknown Forest clump")
-		counts[int(kind == 2)] += batch.multimesh.instance_count
+		counts[kind] = batch.multimesh.instance_count
 		signature[kind] = batch.multimesh.buffer
 	# Cross-check against cells/8_34.z in the preserved Minecraft archive.
-	_check(counts == Vector2i(50 * 3, 4), "Grass count " + str(counts))
+	# Two four-card fans per short plant. Flower stems also have a low
+	# fan, and the large fern is a single instance spanning its two cells.
+	var expected := {2:4, 3:6, 4:3, 5:7, 9:2, 11:9, 12:1, 13:50*2+18}
+	_check(counts == expected, "Plant count " + str(counts))
 	var data: Array = v._reader.read_tile(v._root.path_join("tiles/8_34.evg"))
 	var copies: Array = v._grass.planting.extract(data[0], sector)
 	for i in copies.size():
-		_check(signature.get(i) == copies[i], "Grass moved on reload")
+		_check(signature.get(i, PackedFloat32Array()) == copies[i], "Plant moved on reload %d" % i)
 	var marks := 0
 	var colors: PackedByteArray = data[0][Mesh.ARRAY_CUSTOM0]
 	for i in range(3, colors.size(), 4):
 		if colors[i] & 7 == 6:
 			marks += 1
-	_check(marks == (50 + 4 * 2) * 16, "Original grass faces matched incorrectly")
+	_check(marks == (50 + 4 * 2 + 29) * 16, "Original plant faces matched incorrectly")
+	var layout := preload("res://scenes/dev/evergreen/evergreen_planting.gd").new()
+	var bounds: Array[AABB] = v._grass.planting._bounds.duplicate()
+	bounds[3] = AABB()
+	bounds[13] = AABB()
+	_check(layout.setup(v._root.path_join("uv.txt"), Vector2i(4096, 2048), bounds), "Partial inventory")
+	var raw: Array = v._reader.read_tile(v._root.path_join("tiles/8_34.evg"))
+	var partial := layout.extract(raw[0], sector)
+	_check(partial[3].is_empty() and partial[13].is_empty() and partial[4] == copies[4], "Missing flower fallback")
+	_check(partial[0].size() + partial[1].size() == 50 * 3 * 16, "Legacy Forest cover fallback")
+	var changed := 0
+	for i in range(3, colors.size(), 4):
+		if raw[0][Mesh.ARRAY_CUSTOM0][i] & 7 == 6:
+			changed += 1
+	_check(changed == marks - 6 * 16, "Missing species must keep its original cards")
 	for enabled in [false, true]:
 		await _key(KEY_G)
 		_check(v._materials[0].get_shader_parameter("forest_grass") == enabled, "G atlas")
