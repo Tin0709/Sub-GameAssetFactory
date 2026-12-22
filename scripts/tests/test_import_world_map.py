@@ -257,6 +257,39 @@ class ImportWorldMapTests(unittest.TestCase):
             house_regions(dict(data, source_bounds={"min": low, "max": [18, 11, 26]},
                                cells=cells + [[10, 11, 20, 0]]), [box])
 
+    def test_canopy_regions_use_source_grid_and_exclude_neighbour_leaves(self):
+        runtime = {"source_bounds": {"min": [-8, 0, 9], "max": [20, 8, 16]}, "offset": [2, -1, -10],
+                   "cells": [[-6, 3, 10, 0], [-5, 4, 11, 1], [-6, 1, 10, 1], [-4, 3, 10, 2]],
+                   "palette": [{"category": "leaf", "height": .5, "base_y_offset": .5},
+                               {"category": "leaf"}, {"category": "terrain"}]}
+        a, b = [-6, 3, 10, 1, 1, 1], [-5, 4, 11, 2, 2, 2]
+        self.assertEqual(importer.canopy_regions(runtime, [a, b, a]),
+                         [(-4, 2, 0, 1, 1, 1), (-3, 3, 1, 2, 2, 2)])
+        for invalid in [[-7, 3, 10, 1, 1, 1], [-6, 2, 10, 1, 1, 1], [-6, 3, 9, 1, 1, 1],
+                        [-4, 3, 10, 1, 1, 1], [-6, 3, 10, 0, 1, 1], [-9, 3, 10, 5, 1, 1],
+                        [-6, 3, 10, True, 1, 1], [], "invalid"]:
+            with self.subTest(box=invalid), self.assertRaisesRegex(ValueError, "--canopy #2"):
+                importer.canopy_regions(runtime, [a, invalid])
+
+    def test_canopy_file_rejects_invalid_input_before_publishing(self):
+        source = REPO / "game_mobile_3d/assets/maps/meadow_biome_review/World Map.litematic"
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp)
+            output = project / "assets/maps/trees"
+            scene = project / "scenes/maps/Trees.tscn"
+            config = project / "trees.json"
+            args = ["import_world_map.py", str(source), "--border", "bounds", "--output", str(output),
+                    "--scene", str(scene), "--canopy-file", str(config)]
+            for data in ("[", "[]", "[[0,0,0,1,-1,1]]"):
+                config.write_text(data)
+                with patch.object(importer, "GODOT_PROJECT", project), patch.object(importer, "require_portable_biome"), \
+                        patch.object(sys, "argv", args), patch("sys.stderr", new_callable=io.StringIO) as stderr, \
+                        self.assertRaises(SystemExit):
+                    importer.main()
+                self.assertIn("--canopy", stderr.getvalue())
+                self.assertFalse(output.exists())
+                self.assertFalse(scene.exists())
+
     def test_house_import_rejects_ambiguous_box_before_publishing(self):
         source = REPO / "game_mobile_3d/assets/maps/meadow_biome_review/World Map.litematic"
         with tempfile.TemporaryDirectory() as temp:
