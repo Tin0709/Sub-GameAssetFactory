@@ -98,6 +98,10 @@ def floors(names, cells, size, roof):
             if k > base:
                 remove |= inside & blinds[k]
             first[remove & ((first == 0) | (first > k - base + 1))] = k - base + 1
+        # Fill only empty air beyond the fascia. MSAA can otherwise leave
+        # a row of bright samples where roof texels touch an empty cell.
+        guard = ndi.binary_dilation(eave, FULL) & (first == 0) & ~(cells[lid:] != 0).any(0)
+        first[guard] = lid - base + 1
         first[inside] |= 128
         yield base, lid, first
 

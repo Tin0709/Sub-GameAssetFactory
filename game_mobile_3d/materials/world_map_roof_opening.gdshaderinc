@@ -25,20 +25,25 @@ uniform sampler2D roof_columns : filter_nearest, repeat_disable;
 #endif
 
 float roof_weight_at(vec3 point, vec4 low, vec4 high, int slot) {
-	if (low.w <= 0.0 || any(lessThan(point.xz, low.xz)) || any(greaterThan(point, high.xyz))) {
-		return 0.0;
-	}
 #ifdef COLUMN_ROOFS
+	if (low.w <= 0. || point.y > high.y) { return 0.; }
 	// Inverted wall rectangles address a per-storey mask. Resolve inside the
 	// shared fade so rapid floor changes keep the normal outgoing slots.
 	vec4 tile = roof_walls[slot];
 	if (tile.z < tile.x) {
-		vec2 cell = floor(point.xz - low.xz);
-		if (any(greaterThanEqual(cell, -tile.zw))) { return 0.; }
+		// MSAA can shade just outside a covered edge. Clamp to this
+		// tile, never into another floor. Only extend above the ceiling.
+		vec2 local_xz = point.xz - low.xz;
+		float margin = point.y >= low.y ? .021 : 0.;
+		if (any(lessThan(local_xz, vec2(-margin))) || any(greaterThanEqual(local_xz, -tile.zw + margin))) { return 0.; }
+		vec2 cell = clamp(floor(local_xz), vec2(0.), -tile.zw - 1.);
 		int code = int(round(texelFetch(roof_columns, ivec2(tile.xy + cell), 0).r * 255.)) & 127;
 		return code > 0 && point.y >= roof_wall_floors[slot] + float(code - 1) ? low.w : 0.;
 	}
 #endif
+	if (low.w <= 0.0 || any(lessThan(point.xz, low.xz)) || any(greaterThan(point, high.xyz))) {
+		return 0.0;
+	}
 	// The outside ring follows the whole roof down to the standing surface.
 	// The middle keeps furniture, steps and the original ceiling feather.
 	float width = roof_wall_widths[slot];
