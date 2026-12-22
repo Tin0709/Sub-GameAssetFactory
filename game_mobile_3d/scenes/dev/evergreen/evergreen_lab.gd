@@ -4,6 +4,7 @@ extends Node3D
 const WorldGeometry := preload("res://scripts/world_map_geometry.gd")
 const Canopy := preload("res://scenes/dev/evergreen/evergreen_cue.gd")
 const Grass := preload("res://scenes/dev/evergreen/evergreen_grass.gd")
+const SourceTerrain := preload("res://scripts/world_map_source_terrain.gd")
 const TileReader := preload("res://scenes/dev/evergreen/evergreen_tile.gd")
 const BlockShader := preload("res://scenes/dev/evergreen/evergreen.gdshader")
 const ARCHIVE := "Desktop/Dev/Maps concept/Minecraft maps/Main Map/Harbour/Evergreen/GodotLab"
@@ -159,10 +160,30 @@ func _open_archive() -> bool:
 			_switch_grass(toggle.button_pressed)
 		else:
 			push_warning("Evergreen: dùng cỏ Minecraft vì thiếu dữ liệu cỏ Forest hoặc UV.")
+	_setup_trails()
 	_reader.prepare(largest)
 	if _grass.planting:
 		_reader.load_meadow(_root.path_join("undergrowth.evp"))
 	return true
+
+
+var _trails_ready := false
+
+
+func _setup_trails() -> void:
+	var profile = host.climate
+	if not profile or profile.trail_strength <= 0.:
+		return
+	var tiles := SourceTerrain.load_tiles(SourceTerrain.NO_ALTERNATE_TILES,
+			profile.source_ground_atlas_tiles, profile.source_path_atlas_mix)
+	if not tiles or not tiles.get_meta(&"alternate_path", false):
+		return
+	if not _reader.load_trails(_root.path_join("trails.evt")):
+		return
+	for i in [0, 2]:
+		_materials[i].set_shader_parameter("trail_tiles", tiles)
+		_materials[i].set_shader_parameter("trail_filter", profile.source_path_edge_filter)
+	_trails_ready = true
 
 
 # EVG1 atlas entries have four pixels of padding. A quarter-size, single
@@ -402,6 +423,10 @@ func _process(delta: float) -> void:
 	var leaf_sky := clear_sky.lerp(cloud_sky, clouds) * daylight
 	# Retain cool diffuse light after the canopy daylight curve reaches
 	# zero. The earth, grain and tree receivers share no night emission.
+	if _trails_ready:
+		var trail: float = host.climate.trail_strength if _grass.visible and host.climate else 0.
+		for i in [0, 2]:
+			_materials[i].set_shader_parameter("trail_strength", trail)
 	var field_sky := leaf_sky + Vector3(.042, .050, .078) * (1. - daylight)
 	var sun: DirectionalLight3D = host.get_node("Sun")
 	var axis := sun.global_basis.z

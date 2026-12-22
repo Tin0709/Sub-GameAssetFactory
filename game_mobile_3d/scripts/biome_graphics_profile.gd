@@ -9,6 +9,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 @export var display_name := "Temperate meadow"
 ## Screen footprint filtering for the authored source-atlas dirt shoulder.
 @export_range(0., 1., .01) var source_path_edge_filter := 0.
+## Strength of coplanar trail transitions on streamed, preclassified terrain.
+@export_range(0., 1., .01) var trail_strength := 0.
 ## Alternate albedo tiles in the verified local atlas. XY is the top, ZW is the side.
 @export var source_grass_atlas_tiles := Vector4i(-1, -1, -1, -1)
 ## Blend from the primary tiles over normalized time of day.
