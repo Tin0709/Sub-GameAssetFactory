@@ -1384,7 +1384,7 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D, lead := Vector3.ZERO) -
 			if room == null or not room.reveal_whole_section or not room.near_interior(feet, 5.):
 				continue
 			var gap := room.approach_distance(feet)
-			if gap <= 0. or gap >= 5. or limit <= skip_step:
+			if gap >= 5. or limit <= skip_step or (gap == 0. and _approach_strength(room, gap) <= 0.):
 				continue
 			var shell := room.reveal_bounds()
 			for lateral: float in REVEAL_SHOULDER_OFFSETS:

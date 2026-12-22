@@ -57,6 +57,21 @@ func check_overhang(failures: Array[String]) -> void:
 	grid.roof_regions.append(arbor)
 	if grid.cutaway_visibility(feet, view) != 1.:
 		failures.append("Sill under a leaf roof hides the lower body")
+	# The same sill, now just inside the door with the player outside.
+	arbor.interior.position.z = 2.
+	arbor.cover.position.z = 2.
+	arbor.reveal_whole_section = true
+	arbor.exterior_wall_width = 1.
+	if grid.cutaway_visibility(feet, view) != 1. or grid._roof_at(feet) != null:
+		failures.append("Jamb must clear the legs without opening the entire house")
+	arbor.exterior_sightline = 0.
+	if grid.cutaway_visibility(feet, view) != 0.:
+		failures.append("Disabled exterior opening cleared a jamb")
+	arbor.exterior_sightline = 1.
+	arbor.interior.position.z = 3.
+	arbor.cover.position.z = 3.
+	if grid.cutaway_visibility(feet, view) != 0.:
+		failures.append("House opened an unrelated ledge in the street")
 	grid._occupied_halves.clear()
 	grid.roof_regions.clear()
 	var bounce := preload("res://scripts/world_map_actor_ground_light.gd").new()
