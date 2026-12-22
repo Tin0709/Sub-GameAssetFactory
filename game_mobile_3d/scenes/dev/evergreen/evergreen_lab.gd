@@ -247,6 +247,19 @@ func _foliage_lookup(size: Vector2i) -> ImageTexture:
 	return ImageTexture.create_from_image(image)
 
 
+func set_landscape(ground: bool, meadow: bool, trails: bool) -> void:
+	_trails_enabled = trails
+	if _ground_enabled != ground:
+		_ground_enabled = ground
+		if _ground_ready:
+			for i in [0, 2]:
+				_materials[i].set_shader_parameter("forest_ground", ground)
+	if _grass.meadow_enabled != meadow:
+		_grass.meadow_enabled = meadow
+		if _grass.planting:
+			_switch_grass(_grass.visible)
+
+
 func _switch_grass(enabled: bool) -> void:
 	_grass.visible = enabled
 	_materials[0].set_shader_parameter("forest_grass", enabled)
@@ -526,17 +539,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				# Pass plain G through to the existing vegetation control.
 				if not event.shift_pressed or not playing or _map_panel.visible or not _ground_ready:
 					return
-				_ground_enabled = not _ground_enabled
-				for i in [0, 2]:
-					_materials[i].set_shader_parameter("forest_ground", _ground_enabled)
+				set_landscape(not _ground_enabled, _grass.meadow_enabled, _trails_enabled)
 			KEY_K:
 				if not playing or _map_panel.visible or not _grass.planting:
 					return
 				if event.shift_pressed and _trails_ready:
 					_trails_enabled = not _trails_enabled
 					return
-				_grass.meadow_enabled = not _grass.meadow_enabled
-				_switch_grass(_grass.visible)
+				set_landscape(_ground_enabled, not _grass.meadow_enabled, _trails_enabled)
 			KEY_F6:
 				if playing and not _map_panel.visible:
 					if event.shift_pressed:

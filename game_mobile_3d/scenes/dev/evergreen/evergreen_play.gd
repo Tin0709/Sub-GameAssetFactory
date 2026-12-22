@@ -98,10 +98,42 @@ func _setup_travel_controls() -> void:
 		_update_sky_label()
 
 
+# MechanicLab captures defaults during super._ready(), before the archive
+# opens. Store the requested options, not transient asset availability.
+func _capture_tuning() -> Dictionary:
+	var settings := super._capture_tuning()
+	settings.evergreen_ground = map_view._ground_enabled
+	settings.evergreen_meadow = map_view._grass.meadow_enabled
+	settings.evergreen_trails = map_view._trails_enabled
+	settings.evergreen_night = _night_balance
+	return settings
+
+
+func _tuning_problem(values: Dictionary) -> String:
+	for key in ["evergreen_ground", "evergreen_meadow", "evergreen_trails", "evergreen_night"]:
+		if not values.get(key, true) is bool:
+			return "Thiết lập đồ họa Evergreen trong preset không hợp lệ."
+	return super._tuning_problem(values)
+
+
+func _apply_tuning(settings: Dictionary) -> bool:
+	if not super._apply_tuning(settings):
+		return false
+	# Legacy slots inherit the boot settings rather than the last A/B view.
+	var values := _merged_tuning(settings)
+	map_view.set_landscape(values.evergreen_ground, values.evergreen_meadow, values.evergreen_trails)
+	_set_night_balance(values.evergreen_night)
+	return true
+
+
+func _set_night_balance(enabled: bool) -> void:
+	_night_balance = enabled
+	showcase.set_lab_sky_profile(climate if on_map and enabled else null)
+
+
 func toggle_night_balance() -> void:
 	if on_map:
-		_night_balance = not _night_balance
-		showcase.set_lab_sky_profile(climate if _night_balance else null)
+		_set_night_balance(not _night_balance)
 
 
 func toggle_clouds() -> void:
@@ -160,7 +192,7 @@ func toggle_arena() -> void:
 	if not on_map and not super._select_arena_layout(0):
 		return
 	on_map = not on_map
-	showcase.set_lab_sky_profile(climate if on_map and _night_balance else null)
+	_set_night_balance(_night_balance)
 	_sync_skin()
 	if _cloud_button:
 		if not on_map:
