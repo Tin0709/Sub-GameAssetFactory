@@ -1377,26 +1377,11 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D, lead := Vector3.ZERO) -
 	# clears the lintel. Probe only the part of the ray inside this house,
 	# above a one-block step. The shader still limits fading to the body.
 	if covered < REVEAL_SHOULDER_OFFSETS.size() and axis.y > .01 and not roof_regions.is_empty():
-		var shin := feet + Vector3.UP * .46
-		var limit := (camera.global_position - shin).dot(axis) - camera.near
-		var skip_step := .64 / axis.y
-		for room in roof_regions:
-			if room == null or not room.reveal_whole_section or not room.near_interior(feet, 5.):
-				continue
-			var gap := room.approach_distance(feet)
-			if gap >= 5. or limit <= skip_step or (gap == 0. and _approach_strength(room, gap) <= 0.):
-				continue
-			var shell := room.reveal_bounds()
-			for lateral: float in REVEAL_SHOULDER_OFFSETS:
-				var foot := shin + side * lateral
-				var a := foot + axis * skip_step
-				var b := foot + axis * limit
-				var entry = shell.intersects_segment(a, b)
-				if entry == null:
-					continue
-				var exit_point = shell.intersects_segment(b, a)
-				if exit_point != null and terrain_blocks_segment(entry, exit_point):
-					return 1.
+		if _jamb_blocks_legs(feet, camera, axis, side):
+			return 1.
+		# Start the same fade before the wall returns on a fast reversal.
+		if lead.length_squared() > .0001 and _jamb_blocks_legs(feet + lead, camera, axis, side):
+			return 1.
 	# Under a leaf roof a tall sill can cover the entire lower body even
 	# when chest and eye rays clear it. Ignore low steps and open ground.
 	if covered == 0 and not roof_regions.is_empty() and axis.y > .01:
@@ -1409,6 +1394,30 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D, lead := Vector3.ZERO) -
 				if _doorway_contact(feet, true) != null:
 					return 1.
 	return float(covered) / REVEAL_SHOULDER_OFFSETS.size()
+
+
+func _jamb_blocks_legs(feet: Vector3, camera: Camera3D, axis: Vector3, side: Vector3) -> bool:
+	var shin := feet + Vector3.UP * .46
+	var limit := (camera.global_position - shin).dot(axis) - camera.near
+	var skip_step := .64 / axis.y
+	for room in roof_regions:
+		if room == null or not room.reveal_whole_section or not room.near_interior(feet, 5.):
+			continue
+		var gap := room.approach_distance(feet)
+		if gap >= 5. or limit <= skip_step or (gap == 0. and _approach_strength(room, gap) <= 0.):
+			continue
+		var shell := room.reveal_bounds()
+		for lateral: float in REVEAL_SHOULDER_OFFSETS:
+			var foot := shin + side * lateral
+			var a := foot + axis * skip_step
+			var b := foot + axis * limit
+			var entry = shell.intersects_segment(a, b)
+			if entry == null:
+				continue
+			var exit_point = shell.intersects_segment(b, a)
+			if exit_point != null and terrain_blocks_segment(entry, exit_point):
+				return true
+	return false
 
 
 ## Visibility of a local diffuse source at boot, chest and head height.
