@@ -16,10 +16,12 @@ var weight := 0.
 func setup(view: Node3D, halls: Array, bounds: AABB, materials: Array[ShaderMaterial], path: String) -> void:
 	if not bounds.has_volume() or not FileAccess.file_exists(path):
 		return
+	var offset := Vector2.ZERO
 	for hall in halls:
 		var envelope: AABB = hall.interior.merge(hall.cover)
 		if envelope.encloses(bounds):
 			_shell = envelope
+			offset = Vector2(hall._offset)
 			_mass = bounds
 			break
 	if not _mass.has_volume():
@@ -53,6 +55,7 @@ func setup(view: Node3D, halls: Array, bounds: AABB, materials: Array[ShaderMate
 	_surface.hide()
 	view.add_child(_surface)
 	for mat in materials:
+		mat.set_shader_parameter("hall_tile", offset)
 		mat.set_shader_parameter("hall_lower", _shell.position)
 		mat.set_shader_parameter("hall_upper", _shell.end)
 
@@ -73,7 +76,7 @@ func _blocks(feet: Vector3, basis: Basis) -> bool:
 			_mass.intersects_ray(chest - shoulder, toward) != null)
 
 
-func update(feet: Vector3, camera: Camera3D, active: bool, delta: float) -> void:
+func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocity: Vector3) -> void:
 	if not _surface:
 		return
 	active = active and camera.projection == Camera3D.PROJECTION_ORTHOGONAL and (
@@ -82,7 +85,9 @@ func update(feet: Vector3, camera: Camera3D, active: bool, delta: float) -> void
 		_linger = 0.
 		_blend = 0.
 	_previous = feet
-	if active and _blocks(feet, camera.global_basis):
+	var lead := Vector3(velocity.x, 0., velocity.z).limit_length(8.) * .12
+	if active and (_blocks(feet, camera.global_basis) or (
+			lead.length_squared() > .001 and _blocks(feet + lead, camera.global_basis))):
 		_linger = .15
 	else:
 		_linger = maxf(0., _linger - delta)

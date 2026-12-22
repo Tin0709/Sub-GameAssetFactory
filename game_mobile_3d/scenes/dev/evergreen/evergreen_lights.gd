@@ -154,6 +154,8 @@ func _reflected_sky(lab: Node, enabled: bool, delta: float) -> void:
 		_entry = 0.
 	if _entry > 0.:
 		reflection += Vector3(.95, .83, .71) * _entry
+	if enabled and view.room_light and view.facade.weight > 0.:
+		reflection += Vector3(.68, .77, .83) * view.facade.weight
 	if not enabled or not lab.climate or reflection == Vector3.ZERO:
 		_bounce.visible = false
 		return

@@ -44,6 +44,7 @@ uniform vec4 combat_diagonals = vec4(0.);
 uniform bool indoor_focus = true;
 uniform vec3 hall_lower;
 uniform vec3 hall_upper;
+uniform vec2 hall_tile;
 uniform float hall_fade = 0.;
 uniform bool tidy_sections = false;
 
@@ -316,9 +317,6 @@ void fragment() {
 		vec3 ray = relative_pos - vec3(0., .95, 0.);
 		float depth = dot(ray, sight);
 		float alpha = 0.;
-		if (hall_fade > 0. && all(greaterThanEqual(face_owner, hall_lower)) && all(lessThan(face_owner, hall_upper))) {
-			alpha = hall_fade;
-		}
 		float room = min(1., roof_min.w + outgoing_roof_min.w);
 		if (roof_min.w > 0. && (foliage < .75 || cut_vines)) {
 			vec2 weights = roof_weights(relative_pos + player_focus, face_owner, depth);
@@ -399,6 +397,17 @@ void fragment() {
 			float open_lane = (1. - smoothstep(1.03, 1.66, r)) * smoothstep(.3, 1.2, z);
 			float body = gaf_player_opening(passage, sight);
 			alpha = max(alpha, max(open_lane, body) * entry_sight.w * (1. - room));
+		}
+		// A surveyed exterior occluder fades as a single unit. Keep the
+		// sidewalk planting and let a real doorway retain its own sight line.
+		if (tidy_sections && room == 0. && (hall_fade > 0. || (alpha > 0. && entry_sight.w == 0.)) &&
+				all(greaterThanEqual(face_owner, hall_lower)) && all(lessThan(face_owner, hall_upper))) {
+			alpha = hall_fade;
+			if (hall_fade > 0. && face_owner.y < hall_lower.y + 1.) {
+				ivec2 cell = ivec2(hall_tile + floor(face_owner.xz - hall_lower.xz));
+				int bits = int(round(texelFetch(roof_columns, cell, 0).r * 255.));
+				if (bits < 128 && (bits & 63) == 2) { alpha = 0.; }
+			}
 		}
 		if (alpha > 0.) {
 			// Narrow the stippled rim once a room opens. Preserve the wider

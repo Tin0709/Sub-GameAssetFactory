@@ -24,7 +24,8 @@ void fragment() {
 	vec2 pixel = floor(fract(p) * tile.zw) + .5;
 	vec3 stone = textureLod(atlas, (tile.xy + pixel) / vec2(textureSize(atlas,0)), 0.).rgb;
 	vec3 tone = mix(vec3(.39,.45,.49), vec3(.60,.65,.66), seed);
-	if (edge < 1.) { tone = vec3(.25,.53,.44); }
+	if (edge < 1.) { tone = vec3(.49,.85,.75); }
+	if (edge >= 1. && edge < 1.25) { tone *= .42; }
 	if (edge < .25) { tone = vec3(.95,.98,.96); }
 	ALBEDO = stone * tone;
 	EMISSION = stone * tone * .09;
