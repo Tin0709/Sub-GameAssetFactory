@@ -292,6 +292,17 @@ func check_casing_surfaces() -> void:
 				var expected := 1.0 if above_step else 0.0
 				check(item.bounce == 2 and absf(item.position.y - expected - 0.04) < 0.01,
 					"casing support mode=%d hz=%d step=%s y=%.3f" % [mode, hz, above_step, item.position.y])
+			# A side hit 40 mm away must deflect without consuming a floor bounce.
+			var side = fx._pool[1]
+			side.position = Vector3(-0.26, 0.75, -3.0)
+			side.velocity = Vector3(-3.0, -1.0, 0.0)
+			side.floor_y = 0.04
+			side.bounce = 0
+			for frame in roundi(0.1 * hz):
+				fx._advance(side, 1.0 / hz)
+			var expected_side := Vector3(-0.1974, 0.618801, -3.0)
+			check(side.bounce == 0 and side.position.distance_to(expected_side) < 0.001,
+				"Casing wall deflection mode=%d hz=%d point=%s" % [mode, hz, side.position])
 			# Two perpendicular walls cannot support a casing in midair.
 			var corner = fx._pool[1]
 			corner.position = Vector3(-3.70, 1.8, -4.40)

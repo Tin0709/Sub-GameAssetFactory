@@ -544,7 +544,7 @@ func _crosses_fixture(start: Vector3, end: Vector3) -> bool:
 			return true
 	return false
 
-func _advance(item: Fleck, delta: float) -> void:
+func _advance(item: Fleck, delta: float, extra_sweeps := 2) -> void:
 	# Integrate from the launch velocity so the free-flight arc stays
 	# consistent across physics rates. Sweep to that endpoint as usual.
 	var initial_y := item.velocity.y
@@ -568,6 +568,16 @@ func _advance(item: Fleck, delta: float) -> void:
 				# height gives the ballistic impact time before the offset.
 				remaining = _after_contact(delta, initial_y, item.position.y - hit.position.y)
 				item.velocity.y += CASING_GRAVITY * remaining
+			elif absf(hit.normal.y) < 0.0001:
+				# Horizontal travel is linear up to a vertical wall. Restore
+				# the height and speed at impact before deflecting the shell.
+				var normal_speed: float = item.velocity.dot(hit.normal)
+				if normal_speed < -0.00001:
+					var travel: Vector3 = hit.position - item.position
+					var elapsed := clampf(travel.dot(hit.normal) / normal_speed, 0.0, delta)
+					remaining = delta - elapsed
+					next.y = item.position.y + elapsed * (initial_y - 0.5 * CASING_GRAVITY * elapsed)
+					item.velocity.y = initial_y - CASING_GRAVITY * elapsed
 			item.velocity = item.velocity.bounce(hit.normal) * 0.26
 			# Only a supporting face can settle the shell. Side impacts
 			# deflect it even when two walls are reached in rapid succession.
@@ -586,11 +596,10 @@ func _advance(item: Fleck, delta: float) -> void:
 	item.position = next
 	if item.bounce >= 2:
 		item.rotation = PI * 0.5
-	elif remaining > 0.0:
-		# Only the first supporting hit can reach here. Sweep the rebound
-		# against nearby cover too, without counting its spin twice.
+	elif remaining > 0.000001 and extra_sweeps > 0:
+		# Bound extra queries at corners and avoid counting spin twice.
 		item.rotation -= item.spin * remaining
-		_advance(item, remaining)
+		_advance(item, remaining, extra_sweeps - 1)
 
 static func _after_contact(delta: float, initial_y: float, height: float) -> float:
 	var impact_speed := sqrt(maxf(0.0, initial_y * initial_y + 2.0 * CASING_GRAVITY * height))
