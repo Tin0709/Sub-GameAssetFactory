@@ -39,17 +39,19 @@ func setup(view: Node3D, halls: Array, bounds: AABB, materials: Array[ShaderMate
 		return
 	_materials = materials
 	_surface = MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(bounds.size.x, bounds.size.z)
+	# An actor standing just behind the masonry projects beyond the
+	# ground outline. A low, closed rim seals that strip as well.
+	var plane := BoxMesh.new()
+	plane.size = Vector3(bounds.size.x, 1.08, bounds.size.z)
 	_surface.mesh = plane
 	_surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_surface.position = bounds.get_center()
-	_surface.position.y = bounds.position.y + .055
+	_surface.position.y = bounds.position.y + .54
 	_surface.extra_cull_margin = 7.
 	_material = ShaderMaterial.new()
 	_material.shader = Cover
 	_material.set_shader_parameter("atlas", materials[0].get_shader_parameter("atlas"))
-	_material.set_shader_parameter("extent", plane.size)
+	_material.set_shader_parameter("extent", Vector2(plane.size.x, plane.size.z))
 	_material.set_shader_parameter("tile", tile)
 	_surface.material_override = _material
 	_surface.hide()

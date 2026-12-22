@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert, specular_disabled;
+render_mode cull_back, diffuse_lambert, specular_disabled;
 
 // An exterior cut must not turn the hidden building into an open floor.
 // Draw a sealed section using the existing stone atlas and retain depth
@@ -8,15 +8,17 @@ uniform float coverage = 0.;
 uniform sampler2D atlas : source_color, filter_nearest_mipmap, repeat_disable;
 uniform vec4 tile;
 uniform vec2 extent;
+varying vec3 surface;
 
 void vertex() {
+	surface = VERTEX;
 	VERTEX += INV_VIEW_MATRIX[2].xyz * 6.;
 }
 
 void fragment() {
 	float threshold = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
 	if (threshold >= coverage) { discard; }
-	vec2 p = UV * extent;
+	vec2 p = surface.xz + extent * .5;
 	vec2 block = floor(p);
 	vec2 inner = min(p, extent-p);
 	float edge = min(inner.x, inner.y);
@@ -27,6 +29,9 @@ void fragment() {
 	if (edge < 1.) { tone = vec3(.49,.85,.75); }
 	if (edge >= 1. && edge < 1.25) { tone *= .42; }
 	if (edge < .25) { tone = vec3(.95,.98,.96); }
+	if (surface.y < .539) {
+		tone = vec3(.53,.62,.63) * (.68 + .32 * smoothstep(-.54,.54,surface.y));
+	}
 	ALBEDO = stone * tone;
 	EMISSION = stone * tone * .09;
 }
