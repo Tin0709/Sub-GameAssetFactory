@@ -42,6 +42,12 @@ func _run() -> void:
 		return
 	var actor: CharacterBody3D = lab.player
 	var viewer = lab.map_view
+	for code: Key in [KEY_P, KEY_V]:
+		await _key(KEY_M)
+		var stop: int = viewer.SHORTCUTS.find(String.chr(code))
+		await _key(code)
+		_check(not paused and stop >= 0 and actor.position.distance_to(viewer.LANDINGS[stop]) < 2.0, "Plant shortcut " + String.chr(code))
+		await _ticks(15)
 	for index in viewer.LANDINGS.size():
 		viewer.visit(index)
 		await _ticks(15)
