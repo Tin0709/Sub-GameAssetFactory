@@ -69,6 +69,45 @@ func _run() -> void:
 	await _ticks(4)
 	_check(mobs.health_bars.material_override != batch, "Small group cover disabled")
 	mobs.player_cover_enabled = true
+	# Exercise both sides of the zoom threshold using actual camera-space
+	# positions. A recent direct hit must agree with the damage-number layout.
+	var bars = mobs.health_bars
+	lab.camera.size = 4.5
+	await _ticks(12)
+	_check(bars.material_override == batch, "Small group lost protection at close zoom")
+	var focus = bars._owners[0]
+	var axis: Basis = lab.camera.global_basis
+	var centre: Vector3 = lab.camera.get_camera_transform() * bars.protected_player
+	for mob in mobs.get_children():
+		mob.set_physics_process(false)
+	focus.get_parent().global_position = centre + axis.z * 1.5 + axis.y * .4 - Vector3.UP * bars.BAR_HEIGHT
+	bars.mark_direct_hit(focus)
+	await _ticks(3)
+	var layout: Vector3 = bars.positions_for_damage_layout()[focus.bar_slot]
+	var shown: Vector3 = bars.to_global(bars.multimesh.get_instance_transform(bars._focused_draw_index).origin)
+	_check(layout.distance_to(shown) < .001 and (shown - centre).dot(axis.y) > .94, "Focused bar covers face or stale label layout")
+	var group_size: int = mobs.get_child_count()
+	for i in range(group_size, 40):
+		lab._spawn_zombie()
+		mobs.get_child(-1).set_physics_process(false)
+		if i % 5 == 0:
+			await _ticks(1)
+	_check(mobs.get_child_count() == 40, "Missing crowd")
+	bars.mark_direct_hit(focus)
+	for zoom in [4.5, 11.99, 12.01, 14.5, 6.5]:
+		lab.camera.size = zoom
+		await _ticks(12)
+		_check(bars._compact_bars == (zoom <= 12.), "Lost compaction")
+		_check(bars.material_override == batch, "Crowd lost protection at %s" % zoom)
+		var submitted: int = bars.multimesh.visible_instance_count
+		_check(submitted > 0 and (zoom > 4.5 or submitted < 40), "Culling")
+		_check(bars._focused_draw_index == submitted - 1, "Focused bar must be drawn last")
+		var drawn: Vector3 = bars.to_global(bars.multimesh.get_instance_transform(bars._focused_draw_index).origin)
+		_check(drawn.distance_to(bars.positions_for_damage_layout()[focus.bar_slot]) < .001, "Reordered focus")
+	mobs.player_cover_enabled = false
+	await _ticks(4)
+	_check(bars.material_override != batch, "Close cover off")
+	mobs.player_cover_enabled = true
 	await _key(KEY_F7)
 	await _ticks(6)
 	_check(batch.get_shader_parameter("protected_player") == Vector3.ZERO, "Arena bar leak")
