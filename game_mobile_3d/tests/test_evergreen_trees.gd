@@ -47,7 +47,7 @@ func _run() -> void:
 	lab.travel(Vector3(347,15,1198))
 	await _ticks(3)
 	_check(trees.fades.get(pine, 0.) == 1., "No release hysteresis")
-	await _ticks(8)
+	await _ticks(11)
 	var mid: float = trees.fades.get(pine, 0.)
 	_check(mid > 0. and mid < 1., "Missing soft release")
 	lab.travel(Vector3(348,15,1193))
@@ -56,6 +56,27 @@ func _run() -> void:
 	lab.travel(Vector3(347,15,1198))
 	await _settle()
 	_check(not trees.fades.has(pine) and trees.fades.get(neighbour, 0.) == 1., "Passing next tree")
+	# The tall spruce straddles four strips of foliage in projection.
+	# A short gap in its leaves must not restore the crown mid-run.
+	lab.travel(Vector3(348,15,1193))
+	await _settle()
+	var tall := _owner(Vector3i(363,15,1218))
+	_check(tall > 0 and _owner(Vector3i(357,32,1216)) == tall, "Detached spruce tip")
+	var actor = lab.player
+	actor.scripted_input = true
+	actor.requested_run = true
+	var restored := false
+	var switched := false
+	for j in 210:
+		actor.requested_direction = Vector2.DOWN if j < 96 else (Vector2.UP if j < 192 else Vector2.ZERO)
+		await physics_frame
+		await process_frame
+		if trees.fades.get(tall, 0.) < .999:
+			restored = true
+		if not trees.fades.has(pine) and trees.fades.get(neighbour, 0.) == 1.:
+			switched = true
+	actor.scripted_input = false
+	_check(switched and not restored and trees.fades.has(pine), "Moving, turning and running back")
 	await _key(KEY_F4)
 	await _ticks(5)
 	_check(trees.fades.is_empty() and not trees._showing, "Free flight")

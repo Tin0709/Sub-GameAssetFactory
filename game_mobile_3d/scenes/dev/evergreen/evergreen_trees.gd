@@ -4,7 +4,7 @@
 extends RefCounted
 
 const SIZE := 256
-const HOLD := .16
+const HOLD := .18
 const HIDE := .13
 const RETURN := .28
 
