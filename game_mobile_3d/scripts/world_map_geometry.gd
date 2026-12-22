@@ -1379,8 +1379,8 @@ func cutaway_visibility(feet: Vector3, camera: Camera3D, lead := Vector3.ZERO) -
 	if covered < REVEAL_SHOULDER_OFFSETS.size() and axis.y > .01 and not roof_regions.is_empty():
 		if _jamb_blocks_legs(feet, camera, axis, side):
 			return 1.
-		# Start the same fade before the wall returns on a fast reversal.
-		if lead.length_squared() > .0001 and _jamb_blocks_legs(feet + lead, camera, axis, side):
+		# Include one physics tick for rounding the blend up to whole frames.
+		if lead.length_squared() > .0001 and _jamb_blocks_legs(feet + lead * 1.15, camera, axis, side):
 			return 1.
 	# Under a leaf roof a tall sill can cover the entire lower body even
 	# when chest and eye rays clear it. Ignore low steps and open ground.
