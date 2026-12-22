@@ -13,7 +13,7 @@ const MAP_SIZE := Vector2(2848, 2743)
 const TILE_SIZE := 32
 const LOAD_RADIUS := 178.0
 const KEEP_RADIUS := 212.0
-const SHORTCUTS := "1234567890IPVN"
+const SHORTCUTS := "1234567890IPVNB"
 const SKY := Color(0.76, 0.855, 0.925)
 # MC camera position (including eye height), yaw and pitch in degrees.
 const STOPS := [
@@ -31,6 +31,7 @@ const STOPS := [
 	["Bãi hoa Pinebrook", Vector3(255.5, 18, 1101.5), 144.46, 36.0],
 	["Vườn tulip", Vector3(1526.5, 18, 1299.5), 144.46, 36.0],
 	["Garage Oakwood", Vector3(1548.5, 13., 36.5), 180., 15.],
+	["Nhà hai tầng", Vector3(1505.5, 12.7, 32.5), 180., 8.],
 ]
 
 # Walkable surfaces, distinct from the aerial tour's camera positions.
@@ -39,7 +40,7 @@ const LANDINGS := [
 	Vector3(1015, 10, 20), Vector3(261, 12, 1129), Vector3(1864, 11, 1004),
 	Vector3(1267, 10, 732), Vector3(1360, 10, 1736), Vector3(773, 10, 1541),
 	Vector3(755, 68, -242), Vector3(1573, 10, 19),
-	Vector3(250, 11, 1094), Vector3(1521, 11, 1292), Vector3(1548, 10, 30),
+	Vector3(250, 11, 1094), Vector3(1521, 11, 1292), Vector3(1548, 10, 30), Vector3(1505, 11, 32),
 ]
 var playing := true
 var reveal := 0.0
@@ -448,6 +449,12 @@ func _physics_process(delta: float) -> void:
 	_lamps.follow(host, visible and playing, _lamp_energy, delta)
 
 
+# During a storey change the two floors share one fade. The sky,
+# contact shadows and foliage must not flash back to outdoor settings.
+func indoor_weight() -> float:
+	return minf(1., _openings._roof_weight + _openings._outgoing_weight)
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		if _cue.weight > 0.:
@@ -455,7 +462,7 @@ func _process(delta: float) -> void:
 		return
 	_openings.update_cutaway(host.player.global_position, host.camera.global_position, playing,
 			1.0, delta, not host.player.is_on_floor(), host.camera.global_basis.z)
-	var outdoors := maxf(_openings._roof_weight, _openings._outgoing_weight) < .999
+	var outdoors := indoor_weight() < .999
 	var enabled := _cue.update_view(host, _live, playing and outdoors)
 	_materials[0].set_shader_parameter("canopy_cue", enabled)
 	_materials[2].set_shader_parameter("canopy_cue", enabled)
@@ -479,7 +486,7 @@ func _process(delta: float) -> void:
 	var axis := sun.global_basis.z
 	if playing and host.climate:
 		var face_light := Vector3(.18, .20, .23).lerp(Vector3(.16, .19, .22), clouds)
-		var exterior := 1. - maxf(_openings._roof_weight, _openings._outgoing_weight)
+		var exterior := 1. - indoor_weight()
 		var lamp: OmniLight3D = host.showcase._player_light
 		var pool := Vector3.ZERO
 		if lamp and lamp.visible:
@@ -583,7 +590,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_switch_camera()
 			KEY_M:
 				toggle_map()
-			KEY_I, KEY_P, KEY_V, KEY_N:
+			KEY_I, KEY_P, KEY_V, KEY_N, KEY_B:
 				if playing and not _map_panel.visible:
 					return
 				visit(SHORTCUTS.find(String.chr(event.keycode)))
@@ -666,7 +673,7 @@ func _setup_hud() -> void:
 	var controls := PanelContainer.new()
 	_style_box(controls, 14)
 	_badges.add_child(controls)
-	controls.add_child(_label("F4   Nhân vật     ·     M   Bản đồ     ·     0–9, I, P, V, N   Điểm đến     ·     WASD   Bay     ·     Q / E   Hạ / nâng     ·     Giữ chuột phải   Xoay     ·     Shift   Nhanh     ·     H   Ẩn", 14, Color("#e2eeeb")))
+	controls.add_child(_label("F4   Nhân vật     ·     M   Bản đồ     ·     0–9, I, P, V, N, B   Điểm đến     ·     WASD   Bay     ·     Q / E   Hạ / nâng     ·     Giữ chuột phải   Xoay     ·     Shift   Nhanh     ·     H   Ẩn", 14, Color("#e2eeeb")))
 	controls.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	controls.position.y -= 16
 	_hud.add_child(_map_panel)
@@ -682,7 +689,7 @@ func _setup_hud() -> void:
 	row.add_child(_overview)
 	var stops := VBoxContainer.new()
 	stops.custom_minimum_size.x = 225
-	stops.add_theme_constant_override("separation", 5)
+	stops.add_theme_constant_override("separation", 2)
 	row.add_child(stops)
 	stops.add_child(_label("EVERGREEN", 24, Color("#abefca")))
 	stops.add_child(_label("Chọn điểm trên bản đồ hoặc\nđến một địa danh bên dưới.", 15, Color.WHITE))
@@ -702,15 +709,22 @@ func _setup_hud() -> void:
 	_map_panel.visibility_changed.connect(_sync_mode)
 
 
+# Separate stops that would overlap at this map scale. Hit testing
+# uses the very same marker centres, including the offset markers.
+const MARKER_OFFSETS := {"P": Vector2(-16, -18), "B": Vector2(-19, 13), "I": Vector2(14, -18), "N": Vector2(9, 16)}
+
+
+func _marker(index: int) -> Vector2:
+	var p: Vector3 = LANDINGS[index] if playing else STOPS[index][1]
+	var pos := (Vector2(p.x, p.z) - MAP_MIN) / MAP_SIZE * _overview.size
+	return pos + Vector2(MARKER_OFFSETS.get(SHORTCUTS[index], Vector2.ZERO))
+
+
 func _draw_markers() -> void:
 	for i in range(STOPS.size()):
-		var p: Vector3 = LANDINGS[i] if playing else STOPS[i][1]
-		var pos := (Vector2(p.x, p.z) - MAP_MIN) / MAP_SIZE * _overview.size
-		if SHORTCUTS[i] == "P":
-			# The meadow and the farm are only eight screen pixels apart.
-			var offset := Vector2(-14, -15)
-			_overview.draw_line(pos, pos + offset, Color("#abefca"), 1.5)
-			pos += offset
+		var pos := _marker(i)
+		if SHORTCUTS[i] in MARKER_OFFSETS:
+			_overview.draw_line(pos - Vector2(MARKER_OFFSETS[SHORTCUTS[i]]), pos, Color("#abefca"), 1.5)
 		_overview.draw_circle(pos, 11, Color("#0f2228"), true, -1, true)
 		_overview.draw_string(ThemeDB.fallback_font, pos + Vector2(-5, 5), SHORTCUTS[i], HORIZONTAL_ALIGNMENT_CENTER, 10, 14, Color.WHITE)
 	var cam := Vector2(_focus().x, _focus().z)
@@ -727,8 +741,7 @@ func _map_input(event: InputEvent) -> void:
 	_map_status.text = "X %d    Y %d    Z %d" % [xz.x, height, xz.y]
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		for i in range(STOPS.size()):
-			var p: Vector3 = LANDINGS[i] if playing else STOPS[i][1]
-			if xz.distance_to(Vector2(p.x, p.z)) < 50:
+			if event.position.distance_to(_marker(i)) <= 11.:
 				visit(i)
 				return
 		if playing:

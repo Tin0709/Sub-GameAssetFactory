@@ -92,6 +92,11 @@ def floors(names, cells, size, roof):
         if size == 729 and base == 2:
             for k in (6, 5):
                 first[match(lambda b: b.endswith('_slab'))[k] & eave & ~walls] = k - base + 1
+            # Trim beneath the second storey projects across wider
+            # rooms downstairs. Follow that fascia without touching
+            # the stair block, inner partitions or oak support cores.
+            fascia = match(lambda b: b == 'pale_oak_planks')[lid - 1] & inside
+            first[fascia] = np.minimum(first[fascia], lid - base)
             first[stairs[lid]] += 1
         # Include hanging fixtures and the exterior lintels they depend on.
         # Never lower the cut as far as a cupboard inside the floor plan.

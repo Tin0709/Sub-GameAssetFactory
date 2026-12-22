@@ -7,7 +7,7 @@ func _strength() -> float:
 	var strength: float = _level.climate.sole_contact_strength
 	if not is_finite(strength):
 		return 0.
-	var room: float = _level.map_view._openings._roof_weight
+	var room: float = _level.map_view.indoor_weight()
 	var weight := maxf(room, Phase.phase_weight(_level.showcase.hour))
 	return clampf(strength, 0., .75) * lerpf(.6, 1., weight)
 

@@ -238,6 +238,7 @@ void fragment() {
 		vec3 ray = relative_pos - vec3(0., .95, 0.);
 		float depth = dot(ray, sight);
 		float alpha = 0.;
+		float room = min(1., roof_min.w + outgoing_roof_min.w);
 		if (roof_min.w > 0. && foliage < .75) {
 			vec2 weights = roof_weights(relative_pos + player_focus, face_owner, depth);
 			alpha = weights.y + weights.x * (1. - smoothstep(2.05, 3.3, length(ray - sight * depth)));
@@ -247,7 +248,6 @@ void fragment() {
 			if (foliage > .75) {
 				// A tree outside an open room must not hide its furniture.
 				// Follow the very same fade as the wall and ceiling.
-				float room = max(roof_min.w, outgoing_roof_min.w);
 				if (canopy_cue) { body *= room; }
 				if (room > 0.) {
 					body = max(body, room * smoothstep(.2, 1.2, depth)
@@ -263,7 +263,7 @@ void fragment() {
 		if (alpha > 0.) {
 			// Narrow the stippled rim once a room opens. Preserve the wider
 			// fade during entry, and the original silhouette outdoors.
-			alpha = mix(alpha, smoothstep(.18, .56, alpha), smoothstep(.7, 1., roof_min.w));
+			alpha = mix(alpha, smoothstep(.18, .56, alpha), smoothstep(.7, 1., room));
 			float rank = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
 			if (alpha > rank) { discard; }
 		}
