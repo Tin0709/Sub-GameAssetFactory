@@ -53,6 +53,15 @@ func _run() -> void:
 		await _ticks(15)
 		_check(actor.is_on_floor() and actor.position.distance_to(viewer.LANDINGS[index]) < 4,
 			"Unreachable stop %d" % index)
+	# The exposed collision shell under a house window has a false floor at
+	# y=6. Reject it, while keeping legitimate rooms on both Manor levels.
+	for hint in [Vector3(1572, 10, 39), Vector3(1573, 10, 19),
+			Vector3(2044, 21, 361), Vector3(2044, 27, 361)]:
+		_check(lab.travel(hint), "Landing rejected " + str(hint))
+		await _ticks(18)
+		_check(actor.is_on_floor() and absf(actor.position.y - hint.y) < .1 and
+				actor.position.distance_to(hint + Vector3(.5, 0, .5)) < 1.5,
+				"Landing inside terrain or wrong floor " + str(hint))
 	# One full block on Tudor Manor's stone approach.
 	lab.travel(Vector3(2015, 19, 397))
 	await _ticks(10)
