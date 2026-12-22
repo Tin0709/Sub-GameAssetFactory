@@ -17,6 +17,65 @@ func pending_voices() -> int:
 			pending += 1
 	return pending
 
+func check_step_audio() -> void:
+	lab.reset_player()
+	for tick in 8:
+		await physics_frame
+	check(lab._select_arena_layout(3), "Build stone tread for casing audio")
+	var fx = lab._rifle.fx
+	var previous_slot: int = lab._equipped_weapon
+	var previous_mode: int = fx._debris_mode
+	var contacts: Array[Vector3] = []
+	var capture := func(point, _fixture, _hull, _generation): contacts.append(point)
+	fx.casing_landed.connect(capture)
+	for slot in [lab.Weapon.COPPER, lab.Weapon.FLINT]:
+		lab._select_weapon(slot)
+		check(lab._equipped_weapon == slot, "Equip casing material fixture")
+		var family := "hull" if slot == lab.Weapon.FLINT else "brass"
+		for mode in [0, 1]:
+			for surface in ["step", "grass", "dirt", "stone"]:
+				var on_step: bool = surface == "step"
+				var hard: bool = on_step or surface == "stone"
+				var gain := -25.0 if hard else (-27.0 if surface == "dirt" else -30.0)
+				lab._select_floor_surface(lab.FLOOR_SURFACES.find("grass"))
+				lab.reset_player()
+				lab.player.global_position = Vector3(-2.8 if on_step else -0.5, 1.01, -3.4)
+				for tick in 12:
+					await physics_frame
+				check(lab.player.is_on_floor() and lab.player.global_position.y > 0.99, "Shooter stands on stone")
+				fx._debris_mode = mode
+				contacts.clear()
+				var start: int = audio._casing_next
+				key(true)
+				await physics_frame
+				key(false)
+				for tick in 6:
+					await physics_frame
+				check(contacts.is_empty() and audio._casing_next == start, "No casing cue during flight")
+				if not on_step:
+					lab._select_floor_surface(lab.FLOOR_SURFACES.find(surface))
+					check(lab._floor_surface == surface, "Change surface during flight")
+				for tick in 59:
+					await physics_frame
+				print("STEP_AUDIO ", [family, mode, surface, contacts, audio._casing_next - start])
+				check(contacts.size() == 1 and audio._casing_next == start + 1, "One cue per landing")
+				if contacts.size() != 1 or audio._casing_next != start + 1:
+					continue
+				var voice = audio._casing_voices[start % 3]
+				var expected_y := 1.035 if on_step else 0.04
+				check(absf(contacts[0].y - expected_y) < 0.01, "Shell lands on intended surface")
+				check(voice.global_position.is_equal_approx(contacts[0]), "Sound follows the first contact")
+				check(voice.stream == audio._casings[family if hard else family + "_soft"], "Material at impact")
+				check(voice.volume_db == gain, "Surface gain at impact")
+	fx.casing_landed.disconnect(capture)
+	fx._debris_mode = previous_mode
+	lab._select_floor_surface(lab.FLOOR_SURFACES.find("grass"))
+	lab.reset_player()
+	check(lab._select_arena_layout(0), "Restore open floor")
+	for tick in 8:
+		await physics_frame
+	lab._select_weapon(previous_slot)
+
 func run() -> void:
 	if AudioServer.get_driver_name() != "Dummy":
 		quit(2)
@@ -69,6 +128,7 @@ func run() -> void:
 	for i in 50:
 		await physics_frame
 	check(audio._casing_next == 0, "No delayed sound after mute")
+	await check_step_audio()
 	# A falling shooter compresses the arrival times. Count contacts rather
 	# than simultaneous mixer voices, which are intentionally limited.
 	for hz in [30, 60, 120]:
