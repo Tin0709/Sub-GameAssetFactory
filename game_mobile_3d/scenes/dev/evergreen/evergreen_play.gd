@@ -6,7 +6,8 @@ const Terrain := preload("res://scenes/dev/evergreen/evergreen_collision.gd")
 const Viewer := preload("res://scenes/dev/evergreen/evergreen_lab.gd")
 
 const Region := preload("res://scripts/roof_reveal_region.gd")
-@export var climate: Resource = preload("res://assets/graphics/biomes/forest_reference.tres")
+const Climate := preload("res://scripts/biome_graphics_profile.gd")
+@export var climate: Climate = preload("res://assets/graphics/biomes/forest_reference.tres")
 var _cloud_button: Button
 var _cloud_target := 0.
 @export var roof_reveal_regions: Array[Region] = []
@@ -46,7 +47,7 @@ func _ready() -> void:
 		map_view.set_process_unhandled_input(false)
 		map_view.set_process(false)
 		return
-	if climate and climate.get("overcast") is preload("res://scripts/biome_weather_profile.gd"):
+	if climate and climate.overcast:
 		showcase.set_lab_weather_profile(climate.overcast)
 		_cloud_target = climate.start_overcast
 	_setup_travel_controls()
@@ -85,7 +86,7 @@ func _setup_travel_controls() -> void:
 	var back := _travel_button("Về Evergreen  ·  F7", toggle_arena)
 	back.custom_minimum_size.y = 40
 	_links.add_child(back)
-	if climate and climate.get("overcast") != null:
+	if climate and climate.overcast:
 		_cloud_button = _travel_button("", toggle_clouds)
 		_cloud_button.custom_minimum_size = Vector2(156, 40)
 		_links.add_child(_cloud_button)
