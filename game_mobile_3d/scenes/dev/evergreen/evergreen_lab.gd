@@ -398,7 +398,9 @@ func _draw_markers() -> void:
 
 
 func _map_input(event: InputEvent) -> void:
-	var xz := (_overview.get_local_mouse_position() / _overview.size * MAP_SIZE).clamp(Vector2.ZERO, MAP_SIZE - Vector2.ONE)
+	if not event is InputEventMouse:
+		return
+	var xz := ((event as InputEventMouse).position / _overview.size * MAP_SIZE).clamp(Vector2.ZERO, MAP_SIZE - Vector2.ONE)
 	var height := roundi(_ground.get_pixelv(Vector2i(xz)).r * 255.0) - 16
 	xz += MAP_MIN
 	_map_status.text = "X %d    Y %d    Z %d" % [xz.x, height, xz.y]
