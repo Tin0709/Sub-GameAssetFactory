@@ -148,6 +148,10 @@ void light(){
 #endif
 		float gain = gaf_opening_gain(LIGHT_IS_DIRECTIONAL, shadow_attenuation * cloud);
 		vec3 diffuse_color = LIGHT_COLOR * gain;
+		if (tinted_grass && gaf_turf_shade_key.w > 0.0) {
+			diffuse_color *= gaf_turf_shade_scale(LIGHT_IS_DIRECTIONAL, LIGHT, INV_VIEW_MATRIX,
+				shadow_attenuation, ALBEDO, diffuse_color);
+		}
 		float turf_sun = gaf_turf_sun_weight(LIGHT_IS_DIRECTIONAL, LIGHT, INV_VIEW_MATRIX, shadow_attenuation * cloud);
 		if (tinted_grass && turf_sun > 0.0) {
 			diffuse_color *= gaf_diffuse_chroma_scale(ALBEDO, diffuse_color,

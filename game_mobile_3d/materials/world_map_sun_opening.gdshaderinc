@@ -12,6 +12,18 @@ global uniform sampler2D gaf_grass_terrace_shadow_field : filter_nearest, repeat
 global uniform vec4 gaf_near_wall_fill;
 global uniform sampler2D gaf_near_wall_field : filter_linear, repeat_disable;
 global uniform vec4 gaf_turf_sun_chroma;
+global uniform vec4 gaf_turf_shade_key;
+
+// Rebalance only the residual directional diffuse term under geometric
+// shadows. Cloud transmission alone must never classify sunlit turf as shade.
+vec3 gaf_turf_shade_scale(bool directional, vec3 light_dir, mat4 inv_view,
+		float visibility, vec3 albedo, vec3 incident) {
+	if (!directional || gaf_turf_shade_key.w <= 0.0 || visibility >= .63 ||
+			dot(mat3(inv_view) * light_dir, gaf_turf_shade_key.xyz) < .9999 ||
+			distance(inv_view[3].xyz, gaf_point_kernel_camera) > .005) return vec3(1.0);
+	float amount = gaf_turf_shade_key.w * (1.0 - smoothstep(.23, .63, visibility));
+	return gaf_diffuse_chroma_scale(albedo, incident, vec3(.48, 1.0, 2.6), amount);
+}
 global uniform vec2 gaf_turf_sun_blue;
 // Ground and blade red ratios, then the corresponding diffuse key boosts.
 global uniform vec4 gaf_turf_sun_lobe;

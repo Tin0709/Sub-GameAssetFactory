@@ -413,9 +413,11 @@ void light() {
 		}
 #endif
 #if defined(GAF_WORLD_SPATIAL_TERRAIN) || defined(GAF_WORLD_FLAT_TURF)
-		if (gaf_turf_sun_chroma.w > 0.0 && use_source_terrain && surface_top > 0.998 &&
+		if ((gaf_turf_sun_chroma.w > 0.0 || gaf_turf_shade_key.w > 0.0) && use_source_terrain && surface_top > 0.998 &&
 				(ground_grade == 1 || ground_grade == 2) &&
 				ALBEDO.g > ALBEDO.r * 1.22 && ALBEDO.g > ALBEDO.b * 1.35) {
+			diffuse_incident *= gaf_turf_shade_scale(LIGHT_IS_DIRECTIONAL, LIGHT, INV_VIEW_MATRIX,
+				shadow_attenuation, ALBEDO, incident);
 			float tint = gaf_turf_sun_weight(LIGHT_IS_DIRECTIONAL, LIGHT, INV_VIEW_MATRIX, shadow_attenuation * cloud_transmission);
 			if (tint > 0.0) {
 				diffuse_incident *= gaf_diffuse_chroma_scale(ALBEDO, incident,

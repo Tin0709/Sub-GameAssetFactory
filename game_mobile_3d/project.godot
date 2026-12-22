@@ -223,6 +223,10 @@ gaf_stone_sunset_beam={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+gaf_turf_shade_key={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 gaf_turf_sun_chroma={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
