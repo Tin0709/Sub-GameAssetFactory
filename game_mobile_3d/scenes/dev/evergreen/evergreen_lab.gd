@@ -82,6 +82,7 @@ var _section_columns: Texture2D
 var _original_columns: Texture2D
 var _district: Array[FloorPlan.Region] = []
 var _expanded: Array[FloorPlan.Region] = []
+var facade := preload("res://scenes/dev/evergreen/evergreen_facade.gd").new()
 var _halls: Array[FloorPlan.Region] = []
 var tidy_rooms := true:
 	set(value):
@@ -219,6 +220,7 @@ func _open_archive() -> bool:
 	_section_columns = plans.load_halls(_root.path_join("halls.evr"), _district,
 			_section_columns if _section_columns else _original_columns, _expanded, _halls)
 	_bind_sections()
+	facade.setup(self, _halls, host.hall_obstruction, _materials, _root.path_join("uv.txt"))
 	for room in _district:
 		if room is FloorPlan and room.cap_mesh:
 			_cap_for(room, room.cap_mesh)
@@ -565,6 +567,7 @@ func _draw_sections() -> bool:
 
 func _process(delta: float) -> void:
 	trees.update(host.player.global_position, host.camera, visible and playing, delta, host.player.velocity)
+	facade.update(host.player.global_position, host.camera, visible and playing and tidy_rooms, delta)
 	if not visible:
 		if _cue.weight > 0.:
 			_cue.update_view(host, _live, false)

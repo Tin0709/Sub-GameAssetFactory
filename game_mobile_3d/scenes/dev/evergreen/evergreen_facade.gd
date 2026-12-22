@@ -1,0 +1,98 @@
+extends RefCounted
+## A hall outside the player. Independent of floor contact, light, audio
+## and door detection. Only active for a surveyed orthographic obstruction.
+const Cover := preload("res://scenes/dev/evergreen/evergreen_facade.gdshader")
+var _materials: Array[ShaderMaterial]
+var _shell := AABB()
+var _mass := AABB()
+var _surface: MeshInstance3D
+var _material: ShaderMaterial
+var _linger := 0.
+var _blend := 0.
+var _previous := Vector3.INF
+var weight := 0.
+
+
+func setup(view: Node3D, halls: Array, bounds: AABB, materials: Array[ShaderMaterial], path: String) -> void:
+	if not bounds.has_volume() or not FileAccess.file_exists(path):
+		return
+	for hall in halls:
+		var envelope: AABB = hall.interior.merge(hall.cover)
+		if envelope.encloses(bounds):
+			_shell = envelope
+			_mass = bounds
+			break
+	if not _mass.has_volume():
+		return
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file:
+		return
+	var tile := Vector4.ZERO
+	while not file.eof_reached():
+		var row := file.get_line().split(" ", false)
+		if row.size() == 5 and row[4] == "minecraft:block/stone":
+			tile = Vector4(float(row[0]), float(row[1]), float(row[2]), float(row[3]))
+			break
+	if tile.z <= 0. or tile.w <= 0.:
+		return
+	_materials = materials
+	_surface = MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(bounds.size.x, bounds.size.z)
+	_surface.mesh = plane
+	_surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_surface.position = bounds.get_center()
+	_surface.position.y = bounds.position.y + .055
+	_surface.extra_cull_margin = 7.
+	_material = ShaderMaterial.new()
+	_material.shader = Cover
+	_material.set_shader_parameter("atlas", materials[0].get_shader_parameter("atlas"))
+	_material.set_shader_parameter("extent", plane.size)
+	_material.set_shader_parameter("tile", tile)
+	_surface.material_override = _material
+	_surface.hide()
+	view.add_child(_surface)
+	for mat in materials:
+		mat.set_shader_parameter("hall_lower", _shell.position)
+		mat.set_shader_parameter("hall_upper", _shell.end)
+
+
+func _blocks(feet: Vector3, basis: Basis) -> bool:
+	var toward := basis.z
+	var face := feet + Vector3.UP * 1.6
+	var chest := feet + Vector3.UP * .9
+	if _mass.has_point(chest) or feet.y >= _mass.end.y:
+		return false
+	# Centred rays decide. A grazing corner needs both a shoulder and a
+	# lower-body sample to avoid hiding the building on a near miss.
+	if _mass.intersects_ray(face, toward) != null or _mass.intersects_ray(chest, toward) != null:
+		return true
+	var shoulder := basis.x * .29
+	return _mass.intersects_ray(feet + Vector3.UP * .42, toward) != null and (
+			_mass.intersects_ray(chest + shoulder, toward) != null or
+			_mass.intersects_ray(chest - shoulder, toward) != null)
+
+
+func update(feet: Vector3, camera: Camera3D, active: bool, delta: float) -> void:
+	if not _surface:
+		return
+	active = active and camera.projection == Camera3D.PROJECTION_ORTHOGONAL and (
+			_mass.grow(32.).has_point(feet)) and not _mass.has_point(feet + Vector3.UP * .9)
+	if not active or feet.distance_squared_to(_previous) > 9.:
+		_linger = 0.
+		_blend = 0.
+	_previous = feet
+	if active and _blocks(feet, camera.global_basis):
+		_linger = .15
+	else:
+		_linger = maxf(0., _linger - delta)
+	var hit := _linger > 0.
+	_blend = move_toward(_blend, 1. if hit else 0., delta / (.16 if hit else .3))
+	var amount := smoothstep(0., 1., _blend)
+	if amount == weight:
+		return
+	weight = amount
+	_surface.visible = weight > 0.
+	_material.set_shader_parameter("coverage", weight)
+	for mat in _materials:
+		mat.set_shader_parameter("hall_fade", weight)

@@ -42,6 +42,9 @@ uniform bool high_foreground = false;
 uniform vec4 combat_bounds = vec4(0.);
 uniform vec4 combat_diagonals = vec4(0.);
 uniform bool indoor_focus = true;
+uniform vec3 hall_lower;
+uniform vec3 hall_upper;
+uniform float hall_fade = 0.;
 uniform bool tidy_sections = false;
 
 // Read only the active plan near the avatar. Keep wall tops and sides
@@ -313,10 +316,13 @@ void fragment() {
 		vec3 ray = relative_pos - vec3(0., .95, 0.);
 		float depth = dot(ray, sight);
 		float alpha = 0.;
+		if (hall_fade > 0. && all(greaterThanEqual(face_owner, hall_lower)) && all(lessThan(face_owner, hall_upper))) {
+			alpha = hall_fade;
+		}
 		float room = min(1., roof_min.w + outgoing_roof_min.w);
 		if (roof_min.w > 0. && (foliage < .75 || cut_vines)) {
 			vec2 weights = roof_weights(relative_pos + player_focus, face_owner, depth);
-			alpha = weights.y + weights.x * (1. - smoothstep(2.05, 3.3, length(ray - sight * depth)));
+			alpha = max(alpha, weights.y + weights.x * (1. - smoothstep(2.05, 3.3, length(ray - sight * depth))));
 		}
 		float local_cut = 0.;
 		if (depth > -.5 && relative_pos.y > .1) {
