@@ -37,9 +37,13 @@ var _drop_pose: Transform3D
 const DROP_CLEARANCE := 0.09
 var _drop_center: Vector3
 var _drop_axis: Vector3
+var _carrier: CharacterBody3D
+var _carry_velocity := Vector3.ZERO
+const CARRY_DRAG := 9.0
 var _drop_bounds: Array[AABB] = []
 
 func setup(actor: Node, mount: MeshInstance3D, index: int) -> void:
+	_carrier = actor
 	_mount = mount
 	_presenter = actor.render_presenter
 	_index = index
@@ -107,6 +111,7 @@ func clear() -> void:
 	_held_phase = -1.0
 	_phase = 0.0
 	_drop_age = -1.0
+	_carry_velocity = Vector3.ZERO
 	set_process(false)
 
 func set_arena_bounds(bounds: Array[AABB]) -> void:
@@ -141,6 +146,12 @@ func _resolve_release() -> void:
 
 func _advance_drop(delta: float) -> void:
 	var next := _drop_center + _drop_axis * (1.45 * delta)
+	# Integrate the inherited horizontal motion independently of the spin.
+	# Exponential drag keeps the total drift bounded across render rates.
+	if _carry_velocity != Vector3.ZERO:
+		var decay := exp(-CARRY_DRAG * delta)
+		next += _carry_velocity * ((1.0 - decay) / CARRY_DRAG)
+		_carry_velocity *= decay
 	var speed := _fall_speed
 	_fall_speed += 20.0 * delta
 	next.y = _drop_center.y - delta * (speed + 10.0 * delta)
@@ -181,6 +192,7 @@ func _advance_drop(delta: float) -> void:
 			_fall_speed = 0.0
 		else:
 			next[side] = edge
+			_carry_velocity[side] = 0.0
 	_drop_center = next
 	_drop_center.y = maxf(DROP_CLEARANCE, _drop_center.y)
 	_drop_age += delta
@@ -236,6 +248,9 @@ func _process(delta: float) -> void:
 				drop_delta = 0.0
 			_drop_center = _drop_pose * _parts.pivot
 			_drop_axis = _drop_pose.basis.x.normalized()
+			if _held_phase >= START:
+				# Snapshot actual travel once. A blocked runner should drop in place.
+				_carry_velocity = _carrier.get_real_velocity().slide(Vector3.UP).limit_length(7.0)
 			_resolve_release()
 			_fall_speed = 1.45
 			_drop_age = 0.0

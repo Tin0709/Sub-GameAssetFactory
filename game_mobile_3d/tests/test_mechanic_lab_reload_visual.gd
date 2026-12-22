@@ -51,7 +51,7 @@ func exercise(slot: int, running: bool, airborne := false) -> void:
 			var grip: Vector3 = player.render_presenter.display_world[v._hand].origin
 			var center: Vector3 = v._old.global_transform * v._parts.pivot
 			check(player.global_position.y > 1.0, label + " releases in midair")
-			check(center.distance_to(grip) < 0.10 + 10.0 * v._drop_age,
+			check(center.distance_to(grip) < 0.10 + 4.0 * v._drop_age,
 				label + " release stays near the displayed grip for elapsed fall time")
 		if slot == lab.Weapon.SLATE and tick == 10:
 			var age: float = r.reload_time
@@ -90,6 +90,24 @@ func check_drop_path() -> void:
 	var v = lab.player.rifle.reload_visual
 	var source: Transform3D = v._presenter.display_meshes[v._index]
 	for hz in [30, 60, 120]:
+		# Carry parallel to the floor, first in free space and then into
+		# the right face of the step. Tangential ejection must survive.
+		for at_wall in [false, true]:
+			v.clear()
+			check(v._carry_velocity == Vector3.ZERO, "clear releases magazine momentum")
+			v._drop_center = Vector3(0.0, 0.8, -3.0 if at_wall else 0.0)
+			v._drop_age = 0.0
+			v._fall_speed = 1.45
+			v._drop_axis = Vector3.BACK
+			v._carry_velocity = Vector3.LEFT * 7.0
+			for frame in roundi(hz * 0.1):
+				v._advance_drop(1.0 / hz)
+			var expected_x := -0.21 if at_wall else -7.0 * (1.0 - exp(-0.9)) / 9.0
+			var expected_z := -2.855 if at_wall else 0.145
+			check(v._drop_center.distance_to(Vector3(expected_x, 0.555, expected_z)) < 0.002,
+				"magazine carry at %d Hz wall=%s" % [hz, at_wall])
+			if at_wall:
+				check(v._carry_velocity.x == 0.0, "wall absorbs inward momentum")
 		for sample in [
 			[Vector3(-2, 1.7, -3), Vector3.RIGHT, Vector3(-1.565, 1.09, -3)],
 			# Leave the top after 0.225 s. Only the last 75 ms are free fall.
