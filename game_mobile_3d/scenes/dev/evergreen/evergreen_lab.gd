@@ -47,14 +47,16 @@ class LoadJob:
 	var batches: Array
 	var groups: Array
 	var canopy: PackedFloat32Array
+	var fixtures: Array[Vector4] = []
 	func decode(reader: RefCounted, path: String, key: Vector2i, layout: RefCounted, leaves: Dictionary) -> void:
-		batches = reader.read_tile(path)
+		batches = reader.read_tile(path, fixtures)
 		if not batches.is_empty():
 			canopy = Canopy.heights(batches[0], leaves)
 		if layout and not batches.is_empty():
 			groups = layout.extract(batches[0], key)
 
 var _root: String
+var _lamps := preload("res://scenes/dev/evergreen/evergreen_lights.gd").new()
 var _openings := WorldGeometry.new()
 var _cue := Canopy.new()
 var _grass := Grass.new()
@@ -92,6 +94,8 @@ func _ready() -> void:
 	# the streamed atlas. No second copy of the terrain is built.
 	_openings.roof_regions = host.roof_reveal_regions
 	add_child(_openings)
+	add_child(_lamps)
+	_lamps.setup(host)
 	add_child(_hud)
 	if not _open_archive():
 		var message := "Không mở được dữ liệu Evergreen. Kiểm tra thư mục\n" + _root
@@ -276,6 +280,7 @@ func _schedule() -> void:
 	for key: Vector2i in _live.keys():
 		if _distance_sq(key) > (90.0 * 90.0 if playing else KEEP_RADIUS * KEEP_RADIUS):
 			_live[key].queue_free()
+			_lamps.retire(key)
 			_live.erase(key)
 	for z in range(maxi(-14, center.y - 6), mini(72, center.y + 7)):
 		for x in range(maxi(-12, center.x - 6), mini(77, center.x + 7)):
@@ -303,6 +308,7 @@ func _stream() -> void:
 			push_error("Evergreen tile missing or damaged %s" % key)
 		else:
 			_attach(key, job.batches, job.groups, job.canopy)
+			_lamps.register(key, job.fixtures)
 		if Time.get_ticks_usec() >= limit:
 			break
 	while _jobs.size() < 8 and not _pending.is_empty():
@@ -347,6 +353,7 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	if not visible:
+		_lamps.follow(host, false, Vector2.ZERO, delta)
 		if _cue.weight > 0.:
 			_cue.update_view(host, _live, false)
 		return
@@ -359,8 +366,8 @@ func _process(delta: float) -> void:
 	var hour: float = host.showcase.hour
 	var daylight := smoothstep(5., 8., hour) * (1. - smoothstep(16.5, 19.5, hour))
 	var clouds: float = host.showcase.weather_weight()
-	_materials[2].set_shader_parameter("lamp_energy", Vector2(1. + .4 * daylight,
-			1. - daylight * (1. - .18 * clouds)))
+	var energy := Vector2(1. + .4 * daylight, 1. - daylight * (1. - .18 * clouds))
+	_materials[2].set_shader_parameter("lamp_energy", energy)
 	for mat in _materials:
 		mat.set_shader_parameter("follow_player", playing)
 		if playing:
