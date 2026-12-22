@@ -43,6 +43,8 @@ func run() -> void:
 	player = lab.player
 	rig = player.skeleton
 	player.scripted_input = true
+	var entry: Dictionary = lab.CrossPollinator.shot_clip_entry(lab.WeaponSource.research_root())
+	player.clear_prepared_crossbow_clips()
 	var poses := {}
 	for slot in lab.FIELD_SET:
 		var label: String = lab.FIELD_SET[slot]
@@ -77,7 +79,24 @@ func run() -> void:
 			failures[label + " reload"] = player.rifle.action
 		player.requested_direction = Vector2.ZERO
 		await ticks(15, "stop")
+	var scene: Node3D = player._prepared_crossbow_clips.get(entry.path)
+	if scene == null:
+		failures["missing shared crossbow source"] = true
+	var warm = lab.Rifle.Face.new()
+	warm.setup(player)
+	if warm._expression != player.rifle.face._expression or player._prepared_crossbow_clips.get(entry.path) != scene:
+		failures["warm expression changed or consumed source"] = true
 	lab._select_weapon(lab.Weapon.CROSS_POLLINATOR)
+	if is_instance_valid(scene) or player._prepared_crossbow_clips.has(entry.path):
+		failures["source retained after crossbow import"] = true
+	var loaded = lab.Rifle.Face.new()
+	loaded.setup(player)
+	if loaded._expression.size() != warm._expression.size() or warm._expression.is_empty():
+		failures["loaded expression size"] = true
+	else:
+		for i in warm._expression.size():
+			if not warm._expression[i].is_equal_approx(loaded._expression[i]):
+				failures["loaded expression mismatch"] = i
 	lab.reset_player()
 	await ticks(30, "switch")
 	player.attack(true)

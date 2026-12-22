@@ -271,6 +271,32 @@ class ImportWorldMapTests(unittest.TestCase):
             with self.subTest(box=invalid), self.assertRaisesRegex(ValueError, "--canopy #2"):
                 importer.canopy_regions(runtime, [a, invalid])
 
+    def test_canopy_scene_combines_inline_and_file_boxes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp)
+            output = project / "assets/maps/trees"
+            scene = project / "scenes/maps/Trees.tscn"
+            config = project / "trees.json"
+            config.write_text("[[-5,4,11,1,1,1],[-6,3,10,1,1,1]]", encoding="utf-8-sig")
+            args = ["import_world_map.py", "--output", str(output), "--scene", str(scene),
+                    "--canopy", "-6", "3", "10", "1", "1", "1", "--canopy-file", str(config)]
+
+            def stage(source, directory, **kwargs):
+                directory.mkdir()
+                data = {"source_bounds": {"min": [-8, 0, 9], "max": [20, 8, 16]}, "offset": [2, -1, -10],
+                        "cells": [[-6, 3, 10, 0], [-5, 4, 11, 0]], "palette": [{"category": "leaf"}],
+                        "border": {}, "source_sha256": "fixture"}
+                return data, {"counts_by_kind": {}, "expected_terrain_faces": {"area_m2": 0}}
+
+            with patch.object(importer, "GODOT_PROJECT", project), patch.object(importer, "require_portable_biome"), \
+                    patch.object(importer, "import_source", stage), patch.object(sys, "argv", args), \
+                    patch("sys.stdout", new_callable=io.StringIO) as stdout:
+                importer.main()
+            self.assertEqual(json.loads(stdout.getvalue())["tree_canopy_regions"],
+                             [[-4, 2, 0, 1, 1, 1], [-3, 3, 1, 1, 1, 1]])
+            self.assertIn("tree_canopy_regions = Array[AABB]([AABB(-4, 2, 0, 1, 1, 1), AABB(-3, 3, 1, 1, 1, 1)])",
+                          scene.read_text(encoding="utf-8"))
+
     def test_canopy_file_rejects_invalid_input_before_publishing(self):
         source = REPO / "game_mobile_3d/assets/maps/meadow_biome_review/World Map.litematic"
         with tempfile.TemporaryDirectory() as temp:
