@@ -25,6 +25,25 @@ func _run() -> void:
 		push_error("Requires local map and verified Forest plants")
 		quit(1)
 		return
+	# The MD2 bind mesh spans two terrain units. Accessories, idle sway and
+	# the lintel clearance of the physics capsule are separate measurements.
+	for skin in [0, 4, 5, 6, 7, 8, 9, 10]:
+		lab._select_skin(skin)
+		await _ticks(2)
+		_check(lab._selected_skin == skin, "Skin " + str(skin))
+		if lab._selected_skin != skin:
+			continue
+		var meshes: Array = lab._md2_skin_visibility.keys() if skin == 0 else lab._custom_skins[skin].meshes
+		var bodies := 0
+		for mesh: MeshInstance3D in meshes:
+			if not String(mesh.name).to_lower().ends_with("body") or not mesh.is_visible_in_tree():
+				continue
+			bodies += 1
+			var size := mesh.mesh.get_aabb().size * mesh.global_basis.get_scale().abs()
+			_check(absf(size.y - 2.003417) < .006 and absf(size.x - .87466) < .002,
+					"Body scale drift %s %s" % [skin, size])
+		_check(bodies == 1, "Missing or duplicate body " + str(skin))
+	lab._select_skin(4)
 	lab.travel(Vector3(261, 12, 1097))
 	await _ticks(6)
 	for i in 360:
