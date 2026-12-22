@@ -44,10 +44,7 @@ func _behind_canopy(level: Node) -> bool:
 	var centre: Vector3 = level.presentation.player_position() + Vector3.UP
 	var axis := camera.global_basis.z
 	var end := centre + axis * ((camera.global_position - centre).dot(axis) - camera.near)
-	for box: AABB in level.geometry.tree_canopy_regions:
-		if box.has_volume() and box.is_finite() and box.grow(1.6).intersects_segment(centre, end) != null:
-			return true
-	return false
+	return level.geometry.canopy_intersects_view(centre, end)
 
 
 func sync(level: Node, strength: float, day_tone: float, clarity: float, opacity_scale: float, shape: float = 0., night: float = 0.) -> void:

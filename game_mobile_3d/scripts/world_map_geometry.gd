@@ -45,6 +45,7 @@ var _active_cutaway_chunks: Array[Dictionary] = []
 
 func build(runtime: Dictionary, batch_sparse_vegetation: bool = false, detect_spans := false) -> void:
 	_clear_geometry()
+	_index_canopies()
 	_pair_wings()
 	_palette = runtime.get("palette", [])
 	var translation: Array = runtime.get("offset", [])
@@ -438,9 +439,78 @@ func _clip_triangle(triangle: Array, height: float, keep_below: bool) -> Array:
 	return result
 
 
+# Same world-space boxes for static leaf tags and moving stencil queries.
+# Index the padded footprint so segments on a cell boundary include nearby crowns.
+const CANOPY_PAD := 1.6
+const CANOPY_CELL := 16.
+const CANOPY_CELL_LIMIT := 64
+var _canopy_cells: Dictionary[Vector2i, Array] = {}
+var _wide_canopies: Array[AABB] = []
+
+
+func _canopy_cell(p: Vector3) -> Vector2i:
+	return Vector2i(floori(p.x / CANOPY_CELL), floori(p.z / CANOPY_CELL))
+
+
+func _index_canopies() -> void:
+	_canopy_cells.clear()
+	_wide_canopies.clear()
+	if tree_canopy_regions.size() < 32:
+		return
+	for box in tree_canopy_regions:
+		if not box.has_volume() or not box.is_finite():
+			continue
+		var padded := box.grow(CANOPY_PAD)
+		var lo := _canopy_cell(padded.position)
+		var hi := _canopy_cell(padded.end)
+		if (hi.x - lo.x + 1) * (hi.y - lo.y + 1) > CANOPY_CELL_LIMIT:
+			_wide_canopies.append(box)
+			continue
+		for x in range(lo.x, hi.x + 1):
+			for z in range(lo.y, hi.y + 1):
+				var cell := Vector2i(x, z)
+				if not _canopy_cells.has(cell):
+					_canopy_cells[cell] = []
+				_canopy_cells[cell].append(box)
+
+
 func _in_tree_canopy(centre: Vector3) -> bool:
+	if not _canopy_cells.is_empty():
+		for box in _wide_canopies:
+			if box.has_point(centre):
+				return true
+		var cell := _canopy_cell(centre)
+		if not _canopy_cells.has(cell):
+			return false
+		for box: AABB in _canopy_cells[cell]:
+			if box.has_point(centre):
+				return true
+		return false
 	for box in tree_canopy_regions:
 		if box.has_volume() and box.is_finite() and box.has_point(centre):
+			return true
+	return false
+
+
+func canopy_intersects_view(centre: Vector3, eye: Vector3) -> bool:
+	if not _canopy_cells.is_empty():
+		var lo := _canopy_cell(centre.min(eye))
+		var hi := _canopy_cell(centre.max(eye))
+		# Fall back to a bounded list scan on very long overview rays.
+		if (hi.x - lo.x + 1) * (hi.y - lo.y + 1) <= CANOPY_CELL_LIMIT:
+			for box in _wide_canopies:
+				if box.grow(CANOPY_PAD).intersects_segment(centre, eye) != null:
+					return true
+			for x in range(lo.x, hi.x + 1):
+				for z in range(lo.y, hi.y + 1):
+					var cell := Vector2i(x, z)
+					if _canopy_cells.has(cell):
+						for box: AABB in _canopy_cells[cell]:
+							if box.grow(CANOPY_PAD).intersects_segment(centre, eye) != null:
+								return true
+			return false
+	for box in tree_canopy_regions:
+		if box.has_volume() and box.is_finite() and box.grow(CANOPY_PAD).intersects_segment(centre, eye) != null:
 			return true
 	return false
 
