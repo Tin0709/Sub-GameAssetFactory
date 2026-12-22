@@ -25,6 +25,7 @@ source_path_atlas_mix = 0.55
 trail_strength = 1.0
 earth_side_return = 0.84
 wall_sky_return = 0.86
+room_diffuse_return = 1.15
 grain_transmission = 0.68
 actor_shade_return = 0.92
 interior_actor_return_by_hour = SubResource("Interior")

@@ -117,6 +117,8 @@ const LINEAR_LUMA := Vector3(.2126, .7152, .0722)
 ## Directional sky fill for vertical stone and timber. Requires a map
 ## skyline height field. Zero preserves the original shading.
 @export_range(0., 1.5, .01) var wall_sky_return := 0.
+## Indirect diffuse light on opened, masked rooms. Follows the indoor actor curve.
+@export_range(0., 1.5, .01) var room_diffuse_return := 0.
 @export_range(0., 1., .01) var grain_transmission := 0.
 @export_range(0., 1.5, .01) var actor_shade_return := 0.
 ## Essential only. Recover diffuse color lost under a strong blue ambient.

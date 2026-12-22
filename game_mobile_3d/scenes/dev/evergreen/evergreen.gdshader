@@ -50,6 +50,20 @@ uniform sampler2DArray trail_tiles : source_color, filter_linear_mipmap, repeat_
 uniform bool forest_ground = false;
 uniform int furrow_layer = -2;
 varying flat float ground_code;
+#ifndef LAMP_FIELD
+instance uniform float cut_coverage = -1.;
+#endif
+uniform vec3 room_sky = vec3(0.);
+varying float interior;
+
+float floor_light(vec3 owner, vec4 low, vec4 tile, float base) {
+	if (low.w <= 0. || tile.z >= tile.x || owner.y < base - .1 || owner.y >= low.y + 1.) { return 0.; }
+	vec2 cell = floor(owner.xz - low.xz);
+	if (any(lessThan(cell, vec2(0.))) || any(greaterThanEqual(cell, -tile.zw))) { return 0.; }
+	float value = texelFetch(roof_columns, ivec2(tile.xy + cell), 0).r;
+	return low.w * step(.5, value);
+}
+
 uniform float trail_strength = 0.;
 uniform float trail_filter = 1.;
 
@@ -172,6 +186,14 @@ void vertex() {
 		}
 	}
 #ifdef TRAIL_SURFACE
+	interior = 0.;
+	if (room_sky.r > 0. && foliage < .75) {
+		// Interpolate over the edge of the window reveals, never across
+		// floors. The same two cover weights are used on the stairs.
+		interior = floor_light(face_owner, roof_min, roof_walls[0], roof_wall_floors.x);
+		interior += floor_light(face_owner, outgoing_roof_min, roof_walls[1], roof_wall_floors.y);
+		interior *= face == 1 ? 1. : (face == 0 ? .28 : .72);
+	}
 	if ((foliage > .005 && foliage < .03) || (foliage > .25 && foliage < .75)) {
 		crown_exposure = 0.;
 		if (face >= 2 && sky_bounds.z > 0. && wall_sky.y > 0. && glow == 0.) {
@@ -192,6 +214,14 @@ void fragment() {
 	vec2 sample_px = floor(px) + .5 + clamp((fract(px) - .5) / width, vec2(-.5), vec2(.5));
 #ifdef TRAIL_SURFACE
 	vec2 block_width = fwidth(face_owner.xz);
+#ifndef LAMP_FIELD
+	// Newly exposed faces share the same dither and body aperture as
+	// the original wall. Ordinary sectors leave this instance value at -1.
+	if (cut_coverage >= 0.) {
+		float rank = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
+		if (rank >= cut_coverage) { discard; }
+	}
+#endif
 #endif
 	// A sign uses adjacent glyphs in a shared bitmap without gutters.
 	if (glyph > .5) {
@@ -306,6 +336,11 @@ void fragment() {
 	}
 #ifdef LAMP_FIELD
 	EMISSION += ALBEDO * lamp_return;
+#endif
+#ifdef TRAIL_SURFACE
+	if (interior > 0.) {
+		EMISSION += wall_diffuse(ALBEDO) * room_sky * interior * (1. - glow);
+	}
 #endif
 	ROUGHNESS = 1.0;
 #endif

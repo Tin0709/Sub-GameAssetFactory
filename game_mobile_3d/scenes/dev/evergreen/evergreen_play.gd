@@ -112,13 +112,14 @@ func _capture_tuning() -> Dictionary:
 	settings.evergreen_trails = map_view._trails_enabled
 	settings.evergreen_night = _night_balance
 	settings.evergreen_wall = map_view._wall_enabled
+	settings.evergreen_room_light = map_view.room_light
 	settings.evergreen_indoor_focus = map_view.indoor_focus
 	return settings
 
 
 func _tuning_problem(values: Dictionary) -> String:
 	for key in ["evergreen_ground", "evergreen_meadow", "evergreen_trails",
-			"evergreen_night", "evergreen_wall", "evergreen_indoor_focus"]:
+			"evergreen_night", "evergreen_wall", "evergreen_indoor_focus", "evergreen_room_light"]:
 		if not values.get(key, true) is bool:
 			return "Thiết lập đồ họa Evergreen trong preset không hợp lệ."
 	return super._tuning_problem(values)
@@ -131,6 +132,7 @@ func _apply_tuning(settings: Dictionary) -> bool:
 	var values := _merged_tuning(settings)
 	map_view.set_landscape(values.evergreen_ground, values.evergreen_meadow, values.evergreen_trails)
 	map_view._wall_enabled = values.evergreen_wall
+	map_view.room_light = values.evergreen_room_light
 	map_view.indoor_focus = values.evergreen_indoor_focus
 	_set_night_balance(values.evergreen_night)
 	return true

@@ -83,6 +83,7 @@ var indoor_focus := true:
 		for mat in _materials:
 			mat.set_shader_parameter("indoor_focus", value)
 var _wall_enabled := true
+var room_light := true
 var _ground_enabled := true
 var _ground_ready := false
 var _live := {}
@@ -189,11 +190,8 @@ func _open_archive() -> bool:
 	for room in _openings.roof_regions:
 		if room is FloorPlan and room.cap_mesh:
 			var patch := MeshInstance3D.new()
-			var cover := ShaderMaterial.new()
-			cover.shader = preload("res://scenes/dev/evergreen/evergreen_caps.gdshader")
-			cover.set_shader_parameter("atlas", texture)
 			patch.mesh = room.cap_mesh
-			patch.material_override = cover
+			patch.material_override = _materials[0]
 			patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			patch.hide()
 			add_child(patch)
@@ -490,7 +488,7 @@ func _process(delta: float) -> void:
 		if cap.visible:
 			var amount: float = _openings._coverage[slot]
 			amount = lerpf(amount, smoothstep(.18, .56, amount), smoothstep(.7, 1., indoor_weight()))
-			cap.material_override.set_shader_parameter("coverage", amount)
+			cap.set_instance_shader_parameter("cut_coverage", amount)
 	var outdoors := indoor_weight() < .999
 	var enabled := _cue.update_view(host, _live, playing and outdoors)
 	_materials[0].set_shader_parameter("canopy_cue", enabled)
@@ -526,8 +524,16 @@ func _process(delta: float) -> void:
 		_outfit.apply(axis, face_light * (gain * daylight * exterior), pool * gain, host.player.global_position.y)
 	var earth := Vector4(axis.x, axis.y, axis.z, host.climate.earth_side_return if host.climate else 0.)
 	var wall: float = host.climate.wall_sky_return if _wall_enabled and host.climate else 0.
+	# Share the moving actor's sky response with the exposed room.
+	var bounce := Vector3.ZERO
+	if room_light and playing and host.climate and indoor_weight() > 0.:
+		var env: Environment = host.get_node("WorldEnvironment").environment
+		var ambient := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy
+		bounce = host.climate.interior_actor_return(hour, Vector3(ambient.r, ambient.g, ambient.b), 1.)
+		bounce *= host.climate.room_diffuse_return * Vector3(1., .89, .77)
 	var wall_light := Vector3(.30, .325, .38).lerp(Vector3(.19, .21, .24), clouds)
 	for i in [0, 2]:
+		_materials[i].set_shader_parameter("room_sky", bounce)
 		_materials[i].set_shader_parameter("wall_sky", wall_light * (wall * daylight))
 	var grain: float = host.climate.grain_transmission if host.climate and _grass.visible and _grass.planting else 0.
 	var breeze := _grass.crop_breeze() if grain > 0. else Vector3.ZERO
@@ -605,6 +611,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					_trails_enabled = not _trails_enabled
 					return
 				set_landscape(_ground_enabled, not _grass.meadow_enabled, _trails_enabled)
+			KEY_L:
+				if not event.shift_pressed or not playing or _map_panel.visible:
+					return
+				room_light = not room_light
 			KEY_F2:
 				if not event.shift_pressed or not playing or _map_panel.visible:
 					return
