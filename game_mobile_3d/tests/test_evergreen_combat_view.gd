@@ -61,6 +61,14 @@ func _run() -> void:
 	_check(lab.combat_view.bounds == Vector4.ZERO, "Stale focus on travel")
 	await _ticks(4)
 	_check(mobs.get_child_count() == 0, "Encounter retained")
+	for i in 3:
+		lab._spawn_zombie()
+		await _ticks(4)
+	_check(mobs.get_child_count() == 3 and mobs.health_bars.material_override == batch, "Small group bars")
+	mobs.player_cover_enabled = false
+	await _ticks(4)
+	_check(mobs.health_bars.material_override != batch, "Small group cover disabled")
+	mobs.player_cover_enabled = true
 	await _key(KEY_F7)
 	await _ticks(6)
 	_check(batch.get_shader_parameter("protected_player") == Vector3.ZERO, "Arena bar leak")
