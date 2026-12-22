@@ -51,6 +51,7 @@ func setup(view: Node3D, halls: Array, port: Array, bounds: AABB,
 				gate.overhead(hall.cover)
 			else:
 				gate.overhead(shell, false)
+				gate.lip = .25 if shell.size.x == 16. else 1.025
 			gate._shell = shell
 			gate.offset = Vector2(hall._offset)
 			gate.add_cover_faces(view, hall.cap_mesh, materials[0])
@@ -114,7 +115,7 @@ func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocit
 		if row != _lower[count]:
 			dirty = true
 			_lower[count] = row
-			_upper[count] = Vector4(hi.x,hi.y,hi.z,0.)
+			_upper[count] = Vector4(hi.x,hi.y,hi.z,part.lip)
 			_tiles[count] = part.offset
 		count += 1
 	if not dirty and count == _count:

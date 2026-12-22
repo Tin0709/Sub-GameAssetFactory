@@ -3,6 +3,7 @@ extends RefCounted
 ## and door detection. Only active for a surveyed orthographic obstruction.
 const Cover := preload("res://scenes/dev/evergreen/evergreen_facade.gdshader")
 const Plan := preload("res://scenes/dev/evergreen/evergreen_roof.gd")
+var lip := 0.
 var offset := Vector2(-1,-1)
 var nearby := AABB()
 var _volumes: Array[AABB] = []

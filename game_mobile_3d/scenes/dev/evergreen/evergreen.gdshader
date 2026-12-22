@@ -414,7 +414,9 @@ void fragment() {
 				vec4 lo = hall_lower[h];
 				vec4 hi = hall_upper[h];
 				if (any(lessThan(face_owner, lo.xyz)) || any(greaterThanEqual(face_owner, hi.xyz))) { continue; }
-				if (hall_tile[h].x >= 0. && face_owner.y < lo.y + 5.) {
+				if (hi.w > 0.) {
+					if (face_owner.y < lo.y + hi.w) { continue; }
+				} else if (hall_tile[h].x >= 0. && face_owner.y < lo.y + 5.) {
 					ivec2 cell = ivec2(hall_tile[h] + floor(face_owner.xz - lo.xz));
 					int bits = int(round(texelFetch(roof_columns, cell, 0).r * 255.));
 					if (bits < 128 && face_owner.y < lo.y + float((bits & 63) - 1)) { continue; }

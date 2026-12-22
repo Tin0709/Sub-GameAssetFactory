@@ -130,11 +130,26 @@ def cargo(root, names, solid, models):
                                (cells[10] == names.index('chiseled_polished_blackstone')).sum() < 8):
             raise ValueError(f'Vehicle changed at {site}')
         rec = (x, z, w, d, 10, 12, top)
-        first = np.full((d, w), 12 if site in trucks else 11)
+        first = np.full((d, w), 11)
         empty = np.zeros_like(first)
         fields = np.stack([first - 9, empty], axis=-1).astype('u1')
         faces = close_faces(rec, cells[:top], first, empty, solid, models,
                             names.index('stone'), empty, ())
+        if site in trucks:
+            # A continuous top over the axle groups keeps the truck shape
+            # legible from above. Use only the projected body of the trailer.
+            footprint = (cells[11:top] > 0).any(0)
+            footprint[[0, -1]] = False
+            faces = lining(faces, (x,z,w,d,11), footprint, models[names.index('polished_andesite')])
+        else:
+            # Keep the paint and corner marks of the bottom container. Only
+            # a low lip should remain in a one-block passage.
+            n, = struct.unpack_from('<I', faces)
+            xyz = np.frombuffer(faces, '<f4', n*3, 4).copy().reshape(-1,3)
+            if not (xyz[:, 1] == 11).all():
+                raise ValueError(f'Non-planar cargo cap at {site}')
+            xyz[:, 1] = 10.25
+            faces = faces[:4] + xyz.tobytes() + faces[4+n*12:]
         yield struct.pack('<BhhBBBBB', FREESTANDING, *rec) + fields.tobytes() + faces
 
 
