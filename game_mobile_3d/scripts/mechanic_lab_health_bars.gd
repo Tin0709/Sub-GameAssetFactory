@@ -230,8 +230,20 @@ func remove_bar(slot: int) -> void:
 		_compact_bars = false
 	set_process(last > 0)
 
+# Blue masks a bar without removing the owner, moving the slot or
+# dropping delayed damage. Zero in the arena and on every new slot.
+func set_bar_obscured(slot: int, hidden: bool) -> void:
+	if slot < 0 or slot >= _fills.size() or _fills[slot].b == float(hidden):
+		return
+	var fill := _fills[slot]
+	fill.b = float(hidden)
+	_fills[slot] = fill
+	if not _focus_only and not _compact_bars:
+		multimesh.set_instance_custom_data(_draw_slot(slot), fill)
+
+
 func set_bar_health(slot: int, health: float, delayed: float) -> void:
-	var fill := Color(health, delayed, 0.0, 1.0)
+	var fill := Color(health, delayed, _fills[slot].b, 1.0)
 	_fills[slot] = fill
 	if not _focus_only and not _compact_bars:
 		multimesh.set_instance_custom_data(_draw_slot(slot), fill)

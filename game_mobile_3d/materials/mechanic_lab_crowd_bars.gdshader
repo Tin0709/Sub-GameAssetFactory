@@ -12,6 +12,7 @@ uniform float release_cover = 0.;
 varying flat vec3 bar_data;
 
 void vertex() {
+	VERTEX *= 1. - INSTANCE_CUSTOM.b;
 	bool focused = INSTANCE_ID == focused_instance;
 	float height_scale = focused ? focused_height_scale : 1.0;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(

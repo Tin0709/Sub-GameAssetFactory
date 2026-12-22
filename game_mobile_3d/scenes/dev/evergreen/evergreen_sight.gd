@@ -105,6 +105,14 @@ func _gather(feet: Vector3) -> void:
 			_candidates.append(part)
 
 
+func behind_yard(point: Vector3) -> bool:
+	for part in _candidates:
+		if part.weight > 0. and part is Yard and part._shell.has_point(point) and (
+				part.floor_plan._inside(point.x, point.z)):
+			return true
+	return false
+
+
 func update(feet: Vector3, camera: Camera3D, active: bool, delta: float, velocity: Vector3) -> void:
 	var count := 0
 	var dirty := false

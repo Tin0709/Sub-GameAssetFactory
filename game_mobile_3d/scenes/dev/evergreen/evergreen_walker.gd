@@ -4,6 +4,25 @@ extends "res://scripts/mechanic_lab_zombie.gd"
 static var _passing: CapsuleShape3D
 var _wide: CapsuleShape3D
 var _doors: RefCounted
+var screened := false
+var _prior_shadow: GeometryInstance3D.ShadowCastingSetting
+var _prior_visible := true
+
+
+func set_screened(value: bool) -> void:
+	if value == screened:
+		return
+	screened = value
+	if value:
+		_prior_shadow = _mesh.cast_shadow
+		_prior_visible = _mesh.visible
+		if _prior_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			_mesh.hide()
+		else:
+			_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	else:
+		_mesh.cast_shadow = _prior_shadow
+		_mesh.visible = _prior_visible
 
 
 func _width(narrow: bool) -> void:

@@ -1,6 +1,9 @@
 extends "res://scripts/mechanic_lab_zombies.gd"
 
+const Walker := preload("res://scenes/dev/evergreen/evergreen_walker.gd")
 var on_map := false
+var _screening := false
+var _screen_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.UP, 1)
 var _headroom := PhysicsShapeQueryParameters3D.new()
 
 
@@ -54,6 +57,29 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 		floor_position.y = point.y
 	var original := actor_script
 	if on_map:
-		actor_script = preload("res://scenes/dev/evergreen/evergreen_walker.gd")
+		actor_script = Walker
 	super._spawn_at(point, floor_position, player, effects, base_zombie, baby, mossy)
 	actor_script = original
+
+
+# A cut exterior must not reveal an enemy through a closed wall. Test
+# only occupants of the fading house. Leave AI, targeting and physics alone.
+func screen_interiors(facade: RefCounted, feet: Vector3) -> void:
+	if get_child_count() == 0 or (not _screening and facade._count == 0):
+		return
+	_screening = false
+	_screen_ray.from = feet + Vector3.UP * 1.15
+	_screen_ray.hit_from_inside = true
+	for mob in get_children():
+		if not mob is Walker or not is_instance_valid(mob._mesh):
+			continue
+		var center: Vector3 = mob.global_position + Vector3.UP * (.55 if mob.is_baby else 1.)
+		var hide_body := false
+		if facade._count > 0 and facade.behind_yard(center):
+			_screen_ray.to = center
+			hide_body = not get_world_3d().direct_space_state.intersect_ray(_screen_ray).is_empty()
+		if hide_body or mob.screened:
+			mob.set_screened(hide_body)
+			if health_bars and is_instance_valid(mob._feedback):
+				health_bars.set_bar_obscured(mob._feedback.bar_slot, hide_body)
+		_screening = _screening or hide_body

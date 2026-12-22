@@ -582,12 +582,14 @@ func _process(delta: float) -> void:
 	trees.update(host.player.global_position, host.camera, visible and playing, delta, host.player.velocity)
 	if not visible:
 		facade.update(host.player.global_position, host.camera, false, delta, Vector3.ZERO)
+		host.get_node("Zombies").screen_interiors(facade,host.player.global_position)
 		if _cue.weight > 0.:
 			_cue.update_view(host, _live, false)
 		return
 	_openings.update_cutaway(host.player.global_position, host.camera.global_position, playing,
 			1.0, delta, not host.player.is_on_floor(), host.camera.global_basis.z)
 	facade.update(host.player.global_position, host.camera, visible and playing and tidy_rooms, delta, host.player.velocity)
+	host.get_node("Zombies").screen_interiors(facade,host.player.global_position)
 	var vines := _draw_sections()
 	for m in _materials:
 		m.set_shader_parameter("cut_vines", vines)
