@@ -27,6 +27,8 @@ def bake(root):
                       name.split(":")[-1] in ("coarse_dirt", "rooted_dirt", "farmland",
                                                "gravel", "stone", "smooth_stone", "asphalt")
                       for name in blocks])
+    overhead = avoid | np.array([name.endswith(("glass", "_wool", "_roof", "_shingles")) for name in blocks])
+    air_id = states.index("minecraft:air")
     keys = [line.split()[0] for line in (root/"tiles.tsv").read_text().splitlines()]
     locations = np.array([list(map(int, k.split("_"))) for k in keys])
     origins = (locations - locations.min(0)) * 32
@@ -51,11 +53,19 @@ def bake(root):
         if y.max()+1 > 255:
             raise ValueError("Ground height exceeds EVP1 range")
         if y.max()+2 >= len(data):
-            data = np.pad(data, ((0, 2), (0, 0), (0, 0)), constant_values=states.index("minecraft:air"))
+            data = np.pad(data, ((0, 2), (0, 0), (0, 0)), constant_values=air_id)
         target = (u+z, v+x)
         height[target] = y+1
         above = data[y+1, u, v]
         clear[target] = air[above] & air[data[y+2, u, v]]
+        # Do not grow extra blades under built roofs, decks and awnings.
+        # Branches and leaves still allow a natural forest floor.
+        for offset in range(3, 10):
+            in_bounds = y + offset < len(data)
+            if not np.any(in_bounds):
+                break
+            cells = data[np.minimum(y + offset, len(data) - 1), u, v]
+            clear[target] &= ~(in_bounds & overhead[cells])
         planted[target] = wild[above]
         exclude[target] = avoid[above]
         dry[target] = True
