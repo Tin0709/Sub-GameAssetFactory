@@ -218,10 +218,12 @@ func _bind(leaf: Leaf, terrain: Node3D) -> bool:
 
 
 func _nearest(feet: Vector3, terrain: Node3D, space: PhysicsDirectSpaceState3D) -> Leaf:
+	if _near.is_empty():
+		return null
 	var chest := feet + Vector3.UP
 	var best := 2.05
 	var candidate: Leaf
-	var origin := Vector3i(feet.floor())
+	var origin := Vector3i(floori(feet.x), roundi(feet.y), floori(feet.z))
 	for x in range(origin.x-2, origin.x+3):
 		for z in range(origin.z-2, origin.z+3):
 			var leaf: Leaf = _near.get(Vector3i(x, origin.y, z))
@@ -300,7 +302,8 @@ func _view(feet: Vector3, space: PhysicsDirectSpaceState3D, delta: float) -> voi
 func update(terrain: Node3D, feet: Vector3, delta: float) -> void:
 	var space := terrain.get_world_3d().direct_space_state
 	_warning = maxf(0., _warning-delta)
-	for leaf in _moving.duplicate():
+	for i in range(_moving.size()-1, -1, -1):
+		var leaf := _moving[i]
 		if leaf.center.distance_squared_to(feet) > 400. or not is_instance_valid(leaf.ends[0]) or not is_instance_valid(leaf.ends[1]):
 			leaf.restore()
 			_moving.erase(leaf)
