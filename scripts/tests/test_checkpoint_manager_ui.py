@@ -499,9 +499,10 @@ class DesktopTests(unittest.TestCase):
         ) as launch:
             WebWindow._dispatch(Mock(app=self.app), {'action': 'evergreen-lab'})
             launch.assert_called_once()
-            self.app.evergreen_lab_button.invoke()
+            with patch.object(self.app.notifications, 'show') as notice:
+                self.app.evergreen_lab_button.invoke()
+                notice.assert_called_once()
             launch.assert_called_once()
-            self.assertTrue(self.app.notifications.show)
             self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/evergreen/EvergreenLab.tscn')
             self.assertIs(self.app.evergreen_lab_process, lab)
 
