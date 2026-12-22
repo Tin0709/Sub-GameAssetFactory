@@ -15,7 +15,7 @@ const MAP_SIZE := Vector2(2848, 2743)
 const TILE_SIZE := 32
 const LOAD_RADIUS := 178.0
 const KEEP_RADIUS := 212.0
-const SHORTCUTS := "1234567890IPVNBJU"
+const SHORTCUTS := "1234567890IPVNBJUX"
 const SKY := Color(0.76, 0.855, 0.925)
 # MC camera position (including eye height), yaw and pitch in degrees.
 const STOPS := [
@@ -36,6 +36,7 @@ const STOPS := [
 	["Nhà hai tầng", Vector3(1505.5, 12.7, 32.5), 180., 8.],
 	["Cầu thang Tudor", Vector3(2049.5, 22.6, 339.5), 180., 8.],
 	["Sân Tây Tudor", Vector3(2030.5, 22.6, 322.5), 90., 6.],
+	["Rừng Pinebrook", Vector3(360.5, 31, 1209.5), 143.13, 36.87],
 ]
 
 # Walkable surfaces, distinct from the aerial tour's camera positions.
@@ -44,7 +45,7 @@ const LANDINGS := [
 	Vector3(1015, 10, 20), Vector3(261, 12, 1129), Vector3(1864, 11, 1004),
 	Vector3(1267, 10, 732), Vector3(1360, 10, 1736), Vector3(773, 10, 1541),
 	Vector3(755, 68, -242), Vector3(1573, 10, 19),
-	Vector3(250, 11, 1094), Vector3(1521, 11, 1292), Vector3(1548, 10, 30), Vector3(1505, 11, 32), Vector3(2049, 21, 339), Vector3(2030, 21, 322),
+	Vector3(250, 11, 1094), Vector3(1521, 11, 1292), Vector3(1548, 10, 30), Vector3(1505, 11, 32), Vector3(2049, 21, 339), Vector3(2030, 21, 322), Vector3(348, 15, 1193),
 ]
 var playing := true
 var reveal := 0.0
@@ -676,7 +677,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_switch_camera()
 			KEY_M:
 				toggle_map()
-			KEY_I, KEY_P, KEY_V, KEY_N, KEY_B, KEY_J, KEY_U:
+			KEY_I, KEY_P, KEY_V, KEY_N, KEY_B, KEY_J, KEY_U, KEY_X:
 				if playing and not _map_panel.visible:
 					return
 				visit(SHORTCUTS.find(String.chr(event.keycode)))
@@ -759,7 +760,7 @@ func _setup_hud() -> void:
 	var controls := PanelContainer.new()
 	_style_box(controls, 14)
 	_badges.add_child(controls)
-	controls.add_child(_label("F4   Nhân vật     ·     M   Bản đồ     ·     0–9, I, P, V, N, B, J, U   Điểm đến     ·     WASD   Bay     ·     Q / E   Hạ / nâng     ·     Giữ chuột phải   Xoay     ·     Shift   Nhanh     ·     H   Ẩn", 14, Color("#e2eeeb")))
+	controls.add_child(_label("F4   Nhân vật     ·     M   Bản đồ     ·     0–9, I, P, V, N, B, J, U, X   Điểm đến     ·     WASD   Bay     ·     Q / E   Hạ / nâng     ·     Giữ chuột phải   Xoay     ·     Shift   Nhanh     ·     H   Ẩn", 14, Color("#e2eeeb")))
 	controls.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	controls.position.y -= 16
 	_hud.add_child(_map_panel)
@@ -775,7 +776,7 @@ func _setup_hud() -> void:
 	row.add_child(_overview)
 	var stops := VBoxContainer.new()
 	stops.custom_minimum_size.x = 225
-	stops.add_theme_constant_override("separation", 2)
+	stops.add_theme_constant_override("separation", 1)
 	row.add_child(stops)
 	stops.add_child(_label("EVERGREEN", 24, Color("#abefca")))
 	stops.add_child(_label("Chọn điểm trên bản đồ hoặc\nđến một địa danh bên dưới.", 15, Color.WHITE))
