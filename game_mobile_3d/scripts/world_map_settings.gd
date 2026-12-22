@@ -61,6 +61,7 @@ const NAMED := {
 	"PortableLeafOpening": "portable_leaf_opening",
 	"PortableTreeCue": "canopy_player_cue",
 	"PortableTreeLift": "canopy_cue_lift",
+	"PortableTreeDay": "canopy_day_gain",
 	"DisplayEdgeStrength": "display_edge_strength",
 	"PortableNightBloom": "night_soft_bloom",
 	"StoneLedgeOcclusion": "stone_foot_fill",

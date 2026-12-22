@@ -207,9 +207,13 @@ func check_canopy_tint(world: Node) -> void:
 		world.sync_canopy_player_cue()
 		var expected: Vector3 = biome.canopy_tint(hour, 1.)
 		check((expected == Vector3.ONE) == (hour >= 7. and hour <= 16.5), "Preserve daytime tint at %s" % hour)
-		check(cue.cue_tint == expected, "Cue follows the biome at %s" % hour)
+		if hour in [7., 16.5]:
+			expected = Vector3(1.9, 1.93, 2.2)
+		elif hour == 6.:
+			expected *= Vector3.ONE.lerp(biome.canopy_day_gain, smoothstep(5.5, 7., hour))
+		check(cue.cue_tint.is_equal_approx(expected), "Cue follows the biome at %s" % hour)
 		for mat in cue._cue_materials:
-			check(mat.get_shader_parameter("cue_tint") == expected, "Both skins receive the same night tint")
+			check(mat.get_shader_parameter("cue_tint").is_equal_approx(expected), "Both skins receive the same canopy tint")
 	var coverage := Vector2(cue.opacity_weight, world.grove.player_cue_weight)
 	slider.drag_started.emit()
 	slider.value = .5
@@ -232,6 +236,30 @@ func check_canopy_tint(world: Node) -> void:
 			"Earlier recipes preserve their original night color")
 	DirAccess.remove_absolute(path)
 	s.set_lighting_scale(KEY, 1.)
+	s.set_hour(12.)
+	world.sync_canopy_player_cue()
+
+	var day := s._lighting_sliders.get(&"canopy_day_gain") as HSlider
+	check(day != null and day.editable and day.value == 1., "Daylight cue enabled")
+	if day == null: return
+	s.set_hour(7.)
+	var opening := Vector2(cue.opacity_weight, world.grove.player_cue_weight)
+	day.drag_started.emit()
+	day.value = .5
+	day.drag_ended.emit(true)
+	check(cue.cue_tint.is_equal_approx(Vector3.ONE.lerp(biome.canopy_day_gain, .5)), "Daytime slider blends immediately")
+	s._settings._undo_last()
+	check(day.value == 1. and cue.cue_tint == biome.canopy_day_gain, "Undo daytime gain")
+	check(s.save_lighting_mix(path) == OK, "Save daytime gain")
+	day.value = 0.
+	check(cue.cue_tint == Vector3.ONE and opening == Vector2(cue.opacity_weight, world.grove.player_cue_weight), "Restore original day without opening leaves")
+	check(s.load_lighting_mix(path) == OK and cue.cue_tint == biome.canopy_day_gain, "Restore daytime recipe")
+	if cfg.load(path) == OK:
+		cfg.set_value("recipe", "version", 287)
+		cfg.erase_section_key("strengths", "canopy_day_gain")
+		check(cfg.save(path) == OK and s.load_lighting_mix(path) == OK and day.value == 0. and cue.cue_tint == Vector3.ONE, "Preserve v287 daylight")
+	DirAccess.remove_absolute(path)
+	s.set_lighting_scale(&"canopy_day_gain", 1.)
 	s.set_hour(12.)
 	world.sync_canopy_player_cue()
 
