@@ -94,7 +94,9 @@ def floors(names, cells, size, roof):
         for k in range(lid - 1, base - 1, -1):
             remove = (outer & trim[k]) | (envelope & ~inside & eave & trim[k])
             if k >= base + 2:
-                remove |= inside & fixtures[k]
+                # Fan blades and chandelier arms extend outside their block.
+                adjacent_air = ndi.binary_dilation(fixtures[k], FULL) & (cells[k] == 0)
+                remove |= inside & (fixtures[k] | adjacent_air)
             if k > base:
                 remove |= inside & blinds[k]
             first[remove & ((first == 0) | (first > k - base + 1))] = k - base + 1
