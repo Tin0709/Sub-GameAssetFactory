@@ -18,13 +18,13 @@ def atlas_ids(root):
     lines = (root / 'uv.txt').read_text(encoding='utf8').splitlines()
     assert int(lines[0]) == w
     lookup = np.zeros((h + 1, w + 1), 'u1')
-    names = {'grass_block_top': 1, 'coarse_dirt': 2, 'rooted_dirt': 2, 'dirt': 3}
+    names = {'grass_block_top': 1, 'coarse_dirt': 2, 'rooted_dirt': 2, 'dirt': 3, 'gravel': 4}
     for line in lines[1:]:
         a, b, c, d, name = line.split()
         if name.startswith('minecraft:block/') and name[16:] in names:
             x, y, dx, dy = map(int, (a, b, c, d))
             lookup[y:y+dy+1, x:x+dx+1] = names[name[16:]]
-    assert lookup.max() == 3
+    assert lookup.max() == 4
     return lookup, np.array([w,h], 'f4')
 
 
@@ -65,6 +65,24 @@ def joins(kinds, heights):
     return mask
 
 
+def shoulders(kinds, levels):
+    # Reserve gravel for isolated stones embedded in a trail, leaving
+    # continuous paving, steps and ordinary gravel banks intact.
+    k = np.pad(kinds, 1)
+    h = np.pad(levels, 1)
+    count = np.zeros_like(kinds)
+    stones = np.zeros_like(kinds)
+    for dx, dz in [(0,1),(0,-1),(1,0),(-1,0)]:
+        other = np.s_[1+dz:k.shape[0]-1+dz,1+dx:k.shape[1]-1+dx]
+        count += (k[other] == 2) & (h[other] == levels)
+        stones += k[other] == 4
+    flecks = (kinds == 4) & (count >= 2) & (stones == 0)
+    k[1:-1,1:-1][(kinds == 4) & ~flecks] = 0
+    masks = joins(k,h)
+    use = (masks > 0) | (kinds == 2) | flecks | ((kinds == 3) & (count >= 1))
+    return masks, use
+
+
 def bake(root):
     keys = [line.split()[0] for line in (root/'tiles.tsv').read_text().splitlines()]
     grid = np.array([list(map(int,k.split('_'))) for k in keys])
@@ -86,8 +104,7 @@ def bake(root):
         quads[loc] = q[top]
         if i % 1500 == 0:
             print(i,key,flush=True)
-    masks = joins(np.pad(kinds,1),np.pad(levels,1))
-    use = (masks > 0) | (kinds == 2)
+    masks, use = shoulders(kinds, levels)
     packed = bytearray()
     tiles = 0
     for key,(x,z),tag in zip(keys,origins,tags):

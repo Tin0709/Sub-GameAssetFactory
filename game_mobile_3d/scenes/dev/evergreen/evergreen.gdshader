@@ -51,14 +51,22 @@ vec3 trail_color(vec3 base, vec2 world, vec2 span, float lod, bool soil, int mas
 	float distance_to_edge = 1.;
 	float dirt = 1.;
 	if (mask != 0) {
-		dirt = gaf_trail_edge(mask, soil, world, span, trail_filter, 1., distance_to_edge);
+		dirt = gaf_trail_edge(mask, soil, world, span, trail_filter, 1., .46, distance_to_edge);
 	}
 	vec2 uv = world * vec2(1., -1.);
 	// Preserve baked corner occlusion in the local tint on either surface.
 	float shade = soil ? tint.g : tint.g / .517;
 	vec3 trail = textureLod(trail_tiles, vec3(uv, 6.), lod).rgb * shade;
 	float inner = smoothstep(.04, .52, distance_to_edge);
-	if (soil) { trail = mix(trail, base, .24 * inner); }
+	if (soil) {
+		if (foliage > .074) {
+			vec2 cell = fract(world) - .5;
+			float stones = smoothstep(.075, .215, base.g) * (1. - smoothstep(.21, .49, length(cell)));
+			trail = mix(trail, base, stones * .9);
+		} else {
+			trail = mix(trail, base, .28 * inner);
+		}
+	}
 	vec3 grass = textureLod(trail_tiles, vec3(uv, 0.), lod).rgb * shade * vec3(1.29, .97, 1.36);
 	if (!soil) { grass = mix(grass, base, inner); }
 	return mix(base, mix(grass, trail, dirt), trail_strength);

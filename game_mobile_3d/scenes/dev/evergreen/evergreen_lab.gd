@@ -211,6 +211,8 @@ func _foliage_lookup(size: Vector2i) -> ImageTexture:
 			if sprite in ["grass_block_side", "grass_block_side_overlay", "dirt", "dirt_path_side",
 					"podzol_side", "coarse_dirt", "rooted_dirt", "gravel", "sand", "mud"]:
 				kind = .0625
+				if sprite == "gravel":
+					kind = .08
 			elif sprite.begins_with("wheat_stage"):
 				kind = .125
 		if kind == 0.:

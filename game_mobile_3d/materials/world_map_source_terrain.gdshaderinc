@@ -117,6 +117,6 @@ vec3 source_terrain_color(vec3 world, vec3 normal, out float edge_distance) {
 	int mask = int(round(field.r)) & 255;
 	if (mask == 0 || abs(field.g - world.y) > 0.02) return base;
 
-	float dirt = gaf_trail_edge(mask, field.b > 1.5, world.xz, path_pixel, source_path_edge_filter, path_verge, edge_distance);
+	float dirt = gaf_trail_edge(mask, field.b > 1.5, world.xz, path_pixel, source_path_edge_filter, path_verge, 0., edge_distance);
 	return mix(source_terrain_sample(uv, 0.0), grade_source_path(source_terrain_sample(uv, 3.0)), dirt);
 }
