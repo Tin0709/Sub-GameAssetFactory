@@ -69,7 +69,7 @@ bool yard_shell(vec3 owner) {
 	vec2 cell = floor(owner.xz - yard_field.xy);
 	if (any(lessThan(cell,vec2(0.))) || any(greaterThanEqual(cell,yard_field.zw))) { return false; }
 	ivec2 levels = ivec2(round(texelFetch(yard_levels,ivec2(cell),0).rg * 255.)) & ivec2(127);
-	return owner.y >= float(levels.x) && owner.y < float(levels.y);
+	return owner.y >= float(levels.x) - .012 && owner.y < float(levels.y) + .1;
 }
 
 // Read only the active plan near the avatar. Keep wall tops and sides
@@ -440,9 +440,10 @@ void fragment() {
 					// footprint, never at another building or the walking floor.
 					vec3 u = clamp(face_owner, lo.xyz, hi.xyz - vec3(.001));
 					if (any(greaterThan(abs(u - face_owner),vec3(.09,.005,.09)))) { continue; }
-					if (yard_shell(u) || (u.y > lo.y + 2.75 && (
-							yard_shell(u - vec3(0.,.12,0.)) ||
-							yard_shell(u + vec3(0.,.12,0.))))) {
+					vec2 seam = fract(u.xz) - .5;
+					vec2 pad = step(vec2(.405), abs(seam)) * sign(seam) * .10;
+					vec3 adjacent = clamp(u + vec3(pad.x,0.,pad.y), lo.xyz, hi.xyz - vec3(.001));
+					if (yard_shell(u) || (u.y > lo.y + 1.75 && yard_shell(adjacent))) {
 						alpha = max(alpha,lo.w);
 					}
 					continue;
