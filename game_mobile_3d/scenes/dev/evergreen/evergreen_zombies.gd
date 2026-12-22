@@ -44,4 +44,8 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 		effects: Node3D, base_zombie: bool, baby := false, mossy := false) -> void:
 	if on_map:
 		floor_position.y = point.y
+	var original := actor_script
+	if on_map:
+		actor_script = preload("res://scenes/dev/evergreen/evergreen_walker.gd")
 	super._spawn_at(point, floor_position, player, effects, base_zombie, baby, mossy)
+	actor_script = original
