@@ -7,13 +7,15 @@ const Wind := preload("res://scenes/dev/actions_stuff_research/overworld_fidelit
 const Field := preload("res://scenes/dev/actions_stuff_research/grass_md2_v001/interaction_field.gd")
 const Forest := preload("res://assets/graphics/biomes/forest_reference.tres")
 const Planting := preload("res://scenes/dev/evergreen/evergreen_planting.gd")
-const NAMES := ["ForestA1 | SM_FA1_MedGrass_Cover", "ForestA1 | SM_FA1_MedGrass2_Cover",
-		"ForestA1 | SM_FA1_TallGrass_Cover"]
+const Flora := preload("evergreen_flora.gd")
+const NAMES := Flora.NAMES
 const GROUND := "OW MD2 | MI_MasterTerrain_Opaque_Overworld"
 
 var planting: Planting
 var _meshes: Array[Mesh] = []
 var _material: ShaderMaterial
+var _plants: Array[ShaderMaterial] = []
+var _lighting := Lighting.new()
 var _field: Field
 var _origin := Vector2.ZERO
 var _clock := 0.
@@ -30,13 +32,14 @@ func setup(source: Bundle, actor: CharacterBody3D, path: String, size: Vector2i)
 	bundle.data = source.data
 	if Cover.load_into(bundle).is_empty():
 		return false
+	Flora.load_into(bundle, source)
 	var bounds: Array[AABB] = []
 	for asset: String in NAMES:
 		var mesh: Mesh = bundle.meshes.get(asset)
-		if not mesh or not mesh.get_aabb().has_volume():
+		if not mesh and bounds.size() < 3:
 			return false
 		_meshes.append(mesh)
-		bounds.append(mesh.get_aabb())
+		bounds.append(mesh.get_aabb() if mesh else AABB())
 	var layout := Planting.new()
 	if not layout.setup(path, size, bounds):
 		return false
@@ -45,7 +48,7 @@ func setup(source: Bundle, actor: CharacterBody3D, path: String, size: Vector2i)
 	_material = bundle.materials[0]
 	_material.set_shader_parameter("ground_atlas", source.textures[source.data.materials[GROUND].texture])
 	_material.set_shader_parameter("ground_uv", source.grass_top_uv())
-	var lighting := Lighting.new()
+	var lighting := _lighting
 	lighting.setup(self, bundle)
 	lighting.apply(bundle.materials, true, get_viewport().msaa_3d != Viewport.MSAA_DISABLED, Forest)
 	_shadows = lighting.active
@@ -61,7 +64,11 @@ func setup(source: Bundle, actor: CharacterBody3D, path: String, size: Vector2i)
 	wind.apply(bundle.materials, true)
 	_field = Field.new(34., true)
 	_field.reuse_previous_upload = true
-	_material.set_shader_parameter("field_extent", _field.extent)
+	_plants = bundle.materials
+	for mat in _plants:
+		mat.set_shader_parameter("field_extent", _field.extent)
+		if mat != _material:
+			mat.set_shader_parameter("cell_limited_motion", true)
 	_bind_field()
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	return true
@@ -88,8 +95,9 @@ func attach(chunk: MeshInstance3D, groups: Array) -> void:
 
 
 func _bind_field() -> void:
-	_material.set_shader_parameter("interaction_field", _field.texture)
-	_material.set_shader_parameter("interaction_previous", _field.previous_texture)
+	for mat in _plants:
+		mat.set_shader_parameter("interaction_field", _field.texture)
+		mat.set_shader_parameter("interaction_previous", _field.previous_texture)
 
 
 func _physics_process(delta: float) -> void:
@@ -101,7 +109,8 @@ func _physics_process(delta: float) -> void:
 	if xz.distance_squared_to(_origin) > 14. * 14.:
 		_origin = xz.floor()
 		_field.reset()
-		_material.set_shader_parameter("interaction_center", _origin)
+		for mat in _plants:
+			mat.set_shader_parameter("interaction_center", _origin)
 	if _actor.is_on_floor():
 		_floor_y = pos.y
 	_field.advance(delta, pos - Vector3(_origin.x, _floor_y, _origin.y), _actor.velocity)
@@ -112,5 +121,7 @@ func _process(_delta: float) -> void:
 		return
 	if _field.upload():
 		_bind_field()
-	_material.set_shader_parameter("interaction_alpha", Engine.get_physics_interpolation_fraction())
-	_material.set_shader_parameter("wind_time", _clock)
+	var alpha := Engine.get_physics_interpolation_fraction()
+	for mat in _plants:
+		mat.set_shader_parameter("interaction_alpha", alpha)
+		mat.set_shader_parameter("wind_time", _clock)

@@ -69,9 +69,9 @@ static func load_forest_fern(bundle: RefCounted, require_mobile := true) -> Stri
 	bundle.materials.append(material)
 	return key
 
-static func load_fern_variants(bundle: RefCounted) -> Dictionary[int, String]:
+static func load_fern_variants(bundle: RefCounted, require_mobile := true) -> Dictionary[int, String]:
 	var result: Dictionary[int, String] = {}
-	if ResearchRoot.research_root().is_empty() or RenderingServer.get_rendering_device() == null:
+	if require_mobile and (ResearchRoot.research_root().is_empty() or RenderingServer.get_rendering_device() == null):
 		return result
 	var directory: String = bundle.root.path_join(ENVIRONMENT).path_join(FERN_DIRECTORY)
 	var atlas_path := checked_file(bundle, directory, {"file": "T_Ferns_01.png",

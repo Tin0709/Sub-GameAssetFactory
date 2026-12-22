@@ -27,12 +27,7 @@ static func load_into(bundle: RefCounted, source: RefCounted) -> void:
 	for i in range(3, 9):
 		ids.append(NAMES[i].get_slice(" | ", 1))
 	Plains.load_species(bundle, ids)
-	Cover.load_fern_variants(bundle)
-	# Headless checks may lack the alternate atlas or a rendering device.
-	if not bundle.meshes.has(NAMES[FERN]):
-		var small := Cover.load_forest_fern(bundle, false)
-		if not small.is_empty():
-			bundle.meshes[NAMES[FERN]] = bundle.meshes[small]
+	Cover.load_fern_variants(bundle, false)
 	var directory: String = bundle.root.path_join(Cover.ENVIRONMENT).path_join(CAMP)
 	var path := Cover.checked_file(bundle, directory, RED, "glb")
 	var bitmap := Cover.checked_file(bundle, directory, ATLAS, "png")
