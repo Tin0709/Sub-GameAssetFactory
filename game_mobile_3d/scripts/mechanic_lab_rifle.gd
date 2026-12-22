@@ -280,7 +280,8 @@ func release() -> void:
 		_update_label()
 
 func attack(pressed: bool) -> void:
-	if pressed and not held and ammo == 0:
+	# A locked trigger during reload must not compete with the feed sounds.
+	if pressed and not held and ammo == 0 and reload_time < 0.0:
 		_sound("dry_fire", mount.global_position)
 	if pressed and not held and reload_time >= 0.0 and stats.has("incremental") and ammo > 0:
 		_audio.cancel_rifle_reload(Field.sound_group(_selected, "reload_"))
