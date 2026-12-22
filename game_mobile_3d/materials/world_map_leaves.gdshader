@@ -157,7 +157,7 @@ void fragment() {
 			vec2 gear = VERTEX.xy - leaf_focus_view.xy;
 			gear.y -= clamp(gear.y, -0.33 * up_view.y, 0.42 * up_view.y);
 			float reach = length(gear * vec2(0.46, 0.65));
-			float gear_width = min(span, 0.74) * facing;
+			float gear_width = min(span, 0.488 + span * 0.2) * facing;
 			float edge = smoothstep(gear_width, gear_width * 1.62 + 0.00001, reach + 0.00001);
 			roof_opacity = min(roof_opacity, edge);
 			radius = 0.0;
