@@ -63,6 +63,7 @@ func _ready() -> void:
 	interact.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	interact.position.y -= 112
 	map_view.doors.setup(interact)
+	_map_step.doors = map_view.doors
 	var contact := preload("res://scenes/dev/evergreen/evergreen_contact.gd").new()
 	contact.name = "FootContact"
 	add_child(contact)

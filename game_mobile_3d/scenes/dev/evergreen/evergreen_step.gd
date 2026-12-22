@@ -4,6 +4,7 @@ extends "res://scripts/mechanic_lab_step_up.gd"
 ## Keep the normal Lab tests for ledges, furniture and full-block steps.
 const TREAD := .5
 const INSET := .145
+var doors: RefCounted
 var _stair := false
 var _down := Vector3.ZERO
 var _lip := Vector3.ZERO
@@ -146,6 +147,8 @@ func _descent(body: CharacterBody3D, heading: Vector3, delta: float) -> bool:
 
 func before_move(body: CharacterBody3D, intent: Vector3, delta: float, enabled: bool,
 		minimum: float, maximum: float, duration: float) -> bool:
+	if doors and enabled and not active and body.is_on_floor() and not intent.is_zero_approx():
+		doors.guide(body, intent)
 	var descending := _down != Vector3.ZERO
 	if enabled and delta > 0. and intent.length_squared() >= MIN_ENTRY_INPUT * MIN_ENTRY_INPUT \
 			and body.velocity.y <= 0. and (descending or (not active and body.is_on_floor())):

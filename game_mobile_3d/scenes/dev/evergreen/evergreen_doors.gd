@@ -234,6 +234,27 @@ func _nearest(feet: Vector3, terrain: Node3D, space: PhysicsDirectSpaceState3D) 
 	return candidate
 
 
+# The default camera turns a diagonal key pair eight degrees off the
+# axis. Only guide near-straight approaches while between the jambs.
+# Preserve speed, explicit sideways input, attacks and all collision tests.
+func guide(body: CharacterBody3D, intent: Vector3) -> void:
+	if not _nearby or _nearby.fraction < 1.:
+		return
+	var axis := Vector3.RIGHT if _nearby.size.x < .5 else Vector3.BACK
+	var tangent := Vector3(axis.z, 0., axis.x)
+	var offset := body.global_position - _nearby.center
+	var side := offset.dot(tangent)
+	var planar := Vector3(body.velocity.x, 0., body.velocity.z)
+	if absf(offset.dot(axis)) > 1.45 or absf(side) > .37 or absf(intent.normalized().dot(axis)) < .975:
+		return
+	if planar.normalized().dot(intent.normalized()) < .97 or body.velocity.y > .01:
+		return
+	var target := axis * signf(planar.dot(axis)) - tangent * clampf(side * 1.7, -.38, .38)
+	planar = target.normalized() * planar.length()
+	body.velocity.x = planar.x
+	body.velocity.z = planar.z
+
+
 func _safe(leaf: Leaf, space: PhysicsDirectSpaceState3D, t: float) -> bool:
 	var shape := BoxShape3D.new()
 	# Allow the 17.5 mm maximum corner overhang at the latch side.
