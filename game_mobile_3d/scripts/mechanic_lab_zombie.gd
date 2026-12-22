@@ -99,7 +99,7 @@ const DEATH_TIER_INFLUENCE := 0.75
 const DEATH_ANGULAR_TO_LAB := 0.18
 const DEATH_AIR_ATTACK_ANGULAR_TO_LAB := 0.14
 const DEATH_FINISHER_ROLL_SPEED := 1.0
-const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/sÃƒâ€šÃ‚Â².
+const ZOMBIE_GRAVITY := 50.0 # MD2 Overworld's default, converted from cm/sÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â².
 const SABRE_FINISHER_GRAVITY_HOLD := 0.30
 const SABRE_GROUND_FLOOR_LIMB_SHARE := 0.35
 const SABRE_FINISHER_FLOOR_LIMB_SHARE := 0.62
@@ -138,7 +138,7 @@ const SABRE_ROLL_RESPONSE_TIME := 0.10
 const DEATH_LANDING_ANGULAR_SPEED_LIMIT := 16.0
 const HEIGHT := 1.95
 const ADULT_RADIUS := 0.43
-# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360Ãƒâ€šÃ‚Â°
+# SW.Mob.Zombie specializes the hostile mob's AI attributes, with a 360ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â°
 # cone. The controller's generic engine sight defaults are broader.
 const LAB_SIGHT_RADIUS_SQUARED := 10.0 * 10.0
 const LAB_ELEVATED_SIGHT_HEIGHT_RATIO := 0.82
@@ -1120,7 +1120,8 @@ func _wait_for_walk_retry(destination: Vector3) -> bool:
 	if _other_walk_blockers.is_empty():
 		return true
 	for extra_id in _other_walk_blockers:
-		var collider: WalkCapsule = _pack_capsules.get(extra_id)
+		# A freed Node must be checked before assigning it to a typed local.
+		var collider: Variant = _pack_capsules.get(extra_id)
 		if not is_instance_valid(collider) or not collider.blocks_at(_other_walk_blockers[extra_id]):
 			return false
 	return true
