@@ -857,7 +857,10 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 		effects: Node3D, base_zombie: bool, baby := false, mossy := false) -> void:
 	var zombie: Zombie = actor_script.new()
 	zombie.is_mossy = mossy
-	zombie.name = "MossyZombie" if mossy else ("BabyZombie" if baby else "Zombie")
+	# Avoid scanning numbered siblings for a free name on each crowd spawn.
+	# Keep the plain path for the first live instance of each type.
+	var stem := "MossyZombie" if mossy else ("BabyZombie" if baby else "Zombie")
+	zombie.name = stem + str(_spawn_serial + 1) if has_node(NodePath(stem)) else stem
 	zombie.position = point
 	zombie.max_health = Zombie.BASE_HEALTH if baby or base_zombie else Zombie.TRAINING_HEALTH
 	var corpse_floor := get_node_or_null("../Ground/Collision") as CollisionShape3D
@@ -901,7 +904,7 @@ func _spawn_at(point: Vector3, floor_position: Vector3, player: CharacterBody3D,
 	elif zombie_idle_audio.has_connections():
 		zombie.idle_audio.connect(zombie_idle_audio.emit)
 	_spawn_serial += 1
-	add_child(zombie, true)
+	add_child(zombie)
 	zombie.look_at(floor_position, Vector3.UP, true)
 
 func _relay_melee_audio(point: Vector3, contact: bool, zombie: Zombie) -> void:
