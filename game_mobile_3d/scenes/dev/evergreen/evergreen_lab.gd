@@ -34,6 +34,7 @@ const LANDINGS := [
 	Vector3(755, 68, -242), Vector3(1573, 10, 19),
 ]
 var playing := true
+var reveal := 0.0
 var _suspended := false
 var _restore_layers: Array[CanvasLayer] = []
 @onready var host := get_parent()
@@ -275,6 +276,7 @@ func _process(delta: float) -> void:
 		mat.set_shader_parameter("follow_player", playing)
 		if playing:
 			mat.set_shader_parameter("player_focus", _focus())
+			mat.set_shader_parameter("reveal", reveal)
 	if playing:
 		_schedule()
 	elif not _map_panel.visible and get_window().has_focus():

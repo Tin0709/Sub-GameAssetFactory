@@ -9,6 +9,7 @@ var terrain := Terrain.new()
 var map_view := Viewer.new()
 var on_map := false
 var _checkpoint := SPAWN
+var _occlusion_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, CAMERA_OFFSET, 1)
 var _arena_title: String
 var _map_buttons: Array[Button] = []
 var _arena_buttons: Array[Button] = []
@@ -118,6 +119,8 @@ func toggle_arena() -> void:
 		else:
 			travel(_checkpoint)
 	else:
+		if player.is_on_floor():
+			_checkpoint = player.global_position
 		terrain.clear()
 		$Zombies.set_lab_spawn_obstacles($ArenaFixtures.active_bounds(), $ArenaFixtures.get_children())
 		$HUD/Controls.text = $HUD/Controls.text.replace("về điểm đến", "về giữa")
@@ -165,6 +168,17 @@ func _physics_process(delta: float) -> void:
 		if p.x < -384 or p.z < -448 or p.x >= 2464 or p.z >= 2295:
 			reset_player()
 		terrain.follow(player.global_position)
+		# Keep the surrounding scenery intact until something crosses the
+		# orthographic line of sight. Probe both the head and the torso.
+		var space := get_world_3d().direct_space_state
+		var covered := false
+		for height in [1.65, 0.8]:
+			_occlusion_ray.from = player.global_position + Vector3.UP * height
+			_occlusion_ray.to = _occlusion_ray.from + CAMERA_OFFSET
+			if not space.intersect_ray(_occlusion_ray).is_empty():
+				covered = true
+				break
+		map_view.reveal = move_toward(map_view.reveal, 1.0 if covered else 0.0, delta * 5.0)
 		# Retire distant actors before the floor under them is streamed out.
 		if Engine.get_physics_frames() % 12 == 0:
 			for zombie: Node3D in $Zombies.get_children():

@@ -6,6 +6,7 @@ uniform vec3 horizon : source_color = vec3(0.76, 0.855, 0.925);
 uniform vec2 range_xz = vec2(102.0, 165.0);
 
 uniform vec3 player_focus;
+uniform float reveal = 0.;
 uniform bool follow_player = false;
 varying vec3 relative_pos;
 varying vec3 tint;
@@ -52,8 +53,9 @@ void fragment() {
 	// Local cutaway for roofs, canopies and walls between camera and actor.
 	if (follow_player && relative_pos.y > 0.12) {
 		vec3 v = mat3(VIEW_MATRIX) * (relative_pos - vec3(0., 1., 0.));
-		float radius = mix(0.42, 5.5, smoothstep(0.9, 3.1, relative_pos.y));
-		radius = min(radius, max(.48, v.z * .82));
+		float width_m = mix(1.2, 5.7, reveal);
+		float radius = mix(0.46, width_m, smoothstep(.8, 2.7, relative_pos.y));
+		radius = min(radius, max(.5, v.z * 1.2));
 		if (v.z > .6 && length(v.xy) < radius) { discard; }
 	}
 	vec3 color = texel.rgb * tint;
