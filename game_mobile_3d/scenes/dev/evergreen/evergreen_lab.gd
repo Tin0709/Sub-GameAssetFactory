@@ -173,6 +173,8 @@ func _open_archive() -> bool:
 			_switch_grass(toggle.button_pressed)
 		else:
 			push_warning("Evergreen: dùng cỏ Minecraft vì thiếu dữ liệu cỏ Forest hoặc UV.")
+	var plans := preload("res://scenes/dev/evergreen/evergreen_roof.gd").new()
+	_openings.roof_regions = plans.load_district(_root.path_join("roofs.evr"), _materials, host.roof_reveal_regions)
 	_setup_trails(tiles)
 	_reader.prepare(largest)
 	if _grass.planting:

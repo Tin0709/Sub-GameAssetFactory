@@ -18,6 +18,7 @@ uniform vec3 horizon : source_color = vec3(0.76, 0.855, 0.925);
 uniform vec2 range_xz = vec2(102.0, 165.0);
 
 #include "res://materials/world_map_player_opening.gdshaderinc"
+#define COLUMN_ROOFS
 #include "res://materials/world_map_roof_opening.gdshaderinc"
 #include "res://materials/world_map_player_contact.gdshaderinc"
 

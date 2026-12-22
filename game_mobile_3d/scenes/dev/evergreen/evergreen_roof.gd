@@ -1,0 +1,102 @@
+extends "res://scripts/roof_reveal_region.gd"
+## A non-rectangular storey from tools/evergreen_roofs.py. One byte per
+## column is shared by contact tests and the solid / glass render passes.
+const Region := preload("res://scripts/roof_reveal_region.gd")
+const STRIDE := 48
+const ACROSS := 8
+const LIMIT := 128
+var _mask: PackedByteArray
+var _offset: Vector2i
+
+
+func _inside(x: float, z: float) -> bool:
+	var dx := floori(x - cover.position.x)
+	var dz := floori(z - cover.position.z)
+	return dx >= 0 and dz >= 0 and dx < cover.size.x and dz < cover.size.z and (
+			_mask[dz * int(cover.size.x) + dx] >= 128)
+
+
+func contains_feet(feet: Vector3) -> bool:
+	return _on_storey(feet.y) and _inside(feet.x, feet.z)
+
+
+func holds_exit(feet: Vector3) -> bool:
+	if not _on_storey(feet.y):
+		return false
+	return _inside(feet.x + exit_margin, feet.z) or _inside(feet.x - exit_margin, feet.z) or (
+			_inside(feet.x, feet.z + exit_margin) or _inside(feet.x, feet.z - exit_margin))
+
+
+func wall_mask() -> Vector4:
+	# An inverted rectangle identifies a footprint atlas slot. Width and
+	# depth travel with it so a sample can never read an adjacent storey.
+	return Vector4(_offset.x, _offset.y, -cover.size.x, -cover.size.z)
+
+
+func load_district(path: String, materials: Array, authored: Array[Region]) -> Array[Region]:
+	if not FileAccess.file_exists(path):
+		return authored
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file or file.get_length() < 13 or file.get_length() > 512 * 1024:
+		return authored
+	if file.get_buffer(4).get_string_from_ascii() != "EVR1":
+		return authored
+	var count := file.get_32()
+	var length := file.get_32()
+	if count < 1 or count > LIMIT or length < count * 10 or length > count * (9 + STRIDE * STRIDE):
+		return authored
+	var data := file.get_buffer(file.get_length() - 12).decompress(length, FileAccess.COMPRESSION_DEFLATE)
+	if data.size() != length:
+		return authored
+	var atlas := Image.create(STRIDE * ACROSS, STRIDE * ceili(float(count) / ACROSS), false, Image.FORMAT_R8)
+	var rooms: Array[Region] = []
+	var cursor := 0
+	for i in count:
+		if cursor + 9 > length:
+			return authored
+		var x := data.decode_s16(cursor)
+		var z := data.decode_s16(cursor + 2)
+		var w := int(data[cursor + 4])
+		var d := int(data[cursor + 5])
+		var base := int(data[cursor + 6])
+		var lid := int(data[cursor + 7])
+		var top := int(data[cursor + 8])
+		cursor += 9
+		if w < 3 or d < 3 or w > STRIDE or d > STRIDE or cursor + w * d > length or lid < base + 2 or top <= lid:
+			return authored
+		var mask := data.slice(cursor, cursor + w * d)
+		cursor += w * d
+		var indoor := false
+		for b in mask:
+			if (b & 127) > top - base or (b >= 128 and (b & 127) < 3):
+				return authored
+			indoor = indoor or b >= 128
+		if not indoor:
+			return authored
+		var room = get_script().new()
+		room.interior = AABB(x, base, z, w, lid - base, d)
+		room.cover = AABB(x, lid, z, w, top - lid, d)
+		room.reveal_whole_section = true
+		room.exterior_wall_width = 1.
+		room.exterior_sightline = 0.
+		room._mask = mask
+		@warning_ignore("integer_division")
+		var offset := Vector2i(i % ACROSS, i / ACROSS) * STRIDE
+		room._offset = offset
+		atlas.blit_rect(Image.create_from_data(w, d, false, Image.FORMAT_R8, mask), Rect2i(0, 0, w, d), offset)
+		rooms.append(room)
+	if cursor != length:
+		return authored
+	var texture := ImageTexture.create_from_image(atlas)
+	for material in materials:
+		material.set_shader_parameter("roof_columns", texture)
+	# Prefer exact masks over the provisional box for the same building.
+	for original in authored:
+		var replaced := false
+		for room in rooms:
+			if room.interior.encloses(original.interior):
+				replaced = true
+				break
+		if not replaced:
+			rooms.append(original)
+	return rooms
