@@ -13,6 +13,7 @@ var _marked: Array[MeshInstance3D] = []
 var _skins := {}
 var _plain := StandardMaterial3D.new()
 var _hour := -INF
+var _balanced := false
 
 
 static func heights(solid: Array, lookup: Dictionary) -> PackedFloat32Array:
@@ -141,7 +142,8 @@ func update_view(lab: Node, live: Dictionary, playing: bool) -> bool:
 				proxy.set_blend_shape_value(i, source.get_blend_shape_value(i))
 	var hour: float = lab.showcase.hour
 	var view_y := camera.global_basis.y.dot(center - camera.global_position)
-	if is_equal_approx(hour, _hour):
+	var balanced: bool = lab._night_balance and lab.climate != null
+	if is_equal_approx(hour, _hour) and balanced == _balanced:
 		if absf(night_relief.y - view_y) > .002:
 			night_relief.y = view_y
 			for mat in _cue_materials:
@@ -152,6 +154,11 @@ func update_view(lab: Node, live: Dictionary, playing: bool) -> bool:
 	night_relief = Vector2(1. - day, view_y)
 	day_tone_weight = day
 	cue_tint = Forest.canopy_tint(hour, 1.)
+	# Apply the streaming lab's exposure correction only to covered samples.
+	# Keep Forest's time response and the visible player's skin untouched.
+	_balanced = balanced
+	if balanced:
+		cue_tint *= lab.climate.canopy_tint(hour, 1.)
 	cue_response = Forest.canopy_response(hour, 1.)
 	# MechanicLab daylight has lower exposure than Forest's post pass. The
 	# noon torso was RGB 19/29/29 behind leaves with the unscaled material.

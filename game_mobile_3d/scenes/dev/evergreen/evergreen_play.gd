@@ -10,6 +10,7 @@ const Climate := preload("res://scripts/biome_graphics_profile.gd")
 @export var climate: Climate = preload("res://assets/graphics/biomes/evergreen.tres")
 var _cloud_button: Button
 var _cloud_target := 0.
+var _night_balance := true
 @export var roof_reveal_regions: Array[Region] = []
 # Leave five millimetres for the floor recovery and overhead contact margin.
 # A 2 m capsule wedges under the lintel of an open two-block door.
@@ -95,9 +96,6 @@ func _setup_travel_controls() -> void:
 		_cloud_button.custom_minimum_size = Vector2(156, 40)
 		_links.add_child(_cloud_button)
 		_update_sky_label()
-
-
-var _night_balance := true
 
 
 func toggle_night_balance() -> void:
