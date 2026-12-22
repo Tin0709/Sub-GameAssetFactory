@@ -251,6 +251,8 @@ func check_grass_shockwave(lab) -> void:
 		lab.Weapon.AXE, lab.Weapon.GAUNTLETS, lab.Weapon.BASIC_GAUNTLETS]
 	# Add --scale-sweep to --grass-shockwave for every Lab render scale.
 	var scales := [75, 85, 100] if "--scale-sweep" in OS.get_cmdline_user_args() else [75]
+	# Isolate the grass pass from the player's legitimate depth occlusion.
+	var isolate := "--isolate-wave" in OS.get_cmdline_user_args()
 	for case_index in weapons.size() * 2 * scales.size():
 		var percent: int = scales[floori(float(case_index) / (weapons.size() * 2))]
 		root.scaling_3d_scale = percent * 0.01
@@ -296,6 +298,9 @@ func check_grass_shockwave(lab) -> void:
 			lab.camera.unproject_position(ring.to_global(Vector3.BACK)) - projected, projected)
 		var to_ground := plane.affine_inverse()
 		var crop := Rect2i(center - Vector2i(80, 80), Vector2i(160, 160))
+		var player_visible: bool = lab.player.visible
+		if isolate:
+			lab.player.hide()
 		var full := await grass_pixels(crop)
 		ring.hide()
 		var leaves := await grass_pixels(crop)
@@ -304,6 +309,8 @@ func check_grass_shockwave(lab) -> void:
 		ring.show()
 		var bare := await grass_pixels(crop)
 		grass.show()
+		if isolate:
+			lab.player.visible = player_visible
 		paused = false
 		var reference := 0
 		var recovered := 0
@@ -327,6 +334,9 @@ func check_grass_shockwave(lab) -> void:
 		print("GRASS_IMPACT style=", style, " recovered=", recovered, " reference=", reference,
 			" weapon=", weapon, " scale=", percent, " sectors=", sectors, " missing=", missing)
 		check(adjacent == 0, "Grass hides adjacent arcs for slot %d style %d scale %d" % [weapon, style, percent])
+		if isolate:
+			check(visible_sectors == 0xffffffff,
+				"Isolated wave misses an arc for slot %d style %d scale %d" % [weapon, style, percent])
 		check(reference > 60 and recovered * 3 >= reference * 2,
 			"Grass must preserve most of the aerial rim for slot %d style %d" % [weapon, style])
 		grass.set_grass_visible(false)
