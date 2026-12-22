@@ -271,6 +271,30 @@ class ImportWorldMapTests(unittest.TestCase):
             with self.subTest(box=invalid), self.assertRaisesRegex(ValueError, "--canopy #2"):
                 importer.canopy_regions(runtime, [a, invalid])
 
+    def test_canopy_seed_follows_leaf_faces_above_base_and_preserves_holes(self):
+        # Two solid layers around an isolated leaf and a lower leaf roof.
+        ring = {(x, y, z) for x in range(-2, 3) for y in (4, 5) for z in range(5)
+                if x in (-2, 2) or z in (0, 4)}
+        excluded = {(0, 4, 2), (0, 3, 2), (-2, 3, 0), (3, 4, 5)}
+        runtime = {"offset": [7, -2, -1], "cells": [[*p, 0] for p in sorted(ring | excluded)],
+                   "palette": [{"category": "leaf", "height": 1, "base_y_offset": 0}]}
+        boxes = importer.seeded_canopies(runtime, [[-2, 4, 0], [2, 5, 4]])
+        self.assertEqual(boxes, importer.seeded_canopies(runtime, [[2, 5, 4], [-2, 4, 0]]))
+        self.assertLessEqual(len(boxes), 4)
+        covered = {(x-7, y+2, z+1) for a, b, c, w, h, d in boxes
+                   for x in range(a, a+w) for y in range(b, b+h) for z in range(c, c+d)}
+        self.assertEqual(covered, ring)
+        with self.assertRaisesRegex(ValueError, "--canopy-seed #1"):
+            importer.seeded_canopies(runtime, [[9, 9, 9]])
+
+    def test_canopy_seed_respects_gaps_between_slabs(self):
+        runtime = {"offset": [0, 0, 0],
+                   "palette": [{"category": "leaf", "height": .5, "base_y_offset": off} for off in (0, .5)],
+                   "cells": [[0, 3, 0, 0], [1, 3, 0, 1], [0, 4, 0, 0], [1, 4, 0, 0]]}
+        self.assertEqual(importer.seeded_canopies(runtime, [[0, 3, 0]]), [(0, 3, 0, 1, 1, 1)])
+        self.assertEqual(importer.seeded_canopies(runtime, [[1, 3, 0]]),
+                         [(1, 3, 0, 1, 1, 1), (0, 4, 0, 2, 1, 1)])
+
     def test_canopy_scene_combines_inline_and_file_boxes(self):
         with tempfile.TemporaryDirectory() as temp:
             project = Path(temp)
