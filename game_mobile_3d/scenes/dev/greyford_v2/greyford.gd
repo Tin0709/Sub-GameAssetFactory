@@ -169,6 +169,7 @@ func update_view(dt:float,switching:=false) -> void:
 			light.omni_range=9. if light.position.y>5 else 5.
 			light.light_energy=5. if light.position.y>5 else 2.2
 	var entered:=false
+	var room_view:=AABB()
 	for site in town.sites:
 		var bounds:AABB=site.bounds
 		if bounds.get_center().distance_squared_to(p)>3600. and not site.get("open",false):continue
@@ -178,6 +179,7 @@ func update_view(dt:float,switching:=false) -> void:
 			inside=true
 			current_lot=site.kind.capitalize()
 			entered=true
+			room_view=AABB(Vector3(bounds.position.x,Town.Plan.LEVEL if upstairs else 0.,bounds.position.z),Vector3(bounds.size.x,1.7,bounds.size.z))
 			if upstairs:current_lot+="  /  Căn hộ"
 			if lit_site!=site.node or lit_upper!=upstairs:light_interior(site,upstairs)
 		var open:=occupied or bounds.intersects_segment(eye,eye+dir*32)!=null or (manual and bounds.grow(5).has_point(eye))
@@ -209,6 +211,12 @@ func update_view(dt:float,switching:=false) -> void:
 		var blocked:bool=item.bounds.intersects_segment(eye,eye+dir*32)!=null or item.bounds.has_point(eye)
 		item.mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if blocked else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var next:Array=[]
+	# Include the four hand-placed foreground oaks as well as streamed tree instances.
+	if entered:
+		for tree_data in town.groves:
+			if covers_room(tree_data.p,tree_data.scale,room_view,dir):
+				fade(tree_data.wood,true,dt)
+				fade(tree_data.leaves,true,dt)
 	for tree_data in nearby:
 		var base:Vector3=tree_data.point
 		var k:float=tree_data.size
@@ -216,6 +224,7 @@ func update_view(dt:float,switching:=false) -> void:
 		if offset.length_squared()>950.:continue
 		var nearest:=offset-dir*maxf(offset.dot(dir),0.)
 		var obstructs:bool=(nearest*Vector3(1,1.25,1)).length_squared()<20.*k*k
+		if entered and not obstructs:obstructs=covers_room(base,k,room_view,dir)
 		if not obstructs and AABB(base-Vector3(.71,0,.71)*k,Vector3(1.42,4.3,1.42)*k).intersects_segment(eye,eye+dir*30)==null:continue
 		for mesh in tree_data.meshes:
 			next.append(mesh)
@@ -223,6 +232,12 @@ func update_view(dt:float,switching:=false) -> void:
 	for mesh in hidden_trees:
 		if not next.has(mesh):mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	hidden_trees=next
+
+# Project the crown towards the occupied floor, not just Jade's head.
+func covers_room(base:Vector3,k:float,room:AABB,dir:Vector3) -> bool:
+	var crown:=base+Vector3.UP*5.22*k
+	if crown.y+3.6*k<room.position.y:return false
+	return room.grow(4.11*k).intersects_segment(crown,crown-dir*29.)!=null
 
 func _process(dt:float) -> void:
 	super._process(dt)
