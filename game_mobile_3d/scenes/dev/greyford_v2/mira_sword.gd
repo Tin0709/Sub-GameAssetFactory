@@ -53,7 +53,11 @@ var age := 0.0
 var strength := 0.0
 var guard_age := 0.0
 var cutting := false
-var leading := Vector3.ZERO
+var pivot_angle := 0.
+var spin := 0.
+var step_weight := 0.
+var draw := 0.
+var trail_gate := Vector2.ZERO
 
 var old_sections := false
 var old_buffer := 0.0
@@ -75,7 +79,10 @@ func reset() -> void:
 	guard_age = 0.
 	strength = 0.
 	cutting = false
-	leading = Vector3.ZERO
+	pivot_angle = 0.
+	spin = 0.
+	step_weight = 0.
+	draw = 0.
 	wrist = Vector3.ZERO
 	pose = Vector4.ZERO
 
@@ -90,7 +97,7 @@ func equip(actor: CharacterBody3D, value: bool) -> void:
 		old_buffer = combo.native_tap_buffer_seconds
 		was_visible = actor.effects.visible
 		combo.use_sabre_air_sections = true
-		combo.native_tap_buffer_seconds = .135
+		combo.native_tap_buffer_seconds = .16
 		actor.effects.hide()
 	else:
 		combo.use_sabre_air_sections = old_sections
@@ -123,17 +130,20 @@ func animate(m, dt: float) -> Vector3:
 	var active: bool = aerial or combo.phase == &"attack"
 	var moving: float = m.moving
 	var beat := float(sin(TAU * m.phase))
-	var carry := Vector4(-28.,-24.,-5.,.0).lerp(Vector4(-40.,-15.+beat*9.,0.,0.),moving)
-	var carry_hand := Vector3(-.131,-.29,.184).lerp(Vector3(-.166,-.21,.163+beat*.092),moving)
+	var carry := Vector4(-36.,-13.,-8.,.0).lerp(Vector4(-34.,-2.+beat*7.,0.,0.),moving)
+	var carry_hand := Vector3(-.231,-.248,-.185).lerp(Vector3(-.207,-.182,.088+beat*.182),moving)
 	guard_age = 1. if active else move_toward(guard_age,0.,dt*.79)
 	var guard := smoothstep(0.,.65,guard_age) * (1.-moving*.65)
-	carry = carry.lerp(Vector4(-21,26,-13,.36),guard)
-	carry_hand = carry_hand.lerp(Vector3(-.084,-.19,.289),guard)
+	carry = carry.lerp(Vector4(-41,-12,-9,.22),guard)
+	carry_hand = carry_hand.lerp(Vector3(-.242,-.202,-.142),guard)
 	carry.y += 2.7*sin(m.hand_time*3.1) + m.air*23.
 	if not active:
 		strength = move_toward(strength,0.,dt*5.4)
-		pose = pose.lerp(carry,1.-strength)
-		wrist = wrist.lerp(carry_hand,1.-strength)
+		var ease := 1.-exp(-dt*lerpf(34.,9.,strength))
+		if wrist == Vector3.ZERO: ease = 1.
+		pose = pose.lerp(carry,ease)
+		wrist = wrist.lerp(carry_hand,ease)
+		spin = lerp_angle(spin,0.,ease)
 		cutting = false
 	else:
 		if serial != combo.serial:
@@ -145,6 +155,11 @@ func animate(m, dt: float) -> Vector3:
 			if not aerial and combo.native_enabled:
 				contact = float(combo.native_windows[strike].melee)/combo.playback_rate()
 			age = 0.
+			spin = 0.
+			trail_gate = Vector2(contact-.04,contact+.11)
+			if not aerial and combo.native_enabled:
+				var window: Array = combo.native_windows[strike].trail_window
+				trail_gate = Vector2(window[0],window[1])/combo.playback_rate()
 			clear()
 		strength = 1.
 		var behind: float = m.actor.simulation_clock - m.actor.render_presenter.display_clock
@@ -153,24 +168,33 @@ func animate(m, dt: float) -> Vector3:
 		if aerial and not combo.air_landing_started:
 			t = minf(t,-.09)
 		_sample(t,-contact)
-		var relax := smoothstep(.39,.65,t) if strike == 2 else smoothstep(.28,.52,t) if aerial else 0.
+		var relax := smoothstep(.52,.66,t) if strike == 2 else smoothstep(.31,.52,t) if aerial else 0.
 		pose = pose.lerp(carry,relax)
 		wrist = wrist.lerp(carry_hand,relax)
 		strength = 1.-relax
-		cutting = t > -.055 and t < (.109 if strike>=2 else .086)
+		cutting = age >= trail_gate.x and age <= trail_gate.y
+		if strike == 2: spin = TAU*smoothstep(.176,.447,age)
+		if aerial:
+			cutting = combo.air_landing_started and t > -.038 and t < .046
+			if combo.air_landing_started and t >= -.009 and not shock.visible:
+				ground_pulse(m.actor.global_position + m.actor.visual.global_basis.z.normalized()*1.28)
 	var twist := deg_to_rad(pose.z)
-	var lean := pose.w*.182
-	m.add_turn(m.joints.Spine,lean*.63,0.,twist*.52)
-	m.add_turn(m.joints.Chest,lean*.37,.035*strength,twist*.48)
-	m.add_turn(m.joints.Head,-lean*.74,0.,-twist*.81)
+	var lean := pose.w*(.50 if strike==3 and active else .196)
+	pivot_angle = twist*.42*(1.-moving)
+	m.rotation.y += spin+pivot_angle
+	var shoulders := twist-pivot_angle
+	m.add_turn(m.joints.Spine,lean*.63,0.,shoulders*.52)
+	m.add_turn(m.joints.Chest,lean*.37,.035*strength,shoulders*.48)
+	m.add_turn(m.joints.Head,-lean*.74,0.,-twist*.69)
 	m.add_turn(m.joints.Bag,-lean*.36,0.,-twist*.23)
 	m.add_turn(m.joints.Tips,-lean*.37,0.,-twist*.35)
 	var balance := maxf(strength,guard*.78)
-	_turn_arm(left_arm,Vector3(.18+twist*.61,-.37-.26*pose.w,.1),balance)
-	_turn_arm(left_elbow,Vector3(-1.03+twist*.42,.01,-.19),balance)
+	_turn_arm(left_arm,Vector3(-.45+twist*.88,-.84-.32*pose.w,.1),balance)
+	_turn_arm(left_elbow,Vector3(-.47+twist*.17,.01,-.19),balance)
 	var grounded := (1.-moving)*(1.-float(m.air))
-	leading = Vector3(-.03*twist,-.095*pose.w,.103*pose.w)*grounded
-	return leading
+	draw = move_toward(draw,float(active or guard_age>.44),dt*7.)
+	step_weight = smoothstep(0.,1.,draw)*grounded
+	return Vector3(-.023*twist,-.09*pose.w-.037*draw,.106*pose.w)*grounded
 
 func _turn_arm(id: int, radians: Vector3, amount: float) -> void:
 	rig.set_bone_pose_rotation(id,rig.get_bone_pose_rotation(id).slerp(Quaternion.from_euler(radians),amount))
@@ -183,7 +207,7 @@ func place(dt: float) -> void:
 	var a := elbow.origin - shoulder.origin
 	var b := palm.origin - elbow.origin
 	var d := clampf(wrist.length(),.092,a.length()+b.length()-.0003)
-	var axis := wrist.normalized()
+	var axis := wrist.normalized().rotated(Vector3.UP,-pivot_angle)
 	var pole := Vector3(-.95,-.84,-.55).slide(axis).normalized()
 	var k := (a.length_squared()-b.length_squared()+d*d)/(2.*d)
 	var bend := axis*k+pole*sqrt(maxf(.0,a.length_squared()-k*k))
@@ -195,7 +219,7 @@ func place(dt: float) -> void:
 	# Leave clearance for the knuckles and the point during a deep catch.
 	var height := shoulder.origin.y + axis.y*d
 	var pitch := maxf(deg_to_rad(pose.y),asin(clampf((.125-height)/TIP,-1.,0.)))
-	var blade := Basis(Vector3.UP,deg_to_rad(pose.x))*Basis(Vector3.RIGHT,-pitch)
+	var blade := Basis(Vector3.UP,deg_to_rad(pose.x)-pivot_angle)*Basis(Vector3.RIGHT,-pitch)
 	var grip := blade * Basis(Vector3.BACK,deg_to_rad(-17.))
 	var fist := grip * rig.get_bone_global_rest(hand).basis
 	rig.set_bone_pose_rotation(hand,(lower_basis.inverse()*fist).get_rotation_quaternion())
