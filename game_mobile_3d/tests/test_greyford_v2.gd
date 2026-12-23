@@ -76,14 +76,16 @@ func run() -> void:
 			flats+=1
 			goals+=audit_path(site,capsule,space,query,true)
 	check(flats==8 and sites.size()==160 and exits==318,"Incomplete neighbourhood")
-	check(goals>=1950,"Incomplete interior coverage")
+	check(goals>=2169,"Incomplete interior coverage")
 	print("INDOOR_CHECK sites=",sites.size()," destinations=",goals)
 	print("PLAN_CHECK lots=",sites.size()," homes=",homes," passages=",exits)
 	await stair_walk()
 	if OS.get_cmdline_user_args().has("--street"):
 		lab.travel(12)
 		await frames(20)
+		lab.get_node("HUD").hide()
 		await shot("district12")
+		await street_shots()
 		await interiors(sites.filter(func(s):return s.has("upstairs")))
 		print("MARKET_TEST ","FAIL" if failed else "PASS")
 		quit(int(failed))
@@ -145,6 +147,7 @@ func run() -> void:
 	check(lab.cover.live.size()==25,"Bounded ground cover")
 	if review and OS.get_cmdline_user_args().has("--interiors"):
 		await interiors(sites)
+		await street_shots()
 	print("GREYFORD_TEST ","FAIL" if failed else "PASS")
 	quit(int(failed))
 
@@ -335,3 +338,30 @@ func stair_walk() -> void:
 			check(lab.lit_upper==top and is_equal_approx(site.upper_parts[0].material_override.get_shader_parameter("fade"),float(top)),"Storey visibility")
 			if top:await shot("landing-"+site.kind)
 	lab.get_node("HUD").show()
+
+func street_shots() -> void:
+	lab.get_node("HUD").hide()
+	lab.fog_mode=0
+	lab.weather()
+	lab.stage=12
+	lab.overview=0.
+	for setup in [
+		["promenade",Vector3(36,.095,198),.59,.68,25.],
+		["market",Vector3(36,.095,190),-.38,.51,14.],
+		["flat",Vector3(20.81,4.05,182),.22,.95,15.4],
+		["house",Vector3(-83,.1,12.3),.51,.52,13.8],
+		["kitchen",Vector3(-61,.1,2),.18,1.04,13.8],
+	]:
+		var at:Vector3=setup[1]
+		lab.player._reset_map_actor_at(at,.16)
+		lab.cover.refresh(at,true)
+		lab.heading=setup[2]
+		lab.tilt=setup[3]
+		lab.zoom=setup[4]
+		lab.camera.size=lab.zoom
+		lab.pivot=lab.focus(at)
+		lab.aim()
+		lab.update_view(1.)
+		await frames(18)
+		check(lab.player.is_on_floor() and lab.player.position.distance_to(at)<.24,"Review floor "+setup[0])
+		await shot(setup[0])
