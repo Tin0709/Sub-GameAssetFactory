@@ -219,13 +219,16 @@ func loft() -> void:
 
 func loft_wall(index:int) -> void:
 	var brick:String=["ad5841","ad8055","737b78","a66948","99604c","976557","b49373","ac6347"][variant]
+	finish=FinishType.WALL
 	hit(0,0,7.91,16,3.16,.18)
 	box(0,0,7.91,16,.88,.18,brick)
 	box(0,2.52,7.91,16,.64,.18,brick)
+	finish=FinishType.STONE
 	box(0,.026,8.024,16.08,.178,.32,"dfc8a7")
 	box(0,2.96,8.021,16.08,.175,.33,accent)
 	for j in 4:
 		var x:float=-6.+j*4.
+		finish=FinishType.WALL
 		if index<2 or (index==2 and j>=2):
 			box(x,.88,7.91,4.,1.64,.18,brick)
 			for k in 7:box(x-1.62,.48+k*.375,8.05,.28,.31,.17,shade(Color(brick),.77))
@@ -233,10 +236,60 @@ func loft_wall(index:int) -> void:
 		for s in [-1.,1.]:
 			box(x+s*1.52,.88,7.91,.96,1.64,.18,brick)
 			box(x+s*1.068,.87,7.91,.128,1.66,.278,IVORY)
+		finish=FinishType.STONE
 		box(x,.862,7.93,.078,1.72,.115,FRAME)
 		box(x,1.86,7.93,2.12,.068,.114,FRAME)
 		for y in [.842,2.48]:box(x,y,7.93,2.41,.094,.412,IVORY)
 		if index==3 and (j+variant)%3==0:
 			box(x,.59,8.25,2.12,.32,.52,WALNUT)
 			for k in 7:box(x-.87+k*.29,.91,8.25,.311,.24+.106*(k%3),.435,LEAF[k%3],.027)
-		if index==3 and j==variant%4:ivy(Vector3(x+1.49,3.04,8.21),9)
+		if index==3:
+			broken_panes(x,.93,7.936,2.04,1.54,2,j+variant)
+			if j==0 or j==3:
+				finish=FinishType.WOOD
+				for k in 3:
+					var angle:=.12 if k%2==0 else -.154
+					block(Vector3(x,1.22+k*.38,8.165+k*.064),Vector3(2.18,.15,.074),Color("805131" if k==1 else "96623c"),Basis(Vector3.BACK,angle),.02)
+					for end in [-1.,1.]:box(x+end*.965,1.19+k*.38+end*.965*sin(angle),8.21+k*.064,.046,.046,.018,FRAME)
+	if index==3:
+		for side in [-1,1]:trailing_ivy(side*7.85,3.22,8.21,3.24)
+	finish=FinishType.PLAIN
+
+# Each remnant lives on the corresponding wall batch, so the cutaway and
+# the angled broken tips have identical visibility in every camera orbit.
+func broken_panes(x:float,y:float,z:float,w:float,h:float,count:int,seed_id:int) -> void:
+	var pane_width:=w/count
+	for i in count:
+		var left:=x-w*.5+i*pane_width
+		var seed_value:=float(i+seed_id*13)
+		for top in [false,true]:
+			var bottom:=y+h if top else y
+			var sign_y:float=-1. if top else 1.
+			var span:float=h*(.13 if top else .22)
+			var a:=Vector3(left,bottom,z)
+			var ta:=a+UP*span*sign_y
+			for j in 7:
+				var t:=float(j+1)/7.
+				var noise:=sin(seed_value*12.7+j*4.1+sign_y)
+				var length:=span*(1.+.37*noise+.32*cos(t*5.+seed_value))
+				var b:=Vector3(left+t*pane_width,bottom,z)
+				var tb:=b+UP*sign_y*length
+				var tint:=Color("434b51" if top else "687176",1.-float(FinishType.GLASS)/15.)
+				var lip:=UP*sign_y*.018
+				var edge:=Color("b9aa8b")
+				if top:
+					quad(fixture_frame*b,fixture_frame*a,fixture_frame*ta,fixture_frame*tb,tint)
+					quad(fixture_frame*tb,fixture_frame*ta,fixture_frame*(ta+lip),fixture_frame*(tb+lip),edge)
+				else:
+					quad(fixture_frame*a,fixture_frame*b,fixture_frame*tb,fixture_frame*ta,tint)
+					quad(fixture_frame*ta,fixture_frame*tb,fixture_frame*(tb+lip),fixture_frame*(ta+lip),edge)
+				a=b
+				ta=tb
+
+func trailing_ivy(x:float,y:float,z:float,drop:float) -> void:
+	var state:=rng.state
+	finish=FinishType.LEAF
+	ivy(Vector3(x,y,z),int(drop/.123),.60)
+	ivy(Vector3(x-signf(x)*.32,y-.16,z+.018),int(drop/.31),.52)
+	rng.state=state
+	finish=FinishType.PLAIN

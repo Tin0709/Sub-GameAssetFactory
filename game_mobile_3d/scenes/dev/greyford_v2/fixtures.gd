@@ -1,6 +1,12 @@
 extends "res://scenes/dev/art_direction_v3/district.gd"
 ## All dimensions in metres. Local +Z is the working side of a fixture.
 ## Turning a set transforms its entire mesh, its solids and its walk targets together.
+# In this opaque batch, vertex alpha holds the surface type (see weathered.gdshader).
+# Using one channel keeps windows, trim and cloth on the same cutaway mesh.
+const Weathered=preload("res://scenes/dev/greyford_v2/weathered.gdshader")
+const Contact=preload("res://scenes/dev/art_direction_v3/ground_contact.gd")
+enum FinishType { PLAIN, WALL, ROOF, GLASS, CLOTH, WOOD, METAL, STONE, ARCADE, WALK, ASPHALT, PAINT, KERB, LEAF, AWNING }
+var finish:=FinishType.PLAIN
 var fixture_frame:=Transform3D.IDENTITY
 var visits:Array=[]
 var partitions:Array=[]
@@ -13,7 +19,11 @@ func facing(x:float,z:float,turns:int,draw:Callable) -> void:
 	fixture_frame=old
 
 func block(p:Vector3,s:Vector3,col:Color,rot:=Basis.IDENTITY,edge:=0.) -> void:
+	col.a=1.-float(finish)/15.
 	super.block(fixture_frame*p,s,col,fixture_frame.basis*rot,edge)
+
+func shade(col:Color,k:float) -> Color:
+	return Color(col.r*k,col.g*k,col.b*k,col.a)
 
 func tube(a:Vector3,b:Vector3,r:float,c:Color,r2:=-1.,sides:=0) -> void:
 	super.tube(fixture_frame*a,fixture_frame*b,r,c,r2,sides)
@@ -163,8 +173,14 @@ func freight_box(x:float,z:float,k:float,n:=1,opened:=false) -> void:
 	hit(x,0,z,k,n*(.792*k+.011),k*.829)
 
 func bench_row(x:float,z:float,w:float,c:String) -> void:
-	for i in [-1.,1.]:box(x+i*(w*.5-.21),.03,z,.115,.412,.51,FRAME)
-	box(x,.441,z,w,.105,.57,c,.026)
-	box(x,.523,z+.243,w,.537,.11,c,.026)
+	var prior:=finish
+	finish=FinishType.WOOD
+	for i in [-1.,1.]:
+		box(x+i*(w*.5-.21),.03,z,.115,.412,.51,FRAME)
+		box(x+i*(w*.5-.21),.44,z+.23,.091,.605,.087,FRAME)
+	for j in 3:
+		box(x,.441,z-.18+j*.186,w,.082,.155,c,.016)
+		box(x,.548+.168*j,z+.24,w,.141,.085,c,.016)
 	hit(x,0,z,w,1.,.57)
+	finish=prior
 

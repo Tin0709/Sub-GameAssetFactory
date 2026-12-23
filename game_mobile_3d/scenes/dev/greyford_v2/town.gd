@@ -4,13 +4,14 @@ const STOPS=[
 	["Quick Mart",17,6],["Orchard Lane",-1,-3],["Mercer Auto",54,10],
 	["Trạm kiểm lâm",-365,227],["Phố chính",118,10],["Phòng khám",148,-136],
 	["Rừng nai",-354,-221],["Vườn táo",-177,-248],["Tháp nước",66,-266],
-	["Xưởng cưa",374,-125],["Ga hàng",375,258],["Bến thuyền",204,307],["Phố Chợ",21,194]]
+	["Xưởng cưa",374,-125],["Ga hàng",375,258],["Bến thuyền",204,307],["Phố Chợ",35.84,190.51]]
 var sites:Array[Dictionary]=[]
 var templates:Dictionary={}
 var forest:Dictionary={}
 var trees_count:=0
 var furniture_lights:Array[Vector3]=[]
 var fixed_lamps:Array[Vector3]=[]
+var market_materials:Array[ShaderMaterial]=[]
 var occluders:Array[Dictionary]=[]
 
 func build(k:int) -> Node3D:
@@ -21,7 +22,7 @@ func build(k:int) -> Node3D:
 	solid.name="Solids"
 	world.add_child(solid)
 	mat=ShaderMaterial.new()
-	mat.shader=Surface
+	mat.shader=Weathered
 	mat.set_shader_parameter("fade",1.)
 	var black:=Image.create(1,1,false,Image.FORMAT_R8)
 	black.fill(Color.BLACK)
@@ -126,7 +127,9 @@ func place_lot(key:String,x:float,z:float,w:float,d:float,street_z:float,v:int) 
 	if depth>0:
 		var mid:=door_z+s*depth*.5
 		reserve(x,mid,drive+.41,depth+.26)
+		finish=FinishType.WALK
 		box(x,.003,mid,drive,.016,depth+.13,"ada694" if home else ("837f7a" if top>=6 else "b7aa93"))
+		finish=FinishType.PLAIN
 		for j in range(1,int(depth)):
 			box(x,.019,door_z+s*j,drive,.003,.024,"857c71")
 		if not home and depth>7 and key not in ["FREIGHT","MILL","BARN","CIDER","DEPOT"]:
@@ -532,6 +535,10 @@ func shop_inside() -> void:
 
 
 func market_row() -> void:
+	var first_group:=world.get_child_count()
+	var solids:=world.get_node("Solids")
+	var first_shape:=solids.get_child_count()
+	var outside:=mat
 	start("MarketRow")
 	road(164,199,-13,6.6,true)
 	road(164,199,92,6.6,true)
@@ -568,21 +575,17 @@ func market_row() -> void:
 			var x:=36.+(j*2-1)*5.85
 			for i in 3:
 				var z:float=199+s*(7.+i*7.4)
-				post(x,.03,z,.091,3.64,FRAME)
-				hit(x,0,z,.2,3.69,.2)
-				post(x,.04,z,.236,.36,STEEL,.146)
-				post(x,3.51,z,.302,.122,FRAME)
-				post(x,3.632,z,.201,.437,CREAM if i==2 else GLOW,.252)
-				post(x,4.069,z,.348,.219,FRAME,.058)
+				market_lamp(x,z,i!=2)
 				if i!=2:fixed_lamps.append(Vector3(x,3.38,z))
 		for side in [-1.,1.]:
 			var edge:float=36+side*6.72
 			box(edge,.003,199+15.81*s,.695,.028,25.03,"94765b")
 			for j in 7:grass_patch(edge,199+(7.4+j*2.91)*s,.78,j%2==0)
+		finish=FinishType.ARCADE
 		for i in 8:
 			var sx:=30.4+1.6*i
 			box(sx,.005,199+15.85*s,1.587,.027,25.07,"bf9976" if i in [0,7] else "c9b194")
-			for j in 16:box(sx,.032,199+(4.+j*1.55)*s,1.58,.003,.021,"967860")
+		finish=FinishType.PLAIN
 		for i in 3:
 			for k in [-1.,1.]:
 				var x:float=36.+k*3.99
@@ -591,26 +594,21 @@ func market_row() -> void:
 					facing(x,z,int(k),bench_row.bind(0.,0.,2.49,"764537"))
 					continue
 				market_stall(x,z,int(-k),posmod(i*5+int(k)+int(s*2),6))
+		finish=FinishType.STONE
 		for x in [33.73,38.27]:
 			barrier(x,.03,199+5.24*s,.32,.91,.32,"987858")
 			box(x,.93,199+5.24*s,.354,.072,.354,BRASS)
-		for i in 3:
-			var z:float=199+s*(7.+i*7.4)
-			var last:=Vector3(30.15,3.38,z)
-			for j in range(1,15):
-				var next:=Vector3(30.15+11.7*j/14.,3.38-.491*sin(PI*j/14.),z)
-				rod(last,next,.026,Color(FRAME))
-				if j<14 and (j+3*i)%7!=0:
-					box(next.x,next.y-.133,z,.049,.141,.049,FRAME)
-					box(next.x,next.y-.241,z,.102,.129,.102,GLOW if (j+i)%4 else STEEL,.025)
-				last=next
+	finish=FinishType.PAINT
 	for j in 7:box(36,.022,196.38+j*.87,3.57,.009,.48,"e3d8bf")
 	for i in 25:
 		var x:float=-9.+i*3.82
 		if absf(x-36.)>4.:
-			box(x,.021,199,2.25,.005,.097,"c89e5a")
+			finish=FinishType.PAINT
+			box(x,.021,199,2.25,.005,.136,"d7ab50")
+			finish=FinishType.PLAIN
 			for j in 4:
 				block(Vector3(x+rand_dir()*7,.061,199+(-1 if i%2 else 1)*(3.23+rand_dir())),Vector3(.132,.011,.22),Color(["b0874b","bf753e","baaf98"][j%3]),Basis(UP,rand_dir()*6.))
+	market_debris()
 	# The arcade opens onto the wooded trail towards the railway approach.
 	trail([Vector2(36,227),Vector2(36.6,231.4),Vector2(40,235),Vector2(46,239)])
 	for x in [-13.,92.]:
@@ -620,6 +618,55 @@ func market_row() -> void:
 		for j in 11:grass_patch(x+rand_dir()*4.,174+j*1.7,rng.randf_range(.52,.89),j%3==0)
 	for z in [175.,183.,191.]:reserve(84.5,z,4,4)
 
+	# Use actual fixture footprints for contact and damp joints on both sides.
+	flush()
+	var center:=Vector2(36.,199.)
+	var contact:=Contact.field(solids.get_children().slice(first_shape),center)
+	for batch_node in world.get_children().slice(first_group):
+		for mesh in batch_node.get_children():
+			if not mesh is MeshInstance3D:continue
+			var paint:ShaderMaterial=mesh.material_override
+			market_materials.append(paint)
+			paint.set_shader_parameter("contact",contact)
+			paint.set_shader_parameter("contact_field",Vector3(center.x,center.y,Contact.DENSITY/Contact.SIDE))
+			paint.set_shader_parameter("paving_origin",Vector2(29.6,center.y))
+	mat=outside
+
+func market_lamp(x:float,z:float,working:bool) -> void:
+	finish=FinishType.METAL
+	hit(x,0,z,.21,3.7,.21)
+	box(x,.03,z,.38,.36,.38,FRAME,.04)
+	box(x,.39,z,.23,.13,.23,STEEL)
+	box(x,.52,z,.142,3.02,.142,"534237")
+	for h in [.54,1.13,3.32]:box(x,h,z,.194,.063,.194,"886248")
+	box(x,3.50,z,.51,.11,.51,FRAME,.03)
+	box(x,3.61,z,.38,.46,.38,GLOW if working else "998469")
+	for dx in [-.202,.202]:
+		for dz in [-.202,.202]:box(x+dx,3.61,z+dz,.052,.46,.052,FRAME)
+	box(x,4.07,z,.56,.105,.56,FRAME,.03)
+	box(x,4.175,z,.36,.086,.36,"624737")
+	finish=FinishType.PLAIN
+
+func market_debris() -> void:
+	var state:=rng.state
+	# Independent decoration stream keeps roads, collision and trees deterministic.
+	rng.seed=1779
+	for s in [-1.,1.]:
+		for i in 89:
+			var px:=29.6+1.6*rng.randi_range(0,8)
+			var pz:float=199.+s*rng.randf_range(4.1,21.)
+			if absf(px-36.)<1.95 and absf(pz-199.)<12.:continue
+			if i%4==0:
+				px=rng.randf_range(23.,49.)
+				pz=199.+s*rng.randf_range(3.52,3.73)
+			grass_patch(px,pz,rng.randf_range(.24,.49),false)
+		for pt in [Vector2(34.4,5.64),Vector2(36.95,4.29),Vector2(33.65,5.19),Vector2(35.11,6.06),Vector2(38.46,5.11),Vector2(30.39,6.87),Vector2(31.91,8.73)]:
+			grass_patch(pt.x,199.+s*pt.y,.43,false)
+		for i in 9:notes(rng.randf_range(30.,42.),.033,199.+s*rng.randf_range(5.3,19.))
+		for pos in [Vector2(31.21,8.05),Vector2(38.69,9.08),Vector2(30.57,13.98)]:
+			freight_box(pos.x,199.+s*pos.y,.71,1)
+	rng.state=state
+
 func stoop(seed_id:int) -> void:
 	var x:float=5.52 if seed_id%3==0 else -5.52
 	barrier(x,.029,.14,2.96,.476,1.01,"705546")
@@ -627,8 +674,13 @@ func stoop(seed_id:int) -> void:
 	box(x,.611,.14,2.82,.037,.91,"614339")
 	for i in 15:
 		var px:float=x-1.24+i*.178
-		box(px,.638,.14+rand_dir(),.346,rng.randf_range(.27,.79),.428,LEAF[i%3],.042)
-		if i%3==0:box(px,.94,.31,.155,.092,.172,"f0b553")
+		var dz:=rand_dir()
+		var h:=rng.randf_range(.27,.79)
+		for n in 4:
+			var angle:=i*1.36+n*2.
+			var length:=h*(.63+.35*cos(angle))
+			var col:=Color(["817c2c","69701a","485520","a9a444"][(n+i)%4])
+			block(Vector3(px+.115*sin(i*12.+n),.639+length*.47,.14+dz+.235*cos(n*3.7+i)),Vector3(.092,length,.109),col,Basis(Vector3.BACK,sin(angle)*.44))
 	if seed_id%2==0:
 		for k in [-1.,1.]:
 			facing(-x+.91*k,-.51,int(k),chair_at.bind(0.,0.,accent_for(seed_id)))
@@ -650,32 +702,41 @@ func accent_for(index:int) -> String:
 	return Plan.ACCENTS[posmod(index,Plan.ACCENTS.size())]
 
 func market_stall(x:float,z:float,turn:int,index:int) -> void:
-	var fabric:=accent_for(index)
-	facing(x,z,turn,stall_goods.bind(index))
+	finish=FinishType.WOOD
+	facing(x,z,turn,stall_frame)
 	start("Canvas")
+	finish=FinishType.CLOTH
+	# Adjacent strips share their edge heights. Sag and damage follow the stall,
+	# including the mirrored row, without deforming other geometry in the shader.
+	var fabric:=accent_for(index)
+	if index==0:fabric="66704a"
 	for i in 9:
 		var at:=z+(i-4)*.406
-		var col:=fabric if i%2==0 else IVORY
-		block(Vector3(x,2.56,at),Vector3(2.5,.083,.406),Color(col),Basis(Vector3.BACK,-turn*.18))
-		box(x+turn*1.21,2.129,at,.085,.226,.404,col,.024)
+		var col:=fabric if i%2==0 else "e4cda6"
+		for j in 8:
+			if (i==3+index%3 and j==5) or (i==7 and j==7 and index%2==0):continue
+			var d:float=-1.25+(j+.5)*.3125
+			var lift:=.184*(d*d/1.5625-1.)
+			var slope:=.368*d/1.5625-.18
+			block(Vector3(x+turn*d,2.56+lift,at)-UP*.18*d,Vector3(.314*sqrt(1.+slope*slope),.052,.406),Color(col),Basis(Vector3.BACK,turn*atan(slope)))
+		if i==7 and index%2==0:continue
+		for j in 4:
+			var hem:=.21+.111*sin(i*8.32+j)+(.28 if (j+i*3+index)%9==1 else 0.)
+			box(x+turn*1.21,2.34-hem,at+(j-1.5)*.1015,.059,hem,.1015,col)
 	flush()
+	finish=FinishType.PLAIN
 	occluders.append({"mesh":group.get_child(0),"bounds":AABB(Vector3(x-1.25,0,z-1.85),Vector3(2.5,2.87,3.7))})
 	start("Produce")
 
-func stall_goods(index:int) -> void:
+func stall_frame() -> void:
 	for s in [-1.,1.]:
-		barrier(1.55*s,.03,-.93,.107,2.72,.107,WALNUT)
-		barrier(1.55*s,.03,.9,.107,2.36,.107,WALNUT)
-		rod(Vector3(1.55*s,2.68,-.99),Vector3(1.55*s,2.3,1.14),.106,Color(PINE))
-	barrier(0,.04,.42,3.,.83,.797,"774735")
-	for j in 3:box(0,.11+.232*j,.822,2.95,.204,.06,"af774e")
-	box(0,.87,.42,3.11,.071,.91,PINE)
-	for i in 4:
-		var x:=(i-1.5)*.72
-		box(x,.941,.42,.68,.088,.73,WALNUT)
-		for s in [-1.,1.]:box(x,.99,.42+s*.323,.68,.16,.059,LIP)
-		if (i+index)%4==1:continue
-		if index%2:
-			for j in 5:post(x-.24+.119*j,1.029,.42,.055,.242,DAIRY[(i+index)%6])
-		else:
-			for j in 8:box(x-.201+(j%3)*.2,1.029,.24+floori(j/3.)*.185,.174,.182,.176,["bb422a","b7b64c","e09035"][i%3],.05)
+		barrier(1.55*s,.03,-.93,.107,2.58,.107,WALNUT)
+		barrier(1.55*s,.03,.9,.107,2.22,.107,WALNUT)
+		rod(Vector3(1.55*s,2.55,-.99),Vector3(1.55*s,2.19,1.14),.072,Color(PINE))
+	hit(0,.04,.42,3.,.86,1.04)
+	box(0,.04,.42,3.,.15,1.04,"503521")
+	box(0,.18,-.064,3.,.67,.089,WALNUT)
+	for s in [-1.,1.]:
+		box(1.46*s,.18,.42,.085,.71,1.04,PINE)
+		box(0,.814,.42+.49*s,3.11,.082,.13,PINE)
+	for j in 3:box(0,.18+.216*j,.91,2.95,.205,.06,"936443")

@@ -24,6 +24,7 @@ func _ready() -> void:
 	lighting()
 	camera.far=135.
 	add_child(town.build(1))
+	update_market_lights()
 	shops.append(town)
 	ui()
 	player=preload("res://scenes/dev/greyford_v2/jade_actor.gd").new()
@@ -73,12 +74,22 @@ func _ready() -> void:
 
 func weather() -> void:
 	super.weather()
+	region=Vector2i(999,999)
+	env.tonemap_exposure=1.045
+	update_market_lights()
 	if fog_mode==0:
-		sun.light_energy=1.68
-		sun.light_color=Color("ffdda9")
-		env.ambient_light_color=Color("a8c2dc")
-		env.ambient_light_energy=.44
-		mist.set_shader_parameter("strength",.5)
+		sun.rotation_degrees=Vector3(-32,54,0)
+		sun.shadow_blur=1.285
+		sun.light_energy=1.28
+		sun.light_color=Color("ffdab4")
+		env.ambient_light_color=Color("b7c1d5")
+		env.ambient_light_energy=.46
+		env.tonemap_exposure=.945
+		mist.set_shader_parameter("strength",.24)
+
+func update_market_lights() -> void:
+	for paint in town.market_materials:
+		paint.set_shader_parameter("street_power",.01 if fog_mode==0 else 1.)
 
 func travel(k:int) -> void:
 	stage=k
@@ -100,9 +111,9 @@ func travel(k:int) -> void:
 	if k==8:tilt=.44
 	if k==11:heading=-1.13
 	if k==12:
-		heading=.36
-		tilt=.48
-		zoom=16.
+		heading=-.36
+		tilt=.55
+		zoom=13.36
 	camera.size=zoom
 	pivot=focus(entry)
 	aim()
@@ -137,6 +148,9 @@ func _unhandled_input(event:InputEvent) -> void:
 			travel(event.keycode-KEY_1)
 			return
 		match event.keycode:
+			KEY_P:
+				travel(12)
+				return
 			KEY_V:
 				swap_survivor()
 				return
@@ -157,7 +171,7 @@ func _unhandled_input(event:InputEvent) -> void:
 				for light in room_lamps:light.visible=illuminated and lit_site!=null
 				mist.set_shader_parameter("lamp_power",float(illuminated))
 				for mesh in town.world.find_children("*","MeshInstance3D",true,false):
-					if mesh.material_override and mesh.material_override.shader==Town.Surface:
+					if mesh.material_override and mesh.material_override.shader==Town.Weathered:
 						mesh.material_override.set_shader_parameter("power",float(illuminated))
 				return
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_WHEEL_UP:
@@ -191,7 +205,7 @@ func update_view(dt:float,switching:=false) -> void:
 			var light:=street_pool[i]
 			light.position=points[i]
 			light.omni_range=9. if light.position.y>5 else 5.
-			light.light_energy=5. if light.position.y>5 else 2.2
+			light.light_energy=(5. if light.position.y>5 else 2.2)*(.08 if fog_mode==0 else 1.)
 	var entered:=false
 	var room_view:=AABB()
 	for site in town.sites:
@@ -207,11 +221,17 @@ func update_view(dt:float,switching:=false) -> void:
 			if upstairs:current_lot+="  /  Căn hộ"
 			if lit_site!=site.node or lit_upper!=upstairs:light_interior(site,upstairs)
 		var open:=occupied or bounds.intersects_segment(eye,eye+dir*32)!=null or (manual and bounds.grow(5).has_point(eye))
-		if not open and not site.get("open",false):continue
+		# Clear only the upper storey when its roof clips the lower frame.
+		var fringe:=false
+		if not open and site.has("upper_parts"):
+			var up:=camera.global_basis.y
+			var top:float=(bounds.get_center()-pivot).dot(up)+bounds.size.dot(up.abs())*.5
+			fringe=top < -camera.size*.28 and top > -camera.size*.65
+		if not open and not fringe and not site.get("open",false):continue
 		var active:=false
 		var s:float=site.sign
 		for i in site.parts.size():
-			var hide_piece:bool=open
+			var hide_piece:bool=open or (fringe and i==4)
 			if i<4:hide_piece=open and dir.dot([Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK][i])*s>.01
 			if i==5:hide_piece=open
 			var paint:ShaderMaterial=site.parts[i].material_override
@@ -220,7 +240,7 @@ func update_view(dt:float,switching:=false) -> void:
 			active=active or alpha<1.
 		if site.has("upper_parts"):
 			for i in site.upper_parts.size():
-				var hide_piece:=open and not upstairs
+				var hide_piece:bool=(open or fringe) and not upstairs
 				if upstairs:
 					hide_piece=i==1 or (i>=2 and dir.dot([Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK][i-2])*s>.01)
 				var paint:ShaderMaterial=site.upper_parts[i].material_override
@@ -288,7 +308,7 @@ func ui() -> void:
 	status_text.add_theme_color_override("font_color",Color("ffe4ae"))
 	$HUD.add_child(status_text)
 	var keys:=Label.new()
-	keys.text="WASD   Di chuyển      Shift   Đi chậm      Chuột phải   Xoay      Cuộn   Zoom      Tab   Đổi khu      G   Thời tiết      L   Đèn      F   Mái      R   Về điểm      H   Ẩn"
+	keys.text="WASD   Di chuyển      Shift   Đi chậm      Chuột phải   Xoay      Cuộn   Zoom      Tab   Đổi khu      P   Phố Chợ      G   Thời tiết      L   Đèn      F   Mái      R   Về điểm      H   Ẩn"
 	keys.add_theme_font_size_override("font_size",14)
 	keys.add_theme_stylebox_override("normal",plate("101b22da",13))
 	$HUD.add_child(keys)

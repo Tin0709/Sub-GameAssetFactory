@@ -23,7 +23,7 @@ func make(key:String,w:float,d:float,v:int) -> Node3D:
 	body.name="Solids"
 	world.add_child(body)
 	mat=ShaderMaterial.new()
-	mat.shader=Surface
+	mat.shader=Weathered
 	mat.set_shader_parameter("fade",1.)
 	start("Floor")
 	box(0,-.012,0,w,.032,d,"936548" if domestic else "a3a09b")
@@ -47,7 +47,9 @@ func make(key:String,w:float,d:float,v:int) -> Node3D:
 	for side in [-1,1]:
 		start("West" if side<0 else "East")
 		var sx:float=(half_w-.1)*side
+		finish=FinishType.WALL
 		barrier(sx,0,0,.2,eaves,d,paint)
+		finish=FinishType.PLAIN
 		box(sx,0,0,.3,.26,d,"887765")
 		if domestic:
 			for j in 11:box(sx+side*.106,.31+.24*j,0,.025,.036,d,shade(Color(paint),.86))
@@ -76,7 +78,7 @@ func make(key:String,w:float,d:float,v:int) -> Node3D:
 	start("Roof")
 	roofscape()
 	flush()
-	preload("res://scenes/dev/art_direction_v3/ground_contact.gd").bake(world,Surface)
+	Contact.bake(world,Weathered)
 	return world
 
 func elevation(main:bool) -> void:
@@ -86,7 +88,9 @@ func elevation(main:bool) -> void:
 	var bay:=hall and main
 	var opening:=4.4 if bay else (1.22 if domestic or not main else 2.06)
 	var top:=4.35 if bay else 2.38
+	finish=FinishType.WALL
 	barrier(0,top,z,opening,eaves-top,.21,paint)
+	finish=FinishType.PLAIN
 	for side in [-1,1]:
 		var sx:float=side*(opening*.5+.06)
 		box(sx,0,z,.119,top,.29,accent)
@@ -104,11 +108,13 @@ func elevation(main:bool) -> void:
 		elif kind in ["HOTEL","CLINIC","DENTAL","POLICE"]:sill=1.52
 		var gap:=header-sill
 		hit(mid,0,z,span,eaves,.215)
+		finish=FinishType.WALL
 		box(mid,0,z,span,sill,.21,paint)
 		box(mid,header,z,span,eaves-header,.21,paint)
 		for s in [-1,1]:
 			box(mid+s*(win+span)*.25,sill,z,(span-win)*.5,gap,.21,paint)
 			box(mid+s*win*.5,sill,z,.1,gap,.26,accent)
+		finish=FinishType.PLAIN
 		var panes:=ceili(win/.86)
 		for j in range(1,panes):box(mid-win*.5+win*j/panes,sill,z,.057,gap,.16,FRAME)
 		for y in [sill,header,header-.42]:box(mid,y,z,win+.18,.08,.29,IVORY if domestic else FRAME)
@@ -121,7 +127,10 @@ func elevation(main:bool) -> void:
 			for s in [-1,1]:
 				box(mid+s*(win*.5+.28),sill,z+n*.14,.36,gap,.09,accent)
 				for j in 5:box(mid+s*(win*.5+.28),sill+gap*(.065+j*.197),z+n*.197,.32,.048,.035,FRAME)
-		if main and side==1:ivy(Vector3(half_w-.3,eaves-.14,z+.18),6+variant%7)
+		if main and duplex:
+			broken_panes(mid,sill+.078,z+.04,win,gap-.14,panes,variant+side)
+			trailing_ivy(side*(half_w-.15),eaves-.02,z+.22,3.12 if side==1 else 2.37)
+		elif main and side==1:ivy(Vector3(half_w-.3,eaves-.14,z+.18),6+variant%7)
 		if main and side==-1:
 			box(sx-.27,1.87,z+.2,.22,.36,.18,FRAME,.02)
 			box(sx-.27,1.92,z+.29,.16,.23,.038,GLOW if variant%4==0 else CREAM)
@@ -144,8 +153,15 @@ func elevation(main:bool) -> void:
 			for i in 7:box(side*2.31,i*.23,z+.17,.22,.218,.08,"dec054" if i%2 else BLACK)
 		for j in 4:box(0,top-.06*j,z,opening,.054,.24,STEEL)
 	else:
+		finish=FinishType.AWNING
 		block(Vector3(0,2.99,z+.57),Vector3(half_w*1.94,.117,1.42),Color(accent),Basis(Vector3.RIGHT,.19))
-		for j in int(half_w*2):box(-half_w+.5+j,2.728,z+1.245,.98,.16,.081,accent if j%2 or variant%2 else IVORY)
+		if duplex:
+			for j in int(half_w*8):
+				var drape:=.17+.034*sin(j*2.34)+(.22 if j%13==2 else 0.)+(.13 if j%7==4 else 0.)
+				if (j+variant)%17!=3:box(-half_w+.125+.25*j,2.90-drape,z+1.245,.249,drape,.081,accent)
+		else:
+			for j in int(half_w*2):box(-half_w+.5+j,2.728,z+1.245,.98,.16,.081,accent if j%2 or variant%2 else IVORY)
+		finish=FinishType.PLAIN
 	var sign_y:=eaves-(1.02 if kind in ["BARN","CIDER","MILL","CHAPEL"] else .63)
 	box(0,sign_y-.51,z+.16,minf(half_w*1.8,kind.length()*.64+1.7),1.02,.23,accent,.04)
 	letters(kind,0,sign_y-.337,z+.286,.137,IVORY)
@@ -189,14 +205,17 @@ func roofscape() -> void:
 			box(0,h+11,half_d-2,.15,1.8,.15,FRAME)
 			box(0,h+12.1,half_d-2,1,.15,.15,FRAME)
 	else:
-		box(0,h-.13,0,2*half_w,.2,half_d*2,"696561")
+		finish=FinishType.ROOF
+		box(0,h-.13,0,2*half_w,.2,half_d*2,"77716a")
+		finish=FinishType.STONE
 		for s in [-1,1]:
 			box(s*half_w,h,0,.27,.27,2*half_d+.22,"bdafa0")
 			box(0,h,s*half_d,half_w*2,.28,.28,"bdafa0")
+		finish=FinishType.PLAIN
 		# Roof access hatch, raised ductwork and extractor stacks, varied by trade.
 		if duplex or hall or kind in ["HOTEL","DINER","SCHOOL","CLINIC","MART","CAFE"]:
 			var hx:=half_w-2.21
-			var hz:=half_d-2.81
+			var hz:=-half_d+2.81 if duplex else half_d-2.81
 			box(hx,h+.066,hz,1.67,.258,1.98,FRAME)
 			box(hx,h+.321,hz,1.74,.092,2.05,"9a9587",.058)
 			box(hx,h+.412,hz-.76,.49,.092,.116,FRAME)

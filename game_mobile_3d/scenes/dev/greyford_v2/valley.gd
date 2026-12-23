@@ -144,7 +144,9 @@ func road(lo:float,hi:float,center:float,width:float,vertical:bool) -> void:
 	var cross_size:=extent+across*4.
 	reserve(middle.x,middle.z,cross_size.x,cross_size.z)
 	highways.append(Rect2(middle.x-extent.x*.5,middle.z-extent.z*.5,extent.x,extent.z))
+	finish=FinishType.ASPHALT
 	block(middle+UP*(.012 if vertical else .014),extent+UP*.012,Color("55545a"))
+	finish=FinishType.PLAIN
 	var main:=width==10.
 	for i in range(int(lo),int(hi),2):
 		var junction:=false
@@ -164,18 +166,24 @@ func road(lo:float,hi:float,center:float,width:float,vertical:bool) -> void:
 		if junction:continue
 		var p:=across*center+along*(i+1)
 		if main and posmod(i,6)==1:
+			finish=FinishType.PAINT
 			for s in [-1,1]:block(p+UP*.024+across*.131*s,along*3.3+across*.087+UP*.006,Color("dfb463"))
 		for s in [-1,1]:
 			if center==164 and not vertical and s>0 and absf(p.x-92)<5.:continue
 			var kerb:Vector3=across*s*(width*.5+.91)+p
+			finish=FinishType.WALK
 			block(kerb+UP*.024,along*1.989+across*1.82+UP*.052,shade(Color("b7aa94"),rng.randf_range(.95,1.03)))
-			block(kerb-across*s*.831+UP*.052,along*1.994+across*.164+UP*.03,Color("d0c1a6"))
+			finish=FinishType.KERB
+			block(kerb-across*s*.831+UP*.055,along*1.994+across*.164+UP*.116,Color("c2b197"))
+			finish=FinishType.PLAIN
 			if rng.randf()<.28:
 				for j in 5:
 					var q:Vector3=kerb-across*s*rng.randf_range(1.,1.55)+along*rng.randf_range(-.88,.88)
 					block(q+UP*.026,Vector3(.127,.008,.083),Color(["bf8646","9c6138","a89346"][j%3]),Basis(UP,rng.randf()*PI))
 			if main:
+				finish=FinishType.PAINT
 				block(p+across*s*4.62+UP*.025,along*1.995+across*.108+UP*.006,Color("ded3b8"))
+		finish=FinishType.PLAIN
 		if rng.randf()<.09:
 			var a:=p+across*rng.randf_range(-2.2,2.2)+UP*.025
 			for j in 6:
@@ -183,6 +191,8 @@ func road(lo:float,hi:float,center:float,width:float,vertical:bool) -> void:
 				rod(a,b,.035,Color("403e42"),.009)
 				a=b
 	if main:
+		finish=FinishType.PAINT
 		for x in [-245,-127,-13,82,183,334]:
 			for s in [-1,1]:
 				for j in 10:box(x+s*6.6,.022,center-4.1+j*.91,2.18,.008,.4,"e2d8c2")
+	finish=FinishType.PLAIN
