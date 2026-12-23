@@ -64,6 +64,8 @@ var look := 0.0
 var leg_chains: Array = []
 var hand_time := 0.0
 var impact := 0.0
+var planted := -1
+var plant_point := Vector3.ZERO
 
 func bind_actor(body: CharacterBody3D) -> void:
 	actor = body
@@ -160,6 +162,7 @@ func reset_motion(yaw: float) -> void:
 	air = 0.0
 	airborne = false
 	stop_clip = null
+	planted = -1
 	jump_clip = null
 	stop_age = 0.0
 	stop_weight = 0.0
@@ -177,20 +180,33 @@ func add_turn(id: int, pitch: float, roll: float, twist: float) -> void:
 # A brief dip in the pelvis under load. Re-solve both knees to the original
 # ankle transforms, so the weight shift doesn't push a planted boot underground.
 func absorb(depth: float) -> void:
-	if depth < 0.0001: return
+	var hold := 0.0
+	if planted >= 0 and stop_clip and last_speed < 0.15 and not airborne:
+		hold = 1.0 - smoothstep(0.21, 0.365, stop_age)
+	if depth < 0.0001 and hold == 0.0: return
 	var hips := rig.get_bone_pose_position(joints.Hips)
 	hips.z -= depth
 	rig.set_bone_pose_position(joints.Hips, hips)
 	for chain in leg_chains:
+		if depth < 0.0001 and (chain[2] != planted or hold == 0.0): continue
 		var thigh := rig.get_bone_global_pose(chain[0])
 		var knee := rig.get_bone_global_pose(chain[1])
 		var boot := rig.get_bone_global_pose(chain[2])
 		var upper := knee.origin - thigh.origin
 		var lower := boot.origin - knee.origin
 		var reach := boot.origin + Vector3.UP * depth - thigh.origin
+		if chain[2] == planted and hold > 0.0:
+			var target := plant_point
+			target.y = 0.0
+			for v: Vector3 in soles[planted]:
+				target.y = maxf(target.y, -(boot.basis * v).y)
+			reach = reach.lerp(target - thigh.origin, hold)
 		var distance := clampf(reach.length(), 0.08, upper.length() + lower.length() - 0.00005)
 		var line := reach.normalized()
-		var axis := (upper - line * line.dot(upper)).normalized()
+		var pole := upper - line * line.dot(upper)
+		if pole.length_squared() < 0.00001 or pole.z < 0.0:
+			pole = Vector3.BACK.slide(line)
+		var axis := pole.normalized()
 		var along := (distance * distance + upper.length_squared() - lower.length_squared()) / (2.0 * distance)
 		var bent := line * along + axis * sqrt(maxf(0.0, upper.length_squared() - along * along))
 		var a := Basis(Quaternion(upper.normalized(), bent.normalized())) * thigh.basis
@@ -230,9 +246,20 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	landing = move_toward(landing, 0.0, dt / 0.235)
 	air = move_toward(air, float(jumping), dt * (10.0 if jumping else 14.0))
 	var leap_t := clampf(hang_time / jump_length, 0.0, 1.0)
-	if last_speed > 3.6 and speed < 0.15 and not jumping and air < 0.1:
-		stop_clip = actions.get("BrakeL" if phase > 0.72 or phase < 0.22 else "BrakeR")
+	if running > 0.52 and last_speed >= 0.15 and speed < 0.15 and not jumping and air < 0.1:
+		var left := phase > 0.72 or phase < 0.22
+		stop_clip = actions.get("BrakeL" if left else "BrakeR")
 		stop_age = 0.0
+		# Pin the supporting ankle through compression, releasing as the foot
+		# steps back. In flight, let the authored leading foot make contact.
+		planted = leg_chains[0 if left else 1][2]
+		var foot := rig.get_bone_global_pose(planted)
+		plant_point = foot.origin
+		var clearance := INF
+		for v: Vector3 in soles[planted]:
+			clearance = minf(clearance, (foot * v).y)
+		if clearance > 0.018 or plant_point.z < -0.18:
+			planted = -1
 	last_speed = speed
 	if stop_clip:
 		stop_age += dt
