@@ -223,4 +223,3 @@ func loft_wall(index:int) -> void:
 			box(x,.59,8.25,2.12,.32,.52,WALNUT)
 			for k in 7:box(x-.87+k*.29,.91,8.25,.311,.24+.106*(k%3),.435,LEAF[k%3],.027)
 		if index==3 and j==variant%4:ivy(Vector3(x+1.49,3.04,8.21),9)
-

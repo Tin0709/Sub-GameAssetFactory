@@ -679,4 +679,3 @@ func stall_goods(index:int) -> void:
 			for j in 5:post(x-.24+.119*j,1.029,.42,.055,.242,DAIRY[(i+index)%6])
 		else:
 			for j in 8:box(x-.201+(j%3)*.2,1.029,.24+floori(j/3.)*.185,.174,.182,.176,["bb422a","b7b64c","e09035"][i%3],.05)
-

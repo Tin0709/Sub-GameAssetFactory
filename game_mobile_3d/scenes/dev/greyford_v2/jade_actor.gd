@@ -20,4 +20,3 @@ func _ready()->void:
 	# Keep shoulder clearance and follow the stair stringer without a falling pose.
 	floor_snap_length=.16
 	render_presenter.reset_history()
-

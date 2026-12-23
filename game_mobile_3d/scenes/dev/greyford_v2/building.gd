@@ -53,6 +53,20 @@ func make(key:String,w:float,d:float,v:int) -> Node3D:
 			for j in 11:box(sx+side*.106,.31+.24*j,0,.025,.036,d,shade(Color(paint),.86))
 		else:
 			for j in range(1,int(d),4):box(sx+side*.13,0,j-half_d,.19,eaves,.27,accent)
+		if not domestic:
+			var side_x:float=sx+side*.29
+			var meter_z:float=(half_d-2.26)*side
+			# A pair of surface conduits, a meter bank and louvres near the back of the building.
+			for j in 2:
+				var feed_z:float=meter_z+j*.26
+				box(side_x,0,feed_z,.092,eaves,.092,STEEL)
+				for n in 3:box(side_x,.48+1.49*n,feed_z,.142,.079,.144,FRAME)
+				box(side_x,1.04+j*.21,feed_z-.32,.27,.584,.464,"83887c",.022)
+				box(side_x+side*.14,1.38+j*.21,feed_z-.32,.063,.174,.23,FRAME)
+			for j in (3 if hall else 1):
+				var vent_z:float=-half_d+3.26+3.6*j
+				box(side_x,eaves-1.31,vent_z,.116,.88,1.63,FRAME)
+				for k in 5:box(side_x+side*.091,eaves-1.199+k*.145,vent_z,.126,.078,1.49,STEEL)
 		box(sx+side*.17,0,half_d-.37,.116,eaves,.125,STEEL)
 	elevation(false)
 	elevation(true)
@@ -179,7 +193,24 @@ func roofscape() -> void:
 		for s in [-1,1]:
 			box(s*half_w,h,0,.27,.27,2*half_d+.22,"bdafa0")
 			box(0,h,s*half_d,half_w*2,.28,.28,"bdafa0")
-		for j in 2:
+		# Roof access hatch, raised ductwork and extractor stacks, varied by trade.
+		if duplex or hall or kind in ["HOTEL","DINER","SCHOOL","CLINIC","MART","CAFE"]:
+			var hx:=half_w-2.21
+			var hz:=half_d-2.81
+			box(hx,h+.066,hz,1.67,.258,1.98,FRAME)
+			box(hx,h+.321,hz,1.74,.092,2.05,"9a9587",.058)
+			box(hx,h+.412,hz-.76,.49,.092,.116,FRAME)
+			var run:=half_d+1.42
+			box(-half_w+2,h+.072,-half_d+2.+run*.5,.47,.416,run,STEEL)
+			for j in ceili(run/1.16):box(-half_w+2,h+.071,-half_d+2.+1.16*j,.53,.454,.099,FRAME)
+			box(-half_w+2,h+.073,-half_d+2.+run,1.128,.667,1.09,FRAME)
+			post(-half_w+2,h+.74,-half_d+2.+run,.39,.57,STEEL)
+			post(-half_w+2,h+1.31,-half_d+2.+run,.59,.136,"484444",.43)
+			if variant%2==1:
+				for j in 2:
+					post(hx-j*1.14,h+.041,-half_d+2.16,.299,.854,STEEL)
+					post(hx-j*1.14,h+.895,-half_d+2.16,.49,.166,FRAME,.328)
+		for j in (1 if duplex and variant%3 else 2):
 			box(-half_w+2+j*2.6,h,-half_d+2,2,1.2,1.42,"a99d8c",.04)
 			for i in 6:box(-half_w+2+j*2.6,h+.27+i*.138,-half_d+2.72,1.57,.083,.099,FRAME)
 
@@ -238,4 +269,3 @@ func attic(pitch:float) -> void:
 			block(Vector3(x+.748*side,cap+.25,face-1.83),Vector3(1.62,.156,4.12),Color(SLATE[variant%4]),Basis(Vector3.BACK,-side*.33))
 			rod(Vector3(x+side*1.52,cap,face+.241),Vector3(x,cap+.53,face+.241),.125,Color(IVORY))
 		tri(Vector3(x-1.34,cap,face),Vector3(x,cap+.49,face),Vector3(x+1.34,cap,face),Color(paint))
-
