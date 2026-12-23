@@ -29,6 +29,10 @@ func run() -> void:
 		var blocked := 0
 		var min_height := INF
 		var min_gap := INF
+		var min_reach := INF
+		var min_elbow := INF
+		var sway := [Vector2(INF,-INF),Vector2(INF,-INF)]
+		var heave := [Vector2(INF,-INF),Vector2(INF,-INF)]
 		for i in 1200:
 			w.advance(1./60.)
 			var left:Node3D = w.legs[0][2]
@@ -37,6 +41,17 @@ func run() -> void:
 			low = minf(low,w.hips.position.y)
 			high = maxf(high,w.hips.position.y)
 			for j in 2:
+				var shoulder:Node3D = w.arms[j][0]
+				var elbow:Node3D = w.arms[j][1]
+				var hand:Node3D = w.arms[j][2]
+				var wrist:Vector3 = w.to_local(hand.global_position)
+				var reach:Vector3 = wrist-w.to_local(shoulder.global_position)
+				var upper := elbow.global_position-shoulder.global_position
+				var lower := hand.global_position-elbow.global_position
+				min_elbow = minf(min_elbow,PI-upper.angle_to(lower))
+				min_reach = minf(min_reach,reach.z)
+				sway[j] = Vector2(minf(sway[j].x,wrist.x),maxf(sway[j].y,wrist.x))
+				heave[j] = Vector2(minf(heave[j].x,wrist.y),maxf(heave[j].y,wrist.y))
 				var boot:Node3D = w.legs[j][2]
 				var sole := boot.to_global(Vector3(0,-.131,.05))
 				min_height = minf(min_height,sole.y)
@@ -50,6 +65,10 @@ func run() -> void:
 		print(w.name," slip ",slip," low ",min_height," feet ",min_gap," bounce ",high-low," blocked ",blocked)
 		check(slip<.002 and min_height>-.002 and min_gap>.21 and high-low>.06,"Foot placement or spring")
 		check(blocked==0,"Blocked route")
+		print("Arms ", min_reach," elbow ",rad_to_deg(min_elbow)," sway ",sway," heave ",heave)
+		check(min_reach>.35 and min_elbow>deg_to_rad(157.),"Both arms must stay extended")
+		for j in 2:
+			check(sway[j].y-sway[j].x>.08 and heave[j].y-heave[j].x>.09,"Stiff wrist")
 	var e := InputEventKey.new()
 	e.keycode = KEY_Z
 	e.pressed = true
