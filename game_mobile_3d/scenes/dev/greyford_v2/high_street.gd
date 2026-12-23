@@ -85,7 +85,7 @@ func high_street_shop() -> void:
 					var z:=-2.32+j*1.94
 					dresser(x,z,3.38,.72,4,"607948")
 					for k in 4:
-						var px:=x+(k-1.5)*.811
+						var px:float=x+(k-1.5)*.811
 						pot(px,.72,z,.72+.18*((k+j)%3))
 						box(px,1.34,z,.137,.121,.16,DAIRY[(k+j*2)%6])
 			facing(-3.23,7.36,2,basin.bind(0.,0.,2.17))
