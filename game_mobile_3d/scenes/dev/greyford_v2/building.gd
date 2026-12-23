@@ -121,8 +121,7 @@ func elevation(main:bool) -> void:
 		for y in [.24,1.22]:box(opening,y,z+n*.29,opening-.37,.84,.04,shade(Color(accent),1.2))
 		box(opening*1.34,1.,z+n*.34,.1,.11,.1,BRASS)
 		if main:
-			box(0,2.61,z+.62,3.6,.19,1.58,SLATE[variant%4],.025)
-			for x in [-1.61,1.61]:barrier(x,0,z+1.23,.155,2.62,.155,IVORY)
+			veranda(z)
 			box(0,.028,z+.56,1.19,.019,.63,"775340")
 			pot(-1.08,.02,z+.66,.93)
 		return
@@ -169,6 +168,7 @@ func roofscape() -> void:
 		box(0,h+tan(pitch)*half_d,0,half_w*2+1,.216,.29,"494144")
 		box(-half_w*.64,h,-1,.81,tan(pitch)*half_d+.76,.77,"955445")
 		box(-half_w*.64,h+tan(pitch)*half_d+.76,-1,.96,.2,.9,FRAME)
+		if kind=="HOUSE" and variant in [1,2,4,6,7]:attic(pitch)
 		if kind=="CHAPEL":
 			box(0,h,half_d-2,3,6.5,3,IVORY)
 			for j in 12:box(0,h+6.5+j*.41,half_d-2,3.4-j*.27,.42,3.4-j*.27,SLATE[2])
@@ -182,4 +182,60 @@ func roofscape() -> void:
 		for j in 2:
 			box(-half_w+2+j*2.6,h,-half_d+2,2,1.2,1.42,"a99d8c",.04)
 			for i in 6:box(-half_w+2+j*2.6,h+.27+i*.138,-half_d+2.72,1.57,.083,.099,FRAME)
+
+
+func veranda(z:float) -> void:
+	var west:=-half_w+.64 if variant in [2,4,7] else -1.52
+	var east:=half_w-.64 if variant in [1,4,5,6,7] else 1.52
+	var span:=east-west
+	var mid:=(east+west)*.5
+	var depth:=2.38 if span>4. else 1.46
+	var col:String=SLATE[variant%4]
+	var rail:=z+depth-.22
+	block(Vector3(mid,2.659,z+depth*.5),Vector3(span+.51,.163,depth+.19),Color(col),Basis(Vector3.RIGHT,.123))
+	box(mid,2.423,z+depth+.072,span+.53,.177,.116,IVORY)
+	for j in ceili(span/.593)+1:
+		var x:=west+j*span/ceili(span/.593)
+		block(Vector3(x,2.749,z+depth*.5),Vector3(.043,.034,depth+.23),Color(FRAME),Basis(Vector3.RIGHT,.123))
+	for x in [west,east]:
+		barrier(x,0,rail,.166,2.53,.166,IVORY)
+		box(x,.018,rail,.31,.58,.31,"90715c")
+		box(x,.595,rail,.347,.088,.347,"dac7af")
+		var side:=signf(x)
+		rod(Vector3(x,1.88,rail),Vector3(x-side*.58,2.46,rail),.092,Color(IVORY))
+		if absf(x)<3:continue
+		var width:=absf(x)-1.42
+		var centre:=x-side*width*.5
+		for j in 10:
+			box(centre,.008,z+.157+j*.229,width,.046,.223,shade(Color("9e7050"),.95+.047*(j%3)))
+		barrier(centre,.81,rail,width,.093,.132,accent)
+		hit(centre,.03,rail,width,.78,.083)
+		for j in int(width/.287):box(x-side*(j+1)*.28,.062,rail,.065,.755,.069,IVORY)
+		if variant in [1,4,6]:
+			facing(centre,.62+z,2,bench_row.bind(0.,0.,2.31,PINE))
+			pot(centre+side*1.77,.06,z+.76,.94)
+		else:
+			freight_box(centre+side*1.53,z+.9,.79,2)
+			freight_box(centre+side*.67,z+.88,.77,1,true)
+			chair_at(centre-side*.78,z+.74,accent)
+		box(centre,.52,rail+.207,2.01,.28,.344,PINE)
+		for j in 8:
+			box(centre-.81+j*.23,.8,rail+.193,.258,.19+.072*(j%3),.31,LEAF[j%3])
+			if j%2:box(centre-.81+j*.23,1.06,rail+.19,.141,.152,.134,["f9c459",IVORY,RED][j%3])
+
+func attic(pitch:float) -> void:
+	var centers:=[-half_w*.51,half_w*.51] if variant in [1,4] else [half_w*.32]
+	for x in centers:
+		var face:=half_d*.65
+		var sill:=eaves+(half_d-face)*tan(pitch)
+		var cap:=sill+1.51
+		box(x,sill,face-1.76,2.61,1.51,3.53,paint)
+		box(x,sill+.296,face+.01,1.73,1.004,.066,"35434b")
+		for dx in [-.87,0.,.87]:box(x+dx,sill+.26,face+.069,.074,1.08,.097,IVORY)
+		for y in [.25,.78,1.29]:box(x,sill+y,face+.072,1.85,.072,.097,IVORY)
+		box(x,sill+.174,face+.113,2.01,.12,.286,accent)
+		for side in [-1.,1.]:
+			block(Vector3(x+.748*side,cap+.25,face-1.83),Vector3(1.62,.156,4.12),Color(SLATE[variant%4]),Basis(Vector3.BACK,-side*.33))
+			rod(Vector3(x+side*1.52,cap,face+.241),Vector3(x,cap+.53,face+.241),.125,Color(IVORY))
+		tri(Vector3(x-1.34,cap,face),Vector3(x,cap+.49,face),Vector3(x+1.34,cap,face),Color(paint))
 

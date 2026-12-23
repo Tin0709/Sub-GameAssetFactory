@@ -41,6 +41,19 @@ func household() -> void:
 		notes(-1.81,.85,-d+.48)
 	else:
 		pot(-1.27,.036,-d+.68,1.15)
+	# Older plans have an enclosed eat-in kitchen or a short serving counter.
+	if kind=="HOUSE" and variant in [1,3,6]:
+		var seam:=.33
+		divide_door(false,seam,-w,-.69,-2.99,1.58)
+		divide_door(true,-.69,-d,seam,-d+2.11,1.63)
+		visit("kitchen pass",-2.98,seam-.72)
+	elif kind=="HOUSE" and variant in [2,4,7]:
+		divide(-1.01,-d+1.96,.134,3.92)
+		dresser(-2.31,-.576,2.42,.903,3,"526c68")
+		box(-2.31,.903,-.576,2.55,.061,.847,LIP)
+		mug(-1.52,.964,-.61)
+		notes(-2.23,.964,-.59)
+		visit("island",-2.43,-1.46)
 	# Switch the TV wall, conversation area and storage as complete arrangements.
 	var cx:=-w*.54
 	var cz:=d-2.76

@@ -118,6 +118,7 @@ func place_lot(key:String,x:float,z:float,w:float,d:float,street_z:float,v:int) 
 		facing(x,z,2 if reversed!=swap else 0,address_details.bind(w*.5,d*.5,v,absi(int(83*x+137*z))))
 		rng.state=saved
 	reserve(x,z,w+1.36,d+1.17)
+	if key=="HOUSE":reserve(x,z+s*(.5*d+1.18),w,2.52)
 	var door_z:=z+d*.5*s
 	var depth:=absf(street_z-door_z)-(7. if street_z==AVENUE else 5.2)
 	var home:=key in ["HOUSE","RANGER","CABIN","MOTEL"]
@@ -161,7 +162,9 @@ func place_lot(key:String,x:float,z:float,w:float,d:float,street_z:float,v:int) 
 		box(x+1.33,.97,post_z,.36,.31,.49,["884235",STEEL,GREEN][v%3],.026)
 		box(x+1.54,1.12,post_z,.043,.24,.09,RED)
 		for j in 9:
-			box(x-w*.41+j*.42,0,door_z+s*.59,.51,rng.randf_range(.38,.76),.58,LEAF[j%3],.047)
+			var offset:=w*.41-j*.42
+			var deep:=key=="HOUSE" and (v in [2,4,7] or (s<0 and v in [1,5,6]))
+			box(x-offset,0,door_z+s*(2.77 if deep else .59),.51,rng.randf_range(.38,.76),.58,LEAF[j%3],.047)
 	if v%4==0:furniture_lights.append(Vector3(x,2.49,z))
 	if key=="AUTO":
 		ivy(Vector3(x-w*.5+.4,5.6,door_z+.16),12)
@@ -596,7 +599,7 @@ func market_row() -> void:
 				block(Vector3(x+rand_dir()*7,.061,199+(-1 if i%2 else 1)*(3.23+rand_dir())),Vector3(.132,.011,.22),Color(["b0874b","bf753e","baaf98"][j%3]),Basis(UP,rand_dir()*6.))
 	# The arcade opens onto the wooded footpath south of the railway approach.
 	trail([Vector2(36,227),Vector2(36.6,231.4),Vector2(40,235),Vector2(46,239)])
-	for x in [-11.,89.]:
+	for x in [-13.,92.]:
 		box(x,.021,175,1.88,.011,.21,IVORY)
 		for j in 5:box(x,.021,179+j*3.5,.12,.01,1.86,"cec0a2")
 	for x in [83.,86.]:
@@ -611,7 +614,7 @@ func stoop(seed_id:int) -> void:
 	for i in 15:
 		var px:float=x-1.24+i*.178
 		box(px,.638,.14+rand_dir(),.346,rng.randf_range(.27,.79),.428,LEAF[i%3],.042)
-		if i%3==0:grass_patch(px,.32,.6,true)
+		if i%3==0:box(px,.94,.31,.155,.092,.172,"f0b553")
 	if seed_id%2==0:
 		for k in [-1.,1.]:
 			facing(-x+.91*k,-.51,int(k),chair_at.bind(0.,0.,accent_for(seed_id)))
