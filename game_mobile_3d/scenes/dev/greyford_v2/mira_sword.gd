@@ -33,9 +33,9 @@ const CUTS := [
 		[-.054,Vector4(-89,76,-28,.14),Vector3(-.228,.28,.105)],
 		[.0,Vector4(-1,-10,32,1.02),Vector3(.048,.061,.368)],
 		[.065,Vector4(14,-47,53,1.36),Vector3(.131,-.14,.32)],
-		[.165,Vector4(22,-42,50,1.14),Vector3(.142,-.16,.309)],
-		[.30,Vector4(45,-32,31,.61),Vector3(.08,-.19,.239)],
-		[.413,Vector4(22,-23,12,.35),Vector3(.002,-.187,.21)]]
+		[.165,Vector4(3,-51,42,1.14),Vector3(.043,-.19,.247)],
+		[.30,Vector4(-39,-38,14,.61),Vector3(-.118,-.232,.158)],
+		[.413,Vector4(-43,-24,4,.35),Vector3(-.16,-.212,.127)]]
 ]
 
 var rig: Skeleton3D
@@ -249,15 +249,15 @@ func animate(m, dt: float) -> Vector3:
 		if held_at >= 0.:
 			var since := raw-held_since
 			var delay := float(STOP[strike])
-			var settle := minf(.20,.123+delay)
+			var settle := float([.206,.142,.389,.285][strike])
 			age = held_at if since < delay else raw-(held_since-held_at+delay)*(1.-smoothstep(delay,settle,since))
-		elif target and crossed:
+		elif target and crossed and target.global_position.distance_squared_to(m.global_position)<3.24:
 			age = contact
 		source_age = raw
 		var t := age-contact
 		if aerial and not combo.air_landing_started:
 			t = minf(t,-.09)
-		if last_audio != serial and t >= (-.054 if aerial else -.084):
+		if last_audio != serial and t >= float([-.084,-.071,-.096,-.057][strike]):
 			last_audio = serial
 			sound.swing(strike)
 		_sample(t,-contact)
@@ -321,7 +321,7 @@ func animate(m, dt: float) -> Vector3:
 	_turn_arm(left_elbow,Vector3(-.71+twist*.14-.34*load+.28*drive,.01,-.19),balance)
 	var grounded := (1.-moving)*(1.-float(m.air))
 	draw = move_toward(draw,float(active or guard_age>.44),dt*7.)
-	plant_weight = smoothstep(0.,1.,draw)*grounded
+	plant_weight = smoothstep(0.,.55,draw)*grounded
 	var shift := Vector3(.021*twist,-.061*pose.w-.031*draw,.044*pose.w)
 	shift += Vector3(side*(.05*brake-.041*load),-.042*load-.025*brake,.035*drive-.034*load)
 	if strike == 1: shift.y += .028*drive
