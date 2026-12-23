@@ -164,7 +164,8 @@ func _report_steps() -> void:
 		for v: Vector3 in soles[id]:
 			var p := foot * v
 			if p.y < low.y: low = p
-		var down := low.y < (0.046 if grounded_boot[j] else 0.018)
+		# The shorter first walking step only clears the ground by ~4 cm.
+		var down := low.y < (0.031 if grounded_boot[j] else 0.014)
 		if down and not grounded_boot[j]:
 			actor.mira_step(rig.to_global(low))
 		grounded_boot[j] = down
@@ -346,7 +347,9 @@ func _stride_pose(pace: float, ground: float, motion: float, flight: float, t: f
 	add_turn(joints.Tips, 0.105 * sin(wave - 1.03) * pull + motion * (0.19 * recoil + 0.10 * lag),
 			0.043 * ground * sin(cycle - 1.1), -0.012 * look * motion)
 	var drive := sin(PI * pow(t, 0.78)) * flight
-	var reach := smoothstep(0.40, 0.74, t) * (1.0 - smoothstep(0.74, 0.98, t)) * flight
+	var fold := smoothstep(0.06, 0.31, t) * (1.0 - smoothstep(0.31, 0.57, t)) * flight
+	var reach := smoothstep(0.38, 0.64, t) * (1.0 - smoothstep(0.64, 0.94, t)) * flight
+	var recover := smoothstep(0.62, 0.83, t) * (1.0 - smoothstep(0.83, 1.0, t)) * flight
 	for j in 2:
 		var chain: Array = leg_chains[j]
 		var local := fposmod(phase - 0.5 * j, 1.0)
@@ -359,12 +362,12 @@ func _stride_pose(pace: float, ground: float, motion: float, flight: float, t: f
 		if flight <= 0.0: continue
 		if (j == 0) == (strike_phase == 0.0):
 			add_turn(chain[0], -0.13 * drive + 0.075 * reach, 0., 0.)
-			add_turn(chain[1], 0.46 * drive - 0.22 * reach, 0., 0.)
-			add_turn(chain[2], -0.21 * drive + 0.065 * reach, 0., 0.)
+			add_turn(chain[1], 0.46 * drive + 0.27 * fold - 0.39 * reach, 0., 0.)
+			add_turn(chain[2], -0.21 * drive - 0.13 * fold + 0.17 * reach, 0., 0.)
 		else:
-			add_turn(chain[0], -0.15 * drive - 0.12 * reach, 0., 0.)
-			add_turn(chain[1], 0.35 * drive + 0.10 * reach, 0., 0.)
-			add_turn(chain[2], -0.08 * drive, 0., 0.)
+			add_turn(chain[0], -0.15 * drive + 0.09 * reach - 0.19 * recover, 0., 0.)
+			add_turn(chain[1], 0.35 * drive + 0.15 * fold + 0.20 * recover, 0., 0.)
+			add_turn(chain[2], -0.08 * drive - 0.08 * reach, 0., 0.)
 	return Vector3(lerpf(0.023, 0.013, pace) * side * ground, -dip * ground - 0.035 * recoil * motion, 0.)
 
 func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
