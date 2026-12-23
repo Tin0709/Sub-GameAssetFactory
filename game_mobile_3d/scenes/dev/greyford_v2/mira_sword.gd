@@ -55,7 +55,8 @@ var guard_age := 0.0
 var cutting := false
 var pivot_angle := 0.
 var spin := 0.
-var step_weight := 0.
+var plant_weight := 0.
+var turn_time := -1.
 var draw := 0.
 var trail_gate := Vector2.ZERO
 
@@ -81,7 +82,8 @@ func reset() -> void:
 	cutting = false
 	pivot_angle = 0.
 	spin = 0.
-	step_weight = 0.
+	plant_weight = 0.
+	turn_time = -1.
 	draw = 0.
 	wrist = Vector3.ZERO
 	pose = Vector4.ZERO
@@ -194,7 +196,13 @@ func animate(m, dt: float) -> Vector3:
 	edge_mesh.scale.z = 1.+stretch
 	var twist := deg_to_rad(pose.z)
 	var lean := pose.w*(.50 if strike==3 and active else .196)
-	pivot_angle = twist*.42*(1.-moving)
+	turn_time = age if active and strike == 2 else -1.
+	var support := smoothstep(.012,.134,turn_time)*(1.-smoothstep(.413,.559,turn_time))
+	# Wind up in the rib cage. The pelvis starts the pivot just ahead of
+	# the shoulders and settles back under them as the free foot catches.
+	pivot_angle = twist*.12*(1.-moving)
+	if turn_time >= 0.:
+		pivot_angle += (TAU*smoothstep(.128,.403,age)-spin)*(1.-moving)
 	m.rotation.y += spin+pivot_angle
 	var shoulders := twist-pivot_angle
 	m.add_turn(m.joints.Spine,lean*.63,0.,shoulders*.52)
@@ -207,8 +215,48 @@ func animate(m, dt: float) -> Vector3:
 	_turn_arm(left_elbow,Vector3(-.47+twist*.17,.01,-.19),balance)
 	var grounded := (1.-moving)*(1.-float(m.air))
 	draw = move_toward(draw,float(active or guard_age>.44),dt*7.)
-	step_weight = smoothstep(0.,1.,draw)*grounded
-	return Vector3(-.023*twist,-.09*pose.w-.037*draw,.106*pose.w)*grounded
+	plant_weight = smoothstep(0.,1.,draw)*grounded
+	var shift := Vector3(.021*twist,-.061*pose.w-.031*draw,.044*pose.w)
+	if turn_time >= 0.:
+		# Compress to push off, rise over the ball, then load the catching knee.
+		var push := sin(PI*smoothstep(.0,.162,age))
+		var catch := sin(PI*smoothstep(.344,.528,age))
+		shift.x += -.043*push-.061*catch
+		shift.y -= .043*push+.062*catch
+		shift += Vector3(.055,0.,.018).rotated(Vector3.UP,-spin-pivot_angle)*support
+	return shift*grounded
+
+# Ankle targets in the rig frame. Counter the body's yaw about a planted
+# sole, rather than rotating both ankle positions with the sword.
+func foot_target(id: int, left: bool) -> Transform3D:
+	var rest := rig.get_bone_global_rest(id)
+	var pos := rest.origin
+	var pitch := 0.
+	var yaw := 0.
+	var t := turn_time
+	if t >= 0. and left:
+		# Step in before rotating. Pin the front edge to one point on the
+		# ground as the heel lifts, then step back after the other foot lands.
+		var enter := smoothstep(.006,.121,t)
+		var exit := smoothstep(.414,.561,t)
+		var support := enter-exit
+		yaw = TAU*smoothstep(.128,.403,t)
+		pitch = .33*(smoothstep(.093,.19,t)-smoothstep(.329,.417,t))
+		var toe := Vector3(0.,-rest.origin.y,.1725)
+		var pivot := Vector3(.076,0.,.052)
+		var foot := Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
+		pos = pos.lerp(pivot-foot*toe,support)
+		pos.y += .048*sin(PI*support)
+	elif t >= 0.:
+		var flight := smoothstep(.124,.41,t)
+		var lift := sin(PI*flight)
+		yaw = TAU*smoothstep(.144,.398,t)
+		pitch = .37*lift
+		pos += Vector3(-.067,.134,.105)*lift
+		pos = pos.rotated(Vector3.UP,yaw)
+	var unturn := Basis(Vector3.UP,-spin-pivot_angle)
+	var facing := unturn*Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch)
+	return Transform3D(facing*rest.basis,unturn*pos)
 
 func _turn_arm(id: int, radians: Vector3, amount: float) -> void:
 	rig.set_bone_pose_rotation(id,rig.get_bone_pose_rotation(id).slerp(Quaternion.from_euler(radians),amount))

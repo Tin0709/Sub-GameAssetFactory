@@ -217,12 +217,12 @@ func absorb(depth: float, shift := Vector3.ZERO, stance := 0.) -> void:
 	var hold := 0.0
 	if planted >= 0 and stop_clip and last_speed < 0.15 and not airborne:
 		hold = 1.0 - smoothstep(0.21, 0.365, stop_age)
-	if absf(depth) < 0.0001 and hold == 0.0: return
+	if absf(depth) < 0.0001 and hold == 0.0 and stance <= 0.: return
 	var hips := rig.get_bone_pose_position(joints.Hips)
 	hips += Vector3(shift.x,-shift.z,-depth)
 	rig.set_bone_pose_position(joints.Hips, hips)
 	for chain in leg_chains:
-		if absf(depth) < 0.0001 and (chain[2] != planted or hold == 0.0): continue
+		if stance <= 0. and absf(depth) < 0.0001 and (chain[2] != planted or hold == 0.0): continue
 		var thigh := rig.get_bone_global_pose(chain[0])
 		var knee := rig.get_bone_global_pose(chain[1])
 		var boot := rig.get_bone_global_pose(chain[2])
@@ -230,9 +230,9 @@ func absorb(depth: float, shift := Vector3.ZERO, stance := 0.) -> void:
 		var lower := boot.origin - knee.origin
 		var reach := boot.origin + Vector3.UP * depth - Vector3(shift.x,0.,shift.z) - thigh.origin
 		if stance > 0.:
-			var lead: bool = chain[2] == leg_chains[1][2]
-			reach.z += (.212 if lead else -.098)*stance
-			if lead: reach.y += .075 * sin(PI*stance)
+			var foot := sword.foot_target(chain[2],chain[2] == leg_chains[0][2])
+			reach = reach.lerp(foot.origin-thigh.origin,stance)
+			boot.basis = boot.basis.slerp(foot.basis,stance)
 		if chain[2] == planted and hold > 0.0:
 			var target := plant_point
 			target.y = 0.0
@@ -425,7 +425,7 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	var depth := lerpf(0.155, 0.068, landing_run) * compression * impact
 	depth -= 0.012 * rebound * (1.0 - landing_run) * impact
 	var shift := sword.animate(self,dt) if armed else Vector3.ZERO
-	absorb(depth - shift.y + (0.048 * turn_load + 0.032 * launch) * (1.0 - leap),shift,sword.step_weight if armed else 0.)
+	absorb(depth - shift.y + (0.048 * turn_load + 0.032 * launch) * (1.0 - leap),shift,sword.plant_weight if armed else 0.)
 	# Preserve authored flight, only lift penetrations.
 	var floor_error := 0.0
 	for id in soles:
