@@ -17,7 +17,7 @@ var kinds:Dictionary={}
 var shop_count:=0
 var current_mode:="base"
 var stair_slots:Array[Rect2]=[]
-var glass:StandardMaterial3D
+var glazing_mat:StandardMaterial3D
 
 func part(mode:String) -> void:
 	batch(mode)
@@ -28,7 +28,7 @@ func flush() -> void:
 	super.flush()
 	var m:MeshInstance3D=group.get_child(-1)
 	if current_mode=="pane":
-		m.material_override=glass
+		m.material_override=glazing_mat
 		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var bounds:=m.get_aabb()
 	chunks.append([m,bounds,current_mode,level,bounds.get_center()])
@@ -45,7 +45,7 @@ func panel_light(x:float,z:float,w:=2.4,col:="ffdc75",on:=true) -> void:
 	for s in [-1,1]:box(x+s*w*.37,4.52,z,.035,.59,.035,STEEL)
 	if on:bulb(x,3.87,z,"ffdda7",3.25,7.)
 
-func wall(x:float,z:float,w:float,d:float,col:=STONEWORK,h:=5.12) -> void:
+func partition(x:float,z:float,w:float,d:float,col:=STONEWORK,h:=5.12) -> void:
 	part("wall")
 	finish=FinishType.WALL
 	box(x,0,z,w,h,d,col)
@@ -190,26 +190,26 @@ func outer_shell() -> void:
 		level=floor_index
 		origin()
 		for x in [0,360]:
-			for z in [40,104]:wall(x,z,.42,56,"a57054")
+			for z in [40,104]:partition(x,z,.42,56,"a57054")
 			if level==0:lintel(x,72,.42,8,TEAL)
-			else:wall(x,72,.42,8,"a57054")
+			else:partition(x,72,.42,8,"a57054")
 		for x in [32.5,327.5]:
 			for z in [12,132]:
 				if level==0 and z==12:
-					for s in [-1,1]:wall(x+18*s,z,29,.4,"946449")
+					for s in [-1,1]:partition(x+18*s,z,29,.4,"946449")
 					lintel(x,z,7,.4,TEAL)
-				else:wall(x,z,65,.4,"946449")
-			for z in [21,129]:wall(x+32.5*signf(180-x),z,.35,18 if z==21 else 6,STONEWORK)
-		for x in [95.5,264.5]:wall(x,30,61,.32,STONEWORK)
-		for x in [105,255]:wall(x,126,80,.35,"ae7859")
-		for x in [126,234]:wall(x,15,.32,30,STONEWORK)
-		for x in [145,215]:wall(x,135,.32,18,"ac7355")
-		for x in [151,209]:wall(x,0,50,.32,STONEWORK)
+				else:partition(x,z,65,.4,"946449")
+			for z in [21,129]:partition(x+32.5*signf(180-x),z,.35,18 if z==21 else 6,STONEWORK)
+		for x in [95.5,264.5]:partition(x,30,61,.32,STONEWORK)
+		for x in [105,255]:partition(x,126,80,.35,"ae7859")
+		for x in [126,234]:partition(x,15,.32,30,STONEWORK)
+		for x in [145,215]:partition(x,135,.32,18,"ac7355")
+		for x in [151,209]:partition(x,0,50,.32,STONEWORK)
 		if level==0:lintel(180,0,8,.32,TEAL)
-		else:wall(180,0,8,.32,STONEWORK)
-		for x in [158,202]:wall(x,144,26,.36,"ad7456")
+		else:partition(180,0,8,.32,STONEWORK)
+		for x in [158,202]:partition(x,144,26,.36,"ad7456")
 		if level==0:
-			for x in [172.5,180,187.5]:wall(x,144,.52,.52,TEAL)
+			for x in [172.5,180,187.5]:partition(x,144,.52,.52,TEAL)
 			lintel(180,144,18,.58,TEAL)
 		else:
 			part("wall")
@@ -220,12 +220,12 @@ func outer_shell() -> void:
 			box(180,0,144,18,4.35,.09,IVORY)
 		# Backstage passages enter the anchors beside the north and south walls.
 		for x in [65,295]:
-			for z in [48,108]:wall(x,z,.25,26)
-			for z in [64,92]:wall(x,z,.41,6,TEAL)
+			for z in [48,108]:partition(x,z,.25,26)
+			for z in [64,92]:partition(x,z,.41,6,TEAL)
 			lintel(x,78,.36,22,TEAL)
 		for x in [145,215]:
-			wall(x,47.5,.3,25)
-			wall(x,108,.3,26)
+			partition(x,47.5,.3,25)
+			partition(x,108,.3,26)
 	level=0
 	origin()
 	part("roof")
