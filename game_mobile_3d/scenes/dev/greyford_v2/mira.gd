@@ -5,6 +5,8 @@ extends Node3D
 const RUN_SPEED := 5.25
 # The baked clips still cover the original distance per cycle at the slower pace.
 const AUTHORED_RUN_SPEED := 7.0
+const Sword := preload("res://scenes/dev/greyford_v2/mira_sword.gd")
+var sword: Sword
 
 class Clip:
 	var anim: Animation
@@ -82,6 +84,11 @@ var plant_point := Vector3.ZERO
 
 func bind_actor(body: CharacterBody3D) -> void:
 	actor = body
+	sword = Sword.new()
+	sword.name = "MiraSword"
+	add_child(sword)
+	sword.setup(rig)
+	sword.hide()
 	jump_length = sqrt(8.0 * actor.jump_height / actor.gravity)
 	actor.physics_pose_ready.connect(_sample_heading)
 	actor.presentation_reset.connect(_reset_display)
@@ -168,6 +175,7 @@ func setup() -> bool:
 	return true
 
 func reset_motion(yaw: float) -> void:
+	if sword: sword.reset()
 	bounce_mix = float(bouncy)
 	last_display = Vector3.INF
 	previous_heading = yaw
@@ -205,13 +213,13 @@ func add_turn(id: int, pitch: float, roll: float, twist: float) -> void:
 
 # A brief dip in the pelvis under load. Re-solve both knees to the original
 # ankle transforms, so the weight shift doesn't push a planted boot underground.
-func absorb(depth: float) -> void:
+func absorb(depth: float, shift := Vector3.ZERO) -> void:
 	var hold := 0.0
 	if planted >= 0 and stop_clip and last_speed < 0.15 and not airborne:
 		hold = 1.0 - smoothstep(0.21, 0.365, stop_age)
 	if absf(depth) < 0.0001 and hold == 0.0: return
 	var hips := rig.get_bone_pose_position(joints.Hips)
-	hips.z -= depth
+	hips += Vector3(shift.x,-shift.z,-depth)
 	rig.set_bone_pose_position(joints.Hips, hips)
 	for chain in leg_chains:
 		if absf(depth) < 0.0001 and (chain[2] != planted or hold == 0.0): continue
@@ -220,7 +228,7 @@ func absorb(depth: float) -> void:
 		var boot := rig.get_bone_global_pose(chain[2])
 		var upper := knee.origin - thigh.origin
 		var lower := boot.origin - knee.origin
-		var reach := boot.origin + Vector3.UP * depth - thigh.origin
+		var reach := boot.origin + Vector3.UP * depth - Vector3(shift.x,0.,shift.z) - thigh.origin
 		if chain[2] == planted and hold > 0.0:
 			var target := plant_point
 			target.y = 0.0
@@ -287,7 +295,13 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	landing = move_toward(landing, 0.0, dt / lerpf(0.54, 0.245, landing_run))
 	air = move_toward(air, float(jumping and not stepped_off), dt * (10.0 if jumping else 14.0))
 	var leap_t := clampf(hang_time / jump_length, 0.0, 1.0)
-	if running > 0.52 and last_speed >= 0.15 and speed < 0.15 and not jumping and air < 0.1:
+	var armed := sword != null and sword.visible
+	var attacking: bool = armed and actor.combo.active()
+	if attacking:
+		stop_clip = null
+		stop_weight = 0.
+		planted = -1
+	if not attacking and running > 0.52 and last_speed >= 0.15 and speed < 0.15 and not jumping and air < 0.1:
 		var left := phase > 0.72 or phase < 0.22
 		stop_clip = actions.get("BrakeL" if left else "BrakeR")
 		stop_age = 0.0
@@ -406,7 +420,8 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 			add_turn(leg_chains[j][0], tuck * lerpf(-0.14, -0.29 if ahead else 0.09, sprint), 0.0, 0.0)
 	var depth := lerpf(0.155, 0.068, landing_run) * compression * impact
 	depth -= 0.012 * rebound * (1.0 - landing_run) * impact
-	absorb(depth + (0.048 * turn_load + 0.032 * launch) * (1.0 - leap))
+	var shift := sword.animate(self,dt) if armed else Vector3.ZERO
+	absorb(depth - shift.y + (0.048 * turn_load + 0.032 * launch) * (1.0 - leap),shift)
 	# Preserve authored flight, only lift penetrations.
 	var floor_error := 0.0
 	for id in soles:
@@ -417,5 +432,6 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 		var hips := rig.get_bone_pose_position(joints.Hips)
 		hips.z -= floor_error
 		rig.set_bone_pose_position(joints.Hips, hips)
+	if armed: sword.place(dt)
 
 

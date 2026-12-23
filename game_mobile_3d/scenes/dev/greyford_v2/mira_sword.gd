@@ -43,12 +43,12 @@ var entry := Vector4.ZERO
 var entry_wrist := Vector3.ZERO
 var contact := 0.0
 var age := 0.0
-var armed := true
+
 var strength := 0.0
-var ready := 0.0
+var guard_age := 0.0
 var cutting := false
 var leading := Vector3.ZERO
-var previous_aim: Callable
+
 var old_sections := false
 var old_buffer := 0.0
 var was_visible := true
@@ -65,7 +65,7 @@ func reset() -> void:
 	clear()
 	serial = -1
 	strike = -1
-	ready = 0.
+	guard_age = 0.
 	strength = 0.
 	cutting = false
 	leading = Vector3.ZERO
@@ -116,8 +116,8 @@ func animate(m, dt: float) -> Vector3:
 	var beat := float(sin(TAU * m.phase))
 	var carry := Vector4(-28.,-24.,-5.,.0).lerp(Vector4(-40.,-15.+beat*9.,0.,0.),moving)
 	var carry_hand := Vector3(-.131,-.29,.184).lerp(Vector3(-.166,-.21,.163+beat*.092),moving)
-	ready = 1. if active else move_toward(ready,0.,dt*.79)
-	var guard := smoothstep(0.,.65,ready) * (1.-moving*.65)
+	guard_age = 1. if active else move_toward(guard_age,0.,dt*.79)
+	var guard := smoothstep(0.,.65,guard_age) * (1.-moving*.65)
 	carry = carry.lerp(Vector4(-21,26,-13,.36),guard)
 	carry_hand = carry_hand.lerp(Vector3(-.084,-.19,.289),guard)
 	carry.y += 2.7*sin(m.hand_time*3.1) + m.air*23.
@@ -190,3 +190,4 @@ func place(dt: float) -> void:
 	var socket := rig.get_bone_global_pose(hand)*Vector3(-.017,-.006,-.076)
 	steel.global_transform = rig.global_transform * Transform3D(blade,socket)
 	sweep(dt,cutting,serial,strike>=2)
+
