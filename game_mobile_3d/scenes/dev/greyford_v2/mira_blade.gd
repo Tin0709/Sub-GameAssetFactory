@@ -21,6 +21,13 @@ var elapsed := 0.0
 var materials := {}
 var shock := MeshInstance3D.new()
 var shock_age := 0.
+const Dust := preload("res://scripts/mechanic_lab_movement_dust.gd")
+const Slam := preload("res://materials/mechanic_lab_ground_slam.gdshader")
+var dust: Dust
+var surface_at: Callable
+var receiver := {}
+var impact_token := -1
+var wave := ShaderMaterial.new()
 
 func block(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
@@ -109,33 +116,68 @@ func _ready() -> void:
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	ribbon.material_override = paint
-	var ring := TorusMesh.new()
-	ring.inner_radius = .91
-	ring.outer_radius = 1.
-	ring.rings = 40
-	ring.ring_segments = 5
+	var ring := PlaneMesh.new()
+	ring.size = Vector2.ONE*1.88
 	shock.mesh = ring
-	shock.material_override = paint.duplicate()
-	shock.material_override.vertex_color_use_as_albedo = false
+	wave.shader = Slam
+	wave.set_shader_parameter(&"aerial",true)
+	wave.set_shader_parameter(&"original_aerial_radius_range",Vector2(.68/.94,1.))
+	shock.material_override = wave
 	shock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shock.hide()
 	add_child(shock)
 	shock.top_level = true
 
-func ground_pulse(point: Vector3) -> void:
-	shock.global_position = point + Vector3.UP*.062
+func setup_impact(actor: CharacterBody3D) -> void:
+	actor.heavy_jump_landed.connect(_impact_floor.bind(actor))
+	# No step resolver here. Greyford already owns regular footfalls.
+	dust = Dust.new()
+	if dust.setup(actor):
+		add_child(dust)
+		dust.use_gauntlet_debris(Callable())
+	else:
+		dust.free()
+		dust = null
+
+func _impact_floor(p: Vector3, forward: Vector3, token: int, _height: float, actor: CharacterBody3D) -> void:
+	if not visible: return
+	# Sample the receiver on the physics thread. Shorten the reach at walls,
+	# and never put a floating wave over an unsupported ledge.
+	var space := actor.get_world_3d().direct_space_state
+	var start := p+Vector3.UP*.33
+	var ray := PhysicsRayQueryParameters3D.create(start,start+forward.normalized()*1.35,1,[actor.get_rid()])
+	var barrier := space.intersect_ray(ray)
+	ray.from = ray.to if barrier.is_empty() else barrier.position-forward.normalized()*.12
+	ray.to = ray.from-Vector3.UP*.67
+	receiver = space.intersect_ray(ray)
+	impact_token = token
+	if not receiver.is_empty(): receiver["blocked"] = not barrier.is_empty()
+
+func ground_pulse(tip: Vector3, token: int) -> void:
+	if token != impact_token or receiver.is_empty(): return
+	var point: Vector3 = receiver.position
+	var normal: Vector3 = receiver.normal
+	if normal.y < .65: return
+	if not receiver.blocked:
+		point += (tip-point).slide(normal).limit_length(.22)
+	var surface: String = surface_at.call(point) if surface_at.is_valid() else "stone"
+	wave.set_shader_parameter(&"stone_receiver",surface=="stone")
+	wave.set_shader_parameter(&"tint",Dust.SURFACE_DUST[surface].lightened(.36))
+	wave.set_shader_parameter(&"progress",0.)
+	shock.global_transform = Transform3D(Basis(Quaternion(Vector3.UP,normal)),point+normal*.033)
 	shock_age = 0.
-	shock.scale = Vector3.ONE*.16
 	shock.show()
+	if dust:
+		var tick := Engine.get_physics_frames()
+		dust.emit_combat_puff(point,surface,tick)
+		dust.emit_combat_debris(point,surface,tick,false,shock.global_basis)
 
 func _process(dt: float) -> void:
 	recoil_time += dt
 	if not shock.visible: return
 	shock_age += dt
-	var t := minf(1.,shock_age/.32)
-	var radius := lerpf(.16,1.03,1.-pow(1.-t,2))
-	shock.scale = Vector3(radius,.40,radius)
-	shock.material_override.albedo_color = Color(.61,1.45,1.94,1.-t*t)
+	var t := minf(1.,shock_age/.23)
+	wave.set_shader_parameter(&"progress",t)
 	if t >= 1.: shock.hide()
 
 func reset_feedback() -> void:
@@ -208,12 +250,13 @@ func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 		var turn := Vector2(angle_difference(start.x,atan2(edge.x,edge.z)),asin(clampf(edge.y,-1.,1.))-start.y)
 		var velocity := (origin+offset-Vector3(prev.origin)-Vector3(prev.axis)*float(prev.radius))/maxf(dt,.001)
 		var energy := smoothstep(3.,56.,velocity.length())
-		var count := clampi(ceili(turn.length()/.085),1,48)
+		var count := clampi(ceili((prev.axis.angle_to(edge) if strike==3 else turn.length())/.085),1,48)
 		for i in range(1,count+1):
 			var u := float(i)/count
 			var pivot: Vector3 = prev.origin.lerp(origin,u)
 			var angles := start+turn*u
 			var axis := Vector3(sin(angles.x)*cos(angles.y),sin(angles.y),cos(angles.x)*cos(angles.y))
+			if strike == 3: axis = prev.axis.slerp(edge,u)
 			var length := lerpf(prev.radius,current.radius,u)
 			var tip := pivot + axis*length
 			var streak := tip
