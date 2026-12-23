@@ -42,10 +42,13 @@ func bulb(x:float,y:float,z:float,tint:="ffcc8e",energy:=3.,radius:=6.) -> void:
 	bulbs.append([fixture_frame*Vector3(x,y,z),Color(tint),energy,radius,level])
 
 func panel_light(x:float,z:float,w:=2.4,col:="ffdc75",on:=true) -> void:
+	var resume:=current_mode
+	part("ceiling")
 	box(x,4.38,z,w+.2,.14,.55,DARK)
 	box(x,4.323,z,w,.067,.39,col if on else "938c81")
 	for s in [-1,1]:box(x+s*w*.37,4.52,z,.035,.59,.035,STEEL)
-	if on:bulb(x,3.87,z,"ffdda7",3.25,7.)
+	if on:bulb(x,3.87,z,"ffdda7",3.75,7.)
+	part(resume)
 
 func partition(x:float,z:float,w:float,d:float,col:=STONEWORK,h:=5.12) -> void:
 	part("wall")

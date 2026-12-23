@@ -48,6 +48,7 @@ func occlusion(body:Node) -> void:
 	code=code.replace("(p.xz-contact_field.xy)*contact_field.z+.5","(p.xz+vec2(15.,p.y>5.28?198.:18.))/vec2(390.,360.)")
 	code=code.replace("smoothstep(.035,.51,p.y)","smoothstep(.035,.51,foot_h)")
 	code=code.replace("axis.y>.98 && p.y>=0. && p.y<.04","false")
+	code=code.replace("moss*.79","moss*.28").replace("patina*.66","patina*.26").replace("base*=1.-mask*mix(.44,1.,axis.y);","base*=1.-mask*mix(.57,1.55,axis.y);")
 	var local_shader:=Shader.new()
 	local_shader.code=code
 	mat.shader=local_shader
@@ -77,7 +78,7 @@ func outdoors() -> void:
 		scatter(x,z-7.,24,4.)
 		bulb(x,3.,z-1.4)
 	part("facade")
-	marquee("EASTGATE",180,8.01,144.7,28.,TEAL)
+	box(180,8.17,144.48,26.,.55,.84,TEAL)
 	logo("EASTGATE",180,7.64,145.4,.57,IVORY)
 	box(180,7.12,145.,29.,3.94,.65,TEAL)
 	for y in [7.24,10.83]:box(180,y,145.36,29.1,.12,.17,BRONZE)

@@ -40,6 +40,8 @@ func _ready() -> void:
 	ground.add_child(collision)
 	add_child(ground)
 	add_child(mall.build(1))
+	add_child(cover)
+	cover.town=mall
 	ui()
 	player=preload("res://scenes/dev/greyford_v2/jade_actor.gd").new()
 	player.name="Jade"
@@ -110,8 +112,8 @@ func lighting() -> void:
 	env.glow_hdr_threshold=1.15
 	env.fog_enabled=true
 	env.fog_mode=Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin=43.
-	env.fog_depth_end=87.
+	env.fog_depth_begin=52.
+	env.fog_depth_end=98.
 	env.fog_light_color=Color("abbec2")
 	sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-55,-31,0)
@@ -144,7 +146,7 @@ func lighting() -> void:
 	weather()
 
 func weather() -> void:
-	env.ambient_light_energy=.48 if sky_light else .255
+	env.ambient_light_energy=.345 if sky_light else .20
 	sun.light_energy=1.52 if sky_light else .34
 	sun.light_color=Color("ffdfb0" if sky_light else "82a8d1")
 	env.fog_light_color=Color("abbec2" if sky_light else "3b586a")
@@ -265,8 +267,10 @@ func update_view(_dt:float,_switching:=false) -> void:
 		var front:float=(item[4]-p).dot(flat)
 		if mode=="roof" or mode=="overhead" or b.position.y>11.:
 			hidden=inside and (mode!="overhead" or front>0.)
+		elif mode=="ceiling":
+			hidden=inside
 		elif item[3]==1 and not upstairs and inside:
-			hidden=front> -6. or b.grow(1.).intersects_segment(eye,eye+dir*38.)!=null
+			hidden=true
 		elif mode in ["wall","pane","stair","canopy","rim","stock","shop","gallery","facade"]:
 			hidden=b.grow(.33).intersects_segment(eye,eye+dir*32.)!=null
 		if mode=="pane":
