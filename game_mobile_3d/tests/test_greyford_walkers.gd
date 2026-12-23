@@ -33,7 +33,7 @@ func frames(n: int) -> void:
 		for mob in pack.get_children():
 			var skin = mob.skin
 			moves[skin.mode] = true
-			hit_feedback = hit_feedback or skin.prior_flash>0.
+			hit_feedback = hit_feedback or mob.prior_flash>0.
 			if skin.mode=="walk" and skin.move>.99:
 				walk_range.x = minf(walk_range.x,skin.hips.position.y)
 				walk_range.y = maxf(walk_range.y,skin.hips.position.y)
