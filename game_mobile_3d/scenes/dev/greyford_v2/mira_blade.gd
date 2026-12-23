@@ -137,7 +137,7 @@ func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 	var origin := steel.global_position
 	var offset := tip_position()-origin
 	var edge := offset.normalized()
-	var current := {"at":elapsed,"origin":origin,"axis":edge,"radius":offset.length()}
+	var current := {"at":elapsed,"origin":origin,"axis":edge,"radius":offset.length(),"center":global_position}
 	var prev := last_sample if not last_sample.is_empty() else current
 	last_sample = current
 	if not cutting and history.is_empty(): return
@@ -145,6 +145,12 @@ func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 		history.pop_front()
 	if cutting:
 		if history.is_empty(): history.append(prev)
+		# Keep the streak rounded around the moving actor instead of letting
+		# the straight chord between successive grip positions flatten it.
+		var before: Vector3 = prev.origin + prev.axis*prev.radius - prev.center
+		var after := origin+offset-global_position
+		var start_radius := Vector2(before.x,before.z).length()
+		var end_radius := Vector2(after.x,after.z).length()
 		# Interpolate the horizontal sweep and lift independently. A spherical
 		# shortcut over a large frame gap can lift a return cut over the head.
 		var start := Vector2(atan2(prev.axis.x,prev.axis.z),asin(clampf(prev.axis.y,-1.,1.)))
@@ -156,9 +162,17 @@ func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 			var angles := start+turn*u
 			var axis := Vector3(sin(angles.x)*cos(angles.y),sin(angles.y),cos(angles.x)*cos(angles.y))
 			var length := lerpf(prev.radius,current.radius,u)
-			history.append({"at":lerpf(prev.at,elapsed,u), "origin":pivot, "axis":axis,"radius":length})
+			var tip := pivot + axis*length
+			var streak := tip
+			if strike < 3:
+				var center: Vector3 = prev.center.lerp(global_position,u)
+				var radial := Vector2(tip.x-center.x,tip.z-center.z).normalized()
+				var distance := lerpf(start_radius,end_radius,u)
+				streak.x = center.x+radial.x*distance
+				streak.z = center.z+radial.y*distance
+			history.append({"at":lerpf(prev.at,elapsed,u),"origin":streak-axis*length,"axis":axis,"radius":length})
 			if target and target.last_serial != serial:
-				target.check_hit(pivot+axis*.19,pivot+axis*length,serial,strike)
+				target.check_hit(pivot+axis*.19,tip,serial,strike)
 	trail.clear_surfaces()
 	if history.size()<2: return
 	# A cool, narrow crescent with a tapered tail. Keep the distance to
@@ -174,7 +188,7 @@ func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 			var width := (.06+.94*sqrt(progress))*(.54+.46*smoothstep(.0,.09,1.-progress))
 			for k in [band,band+1]:
 				var ink := Color("49c6ff") if k!=2 else Color(1.8,2.2,2.5)
-				ink.a = fade * [0.,.52,1.,.48,0.][k]
+				ink.a = fade * [0.,.69,1.,.61,0.][k]
 				trail.surface_set_color(ink)
 				var radius: float = frame.radius+.055+width*[-.145,-.052,.0,.043,.13][k]
 				trail.surface_add_vertex(frame.origin + frame.axis * radius)
