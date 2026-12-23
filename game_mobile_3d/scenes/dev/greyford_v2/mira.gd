@@ -53,6 +53,7 @@ var thrust := 0.0
 var last_speed := 0.0
 var landing := 0.0
 var airborne := false
+var stepped_off := false
 var actor: CharacterBody3D
 var previous_heading := 0.0
 var current_heading := 0.0
@@ -108,7 +109,9 @@ func present(dt: float, at: Vector3) -> void:
 	rotation.y = angle_difference(actor.visual.rotation.y, heading)
 	var speed := planar_travel(at).length() / maxf(dt, 0.0001)
 	last_display = at
-	advance(dt, speed, heading, actor.jump_active)
+	# The presenter can still be one physics sample above the floor on impact.
+	var finishing_drop: bool = airborne and not actor.jump_active and at.y > actor.global_position.y + 0.015
+	advance(dt, speed, heading, actor.jump_active or finishing_drop)
 
 func setup() -> bool:
 	var path := OS.get_environment("GREYFORD_MIRA_GLB")
@@ -181,6 +184,7 @@ func reset_motion(yaw: float) -> void:
 	landing = 0.0
 	air = 0.0
 	airborne = false
+	stepped_off = false
 	stop_clip = null
 	planted = -1
 	jump_clip = null
@@ -205,12 +209,12 @@ func absorb(depth: float) -> void:
 	var hold := 0.0
 	if planted >= 0 and stop_clip and last_speed < 0.15 and not airborne:
 		hold = 1.0 - smoothstep(0.21, 0.365, stop_age)
-	if depth < 0.0001 and hold == 0.0: return
+	if absf(depth) < 0.0001 and hold == 0.0: return
 	var hips := rig.get_bone_pose_position(joints.Hips)
 	hips.z -= depth
 	rig.set_bone_pose_position(joints.Hips, hips)
 	for chain in leg_chains:
-		if depth < 0.0001 and (chain[2] != planted or hold == 0.0): continue
+		if absf(depth) < 0.0001 and (chain[2] != planted or hold == 0.0): continue
 		var thigh := rig.get_bone_global_pose(chain[0])
 		var knee := rig.get_bone_global_pose(chain[1])
 		var boot := rig.get_bone_global_pose(chain[2])
@@ -241,7 +245,8 @@ func absorb(depth: float) -> void:
 # Travel through one extended running step. Keep the pushing leg behind the
 # hips at the apex, then sweep the leading boot back into its ground cycle.
 func flight_phase(t: float) -> float:
-	var drive := 1.0 - pow(1.0 - minf(t / 0.68, 1.0), 1.85)
+	var u := minf(t / 0.68, 1.0)
+	var drive := u * (1.08 + u * (0.84 - 0.92 * u))
 	var reach := lerpf(lift_phase, 0.89, drive)
 	var catch := pow(maxf(0.0, (t - 0.68) / 0.32), 2.5)
 	return fposmod(strike_phase + reach + 0.11 * catch, 1.0)
@@ -264,6 +269,7 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	thrust = lerpf(thrust, launch * 0.212, 1.0 - exp(-22.0 * dt))
 	if jumping and not airborne:
 		hang_time = 0.0
+		stepped_off = actor != null and actor.velocity.y <= 0.0
 		jump_entry = smoothstep(0.45, 4.8, speed)
 		# Select the knee already coming forward. A mirrored half-cycle keeps
 		# takeoff continuous even when the input arrives between footfalls.
@@ -275,11 +281,11 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 		landing = 1.0
 		impact = 1.0 if hang_time > 0.18 else clampf(hang_time * 5.0, 0.08, 1.0)
 		landing_run = smoothstep(0.5, 4.8, speed)
-		if hang_time >= jump_length * 0.90: phase = strike_phase
+		if not stepped_off and hang_time >= jump_length * 0.90: phase = strike_phase
 	airborne = jumping
 	if jumping: hang_time += dt
 	landing = move_toward(landing, 0.0, dt / lerpf(0.54, 0.245, landing_run))
-	air = move_toward(air, float(jumping), dt * (10.0 if jumping else 14.0))
+	air = move_toward(air, float(jumping and not stepped_off), dt * (10.0 if jumping else 14.0))
 	var leap_t := clampf(hang_time / jump_length, 0.0, 1.0)
 	if running > 0.52 and last_speed >= 0.15 and speed < 0.15 and not jumping and air < 0.1:
 		var left := phase > 0.72 or phase < 0.22
@@ -323,8 +329,12 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	# Keep time by metres travelled. Slow a released stride as the brake takes over.
 	var hz := clampf(speed / stride, 0.0, lerpf(2.28, 2.48, blend))
 	if speed < 0.12: hz = moving * 0.64
-	if jumping:
+	if jumping and not stepped_off:
 		phase = flight_phase(leap_t)
+	elif jumping:
+		# When stepping off a ledge, finish the current step and wait for ground.
+		var to_contact := fposmod(-phase, 0.5)
+		phase = fmod(phase + minf(dt * hz, to_contact), 1.0)
 	else:
 		phase = fmod(phase + dt * hz, 1.0)
 	var tw := phase * walk_source.anim.length
@@ -393,6 +403,7 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 			var ahead := (j == 0) == (strike_phase == 0.0)
 			add_turn(leg_chains[j][0], tuck * lerpf(-0.14, -0.29 if ahead else 0.09, sprint), 0.0, 0.0)
 	var depth := lerpf(0.155, 0.068, landing_run) * compression * impact
+	depth -= 0.012 * rebound * (1.0 - landing_run) * impact
 	absorb(depth + (0.048 * turn_load + 0.032 * launch) * (1.0 - leap))
 	# Preserve authored flight, only lift penetrations.
 	var floor_error := 0.0
