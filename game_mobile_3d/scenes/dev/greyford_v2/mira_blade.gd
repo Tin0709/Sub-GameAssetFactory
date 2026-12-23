@@ -1,7 +1,7 @@
 extends Node3D
 ## Original one-handed sword, in metres. The palm is at zero, +Z is the point.
-const TIP := 0.98
-const HISTORY := 0.095
+const TIP := 1.15
+const HISTORY := 0.14
 const Target := preload("res://scenes/dev/greyford_v2/mira_target.gd")
 var target: Target
 var steel := Node3D.new()
@@ -10,6 +10,8 @@ var ribbon := MeshInstance3D.new()
 var history: Array[Dictionary] = []
 var elapsed := 0.0
 var materials := {}
+var shock := MeshInstance3D.new()
+var shock_age := 0.
 
 func block(parent: Node3D, at: Vector3, size: Vector3, color: String) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
@@ -62,10 +64,38 @@ func _ready() -> void:
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	ribbon.material_override = paint
+	var ring := TorusMesh.new()
+	ring.inner_radius = .91
+	ring.outer_radius = 1.
+	ring.rings = 40
+	ring.ring_segments = 5
+	shock.mesh = ring
+	shock.material_override = paint.duplicate()
+	shock.material_override.vertex_color_use_as_albedo = false
+	shock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shock.hide()
+	add_child(shock)
+	shock.top_level = true
+
+func ground_pulse(point: Vector3) -> void:
+	shock.global_position = point + Vector3.UP*.062
+	shock_age = 0.
+	shock.scale = Vector3.ONE*.16
+	shock.show()
+
+func _process(dt: float) -> void:
+	if not shock.visible: return
+	shock_age += dt
+	var t := minf(1.,shock_age/.32)
+	var radius := lerpf(.16,1.03,1.-pow(1.-t,2))
+	shock.scale = Vector3(radius,.40,radius)
+	shock.material_override.albedo_color = Color(.61,1.45,1.94,1.-t*t)
+	if t >= 1.: shock.hide()
 
 func clear() -> void:
 	history.clear()
 	trail.clear_surfaces()
+	shock.hide()
 
 func remove_target() -> void:
 	if target:
@@ -76,7 +106,7 @@ func toggle_target(actor: CharacterBody3D) -> void:
 	if target:
 		remove_target()
 		return
-	var forward := global_basis.z.normalized()
+	var forward := actor.visual.global_basis.z.normalized()
 	var from := actor.global_position + Vector3.UP*.95
 	var to := from + forward*1.27
 	var space := actor.get_world_3d().direct_space_state
@@ -90,7 +120,7 @@ func toggle_target(actor: CharacterBody3D) -> void:
 	add_child(target)
 	target.setup(self)
 	target.global_position = hit.position
-	target.global_rotation.y = global_rotation.y + PI
+	target.global_rotation.y = actor.visual.global_rotation.y + PI
 
 func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 	elapsed += dt
@@ -98,7 +128,7 @@ func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 	while not history.is_empty() and elapsed-history[0].at > HISTORY:
 		history.pop_front()
 	if cutting:
-		var edge := steel.global_basis.z
+		var edge := (steel.global_basis.z*TIP + steel.global_basis.y*.159).normalized()
 		var origin := steel.global_position
 		var prev: Dictionary = history.back() if not history.is_empty() else {"at":elapsed,"origin":origin,"axis":edge}
 		var count := clampi(ceili(edge.angle_to(prev.axis)/.11),1,18)

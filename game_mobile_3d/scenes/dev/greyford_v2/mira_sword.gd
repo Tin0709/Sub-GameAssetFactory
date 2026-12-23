@@ -176,7 +176,7 @@ func animate(m, dt: float) -> Vector3:
 		if strike == 2: spin = TAU*smoothstep(.176,.447,age)
 		if aerial:
 			cutting = combo.air_landing_started and t > -.038 and t < .046
-			if combo.air_landing_started and t >= -.009 and not shock.visible:
+			if combo.air_landing_started and t >= -.009 and t < .095 and not shock.visible:
 				ground_pulse(m.actor.global_position + m.actor.visual.global_basis.z.normalized()*1.28)
 	var twist := deg_to_rad(pose.z)
 	var lean := pose.w*(.50 if strike==3 and active else .196)
