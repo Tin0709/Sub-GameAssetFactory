@@ -205,7 +205,7 @@ func veranda(z:float) -> void:
 		rod(Vector3(x,1.88,rail),Vector3(x-side*.58,2.46,rail),.092,Color(IVORY))
 		if absf(x)<3:continue
 		var width:=absf(x)-1.42
-		var centre:=x-side*width*.5
+		var centre:float=x-side*width*.5
 		for j in 10:
 			box(centre,.008,z+.157+j*.229,width,.046,.223,shade(Color("9e7050"),.95+.047*(j%3)))
 		barrier(centre,.81,rail,width,.093,.132,accent)
