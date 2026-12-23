@@ -2,7 +2,7 @@ extends "res://scenes/dev/greyford/greyford.gd"
 
 const Block := preload("res://scenes/dev/art_direction_v2/block.gd")
 const Air := preload("res://scenes/dev/art_direction_v2/air.gdshader")
-const POINTS := [Vector3(2.24,.08,8.52),Vector3(-3.45,.09,-15.5),Vector3(18.35,.09,1.9)]
+const POINTS := [Vector3(2.24,.08,8.52),Vector3(-3.92,.09,-15.5),Vector3(18.35,.09,1.9)]
 const LABELS := ["01   Oak Mart","02   Phòng khách & bếp","03   Gara"]
 const SOURCES := [Vector3(3,2.84,5.43),Vector3(-9.07,4.76,7.5),Vector3(-25,2.51,-12.1),
 	Vector3(-4.74,2.57,-19.06),Vector3(15.4,2.73,-3.23)]
