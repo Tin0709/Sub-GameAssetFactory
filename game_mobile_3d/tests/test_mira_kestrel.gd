@@ -1,0 +1,71 @@
+extends SceneTree
+## Run with --headless --fixed-fps 60 --script res://tests/test_mira_kestrel.gd
+## Drive the lab's real action bindings and sample the rendered sword layer.
+var failed := false
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failed = true
+		push_error(message)
+
+func key(code: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = down
+	Input.parse_input_event(event)
+
+func tap(code: Key) -> void:
+	key(code,true)
+	for frame in 8: await physics_frame
+	key(code,false)
+
+func run() -> void:
+	var lab = load("res://scenes/dev/greyford_v2/GreyfordV2.tscn").instantiate()
+	root.add_child(lab)
+	current_scene = lab
+	for frame in 24: await physics_frame
+	var p = lab.player
+	var buffer = p.combo.native_tap_buffer_seconds
+	var audio = p.reference_audio.enabled
+	p.scripted_input = true
+	p._reset_map_actor_at(Vector3(19.6,.03,195.35),0.)
+	await tap(KEY_B)
+	await tap(KEY_T)
+	var blade = lab.mira.sword
+	if not lab._armed() or not blade.target:
+		push_error("Mira or training target unavailable")
+		quit(1)
+		return
+	var hits := []
+	var landing := false
+	for i in 221:
+		p.requested_jump = i == 123
+		if i in [0,131]: key(KEY_E,true)
+		if i in [51,135]: key(KEY_E,false)
+		await physics_frame
+		landing = landing or blade.shock.visible
+		if blade.target.hits != hits.size():
+			hits.append(blade.strike)
+			check(blade.held_at >= 0. and absf(blade.held_at-blade.contact)<.043,"Off-beat impact")
+			check(blade.camera_kick().length() > 0.,"Missing impact kick")
+	check(hits == [0,1,2,3] and landing,"Expected three cuts and one slam, got %s" % [hits])
+	# Leave the target active but out of reach. A miss still draws the blade arc.
+	blade.target.global_position += Vector3.RIGHT*5.
+	var swung := false
+	var false_hit := false
+	key(KEY_E,true)
+	for i in 72:
+		if i == 5: key(KEY_E,false)
+		await physics_frame
+		if blade.strike == 0:
+			swung = swung or blade.cutting
+			false_hit = false_hit or blade.held_at >= 0. or blade.camera_kick() != Vector3.ZERO
+	check(swung and not false_hit and blade.target.hits == 4,"Incorrect miss feedback")
+	await tap(KEY_X)
+	check(not lab._armed() and not blade.target and blade.history.is_empty(),"Stale sword state")
+	check(p.reference_audio.enabled == audio and p.combo.native_tap_buffer_seconds == buffer,"Equip state leaked")
+	print("MIRA_KESTREL ", "FAIL" if failed else "PASS", "  hits=", hits)
+	quit(int(failed))
