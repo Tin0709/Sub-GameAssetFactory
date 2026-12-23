@@ -265,8 +265,8 @@ func animate(m, dt: float) -> Vector3:
 		_sample(t,-contact)
 		var relax := smoothstep(.52,.66,t) if strike == 2 else smoothstep(.31,.52,t) if aerial else 0.
 		pose = pose.lerp(carry,relax)
-		# Retract the hand before lifting the point out of the low guard.
-		wrist = wrist.lerp(carry_hand,smoothstep(.29,.432,t) if aerial else relax)
+		# Lift the point first so the pommel clears the returning forearm.
+		wrist = wrist.lerp(carry_hand,smoothstep(.386,.516,t) if aerial else relax)
 		if strike < 2:
 			return_pose = pose
 			return_wrist = wrist
