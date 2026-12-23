@@ -30,6 +30,8 @@ class Clip:
 		return anim.position_track_interpolate(locations[id], time)
 
 var rig: Skeleton3D
+# Sole samples in the local ankle frames. The boots have different toe shapes.
+var soles: Dictionary = {}
 var idle: Clip
 var walk: Clip
 var run: Clip
@@ -72,6 +74,16 @@ func setup() -> bool:
 	run = Clip.new(ap.get_animation(&"Run"), rig)
 	for part in model.find_children("*", "MeshInstance3D", true, false):
 		part.set_layer_mask_value(2, true)
+		if "Boots" in part.name:
+			for i in part.mesh.get_surface_count():
+				var vertices: PackedVector3Array = part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+				for v in vertices:
+					if v.y > 0.0005: continue
+					var id := rig.find_bone("Foot.L" if v.x > 0 else "Foot.R")
+					if id < 0: return false
+					if not soles.has(id): soles[id] = []
+					var local := rig.get_bone_global_rest(id).affine_inverse() * v
+					if not soles[id].has(local): soles[id].append(local)
 	return true
 
 func reset_motion(yaw: float) -> void:
@@ -124,6 +136,16 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	add_turn(joints.Head, -thrust * 0.65 - 0.068 * settle, -bank * 0.01, bank * 0.019)
 	add_turn(joints.Bag, -thrust * 0.57 + 0.10 * settle, -bank * 0.009, -bank * 0.017)
 	add_turn(joints.Tips, -thrust * 0.63, -bank * 0.015, 0.0)
+	# Correct only penetration on the actor plane. Preserve the flight phase.
+	var floor_error := 0.0
+	for id in soles:
+		var foot := rig.get_bone_global_pose(id)
+		for v: Vector3 in soles[id]:
+			floor_error = minf(floor_error, (foot * v).y)
+	if floor_error < 0.0:
+		var hips := rig.get_bone_pose_position(joints.Hips)
+		hips.z -= floor_error * (1.0 - air)
+		rig.set_bone_pose_position(joints.Hips, hips)
 	if air > 0.0:
 		for side in ["L", "R"]:
 			add_turn(rig.find_bone("Thigh." + side), -0.31 * air, 0.0, 0.0)
