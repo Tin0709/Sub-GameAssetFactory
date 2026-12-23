@@ -2,6 +2,8 @@ extends "res://scenes/dev/art_direction_v3/study.gd"
 const Town=preload("res://scenes/dev/greyford_v2/town.gd")
 const CoverStream=preload("res://scenes/dev/greyford_v2/cover.gd")
 const Atlas=preload("res://scenes/dev/greyford_v2/atlas.gd")
+const Forager=preload("res://scenes/dev/greyford_v2/forager.gd")
+var forager:Forager
 var town:=Town.new()
 var cover:=CoverStream.new()
 var atlas:Control
@@ -113,12 +115,31 @@ func focus(p:Vector3) -> Vector3:
 	if stage==8:return (p+Vector3.UP*1.46).lerp(Vector3(62,8.5,-279),overview)
 	return p+Vector3.UP*1.46
 
+func swap_survivor() -> void:
+	if not jade:return
+	if not forager:
+		forager=Forager.new()
+		if not forager.setup():
+			forager.free()
+			forager=null
+			push_warning("Missing or incompatible local The Forager.glb")
+			return
+		forager.name="Forager"
+		forager.scale=Vector3.ONE/player.visual.scale
+		player.visual.add_child(forager)
+		forager.hide()
+	forager.visible=not forager.visible
+	jade.show_skin(not forager.visible)
+
 func _unhandled_input(event:InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
 			travel(event.keycode-KEY_1)
 			return
 		match event.keycode:
+			KEY_V:
+				swap_survivor()
+				return
 			KEY_M:
 				$HUD.show()
 				atlas.visible=not atlas.visible
@@ -242,6 +263,9 @@ func covers_room(base:Vector3,k:float,room:AABB,dir:Vector3) -> bool:
 func _process(dt:float) -> void:
 	super._process(dt)
 	var p:=player.position
+	if forager and forager.visible:
+		var v:Vector3=player.velocity
+		forager.advance(dt,Vector2(v.x,v.z).length(),player.jump_active)
 	cover.refresh(p,false)
 	if atlas.visible:atlas.queue_redraw()
 	var distance:=INF
@@ -252,7 +276,7 @@ func _process(dt:float) -> void:
 			distance=d
 			label=point[0]
 	if current_lot!="":label=current_lot
-	status_text.text="  GREYFORD  /  "+label+"     ·     "+["Nắng muộn","Nhiều mây","Sương tối"][fog_mode]+"     ·     M   Bản đồ  "
+	status_text.text="  GREYFORD  /  "+label+"     ·     "+["Nắng muộn","Nhiều mây","Sương tối"][fog_mode]+"     ·     M   Bản đồ     ·     V   "+("The Forager" if forager and forager.visible else "Jade")+"  "
 
 func ui() -> void:
 	status_text=Label.new()
