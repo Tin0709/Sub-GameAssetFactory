@@ -15,8 +15,11 @@ func street() -> void:
 	box(-15,-.19,45,7.6,.031,54,"54575b")
 	hit(0,-1,0,95,.84,75)
 	for s in [-1,1]:
-		hit(0,-.179,14.+s*3.72,58.,.2,.65,-s*.265)
-		hit(-15+s*3.74,-8.*.022,-8,.64,.2,35.)
+		if s<0:
+			hit(8,-.179,10.28,38.,.2,.65,.265)
+			hit(-26,-.179,10.28,14.,.2,.65,.265)
+		else:hit(0,-.179,17.72,65.,.2,.65,-.265)
+		hit(-15+s*3.74,-.176,-8,.64,.2,35.)
 		world.get_node("Solids").get_child(-1).rotation.z=s*.26
 	for band in [[8.,-11.,38.,42.],[-26.,-11.,14.,42.],[0.,26.,76.,16.]]:
 		var x: float = band[0]
@@ -166,6 +169,66 @@ func outdoor() -> void:
 	cottage(22.,-17.,"7a8078")
 	cottage(-25.,-17.,"805740",true)
 	woodland()
+
+func verge() -> void:
+	# Broken timber fences and a trodden path to each front porch.
+	for x in [-25.,-4.,9.,22.]:
+		for j in 16:
+			var z := -11.8+j*.25
+			var px := x+sin(j*.25)*.35
+			box(px,.002,z,rng.randf_range(1.43,2.12),.009,.249,shade(Color("827058"),rng.randf_range(.84,1.)))
+			for s in [-1,1]:tuft(px+s*rng.randf_range(1.,1.5),z,.28)
+		for side in [-1,1]:
+			var fx: float=x+side*3.31
+			for k in [-1,1]:box(fx+k*1.68,0,-10.,.15,1.14,.16,"594639")
+			for h in [.29,.75]:box(fx,h,-10.,3.42,.095,.087,"795946")
+			for i in 12:
+				var px := fx-1.54+i*.275
+				if rng.randf()<.15:continue
+				var height_pick := rng.randf_range(.85,1.23)
+				block(Vector3(px,height_pick*.5,-9.91),Vector3(.216,height_pick,.067),shade(Color("8d745a"),rng.randf_range(.67,1.1)),Basis(Vector3.BACK,rng.randf_range(-.1,.1)))
+				tuft(px,-9.61,rng.randf_range(.24,.48))
+			hit(fx,0,-10.,3.51,1.01,.16)
+	# Windrows caught in the gutter. Leave clear strips along the traffic lanes.
+	for cluster in 37:
+		var x := rng.randf_range(-10.5,26.)
+		var z := 10.18 if cluster%2==0 else 17.76
+		for i in 24:
+			var p := Vector3(x+rng.randfn(0.,.53),-.122,z+rng.randfn(0.,.19))
+			if p.z<10. or p.z>18.:continue
+			block(p,Vector3(.115,.014,.076),Color(["946039","533429","c3904a","795530"][i%4]),Basis(UP,i*.7))
+	# Sunken utility covers.
+	for p in [Vector2(-3.,12.),Vector2(17.4,16.),Vector2(-15.,-2.)]:
+		post(p.x,-.156,p.y,.55,.019,DARK)
+		post(p.x,-.137,p.y,.48,.019,"4a4c48")
+		for j in 7:box(p.x,-.118,p.y+.1*(j-3),.78-.064*absi(j-3),.013,.04,DARK)
+	# Abandoned pickup, oriented along the south curb.
+	start("Breakdown")
+	var cx := -3.1
+	var cz := 16.33
+	var blue := "48666e"
+	box(cx,.16,cz,4.73,.49,1.92,blue,.12)
+	box(cx+1.71,.61,cz,1.33,.37,1.87,"536e76",.1)
+	box(cx-.03,.64,cz,2.04,1.05,1.78,"273d45",.14)
+	box(cx-.04,1.62,cz,2.22,.15,1.95,blue,.073)
+	box(cx-1.68,.63,cz,1.33,.05,1.62,"524136")
+	box(cx-2.31,.61,cz,.15,.47,1.92,blue,.045)
+	for s in [-1,1]:
+		var z: float=cz+s*.93
+		box(cx-1.68,.63,z,1.36,.46,.13,blue,.04)
+		box(cx-.06,.61,z,2.12,.39,.07,blue)
+		for j in [-1,1]:
+			box(cx+j*.99,.9,z,.113,.8,.08,blue)
+			var x: float=cx+j*1.56
+			tube(Vector3(x,.245,z-.19),Vector3(x,.245,z+.19),.438,BLACK,-1.,12)
+			tube(Vector3(x,.245,z-.21),Vector3(x,.245,z+.21),.24,"786658")
+		box(cx+2.38,.58,z-s*.28,.04,.23,.38,"c8bfa6")
+		box(cx-2.39,.72,z-s*.09,.05,.26,.19,"ad4735")
+		box(cx+2.39,.22,cz,.16,.19,1.98,"666461")
+		for j in 10:box(cx+rng.randf_range(-2.,2.2),rng.randf_range(.33,.61),z+s*.036,.17,.09,.048,"804c37")
+	for i in 4:box(cx+2.39,.51+i*.097,cz,.04,.055,.74,DARK)
+	hit(cx,-.16,cz,4.91,1.27,2.04)
+	hit(cx,1.,cz,2.17,.77,1.88)
 
 func tuft(x: float,z: float,h: float) -> void:
 	for i in 7:
