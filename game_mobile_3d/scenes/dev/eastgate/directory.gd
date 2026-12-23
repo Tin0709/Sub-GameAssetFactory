@@ -3,6 +3,7 @@ extends Control
 var lab
 var hits:Array[Rect2]=[]
 var hover:=-1
+var pins:Array[Vector2]=[]
 var scale_m:float
 var corner:Vector2
 const INK=Color("102426")
@@ -21,7 +22,7 @@ func label(t:String,p:Vector2,fs:int,col:Color,center:=false) -> void:
 	draw_string(font,p,t,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,col)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO,size),Color("0a1a20f8"))
+	draw_rect(Rect2(Vector2.ZERO,size),Color("0a1a20"))
 	scale_m=minf((size.x-354)/360.,(size.y-134)/256.)
 	corner=Vector2(42,size.y*.5-96*scale_m)
 	label("EASTGATE    /    GREYFORD",Vector2(40,48),23,GOLD)
@@ -39,11 +40,17 @@ func _draw() -> void:
 	for a in [[32,45,"HUDSON"],[32,98,"HOME"],[327,45,"CINEMA"],[327,101,"OUTDOOR"],[180,16,"MARKET"],[180,120,"SẢNH NAM"],[180,192,"BÃI XE"]]:
 		label(a[2],at(a[0],a[1]),13,PAPER,true)
 	hits.clear()
+	pins.clear()
 	var stride:=minf((size.y-122)/12.,43.)
 	for i in lab.ROUTES.size():
 		var route:Array=lab.ROUTES[i]
 		var pos:Vector3=route[1]
 		var pin:=at(pos.x,pos.z)
+		if i==7:
+			var marker:=pin+Vector2(31,12)
+			draw_line(pin,marker,Color("8bdbcc"),1.5)
+			pin=marker
+		pins.append(pin)
 		var active:bool=i==hover
 		var r:=Rect2(size.x-278,71+stride*i,246,stride-3.)
 		hits.append(r)
@@ -65,11 +72,11 @@ func _gui_input(event:InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		hover=-1
 		for i in hits.size():
-			if hits[i].has_point(event.position):hover=i
+			if hits[i].has_point(event.position) or pins[i].distance_to(event.position)<13.:hover=i
 		mouse_default_cursor_shape=CURSOR_POINTING_HAND if hover>=0 else CURSOR_ARROW
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		for i in hits.size():
-			if hits[i].has_point(event.position):
+			if hits[i].has_point(event.position) or pins[i].distance_to(event.position)<13.:
 				accept_event()
 				lab.travel(i)
 				return
