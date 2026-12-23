@@ -68,12 +68,12 @@ func travel(k: int) -> void:
 
 func lighting() -> void:
 	super.lighting()
-	var sky: WorldEnvironment = get_node("WorldEnvironment") if has_node("WorldEnvironment") else find_children("*","WorldEnvironment",false,false)[0]
+	var sky: WorldEnvironment = find_children("*","WorldEnvironment",false,false)[0]
 	var env := sky.environment
 	env.fog_enabled=false
 	env.background_color=Color("99aeb3")
-	env.ambient_light_color=Color("a2bed3")
-	env.ambient_light_energy=.55
+	env.ambient_light_color=Color("99b4d2")
+	env.ambient_light_energy=.49
 	env.tonemap_exposure=1.18
 	env.tonemap_white=3.8
 	env.glow_enabled=true
@@ -82,7 +82,7 @@ func lighting() -> void:
 	var sun: DirectionalLight3D = find_children("*","DirectionalLight3D",false,false)[0]
 	sun.rotation_degrees=Vector3(-29,134,0)
 	sun.light_color=Color("c3d9dc")
-	sun.light_energy=.57
+	sun.light_energy=.49
 	sun.shadow_blur=2.3
 	sun.directional_shadow_max_distance=86.
 	get_viewport().msaa_3d=Viewport.MSAA_4X
@@ -90,7 +90,7 @@ func lighting() -> void:
 		var lamp := OmniLight3D.new()
 		lamp.position=LAMPS[i]-Vector3.UP*.32
 		lamp.light_color=Color("ffb464")
-		lamp.light_energy=[6.,9.,3.,4.,5.,1.8][i]
+		lamp.light_energy=[6.,9.,3.,4.,5.,.65][i]
 		lamp.omni_range=[8.,9.,4.8,5.7,6.,3.][i]
 		lamp.omni_attenuation=1.
 		if i==3:garage_light=lamp

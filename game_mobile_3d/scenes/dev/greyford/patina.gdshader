@@ -35,7 +35,7 @@ void fragment(){
 	float wet=0.;
 	if(top>.8 && pos.y<.04) {
 		float pooling=field(pos.xz*vec2(.38,.65))+field(pos.xz*1.5)*.26+.07*grit;
-		wet=smoothstep(.74,.82,pooling);
+		wet=smoothstep(.79,.85,pooling)*step(.001,pos.y+.19)*step(.001,abs(pos.y+.008)-.001);
 		float moss=smoothstep(.74,1.03,stains+rain*.1);
 		base=mix(base,vec3(.058,.084,.036),moss*.84);
 		base*=1.-wet*.46;
@@ -44,10 +44,10 @@ void fragment(){
 			if(COLOR.r>.62) base*=smoothstep(.04,.48,rain+grit*.4)*.74+.21;
 		}
 		// Overcast sky broken by ripples in shallow standing water.
-		EMISSION=vec3(.087,.14,.164)*wet*(.43+.4*rain+.3*grit);
+		EMISSION=vec3(.068,.097,.12)*wet*(.39+.4*rain+.26*grit);
 	}
 	ALBEDO=base;
 	ROUGHNESS=mix(.85,.29,wet);
 	SPECULAR=.23;
-	if(COLOR.r>.985 && COLOR.g>.79 && COLOR.b<.77) EMISSION=pow(COLOR.rgb,vec3(2.2))*2.6;
+	if(COLOR.r>.998 && COLOR.g>.79 && COLOR.b<.77 && COLOR.b>.29) EMISSION=pow(COLOR.rgb,vec3(2.2))*1.68;
 }

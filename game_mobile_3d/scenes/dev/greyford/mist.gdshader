@@ -6,6 +6,7 @@ uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_neare
 uniform vec3 focus;
 uniform float strength = 1.;
 uniform vec3 lamps[6];
+uniform vec3 fixtures;
 
 float hash(vec2 p) {
 	vec3 p3 = fract(p.xyx * vec3(.1031,.103,.0973));
@@ -28,7 +29,7 @@ void fragment(){
 	vec3 ray = INV_VIEW_MATRIX[2].xyz;
 	float d = length(w.xz-focus.xz);
 	float dist = -dot(w-focus,ray);
-	float far_air = smoothstep(1.,30.,max(dist,d*.67));
+	float far_air = smoothstep(2.,35.,max(dist,d*.59));
 	float veil = smoothstep(2.,18.,d);
 	// Integrate a thin layer at ankle height and another near head height.
 	float ground = 0.;
@@ -40,10 +41,11 @@ void fragment(){
 		float eddy = noise(uv*3.4-TIME*.035);
 		ground += (1.-smoothstep(h-.45,h+.48,w.y))*smoothstep(.25,.98,roll*.72+eddy*.28)*.155;
 	}
-	float alpha = clamp(strength*(.025 + .1*veil + .86*far_air + ground*(.13+.87*veil)),0.,.985);
-	vec3 col=mix(vec3(.25,.355,.369),vec3(.43,.542,.55),far_air);
+	float alpha = clamp(strength*(.013 + .084*veil + .86*far_air + ground*(.07+.82*veil)),0.,.985);
+	vec3 col=mix(vec3(.139,.208,.235),vec3(.27,.358,.395),far_air);
 	vec3 glow=vec3(0.);
 	for(int i=0;i<6;i++){
+		if((i==2 || i==5) && fixtures.x<.5 || i==3 && fixtures.y<.5 || i==4 && fixtures.z<.5) continue;
 		vec3 v=lamps[i]-w;
 		float along=dot(v,ray);
 		vec3 r=v-ray*along;
@@ -51,7 +53,7 @@ void fragment(){
 		float halo=.34*exp(-rr*2.35)+.074*exp(-rr*.23);
 		glow+=vec3(1.,.49,.145)*halo*smoothstep(-.18,.17,along);
 	}
-	float edge=smoothstep(.29,.74,length(SCREEN_UV-.5))*.27;
+	float edge=smoothstep(.26,.74,length(SCREEN_UV-.5))*.43;
 	ALPHA=alpha+(1.-alpha)*edge;
 	ALBEDO=(col*alpha+glow)*(1.-edge)/max(.001,ALPHA);
 }
