@@ -69,10 +69,25 @@ func run() -> void:
 				if found.size():check(false,"Door blocked "+str(i)+" "+str(at)+" "+str(found[0].collider.get_path()))
 			exits+=1
 	var goals:=0
-	for site in sites:goals+=audit_path(site,capsule,space,query)
-	check(goals>=1821,"Incomplete interior coverage")
+	var flats:=0
+	for site in sites:
+		goals+=audit_path(site,capsule,space,query)
+		if site.has("upstairs"):
+			flats+=1
+			goals+=audit_path(site,capsule,space,query,true)
+	check(flats==8 and sites.size()==160 and exits==318,"Incomplete neighbourhood")
+	check(goals>=1950,"Incomplete interior coverage")
 	print("INDOOR_CHECK sites=",sites.size()," destinations=",goals)
 	print("PLAN_CHECK lots=",sites.size()," homes=",homes," passages=",exits)
+	await stair_walk()
+	if OS.get_cmdline_user_args().has("--street"):
+		lab.travel(12)
+		await frames(20)
+		await shot("district12")
+		await interiors(sites.filter(func(s):return s.has("upstairs")))
+		print("MARKET_TEST ","FAIL" if failed else "PASS")
+		quit(int(failed))
+		return
 	for i in lab.town.STOPS.size():
 		lab.travel(i)
 		await frames(23)
@@ -135,7 +150,8 @@ func run() -> void:
 
 # Reachability on an inset 15 cm grid using the built scene's solids, including
 # the two Orchard Lane buildings in world coordinates. No going outside around walls.
-func audit_path(site:Dictionary,capsule:CapsuleShape3D,space:PhysicsDirectSpaceState3D,query:PhysicsShapeQueryParameters3D) -> int:
+func audit_path(site:Dictionary,capsule:CapsuleShape3D,space:PhysicsDirectSpaceState3D,query:PhysicsShapeQueryParameters3D,upper:=false) -> int:
+	var base:float=lab.town.Plan.LEVEL if upper else 0.
 	var b:AABB=site.bounds
 	var anchor:=not site.has("node")
 	var origin:=Vector2(b.get_center().x,b.get_center().z) if anchor else Vector2.ZERO
@@ -154,7 +170,10 @@ func audit_path(site:Dictionary,capsule:CapsuleShape3D,space:PhysicsDirectSpaceS
 			check(anchor and part.shape is ConcavePolygonShape3D,"Unexpected non-box interior")
 			continue
 		var ext:Vector3=(part.basis*part.shape.size).abs()*.5
-		if part.position.y-ext.y>capsule.height or part.position.y+ext.y<.08:continue
+		if site.has("upstairs") and not is_zero_approx(part.rotation.x):
+			# Reserve the stair opening on both grids. Test its walkable slope separately.
+			ext.z=lab.town.Plan.LANDING
+		elif part.position.y-ext.y>base+capsule.height or part.position.y+ext.y<base+.08:continue
 		var loc:=Vector2(part.position.x,part.position.z)-origin
 		var radius:=Vector2(ext.x,ext.z)
 		var rect:=Rect2(loc-radius,radius*2.)
@@ -171,6 +190,7 @@ func audit_path(site:Dictionary,capsule:CapsuleShape3D,space:PhysicsDirectSpaceS
 		for z in range(lo.y,hi.y+1):
 			for x in range(lo.x,hi.x+1):blocked[z*size.x+x]=1
 	var start:=(size.y-1)*size.x+half.x
+	if upper:start=(half.y+roundi(-4.57/GRID))*size.x+half.x+roundi(lab.town.Plan.CX/GRID)
 	check(blocked[start]==0,"Blocked entrance "+address)
 	blocked[start]=2
 	reach.append(start)
@@ -183,7 +203,7 @@ func audit_path(site:Dictionary,capsule:CapsuleShape3D,space:PhysicsDirectSpaceS
 			if absi(next%size.x-index%size.x)>1:continue
 			blocked[next]=2
 			reach.append(next)
-	var targets:Array=site.destinations
+	var targets:Array=site.upstairs if upper else site.destinations
 	check(targets.size()>=3,"Missing destinations "+address)
 	for goal in targets:
 		var target:Vector2=goal[1]-origin
@@ -194,7 +214,7 @@ func audit_path(site:Dictionary,capsule:CapsuleShape3D,space:PhysicsDirectSpaceS
 				var cell:=at+Vector2i(i,j)
 				if blocked[cell.y*size.x+cell.x]!=2:continue
 				var pt:=Vector2(cell-half)*GRID+origin
-				var floor_point:=body.to_global(Vector3(pt.x,capsule.height*.5+.05,pt.y))
+				var floor_point:=body.to_global(Vector3(pt.x,base+capsule.height*.5+.05,pt.y))
 				query.transform=Transform3D(Basis.IDENTITY,floor_point)
 				if space.intersect_shape(query,1).is_empty():
 					arrived=true
@@ -277,6 +297,41 @@ func scale_shot() -> void:
 	lab.aim()
 	lab.update_view(1.)
 	await frames(36)
-	print("JADE_BODY ",jade_bounds())
+	var actual:=jade_bounds()
+	check(absf(actual.size.y-1.70)<.04 and absf(actual.position.y)<.04,"Jade scale and feet")
+	print("JADE_BODY ",actual)
 	await shot("bedside-new")
 
+
+func stair_walk() -> void:
+	var p=lab.player
+	lab.travel(12)
+	lab.get_node("HUD").hide()
+	for site in lab.town.sites:
+		if site.kind not in ["BOOKS","DELI"]:continue
+		var shop:Node3D=site.node
+		var at:=shop.to_global(Vector3(lab.town.Plan.CX,.08,4.74))
+		p._reset_map_actor_at(at,PI)
+		lab.heading=.19 if site.sign>0 else PI+.19
+		lab.tilt=.92
+		lab.zoom=17.
+		lab.camera.size=17.
+		lab.pivot=lab.focus(at)
+		lab.aim()
+		lab.update_view(1.)
+		await frames(22)
+		for heading in [-1.,1.]:
+			p.requested_direction=Vector2(0,heading*site.sign)
+			p.requested_run=true
+			for tick in 130:
+				await physics_frame
+				if shop.to_local(p.position).z*heading>4.55:break
+			p.requested_direction=Vector2.ZERO
+			await frames(18)
+			var pos:=shop.to_local(p.position)
+			var top:bool=heading<0.
+			print("STAIR ",site.kind," ",pos)
+			check(p.is_on_floor() and pos.z*heading>4.52 and absf(pos.y-(lab.town.Plan.LEVEL if top else 0.))<.05,"Stair "+site.kind)
+			check(lab.lit_upper==top and is_equal_approx(site.upper_parts[0].material_override.get_shader_parameter("fade"),float(top)),"Storey visibility")
+			if top:await shot("landing-"+site.kind)
+	lab.get_node("HUD").show()

@@ -14,7 +14,7 @@ func high_street_shop() -> void:
 	divide_door(true,1.39,-8.,-3.42,-5.46,1.48)
 	divide(4.69,-3.42,6.62,.158)
 	divide(-5.46,.01,.14,RUN+.22)
-	divide(CX,-LANDING-.06,2.29,.122)
+	divide(CX,-LANDING-.12,2.29,.122)
 	woven(0,6.39,2.98,1.42,"784736")
 	visit("service room",3.54,-5.62)
 	visit("stair foot",CX,4.44)
@@ -69,7 +69,7 @@ func high_street_shop() -> void:
 					else:
 						for k in 3:box(x,.85+.051*k,z,.416,.051,.314,["c7ac55","a04531","d5ad7e"][k])
 				visit("display",right,z+.92)
-			facing(7.35,-1.48,-1,soda.bind(0.,0.))
+			facing(7.35,-.54,-1,soda.bind(0.,0.))
 		"LAUNDRY":
 			for j in 5:
 				for side in [-1.,1.]:
@@ -122,7 +122,7 @@ func high_street_shop() -> void:
 							box(x+(k-3.5)*.438,.85,z-.191+m*.13,.391,.32+.027*m,.045,DAIRY[(m+j+k)%6])
 			lounge(left,4.08,2)
 			facing(left,7.38,2,tv_unit.bind(0.,0.))
-	# Shaded flat on a single collidable slope under the nosings.
+	# Stair flight on a single collidable slope under the nosings.
 	start("Stair")
 	var pitch:=atan(LEVEL/RUN)
 	var length:=sqrt(LEVEL*LEVEL+RUN*RUN)
