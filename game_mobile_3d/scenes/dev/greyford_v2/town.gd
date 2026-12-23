@@ -130,8 +130,6 @@ func place_lot(key:String,x:float,z:float,w:float,d:float,street_z:float,v:int) 
 		finish=FinishType.WALK
 		box(x,.003,mid,drive,.016,depth+.13,"ada694" if home else ("837f7a" if top>=6 else "b7aa93"))
 		finish=FinishType.PLAIN
-		for j in range(1,int(depth)):
-			box(x,.019,door_z+s*j,drive,.003,.024,"857c71")
 		if not home and depth>7 and key not in ["FREIGHT","MILL","BARN","CIDER","DEPOT"]:
 			for side in [-1,1]:
 				for j in int((drive*.5-2.6)/2.68)+1:
@@ -569,7 +567,6 @@ func market_row() -> void:
 					for j in 7:box(bx,.14+j*.083,199+s*26.19,1.78,.041,.042,FRAME)
 			# Subtle concrete joints, queues of planters and a display beside each entry.
 			var front:float=199+s*7.
-			for j in range(-7,8,2):box(x+j,.019,front,.019,.004,3.79,"635d56")
 			facing(x,front,2 if s>0 else 0,stoop.bind(int(x/10)+int(s)))
 		for j in 2:
 			var x:=36.+(j*2-1)*5.85
@@ -580,7 +577,7 @@ func market_row() -> void:
 		for side in [-1.,1.]:
 			var edge:float=36+side*6.72
 			box(edge,.003,199+15.81*s,.695,.028,25.03,"94765b")
-			for j in 7:grass_patch(edge,199+(7.4+j*2.91)*s,.78,j%2==0)
+			for j in 7:grass_patch(edge,199+(7.4+j*2.91)*s,.64,false)
 		finish=FinishType.ARCADE
 		for i in 8:
 			var sx:=30.4+1.6*i
@@ -652,7 +649,7 @@ func market_debris() -> void:
 	# Independent decoration stream keeps roads, collision and trees deterministic.
 	rng.seed=1779
 	for s in [-1.,1.]:
-		for i in 89:
+		for i in 62:
 			var px:=29.6+1.6*rng.randi_range(0,8)
 			var pz:float=199.+s*rng.randf_range(4.1,21.)
 			if absf(px-36.)<1.95 and absf(pz-199.)<12.:continue
@@ -662,25 +659,35 @@ func market_debris() -> void:
 			grass_patch(px,pz,rng.randf_range(.24,.49),false)
 		for pt in [Vector2(34.4,5.64),Vector2(36.95,4.29),Vector2(33.65,5.19),Vector2(35.11,6.06),Vector2(38.46,5.11),Vector2(30.39,6.87),Vector2(31.91,8.73)]:
 			grass_patch(pt.x,199.+s*pt.y,.43,false)
-		for i in 9:notes(rng.randf_range(30.,42.),.033,199.+s*rng.randf_range(5.3,19.))
+		for i in 5:notes(rng.randf_range(30.,42.),.021,199.+s*rng.randf_range(5.3,19.))
+		finish=FinishType.WOOD
+		for pt in [Vector2(39.8,6.84),Vector2(32.18,5.79),Vector2(37.63,15.72)]:
+			block(Vector3(pt.x,.019,199.+s*pt.y),Vector3(1.22,.051,.179),Color("835537"),Basis(UP,rand_dir()*2.))
+		finish=FinishType.PLAIN
 		for pos in [Vector2(31.21,8.05),Vector2(38.69,9.08),Vector2(30.57,13.98)]:
 			freight_box(pos.x,199.+s*pos.y,.71,1)
 	rng.state=state
 
 func stoop(seed_id:int) -> void:
 	var x:float=5.52 if seed_id%3==0 else -5.52
+	finish=FinishType.STONE
 	barrier(x,.029,.14,2.96,.476,1.01,"705546")
+	for j in 9:box(x-1.32+j*.33,.067,.65,.319,.42,.062,"9e8062")
+	for j in 12:
+		var k:=float(j)
+		box(x-1.37+k*.25,.023,.682,.16,.075+.17*absf(sin(k*7.)),.07,"675e2a")
+	finish=FinishType.PLAIN
 	box(x,.505,.14,3.06,.106,1.123,"beab8c",.034)
 	box(x,.611,.14,2.82,.037,.91,"614339")
 	for i in 15:
 		var px:float=x-1.24+i*.178
-		var dz:=rand_dir()
+		var dz:=rand_dir()*.72
 		var h:=rng.randf_range(.27,.79)
 		for n in 4:
 			var angle:=i*1.36+n*2.
-			var length:=h*(.63+.35*cos(angle))
+			var length:=h*(.64+.31*cos(angle))
 			var col:=Color(["817c2c","69701a","485520","a9a444"][(n+i)%4])
-			block(Vector3(px+.115*sin(i*12.+n),.639+length*.47,.14+dz+.235*cos(n*3.7+i)),Vector3(.092,length,.109),col,Basis(Vector3.BACK,sin(angle)*.44))
+			block(Vector3(px+.115*sin(i*12.+n),.639+length*.47,.14+dz+.235*cos(n*3.7+i)),Vector3(.068,length,.088),col,Basis(Vector3.BACK,sin(angle)*.44))
 	if seed_id%2==0:
 		for k in [-1.,1.]:
 			facing(-x+.91*k,-.51,int(k),chair_at.bind(0.,0.,accent_for(seed_id)))
@@ -732,7 +739,9 @@ func stall_frame() -> void:
 	for s in [-1.,1.]:
 		barrier(1.55*s,.03,-.93,.107,2.58,.107,WALNUT)
 		barrier(1.55*s,.03,.9,.107,2.22,.107,WALNUT)
-		rod(Vector3(1.55*s,2.55,-.99),Vector3(1.55*s,2.19,1.14),.072,Color(PINE))
+		# The ridge dips with the fabric so it cannot protrude through the canopy.
+		rod(Vector3(1.55*s,2.57,-.93),Vector3(1.55*s,2.28,0),.06,Color(PINE))
+		rod(Vector3(1.55*s,2.28,0),Vector3(1.55*s,2.21,.9),.06,Color(PINE))
 	hit(0,.04,.42,3.,.86,1.04)
 	box(0,.04,.42,3.,.15,1.04,"503521")
 	box(0,.18,-.064,3.,.67,.089,WALNUT)

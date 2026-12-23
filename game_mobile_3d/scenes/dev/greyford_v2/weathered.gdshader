@@ -38,7 +38,7 @@ float cracks(vec2 q, float scuff){
 	float seed=patch(floor(q/vec2(6.,4.)));
 	float path=local.x-(seed-.5)*2.-local.y*(.84-seed*1.65);
 	float width=abs(path-.16*sin(4.*local.y+seed*8.)-.13*scuff);
-	float branch=abs(local.y-.53*(path-.14)-.16*scuff);
+	float branch=abs(local.y-.53*(path-.14)-.16*scuff-.42*(seed-.5));
 	if(path>.06 && path<1.12)width=min(width,branch);
 	return (1.-smoothstep(.02,.066,width))*(1.-smoothstep(1.31,1.89,abs(local.y)));
 }
@@ -58,7 +58,7 @@ vec3 age_surface(vec3 base, vec2 uv, float contact_shadow){
 			float flake=smoothstep(.60,.76,tone+.15*crack);
 			base=mix(base*.61,road,flake);
 		}
-		return base*(1.22+speckle*1.72+.36*(patch(floor(q*1.18))-.5))*(1.-.63*crack);
+		return base*(1.29+speckle*1.92+.46*(patch(floor(q*1.18))-.5)+.52*(patch(floor(q*.71))-.5))*(1.-.63*crack);
 	}
 	if(finish==KERB){
 		float joint=min(abs(fract(p.x*1.5)-.5),abs(fract(p.z*1.5)-.5));
@@ -66,18 +66,18 @@ vec3 age_surface(vec3 base, vec2 uv, float contact_shadow){
 	}
 	if(finish==WALK || finish==ARCADE){
 		vec2 cell=finish==ARCADE?vec2(1.6,1.55):vec2(1.,1.);
-		vec2 course=p.xz-paving_origin;
-		if(finish==ARCADE)course.y=abs(course.y)-4.;
+		vec2 course=p.xz;
+		if(finish==ARCADE)course=vec2(p.x-paving_origin.x,abs(p.z-paving_origin.y)-4.);
 		vec2 grid=course/cell;
 		vec2 d=abs(fract(grid+.5)-.5)*cell;
 		float seam=min(d.x,d.y);
 		float erode=1.-smoothstep(.007,.024,seam-.075*max(tone-.57,0.));
 		float plate=patch(floor(grid));
 		float fiss=cracks(q,scuff)*smoothstep(.54,.72,plate);
-		base*=vec3(.994,.95,.99)*(1.+speckle+.14*(plate-.5)+.12*(island-.5));
+		base*=vec3(.994,.95,.99)*(1.+speckle+.23*(plate-.5)+.15*(island-.5));
 		base*=1.-.42*erode-.39*fiss;
 		float joint=1.-smoothstep(.0,.18,seam);
-		float moss=smoothstep(.73,.831,tone+.097*joint+.19*contact_shadow+.08*fiss);
+		float moss=smoothstep(.759,.85,tone+.112*joint+.29*contact_shadow+.08*fiss);
 		return mix(base,vec3(.112,.113,.024)*(.64+scuff),moss*.79);
 	}
 	if(finish==WALL){
@@ -91,14 +91,14 @@ vec3 age_surface(vec3 base, vec2 uv, float contact_shadow){
 		float exposed=smoothstep(.59,.68,tone*.36+stain*.26+cloud*.38+.14*edge);
 		vec3 clay=mix(vec3(.29,.155,.083),vec3(.47,.238,.123),smoothstep(.04,.31,base.r-base.b));
 		base=mix(base,clay*(.75+scuff),exposed*.8);
-		base*=1.03+.36*(tone-.5)+.27*(island-.5)+.4*(stain-.5)+.34*(cloud-.5);
+		base*=1.12+.36*(tone-.5)+.27*(island-.5)+.4*(stain-.5)+.34*(cloud-.5);
 		base*=1.-.31*float(min(seam,run*2.)<.033)*(.32+exposed*.65);
 		float patina=smoothstep(.645,.741,stain+.18*edge+.143*drip);
 		return mix(base,vec3(.087,.095,.019)*(.45+chip),patina*.66)*(1.-edge*.32-drip*.21);
 	}
 	if(finish==ROOF){
-		base*=1.37+.79*(tone-.5);
-		return mix(base,vec3(.154,.142,.027),smoothstep(.716,.807,tone)*.83);
+		base*=1.10+1.11*(tone-.5)+.32*(patch(floor(q*.95))-.5);
+		return mix(base,vec3(.154,.142,.027),smoothstep(.676,.788,tone)*.83);
 	}
 	if(finish==GLASS){
 		// Broken profiles are real mesh edges. Keep the reflected band in the glass.
@@ -109,7 +109,7 @@ vec3 age_surface(vec3 base, vec2 uv, float contact_shadow){
 		base*=.77+.25*scuff+.11*(chip-.5);
 		if(finish==AWNING){
 			float join=abs(fract(p.x*2.69)-.5);
-			base*=1.17+.21*(patch(vec2(floor(p.x*2.69+.5),0.))-.5)-.36*float(join<.032);
+			base*=1.22+.21*(patch(vec2(floor(p.x*2.69+.5),0.))-.5)-.36*float(join<.032);
 		}
 		return mix(base,vec3(.35,.25,.157),smoothstep(.653,.754,tone)*.59);
 	}
@@ -120,7 +120,7 @@ vec3 age_surface(vec3 base, vec2 uv, float contact_shadow){
 	if(finish==METAL){
 		return mix(base,vec3(.27,.083,.028),smoothstep(.619,.73,tone)*.76);
 	}
-	if(finish==LEAF)return base*vec3(.91,.72,.52)*(.95+speckle);
+	if(finish==LEAF)return mix(base*vec3(.84,.72,.5),vec3(.22,.16,.035),.19)*(.93+speckle);
 	return base*(.87+.48*(tone-.5)+.12*axis.y);
 }
 
@@ -150,7 +150,7 @@ void fragment(){
 	}
 	vec3 base=pow(c,vec3(2.16))*(1.+tint);
 	float mask=0.;
-	if(p.y<.51){
+	if(p.y<.51 && contact_field.z!=0.){
 		vec2 uv_foot=(p.xz-contact_field.xy)*contact_field.z+.5;
 		if(max(abs(uv_foot.x-.5),abs(uv_foot.y-.5))<.5)
 			mask=texture(contact,uv_foot).r*(1.-smoothstep(.035,.51,p.y));
@@ -168,9 +168,9 @@ void fragment(){
 	// Small warm return on vertical faces. Keep indirect light below the sun.
 	EMISSION=base*vec3(.077,.053,.038)*(1.-axis.y);
 	if(finish==GLASS){
-		ROUGHNESS=.29;
-		SPECULAR=.45;
-		EMISSION+=base*.31;
+		ROUGHNESS=.54;
+		SPECULAR=.15;
+		EMISSION+=base*.15;
 	}
 	if(c.r>.993 && c.g>.81 && c.b<.48) EMISSION+=vec3(2.8,1.36,.34)*power*(finish==METAL?street_power:1.);
 }

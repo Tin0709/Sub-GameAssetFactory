@@ -218,7 +218,7 @@ func loft() -> void:
 	fixture_frame=Transform3D.IDENTITY
 
 func loft_wall(index:int) -> void:
-	var brick:String=["ad5841","ad8055","737b78","a66948","99604c","976557","b49373","ac6347"][variant]
+	var brick:String=["ad5841","bc8c5e","878e89","a66948","99604c","976557","b49373","ac6347"][variant]
 	finish=FinishType.WALL
 	hit(0,0,7.91,16,3.16,.18)
 	box(0,0,7.91,16,.88,.18,brick)
@@ -265,17 +265,18 @@ func broken_panes(x:float,y:float,z:float,w:float,h:float,count:int,seed_id:int)
 		for top in [false,true]:
 			var bottom:=y+h if top else y
 			var sign_y:float=-1. if top else 1.
-			var span:float=h*(.13 if top else .22)
+			# Leave irregular openings between the surviving panes.
+			var span:float=h*((.21 if top else .28)+.104*sin(seed_value*7.14+sign_y))
 			var a:=Vector3(left,bottom,z)
 			var ta:=a+UP*span*sign_y
 			for j in 7:
 				var t:=float(j+1)/7.
-				var noise:=sin(seed_value*12.7+j*4.1+sign_y)
-				var length:=span*(1.+.37*noise+.32*cos(t*5.+seed_value))
+				var noise:=sin(seed_value*12.7+j*(2.5+.6*sin(seed_value))+sign_y)
+				var length:=span*(1.+.24*noise+.33*cos(t*5.+seed_value))
 				var b:=Vector3(left+t*pane_width,bottom,z)
 				var tb:=b+UP*sign_y*length
-				var tint:=Color("434b51" if top else "687176",1.-float(FinishType.GLASS)/15.)
-				var lip:=UP*sign_y*.018
+				var tint:=Color("333940" if top else "424f58",1.-float(FinishType.GLASS)/15.)
+				var lip:=UP*sign_y*(.008 if j%3==0 else .021)
 				var edge:=Color("b9aa8b")
 				if top:
 					quad(fixture_frame*b,fixture_frame*a,fixture_frame*ta,fixture_frame*tb,tint)
@@ -289,7 +290,19 @@ func broken_panes(x:float,y:float,z:float,w:float,h:float,count:int,seed_id:int)
 func trailing_ivy(x:float,y:float,z:float,drop:float) -> void:
 	var state:=rng.state
 	finish=FinishType.LEAF
-	ivy(Vector3(x,y,z),int(drop/.123),.60)
-	ivy(Vector3(x-signf(x)*.32,y-.16,z+.018),int(drop/.31),.52)
+	# Stagger the tips and leave patches of bare masonry along the corner.
+	for i in 4:
+		var root:=Vector3(x-signf(x)*i*.193,y-.082*i,z+.018*i)
+		var reach:float=drop*[.96,.58,.32,.16][i]
+		var step:=.128
+		for j in int(reach/step):
+			var a:=root+Vector3(.069*sin(j*.92+i),-j*step,.031)
+			box(a.x,a.y,a.z,.022,step*1.39,.027,"535524")
+			for s in [-1.,1.]:
+				if j>1 and rng.randf()<.36:continue
+				var tilt:=Basis(Vector3.BACK,s*rng.randf_range(.19,.73))
+				var size:=rng.randf_range(.109,.203)
+				var col:=Color(LEAF[rng.randi_range(0,3)])
+				block(a+Vector3(s*.087,.026*s,.028),Vector3(size,size*.81,.042),col,tilt)
 	rng.state=state
 	finish=FinishType.PLAIN
