@@ -150,17 +150,23 @@ func update_view(dt: float,switching:=false) -> void:
 	super.update_view(dt,switching)
 	var eye := player.position+Vector3.UP*1.18
 	var dir := camera.global_basis.z
+	var visible_lamps := Vector3(0. if cut else 1.,1.,1.)
 	for room in district.rooms:
 		var bounds: AABB=room.bounds
 		var opened := bounds.has_point(eye) or bounds.intersects_ray(eye,dir)!=null or (manual and bounds.grow(4.).has_point(eye))
 		fade(room.roof,opened,dt)
+		if opened and dir.z>.012:
+			if room.roof.name.begins_with("Garage"):visible_lamps.y=0.
+			if room==district.rooms.back():visible_lamps.z=0.
 		for i in 4:
 			var n: Vector3=[Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK][i]
 			var side := n.dot(eye-bounds.get_center())>absf(n.dot(bounds.size))*.5-.25
 			fade(room.walls[i],opened and (n.dot(dir)>.012 or side),dt)
+	mist.set_shader_parameter("fixtures",visible_lamps)
 	for pole in district.poles:
 		var bounds := AABB(pole[1]-Vector3(.6,0,.62),Vector3(1.2,7.,1.24))
-		fade(pole[0],bounds.intersects_ray(eye,dir)!=null,dt)
+		var cable := AABB(pole[1]+Vector3(0,7.7,-1.05),Vector3(pole[2],1.7,2.1))
+		fade(pole[0],bounds.intersects_ray(eye,dir)!=null or cable.intersects_ray(eye,dir)!=null,dt)
 
 func ui() -> void:
 	place=Label.new()

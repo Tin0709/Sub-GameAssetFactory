@@ -14,6 +14,10 @@ func street() -> void:
 	box(-15,-.19,-27,7.6,.031,74,"54575b")
 	box(-15,-.19,45,7.6,.031,54,"54575b")
 	hit(0,-1,0,95,.84,75)
+	for s in [-1,1]:
+		hit(0,-.179,14.+s*3.72,58.,.2,.65,-s*.265)
+		hit(-15+s*3.74,-8.*.022,-8,.64,.2,35.)
+		world.get_node("Solids").get_child(-1).rotation.z=s*.26
 	for band in [[8.,-11.,38.,42.],[-26.,-11.,14.,42.],[0.,26.,76.,16.]]:
 		var x: float = band[0]
 		var z: float = band[1]
@@ -106,19 +110,19 @@ func outdoor() -> void:
 	start("Roadside")
 	for x in [-24.,-10.,9.,25.]:
 		var node := start("Utility")
-		poles.append([node,Vector3(x,0,9.23)])
-		post(x,0,9.23,.163,6.8,"563b2a",.125)
+		var next: float = {-24.: -10.,-10.:9.,9.:25.,25.:45.}[x]
+		poles.append([node,Vector3(x,0,9.23),next-x])
+		post(x,0,9.23,.163,9.1,"563b2a",.125)
 		hit(x,0,9.23,.31,6.7,.31)
-		box(x,6.38,9.23,.16,.15,2.13,"705439")
+		box(x,8.68,9.23,.16,.15,2.13,"705439")
 		for s in [-1,0,1]:
 			var z: float = 9.23+.83*s
-			post(x,6.48,z,.072,.3,DARK)
-			post(x,6.74,z,.106,.1,STEEL)
-			var next: float = {-24.: -10.,-10.:9.,9.:25.,25.:45.}[x]
+			post(x,8.78,z,.072,.3,DARK)
+			post(x,9.04,z,.106,.1,STEEL)
 			for j in 12:
 				var a := j/12.
 				var b := (j+1)/12.
-				rod(Vector3(lerpf(x,next,a),6.8-sin(a*PI)*.9,z),Vector3(lerpf(x,next,b),6.8-sin(b*PI)*.9,z),.037,BLACK)
+				rod(Vector3(lerpf(x,next,a),9.1-sin(a*PI)*.81,z),Vector3(lerpf(x,next,b),9.1-sin(b*PI)*.81,z),.032,BLACK)
 		if x==9.:
 			rod(Vector3(x,5.1,9.23),Vector3(x,5.65,10.63),.1,STEEL)
 			box(x,5.58,10.64,.55,.19,.96,DARK,.07)
@@ -154,6 +158,7 @@ func outdoor() -> void:
 		for j in 7:
 			block(Vector3(x-1.22+j*.4,.54,18.531),Vector3(.2,.39,.026),Color("c0893a"),Basis(Vector3.BACK,-.37))
 		hit(x,0,18.75,3.,.78,.66)
+	verge()
 	garage()
 	cottage(-25.,0.,"777d72")
 	cottage(-4.,-17.,"6b7872")
@@ -190,7 +195,7 @@ func woodland() -> void:
 		clone.position = Vector3(x,0,z)-src[1]
 		world.add_child(clone)
 		clone.get_child(0).material_override=mat.duplicate()
-	for pos in [Vector2(-21.,-8.),Vector2(-5.,-10.),Vector2(3.,-13.),Vector2(26.,-8.),Vector2(27.,7.),Vector2(-23.,8.),Vector2(16.,22.),Vector2(2.,24.),Vector2(-4.,21.),Vector2(25.,24.),Vector2(-11.,23.),Vector2(-27.,-24.)]:
+	for pos in [Vector2(-20.,-10.),Vector2(-5.,-10.),Vector2(3.,-13.),Vector2(26.,-8.),Vector2(27.,7.),Vector2(-23.,8.),Vector2(16.,22.),Vector2(2.,24.),Vector2(-4.,21.),Vector2(25.,24.),Vector2(-11.,23.),Vector2(-27.,-24.)]:
 		super.tree(pos.x,pos.y,rng.randf_range(6.8,9.1),true)
 
 func barrier(x,y,z,w,h,d,c) -> void:
