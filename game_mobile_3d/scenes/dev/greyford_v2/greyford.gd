@@ -400,6 +400,10 @@ func _process(dt:float) -> void:
 	var p:=player.position
 	if mira and mira.visible:
 		mira.present(dt, presentation.player_position())
+	# Short screen-plane impulse. Never move the player or the follow pivot.
+	var kick := mira.sword.camera_kick() if _armed() and not atlas.visible and stage != 8 else Vector3.ZERO
+	camera.h_offset = camera.global_basis.x.dot(kick)
+	camera.v_offset = camera.global_basis.y.dot(kick)
 	if forager and forager.visible:
 		var v:Vector3=player.velocity
 		forager.advance(dt,Vector2(v.x,v.z).length(),player.jump_active)

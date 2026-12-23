@@ -62,6 +62,7 @@ var contact := 0.0
 var age := 0.0
 var held_at := -1.
 var held_since := -1.
+var source_age := 0.
 var last_audio := -1
 var saved_audio := false
 

@@ -5,7 +5,12 @@ const RISE := .092
 const EDGE_START := .133
 var edge_mesh := Node3D.new()
 var last_sample := {}
-const HISTORY := 0.14
+const HISTORY := [.093,.084,.132,.106]
+const STOP := [.033,.025,.058,.071]
+var sound := preload("res://scenes/dev/greyford_v2/kestrel_audio.gd").new()
+var recoil := Vector3.ZERO
+var recoil_time := 1.
+var recoil_span := .15
 const Target := preload("res://scenes/dev/greyford_v2/mira_target.gd")
 var target: Target
 var steel := Node3D.new()
@@ -73,6 +78,7 @@ func _blade() -> MeshInstance3D:
 	return blade
 
 func _ready() -> void:
+	add_child(sound)
 	steel.name = "Kestrel"
 	add_child(steel)
 	block(steel,Vector3(0,0,-.007),Vector3(.049,.052,.204),"382833")
@@ -123,6 +129,7 @@ func ground_pulse(point: Vector3) -> void:
 	shock.show()
 
 func _process(dt: float) -> void:
+	recoil_time += dt
 	if not shock.visible: return
 	shock_age += dt
 	var t := minf(1.,shock_age/.32)
@@ -130,6 +137,15 @@ func _process(dt: float) -> void:
 	shock.scale = Vector3(radius,.40,radius)
 	shock.material_override.albedo_color = Color(.61,1.45,1.94,1.-t*t)
 	if t >= 1.: shock.hide()
+
+func reset_feedback() -> void:
+	recoil_time = 1.
+	sound.reset()
+
+func camera_kick() -> Vector3:
+	if recoil_time >= recoil_span: return Vector3.ZERO
+	var t := recoil_time/recoil_span
+	return recoil * sin(t*TAU*1.29)*pow(1.-t,2.3)
 
 func clear() -> void:
 	last_sample = {}
@@ -175,7 +191,8 @@ func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 	var prev := last_sample if not last_sample.is_empty() else current
 	last_sample = current
 	if not cutting and history.is_empty(): return
-	while not history.is_empty() and elapsed-history[0].at > HISTORY:
+	var life: float = HISTORY[strike]
+	while not history.is_empty() and elapsed-history[0].at > life:
 		history.pop_front()
 	if cutting:
 		if history.is_empty(): history.append(prev)
@@ -189,6 +206,8 @@ func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 		# shortcut over a large frame gap can lift a return cut over the head.
 		var start := Vector2(atan2(prev.axis.x,prev.axis.z),asin(clampf(prev.axis.y,-1.,1.)))
 		var turn := Vector2(angle_difference(start.x,atan2(edge.x,edge.z)),asin(clampf(edge.y,-1.,1.))-start.y)
+		var velocity := (origin+offset-Vector3(prev.origin)-Vector3(prev.axis)*float(prev.radius))/maxf(dt,.001)
+		var energy := smoothstep(3.,56.,velocity.length())
 		var count := clampi(ceili(turn.length()/.085),1,48)
 		for i in range(1,count+1):
 			var u := float(i)/count
@@ -204,24 +223,32 @@ func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 				var distance := lerpf(start_radius,end_radius,u)
 				streak.x = center.x+radial.x*distance
 				streak.z = center.z+radial.y*distance
-			history.append({"at":lerpf(prev.at,elapsed,u),"origin":streak-axis*length,"axis":axis,"radius":length})
+			history.append({"at":lerpf(prev.at,elapsed,u),"origin":streak-axis*length,"axis":axis,"radius":length,"power":energy})
 			if target and target.last_serial != serial:
-				target.check_hit(pivot+axis*EDGE_START,tip,serial,strike)
+				var impulse := velocity.normalized()
+				if target.check_hit(pivot+axis*EDGE_START,tip,serial,strike,impulse,STOP[strike]):
+					sound.impact(strike)
+					recoil_time = .008
+					recoil_span = .145 if strike < 2 else .21
+					recoil = impulse * float([.057,.048,.105,.135][strike])
 	trail.clear_surfaces()
 	if history.size()<2: return
 	# A cool, narrow crescent with a tapered tail. Keep the distance to
 	# the pivot smooth even when the arm straightens across a frame.
 	var start_time: float = history.front().at
 	var span: float = maxf(.001,history.back().at-start_time)
-	var decay := 1. - smoothstep(0.,HISTORY,elapsed-history.back().at)
+	var decay := 1. - smoothstep(0.,life,elapsed-history.back().at)
+	var breadth: float = [.91,.81,1.29,1.16][strike]
 	for band in 4:
 		trail.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		for frame in history:
 			var progress: float = (frame.at-start_time)/span
-			var fade := smoothstep(0.,.37,progress)*decay
-			var width := (.06+.94*sqrt(progress))*(.54+.46*smoothstep(.0,.09,1.-progress))
+			var power: float = frame.get("power",0.)
+			var fade := smoothstep(0.,.37,progress)*decay*(.14+.86*power)
+			var width := (.06+.94*sqrt(progress))*(.54+.46*smoothstep(.0,.09,1.-progress))*breadth*(.31+.69*power)
 			for k in [band,band+1]:
 				var ink := Color("49c6ff") if k!=2 else Color(1.8,2.2,2.5)
+				if strike >= 2 and k!=2: ink = Color("68edff")
 				ink.a = fade * [0.,.69,1.,.61,0.][k]
 				trail.surface_set_color(ink)
 				var radius: float = frame.radius+.055+width*[-.145,-.052,.0,.043,.13][k]
