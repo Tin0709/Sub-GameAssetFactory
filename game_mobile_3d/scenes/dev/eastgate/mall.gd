@@ -94,14 +94,13 @@ func outdoors() -> void:
 	part("canopy")
 	box(180,4.64,147,31.,.48,6.,TEAL)
 	box(180,4.82,150,31.1,.115,.14,BRONZE)
-	for x in [166,171,189,194]:
-		arcade_column(x,149)
-		ivy(Vector3(x-.3,4.59,149.55),8)
-	part("canopy")
 	for i in 8:
 		var x:=169.5+i*3
 		box(x,4.55,148,1.34,.14,.36,GLOW)
 		bulb(x,4.,148,"ffd79b",3.,6.)
+	for x in [166,171,189,194]:
+		arcade_column(x,149)
+		ivy(Vector3(x-.3,4.59,149.55),8)
 	for s in [-1,1]:
 		var x:float=180+s*22
 		part("outside")

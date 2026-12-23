@@ -139,6 +139,15 @@ func gallery() -> void:
 		box(208,.08,78,3.1,4.86,3.1,IVORY)
 		if f==1:
 			part("rim")
+			for x in [164.,172.,188.,196.]:
+				var c:String=TEAL if x in [172.,188.] else "923f2f"
+				box(x,.84,65.94,3.86,.1,.13,BRONZE)
+				for k in 12:
+					var h:=3.48-.084*absf(5.5-k)
+					if x==188 and k>7:h-=.36*(k-7)
+					box(x+(k-5.5)*.282,.87-h,66.05,.285,h,.053,BRONZE if k in [0,11] else c)
+				logo("SALE",x,-.53,66.095,.14,IVORY)
+				for i in 2:box(x,-.92-i*.15,66.1,1.5-i*.29,.05,.028,BRONZE)
 			for x in [161,166,169,187,191,193,197]:
 				ivy(Vector3(x,.94,65.84),rng.randi_range(8,16),1.14)
 			continue
@@ -173,3 +182,28 @@ func gallery() -> void:
 	part("gallery")
 	soda(185,132)
 	trolley(176,137)
+	# One improvised triage station, spilling into the lobby beside first aid.
+	part("gallery")
+	for z in [99.,101.]:
+		freight_box(172.27,z,.83,2,true)
+	medical_box(172.31,1.44,101.)
+	for i in 3:
+		box(175.1+i*.83,.03,102,.78,.44,.54,TEAL)
+		box(175.1+i*.83,.45,102,.76,.05,.51,TRIM)
+		box(175.1+i*.83,.48,101.78,.78,.51,.096,TEAL)
+	hit(175.93,0,102,2.44,.97,.54)
+	medical_box(176.77,.51,102.07)
+	notes(175.22,.51,102.02,3)
+	scatter(176,100,20,2.8)
+	for x in [172.,188.]:
+		var z:=112. if x==172 else 126.
+		part("gallery")
+		post(x,0,z,.61,.12,TEAL)
+		post(x,.12,z,.104,.94,BRONZE)
+		box(x,.94,z,2.25,1.37,.26,TEAL)
+		box(x,1.04,z+.14,2.09,1.17,.045,TRIM)
+		logo("MALL",x,1.85,z+.18,.059,TEAL)
+		for dx in [-.73,0.,.73]:box(x+dx,1.23,z+.18,.39,.48,.032,"a55739" if dx==0 else TEAL)
+		for dx in [-.39,.39]:box(x+dx,1.4,z+.18,.37,.19,.032,BRONZE)
+		hit(x,0,z,2.25,2.31,.65)
+		bulb(x,2.39,z+.8,"ffe4a5",1.8,4.)
