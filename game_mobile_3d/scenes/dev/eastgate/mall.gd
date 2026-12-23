@@ -97,6 +97,7 @@ func outdoors() -> void:
 	for x in [166,171,189,194]:
 		arcade_column(x,149)
 		ivy(Vector3(x-.3,4.59,149.55),8)
+	part("canopy")
 	for i in 8:
 		var x:=169.5+i*3
 		box(x,4.55,148,1.34,.14,.36,GLOW)

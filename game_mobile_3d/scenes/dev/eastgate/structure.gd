@@ -122,6 +122,7 @@ func flight(x:float,z:float,width:float,mall:bool) -> void:
 		box(u,v-.04,z,.378,.04,width,"939383")
 		box(u-.155,v,z,.049,.008,width,BRONZE)
 	for s in ([-1,0,1] if mall else [-1,1]):
+		part("balustrade")
 		var zz:float=z+width*.5*s
 		for j in 32:
 			var y:=H*j/32.

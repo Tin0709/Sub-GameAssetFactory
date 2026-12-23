@@ -287,6 +287,10 @@ func update_view(_dt:float,_switching:=false) -> void:
 			hidden=inside and b.grow(.6).intersects_segment(eye,eye+dir*36.)!=null
 		elif mode=="roof" or mode=="overhead" or b.position.y>11.:
 			hidden=(inside and (mode!="overhead" or front>0.)) or b.grow(.4).intersects_segment(eye,eye+dir*36.)!=null
+		elif mode=="canopy":
+			hidden=(inside and flat.z>0.) or b.grow(.6).intersects_segment(eye,eye+dir*36.)!=null
+		elif mode=="balustrade":
+			hidden=absf(p.z-b.get_center().z)<4.5 and b.position.x-.25<p.x and b.end.x+.25>p.x and absf(flat.z)>.35 and (b.get_center().z-p.z)*flat.z>0.
 		elif mode=="ceiling":
 			hidden=inside
 		elif item[3]==1 and not upstairs and inside:
@@ -294,8 +298,10 @@ func update_view(_dt:float,_switching:=false) -> void:
 			hidden=not (absf(p.x-180)<22 and absf(p.z-78)<14 and (
 				(flat.z>.6 and b.end.z<66.5) or (flat.z<-.6 and b.position.z>89.5)
 				or (flat.x>.6 and b.end.x<158.5) or (flat.x<-.6 and b.position.x>201.5)))
-		elif mode in ["wall","pane","canopy","rim","plant"] or (mode in ["shop","stock","gallery"] and maxf(b.size.x,b.size.z)<6.):
-			hidden=b.grow(.33).intersects_segment(eye,eye+dir*32.)!=null
+		elif mode in ["wall","pane","rim","plant"] or (mode in ["shop","stock","gallery"] and maxf(b.size.x,b.size.z)<6.):
+			hidden=b.grow(.42).intersects_segment(eye,eye+dir*32.)!=null
+			if mode=="wall" and front>0.:
+				hidden=hidden or b.grow(.49).intersects_segment(eye+Vector3.UP*.56,eye+Vector3.UP*.56+dir*32.)!=null
 		if mode=="pane":
 			m.visible=not hidden
 		else:

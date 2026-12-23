@@ -161,13 +161,15 @@ func gallery() -> void:
 		for z in [105,121,138]:
 			island(x,z,.84)
 			bench_row(x, z-2.,2.24,PINE)
-	for z in [104,113,122,130,140]:
+	for z in [104,113,122,130,136]:
 		panel_light(180,z,4.)
 		scatter(179,z,10,3.)
-		for x in [174,186]:box(x,.018,z, .16,.011,9.,TEAL)
+	for x in [174,186]:box(x,.018,120, .16,.011,41.,TEAL)
 	box(180,.024,142,10,.018,3.4,TEAL)
+	part("wall")
 	logo("EASTGATE",180,3.23,140,.205,TRIM)
 	box(180,3.14,139.74,9,1.39,.44,TEAL)
 	for x in [176.,184.]:box(x,4.5,139.74,.05,.57,.05,BRONZE)
+	part("gallery")
 	soda(185,132)
 	trolley(176,137)
