@@ -6,8 +6,8 @@ const CUTS := [
 	[ # Outside draw, cross-body cut, open the trailing shoulder.
 		[-.052,Vector4(-133,29,-29,.21),Vector3(-.296,-.177,-.078)],
 		[-.022,Vector4(-95,18,-9,.53),Vector3(-.314,-.134,.148)],
-		[.009,Vector4(0,2,46,1.12),Vector3(-.021,-.132,.351)],
-		[.052,Vector4(103,-3,106,.78),Vector3(.345,-.061,.126)],
+		[.009,Vector4(0,14,46,1.12),Vector3(-.021,-.144,.351)],
+		[.052,Vector4(103,1,106,.78),Vector3(.345,-.107,.126)],
 		[.161,Vector4(138,-2,105,.43),Vector3(.313,-.085,.072)],
 		[.29,Vector4(144,0,94,.34),Vector3(.283,-.103,.081)]],
 	[ # Return from the left, lift across the chest into the high guard.
@@ -47,6 +47,7 @@ var pose := Vector4.ZERO
 var wrist := Vector3.ZERO
 var carry_weight := 0.
 var pace := 0.
+var point_pace := 0.
 var entry := Vector4.ZERO
 var entry_wrist := Vector3.ZERO
 var return_time := 1.
@@ -106,6 +107,7 @@ func reset() -> void:
 	wrist = Vector3.ZERO
 	carry_weight = 0.
 	pace = 0.
+	point_pace = 0.
 	return_time = 1.
 	pose = Vector4.ZERO
 
@@ -164,18 +166,20 @@ func animate(m, dt: float) -> Vector3:
 	var aerial: bool = combo.phase == &"air_attack"
 	var active: bool = aerial or combo.phase == &"attack"
 	var moving: float = m.moving
-	# Low outside guard at a walk. Bring the forearm up and forward at
-	# speed, with a little delayed lift from each footfall.
-	pace = lerpf(pace,smoothstep(.0,1.,m.running)*moving,1.-exp(-dt*9.))
+	# Raise the hand first, then let the point follow as the stride opens.
+	# On braking the hand drops back to the hip ahead of the blade.
+	pace = lerpf(pace,smoothstep(.0,1.,m.running)*moving,1.-exp(-dt*11.))
+	point_pace = lerpf(point_pace,pace,1.-exp(-dt*15.))
 	var stride := TAU*float(m.phase)
 	var carry := Vector4(-33.,-29.,-8.,.0).lerp(Vector4(-24.,-26.,-5.,0.),moving)
-	carry = carry.lerp(Vector4(-22.,17.,-4.,0.),pace)
+	carry = carry.lerp(Vector4(-26.,26.,-6.,0.),point_pace)
 	var carry_hand := Vector3(-.145,-.324,-.066).lerp(Vector3(-.14,-.33,-.031),moving)
-	carry_hand = carry_hand.lerp(Vector3(-.137,-.241,.138),pace)
-	carry_hand.z += .015*sin(stride-.43)*moving
-	carry_hand.y += .009*sin(2.*stride-.78)*moving
-	carry.x += 1.4*sin(stride-.76)*moving
-	carry.y += (1.45+.48*pace)*sin(2.*stride-1.18)*moving
+	carry_hand = carry_hand.lerp(Vector3(-.112,-.207,.14),pace)
+	carry_hand.x -= .012*cos(stride-.3)*pace
+	carry_hand.z += (.015+.008*pace)*sin(stride-.43)*moving
+	carry_hand.y += .009*sin(2.*stride-.78)*moving+.012*sin(stride-1.1)*pace
+	carry.x += (1.4+1.35*pace)*sin(stride-.76)*moving
+	carry.y += lerpf(1.45*sin(2.*stride-1.18),2.1*sin(2.*stride+.62)+1.3*sin(stride-1.4),pace)*moving
 	guard_age = 1. if active else move_toward(guard_age,0.,dt*.79)
 	var guard := smoothstep(0.,.65,guard_age) * (1.-moving*.65)
 	carry = carry.lerp(Vector4(-31,4,-9,.22),guard)
@@ -264,7 +268,7 @@ func animate(m, dt: float) -> Vector3:
 	m.add_turn(m.joints.Head,-lean*.74,0.,-twist*.69)
 	m.add_turn(m.joints.Bag,-lean*.36,0.,-twist*.23)
 	m.add_turn(m.joints.Tips,-lean*.37,0.,-twist*.35)
-	var balance := maxf(strength,guard*.78)
+	var balance := maxf(strength,guard*.78)*smoothstep(0.,.40,draw)
 	_turn_arm(left_arm,Vector3(-.45+twist*.88,-.84-.32*pose.w,.1),balance)
 	_turn_arm(left_elbow,Vector3(-.47+twist*.17,.01,-.19),balance)
 	var grounded := (1.-moving)*(1.-float(m.air))
@@ -337,11 +341,11 @@ func place(dt: float) -> void:
 	# the vertical bounce for the grip to stay connected to the stride.
 	var sway := shoulder.origin-rig.get_bone_global_rest(upper).origin
 	sway.z -= .018+.045*pace
-	sway.y += .07
-	goal -= sway*Vector3(.42,.22,.72)*carry_weight
+	sway.y += .07-.03*pace
+	goal -= sway*Vector3(.42,.22+.29*pace,.72)*carry_weight
 	# Preserve a soft bend even on the fastest part of a swing. Compensate
 	# for the stride with the arm direction instead of straightening the elbow.
-	var reach := lerpf(goal.length(),wrist.length(),carry_weight*.88)
+	var reach := lerpf(goal.length(),wrist.length(),carry_weight*(.88-.36*pace))
 	var d := clampf(reach,.241,(a.length()+b.length())*.973)
 	var axis := goal.normalized()
 	# Transport the elbow hinge with the chest from a neutral, bent arm.
