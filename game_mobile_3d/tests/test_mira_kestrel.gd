@@ -29,6 +29,8 @@ func check_plunge(lab, delay: int) -> void:
 	var anchor := Vector3.INF
 	var previous := -1.
 	var pulses := 0
+	var planted_edge := false
+	var settled := Vector3.INF
 	var live := false
 	for i in 95:
 		p.requested_jump = i == 8
@@ -40,6 +42,23 @@ func check_plunge(lab, delay: int) -> void:
 		previous = blade.age
 		var tip: Vector3 = blade.tip_position()
 		check(tip.y >= lab.mira.global_position.y-.005,"Sword passed below the soles")
+		var time: float = blade.age-blade.contact
+		if time >= .04 and time <= .195:
+			# Measure the visible weapon, not just the requested IK angles.
+			var grip: Vector3 = blade.steel.global_position
+			var glove: Transform3D = blade.rig.global_transform*blade.rig.get_bone_global_pose(blade.hand)
+			var slope := rad_to_deg(asin((tip-grip).normalized().y))
+			var edge_y := INF
+			for station: Vector2 in blade.CONTACT_EDGE:
+				var vertex: Vector3 = blade.steel.to_global(Vector3(0.,station.y,station.x))
+				edge_y = minf(edge_y,vertex.y-lab.mira.global_position.y)
+			check(edge_y >= -.002 and edge_y < .025,"Curved cutting edge missed floor")
+			check(slope > -12. and slope < -3.,"Blade not laid low on impact")
+			check(grip.distance_to(glove*Vector3(-.012,-.003,-.079))<.003,"Hilt left the glove")
+			check(absf(grip.y-lab.mira.global_position.y-.18)<.05,"Raised hand during plant")
+			if not planted_edge: settled = grip
+			check(grip.distance_to(settled)<.045,"Hilt dragged across floor")
+			planted_edge = true
 		var boot: Vector3 = blade.rig.to_global(blade.rig.get_bone_global_pose(foot).origin)
 		if blade.shock.visible and not live:
 			pulses += 1
@@ -50,6 +69,7 @@ func check_plunge(lab, delay: int) -> void:
 		if live and blade.age-blade.contact < .15:
 			check(boot.distance_to(anchor)<.035,"Front boot slid during compression")
 	check(pulses == 1 and not blade.shock.visible,"Expected one finite floor pulse per dive")
+	check(planted_edge,"Missing grounded follow-through")
 
 func run() -> void:
 	var lab = load("res://scenes/dev/greyford_v2/GreyfordV2.tscn").instantiate()
