@@ -16,10 +16,10 @@ func street() -> void:
 	hit(0,-1,0,95,.84,75)
 	for s in [-1,1]:
 		if s<0:
-			hit(8,-.179,10.28,38.,.2,.65,.265)
-			hit(-26,-.179,10.28,14.,.2,.65,.265)
-		else:hit(0,-.179,17.72,65.,.2,.65,-.265)
-		hit(-15+s*3.74,-.176,-8,.64,.2,35.)
+			hit(8,-.28,10.28,38.,.2,.65,.265)
+			hit(-26,-.28,10.28,14.,.2,.65,.265)
+		else:hit(0,-.28,17.72,65.,.2,.65,-.265)
+		hit(-15+s*3.74,-.28,-8,.64,.2,35.)
 		world.get_node("Solids").get_child(-1).rotation.z=s*.26
 	for band in [[8.,-11.,38.,42.],[-26.,-11.,14.,42.],[0.,26.,76.,16.]]:
 		var x: float = band[0]
@@ -235,6 +235,10 @@ func tuft(x: float,z: float,h: float) -> void:
 		var a := Vector3(x+rng.randf_range(-.17,.17),0,z+rng.randf_range(-.17,.17))
 		var b := a+Vector3(.49,rng.randf_range(.48,1.1),0).rotated(UP,i*2.36+x)*h
 		rod(a,b,.048,["647234","839048","727e3d","475432","a29451"][i%5],.082)
+
+func shrub(x,y,z,s,c) -> void:
+	if z< -20. and absf(x+15.)<5.:return
+	super.shrub(x,y,z,s,c)
 
 func tree(x: float,z: float,h: float,pine: bool) -> void:
 	# Keep the street trees. Replace the comparison lab's square perimeter.
