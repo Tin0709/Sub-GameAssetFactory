@@ -23,7 +23,8 @@ from .blender_views import BlenderViewLauncher, VIEW_LABELS
 
 
 GODOT_SCENE_LABELS = {'godot': 'gameplay chính', 'mechanic-lab': 'MechanicLab', 'the-creek': 'The Creek', 'building-lab': 'Building',
-                      'evergreen-lab': 'Evergreen Lab'}
+                      'evergreen-lab': 'Evergreen Lab', 'art-direction-lab': 'Art Direction Lab',
+                      'greyford-lab': 'Greyford Lab'}
 
 
 def godot_scene_path(key):
@@ -162,6 +163,8 @@ class CheckpointApp:
         self.the_creek_process = None
         self.building_lab_process = None
         self.evergreen_lab_process = None
+        self.art_direction_lab_process = None
+        self.greyford_lab_process = None
         self._build()
         self.bridge_monitor = BridgeMonitor(bridge or BlenderBridge(self.state_dir))
         root.protocol('WM_DELETE_WINDOW', self.close)
@@ -476,6 +479,16 @@ class CheckpointApp:
     def open_evergreen_lab(self):
         self.evergreen_lab_process = self._launch_godot(
             'evergreen-lab', GODOT_SCENE_LABELS['evergreen-lab'], 'godot-evergreen-lab.log', self.evergreen_lab_process
+        )
+
+    def open_art_direction_lab(self):
+        self.art_direction_lab_process = self._launch_godot(
+            'art-direction-lab', GODOT_SCENE_LABELS['art-direction-lab'], 'godot-art-direction-lab.log', self.art_direction_lab_process
+        )
+
+    def open_greyford_lab(self):
+        self.greyford_lab_process = self._launch_godot(
+            'greyford-lab', GODOT_SCENE_LABELS['greyford-lab'], 'godot-greyford-lab.log', self.greyford_lab_process
         )
 
     def _launch_godot(self, scene, label, log_file, process):

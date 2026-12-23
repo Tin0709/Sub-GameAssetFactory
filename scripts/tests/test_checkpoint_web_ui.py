@@ -39,11 +39,11 @@ class LocalUITests(unittest.TestCase):
             self.assertEqual(self.request('POST', '/action', headers, {'action': action, 'repo': 'MD2 Research'})[0], 400)
         self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
         self.assertEqual(self.ui.actions.get_nowait(), payload)
-        for action in ('mechanic-lab', 'the-creek', 'building-lab', 'evergreen-lab'):
+        for action in ('mechanic-lab', 'the-creek', 'building-lab', 'evergreen-lab', 'art-direction-lab', 'greyford-lab'):
             payload = {'action': action}
             self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
             self.assertEqual(self.ui.actions.get_nowait(), payload)
-        for action in ('copy-godot', 'copy-mechanic-lab', 'copy-the-creek', 'copy-building-lab', 'copy-evergreen-lab'):
+        for action in ('copy-godot', 'copy-mechanic-lab', 'copy-the-creek', 'copy-building-lab', 'copy-evergreen-lab', 'copy-art-direction-lab', 'copy-greyford-lab'):
             payload = {'action': action}
             self.assertEqual(self.request('POST', '/action', headers, dict(payload, path='ignored'))[0], 400)
             self.assertEqual(self.request('POST', '/action', headers, payload)[0], 202)
@@ -75,7 +75,11 @@ class LocalUITests(unittest.TestCase):
         self.assertIn(b'data-action="the-creek"', body)
         self.assertIn(b'data-action="copy-the-creek"', body)
         self.assertIn(b'data-action="evergreen-lab"', body)
+        self.assertIn(b'data-action="art-direction-lab"', body)
+        self.assertIn(b'data-action="greyford-lab"', body)
         self.assertIn(b'data-action="copy-evergreen-lab"', body)
+        self.assertIn(b'data-action="copy-art-direction-lab"', body)
+        self.assertIn(b'data-action="copy-greyford-lab"', body)
         self.assertIn(b'data-action="building-lab"', body)
         self.assertIn(b'data-action="copy-building-lab"', body)
         self.assertNotIn(b'data-repo="md2"', body)

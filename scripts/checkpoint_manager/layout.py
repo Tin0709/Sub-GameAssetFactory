@@ -157,6 +157,26 @@ def build_layout(app):
     ttk.Label(title, text='Godot', style='CardTitle.TLabel').pack(anchor='w')
     ttk.Label(title, text='Cảnh mặc định của Cyan Sanctum (F5)', style='Muted.TLabel').pack(anchor='w', pady=(4, 0))
 
+    art = row(card())
+    app.art_direction_lab_button = Button(art, 'Mở Art Direction Lab', app.open_art_direction_lab, kind='primary')
+    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('art-direction-lab'),
+                  kind='ghost', small=True)
+    app.godot_copy_buttons['art-direction-lab'] = path
+    path.pack(side='right')
+    app.art_direction_lab_button.pack(side='right', padx=8)
+    ttk.Label(art, text='Phong cách đồ họa', style='CardTitle.TLabel').pack(anchor='w')
+    ttk.Label(art, text='Oak Mart · So sánh ba phương án cùng Jade', style='Muted.TLabel').pack(anchor='w')
+
+    art = row(card())
+    app.greyford_lab_button = Button(art, 'Mở Greyford Lab', app.open_greyford_lab, kind='primary')
+    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('greyford-lab'),
+                  kind='ghost', small=True)
+    app.godot_copy_buttons['greyford-lab'] = path
+    path.pack(side='right')
+    app.greyford_lab_button.pack(side='right', padx=8)
+    ttk.Label(art, text='Greyford · Sinh tồn', style='CardTitle.TLabel').pack(anchor='w')
+    ttk.Label(art, text='Phố bỏ hoang · Blocky Realism', style='Muted.TLabel').pack(anchor='w')
+
     bridge = card()
     title = row(bridge)
     ttk.Label(title, text='Blender MCP', style='CardTitle.TLabel').pack(side='left')

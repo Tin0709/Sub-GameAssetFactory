@@ -506,6 +506,40 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/evergreen/EvergreenLab.tscn')
             self.assertIs(self.app.evergreen_lab_process, lab)
 
+    def test_art_direction_lab_shortcut_reuses_the_running_scene(self):
+        godot = self.base / 'Godot.exe'
+        godot.touch()
+        lab = Mock(pid=2345)
+        lab.poll.return_value = None
+        with patch('checkpoint_manager.desktop.find_tool', return_value=godot), patch(
+            'checkpoint_manager.desktop.Popen', return_value=lab
+        ) as launch:
+            WebWindow._dispatch(Mock(app=self.app), {'action': 'art-direction-lab'})
+            launch.assert_called_once()
+            with patch.object(self.app.notifications, 'show') as notice:
+                self.app.art_direction_lab_button.invoke()
+                notice.assert_called_once()
+            launch.assert_called_once()
+            self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/art_direction/ArtDirectionLab.tscn')
+            self.assertIs(self.app.art_direction_lab_process, lab)
+
+    def test_greyford_lab_shortcut_reuses_the_running_scene(self):
+        godot = self.base / 'Godot.exe'
+        godot.touch()
+        lab = Mock(pid=2345)
+        lab.poll.return_value = None
+        with patch('checkpoint_manager.desktop.find_tool', return_value=godot), patch(
+            'checkpoint_manager.desktop.Popen', return_value=lab
+        ) as launch:
+            WebWindow._dispatch(Mock(app=self.app), {'action': 'greyford-lab'})
+            launch.assert_called_once()
+            with patch.object(self.app.notifications, 'show') as notice:
+                self.app.greyford_lab_button.invoke()
+                notice.assert_called_once()
+            launch.assert_called_once()
+            self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/greyford/GreyfordLab.tscn')
+            self.assertIs(self.app.greyford_lab_process, lab)
+
     def test_the_creek_launches_its_scene_and_can_copy_its_path(self):
         project = self.base / 'game_mobile_3d'
         scene = project / 'scenes/maps/the_creek/TheCreek.tscn'
@@ -557,6 +591,8 @@ class DesktopTests(unittest.TestCase):
             'godot': project / 'scenes/WorldMap.tscn',
             'mechanic-lab': project / 'scenes/dev/MechanicLab.tscn',
             'evergreen-lab': project / 'scenes/dev/evergreen/EvergreenLab.tscn',
+            'art-direction-lab': project / 'scenes/dev/art_direction/ArtDirectionLab.tscn',
+            'greyford-lab': project / 'scenes/dev/greyford/GreyfordLab.tscn',
         }
         with patch.object(self.root, 'clipboard_clear'), patch.object(
             self.root, 'clipboard_append'
