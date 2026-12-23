@@ -8,6 +8,9 @@ const Mira = preload("res://scenes/dev/greyford_v2/mira.gd")
 var mira: Mira
 var previous_run_speed: float
 var previous_air_speed: float
+var sword_mouse := false
+var sword_key := false
+var sword_hint: Label
 var town:=Town.new()
 var cover:=CoverStream.new()
 var atlas:Control
@@ -96,6 +99,7 @@ func update_market_lights() -> void:
 		paint.set_shader_parameter("street_power",.01 if fog_mode==0 else 1.)
 
 func travel(k:int) -> void:
+	_release_sword()
 	stage=k
 	var point:Array=Town.STOPS[k]
 	entry=Vector3(point[1],.096,point[2])
@@ -167,6 +171,8 @@ func toggle_mira() -> void:
 
 func _set_mira_active(active: bool) -> void:
 	if mira.visible == active: return
+	if not active: _release_sword()
+	if active or mira.sword.visible: mira.sword.equip(player,active)
 	# The shared controller has a separate horizontal speed for running jumps.
 	var jump: Dictionary = player.jump_runtime_profile
 	if active:
@@ -178,7 +184,51 @@ func _set_mira_active(active: bool) -> void:
 		jump.normal_air_speed_m_s = Mira.RUN_SPEED if active else previous_air_speed
 	mira.visible = active
 
+func _armed() -> bool:
+	return mira != null and mira.visible and mira.sword.visible
+
+func _release_sword() -> void:
+	sword_key = false
+	sword_mouse = false
+	if _armed():
+		player.combo.release_inputs()
+		player.grounded_melee_aim = Callable()
+
+func _sword_aim(_strike: int, _serial: int, stick: Vector3) -> Vector3:
+	if not sword_mouse: return stick
+	var point := get_viewport().get_mouse_position()
+	var hit = Plane(Vector3.UP,player.global_position.y).intersects_ray(camera.project_ray_origin(point),camera.project_ray_normal(point))
+	if hit == null or hit.distance_to(player.global_position)<.15: return stick
+	return (hit-player.global_position).normalized()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready(): _release_sword()
+
+func _input(event: InputEvent) -> void:
+	if not _armed() or not (sword_mouse or sword_key): return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		sword_mouse = false
+		player.attack(sword_key)
+	if event is InputEventKey and event.keycode == KEY_E and not event.pressed:
+		sword_key = false
+		player.attack(sword_mouse)
+
 func _unhandled_input(event:InputEvent) -> void:
+	if mira and mira.visible and not atlas.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_X:
+			_release_sword()
+			mira.sword.equip(player,not mira.sword.visible)
+			return
+		if _armed():
+			var click := event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
+			var key := event is InputEventKey and event.keycode == KEY_E and event.pressed and not event.echo
+			if click or key:
+				sword_mouse = sword_mouse or click
+				sword_key = sword_key or key
+				player.grounded_melee_aim = _sword_aim
+				player.attack(true)
+				get_viewport().set_input_as_handled()
+				return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
 			travel(event.keycode-KEY_1)
@@ -198,6 +248,7 @@ func _unhandled_input(event:InputEvent) -> void:
 				swap_survivor()
 				return
 			KEY_M:
+				_release_sword()
 				$HUD.show()
 				atlas.visible=not atlas.visible
 				return
@@ -349,12 +400,21 @@ func _process(dt:float) -> void:
 			label=point[0]
 	if current_lot!="":label=current_lot
 	var survivor := "The Forager" if forager and forager.visible else "Jade"
+	sword_hint.visible = mira != null and mira.visible and not atlas.visible
+	if sword_hint.visible:
+		sword_hint.text = "  KESTREL    /    Chuột trái hoặc E   Đánh    ·    Giữ   Liên hoàn    ·    Space + E   Bổ kiếm    ·    X   Cất kiếm  " if _armed() else "  X   Rút kiếm  "
 	if mira and mira.visible:
 		survivor = "Mira"
 		if mira.bounce_run: survivor += "   ·   N   " + ("Bounce" if mira.bouncy else "V4")
 	status_text.text="  GREYFORD  /  "+label+"     ·     "+["Nắng muộn","Nhiều mây","Sương tối"][fog_mode]+"     ·     M   Bản đồ     ·     B   Mira    V   Forager     /     "+survivor+"  "
 
 func ui() -> void:
+	sword_hint = Label.new()
+	sword_hint.position = Vector2(18,60)
+	sword_hint.add_theme_stylebox_override("normal",plate("152329df",9))
+	sword_hint.add_theme_color_override("font_color",Color("b6f7ea"))
+	sword_hint.add_theme_font_size_override("font_size",14)
+	$HUD.add_child(sword_hint)
 	status_text=Label.new()
 	status_text.position=Vector2(18,16)
 	status_text.add_theme_stylebox_override("normal",plate("152329e8",11))
