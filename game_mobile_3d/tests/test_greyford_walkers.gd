@@ -48,7 +48,7 @@ func run() -> void:
 				query.transform = Transform3D(Basis.IDENTITY,w.global_position+Vector3.UP*.92)
 				if not space.intersect_shape(query,1).is_empty(): blocked+=1
 		print(w.name," slip ",slip," low ",min_height," feet ",min_gap," bounce ",high-low," blocked ",blocked)
-		check(slip<.002 and min_height>-.002 and high-low>.06,"Foot placement or spring")
+		check(slip<.002 and min_height>-.002 and min_gap>.21 and high-low>.06,"Foot placement or spring")
 		check(blocked==0,"Blocked route")
 	var e := InputEventKey.new()
 	e.keycode = KEY_Z

@@ -90,7 +90,8 @@ func _step(i:int,u:float) -> void:
 	var old := (.25-u)*stride
 	var s := clampf((u-.5)*2.,0.,1.)
 	var transfer := smoothstep(0.,1.,s)
-	var foot := _plant(old,side).lerp(_plant(old+stride,side),transfer)
+	var along_path := old+stride*transfer
+	var foot := _plant(along_path,side)
 	var lift := sin(PI*s)
 	# Swing outside the stance leg instead of cutting across the curve.
 	foot.x += side*.046*lift
@@ -108,4 +109,4 @@ func _step(i:int,u:float) -> void:
 	thigh.basis = upper
 	shin.basis = upper.transposed()*lower
 	var roll := .37*lift*cos(s*PI)
-	boot.basis = lower.transposed()*Basis(Vector3.UP,-direction*(old+stride*transfer)/radius)*Basis(Vector3.RIGHT,roll)
+	boot.basis = lower.transposed()*Basis(Vector3.UP,-direction*along_path/radius)*Basis(Vector3.RIGHT,roll)
