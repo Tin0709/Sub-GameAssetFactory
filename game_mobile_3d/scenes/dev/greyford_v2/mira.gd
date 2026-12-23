@@ -428,7 +428,11 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	var depth := lerpf(0.155, 0.068, landing_run) * compression * impact
 	depth -= 0.012 * rebound * (1.0 - landing_run) * impact
 	var shift := sword.animate(self,dt) if armed else Vector3.ZERO
-	absorb(depth - shift.y + (0.048 * turn_load + 0.032 * launch) * (1.0 - leap),shift,sword.plant_weight if armed else 0.)
+	var dip := depth - shift.y + (0.048 * turn_load + 0.032 * launch) * (1.0 - leap)
+	if armed and sword.press > 0.:
+		var hip_y := rig.get_bone_global_pose(joints.Hips).origin.y
+		dip = lerpf(dip,hip_y-.403,sword.press)
+	absorb(dip,shift,sword.plant_weight if armed else 0.)
 	# Preserve authored flight, only lift penetrations.
 	var floor_error := 0.0
 	for id in soles:

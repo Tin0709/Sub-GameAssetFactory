@@ -31,14 +31,14 @@ const CUTS := [
 	[ # Lift outside the right shoulder, cock the point behind the head,
 		# then drive the elbow through before rolling the edge down.
 		[-.224,Vector4(-49,47,-22,.03),Vector3(-.293,-.044,.17)],
-		[-.156,Vector4(21,126,-42,-.17),Vector3(-.207,.242,.088)],
-		[-.104,Vector4(17,114,-36,-.08),Vector3(-.164,.237,.194)],
-		[-.067,Vector4(-4,77,-19,.23),Vector3(-.081,.16,.32)],
-		[.0,Vector4(9,-54,35,1.23),Vector3(.14,-.237,.362)],
-		[.051,Vector4(14,-57,45,1.32),Vector3(.17,-.247,.337)],
-		[.118,Vector4(13,-32,43,1.12),Vector3(.154,-.182,.288)],
-		[.213,Vector4(4,-37,33,.96),Vector3(.076,-.224,.256)],
-		[.329,Vector4(-32,-29,9,.52),Vector3(-.05,-.242,.216)],
+		[-.156,Vector4(15,158,-40,-.19),Vector3(-.177,.306,-.084)],
+		[-.104,Vector4(10,169,-34,-.22),Vector3(-.145,.327,-.11)],
+		[-.067,Vector4(6,146,-23,-.12),Vector3(-.132,.337,.073)],
+		[.0,Vector4(2,-12,33,1.13),Vector3(-.039,-.29,.23)],
+		[.042,Vector4(2,-13,39,1.19),Vector3(-.038,-.312,.205)],
+		[.204,Vector4(2,-13,37,1.13),Vector3(-.04,-.311,.201)],
+		[.276,Vector4(-4,-15,31,.99),Vector3(-.036,-.295,.193)],
+		[.356,Vector4(-29,-22,13,.59),Vector3(-.059,-.254,.21)],
 		[.426,Vector4(-48,-19,-5,.24),Vector3(-.138,-.258,.139)]]
 ]
 
@@ -95,6 +95,7 @@ var dive_time := 0.
 var lift_start := 0.
 var bracing := 0.
 var floor_weight := 0.
+var press := 0.
 var pulse_pending := false
 var plunge := false
 var fall_time := INF
@@ -205,7 +206,7 @@ func _sample(t: float, start: float) -> void:
 			elif strike == 3:
 				# Carry momentum across the last two keys, with no pause at vertical.
 				if key[0] == -.067: s = u*u
-				if key[0] == 0.: s = u*(.60+u*(1.30-.90*u))
+				if key[0] == 0.: s = u*(.51+u*(1.38-.89*u))
 			pose = prev.lerp(key[1],s)
 			# Lead with the elbow. The point takes an extra beat to catch up.
 			var arm_s := s
@@ -214,8 +215,13 @@ func _sample(t: float, start: float) -> void:
 			elif strike == 0 and key[0] == CUTS[0][2][0]:
 				arm_s = u*(.78+.22*u)
 			elif strike == 3 and key[0] == 0.:
-				arm_s = 1.-pow(1.-u,1.19)
+				arm_s = 1.-pow(1.-u,1.28)
 			wrist = prev_wrist.slerp(key[2],arm_s)
+			if strike == 3 and key[0] == 0.:
+				# The elbow leads the cut in front of the face. A direct slerp
+				# between nearly opposite vectors sends the glove into the head.
+				var high := Vector3(-.147,.065,.357)
+				wrist = prev_wrist.lerp(high,arm_s).lerp(high.lerp(key[2],arm_s),arm_s)
 			return
 		earlier = key[0]
 		prev = key[1]
@@ -229,6 +235,7 @@ func animate(m, dt: float) -> Vector3:
 	var active: bool = aerial or combo.phase == &"attack"
 	plunge = aerial
 	floor_weight = 0.
+	press = 0.
 	pulse_pending = false
 	var moving: float = m.moving
 	# Raise the hand first, then let the point follow as the stride opens.
@@ -361,7 +368,8 @@ func animate(m, dt: float) -> Vector3:
 		if aerial:
 			cutting = cutting and combo.air_landing_started
 			if combo.air_landing_started:
-				floor_weight = smoothstep(-.033,.0,t)*(1.-smoothstep(.044,.103,t))
+				press = smoothstep(-.057,-.003,t)*(1.-smoothstep(.193,.36,t))
+				floor_weight = smoothstep(-.017,-.004,t)*(1.-smoothstep(.201,.288,t))
 				pulse_pending = t >= -.005 and not shock.visible and t < .115
 	carry_weight = moving*(1.-strength)*(1.-float(m.air))
 	# Brief smear on the cutting edge only. Keep the hilt pinned in the hand.
@@ -372,6 +380,9 @@ func animate(m, dt: float) -> Vector3:
 	edge_mesh.scale.z = 1.+stretch
 	var twist := deg_to_rad(pose.z)
 	var lean := pose.w*(.45 if aerial else .272)
+	# Fold over the leading thigh. The locomotion clip already contributes
+	# a variable landing dip. Blend to one shoulder height for runs and jumps.
+	lean += .52*press
 	# Lead with the supporting foot. Shift the pivot through contact while
 	# retaining the same orbit for the free leg and the same fixed toe.
 	turn_time = age+.052*smoothstep(0.,.153,age) if active and strike == 2 else -1.
@@ -396,7 +407,7 @@ func animate(m, dt: float) -> Vector3:
 	var shoulders := twist-pivot_angle
 	m.add_turn(m.joints.Spine,lean*.60,bank*.58,shoulders*.55)
 	m.add_turn(m.joints.Chest,lean*.40,bank*.42,shoulders*.45)
-	m.add_turn(m.joints.Head,-lean*.74,-bank*.67,-twist*.74)
+	m.add_turn(m.joints.Head,-lean*.74+.33*press,-bank*.67,-twist*.74)
 	m.add_turn(m.joints.Bag,-lean*.36,-bank*.53,-twist*.23-side*.13*(drive-brake))
 	m.add_turn(m.joints.Tips,-lean*.37,-bank*.36,-twist*.35-side*.21*(drive-brake))
 	# Release the counterweight with the cut, so the off hand doesn't
@@ -414,11 +425,12 @@ func animate(m, dt: float) -> Vector3:
 		# Open into a staggered stance before landing. Keep the front boot
 		# loaded through the follow-through, then step back into guard.
 		var t := age-contact
-		var catch := smoothstep(lift_start,-.079,t)*(1.-smoothstep(.199,.41,t))
+		var catch := smoothstep(lift_start,-.079,t)*(1.-smoothstep(.235,.434,t))
 		bracing = catch
 		plant_weight = maxf(plant_weight,catch)
 		var sink := smoothstep(-.086,.027,t)*(1.-smoothstep(.061,.287,t))
-		return Vector3(.038*catch,-.039*catch-.109*sink,.115*sink-.021*load)
+		var shift := Vector3(.038*catch,-.039*catch-.109*sink,.115*sink-.021*load)
+		return shift.lerp(Vector3(.015,shift.y,.139),press)
 	var shift := Vector3(.021*twist,-.061*pose.w-.031*draw,.044*pose.w)
 	shift += Vector3(side*(.05*brake-.041*load),-.042*load-.025*brake,.035*drive-.034*load)
 	if strike == 1: shift.y += .028*drive
@@ -443,10 +455,10 @@ func foot_target(id: int, left: bool) -> Transform3D:
 		var slide := smoothstep(.0,1.,bracing)
 		var tuck := 1.-smoothstep(-.157,-.077,age-contact)
 		yaw = (.12 if left else -.35)*slide
-		pos += Vector3(.058 if left else -.06,0.,.244 if left else -.156)*slide
+		pos += Vector3(.071 if left else -.04,0.,.276 if left else -.302)*slide
 		pos += (Vector3(0.,.195,-.06) if left else Vector3(0.,.103,-.154))*tuck
 		if not left:
-			pitch = .37*slide+.38*tuck
+			pitch = .56*slide+.28*tuck
 			pos += left_toe-Basis(Vector3.RIGHT,pitch)*left_toe
 		if age > contact+.19: pos.y += .057*sin(PI*slide)
 	elif t >= 0. and left:
@@ -494,6 +506,9 @@ func place(dt: float) -> void:
 	var a := elbow.origin - shoulder.origin
 	var b := palm.origin - elbow.origin
 	var goal := wrist.rotated(Vector3.UP,-pivot_angle)
+	if press > 0.:
+		var catch_wrist := Vector3(-.06,.251,.572).rotated(Vector3.UP,-pivot_angle)
+		goal = goal.lerp(catch_wrist-shoulder.origin,press)
 	# Let the elbow absorb most of the shoulder swing. Follow enough of
 	# the vertical bounce for the grip to stay connected to the stride.
 	var sway := shoulder.origin-rig.get_bone_global_rest(upper).origin
@@ -530,13 +545,18 @@ func place(dt: float) -> void:
 	var flex := .175+.40*local_point.z
 	var deviation := -.39*local_point.x
 	var grip := forearm_frame * Basis.from_euler(Vector3(flex,.29*local_point.x,deviation))
+	if press > 0.:
+		# Lock the knuckles across the handle, with the thumb behind the guard.
+		var handle := Basis(Vector3.UP,deg_to_rad(pose.x)-pivot_angle)*Basis(Vector3.RIGHT,.232)
+		grip = grip.slerp(handle,press)
 	var fist := grip * rig.get_bone_global_rest(hand).basis
 	rig.set_bone_pose_rotation(hand,(lower_basis.inverse()*fist).get_rotation_quaternion())
 	var socket := rig.get_bone_global_pose(hand)*Vector3(-.012,-.003,-.079)
 	if plunge:
-		# Resolve the curved tip from the actual grip after IK, including
-		# the rise of the point and the body compression on the landing.
-		var limit := asin(clampf((.047-socket.y)/Vector2(TIP,RISE).length(),-1.,0.))-atan2(RISE,TIP)
+		# Kestrel curves upwards. The belly touches first, before its tip.
+		var limit := -PI*.5
+		for edge: Vector2 in CONTACT_EDGE:
+			limit = maxf(limit,asin(clampf((.008-socket.y)/edge.length(),-1.,0.))-edge.angle())
 		pitch = lerpf(maxf(deg_to_rad(pose.y),limit),limit,floor_weight)
 		blade = Basis(Vector3.UP,deg_to_rad(pose.x)-pivot_angle)*Basis(Vector3.RIGHT,-pitch)
 	steel.global_transform = rig.global_transform * Transform3D(blade,socket)

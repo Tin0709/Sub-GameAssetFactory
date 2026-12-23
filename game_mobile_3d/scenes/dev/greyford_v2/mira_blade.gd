@@ -3,6 +3,8 @@ extends Node3D
 const TIP := .866
 const RISE := .092
 const EDGE_START := .133
+const CONTACT_EDGE := [Vector2(.453,-.028),Vector2(.611,-.018),Vector2(.731,0.),
+	Vector2(.798,.0315),Vector2(TIP,RISE)]
 var edge_mesh := Node3D.new()
 var last_sample := {}
 const HISTORY := [.093,.084,.132,.106]
