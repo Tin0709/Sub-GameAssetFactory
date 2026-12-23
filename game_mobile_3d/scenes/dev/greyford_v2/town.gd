@@ -594,7 +594,7 @@ func market_row() -> void:
 		for x in [33.73,38.27]:
 			barrier(x,.03,199+5.24*s,.32,.91,.32,"987858")
 			box(x,.93,199+5.24*s,.354,.072,.354,BRASS)
-	for i in 3:
+		for i in 3:
 			var z:float=199+s*(7.+i*7.4)
 			var last:=Vector3(30.15,3.38,z)
 			for j in range(1,15):

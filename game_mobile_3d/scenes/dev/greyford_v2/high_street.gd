@@ -30,6 +30,9 @@ func high_street_shop() -> void:
 	freight_box(-6.72,-5.81,.96,1,true)
 	if kind in ["BREAD","DELI"]:
 		pantry(2.33,-7.34)
+		for j in 3:
+			box(3.1+j*1.47,1.,-3.99,.92,.061,.536,STEEL)
+			for k in 3:box(2.83+j*1.47+k*.267,1.061,-3.99,.21,.149,.357,"cb934d" if kind=="BREAD" else "a04b3b",.045)
 		basin(-2.23,-4.22,1.89)
 		facing(4.51,-3.99,2,dresser.bind(0.,0.,5.26,1.,5,"829899"))
 	elif kind in ["TAILOR","PHOTO","RECORDS"]:
@@ -69,6 +72,8 @@ func high_street_shop() -> void:
 					else:
 						for k in 3:box(x,.85+.051*k,z,.416,.051,.314,["c7ac55","a04531","d5ad7e"][k])
 				visit("display",right,z+.92)
+			facing(-3.78,7.39,2,bench_row.bind(0.,0.,3.12,accent))
+			pot(-1.62,.028,7.21,1.25)
 			facing(7.35,-.54,-1,soda.bind(0.,0.))
 		"LAUNDRY":
 			for j in 5:
@@ -176,6 +181,11 @@ func loft() -> void:
 	else:
 		bedding(2.39,5.38,1.49)
 		facing(7.36,5.99,-1,workstation.bind(0.,0.,false))
+	if variant%2:
+		dresser(3.73,4.362,.71,.648,1,PINE)
+		reading_light(3.73,.648,4.362,.61)
+	else:
+		woven(4.33,5.96,2.91,2.09,"84635b")
 	visit("study",4.42,4.92)
 	pantry(-5.74,-7.31)
 	dining_set(-2.53,-4.59)
@@ -189,6 +199,13 @@ func loft() -> void:
 	low_table(-2.35,3.66)
 	facing(-2.35,7.39,2,tv_unit.bind(0.,0.))
 	facing(-4.64,4.31,1,lounge.bind(0.,0.,1))
+	facing(.728,6.18,-1,dresser.bind(0.,0.,2.67,.87,4,accent))
+	if variant%3==0:
+		volumes(.77,.872,5.23,4)
+		notes(.73,.873,6.56)
+	else:
+		pot(.71,.87,6.69,.72)
+		reading_light(.73,.87,5.3,.62)
 	visit("living",-.54,4.08)
 	facing(-7.38,5.89,1,library_case.bind(0.,0.))
 	reading_light(-6.13,.034,6.84,1.57)
