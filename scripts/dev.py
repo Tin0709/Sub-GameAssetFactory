@@ -27,6 +27,7 @@ SCENES = {
     'building-lab': 'res://scenes/dev/building/Building.tscn',
     'evergreen-lab': 'res://scenes/dev/evergreen/EvergreenLab.tscn',
     'art-direction-lab': 'res://scenes/dev/art_direction/ArtDirectionLab.tscn',
+    'art-direction-v2': 'res://scenes/dev/art_direction_v2/ArtDirectionLabV2.tscn',
     'greyford-lab': 'res://scenes/dev/greyford/GreyfordLab.tscn',
     'combat': 'res://scenes/dev/ActionsStuffWalkRunTest.tscn',
     'overworld': 'res://scenes/dev/MD2OverworldFidelityTest.tscn',

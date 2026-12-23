@@ -164,6 +164,7 @@ class CheckpointApp:
         self.building_lab_process = None
         self.evergreen_lab_process = None
         self.art_direction_lab_process = None
+        self.art_direction_v2_process = None
         self.greyford_lab_process = None
         self._build()
         self.bridge_monitor = BridgeMonitor(bridge or BlenderBridge(self.state_dir))
@@ -486,7 +487,14 @@ class CheckpointApp:
             'art-direction-lab', GODOT_SCENE_LABELS['art-direction-lab'], 'godot-art-direction-lab.log', self.art_direction_lab_process
         )
 
+    def open_art_direction_v2(self):
+        self.art_direction_v2_process = self._launch_godot(
+        self.art_direction_v2_process = self._launch_godot(
+            'art-direction-v2', GODOT_SCENE_LABELS['art-direction-v2'], 'godot-art-direction-v2.log', self.art_direction_v2_process
+        )
+
     def open_greyford_lab(self):
+        self.art_direction_v2_process = self._launch_godot(
         self.greyford_lab_process = self._launch_godot(
             'greyford-lab', GODOT_SCENE_LABELS['greyford-lab'], 'godot-greyford-lab.log', self.greyford_lab_process
         )

@@ -523,6 +523,23 @@ class DesktopTests(unittest.TestCase):
             self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/art_direction/ArtDirectionLab.tscn')
             self.assertIs(self.app.art_direction_lab_process, lab)
 
+    def test_art_direction_v2_shortcut_reuses_the_running_scene(self):
+        godot = self.base / 'Godot.exe'
+        godot.touch()
+        lab = Mock(pid=2345)
+        lab.poll.return_value = None
+        with patch('checkpoint_manager.desktop.find_tool', return_value=godot), patch(
+            'checkpoint_manager.desktop.Popen', return_value=lab
+        ) as launch:
+            WebWindow._dispatch(Mock(app=self.app), {'action': 'art-direction-v2'})
+            launch.assert_called_once()
+            with patch.object(self.app.notifications, 'show') as notice:
+                self.app.art_direction_v2_button.invoke()
+                notice.assert_called_once()
+            launch.assert_called_once()
+            self.assertEqual(launch.call_args.args[0][-1], 'res://scenes/dev/art_direction_v2/ArtDirectionLabV2.tscn')
+            self.assertIs(self.app.art_direction_v2_process, lab)
+
     def test_greyford_lab_shortcut_reuses_the_running_scene(self):
         godot = self.base / 'Godot.exe'
         godot.touch()
@@ -592,6 +609,7 @@ class DesktopTests(unittest.TestCase):
             'mechanic-lab': project / 'scenes/dev/MechanicLab.tscn',
             'evergreen-lab': project / 'scenes/dev/evergreen/EvergreenLab.tscn',
             'art-direction-lab': project / 'scenes/dev/art_direction/ArtDirectionLab.tscn',
+            'art-direction-v2': project / 'scenes/dev/art_direction_v2/ArtDirectionLabV2.tscn',
             'greyford-lab': project / 'scenes/dev/greyford/GreyfordLab.tscn',
         }
         with patch.object(self.root, 'clipboard_clear'), patch.object(
