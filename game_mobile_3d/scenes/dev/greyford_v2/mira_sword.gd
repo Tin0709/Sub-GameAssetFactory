@@ -152,10 +152,10 @@ func animate(m, dt: float) -> Vector3:
 	var moving: float = m.moving
 	# Low outside guard at a walk. Bring the forearm up and forward at
 	# speed, with a little delayed lift from each footfall.
-	pace = lerpf(pace,smoothstep(.0,1.,m.running)*moving,1.-exp(-dt*12.))
+	pace = lerpf(pace,smoothstep(.0,1.,m.running)*moving,1.-exp(-dt*9.))
 	var stride := TAU*float(m.phase)
 	var carry := Vector4(-33.,-32.,-8.,.0).lerp(Vector4(-24.,-33.,-5.,0.),moving)
-	carry = carry.lerp(Vector4(-21.,-12.,-4.,0.),pace)
+	carry = carry.lerp(Vector4(-22.,11.,-4.,0.),pace)
 	var carry_hand := Vector3(-.176,-.302,-.076).lerp(Vector3(-.174,-.304,.063),moving)
 	carry_hand = carry_hand.lerp(Vector3(-.176,-.187,.174),pace)
 	carry_hand.z += .019*sin(stride-.43)*moving
