@@ -215,8 +215,8 @@ func update_view(dt:float,switching:=false) -> void:
 	if entered:
 		for tree_data in town.groves:
 			if covers_room(tree_data.p,tree_data.scale,room_view,dir):
-				fade(tree_data.wood,true,dt)
-				fade(tree_data.leaves,true,dt)
+				fade(tree_data.wood,true,1.)
+				fade(tree_data.leaves,true,1.)
 	for tree_data in nearby:
 		var base:Vector3=tree_data.point
 		var k:float=tree_data.size

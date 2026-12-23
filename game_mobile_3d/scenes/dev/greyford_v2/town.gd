@@ -575,6 +575,10 @@ func market_row() -> void:
 				post(x,3.632,z,.201,.437,CREAM if i==2 else GLOW,.252)
 				post(x,4.069,z,.348,.219,FRAME,.058)
 				if i!=2:fixed_lamps.append(Vector3(x,3.38,z))
+		for side in [-1.,1.]:
+			var edge:float=36+side*6.72
+			box(edge,.003,199+15.81*s,.695,.028,25.03,"94765b")
+			for j in 7:grass_patch(edge,199+(7.4+j*2.91)*s,.78,j%2==0)
 		for i in 8:
 			var sx:=30.4+1.6*i
 			box(sx,.005,199+15.85*s,1.587,.027,25.07,"bf9976" if i in [0,7] else "c9b194")
@@ -590,6 +594,16 @@ func market_row() -> void:
 		for x in [33.73,38.27]:
 			barrier(x,.03,199+5.24*s,.32,.91,.32,"987858")
 			box(x,.93,199+5.24*s,.354,.072,.354,BRASS)
+	for i in 3:
+			var z:float=199+s*(7.+i*7.4)
+			var last:=Vector3(30.15,3.38,z)
+			for j in range(1,15):
+				var next:=Vector3(30.15+11.7*j/14.,3.38-.491*sin(PI*j/14.),z)
+				rod(last,next,.026,Color(FRAME))
+				if j<14 and (j+3*i)%7!=0:
+					box(next.x,next.y-.133,z,.049,.141,.049,FRAME)
+					box(next.x,next.y-.241,z,.102,.129,.102,GLOW if (j+i)%4 else STEEL,.025)
+				last=next
 	for j in 7:box(36,.022,196.38+j*.87,3.57,.009,.48,"e3d8bf")
 	for i in 25:
 		var x:float=-9.+i*3.82
@@ -597,10 +611,10 @@ func market_row() -> void:
 			box(x,.021,199,2.25,.005,.097,"c89e5a")
 			for j in 4:
 				block(Vector3(x+rand_dir()*7,.061,199+(-1 if i%2 else 1)*(3.23+rand_dir())),Vector3(.132,.011,.22),Color(["b0874b","bf753e","baaf98"][j%3]),Basis(UP,rand_dir()*6.))
-	# The arcade opens onto the wooded footpath south of the railway approach.
+	# The arcade opens onto the wooded trail towards the railway approach.
 	trail([Vector2(36,227),Vector2(36.6,231.4),Vector2(40,235),Vector2(46,239)])
 	for x in [-13.,92.]:
-		box(x,.021,175,1.88,.011,.21,IVORY)
+		box(x+1.64,.021,170.1,2.79,.011,.21,IVORY)
 		for j in 5:box(x,.021,179+j*3.5,.12,.01,1.86,"cec0a2")
 	for x in [83.,86.]:
 		for j in 11:grass_patch(x+rand_dir()*4.,174+j*1.7,rng.randf_range(.52,.89),j%3==0)

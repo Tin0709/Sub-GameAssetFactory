@@ -111,9 +111,10 @@ func run() -> void:
 	await frames(24)
 	lab.heading=0.
 	lab.aim()
-	p.requested_direction=Vector2(0,-1)
-	p.requested_run=true
-	await frames(74)
+	for frame in 74:
+		p.requested_direction=Vector2(0,-1)
+		p.requested_run=true
+		await physics_frame
 	p.requested_direction=Vector2.ZERO
 	await frames(20)
 	print("MART_WALK ",p.position)
@@ -312,7 +313,6 @@ func stair_walk() -> void:
 	lab.get_node("HUD").hide()
 	for site in lab.town.sites:
 		if not site.has("upstairs"):continue
-		if OS.get_cmdline_user_args().has("--probe") and site.kind!="DELI":continue
 		var shop:Node3D=site.node
 		var at:=shop.to_global(Vector3(lab.town.Plan.CX,.08,4.74))
 		p._reset_map_actor_at(at,PI)
@@ -324,20 +324,14 @@ func stair_walk() -> void:
 		lab.aim()
 		lab.update_view(1.)
 		await frames(22)
-		var legs:=[-1.,1.]
-		if OS.get_cmdline_user_args().has("--probe"):legs=legs+legs+legs+legs+legs
-		for heading in legs:
-			p.requested_direction=Vector2(0,heading*site.sign)
-			p.requested_run=true
+		for heading in [-1.,1.]:
 			var ticks:=0
-			for tick in 210:
+			for tick in 130:
+				# Simulate a held key each tick, even when the review window loses focus.
+				p.requested_direction=Vector2(0,heading*site.sign)
+				p.requested_run=true
 				ticks+=1
 				await physics_frame
-				if tick>103 and tick%20==0:
-					print("STEP probe ",p.position," ",p.velocity," ",p.is_on_floor()," ",p.requested_direction," ",p.get_slide_collision_count())
-					for j in p.get_slide_collision_count():
-						var collision:KinematicCollision3D=p.get_slide_collision(j)
-						print(collision.get_collider().get_path()," ",collision.get_collider_shape_index()," ",collision.get_normal())
 				if shop.to_local(p.position).z*heading>4.55:break
 			p.requested_direction=Vector2.ZERO
 			await frames(18)
