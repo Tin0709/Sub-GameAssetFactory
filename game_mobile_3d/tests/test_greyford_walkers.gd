@@ -38,7 +38,7 @@ func run() -> void:
 			high = maxf(high,w.hips.position.y)
 			for j in 2:
 				var boot:Node3D = w.legs[j][2]
-				var sole := boot.to_global(Vector3(0,-.095,.05))
+				var sole := boot.to_global(Vector3(0,-.131,.05))
 				min_height = minf(min_height,sole.y)
 				if fposmod(w.phase+j*.5,1.) <= .5:
 					if last[j].is_finite(): slip = maxf(slip,sole.distance_to(last[j]))

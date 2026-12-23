@@ -1,28 +1,27 @@
 extends RefCounted
-## Original Greyford residents. Batch all details for each moving joint into
-## one mesh, with a shared matte material and low-contrast pixel colour.
+## Greyford infected. Dimensions are in metres, +Z forward. Each rigid
+## joint has one vertex-coloured mesh, including its clothing and tears.
 var brush := SurfaceTool.new()
-var rng := RandomNumberGenerator.new()
 var paint := StandardMaterial3D.new()
-var kind: int
-var skin: String
-var shadow: String
-var hair: String
-var shirt: String
-var pants: String
-var boots: String
-const INK := "302433"
-const ROT := "914449"
+var kind:int
+var skin:String
+var shadow:String
+var hair:String
+var shirt:String
+var pants:String
+var boots:String
+const INK := "302735"
+const SCAR := "874750"
+const SOLE := "2e2430"
 
 func _init(variant:int) -> void:
 	kind = variant
-	skin = ["a1b77e","84ad99","a4b280"][kind]
-	shadow = ["687953","4d7263","71845c"][kind]
-	hair = ["582e30","403332","2a2333"][kind]
-	shirt = ["1c817e","384657","814366"][kind]
-	pants = ["454259","35404b","39334d"][kind]
-	boots = ["55363a","7d4c32","483047"][kind]
-	rng.seed = 8382+kind
+	skin = ["aba7a4","959598","b2acae"][kind]
+	shadow = ["70686f","646371","746977"][kind]
+	hair = ["5b302d","393038","302634"][kind]
+	shirt = ["28736d","354453","93445d"][kind]
+	pants = ["393549","394150","393040"][kind]
+	boots = ["693e32","815034","523342"][kind]
 	paint.vertex_color_use_as_albedo = true
 	paint.roughness = .94
 	brush.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -32,159 +31,224 @@ func joint(parent:Node3D, label:String, pos:Vector3) -> MeshInstance3D:
 	mesh.name = label
 	mesh.mesh = brush.commit()
 	mesh.material_override = paint
-	parent.add_child(mesh)
+	parent.add_child(mesh,true)
 	mesh.position = pos
 	brush.begin(Mesh.PRIMITIVE_TRIANGLES)
 	return mesh
 
-func box(x:float,y:float,z:float,w:float,h:float,d:float,hex:String,grain:=false,angle:=0.) -> void:
-	var tint := Color(hex).srgb_to_linear()
-	var center := Vector3(x,y,z)
-	var size := Vector3(w,h,d)
-	var spin := Basis(Vector3.BACK,angle)
-	for axis in 3:
-		var u := Vector3.ZERO
-		var v := Vector3.ZERO
-		u[(axis+1)%3] = 1.
-		v[(axis+2)%3] = 1.
-		var normal := u.cross(v)
-		var a := roundi(u.dot(size)/.05) if grain else 1
-		var b := roundi(v.dot(size)/.05) if grain else 1
-		a = maxi(1,a)
-		b = maxi(1,b)
-		var du := spin*(u*size)/a
-		var dv := spin*(v*size)/b
-		for side in [-1.,1.]:
-			brush.set_normal(spin*normal*side)
-			var step:Vector3 = du*side
-			var corner:Vector3 = center + (spin*(normal*size)*side-step*a-dv*b)*.5
-			for i in a:
-				for j in b:
-					var p := corner+step*i+dv*j
-					var shade := rng.randf_range(.81,1.13) if grain else 1.
-					brush.set_color(Color(tint.r*shade,tint.g*shade,tint.b*shade))
-					for point in [p,p+dv,p+dv+step,p,p+dv+step,p+step]:
-						brush.add_vertex(point)
+func tri(a:Vector3,b:Vector3,c:Vector3,col:String) -> void:
+	var n := (b-a).cross(c-a)
+	if n.length_squared()<1.e-15:return
+	brush.set_normal(n.normalized())
+	brush.set_color(Color(col).srgb_to_linear())
+	for p in [a,c,b]: brush.add_vertex(p)
+
+# Join clipped rectangular sections. Rows specify y, width, depth and
+# optional centre offsets x, z. Most shapes taper through the joints.
+func loft(rows:Array,colour:Variant,cut:=.24,angle:=0.) -> void:
+	var prev := PackedVector3Array()
+	for j in rows.size():
+		var row:Array = rows[j]
+		var mid := Vector3(row[3] if row.size()>3 else 0.,row[0],row[4] if row.size()>4 else 0.)
+		var span := Vector3(row[1],0.,row[2])*.5
+		var t := 1.-cut*2.
+		var ring := PackedVector3Array()
+		for p in [Vector3(-t,0,1),Vector3(t,0,1),Vector3(1,0,t),Vector3(1,0,-t),Vector3(t,0,-1),Vector3(-t,0,-1),Vector3(-1,0,-t),Vector3(-1,0,t)]:
+			ring.append(mid+(p*span).rotated(Vector3.BACK,angle))
+		var col:String = colour if colour is String else colour[maxi(j-1,0)]
+		for i in 8:
+			var k := (i+1)%8
+			if j==0:tri(mid,ring[k],ring[i],col)
+			else:
+				tri(prev[i],prev[k],ring[k],col)
+				tri(prev[i],ring[k],ring[i],col)
+			if j==rows.size()-1:tri(mid,ring[i],ring[k],col)
+		prev = ring
+
+func box(x:float,y:float,z:float,w:float,h:float,d:float,col:String,angle:=0.) -> void:
+	var v := Vector3.UP.rotated(Vector3.BACK,angle)*h*.5
+	loft([[y-v.y,w,d,x-v.x,z],[y+v.y,w,d,x+v.x,z]],col,.055,angle)
+
+# Angular locks and uneven strips of torn fabric. Fold both sides of
+# each strip toward its ridge so it stays readable in a three-quarter view.
+func flap(x:float,y:float,z:float,w:float,h:float,dx:float,dz:float,col:String) -> void:
+	var a := Vector3(x-w*.5,y,z)
+	var b := Vector3(x+w*.5,y,z)
+	var c := Vector3(x+dx,y-h,z+dz)
+	var ridge := Vector3(x+dx*.25,y-h*.32,z+dz*.4+signf(z)*w*.18)
+	if z<0:
+		var tmp := a
+		a = b
+		b = tmp
+	tri(a,c,ridge,col)
+	tri(c,b,ridge,col)
+	tri(b,a,ridge,col)
+	tri(a,b,c,col)
 
 func torso(root:Node3D) -> MeshInstance3D:
-	box(0,.212,0,.37,.43,.235,shirt,true)
-	box(0,.032,0,.38,.069,.247,"493035")
-	box(0,.032,.13,.071,.049,.018,"c09b69")
-	box(0,.445,0,.212,.082,.19,shadow)
-	box(0,.406,.105,.17,.055,.035,skin)
-	for i in 4:
-		box(.138-i*.093,.122+i*.028,.12,.048,.069,.012,ROT if i%2 else "542f3a")
-	for side in [-1,1]:
-		box(.157*side,.119,0,.084,.155,.256,shirt,true)
-		box(.169*side,.056,.04,.048,.101,.13,shirt)
-	if kind == 0: # Quick Mart apron, pencil and crooked name tag.
+	loft([[-.059,.239,.162],[.031,.298,.187],[.108,.231,.152]],pants)
+	loft([[.022,.301,.19],[.068,.29,.184]],"473038")
+	box(.016,.045,.099,.072,.044,.019,"b59163")
+	loft([[.067,.238,.157],[.144,.214,.148],[.273,.245,.18],[.356,.282,.157],[.394,.142,.11]],["baab8e","d1c4a6",shirt])
+	loft([[.34,.119,.114],[.47,.102,.103]],shadow)
+	var outer := ["1e625f","db6929","82344e"][kind] as String
+	var trim := ["41857a","ffb43f","b85869"][kind] as String
+	for s in [-1,1]:
+		loft([[.007+.032*s,.102,.21,.121*s],[.16,.085,.182,.104*s],[.292,.102,.215,.111*s],[.359,.121,.178,.109*s],[.39,.068,.112,.086*s]],outer,.14)
+		box(.071*s,.241,.109,.039,.21,.024,trim,-.14*s)
+		flap(.12*s,.059,.106,.103,.124+.035*s,.042*s,.021,outer)
+		flap(.113*s,.046,-.105,.11,.122-.043*s,-.044*s,-.055,outer)
+		flap(.086*s,.045,.106,.059,.084,-.02*s,.015,trim)
+	loft([[.057,.26,.056,0,-.078],[.31,.291,.049,0,-.081],[.377,.233,.041,0,-.071]],outer)
+	if kind==0:
+		# Shop apron tied around the hips, one loose strap and a name badge.
+		box(0,.175,.113,.206,.204,.026,"814033")
+		box(0,.12,.13,.218,.033,.021,"542f2e")
+		box(-.029,.153,.136,.099,.067,.016,"a05438")
+		box(.095,.286,.139,.106,.048,.016,"f2d8a3",-.21)
+		box(.09,.283,.15,.057,.012,.005,"48545a",-.21)
 		for s in [-1,1]:
-			box(.111*s,.362,0,.046,.164,.253,"663e32")
-		box(0,.207,.137,.292,.238,.03,"934632",true)
-		box(-.033,.163,.159,.158,.094,.023,"663838")
-		box(-.082,.226,.16,.019,.071,.018,"f7b44a")
-		box(.099,.344,.139,.112,.054,.018,"ffe3ae",false,-.12)
-		box(.094,.344,.15,.06,.014,.01,"454451")
-		box(0,.247,-.124,.379,.054,.023,"754334")
-	elif kind == 1: # Fluorescent work vest with reflective tape.
+			box(s*.084,.324,.1,.03,.144,.044,"64372d",-.18*s)
+		for k in 4:flap(-.081+.054*k,.087,.126,.068,[.145,.095,.062,.131][k],.018,.024,"814033")
+		box(-.053,.168,.15,.014,.084,.01,"503235",.53)
+		box(-.024,.155,.15,.013,.056,.01,"582d2e",.53)
+		loft([[.333,.19,.193],[.383,.243,.19],[.41,.192,.148]],["a73e30","d15a35"])
+		flap(.005,.377,.107,.16,.08,-.037,.038,"ad4136")
+	elif kind==1:
+		loft([[.062,.241,.181],[.359,.239,.172]],shirt)
 		for s in [-1,1]:
-			box(.114*s,.253,0,.163,.38,.264,"cf5926",true)
-			box(.12*s,.285,0,.048,.331,.271,"ffc049")
-			box(.114*s,.155,0,.166,.048,.278,"f1dd9a")
-		box(.17,.049,.089,.119,.123,.138,"594032")
-		box(.17,.075,.163,.124,.049,.021,"875438")
+			box(.117*s,.3,0,.049,.16,.222,"f6c14a",-.08*s)
+			box(.119*s,.172,0,.096,.053,.201,"f1d9a5")
+			box(.115*s,.163,0,.1,.018,.208,"b9b9a6")
+			box(.161*s,.064,.044,.084,.106,.15,"603c2c")
+			box(.161*s,.092,.119,.092,.044,.022,"925936")
+		box(-.105,.26,.132,.084,.099,.046,"33303b")
+		box(-.128,.348,.131,.012,.121,.018,INK)
+		for i in 3:box(-.105,.232+.018*i,.157,.055,.008,.005,"77747a")
+		for i in 2:box(.128,.222+.021*i,.115,.072,.015,.01,"683239",-.42)
 	else:
-		box(0,.358,-.117,.413,.193,.168,"613553",true)
-		box(0,.428,0,.392,.089,.318,"a25161")
-		box(0,.236,.121,.014,.337,.017,"efb577")
+		loft([[.034,.22,.194],[.311,.23,.196],[.378,.246,.155]],shirt)
+		loft([[.324,.286,.223],[.387,.376,.259],[.417,.302,.191]],["63283f",trim])
+		box(0,.195,.108,.014,.28,.014,"e19b68")
 		for s in [-1,1]:
-			box(.058*s,.345,.142,.019,.145+s*.03,.024,"f9d690")
-			box(.077*s,.173,.14,.124,.082,.041,"633550")
-		box(-.037,.258,-.158,.237,.292,.117,"364866",true)
-		box(-.037,.19,-.23,.193,.116,.056,"4d6680")
-		box(-.037,.218,-.261,.15,.015,.012,"ffc56b")
+			box(.049*s,.31,.134,.013,.115+s*.027,.019,"e7c48b",.128*s)
+			box(.1*s,.271,.132,.046,.212,.027,"4d485b",-.15*s)
+			box(.109*s,.239,.15,.05,.03,.012,"b9a779")
+		loft([[.074,.238,.128,0,-.154],[.126,.291,.164,0,-.172],[.314,.273,.174,0,-.168],[.36,.244,.12,0,-.157]],["45394b","44516b","616980"])
+		box(0,.172,-.258,.207,.106,.054,"526384")
+		box(.033,.194,-.288,.064,.032,.012,"db9d50")
+		flap(-.068,.208,-.286,.068,.091,.026,-.045,"342f42")
+		for i in 3:box(.036,.114+i*.033,.149,.074,.015,.013,"502337",.36)
 	return joint(root,"Spine",Vector3.ZERO)
 
 func face(chest:Node3D) -> MeshInstance3D:
-	box(0,.198,0,.441,.383,.387,skin,true)
-	box(0,.284,-.073,.458,.23,.296,hair,true)
-	box(0,.386,0,.463,.096,.41,hair,true)
+	# Narrow chin, broad temples, inset sockets and a pale vertical gaze.
+	loft([[.033,.108,.191,0,.051],[.062,.253,.258,0,.034],[.09,.287,.297,0,.023],[.317,.294,.306,0,.022],[.375,.238,.228]],skin,.113)
 	for s in [-1,1]:
-		box(.22*s,.151,.008,.061,.094,.09,shadow)
-		box(.222*s,.238,.041,.032,.12,.064,hair)
-		var y:float = .195+s*.009
-		box(.115*s,y,.2,.132,.095,.028,shadow)
-		box(.116*s,y,.217,.108,.073,.018,INK)
-		box(.114*s,y-.004,.229,.071,.044 if s<0 else .055,.016,"ffe49a")
-		box(.107*s,y+.054,.218,.143,.032,.033,hair,false,s*.175)
-		box(.14*s,.335,.193,.107,.13 if s<0 else .073,.052,hair)
-	box(0,.128,.209,.072,.051,.044,shadow)
-	box(-.013,.071,.201,.206,.082,.025,INK)
-	box(-.062,.096,.217,.046,.037,.016,"efe6c7")
-	box(.027,.096,.217,.034,.027,.013,"efe6c7")
-	box(.162,.097,.197,.05,.046,.021,ROT)
-	box(.191,.063,.195,.025,.059,.018,"693339")
+		var y:float = .164+.007*s
+		loft([[.108,.054,.065,.139*s,.099],[.162,.068,.08,.163*s,.098],[.196,.041,.055,.151*s,.092]],skin,.26)
+		box(.077*s,y,.177,.093,.1,.01,shadow)
+		box(.078*s,y+.004,.185,.077,.074,.01,"e0ddc4")
+		box(.061*s,y+.003,.192,.034,.074,.006,"534956")
+		box(.06*s,y+.013,.197,.016,.032,.006,"f7e9b6")
+		box(.079*s,y+.058,.195,.1,.027,.027,hair,.143*s)
+		box(.091*s,.11,.177,.063,.014,.008,"82757b",-.11*s)
+	box(.003,.084,.174,.095,.018,.01,"593942",.07)
+	box(.047,.072,.173,.018,.036,.009,SCAR,-.19)
+	box(-.102,.112,.181,.019,.082,.013,SCAR,-.48)
+	box(-.079,.091,.178,.01,.048,.009,"703b46",-.48)
+	# Volume at the back and broken, overlapping planes at the hairline.
+	loft([[.088,.279,.159,0,-.098],[.215,.386,.232,0,-.064],[.334,.386,.256,0,-.041],[.41,.262,.212,0,-.005]],hair,.29)
+	loft([[.28,.343,.371,0,.009],[.369,.398,.367,0,.016],[.429,.276,.297,-.035,.011],[.457,.106,.15,-.031,.012]],hair,.23)
+	for s in [-1,1]:
+		loft([[.103,.037,.078,.147*s,.127],[.232,.063,.104,.161*s,.105],[.34,.077,.133,.15*s,.089]],hair)
 	if kind==0:
-		box(0,.423,0,.491,.127,.459,"24747a",true)
-		box(0,.371,.228,.485,.041,.221,"184551")
-		box(0,.371,.33,.487,.023,.024,"e7ab52")
-		box(0,.432,.234,.092,.052,.013,"ffe4a6")
-		box(-.095,.172,-.215,.185,.202,.17,hair,true)
-	elif kind==1:
-		box(0,.422,0,.498,.13,.46,"ed9124",true)
-		box(0,.488,0,.396,.085,.38,"ffc048")
-		box(0,.516,.005,.099,.063,.416,"ffcd57")
-		box(0,.37,.034,.563,.045,.569,"ffaf23")
-		box(0,.438,.24,.13,.084,.044,"5b4543")
-		box(0,.44,.267,.088,.058,.021,"fff3bb")
-		for s in [-1,1]:box(s*.24,.22,-.04,.074,.17,.133,"654039")
-	else:
-		box(0,.237,-.174,.55,.444,.227,"683451",true)
-		box(0,.429,-.021,.528,.121,.498,"924566",true)
+		# A loose bob escaping a cracked sun visor.
 		for s in [-1,1]:
-			box(s*.237,.235,.055,.068,.362,.322,"914666",true)
-			box(s*.235,.227,.216,.058,.28,.043,"c36165")
-		box(-.084,.323,.206,.112,.095,.063,hair)
-		box(.018,.365,.221,.092,.11,.042,hair)
-	var head := joint(chest,"Head",Vector3(0,.437,.076))
-	box(0,.009,0,.287,.082,.154,skin,true)
-	box(.051,.056,.052,.05,.028,.034,"f5e1b4")
-	box(-.074,.054,.047,.035,.021,.034,"d9c6a1")
-	joint(head,"Jaw",Vector3(0,.016,.129))
-	return head
+			loft([[.028+.028*s,.08,.152,.183*s,.002],[.137,.113,.2,.198*s,.005],[.285,.103,.224,.177*s,.023],[.346,.079,.175,.141*s,.031]],hair)
+			flap(.181*s,.245,.126,.093,.184-.033*s,.037*s,.008,"713932")
+		loft([[.316,.45,.399],[.375,.434,.376]],"205556",.19)
+		box(0,.322,.213,.393,.041,.145,"286962",.057)
+		box(0,.318,.282,.37,.015,.014,"ebab60",.057)
+		box(-.027,.363,.202,.096,.044,.01,"e6c78c",.04)
+		flap(-.056,.311,.206,.228,.171,-.131,.015,"6b332d")
+		flap(.075,.312,.205,.146,.093,.076,-.005,hair)
+		flap(.154,.296,.18,.058,.073,.046,.01,"7e4435")
+	elif kind==1:
+		# Uneven stubble and a work helmet with a strapped head lamp.
+		loft([[.003,.144,.191,0,.04],[.032,.266,.272,0,.033],[.07,.296,.302,0,.022]],"463b3f",.17)
+		for s in [-1,1]:
+			box(s*.117,.073,.148,.051,.058,.046,hair,.16*s)
+			box(s*.193,.191,.001,.063,.128,.123,"563a31")
+		loft([[.293,.402,.388],[.367,.428,.402],[.438,.343,.349],[.466,.238,.266]],["cd7923","efa431","f7b33b"])
+		loft([[.281,.446,.494,0,.037],[.313,.457,.51,0,.037]],"d9891b",.19)
+		box(0,.428,0,.082,.095,.337,"ffbe48")
+		box(.014,.355,.207,.131,.098,.053,"503d34")
+		box(.014,.356,.236,.089,.062,.015,"ffe095")
+		flap(-.086,.295,.193,.157,.09,-.058,.012,hair)
+	else:
+		# Hood follows the skull. Layered lining and a split hem frame the face.
+		loft([[-.008,.329,.2,0,-.078],[.201,.458,.261,0,-.07],[.361,.438,.26,0,-.063],[.473,.28,.226,0,-.016]],"6b334f",.3)
+		loft([[.354,.455,.417,0,.011],[.439,.361,.373,-.016,.007],[.487,.207,.24,-.015,0]],["99465d","ab5266"])
+		for s in [-1,1]:
+			loft([[.008,.076,.198,.203*s,.025],[.142,.102,.322,.201*s,.043],[.332,.091,.303,.189*s,.063],[.407,.073,.277,.155*s,.046]],shirt,.15)
+			box(.191*s,.24,.199,.028,.228,.026,"bd636d",.07*s)
+			flap(.195*s,.136,.202,.066,.143,.008*s,-.022,"ae5066")
+		flap(.052,.364,.218,.239,.169,-.109,.002,hair)
+		flap(-.095,.342,.213,.152,.119,-.057,-.01,"41303e")
+		flap(.135,.341,.205,.083,.131,.015,.006,hair)
+		for i in 3:box(.201,.23+i*.026,.22,.048,.012,.009,"e8b08a",-.38)
+	return joint(chest,"Head",Vector3(0,.421,.047))
 
 func arm(chest:Node3D,s:int) -> Array:
-	var cloth := shirt if kind!=1 else "455565"
-	box(0,-.13,0,.129,.263,.143,skin,true)
-	box(0,-.064,0,.166,.17,.186,cloth,true)
-	box(.033*s,-.17,-.029,.081,.083,.109,cloth)
-	box(-.026*s,-.141,.048,.073,.073,.084,cloth)
-	if kind==2:box(0,-.18,0,.158,.113,.16,"b65a67")
-	var upper := joint(chest,"Sleeve",Vector3(.254*s,.34,.012))
-	box(0,-.113,0,.126,.249,.134,skin,true)
-	if s==1:
-		box(0,-.123,0,.139,.101,.146,"b8a184")
-		box(0,-.084,0,.145,.033,.151,"e7c99b")
+	var cloth := shirt if kind!=1 else "414a55"
+	var long:bool = s==1 if kind==0 else s==-1
+	var width := .14 if kind==1 else .118
+	loft([[-.236,.087,.084],[-.128,.103,.112],[.005,.088,.11]],skin)
+	var cuff := -.18 if long else -.086
+	loft([[cuff,width,.143],[-.049,width+.009,.154],[.017,width*.84,.129],[.045,.057,.072]],cloth)
+	loft([[cuff-.025,width+.013,.15],[cuff+.024,width+.016,.159]],["438379","585862","a55365"][kind])
+	for j in 3:
+		flap((j-1)*.04,cuff-.009,.068,.051,.041+.026*((j+kind)%3),.008*s,-.015,cloth)
+	flap(.013,cuff,-.069,.098,.09,-.034,.014,cloth)
+	box(.052*s,cuff+.047,0,.029,.043,.069,"d29853" if kind!=2 else "ebae90")
+	var upper := joint(chest,"Upper",Vector3((.199 if kind==1 else .175)*s,.327,0))
+	loft([[-.214,.071,.082],[-.062,.094,.103],[.026,.085,.081]],skin)
+	if long:
+		loft([[-.127,.088,.102],[-.084,.106,.115],[-.048,.094,.117]],["aea398","e1c9a5"])
+		box(0,-.077,.057,.04,.044,.01,SCAR,.26)
 	else:
-		box(0,-.058,.064,.045,.082,.013,ROT)
-		box(0,-.187,0,.135,.042,.145,"583e41")
-	box(0,-.268,.012,.133,.114,.139,shadow)
-	for k in 3:box((k-1)*.044,-.337+k*.008,.035,.038,.054,.082,skin)
-	box(-.066*s,-.278,.06,.052,.067,.067,skin)
-	return [upper,joint(upper,"Forearm",Vector3(0,-.245,0))]
+		for i in 2:box(.013,-.05-.032*i,.051,.064,.012,.009,SCAR,.37)
+	loft([[-.195,.093,.094],[-.164,.101,.103]],boots)
+	var lower := joint(upper,"Lower",Vector3(0,-.207,0))
+	var glove := "4d3740" if kind==1 or long else skin
+	loft([[-.086,.104,.08],[-.037,.101,.09],[.01,.069,.074]],glove)
+	for j in 3:
+		var x := (j-1)*.035
+		loft([[-.152+.012*j,.027,.043,x,.012],[-.097,.032,.061,x,0],[-.074,.032,.067,x,0]],skin if kind!=1 else glove,.18)
+	box(-.048*s,-.053,.036,.039,.073,.052,glove,-.38*s)
+	return [upper,lower,joint(lower,"Hand",Vector3(0,-.201,0))]
 
 func leg(root:Node3D,s:int) -> Array:
-	box(0,-.125,0,.169,.354,.19,pants,true)
-	if s<0:box(-.083,-.136,.01,.047,.14,.158,"514559",true)
-	var thigh := joint(root,"Thigh",Vector3(.103*s,0,0))
-	box(0,-.123,0,.156,.298,.168,pants,true)
-	if s>0:
-		box(.022,-.04,.088,.102,.082,.019,shadow)
-		box(.012,-.034,.102,.074,.037,.016,ROT)
-	box(0,-.226,0,.168,.141,.176,boots,true)
-	box(0,-.172,0,.179,.042,.187,"a57247" if kind==1 else "60403a")
+	var fold := ["594652","505361","504053"][kind] as String
+	loft([[-.346,.142,.151],[-.271,.167,.172],[-.142,.176,.205],[.034,.164,.183]],pants)
+	if s<0:
+		box(-.072,-.12,.013,.061,.135,.152,fold)
+		box(-.087,-.075,.013,.042,.04,.162,boots)
+		box(-.111,-.108,.042,.013,.03,.032,"ba8d66")
+	else:
+		box(.006,-.233,.087,.097,.074,.016,shadow,.2)
+		for j in 2:box(0,-.199-.052*j,.101,.113,.018,.014,fold,.28)
+	var thigh := joint(root,"Thigh",Vector3(.098*s,0,0))
+	loft([[-.282,.103,.106],[-.226,.119,.118],[-.183,.155,.158],[-.076,.16,.17],[.023,.147,.152]],[shadow,fold,pants,fold])
+	if (kind==1 or s==1):
+		box(.003,-.034,.081,.124,.112,.042,boots,.095)
+		box(.003,-.033,.103,.099,.067,.025,"554445",.095)
+	else:
+		flap(.033,-.179,.071,.074,.091,.014,-.008,pants)
+		flap(-.033,-.173,.061,.063,.057,-.011,-.009,fold)
+	loft([[-.345,.115,.131],[-.24,.123,.129],[-.22,.144,.146],[-.187,.141,.14]],[boots,boots,"a2653b" if kind==1 else "704638"])
 	var shin := joint(thigh,"Shin",Vector3(0,-.322,0))
-	box(0,-.019,.049,.175,.108,.269,boots,true)
-	box(0,-.076,.051,.187,.038,.28,INK)
-	box(0,.012,.104,.142,.027,.045,"c59161" if kind==1 else "956f60")
-	return [thigh,shin,joint(shin,"Boot",Vector3(0,-.314,0))]
+	loft([[-.131,.166,.265,0,.051],[-.099,.169,.266,0,.05],[-.059,.164,.252,0,.044],[.009,.128,.141],[.054,.125,.124]],[SOLE,boots,boots,boots],.16)
+	box(.002,.005,.089,.098,.026,.032,"cb9a69" if kind==1 else "956a57")
+	return [thigh,shin,joint(shin,"Boot",Vector3(0,-.34,0))]

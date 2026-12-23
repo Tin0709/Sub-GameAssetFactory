@@ -10,7 +10,6 @@ const ROUTES := [
 var hips := Node3D.new()
 var chest:Node3D
 var head:Node3D
-var jaw:Node3D
 var arms := []
 var legs := []
 var kind:int
@@ -35,13 +34,12 @@ func setup(variant:int) -> void:
 	speed = path[5]
 	direction = -1. if kind==1 else 1.
 	phase = [.15,.51,.82][kind]
-	size_factor = [1.,1.08,.94][kind]
+	size_factor = [1.,1.065,.96][kind]
 	scale = Vector3.ONE*size_factor
 	add_child(hips)
 	var model := Model.new(kind)
 	chest = model.torso(hips)
 	head = model.face(chest)
-	jaw = head.get_node("Jaw")
 	for s in [-1,1]:
 		arms.append(model.arm(chest,s))
 		legs.append(model.leg(hips,s))
@@ -60,30 +58,38 @@ func advance(dt:float) -> void:
 	position = center+Vector3(cos(angle),0,sin(angle))*radius
 	rotation.y = -angle+(PI if direction<0. else 0.)
 	var t := TAU*phase
-	var swing := -cos(t)
-	# Load the landing knee before springing up over the planted boot.
-	var rise := -cos(2.*t-.56)
-	var spring:float = [.044,.036,.051][kind]
-	hips.position = Vector3(-.026*sin(t),.629+spring*rise-.012*sin(t),0.)
+	# Mira's BounceWalk catch and release, retimed by distance. The work
+	# boots take more weight on one leg, the hoodie has a quicker rebound.
+	var beat := 2.*t-.52
+	var load := pow(.5+.5*cos(beat),1.22)
+	var spring:float = [.113,.096,.122][kind]
+	hips.position = Vector3(-.039*sin(t+.219),.761-spring*load-.007*sin(t),.007*cos(beat))
 	for i in 2: _step(i,fposmod(phase+i*.5,1.))
-	# Fold on contact, then recover through the shoulders, head and loose jaw.
-	chest.rotation = Vector3(.26-.088*rise+.04*swing,.21*swing,-.105*cos(t)-drag*.55)
-	head.rotation = Vector3(-.24+.103*cos(2.*t-1.19),.29*sin(clock*1.7+kind)-.16*swing,.097*sin(t-.92)+.085)
-	jaw.rotation.x = .18+.17*sin(2.*t-1.73)
+	var lean:float = [.235,.305,.26][kind]
+	var stagger := sin(clock*1.58+kind)
+	chest.rotation = Vector3(lean+.065*cos(beat-.38)+.039*sin(t),-.14*cos(t-.313),-.077*sin(t+.57)-drag*.37)
+	head.rotation = Vector3(-lean+.07+.064*sin(beat-.82),.24*stagger+.11*cos(t),.083*sin(t-.92)+.089)
 	for i in 2:
 		var side := -1. if i==0 else 1.
-		var high:bool = i == kind%2
-		var reach := -1.46 if high else -.86
-		if kind==1 and not high: reach = -.38
-		var wave := side*cos(t-.31)
-		arms[i][0].rotation = Vector3(reach-.36*wave-.105*cos(2.*t-.93),-.11*side,side*(.11+.08*wave))
-		arms[i][1].rotation = Vector3(-.47-.22*side*cos(t-.81)+.19*cos(2.*t-1.62),0.,-.12*side)
+		# Both arms reach forward. One long lateral sway per stride, two
+		# smaller vertical impulses. Let the elbow and the heavy hand trail.
+		var upper:Node3D = arms[i][0]
+		var lower:Node3D = arms[i][1]
+		var hand:Node3D = arms[i][2]
+		var pulse := beat-.32+side*.18
+		var wave := cos(t-.46)*side
+		upper.position.y = .327+.011*sin(pulse)-.013*wave
+		upper.position.z = .017+.023*wave
+		upper.rotation = Vector3(-PI*.5-lean+.149-.125*sin(pulse)-.104*wave+side*.058,
+			side*.073+.105*sin(t-.44)+.041*stagger,.041*side)
+		lower.rotation = Vector3(-.182-.085*sin(pulse-.55)-.048*side*cos(t-.82),-.036*side,.042*side)
+		hand.rotation = Vector3(.48+.19*cos(pulse-.83)+side*.093*sin(t-.9),-.085*side,.09*sin(t-.8))
 
 # Signed offset along the path to a sole's planted location, in root space.
 func _plant(offset:float, side:float) -> Vector3:
 	var a := direction*offset/radius
 	var r := radius/size_factor
-	return Vector3(.103*side,0,0).rotated(Vector3.UP,-a) + Vector3(direction*r*(cos(a)-1.),0.,direction*r*sin(a))
+	return Vector3(.098*side,0,0).rotated(Vector3.UP,-a) + Vector3(direction*r*(cos(a)-1.),0.,direction*r*sin(a))
 
 func _step(i:int,u:float) -> void:
 	var side := -1. if i==0 else 1.
@@ -95,14 +101,14 @@ func _step(i:int,u:float) -> void:
 	var lift := sin(PI*s)
 	# Swing outside the stance leg instead of cutting across the curve.
 	foot.x += side*.046*lift
-	foot.y = .095+lift*(.151 if i==kind%2 else .105)
+	foot.y = .131+lift*(.144 if i==kind%2 else .097)
 	var thigh:Node3D = legs[i][0]
 	var shin:Node3D = legs[i][1]
 	var boot:Node3D = legs[i][2]
 	var delta := foot-hips.position-thigh.position
-	var d := clampf(delta.length(),.10,.636)
+	var d := clampf(delta.length(),.10,.662)
 	var down := delta.normalized()
-	var along := (.322*.322-.314*.314+d*d)/(2.*d)
+	var along := (.322*.322-.34*.34+d*d)/(2.*d)
 	var knee := down*along+Vector3.BACK.slide(down).normalized()*sqrt(maxf(0.,.322*.322-along*along))
 	var upper := Basis(Quaternion(Vector3.DOWN,knee.normalized()))
 	var lower := Basis(Quaternion(Vector3.DOWN,(delta-knee).normalized()))
