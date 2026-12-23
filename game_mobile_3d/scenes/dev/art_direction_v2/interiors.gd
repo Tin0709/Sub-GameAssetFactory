@@ -50,6 +50,15 @@ func kitchen() -> void:
 		box(x,2.6,-19.81,.222,.1,.031,CREAM)
 	box(-4.74,2.26,-19.76,1.68,.055,.175,HONEY)
 	for i in 4:ivy(Vector3(-1.18+i*.26,3.51,-19.73),6+i%3,.69)
+	# Cutting board, sliced vegetables and a tea towel.
+	box(-2.22,1.17,-19.66,.884,.049,.615,"b97643",.058)
+	for i in 3:
+		box(-2.5+i*.194,1.222,-19.72+i*.074,.13,.116,.128,"df762d",.016)
+		box(-2.5+i*.194,1.34,-19.72+i*.074,.08,.044,.062,"659736")
+	box(-1.91,1.225,-19.56,.071,.042,.338,"c0c3c4")
+	box(-1.91,1.225,-19.87,.082,.057,.24,"64372f")
+	box(-5.06,.72,-19.045,.454,.41,.027,"ece5c6")
+	for y in [.77,.83]:box(-5.06,y,-19.026,.452,.024,.024,"d55746")
 	# Dining nook and checked runner.
 	for i in 10:
 		for j in 3:box(-5.95+i*.51,.062,-18.8+j*.51,.51,.014,.51,["e8c392","ac4935"][(i+j)%2])
@@ -94,6 +103,14 @@ func lounge() -> void:
 	post(-7.51,.08,-14.,.047,1.58,RIM)
 	box(-7.51,1.47,-14.,.54,.48,.54,HONEY,.038)
 	for i in 4:ivy(Vector3(-8.02,3.57,-17.6+i*.28),6+i,.82)
+	# Forest print above the couch.
+	box(-8.26,1.78,-15.43,.135,1.23,1.92,"713625")
+	box(-8.178,1.86,-15.43,.061,1.067,1.76,"f0c08b")
+	box(-8.141,1.94,-15.43,.04,.915,1.6,"669296")
+	box(-8.115,2.45,-14.98,.02,.243,.24,"ffe0a4")
+	for i in 7:
+		for j in 2+i%3:
+			box(-8.102,1.94+j*.15,-16.115+i*.23,.042,.15,.23,"214f5a" if i%2 else "315963")
 
 func cottage(x:float,z:float,c:String,safe:=false) -> void:
 	if x!= -4.:
@@ -170,3 +187,14 @@ func garage() -> void:
 		for z in [-2.58,2.46]:
 			if i in [3,10,14]:continue
 			box(14.13+i*.46,.06,z,.39,.015,.12,"d09a33")
+	# Service bay inspection lights and hazard markings.
+	for x in [14.1,17.1]:
+		box(x,2.87,.25,.35,.24,.098,INK)
+		box(x,2.92,.314,.24,.13,.04,"e09232")
+		for i in 4:
+			block(Vector3(x,1.3+i*.16,.236),Vector3(.31,.071,.014),Color("e4ab55"),Basis(Vector3.BACK,.33))
+	for i in 4:
+		post(23.,1.104,-.82+1.18,.195-i*.038,.018,"4c5866" if i%2==0 else INK)
+	for x in [13.09,15.6,17.47]:
+		box(x,.11,-3.13,.76,.033,.25,INK)
+		for k in 4:box(x-.285+k*.187,.121,-3.14,.088,.036,.16,STEEL)

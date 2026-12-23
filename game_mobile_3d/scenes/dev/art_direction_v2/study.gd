@@ -12,12 +12,23 @@ var stage:=0
 var entry:=Vector3.ZERO
 var sheltered:=0.
 var status_text: Label
+var portrait:=OmniLight3D.new()
 
 func _ready() -> void:
 	district=Block.new()
 	super._ready()
 	DisplayServer.window_set_title("Art Direction Lab V2    /    Greyford")
-	if jade:print("ART_V2_READY")
+	if jade:
+		# A camera-facing bounce for the actor only. Leave the street in shadow.
+		portrait.light_cull_mask=2
+		portrait.light_energy=3.25
+		portrait.light_color=Color("ffddb4")
+		portrait.omni_attenuation=1.
+		portrait.omni_range=4.8
+		portrait.light_specular=0.
+		for part in jade.meshes:part.set_layer_mask_value(2,true)
+		add_child(portrait)
+		print("ART_V2_READY")
 
 func lighting() -> void:
 	super.lighting()
@@ -32,7 +43,7 @@ func lighting() -> void:
 	var sun: DirectionalLight3D=find_children("*","DirectionalLight3D",false,false)[0]
 	sun.rotation_degrees=Vector3(-42,-48,0)
 	sun.light_energy=.69
-	sun.shadow_bias=.024
+	sun.shadow_bias=.072
 	sun.shadow_normal_bias=.32
 	sun.light_color=Color("ffccad")
 	sun.shadow_blur=1.65
@@ -134,6 +145,8 @@ func _process(dt: float) -> void:
 	if player.position.y< -3.:travel(stage)
 	if player.position.distance_to(entry)>.53:overview=move_toward(overview,0.,dt*1.1)
 	var p: Vector3=presentation.player_position()
+	portrait.position=p+Vector3.UP*2.15+Vector3(.37,0.,1.68).rotated(Vector3.UP,heading)
+	portrait.light_energy=3.25 if illuminated else 1.85
 	camera.size=lerpf(camera.size,zoom,1.-exp(-14.*dt))
 	pivot=pivot.lerp(focus(p),1.-exp(-11.*dt))
 	aim()
