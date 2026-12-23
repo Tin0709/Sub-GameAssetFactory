@@ -95,7 +95,7 @@ func toggle_target(actor: CharacterBody3D) -> void:
 	target.global_position = hit.position
 	target.global_rotation.y = global_rotation.y + PI
 
-func sweep(dt: float, cutting: bool, serial: int, heavy: bool) -> void:
+func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 	elapsed += dt
 	if not cutting and history.is_empty(): return
 	while not history.is_empty() and elapsed-history[0].at > HISTORY:
@@ -111,10 +111,10 @@ func sweep(dt: float, cutting: bool, serial: int, heavy: bool) -> void:
 			var axis: Vector3 = prev.axis.slerp(edge,u)
 			history.append({"at":lerpf(prev.at,elapsed,u), "origin":pivot, "axis":axis})
 			if target and target.last_serial != serial:
-				target.check_hit(pivot+axis*.19,pivot+axis*TIP,serial,heavy,edge.x)
+				target.check_hit(pivot+axis*.19,pivot+axis*TIP,serial,strike)
 	trail.clear_surfaces()
 	if history.size()<2: return
-	var tint := Color("ffaa43") if heavy else Color("48dcea")
+	var tint := Color("ffaa43") if strike >= 2 else Color("48dcea")
 	# Thin bright edge and broad translucent falloff. Anchor every strip to
 	# measured blade poses in world space so movement leaves a curved wake.
 	for band in 3:

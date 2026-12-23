@@ -11,6 +11,7 @@ var previous_air_speed: float
 var sword_mouse := false
 var sword_key := false
 var sword_hint: Label
+var sword_point := Vector3.ZERO
 var town:=Town.new()
 var cover:=CoverStream.new()
 var atlas:Control
@@ -220,6 +221,9 @@ func _unhandled_input(event:InputEvent) -> void:
 			mira.sword.equip(player,not mira.sword.visible)
 			return
 		if _armed():
+			if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_T:
+				mira.sword.toggle_target(player)
+				return
 			var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 			var key: bool = event is InputEventKey and event.keycode == KEY_E and event.pressed and not event.echo
 			if click or key:
@@ -402,7 +406,9 @@ func _process(dt:float) -> void:
 	var survivor := "The Forager" if forager and forager.visible else "Jade"
 	sword_hint.visible = mira != null and mira.visible and not atlas.visible
 	if sword_hint.visible:
-		sword_hint.text = "  KESTREL    /    Chuột trái hoặc E   Đánh    ·    Giữ   Liên hoàn    ·    Space + E   Bổ kiếm    ·    X   Cất kiếm  " if _armed() else "  X   Rút kiếm  "
+		sword_hint.text = "  KESTREL    /    Chuột trái hoặc E   Đánh    ·    Giữ   Liên hoàn    ·    Nhảy + E   Bổ kiếm    ·    T   Bia tập    ·    X   Cất kiếm  " if _armed() else "  X   Rút kiếm  "
+		if _armed() and mira.sword.target:
+			sword_hint.text += "  /  Trúng %d  " % mira.sword.target.hits
 	if mira and mira.visible:
 		survivor = "Mira"
 		if mira.bounce_run: survivor += "   ·   N   " + ("Bounce" if mira.bouncy else "V4")

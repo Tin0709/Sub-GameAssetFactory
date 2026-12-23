@@ -63,12 +63,15 @@ func setup(skeleton: Skeleton3D) -> void:
 
 func reset() -> void:
 	clear()
+	remove_target()
 	serial = -1
 	strike = -1
 	guard_age = 0.
 	strength = 0.
 	cutting = false
 	leading = Vector3.ZERO
+	wrist = Vector3.ZERO
+	pose = Vector4.ZERO
 
 func equip(actor: CharacterBody3D, value: bool) -> void:
 	visible = value
@@ -183,11 +186,14 @@ func place(dt: float) -> void:
 	var chest := rig.get_bone_global_pose(rig.get_bone_parent(upper))
 	rig.set_bone_pose_rotation(upper,(chest.basis.inverse()*upper_basis).get_rotation_quaternion())
 	rig.set_bone_pose_rotation(lower,(upper_basis.inverse()*lower_basis).get_rotation_quaternion())
-	var blade := Basis(Vector3.UP,deg_to_rad(pose.x))*Basis(Vector3.RIGHT,-deg_to_rad(pose.y))
+	# Leave clearance for the knuckles and the point during a deep catch.
+	var height := shoulder.origin.y + axis.y*d
+	var pitch := maxf(deg_to_rad(pose.y),asin(clampf((.125-height)/TIP,-1.,0.)))
+	var blade := Basis(Vector3.UP,deg_to_rad(pose.x))*Basis(Vector3.RIGHT,-pitch)
 	var grip := blade * Basis(Vector3.BACK,deg_to_rad(-17.))
 	var fist := grip * rig.get_bone_global_rest(hand).basis
 	rig.set_bone_pose_rotation(hand,(lower_basis.inverse()*fist).get_rotation_quaternion())
 	var socket := rig.get_bone_global_pose(hand)*Vector3(-.017,-.006,-.076)
 	steel.global_transform = rig.global_transform * Transform3D(blade,socket)
-	sweep(dt,cutting,serial,strike>=2)
+	sweep(dt,cutting,serial,strike)
 
