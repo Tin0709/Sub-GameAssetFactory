@@ -311,7 +311,7 @@ func stair_walk() -> void:
 	lab.travel(12)
 	lab.get_node("HUD").hide()
 	for site in lab.town.sites:
-		if site.kind not in ["BOOKS","DELI"]:continue
+		if not site.has("upstairs"):continue
 		var shop:Node3D=site.node
 		var at:=shop.to_global(Vector3(lab.town.Plan.CX,.08,4.74))
 		p._reset_map_actor_at(at,PI)
@@ -326,17 +326,19 @@ func stair_walk() -> void:
 		for heading in [-1.,1.]:
 			p.requested_direction=Vector2(0,heading*site.sign)
 			p.requested_run=true
-			for tick in 130:
+			var ticks:=0
+			for tick in 210:
+				ticks+=1
 				await physics_frame
 				if shop.to_local(p.position).z*heading>4.55:break
 			p.requested_direction=Vector2.ZERO
 			await frames(18)
 			var pos:=shop.to_local(p.position)
 			var top:bool=heading<0.
-			print("STAIR ",site.kind," ",pos)
+			print("STAIR ",site.kind," ",pos," ticks ",ticks)
 			check(p.is_on_floor() and pos.z*heading>4.52 and absf(pos.y-(lab.town.Plan.LEVEL if top else 0.))<.05,"Stair "+site.kind)
 			check(lab.lit_upper==top and is_equal_approx(site.upper_parts[0].material_override.get_shader_parameter("fade"),float(top)),"Storey visibility")
-			if top:await shot("landing-"+site.kind)
+			if top and site.kind in ["BOOKS","DELI"]:await shot("landing-"+site.kind)
 	lab.get_node("HUD").show()
 
 func street_shots() -> void:
