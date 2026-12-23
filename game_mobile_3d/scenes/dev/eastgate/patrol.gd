@@ -11,6 +11,6 @@ func restart() -> void:
 	var route:Array=host.ROUTES[host.stage]
 	for pt:Vector2 in route[5]:
 		var p:=Vector3(pt.x,route[1].y+.035,pt.y)
-		_spawn_at(p,p,_attacker,fx,true)
+		_spawn_at(p,Vector3(route[1].x,p.y,route[1].z),_attacker,fx,true)
 		get_child(-1).set_collision_mask_value(2,false)
 	refresh()
