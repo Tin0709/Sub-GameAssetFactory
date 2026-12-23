@@ -73,6 +73,7 @@ var launch := 0.0
 var turn_load := 0.0
 var look := 0.0
 var leg_chains: Array = []
+var arm_bones: Array[int] = []
 var hand_time := 0.0
 var impact := 0.0
 var planted := -1
@@ -146,6 +147,8 @@ func setup() -> bool:
 	for key in ["Hips", "Bag", "Upper.L", "Upper.R"]:
 		positions.append(rig.find_bone(key))
 	for side in ["L", "R"]:
+		for segment in ["Upper.", "Lower.", "Hand."]:
+			arm_bones.append(rig.find_bone(segment + side))
 		leg_chains.append([rig.find_bone("Thigh." + side), rig.find_bone("Shin." + side), rig.find_bone("Foot." + side)])
 	for part in model.find_children("*", "MeshInstance3D", true, false):
 		part.set_layer_mask_value(2, true)
@@ -347,9 +350,8 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 		if jump_clip and leap > 0.0:
 			var flying := jump_clip.turn(i, jump_t)
 			if opposite and still_jump > 0.0: flying = flying.slerp(opposite.turn(i, jump_t), still_jump)
-			var leg := i in leg_chains[0] or i in leg_chains[1]
-			var arm := i in [positions[2], positions[3]]
-			var influence := leg_leap if leg else body_leap * (1.0 - sprint * (0.72 if arm else 0.32))
+			var leg: bool = i in leg_chains[0] or i in leg_chains[1]
+			var influence := leg_leap if leg else body_leap * (1.0 - sprint * (0.72 if i in arm_bones else 0.32))
 			q = q.slerp(flying, influence)
 		rig.set_bone_pose_rotation(i, q)
 	for i in positions:
