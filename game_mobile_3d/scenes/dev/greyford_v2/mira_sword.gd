@@ -29,7 +29,7 @@ const CUTS := [
 	[ # Diving cut. Keep the sword lifted until a real floor contact.
 		[-.093,Vector4(-139,31,-42,.11),Vector3(-.295,.199,-.189)],
 		[-.054,Vector4(-116,56,-30,.23),Vector3(-.273,.249,.09)],
-		[.0,Vector4(-1,-22,32,1.15),Vector3(.048,-.043,.382)],
+		[.0,Vector4(-1,-10,32,1.02),Vector3(.048,.061,.382)],
 		[.063,Vector4(6,-41,48,1.32),Vector3(.131,-.14,.32)],
 		[.215,Vector4(9,-40,47,1.27),Vector3(.142,-.16,.309)],
 		[.386,Vector4(22,-24,24,.27),Vector3(.017,-.171,.277)]]

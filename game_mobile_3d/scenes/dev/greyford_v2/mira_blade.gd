@@ -145,11 +145,16 @@ func sweep(dt: float, cutting: bool, serial: int, strike: int) -> void:
 		history.pop_front()
 	if cutting:
 		if history.is_empty(): history.append(prev)
-		var count := clampi(ceili(edge.angle_to(prev.axis)/.11),1,18)
+		# Interpolate the horizontal sweep and lift independently. A spherical
+		# shortcut over a large frame gap can lift a return cut over the head.
+		var start := Vector2(atan2(prev.axis.x,prev.axis.z),asin(clampf(prev.axis.y,-1.,1.)))
+		var turn := Vector2(angle_difference(start.x,atan2(edge.x,edge.z)),asin(clampf(edge.y,-1.,1.))-start.y)
+		var count := clampi(ceili(turn.length()/.085),1,48)
 		for i in range(1,count+1):
 			var u := float(i)/count
 			var pivot: Vector3 = prev.origin.lerp(origin,u)
-			var axis: Vector3 = prev.axis.slerp(edge,u)
+			var angles := start+turn*u
+			var axis := Vector3(sin(angles.x)*cos(angles.y),sin(angles.y),cos(angles.x)*cos(angles.y))
 			var length := lerpf(prev.radius,current.radius,u)
 			history.append({"at":lerpf(prev.at,elapsed,u), "origin":pivot, "axis":axis,"radius":length})
 			if target and target.last_serial != serial:
