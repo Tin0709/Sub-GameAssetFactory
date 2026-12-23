@@ -2,16 +2,16 @@ extends "res://scenes/dev/greyford_v2/greyford.gd"
 const Mall=preload("res://scenes/dev/eastgate/mall.gd")
 const Patrol=preload("res://scenes/dev/eastgate/patrol.gd")
 const ROUTES=[
-	["Đài phun nước",Vector3(180,0,86.6),.26,.435,13.8,[Vector2(171,85),Vector2(191,83),Vector2(185,72)]],
+	["Đài phun nước",Vector3(180,0,86.6),.22,.39,15.8,[Vector2(171,85),Vector2(191,83),Vector2(185,72)]],
 	["Cửa nam",Vector3(180,0,154),.29,.34,17.6,[Vector2(175,146),Vector2(189,157),Vector2(183,165)]],
-	["Nhà thuốc",Vector3(69,0,66),-.21,.39,8.8,[Vector2(69,59),Vector2(77,67),Vector2(67,73)]],
+	["Nhà thuốc",Vector3(69,0,65.5),-.25,.37,7.65,[Vector2(69,59),Vector2(77,67),Vector2(67,73)]],
 	["Siêu thị",Vector3(181.7,0,41.7),.34,.49,10.5,[Vector2(180,46),Vector2(171,57),Vector2(188,57)]],
 	["Khu ăn uống",Vector3(174,5.4,32),-.35,.4,9.7,[Vector2(180,29),Vector2(177,44),Vector2(184,49)]],
-	["Rạp phim",Vector3(310,5.4,43),.14,.4,12.8,[Vector2(316,68),Vector2(330,74),Vector2(307,77)]],
+	["Rạp phim",Vector3(310,5.4,41),.11,.375,13.7,[Vector2(316,68),Vector2(330,74),Vector2(307,77)]],
 	["Gia dụng",Vector3(24,5.4,54),.42,.46,10.2,[Vector2(24,44),Vector2(15,51),Vector2(24,60)]],
-	["Ban công",Vector3(180,5.4,92.2),.21,.58,16.,[Vector2(169,92),Vector2(190,92),Vector2(181,105)]],
+	["Ban công",Vector3(180,5.4,92.2),.29,.55,18.,[Vector2(169,92),Vector2(190,92),Vector2(181,105)]],
 	["Nhận hàng",Vector3(180,0,-10),2.95,.51,15.,[Vector2(173,-13),Vector2(185,-18),Vector2(180,2)]],
-	["Thể thao",Vector3(307,0,55),.47,.47,11.,[Vector2(310,66),Vector2(318,74),Vector2(309,81)]],
+	["Thể thao",Vector3(307,0,52),.47,.42,9.1,[Vector2(310,66),Vector2(318,74),Vector2(309,81)]],
 	["Khu trò chơi",Vector3(225,5.4,92),3.45,.54,12.,[Vector2(232,91),Vector2(217,89),Vector2(225,99)]],
 	["Bãi xe",Vector3(180,0,214),.27,.55,22.,[Vector2(180,207),Vector2(175,222),Vector2(188,214)]]
 ]
@@ -22,8 +22,8 @@ var hud_help:Label
 var sky_light:=true
 var upstairs:=false
 func framing() -> Vector3:
-	var depth:=clampf(zoom*.31,1.,6.)
-	return (Vector3.FORWARD.rotated(Vector3.UP,heading)*depth+Vector3.UP*zoom*(.112 if stage==1 else .062))*overview
+	var depth:=clampf(zoom*(.52 if stage==0 else .31),1.,8.)
+	return (Vector3.FORWARD.rotated(Vector3.UP,heading)*depth+Vector3.UP*zoom*(.112 if stage==1 else (.13 if stage==0 else .062)))*overview
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Eastgate Mall    /    Greyford")
@@ -148,8 +148,8 @@ func lighting() -> void:
 	weather()
 
 func weather() -> void:
-	env.ambient_light_energy=.345 if sky_light else .20
-	sun.light_energy=1.52 if sky_light else .34
+	env.ambient_light_energy=.273 if sky_light else .112
+	sun.light_energy=1.52 if sky_light else .29
 	sun.light_color=Color("ffdfb0" if sky_light else "82a8d1")
 	env.fog_light_color=Color("abbec2" if sky_light else "3b586a")
 

@@ -129,12 +129,26 @@ func outdoors() -> void:
 			for dx in [-3.,87.]:
 				box(x0+dx,0,z,5.,.12,12.,"717843")
 				for j in 8:grass_patch(x0+dx+rng.randf_range(-1.8,1.8),z+rng.randf_range(-5.,5.),.83,false)
+			for px in [-3.,87.]:
+				for j in 3:
+					var x:float=x0+px
+					var zz:float=z+j*3.3-3.4
+					for k in 7:
+						var h:=rng.randf_range(.39,1.13)
+						box(x+rng.randf_range(-1.5,1.5),.12,zz+rng.randf_range(-1.3,1.3),.81,h,.74,LEAF[k%4],.095)
 			post(x0+42,0,z,.16,6.8,DARK)
 			box(x0+42,6.8,z,2.82,.3,.57,STEEL)
 			hit(x0+42,0,z,.44,6.8,.44)
 			if row==0:
 				box(x0+42,4.,z+.18,1.22,1.4,.18,TEAL)
 				logo(["A","B","C","D"][section],x0+42,4.27,z+.29,.16,TRIM)
+	for z in [195,233]:
+		for x in [81.,177.,273.]:
+			part("plant")
+			oak(x,z,.86,x+z)
+			part("outside")
+			trolley(x+4,z+6.7)
+			scatter(x+4,z+6.7,26,3.6)
 	for i in 16:
 		var x:=8.+i*23.
 		part("outside")
