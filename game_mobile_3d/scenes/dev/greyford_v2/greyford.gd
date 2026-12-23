@@ -11,7 +11,7 @@ var previous_air_speed: float
 var sword_mouse := false
 var sword_key := false
 var sword_hint: Label
-var sword_point := Vector3.ZERO
+var sword_aim_mouse := false
 var town:=Town.new()
 var cover:=CoverStream.new()
 var atlas:Control
@@ -196,8 +196,13 @@ func _release_sword() -> void:
 		player.grounded_melee_aim = Callable()
 
 func _sword_aim(_strike: int, _serial: int, stick: Vector3) -> Vector3:
-	if not sword_mouse: return stick
+	if not sword_aim_mouse: return stick
 	var point := get_viewport().get_mouse_position()
+	if mira.sword.target:
+		var center: Vector3 = mira.sword.target.global_position
+		var screen := camera.unproject_position(center+Vector3.UP*.90)
+		if point.distance_to(screen) < get_viewport().get_visible_rect().size.y * .66 / camera.size:
+			return Vector3(center.x-player.global_position.x,0.,center.z-player.global_position.z).normalized()
 	var hit = Plane(Vector3.UP,player.global_position.y).intersects_ray(camera.project_ray_origin(point),camera.project_ray_normal(point))
 	if hit == null or hit.distance_to(player.global_position)<.15: return stick
 	return (hit-player.global_position).normalized()
@@ -227,6 +232,7 @@ func _unhandled_input(event:InputEvent) -> void:
 			var click: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 			var key: bool = event is InputEventKey and event.keycode == KEY_E and event.pressed and not event.echo
 			if click or key:
+				sword_aim_mouse = click
 				sword_mouse = sword_mouse or click
 				sword_key = sword_key or key
 				player.grounded_melee_aim = _sword_aim
