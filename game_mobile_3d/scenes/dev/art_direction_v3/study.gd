@@ -227,9 +227,12 @@ func update_view(dt:float,_switching:=false) -> void:
 		fade(tree.wood,hidden,dt)
 		fade(tree.leaves,hidden,dt)
 
+func left_entry() -> bool:
+	return player.position.distance_to(entry)>.53
+
 func _process(dt: float) -> void:
 	if player.position.y< -3.:travel(stage)
-	if player.position.distance_to(entry)>.53:overview=move_toward(overview,0.,dt*1.1)
+	if overview>0. and left_entry():overview=move_toward(overview,0.,dt*1.1)
 	var p: Vector3=presentation.player_position()
 	portrait.position=p+Vector3.UP*2.15+Vector3(.37,0.,1.68).rotated(Vector3.UP,heading)
 	portrait.light_energy=(.98 if illuminated else .52) if inside else .46

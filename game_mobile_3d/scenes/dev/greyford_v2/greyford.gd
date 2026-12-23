@@ -24,6 +24,7 @@ var current_lot:=""
 var room_lamps:Array[OmniLight3D]=[]
 var lit_site:Node3D
 var lit_upper:=false
+var follow_floor := 0.
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Greyford V2   /   Orchard Lane")
@@ -105,6 +106,7 @@ func travel(k:int) -> void:
 	stage=k
 	var point:Array=Town.STOPS[k]
 	entry=Vector3(point[1],.096,point[2])
+	follow_floor=entry.y
 	player._reset_map_actor_at(entry,.15)
 	manual=false
 	inside=false
@@ -132,7 +134,15 @@ func travel(k:int) -> void:
 	mist.set_shader_parameter("focus",entry)
 	atlas.hide()
 
+func left_entry() -> bool:
+	return Vector2(player.position.x-entry.x,player.position.z-entry.z).length_squared() > .53*.53
+
 func focus(p:Vector3) -> Vector3:
+	# The displayed mesh can still be in the air on the first grounded tick.
+	# Keep interpolated XZ, and let the follow filter ease onto the new floor.
+	if player.is_on_floor() or player.smooth_step_active:
+		follow_floor = player.position.y
+	p.y = minf(follow_floor, p.y + .65) # Follow a long drop before touchdown.
 	if stage==8:return (p+Vector3.UP*1.46).lerp(Vector3(62,8.5,-279),overview)
 	return p+Vector3.UP*lerpf(.91,1.46,smoothstep(3.6,6.,zoom))
 
@@ -392,8 +402,7 @@ func covers_room(base:Vector3,k:float,room:AABB,dir:Vector3) -> bool:
 	return room.grow(4.11*k).intersects_segment(crown,crown-dir*29.)!=null
 
 func _process(dt:float) -> void:
-	# Carry most horizontal travel through the follow filter. Keep its original
-	# smoothing for stairs, jumps, scene changes and overview transitions.
+	# Lead the horizontal filter only. The floor under Mira drives elevation.
 	if mira and mira.visible and stage != 8:
 		pivot += mira.planar_travel(presentation.player_position()) * 0.74
 	super._process(dt)
