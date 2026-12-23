@@ -1,8 +1,6 @@
 extends Node3D
-## Mira's three in-place Blender loops, sampled at a common footfall phase.
+## Mira's grounded cycles share a footfall phase. One-shots choose a lead foot.
 ## Only the visual rig is driven here. The lab actor owns yaw, physics and collisions.
-const WALK_DISTANCE := 49.0 / 60.0 * 2.0
-const RUN_DISTANCE := 28.0 / 60.0 * 7.0
 
 class Clip:
 	var anim: Animation
@@ -51,9 +49,25 @@ var actor: CharacterBody3D
 var previous_heading := 0.0
 var current_heading := 0.0
 var last_display := Vector3.INF
+var actions: Dictionary = {}
+var positions: Array[int] = []
+var stop_clip: Clip
+var stop_age := 0.0
+var stop_weight := 0.0
+var jump_clip: Clip
+var hang_time := 0.0
+var jump_length := 0.48
+var jump_entry := 0.0
+var launch := 0.0
+var turn_load := 0.0
+var look := 0.0
+var leg_chains: Array = []
+var hand_time := 0.0
+var impact := 0.0
 
 func bind_actor(body: CharacterBody3D) -> void:
 	actor = body
+	jump_length = sqrt(8.0 * actor.jump_height / actor.gravity)
 	actor.physics_pose_ready.connect(_sample_heading)
 	actor.presentation_reset.connect(_reset_display)
 	_reset_display()
@@ -108,6 +122,13 @@ func setup() -> bool:
 	idle = Clip.new(ap.get_animation(&"Idle"), rig)
 	walk = Clip.new(ap.get_animation(&"Walk"), rig)
 	run = Clip.new(ap.get_animation(&"Run"), rig)
+	for key in ["BrakeL", "BrakeR", "LeapL", "LeapR"]:
+		if ap.has_animation(key):
+			actions[key] = Clip.new(ap.get_animation(key), rig)
+	for key in ["Hips", "Bag", "Upper.L", "Upper.R"]:
+		positions.append(rig.find_bone(key))
+	for side in ["L", "R"]:
+		leg_chains.append([rig.find_bone("Thigh." + side), rig.find_bone("Shin." + side), rig.find_bone("Foot." + side)])
 	for part in model.find_children("*", "MeshInstance3D", true, false):
 		part.set_layer_mask_value(2, true)
 		if "Boots" in part.name:
@@ -138,6 +159,16 @@ func reset_motion(yaw: float) -> void:
 	landing = 0.0
 	air = 0.0
 	airborne = false
+	stop_clip = null
+	jump_clip = null
+	stop_age = 0.0
+	stop_weight = 0.0
+	launch = 0.0
+	turn_load = 0.0
+	look = 0.0
+	impact = 0.0
+	hand_time = 0.0
+	hang_time = 0.0
 
 func add_turn(id: int, pitch: float, roll: float, twist: float) -> void:
 	var q := Quaternion.from_euler(Vector3(pitch, roll, twist))
