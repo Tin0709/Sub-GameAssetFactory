@@ -176,6 +176,10 @@ func _unhandled_input(event:InputEvent) -> void:
 			KEY_B:
 				toggle_mira()
 				return
+			KEY_N:
+				if mira and mira.visible and mira.bounce_run:
+					mira.bouncy = not mira.bouncy
+				return
 			KEY_V:
 				swap_survivor()
 				return
@@ -330,7 +334,11 @@ func _process(dt:float) -> void:
 			distance=d
 			label=point[0]
 	if current_lot!="":label=current_lot
-	status_text.text="  GREYFORD  /  "+label+"     ·     "+["Nắng muộn","Nhiều mây","Sương tối"][fog_mode]+"     ·     M   Bản đồ     ·     B   Mira    V   Forager     /     "+("Mira" if mira and mira.visible else ("The Forager" if forager and forager.visible else "Jade"))+"  "
+	var survivor := "The Forager" if forager and forager.visible else "Jade"
+	if mira and mira.visible:
+		survivor = "Mira"
+		if mira.bounce_run: survivor += "   ·   N   " + ("Bounce" if mira.bouncy else "V4")
+	status_text.text="  GREYFORD  /  "+label+"     ·     "+["Nắng muộn","Nhiều mây","Sương tối"][fog_mode]+"     ·     M   Bản đồ     ·     B   Mira    V   Forager     /     "+survivor+"  "
 
 func ui() -> void:
 	status_text=Label.new()

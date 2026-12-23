@@ -33,6 +33,10 @@ var soles: Dictionary = {}
 var idle: Clip
 var walk: Clip
 var run: Clip
+var bounce_walk: Clip
+var bounce_run: Clip
+var bouncy := false
+var bounce_mix := 0.0
 var joints: Dictionary = {}
 var phase := 0.0
 var clock := 0.0
@@ -124,6 +128,11 @@ func setup() -> bool:
 	idle = Clip.new(ap.get_animation(&"Idle"), rig)
 	walk = Clip.new(ap.get_animation(&"Walk"), rig)
 	run = Clip.new(ap.get_animation(&"Run"), rig)
+	if ap.has_animation(&"BounceWalk") and ap.has_animation(&"BounceRun"):
+		bounce_walk = Clip.new(ap.get_animation(&"BounceWalk"), rig)
+		bounce_run = Clip.new(ap.get_animation(&"BounceRun"), rig)
+		bouncy = true
+		bounce_mix = 1.0
 	for key in ["BrakeL", "BrakeR", "LeapL", "LeapR"]:
 		if ap.has_animation(key):
 			actions[key] = Clip.new(ap.get_animation(key), rig)
@@ -146,6 +155,7 @@ func setup() -> bool:
 	return true
 
 func reset_motion(yaw: float) -> void:
+	bounce_mix = float(bouncy)
 	last_display = Vector3.INF
 	previous_heading = yaw
 	current_heading = yaw
@@ -276,19 +286,30 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	elif moving == 0.0: running = 0.0
 	var pace := smoothstep(0.0, 1.0, running)
 	var weight := smoothstep(0.0, 1.0, moving)
-	var stride := lerpf(walk.anim.length * 2.0, run.anim.length * 7.0, pace)
+	# Match footfall phase while comparing the two rhythms, including during a turn.
+	bounce_mix = move_toward(bounce_mix, float(bouncy), dt * 5.0)
+	var blend := smoothstep(0.0, 1.0, bounce_mix)
+	var walk_source := bounce_walk if blend >= 1.0 else walk
+	var run_source := bounce_run if blend >= 1.0 else run
+	var crossing := blend > 0.0 and blend < 1.0
+	var stride := lerpf(walk_source.anim.length * 2.0, run_source.anim.length * 7.0, pace)
+	if crossing:
+		stride = lerpf(stride, lerpf(bounce_walk.anim.length * 2.0, bounce_run.anim.length * 7.0, pace), blend)
 	# Keep time by metres travelled. Slow a released stride as the brake takes over.
-	var hz := clampf(speed / stride, 0.0, 2.28)
+	var hz := clampf(speed / stride, 0.0, lerpf(2.28, 2.48, blend))
 	if speed < 0.12: hz = moving * 0.64
 	if not jumping: phase = fmod(phase + dt * hz, 1.0)
-	var tw := phase * walk.anim.length
-	var tr := phase * run.anim.length
+	var tw := phase * walk_source.anim.length
+	var tr := phase * run_source.anim.length
 	var leap := smoothstep(0.0, 1.0, air)
 	var jump_t := leap_t * jump_clip.anim.length if jump_clip else 0.0
 	var opposite: Clip = actions.get("LeapR") if jump_clip == actions.get("LeapL") else actions.get("LeapL")
 	var still_jump := (1.0 - jump_entry) * 0.46
 	for i in walk.rotations:
-		var q := walk.turn(i, tw).slerp(run.turn(i, tr), pace)
+		var q := walk_source.turn(i, tw).slerp(run_source.turn(i, tr), pace)
+		if crossing:
+			var spring := bounce_walk.turn(i, phase * bounce_walk.anim.length).slerp(bounce_run.turn(i, phase * bounce_run.anim.length), pace)
+			q = q.slerp(spring, blend)
 		q = idle.turn(i, clock).slerp(q, weight)
 		if stop_clip: q = q.slerp(stop_clip.turn(i, stop_t), brake)
 		if jump_clip and leap > 0.0:
@@ -298,7 +319,10 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 		rig.set_bone_pose_rotation(i, q)
 	for i in positions:
 		var rest := rig.get_bone_rest(i).origin
-		var gait := walk.offset(i, tw, rest).lerp(run.offset(i, tr, rest), pace)
+		var gait := walk_source.offset(i, tw, rest).lerp(run_source.offset(i, tr, rest), pace)
+		if crossing:
+			var spring := bounce_walk.offset(i, phase * bounce_walk.anim.length, rest).lerp(bounce_run.offset(i, phase * bounce_run.anim.length, rest), pace)
+			gait = gait.lerp(spring, blend)
 		var pos := idle.offset(i, clock, rest).lerp(gait, weight)
 		if stop_clip: pos = pos.lerp(stop_clip.offset(i, stop_t, rest), brake)
 		if jump_clip and leap > 0.0:
