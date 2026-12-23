@@ -39,6 +39,23 @@ func run() -> void:
 	p.scripted_input=true
 	check(lab.mira and lab.mira.visible,"Mira")
 	check(lab.mall.shop_count==67,"Retail count")
+	# The middle of every shop entrance must accept a full-height player.
+	var q:=PhysicsShapeQueryParameters3D.new()
+	var clearance:=BoxShape3D.new()
+	clearance.size=Vector3(1.,1.93,1.8)
+	q.shape=clearance
+	q.exclude=[p.get_rid()]
+	var space:PhysicsDirectSpaceState3D=p.get_world_3d().direct_space_state
+	for f in 2:
+		for z in [61.,95.]:
+			for wing in 2:
+				var x:=65.+150*wing
+				var widths:=[8.,9.,10.,9.,8.,8.,10.,9.,9.]
+				if f==1 and wing==1 and z>90:widths=[20.,20.,20.,20.]
+				for w in widths:
+					q.transform=Transform3D(Basis.IDENTITY,Vector3(x+.5*w,1.04+5.4*f,z))
+					check(space.intersect_shape(q,1).is_empty(),"Blocked shop "+str(q.transform.origin))
+					x+=w
 	for k in lab.ROUTES.size():
 		lab.travel(k)
 		await settle(18)
@@ -55,7 +72,7 @@ func run() -> void:
 		await walk(Vector3(x+13.5,5.47,z),Vector2.LEFT,15.)
 		check(not lab.upstairs and p.position.x<x and absf(p.position.y)<.08,"Descent")
 	lab.encounter.enabled=true
-	for k in [0,4]:
+	for k in [0,4,5]:
 		lab.travel(k)
 		await settle(32)
 		check(lab.encounter.hunting and lab.encounter.get_child_count()==3,"Local patrol")
