@@ -64,6 +64,25 @@ func run() -> void:
 			swung = swung or blade.cutting
 			false_hit = false_hit or blade.held_at >= 0. or blade.camera_kick() != Vector3.ZERO
 	check(swung and not false_hit and blade.target.hits == 4,"Incorrect miss feedback")
+	# Measure travel relative to Mira, excluding forward speed and camera motion.
+	p.requested_run = true
+	p.requested_direction = Vector2.RIGHT
+	var grip_range := Vector2(INF,-INF)
+	var pitch_range := Vector2(INF,-INF)
+	for i in 126:
+		await physics_frame
+		if i < 54: continue
+		var grip: Vector3 = blade.steel.global_position
+		var forward: float = p.visual.global_basis.z.normalized().dot(grip-lab.mira.global_position)
+		var pitch := rad_to_deg(asin((blade.tip_position()-grip).normalized().y))
+		grip_range = Vector2(minf(grip_range.x,forward),maxf(grip_range.y,forward))
+		pitch_range = Vector2(minf(pitch_range.x,pitch),maxf(pitch_range.y,pitch))
+	var travel := grip_range.y-grip_range.x
+	var swing := pitch_range.y-pitch_range.x
+	check(travel > .14 and travel < .34,"Run grip travel in metres: %f" % travel)
+	check(swing > 9. and swing < 23.,"Run blade pitch range in degrees: %f" % swing)
+	p.requested_run = false
+	p.requested_direction = Vector2.ZERO
 	await tap(KEY_X)
 	check(not lab._armed() and not blade.target and blade.history.is_empty(),"Stale sword state")
 	check(p.reference_audio.enabled == audio and p.combo.native_tap_buffer_seconds == buffer,"Equip state leaked")
