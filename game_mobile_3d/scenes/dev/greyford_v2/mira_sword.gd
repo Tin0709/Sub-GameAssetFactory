@@ -211,10 +211,10 @@ func animate(m, dt: float) -> Vector3:
 			# arm. Pass in front of the ribs on the way back to guard.
 			return_time += dt
 			var u := smoothstep(.0,.30,return_time)
-			var mid := Vector3(.02 if strike == 0 else -.203,-.215,.226)
+			var mid := Vector3(.02,-.266,.125) if strike == 0 else Vector3(-.203,-.215,.226)
 			wrist = return_wrist.slerp(mid,u).slerp(mid.slerp(carry_hand,u),u)
 			pose = return_pose.lerp(carry,u)
-			pose.y -= 17.*sin(PI*u)
+			pose.y -= (36. if strike == 0 else 17.)*sin(PI*u)
 			strength = 1.-u
 		else:
 			strength = move_toward(strength,0.,dt*5.4)

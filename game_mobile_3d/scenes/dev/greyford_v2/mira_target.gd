@@ -7,6 +7,7 @@ var rays: Array[MeshInstance3D] = []
 var pause := 0.
 var impulse := Vector3.ZERO
 var flash := StandardMaterial3D.new()
+var highlight := StandardMaterial3D.new()
 var dart: Array[MeshInstance3D] = []
 var last_serial := -1
 var hits := 0
@@ -40,6 +41,9 @@ func setup(builder) -> void:
 		builder.block(pivot,Vector3(x*5.35,.84,0),Vector3(.084,.149,.149),"62443b")
 	flash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flash.albedo_color = Color(1.7,1.35,.67)
+	highlight.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	highlight.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	highlight.albedo_color = Color(1.36,.95,.44,.54)
 	burst = builder.block(self,Vector3.ZERO,Vector3(.125,.125,.075),"ffd470")
 	burst.material_override = flash
 	burst.rotation.z = PI*.25
@@ -61,7 +65,7 @@ func setup(builder) -> void:
 func _flash(on: bool) -> void:
 	for joint in [pivot,neck]:
 		for part in joint.get_children():
-			if part is MeshInstance3D: part.material_overlay = flash if on else null
+			if part is MeshInstance3D: part.material_overlay = highlight if on else null
 
 func check_hit(origin: Vector3, tip: Vector3, serial: int, which: int, velocity: Vector3, hold: float) -> bool:
 	if serial == last_serial: return false
