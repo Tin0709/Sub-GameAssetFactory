@@ -6,8 +6,8 @@ const CUTS := [
 	[ # Outside draw, cross-body cut, open the trailing shoulder.
 		[-.052,Vector4(-133,29,-29,.21),Vector3(-.296,-.177,-.078)],
 		[-.022,Vector4(-95,18,-9,.53),Vector3(-.314,-.134,.148)],
-		[.009,Vector4(0,14,46,1.12),Vector3(-.021,-.144,.351)],
-		[.052,Vector4(103,1,106,.78),Vector3(.345,-.107,.126)],
+		[.009,Vector4(0,17,46,1.12),Vector3(-.021,-.15,.351)],
+		[.052,Vector4(103,7,106,.78),Vector3(.345,-.122,.126)],
 		[.161,Vector4(138,-2,105,.43),Vector3(.313,-.085,.072)],
 		[.29,Vector4(144,0,94,.34),Vector3(.283,-.103,.081)]],
 	[ # Return from the left, lift across the chest into the high guard.
@@ -172,11 +172,11 @@ func animate(m, dt: float) -> Vector3:
 	point_pace = lerpf(point_pace,pace,1.-exp(-dt*15.))
 	var stride := TAU*float(m.phase)
 	var carry := Vector4(-33.,-29.,-8.,.0).lerp(Vector4(-24.,-26.,-5.,0.),moving)
-	carry = carry.lerp(Vector4(-20.,27.,-6.,0.),point_pace)
+	carry = carry.lerp(Vector4(-20.,27.,-6.,0.),lerpf(point_pace,pace,.33))
 	var carry_hand := Vector3(-.145,-.324,-.066).lerp(Vector3(-.14,-.33,-.031),moving)
 	carry_hand = carry_hand.lerp(Vector3(-.135,-.241,.118),pace)
 	carry_hand.x -= .007*cos(stride-.3)*pace
-	carry_hand.z += (.015+.003*pace)*sin(stride-.43)*moving
+	carry_hand.z += (.015-.005*pace)*sin(stride-.43)*moving
 	carry_hand.y += .009*sin(2.*stride-.78)*moving+.009*sin(stride-1.1)*pace
 	carry.x += (1.4+1.35*pace)*sin(stride-.76)*moving
 	carry.y += lerpf(1.45*sin(2.*stride-1.18),2.1*sin(2.*stride+.62)+1.3*sin(stride-1.4),pace)*moving
@@ -220,7 +220,6 @@ func animate(m, dt: float) -> Vector3:
 				var window: Array = combo.native_windows[strike].trail_window
 				trail_gate = Vector2(window[0],window[1])/combo.playback_rate()
 			clear()
-		strength = 1.
 		# Effect clock resets independently on equip. Use the same fractional
 		# physics tick as Mira's heading, even after a travel or skin change.
 		var behind: float = (1.-m.actor.render_presenter.render_alpha)/Engine.physics_ticks_per_second
@@ -239,6 +238,8 @@ func animate(m, dt: float) -> Vector3:
 		else:
 			return_time = 1.
 		strength = 1.-relax
+		if strike == 0:
+			strength *= smoothstep(0.,.046,age)
 		cutting = age >= trail_gate.x and age <= trail_gate.y
 		if strike == 2: spin = TAU*smoothstep(.151,.381,age)
 		if aerial:
