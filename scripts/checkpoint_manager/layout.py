@@ -168,6 +168,16 @@ def build_layout(app):
     ttk.Label(art, text='Oak Mart · So sánh ba phương án cùng Jade', style='Muted.TLabel').pack(anchor='w')
 
     art = row(card())
+    app.art_direction_v3_button = Button(art, 'Mở Art Direction Lab V3', app.open_art_direction_v3, kind='primary')
+    path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('art-direction-v3'),
+                  kind='ghost', small=True)
+    app.godot_copy_buttons['art-direction-v3'] = path
+    path.pack(side='right')
+    app.art_direction_v3_button.pack(side='right', padx=8)
+    ttk.Label(art, text='Art Direction V3 · Voxel Low Poly', style='CardTitle.TLabel').pack(anchor='w')
+    ttk.Label(art, text='Tán lá 2D · Nhà ngoại ô · Quick Mart', style='Muted.TLabel').pack(anchor='w')
+
+    art = row(card())
     app.art_direction_v2_button = Button(art, 'Mở Art Direction Lab V2', app.open_art_direction_v2, kind='primary')
     path = Button(art, 'Copy path', lambda: app.copy_godot_scene_path('art-direction-v2'),
                   kind='ghost', small=True)
