@@ -142,7 +142,7 @@ func equip(actor: CharacterBody3D, value: bool) -> void:
 	if value:
 		if actor.reference_audio:
 			saved_audio = actor.reference_audio.enabled
-			actor.reference_audio.enabled = false
+			actor.reference_audio.enabled = true
 		old_sections = combo.use_sabre_air_sections
 		old_buffer = combo.native_tap_buffer_seconds
 		was_visible = actor.effects.visible
@@ -283,7 +283,11 @@ func animate(m, dt: float) -> Vector3:
 			t = minf(t,-.069)
 		if last_audio != serial and t >= float([-.084,-.071,-.096,-.057][strike]):
 			last_audio = serial
-			sound.swing(strike)
+			# Use the native timed swing, reserving the generated cue for
+			# installations without the corresponding local sound bank.
+			var ref = m.actor.reference_audio
+			var key := ["Attack1","Attack2","Attack3","AirAttack"][strike] as String
+			if not ref or ref.groups.get(key,[]).is_empty(): sound.swing(strike)
 		_sample(t,-contact)
 		var relax := smoothstep(.52,.66,t) if strike == 2 else smoothstep(.31,.52,t) if aerial else 0.
 		pose = pose.lerp(carry,relax)

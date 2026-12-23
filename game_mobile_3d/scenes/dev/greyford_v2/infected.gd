@@ -71,8 +71,14 @@ func _pose(dt: float) -> void:
 		last_hit = _hit_index
 	reaction = move_toward(reaction,0.,dt*4.)
 	var stagger := sin(PI*sqrt(progress)) if clip == STAGGER else reaction
+	var prev := skin.phase
 	skin.animate(dt,get_real_velocity(),_target_aggressive,is_on_floor(),
 		time if clip == ATTACK else -1.,stagger,1.-progress if clip == SPAWN else 0.)
+	# Contact follows the visible boot, not the hidden arena animation.
+	if floori(prev*2.) != floori(skin.phase*2.) and is_on_floor():
+		var foot: Node3D = skin.legs[0 if skin.phase<.5 else 1][2]
+		var point := foot.global_position-Vector3.UP*.131*skin.size_factor
+		get_parent().audio.queue_zombie_step(point,get_parent().surface(point))
 
 func present_skin(hide_body: bool) -> void:
 	if screened != hide_body:

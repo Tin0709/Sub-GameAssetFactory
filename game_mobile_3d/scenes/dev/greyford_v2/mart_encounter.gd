@@ -3,6 +3,12 @@ extends "res://scripts/mechanic_lab_zombies.gd"
 ## zombies, as required by the Lab strike and crowd queries.
 const Infected := preload("res://scenes/dev/greyford_v2/infected.gd")
 const Audio := preload("res://scripts/mechanic_lab_combat_audio.gd")
+const Mix := preload("res://scripts/mechanic_lab_audio_mix.gd")
+const Bundle := preload("res://scenes/dev/actions_stuff_research/overworld_fidelity_v001/private_bundle.gd")
+var mix := Mix.new()
+var movement: Mix.MovementAudio
+var slam_serial := -1
+var slam_frame := -1
 const Sparks := preload("res://scripts/mechanic_lab_contact_sparks.gd")
 const STARTS := [Vector3(13.35,.04,6.3),Vector3(21.42,.04,4.78),Vector3(17.93,.04,11.54)]
 var host
@@ -61,16 +67,24 @@ func setup(lab) -> void:
 	_attacker.add_child(listener)
 	listener.position.y = 1.2
 	listener.make_current()
+	fx.add_child(mix)
+	audio.lab_mix = mix
 	audio.zombie_listener = listener
 	fx.add_child(audio)
 	audio.queue_base_samples()
-	audio.set_enabled(true,_attacker.global_position)
+	# No preview hit when opening the lab.
+	audio.set_enabled(true,_attacker.global_position,&"",&"silent")
+	_setup_surfaces()
+	var ref = host.player.reference_audio
+	if ref:
+		for voice in ref.voices: voice.bus = mix.bus_name(Mix.Layer.WEAPON)
+		host.player.attack_accepted_timed.disconnect(ref.trigger_attack)
+		host.player.attack_accepted_timed.connect(_swing)
 	corpse_impact_audio_enabled = true
 	zombie_telegraph_audio.connect(audio.zombie_telegraph)
 	zombie_attack_audio.connect(audio.zombie_attack)
 	zombie_idle_audio.connect(audio.queue_zombie_idle)
-	zombie_step_audio.connect(func(point,_mob): audio.queue_zombie_step(point,"stone"))
-	corpse_impact.connect(func(p,_receiver,impulse): audio.queue_corpse_impact(p,"stone",impulse))
+	corpse_impact.connect(func(p,_receiver,impulse): audio.queue_corpse_impact(p,surface(p),impulse))
 	sabre_contact.connect(_contact)
 	melee_contact_visual.connect(_feedback_hit)
 	player_hit.connect(_hurt)
@@ -83,8 +97,51 @@ func setup(lab) -> void:
 	host.get_node("HUD").add_child(vitals)
 	_screen.hit_from_inside = true
 
+func _setup_surfaces() -> void:
+	var bundle := Bundle.new()
+	bundle.rebase_extracted_audio = true
+	var path := OS.get_environment("MD2_OVERWORLD_BUNDLE")
+	if path.is_empty(): path = _private_research_root().path_join("godot_lab/overworld_fidelity_v001/bundle.private.json")
+	if not bundle.read_audio(path):
+		push_warning(bundle.error)
+		return
+	# Share the verified Overworld banks without loading ambience loops.
+	for key in bundle.data.audio.keys():
+		if key not in ["grass","stone","dirt"]: bundle.data.audio.erase(key)
+	movement = Mix.MovementAudio.new()
+	movement.setup(_attacker,null,bundle,_sole)
+	movement.protect_landing_voice = true
+	movement.allow_footstep_as_landing = false
+	for voice in movement.step_voices:
+		voice.bus = mix.bus_name(Mix.Layer.SURFACE)
+		voice.attenuation_filter_db = -20.
+	fx.add_child(movement)
+	for key in ["stone","dirt"]:
+		audio.queue_landing_surface(_private_research_root(),key)
+		var samples: Array = movement.groups.get(key,[])
+		audio.register_zombie_step_surface(key,samples.map(func(row): return row.stream))
+
+func surface(point: Vector3) -> String:
+	var p := Vector2(point.x,point.z)
+	if Rect2(7,-9,20,24).has_point(p): return "stone"
+	for road: Rect2 in host.town.highways:
+		if road.grow(1.).has_point(p): return "stone"
+	for trail in host.town.trails:
+		for i in range(1,trail.size()):
+			if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p,trail[i-1],trail[i]))<1.65:
+				return "dirt"
+	return "stone" if host.inside else "grass"
+
+func _sole(point: Vector3) -> Dictionary:
+	return {"surface":surface(point),"position":point}
+
+func _swing(index: int,clip: String,serial: int,at: float) -> void:
+	if clip != "AirAttack": host.player.reference_audio.trigger_attack(index,clip,serial,at)
+
 func restart() -> void:
 	if not is_instance_valid(health_bars): return
+	audio.reset()
+	slam_serial = -1
 	for mob in get_children():
 		remove_child(mob)
 		mob.queue_free()
@@ -136,6 +193,10 @@ func _strike(index: int,clip: String,serial: int,sample_time: float) -> void:
 	_contact_clock = -1.
 
 func _slam(point: Vector3,forward: Vector3,serial: int,height: float) -> void:
+	if host._armed():
+		audio.slam_landed(point,surface(point))
+		slam_serial = serial
+		slam_frame = Engine.get_physics_frames()+ceili(.033083633*Engine.physics_ticks_per_second)
 	if hunting and host._armed() and hp>0:
 		land_sabre(point,forward,serial,height)
 
@@ -187,6 +248,11 @@ func _player_flash(weight: float) -> void:
 func present(dt: float) -> void:
 	if not is_instance_valid(health_bars): return
 	refresh()
+	audio.prepare_queued_samples()
+	if slam_serial>=0 and Engine.get_physics_frames()>=slam_frame:
+		if host._armed() and host.player.reference_audio:
+			host.player.reference_audio.trigger_attack_at_notify("AirAttack",slam_serial)
+		slam_serial = -1
 	present_lab_zombie_poses()
 	# Evergreen's eye-to-chest test keeps an opened facade from revealing
 	# a living enemy through an intact wall. Greyford has actual trimesh terrain.
