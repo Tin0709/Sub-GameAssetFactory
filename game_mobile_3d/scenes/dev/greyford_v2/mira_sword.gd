@@ -4,9 +4,9 @@ extends "res://scenes/dev/greyford_v2/mira_blade.gd"
 # time / blade yaw, elevation, chest yaw, load / wrist target (right = -X)
 const CUTS := [
 	[ # Outside draw, cross-body cut, open the trailing shoulder.
-		[-.052,Vector4(-133,9,-29,.21),Vector3(-.296,-.130,-.078)],
-		[-.022,Vector4(-95,-8,-9,.53),Vector3(-.314,-.086,.148)],
-		[.009,Vector4(0,-12,46,1.12),Vector3(-.021,-.062,.368)],
+		[-.052,Vector4(-133,29,-29,.21),Vector3(-.296,-.177,-.078)],
+		[-.022,Vector4(-95,18,-9,.53),Vector3(-.314,-.134,.148)],
+		[.009,Vector4(0,2,46,1.12),Vector3(-.021,-.132,.351)],
 		[.052,Vector4(103,-3,106,.78),Vector3(.345,-.061,.126)],
 		[.161,Vector4(138,-2,105,.43),Vector3(.313,-.085,.072)],
 		[.29,Vector4(144,0,94,.34),Vector3(.283,-.103,.081)]],
@@ -366,12 +366,12 @@ func place(dt: float) -> void:
 	# Tilt the hilt in the palm. Forcing the hand perpendicular to the
 	# blade bends the wrist backwards when the point leads the arm.
 	var local_point := forearm_frame.transposed()*blade.z
-	var flex := .12+.45*local_point.z
-	var deviation := -.31*local_point.x
+	var flex := .175+.40*local_point.z
+	var deviation := -.39*local_point.x
 	var grip := forearm_frame * Basis.from_euler(Vector3(flex,.29*local_point.x,deviation))
 	var fist := grip * rig.get_bone_global_rest(hand).basis
 	rig.set_bone_pose_rotation(hand,(lower_basis.inverse()*fist).get_rotation_quaternion())
-	var socket := rig.get_bone_global_pose(hand)*Vector3(-.017,-.006,-.076)
+	var socket := rig.get_bone_global_pose(hand)*Vector3(-.012,-.003,-.079)
 	steel.global_transform = rig.global_transform * Transform3D(blade,socket)
 	sweep(dt,cutting,serial,strike)
 
