@@ -66,6 +66,9 @@ var jump_clip: Clip
 var hang_time := 0.0
 var jump_length := 0.48
 var jump_entry := 0.0
+var lift_phase := 0.0
+var strike_phase := 0.0
+var landing_run := 0.0
 var launch := 0.0
 var turn_load := 0.0
 var look := 0.0
@@ -186,6 +189,8 @@ func reset_motion(yaw: float) -> void:
 	impact = 0.0
 	hand_time = 0.0
 	hang_time = 0.0
+	jump_entry = 0.0
+	landing_run = 0.0
 
 func add_turn(id: int, pitch: float, roll: float, twist: float) -> void:
 	var q := Quaternion.from_euler(Vector3(pitch, roll, twist))
@@ -230,6 +235,14 @@ func absorb(depth: float) -> void:
 		rig.set_bone_pose_rotation(chain[1], (a.inverse() * b).get_rotation_quaternion())
 		rig.set_bone_pose_rotation(chain[2], (b.inverse() * boot.basis).get_rotation_quaternion())
 
+# Travel through one extended running step. Keep the pushing leg behind the
+# hips at the apex, then sweep the leading boot back into its ground cycle.
+func flight_phase(t: float) -> float:
+	var drive := 1.0 - pow(1.0 - minf(t / 0.68, 1.0), 1.85)
+	var reach := lerpf(lift_phase, 0.89, drive)
+	var catch := pow(maxf(0.0, (t - 0.68) / 0.32), 2.5)
+	return fposmod(strike_phase + reach + 0.11 * catch, 1.0)
+
 func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	var dt := clampf(delta, 0.0001, 0.08)
 	var yaw_rate := clampf(angle_difference(last_yaw, yaw) / dt, -12.0, 12.0)
@@ -249,15 +262,20 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	if jumping and not airborne:
 		hang_time = 0.0
 		jump_entry = smoothstep(0.45, 4.8, speed)
-		jump_clip = actions.get("LeapL" if phase >= 0.5 else "LeapR")
+		# Select the knee already coming forward. A mirrored half-cycle keeps
+		# takeoff continuous even when the input arrives between footfalls.
+		strike_phase = 0.0 if phase >= 0.33 and phase < 0.83 else 0.5
+		lift_phase = fposmod(phase - strike_phase, 1.0)
+		jump_clip = actions.get("LeapL" if strike_phase == 0.0 else "LeapR")
 		landing = 0.0
 	if airborne and not jumping:
 		landing = 1.0
 		impact = 1.0 if hang_time > 0.18 else clampf(hang_time * 5.0, 0.08, 1.0)
-		phase = 0.0 if jump_clip == actions.get("LeapL") else 0.5
+		landing_run = smoothstep(0.5, 4.8, speed)
+		if hang_time >= jump_length * 0.90: phase = strike_phase
 	airborne = jumping
 	if jumping: hang_time += dt
-	landing = move_toward(landing, 0.0, dt / 0.235)
+	landing = move_toward(landing, 0.0, dt / lerpf(0.54, 0.245, landing_run))
 	air = move_toward(air, float(jumping), dt * (10.0 if jumping else 14.0))
 	var leap_t := clampf(hang_time / jump_length, 0.0, 1.0)
 	if running > 0.52 and last_speed >= 0.15 and speed < 0.15 and not jumping and air < 0.1:
@@ -302,10 +320,20 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	# Keep time by metres travelled. Slow a released stride as the brake takes over.
 	var hz := clampf(speed / stride, 0.0, lerpf(2.28, 2.48, blend))
 	if speed < 0.12: hz = moving * 0.64
-	if not jumping: phase = fmod(phase + dt * hz, 1.0)
+	if jumping:
+		phase = flight_phase(leap_t)
+	else:
+		phase = fmod(phase + dt * hz, 1.0)
 	var tw := phase * walk_source.anim.length
 	var tr := phase * run_source.anim.length
 	var leap := smoothstep(0.0, 1.0, air)
+	# Unfold before contact. Keep a little flex for drops that last longer
+	# than a level-ground jump, then hand the weight to the support leg.
+	var tuck := sin(PI * leap_t) * leap
+	var sprint := jump_entry * pace * weight
+	var extend := smoothstep(0.68, 1.0, leap_t)
+	var body_leap := leap * (1.0 - 0.76 * extend)
+	var leg_leap := body_leap * (1.0 - 0.88 * sprint)
 	var jump_t := leap_t * jump_clip.anim.length if jump_clip else 0.0
 	var opposite: Clip = actions.get("LeapR") if jump_clip == actions.get("LeapL") else actions.get("LeapL")
 	var still_jump := (1.0 - jump_entry) * 0.46
@@ -319,7 +347,10 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 		if jump_clip and leap > 0.0:
 			var flying := jump_clip.turn(i, jump_t)
 			if opposite and still_jump > 0.0: flying = flying.slerp(opposite.turn(i, jump_t), still_jump)
-			q = q.slerp(flying, leap)
+			var leg := i in leg_chains[0] or i in leg_chains[1]
+			var arm := i in [positions[2], positions[3]]
+			var influence := leg_leap if leg else body_leap * (1.0 - sprint * (0.72 if arm else 0.32))
+			q = q.slerp(flying, influence)
 		rig.set_bone_pose_rotation(i, q)
 	for i in positions:
 		var rest := rig.get_bone_rest(i).origin
@@ -332,24 +363,35 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 		if jump_clip and leap > 0.0:
 			var jump_pos := jump_clip.offset(i, jump_t, rest)
 			if opposite and still_jump > 0.0: jump_pos = jump_pos.lerp(opposite.offset(i, jump_t, rest), still_jump)
-			pos = pos.lerp(jump_pos, leap)
+			pos = pos.lerp(jump_pos, leg_leap if i == joints.Hips else body_leap)
 		rig.set_bone_pose_position(i, pos)
 	if idle.blink >= 0:
 		rig.set_bone_pose_scale(joints.Blink, idle.anim.scale_track_interpolate(idle.blink, clock))
-	var settle := sin(PI * landing) * landing * 1.72 * impact
-	var drive := thrust + 0.169 * settle + 0.066 * turn_load
+	# Compress, recoil, settle. The running gait already supplies a second
+	# rise, so keep the extra impulse brief when moving through the catch.
+	var age := 1.0 - landing
+	var load_time := lerpf(0.27, 0.225, landing_run)
+	var compression := smoothstep(0.0, load_time, age) * (1.0 - smoothstep(load_time, 0.70, age))
+	var rebound := smoothstep(0.46, 0.76, age) * (1.0 - smoothstep(0.76, 1.0, age))
+	var settle := (compression - 0.28 * rebound) * impact
+	var lag := sin(TAU * age) * sin(PI * age) * impact
+	var drive := thrust + 0.208 * settle + 0.066 * turn_load - 0.065 * tuck
 	var exertion := pace * weight * (1.0 - leap) * (1.0 - brake)
 	# A fast glance into the bend, followed by shoulders, then the pack.
 	add_turn(joints.Spine, drive, bank * 0.031, bank * 0.009)
 	add_turn(joints.Chest, 0.016 * sin(hand_time * 4.4) * exertion, bank * 0.012, look * 0.013)
 	add_turn(joints.Head, -drive * 0.79, -bank * 0.025, 0.027 * look - 0.023 * bank)
-	add_turn(joints.Bag, -thrust * 0.64 + 0.13 * settle, -bank * 0.018, -bank * 0.033)
-	add_turn(joints.Tips, -thrust * 0.73 + 0.12 * settle, -bank * 0.023, -look * 0.012)
+	add_turn(joints.Bag, -thrust * 0.64 + 0.17 * lag - 0.09 * tuck, -bank * 0.018, -bank * 0.033)
+	add_turn(joints.Tips, -thrust * 0.73 + 0.18 * lag - 0.13 * tuck, -bank * 0.023, -look * 0.012)
 	for j in 2:
 		var side := 1.0 if j == 0 else -1.0
 		var follow := sin(hand_time * 3.3 + side * 0.74) * exertion
-		add_turn(positions[2 + j], 0.046 * follow - 0.11 * settle, -side * 0.137 * (turn_load + settle), bank * 0.017)
-	absorb(0.084 * settle + (0.048 * turn_load + 0.032 * launch) * (1.0 - leap))
+		add_turn(positions[2 + j], 0.046 * follow - 0.19 * settle, -side * 0.16 * (turn_load + settle + tuck), bank * 0.017)
+		if tuck > 0.0:
+			var ahead := (j == 0) == (strike_phase == 0.0)
+			add_turn(leg_chains[j][0], tuck * lerpf(-0.14, -0.29 if ahead else 0.09, sprint), 0.0, 0.0)
+	var depth := lerpf(0.155, 0.068, landing_run) * compression * impact
+	absorb(depth + (0.048 * turn_load + 0.032 * launch) * (1.0 - leap))
 	# Preserve authored flight, only lift penetrations.
 	var floor_error := 0.0
 	for id in soles:
