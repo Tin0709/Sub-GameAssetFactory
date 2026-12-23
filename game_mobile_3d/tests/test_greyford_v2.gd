@@ -30,6 +30,10 @@ func run() -> void:
 		return
 	var p=lab.player
 	p.scripted_input=true
+	if OS.get_cmdline_user_args().has("--scale"):
+		await scale_shot()
+		quit(int(failed))
+		return
 	check(lab.jade.visible and lab.cover._field!=null,"Jade / Forest")
 	var sites:Array=lab.town.sites+lab.town.rooms
 	var homes:=0
@@ -231,4 +235,48 @@ func interiors(sites:Array) -> void:
 		lab.update_view(1.)
 		await frames(5)
 		await shot("room-"+kind)
+
+func jade_bounds() -> AABB:
+	# Deform the actual GLB vertices. Mesh AABBs alone represent the bind pose.
+	var low:=Vector3.INF
+	var high:=-Vector3.INF
+	for piece:MeshInstance3D in lab.jade.meshes:
+		var rig:Skeleton3D=piece.get_node(piece.skeleton)
+		var bones:Array[Transform3D]=[]
+		for i in piece.skin.get_bind_count():
+			var id:=piece.skin.get_bind_bone(i)
+			var label:=piece.skin.get_bind_name(i)
+			if label!=&"":id=rig.find_bone(label)
+			bones.append(rig.global_transform*rig.get_bone_global_pose(id)*piece.skin.get_bind_pose(i))
+		for surface in piece.mesh.get_surface_count():
+			var arrays:=piece.mesh.surface_get_arrays(surface)
+			var vertices:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+			var stride:=roundi(float(arrays[Mesh.ARRAY_BONES].size())/vertices.size())
+			for i in vertices.size():
+				var pt:=Vector3.ZERO
+				for j in stride:
+					var k:=i*stride+j
+					var weight:float=arrays[Mesh.ARRAY_WEIGHTS][k]
+					if weight>0.:pt+=(bones[arrays[Mesh.ARRAY_BONES][k]]*vertices[i])*weight
+				low=low.min(pt)
+				high=high.max(pt)
+	return AABB(low-lab.player.position,high-low)
+
+func scale_shot() -> void:
+	lab.get_node("HUD").hide()
+	lab.heading=PI+.294
+	lab.tilt=.518
+	lab.zoom=5.4
+	lab.camera.size=lab.zoom
+	var site:Dictionary=lab.town.sites.filter(func(s):return s.bounds.get_center().x==-83 and s.bounds.get_center().z==2)[0]
+	var bed:Vector2=site.destinations.filter(func(g):return g[0]=="bed")[0][1]
+	var at:Vector3=site.node.to_global(Vector3(bed.x,.08,bed.y))
+	lab.player._reset_map_actor_at(at,.16)
+	lab.cover.refresh(at,true)
+	lab.pivot=lab.focus(at)
+	lab.aim()
+	lab.update_view(1.)
+	await frames(36)
+	print("JADE_BODY ",jade_bounds())
+	await shot("bedside")
 
