@@ -332,9 +332,11 @@ func advance(delta: float, speed: float, yaw: float, jumping: bool) -> void:
 	if jumping and not stepped_off:
 		phase = flight_phase(leap_t)
 	elif jumping:
-		# When stepping off a ledge, finish the current step and wait for ground.
-		var to_contact := fposmod(-phase, 0.5)
-		phase = fmod(phase + minf(dt * hz, to_contact), 1.0)
+		# On a drop keep the loaded foot down, or finish the swing if it
+		# has already left the ground. Don't start a new stride on a curb.
+		var foot_time := fmod(phase, 0.5)
+		if foot_time > 0.12:
+			phase = fmod(phase + minf(dt * maxf(hz, 2.2 * pace), 0.5 - foot_time), 1.0)
 	else:
 		phase = fmod(phase + dt * hz, 1.0)
 	var tw := phase * walk_source.anim.length
